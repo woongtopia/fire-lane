@@ -1,7 +1,0 @@
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.streamlit/secrets.toml
-*.pt
-intrinsics.json
-measurement_config.json
