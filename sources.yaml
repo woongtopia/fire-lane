@@ -313,6 +313,45 @@ vehicle_profiles:
       height_m: 3.8
 
 
+# ── 스코프 통제 어휘 ──────────────────────────────────────────
+# ★ 신설. 종전에는 `scope: 전국` 처럼 산문이었고, 파일명 토큰은 여섯
+#   갈래가 **세 개 축**을 한 자리에 뭉개고 있었다 —
+#
+#     행정구역   kr · jngj · gjdonggu · dongu · (없음)
+#     관할기관   gj_dong          ← 동부소방서다. 동구가 아니다
+#     도엽       gj9708 · gj35616 · gj037
+#
+#   `gj_dong` 과 `dongu` 가 눈으로 안 갈리는 것이 제일 나쁘다. 관할서
+#   자료를 행정구역으로 클립하면 결손이 조용히 난다.
+#
+#   축을 셋으로 가른다 — scope(여기) · authority(항목 필드) · part(파일명).
+#   `firelane.scope` 가 이 블록을 읽고 `firelane.naming` 이 파일명 문법의
+#   고정점으로 쓴다. **별칭 안에 언더스코어를 쓰지 않는다** — 그것이
+#   파일명 필드 구분자라 `gj_dong` 처럼 경계를 못 찾게 된다.
+scopes:
+  kr:
+    level: nation
+    code: null
+    label: 전국
+    parent: null
+  jngj:
+    level: sido
+    code: '12'
+    label: 전남광주통합특별시
+    parent: kr
+  jngj-dong:
+    level: sigungu
+    code: '12210'
+    label: 전남광주통합특별시 동구
+    parent: jngj
+    former_code: '29110'
+    note: 2026-07-01 개편. 구 광주 동구 29110 → 12210
+  jngj-dong-dm:
+    level: emd
+    code: '12210108'
+    label: 전남광주통합특별시 동구 동명동
+    parent: jngj-dong
+
 # ── 계층 ──────────────────────────────────────────────────────
 # ★ 2026-08-24 신설. MASTER §18-1 이 계층을 산문으로 선언하고 `paths.py` 가
 #   경로를 따로 잡고 있었다. 둘이 어긋나도 아무도 몰랐고, `interim` 은

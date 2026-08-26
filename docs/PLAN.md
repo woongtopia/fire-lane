@@ -75,7 +75,7 @@
 | 20 | 영상판정 유효거리 실측 | 🔴 | `CCTV_RANGE` 가 단일 상수로 못 잡힌다(MASTER §16-1). §1-23 |
 | 21 | 촬영 높이 결정 | 🟡 | 유효거리가 높이에 비례한다. #20 결과가 나오면 장비를 정한다. §1-24 |
 | 22 | `min` → 통과폭 재판정 | 🟡 | `min` 은 표본 하나에 뒤집힌다. `width_fn.py` 로 대조 중. **판정 반영은 실측 후** |
-| 23 | 참조 0곳인 소스 2종 | 🟡 | `building_ledger` · `node_link_changelog`. R4 대상. 종전에 적혀 있던 `node_point` · `fire_access` · `enforcement` · `hydrant_summary` 는 코드에 붙었다(2026-08-26 대조) |
+| 23 | 참조 0곳인 소스 4종 | 🟡 | `building_ledger` · `node_link_changelog` · `enforcement` · `ngii_road_center`. R4 대상. `node_point` · `fire_access` · `hydrant_summary` 는 코드에 붙었다. ★ 종전 `2종` 은 오판이었다 — 강제자가 원문을 통째로 grep 해서 `normalize_raw.py:166` 과 `ingest.py:248` 의 **주석**을 참조로 셌다. 대장의 `enforcement.feeds` 는 처음부터 참조 0곳이라 적고 있었다. 강제자를 AST 기반으로 고쳤다(`_code_only`) |
 | 24 | `node_link` 속성 투입 | 🟡 | `LANES` · `REST_W` 는 **계보가 다른 폭 하한**이다 |
 | 25 | 경로 비용을 차량 기준으로 | 🟡 | `access_corridor()` 가 거리만 쓴다. 판정 반영은 golden 재잠금이 필요하다 |
 | 26 | 차량 제원 확정 | 🔴 | 축거·최소회전반경이 추정값이다. **D-30 에서 보유 차종으로 바꾼다** |
