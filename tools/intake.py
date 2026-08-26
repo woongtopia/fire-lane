@@ -89,15 +89,30 @@ def inbox() -> Path:
     env = os.environ.get("FIRE_LANE_INBOX")
     if env:
         return Path(env).expanduser()
+    # 이름으로 거르지 않는다. `Default User` 를 빼먹어 빈 폴더를 출발지로
+    # 잡은 적이 있다(2026-08-26). 시스템 계정 이름은 기계·로케일마다 달라
+    # 목록으로는 못 막는다. **파일이 실제로 있는 곳**을 고르고, 후보가
+    # 여럿이면 말한다.
+    cands = []
     for base in (Path("/mnt/c/Users"), Path("/c/Users")):
-        if base.is_dir():
-            for u in sorted(base.iterdir()):
-                if u.name in ("Public", "Default", "All Users"):
-                    continue
-                d = u / "Downloads"
-                if d.is_dir():
-                    return d
-    return Path.home() / "Downloads"
+        if not base.is_dir():
+            continue
+        for u in sorted(base.iterdir()):
+            d = u / "Downloads"
+            try:
+                n = sum(1 for x in d.iterdir() if x.is_file())
+            except OSError:
+                continue
+            if n:
+                cands.append((n, d))
+    if not cands:
+        return Path.home() / "Downloads"
+    cands.sort(reverse=True)
+    if len(cands) > 1:
+        print("★ 다운로드 후보가 여럿이다. FIRE_LANE_INBOX 로 못박아라 —")
+        for n, d in cands:
+            print(f"    {n:5}개  {d}")
+    return cands[0][1]
 
 
 def sha256(p: Path, *, chunk: int = 1 << 20) -> str:
