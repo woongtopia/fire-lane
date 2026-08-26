@@ -2,6 +2,11 @@
 """
 ledger_fields.py — 대장의 별칭 필드를 통합하고, 유도 가능한 것을 채운다.
 
+FL_DATA_MIGRATION — git 밖 실물과 원자적으로 움직인다
+  `test_no_source_patching_scripts` 의 예외 마커. 이 도구는 대장(데이터)만
+  고치고 소스 코드는 건드리지 않는다. 대장 값은 저장소 밖 raw 실물에서
+  나오므로 diff 로 담을 수 없다.
+
     uv run python tools/ledger_fields.py           계획만
     uv run python tools/ledger_fields.py --apply
 

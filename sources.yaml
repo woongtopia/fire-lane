@@ -754,6 +754,10 @@ datasets:
     contract:
       encoding: cp949
       layer_must_exist: true
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      layers: ['TL_KODIS_BAS', 'TL_SCCO_EMD', 'TL_SCCO_LI', 'TL_SCCO_SIG', 'TL_SPBD_BULD', 'TL_SPBD_ENTRC', 'TL_SPBD_EQB', 'TL_SPRD_INTRVL', 'TL_SPRD_MANAGE', 'TL_SPRD_RW']
+      layer_used: 'TL_SPRD_MANAGE.shp'
+      columns_error: 'DataSourceError: ''/vsizip//mnt/f/인공_지능_사관학교/파이널_프로젝트_Fire_Lane/fire-lane-data/raw/juso/jus'
   road_rw:
     files:
       - juso/juso_elctrnmap_jngj_20260711.zip
@@ -778,6 +782,10 @@ datasets:
     contract:
       encoding: cp949
       layer_must_exist: true
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      layers: ['TL_KODIS_BAS', 'TL_SCCO_EMD', 'TL_SCCO_LI', 'TL_SCCO_SIG', 'TL_SPBD_BULD', 'TL_SPBD_ENTRC', 'TL_SPBD_EQB', 'TL_SPRD_INTRVL', 'TL_SPRD_MANAGE', 'TL_SPRD_RW']
+      layer_used: 'TL_SPRD_RW.shp'
+      columns_error: 'DataSourceError: ''/vsizip//mnt/f/인공_지능_사관학교/파이널_프로젝트_Fire_Lane/fire-lane-data/raw/juso/jus'
   road_intrvl:
     files:
       - juso/juso_elctrnmap_jngj_20260711.zip
@@ -808,6 +816,10 @@ datasets:
       encoding: cp949
       layer_must_exist: true
 
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      layers: ['TL_KODIS_BAS', 'TL_SCCO_EMD', 'TL_SCCO_LI', 'TL_SCCO_SIG', 'TL_SPBD_BULD', 'TL_SPBD_ENTRC', 'TL_SPBD_EQB', 'TL_SPRD_INTRVL', 'TL_SPRD_MANAGE', 'TL_SPRD_RW']
+      layer_used: 'TL_SPRD_INTRVL.shp'
+      columns_error: 'DataSourceError: ''/vsizip//mnt/f/인공_지능_사관학교/파이널_프로젝트_Fire_Lane/fire-lane-data/raw/juso/jus'
   spotaddr_geom:
     files:
       - juso/juso_spotaddr_geom_jngj_20260801.zip
@@ -908,6 +920,9 @@ datasets:
       - 위도
       - 경도
       scope_min: 1
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['관리번호', '소재지도로명주소', '소재지지번주소', '위도', '경도', '데이터기준일자']
+      encoding_seen: 'cp949'
   ngii_road:
     files:
       - ngii/ngii_basemap_gj9*.zip
@@ -963,6 +978,11 @@ datasets:
 
     contract:
       layer_must_exist: true
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      layers: ['MOCT_LINK', 'MOCT_NODE', 'MULTILINK', 'TURNINFO']
+      layer_used: 'MOCT_LINK.shp'
+      columns: ['LINK_ID', 'F_NODE', 'T_NODE', 'LANES', 'ROAD_RANK', 'ROAD_TYPE', 'ROAD_NO', 'ROAD_NAME', 'ROAD_USE', 'MULTI_LINK', 'CONNECT', 'MAX_SPD', 'REST_VEH', 'REST_W', 'REST_H', 'C-ITS', 'LENGTH', 'UPDATEDATE', 'REMARK', 'HIST_TYPE', 'HISTREMARK']
+      features: 1557364
   node_point:
     files:
       - its/its_nodelink_kr_20260812.zip
@@ -981,6 +1001,11 @@ datasets:
 
     contract:
       layer_must_exist: true
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      layers: ['MOCT_LINK', 'MOCT_NODE', 'MULTILINK', 'TURNINFO']
+      layer_used: 'MOCT_NODE.shp'
+      columns: ['NODE_ID', 'NODE_TYPE', 'NODE_NAME', 'TURN_P', 'UPDATEDATE', 'REMARK', 'HIST_TYPE', 'HISTREMARK']
+      features: 1180035
   turn_restriction:
     files:
       - its/its_nodelink_kr_20260812.zip
@@ -997,6 +1022,11 @@ datasets:
     crs: none
     acquired: 2026-08-09
 
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      layers: ['MOCT_LINK', 'MOCT_NODE', 'MULTILINK', 'TURNINFO']
+      layer_used: 'TURNINFO.dbf'
+      columns: ['NODE_ID', 'TURN_ID', 'ST_LINK', 'ED_LINK', 'TURN_TYPE', 'TURN_OPER', 'REMARK']
+      features: 44125
   # ── 공간 조인 레이어 ─────────────────────────────────────
   cctv:
     files:
@@ -1028,6 +1058,9 @@ datasets:
       - 위도
       - 경도
       scope_min: 1
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['관리기관명', '소재지지번주소', '소재지도로명주소', '카메라대수', '카메라화소', '촬영방면', '보관일수', '설치연도', '위도', '경도', '데이터기준일자']
+      encoding_seen: 'cp949'
   fire_station:
     files:
       - safety/safety_firestation_kr_20240901.csv
@@ -1063,6 +1096,9 @@ datasets:
       rows: 1216
       rows_tolerance: 0.3
       scope_min: 2
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['번호', '소방서 및 안전센터명', '주소', '상위 본부명', '전화번호', 'X좌표', 'Y좌표', '유형', '등록일']
+      encoding_seen: 'cp949'
   poi_store:
     files:
       - sbiz/sbiz_store_kr_20260630.zip
@@ -1090,6 +1126,10 @@ datasets:
         시군구코드 12210(동구) 조건 필수.
       동명동 1,070건 / 음식 421 소매 275.
 
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['상가업소번호', '상호명', '지점명', '상권업종대분류코드', '상권업종대분류명', '상권업종중분류코드', '상권업종중분류명', '상권업종소분류코드', '상권업종소분류명', '표준산업분류코드', '표준산업분류명', '시도코드', '시도명', '시군구코드', '시군구명', '행정동코드', '행정동명', '법정동코드', '법정동명', '지번코드', '대지구분코드', '대지구분명', '지번본번지', '지번부번지', '지번주소', '도로명코드', '도로명', '건물본번지', '건물부번지', '건물관리번호', '건물명', '도로명주소', '구우편번호', '신우편번호', '동정보', '층정보', '호정보', '경도', '위도']
+      encoding_seen: 'utf-8-sig'
+      source: '소상공인시장진흥공단_상가(상권)정보_전남광주_202606.csv'
   # -- 행정경계·건물 (도로명주소 전자지도, 2026-08-11 승인) --
   boundary_emd:
     files:
@@ -1119,6 +1159,10 @@ datasets:
     contract:
       encoding: cp949
       layer_must_exist: true
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      layers: ['TL_KODIS_BAS', 'TL_SCCO_EMD', 'TL_SCCO_LI', 'TL_SCCO_SIG', 'TL_SPBD_BULD', 'TL_SPBD_ENTRC', 'TL_SPBD_EQB', 'TL_SPRD_INTRVL', 'TL_SPRD_MANAGE', 'TL_SPRD_RW']
+      layer_used: 'TL_SCCO_EMD.shp'
+      columns_error: 'DataSourceError: ''/vsizip//mnt/f/인공_지능_사관학교/파이널_프로젝트_Fire_Lane/fire-lane-data/raw/juso/jus'
   building:
     files:
       - juso/juso_elctrnmap_jngj_20260711.zip
@@ -1144,6 +1188,10 @@ datasets:
     contract:
       encoding: cp949
       layer_must_exist: true
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      layers: ['TL_KODIS_BAS', 'TL_SCCO_EMD', 'TL_SCCO_LI', 'TL_SCCO_SIG', 'TL_SPBD_BULD', 'TL_SPBD_ENTRC', 'TL_SPBD_EQB', 'TL_SPRD_INTRVL', 'TL_SPRD_MANAGE', 'TL_SPRD_RW']
+      layer_used: 'TL_SPBD_BULD.shp'
+      columns_error: 'DataSourceError: ''/vsizip//mnt/f/인공_지능_사관학교/파이널_프로젝트_Fire_Lane/fire-lane-data/raw/juso/jus'
   building_entrance:
     files:
       - juso/juso_elctrnmap_jngj_20260711.zip
@@ -1167,6 +1215,10 @@ datasets:
     contract:
       encoding: cp949
       layer_must_exist: true
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      layers: ['TL_KODIS_BAS', 'TL_SCCO_EMD', 'TL_SCCO_LI', 'TL_SCCO_SIG', 'TL_SPBD_BULD', 'TL_SPBD_ENTRC', 'TL_SPBD_EQB', 'TL_SPRD_INTRVL', 'TL_SPRD_MANAGE', 'TL_SPRD_RW']
+      layer_used: 'TL_SPBD_ENTRC.shp'
+      columns_error: 'DataSourceError: ''/vsizip//mnt/f/인공_지능_사관학교/파이널_프로젝트_Fire_Lane/fire-lane-data/raw/juso/jus'
   hydrant_point:
     files:
       - safety/safety_hydrant_point_kr_20240207.csv
@@ -1190,6 +1242,9 @@ datasets:
       hydrant_summary(집계표) 기준 동부소방서 관할 588개 중 공개 31개.
       전량 확보는 여전히 D-30 인터뷰 필요. "588 중 31"은 그대로 발표 논거.
 
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['시설번호', '시설유형코드', '시도명', '시군구명', '시군구코드', '소재지도로명주소', '소재지지번주소', '위도', '경도', '상세위치', '안전센터명', '보호틀유무', '설치연도', '출수압력', '관할기관명', '관할기관전화번호', '데이터기준일자', '제공기관코드', '제공기관명']
+      encoding_seen: 'cp949?'
   # -- 검증·보조 (2026-08-11) --
     contract:
       encoding: cp949
@@ -1236,6 +1291,9 @@ datasets:
 
     contract:
       encoding: cp949
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['연번', '지역명', '구간거리(m)', '폭(m)', '세대수', '데이터기준일자']
+      encoding_seen: 'cp949'
   dem_public:
     files:
       - ngii/ngii_dem_jngj-dong_20251117_35616.zip
@@ -1368,6 +1426,9 @@ datasets:
       → 소화전 레이어는 발표에서 제외. 대신 "588개 중 31개만 공개"를
         D-30 인터뷰 협조요청 근거이자 발표 논거로 사용.
 
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['구분', '계', '주거지역', '상가지역', '고지대', '시장_화재예방강화지구', '소방차진입불가지역', '데이터기준일자']
+      encoding_seen: 'cp949'
 # ── 파이프라인 미투입 (원본만 보관) ─────────────────────────
     contract:
       encoding: cp949
@@ -1419,6 +1480,9 @@ datasets:
       scope_min: 1
     x_col: 경도
     y_col: 위도
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['연번', '위치', '개수', '비고', '위도', '경도', '데이터기준일자']
+      encoding_seen: 'cp949'
   bin_cloth:
     files:
       - gjcity/gjcity_bin_cloth_jngj-dong_20250214.csv
@@ -1442,6 +1506,9 @@ datasets:
       scope_min: 1
     x_col: 경도
     y_col: 위도
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['연번', '자치구', '설치지역(동명)', '설치위치(장소)', '위도', '경도', '데이터기준일자']
+      encoding_seen: 'cp949'
   building_ledger:
     files:
       - eais/eais_bldg_ledger_jngj-dong_20260817.csv
@@ -1459,6 +1526,9 @@ datasets:
     note: "★ BOM 이 붙은 utf-8 이다. 다른 CSV 는 전부 cp949 인데 여기만 다르다.\n높이(m) 기재율 25%. 나머지는 지상층수로 추정해야 한다.\n주용도 숙박 251 · 교육연구 226 → 대피취약 지표.\n주차대수는 회색 구간 상습점유 추정의 입력이다.\n★ 조인키가 다르다. 여기는 관리건축물대장PK, building 은 BD_MGT_SN.\n  지번 또는 공간조인이 필요하다.\n"
     contract:
       encoding: utf-8-sig
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['대지위치', '시군구코드', '법정동코드', '대지구분코드', '번', '지', '관리건축물대장PK', '대장구분코드', '대장구분코드명', '대장종류코드', '대장종류코드명', '도로명대지위치', '건물명', '특수지명', '블록', '로트', '외필지수', '새주소도로코드', '새주소법정동코드', '새주소지상지하코드', '새주소본번', '새주소부번', '동명칭', '주부속구분코드', '주부속구분코드명', '대지면적(㎡)', '건축면적(㎡)', '건폐율(%)', '연면적(㎡)', '용적률산정연면적(㎡)', '용적률(%)', '구조코드', '구조코드명', '기타구조', '주용도코드', '주용도코드명', '기타용동', '지붕코드', '지붕코드명', '기타지붕', '세대수(세대)', '가구수(가구)', '높이(m)', '지상층수', '지하층수', '승용승강기수', '비상용승강기수', '부속건축물수', '부속건축물면적(㎡)', '총동연면적(㎡)', '옥내기계식대수(대)', '옥내기계식면적(㎡)', '옥외기계식대수(대)', '옥외기계식면적(㎡)', '옥내자주식대수(대)', '옥내자주식면적(㎡)', '옥외자주식대수(대)', '옥외자주식면적(㎡)', '허가일', '착공일', '사용승인일', '허가번호년', '허가번호기관코드', '허가번호기관코드명', '허가번호구분코드', '허가번호구분코드명', '호수(호)', '에너지효율등급', '에너지절감률', 'EPI점수', '친환경건축물등급', '친환경건축물인증점수', '지능형건축물등급', '지능형건축물인증점수', '생성일자', '내진설계적용여부', '내진능력']
+      encoding_seen: 'utf-8-sig'
 raw_only:
   ortho:
     what: 항공정사영상 2025 (도엽 35616037/038/047/048). 지상표본거리 25cm

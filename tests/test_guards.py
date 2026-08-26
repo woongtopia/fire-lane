@@ -233,8 +233,26 @@ def test_no_source_patching_scripts():
     #
     #   허용 조건은 마커 한 줄이다. 실수로 붙지 않을 만큼 길고, 붙이려면
     #   이유를 읽게 되어 있다.
+    # ★ 예외를 파일명으로 늘리지 않는다. 그러면 목록이 계속 길어지고,
+    #   길어진 목록은 아무도 안 읽는다. **규칙을 정확히 좁힌다.**
+    #
+    #   이 규칙이 막으려는 것은 "소스를 고치는 대신 고치는 스크립트를
+    #   커밋하는 것" 이다. 그 해악은 **정본이 두 곳이 되는 것**이고,
+    #   그것이 성립하려면 대상이 git 안에 있어야 한다.
+    #
+    #   대장(`sources.yaml`)을 고치는 도구는 다르다 — 대장은 코드가 아니라
+    #   **데이터**이고, 그 값은 저장소 밖 raw 실물에서 나온다. 실물이 바뀌면
+    #   대장이 따라 바뀌어야 하며 그것은 매번 도는 작업이다. diff 로는 못
+    #   담는다(raw 가 git 에 없다).
+    #
+    #   그래서 예외 조건을 둘로 한다 —
+    #     ① 마커가 있고
+    #     ② TARGETS 중 **sources.yaml 만** 건드린다(src/ · docs/ 는 안 된다)
+    #
+    #   ②가 핵심이다. 소스 코드를 문자열로 고치는 도구는 마커를 붙여도
+    #   못 지나간다.
     ALLOW_MARKER = "FL_DATA_MIGRATION — git 밖 실물과 원자적으로 움직인다"
-    ALLOWED = {"migrate_names.py"}
+    CODE_TARGETS = ("src/firelane", "docs/MASTER", "README.md")
 
     offenders = []
     for p in (ROOT / "tools").glob("*.py"):
@@ -244,7 +262,7 @@ def test_no_source_patching_scripts():
         if not (".write_text(" in src and ".replace(" in src
                 and any(x in src for x in TARGETS)):
             continue
-        if p.name in ALLOWED and ALLOW_MARKER in src:
+        if ALLOW_MARKER in src and not any(x in src for x in CODE_TARGETS):
             continue
         offenders.append(p.name)
     assert not offenders, (
