@@ -184,12 +184,20 @@ def parse(name: str, *, folder: str | None = None, strict: bool = True) -> Name:
     #   숫자 모양으로는 못 가른다. **통제 어휘만이 고정점이 될 수 있다.**
     #   scope 를 오른쪽부터 찾고, 그 뒤는 전부 vintage·part·rev,
     #   그 앞은 전부 provider·dataset 이다.
+    # ★ 두 번 훑는다. **정규·옛 스코프가 도엽 접두보다 우선**이다.
+    #   한 번에 훑으면 `ngii_basemap_jngj-dong_20260812_gj9708` 에서
+    #   오른쪽의 `gj9708`(도엽)을 먼저 잡아 이미 정규화된 이름을 위반으로
+    #   판정한다. 개명해 놓고 그것을 다시 지적하는 꼴이었다.
     idx = None
     for i in range(len(bits) - 1, 0, -1):
-        if sc.known(bits[i]) or bits[i] in sc.LEGACY or bits[i].startswith(
-                sc.LEGACY_PART_PREFIXES):
+        if sc.known(bits[i]) or bits[i] in sc.LEGACY:
             idx = i
             break
+    if idx is None:
+        for i in range(len(bits) - 1, 0, -1):
+            if bits[i].startswith(sc.LEGACY_PART_PREFIXES):
+                idx = i
+                break
     if idx is None:
         raise NameError_(
             f"스코프 토큰을 못 찾았다: {name!r}\n"
@@ -293,6 +301,109 @@ def check(name: str, *, folder: str | None = None) -> tuple[bool, list[str]]:
     except NameError_ as e:
         return False, [str(e)]
     return n.clean, n.warnings
+
+
+# ── 정규명 산출 ───────────────────────────────────────────────
+# ★ 여기가 규칙의 정본이다. 도구가 아니라 함수에 산다.
+#
+#   종전에는 `migrate_names.py` 안에 `NEEDS_SCOPE = (8개 키)` 로 박혀
+#   있었다. 규칙이 도구 안에 살면 그 도구는 매번 고쳐야 하고, 안 고치면
+#   조용히 통과한다. 이 저장소가 `docs` 에는 강제자를 붙여놓고 파일명은
+#   사람 기억에 맡기고 있었다.
+#
+#   판단은 대장이 한다 — `scope` · `part` · `authority` 를 적으면
+#   그 조합으로 정규명이 결정된다. 코드는 조립만 한다.
+
+
+def canonical(rel: str, entry: dict) -> str | None:
+    """대장 항목이 요구하는 정규 경로. 지금 이름이 이미 맞으면 None.
+
+    `rel` 은 raw 기준 상대경로(`safety/safety_cctv_jngj_20260630.csv`).
+    `entry` 는 `sources.yaml` 의 datasets 항목이다.
+
+    ★ 대장 필드가 파일명을 이긴다. `scope:` 가 적혀 있으면 파일명의
+      스코프 토큰이 무엇이든 그것으로 바뀐다. 그래야 판단을 대장에
+      적는 것만으로 개명이 따라온다.
+
+    ★ 파일명에서 못 읽고 대장에도 없으면 None 을 준다 — **추측하지
+      않는다.** 2026-08-26 에 "끝이 날짜면 그 앞이 스코프" 라고 추측했다가
+      도엽번호(`gj037`)와 관할서(`gj_dong`) 뒤에 스코프를 또 박을 뻔했다.
+      30건 중 22건이 그 오작동이었고 드라이런이 아니었으면 raw 가 망가졌다.
+    """
+    folder, _, fn = rel.partition("/")
+    stem, dot, ext = fn.rpartition(".")
+    if not dot:
+        return None
+    bits = stem.split("_")
+
+    want_scope = entry.get("scope")
+    want_part = entry.get("part")
+    if want_scope is not None and not sc.known(str(want_scope)):
+        return None                       # 대장 스코프가 통제 어휘 밖이다
+
+    # 현재 이름에서 스코프 토큰의 자리를 찾는다.
+    idx = None
+    for i in range(len(bits) - 1, 0, -1):
+        b = bits[i]
+        if sc.known(b) or b in sc.LEGACY or b.startswith(sc.LEGACY_PART_PREFIXES):
+            idx = i
+            break
+
+    if idx is None:
+        # 스코프 토큰이 아예 없다. 대장이 적어줘야 넣는다.
+        if want_scope is None:
+            return None
+        if not re.fullmatch(r"\d{8}|\d{6}|\d{4}", bits[-1]):
+            return None
+        head, vintage, tail = bits[:-1], bits[-1], []
+    else:
+        cur, state = bits[idx], None
+        try:
+            cur, state = sc.resolve(bits[idx])
+        except sc.ScopeError:
+            return None
+        head, tail = bits[:idx], bits[idx + 1:]
+        if state == "part":
+            # 스코프인 척한 도엽이다. 대장이 scope 를 줘야 자리를 비운다.
+            if want_scope is None:
+                return None
+            want_part = want_part or bits[idx]
+            if not tail or not re.fullmatch(r"\d{8}|\d{6}|\d{4}", tail[0]):
+                return None
+            vintage, tail = tail[0], tail[1:]
+        else:
+            if want_scope is None:
+                want_scope = cur
+            if not tail or not re.fullmatch(r"\d{8}|\d{6}|\d{4}", tail[0]):
+                # `gj_dong` 처럼 스코프 토큰이 두 낱말인 경우가 여기 온다.
+                # 대장이 scope 를 적어야 나머지를 버릴 수 있다.
+                if entry.get("scope") is None:
+                    return None
+                rest = [x for x in tail if not re.fullmatch(r"\d{4,8}", x)]
+                nums = [x for x in tail if re.fullmatch(r"\d{8}|\d{6}|\d{4}", x)]
+                if len(nums) != 1:
+                    return None
+                # 버려지는 낱말은 authority 로 옮겨졌어야 한다.
+                if rest and not entry.get("authority"):
+                    return None
+                vintage, tail = nums[0], []
+            else:
+                vintage, tail = tail[0], tail[1:]
+
+    rev = None
+    if tail and REV_RE.match(tail[-1]):
+        rev = tail[-1]
+        tail = tail[:-1]
+    if want_part is None and tail:
+        want_part = tail[0]
+
+    out = head + [str(want_scope), vintage]
+    if want_part:
+        out.append(str(want_part))
+    if rev:
+        out.append(rev)
+    new = f"{folder}/{'_'.join(out)}.{EXT_ALIAS.get(ext.lower(), ext.lower())}"
+    return None if new == rel else new
 
 
 # ── 대장 패턴 ─────────────────────────────────────────────────
