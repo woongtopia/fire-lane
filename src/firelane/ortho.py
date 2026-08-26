@@ -92,7 +92,7 @@ def sheet_origin_5186(key: str, w_px: int, h_px: int) -> Affine:
 
 
 def main():
-    tifs = sorted(glob.glob(str(RAW / "ngii" / "ngii_ortho_gj*.tif")))
+    tifs = sorted(glob.glob(str(RAW / "ngii" / "ngii_ortho_jngj-dong_20251231_gj0*.tif")))
     if not tifs:
         print("[SKIP] 정사영상 TIF 없음. sources.yaml 의 ortho 참조")
         return

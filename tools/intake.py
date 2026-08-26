@@ -60,7 +60,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import re
 import shutil
 import sys
@@ -71,49 +70,25 @@ import yaml
 
 from firelane import naming as nm
 from firelane.paths import LANDING, ROOT
+from firelane.paths import inbox as _inbox
 
 KST = timezone(timedelta(hours=9))
 LEDGER = ROOT / "data" / "_intake.json"
 
 # 브라우저가 실제로 떨구는 부산물. landing 으로 올리지 않는다.
-JUNK = re.compile(r"\.(crdownload|part|tmp|partial)$|^~\$|^\.DS_Store$")
+# 브라우저·OS 부산물과 **작업 스크립트**. landing 으로 올리지 않는다.
+# ★ 2026-08-26. `apply.sh` · `docx_fix.py` · `desktop.ini` 가 landing 에
+#   올라갔다. 다운로드 폴더는 사용자의 작업 공간이라 데이터만 있지 않다.
+#   확장자 화이트리스트가 아니라 블랙리스트인 이유는, 새 데이터 형식이
+#   왔을 때 조용히 막히는 편보다 쓰레기가 한 번 섞이는 편이 낫기 때문이다.
+JUNK = re.compile(
+    r"\.(crdownload|part|tmp|partial|sh|py|mjs|ini|lnk|url|exe|msi|bat)$"
+    r"|^~\$|^\.DS_Store$|^desktop\.ini$", re.I)
 
 
-def inbox() -> Path:
-    """출발지. 정적이다.
-
-    ★ WSL 에서 윈도우 다운로드는 `/mnt/c/Users/<user>/Downloads` 다.
-      사용자명이 기계마다 다르므로 자동탐색하되, **찾은 결과를 출력**한다.
-      조용히 다른 폴더를 보는 것이 제일 나쁘다.
-    """
-    env = os.environ.get("FIRE_LANE_INBOX")
-    if env:
-        return Path(env).expanduser()
-    # 이름으로 거르지 않는다. `Default User` 를 빼먹어 빈 폴더를 출발지로
-    # 잡은 적이 있다(2026-08-26). 시스템 계정 이름은 기계·로케일마다 달라
-    # 목록으로는 못 막는다. **파일이 실제로 있는 곳**을 고르고, 후보가
-    # 여럿이면 말한다.
-    cands = []
-    for base in (Path("/mnt/c/Users"), Path("/c/Users")):
-        if not base.is_dir():
-            continue
-        for u in sorted(base.iterdir()):
-            d = u / "Downloads"
-            try:
-                n = sum(1 for x in d.iterdir() if x.is_file())
-            except OSError:
-                continue
-            if n:
-                cands.append((n, d))
-    if not cands:
-        return Path.home() / "Downloads"
-    cands.sort(reverse=True)
-    if len(cands) > 1:
-        print("★ 다운로드 후보가 여럿이다. FIRE_LANE_INBOX 로 못박아라 —")
-        for n, d in cands:
-            print(f"    {n:5}개  {d}")
-    return cands[0][1]
-
+# ★ inbox() 는 `firelane.paths` 로 옮겼다(2026-08-26). 경로 정본은 거기다 —
+#   여기 두었더니 `doctor.py` 가 쓰려고 sys.path 를 조작했고 규칙에 걸렸다.
+inbox = _inbox
 
 def sha256(p: Path, *, chunk: int = 1 << 20) -> str:
     h = hashlib.sha256()
@@ -156,7 +131,7 @@ def propose(src: Path, ds: dict) -> dict:
     # 대장에 이미 있는 항목인가 — 문서번호가 제일 강한 단서다.
     if out["doc_no"]:
         for k, v in ds.items():
-            blob = json.dumps(v, ensure_ascii=False)
+            blob = json.dumps(v, ensure_ascii=False, default=str)
             if out["doc_no"] in blob.upper():
                 out["matched_key"] = k
                 pat = v.get("file", "")

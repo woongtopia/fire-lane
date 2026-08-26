@@ -1096,25 +1096,6 @@ def test_acquire_ledger_is_stable_when_nothing_changed():
         "무변경 반환보다 먼저 at 을 찍으면 소용이 없다"
 
 
-def test_naver_join_flags_small_samples():
-    """네이버 대조가 표본이 작을 때 그것을 말하는가.
-
-    ★ 2026-08-23. `n=10` 에서도 "전수 대조에 쓸 수 있다" 고 단언했다.
-      표준편차 추정 자체가 흔들리는 크기다 — `n=10` 에 `sd=0.35` 를 관측하면
-      참값이 0.56 까지 갈 수 있고, 그것은 기준(0.5)을 넘는다.
-
-      이 저장소가 소방서 7구간을 게이트로 쓰고 그 결과를 "외부 검증" 이라
-      부른 것과 같은 종류다. **표본이 작다는 사실을 말하지 않는 결론은
-      결론이 아니다.**
-    """
-    src = (ROOT / "tools/naver_join.py").read_text(encoding="utf-8")
-    assert "sd_hi" in src, "산포의 신뢰 상한을 계산하지 않는다"
-    assert "잠정" in src, "표본이 작을 때 잠정임을 말하지 않는다"
-    # 상한 계산이 판정보다 앞서야 경고가 의미를 갖는다
-    assert src.index("sd_hi =") < src.index('if abs(med) < 0.3'), \
-        "판정 뒤에 상한을 계산하면 경고가 늦다"
-
-
 def test_review_page_uses_our_own_ortho():
     """대조 페이지가 **우리** 정사영상을 쓰는가.
 
@@ -1243,6 +1224,26 @@ def test_ci_installs_what_the_tests_import():
             if tok.startswith("-") or tok == ".":
                 continue
             installed.add(re.split(r"[<>=\[]", tok)[0].lower())
+
+    # ★ 2026-08-27. CI 가 `pip install` 손목록에서 `uv sync --all-extras` 로
+    #   바뀌었다. 이 검사는 `pip install` 만 읽고 있어서 **설치 목록을 빈
+    #   집합으로 보고** shapely·pyyaml 이 없다고 했다. 검사 자체가 낡은
+    #   가정 위에 서 있었던 것이다 — 정본이 둘이면 어긋난다(§18-3)의
+    #   또 다른 얼굴이다.
+    #
+    #   uv sync 는 pyproject 를 통째로 깐다. 그러니 손목록을 유지하지 말고
+    #   **pyproject 를 읽는다.** 목록을 손으로 관리하지 않는 것이 이 저장소의
+    #   방식이다.
+    if re.search(r"uv sync", ci):
+        import tomllib
+        with open(ROOT / "pyproject.toml", "rb") as fh:
+            pp = tomllib.load(fh)
+        deps = list(pp["project"].get("dependencies", []))
+        if "--all-extras" in ci:
+            for group in pp["project"].get("optional-dependencies", {}).values():
+                deps += list(group)
+        for d in deps:
+            installed.add(re.split(r"[<>=\[; ]", d)[0].strip().lower())
 
     # 로컬 전용 도구(pandas 등)를 쓰는 테스트는 skip 으로 빠지므로 제외한다.
     # 여기서 보는 것은 **모듈 최상단** import — 그것은 수집 단계에서 죽는다.

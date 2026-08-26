@@ -1,0 +1,75 @@
+{
+ "files": {
+  "2025년 소방자동차 다수공급자 계약(MAS) 제작규격 선택장비.pdf": {
+   "sha256": "90c188fc2bd192df76f1b4f50d2baf689987ee747088e931525b8932ccb0796d",
+   "bytes": 245690,
+   "origin_name": "2025년 소방자동차 다수공급자 계약(MAS) 제작규격 선택장비.pdf",
+   "seen_at": "2026-08-27T07:58:59+09:00",
+   "from": "/mnt/c/Users/Fox/Downloads"
+  },
+  "2025년 소방자동차 다수공급자 계약(MAS) 차종별 제작규격.pdf": {
+   "sha256": "0a535f5e927a726410ce9a3c35bbf8aaeea0093cce35cd100799d017ef253ced",
+   "bytes": 1153787,
+   "origin_name": "2025년 소방자동차 다수공급자 계약(MAS) 차종별 제작규격.pdf",
+   "seen_at": "2026-08-27T07:58:59+09:00",
+   "from": "/mnt/c/Users/Fox/Downloads"
+  },
+  "29. 특수구급차(KFS-1-0029-2025-01).pdf": {
+   "sha256": "b4fec99a5e721e396d92995bb11d18412cbd8bbbb4836cce214298f36985813d",
+   "bytes": 630841,
+   "origin_name": "29. 특수구급차(KFS-1-0029-2025-01).pdf",
+   "seen_at": "2026-08-27T07:58:59+09:00",
+   "from": "/mnt/c/Users/Fox/Downloads"
+  },
+  "6. 소방차 도장 및 표지(KFS-1-0006-2024-01).pdf": {
+   "sha256": "54d2f9fdae6d7ee1b33d68b62bc796a7cb9eefe1049cf0f9b53b4174cc7ca91b",
+   "bytes": 5547696,
+   "origin_name": "6. 소방차 도장 및 표지(KFS-1-0006-2024-01).pdf",
+   "seen_at": "2026-08-27T07:59:00+09:00",
+   "from": "/mnt/c/Users/Fox/Downloads"
+  },
+  "apply.sh": {
+   "sha256": "16669a38b853439ef80541b01a620b13e644d06ac2b7c86f9a063564c2132043",
+   "bytes": 87967,
+   "origin_name": "apply.sh",
+   "seen_at": "2026-08-27T07:59:00+09:00",
+   "from": "/mnt/c/Users/Fox/Downloads"
+  },
+  "apply8.sh": {
+   "sha256": "0b5ee6825d874a00f6babf0f18f7b81887723e4f941b075d42e3fbe350b0d55c",
+   "bytes": 22918,
+   "origin_name": "apply8.sh",
+   "seen_at": "2026-08-27T07:59:00+09:00",
+   "from": "/mnt/c/Users/Fox/Downloads"
+  },
+  "apply9.sh": {
+   "sha256": "d6b390fe430a33d48930b00419fdc40558c5c523290931d1645138a43289c94d",
+   "bytes": 35744,
+   "origin_name": "apply9.sh",
+   "seen_at": "2026-08-27T07:59:00+09:00",
+   "from": "/mnt/c/Users/Fox/Downloads"
+  },
+  "desktop.ini": {
+   "sha256": "b029393ea7b7cf644fb1c9f984f57c1980077562ee2e15d0ffd049c4c48098d3",
+   "bytes": 282,
+   "origin_name": "desktop.ini",
+   "seen_at": "2026-08-27T07:59:00+09:00",
+   "from": "/mnt/c/Users/Fox/Downloads"
+  },
+  "docx_check.py": {
+   "sha256": "5ba19dfed8e81b6dd28e64d6894b7d45adc828ec3dc0cf700c7d21652502dd49",
+   "bytes": 5939,
+   "origin_name": "docx_check.py",
+   "seen_at": "2026-08-27T07:59:00+09:00",
+   "from": "/mnt/c/Users/Fox/Downloads"
+  },
+  "docx_fix.py": {
+   "sha256": "40a783305831f58fe296e333ac5a43efa0e1c369a541e417f040a6ce696db8b8",
+   "bytes": 3311,
+   "origin_name": "docx_fix.py",
+   "seen_at": "2026-08-27T07:59:00+09:00",
+   "from": "/mnt/c/Users/Fox/Downloads"
+  }
+ },
+ "at": "2026-08-27T07:59:00+09:00"
+}

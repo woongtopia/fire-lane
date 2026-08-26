@@ -703,11 +703,11 @@ datasets:
       ★ 축거 · 최소회전반경은 여기에도 없다(2026-08-25 재확인, 212쪽 0건).
   node_link_changelog:
     files:
-      - its/its_nodelink_changelog_20260812.csv
+      - its/its_nodelink_changelog_kr_20260812.csv
     scope: kr
     what: 국가교통정보센터 표준노드링크 변경 내역서
     kind: raw_only
-    file: its/its_nodelink_changelog_20260812.csv
+    file: its/its_nodelink_changelog_kr_20260812.csv
     provider: 국가교통정보센터
     updated: '2026-08-12'
     acquired: '2026-08-12'
@@ -865,7 +865,7 @@ datasets:
 
   ngii1k:
     files:
-      - vworld/vworld_map1k*_gjdonggu_20260307.zip
+      - vworld/vworld_map1k*_jngj-dong_20260307.zip
     what: 수치지형도 1:1,000. 도로경계·중심선·보도·평면교차점·가로등폴
     feeds: 폭 산출 주 소스(채택 1,014구간) · 교차부 폴리곤 · 가로등 폴 · 도로중심선
     provider: 브이월드
@@ -876,7 +876,7 @@ datasets:
     crs: EPSG:5186        # .prj 명시 (Korea_2000_Central_Belt_2010)
     vintage: 20260307
     kind: shp_dir
-    file: vworld/vworld_map1k*_gjdonggu_20260307.zip
+    file: vworld/vworld_map1k*_jngj-dong_20260307.zip
     license: 공공누리
     note: |
       ★ 국토정보플랫폼 판(2019~2022, 20도엽)에서 교체했다. retired 참조.
@@ -925,7 +925,7 @@ datasets:
       encoding_seen: 'cp949'
   ngii_road:
     files:
-      - ngii/ngii_basemap_gj9*.zip
+      - ngii/ngii_basemap_jngj-dong_20260812_gj97*.zip
     scope: jngj-dong
     what: 연속수치지도 1:5,000 도로경계면 N3A_A0010000 — 폭 트랜섹트 소스(기하 전용)
     feeds: 폭 트랜섹트 보조 소스 ngii(채택 1구간) · 기하 전용
@@ -936,7 +936,7 @@ datasets:
     #   → datasets.ngii_road_center 참조. segments 는 폴리곤 기하로만 쓰므로
     #     폭 산출에는 지장이 없다. 속성 교차검증 축만 그쪽으로 이동했다.
     kind: shp_zip_multi
-    file: ngii/ngii_basemap_gj9*.zip      # 광주 037/038/047/048 4도엽
+    file: ngii/ngii_basemap_jngj-dong_20260812_gj97*.zip      # 광주 037/038/047/048 4도엽
     layer: N3A_A0010000.shp
     crs: EPSG:5179
     encoding: cp949                        # 2026-08-17 실물 확인. 구 선언 utf-8 은 틀렸다
@@ -954,6 +954,11 @@ datasets:
     contract:
       encoding: cp949
       layer_must_exist: true
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      layers: ['N3A_A0010000', 'N3A_A0053326', 'N3A_A0070000', 'N3A_B0010000', 'N3A_C0390000', 'N3A_C0423365', 'N3A_C0430000', 'N3A_D0010000', 'N3A_G0010000', 'N3A_G0100000', 'N3A_G0110000', 'N3A_H0010000', 'N3L_A0010000', 'N3L_A0020000', 'N3L_A0033320', 'N3L_B0020000', 'N3L_C0070000', 'N3L_E0020000', 'N3L_F0010000', 'N3L_F0040000', 'N3L_G0030000', 'N3P_C0330000', 'N3P_C0380000', 'N3P_F0020000', 'N3P_H0040000']
+      layer_used: 'N3A_A0010000.shp'
+      columns: ['gid', 'fmta', 'scls', 'ufid']
+      features: 216
   node_link:
     files:
       - its/its_nodelink_kr_20260812.zip
@@ -1334,14 +1339,14 @@ datasets:
 
   ortho:
     files:
-      - ngii/ngii_ortho_gj*.*
+      - ngii/ngii_ortho_jngj-dong_20251231_gj0*
     scope: jngj-dong
     what: 항공정사영상 2025 (도엽 35616037/038/047/048). 지상표본거리 25cm
     feeds: 항공영상 타일 1,423장. ortho.py 가 4도엽을 직접 읽는다(raw_only)
     crs_native: 5186
     vintage: TODO
     kind: raw_only
-    file: ngii/ngii_ortho_gj*.*
+    file: ngii/ngii_ortho_jngj-dong_20251231_gj0*
     crs: EPSG:5186
     url: https://map.ngii.go.kr
     license: 국토지리정보원
@@ -1362,7 +1367,7 @@ datasets:
   # ── 좌표 없는 표 (참조용) ────────────────────────────────
   enforcement:
     files:
-      - gjcity/gjcity_parking_enforce_dongu_*.csv
+      - gjcity/gjcity_parking_enforce_jngj-dong_202*.csv
     scope: jngj-dong
     what: 동구 불법주정차 단속 2판 (2022-01~2023-10 85,380건 + 2024년). 이어붙여 쓴다
     feeds: ★ 참조 0곳. 85,380행을 ingest 하고 아무도 안 읽는다. 시간대별 주차 밀도로 needs_cv 를 가르는 데 쓸 수 있다
@@ -1374,7 +1379,7 @@ datasets:
     # ★ 2026-08-25. csv_table 은 정렬 첫 번째 하나만 읽어 **옛 판만**
     #   쓰이고 있었다. 두 판을 이어붙이는 kind 로 바꾼다(DECISIONS §71).
     kind: csv_table_multi
-    file: gjcity/gjcity_parking_enforce_dongu_*.csv
+    file: gjcity/gjcity_parking_enforce_jngj-dong_202*.csv
     crs: none
     encoding: cp949
     acquired: 2026-08-09
@@ -1401,6 +1406,9 @@ datasets:
       #   조사하지 않는다. ingest 가 빈 값으로 채우고 그 사실을 기록한다.
       optional_cols:
       - 비고
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['위반일자', '위반시간', '위반장소명', '과태료', '비고', '데이터기준일자']
+      encoding_seen: 'cp949'
   hydrant_summary:
     files:
       - safety/safety_hydrant_summary_jngj-dong_20250731.csv
@@ -1441,14 +1449,14 @@ datasets:
       rows_tolerance: 0.4
   ngii_road_center:
     files:
-      - ngii/ngii_basemap_gj9*.zip
+      - ngii/ngii_basemap_jngj-dong_20260812_gj97*.zip
     scope: jngj-dong
     what: 연속수치지도 1:5,000 도로중심선 N3L_A0020000. rvwd(도로폭)·onsd(일방통행)
     crs_native: 5179
     crs: EPSG:5179
     vintage: 20260812
     kind: shp_zip_multi
-    file: ngii/ngii_basemap_gj9*.zip
+    file: ngii/ngii_basemap_jngj-dong_20260812_gj97*.zip
     layer: N3L_A0020000.shp
     encoding: cp949
     acquired: '2026-08-17'
@@ -1457,6 +1465,11 @@ datasets:
     contract:
       encoding: cp949
       layer_must_exist: true
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      layers: ['N3A_A0010000', 'N3A_A0053326', 'N3A_A0070000', 'N3A_B0010000', 'N3A_C0390000', 'N3A_C0423365', 'N3A_C0430000', 'N3A_D0010000', 'N3A_G0010000', 'N3A_G0100000', 'N3A_G0110000', 'N3A_H0010000', 'N3L_A0010000', 'N3L_A0020000', 'N3L_A0033320', 'N3L_B0020000', 'N3L_C0070000', 'N3L_E0020000', 'N3L_F0010000', 'N3L_F0040000', 'N3L_G0030000', 'N3P_C0330000', 'N3P_C0380000', 'N3P_F0020000', 'N3P_H0040000']
+      layer_used: 'N3L_A0020000.shp'
+      columns: ['gid', 'dvyn', 'edpt', 'fmta', 'name', 'onsd', 'pvqt', 'rddv', 'rdln', 'rdnm', 'rdnu', 'rest', 'rvwd', 'scls', 'stpt', 'ufid']
+      features: 487
   bin_trash:
     files:
       - gjcity/gjcity_bin_trash_jngj-dong_20241130.csv

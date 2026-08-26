@@ -730,9 +730,9 @@ C  5구간   단순 무작위 · 봉인                외부 검증용
 하고, 12m 이상은 재봐야 판정이 안 바뀌므로 얇게 한다.
 
 ```
-tools/naver_check.py    표본 + 봉인
-tools/naver_page.py     입력 페이지 (미니맵 · 방위)
-tools/naver_join.py     봉인 해제 + 대조
+tools/naver_check.py (삭제됨)    표본 + 봉인
+tools/naver_page.py (삭제됨)     입력 페이지 (미니맵 · 방위)
+tools/naver_join.py (삭제됨)     봉인 해제 + 대조
 ```
 
 **판단 기준**

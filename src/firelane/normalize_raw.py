@@ -190,23 +190,32 @@ RULES: list[tuple[str, str, str]] = [
 ]
 
 # 없으면 파이프라인이 도는 데 지장이 있는 것
-REQUIRED = [
-    "juso/juso_elctrnmap_jngj_20260711.zip",
-    "vworld/vworld_map1k_gjdonggu_20260307.zip",     # 폭 산출 주 소스
-    "vworld/vworld_map1k_ngi_gjdonggu_20260307.zip", # 북부 12도엽 보완분
-    "its/its_nodelink_kr_20260812.zip",
-    "ngii/ngii_basemap_gj9708_20260812.zip",
-    "ngii/ngii_dem_gj35616_20251117.zip",
-    "safety/safety_cctv_jngj_20260630.csv",
-    "safety/safety_hydrant_point_kr_20240207.csv",
-    "safety/safety_hydrant_summary_gj_dong_20250731.csv",
-    "safety/safety_fire_access_gj_dong_20250731.csv",
-    "safety/safety_firestation_kr_20240901.csv",
-    "gjcity/gjcity_streetlight_dongu_20240415.csv",
-    "gjcity/gjcity_parking_enforce_dongu_20240108.csv",
-    "sbiz/sbiz_store_kr_20260630.zip",
-    "eais/eais_bldg_ledger_gjdonggu_20260817.csv",
-]
+#
+# ★ 2026-08-26. 종전에는 옛 파일명 15개를 하드코딩했다. 개명 뒤 9건이
+#   "★없음 — 재취득할 것" 으로 떴는데 **전부 오탐**이었다. 실물은 있고
+#   목록만 낡았다. 잘못된 경보는 진짜 경보를 못 믿게 만든다.
+#
+#   대장에서 유도한다. 대장의 `file` 이 정본이고, 그것은 개명과 함께 움직인다.
+def _required() -> list[str]:
+    import yaml
+
+    from firelane.paths import ROOT as _R
+    try:
+        d = yaml.safe_load((_R / "sources.yaml").read_text(encoding="utf-8")) or {}
+    except OSError:
+        return []
+    out = []
+    for e in (d.get("datasets") or {}).values():
+        if e.get("kind") in (None, "raw_only"):
+            continue                       # 문서·참고자료는 필수가 아니다
+        for pat in (e.get("files") or ([e["file"]] if "file" in e else [])):
+            out.append(str(pat))
+    return sorted(set(out))
+
+
+# ★ 이름은 그대로 둔다. `test_normalize_rules` 가 이 이름으로 참조하고,
+#   MASTER 도 그렇게 적는다. **바뀐 것은 값의 출처이지 계약이 아니다.**
+REQUIRED = _required()
 
 # 이번 재확보에서 못 받은 것. 결손이지 폐기가 아니다(MASTER §18-12).
 # 지우면 잊는다. 목록에 남겨야 다음에 받을 때 뜬다.
@@ -280,6 +289,27 @@ def find_downloads() -> Path | None:
     return None
 
 
+def _entry_for(rel: str) -> dict | None:
+    """이 상대경로가 어느 대장 항목인가. provider_dataset 접두로 맞춘다."""
+    import yaml
+
+    from firelane.paths import ROOT as _R
+    try:
+        d = yaml.safe_load((_R / "sources.yaml").read_text(encoding="utf-8")) or {}
+    except OSError:
+        return None
+    stem = rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    best = None
+    for e in (d.get("datasets") or {}).values():
+        for pat in (e.get("files") or ([e["file"]] if "file" in e else [])):
+            base = str(pat).rsplit("/", 1)[-1].split("*")[0].rsplit(".", 1)[0]
+            base = re.sub(r"_(kr|jngj|jngj-dong|dongu|gjdonggu)?_?\d{4,8}$", "", base)
+            if base and stem.startswith(base) and (
+                    best is None or len(base) > best[0]):
+                best = (len(base), e)
+    return best[1] if best else None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("src", nargs="?", help="다운로드 폴더")
@@ -322,6 +352,22 @@ def main():
             if not m:
                 continue
             name = f.name if tmpl is None else (tmpl.format(*m.groups()) if m.groups() else tmpl)
+            # ── FL_CANON_POST ────────────────────────────────
+            # ★ RULES 의 템플릿은 **옛 이름**을 만든다
+            #   (`safety_kfs_pumptruck_{0}.hwpx` — 스코프 토큰이 없다).
+            #   `naming.canonical` 이 새 이름을 만든다. 규칙이 두 곳에 있으면
+            #   **무한 왕복**이 난다 — acquire 가 옛 이름으로 넣고,
+            #   migrate_names 가 새 이름으로 고치고, 다음 acquire 가 되돌린다.
+            #   2026-08-26 에 실제로 12건이 그렇게 되돌아갔다.
+            #
+            #   RULES 는 "어느 소스인가" 만 정하고 **파일명은 canonical 이
+            #   정한다.** 정본은 하나다.
+            from firelane import naming as _nm
+            _rel = f"{folder}/{name}"
+            _ent = _entry_for(_rel)
+            _canon = _nm.canonical(_rel, _ent) if _ent is not None else None
+            if _canon:
+                folder, name = _canon.split("/", 1)
             dst = (src / name) if a.in_place else (RAW / folder / name)
             # ★ 2026-08-23. 여기가 **크기만** 보고 있었다.
             #     if dst.exists() and dst.stat().st_size == f.stat().st_size:
@@ -371,7 +417,7 @@ def main():
 
     print("\n[필수 파일 점검]")
     miss = []
-    for r in REQUIRED:
+    for r in _required():
         ok = (RAW / r).exists()
         print(f"  {'OK  ' if ok else '★없음'} {r}")
         if not ok:
