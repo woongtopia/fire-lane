@@ -63,7 +63,7 @@ from pathlib import Path
 import yaml
 
 from firelane import scope as sc
-from firelane.paths import RAW, ROOT
+from firelane.paths import QUARANTINE, RAW, ROOT
 
 KST = timezone(timedelta(hours=9))
 LEDGER = ROOT / "data" / "_acquire.json"
@@ -101,16 +101,35 @@ def plan() -> list[dict]:
     d = yaml.safe_load(YAML.read_text(encoding="utf-8")) or {}
     ds = d.get("datasets") or {}
 
-    # raw 상대경로 → 대장 항목. 글롭은 접두로 맞춘다.
+    # raw 상대경로 → 대장 항목.
+    #
+    # ★ 2026-08-27. 여기가 12건이 개명되지 않은 원인이었다.
+    #   base 를 `safety_kfs_pumptruck_kr_20251224` 로 잡았는데 실물은
+    #   `safety_kfs_pumptruck_20251224` 라 startswith 가 실패했다.
+    #   매칭이 안 되니 canonical 이 None 을 내고 "개명 대상 0건" 이 됐다.
+    #
+    #   ★★ 이것은 땜질이다. 근본은 **대장의 `file` 에서
+    #   `provider_dataset` 을 역산하고 있다**는 것이고, 그 역산이
+    #   `plan()` · `normalize_raw._entry_for()` · `_repair_globs()`
+    #   **세 곳에 각기 다르게** 구현돼 있다. 한 곳을 고칠 때마다 다른
+    #   곳을 안 봤고, 그래서 같은 사고가 세 번 났다.
+    #
+    #   해법은 대장에 `stem:` 을 명시해 역산 자체를 없애는 것이다.
+    #   그때 이 블록은 통째로 지운다.
     entry_of: dict[str, dict] = {}
+    scopes = "|".join(re.escape(x) for x in
+                      sorted(sc.spec(), key=len, reverse=True))
+    legacy = "|".join(re.escape(x) for x in sc.LEGACY)
+    trim = re.compile(rf"_(?:{scopes}|{legacy})?_?\d{{4,8}}.*$")
     for _k, e in ds.items():
-        pat = e.get("file", "")
-        base = pat.rsplit("/", 1)[-1].split("*")[0].rsplit(".", 1)[0]
-        if not base:
-            continue
-        for rel in led:
-            if rel.rsplit("/", 1)[-1].startswith(base):
-                entry_of.setdefault(rel, e)
+        for pat in (e.get("files") or ([e["file"]] if "file" in e else [])):
+            stem = str(pat).rsplit("/", 1)[-1].split("*")[0].rsplit(".", 1)[0]
+            base = trim.sub("", stem).rstrip("_")
+            if len(base) < 4:
+                continue
+            for rel in led:
+                if rel.rsplit("/", 1)[-1].startswith(base + "_"):
+                    entry_of.setdefault(rel, e)
 
     out = []
     for rel in sorted(led):
@@ -279,7 +298,24 @@ def _move_files(pairs: list[dict]) -> list[dict]:
             print(f"    ! {p['old']}  실물 없음 — 건너뛴다")
             continue
         if dst.exists():
-            sys.exit(f"✗ 대상이 이미 있다: {dst}\n  덮어쓰지 않는다. 손으로 확인해라.")
+            # ★ 옛 이름과 새 이름이 **둘 다** raw 에 있는 상태.
+            #   개명이 중간에 끊긴 채 acquire 가 새 이름으로 또 넣으면
+            #   이렇게 된다(2026-08-27, 3건).
+            #
+            #   sha 가 같으면 완전한 중복이므로 옛 것을 격리한다.
+            #   다르면 판단이 필요하니 **거기서만** 멈춘다 — 종전에는
+            #   첫 충돌에서 전체가 죽어 나머지 개명이 통째로 막혔다.
+            if sha256(src) == sha256(dst):
+                q = QUARANTINE / p["old"]
+                q.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(src), str(q))
+                print(f"    격리 {p['old']}  (새 이름과 sha 동일 — 중복)")
+                done.append({**p, "quarantined": True})
+                continue
+            print(f"    ✗ {p['old']}\n"
+                  f"      대상이 이미 있고 sha 가 다르다: {dst.name}\n"
+                  f"      어느 쪽이 정본인지 사람이 정해야 한다. 건너뛴다.")
+            continue
         got = sha256(src)
         if got != p["sha256"]:
             sys.exit(
@@ -304,6 +340,13 @@ def cmd_rollback() -> int:
         return 0
     j = json.loads(JOURNAL.read_text(encoding="utf-8"))
     for p in reversed(j["moved"]):
+        if p.get("quarantined"):
+            q, back = QUARANTINE / p["old"], RAW / p["old"]
+            if q.exists() and not back.exists():
+                back.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(q), str(back))
+                print(f"  ← 격리해제 {p['old']}")
+            continue
         src, dst = RAW / p["new"], RAW / p["old"]
         if src.exists() and not dst.exists():
             shutil.move(str(src), str(dst))

@@ -259,7 +259,7 @@ def cmd_stage(inb: Path, *, apply: bool, force: bool = False) -> int:
         L["at"] = datetime.now(KST).isoformat(timespec="seconds")
         LEDGER.parent.mkdir(parents=True, exist_ok=True)
         LEDGER.write_text(
-            json.dumps(L, ensure_ascii=False, indent=1), encoding="utf-8")
+            json.dumps(L, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"\n{'편입' if apply else '편입 예정'} {moved} · 건너뜀 {skipped}")
     if not apply and moved:
         print("  실제로 옮기려면 --yes")
