@@ -184,3 +184,52 @@ def check() -> None:
 
 if __name__ == "__main__":
     check()
+
+
+def require_lake(*, need: tuple[str, ...] = ("raw",)) -> None:
+    """레이크가 실제로 붙어 있는가. **없으면 여기서 멈춘다.**
+
+    ★ 2026-08-27. `raw` 가 없는 기계에서 `intake --stage` 가 그대로 돌아
+      `landing` 을 새로 만들고 파일 10건을 복사했다. `doctor` 는
+      `✗ layers.raw 이 required 인데 없다` 를 정확히 냈는데, **진단과
+      게이트가 연결돼 있지 않았다.** 판정만 하고 아무도 안 막았다.
+
+      같은 날 두 번 났다 — 리전에서 `apply*.sh` 6건, 그램에서 프로젝트
+      산출물 4건. 도구마다 따로 검사하면 또 빠뜨린다. 관문은 하나여야
+      하고, 경로 해석의 정본인 이 모듈이 그 자리다.
+
+    ★ **빈 디렉터리는 붙은 것으로 치지 않는다.** WSL 은 마운트가 없어도
+      `/mnt/d` 를 만들어 두고, 그러면 `is_dir()` 이 참이 된다.
+      그것을 믿고 쓴 것이 이번 사고다.
+    """
+    import sys
+    table = {"raw": RAW, "landing": LANDING, "norm": NORM,
+             "interim": INTERIM, "quarantine": QUARANTINE}
+    bad = []
+    for n in need:
+        d = table.get(n)
+        if d is None:
+            continue
+        try:
+            empty = not any(d.iterdir())
+        except OSError:
+            empty = True
+        if empty:
+            bad.append((n, d))
+    if not bad:
+        return
+    lines = ["✗ 데이터 레이크가 붙어 있지 않다."]
+    lines += [f"    {n:10} {d}" for n, d in bad]
+    lines += [
+        "",
+        "  확인 —",
+        "    ls /mnt/                          드라이브 문자",
+        '    cmd.exe /c "wmic logicaldisk get name"',
+        "    export FIRE_LANE_DATA=<fire-lane-data 경로>",
+        "",
+        "  ★ 빈 디렉터리는 붙은 것이 아니다. WSL 은 마운트가 없어도",
+        "    /mnt/d 를 만들어 둔다 — 그것을 믿고 쓰다 landing 을",
+        "    엉뚱한 곳에 만들었다(2026-08-27).",
+    ]
+    print("\n".join(lines))
+    sys.exit(2)

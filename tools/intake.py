@@ -203,8 +203,24 @@ def cmd_plan(inb: Path) -> int:
     return 0
 
 
-def cmd_stage(inb: Path, *, apply: bool) -> int:
-    """다운로드 → landing. **원본은 지우지 않는다.**"""
+def cmd_stage(inb: Path, *, apply: bool, force: bool = False) -> int:
+    """다운로드 → landing. **원본은 지우지 않는다.**
+
+    ★ 관문 둘을 통과해야 한다 —
+      ① 레이크가 붙어 있는가(`require_lake`)
+      ② 대장이 아는 파일인가
+
+      ②가 없어서 `apply.sh` · `fire-lane-gis.zip` · 진행일지 PDF 가
+      landing 에 올라갔다. `--plan` 은 "★ 대장에 없는 문서다" 라고
+      경고해 놓고 `--stage` 는 그냥 복사했다 — **경고가 게이트로
+      이어지지 않았다.** 이 저장소가 반복해 배운 그 형태다.
+
+      확장자로는 못 막는다. `.zip` 은 정상 데이터 형식이고
+      `fire-lane-gis.zip` 은 저장소 사본이다. **대장이 판단한다.**
+    """
+    from firelane.paths import require_lake
+    require_lake(need=("raw",))
+    ds = sources_index()
     L = load_ledger()
     known = {v["sha256"] for v in L["files"].values()}
     LANDING.mkdir(parents=True, exist_ok=True)
@@ -214,6 +230,12 @@ def cmd_stage(inb: Path, *, apply: bool) -> int:
             continue
         s = sha256(p)
         if s in known:
+            skipped += 1
+            continue
+        if not force and propose(p, ds)["matched_key"] is None:
+            print(f"건너뜀  {p.name}\n"
+                  f"        대장에 없다. 먼저 datasets 또는 retired 에 적어라"
+                  f"(§18-3c). 정말 올리려면 --force")
             skipped += 1
             continue
         dst = LANDING / p.name          # ★ landing 은 원본명 그대로다
@@ -276,6 +298,8 @@ def main() -> int:
     ap.add_argument("--stage", action="store_true", help="다운로드 → landing")
     ap.add_argument("--audit", action="store_true", help="raw·대장 문법 심사")
     ap.add_argument("--yes", action="store_true", help="실제로 복사한다")
+    ap.add_argument("--force", action="store_true",
+                    help="대장에 없는 파일도 올린다. ★ 먼저 대장에 적어라")
     a = ap.parse_args()
     if a.audit:
         return cmd_audit()
@@ -283,7 +307,7 @@ def main() -> int:
     if a.plan:
         return cmd_plan(inb)
     if a.stage:
-        return cmd_stage(inb, apply=a.yes)
+        return cmd_stage(inb, apply=a.yes, force=a.force)
     return cmd_observe(inb)
 
 

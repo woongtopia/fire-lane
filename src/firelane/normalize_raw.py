@@ -47,6 +47,14 @@ for st in (sys.stdout, sys.stderr):
 
 # 원본 파일명 패턴 → (폴더, 목적지 파일명)
 # 정규식은 소문자 변환 후 매칭한다. 괄호는 브라우저가 &#40; 로 바꾸기도 해서 느슨하게 본다.
+# FL_HYPHEN_SCOPE
+# ★ 2026-08-27. 패스스루 규칙이 `\w+` 를 쓰고 있었는데 `\w` 는 하이픈을
+#   포함하지 않는다. 스코프 별칭이 `jngj-dong` 으로 바뀌면서 **규칙이
+#   자기가 만든 파일을 못 잡게 됐다.** 재취득하면 landing 에 갇힌다 —
+#   2026-08-23 의 `동구_불법 주정차_20250226.csv` 2.9MB 와 같은 사고다.
+#
+#   `test_every_required_file_is_reachable_by_rules` 가 잡았다.
+#   별칭 문법을 바꿀 때 그것을 읽는 곳을 전부 세지 않은 결과다.
 RULES: list[tuple[str, str, str]] = [
     # ── 2026-08-17 소방 계열 3종 재확보 ──────────────────────
     #   ★ 아래 세 줄이 위쪽 기존 규칙보다 먼저 매칭돼야 한다.
@@ -128,7 +136,7 @@ RULES: list[tuple[str, str, str]] = [
     (r"정사영상_(\d{4})_35616(\d{3})\.tif$",    "ngii", "ngii_ortho_gj{1}_{0}1231.tif"),
     (r"정사영상메타데이터_\d+35616(\d{3})\.xml$", "ngii", "ngii_ortho_gj{0}_20251231.xml"),
     (r"공개dem_35616.*\.zip$",                   "ngii", "ngii_dem_gj35616_20251117.zip"),
-    (r"^ngii_(basemap|ortho|dem)_gj\w+_\d{8}\.(zip|tif|xml)$", "ngii", None),
+    (r"^ngii_(basemap|ortho|dem)_gj[\w-]+_\d{8}\.(zip|tif|xml)$", "ngii", None),
 
     # ── vworld · 브이월드 ────────────────────────────────────
     # ★ ngii 와 폴더를 나눈다. 같은 수치지형도라도 원천이 다르면 폴더가 다르다.
@@ -160,7 +168,7 @@ RULES: list[tuple[str, str, str]] = [
     #   이 파일의 위쪽 주석은 *"좌표 없는 시도 소방서 현황(20250701)은
     #   규칙을 두지 않는다"* 라고 적고 있었다. 주석과 코드가 반대였다.
     #   `test_rules_do_not_reimport_retired_files` 가 대장과 대조한다.
-    (r"^safety_\w+_\d{8}\.csv$", "safety", None),
+    (r"^safety_[\w-]+_\d{8}\.csv$", "safety", None),
 
     # ── gjcity · 공공데이터포털(광주 동구) ───────────────────
     # ★ enforcement 가 safety 에서 여기로 옮겨왔다.
@@ -174,19 +182,19 @@ RULES: list[tuple[str, str, str]] = [
     (r"동구_쓰레기통현황_(\d{8})\.csv$",            "gjcity", "gjcity_bin_trash_dongu_{0}.csv"),
     (r"동구_의류수거함위치_(\d{8})\.csv$",          "gjcity", "gjcity_bin_cloth_dongu_{0}.csv"),
     (r"동구_주차장정보.*(\d{8})\.csv$",             "gjcity", "gjcity_parking_dongu_{0}.csv"),
-    (r"^gjcity_\w+_dongu_\d{8}\.csv$", "gjcity", None),
+    (r"^gjcity_[\w-]+_[\w-]+_\d{8}\.csv$", "gjcity", None),
 
     # ── sbiz · 소상공인시장진흥공단 ──────────────────────────
     # ★ 다운로드 사이트가 괄호를 HTML 엔티티로 준다(&#40; &#41;).
     #   쉘·경로에서 계속 문제를 일으키므로 여기서 흡수한다.
     (r"소상공인시장진흥공단_상가.*(\d{8})\.zip$", "sbiz", "sbiz_store_kr_{0}.zip"),
-    (r"^sbiz_store_kr_\d{8}\.zip$", "sbiz", None),
+    (r"^sbiz_store_[\w-]+_\d{8}\.zip$", "sbiz", None),
 
     # ── eais · 건축HUB ───────────────────────────────────────
     # ★ 원본이 "03. 표제부_20260817013434.csv" 다. 앞의 03 은 서식 번호이고
     #   뒤 14자리는 다운로드 시각이다. 데이터 기준일이 아니므로 앞 8자리만 쓴다.
     (r"표제부_(\d{8})\d{6}\.csv$", "eais", "eais_bldg_ledger_gjdonggu_{0}.csv"),
-    (r"^eais_bldg_ledger_\w+_\d{8}\.csv$", "eais", None),
+    (r"^eais_bldg_ledger_[\w-]+_\d{8}\.csv$", "eais", None),
 ]
 
 # 없으면 파이프라인이 도는 데 지장이 있는 것
@@ -209,7 +217,16 @@ def _required() -> list[str]:
         if e.get("kind") in (None, "raw_only"):
             continue                       # 문서·참고자료는 필수가 아니다
         for pat in (e.get("files") or ([e["file"]] if "file" in e else [])):
-            out.append(str(pat))
+            pat = str(pat)
+            # ★ 글롭은 뺀다. 이 목록은 **규칙이 배치할 수 있는가**를
+            #   검사하는 데 쓰이는데(`test_every_required_file_is_
+            #   reachable_by_rules`), 글롭은 실물 이름이 아니라 패턴이라
+            #   `place()` 에 넣을 수 없다. 도엽 묶음처럼 여러 장인 소스는
+            #   글롭이 정상이므로 목록에서 빼는 것이 맞다 —
+            #   그 실물들은 acquire 의 세 판정이 따로 본다.
+            if any(c in pat for c in "*?["):
+                continue
+            out.append(pat)
     return sorted(set(out))
 
 

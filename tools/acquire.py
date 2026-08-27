@@ -489,6 +489,11 @@ def cmd_quarantine(dry: bool) -> int:
 
 
 def main() -> int:
+    # ★ 관문. 레이크가 없으면 여기서 멈춘다 — 판정만 하고 안 막으면
+    #   엉뚱한 곳에 계층을 만든다(2026-08-27).
+    from firelane.paths import require_lake
+    require_lake(need=("raw",))
+
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", action="store_true", help="landing → raw 편입")
     ap.add_argument("--verify", action="store_true", help="raw sha 대조")
