@@ -43,7 +43,7 @@ import numpy as np
 import rasterio
 from rasterio.windows import from_bounds
 
-from firelane import quiet_gdal  # noqa: F401  GDAL cp949 로그 잡음 억제. rasterio 보다 먼저
+from firelane import quiet_gdal  # noqa: F401  ★ import 만으로 GDAL 경고를 끈다
 from firelane.paths import PROCESSED, RAW, ROOT
 
 OUT = PROCESSED

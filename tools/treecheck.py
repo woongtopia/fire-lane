@@ -183,7 +183,7 @@ def check_repo() -> list[F]:
                     out.append(F("T3", BAD, t,
                                  "CODEOWNERS 매치가 없다. 기본값 `*` 줄이"
                                  " 지워졌는지 보라"))
-        except Exception as ex:                              # noqa: BLE001
+        except Exception as ex:
             out.append(F("T3", WARN, "owned_paths", f"소유 판정 불가: {ex}"))
 
     #  T4 — base=repo 계층이 실재하나
@@ -242,7 +242,7 @@ def check_names(rels: set[str], *, src: str) -> list[F]:
             continue
         try:
             n = nm.parse(fn, folder=folder)
-        except Exception as ex:                              # noqa: BLE001
+        except Exception as ex:
             out.append(F("D6", BAD, f"{src}:{rel}", str(ex)))
             continue
         if n.provider != folder:

@@ -499,7 +499,7 @@ def main():
             continue
         try:
             r = build(key, e, tmp)
-        except Exception as ex:                             # noqa: BLE001
+        except Exception as ex:
             r = {"key": key, "status": "FAIL", "error": f"{type(ex).__name__}: {ex}"}
             # ★ FAIL 이면 이 key 의 기존 산출물을 개명해 하류에서 떼어낸다.
             #   2026-08-17 ngii1k FAIL 때 8/13 gpkg 가 남아 segments 가 그것으로
@@ -551,7 +551,7 @@ def main():
     if a.only and man.exists():
         try:
             prev = json.loads(man.read_text(encoding="utf-8")).get("datasets", [])
-        except Exception:                                   # noqa: BLE001
+        except Exception:
             prev = []
         merged = {r["key"]: r for r in prev if isinstance(r, dict) and "key" in r}
         merged.update({r["key"]: r for r in results})

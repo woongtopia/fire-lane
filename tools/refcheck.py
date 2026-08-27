@@ -151,7 +151,7 @@ def check() -> list[tuple[str, str, str]]:
             if pol.get("required") and not L.path(n).is_dir():
                 out.append((FAIL, f"layers.{n}",
                             f"{L.path(n)} — required 인데 없다"))
-    except Exception as ex:                        # noqa: BLE001
+    except Exception as ex:
         out.append((WARN, "layers", f"{type(ex).__name__}: {ex}"[:70]))
 
     return out

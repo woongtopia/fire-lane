@@ -144,10 +144,10 @@ def probe(key: str, e: dict) -> dict | None:
                     info = pyogrio.read_info(f"/vsizip/{src}/{lay}")
                     out["columns"] = list(info["fields"])[:MAX_COLS]
                     out["features"] = int(info["features"])
-                except Exception as ex:            # noqa: BLE001
+                except Exception as ex:
                     out["columns_error"] = f"{type(ex).__name__}: {ex}"[:90]
             return out
-    except Exception as ex:                        # noqa: BLE001
+    except Exception as ex:
         return {"error": f"{type(ex).__name__}: {ex}"[:110]}
     return None
 
