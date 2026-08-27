@@ -205,6 +205,39 @@ def integrity_report() -> None:
         _todo.append("uv run python tools/migrate_names.py --apply --yes"
                      "   (죽은 참조 복구)")
 
+    # ★ 대장의 `ext` 가 실물 확장자 집합과 같은가.
+    #
+    #   2026-08-27. `ledger_stem` 이 이관될 때 raw 에 `.hwp` 만 있어서
+    #   `ext: [hwp]` 로 굳었고, 나중에 들어온 `.pdf` 가 대장 밖으로 판정돼
+    #   **매번 격리 대상**이 됐다. 08-25 에 근거로 인용한 PDF 두 건이다.
+    #
+    #   대장이 실물의 반쪽만 알고 있으면 격리가 잘못 돈다. 그 어긋남을
+    #   여기서 센다 — 격리가 실행되기 **전에** 보여야 한다.
+    from firelane import naming as _nm
+    _ext_bad = []
+    for k, e in (d.get("datasets") or {}).items():
+        want = set(e.get("ext") or [])
+        if not want:
+            continue
+        got = set()
+        for rel in led:
+            try:
+                n = _nm.parse(rel.rsplit("/", 1)[-1], strict=False)
+            except Exception:                      # noqa: BLE001
+                continue
+            stems = e.get("stems") or ([e["stem"]] if e.get("stem") else [])
+            if f"{n.provider}_{n.dataset}" in stems:
+                got.add(n.ext)
+        if got and got != want:
+            _ext_bad.append((k, sorted(want), sorted(got)))
+    m = WARN if _ext_bad else OK
+    print(f"{m} 대장 ext ↔ 실물 확장자 어긋남 {len(_ext_bad)}건")
+    for k, w, g in _ext_bad[:6]:
+        print(f"    {k:22} 선언 {w} · 실물 {g}")
+    if _ext_bad:
+        _todo.append("uv run python tools/ledger_stem.py --apply"
+                     "   (ext 선언이 실물과 다르다 — 격리가 잘못 돈다)")
+
     # quarantine 사유
     qc, qs, qtop = _scan(QUARANTINE)
     if qc > 0:

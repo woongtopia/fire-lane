@@ -306,25 +306,16 @@ def find_downloads() -> Path | None:
     return None
 
 
-def _entry_for(rel: str) -> dict | None:
-    """이 상대경로가 어느 대장 항목인가. provider_dataset 접두로 맞춘다."""
-    import yaml
 
-    from firelane.paths import ROOT as _R
-    try:
-        d = yaml.safe_load((_R / "sources.yaml").read_text(encoding="utf-8")) or {}
-    except OSError:
-        return None
-    stem = rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]
-    best = None
-    for e in (d.get("datasets") or {}).values():
-        for pat in (e.get("files") or ([e["file"]] if "file" in e else [])):
-            base = str(pat).rsplit("/", 1)[-1].split("*")[0].rsplit(".", 1)[0]
-            base = re.sub(r"_(kr|jngj|jngj-dong|dongu|gjdonggu)?_?\d{4,8}$", "", base)
-            if base and stem.startswith(base) and (
-                    best is None or len(base) > best[0]):
-                best = (len(base), e)
-    return best[1] if best else None
+def _entry_for(rel: str) -> dict | None:
+    """이 상대경로가 어느 대장 항목인가. **조회다. 역산이 아니다.**
+
+    ★ 종전에는 대장 `file` 에서 정규식으로 provider_dataset 을 역산했고,
+      그 규칙이 `migrate_names` 와 달라 12건이 개명되지 않았다(08-27).
+      `firelane.ledger.entry_of` 하나로 합쳤다.
+    """
+    from firelane.ledger import entry_of
+    return entry_of(rel)[1] or None
 
 
 def main():

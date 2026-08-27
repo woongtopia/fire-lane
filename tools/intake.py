@@ -118,8 +118,49 @@ def sources_index() -> dict[str, dict]:
 DOC_NO = re.compile(r"(KFS-\d-\d{4}-\d{4}(?:-\d{2})?)", re.I)
 
 
+def _by_rules(name: str) -> str | None:
+    """`normalize_raw.RULES` 가 이 원본명을 배치할 수 있나 → raw 상대경로.
+
+    ★ 2026-08-27 신설. 종전에는 **KFS 문서번호로만** 매칭했다. 그래서
+      문서번호가 없는 일반 데이터가 전부 "대장에 없다" 로 막혔다 —
+      `전남광주통합특별시 동구_불법 주정차 단속현황_20240108.csv` 가
+      그랬다. `enforcement` 는 대장에 있고 RULES 도 이 이름을 잡는데,
+      `propose()` 가 RULES 를 안 봐서 난 오탐이다.
+
+      **관문은 정확해야 한다.** 정상 파일을 막으면 사람이 `--force` 를
+      습관처럼 쓰게 되고, 그러면 관문이 없는 것과 같아진다.
+    """
+    import re as _re
+
+    from firelane.normalize_raw import RULES
+    for pat, folder, tmpl in RULES:
+        m = _re.search(pat, name)
+        if not m:
+            continue
+        return f"{folder}/{tmpl.format(*m.groups()) if tmpl else name}"
+    return None
+
+
+def _stem_of(rel: str) -> str:
+    """raw 상대경로 → provider_dataset. 스코프·날짜 뒤를 떨어낸다."""
+    import re as _re
+
+    from firelane import scope as sc
+    stem = rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    toks = "|".join(_re.escape(x) for x in
+                    sorted(list(sc.spec()) + list(sc.LEGACY),
+                           key=len, reverse=True))
+    return _re.sub(rf"_(?:{toks})?_?\d{{4,8}}.*$", "", stem).rstrip("_")
+
+
 def propose(src: Path, ds: dict) -> dict:
-    """정규명 후보를 낸다. **채택하지 않는다.**"""
+    """정규명 후보를 낸다. **채택하지 않는다.**
+
+    단서를 셋 본다. 강한 순서다 —
+      ① KFS 문서번호   대장 본문에 그대로 적혀 있다. 제일 확실하다
+      ② 취득 규칙      `normalize_raw.RULES` 가 배치할 수 있는가
+      ③ 없음           사람이 정한다
+    """
     stem, ext = nm.split_ext(src.name)
     out = {"origin_name": src.name, "ext": ext, "doc_no": None,
            "matched_key": None, "suggest": None, "why": []}
@@ -128,7 +169,7 @@ def propose(src: Path, ds: dict) -> dict:
     if m:
         out["doc_no"] = m.group(1).upper()
 
-    # 대장에 이미 있는 항목인가 — 문서번호가 제일 강한 단서다.
+    # ① 문서번호
     if out["doc_no"]:
         for k, v in ds.items():
             blob = json.dumps(v, ensure_ascii=False, default=str)
@@ -137,12 +178,34 @@ def propose(src: Path, ds: dict) -> dict:
                 pat = v.get("file", "")
                 base = pat.rsplit("/", 1)[-1].rsplit(".", 1)[0]
                 if "*" not in base:
-                    out["suggest"] = f"{v.get('file','').split('/')[0]}/{base}.{ext}"
+                    out["suggest"] = f"{pat.split('/')[0]}/{base}.{ext}"
                     out["why"].append(
                         f"문서번호 {out['doc_no']} 가 대장 {k} 에 있다")
                 break
 
-    if out["suggest"] is None:
+    # ② 취득 규칙 — 규칙이 배치할 수 있으면 그 결과로 대장 항목을 찾는다
+    if out["matched_key"] is None:
+        placed = _by_rules(src.name)
+        if placed:
+            out["suggest"] = placed
+            # ★ RULES 는 **옛 이름**을 만든다(`..._dongu_...`). 그대로
+            #   stem 을 조회하면 어긋난다. `normalize_raw` 가 그러듯
+            #   여기서도 파서를 거쳐 provider_dataset 만 뽑는다.
+            pstem = _stem_of(placed)
+            for k, v in ds.items():
+                st = v.get("stem") or ""
+                stems = v.get("stems") or ([st] if st else [])
+                if pstem in stems:
+                    out["matched_key"] = k
+                    out["why"].append(
+                        f"취득 규칙이 {placed} 로 배치한다 → 대장 {k}")
+                    break
+            else:
+                out["why"].append(
+                    f"취득 규칙은 {placed} 로 배치하는데 대장 항목이 없다 — "
+                    "stem 이 맞는지 확인하라")
+
+    if out["matched_key"] is None:
         slug = nm.slugify(stem)
         out["why"].append(
             f"대장 매칭 실패. 후보 토큰 — {slug!r} (사람이 정한다)")

@@ -149,6 +149,34 @@ def read(key: str, e: dict) -> tuple[dict | None, str, list[str]]:
     if len(vints) > 1:
         return None, f"vintage 가 여럿이다: {sorted(vints)} — 판이 둘이다", []
 
+    # ★ 같은 stem·scope·vintage 를 가진 raw 실물을 함께 본다.
+    #
+    #   순환이 있었다 — `.pdf` 가 대장에 없어서 `--quarantine` 이 내리고,
+    #   내려가니 실물이 없어 대장에 못 들어간다. 그 둘이 서로를 막았다.
+    #   2026-08-25 에 근거로 인용한 PDF 두 건이 그렇게 격리됐다.
+    #
+    #   대장이 `file` 로 가리키는 것만 보면 "지금 대장에 적힌 것" 밖으로
+    #   못 나간다. **실물이 정본**이므로 stem·scope·vintage 가 같은
+    #   형제 파일은 같은 자산의 다른 판이다. 그것까지 본다.
+    #
+    #   ★ 세 축이 전부 같아야 한다. 그래야 `fire-lane-gis.zip` 같은
+    #     무관한 파일이 섞이지 않는다 — 관문의 정확도가 여기서도 요건이다.
+    _st, _sc, _vt = sorted(stems)[0], sorted(scopes)[0], sorted(vints)[0]
+    _led = ROOT / "data" / "_acquire.json"
+    if _led.exists():
+        import json as _json
+        for rel in _json.loads(_led.read_text(encoding="utf-8"))["files"]:
+            if rel in pats:
+                continue
+            try:
+                n2 = nm.parse(rel.rsplit("/", 1)[-1], strict=False)
+            except nm.NameError_:
+                continue
+            if (f"{n2.provider}_{n2.dataset}" == _st and n2.scope == _sc
+                    and n2.vintage == _vt and n2.part is None):
+                exts.append(n2.ext)
+                pats.append(rel)
+
     out = {"stems": sorted(stems), "scope": scopes.pop(),
            "vintage": vints.pop(), "ext": sorted(set(exts))}
     if parts:

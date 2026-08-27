@@ -94,46 +94,19 @@ def sha256(p: Path, *, chunk: int = 1 << 20) -> str:
 
 def plan() -> list[dict]:
     """(old, new) 목록. **규칙은 naming.canonical() 이 정한다.**"""
-    import yaml
 
     from firelane import naming as nm
     led = json.loads(LEDGER.read_text(encoding="utf-8"))["files"]
-    d = yaml.safe_load(YAML.read_text(encoding="utf-8")) or {}
-    ds = d.get("datasets") or {}
 
-    # raw 상대경로 → 대장 항목.
-    #
-    # ★ 2026-08-27. 여기가 12건이 개명되지 않은 원인이었다.
-    #   base 를 `safety_kfs_pumptruck_kr_20251224` 로 잡았는데 실물은
-    #   `safety_kfs_pumptruck_20251224` 라 startswith 가 실패했다.
-    #   매칭이 안 되니 canonical 이 None 을 내고 "개명 대상 0건" 이 됐다.
-    #
-    #   ★★ 이것은 땜질이다. 근본은 **대장의 `file` 에서
-    #   `provider_dataset` 을 역산하고 있다**는 것이고, 그 역산이
-    #   `plan()` · `normalize_raw._entry_for()` · `_repair_globs()`
-    #   **세 곳에 각기 다르게** 구현돼 있다. 한 곳을 고칠 때마다 다른
-    #   곳을 안 봤고, 그래서 같은 사고가 세 번 났다.
-    #
-    #   해법은 대장에 `stem:` 을 명시해 역산 자체를 없애는 것이다.
-    #   그때 이 블록은 통째로 지운다.
-    entry_of: dict[str, dict] = {}
-    scopes = "|".join(re.escape(x) for x in
-                      sorted(sc.spec(), key=len, reverse=True))
-    legacy = "|".join(re.escape(x) for x in sc.LEGACY)
-    trim = re.compile(rf"_(?:{scopes}|{legacy})?_?\d{{4,8}}.*$")
-    for _k, e in ds.items():
-        for pat in (e.get("files") or ([e["file"]] if "file" in e else [])):
-            stem = str(pat).rsplit("/", 1)[-1].split("*")[0].rsplit(".", 1)[0]
-            base = trim.sub("", stem).rstrip("_")
-            if len(base) < 4:
-                continue
-            for rel in led:
-                if rel.rsplit("/", 1)[-1].startswith(base + "_"):
-                    entry_of.setdefault(rel, e)
+    # ★ 역산을 걷어냈다(2026-08-27). `firelane.ledger.entry_of` 로 조회한다.
+    #   종전에는 대장 `file` 에서 정규식으로 provider_dataset 을 복원했고,
+    #   그 규칙이 `normalize_raw` 와 달라 12건이 "개명 대상 0건" 으로
+    #   조용히 실패했다. 조회기는 하나여야 한다.
+    from firelane.ledger import entry_of
 
     out = []
     for rel in sorted(led):
-        new = nm.canonical(rel, entry_of.get(rel, {}))
+        new = nm.canonical(rel, entry_of(rel)[1])
         if new:
             out.append({"old": rel, "new": new,
                         "sha256": led[rel]["sha256"], "bytes": led[rel]["bytes"]})

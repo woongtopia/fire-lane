@@ -641,14 +641,16 @@ datasets:
           대형   8,500 이하 2,500 이하 3,500 이하
           중형   7,800 이하 2,500 이하 3,200 이하
   kfs_ambulance_special:
-    stem: safety_kfs_ambulance_special
-    ext: [hwp]
+    file: safety/safety_kfs_ambulance_special_kr_20251224.hwp
     files:
       - safety/safety_kfs_ambulance_special_kr_20251224.hwp
+      - safety/safety_kfs_ambulance_special_kr_20251224.pdf
+    stem: safety_kfs_ambulance_special
+    ext: [hwp, pdf]
+    primary: hwp
     scope: kr
     what: 소방장비 기본규격 — 특수구급차 (KFS-1-0029-2025-01)
     kind: raw_only
-    file: safety/safety_kfs_ambulance_special_kr_20251224.hwp
     provider: 소방청
     updated: '2025-12-24'
     acquired: '2026-08-24'
@@ -690,14 +692,16 @@ datasets:
       §3.3 작업높이 15m 이상 25m 미만 · 전장 8.5 이하 · 전폭 2.5 이하 · 전고 3.8 이하.
       동명동 골목에 실제로 들어가는 차종이 펌프차가 아닐 수 있어 같이 받았다.
   mas_vehicle_spec:
-    stem: safety_mas_vehicle_spec
-    ext: [hwp]
+    file: safety/safety_mas_vehicle_spec_kr_20241111.hwp
     files:
       - safety/safety_mas_vehicle_spec_kr_20241111.hwp
+      - safety/safety_mas_vehicle_spec_kr_20241111.pdf
+    stem: safety_mas_vehicle_spec
+    ext: [hwp, pdf]
+    primary: hwp
     scope: kr
     what: 2025년 소방자동차 다수공급자 계약(MAS) 차종별 제작규격
     kind: raw_only
-    file: safety/safety_mas_vehicle_spec_kr_20241111.hwp
     provider: 소방청
     updated: '2024-11-11'
     acquired: '2026-08-23'

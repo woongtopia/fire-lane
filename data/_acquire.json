@@ -12,6 +12,10 @@
    "sha256": "8f6c649ddd76aa624e0039be21de6ae25878ac59040328a315497b286a6ebf77",
    "bytes": 3260
   },
+  "gjcity/gjcity_parking_enforce_jngj-dong_20240108.csv": {
+   "sha256": "cf64a54d8dbe19c27621cec50d9b95319b9e7b9873422c5312a848cbece850e1",
+   "bytes": 5009386
+  },
   "gjcity/gjcity_parking_enforce_jngj-dong_20250226.csv": {
    "sha256": "4cb4c4e95353af782b4fdf8cf9726603ca0fff2b1b12fbbc631f3939e49fbf78",
    "bytes": 3046281
@@ -157,5 +161,5 @@
    "bytes": 17086559
   }
  },
- "at": "2026-08-27T09:47:41+09:00"
+ "at": "2026-08-27T10:07:10+09:00"
 }
