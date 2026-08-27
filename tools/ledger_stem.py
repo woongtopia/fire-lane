@@ -61,6 +61,21 @@ YAML = ROOT / "sources.yaml"
 
 DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 
+# ★ 여러 파일이 **한 데이터셋**인 kind. `ingest.py:65` 가 그렇게 적고 있다.
+#
+#   `ngii1k` 이 그 예다 — SHP 판(74도엽)과 NGI 텍스트 판(143도엽)이
+#   서로 다른 zip 인데 `collect()` 가 **도엽번호를 키로 병합**한다.
+#   같은 도엽·같은 연도면 SHP 를 쓴다는 우선순위도 코드에 있다.
+#
+#   `_ngi` 는 도엽 조각이 아니라 **포맷 판**이라 `part` 로 표현이 안 된다.
+#   파일명 문법상 `dataset` 토큰의 일부이므로 `stems` 복수로 적는다.
+#
+# ★ 묶음 kind 에만 허용한다. 단수 kind 에서 stem 이 여럿이면 여전히
+#   오류다 — 2026-08-18 에 `src = hits[0]` 가 SHP 판만 쓰고 NGI 보완분
+#   12도엽을 통째로 버려 755구간(69%)이 폴리곤 밖이었다.
+#   "여럿이어도 괜찮다" 를 전역으로 열면 그 사고가 되돌아온다.
+BUNDLE_KINDS = {"ngii1k", "ngii_1k", "shp_dir"}
+
 
 def _vintage(e: dict) -> str | None:
     """파일명에 들어갈 8자리. `updated` 가 정본이다."""
@@ -107,7 +122,9 @@ def read(key: str, e: dict) -> tuple[dict | None, str, list[str]]:
         led = json.loads(led_f.read_text(encoding="utf-8"))["files"]
         hit = sorted({r for p in pats for r in led if fnmatch.fnmatch(r, p)})
         if not hit:
-            return None, f"글롭이 실물 0건: {pats}", []
+            return None, (f"글롭이 실물 0건: {pats}\n"
+                          "      raw 가 붙은 기계에서 돌려라 — 실물을 봐야 "
+                          "parts 를 안 지어낸다"), []
         pats = hit
 
     stems, scopes, vints, parts, exts = set(), set(), set(), [], []
@@ -125,17 +142,19 @@ def read(key: str, e: dict) -> tuple[dict | None, str, list[str]]:
         exts.append(n.ext)
         if n.part:
             parts.append(n.part)
-    if len(stems) > 1:
+    if len(stems) > 1 and e.get("kind") not in BUNDLE_KINDS:
         return None, f"stem 이 여럿이다: {sorted(stems)}", []
     if len(scopes) > 1:
         return None, f"scope 가 여럿이다: {sorted(scopes)}", []
     if len(vints) > 1:
         return None, f"vintage 가 여럿이다: {sorted(vints)} — 판이 둘이다", []
 
-    out = {"stem": stems.pop(), "scope": scopes.pop(),
+    out = {"stems": sorted(stems), "scope": scopes.pop(),
            "vintage": vints.pop(), "ext": sorted(set(exts))}
     if parts:
         out["parts"] = sorted(set(parts))
+    if len(out["stems"]) == 1:
+        out["stem"] = out.pop("stems")[0]
     if len(out["ext"]) > 1:
         prim = e.get("primary")
         prim = str(prim).rsplit(".", 1)[-1] if prim else None
@@ -146,7 +165,8 @@ def read(key: str, e: dict) -> tuple[dict | None, str, list[str]]:
 def verify(mat: dict, now: list[str]) -> tuple[bool, list[str]]:
     """★ 무손실 증명 — 재료로 만든 것이 실물 목록과 같은가."""
     got = sorted(
-        _derive(mat["stem"], mat["scope"], mat["vintage"], x, p)
+        _derive(st, mat["scope"], mat["vintage"], x, p)
+        for st in (mat.get("stems") or [mat["stem"]])
         for x in mat["ext"] for p in (mat.get("parts") or [None]))
     return got == now, got
 
@@ -162,6 +182,12 @@ def run(*, apply: bool) -> int:
         if mat is None:
             skip.append((key, why))
             continue
+        cur = str(e.get("scope") or "")
+        if cur and cur != mat["scope"]:
+            # ★ 대장의 `scope` 가 산문이면 파일명이 이긴다.
+            #   `광주 동구 74도엽` 은 통제 어휘가 아니고, 게다가 지금은
+            #   부정확하다 — SHP 74 + NGI 143 이다. 숫자는 note 로 간다.
+            mat["scope_was"] = cur
         v = _vintage(e)
         if v and v != mat["vintage"]:
             drift.append((key, f"updated({v}) ≠ 파일명 vintage"
@@ -176,7 +202,9 @@ def run(*, apply: bool) -> int:
     print(f"═══ 무손실 이관 가능 {len(ok)}건 ═══")
     for key, m in ok[:6]:
         p = f" parts={m['parts']}" if "parts" in m else ""
-        print(f"  {key:24} stem={m['stem']:26} {m['scope']:11} "
+        st = ("stems=" + ",".join(m["stems"])) if "stems" in m \
+            else "stem=" + m["stem"]
+        print(f"  {key:24} {st:32} {m['scope']:11} "
               f"{m['vintage']} {m['ext']}{p}")
     if len(ok) > 6:
         print(f"  … 외 {len(ok) - 6}건")
@@ -198,11 +226,16 @@ def run(*, apply: bool) -> int:
         blk = re.search(rf"^  {re.escape(key)}:\n", s, re.M)
         if not blk:
             continue
-        add = [f"    stem: {m['stem']}", f"    ext: [{', '.join(m['ext'])}]"]
+        add = [f"    stems: [{', '.join(m['stems'])}]" if "stems" in m
+               else f"    stem: {m['stem']}",
+               f"    ext: [{', '.join(m['ext'])}]"]
         if "primary" in m:
             add.append(f"    primary: {m['primary']}")
         if "parts" in m:
             add.append(f"    parts: [{', '.join(m['parts'])}]")
+        if m.get("scope_was"):
+            add.append(f"    scope: {m['scope']}"
+                       f"       # 종전 {m['scope_was']!r} — 산문이었다")
         s = s[:blk.end()] + "\n".join(add) + "\n" + s[blk.end():]
 
     yaml.safe_load(s)
