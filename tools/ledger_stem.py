@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""
+ledger_stem.py — [B] 대장에 `stem` 을 명시해 **역산을 조회로** 바꾼다.
+
+    uv run python tools/ledger_stem.py            계획 + 무손실 검증
+    uv run python tools/ledger_stem.py --apply
+
+FL_DATA_MIGRATION — git 밖 실물과 원자적으로 움직인다
+
+── 왜 ─────────────────────────────────────────────────────────
+2026-08-27 하루에 같은 사고가 세 번 났다. 전부 한 뿌리다 —
+**대장의 `file` 값에서 `provider_dataset` 을 역산**하고 있고, 그 역산이
+서로 다르게 세 곳에 구현돼 있다.
+
+    migrate_names.plan()          base = safety_kfs_pumptruck_kr_20251224
+    normalize_raw._entry_for()    base = safety_kfs_pumptruck
+    migrate_names._repair_globs() 또 다른 규칙
+
+한 곳을 고칠 때마다 다른 곳을 안 봤다. 개명이 "0건" 으로 조용히 실패했고,
+`ortho` 는 `stem.split("_")[2]` 로 도엽을 꺼내다 `KeyError: 'gj-dong'` 으로
+파이프라인을 죽였고, `RULES` 의 `\\w+` 는 하이픈을 몰라 재취득 시
+landing 에 갇히게 됐다.
+
+★ **역산이 필요한 이유는 정본이 파생값이기 때문이다.** `file` 은
+  `stem` · `scope` · `vintage` · `part` · `ext` 다섯을 이어 붙인 결과인데,
+  대장이 결과만 적고 재료를 안 적었다. 그래서 도구가 결과를 뜯어 재료를
+  복원해야 했고, 뜯는 방법이 도구마다 달랐다.
+
+  재료를 적으면 역산이 사라진다. `file` 은 도구가 만들고 사람은 안 적는다.
+
+── 새 스키마 ──────────────────────────────────────────────────
+    stem      provider_dataset. 예: `safety_kfs_pumptruck`     [필수]
+    scope     통제 어휘. 예: `kr` · `jngj-dong`                 [필수]
+    updated   ISO 갱신일. 파일명 vintage 는 여기서 유도          [필수]
+    ext       확장자 목록. `.hwp` 와 `.pdf` 는 다른 자산이다     [필수]
+    primary   파이프라인이 읽는 확장자                          [복수일 때]
+    parts     도엽·분할본 목록                                  [선택]
+
+    file/files  ★ 파생값. `_derive()` 가 만든다
+
+── 무손실 증명 ────────────────────────────────────────────────
+★ 이관의 안전성은 "파생값이 지금 값과 같다" 로 증명한다.
+  같지 않으면 재료를 잘못 읽은 것이므로 **그 항목은 손대지 않고 보고만**
+  한다. 전량 자동 변환은 하지 않는다 — 오늘 그것으로 세 번 데였다.
+
+IN    sources.yaml
+OUT   sources.yaml
+PARAM 없음
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+YAML = ROOT / "sources.yaml"
+
+DATE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
+
+
+def _vintage(e: dict) -> str | None:
+    """파일명에 들어갈 8자리. `updated` 가 정본이다."""
+    u = str(e.get("updated") or "")
+    m = DATE.match(u)
+    if m:
+        return "".join(m.groups())
+    v = str(e.get("vintage") or "")
+    return v if re.fullmatch(r"\d{8}", v) else None
+
+
+def _derive(stem: str, scope: str, vintage: str, ext: str,
+            part: str | None = None) -> str:
+    """재료 → 파일 경로. **여기가 유일한 조립 지점이다.**"""
+    provider = stem.split("_", 1)[0]
+    bits = [stem, scope, vintage] + ([part] if part else [])
+    return f"{provider}/{'_'.join(bits)}.{ext}"
+
+
+def read(key: str, e: dict) -> tuple[dict | None, str, list[str]]:
+    """지금 항목에서 재료를 읽는다. 못 읽으면 (None, 사유, []).
+
+    세 번째 값은 **비교 기준**이다 — 글롭 항목은 원문이 아니라 그것이
+    실제로 잡는 실물 목록과 대조해야 한다. 원문과 비교하면 정확한
+    파생값이 "어긋남" 으로 잡힌다(실증했다).
+    """
+    from firelane import naming as nm
+    pats = [str(x) for x in
+            (e.get("files") or ([e["file"]] if "file" in e else []))]
+    if not pats:
+        return None, "file/files 가 없다", []
+    if any(c in p for c in "*?[" for p in pats):
+        # ★ 글롭은 **실물로 편다.** 대장이 패턴을 적는 이유는 도엽처럼
+        #   여러 장이기 때문이고, 그 여러 장이 곧 `parts` 다. sha 대장이
+        #   실물 목록을 갖고 있으므로 추측할 필요가 없다.
+        #
+        #   실물이 없으면 손을 뗀다 — 패턴만 보고 parts 를 지어내면
+        #   그것이 또 하나의 역산이 된다.
+        import fnmatch
+        import json
+        led_f = ROOT / "data" / "_acquire.json"
+        if not led_f.exists():
+            return None, "글롭인데 sha 대장이 없다 — raw 가 붙은 기계에서 돌려라", []
+        led = json.loads(led_f.read_text(encoding="utf-8"))["files"]
+        hit = sorted({r for p in pats for r in led if fnmatch.fnmatch(r, p)})
+        if not hit:
+            return None, f"글롭이 실물 0건: {pats}", []
+        pats = hit
+
+    stems, scopes, vints, parts, exts = set(), set(), set(), [], []
+    for p in pats:
+        try:
+            n = nm.parse(p.rsplit("/", 1)[-1], strict=False)
+        except nm.NameError_ as ex:
+            return None, f"파싱 실패: {str(ex).splitlines()[0]}", []
+        prov = p.split("/", 1)[0]
+        if prov != n.provider:
+            return None, f"폴더({prov}) ≠ provider({n.provider})", []
+        stems.add(f"{n.provider}_{n.dataset}")
+        scopes.add(n.scope)
+        vints.add(n.vintage)
+        exts.append(n.ext)
+        if n.part:
+            parts.append(n.part)
+    if len(stems) > 1:
+        return None, f"stem 이 여럿이다: {sorted(stems)}", []
+    if len(scopes) > 1:
+        return None, f"scope 가 여럿이다: {sorted(scopes)}", []
+    if len(vints) > 1:
+        return None, f"vintage 가 여럿이다: {sorted(vints)} — 판이 둘이다", []
+
+    out = {"stem": stems.pop(), "scope": scopes.pop(),
+           "vintage": vints.pop(), "ext": sorted(set(exts))}
+    if parts:
+        out["parts"] = sorted(set(parts))
+    if len(out["ext"]) > 1:
+        prim = e.get("primary")
+        prim = str(prim).rsplit(".", 1)[-1] if prim else None
+        out["primary"] = prim if prim in out["ext"] else out["ext"][0]
+    return out, "", sorted(pats)
+
+
+def verify(mat: dict, now: list[str]) -> tuple[bool, list[str]]:
+    """★ 무손실 증명 — 재료로 만든 것이 실물 목록과 같은가."""
+    got = sorted(
+        _derive(mat["stem"], mat["scope"], mat["vintage"], x, p)
+        for x in mat["ext"] for p in (mat.get("parts") or [None]))
+    return got == now, got
+
+
+def run(*, apply: bool) -> int:
+    s = YAML.read_text(encoding="utf-8")
+    d = yaml.safe_load(s) or {}
+    ds = d.get("datasets") or {}
+    ok, skip, drift = [], [], []
+
+    for key, e in ds.items():
+        mat, why, now = read(key, e)
+        if mat is None:
+            skip.append((key, why))
+            continue
+        v = _vintage(e)
+        if v and v != mat["vintage"]:
+            drift.append((key, f"updated({v}) ≠ 파일명 vintage"
+                               f"({mat['vintage']})"))
+            continue
+        same, got = verify(mat, now)
+        if not same:
+            drift.append((key, f"파생 {got} ≠ 현재"))
+            continue
+        ok.append((key, mat))
+
+    print(f"═══ 무손실 이관 가능 {len(ok)}건 ═══")
+    for key, m in ok[:6]:
+        p = f" parts={m['parts']}" if "parts" in m else ""
+        print(f"  {key:24} stem={m['stem']:26} {m['scope']:11} "
+              f"{m['vintage']} {m['ext']}{p}")
+    if len(ok) > 6:
+        print(f"  … 외 {len(ok) - 6}건")
+
+    if skip:
+        print(f"\n═══ 사람 판단 {len(skip)}건 ═══")
+        for key, why in skip:
+            print(f"  {key:24} {why}")
+    if drift:
+        print(f"\n═══ ★ 어긋남 {len(drift)}건 — 손대지 않는다 ═══")
+        for key, why in drift:
+            print(f"  {key:24} {why}")
+
+    if not apply:
+        print("\n아무것도 바꾸지 않았다.  --apply 로 기입한다.")
+        return 0
+
+    for key, m in ok:
+        blk = re.search(rf"^  {re.escape(key)}:\n", s, re.M)
+        if not blk:
+            continue
+        add = [f"    stem: {m['stem']}", f"    ext: [{', '.join(m['ext'])}]"]
+        if "primary" in m:
+            add.append(f"    primary: {m['primary']}")
+        if "parts" in m:
+            add.append(f"    parts: [{', '.join(m['parts'])}]")
+        s = s[:blk.end()] + "\n".join(add) + "\n" + s[blk.end():]
+
+    yaml.safe_load(s)
+    YAML.write_text(s, encoding="utf-8")
+    print(f"\n기입 {len(ok)}건 · YAML 파싱 OK")
+    print("★ file/files 는 아직 지우지 않았다. 도구가 stem 을 읽도록")
+    print("  바꾼 뒤에 지운다 — 한 번에 둘을 바꾸면 무엇이 깨졌는지 모른다.")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--apply", action="store_true")
+    return run(apply=ap.parse_args().apply)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
