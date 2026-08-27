@@ -222,25 +222,40 @@ def run(*, apply: bool) -> int:
         print("\n아무것도 바꾸지 않았다.  --apply 로 기입한다.")
         return 0
 
+    # ★ 멱등 — 관리 필드를 **먼저 걷어내고** 다시 넣는다.
+    #   종전에는 무조건 삽입해서 --apply 를 두 번 돌리면 stem·ext 가
+    #   두 줄씩 들어갔다. YAML 은 뒤 값이 이기므로 동작은 하지만 대장이
+    #   지저분해지고 "무엇이 정본인가" 가 눈으로 안 갈린다.
+    #
+    #   블록을 통째로 다시 쓴다. 부분 치환은 인덱스가 어긋나기 쉽다.
+    MANAGED = ("stem", "stems", "ext", "primary", "parts")
+    wrote = 0
     for key, m in ok:
-        blk = re.search(rf"^  {re.escape(key)}:\n", s, re.M)
+        blk = re.search(
+            rf"^(  {re.escape(key)}:\n)((?:    .*\n|      .*\n|\n)*)", s, re.M)
         if not blk:
             continue
-        add = [f"    stems: [{', '.join(m['stems'])}]" if "stems" in m
-               else f"    stem: {m['stem']}",
-               f"    ext: [{', '.join(m['ext'])}]"]
+        head, body = blk.group(1), blk.group(2)
+        for f in MANAGED:
+            body = re.sub(rf"^    {f}:.*\n", "", body, flags=re.M)
+        if m.get("scope_was"):
+            body = re.sub(r"^    scope:.*\n", "", body, count=1, flags=re.M)
+        add = ["    stems: [{}]".format(", ".join(m["stems"]))
+               if "stems" in m else f"    stem: {m['stem']}",
+               "    ext: [{}]".format(", ".join(m["ext"]))]
         if "primary" in m:
             add.append(f"    primary: {m['primary']}")
         if "parts" in m:
-            add.append(f"    parts: [{', '.join(m['parts'])}]")
+            add.append("    parts: [{}]".format(", ".join(m["parts"])))
         if m.get("scope_was"):
             add.append(f"    scope: {m['scope']}"
-                       f"       # 종전 {m['scope_was']!r} — 산문이었다")
-        s = s[:blk.end()] + "\n".join(add) + "\n" + s[blk.end():]
+                       f"        # 종전 {m['scope_was']!r} — 산문이었다")
+        s = s[:blk.start()] + head + "\n".join(add) + "\n" + body + s[blk.end():]
+        wrote += 1
 
     yaml.safe_load(s)
     YAML.write_text(s, encoding="utf-8")
-    print(f"\n기입 {len(ok)}건 · YAML 파싱 OK")
+    print(f"\n기입 {wrote}건 · YAML 파싱 OK")
     print("★ file/files 는 아직 지우지 않았다. 도구가 stem 을 읽도록")
     print("  바꾼 뒤에 지운다 — 한 번에 둘을 바꾸면 무엇이 깨졌는지 모른다.")
     return 0

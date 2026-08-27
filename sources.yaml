@@ -521,8 +521,6 @@ datasets:
   kfs_pumptruck:
     stem: safety_kfs_pumptruck
     ext: [hwpx]
-    stem: safety_kfs_pumptruck
-    ext: [hwpx]
     files:
       - safety/safety_kfs_pumptruck_kr_20251224.hwpx
     scope: kr
@@ -546,8 +544,6 @@ datasets:
       ★ 축거 · 최소회전반경은 이 규격에 없다.
     caveats: 규격은 상한("이하")만 정한다. 실제 차폭은 그보다 작을 수 있다.
   kfs_watertank:
-    stem: safety_kfs_watertank
-    ext: [hwpx]
     stem: safety_kfs_watertank
     ext: [hwpx]
     files:
@@ -577,8 +573,6 @@ datasets:
   kfs_chemical:
     stem: safety_kfs_chemical
     ext: [hwpx]
-    stem: safety_kfs_chemical
-    ext: [hwpx]
     files:
       - safety/safety_kfs_chemical_kr_20251224.hwpx
     scope: kr
@@ -599,8 +593,6 @@ datasets:
           대형      9.0 이하 2.5 이하 3.4 이하
           고성능   12.0 이하 2.5 이하 3.8 이하
   kfs_ladder_articulated:
-    stem: safety_kfs_ladder_articulated
-    ext: [hwpx]
     stem: safety_kfs_ladder_articulated
     ext: [hwpx]
     files:
@@ -630,8 +622,6 @@ datasets:
   kfs_rescue:
     stem: safety_kfs_rescue
     ext: [hwpx]
-    stem: safety_kfs_rescue
-    ext: [hwpx]
     files:
       - safety/safety_kfs_rescue_kr_20251224.hwpx
     scope: kr
@@ -651,8 +641,6 @@ datasets:
           대형   8,500 이하 2,500 이하 3,500 이하
           중형   7,800 이하 2,500 이하 3,200 이하
   kfs_ambulance_special:
-    stem: safety_kfs_ambulance_special
-    ext: [hwp]
     stem: safety_kfs_ambulance_special
     ext: [hwp]
     files:
@@ -687,8 +675,6 @@ datasets:
   kfs_ladder_small:
     stem: safety_kfs_ladder_small
     ext: [pdf]
-    stem: safety_kfs_ladder_small
-    ext: [pdf]
     files:
       - safety/safety_kfs_ladder_small_kr_20251224.pdf
     scope: kr
@@ -704,8 +690,6 @@ datasets:
       §3.3 작업높이 15m 이상 25m 미만 · 전장 8.5 이하 · 전폭 2.5 이하 · 전고 3.8 이하.
       동명동 골목에 실제로 들어가는 차종이 펌프차가 아닐 수 있어 같이 받았다.
   mas_vehicle_spec:
-    stem: safety_mas_vehicle_spec
-    ext: [hwp]
     stem: safety_mas_vehicle_spec
     ext: [hwp]
     files:
@@ -736,8 +720,6 @@ datasets:
   node_link_changelog:
     stem: its_nodelink_changelog
     ext: [csv]
-    stem: its_nodelink_changelog
-    ext: [csv]
     files:
       - its/its_nodelink_changelog_kr_20260812.csv
     scope: kr
@@ -763,8 +745,6 @@ datasets:
   #   전자지도로 통일하면 291MB 를 받지 않아도 되고 기준월도 맞는다.
   #   전환 시 file 을 juso/juso_elctrnmap_jngj_20260711.zip 으로 바꾸면 된다.
   road_link:
-    stem: juso_elctrnmap
-    ext: [zip]
     stem: juso_elctrnmap
     ext: [zip]
     files:
@@ -801,8 +781,6 @@ datasets:
   road_rw:
     stem: juso_elctrnmap
     ext: [zip]
-    stem: juso_elctrnmap
-    ext: [zip]
     files:
       - juso/juso_elctrnmap_jngj_20260711.zip
     scope: jngj
@@ -831,8 +809,6 @@ datasets:
       layer_used: 'TL_SPRD_RW.shp'
       columns_error: 'DataSourceError: ''/vsizip//mnt/f/인공_지능_사관학교/파이널_프로젝트_Fire_Lane/fire-lane-data/raw/juso/jus'
   road_intrvl:
-    stem: juso_elctrnmap
-    ext: [zip]
     stem: juso_elctrnmap
     ext: [zip]
     files:
@@ -871,8 +847,6 @@ datasets:
   spotaddr_geom:
     stem: juso_spotaddr_geom
     ext: [zip]
-    stem: juso_spotaddr_geom
-    ext: [zip]
     files:
       - juso/juso_spotaddr_geom_jngj_20260801.zip
     scope: jngj
@@ -900,8 +874,6 @@ datasets:
   spotaddr_ref:
     stem: juso_spotaddr_ref
     ext: [zip]
-    stem: juso_spotaddr_ref
-    ext: [zip]
     files:
       - juso/juso_spotaddr_ref_jngj_20260801.zip
     scope: jngj
@@ -922,7 +894,7 @@ datasets:
   ngii1k:
     stems: [vworld_map1k, vworld_map1k_ngi]
     ext: [zip]
-    scope: jngj-dong       # 종전 '광주 동구 74도엽' — 산문이었다
+    scope: jngj-dong        # 종전 '광주 동구 74도엽' — 산문이었다
     files:
       - vworld/vworld_map1k*_jngj-dong_20260307.zip
     what: 수치지형도 1:1,000. 도로경계·중심선·보도·평면교차점·가로등폴
@@ -930,7 +902,7 @@ datasets:
     provider: 브이월드
     updated: 2026-03-07
     acquired: 2026-08-17
-    scope: 광주 동구 74도엽
+    scope: jngj-dong        # 종전 '광주 동구 74도엽' — 산문이고 지금은 부정확하다(SHP 74 + NGI 143)
     crs_native: 5186
     crs: EPSG:5186        # .prj 명시 (Korea_2000_Central_Belt_2010)
     vintage: 20260307
@@ -954,8 +926,6 @@ datasets:
         bbox 와 교차 검증할 것.
 
   streetlight:
-    stem: gjcity_streetlight
-    ext: [csv]
     stem: gjcity_streetlight
     ext: [csv]
     files:
@@ -987,9 +957,6 @@ datasets:
       columns: ['관리번호', '소재지도로명주소', '소재지지번주소', '위도', '경도', '데이터기준일자']
       encoding_seen: 'cp949'
   ngii_road:
-    stem: ngii_basemap
-    ext: [zip]
-    parts: [gj9708, gj9712]
     stem: ngii_basemap
     ext: [zip]
     parts: [gj9708, gj9712]
@@ -1031,8 +998,6 @@ datasets:
   node_link:
     stem: its_nodelink
     ext: [zip]
-    stem: its_nodelink
-    ext: [zip]
     files:
       - its/its_nodelink_kr_20260812.zip
     scope: kr
@@ -1064,8 +1029,6 @@ datasets:
   node_point:
     stem: its_nodelink
     ext: [zip]
-    stem: its_nodelink
-    ext: [zip]
     files:
       - its/its_nodelink_kr_20260812.zip
     scope: kr
@@ -1091,8 +1054,6 @@ datasets:
   turn_restriction:
     stem: its_nodelink
     ext: [zip]
-    stem: its_nodelink
-    ext: [zip]
     files:
       - its/its_nodelink_kr_20260812.zip
     scope: kr
@@ -1115,8 +1076,6 @@ datasets:
       features: 44125
   # ── 공간 조인 레이어 ─────────────────────────────────────
   cctv:
-    stem: safety_cctv
-    ext: [csv]
     stem: safety_cctv
     ext: [csv]
     files:
@@ -1152,8 +1111,6 @@ datasets:
       columns: ['관리기관명', '소재지지번주소', '소재지도로명주소', '카메라대수', '카메라화소', '촬영방면', '보관일수', '설치연도', '위도', '경도', '데이터기준일자']
       encoding_seen: 'cp949'
   fire_station:
-    stem: safety_firestation
-    ext: [csv]
     stem: safety_firestation
     ext: [csv]
     files:
@@ -1196,8 +1153,6 @@ datasets:
   poi_store:
     stem: sbiz_store
     ext: [zip]
-    stem: sbiz_store
-    ext: [zip]
     files:
       - sbiz/sbiz_store_kr_20260630.zip
     scope: kr
@@ -1230,8 +1185,6 @@ datasets:
       source: '소상공인시장진흥공단_상가(상권)정보_전남광주_202606.csv'
   # -- 행정경계·건물 (도로명주소 전자지도, 2026-08-11 승인) --
   boundary_emd:
-    stem: juso_elctrnmap
-    ext: [zip]
     stem: juso_elctrnmap
     ext: [zip]
     files:
@@ -1268,8 +1221,6 @@ datasets:
   building:
     stem: juso_elctrnmap
     ext: [zip]
-    stem: juso_elctrnmap
-    ext: [zip]
     files:
       - juso/juso_elctrnmap_jngj_20260711.zip
     scope: jngj
@@ -1301,8 +1252,6 @@ datasets:
   building_entrance:
     stem: juso_elctrnmap
     ext: [zip]
-    stem: juso_elctrnmap
-    ext: [zip]
     files:
       - juso/juso_elctrnmap_jngj_20260711.zip
     scope: jngj
@@ -1330,8 +1279,6 @@ datasets:
       layer_used: 'TL_SPBD_ENTRC.shp'
       columns_error: 'DataSourceError: ''/vsizip//mnt/f/인공_지능_사관학교/파이널_프로젝트_Fire_Lane/fire-lane-data/raw/juso/jus'
   hydrant_point:
-    stem: safety_hydrant_point
-    ext: [csv]
     stem: safety_hydrant_point
     ext: [csv]
     files:
@@ -1380,8 +1327,6 @@ datasets:
   fire_access:
     stem: safety_fire_access
     ext: [csv]
-    stem: safety_fire_access
-    ext: [csv]
     files:
       - safety/safety_fire_access_jngj-dong_20250731.csv
     updated: '2025-07-31'
@@ -1413,9 +1358,6 @@ datasets:
       columns: ['연번', '지역명', '구간거리(m)', '폭(m)', '세대수', '데이터기준일자']
       encoding_seen: 'cp949'
   dem_public:
-    stem: ngii_dem
-    ext: [zip]
-    parts: [35616]
     stem: ngii_dem
     ext: [zip]
     parts: [35616]
@@ -1461,10 +1403,6 @@ datasets:
     ext: [tif, xml]
     primary: tif
     parts: [gj037, gj038, gj047, gj048]
-    stem: ngii_ortho
-    ext: [tif, xml]
-    primary: tif
-    parts: [gj037, gj038, gj047, gj048]
     files:
       - ngii/ngii_ortho_jngj-dong_20251231_gj0*
     scope: jngj-dong
@@ -1493,8 +1431,6 @@ datasets:
 
   # ── 좌표 없는 표 (참조용) ────────────────────────────────
   enforcement:
-    stem: gjcity_parking_enforce
-    ext: [csv]
     stem: gjcity_parking_enforce
     ext: [csv]
     files:
@@ -1543,8 +1479,6 @@ datasets:
   hydrant_summary:
     stem: safety_hydrant_summary
     ext: [csv]
-    stem: safety_hydrant_summary
-    ext: [csv]
     files:
       - safety/safety_hydrant_summary_jngj-dong_20250731.csv
     updated: '2025-07-31'
@@ -1586,9 +1520,6 @@ datasets:
     stem: ngii_basemap
     ext: [zip]
     parts: [gj9708, gj9712]
-    stem: ngii_basemap
-    ext: [zip]
-    parts: [gj9708, gj9712]
     files:
       - ngii/ngii_basemap_jngj-dong_20260812_gj97*.zip
     scope: jngj-dong
@@ -1612,8 +1543,6 @@ datasets:
       columns: ['gid', 'dvyn', 'edpt', 'fmta', 'name', 'onsd', 'pvqt', 'rddv', 'rdln', 'rdnm', 'rdnu', 'rest', 'rvwd', 'scls', 'stpt', 'ufid']
       features: 487
   bin_trash:
-    stem: gjcity_bin_trash
-    ext: [csv]
     stem: gjcity_bin_trash
     ext: [csv]
     files:
@@ -1644,8 +1573,6 @@ datasets:
   bin_cloth:
     stem: gjcity_bin_cloth
     ext: [csv]
-    stem: gjcity_bin_cloth
-    ext: [csv]
     files:
       - gjcity/gjcity_bin_cloth_jngj-dong_20250214.csv
     scope: jngj-dong
@@ -1672,8 +1599,6 @@ datasets:
       columns: ['연번', '자치구', '설치지역(동명)', '설치위치(장소)', '위도', '경도', '데이터기준일자']
       encoding_seen: 'cp949'
   building_ledger:
-    stem: eais_bldg_ledger
-    ext: [csv]
     stem: eais_bldg_ledger
     ext: [csv]
     files:
