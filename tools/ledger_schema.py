@@ -180,17 +180,17 @@ def _fmt(sch: dict) -> str:
 
 
 def _span(s: str, key: str) -> tuple[int, int, str]:
-    m = re.search(rf"^  {re.escape(key)}:\n", s, re.M)
+    m = re.search(rf"^  {re.escape(key)}:\n", s, re.MULTILINE)
     if not m:
         return -1, -1, ""
     b = re.search(rf"^  {re.escape(key)}:\n((?:    .*\n|      .*\n|\n)*)",
-                  s, re.M)
+                  s, re.MULTILINE)
     return m.end(), m.end() + len(b.group(1)), b.group(1)
 
 
 def _drop_schema(body: str) -> str:
     return re.sub(r"^    schema:.*\n(?:      .*\n)*", "", body,
-                  count=1, flags=re.M)
+                  count=1, flags=re.MULTILINE)
 
 
 def run(*, apply: bool, check: bool) -> int:

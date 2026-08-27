@@ -85,22 +85,22 @@ def load() -> str:
 
 def _entry_span(s: str, key: str) -> tuple[int, int, str]:
     """`  key:` 블록의 (본문 시작, 본문 끝, 본문). datasets 항목은 2칸이다."""
-    m = re.search(rf"^  {re.escape(key)}:\n", s, re.M)
+    m = re.search(rf"^  {re.escape(key)}:\n", s, re.MULTILINE)
     if not m:
         return -1, -1, ""
-    body = re.search(rf"^  {re.escape(key)}:\n((?:    .*\n|\n)*)", s, re.M)
+    body = re.search(rf"^  {re.escape(key)}:\n((?:    .*\n|\n)*)", s, re.MULTILINE)
     return m.end(), m.end() + len(body.group(1)), body.group(1)
 
 
 def _has(body: str, field: str) -> bool:
-    return re.search(rf"^    {re.escape(field)}:", body, re.M) is not None
+    return re.search(rf"^    {re.escape(field)}:", body, re.MULTILINE) is not None
 
 
 def _drop(body_text: str, field: str) -> str:
     """`    field:` 줄과 그에 딸린 블록 스칼라를 지운다."""
     return re.sub(
         rf"^    {re.escape(field)}:.*\n(?:      .*\n|\n(?=      ))*", "",
-        body_text, count=1, flags=re.M)
+        body_text, count=1, flags=re.MULTILINE)
 
 
 def run(*, apply: bool) -> int:
@@ -190,7 +190,7 @@ def run(*, apply: bool) -> int:
         if act == "rename":
             old, new = msg.split(" → ")
             new_body = re.sub(rf"^    {old}:", f"    {new}:", new_body,
-                              count=1, flags=re.M)
+                              count=1, flags=re.MULTILINE)
         elif act == "drop":
             new_body = _drop(new_body, msg.split()[0])
         elif act in ("add", "set"):

@@ -178,8 +178,8 @@ def gc() -> None:
             print("  → acquire.py --quarantine 이 격리한다")
     junk = [p for p in R.rglob("*")
             if p.is_file() and (p.name.endswith((".bak_enc", ".orig", ".rej"))
-                                or p.name.startswith("apply")
-                                and p.suffix == ".sh")]
+                                or (p.name.startswith("apply")
+                                and p.suffix == ".sh"))]
     print(f"\n── 저장소 작업 잔재 {len(junk)}건 ──")
     for p in junk[:20]:
         print(f"  {p.relative_to(R)}")

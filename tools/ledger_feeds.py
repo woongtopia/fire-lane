@@ -79,8 +79,8 @@ def _code_only(src: str) -> str:
 
 
 def _js_code_only(src: str) -> str:
-    src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
-    return re.sub(r"^\s*//.*$", "", src, flags=re.M)
+    src = re.sub(r"/\*.*?\*/", "", src, flags=re.DOTALL)
+    return re.sub(r"^\s*//.*$", "", src, flags=re.MULTILINE)
 
 
 def consumers() -> dict[str, list[str]]:
@@ -146,18 +146,18 @@ def consumers() -> dict[str, list[str]]:
 
 
 def _span(s: str, key: str) -> tuple[int, int, str]:
-    m = re.search(rf"^  {re.escape(key)}:\n", s, re.M)
+    m = re.search(rf"^  {re.escape(key)}:\n", s, re.MULTILINE)
     if not m:
         return -1, -1, ""
     b = re.search(rf"^  {re.escape(key)}:\n((?:    .*\n|      .*\n|\n)*)",
-                  s, re.M)
+                  s, re.MULTILINE)
     return m.end(), m.end() + len(b.group(1)), b.group(1)
 
 
 def _drop(body: str, field: str) -> tuple[str, str]:
     """`    field:` 와 딸린 블록을 떼어내고 (남은 본문, 뗀 값) 반환."""
     m = re.search(rf"^    {re.escape(field)}:(.*)\n((?:      .*\n|\n(?=      ))*)",
-                  body, re.M)
+                  body, re.MULTILINE)
     if not m:
         return body, ""
     inline = m.group(1).strip()

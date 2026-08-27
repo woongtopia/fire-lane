@@ -260,14 +260,14 @@ def run(*, apply: bool) -> int:
     wrote = 0
     for key, m in ok:
         blk = re.search(
-            rf"^(  {re.escape(key)}:\n)((?:    .*\n|      .*\n|\n)*)", s, re.M)
+            rf"^(  {re.escape(key)}:\n)((?:    .*\n|      .*\n|\n)*)", s, re.MULTILINE)
         if not blk:
             continue
         head, body = blk.group(1), blk.group(2)
         for f in MANAGED:
-            body = re.sub(rf"^    {f}:.*\n", "", body, flags=re.M)
+            body = re.sub(rf"^    {f}:.*\n", "", body, flags=re.MULTILINE)
         if m.get("scope_was"):
-            body = re.sub(r"^    scope:.*\n", "", body, count=1, flags=re.M)
+            body = re.sub(r"^    scope:.*\n", "", body, count=1, flags=re.MULTILINE)
         add = ["    stems: [{}]".format(", ".join(m["stems"]))
                if "stems" in m else f"    stem: {m['stem']}",
                "    ext: [{}]".format(", ".join(m["ext"]))]

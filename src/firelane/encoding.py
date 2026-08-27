@@ -143,7 +143,7 @@ def detect(path: Path, *, sample: int = 1 << 20) -> Verdict:
     #    ★ 여기를 utf-8 로 단정하면 `encoding: cp949` 선언과 충돌하는
     #      것으로 보고돼 오탐이 난다. ASCII 는 넷 모두와 호환이므로
     #      "겹친다" 고 말해야지 "utf-8 이다" 라고 말하면 안 된다.
-    if not raw.translate(None, bytes(range(0x00, 0x80))):
+    if not raw.translate(None, bytes(range(0x80))):
         notes.append("ASCII 전용이라 인코딩을 특정할 수 없다(모두와 호환)")
         return Verdict("ascii", "strong", 0.0, nl, False, notes)
 
@@ -262,8 +262,7 @@ def to_norm(src: Path, dst: Path, *, declared: str | None = None) -> dict:
         raise EncodingError_(
             f"{src} 의 인코딩을 확정할 수 없다. 대장에 encoding 을 적어라.")
     text = src.read_bytes().decode(enc, errors="strict")
-    if text.startswith("\ufeff"):
-        text = text[1:]
+    text = text.removeprefix("\ufeff")
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_bytes(text.encode("utf-8"))

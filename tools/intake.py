@@ -83,7 +83,7 @@ LEDGER = ROOT / "data" / "_intake.json"
 #   왔을 때 조용히 막히는 편보다 쓰레기가 한 번 섞이는 편이 낫기 때문이다.
 JUNK = re.compile(
     r"\.(crdownload|part|tmp|partial|sh|py|mjs|ini|lnk|url|exe|msi|bat)$"
-    r"|^~\$|^\.DS_Store$|^desktop\.ini$", re.I)
+    r"|^~\$|^\.DS_Store$|^desktop\.ini$", re.IGNORECASE)
 
 
 # ★ inbox() 는 `firelane.paths` 로 옮겼다(2026-08-26). 경로 정본은 거기다 —
@@ -115,7 +115,7 @@ def sources_index() -> dict[str, dict]:
 
 
 # ── 원본명 → 정규명 제안 ──────────────────────────────────────
-DOC_NO = re.compile(r"(KFS-\d-\d{4}-\d{4}(?:-\d{2})?)", re.I)
+DOC_NO = re.compile(r"(KFS-\d-\d{4}-\d{4}(?:-\d{2})?)", re.IGNORECASE)
 
 
 def _by_rules(name: str) -> str | None:
