@@ -153,3 +153,27 @@ dev = [
     "ruff>=0.6",
     "pre-commit>=3.8",
 ]
+
+
+# ── 토치 인덱스 ────────────────────────────────────────────────
+# ★ 2026-08-27. 토치를 CPU 전용으로 고정했다.
+#
+#   ultralytics 가 torch 를 끌고 오고, 기본 인덱스의 torch 는 CUDA 휠
+#   3~5GB 를 함께 끌고 온다. 팀 5인 중 4인이 광인사 그램(GPU 없음)이고
+#   GitHub 러너도 GPU 가 없다. 다섯 중 넷과 CI 가 받자마자 버리는
+#   용량이다. CPU 휠은 200MB 대다.
+#
+#   이 설정으로 전원이 명령 하나를 쓴다 — `uv sync --all-extras`.
+#   기기마다 다른 명령을 안내하면 누군가는 반드시 틀린 쪽을 친다.
+#
+#   ★ 파인튜닝이 필요해지면 그때 GPU 기기나 Colab 에서 따로 돌리고
+#     가중치만 공유한다. 추론은 CPU 로 충분하다 — 입력이 mock API 라
+#     실시간 제약이 없고 프레임 45장을 배치로 돌리면 된다.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+torchvision = [{ index = "pytorch-cpu" }]
