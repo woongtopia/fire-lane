@@ -177,7 +177,7 @@ def parse(name: str, *, folder: str | None = None, strict: bool = True) -> Name:
 
     # ── 고정점은 scope 다 ─────────────────────────────────────
     # ★ 처음엔 오른쪽 끝을 vintage 로 잡았다. 틀렸다 —
-    #     ngii_ortho_jngj-dong_20251231_35616037.tif
+    #     ngii_ortho_jngj-donggu_20251231_35616037.tif
     #   에서 도엽번호 `35616037` 도 8자리 숫자라 vintage 와 안 갈린다.
     #   `3561-60-37` 은 달력에도 있는 날이 되어 조용히 통과했다.
     #
@@ -185,7 +185,7 @@ def parse(name: str, *, folder: str | None = None, strict: bool = True) -> Name:
     #   scope 를 오른쪽부터 찾고, 그 뒤는 전부 vintage·part·rev,
     #   그 앞은 전부 provider·dataset 이다.
     # ★ 두 번 훑는다. **정규·옛 스코프가 도엽 접두보다 우선**이다.
-    #   한 번에 훑으면 `ngii_basemap_jngj-dong_20260812_gj9708` 에서
+    #   한 번에 훑으면 `ngii_basemap_jngj-donggu_20260812_gj9708` 에서
     #   오른쪽의 `gj9708`(도엽)을 먼저 잡아 이미 정규화된 이름을 위반으로
     #   판정한다. 개명해 놓고 그것을 다시 지적하는 꼴이었다.
     idx = None
@@ -239,7 +239,7 @@ def parse(name: str, *, folder: str | None = None, strict: bool = True) -> Name:
                 f"    `gj_dong` 은 행정구역 동구가 아니라 **동부소방서**다\n"
                 f"    (fire_access · hydrant_summary). 관할기관은 행정구역과\n"
                 f"    경계가 다르므로 scope 에 적으면 안 된다 —\n"
-                f"      scope: jngj-dong   authority: 동부소방서")
+                f"      scope: jngj-donggu   authority: 동부소방서")
         raise NameError_(
             f"vintage 형식이 아니다: {vintage!r} (YYYYMMDD|YYYYMM|YYYY){hint}")
     if not _plausible_date(vintage):

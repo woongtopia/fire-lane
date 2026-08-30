@@ -30,7 +30,7 @@ landing 에 갇히게 됐다.
 
 ── 새 스키마 ──────────────────────────────────────────────────
     stem      provider_dataset. 예: `safety_kfs_pumptruck`     [필수]
-    scope     통제 어휘. 예: `kr` · `jngj-dong`                 [필수]
+    scope     통제 어휘. 예: `kr` · `jngj-donggu`                 [필수]
     updated   ISO 갱신일. 파일명 vintage 는 여기서 유도          [필수]
     ext       확장자 목록. `.hwp` 와 `.pdf` 는 다른 자산이다     [필수]
     primary   파이프라인이 읽는 확장자                          [복수일 때]

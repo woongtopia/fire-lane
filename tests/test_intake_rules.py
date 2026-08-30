@@ -21,20 +21,20 @@ from firelane import scope as sc
 
 # ── 스코프 ────────────────────────────────────────────────────
 def test_scope_chain_is_ordered():
-    assert sc.chain("jngj-dong-dm") == ["jngj-dong-dm", "jngj-dong", "jngj", "kr"]
+    assert sc.chain("jngj-dongmyeong") == ["jngj-dongmyeong", "jngj-donggu", "jngj", "kr"]
 
 
 def test_scope_containment():
-    assert sc.contains("kr", "jngj-dong-dm")
-    assert sc.contains("jngj-dong-dm", "jngj-dong-dm")
-    assert not sc.contains("jngj-dong-dm", "kr")
+    assert sc.contains("kr", "jngj-dongmyeong")
+    assert sc.contains("jngj-dongmyeong", "jngj-dongmyeong")
+    assert not sc.contains("jngj-dongmyeong", "kr")
 
 
 def test_project_coverage():
     """전국·시도·시군구 자료는 동명동을 덮는다. 반대는 아니다."""
     assert sc.covers_project("kr")
-    assert sc.covers_project("jngj-dong")
-    assert not sc.covers_project("jngj-dong-dm", target="jngj-dong")
+    assert sc.covers_project("jngj-donggu")
+    assert not sc.covers_project("jngj-dongmyeong", target="jngj-donggu")
 
 
 def test_unknown_scope_is_loud():
@@ -45,7 +45,7 @@ def test_unknown_scope_is_loud():
 def test_legacy_tokens_resolve_but_flag():
     for tok in ("gjdonggu", "dongu"):
         alias, state = sc.resolve(tok)
-        assert alias == "jngj-dong"
+        assert alias == "jngj-donggu"
         assert state == "legacy"
 
 
@@ -78,8 +78,8 @@ def test_dataset_may_contain_underscores():
 
 
 def test_part_field_is_separated_from_scope():
-    n = nm.parse("ngii_ortho_jngj-dong_20251231_35616037.tif")
-    assert n.scope == "jngj-dong"
+    n = nm.parse("ngii_ortho_jngj-donggu_20251231_35616037.tif")
+    assert n.scope == "jngj-donggu"
     assert n.part == "35616037"
 
 
@@ -91,7 +91,7 @@ def test_revision_suffix():
 def test_roundtrip():
     for s in ("juso_elctrnmap_jngj_20260711.zip",
               "safety_kfs_pumptruck_kr_20251224.hwpx",
-              "ngii_ortho_jngj-dong_20251231_35616037.tif",
+              "ngii_ortho_jngj-donggu_20251231_35616037.tif",
               "its_nodelink_kr_20260812_r2.zip"):
         assert nm.parse(s).filename() == s
 
