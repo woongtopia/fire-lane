@@ -481,8 +481,24 @@ layers:
     regenerable: true
     naming: '^\w+_[a-z-]+_[a-z0-9]+_\d{4}_v\d+\.'
     encoding: utf-8
-    status: 미구현
-    migrated: []
+    status: 이관중
+    migrated:
+      - bin_cloth
+      - bin_trash
+      - building_ledger
+      - cctv
+      - enforce_cam
+      - enforcement
+      - fire_access
+      - fire_station
+      - hydrant_point
+      - hydrant_summary
+      - node_link_changelog
+      - parking_lot
+      - parking_zone
+      - school_zone
+      - station_jurisdiction
+      - streetlight
     what: raw 를 형식만 정규화한 것. 값은 안 바꾼다
     caveats:
       - 디렉터리 문제가 아니라 변환 문제다. ingest 입력 경로가 전부 바뀐다
