@@ -365,3 +365,75 @@ def test_absorb_does_not_reimplement_acquire():
         assert banned not in code, (
             f"absorb.py 가 {banned} 로 직접 실물을 움직인다.\n"
             "  이관·편입·삭제의 정본은 intake.py · acquire.py 다. 불러라.")
+
+
+# ── 대장 조회기가 하나인가 ─────────────────────────────────────
+#
+# ★ 2026-08-31 신설. 08-27 에 `retired` 항목이 같은 배포물의 다른 포맷을
+#   담으려고 `files:` 를 도입했다. 그런데 `acquire.retired_names()` 는
+#   `file:` 만 읽는 자기 구현을 갖고 있었고 그쪽을 안 고쳤다.
+#
+#   결과 — mas_optional 의 pdf 와 kfs_paint_marking 전체가 폐기 등재돼
+#   있는데도 매 스캔마다 "판단 필요" 로 떴다. 이미 8-24·8-27 에 열어보고
+#   판정을 끝낸 문서를 몇 번이나 다시 조사했다. **사유는 적혀 있었고
+#   도구가 그것을 안 읽었다.**
+#
+#   조회기의 정본은 `firelane.ledger.globs` 하나다. raw 없이 돈다.
+def _yaml():
+    from pathlib import Path
+
+    import yaml
+    root = Path(__file__).resolve().parents[1]
+    return yaml.safe_load((root / "sources.yaml").read_text(encoding="utf-8")) or {}
+
+
+def test_no_file_and_files_coexist():
+    """한 항목이 `file:` 과 `files:` 를 동시에 갖지 않는다.
+
+    ★ 둘이 같이 있으면 어느 쪽을 읽느냐로 답이 갈린다. 실제로 갈렸다 —
+      `ledger.globs` 는 files 를 보고 `retired_names` 는 file 을 봤다.
+    """
+    d = _yaml()
+    bad = [f"{blk}.{k}" for blk in ("datasets", "retired")
+           for k, e in (d.get(blk) or {}).items()
+           if isinstance(e, dict) and "file" in e and "files" in e]
+    assert not bad, (
+        f"file: 과 files: 가 함께 있는 항목 {len(bad)}개\n  " + "\n  ".join(bad)
+        + "\n  files: 하나만 남겨라. 둘이면 읽는 쪽마다 다른 답이 나온다.")
+
+
+def test_retired_declares_every_format():
+    """폐기 항목이 배포물의 **모든 포맷**을 적는가.
+
+    포맷이 다르면 다른 파일이다(naming.py). 하나만 적으면 나머지가
+    폐기 등재 밖이 되고 매 스캔마다 "미상" 으로 떠 다시 조사하게 만든다.
+    """
+    from pathlib import Path
+    d = _yaml()
+    bad = []
+    for k, e in (d.get("retired") or {}).items():
+        if not isinstance(e, dict):
+            continue
+        files = [str(x) for x in (e.get("files") or ([e["file"]] if e.get("file") else []))]
+        stems = {Path(f).stem for f in files}
+        if len(stems) == 1 and len(files) == 1 and (e.get("ext") or []):
+            bad.append(f"retired.{k} — ext 는 {e['ext']} 인데 files 는 1건")
+    assert not bad, "\n  ".join(["폐기 등재가 포맷을 빠뜨렸다:"] + bad)
+
+
+def test_retired_names_uses_the_canonical_reader():
+    """`acquire.retired_names()` 가 조회기를 다시 구현하지 않는가.
+
+    ★ 이것이 도돌이표의 근원이었다. 정본은 ledger.globs 하나다.
+    """
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    src = (root / "tools/acquire.py").read_text(encoding="utf-8")
+    i = src.index("def retired_names(")
+    body = src[i:src.index("\ndef ", i + 10)]
+    code = "\n".join(x for x in body.splitlines() if not x.lstrip().startswith("#"))
+    assert "globs(" in code, (
+        "retired_names 가 ledger.globs 를 안 쓴다.\n"
+        "  file: 만 읽으면 files: 로 적힌 폐기분이 매번 '판단 필요' 로 뜬다.")
+    assert 'v.get("file")' not in code, (
+        "retired_names 가 아직 file: 을 직접 읽는다. ledger.globs 가 정본이다.")

@@ -228,7 +228,6 @@ def main() -> int:
     a = ap.parse_args()
 
     # ★ 관문은 하나다(paths.require_lake). 도구마다 따로 검사하면 빠뜨린다.
-    sys.path.insert(0, str(ROOT / "src"))
     from firelane.paths import LANDING, RAW, require_lake
     require_lake(need=("raw",))
 

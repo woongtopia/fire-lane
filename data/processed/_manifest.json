@@ -28,7 +28,7 @@
     "purpose": "배경 텍스처. 판정에는 사용하지 않는다.",
     "generated_at": "2026-08-25T00:56:37+00:00"
   },
-  "generated_at": "2026-08-30T13:23:37.836100+09:00",
+  "generated_at": "2026-08-30T16:55:58.656629+09:00",
   "bbox_4326": [
     126.907,
     35.14,
@@ -1834,31 +1834,13 @@
     },
     {
       "key": "ngii_road",
-      "source_files": [
-        "ngii/ngii_basemap_jngj-donggu_20260812_gj97*.zip"
-      ],
-      "source_sha256": "cd4f56a0fcba89d9,085ad532f61ea654",
-      "resolved": "ngii_basemap_jngj-donggu_20260812_gj9708.zip",
-      "ambiguous": [
-        "ngii_basemap_jngj-donggu_20260812_gj9708.zip",
-        "ngii_basemap_jngj-donggu_20260812_gj9712.zip"
-      ],
-      "source_crs": "EPSG:5179",
-      "status": "OK",
-      "features": 216,
-      "geom": [
-        "Polygon"
-      ],
-      "invalid_fixed": 0,
-      "columns": [
-        "gid",
-        "fmta",
-        "scls",
-        "ufid"
-      ],
-      "outputs": [
+      "status": "FAIL",
+      "error": "ValueError: ngii_basemap_jngj-donggu_20260812_gj9708.zip: 실물 shp 1장 · 대장 parts 2개. 어느 쪽이 맞는지 사람이 정해야 한다 — 수가 다르면 조용히 덜 읽는다",
+      "staled": [
+        "ngii_road_5186.gpkg",
         "ngii_road.geojson",
-        "ngii_road_5186.gpkg"
+        "ngii_road_center_5186.gpkg",
+        "ngii_road_center.geojson"
       ]
     },
     {
@@ -2334,44 +2316,8 @@
     },
     {
       "key": "ngii_road_center",
-      "source_files": [
-        "ngii/ngii_basemap_jngj-donggu_20260812_gj97*.zip"
-      ],
-      "source_sha256": "cd4f56a0fcba89d9,085ad532f61ea654",
-      "resolved": "ngii_basemap_jngj-donggu_20260812_gj9708.zip",
-      "ambiguous": [
-        "ngii_basemap_jngj-donggu_20260812_gj9708.zip",
-        "ngii_basemap_jngj-donggu_20260812_gj9712.zip"
-      ],
-      "source_crs": "EPSG:5179",
-      "status": "OK",
-      "features": 487,
-      "geom": [
-        "LineString"
-      ],
-      "invalid_fixed": 0,
-      "columns": [
-        "gid",
-        "dvyn",
-        "edpt",
-        "fmta",
-        "name",
-        "onsd",
-        "pvqt",
-        "rddv",
-        "rdln",
-        "rdnm",
-        "rdnu",
-        "rest",
-        "rvwd",
-        "scls",
-        "stpt",
-        "ufid"
-      ],
-      "outputs": [
-        "ngii_road_center.geojson",
-        "ngii_road_center_5186.gpkg"
-      ]
+      "status": "FAIL",
+      "error": "ValueError: ngii_basemap_jngj-donggu_20260812_gj9708.zip: 실물 shp 1장 · 대장 parts 2개. 어느 쪽이 맞는지 사람이 정해야 한다 — 수가 다르면 조용히 덜 읽는다"
     },
     {
       "key": "bin_trash",

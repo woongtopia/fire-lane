@@ -1992,7 +1992,6 @@ retired:
     files:
       - safety/safety_mas_optional_20241111.hwp
       - safety/safety_mas_optional_20241111.pdf
-    file: safety/safety_mas_optional_20241111.hwp
     at: 2026-08-24
     successor: mas_vehicle_spec (safety_mas_vehicle_spec_kr_20241111.hwp)
     reason: |
