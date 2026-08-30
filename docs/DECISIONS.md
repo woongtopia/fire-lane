@@ -2775,3 +2775,53 @@ GDAL 경고가 쏟아진다.
 
 강제자  `.github/workflows/contract.yml` 의 `contract-strict` job
 재현    `uv run ruff check $(uv run python tools/owned_paths.py --py-only) --statistics`
+
+
+## 77. 선언만 채우고 이관했다고 적었다
+
+> 2026-08-31
+
+`norm` 계층은 "미구현" 으로 적혀 있었다. 실상은 달랐다 — **실물 18건이 이미
+들어가 있었고** `layers.norm.migrated` 가 `[]` 였다. 선언이 비어서
+`prep.source_path()` 가 전부 raw 를 돌려주고, norm 은 만들어만 놓고 아무도 안
+읽는 상태였다. `enforcement` 141,556행과 같은 형태다.
+
+막고 있던 것은 `_prep.json` 의 개명 잔재였다.
+
+    jngj-dong_ 기록 8건    새 이름 기록이 이미 있고 dst_sha 동일
+    kr_20240207 기록 1건   당일 격리한 절단판. norm 실물 없음
+    norm 실물 사본 1건     streetlight jngj-dong 판. sha 동일
+
+`migrate_names.py` 가 "실물·sha대장·대장을 원자적으로" 옮긴다고 적었는데
+`_prep.json` 이 그 대상 밖이었다. 26 → 17건으로 정리하니 `prep --check` 가
+손상 8 → 0 이 됐다. **여기까지는 배선의 선행 조건이고 유효하다.**
+
+★ 그 다음이 오판이다. `migrated` 에 16종을 적고 `golden.py check` 를 돌렸다.
+L1·L2·L3 전부 동일하게 나왔고 그것을 "norm 이 값을 안 바꾼다는 증명" 으로
+읽어 커밋 메시지에 **"16종이 norm 을 읽는다"** 라고 적었다.
+
+읽지 않는다. `ingest.build()` 는 `ledger.paths_of(e, RAW)` 로 raw 를 직접
+읽고 `prep.source_path()` 를 아무도 부르지 않는다. 실측하니 `ingest.py` 에
+`source_path` 가 0건이다. **판정이 같았던 것은 norm 을 읽어도 값이 같아서가
+아니라 여전히 raw 를 읽어서다.** 819초를 돌려 아무것도 증명하지 않았다.
+
+이 저장소가 README 에 적어둔 그 형태다 — *옛 산출물을 옛 지문과 비교한 것이라
+아무것도 증명하지 않는다. 가장 위험한 종류의 초록불이다.*
+
+그리고 **PLAN #44 가 이것을 정확히 적고 있었다.**
+
+    prep.source_path() 가 죽은 코드다. layers.norm.migrated 를 채워도
+    아무 일이 안 난다. 배선 지점은 ingest.py:176 · 238 · 495
+
+항목을 안 읽고 선언부터 채웠다. `status: 이관중` · `migrated: 16종` 을
+`미배선` · `[]` 로 되돌리고 근거를 선언 옆에 적었다. 선언만 채우면 다음
+사람이 "이관됐다" 로 읽는다.
+
+★ 배운 것은 하나다. **검사가 통과했을 때 그 검사가 무엇을 봤는지 확인한다.**
+  `golden` 은 산출물을 비교하지 입력 경로를 비교하지 않는다. 입력이 안 바뀌면
+  당연히 통과한다. 무엇을 바꿨다고 주장하려면 그 변경이 실행 경로에 닿았는지를
+  따로 보여야 한다.
+
+강제자  없다. `migrated` 가 비어 있지 않은데 `ingest` 가 `source_path` 를
+        안 부르면 실패하는 검사를 만든다 — PLAN #44 와 함께.
+재현    `grep -n source_path src/firelane/ingest.py` → 0건
