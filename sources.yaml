@@ -481,7 +481,14 @@ layers:
     regenerable: true
     naming: '^\w+_[a-z-]+_[a-z0-9]+_\d{4}_v\d+\.'
     encoding: utf-8
-    status: 미배선
+    # ★ 2026-08-31. status 는 통제 어휘다 — layers.implemented() 가
+    #   "미구현" 하나만 본다. 한 번 "미배선" 으로 바꿨다가 되돌렸다.
+    #   어휘를 바꾸면 test_layers::test_unimplemented_layers_declare_it 이
+    #   norm 을 구현된 것으로 읽는다. 뜻을 나누고 싶으면 어휘를 먼저 넓힌다.
+    #
+    #   그리고 파이프라인 입장에서는 미구현이 맞다. 실물 17건이 있어도
+    #   아무도 안 읽으면 계층이 없는 것과 같다(DECISIONS §77).
+    status: 미구현
     # ★ 2026-08-31. 실물 17건이 norm 에 있고 _prep.json 도 정합하다.
     #   그런데 `ingest.build()` 가 `ledger.paths_of(e, RAW)` 로 raw 를
     #   직접 읽는다 — `prep.source_path()` 를 아무도 안 부른다(PLAN #44).
