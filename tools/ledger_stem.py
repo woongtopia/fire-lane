@@ -49,6 +49,9 @@ PARAM 없음
 """
 from __future__ import annotations
 
+# 대장 조회기는 하나다(firelane.ledger.globs).
+from firelane import ledger as _led
+
 import argparse
 import re
 import sys
@@ -104,7 +107,7 @@ def read(key: str, e: dict) -> tuple[dict | None, str, list[str]]:
     """
     from firelane import naming as nm
     pats = [str(x) for x in
-            (e.get("files") or ([e["file"]] if "file" in e else []))]
+            _led.globs(e)]
     if not pats:
         return None, "file/files 가 없다", []
     if any(c in p for c in "*?[" for p in pats):

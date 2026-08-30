@@ -29,6 +29,9 @@ PARAM 도엽 격자 역산 상수(EPSG:5186 TM 중부원점)
 """
 from __future__ import annotations
 
+# 대장 조회기는 하나다(firelane.ledger.globs).
+from firelane import ledger as _led
+
 import json
 import math
 import shutil
@@ -104,7 +107,7 @@ def _ortho_tifs() -> list[str]:
     d = yaml.safe_load((_R / "sources.yaml").read_text(encoding="utf-8")) or {}
     e = (d.get("datasets") or {}).get("ortho") or {}
     out: list[str] = []
-    for pat in (e.get("files") or ([e["file"]] if "file" in e else [])):
+    for pat in _led.globs(e):
         out += [str(x) for x in RAW.glob(str(pat)) if x.suffix.lower() == ".tif"]
     return sorted(set(out))
 

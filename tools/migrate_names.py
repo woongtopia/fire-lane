@@ -50,6 +50,9 @@ PARAM 없음
 """
 from __future__ import annotations
 
+# 대장 조회기는 하나다(firelane.ledger.globs).
+from firelane import ledger as _led
+
 import argparse
 import hashlib
 import json
@@ -181,7 +184,7 @@ def _repair_globs(*, apply: bool) -> list[str]:
     d = yaml.safe_load(s) or {}
     out = []
     for key, e in (d.get("datasets") or {}).items():
-        for pat in (e.get("files") or ([e["file"]] if "file" in e else [])):
+        for pat in _led.globs(e):
             pat = str(pat)
             # ★ 글롭만 보지 않는다. **정확한 이름도 죽는다** —
             #   실물은 개명됐는데 대장이 옛 이름을 가리키는 상태가 있다

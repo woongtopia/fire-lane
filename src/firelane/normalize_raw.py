@@ -34,6 +34,9 @@ normalize_raw.py — 다운로드 폴더의 원본을 명명규칙에 맞게 dat
 """
 from __future__ import annotations
 
+# 대장 조회기는 하나다(firelane.ledger.globs).
+from firelane import ledger as _led
+
 import argparse
 import re
 import shutil
@@ -220,7 +223,7 @@ def _required() -> list[str]:
     for e in (d.get("datasets") or {}).values():
         if e.get("kind") in (None, "raw_only"):
             continue                       # 문서·참고자료는 필수가 아니다
-        for pat in (e.get("files") or ([e["file"]] if "file" in e else [])):
+        for pat in _led.globs(e):
             pat = str(pat)
             # ★ 글롭은 뺀다. 이 목록은 **규칙이 배치할 수 있는가**를
             #   검사하는 데 쓰이는데(`test_every_required_file_is_

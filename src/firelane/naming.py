@@ -413,6 +413,15 @@ def audit_pattern(pat: str) -> list[str]:
     확장자 와일드카드는 **금지**다. 나머지 와일드카드는 kind 에 따라
     정상일 수 있으므로(도엽 묶음 등) 경고까지만 한다.
     """
+    # ★ 2026-08-30. 빈 문자열을 받으면 "provider 폴더가 없다" 를
+    #   정상적으로 냈다. 그래서 호출부가 대장을 못 읽고 있어도 검사는
+    #   **옳게 우는 것처럼 보였다** — 42종이 전부 같은 말을 했고,
+    #   원인은 검사가 아니라 호출부였다.
+    #   **빈 입력에 정상적으로 우는 검사는 오탐 공장이다.** 여기서 죽는다.
+    if not str(pat).strip():
+        raise ValueError(
+            "audit_pattern 이 빈 패턴을 받았다. 호출부가 대장을 못 읽고 "
+            "있다 — firelane.ledger.globs(e) 를 써라")
     out = []
     if "/" not in pat:
         out.append(f"provider 폴더가 없다: {pat!r}")

@@ -41,6 +41,8 @@ PARAM 없음
 """
 from __future__ import annotations
 
+from firelane import ledger as _led
+
 import argparse
 import hashlib
 import json
@@ -106,7 +108,7 @@ def _targets() -> list[tuple[str, str, dict]]:
     """(key, 상대경로, 대장항목). 텍스트 파일만."""
     out = []
     for key, e in (_sources().get("datasets") or {}).items():
-        files = e.get("files") or ([e["file"]] if "file" in e else [])
+        files = _led.globs(e)
         for pat in files:
             if any(c in pat for c in "*?["):
                 for p in sorted(RAW.glob(pat)):

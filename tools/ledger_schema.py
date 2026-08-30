@@ -41,6 +41,8 @@ PARAM 없음
 """
 from __future__ import annotations
 
+from firelane import ledger as _led
+
 import argparse
 import csv
 import io
@@ -102,7 +104,7 @@ def probe(key: str, e: dict) -> dict | None:
     kind = e.get("kind")
     if kind in (None, "raw_only"):
         return None
-    files = e.get("files") or ([e["file"]] if "file" in e else [])
+    files = _led.globs(e)
     if not files:
         return None
     pat = str(files[0])

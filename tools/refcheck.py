@@ -41,6 +41,9 @@ PARAM 없음
 """
 from __future__ import annotations
 
+# 대장 조회기는 하나다(firelane.ledger.globs).
+from firelane import ledger as _led
+
 import argparse
 import fnmatch
 import json
@@ -75,7 +78,7 @@ def check() -> list[tuple[str, str, str]]:
 
     # ① 대장 → raw
     for k, e in ds.items():
-        for pat in (e.get("files") or ([e["file"]] if "file" in e else [])):
+        for pat in _led.globs(e):
             pat = str(pat)
             hit = ([r for r in led if fnmatch.fnmatch(r, pat)]
                    if any(c in pat for c in "*?[") else
@@ -165,7 +168,7 @@ def gc() -> None:
     pats = []
     for e in (d.get("datasets") or {}).values():
         pats += [str(p) for p in
-                 (e.get("files") or ([e["file"]] if "file" in e else []))]
+                 _led.globs(e)]
     if RAW.is_dir():
         stray = [str(p.relative_to(RAW)) for p in sorted(RAW.rglob("*"))
                  if p.is_file()
