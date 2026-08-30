@@ -1,18 +1,18 @@
 {
-  "generated_at": "2026-08-30T12:02:01+09:00",
+  "generated_at": "2026-08-30T18:30:55+09:00",
   "note": "publish_web.py 산출물. 손으로 고치지 마라 — 다음 실행에 덮어써진다.",
   "source": {
     "segments.geojson": {
-      "sha256": "254c8a90394128b42696674ac08a7eb26b6e8258874cedfa519693f2463d41be",
-      "bytes": 1062011
+      "sha256": "14b7561e5cc4466f659aa93378b26db7594ae665ad278d8ad72404514ae2c318",
+      "bytes": 1073981
     },
     "segments.schema.json": {
       "sha256": "6bcd42be7bc7983ae25d62a2dcb9fb781d87a497ae737a148482bbad9d308f41",
       "bytes": 5046
     },
     "_manifest.json": {
-      "sha256": "26a500d264d19020639494cd7aeb4e75ad383310773ddd3d5ca67114c71a0e3d",
-      "bytes": 63997
+      "sha256": "492c7f561a77574a9bc7620fd15834689be97ff64ba07984fe30b84ba2407b25",
+      "bytes": 67285
     }
   },
   "files": {
@@ -29,8 +29,8 @@
       "bytes": 39189
     },
     "hydrants.geojson": {
-      "sha256": "102422bc81a63bc75a42d5662cf785e686ff75fbdb350d315110f343ecd40b23",
-      "bytes": 5926
+      "sha256": "1cf08cee39322929140794386f675b4d2344af9e8417a6c9bc44d70495c433bf",
+      "bytes": 19536
     },
     "lightpoles.geojson": {
       "sha256": "9293409249ba470cb0f2366125bc696b08b8da735b96bae0c3596a8d6c8c2fe3",
@@ -53,12 +53,12 @@
       "bytes": 35357
     },
     "segments.geojson": {
-      "sha256": "1ba21409aafae56d93569ef4dadac7fec5ef2a59b8251cf142a0e29290c7ef1c",
-      "bytes": 892011
+      "sha256": "2a038ad89c150b2664c03463059d8d717f5323cd4f77f24a2045cc7dae1b94ad",
+      "bytes": 903981
     },
     "segments.schema.json": {
-      "sha256": "a8167bff21cc8dd87179862cdca9612cbb89dbc612edf292b51d4980677bd4bb",
-      "bytes": 4671
+      "sha256": "528264d5eac5bfc32feca1539c36f93274754926e43cfd8f3bd818d79d532249",
+      "bytes": 4841
     },
     "stations.geojson": {
       "sha256": "9200490834e8747b3766894383f0a6878cf4fdb950e96819cb9a059e90f2fcbb",
@@ -69,7 +69,7 @@
       "bytes": 12243
     },
     "view.json": {
-      "sha256": "1f2990f8aff0ad9be14e66b9592a98a10c13221e2fcd26609f7b67544325e9bb",
+      "sha256": "63c88c7f2bdab2705f5f55d437cfb6a8cfb7a274355c0649e20506a2dd4c7940",
       "bytes": 581
     }
   },
@@ -108,5 +108,5 @@
     }
   },
   "tiles_digest": "aac821e4051f7be7",
-  "total_mb": 28.66
+  "total_mb": 28.69
 }

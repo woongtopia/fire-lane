@@ -75,7 +75,7 @@
 | 20 | 영상판정 유효거리 실측 | 🔴 | `CCTV_RANGE` 가 단일 상수로 못 잡힌다(MASTER §16-1). §1-23 |
 | 21 | 촬영 높이 결정 | 🟡 | 유효거리가 높이에 비례한다. #20 결과가 나오면 장비를 정한다. §1-24 |
 | 22 | `min` → 통과폭 재판정 | 🟡 | `min` 은 표본 하나에 뒤집힌다. `width_fn.py` 로 대조 중. **판정 반영은 실측 후** |
-| 23 | 참조 0곳인 소스 9종 | 🟡 | `building_ledger` · `node_link_changelog` · `enforcement` · `ngii_road_center` · **2026-08-29 신설 5종**(`station_jurisdiction` · `parking_lot` · `enforce_cam` · `school_zone` · `parking_zone`). ★ 신설 5종은 **대장이 파일보다 먼저**라는 순서를 지킨 결과다 — 등재는 됐고 배선이 아직이다. 각 `feeds` 에 "아직 배선 안 됨" 과 쓸 곳이 적혀 있다. 계획 없는 미사용과 계획 있는 미배선은 다르다. R4 대상. `node_point` · `fire_access` · `hydrant_summary` 는 코드에 붙었다. ★ 종전 `2종` 은 오판이었다 — 강제자가 원문을 통째로 grep 해서 `normalize_raw.py:166` 과 `ingest.py:248` 의 **주석**을 참조로 셌다. 대장의 `enforcement.feeds` 는 처음부터 참조 0곳이라 적고 있었다. 강제자를 AST 기반으로 고쳤다(`_code_only`) |
+| 23 | 참조 0곳인 소스 8종 | 🟡 | `building_ledger` · `enforcement` · `ngii_road_center` · **2026-08-29 신설 5종**(`station_jurisdiction` · `parking_lot` · `enforce_cam` · `school_zone` · `parking_zone`). ★ 신설 5종은 **대장이 파일보다 먼저**라는 순서를 지킨 결과다 — 등재는 됐고 배선이 아직이다. 각 `feeds` 에 "아직 배선 안 됨" 과 쓸 곳이 적혀 있다. 계획 없는 미사용과 계획 있는 미배선은 다르다. R4 대상. `node_point` · `fire_access` · `hydrant_summary` 는 코드에 붙었다. ★ 종전 `2종` 은 오판이었다 — 강제자가 원문을 통째로 grep 해서 `normalize_raw.py:166` 과 `ingest.py:248` 의 **주석**을 참조로 셌다. 대장의 `enforcement.feeds` 는 처음부터 참조 0곳이라 적고 있었다. 강제자를 AST 기반으로 고쳤다(`_code_only`). ★ 2026-08-31 재정정 — `kind: raw_only` 를 셈에서 뺐다. 사람이 열어보는 근거 문서라 배선할 코드가 없다. 종전 기준은 "이름이 코드에 나오는가" 뿐이라 `normalize_raw` 의 파일명 문자열에 우연히 박힌 12종은 빠지고 안 박힌 것만 떴다 — 기준이 우연이었다. `node_link_changelog` 가 그래서 빠진다 |
 | 24 | `node_link` 속성 투입 | 🟡 | `LANES` · `REST_W` 는 **계보가 다른 폭 하한**이다 |
 | 25 | 경로 비용을 차량 기준으로 | 🟡 | `access_corridor()` 가 거리만 쓴다. 판정 반영은 golden 재잠금이 필요하다 |
 | 26 | 차량 제원 확정 | 🔴 | 축거·최소회전반경이 추정값이다. **D-30 에서 보유 차종으로 바꾼다** |
@@ -1192,6 +1192,7 @@ STEP 5  평가지표 산출 → 발표 스토리라인
 | 8 | 역할 분담 | 실제와 맞춘다 — UI·3D 구현과 경로 알고리즘의 담당이 문서와 다르다 |
 | 9 | 수치 표기 원칙 | MASTER §15-3 문장을 그대로 쓴다 |
 | 10 | 배제한 데이터 | 배제 근거 표를 부록으로(MASTER §6-5). "왜 안 썼냐"를 미리 막는다 |
+| 49 | 소화전 속성이 지도에 안 나온다 | 🟡 | `publish_web.py:147` 의 `want` 가 한글 컬럼명(`시설번호` · `상세위치` · `설치연도` · `보호틀유무`)인데 실물은 영문 카멜케이스다(`fcltyNo` · `descLc` · `installationYear` · `prtcYn`). `hydrants.geojson` 속성 0종이며 `z` 만 실린다. `MASTER §11-5` 는 4필드를 적는다 — **선언과 실물이 갈렸고 강제자가 없다.** `docnum_check` 는 `segments.geojson` 만 봐서 못 잡는다. ★ 건수도 셋이 다르다 — `§3-12` "동명동 1개" · README "11개" · 실물 153개. 스코프 차이인지 확인이 먼저다. 2026-08-31 확인 — `hydrants.geojson` 마지막 커밋이 `85c2afe`(V-WORLD 전환)이고 그 뒤로 안 바뀌었다. 오늘 대장 sha 정정과 무관한 기존 문제다 |
 
 ★ **기획서에는 하한과 미검증을 반드시 함께 적는다.** 말하지 않을 것의 목록은
 MASTER §15-2 가 정본이다.
