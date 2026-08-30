@@ -34,15 +34,14 @@ normalize_raw.py — 다운로드 폴더의 원본을 명명규칙에 맞게 dat
 """
 from __future__ import annotations
 
-# 대장 조회기는 하나다(firelane.ledger.globs).
-from firelane import ledger as _led
-
 import argparse
 import re
 import shutil
 import sys
 from pathlib import Path
 
+# 대장 조회기는 하나다(firelane.ledger.globs).
+from firelane import ledger as _led
 from firelane import providers
 from firelane.paths import RAW
 

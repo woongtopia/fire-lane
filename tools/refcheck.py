@@ -41,9 +41,6 @@ PARAM 없음
 """
 from __future__ import annotations
 
-# 대장 조회기는 하나다(firelane.ledger.globs).
-from firelane import ledger as _led
-
 import argparse
 import fnmatch
 import json
@@ -52,6 +49,9 @@ import sys
 from pathlib import Path
 
 import yaml
+
+# 대장 조회기는 하나다(firelane.ledger.globs).
+from firelane import ledger as _led
 
 ROOT = Path(__file__).resolve().parents[1]
 YAML = ROOT / "sources.yaml"
@@ -64,7 +64,8 @@ DOC_PATH = re.compile(
 FAIL, WARN = "✗", "!"
 
 
-def _led() -> dict:
+def _acq() -> dict:
+    """획득 대장(data/_acquire.json)의 raw 실물 목록. 모듈 별칭 _led 와 다르다."""
     if not LEDGER.exists():
         return {}
     return json.loads(LEDGER.read_text(encoding="utf-8"))["files"]
@@ -73,7 +74,7 @@ def _led() -> dict:
 def check() -> list[tuple[str, str, str]]:
     d = yaml.safe_load(YAML.read_text(encoding="utf-8")) or {}
     ds = d.get("datasets") or {}
-    led = _led()
+    led = _acq()
     out: list[tuple[str, str, str]] = []
 
     # ① 대장 → raw

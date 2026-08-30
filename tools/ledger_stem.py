@@ -49,15 +49,15 @@ PARAM 없음
 """
 from __future__ import annotations
 
-# 대장 조회기는 하나다(firelane.ledger.globs).
-from firelane import ledger as _led
-
 import argparse
 import re
 import sys
 from pathlib import Path
 
 import yaml
+
+# 대장 조회기는 하나다(firelane.ledger.globs).
+from firelane import ledger as _led
 
 ROOT = Path(__file__).resolve().parents[1]
 YAML = ROOT / "sources.yaml"
@@ -165,10 +165,10 @@ def read(key: str, e: dict) -> tuple[dict | None, str, list[str]]:
     #   ★ 세 축이 전부 같아야 한다. 그래야 `fire-lane-gis.zip` 같은
     #     무관한 파일이 섞이지 않는다 — 관문의 정확도가 여기서도 요건이다.
     _st, _sc, _vt = sorted(stems)[0], sorted(scopes)[0], sorted(vints)[0]
-    _led = ROOT / "data" / "_acquire.json"
-    if _led.exists():
+    _acq = ROOT / "data" / "_acquire.json"
+    if _acq.exists():
         import json as _json
-        for rel in _json.loads(_led.read_text(encoding="utf-8"))["files"]:
+        for rel in _json.loads(_acq.read_text(encoding="utf-8"))["files"]:
             if rel in pats:
                 continue
             try:

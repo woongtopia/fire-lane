@@ -50,9 +50,6 @@ PARAM 없음
 """
 from __future__ import annotations
 
-# 대장 조회기는 하나다(firelane.ledger.globs).
-from firelane import ledger as _led
-
 import argparse
 import hashlib
 import json
@@ -65,6 +62,8 @@ from pathlib import Path
 
 import yaml
 
+# 대장 조회기는 하나다(firelane.ledger.globs).
+from firelane import ledger as _led
 from firelane import scope as sc
 from firelane.paths import QUARANTINE, RAW, ROOT
 

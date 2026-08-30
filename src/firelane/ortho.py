@@ -29,9 +29,6 @@ PARAM 도엽 격자 역산 상수(EPSG:5186 TM 중부원점)
 """
 from __future__ import annotations
 
-# 대장 조회기는 하나다(firelane.ledger.globs).
-from firelane import ledger as _led
-
 import json
 import math
 import shutil
@@ -45,6 +42,8 @@ from PIL import Image
 from rasterio.transform import Affine
 from rasterio.warp import Resampling, reproject
 
+# 대장 조회기는 하나다(firelane.ledger.globs).
+from firelane import ledger as _led
 from firelane import naming as nm
 from firelane import quiet_gdal
 from firelane.paths import PROCESSED, RAW, WEB

@@ -249,3 +249,119 @@ def test_to_norm_changes_form_not_values(tmp_path):
     assert got.decode() == "위도,경도\n35.1, 126.9 \n"   # ★ 공백은 그대로다
     assert meta["dst_encoding"] == "utf-8" and meta["src_newline"] == "crlf"
     assert not got.startswith(b"\xef\xbb\xbf")
+
+
+# ── absorb — 순서가 자료구조인가 ───────────────────────────────
+#
+# ★ 2026-08-31 신설. `absorb.py` 가 네 단계를 한 명령으로 묶는다. 묶는 것
+#   자체는 편의지만, **삭제가 검증에 매달려 있다**는 것은 규약이다.
+#   `acquire --prune-landing` 은 단독으로도 돈다 — 즉 검증 없이 원본을
+#   지울 수 있다. absorb 는 그 경로를 막는 것이 존재 이유이므로, 그
+#   불변식을 여기서 든다.
+#
+#   raw 없이 돈다. 게이트는 종료코드만 보는 순수 판정이라 CI 에서 잡힌다.
+def _absorb():
+    import importlib.util
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("absorb", root / "tools/absorb.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def _spy_run(m, step, results):
+    """단계를 돌리되 **실제 호출이 일어났는지**를 돌려준다.
+
+    ★ 종료코드만 보면 안 된다. 게이트를 뚫어놓고 실험해보니,
+      막히지 않고 내려간 subprocess 가 어떤 이유로든 실패하면 rc 가
+      0 이 아니게 되고 **테스트는 그대로 통과했다.** 옳게 우는 것처럼
+      보이는 검사가 또 하나 생길 뻔했다(audit_pattern('') 과 같은 형태).
+
+      불변식은 "종료코드가 0 이 아니다" 가 아니라 **"삭제 명령이 실행되지
+      않았다"** 이다. 그것을 직접 본다.
+    """
+    import subprocess
+    seen: list[list[str]] = []
+    orig = subprocess.call
+    subprocess.call = lambda a, **k: (seen.append(a), 0)[1]
+    try:
+        rc = m.run(step, apply=True, results=results)
+    finally:
+        subprocess.call = orig
+    return rc, seen
+
+
+def test_absorb_prune_needs_verify():
+    """검증이 실패하면 삭제 명령이 **실행되지 않는다.**"""
+    m = _absorb()
+    prune = m.Step("prune", "④", ["acquire.py", "--prune-landing"], needs="verify")
+    rc, seen = _spy_run(m, prune, {"stage": 0, "verify": 1})
+    assert not seen, (
+        f"검증이 1 로 끝났는데 삭제 명령이 실행됐다: {seen}\n"
+        "  확인 없이 원본을 지우는 경로다. 이 도구의 존재 이유가 여기다.")
+    assert rc != 0, "삭제를 막았으면서 종료코드 0 을 내면 호출부가 성공으로 읽는다"
+
+
+def test_absorb_prune_needs_verify_to_have_run():
+    """검증이 **아예 안 돌았으면**도 삭제 명령이 없다.
+
+    ★ 없는 것과 통과한 것을 가른다. `results.get()` 이 None 을 내는데
+      그것을 0 처럼 다루면 건너뛴 검증이 통과로 읽힌다.
+    """
+    m = _absorb()
+    prune = m.Step("prune", "④", ["acquire.py", "--prune-landing"], needs="verify")
+    for res in ({}, {"stage": 0}):
+        rc, seen = _spy_run(m, prune, res)
+        assert not seen, f"선행 검증 없이 삭제가 실행됐다 (results={res}): {seen}"
+        assert rc != 0
+
+
+def test_absorb_gate_lets_the_good_path_through():
+    """★ 역방향 — 검증이 0 이면 삭제가 **실제로 호출된다.**
+
+    막기만 하고 통과를 안 시키면 그것도 죽은 검사다. 게이트가 항상
+    막으면 absorb 는 ④ 를 영영 안 돌리고, 아무도 그 사실을 모른다.
+    """
+    m = _absorb()
+    prune = m.Step("prune", "④", ["acquire.py", "--prune-landing"], needs="verify")
+    rc, seen = _spy_run(m, prune, {"stage": 0, "verify": 0})
+    assert rc == 0 and len(seen) == 1, f"통과 경로가 막혔다: rc={rc} seen={seen}"
+    assert "--prune-landing" in seen[0] and "--yes" in seen[0], seen[0]
+
+
+def test_absorb_dry_run_never_passes_yes():
+    """`--yes` 없이는 어떤 단계도 파괴적 인자를 받지 않는다."""
+    import subprocess
+    m = _absorb()
+    seen: list[list[str]] = []
+    orig = subprocess.call
+    subprocess.call = lambda a, **k: (seen.append(a), 0)[1]
+    try:
+        for key, argv in (("intake", ["intake.py", "--stage"]),
+                          ("stage", ["acquire.py", "--stage"]),
+                          ("prune", ["acquire.py", "--prune-landing"])):
+            m.run(m.Step(key, key, argv), apply=False, results={})
+    finally:
+        subprocess.call = orig
+    assert seen, "아무 단계도 안 돌았다"
+    for a in seen:
+        assert "--yes" not in a, f"관측 모드인데 --yes 가 붙었다: {a}"
+
+
+def test_absorb_does_not_reimplement_acquire():
+    """단계는 **기존 도구를 부른다.** 판정 로직을 옮겨 적지 않는다.
+
+    ★ 08-30 에 고친 여섯 건 중 넷이 사본이었다(JUNK 3벌 · 글롭 11벌).
+      absorb 가 sha 비교나 세 판정을 자기 안에 다시 쓰면 그것이 다섯째다.
+      사전 대조의 sha256 은 **보고용**이고 편입·삭제 판정에 쓰이지 않는다.
+    """
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "tools/absorb.py").read_text(
+        encoding="utf-8")
+    code = "\n".join(x for x in src.splitlines() if not x.lstrip().startswith("#"))
+    for banned in ("shutil.copy", "shutil.move", "os.remove", ".unlink(",
+                   "shutil.rmtree"):
+        assert banned not in code, (
+            f"absorb.py 가 {banned} 로 직접 실물을 움직인다.\n"
+            "  이관·편입·삭제의 정본은 intake.py · acquire.py 다. 불러라.")

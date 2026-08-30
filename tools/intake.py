@@ -57,8 +57,6 @@ PARAM 없음
 """
 from __future__ import annotations
 
-from firelane import ledger as _led
-
 import argparse
 import hashlib
 import json
@@ -70,6 +68,7 @@ from pathlib import Path
 
 import yaml
 
+from firelane import ledger as _led
 from firelane import naming as nm
 from firelane.paths import LANDING, ROOT
 from firelane.paths import inbox as _inbox
@@ -79,7 +78,6 @@ LEDGER = ROOT / "data" / "_intake.json"
 
 # JUNK 정본은 firelane.intake_rules 다. 여기서 재정의하지 않는다.
 from firelane.intake_rules import JUNK  # noqa: F401
-
 
 # ★ inbox() 는 `firelane.paths` 로 옮겼다(2026-08-26). 경로 정본은 거기다 —
 #   여기 두었더니 `doctor.py` 가 쓰려고 sys.path 를 조작했고 규칙에 걸렸다.
