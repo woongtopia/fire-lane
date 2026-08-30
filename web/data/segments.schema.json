@@ -12,7 +12,6 @@
     "width_disagree_m": "float|null 두 폭 소스의 차이. 실측 우선순위",
     "road_name": "str|null 도로명. 겹침길이 최대 매칭",
     "seg_label": "str|null 구간 라벨. 도로명 + 도로명주소법 기초번호 (예: 필문대로205번길 11-17). road_intrvl 이 정본이고 기초구간을 못 찾으면 도로명만, 도로명도 없으면 null. ★ 화면 표기는 이것을 쓴다 — seg_no 는 정렬 순번이라 노딩이 바뀌면 밀리고 seg_uid 는 사람이 읽을 정보가 없다",
-    "z": "float|null 표고(m). ★ 선택 컬럼 — terrain 단계 산출물이라 DEM 없이 돌리면 아예 생기지 않는다. 표현용이며 판정에 쓰지 않는다",
     "road_side": "0=주도로 1=부속(측도). 같은 도로명이라도 폭이 다르다",
     "road_bt_m": "float|null 도로대장 명목폭. 참고용. 판정에는 쓰지 않는다",
     "in_emd": "bool 동명동 안인가. false 는 접근 회랑",
@@ -60,6 +59,7 @@
     "cov_ngii1k",
     "cov_silpok",
     "merge_why",
-    "merged_n"
+    "merged_n",
+    "z"
   ]
 }
