@@ -738,6 +738,29 @@ datasets:
     used_for: |
       §3.3 작업높이 15m 이상 25m 미만 · 전장 8.5 이하 · 전폭 2.5 이하 · 전고 3.8 이하.
       동명동 골목에 실제로 들어가는 차종이 펌프차가 아닐 수 있어 같이 받았다.
+  mas_optional_spec:
+    feeds: []
+    feeds_why: >-
+      근거 문서 — ★ 호스릴 150m · 이동식 30m x 4 · 권양장치 5톤.
+      소화전 커버리지 반경의 근거다.
+    feeds_note: '선택장비편. 차종별 제작규격은 mas_vehicle_spec 이다'
+    files:
+      - safety/safety_mas_optional_spec_kr_20241111.hwp
+      - safety/safety_mas_optional_spec_kr_20241111.pdf
+    stem: safety_mas_optional_spec
+    ext: [hwp, pdf]
+    primary: hwp
+    scope: kr
+    what: 2025년 소방자동차 다수공급자 계약(MAS) 제작규격 선택장비
+    kind: raw_only
+    updated: '2024-11-11'
+    used_for: |
+      ★ 2026-08-30 재판정. 08-24 에 "차량 치수 0건" 을 근거로 retired 했으나
+        그 판정은 **차량 제원만 보고 장비 규격을 놓쳤다.** 호스릴 연장이
+        소화전 커버리지 반경을 정한다 — 진입 판정의 입력이다.
+      ★ vintage 20241111 은 게시일이다. 두 pdf 표지가 모두 "2024. 8." 로
+        같고 본편 84쪽 · 옵션편 3쪽이라 같은 배포물임을 확인했다
+        (2026-08-31). mas_vehicle_spec 과 같은 값이 맞다.
   mas_vehicle_spec:
     feeds: []
     feeds_why: 근거 문서 — ★ 호스릴 150m · 이동식 30m x 4. 소화전 커버리지 반경의 근거
@@ -1984,23 +2007,6 @@ basemap:
 # ── 폐기 기록 ────────────────────────────────────────────
 # 지운 것도 남긴다. 없으면 3개월 뒤에 또 받고 또 조사한다. MASTER §18-3c
 retired:
-  mas_optional_20241111:
-    what: 2025년 소방자동차 MAS 선택장비 규격 (2024-11-11)
-    # ★ 2026-08-27. `file:` 이 hwp 만 적어서 같은 배포물의 pdf 가 폐기
-    #   등재 밖이었고, 매 스캔마다 "미상" 으로 떠 다시 조사하게 만들었다.
-    #   포맷이 다르면 다른 파일이다(naming.py) — 그러므로 **둘 다 적는다.**
-    files:
-      - safety/safety_mas_optional_20241111.hwp
-      - safety/safety_mas_optional_20241111.pdf
-    at: 2026-08-24
-    successor: mas_vehicle_spec (safety_mas_vehicle_spec_kr_20241111.hwp)
-    reason: |
-      차량 치수가 없다. 본문 전수 확인 결과 축거·축간거리·회전반경·
-      최소회전반경·전장·전폭·전고 **전부 0건**이다. 선택장비(옵션) 목록이며
-      차종별 제작규격은 mas_vehicle_spec 쪽이다.
-      #31(축거·최소회전반경 미확정)의 답은 여기 없다. D-30 인터뷰가 유일한 길이다.
-      2026-08-24 획득 게이트가 '판단 필요' 로 잡아냈고, 열어보고 정했다.
-      ★ 안 열어보고 내렸으면 3개월 뒤 또 받고 또 조사했을 것이다(§18-3c).
   kfs_paint_marking_20241224:
     what: 소방차 도장 및 표지 (KFS-1-0006-2024-01)
     files:
@@ -2170,21 +2176,26 @@ landing_disposition:
   by: 오창준
   items:
     - file: 2025년 소방자동차 다수공급자 계약(MAS) 제작규격 선택장비.hwp
-      action: pending_ledger
+      key: mas_optional_spec
+      action: ledgered
       why: >-
         ★ datasets 등재 대상. 호스릴 150m · 이동식 호스 30m x 4 ·
         권양장치 5톤. 소화전 커버리지 반경의 근거다. 종전 retired 사유
         "차량 치수 0건" 은 맞지만 장비 규격을 놓쳤다.
     - file: 2025년 소방자동차 다수공급자 계약(MAS) 제작규격 선택장비.pdf
-      action: pending_ledger
+      key: mas_optional_spec
+      action: ledgered
       why: 같은 자산의 PDF 판. 등재 시 files + primary 로 못박는다
     - file: 소방청_시도 소방서 현황_20250701.csv
+      key: firestation_kr_20250701
       action: retired
       why: 안전센터가 빠져 있다. 소방서 단위 242건이라 관할 판정에 못 쓴다
     - file: 전남광주통합특별시_소방 용수시설 현황_20250917.csv
+      key: hydrant_point_jngj_20250917
       action: retired
       why: 전남 전용. 광주 0건
     - file: 6. 소방차 도장 및 표지(KFS-1-0006-2024-01).pdf
+      key: kfs_paint_marking_20241224
       action: retired
       why: 도색·표지 규격. 진입 판정과 무관
     - file: safety_hydrant_point_jngj_20240207.csv
