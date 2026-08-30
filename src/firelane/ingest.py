@@ -265,16 +265,31 @@ def build(key: str, e: dict, tmp: Path) -> dict:
             if not found:
                 raise FileNotFoundError(
                     f"{z.name} 안에 {_want} 계열 shp 가 없다")
-            _decl = e.get("parts")
-            if _decl is not None and len(found) != len(_decl):
-                raise ValueError(
-                    f"{z.name}: 실물 shp {len(found)}장 · 대장 parts "
-                    f"{len(_decl)}개. 어느 쪽이 맞는지 사람이 정해야 한다 — "
-                    "수가 다르면 조용히 덜 읽는다")
             for p in found:
                 parts.append(gpd.read_file(
                     p, encoding=e.get("encoding", "utf-8")))
                 _read.append(p.name)
+        # ★ 2026-08-31. 종전에는 **zip 하나마다** `len(found) != len(parts)`
+        #   를 봤다. `parts` 가 두 뜻으로 쓰이는 것을 못 본 것이다 —
+        #
+        #     jijeok      ['', '2'..'7']       zip 1개 **안의** shp 7장
+        #     ngii_road   ['gj9708','gj9712']  zip 2개의 **도엽 토큰**
+        #     ortho/dem   ['gj037'...]         같은 파일명 토큰(naming.part)
+        #
+        #   파일명 토큰이 다수이고 `naming.py` 가 `part` 를 그렇게 정의한다.
+        #   zip 단위로 대조하면 도엽이 여럿인 소스는 **구조적으로 항상**
+        #   실패한다(zip 2개 × 각 1장 → 1 != 2). 실제로 ngii_road ·
+        #   ngii_road_center 가 그렇게 죽었고 소비자가 11곳이다.
+        #
+        #   대조는 유지하되 **합계로** 본다. 조용히 덜 읽는 것을 막는다는
+        #   목적은 그대로고, 세는 단위만 zip → 전체로 옮긴다.
+        _decl = e.get("parts")
+        if _decl is not None and len(_read) != len(_decl):
+            raise ValueError(
+                f"{key}: 실물 shp 합계 {len(_read)}장 · 대장 parts "
+                f"{len(_decl)}개. 어느 쪽이 맞는지 사람이 정해야 한다 — "
+                f"수가 다르면 조용히 덜 읽는다 (zip {len(hits)}개: "
+                f"{', '.join(z.name for z in hits)})")
         rec["parts_read"] = _read
         print(f"  · {key}: zip {len(hits)} · shp {len(_read)}장 "
               f"{sum(len(x) for x in parts):,}행")
