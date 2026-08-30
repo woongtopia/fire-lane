@@ -32,6 +32,7 @@ ledger.py — 대장 항목 스키마의 정본. **산문을 필드로 바꾼다
     active      파이프라인이 읽고 산출물에 반영된다
     reference   보관·대조용. 읽되 판정에 안 들어간다 (raw_only)
     unused      ★ feeds 가 비었다. R4 대상 — raw 에 둘 이유를 못 댄다
+                사유를 `feeds_why` 에 적으면 판정은 남고 경보만 거둔다
     declared    선언만 있고 실물이 없다 (pending)
 
 `grade` 를 사람이 못 쓰게 하는 것이 요점이다. 쓸 수 있으면 낙관적으로 적고,
@@ -193,10 +194,14 @@ def check_entry(key: str, e: dict) -> list[Issue]:
     #   FAIL 4건이 묻혔다. **근거 없이 우는 검사가 아니라, 옳은데
     #   너무 자주 우는 검사도 진짜 경보를 죽인다.**
     #   판정은 유지하고(summary 가 센다) 출력만 총계로 낸다.
-    if g == "unused":
+    if g == "unused" and not e.get("feeds_why"):
+        # ★ 2026-08-30. `feeds_why` 가 있으면 판단이 끝난 것이다.
+        #   unused 는 판정 결과로 남기고(summary 가 센다) 경보만 거둔다.
+        #   판단이 끝난 사안을 미해결처럼 보이게 하는 것이 잘못된 경보다
+        #   — backup_policy 와 같은 자리.
         out.append(Issue(WARN, key,
-                         "★ feeds 가 비었다(R4). raw 에 둘 이유를 대거나 "
-                         "retired 로 내린다"))
+                         "★ feeds 가 비었다(R4). raw 에 둘 이유를 "
+                         "feeds_why 에 적거나 retired 로 내린다"))
     return out
 
 
