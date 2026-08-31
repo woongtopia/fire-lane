@@ -28,7 +28,7 @@
     "purpose": "배경 텍스처. 판정에는 사용하지 않는다.",
     "generated_at": "2026-08-25T00:56:37+00:00"
   },
-  "generated_at": "2026-08-25T11:49:42.940953+09:00",
+  "generated_at": "2026-08-31T11:43:36.137754+09:00",
   "bbox_4326": [
     126.907,
     35.14,
@@ -42,12 +42,12 @@
   "datasets": [
     {
       "key": "kfs_pumptruck",
-      "source_file": "safety/safety_kfs_pumptruck_20251224.*",
+      "source_files": [
+        "**/safety_kfs_pumptruck_*"
+      ],
       "source_sha256": "0908c1232cd2102ec4f8e081043a4f83141680504e82c428b4237fd18a4d8d42",
-      "resolved": "safety_kfs_pumptruck_20251224.hwpx",
+      "resolved": "safety_kfs_pumptruck_kr_20251224.hwpx",
       "source_crs": "",
-      "license": "공공저작물 (소방청 고시)",
-      "url": "",
       "status": "SKIP",
       "features": "",
       "geom": [],
@@ -56,12 +56,12 @@
     },
     {
       "key": "kfs_watertank",
-      "source_file": "safety/safety_kfs_watertank_20251224.*",
+      "source_files": [
+        "**/safety_kfs_watertank_*"
+      ],
       "source_sha256": "8b0c7fa291f5217efb7d5064f9134e1e7c9785c12b0f80309b39313a6f1f1ccd",
-      "resolved": "safety_kfs_watertank_20251224.hwpx",
+      "resolved": "safety_kfs_watertank_kr_20251224.hwpx",
       "source_crs": "",
-      "license": "공공저작물 (소방청 고시)",
-      "url": "https://www.nfa.go.kr/nfa/releaseinformation/0010/0001/",
       "status": "SKIP",
       "features": "",
       "geom": [],
@@ -70,12 +70,12 @@
     },
     {
       "key": "kfs_chemical",
-      "source_file": "safety/safety_kfs_chemical_20251224.*",
+      "source_files": [
+        "**/safety_kfs_chemical_*"
+      ],
       "source_sha256": "9688a70902502279b7a406aacb914585d4a1dcb3019b52e5335b007b4d877b73",
-      "resolved": "safety_kfs_chemical_20251224.hwpx",
+      "resolved": "safety_kfs_chemical_kr_20251224.hwpx",
       "source_crs": "",
-      "license": "공공저작물 (소방청 고시)",
-      "url": "https://www.nfa.go.kr/nfa/releaseinformation/0010/0001/",
       "status": "SKIP",
       "features": "",
       "geom": [],
@@ -84,12 +84,12 @@
     },
     {
       "key": "kfs_ladder_articulated",
-      "source_file": "safety/safety_kfs_ladder_articulated_20251224.*",
+      "source_files": [
+        "**/safety_kfs_ladder_articulated_*"
+      ],
       "source_sha256": "a2cab9811eadacec60c2d945c2f03151db3329f83db5c674219d36e197ee7129",
-      "resolved": "safety_kfs_ladder_articulated_20251224.hwpx",
+      "resolved": "safety_kfs_ladder_articulated_kr_20251224.hwpx",
       "source_crs": "",
-      "license": "공공저작물 (소방청 고시)",
-      "url": "https://www.nfa.go.kr/nfa/releaseinformation/0010/0001/",
       "status": "SKIP",
       "features": "",
       "geom": [],
@@ -98,12 +98,12 @@
     },
     {
       "key": "kfs_rescue",
-      "source_file": "safety/safety_kfs_rescue_20251224.*",
+      "source_files": [
+        "**/safety_kfs_rescue_*"
+      ],
       "source_sha256": "ce1ab827276df7439c50cfef6d44153313c71ef7f34527a856da2a76d18134cd",
-      "resolved": "safety_kfs_rescue_20251224.hwpx",
+      "resolved": "safety_kfs_rescue_kr_20251224.hwpx",
       "source_crs": "",
-      "license": "공공저작물 (소방청 고시)",
-      "url": "https://www.nfa.go.kr/nfa/releaseinformation/0010/0001/",
       "status": "SKIP",
       "features": "",
       "geom": [],
@@ -112,12 +112,16 @@
     },
     {
       "key": "kfs_ambulance_special",
-      "source_file": "safety/safety_kfs_ambulance_special_20251224.*",
+      "source_files": [
+        "**/safety_kfs_ambulance_special_*"
+      ],
       "source_sha256": "a8b309c908d13b2d4760bba08a9845063d1a1622147efab7b72edc132cc73e81",
-      "resolved": "safety_kfs_ambulance_special_20251224.hwp",
+      "resolved": "safety_kfs_ambulance_special_kr_20251224.hwp",
+      "ambiguous": [
+        "safety_kfs_ambulance_special_kr_20251224.hwp",
+        "safety_kfs_ambulance_special_kr_20251224.pdf"
+      ],
       "source_crs": "",
-      "license": "공공저작물 (소방청 고시)",
-      "url": "https://www.nfa.go.kr/nfa/releaseinformation/0010/0001/",
       "status": "SKIP",
       "features": "",
       "geom": [],
@@ -126,12 +130,30 @@
     },
     {
       "key": "kfs_ladder_small",
-      "source_file": "safety/safety_kfs_ladder_small_20251224.*",
+      "source_files": [
+        "**/safety_kfs_ladder_small_*"
+      ],
       "source_sha256": "5c5ab15422d304dcfe51bec3bc63272bde1fd723dc49cfc64f0f417ccb50924a",
-      "resolved": "safety_kfs_ladder_small_20251224.pdf",
+      "resolved": "safety_kfs_ladder_small_kr_20251224.pdf",
       "source_crs": "",
-      "license": "공공저작물 (소방청 고시)",
-      "url": "",
+      "status": "SKIP",
+      "features": "",
+      "geom": [],
+      "note": "raw_only — 별도 스크립트가 직접 읽는다",
+      "outputs": []
+    },
+    {
+      "key": "mas_optional_spec",
+      "source_files": [
+        "**/safety_mas_optional_spec_*"
+      ],
+      "source_sha256": "975e4a08fb4e02fdc376e92fc588eb7f22d4cd194b1f875c70d705641f712425",
+      "resolved": "safety_mas_optional_spec_kr_20241111.hwp",
+      "ambiguous": [
+        "safety_mas_optional_spec_kr_20241111.hwp",
+        "safety_mas_optional_spec_kr_20241111.pdf"
+      ],
+      "source_crs": "",
       "status": "SKIP",
       "features": "",
       "geom": [],
@@ -140,12 +162,16 @@
     },
     {
       "key": "mas_vehicle_spec",
-      "source_file": "safety/safety_mas_vehicle_spec_20241111.*",
+      "source_files": [
+        "**/safety_mas_vehicle_spec_*"
+      ],
       "source_sha256": "9ec7d8d516e631a4c597c8495f8d14050b5b2040ff9ddeb8fac9d38cca8ab5a5",
-      "resolved": "safety_mas_vehicle_spec_20241111.hwp",
+      "resolved": "safety_mas_vehicle_spec_kr_20241111.hwp",
+      "ambiguous": [
+        "safety_mas_vehicle_spec_kr_20241111.hwp",
+        "safety_mas_vehicle_spec_kr_20241111.pdf"
+      ],
       "source_crs": "",
-      "license": "공공저작물",
-      "url": "",
       "status": "SKIP",
       "features": "",
       "geom": [],
@@ -154,12 +180,12 @@
     },
     {
       "key": "node_link_changelog",
-      "source_file": "its/its_nodelink_changelog_20260812.csv",
-      "source_sha256": "eefe2cbc8c8701b2d434d7eb52cba42bf6598c9c9b552043e23fa1c693634dfa",
-      "resolved": "its_nodelink_changelog_20260812.csv",
+      "source_files": [
+        "**/its_nodelink_changelog_*"
+      ],
+      "source_sha256": "574f2d294fa6ff1008c653af1436a4373f8b1a32ad7c198d02789d2abf3207fb",
+      "resolved": "its_nodelink_changelog_kr_20260812.csv",
       "source_crs": "",
-      "license": "공공누리 1유형",
-      "url": "",
       "status": "SKIP",
       "features": "",
       "geom": [],
@@ -168,12 +194,12 @@
     },
     {
       "key": "road_link",
-      "source_file": "juso/juso_elctrnmap_jngj_20260711.zip",
+      "source_files": [
+        "**/juso_elctrnmap_*"
+      ],
       "source_sha256": "895df207b4159c56ad27bb18a265a6d1121b96493d3d0d16ab5016fcabea2993",
       "resolved": "juso_elctrnmap_jngj_20260711.zip",
       "source_crs": "EPSG:5179",
-      "license": "도로명주소법 시행령 제46조 심사 승인",
-      "url": "https://business.juso.go.kr/addrlink/elctrnMapProvd/geoDBDwldList.do",
       "status": "OK",
       "features": 1508,
       "geom": [
@@ -209,12 +235,12 @@
     },
     {
       "key": "road_rw",
-      "source_file": "juso/juso_elctrnmap_jngj_20260711.zip",
+      "source_files": [
+        "**/juso_elctrnmap_*"
+      ],
       "source_sha256": "895df207b4159c56ad27bb18a265a6d1121b96493d3d0d16ab5016fcabea2993",
       "resolved": "juso_elctrnmap_jngj_20260711.zip",
       "source_crs": "EPSG:5179",
-      "license": "TODO",
-      "url": "",
       "status": "OK",
       "features": 1957,
       "geom": [
@@ -235,12 +261,12 @@
     },
     {
       "key": "road_intrvl",
-      "source_file": "juso/juso_elctrnmap_jngj_20260711.zip",
+      "source_files": [
+        "**/juso_elctrnmap_*"
+      ],
       "source_sha256": "895df207b4159c56ad27bb18a265a6d1121b96493d3d0d16ab5016fcabea2993",
       "resolved": "juso_elctrnmap_jngj_20260711.zip",
       "source_crs": "EPSG:5179",
-      "license": "TODO",
-      "url": "",
       "status": "OK",
       "features": 10334,
       "geom": [
@@ -264,12 +290,12 @@
     },
     {
       "key": "spotaddr_geom",
-      "source_file": "juso/juso_spotaddr_geom_jngj_20260801.zip",
+      "source_files": [
+        "**/juso_spotaddr_geom_*"
+      ],
       "source_sha256": "67d19479c563ae4b7629b1a1c5c5ed9efd0e064ff87d3bda8422553a7896e6f3",
       "resolved": "juso_spotaddr_geom_jngj_20260801.zip",
-      "source_crs": 5179,
-      "license": "도로명주소법 시행령 제46조 심사 승인",
-      "url": "https://business.juso.go.kr/addrlink/elctrnMapProvd/geoDBDwldList.do",
+      "source_crs": "EPSG:5179",
       "status": "SKIP",
       "features": "",
       "geom": [],
@@ -278,12 +304,12 @@
     },
     {
       "key": "spotaddr_ref",
-      "source_file": "juso/juso_spotaddr_ref_jngj_20260801.zip",
+      "source_files": [
+        "**/juso_spotaddr_ref_*"
+      ],
       "source_sha256": "8822bdb54aa2b8a711854f525772d947f2aaf75aa6c7f29fe1194bb94f3b4c5d",
       "resolved": "juso_spotaddr_ref_jngj_20260801.zip",
-      "source_crs": 5179,
-      "license": "도로명주소법 시행령 제46조 심사 승인",
-      "url": "",
+      "source_crs": "EPSG:5179",
       "status": "SKIP",
       "features": "",
       "geom": [],
@@ -292,16 +318,16 @@
     },
     {
       "key": "ngii1k",
-      "source_file": "vworld/vworld_map1k*_gjdonggu_20260307.zip",
+      "source_files": [
+        "vworld/vworld_map1k*_jngj-donggu_20260307.zip"
+      ],
       "source_sha256": "7b970e12ea3f77dfa0948ab9d9dbb28703872feed76fec5e621a5a61ddc6b893",
-      "resolved": "vworld_map1k_gjdonggu_20260307.zip",
+      "resolved": "vworld_map1k_jngj-donggu_20260307.zip",
       "ambiguous": [
-        "vworld_map1k_gjdonggu_20260307.zip",
-        "vworld_map1k_ngi_gjdonggu_20260307.zip"
+        "vworld_map1k_jngj-donggu_20260307.zip",
+        "vworld_map1k_ngi_jngj-donggu_20260307.zip"
       ],
       "source_crs": "EPSG:5186",
-      "license": "공공누리",
-      "url": "",
       "empty_sheets": [
         "356161091",
         "356161092",
@@ -1797,12 +1823,12 @@
     },
     {
       "key": "streetlight",
-      "source_file": "gjcity/*streetlight*.csv",
-      "source_sha256": "7c7011029be8d66532240cbbf4f46831b9ff5fb6601e58b7637f7440c7b2a867",
-      "resolved": "gjcity_streetlight_dongu_20240415.csv",
-      "source_crs": 4326,
-      "license": "TODO",
-      "url": "",
+      "source_files": [
+        "**/gjcity_streetlight_*"
+      ],
+      "source_sha256": "96ada85a38ef85c96d3fc83c20349bfd60032e49b53334bce9b571af0d9079cc",
+      "resolved": "gjcity_streetlight_jngj-donggu_20240415.csv",
+      "source_crs": "EPSG:4326",
       "status": "OK",
       "features": 1786,
       "geom": [
@@ -1824,16 +1850,20 @@
     },
     {
       "key": "ngii_road",
-      "source_file": "ngii/ngii_basemap_gj9*.zip",
+      "source_files": [
+        "**/ngii_basemap_*"
+      ],
       "source_sha256": "cd4f56a0fcba89d9,085ad532f61ea654",
-      "resolved": "ngii_basemap_gj9708_20260812.zip",
+      "resolved": "ngii_basemap_jngj-donggu_20260812_gj9708.zip",
       "ambiguous": [
-        "ngii_basemap_gj9708_20260812.zip",
-        "ngii_basemap_gj9712_20260812.zip"
+        "ngii_basemap_jngj-donggu_20260812_gj9708.zip",
+        "ngii_basemap_jngj-donggu_20260812_gj9712.zip"
       ],
       "source_crs": "EPSG:5179",
-      "license": "국토지리정보원",
-      "url": "https://map.ngii.go.kr",
+      "parts_read": [
+        "N3A_A0010000.shp",
+        "N3A_A0010000.shp"
+      ],
       "status": "OK",
       "features": 216,
       "geom": [
@@ -1853,12 +1883,12 @@
     },
     {
       "key": "node_link",
-      "source_file": "its/its_nodelink_kr_20260812.zip",
+      "source_files": [
+        "its/its_nodelink_kr_20260812.zip"
+      ],
       "source_sha256": "5bbf5a01d677b6dcb941cc5954fcc256d6ded60d96f95336a23fc2b53b39d4e4",
       "resolved": "its_nodelink_kr_20260812.zip",
       "source_crs": "EPSG:5186",
-      "license": "공공누리 제1유형",
-      "url": "https://www.its.go.kr/nodelink/nodelinkRef",
       "status": "OK",
       "features": 1366,
       "geom": [
@@ -1895,12 +1925,12 @@
     },
     {
       "key": "node_point",
-      "source_file": "its/its_nodelink_kr_20260812.zip",
+      "source_files": [
+        "its/its_nodelink_kr_20260812.zip"
+      ],
       "source_sha256": "5bbf5a01d677b6dcb941cc5954fcc256d6ded60d96f95336a23fc2b53b39d4e4",
       "resolved": "its_nodelink_kr_20260812.zip",
       "source_crs": "EPSG:5186",
-      "license": "TODO",
-      "url": "",
       "status": "OK",
       "features": 968,
       "geom": [
@@ -1924,12 +1954,12 @@
     },
     {
       "key": "turn_restriction",
-      "source_file": "its/its_nodelink_kr_20260812.zip",
+      "source_files": [
+        "its/its_nodelink_kr_20260812.zip"
+      ],
       "source_sha256": "5bbf5a01d677b6dcb941cc5954fcc256d6ded60d96f95336a23fc2b53b39d4e4",
       "resolved": "its_nodelink_kr_20260812.zip",
       "source_crs": "none",
-      "license": "TODO",
-      "url": "",
       "status": "OK",
       "features": 87,
       "geom": [],
@@ -1948,12 +1978,12 @@
     },
     {
       "key": "cctv",
-      "source_file": "safety/safety_cctv_jngj_20260630.csv",
-      "source_sha256": "96bf98b168cb6721c4c27b52dac10d2e895b244ecf7128b1e34bc15570901552",
+      "source_files": [
+        "**/safety_cctv_*"
+      ],
+      "source_sha256": "8351c711177587674ad402e7677abc013e102da91919bede68dc831094be4808",
       "resolved": "safety_cctv_jngj_20260630.csv",
       "source_crs": "EPSG:4326",
-      "license": "공공누리 제1유형",
-      "url": "https://www.data.go.kr/data/15084631/fileData.do",
       "status": "OK",
       "features": 678,
       "geom": [
@@ -1980,12 +2010,12 @@
     },
     {
       "key": "fire_station",
-      "source_file": "safety/safety_firestation_kr_20240901.csv",
-      "source_sha256": "b65a8bb8e2197f8999384c259c9154247f2d537a10604f9e24d19b1244bb89b7",
+      "source_files": [
+        "**/safety_firestation_*"
+      ],
+      "source_sha256": "8f3fca285b8f14d63992d41c9da15eef3018960241be5338b27d8b350d425e10",
       "resolved": "safety_firestation_kr_20240901.csv",
       "source_crs": "EPSG:4326",
-      "license": "TODO",
-      "url": "https://www.data.go.kr/data/15138232/fileData.do",
       "status": "OK",
       "features": 3,
       "geom": [
@@ -2010,12 +2040,12 @@
     },
     {
       "key": "poi_store",
-      "source_file": "sbiz/sbiz_store_kr_20260630.zip",
+      "source_files": [
+        "**/sbiz_store_*"
+      ],
       "source_sha256": "57aa361544108ff4fc73334f87d2ced61e41fe8638dd70bcd842930f865d2386",
       "resolved": "sbiz_store_kr_20260630.zip",
       "source_crs": "EPSG:4326",
-      "license": "공공누리 제1유형",
-      "url": "https://www.data.go.kr/data/15083033/fileData.do",
       "status": "OK",
       "features": 8599,
       "geom": [
@@ -2070,12 +2100,12 @@
     },
     {
       "key": "boundary_emd",
-      "source_file": "juso/juso_elctrnmap_jngj_20260711.zip",
+      "source_files": [
+        "**/juso_elctrnmap_*"
+      ],
       "source_sha256": "895df207b4159c56ad27bb18a265a6d1121b96493d3d0d16ab5016fcabea2993",
       "resolved": "juso_elctrnmap_jngj_20260711.zip",
       "source_crs": "EPSG:5179",
-      "license": "도로명주소법 시행령 제46조 심사 승인",
-      "url": "https://business.juso.go.kr/addrlink/elctrnMapProvd/geoDBDwldList.do",
       "status": "OK",
       "features": 27,
       "geom": [
@@ -2094,12 +2124,12 @@
     },
     {
       "key": "building",
-      "source_file": "juso/juso_elctrnmap_jngj_20260711.zip",
+      "source_files": [
+        "**/juso_elctrnmap_*"
+      ],
       "source_sha256": "895df207b4159c56ad27bb18a265a6d1121b96493d3d0d16ab5016fcabea2993",
       "resolved": "juso_elctrnmap_jngj_20260711.zip",
       "source_crs": "EPSG:5179",
-      "license": "TODO",
-      "url": "",
       "status": "OK",
       "features": 14479,
       "geom": [
@@ -2146,12 +2176,12 @@
     },
     {
       "key": "building_entrance",
-      "source_file": "juso/juso_elctrnmap_jngj_20260711.zip",
+      "source_files": [
+        "**/juso_elctrnmap_*"
+      ],
       "source_sha256": "895df207b4159c56ad27bb18a265a6d1121b96493d3d0d16ab5016fcabea2993",
       "resolved": "juso_elctrnmap_jngj_20260711.zip",
       "source_crs": "EPSG:5179",
-      "license": "TODO",
-      "url": "",
       "status": "OK",
       "features": 11284,
       "geom": [
@@ -2173,38 +2203,38 @@
     },
     {
       "key": "hydrant_point",
-      "source_file": "safety/safety_hydrant_point_kr_20240207.csv",
-      "source_sha256": "85a56e0ae97002b0fe8ea4eb3c9eadbf72ddb601b2f961d5f640662882a92437",
-      "resolved": "safety_hydrant_point_kr_20240207.csv",
+      "source_files": [
+        "**/safety_hydrant_point_*"
+      ],
+      "source_sha256": "ef46ab01d76a5c0ece02a40662f14f0f41cbc5359bf0bb5237d3446b629a61f4",
+      "resolved": "safety_hydrant_point_jngj_20240207.csv",
       "source_crs": "EPSG:4326",
-      "license": "공공누리 제1유형",
-      "url": "https://www.data.go.kr/data/15065056/standard.do",
       "status": "OK",
-      "features": 18,
+      "features": 524,
       "geom": [
         "Point"
       ],
       "invalid_fixed": 0,
       "columns": [
-        "시설번호",
-        "시설유형코드",
-        "시도명",
-        "시군구명",
-        "시군구코드",
-        "소재지도로명주소",
-        "소재지지번주소",
-        "위도",
-        "경도",
-        "상세위치",
-        "안전센터명",
-        "보호틀유무",
-        "설치연도",
-        "출수압력",
-        "관할기관명",
-        "관할기관전화번호",
-        "데이터기준일자",
-        "제공기관코드",
-        "제공기관명"
+        "fcltyNo",
+        "fcltySeCode",
+        "ctprvnNm",
+        "signguNm",
+        "signguCode",
+        "rdnmadr",
+        "lnmadr",
+        "latitude",
+        "longitude",
+        "descLc",
+        "safeCnterNm",
+        "prtcYn",
+        "installationYear",
+        "waterPressr",
+        "institutionNm",
+        "institutionPhoneNumber",
+        "referenceDate",
+        "insttCode",
+        "insttNm"
       ],
       "outputs": [
         "hydrant_point.geojson",
@@ -2213,12 +2243,12 @@
     },
     {
       "key": "fire_access",
-      "source_file": "safety/safety_fire_access_gj_dong_20250731.csv",
-      "source_sha256": "67a583bb97e8d027761dea9fd492012699ea8345f4bf7939f729754494dbdf9e",
-      "resolved": "safety_fire_access_gj_dong_20250731.csv",
-      "source_crs": "",
-      "license": "공공누리 제1유형",
-      "url": "https://www.data.go.kr",
+      "source_files": [
+        "**/safety_fire_access_*"
+      ],
+      "source_sha256": "15fb8022f1b2f9ee2a6ecd84c2c6fbcd86b976753cf69f41c4a72942ea0b4f5b",
+      "resolved": "safety_fire_access_jngj-donggu_20250731.csv",
+      "source_crs": "none",
       "status": "OK",
       "features": 20,
       "geom": [],
@@ -2236,12 +2266,12 @@
     },
     {
       "key": "dem_public",
-      "source_file": "ngii/ngii_dem_gj35616_20251117.zip",
+      "source_files": [
+        "**/ngii_dem_*"
+      ],
       "source_sha256": "56656fc18efb05ad78653d1b09ea18e6c9879eaa2e5940d33a2cce677b4ef128",
-      "resolved": "ngii_dem_gj35616_20251117.zip",
+      "resolved": "ngii_dem_jngj-donggu_20251117_35616.zip",
       "source_crs": "EPSG:5179",
-      "license": "TODO",
-      "url": "",
       "status": "SKIP",
       "features": "",
       "geom": [],
@@ -2250,22 +2280,22 @@
     },
     {
       "key": "ortho",
-      "source_file": "ngii/ngii_ortho_gj*.*",
+      "source_files": [
+        "**/ngii_ortho_*"
+      ],
       "source_sha256": "afe2cbb4bcd151538b77617bf9ac1022639a61e79525227f09b0aaca0ed2bf8b",
-      "resolved": "ngii_ortho_gj037_20251231.tif",
+      "resolved": "ngii_ortho_jngj-donggu_20251231_gj037.tif",
       "ambiguous": [
-        "ngii_ortho_gj037_20251231.tif",
-        "ngii_ortho_gj037_20251231.xml",
-        "ngii_ortho_gj038_20251231.tif",
-        "ngii_ortho_gj038_20251231.xml",
-        "ngii_ortho_gj047_20251231.tif",
-        "ngii_ortho_gj047_20251231.xml",
-        "ngii_ortho_gj048_20251231.tif",
-        "ngii_ortho_gj048_20251231.xml"
+        "ngii_ortho_jngj-donggu_20251231_gj037.tif",
+        "ngii_ortho_jngj-donggu_20251231_gj037.xml",
+        "ngii_ortho_jngj-donggu_20251231_gj038.tif",
+        "ngii_ortho_jngj-donggu_20251231_gj038.xml",
+        "ngii_ortho_jngj-donggu_20251231_gj047.tif",
+        "ngii_ortho_jngj-donggu_20251231_gj047.xml",
+        "ngii_ortho_jngj-donggu_20251231_gj048.tif",
+        "ngii_ortho_jngj-donggu_20251231_gj048.xml"
       ],
       "source_crs": "EPSG:5186",
-      "license": "국토지리정보원",
-      "url": "https://map.ngii.go.kr",
       "status": "SKIP",
       "features": "",
       "geom": [],
@@ -2273,38 +2303,13 @@
       "outputs": []
     },
     {
-      "key": "enforcement",
-      "source_file": "gjcity/gjcity_parking_enforce_dongu_*.csv",
-      "source_sha256": "cf64a54d8dbe19c2,4cb4c4e95353af78",
-      "resolved": "gjcity_parking_enforce_dongu_20240108.csv + gjcity_parking_enforce_dongu_20250226.csv",
-      "source_crs": "none",
-      "license": "TODO",
-      "url": "https://www.data.go.kr",
-      "note": "optional_cols 결손 보정: gjcity_parking_enforce_dongu_20250226.csv:비고",
-      "status": "OK",
-      "features": 141556,
-      "geom": [],
-      "columns": [
-        "위반일자",
-        "위반시간",
-        "위반장소명",
-        "과태료",
-        "비고",
-        "데이터기준일자",
-        "_src"
-      ],
-      "outputs": [
-        "enforcement.csv"
-      ]
-    },
-    {
       "key": "hydrant_summary",
-      "source_file": "safety/safety_hydrant_summary_gj_dong_20250731.csv",
-      "source_sha256": "6a5b2690bd9cc2ecc13369da2e58f3418e1b1bea8f8a173e57be3695cf340586",
-      "resolved": "safety_hydrant_summary_gj_dong_20250731.csv",
+      "source_files": [
+        "**/safety_hydrant_summary_*"
+      ],
+      "source_sha256": "4f516236bfdc457bab9d3bbfb78bbeadf3d723edecd7ce0922d1bd1d3515617f",
+      "resolved": "safety_hydrant_summary_jngj-donggu_20250731.csv",
       "source_crs": "none",
-      "license": "TODO",
-      "url": "https://www.data.go.kr",
       "status": "OK",
       "features": 5,
       "geom": [],
@@ -2324,16 +2329,20 @@
     },
     {
       "key": "ngii_road_center",
-      "source_file": "ngii/ngii_basemap_gj9*.zip",
+      "source_files": [
+        "**/ngii_basemap_*"
+      ],
       "source_sha256": "cd4f56a0fcba89d9,085ad532f61ea654",
-      "resolved": "ngii_basemap_gj9708_20260812.zip",
+      "resolved": "ngii_basemap_jngj-donggu_20260812_gj9708.zip",
       "ambiguous": [
-        "ngii_basemap_gj9708_20260812.zip",
-        "ngii_basemap_gj9712_20260812.zip"
+        "ngii_basemap_jngj-donggu_20260812_gj9708.zip",
+        "ngii_basemap_jngj-donggu_20260812_gj9712.zip"
       ],
       "source_crs": "EPSG:5179",
-      "license": "",
-      "url": "",
+      "parts_read": [
+        "N3L_A0020000.shp",
+        "N3L_A0020000.shp"
+      ],
       "status": "OK",
       "features": 487,
       "geom": [
@@ -2365,12 +2374,12 @@
     },
     {
       "key": "bin_trash",
-      "source_file": "gjcity/gjcity_bin_trash_dongu_20241130.csv",
-      "source_sha256": "8f6c649ddd76aa624e0039be21de6ae25878ac59040328a315497b286a6ebf77",
-      "resolved": "gjcity_bin_trash_dongu_20241130.csv",
+      "source_files": [
+        "**/gjcity_bin_trash_*"
+      ],
+      "source_sha256": "ea65b6f8c4bc7179427dc1502a3426bca2a50789fafbb05bb45800222c640e6c",
+      "resolved": "gjcity_bin_trash_jngj-donggu_20241130.csv",
       "source_crs": "EPSG:4326",
-      "license": "",
-      "url": "",
       "status": "OK",
       "features": 31,
       "geom": [
@@ -2393,12 +2402,12 @@
     },
     {
       "key": "bin_cloth",
-      "source_file": "gjcity/gjcity_bin_cloth_dongu_20250214.csv",
-      "source_sha256": "2a1478ade13dfda25f10cba77fe6c596eef612d1671b25e53ecbb4c1bc62b0b6",
-      "resolved": "gjcity_bin_cloth_dongu_20250214.csv",
+      "source_files": [
+        "**/gjcity_bin_cloth_*"
+      ],
+      "source_sha256": "e8c6aa4f557b5fc367c7bdd1ff529179808401221cc15e94fb60df1f242385e0",
+      "resolved": "gjcity_bin_cloth_jngj-donggu_20250214.csv",
       "source_crs": "EPSG:4326",
-      "license": "",
-      "url": "",
       "status": "OK",
       "features": 52,
       "geom": [
@@ -2420,97 +2429,158 @@
       ]
     },
     {
-      "key": "building_ledger",
-      "source_file": "eais/eais_bldg_ledger_gjdonggu_20260817.csv",
-      "source_sha256": "b502e2c0071a400e46ea23eb1e7436d4eae57537783ea0db34787176de579e4a",
-      "resolved": "eais_bldg_ledger_gjdonggu_20260817.csv",
-      "source_crs": "none",
-      "license": "",
-      "url": "",
+      "key": "station_jurisdiction",
+      "source_files": [
+        "**/safety_station_jrsdc_*"
+      ],
+      "source_sha256": "67654b6e6bc4fb1e3c59241140f77d6b9712d59cba59929a3f11587bfc7e2a65",
+      "resolved": "safety_station_jrsdc_jngj_20260429.csv",
+      "source_crs": "",
       "status": "OK",
-      "features": 25681,
+      "features": 27,
       "geom": [],
       "columns": [
-        "대지위치",
-        "시군구코드",
-        "법정동코드",
-        "대지구분코드",
-        "번",
-        "지",
-        "관리건축물대장PK",
-        "대장구분코드",
-        "대장구분코드명",
-        "대장종류코드",
-        "대장종류코드명",
-        "도로명대지위치",
-        "건물명",
-        "특수지명",
-        "블록",
-        "로트",
-        "외필지수",
-        "새주소도로코드",
-        "새주소법정동코드",
-        "새주소지상지하코드",
-        "새주소본번",
-        "새주소부번",
-        "동명칭",
-        "주부속구분코드",
-        "주부속구분코드명",
-        "대지면적(㎡)",
-        "건축면적(㎡)",
-        "건폐율(%)",
-        "연면적(㎡)",
-        "용적률산정연면적(㎡)",
-        "용적률(%)",
-        "구조코드",
-        "구조코드명",
-        "기타구조",
-        "주용도코드",
-        "주용도코드명",
-        "기타용동",
-        "지붕코드",
-        "지붕코드명",
-        "기타지붕",
-        "세대수(세대)",
-        "가구수(가구)",
-        "높이(m)",
-        "지상층수",
-        "지하층수",
-        "승용승강기수",
-        "비상용승강기수",
-        "부속건축물수",
-        "부속건축물면적(㎡)",
-        "총동연면적(㎡)",
-        "옥내기계식대수(대)",
-        "옥내기계식면적(㎡)",
-        "옥외기계식대수(대)",
-        "옥외기계식면적(㎡)",
-        "옥내자주식대수(대)",
-        "옥내자주식면적(㎡)",
-        "옥외자주식대수(대)",
-        "옥외자주식면적(㎡)",
-        "허가일",
-        "착공일",
-        "사용승인일",
-        "허가번호년",
-        "허가번호기관코드",
-        "허가번호기관코드명",
-        "허가번호구분코드",
-        "허가번호구분코드명",
-        "호수(호)",
-        "에너지효율등급",
-        "에너지절감률",
-        "EPI점수",
-        "친환경건축물등급",
-        "친환경건축물인증점수",
-        "지능형건축물등급",
-        "지능형건축물인증점수",
-        "생성일자",
-        "내진설계적용여부",
-        "내진능력"
+        "소방서",
+        "안전센터",
+        "소재지도로명주소",
+        "관할구역",
+        "데이터기준일"
       ],
       "outputs": [
-        "building_ledger.csv"
+        "station_jurisdiction.csv"
+      ]
+    },
+    {
+      "key": "parking_lot",
+      "source_files": [
+        "**/gjcity_parking_lot_*"
+      ],
+      "source_sha256": "0f38436f5d4ce8b16cd67829cd12983cb5955d3ee5f4f868746e9a6af7ed3921",
+      "resolved": "gjcity_parking_lot_jngj-donggu_20260828.csv",
+      "source_crs": "",
+      "status": "OK",
+      "features": 138,
+      "geom": [],
+      "columns": [
+        "구분",
+        "종류",
+        "연번",
+        "주차장명",
+        "주소",
+        "면적_㎡",
+        "면수",
+        "행정동",
+        "관리주체",
+        "주차요금",
+        "비고"
+      ],
+      "outputs": [
+        "parking_lot.csv"
+      ]
+    },
+    {
+      "key": "enforce_cam",
+      "source_files": [
+        "**/gjcity_enforce_cam_*"
+      ],
+      "source_sha256": "79dac019117d57e34f12f3f95f7b43ff84e2b039e4d45d76ecc93f12fad64df0",
+      "resolved": "gjcity_enforce_cam_jngj-donggu_20260828.csv",
+      "source_crs": "",
+      "status": "OK",
+      "features": 65,
+      "geom": [],
+      "columns": [
+        "번호",
+        "대상명칭",
+        "주소",
+        "평일_운영시간",
+        "주말공휴일_운영시간",
+        "점심시간",
+        "개별적용사항"
+      ],
+      "outputs": [
+        "enforce_cam.csv"
+      ]
+    },
+    {
+      "key": "school_zone",
+      "source_files": [
+        "**/gjcity_school_zone_*"
+      ],
+      "source_sha256": "cb565f28d1b2fd1ff58be40a1d0352b9e9162df2822ce157f02f5b7effb491f1",
+      "resolved": "gjcity_school_zone_jngj-donggu_20260828.csv",
+      "source_crs": "",
+      "status": "OK",
+      "features": 32,
+      "geom": [],
+      "columns": [
+        "연번",
+        "학교명",
+        "시설유형",
+        "주소"
+      ],
+      "outputs": [
+        "school_zone.csv"
+      ]
+    },
+    {
+      "key": "parking_zone",
+      "source_files": [
+        "**/gjcity_parking_zone_*"
+      ],
+      "source_sha256": "fc114cb3aadfd3b7642dd7d368b29d21f3d785a6b1adfae5ca52b074010d6867",
+      "resolved": "gjcity_parking_zone_jngj-donggu_20260828.csv",
+      "source_crs": "",
+      "status": "OK",
+      "features": 22,
+      "geom": [],
+      "columns": [
+        "구분",
+        "도로명",
+        "구간",
+        "연장_m",
+        "내용"
+      ],
+      "outputs": [
+        "parking_zone.csv"
+      ]
+    },
+    {
+      "key": "jijeok",
+      "source_files": [
+        "**/nsdi_jijeok_*"
+      ],
+      "source_sha256": "3b8bc253baa0c9a1",
+      "resolved": "nsdi_jijeok_jngj_20260808.zip",
+      "source_crs": "EPSG:5186",
+      "parts_read": [
+        "AL_D002_12_20260808(2).shp",
+        "AL_D002_12_20260808(3).shp",
+        "AL_D002_12_20260808(4).shp",
+        "AL_D002_12_20260808(5).shp",
+        "AL_D002_12_20260808(6).shp",
+        "AL_D002_12_20260808(7).shp",
+        "AL_D002_12_20260808.shp"
+      ],
+      "status": "OK",
+      "features": 24183,
+      "geom": [
+        "Polygon"
+      ],
+      "invalid_fixed": 0,
+      "columns": [
+        "A0",
+        "A1",
+        "A2",
+        "A3",
+        "A4",
+        "A5",
+        "A6",
+        "A7"
+      ],
+      "outputs": [
+        "jijeok.geojson",
+        "jijeok_5186.gpkg"
       ]
     }
   ]
