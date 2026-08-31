@@ -65,6 +65,30 @@ jobs:
         # 그 PR 에서 막는다. 목록을 미리 관리하지 않아도 되는 이유다.
         run: uv run pytest tests/test_ownership.py -q
 
+      - name: base 와의 간극
+        # ★ 2026-08-31 신설. 그날 `part/gis` 가 `dev` 를 20커밋 안 받은 채로
+        #   PR 을 냈고 충돌 10건이 났다. 아침 머지는 로컬 행위라 CI 가 막을
+        #   수 없지만, **얼마나 뒤처졌는지는 잴 수 있다.**
+        #
+        #   ★ 5에서 경고하고 20에서 막는다. 근거는 실측 하나뿐이라 잠정이며,
+        #     몇 주 데이터가 쌓이면 다시 정한다(MASTER §17 — 측정이 안 되면
+        #     원인을 찾는다). 아무도 안 민 날에 우는 것은 소음이므로
+        #     하루치(1~4)는 조용히 지나간다.
+        #
+        #   `checkout@v4` 는 fetch-depth 1 이라 히스토리가 없다. base 만
+        #   따로 받아서 센다 — 전체를 받으면 CI 가 느려진다.
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=50 origin "${{ github.base_ref }}"
+          N=$(git rev-list --count HEAD..FETCH_HEAD 2>/dev/null || echo 0)
+          echo "이 브랜치는 ${{ github.base_ref }} 보다 $N 커밋 뒤처져 있다"
+          if [ "$N" -ge 20 ]; then
+            echo "::error::$N 커밋 뒤처졌다. 머지 전에 base 를 받아라 — git merge origin/${{ github.base_ref }}"
+            exit 1
+          elif [ "$N" -ge 5 ]; then
+            echo "::warning::$N 커밋 뒤처졌다. 아침에 base 를 받는 습관이 없으면 곧 대형 충돌이 난다"
+          fi
+
       - name: ★ PR 본문 — 리뷰 지목이 있는가
         # ★ 필수 체크 이름을 새로 만들지 않는다. 별도 job 으로 빼면
         #   룰셋에 이름을 추가해야 하고, 그 이름이 존재하기 전까지
