@@ -60,9 +60,12 @@ def _ingest_src() -> str:
 def _reads_norm(src: str) -> bool:
     """`ingest` 가 실제로 NORM 을 입력으로 쓰는가.
 
-    임포트만으로는 부족하다. `paths_of(e, RAW)` 옆에 `NORM` 이 import 만
-    돼 있고 안 쓰이면 §77 그대로다. 호출 인자에 나타나야 인정한다.
+    임포트만으로는 부족하다. `NORM` 이 import 만 돼 있고 안 쓰이면 §77
+    그대로다. 둘 중 하나여야 인정한다 — `prep.source_path()` 호출(권장.
+    선언과 실물이 어긋나면 거기서 죽는다) 또는 `paths_of()` 인자의 `NORM`.
     """
+    if re.search(r"\bprep\.source_path\s*\(", src):
+        return True
     if not re.search(r"\bfrom\s+firelane\.paths\s+import\b[^\n]*\bNORM\b", src):
         return False
     return bool(re.search(r"paths_of\s*\([^)]*\bNORM\b", src)
@@ -106,11 +109,15 @@ def test_declaration_matches_wiring():
             "  ingest.build 와 main 의 paths_of(e, RAW) 를 이관 여부에\n"
             "  따라 갈리는 base 로 바꾼다.")
 
-    if reads_norm and not mig:
+    # ★ 배선이 선언보다 먼저 들어오는 것은 정상이다. 그것이 이 저장소가
+    #   정한 순서다 — 검사 → 배선 → 한 건 이관 → golden. 다만 배선이
+    #   **대장을 읽고 갈리는지**는 봐야 한다. 무조건 norm 을 읽으면
+    #   migrated 에서 키를 빼도 안 돌아가고, 그러면 되돌릴 수가 없다.
+    if reads_norm and not re.search(r"\bprep\.migrated\s*\(\s*\)", src):
         raise AssertionError(
-            "ingest 가 NORM 을 읽는데 layers.norm.migrated 가 비어 있다.\n"
-            "  코드가 앞서고 선언이 늦었다. 어떤 소스가 norm 에서 오는지\n"
-            "  대장만 봐서는 알 수 없다 — 옮긴 키를 migrated 에 쌓는다.")
+            "ingest 가 NORM 을 읽는데 `prep.migrated()` 로 갈리지 않는다.\n"
+            "  대장이 입력 계층을 못 끄면 한 건씩 옮기는 절차가 성립하지\n"
+            "  않는다(layers.norm.caveats). 이관 여부로 분기시킨다.")
 
     if mig and raw_only and len(mig) >= len(_datasets()):
         raise AssertionError(

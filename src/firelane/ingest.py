@@ -39,7 +39,7 @@ import yaml
 from pyproj import Transformer
 from shapely import make_valid
 
-from firelane import ledger, manifest
+from firelane import ledger, manifest, prep
 from firelane.paths import PROCESSED, RAW, ROOT
 
 OUT = PROCESSED
@@ -172,9 +172,32 @@ def load_csv_points(p: Path, xcol: str, ycol: str, enc: str, filt=None):
                             crs=CRS_W)
 
 
+def paths_for(key: str, e: dict) -> list[Path]:
+    """이 소스의 실물 경로. **입력 계층을 여기 한 곳에서 가른다.**
+
+    ★ 2026-08-31. 종전에는 raw 하드코딩이 두 곳에 박혀 있었다.
+      `layers.norm.migrated` 를 채워도 아무 일이 안 났고, `golden.py check` 는
+      `segments.geojson` 하나만 보므로 **통과했다**(DECISIONS §77).
+      선언이 실물보다 앞선 것이다. `tests/test_norm_wiring.py` 가 그 상태를
+      이제 빨간불로 만든다.
+
+    글롭은 raw 에서 푼다. raw 는 절대 수정하지 않으므로 항상 전량이 있고,
+    norm 은 같은 상대 경로에 정규화 사본을 둔다. 상대 경로를
+    `prep.source_path()` 에 넘기면 이관 여부에 따라 갈린다 — 선언은 됐는데
+    실물이 없으면 거기서 `FileNotFoundError` 로 죽는다. **조용히 raw 로
+    떨어지지 않는 것**이 이 함수의 요점이다.
+    """
+    if key not in prep.migrated():
+        return ledger.paths_of(e, RAW)
+    rels = [q.relative_to(RAW).as_posix() for q in ledger.paths_of(e, RAW)]
+    if not rels:
+        rels = [g for g in ledger.globs(e) if not any(c in g for c in "*?[")]
+    return sorted({prep.source_path(key, r) for r in rels})
+
+
 def build(key: str, e: dict, tmp: Path) -> dict:
     pats = ledger.globs(e)
-    hits = ledger.paths_of(e, RAW)
+    hits = paths_for(key, e)
     if not hits:
         return {"key": key, "status": "MISSING", "files": pats}
     src = hits[0]
@@ -566,7 +589,7 @@ def main():
         if a.only and key not in a.only:
             continue
         if a.check:
-            hits = ledger.paths_of(e, RAW)
+            hits = paths_for(key, e)
             results.append({"key": key, "found": len(hits),
                             "sha256": [sha256(h)[:16] for h in hits]})
             print(f"[{'OK ' if hits else 'MISS'}] {key:20} {len(hits)}개")
