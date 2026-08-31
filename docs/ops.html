@@ -212,6 +212,131 @@ git switch -c feat/gis-작업명</code></pre>
   이거 빠지면 커밋 시점 검사가 안 돌고 CI 에서 뒤늦게 잡힌다. 그때는 이미 히스토리에 박혀 있다.
 </div>
 
+<h2>6 · 향후 — main 에 배포를 문다</h2>
+
+<div class="note">
+  ⚠ <b>아직 없다.</b> 지금 <code style="color:#fca5a5">main</code> 이 배포하는 것은
+  정적 지도(<code style="color:#fca5a5">pages</code>) 하나다. 아래는 확정이 아니라 방향이다.
+  실물이 생기면 이 절과 <b>MASTER §12-8</b> 을 같이 사실로 다시 쓴다.
+</div>
+
+<div class="tree" style="margin-top:14px">
+  <div class="row"><div class="node n-part" style="min-width:230px;width:auto">
+    <span class="bn">dev</span><span class="rt">여기까지는 실패해도 된다</span>
+  </div></div>
+  <div class="arrow">▲ 릴리즈 PR · 머지 커밋</div>
+  <div class="row"><div class="node n-main" style="min-width:230px">
+    <span class="bn">main</span><span class="rt">검증된 것만 들어온다</span>
+  </div></div>
+  <div class="arrow">▼ 경로별로 갈린다</div>
+  <div class="split" style="grid-template-columns:1fr 1fr">
+    <div class="col">
+      <div class="node n-tmp"><b style="color:#e2e8f0">pages</b> — 있음<br>
+        <span style="opacity:.7">web/** → GitHub Pages</span></div>
+    </div>
+    <div class="col">
+      <div class="node n-tmp"><b style="color:#e2e8f0">deploy</b> — 예정<br>
+        <span style="opacity:.7">src/api/** → ECR → ECS</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="note ok">
+  ★ <b>dev 를 판 이유가 여기 있다.</b> <code style="color:#6ee7b7">main</code> 에 AWS 배포를 물리는 순간
+  main 은 "검증된 것만 들어가는 곳" 이 되어야 하고, 그러면 통합용 트렁크가 따로 필요하다.
+  <b>순서를 뒤집어 배포를 먼저 붙이면 되돌릴 자리가 없다.</b>
+</div>
+
+<h3 style="font-size:12px;color:#94a3b8;margin:22px 0 8px;font-weight:700">이미지는 용도별로 가른다</h3>
+<table>
+  <tr><th class="mono">이미지</th><th>내용</th><th>실행 형태</th><th>담당</th></tr>
+  <tr><td class="mono">etl</td><td>GDAL · geopandas · rasterio · 약 1.5GB</td><td>배치. 상시 아님</td><td>GIS</td></tr>
+  <tr><td class="mono">api</td><td>fastapi · uvicorn · shapely</td><td>ECS 상시</td><td>인프라</td></tr>
+  <tr><td class="mono">vision</td><td>opencv · ultralytics</td><td>CV 파트가 붙을 때</td><td>CV</td></tr>
+</table>
+<div class="note">
+  ⚠ ETL 이미지를 API 에 합치지 마라. FastAPI 서빙에 GDAL 1.5GB 가 딸려가면
+  <b>ECS 콜드스타트가 무의미하게 길어진다.</b> 근거는 <code style="color:#fca5a5">Dockerfile</code> 머리말.
+</div>
+
+<h3 style="font-size:12px;color:#94a3b8;margin:22px 0 8px;font-weight:700">미리 못 박아 두는 것 셋</h3>
+<table>
+  <tr><th>항목</th><th>정하는 값</th><th>안 지키면</th></tr>
+  <tr><td>자격 증명</td><td>OIDC. 신뢰 정책 <code>sub</code> 를 <b>main 단독</b>으로 제한</td>
+      <td><code>:*</code> 로 열면 <code>feat/**</code> 에서도 배포된다</td></tr>
+  <tr><td>이미지 태그</td><td>커밋 해시 앞 7자리</td><td>배포된 것이 어느 코드인지 모르면 롤백이 추측이 된다</td></tr>
+  <tr><td>승인 게이트</td><td><code>production</code> Environment · 리뷰어 = 릴리즈 매니저</td>
+      <td>배포가 사람 손을 안 거친다</td></tr>
+</table>
+
+<h3 style="font-size:12px;color:#94a3b8;margin:22px 0 8px;font-weight:700">매체 저장 — 버킷 둘</h3>
+<table>
+  <tr><th>버킷</th><th>내용</th><th>보관</th></tr>
+  <tr><td>1차</td><td>얼굴·번호판 마스킹만. 기하 보정 전</td><td><b class="yes">지우지 않는다</b></td></tr>
+  <tr><td>2차</td><td>왜곡 보정 · 호모그래피 적용 완료</td><td>화면 표시는 presigned URL</td></tr>
+</table>
+<div class="note ok">
+  ★ 1차를 남기는 이유는 둘이다 — <b>판정이 틀렸을 때 되짚을 대상이 그것뿐이고</b>,
+  호모그래피·캘리브레이션 값이 바뀌면 1차에서 다시 계산해야 한다.
+  2차만 남기면 파라미터를 고칠 때마다 재촬영이다.<br>
+  키는 <code style="color:#6ee7b7">seg_uid</code> 로 시작한다.
+  <code style="color:#6ee7b7">src/contracts/vision.py</code> 의 <code style="color:#6ee7b7">SEG_UID_RE</code> 가
+  이미 그 형식을 강제하므로 계약이 저장소 배치까지 덮는다.
+</div>
+<div class="note">
+  ⚠ <b>어느 버킷에도 미마스킹 프레임을 두지 않는다.</b> 마스킹은 업로드 전에 끝난다.
+  1차 버킷이 "원본 보관소" 가 되는 순간 이 설계의 전제가 무너진다.<br><br>
+  ⚠ <b>사진은 저장소에 넣지 않는다.</b> <code style="color:#fca5a5">web/data</code> 40MB 상한과 같은 이유다 —
+  한 번 커밋되면 히스토리에서 뺄 수 없다.
+</div>
+
+
+<h2>7 · 한시 완화 대장</h2>
+
+<div class="note">
+  ⚠ <b>지금 두 건이 낮아져 있다.</b> §4 룰셋 표는 목표값이고 아래가 현재값이다.
+  <b>PLAN #51 이 열려 있다.</b>
+</div>
+
+<table>
+  <tr><th>대상</th><th>방침(§4)</th><th>현재</th><th>내린 날</th><th>사유</th></tr>
+  <tr><td class="mono">main</td><td>PR + Code Owners 승인</td>
+      <td class="no">Code Owners 검토자 0</td><td>08-31</td><td>PR #77 단독 머지</td></tr>
+  <tr><td class="mono">dev</td><td>PR + 승인 1</td>
+      <td class="no">approvals 0</td><td>08-30</td><td>팀원 합류 전</td></tr>
+  <tr><td class="mono">part/**</td><td>PR 필수 · 검사 필수</td>
+      <td class="yes">그대로</td><td>—</td><td>—</td></tr>
+</table>
+
+<div class="note">
+  ⚠ <b>Code Owners 가 꺼져 있으면 <code style="color:#fca5a5">CODEOWNERS</code> 는 효력 없는 텍스트 파일이다.</b>
+  파일이 저장소에 있다는 것과 리뷰가 강제된다는 것은 다르다.
+  이 줄이 남아 있는 동안 코어 파일은 아무나 고쳐서 머지할 수 있다.<br><br>
+  ⚠ <b>한시는 적어두지 않으면 영구가 된다.</b> 이 저장소는 같은 형태로 한 번 당했다 —
+  <code style="color:#fca5a5">contract-strict</code> 가 <code>--ignore</code> 110개로 넓혀진 채
+  Required 로 초록불을 뜨는 물건이 됐다(DECISIONS §76).
+</div>
+
+<div class="note ok">
+  ★ <b>승인을 낮춰도 검사는 낮추지 않는다.</b> 승인은 사람이고 검사는 기계다.
+  <code style="color:#6ee7b7">contract-shared</code> 가 죽으면 이 저장소를 지키는 것이 아무것도 안 남는다.<br><br>
+  ★ 원복은 <code style="color:#6ee7b7">main</code> → <code style="color:#6ee7b7">dev</code> 순서다.
+  <code style="color:#6ee7b7">part/**</code> 에는 끝까지 승인을 걸지 않는다 — 5인이서 3단 승인은 돌아가지 않는다.
+</div>
+
+<div class="note">
+  ⚠ <b>강제자가 없다.</b> 룰셋은 저장소 밖이라 코드가 못 본다. 지금 이 표는 사람이 손으로 적는다.
+  <code style="color:#fca5a5">gh api repos/:owner/:repo/rulesets</code> 를 읽어 §4 표와 대조하는 잡을
+  <code style="color:#fca5a5">contract.yml</code> 에 붙이면 누가 승인 수를 내리는 순간 CI 가 운다 — PLAN #51.
+</div>
+
+<div class="note ok">
+  ★ 완화할 때 지킬 것 셋.<br>
+  ① 이 표에 <b>먼저</b> 적는다. 내리고 나서 적으면 안 적는다.<br>
+  ② <b>내린 날</b>을 쓴다. "작업 끝나면" 은 날짜가 아니다.<br>
+  ③ 원복하면 지우지 말고 <b>현재 칸만 되돌린다.</b> 이력이 다음 판단의 근거다.
+</div>
+
 <footer>
   정본 <b>docs/MASTER.md §12</b> · 강제자 <b>tests/test_ops_html_sync.py</b><br>
   이 문서와 실물(CODEOWNERS · 워크플로)이 어긋나면 CI 가 막는다.

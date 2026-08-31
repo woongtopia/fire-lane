@@ -209,3 +209,99 @@ def test_ci_trigger_has_no_retired_trunk():
     assert not hit, (
         f"tools/ship.py {hit} 행에 폐기된 트렁크 `gis` 가 값으로 남아 있다.\n"
         "  08-27 에 main ← dev ← part/* ← feat/* 4단으로 갔다.")
+
+
+# ── 문서 쪽 강제자 ──────────────────────────────────────────────
+# ★ 2026-08-30. 위 검사들은 전부 ops.html · ship.py · contract.yml 을 본다.
+#   **정본인 MASTER 는 아무도 안 봤다.** 그래서 §11-1 · §12-4 · §12-5 ·
+#   §12-7 이 08-27 에 폐기한 `gis` 트렁크 절차를 그대로 들고 있었고,
+#   §12-7 표는 트리거를 `main`·`gis` 라고 적고 있었다.
+#
+#   사본을 지키는 검사만 만들고 정본은 놔둔 꼴이다. DECISIONS §65 —
+#   `apply.py` 는 지웠는데 절차만 MASTER 에 남아 다음 사람이 따라 하면
+#   `그런 파일 없음` 으로 죽던 그 형태가 정본 쪽에 다시 났다.
+CANON_DOCS = ["docs/MASTER.md", "docs/PLAN.md", "README.md"]
+
+# 폐기된 브랜치 이름. `git` 명령의 인자로 등장하면 낡은 절차다.
+RETIRED_BRANCHES = ["gis", "master"]
+
+# 실행 가능한 자리 — 코드 펜스 안의 git 명령.
+_FENCE = re.compile(r"^\s*```")
+_GIT = re.compile(
+    r"\bgit\s+(?:checkout|switch|merge|pull|push|rebase|branch)\b[^\n#]*")
+STALE_OK = "<!--stale-ok-->"
+
+
+def _fenced_git_lines(path: Path) -> list[tuple[int, str]]:
+    """코드 펜스 안의 git 명령 줄만 낸다.
+
+    ★ 산문은 보지 않는다. DECISIONS 가 폐기된 절차를 증거로 인용하고
+      워크플로 머리말이 `gis 트렁크 폐기` 라고 적는 것은 **이력**이다.
+      이력을 위반으로 세면 회고를 쓸 수 없게 되고, 그러면 사람이
+      검사를 끈다 — test_doc_style._lines 가 같은 이유로 펜스를 뺀다.
+      여기는 반대다. **따라 하면 실행되는 자리**만 본다.
+    """
+    p = ROOT / path if not path.startswith("/") else Path(path)
+    if not p.exists():
+        return []
+    out, fence = [], False
+    for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+        if _FENCE.match(line):
+            fence = not fence
+            continue
+        if fence and STALE_OK not in line and _GIT.search(line):
+            out.append((n, line.strip()))
+    return out
+
+
+def test_canon_docs_have_no_retired_branch_commands():
+    """정본의 **따라 할 수 있는 명령**에 폐기된 브랜치가 없는가.
+
+    ops.html 만 지키던 그물을 MASTER · PLAN · README 로 넓힌다.
+    사본이 최신이고 정본이 낡으면 사본을 정본으로 되돌릴 근거가 사라진다.
+    """
+    bad: list[str] = []
+    for rel in CANON_DOCS:
+        for n, line in _fenced_git_lines(rel):
+            for cmd in _GIT.findall(line):
+                args = cmd.split()[2:]
+                for b in RETIRED_BRANCHES:
+                    if b in args or f"origin/{b}" in args:
+                        bad.append(f"  {rel}:{n}  {line[:70]}  ← `{b}`")
+    assert not bad, (
+        "정본 문서에 폐기된 브랜치를 쓰는 명령이 남아 있다.\n"
+        f"위반 {len(bad)}건\n" + "\n".join(bad[:20])
+        + "\n\n  08-27 에 main ← dev ← part/* ← feat/* 4단으로 갔다.\n"
+        "  신규 인원은 이 명령을 그대로 붙여넣고 `그런 브랜치 없음` 을 본다.\n"
+        f"  의도적 인용이면 줄 끝에 {STALE_OK} 를 붙인다.")
+
+
+def test_canon_docs_workflow_table_matches_contract_yml():
+    """MASTER 가 적는 CI 트리거가 워크플로 실물과 같은가.
+
+    ★ §12-7 이 `main`·`gis` 라고 적고 있었다. 표는 사람이 손으로 쓰고
+      아무도 대조하지 않았다. 위 test_ops_html_branches_match_ci_triggers
+      의 정본판이다.
+    """
+    m = ROOT / "docs/MASTER.md"
+    ci = WF / "contract.yml"
+    if not m.exists() or not ci.exists():
+        return
+    txt = m.read_text(encoding="utf-8")
+    body = "\n".join(l for l in ci.read_text(encoding="utf-8").splitlines()
+                     if not l.lstrip().startswith("#"))
+    declared = set()
+    for mm in re.findall(r"branches:\s*\[([^\]]+)\]", body):
+        declared |= {b.strip().strip("'\"") for b in mm.split(",")}
+
+    rows = [l for l in txt.splitlines()
+            if l.startswith("|") and "`contract`" in l]
+    assert rows, ("MASTER 에 `contract` 워크플로 행이 없다.\n"
+                  "  §12-7 표가 사라졌거나 이름이 바뀌었다.")
+    row = rows[0]
+    missing = sorted(d for d in declared if f"`{d}`" not in row)
+    assert not missing, (
+        f"MASTER §12-7 의 `contract` 행이 트리거를 빠뜨렸다: {missing}\n"
+        f"  contract.yml 실물: {sorted(declared)}\n"
+        f"  MASTER 표: {row.strip()[:90]}\n"
+        "  문서가 좁게 적으면 사람이 검사되는 브랜치를 좁게 안다.")
