@@ -544,27 +544,9 @@ code.p-fix{{color:#dc2626}} code.p-docs{{color:#475569}}
   a[href]:after{{content:""}}
 }}
 
-.flnav{{position:fixed;left:0;top:0;bottom:0;width:104px;z-index:9999;
-  background:#11151c;border-right:1px solid #232a35;padding:14px 0;
-  display:flex;flex-direction:column;gap:2px;font:13px/1.5 Pretendard,system-ui,sans-serif}}
-.flnav a{{color:#8b97a8;text-decoration:none;padding:9px 14px;border-left:3px solid transparent}}
-.flnav a:hover{{color:#e6ebf2;background:#161b24}}
-.flnav a[aria-current]{{color:#fff;border-left-color:#e8562f;background:#161b24}}
-@media print{{.flnav{{display:none}}}}
-@media (max-width:760px){{.flnav{{position:static;width:auto;flex-direction:row;
-  border-right:0;border-bottom:1px solid #232a35}}}}
-body{{margin-left:104px}}
-@media (max-width:760px){{body{{margin-left:0}}}}
-
 </style>
 </head>
 <body>
-<nav class="flnav">
-  <a href="./index.html">지도</a>
-  <a href="./workflow.html">협업 방침</a>
-  <a href="./playbook.html">플레이북</a>
-  <a href="./proposal.html">기획서</a>
-</nav>
 <div class="wrap">
 <header>
   <h1>Fire-Lane · 협업 방침</h1>

@@ -321,17 +321,3 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
 #veh .veh-note{margin-top:6px;font-size:10px;line-height:1.5;color:var(--dim)}
 /* 보유 대수 출처. 공공누리 4유형이라 표기가 의무다. */
 #veh .veh-src{margin-top:4px;font-size:9px;line-height:1.4;color:var(--dim);opacity:.75}
-
-/* 화면 넷을 잇는 사이드바. index · workflow · playbook · proposal
-   ★ 2026-09-02 신설. 종전에는 세 화면이 서로 링크가 없었다. */
-.flnav{position:fixed;left:0;top:0;bottom:0;width:104px;z-index:9999;
-  background:#11151c;border-right:1px solid #232a35;padding:14px 0;
-  display:flex;flex-direction:column;gap:2px;font:13px/1.5 Pretendard,system-ui,sans-serif}
-.flnav a{color:#8b97a8;text-decoration:none;padding:9px 14px;border-left:3px solid transparent}
-.flnav a:hover{color:#e6ebf2;background:#161b24}
-.flnav a[aria-current]{color:#fff;border-left-color:#e8562f;background:#161b24}
-@media print{.flnav{display:none}}
-@media (max-width:760px){.flnav{position:static;width:auto;flex-direction:row;
-  border-right:0;border-bottom:1px solid #232a35}}
-body{margin-left:104px}
-@media (max-width:760px){body{margin-left:0}}
