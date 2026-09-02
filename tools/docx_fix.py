@@ -35,7 +35,12 @@ def rules() -> list[tuple[str, str, str]]:
     v = g["verdict"]
     n = g["n"]
     out = [
-        (r"1,?102\s*구간", f"{n:,}구간", "노드접합·산출단위 병합 + 수치지형도 교체"),
+        # ★ 2026-09-02. 종전 규칙이 `구간` 만 봤는데 기획서는 같은 것을
+        #   `산출단위` 로 적는다. **존재하지 않는 형태를 찾고 있었다** —
+        #   잡는 쪽(docx_check)과 고치는 쪽이 같이 비껴갔다(DECISIONS §92).
+        #   단위 낱말을 보존하며 수만 바꾼다.
+        (r"1,?102(\s*(?:구간|산출단위|세그먼트))", rf"{n:,}\g<1>",
+         "노드접합·산출단위 병합 + 수치지형도 교체"),
         (r"src/etl/pipeline\.py", "src/firelane/pipeline.py", "패키지화 2026-08-21"),
         (r"src/etl\b", "src/firelane", "패키지화 2026-08-21"),
         (r"requirements-etl\.txt[^/]*/\s*", "", "삭제됨. uv.lock 이 정본"),
