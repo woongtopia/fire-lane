@@ -5155,12 +5155,30 @@ SSD 의 `data/field/` 가 `FIRE_LANE_DATA`(`fire-lane-data/`)의 **형제**라
 ★ `test_step_writes_are_declared_in_the_ledger` 를 신설했고, 만들자마자
   `segments.schema.json` 을 잡았다.
 
-### 114-6. 규칙
+### 114-6. 환경 — 로컬에서만 통과하는 검사
+
+`absent.elsewhere` 를 `data/processed/nfa_dispatch_119.csv` 로 적었다.
+로컬에서는 통과했고 **CI 에서만 빨간불이었다** — `.gitignore` 가
+`data/processed/*.csv` 를 빼므로 CI 에는 그 파일이 아예 없다.
+
+★ 같은 날 `test_declaration_reality` 의 `raw_only ↔ norm` 검사에는
+  `if not norm.exists(): return` 가드를 넣었으면서 여기는 안 넣었다.
+  **한쪽은 환경을 의식했고 한쪽은 안 했다.**
+
+★ `elsewhere` 는 "그 출처에는 없지만 여기 있다" 를 증명하는 자리다.
+  증명이 기계에 안 보이면 선언이 아니라 주석이다. **커밋되는 파일을
+  가리켜야 한다** — `_manifest.json` 은 커밋되고 컬럼 목록을 든다.
+
+★ 강제자 `test_elsewhere_points_at_committed_files` 가 `git check-ignore`
+  로 판정한다. `.gitignore` 를 다시 파싱하지 않는다 — 그러면 두 벌이다.
+
+### 114-7. 규칙
 
 ```
-검사를 만들 때 그 검사 자신의 목록 · 범위 · 형식을 실물과 대조한다.
+검사를 만들 때 그 검사 자신의 목록 · 범위 · 형식 · 환경을 실물과 대조한다.
   면제 목록      → 역방향 검사를 함께 붙인다
   루트 기준 순회 → 형제 · 부모를 확인한다
   형식 의존 검색 → 형식별 판독으로 가른다
   사후 대조      → 선언끼리 미리 대조할 수 있는지 먼저 본다
+  참조 파일      → CI 에도 있는가. gitignore 대상이면 로컬만 통과한다
 ```
