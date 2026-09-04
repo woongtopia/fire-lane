@@ -64,6 +64,11 @@ ALLOW: dict[str, str] = {
     "_lineage.json": "계보 기록 자신. lineage.record 가 쓴다",
     # 산출물이 아니라 **잔재 제거**다. publish_web:286 이 unlink 한다.
     "markers.geojson": "옛 산출물의 잔재를 지운다. 만들지 않는다(2026-09-03)",
+    # ★ 2026-09-04. 발행을 멈추면서 잔재 제거만 남았다. 처음부터 화면이
+    #   읽지 않았고 ortho 전용 중간 산출물이었다 — 그것을 web/data 에 둔
+    #   것이 ortho → publish 후진 의존의 원인이었다.
+    #   정본은 processed/scope_5186.gpkg 다.
+    "scope.geojson": "발행 중단. publish 가 남은 것을 지운다(2026-09-04)",
 }
 
 # `X / "이름.확장자"` · `X/"이름.확장자"` 꼴만 잡는다.

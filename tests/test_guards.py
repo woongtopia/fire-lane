@@ -370,9 +370,10 @@ def test_no_two_steps_write_the_same_path():
 #   ★ 지금 안 죽는 이유는 `web/data` 가 커밋돼 있어 파일이 늘 존재하기
 #     때문이다. 위험은 죽는 것이 아니라 **한 실행 늦게 따라오는 것**이다.
 BACKWARD = {
-    ("ortho", "scope.geojson"):
-        "publish 산출을 ortho 가 읽는다. 스코프가 바뀌면 정사영상이 한 "
-        "실행 늦는다. 해소 = scope 산출을 segments 로 올린다(PLAN)",
+    # ★ 2026-09-04 해소. ("ortho","scope.geojson") 이 여기 있었다.
+    #   scope 계산을 `segments._write_scope()` 로 올려 순방향이 됐고,
+    #   `test_backward_entries_are_still_real` 이 "후진 의존이 아닌 것을
+    #   든다" 로 울어 이 줄을 지우기를 요구했다 — 설계대로다.
     ("terrain", "view.json"):
         "publish 산출에 구운 범위를 덧쓴다. `if vj.exists()` 가 첫 실행을 "
         "넘긴다. 해소 = 타일 범위를 processed 로 내고 publish 가 합친다(PLAN)",

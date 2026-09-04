@@ -1218,7 +1218,7 @@ if (p.width_max_m < 3.0)  …        // 이러면 안 된다
 | `segments.geojson` | 1,101 | 판정 본체 |
 | `buildings.geojson` | 5,713 | `h` = 층수 × 3.3. 동명동 안은 2,085동 |
 | `poi.geojson` | 2,077 | 상가정보 |
-| `boundary` · `scope` · `mask` · `mask_soft` | 각 1 | 행정경계 · 표출 범위 · 덮개 |
+| `boundary` · `mask` · `mask_soft` | 각 1 | 행정경계 · 덮개 |
 | `view.json` | — | 중심·경계·줌 한계 |
 | `terrain/{z}/{x}/{y}.png` | 22 | Terrain-RGB |
 | `ortho/{z}/{x}/{y}.jpg` | 1,423 | 항공정사영상 z17 · z19 |
