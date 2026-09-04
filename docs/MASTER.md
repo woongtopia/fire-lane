@@ -768,8 +768,7 @@ lightpoles   1,143점             실제 폴 위치. 구분만 있고 등 수는
 | 담당 | 파트 | 영역 |
 |---|---|---|
 | 김재웅 `@diyon13` | infra | PM · 파이프라인 · DB · 릴리즈 매니저 · `src/api/` · `infra/` |
-| 오창준 `@AIMasterFox` | gis | `src/firelane/` · `sources.yaml` · `data/` · `web/js/` · 판정 · 경로 |
-| 우지혜 `@marscoolcat` | gis | UI · 3D · `web/style.css` · `web/index.html` · 소방서 인터뷰 |
+| 우지혜 `@marscoolcat` | gis | UI · 3D · `web/` 전반 · 소방서 인터뷰 · `part/gis` 통합 |
 | 이가연 `@gayeoniii` | cv | 캘리브레이션 · 호모그래피 · `src/cv/` |
 | 백진욱 `@wlsdnr052475` | cv | 세그멘테이션 · 데이터 소스 검증 |
 | 경계 | CI | `tests/test_contract.py` · `.github/CODEOWNERS` |
@@ -778,10 +777,19 @@ lightpoles   1,143점             실제 폴 위치. 구분만 있고 등 수는
 `.github/CODEOWNERS` 이며, 소유자 없는 경로가 생기면
 `tests/test_ownership.py` · `tests/test_web_ownership.py` 가 잡는다.
 
-★ **오창준은 2026-09-03 에 이탈한다.** `@woongtopia/gis` 팀에서 빼면
-`CODEOWNERS` 의 코어 리뷰가 남은 gis 팀원에게 자동으로 넘어가므로 룰셋과
-`CODEOWNERS` 파일은 고치지 않는다. 함께 처리할 것은 둘이다 — 룰셋 bypass
-회수(§12-1) · `ruleset_check` 의 `ADMINS` 축소.
+★ **오창준(`@AIMasterFox`)은 2026-09-03 에 이탈했다.** `@woongtopia/gis`
+팀으로 적힌 줄은 팀에서 빼는 것만으로 리뷰가 남은 팀원에게 넘어간다 —
+`sources.yaml` · `src/firelane/` · `data/` · `docs/` · `web/data/` 가 그쪽이다.
+
+★ **개인 핸들로 적힌 줄은 넘어가지 않는다.** `CODEOWNERS` 는 `web/js/` 아래
+**15개 파일을 `@AIMasterFox` 단독**으로 든다. 이탈자를 소유자로 적은 줄을
+GitHub 은 **조용히 무시하므로** 그 경로는 보호되는 것처럼 보이면서 리뷰
+없이 머지된다. 같은 파일 §5 가 그 이유를 이미 적고 있다 —
+*"개인이 아니라 팀 핸들로 두는 이유는 소유자가 이탈하면 그 줄이 죽기
+때문이다."* `PLAN #79` 가 이 이관을 든다.
+
+★ **`web/js/` 의 GIS 로직 담당이 공백이다.** 판정 렌더링 · 데이터 접근 ·
+레이어가 그쪽이며 이관 전까지 소유자가 없다(`PLAN #80`).
 
 ★ **데이터 실물 3.5GB 는 2026-09-02 에 우지혜에게 넘어갔다**(§14-7).
 파이프라인은 이제 **우지혜 로컬에서 돈다.** `FIRE_LANE_DATA` 가 그 기계의
@@ -1047,7 +1055,7 @@ CORS 로 막힌다. 설치할 것은 없다. MapLibre 와 deck.gl 은 CDN 에서
 | `web/style.css` | **@marscoolcat 단독** | 색·간격·타이포·애니메이션·레이아웃 |
 | `web/index.html` | 공동 | 뼈대 마크업. 거의 안 바뀐다 |
 | `web/config.js` | **공동** | 판정 색상·마커 스펙·카메라·출동모드·미니맵 |
-| `web/js/` | @AIMasterFox | 로직·레이어 29개 모듈 |
+| `web/js/` | **공백** | 로직·레이어 29개 모듈. 이탈로 소유자 없음(§8 · `PLAN #79`) |
 | `web/js/icons/` · `ui/` | 공동 | 캔버스 그림 · 범례·검색·테마·토글 |
 | `web/data/` | 생성물 | `publish_web.py` 산출. 손으로 고치지 않는다 |
 
@@ -1265,7 +1273,7 @@ if (p.width_max_m < 3.0)  …        // 이러면 안 된다
 ```
 main ────────────────────── 배포 스냅샷. AWS 자동 배포. 김재웅 전담
  └ dev ─────────────────── 트렁크. 여기가 항상 동작해야 한다
-    ├ part/gis ─────────── 오창준(@AIMasterFox) · 우지혜(@marscoolcat)
+    ├ part/gis ─────────── 우지혜(@marscoolcat)
     ├ part/cv ──────────── 이가연(@gayeoniii) · 백진욱(@wlsdnr052475)
     └ part/infra ───────── 김재웅(@diyon13)
        └ feat/*   임시. 자유. 당일 삭제
@@ -1384,7 +1392,7 @@ git push origin --delete feat/<이름>
 
 ★ **룰셋의 `deletion` 은 이 사고를 못 막았다.** 규칙은 있었는데
 `bypass_actors` 가 뚫었다 — 머지를 admin 이 하므로 자동 삭제도 admin
-권한으로 실행된다. **규칙이 있어도 예외가 있으면 없는 것과 같다**(§79).
+권한으로 실행된다. **규칙이 있어도 예외가 있으면 없는 것과 같다**(`DECISIONS §79`).
 
 ### 12-1a. 예외와 회수
 
@@ -1404,19 +1412,21 @@ git push origin --delete feat/<이름>
 릴리즈가 영구 차단된다(§12-3). 승인은 아무나 한 명이면 된다 —
 실제로 막는 것은 승인이 아니라 `contract-shared` 다(DECISIONS §108).
 
-★ **`release` 의 승인·Code Owners 는 이미 꺼져 있다.** 2026-09-02 에
-`ruleset_check` 가 `승인 0 != 1` · `Code Owners False != True` 를 냈다.
-언제 낮아졌는지 기록이 없다 — `§76`("적어두지 않은 완화는 영구가 된다")
-그 자리다. 회수 때 함께 켠다.
+★ **`release` 의 승인은 한때 0으로 낮아져 있었다.** 2026-09-02 에
+`ruleset_check` 가 `승인 0 != 1` 을 냈고 언제 낮아졌는지 기록이 없다 —
+`DECISIONS §76`("적어두지 않은 완화는 영구가 된다") 그 자리다. 회수와 함께
+1로 되돌렸다. **Code Owners 는 그때도 지금도 끄는 것이 정답이며**
+`EXPECT["release"]["codeowners"]` 가 `False` 다.
 
-★ **저장소 admin 은 팀 전원 다섯이다.**
+★ **저장소 admin 은 넷이다.**
 
-    AIMasterFox  diyon13  gayeoniii  marscoolcat  wlsdnr052475
+    diyon13  gayeoniii  marscoolcat  wlsdnr052475
 
 bypass 는 개인이 아니라 역할에 준다. **admin 이 늘면 우회 가능자도 는다.**
-`ruleset_check` 의 `ADMINS` 가 이 명단이며 실물과 다르면 운다. 09-02 에
-bypass 를 걷을 때 admin 도 함께 줄인다 — 릴리즈 매니저 외에는 write 로
-충분하다.
+`ruleset_check` 의 `ADMINS` 가 이 명단이며 실물과 다르면 운다. 이탈자
+`AIMasterFox` 는 2026-09-03 에 bypass 회수와 함께 뺐다. **남은 넷은 admin 을
+유지한다** — 1인 파트가 둘이라 릴리즈 매니저 하나로 줄이면 나머지가 자기
+파트 설정을 못 만진다. 줄이려면 `ADMINS` 를 먼저 고치고 그다음이 실물이다.
 
 ★ `gh api .../rulesets` **목록 조회는 `bypass_actors` 를 빈 배열로 준다.**
 개별 조회 `.../rulesets/{id}` 가 실물이다. 2026-09-01 에 목록 조회를 믿고
@@ -1426,7 +1436,9 @@ bypass 를 걷을 때 admin 도 함께 줄인다 — 릴리즈 매니저 외에�
 1인 파트다. 승인 1을 걸면 영구 차단된다. 실제로 막는 것은 승인이 아니라
 `contract-shared` 다. **게이트는 `main` 하나로 모은다.**
 
-### 12-1b. 브랜치 이름과 보호\n\n★ **머지 방식은 PR 종류가 정한다.** `main` · `dev` 는 Merge 단독이다.
+### 12-1b. 브랜치 이름과 보호
+
+★ **머지 방식은 PR 종류가 정한다.** `main` · `dev` 는 Merge 단독이다.
 `part/**` 만 둘을 허용하며 기준은 취향이 아니라 사실이다 —
 
     feat → part   작업            squash
@@ -1439,7 +1451,10 @@ bypass 를 걷을 때 admin 도 함께 줄인다 — 릴리즈 매니저 외에�
 ★ 실물 대조는 `uv run python tools/ruleset_check.py` 가 한다.
 정본은 그 파일의 `EXPECT` 이며 이 표와 `web/workflow.html` 의 `§12-1` 카드는
 사람이 읽는 사본이다.
-강제자 — `tests/test_workflow_html_sync.py::test_ruleset_policy_agrees_across_three_places`
+강제자 — `tests/test_workflow_html_sync.py::test_rules_table_agrees_with_ruleset_check`
+★ 그 검사는 이름·대상 ref·머지 방식만 본다. **승인 수와 Code Owners 는 아무
+검사도 대조하지 않는다** — 이 표와 `EXPECT` 가 갈려도 조용하다. 릴리즈 직전에
+`ruleset_check` 를 치는 것이 그 자리를 메우는 유일한 수단이다.
 
 ★ 접두사를 섞지 않는다. 통합 브랜치는 `part/`, 임시 브랜치는 `feat/` 다.
 둘 다 `feat/` 로 두면 룰셋이 구분하지 못해 임시 브랜치까지 force push 가
@@ -1454,15 +1469,16 @@ bypass 를 걷을 때 admin 도 함께 줄인다 — 릴리즈 매니저 외에�
 풀어도 계속 막힌다. 규칙이 둘이면 **끄는 사람이 무엇을 껐는지 모른다.**
 브랜치 보호 규칙은 삭제했다. 이 표가 유일한 정본이며 문서는 룰셋만 적는다.
 
-★ 이 표는 **목표값**이다. 지금 어긋난 것은 위의 `bypass_actors` 한 건이며
-회수일은 2026-09-03 이다. 룰셋 실물과의 대조는 `ruleset_check` 가 한다.
+★ 이 표는 **목표값이 아니라 지금 값**이다. 어긋난 항목은 없으며 확인은
+`uv run python tools/ruleset_check.py` 하나로 한다. **이 문서가 아니라 그
+도구의 초록불이 근거다** — 룰셋은 저장소 밖이라 문서만 봐서는 알 수 없다.
 
-
-★ **bypass 회수일은 오창준 이탈일(2026-09-03)이며 검사가 든다.** 그날이 지나면
-`doc_fsck ⑤` 가 빨간불을 내고 회수하거나 날짜를 다시 정하기 전에는
-안 풀린다. `DECISIONS §80` 이 한시로 부여하고 회수를 사람 기억에
-맡겼는데, **한시가 한시로 끝나려면 시계가 있어야 한다.**
-같은 날짜를 `web/playbook.html` 의 `data-expires` 가 함께 든다.
+★ **회수 게이트는 지금 걸 대상이 없어 꺼져 있다.** `DECISIONS §80` 이
+bypass 를 한시로 부여하고 회수를 사람 기억에 맡겼으므로 `doc_fsck ⑤` 를
+시계로 세웠고, 2026-09-03 회수와 함께 `doc_fsck.DEPARTURE` 를 `None` 으로
+내렸다. **절과 기계는 남아 있다** — 다음 한시 예외가 생기면 `DEPARTURE` ·
+`LEAVING` 두 줄만 채우면 즉시 시계가 돈다. `web/playbook.html` 의
+`data-expires` 도 같이 걷었으며 남아 있으면 `doc_fsck ⑤` 가 그것만 잡는다.
 
 ### 12-2. 머지 방식
 
@@ -1618,7 +1634,7 @@ GDAL 때문에 1.5GB 이고 상시 실행이 아니다. API 서빙에 그것이 
 - ★ **한 대는 단일 장애점이다.** 그 사실을 숨기지 않는다 — 재부팅 시
   자동 복구는 `restart: unless-stopped` 하나이고, 인스턴스가 죽으면
   사람이 띄운다. **중간평가까지는 그것으로 충분하고, 부족해지는 시점이
-  곧 ECS 로 가는 시점이다**(§93).
+  곧 ECS 로 가는 시점이다**(`DECISIONS §93`).
 
 ### 12-8a. 매체 저장 — 밑그림
 
@@ -1657,7 +1673,7 @@ GDAL 때문에 1.5GB 이고 상시 실행이 아니다. API 서빙에 그것이 
 
     0  uv run python tools/release_brief.py --base main --md
        → 그 표를 PR 본문에 붙인다. 리뷰어가 볼 것이 그것이다
-    1  dev → main   PR · merge commit · 승인 1 + Code Owners
+    1  dev → main   PR · merge commit · 승인 1 (Code Owners 는 끈다 §12-1a)
        ★ 머지 완료를 확인한 뒤 2 로 간다
          gh pr merge <번호> --merge
          git switch main && git pull --ff-only && git log --oneline -1
@@ -1874,7 +1890,8 @@ CI 가 지금 브랜치를 감시하는지도 확인하므로 검사 없이 머�
     pull_data.py     **반입 입구.** Downloads → landing → raw → norm 여덟 단계
                      (intake · stage · verify · prune · quarantine ·
                       judge · prep --apply · prep --check)
-    doc_fsck.py      문서끼리 어긋난 데가 있는가 — 여덟(§87 · §88-3 · §91)
+    doc_fsck.py      문서끼리 어긋난 데가 있는가 — 여덟
+                     (`DECISIONS §87` · `§88-3` · `§91`)
     doctor.py        대장 · 실물 · 백업을 한 화면에. **매일 첫 번째로 본다**
     refcheck.py      문서·코드의 참조가 낡았는가
     intake.py        받은 것을 landing 으로 들인다
@@ -1885,8 +1902,9 @@ CI 가 지금 브랜치를 감시하는지도 확인하므로 검사 없이 머�
 ### 14-4b. CI 가 알아서 도는 것 — 사람이 부를 일이 없다
 
     pr_body_check    PR 본문이 템플릿을 채웠는가
-    doc_fsck         문서끼리 어긋난 데가 있는가. ★ 2026-09-02 이 지나면
-                     bypass 회수 전까지 안 풀린다(§88-5)
+    doc_fsck         문서끼리 어긋난 데가 있는가. ★ ⑤ 만료 게이트는
+                     2026-09-03 회수로 걸 대상이 없어 꺼져 있다
+                     (`DECISIONS §88-5` · §12-1b)
     encoding_check   UTF-8 · LF · 개행
     treecheck        트리 구조
     docx_check       기획서 숫자 ↔ 대장

@@ -377,7 +377,7 @@
           </div>
           <div class="text-[11px] text-slate-700 space-y-0.5 font-sans">
             <div>&bull; <b>누가:</b> 김재웅 전담 (AWS / Pages 자동 배포)</div>
-            <div>&bull; <b>머지 방식:</b> Merge Commit (승인 1 + Code Owners 통과 필수)</div>
+            <div>&bull; <b>머지 방식:</b> Merge Commit (승인 1 · Code Owners 는 끈다)</div>
             <div>&bull; <b>수명:</b> 영구</div>
           </div>
         </div>
@@ -1155,7 +1155,7 @@ uv run python tools/docnum_check.py      # 문서가 적은 숫자 ↔ 산출물
     const modalData = {
       main: {
         title: "Rule: refs/heads/main (Release)",
-        desc: "• 목적: AWS / Pages 자동 배포 스냅샷<br>• 승인: 1인 이상 (Code Owners 필수)<br>• 필수 검사: contract-shared, contract-strict<br>• 머지 방식: Merge Commit 단독 (Squash 금지)<br>• 관리자: 김재웅(@diyon13)"
+        desc: "• 목적: AWS / Pages 자동 배포 스냅샷<br>• 승인: 1인 이상 (Code Owners 는 끈다 — 켜면 릴리즈가 영구 차단된다)<br>• 필수 검사: contract-shared, contract-strict<br>• 머지 방식: Merge Commit 단독 (Squash 금지)<br>• 관리자: 김재웅(@diyon13)"
       },
       dev: {
         title: "Rule: refs/heads/dev (Trunk)",
