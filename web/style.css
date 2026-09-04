@@ -17,7 +17,7 @@
   /* 패널을 순백에서 한 단계 낮춘다. 카드(.crit/.p)가 흰색이라, 배경도 흰색이면
      '흰 위의 흰'이 되어 구획이 안 나뉜다. 다크에서 카드가 배경보다 밝은 것과
      같은 관계를 라이트에서는 뒤집어 놓아야 한다. */
-  --void:#eef1f5; --panel:#f5f7fa; --line:#d5dbe4; --dim:#5c6675; --text:#161b22;
+  --void:#f2efe9; --panel:#faf8f3; --line:#e3ded4; --dim:#6b6459; --text:#1c1a17;
   --panel-up:#ffffff;
   --blocked:#d92b1c; --needs:#c47800; --clear:#0f8a55; --unknown:#8b94a3;
 }
