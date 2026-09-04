@@ -2070,16 +2070,21 @@ datasets:
     absent:
       DCLR_PSTN_LAT:
         in: 화재 현황 CSV 60열 (2019~2025 전 연도)
-        elsewhere: data/processed/nfa_dispatch_119.csv
+        elsewhere: data/processed/_manifest.json
         json_key: DCLR_PSTN_LAT
         json_key: DCLR_PSTN_LAT
         note: |
           좌표 열이 없다. 2026-09-03 헤더 전수 확인.
+          ★ 2026-09-04. `elsewhere` 가 `nfa_dispatch_119.csv` 를 가리켰다가
+            `_manifest.json` 으로 바꿨다. `data/processed/*.csv` 는
+            `.gitignore` 대상이라 **CI 에는 그 파일이 없고**, 로컬에서만
+            통과하는 검사가 됐다. 매니페스트는 커밋되고 컬럼 목록을 든다.
+          ★ `elsewhere` 는 **커밋되는 파일**을 가리켜야 한다.
           대신 FRSTN_GRNDS_DSTNC · CNTR_GRNDS_DSTNC · LFDAU_GRNDS_DSTNC 가
           거리를 직접 든다. 좌표가 필요하면 nfa_dispatch_119 · nfa_rescue 를 쓴다
       EMD_NM:
         in: 화재 현황 CSV 60열
-        elsewhere: data/processed/nfa_rescue.csv
+        elsewhere: data/processed/_manifest.json
         json_key: EMD_NM
         json_key: EMD_NM
         note: |
