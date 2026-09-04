@@ -74,7 +74,7 @@ export function setTheme(mode){
   S.map.setPaintProperty("base","raster-brightness-max", light ? .88 : 1);
   S.map.setPaintProperty("bg","background-color", light ? "#dfe3ea" : "#0a0d13");
   S.map.setPaintProperty("bld-3d","fill-extrusion-color",
-    light ? ["interpolate",["linear"],["get","flo"],1,"#d3d9e2",3,"#c3cad6",6,"#b2bbc9",12,"#9fa9ba"]
+    light ? ["interpolate",["linear"],["get","flo"],1,"#eef1f6",3,"#e2e7ef",6,"#d1d8e4",12,"#bfc7d6"]
           : ["interpolate",["linear"],["get","flo"],1,"#1d2430",3,"#2b3545",6,"#3b4759",12,"#4d5a6f"]);
   S.map.setPaintProperty("bld-3d","fill-extrusion-opacity", light ? .95 : .88);
   /* 스코프 밖 가리개.
