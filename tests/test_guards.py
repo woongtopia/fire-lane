@@ -2148,11 +2148,9 @@ def test_encoding_check_classifies_generated_on_windows_paths():
       경로 비교를 `str()` 로 하는 것은 이 저장소에서 반복된 형태다.
       `SKIP_DIR` 의 `data/raw` 도 같은 이유로 posix 대조여야 한다.
     """
-    sys.path.insert(0, str(ROOT / "tools"))
-    try:
-        import encoding_check as ec
-    finally:
-        sys.path.pop(0)
+    # `pyproject.toml` 의 `[tool.pytest.ini_options] pythonpath` 가 `tools` 를
+    # 든다. 여기서 경로를 조작하면 `test_layering` 이 막는다 — 경로는 선언이다.
+    import encoding_check as ec
 
     for rel in ("data/baseline/20260814-ngii-ngi20/meta.json",
                 "data/golden/segments.fingerprint.json",
