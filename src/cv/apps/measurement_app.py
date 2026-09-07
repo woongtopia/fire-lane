@@ -5,237 +5,272 @@ import json
 import streamlit as st
 
 from cv.measurement import WidthJudgmentError, judge_width
-from cv.measurement.synthetic import build_scenarios, evaluate_scenarios
 from cv.paths import MEASUREMENT_EXAMPLE
 
 EXAMPLE_PATH = MEASUREMENT_EXAMPLE
 
 
-def _quick_payload(
-    road_width: float,
-    road_length: float,
-    obstacle_enabled: bool,
-    obstacle_left: float,
-    obstacle_right: float,
-    obstacle_station: float,
-    confidence: float,
-    min_confidence: float,
-    required_width: float | None,
-) -> dict:
-    objects = []
-    if obstacle_enabled:
-        objects.append(
+def _measurement_exports(result: dict) -> tuple[dict, dict]:
+    """Return decision-free detailed and summary payloads for download."""
+    excluded = {"status", "can_pass", "reason_code", "reason", "required_width_m"}
+    details = {key: value for key, value in result.items() if key not in excluded}
+    summary_keys = (
+        "output_unit",
+        "quality_status",
+        "quality_reason_codes",
+        "minimum_road_width_m",
+        "maximum_occupied_width_m",
+        "minimum_passable_width_m",
+        "minimum_passable_width_hard_m",
+        "minimum_section_station_m",
+        "minimum_hard_section_station_m",
+        "metadata",
+        "timing",
+    )
+    return details, {key: details[key] for key in summary_keys}
+
+
+def _render_timing(timing: dict) -> None:
+    st.subheader("실제 실행 시간")
+    st.metric("전체 실행 시간", f"{timing['total_s']:.3f} 초")
+    st.caption(f"단위: {timing['unit']} · 시계: {timing['clock']}")
+    st.dataframe(
+        [
             {
-                "object_id": "quick-test-object",
-                "object_type": "car",
-                "category": "vehicle",
-                "bbox_px": [100.0, 100.0, 300.0, 400.0],
-                "confidence": confidence,
-                "ground_contact_px": {
-                    "left": [120.0, 400.0],
-                    "right": [280.0, 400.0],
-                },
-                "ground_contact_ground": {
-                    "left": [obstacle_left, obstacle_station],
-                    "right": [obstacle_right, obstacle_station],
-                },
+                "단계": stage["name"],
+                "분류": stage["category"],
+                "상태": stage["status"],
+                "실행 시간(초)": stage["duration_s"],
+            }
+            for stage in timing["stages"]
+        ],
+        width="stretch",
+        hide_index=True,
+    )
+
+
+def _plan_view_spec(result: dict) -> dict:
+    """Build a local road-axis view exclusively from measurement-core sections."""
+    boundaries = []
+    sections = []
+    obstacles = []
+    for row in result["sections"]:
+        station = row["station_m"]
+        road_left, road_right = row["road_interval_m"]
+        boundaries.extend(
+            (
+                {"side": "좌측 경계", "lateral_m": road_left, "station_m": station},
+                {"side": "우측 경계", "lateral_m": road_right, "station_m": station},
+            )
+        )
+        sections.append(
+            {
+                "station_m": station,
+                "start_m": road_left,
+                "end_m": road_right,
+                "road_width_m": row["road_width_m"],
+                "hard_width_m": row["hard_passable_width_m"],
+                "passable_width_m": row["passable_width_m"],
             }
         )
+        object_ids = ", ".join(row["active_object_ids"]) or "없음"
+        for start, end in row["blocked_intervals_m"]:
+            obstacles.append(
+                {
+                    "station_m": station,
+                    "start_m": start,
+                    "end_m": end,
+                    "object_ids": object_ids,
+                }
+            )
+
+    x_axis = {"field": "lateral_m", "type": "quantitative", "title": "횡방향 거리 (m)"}
+    y_axis = {"field": "station_m", "type": "quantitative", "title": "종방향 위치 (m)"}
     return {
-        "coordinate_unit": "m",
-        "calib_id": "quick-test-calib",
-        "h_id": "quick-test-h",
-        "bearing_deg": 0.0,
-        "left_boundary_ground": [[0.0, 0.0], [0.0, road_length]],
-        "right_boundary_ground": [[road_width, 0.0], [road_width, road_length]],
-        "objects": objects,
-        "config": {
-            "required_width": required_width,
-            "section_interval": 0.5,
-            "min_detection_confidence": min_confidence,
-            "station_merge_tolerance": 0.0,
-            "params_ver": "streamlit-test-v1",
-        },
+        "height": 520,
+        "layer": [
+            {
+                "data": {"values": sections},
+                "mark": {"type": "rule", "color": "#94a3b8", "opacity": 0.25},
+                "encoding": {
+                    "x": {"field": "start_m", "type": "quantitative", "title": "횡방향 거리 (m)"},
+                    "x2": {"field": "end_m"},
+                    "y": y_axis,
+                    "tooltip": [
+                        {"field": "station_m", "type": "quantitative", "title": "위치(m)"},
+                        {"field": "road_width_m", "type": "quantitative", "title": "도로 폭(m)"},
+                        {"field": "hard_width_m", "type": "quantitative", "title": "고정 장애물 기준(m)"},
+                        {"field": "passable_width_m", "type": "quantitative", "title": "전체 유효 폭(m)"},
+                    ],
+                },
+            },
+            {
+                "data": {"values": boundaries},
+                "mark": {"type": "line", "strokeWidth": 3},
+                "encoding": {
+                    "x": x_axis,
+                    "y": y_axis,
+                    "color": {
+                        "field": "side",
+                        "type": "nominal",
+                        "title": "도로 경계",
+                        "scale": {"range": ["#2563eb", "#0f766e"]},
+                    },
+                },
+            },
+            {
+                "data": {"values": obstacles},
+                "mark": {"type": "rule", "color": "#dc2626", "strokeWidth": 8},
+                "encoding": {
+                    "x": {"field": "start_m", "type": "quantitative"},
+                    "x2": {"field": "end_m"},
+                    "y": y_axis,
+                    "tooltip": [
+                        {"field": "station_m", "type": "quantitative", "title": "위치(m)"},
+                        {"field": "object_ids", "type": "nominal", "title": "영향 객체"},
+                    ],
+                },
+            },
+            {
+                "data": {"values": [{"station_m": result["minimum_section_station_m"]}]},
+                "mark": {"type": "rule", "color": "#f59e0b", "strokeWidth": 3},
+                "encoding": {"y": y_axis},
+            },
+        ],
+        "resolve": {"scale": {"color": "independent"}},
     }
 
 
 def _render_result(result: dict) -> None:
-    status = result["status"]
-    if status == "pass":
-        st.success("통행 가능")
-    elif status == "blocked":
-        st.error("통행 불가")
-    else:
-        st.warning("기준 폭 미설정: 폭만 계산했으며 통행 여부는 판정하지 않았습니다.")
-
     metrics = st.columns(4)
-    metrics[0].metric("판정", status)
-    metrics[1].metric("최소 유효 통행폭", f"{result['minimum_passable_width_m']:.3f} m")
-    required = result["required_width_m"]
-    metrics[2].metric("기준 폭", "미설정" if required is None else f"{required:.3f} m")
-    metrics[3].metric("최협소 위치", f"{result['minimum_section_station_m']:.3f} m")
-
-    narrowest = result["narrowest_section"]
-    st.write(
-        "판정 사유:",
-        result["reason_code"],
-        f"(영향 객체: {', '.join(narrowest['active_object_ids']) or '없음'})",
+    metrics[0].metric(
+        "전체 장애물 기준 최소 유효 폭",
+        f"{result['minimum_passable_width_m']:.3f} m",
     )
+    metrics[1].metric(
+        "고정 장애물 기준 최소 폭",
+        f"{result['minimum_passable_width_hard_m']:.3f} m",
+    )
+    metrics[2].metric("최소 폭 위치", f"{result['minimum_section_station_m']:.3f} m")
+    metrics[3].metric("품질 상태", result["quality_status"])
 
-    st.subheader("구간별 폭")
+    quality_reasons = result["quality_reason_codes"]
+    if quality_reasons:
+        st.warning("품질 사유: " + ", ".join(quality_reasons))
+    else:
+        st.info("품질 사유 코드가 없습니다.")
+
+    _render_timing(result["timing"])
+
+    st.subheader("입력 평면도와 측정 단면")
+    st.caption(
+        "가로축은 도로 횡방향, 세로축은 종방향입니다. "
+        "파란·청록 선은 경계, 회색 선은 측정 단면, 빨간 선은 장애물 점유 구간, "
+        "주황 선은 전체 장애물 기준 최소 폭 위치입니다."
+    )
+    st.vega_lite_chart(spec=_plan_view_spec(result), width="stretch")
+
+    st.subheader("단면별 측정값")
     table_rows = [
         {
             "종방향 위치(m)": row["station_m"],
-            "도로 폭(m)": row["road_width_m"],
-            "유효 통행폭(m)": row["passable_width_m"],
-            "영향 객체": ", ".join(row["active_object_ids"]),
+            "원래 도로 폭(m)": row["road_width_m"],
+            "고정 장애물 점유 폭(m)": row["hard_occupied_width_m"],
+            "고정 장애물 기준 폭(m)": row["hard_passable_width_m"],
+            "전체 장애물 점유 폭(m)": row["occupied_width_m"],
+            "전체 장애물 기준 유효 폭(m)": row["passable_width_m"],
+            "고정 장애물": ", ".join(row["hard_active_object_ids"]),
+            "전체 영향 객체": ", ".join(row["active_object_ids"]),
             "점유 구간(m)": row["blocked_intervals_m"],
         }
         for row in result["sections"]
     ]
-    st.dataframe(table_rows, use_container_width=True, hide_index=True)
+    st.dataframe(table_rows, width="stretch", hide_index=True)
 
-    st.subheader("결과 JSON")
-    with st.expander("전체 결과 보기"):
-        st.json(result)
-    result_bytes = json.dumps(result, ensure_ascii=False, indent=2).encode("utf-8")
-    st.download_button(
-        "결과 JSON 내려받기",
-        data=result_bytes,
-        file_name="width_judgment_result.json",
-        mime="application/json",
-    )
-
-
-st.set_page_config(page_title="유효 통행폭 판정", page_icon="📏", layout="wide")
-st.title("실제 유효 통행폭 계산 · 통행 판정")
-st.caption(
-    "Homography 변환이 끝난 실제 지면 좌표를 입력합니다. "
-    "객체 바운딩박스 전체가 아닌 하단 좌우 지면 접점만 계산에 사용합니다."
-)
-
-with st.sidebar:
-    st.header("이 모듈의 범위")
-    st.write("- 실제 지면 좌표 기반 폭 계산")
-    st.write("- 가장 긴 연속 빈 구간 계산")
-    st.write("- 설정된 기준 폭과 비교")
-    st.info("캘리브레이션, H 계산, 객체탐지, 개인정보 마스킹은 수행하지 않습니다.")
-
-input_mode = st.radio(
-    "입력 방식", ["빠른 테스트", "JSON 편집 · 업로드", "가상 시나리오 검증"], horizontal=True
-)
-
-payload: dict | None = None
-if input_mode == "빠른 테스트":
-    st.subheader("1. 테스트 도로")
-    road_columns = st.columns(2)
-    road_width = road_columns[0].number_input("도로 폭 (m)", min_value=0.1, value=4.0, step=0.1)
-    road_length = road_columns[1].number_input("측정 구간 길이 (m)", min_value=0.5, value=10.0, step=0.5)
-
-    st.subheader("2. 테스트 장애물")
-    obstacle_enabled = st.checkbox("장애물 포함", value=True)
-    obstacle_columns = st.columns(4)
-    obstacle_left = obstacle_columns[0].number_input("왼쪽 접점 X (m)", value=0.0, step=0.1)
-    obstacle_right = obstacle_columns[1].number_input("오른쪽 접점 X (m)", value=1.4, step=0.1)
-    obstacle_station = obstacle_columns[2].number_input(
-        "장애물 위치 Y (m)", min_value=0.0, value=5.0, step=0.5
-    )
-    confidence = obstacle_columns[3].number_input(
-        "탐지 신뢰도", min_value=0.0, max_value=1.0, value=0.94, step=0.01
-    )
-
-    st.subheader("3. 판정 설정")
-    setting_columns = st.columns(2)
-    min_confidence = setting_columns[0].number_input(
-        "최소 탐지 신뢰도", min_value=0.0, max_value=1.0, value=0.5, step=0.05
-    )
-    apply_required_width = setting_columns[1].checkbox("기준 폭을 적용해 판정", value=False)
-    required_width = None
-    if apply_required_width:
-        required_width = st.number_input(
-            "테스트 기준 폭 (m)", min_value=0.1, value=3.0, step=0.1
-        )
-        st.caption("운영 기준값이 아니라 이 화면에서 통과/차단 동작을 시험하기 위한 입력값입니다.")
-
-    payload = _quick_payload(
-        float(road_width),
-        float(road_length),
-        obstacle_enabled,
-        float(obstacle_left),
-        float(obstacle_right),
-        float(obstacle_station),
-        float(confidence),
-        float(min_confidence),
-        None if required_width is None else float(required_width),
-    )
-    with st.expander("생성된 입력 JSON 보기"):
-        st.json(payload)
-elif input_mode == "JSON 편집 · 업로드":
-    st.subheader("입력 JSON")
-    uploaded = st.file_uploader("JSON 업로드", type=["json"])
-    default_text = EXAMPLE_PATH.read_text(encoding="utf-8")
-    if uploaded is not None:
-        try:
-            default_text = uploaded.getvalue().decode("utf-8-sig")
-        except UnicodeDecodeError:
-            st.error("JSON 파일은 UTF-8로 저장해야 합니다.")
-            default_text = ""
-    json_text = st.text_area("JSON을 직접 수정할 수 있습니다.", value=default_text, height=480)
-    try:
-        payload = json.loads(json_text)
-    except json.JSONDecodeError as exc:
-        st.error(f"JSON 형식 오류: {exc}")
-else:
-    st.subheader("실제 데이터 없이 가상 좌표로 검증")
-    st.warning(
-        "모든 좌표·탐지 정보는 합성 데이터입니다. 비교 기준 3m도 테스트용이며 운영 기준이 아닙니다. "
-        "현장 측정 정확도나 차량의 실제 주행 가능성을 검증한 결과가 아닙니다."
-    )
-    cases_by_title = {case.title: case for case in build_scenarios()}
-    selected = st.selectbox("검증 시나리오", list(cases_by_title), key="synthetic_scenario")
-    case = cases_by_title[selected]
-    payload = case.payload
-    st.write(case.description)
-    st.caption(f"예상 결과: {case.expected_width_m:.3f}m / {case.expected_status}")
-    with st.expander("가상 도로·접점 좌표와 입력 JSON"):
-        st.json(payload)
-    st.download_button(
-        "시나리오 입력 JSON 내려받기",
-        json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8"),
-        file_name=f"test-{case.scenario_id}.json",
-        mime="application/json",
-    )
-    if st.button("전체 가상 시나리오 검증", key="run_all_synthetic"):
-        st.session_state["synthetic_batch"] = evaluate_scenarios()
-    if "synthetic_batch" in st.session_state:
-        rows = st.session_state["synthetic_batch"]
-        matched = sum(row["matched"] for row in rows)
-        if matched == len(rows):
-            st.success(f"{matched} / {len(rows)} 시나리오가 예상 폭·판정·사유와 일치합니다.")
-        else:
-            st.error(f"{matched} / {len(rows)} 일치: 불일치 사례를 확인하세요.")
-        st.dataframe(rows, use_container_width=True, hide_index=True)
+    details, summary = _measurement_exports(result)
+    st.subheader("측정 JSON")
+    detail_tab, summary_tab = st.tabs(["계산 상세", "측정 결과"])
+    with detail_tab:
+        st.json(details)
         st.download_button(
-            "검증 요약 JSON 내려받기",
-            json.dumps({"synthetic_only": True, "results": rows}, ensure_ascii=False, indent=2).encode("utf-8"),
-            file_name="test-synthetic-summary.json",
+            "계산 상세 JSON 다운로드",
+            data=json.dumps(details, ensure_ascii=False, indent=2).encode("utf-8"),
+            file_name="measurement_details.json",
+            mime="application/json",
+        )
+    with summary_tab:
+        st.json(summary)
+        st.download_button(
+            "측정 결과 JSON 다운로드",
+            data=json.dumps(summary, ensure_ascii=False, indent=2).encode("utf-8"),
+            file_name="measurement_result.json",
             mime="application/json",
         )
 
-# A result must never appear to belong to newly edited coordinates or another scenario.
-input_signature = json.dumps([input_mode, payload], sort_keys=True, ensure_ascii=False)
+
+st.set_page_config(page_title="유효 통행 폭 측정", page_icon="📏", layout="wide")
+st.title("유효 통행 폭 단독 측정")
+st.caption(
+    "Homography 적용이 끝난 지면 좌표를 실제 measurement 모듈로 계산합니다. "
+    "이 화면은 폭 측정 결과만 보여주며 통행 가능·불가를 판정하지 않습니다."
+)
+
+with st.sidebar:
+    st.header("화면 범위")
+    st.write("- 좌우 도로 경계와 장애물 지면 좌표 입력")
+    st.write("- 입력 평면도와 횡단면 시각화")
+    st.write("- 도로·고정 장애물·전체 장애물 기준 폭 확인")
+    st.info("캘리브레이션, H 계산, 객체탐지와 GIS 최종 판정은 수행하지 않습니다.")
+
+st.subheader("지면 좌표 JSON")
+uploaded = st.file_uploader("입력 JSON 업로드", type=["json"])
+default_text = EXAMPLE_PATH.read_text(encoding="utf-8")
+if uploaded is not None:
+    try:
+        default_text = uploaded.getvalue().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        st.error("JSON 파일은 UTF-8로 저장해야 합니다.")
+        default_text = ""
+json_text = st.text_area(
+    "좌우 경계와 장애물 접촉 구간 또는 고정 장애물 점유 폴리곤을 입력합니다.",
+    value=default_text,
+    height=480,
+)
+
+payload: dict | None = None
+try:
+    payload = json.loads(json_text)
+except json.JSONDecodeError as exc:
+    st.error(f"JSON 형식 오류: {exc}")
+
+if payload is not None and payload.get("config", {}).get("required_width") is not None:
+    st.error(
+        "이 단독 측정 화면에서는 임계폭과 최종 판정을 사용하지 않습니다. "
+        "config.required_width를 null로 바꿔 주세요."
+    )
+    payload = None
+
+# A result must never appear to belong to newly edited coordinates.
+input_signature = json.dumps(payload, sort_keys=True, ensure_ascii=False)
 if st.session_state.get("width_result_signature") != input_signature:
     st.session_state.pop("width_result", None)
+    st.session_state.pop("width_failure_timing", None)
+    st.session_state.pop("width_failure_message", None)
 
-if st.button("유효 통행폭 계산", type="primary", use_container_width=True, key="calculate_width"):
+if st.button("유효 통행 폭 측정", type="primary", width="stretch", key="calculate_width"):
     if payload is None:
-        st.error("올바른 입력 JSON을 준비해 주세요.")
+        st.error("판정 임계폭이 없는 올바른 입력 JSON을 준비해 주세요.")
     else:
         try:
             st.session_state["width_result"] = judge_width(payload)
             st.session_state["width_result_signature"] = input_signature
+            st.session_state.pop("width_failure_timing", None)
+            st.session_state.pop("width_failure_message", None)
         except WidthJudgmentError as exc:
             st.session_state.pop("width_result", None)
+            st.session_state["width_result_signature"] = input_signature
+            st.session_state["width_failure_timing"] = exc.timing
+            st.session_state["width_failure_message"] = str(exc)
             st.error(f"입력 또는 도로 기하 오류: {exc}")
         except Exception as exc:
             st.session_state.pop("width_result", None)
@@ -244,3 +279,7 @@ if st.button("유효 통행폭 계산", type="primary", use_container_width=True
 if "width_result" in st.session_state:
     st.divider()
     _render_result(st.session_state["width_result"])
+elif st.session_state.get("width_failure_timing") is not None:
+    st.divider()
+    st.error("측정 실패: " + st.session_state["width_failure_message"])
+    _render_timing(st.session_state["width_failure_timing"])

@@ -1,5 +1,4 @@
 from copy import deepcopy
-from pathlib import Path
 
 import pytest
 
@@ -29,7 +28,10 @@ def test_bounding_box_change_cannot_change_ground_width():
     expected = judge_width(payload)
     payload["objects"][0]["bbox_px"] = [0, 0, 9999, 9999]
     payload["objects"][0]["ground_contact_px"] = {"left": [0, 9999], "right": [9999, 9999]}
-    assert judge_width(payload) == expected
+    actual = judge_width(payload)
+    expected.pop("timing")
+    actual.pop("timing")
+    assert actual == expected
 
 
 def test_core_does_not_mutate_input():
@@ -50,32 +52,3 @@ def test_invalid_geometry_is_input_error_not_blocked_or_pass(field, value):
     payload[field] = value
     with pytest.raises(WidthJudgmentError):
         judge_width(payload)
-
-
-@pytest.mark.parametrize("scenario_id,status", [
-    ("side_pass", "pass"), ("side_blocked", "blocked"), ("unconfigured", "undetermined"),
-])
-def test_streamlit_scenario_status(scenario_id, status):
-    testing = pytest.importorskip("streamlit.testing.v1")
-    app_path = Path(__file__).resolve().parents[2] / "apps" / "measurement_app.py"
-    app = testing.AppTest.from_file(str(app_path)).run(timeout=20)
-    app.radio[0].set_value("가상 시나리오 검증").run()
-    title = next(case.title for case in build_scenarios() if case.scenario_id == scenario_id)
-    app.selectbox(key="synthetic_scenario").select(title).run()
-    app.button(key="calculate_width").click().run(timeout=20)
-    assert not app.exception
-    assert any(metric.value == status for metric in app.metric)
-
-
-def test_streamlit_scenario_change_hides_old_result_and_batch_runs():
-    testing = pytest.importorskip("streamlit.testing.v1")
-    app_path = Path(__file__).resolve().parents[2] / "apps" / "measurement_app.py"
-    app = testing.AppTest.from_file(str(app_path)).run(timeout=20)
-    app.radio[0].set_value("가상 시나리오 검증").run()
-    app.button(key="calculate_width").click().run()
-    assert app.metric
-    app.selectbox(key="synthetic_scenario").select(build_scenarios()[-1].title).run()
-    assert not app.metric
-    app.button(key="run_all_synthetic").click().run(timeout=20)
-    assert not app.exception
-    assert any("17 / 17" in item.value for item in app.success)

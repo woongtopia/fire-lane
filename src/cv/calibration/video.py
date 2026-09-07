@@ -1,15 +1,20 @@
 from __future__ import annotations
 
+import logging
 import tempfile
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import cv2
 import numpy as np
 
+from cv.timing import StageTiming, TimingReport, elapsed_ms, monotonic_ns
+
 from .charuco import CalibrationError, ImageInput, create_board
 from .models import BoardSpec
+
+LOGGER = logging.getLogger(__name__)
 
 SUPPORTED_VIDEO_SUFFIXES = {".mov", ".mp4", ".m4v", ".avi"}
 
@@ -31,6 +36,7 @@ class VideoExtraction:
     info: VideoInfo
     images: list[ImageInput]
     selection_rows: list[dict[str, object]]
+    timing: dict[str, object] | None = None
 
 
 @dataclass(frozen=True)
@@ -113,7 +119,7 @@ def _select_diverse(candidates: Sequence[_Candidate], limit: int) -> list[_Candi
     return sorted(selected, key=lambda item: item.frame_index)
 
 
-def extract_video_frames(
+def _extract_video_frames_impl(
     video_name: str,
     video_bytes: bytes,
     board_spec: BoardSpec | None = None,
@@ -215,3 +221,32 @@ def extract_video_frames(
             capture.release()
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
+
+
+def extract_video_frames(
+    video_name: str,
+    video_bytes: bytes,
+    board_spec: BoardSpec | None = None,
+    *,
+    max_frames: int = 30,
+    candidate_multiplier: int = 6,
+) -> VideoExtraction:
+    started = stage_started = monotonic_ns()
+    try:
+        result = _extract_video_frames_impl(
+            video_name, video_bytes, board_spec, max_frames=max_frames,
+            candidate_multiplier=candidate_multiplier,
+        )
+    except BaseException as exc:
+        status = "aborted" if isinstance(exc, (KeyboardInterrupt, SystemExit)) else "failed"
+        timing = TimingReport(elapsed_ms(started), (
+            StageTiming("video_frame_selection", "processing", status, elapsed_ms(stage_started)),
+        )).to_dict()
+        LOGGER.info("timing=%s", timing)
+        exc.timing = timing  # type: ignore[attr-defined]
+        raise
+    timing = TimingReport(elapsed_ms(started), (
+        StageTiming("video_frame_selection", "processing", "success", elapsed_ms(stage_started)),
+    )).to_dict()
+    LOGGER.info("timing=%s", timing)
+    return replace(result, timing=timing)

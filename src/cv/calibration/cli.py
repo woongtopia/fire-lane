@@ -26,7 +26,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--calib-id", required=True)
     parser.add_argument("--owner", required=True)
     parser.add_argument("--device", required=True)
-    parser.add_argument("--lens", default="1x")
+    parser.add_argument(
+        "--lens",
+        help="Lens/zoom label. Registered owners use the fixed capture profile by default.",
+    )
     parser.add_argument("--capture-mode", choices=("photo", "video"), default="photo")
     parser.add_argument("--fps", type=float)
     parser.add_argument("--resolution-label", default="")
@@ -53,6 +56,11 @@ def main() -> int:
             dictionary_name=args.dictionary,
         )
         profile = CAMERA_PROFILES.get(args.owner)
+        lens = args.lens
+        if lens is None and profile is not None:
+            lens = str(profile[f"{args.capture_mode}_lens"])
+        if lens is None:
+            lens = "1x"
         video_settings = (
             dict(profile["video_capture_settings"])
             if args.capture_mode == "video" and profile is not None
@@ -61,7 +69,7 @@ def main() -> int:
         metadata = CameraMetadata(
             owner=args.owner,
             device=args.device,
-            lens=args.lens,
+            lens=lens,
             capture_mode=args.capture_mode,
             resolution_label=args.resolution_label,
             fps=args.fps,

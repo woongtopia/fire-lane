@@ -47,9 +47,19 @@ BASE_DIR = CALIBRATION_CAPTURE_DIR
 MAX_IMAGES = 30
 
 
+def show_timing(timing: dict[str, object] | None, *, key: str) -> None:
+    if not timing:
+        return
+    st.metric("실제 실행 시간", f"{float(timing['total_s']):.3f}초")
+    st.dataframe(timing["stages"], use_container_width=True, hide_index=True, key=key)
+
+
 st.set_page_config(page_title="카메라 캘리브레이션", page_icon="📷", layout="wide")
 st.title("ChArUco 카메라 캘리브레이션")
-st.caption("사진과 영상을 별도 프로필로 캘리브레이션합니다. 한 번에 최대 30프레임/장.")
+st.caption(
+    "채팅2 단독 테스트 화면 · 사진과 영상을 별도 프로필로 캘리브레이션합니다. "
+    "한 번에 최대 30프레임/장."
+)
 
 with st.sidebar:
     st.header("고정 ChArUco 보드")
@@ -152,6 +162,7 @@ if effective_capture_mode == "video":
             info_cols[2].metric("길이", f"{info.duration_seconds:.1f}초")
             info_cols[3].metric("선별 프레임", info.selected_frames)
             st.dataframe(video_extraction.selection_rows, use_container_width=True, hide_index=True)
+            show_timing(video_extraction.timing, key="video_selection_timing")
     else:
         st.caption("MOV/MP4 원본 한 개를 올린 뒤 영상 분석을 실행하세요. 파일당 최대 1024MB.")
 else:
@@ -350,7 +361,16 @@ if analysis is not None:
     if preview_names:
         selected_name = st.selectbox("검출 미리보기", preview_names)
         selected = next(item for item in analysis.detections if item.name == selected_name)
-        st.image(selected.preview_jpeg, caption=selected.name, width=600)
+        detection_status = "성공" if selected.accepted else "실패"
+        exclusion_reason = selected.reason or "없음"
+        st.image(
+            selected.preview_jpeg,
+            caption=(
+                f"{selected.name} · 검출 {detection_status} · "
+                f"ChArUco 코너 {selected.charuco_count}개 · 제외 사유: {exclusion_reason}"
+            ),
+            width=600,
+        )
 
 if run is not None:
     st.subheader("4. 캘리브레이션 결과")
@@ -368,6 +388,7 @@ if run is not None:
         "RMS만으로 가장자리 왜곡 보정의 정확성을 보장하지 않습니다. "
         "이미지별 오차·코너 분포와 별도 직선 사진의 보정 결과도 확인하세요."
     )
+    show_timing(payload.get("timing"), key="calibration_timing")
 
     with st.expander("카메라 행렬과 왜곡 계수"):
         st.write("camera_matrix")
@@ -394,8 +415,9 @@ st.divider()
 st.header("사진 렌즈 왜곡 보정")
 st.caption("검증된 사진용 캘리브레이션 JSON을 실제 촬영 사진에 적용합니다.")
 st.info(
-    "후속 모듈에는 원본 대신 보정된 이미지를 전달하고, 사용한 calib_id도 함께 기록하세요. "
-    "호모그래피 등 후속 처리는 이 화면에서 수행하지 않습니다."
+    "이 전체 사진 보정은 육안 검증·내보내기용입니다. 공통 좌표 파이프라인은 "
+    "`원본 이미지 좌표 → 필요한 점 왜곡 보정 → H → 지면 좌표` 순서를 사용하고, "
+    "사용한 calib_id를 함께 기록합니다. 호모그래피는 이 화면에서 수행하지 않습니다."
 )
 
 calibration_source = st.radio(
@@ -528,6 +550,7 @@ if st.button(
         source_photo_bytes = undistortion_photo.getvalue()
         source_suffix = Path(undistortion_photo.name).suffix.lower()
         output_extension = ".png" if source_suffix == ".png" else ".jpg"
+        timing_holder: list[dict[str, object]] = []
         corrected_bytes = undistort_image_bytes(
             source_photo_bytes,
             calibration_profile,
@@ -535,6 +558,7 @@ if st.button(
             input_rotation=input_rotation,
             crop_to_valid_roi=crop_to_valid_roi,
             field_of_view_alpha=field_of_view_alpha,
+            timing_callback=timing_holder.append,
         )
         output_name = f"{Path(undistortion_photo.name).stem}_undistorted{output_extension}"
         st.session_state["undistortion_result"] = {
@@ -546,6 +570,7 @@ if st.button(
             "input_rotation_label": selected_rotation_label,
             "cropped": crop_to_valid_roi,
             "field_of_view_alpha": field_of_view_alpha,
+            "timing": timing_holder[0],
         }
     except (UndistortionError, ValueError) as exc:
         st.error(str(exc))
@@ -574,6 +599,7 @@ if (
         f"화각 유지: {undistortion_result['field_of_view_alpha']:.2f} · "
         f"ROI 크롭: {'사용' if undistortion_result['cropped'] else '미사용'}"
     )
+    show_timing(undistortion_result["timing"], key="photo_undistortion_timing")
     result_action_cols = st.columns(2)
     mime = (
         "image/png"
@@ -599,7 +625,8 @@ if (
 st.divider()
 st.header("영상 렌즈 왜곡 보정")
 st.caption(
-    "검증된 영상용 JSON을 같은 iPhone 15 · 메인 1× · 4K 60fps · 세로 원본 영상에 적용합니다."
+    "검증된 영상용 JSON을 같은 iPhone 15 · 메인 1× · 4K 60fps · 세로 원본 영상에 "
+    "적용하는 육안 검증·내보내기 기능입니다."
 )
 st.info(
     "출력은 H.264 MP4이며 원본 음성 트랙이 있으면 그대로 유지합니다. "
@@ -755,6 +782,7 @@ if st.button(
             "audio_preserved": result.audio_preserved,
             "alpha": result.field_of_view_alpha,
             "cropped": result.cropped,
+            "timing": result.timing,
         }
     except (UndistortionError, ValueError, OSError) as exc:
         progress_bar.empty()
@@ -775,6 +803,7 @@ if (
             f"음성: {'유지' if video_undistortion_result['audio_preserved'] else '원본 음성 없음'} · "
             f"calib_id: {video_undistortion_result['calib_id']}"
         )
+        show_timing(video_undistortion_result.get("timing"), key="video_undistortion_timing")
         st.code(str(result_path), language=None)
         result_size = result_path.stat().st_size
         if result_size <= 256 * 1024 * 1024:

@@ -20,6 +20,9 @@ WORKSPACE_ROOT = Path(
 DATA_ROOT = WORKSPACE_ROOT / "data"
 ARTIFACT_ROOT = WORKSPACE_ROOT / "artifacts"
 OUTPUT_ROOT = WORKSPACE_ROOT / "outputs"
+MODEL_ROOT = WORKSPACE_ROOT / "models"
+STATE_ROOT = WORKSPACE_ROOT / "state"
+CHANGE_GATE_STATE_DIR = STATE_ROOT / "change_gate"
 
 CALIBRATION_CAPTURE_DIR = DATA_ROOT / "calibration" / "captures"
 CALIBRATION_ARTIFACT_DIR = ARTIFACT_ROOT / "calibration"
@@ -35,4 +38,3 @@ DEFAULT_HOMOGRAPHY_LAYOUT = (
     RESOURCE_ROOT / "homography" / "layouts" / "test_rectangle_4x10m.json"
 )
 MEASUREMENT_EXAMPLE = RESOURCE_ROOT / "measurement" / "example_input.json"
-

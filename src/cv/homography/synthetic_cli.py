@@ -8,14 +8,20 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from cv.homography import estimate_homography, save_json, transform_points
+from cv.homography import CaptureMetadata, estimate_homography, save_json, transform_points
 from cv.homography.synthetic import distort_reference, make_synthetic_scene, project_reference
 from cv.paths import HOMOGRAPHY_OUTPUT_DIR, RESOURCE_ROOT
 
 
 def run_demo() -> Path:
     scene = make_synthetic_scene()
-    run = estimate_homography(scene.image_bytes, scene.layout, scene.calibration)
+    run = estimate_homography(
+        scene.image_bytes,
+        scene.layout,
+        scene.calibration,
+        capture=CaptureMetadata.test_fixture(),
+        test_only=True,
+    )
     matrix = np.asarray(run.payload["h_matrix"])
     source_hash = hashlib.sha256(scene.image_bytes).hexdigest()
     run.payload.update({

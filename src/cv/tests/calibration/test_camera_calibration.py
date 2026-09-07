@@ -19,6 +19,7 @@ from cv.calibration import (
     undistort_image,
     undistort_image_bytes,
     undistort_image_file,
+    undistort_points,
 )
 from cv.calibration.charuco import create_board
 from cv.calibration.io import collect_image_paths
@@ -168,6 +169,69 @@ def test_photo_undistortion_rejects_resolution_mismatch() -> None:
         undistort_image(np.zeros((7, 8, 3), dtype=np.uint8), calibration)
 
 
+def test_failed_undistortion_exposes_failed_timing() -> None:
+    calibration = calibration_from_payload(_identity_calibration_payload())
+    timings = []
+    with pytest.raises(UndistortionError) as raised:
+        undistort_image_bytes(b"broken", calibration, timing_callback=timings.append)
+    assert timings[0]["stages"][0]["status"] == "failed"
+    assert raised.value.timing == timings[0]
+
+
+def test_point_undistortion_uses_stored_new_camera_matrix() -> None:
+    payload = _identity_calibration_payload()
+    payload["dist_coeffs"] = [0.12, -0.04, 0.001, -0.002, 0.005]
+    undistortion = payload["undistortion"]
+    assert isinstance(undistortion, dict)
+    undistortion["new_camera_matrix"] = [
+        [92.0, 0.0, 3.5],
+        [0.0, 93.0, 2.5],
+        [0.0, 0.0, 1.0],
+    ]
+    calibration = calibration_from_payload(payload)
+    points = np.array([[0.0, 0.0], [4.0, 3.0], [7.0, 5.0]], dtype=np.float32)
+
+    corrected = undistort_points(points, calibration, input_size=(8, 6))
+    expected = cv2.undistortPoints(
+        points.astype(np.float64).reshape(-1, 1, 2),
+        calibration.camera_matrix,
+        calibration.dist_coeffs,
+        P=calibration.new_camera_matrix,
+    ).reshape(-1, 2)
+
+    assert corrected.shape == (3, 2)
+    assert corrected.dtype == np.float64
+    np.testing.assert_allclose(corrected, expected, rtol=0.0, atol=1e-10)
+    np.testing.assert_array_equal(points, [[0.0, 0.0], [4.0, 3.0], [7.0, 5.0]])
+
+
+def test_point_undistortion_accepts_empty_point_set() -> None:
+    calibration = calibration_from_payload(_identity_calibration_payload())
+    corrected = undistort_points([], calibration, input_size=(8, 6))
+    assert corrected.shape == (0, 2)
+
+
+@pytest.mark.parametrize(
+    "points,message",
+    [
+        ([1.0, 2.0], "shape"),
+        ([[1.0, 2.0, 3.0]], "shape"),
+        ([[float("nan"), 2.0]], "finite"),
+        ([["not-a-number", 2.0]], "numeric"),
+    ],
+)
+def test_point_undistortion_rejects_invalid_points(points, message) -> None:
+    calibration = calibration_from_payload(_identity_calibration_payload())
+    with pytest.raises(UndistortionError, match=message):
+        undistort_points(points, calibration, input_size=(8, 6))
+
+
+def test_point_undistortion_rejects_resolution_mismatch() -> None:
+    calibration = calibration_from_payload(_identity_calibration_payload())
+    with pytest.raises(UndistortionError, match="image size mismatch"):
+        undistort_points([[4.0, 3.0]], calibration, input_size=(6, 8))
+
+
 def test_photo_loader_rejects_video_calibration() -> None:
     payload = _identity_calibration_payload()
     camera = payload["camera"]
@@ -193,11 +257,15 @@ def test_photo_bytes_are_undistorted_and_encoded() -> None:
     image = np.arange(6 * 8 * 3, dtype=np.uint8).reshape(6, 8, 3)
     ok, encoded = cv2.imencode(".png", image)
     assert ok
+    timings = []
     corrected_bytes = undistort_image_bytes(
         encoded.tobytes(),
         calibration,
         output_extension=".png",
+        timing_callback=timings.append,
     )
+    assert timings[0]["clock"] == "monotonic"
+    assert timings[0]["stages"][0]["status"] == "success"
     corrected = cv2.imdecode(
         np.frombuffer(corrected_bytes, dtype=np.uint8),
         cv2.IMREAD_COLOR,

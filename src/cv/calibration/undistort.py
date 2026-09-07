@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,6 +9,21 @@ from typing import Any
 
 import cv2
 import numpy as np
+
+from cv.timing import StageTiming, TimingReport, elapsed_ms, monotonic_ns
+
+LOGGER = logging.getLogger(__name__)
+TimingSink = Any
+
+
+def _publish_timing(started: int, stage_started: int, name: str, status: str, sink=None):
+    timing = TimingReport(elapsed_ms(started), (
+        StageTiming(name, "processing", status, elapsed_ms(stage_started)),
+    )).to_dict()
+    LOGGER.info("timing=%s", timing)
+    if sink is not None:
+        sink(timing)
+    return timing
 
 SUPPORTED_DISTORTION_MODEL = "opencv_k1_k2_p1_p2_k3"
 INPUT_ROTATIONS = (
@@ -282,7 +298,68 @@ def undistort_image(
     return corrected
 
 
-def undistort_image_bytes(
+def _undistort_points_impl(
+    points: object,
+    calibration: UndistortionCalibration,
+    *,
+    input_size: tuple[int, int],
+) -> np.ndarray:
+    """원본 이미지의 픽셀 점을 왜곡 보정된 픽셀 좌표로 변환한다.
+
+    반환 좌표는 캘리브레이션 JSON의 ``new_camera_matrix``를 사용하므로,
+    같은 행렬로 정의한 호모그래피에 바로 전달할 수 있다. 전체 이미지를
+    리매핑하지 않고 필요한 점만 변환하기 위한 공통 좌표 처리용 API다.
+    """
+    if not isinstance(input_size, (tuple, list)) or len(input_size) != 2:
+        raise UndistortionError("input_size must be a (width, height) pair.")
+    width = _positive_int(input_size[0], "input_size.width")
+    height = _positive_int(input_size[1], "input_size.height")
+    if (width, height) != calibration.image_size:
+        raise UndistortionError(
+            "Point coordinate image size mismatch: "
+            f"input={width}x{height}, calibration="
+            f"{calibration.image_size[0]}x{calibration.image_size[1]}."
+        )
+
+    try:
+        pixel_points = np.asarray(points, dtype=np.float64)
+    except (TypeError, ValueError) as exc:
+        raise UndistortionError("points must contain numeric pixel coordinates.") from exc
+    if pixel_points.size == 0:
+        return np.empty((0, 2), dtype=np.float64)
+    if pixel_points.ndim != 2 or pixel_points.shape[1:] != (2,):
+        raise UndistortionError("points must have shape (N, 2).")
+    if not np.isfinite(pixel_points).all():
+        raise UndistortionError("points must contain only finite pixel coordinates.")
+
+    corrected = cv2.undistortPoints(
+        np.ascontiguousarray(pixel_points).reshape(-1, 1, 2),
+        calibration.camera_matrix,
+        calibration.dist_coeffs,
+        P=calibration.new_camera_matrix,
+    )
+    return np.asarray(corrected, dtype=np.float64).reshape(-1, 2)
+
+
+def undistort_points(
+    points: object,
+    calibration: UndistortionCalibration,
+    *,
+    input_size: tuple[int, int],
+    timing_callback: TimingSink | None = None,
+) -> np.ndarray:
+    started = stage_started = monotonic_ns()
+    try:
+        result = _undistort_points_impl(points, calibration, input_size=input_size)
+    except BaseException as exc:
+        status = "aborted" if isinstance(exc, (KeyboardInterrupt, SystemExit)) else "failed"
+        exc.timing = _publish_timing(started, stage_started, "point_undistortion", status, timing_callback)  # type: ignore[attr-defined]
+        raise
+    _publish_timing(started, stage_started, "point_undistortion", "success", timing_callback)
+    return result
+
+
+def _undistort_image_bytes_impl(
     data: bytes,
     calibration: UndistortionCalibration,
     *,
@@ -331,6 +408,32 @@ def undistort_image_bytes(
     return encoded_output.tobytes()
 
 
+def undistort_image_bytes(
+    data: bytes,
+    calibration: UndistortionCalibration,
+    *,
+    output_extension: str = ".jpg",
+    input_rotation: str = "auto",
+    crop_to_valid_roi: bool = False,
+    field_of_view_alpha: float | None = None,
+    jpeg_quality: int = 95,
+    timing_callback: TimingSink | None = None,
+) -> bytes:
+    started = stage_started = monotonic_ns()
+    try:
+        result = _undistort_image_bytes_impl(
+            data, calibration, output_extension=output_extension,
+            input_rotation=input_rotation, crop_to_valid_roi=crop_to_valid_roi,
+            field_of_view_alpha=field_of_view_alpha, jpeg_quality=jpeg_quality,
+        )
+    except BaseException as exc:
+        status = "aborted" if isinstance(exc, (KeyboardInterrupt, SystemExit)) else "failed"
+        exc.timing = _publish_timing(started, stage_started, "image_undistortion", status, timing_callback)  # type: ignore[attr-defined]
+        raise
+    _publish_timing(started, stage_started, "image_undistortion", "success", timing_callback)
+    return result
+
+
 def undistort_image_file(
     input_path: str | Path,
     output_path: str | Path,
@@ -340,6 +443,7 @@ def undistort_image_file(
     crop_to_valid_roi: bool = False,
     field_of_view_alpha: float | None = None,
     jpeg_quality: int = 95,
+    timing_callback: TimingSink | None = None,
 ) -> Path:
     source = Path(input_path)
     destination = Path(output_path)
@@ -358,6 +462,7 @@ def undistort_image_file(
         crop_to_valid_roi=crop_to_valid_roi,
         field_of_view_alpha=field_of_view_alpha,
         jpeg_quality=jpeg_quality,
+        timing_callback=timing_callback,
     )
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(output_bytes)

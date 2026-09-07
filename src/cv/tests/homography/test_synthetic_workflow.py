@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from cv.homography import (
+    CaptureMetadata,
     HomographyError,
     estimate_homography,
     load_layout,
@@ -20,7 +21,13 @@ from cv.paths import RESOURCE_ROOT
 @pytest.fixture(scope="module", params=[(0, True), (1, True), (0, False)])
 def case(request):
     scene = make_synthetic_scene(*request.param)
-    run = estimate_homography(scene.image_bytes, scene.layout, scene.calibration)
+    run = estimate_homography(
+        scene.image_bytes,
+        scene.layout,
+        scene.calibration,
+        capture=CaptureMetadata.test_fixture(),
+        test_only=True,
+    )
     return scene, run
 
 
@@ -61,8 +68,13 @@ def test_raw_contacts_require_exactly_one_undistortion(case):
 
 def test_each_view_needs_its_own_h():
     a, b = make_synthetic_scene(0), make_synthetic_scene(1)
-    ha = estimate_homography(a.image_bytes, a.layout, a.calibration).payload["h_matrix"]
-    hb = estimate_homography(b.image_bytes, b.layout, b.calibration).payload["h_matrix"]
+    capture = CaptureMetadata.test_fixture()
+    ha = estimate_homography(
+        a.image_bytes, a.layout, a.calibration, capture=capture, test_only=True
+    ).payload["h_matrix"]
+    hb = estimate_homography(
+        b.image_bytes, b.layout, b.calibration, capture=capture, test_only=True
+    ).payload["h_matrix"]
     assert not np.allclose(ha, hb)
     ground = b.contacts["obstacle_ground_contact"]
     pixel_b = project_reference(ground, b.ground_to_pixel)
@@ -99,7 +111,13 @@ def test_no_markers_fails_explicitly():
     ok, image = cv2.imencode(".png", np.full((1200, 1600), 255, np.uint8))
     assert ok
     with pytest.raises(HomographyError, match="최소 4개"):
-        estimate_homography(image.tobytes(), scene.layout, scene.calibration)
+        estimate_homography(
+            image.tobytes(),
+            scene.layout,
+            scene.calibration,
+            capture=CaptureMetadata.test_fixture(),
+            test_only=True,
+        )
 
 
 def test_wrong_calibration_resolution_fails():
@@ -107,4 +125,10 @@ def test_wrong_calibration_resolution_fails():
     ok, image = cv2.imencode(".png", np.full((100, 100), 255, np.uint8))
     assert ok
     with pytest.raises(HomographyError, match="해상도"):
-        estimate_homography(image.tobytes(), scene.layout, scene.calibration)
+        estimate_homography(
+            image.tobytes(),
+            scene.layout,
+            scene.calibration,
+            capture=CaptureMetadata.test_fixture(),
+            test_only=True,
+        )

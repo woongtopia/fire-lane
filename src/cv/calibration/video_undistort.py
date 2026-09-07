@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import logging
 import os
 import tempfile
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from pathlib import Path
 
@@ -11,7 +12,11 @@ import av
 import cv2
 import numpy as np
 
+from cv.timing import StageTiming, TimingReport, elapsed_ms, monotonic_ns
+
 from .undistort import UndistortionCalibration, UndistortionError
+
+LOGGER = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[int, int], None]
 
@@ -27,6 +32,7 @@ class VideoUndistortionResult:
     audio_preserved: bool
     field_of_view_alpha: float
     cropped: bool
+    timing: dict[str, object] | None = None
 
 
 def _next_packet(packets: Iterator[av.packet.Packet]) -> av.packet.Packet | None:
@@ -42,7 +48,7 @@ def _packet_seconds(packet: av.packet.Packet) -> float:
     return float(packet.dts * packet.time_base)
 
 
-def undistort_video_file(
+def _undistort_video_file_impl(
     input_path: str | Path,
     output_path: str | Path,
     calibration: UndistortionCalibration,
@@ -235,3 +241,27 @@ def undistort_video_file(
             audio_input.close()
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
+
+
+def undistort_video_file(
+    input_path: str | Path,
+    output_path: str | Path,
+    calibration: UndistortionCalibration,
+    **kwargs,
+) -> VideoUndistortionResult:
+    started = stage_started = monotonic_ns()
+    try:
+        result = _undistort_video_file_impl(input_path, output_path, calibration, **kwargs)
+    except BaseException as exc:
+        status = "aborted" if isinstance(exc, (KeyboardInterrupt, SystemExit)) else "failed"
+        timing = TimingReport(elapsed_ms(started), (
+            StageTiming("video_undistortion", "processing", status, elapsed_ms(stage_started)),
+        )).to_dict()
+        LOGGER.info("timing=%s", timing)
+        exc.timing = timing  # type: ignore[attr-defined]
+        raise
+    timing = TimingReport(elapsed_ms(started), (
+        StageTiming("video_undistortion", "processing", "success", elapsed_ms(stage_started)),
+    )).to_dict()
+    LOGGER.info("timing=%s", timing)
+    return replace(result, timing=timing)

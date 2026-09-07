@@ -40,6 +40,7 @@ def test_video_frames_are_detected_and_limited(tmp_path: Path) -> None:
     assert extraction.info.fps == pytest.approx(20.0)
     assert extraction.info.selected_frames == 8
     assert len(extraction.images) == 8
+    assert extraction.timing["stages"][0]["name"] == "video_frame_selection"
     assert all(image.name.endswith(".jpg") for image in extraction.images)
 
 

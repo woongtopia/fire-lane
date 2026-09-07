@@ -96,7 +96,7 @@ def validate_current_capture_profile(
     if metadata.device != profile["device"]:
         raise ValueError(f"{metadata.owner}의 등록 기기는 {profile['device']}입니다.")
     expected_lens = profile.get(f"{metadata.capture_mode}_lens")
-    if metadata.capture_mode == "video" and expected_lens is not None and metadata.lens != expected_lens:
+    if expected_lens is not None and metadata.lens != expected_lens:
         raise ValueError(
             f"{metadata.owner}의 현재 {metadata.capture_mode} 렌즈/줌은 {expected_lens}입니다."
         )

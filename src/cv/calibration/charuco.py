@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 from collections import Counter
 from collections.abc import Sequence
@@ -9,7 +10,20 @@ from datetime import datetime
 import cv2
 import numpy as np
 
+from cv.timing import StageTiming, TimingReport, elapsed_ms, monotonic_ns
+
 from .models import BoardSpec, CameraMetadata, validate_current_capture_profile
+
+LOGGER = logging.getLogger(__name__)
+
+
+def _timing(started: int, stage_started: int, name: str, status: str) -> dict[str, object]:
+    report = TimingReport(
+        total_ms=elapsed_ms(started),
+        stages=(StageTiming(name, "processing", status, elapsed_ms(stage_started)),),
+    ).to_dict()
+    LOGGER.info("timing=%s", report)
+    return report
 
 MAX_IMAGES = 30
 MIN_VALID_IMAGES = 8
@@ -60,6 +74,7 @@ class ImageAnalysis:
     target_image_size: tuple[int, int]
     board_spec: BoardSpec
     min_corners: int
+    timing: dict[str, object] | None = None
 
     @property
     def accepted(self) -> list[DetectionResult]:
@@ -157,7 +172,7 @@ def _preview(
     return encoded.tobytes() if ok else None
 
 
-def analyze_images(
+def _analyze_images_impl(
     images: Sequence[ImageInput],
     board_spec: BoardSpec,
     *,
@@ -240,6 +255,26 @@ def analyze_images(
     )
 
 
+def analyze_images(
+    images: Sequence[ImageInput],
+    board_spec: BoardSpec,
+    *,
+    min_corners: int = DEFAULT_MIN_CORNERS,
+    max_images: int = MAX_IMAGES,
+) -> ImageAnalysis:
+    started = stage_started = monotonic_ns()
+    try:
+        analysis = _analyze_images_impl(
+            images, board_spec, min_corners=min_corners, max_images=max_images
+        )
+    except BaseException as exc:
+        status = "aborted" if isinstance(exc, (KeyboardInterrupt, SystemExit)) else "failed"
+        exc.timing = _timing(started, stage_started, "charuco_detection", status)  # type: ignore[attr-defined]
+        raise
+    analysis.timing = _timing(started, stage_started, "charuco_detection", "success")
+    return analysis
+
+
 def _per_view_rmse(
     object_points: Sequence[np.ndarray],
     image_points: Sequence[np.ndarray],
@@ -258,7 +293,7 @@ def _per_view_rmse(
     return errors
 
 
-def calibrate_analysis(
+def _calibrate_analysis_impl(
     analysis: ImageAnalysis,
     metadata: CameraMetadata,
     calib_id: str,
@@ -358,3 +393,41 @@ def calibrate_analysis(
         "images": [item.row() for item in analysis.detections],
     }
     return CalibrationRun(analysis=analysis, payload=payload)
+
+
+def calibrate_analysis(
+    analysis: ImageAnalysis,
+    metadata: CameraMetadata,
+    calib_id: str,
+    *,
+    min_valid_images: int = MIN_VALID_IMAGES,
+) -> CalibrationRun:
+    started = stage_started = monotonic_ns()
+    try:
+        run = _calibrate_analysis_impl(
+            analysis, metadata, calib_id, min_valid_images=min_valid_images
+        )
+    except BaseException as exc:
+        status = "aborted" if isinstance(exc, (KeyboardInterrupt, SystemExit)) else "failed"
+        exc.timing = _timing(started, stage_started, "camera_calibration", status)  # type: ignore[attr-defined]
+        raise
+    calculation_timing = _timing(started, stage_started, "camera_calibration", "success")
+    analysis_timing = analysis.timing or {
+        "unit": "s", "clock": "monotonic", "total_s": 0.0, "stages": []
+    }
+    serialized_stages = list(analysis_timing["stages"]) + list(calculation_timing["stages"])
+    run.payload["timing"] = TimingReport(
+        total_ms=(
+            float(analysis_timing["total_s"]) + float(calculation_timing["total_s"])
+        ) * 1000.0,
+        stages=tuple(
+            StageTiming(
+                str(stage["name"]),
+                stage["category"],
+                stage["status"],
+                float(stage["duration_s"]) * 1000.0,
+            )
+            for stage in serialized_stages
+        ),
+    ).to_dict()
+    return run

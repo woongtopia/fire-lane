@@ -2,14 +2,29 @@
   "coordinate_unit": "m",
   "calib_id": "example-calib-id",
   "h_id": "example-h-id",
+  "quality_status": "ok",
+  "quality_reason_codes": [],
   "bearing_deg": 0.0,
   "left_boundary_ground": [[0.0, 0.0], [0.0, 10.0]],
   "right_boundary_ground": [[4.0, 0.0], [4.0, 10.0]],
   "objects": [
     {
+      "object_id": "static-pole-001",
+      "object_type": "utility_pole",
+      "category": "hard",
+      "geometry_source": "registered_static",
+      "ground_footprint_ground": [
+        [0.0, 2.0],
+        [0.35, 2.0],
+        [0.35, 2.35],
+        [0.0, 2.35]
+      ]
+    },
+    {
       "object_id": "vehicle-001",
       "object_type": "car",
       "category": "vehicle",
+      "geometry_source": "detected",
       "bbox_px": [812.0, 301.0, 1235.0, 918.0],
       "confidence": 0.94,
       "ground_contact_px": {

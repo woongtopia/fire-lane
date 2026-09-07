@@ -18,6 +18,7 @@ from .undistort import (
     undistort_image,
     undistort_image_bytes,
     undistort_image_file,
+    undistort_points,
 )
 from .video import VideoExtraction, VideoInfo, extract_video_frames
 from .video_undistort import VideoUndistortionResult, undistort_video_file
@@ -43,5 +44,6 @@ __all__ = [
     "undistort_image",
     "undistort_image_bytes",
     "undistort_image_file",
+    "undistort_points",
     "undistort_video_file",
 ]

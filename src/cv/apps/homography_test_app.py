@@ -6,6 +6,7 @@ from pathlib import Path
 import streamlit as st
 
 from cv.homography import (
+    CaptureMetadata,
     HomographyError,
     estimate_homography,
     estimate_test_corner_homography,
@@ -27,6 +28,14 @@ CALIBRATION_DIRS = (CALIBRATION_ARTIFACT_DIR,)
 LAYOUT_DIR = HOMOGRAPHY_LAYOUT_DIR
 IMAGE_DIR = HOMOGRAPHY_IMAGE_DIR
 DEFAULT_LAYOUT = DEFAULT_HOMOGRAPHY_LAYOUT
+
+
+def show_timing(timing: dict[str, object] | None, title: str) -> None:
+    if not timing:
+        return
+    with st.expander(title, expanded=True):
+        st.metric("전체 실제 경과 시간", f"{float(timing['total_s']):.3f}초")
+        st.dataframe(timing["stages"], use_container_width=True, hide_index=True)
 
 
 st.set_page_config(page_title="TEST 호모그래피", page_icon="🧪", layout="wide")
@@ -74,6 +83,7 @@ else:
 
 if st.button("TEST H 생성", type="primary", use_container_width=True):
     try:
+        capture = CaptureMetadata.test_fixture("test-ui-session")
         calibration = None if calibration_path is None else load_calibration(calibration_path.read_bytes())
         if image_mode == "입력 폴더 자동 검색":
             if image_path is None:
@@ -90,21 +100,36 @@ if st.button("TEST H 생성", type="primary", use_container_width=True):
                 calibration,
                 width_m=float(width_m),
                 length_m=float(length_m),
+                capture=capture,
             )
         else:
             if layout_path is None:
                 raise HomographyError("마커 레이아웃 JSON이 필요합니다.")
             layout = load_layout(layout_path.read_bytes())
-            run = estimate_homography(image_bytes, layout, calibration)
-            original_h_id = str(run.payload["h_id"])
-            run.payload["source_h_id"] = original_h_id
-            run.payload["h_id"] = f"test-{original_h_id}"
-            run.payload["test_only"] = True
+            run = estimate_homography(
+                image_bytes,
+                layout,
+                calibration,
+                capture=capture,
+                test_only=True,
+            )
         if not str(run.payload["h_id"]).startswith("test-"):
             raise HomographyError("TEST 출력 h_id에 test- 접두어가 없습니다.")
         st.session_state["test_homography_run"] = run
+        st.session_state.pop("test_homography_failure", None)
+        st.session_state.pop("test_homography_failure_timing", None)
     except (HomographyError, OSError, ValueError) as exc:
-        st.error(str(exc))
+        st.session_state.pop("test_homography_run", None)
+        st.session_state["test_homography_failure"] = str(exc)
+        st.session_state["test_homography_failure_timing"] = getattr(exc, "timing", None)
+
+failure = st.session_state.get("test_homography_failure")
+if failure:
+    st.error(f"FAILED — {failure}")
+    show_timing(
+        st.session_state.get("test_homography_failure_timing"),
+        "실패 시점까지의 실행 시간",
+    )
 
 run = st.session_state.get("test_homography_run")
 if run is not None:
@@ -113,7 +138,8 @@ if run is not None:
     metrics = st.columns(3)
     metrics[0].metric("h_id", payload["h_id"])
     metrics[1].metric("방식", payload.get("method", "test_aruco"))
-    metrics[2].metric("처리 시간", f"{payload['processing_ms']:.1f} ms")
+    metrics[2].metric("처리 시간", f"{payload['timing']['total_s']:.3f}초")
+    show_timing(payload.get("timing"), "TEST H 생성 단계별 실행 시간")
 
     image_columns = st.columns(2)
     image_columns[0].image(run.preview_jpeg, caption="TEST 입력 대응점")

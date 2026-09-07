@@ -92,6 +92,7 @@ def test_video_undistortion_preserves_frames_fps_size_and_audio(tmp_path: Path) 
     assert result.output_size == (64, 48)
     assert result.fps == pytest.approx(10.0)
     assert result.audio_preserved
+    assert result.timing["stages"][0]["status"] == "success"
     assert progress[-1] == (10, 10)
     with av.open(str(output)) as corrected:
         assert len(corrected.streams.video) == 1

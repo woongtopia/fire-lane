@@ -104,6 +104,12 @@ def test_core_guard_blocks_mixed_resolutions_even_when_24mp_is_majority() -> Non
         calibrate_analysis(analysis, jinuk_metadata(), "test")
 
 
+def test_core_guard_blocks_wrong_photo_lens() -> None:
+    metadata = CameraMetadata("백진욱", "iPhone 15", "0.5x ultra-wide", "photo")
+    with pytest.raises(ValueError, match="1x main 26mm f/1.6"):
+        validate_current_capture_profile(metadata, [(4284, 5712)])
+
+
 def test_fixed_4k60_portrait_video_profile_is_accepted() -> None:
     metadata = CameraMetadata(
         "백진욱", "iPhone 15", "1x main 26mm f/1.6", "video",
@@ -188,6 +194,10 @@ def test_synthetic_calibration_json_round_trip(tmp_path: Path) -> None:
     analysis = ImageAnalysis(detections, (1280, 960), spec, 6)
     metadata = CameraMetadata("synthetic", "Test camera", "test lens", "photo")
     run = calibrate_analysis(analysis, metadata, "synthetic-only-not-a-real-phone")
+    assert run.payload["timing"]["unit"] == "s"
+    assert [stage["name"] for stage in run.payload["timing"]["stages"]] == [
+        "camera_calibration"
+    ]
     assert run.payload["calibration_rms_px"] < .001
     assert run.payload["quality"]["status"] == "pass"
     np.testing.assert_allclose(run.payload["camera_matrix"], camera_matrix, atol=.02)
