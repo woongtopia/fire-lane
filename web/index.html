@@ -40,6 +40,15 @@
   <!-- 출동 모드. 갈 수 있는 길만 남기고 나머지를 죽인다. @marscoolcat -->
   <div class="row dispatch" data-t="dispatch"><span>🚒 출동 모드 — 갈 수 있는 길 강조</span><i class="tg"></i></div>
 
+  <!-- 화면 테마. 2026-09-07 에 「레이어」 목록에서 여기로 옮겼다. @marscoolcat
+       ★ 레이어가 아니라 전역 환경 설정이다. 건물 3D·항공영상과 같은 목록에
+         두면 "지도에 무엇을 덧그릴까"와 "화면을 어떻게 볼까"가 섞인다.
+       ★ data-t="theme" 과 <i class="tg"> 는 그대로 둔다. ui/toggles.js 가
+         tg.classList.contains("on") 으로 상태를 읽으므로, 클래스를 갈아치우면
+         전환이 조용히 죽는다. .dn 은 style.css 에서 덧칠하는 표현일 뿐이다.
+       ★ 켜짐(.on) = 라이트다. setTheme(on?"light":"dark") 와 방향이 같아야 한다. -->
+  <div class="row theme" data-t="theme"><span>화면 테마</span><i class="tg dn"></i></div>
+
   <!-- 기준 차량. 화면설계서 FRLN_DISP_02 의 관제 화면판이다.
        ★ 설계 원칙 5 — 기준 차량을 항상 밝힌다. 기준을 안 밝힌 수치는 뜻을
          잃는다. 그래서 접는 메뉴가 아니라 패널 상단에 상시 노출한다.
@@ -63,7 +72,6 @@
   <div class="row" data-t="poi"><span>상가 (줌 17↑ 상호)</span><i class="tg on"></i></div>
   <div class="row" data-t="terrain"><span>지형 굴곡</span><i class="tg on"></i></div>
   <div class="row" data-t="mask"><span>스코프 밖 가리기</span><i class="tg on"></i></div>
-  <div class="row" data-t="theme"><span>라이트 모드</span><i class="tg"></i></div>
 
   <h2>시설</h2>
   <div class="mk fac"><i style="background:#e2221c"></i>119안전센터(소방차) · 소방서(119) · 소화전</div>
