@@ -16,6 +16,7 @@ test_contract.py 는 GIS ↔ UI 경계를 지킨다. 이 파일은 **파이프�
 이유다.
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -2057,3 +2058,60 @@ def test_strict_lint_args_have_one_home():
         "엄격 린트 인자가 두 곳에 있다\n"
         + "\n".join("  · " + b for b in bad)
         + "\n\n  정본은 .ruff-strict.toml 다. 둘 다 @ 로 읽는다.")
+
+
+def test_encoding_check_classifies_generated_on_windows_paths():
+    r"""봉인 사본을 OS 와 무관하게 '생성물' 로 가르는가.
+
+    ★ 2026-09-07. `encoding_check` 가 `str(Path).startswith(GENERATED)` 로
+      갈랐다. `GENERATED` 는 `data/baseline/` 인데 Windows 에서 `str(Path)`
+      는 `data\baseline\...` 다. **한 건도 안 걸린다.**
+
+      결과가 조용하지 않았다 — `data/baseline` · `data/golden` · `web/data`
+      의 20건이 "손으로 쓰는 파일" 로 분류돼 exit 1 이 되고, 그 파일들을
+      건드리지도 않은 커밋이 **팀 기계에서만** 막혔다. CI(리눅스)는 초록불
+      이라 아무도 재현하지 못한다. 시키는 대로 `--fix` 를 돌리면 봉인 사본의
+      바이트가 바뀌어 lineage 가 교착에 빠진다(모듈 주석 참조).
+
+      경로 비교를 `str()` 로 하는 것은 이 저장소에서 반복된 형태다.
+      `SKIP_DIR` 의 `data/raw` 도 같은 이유로 posix 대조여야 한다.
+    """
+    sys.path.insert(0, str(ROOT / "tools"))
+    try:
+        import encoding_check as ec
+    finally:
+        sys.path.pop(0)
+
+    for rel in ("data/baseline/20260814-ngii-ngi20/meta.json",
+                "data/golden/segments.fingerprint.json",
+                "data/processed/_manifest.json",
+                "web/data/view.json"):
+        assert ec.is_generated(Path(rel)), (
+            f"{rel} 을 생성물로 못 가른다 — Windows 에서 커밋이 막힌다")
+
+    assert not ec.is_generated(Path("docs/MASTER.md")), \
+        "손으로 쓰는 문서를 생성물로 갈랐다 — 위반이 조용히 통과한다"
+
+    assert all("\\" not in g for g in ec.GENERATED), \
+        "GENERATED 는 posix 표기다. 대조는 Path.as_posix() 가 한다"
+
+
+def test_encoding_check_output_survives_cp949_console():
+    """검사 결과 출력이 cp949 콘솔에서 검사를 죽이지 않는가.
+
+    ★ 2026-09-07. 위반 20건을 보고하는 `print` 에 em dash 가 있어
+      `UnicodeEncodeError` 로 죽었다. 사람이 본 것은 traceback 뿐이고
+      **무엇이 걸렸는지가 안 나왔다.** 검사가 제 결과를 못 찍고 죽는 것은
+      검사가 없는 것보다 나쁘다.
+
+      `src/api/obs/log.py::_safe_stream` 과 같은 사건의 같은 처리다.
+      CLAUDE.md §1 — 로그가 프로그램을 죽이지 않는다.
+    """
+    r = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "encoding_check.py")],
+        capture_output=True, cwd=ROOT,
+        env={**os.environ, "PYTHONIOENCODING": "cp949"})
+    assert b"UnicodeEncodeError" not in r.stderr, (
+        "cp949 콘솔에서 encoding_check 가 출력하다 죽는다\n"
+        + r.stderr.decode("cp949", errors="replace")[-800:])
+    assert r.returncode in (0, 1), f"예상 밖 종료 코드 {r.returncode}"
