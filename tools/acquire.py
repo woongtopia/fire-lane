@@ -143,7 +143,7 @@ def save_ledger(d: dict) -> None:
     #   손으로 쓰는 파일과 같은 규칙(UTF-8 · LF · 끝 개행)을 지켜야 한다.
     #   훅이 제 일을 한 것이다 — 막힌 쪽이 잘못이었다.
     LEDGER.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n",
-                      encoding="utf-8")
+                      encoding="utf-8", newline="")
 
 
 def _yaml() -> dict:

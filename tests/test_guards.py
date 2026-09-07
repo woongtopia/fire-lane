@@ -1102,7 +1102,7 @@ def test_golden_refuses_stale_artifacts():
     #   지문을 다른 값으로 바꿔 "코드가 바뀐 상태" 를 만든다.
     keep = fp.read_text(encoding="utf-8") if fp.exists() else None
     try:
-        fp.write_text("0000000000000000\n", encoding="utf-8")
+        fp.write_text("0000000000000000\n", encoding="utf-8", newline="")
         r = subprocess.run([sys.executable, str(ROOT / "tools/golden.py"), "check"],
                            capture_output=True, text=True, cwd=ROOT)
         assert r.returncode != 0, (
@@ -1110,7 +1110,7 @@ def test_golden_refuses_stale_artifacts():
         assert "낡" in r.stdout, "왜 막혔는지 말하지 않는다"
     finally:
         if keep is not None:
-            fp.write_text(keep, encoding="utf-8")
+            fp.write_text(keep, encoding="utf-8", newline="")
         else:
             fp.unlink(missing_ok=True)
 
@@ -1472,19 +1472,19 @@ def test_golden_staleness_ignores_comments():
         assert stale() == "[]", "기준선을 만들 때 낡았다고 한다"
 
         W.write_text(w0.replace("class WidthEngine", "# 주석\nclass WidthEngine", 1),
-                     encoding="utf-8")
+                     encoding="utf-8", newline="")
         assert stale() == "[]", \
             "주석만 고쳤는데 낡았다고 한다 — 게이트가 정상 상태에서 울린다"
-        W.write_text(w0, encoding="utf-8")
+        W.write_text(w0, encoding="utf-8", newline="")
 
         P.write_text(re.sub(r"^TRUCK\s*=\s*3\.0", "TRUCK      = 3.5",
-                            p0, count=1, flags=re.M), encoding="utf-8")
+                            p0, count=1, flags=re.M), encoding="utf-8", newline="")
         assert stale() != "[]", "임계값을 바꿨는데 안 잡는다 — 게이트가 죽었다"
     finally:
-        W.write_text(w0, encoding="utf-8")
-        P.write_text(p0, encoding="utf-8")
+        W.write_text(w0, encoding="utf-8", newline="")
+        P.write_text(p0, encoding="utf-8", newline="")
         if keep is not None:
-            fp.write_text(keep, encoding="utf-8")
+            fp.write_text(keep, encoding="utf-8", newline="")
         else:
             fp.unlink(missing_ok=True)
 
@@ -2185,3 +2185,70 @@ def test_encoding_check_output_survives_cp949_console():
         "cp949 콘솔에서 encoding_check 가 출력하다 죽는다\n"
         + r.stderr.decode("cp949", errors="replace")[-800:])
     assert r.returncode in (0, 1), f"예상 밖 종료 코드 {r.returncode}"
+
+
+def test_repo_files_are_written_with_an_explicit_newline():
+    r"""저장소 파일을 쓰는 코드가 개행 변환을 막는가.
+
+    ★ 2026-09-07. `Path.write_text(s, encoding="utf-8")` 는 텍스트 모드로
+      열리므로 Windows 에서 `\n` 이 `\r\n` 으로 **조용히 바뀐다.** 팀 기계가
+      Windows 다. 되돌려 쓰는 자리 전부가 이 형태였고 스물여섯 곳이었다.
+
+      드러난 방식이 나빴다. `.gitattributes` 가 커밋 시점에 정규화하므로
+      **저장소에는 안 들어가고 CI(리눅스)에서는 재현되지 않는다.** 실제로
+      보인 자리는 pre-commit 이다 — 검사를 한 번 돌리면 `MASTER.md` ·
+      `params.py` · `width.py` · `.code_fingerprint` 넷이 CRLF 가 되고,
+      `encoding_check` 가 그것을 잡아 **그 파일을 건드리지도 않은 커밋이
+      막힌다.** 무엇이 고쳤는지 안 보이니 사람은 자기 변경을 의심한다.
+
+    ★ 테스트만의 문제가 아니었다. `golden lock` · `ledger_* --apply` ·
+      `inventory` · `render_workflow` 도 같았다. 그 도구들이 쓰는 것은
+      `.code_fingerprint` 와 `sources.yaml` — **바이트로 계보를 대조하는
+      파일**이다(`PLAN #43`). 개행 하나로 sha 가 바뀐다.
+
+    ★ 규칙은 하나다 — **저장소 경로에 텍스트를 쓸 때 개행을 명시한다.**
+      `newline=""` 이면 파이썬이 손대지 않는다. 임시 폴더는 대상이 아니다.
+    """
+    import ast
+
+    # ★ `ROOT / "..."` 꼴에서 나온 이름만 본다. `tmp_path` · 테스트가 만든
+    #   임시 폴더는 저장소가 아니므로 개행을 강제할 이유가 없다.
+    ROOTISH = {"ROOT", "GOLD", "RAW", "YAML", "LEDGER", "SRC", "OUT", "DOCS",
+               "PLAN", "MASTER", "DECISIONS", "CODE_FP", "GOLDEN", "LOCK", "SOURCES"}
+
+    def _repo_paths(tree: ast.Module) -> set[str]:
+        return {t.id for n in tree.body if isinstance(n, ast.Assign)
+                for t in n.targets if isinstance(t, ast.Name)
+                and isinstance(n.value, ast.BinOp) and isinstance(n.value.op, ast.Div)
+                and isinstance(n.value.left, ast.Name)
+                and n.value.left.id in ROOTISH} | ROOTISH
+
+    bad = []
+    for p in sorted(list((ROOT / "tests").rglob("*.py"))
+                    + list((ROOT / "tools").rglob("*.py"))
+                    + list((ROOT / "src").rglob("*.py"))):
+        try:
+            tree = ast.parse(p.read_text(encoding="utf-8"))
+        except SyntaxError:                      # pragma: no cover
+            continue
+        module_level = _repo_paths(tree)
+        for fn in (x for x in ast.walk(tree) if isinstance(x, ast.FunctionDef)):
+            names = set(module_level)
+            for n in ast.walk(fn):
+                if (isinstance(n, ast.Assign) and isinstance(n.value, ast.BinOp)
+                        and isinstance(n.value.op, ast.Div)
+                        and isinstance(n.value.left, ast.Name)
+                        and n.value.left.id in names):
+                    names |= {t.id for t in n.targets if isinstance(t, ast.Name)}
+            for n in ast.walk(fn):
+                if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                        and n.func.attr == "write_text"
+                        and isinstance(n.func.value, ast.Name)
+                        and n.func.value.id in names
+                        and not any(k.arg == "newline" for k in n.keywords)):
+                    bad.append(f"  {p.relative_to(ROOT)}:{n.lineno}  "
+                               f"{n.func.value.id}.write_text(...)")
+    assert not bad, (
+        f"저장소 파일을 개행 명시 없이 쓴다. {len(bad)}곳\n" + "\n".join(bad)
+        + '\n\n  `newline=""` 을 붙인다. Windows 에서 조용히 CRLF 가 되고\n'
+          "  CI(리눅스)는 그것을 재현하지 못한다.")
