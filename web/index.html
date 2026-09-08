@@ -11,6 +11,7 @@
 <body>
 <div id="map"></div>
 <div id="tip"></div>
+<div id="ortho-mode-badge" role="status">정합 검증 · 정북 2D</div>
 
 
 <aside id="panel">
@@ -62,13 +63,11 @@
 
   <h2>레이어</h2>
   <div class="row" data-t="buildings"><span>건물 3D</span><i class="tg on"></i></div>
-  <!-- ★ 2026-08-23. 가로등 폴 1,143점(수치지형도 C0220000).
-       마커가 아니라 점 레이어라 mk-toggles 밖에 둔다. -->
-  <div class="row" data-t="poles"><span>가로등 폴 (줌 16↑)</span><i class="tg on"></i></div>
   <!-- 마커 토글은 CONFIG.markers 로 app.js 가 생성한다.
-       여기에 손으로 나열하면 마커를 추가할 때마다 두 곳을 고쳐야 한다. -->
+       실제 가로등 폴·발광 레이어도 m-light 의 linkedLayers 로 묶어
+       가로등 토글 하나에서 함께 제어한다. -->
   <div id="mk-toggles"></div>
-  <div class="row" data-t="ortho"><span>항공영상 25cm (줌 15↑)</span><i class="tg"></i></div>
+  <div class="row" data-t="ortho"><span>항공영상 정합 검증 (25cm)</span><i class="tg"></i></div>
   <div class="row" data-t="poi"><span>상가 (줌 17↑ 상호)</span><i class="tg on"></i></div>
   <div class="row" data-t="terrain"><span>지형 굴곡</span><i class="tg on"></i></div>
   <div class="row" data-t="mask"><span>스코프 밖 가리기</span><i class="tg on"></i></div>
