@@ -6,7 +6,8 @@
 
 ## 처리 계약
 
-1. JPEG 또는 PNG bytes를 메모리에서 디코딩한다.
+1. JPEG, JPG 확장자의 MPO 대표 프레임 또는 PNG bytes를 메모리에서 디코딩하고
+   EXIF 방향을 픽셀에 적용한다.
 2. 외부 검출기가 정상 완료한 얼굴·번호판 박스를 받는다.
 3. 영역을 확장하고 큰 반경의 Gaussian blur를 두 번 적용한다.
 4. 원본 메타데이터를 버리고 새 JPEG/PNG bytes로 인코딩한다.
@@ -67,8 +68,9 @@ $env:PYTHONPATH=(Resolve-Path .\src).Path
 python -m streamlit run .\src\cv\apps\privacy_test_app.py
 ```
 
-외부 JPEG/PNG를 업로드한 뒤 얼굴·번호판 자동 탐지, 좌표 JSON 또는 전체 이미지 블러를 선택한다.
+외부 JPEG/JPG(MPO 포함)/PNG를 업로드한 뒤 얼굴·번호판 자동 탐지, 좌표 JSON 또는 전체 이미지 블러를 선택한다.
 JPG/JPEG 입력은 블러 완료 후 `image/jpeg`로 다시 인코딩하며 EXIF 메타데이터는 제거한다.
+MPO는 대표 프레임 하나만 사용하고 나머지 프레임과 메타데이터를 버린 뒤 JPEG로 출력한다.
 전체 이미지 블러는 알고리즘 동작 확인용으로 명시적으로 선택해야 하며 기본 선택이 아니다.
 비마스킹 원본은 화면에 표시하거나 앱 코드에서 파일로 저장하지 않는다. 마스킹 성공본만
 미리보기와 다운로드를 제공하며 S3 업로드는 항상 비활성이다. 이 앱은 임시 수동 테스트
@@ -77,17 +79,23 @@ JPG/JPEG 입력은 블러 완료 후 `image/jpeg`로 다시 인코딩하며 EXIF
 ## 등록된 통합 모델
 
 - 모델: [Panoramax/detect_face_plate_sign](https://huggingface.co/Panoramax/detect_face_plate_sign)
-- 가중치: `yolo11l_panoramax.pt` (51,562,194 bytes), YOLO11l 기반 추가 학습 모델
+- 비교 모델: `yolo11l_panoramax.pt` (51,562,194 bytes, 정확도 우선),
+  `yolov8s_panoramax.pt` (22,998,735 bytes, 속도 우선)
 - 고정 revision: `de311725ddae469c200cce0f86126fd4c043f24b`
 - SHA-256: `a3205e4a92b3acdaa883c02e09dba439c48f6c5bc8c89aff44da7c2e79f140e7`
+  (YOLO11l), `d13481beb1d5fc8c5c494b72560a00562ec31de6d9137f85e21ea013313bc7eb`
+  (YOLOv8s)
 - 클래스: `sign`, `plate`, `face`. 마스킹에는 `plate`와 `face`만 사용한다.
+  구형 YOLOv8s 가중치는 이름 대신 `0`, `1`, `2`를 내장하므로 같은 저장소의
+  클래스 순서 `sign(0)`, `plate(1)`, `face(2)`를 고정 등록한다.
 - 모델 카드 라이선스: etalab-2.0. Ultralytics 런타임의 라이선스는 별도로 적용된다.
 - 테스트 설정: CPU, confidence 0.20, imgsz 1280. 화면에서 조정 가능하다.
 - 한국 도로·한국 번호판 성능은 미검증이다. 모델 카드의 얼굴 recall 0.619,
   번호판 recall 0.849는 제작자 평가셋 수치이며 이 프로젝트 성능이 아니다.
 
-Windows 기본 설치 경로는 `%LOCALAPPDATA%/FireLane/models/privacy/yolo11l_panoramax.pt`다.
-`FIRELANE_PRIVACY_MODEL` 환경변수로 같은 고정 모델의 위치를 지정할 수도 있다.
+Windows 기본 설치 경로는 `%LOCALAPPDATA%/FireLane/models/privacy/` 아래의 각 파일이다.
+`FIRELANE_PRIVACY_MODEL_YOLO11L`, `FIRELANE_PRIVACY_MODEL_YOLOV8S` 환경변수로
+각 고정 모델 위치를 지정할 수 있다. 기존 `FIRELANE_PRIVACY_MODEL`은 YOLO11l에 적용된다.
 파일이 없거나 해시·클래스 검증이 실패하면 `detector_failed`로 종료하고 이미지를 반환하지 않는다.
 임의의 `.pt` 파일은 로드하지 않으며 추론 중 다운로드는 수행하지 않는다.
 
@@ -97,7 +105,12 @@ Windows 기본 설치 경로는 `%LOCALAPPDATA%/FireLane/models/privacy/yolo11l_
 $privacyModelDir = Join-Path $env:LOCALAPPDATA 'FireLane/models/privacy'
 New-Item -ItemType Directory -Path $privacyModelDir -Force
 Invoke-WebRequest 'https://huggingface.co/Panoramax/detect_face_plate_sign/resolve/de311725ddae469c200cce0f86126fd4c043f24b/yolo11l_panoramax.pt' -OutFile (Join-Path $privacyModelDir 'yolo11l_panoramax.pt')
+Invoke-WebRequest 'https://huggingface.co/Panoramax/detect_face_plate_sign/resolve/de311725ddae469c200cce0f86126fd4c043f24b/yolov8s_panoramax.pt' -OutFile (Join-Path $privacyModelDir 'yolov8s_panoramax.pt')
 ```
+
+Streamlit의 `탐지 모델`에서 두 모델을 한 번에 하나씩 선택한다. 같은 이미지에서 신뢰도와
+탐지 해상도를 동일하게 유지한 뒤 얼굴·번호판 개수와 `마스킹 실행 시간`을 비교한다.
+모델을 바꾸면 이전 결과를 지워 서로 다른 실행 결과가 섞이지 않게 한다.
 
 실행 의존성은 기존 `pyproject.toml`의 vision extra를 사용한다. 연결 검증 환경은
 ultralytics 8.4.120, torch 2.5.1, torchvision 0.20.1이다.

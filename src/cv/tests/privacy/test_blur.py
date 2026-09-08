@@ -146,3 +146,19 @@ def test_jpeg_input_is_blurred_and_returned_as_jpeg_without_exif():
     reopened = Image.open(BytesIO(result.image_bytes))
     assert reopened.format == "JPEG"
     assert reopened.getexif() == {}
+
+
+def test_exif_orientation_is_applied_before_masking():
+    source = BytesIO()
+    image = Image.new("RGB", (40, 20), "white")
+    exif = Image.Exif()
+    exif[274] = 6
+    image.save(source, format="JPEG", exif=exif)
+
+    result = mask_image_bytes(source.getvalue(), [])
+
+    assert result.can_persist
+    assert (result.width_px, result.height_px) == (20, 40)
+    with Image.open(BytesIO(result.image_bytes)) as output:
+        assert output.size == (20, 40)
+        assert output.getexif() == {}

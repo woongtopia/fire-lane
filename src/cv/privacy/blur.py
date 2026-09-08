@@ -10,7 +10,7 @@ from hashlib import sha256
 from io import BytesIO
 from typing import Protocol
 
-from PIL import Image, ImageFilter, UnidentifiedImageError
+from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
 
 from .models import MaskedArtifact, PrivacyRegion
 from .timing import measured_call, timed_result, timed_stage
@@ -75,11 +75,13 @@ def _open_image(image_bytes: bytes, config: BlurMaskConfig) -> tuple[Image.Image
     with warnings.catch_warnings():
         warnings.simplefilter("error", Image.DecompressionBombWarning)
         with Image.open(BytesIO(image_bytes)) as opened:
-            if getattr(opened, "n_frames", 1) != 1:
-                raise ValueError("animated_image_not_supported")
             image_format = (opened.format or "").upper()
-            if image_format not in {"JPEG", "PNG"}:
+            if getattr(opened, "n_frames", 1) != 1 and image_format != "MPO":
+                raise ValueError("animated_image_not_supported")
+            if image_format not in {"JPEG", "MPO", "PNG"}:
                 raise ValueError("unsupported_media_type")
+            opened.seek(0)
+            opened = ImageOps.exif_transpose(opened)
             width, height = opened.size
             if width <= 0 or height <= 0 or width * height > config.max_pixels:
                 raise ValueError("invalid_image_dimensions")
@@ -88,7 +90,7 @@ def _open_image(image_bytes: bytes, config: BlurMaskConfig) -> tuple[Image.Image
             converted = opened.convert(mode)
             # 새 이미지로 픽셀만 복사하여 EXIF·위치·원본 파일명 등 메타데이터를 버린다.
             clean = Image.frombytes(converted.mode, converted.size, converted.tobytes())
-            return clean, image_format
+            return clean, "JPEG" if image_format == "MPO" else image_format
 
 
 def _expanded_box(

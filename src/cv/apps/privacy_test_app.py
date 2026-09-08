@@ -6,7 +6,7 @@ import json
 from io import BytesIO
 
 import streamlit as st
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from cv.privacy import (
     PrivacyRegion,
@@ -15,7 +15,7 @@ from cv.privacy import (
     mask_image_bytes,
     upload_masked_artifact,
 )
-from cv.privacy.detector import PanoramaxDetector, registered_model_path
+from cv.privacy.detector import PRIVACY_MODELS, PanoramaxDetector, registered_model_path
 
 
 def _clear_result() -> None:
@@ -35,9 +35,10 @@ def _show_timing(timing: dict | None, label: str) -> None:
 def _read_dimensions(image_bytes: bytes) -> tuple[int, int] | None:
     try:
         with Image.open(BytesIO(image_bytes)) as image:
-            if (image.format or "").upper() not in {"JPEG", "PNG"}:
+            if (image.format or "").upper() not in {"JPEG", "MPO", "PNG"}:
                 return None
-            return image.size
+            image.seek(0)
+            return ImageOps.exif_transpose(image).size
     except (OSError, UnidentifiedImageError):
         return None
 
@@ -67,7 +68,7 @@ def _regions_from_json(value: str) -> list[PrivacyRegion]:
 st.set_page_config(page_title="개인정보 블러 테스트", page_icon="🫥", layout="wide")
 st.title("얼굴·번호판 블러 마스킹 테스트")
 st.warning(
-    "자동 얼굴·번호판 검출 모델은 Panoramax YOLO11l 테스트 모델입니다. "
+    "자동 얼굴·번호판 검출 모델은 Panoramax YOLO11l/YOLOv8s 테스트 모델입니다. "
     "한국 번호판·작은 얼굴의 검출 정확도는 미검증이며 누락될 수 있습니다. "
     "업로드 원본은 앱 코드에서 파일로 저장하지 않으며 결과 화면에도 표시하지 않습니다."
 )
@@ -80,7 +81,7 @@ with st.sidebar:
     st.info("S3 업로드는 이 테스트 화면에서 항상 비활성입니다.")
 
 uploaded = st.file_uploader(
-    "외부 JPEG 또는 PNG 이미지",
+    "외부 JPEG, JPG(MPO 포함) 또는 PNG 이미지",
     type=["jpg", "jpeg", "png"],
     key="privacy_upload",
     on_change=_clear_result,
@@ -108,12 +109,22 @@ regions: list[PrivacyRegion] = []
 region_error: str | None = None
 confidence = 0.20
 image_size = 1280
+model_key = "yolo11l"
 if mode == "얼굴·번호판 자동 탐지":
-    if not registered_model_path().is_file():
+    model_key = st.selectbox(
+        "탐지 모델",
+        options=list(PRIVACY_MODELS),
+        format_func=lambda key: PRIVACY_MODELS[key].label,
+        on_change=_clear_result,
+        help="YOLO11l과 YOLOv8s를 같은 설정으로 각각 실행해 검출 수와 시간을 비교하세요.",
+    )
+    if not registered_model_path(model_key).is_file():
         region_error = "등록된 모델 파일이 없습니다. privacy/README.md의 설치 방법을 확인하세요."
         st.error(region_error)
     else:
-        st.info("통합 모델 등록됨 · 얼굴 + 번호판 · CPU 실행 · 첫 실행은 시간이 걸릴 수 있습니다.")
+        st.info(
+            f"{PRIVACY_MODELS[model_key].label} 등록됨 · 얼굴 + 번호판 · CPU 실행"
+        )
     confidence = st.slider(
         "탐지 신뢰도 기준", 0.05, 0.80, 0.20, 0.05, on_change=_clear_result,
         help="낮추면 더 많은 후보를 블러하지만 잘못 검출한 영역도 늘어날 수 있습니다.",
@@ -166,7 +177,7 @@ if st.button(
     with st.spinner("얼굴·번호판 탐지 및 블러 처리 중..."):
         if mode == "얼굴·번호판 자동 탐지":
             artifact = detect_and_mask_image_bytes(
-                source_bytes, PanoramaxDetector(confidence, image_size)
+                source_bytes, PanoramaxDetector(confidence, image_size, model_key)
             )
         else:
             artifact = mask_image_bytes(source_bytes, regions)
@@ -174,6 +185,7 @@ if st.button(
         st.session_state["privacy_masked_artifact"] = artifact
         st.session_state["privacy_result_settings"] = {
             "mode": mode,
+            "model": PRIVACY_MODELS[model_key].label if mode == "얼굴·번호판 자동 탐지" else None,
             "confidence_threshold": confidence if mode == "얼굴·번호판 자동 탐지" else None,
             "image_size": image_size if mode == "얼굴·번호판 자동 탐지" else None,
         }

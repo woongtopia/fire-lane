@@ -9,8 +9,15 @@
 저장소 `fire-lane` 루트에서 실행한다.
 
 ```powershell
+$env:PYTHONPATH = (Resolve-Path .\src).Path
 python -m streamlit run src/cv/apps/calibration_app.py
 ```
+
+두 명령은 같은 PowerShell 창에서 순서대로 실행한다. 첫 명령 없이 파일만 직접
+실행하면 `src` 레이아웃의 `cv` 패키지를 찾지 못해
+`ModuleNotFoundError: No module named 'cv'`가 발생한다. `uv sync`로 프로젝트가
+editable 설치된 환경에서는 `uv run streamlit run src/cv/apps/calibration_app.py`도
+사용할 수 있다.
 
 실행 환경에는 다음 패키지가 필요하다.
 

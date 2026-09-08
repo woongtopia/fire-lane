@@ -24,7 +24,9 @@ def test_streamlit_app_starts_without_exception() -> None:
 
 def test_calibration_readme_documents_standalone_app() -> None:
     guide = README_PATH.read_text(encoding="utf-8")
+    assert "$env:PYTHONPATH = (Resolve-Path .\\src).Path" in guide
     assert "python -m streamlit run src/cv/apps/calibration_app.py" in guide
+    assert "ModuleNotFoundError: No module named 'cv'" in guide
     assert "사진 캘리브레이션" in guide
     assert "영상 캘리브레이션" in guide
     assert "ChArUco 코너 오버레이" in guide

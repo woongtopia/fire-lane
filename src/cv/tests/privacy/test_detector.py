@@ -8,7 +8,7 @@ import pytest
 from PIL import Image
 
 from cv.privacy import detect_and_mask_image_bytes
-from cv.privacy.detector import PanoramaxDetector
+from cv.privacy.detector import PRIVACY_MODELS, PanoramaxDetector, registered_model_path
 
 
 def encoded_image():
@@ -74,3 +74,18 @@ def test_detect_maps_both_classes_and_disables_persistence(tmp_path, monkeypatch
 def test_invalid_confidence_rejected(confidence):
     with pytest.raises(ValueError):
         PanoramaxDetector(confidence=confidence)
+
+
+def test_two_registered_models_have_separate_paths_and_hashes(monkeypatch, tmp_path):
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    assert set(PRIVACY_MODELS) == {"yolo11l", "yolov8s"}
+    assert registered_model_path("yolo11l").name == "yolo11l_panoramax.pt"
+    assert registered_model_path("yolov8s").name == "yolov8s_panoramax.pt"
+    assert PRIVACY_MODELS["yolo11l"].sha256 != PRIVACY_MODELS["yolov8s"].sha256
+    assert PRIVACY_MODELS["yolo11l"].class_names == ("sign", "plate", "face")
+    assert PRIVACY_MODELS["yolov8s"].class_names == ("0", "1", "2")
+
+
+def test_unknown_model_rejected():
+    with pytest.raises(ValueError, match="unknown_model"):
+        PanoramaxDetector(model_key="missing")
