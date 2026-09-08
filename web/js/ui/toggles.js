@@ -10,9 +10,32 @@
 import { CONFIG } from "../config-access.js";
 import { S } from "../state.js";
 import { restyleSegments } from "../layers/segments.js";
-import { setTheme } from "./theme.js";
+import { setOrthoValidation } from "./ortho-validation.js";
+import { setTheme, syncOrthoView } from "./theme.js";
 import { styleMiniRoute } from "./minimap.js";
 import { initVehicleSelect } from "./vehicle.js";
+
+let orthoMaskAutoHidden = false;
+
+function setMaskVisible(on){
+  ["mask-l","mask-soft-l"].forEach(l=>{
+    if(S.map.getLayer(l)) S.map.setLayoutProperty(l,"visibility",on?"visible":"none");
+  });
+  document.querySelector('.row[data-t="mask"] .tg')?.classList.toggle("on", on);
+}
+
+function setLayersVisible(ids, on){
+  ids.forEach(id=>{
+    if(S.map.getLayer(id))
+      S.map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+  });
+}
+
+/* 반경·오차 원은 하위 토글이 켜져 있어도 부모 마커가 꺼져 있으면 보이면 안 된다. */
+function setCoverVisible(spec, requestedOn){
+  const parentOn = !S.markerOff.has(spec.id);
+  setLayersVisible([spec.id + "-cov-f", spec.id + "-cov-l"], requestedOn && parentOn);
+}
 
 /* ── CCTV 표지판은 평시에 끈다 ────────────────────────────────
    기여: @marscoolcat · 2026-09-01
@@ -78,10 +101,10 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
   const on = !tg.classList.contains("on");
   tg.classList.toggle("on", on);
   if(t==="buildings") S.map.setLayoutProperty("bld-3d","visibility",on?"visible":"none");
-  /* ★ 가로등 폴은 마커(3D)가 아니라 점 레이어다. 두 레이어를 같이 끈다. */
-  if(t==="poles") ["pole-dot","pole-glow"].forEach(l=>{
-    if(S.map.getLayer(l)) S.map.setLayoutProperty(l,"visibility",on?"visible":"none"); });
-  if(t.startsWith("m-")){
+  /* 하위 원 토글(m-light-cov 등)은 m- 로 시작하지만 마커가 아니다.
+     CONFIG 에 정확히 등록된 id 만 부모 마커로 처리해야 markerOff가 오염되지 않는다. */
+  const spec = CONFIG.markers.find(m => m.id === t);
+  if(spec){
     /* ★ buildMarkers() 가 properties.kind 에 넣는 값은 spec.id("m-sta" 등)다.
        예전 코드는 이걸 "center"/"station"/"hydrant"/"cctv" 로 바꿔서 필터에 넣었는데,
        그런 값은 데이터에 없으므로 필터가 아무것도 못 걸렀다. 그래서 토글을 꺼도
@@ -91,31 +114,59 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
       ? ["!",["in",["get","kind"],["literal",[...S.markerOff]]]] : null);
     /* 마커를 끄면 딸린 것들도 같이 숨긴다. 안 그러면 간판만 공중에 남는다.
        ★ 손딕셔너리를 두지 않는다. 무엇이 딸려 있는지는 선언에서 읽는다. */
-    const spec = CONFIG.markers.find(m => m.id === t) || {};
     [ ...(spec.sign  ? [t + "-sign"] : []),
       ...(spec.pulse ? ["hyd-pulse","hyd-pulse2"] : []),
-      ...(spec.cover ? [t + "-cov-f", t + "-cov-l"] : []) ]
+      ...(spec.linkedLayers || []) ]
       .forEach(l=>{ if(S.map.getLayer(l)) S.map.setLayoutProperty(l,"visibility",on?"visible":"none"); });
-    if(spec.cover && !on)
-      document.querySelector(`.row[data-t="${t}-cov"] .tg`)?.classList.remove("on");
+    if(spec.cover){
+      const coverToggle = document.querySelector(`.row[data-t="${t}-cov"] .tg`);
+      if(!on) coverToggle?.classList.remove("on");
+      /* 부모를 다시 켜도 하위 토글이 꺼져 있으면 원은 되살리지 않는다. */
+      setCoverVisible(spec, Boolean(on && coverToggle?.classList.contains("on")));
+    }
     /* ★ 위 forEach 가 표지판을 마커와 같이 켜 버린다. CCTV 만 평시 규칙으로
        다시 덮는다. 순서가 중요하다 — 앞에 두면 forEach 가 도로 켠다. */
     syncCctvSign();
   }
   /* 반경 원 하위 토글. m-cctv-cov / m-light-cov 처럼 마커 id + "-cov" 다. */
   if(t.endsWith("-cov")){
-    [t+"-f", t+"-l"].forEach(l=>{
-      if(S.map.getLayer(l)) S.map.setLayoutProperty(l,"visibility",on?"visible":"none"); });
+    const parentId = t.slice(0, -4);
+    const parentSpec = CONFIG.markers.find(m => m.id === parentId && m.cover);
+    if(parentSpec){
+      /* 부모가 꺼져 있을 때는 하위 토글만 단독으로 켤 수 없다. */
+      if(S.markerOff.has(parentId)) tg.classList.remove("on");
+      setCoverVisible(parentSpec, on);
+    }
   }
   if(t==="ortho"){
     S.map.setLayoutProperty("ortho","visibility",on?"visible":"none");
-    /* 항공영상을 켜면 배경 타일을 죽인다. 겹쳐 봐야 지저분하기만 하다. */
-    S.map.setPaintProperty("base","raster-opacity", on ? 0 : .82);
-    /* 건물은 영상 위에 반투명으로 얹어 형상만 보이게 한다 */
-    S.map.setPaintProperty("bld-3d","fill-extrusion-opacity", on ? .45 : .88);
+    /* 스코프 마스크가 영상을 검게 덮지 않게 하고, 빈 타일에는
+       기존 배경이 남도록 한다. */
+    syncOrthoView(on);
+    /* 정사영상을 확인할 때는 스코프 가리개를 자동으로 내린다.
+       항공 모드를 끌 때는 원래 켜져 있었던 경우에만 복원한다. */
+    if(on){
+      const maskOn = document.querySelector('.row[data-t="mask"] .tg')?.classList.contains("on");
+      orthoMaskAutoHidden = Boolean(maskOn);
+      if(maskOn) setMaskVisible(false);
+      setOrthoValidation(true);
+    } else {
+      /* 검증 모드가 저장한 레이어를 먼저 복원한 뒤, 자동으로 내린 마스크를
+         마지막에 올린다. 순서를 바꾸면 저장된 "숨김"이 마스크를 다시 끈다. */
+      setOrthoValidation(false);
+      if(orthoMaskAutoHidden){
+        setMaskVisible(true);
+        orthoMaskAutoHidden = false;
+      }
+    }
   }
   if(t==="poi"){ ["poi-dot","poi-label"].forEach(l=>S.map.setLayoutProperty(l,"visibility",on?"visible":"none")); }
-  if(t==="mask"){ ["mask-l","mask-soft-l"].forEach(l=>S.map.setLayoutProperty(l,"visibility",on?"visible":"none")); }
+  if(t==="mask"){
+    setMaskVisible(on);
+    /* 항공 모드 중 사용자가 직접 바꾼 상태는 종료 시 덮어쓰지 않는다. */
+    if(document.querySelector('.row[data-t="ortho"] .tg')?.classList.contains("on"))
+      orthoMaskAutoHidden = false;
+  }
   if(t==="theme"){ setTheme(on?"light":"dark"); }
   if(t==="terrain"){
     try {
@@ -129,10 +180,10 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
     S.dispatchMode = on;
     document.getElementById("dispatch-fab")?.classList.toggle("on", on);
     CONFIG.markers.filter(m=>m.cover).forEach(m=>{
-      [m.id+"-cov-f", m.id+"-cov-l"].forEach(l=>{
-        if(S.map.getLayer(l)) S.map.setLayoutProperty(l,"visibility",on?"visible":"none"); });
+      const coverOn = on && !S.markerOff.has(m.id);
+      setCoverVisible(m, coverOn);
       /* 패널의 하위 토글 표시도 같이 맞춘다. 화면과 스위치가 어긋나면 안 된다. */
-      document.querySelector(`.row[data-t="${m.id}-cov"] .tg`)?.classList.toggle("on", on);
+      document.querySelector(`.row[data-t="${m.id}-cov"] .tg`)?.classList.toggle("on", coverOn);
     });
     /* CCTV 표지판을 함께 켠다. 출동 모드에서는 판정 근거가 보여야 한다. */
     syncCctvSign();
