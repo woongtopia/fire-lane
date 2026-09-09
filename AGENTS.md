@@ -148,6 +148,12 @@
 | 7 | 유효 통행 폭 계산 | `src/cv/measurement/` | [src/cv/measurement/AGENTS.md](src/cv/measurement/AGENTS.md) |
 | 99 | CV 통합·GIS 전달 | `src/cv/pipeline/`, `src/cv/paths.py`, `src/cv/apps/integrated_pipeline/` | [src/cv/pipeline/AGENTS.md](src/cv/pipeline/AGENTS.md) |
 
+강제자 — `src/cv/tests/pipeline/test_agents_ownership.py`. 위 표와 각 모듈
+AGENTS.md의 담당 경로가 서로 겹치지 않는지, 실제로 존재하는 경로인지
+검사한다(MASTER §17 — 강제되지 않는 규약은 장식이다). ★ 이 테스트가 보는
+것은 **선언 자체의 일관성**이지, 특정 커밋이 자기 세션 경로만 건드렸는지는
+보지 않는다 — git은 "어느 세션이 커밋했는가"를 모른다.
+
 ### 3.0 세션0 — 지식·구조 설계·규칙 배포
 
 - 프로젝트 구조, 기술 선택, 파이프라인 순서와 개념 질문을 담당한다.
