@@ -28,7 +28,7 @@ def test_extracts_left_and_right_pixel_boundaries() -> None:
     ))
     assert result.to_dict()["coordinate_space"] == "masked_reference_image_px"
     timing = result.to_dict()["timing"]
-    assert timing["unit"] == "ms"
+    assert timing["unit"] == "s"
     assert timing["clock"] == "monotonic"
     assert [stage["name"] for stage in timing["stages"]] == [
         "boundary_input_validation",

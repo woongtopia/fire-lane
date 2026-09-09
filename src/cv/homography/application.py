@@ -64,7 +64,7 @@ def validate_homography_compatibility(
     *,
     tolerances: PoseTolerances = DEFAULT_POSE_TOLERANCES,
 ) -> HomographyCompatibility:
-    """H 재사용 전에 캘리브레이션, 카메라 정보, 해상도와 자세를 함께 검사한다."""
+    """H 적용 전에 캘리브레이션, 촬영 세션과 선택 자세 정보를 검사한다."""
     recorder = TimingRecorder()
     try:
         with recorder.stage(COMPATIBILITY_STAGES[0]):

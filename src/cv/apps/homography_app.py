@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 import streamlit as st
@@ -77,35 +78,11 @@ elif calibration_mode == "JSON 업로드":
 else:
     st.warning("기능 테스트 전용입니다. 실제 거리 측정 결과로 사용하지 마세요.")
 
-st.subheader("2. 촬영 세션과 카메라 자세")
-session_id = st.text_input("촬영 세션 ID", placeholder="예: OBS-001-S03")
-pose_columns = st.columns(4)
-camera_height_m = pose_columns[0].number_input(
-    "렌즈 중심 높이 (m)", min_value=0.1, max_value=20.0, value=1.8, step=0.01
-)
-pitch_deg = pose_columns[1].number_input(
-    "Pitch (°)", min_value=-90.0, max_value=90.0, value=20.0, step=0.1
-)
-roll_deg = pose_columns[2].number_input(
-    "Roll (°)", min_value=-180.0, max_value=180.0, value=0.0, step=0.1
-)
-yaw_deg = pose_columns[3].number_input(
-    "Yaw (°)", min_value=-180.0, max_value=180.0, value=0.0, step=0.1
-)
-pose_source = st.selectbox(
-    "자세값 출처",
-    ["measured", "sensor", "manual", "unknown"],
-    format_func=lambda value: {
-        "measured": "직접 측정",
-        "sensor": "스마트폰 센서",
-        "manual": "수동 입력",
-        "unknown": "출처 미확인",
-    }[value],
-)
+st.subheader("2. 촬영 확인")
 confirmation_columns = st.columns(2)
 tripod_locked = confirmation_columns[0].checkbox("삼각대가 촬영 중 고정됨")
 input_masked = confirmation_columns[1].checkbox("얼굴·번호판 마스킹 완료 입력임")
-st.caption("높이와 각도는 H 계산용 기준점이 아니라, 같은 H를 다시 사용할 수 있는지 확인하는 기록입니다.")
+st.caption("세션 ID는 H를 만들 때 자동으로 생성됩니다. 높이와 카메라 각도는 입력하지 않습니다.")
 
 st.subheader("3. 마커 지면좌표 레이아웃")
 layout_files = find_json_files(INPUT_LAYOUT_DIR)
@@ -177,17 +154,15 @@ with st.expander("고급 설정"):
 if st.button("마커 검출 및 호모그래피 생성", type="primary", use_container_width=True):
     try:
         test_only = calibration_mode == "캘리브레이션 없이 기능 테스트"
-        capture = CaptureMetadata.from_dict(
-            {
-                "session_id": session_id,
-                "camera_height_m": camera_height_m,
-                "pitch_deg": pitch_deg,
-                "roll_deg": roll_deg,
-                "yaw_deg": yaw_deg,
-                "pose_source": "test" if test_only else pose_source,
-                "input_masked": True if test_only else bool(input_masked),
-                "tripod_locked": True if test_only else bool(tripod_locked),
-            }
+        session_id = datetime.now().astimezone().strftime("field-%Y%m%d-%H%M%S-%f")
+        capture = (
+            CaptureMetadata.test_fixture(session_id)
+            if test_only
+            else CaptureMetadata.one_time_session(
+                session_id,
+                input_masked=bool(input_masked),
+                tripod_locked=bool(tripod_locked),
+            )
         )
         # 실제 도로 이미지는 마스킹·삼각대 확인 후에만 파일을 읽는다.
         if not test_only and not capture.input_masked:
@@ -283,10 +258,8 @@ if run is not None:
     if payload.get("test_only"):
         st.error("캘리브레이션 없이 만든 TEST H입니다. 실제 거리·폭 계산에 사용할 수 없습니다.")
     st.caption(
-        f"촬영 세션: {payload['capture']['session_id']} · "
-        f"렌즈 높이: {payload['capture']['camera_height_m']:.2f}m · "
-        f"Pitch/Roll/Yaw: {payload['capture']['pitch_deg']:.1f}° / "
-        f"{payload['capture']['roll_deg']:.1f}° / {payload['capture']['yaw_deg']:.1f}°"
+        f"자동 촬영 세션: {payload['capture']['session_id']} · "
+        "자세 수치 미사용(ArUco 대응점으로 H 계산)"
     )
 
     image_columns = st.columns(2)
@@ -317,7 +290,7 @@ if run is not None:
                 "기록값": camera.get("capture_mode", "기록 없음"),
                 "결과": "PASS",
             },
-            {"항목": "촬영 세션·자세", "기록값": payload["capture"]["session_id"], "결과": "기준 기록"},
+            {"항목": "자동 촬영 세션", "기록값": payload["capture"]["session_id"], "결과": "기준 기록"},
         ]
         st.subheader("카메라·렌즈·해상도·세션 기록")
         st.dataframe(compatibility_rows, use_container_width=True, hide_index=True)
@@ -381,71 +354,23 @@ else:
         key="apply_calibration_upload",
     )
 
-st.subheader("현재 촬영 세션과 자세")
-use_reference_pose = st.checkbox(
-    "H에 기록된 세션·자세와 동일한 상태로 적용 시험",
-    value=True,
-    help="실제 적용에서는 현재 센서·측정값을 사용해야 합니다.",
-)
-if artifact is not None and use_reference_pose:
-    apply_session_id = artifact.capture.session_id
-    apply_camera_height_m = artifact.capture.camera_height_m
-    apply_pitch_deg = artifact.capture.pitch_deg
-    apply_roll_deg = artifact.capture.roll_deg
-    apply_yaw_deg = artifact.capture.yaw_deg
-    apply_pose_source = artifact.capture.pose_source
-    st.code(
-        f"session={apply_session_id}, height={apply_camera_height_m:.3f}m, "
-        f"pitch={apply_pitch_deg:.3f}°, roll={apply_roll_deg:.3f}°, yaw={apply_yaw_deg:.3f}°",
-        language=None,
-    )
-else:
-    apply_session_id = st.text_input(
-        "현재 촬영 세션 ID", value="field-session-001", key="apply_session_id"
-    )
-    apply_pose_columns = st.columns(4)
-    apply_camera_height_m = apply_pose_columns[0].number_input(
-        "현재 렌즈 높이 (m)", min_value=0.1, value=1.8, step=0.01
-    )
-    apply_pitch_deg = apply_pose_columns[1].number_input(
-        "현재 Pitch (°)", min_value=-90.0, max_value=90.0, value=20.0, step=0.1
-    )
-    apply_roll_deg = apply_pose_columns[2].number_input(
-        "현재 Roll (°)", min_value=-180.0, max_value=180.0, value=0.0, step=0.1
-    )
-    apply_yaw_deg = apply_pose_columns[3].number_input(
-        "현재 Yaw (°)", min_value=-180.0, max_value=180.0, value=0.0, step=0.1
-    )
-    apply_pose_source = st.selectbox(
-        "현재 자세값 출처",
-        ["measured", "sensor", "manual", "unknown", "test"],
-        key="apply_pose_source",
-    )
-
+st.subheader("현재 입력 확인")
 apply_confirmation_columns = st.columns(2)
 apply_tripod_locked = apply_confirmation_columns[0].checkbox(
-    "현재 촬영에서도 삼각대가 고정됨", key="apply_tripod_locked"
+    "H 생성 사진과 같은 고정 촬영임", key="apply_tripod_locked"
 )
 apply_input_masked = apply_confirmation_columns[1].checkbox(
     "현재 입력도 얼굴·번호판 마스킹 완료", key="apply_input_masked"
 )
 
 current_capture = None
-try:
-    current_capture = CaptureMetadata.from_dict(
-        {
-            "session_id": apply_session_id,
-            "camera_height_m": apply_camera_height_m,
-            "pitch_deg": apply_pitch_deg,
-            "roll_deg": apply_roll_deg,
-            "yaw_deg": apply_yaw_deg,
-            "pose_source": apply_pose_source,
-            "input_masked": bool(apply_input_masked),
-            "tripod_locked": bool(apply_tripod_locked),
-        }
+if artifact is not None:
+    current_capture = CaptureMetadata.one_time_session(
+        artifact.capture.session_id,
+        input_masked=bool(apply_input_masked),
+        tripod_locked=bool(apply_tripod_locked),
     )
-except HomographyError as exc:
-    st.error(f"현재 촬영 정보 오류 — {exc}")
+    st.caption(f"H에 자동 기록된 촬영 세션 사용: {artifact.capture.session_id}")
 
 apply_calibration = None
 compatibility = None
@@ -473,8 +398,17 @@ if artifact is not None and current_capture is not None:
             "camera_device": "카메라 기기",
             "camera_lens": "렌즈",
             "capture_mode": "촬영 모드",
-            "camera_pose": "세션·높이·각도",
+            "camera_pose": "자동 세션·촬영 고정",
         }
+        pose_differences = compatibility.pose_validation.differences
+        if all(value is None for value in pose_differences.values()):
+            pose_comparison = "자세 수치 미사용 · 자동 세션 일치 확인"
+        else:
+            pose_comparison = ", ".join(
+                f"{name} Δ={value:.3f}"
+                for name, value in pose_differences.items()
+                if value is not None
+            )
         compatibility_values = {
             "calib_id": f"H={artifact.calib_id} / 현재={apply_calibration.calib_id}",
             "image_size": (
@@ -493,12 +427,7 @@ if artifact is not None and current_capture is not None:
                 f"H={reference_camera.get('capture_mode', '기록 없음')} / "
                 f"현재={current_camera.get('capture_mode', '기록 없음')}"
             ),
-            "camera_pose": (
-                f"높이 Δ={compatibility.pose_validation.differences['height_m']:.3f}m, "
-                f"Pitch Δ={compatibility.pose_validation.differences['pitch_deg']:.3f}°, "
-                f"Roll Δ={compatibility.pose_validation.differences['roll_deg']:.3f}°, "
-                f"Yaw Δ={compatibility.pose_validation.differences['yaw_deg']:.3f}°"
-            ),
+            "camera_pose": pose_comparison,
         }
         compatibility_rows = [
             {
@@ -514,7 +443,7 @@ if artifact is not None and current_capture is not None:
             st.success("PASS — 현재 입력에 기존 H를 적용할 수 있습니다.")
         else:
             st.error("REJECT — " + " / ".join(compatibility.reasons))
-        show_timing(compatibility.timing, "자세·캘리브레이션 호환성 검증 시간")
+        show_timing(compatibility.timing, "촬영·캘리브레이션 호환성 검증 시간")
     except (HomographyError, OSError, ValueError) as exc:
         st.error(f"FAILED — {exc}")
 

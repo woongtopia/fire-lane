@@ -4,6 +4,8 @@ from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
+from cv.privacy.correction import region_from_drag
+
 APP_PATH = Path(__file__).resolve().parents[2] / "apps" / "privacy_test_app.py"
 
 
@@ -44,3 +46,13 @@ def test_measured_result_displays_total_and_stage_table() -> None:
     assert {"마스킹 실행 시간", "S3 실행 시간"} <= labels
     assert all(metric.value.endswith(" 초") for metric in app.metric if "실행 시간" in metric.label)
     assert len(app.dataframe) == 2
+
+
+def test_drag_coordinates_are_scaled_to_original_pixels() -> None:
+    region = region_from_drag(
+        {"x1": 20, "y1": 10, "x2": 60, "y2": 30, "width": 100, "height": 50},
+        (1000, 500),
+        "license_plate",
+    )
+    assert region is not None
+    assert region.bbox_px == (200.0, 100.0, 600.0, 300.0)

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -16,12 +16,7 @@ import streamlit as st
 
 from contracts.vision import ObsSpec  # noqa: E402
 from cv.homography import CaptureMetadata, load_calibration, load_layout  # noqa: E402
-from cv.input.change_gate import (  # noqa: E402
-    ChangeGate,
-    FileReferenceStore,
-    GateConfig,
-)
-from cv.paths import CHANGE_GATE_STATE_DIR, MODEL_ROOT  # noqa: E402
+from cv.paths import MODEL_ROOT  # noqa: E402
 from cv.perception.obstacle_detection import UltralyticsObstaclePredictor  # noqa: E402
 from cv.perception.road_segmentation import UltralyticsRoadPredictor  # noqa: E402
 from cv.pipeline import (  # noqa: E402
@@ -120,7 +115,7 @@ def _safe_json(value: Any) -> str:
 
 st.set_page_config(page_title="FireLane CV 통합", page_icon="🚒", layout="wide")
 st.title("FireLane CV 통합 실행")
-st.caption("마스킹 → 변화 게이트 → H → 도로·장애물 → 지면 좌표 → 유효 폭 → GIS 계약")
+st.caption("마스킹 → H → 도로·장애물 → 지면 좌표 → 유효 폭 → GIS 계약")
 st.warning(
     "현재 개인정보 영역은 외부 자동 검출기 대신 JSON으로 입력합니다. "
     "얼굴·번호판이 있는데 영역을 입력하지 않은 사진은 실행하지 마세요."
@@ -128,16 +123,8 @@ st.warning(
 
 with st.sidebar:
     st.header("실행 설정")
-    gate_enabled = st.checkbox("변화 게이트 사용", value=True)
-    observe_only = st.checkbox(
-        "게이트 관찰 모드",
-        value=True,
-        help="켜면 skip 후보가 나와도 실제 CV는 계속 실행합니다.",
-        disabled=not gate_enabled,
-    )
-    force_minutes = st.number_input("주기적 전체 CV(분)", 1, 1440, 30)
+    st.info("변화 게이트는 현재 비활성화되어 모든 입력을 처리합니다.")
     st.caption(f"모델 폴더: {MODEL_ROOT}")
-    st.caption(f"게이트 상태: {CHANGE_GATE_STATE_DIR}")
 
 st.subheader("1. 사진과 개인정보 마스킹")
 image_upload = st.file_uploader("도로 사진", type=["jpg", "jpeg", "png"])
@@ -244,23 +231,12 @@ if st.button("전체 CV 실행", type="primary", use_container_width=True, disab
             homography_payload=None if h_upload is None else h_upload.getvalue(),
             marker_layout=marker_layout,
         )
-        gate = (
-            ChangeGate(
-                GateConfig(
-                    force_full_cv_after=timedelta(minutes=int(force_minutes)),
-                    observe_only=observe_only,
-                )
-            )
-            if gate_enabled
-            else None
-        )
-        store = FileReferenceStore(CHANGE_GATE_STATE_DIR) if gate_enabled else None
         with st.spinner("전체 CV 파이프라인 실행 중..."):
             st.session_state["integrated_result"] = run_integrated_pipeline(
                 pipeline_input,
                 options=PipelineOptions(),
-                gate=gate,
-                reference_store=store,
+                gate=None,
+                reference_store=None,
             )
     except Exception as exc:
         st.session_state.pop("integrated_result", None)

@@ -25,9 +25,9 @@ def test_segment_road_keeps_largest_component_and_pixel_shape() -> None:
     assert not result.road_mask[0, 0]
     assert result.to_dict()["coordinate_space"] == "masked_reference_image_px"
     timing = result.to_dict()["timing"]
-    assert timing["unit"] == "ms"
+    assert timing["unit"] == "s"
     assert timing["clock"] == "monotonic"
-    assert timing["total_ms"] >= 0.0
+    assert timing["total_s"] >= 0.0
     assert [stage["name"] for stage in timing["stages"]] == [
         "road_input_validation",
         "road_model_inference",
@@ -115,6 +115,6 @@ def test_interrupted_inference_carries_aborted_timing() -> None:
         segment_road(image, interrupt)
 
     timing = raised.value.timing.to_dict()
-    assert timing["total_ms"] >= 0.0
+    assert timing["total_s"] >= 0.0
     assert timing["stages"][-1]["name"] == "road_model_inference"
     assert timing["stages"][-1]["status"] == "aborted"

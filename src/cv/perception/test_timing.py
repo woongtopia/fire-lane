@@ -24,11 +24,11 @@ def test_aborted_step_uses_common_timing_contract() -> None:
     report = finish_timing(started_ns, stages)
     assert isinstance(report, TimingReport)
     payload = report.to_dict()
-    assert payload["unit"] == "ms"
+    assert payload["unit"] == "s"
     assert payload["clock"] == "monotonic"
-    assert payload["total_ms"] >= 0.0
+    assert payload["total_s"] >= 0.0
     assert payload["stages"][0]["status"] == "aborted"
-    assert payload["stages"][0]["duration_ms"] >= 0.0
+    assert payload["stages"][0]["duration_s"] >= 0.0
 
 
 def test_common_timing_serialization_rounds_to_three_decimals() -> None:
@@ -37,5 +37,5 @@ def test_common_timing_serialization_rounds_to_three_decimals() -> None:
         stages=(StageTiming("boundary_processing", "processing", "skipped", 0.0),),
     ).to_dict()
 
-    assert payload["total_ms"] == 1.235
-    assert payload["stages"][0]["duration_ms"] == 0.0
+    assert payload["total_s"] == 0.001
+    assert payload["stages"][0]["duration_s"] == 0.0

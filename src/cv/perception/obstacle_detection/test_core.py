@@ -30,7 +30,7 @@ def test_detection_is_normalized_to_reference_pixel_coordinates() -> None:
     assert item.ground_contact_px == ((0.0, 9.0), (9.0, 9.0))
     assert result.to_dict()["coordinate_space"] == "masked_reference_image_px"
     timing = result.to_dict()["timing"]
-    assert timing["unit"] == "ms"
+    assert timing["unit"] == "s"
     assert timing["clock"] == "monotonic"
     assert [stage["name"] for stage in timing["stages"]] == [
         "obstacle_input_validation",
