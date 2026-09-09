@@ -198,6 +198,20 @@ def test_no_fifth_doc():
         "README.md",                    # 저장소 첫 인상. 넷을 가리키기만 한다
         "web/README.md",                # UI 담당용 실행 안내
         "src/firelane/README.md",       # 대장 작성법 · kind 표
+        # ★ 2026-09-08. CV 파트의 실행·입출력 안내와 현장 양식이다. 저장소
+        #   전체의 현재·미래·과거를 서술하는 문서가 아니며, 경로를 하나씩
+        #   적어 이후의 임의 문서는 계속 실패하게 한다.
+        "src/cv/README.md",
+        "src/cv/TIMING_CONTRACT.md",
+        "src/cv/apps/integrated_pipeline/README.md",
+        "src/cv/calibration/README.md",
+        "src/cv/input/change_gate/README.md",
+        "src/cv/measurement/README.md",
+        "src/cv/perception/README.md",
+        "src/cv/privacy/README.md",
+        "src/cv/resources/homography/README.md",
+        "src/cv/resources/homography/templates/ARUCO_FIELD_SHEET.md",
+        "src/cv/resources/homography/templates/TEST_HANDOFF.md",
         "data/field/fieldsheet.md",     # 야장. 들고 나가는 종이다
         # ★ 2026-08-27. 규약을 서술하는 문서가 아니라 **양식**이다.
         #   GitHub 이 PR 화면에 자동으로 채워 넣는 폼이고, 내용의 정본은
