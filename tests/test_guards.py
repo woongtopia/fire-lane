@@ -2175,7 +2175,7 @@ def test_encoding_check_output_survives_cp949_console():
       검사가 없는 것보다 나쁘다.
 
       `src/api/obs/log.py::_safe_stream` 과 같은 사건의 같은 처리다.
-      CLAUDE.md §1 — 로그가 프로그램을 죽이지 않는다.
+      AGENTS.md §4 — 로그가 프로그램을 죽이지 않는다.
     """
     r = subprocess.run(
         [sys.executable, str(ROOT / "tools" / "encoding_check.py")],
