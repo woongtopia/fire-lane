@@ -2657,7 +2657,50 @@
       "status": "MISSING",
       "files": [
         "**/nfa_dispatch_119_*"
-      ]
+      ],
+      "last_observed": {
+        "resolved": "nfa_dispatch_119_jngj-dongmyeong_20260903.csv",
+        "source_sha256": "740dedf4e0c6f6de0424971e59391c04f6e58d9f37747fa6d822352471950371",
+        "source_crs": "EPSG:4326",
+        "features": 183,
+        "columns": [
+          "DCLR_RCPT_NO",
+          "DCLR_DT",
+          "DCLR_YMD",
+          "DCLR_TM",
+          "DCLR_YR",
+          "DCLR_MM",
+          "DCLR_DAY",
+          "DCLR_HR",
+          "DCLR_MN",
+          "DCLR_DOW",
+          "SEASN_NM",
+          "QTR_NO",
+          "CTPV_NM",
+          "SGG_NM",
+          "EMD_NM",
+          "CTY_FRMVL_SE_NM",
+          "EMD_SE_NM",
+          "RCPT_END_DT",
+          "RCPT_END_YMD",
+          "RCPT_END_TM",
+          "OTR_CTPV_DCLR_YN",
+          "DCLR_PSTN_LOT",
+          "DCLR_PSTN_LAT",
+          "DSPT_DRTV_DT",
+          "GRNDS_ARVL_DT",
+          "HSPTL_ARVL_DT",
+          "CBK_DT",
+          "SITTN_END_DT",
+          "FRSTN_NM",
+          "CNTR_NM",
+          "CLMTY_CTPV_NM",
+          "CLMTY_SGG_NM",
+          "CLMTY_EMD_NM",
+          "LOT",
+          "LAT"
+        ]
+      }
     },
     {
       "key": "nfa_rescue",
