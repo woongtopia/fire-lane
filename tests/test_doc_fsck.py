@@ -87,10 +87,10 @@ def test_the_gate_actually_cries():
     original = probe.read_text(encoding="utf-8")
     try:
         probe.write_text(original + "\n\n<!-- tools/__doc_fsck_probe__.py -->\n",
-                         encoding="utf-8")
+                         encoding="utf-8", newline="")
         assert doc_fsck.check_paths(), "없는 경로를 심었는데 ② 가 조용하다"
     finally:
-        probe.write_text(original, encoding="utf-8")
+        probe.write_text(original, encoding="utf-8", newline="")
 
 
 def test_elsewhere_points_at_committed_files():

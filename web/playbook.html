@@ -410,7 +410,7 @@
             <span class="text-[10px] bg-white border border-sky-200 text-sky-700 px-1.5 py-0.5 rounded font-bold">Staging</span>
           </div>
           <div class="text-[11px] text-slate-700 space-y-0.5 font-sans">
-            <div>&bull; <b>누가:</b> gis(오창준, 우지혜) / cv(이가연, 백진욱) / infra(김재웅)</div>
+            <div>&bull; <b>누가:</b> gis(우지혜: GIS, 이가연: 경로) / cv(백진욱: CV 통합) / infra(김재웅: PM·인프라)</div>
             <div>&bull; <b>머지 방식:</b> feat &rarr; part는 Squash / dev &rarr; part는 Merge Commit</div>
             <div>&bull; <b>수명:</b> 영구 (직푸시 차단)</div>
           </div>
@@ -645,7 +645,7 @@ git push -u origin feat/gis-오늘작업이름
       <!-- 파트 통합 PR 담당 카드 -->
       <div class="border border-slate-200 rounded-lg p-3.5 bg-white shadow-sm flex items-center justify-between text-xs" data-slot="12-8c" data-canon="MASTER §12-8c">
         <div class="text-blue-900">
-          <b>파트 통합 PR 담당 (§12-8c):</b> <code class="font-mono">part/* &rarr; dev</code> PR은 충돌 방지를 위해 파트별 1인(GIS: <b>우지혜</b> / CV: <b>이가연</b> / Infra: <b>김재웅</b>)만 올립니다.
+          <b>파트 통합 PR 담당 (§12-8c):</b> <code class="font-mono">part/* &rarr; dev</code> PR은 충돌 방지를 위해 파트별 1인(GIS: <b>우지혜</b> / CV: <b>백진욱</b> / Infra: <b>김재웅</b>)만 올립니다.
         </div>
         <span class="canon-tag ml-2 shrink-0">정본: MASTER §12-8c</span>
       </div>
@@ -980,6 +980,11 @@ git push -u origin feat/gis-revert   # PR 로 되돌린다</pre>
             </thead>
             <tbody class="divide-y divide-slate-200 text-slate-700">
               <tr>
+                <td class="p-2 font-mono font-bold text-indigo-700">PRD.md</td>
+                <td class="p-2 font-semibold text-slate-900">제품 요구</td>
+                <td class="p-2">페르소나 &middot; 목적 &middot; P0 범위 &middot; FL-01~FL-09 수용조건</td>
+              </tr>
+              <tr>
                 <td class="p-2 font-mono font-bold text-blue-700">MASTER.md</td>
                 <td class="p-2 font-semibold text-slate-900">현재</td>
                 <td class="p-2">지금 이렇다 — 규약 &middot; 수치 &middot; 계약 &middot; 운영 (정본)</td>
@@ -997,13 +1002,13 @@ git push -u origin feat/gis-revert   # PR 로 되돌린다</pre>
               <tr>
                 <td class="p-2 font-mono font-bold text-slate-700">기획서 docx</td>
                 <td class="p-2 font-semibold text-slate-900">제출용</td>
-                <td class="p-2">외부가 읽는 유일한 문서</td>
+                <td class="p-2">기존 제출본 보존. 현재 4인 기획은 PRD와 별도 개정 패키지 참조</td>
               </tr>
             </tbody>
           </table>
         </div>
         <p class="text-[11px] text-slate-500 leading-tight">
-          ★ 문서 넷은 병렬 축이 아니라 <b>생애주기</b>입니다(PLAN &rarr; MASTER &rarr; DECISIONS). 한 항목은 한 문서에만 씁니다.
+          ★ 제품 요구는 PRD가, 실행 상태는 <b>생애주기</b>(PLAN &rarr; MASTER &rarr; DECISIONS)가 맡습니다. 기존 Word 기획서와 공개 기획서 페이지는 4인 개정본으로 교체하지 않았습니다.
         </p>
       </div>
 
@@ -1050,17 +1055,17 @@ git push -u origin feat/gis-revert   # PR 로 되돌린다</pre>
         </div>
         <div class="space-y-2 font-mono text-[11px]">
           <div class="bg-slate-50 p-2.5 rounded border border-slate-200">
-            <span class="text-sky-700 font-bold block">GIS / Web (오창준, 우지혜)</span>
+            <span class="text-sky-700 font-bold block">GIS / Web 우지혜 · 경로 이가연</span>
             <span class="text-slate-700 font-sans block mt-0.5">경로: <code class="text-slate-900">src/firelane/, data/, web/, docs/</code></span>
             <span class="text-slate-500 font-sans text-[10px]">데이터 파이프라인, 판정 알고리즘, 지도 UI</span>
           </div>
           <div class="bg-slate-50 p-2.5 rounded border border-slate-200">
-            <span class="text-purple-700 font-bold block">Vision / CV (이가연, 백진욱)</span>
+            <span class="text-purple-700 font-bold block">Vision / CV 통합 백진욱</span>
             <span class="text-slate-700 font-sans block mt-0.5">경로: <code class="text-slate-900">src/cv/</code></span>
             <span class="text-slate-500 font-sans text-[10px]">마스킹, 캘리브레이션, 호모그래피</span>
           </div>
           <div class="bg-slate-50 p-2.5 rounded border border-slate-200">
-            <span class="text-emerald-700 font-bold block">Infra / API (김재웅)</span>
+            <span class="text-emerald-700 font-bold block">PM / Infra / API 김재웅</span>
             <span class="text-slate-700 font-sans block mt-0.5">경로: <code class="text-slate-900">src/api/, infra/, Dockerfile.*</code></span>
             <span class="text-slate-500 font-sans text-[10px]">FastAPI 서빙, 스케줄러, ECS 배포</span>
           </div>
@@ -1180,4 +1185,3 @@ uv run python tools/docnum_check.py      # 문서가 적은 숫자 ↔ 산출물
   </script>
 </body>
 </html>
-
