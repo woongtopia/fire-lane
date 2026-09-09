@@ -366,8 +366,8 @@ def _build_payload_from_frames(
         [row["automatic_status"] for row in rows], dtype="object"
     ).value_counts()
     summary = {
-        "blocked_segments": int(len(blocked)),
-        "wide_centers": int(len(wide)),
+        "blocked_segments": len(blocked),
+        "wide_centers": len(wide),
         **quality,
         "pair_count": len(rows),
         "segments_with_candidates": len(used_segment_ids),
