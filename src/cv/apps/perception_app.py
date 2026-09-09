@@ -98,7 +98,11 @@ def _timing_payload(total_ms: float, stages: list[dict[str, Any]]) -> dict[str, 
             name=str(stage["name"]),
             category=stage["category"],
             status=stage["status"],
-            duration_ms=float(stage["duration_ms"]),
+            duration_ms=(
+                float(stage["duration_ms"])
+                if "duration_ms" in stage
+                else float(stage["duration_s"]) * 1000.0
+            ),
         )
         for stage in stages
     )
@@ -120,7 +124,7 @@ def _with_initialization_timing(
         "duration_ms": duration_ms,
     }
     result["timing"] = _timing_payload(
-        duration_ms + float(timing["total_ms"]),
+        duration_ms + float(timing["total_s"]) * 1000.0,
         [initialization, *timing["stages"]],
     )
     return result
@@ -413,7 +417,7 @@ if st.button(
 failure_timing = st.session_state.get("perception_failure_timing")
 if failure_timing is not None:
     st.subheader("실패 실행 시간")
-    st.metric("실패까지 총 경과 시간", f"{failure_timing['total_ms']:.3f} ms")
+    st.metric("실패까지 총 경과 시간", f"{failure_timing['total_s']:.3f}초")
     st.dataframe(failure_timing["stages"], use_container_width=True, hide_index=True)
 
 run = st.session_state.get("perception_result")
@@ -449,15 +453,15 @@ if run is not None:
     boundary_payload = boundaries.to_dict()
     st.subheader("실행 시간")
     timing_columns = st.columns(4)
-    timing_columns[0].metric("전체", f"{run['timing']['total_ms']:.3f} ms")
+    timing_columns[0].metric("전체", f"{run['timing']['total_s']:.3f}초")
     timing_columns[1].metric(
-        "도로 분할", f"{segmentation_payload['timing']['total_ms']:.3f} ms"
+        "도로 분할", f"{segmentation_payload['timing']['total_s']:.3f}초"
     )
     timing_columns[2].metric(
-        "장애물 탐지", f"{obstacle_payload['timing']['total_ms']:.3f} ms"
+        "장애물 탐지", f"{obstacle_payload['timing']['total_s']:.3f}초"
     )
     timing_columns[3].metric(
-        "경계 추출", f"{boundary_payload['timing']['total_ms']:.3f} ms"
+        "경계 추출", f"{boundary_payload['timing']['total_s']:.3f}초"
     )
     timing_rows = []
     for feature, payload in (

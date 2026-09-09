@@ -47,20 +47,20 @@ uv run streamlit run src/cv/apps/perception_app.py
 
 도로 분할, 장애물 탐지, 경계 추출 결과에는 공용 `timing` 필드가 포함된다.
 `cv.timing`의 `TimingReport`와 `StageTiming`을 사용하며 단조 시계로 측정한다.
-기본 단위는 밀리초이고 JSON 값은 소수 셋째 자리까지 표시한다.
+기본 단위는 초이고 JSON 값은 소수 셋째 자리까지 표시한다.
 
 ```json
 {
   "timing": {
-    "unit": "ms",
+    "unit": "s",
     "clock": "monotonic",
-    "total_ms": 12.345,
+    "total_s": 0.012,
     "stages": [
       {
         "name": "road_model_inference",
         "category": "inference",
         "status": "success",
-        "duration_ms": 10.123
+        "duration_s": 0.010
       }
     ]
   }
@@ -69,7 +69,7 @@ uv run streamlit run src/cv/apps/perception_app.py
 
 단독 화면은 모델 초기화, 이미지 디코딩, 추론과 후처리 시간을 구분해 표로
 표시한다. 실패하면 실패 시점까지의 시간과 `failed` 또는 `aborted` 상태를
-보존한다. 입력 또는 모델이 없어 실행하지 못한 단계는 `skipped`, `0.0ms`로
+보존한다. 입력 또는 모델이 없어 실행하지 못한 단계는 `skipped`, `0.0초`로
 표시한다. 이미지 내용이나 파일 경로는 실행 시간 로그에 기록하지 않는다.
 
 모든 좌표는 `coordinate_space=masked_reference_image_px`이며 원점은 이미지
