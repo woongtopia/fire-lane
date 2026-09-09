@@ -173,8 +173,10 @@ python -m streamlit run src/cv/apps/homography_app.py
 - 마스킹된 도로/ArUco 사진
 - 사진과 같은 카메라·렌즈·해상도로 만든 캘리브레이션 JSON
 - 마커 ID별 실제 중심 좌표가 기록된 레이아웃 JSON
-- 촬영 세션 ID, 렌즈 중심 높이, Pitch/Roll/Yaw
-- 마스킹 완료와 삼각대 고정 확인
+- 마스킹 완료와 촬영 중 삼각대 고정 확인
+
+촬영 세션 ID는 H 생성 시 자동으로 만든다. 일회성 ArUco 촬영에서는 렌즈 높이와
+Pitch/Roll/Yaw를 입력하지 않는다.
 
 입력 파일의 기본 탐색 위치는 저장소 바깥의 `CV_Workspace`이다.
 
@@ -202,7 +204,7 @@ src/cv/resources/homography/layouts/test_rectangle_4x10m.json
 - H 3×3 행렬
 - 인라이어 수, 지면 RMS, 이미지 재투영 RMS
 - `PASS`, `REVIEW`, `FAILED` 상태
-- 카메라, 렌즈, 촬영 모드, 해상도, 세션·자세 기록
+- 카메라, 렌즈, 촬영 모드, 해상도와 자동 세션 기록
 - 디버그용 BEV 미리보기
 - H JSON 다운로드 또는 로컬 출력 폴더 저장
 
@@ -214,7 +216,6 @@ BEV는 사람의 육안 검증용이며 후속 객체 탐지 입력으로 사용
 
 - 기존 H JSON
 - 현재 캘리브레이션 JSON
-- 현재 촬영 세션과 카메라 자세
 - 마스킹 완료와 삼각대 고정 확인
 - 적용할 원본 이미지 좌표 `[[x, y], ...]`
 
@@ -225,8 +226,10 @@ BEV는 사람의 육안 검증용이며 후속 객체 탐지 입력으로 사용
 - 카메라 기기
 - 렌즈
 - 촬영 모드
-- 촬영 세션
-- 카메라 높이와 Pitch/Roll/Yaw 허용 오차
+- H에 자동 기록된 촬영 세션
+
+높이와 Pitch/Roll/Yaw가 기록된 기존 H를 불러온 경우에는 해당 값도 호환성
+검사에 사용한다. 새 일회성 H에서는 자세 수치를 사용하지 않는다.
 
 하나라도 맞지 않으면 `REJECT`하고 H를 적용하지 않는다. 통과하면 다음 결과를 표로 표시한다.
 
@@ -292,7 +295,7 @@ H 생성은 다음 단계를 기록한다.
 
 기존 H 적용은 다음 단계를 기록한다.
 
-- `compatibility_validation`: 자세·세션·캘리브레이션 호환성 확인
+- `compatibility_validation`: 자동 세션·촬영 고정·캘리브레이션 호환성 확인
 - `point_input_validation`: 입력 픽셀 좌표 형식과 범위 확인
 - `point_undistortion`: 필요한 점만 왜곡 보정
 - `valid_region_check`: 기준점 유효 영역 포함 여부 확인

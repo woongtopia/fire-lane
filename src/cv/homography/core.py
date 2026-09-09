@@ -54,7 +54,7 @@ def _capture_for_run(
     if capture is None:
         if test_only:
             return CaptureMetadata.test_fixture()
-        raise HomographyError("실제 H 생성에는 촬영 세션과 카메라 자세 정보가 필요합니다.")
+        raise HomographyError("실제 H 생성에는 촬영 세션 정보가 필요합니다.")
     if not test_only and not capture.input_masked:
         raise HomographyError("마스킹 완료가 확인되지 않은 실제 이미지는 처리할 수 없습니다.")
     if not test_only and not capture.tripod_locked:

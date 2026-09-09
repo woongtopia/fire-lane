@@ -117,3 +117,34 @@ def test_point_outside_reference_hull_is_rejected() -> None:
     artifact, scene, capture = _artifact_and_scene()
     with pytest.raises(HomographyError, match="유효 영역 밖"):
         apply_homography([[0.0, 0.0]], artifact, scene.calibration, capture)
+
+
+def test_one_time_aruco_session_needs_no_pose_numbers() -> None:
+    scene = make_synthetic_scene()
+    capture = CaptureMetadata.one_time_session(
+        "field-one-time-001",
+        input_masked=True,
+        tripod_locked=True,
+    )
+    run = estimate_homography(
+        scene.image_bytes,
+        scene.layout,
+        scene.calibration,
+        capture=capture,
+        test_only=True,
+    )
+    artifact = load_homography(run.payload)
+
+    assert artifact.capture.camera_height_m is None
+    assert artifact.capture.pitch_deg is None
+    assert artifact.capture.roll_deg is None
+    assert artifact.capture.yaw_deg is None
+    assert artifact.capture.pose_source == "not_applicable"
+
+    compatibility = validate_homography_compatibility(
+        artifact,
+        scene.calibration,
+        capture,
+    )
+    assert compatibility.reusable is True
+    assert all(value is None for value in compatibility.pose_validation.differences.values())

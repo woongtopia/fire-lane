@@ -54,7 +54,7 @@ class CalibrationData:
 
 
 _SESSION_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
-_POSE_SOURCES = {"measured", "sensor", "manual", "unknown", "test"}
+_POSE_SOURCES = {"measured", "sensor", "manual", "unknown", "test", "not_applicable"}
 
 
 @dataclass(frozen=True)
@@ -62,10 +62,10 @@ class CaptureMetadata:
     """H가 유효한 촬영 세션과 삼각대 자세를 기록한다."""
 
     session_id: str
-    camera_height_m: float
-    pitch_deg: float
-    roll_deg: float
-    yaw_deg: float
+    camera_height_m: float | None
+    pitch_deg: float | None
+    roll_deg: float | None
+    yaw_deg: float | None
     pose_source: str
     input_masked: bool
     tripod_locked: bool
@@ -76,11 +76,11 @@ class CaptureMetadata:
             raise HomographyError("촬영 자세 정보는 객체여야 합니다.")
         try:
             session_id = str(payload["session_id"]).strip()
-            camera_height_m = float(payload["camera_height_m"])
-            pitch_deg = float(payload["pitch_deg"])
-            roll_deg = float(payload["roll_deg"])
-            yaw_deg = float(payload["yaw_deg"])
-            pose_source = str(payload["pose_source"]).strip().lower()
+            camera_height_m = cls._optional_float(payload.get("camera_height_m"))
+            pitch_deg = cls._optional_float(payload.get("pitch_deg"))
+            roll_deg = cls._optional_float(payload.get("roll_deg"))
+            yaw_deg = cls._optional_float(payload.get("yaw_deg"))
+            pose_source = str(payload.get("pose_source", "not_applicable")).strip().lower()
             input_masked = payload["input_masked"]
             tripod_locked = payload["tripod_locked"]
         except (KeyError, TypeError, ValueError) as exc:
@@ -90,18 +90,24 @@ class CaptureMetadata:
             raise HomographyError(
                 "session_id는 영문·숫자로 시작하고 영문·숫자·점·밑줄·하이픈만 사용해야 합니다."
             )
-        values = (camera_height_m, pitch_deg, roll_deg, yaw_deg)
+        values = tuple(
+            value
+            for value in (camera_height_m, pitch_deg, roll_deg, yaw_deg)
+            if value is not None
+        )
         if not all(math.isfinite(value) for value in values):
             raise HomographyError("카메라 높이와 각도는 유한한 값이어야 합니다.")
-        if camera_height_m <= 0:
+        if camera_height_m is not None and camera_height_m <= 0:
             raise HomographyError("카메라 렌즈 중심 높이는 0m보다 커야 합니다.")
-        if not -90.0 <= pitch_deg <= 90.0:
+        if pitch_deg is not None and not -90.0 <= pitch_deg <= 90.0:
             raise HomographyError("pitch_deg는 -90도 이상 90도 이하여야 합니다.")
-        if not -180.0 <= roll_deg <= 180.0 or not -180.0 <= yaw_deg <= 180.0:
+        if (roll_deg is not None and not -180.0 <= roll_deg <= 180.0) or (
+            yaw_deg is not None and not -180.0 <= yaw_deg <= 180.0
+        ):
             raise HomographyError("roll_deg와 yaw_deg는 -180도 이상 180도 이하여야 합니다.")
         if pose_source not in _POSE_SOURCES:
             raise HomographyError(
-                "pose_source는 measured, sensor, manual, unknown, test 중 하나여야 합니다."
+                "pose_source 값이 지원 목록에 없습니다."
             )
         if type(input_masked) is not bool or type(tripod_locked) is not bool:
             raise HomographyError("input_masked와 tripod_locked는 true 또는 false여야 합니다.")
@@ -114,6 +120,34 @@ class CaptureMetadata:
             pose_source=pose_source,
             input_masked=input_masked,
             tripod_locked=tripod_locked,
+        )
+
+    @staticmethod
+    def _optional_float(value: Any) -> float | None:
+        if value is None:
+            return None
+        return float(value)
+
+    @classmethod
+    def one_time_session(
+        cls,
+        session_id: str,
+        *,
+        input_masked: bool,
+        tripod_locked: bool,
+    ) -> CaptureMetadata:
+        """자세 수치를 사용하지 않는 일회성 ArUco 촬영 정보를 만든다."""
+        return cls.from_dict(
+            {
+                "session_id": session_id,
+                "camera_height_m": None,
+                "pitch_deg": None,
+                "roll_deg": None,
+                "yaw_deg": None,
+                "pose_source": "not_applicable",
+                "input_masked": input_masked,
+                "tripod_locked": tripod_locked,
+            }
         )
 
     @classmethod
@@ -167,7 +201,7 @@ class PoseTolerances:
 class PoseValidation:
     status: str
     reusable: bool
-    differences: dict[str, float]
+    differences: dict[str, float | None]
     reasons: tuple[str, ...]
     timing: dict[str, Any] = field(default_factory=dict)
 
@@ -269,7 +303,7 @@ class HomographyArtifact:
             raise HomographyError("H JSON 필수 필드가 없거나 형식이 올바르지 않습니다.") from exc
 
         if schema_version < 2:
-            raise HomographyError("자세·유효영역이 없는 구형 H JSON은 안전하게 적용할 수 없습니다.")
+            raise HomographyError("촬영 세션·유효영역이 없는 구형 H JSON은 안전하게 적용할 수 없습니다.")
         if not h_id or not calib_id:
             raise HomographyError("H JSON에는 h_id와 calib_id가 필요합니다.")
         if image_size[0] <= 0 or image_size[1] <= 0:
