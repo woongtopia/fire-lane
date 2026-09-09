@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from io import BytesIO
 
 import streamlit as st
 from PIL import Image, ImageOps, UnidentifiedImageError
+from streamlit_image_coordinates import streamlit_image_coordinates
 
 from cv.privacy import (
     PrivacyRegion,
@@ -15,6 +17,7 @@ from cv.privacy import (
     mask_image_bytes,
     upload_masked_artifact,
 )
+from cv.privacy.correction import region_from_drag
 from cv.privacy.detector import PRIVACY_MODELS, PanoramaxDetector, registered_model_path
 
 
@@ -22,6 +25,7 @@ def _clear_result() -> None:
     st.session_state.pop("privacy_masked_artifact", None)
     st.session_state.pop("privacy_result_settings", None)
     st.session_state.pop("privacy_failed_timing", None)
+    st.session_state.pop("privacy_manual_regions", None)
 
 
 def _show_timing(timing: dict | None, label: str) -> None:
@@ -224,6 +228,63 @@ if artifact is not None:
             "timing": artifact.timing,
         })
     st.image(artifact.image_bytes, caption="마스킹 완료 이미지", use_container_width=True)
+    st.subheader("누락 영역 직접 추가")
+    st.caption(
+        "아래 마스킹 완료 이미지에서 누락된 얼굴이나 번호판을 드래그하세요. "
+        "추가 영역은 원본이 아닌 현재 마스킹 결과에 다시 블러됩니다."
+    )
+    correction_kind = st.radio(
+        "추가할 영역 종류",
+        ["license_plate", "face"],
+        format_func=lambda value: "번호판" if value == "license_plate" else "얼굴",
+        horizontal=True,
+        key="privacy_correction_kind",
+    )
+    correction_image = Image.open(BytesIO(artifact.image_bytes))
+    correction_image.load()
+    selection = streamlit_image_coordinates(
+        correction_image,
+        width="stretch",
+        click_and_drag=True,
+        cursor="crosshair",
+        image_format="JPEG" if artifact.media_type == "image/jpeg" else "PNG",
+        key=f"privacy_correction_{artifact.masked_sha256}",
+    )
+    selected_region = region_from_drag(
+        selection,
+        (artifact.width_px, artifact.height_px),
+        correction_kind,
+    )
+    if selected_region is not None:
+        st.write(f"선택 좌표: {[round(value, 1) for value in selected_region.bbox_px]}")
+        if st.button("선택 영역 추가", type="secondary"):
+            st.session_state.setdefault("privacy_manual_regions", []).append(selected_region)
+    manual_regions = st.session_state.get("privacy_manual_regions", [])
+    if manual_regions:
+        st.dataframe(
+            [
+                {"종류": region.kind, "bbox_px": [round(value, 1) for value in region.bbox_px]}
+                for region in manual_regions
+            ],
+            hide_index=True,
+        )
+        if st.button("추가 영역까지 블러 적용", type="primary"):
+            corrected = mask_image_bytes(artifact.image_bytes, manual_regions)
+            if corrected.can_persist:
+                st.session_state["privacy_masked_artifact"] = replace(
+                    corrected,
+                    face_count=artifact.face_count
+                    + sum(region.kind == "face" for region in manual_regions),
+                    plate_count=artifact.plate_count
+                    + sum(region.kind == "license_plate" for region in manual_regions),
+                )
+                st.session_state["privacy_manual_regions"] = []
+                st.session_state["privacy_result_settings"]["manual_corrections"] = len(
+                    manual_regions
+                )
+                st.rerun()
+            else:
+                st.error(f"추가 블러 실패: {corrected.failure_code}")
     extension = "jpg" if artifact.media_type == "image/jpeg" else "png"
     st.download_button(
         "마스킹 이미지 내려받기",
