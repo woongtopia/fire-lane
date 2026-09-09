@@ -166,7 +166,9 @@ def _logic_fingerprint() -> tuple[str, dict[str, str]]:
 
     watch = ["src/firelane/segments.py", "src/firelane/seg/width.py",
              "src/firelane/seg/geom.py", "src/firelane/seg/params.py",
-             "src/firelane/seg/graph.py", "src/firelane/seg/report.py"]
+             "src/firelane/seg/graph.py", "src/firelane/seg/report.py",
+             "src/firelane/seg/scope.py",
+             "src/firelane/seg/centerline_correction.py"]
 
     def _logic(src: str) -> str:
         try:

@@ -106,7 +106,7 @@ def main() -> int:
         bad, b = check(p)
         if not bad:
             continue
-        gen = str(p).startswith(GENERATED)
+        gen = p.as_posix().startswith(GENERATED)
         hits.append((p, bad, gen))
         if do_fix and not gen and "비UTF-8" not in bad and fix(p, b):
             fixed += 1

@@ -49,6 +49,7 @@ PASS_STATUS = ("OK", "SKIP")
 #     이것이 낡아도 통과한다 — 그 구멍을 막으려고 파일 층이 있다.
 REQUIRED_FILES = (
     "ngii1k_5186.gpkg",
+    "ngii1k_center_5186.gpkg",
     "ngii1k_xsec_5186.gpkg",
     "road_link_5186.gpkg",
     "road_rw_5186.gpkg",

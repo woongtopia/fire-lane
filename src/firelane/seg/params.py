@@ -35,9 +35,11 @@ EMD_CD        = "12210108"   # 동명동
 # ★ 2026-09-04. `publish_web.py:43` 에 있던 것을 올렸다. 스코프 계산이
 #   segments 로 옮겨오면서 두 모듈이 함께 쓴다. publish_web 에 두면
 #   segments 가 그것을 import 해야 해서 계층이 거꾸로 선다.
-STATION_RADIUS = 300         # 안전센터 주변 반경(m). 출발점 일대 도로 맥락
+STATION_RADIUS = 300         # 안전센터 주변 판정·표출 반경(m)
 GRAPH_BUFFER  = 1500.0       # 안전센터(대인 1.0km / 지산 1.2km)까지 포함
 KEEP_BUFFER   = 50.0         # 산출물에 남길 범위
+CORRIDOR_BUFFER = 70.0       # 접근회랑 주변 판정·표출 범위
+DISPLAY_BUFFER = 60.0        # 동 경계 주변 지도 여백. 판정 범위를 덮는다
 SNAP_TOL      = 0.5          # 끝점 투영 반경. T자 접합 해소
 SNAP_MAX      = 6.0          # 측정지점을 노면 안으로 끌어오는 최대 거리
 NODE_TOL      = 0.5          # 노드 동일시 반경. SNAP_TOL 과 같은 값을 쓴다.

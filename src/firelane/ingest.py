@@ -8,7 +8,7 @@ OUT   data/processed/<key>_5186.gpkg + <key>.geojson  (20종)
       data/processed/_manifest.json
       ★ 하류가 이름으로 읽는 것 — boundary_emd.geojson · fire_station.geojson ·
         hydrant_point.geojson · cctv.geojson · poi_store.geojson ·
-        road_intrvl.geojson. `pipeline.Step` 이 그 여섯을 명시한다
+        road_intrvl.geojson · building.geojson. `pipeline.Step` 이 이들을 명시한다
       data/processed/_manifest.json                    실행 기록 · 계보 정본
 PARAM sources.yaml 의 datasets.<key>.contract 블록
 
@@ -51,8 +51,8 @@ OUT = PROCESSED
 
 
 CRS_M, CRS_W = "EPSG:5186", "EPSG:4326"
-# 동명동 + 여유. 행정구역경계(전자지도 승인 대기) 확보 시 정식 폴리곤으로 교체할 것.
-BBOX_4326 = (126.907, 35.140, 126.940, 35.162)
+# 추출 범위는 대장 한 곳에서 관리한다. 판정 범위와 폭 측정 주변 자료를 모두 담는다.
+BBOX_4326 = tuple(ledger.load()["bbox_4326"])
 
 
 def sha256(p: Path, chunk: int = 1 << 20) -> str:
