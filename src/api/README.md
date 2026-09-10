@@ -31,11 +31,28 @@ src/api/
     log.py      ★ 로깅·감사 정본
     raw_upload.py · process.py · upload.py · lock_admin.py · report_sign.py
                 진입점(CLI). 인자 파싱만 하고 판단은 위 모듈이 한다
+  mvp_demo.py   로컬 MVP 진입점(CLI). 장애물 하나 → 우회 경로
+  decision/
+    policy.py   차량 제원과 정책 계수. **계수 하나에 출처 하나**
+    judge.py    ★ ⑥ 차량별 통행 판정의 정본. 근거 8종을 함께 낸다
+  route/
+    graph.py    web/data 산출물 → 통행 그래프. 비용은 GIS 가 발행한 값이다
+    detour.py   Dijkstra · 장애물 주입 · 우회
+  demo/
+    history.py  측정 기록 보존 · 정책 재판정 · 계산 없는 이력 조회
+    render.py   GeoJSON 과 자립 HTML 조립
+    index.html  주입식 서식
+src/contracts/
+  decision.py   공통 Measurement · Decision · 측정 기록 검증
+  route_graph.py 발행 그래프 입력 · manifest/차량 사본 대조
 infra/
   raw_bucket_lifecycle.json   RAW 1일 만료 · multipart 정리 최후 안전망
   iam-policies.json           ★ 역할별 최소 권한의 정본. 코드와 대조된다
 tests/
   test_obs_s3.py              moto 가짜 S3 위 전체 흐름 + 유지보수 강제자
+  test_decision_judge.py      판정 규칙. 막는 쪽과 통과 쪽의 비대칭
+  test_route_detour.py        장애물이 생기면 다른 길로 가는가
+  test_mvp_demo.py            진입점 회귀. 없는 구간·NaN 폭·시간대 없는 시각
 ```
 
 ★ **모듈 하나에 책임 하나다.** 종전에는 `common.py` 564줄이 위의 일곱을
@@ -135,6 +152,60 @@ uv run --env-file .env uvicorn --app-dir src api.obsapi:app --reload
 ★ **단계를 건너뛰지 마라.** `finalize` 는 RAW manifest 가 있어야 돌고,
 RAW 삭제가 끝나야 READY 를 쓴다. 순서가 자료구조로 잡혀 있다.
 
+### 로컬 MVP — 장애물 우회
+
+**S3·AWS·CV를 호출하지 않는 수동 연결 시연이다.** 저장소의 `web/data/`
+산출물과 `sources.yaml`을 읽고 폭은 인자로 받는다. 사진·프레임은 받지
+않는다. 자유입력 품질 사유는 제한된 코드로 바꿔 원문을 보존하지 않는다.
+실측 성과나 적재 전 마스킹 전환의 완료 증거로 사용하지 않는다.
+
+```bash
+# 폭 1.8m -> blocked -> 우회 경로가 나온다
+uv run python -m api.mvp_demo --seg-uid DM-192402-284287-JFYG \
+  --width 1.8 --hard-width 3.2 --at-offset 12.0
+
+# 폭 3.5m -> needs_cv(통과 보류) -> 경로는 그대로다
+uv run python -m api.mvp_demo --seg-uid DM-192402-284287-JFYG --width 3.5
+
+# 저장한 측정을 그대로 두고 정책만 바꿔 새 결과를 만든다
+uv run python -m api.mvp_demo --replay "<이전 폴더>/decision.json" \
+  --policy dynamic-v1 --out "<새 빈 폴더>"
+
+# 계산과 대장 로드 없이 저장된 결과를 시간순으로 조회한다
+uv run python -m api.mvp_demo --history "<실행 폴더들의 상위 폴더>"
+```
+
+마지막 줄이 찍는 `demo.html` 을 브라우저로 열면 원경로·우회경로·판정 근거가
+보인다. 파일 하나에 데이터가 들어 있어 서버도 인터넷도 필요 없다.
+
+기본 출력은 **실행마다 다른 OS 임시 폴더**다. 지정한 `--out`이 비어 있지
+않으면 거절해 이전 결과를 보존한다. 저장소의 `.work/` 는 파이프라인 압축 해제
+자리이고 `tools/tidy.py --yes` 가 정리 대상으로 들기 때문에 보관용으로
+부적합하다. 남기려면 `--out` 을 준다.
+
+생략한 `--hard-width`와 `--at-offset`은 null과 미확인 사유로 남긴다.
+`--observed-at` 생략 시 입력을 받은 시각을 쓰고 `time_source=demo_clock`으로
+표시한다. `--expires-at`을 제공하면 만료 시 unknown이며 재판정에서도
+유효기한을 연장하지 않는다. 생략 시 임의 TTL을 만들지 않는다. 운영 관측의
+유효기한 산출·게시 게이트 통합은 PLAN #87·#90에 남아 있다.
+
+`decision.json`의 meta에 측정 기록·지문 기반 analysis_run_id·적용 정책과
+차량·result_id/snapshot_id/route_id·부모 결과를 보존한다. 재판정은 원래
+측정 기록을 재사용하고 결과 식별자를 새로 만든다. 로컬 파일 연결이며 CV
+분석 실행 이력이나 운영 DB 스키마의 완성으로 보지 않는다. 기본 두 정책은
+실측 k·편향·보류 범위가 없어 통과를 확정하지 않는다. 검증된 계수의 교체에
+따른 판정 변화는 합성 단위 검사로 확인하며 실제 정확도와 구분한다.
+
+그래프는 발행 파일 4개의 manifest 해시와 현재 차량 대장·발행 제원을
+대조한다. 과거 비용 계산 당시의 정책 지문은 없어 `route_policy_ver=null`과
+한계를 남긴다. 이 검사만으로 과거 비용의 생성 정책이 입증되지는 않는다.
+접합 반경의 호환 사본과 생산자 단일화 잔여 범위는 MASTER §20-6을 따른다.
+
+★ 출발지 기본값이 대인119안전센터인 이유는 **지산이 통행 불가 415구간을
+빼면 3노드짜리 섬에 갇히기 때문이다.** 대인은 최대 성분(587노드)에 그대로
+붙는다. 섬이면 CLI 가 최대 성분으로 옮기되 옮긴 거리를 경고로 남긴다
+(지산 125m). `--from 지산` 으로 확인할 수 있다.
+
 ## 5. 로그
 
 ```bash
@@ -218,7 +289,7 @@ uv run --env-file .env fire-lane-obs-lock \
 
 | 항목 | 상태 |
 |---|---|
-| `MASTER §12-8a` 재작성 · `DECISIONS` 기록 | ★ 코드보다 먼저다. 미착수 |
+| 적재 전 마스킹 · 같은 실행 원본 파기 전환 | 방침은 MASTER §12-8a·DECISIONS §115에 확정. 코드 전환·검증은 PLAN #84~85 |
 | API 인증 (JWT / IAM Authorizer) | 없음. 현장 데이터 전에 필수 |
 | `contracts/vision.py` 의 `OBS_ID_RE` | `OBS-001` 형식이라 실물과 어긋난다 |
 | `GET /obs/{obs_id}` 라우트 | MASTER §19-2 가 같은 URL 을 쓴다. 하나를 옮겨야 한다 |

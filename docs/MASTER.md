@@ -574,6 +574,9 @@ GitHub Pages       gis · main 푸시 시 자동 배포
 | 파일 | 보는 것 |
 |---|---|
 | `tests/test_contract.py` | GIS ↔ UI 경계 (좌표계 · 필드 · verdict 어휘 · DOM id) |
+| `tests/test_contract_vision.py` · `test_decision_judge.py` | CV의 판정·임계값 금지 · 측정 입력 · 출처·만료·정책 교체 |
+| `tests/test_route_graph_contract.py` · `test_route_detour.py` | 발행 묶음 대조 · 그래프 입력 · 접합·비용·섬·우회 |
+| `tests/test_mvp_demo.py` · `test_demo_render.py` · `test_obs_log.py` | 로컬 기록·재판정·이력 · 판정 색·결측 · 출력 실패 격리 |
 | `tests/test_guards.py` | 계보 2층 · 낡은 산출물 격리 · 공간 커버리지 · 저장소 위생 |
 | `tests/test_seg_*.py` | verdict · RoadNameIndex · WidthEngine 단위 |
 | `tests/test_static.py` | 정의되지 않은 이름 (실패 경로의 NameError) |
@@ -2872,6 +2875,16 @@ import 하고 서로의 코드는 import 하지 않는다. 어긋남은
 
 사진 촬영 세션별 교정은 유지하며 영상 추적·점유 지속성 분석은 P1이다. `analysis_run_id` → 측정/판정 → snapshot_id → route_id의 계보는 제품 계약이다. 현재 VisionResult에 없는 필드의 구현·마이그레이션은 PLAN #87·#90에 남긴다. 자세한 속성은 §15-4의 DB 분석서에서 관리한다.
 
+### 19-1c. 로컬 측정·판정·재실행의 구현 범위
+
+`src/contracts/decision.py`의 Measurement·Decision을 판정·경로·CLI가 공유한다. seg_uid·시간대·HARD≥SOFT·유한한 숫자·품질·출처를 검사하며 무효 측정은 unknown으로 다룬다. VisionResult의 추가 필드에서도 차량 판정·임계값을 금지한다. 생략된 HARD 폭과 병목 위치는 임의로 채우지 않고 근거에 미확인 사유를 남긴다. 차량 대장은 실행당 한 번 읽어 판정과 발행 제원 대조에 사용한다.
+
+기본 정책의 k·편향·보류 범위는 미확정이다. 측정 오차나 계수를 대신 산출하지 않으며 통과를 확정하지 않는다. 소요폭 미달의 blocked는 명시된 실험 정책 결과다. 계수·차량값·출처의 유효성, 만료 경계와 검증용 정책 교체에 따른 판정 변화는 단위 검사로 확인한다. 합성 계수의 테스트 결과는 현장 정확도 증거가 아니다.
+
+`api.mvp_demo`는 사진·프레임을 받지 않는 수동 시연이다. `decision.json`에 원래 측정·관측/만료 시각·정책·차량을 보존하고 `--replay`로 새 결과를 만든다. 로컬 analysis_run_id는 측정 기록의 지문이며 CV 분석 실행 식별자로 확정한 형식이 아니다. result_id·snapshot_id·route_id와 부모 결과를 연결하고 기존 출력 폴더를 보호한다. `--history`는 계산 없이 저장 결과를 시간순으로 읽는다.
+
+관측 시각 생략 시 시연 입력을 받은 시각이라는 출처를 표시한다. 유효기한은 제공된 값만 검사하고 재판정 시 연장하지 않는다. 운영 입력의 TTL 산출, CV 실패 응답·관측 범위, DB 영속화·마이그레이션·다중 관측 순서 처리는 PLAN #87·#90에 남는다. 매체 정책 전환은 PLAN #84~85의 별도 과제다. 실행 안내는 `src/api/README.md`가 든다.
+
 ### 19-2. GIS 가 주는 것
 
 ```
@@ -2948,7 +2961,7 @@ BEV 는 디버그 플래그 뒤에 둔다.
 
 ## 20. 경로
 
-거리 기반 회랑과 **차량비용 Dijkstra 배치가 있다.** 남은 것은 방향·회전제한 반영, 출발 1~도착 1 탐색, 후보 경로 화면 연결과 검증이다. 경로 주책임은 이가연이다.
+거리 기반 회랑과 **차량비용 Dijkstra 배치가 있다.** 발행 비용을 소비하는 로컬 단일 장애물 우회 시연도 있다(§20-6). 남은 것은 방향·회전제한 반영, 제품의 임의 출발·도착과 후보 경로 화면 연결·검증이다. 경로 주책임은 이가연이다.
 
 ### 20-1. 지금 무엇으로 푸는가
 
@@ -3017,9 +3030,8 @@ A*를 추가하면 동일한 비용 정책의 Dijkstra 최적 비용과 비교�
     web/data/route_vehicle.json 차량 비용 경로. 1,101구간
 
 ★ **`route_vehicle.json` 은 나간다.** `publish_web.py:379` 가
-`data/processed/route_vehicle.csv` 를 읽어 발행한다. **읽는 쪽이 없다** —
-`web/js/` 에 참조 0건이라 83KB 가 소비자 없이 커밋돼 있다. 남은 작업은
-화면 결선이고 PLAN 이 그 항목을 든다.
+`data/processed/route_vehicle.csv` 를 읽어 발행한다. `web/js/`에는 소비 코드가
+없지만 로컬 API 시연은 이 파일을 읽는다(§20-6). 제품 화면 결선은 PLAN에 남아 있다.
 
     스키마(실물)  { "<seg_uid>": { "use": 1, "cost": 90.9,
                                   "passable": 1, "reachable": 1 } }
@@ -3030,3 +3042,11 @@ A*를 추가하면 동일한 비용 정책의 Dijkstra 최적 비용과 비교�
 
 ★ GPS 1인칭 시점은 **전적으로 앱 몫**이다. 현재 위치는 브라우저가 주고
 경로는 위 파일에 있다. 파이프라인과 무관하다.
+
+### 20-6. 발행 비용을 소비하는 로컬 우회 시연
+
+`src/api/route/`는 발행 비용과 통행 여부로 무방향 Dijkstra 그래프를 만들고, 공통 Decision이 blocked인 구간을 제외해 다시 탐색한다. 비용과 길이를 구분하며 EPSG:5186에서 끝점 접합·스냅 거리를 계산한다. 누락 길이나 비용을 0으로 대체하지 않는다. 안전센터의 최근접 노드가 섬이면 최대 성분으로 이동한 사실과 거리를 경고와 결과에 남긴다. 실제 출동 경로나 현장 통행 검증으로 해석하지 않는다.
+
+`contracts/route_graph.py`가 segments·route_vehicle·vehicle_spec·stations의 기존 manifest 해시와 현재 차량 대장·발행 제원의 일치를 검사한다. 기존 발행물에는 비용 계산 당시 차량·정책 지문이 없어 `route_policy_ver=null`과 한계 설명을 보존한다. 발행 묶음의 무결성과 과거 생성 정책의 증명은 구별한다.
+
+끝점 반경은 GIS `seg/params.py::NODE_TOL`의 호환 사본을 공유 계약 한 곳에 둔다. 검사로 GIS 정본과의 동일성을 강제하지만 생산자까지 단일화한 상태는 아니다. GIS 지문과 원천 재처리를 건드리지 않는 이번 수정의 경계다. 생산자가 노드 식별자·접합 기준·차량/정책/코드 버전을 발행하도록 바꾸는 작업과 방향·회전제한 검증은 PLAN #88~89에 남는다. 회귀 검사는 §5-2, 결정 이유는 DECISIONS §120을 따른다.

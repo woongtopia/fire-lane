@@ -36,18 +36,25 @@ def sh(*args: str) -> list[str] | None:
       막는 것이 일인 도구가 못 보는 상태를 통과로 보고하면 안 된다 —
       이 저장소가 반복해 겪은 "검사가 죽었는데 초록불" 그 자체다.
     """
-    r = subprocess.run(args, capture_output=True, text=True, cwd=ROOT)
-    if r.returncode:
+    try:
+        # Git은 Windows에서도 UTF-8을 낸다. 실패한 읽기는 빈 목록이 아니다.
+        r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8",
+                           errors="strict", cwd=ROOT)
+    except (OSError, UnicodeError):
         return None
-    return [x for x in r.stdout.splitlines() if x]
+    # Windows의 파이프 리더 스레드가 실패하면 stdout이 None인 채 반환될 수 있다.
+    if r.returncode or not isinstance(r.stdout, str) or not isinstance(r.stderr, str):
+        return None
+    return [x for x in (r.stdout.split("\0") if "\0" in r.stdout
+                       else r.stdout.splitlines()) if x]
 
 
 def staged() -> list[str] | None:
-    return sh("git", "diff", "--cached", "--name-only", "--diff-filter=ACM")
+    return sh("git", "diff", "--cached", "--name-only", "--diff-filter=ACM", "-z")
 
 
 def tracked() -> list[str] | None:
-    return sh("git", "ls-files")
+    return sh("git", "ls-files", "-z")
 
 
 # ── 규칙 ──────────────────────────────────────────────────────

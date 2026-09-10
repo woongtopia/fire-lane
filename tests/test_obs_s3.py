@@ -869,7 +869,10 @@ def test_library_modules_do_not_print(s3_world):
     경고(운영자가 즉시 봐야 한다)만 예외다.
     """
     root = Path(__file__).resolve().parent.parent / "src" / "api"
-    allowed = {"raw_upload.py", "lock_admin.py", "report_sign.py", "locks.py"}
+    # ★ CLI 진입점만 예외다. `mvp_demo.py` 는 로컬 MVP 진입점이고
+    #   판정·경로 결과 표를 사람이 읽으라고 stdout 에 찍는다.
+    allowed = {"raw_upload.py", "lock_admin.py", "report_sign.py", "locks.py",
+               "mvp_demo.py"}
     hits = []
     for path in sorted(root.rglob("*.py")):
         if path.name in allowed:
@@ -956,7 +959,7 @@ def test_log_messages_survive_cp949_console():
     RAW 파기 실패를 **보고하려다** 프로세스가 죽었다. 로그는 마지막까지
     살아남아야 하는 코드다.
 
-    한글·`★`·`·`·`…` 은 cp949 에 있다. 없는 것은 `—` `→` 같은 기호다.
+    한글·`★`·`·`·`…`·`→`는 cp949 에 있다. `—`와 이모지는 없다.
     """
     import re as _re
 

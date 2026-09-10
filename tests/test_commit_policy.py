@@ -6,6 +6,7 @@ tests/test_commit_policy.py — 커밋 정책이 실제로 작동하는가.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -52,7 +53,9 @@ def test_훅이_저장소에_있다():
     """`.git/hooks` 는 클론에 안 따라온다. `.githooks/` 여야 한다."""
     h = ROOT / ".githooks" / "pre-commit"
     assert h.exists(), ".githooks/pre-commit 이 없다"
-    assert h.stat().st_mode & 0o111, "실행 권한이 없다"
+    # Windows stat은 Git 실행 비트를 표현하지 못한다. 저장소의 실제 모드를 본다.
+    mode = cp.sh("git", "ls-files", "--stage", "--", ".githooks/pre-commit")
+    assert mode and mode[0].split()[0] == "100755", "Git에 훅 실행 권한이 없다"
 
 
 def test_CI_가_정책을_돌린다():
@@ -69,6 +72,41 @@ def test_추적_중인_파일이_정책을_지킨다():
     #   않고 명시적으로 건너뛴다.
     if not (ROOT / ".git").exists():
         pytest.skip("git 저장소가 아니다 — 추적 목록을 볼 수 없다")
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "commit_policy.py"),
-                        "--tracked"], capture_output=True, text=True, cwd=ROOT)
-    assert r.returncode == 0, f"추적 파일이 정책을 위반한다\n{r.stdout}"
+                        "--tracked"], capture_output=True, text=True, encoding="utf-8",
+                       env=env, cwd=ROOT)
+    assert r.returncode == 0, f"추적 파일이 정책을 위반한다\n{r.stdout}\n{r.stderr}"
+
+
+def test_git_utf8_경로와_줄바꿈을_보존한다(monkeypatch):
+    def run(*args, **kwargs):
+        assert kwargs["encoding"] == "utf-8"
+        return subprocess.CompletedProcess(args, 0, "문서/결과.md\0줄\n바꿈.txt\0", "")
+
+    monkeypatch.setattr(cp.subprocess, "run", run)
+    assert cp.tracked() == ["문서/결과.md", "줄\n바꿈.txt"]
+
+
+@pytest.mark.parametrize("error", [
+    FileNotFoundError("git"),
+    UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid byte"),
+])
+def test_git_실행과_디코딩_실패는_통과하지_않는다(monkeypatch, error):
+    def fail(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(cp.subprocess, "run", fail)
+    assert cp.main() == 1
+
+
+def test_git_비정상_종료는_빈_목록이_아니다(monkeypatch):
+    monkeypatch.setattr(cp.subprocess, "run", lambda *args, **kwargs:
+                        subprocess.CompletedProcess(args, 128, "", "not a repository"))
+    assert cp.tracked() is None
+
+
+def test_windows_파이프_리더_실패도_통과하지_않는다(monkeypatch):
+    monkeypatch.setattr(cp.subprocess, "run", lambda *args, **kwargs:
+                        subprocess.CompletedProcess(args, 0, None, ""))
+    assert cp.main() == 1

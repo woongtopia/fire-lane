@@ -23,7 +23,10 @@ vision.py — 영상판정 인터페이스. MASTER §19 의 실행 가능한 사
 계층 전체가 무력해진다.** 좁게 잡아서 강도를 유지한다.
 
     하드 4개    seg_uid 형식 · 시간대 필수 · hard >= soft · 판정/임계값 금지
-    합의 대기    마스킹 정책 · confidence 산출 · n_frames · 추가 필드
+    합의 대기    confidence 산출 · n_frames · 추가 필드
+
+적재 전 마스킹·원본 파기 정책은 MASTER §12-8a에서 확정돼 있다.
+현재 모델의 masked 신고값이 그 검증·게시 게이트를 강제하는 것은 아니다.
 
 `extra="allow"` 다. CV 가 필드를 붙여가며 실험할 수 있어야 한다.
 확정되면 `params_ver` 를 올리고 여기에 등재한다.
@@ -35,6 +38,7 @@ PARAM PARAMS_VER · SEG_UID_RE · 값 범위 상수
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -54,6 +58,29 @@ OBS_ID_RE = re.compile(r"^OBS-\d{3,}$")
 WIDTH_MAX_M = 60.0          # 교차로 누출 상한. 이보다 크면 계산 오류다
 H_RMS_PX_MAX = 20.0         # 이보다 크면 호모그래피를 신뢰할 수 없다
 
+# 실험 extra는 허용하지만 차량 판정·정책을 CV가 반환하는 것은 금지한다.
+# 명시 필드뿐 아니라 실제 payload의 extra에도 같은 금지를 적용한다.
+DECISION_FIELDS = frozenset({
+    "verdict", "passable", "is_passable", "truck", "park", "threshold",
+    "threshold_m", "pass_line_m", "required_width_m", "vehicle_width_m",
+    "vehicle_kind", "vehicle", "decision", "passability", "truck_width_m",
+    "vehicle_threshold_m", "pass_threshold_m", "thresholds", "policy", "policy_ver",
+    "policy_version", "hold_band", "hold_band_m", "k",
+})
+
+
+def parse_aware_timestamp(value: str, *, field_name: str) -> datetime:
+    """시간대 필수 계약. 오류 메시지에는 입력 원문을 복제하지 않는다."""
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"{field_name}이 비었거나 ISO 8601 문자열이 아니다")
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(f"{field_name}이 ISO 8601이 아니다") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError(f"{field_name}에 시간대가 없다")
+    return parsed
+
 
 class ObsSpec(BaseModel):
     """GIS → 비전. `GET /obs/{obs_id}` 응답(§19-2).
@@ -72,7 +99,7 @@ class ObsSpec(BaseModel):
     @field_validator("seg_uid")
     @classmethod
     def _seg_uid_form(cls, v: str) -> str:
-        if not SEG_UID_RE.match(v):
+        if not SEG_UID_RE.fullmatch(v):
             raise ValueError(
                 f"seg_uid 형식이 아니다: {v!r}\n"
                 "  DM-192942-283921-YM7N 형태여야 한다. seg_id 를 쓰지 마라 —\n"
@@ -90,10 +117,8 @@ class ObsSpec(BaseModel):
 class VisionResult(BaseModel):
     """비전 → GIS. §19-1 반환 형식.
 
-    ★ 폭이 둘인 근거는 소방청 기준 문구다. "폭 2m 이하 **또는 이동불가
-      장애물**로 진입 불가" 라고 쓴다. 이동 가능한 것은 장애물로 치지
-      않으므로 두 값을 나눠 받으면 "지금은 막혔지만 치우면 뚫린다"
-      판정이 가능해진다.
+    현재 유효폭과 VEHICLE을 제외한 가정 폭을 나눠 받는다. 두 폭의 차이만으로
+    장애물의 이동 가능 여부나 제거 후 차량 통과를 보증하지 않는다(§19-1).
     """
 
     model_config = ConfigDict(extra="allow", frozen=True)
@@ -125,12 +150,10 @@ class VisionResult(BaseModel):
     masked: bool
     """마스킹 완료 여부.
 
-    ★ 이 값으로 **거부하지 않는다.** 마스킹 시점은 법 요건이 아니라
-      정책이며 아직 미결이다 — 개인정보보호법이 요구하는 것은 저장
-      시점 마스킹이고, 현재 구조는 CV 가 처리한 뒤 S3 에 적재한다.
-      PLAN §5-6 의 "엣지에서 마스킹" 은 발표 방어 논리이지 법 요건이
-      아니다. 정책을 스키마에 박으면 정책이 바뀔 때 코드가 막는다.
-      미결 정본은 PLAN 이다."""
+    이 모델은 처리 여부를 전달하며 false 자체를 거부하지 않는다. 적재 전
+    마스킹·같은 실행의 원본 파기·잔존 0건 확인 정책은 MASTER §12-8a에서
+    확정했다. 이 bool은 해당 검증이나 게시 게이트를 대신하지 않는다.
+    """
 
     # ── 오차 보정 단위 식별 (§19-3) ──
     calib_id: str
@@ -149,10 +172,23 @@ class VisionResult(BaseModel):
     h_rms_px: Annotated[float, Field(ge=0.0, le=H_RMS_PX_MAX)]
 
     # ── 검증 ──
+    @model_validator(mode="before")
+    @classmethod
+    def _no_vehicle_decision(cls, value):
+        def prohibited(item):
+            if isinstance(item, dict):
+                return any((isinstance(key, str) and key.casefold() in DECISION_FIELDS)
+                           or prohibited(child) for key, child in item.items())
+            return isinstance(item, list | tuple) and any(prohibited(child) for child in item)
+
+        if prohibited(value):
+            raise ValueError("CV 측정에는 차량 판정·임계값·정책을 담을 수 없다")
+        return value
+
     @field_validator("seg_uid")
     @classmethod
     def _seg_uid_form(cls, v: str) -> str:
-        if not SEG_UID_RE.match(v):
+        if not SEG_UID_RE.fullmatch(v):
             raise ValueError(f"seg_uid 형식이 아니다: {v!r}")
         return v
 
@@ -165,16 +201,7 @@ class VisionResult(BaseModel):
         9시간 어긋난 값이 조용히 들어간다. 30분 주기 폴링에서 9시간
         오차는 **모든 판정을 낡음으로 만들거나 전부 최신으로 만든다.**
         """
-        from datetime import datetime
-        try:
-            dt = datetime.fromisoformat(v)
-        except ValueError as e:
-            raise ValueError(f"ISO 8601 이 아니다: {v!r}") from e
-        if dt.tzinfo is None:
-            raise ValueError(
-                f"시간대가 없다: {v!r}\n"
-                "  '2026-08-20T14:03:00+09:00' 처럼 오프셋을 붙인다.\n"
-                "  없으면 관측 신선도 계산이 9시간 어긋난다.")
+        parse_aware_timestamp(v, field_name="관측 시각")
         return v
 
     @model_validator(mode="after")
@@ -204,4 +231,3 @@ ArUco 실측으로 빼면 되지만 우연오차는 못 없앤다(§19-3).
   중 제일 긴 것"** 이다. 합산하면 결과가 조용히 낙관 방향으로 틀어지고,
   "막혔는데 통과 가능" 은 소방차가 골목에 갇히는 오류다.
 """
-

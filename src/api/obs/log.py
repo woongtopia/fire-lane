@@ -56,11 +56,42 @@ SECRET_HINTS = ("secret", "signature", "hmac", "key_id", "token", "password", "u
 _DIGEST_PREFIX = 12
 
 
+def safe_print(*values: Any, sep: str = " ", end: str = "\n", file: Any = None,
+               flush: bool = False) -> bool:
+    """CLI 결과를 가능한 문자로 출력한다. 출력 실패는 본 작업을 막지 않는다."""
+    stream = sys.stdout if file is None else file
+    try:
+        text = sep.join(str(value) for value in values) + end
+        encoding = getattr(stream, "encoding", None)
+        if encoding:
+            text = text.encode(encoding, errors="backslashreplace").decode(encoding)
+        stream.write(text)
+        if flush:
+            stream.flush()
+    except Exception:
+        return False
+    return True
+
+
+class _SafeStreamHandler(logging.StreamHandler):
+    """로그 쓰기와 오류 보고가 모두 실패해도 호출자를 중단시키지 않는다."""
+
+    def handleError(self, record: logging.LogRecord) -> None:
+        # 같은 고장 난 stderr로 logging의 오류를 다시 출력하지 않는다.
+        pass
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            super().emit(record)
+        except Exception:
+            pass
+
+
 def _safe_stream() -> Any:
     """인코딩 때문에 로그가 프로그램을 죽이지 못하게 한다.
 
     ★ 팀 기계가 Windows 다. 콘솔 기본 인코딩이 cp949 인데 우리 로그는
-      한글이고, `—` `→` 같은 기호는 cp949 에 **없다.** 그대로 두면
+      한글이고, `—`나 이모지는 cp949 에 **없다.** 그대로 두면
       `UnicodeEncodeError` 가 로깅 호출 지점에서 터져 파이프라인이
       죽는다 — 로그가 프로그램을 죽이는 것은 어떤 경우에도 안 된다.
 
@@ -72,7 +103,7 @@ def _safe_stream() -> Any:
     if reconfigure is not None:
         try:
             reconfigure(errors="backslashreplace")
-        except (ValueError, OSError):    # 이미 감싸졌거나 재설정 불가
+        except Exception:    # 이미 닫혔거나 재설정 불가. 로그 때문에 멈추지 않는다.
             pass
     return stream
 
@@ -97,7 +128,7 @@ def configure(level: str | None = None) -> None:
         "FIRE_LANE_LOG_FORMAT",
         "%(asctime)s %(levelname)-7s %(name)s | %(message)s",
     )
-    handler = logging.StreamHandler(_safe_stream())
+    handler = _SafeStreamHandler(_safe_stream())
     handler.setFormatter(logging.Formatter(fmt))
     root.addHandler(handler)
     root.setLevel(
@@ -138,7 +169,8 @@ def audit(event: str, **fields: Any) -> None:
 
 
 @contextmanager
-def step(logger: logging.Logger, name: str, **fields: Any) -> Iterator[dict[str, Any]]:
+def step(logger: logging.Logger, name: str, *, error_detail: bool = True,
+         **fields: Any) -> Iterator[dict[str, Any]]:
     """한 단계의 시작·성공·실패와 소요시간을 남긴다.
 
     ★ 실패도 반드시 남긴다. 성공만 로그하면 "어디까지 갔다가 죽었나" 를
@@ -156,7 +188,8 @@ def step(logger: logging.Logger, name: str, **fields: Any) -> Iterator[dict[str,
         elapsed = time.monotonic() - started
         logger.error(
             "%s 실패 (%.1fs) %s | %s: %s",
-            name, elapsed, context, type(exc).__name__, exc,
+            name, elapsed, context, type(exc).__name__,
+            exc if error_detail else "상세 내용은 기록하지 않음",
         )
         raise
     done = " ".join(f"{k}={redact(k, v)}" for k, v in extra.items())

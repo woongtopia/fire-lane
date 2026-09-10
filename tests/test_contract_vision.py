@@ -30,7 +30,8 @@ ROOT = Path(__file__).resolve().parent.parent
 pytest.importorskip("pydantic")
 from pydantic import ValidationError  # noqa: E402
 
-from contracts import ObsSpec, VisionResult  # noqa: E402
+from contracts import Decision, Measurement, ObsSpec, VisionResult  # noqa: E402
+from contracts.vision import DECISION_FIELDS  # noqa: E402
 
 MASTER = ROOT / "docs/MASTER.md"
 
@@ -84,9 +85,8 @@ def test_field_set_matches_master():
 def test_masked_is_carried_but_not_enforced():
     """마스킹 여부를 싣되 거부하지는 않는다.
 
-    ★ 마스킹 시점은 법 요건이 아니라 정책이며 미결이다. 정책을 스키마에
-      박으면 정책이 바뀔 때 코드가 막는다. 값은 실어 보내되 판단은
-      상류에서 한다 — 미결 정본은 PLAN 이다.
+    적재 전 마스킹·원본 파기 정책은 확정돼 있다(MASTER §12-8a).
+    이 모델의 신고 필드는 그 정책의 검증·게시 게이트를 대신하지 않는다.
     """
     assert "masked" in VisionResult.model_fields
     r = VisionResult(**{**CANON, "masked": False})
@@ -111,7 +111,7 @@ def test_seg_id_is_rejected():
     파이프라인을 돌릴 때마다 seg_id 가 밀린다. 외부 참조에 쓰면 다음
     실행에 전부 깨지는데, 형식이 비슷해 눈으로는 안 보인다(§5-2).
     """
-    for bad in ("DM00123", "1042", "DM-192942-283921"):
+    for bad in ("DM00123", "1042", "DM-192942-283921", CANON["seg_uid"] + "\n"):
         with pytest.raises(ValidationError):
             VisionResult(**{**CANON, "seg_uid": bad})
 
@@ -163,3 +163,39 @@ def test_obs_spec_does_not_leak_road_width():
         f"ObsSpec 이 폭을 넘긴다: {leaked}\n"
         "  방향(bearing_deg)은 폭이 아니므로 순환하지 않는다. 폭은 안 된다.")
 
+
+@pytest.mark.parametrize("field", sorted(DECISION_FIELDS))
+def test_vehicle_decision_is_rejected_in_actual_extra_payload(field):
+    with pytest.raises(ValidationError, match="차량 판정"):
+        VisionResult(**{**CANON, field: "forbidden"})
+
+
+def test_nested_decision_is_rejected_but_measurement_experiment_is_allowed():
+    with pytest.raises(ValidationError, match="차량 판정"):
+        VisionResult(**{**CANON, "experiment": {"VeRdIcT": "clear"}})
+    result = VisionResult(**{**CANON, "experiment": {"mask_quality": 0.9}, "sigma_m": 0.1})
+    assert result.experiment == {"mask_quality": 0.9}
+    measured = Measurement.from_vision(result)
+    assert measured.source_kind == "cv"
+    assert measured.sigma_m == 0.1
+    assert measured.validation_error() is None
+
+
+def test_vision_adapter_revalidates_a_constructed_model():
+    # model_construct/model_copy는 Pydantic 검사를 생략하므로 접점에서 재검증한다.
+    unchecked = VisionResult.model_construct(**{**CANON, "verdict": "clear"})
+    with pytest.raises(ValidationError, match="차량 판정"):
+        Measurement.from_vision(unchecked)
+
+
+def test_api_reexports_the_shared_contract_instead_of_a_second_dataclass():
+    from api.decision.judge import Decision as ApiDecision
+    from api.decision.judge import Measurement as ApiMeasurement
+
+    assert ApiDecision is Decision
+    assert ApiMeasurement is Measurement
+
+
+def test_measurement_constructor_accepts_no_vehicle_decision():
+    with pytest.raises(TypeError):
+        Measurement(CANON["seg_uid"], 2.8, observed_at=CANON["observed_at"], verdict="clear")
