@@ -5395,3 +5395,18 @@ WBS는 책임 행 수와 개인 실행 공수를 구분하고 모든 향후 작�
 Git 저장과 공개 배포는 별개다. 이번 변경은 비공개 저장소의 문서 관리이며 기존 공개 기획서의 원본 `docs/proposal.docx`와 배포 연결은 유지한다. 공개 페이지를 개정하려면 제출본의 내용·페이지와 지도·이미지 출처를 검토하고 배포 원본 또는 연결을 별도로 수정한다.
 
 강제자  기존 `tools/commit_policy.py`와 `tools/encoding_check.py`가 파일 크기·금지 경로·인코딩을 검사한다. 문서의 공개 재배포 조건과 시각 품질은 자동 검사로 확정할 수 없어 별도 검토가 필요하다.
+
+
+## 120. 경로 알고리즘을 독립 파트 브랜치로 운영
+
+> 2026-09-10
+
+사용자가 dev에서 이가연의 경로 알고리즘용 part/route를 만들고 원격에 반영하며 기존 part의 역할·규칙을 동일하게 설정하도록 지시했다. 2026-09-08의 4업무축·3파트 운영에서 경로 통합 브랜치를 분리한다. 당시 문서 개정만 수행한 §116~118의 이력은 그대로 보존한다.
+
+통합 담당은 part/gis 우지혜, part/route 이가연, part/cv 백진욱, part/infra 김재웅이다. 경로 파트에는 기존 part/** 룰셋의 PR 필수·contract-shared·직푸시/강제푸시/삭제 차단과 feat → part Squash, dev → part Merge, part → dev 통합 담당 규칙을 적용한다. 별도 우회 권한이나 완화 규칙을 추가하지 않는다.
+
+경로 그래프·차량 비용·경로 점검·차량 경로 산출물의 CODEOWNERS는 기존 GIS 소유를 유지하며 route를 함께 지정한다. 공통 계약에도 route를 연결한다. 실제 경로 모듈과 신규 API의 구현 책임은 기존 PRD·MASTER §19~20을 따르며 이번 브랜치 설정을 구현 완료로 표시하지 않는다. 다수 CODEOWNERS는 모든 팀의 승인 강제를 뜻하지 않는다.
+
+같은 날 GitHub 화면에서 part/route 생성과 기존 활성 part 룰셋 적용을 확인했다. 사용자 승인 후 route 팀을 생성하고 이가연을 추가해 fire-lane Write 권한을 연결했다. 생성자 김재웅은 자동 포함돼 실제 팀 멤버가 두 명이며 가연의 기존 CV 멤버십은 유지했다. GIS·CV Write, Infra Maintain 권한은 확인 후 유지했다. CLI ruleset_check는 인증 부재로 미실행했으며 이번 팀 확인을 개인 admin·기본 CODEOWNERS·서명자 확인 완료로 확대하지 않았다.
+
+강제자  tools/ruleset_check.py가 필수 영구 브랜치와 원격 룰셋을 대조하고 tests/test_ruleset_check.py가 route 누락 실패를 검사한다. tests/test_ownership.py가 미소유 경로와 경로 공동 소유를 검사한다. tests/test_workflow_html_sync.py가 MASTER와 생성 화면의 일치를, tests/test_render_figures.py가 합성 3·4파트의 브랜치 노드 넘침·겹침을 검사한다. 브랜치 도식은 팀 수로 열 간격과 화면 폭을 계산하도록 수정했다. 원격 확인 결과는 MASTER §12-1a, 나머지 권한 확인은 PLAN #79에 남긴다.
