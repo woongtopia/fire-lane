@@ -282,7 +282,7 @@ def write_block(inv: dict) -> None:
 
     txt = SOURCES.read_text(encoding="utf-8")
     txt = re.sub(r"^  at: .*$", f"  at: {inv['at']}", txt, count=1, flags=re.M)
-    SOURCES.write_text(txt, encoding="utf-8")
+    SOURCES.write_text(txt, encoding="utf-8", newline="")
     print(f"→ {SOURCES} inventory.at 갱신")
 
 
