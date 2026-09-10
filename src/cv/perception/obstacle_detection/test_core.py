@@ -122,3 +122,37 @@ def test_ultralytics_adapter_keeps_boxes_classes_and_masks() -> None:
     assert result.objects[0].object_type == "car"
     assert result.objects[0].contact_source == "instance_mask"
     assert result.objects[0].category == "vehicle"
+
+
+def test_ultralytics_adapter_removes_letterbox_padding_from_instance_mask() -> None:
+    class Value:
+        def __init__(self, data: np.ndarray) -> None:
+            self.data = data
+
+    padded_mask = np.zeros((1, 100, 100), dtype=np.float32)
+    padded_mask[0, 25:50, 20:80] = 1.0
+
+    class Result:
+        names = {2: "car"}
+        boxes = type(
+            "Boxes",
+            (),
+            {
+                "xyxy": np.asarray([[40.0, 0.0, 160.0, 50.0]]),
+                "cls": np.asarray([2]),
+                "conf": np.asarray([0.9]),
+            },
+        )()
+        masks = Value(padded_mask)
+
+    class Model:
+        def predict(self, **_: object) -> list[Result]:
+            return [Result()]
+
+    image = np.zeros((100, 200, 3), dtype=np.uint8)
+    result = detect_obstacles(image, UltralyticsObstaclePredictor(Model()))
+
+    item = result.objects[0]
+    assert item.ground_contact_px == ((40.0, 49.0), (159.0, 49.0))
+    assert item.contact_source == "instance_mask"
+    assert result.to_dict()["coordinate_space"] == "masked_reference_image_px"

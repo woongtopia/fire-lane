@@ -38,6 +38,26 @@ def _resize_nearest(mask: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
     return mask[rows[:, None], columns[None, :]]
 
 
+def _restore_letterboxed_mask(mask: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
+    """Ultralytics 추론 크기의 마스크를 입력 이미지 좌표로 복원한다."""
+
+    if mask.shape == shape:
+        return mask
+    mask_height, mask_width = mask.shape
+    target_height, target_width = shape
+    gain = min(mask_height / target_height, mask_width / target_width)
+    pad_width = (mask_width - target_width * gain) / 2
+    pad_height = (mask_height - target_height * gain) / 2
+    top = max(0, int(round(pad_height - 0.1)))
+    bottom = min(mask_height, int(round(mask_height - pad_height + 0.1)))
+    left = max(0, int(round(pad_width - 0.1)))
+    right = min(mask_width, int(round(mask_width - pad_width + 0.1)))
+    cropped = mask[top:bottom, left:right]
+    if cropped.size == 0:
+        raise ObstacleDetectionError("Ultralytics mask padding produced an empty crop.")
+    return _resize_nearest(cropped, shape)
+
+
 @dataclass
 class UltralyticsObstaclePredictor:
     """외부 Ultralytics 탐지/세그멘테이션 모델 출력을 내부 후보 형식으로 변환한다."""
@@ -76,7 +96,7 @@ class UltralyticsObstaclePredictor:
                 "bbox_px": bbox.tolist(),
             }
             if masks is not None:
-                record["instance_mask"] = _resize_nearest(
+                record["instance_mask"] = _restore_letterboxed_mask(
                     masks[index - 1], image.shape[:2]
                 ) >= 0.5
             records.append(record)
