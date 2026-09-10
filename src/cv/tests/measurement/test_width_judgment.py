@@ -192,6 +192,30 @@ def test_narrowing_boundary_vertex_is_sampled():
     assert result["minimum_passable_width_m"] == pytest.approx(2.5)
 
 
+def test_slanted_obstacle_internal_bottleneck_is_sampled():
+    payload = _payload(required_width=None)
+    payload["objects"] = [
+        {
+            "object_id": "slanted-barrier",
+            "object_type": "barrier",
+            "category": "hard",
+            "geometry_source": "registered_static",
+            "ground_footprint_ground": [
+                [3.8, 0.0],
+                [4.0, 0.0],
+                [0.2, 0.5],
+                [0.0, 0.5],
+            ],
+        }
+    ]
+
+    result = judge_width(payload)
+
+    assert result["minimum_section_station_m"] == pytest.approx(0.25)
+    assert result["minimum_passable_width_m"] == pytest.approx(1.9)
+    assert result["minimum_passable_width_hard_m"] == pytest.approx(1.9)
+
+
 def test_invalid_unit_is_rejected():
     payload = _payload()
     payload["coordinate_unit"] = "cm"
