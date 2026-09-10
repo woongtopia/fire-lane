@@ -33,7 +33,8 @@ PKG = ROOT / "src" / "firelane"
 # 순수해야 하는 모듈. I/O 도 경로도 몰라야 한다.
 DOMAIN = [
     "seg/params.py", "seg/geom.py", "seg/width.py",
-    "seg/roadname.py", "seg/basisno.py", "seg/graph.py",
+    "seg/roadname.py", "seg/basisno.py", "seg/graph.py", "seg/scope.py",
+    "seg/centerline_correction.py",
 ]
 
 # domain 이 절대 import 하면 안 되는 것

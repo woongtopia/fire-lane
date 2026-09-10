@@ -93,10 +93,12 @@ STEPS = [
          writes=(P / "_manifest.json", P / "*_5186.gpkg",
                  P / "boundary_emd.geojson", P / "fire_station.geojson",
                  P / "hydrant_point.geojson", P / "cctv.geojson",
+                 P / "building.geojson",
                  P / "poi_store.geojson", P / "road_intrvl.geojson")),
     Step("segments", "segments", "노딩 → 폭 → 판정",
          P / "segments.geojson",
-         reads=(P / "ngii1k_5186.gpkg", P / "ngii1k_xsec_5186.gpkg",
+         reads=(P / "ngii1k_5186.gpkg", P / "ngii1k_center_5186.gpkg",
+                P / "ngii1k_xsec_5186.gpkg",
                 P / "road_link_5186.gpkg", P / "road_rw_5186.gpkg",
                 P / "node_link_5186.gpkg", P / "cctv_5186.gpkg",
                 P / "streetlight_5186.gpkg", P / "road_intrvl.geojson",
@@ -122,7 +124,12 @@ STEPS = [
          #   덧쓴다. reads 로 적어두면 하류 무효화 경고가 안 뜬다.
          # ★ view.json 은 publish 가 만드는데 여기서 덧쓴다 — 후진 의존이다.
          #   `if vj.exists()` 로 첫 실행을 넘긴다. test_guards.BACKWARD 가 든다.
-         mutates=(P / "segments.geojson", P / "_manifest.json",
+         mutates=(P / "segments.geojson", P / "segments_5186.gpkg",
+                  P / "building.geojson", P / "building_5186.gpkg",
+                  P / "cctv.geojson", P / "cctv_5186.gpkg",
+                  P / "hydrant_point.geojson", P / "hydrant_point_5186.gpkg",
+                  P / "fire_station.geojson", P / "fire_station_5186.gpkg",
+                  P / "_manifest.json",
                   WEB / "view.json")),
     Step("ortho", "ortho", "항공정사영상 → 배경 타일",
          WEB / "ortho",

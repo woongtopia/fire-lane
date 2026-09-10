@@ -44,6 +44,7 @@ EXEMPT = {
     "desk_check": "정사영상 위에 구간·폭 렌더. 책상 대조",
     "jijeok_probe": "연속지적도로 폭 대조",
     "jijeok_review": "갈리는 구간을 정사영상 위에서 사람이 판정",
+    "unmatched_wide_review": "스코프 안 판정망 누락 후보를 정사영상 위에서 사람이 분류",
     "lanes_probe": "표준노드링크 차로수로 폭 하한 대조",
     "route_probe": "거리만 대 차량 비용 경로 비교",
     "width_fn": "폭을 함수 w(s) 로 — min 대 통과폭",

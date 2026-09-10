@@ -183,3 +183,23 @@ def test_error_never_points_at_the_step_itself(rig):
         rig.verify(rig.ingest)
     except rig.lg.LineageError as e:
         pytest.fail(f"최상류 단계가 자기를 상류로 가리킨다:\n{e}")
+
+
+@pytest.mark.parametrize("layer", ["segments", "building", "fire_station", "hydrant_point", "cctv"])
+def test_publish_accepts_terrain_elevation_updates(tmp_path, layer):
+    """표고 추가를 실제 terrain 선언으로 기록해야 publish가 변조로 오인하지 않는다."""
+    from firelane.pipeline import STEPS
+
+    lg = _load()
+    path = tmp_path / f"{layer}.geojson"
+    terrain_decl = next(step for step in STEPS if step.name == "terrain")
+    mutations = tuple(tmp_path / p.name for p in terrain_decl.mutates if p.name == path.name)
+    ingest = Step("ingest", writes=(path,))
+    terrain = Step("terrain", mutates=mutations)
+    publish = Step("publish", reads=(path,))
+    steps = [ingest, terrain, publish]
+    path.write_text('{"properties":{}}', encoding="utf-8")
+    lg.record(tmp_path, tmp_path, ingest, expand)
+    path.write_text('{"properties":{"z":10}}', encoding="utf-8")
+    lg.record(tmp_path, tmp_path, terrain, expand)
+    lg.verify(tmp_path, tmp_path, publish, expand, steps)

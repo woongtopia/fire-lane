@@ -195,7 +195,7 @@ def test_ledger_consumers_are_complete():
         listed = set((e or {}).get("consumers") or [])
         producer = (e or {}).get("produced_by")
         for p, t in texts.items():
-            rel = str(p.relative_to(ROOT))
+            rel = p.relative_to(ROOT).as_posix()
             if rel in listed or rel == producer or name not in t:
                 continue
             if not any(name in ln and READ.search(ln) for ln in t.splitlines()):
