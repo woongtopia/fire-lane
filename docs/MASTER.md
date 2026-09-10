@@ -789,14 +789,14 @@ lightpoles   1,143점             실제 폴 위치. 구분만 있고 등 수는
 |---|---|---|
 | 김재웅 `@diyon13` | 통행 판정 · PM · infra / `part/infra` | 입력 API · ⑥ 차량별 판정·정책 · 인프라 · DB·스케줄러 계획 · 통합·릴리즈 · FL-06·08·09 |
 | 우지혜 `@marscoolcat` | GIS · 화면 / `part/gis` | 원천·폭·관측점·지도·관제 및 차량 화면 · 인터뷰 · GIS 통합 · FL-01·02·03·07 |
-| 이가연 `@gayeoniii` | 경로 / `part/gis` | 차량 제약·방향/회전제한·Dijkstra/A*·후보 경로·재탐색·경로 평가 · FL-04 |
+| 이가연 `@gayeoniii` | 경로 / `part/route` | 차량 제약·방향/회전제한·Dijkstra/A*·후보 경로·재탐색·경로 평가 · FL-04 |
 | 백진욱 `@wlsdnr052475` | CV 통합 / `part/cv` | 마스킹·캘리브레이션·호모그래피·객체탐지·세그멘테이션·유효폭·품질 · FL-05 |
 
 역할 배정은 구현 완료를 뜻하지 않는다. 원본 WBS 기준 이가연의 입력·마스킹·탐지·세그멘테이션과 백진욱의 교정·호모그래피·유효폭을 백진욱의 CV 측정으로 통합한다. 별도 옛 기획서의 상충하는 배정은 현재 인수 기준으로 사용하지 않는다. `src/cv/`와 차량용 `web/navi/`는 현재 저장소에 없으며 외부 산출물 인수·재현은 PLAN의 남은 작업이다.
 
-파트 통합은 §12-8c가 정한다. **4업무축과 3개 파트 브랜치를 구분한다.** 경로는 `part/gis`에서 GIS 데이터·화면과 계약으로 연결한다. 원격 조직 멤버십·보호 규칙은 이번 문서 개정으로 변경되지 않는다.
+파트 통합은 §12-8c가 정한다. **2026-09-10부터 4업무축·4개 파트 브랜치로 운영한다.** 경로는 `dev`에서 분기한 `part/route`에서 개발하고 GIS 데이터·화면과 계약으로 연결한다. 기존 `part/**` 보호·PR·검사·머지·동기화 규칙을 함께 적용한다. 변경 이유는 DECISIONS §133이 든다.
 
-`.github/CODEOWNERS`는 현재 GitHub 리뷰 요청 경로와 검사 강도의 정본이다. `web/js/` 코어·레이어는 실물상 이미 `@woongtopia/gis` 소유다. 종전의 “오창준 단독 15파일” 서술은 현재 실물과 달라 교체했다. 다만 팀 주석은 옛 배정이며 기본 소유자 주석(김재웅)과 실제 핸들(백진욱)이 다르다. 원격 권한 확인과 설정 정합성 검토는 PLAN #79에 남긴다.
+`.github/CODEOWNERS`는 GitHub 리뷰 요청 경로와 검사 강도의 정본이다. `web/js/` 코어·레이어는 `@woongtopia/gis` 소유이며 경로 그래프·차량 비용·경로 점검·차량 경로 산출물은 GIS·route가 함께 검토한다. 공통 계약의 공동 소유를 모든 팀의 승인 의무로 해석하지 않는다. 원격 팀 멤버십·저장소 권한·보호 규칙의 확인 결과는 §12-1a, 남은 관리자·기본 소유자 정합성 확인은 PLAN #79가 든다.
 
 `web/js/`의 데이터·판정·레이어 유지보수 주책임은 우지혜이며 경로 계약·후보 경로 데이터는 이가연이 맡는다. 코드 경계 변경은 별도 구현 PR에서 검증한다.
 
@@ -1288,7 +1288,8 @@ if (p.width_max_m < 3.0)  …        // 이러면 안 된다
 ```
 main ────────────────────── 배포 스냅샷. AWS 자동 배포. 김재웅 전담
  └ dev ─────────────────── 트렁크. 여기가 항상 동작해야 한다
-    ├ part/gis ─────────── 우지혜(@marscoolcat) · 이가연(@gayeoniii, 경로)
+    ├ part/gis ─────────── 우지혜(@marscoolcat)
+    ├ part/route ───────── 이가연(@gayeoniii, 경로)
     ├ part/cv ──────────── 백진욱(@wlsdnr052475)
     └ part/infra ───────── 김재웅(@diyon13)
        └ feat/*   임시. 자유. 당일 삭제
@@ -1296,7 +1297,8 @@ main ────────────────────── 배포 �
 
 | 팀 | 경로 | 담당 |
 |---|---|---|
-| `@woongtopia/gis` | `src/firelane/` · `data/` · `web/` · `docs/` | 우지혜: 데이터·판정·화면 / 이가연: 경로 |
+| `@woongtopia/gis` | `src/firelane/` · `data/` · `web/` · `docs/` | 우지혜: 데이터·판정·화면 |
+| `@woongtopia/route` | `src/firelane/seg/graph.py` · `src/firelane/seg/vehicle.py` · `tools/route_probe.py` · `web/data/route_vehicle.json` (GIS 공동 소유) | 이가연: 차량 제약·그래프·후보 경로·경로 평가 |
 | `@woongtopia/cv` | `src/cv/` | 백진욱: 마스킹·캘리브레이션·탐지·세그멘테이션·호모그래피·유효폭 |
 | `@woongtopia/infra` | `src/api/` · `infra/` | FastAPI · 폴링 스케줄러 · DB · 도커 · AWS |
 
@@ -1382,7 +1384,8 @@ diff 가 쌓인다. 하루짜리 셋이면 매일 착지한다.
 | — | `feat/**` | — | — | — | — |
 
 셋 다 `deletion` · `non_fast_forward` · `pull_request` ·
-`required_status_checks` 넷을 든다.
+`required_status_checks` 넷을 든다. `part/route`도 `part` 룰셋의
+`refs/heads/part/**`에 포함되며 별도 예외를 두지 않는다.
 
 **룰셋 밖에 저장소 설정이 있다.** 룰셋만 적어두면 이 층이 안 보인다 —
 2026-09-02 에 여기서 사고가 났다(`DECISIONS §101`).
@@ -1433,7 +1436,7 @@ git push origin --delete feat/<이름>
 1로 되돌렸다. **Code Owners 는 그때도 지금도 끄는 것이 정답이며**
 `EXPECT["release"]["codeowners"]` 가 `False` 다.
 
-★ **저장소 admin 은 넷이다.**
+★ **2026-09-03에 기록한 저장소 admin은 넷이다.**
 
     diyon13  gayeoniii  marscoolcat  wlsdnr052475
 
@@ -1450,6 +1453,12 @@ bypass 는 개인이 아니라 역할에 준다. **admin 이 늘면 우회 가�
 ★ **승인이 0인 이유.** 자기 PR 은 자기가 승인할 수 없는데(§12-3) GIS·infra 는
 1인 파트다. 승인 1을 걸면 영구 차단된다. 실제로 막는 것은 승인이 아니라
 `contract-shared` 다. **게이트는 `main` 하나로 모은다.**
+
+**2026-09-10 원격 확인 — 경로 파트.** `part/route`를 `dev`의 `3ccb00d`에서 생성했다. GitHub 화면에서 활성 `part` 룰셋(`21908667`)의 적용 브랜치 네 개에 `part/route`가 포함됨을 확인했다. 우회 권한 없이 PR·`contract-shared`·최신 base 검사를 요구하고 삭제·강제푸시를 막는다. 승인 0, Code Owners 끔, Squash·Merge 허용으로 기존 파트와 같다. 기존 룰셋의 적용 범위에 들어가므로 보호 규칙을 추가하거나 완화하지 않았다.
+
+`@woongtopia/route` 팀을 만들고 `gayeoniii`를 추가했다. 실제 멤버는 경로 담당 이가연과 생성자로 자동 포함된 김재웅(`diyon13`) 두 명이다. 가연의 기존 CV 팀 멤버십은 유지했다. 팀의 저장소 권한은 GIS·CV·route가 Write, Infra가 Maintain이며 route에는 `fire-lane` 한 저장소만 연결했다. 업무 담당 표와 팀 멤버십은 서로 다른 정보다.
+
+위 내용은 GitHub 화면의 저장 완료·팀 멤버·저장소 역할·개별 룰셋으로 확인했다. CLI `ruleset_check`는 인증 부재로 미실행했다. 이 확인은 위의 개인 admin 명단이나 포괄 CODEOWNERS와 릴리즈 담당의 정합성을 재검증한 것이 아니며, 남은 확인은 PLAN #79가 든다. 실제 개인정보 검수·서명자 확인은 PLAN #85에 유지한다.
 
 ### 12-1b. 브랜치 이름과 보호
 
@@ -1730,7 +1739,7 @@ GDAL 때문에 1.5GB 이고 상시 실행이 아니다. API 서빙에 그것이 
     3  main → dev   흡수 PR (merge commit) — 릴리즈 매니저
     4  dev → part   각 파트 통합 담당이 자기 브랜치로 PR (§12-8c)
 
-★ **3·4단계는 직푸시가 아니라 PR 이다.** `dev` · `part/**` 는 셋 다
+★ **3·4단계는 직푸시가 아니라 PR 이다.** `dev` · `part/**` 는 모두
 `pull_request` 필수다(§12-1). `git push origin dev` 로 되던 것은
 `bypass_actors` 때문이었고 **2026-09-03 회수 후에는 막힌다.** 승인은
 둘 다 0이라 실질 비용은 CI 대기뿐이다.
@@ -1744,7 +1753,7 @@ GDAL 때문에 1.5GB 이고 상시 실행이 아니다. API 서빙에 그것이 
 # 3  릴리즈 매니저
 gh pr create --base dev --head main --fill && gh pr merge --merge
 
-# 4  파트 통합 담당이 각자 — 우지혜(gis, 경로 협업 이가연) · 백진욱(cv) · 김재웅(infra)
+# 4  파트 통합 담당이 각자 — 우지혜(gis) · 이가연(route) · 백진욱(cv) · 김재웅(infra)
 gh pr create --base part/<파트> --head dev --fill && gh pr merge --merge
 ```
 
@@ -1763,6 +1772,7 @@ gh pr create --base part/<파트> --head dev --fill && gh pr merge --merge
 `part → dev` PR 은 **파트마다 한 사람만** 올린다.
 
     part/gis     우지혜
+    part/route   이가연
     part/cv      백진욱
     part/infra   김재웅
 
@@ -2100,7 +2110,7 @@ uv run python -m firelane.ngi FILE.ngi      NGI 도엽 레이어·속성 일람
 | WBS-146 CCTV 후보 산출 | PRD FL-02 · PLAN #91 | 제한 P0의 후보·사유 목록으로 복원, 실제 설치 타당성 검증은 제외 |
 | 2026-09-08 사용자 4인 전환 및 리뷰 반영 | DECISIONS §129 · §131 | 현재 역할·입력·책임 정정, 원격 조직/브랜치/Notion 변경 완료를 뜻하지 않음 |
 
-현재 로컬 협업 문서는 part/gis·part/cv·part/infra를 사용한다. 리뷰가 인용한 gis 통합/main 동결 및 CHG-18과의 최신 관계는 원문·원격 상태를 함께 대조한다. 확인 전 파트 브랜치를 임의로 교체하지 않는다. 현재 역할은 §8과 PRD, 실행은 PLAN #89~92가 연결한다.
+현재 협업 브랜치는 part/gis·part/route·part/cv·part/infra다. part/route의 추가는 2026-09-10 사용자 지시로 확정했다(DECISIONS §133). 리뷰가 인용한 gis 통합/main 동결 및 CHG-18과의 최신 관계는 원문·원격 상태를 함께 대조하며, 이번 지시를 미확인 과거 원문의 해석 근거로 삼지 않는다. 현재 역할은 §8과 PRD, 실행은 PLAN #89~92가 연결한다.
 
 제출 범례의 이름은 초록·노랑·빨강·회색으로 통일한다. 정적 verdict와 현재 관측 상태는 다른 층이며, 기존 팔레트의 실제 색상값과 실행 코드를 이 문서 개정으로 변경한 것은 아니다.
 
@@ -2845,7 +2855,7 @@ acquire --quarantine     retired 근거가 있는 것만 내린다
 
 ## 19. 영상판정 인터페이스
 
-`src/contracts/` 가 그 경계의 **실행 가능한 사본**이다. 세 파트가 이것만
+`src/contracts/` 가 그 경계의 **실행 가능한 사본**이다. 파트들이 이것만
 import 하고 서로의 코드는 import 하지 않는다. 어긋남은
 `tests/test_contract_vision.py` 가 잡는다.
 

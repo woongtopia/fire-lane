@@ -1,0 +1,23 @@
+{
+  "active_calibration_profile": "jinuk_iphone15_photo_4284x5712",
+  "calibration_profiles": {
+    "jinuk_iphone15_photo_4284x5712": {
+      "artifact_name": "jinuk-iphone15-photo-4284x5712-20260901.json",
+      "owner": "백진욱",
+      "device": "iPhone 15",
+      "lens": "1x main 26mm f/1.6",
+      "capture_mode": "photo",
+      "width_px": 4284,
+      "height_px": 5712
+    },
+    "jinuk_iphone15_video_2160x3840": {
+      "artifact_name": "jinuk-iphone15-video-2160x3840-20260903.json",
+      "owner": "백진욱",
+      "device": "iPhone 15",
+      "lens": "1x main 26mm f/1.6",
+      "capture_mode": "video",
+      "width_px": 2160,
+      "height_px": 3840
+    }
+  }
+}

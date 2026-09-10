@@ -63,6 +63,7 @@ api = [
     "boto3>=1.43.80",
 ]
 vision = [
+    "av>=16.1.0",
     "opencv-python>=4.10",
     "ultralytics>=8.3",
     # torch 는 ultralytics 의 전이 의존성이지만 여기에 직접 적는다.
@@ -70,6 +71,7 @@ vision = [
     # CPU 인덱스 지정이 무시되고 CUDA 휠이 깔린다.
     "torch>=2.4",
     "torchvision>=0.19",
+    "streamlit-image-coordinates>=0.4.1",
 ]
 # ★ GPU 없는 기기에서 `uv sync --all-extras` 를 돌리지 마라.
 #   ultralytics 가 torch 를 끌고 오고 torch 가 CUDA 휠 3~5GB 를 끌고 온다.
@@ -159,7 +161,8 @@ ignore = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "src/cv"]
+addopts = ["--import-mode=importlib"]
 # ★ tools/ 는 패키지가 아니라 단독 스크립트 모음이다(commit_policy · golden ·
 #   docnum_check ...). 그걸 테스트하려고 test_commit_policy.py 가
 #   sys.path.insert 를 하고 있었다. 선언으로 옮긴다 — 테스트 파일이

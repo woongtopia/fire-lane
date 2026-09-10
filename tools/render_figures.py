@@ -216,11 +216,15 @@ def fig_branch() -> str:
       값 그림은 docnum_check 가 반쯤 잡는데 구조 그림은 아무도 안 봤다.
     """
     rs = {r[0]: r for r in _rulesets()}
-    # ★ 파트 목록은 CODEOWNERS 가 정본이다. 파트가 늘면 그림도 따라온다 —
-    #   그리고 넷이 되면 `_fits()` 가 넘침을 잡는다(DECISIONS §111).
+    # ★ 파트 목록은 CODEOWNERS 가 정본이다. 파트 수만큼 같은 폭의 열을
+    #   두고, 박스 폭과 여백을 유지할 수 있도록 화면 폭을 계산한다.
     parts = sorted(set(re.findall(
         r"@woongtopia/(\w+)",
         (ROOT / ".github/CODEOWNERS").read_text(encoding="utf-8"))))
+    box_width = 160
+    width = max(W, len(parts) * (box_width + 20))
+    center = width / 2
+    column_width = width / max(len(parts), 1)
 
     def box(x, y, w, label, sub_, fill, stroke):
         return (f'<rect x="{x}" y="{y}" width="{w}" height="46" rx="6" '
@@ -244,19 +248,20 @@ def fig_branch() -> str:
     tr = rs.get("trunk", ("trunk", "refs/heads/dev", "?"))
     pt = rs.get("part", ("part", "refs/heads/part/**", "?"))
 
-    body.append(box(280, 50, 160, "main", f"승인 {rel[2]} · 배포", "#fee2e2", "#ef4444"))
-    body.append(box(280, 130, 160, "dev", f"승인 {tr[2]} · 통합", "#dbeafe", "#3b82f6"))
-    body.append(arrow(360, 130, 360, 100))
+    body.append(box(center - box_width / 2, 50, box_width, "main", f"승인 {rel[2]} · 배포", "#fee2e2", "#ef4444"))
+    body.append(box(center - box_width / 2, 130, box_width, "dev", f"승인 {tr[2]} · 통합", "#dbeafe", "#3b82f6"))
+    body.append(arrow(center, 130, center, 100))
     for i, p in enumerate(parts):
-        x = 60 + i * 200
-        body.append(box(x, 210, 160, f"part/{p}", f"승인 {pt[2]} · 파트", "#dcfce7", "#22c55e"))
-        body.append(arrow(x + 80, 210, 360, 180))
-        body.append(box(x, 285, 160, f"feat/{p}-*", "당일 · 룰셋 밖", "#f1f5f9", "#cbd5e1"))
-        body.append(arrow(x + 80, 285, x + 80, 260))
+        part_center = (i + 0.5) * column_width
+        x = part_center - box_width / 2
+        body.append(box(x, 210, box_width, f"part/{p}", f"승인 {pt[2]} · 파트", "#dcfce7", "#22c55e"))
+        body.append(arrow(part_center, 210, center, 180))
+        body.append(box(x, 285, box_width, f"feat/{p}-*", "당일 · 룰셋 밖", "#f1f5f9", "#cbd5e1"))
+        body.append(arrow(part_center, 285, part_center, 260))
     body.append('<text x="12" y="352" font-size="11" fill="#64748b">'
-                '화살표는 PR 방향이다. 위 셋은 보호 브랜치이며 직푸시가 막힌다 — '
+                '화살표는 PR 방향이다. main · dev · part 는 보호 브랜치다 — '
                 '자유롭게 만들고 지울 수 있는 것은 feat 뿐이다(§12-4).</text>')
-    return _svg("".join(body), h=372)
+    return _svg("".join(body), w=width, h=372)
 
 
 def fig_deploy() -> str:

@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "layout_id": "test-rectangle-4x10m",
+  "description": "TEST ONLY: six marker centers covering a 4m x 10m rectangle",
+  "dictionary": "DICT_4X4_50",
+  "coordinate_system": {
+    "unit": "m",
+    "origin": "marker 0 center",
+    "x_axis": "road right",
+    "y_axis": "road forward"
+  },
+  "markers": [
+    {"id": 0, "center_m": [0.0, 0.0]},
+    {"id": 1, "center_m": [4.0, 0.0]},
+    {"id": 2, "center_m": [0.0, 5.0]},
+    {"id": 3, "center_m": [4.0, 5.0]},
+    {"id": 4, "center_m": [0.0, 10.0]},
+    {"id": 5, "center_m": [4.0, 10.0]}
+  ]
+}
+
