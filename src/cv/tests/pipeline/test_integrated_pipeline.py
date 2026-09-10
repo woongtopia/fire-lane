@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import cv2
@@ -7,7 +9,7 @@ import numpy as np
 import pytest
 
 from contracts.vision import ObsSpec
-from cv.homography import CalibrationData, CaptureMetadata
+from cv.homography import CalibrationData, CaptureMetadata, load_calibration
 from cv.input.change_gate import (
     ComparisonMetrics,
     GateAction,
@@ -39,15 +41,47 @@ def _capture() -> CaptureMetadata:
     )
 
 
+def _calibration_payload() -> dict[str, object]:
+    camera_matrix = [
+        [100.0, 0.0, 50.0],
+        [0.0, 100.0, 40.0],
+        [0.0, 0.0, 1.0],
+    ]
+    return {
+        "schema_version": 1,
+        "calib_id": "calib-test",
+        "camera": {
+            "owner": "tester",
+            "device": "camera-test",
+            "lens": "wide-1x",
+            "capture_mode": "photo",
+            "resolution_label": "100x80",
+            "fps": None,
+            "captured_on": "2026-09-07",
+        },
+        "image_size": {"width_px": 100, "height_px": 80},
+        "valid_images": 20,
+        "calibration_rms_px": 0.3,
+        "quality": {
+            "status": "pass",
+            "rms_pass_threshold_px": 1.0,
+            "mean_view_rmse_px": 0.2,
+            "max_view_rmse_px": 0.4,
+            "min_charuco_corners_per_image": 6,
+        },
+        "camera_matrix": camera_matrix,
+        "dist_coeffs": [0.0, 0.0, 0.0, 0.0, 0.0],
+        "distortion_model": "opencv_k1_k2_p1_p2_k3",
+        "undistortion": {
+            "alpha": 0.0,
+            "new_camera_matrix": camera_matrix,
+            "valid_roi_xywh": [0, 0, 100, 80],
+        },
+    }
+
+
 def _calibration() -> CalibrationData:
-    return CalibrationData(
-        calib_id="calib-test",
-        camera_matrix=np.asarray(
-            [[100.0, 0.0, 50.0], [0.0, 100.0, 40.0], [0.0, 0.0, 1.0]]
-        ),
-        dist_coeffs=np.zeros(5),
-        image_size=(100, 80),
-    )
+    return load_calibration(json.dumps(_calibration_payload()).encode())
 
 
 def _h_payload() -> dict:
@@ -109,6 +143,7 @@ def _request(*, image_bytes: bytes | None = None) -> PipelineInput:
         calibration=_calibration(),
         road_predictor=_road_predictor,
         obstacle_predictor=_obstacle_predictor,
+        privacy_review_status="manual_complete",
         homography_payload=_h_payload(),
     )
 
@@ -155,6 +190,45 @@ def test_pipeline_records_failure_without_echoing_sensitive_input() -> None:
     assert result.failure_stage == "privacy_masking"
     assert result.artifacts.masked_image_bytes is None
     assert result.stages[0].details == {"error_type": "ValueError"}
+
+
+def test_unreviewed_empty_privacy_result_fails_closed() -> None:
+    request = replace(_request(), privacy_review_status="unreviewed")
+
+    result = run_integrated_pipeline(request)
+
+    assert result.status == "failed"
+    assert result.failure_stage == "privacy_masking"
+    assert result.vision_result is None
+    assert result.artifacts.masked_image_bytes is None
+
+
+def test_automatic_privacy_review_allows_zero_detections() -> None:
+    request = replace(_request(), privacy_review_status="automatic_complete")
+
+    result = run_integrated_pipeline(request)
+
+    assert result.status == "success"
+    privacy_stage = result.stages[0]
+    assert privacy_stage.details["faces"] == 0
+    assert privacy_stage.details["plates"] == 0
+    assert privacy_stage.details["review_status"] == "completed"
+    assert privacy_stage.details["review_method"] == "automatic_detector"
+
+
+def test_review_calibration_is_rejected_before_h_loading() -> None:
+    payload = _calibration_payload()
+    quality = payload["quality"]
+    assert isinstance(quality, dict)
+    quality["status"] = "review"
+    calibration = load_calibration(json.dumps(payload).encode())
+    request = replace(_request(), calibration=calibration)
+
+    result = run_integrated_pipeline(request)
+
+    assert result.status == "failed"
+    assert result.failure_stage == "homography"
+    assert result.vision_result is None
 
 
 class _SkipGate:

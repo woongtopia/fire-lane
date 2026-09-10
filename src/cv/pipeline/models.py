@@ -15,6 +15,7 @@ from cv.timing import TimingCategory, TimingReport
 
 PipelineStatus = Literal["success", "review", "skipped", "failed"]
 StageStatus = Literal["success", "skipped", "failed"]
+PrivacyReviewStatus = Literal["automatic_complete", "manual_complete", "unreviewed"]
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,7 @@ class PipelineInput:
     road_predictor: Any = field(repr=False)
     obstacle_predictor: Any = field(repr=False)
     privacy_regions: tuple[PrivacyRegion, ...] = ()
+    privacy_review_status: PrivacyReviewStatus = "unreviewed"
     homography_payload: bytes | dict[str, Any] | None = field(default=None, repr=False)
     marker_layout: MarkerLayout | None = None
 

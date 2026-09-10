@@ -16,6 +16,7 @@ from cv.homography import (
     apply_homography,
     estimate_homography,
     load_homography,
+    validate_calibration_for_homography,
 )
 from cv.input.change_gate import ChangeGate, FileReferenceStore, FrameInput, FrameMetadata
 from cv.measurement import judge_width
@@ -242,13 +243,27 @@ def run_integrated_pipeline(
 
     try:
         def privacy_action():
-            masked = mask_image_bytes(request.image_bytes, request.privacy_regions)
+            review_evidence = {
+                "automatic_complete": "automatic_detector",
+                "manual_complete": "human_review",
+                "unreviewed": None,
+            }[request.privacy_review_status]
+            masked = mask_image_bytes(
+                request.image_bytes,
+                request.privacy_regions,
+                review_evidence=review_evidence,
+            )
             if not masked.can_persist:
                 raise ValueError(masked.failure_code or "masking_failed")
             return (
                 masked,
                 "masking_complete",
-                {"faces": masked.face_count, "plates": masked.plate_count},
+                {
+                    "faces": masked.face_count,
+                    "plates": masked.plate_count,
+                    "review_status": masked.review_status,
+                    "review_method": masked.review_method,
+                },
             )
 
         masked = stage("privacy_masking", privacy_action)
@@ -301,6 +316,7 @@ def run_integrated_pipeline(
                 return finish("skipped")
 
         def h_action():
+            validate_calibration_for_homography(request.calibration)
             preview = None
             bev = None
             if request.homography_payload is not None:

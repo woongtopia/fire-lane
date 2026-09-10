@@ -12,6 +12,7 @@ from .models import (
     PipelineInput,
     PipelineOptions,
     PipelineResult,
+    PrivacyReviewStatus,
     StageRecord,
 )
 from .vision_adapter import VisionAdapterError, build_vision_result
@@ -23,6 +24,7 @@ __all__ = [
     "PipelineInput",
     "PipelineOptions",
     "PipelineResult",
+    "PrivacyReviewStatus",
     "StageRecord",
     "VisionAdapterError",
     "build_vision_result",
