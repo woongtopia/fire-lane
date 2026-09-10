@@ -104,7 +104,15 @@ def _identity_calibration_payload() -> dict[str, object]:
             "captured_on": "2026-08-27",
         },
         "image_size": {"width_px": 8, "height_px": 6},
-        "quality": {"status": "pass"},
+        "valid_images": 8,
+        "calibration_rms_px": 0.5,
+        "quality": {
+            "status": "pass",
+            "rms_pass_threshold_px": 1.0,
+            "mean_view_rmse_px": 0.4,
+            "max_view_rmse_px": 0.7,
+            "min_charuco_corners_per_image": 6,
+        },
         "camera_matrix": camera_matrix,
         "dist_coeffs": [0.0, 0.0, 0.0, 0.0, 0.0],
         "distortion_model": "opencv_k1_k2_p1_p2_k3",
@@ -239,6 +247,58 @@ def test_photo_loader_rejects_video_calibration() -> None:
     camera["capture_mode"] = "video"
     with pytest.raises(UndistortionError, match="Capture mode mismatch"):
         calibration_from_payload(payload)
+
+
+@pytest.mark.parametrize("status", ["review", "PASS", "test_only", None])
+def test_operational_loader_requires_exact_lowercase_pass(status) -> None:
+    payload = _identity_calibration_payload()
+    quality = payload["quality"]
+    assert isinstance(quality, dict)
+    quality["status"] = status
+    with pytest.raises(UndistortionError, match="pass|quality.status"):
+        calibration_from_payload(payload)
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "rms_pass_threshold_px",
+        "mean_view_rmse_px",
+        "max_view_rmse_px",
+        "min_charuco_corners_per_image",
+    ],
+)
+def test_calibration_loader_rejects_missing_quality_metric(field) -> None:
+    payload = _identity_calibration_payload()
+    quality = payload["quality"]
+    assert isinstance(quality, dict)
+    quality.pop(field)
+    with pytest.raises(UndistortionError, match=field):
+        calibration_from_payload(payload)
+
+
+def test_calibration_loader_rejects_forged_pass_with_high_rms() -> None:
+    payload = _identity_calibration_payload()
+    payload["calibration_rms_px"] = 99.0
+    with pytest.raises(UndistortionError, match="RMS 1.0"):
+        calibration_from_payload(payload)
+
+
+def test_calibration_loader_rejects_pass_with_too_few_valid_images() -> None:
+    payload = _identity_calibration_payload()
+    payload["valid_images"] = 7
+    with pytest.raises(UndistortionError, match="at least 8"):
+        calibration_from_payload(payload)
+
+
+def test_review_calibration_can_be_loaded_for_diagnostics_only() -> None:
+    payload = _identity_calibration_payload()
+    quality = payload["quality"]
+    assert isinstance(quality, dict)
+    quality["status"] = "review"
+    payload["calibration_rms_px"] = 1.1
+    calibration = calibration_from_payload(payload, require_quality_pass=False)
+    assert calibration.calib_id == "test-phone-photo-8x6"
 
 
 def test_photo_calibration_loads_from_uploaded_json_bytes() -> None:

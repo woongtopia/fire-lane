@@ -105,6 +105,36 @@ def test_ultralytics_adapter_selects_only_road_class_and_resizes() -> None:
     assert result.metadata["adapter"] == "ultralytics"
 
 
+def test_ultralytics_adapter_removes_letterbox_padding_for_rectangular_image() -> None:
+    class Value:
+        def __init__(self, data: np.ndarray) -> None:
+            self.data = data
+
+    padded_mask = np.zeros((1, 100, 100), dtype=np.float32)
+    padded_mask[0, 25:50, :] = 1.0
+
+    class Result:
+        names = {0: "road"}
+        masks = Value(padded_mask)
+        boxes = type(
+            "Boxes",
+            (),
+            {"cls": np.asarray([0]), "conf": np.asarray([0.9])},
+        )()
+
+    class Model:
+        def predict(self, **_: object) -> list[Result]:
+            return [Result()]
+
+    image = np.zeros((100, 200, 3), dtype=np.uint8)
+    result = segment_road(image, UltralyticsRoadPredictor(Model()))
+
+    assert result.road_mask.shape == (100, 200)
+    assert result.road_mask[:50].all()
+    assert not result.road_mask[50:].any()
+    assert result.to_dict()["coordinate_space"] == "masked_reference_image_px"
+
+
 def test_interrupted_inference_carries_aborted_timing() -> None:
     image = np.zeros((4, 5, 3), dtype=np.uint8)
 

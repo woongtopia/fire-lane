@@ -32,6 +32,26 @@ def _resize_nearest(array: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
     return array[rows[:, None], columns[None, :]]
 
 
+def _restore_letterboxed_mask(mask: np.ndarray, shape: tuple[int, int]) -> np.ndarray:
+    """Ultralytics 추론 크기의 마스크를 입력 이미지 좌표로 복원한다."""
+
+    if mask.shape == shape:
+        return mask
+    mask_height, mask_width = mask.shape
+    target_height, target_width = shape
+    gain = min(mask_height / target_height, mask_width / target_width)
+    pad_width = (mask_width - target_width * gain) / 2
+    pad_height = (mask_height - target_height * gain) / 2
+    top = max(0, int(round(pad_height - 0.1)))
+    bottom = min(mask_height, int(round(mask_height - pad_height + 0.1)))
+    left = max(0, int(round(pad_width - 0.1)))
+    right = min(mask_width, int(round(mask_width - pad_width + 0.1)))
+    cropped = mask[top:bottom, left:right]
+    if cropped.size == 0:
+        raise RoadSegmentationError("Ultralytics mask padding produced an empty crop.")
+    return _resize_nearest(cropped, shape)
+
+
 def _class_name(names: Mapping[int, str] | Sequence[str], class_id: int) -> str:
     if isinstance(names, Mapping):
         return str(names.get(class_id, class_id)).strip().lower()
@@ -77,7 +97,7 @@ class UltralyticsRoadPredictor:
                 "metadata": {"adapter": "ultralytics", "selected_instances": 0},
             }
         combined = np.max(masks[selected].astype(np.float32), axis=0)
-        combined = _resize_nearest(combined, image.shape[:2])
+        combined = _restore_letterboxed_mask(combined, image.shape[:2])
         return {
             "road_probability": combined,
             "confidence": float(np.mean(confidences[selected])),

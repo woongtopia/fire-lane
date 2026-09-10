@@ -175,6 +175,11 @@ python -m streamlit run src/cv/apps/homography_app.py
 - 마커 ID별 실제 중심 좌표가 기록된 레이아웃 JSON
 - 마스킹 완료와 촬영 중 삼각대 고정 확인
 
+`load_calibration()`은 JSON을 읽고 품질 정보를 보존하는 형식 로더다. 실제 H
+생성·적용 직전에는 `validate_calibration_for_homography()`가 별도로 운영 승인을
+검사한다. 운영 입력은 `quality.status == "pass"`, RMS 1.0px 이하, 유효 이미지
+8장 이상이어야 하며 품질 필드의 누락·NaN/Inf·음수·상태와 RMS의 모순은 거부한다.
+
 촬영 세션 ID는 H 생성 시 자동으로 만든다. 일회성 ArUco 촬영에서는 렌즈 높이와
 Pitch/Roll/Yaw를 입력하지 않는다.
 

@@ -14,7 +14,12 @@ from .core import (
     undistort_pixel_points,
 )
 from .discovery import find_image_files, find_json_files
-from .io import load_calibration, load_layout, save_json
+from .io import (
+    load_calibration,
+    load_layout,
+    save_json,
+    validate_calibration_for_homography,
+)
 from .models import (
     CalibrationData,
     CaptureMetadata,
@@ -55,5 +60,6 @@ __all__ = [
     "transform_points",
     "undistort_pixel_points",
     "validate_camera_pose",
+    "validate_calibration_for_homography",
     "validate_homography_compatibility",
 ]

@@ -39,7 +39,9 @@ def test_measured_result_displays_total_and_stage_table() -> None:
     from .test_blur import _checkerboard_png
 
     app = AppTest.from_file(str(APP_PATH), default_timeout=20)
-    app.session_state["privacy_masked_artifact"] = mask_image_bytes(_checkerboard_png(), [])
+    app.session_state["privacy_masked_artifact"] = mask_image_bytes(
+        _checkerboard_png(), [], review_evidence="human_review"
+    )
     app.run()
     assert not app.exception
     labels = {metric.label for metric in app.metric}

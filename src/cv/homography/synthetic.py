@@ -51,10 +51,30 @@ def make_synthetic_scene(view: int = 0, distortion: bool = True) -> SyntheticSce
     width, height = 1600, 1200
     centers = np.asarray([[0, 0], [4, 0], [0, 5], [4, 5], [0, 10], [4, 10]], float)
     calibration_payload = {
+        "schema_version": 1,
         "test_only": True, "calib_id": "test-synthetic-camera",
+        "distortion_model": "opencv_k1_k2_p1_p2_k3",
+        "camera": {
+            "device": "synthetic-camera",
+            "lens": "synthetic-lens",
+            "capture_mode": "photo",
+        },
         "image_size": {"width_px": width, "height_px": height},
+        "valid_images": 8,
+        "calibration_rms_px": 0.1,
+        "quality": {
+            "status": "pass",
+            "rms_pass_threshold_px": 1.0,
+            "mean_view_rmse_px": 0.1,
+            "max_view_rmse_px": 0.2,
+            "min_charuco_corners_per_image": 12,
+        },
         "camera_matrix": [[1200., 0., 800.], [0., 1200., 600.], [0., 0., 1.]],
         "dist_coeffs": [-0.12, 0.02, 0.001, -0.001, 0.] if distortion else [0.] * 5,
+        "undistortion": {
+            "new_camera_matrix": [[1200., 0., 800.], [0., 1200., 600.], [0., 0., 1.]],
+            "valid_roi_xywh": [0, 0, width, height],
+        },
     }
     layout_payload = {
         "test_only": True, "layout_id": "test-synthetic-layout",

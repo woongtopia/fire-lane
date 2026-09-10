@@ -80,6 +80,18 @@ HEIC, 크기 변경본, 크롭본, 사진·영상을 섞은 폴더는 사용하�
 보증하지 않는다. 이미지별 최대 오차, 코너의 화면 전체 분포와 직선 피사체의 보정
 전/후도 함께 확인한다.
 
+운영에서 캘리브레이션 JSON을 사용할 때는 `quality.status`가 정확히 소문자
+`pass`여야 한다. 또한 `calibration_rms_px`는 유한한 `1.0 px` 이하,
+`valid_images`는 8 이상이어야 하며 `quality`에는 `rms_pass_threshold_px`,
+`mean_view_rmse_px`, `max_view_rmse_px`, `min_charuco_corners_per_image`가 모두
+유효한 값으로 기록되어야 한다. `review`, 누락 품질, NaN/Inf, 음수 또는
+`pass`와 RMS가 모순되는 결과는 운영용으로 사용하지 않는다. 최대 이미지 오차는
+필수 기록·검토 항목이지만 현재 별도의 합격 임계치는 없다.
+
+영상 왜곡 보정은 PyAV의 `av` 모듈을 직접 사용하므로 clean 환경의 공용 의존성에도
+반드시 선언되어야 한다. 로컬 PC에 우연히 설치된 `av`만으로는 재현 가능한 설치가
+아니다. 공유 `pyproject.toml`과 lock 파일은 통합 담당과 Git 담당이 관리한다.
+
 ## 결과와 개인정보 취급
 
 - 원본 사진·영상, 프레임, 모델과 대용량 결과를 Git 경로에 넣지 않는다.

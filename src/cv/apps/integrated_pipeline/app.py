@@ -228,6 +228,9 @@ if st.button("전체 CV 실행", type="primary", use_container_width=True, disab
                 _load_yolo(str(obstacle_model_path))
             ),
             privacy_regions=regions,
+            privacy_review_status=(
+                "unreviewed" if regions else "manual_complete"
+            ),
             homography_payload=None if h_upload is None else h_upload.getvalue(),
             marker_layout=marker_layout,
         )

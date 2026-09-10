@@ -4,6 +4,7 @@ import logging
 import math
 from collections.abc import Iterable
 from dataclasses import dataclass
+from itertools import combinations
 from typing import Any
 
 from cv.timing import (
@@ -176,6 +177,25 @@ def _single_boundary_intersection(polyline: tuple[Point, ...], station: float, n
     return intersections[0]
 
 
+def _section_intervals(
+    left: tuple[Point, ...],
+    right: tuple[Point, ...],
+    obstacles: Iterable[_ProjectedObstacle],
+    station: float,
+    merge_tolerance: float,
+) -> tuple[tuple[float, float], list[tuple[_ProjectedObstacle, tuple[float, float]]]]:
+    left_u = _single_boundary_intersection(left, station, "left_boundary_ground")
+    right_u = _single_boundary_intersection(right, station, "right_boundary_ground")
+    road = tuple(sorted((left_u, right_u)))
+    active = [
+        (item, interval)
+        for item in obstacles
+        if (interval := _obstacle_interval_at_station(item, station, merge_tolerance))
+        is not None
+    ]
+    return road, active
+
+
 def _merge_intervals(intervals: Iterable[tuple[float, float]]) -> list[tuple[float, float]]:
     merged: list[list[float]] = []
     for start, end in sorted((min(a, b), max(a, b)) for a, b in intervals):
@@ -186,9 +206,9 @@ def _merge_intervals(intervals: Iterable[tuple[float, float]]) -> list[tuple[flo
     return [(item[0], item[1]) for item in merged]
 
 
-def _longest_free_span(
+def _free_spans(
     road_interval: tuple[float, float], blocked: Iterable[tuple[float, float]]
-) -> tuple[float, tuple[float, float], list[tuple[float, float]]]:
+) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
     road_start, road_end = sorted(road_interval)
     clipped = [
         (max(road_start, min(a, b)), min(road_end, max(a, b)))
@@ -196,18 +216,147 @@ def _longest_free_span(
         if max(a, b) >= road_start and min(a, b) <= road_end
     ]
     merged = _merge_intervals((a, b) for a, b in clipped if b >= a)
-    candidates: list[tuple[float, float]] = []
+    spans: list[tuple[float, float]] = []
     cursor = road_start
     for start, end in merged:
         if start > cursor:
-            candidates.append((cursor, start))
+            spans.append((cursor, start))
         cursor = max(cursor, end)
     if cursor < road_end:
-        candidates.append((cursor, road_end))
+        spans.append((cursor, road_end))
+    return spans, merged
+
+
+def _longest_free_span(
+    road_interval: tuple[float, float], blocked: Iterable[tuple[float, float]]
+) -> tuple[float, tuple[float, float], list[tuple[float, float]]]:
+    road_start = min(road_interval)
+    candidates, merged = _free_spans(road_interval, blocked)
     if not candidates:
         return 0.0, (road_start, road_start), merged
     best = max(candidates, key=lambda interval: interval[1] - interval[0])
     return best[1] - best[0], best, merged
+
+
+def _linear_crossing_station(
+    station_start: float,
+    station_end: float,
+    first_start: float,
+    first_end: float,
+    second_start: float,
+    second_end: float,
+) -> float | None:
+    difference_start = first_start - second_start
+    difference_end = first_end - second_end
+    denominator = difference_end - difference_start
+    if abs(denominator) <= EPSILON:
+        return None
+    ratio = -difference_start / denominator
+    if EPSILON < ratio < 1.0 - EPSILON:
+        return station_start + ratio * (station_end - station_start)
+    return None
+
+
+def _probe_stations(start: float, end: float) -> tuple[float, float]:
+    margin = (end - start) * 1e-6
+    return start + margin, end - margin
+
+
+def _trajectory_values(
+    left: tuple[Point, ...],
+    right: tuple[Point, ...],
+    obstacles: tuple[_ProjectedObstacle, ...],
+    station: float,
+    merge_tolerance: float,
+) -> dict[str, float]:
+    road, _ = _section_intervals(left, right, obstacles, station, merge_tolerance)
+    values = {"road_start": road[0], "road_end": road[1]}
+    for index, obstacle in enumerate(obstacles):
+        interval = _obstacle_interval_at_station(obstacle, station, merge_tolerance)
+        if interval is None:
+            continue
+        start, end = sorted(interval)
+        values[f"obstacle_{index}_start"] = start
+        values[f"obstacle_{index}_end"] = end
+    return values
+
+
+def _critical_stations(
+    base_stations: Iterable[float],
+    left: tuple[Point, ...],
+    right: tuple[Point, ...],
+    obstacles: tuple[_ProjectedObstacle, ...],
+    merge_tolerance: float,
+) -> list[float]:
+    """Add internal breakpoints where linear free-span candidates can exchange rank."""
+    refined = set(base_stations)
+    ordered_base = sorted(refined)
+
+    # First split where road/obstacle interval endpoints cross. Within each resulting
+    # interval their lateral ordering, clipping, and overlap topology stay fixed.
+    for start, end in zip(ordered_base, ordered_base[1:], strict=False):
+        if end - start <= EPSILON:
+            continue
+        probe_start, probe_end = _probe_stations(start, end)
+        values_start = _trajectory_values(
+            left, right, obstacles, probe_start, merge_tolerance
+        )
+        values_end = _trajectory_values(left, right, obstacles, probe_end, merge_tolerance)
+        common_names = sorted(values_start.keys() & values_end.keys())
+        for first, second in combinations(common_names, 2):
+            crossing = _linear_crossing_station(
+                probe_start,
+                probe_end,
+                values_start[first],
+                values_end[first],
+                values_start[second],
+                values_end[second],
+            )
+            if crossing is not None:
+                refined.add(crossing)
+
+    critical = set(refined)
+    ordered_refined = sorted(refined)
+    for start, end in zip(ordered_refined, ordered_refined[1:], strict=False):
+        if end - start <= EPSILON:
+            continue
+        probe_start, probe_end = _probe_stations(start, end)
+        road_start, active_start = _section_intervals(
+            left, right, obstacles, probe_start, merge_tolerance
+        )
+        road_end, active_end = _section_intervals(
+            left, right, obstacles, probe_end, merge_tolerance
+        )
+        for hard_only in (False, True):
+            blocked_start = [
+                interval
+                for item, interval in active_start
+                if not hard_only or item.category == "hard"
+            ]
+            blocked_end = [
+                interval
+                for item, interval in active_end
+                if not hard_only or item.category == "hard"
+            ]
+            spans_start, _ = _free_spans(road_start, blocked_start)
+            spans_end, _ = _free_spans(road_end, blocked_end)
+            if len(spans_start) != len(spans_end):
+                critical.add((start + end) / 2.0)
+                continue
+            widths_start = [span_end - span_start for span_start, span_end in spans_start]
+            widths_end = [span_end - span_start for span_start, span_end in spans_end]
+            for first, second in combinations(range(len(widths_start)), 2):
+                crossing = _linear_crossing_station(
+                    probe_start,
+                    probe_end,
+                    widths_start[first],
+                    widths_end[first],
+                    widths_start[second],
+                    widths_end[second],
+                )
+                if crossing is not None:
+                    critical.add(crossing)
+    return sorted(critical)
 
 
 def _sample_stations(
@@ -300,36 +449,41 @@ def _judge_width_impl(
     timer.finish()
 
     timer.begin("cross_section_sampling", "processing")
+    merge_tolerance = data.config.station_merge_tolerance * scale
+    obstacle_stations: list[float] = []
+    for item in accepted:
+        if item.contact_station is not None:
+            obstacle_stations.extend(
+                (
+                    item.contact_station - merge_tolerance,
+                    item.contact_station,
+                    item.contact_station + merge_tolerance,
+                )
+            )
+        else:
+            obstacle_stations.extend(point[1] for point in item.footprint or ())
     stations = _sample_stations(
         start,
         end,
         data.config.section_interval * scale,
         [point[1] for point in left] + [point[1] for point in right],
-        [
-            station
-            for item in accepted
-            for station in (
-                [item.contact_station]
-                if item.contact_station is not None
-                else [point[1] for point in item.footprint or ()]
-            )
-        ],
+        obstacle_stations,
+    )
+    stations = _critical_stations(
+        stations,
+        left,
+        right,
+        tuple(accepted),
+        merge_tolerance,
     )
     timer.finish()
 
     timer.begin("width_calculation", "processing")
     sections: list[dict[str, Any]] = []
     for station in stations:
-        left_u = _single_boundary_intersection(left, station, "left_boundary_ground")
-        right_u = _single_boundary_intersection(right, station, "right_boundary_ground")
-        road = tuple(sorted((left_u, right_u)))
-        active_with_intervals = [
-            (item, interval)
-            for item in accepted
-            if (interval := _obstacle_interval_at_station(
-                item, station, data.config.station_merge_tolerance * scale
-            )) is not None
-        ]
+        road, active_with_intervals = _section_intervals(
+            left, right, accepted, station, merge_tolerance
+        )
         active = [item for item, _ in active_with_intervals]
         free_width, free_interval, blocked = _longest_free_span(
             road, [interval for _, interval in active_with_intervals]

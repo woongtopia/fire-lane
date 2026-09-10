@@ -17,8 +17,12 @@
 `masking_status="failed"`, `image_bytes=None`을 반환한다. 실패 상세 예외, 원본 경로,
 원본 파일명과 원본 bytes는 결과나 로그에 포함하지 않는다.
 
-검출기가 정상 완료했지만 얼굴과 번호판이 모두 0개이면 정책 계약에 따라 성공으로
-처리한다. 이는 검출 정확도를 보장한다는 뜻이 아니다.
+검출기가 정상 완료했지만 얼굴과 번호판이 모두 0개이면
+`review_status="completed"`, `review_method="automatic_detector"`로 성공 처리한다.
+사람이 개인정보 영역이 없음을 확인한 경우에는 `review_evidence="human_review"`를
+명시해야 0건 성공으로 처리한다. 빈 영역과 검수 증거가 함께 없으면
+`privacy_review_required`로 실패 폐쇄하며 이미지 bytes를 반환하지 않는다.
+검수 완료 표시는 검출 정확도를 보장한다는 뜻이 아니다.
 
 ## Python 사용 예
 
@@ -36,6 +40,20 @@ masked = mask_image_bytes(
 if masked.can_persist:
     masked_bytes = masked.image_bytes
 ```
+
+사람이 확인한 결과 개인정보 영역이 없는 경우의 호출은 다음과 같다.
+
+```python
+masked = mask_image_bytes(
+    externally_loaded_bytes,
+    [],
+    review_evidence="human_review",
+)
+```
+
+`detect_and_mask_image_bytes()`는 검출기가 예외 없이 결과를 반환한 경우 자동으로
+`review_method="automatic_detector"`를 기록한다. 영역을 직접 제공한 호출은
+`review_method="provided_regions"`로 기록된다.
 
 비마스킹 원본의 로컬 저장 함수는 제공하지 않는다. 후속 저장·업로드는
 `MaskedArtifact.can_persist`가 참일 때만 허용한다.

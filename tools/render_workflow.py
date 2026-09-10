@@ -626,7 +626,7 @@ def main() -> int:
         return 0
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(doc, encoding="utf-8")
+    OUT.write_text(doc, encoding="utf-8", newline="")
     print(f"→ {OUT}  ({len(doc):,} bytes)")
     return 0
 

@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 
 from .core import transform_points, undistort_pixel_points
+from .io import validate_calibration_for_homography
 from .models import (
     CalibrationData,
     CaptureMetadata,
@@ -81,6 +82,7 @@ def validate_homography_compatibility(
             )
 
         with recorder.stage(COMPATIBILITY_STAGES[2]):
+            validate_calibration_for_homography(calibration)
             checks = {
                 "calib_id": calibration.calib_id == artifact.calib_id,
                 "image_size": calibration.image_size == artifact.image_size,

@@ -8,12 +8,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from hashlib import sha256
 from io import BytesIO
-from typing import Protocol
+from typing import Literal, Protocol
 
 from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
 
 from .models import MaskedArtifact, PrivacyRegion
 from .timing import measured_call, timed_result, timed_stage
+
+ReviewEvidence = Literal["automatic_detector", "human_review"]
 
 
 @dataclass(frozen=True)
@@ -133,8 +135,10 @@ def mask_image_bytes(
     image_bytes: bytes,
     regions: Sequence[PrivacyRegion],
     config: BlurMaskConfig | None = None,
+    *,
+    review_evidence: ReviewEvidence | None = None,
 ) -> MaskedArtifact:
-    """검출 성공 후 받은 영역을 블러 처리한다. 실패 시 이미지 bytes를 반환하지 않는다."""
+    """검수 완료 증거가 있는 영역을 블러 처리한다. 실패 시 이미지 bytes를 반환하지 않는다."""
 
     config = config or BlurMaskConfig()
     try:
@@ -144,6 +148,12 @@ def mask_image_bytes(
         normalized_regions = tuple(regions)
         if any(not isinstance(region, PrivacyRegion) or not region.is_valid() for region in normalized_regions):
             return _failed("invalid_region", config)
+        if review_evidence not in {None, "automatic_detector", "human_review"}:
+            return _failed("invalid_review_evidence", config)
+        if not normalized_regions and review_evidence is None:
+            return _failed("privacy_review_required", config)
+
+        review_method = review_evidence or "provided_regions"
 
         for region in normalized_regions:
             box = _expanded_box(region, image.size, config.padding_ratio)
@@ -173,6 +183,8 @@ def mask_image_bytes(
             policy_version=config.policy_version,
             masked_sha256=sha256(masked_bytes).hexdigest(),
             failure_code=None,
+            review_status="completed",
+            review_method=review_method,
         )
     except (OSError, UnidentifiedImageError, ValueError, TypeError):
         return _failed("masking_failed", config)
@@ -196,4 +208,9 @@ def detect_and_mask_image_bytes(
         regions = measured_call("privacy_detection", "inference", detector.detect, image.copy())
     except Exception:  # 검출기 예외 세부 내용에는 경로·모델 정보가 포함될 수 있어 폐기한다.
         return _failed("detector_failed", config)
-    return mask_image_bytes(image_bytes, regions, config)
+    return mask_image_bytes(
+        image_bytes,
+        regions,
+        config,
+        review_evidence="automatic_detector",
+    )

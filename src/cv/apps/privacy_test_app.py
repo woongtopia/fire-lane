@@ -184,7 +184,11 @@ if st.button(
                 source_bytes, PanoramaxDetector(confidence, image_size, model_key)
             )
         else:
-            artifact = mask_image_bytes(source_bytes, regions)
+            artifact = mask_image_bytes(
+                source_bytes,
+                regions,
+                review_evidence="human_review",
+            )
     if artifact.can_persist:
         st.session_state["privacy_masked_artifact"] = artifact
         st.session_state["privacy_result_settings"] = {
@@ -225,6 +229,8 @@ if artifact is not None:
             **st.session_state.get("privacy_result_settings", {}),
             "can_persist": artifact.can_persist,
             "failure_code": artifact.failure_code,
+            "review_status": artifact.review_status,
+            "review_method": artifact.review_method,
             "timing": artifact.timing,
         })
     st.image(artifact.image_bytes, caption="마스킹 완료 이미지", use_container_width=True)

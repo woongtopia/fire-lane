@@ -23,6 +23,10 @@ class CalibrationData:
     dist_coeffs: np.ndarray
     image_size: tuple[int, int]
     camera_metadata: dict[str, Any] = field(default_factory=dict)
+    quality: dict[str, Any] | None = None
+    calibration_rms_px: Any = None
+    valid_images: Any = None
+    source_payload: dict[str, Any] | None = field(default=None, repr=False, compare=False)
 
     @classmethod
     def from_dict(cls, payload: dict[str, Any]) -> CalibrationData:
@@ -50,7 +54,20 @@ class CalibrationData:
             camera_metadata = {}
         if not isinstance(camera_metadata, dict):
             raise HomographyError("캘리브레이션 camera 정보는 객체여야 합니다.")
-        return cls(calib_id, camera_matrix, dist_coeffs, image_size, dict(camera_metadata))
+        quality = payload.get("quality")
+        if quality is not None and not isinstance(quality, dict):
+            raise HomographyError("캘리브레이션 quality 정보는 객체여야 합니다.")
+        return cls(
+            calib_id,
+            camera_matrix,
+            dist_coeffs,
+            image_size,
+            dict(camera_metadata),
+            None if quality is None else dict(quality),
+            payload.get("calibration_rms_px"),
+            payload.get("valid_images"),
+            dict(payload),
+        )
 
 
 _SESSION_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")

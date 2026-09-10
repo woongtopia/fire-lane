@@ -87,3 +87,10 @@ data/_migrate_journal.json
 # ★ web/workflow.html 은 생성물이지만 **커밋한다.** `docs.yml` 이
 #   MASTER §12 에서 만들고, `pages.yml` 이 그것을 배포한다.
 #   `web/data` 와 같은 취급이다(MASTER §12-10).
+
+# ★ 리뷰용 작업 디렉터리. venv · zip 해제본 · 임시 파일이 들어가는 곳이라
+#   커밋하지 않는다. (GitHub Desktop 이 이걸 통째로 스테이징한 적이 있다)
+.review/
+
+# ── 제출 산출물 ────────────────────────────────────────────
+# 현재 기획·설계 문서는 outputs/README.md 목록에 맞춰 함께 커밋한다.

@@ -50,12 +50,28 @@ def test_face_and_plate_are_strongly_blurred_and_counted():
     assert masked.getpixel((155, 115)) == original.getpixel((155, 115))
 
 
-def test_zero_detections_is_successful_completed_masking():
+def test_empty_regions_without_review_evidence_fail_closed():
     result = mask_image_bytes(_checkerboard_png(), [])
+    assert result.masking_status == "failed"
+    assert result.masked is False
+    assert result.image_bytes is None
+    assert result.failure_code == "privacy_review_required"
+    assert result.review_status == "not_completed"
+    assert result.review_method is None
+    assert result.can_persist is False
+
+
+def test_human_review_completed_with_zero_findings_is_successful():
+    result = mask_image_bytes(
+        _checkerboard_png(), [], review_evidence="human_review"
+    )
     assert result.masking_status == "success"
     assert result.masked is True
     assert result.face_count == result.plate_count == 0
     assert result.image_bytes is not None
+    assert result.review_status == "completed"
+    assert result.review_method == "human_review"
+    assert result.can_persist is True
 
 
 def test_invalid_image_fails_closed_without_bytes_or_hash():
@@ -98,11 +114,26 @@ def test_detector_output_is_blurred():
     result = detect_and_mask_image_bytes(_checkerboard_png(), StaticDetector())
     assert result.masking_status == "success"
     assert result.face_count == 1
+    assert result.review_status == "completed"
+    assert result.review_method == "automatic_detector"
+
+
+def test_detector_completed_with_zero_findings_is_successful():
+    class EmptyDetector:
+        def detect(self, image):
+            return []
+
+    result = detect_and_mask_image_bytes(_checkerboard_png(), EmptyDetector())
+    assert result.masking_status == "success"
+    assert result.face_count == result.plate_count == 0
+    assert result.review_status == "completed"
+    assert result.review_method == "automatic_detector"
+    assert result.can_persist is True
 
 
 def test_result_repr_never_contains_image_bytes():
     original_bytes = _checkerboard_png()
-    result = mask_image_bytes(original_bytes, [])
+    result = mask_image_bytes(original_bytes, [], review_evidence="human_review")
     assert repr(result.image_bytes) not in repr(result)
     assert repr(result).count("image_bytes") == 0
 
@@ -125,7 +156,7 @@ def test_source_metadata_is_not_copied_to_masked_png():
     source = BytesIO()
     image.save(source, format="PNG", pnginfo=metadata)
 
-    result = mask_image_bytes(source.getvalue(), [])
+    result = mask_image_bytes(source.getvalue(), [], review_evidence="human_review")
     reopened = Image.open(BytesIO(result.image_bytes))
     assert "private_path" not in reopened.info
 
@@ -155,7 +186,7 @@ def test_exif_orientation_is_applied_before_masking():
     exif[274] = 6
     image.save(source, format="JPEG", exif=exif)
 
-    result = mask_image_bytes(source.getvalue(), [])
+    result = mask_image_bytes(source.getvalue(), [], review_evidence="human_review")
 
     assert result.can_persist
     assert (result.width_px, result.height_px) == (20, 40)

@@ -346,7 +346,7 @@ def main() -> int:
 
     LOCK.write_text(json.dumps({"figures": made}, ensure_ascii=False,
                                indent=2, sort_keys=True) + "\n",
-                    encoding="utf-8")
+                    encoding="utf-8", newline="")
     for k in sorted(made):
         mark = " ★ 바뀜" if k in drift else ""
         print(f"  docs/figures/{k}.svg  {made[k]}{mark}")
