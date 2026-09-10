@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FILES = ("index.html", "style.css", "config.js")
 DIRECTORIES = ("js", "data", "assets")
 MARKER = "<body>"
+MODULE_ENTRY = "./js/main.js?v=BUILD"
 
 
 def _parse_time(value: str | None) -> datetime:
@@ -37,6 +38,8 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
         raise ValueError("output and map source must not contain each other")
     if len(commit) < 7 or any(c not in "0123456789abcdefABCDEF" for c in commit):
         raise ValueError("--commit must be a Git commit hash")
+    revision = commit.lower()
+    short = revision[:8]
 
     if output.exists():
         shutil.rmtree(output)
@@ -51,16 +54,16 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
         src = source / name
         if not src.is_dir():
             raise ValueError(f"required map directory is missing: {src}")
-        shutil.copytree(src, output / name)
+        destination = output / name / revision if name == "js" else output / name
+        shutil.copytree(src, destination)
 
-    short = commit[:8].lower()
     stamp = deployed_at.strftime("%Y-%m-%d %H:%M UTC")
     index_path = output / "index.html"
     index = index_path.read_text(encoding="utf-8")
     if MARKER not in index:
         raise ValueError("web/index.html has no <body> marker")
-    if "?v=BUILD" not in index:
-        raise ValueError("web/index.html has no cache-busting BUILD marker")
+    if MODULE_ENTRY not in index:
+        raise ValueError("web/index.html has no versioned JavaScript module entry")
 
     banner = f"""{MARKER}
 <div id=\"dev-review-banner\" role=\"status\" aria-label=\"개발 검수 배포 정보\">
@@ -78,16 +81,24 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
 #dev-review-banner span {{ opacity: .9; }}
 #dev-review-banner code {{ color: #fff; font: 700 11px/1.2 ui-monospace,monospace; }}
 @media (max-width: 640px) {{
-  #dev-review-banner {{ top: 7px; gap: 7px; padding: 6px 9px; }}
-  #dev-review-banner span {{ display: none; }}
+  #dev-review-banner {{
+    top: 7px; display: grid; grid-template-columns: auto auto;
+    max-width: calc(100vw - 14px); gap: 3px 8px; padding: 6px 9px;
+    justify-items: center; border-radius: 12px;
+  }}
+  #dev-review-banner strong {{ grid-column: 1; grid-row: 1; }}
+  #dev-review-banner code {{ grid-column: 2; grid-row: 1; }}
+  #dev-review-banner span {{ grid-column: 1 / -1; grid-row: 2; font-size: 10px; }}
 }}
 </style>"""
-    index = index.replace(MARKER, banner, 1).replace("?v=BUILD", f"?v={short}")
+    index = index.replace(MARKER, banner, 1)
+    index = index.replace(MODULE_ENTRY, f"./js/{revision}/main.js", 1)
+    index = index.replace("?v=BUILD", f"?v={revision}")
     index_path.write_text(index, encoding="utf-8")
 
     metadata = {
         "channel": "dev",
-        "commit": commit.lower(),
+        "commit": revision,
         "deployed_at": deployed_at.isoformat().replace("+00:00", "Z"),
     }
     (output / "deployment.json").write_text(
