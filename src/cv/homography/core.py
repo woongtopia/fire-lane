@@ -8,6 +8,7 @@ from datetime import datetime
 import cv2
 import numpy as np
 
+from .io import validate_calibration_for_homography
 from .models import CalibrationData, CaptureMetadata, HomographyError, MarkerLayout
 from .pose import DEFAULT_POSE_TOLERANCES
 from .timing import StageSpec, TimingRecorder, log_timing
@@ -90,6 +91,9 @@ def _calibration_payload(calibration: CalibrationData | None) -> dict[str, objec
     return {
         "calib_id": calibration.calib_id,
         "camera": dict(calibration.camera_metadata),
+        "calibration_rms_px": calibration.calibration_rms_px,
+        "valid_images": calibration.valid_images,
+        "quality": None if calibration.quality is None else dict(calibration.quality),
         "image_size": {
             "width_px": calibration.image_size[0],
             "height_px": calibration.image_size[1],
@@ -306,6 +310,7 @@ def _estimate_homography(
         if calibration is None and not test_only:
             raise HomographyError("실제 H 생성에는 호환되는 캘리브레이션 JSON이 필요합니다.")
         if calibration is not None and not test_only:
+            validate_calibration_for_homography(calibration)
             missing_metadata = [
                 name
                 for name in ("device", "lens", "capture_mode")
