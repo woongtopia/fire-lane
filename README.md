@@ -293,7 +293,7 @@ pull_data 는 그 둘을 부를 뿐 판정을 다시 쓰지 않는다.
 
 ```
 sources.yaml              데이터 정본. layers · datasets · outputs · retired
-src/contracts/            ★ 파트 간 유일한 접점. 세 파트가 이것만 import 한다
+src/contracts/            ★ 파트 간 유일한 접점. 파트들이 이것만 import 한다
   vision.py               영상판정 인터페이스 (MASTER §19 의 실행 가능한 사본)
 src/firelane/
   paths.py                경로 정본. FIRE_LANE_DATA 환경변수
@@ -434,7 +434,7 @@ web/data    지형 22타일 · 정사영상 1,423타일 포함 (크기는 web_ma
 
 ## 나는 어느 파트인가
 
-**2026-09-08부터 4인·4업무축, 기존 3개 파트 브랜치다.** 오창준의 현재 업무를 지혜(GIS), 가연(경로), 진욱(CV 전체)에게 나누고 재웅은 입력 API·⑥ 차량별 통행 판정·DB·PM·Infra를 담당한다. 원격 조직·브랜치 설정 변경은 이 문서 개정에 포함하지 않는다.
+**2026-09-10부터 4인·4업무축·4개 파트 브랜치다.** 지혜는 GIS, 가연은 경로, 진욱은 CV 전체를 맡고 재웅은 입력 API·⑥ 차량별 통행 판정·DB·PM·Infra를 담당한다. 경로 통합 브랜치는 `part/route`이며 기존 `part/**` 협업 규칙을 함께 적용한다(MASTER §12).
 
 ★ 이 파일은 루트라 **누구든 처음 본다.** 지금은 GIS 파이프라인 서술이 많은데
 그것은 `src/firelane/README.md` 가 정본이다(PLAN 이 그 정리를 든다).
@@ -442,7 +442,7 @@ web/data    지형 22타일 · 정사영상 1,423타일 포함 (크기는 web_ma
 | 나는 | 브랜치 | 볼 곳 | 문서 |
 |---|---|---|---|
 | GIS · Web — 우지혜 | `part/gis` | `src/firelane/` `data/` `web/` `docs/` | `src/firelane/README.md` |
-| 경로 알고리즘 — 이가연 | `part/gis` | 차량 제약 · 후보 경로 · 경로 평가 | `docs/PRD.md` · `docs/PLAN.md` |
+| 경로 알고리즘 — 이가연 | `part/route` | 차량 제약 · 후보 경로 · 경로 평가 | `docs/PRD.md` · `docs/PLAN.md` |
 | Vision · CV — 백진욱 | `part/cv` | `src/cv/` | (해당 파트가 쓴다) |
 | 통행 판정 · PM · Infra · API — 김재웅 | `part/infra` | `src/api/` `infra/` `Dockerfile.*` | `src/api/README.md` |
 

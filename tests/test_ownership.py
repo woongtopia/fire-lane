@@ -149,3 +149,25 @@ def test_strict_scope_is_not_empty():
         "  contract-strict job 이 아무것도 검사하지 않고 통과한다.\n"
         "  CODEOWNERS 줄 끝의 `# !strict` 태그가 지워지지 않았는지 보라.")
 
+
+def test_route_ownership_preserves_gis_review_and_strict_checks():
+    """경로 담당 규칙이 뒤의 포괄 규칙에 덮이거나 기존 검사가 약해지지 않는다."""
+    from owned_paths import is_strict
+
+    strict_paths = (
+        "src/firelane/seg/graph.py",
+        "src/firelane/seg/vehicle.py",
+        "tools/route_probe.py",
+        "tests/test_route_detour.py",
+    )
+    for path in (*strict_paths, "web/data/route_vehicle.json"):
+        assert owners_of(path) == {"@woongtopia/route", "@woongtopia/gis"}, path
+    assert all(is_strict(path) for path in strict_paths)
+    assert owners_of("src/api/route/detour.py") == {
+        "@woongtopia/route", "@woongtopia/infra", "@woongtopia/gis",
+    }
+    assert "@woongtopia/route" in owners_of("src/contracts/vision.py")
+    assert "@woongtopia/route" in owners_of("tests/test_contract.py")
+    assert is_strict("tests/test_contract.py")
+    assert owners_of("src/firelane/width.py") == {"@woongtopia/gis"}
+    assert owners_of("src/api/obs/upload.py") == {"@woongtopia/infra", "@woongtopia/gis"}
