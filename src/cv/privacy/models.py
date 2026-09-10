@@ -8,6 +8,8 @@ from typing import Literal
 
 RegionKind = Literal["face", "license_plate"]
 MaskingStatus = Literal["success", "failed"]
+ReviewStatus = Literal["completed", "not_completed"]
+ReviewMethod = Literal["automatic_detector", "human_review", "provided_regions"]
 UploadStatus = Literal["disabled", "uploaded", "failed"]
 
 
@@ -50,6 +52,8 @@ class MaskedArtifact:
     masked_sha256: str | None
     failure_code: str | None
     timing: dict | None = None
+    review_status: ReviewStatus = "not_completed"
+    review_method: ReviewMethod | None = None
 
     @property
     def can_persist(self) -> bool:
@@ -57,6 +61,7 @@ class MaskedArtifact:
             self.masking_status == "success"
             and self.masked is True
             and self.image_bytes is not None
+            and self.review_status == "completed"
         )
 
 

@@ -17,7 +17,7 @@ def test_s3_is_disabled_by_default_without_client_or_credentials_lookup():
         calls.append(config)
         raise AssertionError("비활성 상태에서 호출되면 안 된다")
 
-    artifact = mask_image_bytes(_checkerboard_png(), [])
+    artifact = mask_image_bytes(_checkerboard_png(), [], review_evidence="human_review")
     result = upload_masked_artifact(artifact, client_factory=forbidden_factory)
 
     assert result.upload_status == "disabled"
@@ -61,7 +61,7 @@ def test_enabled_upload_receives_masked_bytes_only():
             self.request = kwargs
 
     client = FakeS3()
-    artifact = mask_image_bytes(_checkerboard_png(), [])
+    artifact = mask_image_bytes(_checkerboard_png(), [], review_evidence="human_review")
     result = upload_masked_artifact(
         artifact,
         S3UploadConfig(s3_upload_enabled=True, bucket="private-test-bucket"),
@@ -81,7 +81,7 @@ def test_upload_error_is_sanitized():
         def put_object(self, **kwargs):
             raise RuntimeError("AWS_SECRET_ACCESS_KEY=do-not-leak")
 
-    artifact = mask_image_bytes(_checkerboard_png(), [])
+    artifact = mask_image_bytes(_checkerboard_png(), [], review_evidence="human_review")
     result = upload_masked_artifact(
         artifact,
         S3UploadConfig(s3_upload_enabled=True, bucket="private-test-bucket"),
@@ -94,7 +94,7 @@ def test_upload_error_is_sanitized():
 
 def test_tampered_masked_bytes_are_never_uploaded():
     calls = []
-    artifact = mask_image_bytes(_checkerboard_png(), [])
+    artifact = mask_image_bytes(_checkerboard_png(), [], review_evidence="human_review")
     tampered = MaskedArtifact(
         masking_status=artifact.masking_status,
         masked=artifact.masked,
@@ -108,6 +108,8 @@ def test_tampered_masked_bytes_are_never_uploaded():
         policy_version=artifact.policy_version,
         masked_sha256=artifact.masked_sha256,
         failure_code=artifact.failure_code,
+        review_status=artifact.review_status,
+        review_method=artifact.review_method,
     )
     result = upload_masked_artifact(
         tampered,

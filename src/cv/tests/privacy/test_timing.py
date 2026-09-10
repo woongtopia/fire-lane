@@ -33,7 +33,9 @@ def check_contract(result):
 def test_success_and_decode_failure_have_actual_time(monkeypatch):
     ticks = iter(range(0, 100_000_000, 1_000_000))
     monkeypatch.setattr(timing, "monotonic_ns", lambda: next(ticks))
-    good = check_contract(mask_image_bytes(_checkerboard_png(), []))
+    good = check_contract(
+        mask_image_bytes(_checkerboard_png(), [], review_evidence="human_review")
+    )
     assert good["total_s"] == 0.005
     bad = check_contract(mask_image_bytes(b"not-an-image", []))
     assert any(s["name"] == "image_decode" and s["status"] == "failed" for s in bad["stages"])
@@ -41,7 +43,7 @@ def test_success_and_decode_failure_have_actual_time(monkeypatch):
 
 
 def test_disabled_s3_has_skipped_transfer_and_no_client():
-    artifact = mask_image_bytes(_checkerboard_png(), [])
+    artifact = mask_image_bytes(_checkerboard_png(), [], review_evidence="human_review")
     result = upload_masked_artifact(artifact, client_factory=lambda _: pytest.fail("client called"))
     record = check_contract(result)
     transfer = next(s for s in record["stages"] if s["name"] == "s3_transfer")
@@ -53,7 +55,8 @@ def test_failed_transfer_and_logs_do_not_include_sensitive_exception(caplog):
         def put_object(self, **kwargs):
             raise RuntimeError("sensitive-secret")
     caplog.set_level(logging.INFO, logger="cv.privacy.timing")
-    result = upload_masked_artifact(mask_image_bytes(_checkerboard_png(), []),
+    result = upload_masked_artifact(mask_image_bytes(
+                                        _checkerboard_png(), [], review_evidence="human_review"),
                                     S3UploadConfig(True, "private-bucket"),
                                     client_factory=lambda _: Client())
     record = check_contract(result)
@@ -80,5 +83,7 @@ def test_detector_failure_is_timed_and_next_call_is_independent():
             raise RuntimeError("failed")
     failed = check_contract(detect_and_mask_image_bytes(_checkerboard_png(), Failed()))
     assert any(s["name"] == "privacy_detection" and s["status"] == "failed" for s in failed["stages"])
-    good = check_contract(mask_image_bytes(_checkerboard_png(), []))
+    good = check_contract(
+        mask_image_bytes(_checkerboard_png(), [], review_evidence="human_review")
+    )
     assert not any(s["name"] == "privacy_detection" for s in good["stages"])
