@@ -209,7 +209,7 @@ def run(*, apply: bool) -> int:
             s = s[:st] + new_body + s[en:]
 
     yaml.safe_load(s)          # ★ 즉시 검증
-    YAML.write_text(s, encoding="utf-8")
+    YAML.write_text(s, encoding="utf-8", newline="")
     print("\n적용 완료 · YAML 파싱 OK")
     return 0
 

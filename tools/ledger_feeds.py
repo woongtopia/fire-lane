@@ -219,7 +219,7 @@ def run(*, apply: bool) -> int:
         s = s[:st] + add + nb + s[en:]
 
     yaml.safe_load(s)
-    YAML.write_text(s, encoding="utf-8")
+    YAML.write_text(s, encoding="utf-8", newline="")
     print("\n적용 · YAML 파싱 OK")
     return 0
 

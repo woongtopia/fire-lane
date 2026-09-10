@@ -1,0 +1,143 @@
+{
+  "_comment": [
+    "역할별 최소 권한의 정본. README 의 산문이 아니라 이 파일이 기준이다.",
+    "산문으로만 두면 코드가 부르는 API 와 어긋난다 - 실제로 어긋나 있었다.",
+    "조회 API 는 ListObjectsV2 를 부르는데 문서에는 GetObject 만 적혀 있었고,",
+    "그대로 적용하면 GET /obs/{obs_id} 가 AccessDenied 로 죽는다.",
+    "",
+    "강제자: tests/test_obs_s3.py::test_iam_policy_covers_every_s3_call 이",
+    "코드가 부르는 S3 API 와 이 파일의 Action 목록을 대조한다.",
+    "",
+    "<RAW> <MASKED> 는 배포 시 실제 버킷 이름으로 치환한다."
+  ],
+  "raw_uploader": {
+    "_role": "fire-lane-obs-upload. 미마스킹 원본을 RAW 버킷에 적재한다.",
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid": "RawPrefixWrite",
+        "Effect": "Allow",
+        "Action": ["s3:PutObject", "s3:PutObjectTagging", "s3:GetObject"],
+        "Resource": "arn:aws:s3:::<RAW>/obs/*/raw/*"
+      },
+      {
+        "Sid": "RawPrefixList",
+        "_why": "_upload_raw_unlocked 가 미완료 적재 잔해를 list_objects_v2 로 본다.",
+        "Effect": "Allow",
+        "Action": "s3:ListBucket",
+        "Resource": "arn:aws:s3:::<RAW>",
+        "Condition": {"StringLike": {"s3:prefix": ["obs/*"]}}
+      },
+      {
+        "Sid": "SessionClosedCheck",
+        "_why": "게시·복구 대기 세션에 RAW 를 다시 넣지 않으려면 세 마커를 읽어야 한다.",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": [
+          "arn:aws:s3:::<MASKED>/obs/*/published/meta.json",
+          "arn:aws:s3:::<MASKED>/obs/*/process/verification.json",
+          "arn:aws:s3:::<MASKED>/obs/*/process/raw-delete.json"
+        ]
+      },
+      {
+        "Sid": "SharedSessionLock",
+        "_why": "적재와 게시가 같은 잠금을 공유한다. 조건부 삭제에 IfMatch 를 쓴다.",
+        "Effect": "Allow",
+        "Action": [
+          "s3:PutObject", "s3:PutObjectTagging", "s3:GetObject", "s3:DeleteObject"
+        ],
+        "Resource": "arn:aws:s3:::<MASKED>/obs/*/process/lock.json"
+      }
+    ]
+  },
+  "processing_worker": {
+    "_role": "fire-lane-obs fetch|finalize. RAW 를 반입하고 검증본을 게시한 뒤 원본을 파기한다.",
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid": "RawReadAndPurge",
+        "_why": "purge 가 버전과 삭제 마커까지 지운다. 마커를 남기면 '지웠다' 가 거짓이 된다.",
+        "Effect": "Allow",
+        "Action": [
+          "s3:GetObject", "s3:GetObjectVersion",
+          "s3:DeleteObject", "s3:DeleteObjectVersion"
+        ],
+        "Resource": "arn:aws:s3:::<RAW>/obs/*/raw/*"
+      },
+      {
+        "Sid": "RawListAndVersioning",
+        "_why": "list_objects_v2 · list_object_versions · get_bucket_versioning 을 부른다.",
+        "Effect": "Allow",
+        "Action": [
+          "s3:ListBucket", "s3:ListBucketVersions", "s3:GetBucketVersioning"
+        ],
+        "Resource": "arn:aws:s3:::<RAW>"
+      },
+      {
+        "Sid": "MaskedWrite",
+        "Effect": "Allow",
+        "Action": ["s3:PutObject", "s3:PutObjectTagging", "s3:GetObject"],
+        "Resource": "arn:aws:s3:::<MASKED>/obs/*"
+      },
+      {
+        "Sid": "MaskedList",
+        "_why": "게시 전 잔존 확인과 세션 조회.",
+        "Effect": "Allow",
+        "Action": "s3:ListBucket",
+        "Resource": "arn:aws:s3:::<MASKED>",
+        "Condition": {"StringLike": {"s3:prefix": ["obs/*"]}}
+      },
+      {
+        "Sid": "ReleaseSessionLock",
+        "Effect": "Allow",
+        "Action": "s3:DeleteObject",
+        "Resource": "arn:aws:s3:::<MASKED>/obs/*/process/lock.json"
+      }
+    ]
+  },
+  "read_api": {
+    "_role": "api.obsapi:app. VERIFIED 세션만 presigned URL 로 내보낸다.",
+    "_deny": [
+      "RAW 버킷 권한 없음. PutObject·DeleteObject 없음.",
+      "process/* 접근 없음 - 감사·분석 원문은 비공개다."
+    ],
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid": "ReadPublishedAndMaskedFrames",
+        "Effect": "Allow",
+        "Action": "s3:GetObject",
+        "Resource": [
+          "arn:aws:s3:::<MASKED>/obs/*/published/meta.json",
+          "arn:aws:s3:::<MASKED>/obs/*/masked/frames/*"
+        ]
+      },
+      {
+        "Sid": "ListSessionsPrefix",
+        "_why": "_sessions() 가 Delimiter='/' 로 list_objects_v2 를 부른다. ListObjectsV2 에는 s3:ListBucket 이 필수다.",
+        "Effect": "Allow",
+        "Action": "s3:ListBucket",
+        "Resource": "arn:aws:s3:::<MASKED>",
+        "Condition": {"StringLike": {"s3:prefix": ["obs/*"]}}
+      }
+    ]
+  },
+  "lock_admin": {
+    "_role": "fire-lane-obs-lock. 만료 잠금을 운영자 승인으로 정리한다.",
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Sid": "ReadAndConditionalDeleteLock",
+        "Effect": "Allow",
+        "Action": ["s3:GetObject", "s3:DeleteObject"],
+        "Resource": "arn:aws:s3:::<MASKED>/obs/*/process/lock.json"
+      },
+      {
+        "Sid": "WriteCleanupAudit",
+        "Effect": "Allow",
+        "Action": ["s3:PutObject", "s3:PutObjectTagging"],
+        "Resource": "arn:aws:s3:::<MASKED>/obs/*/process/lock-cleanup/*"
+      }
+    ]
+  }
+}
