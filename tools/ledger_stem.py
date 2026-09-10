@@ -285,7 +285,7 @@ def run(*, apply: bool) -> int:
         wrote += 1
 
     yaml.safe_load(s)
-    YAML.write_text(s, encoding="utf-8")
+    YAML.write_text(s, encoding="utf-8", newline="")
     print(f"\n기입 {wrote}건 · YAML 파싱 OK")
     print("★ file/files 는 아직 지우지 않았다. 도구가 stem 을 읽도록")
     print("  바꾼 뒤에 지운다 — 한 번에 둘을 바꾸면 무엇이 깨졌는지 모른다.")
