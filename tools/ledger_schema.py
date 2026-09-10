@@ -234,7 +234,7 @@ def run(*, apply: bool, check: bool) -> int:
 
     if apply:
         yaml.safe_load(s)
-        YAML.write_text(s, encoding="utf-8")
+        YAML.write_text(s, encoding="utf-8", newline="")
         print("\n적용 · YAML 파싱 OK")
     print(f"\n읽음 {ok} · 실패 {err} · 대상아님 {skip}"
           + (f" · ★ 드리프트 {drift}" if check else ""))
