@@ -99,7 +99,7 @@ REPO_SETTINGS = {
 }
 
 # 수명이 영구인 브랜치. 사라지면 그 사실을 아무도 안 알려준다.
-PERMANENT = ("main", "dev", "part/gis", "part/cv", "part/infra")
+PERMANENT = ("main", "dev", "part/gis", "part/route", "part/cv", "part/infra")
 
 
 def _gh(path: str):
