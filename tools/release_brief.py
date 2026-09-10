@@ -44,9 +44,38 @@ WATCH = {
 }
 
 
+def _safe_stdout() -> None:
+    """인코딩 때문에 브리핑이 제 표를 못 찍고 죽지 않게 한다.
+
+    2026-09-07. 팀 기계(Windows·cp949)에서 이 도구가 **판정 표까지만 찍고
+    죽었다.** `—` 가 cp949 에 없다. `MASTER 12-8b` 0단계가 릴리즈 PR
+    마다 이 도구를 요구하는데 그 절차가 끝까지 돈 적이 없었다는 뜻이다.
+
+    같은 사건의 같은 처리가 `src/api/obs/log.py::_safe_stream` 과
+    `tools/encoding_check.py::_safe_stdout` 에 있다.
+    """
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        try:
+            reconfigure(errors="backslashreplace")
+        except (ValueError, OSError):    # 이미 감싸졌거나 재설정 불가
+            pass
+
+
 def _at(ref: str, rel: str) -> str | None:
+    """`git show` 로 base 시점의 파일을 읽는다.
+
+    UTF-8 을 **명시한다.** `text=True` 만 쓰면 파이썬이 부모의 locale 로
+    읽는데 Windows 에서 그것이 cp949 이고, git 은 blob 바이트를 그대로
+    내보내므로 한글이 든 `sources.yaml` 에서 리더 스레드가 죽는다. 그러면
+    `stdout` 이 `None` 이 되어 "읽을 수 없다" 로 조용히 흘러간다.
+
+    이 저장소의 텍스트는 UTF-8 이 강제된다(`.gitattributes` ·
+    `tools/encoding_check.py`). 그래서 여기서 UTF-8 이 맞다.
+    """
     r = subprocess.run(["git", "show", f"{ref}:{rel}"],
-                       cwd=ROOT, capture_output=True, text=True)
+                       cwd=ROOT, capture_output=True,
+                       encoding="utf-8", errors="replace")
     return r.stdout if r.returncode == 0 else None
 
 
@@ -93,6 +122,7 @@ def main() -> int:
     base = args[args.index("--base") + 1] if "--base" in args else "dev"
     md = "--md" in args
 
+    _safe_stdout()
     rows: list[tuple[str, str, str, str, bool]] = []
     for label, rel in WATCH.items():
         a, b = _facts(rel, _at(f"origin/{base}", rel)), _facts(rel, _now(rel))
