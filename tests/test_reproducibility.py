@@ -479,6 +479,40 @@ def test_web_manifest_is_cwd_independent():
         assert bad not in code, f"cwd 상대경로가 되살아났다: {bad}"
 
 
+def test_web_manifest_fingerprints_committed_lf_bytes():
+    """Windows 작업 트리와 새 checkout의 지문이 같아야 한다.
+
+    Git은 ``text eol=lf`` 파일을 커밋할 때 CRLF를 LF로 정규화한다. 작업
+    트리 원본을 그대로 해시하면 Windows에서는 통과하고 CI checkout에서는
+    실패하는 매니페스트가 만들어진다.
+    """
+    from firelane.webmanifest import normalize_committed_bytes
+
+    crlf = b'{\r\n  "value": 1\r\n}'
+    lf = b'{\n  "value": 1\n}'
+
+    assert normalize_committed_bytes(crlf, ".json") == lf
+    assert normalize_committed_bytes(crlf, ".png") == crlf
+
+
+def test_web_manifest_checks_processed_source_hashes():
+    """웹 파일이 같아도 처리 원본이 바뀌면 계보 검사는 실패해야 한다."""
+    from firelane.webmanifest import manifest_differences
+
+    old = {
+        "source": {"_manifest.json": {"sha256": "old", "bytes": 10}},
+        "files": {},
+        "tiles_digest": "tiles",
+    }
+    new = {
+        "source": {"_manifest.json": {"sha256": "new", "bytes": 10}},
+        "files": {},
+        "tiles_digest": "tiles",
+    }
+
+    assert manifest_differences(old, new) == ["원본 변경됨  _manifest.json"]
+
+
 def test_paths_match_layer_table():
     """paths.py 의 계층 경로가 MASTER §18-1 표와 같은가.
 
