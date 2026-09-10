@@ -26,6 +26,7 @@ PARAM 없음
 from __future__ import annotations
 
 import re
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -70,3 +71,20 @@ def test_ci_runs_everything_through_uv():
     assert not bad, (
         "CI 가 시스템 인터프리터를 부른다. `uv run` 을 붙여라.\n"
         + "\n".join(bad))
+
+
+def test_contract_ci_runs_cv_tests():
+    """공용 초록불이 루트 테스트만 보고 CV 테스트를 놓치지 않는다."""
+    contract = (ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8")
+    commands = [line.strip() for line in contract.splitlines() if "uv run pytest" in line]
+    assert any("tests/" in line and "src/cv" in line for line in commands), (
+        "contract CI 전체 테스트가 `tests/` 와 `src/cv` 를 함께 실행해야 한다."
+    )
+
+
+def test_pytest_collects_cv_with_importlib_mode():
+    """같은 이름의 CV 테스트 모듈도 서로 충돌하지 않게 수집한다."""
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    pytest_config = config["tool"]["pytest"]["ini_options"]
+    assert pytest_config["testpaths"] == ["tests", "src/cv"]
+    assert "--import-mode=importlib" in pytest_config["addopts"]
