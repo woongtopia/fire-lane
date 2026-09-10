@@ -336,6 +336,12 @@
               <td class="p-2.5 font-mono text-sky-700 font-semibold">part/gis</td>
             </tr>
             <tr>
+              <td class="p-2.5 font-bold text-orange-700">경로</td>
+              <td class="p-2.5"><code class="font-mono">part/route</code> pull 조건 확인</td>
+              <td class="p-2.5">차량 제약 · 그래프 · 후보 경로 · 경로 평가</td>
+              <td class="p-2.5 font-mono text-orange-700 font-semibold">part/route</td>
+            </tr>
+            <tr>
               <td class="p-2.5 font-bold text-purple-700">CV</td>
               <td class="p-2.5"><code class="font-mono">part/cv</code></td>
               <td class="p-2.5 font-mono">src/cv/</td>
@@ -410,7 +416,7 @@
             <span class="text-[10px] bg-white border border-sky-200 text-sky-700 px-1.5 py-0.5 rounded font-bold">Staging</span>
           </div>
           <div class="text-[11px] text-slate-700 space-y-0.5 font-sans">
-            <div>&bull; <b>누가:</b> gis(우지혜: GIS, 이가연: 경로) / cv(백진욱: CV 통합) / infra(김재웅: PM·인프라)</div>
+            <div>&bull; <b>누가:</b> gis(우지혜: GIS) / route(이가연: 경로) / cv(백진욱: CV 통합) / infra(김재웅: PM·인프라)</div>
             <div>&bull; <b>머지 방식:</b> feat &rarr; part는 Squash / dev &rarr; part는 Merge Commit</div>
             <div>&bull; <b>수명:</b> 영구 (직푸시 차단)</div>
           </div>
@@ -599,7 +605,7 @@ export FIRE_LANE_INBOX=/mnt/c/Users/&lt;사용자명&gt;/Downloads</pre>
           </div>
           <div class="bg-slate-50 p-3 rounded border border-slate-200">
             <b class="text-slate-900 block mb-1">파트별 브랜치</b>
-            GIS: <code class="text-sky-700 font-semibold font-mono">part/gis</code> | CV: <code class="text-purple-700 font-semibold font-mono">part/cv</code> | Infra: <code class="text-emerald-700 font-semibold font-mono">part/infra</code>
+            GIS: <code class="text-sky-700 font-semibold font-mono">part/gis</code> | 경로: <code class="text-orange-700 font-semibold font-mono">part/route</code> | CV: <code class="text-purple-700 font-semibold font-mono">part/cv</code> | Infra: <code class="text-emerald-700 font-semibold font-mono">part/infra</code>
           </div>
         </div>
       </div>
@@ -645,7 +651,7 @@ git push -u origin feat/gis-오늘작업이름
       <!-- 파트 통합 PR 담당 카드 -->
       <div class="border border-slate-200 rounded-lg p-3.5 bg-white shadow-sm flex items-center justify-between text-xs" data-slot="12-8c" data-canon="MASTER §12-8c">
         <div class="text-blue-900">
-          <b>파트 통합 PR 담당 (§12-8c):</b> <code class="font-mono">part/* &rarr; dev</code> PR은 충돌 방지를 위해 파트별 1인(GIS: <b>우지혜</b> / CV: <b>백진욱</b> / Infra: <b>김재웅</b>)만 올립니다.
+          <b>파트 통합 PR 담당 (§12-8c):</b> <code class="font-mono">part/* &rarr; dev</code> PR은 충돌 방지를 위해 파트별 1인(GIS: <b>우지혜</b> / 경로: <b>이가연</b> / CV: <b>백진욱</b> / Infra: <b>김재웅</b>)만 올립니다.
         </div>
         <span class="canon-tag ml-2 shrink-0">정본: MASTER §12-8c</span>
       </div>
@@ -1055,9 +1061,14 @@ git push -u origin feat/gis-revert   # PR 로 되돌린다</pre>
         </div>
         <div class="space-y-2 font-mono text-[11px]">
           <div class="bg-slate-50 p-2.5 rounded border border-slate-200">
-            <span class="text-sky-700 font-bold block">GIS / Web 우지혜 · 경로 이가연</span>
+            <span class="text-sky-700 font-bold block">GIS / Web 우지혜</span>
             <span class="text-slate-700 font-sans block mt-0.5">경로: <code class="text-slate-900">src/firelane/, data/, web/, docs/</code></span>
             <span class="text-slate-500 font-sans text-[10px]">데이터 파이프라인, 판정 알고리즘, 지도 UI</span>
+          </div>
+          <div class="bg-slate-50 p-2.5 rounded border border-slate-200">
+            <span class="text-orange-700 font-bold block">경로 알고리즘 이가연</span>
+            <span class="text-slate-700 font-sans block mt-0.5">경로: <code class="text-slate-900">src/firelane/seg/graph.py, src/firelane/seg/vehicle.py, tools/route_probe.py, web/data/route_vehicle.json</code> (GIS 공동 소유)</span>
+            <span class="text-slate-500 font-sans text-[10px]">차량 제약, 그래프, 후보 경로, 경로 평가 · 공통 계약은 CODEOWNERS 기준</span>
           </div>
           <div class="bg-slate-50 p-2.5 rounded border border-slate-200">
             <span class="text-purple-700 font-bold block">Vision / CV 통합 백진욱</span>
