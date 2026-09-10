@@ -26,6 +26,8 @@ def _publish_timing(started: int, stage_started: int, name: str, status: str, si
     return timing
 
 SUPPORTED_DISTORTION_MODEL = "opencv_k1_k2_p1_p2_k3"
+CALIBRATION_RMS_PASS_THRESHOLD_PX = 1.0
+MIN_VALID_CALIBRATION_IMAGES = 8
 INPUT_ROTATIONS = (
     "auto",
     "clockwise_90",
@@ -67,6 +69,20 @@ def _positive_int(value: object, field: str) -> int:
         raise UndistortionError(f"{field} must be a positive integer.") from exc
     if parsed <= 0 or parsed != value:
         raise UndistortionError(f"{field} must be a positive integer.")
+    return parsed
+
+
+def _non_negative_float(value: object, field: str) -> float:
+    if isinstance(value, bool):
+        raise UndistortionError(f"{field} must be a non-negative finite number.")
+    try:
+        parsed = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError) as exc:
+        raise UndistortionError(
+            f"{field} must be a non-negative finite number."
+        ) from exc
+    if not np.isfinite(parsed) or parsed < 0:
+        raise UndistortionError(f"{field} must be a non-negative finite number.")
     return parsed
 
 
@@ -149,10 +165,36 @@ def calibration_from_payload(
         )
 
     quality = _mapping(payload.get("quality"), "quality")
-    if require_quality_pass and quality.get("status") != "pass":
+    quality_status = quality.get("status")
+    if quality_status not in {"pass", "review"}:
         raise UndistortionError(
-            f"Calibration quality must be 'pass'; received {quality.get('status')!r}."
+            "quality.status must be exactly 'pass' or 'review'."
         )
+    calibration_rms = _non_negative_float(
+        payload.get("calibration_rms_px"), "calibration_rms_px"
+    )
+    valid_images = _positive_int(payload.get("valid_images"), "valid_images")
+    rms_threshold = _non_negative_float(
+        quality.get("rms_pass_threshold_px"), "quality.rms_pass_threshold_px"
+    )
+    _non_negative_float(quality.get("mean_view_rmse_px"), "quality.mean_view_rmse_px")
+    _non_negative_float(quality.get("max_view_rmse_px"), "quality.max_view_rmse_px")
+    _positive_int(
+        quality.get("min_charuco_corners_per_image"),
+        "quality.min_charuco_corners_per_image",
+    )
+    if not np.isclose(rms_threshold, CALIBRATION_RMS_PASS_THRESHOLD_PX):
+        raise UndistortionError(
+            "quality.rms_pass_threshold_px must match the project threshold 1.0."
+        )
+    if require_quality_pass and quality_status != "pass":
+        raise UndistortionError(
+            f"Calibration quality must be 'pass'; received {quality_status!r}."
+        )
+    if require_quality_pass and calibration_rms > CALIBRATION_RMS_PASS_THRESHOLD_PX:
+        raise UndistortionError("A pass calibration cannot exceed RMS 1.0 px.")
+    if require_quality_pass and valid_images < MIN_VALID_CALIBRATION_IMAGES:
+        raise UndistortionError("A pass calibration requires at least 8 valid images.")
 
     image_size = _mapping(payload.get("image_size"), "image_size")
     width = _positive_int(image_size.get("width_px"), "image_size.width_px")
