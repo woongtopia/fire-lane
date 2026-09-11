@@ -41,7 +41,36 @@ SKIP_DIR = {".git", ".venv", "node_modules", "__pycache__",
 #   _manifest.json 과 segments.fingerprint.json 은 **바이트 sha256** 으로
 #   계보를 대조한다. 개행 하나만 붙여도 sha 가 바뀌어 lineage 가 교착에
 #   빠진다(2026-08-21 실제로 겪음). 고치려면 생성하는 코드를 고쳐야 한다.
+#   ★ 접두사는 **posix 표기**로 적는다. 대조는 `Path.as_posix()` 로 한다 —
+#     Windows 에서 `str(Path)` 는 `data\baseline\...` 라 `data/baseline/` 로는
+#     한 건도 안 걸린다. 그러면 봉인 사본이 "손으로 쓰는 파일" 로 분류돼
+#     **팀 기계에서만** 커밋이 막힌다(2026-09-07 실제로 겪음). 같은 이유로
+#     `SKIP_DIR` 의 `data/raw` 도 posix 로 대조한다.
 GENERATED = ("data/processed/", "data/golden/", "data/baseline/", "web/data/")
+
+
+def is_generated(p: Path) -> bool:
+    """생성물인가. 손으로 고치면 안 되고 위반이어도 커밋을 막지 않는다."""
+    return p.as_posix().startswith(GENERATED)
+
+
+def _safe_stdout() -> None:
+    """인코딩 때문에 검사 결과 출력이 검사를 죽이지 못하게 한다.
+
+    ★ 팀 기계가 Windows(cp949) 다. 이 파일의 메시지는 한글이고 `—` 는
+      cp949 에 **없다.** 그대로 두면 위반을 보고하려는 `print` 가
+      `UnicodeEncodeError` 로 터진다 — 무엇이 걸렸는지 아무도 못 본 채
+      pre-commit 이 traceback 만 남기고 멈춘다. 2026-09-07 실제로 겪었다.
+
+      검사가 제 결과를 못 찍고 죽는 것은 검사가 없는 것보다 나쁘다.
+      같은 이유의 같은 처리가 `src/api/obs/log.py::_safe_stream` 에 있다.
+    """
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        try:
+            reconfigure(errors="backslashreplace")
+        except (ValueError, OSError):    # 이미 감싸졌거나 재설정 불가
+            pass
 
 
 def tracked() -> list[Path]:
@@ -93,12 +122,13 @@ def fix(p: Path, b: bytes) -> bool:
 
 
 def main() -> int:
+    _safe_stdout()
     do_fix = "--fix" in sys.argv
     hits, fixed = [], 0
 
     for p in tracked():
-        portable = p.as_posix()
-        if any(s in portable for s in SKIP_DIR):
+        rel = p.as_posix()
+        if any(s in rel for s in SKIP_DIR):
             continue
         if p.suffix.lower() not in TEXT_EXT:
             continue
@@ -107,13 +137,13 @@ def main() -> int:
         bad, b = check(p)
         if not bad:
             continue
-        gen = portable.startswith(GENERATED)
+        gen = is_generated(p)
         hits.append((p, bad, gen))
         if do_fix and not gen and "비UTF-8" not in bad and fix(p, b):
             fixed += 1
 
     if not any(not g for _, _, g in hits):
-        print("인코딩 OK - 손으로 쓰는 파일은 전부 UTF-8 · LF · 개행 있음"
+        print("인코딩 OK — 손으로 쓰는 파일은 전부 UTF-8 · LF · 개행 있음"
               + (f" (생성물 {sum(1 for _,_,g in hits if g)}건은 대상 아님)" if hits else ""))
         return 0
 
@@ -121,11 +151,11 @@ def main() -> int:
     gen = [(p, b) for p, b, g in hits if g]
 
     if hand:
-        print(f"손으로 쓰는 파일 {len(hand)}건 - 고쳐야 한다")
+        print(f"손으로 쓰는 파일 {len(hand)}건 — 고쳐야 한다")
         for p, bad in sorted(hand):
             print(f"  {','.join(bad):16s} {p}")
     if gen:
-        print(f"\n생성물 {len(gen)}건 - 손대지 마라. 생성하는 코드를 고쳐라.")
+        print(f"\n생성물 {len(gen)}건 — 손대지 마라. 생성하는 코드를 고쳐라.")
         print("  (_manifest.json · fingerprint 는 바이트 sha 로 계보를 대조한다)")
         for p, bad in sorted(gen)[:8]:
             print(f"  {','.join(bad):16s} {p}")

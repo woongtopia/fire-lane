@@ -132,7 +132,7 @@ def _yaml_rewrite(pairs: list[dict], *, apply: bool) -> list[str]:
             s = s.replace(o_stem, n_stem)
             hits.append(f"{o_stem} → {n_stem}  ({n}곳)")
     if apply:
-        YAML.write_text(s, encoding="utf-8")
+        YAML.write_text(s, encoding="utf-8", newline="")
     return hits
 
 
@@ -157,7 +157,7 @@ def _fix_ext_wildcards(*, apply: bool) -> list[str]:
         s = s.replace(f"{m}.*", f"{m}.{ext}")
         out.append(f"{m}.* → {m}.{ext}")
     if apply:
-        YAML.write_text(s, encoding="utf-8")
+        YAML.write_text(s, encoding="utf-8", newline="")
     return out
 
 
@@ -245,7 +245,7 @@ def _repair_globs(*, apply: bool) -> list[str]:
             s = s.replace(pat, cand)
             out.append(f"[{key}] {pat} → {cand}  ({len(got)}건)")
     if apply and out:
-        YAML.write_text(s, encoding="utf-8")
+        YAML.write_text(s, encoding="utf-8", newline="")
     return out
 
 
@@ -258,7 +258,7 @@ def _ledger_rewrite(pairs: list[dict], *, apply: bool) -> None:
     d["at"] = datetime.now(KST).isoformat(timespec="seconds")
     if apply:
         LEDGER.write_text(json.dumps(d, ensure_ascii=False, indent=1) + "\n",
-                          encoding="utf-8")
+                          encoding="utf-8", newline="")
 
 
 def _move_files(pairs: list[dict]) -> list[dict]:

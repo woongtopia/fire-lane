@@ -1,0 +1,40 @@
+{
+  "Rules": [
+    {
+      "ID": "expire-firelane-raw-temp",
+      "Status": "Enabled",
+      "Filter": {
+        "Tag": {
+          "Key": "privacy",
+          "Value": "raw-temp"
+        }
+      },
+      "Expiration": {
+        "Days": 1
+      },
+      "NoncurrentVersionExpiration": {
+        "NoncurrentDays": 1
+      }
+    },
+    {
+      "ID": "abort-incomplete-firelane-raw-uploads",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "obs/"
+      },
+      "AbortIncompleteMultipartUpload": {
+        "DaysAfterInitiation": 1
+      }
+    },
+    {
+      "ID": "remove-expired-delete-markers",
+      "Status": "Enabled",
+      "Filter": {
+        "Prefix": "obs/"
+      },
+      "Expiration": {
+        "ExpiredObjectDeleteMarker": true
+      }
+    }
+  ]
+}

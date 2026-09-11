@@ -16,7 +16,7 @@
 #   그러면 main 브랜치에 푸시할 때마다 자동 갱신된다.
 #   ★ 2026-08-27. gis 트렁크 폐기. 배포 게이트는 main 단독이다 —
 #     dev 는 트렁크, main 은 배포 스냅샷이다.
-name: 지도 배포
+name: 정식 지도 배포
 
 on:
   push:
@@ -36,6 +36,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -43,6 +44,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           persist-credentials: false
       - name: 검증된 dev 지도 소스 준비
         id: dev-source

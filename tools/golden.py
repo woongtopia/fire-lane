@@ -135,7 +135,7 @@ def cmd_lock(_args) -> int:
     #   다시 해도 낡음 경보가 계속 울렸다. 남는 길이 손으로 지우기 아니면
     #   `--allow-stale` 뿐이었고, 둘 다 게이트를 죽이는 습관을 만든다.
     code_fp, code_per = _logic_fingerprint()
-    CODE_FP.write_text(_dump_fp(code_fp, code_per), encoding="utf-8")
+    CODE_FP.write_text(_dump_fp(code_fp, code_per), encoding="utf-8", newline="")
 
     L1 = fp["L1"]
     print("잠갔다 →", GOLD / "segments.fingerprint.json")
@@ -248,7 +248,7 @@ def _staleness() -> list[str]:
     if old_all == now:
         return []
     if not old_all:
-        CODE_FP.write_text(_dump_fp(now, per), encoding="utf-8")
+        CODE_FP.write_text(_dump_fp(now, per), encoding="utf-8", newline="")
         return []
     out = [f"판정 로직이 바뀌었다 ({old_all} → {now})"]
     if old_per:
@@ -386,7 +386,7 @@ def cmd_selftest(_args) -> int:
             else:
                 print("  ② lock 직후 check 통과      OK")
 
-            CODE_FP.write_text("0" * 16 + "\n", encoding="utf-8")
+            CODE_FP.write_text("0" * 16 + "\n", encoding="utf-8", newline="")
             if q(cmd_check) == 0:
                 print("★ ③ 코드 지문이 어긋났는데 통과한다 — 게이트가 죽었다"); bad += 1
             else:

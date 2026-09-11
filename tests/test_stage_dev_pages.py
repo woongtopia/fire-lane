@@ -1,10 +1,15 @@
 from __future__ import annotations
 
 import json
+import os
+import shlex
+import shutil
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+import yaml
 from stage_dev_pages import DIRECTORIES, FILES, stage
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -116,6 +121,53 @@ def test_stage_changes_the_entire_module_graph_path_per_commit(tmp_path: Path):
         assert not (output / "js" / "data.js").exists()
 
 
+def test_stage_keeps_production_bytes_and_isolates_the_dev_map(tmp_path: Path):
+    """Synthetic, deliberately different branches catch a swapped Pages source."""
+    production_root = tmp_path / ".production"
+    source_root = tmp_path / ".dev-source"
+    production_root.mkdir()
+    source_root.mkdir()
+    production = _source(production_root)
+    source = _source(source_root)
+    (production / "config.js").write_text("window.CHANNEL = 'main';", encoding="utf-8")
+    (source / "config.js").write_text("window.CHANNEL = 'dev';", encoding="utf-8")
+    (production / "data" / "view.json").write_text(
+        '{"build": "1111111", "source": "main"}', encoding="utf-8"
+    )
+    (source / "data" / "view.json").write_text(
+        '{"build": "2222222", "source": "dev"}', encoding="utf-8"
+    )
+    (production / "proposal.docx").write_bytes(b"synthetic production document")
+    (source / "proposal.docx").write_bytes(b"must not deploy from dev")
+    before = {
+        path.relative_to(production): path.read_bytes()
+        for path in production.rglob("*")
+        if path.is_file()
+    }
+    output = production / "dev"
+    output.mkdir()
+    (output / "old.txt").write_text("old dev deployment", encoding="utf-8")
+
+    stage(source, output, "abcdef1234567890", datetime(2026, 9, 10, tzinfo=UTC))
+
+    after = {
+        path.relative_to(production): path.read_bytes()
+        for path in production.rglob("*")
+        if path.is_file() and output not in path.parents
+    }
+    assert after == before
+    assert (output / "config.js").read_bytes() == (source / "config.js").read_bytes()
+    assert (output / "data" / "view.json").read_bytes() == (
+        source / "data" / "view.json"
+    ).read_bytes()
+    assert "개발·검수용" not in (production / "index.html").read_text(encoding="utf-8")
+    assert "개발·검수용" in (output / "index.html").read_text(encoding="utf-8")
+    assert not (output / "old.txt").exists()
+    assert not (output / "proposal.html").exists()
+    assert not (output / "proposal.docx").exists()
+    assert not (output / "README.md").exists()
+
+
 def test_stage_rejects_symlinks_in_the_allowed_runtime(tmp_path: Path):
     source = _source(tmp_path)
     link = source / "assets" / "leak"
@@ -147,29 +199,73 @@ def test_stage_does_not_delete_through_an_output_symlink(tmp_path: Path):
     assert sentinel.read_text(encoding="utf-8") == "keep"
 
 
-def test_every_pages_workflow_preserves_the_dev_subsite():
-    workflows = {
-        path.name: path.read_text(encoding="utf-8")
-        for path in (ROOT / ".github" / "workflows").glob("*.yml")
-    }
-    pages_workflows = {
-        name: workflow
-        for name, workflow in workflows.items()
-        if "actions/deploy-pages@" in workflow
-    }
-    assert "dev-pages.yml" in pages_workflows
+def _workflow(name: str) -> dict:
+    # BaseLoader keeps GitHub's "on" key intact instead of treating it as a YAML 1.1 bool.
+    return yaml.load(
+        (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8"),
+        Loader=yaml.BaseLoader,
+    )
 
-    for name, workflow in pages_workflows.items():
-        assert "uses: ./.github/actions/dev-pages-source" in workflow, (
-            f"{name} does not checkout a verified dev commit"
+
+def test_every_pages_workflow_preserves_the_dev_subsite():
+    pages_jobs = {
+        (path.name, job_name): job
+        for path in (ROOT / ".github" / "workflows").glob("*.yml")
+        for job_name, job in _workflow(path.name)["jobs"].items()
+        if any(
+            step.get("uses", "").startswith("actions/deploy-pages@")
+            for step in job.get("steps", [])
         )
-        assert "tools/stage_dev_pages.py" in workflow, f"{name} does not stage dev"
-        assert "--output web/dev" in workflow, f"{name} can erase /dev/"
-        assert "path: web" in workflow, f"{name} does not deploy the whole Pages site"
-        assert "persist-credentials: false" in workflow, (
-            f"{name} leaves checkout credentials in the deploy workspace"
+    }
+    assert {name for name, _ in pages_jobs} == {
+        "pages.yml", "dev-pages.yml", "docs.yml", "proposal.yml"
+    }
+
+    for (name, _), job in pages_jobs.items():
+        site = ".production/web" if name == "dev-pages.yml" else "web"
+        steps = job["steps"]
+        assert any(
+            step.get("uses") == "./.github/actions/dev-pages-source" for step in steps
+        ), f"{name} does not checkout a verified dev commit"
+        stage_step = next(
+            step for step in steps if "tools/stage_dev_pages.py" in step.get("run", "")
         )
-        assert "fire-lane-dev" not in workflow, f"{name} still depends on the extra repo"
+        arguments = shlex.split(stage_step["run"].replace("\\\n", " "))
+        assert arguments[arguments.index("--source") + 1] == ".dev-source/web"
+        assert arguments[arguments.index("--output") + 1] == f"{site}/dev", (
+            f"{name} can erase /dev/"
+        )
+        upload = next(
+            step for step in steps
+            if step.get("uses", "").startswith("actions/upload-pages-artifact@")
+        )
+        assert upload["with"]["path"] == site
+        for step in steps:
+            if step.get("uses", "").startswith("actions/checkout@"):
+                assert step["with"]["persist-credentials"] == "false", (
+                    f"{name} leaves checkout credentials in the deploy workspace"
+                )
+                assert "repository" not in step["with"]
+
+
+@pytest.mark.parametrize("name", ["pages.yml", "docs.yml", "proposal.yml"])
+def test_production_workflows_only_publish_main(name: str):
+    workflow = _workflow(name)
+    assert workflow["on"]["push"]["branches"] == ["main"]
+    for job in workflow["jobs"].values():
+        if not any(
+            step.get("uses", "").startswith("actions/deploy-pages@")
+            for step in job.get("steps", [])
+        ):
+            continue
+        assert "github.ref == 'refs/heads/main'" in job["if"]
+        checkout = next(
+            step for step in job["steps"]
+            if step.get("uses", "").startswith("actions/checkout@")
+        )
+        assert checkout["with"]["ref"] == "main"
+    if name == "pages.yml":
+        assert workflow["name"] == "정식 지도 배포"
 
 
 def test_deploy_figure_lists_every_workflow():
@@ -180,26 +276,144 @@ def test_deploy_figure_lists_every_workflow():
         )
 
 
-def test_dev_workflow_runs_only_after_successful_dev_contract():
-    workflow = (ROOT / ".github" / "workflows" / "dev-pages.yml").read_text(
-        encoding="utf-8"
-    )
-    assert "name: 개발자용 지도 배포" in workflow
-    assert "workflow_run:" in workflow
-    assert 'workflows: ["contract"]' in workflow
-    assert "branches: [dev]" in workflow
-    assert "github.event.workflow_run.event == 'push'" in workflow
-    assert "github.event.workflow_run.conclusion == 'success'" in workflow
-    assert "github.event.workflow_run.head_sha" in workflow
-    assert "ref: ${{ github.sha }}" in workflow
-    assert "workflow_dispatch:" not in workflow
+def test_dev_workflow_only_runs_on_dev_contract_success_or_manual_dev():
+    workflow = _workflow("dev-pages.yml")
+    assert workflow["name"] == "개발자용 지도 배포"
+    assert set(workflow["on"]) == {"workflow_run", "workflow_dispatch"}
+    # No follow-up after production deployment, and no main push trigger.
+    assert workflow["on"]["workflow_run"] == {
+        "workflows": ["contract"], "types": ["completed"], "branches": ["dev"]
+    }
+    job = workflow["jobs"]["deploy"]
+    condition = " ".join(job["if"].split())
+    expected = " ".join("""
+        github.ref == 'refs/heads/dev' &&
+        (github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'dev' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.path == '.github/workflows/contract.yml'))
+    """.split())
+    assert condition == expected
+    # Irrelevant or failed runs must not enter the shared Pages deployment queue.
+    assert "concurrency" not in workflow
+    assert job["concurrency"] == {"group": "pages", "cancel-in-progress": "false"}
 
-    source_action = (
-        ROOT / ".github" / "actions" / "dev-pages-source" / "action.yml"
-    ).read_text(encoding="utf-8")
-    assert "path: .dev-source" in source_action
-    assert "persist-credentials: false" in source_action
-    assert "contract.yml/runs?branch=dev" in source_action
-    assert "status=success" in source_action
-    assert "head_sha=$SHA" in source_action
-    assert 'test "$VERIFIED_SHA" = "$SHA"' in source_action
+
+def test_dev_workflow_uses_main_as_production_source_not_default_branch_sha():
+    job = _workflow("dev-pages.yml")["jobs"]["deploy"]
+    checkouts = {
+        step["with"].get("path", "."): step["with"]
+        for step in job["steps"]
+        if step.get("uses", "").startswith("actions/checkout@")
+    }
+    assert checkouts["."]["ref"] == "${{ github.sha }}"  # Workflow tools, not site data.
+    assert checkouts[".production"]["ref"] == "main"
+    runs = [step["run"] for step in job["steps"] if "run" in step]
+    assert "python .production/tools/render_workflow.py" in runs
+    assert "python .production/tools/stage_pages.py" in runs
+    stamp = next(run for run in runs if "sed -i" in run)
+    assert ".production/web/data/view.json" in stamp
+    assert ".production/web/index.html" in stamp
+    dev_source = next(
+        step for step in job["steps"]
+        if step.get("uses") == "./.github/actions/dev-pages-source"
+    )
+    assert "sha" not in dev_source.get("with", {})
+
+
+def _source_action() -> dict:
+    return yaml.load(
+        (ROOT / ".github" / "actions" / "dev-pages-source" / "action.yml").read_text(
+            encoding="utf-8"
+        ),
+        Loader=yaml.BaseLoader,
+    )
+
+
+def test_dev_source_selects_latest_success_under_the_deployment_lock():
+    source_action = _source_action()
+    assert "inputs" not in source_action
+    steps = source_action["runs"]["steps"]
+    resolve = next(step for step in steps if step.get("id") == "resolve")
+    assert "contract.yml/runs?branch=dev&event=push&status=success&per_page=1" in resolve["run"]
+    assert "head_sha=" not in resolve["run"]  # A late event must not roll dev backwards.
+    checkout = next(
+        step for step in steps if step.get("uses", "").startswith("actions/checkout@")
+    )
+    assert checkout["with"] == {
+        "ref": "${{ steps.resolve.outputs.sha }}",
+        "path": ".dev-source",
+        "persist-credentials": "false",
+    }
+
+
+@pytest.mark.parametrize(
+    ("changes", "valid"),
+    [
+        ({}, True),
+        (None, False),
+        ({"head_branch": "main"}, False),
+        ({"event": "pull_request"}, False),
+        ({"conclusion": "failure"}, False),
+        ({"head_repository": {"full_name": "someone/fork"}}, False),
+        ({"path": ".github/workflows/other.yml"}, False),
+        ({"head_sha": "not-a-commit"}, False),
+    ],
+    ids=["success", "empty", "wrong-branch", "pr", "failed", "fork", "wrong-path", "bad-sha"],
+)
+def test_dev_source_resolver_rejects_unverified_runs(tmp_path: Path, changes, valid: bool):
+    """Execute the actual Bash/jq guard; only the HTTP response is synthetic."""
+    bash = shutil.which("bash")
+    if os.name == "nt":
+        git_bash = Path("C:/Program Files/Git/bin/bash.exe")
+        if git_bash.is_file():
+            bash = str(git_bash)
+    if not bash or not shutil.which("jq"):
+        pytest.skip("the Actions resolver integration test requires Bash and jq")
+    run = {
+        "head_branch": "dev",
+        "event": "push",
+        "conclusion": "success",
+        "head_repository": {"full_name": "woongtopia/fire-lane"},
+        "path": ".github/workflows/contract.yml",
+        "head_sha": "a" * 40,
+    }
+    if changes is not None:
+        run.update(changes)
+    response = {"workflow_runs": [] if changes is None else [run]}
+    resolve = next(
+        step for step in _source_action()["runs"]["steps"] if step.get("id") == "resolve"
+    )
+    # This shell function shadows curl, so the test cannot contact GitHub.
+    stub = """
+curl() {
+    [ "${!#}" = "https://api.github.com/repos/woongtopia/fire-lane/actions/workflows/contract.yml/runs?branch=dev&event=push&status=success&per_page=1" ] || return 97
+    printf '%s' "$MOCK_RESPONSE"
+}
+"""
+    result = subprocess.run(
+        [bash, "--noprofile", "--norc", "-s"],
+        input=stub + resolve["run"],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "GH_TOKEN": "synthetic-unused-token",
+            "REPOSITORY": "woongtopia/fire-lane",
+            "GITHUB_OUTPUT": "github-output.txt",
+            "MOCK_RESPONSE": json.dumps(response),
+        },
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+        timeout=10,
+    )
+    output = tmp_path / "github-output.txt"
+    if valid:
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert output.read_text(encoding="utf-8") == f"sha={'a' * 40}\n"
+    else:
+        assert result.returncode != 0
+        assert not output.exists()

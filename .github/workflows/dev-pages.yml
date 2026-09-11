@@ -10,12 +10,7 @@ on:
     workflows: ["contract"]
     types: [completed]
     branches: [dev]
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/dev-pages.yml'
-      - '.github/actions/dev-pages-source/action.yml'
-      - 'tools/stage_dev_pages.py'
+  workflow_dispatch:
 
 permissions:
   actions: read
@@ -23,68 +18,73 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   deploy:
     if: >-
-      github.event_name != 'workflow_run' ||
+      github.ref == 'refs/heads/dev' &&
+      (github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.conclusion == 'success')
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'dev' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/contract.yml'))
     runs-on: ubuntu-latest
+    # 실패한 검사 등 건너뛸 실행은 다른 Pages 배포의 대기열에 들어가지 않는다.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}dev/
     steps:
-      - name: 정식 배포본 체크아웃
+      - name: 배포 도구 체크아웃 (기본 브랜치 dev)
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      # workflow_run의 github.sha는 기본 브랜치(dev)다. 정식 소스로 쓰지 않는다.
+      - name: 정식 지도 소스 체크아웃 (main)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: .production
+          persist-credentials: false
+
       - name: 검증된 dev 지도 소스 준비
         id: dev-source
         uses: ./.github/actions/dev-pages-source
-        with:
-          sha: ${{ github.event.workflow_run.head_sha }}
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - uses: astral-sh/setup-uv@v3
-        with:
-          enable-cache: true
-          cache-dependency-glob: "uv.lock"
-      - run: uv sync --frozen --all-extras
 
-      - name: MASTER §12 → web/workflow.html
-        run: uv run python tools/render_workflow.py
+      - name: main의 협업 방침 준비
+        run: python .production/tools/render_workflow.py
 
       - name: 정식 지도 캐시 무효화 스탬프 주입
         run: |
-          B=$(sed -n 's/.*"build": *"\([0-9a-f]*\)".*/\1/p' web/data/view.json)
+          B=$(sed -n 's/.*"build": *"\([0-9a-f]*\)".*/\1/p' .production/web/data/view.json)
           test -n "$B" || { echo "view.json에 build가 없다"; exit 1; }
-          sed -i "s/?v=BUILD/?v=$B/g" web/index.html
+          sed -i "s/?v=BUILD/?v=$B/g" .production/web/index.html
 
       - name: 정식 페이지 준비
-        run: uv run python tools/stage_pages.py
+        run: python .production/tools/stage_pages.py
 
-      - name: 개발 지도 준비 (web/dev/)
+      - name: 개발 지도 준비 (정식 소스와 별도 경로)
         env:
           DEV_SHA: ${{ steps.dev-source.outputs.sha }}
         run: |
-          uv run python tools/stage_dev_pages.py \
+          python tools/stage_dev_pages.py \
             --source .dev-source/web \
-            --output web/dev \
+            --output .production/web/dev \
             --commit "$DEV_SHA" \
             --deployed-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: .production/web
       - name: 개발 지도 배포
         id: deployment
         uses: actions/deploy-pages@v4
