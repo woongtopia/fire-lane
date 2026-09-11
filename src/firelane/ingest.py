@@ -8,7 +8,7 @@ OUT   data/processed/<key>_5186.gpkg + <key>.geojson  (20종)
       data/processed/_manifest.json
       ★ 하류가 이름으로 읽는 것 — boundary_emd.geojson · fire_station.geojson ·
         hydrant_point.geojson · cctv.geojson · poi_store.geojson ·
-        road_intrvl.geojson. `pipeline.Step` 이 그 여섯을 명시한다
+        road_intrvl.geojson · building.geojson. `pipeline.Step` 이 이들을 명시한다
       data/processed/_manifest.json                    실행 기록 · 계보 정본
 PARAM sources.yaml 의 datasets.<key>.contract 블록
 
@@ -51,8 +51,8 @@ OUT = PROCESSED
 
 
 CRS_M, CRS_W = "EPSG:5186", "EPSG:4326"
-# 동명동 + 여유. 행정구역경계(전자지도 승인 대기) 확보 시 정식 폴리곤으로 교체할 것.
-BBOX_4326 = (126.907, 35.140, 126.940, 35.162)
+# 추출 범위는 대장 한 곳에서 관리한다. 판정 범위와 폭 측정 주변 자료를 모두 담는다.
+BBOX_4326 = tuple(ledger.load()["bbox_4326"])
 
 
 def sha256(p: Path, chunk: int = 1 << 20) -> str:
@@ -552,6 +552,47 @@ def build(key: str, e: dict, tmp: Path) -> dict:
     return rec
 
 
+_LAST_OBSERVED_FIELDS = (
+    "resolved",
+    "source_sha256",
+    "source_crs",
+    "features",
+    "columns",
+)
+
+
+def preserve_missing_evidence(
+    results: list[dict], previous: list[dict]
+) -> list[dict]:
+    """Keep the last verified schema when a previously seen source is absent.
+
+    ``MISSING`` describes availability for the current run.  It must not erase
+    committed evidence about a source that a prior successful run inspected;
+    absence declarations use that evidence even on CI machines without raw data.
+    """
+    prior = {
+        row.get("key"): row
+        for row in previous
+        if isinstance(row, dict) and row.get("key")
+    }
+    preserved: list[dict] = []
+    for result in results:
+        row = dict(result)
+        if row.get("status") == "MISSING":
+            old = prior.get(row.get("key"), {})
+            observed = old.get("last_observed")
+            if not isinstance(observed, dict):
+                observed = {
+                    field: old[field]
+                    for field in _LAST_OBSERVED_FIELDS
+                    if old.get(field) is not None
+                }
+            if observed.get("columns"):
+                row["last_observed"] = observed
+        preserved.append(row)
+    return preserved
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="*")
@@ -656,6 +697,12 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     man = OUT / "_manifest.json"
 
+    previous_doc = manifest.read(man)
+    previous = previous_doc.get("datasets", [])
+    if not isinstance(previous, list):
+        previous = []
+    results = preserve_missing_evidence(results, previous)
+
     # ★ 2026-08-22. --only 가 대장을 통째로 덮어쓰고 있었다.
     #   `--only ngii_road` 한 번에 27개 기록이 1개로 줄었고, 그 다음
     #   segments 의 계보 검사가 ngii1k=None · road_link=None ... 을 보고
@@ -670,10 +717,7 @@ def main():
     #   ★ 순서는 sources.yaml 을 따른다. 갱신 순서로 쓰면 같은 내용인데도
     #     datasets 블록의 sha 가 달라져 계보가 오탐한다(§5-4 와 같은 함정).
     if a.only and man.exists():
-        try:
-            prev = json.loads(man.read_text(encoding="utf-8")).get("datasets", [])
-        except Exception:                                   # noqa: BLE001
-            prev = []
+        prev = previous
         merged = {r["key"]: r for r in prev if isinstance(r, dict) and "key" in r}
         merged.update({r["key"]: r for r in results})
         order = list(cfg["datasets"].keys())
@@ -686,7 +730,7 @@ def main():
     #   종전에는 대장을 통째로 덮어써 terrain · ortho 기록을 지웠다.
     #   전량 실행에서는 뒤 단계가 다시 넣어주므로 안 보였지만
     #   `--only ingest` 는 그 기록을 날린다.
-    doc = {k: v for k, v in manifest.read(man).items()
+    doc = {k: v for k, v in previous_doc.items()
            if k not in ("generated_at", "bbox_4326", "standard_crs", "datasets")}
     doc.update({
         "generated_at": datetime.now(UTC).astimezone().isoformat(),

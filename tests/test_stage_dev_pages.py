@@ -252,6 +252,8 @@ def test_every_pages_workflow_preserves_the_dev_subsite():
 def test_production_workflows_only_publish_main(name: str):
     workflow = _workflow(name)
     assert workflow["on"]["push"]["branches"] == ["main"]
+    # A manual run on dev is skipped and must not replace a pending Pages deployment.
+    assert "concurrency" not in workflow
     for job in workflow["jobs"].values():
         if not any(
             step.get("uses", "").startswith("actions/deploy-pages@")
@@ -259,6 +261,7 @@ def test_production_workflows_only_publish_main(name: str):
         ):
             continue
         assert "github.ref == 'refs/heads/main'" in job["if"]
+        assert job["concurrency"] == {"group": "pages", "cancel-in-progress": "false"}
         checkout = next(
             step for step in job["steps"]
             if step.get("uses", "").startswith("actions/checkout@")

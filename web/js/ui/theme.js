@@ -10,6 +10,7 @@ import { S } from "../state.js";
 import { vColor } from "../verdict.js";
 import { CARTO, USE_VWORLD } from "../basemap.js";
 import { segColor } from "../layers/segments.js";
+import { syncPoleHeat } from "../layers/poles.js";
 import { styleMiniTheme } from "./minimap.js";
 
 export function syncCctv(light){
@@ -49,6 +50,25 @@ export function syncCctv(light){
   if(lgc) lgc.style.background = light ? cc.colorLight : cc.colorDark;
 }
 
+/* 항공영상 표시 중에는 지도 정보를 덮는 레이어를 같이 약화한다.
+   기존 배경은 항공영상 아래의 fallback으로 남겨 빈 타일이 검게 떠오르지
+   않게 한다. 테마를 바꾼 뒤에도 이 상태를 다시 적용해야 한다. */
+export function syncOrthoView(on = document.querySelector('.row[data-t="ortho"] .tg')?.classList.contains("on")){
+  const light = S.lightTheme;
+  if(S.map.getLayer("ortho"))
+    S.map.setPaintProperty("ortho","raster-opacity", on ? 1 : .95);
+  if(S.map.getLayer("base"))
+    S.map.setPaintProperty("base","raster-opacity", light ? .95 : .82);
+  if(S.map.getLayer("bld-3d"))
+    S.map.setPaintProperty("bld-3d","fill-extrusion-opacity", on ? .28 : (light ? .95 : .88));
+  ["mask-l","mask-soft-l"].forEach((l,i)=>{
+    if(!S.map.getLayer(l)) return;
+    const normal = light ? (i===0 ? .82 : .38) : (i===0 ? .9 : .42);
+    const aerial = i===0 ? .18 : .08;
+    S.map.setPaintProperty(l,"fill-opacity", on ? aerial : normal);
+  });
+}
+
 export function setTheme(mode){
   const light = mode === "light";
   S.lightTheme = light;
@@ -57,6 +77,10 @@ export function setTheme(mode){
      구간 선이라, 여기만 바꿔도 라이트 모드의 눈부심이 크게 줄어든다. */
   if(S.map.getLayer("seg-l")) S.map.setPaintProperty("seg-l","line-color", segColor());
   syncCctv(light);
+  /* 가로등 밝기 면. 옅은 노랑은 밝은 지면에서 그대로 묻히므로 색표를 바꾼다.
+     ★ 08-17 에 가로등 원이 "아예 전환 대상도 아니었던" 것과 같은 실수를
+       반복하지 않으려고 여기 건다. */
+  syncPoleHeat(light);
   styleMiniTheme();
   if(S.map.getLayer("base-tint"))
     S.map.setPaintProperty("base-tint","background-opacity", light ? CONFIG.lightTint.opacity : 0);
@@ -74,7 +98,7 @@ export function setTheme(mode){
   S.map.setPaintProperty("base","raster-brightness-max", light ? .88 : 1);
   S.map.setPaintProperty("bg","background-color", light ? "#dfe3ea" : "#0a0d13");
   S.map.setPaintProperty("bld-3d","fill-extrusion-color",
-    light ? ["interpolate",["linear"],["get","flo"],1,"#d3d9e2",3,"#c3cad6",6,"#b2bbc9",12,"#9fa9ba"]
+    light ? ["interpolate",["linear"],["get","flo"],1,"#eef1f6",3,"#e2e7ef",6,"#d1d8e4",12,"#bfc7d6"]
           : ["interpolate",["linear"],["get","flo"],1,"#1d2430",3,"#2b3545",6,"#3b4759",12,"#4d5a6f"]);
   S.map.setPaintProperty("bld-3d","fill-extrusion-opacity", light ? .95 : .88);
   /* 스코프 밖 가리개.
@@ -90,9 +114,10 @@ export function setTheme(mode){
     S.map.setPaintProperty(l,"fill-color", light ? "#ccd2da" : "#05070b");
     S.map.setPaintProperty(l,"fill-opacity", light ? (i===0?.82:.38) : (i===0?.9:.42));
   });
+  /* 테마 전환이 배경·건물·마스크 농도를 초기화했으므로 마지막에 다시 맞춘다. */
+  syncOrthoView();
   /* 동명동 경계. 안과 밖을 가르는 유일한 선이라 라이트에서 더 진하고 굵게 간다. */
   S.map.setPaintProperty("bnd-l","line-color",   light ? "#4a5568" : "#5c6b82");
   S.map.setPaintProperty("bnd-l","line-width",   light ? 2.0 : 1.4);
   S.map.setPaintProperty("bnd-l","line-opacity", light ? .95 : .75);
 }
-

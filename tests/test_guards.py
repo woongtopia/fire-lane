@@ -2181,8 +2181,9 @@ def test_encoding_check_output_survives_cp949_console():
         [sys.executable, str(ROOT / "tools" / "encoding_check.py")],
         capture_output=True, cwd=ROOT,
         env={**os.environ, "PYTHONIOENCODING": "cp949"})
-    assert b"UnicodeEncodeError" not in r.stderr, (
-        "cp949 콘솔에서 encoding_check 가 출력하다 죽는다\n"
+    assert b"UnicodeEncodeError" not in r.stderr \
+        and b"UnicodeDecodeError" not in r.stderr, (
+        "cp949 콘솔에서 encoding_check 가 입출력하다 죽는다\n"
         + r.stderr.decode("cp949", errors="replace")[-800:])
     assert r.returncode in (0, 1), f"예상 밖 종료 코드 {r.returncode}"
 

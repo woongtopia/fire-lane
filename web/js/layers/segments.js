@@ -21,14 +21,20 @@ export const segColor = () => {
     "clear",   rgb(vColor("clear")),   rgb(vColor("unknown"))];
 };
 export const segOpacity = () => S.dispatchMode
-  ? ["case",["==",["get","verdict"],"clear"], 1, CONFIG.dispatch.dimAlpha/255]
-  : 0.92;
+  ? (S.orthoValidation ? 0.70
+      : ["case",["==",["get","verdict"],"clear"], 1, CONFIG.dispatch.dimAlpha/255])
+  : (S.orthoValidation ? 0.70 : 0.92);
 
 /* 선 굵기 = 실제 도로 폭(m).
    MapLibre line-width 는 픽셀이므로 줌별 미터당 픽셀로 환산한다.
    위도 35도 기준 px/m = 256 * 2^z / (40075016 * cos35°) */
 export const PXM = z => 256 * Math.pow(2, z) / (40075016 * Math.cos(35.15 * Math.PI/180));
 export const segWidth = () => {
+  /* 정합 검증에서는 실제 폭을 면처럼 채우지 않고 중심 위치만 확인한다.
+     줌을 올려도 영상의 도로 가장자리를 가리지 않도록 고정 화면폭을 쓴다. */
+  if(S.orthoValidation)
+    return ["interpolate",["linear"],["zoom"],12,1.2,20,2.2];
+
   const sc = S.dispatchMode ? CONFIG.dispatch.clearWidthScale : 1;
   const f = ["case",["==",["get","verdict"],"clear"], sc, 1];
   return ["interpolate",["exponential",2],["zoom"],
