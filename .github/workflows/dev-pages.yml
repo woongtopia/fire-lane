@@ -58,9 +58,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+      - run: uv sync --frozen
 
       - name: main의 협업 방침 준비
-        run: python .production/tools/render_workflow.py
+        run: uv run python .production/tools/render_workflow.py
 
       - name: 정식 지도 캐시 무효화 스탬프 주입
         run: |
@@ -69,13 +74,13 @@ jobs:
           sed -i "s/?v=BUILD/?v=$B/g" .production/web/index.html
 
       - name: 정식 페이지 준비
-        run: python .production/tools/stage_pages.py
+        run: uv run python .production/tools/stage_pages.py
 
       - name: 개발 지도 준비 (정식 소스와 별도 경로)
         env:
           DEV_SHA: ${{ steps.dev-source.outputs.sha }}
         run: |
-          python tools/stage_dev_pages.py \
+          uv run python tools/stage_dev_pages.py \
             --source .dev-source/web \
             --output .production/web/dev \
             --commit "$DEV_SHA" \

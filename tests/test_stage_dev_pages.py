@@ -314,8 +314,8 @@ def test_dev_workflow_uses_main_as_production_source_not_default_branch_sha():
     assert checkouts["."]["ref"] == "${{ github.sha }}"  # Workflow tools, not site data.
     assert checkouts[".production"]["ref"] == "main"
     runs = [step["run"] for step in job["steps"] if "run" in step]
-    assert "python .production/tools/render_workflow.py" in runs
-    assert "python .production/tools/stage_pages.py" in runs
+    assert "uv run python .production/tools/render_workflow.py" in runs
+    assert "uv run python .production/tools/stage_pages.py" in runs
     stamp = next(run for run in runs if "sed -i" in run)
     assert ".production/web/data/view.json" in stamp
     assert ".production/web/index.html" in stamp
