@@ -23,6 +23,11 @@
 실제 개발 상태와 실행 계획은 프로젝트의 [MASTER](../docs/MASTER.md)와
 [PLAN](../docs/PLAN.md)을 확인한다.
 
+이 묶음은 `origin/dev`의 `424b596` 시점 제출 스냅샷이다. 그 뒤 `part/gis`와
+병합하면서 DECISIONS 번호 충돌을 해소해, 묶음 안의 §115는 현재 정본 §128에,
+§118은 현재 정본 §131에 대응한다. 묶음 본문과 PDF·PPTX·XLSX의 짝을 유지하기
+위해 내부 번호는 당시 값으로 보존한다.
+
 현재 문서와 편집 원본은 이 디렉터리에서 Git으로 함께 관리한다. 공개 기획서
 페이지는 아직 이전 `docs/proposal.docx`를 배포하므로 이 파일들을 올리는 것만으로
 갱신되지 않는다. 배포 연결은 `.github/workflows/proposal.yml`과

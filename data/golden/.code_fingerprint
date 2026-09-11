@@ -1,11 +1,13 @@
 {
- "all": "111d85ee2fc1cef5",
+ "all": "8f0ad13f0a693187",
  "files": {
+  "src/firelane/seg/centerline_correction.py": "a6793ccdfdbc",
   "src/firelane/seg/geom.py": "acab5ae996f6",
   "src/firelane/seg/graph.py": "71ab2c50a438",
-  "src/firelane/seg/params.py": "1283d59b4651",
+  "src/firelane/seg/params.py": "a72d96c9416f",
   "src/firelane/seg/report.py": "c02113dc2a3b",
+  "src/firelane/seg/scope.py": "70e92f1f6c28",
   "src/firelane/seg/width.py": "8f7bac5638f0",
-  "src/firelane/segments.py": "65e23b4b2ed8"
+  "src/firelane/segments.py": "8c43c75fbf1e"
  }
 }

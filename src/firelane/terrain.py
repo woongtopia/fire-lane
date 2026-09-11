@@ -5,6 +5,11 @@ terrain.py — 공개DEM 을 스코프로 클립·보간해 표고를 부여한�
 
 IN    $FIRE_LANE_DATA/raw/ngii/**  (DEM) · processed/segments_5186.gpkg
 OUT   processed/dem_scope.tif · web/data/terrain/**  (Terrain-RGB 타일)
+      processed/building.geojson · building_5186.gpkg
+      processed/cctv.geojson · cctv_5186.gpkg
+      processed/hydrant_point.geojson · hydrant_point_5186.gpkg
+      processed/fire_station.geojson · fire_station_5186.gpkg
+      processed/segments_5186.gpkg
       ★ processed/segments.geojson 에 z 를 **덧쓴다.** 이 줄이 없어서
         2026-08-18 에 `--only publish` 로 z 가 소실됐다
       ★ web/data/view.json 에 demBounds 를 덧쓴다 (publish 산출. 후진 의존)
@@ -39,6 +44,7 @@ import json
 import shutil
 import tempfile
 import zipfile
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -73,6 +79,35 @@ ZOOM = 8          # 보간 배율. 90m -> 11.25m. 표현용이므로 정보량�
 LAYERS = ["segments", "building", "cctv", "hydrant_point", "fire_station"]
 TILE_Z = (12, 13, 14, 15)   # 원본이 90m 라 z15 면 이미 과표본이다. 그 이상은 무의미
 TILE_PX = 256
+
+
+@contextmanager
+def _dem_image(archive: Path):
+    """ZIP의 유일한 IMG를 임시 파일 하나로 꺼내고 사용 뒤 삭제한다.
+
+    Python 3.12의 ``TemporaryDirectory``는 일부 Windows ACL 환경에서 폴더는
+    만들지만 그 아래 ZIP 디렉터리를 만들지 못한다. ``extractall`` 대신 필요한
+    IMG 한 개만 복사하면 그 문제와 ZIP 경로 순회 위험을 함께 없앨 수 있다.
+    """
+    temporary = tempfile.NamedTemporaryFile(suffix=".img", delete=False)
+    path = Path(temporary.name)
+    try:
+        with zipfile.ZipFile(archive) as zipped:
+            images = [
+                member
+                for member in zipped.infolist()
+                if not member.is_dir() and Path(member.filename).suffix.lower() == ".img"
+            ]
+            if len(images) != 1:
+                raise RuntimeError(
+                    f"DEM ZIP에는 IMG가 정확히 1개여야 합니다: {len(images)}개"
+                )
+            with temporary, zipped.open(images[0]) as source:
+                shutil.copyfileobj(source, temporary)
+        yield path
+    finally:
+        temporary.close()
+        path.unlink(missing_ok=True)
 
 
 def upsample(a: np.ndarray, k: int) -> np.ndarray:
@@ -180,9 +215,7 @@ def main():
     scope = gpd.read_file(OUT / "segments_5186.gpkg").to_crs(5179)
     minx, miny, maxx, maxy = scope.total_bounds
     pad = 200
-    with tempfile.TemporaryDirectory() as td:
-        zipfile.ZipFile(dem_zip).extractall(td)
-        img = str(next(Path(td).rglob("*.img")))
+    with _dem_image(dem_zip) as img:
         with rasterio.open(img) as r:
             win = from_bounds(minx - pad, miny - pad, maxx + pad, maxy + pad,
                               r.transform).round_offsets().round_lengths()

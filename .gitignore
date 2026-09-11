@@ -41,6 +41,12 @@ data/processed/_lineage.json
 data/desk/
 # ★ tools/jijeok_review.py 가 만드는 대조 페이지. 생성물이라 커밋하지 않는다.
 web/review.html
+# ★ tools/unmatched_wide_review.py 가 만드는 51건 누락 후보 검수 페이지.
+web/unmatched-wide-review.html
+web/unmatched-wide-review-report.json
+# ★ tools/width_alignment_review.py 가 만드는 폭 불일치 후보 검수 페이지.
+web/width-alignment-review.html
+web/width-alignment-review-report.json
 _backup_*/
 *.bak_*
 docs/lineage.mmd

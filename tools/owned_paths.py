@@ -102,8 +102,13 @@ def tracked(prefix: str = "") -> list[str]:
       생성물 때문에 기기마다 결과가 갈린다. CODEOWNERS 는 리뷰 권한을
       정하는 파일이고, 저장소에 안 들어오는 것은 리뷰 대상이 아니다.
     """
-    r = subprocess.run(["git", "ls-files", prefix] if prefix else ["git", "ls-files"],
-                       cwd=ROOT, capture_output=True, text=True)
+    r = subprocess.run(
+        ["git", "ls-files", prefix] if prefix else ["git", "ls-files"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
     return sorted(x for x in r.stdout.split() if x)
 
 
@@ -156,4 +161,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

@@ -76,8 +76,13 @@ def _safe_stdout() -> None:
 def tracked() -> list[Path]:
     """git 이 추적하는 파일만 본다. 산출물 노이즈를 피한다."""
     try:
-        out = subprocess.run(["git", "ls-files"], capture_output=True,
-                             text=True, check=True).stdout
+        out = subprocess.run(
+            ["git", "ls-files"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=True,
+        ).stdout
     except Exception:
         return []
     return [Path(x) for x in out.splitlines() if x]

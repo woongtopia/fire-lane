@@ -50,21 +50,46 @@ from firelane.paths import PROCESSED, WEB
 
 MANIFEST = WEB / "_manifest.json"
 SOURCES = ["segments.geojson", "segments.schema.json", "_manifest.json"]
+GIT_TEXT_SUFFIXES = {
+    ".css",
+    ".csv",
+    ".geojson",
+    ".html",
+    ".js",
+    ".json",
+    ".md",
+    ".sh",
+    ".txt",
+    ".yaml",
+    ".yml",
+}
 
 
-def sha(p) -> str:
-    h = hashlib.sha256()
-    with p.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+def normalize_committed_bytes(data: bytes, suffix: str) -> bytes:
+    """Apply the repository's LF clean-filter normalization to file bytes."""
+    if suffix.lower() in GIT_TEXT_SUFFIXES:
+        return data.replace(b"\r\n", b"\n")
+    return data
+
+
+def committed_bytes(p) -> bytes:
+    """Return the bytes Git stores for a generated file."""
+    return normalize_committed_bytes(p.read_bytes(), p.suffix)
+
+
+def fingerprint(p) -> dict[str, str | int]:
+    data = committed_bytes(p)
+    return {
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "bytes": len(data),
+    }
 
 
 def build() -> dict:
     src = {}
     for name in SOURCES:
         p = PROCESSED / name
-        src[name] = {"sha256": sha(p), "bytes": p.stat().st_size} if p.exists() else None
+        src[name] = fingerprint(p) if p.exists() else None
 
     files, tiles = {}, {}
     tile_h = hashlib.sha256()
@@ -81,7 +106,7 @@ def build() -> dict:
             tile_h.update(rel.encode())
             tile_h.update(str(p.stat().st_size).encode())
         else:
-            files[rel] = {"sha256": sha(p), "bytes": p.stat().st_size}
+            files[rel] = fingerprint(p)
 
     total_mb = (sum(f["bytes"] for f in files.values())
                 + sum(t["bytes"] for t in tiles.values())) / 1e6
@@ -105,14 +130,21 @@ def write() -> dict:
     return m
 
 
-def check() -> int:
-    if not MANIFEST.exists():
-        print(f"::error::{MANIFEST} 없음 — fire-lane --only publish 를 돌려라")
-        return 1
-    old = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    new = build()
-
+def manifest_differences(old: dict, new: dict) -> list[str]:
+    """Return source, output, and tile differences between two manifests."""
     bad = []
+    for rel, meta in old.get("source", {}).items():
+        cur = new.get("source", {}).get(rel)
+        if cur is None and meta is not None:
+            bad.append(f"원본 사라짐  {rel}")
+        elif meta is None and cur is not None:
+            bad.append(f"원본 추가됨  {rel}")
+        elif cur is not None and cur["sha256"] != meta["sha256"]:
+            bad.append(f"원본 변경됨  {rel}")
+    for rel in new.get("source", {}):
+        if rel not in old.get("source", {}):
+            bad.append(f"원본 추가됨  {rel}")
+
     for rel, meta in old.get("files", {}).items():
         cur = new["files"].get(rel)
         if cur is None:
@@ -124,6 +156,16 @@ def check() -> int:
             bad.append(f"추가됨  {rel}")
     if old.get("tiles_digest") != new["tiles_digest"]:
         bad.append(f"타일 구성 변경  {old.get('tiles_digest')} -> {new['tiles_digest']}")
+    return bad
+
+
+def check() -> int:
+    if not MANIFEST.exists():
+        print(f"::error::{MANIFEST} 없음 — fire-lane --only publish 를 돌려라")
+        return 1
+    old = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    new = build()
+    bad = manifest_differences(old, new)
 
     if bad:
         # ★ 안내를 정확히. 종전에는 "publish_web.py 를 돌려라" 였는데 그것이

@@ -36,7 +36,13 @@ def sh(*args: str) -> list[str] | None:
       막는 것이 일인 도구가 못 보는 상태를 통과로 보고하면 안 된다 —
       이 저장소가 반복해 겪은 "검사가 죽었는데 초록불" 그 자체다.
     """
-    r = subprocess.run(args, capture_output=True, text=True, cwd=ROOT)
+    r = subprocess.run(
+        args,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        cwd=ROOT,
+    )
     if r.returncode:
         return None
     return [x for x in r.stdout.splitlines() if x]

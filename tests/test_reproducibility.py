@@ -318,14 +318,39 @@ def test_every_doc_declares_the_same_lifecycle():
                 "옛 3축 표가 남아 있다")
 
 
+_AXIS = re.compile(
+    r"\|\s*\[?\**`?(docs/(?:MASTER|PLAN|DECISIONS)\.md)`?\**\]?[^|]*\|"
+    r"\s*\**([^|*]+?)\**\s*\|\s*([^|]+?)\s*\|")
+
+
+def _axis(rel: str) -> dict[str, tuple[str, str]]:
+    """문서 축 표를 {문서: (시제, 담는 것)} 로. 강조·링크·꼬리말은 벗긴다."""
+    txt = (ROOT / rel).read_text(encoding="utf-8")
+    out: dict[str, tuple[str, str]] = {}
+    for doc, tense, what in _AXIS.findall(txt):
+        w = re.sub(r"\s*\(이 문서\)", "", what.replace("*", "").replace("`", ""))
+        out.setdefault(doc, (tense.strip(), w.strip()))
+    return out
+
+
 def test_doc_axis_tables_are_consistent():
-    """문서표를 가진 곳은 전부 생애주기 표기를 쓴다."""
-    for rel in ("README.md", "docs/PLAN.md"):
-        txt = (ROOT / rel).read_text(encoding="utf-8")
-        if "| 문서 |" not in txt:
+    """문서 축 표는 여러 곳에 살더라도 같은 내용을 유지한다."""
+    have = {rel: _axis(rel) for rel in
+            ("README.md", "docs/PLAN.md", "docs/MASTER.md")}
+    base_rel = "docs/MASTER.md"
+    base = have[base_rel]
+    assert base, "MASTER 에 문서 축 표가 없다"
+    bad = []
+    for rel, tbl in have.items():
+        if rel == base_rel or not tbl:
             continue
-        assert "생애주기" in txt, (
-            f"{rel} 의 문서표가 생애주기 표기가 아니다 — 옛 병렬 축 표다")
+        for doc, row in tbl.items():
+            if doc in base and base[doc] != row:
+                bad.append(f"  {rel}  {doc}\n"
+                           f"    이 문서 {row}\n    MASTER  {base[doc]}")
+    assert not bad, (
+        "문서 축 표가 곳마다 다르다 — 정본은 MASTER 머리의 표다.\n"
+        + "\n".join(bad))
 
 
 # ── 문서 형식 (2026-08-18) ────────────────────────────────────
@@ -462,6 +487,40 @@ def test_web_manifest_is_cwd_independent():
     for bad in ('Path("web/data")', "Path('web/data')",
                 'Path("data/processed")', "Path('data/processed')"):
         assert bad not in code, f"cwd 상대경로가 되살아났다: {bad}"
+
+
+def test_web_manifest_fingerprints_committed_lf_bytes():
+    """Windows 작업 트리와 새 checkout의 지문이 같아야 한다.
+
+    Git은 ``text eol=lf`` 파일을 커밋할 때 CRLF를 LF로 정규화한다. 작업
+    트리 원본을 그대로 해시하면 Windows에서는 통과하고 CI checkout에서는
+    실패하는 매니페스트가 만들어진다.
+    """
+    from firelane.webmanifest import normalize_committed_bytes
+
+    crlf = b'{\r\n  "value": 1\r\n}'
+    lf = b'{\n  "value": 1\n}'
+
+    assert normalize_committed_bytes(crlf, ".json") == lf
+    assert normalize_committed_bytes(crlf, ".png") == crlf
+
+
+def test_web_manifest_checks_processed_source_hashes():
+    """웹 파일이 같아도 처리 원본이 바뀌면 계보 검사는 실패해야 한다."""
+    from firelane.webmanifest import manifest_differences
+
+    old = {
+        "source": {"_manifest.json": {"sha256": "old", "bytes": 10}},
+        "files": {},
+        "tiles_digest": "tiles",
+    }
+    new = {
+        "source": {"_manifest.json": {"sha256": "new", "bytes": 10}},
+        "files": {},
+        "tiles_digest": "tiles",
+    }
+
+    assert manifest_differences(old, new) == ["원본 변경됨  _manifest.json"]
 
 
 def test_paths_match_layer_table():
