@@ -1561,13 +1561,19 @@ fix:  버그
 | 워크플로 | 시점 | 하는 일 |
 |---|---|---|
 | `contract` | `main` · `dev` · `part/**` · `feat/**` 로 push · PR | 계약·위생·문서 검사. 깨지면 머지 차단 |
-| `지도 배포` (`pages.yml`) | `main` 의 `web/**` 변경 | `web/` **전체** 배포 |
-| `협업 방침 배포` (`docs.yml`) | `main` 의 `docs/MASTER.md` · `render_workflow.py` 변경 | 재생성 후 `web/` **전체** 배포 |
-| `기획서 배포` (`proposal.yml`) | `main` 의 `docs/proposal.docx` · `web/proposal.html` · `stage_pages.py` 변경 | `stage_pages` 후 `web/` **전체** 배포 |
+| `지도 배포` (`pages.yml`) | `main` 의 `web/**` 변경 | 정식 `web/` + 검증된 `web/dev/` **전체** 배포 |
+| `개발자용 지도 배포` (`dev-pages.yml`) | `dev` push의 `contract` 성공 · 배포 설정의 `main` 변경 | 성공한 dev 지도만 `web/dev/`에 합성 후 **전체** 배포 |
+| `협업 방침 배포` (`docs.yml`) | `main` 의 `docs/MASTER.md` · `render_workflow.py` 변경 | 재생성 후 dev를 포함한 `web/` **전체** 배포 |
+| `기획서 배포` (`proposal.yml`) | `main` 의 `docs/proposal.docx` · `web/proposal.html` · `stage_pages.py` 변경 | `stage_pages` 후 dev를 포함한 `web/` **전체** 배포 |
 
-★ **워크플로 이름은 촉발 조건이지 배포 대상이 아니다.** 둘 다 사이트
-전체를 올린다. Pages 는 저장소당 사이트가 하나라, 한쪽이 부분만 올리면
-다른 쪽 파일이 사이트에서 사라진다. 08-31 에 그 사고가 났다.
+★ **워크플로 이름은 촉발 조건이지 배포 대상이 아니다.** Pages 워크플로는
+모두 사이트 전체를 올린다. Pages 는 저장소당 사이트가 하나라, 한쪽이
+부분만 올리면 다른 쪽 파일이 사이트에서 사라진다. 08-31 에 그 사고가 났다.
+정식 지도는 `main`의 `web/` 루트이고, 개발 지도는 contract에 성공한 `dev`
+커밋을 허용목록으로 복사한 `web/dev/`다. 어느 워크플로가 나중에 돌아도
+두 경로를 함께 올리므로 서로를 지우지 않는다.
+정식 화면 배포는 최근 contract 성공 dev를 사용하므로 최신 dev 실패 때문에
+정식 배포까지 막히지 않는다.
 
 ★ **`협업 방침 배포` 는 생성물을 커밋하지 않는다.** 종전에는 봇이
 `web/workflow.html` 을 `main` 에 밀었고, 그러려면 룰셋에 구멍이 필요했다.
@@ -1582,19 +1588,20 @@ fix:  버그
 ★ **검사 범위가 배포 범위를 덮어야 한다.** `contract` 의 브랜치 목록에서
 `part/**` 를 빼면 검사를 비껴간 코드가 `dev` 까지 올라온다.
 
-★ 배포 게이트는 `main` 단독이다. `dev` 는 트렁크이고 `main` 은 배포
-스냅샷이다 — 이 비대칭이 `dev` 를 판 이유다. 사람이 검증을 건너뛰어도
-공개된 것은 안 바뀐다.
-강제자 — `tests/test_guards.py` 의 트리거 대조
+★ 정식 루트의 배포 게이트는 `main` 단독이다. `dev`는 트렁크이고 `main`은
+정식 배포 스냅샷이다. `/dev/`만 예외인 검수 경로이며, `contract` push 실행에
+성공한 정확한 커밋만 배포하고 붉은 개발·검수 배너와 커밋을 표시한다.
+강제자 — `tests/test_guards.py` 의 트리거 대조 · `tests/test_stage_dev_pages.py`
 
 CI 가 데이터를 다시 만들지는 **않는다.** `data/raw` 가 저장소에 없기 때문이다.
 파이프라인은 매체를 가진 기계에서만 돈다(§14-7).
 
 ### 12-8. 배포
 
-★ **아직 없다.** 지금 `main` 이 배포하는 것은 정적 사이트 하나뿐이다
-(`지도 배포` · `협업 방침 배포` 둘 다 같은 Pages 사이트를 올린다, §12-7).
-아래는 **정해 둔 것**이며 실물이 생기면 이 절을 사실로 다시 쓴다.
+★ 백엔드 배포는 **아직 없다.** 지금 배포하는 것은 정적 Pages 사이트 하나다.
+정식 화면은 루트, contract에 성공한 개발 검수 지도는 `/dev/`에 있으며 모든
+Pages 워크플로가 둘을 한 artifact로 올린다(§12-7). 아래 백엔드 항목은
+**정해 둔 것**이며 실물이 생기면 이 절을 사실로 다시 쓴다.
 
 `dev` 를 판 이유가 여기 있다. `main` 에 배포를 물리는 순간 `main` 은
 "검증된 것만 들어가는 곳"이 되어야 하고, 그러면 통합용 트렁크가 따로
@@ -1603,6 +1610,7 @@ CI 가 데이터를 다시 만들지는 **않는다.** `data/raw` 가 저장소�
 | 갈래 | 트리거 | 산출 |
 |---|---|---|
 | `pages` | `main` 의 `web/**` | GitHub Pages. 정적 지도 |
+| `pages-dev` | `dev` push의 `contract` 성공 | 같은 Pages의 `/dev/`. 개발 검수 지도 |
 | `deploy` (예정) | `main` 의 `src/api/**` · `src/contracts/**` · `Dockerfile.api` | ECR 이미지 → EC2 한 대가 pull · `docker compose up -d` |
 
 ★ **EC2 한 대에 Docker Compose 다. ECS 가 아니다.**
@@ -2980,4 +2988,3 @@ JS 로 옮기는 유일한 지점이다. 하지 않았다.
 
 ★ GPS 1인칭 시점은 **전적으로 앱 몫**이다. 현재 위치는 브라우저가 주고
 경로는 위 파일에 있다. 파이프라인과 무관하다.
-

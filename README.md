@@ -351,6 +351,7 @@ tools/
   ledger_schema.py        실물에서 스키마 추출 · --check 드리프트
   render_workflow.py      MASTER §12 → web/workflow.html 자동 생성 (CI 가 배포 때 부른다)
   stage_pages.py          ★ 배포 준비 한 곳 — docs/proposal.docx → web/
+  stage_dev_pages.py      검증된 dev 지도 → web/dev/ 허용목록·배너·커밋 기록
   render_figures.py       ★ 정본 → docs/figures/*.svg · --check 로 낡음 대조
   release_brief.py        ★ 이 PR 이 무엇을 흡수하나 — 판정·계보·대장·계약
   ruleset_check.py        GitHub 룰셋 ↔ 문서 방침 대조 (사람이 주기적으로)
@@ -437,12 +438,14 @@ web/data    지형 22타일 · 정사영상 1,423타일 포함 (크기는 web_ma
 **데이터 레이크는 GIS 담당만 필요하다.** CV·Infra 는 git 으로 추적되는
 `web/data/`(40MB 상한)만으로 작업할 수 있다.
 
-배포된 화면 넷이다. **서로 링크하지 않는다** — 각각 다른 사람이 다른
-이유로 열고, 화면마다 이동 메뉴를 두면 같은 목록이 네 곳에 산다.
+배포된 정식 화면은 넷이고 같은 Pages의 `/dev/`에 개발 검수 지도 하나가 있다.
+**서로 링크하지 않는다** — 각각 다른 사람이 다른 이유로 열고, 화면마다
+이동 메뉴를 두면 같은 목록이 여러 곳에 산다.
 가는 길은 여기 하나다(DECISIONS §99).
 
 ```
 지도        woongtopia.github.io/fire-lane/
+개발 지도   woongtopia.github.io/fire-lane/dev/           contract 성공 dev 커밋
 협업 방침    woongtopia.github.io/fire-lane/workflow.html   MASTER §12 생성물
 플레이북     woongtopia.github.io/fire-lane/playbook.html   상황별 안내서
 기획서       woongtopia.github.io/fire-lane/proposal.html   docs/proposal.docx 를 그대로 그린다

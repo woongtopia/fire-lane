@@ -73,6 +73,9 @@ node_modules/
 # ★ 배포 직전에 tools/stage_pages.py 가 docs/proposal.docx 에서 만든다.
 #   정본은 docs/ 이고 사본을 커밋하지 않는다(R2).
 web/proposal.docx
+# ★ Pages 배포 때 검증된 dev의 지도 실행 파일만 합성한다.
+#   정본은 dev 브랜치이고, 같은 저장소의 /dev/ URL로만 배포한다.
+web/dev/
 data/field/naver_check.csv
 data/field/naver_check.html
 data/field/naver_near.json

@@ -1,0 +1,55 @@
+name: 검증된 dev 지도 소스
+description: contract에 성공한 dev 커밋을 확인하고 .dev-source에 체크아웃한다.
+
+inputs:
+  sha:
+    description: workflow_run이 검증한 dev 커밋. 비우면 최근 성공 커밋을 찾는다.
+    required: false
+    default: ''
+
+outputs:
+  sha:
+    description: 배포 가능한 dev 커밋
+    value: ${{ steps.resolve.outputs.sha }}
+
+runs:
+  using: composite
+  steps:
+    - name: contract 성공 커밋 확인
+      id: resolve
+      shell: bash
+      env:
+        REQUESTED_SHA: ${{ inputs.sha }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        SHA="$REQUESTED_SHA"
+        if [ -n "$SHA" ]; then
+          API="https://api.github.com/repos/${{ github.repository }}/actions/workflows/contract.yml/runs?branch=dev&event=push&status=success&head_sha=$SHA&per_page=1"
+        else
+          API="https://api.github.com/repos/${{ github.repository }}/actions/workflows/contract.yml/runs?branch=dev&event=push&status=success&per_page=1"
+        fi
+
+        VERIFIED_SHA=$(curl --fail --silent --show-error --retry 3 \
+          -H "Accept: application/vnd.github+json" \
+          -H "Authorization: Bearer $GH_TOKEN" \
+          -H "X-GitHub-Api-Version: 2022-11-28" "$API" |
+          jq -r '.workflow_runs[0].head_sha // "missing"')
+        test "$VERIFIED_SHA" != missing || {
+          echo "contract에 성공한 dev 커밋만 배포할 수 있다"; exit 1;
+        }
+        if [ -n "$SHA" ]; then
+          test "$VERIFIED_SHA" = "$SHA" || {
+            echo "요청한 dev 커밋의 contract 성공 기록을 찾지 못했다"; exit 1;
+          }
+        else
+          SHA="$VERIFIED_SHA"
+        fi
+        echo "dev $SHA contract=success"
+        echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+    - name: 검증된 dev 체크아웃
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ steps.resolve.outputs.sha }}
+        path: .dev-source
+        persist-credentials: false

@@ -97,7 +97,8 @@ def main() -> int:
     hits, fixed = [], 0
 
     for p in tracked():
-        if any(s in str(p) for s in SKIP_DIR):
+        portable = p.as_posix()
+        if any(s in portable for s in SKIP_DIR):
             continue
         if p.suffix.lower() not in TEXT_EXT:
             continue
@@ -106,13 +107,13 @@ def main() -> int:
         bad, b = check(p)
         if not bad:
             continue
-        gen = str(p).startswith(GENERATED)
+        gen = portable.startswith(GENERATED)
         hits.append((p, bad, gen))
         if do_fix and not gen and "비UTF-8" not in bad and fix(p, b):
             fixed += 1
 
     if not any(not g for _, _, g in hits):
-        print("인코딩 OK — 손으로 쓰는 파일은 전부 UTF-8 · LF · 개행 있음"
+        print("인코딩 OK - 손으로 쓰는 파일은 전부 UTF-8 · LF · 개행 있음"
               + (f" (생성물 {sum(1 for _,_,g in hits if g)}건은 대상 아님)" if hits else ""))
         return 0
 
@@ -120,11 +121,11 @@ def main() -> int:
     gen = [(p, b) for p, b, g in hits if g]
 
     if hand:
-        print(f"손으로 쓰는 파일 {len(hand)}건 — 고쳐야 한다")
+        print(f"손으로 쓰는 파일 {len(hand)}건 - 고쳐야 한다")
         for p, bad in sorted(hand):
             print(f"  {','.join(bad):16s} {p}")
     if gen:
-        print(f"\n생성물 {len(gen)}건 — 손대지 마라. 생성하는 코드를 고쳐라.")
+        print(f"\n생성물 {len(gen)}건 - 손대지 마라. 생성하는 코드를 고쳐라.")
         print("  (_manifest.json · fingerprint 는 바이트 sha 로 계보를 대조한다)")
         for p, bad in sorted(gen)[:8]:
             print(f"  {','.join(bad):16s} {p}")

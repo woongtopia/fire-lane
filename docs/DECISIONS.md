@@ -4337,8 +4337,37 @@ Pages 는 저장소당 사이트 하나라 어느 워크플로가 돌든 `web/` 
 **"굽는 과정에서 깨졌나" 를 의심할 자리**가 생기고 그 의심을 확인할 방법이
 없다. 표 56개 · 그림 24장이 워드와 같게 나오는 것을 눈으로 확인했다.
 
+### 99-4. 개발 검수 지도도 같은 Pages artifact에 넣는다
+
+> 2026-09-11 추가
+
+요청은 `fire-lane`의 Actions 목록에 **개발자용 지도 배포**를 두는 것이었다.
+별도 `fire-lane-dev` 저장소를 만들면 Action과 정본이 갈리고 원본 접근용 장기
+비밀값도 하나 더 필요하다. 지도 코드는 원래 저장소에 두고 같은 Pages의
+`/dev/` 경로로 배포한다.
+
+그렇다고 dev의 `web/`만 올리면 안 된다. `deploy-pages`는 artifact 전체를 새
+배포로 삼으므로 정식 지도·협업 방침·기획서가 사라진다. 반대로 정식 배포가
+나중에 돌면 개발 지도가 사라진다. 따라서 모든 Pages 워크플로가 아래 한
+artifact를 만든다.
+
+```
+web/          main의 정식 배포 스냅샷
+web/dev/      contract push 실행에 성공한 dev 지도
+```
+
+`개발자용 지도 배포`는 성공한 dev SHA를 다시 확인하고 지도 실행 파일 허용
+목록만 복사한다. 붉은 검수 배너·SHA·UTC 배포 시각을 넣어 정식 화면과
+혼동하지 않는다. 정식 화면 배포 때 최신 dev 검사가 실패한 상태라면 최근
+contract 성공 커밋을 사용해 정식 배포까지 막지 않는다. 준비 로직과 성공 SHA
+확인은 `tools/stage_dev_pages.py`와 `.github/actions/dev-pages-source/action.yml`
+한 곳에 둔다. 별도 저장소는 새 URL을 직접 확인한 뒤 삭제하고, 그전에도
+정본이나 배포 입력으로 쓰지 않는다.
+
 강제자  `tools/stage_pages.py --check`
+        `tests/test_stage_dev_pages.py`
 재현    `uv run python tools/stage_pages.py --check`
+        `uv run pytest -q tests/test_stage_dev_pages.py`
 
 ---
 
