@@ -44,11 +44,26 @@ SKIP_DIR = {".git", ".venv", "node_modules", "__pycache__",
 GENERATED = ("data/processed/", "data/golden/", "data/baseline/", "web/data/")
 
 
+def is_generated(p: Path) -> bool:
+    """생성물인가. Windows 경로도 같은 POSIX 접두사로 비교한다."""
+    return p.as_posix().startswith(GENERATED)
+
+
+def _safe_stdout() -> None:
+    """cp949 콘솔에서도 검사 결과를 출력하다 중단되지 않게 한다."""
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        try:
+            reconfigure(errors="backslashreplace")
+        except (ValueError, OSError):
+            pass
+
+
 def tracked() -> list[Path]:
     """git 이 추적하는 파일만 본다. 산출물 노이즈를 피한다."""
     try:
         out = subprocess.run(["git", "ls-files"], capture_output=True,
-                             text=True, check=True).stdout
+                             text=True, encoding="utf-8", check=True).stdout
     except Exception:
         return []
     return [Path(x) for x in out.splitlines() if x]
@@ -93,11 +108,13 @@ def fix(p: Path, b: bytes) -> bool:
 
 
 def main() -> int:
+    _safe_stdout()
     do_fix = "--fix" in sys.argv
     hits, fixed = [], 0
 
     for p in tracked():
-        if any(s in str(p) for s in SKIP_DIR):
+        rel = p.as_posix()
+        if any(s in rel for s in SKIP_DIR):
             continue
         if p.suffix.lower() not in TEXT_EXT:
             continue
@@ -106,7 +123,7 @@ def main() -> int:
         bad, b = check(p)
         if not bad:
             continue
-        gen = str(p).startswith(GENERATED)
+        gen = is_generated(p)
         hits.append((p, bad, gen))
         if do_fix and not gen and "비UTF-8" not in bad and fix(p, b):
             fixed += 1
