@@ -6,7 +6,8 @@
 #   contract 가 재생성 결과와 같은지 본다(test_workflow_html_sync).
 #
 # ★ Pages 는 저장소당 사이트 하나다. `pages.yml` 과 이 워크플로는 둘 다
-#   web/ **전체**를 올린다. 그래서 어느 쪽이 나중에 돌아도 결과가 완전하다.
+#   web/ **전체**를 올리고 검증된 dev를 web/dev/에 다시 합성한다.
+#   그래서 어느 쪽이 나중에 돌아도 정식 화면과 개발 지도가 모두 남는다.
 #   부분 배포가 서로를 덮던 2026-08-31 사고의 해소책이다.
 name: 협업 방침 배포
 
@@ -17,22 +18,29 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}workflow.html
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: 검증된 dev 지도 소스 준비
+        id: dev-source
+        uses: ./.github/actions/dev-pages-source
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -50,6 +58,15 @@ jobs:
           sed -i "s/?v=BUILD/?v=$B/g" web/index.html
       - name: 배포 준비 (docs/proposal.docx → web/)
         run: uv run python tools/stage_pages.py
+      - name: 개발 지도 보존 (web/dev/)
+        env:
+          DEV_SHA: ${{ steps.dev-source.outputs.sha }}
+        run: |
+          uv run python tools/stage_dev_pages.py \
+            --source .dev-source/web \
+            --output web/dev \
+            --commit "$DEV_SHA" \
+            --deployed-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

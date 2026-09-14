@@ -5,10 +5,10 @@
 #   file:// 로 열어 빈 화면을 보는 사고도 원천 차단된다.
 #
 # 배포되는 것
-#   web/ 폴더 전체. index.html + data/*.geojson (약 1.2MB)
+#   web/ 폴더 전체. 정식 지도는 루트, 검증된 dev 지도는 dev/ 경로다.
 #   web/workflow.html 은 `docs.yml` 이 MASTER §12 에서 생성해 커밋한다.
 #   여기서는 배포만 한다 — 생성과 배포를 가르지 않으면 Pages 사이트
-#   하나를 두 워크플로가 덮어쓴다(2026-08-31).
+#   하나를 여러 워크플로가 덮어쓴다(2026-08-31).
 #   data/raw 는 .gitignore 로 저장소에 없으므로 애초에 올라가지 않는다.
 #
 # 켜는 법 (1회)
@@ -16,7 +16,7 @@
 #   그러면 main 브랜치에 푸시할 때마다 자동 갱신된다.
 #   ★ 2026-08-27. gis 트렁크 폐기. 배포 게이트는 main 단독이다 —
 #     dev 는 트렁크, main 은 배포 스냅샷이다.
-name: 지도 배포
+name: 정식 지도 배포
 
 on:
   push:
@@ -25,22 +25,29 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false     # 협업 방침 배포와 직렬화한다
-
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: 검증된 dev 지도 소스 준비
+        id: dev-source
+        uses: ./.github/actions/dev-pages-source
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -73,6 +80,16 @@ jobs:
 
       - name: 배포 준비 (docs/proposal.docx → web/)
         run: uv run python tools/stage_pages.py
+
+      - name: 개발 지도 보존 (web/dev/)
+        env:
+          DEV_SHA: ${{ steps.dev-source.outputs.sha }}
+        run: |
+          uv run python tools/stage_dev_pages.py \
+            --source .dev-source/web \
+            --output web/dev \
+            --commit "$DEV_SHA" \
+            --deployed-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
