@@ -1,0 +1,461 @@
+/* Fire-Lane · 출발지 · 도착지 지정 (좌측 패널)
+   ════════════════════════════════════════════════════════════
+   관제사는 "어디에서 어디로" 를 먼저 고정한다. 이 모듈이 그 두 지점을
+   받아 S.od 에 싣고, 경로 표시(ui/route.js)에 넘긴다.
+
+   ★ 지정 결과의 정본은 S.od 하나다. 패널·지도·경로가 같은 객체를 본다.
+
+   ★ 칸마다 자기 검색창을 둔다. 2026-09-15 에 패널 위쪽 단순 검색창을
+     없앴다(사용자 결정) — 입구가 둘이면 "찾아보기" 와 "지정" 이 헷갈린다.
+     색인은 ui/places.js 의 searchPlaces() 한 곳을 쓴다.
+
+   ★ 지정 방법 셋이 전부 setPoint() 한 곳으로 들어온다.
+       칸에 검색        상호 · 주소 · 건물 · 도로명
+       119 버튼         소방서·안전센터 3곳. **출발·도착 양쪽 다** 고를 수
+                        있다(2026-09-15). 도착지가 소방서인 경우도 있다 —
+                        차량 이동·소방용수 보충 같은 것이 그렇다.
+       지도 클릭        핀 버튼을 누른 뒤 지도를 찍는다
+     ★ 이름 없는 지점에 주소를 지어내지 않는다. 근처 상호를 끌어다 붙이면
+       관제사는 그 상호를 신고 지점으로 읽는다. 걸리는 것이 없으면 좌표를
+       그대로 보여준다.
+
+   ★ 지도 표시는 말풍선 핀이다(icons/odpin.js). 위는 둥글고 아래는 한 점으로
+     모인다 — 꼬리 끝이 그 지점이다.
+
+   ★ 경로 계산은 여기서 하지 않는다. ui/route.js 가 파이프라인이 낸
+     비용(route_vehicle.json)으로 찾고, 이 파일은 그 요약만 그린다.
+     화면이 판정이나 비용을 다시 만들지 않는다(설계 원칙 6).
+
+   ★ S.od 를 state.js 에 선언하지 않고 여기서 얹는다. ui/vehicle.js 의
+     S.vehicle 과 같은 방식이다.
+   ════════════════════════════════════════════════════════════ */
+import { S } from "../state.js";
+import { $ } from "../dom.js";
+import { searchPlaces } from "./places.js";
+import { computeRoute, clearRoute } from "./route.js";
+import { makeOdPinImage, OD_PIN_W, OD_PIN_H } from "../icons/odpin.js";
+
+/* 색. 출발은 **흰 면에 파란 글자**, 도착은 **파란 면에 흰 글자**다.
+   ★ 2026-09-15 ①. 빨강을 버렸다. 붉은 핀은 소화전 마커(빨강 104개)
+     사이에서 안 보인다 — 화면에서 제일 많은 색을 지정 핀에 쓰면 "찍은
+     지점" 이 배경이 된다. 흰 면은 이 지도에서 유일하고 판정 4색 어디와도
+     겹치지 않는다.
+   ★ 2026-09-15 ②. 둘을 맞바꿨다(사용자 요청). 채운 면이 더 무거우므로
+     **도착(신고 지점)** 이 그쪽을 갖는다 — 출동 화면에서 먼저 찾아야 하는
+     것은 출발지가 아니라 불난 곳이다.
+   ★ 둘은 같은 색조의 뒤집힌 짝이다. 서로 다른 두 색을 쓰면 "파랑과 빨강이
+     각각 무슨 뜻인가" 를 또 외워야 한다. 지금은 핀 안의 글자가 뜻을 지고
+     색은 '같은 한 쌍' 이라는 것만 말한다.
+   accent = 지면의 점·패널 강조에 쓰는 대표색. */
+const ROLE = {
+  from: { tag:"출발", title:"출발지", accent:"#1f6feb", ph:"출발지 검색",
+          pin:{ fill:"#ffffff", ink:"#1f6feb", line:"#1f6feb" } },
+  to  : { tag:"도착", title:"도착지", accent:"#3d8dff", ph:"도착지 · 신고 지점 검색",
+          pin:{ fill:"#3d8dff", ink:"#ffffff", line:"#ffffff" } },
+};
+const EMPTY = { type:"FeatureCollection", features:[] };
+
+/* 지정 상태의 정본. picking 은 '지도 클릭을 기다리는 역할' 이다. */
+const OD = { from:null, to:null, picking:null };
+S.od = OD;
+
+let HOST = null;        // #od. 안쪽 요소는 전부 여기서 찾는다
+let STATIONS = [];      // stations.geojson 에서 뽑은 소방서·안전센터
+let ROWS = [];          // 지금 펼친 목록의 내용
+let MODE = null;        // "search" | "sta"
+let SEL = -1;           // 목록에서 키보드로 고른 줄
+let OPEN = null;        // 목록을 펼친 칸
+let ROUTE = null;       // ui/route.js 가 낸 마지막 요약
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g,
+  c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;" }[c]));
+
+/* 이름이 없는 지점은 좌표가 곧 이름이다. 소수점 5자리면 1m 남짓이다. */
+const coordText = c => `${c[0].toFixed(5)}, ${c[1].toFixed(5)}`;
+
+/* 직선거리. 거리 공식을 또 구현하지 않고 maplibre 의 LngLat.distanceTo 를
+   쓴다(ui/minimap.js 가 쓰는 것과 같다). */
+function straightMeters(){
+  if(!(OD.from && OD.to)) return null;
+  const L = ([lng, lat]) => new maplibregl.LngLat(lng, lat);
+  return L(OD.from.c).distanceTo(L(OD.to.c));
+}
+const metersText = m => m == null ? "—"
+  : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km`;
+
+/* ── 예상 시간 ───────────────────────────────────────────────
+   ★ 이 값은 **가정**이다. 저장소에 소방차 주행 속도의 근거가 없다.
+     소방청 「2025 골든타임 확보 종합대책」은 폭·구간장 기준이고 속도를
+     정하지 않는다(seg/params.py 주석). 그래서 화면에도 '가정' 이라고
+     적는다 — 근거 없는 숫자를 근거 있는 숫자처럼 보이게 하지 않는다.
+   ★ 대조할 자료는 있다. `nfa_dispatch_119` 의 출동지령(DSPT_DRTV_DT)과
+     현장도착(GRNDS_ARVL_DT) 차이가 실제 도달 소요다(PLAN #77). 아직
+     파이프라인에 들어오지 않았고, 들어오면 이 상수를 그 분포로 바꾼다.
+   ★ 경로 비용(cost)으로 환산하지 않고 **거리**로 환산한다. cost 의
+     ×2.5(폭 모름)는 "느리다" 가 아니라 "모르는 길은 피한다" 는 선호라서
+     시간으로 읽으면 뜻이 달라진다. 좁은 구간의 서행은 화면의 판정 구성
+     (판정 보류 · 영상판정 불가 개수)이 대신 말한다. */
+const ASSUMED_KMH = 30;
+const minutesText = m => {
+  if(m == null) return "—";
+  const min = m / (ASSUMED_KMH * 1000 / 60);
+  return min < 1 ? "1분 미만" : `약 ${Math.round(min)}분`;
+};
+
+/* ── 지도 표시 ───────────────────────────────────────────────
+   말풍선(icons/odpin.js) + 꼭지 아래의 작은 점. 점은 정확한 자리를 남긴다 —
+   말풍선만 있으면 피치를 준 화면에서 "어느 지면인가" 가 몇 미터씩 흔들린다. */
+const bake = cv => cv.getContext("2d").getImageData(0, 0, OD_PIN_W, OD_PIN_H);
+const roleColor = ["match", ["get","role"], "from", ROLE.from.accent, ROLE.to.accent];
+
+function addLayers(){
+  const map = S.map;
+  map.addSource("od", { type:"geojson", data:EMPTY });
+  Object.entries(ROLE).forEach(([key, r]) => {
+    const img = "od-pin-" + key;
+    if(!map.hasImage(img))
+      map.addImage(img, bake(makeOdPinImage(r.tag, r.pin)), { pixelRatio:2 });
+  });
+  map.addLayer({ id:"od-dot", type:"circle", source:"od",
+    paint:{ "circle-radius":3.5, "circle-color":roleColor,
+      "circle-stroke-color":"#ffffff", "circle-stroke-width":1.6 }});
+  map.addLayer({ id:"od-pin", type:"symbol", source:"od",
+    layout:{ "icon-image":["match", ["get","role"], "from", "od-pin-from", "od-pin-to"],
+      "icon-anchor":"bottom", "icon-allow-overlap":true, "icon-ignore-placement":true,
+      /* 꼭지가 이미지 바닥에서 3px 위에 있다. 그만큼 내려 지점에 맞춘다. */
+      "icon-offset":[0, 3],
+      "icon-size":["interpolate",["linear"],["zoom"],13,.8,17,1] }});
+}
+
+function redraw(){
+  const src = S.map && S.map.getSource && S.map.getSource("od");
+  if(!src) return;
+  src.setData({ type:"FeatureCollection",
+    features: Object.keys(ROLE).filter(k => OD[k]).map(k => ({
+      type:"Feature", geometry:{ type:"Point", coordinates:OD[k].c },
+      properties:{ role:k, name:OD[k].name } })) });
+}
+
+/* ── 패널 ────────────────────────────────────────────────────
+   ★ 안쪽 요소에 id 를 주지 않는다. 실행 중에 만드는 것이라 index.html 에
+     없고, tests/test_contract.py::test_web_dom_refs_exist 가 "js 가
+     참조하는 id 는 index.html 에 전부 있어야 한다" 를 검사한다.
+     index.html 에 있는 id 는 "od" 하나뿐이다. */
+const SWAP_SVG = `
+  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"
+       stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7.5 19.5V4.5M7.5 4.5 4 8M7.5 4.5 11 8"/>
+    <path d="M16.5 4.5v15M16.5 19.5 13 16M16.5 19.5 20 16"/>
+  </svg>`;
+const MAP_SVG = `
+  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" aria-hidden="true"
+       stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/>
+  </svg>`;
+
+/* 한 칸 = 검색창 하나. 태그가 안에 들어가 있어 무엇을 찾는 칸인지
+   빈 상태에서도 읽힌다.
+   ★ 119 버튼은 소방서 표시색(#e2221c · 「시설」 범례와 같은 값)을 글자에만
+     쓴다. 출동 모드는 면을 붉게 채운 넓은 행이라 형태가 달라 안 겹친다. */
+function fieldHTML(key){
+  const r = ROLE[key], p = OD[key], picking = OD.picking === key;
+  const staOn = OPEN === key && MODE === "sta";
+  return `
+    <div class="od-field ${key}${picking ? " picking" : ""}" data-role="${key}">
+      <div class="od-box">
+        <i class="od-tag ${key}">${r.tag}</i>
+        <input class="od-in" type="text" data-role="${key}" autocomplete="off"
+               spellcheck="false" placeholder="${picking ? "지도를 클릭하세요" : r.ph}"
+               value="${p ? esc(p.name) : ""}">
+        <button type="button" class="od-ico od-sta-btn${staOn ? " on" : ""}"
+                data-act="sta" data-role="${key}"
+                title="${r.title}를 119안전센터·소방서에서 고릅니다">119</button>
+        <button type="button" class="od-ico od-map" data-act="pick" data-role="${key}"
+                title="${picking ? "지도 지정 취소" : r.title + "를 지도에서 클릭해 지정"}">${MAP_SVG}</button>
+        ${p ? `<button type="button" class="od-ico od-x" data-act="clear" data-role="${key}"
+                 title="${r.title} 지우기">×</button>` : ""}
+      </div>
+      <div class="od-drop" data-role="${key}"></div>
+      ${p ? `<div class="od-sub">${esc(p.sub)}</div>` : ""}
+    </div>`;
+}
+
+/* ── 경로 요약 ───────────────────────────────────────────────
+   ★ 무엇을 기준으로 낸 값인지 같이 적는다. 기준을 안 밝힌 수치는 뜻을
+     잃는다(설계 원칙 5). 특히 이 경로는 **중형펌프차 고정**이고 패널의
+     기준 차량 선택과 무관하다 — 그 사실을 화면이 말해야 한다. */
+function routeHTML(){
+  if(!(OD.from && OD.to)) return "";
+  if(!ROUTE) return "";
+  if(!ROUTE.ok)
+    return `<div class="od-route bad">
+        <b>경로 없음</b><span>${esc(ROUTE.reason)}</span></div>`;
+
+  const v = ROUTE.verdicts;
+  const chip = (cls, label, n) => n
+    ? `<em class="${cls}">${label} ${n}</em>` : "";
+  const snap = ROUTE.snap
+    ? `도로 접합 — 출발 ${Math.round(ROUTE.snap[0])} m · 도착 ${Math.round(ROUTE.snap[1])} m`
+    : "";
+  return `
+    <div class="od-route">
+      <div class="od-rt-top"><b>경로 ${metersText(ROUTE.meters)}</b>
+        <span>${ROUTE.segCount}구간 · 직선 ${metersText(straightMeters())}</span></div>
+      <div class="od-rt-eta">${minutesText(ROUTE.meters)}</div>
+      <div class="od-rt-vd">
+        ${chip("v-clear","통행 가능",v.clear)}
+        ${chip("v-needs","판정 보류",v.needs_cv)}
+        ${chip("v-unknown","영상판정 불가",v.unknown)}
+      </div>
+      <div class="od-rt-basis">${ROUTE.costFromLedger
+          ? "중형펌프차(통과선 3.0 m) 비용 기준 · 통행 불가 제외"
+          : "차량 비용 미적용 — 거리 기준 · 통행 불가 제외"}<br>
+        일방통행 · 회전제한 · 실시간 통제는 반영되지 않습니다(PLAN #1 · #2).<br>
+        시간은 <b>가정 평균 ${ASSUMED_KMH} km/h</b> 환산값입니다 — 실측 대조 전.<br>
+        ${snap}</div>
+    </div>`;
+}
+
+function render(){
+  if(!HOST || !HOST.addEventListener) return;
+  const any = Boolean(OD.from || OD.to);
+  const openKey = OPEN, openMode = MODE;
+  HOST.innerHTML = `
+    ${fieldHTML("from")}
+    <div class="od-mid">
+      <button type="button" class="od-swap" data-act="swap"
+              title="출발지와 도착지를 맞바꿉니다"
+              aria-label="출발지와 도착지 맞바꾸기"${any ? "" : " disabled"}>${SWAP_SVG}</button>
+    </div>
+    ${fieldHTML("to")}
+    ${routeHTML()}
+    <div class="od-foot">
+      <span class="od-dist" title="두 지점 사이의 직선거리입니다. 도로를 따라간 거리가 아닙니다">직선 <b>${metersText(straightMeters())}</b></span>
+      <button type="button" data-act="reset"${any ? "" : " disabled"}>비우기</button>
+    </div>`;
+  /* 목록이 열려 있었으면 다시 채운다 — 119 목록은 innerHTML 을 새로 쓴 뒤에도
+     떠 있어야 한다(버튼을 누르면 render 가 도는 구조라서). */
+  if(openKey && openMode === "sta") fillDrop(openKey, stationRows(), "sta");
+}
+
+/* ── 목록 ────────────────────────────────────────────────────
+   칸 아래에 뜬다. 패널을 밀어내지 않는다 — 밀어내면 글자를 칠 때마다
+   아래 항목이 움직인다. */
+function dropOf(key){ return HOST.querySelector(`.od-field.${key} .od-drop`); }
+
+const stationRows = () => STATIONS.map((s, i) => ({
+  kind:"119", name:s.name, addr:s.addr, c:s.c, sta:i }));
+
+function fillDrop(key, rows, mode, empty){
+  const box = dropOf(key);
+  if(!box) return;
+  ROWS = rows; MODE = mode; SEL = -1; OPEN = rows.length || empty ? key : null;
+  box.innerHTML = rows.length
+    ? rows.map((it, i) => `
+        <div class="od-row${mode === "sta" ? " sta" : ""}" data-i="${i}">
+          <span class="k">${esc(it.kind)}</span>
+          <span class="nm">${esc(it.name)}</span>
+          <span class="ad">${esc(it.addr)}</span>
+        </div>`).join("")
+    : (empty ? `<div class="od-none">${esc(empty)}</div>` : "");
+  box.classList.toggle("show", Boolean(rows.length || empty));
+}
+
+function showHits(key, raw){
+  const q = (raw || "").trim();
+  if(!q){ closeDrop(); return; }
+  fillDrop(key, searchPlaces(q, 8), "search", "일치하는 곳이 없습니다");
+}
+
+function markSel(key){
+  const box = dropOf(key);
+  if(!box) return;
+  [...box.querySelectorAll(".od-row")].forEach((el, i) =>
+    el.classList.toggle("sel", i === SEL));
+}
+
+function closeDrop(){
+  if(!HOST || !HOST.querySelectorAll) return;
+  HOST.querySelectorAll(".od-drop").forEach(b => b.classList.remove("show"));
+  OPEN = null; MODE = null; ROWS = []; SEL = -1;
+}
+
+function toggleStations(key){
+  if(OPEN === key && MODE === "sta"){ closeDrop(); render(); return; }
+  closeDrop();
+  OPEN = key; MODE = "sta";
+  /* render() 가 다시 그리면서 열려 있던 119 목록을 채운다(그 꼬리 참조). */
+  render();
+}
+
+/* ── 지정 ────────────────────────────────────────────────────
+   지정·해제·맞바꾸기가 전부 이 함수를 지난다. 지도·경로·패널을 각각
+   갱신하는 경로를 여러 개 두면 한쪽만 갱신된 상태가 생긴다. */
+function setPoint(key, pt){
+  OD[key] = pt;
+  closeDrop();
+  redraw();
+  recompute();
+  render();
+}
+
+/* 두 지점이 다 있으면 경로를 다시 찾는다. 하나라도 없으면 선을 지운다 —
+   옛 경로가 남으면 "지금 이 두 점의 경로" 로 읽힌다. */
+function recompute(){
+  if(OD.from && OD.to){ ROUTE = computeRoute(OD.from, OD.to); return; }
+  ROUTE = null; clearRoute();
+}
+
+function endPick(){
+  OD.picking = null;
+  document.body.classList.remove("od-picking");
+}
+
+function togglePick(key){
+  if(OD.picking === key){ endPick(); render(); return; }
+  OD.picking = key;
+  closeDrop();
+  /* 커서는 CSS 가 준다. 마커 레이어의 mouseenter 가 캔버스 커서를
+     pointer 로 덮으므로, 여기서 style 을 직접 잡으면 곧 지워진다. */
+  document.body.classList.add("od-picking");
+  render();
+}
+
+function flyTo(pt){
+  if(!pt || !S.map) return;
+  S.map.flyTo({ center:pt.c, zoom:Math.max(S.map.getZoom(), 17.4), duration:700 });
+}
+
+/* 두 지점을 다 찍었으면 둘 다 보이게 맞춘다. 한쪽으로 날아가면 경로가
+   화면 밖으로 나가 "그려졌는데 안 보이는" 상태가 된다. */
+function frameBoth(){
+  if(!(OD.from && OD.to && S.map)) return;
+  S.map.fitBounds([OD.from.c, OD.to.c],
+    { padding:{top:70, bottom:70, left:330, right:70}, maxZoom:17.6, duration:800 });
+}
+
+function swap(){
+  const from = OD.to, to = OD.from;
+  OD.from = from; OD.to = to;
+  redraw(); recompute(); render();
+}
+
+function reset(){
+  OD.from = OD.to = null; ROUTE = null;
+  endPick(); closeDrop(); redraw(); clearRoute(); render();
+}
+
+function pickRow(key, it){
+  if(!it) return;
+  setPoint(key, { name:it.name,
+    sub:it.addr || `${it.kind} · ${coordText(it.c)}`, c:it.c,
+    src:it.sta != null ? "station" : "search", sta:it.sta });
+  /* 둘 다 있으면 경로 전체가 보이게 맞추고, 하나뿐이면 그 지점으로 간다. */
+  if(OD.from && OD.to) frameBoth(); else flyTo(OD[key]);
+}
+
+/* 클릭 지점에 상가 점이 실제로 걸렸을 때만 상호를 가져온다. */
+function poiAt(e){
+  const map = S.map;
+  if(!map.getLayer || !map.getLayer("poi-dot") || !map.queryRenderedFeatures) return null;
+  const box = [[e.point.x - 5, e.point.y - 5], [e.point.x + 5, e.point.y + 5]];
+  const f = map.queryRenderedFeatures(box, { layers:["poi-dot"] })[0];
+  if(!f || !f.properties || !f.properties.name) return null;
+  const c = f.geometry.coordinates;
+  return { name:f.properties.name, sub:f.properties.addr || coordText(c), c, src:"poi" };
+}
+
+function onMapClick(e){
+  if(!OD.picking) return;
+  const key = OD.picking;
+  const c = [e.lngLat.lng, e.lngLat.lat];
+  endPick();
+  setPoint(key, poiAt(e) || { name:"지도에서 찍은 지점", sub:coordText(c), c, src:"map" });
+}
+
+function bindPanel(){
+  HOST.addEventListener("click", e => {
+    const row = e.target.closest(".od-row");
+    if(row && OPEN){ pickRow(OPEN, ROWS[+row.dataset.i]); return; }
+    const el = e.target.closest("[data-act]");
+    if(!el || el.disabled) return;
+    const key = el.dataset.role;
+    switch(el.dataset.act){
+      case "sta"  : return toggleStations(key);
+      case "pick" : return togglePick(key);
+      case "clear": return setPoint(key, null);
+      case "swap" : return swap();
+      case "reset": return reset();
+    }
+  });
+  /* 줄을 누를 때 입력칸이 먼저 blur 되면 목록이 닫혀 클릭이 허공을 친다.
+     mousedown 을 막아 포커스를 붙잡아 둔다. */
+  HOST.addEventListener("mousedown", e => {
+    if(e.target.closest(".od-row")) e.preventDefault();
+  });
+
+  HOST.addEventListener("input", e => {
+    const inp = e.target.closest(".od-in");
+    if(inp) showHits(inp.dataset.role, inp.value);
+  });
+
+  HOST.addEventListener("keydown", e => {
+    const inp = e.target.closest(".od-in");
+    if(!inp) return;
+    const key = inp.dataset.role;
+    if(e.key === "ArrowDown" || e.key === "ArrowUp"){
+      if(!ROWS.length) return;
+      e.preventDefault();
+      SEL = (SEL + (e.key === "ArrowDown" ? 1 : ROWS.length - 1)) % ROWS.length;
+      markSel(key);
+    } else if(e.key === "Enter"){
+      e.preventDefault();
+      if(ROWS.length) pickRow(key, ROWS[SEL < 0 ? 0 : SEL]);
+    } else if(e.key === "Escape"){
+      closeDrop();
+      /* 지정된 이름을 되돌린다 — 지우려면 × 를 쓴다. */
+      inp.value = OD[key] ? OD[key].name : "";
+      inp.blur();
+    }
+  });
+
+  /* 칸 밖으로 나가면 목록만 접는다. 입력값은 남긴다.
+     ★ 119 목록은 여기서 닫지 않는다. 버튼을 누르면 render() 가 그 버튼을
+       다시 만드는데, 그때 포커스가 빠지면서 focusout 이 뜬다 — 그것을
+       "칸 밖으로 나갔다" 로 읽으면 목록이 열리자마자 닫힌다(실측). */
+  HOST.addEventListener("focusout", e => {
+    if(MODE === "sta") return;
+    if(!e.relatedTarget || !HOST.contains(e.relatedTarget)) setTimeout(closeDrop, 120);
+  });
+
+  /* 패널 밖을 누르면 접는다. 지도를 누르는 것도 여기에 걸린다. */
+  document.addEventListener("mousedown", e => {
+    if(!OPEN || HOST.contains(e.target)) return;
+    closeDrop(); render();
+  });
+}
+
+function readStations(){
+  const fc = S.DATA && S.DATA.sta;
+  STATIONS = ((fc && fc.features) || []).map(f => {
+    const p = f.properties || {};
+    /* 대장 이름은 "동부소방서_광주-지산-119 안전센터" 처럼 본서를 앞에
+       달고 온다. 288px 패널에서는 뒷부분만으로 구분된다. */
+    const full = p["소방서 및 안전센터명"] || "119안전센터";
+    return { name:full.split("_").pop(), addr:p["주소"] || "",
+             c:f.geometry.coordinates };
+  });
+}
+
+export function initOD(){
+  HOST = $("#od");
+  readStations();
+  addLayers();
+  S.map.on("click", onMapClick);
+  document.addEventListener("keydown", e => {
+    if(e.key === "Escape" && OD.picking){ endPick(); render(); }
+  });
+  if(!HOST || !HOST.addEventListener) return;   // 패널이 없어도 지도는 뜬다
+  bindPanel();
+  render();
+}

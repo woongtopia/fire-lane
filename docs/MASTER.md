@@ -1075,7 +1075,7 @@ CORS 로 막힌다. 설치할 것은 없다. MapLibre 와 deck.gl 은 CDN 에서
 **UI 작업은 `style.css` 와 `config.js` 두 파일이면 된다.** `web/js/layers/` 를
 건드려야 하는 상황은 로직 문제이므로 GIS 담당에게 넘긴다.
 
-`app.js` 는 없다. 1,260줄이던 그 파일은 `web/js/` 30개 모듈로 갈렸다.
+`app.js` 는 없다. 1,260줄이던 그 파일은 `web/js/` 33개 모듈로 갈렸다.
 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
 모듈 구조는 `web/README.md` 가 정본이다.
 
