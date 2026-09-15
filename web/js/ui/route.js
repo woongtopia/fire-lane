@@ -29,9 +29,11 @@
      했다(segments.py 주석) — 막힌 엣지를 빼고 돌리고, 도달하지 못하면
      그것이 사실이다. 여기서도 못 찾으면 사유를 적는다.
 
-   ★ 노드 접합 허용오차는 파이프라인과 같은 0.5m 를 쓴다
-     (`src/firelane/seg/params.py` NODE_TOL). 다르게 잡으면 같은 데이터에서
-     다른 위상이 나온다.
+   ★ 출발·도착은 각각 가장 가까운 도로 선 위에 투영한다. 연결이 끊겼다고
+     다른 도로망으로 재탐색하지 않는다. 도로 밖 접근 경로는 이 데이터로
+     검증할 수 없으므로 도달 미확인으로 종료한다(DECISIONS §134).
+   ★ 도로 중간에 임시 노드를 넣고 누적 형상 길이 비율로 정본 길이·비용을
+     나눈다. GIS 원본·전체 그래프는 수정하지 않는다.
    ════════════════════════════════════════════════════════════ */
 import { S } from "../state.js";
 import { PXM } from "../layers/segments.js";
@@ -39,6 +41,7 @@ import { PXM } from "../layers/segments.js";
 /* 정본은 src/firelane/seg/params.py 의 NODE_TOL. 여기 값은 그 사본이며
    바뀌면 같이 고쳐야 한다(같은 위상을 만들기 위한 값이다). */
 const NODE_TOL = 0.5;
+const EPS = 1e-6;      // 부동소수점 비교용 m. 통행·접근 허용 거리 아님
 const EMPTY = { type:"FeatureCollection", features:[] };
 
 let GRAPH = null;      // {pts, adj} — 처음 쓸 때 만든다
@@ -56,12 +59,12 @@ const mdist = (a, b) => {
 };
 
 /* ── 그래프 ──────────────────────────────────────────────────
-   끝점을 0.5m 안에서 한 노드로 묶는다. 격자 칸만 보고 묶으면 0.4m 떨어진
-   두 점이 다른 칸에 떨어져 갈라지므로, 이웃 9칸을 훑어 실제 거리로 판정한다.
-   (파이프라인은 STRtree + union-find 로 같은 일을 한다) */
+   끝점 접합은 기존 0.5m 기준을 유지한다. 원본은 이미 노딩된 구간이다.
+   차단선도 edges에 남겨 위치 대조에 사용하지만 탐색 간선에는 넣지 않는다.
+   그래야 차단선 위의 입력을 옆 통행 가능 도로로 옮기는 오류를 막는다. */
 function buildGraph(){
   const feats = (S.DATA && S.DATA.segRaw) || [];
-  const pts = [], cells = new Map(), adj = new Map();
+  const pts = [], cells = new Map(), adj = new Map(), edges = [];
   const cx = c => Math.round(c[0] * MPD_LNG / NODE_TOL);
   const cy = c => Math.round(c[1] * MPD_LAT / NODE_TOL);
 
@@ -78,33 +81,40 @@ function buildGraph(){
     cells.get(k).push(n);
     return n;
   };
-  const link = (a, b, cost, fi) => {
+  const link = (a, b, edge, start, end) => {
     if(!adj.has(a)) adj.set(a, []);
-    adj.get(a).push({ to:b, cost, fi });
+    adj.get(a).push({ to:b, cost:edge.cost, edge, start, end });
   };
 
-  let blocked = 0, noCost = 0;
+  let blocked = 0, noCost = 0, invalidGeometry = false;
   feats.forEach((f, fi) => {
-    let co = f.geometry && f.geometry.coordinates;
-    if(!co || !co.length) return;
-    if(Array.isArray(co[0][0])) co = co[0];              // MultiLineString 방어
+    const co = f.geometry && f.geometry.coordinates;
+    // 현재 발행물은 LineString이다. 미지원 형상을 첫 조각으로 잘라 쓰지 않는다.
+    if(f.geometry?.type !== "LineString" || !co || co.length < 2 ||
+       co.some(c => !Array.isArray(c) || c.length < 2 || !c.slice(0, 2).every(Number.isFinite))){
+      invalidGeometry = true; return;
+    }
+    const cumulative = [0];
+    for(let i = 1; i < co.length; i++) cumulative.push(cumulative[i-1] + mdist(co[i-1], co[i]));
+    const total = cumulative[cumulative.length-1];
+    if(!(total > EPS)){ invalidGeometry = true; return; }
     const p = f.properties || {};
     const rv = RV && RV[p.seg_uid];
-
-    /* 통행 불가는 아예 뺀다. 비싸게 두면 다른 길이 없을 때 Dijkstra 가
-       그것을 쓴다 — "막힌 길로라도 도달" 은 답이 아니다. */
-    if(rv ? rv.passable === 0 : p.verdict === "blocked"){ blocked++; return; }
-    const cost = rv ? rv.cost : (p.length_m || mdist(co[0], co[co.length-1]));
+    const denied = p.verdict === "blocked" || rv?.passable === 0;
+    // 발행물 전체가 없을 때만 명시된 거리 모드다. 일부 키 누락은 비용 혼합 금지.
+    const cost = RV ? rv?.cost : (p.length_m || total);
+    const allowed = !denied && (!RV || rv?.passable === 1) && Number.isFinite(cost) && cost > 0;
     if(!rv) noCost++;
-    if(!(cost > 0) || !isFinite(cost)) return;
-
+    const edge = { fi, co, cumulative, total, cost, denied, allowed,
+      meters:Number.isFinite(p.length_m) && p.length_m > 0 ? p.length_m : total };
+    edges.push(edge);
+    if(denied) blocked++;
+    if(!allowed) return;
     const a = nodeOf(co[0]), b = nodeOf(co[co.length - 1]);
-    if(a === b) return;                                   // 고리는 경로에 쓸모없다
-    link(a, b, cost, fi); link(b, a, cost, fi);
+    edge.a = a; edge.b = b;
+    link(a, b, edge, 0, total); link(b, a, edge, total, 0);
   });
-  /* 연결 요소. 통행 불가를 빼면 도로망이 여러 조각으로 갈린다 —
-     실측(2026-09-15): 노드 751 · 엣지 807 · 조각 17개, 큰 것이 706노드다.
-     조각 번호를 미리 매겨 두고 아래에서 "같은 조각에 있는 노드" 를 고른다. */
+  /* 연결 요소는 실패 사유용이다. 연결 요소를 바꿔 입력점을 이동시키지 않는다. */
   const comp = new Int32Array(pts.length).fill(-1);
   let nc = 0;
   for(let i = 0; i < pts.length; i++){
@@ -116,43 +126,88 @@ function buildGraph(){
     }
     nc++;
   }
-  GRAPH = { pts, adj, comp, parts:nc, blocked,
+  GRAPH = { pts, adj, edges, comp, parts:nc, blocked, invalidGeometry, features:feats,
             costFromLedger: RV != null && noCost === 0 };
   return GRAPH;
 }
 
-/* 조각마다 제일 가까운 노드를 하나씩 모은다.
-   ★ 그냥 최근접 노드를 쓰면 안 된다. 실측(2026-09-15) — 지산119안전센터는
-     24m 앞의 **3노드짜리 고립 조각**에 붙었고, 목적지는 706노드 본망에
-     있어서 "경로 없음" 이 나왔다. 길이 없는 게 아니라 **붙인 자리가 틀린**
-     것이다. 그래서 조각별 후보를 모아 두고, 두 지점이 함께 들어 있는
-     조각 중 끌어온 거리의 합이 제일 작은 것을 고른다.
-   ★ 끌어온 거리는 화면에 밝힌다. 말없이 30m 옆 골목에서 출발시키면
-     "내가 찍은 곳에서 출발한다" 로 읽힌다. */
-const SNAP_MAX = 400;   // m. 이보다 먼 도로는 후보로 보지 않는다
-
-function nearestPerPart(g, c){
-  const best = new Map();
-  for(let i = 0; i < g.pts.length; i++){
-    const d = mdist(g.pts[i], c);
-    if(d > SNAP_MAX) continue;
-    const k = g.comp[i], cur = best.get(k);
-    if(!cur || d < cur.dist) best.set(k, { node:i, dist:d });
+/* 선의 각 직선 조각에 수직 투영한다. 굽은 도로의 위치는 누적길이로 보존한다.
+   각 입력의 최근접 선은 상대 지점이나 연결성에 영향받지 않는다. */
+function nearestOnRoad(g, c){
+  let best = null;
+  for(const edge of g.edges){
+    for(let i = 1; i < edge.co.length; i++){
+      const a = edge.co[i-1], b = edge.co[i];
+      const dx = (b[0]-a[0])*MPD_LNG, dy = (b[1]-a[1])*MPD_LAT;
+      const square = dx*dx + dy*dy;
+      if(square <= EPS*EPS) continue;
+      const t = Math.max(0, Math.min(1,
+        (((c[0]-a[0])*MPD_LNG)*dx + ((c[1]-a[1])*MPD_LAT)*dy) / square));
+      const coordinate = [a[0]+t*(b[0]-a[0]), a[1]+t*(b[1]-a[1])];
+      const dist = mdist(c, coordinate);
+      // 같은 거리의 공유 교차점에서만 통행 가능한 쪽을 택한다. 옆 도로 재탐색은 아니다.
+      if(!best || dist < best.dist-EPS ||
+         (Math.abs(dist-best.dist) <= EPS && edge.allowed && !best.edge.allowed)){
+        best = { edge, dist, coordinate, offset:edge.cumulative[i-1]+t*Math.sqrt(square) };
+      }
+    }
   }
   return best;
 }
 
-/* 두 지점이 같이 들어 있는 조각 중 가장 가까운 짝. 없으면 null. */
-function pairNodes(g, from, to){
-  const A = nearestPerPart(g, from), B = nearestPerPart(g, to);
-  let pick = null;
-  for(const [k, a] of A){
-    const b = B.get(k);
-    if(!b) continue;
-    const score = a.dist + b.dist;
-    if(!pick || score < pick.score) pick = { score, a, b, part:k };
+/* 질의마다 선택 간선만 임시 분할한다. 동일 선의 두 지점도 한 번에 잘라
+   직접 부분 경로를 만들며, 반복 검색이 정본 그래프에 노드를 쌓지 않는다. */
+function splitAtPoints(g, picks){
+  const pts = g.pts.slice(), adj = new Map([...g.adj].map(([n, es]) => [n, es.slice()]));
+  const byEdge = new Map();
+  for(const pick of picks){
+    const edge = pick.edge;
+    if(!byEdge.has(edge)) byEdge.set(edge, [
+      { offset:0, node:edge.a }, { offset:edge.total, node:edge.b }]);
+    const cuts = byEdge.get(edge);
+    let cut = cuts.find(v => Math.abs(v.offset-pick.offset) <= EPS);
+    if(!cut){ cut = { offset:pick.offset, node:pts.push(pick.coordinate)-1 }; cuts.push(cut); }
+    pick.node = cut.node;
   }
-  return pick;
+  const link = (a, b, edge) => {
+    if(!adj.has(a.node)) adj.set(a.node, []);
+    adj.get(a.node).push({ to:b.node, edge, start:a.offset, end:b.offset,
+      cost:edge.cost*Math.abs(b.offset-a.offset)/edge.total });
+  };
+  for(const [edge, cuts] of byEdge){
+    for(const n of new Set([edge.a, edge.b]))
+      adj.set(n, (adj.get(n)||[]).filter(e => e.edge !== edge));
+    cuts.sort((a, b) => a.offset-b.offset);
+    for(let i = 1; i < cuts.length; i++){
+      link(cuts[i-1], cuts[i], edge); link(cuts[i], cuts[i-1], edge);
+    }
+  }
+  return { pts, adj };
+}
+
+function pointAt(edge, offset){
+  if(offset <= EPS) return edge.co[0].slice(0, 2);
+  if(offset >= edge.total-EPS) return edge.co[edge.co.length-1].slice(0, 2);
+  for(let i = 1; i < edge.co.length; i++){
+    const length = edge.cumulative[i]-edge.cumulative[i-1];
+    if(length <= EPS || edge.cumulative[i] < offset) continue;
+    const t = (offset-edge.cumulative[i-1])/length;
+    return edge.co[i-1].slice(0, 2).map((v, k) => v+t*(edge.co[i][k]-v));
+  }
+}
+
+function pieceFeature(piece, features){
+  const { edge, start, end } = piece;
+  const lo = Math.min(start, end), hi = Math.max(start, end);
+  const coordinates = [pointAt(edge, lo)];
+  edge.co.forEach((c, i) => {
+    if(edge.cumulative[i] > lo+EPS && edge.cumulative[i] < hi-EPS) coordinates.push(c.slice(0, 2));
+  });
+  coordinates.push(pointAt(edge, hi));
+  if(start > end) coordinates.reverse();
+  const original = features[edge.fi];
+  return { ...original, geometry:{ type:"LineString", coordinates },
+    properties:{ ...original.properties, length_m:edge.meters*(hi-lo)/edge.total } };
 }
 
 /* ── Dijkstra ────────────────────────────────────────────────
@@ -160,7 +215,7 @@ function pairNodes(g, from, to){
 function dijkstra(g, src, dst){
   const dist = new Float64Array(g.pts.length).fill(Infinity);
   const prev = new Int32Array(g.pts.length).fill(-1);
-  const prevEdge = new Int32Array(g.pts.length).fill(-1);
+  const prevEdge = new Array(g.pts.length).fill(null);
   const done = new Uint8Array(g.pts.length);
   const heap = [[0, src]];
   dist[src] = 0;
@@ -199,7 +254,7 @@ function dijkstra(g, src, dst){
     for(const e of (g.adj.get(u) || [])){
       const nd = d + e.cost;
       if(nd < dist[e.to]){
-        dist[e.to] = nd; prev[e.to] = u; prevEdge[e.to] = e.fi;
+        dist[e.to] = nd; prev[e.to] = u; prevEdge[e.to] = e;
         push([nd, e.to]);
       }
     }
@@ -218,6 +273,7 @@ function dijkstra(g, src, dst){
      넓은 띠여야 아래에서 삐져나와 보인다. */
 export function initRoute(routeVehicle){
   RV = routeVehicle || null;
+  GRAPH = null;
   const map = S.map;
   map.addSource("od-route", { type:"geojson", data:EMPTY });
   map.addLayer({ id:"od-route-l", type:"line", source:"od-route",
@@ -240,38 +296,43 @@ export function clearRoute(){ draw([]); }
    실패도 사유와 함께 돌려준다 — 빈 결과만 주면 "안 눌렀나" 로 읽힌다. */
 export function computeRoute(from, to){
   if(!(from && to)){ clearRoute(); return null; }
-  const g = GRAPH || buildGraph();
-  if(!g.pts.length){ clearRoute(); return { ok:false, reason:"도로망을 읽지 못했습니다" }; }
-
-  const pick = pairNodes(g, from.c, to.c);
-  if(!pick){
-    clearRoute();
-    return { ok:false, reason:`통행 불가 ${g.blocked}구간을 빼면 두 지점이 같은 도로망에 `
-      + `있지 않습니다(도로망 조각 ${g.parts}개)` };
+  const fail = (code, reason, snap) => { clearRoute(); return { ok:false, code, reason, snap }; };
+  if([from.c, to.c].some(c => !Array.isArray(c) || c.length < 2 || !c.slice(0, 2).every(Number.isFinite)))
+    return fail("invalid_point", "출발·도착 좌표를 확인할 수 없습니다");
+  const g = GRAPH && GRAPH.features === S.DATA?.segRaw ? GRAPH : buildGraph();
+  if(g.invalidGeometry || !g.edges.length)
+    return fail("invalid_graph", "도로망 형상을 읽지 못했습니다");
+  const a = nearestOnRoad(g, from.c), b = nearestOnRoad(g, to.c);
+  if(!a || !b) return fail("invalid_graph", "출발·도착을 대조할 도로 선이 없습니다");
+  const snap = [a.dist, b.dist];
+  for(const [i, pick] of [a, b].entries()){
+    const name = i ? "도착지" : "출발지";
+    // NODE_TOL은 위치·노드 수치 정밀도일 뿐 도로 밖 진입의 통행 허용치가 아니다.
+    if(pick.dist > NODE_TOL)
+      return fail("access_unverified", `${name}의 도로 도달 미확인 — 최근접 도로까지 ${Math.round(pick.dist)} m입니다. `
+        + "그 사이의 통행은 검증되지 않았습니다. 도로 중심선 위에서 지점을 다시 지정하세요.", snap);
+    if(!pick.edge.allowed)
+      return fail(pick.edge.denied ? "blocked_endpoint" : "missing_cost",
+        `${name}가 놓인 도로는 ${pick.edge.denied ? "기준 차량 통행 불가" : "차량 비용 자료 미확인"}입니다. 다른 도로로 옮겨 연결하지 않습니다.`, snap);
   }
-  const a = pick.a, b = pick.b;
-  if(a.node === b.node){
-    clearRoute();
-    return { ok:false, reason:"두 지점이 같은 도로 지점에 붙습니다", snap:[a.dist, b.dist] };
-  }
-  const edges = dijkstra(g, a.node, b.node);
-  if(!edges){
-    clearRoute();
-    return { ok:false, snap:[a.dist, b.dist],
-      reason:`통행 불가 ${g.blocked}구간을 빼면 두 지점이 이어지지 않습니다` };
-  }
-
-  const feats = (S.DATA.segRaw || []);
-  const used = edges.map(i => feats[i]);
+  if(g.comp[a.edge.a] !== g.comp[b.edge.a])
+    return fail("disconnected", `통행 불가 ${g.blocked}구간을 제외하면 선택한 두 도로가 이어지지 않습니다. 다른 도로로 옮겨 연결하지 않습니다.`, snap);
+  const query = splitAtPoints(g, [a, b]);
+  const edges = dijkstra(query, a.node, b.node);
+  if(!edges) return fail("disconnected", "선택한 두 도로 사이의 경로가 없습니다", snap);
+  const used = edges.map(e => pieceFeature(e, g.features));
   draw(used);
 
   const vd = { clear:0, needs_cv:0, unknown:0, blocked:0 };
   let meters = 0;
-  used.forEach(f => {
+  const counted = new Set();
+  used.forEach((f, i) => {
     const p = f.properties || {};
     meters += p.length_m || 0;
-    if(vd[p.verdict] != null) vd[p.verdict]++;
+    const fi = edges[i].edge.fi;
+    if(!counted.has(fi) && vd[p.verdict] != null) vd[p.verdict]++;
+    counted.add(fi);
   });
-  return { ok:true, meters, segCount:used.length, verdicts:vd,
-           snap:[a.dist, b.dist], costFromLedger:g.costFromLedger };
+  return { ok:true, meters, segCount:counted.size, verdicts:vd,
+           snap, costFromLedger:g.costFromLedger };
 }

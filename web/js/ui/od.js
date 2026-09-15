@@ -189,7 +189,7 @@ function routeHTML(){
   if(!ROUTE) return "";
   if(!ROUTE.ok)
     return `<div class="od-route bad">
-        <b>경로 없음</b><span>${esc(ROUTE.reason)}</span></div>`;
+        <b>${ROUTE.code === "access_unverified" ? "도달 미확인" : "경로 없음"}</b><span>${esc(ROUTE.reason)}</span></div>`;
 
   const v = ROUTE.verdicts;
   const chip = (cls, label, n) => n
@@ -249,6 +249,9 @@ const stationRows = () => STATIONS.map((s, i) => ({
 function fillDrop(key, rows, mode, empty){
   const box = dropOf(key);
   if(!box) return;
+  /* 검색 상태는 하나만 유지한다. 다른 칸의 옛 목록이 남으면 그 줄의
+     번호가 새 ROWS를 가리켜 출발·도착이 뒤섞인다. */
+  closeDrop();
   ROWS = rows; MODE = mode; SEL = -1; OPEN = rows.length || empty ? key : null;
   box.innerHTML = rows.length
     ? rows.map((it, i) => `
@@ -276,7 +279,10 @@ function markSel(key){
 
 function closeDrop(){
   if(!HOST || !HOST.querySelectorAll) return;
-  HOST.querySelectorAll(".od-drop").forEach(b => b.classList.remove("show"));
+  HOST.querySelectorAll(".od-drop").forEach(b => {
+    b.classList.remove("show");
+    b.innerHTML = "";
+  });
   OPEN = null; MODE = null; ROWS = []; SEL = -1;
 }
 
@@ -293,6 +299,8 @@ function toggleStations(key){
    갱신하는 경로를 여러 개 두면 한쪽만 갱신된 상태가 생긴다. */
 function setPoint(key, pt){
   OD[key] = pt;
+  /* 검색·119 선택도 이 칸의 지정 완료다. 이후 지도 클릭이 덮지 않는다. */
+  if(OD.picking === key) endPick();
   closeDrop();
   redraw();
   recompute();
@@ -376,7 +384,11 @@ function onMapClick(e){
 function bindPanel(){
   HOST.addEventListener("click", e => {
     const row = e.target.closest(".od-row");
-    if(row && OPEN){ pickRow(OPEN, ROWS[+row.dataset.i]); return; }
+    if(row){
+      const box = row.closest(".od-drop"), key = box && box.dataset.role;
+      if(box && key === OPEN && box.classList.contains("show")) pickRow(key, ROWS[+row.dataset.i]);
+      return;
+    }
     const el = e.target.closest("[data-act]");
     if(!el || el.disabled) return;
     const key = el.dataset.role;
@@ -399,18 +411,23 @@ function bindPanel(){
     if(inp) showHits(inp.dataset.role, inp.value);
   });
 
+  HOST.addEventListener("focusin", e => {
+    const inp = e.target.closest(".od-in");
+    if(inp && OPEN && OPEN !== inp.dataset.role) closeDrop();
+  });
+
   HOST.addEventListener("keydown", e => {
     const inp = e.target.closest(".od-in");
     if(!inp) return;
     const key = inp.dataset.role;
     if(e.key === "ArrowDown" || e.key === "ArrowUp"){
-      if(!ROWS.length) return;
+      if(OPEN !== key || !ROWS.length) return;
       e.preventDefault();
       SEL = (SEL + (e.key === "ArrowDown" ? 1 : ROWS.length - 1)) % ROWS.length;
       markSel(key);
     } else if(e.key === "Enter"){
       e.preventDefault();
-      if(ROWS.length) pickRow(key, ROWS[SEL < 0 ? 0 : SEL]);
+      if(OPEN === key && ROWS.length) pickRow(key, ROWS[SEL < 0 ? 0 : SEL]);
     } else if(e.key === "Escape"){
       closeDrop();
       /* 지정된 이름을 되돌린다 — 지우려면 × 를 쓴다. */
