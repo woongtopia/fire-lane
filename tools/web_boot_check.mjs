@@ -103,9 +103,14 @@ console.log("on        :", calls.on.join(" "));
 console.log("addControl:", calls.addControl);
 
 /* ── 기대치 대조 ──────────────────────────────────────────── */
+/* ★ 2026-09-15. `q-pin-l` 을 뺐다 — 패널 위쪽 단순 검색창을 없애면서
+   그 핀 레이어도 같이 사라졌다(사용자 결정). 대신 그 자리를 이어받은
+   출발·도착 핀과 경로선을 넣는다. 목록을 줄이기만 하면 검사가 약해지므로
+   **없앤 만큼 새로 생긴 것을 적는다.** */
 const MUST_LAYERS = ["seg-l","bld-3d","bnd-l","mask-l","mask-soft-l",
                      "hyd-pulse","hyd-pulse2","mk-3d","poi-dot","poi-label",
-                     "q-pin-l","mbnd-l","mroute-l","mview-f","mview-halo","mview-l"];
+                     "od-pin","od-dot","od-route-l",
+                     "mbnd-l","mroute-l","mview-f","mview-halo","mview-l"];
 const missing = MUST_LAYERS.filter(l => !calls.addLayer.includes(l));
 if (missing.length) {
   console.error("\n★ 레이어 누락:", missing.join(" "));

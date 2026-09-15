@@ -52,16 +52,14 @@ body.ortho-validation #minimap{opacity:0!important;transform:translateY(6px) sca
   border-right:1px solid var(--line);overflow-y:auto;padding:20px 18px 28px}
 h1{font-size:15px;font-weight:700;letter-spacing:-.01em}
 .sub{font-size:11px;color:var(--dim);margin-top:3px;font-family:var(--mono)}
-/* 판정 상태 경고. 제목 바로 아래에서 현재 한계를 먼저 읽게 한다.
-   판정색과 혼동되지 않도록 주황을 쓰되, 면적은 작게 유지한다. */
-.basis{margin:9px 0 0;padding:8px 10px;border-radius:6px;font-size:10.5px;
-  line-height:1.5;color:var(--text);background:rgba(255,171,46,.10);
-  border:1px solid rgba(255,171,46,.28);border-left:3px solid var(--needs)}
-.basis b{display:block;color:var(--needs);font-size:11px;font-weight:700}
-/* 검증되지 않은 두 전제를 한 줄에 묶어 경고의 이유가 바로 보이게 한다. */
-.basis span{display:block;margin-top:3px;color:var(--text);opacity:.78}
-[data-theme="light"] .basis{background:rgba(196,120,0,.09);border-color:rgba(196,120,0,.28);
-  border-left-color:var(--needs)}
+/* 판정의 근거. 2026-09-15 에 제목 아래 주의 상자에서 「진입 판정」 범례
+   아래로 내렸다 — 자리는 내리되 문장은 남긴다. 색이 무엇에 근거하는지가
+   화면에서 사라지면 관제사가 이 지도를 실황으로 읽는다.
+   ★ 면적을 작게 유지한다. 주황 왼선 하나로 '단서' 임을 표시하고 끝낸다. */
+.basis-line{margin-top:7px;padding:5px 8px;font-size:10px;line-height:1.5;
+  border-left:2px solid var(--needs);background:rgba(255,171,46,.07);
+  border-radius:0 4px 4px 0}
+[data-theme="light"] .basis-line{background:rgba(196,120,0,.08)}
 
 #tip .rsn{margin:-3px 0 6px;font-size:10px;color:#8d97a8;line-height:1.4}
 #tip .nfa{margin-top:6px;padding:4px 7px;border-radius:4px;font-size:10px;
@@ -113,49 +111,136 @@ h2{font-size:10px;font-weight:600;letter-spacing:.09em;color:var(--dim);
 kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid var(--line);
   border-radius:3px;padding:1px 4px}
 
-/* ── 검색 ─────────────────────────────────── */
-/* 패널 안, 제목 바로 아래. 관제사가 제일 먼저 쓰는 것이 제일 위에 있어야 한다. */
-#search{position:relative;margin:14px 0 0}
-#q{width:100%;height:34px;padding:0 34px 0 11px;border-radius:7px;
-  /* 패널(var(--panel))보다 두 단계 옅게. 입력 가능한 자리임이 배경으로 읽힌다.
-     다크는 흰빛을 얹고 라이트는 순백으로 올린다 — 방향은 반대지만 뜻은 같다.
-     ★ 더 올리면 패널 카드(.crit 계열, 흰 3.5%)보다 밝아져 입력칸이 카드처럼
-       떠 보인다. 지금 값이 "누를 수 있다"와 "튀지 않는다"의 경계다. */
-  background:rgba(255,255,255,.13);
-  color:var(--text);font-size:12.5px;
-  border:1px solid var(--line);outline:none;
-  font-family:Pretendard,-apple-system,system-ui,sans-serif;transition:border-color .15s}
-[data-theme="light"] #q{background:#ffffff}
-#q:focus{border-color:#3d8dff}
-#q::placeholder{color:var(--dim)}
+/* ── 출발지 · 도착지 ──────────────────────────
+   내용은 js/ui/od.js 가 채운다. 패널에서 장소를 찾는 유일한 자리다
+   (2026-09-15 에 위쪽 단순 검색창을 없앴다).
+   ★ 칸 하나가 곧 검색창이다. 태그가 칸 안에 들어가 있어 비어 있을 때도
+     무엇을 찾는 자리인지 읽힌다.
+   ★ 색은 출발 파랑 · 도착 빨강이고 지도 말풍선(icons/odpin.js)과 같은
+     값이다. 패널 태그와 지도 핀이 다른 색이면 둘이 같은 것이라는 게
+     안 읽힌다. */
+#od{display:flex;flex-direction:column;gap:7px}
 
-/* 돋보기 — 오른쪽 끝. SVG 를 배경으로 얹어 폰트에 의존하지 않는다. */
-#q-icon{position:absolute;right:10px;top:9px;width:15px;height:15px;
-  pointer-events:none;opacity:.65;
-  background:no-repeat center/contain url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%237c8798%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%3E%3Ccircle%20cx%3D%2210.5%22%20cy%3D%2210.5%22%20r%3D%226.5%22%2F%3E%3Cline%20x1%3D%2215.5%22%20y1%3D%2215.5%22%20x2%3D%2221%22%20y2%3D%2221%22%2F%3E%3C%2Fsvg%3E")}
-/* 입력이 있으면 돋보기를 감추고 그 자리에 지우기를 놓는다 */
-#search.filled #q-icon{display:none}
-#q-clear{position:absolute;right:6px;top:6px;width:22px;height:22px;
-  border:none;background:none;color:var(--dim);font-size:15px;cursor:pointer;
-  display:none;line-height:1;border-radius:4px}
-#q-clear:hover{background:rgba(255,255,255,.08);color:var(--text)}
-#search.filled #q-clear{display:block}
+#od .od-field{position:relative}
+#od .od-box{display:flex;align-items:center;gap:6px;height:34px;padding:0 5px 0 7px;
+  border-radius:7px;background:rgba(255,255,255,.13);border:1px solid var(--line);
+  transition:border-color .15s,background .15s}
+[data-theme="light"] #od .od-box{background:#ffffff}
+#od .od-field.from .od-box:focus-within{border-color:#1f6feb}
+#od .od-field.to .od-box:focus-within{border-color:#3d8dff}
+/* 지도 지정 대기. 지금 클릭이 어느 칸으로 가는지 화면에 남아 있어야 한다 */
+#od .od-field.picking.from .od-box{border-color:#1f6feb;background:rgba(31,111,235,.16)}
+#od .od-field.picking.to .od-box{border-color:#3d8dff;background:rgba(61,141,255,.16)}
+/* 태그는 지도 핀과 같은 배색이다 — 출발은 파란 면에 흰 글자, 도착은
+   흰 면에 파란 글자. 패널과 지도가 다른 배색이면 둘이 같은 것이라는 게
+   안 읽힌다(도착을 빨강에서 뒤집은 이유는 js/ui/od.js 의 ROLE 주석). */
+#od .od-tag{font-style:normal;flex:none;font-size:9.5px;font-weight:700;
+  padding:3px 5px;border-radius:4px;letter-spacing:.02em;border:1px solid transparent}
+#od .od-tag.from{background:#ffffff;color:#1f6feb;border-color:#1f6feb}
+#od .od-tag.to{background:#3d8dff;color:#fff}
+#od .od-in{flex:1;min-width:0;height:100%;border:none;outline:none;background:none;
+  color:var(--text);font-size:12px;
+  font-family:Pretendard,-apple-system,system-ui,sans-serif}
+#od .od-in::placeholder{color:var(--dim)}
+#od .od-ico{display:flex;align-items:center;justify-content:center;flex:none;
+  width:22px;height:22px;padding:0;border:none;border-radius:5px;background:none;
+  color:var(--dim);font-size:14px;line-height:1;cursor:pointer}
+#od button.od-ico:hover{color:var(--text);background:rgba(255,255,255,.10)}
+/* 119 버튼. 출발·도착 **양쪽**에서 소방서·안전센터를 고른다.
+   ★ 색은 「시설」 범례의 소방서 빨강(#e2221c)이다 — 같은 것을 같은 색으로
+     칠한다. 출동 모드는 면을 가득 채운 넓은 행이라 형태가 달라 안 겹친다.
+   ★ 글자를 그대로 쓴다. 소방 아이콘은 이 크기에서 무엇인지 안 읽히고,
+     🚒 를 쓰면 출동 모드와 같은 그림이 되어 다시 헷갈린다. */
+#od .od-sta-btn{width:auto;padding:0 5px;font-size:9.5px;font-weight:700;
+  letter-spacing:.02em;color:#e2221c;border:1px solid rgba(226,34,28,.45);
+  background:rgba(226,34,28,.10)}
+#od .od-sta-btn:hover{color:#ffffff;background:#e2221c;border-color:#e2221c}
+#od .od-sta-btn.on{color:#ffffff;background:#e2221c;border-color:#e2221c}
+[data-theme="light"] #od .od-sta-btn{color:#c81a15;border-color:rgba(200,26,21,.45)}
+#od .od-field.picking .od-map{color:#fff}
+#od .od-field.picking.from .od-map{background:#1f6feb}
+#od .od-field.picking.to .od-map{background:#3d8dff}
+/* 지정된 지점의 주소·좌표. 이름은 입력칸이 들고 있으므로 여기는 근거만 */
+#od .od-sub{margin:3px 0 0 8px;font-size:9.5px;color:var(--dim);font-family:var(--mono);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-#q-list{position:absolute;left:0;right:0;top:38px;z-index:18;
-  max-height:46vh;overflow-y:auto;border-radius:7px;
-  background:var(--panel);border:1px solid var(--line);
-  box-shadow:0 8px 24px rgba(0,0,0,.45);display:none}
-#q-list.show{display:block}
-#q-list .qi{display:flex;align-items:center;gap:8px;padding:7px 10px;
-  font-size:12px;cursor:pointer;border-bottom:1px solid var(--line)}
-#q-list .qi:last-child{border-bottom:none}
-#q-list .qi:hover,#q-list .qi.sel{background:rgba(61,141,255,.16)}
-#q-list .qi .k{font-family:var(--mono);font-size:9.5px;color:var(--dim);
-  border:1px solid var(--line);border-radius:3px;padding:1px 4px;flex:none}
-#q-list .qi .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#q-list .qi .ad{font-size:10px;color:var(--dim);flex:none;
-  max-width:36%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#q-list .none{padding:9px 11px;font-size:11.5px;color:var(--dim)}
+/* 결과 목록. 검색 결과와 119 목록이 같은 자리·같은 모양으로 뜬다.
+   ★ 패널을 밀어내지 않고 위에 뜬다. 밀어내면 글자를 칠 때마다 아래
+     항목(기준 차량)이 움직인다. */
+#od .od-drop{display:none;position:absolute;left:0;right:0;top:37px;z-index:18;
+  background:var(--panel-up);border:1px solid var(--line);border-radius:7px;
+  overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#od .od-drop.show{display:block}
+#od .od-row{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;
+  font-size:12px;border-bottom:1px solid rgba(255,255,255,.05)}
+#od .od-row:last-child{border-bottom:none}
+#od .od-row:hover,#od .od-row.sel{background:rgba(61,141,255,.16)}
+#od .od-row .k{flex:none;font-family:var(--mono);font-size:9.5px;color:var(--dim)}
+/* 119 줄은 종류 표시를 소방서 빨강으로 — 목록에서도 같은 것이 같은 색이다 */
+#od .od-row.sta .k{color:#e2221c;font-weight:700}
+#od .od-row .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#od .od-row .ad{flex:none;max-width:36%;font-size:10px;color:var(--dim);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#od .od-none{padding:9px 11px;font-size:11.5px;color:var(--dim)}
+
+/* ── 경로 요약 ─────────────────────────────
+   ★ 숫자보다 기준이 길다. 그래야 한다 — 이 경로는 중형펌프차 고정이고
+     일방통행·회전제한을 반영하지 않는다. 기준을 안 밝힌 수치는 뜻을 잃는다. */
+#od .od-route{padding:8px 9px;border-radius:7px;background:rgba(61,141,255,.10);
+  border:1px solid rgba(61,141,255,.28)}
+#od .od-route.bad{background:rgba(255,171,46,.10);border-color:rgba(255,171,46,.30)}
+#od .od-rt-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+#od .od-rt-top b{font-size:13px;font-weight:700;color:var(--text);white-space:nowrap}
+#od .od-rt-top span{white-space:nowrap}
+/* 예상 시간. 거리 **아래 줄**에 둔다 — 같은 줄에 붙였더니 288px 패널에서
+   "약 / 4분" 으로 끊겨 읽혔다(2026-09-15).
+   무게는 거리보다 한 단계 낮다. 거리는 산출값이고 시간은 가정 환산값이라
+   근거가 다르다(js/ui/od.js 의 ASSUMED_KMH). */
+#od .od-rt-eta{margin-top:2px;font-size:12px;font-weight:600;color:#3d8dff;
+  white-space:nowrap}
+[data-theme="light"] #od .od-rt-eta{color:#1f6feb}
+#od .od-rt-top span{font-size:10px;color:var(--dim);font-family:var(--mono)}
+#od .od-rt-vd{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:5px}
+#od .od-rt-vd em{font-style:normal;font-size:10px;display:flex;align-items:center;gap:4px}
+#od .od-rt-vd em::before{content:"";width:8px;height:3px;border-radius:2px;flex:none}
+#od .od-rt-vd .v-clear{color:var(--clear)}
+#od .od-rt-vd .v-clear::before{background:var(--clear)}
+#od .od-rt-vd .v-needs{color:var(--needs)}
+#od .od-rt-vd .v-needs::before{background:var(--needs)}
+#od .od-rt-vd .v-unknown{color:var(--unknown)}
+#od .od-rt-vd .v-unknown::before{background:var(--unknown)}
+#od .od-rt-basis{margin-top:6px;font-size:9.5px;line-height:1.55;color:var(--dim)}
+#od .od-route.bad b{display:block;font-size:11.5px;color:var(--needs)}
+#od .od-route.bad span{display:block;margin-top:2px;font-size:10px;color:var(--text);
+  opacity:.8;line-height:1.5}
+
+/* 맞바꾸기. 두 칸 사이에 놓여 무엇을 바꾸는지가 자리로 읽힌다.
+   ★ 음수 여백으로 칸 사이에 끼워 넣는다. 별도 줄을 주면 패널이 한 줄만큼
+     길어지는데, 이 버튼은 보조 동작이라 자리를 더 먹으면 안 된다. */
+#od .od-mid{display:flex;justify-content:center;margin:-6px 0;position:relative;z-index:2}
+#od .od-swap{display:flex;align-items:center;justify-content:center;
+  width:26px;height:26px;padding:0;border-radius:8px;color:#fff;background:#3d8dff;
+  border:1px solid rgba(255,255,255,.22);box-shadow:0 2px 7px rgba(0,0,0,.28);
+  cursor:pointer}
+#od .od-swap:hover:not(:disabled){background:#2f7ef0;border-color:rgba(255,255,255,.35)}
+#od .od-swap:disabled{opacity:.45;cursor:default}
+
+#od .od-foot{display:flex;align-items:center;justify-content:space-between;
+  gap:6px;padding:1px 2px}
+#od .od-foot button{font:inherit;font-size:10px;padding:3px 6px;color:var(--dim);
+  background:transparent;border:1px solid var(--line);border-radius:5px;cursor:pointer}
+#od .od-foot button:hover:not(:disabled){color:var(--text);border-color:var(--dim)}
+#od .od-foot button:disabled{opacity:.4;cursor:default}
+/* '직선' 이라고 적어 둔다. 경로 거리와 구분되지 않으면 숫자가 거짓말이 된다 */
+#od .od-dist{font-family:var(--mono);font-size:10px;color:var(--dim)}
+#od .od-dist b{color:var(--text);font-weight:500}
+#od .od-note{font-size:10px;color:var(--dim);line-height:1.5;padding:0 2px}
+/* 지정 대기 중에는 지도 전체가 찍는 자리다. 마커 위에서 커서가 pointer 로
+   바뀌어도 유지되도록 !important 로 덮는다. */
+body.od-picking #map,body.od-picking #map canvas{cursor:crosshair!important}
+/* 항공영상 정합 검증 중에는 지정 핀이 숨겨진다. 조작만 살아 있으면
+   찍어도 아무것도 안 나타나므로 레이어 토글과 같이 재운다. */
+body.ortho-validation #od{opacity:.38;pointer-events:none}
 
 /* ── 툴팁 ─────────────────────────────────── */
 #tip{position:absolute;z-index:20;pointer-events:none;display:none;

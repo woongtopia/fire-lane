@@ -303,17 +303,41 @@ def test_web_uses_stable_segment_key():
                   119 가 무전에서 쓰는 표기와 같다(§5-1)
     """
     import re
-    js = _js()
-    # ★ 주석은 뺀다. 이 규칙을 왜 만들었는지 설명하려면 주석에 그 이름을
-    #   써야 하는데, 그것까지 잡으면 자기 문서를 자기가 막는다.
-    code = re.sub(r"/\*.*?\*/", "", js, flags=re.S)
-    code = re.sub(r"^\s*//.*$", "", code, flags=re.M)
 
-    assert "seg_label" in code, "표출이 seg_label 을 쓰지 않는다"
-    for bad, why in (("seg_no", "정렬 순번이라 노딩에 흔들린다"),
-                     ("seg_uid", "내부 키다. 화면에 띄우지 마라")):
-        assert bad not in code, (
-            f"web/js 가 {bad} 를 쓴다 — {why}. seg_label 이 정본이다")
+    # ★ 2026-09-15. `seg_uid` 예외를 한 곳 연다 — `ui/route.js`.
+    #   `web/data/route_vehicle.json` 의 **조인 키**가 seg_uid 이고
+    #   (`publish_web.py`: "조인 키는 seg_uid — seg_id 는 실행 간 유지되지
+    #   않는다"), 경로 표시는 그 파일에서 구간별 통행 가능·비용을 읽어야 한다.
+    #   금지의 뜻은 "내부 키를 관제사에게 보이지 마라" 이지 "데이터를 잇지
+    #   마라" 가 아니다. 그래서 **표출 금지는 그대로 두고** 그 파일이
+    #   seg_uid 를 화면 문자열에 넣지 않는지 아래에서 따로 본다.
+    JOIN_OK = {"route.js"}
+    SHOWS = ("innerHTML", "textContent", "`", "text-field", "setHTML")
+
+    def strip(src):
+        """주석은 뺀다. 이 규칙을 왜 만들었는지 설명하려면 주석에 그 이름을
+        써야 하는데, 그것까지 잡으면 자기 문서를 자기가 막는다."""
+        src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
+        return re.sub(r"^\s*//.*$", "", src, flags=re.M)
+
+    files = sorted((WEBDIR / "js").rglob("*.js"))
+    assert any("seg_label" in strip(f.read_text(encoding="utf-8")) for f in files),         "표출이 seg_label 을 쓰지 않는다"
+
+    for f in files:
+        code = strip(f.read_text(encoding="utf-8"))
+        assert "seg_no" not in code, (
+            f"{f.name} 이 seg_no 를 쓴다 — 정렬 순번이라 노딩에 흔들린다. "
+            "seg_label 이 정본이다")
+        if "seg_uid" not in code:
+            continue
+        assert f.name in JOIN_OK, (
+            f"{f.name} 이 seg_uid 를 쓴다 — 내부 키다. 화면에 띄우지 마라. "
+            "seg_label 이 정본이다. 데이터 조인이 필요하면 이 테스트의 "
+            "JOIN_OK 에 근거와 함께 적어라")
+        for line in code.splitlines():
+            if "seg_uid" in line:
+                assert not any(t in line for t in SHOWS), (
+                    f"{f.name} 이 seg_uid 를 화면 문자열에 넣는다: {line.strip()[:70]}")
 
 
 def test_web_css_has_no_dead_tip_rules():
