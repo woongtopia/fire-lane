@@ -290,17 +290,11 @@ def test_seg_uid_retention():
 
 
 def test_web_uses_stable_segment_key():
-    """표출은 seg_label 을 쓴다. seg_no / seg_uid 를 화면에 쓰지 않는다.
+    """호버 제목은 원래 도로명이며 GIS 번호나 내부 키를 표시하지 않는다.
 
-    ★ 2026-08-22. seg_label(도로명주소 기초번호)을 만들어 산출물에 넣어놓고
-      툴팁은 계속 seg_no 를 쓰고 있었다. 아무 검사도 그것을 보지 않았다.
-      계약 테스트가 "DOM id 가 존재하는가" 는 봤지만 "어떤 컬럼을 쓰는가" 는
-      안 봤기 때문이다.
-
-        seg_no    정렬 순번. 노딩이 바뀌면 통째로 밀린다
-        seg_uid   내부 키. 향후 DB 기본키. 관제사에게 의미 없다
-        seg_label "동명로25번길 9-14". 기하 유도라 안정적이고
-                  119 가 무전에서 쓰는 표기와 같다(§5-1)
+    2026-09-18: seg_label의 기초번호에 교차 도로 번호가 섞이는 사례를
+    확인했다. 사용자 요청에 따라 road_name만 표시하고, 도로명이 없을 때도
+    seg_label로 되돌아가지 않는다. seg_uid는 기존 데이터 조인 용도로 유지한다.
     """
     import re
 
@@ -321,18 +315,20 @@ def test_web_uses_stable_segment_key():
         return re.sub(r"^\s*//.*$", "", src, flags=re.M)
 
     files = sorted((WEBDIR / "js").rglob("*.js"))
-    assert any("seg_label" in strip(f.read_text(encoding="utf-8")) for f in files),         "표출이 seg_label 을 쓰지 않는다"
+    tooltip = strip((WEBDIR / "js/ui/tooltip.js").read_text(encoding="utf-8"))
+    assert "p.road_name" in tooltip, "호버 제목이 원래 도로명을 쓰지 않는다"
+    assert "seg_label" not in tooltip, "호버에 GIS 기초번호 범위를 표시하면 안 된다"
 
     for f in files:
         code = strip(f.read_text(encoding="utf-8"))
         assert "seg_no" not in code, (
             f"{f.name} 이 seg_no 를 쓴다 — 정렬 순번이라 노딩에 흔들린다. "
-            "seg_label 이 정본이다")
+            "호버에는 road_name을 표시한다")
         if "seg_uid" not in code:
             continue
         assert f.name in JOIN_OK, (
             f"{f.name} 이 seg_uid 를 쓴다 — 내부 키다. 화면에 띄우지 마라. "
-            "seg_label 이 정본이다. 데이터 조인이 필요하면 이 테스트의 "
+            "호버에는 road_name을 표시한다. 데이터 조인이 필요하면 이 테스트의 "
             "JOIN_OK 에 근거와 함께 적어라")
         for line in code.splitlines():
             if "seg_uid" in line:
