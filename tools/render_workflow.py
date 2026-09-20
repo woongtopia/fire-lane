@@ -209,7 +209,7 @@ def slots() -> None:
     html = PLAYBOOK.read_text(encoding="utf-8", errors="ignore")
     want = sorted(set(re.findall(r'data-slot="([^"]+)"', html)))
     if not want:
-        print("  playbook 에 data-slot 이 없다 — 도킹 안 함")
+        print("  playbook 에 data-slot 이 없다 - 도킹 안 함")
         return
     mst = SRC.read_text(encoding="utf-8")
     miss = [s for s in want
@@ -619,10 +619,10 @@ def main() -> int:
         if cur != doc:
             print("★ web/workflow.html 이 MASTER §12 와 다르다.")
             print("  uv run python tools/render_workflow.py  로 재생성하라.")
-            print("  손으로 고쳤다면 그 수정을 MASTER §12 로 옮겨라 —")
+            print("  손으로 고쳤다면 그 수정을 MASTER §12 로 옮겨라 -")
             print("  이 파일은 생성물이고 다음 배포에 덮인다.")
             return 1
-        print("workflow.html OK — MASTER §12 와 일치")
+        print("workflow.html OK - MASTER §12 와 일치")
         return 0
 
     OUT.parent.mkdir(parents=True, exist_ok=True)

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Build the allow-listed static site published to the dev review Pages repo.
+"""Build the dev review map nested inside the production Pages artifact.
 
-The production Pages workflow uploads ``web/`` from ``main``.  This tool never
-touches that directory: it creates a disposable copy containing only the map
-runtime, adds a conspicuous review banner, and records deployment metadata.
+The Pages site is assembled from ``main``.  This tool receives a separate
+checkout of ``dev``, copies only the map runtime into ``web/dev/``, adds a
+conspicuous review banner, and records the exact reviewed commit.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
@@ -29,7 +30,30 @@ def _parse_time(value: str | None) -> datetime:
     return parsed.astimezone(UTC)
 
 
+def _reject_symlinks(path: Path) -> None:
+    if path.is_symlink():
+        raise ValueError(f"symbolic links are not allowed in the dev map: {path}")
+    if not path.is_dir():
+        return
+    for root, directories, filenames in os.walk(path, followlinks=False):
+        for name in (*directories, *filenames):
+            item = Path(root) / name
+            if item.is_symlink():
+                raise ValueError(
+                    f"symbolic links are not allowed in the dev map: {item}"
+                )
+
+
+def _reject_output_symlinks(path: Path) -> None:
+    absolute = path.absolute()
+    for item in (absolute, *absolute.parents):
+        if item.is_symlink():
+            raise ValueError(f"output must not use symbolic links: {item}")
+
+
 def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> None:
+    _reject_symlinks(source)
+    _reject_output_symlinks(output)
     source = source.resolve()
     output = output.resolve()
     if not source.is_dir():
@@ -47,11 +71,13 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
 
     for name in FILES:
         src = source / name
+        _reject_symlinks(src)
         if not src.is_file():
             raise ValueError(f"required map file is missing: {src}")
         shutil.copy2(src, output / name)
     for name in DIRECTORIES:
         src = source / name
+        _reject_symlinks(src)
         if not src.is_dir():
             raise ValueError(f"required map directory is missing: {src}")
         destination = output / name / revision if name == "js" else output / name
@@ -109,7 +135,7 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--source", type=Path, default=ROOT / "web")
+    parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--deployed-at")

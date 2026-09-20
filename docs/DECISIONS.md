@@ -4336,8 +4336,51 @@ Pages 는 저장소당 사이트 하나라 어느 워크플로가 돌든 `web/` 
 **"굽는 과정에서 깨졌나" 를 의심할 자리**가 생기고 그 의심을 확인할 방법이
 없다. 표 56개 · 그림 24장이 워드와 같게 나오는 것을 눈으로 확인했다.
 
+### 99-4. 개발 검수 지도도 같은 Pages artifact에 넣는다
+
+> 2026-09-11 추가
+
+요청은 `fire-lane`의 Actions 목록에서 **정식 지도 배포**와 **개발자용 지도
+배포**를 구분하고, 개발 지도를 확인하려고 지도 코드를 먼저 `main`에 합치지
+않는 것이었다. 별도 `fire-lane-dev` 저장소로 배포를 나누지 않고 정식 소스는
+`main`, 개발 소스는 `contract` push 검사에 성공한 `dev` 커밋으로 고정한다.
+개발 URL은 같은 Pages의 `/dev/`다.
+
+그렇다고 dev의 `web/`만 올리면 안 된다. `deploy-pages`는 artifact 전체를 새
+배포로 삼으므로 정식 지도·협업 방침·기획서가 사라진다. 개발 Action은 `main`을
+`.production/`에 별도로 체크아웃하고 아래 두 경로를 한 artifact로 올린다.
+이것은 배포 파일을 구성하는 작업이지 두 브랜치의 코드를 병합하는 작업이 아니다.
+
+```
+.production/web/          main의 정식 배포 스냅샷 → 사이트 루트
+.production/web/dev/      contract push 실행에 성공한 dev 지도 → /dev/
+```
+
+`개발자용 지도 배포`는 성공한 dev SHA를 다시 확인하고 지도 실행 파일 허용
+목록만 복사한다. 붉은 검수 배너·SHA·UTC 배포 시각을 넣어 정식 화면과
+혼동하지 않는다. 개발 Action은 `dev` push의 contract 성공 또는 `dev`에서의
+수동 실행으로만 시작하며, **정식 배포 완료 후 이어서 재배포하지 않는다.**
+수동 실행도 contract 성공 dev만 사용한다. 준비 로직과 성공 SHA
+확인은 `tools/stage_dev_pages.py`와 `.github/actions/dev-pages-source/action.yml`
+한 곳에 둔다. 별도 저장소는 배포 입력으로 쓰지 않으며 이번 변경에서 삭제하지 않는다.
+
+기본 브랜치가 `dev`이므로 PR #182도 `dev`를 대상으로 한다. `workflow_run`의
+`github.sha`는 main의 SHA라는 보장이 없으므로 정식 checkout은 `main`을
+명시한다. Pages 환경의 기존 `gis`·`main` 허용과 승인 규칙은 보존하고 `dev`
+브랜치를 추가로 허용해야 개발 배포가 가능하다.
+
+적용은 두 갈래다. PR #182를 `dev`에 병합해도 실제 `main`의 기존 정식·문서
+배포는 바뀌지 않으며, 그 배포가 실행되면 `/dev/`를 지울 수 있다. 따라서
+기존 세 Pages 워크플로의 `/dev/` 보존 변경은 **배포 설정만 담는 별도 main
+대상 PR**으로 검토한다. 개발 지도 코드·데이터를 main에 먼저 합치지는 않는다.
+보존 설정은 최근 contract 성공 dev를 사용해 최신 dev 검사의 실패만으로
+정식 배포를 막지 않는다. 두 PR의 해당 설정과 Pages 환경 허용이 반영되고
+실제 배포를 확인하기 전에는 양쪽 지도 배포가 완료됐다고 보고하지 않는다.
+
 강제자  `tools/stage_pages.py --check`
+        `tests/test_stage_dev_pages.py`
 재현    `uv run python tools/stage_pages.py --check`
+        `uv run pytest -q tests/test_stage_dev_pages.py`
 
 ---
 
@@ -6280,3 +6323,13 @@ Git 저장과 공개 배포는 별개다. 이번 변경은 비공개 저장소�
 `web/js/ui/tooltip.js`의 제목은 `road_name`만 사용한다. 도로명 안의 `224번길` 등은 유지하며, 도로명이 없으면 `도로명 없음`을 표시한다. `seg_label`이나 내부 구간번호로 대체하지 않는다. 폭·판정·차량 여유 계산은 변경하지 않는다. 원본 번호 매칭과 저장된 라벨의 정정은 PLAN #94의 별도 미완료 항목이다.
 
 강제자  기존 `tests/test_contract.py::test_web_uses_stable_segment_key`를 도로명 호버 계약으로 변경해 GIS 라벨과 내부 키의 노출을 막는다. 실제 두 구간과 도로명 누락 사례의 호버 이벤트를 실행해 제목을 확인한다.
+
+## 136. GIS 통합 시 Windows에서도 JS 검사를 실제 실행
+
+> 2026-09-21
+
+GIS의 출발·도착 경로와 도로명 표시를 dev에 통합하기 전에 최신 dev를 GIS에 동기화한다. 코드 검토 중 JS 모듈 검사와 부팅 검사가 파일 URL의 pathname을 Windows 경로로 직접 사용하여 `C:\C:\...`를 찾는 문제를 재현했다. 모듈 검사는 대상이 없다고 성공 종료했고 부팅 검사는 파일을 읽지 못했다.
+
+Node의 `fileURLToPath`로 실행 파일의 경로를 해석하고 동적 import에는 `pathToFileURL`을 사용한다. 공백·한글을 포함한 임시 경로에서 실제 모듈을 검사하고 문법 오류를 실패 처리하는 회귀 검사를 추가한다. 도로 자료·차량 비용·판정값은 변경하지 않는다. 정적 중형펌프차 경로의 기존 한계와 미검증 접근 연결은 유지하며 새 기획 구현 완료로 간주하지 않는다.
+
+강제자  `tests/web_tools.test.mjs`와 기존 `tools/web_boot_check.mjs`·`tools/js_graph_check.mjs`가 경로 처리·실제 모듈 검사·부팅을 확인한다. CI는 기존 출발·도착 회귀와 함께 새 검사를 실행한다.

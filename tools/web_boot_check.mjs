@@ -21,7 +21,8 @@
    실행:  node tools/web_boot_check.mjs      (jsdom 필요)
    ════════════════════════════════════════════════════════════ */
 import { resolve, dirname } from "node:path";
-const ROOT = resolve(dirname(new URL(import.meta.url).pathname), "..");
+import { fileURLToPath, pathToFileURL } from "node:url";
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 import { JSDOM } from "jsdom";
 import { readFileSync } from "node:fs";
@@ -91,7 +92,7 @@ w.HTMLCanvasElement.prototype.getContext = function () {
       ? () => ({ data: new Uint8ClampedArray(4), width: 192, height: 192 }) : noop });
 };
 
-await import(ROOT + "/web/js/main.js");
+await import(pathToFileURL(ROOT + "/web/js/main.js").href);
 /* map.on("load") 콜백을 실제로 실행시킨다 — 여기가 원본 880줄의 자리다. */
 if (!calls.loadCbs.length) { console.error("★ load 핸들러가 등록되지 않았다"); process.exit(1); }
 for (const cb of calls.loadCbs) await cb();
