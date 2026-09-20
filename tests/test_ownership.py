@@ -161,13 +161,13 @@ def test_route_ownership_preserves_gis_review_and_strict_checks():
         "tests/test_route_detour.py",
     )
     for path in (*strict_paths, "web/data/route_vehicle.json"):
-        assert owners_of(path) == {"@woongtopia/route", "@woongtopia/gis"}, path
+        assert owners_of(path) == {"@marscoolcat", "@gayeoniii"}, path
     assert all(is_strict(path) for path in strict_paths)
     assert owners_of("src/api/route/detour.py") == {
-        "@woongtopia/route", "@woongtopia/infra", "@woongtopia/gis",
+        "@marscoolcat", "@diyon13", "@gayeoniii",
     }
-    assert "@woongtopia/route" in owners_of("src/contracts/vision.py")
-    assert "@woongtopia/route" in owners_of("tests/test_contract.py")
+    assert "@marscoolcat" in owners_of("src/contracts/vision.py")
+    assert "@marscoolcat" in owners_of("tests/test_contract.py")
     assert is_strict("tests/test_contract.py")
-    assert owners_of("src/firelane/width.py") == {"@woongtopia/gis"}
-    assert owners_of("src/api/obs/upload.py") == {"@woongtopia/infra", "@woongtopia/gis"}
+    assert owners_of("src/firelane/width.py") == {"@gayeoniii"}
+    assert owners_of("src/api/obs/upload.py") == {"@diyon13", "@gayeoniii"}

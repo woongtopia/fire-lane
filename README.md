@@ -13,9 +13,9 @@
 
 **제품 목적** 동명동 출동을 지원하는 소방관이 골목에 진입하기 전에 차량 조건별 통행 판단 근거와 미확인 구간, 대체 경로를 빠르게 확인하고 판단 이력을 남길 수 있도록 돕는 GIS 기반 의사결정 보조 시스템을 만든다.
 
-관제 GIS와 같은 경로를 보여주는 차량용 읽기 화면을 MVP로 삼는다. 주 개입 시점은 이동 중 지원이며 지령을 막는 추가 절차를 두지 않는다. 10초 근거 확인·3초 수동 조작 없는 인지는 페르소나에서 가져온 검증 목표다.
+현재 개발은 **네비 우지혜 / ROI 이가연 / 3D 백진욱·김재웅**으로 나눈다. 9월 18일 첨부 기획을 검토 기준으로 삼되 상세 정책과 일정은 미정으로 시작한다.
 
-**현재 구현** GIS와 차량비용 Dijkstra 배치는 있다. A*·후보 경로 화면·CV·차량용 화면 통합 완료는 확인되지 않았다. 상세 범위와 FL-01~FL-09는 [PRD](docs/PRD.md), 실제 잔여 작업은 [PLAN](docs/PLAN.md)을 본다.
+**현재 구현** GIS·차량비용 Dijkstra 배치, 기존 CV 교정·호모그래피 코드, 관측 API가 있다. 새 ROI 비율법·경로 재판정·동일 경로 내비·3D 편집 M0의 통합 완료는 확인되지 않았다. 요구사항은 [PRD](docs/PRD.md), 실제 상태는 [MASTER](docs/MASTER.md), 미정과 실행 순서는 [PLAN](docs/PLAN.md)을 본다.
 
 **지도** https://woongtopia.github.io/fire-lane/
 
@@ -23,7 +23,7 @@
 
 ## 문서 정본
 
-**2026-09-08 리뷰를 반영한 현재 기획·설계 문서**는 `outputs/` 바로 아래에서 관리하며, 문서별 용도와 사용 방법은 [기획·설계 문서 안내](outputs/README.md)를 따른다. 이 문서는 `outputs/`에서 Git으로 함께 버전 관리한다. 역할·원설계·현재 구현의 대조는 [MASTER 기준 대응표](docs/MASTER.md#15-5-팀-원결정과-저장소-이력의-대응)에 연결한다.
+**9월 18일 자료를 반영한 검토 문서**는 [outputs 안내](outputs/README.md)에 모았다. 개정 문서의 합의 미정 상태와 ZIP 참고본의 원문 표현을 구분한다. 오래된 제출본은 현재 트리에서 제거하고 Git 이력으로 보존한다.
 
 제품 목적·범위·수용조건은 **PRD**, 남은 실행은 **PLAN**, 검증된 현재 상태는 **MASTER**, 결정 이력은 **DECISIONS**가 든다.
 
@@ -37,14 +37,14 @@ PLAN(미래)  →  도래  →  MASTER(현재)  →  회고  →  DECISIONS(과�
 | [`docs/PLAN.md`](docs/PLAN.md) | 미래 | 남은 일 · 미결정 · 담당 공백 |
 | [`docs/MASTER.md`](docs/MASTER.md) | 현재 | 판정 · 데이터 · 용어 · UI 계약 · 운영 |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | 과거 | 왜 그렇게 됐나 (append-only) |
-| `docs/proposal.docx` | 기존 제출본 | 이전 기획 이력 보존. 4인 개정 전 버전 |
+| `docs/proposal.docx` | 검토용 기획서 | 새 범위·역할·미정 사항을 반영한 개정안 |
 
 **한 항목은 한 문서에만 산다.** 두 곳에 있으면 한쪽만 고치는 날이 온다.
 남은 일의 정본은 `PLAN §1` 하나다.
 
-**PRD는 2026-09-08 사용자 요청으로 추가한 제품 요구 정본이다.** 실행 항목과 현재 수치를 복제하지 않고 PLAN·MASTER를 참조한다. 정본 외 규약 문서 중복은 `tests/test_reproducibility.py::test_no_fifth_doc`이 검사한다. 현재 4인 기획은 PRD와 별도 전달 패키지의 개정 Markdown·PDF를 본다. 기존 `docs/proposal.docx`와 이를 표시하는 공개 기획서 페이지는 이번 개정본으로 교체하지 않았다.
+PRD는 제품 요구, MASTER는 기존 구현과 운영, PLAN은 미정·남은 작업, DECISIONS는 변경 이유를 관리한다. `docs/proposal.docx`는 개정 검토본이다. 사용자에게 수정 문서를 먼저 제시하고 확인받은 뒤 main 병합과 공개 페이지 갱신을 진행한다.
 
-**추가 제출 양식의 현재본은 [MASTER §15-4](docs/MASTER.md#15-4-제출-양식-3종과-현재-계약의-관계)에 연결한다.** 1.3 요구사항 정의서, 2.1 DB 요구사항 분석서, 2.4 빅데이터 분석 정의서는 4인 PRD의 상세 제출 명세다. 문서 작성 완료를 DB·CV·경로 화면 구현이나 실측 성과의 완료로 해석하지 않는다.
+기존 제출 PDF·PPTX·WBS와 중복 명세는 제거했다. 새 파일 형식으로 재작성한 것으로 보고하지 않는다. 현재 전달 자료와 실행 계약의 관계는 [MASTER §15](docs/MASTER.md#15-대외-산출물)를 따른다.
 
 `sources.yaml` 은 데이터 정본이다. 기계가 읽으므로 손으로 고칠 때 주의할 것.
 
@@ -363,7 +363,7 @@ tools/
   ledger_schema.py        실물에서 스키마 추출 · --check 드리프트
   render_workflow.py      MASTER §12 → web/workflow.html 자동 생성 (CI 가 배포 때 부른다)
   stage_pages.py          ★ 배포 준비 한 곳 — docs/proposal.docx → web/
-  stage_dev_pages.py      검증된 dev 지도 → web/dev/ 허용목록·배너·커밋 기록
+  stage_dev_pages.py      검증된 dev 지도 → web/dev/ 허용목록·배너·커밋 기록. 정식 루트 보존
   render_figures.py       ★ 정본 → docs/figures/*.svg · --check 로 낡음 대조
   release_brief.py        ★ 이 PR 이 무엇을 흡수하나 — 판정·계보·대장·계약
   ruleset_check.py        GitHub 룰셋 ↔ 문서 방침 대조 (사람이 주기적으로)
@@ -396,7 +396,7 @@ web/
   index.html              뼈대                      공동
   style.css               색·간격·타이포             @marscoolcat
   config.js               색상표·임계값·마커·카메라   공동
-  js/                     로직·레이어 30개 모듈      우지혜 (경로 연계 이가연)
+  js/                     로직·레이어 30개 모듈      이가연 (경로·내비 연계 우지혜)
   data/                   생성물. 손으로 고치지 않는다
 ```
 
@@ -445,20 +445,17 @@ web/data    지형 22타일 · 정사영상 1,423타일 포함 (크기는 web_ma
 
 ## 나는 어느 파트인가
 
-**2026-09-10부터 4인·4업무축·4개 파트 브랜치다.** 지혜는 GIS, 가연은 경로, 진욱은 CV 전체를 맡고 재웅은 입력 API·⑥ 차량별 통행 판정·DB·PM·Infra를 담당한다. 경로 통합 브랜치는 `part/route`이며 기존 `part/**` 협업 규칙을 함께 적용한다(MASTER §12).
+역할과 목표 브랜치는 아래와 같다. 문서 개정과 사용자 검토를 마친 뒤 dev를 main에 병합하고 같은 dev에서 세 파트를 만든다. **현재는 원격 전환 전**이며 기존 part의 미통합 작업은 보존한다.
 
-★ 이 파일은 루트라 **누구든 처음 본다.** 지금은 GIS 파이프라인 서술이 많은데
-그것은 `src/firelane/README.md` 가 정본이다(PLAN 이 그 정리를 든다).
+| 담당 | 예정 브랜치 | 시작할 내용 |
+|---|---|---|
+| 우지혜 | `part/nav` | 공통 경로·비교·동일 경로 내비 |
+| 이가연 | `part/roi` | ROI·폭 분석·차량별 판정·관제 GIS |
+| 백진욱·김재웅 | `part/3d` | 장면·모델·카메라와 객체 편집을 같은 앱에서 연결 |
 
-| 나는 | 브랜치 | 볼 곳 | 문서 |
-|---|---|---|---|
-| GIS · Web — 우지혜 | `part/gis` | `src/firelane/` `data/` `web/` `docs/` | `src/firelane/README.md` |
-| 경로 알고리즘 — 이가연 | `part/route` | 차량 제약 · 후보 경로 · 경로 평가 | `docs/PRD.md` · `docs/PLAN.md` |
-| Vision · CV — 백진욱 | `part/cv` | `src/cv/` | (해당 파트가 쓴다) |
-| 통행 판정 · PM · Infra · API — 김재웅 | `part/infra` | `src/api/` `infra/` `Dockerfile.*` | `src/api/README.md` |
+nav·roi는 직접 push를 허용하고 강제 push·삭제 방지는 유지한다. 3d는 PR 필수·승인 0명·공통 검사를 유지한다. dev·main 보호도 유지한다. 상세 명령은 MASTER §12가 든다.
 
-**데이터 레이크는 GIS 담당만 필요하다.** CV·Infra 는 git 으로 추적되는
-`web/data/`(40MB 상한)만으로 작업할 수 있다.
+각 브랜치는 저장소 전체를 가지며 전용 폴더 복사본이 아니다. 실제 GIS·모델 자료가 필요한 작업은 입력을 별도로 인수한다. Git에 든 웹 산출물만으로 모든 ROI·3D 검증을 끝낼 수 있다고 보지 않는다.
 
 배포된 정식 화면은 넷이다. 개발 검수 지도는 같은 Pages의 `/dev/`로 분리한다.
 **서로 링크하지 않는다** — 각각 다른 사람이 다른 이유로 열고, 화면마다

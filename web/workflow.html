@@ -329,36 +329,9 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200 text-slate-700">
-            <tr>
-              <td class="p-2.5 font-bold text-sky-700">GIS</td>
-              <td class="p-2.5"><code class="font-mono">part/gis</code> pull 조건 확인</td>
-              <td class="p-2.5 font-mono">src/firelane/ data/ web/ docs/</td>
-              <td class="p-2.5 font-mono text-sky-700 font-semibold">part/gis</td>
-            </tr>
-            <tr>
-              <td class="p-2.5 font-bold text-orange-700">경로</td>
-              <td class="p-2.5"><code class="font-mono">part/route</code> pull 조건 확인</td>
-              <td class="p-2.5">차량 제약 · 그래프 · 후보 경로 · 경로 평가</td>
-              <td class="p-2.5 font-mono text-orange-700 font-semibold">part/route</td>
-            </tr>
-            <tr>
-              <td class="p-2.5 font-bold text-purple-700">CV</td>
-              <td class="p-2.5"><code class="font-mono">part/cv</code></td>
-              <td class="p-2.5 font-mono">src/cv/</td>
-              <td class="p-2.5 font-mono text-purple-700 font-semibold">part/cv</td>
-            </tr>
-            <tr>
-              <td class="p-2.5 font-bold text-emerald-700">Infra</td>
-              <td class="p-2.5"><code class="font-mono">part/infra</code></td>
-              <td class="p-2.5 font-mono">src/api/ infra/ Dockerfile.*</td>
-              <td class="p-2.5 font-mono text-emerald-700 font-semibold">part/infra</td>
-            </tr>
-            <tr>
-              <td class="p-2.5 font-bold text-slate-900">파트 통합 담당</td>
-              <td class="p-2.5"><code class="font-mono">파트 &rarr; dev</code> PR</td>
-              <td class="p-2.5">파트 전체 diff</td>
-              <td class="p-2.5 font-mono text-amber-700 font-semibold">dev</td>
-            </tr>
+            <tr><td class="p-2.5">네비 · 우지혜</td><td class="p-2.5">part/nav 동기화</td><td class="p-2.5">공통 경로 · 비교 · 내비</td><td class="p-2.5">직접 push, 통합 PR은 dev</td></tr>
+            <tr><td class="p-2.5">ROI · 이가연</td><td class="p-2.5">part/roi 동기화</td><td class="p-2.5">ROI · 폭 판정 · GIS</td><td class="p-2.5">직접 push, 통합 PR은 dev</td></tr>
+            <tr><td class="p-2.5">3D · 백진욱·김재웅</td><td class="p-2.5">part/3d 동기화</td><td class="p-2.5">장면·모델 / 편집·연결</td><td class="p-2.5">feat → part/3d PR</td></tr>
           </tbody>
         </table>
       </div>
@@ -409,6 +382,7 @@
           &uarr;&darr; Merge Commit
         </div>
 
+        <p class="text-xs text-slate-700">아래 세 영역은 전환 목표입니다. 문서 사용자 검토 → dev 반영·main 병합 → 새 part 생성 순서이며 현재 원격 적용 전입니다. 제품 상세는 팀 합의 중입니다.</p>
         <!-- 3. part/* -->
         <div class="bg-sky-50 border border-sky-300 rounded p-3">
           <div class="flex items-center justify-between mb-1.5">
@@ -416,9 +390,9 @@
             <span class="text-[10px] bg-white border border-sky-200 text-sky-700 px-1.5 py-0.5 rounded font-bold">Staging</span>
           </div>
           <div class="text-[11px] text-slate-700 space-y-0.5 font-sans">
-            <div>&bull; <b>누가:</b> gis(우지혜: GIS) / route(이가연: 경로) / cv(백진욱: CV 통합) / infra(김재웅: PM·인프라)</div>
-            <div>&bull; <b>머지 방식:</b> feat &rarr; part는 Squash / dev &rarr; part는 Merge Commit</div>
-            <div>&bull; <b>수명:</b> 영구 (직푸시 차단)</div>
+            <div>&bull; <b>누가:</b> nav(우지혜: 경로·내비) / roi(이가연: ROI·판정·GIS) / 3d(백진욱: 장면, 김재웅: 편집)</div>
+            <div>&bull; <b>머지 방식:</b> 3d의 feat PR은 Squash 가능 / 계속 동기화하는 브랜치는 Merge Commit</div>
+            <div>&bull; <b>수명:</b> 영구 · nav/roi 직접 push, 3d PR 필수 · 모두 강제 push·삭제 방지</div>
           </div>
         </div>
 
@@ -539,7 +513,7 @@ export FIRE_LANE_INBOX=/mnt/c/Users/&lt;사용자명&gt;/Downloads</pre>
           <button onclick="copyCode('c-check-rev')" class="copy-btn absolute right-2 top-2 bg-white hover:bg-slate-100 text-slate-700 text-[11px] px-2 py-0.5 rounded border border-slate-300 shadow-sm font-sans">
             <i class="fa-regular fa-copy mr-1"></i> 복사
           </button>
-          <pre id="c-check-rev" class="font-mono text-xs text-slate-800 overflow-x-auto">git fetch -q && git rev-list --count part/gis..origin/dev   # 0 이면 안 해도 된다</pre>
+          <pre id="c-check-rev" class="font-mono text-xs text-slate-800 overflow-x-auto">git fetch -q && git rev-list --count part/3d..origin/dev   # 0 이면 안 해도 된다</pre>
         </div>
 
         <div class="border border-slate-200 rounded overflow-hidden text-xs">
@@ -596,23 +570,25 @@ export FIRE_LANE_INBOX=/mnt/c/Users/&lt;사용자명&gt;/Downloads</pre>
             <i class="fa-regular fa-copy mr-1"></i> 복사
           </button>
           <pre id="c-morning" class="font-mono text-xs text-slate-800 leading-relaxed overflow-x-auto" data-fill="12-5" data-kind="pic">
-<pre>git fetch -q &amp;&amp; git rev-list --count part/gis..origin/dev  # 0 이면 안 해도 된다
-git switch part/gis &amp;&amp; git pull --ff-only  # ★ 아침. 원격을 그대로 받는다
-git switch -c feat/gis-오늘작업이름
-git add -A &amp;&amp; git commit -m &quot;ui: 판정 색상 대비 조정&quot;
-git push -u origin feat/gis-오늘작업이름
-# PR:  base part/gis  ←  compare feat/gis-오늘작업이름   (squash)</pre>
+<pre>git fetch origin
+git switch part/nav
+git pull --ff-only
+git merge origin/dev
+git add &lt;수정한-파일&gt;
+git commit -m &quot;ui: 내비 화면 수정&quot;
+git push origin part/nav
+# 완성한 변경만 PR: part/nav → dev (merge commit)</pre>
 </pre>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-600 pt-1">
           <div class="bg-slate-50 p-3 rounded border border-slate-200">
-            <b class="text-slate-900 block mb-1">왜 로컬 머지를 하지 않고 pull --ff-only인가?</b>
-            모든 파트 브랜치는 직푸시가 차단되어 있습니다(§12-1). 로컬에서 dev를 merge하면 원격과 로컬이 어긋나 Behind 커밋이 쌓입니다. dev &rarr; part 흡수는 파트 통합 담당자가 올리는 PR로만 이루어집니다(§12-8c).
+            <b class="text-slate-900 block mb-1">단독 브랜치와 공동 브랜치의 동기화</b>
+            nav·roi는 최신 원격 파트를 받은 뒤 dev를 로컬 merge하고 직접 push할 수 있습니다. 3d는 dev 동기화도 PR로 반영합니다. dev·main 통합은 모두 기존 PR·검사를 유지합니다.
           </div>
           <div class="bg-slate-50 p-3 rounded border border-slate-200">
             <b class="text-slate-900 block mb-1">파트별 브랜치</b>
-            GIS: <code class="text-sky-700 font-semibold font-mono">part/gis</code> | 경로: <code class="text-orange-700 font-semibold font-mono">part/route</code> | CV: <code class="text-purple-700 font-semibold font-mono">part/cv</code> | Infra: <code class="text-emerald-700 font-semibold font-mono">part/infra</code>
+            네비: <code>part/nav</code> | ROI: <code>part/roi</code> | 3D 공동: <code>part/3d</code>
           </div>
         </div>
       </div>
@@ -635,10 +611,10 @@ git push -u origin feat/gis-오늘작업이름
           <button onclick="copyCode('c-done')" class="copy-btn absolute right-2.5 top-2.5 bg-white hover:bg-slate-100 text-slate-700 text-xs px-2 py-0.5 rounded border border-slate-300 shadow-sm font-sans">
             <i class="fa-regular fa-copy mr-1"></i> 복사
           </button>
-          <pre id="c-done" class="font-mono text-xs text-slate-800 leading-relaxed overflow-x-auto">git add -A
-git commit -m "gis: 세그먼트 폭 산출 파이프라인 보정"
-git push -u origin feat/gis-오늘작업이름
-# GitHub PR: base: part/gis  <--  compare: feat/gis-오늘작업이름</pre>
+          <pre id="c-done" class="font-mono text-xs text-slate-800 leading-relaxed overflow-x-auto">git add <수정한-파일>
+git commit -m "ui: 3D 편집 상태 연결"
+git push -u origin feat/3d-오늘작업이름
+# GitHub PR: base: part/3d  <--  compare: feat/3d-오늘작업이름</pre>
         </div>
 
         <!-- 커밋 접두사 고유 색상 뱃지 -->
@@ -658,7 +634,7 @@ git push -u origin feat/gis-오늘작업이름
       <!-- 파트 통합 PR 담당 카드 -->
       <div class="border border-slate-200 rounded-lg p-3.5 bg-white shadow-sm flex items-center justify-between text-xs" data-slot="12-8c" data-canon="MASTER §12-8c">
         <div class="text-blue-900">
-          <b>파트 통합 PR 담당 (§12-8c):</b> <code class="font-mono">part/* &rarr; dev</code> PR은 충돌 방지를 위해 파트별 1인(GIS: <b>우지혜</b> / 경로: <b>이가연</b> / CV: <b>백진욱</b> / Infra: <b>김재웅</b>)만 올립니다.
+          <b>파트 통합 PR 담당 (§12-8c):</b> <code class="font-mono">part/* &rarr; dev</code> PR은 네비 우지혜, ROI 이가연이 올립니다. 3D는 백진욱·김재웅이 변경 묶음마다 통합 담당 한 명을 정합니다.
         </div>
         <span class="canon-tag ml-2 shrink-0">정본: MASTER §12-8c</span>
       </div>
@@ -681,11 +657,11 @@ git push -u origin feat/gis-오늘작업이름
             <i class="fa-regular fa-copy mr-1"></i> 복사
           </button>
           <pre id="c-draft" class="font-mono text-xs text-slate-800 leading-relaxed overflow-x-auto"># 오늘 못 끝냈다 — Draft 로 열어둔다
-git push -u origin feat/gis-오늘작업이름
-gh pr create --draft --base part/gis
+git push -u origin feat/3d-오늘작업이름
+gh pr create --draft --base part/3d
 
 # 다음날 이어가기 — 브랜치를 지우지 않았으므로 그대로 이어간다
-git switch feat/gis-오늘작업이름</pre>
+git switch feat/3d-오늘작업이름</pre>
         </div>
 
         <p class="text-xs text-slate-500">완성되면 GitHub에서 Draft를 해제(Ready for review)하고 Squash로 머지합니다.</p>
@@ -712,12 +688,12 @@ git switch feat/gis-오늘작업이름</pre>
             <tbody class="divide-y divide-slate-200 text-slate-700">
               <tr>
                 <td class="p-2 font-semibold">아직 push 안 한 feat</td>
-                <td class="p-2 font-mono text-blue-700 font-bold">git rebase origin/part/gis</td>
+                <td class="p-2 font-mono text-blue-700 font-bold">git rebase origin/part/3d</td>
                 <td class="p-2">내 로컬 브랜치라 이력을 깔끔하게 다시 써도 됨</td>
               </tr>
               <tr>
                 <td class="p-2 font-semibold">이미 push한 feat (Draft PR)</td>
-                <td class="p-2 font-mono text-emerald-700 font-bold">git merge origin/part/gis</td>
+                <td class="p-2 font-mono text-emerald-700 font-bold">git merge origin/part/3d</td>
                 <td class="p-2">rebase 시 force push가 필요한데 룰셋이 막음</td>
               </tr>
               <tr>
@@ -921,8 +897,8 @@ git push origin feat/내브랜치</pre>
                 <i class="fa-regular fa-copy"></i>
               </button>
             </div>
-            <pre id="c-undo3" class="font-mono text-xs text-slate-800 overflow-x-auto">git switch -c feat/gis-revert && git revert -m 1 &lt;머지커밋해시&gt;
-git push -u origin feat/gis-revert   # PR 로 되돌린다</pre>
+            <pre id="c-undo3" class="font-mono text-xs text-slate-800 overflow-x-auto">git switch -c feat/3d-revert && git revert -m 1 &lt;머지커밋해시&gt;
+git push -u origin feat/3d-revert   # PR 로 되돌린다</pre>
             <p class="text-[11px] text-slate-500">Merge Commit의 1번 부모를 기준으로 되돌립니다.</p>
           </div>
         </div>
@@ -1068,8 +1044,8 @@ git push -u origin feat/gis-revert   # PR 로 되돌린다</pre>
 4  dev → part   각 파트 통합 담당이 자기 브랜치로 PR (§12-8c)</pre><pre># 3  릴리즈 매니저
 gh pr create --base dev --head main --fill &amp;&amp; gh pr merge --merge
 
-# 4  파트 통합 담당이 각자 — 우지혜(gis) · 이가연(route) · 백진욱(cv) · 김재웅(infra)
-gh pr create --base part/&lt;파트&gt; --head dev --fill &amp;&amp; gh pr merge --merge</pre>
+# 4  3D는 PR로 동기화. nav·roi는 §12-5의 로컬 merge 후 push
+gh pr create --base part/3d --head dev --fill &amp;&amp; gh pr merge --merge</pre>
 </pre>
       </div>
     </section>
@@ -1087,24 +1063,24 @@ gh pr create --base part/&lt;파트&gt; --head dev --fill &amp;&amp; gh pr merge
         </div>
         <div class="space-y-2 font-mono text-[11px]">
           <div class="bg-slate-50 p-2.5 rounded border border-slate-200">
-            <span class="text-sky-700 font-bold block">GIS / Web 우지혜</span>
+            <span class="text-sky-700 font-bold block">ROI / GIS 이가연</span>
             <span class="text-slate-700 font-sans block mt-0.5">경로: <code class="text-slate-900">src/firelane/, data/, web/, docs/</code></span>
             <span class="text-slate-500 font-sans text-[10px]">데이터 파이프라인, 판정 알고리즘, 지도 UI</span>
           </div>
           <div class="bg-slate-50 p-2.5 rounded border border-slate-200">
-            <span class="text-orange-700 font-bold block">경로 알고리즘 이가연</span>
+            <span class="text-orange-700 font-bold block">공통 경로 / 내비 우지혜</span>
             <span class="text-slate-700 font-sans block mt-0.5">경로: <code class="text-slate-900">src/firelane/seg/graph.py, src/firelane/seg/vehicle.py, tools/route_probe.py, web/data/route_vehicle.json</code> (GIS 공동 소유)</span>
             <span class="text-slate-500 font-sans text-[10px]">차량 제약, 그래프, 후보 경로, 경로 평가 · 공통 계약은 CODEOWNERS 기준</span>
           </div>
           <div class="bg-slate-50 p-2.5 rounded border border-slate-200">
-            <span class="text-purple-700 font-bold block">Vision / CV 통합 백진욱</span>
-            <span class="text-slate-700 font-sans block mt-0.5">경로: <code class="text-slate-900">src/cv/</code></span>
-            <span class="text-slate-500 font-sans text-[10px]">마스킹, 캘리브레이션, 호모그래피</span>
+            <span class="text-purple-700 font-bold block">3D 장면 / 모델 백진욱</span>
+            <span class="text-slate-700 font-sans block mt-0.5">공통 좌표·자료형·리소스 계약과 장면 제작 영역</span>
+            <span class="text-slate-500 font-sans text-[10px]">자료·도로·건물·차량·CCTV·렌더링</span>
           </div>
           <div class="bg-slate-50 p-2.5 rounded border border-slate-200">
-            <span class="text-emerald-700 font-bold block">PM / Infra / API 김재웅</span>
-            <span class="text-slate-700 font-sans block mt-0.5">경로: <code class="text-slate-900">src/api/, infra/, Dockerfile.*</code></span>
-            <span class="text-slate-500 font-sans text-[10px]">FastAPI 서빙, 스케줄러, ECS 배포</span>
+            <span class="text-emerald-700 font-bold block">3D 편집 / 연결 김재웅</span>
+            <span class="text-slate-700 font-sans block mt-0.5">편집기·UI 연결 영역 · 기존 API·배포 운영 분담은 재확인</span>
+            <span class="text-slate-500 font-sans text-[10px]">추가·선택·드래그·삭제·상태·실패 복구</span>
           </div>
         </div>
       </div>
@@ -1205,7 +1181,7 @@ uv run python tools/docnum_check.py      # 문서가 적은 숫자 ↔ 산출물
       },
       part: {
         title: "Rule: refs/heads/part/** (Staging)",
-        desc: "• 목적: 파트별 최신 작업 통합 브랜치<br>• 승인: 0인 (직푸시 차단)<br>• 필수 검사: contract-shared 통과<br>• 머지 방식: feat->part는 Squash, dev->part는 Merge Commit"
+        desc: "• 목적: 파트별 최신 작업 통합 브랜치<br>• 3d: PR 필수·승인 0·contract-shared<br>• nav/roi: part 규칙에서 제외, 직접 push 허용<br>• 모두: 강제 push·삭제 방지<br>• 계속 동기화하는 브랜치는 Merge Commit"
       }
     };
 

@@ -216,11 +216,10 @@ def fig_branch() -> str:
       값 그림은 docnum_check 가 반쯤 잡는데 구조 그림은 아무도 안 봤다.
     """
     rs = {r[0]: r for r in _rulesets()}
-    # ★ 파트 목록은 CODEOWNERS 가 정본이다. 파트 수만큼 같은 폭의 열을
-    #   두고, 박스 폭과 여백을 유지할 수 있도록 화면 폭을 계산한다.
-    parts = sorted(set(re.findall(
-        r"@woongtopia/(\w+)",
-        (ROOT / ".github/CODEOWNERS").read_text(encoding="utf-8"))))
+    # 조직 팀과 작업 브랜치는 별개다. MASTER의 현재 브랜치 트리를 읽는다.
+    parts = re.findall(
+        r"^\s*[├└]\s+part/([\w-]+)\s+─",
+        (ROOT / "docs/MASTER.md").read_text(encoding="utf-8"), re.M)
     box_width = 160
     width = max(W, len(parts) * (box_width + 20))
     center = width / 2
@@ -254,13 +253,15 @@ def fig_branch() -> str:
     for i, p in enumerate(parts):
         part_center = (i + 0.5) * column_width
         x = part_center - box_width / 2
-        body.append(box(x, 210, box_width, f"part/{p}", f"승인 {pt[2]} · 파트", "#dcfce7", "#22c55e"))
+        direct = p in rs and rs[p][1] == f"refs/heads/part/{p}"
+        policy = "직접 push · 삭제/강제 금지" if direct else f"PR · 승인 {pt[2]}"
+        body.append(box(x, 210, box_width, f"part/{p}", policy, "#dcfce7", "#22c55e"))
         body.append(arrow(part_center, 210, center, 180))
         body.append(box(x, 285, box_width, f"feat/{p}-*", "당일 · 룰셋 밖", "#f1f5f9", "#cbd5e1"))
         body.append(arrow(part_center, 285, part_center, 260))
     body.append('<text x="12" y="352" font-size="11" fill="#64748b">'
-                '화살표는 PR 방향이다. main · dev · part 는 보호 브랜치다 — '
-                '자유롭게 만들고 지울 수 있는 것은 feat 뿐이다(§12-4).</text>')
+                  'nav·roi는 직접 push 가능. dev·main 통합은 PR. '
+                  '모든 상시 브랜치는 삭제·강제 push 금지(§12-4).</text>')
     return _svg("".join(body), w=width, h=372)
 
 
