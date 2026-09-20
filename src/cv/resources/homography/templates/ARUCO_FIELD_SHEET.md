@@ -58,7 +58,8 @@
 `marker_layout.blank.json`을 복사해 모든 `null`을 실측 숫자로 바꾸고
 고유 `layout_id`와 현장 설명을 입력한다. ID 0은 `[0.0, 0.0]`으로 입력한다.
 현재 코드는 미터 전용이므로 단위 문자열만 cm로 바꾸면 안 된다.
-완료한 JSON은 `Homography/inputs/layouts/`에 둔다.
+완료한 JSON은 `CV_Workspace/data/homography/layouts/`에 둔다. 작업공간 루트는
+`FIRELANE_CV_WORKSPACE`로 지정하며 기본값은 저장소 상위 폴더의 `CV_Workspace`다.
 미완성 양식은 로더에서 거부되며 앱 입력 폴더에 넣지 않는다.
 
 - [ ] ID가 중복되지 않고 실제 인쇄 마커와 일치한다.

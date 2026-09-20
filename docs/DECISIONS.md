@@ -6337,4 +6337,6 @@ Git 저장과 공개 배포는 별개다. 이번 변경은 비공개 저장소�
 
 nav·roi는 PR·승인 의무를 해제하되 삭제·강제 push 방지는 유지한다. part/**에서 두 ref를 정확히 제외하고 단독 보호를 둔다. 3D는 PR 필수·승인 0·공통 검사를 유지한다. dev·main 보호와 관리자 우회 금지는 유지하며 main의 승인 1명 조건을 우회하지 않는다. CODEOWNERS 계정과 검사 태그는 새 책임에 맞추고 기존 조직 팀·계정 권한은 바꾸지 않는다.
 
+하위 안내 재점검에서 GIS README의 옛 담당, CV 안내의 임시 채팅 번호·이전 경로·과거 커밋 차단 상태를 정정한다. `AGENTS.md`와 이를 읽는 `CLAUDE.md`는 작업 방법의 공통 지침으로 유지한다. MASTER §17·PR 충돌 안내·커밋 실패 안내는 기존 AGENTS의 요구·구현 구분, 양쪽 변경 보존, 검사 우회 금지와 맞춘다. 촬영 프로필의 원래 소유자와 날짜가 있는 이전·데이터 기록은 현재 업무 담당으로 바꿔 쓰지 않는다.
+
 강제자  tools/ruleset_check.py와 tests/test_ruleset_check.py, tests/test_ownership.py, tests/test_render_figures.py, tests/test_workflow_html_sync.py가 원격 규칙 대조·소유권·도식·문서 생성을 검사한다. 상세 기획 합의에는 자동 강제자가 없으며 팀 검토가 필요하다. 제품 기획의 수용조건은 시험 계획이며 기능 시험·정확도·현장 검증을 실행한 것으로 기록하지 않는다.

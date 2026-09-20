@@ -139,7 +139,7 @@ def test_contracts_are_jointly_owned():
 def test_strict_scope_is_not_empty():
     """엄격 검사 대상이 비어 있지 않은가.
 
-    CODEOWNERS 를 잘못 고쳐 단독 소유가 0건이 되면 `contract-strict`
+    CODEOWNERS 를 잘못 고쳐 !strict 태그 경로가 0건이 되면 `contract-strict`
     job 이 **아무것도 검사하지 않고 초록불**이 된다.
     """
     from owned_paths import strict_paths

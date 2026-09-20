@@ -355,7 +355,7 @@
             <span class="text-[10px] bg-white border border-rose-200 text-rose-700 px-1.5 py-0.5 rounded font-bold">Release</span>
           </div>
           <div class="text-[11px] text-slate-700 space-y-0.5 font-sans">
-            <div>&bull; <b>누가:</b> 김재웅 전담 (AWS / Pages 자동 배포)</div>
+            <div>&bull; <b>현재 관리자:</b> 김재웅 (기존 배포 운영, 향후 세부 분담 재확인)</div>
             <div>&bull; <b>머지 방식:</b> Merge Commit (승인 1 · Code Owners 는 끈다)</div>
             <div>&bull; <b>수명:</b> 영구</div>
           </div>
@@ -491,7 +491,7 @@ export FIRE_LANE_INBOX=/mnt/c/Users/&lt;사용자명&gt;/Downloads</pre>
         </div>
 
         <p class="text-xs text-slate-600 leading-relaxed">
-          파이프라인 전량을 직접 빌드하는 사람만 설정합니다. 경로만 맞으면 외장&middot;내장 어느 매체든 상관없습니다. CV&middot;Infra 담당은 git으로 추적되는 <code class="text-slate-800 font-mono font-semibold">web/data/</code>(40MB 상한)만으로 작업할 수 있습니다(§12-10).
+          GIS 파이프라인 전량을 직접 빌드할 때 설정합니다. 경로만 맞으면 외장&middot;내장 어느 매체든 상관없습니다. 기존 GIS 화면은 추적되는 <code class="text-slate-800 font-mono font-semibold">web/data/</code>(40MB 상한)로 확인할 수 있습니다. ROI 모델·사진·환산 기준과 3D 장면·모델 자료는 별도로 인수해야 합니다(§12-10 · PLAN).
         </p>
       </div>
     </div>
@@ -593,7 +593,7 @@ export FIRE_LANE_INBOX=/mnt/c/Users/&lt;사용자명&gt;/Downloads</pre>
       <div class="border border-slate-200 rounded-lg p-5 bg-white shadow-sm space-y-4" data-slot="12-6" data-canon="MASTER §12-6">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-slate-900 tracking-wide uppercase flex items-center gap-1.5">
-            <i class="fa-solid fa-arrow-up-long text-emerald-600"></i> 작업 완료: 커밋 및 파트 브랜치로 PR 생성
+            <i class="fa-solid fa-arrow-up-long text-emerald-600"></i> 3D 작업 완료: 커밋 및 part/3d로 PR 생성
           </span>
           <span class="canon-tag">정본: MASTER §12-6</span>
         </div>
@@ -962,7 +962,7 @@ git push -u origin feat/3d-revert   # PR 로 되돌린다</pre>
               <tr>
                 <td class="p-2 font-mono font-bold text-indigo-700">PRD.md</td>
                 <td class="p-2 font-semibold text-slate-900">제품 요구</td>
-                <td class="p-2">페르소나 &middot; 목적 &middot; P0 범위 &middot; FL-01~FL-09 수용조건</td>
+                <td class="p-2">목적 &middot; 세 영역의 범위 기준안 &middot; FL-01~FL-09 수용조건 &middot; 합의 미정</td>
               </tr>
               <tr>
                 <td class="p-2 font-mono font-bold text-blue-700">MASTER.md</td>
@@ -981,14 +981,14 @@ git push -u origin feat/3d-revert   # PR 로 되돌린다</pre>
               </tr>
               <tr>
                 <td class="p-2 font-mono font-bold text-slate-700">기획서 docx</td>
-                <td class="p-2 font-semibold text-slate-900">제출용</td>
-                <td class="p-2">기존 제출본 보존. 현재 4인 기획은 PRD와 별도 개정 패키지 참조</td>
+                <td class="p-2 font-semibold text-slate-900">검토안</td>
+                <td class="p-2">9월 18일 ZIP 기준으로 개정한 요약. 상세 참고본은 outputs/README.md</td>
               </tr>
             </tbody>
           </table>
         </div>
         <p class="text-[11px] text-slate-500 leading-tight">
-          ★ 제품 요구는 PRD가, 실행 상태는 <b>생애주기</b>(PLAN &rarr; MASTER &rarr; DECISIONS)가 맡습니다. 기존 Word 기획서와 공개 기획서 페이지는 4인 개정본으로 교체하지 않았습니다.
+          ★ 제품 요구는 PRD가, 실행 상태는 <b>생애주기</b>(PLAN &rarr; MASTER &rarr; DECISIONS)가 맡습니다. Word 기획서와 웹 뷰어 원본은 검토안으로 개정했습니다. 사용자 검토와 main 병합 전이므로 공개 사이트의 갱신 완료를 뜻하지 않습니다.
         </p>
       </div>
 

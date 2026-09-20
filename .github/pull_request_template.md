@@ -38,11 +38,10 @@
 <details>
 <summary>충돌이 났을 때 (펼치기)</summary>
 
-```
-uv.lock       git checkout --theirs uv.lock && uv lock     손으로 풀지 않는다
-web/data/     git checkout --theirs web/data/ 후 재생성    생성물이다
-그 외          아침에 git pull --ff-only 를 빼먹은 것이다
-```
+양쪽 변경 의도를 확인해 합친다. 한쪽 전체를 선택해 사용자나 다른 파트의 변경을
+덮지 않는다. `uv.lock`은 의존성 선언을 먼저 합친 뒤 `uv lock`으로 재생성한다.
+`web/data/`는 생성물별 입력·버전·계보와 재생성 범위를 확인하고, 필요한 원천 자료가
+없으면 임의로 다시 만들거나 기존 산출물을 덮지 않는다. 세부 지침은 `AGENTS.md`를 따른다.
 
 LLM 에 붙일 때는 위 세 절을 그대로 넘긴다 — 무엇을 바꿨고, 어디를 봐야 하고,
 산출물이 움직였는가. 그 셋이 충돌 해결에 필요한 전부다.

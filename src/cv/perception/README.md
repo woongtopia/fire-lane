@@ -1,13 +1,13 @@
 # 도로·장애물 탐지 단독 화면
 
 마스킹된 기준 원본 사진에서 도로 영역, 좌우 도로 경계, 장애물 bbox와
-접지점을 확인하는 채팅6 전용 Streamlit 화면이다. 호모그래피 적용과 미터
+접지점을 확인하는 개발용 Streamlit 화면이다. 호모그래피 적용과 미터
 단위 폭 계산은 수행하지 않는다.
 
 ## 모델과 입력 위치
 
 모델과 입력 사진은 Git 저장소에 넣지 않는다. 기본 로컬 작업공간은 프로젝트
-루트의 `CV_Workspace`이며 `FIRELANE_CV_WORKSPACE` 환경 변수로 바꿀 수 있다.
+상위 폴더의 `CV_Workspace`이며 `FIRELANE_CV_WORKSPACE` 환경 변수로 바꿀 수 있다.
 
 ```text
 CV_Workspace/
