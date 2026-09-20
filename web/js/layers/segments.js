@@ -15,7 +15,7 @@ export const segColor = () => {
   /* no_cctv 갈색 분기는 제거했다(2025-08 팀 결정).
      회색(unknown)의 정의 자체가 "CCTV 없음 / 25m 밖"이라 하위 색이 필요 없다.
      범례에 없는 색이 지도에만 남는 상태가 제일 나쁘다는 판단.
-     사유 구분은 구간 툴팁(.rsn)과 #warn 문장이 담당한다. */
+     사유 구분은 구간 툴팁(.rsn)과 범례 아래 `.basis-line` 문장이 담당한다. */
   return ["match",["get","verdict"],
     "blocked", rgb(vColor("blocked")), "needs_cv", rgb(vColor("needs_cv")),
     "clear",   rgb(vColor("clear")),   rgb(vColor("unknown"))];

@@ -74,7 +74,7 @@ minimap : { showFromZoom: 16 }
 
 ## 모듈 구조 (2026-08-21)
 
-`app.js` 1,260줄을 `web/js/` 30개 모듈로 쪼갰다. 원문 로직은 그대로다.
+`app.js` 1,260줄을 `web/js/` 33개 모듈로 쪼갰다. 원문 로직은 그대로다.
 
 ```
 js/
@@ -83,9 +83,10 @@ js/
   config-access.js   전역 CONFIG 를 만지는 유일한 곳
   state.js           공유 가변 상태. import 없음(그래프 뿌리)
   map.js  basemap.js  verdict.js  dom.js
-  icons/   size · truck · ops119 · hydrant · cctv
-  layers/  segments · mask · hydrants · markers · coverage · signs · poi
-  ui/      tooltip · search · legend · stats · minimap · theme · toggles
+  icons/   size · truck · ops119 · hydrant · cctv · odpin
+  layers/  segments · mask · hydrants · markers · coverage · signs · poi · poles
+  ui/      tooltip · od · route · places · legend · stats · minimap · theme
+           toggles · vehicle · ortho-validation
 ```
 
 검사 3종이 CI 에서 돈다:

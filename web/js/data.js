@@ -63,6 +63,20 @@ export function load(key) {
   return _cache.get(key);
 }
 
+/* .geojson 이 아닌 발행물. 지금은 route_vehicle.json 하나다.
+   ★ 없으면 null 로 떨어진다. 이 파일은 파이프라인이 route_vehicle.csv 를
+     냈을 때만 발행되므로(publish_web.py), 없을 수 있다. 그때 화면은
+     "차량 비용 미적용" 을 밝히고 거리 기준으로 내려간다 — 조용히 다른
+     기준으로 계산하지 않는다. */
+export function loadJson(name) {
+  const k = "json:" + name;
+  if (!_cache.has(k))
+    _cache.set(k, _get(`./data/${name}.json${_build ? `?v=${_build}` : ""}`)
+      .catch(e => { console.warn(`${name}.json 없음 — 그 기능은 근거 없이 켜지 않는다`, e);
+                    return null; }));
+  return _cache.get(k);
+}
+
 /* 여러 개를 동시에. `{seg, bld} = await loadAll(["seg","bld"])` 형태. */
 export async function loadAll(keys) {
   const vals = await Promise.all(keys.map(load));
@@ -102,10 +116,11 @@ export async function loadInitial() {
   //   어떤 파일은 스탬프 없이 나가고 어떤 파일은 붙는다.
   const view = await loadView();
   const keys = [...BASE_KEYS, ...markerKeys()];
-  const [data, mask, maskSoft] = await Promise.all([
+  const [data, mask, maskSoft, routeVehicle] = await Promise.all([
     loadAll(keys),
     load("mask"),
     load("mask_soft"),
+    loadJson("route_vehicle"),   // 차량 비용 경로. 없으면 null
   ]);
-  return { ...data, view, mask, maskSoft };
+  return { ...data, view, mask, maskSoft, routeVehicle };
 }
