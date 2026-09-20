@@ -20,11 +20,9 @@
                     자리를 차지하고 있었다.
 
    ★ 남긴 것 넷.
-     seg_label      "동명로25번길 9-14". 도로명주소법 기초번호이고
-                    119 가 무전에서 쓰는 언어와 같다. 종전에는
-                    "동명로25번길 7구간" 이었는데, seg_no 는 정렬
-                    순번이라 노딩이 바뀌면 흔들린다. 기초번호는 기하
-                    유도라 안정적이다(§5-1).
+     road_name      "동명로25번길". 도로명 자체의 숫자는 유지한다.
+                    GIS가 덧붙인 기초번호 범위는 주소로 오인할 수 있고
+                    교차로에서 다른 도로 번호도 섞여 호버에 표시하지 않는다.
      판정            색과 같은 정보지만 색맹 대비 · 확인용.
      사유            회색일 때만. 왜 판정이 안 되는지가 곧 다음 행동이다.
      도로 폭         화면의 선 굵기가 이 값이다. 유일한 수치.
@@ -95,9 +93,8 @@ export function bindTooltip(){
     const p = e.features[0].properties;
     const v = VERDICT[p.verdict] || VERDICT.unknown;
     const n = x => (x==null||x==="") ? "—" : Number(x).toFixed(2)+" m";
-    /* seg_label 이 없으면 도로명으로 떨어진다. 기초번호가 없는 구간은
-       10,334개 중 0건이지만, 산출물이 낡았을 때를 위해 남긴다. */
-    const name = p.seg_label || p.road_name || "도로명 없음";
+    /* 도로명의 224번길 등은 유지하고 GIS가 붙인 번호 범위는 숨긴다. */
+    const name = p.road_name || "도로명 없음";
     const isNfa = p.nfa_designated==="true" || p.nfa_designated===true;
     tip.innerHTML =
       `<div class="id">${name}</div>
