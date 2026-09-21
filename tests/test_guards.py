@@ -653,8 +653,8 @@ def test_etl_imports_are_declared():
       파일은 지웠고, 이제 정본은 `pyproject.dependencies` 하나다. 그것이
       실제 import 를 덮는지는 사람이 아니라 여기가 본다.
 
-    ★ `[api]` · `[vision]` extras 는 보지 않는다. 그쪽은 아직 코드가 없다
-      (`src/api/` 는 존재하지 않는다). 필수 의존성만 파이프라인의 계약이다.
+    GIS 파이프라인의 필수 의존성을 대조한다. 폐기한 CV·API의
+    선택 의존성이나 새 기획의 미정 실행 환경을 요구하지 않는다.
     """
     import ast
     import re
@@ -722,11 +722,16 @@ def test_local_verify_covers_ci():
     ci = (ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8")
     vs = (ROOT / "tools/verify.sh").read_text(encoding="utf-8")
 
-    # ★ 2026-08-23 추가. 검사 목록이 같아도 **환경**이 다르면 결과가 갈린다.
-    #   로컬은 uv sync 로 전부 깔려 있고 CI 는 최소한만 깐다.
-    #   `verify.sh` 가 그 환경을 흉내내지 않으면 로컬 초록불이 보증이 안 된다.
-    assert "CI 환경 재현" in vs, \
-        "verify.sh 가 CI 의 좁은 환경을 재현하지 않는다 — 로컬 초록불이 보증이 아니다"
+    # 현재 CI와 로컬은 같은 잠금 파일의 전체 extras를 설치한다.
+    # 오래된 모사 단계 이름 대신 실제 설치 명령과 잠금 사용을 대조한다.
+    ci_sync = [line.strip().removeprefix("run: ").split()
+               for line in ci.splitlines() if line.strip().startswith("run: uv sync ")]
+    local_sync = [line.split()[line.split().index("uv"):]
+                  for line in vs.splitlines() if line.startswith("step ") and " uv sync " in line]
+    assert ci_sync and local_sync, "CI와 로컬의 uv 설치 명령을 찾지 못했다"
+    for command in ci_sync + local_sync:
+        assert "--all-extras" in command, "CI·로컬 전체 검사에 선택 기능의 의존성이 빠졌다"
+        assert {"--locked", "--frozen"} & set(command), "검사 설치가 잠금 파일을 갱신할 수 있다"
 
     tools = ("commit_policy", "encoding_check", "docnum_check",
              "web_manifest", "js_graph_check", "web_boot_check")
@@ -2174,7 +2179,6 @@ def test_encoding_check_output_survives_cp949_console():
       **무엇이 걸렸는지가 안 나왔다.** 검사가 제 결과를 못 찍고 죽는 것은
       검사가 없는 것보다 나쁘다.
 
-      `src/api/obs/log.py::_safe_stream` 과 같은 사건의 같은 처리다.
       AGENTS.md §4 — 로그가 프로그램을 죽이지 않는다.
     """
     r = subprocess.run(

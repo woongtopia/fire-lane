@@ -7,7 +7,7 @@ import ruleset_check
 
 @pytest.fixture
 def remote(monkeypatch):
-    """다른 원격 설정이 같아도 part/route가 없으면 성공으로 보고하지 않는다."""
+    """현재 보호 정책과 일치하는 원격 응답을 합성한다."""
     repo = f"repos/{ruleset_check.REPO}"
     names = list(ruleset_check.PERMANENT)
     replies = {
@@ -52,13 +52,24 @@ def remote(monkeypatch):
     return replies
 
 
-@pytest.mark.parametrize("missing", [None, "part/route", "part/nav", "part/roi", "part/3d"])
+@pytest.mark.parametrize("missing", [None, "main", "dev", "part/nav", "part/roi", "part/3d"])
 def test_permanent_branches(remote, capsys, missing):
-    """보존 브랜치와 새 브랜치의 누락을 실제 조회 응답 경계에서 검출한다."""
+    """현재 영구 브랜치 다섯 개의 누락을 조회 응답 경계에서 검출한다."""
     key = f"repos/{ruleset_check.REPO}/branches?per_page=100"
     remote[key] = [row for row in remote[key] if row["name"] != missing]
     assert ruleset_check.main() == (1 if missing else 0)
     assert ("영구 브랜치가 없다" if missing else "룰셋 OK") in capsys.readouterr().out
+
+
+def test_retired_part_branches_are_not_required(remote, capsys):
+    """옛 네 part를 삭제한 실제 운영 형태를 유효한 상태로 받아들인다."""
+    key = f"repos/{ruleset_check.REPO}/branches?per_page=100"
+    # PERMANENT에서 만들면 옛 이름이 되살아나도 테스트가 같이 바뀐다.
+    remote[key] = [{"name": name} for name in (
+        "main", "dev", "part/nav", "part/roi", "part/3d",
+    )]
+    assert ruleset_check.main() == 0
+    assert "룰셋 OK" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("fault", [

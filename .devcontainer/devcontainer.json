@@ -4,6 +4,16 @@
     "context": "..",
     "dockerfile": "../Dockerfile"
   },
+  "features": {
+    "ghcr.io/devcontainers/features/git:1": {},
+    "ghcr.io/devcontainers/features/node:2": {
+      "version": "22",
+      "pnpmVersion": "none"
+    }
+  },
+  "containerEnv": {
+    "UV_PROJECT_ENVIRONMENT": "/app/.venv"
+  },
   "customizations": {
     "vscode": {
       "extensions": [
@@ -29,6 +39,6 @@
     }
   },
   "forwardPorts": [8000],
-  "postCreateCommand": "uv sync",
+  "postCreateCommand": "uv sync --locked --all-extras && git config core.hooksPath .githooks",
   "remoteUser": "root"
 }

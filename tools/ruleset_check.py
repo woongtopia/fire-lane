@@ -101,7 +101,7 @@ DIRECT_PUSH_RULES = {"deletion", "non_fast_forward"}
 #     규칙이 있어도 예외가 있으면 없는 것과 같다(DECISIONS §79 · §101).
 REPO_SETTINGS = {
     # 켜면 **머지된 head 브랜치를 전부** 지운다. head 를 가리지 않는다 —
-    # `part → dev` 는 head 가 `part/gis` 이고 `main → dev` 는 `main` 이다.
+    # `part → dev` 는 head 가 `part/3d` 이고 `main → dev` 는 `main` 이다.
     # 임시 작업 브랜치만 확인 후 수동으로 정리한다.
     "delete_branch_on_merge": False,
     # 보호 브랜치는 rebase 로 되돌리지 않는다(§12-2). merge · squash 만.
@@ -109,8 +109,7 @@ REPO_SETTINGS = {
 }
 
 # 수명이 영구인 브랜치. 사라지면 그 사실을 아무도 안 알려준다.
-PERMANENT = ("main", "dev", "part/nav", "part/roi", "part/3d",
-             "part/gis", "part/route", "part/cv", "part/infra")
+PERMANENT = ("main", "dev", "part/nav", "part/roi", "part/3d")
 
 
 def _gh(path: str):

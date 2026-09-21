@@ -17,7 +17,7 @@
 
 기존 GIS는 **오창준의 GIS 데이터 기반 지도 시각화**와 **우지혜의 UI·사이드바 구현**을 바탕으로 함께 구축했다. 현재 역할은 앞으로의 개발·인수 책임이며, 오창준의 졸업 이후에도 기존 기여 이력을 보존한다. 자세한 기여는 [MASTER §8](docs/MASTER.md#8-역할)에 남긴다.
 
-**현재 구현** GIS·차량비용 Dijkstra 배치, 웹 출발·도착 지정과 단일 경로 표시, 기존 CV 교정·호모그래피 코드, 관측 API가 있다. 웹 경로·도로명 호버·Windows JS 검사 수정은 PR #187로 dev `97140a7`에 통합됐다. 새 ROI 비율법·경로 재판정·동일 경로 내비·3D 편집 M0의 통합 완료는 확인되지 않았다. 요구사항은 [PRD](docs/PRD.md), 실제 상태는 [MASTER](docs/MASTER.md), 미정과 실행 순서는 [PLAN](docs/PLAN.md)을 본다.
+**현재 구현** GIS·차량비용 Dijkstra 배치와 웹 출발·도착 지정·단일 경로 표시를 유지한다. 사용자 지시로 예전 CV·관측 API와 전용 계약·실행 설정을 현재 트리에서 제거했다(DECISIONS §145). 새 ROI·관측 처리 코드는 아직 구현되지 않았다. 웹 경로·도로명 호버·Windows JS 검사 수정은 PR #187로 dev `97140a7`에 통합됐다. 새 ROI 비율법·경로 재판정·동일 경로 내비·3D 편집 M0의 통합 완료는 확인되지 않았다. 요구사항은 [PRD](docs/PRD.md), 실제 상태는 [MASTER](docs/MASTER.md), 미정과 실행 순서는 [PLAN](docs/PLAN.md)을 본다.
 
 **지도** https://woongtopia.github.io/fire-lane/
 
@@ -44,7 +44,7 @@ PLAN(미래)  →  도래  →  MASTER(현재)  →  회고  →  DECISIONS(과�
 **한 항목은 한 문서에만 산다.** 두 곳에 있으면 한쪽만 고치는 날이 온다.
 남은 일의 정본은 `PLAN §1` 하나다.
 
-PRD는 제품 요구, MASTER는 기존 구현과 운영, PLAN은 미정·남은 작업, DECISIONS는 변경 이유를 관리한다. `docs/proposal.docx`는 개정 검토본이다. 사용자에게 수정 문서를 먼저 제시하고 확인받은 뒤 main 병합과 공개 페이지 갱신을 진행한다.
+PRD는 제품 요구, MASTER는 기존 구현과 운영, PLAN은 미정·남은 작업, DECISIONS는 변경 이유를 관리한다. `docs/proposal.docx`는 개정 검토본이다. 사용자 확인을 거쳐 main에 병합하고 공개 페이지를 갱신했다. 상세 기획의 팀 합의는 계속 미완료다.
 
 기존 제출 PDF·PPTX·WBS와 중복 명세는 제거했다. 새 파일 형식으로 재작성한 것으로 보고하지 않는다. 현재 전달 자료와 실행 계약의 관계는 [MASTER §15](docs/MASTER.md#15-대외-산출물)를 따른다.
 
@@ -81,26 +81,39 @@ uv run python -m pytest tests/test_doc_style.py tests/test_reproducibility.py -q
 
 ## 실행
 
-```bash
-uv sync
+### 기획서로 작업 시작
+
+기획서를 첨부하고 맡길 구현을 함께 요청한다. 예를 들어:
+
+> 첨부 기획서를 기준으로 현재 파트의 첫 기능부터 구현해줘. 기존 코드와 자료를 확인하고, 미정 사항에 의존하지 않는 범위부터 진행해줘.
+
+AI는 [AGENTS.md](AGENTS.md)의 시작 흐름에 따라 역할·현재 브랜치·로컬 변경·기존 구현을 확인하고 작은 기능부터 구현·검사한다. 첨부만으로 구현을 시작하거나 문서의 미정 사항을 확정하지 않는다. 첫 기능에 필요한 모델·사진·GIS 원자료가 없으면 해당 입력을 확인하면서 독립 작업을 진행한다. 새 3D 앱의 기술 스택과 실제 모델·원자료는 별도 준비 대상이다.
+
+### GIS와 검사 도구의 Python 개발 환경 준비
+
+PowerShell과 Git Bash 모두 저장소 루트에서 다음 명령을 실행한다.
+
+```powershell
+uv lock --check
+uv sync --locked --all-extras
 git config core.hooksPath .githooks   # 커밋 시점 방어. 클론 후 1회
-export FIRE_LANE_DATA="<raw 상위 폴더 경로>"   # 머신마다 다르다
+```
 
-uv run python -m firelane.normalize_raw "$FIRE_LANE_DATA/landing" --dry-run
-uv run python -m firelane.contract
-uv run fire-lane
+`uv.lock`은 직접·간접 의존성의 정확한 버전과 배포 파일 해시를 기록하는 잠금 파일이다. 팀원이 같은 의존성 기준으로 설치하도록 `pyproject.toml`과 함께 Git으로 공유하며 유지한다. 삭제하거나 손으로 편집하지 않는다. 의존성을 바꿀 때는 uv로 갱신하고 `uv lock --check`로 선언과 잠금의 일치를 확인한다. `--locked`는 잠금 갱신이 필요한 상태에서 설치를 중단하고, `--all-extras`는 현재 GIS와 개발·검사 도구를 함께 설치한다. 예전 CV·API 전용 의존성은 제거했으며 새 ROI·API에 필요한 패키지는 구현할 때 선정한다. 새 3D 앱의 실행 환경까지 준비됐다는 뜻은 아니다.
 
+`uv pip install -e .` 은 쓰지 않는다. `[build-system]` 이 있으므로 위 `uv sync`가
+현재 저장소를 editable로 설치한다. 데이터 재생성 없이 기존 웹을 확인할 때는 다음 명령을 쓴다.
+
+```powershell
 uv run python tools/serve.py        # 캐시 없는 개발 서버
 ```
 
-`uv pip install -e .` 은 쓰지 않는다. `[build-system]` 이 있으므로 `uv sync` 가
-editable 로 알아서 깐다 — 검사 스크립트의 첫 단계가 그것이다.
-
-받자마자 한 번, 그리고 큰 변경 뒤에는 이것 하나면 된다.
+수정한 기능은 관련 테스트부터 확인한다. 아래 통합 검사에서 `--fast`는 원천 데이터 파이프라인 전량 실행을 생략한다. 전량 검사는 실제 입력과 산출물 덮어쓰기 범위를 확인한 뒤 실행한다.
+Windows에서 아래 `bash` 명령은 **Git Bash**에서 실행한다. PowerShell의 `bash`가 WSL을 가리키면 Git Bash를 열어 실행한다.
 
 ```bash
-bash tools/verify.sh          # 전부. 실패해도 끝까지 돌고 표로 보여준다
 bash tools/verify.sh --fast   # 파이프라인 전량 생략
+bash tools/verify.sh          # 실제 입력 확인 후 전부 검사
 ```
 
 푸시 전에는 이것 하나면 된다.
@@ -136,7 +149,25 @@ uv run python tools/tidy.py --yes    # 실제로
 
 `index.html` 을 더블클릭하면 안 된다. `file://` 에서는 `fetch()` 가 CORS 로 막힌다.
 
-### 파이프라인
+### 원천 데이터 파이프라인
+
+원천 데이터를 처리할 때 실제 자료 폴더를 지정한다. 개발 환경 설치나 기존 웹 확인과는 별도 작업이며, 없는 자료를 빈 폴더로 대신하지 않는다. 아래 경로는 실제 `raw` 상위 폴더로 바꾼다.
+
+PowerShell:
+
+```powershell
+$env:FIRE_LANE_DATA = "<raw 상위 폴더 경로>"
+Test-Path -LiteralPath $env:FIRE_LANE_DATA
+```
+
+Git Bash:
+
+```bash
+export FIRE_LANE_DATA="<raw 상위 폴더 경로>"
+test -d "$FIRE_LANE_DATA"
+```
+
+폴더 존재 확인만으로 입력이 준비된 것은 아니다. [GIS 실행 안내](src/firelane/README.md)와 실제 필요한 입력 파일을 확인한다. 다음 명령은 두 셸에서 공통으로 사용한다.
 
 ```
 ingest → segments → streetlight → terrain → ortho → publish → 계약 테스트 → 지문 대조
@@ -144,6 +175,7 @@ ingest → segments → streetlight → terrain → ortho → publish → 계약
 
 ```bash
 uv run fire-lane --check          # 실행 없이 상태만
+uv run fire-lane                  # 입력·덮어쓰기 범위를 확인한 뒤 전체 처리
 uv run fire-lane --from segments  # 그 단계부터
 uv run fire-lane --only publish
 ```
@@ -300,8 +332,7 @@ pull_data 는 그 둘을 부를 뿐 판정을 다시 쓰지 않는다.
 
 ```
 sources.yaml              데이터 정본. layers · datasets · outputs · retired
-src/contracts/            ★ 파트 간 유일한 접점. 파트들이 이것만 import 한다
-  vision.py               영상판정 인터페이스 (MASTER §19 의 실행 가능한 사본)
+src/contracts/            파트 간 접점. 새 ROI·경로 실행 계약은 미정 (MASTER §19)
 src/firelane/
   paths.py                경로 정본. FIRE_LANE_DATA 환경변수
   layers.py               계층 선언과 경로를 이름으로 묶는다
@@ -391,7 +422,6 @@ tests/
   test_ownership.py       ★ 미소유 경로가 없는가. CODEOWNERS 전수 검사
   test_docref.py          절 참조 무결성 · 하위 절 번호 유일·연속
   test_workflow_html_sync.py   web/workflow.html ↔ 브랜치·팀·워크플로 대조
-  test_contract_vision.py GIS ↔ CV 경계 (MASTER §19)
   test_ledger_outputs.py  대장 outputs ↔ 실제 산출물
   test_place_idempotent.py 지점 집계 멱등성
 web/
@@ -447,9 +477,9 @@ web/data    지형 22타일 · 정사영상 1,423타일 포함 (크기는 web_ma
 
 ## 나는 어느 파트인가
 
-역할과 목표 브랜치는 아래와 같다. 문서 개정과 사용자 검토를 마친 뒤 dev를 main에 병합하고 같은 dev에서 세 파트를 만든다. **현재는 원격 전환 전**이며 기존 part의 미통합 작업은 보존한다.
+역할과 작업 브랜치는 아래와 같다. 문서 사용자 검토와 main 릴리즈, main→dev 동기화를 마쳤다. nav·roi·3d 세 브랜치를 동기화한 dev의 같은 커밋에서 생성했다. 사용자 지시로 기존 `part/gis`·`part/route`·`part/cv`·`part/infra`를 정리했다. 예전 infra 커밋은 dev에 추가 통합하지 않았고 로컬 미커밋 파일은 stash에 보존했다. 적용 내역은 MASTER §12-1a가 든다.
 
-| 담당 | 예정 브랜치 | 시작할 내용 |
+| 담당 | 작업 브랜치 | 시작할 내용 |
 |---|---|---|
 | 우지혜 | `part/nav` | 공통 경로·비교·동일 경로 내비 |
 | 이가연 | `part/roi` | ROI·폭 분석·차량별 판정·관제 GIS |

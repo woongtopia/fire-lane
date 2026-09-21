@@ -8,6 +8,9 @@
 #   여기서는 실패해도 끝까지 돌고 마지막에 표로 보여준다.
 set -uo pipefail
 
+# 검증 중 모든 uv 하위 명령이 잠금 파일을 임의 갱신하지 않는다.
+export UV_LOCKED=1
+
 cd "$(dirname "$0")/.." || exit 1
 ROOT=$(pwd)
 FAST=0; [ "${1:-}" = "--fast" ] && FAST=1
@@ -42,10 +45,9 @@ printf '%s저장소%s  %s\n' "$D" "$Z" "$ROOT"
 printf '%s노드  %s  %s\n' "$D" "$Z" "$(node --version 2>/dev/null || echo '없음')"
 printf '%suv    %s  %s\n\n' "$D" "$Z" "$(uv --version 2>/dev/null || echo '없음')"
 
-# ── 0. 잠금파일 갱신 ─────────────────────────────────────────
-# ★ pyproject 에 [build-system] 이 생겼고 의존성 9개가 extras 로 내려갔다.
-#   uv.lock 이 그 전에 만들어진 것이라 다시 풀어야 한다.
-step "의존성 동기화 (uv sync)" uv sync
+# ── 0. 잠금파일 기준 개발 환경 동기화 ─────────────────────────
+# CI와 같은 extras를 설치하며 pyproject와 잠금 파일이 다르면 실패한다.
+step "의존성 동기화 (잠금·전체 extras)" uv sync --locked --all-extras
 
 # ── 1. 패키지가 실제로 import 되는가 ─────────────────────────
 step "패키지 import 29종" uv run python -c '
@@ -69,12 +71,8 @@ step "진입점 · cwd 독립성" bash -c \
   'cd /tmp && uv run --project "'"$ROOT"'" fire-lane --check >/dev/null && echo "cwd 독립 확인"'
 
 # ── 3. 파이썬 테스트 ─────────────────────────────────────────
-step "pytest" uv run pytest tests/ -q
-
-# ── 4. (삭제) 계층 규칙 ──────────────────────────────────────
-# ★ 2026-09-03. `pytest tests/ -q` 가 이미 test_layering 을 돌린다.
-#   같은 환경에서 두 번 돌아 표에 줄만 하나 더 찍혔다. 아래 'CI 환경
-#   재현' 은 모듈을 가린 **다른 환경**이라 그것은 남긴다.
+# pyproject.toml의 testpaths에 선언된 현재 테스트 범위를 실행한다.
+step "pytest" uv run pytest -q
 
 # ── 5. 린트 ─────────────────────────────────────────────────
 # ★ 2026-08-22 에 155 → 0 으로 정리했다. 이제 참고가 아니라 게이트다.
@@ -112,21 +110,6 @@ step "엄격 린트 (CI 와 같은 인자)" bash -c '
 #   이것 하나면 된다" 고 하는데, verify.sh 초록불이어도 CI 는 빨간불이 될 수
 #   있었다 — 커밋 정책 · 인코딩 · web/data 계보 · 문서 숫자 · 용량 상한.
 #   로컬 검증이 CI 의 부분집합이면 "내 기계에서는 됐는데" 가 나온다.
-# ★ 2026-08-23. CI 는 `pip install pytest shapely numpy ruff pyyaml` +
-#   `--no-deps` 로만 깐다. 로컬은 `uv sync` 로 전부 깔려 있어
-#   **로컬 초록불 · CI 빨간불**이 난다. 실제로 `import yaml` 을 쓰는
-#   테스트 둘이 그렇게 죽었다.
-#   CI 가 없는 패키지를 가려서 그 환경을 흉내낸다. 30초면 된다.
-step "CI 환경 재현"     bash -c '
-    B=$(mktemp -d)
-    # CI 가 안 까는 것들. contract.yml 의 pip install 목록에 없는 것.
-    for m in pandas geopandas pyogrio pyproj rasterio PIL ruamel; do
-        printf "raise ModuleNotFoundError(\"No module named %s\")\n" "$m" > "$B/$m.py"
-    done
-    PYTHONPATH="$B" uv run python -m pytest \
-        tests/test_guards.py tests/test_static.py \
-        tests/test_reproducibility.py tests/test_layering.py -q'
-
 step "커밋 정책"        uv run python tools/commit_policy.py --tracked
 step "인코딩·개행"      uv run python tools/encoding_check.py
 step "문서 숫자 대조"   uv run python tools/docnum_check.py
@@ -172,6 +155,9 @@ else
     note "JS 부팅 스모크" "npm 이 없다"
 fi
 
+# CI와 같은 실제 경로·패널·Windows 도구 회귀를 실행한다.
+step "출발·도착 경로 및 패널 회귀" node --test tests/web_route.test.mjs tests/web_od_state.test.mjs tests/web_tools.test.mjs
+
 # ── 8. 파이프라인 전량 + 판정 불변 ───────────────────────────
 # ★ 여기가 진짜 검증이다. 위의 전부가 통과해도 판정이 바뀌면 실패다.
 if [ "$FAST" = "1" ]; then
@@ -182,7 +168,7 @@ else
     # ★ --no-test. 계약 테스트는 위 pytest 가 이미 돌렸다. 파이프라인이
     #   끝에서 또 부르면 한 번의 verify 에 test_contract 가 세 번 돈다.
     step "파이프라인 전량" uv run fire-lane --no-test
-    step "golden 판정 불변 (1,101구간)" uv run python tools/golden.py check
+    step "golden 판정 불변" uv run python tools/golden.py check
     # ★ 게이트가 울고 또 풀리는가. check 가 통과하는 것만으로는
     #   해제 경로가 있는지 알 수 없다(DECISIONS §69).
     step "golden 게이트 해제 경로" uv run python tools/golden.py selftest
