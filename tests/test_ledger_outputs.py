@@ -17,7 +17,7 @@ test_ledger_outputs.py — data/processed 산출물이 대장에 등재됐는가
 """
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
 import yaml
@@ -172,8 +172,8 @@ def test_no_undeclared_output():
     route_vehicle.csv 한 건에서 출발해 미등재 산출물 전수를 잡는다.
     """
     known = set(declared_paths())
-    orphan = [str(p.relative_to(ROOT)) for p in actual_files()
-              if str(p.relative_to(ROOT)) not in known]
+    orphan = [p.relative_to(ROOT).as_posix() for p in actual_files()
+              if p.relative_to(ROOT).as_posix() not in known]
     assert not orphan, (
         "대장에 없는 산출물:\n  " + "\n  ".join(orphan) +
         "\n\n  sources.yaml 의 outputs 에 등재하라. 최소 항목:\n"
@@ -181,6 +181,20 @@ def test_no_undeclared_output():
         "  대장에 없으면 datalog impact 가 이 파일을 못 따라가고,\n"
         "  검증 상태와 known_issues 가 아무 데도 안 적힌다.\n"
         "  META 에 넣는 것은 파이프라인 메타데이터일 때만이다.")
+
+
+@pytest.mark.parametrize("root", [PurePosixPath("/repo"), PureWindowsPath("C:/repo")])
+def test_output_registration_is_platform_independent(monkeypatch, root):
+    """경로 구분자가 달라도 등록 파일만 통과하고 미등록 파일은 잡는다."""
+    monkeypatch.setitem(globals(), "ROOT", root)
+    monkeypatch.setitem(globals(), "declared_paths",
+                        lambda: {"data/processed/known.csv": "known"})
+    files = [root / "data/processed/known.csv"]
+    monkeypatch.setitem(globals(), "actual_files", lambda: files)
+    test_no_undeclared_output()
+    files.append(root / "data/processed/unknown.csv")
+    with pytest.raises(AssertionError, match=r"unknown\.csv"):
+        test_no_undeclared_output()
 
 
 @pytest.mark.skipif(not PROCESSED.is_dir() or not actual_files(),
@@ -309,11 +323,11 @@ def test_step_writes_are_declared_in_the_ledger():
     sys.modules["pipeline"] = m
     spec.loader.exec_module(m)
 
-    known = {str(Path(x)) for x in declared_paths()}
+    known = {Path(x).as_posix() for x in declared_paths()}
     bad = []
     for s in m.STEPS:
         for w in (*s.writes, *s.mutates):
-            rel = str(w.relative_to(ROOT)) if w.is_absolute() else str(w)
+            rel = (w.relative_to(ROOT) if w.is_absolute() else w).as_posix()
             if "*" in rel or not Path(rel).suffix:
                 continue
             if rel.startswith("web/data/") or rel.endswith("_manifest.json"):

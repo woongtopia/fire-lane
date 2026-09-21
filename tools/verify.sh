@@ -71,7 +71,7 @@ step "진입점 · cwd 독립성" bash -c \
   'cd /tmp && uv run --project "'"$ROOT"'" fire-lane --check >/dev/null && echo "cwd 독립 확인"'
 
 # ── 3. 파이썬 테스트 ─────────────────────────────────────────
-# pyproject.toml의 testpaths가 tests와 src/cv를 함께 선택한다.
+# pyproject.toml의 testpaths에 선언된 현재 테스트 범위를 실행한다.
 step "pytest" uv run pytest -q
 
 # ── 5. 린트 ─────────────────────────────────────────────────

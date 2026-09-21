@@ -63,7 +63,7 @@ def _safe_stdout() -> None:
       pre-commit 이 traceback 만 남기고 멈춘다. 2026-09-07 실제로 겪었다.
 
       검사가 제 결과를 못 찍고 죽는 것은 검사가 없는 것보다 나쁘다.
-      같은 이유의 같은 처리가 `src/api/obs/log.py::_safe_stream` 에 있다.
+      같은 출력 보호를 `tools/release_brief.py::_safe_stdout` 에도 적용한다.
     """
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if reconfigure is not None:

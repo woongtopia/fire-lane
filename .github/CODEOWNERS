@@ -13,16 +13,7 @@
 /docs/DECISIONS.md          @diyon13 @wlsdnr052475  # !strict
 /src/firelane/seg/graph.py   @marscoolcat @gayeoniii  # !strict
 /src/firelane/seg/vehicle.py @marscoolcat @gayeoniii  # !strict
-/src/cv/                 @gayeoniii
-/src/cv/README.md        @gayeoniii
-/tests/test_cv_.py       @gayeoniii
-/src/api/                @diyon13 @gayeoniii
-/src/api/README.md       @diyon13 @gayeoniii
-/src/api/route/          @marscoolcat @diyon13 @gayeoniii
-/infra/                  @diyon13
 /Dockerfile              @diyon13 @gayeoniii
-/Dockerfile.api          @diyon13
-/Dockerfile.vision       @diyon13 @gayeoniii
 /docker-compose.yml      @diyon13 @gayeoniii
 /src/contracts/             @marscoolcat @gayeoniii @diyon13 @wlsdnr052475  # !strict
 /web/style.css           @marscoolcat
