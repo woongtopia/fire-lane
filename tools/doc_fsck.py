@@ -318,9 +318,9 @@ _TODO = """
         Settings → Rules → main · dev · part/* → Bypass list 비우기
         확인:  uv run python tools/ruleset_check.py
    2  tools/ruleset_check.py 의 ADMINS 에서 이탈자를 뺀다
-   3  @woongtopia/gis 팀에서 이탈자를 뺀다
-        CODEOWNERS 파일은 고치지 않는다 — 팀에서 빼면 리뷰가 자동으로
-        남은 gis 팀원에게 넘어간다(MASTER §8)
+   3  실제 조직 팀 멤버십과 개인 CODEOWNERS 배정을 확인한다
+        이탈자를 해당 팀에서 빼고 경로별 검토 담당을 현 담당자로 맞춘다
+        팀 구성과 파일별 검토 책임은 별도로 확인한다(MASTER §8)
    4  web/playbook.html 의 BYPASS 카드를 통째로 지운다
    5  MASTER §12-1 의 회수일 서술을 지운다
    6  doc_fsck.py 의 DEPARTURE · LEAVING 두 줄을 지운다  ← 이 검사를 끈다
