@@ -1411,7 +1411,7 @@ diff 가 쌓인다. 하루짜리 셋이면 매일 착지한다.
 
 | 설정 | 값 | 왜 |
 |---|---|---|
-| `delete_branch_on_merge` | `false` | 켜면 머지된 **head 를 가리지 않고** 지운다. `part → dev` 의 head 는 `part/gis` 이고 `main → dev` 의 head 는 `main` 이다 |
+| `delete_branch_on_merge` | `false` | 켜면 머지된 **head 를 가리지 않고** 지운다. `part → dev` 의 head 는 `part/3d` 이고 `main → dev` 의 head 는 `main` 이다 |
 | `allow_rebase_merge` | `false` | 보호 브랜치는 rebase 로 되돌리지 않는다(§12-2) |
 
 ★ **`feat/*` 는 손으로 지운다.** GitHub 에 base/head 별 설정이 없어

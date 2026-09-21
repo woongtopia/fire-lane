@@ -81,26 +81,39 @@ uv run python -m pytest tests/test_doc_style.py tests/test_reproducibility.py -q
 
 ## 실행
 
-```bash
-uv sync
+### 기획서로 작업 시작
+
+기획서를 첨부하고 맡길 구현을 함께 요청한다. 예를 들어:
+
+> 첨부 기획서를 기준으로 현재 파트의 첫 기능부터 구현해줘. 기존 코드와 자료를 확인하고, 미정 사항에 의존하지 않는 범위부터 진행해줘.
+
+AI는 [AGENTS.md](AGENTS.md)의 시작 흐름에 따라 역할·현재 브랜치·로컬 변경·기존 구현을 확인하고 작은 기능부터 구현·검사한다. 첨부만으로 구현을 시작하거나 문서의 미정 사항을 확정하지 않는다. 첫 기능에 필요한 모델·사진·GIS 원자료가 없으면 해당 입력을 확인하면서 독립 작업을 진행한다. 새 3D 앱의 기술 스택과 실제 모델·원자료는 별도 준비 대상이다.
+
+### 기존 Python 개발 환경 준비
+
+PowerShell과 Git Bash 모두 저장소 루트에서 다음 명령을 실행한다.
+
+```powershell
+uv lock --check
+uv sync --locked --all-extras
 git config core.hooksPath .githooks   # 커밋 시점 방어. 클론 후 1회
-export FIRE_LANE_DATA="<raw 상위 폴더 경로>"   # 머신마다 다르다
+```
 
-uv run python -m firelane.normalize_raw "$FIRE_LANE_DATA/landing" --dry-run
-uv run python -m firelane.contract
-uv run fire-lane
+`uv.lock`은 직접·간접 의존성의 정확한 버전과 배포 파일 해시를 기록하는 잠금 파일이다. 팀원이 같은 의존성 기준으로 설치하도록 `pyproject.toml`과 함께 Git으로 공유하며 유지한다. 삭제하거나 손으로 편집하지 않는다. 의존성을 바꿀 때는 uv로 갱신하고 `uv lock --check`로 선언과 잠금의 일치를 확인한다. `--locked`는 잠금 갱신이 필요한 상태에서 설치를 중단하고, `--all-extras`는 기존 GIS·CV·API와 개발·검사 도구를 함께 설치한다. 새 3D 앱의 실행 환경까지 준비됐다는 뜻은 아니다.
 
+`uv pip install -e .` 은 쓰지 않는다. `[build-system]` 이 있으므로 위 `uv sync`가
+현재 저장소를 editable로 설치한다. 데이터 재생성 없이 기존 웹을 확인할 때는 다음 명령을 쓴다.
+
+```powershell
 uv run python tools/serve.py        # 캐시 없는 개발 서버
 ```
 
-`uv pip install -e .` 은 쓰지 않는다. `[build-system]` 이 있으므로 `uv sync` 가
-editable 로 알아서 깐다 — 검사 스크립트의 첫 단계가 그것이다.
-
-받자마자 한 번, 그리고 큰 변경 뒤에는 이것 하나면 된다.
+수정한 기능은 관련 테스트부터 확인한다. 아래 통합 검사에서 `--fast`는 원천 데이터 파이프라인 전량 실행을 생략한다. 전량 검사는 실제 입력과 산출물 덮어쓰기 범위를 확인한 뒤 실행한다.
+Windows에서 아래 `bash` 명령은 **Git Bash**에서 실행한다. PowerShell의 `bash`가 WSL을 가리키면 Git Bash를 열어 실행한다.
 
 ```bash
-bash tools/verify.sh          # 전부. 실패해도 끝까지 돌고 표로 보여준다
 bash tools/verify.sh --fast   # 파이프라인 전량 생략
+bash tools/verify.sh          # 실제 입력 확인 후 전부 검사
 ```
 
 푸시 전에는 이것 하나면 된다.
@@ -136,7 +149,25 @@ uv run python tools/tidy.py --yes    # 실제로
 
 `index.html` 을 더블클릭하면 안 된다. `file://` 에서는 `fetch()` 가 CORS 로 막힌다.
 
-### 파이프라인
+### 원천 데이터 파이프라인
+
+원천 데이터를 처리할 때 실제 자료 폴더를 지정한다. 개발 환경 설치나 기존 웹 확인과는 별도 작업이며, 없는 자료를 빈 폴더로 대신하지 않는다. 아래 경로는 실제 `raw` 상위 폴더로 바꾼다.
+
+PowerShell:
+
+```powershell
+$env:FIRE_LANE_DATA = "<raw 상위 폴더 경로>"
+Test-Path -LiteralPath $env:FIRE_LANE_DATA
+```
+
+Git Bash:
+
+```bash
+export FIRE_LANE_DATA="<raw 상위 폴더 경로>"
+test -d "$FIRE_LANE_DATA"
+```
+
+폴더 존재 확인만으로 입력이 준비된 것은 아니다. [GIS 실행 안내](src/firelane/README.md)와 실제 필요한 입력 파일을 확인한다. 다음 명령은 두 셸에서 공통으로 사용한다.
 
 ```
 ingest → segments → streetlight → terrain → ortho → publish → 계약 테스트 → 지문 대조
@@ -144,6 +175,7 @@ ingest → segments → streetlight → terrain → ortho → publish → 계약
 
 ```bash
 uv run fire-lane --check          # 실행 없이 상태만
+uv run fire-lane                  # 입력·덮어쓰기 범위를 확인한 뒤 전체 처리
 uv run fire-lane --from segments  # 그 단계부터
 uv run fire-lane --only publish
 ```
