@@ -93,7 +93,7 @@ step "ruff" uv run ruff check src tools tests
 #   "로컬 검증이 CI 의 부분집합이면" 과 같은 사고를 인자 층에서 반복하는 것이다.
 #
 # ★ 대상 파일은 CI 와 같은 도구가 낸다(`owned_paths.py --py-only`).
-#   CODEOWNERS 단독 소유 경로만이라, 공동 소유 파일에는 엄격 규칙을 안 건다.
+#   CODEOWNERS의 # !strict 경로에 적용한다. 공동 소유 여부와는 별개다.
 step "엄격 린트 (CI 와 같은 인자)" bash -c '
     # ★ 인자를 여기 적지 않는다. 정본은 .ruff-strict.toml 이고 CI 도 같은
     #   파일을 읽는다. 종전에는 contract.yml 을 grep 으로 긁었는데 주석의

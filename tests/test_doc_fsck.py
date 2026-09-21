@@ -87,10 +87,10 @@ def test_the_gate_actually_cries():
     original = probe.read_text(encoding="utf-8")
     try:
         probe.write_text(original + "\n\n<!-- tools/__doc_fsck_probe__.py -->\n",
-                         encoding="utf-8")
+                         encoding="utf-8", newline="")
         assert doc_fsck.check_paths(), "없는 경로를 심었는데 ② 가 조용하다"
     finally:
-        probe.write_text(original, encoding="utf-8")
+        probe.write_text(original, encoding="utf-8", newline="")
 
 
 def test_elsewhere_points_at_committed_files():
@@ -132,3 +132,21 @@ def test_elsewhere_points_at_committed_files():
         "absent.elsewhere 가 커밋 안 되는 파일을 가리킨다.\n" + "\n".join(bad)
         + "\n\n  로컬에서만 통과하는 검사가 된다."
           "\n  data/processed/_manifest.json 이 컬럼 목록을 들고 커밋된다.")
+
+
+@pytest.mark.parametrize("branch,blocked", [
+    ("part/nav", False), ("part/roi", False), ("part/3d", True),
+    ("part/nav-extra", True), ("part/roi/child", True),
+    ("main", True), ("dev", True), ("feat/3d-test", False),
+])
+def test_commands_respect_exact_solo_exceptions(monkeypatch, branch, blocked):
+    """단독 예외가 다른 part·main·dev의 PR 보호까지 풀지 않는다."""
+    monkeypatch.setattr(doc_fsck, "CMD_DOCS", ("README.md",))
+    monkeypatch.setattr(doc_fsck, "_blocks", lambda _rel: [[
+        f"git switch {branch}", "git merge origin/dev",
+        f"git push -u origin HEAD:refs/heads/{branch}",
+    ]])
+    problems = doc_fsck.check_commands()
+    assert bool(problems) is blocked
+    if blocked:
+        assert len(problems) == 2

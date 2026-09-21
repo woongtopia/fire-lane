@@ -2,35 +2,18 @@
 #
 # 값(폭·판정)은 실측 후 바뀐다. 구조는 안 바뀐다. 그 경계를 여기서 지킨다.
 #
-# ★ 2026-08-27. 5인 체제 전환. 변경 3건.
+# 브랜치 운영과 원격 적용 상태의 정본은 MASTER §12다.
+# 문서 검토·main 병합 뒤 nav·roi는 직접 push, 3D는 feat → part/3d PR로 전환한다.
+# 전환 전 원격 규칙은 유지된다. 직접 push 허용과 CI 실행 여부는 별개이므로
+# part/** 트리거는 세 파트 모두에 유지한다.
 #
-#   1. 브랜치 4단. `gis` 트렁크를 폐기하고
-#      main ← dev ← part/* ← feat/* 로 간다.
-#      ★ 접두사를 갈랐다. part/* 는 보호되는 파트 통합 브랜치,
-#        feat/* 는 자유로운 임시 브랜치다. 둘 다 feat/ 로 두면
-#        룰셋이 구분하지 못한다.
-#      배포 게이트는 main 단독이다(pages.yml). dev 는 트렁크,
-#      main 은 배포 스냅샷이다.
+# contract-shared: 전 경로의 공통 검사.
+# contract-strict: CODEOWNERS의 # !strict 태그가 붙은 경로의 엄격 검사.
+# 소유자 수로 검사 강도를 추론하지 않으며 tools/owned_paths.py가 태그를 읽는다.
 #
-#      ★ 트리거에서 part/** 를 빼지 마라. 파트 통합 브랜치를 CI 가
-#        안 보면 검사를 비껴간 코드가 dev 까지 올라온다. 이 저장소는
-#        같은 사고를 **두 번** 겪었다(08-22 · 08-23). 세 번째는 없다.
-#
-#   2. job 을 둘로 쪼갠다.
-#
-#        contract-shared   전 경로. 전원이 통과해야 하는 최소선
-#        contract-strict   CODEOWNERS 단독 소유 경로만. 엄격 검사
-#
-#      엄격 검사를 전 경로에 걸면 신규 인원이 첫 주 내내 빨간불만
-#      본다. 그러면 사람이 검사를 우회하기 시작하고, 우회가 습관이
-#      되면 강제자 전체가 무력해진다. **범위를 좁혀서 강도를 유지한다.**
-#
-#      범위의 정본은 CODEOWNERS 하나다. `tools/owned_paths.py` 가
-#      읽는다. 소유권과 검사 강도가 한 파일에서 같이 움직인다 —
-#      정본이 둘이면 반드시 어긋난다(MASTER §18-3).
-#
-#   3. `contract-shared` 를 필수 체크로, `contract-strict` 도 필수로
-#      건다. strict 가 선택이면 안 도는 것과 같다.
+# 원격 필수 체크는 main에 shared·strict, dev와 기존 part 및 전환 후 3D에 shared다.
+# 전환 후 nav·roi는 검사·PR을 push 차단 조건으로 두지 않되 CI는 계속 실행한다.
+# 정식 Pages의 소스는 main이고 검증된 dev 지도는 별도 /dev/ 경로에 게시한다.
 name: contract
 
 # ★ 브리핑 코멘트를 달려면 필요하다. 나머지는 읽기만 한다 —
@@ -174,6 +157,9 @@ jobs:
           npm install --no-save jsdom
           node tools/web_boot_check.mjs
 
+      - name: 출발·도착 경로 및 패널 회귀
+        run: node --test tests/web_route.test.mjs tests/web_od_state.test.mjs tests/web_tools.test.mjs
+
       - name: JS 모듈 그래프 검사
         run: node tools/js_graph_check.mjs
 
@@ -191,9 +177,9 @@ jobs:
         run: uv run pytest tests/test_contract.py -v
 
       - name: 전체 테스트
-        run: uv run pytest tests/ -q
+        run: uv run pytest tests/ src/cv -q
 
-  # ── 단독 소유 경로만. 강도를 유지하는 자리 ───────────────────
+  # ── CODEOWNERS의 !strict 경로. 소유자 수와는 별개다 ──────────
   contract-strict:
     name: contract-strict
     runs-on: ubuntu-latest
@@ -258,4 +244,3 @@ jobs:
           else
             echo "data/processed 없음 — 로컬에서 확인할 것"
           fi
-

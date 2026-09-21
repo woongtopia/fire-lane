@@ -162,13 +162,11 @@ def test_finished_work_is_not_listed_as_open():
 # ── 문서 ↔ 저장소 동기화 ───────────────────────────────────────
 def test_no_fifth_doc():
     """
-    ★ 문서는 넷이다. 다섯 번째는 만들지 않는다.
+    제품 요구(PRD)와 실행 정본(PLAN·MASTER·DECISIONS)을 허용한다.
 
-    과거(DECISIONS) · 현재(MASTER) · 미래(PLAN) 세 시제가 다 찼다. 새 문서를
-    만들고 싶으면 그것은 셋 중 하나의 절이다.
-
-    이 규칙은 원래 "셋뿐이다" 였고 DECISIONS 가 그것을 어기고 생겼다.
-    규칙을 고쳤으니 이제는 지킨다.
+    2026-09-08 사용자가 PRD 생성을 명시해 제품 요구 정본을 추가했다.
+    대외 기획서와 사용자 전달 outputs는 별도 산출물이며 중복 규약을 만들지 않는다.
+    함수 이름은 기존 참조와 호환되도록 유지한다.
     """
     # ★ 2026-08-31. 종전에는 `docs/*.md` 만 셌다(비재귀). 아래 저장소 전수
     #   검사는 skip_dir 에 "docs" 가 있어 docs/ 를 통째로 건너뛴다. 그래서
@@ -177,12 +175,12 @@ def test_no_fifth_doc():
     #   2026-08-26 에 기각·정정한 옛 판정을 그대로 들고 있었다.
     #   한 항목이 두 곳에 있으면 한쪽만 고치는 날이 온다 — 그날이 왔다.
     #   `glob` → `rglob` 으로 하위 폴더까지 본다.
-    allowed = {"MASTER.md", "PLAN.md", "DECISIONS.md"}
+    allowed = {"MASTER.md", "PLAN.md", "DECISIONS.md", "PRD.md"}
     extra = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs").rglob("*.md")
                    if p.name not in allowed or p.parent != ROOT / "docs")
     assert not extra, (
-        f"다섯 번째 문서: {extra}\n"
-        "  MASTER(현재) · PLAN(남은 일) · DECISIONS(왜 그렇게 됐나) 중\n"
+        f"허용 정본 밖 문서: {extra}\n"
+        "  PRD(제품 요구) · MASTER(현재) · PLAN(실행) · DECISIONS(결정) 중\n"
         "  어디의 절인지 정해서 옮겨라.\n"
         "  이미 흡수했다면 사본을 지워라 — 남겨두면 둘이 갈라진다.")
 
@@ -192,31 +190,53 @@ def test_no_fifth_doc():
     #   둘 다 MASTER 와 어긋난 채 낡아 있었다. 규칙이 보는 곳이 좁으면
     #   문서는 그 밖에서 자란다.
     #
-    #   저장소 어디에 있든 **규약을 서술하는 md** 는 넷 안에 들어가야 한다.
+    #   저장소 어디에 있든 **규약을 서술하는 md** 는 정본 목록 안에 있어야 한다.
     #   아래는 그 성격이 아닌 것들이다.
     ok = {
-        "README.md",                    # 저장소 첫 인상. 넷을 가리키기만 한다
+        "README.md",                    # 저장소 첫 인상. 정본을 가리킨다
+        "AGENTS.md",                    # 공통 에이전트 실행 안내. 제품 규약 정본이 아니다
+        "CLAUDE.md",                    # AGENTS.md를 읽는 Claude Code 연결 파일
         "web/README.md",                # UI 담당용 실행 안내
         "src/firelane/README.md",       # 대장 작성법 · kind 표
+        # ★ 2026-09-08. CV 파트의 실행·입출력 안내와 현장 양식이다. 저장소
+        #   전체의 현재·미래·과거를 서술하는 문서가 아니며, 경로를 하나씩
+        #   적어 이후의 임의 문서는 계속 실패하게 한다.
+        "src/cv/README.md",
+        "src/cv/TIMING_CONTRACT.md",
+        "src/cv/apps/integrated_pipeline/README.md",
+        "src/cv/calibration/README.md",
+        "src/cv/input/change_gate/README.md",
+        "src/cv/measurement/README.md",
+        "src/cv/perception/README.md",
+        "src/cv/privacy/README.md",
+        "src/cv/resources/homography/README.md",
+        "src/cv/resources/homography/templates/ARUCO_FIELD_SHEET.md",
+        "src/cv/resources/homography/templates/TEST_HANDOFF.md",
         "data/field/fieldsheet.md",     # 야장. 들고 나가는 종이다
         # ★ 2026-08-27. 규약을 서술하는 문서가 아니라 **양식**이다.
         #   GitHub 이 PR 화면에 자동으로 채워 넣는 폼이고, 내용의 정본은
         #   MASTER §12 다. 강제자는 tools/pr_body_check.py 가 따로 든다.
         ".github/pull_request_template.md",
+        # ★ 2026-09-02. CODEOWNERS §3 이 이미 `/src/api/README.md` 를
+        #   선언해 두고 있었는데 이 목록에는 없었다 — 선언과 강제자가
+        #   어긋나 있던 자리다. `src/firelane/README.md` 와 같은 성격이다:
+        #   규약이 아니라 그 파트의 실행 안내다. 규약(버킷 구조·보존·권한)은
+        #   MASTER §12-8a 가 든다.
+        "src/api/README.md",
     }
     # ★ 백업·캐시는 저장소 내용이 아니다. `.gitignore` 가 이미 빼는 것들이고
     #   여기서도 같은 선을 긋는다 — 안 그러면 배포 스크립트가 만든
     #   `_backup_*` 안의 옛 문서를 "다섯 번째 문서" 로 잡는다(실제로 겪었다).
     skip_dir = {".git", "node_modules", ".venv", ".work", ".pytest_cache",
-                ".ruff_cache", "__pycache__", "docs", "baseline"}
+                ".ruff_cache", "__pycache__", "docs", "baseline", "outputs", ".review"}
     stray = sorted(
-        str(q.relative_to(ROOT)) for q in ROOT.rglob("*.md")
+        q.relative_to(ROOT).as_posix() for q in ROOT.rglob("*.md")
         if not any(part in skip_dir or part.startswith("_backup_")
                    for part in q.parts)
-        and str(q.relative_to(ROOT)) not in ok)
+        and q.relative_to(ROOT).as_posix() not in ok)
     assert not stray, (
-        f"문서 넷 밖에서 자란 문서: {stray}\n"
-        "  MASTER · PLAN · DECISIONS 중 어디의 절인지 정해서 흡수하고 지워라.\n"
+        f"정본 목록 밖에서 자란 문서: {stray}\n"
+        "  PRD · MASTER · PLAN · DECISIONS 중 적절한 정본으로 통합하라.\n"
         "  실행 안내라면 README 로 올린다.")
 
 
@@ -257,7 +277,7 @@ def test_open_questions_live_in_plan_not_master():
     """
     ★ 같은 미결정이 두 문서에 있으면 한쪽만 고치게 된다.
 
-    그래프 방향성과 회전 반경(내륜차)은 `PLAN §5-7` 이 정본이다.
+    그래프 방향성과 회전 반경(내륜차)은 `PLAN §4-6` 이 정본이다.
     MASTER 는 현재 상태를 적는 문서이므로 미결정 선택지를 나열하지 않는다.
     """
     m = (ROOT / "docs/MASTER.md").read_text(encoding="utf-8")
@@ -272,7 +292,7 @@ def test_open_questions_live_in_plan_not_master():
             continue
         assert "PLAN" in line, (
             f"MASTER 가 미결정을 정본 참조 없이 적었다:\n    {line.strip()}\n"
-            "  선택지는 PLAN §5-7 에만 둔다. MASTER 는 가리키기만 한다.")
+            "  선택지는 PLAN §4-6 에만 둔다. MASTER 는 가리키기만 한다.")
 
 
 def test_every_doc_declares_the_same_lifecycle():
@@ -314,17 +334,7 @@ def _axis(rel: str) -> dict[str, tuple[str, str]]:
 
 
 def test_doc_axis_tables_are_consistent():
-    """
-    ★ 문서 축 표는 여러 곳에 산다. **같은 말을 해야 한다.**
-
-    2026-09-02. 종전 이 검사는 파일에 `생애주기` 라는 **단어가 있는지만**
-    봤다. 그래서 README 가 서로 다른 문구의 표 두 벌을 400줄 간격으로
-    들고도 통과했다 — 위쪽은 "판정 · 데이터 · 용어 · UI 계약 · 운영",
-    아래쪽은 "지금 이렇다 — 규약 · 수치 · 계약 · 운영". 한 항목은 한 곳에
-    산다는 규칙이 정작 그 규칙을 적는 표에서 깨져 있었다.
-
-    이제 행 내용을 대조한다. 표를 하나로 줄이거나, 두 벌이면 같게 쓴다.
-    """
+    """문서 축 표는 여러 곳에 살더라도 같은 내용을 유지한다."""
     have = {rel: _axis(rel) for rel in
             ("README.md", "docs/PLAN.md", "docs/MASTER.md")}
     base_rel = "docs/MASTER.md"
@@ -477,6 +487,40 @@ def test_web_manifest_is_cwd_independent():
     for bad in ('Path("web/data")', "Path('web/data')",
                 'Path("data/processed")', "Path('data/processed')"):
         assert bad not in code, f"cwd 상대경로가 되살아났다: {bad}"
+
+
+def test_web_manifest_fingerprints_committed_lf_bytes():
+    """Windows 작업 트리와 새 checkout의 지문이 같아야 한다.
+
+    Git은 ``text eol=lf`` 파일을 커밋할 때 CRLF를 LF로 정규화한다. 작업
+    트리 원본을 그대로 해시하면 Windows에서는 통과하고 CI checkout에서는
+    실패하는 매니페스트가 만들어진다.
+    """
+    from firelane.webmanifest import normalize_committed_bytes
+
+    crlf = b'{\r\n  "value": 1\r\n}'
+    lf = b'{\n  "value": 1\n}'
+
+    assert normalize_committed_bytes(crlf, ".json") == lf
+    assert normalize_committed_bytes(crlf, ".png") == crlf
+
+
+def test_web_manifest_checks_processed_source_hashes():
+    """웹 파일이 같아도 처리 원본이 바뀌면 계보 검사는 실패해야 한다."""
+    from firelane.webmanifest import manifest_differences
+
+    old = {
+        "source": {"_manifest.json": {"sha256": "old", "bytes": 10}},
+        "files": {},
+        "tiles_digest": "tiles",
+    }
+    new = {
+        "source": {"_manifest.json": {"sha256": "new", "bytes": 10}},
+        "files": {},
+        "tiles_digest": "tiles",
+    }
+
+    assert manifest_differences(old, new) == ["원본 변경됨  _manifest.json"]
 
 
 def test_paths_match_layer_table():

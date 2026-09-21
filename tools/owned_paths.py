@@ -13,7 +13,7 @@ contract.yml 의 브랜치 목록(2회) · requirements-etl · CI 의존성 손�
 **정본이 둘이면 반드시 어긋난다**(MASTER §18-3).
 
 그래서 CODEOWNERS 하나만 고치면 둘이 같이 움직이게 한다.
-단독 소유 경로는 그 사람이 전권을 갖는 대신 엄격 검사를 받는다.
+엄격 검사 여부는 소유자 수가 아니라 각 경로의 `# !strict` 태그로 정한다.
 
 ── 규칙 ────────────────────────────────────────────────────────
 CODEOWNERS 는 **마지막에 매치된 규칙이 이긴다**(GitHub 사양).
@@ -102,8 +102,13 @@ def tracked(prefix: str = "") -> list[str]:
       생성물 때문에 기기마다 결과가 갈린다. CODEOWNERS 는 리뷰 권한을
       정하는 파일이고, 저장소에 안 들어오는 것은 리뷰 대상이 아니다.
     """
-    r = subprocess.run(["git", "ls-files", prefix] if prefix else ["git", "ls-files"],
-                       cwd=ROOT, capture_output=True, text=True)
+    r = subprocess.run(
+        ["git", "ls-files", prefix] if prefix else ["git", "ls-files"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
     return sorted(x for x in r.stdout.split() if x)
 
 
@@ -156,4 +161,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

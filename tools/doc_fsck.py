@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import re
 import sys
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 import yaml
@@ -479,11 +480,20 @@ def _blocks(rel: str) -> list[list[str]]:
     return out
 
 
-def _protected() -> list[str]:
-    """보호 브랜치를 §12-1 룰셋 표에서 읽는다. 목록을 손으로 들지 않는다."""
+def _protected() -> tuple[list[str], set[str]]:
+    """§12-1 표에서 PR 필수 패턴과 단독 브랜치 예외를 읽는다."""
     t = (ROOT / "docs/MASTER.md").read_text(encoding="utf-8")
-    return [r.replace("/**", "/") for r
-            in re.findall(r"refs/heads/(\S+?)`", t)]
+    required, optional = [], set()
+    for line in t.splitlines():
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if len(cells) != 7:
+            continue
+        match = re.fullmatch(r"`refs/heads/(.+)`", cells[1])
+        if match and cells[-1] == "필수":
+            required.append(match[1])
+        elif match and cells[-1] == "선택":
+            optional.add(match[1])
+    return required, optional
 
 
 def _direct_stages() -> set[str]:
@@ -495,20 +505,25 @@ def _direct_stages() -> set[str]:
 
 
 def check_commands() -> list[str]:
-    prot = _protected()
+    prot, optional = _protected()
+
+    def requires_pr(branch: str) -> bool:
+        return branch not in optional and any(fnmatchcase(branch, p) for p in prot)
+
     stages = _direct_stages()
     tools = {p.name for p in (ROOT / "tools").iterdir()} if (
         ROOT / "tools").exists() else set()
     bad: list[str] = []
     for rel in CMD_DOCS:
         for blk in _blocks(rel):
-            onprot = any(re.search(r"git switch (?:-c )?(" + "|".join(
-                re.escape(b) for b in prot) + r")", ln) for ln in blk)
+            onprot = False
             for ln in blk:
                 s = ln.strip()
-                for b in prot:
-                    if re.search(rf"git push \S+ {re.escape(b)}(\S*)?\s*$", s) \
-                            or re.search(rf"git push \S+ {re.escape(b)}\S*\s*&&", s):
+                if match := re.search(r"git switch (?:-c )?(\S+)", s):
+                    onprot = requires_pr(match[1])
+                if match := re.search(r"git push (?:-\S+\s+)*\S+ ([^\s;&]+)", s):
+                    target = match[1].split(":")[-1].removeprefix("refs/heads/")
+                    if requires_pr(target):
                         bad.append(f"{rel}  보호 브랜치 직푸시 — {s[:64]}"
                                    f"  (§12-1 이 pull_request 필수로 든다)")
                 if onprot and re.search(r"git merge\b", s):
@@ -538,24 +553,9 @@ def check_commands() -> list[str]:
 #
 # 문서에는 아무 표기도 넣지 않는다. 기대값은 여기 산다 — `stale-ok` ·
 # `voice-ok` 에 세 번째 escape 를 더하지 않기 위해서다.
-DEFERRED = (
-    ("2026-09-04", "docs/PLAN.md",
-     "그림 자체가 여전히 반경 5m 원을 그린다", "기획서 [그림 13] 재생성"),
-    ("2026-09-04", "docs/PLAN.md",
-     "개요서가 §10-2 확정 전에 쓰였다", "개요서 판정 표기를 4종으로"),
-    ("2026-09-04", "docs/PLAN.md",
-     "PLAN §10 우선순위에 그 날짜를 넣는 것만 남았다", "MVP 09-30 을 PLAN §10 에"),
-    # ★ 2026-09-03. 기한이 지났다. **연기하되 사유를 적는다**(§76 —
-    #   적어두지 않은 완화는 영구가 된다).
-    #   그날 우지혜가 정보공개청구를 넣었다. 인터뷰 일정보다 그쪽이
-    #   먼저 답이 오고, 물어볼 것도 그 결과에 따라 갈린다 —
-    #   축거를 청구로 받으면 D-30 질문 다섯 중 셋이 없어진다.
-    #   ★ 오창준 이탈일이라 이 항목의 담당은 우지혜다.
-    ("2026-09-17", "docs/PLAN.md",
-     "한 달째 미착수이고 공문도 안 나갔다", "D-30 인터뷰 일정 확정"),
-    # ★ 2026-09-03 해소. 네이버 넷을 지우고 FIELD_EXEMPT 를 걷었다.
-    #   앵커가 사라졌으므로 이 줄도 함께 지운다 — 설계대로다.
-)
+# 9월 21일 이전 제출본·일정 계획을 교체했다. 종전 네 앵커는 기각된
+# 문서 작업이며 완료 실적으로 세지 않는다. 인터뷰는 PLAN #64에서 일정 미정.
+DEFERRED: tuple[tuple[str, str, str, str], ...] = ()
 
 
 def check_deferred() -> list[str]:

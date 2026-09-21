@@ -22,7 +22,7 @@ ruleset_check.py — GitHub 룰셋 실물이 문서의 방침과 같은가.
 있다"* 고 적는다. 그날 `/tmp/rulesets.sh` 를 다섯 번 만들어 썼다.
 
 ── 무엇을 보는가 ───────────────────────────────────────────────
-    1. 룰셋 셋이 존재하고 active 인가
+    1. EXPECT의 룰셋이 존재하고 active 인가
     2. 대상 ref · 승인 수 · Code Owners · 머지 방식 · 필수 검사
     3. bypass_actors 가 비어 있는가            ← 예외는 문서 밖에서 자란다
 
@@ -75,12 +75,22 @@ EXPECT = {
     "part": {
         "ref": "refs/heads/part/**", "approvals": 0, "codeowners": False,
         "merge": ["squash", "merge"], "checks": ["contract-shared"],
+        "exclude": ["refs/heads/part/nav", "refs/heads/part/roi"],
+    },
+    "nav": {
+        "ref": "refs/heads/part/nav", "approvals": 0, "codeowners": False,
+        "merge": [], "checks": [], "pr": False,
+    },
+    "roi": {
+        "ref": "refs/heads/part/roi", "approvals": 0, "codeowners": False,
+        "merge": [], "checks": [], "pr": False,
     },
 }
 
-# 브랜치를 지우거나 히스토리를 덮어쓰는 것은 셋 다 막는다.
+# 모든 보호 규칙은 브랜치 삭제와 히스토리 덮어쓰기를 막는다.
 REQUIRED_RULES = {"deletion", "non_fast_forward", "pull_request",
                   "required_status_checks"}
+DIRECT_PUSH_RULES = {"deletion", "non_fast_forward"}
 
 # ★ 2026-09-02. 룰셋만 보고 **저장소 설정**은 안 봤다. 그래서
 #   `delete_branch_on_merge: true` 를 아무도 못 봤고, 그것이 4계층 모델과
@@ -92,14 +102,15 @@ REQUIRED_RULES = {"deletion", "non_fast_forward", "pull_request",
 REPO_SETTINGS = {
     # 켜면 **머지된 head 브랜치를 전부** 지운다. head 를 가리지 않는다 —
     # `part → dev` 는 head 가 `part/gis` 이고 `main → dev` 는 `main` 이다.
-    # feat 정리는 .github/workflows/branch_cleanup.yml 이 대신한다.
+    # 임시 작업 브랜치만 확인 후 수동으로 정리한다.
     "delete_branch_on_merge": False,
     # 보호 브랜치는 rebase 로 되돌리지 않는다(§12-2). merge · squash 만.
     "allow_rebase_merge": False,
 }
 
 # 수명이 영구인 브랜치. 사라지면 그 사실을 아무도 안 알려준다.
-PERMANENT = ("main", "dev", "part/gis", "part/cv", "part/infra")
+PERMANENT = ("main", "dev", "part/nav", "part/roi", "part/3d",
+             "part/gis", "part/route", "part/cv", "part/infra")
 
 
 def _gh(path: str):
@@ -167,14 +178,20 @@ def main() -> int:
         refs = (d.get("conditions", {}).get("ref_name", {}) or {}).get("include") or []
         if refs != [want["ref"]]:
             bad.append(f"{name}: 대상 {refs} != [{want['ref']}]")
+        excluded = (d.get("conditions", {}).get("ref_name", {}) or {}).get("exclude") or []
+        if sorted(excluded) != sorted(want.get("exclude", [])):
+            bad.append(f"{name}: 제외 대상 {excluded} != {want.get('exclude', [])}")
 
         types = {r["type"] for r in d.get("rules", [])}
-        for miss in sorted(REQUIRED_RULES - types):
+        required = REQUIRED_RULES if want.get("pr", True) else DIRECT_PUSH_RULES
+        for miss in sorted(required - types):
             bad.append(f"{name}: 규칙 없음 — {miss}")
+        if not want.get("pr", True) and types - required:
+            bad.append(f"{name}: 직접 push를 막을 수 있는 추가 규칙 — {sorted(types - required)}")
 
         pr = next((r.get("parameters") or {} for r in d.get("rules", [])
                    if r["type"] == "pull_request"), {})
-        if pr:
+        if "pull_request" in types:
             n = pr.get("required_approving_review_count")
             if n != want["approvals"]:
                 bad.append(f"{name}: 승인 {n} != {want['approvals']}")
@@ -219,9 +236,9 @@ def main() -> int:
 
     for name, want in EXPECT.items():
         print(f"  {name:<8} {want['ref']:<22} 승인={want['approvals']}"
-              f" CO={want['codeowners']} 머지={want['merge'][0]}"
+              f" PR={want.get('pr', True)} CO={want['codeowners']} 머지={','.join(want['merge']) or '직접 push'}"
               f" 검사={len(want['checks'])}종")
-    print("\n룰셋 OK — 실물이 §4 표와 같다. bypass 0.")
+    print("\n룰셋 OK — 실물이 MASTER §12-1 표와 같다. bypass 0.")
     return 0
 
 

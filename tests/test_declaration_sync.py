@@ -63,7 +63,7 @@ def _verdict_rule() -> list[str]:
 # ─────────────────────────────────────────────────────────────
 
 CALLERS = (".github/workflows/contract.yml", ".github/workflows/pages.yml",
-           "tools/verify.sh", "tools/ship.py")
+           ".github/workflows/dev-pages.yml", "tools/verify.sh", "tools/ship.py")
 
 
 def test_readme_lists_tools_the_automation_calls():

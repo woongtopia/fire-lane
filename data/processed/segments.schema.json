@@ -1,7 +1,7 @@
 {
   "crs": "EPSG:4326",
-  "sha256": "254c8a90394128b42696674ac08a7eb26b6e8258874cedfa519693f2463d41be",
-  "count": 1101,
+  "sha256": "8b7963e15ac56d666b5205a7fb9d2e5305035d39e6ae070db766d9ba542ea41d",
+  "count": 1281,
   "width_verified": false,
   "note": "width_* 는 D-25 레이저 실측 전 미검증 값. verdict 문자열만 참조하고 임계값을 하드코딩하지 말 것.",
   "fields": {

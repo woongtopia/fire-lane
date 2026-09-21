@@ -1,7 +1,11 @@
-/* Fire-Lane · 검색
+/* Fire-Lane · 장소 색인
    ════════════════════════════════════════════════════════════
    관제사는 "동명로 25번길 화재" 같은 말을 듣고 시작한다. 지도를 눈으로
    뒤지게 두면 관제 화면이 아니다.
+
+   ★ 2026-09-15. 패널 위쪽의 단순 검색창을 없앴다(사용자 결정). 검색은
+     출발·도착 칸이 직접 받는다 — 입구가 둘이면 "찾아보기" 와 "지정" 이
+     헷갈린다. 이 파일에는 **색인과 질의만** 남는다. 화면은 ui/od.js 다.
 
    색인은 이미 있는 데이터로만 만든다. 새 파일을 받지 않는다.
      상호 2,077 · 주소 1,260 · 건물명 189 · 도로명 94
@@ -14,13 +18,13 @@
      data.js 가 캐시하므로 네트워크를 다시 타지 않는다.
    ════════════════════════════════════════════════════════════ */
 import { S } from "../state.js";
-import { $ } from "../dom.js";
 
-export function initSearch(){
-  const map = S.map;
-  const DATA = S.DATA;
+/* ★ 처음 부를 때 만든다. 부팅 시점에 만들면 화면이 뜨기 전에
+   2,400여 건을 도는데, 검색은 그보다 늦게 쓰인다. */
+let INDEX = null;
 
-  const SEARCH = (() => {
+function buildIndex(){
+    const DATA = S.DATA;
     const idx = [], seen = new Set();
     const push = (kind, name, addr, lnglat) => {
       if(!name) return;
@@ -55,14 +59,16 @@ export function initSearch(){
     Object.entries(roads).forEach(([rn, r]) =>
       push("도로", rn, `${r.n}구간`, [r.x/r.w, r.y/r.w]));
     return idx;
-  })();
+}
 
-  /* 검색 실행. 공백을 지운 부분일치이고, 앞에서 일치할수록 위로 올린다. */
-  function runSearch(raw){
+/* 검색 실행. 공백을 지운 부분일치이고, 앞에서 일치할수록 위로 올린다.
+   ★ 이 화면에서 장소를 찾는 유일한 경로다. */
+export function searchPlaces(raw, limit = 12){
+    if(!INDEX) INDEX = buildIndex();
     const q = (raw||"").trim().toLowerCase().replace(/\s+/g,"");
     if(q.length < 1) return [];
     const hit = [];
-    for(const it of SEARCH){
+    for(const it of INDEX){
       const at = it.key.indexOf(q);
       if(at < 0) continue;
       /* 정렬 점수 — 앞에서 걸릴수록, 이름이 짧을수록(=정확할수록) 위로.
@@ -71,68 +77,5 @@ export function initSearch(){
       if(hit.length > 400) break;
     }
     hit.sort((a,b) => a[0] - b[0]);
-    return hit.slice(0, 12).map(h => h[1]);
-  }
-
-  /* 고른 지점 표시. 붉은 링을 지면에 찍고 지도를 옮긴다. */
-  map.addSource("q-pin", {type:"geojson", data:{type:"FeatureCollection", features:[]}});
-  map.addLayer({id:"q-pin-l", type:"circle", source:"q-pin",
-    paint:{"circle-radius":["interpolate",["linear"],["zoom"],14,7,20,26],
-      "circle-color":"#ff4d3d", "circle-opacity":.18,
-      "circle-stroke-color":"#ff4d3d", "circle-stroke-width":2.4,
-      "circle-pitch-alignment":"map"}});
-
-  function gotoHit(it){
-    map.getSource("q-pin").setData({type:"Feature",
-      geometry:{type:"Point", coordinates:it.c}, properties:{}});
-    /* 도로는 전체를 봐야 하므로 덜 당긴다. 지점은 골목이 보이게 바짝 당긴다. */
-    map.flyTo({center:it.c, zoom: it.kind === "도로" ? 16.6 : 18.2, duration:900});
-    $("#q-list").classList.remove("show");
-  }
-  /* ── 검색 UI 배선 ── */
-  {
-    const inp = $("#q"), list = $("#q-list"), clr = $("#q-clear"), box = $("#search");
-    let cur = [], sel = -1;
-    const render = () => {
-      /* 입력이 있으면 돋보기를 지우기 버튼으로 바꾼다. 같은 자리를 나눠 쓴다. */
-      box.classList.toggle("filled", !!inp.value);
-      if(!cur.length){
-        list.innerHTML = inp.value.trim()
-          ? '<div class="none">일치하는 곳이 없습니다</div>' : "";
-        list.classList.toggle("show", !!inp.value.trim());
-        return;
-      }
-      list.innerHTML = cur.map((it,i) =>
-        `<div class="qi${i===sel?" sel":""}" data-i="${i}">
-           <span class="k">${it.kind}</span>
-           <span class="nm">${it.name}</span>
-           <span class="ad">${it.addr}</span>
-         </div>`).join("");
-      list.classList.add("show");
-    };
-    inp.addEventListener("input", () => { cur = runSearch(inp.value); sel = -1; render(); });
-    inp.addEventListener("keydown", e => {
-      if(e.key === "ArrowDown" || e.key === "ArrowUp"){
-        e.preventDefault();
-        if(!cur.length) return;
-        sel = (sel + (e.key === "ArrowDown" ? 1 : cur.length-1)) % cur.length;
-        render();
-      } else if(e.key === "Enter"){
-        if(cur.length) gotoHit(cur[sel < 0 ? 0 : sel]);
-      } else if(e.key === "Escape"){
-        inp.value = ""; cur = []; sel = -1; render(); inp.blur();
-      }
-    });
-    list.addEventListener("click", e => {
-      const row = e.target.closest(".qi");
-      if(row) gotoHit(cur[+row.dataset.i]);
-    });
-    clr.addEventListener("click", () => {
-      inp.value = ""; cur = []; sel = -1; render();
-      map.getSource("q-pin").setData({type:"FeatureCollection", features:[]});
-      inp.focus();
-    });
-    /* 지도를 누르면 목록을 접는다. 입력값은 남긴다 — 다시 고를 수 있게. */
-    map.on("click", () => list.classList.remove("show"));
-  }
+    return hit.slice(0, limit).map(h => h[1]);
 }

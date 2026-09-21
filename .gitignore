@@ -41,6 +41,12 @@ data/processed/_lineage.json
 data/desk/
 # ★ tools/jijeok_review.py 가 만드는 대조 페이지. 생성물이라 커밋하지 않는다.
 web/review.html
+# ★ tools/unmatched_wide_review.py 가 만드는 51건 누락 후보 검수 페이지.
+web/unmatched-wide-review.html
+web/unmatched-wide-review-report.json
+# ★ tools/width_alignment_review.py 가 만드는 폭 불일치 후보 검수 페이지.
+web/width-alignment-review.html
+web/width-alignment-review-report.json
 _backup_*/
 *.bak_*
 docs/lineage.mmd
@@ -73,7 +79,8 @@ node_modules/
 # ★ 배포 직전에 tools/stage_pages.py 가 docs/proposal.docx 에서 만든다.
 #   정본은 docs/ 이고 사본을 커밋하지 않는다(R2).
 web/proposal.docx
-# Pages 작업 중에만 만드는 개발 지도와 별도 소스 체크아웃.
+# ★ Pages 배포 때 검증된 dev의 지도 실행 파일만 합성한다.
+#   정본은 dev 브랜치이고, 같은 저장소의 /dev/ URL로만 배포한다.
 web/dev/
 /.dev-source/
 /.production/
@@ -91,3 +98,10 @@ data/_migrate_journal.json
 # ★ web/workflow.html 은 생성물이지만 **커밋한다.** `docs.yml` 이
 #   MASTER §12 에서 만들고, `pages.yml` 이 그것을 배포한다.
 #   `web/data` 와 같은 취급이다(MASTER §12-10).
+
+# ★ 리뷰용 작업 디렉터리. venv · zip 해제본 · 임시 파일이 들어가는 곳이라
+#   커밋하지 않는다. (GitHub Desktop 이 이걸 통째로 스테이징한 적이 있다)
+.review/
+
+# ── 제출 산출물 ────────────────────────────────────────────
+# 현재 기획·설계 문서는 outputs/README.md 목록에 맞춰 함께 커밋한다.

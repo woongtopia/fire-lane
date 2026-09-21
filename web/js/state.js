@@ -20,6 +20,9 @@ export const S = {
 
   lightTheme  : false,
   dispatchMode: false,
+  /* 항공영상 정합 검증 중에는 판정선을 얇게 그린다.
+     카메라·레이어 복원값은 ui/ortho-validation.js 내부에만 둔다. */
+  orthoValidation: false,
 
   /* 마커 데이터. 레이어 갱신 시 재사용한다. */
   DATA: {},

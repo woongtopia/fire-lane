@@ -1,0 +1,232 @@
+# src/api — 인프라 파트
+
+FastAPI 조회 API와 기존 관측 프레임 S3 파이프라인의 실행 안내다. 새 역할은 ROI·차량별 판정·GIS 이가연, 경로·내비 우지혜, 3D 김재웅·백진욱이다. 기존 API·배포 운영의 세부 분담은 재확인한다. 이 문서의 실제 API와 새 기획의 제안 API는 구별하며 원격 서비스가 3D M0의 필수라는 뜻은 아니다.
+
+현재 코드는 새 비율법 ROI·관측 유효성·차량 정책을 모두 구현한 계약이 아니다. 차이는 MASTER §19와 PLAN #87·#90에 남긴다. 적재 전 마스킹·동일 실행 원본 파기·게시 검증 방침과 기존 후처리 구현의 차이는 아래 개인정보 절을 유지한다.
+
+
+## 1. 무엇이 어디에 있나
+
+```
+src/api/
+  obsapi.py     조회 API. VERIFIED 마스킹본에만 presigned URL
+  obs/
+    keys.py     ★ S3 키 배치의 정본. 다른 어디에서도 키를 조립하지 않는다
+    clock.py    시각. 시간대 없는 값이 저장물에 들어가지 못하게 한다
+    frames.py   프레임 파일의 번호·크기·해시. S3 를 모른다
+    ledger.py   관측점 대장(CSV) 읽기
+    s3io.py     S3 객체 하나의 읽기·쓰기. 암호화·태그를 빠뜨릴 수 없게 한다
+    locks.py    세션 잠금
+    privacy.py  privacy report 서명·검증. **게시해도 되는가**의 판단
+    intake.py   RAW 반입과 무결성 대조
+    purge.py    미마스킹 원본 파기와 잔존 0건 확인
+    publish.py  게시 기록의 조립과 재검증
+    log.py      ★ 로깅·감사 정본
+    raw_upload.py · process.py · upload.py · lock_admin.py · report_sign.py
+                진입점(CLI). 인자 파싱만 하고 판단은 위 모듈이 한다
+infra/
+  raw_bucket_lifecycle.json   RAW 1일 만료 · multipart 정리 최후 안전망
+  iam-policies.json           ★ 역할별 최소 권한의 정본. 코드와 대조된다
+tests/
+  test_obs_s3.py              moto 가짜 S3 위 전체 흐름 + 유지보수 강제자
+```
+
+★ **모듈 하나에 책임 하나다.** 종전에는 `common.py` 564줄이 위의 일곱을
+한꺼번에 했고, S3 키 배치가 네 모듈에 흩어져 `raw_manifest_key` 가 두 번
+정의돼 있었다. 강제자 셋이 되돌아가는 것을 막는다 —
+`test_s3_key_layout_has_exactly_one_source` ·
+`test_modules_stay_small_enough_to_read` · `test_finalize_steps_are_named_functions`.
+
+★ `src/api/` 는 `src/firelane/` 을 import 하지 않는다. 파트 간 접점은
+`src/contracts/` 하나뿐이다(MASTER §19). 강제자는
+`tests/test_obs_s3.py::test_api_package_does_not_import_firelane` 이다.
+
+## 2. 공개 조건 — 문이 하나다
+
+```
+촬영 원본 → RAW 임시 버킷 → fetch → 마스킹·검증 → 마스킹본 게시
+         → RAW 전량 삭제 → 잔존 0건 확인 → published/meta.json → API 공개
+```
+
+`masked/frames/` 에 파일이 올라간 것만으로는 공개되지 않는다.
+`published/meta.json` 이 **유일한 READY 마커**이고, 다음을 전부 만족해야 쓰인다.
+
+    privacy_status = VERIFIED
+    raw_delete_status = DELETED
+    raw_remaining_count = 0
+    observed_at 에 시간대 오프셋이 있을 것
+    마스킹·검증 버전과 세 가지 SHA-256
+
+삭제나 검증이 실패하면 READY 를 쓰지 않으므로 API 에 나타나지 않는다.
+`process/verification.json` · `process/raw-delete.json` · `published/meta.json`
+은 최초 기록 뒤 덮어쓰지 않는 세션 종결 기록이다.
+
+### 시간대는 하드 강제다
+
+`observed_at` 은 `2026-09-01T14:00:00+09:00` 처럼 오프셋을 달고 저장된다.
+CLI 입력은 KST 분 단위(`2026-09-01T14:00`)이고 변환은 `parse_observed_at()`
+이 한다. **문이 셋이다** — 적재(`build_raw_manifest`) · 반입
+(`load_raw_manifest`) · 공개(`_validate_published_meta`). 한 곳만 막으면 옛
+객체가 다른 문으로 들어온다.
+
+이유는 `contracts/vision.py::VisionResult._tz_aware` 다. 시간대가 없으면
+관측 신선도가 9시간 어긋난 채 조용히 들어간다(MASTER §19).
+
+## 3. S3 구조
+
+```
+s3://<raw-bucket>/obs/{obs_key}/{stamp}/raw/
+  frames/0000.jpg …
+  manifest.json                RAW 업로드 완료 마커. 마지막에 쓴다
+
+s3://<masked-bucket>/obs/{obs_key}/{stamp}/
+  masked/frames/0000.jpg …
+  process/lock.json            실행 중에만 존재하는 조건부 세션 잠금
+  process/verification.json
+  process/raw-delete.json
+  published/meta.json          ★ API 공개의 유일한 READY 마커
+```
+
+`obs_id` 의 `#` 은 S3·URL 에서 `_` 로 바꾼다. 세션 stamp 는 `YYYYMMDDTHHMM` 다.
+
+## 4. 실행
+
+```bash
+uv sync --extra api          # boto3 · fastapi. 없으면 ImportError 다
+uv run pytest tests/test_obs_s3.py -q
+```
+
+완료 판정선은 **31 passed** 다. 실제 AWS 계정·인증키·비용을 쓰지 않는다.
+
+환경변수는 `.env.example` 의 마지막 블록을 `.env` 로 복사해 채운다.
+
+```bash
+# ① RAW 임시 업로드 (동영상이면 fps 생략 시 ffprobe 가 읽는다)
+uv run --env-file .env fire-lane-obs-upload 답사/AZHT_2_1400.mp4 \
+  --obs-id "DM-194227-283721-AZHT#2" --observed-at 2026-09-01T14:00
+
+# ② 서버 분석용 반입
+uv run --env-file .env fire-lane-obs fetch \
+  --obs-id "DM-194227-283721-AZHT#2" --observed-at 2026-09-01T14:00 \
+  --output work/AZHT_2_1400/raw
+
+#    → 팀 분석·마스킹 프로그램이 work/AZHT_2_1400/masked/ 와
+#      privacy_report.json 을 만든다. 로컬 서명은 fire-lane-obs-sign.
+
+# ③ 검증본 게시 + RAW 삭제
+uv run --env-file .env fire-lane-obs finalize work/AZHT_2_1400/masked/ \
+  --obs-id "DM-194227-283721-AZHT#2" --observed-at 2026-09-01T14:00 \
+  --privacy-report work/AZHT_2_1400/privacy_report.json
+
+# ④ 조회 API
+uv run --env-file .env uvicorn --app-dir src api.obsapi:app --reload
+```
+
+★ `uv run` 을 빼면 `command not found` 다. 진입점은 `.venv/bin/` 에 깔리고
+그 폴더는 PATH 에 없다 — `fire-lane` 과 같은 이유다(README).
+
+★ **단계를 건너뛰지 마라.** `finalize` 는 RAW manifest 가 있어야 돌고,
+RAW 삭제가 끝나야 READY 를 쓴다. 순서가 자료구조로 잡혀 있다.
+
+## 5. 로그
+
+```bash
+FIRE_LANE_LOG_LEVEL=DEBUG     # 기본 INFO
+FIRE_LANE_LOG_FORMAT="..."    # 기본 "시각 레벨 로거 | 메시지"
+```
+
+두 층이다.
+
+    firelane.obs.*        사람이 읽는 진행 상황. 실패 원인을 좁히는 데 쓴다
+    firelane.obs.audit    ★ 기계가 읽는 사건. key=value 한 줄 = 한 사건
+
+배포에서 `firelane.obs.audit` 만 따로 떼어 별도 로그 그룹으로 보내면
+개인정보 파기 기록이 분리 보관된다. 제일 중요한 줄은 이것이다.
+
+    obs.raw.deleted obs_id=... session=... deleted=6 remaining=0
+
+**S3 의 `raw-delete.json` 은 성공했을 때만 쓰인다.** 실패·부분 진행의 유일한
+흔적이 이 로그다. 파기 시각과 건수는 나중에 증명해야 하는 값이다.
+
+★ 서명 · HMAC 키 · presigned URL 은 로그에 넣지 않는다. `log.redact()` 가
+이름으로 가리고 `test_audit_never_leaks_secrets` 가 그것을 강제한다.
+해시는 앞 12자만 남긴다.
+
+★ **로그가 프로그램을 죽이지 않는다.** 팀 기계가 Windows(cp949)이고 로그가
+한글인데 `—` 같은 기호는 cp949 에 없다. 실제로 RAW 파기 실패를 보고하려다
+`UnicodeEncodeError` 로 죽었다. `test_log_messages_survive_cp949_console` 이
+막는다.
+
+## 6. AWS 준비
+
+두 버킷 모두 — Block Public Access 전체 · Bucket owner enforced ·
+기본 서버측 암호화 · 비 TLS 요청 거부 · 미완료 multipart 자동 중단.
+
+```bash
+aws s3api put-bucket-lifecycle-configuration \
+  --bucket "$FIRE_LANE_S3_RAW_BUCKET" \
+  --lifecycle-configuration file://infra/raw_bucket_lifecycle.json
+```
+
+배포 확인에서 `expire-firelane-raw-temp` 와
+`abort-incomplete-firelane-raw-uploads` 가 **둘 다** 있는지 보고, 하나라도
+없으면 배포를 중단한다.
+
+★ lifecycle 은 최후의 안전망이지 SLA 가 아니다. S3 의 일수 기반 만료는
+다음 UTC 자정으로 올림되고 비동기로 돈다 — `Days=1` 로 24시간 이내 물리
+삭제가 보장되지 않는다. 정상 흐름에서는 `finalize` 가 먼저 지우고 잔존
+0건을 확인한다.
+
+### 역할을 넷으로 가른다
+
+정본은 **`infra/iam-policies.json`** 이다. 여기 산문으로 옮겨 적지 않는다 —
+설명은 검증되지 않고, 실제로 어긋나 있었다(조회 API 가 `ListObjectsV2` 를
+부르는데 문서에는 `GetObject` 만 적혀 있어서 그대로 주면 죽는다).
+
+    raw_uploader        RAW prefix Put/List · 세션 잠금 · 게시 마커 확인용 Get
+    processing_worker   RAW Get/Delete(버전 포함) · List · masked Put · 잠금 해제
+    read_api            masked 의 프레임·published meta Get + prefix 제한 ListBucket
+    lock_admin          lock.json Get/Delete + lock-cleanup Put
+
+★ **조회 API 역할에 RAW 버킷 권한 · Put · Delete 를 주지 않는다.**
+프로젝트 데모라도 RAW 와 조회 API 에 같은 Access Key 를 쓰지 않는다.
+
+강제자 `test_iam_policy_covers_every_s3_call` 이 코드가 부르는 S3 API 를
+전부 찾아 이 파일의 Action 목록과 대조한다. 새 호출을 추가하면 정책도 같이
+고쳐야 테스트가 통과한다.
+
+## 7. 만료 잠금 정리
+
+잠금은 15분이면 만료된다. 자동으로 탈취하지 않는다 — 운영자가 실행 로그와
+`process/lock.json` 의 owner 를 확인한 뒤 부른다. 활성 잠금 · owner 불일치 ·
+`--confirm` 없는 요청은 전부 거부한다.
+
+```bash
+uv run --env-file .env fire-lane-obs-lock \
+  --obs-id "DM-194227-283721-AZHT#2" --observed-at 2026-09-01T14:00 \
+  --owner "<lock.json 의 owner UUID>" --confirm
+```
+
+## 8. 아직 아닌 것
+
+| 항목 | 상태 |
+|---|---|
+| `MASTER §12-8a` 재작성 · `DECISIONS` 기록 | ★ 코드보다 먼저다. 미착수 |
+| API 인증 (JWT / IAM Authorizer) | 없음. 현장 데이터 전에 필수 |
+| `contracts/vision.py` 의 `OBS_ID_RE` | `OBS-001` 형식이라 실물과 어긋난다 |
+| `GET /obs/{obs_id}` 라우트 | MASTER §19-2 가 같은 URL 을 쓴다. 하나를 옮겨야 한다 |
+| ★ **마스킹 프레임의 불변성** | **미해결.** 아래 참조 |
+| 마스킹 모델 · 2차 검증기 | 이 묶음에 없다. CV 파트 |
+| DB 연동 | 지금은 S3 JSON 이 감사 기록이다. MASTER §18-9 |
+
+★ **불변성이 제일 무겁다.** `published/meta.json` 의 `masked_manifest_sha256`
+은 게시 후 **한 번도 다시 대조되지 않는다.** 처리 역할의 `PutObject` 로
+`masked/frames/*` 를 덮어쓰면 API 가 그 바이트를 그대로 내보낸다. 재현됨.
+고치는 방향은 셋이다 — 프레임을 `IfNoneMatch="*"` 조건부 쓰기로 올리거나,
+S3 체크섬·VersionId 를 verification receipt 에 묶고 READY 직전에 재대조하거나,
+버킷 정책으로 덮어쓰기를 거부한다.
+
+★ 아래 줄도 중요하다 — `privacy_report` 를 사람이 손으로 쓰는 것은
+검증이 아니다. 운영 전에는 마스킹 모델과 **별도의** 서버 2차 검증기가 그
+보고서를 만들고, verifier 만 KMS Sign, finalize 역할은 KMS Verify 만 갖도록
+권한을 가른다.

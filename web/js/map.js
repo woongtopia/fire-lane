@@ -35,7 +35,7 @@ export function createMap(VIEW){
         /* bounds 는 실제로 구운 타일 범위다(view.json). 없으면 브라우저가
            범위 밖 타일을 요청해 404 가 뜬다. */
         ortho:{type:"raster",tiles:["./data/ortho/{z}/{x}/{y}.jpg"],
-          tileSize:256, minzoom:15, maxzoom:18, bounds:VIEW.orthoBounds || TB,
+          tileSize:256, minzoom:15, maxzoom:19, bounds:VIEW.orthoBounds || TB,
           attribution:"항공정사영상 국토지리정보원"},
         /* 지형. terrain.py 가 구운 Terrain-RGB 타일이다.
            이 소스를 setTerrain 에 물려야 지면이 실제로 휜다.

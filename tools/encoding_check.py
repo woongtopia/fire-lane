@@ -41,29 +41,48 @@ SKIP_DIR = {".git", ".venv", "node_modules", "__pycache__",
 #   _manifest.json 과 segments.fingerprint.json 은 **바이트 sha256** 으로
 #   계보를 대조한다. 개행 하나만 붙여도 sha 가 바뀌어 lineage 가 교착에
 #   빠진다(2026-08-21 실제로 겪음). 고치려면 생성하는 코드를 고쳐야 한다.
+#   ★ 접두사는 **posix 표기**로 적는다. 대조는 `Path.as_posix()` 로 한다 —
+#     Windows 에서 `str(Path)` 는 `data\baseline\...` 라 `data/baseline/` 로는
+#     한 건도 안 걸린다. 그러면 봉인 사본이 "손으로 쓰는 파일" 로 분류돼
+#     **팀 기계에서만** 커밋이 막힌다(2026-09-07 실제로 겪음). 같은 이유로
+#     `SKIP_DIR` 의 `data/raw` 도 posix 로 대조한다.
 GENERATED = ("data/processed/", "data/golden/", "data/baseline/", "web/data/")
 
 
 def is_generated(p: Path) -> bool:
-    """생성물인가. Windows 경로도 같은 POSIX 접두사로 비교한다."""
+    """생성물인가. Windows 경로도 POSIX로 비교하며 생성물 위반은 커밋을 막지 않는다."""
     return p.as_posix().startswith(GENERATED)
 
 
 def _safe_stdout() -> None:
-    """cp949 콘솔에서도 검사 결과를 출력하다 중단되지 않게 한다."""
+    """인코딩 때문에 검사 결과 출력이 검사를 죽이지 못하게 한다.
+
+    ★ 팀 기계가 Windows(cp949) 다. 이 파일의 메시지는 한글이고 `—` 는
+      cp949 에 **없다.** 그대로 두면 위반을 보고하려는 `print` 가
+      `UnicodeEncodeError` 로 터진다 — 무엇이 걸렸는지 아무도 못 본 채
+      pre-commit 이 traceback 만 남기고 멈춘다. 2026-09-07 실제로 겪었다.
+
+      검사가 제 결과를 못 찍고 죽는 것은 검사가 없는 것보다 나쁘다.
+      같은 이유의 같은 처리가 `src/api/obs/log.py::_safe_stream` 에 있다.
+    """
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if reconfigure is not None:
         try:
             reconfigure(errors="backslashreplace")
-        except (ValueError, OSError):
+        except (ValueError, OSError):    # 이미 감싸졌거나 재설정 불가
             pass
 
 
 def tracked() -> list[Path]:
     """git 이 추적하는 파일만 본다. 산출물 노이즈를 피한다."""
     try:
-        out = subprocess.run(["git", "ls-files"], capture_output=True,
-                             text=True, encoding="utf-8", check=True).stdout
+        out = subprocess.run(
+            ["git", "ls-files"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=True,
+        ).stdout
     except Exception:
         return []
     return [Path(x) for x in out.splitlines() if x]

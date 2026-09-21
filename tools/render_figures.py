@@ -216,11 +216,14 @@ def fig_branch() -> str:
       값 그림은 docnum_check 가 반쯤 잡는데 구조 그림은 아무도 안 봤다.
     """
     rs = {r[0]: r for r in _rulesets()}
-    # ★ 파트 목록은 CODEOWNERS 가 정본이다. 파트가 늘면 그림도 따라온다 —
-    #   그리고 넷이 되면 `_fits()` 가 넘침을 잡는다(DECISIONS §111).
-    parts = sorted(set(re.findall(
-        r"@woongtopia/(\w+)",
-        (ROOT / ".github/CODEOWNERS").read_text(encoding="utf-8"))))
+    # 조직 팀과 작업 브랜치는 별개다. MASTER의 현재 브랜치 트리를 읽는다.
+    parts = re.findall(
+        r"^\s*[├└]\s+part/([\w-]+)\s+─",
+        (ROOT / "docs/MASTER.md").read_text(encoding="utf-8"), re.M)
+    box_width = 160
+    width = max(W, len(parts) * (box_width + 20))
+    center = width / 2
+    column_width = width / max(len(parts), 1)
 
     def box(x, y, w, label, sub_, fill, stroke):
         return (f'<rect x="{x}" y="{y}" width="{w}" height="46" rx="6" '
@@ -244,24 +247,28 @@ def fig_branch() -> str:
     tr = rs.get("trunk", ("trunk", "refs/heads/dev", "?"))
     pt = rs.get("part", ("part", "refs/heads/part/**", "?"))
 
-    body.append(box(280, 50, 160, "main", f"승인 {rel[2]} · 배포", "#fee2e2", "#ef4444"))
-    body.append(box(280, 130, 160, "dev", f"승인 {tr[2]} · 통합", "#dbeafe", "#3b82f6"))
-    body.append(arrow(360, 130, 360, 100))
+    body.append(box(center - box_width / 2, 50, box_width, "main", f"승인 {rel[2]} · 배포", "#fee2e2", "#ef4444"))
+    body.append(box(center - box_width / 2, 130, box_width, "dev", f"승인 {tr[2]} · 통합", "#dbeafe", "#3b82f6"))
+    body.append(arrow(center, 130, center, 100))
     for i, p in enumerate(parts):
-        x = 60 + i * 200
-        body.append(box(x, 210, 160, f"part/{p}", f"승인 {pt[2]} · 파트", "#dcfce7", "#22c55e"))
-        body.append(arrow(x + 80, 210, 360, 180))
-        body.append(box(x, 285, 160, f"feat/{p}-*", "당일 · 룰셋 밖", "#f1f5f9", "#cbd5e1"))
-        body.append(arrow(x + 80, 285, x + 80, 260))
+        part_center = (i + 0.5) * column_width
+        x = part_center - box_width / 2
+        direct = p in rs and rs[p][1] == f"refs/heads/part/{p}"
+        policy = "직접 push · 삭제/강제 금지" if direct else f"PR · 승인 {pt[2]}"
+        body.append(box(x, 210, box_width, f"part/{p}", policy, "#dcfce7", "#22c55e"))
+        body.append(arrow(part_center, 210, center, 180))
+        body.append(box(x, 285, box_width, f"feat/{p}-*", "당일 · 룰셋 밖", "#f1f5f9", "#cbd5e1"))
+        body.append(arrow(part_center, 285, part_center, 260))
     body.append('<text x="12" y="352" font-size="11" fill="#64748b">'
-                '화살표는 PR 방향이다. 위 셋은 보호 브랜치이며 직푸시가 막힌다 — '
-                '자유롭게 만들고 지울 수 있는 것은 feat 뿐이다(§12-4).</text>')
-    return _svg("".join(body), h=372)
+                  'nav·roi는 직접 push 가능. dev·main 통합은 PR. '
+                  '모든 상시 브랜치는 삭제·강제 push 금지(§12-4).</text>')
+    return _svg("".join(body), w=width, h=372)
 
 
 def fig_deploy() -> str:
     """배포. `MASTER §12-8` · `workflows/*.yml` · `docker-compose.yml` 이 정본."""
     wf = sorted(p.stem for p in (ROOT / ".github/workflows").glob("*.yml"))
+    workflow_height = max(90, 50 + 15 * (len(wf) - 1))
     svcs = re.findall(r"^  (\w+):", (ROOT / "docker-compose.yml")
                       .read_text(encoding="utf-8"), re.M)
 
@@ -280,9 +287,9 @@ def fig_deploy() -> str:
             '<path d="M0 0 L10 5 L0 10 z" fill="#94a3b8"/></marker></defs>',
             '<text x="12" y="28" font-size="15" font-weight="700" '
             'fill="#0f172a">배포 — 정본 MASTER §12-8 · workflows · compose</text>',
-            box(20, 55, 170, 90, "main 푸시", wf[:4], "#f1f5f9", "#cbd5e1"),
+            box(20, 55, 170, workflow_height, "Actions", wf, "#f1f5f9", "#cbd5e1"),
             box(230, 55, 150, 90, "GitHub Pages",
-                ["지도 · 협업 방침", "플레이북 · 기획서", "정적 파일"],
+                ["정식 지도 · 개발 지도", "협업 방침 · 플레이북", "기획서 · 정적 파일"],
                 "#dbeafe", "#3b82f6"),
             box(420, 55, 150, 90, "ECR", ["이미지 태그 =", "커밋 해시"],
                 "#fef3c7", "#f59e0b"),
@@ -323,7 +330,7 @@ def main() -> int:
         svg = fn()
         made[name] = hashlib.sha256(svg.encode("utf-8")).hexdigest()[:16]
         if not check:
-            (OUT / f"{name}.svg").write_text(svg, encoding="utf-8")
+            (OUT / f"{name}.svg").write_text(svg, encoding="utf-8", newline="")
 
     old = {}
     if LOCK.exists():
@@ -332,21 +339,21 @@ def main() -> int:
     drift = [k for k, v in made.items() if old.get(k) not in (None, v)]
     if check:
         if drift:
-            print("★ 그림이 정본과 어긋난다 — " + " · ".join(drift))
+            print("★ 그림이 정본과 어긋난다 - " + " · ".join(drift))
             print("  값이 바뀌었는데 기획서 그림이 옛 값을 그리고 있다.")
             print("  uv run python tools/render_figures.py  로 다시 만들고")
-            print("  docs/figures/*.svg 를 기획서에 넣어라. **사람이 넣는다** —")
+            print("  docs/figures/*.svg 를 기획서에 넣어라. **사람이 넣는다** -")
             print("  기획서는 대외 제출본이고 생성물이 아니다(4축 표).")
             return 1
         if not old:
-            print("! 잠금이 없다 — 한 번 생성해서 기준을 만들어라")
+            print("! 잠금이 없다 - 한 번 생성해서 기준을 만들어라")
             return 1
-        print(f"그림 OK — {len(made)}장 정본과 일치")
+        print(f"그림 OK - {len(made)}장 정본과 일치")
         return 0
 
     LOCK.write_text(json.dumps({"figures": made}, ensure_ascii=False,
                                indent=2, sort_keys=True) + "\n",
-                    encoding="utf-8")
+                    encoding="utf-8", newline="")
     for k in sorted(made):
         mark = " ★ 바뀜" if k in drift else ""
         print(f"  docs/figures/{k}.svg  {made[k]}{mark}")
