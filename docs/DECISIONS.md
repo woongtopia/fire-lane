@@ -6429,3 +6429,16 @@ nav·roi 각각의 exact ref에 active 단독 룰셋을 만들고 deletion·non_
 기존 GIS 공동 구축 기여와 현재 인수 책임을 함께 남긴다. 상세 기획·정책·수치·일정·API는 계속 미정이며 GIS 인수·새 기능 구현·현장 검증을 완료 처리하지 않는다. 공개 데이터 조건은 사용자 지시에 따라 PLAN #105의 후속 미확인 항목으로 유지한다. Word 내용 반영과 배포 파일 일치 확인은 페이지 렌더링 검수 완료를 대신하지 않는다.
 
 강제자  tools/ruleset_check.py는 실물 보호 설정과 영구 브랜치 존재를 대조하고 tests/test_ruleset_check.py는 중복 PR 규칙·보호 누락을 검사한다. 원격 SHA 대조로 새 파트의 동일 출발점을 확인한다. 기존 문서 구조·참조·협업 화면 동기화 검사는 유지한다.
+
+
+## 142. 사용자 지시로 이전 네 파트 브랜치를 정리
+
+> 2026-09-21
+
+새 세 파트로 전환한 뒤 사용자가 기존 part/gis·part/route·part/cv·part/infra를 과거 작업으로 보고 모두 삭제하도록 명시적으로 지시했다. §141에서 기존 네 part를 보존한 당시 기록은 그대로 남기고, 현재 영구 브랜치 목록은 main·dev·part/nav·part/roi·part/3d 다섯 개로 바꾼다. 예전 infra 커밋을 dev에 추가 통합하지 않는 결정이며 제품 요구나 상세 기획의 미정 상태는 변경하지 않는다.
+
+삭제할 네 exact ref만 기존 part 룰셋에서 한시 제외해 원격 브랜치를 삭제하고 즉시 원본 설정으로 복구했다. 원격에 main·dev·part/nav·part/roi·part/3d만 남았으며 이 다섯 SHA는 삭제 전과 같음을 확인했다. 다섯 룰셋 전체도 변경 전 원본과 일치한다. 관리자 우회를 추가하거나 새 세 part·main·dev의 보호를 낮추지 않았다. 로컬은 원래 작업 폴더를 part/3d로 전환한 뒤 남아 있던 part/infra·part/route를 삭제하고 이전 네 원격 추적 ref도 정리했다.
+
+원래 작업 폴더의 미커밋 파일 다섯 개는 `local documents before retired branch cleanup 2026-09-21` stash에 보관하고 SHA256으로 내용 일치를 확인했다. 기존 stash 세 개도 유지했다. 오창준·우지혜의 기존 GIS 구축 기여와 이전 결정 기록은 남기며, 과거 커밋의 변경을 이번 정리를 이유로 dev에 합치지 않았다.
+
+강제자  tools/ruleset_check.py는 현재 영구 브랜치 다섯 개와 보호 설정을 대조한다. tests/test_ruleset_check.py는 각각의 필수 브랜치 누락을 실패 처리하고, 이전 네 part 없이 현재 다섯 브랜치만 있는 원격 응답은 통과하는 회귀 검사를 둔다. 기존 PR·필수 검사·삭제·강제 push·우회 검사도 유지한다.
