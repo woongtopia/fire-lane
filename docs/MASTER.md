@@ -1907,14 +1907,9 @@ uv run python tools/baseline.py diff 20260824-pre-nreg
 
 ### 14-1. 받자마자 한 번
 
-```bash
-uv sync
-git config core.hooksPath .githooks   # 커밋 시점 방어. 클론 후 1회
-export FIRE_LANE_DATA="<raw 상위 폴더 경로>"
-```
-
-`uv pip install -e .` 은 치지 않는다. `[build-system]` 이 있으므로 `uv sync` 가
-editable 로 알아서 깐다.
+설치와 첫 구현 요청은 [README의 실행 안내](../README.md#실행)를 따른다.
+잠금 확인·전체 extras 설치·커밋 훅 설정과 PowerShell/Git Bash별 실제 입력 경로 확인을 그곳에서 관리한다.
+개발 환경 준비와 원천 데이터 파이프라인 실행은 구분한다.
 
 ### 14-2. 파이프라인은 한 명령이다
 
