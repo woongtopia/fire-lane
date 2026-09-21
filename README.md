@@ -15,7 +15,7 @@
 
 현재 개발은 **네비 우지혜 / ROI 이가연 / 3D 백진욱·김재웅**으로 나눈다. 9월 18일 첨부 기획을 검토 기준으로 삼되 상세 정책과 일정은 미정으로 시작한다.
 
-**현재 구현** GIS·차량비용 Dijkstra 배치, 기존 CV 교정·호모그래피 코드, 관측 API가 있다. 새 ROI 비율법·경로 재판정·동일 경로 내비·3D 편집 M0의 통합 완료는 확인되지 않았다. 요구사항은 [PRD](docs/PRD.md), 실제 상태는 [MASTER](docs/MASTER.md), 미정과 실행 순서는 [PLAN](docs/PLAN.md)을 본다.
+**현재 구현** GIS·차량비용 Dijkstra 배치, 웹 출발·도착 지정과 단일 경로 표시, 기존 CV 교정·호모그래피 코드, 관측 API가 있다. 웹 경로·도로명 호버·Windows JS 검사 수정은 PR #187로 dev `97140a7`에 통합됐다. 새 ROI 비율법·경로 재판정·동일 경로 내비·3D 편집 M0의 통합 완료는 확인되지 않았다. 요구사항은 [PRD](docs/PRD.md), 실제 상태는 [MASTER](docs/MASTER.md), 미정과 실행 순서는 [PLAN](docs/PLAN.md)을 본다.
 
 **지도** https://woongtopia.github.io/fire-lane/
 
@@ -396,7 +396,7 @@ web/
   index.html              뼈대                      공동
   style.css               색·간격·타이포             @marscoolcat
   config.js               색상표·임계값·마커·카메라   공동
-  js/                     로직·레이어 30개 모듈      이가연 (경로·내비 연계 우지혜)
+  js/                     로직·레이어 33개 모듈      이가연 (경로·내비 연계 우지혜)
   data/                   생성물. 손으로 고치지 않는다
 ```
 

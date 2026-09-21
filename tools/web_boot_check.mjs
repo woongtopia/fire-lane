@@ -21,7 +21,8 @@
    실행:  node tools/web_boot_check.mjs      (jsdom 필요)
    ════════════════════════════════════════════════════════════ */
 import { resolve, dirname } from "node:path";
-const ROOT = resolve(dirname(new URL(import.meta.url).pathname), "..");
+import { fileURLToPath, pathToFileURL } from "node:url";
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 import { JSDOM } from "jsdom";
 import { readFileSync } from "node:fs";
@@ -91,7 +92,7 @@ w.HTMLCanvasElement.prototype.getContext = function () {
       ? () => ({ data: new Uint8ClampedArray(4), width: 192, height: 192 }) : noop });
 };
 
-await import(ROOT + "/web/js/main.js");
+await import(pathToFileURL(ROOT + "/web/js/main.js").href);
 /* map.on("load") 콜백을 실제로 실행시킨다 — 여기가 원본 880줄의 자리다. */
 if (!calls.loadCbs.length) { console.error("★ load 핸들러가 등록되지 않았다"); process.exit(1); }
 for (const cb of calls.loadCbs) await cb();
@@ -103,9 +104,14 @@ console.log("on        :", calls.on.join(" "));
 console.log("addControl:", calls.addControl);
 
 /* ── 기대치 대조 ──────────────────────────────────────────── */
+/* ★ 2026-09-15. `q-pin-l` 을 뺐다 — 패널 위쪽 단순 검색창을 없애면서
+   그 핀 레이어도 같이 사라졌다(사용자 결정). 대신 그 자리를 이어받은
+   출발·도착 핀과 경로선을 넣는다. 목록을 줄이기만 하면 검사가 약해지므로
+   **없앤 만큼 새로 생긴 것을 적는다.** */
 const MUST_LAYERS = ["seg-l","bld-3d","bnd-l","mask-l","mask-soft-l",
                      "hyd-pulse","hyd-pulse2","mk-3d","poi-dot","poi-label",
-                     "q-pin-l","mbnd-l","mroute-l","mview-f","mview-halo","mview-l"];
+                     "od-pin","od-dot","od-route-l",
+                     "mbnd-l","mroute-l","mview-f","mview-halo","mview-l"];
 const missing = MUST_LAYERS.filter(l => !calls.addLayer.includes(l));
 if (missing.length) {
   console.error("\n★ 레이어 누락:", missing.join(" "));

@@ -29,7 +29,7 @@ GIS·지도 주책임은 이가연이며 우지혜가 공통 경로·내비 인�
 
 현재 역할에 맞춰 CODEOWNERS를 개정한다. 원격 팀 권한 변경이나 새 part 생성이 끝났다는 뜻은 아니다. 사용자 문서 검토와 main 병합 후 브랜치를 생성한다.
 
-단순 UI 값은 `style.css`와 `config.js`에서 바꾼다. 이가연의 인수 범위에는 `js/data.js`·`js/layers/` 등 GIS 로직도 포함된다. 경로 데이터·후보 비교 변경은 우지혜와 계약을 확인한다. 현재 `route_vehicle.json` 화면 소비와 차량 간이 화면 통합은 아직 잔여 작업이다.
+단순 UI 값은 `style.css`와 `config.js`에서 바꾼다. 이가연의 인수 범위에는 `js/data.js`·`js/layers/` 등 GIS 로직도 포함된다. 경로 데이터·후보 비교 변경은 우지혜와 계약을 확인한다. PR #187로 dev `97140a7`에 통합된 웹은 `route_vehicle.json`을 읽어 출발·도착의 단일 경로를 계산·표시한다. 새 ROI 반복 판정·후보 비교·같은 경로의 내비 전달은 잔여 작업이다. 현재 중형펌프차 고정 비용·접근 연결 미확인·방향 및 회전제한 미반영 범위는 `docs/MASTER.md` §20-5를 따른다.
 
 ## 출동 모드 · 미니맵
 
@@ -72,9 +72,9 @@ minimap : { showFromZoom: 16 }
 90m 격자는 골목 20개를 한 픽셀로 덮으므로 구간별 경사 산출이 불가능하다.
 
 
-## 모듈 구조 (2026-08-21)
+## 모듈 구조 (2026-09-21)
 
-`app.js` 1,260줄을 `web/js/` 30개 모듈로 쪼갰다. 원문 로직은 그대로다.
+2026-08-21의 `app.js` 분리 이후 출발·도착과 경로 등을 추가해 현재 `web/js/`는 33개 모듈이다. 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
 
 ```
 js/
@@ -83,18 +83,21 @@ js/
   config-access.js   전역 CONFIG 를 만지는 유일한 곳
   state.js           공유 가변 상태. import 없음(그래프 뿌리)
   map.js  basemap.js  verdict.js  dom.js
-  icons/   size · truck · ops119 · hydrant · cctv
-  layers/  segments · mask · hydrants · markers · coverage · signs · poi
-  ui/      tooltip · search · legend · stats · minimap · theme · toggles
+  icons/   size · truck · ops119 · hydrant · cctv · odpin
+  layers/  segments · mask · hydrants · markers · coverage · signs · poi · poles
+  ui/      tooltip · od · route · places · legend · stats · minimap · theme
+           toggles · vehicle · ortho-validation
 ```
 
-검사 3종이 CI 에서 돈다:
+다음 검사가 CI에서 실행된다:
 
 | 도구 | 잡는 것 |
 |---|---|
 | `tools/js_graph_check.mjs` | ESM 문법 · 미해결 import · 순환 의존 |
 | `tools/web_boot_check.mjs` | 실제 부팅. 모듈 최상단 부수효과 등 |
-| `tests/test_contract.py` | DOM id · 토글 · 데이터 파일 대조 |
+| `tests/test_contract.py` | DOM id · 토글 · 데이터 파일 · 도로명 호버 대조 |
+| `tests/web_route.test.mjs` · `tests/web_od_state.test.mjs` | 도로 접합 · 부분 경로 · 실패 사유 · 출발·도착 선택 상태 |
+| `tests/web_tools.test.mjs` | Windows 경로와 실제 JS 모듈 검사 |
 
 ★ `node --check` 는 ES 모듈 문법 오류를 **못 잡는다**. `.js` 를 CommonJS 로
 읽다 `export` 에서 실패하면 조용히 넘어간다(실측: `export const a=1;

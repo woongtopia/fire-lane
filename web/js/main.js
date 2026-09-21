@@ -30,7 +30,8 @@ import { addPoi } from "./layers/poi.js";
 import { addPoles, bindPolePopups } from "./layers/poles.js";
 
 import { bindTooltip } from "./ui/tooltip.js";
-import { initSearch } from "./ui/search.js";
+import { initOD } from "./ui/od.js";
+import { initRoute } from "./ui/route.js";
 import { buildPoiLegend, buildVerdictLegend } from "./ui/legend.js";
 import { renderStats } from "./ui/stats.js";
 import { initMiniMap } from "./ui/minimap.js";
@@ -75,7 +76,10 @@ map.on("load", () => {
   addPoles(D.lightpoles);
   bindPolePopups();
   addPoi(D.poi);
-  initSearch();
+  /* 경로는 판정선 아래에 깔리므로 seg-l 이 생긴 뒤에 부른다.
+     출발·도착 핀은 맨 위라 순서를 안 탄다. */
+  initRoute(D.routeVehicle);
+  initOD();
 
   buildPoiLegend(D.poi);
   buildVerdictLegend(D.segments);

@@ -277,7 +277,7 @@ def test_open_questions_live_in_plan_not_master():
     """
     ★ 같은 미결정이 두 문서에 있으면 한쪽만 고치게 된다.
 
-    그래프 방향성과 회전 반경(내륜차)은 `PLAN §5-7` 이 정본이다.
+    그래프 방향성과 회전 반경(내륜차)은 `PLAN §4-6` 이 정본이다.
     MASTER 는 현재 상태를 적는 문서이므로 미결정 선택지를 나열하지 않는다.
     """
     m = (ROOT / "docs/MASTER.md").read_text(encoding="utf-8")
@@ -292,7 +292,7 @@ def test_open_questions_live_in_plan_not_master():
             continue
         assert "PLAN" in line, (
             f"MASTER 가 미결정을 정본 참조 없이 적었다:\n    {line.strip()}\n"
-            "  선택지는 PLAN §5-7 에만 둔다. MASTER 는 가리키기만 한다.")
+            "  선택지는 PLAN §4-6 에만 둔다. MASTER 는 가리키기만 한다.")
 
 
 def test_every_doc_declares_the_same_lifecycle():

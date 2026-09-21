@@ -48,7 +48,7 @@ if result.should_run_cv:
 통합 함수는 `request_h_recheck`를 결과에 남긴다. 별도 사람 알림이 구현됐다는 뜻은 아니다.
 
 예제의 30분은 설정 사용법을 보이는 값이다. 새 ROI의 TTL·주기·변화 임계값은
-미정이며 PRD FL-02와 PLAN #95에서 합의한다.
+미정이며 PRD FL-03과 PLAN #96에서 합의한다.
 
 `observe_only=True`에서는 실제 `action`이 항상 `run_cv`다. `candidate_action`에
 가상 생략 결과가 기록된다. 실데이터 검증을 마친 뒤에만 `False`로 바꾼다.
