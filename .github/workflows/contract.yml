@@ -1,4 +1,4 @@
-# GIS ↔ UI ↔ CV ↔ API 계약 검증
+# GIS ↔ UI 계약 및 공통 개발 환경 검증
 #
 # 값(폭·판정)은 실측 후 바뀐다. 구조는 안 바뀐다. 그 경계를 여기서 지킨다.
 #
@@ -173,11 +173,11 @@ jobs:
           fi
 
       - name: 계약 테스트 — 파트 경계
-        # ★ 여기가 CV·API 파트가 GIS 코드를 안 보고 붙을 수 있는 근거다.
+        # GIS 산출물과 웹 지도의 경계는 구 CV·API 삭제 후에도 검증한다.
         run: uv run pytest tests/test_contract.py -v
 
       - name: 전체 테스트
-        run: uv run pytest tests/ src/cv -q
+        run: uv run pytest -q
 
   # ── CODEOWNERS의 !strict 경로. 소유자 수와는 별개다 ──────────
   contract-strict:

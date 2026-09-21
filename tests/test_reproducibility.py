@@ -198,31 +198,11 @@ def test_no_fifth_doc():
         "CLAUDE.md",                    # AGENTS.md를 읽는 Claude Code 연결 파일
         "web/README.md",                # UI 담당용 실행 안내
         "src/firelane/README.md",       # 대장 작성법 · kind 표
-        # ★ 2026-09-08. CV 파트의 실행·입출력 안내와 현장 양식이다. 저장소
-        #   전체의 현재·미래·과거를 서술하는 문서가 아니며, 경로를 하나씩
-        #   적어 이후의 임의 문서는 계속 실패하게 한다.
-        "src/cv/README.md",
-        "src/cv/TIMING_CONTRACT.md",
-        "src/cv/apps/integrated_pipeline/README.md",
-        "src/cv/calibration/README.md",
-        "src/cv/input/change_gate/README.md",
-        "src/cv/measurement/README.md",
-        "src/cv/perception/README.md",
-        "src/cv/privacy/README.md",
-        "src/cv/resources/homography/README.md",
-        "src/cv/resources/homography/templates/ARUCO_FIELD_SHEET.md",
-        "src/cv/resources/homography/templates/TEST_HANDOFF.md",
         "data/field/fieldsheet.md",     # 야장. 들고 나가는 종이다
         # ★ 2026-08-27. 규약을 서술하는 문서가 아니라 **양식**이다.
         #   GitHub 이 PR 화면에 자동으로 채워 넣는 폼이고, 내용의 정본은
         #   MASTER §12 다. 강제자는 tools/pr_body_check.py 가 따로 든다.
         ".github/pull_request_template.md",
-        # ★ 2026-09-02. CODEOWNERS §3 이 이미 `/src/api/README.md` 를
-        #   선언해 두고 있었는데 이 목록에는 없었다 — 선언과 강제자가
-        #   어긋나 있던 자리다. `src/firelane/README.md` 와 같은 성격이다:
-        #   규약이 아니라 그 파트의 실행 안내다. 규약(버킷 구조·보존·권한)은
-        #   MASTER §12-8a 가 든다.
-        "src/api/README.md",
     }
     # ★ 백업·캐시는 저장소 내용이 아니다. `.gitignore` 가 이미 빼는 것들이고
     #   여기서도 같은 선을 긋는다 — 안 그러면 배포 스크립트가 만든

@@ -66,7 +66,7 @@ def rules() -> list[tuple[str, set[str], bool]]:
 def _match(pattern: str, rel: str) -> bool:
     """CODEOWNERS 패턴 하나가 경로 하나에 걸리는가.
 
-    ★ 접두 일치로 퉁치면 안 된다. `/src/cv` 가 `/src/cvtools/x.py` 를
+    ★ 접두 일치로 퉁치면 안 된다. `/src/firelane` 가 `/src/firelanetools/x.py` 를
       잡아버린다. 디렉토리 경계를 명시적으로 본다.
     """
     p = pattern.lstrip("/")

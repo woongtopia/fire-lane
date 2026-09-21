@@ -37,7 +37,7 @@ from pathlib import Path
 DODGE = re.compile(r"전체\s*(확인|리뷰|검토)|전부\s*(확인|봐)|알아서|아무데나|"
                    r"다\s*확인|특별히\s*없", re.I)
 
-# 파일 경로처럼 보이는 것. `src/cv/mask.py:212` · `web/js/map.js`
+# 파일 경로처럼 보이는 것. `src/firelane/segments.py:212` · `web/js/map.js`
 PATHISH = re.compile(
     # 확장자가 있는 경로
     r"[\w./-]+\.(?:py|js|md|yml|yaml|json|html|css|toml|sh|txt|lock|geojson)(?::\d+)?"

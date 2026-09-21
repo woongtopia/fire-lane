@@ -51,8 +51,7 @@ def _safe_stdout() -> None:
     죽었다.** `—` 가 cp949 에 없다. `MASTER 12-8b` 0단계가 릴리즈 PR
     마다 이 도구를 요구하는데 그 절차가 끝까지 돈 적이 없었다는 뜻이다.
 
-    같은 사건의 같은 처리가 `src/api/obs/log.py::_safe_stream` 과
-    `tools/encoding_check.py::_safe_stdout` 에 있다.
+    같은 출력 보호를 `tools/encoding_check.py::_safe_stdout` 에도 적용한다.
     """
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if reconfigure is not None:

@@ -17,7 +17,7 @@
 
 기존 GIS는 **오창준의 GIS 데이터 기반 지도 시각화**와 **우지혜의 UI·사이드바 구현**을 바탕으로 함께 구축했다. 현재 역할은 앞으로의 개발·인수 책임이며, 오창준의 졸업 이후에도 기존 기여 이력을 보존한다. 자세한 기여는 [MASTER §8](docs/MASTER.md#8-역할)에 남긴다.
 
-**현재 구현** GIS·차량비용 Dijkstra 배치, 웹 출발·도착 지정과 단일 경로 표시, 기존 CV 교정·호모그래피 코드, 관측 API가 있다. 웹 경로·도로명 호버·Windows JS 검사 수정은 PR #187로 dev `97140a7`에 통합됐다. 새 ROI 비율법·경로 재판정·동일 경로 내비·3D 편집 M0의 통합 완료는 확인되지 않았다. 요구사항은 [PRD](docs/PRD.md), 실제 상태는 [MASTER](docs/MASTER.md), 미정과 실행 순서는 [PLAN](docs/PLAN.md)을 본다.
+**현재 구현** GIS·차량비용 Dijkstra 배치와 웹 출발·도착 지정·단일 경로 표시를 유지한다. 사용자 지시로 예전 CV·관측 API와 전용 계약·실행 설정을 현재 트리에서 제거했다(DECISIONS §145). 새 ROI·관측 처리 코드는 아직 구현되지 않았다. 웹 경로·도로명 호버·Windows JS 검사 수정은 PR #187로 dev `97140a7`에 통합됐다. 새 ROI 비율법·경로 재판정·동일 경로 내비·3D 편집 M0의 통합 완료는 확인되지 않았다. 요구사항은 [PRD](docs/PRD.md), 실제 상태는 [MASTER](docs/MASTER.md), 미정과 실행 순서는 [PLAN](docs/PLAN.md)을 본다.
 
 **지도** https://woongtopia.github.io/fire-lane/
 
@@ -89,7 +89,7 @@ uv run python -m pytest tests/test_doc_style.py tests/test_reproducibility.py -q
 
 AI는 [AGENTS.md](AGENTS.md)의 시작 흐름에 따라 역할·현재 브랜치·로컬 변경·기존 구현을 확인하고 작은 기능부터 구현·검사한다. 첨부만으로 구현을 시작하거나 문서의 미정 사항을 확정하지 않는다. 첫 기능에 필요한 모델·사진·GIS 원자료가 없으면 해당 입력을 확인하면서 독립 작업을 진행한다. 새 3D 앱의 기술 스택과 실제 모델·원자료는 별도 준비 대상이다.
 
-### 기존 Python 개발 환경 준비
+### GIS와 검사 도구의 Python 개발 환경 준비
 
 PowerShell과 Git Bash 모두 저장소 루트에서 다음 명령을 실행한다.
 
@@ -99,7 +99,7 @@ uv sync --locked --all-extras
 git config core.hooksPath .githooks   # 커밋 시점 방어. 클론 후 1회
 ```
 
-`uv.lock`은 직접·간접 의존성의 정확한 버전과 배포 파일 해시를 기록하는 잠금 파일이다. 팀원이 같은 의존성 기준으로 설치하도록 `pyproject.toml`과 함께 Git으로 공유하며 유지한다. 삭제하거나 손으로 편집하지 않는다. 의존성을 바꿀 때는 uv로 갱신하고 `uv lock --check`로 선언과 잠금의 일치를 확인한다. `--locked`는 잠금 갱신이 필요한 상태에서 설치를 중단하고, `--all-extras`는 기존 GIS·CV·API와 개발·검사 도구를 함께 설치한다. 새 3D 앱의 실행 환경까지 준비됐다는 뜻은 아니다.
+`uv.lock`은 직접·간접 의존성의 정확한 버전과 배포 파일 해시를 기록하는 잠금 파일이다. 팀원이 같은 의존성 기준으로 설치하도록 `pyproject.toml`과 함께 Git으로 공유하며 유지한다. 삭제하거나 손으로 편집하지 않는다. 의존성을 바꿀 때는 uv로 갱신하고 `uv lock --check`로 선언과 잠금의 일치를 확인한다. `--locked`는 잠금 갱신이 필요한 상태에서 설치를 중단하고, `--all-extras`는 현재 GIS와 개발·검사 도구를 함께 설치한다. 예전 CV·API 전용 의존성은 제거했으며 새 ROI·API에 필요한 패키지는 구현할 때 선정한다. 새 3D 앱의 실행 환경까지 준비됐다는 뜻은 아니다.
 
 `uv pip install -e .` 은 쓰지 않는다. `[build-system]` 이 있으므로 위 `uv sync`가
 현재 저장소를 editable로 설치한다. 데이터 재생성 없이 기존 웹을 확인할 때는 다음 명령을 쓴다.
@@ -332,8 +332,7 @@ pull_data 는 그 둘을 부를 뿐 판정을 다시 쓰지 않는다.
 
 ```
 sources.yaml              데이터 정본. layers · datasets · outputs · retired
-src/contracts/            ★ 파트 간 유일한 접점. 파트들이 이것만 import 한다
-  vision.py               영상판정 인터페이스 (MASTER §19 의 실행 가능한 사본)
+src/contracts/            파트 간 접점. 새 ROI·경로 실행 계약은 미정 (MASTER §19)
 src/firelane/
   paths.py                경로 정본. FIRE_LANE_DATA 환경변수
   layers.py               계층 선언과 경로를 이름으로 묶는다
@@ -423,7 +422,6 @@ tests/
   test_ownership.py       ★ 미소유 경로가 없는가. CODEOWNERS 전수 검사
   test_docref.py          절 참조 무결성 · 하위 절 번호 유일·연속
   test_workflow_html_sync.py   web/workflow.html ↔ 브랜치·팀·워크플로 대조
-  test_contract_vision.py GIS ↔ CV 경계 (MASTER §19)
   test_ledger_outputs.py  대장 outputs ↔ 실제 산출물
   test_place_idempotent.py 지점 집계 멱등성
 web/

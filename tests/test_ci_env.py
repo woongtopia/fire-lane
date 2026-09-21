@@ -77,20 +77,25 @@ def test_ci_runs_everything_through_uv():
         + "\n".join(bad))
 
 
-def test_contract_ci_runs_cv_tests():
-    """공용 초록불이 루트 테스트만 보고 CV 테스트를 놓치지 않는다."""
+def test_contract_ci_covers_configured_testpaths():
+    """CI 전체 검사가 pyproject의 현재 테스트 범위를 빠뜨리지 않는다."""
     contract = (ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8")
-    commands = [line.strip() for line in contract.splitlines() if "uv run pytest" in line]
-    assert any("tests/" in line and "src/cv" in line for line in commands), (
-        "contract CI 전체 테스트가 `tests/` 와 `src/cv` 를 함께 실행해야 한다."
-    )
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    required = set(config["tool"]["pytest"]["ini_options"]["testpaths"])
+    commands = [shlex.split(line.split("uv run pytest", 1)[1])
+                for line in contract.splitlines() if "uv run pytest" in line]
+    assert any(not [arg for arg in args if not arg.startswith("-")]
+               or required <= {arg.rstrip("/") for arg in args}
+               for args in commands), "contract CI가 설정된 테스트 범위를 누락했다"
 
 
-def test_pytest_collects_cv_with_importlib_mode():
-    """같은 이름의 CV 테스트 모듈도 서로 충돌하지 않게 수집한다."""
+def test_pytest_collects_existing_paths_with_importlib_mode():
+    """삭제된 폴더를 수집 대상으로 남기거나 중복 모듈 이름을 혼동하지 않는다."""
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     pytest_config = config["tool"]["pytest"]["ini_options"]
-    assert pytest_config["testpaths"] == ["tests", "src/cv"]
+    assert pytest_config["testpaths"], "pytest 수집 범위가 비었다"
+    for path in pytest_config["testpaths"]:
+        assert (ROOT / path).is_dir(), f"pytest 수집 경로가 없다: {path}"
     assert "--import-mode=importlib" in pytest_config["addopts"]
 
 
