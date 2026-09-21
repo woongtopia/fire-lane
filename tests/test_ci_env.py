@@ -25,9 +25,13 @@ PARAM 없음
 """
 from __future__ import annotations
 
+import json
 import re
+import shlex
 import tomllib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 WF = sorted((ROOT / ".github/workflows").glob("*.yml"))
@@ -88,3 +92,40 @@ def test_pytest_collects_cv_with_importlib_mode():
     pytest_config = config["tool"]["pytest"]["ini_options"]
     assert pytest_config["testpaths"] == ["tests", "src/cv"]
     assert "--import-mode=importlib" in pytest_config["addopts"]
+
+
+def test_devcontainer_editor_uses_uv_environment_and_ci_node():
+    """편집기와 설치 환경이 갈리거나 로컬 Node가 CI와 달라지는 것을 막는다."""
+    container = json.loads((ROOT / ".devcontainer/devcontainer.json").read_text(encoding="utf-8"))
+    environment = PurePosixPath(container["containerEnv"]["UV_PROJECT_ENVIRONMENT"])
+    interpreter = container["customizations"]["vscode"]["settings"]["python.defaultInterpreterPath"]
+    assert environment.is_absolute(), "호스트 workspace의 .venv와 컨테이너 환경을 분리한다"
+    assert PurePosixPath(interpreter) == environment / "bin/python"
+    contract = yaml.safe_load((ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8"))
+    node_versions = {str(step["with"]["node-version"])
+                     for job in contract["jobs"].values() for step in job["steps"]
+                     if step.get("uses", "").startswith("actions/setup-node@")}
+    assert node_versions == {container["features"]["ghcr.io/devcontainers/features/node:2"]["version"]}
+
+
+def test_verify_covers_configured_python_and_ci_node_tests():
+    """로컬 전체 검증이 pytest 정본과 CI의 JS 회귀 범위를 누락하지 않는다."""
+    script = (ROOT / "tools/verify.sh").read_text(encoding="utf-8")
+    commands = [shlex.split(line) for line in script.splitlines()
+                if line.startswith("step ")
+                and (" uv run pytest " in line or " node --test " in line)]
+    pytest_commands = [args[args.index("uv") + 3:] for args in commands if "pytest" in args]
+    assert pytest_commands, "로컬 전체 검증이 pytest를 실행해야 한다"
+    configured = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    required = set(configured["tool"]["pytest"]["ini_options"]["testpaths"])
+    assert any(not [arg for arg in args if not arg.startswith("-")]
+               or required <= {arg.rstrip("/") for arg in args}
+               for args in pytest_commands), "명시 경로가 pytest testpaths의 일부를 빠뜨렸다"
+    local_js = {arg for args in commands if "node" in args and "--test" in args
+                for arg in args if arg.endswith(".mjs")}
+    contract = yaml.safe_load((ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8"))
+    ci_js = {arg for job in contract["jobs"].values() for step in job["steps"]
+             for line in step.get("run", "").splitlines() if "node --test" in line
+             for arg in shlex.split(line) if arg.endswith(".mjs")}
+    assert ci_js, "CI의 Node 회귀 범위를 찾지 못했다"
+    assert ci_js <= local_js, f"로컬 검증에 없는 CI 회귀: {ci_js - local_js}"
