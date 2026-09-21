@@ -722,11 +722,16 @@ def test_local_verify_covers_ci():
     ci = (ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8")
     vs = (ROOT / "tools/verify.sh").read_text(encoding="utf-8")
 
-    # ★ 2026-08-23 추가. 검사 목록이 같아도 **환경**이 다르면 결과가 갈린다.
-    #   로컬은 uv sync 로 전부 깔려 있고 CI 는 최소한만 깐다.
-    #   `verify.sh` 가 그 환경을 흉내내지 않으면 로컬 초록불이 보증이 안 된다.
-    assert "CI 환경 재현" in vs, \
-        "verify.sh 가 CI 의 좁은 환경을 재현하지 않는다 — 로컬 초록불이 보증이 아니다"
+    # 현재 CI와 로컬은 같은 잠금 파일의 전체 extras를 설치한다.
+    # 오래된 모사 단계 이름 대신 실제 설치 명령과 잠금 사용을 대조한다.
+    ci_sync = [line.strip().removeprefix("run: ").split()
+               for line in ci.splitlines() if line.strip().startswith("run: uv sync ")]
+    local_sync = [line.split()[line.split().index("uv"):]
+                  for line in vs.splitlines() if line.startswith("step ") and " uv sync " in line]
+    assert ci_sync and local_sync, "CI와 로컬의 uv 설치 명령을 찾지 못했다"
+    for command in ci_sync + local_sync:
+        assert "--all-extras" in command, "CI·로컬 전체 검사에 선택 기능의 의존성이 빠졌다"
+        assert {"--locked", "--frozen"} & set(command), "검사 설치가 잠금 파일을 갱신할 수 있다"
 
     tools = ("commit_policy", "encoding_check", "docnum_check",
              "web_manifest", "js_graph_check", "web_boot_check")
