@@ -50,7 +50,7 @@ GENERATED = ("data/processed/", "data/golden/", "data/baseline/", "web/data/")
 
 
 def is_generated(p: Path) -> bool:
-    """생성물인가. 손으로 고치면 안 되고 위반이어도 커밋을 막지 않는다."""
+    """생성물인가. Windows 경로도 POSIX로 비교하며 생성물 위반은 커밋을 막지 않는다."""
     return p.as_posix().startswith(GENERATED)
 
 

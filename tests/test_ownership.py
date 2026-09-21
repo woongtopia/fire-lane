@@ -139,7 +139,7 @@ def test_contracts_are_jointly_owned():
 def test_strict_scope_is_not_empty():
     """엄격 검사 대상이 비어 있지 않은가.
 
-    CODEOWNERS 를 잘못 고쳐 단독 소유가 0건이 되면 `contract-strict`
+    CODEOWNERS 를 잘못 고쳐 !strict 태그 경로가 0건이 되면 `contract-strict`
     job 이 **아무것도 검사하지 않고 초록불**이 된다.
     """
     from owned_paths import strict_paths
@@ -161,13 +161,13 @@ def test_route_ownership_preserves_gis_review_and_strict_checks():
         "tests/test_route_detour.py",
     )
     for path in (*strict_paths, "web/data/route_vehicle.json"):
-        assert owners_of(path) == {"@woongtopia/route", "@woongtopia/gis"}, path
+        assert owners_of(path) == {"@marscoolcat", "@gayeoniii"}, path
     assert all(is_strict(path) for path in strict_paths)
     assert owners_of("src/api/route/detour.py") == {
-        "@woongtopia/route", "@woongtopia/infra", "@woongtopia/gis",
+        "@marscoolcat", "@diyon13", "@gayeoniii",
     }
-    assert "@woongtopia/route" in owners_of("src/contracts/vision.py")
-    assert "@woongtopia/route" in owners_of("tests/test_contract.py")
+    assert "@marscoolcat" in owners_of("src/contracts/vision.py")
+    assert "@marscoolcat" in owners_of("tests/test_contract.py")
     assert is_strict("tests/test_contract.py")
-    assert owners_of("src/firelane/width.py") == {"@woongtopia/gis"}
-    assert owners_of("src/api/obs/upload.py") == {"@woongtopia/infra", "@woongtopia/gis"}
+    assert owners_of("src/firelane/width.py") == {"@gayeoniii"}
+    assert owners_of("src/api/obs/upload.py") == {"@diyon13", "@gayeoniii"}

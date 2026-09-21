@@ -50,12 +50,17 @@ for name, group in contacts["groups"].items():
 
 ## 재생성
 
-전체 Homography 코드를 받은 경우 프로젝트 루트에서:
+현재 저장소 코드와 vision 의존성을 준비한 뒤 저장소 루트에서 실행한다.
+이 명령은 합성 산출물을 새 폴더에 쓴다. `src/cv/paths.py`의 리소스 경로가
+저장소 폴더명 `fire-lane`을 가정하므로 다른 이름의 클론·worktree에서는
+PLAN #3의 경로 인수 문제를 먼저 확인한다.
 
 ```powershell
-python .\Homography\run_synthetic_test.py
-python -m pytest .\Homography\tests -q -p no:cacheprovider
+uv run python -m cv.homography.synthetic_cli
+uv run pytest src/cv/tests/homography -q -p no:cacheprovider
 ```
 
 입력 사진·실측·캘리브레이션 파일을 준비하지 않아도 된다. 매번 새
-`Homography/outputs/test-synthetic-날짜-시간/` 폴더가 생성된다.
+`CV_Workspace/outputs/homography/test-synthetic-날짜-시간/` 폴더가 생성된다.
+작업공간 루트는 `FIRELANE_CV_WORKSPACE` 설정을 따르며 기본값은 저장소 상위 폴더
+아래의 `CV_Workspace`다.

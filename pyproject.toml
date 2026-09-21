@@ -73,23 +73,12 @@ vision = [
     "torchvision>=0.19",
     "streamlit-image-coordinates>=0.4.1",
 ]
-# ★ GPU 없는 기기에서 `uv sync --all-extras` 를 돌리지 마라.
-#   ultralytics 가 torch 를 끌고 오고 torch 가 CUDA 휠 3~5GB 를 끌고 온다.
-#   GIS·인프라 담당은 vision 이 필요 없다.
-#
-#       GPU 있는 기기   uv sync --all-extras
-#       GPU 없는 기기   uv sync --extra api --extra dev
-#
-#   CPU 전용 토치를 쓰려면 아래 주석을 풀어라. 휠이 200MB 대로 떨어진다.
-#
-#       [[tool.uv.index]]
-#       name = "pytorch-cpu"
-#       url = "https://download.pytorch.org/whl/cpu"
-#       explicit = true
-#
-#       [tool.uv.sources]
-#       torch = [{ index = "pytorch-cpu" }]
-#       torchvision = [{ index = "pytorch-cpu" }]
+# 설치 범위는 실행할 기능에 맞춘다. 아래 tool.uv.sources는 이미 CPU 토치 인덱스를
+# 선택하므로 주석 해제나 GPU 보유 여부로 설치 명령을 나누지 않는다.
+#   전체 기능·CI     uv sync --frozen --all-extras
+#   CV 기능         uv sync --frozen --extra vision
+#   API·문서 검사   uv sync --frozen --extra api --extra dev
+# 새 3D 앱의 의존성은 이 기존 Python 환경과 구분해 합의한다.
 dev = [
     "ruff>=0.6",
     "pytest>=8.3",

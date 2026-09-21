@@ -158,7 +158,7 @@ ultralytics 8.4.120, torch 2.5.1, torchvision 0.20.1이다.
 ## 실제 실행 시간
 
 `mask_image_bytes`, `detect_and_mask_image_bytes`, `upload_masked_artifact`의 반환값은
-채팅99 공통 규격의 `timing`을 포함한다. 기존 필드는 유지된다.
+`src/cv/TIMING_CONTRACT.md` 공통 규격의 `timing`을 포함한다. 기존 필드는 유지된다.
 기존 코드가 직접 생성한 산출물의 기본값 `timing=None`은 미측정이며 0초를 뜻하지 않는다.
 
 ```json

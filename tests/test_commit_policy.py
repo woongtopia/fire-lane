@@ -52,7 +52,15 @@ def test_훅이_저장소에_있다():
     """`.git/hooks` 는 클론에 안 따라온다. `.githooks/` 여야 한다."""
     h = ROOT / ".githooks" / "pre-commit"
     assert h.exists(), ".githooks/pre-commit 이 없다"
-    assert h.stat().st_mode & 0o111, "실행 권한이 없다"
+    if sys.platform == "win32":
+        # Windows 파일 속성에는 POSIX 실행 비트가 없다. 클론에 전달되는 Git 모드를 본다.
+        entry = subprocess.check_output(
+            ["git", "ls-files", "--stage", "--", ".githooks/pre-commit"],
+            cwd=ROOT, text=True,
+        ).split()
+        assert entry and entry[0] == "100755", "Git에 훅 실행 권한이 기록되지 않았다"
+    else:
+        assert h.stat().st_mode & 0o111, "실행 권한이 없다"
 
 
 def test_CI_가_정책을_돌린다():

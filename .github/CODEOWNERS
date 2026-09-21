@@ -1,155 +1,62 @@
-# 소유권 = 리뷰 승인 권한 + 검사 강도. 이 파일이 둘의 단일 정본이다.
-#
-# ★ 이 파일은 두 가지를 동시에 정한다.
-#     1. 리뷰 승인 권한        GitHub 가 읽는다
-#     2. 엄격 검사 적용 범위    tools/owned_paths.py 가 `# !strict` 를 읽는다
-#   별도 파일을 만들지 않는 이유는 하나다 — 정본이 둘이면 반드시 어긋난다.
-#   이 저장소가 contract.yml 브랜치 목록(2회) · requirements-etl ·
-#   CI 의존성 손목록에서 이미 배웠다(MASTER §18-3).
-#
-# ★ 매치 규칙은 **마지막에 걸린 것이 이긴다**(GitHub 사양).
-#   그래서 아래는 넓은 것 → 좁은 것 순서다. 순서를 바꾸지 마라.
-#
-# ★ `**` 를 쓰지 않는다. GitHub 과 owned_paths.py 의 해석이 갈릴 여지를
-#   남기지 않는다. `/dir/` · `/path/file` · `*.ext` 만 쓴다.
-#
-# ── 팀 ──────────────────────────────────────────────────────────
-#   업무 담당. 팀 멤버십·저장소 권한의 확인 결과는 MASTER §12-1a.
-#   @woongtopia/gis     우지혜(@marscoolcat)
-#   @woongtopia/route   이가연(@gayeoniii)
-#   @woongtopia/cv      백진욱(@wlsdnr052475)
-#   @woongtopia/infra   김재웅(@diyon13)
-#
-#   ★ 팀에게 저장소 **Write 권한**을 줘야 CODEOWNERS 가 동작한다.
-#     Settings > Collaborators and teams > Add teams > Write
-#     권한 없는 팀을 적으면 GitHub 이 조용히 무시하고 그 경로는
-#     리뷰 없이 머지된다 — 보호되는 것처럼 보이면서.
-#
-#   ★ 팀을 쓰는 이유는 멤버십이 바뀌어도 이 파일을 안 고쳐도 되기
-#     때문이다. 개인 핸들은 그 사람만 승인 가능한 자리에만 쓴다.
-#
-# ── ★ 자기 PR 은 자기가 승인 못 한다 (GitHub 사양) ──────────────
-#   `/src/firelane/` 을 @AIMasterFox 단독으로 두면 **본인이 본인 PR 을
-#   머지할 수 없다.** 그래서 GIS 코어는 `@woongtopia/gis` 팀 소유로 둔다.
-#   지혜님이 승인권을 갖되 판정 로직 리뷰를 강요하지는 않는다 —
-#   실제 방어는 계약 테스트가 한다(MASTER §12-5).
+# 경로별 리뷰 대상과 엄격 검사 범위의 정본. 마지막 매치가 이긴다.
+# 2026-09-21: nav 우지혜, ROI 이가연, 3D 김재웅·백진욱.
+# 개인 핸들은 현재 업무 담당이며 조직의 기존 팀 멤버십은 변경하지 않는다.
+# PR/승인 의무는 룰셋이 정한다. # !strict 태그는 기존 검사 강도를 유지한다.
+# 새 3D 경로는 공동 기본 소유를 적용하고 실제 파일 경계 확정 후 세분한다.
+*                        @diyon13 @wlsdnr052475
 
-
-# ── 0. 기본값. 미소유를 없앤다 ──────────────────────────────────
-# ★ 이 줄이 이 파일에서 제일 중요하다. "전부 대관리자 소유" 라는 뜻이
-#   아니라 **분류되지 않은 새 파일이 떨어지는 자리**다. 아래 좁은
-#   규칙들이 전부 덮어쓴다. 하는 일은 하나뿐이다 —
-#   미소유 상태를 불가능하게 만드는 것.
-# ★ 2026-09-02. 포괄 소유자를 릴리즈 매니저(김재웅)로 옮긴다. 종전
-#   `@AIMasterFox` 는 이탈자이고, 그대로 두면 **모든 파일의 최종
-#   소유자가 없는 사람**이 된다.
-#
-#   ★ 소유와 승인은 다른 자리다. 소유자는 리뷰 요청이 자동으로 가는
-#     사람이고, 승인은 아무나 한 명이면 된다. `release` 의 Code Owners
-#     를 켜면 **릴리즈 PR 을 올리는 사람이 곧 소유자**라 자기 PR 을
-#     자기가 승인 못 해 영구 차단된다(§12-1 · DECISIONS §108).
-*                        @wlsdnr052475
-
-
-# ── 1. GIS 코어. 값의 근거가 여기 있다 ──────────────────────────
-/sources.yaml            @woongtopia/gis          # !strict
-/src/firelane/           @woongtopia/gis          # !strict
-/data/                   @woongtopia/gis          # !strict
-/docs/MASTER.md          @woongtopia/gis          # !strict
-/docs/PLAN.md            @woongtopia/gis          # !strict
-/docs/DECISIONS.md       @woongtopia/gis          # !strict
-# 경로 비용·차량 제약은 경로 담당과 GIS가 계약을 함께 검토한다.
-/src/firelane/seg/graph.py   @woongtopia/route @woongtopia/gis  # !strict
-/src/firelane/seg/vehicle.py @woongtopia/route @woongtopia/gis  # !strict
-
-
-# ── 2. 비전 ─────────────────────────────────────────────────────
-# 마스킹 · 캘리브레이션 · 객체탐지 · 세그멘테이션 · 호모그래피 · 폭 판정
-# ★ !strict 를 걸지 않는다. 파트가 자기 속도로 붙을 수 있어야 한다.
-#   실제 방어는 아래 §4 계약이 한다. 규칙이 시끄러우면 사람이 우회한다.
-/src/cv/                 @woongtopia/cv
-/src/cv/README.md        @woongtopia/cv
-/tests/test_cv_.py       @woongtopia/cv
-
-
-# ── 3. 파이프라인 · 인프라 ──────────────────────────────────────
-# FastAPI · 폴링 스케줄러 · DB · 도커 · AWS
-/src/api/                @woongtopia/infra @woongtopia/gis
-/src/api/README.md       @woongtopia/infra @woongtopia/gis
-# 경로 서비스는 경로 담당이 구현하고 API·GIS 접점을 함께 검토한다.
-/src/api/route/          @woongtopia/route @woongtopia/infra @woongtopia/gis
-/infra/                  @woongtopia/infra
-/Dockerfile              @woongtopia/infra @woongtopia/gis
-/Dockerfile.api          @woongtopia/infra
-/Dockerfile.vision       @woongtopia/infra @woongtopia/cv
-/docker-compose.yml      @woongtopia/infra @woongtopia/gis
-
-
-# ── 4. ★ 경계 계약. 파트 간 유일한 접점 ─────────────────────────
-# 네 파트 전부 이것만 import 하고 서로의 코드는 import 하지 않는다.
-# 여기가 바뀌면 전원이 영향을 받으므로 네 파트에 리뷰를 요청한다.
-# 공동 소유자는 모든 팀의 승인을 강제한다는 뜻이 아니다. 승인 요구는 룰셋이 정한다.
-# 정본 서술은 MASTER §19.
-/src/contracts/          @woongtopia/gis @woongtopia/route @woongtopia/cv @woongtopia/infra  # !strict
-
-
-# ── 5. 표출 ─────────────────────────────────────────────────────
-# 파일을 계층으로 나눠 충돌을 구조적으로 막는다(DECISIONS §27).
+/sources.yaml            @gayeoniii          # !strict
+/src/firelane/           @gayeoniii          # !strict
+/data/                   @gayeoniii          # !strict
+/docs/MASTER.md             @diyon13 @wlsdnr052475  # !strict
+/docs/PLAN.md               @diyon13 @wlsdnr052475  # !strict
+/docs/DECISIONS.md          @diyon13 @wlsdnr052475  # !strict
+/src/firelane/seg/graph.py   @marscoolcat @gayeoniii  # !strict
+/src/firelane/seg/vehicle.py @marscoolcat @gayeoniii  # !strict
+/src/cv/                 @gayeoniii
+/src/cv/README.md        @gayeoniii
+/tests/test_cv_.py       @gayeoniii
+/src/api/                @diyon13 @gayeoniii
+/src/api/README.md       @diyon13 @gayeoniii
+/src/api/route/          @marscoolcat @diyon13 @gayeoniii
+/infra/                  @diyon13
+/Dockerfile              @diyon13 @gayeoniii
+/Dockerfile.api          @diyon13
+/Dockerfile.vision       @diyon13 @gayeoniii
+/docker-compose.yml      @diyon13 @gayeoniii
+/src/contracts/             @marscoolcat @gayeoniii @diyon13 @wlsdnr052475  # !strict
 /web/style.css           @marscoolcat
-/web/index.html          @marscoolcat @woongtopia/gis
-/web/README.md           @marscoolcat @woongtopia/gis
-/web/config.js           @marscoolcat @woongtopia/gis  # !strict
-/web/js/main.js          @woongtopia/gis          # !strict
-/web/js/data.js          @woongtopia/gis          # !strict
-/web/js/state.js         @woongtopia/gis          # !strict
-/web/js/map.js           @woongtopia/gis          # !strict
-/web/js/basemap.js       @woongtopia/gis          # !strict
-/web/js/verdict.js       @woongtopia/gis          # !strict
-/web/js/config-access.js @woongtopia/gis          # !strict
-/web/js/dom.js           @marscoolcat @woongtopia/gis
-/web/js/layers/          @woongtopia/gis          # !strict
-/web/js/icons/           @marscoolcat @woongtopia/gis
-/web/js/ui/              @marscoolcat @woongtopia/gis
-/web/assets/             @marscoolcat @woongtopia/gis
-# ★ profiles.json 은 DECISIONS §84 가 드는 **치수 정본**이다. 스타일
-#   자산이 아니라 데이터라 GIS 팀이 함께 든다. 개인이 아니라 팀 핸들로
-#   두는 이유는 소유자가 이탈하면 그 줄이 죽기 때문이다.
-/web/assets/vehicles/    @woongtopia/gis @marscoolcat
-# 기획서 뷰어. 정본은 docs/proposal.docx 이고 이 화면은 그것을 그린다.
-/web/proposal.html       @woongtopia/gis @marscoolcat
-/web/data/               @woongtopia/gis
-/web/data/route_vehicle.json @woongtopia/route @woongtopia/gis
-
-
-# ── 6. 공용 선언물. 손으로 머지한다 ─────────────────────────────
-# ★ 네 파트가 함께 수정하는 선언물이다. 의존성은 extras 로 갈라
-#   각자 자기 블록만 만진다. [project.dependencies] 코어를 건드리면
-#   네 파트에 리뷰를 요청한다.
-# ★ uv.lock 충돌은 손으로 풀지 않는다 —
-#   git checkout --theirs uv.lock && uv lock
-/pyproject.toml          @woongtopia/gis @woongtopia/route @woongtopia/cv @woongtopia/infra
-/uv.lock                 @woongtopia/gis @woongtopia/route @woongtopia/cv @woongtopia/infra
-/.github/                @woongtopia/gis          # !strict
-/.githooks/              @woongtopia/gis          # !strict
-/.gitignore              @woongtopia/gis          # !strict
-/.gitattributes          @woongtopia/gis          # !strict
-/.devcontainer/          @woongtopia/gis @woongtopia/infra
-/.env.example            @woongtopia/gis @woongtopia/infra
-
-
-# ── 7. 강제자 ───────────────────────────────────────────────────
-# ★ 강제자를 아무나 지울 수 있으면 강제자가 아니다.
-/tests/                  @woongtopia/gis          # !strict
-/tools/                  @woongtopia/gis          # !strict
-# 포괄 규칙 뒤에 두어 경로 담당과 기존 엄격 검사를 함께 유지한다.
-/tests/test_route_*.py    @woongtopia/route @woongtopia/gis  # !strict
-/tools/route_probe.py    @woongtopia/route @woongtopia/gis  # !strict
-/tests/test_contract.py  @woongtopia/gis @woongtopia/route @woongtopia/cv @woongtopia/infra  # !strict
-
-
-# ── 8. 운영 문서 ────────────────────────────────────────────────
-# web/workflow.html 은 MASTER §12 의 **생성물**이다. 손으로 고치지 않는다 —
-# tools/render_workflow.py 가 만들고 docs.yml 이 커밋한다. 소유는 GIS 다.
-/web/workflow.html            @woongtopia/gis     # !strict
-/web/playbook.html      @woongtopia/gis           # !strict
-
+/web/index.html          @marscoolcat @gayeoniii
+/web/README.md           @marscoolcat @gayeoniii
+/web/config.js           @marscoolcat @gayeoniii  # !strict
+/web/js/main.js          @gayeoniii          # !strict
+/web/js/data.js          @gayeoniii          # !strict
+/web/js/state.js         @gayeoniii          # !strict
+/web/js/map.js           @gayeoniii          # !strict
+/web/js/basemap.js       @gayeoniii          # !strict
+/web/js/verdict.js       @gayeoniii          # !strict
+/web/js/config-access.js @gayeoniii          # !strict
+/web/js/dom.js           @marscoolcat @gayeoniii
+/web/js/layers/          @gayeoniii          # !strict
+/web/js/icons/           @marscoolcat @gayeoniii
+/web/js/ui/              @marscoolcat @gayeoniii
+/web/assets/             @marscoolcat @gayeoniii
+/web/assets/vehicles/    @gayeoniii @marscoolcat
+/web/proposal.html       @gayeoniii @marscoolcat
+/web/data/               @gayeoniii
+/web/data/route_vehicle.json @marscoolcat @gayeoniii
+/pyproject.toml             @marscoolcat @gayeoniii @diyon13 @wlsdnr052475
+/uv.lock                    @marscoolcat @gayeoniii @diyon13 @wlsdnr052475
+/.github/                   @diyon13 @wlsdnr052475  # !strict
+/.githooks/                 @diyon13 @wlsdnr052475  # !strict
+/.gitignore                 @diyon13 @wlsdnr052475  # !strict
+/.gitattributes             @diyon13 @wlsdnr052475  # !strict
+/.devcontainer/          @gayeoniii @diyon13
+/.env.example            @gayeoniii @diyon13
+/tests/                     @diyon13 @wlsdnr052475  # !strict
+/tools/                     @diyon13 @wlsdnr052475  # !strict
+/tests/test_route_*.py    @marscoolcat @gayeoniii  # !strict
+/tools/route_probe.py    @marscoolcat @gayeoniii  # !strict
+/tests/test_contract.py     @marscoolcat @gayeoniii @diyon13 @wlsdnr052475  # !strict
+/web/workflow.html          @diyon13 @wlsdnr052475  # !strict
+/web/playbook.html          @diyon13 @wlsdnr052475  # !strict

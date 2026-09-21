@@ -180,7 +180,7 @@ def main() -> int:
     print("\n".join(bad))
     print("\n  해제가 필요하면:")
     print("      git rm --cached <파일>        추적만 끊는다 (파일은 남는다)")
-    print("      git commit --no-verify        ★ 최후수단. 이유를 커밋 메시지에 남겨라")
+    print("      검사 원인을 수정한 뒤 다시 커밋한다. AGENTS.md의 검사 지침을 따른다.")
     return 1
 
 
