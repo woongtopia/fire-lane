@@ -653,8 +653,8 @@ def test_etl_imports_are_declared():
       파일은 지웠고, 이제 정본은 `pyproject.dependencies` 하나다. 그것이
       실제 import 를 덮는지는 사람이 아니라 여기가 본다.
 
-    ★ `[api]` · `[vision]` extras 는 보지 않는다. 그쪽은 아직 코드가 없다
-      (`src/api/` 는 존재하지 않는다). 필수 의존성만 파이프라인의 계약이다.
+    GIS 파이프라인의 필수 의존성을 대조한다. 폐기한 CV·API의
+    선택 의존성이나 새 기획의 미정 실행 환경을 요구하지 않는다.
     """
     import ast
     import re
@@ -2179,7 +2179,6 @@ def test_encoding_check_output_survives_cp949_console():
       **무엇이 걸렸는지가 안 나왔다.** 검사가 제 결과를 못 찍고 죽는 것은
       검사가 없는 것보다 나쁘다.
 
-      `src/api/obs/log.py::_safe_stream` 과 같은 사건의 같은 처리다.
       AGENTS.md §4 — 로그가 프로그램을 죽이지 않는다.
     """
     r = subprocess.run(
