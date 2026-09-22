@@ -76,6 +76,9 @@ jobs:
           test -n "$B" || { echo "view.json 에 build 가 없다"; exit 1; }
           echo "스탬프 $B"
           sed -i "s/?v=BUILD/?v=$B/g" web/index.html
+          if [ -f web/demo.html ]; then
+            sed -i "s/?v=BUILD/?v=$B/g" web/demo.html
+          fi
           grep -c "?v=$B" web/index.html
 
       - name: 배포 준비 (docs/proposal.docx → web/)
