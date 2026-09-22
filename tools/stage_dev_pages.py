@@ -16,9 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ("index.html", "style.css", "config.js")
-DEMO_FILES = ("demo.html", "demo.css")
 DIRECTORIES = ("js", "data", "assets")
 MARKER = "<body>"
+MODULE_ENTRY = "./js/main.js?v=BUILD"
 
 
 def _parse_time(value: str | None) -> datetime:
@@ -64,22 +64,12 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
         raise ValueError("--commit must be a Git commit hash")
     revision = commit.lower()
     short = revision[:8]
-    files = FILES
-    page_entries = {"index.html": "main.js"}
-    # Earlier dev snapshots have no standalone demo. Copy it only as a complete
-    # optional set so the HTML cannot deploy without its own stylesheet.
-    if any((source / name).exists() for name in DEMO_FILES):
-        missing = [name for name in DEMO_FILES if not (source / name).is_file()]
-        if missing:
-            raise ValueError(f"incomplete demo file set: {', '.join(missing)}")
-        files += DEMO_FILES
-        page_entries["demo.html"] = "demo/main.js"
 
     if output.exists():
         shutil.rmtree(output)
     output.mkdir(parents=True)
 
-    for name in files:
+    for name in FILES:
         src = source / name
         _reject_symlinks(src)
         if not src.is_file():
@@ -94,6 +84,13 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
         shutil.copytree(src, destination)
 
     stamp = deployed_at.strftime("%Y-%m-%d %H:%M UTC")
+    index_path = output / "index.html"
+    index = index_path.read_text(encoding="utf-8")
+    if MARKER not in index:
+        raise ValueError("web/index.html has no <body> marker")
+    if MODULE_ENTRY not in index:
+        raise ValueError("web/index.html has no versioned JavaScript module entry")
+
     banner = f"""{MARKER}
 <div id=\"dev-review-banner\" role=\"status\" aria-label=\"개발 검수 배포 정보\">
   <strong>개발·검수용</strong><span>배포 {stamp}</span><code>{short}</code>
@@ -120,18 +117,10 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
   #dev-review-banner span {{ grid-column: 1 / -1; grid-row: 2; font-size: 10px; }}
 }}
 </style>"""
-    for page, entry in page_entries.items():
-        page_path = output / page
-        html = page_path.read_text(encoding="utf-8")
-        module_entry = f"./js/{entry}?v=BUILD"
-        if MARKER not in html:
-            raise ValueError(f"web/{page} has no <body> marker")
-        if module_entry not in html:
-            raise ValueError(f"web/{page} has no versioned JavaScript module entry")
-        html = html.replace(MARKER, banner, 1)
-        html = html.replace(module_entry, f"./js/{revision}/{entry}", 1)
-        html = html.replace("?v=BUILD", f"?v={revision}")
-        page_path.write_text(html, encoding="utf-8")
+    index = index.replace(MARKER, banner, 1)
+    index = index.replace(MODULE_ENTRY, f"./js/{revision}/main.js", 1)
+    index = index.replace("?v=BUILD", f"?v={revision}")
+    index_path.write_text(index, encoding="utf-8")
 
     metadata = {
         "channel": "dev",

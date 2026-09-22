@@ -156,10 +156,9 @@ jobs:
         run: |
           npm install --no-save jsdom
           node tools/web_boot_check.mjs
-          node tools/web_boot_check.mjs --demo
 
       - name: 출발·도착 경로 및 패널 회귀
-        run: node --test tests/web_route.test.mjs tests/web_od_state.test.mjs tests/web_minimap_compare.test.mjs tests/web_route_overlay.test.mjs tests/web_demo_isolation.test.mjs tests/web_tools.test.mjs
+        run: node --test tests/web_route.test.mjs tests/web_od_state.test.mjs tests/web_tools.test.mjs
 
       - name: JS 모듈 그래프 검사
         run: node tools/js_graph_check.mjs

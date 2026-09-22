@@ -120,5 +120,4 @@ export function setTheme(mode){
   S.map.setPaintProperty("bnd-l","line-color",   light ? "#4a5568" : "#5c6b82");
   S.map.setPaintProperty("bnd-l","line-width",   light ? 2.0 : 1.4);
   S.map.setPaintProperty("bnd-l","line-opacity", light ? .95 : .75);
-  S.map.fire?.("firelane:theme", {light});
 }

@@ -9,8 +9,6 @@ uv run python tools/serve.py        # 캐시 없는 개발 서버
 # http://localhost:8000
 ```
 
-기본 지도는 `/index.html`(또는 `/`), 경로 비교 발표는 `/demo.html`을 연다. 예를 들어 서버를 `8001` 포트로 실행하면 데모 주소는 `http://localhost:8001/demo.html`이다. 이전 기본 페이지의 `?demo=station-detour`는 데모를 실행하지 않는다.
-
 `index.html` 을 더블클릭하면 안 된다. `file://` 에서는 `fetch()` 가 CORS 로 막힌다.
 
 ## 파일 구조
@@ -24,9 +22,7 @@ GIS·지도 주책임은 이가연이며 우지혜가 공통 경로·내비 인�
 | `index.html` | 공동 | 뼈대. 패널 마크업. 거의 안 바뀐다 |
 | `style.css` | **@marscoolcat** | 색·간격·타이포·레이아웃 |
 | `config.js` | **공동** | 색상표·임계값·마커 형상·카메라 |
-| `js/main.js` | **이가연** | 기본 GIS 진입점 |
-| `js/app.js` | **이가연** | 공통 부트스트랩. 초기화 순서만 |
-| `demo.html` · `demo.css` · `js/demo/` | 공동 | 발표 전용 진입점·스타일·비교 표시. 기본 GIS에서 읽지 않음 |
+| `js/main.js` | **이가연** | 부트스트랩. 초기화 순서만 |
 | `js/data.js` | **이가연** | ★ 데이터 접근 단일 지점 |
 | `js/layers/` | **이가연** | 레이어·판정 렌더링 |
 | `js/icons/` | 공동 | 표지판 캔버스 그림 |
@@ -80,13 +76,11 @@ minimap : { showFromZoom: 16 }
 
 ## 모듈 구조 (2026-09-21)
 
-2026-08-21의 지도 모듈 분리 이후 출발·도착과 경로 등을 추가했다. `app.js`는 두 진입점의 초기화 순서만 공유하며 로직을 합치지 않는다. 모듈 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
+2026-08-21의 `app.js` 분리 이후 출발·도착과 경로 등을 추가해 현재 `web/js/`는 33개 모듈이다. 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
 
 ```
 js/
-  main.js            기본 GIS 진입점
-  app.js             공통 부트스트랩. 순서만 정한다. 로직을 여기 쓰지 마라
-  demo/              main · controller · route-comparison · route-overlay · minimap
+  main.js            부트스트랩. 순서만 정한다. 로직을 여기 쓰지 마라
   data.js            ★ 데이터 접근 단일 지점. 현재는 정적 GIS 파일 조회
   config-access.js   전역 CONFIG 를 만지는 유일한 곳
   state.js           공유 가변 상태. import 없음(그래프 뿌리)

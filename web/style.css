@@ -163,14 +163,6 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
 /* 지정된 지점의 주소·좌표. 이름은 입력칸이 들고 있으므로 여기는 근거만 */
 #od .od-sub{margin:3px 0 0 8px;font-size:9.5px;color:var(--dim);font-family:var(--mono);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#od .od-road-choice{margin:5px 0 0 8px}
-#od .od-road-actions{display:flex;flex-wrap:wrap;gap:5px}
-#od .od-road-actions button{padding:3px 6px;border:1px solid var(--line);border-radius:4px;
-  background:transparent;color:var(--text);font:inherit;font-size:10px;cursor:pointer}
-#od .od-road-actions button:hover{border-color:#3d8dff}
-#od .od-road-choice.picking button[aria-pressed="true"]{background:#1f6feb;color:#fff}
-#od .od-road-note{margin-top:3px;font-size:10px;line-height:1.5;color:var(--dim);overflow-wrap:anywhere}
-#od .od-road-choice.picking .od-road-note{color:var(--text)}
 
 /* 결과 목록. 검색 결과와 119 목록이 같은 자리·같은 모양으로 뜬다.
    ★ 패널을 밀어내지 않고 위에 뜬다. 밀어내면 글자를 칠 때마다 아래
@@ -197,7 +189,7 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
 #od .od-route{padding:8px 9px;border-radius:7px;background:rgba(61,141,255,.10);
   border:1px solid rgba(61,141,255,.28)}
 #od .od-route.bad{background:rgba(255,171,46,.10);border-color:rgba(255,171,46,.30)}
-#od .od-rt-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 6px}
+#od .od-rt-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
 #od .od-rt-top b{font-size:13px;font-weight:700;color:var(--text);white-space:nowrap}
 #od .od-rt-top span{white-space:nowrap}
 /* 예상 시간. 거리 **아래 줄**에 둔다 — 같은 줄에 붙였더니 288px 패널에서
@@ -221,11 +213,6 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
 #od .od-route.bad b{display:block;font-size:11.5px;color:var(--needs)}
 #od .od-route.bad span{display:block;margin-top:2px;font-size:10px;color:var(--text);
   opacity:.8;line-height:1.5}
-#od .od-access-warning{padding:8px 9px;border:1px dashed rgba(255,171,46,.55);
-  border-radius:7px;background:rgba(255,171,46,.08)}
-#od .od-access-warning b{display:block;font-size:11.5px;color:var(--needs)}
-#od .od-access-warning span{display:block;margin-top:3px;font-size:10px;line-height:1.5;color:var(--text)}
-#od .od-access-entry{margin-top:6px;padding-top:3px;border-top:1px solid var(--line)}
 
 /* 맞바꾸기. 두 칸 사이에 놓여 무엇을 바꾸는지가 자리로 읽힌다.
    ★ 음수 여백으로 칸 사이에 끼워 넣는다. 별도 줄을 주면 패널이 한 줄만큼
@@ -293,7 +280,6 @@ body.ortho-validation #od{opacity:.38;pointer-events:none}
   font-size:9.5px;line-height:1.45;color:var(--dim)}
 
 @media(max-width:820px){
-  #map{top:47%}
   #panel{width:100%;height:auto;bottom:auto;max-height:47%;border-right:none;
     border-bottom:1px solid var(--line)}
 }

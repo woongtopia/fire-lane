@@ -4,30 +4,27 @@
    기여: @marscoolcat (faf9774)
 
    ★ 북쪽 고정. 큰 지도를 돌려도 미니맵은 따라 돌지 않는다.
-     큰 지도의 시야 사각형을 갱신하며 개요 범위를 유지한다.
+     미니맵의 역할이 "전체에서 지금 어디인가"라, 기준이 흔들리면 쓸모가 없다.
+     syncMini() 는 사각형만 갱신하고 bearing 은 건드리지 않는다.
 
    ★ 판정 4색은 큰 지도와 같은 값을 써야 한다. 미니맵 도로가 큰 지도와
      다른 색이면 "같은 구간인데 왜 색이 다르지"가 된다. vColor() 로 맞춘다.
    ════════════════════════════════════════════════════════════ */
 import { CONFIG } from "../config-access.js";
 import { S } from "../state.js";
-import { vw, CARTO, USE_VWORLD } from "../basemap.js";
+import { CARTO } from "../basemap.js";
 import { vColor } from "../verdict.js";
 
-let miniAddon = {};
-
-/* 기본 지도는 확장 없이 쓴다. 별도 페이지는 필요한 로드·이동·스타일만 덧붙인다. */
-export function initMiniMap(seg, bnd, addon = {}){
+export function initMiniMap(seg, bnd){
   const map = S.map, VIEW = S.VIEW;
-  miniAddon = addon;
-  let ready = false;
   S.miniMap = new maplibregl.Map({
     container:"minimap", interactive:false, attributionControl:false,
-    /* 큰 지도를 따라갈 때도 회전·기울기는 복사하지 않고 북쪽을 유지한다. */
+    /* ★ 북쪽 고정. 큰 지도를 돌려도 미니맵은 따라 돌지 않는다.
+       미니맵의 역할이 "전체에서 지금 어디인가"라, 기준이 흔들리면 쓸모가 없다.
+       syncMini() 는 사각형만 갱신하고 bearing 은 건드리지 않는다. */
     bearing:0, pitch:0,
     bounds:VIEW.emdBounds, fitBoundsOptions:{padding:4},
-    style:{version:8, sources:{ mbase:{type:"raster",tiles:USE_VWORLD?[vw("Base")]:CARTO("dark"),tileSize:256,maxzoom:19,
-      attribution:USE_VWORLD?"공간정보 오픈플랫폼(브이월드)":"© OpenStreetMap · CARTO"} },
+    style:{version:8, sources:{ mbase:{type:"raster",tiles:CARTO("dark"),tileSize:256,maxzoom:19} },
       layers:[ {id:"mbg",type:"background",paint:{"background-color":"#0a0d13"}},
         {id:"mbase",type:"raster",source:"mbase",paint:{"raster-opacity":.8,"raster-saturation":-.4}} ]}
   });
@@ -57,13 +54,11 @@ export function initMiniMap(seg, bnd, addon = {}){
     return {type:"Feature",geometry:{type:"Polygon",coordinates:[ring]}};
   };
 
-  function syncMini(event){
-    const mini = S.miniMap, host = document.getElementById("minimap");
-    // 페이지 확장이 이동을 처리하면 기본 시야 사각형·표시 여부 갱신은 생략한다.
-    if(addon.onMove?.({mini,map,host,event,ready})) return;
-    const rv = mini.getSource("mview");
-    if(rv) rv.setData(viewRect());
-    host.classList.toggle("show",map.getZoom() >= CONFIG.minimap.showFromZoom);
+  function syncMini(){
+    const rv = S.miniMap.getSource("mview"); if(rv) rv.setData(viewRect());
+    /* mpos(파란 점) 레이어를 뺐으므로 갱신할 것이 없다. 되살릴 때 함께 복구할 것.
+       const pv = S.miniMap.getSource("mpos");  if(pv) pv.setData(posPoint()); */
+    document.getElementById("minimap").classList.toggle("show", map.getZoom() >= CONFIG.minimap.showFromZoom);
   }
   S.miniMap.on("load", () => {
     S.miniMap.addSource("mbnd",{type:"geojson",data:bnd});
@@ -75,6 +70,7 @@ export function initMiniMap(seg, bnd, addon = {}){
       paint:{"line-color":["match",["get","verdict"],
         "blocked","#ff4d3d","needs_cv","#ffab2e","clear","#4ad18f","#5a6272"],
         "line-width":1.3,"line-opacity":.9}});
+    styleMiniRoute();
     /* 현재 보는 영역 */
     S.miniMap.addSource("mview",{type:"geojson",data:viewRect()});
     S.miniMap.addLayer({id:"mview-f",type:"fill",source:"mview",
@@ -85,10 +81,14 @@ export function initMiniMap(seg, bnd, addon = {}){
       paint:{"line-color":"#000000","line-width":5,"line-opacity":.55,"line-blur":1}});
     S.miniMap.addLayer({id:"mview-l",type:"line",source:"mview",
       paint:{"line-color":"#ff4d3d","line-width":2.6}});
-    ready = true;
-    addon.onLoad?.({mini:S.miniMap,map,host:document.getElementById("minimap"),sync:syncMini});
+    /* 파란 점(화면 중심 표시)은 제거했다(2025-08).
+       ★ 빨간 사각형이 이미 "지금 보는 영역"을 보여주므로 중심점은 정보가 겹친다.
+       ★ 지도에서 파란 점은 보통 GPS 내 위치로 읽힌다. 실제로는 카메라가 향한
+         지점일 뿐이라 오해를 부른다. 나중에 실제 출동 차량 위치를 찍을 때
+         그 자리를 비워두는 편이 낫다.
+       posPoint() 함수와 syncMini() 의 갱신 줄은 그대로 두었으니
+       되살리려면 아래 세 줄만 복구하면 된다. */
     styleMiniTheme();
-    styleMiniRoute();
     syncMini();
   });
   S.miniMap.on("error", e => console.error("미니맵 오류", e && e.error));
@@ -104,26 +104,22 @@ export function initMiniMap(seg, bnd, addon = {}){
 export function styleMiniTheme(){
   if(!S.miniMap || !S.miniMap.getLayer || !S.miniMap.getLayer("mbase")) return;
   const light = S.lightTheme, rgb = k => `rgb(${vColor(k)})`;
-  // 큰 지도와 같은 공급자를 유지하고 브이월드는 테마별 타일 교체를 하지 않는다.
-  if(!USE_VWORLD) S.miniMap.getSource("mbase").setTiles(CARTO(light ? "light" : "dark"));
+  S.miniMap.getSource("mbase").setTiles(CARTO(light ? "light" : "dark"));
   S.miniMap.setPaintProperty("mbg","background-color", light ? "#e8ebef" : "#0a0d13");
   S.miniMap.setPaintProperty("mbase","raster-opacity",   light ? .9  : .8);
   S.miniMap.setPaintProperty("mbase","raster-saturation",light ? -.15 : -.4);
-  const verdictColors = ["match",["get","verdict"],
-    "blocked",rgb("blocked"),"needs_cv",rgb("needs_cv"),"clear",rgb("clear"),rgb("unknown")];
   if(S.miniMap.getLayer("mroute-l"))
-    S.miniMap.setPaintProperty("mroute-l","line-color",verdictColors);
+    S.miniMap.setPaintProperty("mroute-l","line-color",["match",["get","verdict"],
+      "blocked",rgb("blocked"),"needs_cv",rgb("needs_cv"),"clear",rgb("clear"),rgb("unknown")]);
   if(S.miniMap.getLayer("mbnd-l"))
     S.miniMap.setPaintProperty("mbnd-l","line-color", light ? "#4a5568" : "#5c6b82");
   /* 사각형 밑선: 어두운 배경에선 검정, 밝은 배경에선 흰색이라야 떼어 놓인다 */
   if(S.miniMap.getLayer("mview-halo"))
     S.miniMap.setPaintProperty("mview-halo","line-color", light ? "#ffffff" : "#000000");
-  miniAddon.onTheme?.({mini:S.miniMap,verdictColors});
 }
 
 export function styleMiniRoute(){
   if(!S.miniMap || !S.miniMap.getLayer || !S.miniMap.getLayer("mroute-l")) return;
-  S.miniMap.setLayoutProperty("mroute-l","visibility","visible");
   if(S.dispatchMode){
     S.miniMap.setPaintProperty("mroute-l","line-opacity",["match",["get","verdict"],"clear",1,0.4]);
     S.miniMap.setPaintProperty("mroute-l","line-width",["match",["get","verdict"],"clear",2,1]);
@@ -131,5 +127,4 @@ export function styleMiniRoute(){
     S.miniMap.setPaintProperty("mroute-l","line-opacity",0.9);
     S.miniMap.setPaintProperty("mroute-l","line-width",1.3);
   }
-  miniAddon.onRoute?.({mini:S.miniMap});
 }
