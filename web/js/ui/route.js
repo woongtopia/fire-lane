@@ -29,9 +29,11 @@
      했다(segments.py 주석) — 막힌 엣지를 빼고 돌리고, 도달하지 못하면
      그것이 사실이다. 여기서도 못 찾으면 사유를 적는다.
 
-   ★ 출발·도착은 각각 가장 가까운 도로 선 위에 투영한다. 연결이 끊겼다고
-     다른 도로망으로 재탐색하지 않는다. 도로 밖 접근 경로는 이 데이터로
-     검증할 수 없으므로 도달 미확인으로 종료한다(DECISIONS §134).
+   ★ 시설 위치와 도로상의 출발·도착을 분리한다. 직접 지정한 도로 지점이
+     없으면 최근접 도로 연결 후보를 쓴다. 도로 밖 접근은 미확인으로 따로
+     표시하며 도로 경로의 거리·비용에는 넣지 않는다(DECISIONS §147).
+     자동 후보의 도로가 차단되면 그 차단 도로들과 연결된 입구까지만
+     경로를 제안한다. 무관한 옆 도로로 이동시키지 않는다(§148).
    ★ 도로 중간에 임시 노드를 넣고 누적 형상 길이 비율로 정본 길이·비용을
      나눈다. GIS 원본·전체 그래프는 수정하지 않는다.
    ════════════════════════════════════════════════════════════ */
@@ -57,12 +59,23 @@ const mdist = (a, b) => {
   const dx = (a[0] - b[0]) * MPD_LNG, dy = (a[1] - b[1]) * MPD_LAT;
   return Math.sqrt(dx*dx + dy*dy);
 };
+const validPoint = c => Array.isArray(c) && c.length >= 2 && c.slice(0, 2).every(Number.isFinite);
+const graph = () => GRAPH && GRAPH.features === S.DATA?.segRaw ? GRAPH : (GRAPH = buildGraph());
+
+/* 지도에서 도로 지점을 직접 고를 때도 같은 투영을 쓴다. 최근접 도로가
+   차단되어 있더라도 통행 가능한 옆 도로로 자동 이동시키지 않는다. */
+export function projectRoadPoint(c){
+  if(!validPoint(c)) return null;
+  const g = graph();
+  if(g.invalidGeometry) return null;
+  return nearestOnRoad(g, c)?.coordinate || null;
+}
 
 /* ── 그래프 ──────────────────────────────────────────────────
    끝점 접합은 기존 0.5m 기준을 유지한다. 원본은 이미 노딩된 구간이다.
    차단선도 edges에 남겨 위치 대조에 사용하지만 탐색 간선에는 넣지 않는다.
    그래야 차단선 위의 입력을 옆 통행 가능 도로로 옮기는 오류를 막는다. */
-function buildGraph(){
+function buildGraph({ distanceOnly = false, scenario = null } = {}){
   const feats = (S.DATA && S.DATA.segRaw) || [];
   const pts = [], cells = new Map(), adj = new Map(), edges = [];
   const cx = c => Math.round(c[0] * MPD_LNG / NODE_TOL);
@@ -100,13 +113,17 @@ function buildGraph(){
     if(!(total > EPS)){ invalidGeometry = true; return; }
     const p = f.properties || {};
     const rv = RV && RV[p.seg_uid];
-    const denied = p.verdict === "blocked" || rv?.passable === 0;
+    const meters = Number.isFinite(p.length_m) && p.length_m > 0 ? p.length_m : total;
+    const opened = scenario?.openedUids.has(p.seg_uid);
+    const denied = !distanceOnly && (scenario?.blockedUids.has(p.seg_uid) ||
+      (!opened && (p.verdict === "blocked" || rv?.passable === 0)));
     // 발행물 전체가 없을 때만 명시된 거리 모드다. 일부 키 누락은 비용 혼합 금지.
-    const cost = RV ? rv?.cost : (p.length_m || total);
-    const allowed = !denied && (!RV || rv?.passable === 1) && Number.isFinite(cost) && cost > 0;
+    // 발표 가정은 별도 그래프에서만 적용한다. 통행 허용은 폭 측정값을 만들지 않는다.
+    const cost = distanceOnly || opened ? meters : RV ? rv?.cost : (p.length_m || total);
+    const allowed = !denied && (distanceOnly || opened || !RV || rv?.passable === 1)
+      && Number.isFinite(cost) && cost > 0;
     if(!rv) noCost++;
-    const edge = { fi, co, cumulative, total, cost, denied, allowed,
-      meters:Number.isFinite(p.length_m) && p.length_m > 0 ? p.length_m : total };
+    const edge = { fi, co, cumulative, total, cost, denied, allowed, meters };
     edges.push(edge);
     if(denied) blocked++;
     if(!allowed) return;
@@ -114,6 +131,18 @@ function buildGraph(){
     edge.a = a; edge.b = b;
     link(a, b, edge, 0, total); link(b, a, edge, total, 0);
   });
+  /* 통행 가능한 그래프를 먼저 고정한다. 차단 끝점을 먼저 넣으면 근처의
+     서로 다른 통행 가능 노드가 차단점 하나를 통해 합쳐질 수 있다.
+     아래 인접표는 입구 탐색용이며 차량 탐색 인접표에는 넣지 않는다. */
+  const deniedAdj = new Map(), entranceNodes = new Set();
+  for(const edge of edges.filter(e => e.denied)){
+    edge.a = nodeOf(edge.co[0]); edge.b = nodeOf(edge.co.at(-1));
+    for(const [a, b, start, end] of [[edge.a, edge.b, 0, edge.total], [edge.b, edge.a, edge.total, 0]]){
+      if(!deniedAdj.has(a)) deniedAdj.set(a, []);
+      deniedAdj.get(a).push({ to:b, edge, start, end, cost:edge.meters });
+      if(adj.has(a)) entranceNodes.add(a);
+    }
+  }
   /* 연결 요소는 실패 사유용이다. 연결 요소를 바꿔 입력점을 이동시키지 않는다. */
   const comp = new Int32Array(pts.length).fill(-1);
   let nc = 0;
@@ -126,9 +155,11 @@ function buildGraph(){
     }
     nc++;
   }
-  GRAPH = { pts, adj, edges, comp, parts:nc, blocked, invalidGeometry, features:feats,
-            costFromLedger: RV != null && noCost === 0 };
-  return GRAPH;
+  const assumed = scenario && (scenario.blockedUids.size || scenario.openedUids.size);
+  const costFromLedger = !distanceOnly && !assumed && RV != null && noCost === 0;
+  return { pts, adj, deniedAdj, entranceNodes, edges, comp, parts:nc, blocked, invalidGeometry, features:feats,
+    costFromLedger, costMode:distanceOnly ? "distance" : assumed ? "presentation-scenario"
+      : RV ? "vehicle-ledger" : "distance-fallback" };
 }
 
 /* 선의 각 직선 조각에 수직 투영한다. 굽은 도로의 위치는 누적길이로 보존한다.
@@ -157,7 +188,7 @@ function nearestOnRoad(g, c){
 
 /* 질의마다 선택 간선만 임시 분할한다. 동일 선의 두 지점도 한 번에 잘라
    직접 부분 경로를 만들며, 반복 검색이 정본 그래프에 노드를 쌓지 않는다. */
-function splitAtPoints(g, picks){
+function splitAtPoints(g, picks, costOf = e => e.cost){
   const pts = g.pts.slice(), adj = new Map([...g.adj].map(([n, es]) => [n, es.slice()]));
   const byEdge = new Map();
   for(const pick of picks){
@@ -172,7 +203,7 @@ function splitAtPoints(g, picks){
   const link = (a, b, edge) => {
     if(!adj.has(a.node)) adj.set(a.node, []);
     adj.get(a.node).push({ to:b.node, edge, start:a.offset, end:b.offset,
-      cost:edge.cost*Math.abs(b.offset-a.offset)/edge.total });
+      cost:costOf(edge)*Math.abs(b.offset-a.offset)/edge.total });
   };
   for(const [edge, cuts] of byEdge){
     for(const n of new Set([edge.a, edge.b]))
@@ -212,7 +243,7 @@ function pieceFeature(piece, features){
 
 /* ── Dijkstra ────────────────────────────────────────────────
    노드 2천여 개 · 엣지 1천여 개라 이진 힙이면 즉시 끝난다. */
-function dijkstra(g, src, dst){
+function dijkstra(g, src, dst = null){
   const dist = new Float64Array(g.pts.length).fill(Infinity);
   const prev = new Int32Array(g.pts.length).fill(-1);
   const prevEdge = new Array(g.pts.length).fill(null);
@@ -259,10 +290,80 @@ function dijkstra(g, src, dst){
       }
     }
   }
+  return { dist, prev, prevEdge };
+}
+
+function pathTo({ dist, prev, prevEdge }, dst){
   if(!isFinite(dist[dst])) return null;
   const edges = [];
   for(let v = dst; prev[v] !== -1; v = prev[v]) edges.push(prevEdge[v]);
   return edges.reverse();
+}
+
+/* 차단 골목 내부에서 경계까지의 거리만 조사한다. 이 선들은 차량 경로가
+   아니다. 다른 도로로 건너뛰거나 비용 미확인 도로를 차단도로처럼 잇지 않는다. */
+function roadCandidates(g, place, nearest){
+  if(place.roadC != null || !nearest.edge.denied) return [{ pick:nearest }];
+  const start = { ...nearest };
+  const query = splitAtPoints({ pts:g.pts, adj:g.deniedAdj }, [start], e => e.meters);
+  const paths = dijkstra(query, start.node);
+  const candidates = [];
+  for(const node of g.entranceNodes){
+    const path = pathTo(paths, node);
+    if(!path) continue;
+    // 노드에 접한 통행 가능 간선 위의 정확한 끝점을 사용한다.
+    const edge = g.adj.get(node)[0].edge;
+    const offset = edge.a === node ? 0 : edge.total;
+    const coordinate = pointAt(edge, offset);
+    candidates.push({ pick:{ edge, offset, coordinate },
+      entrance:{ blockedRoadName:g.features[nearest.edge.fi].properties?.road_name || "도로명 없음",
+        remainingRoadMeters:paths.dist[node], gapDistance:nearest.dist,
+        projectedCoordinate:nearest.coordinate,
+        entrancePath:path.slice().reverse().map(p => pieceFeature(
+          { ...p, start:p.end, end:p.start }, g.features)) } });
+  }
+  return candidates;
+}
+
+function describeAccess(g, places, candidates){
+  return candidates.map((candidate, i) => {
+    const { pick, entrance } = candidate, p = places[i];
+    const distance = mdist(p.c, pick.coordinate);
+    return { role:i ? "to" : "from", placeCoordinate:p.c, roadCoordinate:pick.coordinate,
+      distance, unverified:Boolean(entrance) || distance > NODE_TOL,
+      selection:p.roadC != null ? "manual" : entrance ? "entrance" : "nearest",
+      roadName:g.features[pick.edge.fi].properties?.road_name || "도로명 없음", ...entrance };
+  });
+}
+
+/* 입구 후보 중 차단 도로를 따라 남는 거리가 짧은 조합을 먼저 고른다.
+   같은 거리면 기존 차량 경로 비용, 좌표 순으로 고정한다. 접근 거리와
+   차량 비용을 임의 가중치로 합치지 않는다. 직접 지정한 지점은 대체하지 않는다. */
+function selectRoadRoute(g, fromCandidates, toCandidates){
+  const pairs = [];
+  for(const a of fromCandidates) for(const b of toCandidates){
+    if(g.comp[a.pick.edge.a] !== g.comp[b.pick.edge.a]) continue;
+    pairs.push({ candidates:[a, b], remaining:(a.entrance?.remainingRoadMeters || 0)
+      + (b.entrance?.remainingRoadMeters || 0) });
+  }
+  const coordinateOrder = (a, b) => {
+    const ac = a.candidates.flatMap(c => c.pick.coordinate), bc = b.candidates.flatMap(c => c.pick.coordinate);
+    for(let i = 0; i < ac.length; i++) if(ac[i] !== bc[i]) return ac[i]-bc[i];
+    return 0;
+  };
+  pairs.sort((a, b) => a.remaining-b.remaining || coordinateOrder(a, b));
+  let best = null;
+  for(const pair of pairs){
+    if(best && pair.remaining > best.remaining+EPS) break;
+    const picks = pair.candidates.map(c => ({ ...c.pick }));
+    const query = splitAtPoints(g, picks);
+    const paths = dijkstra(query, picks[0].node, picks[1].node);
+    const edges = pathTo(paths, picks[1].node);
+    if(!edges) continue;
+    const cost = paths.dist[picks[1].node];
+    if(!best || cost < best.cost-EPS) best = { ...pair, edges, cost };
+  }
+  return best;
 }
 
 /* ── 그리기 ──────────────────────────────────────────────────
@@ -283,45 +384,96 @@ export function initRoute(routeVehicle){
         12, ["max", 3.5, ["*",["coalesce",["get","width_min_m"],4], 2.2, PXM(12)]],
         20, ["max", 8, ["*",["coalesce",["get","width_min_m"],4], 2.2, PXM(20)]]] }},
     map.getLayer("seg-l") ? "seg-l" : undefined);
+  map.addSource("od-access", { type:"geojson", data:EMPTY });
+  map.addLayer({ id:"od-access-l", type:"line", source:"od-access",
+    paint:{ "line-color":"#ffab2e", "line-width":2.5, "line-dasharray":[2, 2] } });
+  map.addSource("od-road-points", { type:"geojson", data:EMPTY });
+  map.addLayer({ id:"od-road-points-dot", type:"circle", source:"od-road-points",
+    paint:{ "circle-radius":6, "circle-color":["match",["get","role"],"from","#3d8dff","#23ba80"],
+      "circle-stroke-color":"#fff", "circle-stroke-width":2 } });
+  map.addLayer({ id:"od-road-points-label", type:"symbol", source:"od-road-points",
+    layout:{ "text-field":["get","label"], "text-size":11, "text-anchor":"top",
+      "text-offset":[0, 1], "text-allow-overlap":true },
+    paint:{ "text-color":"#fff", "text-halo-color":"#141c28", "text-halo-width":2 } });
 }
 
-function draw(features){
-  const src = S.map && S.map.getSource && S.map.getSource("od-route");
+function draw(features, source = "od-route"){
+  const src = S.map && S.map.getSource && S.map.getSource(source);
   if(src) src.setData({ type:"FeatureCollection", features });
 }
 
-export function clearRoute(){ draw([]); }
+function drawAccess(access){
+  // 입구 안쪽의 차단 도로 형상과 시설 위치 차이를 구분한다. 둘 다 차량 경로에서 제외한다.
+  const features = [];
+  for(const a of access){
+    if(a.entrancePath) features.push(...a.entrancePath.map(f => ({ ...f,
+      properties:{ role:a.role, status:"vehicle_excluded" } })));
+    if((a.gapDistance ?? a.distance) > NODE_TOL) features.push({ type:"Feature",
+      properties:{ role:a.role, status:"unverified" },
+      geometry:{ type:"LineString", coordinates:[a.placeCoordinate, a.projectedCoordinate || a.roadCoordinate] },
+    });
+  }
+  draw(features, "od-access");
+  draw(access.map(a => ({ type:"Feature", properties:{ role:a.role,
+    label:`${a.selection === "entrance" ? "골목 입구" : "도로"} ${a.role === "from" ? "출발" : "도착"}${a.selection === "manual" ? " · 지정" : a.unverified ? " · 후보" : ""}` },
+    geometry:{ type:"Point", coordinates:a.roadCoordinate },
+  })), "od-road-points");
+}
+
+export function clearRoute(){
+  draw([]); draw([], "od-access"); draw([], "od-road-points");
+}
 
 /* 두 지점으로 경로를 찾고 그린다. 요약을 돌려주고, 화면 문구는 패널이 만든다.
    실패도 사유와 함께 돌려준다 — 빈 결과만 주면 "안 눌렀나" 로 읽힌다. */
 export function computeRoute(from, to){
   if(!(from && to)){ clearRoute(); return null; }
-  const fail = (code, reason, snap) => { clearRoute(); return { ok:false, code, reason, snap }; };
-  if([from.c, to.c].some(c => !Array.isArray(c) || c.length < 2 || !c.slice(0, 2).every(Number.isFinite)))
+  const result = calculateRoute(graph(), from, to);
+  draw(result.features);
+  drawAccess(result.access);
+  return result;
+}
+
+function fail(code, reason, access = []){
+  return { ok:false, code, reason, access, snap:access.map(a => a.distance),
+    accessUnverified:access.some(a => a.unverified), features:[], cost:null };
+}
+
+/* 지도·전역 그래프를 변경하지 않는 계산. 일반 경로와 비교 경로가 같은
+   투영·입구 선택·부분 간선·다익스트라를 사용하도록 한 곳에 둔다. */
+function calculateRoute(g, from, to){
+  if([from, to].some(p => !p || !validPoint(p.c) || (p.roadC != null && !validPoint(p.roadC))))
     return fail("invalid_point", "출발·도착 좌표를 확인할 수 없습니다");
-  const g = GRAPH && GRAPH.features === S.DATA?.segRaw ? GRAPH : buildGraph();
   if(g.invalidGeometry || !g.edges.length)
     return fail("invalid_graph", "도로망 형상을 읽지 못했습니다");
-  const a = nearestOnRoad(g, from.c), b = nearestOnRoad(g, to.c);
+  const a = nearestOnRoad(g, from.roadC ?? from.c), b = nearestOnRoad(g, to.roadC ?? to.c);
   if(!a || !b) return fail("invalid_graph", "출발·도착을 대조할 도로 선이 없습니다");
-  const snap = [a.dist, b.dist];
+  const originalAccess = describeAccess(g, [from, to], [{ pick:a }, { pick:b }]);
   for(const [i, pick] of [a, b].entries()){
     const name = i ? "도착지" : "출발지";
-    // NODE_TOL은 위치·노드 수치 정밀도일 뿐 도로 밖 진입의 통행 허용치가 아니다.
-    if(pick.dist > NODE_TOL)
-      return fail("access_unverified", `${name}의 도로 도달 미확인 — 최근접 도로까지 ${Math.round(pick.dist)} m입니다. `
-        + "그 사이의 통행은 검증되지 않았습니다. 도로 중심선 위에서 지점을 다시 지정하세요.", snap);
-    if(!pick.edge.allowed)
+    // 직접 지정한 도로 좌표가 데이터 교체 등으로 도로 밖이 되면 재지정한다.
+    if((i ? to : from).roadC != null && pick.dist > NODE_TOL)
+      return fail("invalid_road_point", `${name}의 지정 도로 지점이 현재 도로 선과 맞지 않습니다. 도로 지점을 다시 지정하세요.`);
+    if(!pick.edge.allowed && ((i ? to : from).roadC != null || !pick.edge.denied))
       return fail(pick.edge.denied ? "blocked_endpoint" : "missing_cost",
-        `${name}가 놓인 도로는 ${pick.edge.denied ? "기준 차량 통행 불가" : "차량 비용 자료 미확인"}입니다. 다른 도로로 옮겨 연결하지 않습니다.`, snap);
+        `${name}의 도로 지점은 ${pick.edge.denied ? "기준 차량 통행 불가" : "차량 비용 자료 미확인"}입니다. 직접 지정한 도로를 확인하거나 자동 후보로 되돌려 주세요.`, originalAccess);
   }
-  if(g.comp[a.edge.a] !== g.comp[b.edge.a])
-    return fail("disconnected", `통행 불가 ${g.blocked}구간을 제외하면 선택한 두 도로가 이어지지 않습니다. 다른 도로로 옮겨 연결하지 않습니다.`, snap);
-  const query = splitAtPoints(g, [a, b]);
-  const edges = dijkstra(query, a.node, b.node);
-  if(!edges) return fail("disconnected", "선택한 두 도로 사이의 경로가 없습니다", snap);
+  const candidates = [roadCandidates(g, from, a), roadCandidates(g, to, b)];
+  for(const [i, list] of candidates.entries()) if(!list.length)
+    return fail("no_entrance", `${i ? "도착지" : "출발지"}의 진입 제한 골목과 통행 가능한 도로가 연결되는 입구 후보를 찾지 못했습니다.`, originalAccess);
+  const selected = selectRoadRoute(g, candidates[0], candidates[1]);
+  if(!selected){
+    const hasEntrance = candidates.some(list => list.some(c => c.entrance));
+    return fail(hasEntrance ? "entrance_unreachable" : "disconnected", hasEntrance
+      ? "골목 입구 후보는 있지만 선택한 출발·도착 도로 사이에서 차량 경로가 이어지지 않습니다."
+      : g.costMode === "distance"
+        ? "선택한 두 도로 사이의 도로망이 이어지지 않습니다. 다른 도로로 자동 이동하지 않습니다."
+        : `통행 불가 ${g.blocked}구간을 제외하면 선택한 두 도로가 이어지지 않습니다. 다른 도로로 자동 이동하지 않습니다.`, originalAccess);
+  }
+  const { edges } = selected;
+  const access = describeAccess(g, [from, to], selected.candidates);
+  const snap = access.map(a => a.distance);
   const used = edges.map(e => pieceFeature(e, g.features));
-  draw(used);
 
   const vd = { clear:0, needs_cv:0, unknown:0, blocked:0 };
   let meters = 0;
@@ -334,5 +486,54 @@ export function computeRoute(from, to){
     counted.add(fi);
   });
   return { ok:true, meters, segCount:counted.size, verdicts:vd,
-           snap, costFromLedger:g.costFromLedger };
+    snap, access, accessUnverified:access.some(a => a.unverified), costFromLedger:g.costFromLedger,
+    features:used, cost:selected.cost, costMode:g.costMode };
+}
+
+/* 발표 가정은 명시된 UID에만 적용한다. 잘못된 선택을 조용히 무시하면
+   화면이 실제와 다른 시나리오를 설명하므로 계산 전에 오류를 돌려준다. */
+function validateScenario(scenario){
+  if(scenario == null) return { scenario:null };
+  if(typeof scenario !== "object" || Array.isArray(scenario))
+    return { error:"발표 가정은 차단·허용 구간 목록이어야 합니다." };
+  const known = new Set(((S.DATA && S.DATA.segRaw) || []).map(f => f.properties?.seg_uid));
+  const result = {};
+  for(const key of ["blockedUids", "openedUids"]){
+    const values = scenario[key] ?? [];
+    if(!Array.isArray(values) || values.some(uid => typeof uid !== "string" || !uid.trim()))
+      return { error:"발표 가정의 구간 번호 목록을 확인해 주세요." };
+    const missing = values.filter(uid => !known.has(uid));
+    if(missing.length) return { error:`발표 가정에 현재 도로망에 없는 구간이 있습니다: ${missing.join(", ")}` };
+    result[key] = new Set(values);
+  }
+  const overlap = [...result.blockedUids].filter(uid => result.openedUids.has(uid));
+  if(overlap.length)
+    return { error:`같은 구간을 차단과 통행 허용으로 동시에 지정할 수 없습니다: ${overlap.join(", ")}` };
+  return { scenario:result };
+}
+
+/* 빨간 도로도 포함하는 거리 우선 비교 경로는 상용 내비 결과가 아니다.
+   두 그래프를 독립 생성하므로 발표 가정이 일반 경로나 정본 자료에 남지 않는다.
+   blocked/opened는 vehicle에만 적용하며 baseline은 원래 거리 기준을 유지한다. */
+export function computeRouteComparison(from, to, scenario = null){
+  const validated = validateScenario(scenario);
+  if(validated.error) return {
+    baseline:fail("invalid_scenario", validated.error),
+    vehicle:fail("invalid_scenario", validated.error),
+    assumedFeatures:[],
+  };
+  const vehicleGraph = buildGraph({ scenario:validated.scenario });
+  const baseline = calculateRoute(buildGraph({ distanceOnly:true }), from, to);
+  const vehicle = calculateRoute(vehicleGraph, from, to);
+  // 차량 제외 정책은 여기서만 해석한다. UI가 원본 폭·비용으로 재판정하지 않는다.
+  // 비용 미확인 간선은 denied가 아니므로 통행 불가 거리로 잘못 합산하지 않는다.
+  const excludedUids = new Set(vehicleGraph.edges.filter(e => e.denied)
+    .map(e => vehicleGraph.features[e.fi].properties?.seg_uid));
+  baseline.excludedMeters = baseline.ok ? baseline.features.reduce((sum, f) => sum +
+    (excludedUids.has(f.properties.seg_uid) ? f.properties.length_m : 0), 0) : null;
+  // 가정 범위의 형상도 계산 결과에 싣는다. UI에서 내부 조인 키를 다시 해석하지 않는다.
+  const assumedFeatures = validated.scenario ? vehicleGraph.features.filter(f =>
+    validated.scenario.blockedUids.has(f.properties?.seg_uid) ||
+    validated.scenario.openedUids.has(f.properties?.seg_uid)) : [];
+  return { baseline, vehicle, assumedFeatures };
 }
