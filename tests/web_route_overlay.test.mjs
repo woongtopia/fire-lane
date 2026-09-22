@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import test from "node:test";
-import {createRouteOverlay} from "../web/js/ui/route-overlay.js";
+import {createRouteOverlay} from "../web/js/demo/route-overlay.js";
 const {JSDOM} = createRequire(import.meta.url)("jsdom");
 const COLORS = {baseline:"#dbe6f3",vehicle:"#439bff"};
 const feature = coordinates => ({type:"Feature",properties:{verdict:"needs_cv"},
@@ -13,7 +13,7 @@ function setup(t){
   const dom = new JSDOM('<!doctype html><div id="map"><div id="canvas"><canvas></canvas></div></div>');
   globalThis.document = dom.window.document;
   const style = document.createElement("style");
-  style.textContent = readFileSync(new URL("../web/style.css",import.meta.url),"utf8");
+  style.textContent = readFileSync(new URL("../web/demo.css",import.meta.url),"utf8");
   document.head.appendChild(style);
   const host = document.getElementById("canvas"), events = new Map();
   let project = ([lng,lat]) => ({x:lng*10,y:lat*10});

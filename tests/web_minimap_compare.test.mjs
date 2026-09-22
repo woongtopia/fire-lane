@@ -22,7 +22,7 @@ const comparison = () => ({baseline:[line([[126.92,35.15],[126.93,35.16]])],
   vehicle:[focus],focusFeatures:[focus],colors:{baseline:"#dbe6f3",vehicle:"#439bff"}});
 const detailHandlers = ["dragPan","scrollZoom","doubleClickZoom","touchZoomRotate"];
 
-async function setup(t){
+async function setup(t, {demo = true} = {}){
   const dom = new JSDOM('<!doctype html><body><div id="minimap"></div></body>');
   globalThis.document = dom.window.document;
   S.lightTheme = false; S.dispatchMode = false; S.miniMap = null;
@@ -60,7 +60,8 @@ async function setup(t){
     jumpTo(options){ this.jumps.push(options); this.cameraBounds=null; this.camera=options; }
   }
   globalThis.maplibregl = {Map:MiniMap};
-  const module = await import(`../web/js/ui/minimap.js?mini-test=${serial++}`);
+  const module = demo ? await import(`../web/js/demo/minimap.js?mini-test=${serial++}`)
+    : await import("../web/js/ui/minimap.js");
   t.after(() => dom.window.close());
   return {module,host:document.getElementById("minimap"),
     init:(features = [focus]) => module.initMiniMap({type:"FeatureCollection",features}, {type:"FeatureCollection",features:[]}),
@@ -327,6 +328,34 @@ test("로드 대기 중 가정을 해제하면 지연된 비교선이나 상세 
   assert.equal(S.miniMap.getLayer("mview-l").layout.visibility,"visible");
   assert.equal(S.miniMap.getLayer("mroute-l").layout.visibility,"visible","로드 전에 해제한 숨김 요청은 남지 않는다");
   assert.deepEqual(S.miniMap.frames.at(-1).bounds,S.VIEW.emdBounds);
+});
+
+test("기본 미니맵은 데모 모듈 없이 개요만 만들고 이전 확장 스타일을 이어받지 않는다",async t => {
+  const demo = await setup(t);
+  demo.init(); demo.load();
+  demo.module.setMiniVerdictsVisible(false);
+  demo.module.setMiniComparison(comparison());
+  const ui = await setup(t,{demo:false});
+  ui.init(); ui.load();
+  const mini = S.miniMap;
+  assert.equal(ui.module.setMiniComparison,undefined,"기본 모듈에는 데모 제어 API가 없다");
+  assert.deepEqual([...mini.sources.keys()],["mbase","mbnd","mroute","mview"]);
+  assert.equal([...mini.layers.keys()].some(id => id.startsWith("mcompare") || id.startsWith("mview-center")),false);
+  assert.equal(ui.host.querySelector(".mini-detail-title"),null);
+  assert.equal(ui.host.classList.contains("route-detail"),false);
+  assert.equal(ui.host.classList.contains("show"),false);
+  assert.equal(mini.getLayer("mroute-l").layout.visibility,"visible");
+  for(const name of detailHandlers) assert.equal(mini[name].isEnabled(),false);
+  S.lightTheme = true; S.dispatchMode = true;
+  ui.module.styleMiniTheme(); ui.module.styleMiniRoute();
+  assert.equal(mini.getLayer("mroute-l").layout.visibility,"visible");
+  assert.deepEqual(mini.getLayer("mroute-l").paint["line-width"],["match",["get","verdict"],"clear",2,1]);
+  const previousView = mini.getSource("mview").data;
+  ui.setZoom(18,{type:"wheel"});
+  assert.equal(ui.host.classList.contains("show"),true);
+  assert.notEqual(mini.getSource("mview").data,previousView);
+  assert.equal(mini.jumps.length,0,"개요는 큰 지도 이동 시 카메라를 따라가지 않는다");
+  assert.equal(mini.frames.length,0,"공통 모듈은 새 상세 프레임을 만들지 않는다");
 });
 
 test("VWorld와 CARTO 대체 모드는 초기화·밝고 어두운 테마·비교 해제 후에도 각 공급자를 유지한다",async () => {

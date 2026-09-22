@@ -16,8 +16,8 @@ let caseId = 0;
 const point = (name, c) => ({ type:"Feature", properties:{ name, addr:"검수용 합성 주소" },
   geometry:{ type:"Point", coordinates:c } });
 
-async function setup(t){
-  const dom = new JSDOM('<!doctype html><body><div id="map"><div id="canvas"><canvas></canvas></div></div><div id="od"></div></body>', {url:"http://localhost/"});
+async function setup(t,{demo=false,url="http://localhost/"}={}){
+  const dom = new JSDOM('<!doctype html><body><div id="map"><div id="canvas"><canvas></canvas></div></div><div id="od"></div></body>', {url});
   const w = dom.window;
   globalThis.document = w.document;
   globalThis.location = w.location;
@@ -48,6 +48,7 @@ async function setup(t){
     jumpTo:camera => jumps.push(camera), resize:noop,
     getZoom:() => 17, flyTo:noop, fitBounds:(bounds, options) => frames.push({ bounds, options }),
     on:(event, cb) => events.set(event, cb),
+    fire:(event) => events.get(event)?.(),
     off:(event, cb) => {if(events.get(event) === cb) events.delete(event);},
   };
   S.DATA = {
@@ -60,7 +61,8 @@ async function setup(t){
   // 모듈의 OD 상태만 테스트별로 분리한다. 소스 코드를 복제/변환하지 않는다.
   const { initOD } = await import(new URL(
     `../web/js/ui/od.js?od-state-test=${++caseId}`, import.meta.url));
-  initOD();
+  const {createDemoRouteView} = demo ? await import("../web/js/demo/controller.js") : {};
+  initOD(demo ? {routeView:ctx => createDemoRouteView(ctx,{autoStart:false})} : {});
   t.after(() => w.close());
   const find = selector => w.document.querySelector(selector);
   const input = (role, value) => {
@@ -424,8 +426,22 @@ test("좁은 창은 위쪽 패널을 제외한 지도 영역에 시설과 도로
     "지도가 패널 아래로 분리되면 패널 높이를 두 번 더하지 않는다");
 });
 
+test("기본 OD는 이전 데모 URL에서도 비교 버튼·가정·전용 레이어를 만들지 않는다", async t => {
+  const ui = await setup(t,{url:"http://localhost/?demo=station-detour&present=1"});
+  await roadFixture();
+  assert.equal(ui.find('[data-act="demo"]'),null);
+  assert.equal(ui.find('[data-act="compare"]'),null);
+  assert.equal(ui.find(".route-overlay"),null);
+  assert.equal([...ui.sources.keys()].filter(id => id.startsWith("compare-")).length,0);
+  assert.equal(S.od.from,null);
+  assert.equal(S.od.to,null);
+  chooseStation(ui.find);
+  chooseShop(ui);
+  assert.ok(ui.sources.get("od-route").data.features.length,"기본 단일 경로는 계속 동작한다");
+});
+
 test("발표 예시는 대인센터부터 같은 남쪽 교차점까지 1.54km와 1.60km를 비교하고 센터 접근을 분리한다", async t => {
-  const ui = await setup(t);
+  const ui = await setup(t,{demo:true});
   await comparisonFixture();
   const originalRoad = structuredClone({data:ui.sources.get("seg").data,paint:ui.layers.get("seg-l").paint});
   ui.find('[data-act="demo"]').click();
@@ -490,7 +506,7 @@ test("발표 예시는 대인센터부터 같은 남쪽 교차점까지 1.54km�
 });
 
 test("발표 가정 해제는 같은 지점의 원자료 1.54km 경로로 돌아가며 도로·비용을 수정하지 않는다", async t => {
-  const ui = await setup(t);
+  const ui = await setup(t,{demo:true});
   const costs = await comparisonFixture();
   const before = JSON.stringify({ features:S.DATA.segRaw, costs });
   ui.find('[data-act="demo"]').click();
@@ -511,9 +527,9 @@ test("발표 가정 해제는 같은 지점의 원자료 1.54km 경로로 돌아
 });
 
 test("경로 판정색은 끝점 밖 도로·실패한 경로를 포함하지 않고 다음 비교에서 교체된다", async t => {
-  const ui = await setup(t);
+  const ui = await setup(t,{demo:true});
   await roadFixture();
-  const {drawComparison,clearComparison} = await import("../web/js/ui/route-comparison.js");
+  const {drawComparison,clearComparison} = await import("../web/js/demo/route-comparison.js");
   const raw = structuredClone(S.DATA.segRaw);
   const partial = {...raw[0],geometry:{type:"LineString",coordinates:[[126.9202,35.15],[126.9207,35.15]]}};
   drawComparison({baseline:{ok:true,features:[partial]},vehicle:{ok:false,features:raw}});
@@ -525,7 +541,7 @@ test("경로 판정색은 끝점 밖 도로·실패한 경로를 포함하지 �
 });
 
 test("비교 끄기와 초기화는 비교선을 지우고 원본 판정색 표시 상태를 복구한다", async t => {
-  const ui = await setup(t);
+  const ui = await setup(t,{demo:true});
   await comparisonFixture();
   const originalRoad = structuredClone({data:ui.sources.get("seg").data,paint:ui.layers.get("seg-l").paint});
   for(const action of ["compare", "reset"]){
@@ -551,7 +567,7 @@ test("비교 끄기와 초기화는 비교선을 지우고 원본 판정색 표�
 });
 
 test("GIS 화면에서 발표 예시와 전체·골목 확대를 사용해도 시설 표시와 두 경로를 보존한다", async t => {
-  const ui = await setup(t);
+  const ui = await setup(t,{demo:true});
   await comparisonFixture();
   S.map.addLayer({ id:"m-test-visible", type:"symbol", layout:{ visibility:"visible" } });
   S.map.addLayer({ id:"m-hyd-sign", type:"symbol", layout:{ visibility:"visible" },paint:{"icon-opacity":0.8} });
@@ -596,9 +612,9 @@ test("GIS 화면에서 발표 예시와 전체·골목 확대를 사용해도 �
 });
 
 test("장소 변경과 맞바꾸기 이후에도 차단·허용 가정은 명시적으로 해제할 때까지 유지한다", async t => {
-  const ui = await setup(t);
+  const ui = await setup(t,{demo:true});
   await comparisonFixture();
-  const { setMiniComparison } = await import("../web/js/ui/minimap.js");
+  const { setMiniComparison } = await import("../web/js/demo/minimap.js");
   assert.doesNotThrow(() => setMiniComparison(null), "미니맵을 초기화하지 않은 하네스도 해제를 처리한다");
   ui.find('[data-act="demo"]').click();
   const roadStart = ui.sources.get("compare-baseline").data.features[0].geometry.coordinates[0];

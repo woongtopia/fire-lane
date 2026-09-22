@@ -32,9 +32,7 @@
 import { S } from "../state.js";
 import { $ } from "../dom.js";
 import { searchPlaces } from "./places.js";
-import { computeRoute, computeRouteComparison, clearRoute, projectRoadPoint } from "./route.js";
-import { DETOUR_DEMO, initComparison, drawComparison, clearComparison,
-  comparisonHTML, frameComparison } from "./route-comparison.js";
+import { computeRoute, clearRoute, projectRoadPoint } from "./route.js";
 import { makeOdPinImage, OD_PIN_W, OD_PIN_H } from "../icons/odpin.js";
 
 /* 색. 출발은 **흰 면에 파란 글자**, 도착은 **파란 면에 흰 글자**다.
@@ -69,9 +67,7 @@ let MODE = null;        // "search" | "sta"
 let SEL = -1;           // 목록에서 키보드로 고른 줄
 let OPEN = null;        // 목록을 펼친 칸
 let ROUTE = null;       // ui/route.js 가 낸 마지막 요약
-let COMPARISON = null;
-let COMPARE = false;
-let DEMO = false;
+let ROUTE_VIEW = null;  // 별도 페이지에서 선택적으로 주입하는 경로 표시 확장
 let PICK_ERROR = "";    // 도로 지정 중 자료가 없으면 이전 지점을 보존한다
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g,
@@ -226,7 +222,8 @@ function accessHTML(){
 }
 
 function routeHTML(){
-  if(COMPARE && COMPARISON) return comparisonHTML(COMPARISON,DEMO);
+  const summary = ROUTE_VIEW?.summaryHTML();
+  if(summary) return summary;
   if(!(OD.from && OD.to)) return "";
   if(!ROUTE) return "";
   if(!ROUTE.ok)
@@ -262,11 +259,7 @@ function render(){
   const any = Boolean(OD.from || OD.to);
   const openKey = OPEN, openMode = MODE;
   HOST.innerHTML = `
-    <div class="compare-actions">
-      <button type="button" data-act="compare" aria-pressed="${COMPARE}">${COMPARE ? "비교 끄기" : "두 경로 비교"}</button>
-      <button type="button" data-act="demo">대인센터 → 골목 비교</button>
-    </div>
-    ${DEMO ? '<p class="compare-demo-note">두 골목의 원자료는 노랑입니다.<br>CCTV 판정 가정: 서쪽 통행 불가 · 동쪽 통행 가능<br><button type="button" data-act="demo-off">가정 해제 · 원자료로 비교</button></p>' : ""}
+    ${ROUTE_VIEW?.controlsHTML() || ""}
     ${fieldHTML("from")}
     <div class="od-mid">
       <button type="button" class="od-swap" data-act="swap"
@@ -275,8 +268,7 @@ function render(){
     </div>
     ${fieldHTML("to")}
     ${routeHTML()}
-    ${COMPARISON?.baseline?.ok && COMPARISON?.vehicle?.ok
-      ? `<div class="compare-actions compare-view"><button type="button" data-act="compare-frame">전체 경로 보기</button>${DEMO ? '<button type="button" data-act="compare-detail">목적지 골목 확대</button>' : ""}</div>` : ""}
+    ${ROUTE_VIEW?.viewHTML() || ""}
     <div class="od-foot">
       <span class="od-dist" title="두 지점 사이의 직선거리입니다. 도로를 따라간 거리가 아닙니다">직선 <b>${metersText(straightMeters())}</b></span>
       <button type="button" data-act="reset"${any ? "" : " disabled"}>비우기</button>
@@ -358,15 +350,8 @@ function setPoint(key, pt){
 /* 두 지점이 다 있으면 경로를 다시 찾는다. 하나라도 없으면 선을 지운다 —
    옛 경로가 남으면 "지금 이 두 점의 경로" 로 읽힌다. */
 function recompute(){
-  clearComparison();
-  COMPARISON = null;
-  if(COMPARE && OD.from && OD.to){
-    clearRoute();
-    COMPARISON = computeRouteComparison(OD.from,OD.to,DEMO ? DETOUR_DEMO : null);
-    ROUTE = COMPARISON.vehicle;
-    drawComparison(COMPARISON,DEMO);
-    return;
-  }
+  const custom = ROUTE_VIEW?.compute(OD);
+  if(custom){ ROUTE = custom; return; }
   if(OD.from && OD.to){ ROUTE = computeRoute(OD.from, OD.to); return; }
   ROUTE = null; clearRoute();
 }
@@ -404,7 +389,7 @@ function flyTo(pt){
    화면 밖으로 나가 "그려졌는데 안 보이는" 상태가 된다. */
 function frameBoth(){
   if(!(OD.from && OD.to && S.map)) return;
-  if(COMPARISON){ frameComparison(COMPARISON); return; }
+  if(ROUTE_VIEW?.frame()) return;
   const coordinates = [OD.from.c, OD.to.c,
     ...(ROUTE?.access || []).map(a => a.roadCoordinate)];
   const bounds = [
@@ -433,17 +418,9 @@ function swap(){
 }
 
 function reset(){
-  DEMO = false; COMPARISON = null;
-  clearComparison();
+  ROUTE_VIEW?.reset();
   OD.from = OD.to = null; ROUTE = null;
   endPick(); closeDrop(); redraw(); clearRoute(); render();
-}
-
-function showDetourDemo(){
-  COMPARE = true; DEMO = true;
-  OD.from = structuredClone(DETOUR_DEMO.from);
-  OD.to = structuredClone(DETOUR_DEMO.to);
-  endPick(); closeDrop(); redraw(); recompute(); render(); frameBoth();
 }
 
 function pickRow(key, it){
@@ -495,19 +472,8 @@ function bindPanel(){
     const el = e.target.closest("[data-act]");
     if(!el || el.disabled) return;
     const key = el.dataset.role;
+    if(ROUTE_VIEW?.handleAction(el.dataset.act)) return;
     switch(el.dataset.act){
-      case "compare": {
-        COMPARE = !COMPARE; DEMO = false;
-        recompute(); render(); frameBoth(); return;
-      }
-      case "demo": {
-        showDetourDemo(); return;
-      }
-      case "demo-off": {
-        DEMO = false; recompute(); render(); frameBoth(); return;
-      }
-      case "compare-frame": return frameBoth();
-      case "compare-detail": return frameComparison(COMPARISON,true);
       case "sta"  : return toggleStations(key);
       case "pick" : return togglePick(key);
       case "pick-road": return togglePick(key, "road");
@@ -585,11 +551,17 @@ function readStations(){
   });
 }
 
-export function initOD(){
+export function initOD({routeView=null}={}){
   HOST = $("#od");
   readStations();
   addLayers();
-  initComparison();
+  ROUTE_VIEW = routeView?.({
+    refresh(){ recompute(); render(); frameBoth(); },
+    setPoints(from,to){
+      OD.from = from; OD.to = to;
+      endPick(); closeDrop(); redraw(); recompute(); render(); frameBoth();
+    },
+  }) || null;
   S.map.on("click", onMapClick);
   document.addEventListener("keydown", e => {
     if(e.key === "Escape" && OD.picking){ endPick(); render(); }
@@ -597,8 +569,5 @@ export function initOD(){
   if(!HOST || !HOST.addEventListener) return;   // 패널이 없어도 지도는 뜬다
   bindPanel();
   render();
-  const query = new URLSearchParams(document.defaultView?.location.search || "");
-  if(["station-detour","alley-detour"].includes(query.get("demo"))){
-    showDetourDemo();
-  }
+  ROUTE_VIEW?.start();
 }

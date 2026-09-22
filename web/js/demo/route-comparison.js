@@ -18,6 +18,11 @@ const EMPTY = { type:"FeatureCollection", features:[] };
 const COLORS = { baseline:"#dbe6f3", vehicle:"#439bff" };
 let hiddenVerdictLayer = null;
 let routeOverlay = null;
+let themeMap = null;
+function syncTheme(){
+  if(themeMap?.getLayer("compare-verdicts-line"))
+    themeMap.setPaintProperty("compare-verdicts-line","line-color",segColor());
+}
 const esc = s => String(s ?? "").replace(/[&<>\"]/g,
   c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
 const meters = m => Number.isFinite(m) ? (m < 1000 ? `${Math.round(m)} m` : `${(m/1000).toFixed(2)} km`) : "—";
@@ -25,6 +30,9 @@ const point = (c, label, color) => ({ type:"Feature", properties:{label,color},
   geometry:{type:"Point",coordinates:c} });
 export function initComparison(){
   const map = S.map;
+  themeMap?.off?.("firelane:theme",syncTheme);
+  themeMap = map;
+  map.on("firelane:theme",syncTheme);
   routeOverlay?.destroy();
   routeOverlay = createRouteOverlay(map);
   // 전체 도로 대신 실제 경로의 부분 형상만 안내선 아래에 칠한다.
