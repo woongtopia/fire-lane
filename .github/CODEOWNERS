@@ -18,6 +18,10 @@
 /src/contracts/             @marscoolcat @gayeoniii @diyon13 @wlsdnr052475  # !strict
 /web/style.css           @marscoolcat
 /web/index.html          @marscoolcat @gayeoniii
+/web/demo.html           @marscoolcat @gayeoniii
+/web/demo.css            @marscoolcat @gayeoniii
+/web/js/demo/            @marscoolcat @gayeoniii
+/web/js/app.js           @gayeoniii          # !strict
 /web/README.md           @marscoolcat @gayeoniii
 /web/config.js           @marscoolcat @gayeoniii  # !strict
 /web/js/main.js          @gayeoniii          # !strict
