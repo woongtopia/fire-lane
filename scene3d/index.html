@@ -32,11 +32,20 @@
       <h2>도구</h2>
       <div class="buttons">
         <button type="button" id="tool-add" aria-pressed="false" disabled>추가</button>
-        <button type="button" disabled title="다음 단위에서 연결한다">선택</button>
+        <button type="button" id="tool-select" aria-pressed="false" disabled>선택</button>
         <button type="button" disabled title="다음 단위에서 연결한다">이동</button>
         <button type="button" disabled title="다음 단위에서 연결한다">삭제</button>
       </div>
-      <p class="hint" id="tools-hint">3D 화면과 편집 준비가 끝나야 추가할 수 있다. 선택·이동·삭제는 다음 단위다</p>
+      <p class="hint" id="tools-hint">3D 화면과 편집 준비가 끝나야 편집할 수 있다. 이동·삭제는 다음 단위다</p>
+    </section>
+
+    <section id="selection" aria-label="선택한 차량">
+      <h2>선택한 차량</h2>
+      <p id="selection-line" class="hint">없음 — 편집 준비가 끝나면 놓인 차량을 눌러 선택한다</p>
+      <div id="select-result" role="status" aria-live="polite" hidden>
+        <p id="select-result-title"></p>
+        <ul id="select-result-lines" hidden></ul>
+      </div>
     </section>
 
     <section id="placements" aria-label="확정 배치">

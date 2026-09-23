@@ -2066,7 +2066,7 @@ uv run python -m firelane.ngi FILE.ngi      NGI 도엽 레이어·속성 일람
 
 이전 9월 18일 3D 8종과 GIS·ROI·네비 2종은 현재 목록에서 교체하고 Git 이력에 남긴다. 이번 작업은 새 Word·PDF·PPTX·WBS 작성이 아니다. `docs/proposal.docx`는 9월 18일의 이전 검토본이다. MD 8종·노랑 기준 정정이나 공개 Word 갱신은 반영하지 않았다. 현재 구현은 MASTER, 요구는 PRD와 현재 MD, 남은 일은 PLAN으로 확인한다. main 공개 문서가 dev의 최신 참고안과 같다고 가정하지 않는다.
 
-[DB 설계](../outputs/03_데이터베이스설계서.md)의 SQLite 16개 테이블, [시스템·연동 설계](../outputs/05_시스템및연동설계서.md)의 IF-01~05·ScenePackage, 화면 UI-01~06은 구현할 설계다. 현재 저장소에 해당 DB·서버·Android 앱과 실제 장면을 쓰는 3D 편집 런타임이 있다고 보지 않는다. 3D는 합성 시험용 골격으로 합성 장면의 입력 검증·편집 준비 상태 표시와 차량 추가(시험 조건 배치 검사를 통과할 때만 확정)까지 있다(`scene3d/`). 계약은 합의 전 ScenePackage 초안과 배치 정책 초안(`src/contracts/scene_package_draft.json`·`placement_policy_draft.json`)이다. 선택·이동·삭제와 실제 장면 연결은 없고, 실제 자료 모드는 정책 합의 전이라 추가를 확정하지 않는다(DECISIONS §147·DECISIONS §149). MapLibre/deck.gl을 쓰는 기존 정적 GIS와 새 Next.js/React·Capacitor·Three.js 구성을 분리해 확인한다. 구형 DB의 15개체·249속성이나 삭제한 영상 계약을 새 모델로 자동 승계하지 않는다.
+[DB 설계](../outputs/03_데이터베이스설계서.md)의 SQLite 16개 테이블, [시스템·연동 설계](../outputs/05_시스템및연동설계서.md)의 IF-01~05·ScenePackage, 화면 UI-01~06은 구현할 설계다. 현재 저장소에 해당 DB·서버·Android 앱과 실제 장면을 쓰는 3D 편집 런타임이 있다고 보지 않는다. 3D는 합성 시험용 골격으로 합성 장면의 입력 검증·편집 준비 상태 표시, 차량 추가(시험 조건 배치 검사를 통과할 때만 확정)와 차량 선택까지 있다(`scene3d/`). 계약은 합의 전 ScenePackage 초안과 배치 정책 초안(`src/contracts/scene_package_draft.json`·`placement_policy_draft.json`)이다. 이동·삭제와 실제 장면 연결은 없고, 실제 자료 모드는 정책 합의 전이라 추가를 확정하지 않는다(DECISIONS §147·DECISIONS §149·DECISIONS §150). MapLibre/deck.gl을 쓰는 기존 정적 GIS와 새 Next.js/React·Capacitor·Three.js 구성을 분리해 확인한다. 구형 DB의 15개체·249속성이나 삭제한 영상 계약을 새 모델로 자동 승계하지 않는다.
 
 FR-01~18·NFR-01~05는 요구, TC-01~11은 검증 계획의 식별자다. 시험 계획 작성과 실측·앱 통합 시험 통과를 구분하며 미정 합격선·표본·실행 환경은 PLAN에 남긴다. 기존 GIS 산출물·golden·차량 비용은 이번 문서 반영에서 재생성하거나 새 판정으로 바꾸지 않는다.
 

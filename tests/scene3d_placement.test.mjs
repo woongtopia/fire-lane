@@ -15,6 +15,10 @@ import {
   BLOCKING_ROLES, boxPose, decideGroundPick, groundToWorldXYZ, worldToGround,
 } from "../scene3d/view/ground-frame.js";
 import * as press from "../scene3d/app/press.js";
+// 선택 단위의 새 이름은 모듈 전체로 읽는다. 구현 전에는 새 테스트만 하나씩 실패한다.
+import * as editorMod from "../scene3d/core/editor.js";
+import * as frame from "../scene3d/view/ground-frame.js";
+import * as text from "../scene3d/app/status-text.js";
 import {
   checksLine, describeAddResult, describePlacements, describeTools, placementReasonText,
 } from "../scene3d/app/status-text.js";
@@ -740,4 +744,461 @@ test("모든 추가 차단·거부 코드에 화면 문구가 있고 미실행�
   assert.match(describeAddResult(res).title, /veh-1 확정 — 시험 조건 배치 — 실제 배치 검증·통행 판정이 아니다/);
   assert.match(describePlacements(editor.snapshot())[0], /veh-1 · 구역 edit-1 · 중심 \(0\.00, 10\.00\) m · 방향 0° · 차체 기준 외곽 · 시험 조건/);
   assert.equal(describeAddResult({ ok: false, ignored: true }), null);
+});
+
+// ── 차량 선택 ─────────────────────────────────────────────
+// 선택은 편집기가 차량 ID 하나로 기억하고, 화면은 강조만 한다. 확정 배치는 바꾸지 않는다.
+// 화면 강조와 기억한 선택이 어긋나면 선택만 풀고 계속한다. 풀기도 실패하면 편집을 막는다.
+
+/**
+ * 선택 기능이 있는 가짜 화면. selBefore: 강조를 바꾸기 전에 던짐, selSilent: 예외 없이 안 바뀜,
+ * selWrong: 다른 차량을 강조함, afterThrow: 다른 차량을 강조한 뒤 던짐(바꾸다 만 화면),
+ * clearFails: 강조를 풀지 못함, noSelect: 선택 함수가 없는 화면. 실패 옵션은 v.flags 로 나중에도 켠다.
+ */
+function selView({ selBefore = false, selSilent = false, selWrong = false, afterThrow = false, clearFails = false, noSelect = false, initial = [] } = {}) {
+  const v = fakeView({ initial });
+  if (noSelect) return v;
+  const f = { selBefore, selSilent, selWrong, afterThrow, clearFails };
+  v.flags = f;
+  let marked = [];
+  v.setSelected = (id) => {
+    if (f.selBefore) throw new TypeError("material lost");
+    if (id !== null && !v.ids.includes(id)) throw new Error("no such vehicle");
+    if (f.selSilent) return;
+    if (id === null) {
+      if (!f.clearFails) marked = [];
+      return;
+    }
+    marked = f.selWrong || f.afterThrow ? [v.ids.find((x) => x !== id) ?? "ghost"] : [id];
+    if (f.afterThrow) throw new TypeError("half applied");
+  };
+  v.selectedIds = () => [...marked];
+  v.forceMarked = (list) => { marked = [...list]; };  // 화면 강조가 버그로 바뀐 상황을 만든다
+  return v;
+}
+
+const veh = (placementId) => ({ ok: true, placementId });
+const miss = (cause) => ({ ok: false, cause });
+
+/** 차량 두 대(veh-1·veh-2)를 놓은 편집기. 로그는 비운 상태로 돌려준다. */
+function withTwo(opts = {}) {
+  const stub = logStub();
+  const view = selView(opts);
+  const editor = createEditor({ result: readyResult(), policyRead: policyOk(), view, log: stub.log });
+  for (const p of [[0, 10], [0, -10]]) {
+    editor.beginAdd();
+    assert.equal(editor.requestAdd(at(p)).ok, true);
+  }
+  stub.lines.splice(0);
+  return { editor, view, stub };
+}
+
+test("선택은 추가와 따로 판정한다 — 정책·실제 모드 문제로는 막히지 않고, 편집 불가·선택 기능 없는 화면에서는 막힌다", () => {
+  const E = editorMod;
+  const noPolicy = createEditor({ result: readyResult(), policyRead: { ok: false, code: POLICY_ERROR.UNREADABLE, message: "x" }, view: selView() });
+  assert.equal(noPolicy.gate().ok, false);
+  assert.equal(noPolicy.selectGate().ok, true, "배치 정책이 없어도 선택은 된다");
+  const real = createEditor({ result: readyResult(BASE, "real"), policyRead: policyOk(), view: selView() });
+  assert.deepEqual(real.gate().reasons.map((x) => x.code), [EDIT_BLOCK.POLICY_NOT_AGREED], "추가 판정은 그대로다");
+  assert.equal(real.selectGate().ok, true);
+  const plain = createEditor({ result: readyResult(), policyRead: policyOk(), view: fakeView() });
+  assert.deepEqual(plain.selectGate().reasons.map((x) => x.code), [E.SELECT_ERROR.VIEW_CANNOT_SELECT]);
+  assert.equal(plain.gate().ok, true, "선택 기능이 없는 화면에서도 추가는 된다");
+  const notReady = createEditor({ result: { ...readyResult(), editable: false }, policyRead: policyOk(), view: selView() });
+  assert.ok(notReady.selectGate().reasons.some((x) => x.code === EDIT_BLOCK.SCENE_NOT_EDITABLE));
+  assert.equal(notReady.isSelecting(), false);
+  const { editor } = withTwo();
+  assert.equal(editor.isSelecting(), true, "평소에는 선택이 기본 도구다");
+  assert.equal(editor.selectedId(), null);
+});
+
+test("차량을 한 번 누르면 그 차만 선택되고 확정 배치·스냅샷은 바뀌지 않는다", () => {
+  const { editor, view, stub } = withTwo();
+  const before = editor.snapshot();
+  const r = editor.requestSelect(veh("veh-2"));
+  assert.equal(r.ok, true);
+  assert.equal(r.changed, true);
+  assert.equal(editor.selectedId(), "veh-2");
+  assert.deepEqual(view.selectedIds(), ["veh-2"]);
+  assert.deepEqual(editor.snapshot(), before, "선택은 확정 배치가 아니다");
+  assert.equal(Object.hasOwn(editor.snapshot(), "selected"), false);
+  assert.deepEqual(stub.events(), [EVENT.VEHICLE_SELECTED]);
+  assert.ok(stub.lines[0].includes("placement_id=veh-2"), stub.lines[0]);
+  editor.requestSelect(veh("veh-1"));
+  assert.equal(editor.selectedId(), "veh-1", "다른 차를 누르면 선택이 옮겨 간다");
+  assert.deepEqual(view.selectedIds(), ["veh-1"]);
+  const n = stub.lines.length;
+  const again = editor.requestSelect(veh("veh-1"));
+  assert.equal(again.ok, true);
+  assert.equal(again.changed, false, "같은 차를 다시 눌러도 풀리지 않는다");
+  assert.equal(stub.lines.length, n, "바뀐 게 없으면 사건을 남기지 않는다");
+});
+
+test("차량이 아닌 곳(지면·건물·CCTV·하늘)을 누르면 선택을 풀고, 선택이 없으면 사건을 남기지 않는다", () => {
+  const C = editorMod.VEHICLE_PICK_CAUSE;
+  for (const cause of [C.GROUND_HIT, C.BUILDING_HIT, C.CCTV_HIT, C.NO_HIT]) {
+    const { editor, view, stub } = withTwo();
+    editor.requestSelect(veh("veh-1"));
+    const r = editor.requestSelect(miss(cause));
+    assert.equal(r.ok, true, cause);
+    assert.equal(r.changed, true, cause);
+    assert.equal(editor.selectedId(), null, cause);
+    assert.deepEqual(view.selectedIds(), [], cause);
+    const last = stub.lines.at(-1);
+    assert.ok(last.startsWith(`event=${EVENT.SELECTION_CLEARED} `) && last.includes("placement_id=veh-1")
+      && last.includes(`code=${editorMod.SELECT_CLEAR.PRESS_MISS}`) && last.includes(`cause=${cause}`), last);
+  }
+  const { editor, stub } = withTwo();
+  const r = editor.requestSelect(miss(C.GROUND_HIT));
+  assert.equal(r.changed, false);
+  assert.deepEqual(stub.lines, []);
+});
+
+test("알 수 없는 결과·확정 배치에 없는 차량은 거부하고 선택을 그대로 둔다(로그에 좌표·URL·없는 ID를 남기지 않는다)", () => {
+  const E = editorMod;
+  const { editor, view, stub } = withTwo();
+  editor.requestSelect(veh("veh-1"));
+  const cases = [
+    [miss(E.VEHICLE_PICK_CAUSE.VIEW_HAS_NO_SIZE), { code: E.SELECT_ERROR.PICK_FAILED, cause: E.VEHICLE_PICK_CAUSE.VIEW_HAS_NO_SIZE }],
+    [miss("ray missed at (12.345, 67.89) https://cdn.example/x?sig=abc"), { code: E.SELECT_ERROR.PICK_FAILED, cause: E.VEHICLE_PICK_CAUSE.UNKNOWN }],
+    [veh("veh-99"), { code: E.SELECT_ERROR.UNKNOWN_VEHICLE }],
+    [veh("https://evil.example/a?sig=1"), { code: E.SELECT_ERROR.UNKNOWN_VEHICLE }],
+    [undefined, { code: E.SELECT_ERROR.PICK_FAILED, cause: E.VEHICLE_PICK_CAUSE.UNKNOWN }],
+    [null, { code: E.SELECT_ERROR.PICK_FAILED, cause: E.VEHICLE_PICK_CAUSE.UNKNOWN }],
+    [{ ok: true }, { code: E.SELECT_ERROR.UNKNOWN_VEHICLE }],
+  ];
+  for (const [pick, reason] of cases) {
+    const r = editor.requestSelect(pick);
+    assert.equal(r.ok, false, JSON.stringify(pick));
+    assert.deepEqual(r.reasons, [reason], JSON.stringify(pick));
+    assert.equal(editor.selectedId(), "veh-1");
+    assert.deepEqual(view.selectedIds(), ["veh-1"]);
+  }
+  for (const line of stub.lines) {
+    assert.ok(isAscii(line), line);
+    assert.doesNotMatch(line, /12\.345|sig=|veh-99|evil/, line);
+  }
+  assert.ok(stub.events().filter((x) => x === EVENT.SELECTION_REJECTED).length === cases.length);
+});
+
+test("화면 강조가 실패하면 — 그대로면 거부, 엉뚱하게 바뀌면 선택을 풀고 계속, 풀기도 실패하면 편집을 막는다", () => {
+  const E = editorMod;
+  const before = withTwo({ selBefore: true });
+  const r1 = before.editor.requestSelect(veh("veh-1"));
+  assert.deepEqual(r1.reasons, [{ code: E.SELECT_ERROR.VIEW_SELECT_FAILED, error: "TypeError" }]);
+  assert.equal(before.editor.selectedId(), null);
+  assert.equal(before.editor.gate().ok, true, "편집은 계속된다");
+  assert.equal(before.editor.selectGate().ok, true);
+
+  const silent = withTwo({ selSilent: true });
+  assert.deepEqual(silent.editor.requestSelect(veh("veh-1")).reasons.map((x) => x.code), [E.SELECT_ERROR.VIEW_SELECT_FAILED]);
+  assert.equal(silent.editor.selectedId(), null);
+
+  const wrong = withTwo({ selWrong: true });
+  const r3 = wrong.editor.requestSelect(veh("veh-1"));
+  assert.equal(r3.ok, false);
+  assert.equal(wrong.editor.selectedId(), null, "선택만 푼다");
+  assert.deepEqual(wrong.view.selectedIds(), [], "화면 강조도 푼다");
+  assert.equal(wrong.editor.gate().ok, true, "편집은 계속된다");
+  assert.equal(wrong.editor.beginAdd().ok, true);
+  assert.deepEqual(wrong.stub.events(), [EVENT.SELECTION_CLEARED, EVENT.SELECTION_REJECTED]);
+  assert.ok(wrong.stub.lines[0].includes(`code=${E.SELECT_CLEAR.MISMATCH}`), wrong.stub.lines[0]);
+
+  const stuck = withTwo({ selWrong: true, clearFails: true });
+  stuck.editor.requestSelect(veh("veh-1"));
+  assert.equal(stuck.editor.selectedId(), null);
+  assert.deepEqual(stuck.editor.gate().reasons.map((x) => x.code), [EDIT_BLOCK.VIEW_STATE_DIVERGED], "풀지 못하면 편집을 막는다");
+  assert.equal(stuck.editor.beginAdd().ok, false);
+  assert.equal(stuck.editor.isSelecting(), false);
+  assert.ok(stuck.stub.events().includes(EVENT.VIEW_STATE_DIVERGED));
+});
+
+test("요청 첫머리에서 화면 강조와 기억한 선택이 다르면 선택만 풀고 그 요청을 이어서 처리한다", () => {
+  const E = editorMod;
+  const { editor, view, stub } = withTwo();
+  editor.requestSelect(veh("veh-1"));
+  stub.lines.splice(0);
+  view.forceMarked(["veh-2"]);  // 화면 쪽 버그로 강조가 바뀌었다
+  const r = editor.requestSelect(veh("veh-2"));
+  assert.equal(r.ok, true);
+  assert.equal(editor.selectedId(), "veh-2");
+  assert.deepEqual(view.selectedIds(), ["veh-2"]);
+  assert.deepEqual(stub.events(), [EVENT.SELECTION_CLEARED, EVENT.VEHICLE_SELECTED]);
+  assert.ok(stub.lines[0].includes(`code=${E.SELECT_CLEAR.MISMATCH}`) && stub.lines[0].includes("placement_id=veh-1"), stub.lines[0]);
+  assert.equal(r.mismatchCleared, true);
+  assert.ok(text.describeSelectResult(r).lines.some((l) => l.includes("선택 표시를 모두 풀었다")));
+  assert.equal(editor.gate().ok, true);
+  view.forceMarked(["veh-1"]);
+  const esc = editor.clearSelection();
+  assert.equal(editor.selectedId(), null, "Esc 도 먼저 어긋남을 푼다");
+  assert.deepEqual(view.selectedIds(), []);
+  assert.equal(esc.ok, true);
+  assert.equal(esc.mismatchCleared, true);
+  assert.equal(esc.changed, true, "선택이 veh-2 에서 없음으로 바뀌었다");
+  assert.ok(stub.lines.at(-1).includes(`code=${E.SELECT_CLEAR.MISMATCH}`) && stub.lines.at(-1).includes("placement_id=veh-2"), stub.lines.at(-1));
+});
+
+test("강조를 바꾸다 말고 던지는 화면 — 풀 수 있으면 선택만 풀고 계속, 못 풀면 편집을 막고 이유·해제를 남긴다", () => {
+  const E = editorMod;
+  const half = withTwo({ afterThrow: true });
+  const r = half.editor.requestSelect(veh("veh-1"));
+  assert.deepEqual(r.reasons, [{ code: E.SELECT_ERROR.VIEW_SELECT_FAILED, error: "TypeError" }]);
+  assert.equal(half.editor.selectedId(), null);
+  assert.deepEqual(half.view.selectedIds(), []);
+  assert.equal(half.editor.gate().ok, true, "편집은 계속된다");
+  assert.deepEqual(half.stub.events(), [EVENT.SELECTION_CLEARED, EVENT.SELECTION_REJECTED]);
+
+  const stuck = withTwo({ afterThrow: true, clearFails: true });
+  const r2 = stuck.editor.requestSelect(veh("veh-1"));
+  assert.deepEqual(r2.reasons.map((x) => x.code), [E.SELECT_ERROR.VIEW_SELECT_FAILED, EDIT_BLOCK.VIEW_STATE_DIVERGED],
+    "편집이 막혔다는 이유도 결과에 싣는다");
+  assert.deepEqual(stuck.editor.gate().reasons.map((x) => x.code), [EDIT_BLOCK.VIEW_STATE_DIVERGED]);
+
+  // 기존 선택이 있을 때 첫머리 대조에서 못 풀면: 편집 차단, 해제 기록(VIEW_STATE_DIVERGED, 이전 ID)
+  const prev = withTwo();
+  prev.editor.requestSelect(veh("veh-1"));
+  prev.stub.lines.splice(0);
+  prev.view.flags.clearFails = true;
+  prev.view.forceMarked(["veh-2"]);
+  prev.editor.requestSelect(veh("veh-2"));
+  assert.equal(prev.editor.selectedId(), null);
+  assert.deepEqual(prev.stub.events(), [EVENT.VIEW_STATE_DIVERGED, EVENT.SELECTION_CLEARED, EVENT.SELECTION_REJECTED]);
+  assert.ok(prev.stub.lines[1].includes(`code=${EDIT_BLOCK.VIEW_STATE_DIVERGED}`) && prev.stub.lines[1].includes("placement_id=veh-1"),
+    prev.stub.lines[1]);
+});
+
+test("선택한 뒤 화면 강조가 조용히 실패하면 기존 선택을 그대로 두고 편집도 계속한다", () => {
+  const E = editorMod;
+  const { editor, view, stub } = withTwo();
+  editor.requestSelect(veh("veh-1"));
+  stub.lines.splice(0);
+  view.flags.selSilent = true;
+  const results = [
+    editor.requestSelect(veh("veh-2")),
+    editor.requestSelect(miss(E.VEHICLE_PICK_CAUSE.GROUND_HIT)),
+    editor.clearSelection(),
+  ];
+  for (const r of results) {
+    assert.equal(r.ok, false);
+    assert.equal(r.changed, false);
+    assert.equal(editor.selectedId(), "veh-1");
+    assert.deepEqual(view.selectedIds(), ["veh-1"]);
+    assert.equal(editor.gate().ok, true, "선택 실패만으로 편집을 막지 않는다");
+  }
+  assert.deepEqual(stub.events(), [EVENT.SELECTION_REJECTED, EVENT.SELECTION_REJECTED, EVENT.SELECTION_REJECTED]);
+});
+
+test("선택 함수가 없는 화면에서 선택 요청·Esc 는 거부만 하고 편집을 막지 않는다", () => {
+  const E = editorMod;
+  const stub = logStub();
+  const plain = createEditor({ result: readyResult(), policyRead: policyOk(), view: fakeView(), log: stub.log });
+  assert.deepEqual(plain.requestSelect(veh("veh-1")).reasons.map((x) => x.code), [E.SELECT_ERROR.VIEW_CANNOT_SELECT]);
+  plain.clearSelection();
+  assert.equal(plain.gate().ok, true);
+  assert.ok(!stub.events().includes(EVENT.VIEW_STATE_DIVERGED), stub.events().join(","));
+  plain.beginAdd();
+  assert.equal(plain.requestAdd(at([0, 10])).ok, true, "추가는 계속된다");
+});
+
+test("차량 목록이 어긋나면 편집을 막고 선택을 풀며, 그 뒤로는 선택 누름을 받지 않는다", () => {
+  const E = editorMod;
+  const { editor, view, stub } = withTwo();
+  editor.requestSelect(veh("veh-1"));
+  view.ids.push("ghost");
+  const r = editor.requestSelect(veh("veh-2"));
+  assert.equal(r.ok, false);
+  assert.equal(editor.selectedId(), null);
+  assert.deepEqual(view.selectedIds(), []);
+  assert.ok(editor.selectGate().reasons.some((x) => x.code === EDIT_BLOCK.VIEW_STATE_DIVERGED));
+  assert.equal(editor.isSelecting(), false);
+  assert.equal(editor.selectSession(), null);
+  const ev = stub.events();
+  assert.ok(ev.includes(EVENT.VIEW_STATE_DIVERGED) && ev.includes(EVENT.SELECTION_CLEARED) && ev.includes(EVENT.SELECTION_REJECTED), ev.join(","));
+  assert.ok(stub.lines.some((l) => l.startsWith(`event=${EVENT.SELECTION_CLEARED} `) && l.includes(`code=${EDIT_BLOCK.VIEW_STATE_DIVERGED}`)));
+  // 막힌 뒤에는 선택 포인터가 누름을 받지 않는다.
+  const picks = [];
+  const sel = press.createSelectPointer({ editor, pick: (e) => { picks.push(e); return veh("veh-1"); } });
+  const n = stub.lines.length;
+  assert.equal(sel.down(pev(1, 1)), false);
+  assert.equal(sel.up(pev(1, 1)), null);
+  assert.equal(picks.length, 0);
+  assert.equal(stub.lines.length, n);
+  // Esc 에서 어긋남을 처음 찾으면 성공으로 보고하지 않는다.
+  const esc = withTwo();
+  esc.editor.requestSelect(veh("veh-1"));
+  esc.view.ids.push("ghost");
+  const er = esc.editor.clearSelection();
+  assert.equal(er.ok, false);
+  assert.deepEqual(er.reasons.map((x) => x.code), [EDIT_BLOCK.VIEW_STATE_DIVERGED]);
+  assert.equal(er.changed, true);
+  assert.ok(esc.stub.lines.some((l) => l.startsWith(`event=${EVENT.SELECTION_CLEARED} `) && l.includes(`code=${EDIT_BLOCK.VIEW_STATE_DIVERGED}`)));
+  assert.equal(esc.editor.clearSelection().ok, true, "원래 막혀 있던 상태의 Esc 는 조용히 둔다");
+  // 추가 경로에서 어긋남을 찾아도 선택을 푼다.
+  const other = withTwo();
+  other.editor.requestSelect(veh("veh-2"));
+  other.view.ids.push("ghost");
+  assert.equal(other.editor.beginAdd().ok, false);
+  assert.equal(other.editor.selectedId(), null);
+  assert.deepEqual(other.view.selectedIds(), []);
+  assert.ok(E.SELECT_CLEAR);
+});
+
+test("추가 흐름은 선택과 섞이지 않는다 — 추가 중 선택 요청은 무시하고, 추가·거부 뒤에도 선택은 그대로, 새 차는 자동 선택하지 않는다", () => {
+  const { editor, view, stub } = withTwo();
+  editor.requestSelect(veh("veh-1"));
+  stub.lines.splice(0);
+  editor.beginAdd();
+  assert.equal(editor.isSelecting(), false);
+  assert.equal(editor.selectSession(), null);
+  assert.equal(editor.requestSelect(veh("veh-2")).ignored, true);
+  assert.deepEqual(stub.lines, [], "추가 중 선택 요청은 사건도 남기지 않는다");
+  const add = editor.requestAdd(at([0, 30]));
+  assert.equal(add.ok, true);
+  assert.equal(add.record.placement_id, "veh-3");
+  assert.equal(editor.selectedId(), "veh-1", "새 차를 자동 선택하지 않는다");
+  assert.deepEqual(view.selectedIds(), ["veh-1"]);
+  assert.deepEqual(stub.events(), [EVENT.PLACEMENT_REQUESTED, EVENT.PLACEMENT_COMMITTED]);
+  assert.equal(editor.isSelecting(), true, "추가가 끝나면 선택 도구로 돌아온다");
+  editor.beginAdd();
+  assert.equal(editor.requestAdd({ ok: false, cause: PICK_CAUSE.VEHICLE_HIT }).ok, false);
+  assert.equal(editor.selectedId(), "veh-1", "추가 모드에서 차를 눌러 거부돼도 선택은 그대로다");
+  editor.beginAdd();
+  editor.cancelAdd();
+  assert.equal(editor.selectedId(), "veh-1", "추가 취소도 선택을 바꾸지 않는다");
+});
+
+test("Esc 로 선택을 풀고, 선택이 없으면 아무 일도 하지 않는다", () => {
+  const E = editorMod;
+  const { editor, view, stub } = withTwo();
+  assert.equal(editor.clearSelection().changed, false);
+  assert.deepEqual(stub.lines, []);
+  editor.requestSelect(veh("veh-2"));
+  const r = editor.clearSelection();
+  assert.equal(r.ok, true);
+  assert.equal(r.changed, true);
+  assert.equal(editor.selectedId(), null);
+  assert.deepEqual(view.selectedIds(), []);
+  assert.ok(stub.lines.at(-1).includes(`code=${E.SELECT_CLEAR.ESCAPE}`), stub.lines.at(-1));
+});
+
+test("누른 곳의 차량 판정은 지면 판정과 같은 가림 규칙을 쓴다", () => {
+  const C = editorMod.VEHICLE_PICK_CAUSE;
+  const pick = frame.decideVehiclePick;
+  assert.deepEqual(pick({ role: "vehicle", distance: 10, placementId: "veh-1" }, 20), { ok: true, placementId: "veh-1" });
+  assert.deepEqual(pick({ role: "vehicle", distance: 20, placementId: "veh-1" }, 20), { ok: true, placementId: "veh-1" }, "같은 거리");
+  assert.deepEqual(pick({ role: "vehicle", distance: 30, placementId: "veh-1" }, 20), { ok: false, cause: C.GROUND_HIT }, "지면 뒤");
+  assert.deepEqual(pick({ role: "building", distance: 10 }, 20), { ok: false, cause: C.BUILDING_HIT }, "건물 뒤의 차는 고르지 않는다");
+  assert.deepEqual(pick({ role: "cctv", distance: 10 }, 20), { ok: false, cause: C.CCTV_HIT });
+  assert.deepEqual(pick(null, 20), { ok: false, cause: C.GROUND_HIT });
+  assert.deepEqual(pick(null, null), { ok: false, cause: C.NO_HIT });
+  assert.deepEqual(pick({ role: "vehicle", distance: 10 }, 20), { ok: false, cause: C.UNKNOWN }, "ID 없는 차량 메시");
+  for (const role of ["vehicle", "building", "cctv"]) {
+    for (const [d, g] of [[10, 20], [20, 20], [30, 20], [10, null]]) {
+      const b = { role, distance: d, placementId: "veh-1" };
+      assert.equal(pick(b, g).ok, decideGroundPick(b, g, [0, 0]).cause === PICK_CAUSE.VEHICLE_HIT, `${role} ${d} ${g}`);
+    }
+  }
+});
+
+test("선택 누름도 누름 한 번 규칙을 쓴다 — 끌기는 시점 회전이라 요청이 아니고, 누르는 중 도구가 바뀌면 요청이 아니다", () => {
+  const { editor } = withTwo();
+  const picks = [];
+  const sel = press.createSelectPointer({ editor, pick: (e) => { picks.push(e); return veh("veh-2"); } });
+  const add = press.createAddPointer({ editor, pick: (e) => at(e.ground) });
+  sel.down(pev(10, 20));
+  const r = sel.up(pev(10, 20));
+  assert.equal(r.ok, true);
+  assert.equal(editor.selectedId(), "veh-2");
+  assert.equal(picks.length, 1);
+  sel.down(pev(10, 20));
+  sel.move(pev(30, 40));
+  assert.equal(sel.up(pev(30, 40)), null, "끌기는 결과가 없다");
+  assert.equal(picks.length, 1, "끌기는 누른 곳도 판정하지 않는다");
+  sel.down(pev(10, 20));
+  add.down(pev(10, 20));
+  editor.beginAdd();  // 선택 도구에서 누른 채 추가를 켰다
+  assert.equal(sel.up(pev(10, 20)), null);
+  assert.deepEqual(add.up(pev(10, 20)), { dragged: true });
+  editor.cancelAdd();
+  editor.beginAdd();
+  sel.down(pev(10, 20));  // 추가 중에 누르고
+  editor.cancelAdd();     // 추가를 취소한 뒤 떼면
+  assert.equal(sel.up(pev(10, 20)), null, "선택 요청이 아니다");
+  sel.down(pev(10, 20));
+  sel.down(pev(50, 60, { pointerId: 2, isPrimary: false }));
+  assert.equal(sel.up(pev(10, 20)), null, "두 손가락 몸짓은 선택이 아니다");
+  assert.equal(sel.down(pev(10, 20)), true);
+  editor.beginAdd();   // 선택 도구에서 누른 채 추가를 켰다가
+  editor.cancelAdd();  // 끈 뒤 떼면(도구는 선택으로 돌아왔지만 세션이 다르다)
+  assert.equal(sel.up(pev(10, 20)), null, "누르는 중 도구가 바뀐 누름은 선택 요청이 아니다");
+  assert.equal(picks.length, 1);
+  assert.equal(editor.selectedId(), "veh-2");
+});
+
+test("누른 채 Esc 로 선택을 풀고 떼면 선택이 되살아나지 않고, 그다음 새 누름은 정상이다", () => {
+  // app/main.js 의 Esc 처리는 press.pressEscape 한 곳을 부른다. 같은 함수를 그대로 부른다.
+  const { editor, view } = withTwo();
+  const picks = [];
+  const sel = press.createSelectPointer({ editor, pick: (e) => { picks.push(e); return veh("veh-1"); } });
+  const add = press.createAddPointer({ editor, pick: (e) => at(e.ground) });
+  const pointers = [add, sel];
+  sel.down(pev(10, 20));
+  sel.up(pev(10, 20));
+  assert.equal(editor.selectedId(), "veh-1");
+  assert.equal(sel.down(pev(10, 20)), true);  // 차 위를 누른 채
+  const r = press.pressEscape({ editor, pointers });
+  assert.equal(r.selection.changed, true);
+  assert.equal(editor.selectedId(), null);
+  assert.equal(sel.up(pev(10, 20)), null, "Esc 전에 시작한 누름은 선택 요청이 아니다");
+  assert.equal(editor.selectedId(), null, "선택이 되살아나지 않는다");
+  assert.deepEqual(view.selectedIds(), []);
+  assert.equal(picks.length, 1, "뗀 곳을 판정하지도 않는다");
+  sel.down(pev(10, 20));
+  assert.equal(sel.up(pev(10, 20)).ok, true, "Esc 뒤 새 누름은 정상 선택이다");
+  assert.equal(editor.selectedId(), "veh-1");
+  // 추가 중 Esc: 진행 중인 누름을 버리고 추가만 취소한다. 선택은 그대로다.
+  editor.beginAdd();
+  add.down(pev(5, 5));
+  const r2 = press.pressEscape({ editor, pointers });
+  assert.equal(r2.addCancelled, true);
+  assert.equal(editor.isAdding(), false);
+  assert.equal(add.up(pev(5, 5)), null);
+  assert.equal(editor.selectedId(), "veh-1");
+  assert.deepEqual(view.ids, ["veh-1", "veh-2"], "확정 배치는 그대로다");
+});
+
+test("선택 관련 코드마다 화면 문구가 있고, 도구 안내·선택 칸·결과 줄이 쉬운 말로 나온다", () => {
+  const E = editorMod;
+  for (const code of Object.values(E.SELECT_ERROR)) assert.notEqual(text.selectReasonText({ code }), code, code);
+  for (const cause of Object.values(E.VEHICLE_PICK_CAUSE)) {
+    const t = text.selectReasonText({ code: E.SELECT_ERROR.PICK_FAILED, cause });
+    assert.ok(!t.includes(cause), `${cause}: ${t}`);
+  }
+  for (const code of Object.values(E.SELECT_CLEAR)) {
+    const d = text.describeSelectResult({ ok: true, changed: true, selected: null, cleared: { code, placement_id: "veh-1" } });
+    assert.ok(d && !d.title.includes(code) && !d.lines.join(" ").includes(code), code);
+  }
+  const ok = { ok: true, reasons: [] };
+  const t = text.describeTools(ok, false, ok);
+  assert.equal(t.selectEnabled, true);
+  assert.equal(t.selectPressed, true);
+  assert.ok(t.hint.includes("이동·삭제는 다음 단위다") && !t.hint.includes("선택·이동·삭제"), t.hint);
+  assert.ok(t.hint.includes("편집 구역"), "추가 조건은 도로가 아니라 편집 구역이다");
+  const adding = text.describeTools(ok, true, ok);
+  assert.equal(adding.selectPressed, false, "추가 중에는 선택 도구가 눌려 있지 않다");
+  const blockedAdd = text.describeTools({ ok: false, reasons: [{ code: EDIT_BLOCK.POLICY_NOT_AGREED }] }, false, ok);
+  assert.ok(blockedAdd.hint.includes("놓인 차량은 눌러서 선택할 수 있다"), blockedAdd.hint);
+  assert.equal(text.describeTools(null, false).selectEnabled, false);
+  const { editor } = withTwo();
+  editor.requestSelect(veh("veh-1"));
+  assert.match(text.describeSelection(editor.snapshot(), "veh-1"), /veh-1 · 구역 edit-1 .* — 시험 조건 배치 — 실제 배치 검증·통행 판정이 아니다/);
+  assert.match(text.describeSelection(editor.snapshot(), null), /없음 — 놓인 차량을 한 번 눌렀다 뗀다/);
+  assert.equal(text.describeSelection(editor.snapshot(), null, { selectGate: ok, adding: true }), "없음", "추가 중에는 선택 안내를 하지 않는다");
+  assert.match(text.describeSelection(editor.snapshot(), null, { selectGate: { ok: false, reasons: [{ code: EDIT_BLOCK.VIEW_STATE_DIVERGED }] } }),
+    /선택할 수 없음 — 화면 표시/);
+  assert.match(text.describeSelection(editor.snapshot(), "veh-1", { selectGate: ok, adding: true }), /veh-1 · /, "선택이 있으면 추가 중에도 보인다");
+  assert.match(text.describeSelectResult({ ok: true, changed: true, selected: "veh-1" }).title, /veh-1 선택 — 확정 배치는 바뀌지 않는다/);
+  assert.match(text.describeSelectResult({ ok: false, reasons: [{ code: E.SELECT_ERROR.UNKNOWN_VEHICLE }] }).title, /선택하지 않았다/);
+  assert.equal(text.describeSelectResult({ ok: true, changed: false }), null, "바뀐 게 없으면 null(앱은 결과 줄을 숨긴다)");
+  assert.equal(text.describeSelectResult(null), null);
 });
