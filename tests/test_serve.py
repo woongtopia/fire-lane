@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import http.client
+import http.server
 import re
 import threading
 import urllib.error
@@ -113,12 +114,32 @@ def test_other_contract_files_are_not_served_even_if_added(tmp_repo):
 
 
 def test_backslash_segment_does_not_leak_outside_files(base_url):
-    """`%5c` 가 든 구간은 표준 처리기가 버린다. 어떤 응답이든 README 내용이 나오면 안 된다."""
+    """`%5c` 가 든 구간이 README 를 열면 안 된다. 어떤 응답이든 README 내용이 나오면 안 된다.
+
+    ★ 응답 상태는 운영체제마다 다르다. Windows 는 `\\` 를 경로 구분자로 봐 그 구간을
+      버리고 scene3d/ 의 index 를 내준다(200). Linux 는 보통 글자로 봐 없는 파일이다(404).
+    """
     readme = (serve.REPO / "README.md").read_text(encoding="utf-8").splitlines()[0]
-    with urllib.request.urlopen(f"{base_url}/scene3d/%2e%2e%5cREADME.md", timeout=5) as r:
-        body = r.read().decode("utf-8", errors="replace")
+    try:
+        with urllib.request.urlopen(f"{base_url}/scene3d/%2e%2e%5cREADME.md", timeout=5) as r:
+            status, body = r.status, r.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as e:
+        status, body = e.code, e.read().decode("utf-8", errors="replace")
+    assert status in (200, 404), status
     assert readme not in body
-    assert "FireLane 3D" in body
+    if status == 200:
+        assert "FireLane 3D" in body, "200 이면 scene3d/ 의 index 여야 한다"
+
+
+def test_directory_requests_do_not_need_python_312_index_pages(tmp_repo, monkeypatch):
+    """CI·Docker 기준인 Python 3.11 의 표준 처리기에는 `index_pages` 가 없다(3.12 에서 생김).
+
+    3.12 개발 PC 에서도 3.11 에서 깨지는 것을 잡도록 그 속성을 지우고 디렉터리를 요청한다.
+    """
+    monkeypatch.delattr(http.server.SimpleHTTPRequestHandler, "index_pages", raising=False)
+    with _running(serve.Scene3DHandler, tmp_repo) as url:
+        assert _status(f"{url}/scene3d/") == 200
+        assert _status(f"{url}/src/contracts/") == 404
 
 
 def test_index_file_link_leaving_the_allow_list_is_not_served(tmp_repo, tmp_path):

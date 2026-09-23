@@ -109,6 +109,10 @@ class Scene3DHandler(NoCacheHandler):
     """3D 편집 골격용. `scene3d/` 와 CONTRACT_FILES 의 계약 초안만 내준다."""
 
     extensions_map: ClassVar[dict[str, str]] = {**NoCacheHandler.extensions_map, **SCENE3D_TYPES}
+    # 디렉터리 요청 때 표준 처리기가 여는 index 파일. Python 3.12 부터 표준 처리기의
+    # 속성이지만 3.11(pyproject·CI·Docker 기준)에는 없고 send_head 안에 같은 두 이름이
+    # 고정돼 있다. 두 버전에서 allowed() 가 표준 처리기와 같은 파일을 보도록 직접 둔다.
+    index_pages = ("index.html", "index.htm")
 
     def end_headers(self):
         for keyword, value in SCENE3D_HEADERS:
