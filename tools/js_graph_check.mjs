@@ -25,15 +25,25 @@
      2. 미해결    import 대상 파일이 실제로 있는가 (오타·이름 변경)
      3. 순환      A → B → A. 브라우저에서는 "지도가 안 뜬다"로만 보인다
 
-   사용:  node tools/js_graph_check.mjs
+   사용:  node tools/js_graph_check.mjs            web/js
+          node tools/js_graph_check.mjs scene3d    저장소 안의 다른 모듈 폴더
+
+   ★ 폴더를 지정했는데 없거나 .js 가 0개면 실패한다. 인자 없는 web/js 는
+     기존대로 없으면 건너뛴다. 지정한 검사가 빈 폴더로 초록불이 되지 않게 한다.
    ════════════════════════════════════════════════════════════ */
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
-import { join, dirname, resolve, relative } from "node:path";
+import { join, dirname, resolve, relative, sep, isAbsolute } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const JS_DIR = join(ROOT, "web", "js");
+const TARGET = process.argv[2];
+const JS_DIR = TARGET === undefined ? join(ROOT, "web", "js") : resolve(ROOT, TARGET);
+const LABEL = relative(ROOT, JS_DIR).split(sep).join("/");
+if (TARGET !== undefined && (LABEL === "" || LABEL.startsWith("..") || isAbsolute(LABEL))) {
+  console.error(`★ 검사 폴더는 저장소 안이어야 한다: ${TARGET}`);
+  process.exit(1);
+}
 
 function walk(dir) {
   if (!existsSync(dir)) return [];
@@ -45,6 +55,10 @@ function walk(dir) {
 
 const files = walk(JS_DIR);
 if (files.length === 0) {
+  if (TARGET !== undefined) {
+    console.error(`★ ${LABEL} 에 검사할 .js 모듈이 없다 — 지정한 폴더를 확인하라`);
+    process.exit(1);
+  }
   console.log("web/js 가 없다 — 검사할 모듈 없음");
   process.exit(0);
 }
@@ -99,10 +113,10 @@ for (const c of cycles) problems.push(`순환  ${c}`);
 
 /* ── 결과 ────────────────────────────────────────────────── */
 if (problems.length) {
-  console.error(`\n★ web/js 검사 실패 — ${problems.length}건\n`);
+  console.error(`\n★ ${LABEL} 검사 실패 — ${problems.length}건\n`);
   problems.forEach(p => console.error("  " + p + "\n"));
   process.exit(1);
 }
 
 const edges = [...graph.values()].reduce((a, d) => a + d.length, 0);
-console.log(`OK  web/js  ${files.length}개 모듈 · import ${edges}개 · 순환 0 · 미해결 0`);
+console.log(`OK  ${LABEL}  ${files.length}개 모듈 · import ${edges}개 · 순환 0 · 미해결 0`);
