@@ -19,15 +19,25 @@
      (ground-frame.js decideGroundPick). 편집 구역 면·테두리와 도로 면은 판정에 넣지
      않는다. 편집 구역 면·테두리는 조금 띄워 그리므로 낮은 시점에서는 보이는 경계와
      판정 경계가 몇 cm 어긋날 수 있다(VE-B 와 맞출 항목).
+   ★ 차량 선택: pickVehicle 은 pickGround 와 같은 광선·가림 규칙으로 누른 차량 ID 를 준다
+     (ground-frame.js decideVehiclePick). setSelected 는 강조할 차량을 먼저 찾고, 없는 ID면
+     아무것도 바꾸기 전에 던진다. 강조는 차량마다 따로 만든 재질의 색과 userData.selected
+     표시만 바꾼다. vehicles 그룹에 보조 객체를 넣거나 순서를 바꾸지 않는다(vehicleIds 가
+     자식 전부를 순서대로 읽어 편집기가 대조한다). selectedIds 는 색이 아니라 표시를 읽는다.
    ════════════════════════════════════════════════════════════ */
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { PICK_CAUSE } from "../core/editor.js";
-import { BLOCKING_ROLES, boxPose, decideGroundPick, groundToWorldXYZ, worldToGround } from "./ground-frame.js";
+import { PICK_CAUSE, VEHICLE_PICK_CAUSE } from "../core/editor.js";
+import {
+  BLOCKING_ROLES, boxPose, decideGroundPick, decideVehiclePick, groundToWorldXYZ, worldToGround,
+} from "./ground-frame.js";
 
 const COLOR = Object.freeze({
   background: 0xeef1f4, ground: 0xdfe3e8, road: 0x8a9099, building: 0xd8cbb5,
   editFill: 0xf59e0b, editLine: 0xb45309, cctv: 0x2563eb, vehicle: 0x0f766e,
+  // 선택 강조. 표시용 색이며 판정 숫자가 아니다. 기본 차량(청록)·편집 구역(주황)·CCTV(파랑)·
+  // 겹침 경고로 읽힐 빨강과 구분되는 보라를 쓴다.
+  vehicleSelected: 0x7c3aed,
 });
 
 export function groundToWorld(point, height = 0) {
@@ -144,10 +154,13 @@ export function createInterimView(container) {
     resize();
   }
 
-  /** 화면 좌표 → { ok: true, point: [동, 북] } | { ok: false, cause } */
-  function pickGround(clientX, clientY) {
+  /**
+   * 화면 좌표에서 광선을 쏜다. 화면 크기가 0이면 null.
+   * → { blocker: { role, distance, placementId } | null, groundDistance, groundPoint }
+   */
+  function cast(clientX, clientY) {
     const rect = renderer.domElement.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return { ok: false, cause: PICK_CAUSE.VIEW_HAS_NO_SIZE };
+    if (rect.width === 0 || rect.height === 0) return null;
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1,
       -((clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
@@ -156,11 +169,27 @@ export function createInterimView(container) {
     const first = raycaster.intersectObjects(blockers, false)[0];
     const hit = new THREE.Vector3();
     const onGround = raycaster.ray.intersectPlane(groundPlane, hit) !== null;
-    return decideGroundPick(
-      first ? { role: first.object.userData.role, distance: first.distance } : null,
-      onGround ? raycaster.ray.origin.distanceTo(hit) : null,
-      onGround ? worldToGround(hit.x, hit.z) : null,
-    );
+    return {
+      blocker: first
+        ? { role: first.object.userData.role, distance: first.distance, placementId: first.object.userData.placementId }
+        : null,
+      groundDistance: onGround ? raycaster.ray.origin.distanceTo(hit) : null,
+      groundPoint: onGround ? worldToGround(hit.x, hit.z) : null,
+    };
+  }
+
+  /** 화면 좌표 → { ok: true, point: [동, 북] } | { ok: false, cause } */
+  function pickGround(clientX, clientY) {
+    const c = cast(clientX, clientY);
+    if (!c) return { ok: false, cause: PICK_CAUSE.VIEW_HAS_NO_SIZE };
+    return decideGroundPick(c.blocker, c.groundDistance, c.groundPoint);
+  }
+
+  /** 화면 좌표 → { ok: true, placementId } | { ok: false, cause } */
+  function pickVehicle(clientX, clientY) {
+    const c = cast(clientX, clientY);
+    if (!c) return { ok: false, cause: VEHICLE_PICK_CAUSE.VIEW_HAS_NO_SIZE };
+    return decideVehiclePick(c.blocker, c.groundDistance);
   }
 
   /** 확정 기록 하나를 상자로 붙인다. 모두 되거나 아무것도 남지 않는다. */
@@ -178,6 +207,7 @@ export function createInterimView(container) {
       mesh.position.set(...pose.position);
       mesh.userData.role = "vehicle";
       mesh.userData.placementId = record.placement_id;
+      mesh.userData.selected = false;
       vehicles.add(mesh);
     } catch (e) {
       geometry?.dispose();
@@ -188,9 +218,24 @@ export function createInterimView(container) {
 
   const vehicleIds = () => vehicles.children.map((m) => m.userData.placementId);
 
+  /** 차량 하나만 강조한다(null 이면 모두 푼다). 없는 ID면 아무것도 바꾸기 전에 던진다. */
+  function setSelected(placementId) {
+    if (placementId !== null && !vehicles.children.some((m) => m.userData.placementId === placementId)) {
+      throw new Error("강조할 차량이 화면에 없다");
+    }
+    for (const m of vehicles.children) {
+      const on = m.userData.placementId === placementId;
+      m.userData.selected = on;
+      m.material.color.setHex(on ? COLOR.vehicleSelected : COLOR.vehicle);
+    }
+  }
+
+  /** 강조한 차량 ID 배열. 색이 아니라 표시(userData.selected)를 읽는다. */
+  const selectedIds = () => vehicles.children.filter((m) => m.userData.selected).map((m) => m.userData.placementId);
+
   /**
-   * 추가 모드 동안 시점이 움직이지 않게 시점 조작을 끈다. 누름과 끌기의 판정은
-   * app/press.js 가 한다(누른 뒤 좌표가 한 번이라도 바뀌면 끌기).
+   * 추가 모드 동안 시점이 움직이지 않게 시점 조작을 끈다. 선택 도구에서는 켜 둔다(끌면 시점이
+   * 돈다). 누름과 끌기의 판정은 app/press.js 가 한다(누른 뒤 좌표가 한 번이라도 바뀌면 끌기).
    */
   function setControlsEnabled(on) {
     controls.enabled = on;
@@ -207,7 +252,7 @@ export function createInterimView(container) {
   }
 
   return {
-    show, dispose, render, pickGround, addVehicle, vehicleIds, setControlsEnabled,
+    show, dispose, render, pickGround, pickVehicle, addVehicle, vehicleIds, setSelected, selectedIds, setControlsEnabled,
     domElement: renderer.domElement,
   };
 }

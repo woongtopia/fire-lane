@@ -3,7 +3,9 @@
    core/readiness.js 의 결과를 받아 제목·설명 줄·목록 문구를 만든다. 판정을
    바꾸지 않고 DOM 도 만지지 않는다. 사건 로그 코드(core/events.js)와 섞지 않는다.
    ════════════════════════════════════════════════════════════ */
-import { ADD_ERROR, EDIT_BLOCK, PICK_CAUSE, PLACEMENT_BASIS } from "../core/editor.js";
+import {
+  ADD_ERROR, EDIT_BLOCK, PICK_CAUSE, PLACEMENT_BASIS, SELECT_CLEAR, SELECT_ERROR, VEHICLE_PICK_CAUSE,
+} from "../core/editor.js";
 import { CHECK, PLACEMENT_REASON } from "../core/placement.js";
 import { STATE } from "../core/readiness.js";
 
@@ -85,7 +87,7 @@ const PLACEMENT_TEXT = Object.freeze({
   [EDIT_BLOCK.POLICY_UNAVAILABLE]: "배치 정책 파일을 쓸 수 없다",
   [EDIT_BLOCK.POLICY_NOT_AGREED]: "배치 정책이 합의되지 않아 실제 자료 모드에서는 추가를 확정하지 않는다",
   [EDIT_BLOCK.MODEL_NOT_DISPLAYABLE]: "이 차량 모델은 아직 화면에 그릴 수 없다(합성 시험 상자·앞 방향 +x 만 지원)",
-  [EDIT_BLOCK.VIEW_STATE_DIVERGED]: "화면의 차량과 확정 배치가 어긋나 편집을 막았다. 페이지를 새로 연다",
+  [EDIT_BLOCK.VIEW_STATE_DIVERGED]: "화면 표시(차량 목록·선택 표시)와 편집 상태가 어긋나 편집을 막았다. 페이지를 새로 연다",
   [ADD_ERROR.NO_GROUND_POINT]: "지면을 누르지 않았다",
   [ADD_ERROR.VIEW_ATTACH_FAILED]: "차량을 화면에 붙이지 못해 확정하지 않았다",
   [PLACEMENT_REASON.OUT_OF_AREA]: "편집 구역을 벗어난다",
@@ -138,16 +140,34 @@ const BASIS_TEXT = Object.freeze({
     "합의 정책 배치(차량 치수·편집 구역·방향은 실제값, 건물 외곽 등 고정 객체의 값 상태는 확인 안 함) — 실제 배치 검증·통행 판정이 아니다",
 });
 
-/** 도구 영역. gate 는 editor.gate() 결과, 편집기가 없으면 null. */
-export function describeTools(gate, adding) {
+const SELECT_HINT = "놓인 차량을 한 번 눌렀다 떼면 선택한다. 빈 곳을 누르거나 Esc 로 선택을 푼다. "
+  + "누른 채 끌면 시점이 돈다. 새 차량은 [추가]를 누른 뒤 편집 구역(주황 면) 안을 누른다. 이동·삭제는 다음 단위다";
+const ADDING_HINT = "추가 중: 지면을 한 번 눌렀다 떼면 그 자리에 차량을 놓는다. 누른 채 움직이면 요청하지 않는다. "
+  + "Esc 로 취소한다(시점 회전은 잠시 멈춘다)";
+
+/**
+ * 도구 영역. gate 는 editor.gate(), selectGate 는 editor.selectGate() 결과. 편집기가 없으면 null.
+ * 선택은 추가와 따로 판정한다. 추가가 막혀도(예: 배치 정책 없음) 선택은 될 수 있다.
+ */
+export function describeTools(gate, adding, selectGate = null) {
   const enabled = gate?.ok === true;
+  const selectEnabled = selectGate?.ok === true;
+  const selectBlocked = selectGate && !selectEnabled
+    ? `선택은 할 수 없다 — ${selectGate.reasons.map(selectReasonText).join(" / ")}. ` : "";
+  let hint;
+  if (!gate) hint = "3D 화면과 편집 준비가 끝나야 편집할 수 있다. 이동·삭제는 다음 단위다";
+  else if (!enabled) {
+    hint = `추가할 수 없다 — ${gate.reasons.map(placementReasonText).join(" / ")}`
+      + (selectEnabled ? " (놓인 차량은 눌러서 선택할 수 있다)" : "");
+  } else if (adding) hint = ADDING_HINT;
+  else if (selectEnabled) hint = SELECT_HINT;
+  else hint = `추가를 누른 뒤 지면을 누른다. ${selectBlocked}이동·삭제는 다음 단위다`;
   return {
     addEnabled: enabled,
     addPressed: enabled && adding,
-    hint: !gate ? "3D 화면과 편집 준비가 끝나야 추가할 수 있다. 선택·이동·삭제는 다음 단위다"
-      : !enabled ? `추가할 수 없다 — ${gate.reasons.map(placementReasonText).join(" / ")}`
-        : adding ? "추가 중: 지면을 한 번 눌렀다 떼면 그 자리에 차량을 놓는다. 누른 채 움직이면 요청하지 않는다. Esc 로 취소한다(시점 회전은 잠시 멈춘다)"
-          : "추가를 누른 뒤 지면을 누른다. 선택·이동·삭제는 다음 단위다",
+    selectEnabled,
+    selectPressed: selectEnabled && !adding,
+    hint,
   };
 }
 
@@ -173,11 +193,84 @@ export function describeAddResult(res) {
   };
 }
 
+/** 확정 배치 한 줄. */
+function placementLine(p) {
+  const [e, n] = p.center_m;
+  return `${p.placement_id} · 구역 ${p.area_id} · 중심 (${e.toFixed(2)}, ${n.toFixed(2)}) m · 방향 ${p.heading_deg}° · `
+    + `${p.size_basis === "BODY" ? "차체 기준 외곽" : "미러 포함 외곽"} · ${p.basis === PLACEMENT_BASIS.TEST_CONDITION ? "시험 조건" : "합의 정책"}`;
+}
+
 /** 확정 배치 목록. snapshot 은 editor.snapshot() 결과. */
 export function describePlacements(snapshot) {
-  return snapshot.placements.map((p) => {
-    const [e, n] = p.center_m;
-    return `${p.placement_id} · 구역 ${p.area_id} · 중심 (${e.toFixed(2)}, ${n.toFixed(2)}) m · 방향 ${p.heading_deg}° · `
-      + `${p.size_basis === "BODY" ? "차체 기준 외곽" : "미러 포함 외곽"} · ${p.basis === PLACEMENT_BASIS.TEST_CONDITION ? "시험 조건" : "합의 정책"}`;
-  });
+  return snapshot.placements.map(placementLine);
+}
+
+// ── 차량 선택 ─────────────────────────────────────────────
+
+/** 선택을 막거나 거부한 이유 코드마다 한 문장. */
+const SELECT_TEXT = Object.freeze({
+  [SELECT_ERROR.VIEW_CANNOT_SELECT]: "3D 화면이 차량 선택을 지원하지 않는다",
+  [SELECT_ERROR.PICK_FAILED]: "누른 곳의 차량을 확인하지 못했다",
+  [SELECT_ERROR.UNKNOWN_VEHICLE]: "화면이 확정 배치에 없는 차량을 알려 와 선택하지 않았다",
+  [SELECT_ERROR.VIEW_SELECT_FAILED]: "화면에서 차량 강조를 바꾸지 못했다",
+});
+
+/** 누른 곳이 차량이 아닐 때의 원인마다 한 문장. core/editor.js VEHICLE_PICK_CAUSE 와 같은 목록이어야 한다. */
+const VEHICLE_PICK_TEXT = Object.freeze({
+  [VEHICLE_PICK_CAUSE.GROUND_HIT]: "빈 지면을 눌렀다",
+  [VEHICLE_PICK_CAUSE.BUILDING_HIT]: "건물을 눌렀다(건물·도로·CCTV 는 고정이라 선택하지 않는다)",
+  [VEHICLE_PICK_CAUSE.CCTV_HIT]: "CCTV 표식을 눌렀다(고정 객체라 선택하지 않는다)",
+  [VEHICLE_PICK_CAUSE.NO_HIT]: "아무것도 없는 곳(하늘 등)을 눌렀다",
+  [VEHICLE_PICK_CAUSE.VIEW_HAS_NO_SIZE]: "3D 화면 크기가 0이다",
+  [VEHICLE_PICK_CAUSE.UNKNOWN]: "화면이 알 수 없는 이유를 돌려주었다",
+});
+
+/** 선택이 풀린 이유마다 한 문장. */
+const SELECT_CLEAR_TEXT = Object.freeze({
+  [SELECT_CLEAR.PRESS_MISS]: "차량이 아닌 곳을 눌렀다",
+  [SELECT_CLEAR.ESCAPE]: "Esc 로 선택을 풀었다",
+  [SELECT_CLEAR.MISMATCH]: "화면의 선택 표시가 편집 상태와 달라 선택을 풀었다. 차량을 다시 눌러 선택한다",
+  [SELECT_CLEAR.VIEW_STATE_DIVERGED]: "편집이 막혀 선택을 풀었다",
+});
+
+const MISMATCH_LINE = "화면의 선택 표시가 편집 상태와 달라 선택 표시를 모두 풀었다";
+
+/** 선택 이유 한 줄. 편집 차단 이유는 추가와 같은 문장을 쓴다. */
+export function selectReasonText(reason) {
+  const base = SELECT_TEXT[reason.code] ?? PLACEMENT_TEXT[reason.code] ?? reason.code;
+  const cause = reason.cause && Object.hasOwn(VEHICLE_PICK_TEXT, reason.cause) ? VEHICLE_PICK_TEXT[reason.cause] : null;
+  return cause ? `${base} (${cause})` : base;
+}
+
+/**
+ * 선택한 차량 한 줄. 선택이 없으면 지금 할 수 있는 것을 안내한다.
+ * selectGate 는 editor.selectGate() 결과, adding 은 추가 중인지. 선택할 수 없으면 그 이유를,
+ * 추가 중이면 '없음'만 보인다(추가 중 안내는 도구 영역에 있다).
+ */
+export function describeSelection(snapshot, selectedId, { selectGate = null, adding = false } = {}) {
+  const p = selectedId ? snapshot.placements.find((x) => x.placement_id === selectedId) : null;
+  if (p) return `${placementLine(p)} — ${BASIS_TEXT[p.basis] ?? p.basis}`;
+  if (selectGate && !selectGate.ok) return `선택할 수 없음 — ${selectGate.reasons.map(selectReasonText).join(" / ")}`;
+  if (adding) return "없음";
+  return "없음 — 놓인 차량을 한 번 눌렀다 뗀다";
+}
+
+/** 마지막 선택 요청 결과. 바뀐 것이 없으면 null(앱은 결과 줄을 숨긴다). */
+export function describeSelectResult(res) {
+  if (!res || res.ignored) return null;
+  const notes = res.mismatchCleared ? [MISMATCH_LINE] : [];
+  if (res.ok && !res.changed) return notes.length ? { tone: "wait", title: "선택을 풀었다", lines: notes } : null;
+  if (res.ok && res.selected) {
+    return { tone: "ok", title: `${res.selected} 선택 — 확정 배치는 바뀌지 않는다`, lines: notes };
+  }
+  if (res.ok) {
+    const c = res.cleared ?? {};
+    const why = c.cause && Object.hasOwn(VEHICLE_PICK_TEXT, c.cause) ? VEHICLE_PICK_TEXT[c.cause] : SELECT_CLEAR_TEXT[c.code];
+    return { tone: "wait", title: "선택을 풀었다", lines: [...notes, ...(why ? [why] : [])] };
+  }
+  return {
+    tone: "blocked",
+    title: "선택하지 않았다 — 확정 배치는 그대로다",
+    lines: [...notes, ...res.reasons.map(selectReasonText)],
+  };
 }
