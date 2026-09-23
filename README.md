@@ -44,7 +44,7 @@ PLAN(미래)  →  도래  →  MASTER(현재)  →  회고  →  DECISIONS(과�
 **한 항목은 한 문서에만 산다.** 두 곳에 있으면 한쪽만 고치는 날이 온다.
 남은 일의 정본은 `PLAN §1` 하나다.
 
-PRD는 제품 요구, MASTER는 기존 구현과 운영, PLAN은 미정·남은 작업, DECISIONS는 변경 이유를 관리한다. `docs/proposal.docx`는 이전에 사용자 확인을 거쳐 공개한 검토본이며 이번 MD와 노랑 기준 정정은 반영하지 않았다. 최신 개발 문서는 outputs 목록에서 읽는다.
+PRD는 제품 요구, MASTER는 기존 구현과 운영, PLAN은 미정·남은 작업, DECISIONS는 변경 이유를 관리한다. `docs/proposal.docx`는 이전 검토본이며 이번 MD와 노랑 기준 정정은 반영하지 않았다. 최신 개발 문서는 outputs 목록에서 읽는다.
 
 기존 제출 PDF·PPTX·WBS와 중복 명세는 제거했다. 새 파일 형식으로 재작성한 것으로 보고하지 않는다. 현재 전달 자료와 실행 계약의 관계는 [MASTER §15](docs/MASTER.md#15-대외-산출물)를 따른다.
 
