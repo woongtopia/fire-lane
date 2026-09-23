@@ -1,0 +1,46 @@
+{
+  "contract": "ScenePackage",
+  "contract_version": "scene-package/0.1-draft",
+  "status": "DRAFT_UNAGREED",
+  "status_note": "김재웅이 합성 시험용으로 제안한 최소 초안이다. 백진욱과 합의하기 전이며 실제 인계 형식으로 확정하지 않았다. 아래 필드·열거값·규칙은 모두 제안이며 첫 연결에 필요한 항목부터 합의해 고친다. 좌표 기준(crs·origin)과 고정 객체(도로·건물 외곽, 건물 높이, CCTV 위치)의 실제·시험·미정 표시는 아직 없다. PLAN #100·#101.",
+  "producer": "3D 기반 VE-B(장면·좌표·모델·카메라)",
+  "consumer": "3D 조작 VE-A(편집 준비 판정·차량 편집)",
+  "supported_package_versions": ["scene-package/0.1-draft"],
+  "source_kinds": {
+    "SYNTHETIC_FIXTURE": "개발·시험용 합성 장면. 실제 구간·치수가 아니다",
+    "REAL_SITE": "실제 대상 구간 장면"
+  },
+  "value_statuses": {
+    "ACTUAL": "실측·공식 자료로 확인한 값",
+    "TEST": "시험값. 결과는 시험 조건으로만 보고한다",
+    "PENDING": "값이 없거나 미정. 편집 필수 값이면 편집을 막는다"
+  },
+  "frame": {
+    "units": "m",
+    "ground_axes": ["east", "north"],
+    "height_axis": "up",
+    "azimuth": { "zero": "north", "direction": "clockwise", "unit": "deg" }
+  },
+  "base_object_roles": ["road", "building", "cctv"],
+  "vehicle": {
+    "size_bases": ["BODY", "WITH_MIRRORS"],
+    "forward_axes": ["+x", "-x", "+y", "-y", "+z", "-z"],
+    "anchors": ["bottom_center"],
+    "model_kinds": {
+      "gltf": "모델 파일. uri는 장면 파일 기준 상대 경로",
+      "primitive_box": "합성 시험 전용 상자. SYNTHETIC_FIXTURE에서만 허용한다"
+    }
+  },
+  "camera_optics_fields": ["height_m", "heading_deg", "tilt_deg", "hfov_deg"],
+  "fields": {
+    "package_version": "필수. supported_package_versions 중 하나",
+    "scene_id": "필수. 장면 식별자",
+    "scene_version": "필수. 같은 장면의 판 식별자",
+    "source_kind": "필수. source_kinds 중 하나. 앱에서 고른 모드와 같아야 한다",
+    "frame": "필수. units·ground_axes는 위 값과 같다. REAL_SITE는 crs(문자열)·origin([동, 북] 숫자 2개)이 필요하다",
+    "edit_areas": "필수. 1개 이상. area_id, polygon([[동, 북], ...] 3점 이상, 넓이 > 0, 자기교차 없음), value_status, source, vehicle_heading{deg(방위각, frame.azimuth 규약), value_status, source}. vehicle_heading 은 회전 기능이 후속이라 추가한 차량을 놓는 기본 방향이며 합의 전 제안이다",
+    "base_objects": "필수 배열(비어도 된다). object_id, role, fixed(true), road·building은 footprint 다각형(자기교차 없음), building은 height_m > 0, cctv는 position [동, 북]",
+    "vehicle_asset": "필수. asset_id, model{kind, uri}, dimensions_m{length, width, height} > 0, value_status, size_basis, forward_axis, anchor. REAL_SITE는 source(출처·이용조건)가 필요하다",
+    "cameras": "선택. camera_id, cctv_object_id, optics{height_m, heading_deg(frame.azimuth 규약), tilt_deg, hfov_deg} 또는 null, value_status, not_ready_reason. 편집 준비를 막지 않고 고정 시점 상태로만 판정한다"
+  }
+}

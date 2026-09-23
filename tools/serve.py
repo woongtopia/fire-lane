@@ -17,6 +17,17 @@ tools/serve.py — web/ 개발 서버. 캐시를 끈다.
 사용:
     uv run python tools/serve.py           # 8000
     uv run python tools/serve.py 8080
+    uv run python tools/serve.py --scene3d        # 3D 편집 골격. 127.0.0.1:8000
+    uv run python tools/serve.py --scene3d 8080
+
+★ `--scene3d` 는 앱이 계약 정본(장면 계약·배치 정책 초안)을
+  읽어야 해서 저장소 루트를 기준으로 연다. 루트 전체(.env·data 등)를 내주지
+  않도록 `scene3d/` 와 CONTRACT_FILES 에 적은 계약 파일 밖은 404 로 막고, 이 PC
+  (127.0.0.1)에서만 받는다. 다른 계약 파일이 생겨도 자동으로 열지 않는다.
+  Host 헤더가 이 PC 이름·서버 포트가 아니면 421 로 거부하고 디렉터리 목록을
+  끈다. 기본 보안 헤더를 붙이고 MIME 을 고정한다. CSP 는 Three.js CDN·importmap
+  방식이 합의 전이라 아직 두지 않는다(DECISIONS §147). 기존 web/ 모드는
+  바꾸지 않는다.
 ════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -25,8 +36,42 @@ import sys
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import ClassVar
+from urllib.parse import urlsplit
 
-ROOT = Path(__file__).resolve().parents[1] / "web"
+REPO = Path(__file__).resolve().parents[1]
+ROOT = REPO / "web"
+SCENE3D = REPO / "scene3d"
+CONTRACTS = REPO / "src" / "contracts"
+# 앱(scene3d/app/main.js)이 읽는 계약 파일만 적는다. 계약 폴더에 파일이 생겨도 자동으로
+# 열지 않는다. 두 목록이 같은지는 tests/test_serve.py 가 대조한다.
+CONTRACT_FILES = (
+    CONTRACTS / "scene_package_draft.json",
+    CONTRACTS / "placement_policy_draft.json",
+)
+
+# 로컬 개발 서버에 맞는 기본 보안 헤더.
+SCENE3D_HEADERS = (
+    ("X-Content-Type-Options", "nosniff"),
+    ("X-Frame-Options", "DENY"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Cross-Origin-Resource-Policy", "same-origin"),
+)
+# ES 모듈 스크립트는 nosniff 와 관계없이 JavaScript MIME 이 아니면 브라우저가 막는다.
+# Python mimetypes 는 Windows 레지스트리 매핑(.js → text/plain 등)을 따를 수 있어
+# 기계에 따라 앱이 뜨지 않으므로 유형을 고정한다. nosniff 는 script·style 응답을
+# 엄격하게 만든다. JSON·glTF 는 fetch 로 읽어 nosniff 대상이 아니며 일관성을 위해 함께 고정한다.
+SCENE3D_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json",
+    ".glb": "model/gltf-binary",
+    ".gltf": "model/gltf+json",
+}
+# Host 헤더로 받을 이름. 127.0.0.1 에만 바인딩해도 DNS 리바인딩을 쓰면 외부 페이지가
+# 같은 출처처럼 요청할 수 있으므로 이름과 포트를 함께 본다.
+LOCAL_HOSTS = ("127.0.0.1", "localhost")
 
 
 class NoCacheHandler(SimpleHTTPRequestHandler):
@@ -53,15 +98,96 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         super().log_message(fmt, *args)
 
 
-def main():
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+def _inside(target: Path) -> bool:
+    """실제 파일 시스템 경로(링크를 푼 뒤)가 제공 범위 안인가."""
+    if target == SCENE3D or SCENE3D in target.parents:
+        return True
+    return target in CONTRACT_FILES
+
+
+class Scene3DHandler(NoCacheHandler):
+    """3D 편집 골격용. `scene3d/` 와 CONTRACT_FILES 의 계약 초안만 내준다."""
+
+    extensions_map: ClassVar[dict[str, str]] = {**NoCacheHandler.extensions_map, **SCENE3D_TYPES}
+
+    def end_headers(self):
+        for keyword, value in SCENE3D_HEADERS:
+            self.send_header(keyword, value)
+        super().end_headers()
+
+    def allowed(self, path: str) -> bool:
+        # ★ 경로가 너무 길거나 NUL 이 있으면 resolve 가 ValueError·OSError 를 낸다.
+        #   막지 못한 것을 내주지 않도록 거부로 처리한다.
+        try:
+            target = Path(self.translate_path(path)).resolve()
+            if not _inside(target):
+                return False
+            # 디렉터리 요청이면 표준 처리기가 판정 뒤에 index 파일을 골라 연다.
+            # 그 파일도 링크를 푼 경로로 다시 본다.
+            if target.is_dir():
+                for name in self.index_pages:
+                    index = target / name
+                    if index.is_file():
+                        return _inside(index.resolve())
+            return True
+        except (OSError, ValueError):
+            return False
+
+    def host_ok(self) -> bool:
+        """Host 헤더가 이 PC 이름과 이 서버 포트인가."""
+        host = self.headers.get("Host")
+        if not host:
+            return False
+        try:
+            parts = urlsplit(f"//{host}")
+            return parts.hostname in LOCAL_HOSTS and parts.port == self.server.server_address[1]
+        except ValueError:
+            return False
+
+    def list_directory(self, path):
+        # 앱은 장면 목록을 index.html 에 적어 두므로 디렉터리 목록이 필요 없다.
+        self.send_error(404, "Directory listing is disabled")
+        return None
+
+    def send_head(self):
+        if not self.host_ok():
+            # 상태 줄은 latin-1 로 나간다. 한글을 넣지 않는다.
+            self.send_error(421, "Misdirected Request")
+            return None
+        if urlsplit(self.path).path == "/":
+            self.send_response(302)
+            self.send_header("Location", "/scene3d/")
+            self.end_headers()
+            return None
+        if not self.allowed(self.path):
+            # 상태 줄은 latin-1 로 나간다. 한글을 넣지 않는다.
+            self.send_error(404, "Not served by the scene3d dev server")
+            return None
+        return super().send_head()
+
+
+def build(args: list[str]):
+    """명령행 인자 → (주소, 처리기, 안내문)."""
+    scene3d = "--scene3d" in args
+    rest = [a for a in args if a != "--scene3d"]
+    port = int(rest[0]) if rest else 8000
+    if scene3d:
+        if not SCENE3D.exists():
+            raise SystemExit(f"★ {SCENE3D} 가 없다")
+        return (("127.0.0.1", port), partial(Scene3DHandler, directory=str(REPO)),
+                f"scene3d/ → http://127.0.0.1:{port}/scene3d/?mode=fixture   (캐시 없음, 이 PC에서만)")
     if not ROOT.exists():
         raise SystemExit(f"★ {ROOT} 가 없다")
-    handler = partial(NoCacheHandler, directory=str(ROOT))
-    print(f"web/ → http://localhost:{port}   (캐시 없음)")
+    return (("0.0.0.0", port), partial(NoCacheHandler, directory=str(ROOT)),
+            f"web/ → http://localhost:{port}   (캐시 없음)")
+
+
+def main():
+    address, handler, banner = build(sys.argv[1:])
+    print(banner)
     print("  Ctrl+C 로 종료")
     try:
-        ThreadingHTTPServer(("0.0.0.0", port), handler).serve_forever()
+        ThreadingHTTPServer(address, handler).serve_forever()
     except KeyboardInterrupt:
         print("\n종료")
 

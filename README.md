@@ -149,6 +149,30 @@ uv run python tools/tidy.py --yes    # 실제로
 
 `index.html` 을 더블클릭하면 안 된다. `file://` 에서는 `fetch()` 가 CORS 로 막힌다.
 
+### 3D 편집 앱 골격 (합성 시험)
+
+`scene3d/`는 3D 조작 쪽 구현이다. 합성 ScenePackage를 읽어 최소 장면을 그리고 편집 준비 여부와 입력 누락 사유를 보여 준다. 차량 추가는 공통 배치 검사(편집 구역 안, 건물·차량과 겹침·닿음 없음)를 통과할 때만 확정한다. 선택·이동·삭제·회전·되돌리기·저장은 아직 없다. 합성 장면의 "편집 준비됨"과 확정 배치는 합성 시험 결과이며 실제 장면 연결·실제 배치 검증·통행 판정·TC-09 통과가 아니다. 장면 계약은 `src/contracts/scene_package_draft.json`, 배치 정책은 `src/contracts/placement_policy_draft.json`의 합의 전 초안이다(DECISIONS §147·DECISIONS §149).
+
+```powershell
+uv run python tools/serve.py --scene3d   # http://127.0.0.1:8000/scene3d/?mode=fixture
+```
+
+이 모드는 이 PC(127.0.0.1)에서만 열리고 `scene3d/`와 앱이 읽는 계약 초안 두 파일(장면 계약·배치 정책)만 내준다. 계약 폴더에 다른 파일이 생겨도 열지 않는다. Host 헤더가 `127.0.0.1`·`localhost`와 서버 포트가 아니면 421로 거부하고(DNS 리바인딩 방지), 디렉터리 목록은 보여 주지 않는다. 응답에는 `X-Content-Type-Options: nosniff` 등 기본 보안 헤더를 붙인다. Three.js 0.186.0은 jsDelivr CDN에서 고정 버전으로 불러오므로 인터넷 연결이 필요하다. 연결이 없으면 준비 상태 표시는 남지만 3D 화면과 모델 파일 로드는 실패한다. CDN을 쓰는 동안에는 CSP(콘텐츠 보안 정책)를 두지 않았다. 빌드 도구·npm·벤더링 중 어느 방식으로 바꿀지는 백진욱과 합의할 사항이다.
+
+유지보수용 사건 로그는 브라우저 개발자 도구의 콘솔에 `event=edit_ready mode=fixture state=READY ...`처럼 한 줄에 한 사건으로 남는다. 형식과 허용 키는 `scene3d/core/events.js`의 `FIELDS` 한 곳에서 정하며, 목록 밖 키와 문자열·숫자·참거짓이 아닌 값은 버린다. 화면의 이유 문구와 달리 사건 코드와 진단 값만 담는다. 장면 파일에서 온 값은 검증된 형식일 때만 남긴다. 장면 ID는 영문·숫자·`_`·`-`·`.` 형식일 때, 장면 종류는 계약 열거값일 때만 남기며, 지원하지 않는 버전의 원값은 남기지 않는다. 장면 JSON·좌표·URL·화면 문구·오류 메시지 본문은 넣지 않는다.
+
+`?mode=fixture`는 합성 시험 장면만, `?mode=real&scene=<scene3d 기준 경로>`는 실제 장면만 받는다. 모드와 장면 종류가 다르면 편집을 막는다. 경로는 영문·숫자·`_`·`-`·`.` 구간만 받는다. 실제 장면·모델의 보관 위치는 백진욱과 합의 전이며, 출처·이용조건을 확인하기 전에는 실제 자료를 `scene3d/`에 두거나 커밋하지 않는다. 화면의 "장면 고르기"에서 편집 구역 겹침·건물 닿음(추가 거부 확인)·입력 누락·편집 구역 출처 없음·지원하지 않는 버전·모델 파일 없음·장면 파일 없음 사례를 열 수 있다. CCTV 높이·방향·기울기·화각이 없으면 고정 시점만 미준비로 표시하고 편집 준비와 따로 판정한다.
+
+차량을 추가하려면 "추가"를 누른 뒤 지면을 한 번 눌렀다 뗀다. 누른 채 움직이면 원위치로 돌아와 떼더라도 요청으로 받지 않고 추가 모드를 유지한다. 건물·이미 놓인 차량·CCTV 표식을 누르면 그 뒤의 지면을 쓰지 않고 거부한다. 추가 중에는 시점 회전이 잠시 멈추고, Esc나 "추가"를 다시 누르면 취소한다. 차량은 누른 점을 중심으로 편집 구역의 기본 방향(`vehicle_heading`)에 놓인다. 거부되면 이유와 검사별 결과(통과·실패·미실행·검사 안 함)를 보이고 이전 확정 배치를 그대로 둔다. 합성 시험 모드는 배치 정책의 `test_condition`(여유 0m, 닿으면 겹침, 한 편집 구역 안, 도로면 미검사)을 쓴다. 실제 자료 모드는 정책이 합의되지 않아(`agreed`가 null) 추가를 확정하지 않는다. 확정 배치는 메모리에만 있고 새로고침하면 사라진다.
+
+```bash
+node --test tests/scene3d_scene_package.test.mjs tests/scene3d_placement.test.mjs   # 입력 검증·준비 판정·차량 추가
+node tools/js_graph_check.mjs scene3d              # 문법·미해결 import·순환
+uv run pytest -q tests/test_serve.py               # 개발 서버 제공 범위
+```
+
+CI contract-shared와 `tools/verify.sh`는 앞의 두 검사를 돌리고, 셋째는 전체 pytest에 들어 있다. WebGL 화면은 스크립트가 보지 않으므로 브라우저에서 직접 확인한다.
+
 ### 원천 데이터 파이프라인
 
 원천 데이터를 처리할 때 실제 자료 폴더를 지정한다. 개발 환경 설치나 기존 웹 확인과는 별도 작업이며, 없는 자료를 빈 폴더로 대신하지 않는다. 아래 경로는 실제 `raw` 상위 폴더로 바꾼다.
@@ -333,6 +357,14 @@ pull_data 는 그 둘을 부를 뿐 판정을 다시 쓰지 않는다.
 ```
 sources.yaml              데이터 정본. layers · datasets · outputs · retired
 src/contracts/            파트 간 접점. 새 ROI·경로 실행 계약은 미정 (MASTER §19)
+  scene_package_draft.json  3D 기반 → 조작 ScenePackage 초안. 합의 전 (DECISIONS §147)
+  placement_policy_draft.json  3D 차량 배치 판정 규칙 초안. 합의 전 (DECISIONS §149)
+scene3d/                  3D 편집 앱 골격. 합성 시험 장면의 입력 검증·준비 상태·차량 추가(시험 조건)
+                          폴더·파일 경계는 임시. 백진욱과 합의 전 (PLAN #101)
+  core/                   입력 검증·준비 판정·배치 검사·편집 상태·사건 로그. Three.js 없음
+  app/                    진입점·주소 해석·화면 문구. 편집 도구는 추가만 동작
+  view/                   최소 뷰·모델 로드. VE-B가 오면 교체할 대역
+  fixtures/               합성 시험 장면. 실제 구간·치수가 아니다
 src/firelane/
   paths.py                경로 정본. FIRE_LANE_DATA 환경변수
   layers.py               계층 선언과 경로를 이름으로 묶는다
@@ -401,11 +433,11 @@ tools/
   release_brief.py        ★ 이 PR 이 무엇을 흡수하나 — 판정·계보·대장·계약
   ruleset_check.py        GitHub 룰셋 ↔ 문서 방침 대조 (사람이 주기적으로)
   ledger_feeds.py         feeds 산문 → 소비자 리스트
-  serve.py                캐시 없는 개발 서버
+  serve.py                캐시 없는 개발 서버. --scene3d 는 3D 골격 전용
   wmax_audit.py           width_max_m 결손이 판정에 미치는 규모
   desk_check.py           정사영상 위에 구간·폭 렌더
   docpatch.py             문서 절 단위 멱등 교체 · 표 행 추가
-  js_graph_check.mjs      ES 모듈 의존 그래프 · 순환 참조
+  js_graph_check.mjs      ES 모듈 의존 그래프 · 순환 참조. 인자로 scene3d 도 본다
   web_boot_check.mjs      UI 부팅 경로 점검
      ※ 날짜 붙은 일회성 스크립트는 두지 않는다(MASTER §18-5 R8). CI 가 막는다.
 tests/
