@@ -2,6 +2,7 @@
    지도 생성·배경·개요·테마는 공통 모듈을 쓰고 비교선·상세 조작만 덧붙인다. */
 import { S } from "../state.js";
 import { initMiniMap as initOverviewMiniMap, styleMiniTheme, styleMiniRoute } from "../ui/minimap.js";
+import { demoVerdictColor, demoVerdictOpacity } from "./vehicle-width.js";
 
 export { styleMiniTheme, styleMiniRoute };
 
@@ -13,14 +14,16 @@ const DETAIL_VIEW = {zoomOffset:2,minZoom:14,maxZoom:16};
 let miniComparison = null;
 let miniVerdictsVisible = true;
 let miniRouteVerdicts = [];
+let miniWidthOverview = null;
 let miniReady = false;
 let syncMiniVisibility = null;
 
 /* 발표용 안내선만 별도 자료로 받는다. 원본 도로의 판정·폭·색은 유지한다.
    미니맵 타일이 늦게 로드돼도 마지막 요청(해제 포함)을 그대로 적용한다. */
-export function setMiniComparison(value){
+export function setMiniComparison(value,{preserveView=false}={}){
+  const wasActive = Boolean(miniComparison);
   miniComparison = value;
-  applyMiniComparison();
+  applyMiniComparison({preserveView:preserveView && wasActive === Boolean(value)});
 }
 
 export function setMiniVerdictsVisible(visible){
@@ -36,6 +39,19 @@ export function setMiniRouteVerdicts(features){
   updateMiniDetailNote();
 }
 
+// null은 전체 폭 시연 해제, 빈 배열은 표시할 자료가 없는 전체 폭 시연이다.
+export function setMiniWidthOverview(features){
+  miniWidthOverview = features ?? null;
+  applyMiniWidthOverview();
+  styleMiniRoute();
+}
+
+function applyMiniWidthOverview(){
+  if(!miniReady || !S.miniMap) return;
+  S.miniMap.getSource?.("mwidth-overview")?.setData({type:"FeatureCollection",features:miniWidthOverview || []});
+  S.miniMap.setLayoutProperty("mwidth-overview-l","visibility",miniWidthOverview !== null ? "visible" : "none");
+}
+
 function applyMiniRouteVerdicts(){
   if(!miniReady || !S.miniMap) return;
   S.miniMap.getSource?.("mcompare-verdicts")?.setData({type:"FeatureCollection",features:miniRouteVerdicts});
@@ -43,9 +59,12 @@ function applyMiniRouteVerdicts(){
 }
 
 function miniDetailNote(){
-  const roads = miniRouteVerdicts.length ? "경로 아래 = 원자료 판정색"
+  const widthMode = miniRouteVerdicts.some(f => f.properties?.demo_verdict);
+  const roads = miniRouteVerdicts.length ? `경로 아래 = ${widthMode ? "차량 폭 비교색 · 시연" : "원자료 판정색"}`
     : miniVerdictsVisible ? "노란 도로 = 원자료 · 안내선은 경로" : "판정색 숨김 · 두 안내 경로만 표시";
-  return `${roads}\n서쪽 통행 불가 · 동쪽 통행 가능 가정\n점 = 큰 지도 중심`;
+  const scenario = widthMode ? (miniComparison?.assumed ? "서쪽 차단 가정 · 동쪽도 폭 조건 적용" : "도면 폭 기준 · 관제 사진 연동 전")
+    : "서쪽 통행 불가 · 동쪽 통행 가능 가정";
+  return `${roads}\n${scenario}\n점 = 큰 지도 중심`;
 }
 
 function updateMiniDetailNote(){
@@ -53,7 +72,7 @@ function updateMiniDetailNote(){
   if(note) note.textContent = miniDetailNote();
 }
 
-function applyMiniComparison(){
+function applyMiniComparison({preserveView=false}={}){
   if(!miniReady || !S.miniMap) return;
   const mini = S.miniMap, host = document.getElementById("minimap");
   const active = Boolean(miniComparison);
@@ -69,7 +88,7 @@ function applyMiniComparison(){
       label = document.createElement("div"); label.className = className;
       host.appendChild(label);
     }
-    if(label) label.textContent = text;
+    if(label && !(preserveView && className === "mini-detail-title")) label.textContent = text;
     if(label) label.hidden = !active;
   }
   let reset = host.querySelector(".mini-detail-reset");
@@ -96,8 +115,8 @@ function applyMiniComparison(){
   styleMiniTheme();
   styleMiniRoute();
   mini.resize?.();
-  if(active) frameMiniComparison();
-  else mini.fitBounds?.(S.VIEW.emdBounds,{padding:4,bearing:0,pitch:0,duration:0});
+  if(active){ if(!preserveView) frameMiniComparison(); }
+  else if(!preserveView) mini.fitBounds?.(S.VIEW.emdBounds,{padding:4,bearing:0,pitch:0,duration:0});
   syncMiniVisibility?.();
 }
 
@@ -121,11 +140,15 @@ export function initMiniMap(seg, bnd){
   initOverviewMiniMap(seg,bnd,{
     onLoad({mini,sync}){
       syncMiniVisibility = sync;
+      mini.addSource("mwidth-overview",{type:"geojson",data:EMPTY});
+      mini.addLayer({id:"mwidth-overview-l",type:"line",source:"mwidth-overview",
+        layout:{"line-cap":"round","line-join":"round","visibility":"none"},
+        paint:{"line-color":demoVerdictColor(),"line-width":2,"line-opacity":demoVerdictOpacity()}});
       // 전체 도로망은 숨겨도 두 경로의 원자료 판정색은 안내선 아래에서만 보인다.
       mini.addSource("mcompare-verdicts",{type:"geojson",data:EMPTY});
       mini.addLayer({id:"mcompare-verdicts-l",type:"line",source:"mcompare-verdicts",
         layout:{"line-cap":"round","line-join":"round","visibility":"none"},
-        paint:{"line-color":"#5a6272","line-width":9,"line-opacity":1}});
+        paint:{"line-color":"#5a6272","line-width":9,"line-opacity":demoVerdictOpacity()}});
       for(const kind of COMPARISON_KINDS){
         mini.addSource(`mcompare-${kind}`,{type:"geojson",data:EMPTY});
         mini.addLayer({id:`mcompare-${kind}-l`,type:"line",source:`mcompare-${kind}`,
@@ -142,6 +165,7 @@ export function initMiniMap(seg, bnd){
         layout:{visibility:"none"},paint:{"circle-radius":4,"circle-color":"#ffffff",
           "circle-stroke-color":"#152336","circle-stroke-width":2}});
       miniReady = true;
+      applyMiniWidthOverview();
       applyMiniRouteVerdicts();
       applyMiniComparison();
     },
@@ -167,12 +191,16 @@ export function initMiniMap(seg, bnd){
       host.classList.add("show");
       return true;
     },
-    onTheme({mini,verdictColors}){
+    onTheme({mini}){
+      if(mini.getLayer("mwidth-overview-l"))
+        mini.setPaintProperty("mwidth-overview-l","line-color",demoVerdictColor());
       if(mini.getLayer("mcompare-verdicts-l"))
-        mini.setPaintProperty("mcompare-verdicts-l","line-color",verdictColors);
+        mini.setPaintProperty("mcompare-verdicts-l","line-color",demoVerdictColor());
     },
     onRoute({mini}){
-      mini.setLayoutProperty("mroute-l","visibility",miniVerdictsVisible ? "visible" : "none");
+      for(const id of ["mwidth-overview-l","mcompare-verdicts-l"])
+        if(mini.getLayer(id)) mini.setPaintProperty(id,"line-opacity",demoVerdictOpacity());
+      mini.setLayoutProperty("mroute-l","visibility",miniVerdictsVisible && miniWidthOverview === null ? "visible" : "none");
       if(miniComparison){
         mini.setPaintProperty("mroute-l","line-opacity",1);
         mini.setPaintProperty("mroute-l","line-width",2);

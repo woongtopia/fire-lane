@@ -117,7 +117,7 @@ const MUST_LAYERS = ["seg-l","bld-3d","bnd-l","mask-l","mask-soft-l",
                      "hyd-pulse","hyd-pulse2","mk-3d","poi-dot","poi-label",
                      "od-pin","od-dot","od-route-l",
                      "mbnd-l","mroute-l","mview-f","mview-halo","mview-l"];
-const DEMO_LAYERS = ["compare-verdicts-line","compare-baseline-line","compare-vehicle-line",
+const DEMO_LAYERS = ["demo-overview-line","mwidth-overview-l","compare-verdicts-line","compare-baseline-line","compare-vehicle-line",
                      "compare-access-line","compare-points-dot","compare-points-label",
                      "mcompare-verdicts-l","mcompare-baseline-l","mcompare-vehicle-l",
                      "mview-center-ring","mview-center-dot"];
@@ -133,6 +133,16 @@ if (!calls.loadCbs.length || calls.addSource.length < 12) {
 }
 if (DEMO) {
   const key = document.querySelector("#compare-map-key");
+  const overviewButton = document.querySelector('[data-demo-stage="overview"]');
+  const expectedCount = JSON.parse(readFileSync(ROOT+"/web/data/segments.geojson","utf8"))
+    .features.filter(f => f.properties.in_emd === true).length;
+  if(!overviewButton || overviewButton.getAttribute("aria-pressed") !== "true" ||
+      !key?.textContent.includes("동명동 전체 도로") ||
+      !key?.textContent.includes(`${expectedCount}개 구간`) || document.querySelector(".compare-card")){
+    console.error("\n★ 데모 시작 시 동명동 전체 폭 판정 단계가 표시되지 않았다");
+    process.exit(1);
+  }
+  document.querySelector('[data-demo-stage="routes"]').click();
   const mini = document.querySelector("#minimap.route-detail");
   const demoSelectors = ["[data-act='demo']","[data-act='compare']",
     ".compare-card.baseline",".compare-card.vehicle",".compare-demo-note"];

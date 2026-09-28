@@ -1,5 +1,10 @@
 /* demo.html에서만 읽는 발표용 표현. 기본 화면은 style.css만 사용한다. */
-/* GIS 경로 비교. 두 경로 아래에만 원자료 판정색을 표시하고 안내선을 강조한다. */
+/* 전체 도로 폭 비교 후 선택한 두 경로의 판정색과 안내선을 보여준다. */
+.demo-stage-controls{display:grid;gap:7px;margin:14px 0}
+.demo-stage-controls button{font:inherit;font-size:12px;font-weight:700;text-align:left;color:var(--text);background:var(--panel-up);border:1px solid var(--line);border-radius:8px;padding:11px;cursor:pointer}
+.demo-stage-controls [aria-pressed="true"]{background:#439bff22;border-color:#439bff;color:#79bbff}
+.demo-stage-controls button:focus-visible{outline:2px solid #79bbff;outline-offset:2px}
+[data-theme="light"] .demo-stage-controls [aria-pressed="true"]{color:#125fae}
 .compare-actions{display:flex;gap:6px;margin-bottom:12px}
 .compare-actions button,.compare-demo-note button{font:inherit;color:var(--text);background:var(--panel-up);border:1px solid var(--line);border-radius:7px;padding:8px;cursor:pointer}
 .compare-actions button{font-size:11px;flex:1}
@@ -47,3 +52,30 @@ body.route-comparing #dispatch-fab{top:auto;bottom:25px;right:65px;width:48px;he
 
 /* 지도 WebGL 위, 지도 조작 버튼 아래. 포인터는 지도로 그대로 통과한다. */
 .route-overlay{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:hidden}
+.demo-vehicle-width { margin:8px 0; padding:12px; border:1px solid #385675; border-radius:10px; background:#182536; color:#e9f1fa; }
+.demo-width-title { display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:13px; }
+.demo-width-title span { font-size:10px; color:#adc4dd; }
+.demo-width-input { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:12px; }
+.demo-width-input input { width:95px; padding:5px 7px; border:1px solid #6086af; border-radius:6px; background:#0e1927; color:#fff; font-size:19px; font-weight:700; }
+.demo-width-input input[aria-invalid="true"] { border-color:#ff987f; }
+.demo-width-slider { width:100%; margin:12px 0 7px; accent-color:#439bff; }
+.demo-width-basis { min-height:32px; font-size:11px; line-height:1.55; color:#d0e1f4; }
+.demo-width-reset { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; box-sizing:border-box; margin:6px 0 2px; border:1px solid #5ac0ff; border-radius:8px; padding:8px; background:linear-gradient(115deg,#1c334d 0%,#244a6a 55%,#2d668b 100%); color:#e7f6ff; font-size:12px; font-weight:700; box-shadow:inset 0 1px 0 rgb(180 226 255 / 18%),0 0 10px rgb(90 192 255 / 12%); cursor:pointer; }
+.demo-width-reset svg { width:16px; height:16px; flex-shrink:0; }
+.demo-width-reset:disabled { background:#243345; border-color:#506174; color:#a5b3c4; box-shadow:none; cursor:default; }
+.demo-width-rule,.demo-width-note { margin:8px 0 0; font-size:10px; line-height:1.6; color:#adc4dd; }
+.demo-width-counts { margin-top:10px; padding-top:8px; border-top:1px solid #385675; font-size:11px; }
+.demo-width-counts div { display:grid; grid-template-columns:1fr 1fr; gap:5px 8px; margin-top:6px; }
+.demo-width-counts i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px; }
+.demo-source-legend { margin-top:16px; }
+.demo-source-legend summary { cursor:pointer; font-size:12px; color:#95a8bc; }
+.compare-width-stats { color:#adc4dd; }
+/* 원본 제원 카드의 통과선과 직접 입력값을 혼동하지 않게 시연 카드로 대체한다. */
+#veh .veh-sum,#veh .veh-note { display:none; }
+[data-theme="light"] .demo-vehicle-width { background:#edf4fc; color:#18324d; border-color:#a9bfd7; }
+[data-theme="light"] .demo-width-title span,
+[data-theme="light"] .demo-width-basis,
+[data-theme="light"] .demo-width-rule,
+[data-theme="light"] .demo-width-note,
+[data-theme="light"] .compare-width-stats { color:#425e7a; }
+[data-theme="light"] .demo-width-input input { background:#fff; color:#18324d; }

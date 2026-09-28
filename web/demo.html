@@ -18,6 +18,11 @@
 <aside id="panel">
   <h1>Fire-Lane · 경로 비교 데모</h1>
   <div class="sub">전남광주통합특별시 동구 동명동</div>
+  <a class="page-switch" href="./index.html">원본 지도로 이동 <span aria-hidden="true">→</span></a>
+  <nav class="demo-stage-controls" aria-label="발표 단계">
+    <button type="button" data-demo-stage="overview" aria-pressed="true">① 전체 도로 폭 판정</button>
+    <button type="button" data-demo-stage="routes" aria-pressed="false">② 선택 경로 비교</button>
+  </nav>
   <!-- 출동 모드. 갈 수 있는 길만 남기고 나머지를 죽인다. @marscoolcat
        ★ 2026-09-15 에 제목 바로 아래로 올렸다. 종전에 이 자리에 있던
          주의 상자(도면 기반 1차 분류)는 뺐고, 같은 문장은 「진입 판정」
@@ -42,18 +47,13 @@
          레이어·범례는 '화면을 어떻게 볼까' 라 성격이 다르다.
        ★ 안쪽은 js/ui/od.js 가 채운다. 여기에 칸 HTML 을 적어 두면
          지정 상태(S.od)와 화면이 갈린다. id 는 "od" 하나만 둔다. -->
+  <h2>기준 차량 · 폭 시연</h2>
+  <div id="veh"></div>
+
   <h2>출발지 · 도착지</h2>
   <div id="od"></div>
 
-  <!-- 기준 차량. 화면설계서 FRLN_DISP_02 의 관제 화면판이다.
-       ★ 설계 원칙 5 — 기준 차량을 항상 밝힌다. 기준을 안 밝힌 수치는 뜻을
-         잃는다. 그래서 접는 메뉴가 아니라 패널 상단에 상시 노출한다.
-       ★ 설계 원칙 6 — 차종을 바꿔도 지도 색은 안 바뀐다. 선택이 바꾸는 것은
-         통과선과 여유 표기뿐이다. 내용은 js/ui/vehicle.js 가 채운다. -->
-  <h2>기준 차량</h2>
-  <div id="veh"></div>
-
-  <h2>진입 판정</h2>
+  <details class="demo-source-legend"><summary>원자료 판정 · 주변 도로 포함</summary>
   <div id="legend"></div>
   <!-- 이 색이 무엇에 근거하는지. 판정은 파이프라인이 미리 구운 결과이고
        실시간이 아니다. "실시간"이라고 쓰면 심사에서 "그 데이터가 어디서
@@ -66,6 +66,7 @@
          채우게 하고, 그때 이 줄에 다시 넣을 것. -->
   <div class="note basis-line" role="status">도면 기반 1차 분류 · 전 구간 현장
     미검증 · CCTV 실시간 연동 전</div>
+  </details>
 
   <h2>레이어</h2>
   <div class="row" data-t="buildings"><span>건물 3D</span><i class="tg on"></i></div>
@@ -85,7 +86,7 @@
   <div class="note" style="padding:2px 7px;margin-top:2px">
     마커는 실제 형상 비율로 세웠고 크기는 2~3배 과장했습니다.
     실물 치수(소화전 0.9m)로는 화면에서 보이지 않습니다.
-    CCTV 표지판은 출동 모드에서만 표시됩니다.</div>
+    일반 모드는 CCTV, 출동 모드는 소화전 아이콘을 표시합니다.</div>
 
   <h2>상가 업종</h2>
   <!-- 색표는 CONFIG.poi.color 로 app.js 가 생성한다. 손으로 나열하면 어긋난다. -->
@@ -94,7 +95,7 @@
     지도에서 길을 짚을 때 쓰는 표시입니다. 판정과는 무관합니다.
     줌 17 이상에서 상호가 뜹니다.</div>
 
-  <h2>산출</h2>
+  <h2>원자료 산출 · 주변 도로 포함</h2>
   <div class="stat"><span>세그먼트</span><b id="s-seg">–</b></div>
   <div class="stat"><span>건물</span><b id="s-bld">–</b></div>
   <div class="stat"><span>소화전(동명동/전체)</span><b id="s-hyd">–</b></div>

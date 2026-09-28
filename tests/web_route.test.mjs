@@ -487,6 +487,115 @@ test("비교는 비용 미확인 도로도 거리로 계산하지만 차량 경�
   assert.equal(result.vehicle.code, "missing_cost");
 });
 
+test("폭 시험 정책은 차량 경로만 다시 계산하고 거리 비교 경로와 정본은 유지한다", async () => {
+  const features = [
+    line("direct", [point(0), point(100)], 100),
+    line("detour", [point(0), point(50, 50), point(100)], Math.sqrt(20000)),
+  ];
+  features[0].properties.width_min_m = 3;
+  features[1].properties.width_min_m = 4.5;
+  const costs = { direct:{ passable:1, cost:100 }, detour:{ passable:1, cost:200 } };
+  const before = JSON.stringify({ features, costs });
+  const route = await setup(features, costs);
+  const from = { c:point(0) }, to = { c:point(100) };
+  const widthPolicy = width => (p, { meters }) => {
+    const margin = p.width_min_m - width;
+    return { denied:margin < 0, cost:meters,
+      properties:{ demo_verdict:margin < 0 ? "blocked" : margin <= 0.5 ? "needs_cv" : "clear",
+        demo_margin_m:margin, demo_required_width_m:width } };
+  };
+  const small = route.compare(from, to, null, { edgePolicy:widthPolicy(2.5) });
+  const large = route.compare(from, to, null, { edgePolicy:widthPolicy(3.5) });
+  assert.deepEqual(small.vehicle.features.map(f => f.properties.seg_uid), ["direct"]);
+  assert.deepEqual(large.vehicle.features.map(f => f.properties.seg_uid), ["detour"]);
+  assert.equal(small.vehicle.costMode, "vehicle-width-demo");
+  assert.equal(large.vehicle.costFromLedger, false);
+  assert.ok(Math.abs(large.vehicle.cost - Math.sqrt(20000)) < 0.01,
+    "시험 비용은 기존 중형펌프차 비용을 상속하지 않는다");
+  assert.deepEqual(small.baseline.features.map(f => f.geometry), large.baseline.features.map(f => f.geometry));
+  assert.equal(small.baseline.meters, large.baseline.meters);
+  assert.equal(small.baseline.costMode, "distance");
+  assert.equal(small.baseline.excludedMeters, 0);
+  assert.ok(Math.abs(large.baseline.excludedMeters - 100) < 0.01);
+  assert.equal(large.baseline.features[0].properties.demo_verdict, "blocked");
+  assert.equal(large.baseline.features[0].properties.verdict, "clear");
+  assert.equal(JSON.stringify({ features, costs }), before);
+  assert.deepEqual(route.compare(from, to).vehicle.features.map(f => f.properties.seg_uid), ["direct"]);
+  assert.deepEqual(route.compute(from, to).features.map(f => f.properties.seg_uid), ["direct"]);
+});
+
+test("폭 시험 정책에 차단·허용 가정을 전달하며 허용 가정도 폭 부족을 덮지 않는다", async () => {
+  const feature = line("alley", [point(0), point(100)], 100, "needs_cv");
+  feature.properties.width_min_m = 2.4;
+  const route = await setup([feature], { alley:{ passable:0, cost:null } });
+  const from = { c:point(10), roadC:point(10) }, to = { c:point(80), roadC:point(80) };
+  const scenario = { openedUids:["alley"] };
+  const calls = [];
+  const edgePolicy = (p, context) => {
+    calls.push(context);
+    return { denied:context.blocked || p.width_min_m < 3, cost:context.meters,
+      properties:{ demo_verdict:"blocked", demo_reason:"width" } };
+  };
+  const result = route.compare(from, to, scenario, { edgePolicy });
+  assert.deepEqual(calls, [{ meters:100, blocked:false, opened:true }]);
+  assert.equal(result.vehicle.code, "blocked_endpoint");
+  assert.equal(result.baseline.ok, true);
+  assert.ok(Math.abs(result.baseline.excludedMeters - 70) < 0.01);
+  assert.equal(result.evaluatedFeatures[0].properties.demo_reason, "width");
+  assert.equal(route.compare(from, to, scenario).vehicle.ok, true,
+    "기존 3인자의 명시적 발표 허용 동작은 보존한다");
+  calls.length = 0;
+  route.compare(from, to, { blockedUids:["alley"] }, { edgePolicy });
+  assert.deepEqual(calls, [{ meters:100, blocked:true, opened:false }]);
+});
+
+test("두 비교 경로의 시험 속성은 같고 부분 길이와 원본 판정은 콜백이 덮지 못한다", async () => {
+  const original = line("a", [point(0), point(100)], 100, "needs_cv");
+  const before = JSON.stringify(original);
+  const route = await setup([original]);
+  const edgePolicy = (p, { meters }) => {
+    p.width_min_m = 999;
+    return { denied:false, cost:meters * 2,
+      properties:{ demo_verdict:"clear", demo_margin_m:2,
+        verdict:"clear", width_min_m:999, length_m:999, seg_uid:"wrong" } };
+  };
+  const result = route.compare({ c:point(10) }, { c:point(80) }, null, { edgePolicy });
+  for(const item of [result.baseline, result.vehicle]){
+    assert.equal(item.ok, true);
+    const p = item.features[0].properties;
+    assert.equal(p.seg_uid, "a");
+    assert.equal(p.verdict, "needs_cv");
+    assert.equal(p.width_min_m, 5);
+    assert.ok(Math.abs(p.length_m - 70) < 0.01);
+    assert.equal(p.demo_verdict, "clear");
+    assert.equal(p.demo_margin_m, 2);
+    assert.deepEqual(item.features[0].geometry.coordinates, [point(10), point(80)]);
+  }
+  assert.ok(Math.abs(result.vehicle.cost - 140) < 0.01);
+  assert.ok(Math.abs(result.baseline.cost - 70) < 0.01);
+  assert.equal(result.evaluatedFeatures[0].properties.length_m, 100);
+  assert.equal(result.evaluatedFeatures[0].properties.demo_verdict, "clear");
+  assert.equal(JSON.stringify(original), before);
+  assert.deepEqual(route.compare({ c:point(10) }, { c:point(80) }).evaluatedFeatures, []);
+});
+
+test("폭 시험 정책의 누락·유효하지 않은 비용을 거리나 기존 비용으로 채우지 않는다", async () => {
+  const route = await setup([line("a", [point(0), point(100)], 100)],
+    { a:{ passable:1, cost:100 } });
+  const from = { c:point(10) }, to = { c:point(80) };
+  for(const cost of [null, undefined, 0, -1, Infinity, NaN, "100"]){
+    const result = route.compare(from, to, null, {
+      edgePolicy:() => ({ denied:false, cost, properties:{ demo_verdict:"unknown" } }),
+    });
+    assert.equal(result.baseline.ok, true);
+    assert.equal(result.vehicle.code, "missing_cost");
+    assert.match(result.vehicle.reason, /도로 폭 자료 미확인/);
+    assert.deepEqual(result.vehicle.features, []);
+    assert.equal(result.baseline.excludedMeters, 0,
+      "비용 미확인을 통행 불가 거리로 집계하지 않는다");
+  }
+});
+
 test("북쪽·남쪽 교차점 사이 부분 경로는 직선 176m와 연결된 가정 우회 252.1m다", async () => {
   // 실제 도로의 부분 경로 계산 검사용이다. 센터에서 출발하는 발표 프리셋과 구분한다.
   const features = JSON.parse(readFileSync(new URL("../web/data/segments.geojson", import.meta.url))).features;
