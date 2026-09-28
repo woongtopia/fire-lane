@@ -1,12 +1,15 @@
 /* 사용자 승인 테스트 화면. 기존 편집 계약/정책·GIS 입력은 수정하지 않는다. */
 const $ = (id) => document.getElementById(id);
+const integrated = document.body.dataset.screen === 'integrated';
+// 진입 HTML이 달라도 동일한 원본 자산을 읽는다.
+const assetUrl = (path) => new URL(path, import.meta.url).href;
 let view, layer, state, display, template;
 let site, profile, selectedId = null, mode = 'idle', drag = null, pending = null;
 let disposed = false, failed = false;
 let poseForPoint, rayPick;
 const labelNodes = new Map();
 const cleanups = [];
-const buttonIds = ['add','quick-add','perspective','top','all','road-focus','camera'];
+const buttonIds = ['add','quick-add','perspective','top','all','road-focus', ...(integrated ? [] : ['camera'])];
 
 function say(text, kind = 'ready') {
   $('status').textContent = text;
@@ -46,6 +49,8 @@ function fail(error) {
   failed = true;
   try { cleanup(); } catch { /* 최초 오류 유지 */ }
   buttonIds.forEach((id) => { $(id).disabled = true; });
+  for (const id of ['camera-focus','show-frustum']) if ($(id)) $(id).disabled=true;
+  $('camera-picker')?.querySelectorAll('input, button').forEach((element)=>{element.disabled=true;});
   $('selection').hidden = true;
   $('preview-card').hidden = true;
   $('loading').hidden = false;
@@ -95,6 +100,7 @@ function sync() {
   const records = state.snapshot().placements;
   if (selectedId && !state.get(selectedId)) selectedId = null;
   $('count').textContent = `${records.length}대`;
+  if ($('summary-vehicles')) $('summary-vehicles').textContent = `${records.length}대`;
   $('empty').hidden = records.length > 0;
   $('vehicles').replaceChildren(...records.map((record) => {
     const li = document.createElement('li'), button = document.createElement('button');
@@ -118,7 +124,19 @@ function sync() {
   const ids = new Set(records.map((r) => r.id));
   for (const [id,el] of labelNodes) if (!ids.has(id)) { el.remove(); labelNodes.delete(id); }
   for (const record of records) {
-    if (!labelNodes.has(record.id)) { const el=document.createElement('span'); el.className='vehicle-label'; $('labels').append(el); labelNodes.set(record.id,el); }
+    if (!labelNodes.has(record.id)) {
+      const el=document.createElement(integrated ? 'button' : 'span');
+      el.className='vehicle-label';
+      if (integrated) {
+        el.type='button';el.title='시험 차량 선택 · 가까이 보기';
+        el.addEventListener('click',()=>{
+          if (failed || disposed) return;
+          const current=state.get(record.id);
+          if (current) {cancel();select(record.id);view.focus(current.center_m,24);}
+        });
+      }
+      $('labels').append(el);labelNodes.set(record.id,el);
+    }
     const el=labelNodes.get(record.id); el.textContent=record.label; el.classList.toggle('selected',record.id===selectedId);
   }
   view.render();
@@ -236,12 +254,12 @@ async function initialize() {
   const [modules,siteBytes,cameraBytes,profileBytes]=await deadline(Promise.all([
     Promise.all([import('three'),import('three/addons/controls/OrbitControls.js'),import('three/addons/loaders/GLTFLoader.js'),
       import('./state.js'),import('./model-layer.js'),import('./view.js'),import('../../cctv/review-data.js'),
-      import('../../cctv/road-directions.js'),import('../../cctv/display.js')]),
-    readBytes('../../gis/generated/site.json'),readBytes('../../cctv/generated/cameras.json'),readBytes('../generated/model-info.json'),
+      import('../../cctv/road-directions.js'),import('../../cctv/display.js'),import('../../cctv/preview-layout.js')]),
+    readBytes(assetUrl('../../gis/generated/site.json')),readBytes(assetUrl('../../cctv/generated/cameras.json')),readBytes(assetUrl('../generated/model-info.json')),
   ]));
   if (disposed) return;
   const [THREE,{OrbitControls},{GLTFLoader},{createTrialState},{createVehicleLayer,validateVehicleTemplate},{createTrialView},
-    {inspectCctvReview},{deriveRoadDirections},{createCctvDisplay}]=modules;
+    {inspectCctvReview},{deriveRoadDirections},{createCctvDisplay},{bindPreviewLayout}]=modules;
   const decode=(bytes)=>JSON.parse(new TextDecoder().decode(bytes));
   site=decode(siteBytes); profile=decode(profileBytes);
   const cameraData=decode(cameraBytes);
@@ -249,7 +267,7 @@ async function initialize() {
   const cameras=inspectCctvReview(cameraData,site,hash);
   const roadSites=deriveRoadDirections(cameras,site);
   state=createTrialState({site,profile});
-  const gltf=await deadline(new GLTFLoader().loadAsync('../generated/sportage-2020.glb'),(late)=>disposeTree(late.scene));
+  const gltf=await deadline(new GLTFLoader().loadAsync(assetUrl('../generated/sportage-2020.glb')),(late)=>disposeTree(late.scene));
   if (disposed) { disposeTree(gltf.scene); return; }
   template=gltf.scene;
   validateVehicleTemplate(THREE,template,profile);
@@ -258,16 +276,27 @@ async function initialize() {
   layer=createVehicleLayer({THREE,scene:view.scene,template,profile});
   display=createCctvDisplay({THREE,scene:view.scene,renderer:view.renderer},{cameras,roadSites,previewElement:$('preview-screen'),previewClipElements:[$('preview-card')]});
   display.setFrustumVisible(false);
+  const cameraLabels=[];
   view.setAfterRender(()=>{
     display.render();
+    const canvasRect=view.domElement.getBoundingClientRect();
+    const previewRect=$('preview-card').hidden ? null : $('preview-card').getBoundingClientRect();
+    const placeLabel=(el,point,height)=>{
+      const p=view.project(point,height);
+      // HTML 표식이 같은 canvas의 GCTV 미리보기 위에 겹치지 않게 한다.
+      const x=canvasRect.left+p.x,y=canvasRect.top+p.y;
+      const overlaps=previewRect && x+45>previewRect.left && x-45<previewRect.right && y>previewRect.top && y-25<previewRect.bottom;
+      el.hidden=!p.visible || Boolean(overlaps);
+      if (!el.hidden) { el.style.left=`${p.x}px`; el.style.top=`${p.y}px`; }
+    };
     for (const record of state.snapshot().placements) {
       const el=labelNodes.get(record.id);
       if (!el) continue;
-      const p=view.project(record.center_m,profile.dimensions_m.height+.4);
-      el.hidden=!p.visible;
-      if (p.visible) { el.style.left=`${p.x}px`; el.style.top=`${p.y}px`; }
+      placeLabel(el,record.center_m,profile.dimensions_m.height+.4);
     }
+    for (const {camera,el} of cameraLabels) placeLabel(el,camera.position,2);
   });
+  cleanups.push(bindPreviewLayout({scrollElement:window,resizeElements:[$('preview-card')],onRender:()=>view.render()}));
   const fixedMeshes=[];
   view.scene.traverse((o)=>{if(o.isMesh && ['gis_building','gis_building_footprint'].includes(o.userData.role))fixedMeshes.push(o);});
   rayPick=(x,y)=>{
@@ -302,15 +331,61 @@ async function initialize() {
   cameras.forEach((camera,i)=>roadSites.get(camera.id).directions.forEach((direction,j)=>{
     const key=direction.id,title=`GCTV ${i+1}-${j+1} · ${direction.label}`;
     cameraOptions.set(key,{camera,direction,title});
-    const option=document.createElement('option');option.value=key;option.textContent=title;$('camera').append(option);
+    if (!integrated) {
+      const option=document.createElement('option');option.value=key;option.textContent=title;$('camera').append(option);
+    }
   }));
-  listen($('camera'),'change',()=>{
-    const selected=cameraOptions.get($('camera').value);
+  let activeCameraKey='';
+  const selectCamera=(key)=>{
+    if (failed || disposed) return;
+    cancel();
+    if (failed || disposed) return;
+    activeCameraKey=key;
+    const selected=cameraOptions.get(key);
     $('preview-card').hidden=!selected;
     if (selected) { display.select(selected.camera.id,selected.direction.id); $('preview-title').textContent=selected.title; }
+    if ($('camera-focus')) $('camera-focus').disabled=!selected;
+    display.setFrustumVisible(Boolean(selected && $('show-frustum')?.checked));
+    for (const {camera,el} of cameraLabels) el.setAttribute('aria-pressed',String(camera.id===selected?.camera.id));
     view.render();
+  };
+  if (!integrated) listen($('camera'),'change',()=>selectCamera($('camera').value));
+  listen($('close-preview'),'click',()=>{
+    if (!integrated) {$('camera').value='';selectCamera('');return;}
+    // 미리보기만 접고 지점·방향 기억은 유지한다. 다음 방향 선택으로 다시 열린다.
+    $('preview-card').hidden=true;display.setFrustumVisible(false);view.render();
   });
-  listen($('close-preview'),'click',()=>{$('preview-card').hidden=true;$('camera').value='';view.render();});
+  if (integrated) {
+    const {bindCameraPicker}=await deadline(import('../../integrated/camera-picker.js'));
+    if (failed || disposed) return;
+    const picker=bindCameraPicker({root:$('camera-picker'),cameras,roadSites,onSelect:(selection,{focusSite})=>{
+      selectCamera(selection.direction.id);
+      if (focusSite && !failed && !disposed) view.focus(roadSites.get(selection.siteId).trial_position,45);
+    }});
+    cleanups.push(()=>picker.dispose());
+    $('show-frustum').disabled=false;
+    $('summary-roads').textContent=`${site.roads.length}구간`;
+    $('summary-buildings').textContent=`${site.buildings.length}개`;
+    $('summary-cameras').textContent=`${cameras.length}곳 · ${cameraOptions.size}방향`;
+    listen($('camera-focus'),'click',()=>{
+      const selected=cameraOptions.get(activeCameraKey);
+      if (selected) {cancel();view.focus(selected.direction.position,45);}
+    });
+    listen($('show-frustum'),'change',()=>{
+      display.setFrustumVisible(Boolean(activeCameraKey && !$('preview-card').hidden && $('show-frustum').checked));view.render();
+    });
+    cameras.forEach((camera,i)=>{
+      const el=document.createElement('button');
+      el.type='button';el.className='camera-label';el.textContent=`GCTV ${i+1}`;
+      el.title=`원본 GIS 위치 · ${camera.label} · 클릭하면 가상 시점 보기`;
+      el.setAttribute('aria-pressed','false');
+      listen(el,'click',()=>{
+        picker.selectSite(camera.id);
+      });
+      $('labels').append(el);cameraLabels.push({camera,el});
+      cleanups.push(()=>el.remove());
+    });
+  }
   listen($('add'),'click',()=>{cancel();setMode('add');say('차량을 추가할 빈 지면을 클릭하세요.','trial');});
   listen($('quick-add'),'click',()=>{
     cancel();
@@ -335,7 +410,7 @@ async function initialize() {
     if(road){cancel();view.focus(road.points[Math.floor(road.points.length/2)],38);}
   });
   listen(window,'keydown',(e)=>{
-    if(failed || e.defaultPrevented)return;
+    if(failed || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey)return;
     if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||e.target.isContentEditable)return;
     if(e.key==='Escape'){e.preventDefault();cancel();say('조작을 취소하고 기존 배치를 유지했습니다.');return;}
     if(!selectedId)return;
@@ -349,7 +424,13 @@ async function initialize() {
   $('loading').hidden=true;
   setMode('idle');sync();
   if (failed || disposed) return;
-  say('준비 완료 · 차량을 추가해 이동·삭제를 시험해 보세요. 실제 통행 판정은 수행하지 않습니다.','trial');
+  if (integrated) {
+    view.fitAll();
+    if (failed || disposed) return;
+    say('통합 화면 준비 완료 · 차량 없이 시작합니다. 필요할 때 차량 추가 버튼으로 배치하세요.','trial');
+  } else {
+    say('준비 완료 · 차량을 추가해 이동·삭제를 시험해 보세요. 실제 통행 판정은 수행하지 않습니다.','trial');
+  }
 }
 
 window.addEventListener('pagehide',cleanup);
