@@ -308,11 +308,11 @@ test("차량 폭 변경은 미니맵 늦은 로드와 테마에 최신 색을 �
   assert.deepEqual(mini.getSource("mroute").data.features,[focus]);
 });
 
-test("전체 폭 시연은 전달된 416개 합성 구간의 최신 색을 늦은 로드와 테마 변경 후에도 보존한다",async t => {
+test("전체 폭 시연은 주변 도로를 포함한 합성 구간의 최신 색을 늦은 로드와 테마 변경 후에도 보존한다",async t => {
   const ui = await setup(t);
   // 실제 판정 결과를 검증하는 자료가 아니라 전체 표시 상태를 검사하는 합성 도로다.
-  const originals = Array.from({length:416},(_,i) => ({...structuredClone(focus),
-    properties:{...focus.properties,seg_uid:`synthetic-${i}`,in_emd:true}}));
+  const originals = Array.from({length:1281},(_,i) => ({...structuredClone(focus),
+    properties:{...focus.properties,seg_uid:`synthetic-${i}`,in_emd:i % 2 === 0}}));
   const first = originals.map((f,i) => ({...f,properties:{...f.properties,
     demo_verdict:["blocked","needs_cv","clear","unknown"][i % 4]}}));
   const latest = first.map(f => ({...f,properties:{...f.properties,demo_verdict:"blocked"}}));
@@ -322,7 +322,7 @@ test("전체 폭 시연은 전달된 416개 합성 구간의 최신 색을 늦�
   ui.module.setMiniWidthOverview(latest);
   ui.load();
   const mini = S.miniMap, layer = mini.getLayer("mwidth-overview-l");
-  assert.equal(mini.getSource("mwidth-overview").data.features.length,416);
+  assert.equal(mini.getSource("mwidth-overview").data.features.length,originals.length);
   assert.deepEqual(mini.getSource("mwidth-overview").data.features,latest,"로드 직전 최신 폭 판정만 표시한다");
   assert.deepEqual(mini.getSource("mroute").data.features,originals,"원자료 source는 교체하지 않는다");
   assert.equal(layer.layout.visibility,"visible");
