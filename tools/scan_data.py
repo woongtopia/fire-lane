@@ -30,6 +30,8 @@ import re
 import sys
 from pathlib import Path
 
+from console_output import safe_stdout
+
 from firelane import providers
 
 ROOT_REPO = Path(__file__).resolve().parent.parent
@@ -80,6 +82,7 @@ def load_ledger() -> dict:
 
 
 def main() -> int:
+    safe_stdout()
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=os.environ.get("FIRE_LANE_DATA", ""))
     ap.add_argument("--full", action="store_true")

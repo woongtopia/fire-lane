@@ -6741,3 +6741,15 @@ Undo는 같은 장면에서 이미 확정했던 기록을 복원하는 기능이
 편집기 배치에서 쓰지 않는 geometry의 옛 부동소수 포함·겹침 함수는 제거하고 기존 기하 회귀를 현재 제품의 exact-polygon 판정에 연결했다. 다만 part/3d와 합치며 진욱의 GCTV 도로 방향·차량 시험 화면이 그중 세 함수(`pointInClosedPolygon`·`polygonsMeet`·`convexInsidePolygon`)를 쓰는 것이 확인돼, 편집기 배치 판정에는 쓰지 않는다는 표시와 함께 검토 화면용으로 되살렸다. 기본 외곽 생성과 입력 검증용 함수는 남긴다. 건물이 차량을 완전히 감싸는 경우, 2~4사분면 삼각함수 부호, 음수 분모의 구간 나눗셈은 `tests/scene3d_numeric.test.mjs`로 직접 검사한다. 새 파일은 CI·verify.sh·양쪽 연결 검사에 모두 등록한다. 판정 수치·허용오차 정책은 바꾸지 않는다.
 
 강제자  기존 편집 회귀에는 사전 강조-only 복구·복구 실패·복구 중 차량 변화, 최종 선택 해제 실패, 추가·이동 중 Undo 버튼 비활성화, 차단 안내 구분, 삭제와 조회의 동시 실패 및 문자열이 아닌 ID를 포함한다. 새 수치 회귀는 실제 배치 거부까지 연결하고 입력 포함 검사를 제거한 변이도 잡는지 확인한다. 합성 입력과 화면 대역을 쓰는 자동 검사이며 실제 브라우저·장면·터치·TC-09 검증을 대신하지 않는다.
+
+## 162. Windows 검사 도구의 출력과 Git 인코딩을 구분
+
+> 2026-09-28
+
+사용자가 CP949 환경에서 검사 도구가 출력하다 중단되는 문제의 수정을 요청했다. 데이터·차량 판정·3D·CI는 범위에서 제외하고 dev 기준 별도 작업 공간에서 수정했다. scan_data는 합성 자료의 계층 요약 뒤 CP949에 없는 em dash를 출력하다 중단됐으며 기존 회귀 검사는 자식의 종료코드를 확인하지 않아 이를 제공기관 합계 실패로 보고했다.
+
+encoding_check·release_brief에 있던 출력 보호를 `tools/console_output.py`로 모으고 scan_data·docx_check·treecheck·tidy·refcheck의 실행 진입점에도 연결했다. 현재 stdout 인코딩을 유지하며 표현 불가능한 문자만 backslashreplace로 표시한다. 검사 사유·실패 반환값·데이터·실제 파일명은 바꾸지 않는다. treecheck의 Git 경로 조회·ignore 입력과 tidy의 Git 호출은 UTF-8을 명시하고 경로를 대체 문자로 손상시키는 오류 무시 옵션은 넣지 않았다. 다른 Python 호출에 UTF-8을 일괄 강제하지 않았다.
+
+JSON은 화면용 대체 문자와 구분했다. treecheck는 ensure_ascii=True로 직렬화해 한글·이모지도 유효한 JSON으로 복원되게 했다. docx_check의 --json은 JSON 뒤 일반 안내문이 붙던 것을 고쳐 단일 JSON을 반환하고, 기존 성공·실패 종료코드는 유지했다. 문서가 없을 때도 같은 stale 필드의 0건 JSON을 반환한다. scan_data의 크기 합계 회귀는 부모·자식 출력 인코딩을 함께 지정해 CP949·UTF-8 두 조건을 검사하고 종료코드·오류 출력을 먼저 확인하게 했다. 실제 원천 데이터 처리를 수행한 것은 아니다.
+
+강제자  `tests/test_tool_encoding.py`가 콘솔 출력·JSON·Git 한글 경로와 인코딩 실패를 확인한다. `tests/test_guards.py::test_scan_data_sizes_add_up`는 두 인코딩에서 기존 크기 합계를 확인한다. 새 테스트는 기존 pytest 수집 범위에 들어가므로 verify.sh·CI는 변경하지 않았다. 이 기록의 절 번호는 다른 part의 미병합 결정과 겹칠 수 있어 dev 통합 순서에 따라 기록과 참조를 함께 맞춘다.
