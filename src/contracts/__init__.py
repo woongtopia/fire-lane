@@ -6,10 +6,10 @@ contracts — 파트 간 계약을 둘 공통 패키지.
 현재 GIS 생성·웹 지도 계약은 firelane.contract와 tests/test_contract.py가 확인한다.
 
 scene_package_draft.json 은 3D 기반(VE-B) → 조작(VE-A) ScenePackage의 합의 전
-초안이다(DECISIONS §147). status DRAFT_UNAGREED 이며 확정 계약이 아니다.
+초안이다(DECISIONS §173). status DRAFT_UNAGREED 이며 확정 계약이 아니다.
 scene3d/core 가 이 파일을 읽어 합성 시험 장면을 검증한다.
 placement_policy_draft.json 은 3D 차량 배치 판정 규칙(허용오차·검사 방식)의 합의 전
-초안이다(DECISIONS §149). agreed 가 null 이라 실제 자료 모드는 추가를 확정하지 않는다.
+초안이다(DECISIONS §175). agreed 가 null 이라 실제 자료 모드는 추가를 확정하지 않는다.
 
 IN    없음
 OUT   scene_package_draft.json (ScenePackage 초안, 합의 전)

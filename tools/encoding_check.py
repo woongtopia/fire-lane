@@ -28,6 +28,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from console_output import safe_stdout as _safe_stdout
+
 # 검사 대상 확장자
 TEXT_EXT = {".py", ".sh", ".md", ".yml", ".yaml", ".csv", ".txt",
             ".html", ".css", ".js", ".json", ".geojson", ".cfg", ".toml"}
@@ -63,25 +65,6 @@ PRESERVED_BYTES = {
 def is_generated(p: Path) -> bool:
     """생성물인가. Windows 경로도 POSIX로 비교하며 생성물 위반은 커밋을 막지 않는다."""
     return p.as_posix().startswith(GENERATED)
-
-
-def _safe_stdout() -> None:
-    """인코딩 때문에 검사 결과 출력이 검사를 죽이지 못하게 한다.
-
-    ★ 팀 기계가 Windows(cp949) 다. 이 파일의 메시지는 한글이고 `—` 는
-      cp949 에 **없다.** 그대로 두면 위반을 보고하려는 `print` 가
-      `UnicodeEncodeError` 로 터진다 — 무엇이 걸렸는지 아무도 못 본 채
-      pre-commit 이 traceback 만 남기고 멈춘다. 2026-09-07 실제로 겪었다.
-
-      검사가 제 결과를 못 찍고 죽는 것은 검사가 없는 것보다 나쁘다.
-      같은 출력 보호를 `tools/release_brief.py::_safe_stdout` 에도 적용한다.
-    """
-    reconfigure = getattr(sys.stdout, "reconfigure", None)
-    if reconfigure is not None:
-        try:
-            reconfigure(errors="backslashreplace")
-        except (ValueError, OSError):    # 이미 감싸졌거나 재설정 불가
-            pass
 
 
 def tracked() -> list[Path]:
