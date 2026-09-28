@@ -1,4 +1,4 @@
-/* scene3d/view/interim-view.js — 합성 시험용 임시 최소 뷰
+/* scene3d/view/interim-view.js — 합성 시험·실제 GIS 후보 검토용 임시 최소 뷰
    ════════════════════════════════════════════════════════════
    ★ 백진욱의 VE-B(장면 읽기·화면 연결·시점 전환·자원 정리)가 오기 전의
      대역이다. VE-B가 오면 이 파일을 지우고 app/main.js 의 연결 한 곳을 바꾼다.
@@ -28,9 +28,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PICK_CAUSE, VEHICLE_PICK_CAUSE } from "../core/editor.js";
-import {
-  BLOCKING_ROLES, boxPose, decideGroundPick, decideVehiclePick, groundToWorldXYZ, worldToGround,
-} from "./ground-frame.js";
+import { BLOCKING_ROLES, boxPose, decideGroundPick, decideVehiclePick, groundToWorldXYZ, worldToGround } from "./ground-frame.js";
+import { createGisObjects } from "../gis/objects.js";
 
 const COLOR = Object.freeze({
   background: 0xeef1f4, ground: 0xdfe3e8, road: 0x8a9099, building: 0xd8cbb5,
@@ -65,7 +64,7 @@ function disposeTree(root) {
   root.clear();
 }
 
-export function createInterimView(container) {
+export function createInterimView(container, { onRender, viewExtension } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(window.devicePixelRatio);
   container.appendChild(renderer.domElement);
@@ -85,19 +84,34 @@ export function createInterimView(container) {
   const raycaster = new THREE.Raycaster();
   const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   let shown = false;
+  let gisReview = false;
+  let gisBounds = null;
+  let gisMaxHeight = 0;
+  let extension = null;
+  let rendering = false;
+  let disposed = false;
 
-  const render = () => renderer.render(scene, camera);
-  controls.addEventListener("change", render);
+  const render = () => {
+    if (disposed || rendering) return;
+    rendering = true;
+    try {
+      renderer.render(scene, camera);
+      extension?.render?.();
+      onRender?.();
+    } finally {
+      rendering = false;
+    }
+  };
 
   const resize = () => {
+    if (disposed) return;
     const w = Math.max(container.clientWidth, 1), h = Math.max(container.clientHeight, 1);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     render();
   };
-  const observer = new ResizeObserver(resize);
-  observer.observe(container);
+  let observer = null;
 
   function add(geometry, material, role) {
     const mesh = new THREE.Mesh(geometry, material);
@@ -154,6 +168,57 @@ export function createInterimView(container) {
     resize();
   }
 
+  /** 편집 장면으로 가장하지 않는 읽기 전용 실제 도로·건물 높이 검토. */
+  function showGisCandidates(data) {
+    if (shown) throw new Error("show 는 한 번만 부른다. 장면을 바꾸려면 페이지를 새로 연다");
+    const prepared = createGisObjects(THREE, data); // 빈/비유한 좌표는 content·camera 변경 전에 거부한다.
+    shown = true;
+    gisReview = true;
+    gisBounds = prepared.bounds;
+    gisMaxHeight = prepared.maxHeight ?? 0;
+    content.add(prepared.group);
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    scene.background.set(0xf1f3f3);
+    fitView("perspective");
+  }
+
+  /** GIS 후보 전체 맞춤. top은 북쪽이 화면 위인 수직에 가까운 시점이다. */
+  function fitView(mode = "perspective") {
+    if (!gisBounds) return;
+    if (mode !== "perspective" && mode !== "top") throw new Error(`지원하지 않는 시점: ${mode}`);
+    const [minE, minN, maxE, maxN] = gisBounds;
+    const center = groundToWorld([minE + (maxE - minE) / 2, minN + (maxN - minN) / 2], gisMaxHeight / 2);
+    const span = Math.max(maxE - minE, maxN - minN, gisMaxHeight, 10);
+    const aspect = Math.max(container.clientWidth, 1) / Math.max(container.clientHeight, 1);
+    const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
+    const limitingFov = Math.atan(Math.tan(halfFov) * Math.min(aspect, 1));
+    const radius = Math.hypot(maxE - minE, maxN - minN, gisMaxHeight) / 2;
+    const distance = Math.max(radius, 5) / Math.sin(limitingFov) * 1.15;
+    const direction = mode === "top" ? new THREE.Vector3(0, 1, 0.00001)
+      : new THREE.Vector3(0.35, 1, 0.65).normalize();
+    controls.target.copy(center);
+    camera.position.copy(center).addScaledVector(direction, distance);
+    camera.near = Math.max(span / 10000, 0.001);
+    camera.far = Math.max(span * 30, distance * 4);
+    controls.minDistance = span * 0.03;
+    controls.maxDistance = distance * 4;
+    camera.lookAt(center);
+    camera.updateProjectionMatrix();
+    controls.update();
+    resize();
+  }
+
+  /** 컨테이너 안 CSS 픽셀. GIS 표식의 HTML 라벨 배치용이며 입력 좌표를 바꾸지 않는다. */
+  function projectPoint(point, height = 0.1) {
+    if (!Array.isArray(point) || point.length !== 2 || !point.every(Number.isFinite)
+        || !Number.isFinite(height)) return { x: 0, y: 0, visible: false };
+    const p = groundToWorld(point, height).project(camera);
+    const x = (p.x + 1) * container.clientWidth / 2;
+    const y = (1 - p.y) * container.clientHeight / 2;
+    return { x, y, visible: shown && Number.isFinite(x) && Number.isFinite(y)
+      && Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z >= -1 && p.z <= 1 };
+  }
+
   /**
    * 화면 좌표에서 광선을 쏜다. 화면 크기가 0이면 null.
    * → { blocker: { role, distance, placementId } | null, groundDistance, groundPoint }
@@ -180,6 +245,7 @@ export function createInterimView(container) {
 
   /** 화면 좌표 → { ok: true, point: [동, 북] } | { ok: false, cause } */
   function pickGround(clientX, clientY) {
+    if (gisReview) return { ok: false, cause: "GIS_READ_ONLY" };
     const c = cast(clientX, clientY);
     if (!c) return { ok: false, cause: PICK_CAUSE.VIEW_HAS_NO_SIZE };
     return decideGroundPick(c.blocker, c.groundDistance, c.groundPoint);
@@ -194,6 +260,7 @@ export function createInterimView(container) {
 
   /** 확정 기록 하나를 상자로 붙인다. 모두 되거나 아무것도 남지 않는다. */
   function addVehicle(record) {
+    if (gisReview) throw new Error("GIS 후보 검토에서는 차량을 편집하지 않는다");
     if (vehicles.children.some((m) => m.userData.placementId === record.placement_id)) {
       throw new Error(`이미 있는 차량 ID: ${record.placement_id}`);
     }
@@ -242,17 +309,42 @@ export function createInterimView(container) {
   }
 
   function dispose() {
-    observer.disconnect();
-    controls.removeEventListener("change", render);
-    controls.dispose();
-    disposeTree(content);
-    disposeTree(vehicles);
-    renderer.dispose();
-    renderer.domElement.remove();
+    if (disposed) return;
+    disposed = true;
+    const errors = [];
+    const cleanup = (action) => {
+      try { action(); } catch (error) { errors.push(error); }
+    };
+    cleanup(() => extension?.dispose?.());
+    cleanup(() => observer?.disconnect());
+    cleanup(() => controls.removeEventListener("change", render));
+    cleanup(() => controls.dispose());
+    cleanup(() => disposeTree(content));
+    cleanup(() => disposeTree(vehicles));
+    cleanup(() => renderer.dispose());
+    cleanup(() => renderer.domElement.remove());
+    if (errors.length) throw new AggregateError(errors, "장면 자원 정리 중 오류가 발생했습니다.");
+  }
+
+  try {
+    controls.addEventListener("change", render);
+    observer = new ResizeObserver(resize);
+    observer.observe(container);
+    // 확장은 같은 렌더러·장면을 사용한다. 팩토리가 도중에 만든 자원은 팩토리가 정리한다.
+    extension = viewExtension?.({ THREE, scene, renderer, camera, render }) ?? null;
+    resize();
+  } catch (error) {
+    try {
+      dispose();
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], "장면 초기화와 자원 정리에 실패했습니다.");
+    }
+    throw error;
   }
 
   return {
-    show, dispose, render, pickGround, pickVehicle, addVehicle, vehicleIds, setSelected, selectedIds, setControlsEnabled,
+    show, showGisCandidates, fitView, projectPoint,
+    dispose, render, pickGround, pickVehicle, addVehicle, vehicleIds, setSelected, selectedIds, setControlsEnabled,
     domElement: renderer.domElement,
   };
 }

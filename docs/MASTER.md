@@ -33,6 +33,7 @@
 | 데이터 관리 규약 | §18 |
 | 영상판정 인터페이스 | §19 |
 | 경로 | §20 |
+| 3D 로컬 장면·GCTV·차량 검토와 한계 | §21 |
 | 제품 목적 · FL-01~FL-09 수용조건 | `docs/PRD.md` |
 
 ---
@@ -2066,7 +2067,7 @@ uv run python -m firelane.ngi FILE.ngi      NGI 도엽 레이어·속성 일람
 
 이전 9월 18일 3D 8종과 GIS·ROI·네비 2종은 현재 목록에서 교체하고 Git 이력에 남긴다. 이번 작업은 새 Word·PDF·PPTX·WBS 작성이 아니다. `docs/proposal.docx`는 9월 18일의 이전 검토본이다. MD 8종·노랑 기준 정정이나 공개 Word 갱신은 반영하지 않았다. 현재 구현은 MASTER, 요구는 PRD와 현재 MD, 남은 일은 PLAN으로 확인한다. main 공개 문서가 dev의 최신 참고안과 같다고 가정하지 않는다.
 
-[DB 설계](../outputs/03_데이터베이스설계서.md)의 SQLite 16개 테이블, [시스템·연동 설계](../outputs/05_시스템및연동설계서.md)의 IF-01~05·ScenePackage, 화면 UI-01~06은 구현할 설계다. 현재 저장소에 해당 DB·서버·Android 앱과 실제 장면을 쓰는 3D 편집 런타임이 있다고 보지 않는다. 3D는 합성 시험용 골격으로 합성 장면의 입력 검증·편집 준비 상태 표시, 차량 추가(시험 조건 배치 검사를 통과할 때만 확정)와 차량 선택까지 있다(`scene3d/`). 계약은 합의 전 ScenePackage 초안과 배치 정책 초안(`src/contracts/scene_package_draft.json`·`placement_policy_draft.json`)이다. 이동·삭제와 실제 장면 연결은 없고, 실제 자료 모드는 정책 합의 전이라 추가를 확정하지 않는다(DECISIONS §147·DECISIONS §149·DECISIONS §150). MapLibre/deck.gl을 쓰는 기존 정적 GIS와 새 Next.js/React·Capacitor·Three.js 구성을 분리해 확인한다. 구형 DB의 15개체·249속성이나 삭제한 영상 계약을 새 모델로 자동 승계하지 않는다.
+[DB 설계](../outputs/03_데이터베이스설계서.md)의 SQLite 16개 테이블, [시스템·연동 설계](../outputs/05_시스템및연동설계서.md)의 IF-01~05·ScenePackage, 화면 UI-01~06은 구현할 설계다. 해당 DB·서버·Android 앱과 실제 자료를 공동 계약으로 연결한 3D 편집기의 통합 완료는 확인되지 않았다. 기본 3D 편집기는 합성 장면의 입력 검증·편집 준비 상태 표시, 차량 추가(시험 조건 배치 검사를 통과할 때만 확정)와 차량 선택까지 제공한다. 기본 편집기의 이동·삭제와 실제 장면 연결은 미완료다. 계약은 합의 전 ScenePackage 초안과 배치 정책 초안(`src/contracts/scene_package_draft.json`·`placement_policy_draft.json`)이며 실제 자료 모드는 정책 합의 전이라 추가를 확정하지 않는다(DECISIONS §147·DECISIONS §149·DECISIONS §150). 별도 로컬 GIS·GCTV·GLB 검토와 독립 차량 조작 시험은 §21에 구분한다. 공유 뷰에는 원격 차량 선택 기능과 로컬 검토 확장을 함께 반영했으나, 실제 자료의 공동 ScenePackage 연결·통합 검수를 완료한 것은 아니다. MapLibre/deck.gl의 기존 정적 GIS와 새 Next.js/React·Capacitor·Three.js 구성은 별도로 확인하며 구형 DB의 15개체·249속성이나 삭제한 영상 계약을 자동 승계하지 않는다.
 
 FR-01~18·NFR-01~05는 요구, TC-01~11은 검증 계획의 식별자다. 시험 계획 작성과 실측·앱 통합 시험 통과를 구분하며 미정 합격선·표본·실행 환경은 PLAN에 남긴다. 기존 GIS 산출물·golden·차량 비용은 이번 문서 반영에서 재생성하거나 새 판정으로 바꾸지 않는다.
 
@@ -3013,3 +3014,143 @@ GIS에서 선택한 후보는 같은 세션·조회·선택 버전으로 저장�
 현재 웹 경로 비용은 발행된 중형펌프차 기준으로 고정돼 있으며 패널의 차량 선택을 경로 비용에 반영하지 않는다. 일방통행·회전제한·실시간 통제도 미반영이다. 표시 시간은 평균 30km/h 가정 환산값이며 실제 출동 소요시간 검증이 아니다. 도로 접합·선택 상태와 Windows JS 검사의 구현 근거는 DECISIONS §134~136이다.
 
 새 내비는 Android·Capacitor 구성으로 GIS에 저장된 동일 선택 ID·도로 순서·형상·거리·예상시간·버전을 표시하는 계획이다. 실제 앱·빌드·접속과 서버 인터페이스는 미구현이며 정적 배치 파일이 요청형 API를 대신하지 않는다. 시작·화면 복귀·재접속 동기화는 새 검증 범위다. GPS 안내·실시간 재탐색을 임의로 초기 범위에 추가하지 않는다.
+
+## 21. 3D 로컬 검토 화면
+
+2026-09-28 로컬 작업 내용의 구현 설명이다. `scene3d/gis`, `cctv`, `vehicles`의 생성기·검토 화면과 `vehicles/playground`의 독립 조작 시험은 공동 ScenePackage 계약이나 정식 편집기 통합을 대체하지 않는다. GIS 원본·기존 GIS 코드·공통 계약은 이 검토 기능의 수정 대상이 아니다. 설치·생성 순서·접속·검사 명령은 [루트 README](../README.md#3d-로컬-시연-준비), 요구는 [PRD FL 07](PRD.md#fl-07-3d-장면-제작과-실행), 미완료 항목은 PLAN #100~#103·#105 및 §1-27을 따른다.
+
+기본 편집기와 검토 화면은 별도 진입점이다. 2026-09-28 작업 브랜치에 원격 `part/3d`의 `6ab2bb5` 차량 선택 기능을 함께 반영했다. 기본 편집기는 합성 차량 추가·선택을, 독립 playground는 실제 자료 표시·별도 차량 조작 시험을 제공한다. 공유 뷰 코드 통합과 공동 ScenePackage 연결·현장 검증은 구별하며, 독립 playground의 기능을 기본 편집기의 완료 상태로 옮겨 적지 않는다.
+
+### 21-1. GIS 구간·입력·식별자
+
+`scene3d/gis/build_scene.py`는 기존 GIS 파생 자료를 읽어 사용자가 고른 코너베이크샵 ↔ 동계천로 162, 백서로224번길 2 남쪽 모퉁이까지의 검토 입력을 만든다. 선택 순서는 남쪽에서 북쪽으로 다음과 같다.
+
+| 원본 `seg_uid` | `seg_id` | 의미 |
+|---|---|---|
+| `DM-193315-283468-1GLE` | `DM00242` | 코너베이크샵 쪽 남쪽 굽은 연장 |
+| `DM-193322-283550-1GLE` | `DM00245` | 중심 구간 |
+| `DM-193325-283628-1GLE` | `DM00247` | 동계천로 쪽 북쪽 접속 |
+
+세 구간의 원래 중심선 전체를 선택한다. 남쪽 끝점은 `(126.92651726023236, 35.14740116258831)`, 북쪽은 `(126.92674934388705, 35.14914827744081)`이며 EPSG:5186 합계는 약 198.472m다. 실제 연석·촬영·공사 경계와의 대응은 `provisional_source_segment_endpoints` 상태다. 사업장 POI를 끝점으로 스냅하지 않는다. 코너베이크샵 POI `(126.926496, 35.147479)`는 위치 확인용이다.
+
+주변 건물은 선택 중심선에서 외곽까지의 실제 평면 거리가 30m 이하인 형상 전체다. 중심점·사각 범위만으로 고르거나 경계에서 외곽을 자르지 않는다. 주변 도로는 중심선을 선택 중심선의 40m 버퍼로 잘라 표시한다. `--building-radius-m`·`--context-radius-m`은 각각 최대 100m까지 설정하며 이 거리는 화면 문맥 범위이지 안전 거리·도로 폭·편집 허용 구역이 아니다.
+
+| 입력 | 용도와 한계 |
+|---|---|
+| `data/processed/segments.geojson` | 정밀 중심선·파생 구간 ID. 원천 `RDS_MAN_NO`가 남아 있지 않음 |
+| `web/data/buildings.geojson` | 건물 외곽·`BUL_MAN_NO`. 원본 높이·주소 결합키·`BD_MGT_SN` 없음 |
+| `web/data/poi.geojson` | 사업장 위치·표제. 안정 ID·실제 출입구 정보 없음 |
+| 선택한 건물대장 CSV | 높이·지상층수·주소·PK. 좌표와 GIS의 공통 결합키 없음 |
+
+`sources.yaml`의 building 계층은 도로명주소 전자지도 `TL_SPBD_BULD`, 원천 CRS 5179다. 현재 입력은 변환된 파생 파일이며 원천 raw/norm이나 차도 경계면을 보유한 것으로 표시하지 않는다. 생성기는 위 입력을 직접 읽고 `FIRE_LANE_DATA` 경로를 추측하거나 원천 파이프라인을 실행하지 않는다. 행정구역 `boundary.geojson`은 차도 경계가 아니다.
+
+위치 검토용 건물 `BUL_MAN_NO`는 코너베이크샵 `5108`, 밀물 `1587`, 아비오 `13639`, ALCC `13655`다. ALCC는 `BULD_NM=ALCC`의 건물 중심점이며 실제 출입구가 아니다. 사업장 대응은 이번 검토용으로 일반 주소 결합표가 아니며 `BUL_MAN_NO`를 대장 키로 가정하지 않는다. POI는 `source_id:null`과 파일 해시에 종속되는 `source_feature_index`를 사용한다. 동계천로162는 범위 표제이고 웹 건물 속성에는 주소가 없다.
+
+### 21-2. 좌표·도로 폭·자료형
+
+입력은 경도·위도 순서의 EPSG:4326/CRS84다. `pyproj.Transformer(..., always_xy=True)`로 EPSG:5186 미터 좌표를 만든 뒤 DM00242/DM00245 연결점인 원점을 뺀다. 원점 경위도는 `(126.92669160070326, 35.14774052254556)`, 미터 좌표는 `(193319.86059711163, 283487.9611762134)`다. JSON의 `[east,north]`는 이미 원점 기준 로컬 좌표다. `ground-frame.js`는 이를 Three.js `[x,y,z]=[east,height,-north]`로 옮기므로 원점을 두 번 빼지 않는다. 높이축은 up, 단위는 m다.
+
+직렬화의 0.001m 반올림은 측량 정확도가 아니다. 웹 건물·POI 입력 정밀도는 소수점 여섯 자리이며 원본 z는 지면 높이로 쓰지 않는다. 지형은 평면이다. Polygon·MultiPolygon의 모든 링·꼭짓점·구멍을 보존하며 첫 링은 외곽이다. 잘린 문맥 도로의 `:part:N`은 화면 ID에만 붙이고 `source_id`·원본 속성·null을 보존한다.
+
+현재 로컬 자료의 도로 24개(선택 3개·주변 21개)는 각 `width_min_m`으로 등폭 면을 표시한다. 선택 구간 폭은 순서대로 5.21m·5.08m·6.77m, 출처는 `ngii1k`, `width_verified=false`다. DM00249의 49.87m·`n_sample=1`·`width_max_m=null`도 임의 축소하거나 제외하지 않고 표본 1개와 현장 확인 필요성을 warnings에 남긴다. 다른 표본 1개 구간도 같다.
+
+면은 EPSG:5186에서 `buffer(width/2, cap_style='flat', join_style='bevel')`로 만든다. 직선 법선 방향의 폭을 맞추고 끝을 늘리지 않으며 굽은 곳은 사선 모서리다. 잘린 주변 중심선의 폭 면은 40m 문맥 버퍼 밖으로 나갈 수 있다. 실제 최소폭 위치·좌우 비대칭·연석·교차로 형상이나 구간 전체의 실측 폭을 재현한 것이 아니다. 건물과 겹쳐도 원래 GIS 형상을 자르거나 이동하지 않는다.
+
+폭의 결측·0·음수·비유한 값·숫자가 아닌 값이나 출처 오류는 빈 폴리곤과 사유로 남긴다. 인접 폭이나 최대폭으로 대체하지 않는다. 지원 출처는 `ngii1k`·`ngii`·`silpok`이다. `width_max_m`은 존재할 때 유한 양수이고 최소폭 이상인지 일관성만 확인하며, 최대폭 결측은 유효한 최소폭 표시를 막지 않는다. 상태는 `GIS_DERIVED_MIN_WIDTH`·`MISSING_WIDTH`·`INVALID_WIDTH`·`MISSING_SOURCE`이고 성공은 실측 경계 확인이 아니다. `field_verified`는 원래 Boolean 또는 null을 보존하며 bounds는 표시한 폭 면도 포함한다.
+
+읽기 전용 내부 자료형은 다음과 같다. `src/contracts/`의 합의 전 ScenePackage와 별개다.
+
+```text
+kind: REAL_GIS_REVIEW, version: 1
+frame: source_crs, metric_crs, origin, origin_lonlat, units, ground_axes, height_axis
+selection: label, candidate, status, reason, road_ids, route_length_m,
+           endpoint_rule, endpoints_lonlat, endpoints_local, building_selection, context_roads
+roads[]: id, source_id, source_id_field, source_path, seg_id, name,
+         points: [[east,north],...], selected, geometry_status, source_properties,
+         width_display: status, width_m, source_field, source, field_verified, polygons, reason
+buildings[]: id, source_id, source_id_field, source_path, source_feature_index, name,
+             polygons: [polygon[ring[[east,north],...],hole[...],...],...],
+             height_m: number | null, height_status, height_source,
+             source_properties, source_height_note, distance_to_route_m
+height_summary: total_buildings, registered_height_count, ledger_floor_estimate_count,
+                gis_floor_estimate_count, unknown_height_count, estimated_count,
+                ledger_matched_count, ledger_ambiguous_count, ledger_unmatched_count,
+                ledger_rejected_count, ledger_supplied, ledger_file_name,
+                ledger_sha256, height_per_floor_m
+landmarks[]: id, source_id, source_path, label, point: [east,north], location_status, ...
+bounds: [minEast,minNorth,maxEast,maxNorth]
+sources[]: path, sha256, bytes, role, source_crs, source_stage, license_status
+warnings[]: 한국어 설명
+timings: load_validate_project_s, extract_hash_verify_s, total_s
+```
+
+`width_display.polygons`도 건물과 같은 폴리곤→링→좌표 구조다. 생성기는 `pyproj`·`shapely`를 사용하며 최초 검토 환경은 각각 3.7.2·2.1.2다. 실제 설치 기준은 `pyproject.toml`·`uv.lock`이며 이 기록이 새 버전 고정 규칙은 아니다.
+
+### 21-3. 건물 높이와 자료 보존
+
+`scene3d/gis/building_heights.py`는 다음 우선순위와 상태로 높이를 연결한다. 대장 등록 높이도 새로운 현장 실측값은 아니다.
+
+| 상태 | 적용 값 | 표시 |
+|---|---|---|
+| `REGISTERED_HEIGHT` | 확실히 연결된 단일 주건축물 대장의 양수 높이(m) | 청록색 |
+| `LEDGER_FLOORS_ESTIMATE` | 대장에 유효한 높이가 없으면 양수 정수 지상층수 × 3.3m | 베이지색 |
+| `GIS_FLOORS_ESTIMATE` | 대장 높이·층수를 쓸 수 없으면 GIS 양수 정수 flo × 3.3m | 베이지색 |
+| `UNKNOWN_HEIGHT` | 유효 높이·층수 없음, height_m:null | 평면 |
+
+건물 내부 POI의 도로명주소 또는 양쪽 자료에서 유일한 건물명으로만 CSV 후보를 찾는다. 주소의 공백과 끝의 `(동명동)`만 정리하고 본번·부번을 보존한다. 복수 주소 기록·여러 건물에 걸친 POI·중복/누락 PK·부속건축물·단일 주건축물 미확인은 임의 선택하지 않는다. 최근접 건물로 붙이지 않으며 POI와 대장 시점 차이도 현장 확인을 대신하지 않는다.
+
+`height_source`는 원래 필드·값·층수·3.3m 가정·CSV 파일명/SHA-256/행/대장 PK·연결 방법/상태/후보/사유를 보존한다. CSV 0은 양수 높이를 쓸 수 없다는 뜻이며 이유를 단정하지 않는다. 높이 상태는 원래 `source_properties`와 별도다.
+
+현재 로컬 CSV는 1,989행, SHA-256 `8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323`이며 해당 자료의 생성 결과는 78동 중 대장 높이 14동·대장 층수 추정 4동·GIS 층수 추정 60동이다. ALCC는 대장 높이 21.5m다. 코너베이크샵 주소의 주건축물 기록이 두 개라 특정 대장을 확정하지 않고 GIS 2층으로 6.6m를 표시한다. CSV 미지정 생성 결과와 같은 높이 분포로 취급하지 않는다.
+
+기존 `src/firelane/publish_web.py`의 h는 flo×3.3 추정이며 flo에는 결측·0을 1로 보정한 이력이 있어 실제 1층과 보정된 1층을 구별할 수 없다. 그 제한을 화면·출처에 남기고 유효 층수가 없는 새 입력에 임의로 1층을 만들지 않는다. 모든 외곽·구멍을 높이만큼 돌출하고 전체 보기를 높이에 맞춘다. 지붕·층별 윤곽·바닥 표고·도로 경사는 모델링하지 않으며 건물은 고정 시설물이다.
+
+출력 `scene3d/gis/generated/site.json`은 고정 경로이고 입력을 임의 다른 경로로 덮어쓰는 CLI 옵션은 없다. 입력 오류·선택 ID/기준점 변경 또는 입력 읽기 전후 해시 차이는 실패이며 기존 결과를 유지한다. sources에는 입력 3개와 선택 CSV의 SHA-256·크기를 남긴다. timings는 파일 읽기·검증·투영, 추출·해시 재검사의 `perf_counter` 시간이며 JSON 쓰기·전송·브라우저 렌더링 시간은 제외한다.
+
+생성물은 로컬 검토용이며 각 `.gitignore`로 제외한다. 주소 전자지도 공개 저장소·퍼블릭 버킷 업로드 제한은 §18-3, 공개 조건 보류는 PLAN #105를 따른다. 기존 웹 파일의 공개 이력은 새 3D 결과의 재배포 허가 증거가 아니다. 실제 원천·선택 CSV·사진·모델을 Git이나 공개 배포에 임의 추가하지 않는다.
+
+### 21-4. GCTV 위치·가상 촬영값·방향
+
+`scene3d/cctv/build_cameras.py`는 `web/data/cctv.geojson`의 설치 지점을 같은 EPSG:5186 원점으로 변환한다. 선택 도로 중심선 30m 이내의 현재 4지점을 표시하며 거리 기준은 화면 문맥용이다. 위치는 현장 미확인이고 개별 카메라 ID가 없어 원본 feature index·SHA로 식별한다. 원본 속성의 z(DEM 상대 표고)·360도·집계 대수를 설치 높이·실제 화각·개별 카메라로 바꾸지 않는다.
+
+실제 높이·방향·기울기·화각은 생성 입력에 null로 남는다. `review-data.js`의 별도 `TRIAL_OPTICS`는 높이 5m·평지 하향각 30°·임시 수평 화각 60°·16:9·시야 표시 끝거리 180m다. 5m/30°의 근거는 사용자가 지정한 `한화비전_XNO-6080RG_제품사양과_촬영설정표_v1.5.docx` 2장이고 60°는 사용자 요청의 임시값이다. 이는 현장 실측이나 광학 성능 검증이 아니다. 방향은 주변 연결 도로에서 계산한다. 문서의 경사 10° 오르막→25°·내리막→35° 보정은 경사 자료 미연결로 적용하지 않는다. 각 가상 시점의 지면 위치와 수직 높이는 각도 변경과 구분한다.
+
+방위각은 북 0°에서 시계방향, 하향 기울기는 양수다. 수직 화각은 수평 화각·화면비로 구하며 끝거리는 광축의 절단면이지 관측 성능이 아니다. GIS 높이와 상태·출처는 같은 도형 모듈로 표시하고 원점을 다시 빼지 않는다. 미리보기의 건물 모형 가림은 실제 차폐·촬영 가능 범위·영상 판독 검증이 아니다. 주황 시험 시야선·지면 교차면은 건물 차폐를 계산하지 않는다.
+
+`road-directions.js`는 선택·주변 도로를 함께 읽어 지점 순서대로 2/4/3/4, 총 13개의 가상 방향을 제공한다. 원본 위치와 촬영값 null·장면 파일은 변경하지 않는다. 원본은 청록 고리와 GCTV 표제, 가상 관찰 위치는 주황 장비·화살표이며 다르면 점선과 이동 거리·이유·양쪽 좌표·사용 도로 ID를 표시한다. 건물 내부 지점은 주변 도로의 별도 가상 위치를 쓰고 교차로 가지·굽은 진입부에 따라 위치가 달라질 수 있다. 모든 방향 표식을 보이고 선택 방향을 강조한다. 이는 설치 추천이나 한 고정 카메라의 원거리 전체 시야 보장이 아니다.
+
+각 방향의 안정 ID는 부모·도로를 연결한다. `GCTV 4-1` 등의 번호는 북쪽부터 시계방향인 선택 표제이며 실제 장비 ID나 설치 대수가 아니다. 명칭 정본은 PRD FL 07이다. 부모의 하위 미리보기와 별도 추가 가상 ctv를 구분하고 원본 ID·부모 관계·출처는 유지한다. ctv 배치 편집은 구현하지 않는다.
+
+임시 방향 규칙은 교차부 15m 이내, 도로를 따라 25m 앞 목표점, 45° 이하 직진 연결이다. 굽은 진입부는 첫 12m의 꼭짓점을 후보로 비교하고 앞 중심선의 건물 평면 교차를 최대 35m까지 확인한다. 지점04는 DM00249로 이어지는 두 T자 교차부만 묶는 예외이며 내부 연결은 독립 방향에서 빼고 DM02470→DM03261을 북향으로 쓴다. 동쪽의 DM02472·DM02474는 기본 방향에서 제외하고 근거를 남긴다. 연결도로가 달라지면 임의 재분류하지 않고 오류로 중단한다.
+
+출력 `scene3d/cctv/generated/cameras.json`은 Git 제외다. 입력 GIS 전체 바이트·CCTV 원본의 SHA와 frame을 기록하고 입력 변경·오류 때 이전 결과를 보존한다. 화면도 SHA·frame 불일치를 차단하고 재생성 명령을 표시한다. GIS timings 변경만으로도 SHA가 달라질 수 있으므로 최종 GIS 생성 뒤 CCTV를 생성한다.
+
+### 21-5. GCTV 화면·검색
+
+`createInterimView`와 GIS 도형을 재사용하고 WebGLRenderer는 하나다. 화면은 상단 대제목, 왼쪽 254px 검색·지점 목록, 지도 오른쪽 아래 선택 카드로 구성한다. 카드에는 방향 버튼·현재 방향/주소·설치 위치 미확인·16:9 Three.js 미리보기를 둔다. 촬영설정·문서 기준·원본 좌표·근거는 기본 접힘이며 긴 제한은 `자료 안내 · 표시 기준`에서 펼친다. 메인 h1만 `GCTV (Gis CCTV)`이고 다른 표시는 약칭이다.
+
+카드 높이는 지도 안으로 제한하고 본체를 스크롤한다. 미리보기의 16:9 viewport는 유지하며 canvas·카드·스크롤 영역의 교집합만 scissor로 그린다. 카드·본체 배경은 투명하고 제목·방향·설명 영역은 불투명이다. 스크롤·details·크기 변화 때 같은 renderer를 다시 그리며 별도 canvas를 만들지 않는다. 종료 시 이벤트·관찰자를 정리하고 좁은 화면에서는 검색·목록을 지도 위에 둔다.
+
+일반 키워드·숫자는 원본 `소재지도로명주소`에서 찾으며 그 필드가 없는 구형 입력만 `camera.label` 주소를 사용한다. 주소 없는 자동 표제·행번호는 검색 근거가 아니다. 숫자 2를 GCTV 번호·방향 번호·연결 도로명·GIS ID/UID와 혼용하지 않는다. 명시적 `GCTV 03`·`GCTV3-2`는 표시명 검색이며 대소문자를 구별하지 않고 구형 `gtv` 별칭도 받는다. 결과의 표시명은 GCTV이고 주소/표시명과 실제 일치값을 보여 준다.
+
+검색은 목록만 필터하며 원래 번호·지도·선택·지점별 방향 기억을 유지한다. 결과 수·없음·선택이 검색 밖임을 구분하고 결과 선택은 방향·미리보기와 연결한다. 비우기는 원래 목록을 복원한다. 방향 선택은 접힌 미리보기를 펼치며 입력칸·편집 영역·IME 조합 중에는 Shift+1~4를 처리하지 않는다.
+
+### 21-6. 차량 모델과 독립 조작 시험
+
+`scene3d/vehicles/profile.json`이 모델 치수·출처의 정본이다. 첨부 `2020년_스포티지_기본형_차량크기_제원표.docx`의 전장 4.485m·미러 제외 차체폭 1.855m·루프랙 제외 전고 1.635m를 적용하며 미러 포함 폭 2.100m는 임시 모델값이다. 첨부가 인용한 기아 2020년 7월 카탈로그와의 외부 대조는 미실행이다. 차체·유리창·바퀴 4개·미러를 코드로 만든 단순 SUV이며 바퀴·축간거리·윤곽·색상은 정밀 실차 복원이 아니다. 첨부 원문·카탈로그 이미지·외부 에셋을 복제하지 않는다.
+
+생성기는 Python 표준 라이브러리만 사용한다. `generated/sportage-2020.glb`는 외부 텍스처·버퍼가 필요 없는 glTF 2.0 바이너리다. `generated/model-info.json`과 GLB 루트 extras에 출처·치수·임시값을 남기며 모두 Git 제외다. 파일 구조 참고는 [Khronos glTF 2.0 명세](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)다. 단독 미리보기의 시점 조작은 차량 크기·좌표 편집이 아니다.
+
+단위는 m, 앞은 +X, 위는 +Y, 폭은 Z다. 원점은 길이·폭 중심을 지면에 내린 바닥 중심 `(0,0,0)`이고 바퀴 최저점은 y=0이다. 기존 ground-frame에 맞춘 모델 검토용 제안이며 공통 계약 확정이 아니다. 북향은 `yawForHeading(0)`, 배치는 `groundToWorldXYZ([east,north],0)`을 사용하고 합성 상자의 height/2를 다시 더하지 않는다. 미러 노드 extras의 category는 mirror이며 차체폭과 전체 최대폭을 구별한다.
+
+`vehicles/playground`는 사용자가 승인한 별도 시험 화면이다. 기존 GIS site·CCTV cameras·모델 설명·GLB를 읽어 고정 시설 렌더링을 재사용하지만 기본 편집기의 상태·공통 계약을 바꾸지 않는다. profile의 편집 연결 없음 설명은 모델 원제작 범위이며 이 독립 시험 연결과 구분한다. GLB 생성·로딩 성공은 공동 편집기 통합 완료가 아니다.
+
+시험 차량의 초기 방향은 가까운 대상 도로 중심선을 참고하며 이동할 때 방향·원본 크기를 유지한다. 현재 78개 건물과 원본 GCTV는 편집 대상이 아니다. 검사는 차량끼리·건물 외곽과 겹침 및 GIS 표시 bounds 이탈뿐이며 건물 내부 구멍도 보수적으로 제외한다. 임시 미러폭을 사용하고 도로 최소폭 띠는 실제 허용 구역으로 검사하지 않는다. 배치는 메모리에만 있어 새로고침하면 사라진다. 실제 배치 저장·운영 계약·통행 가능 여부 판정은 포함하지 않는다.
+
+### 21-7. 검증 범위
+
+GIS Python 검사는 합성 기하·주소/대장 결합·실제 로컬 입력과 원본 불변을 구분하며 실제 입력 검사는 결과를 메모리에서 만든다. CCTV Python은 합성 좌표·실패 시 이전 결과 보존·실제 위치/광학 null을 검사한다. 차량 Python은 저장 GLB의 실제 정점을 읽어 길이·차체/미러폭·높이·접지·앞 방향·법선·재생성 바이트 일치를 확인한다. 실차·현장 검증은 아니다.
+
+Node 검사는 GIS 도형, 카메라 기하·검색·선택·단축키·방향·미리보기 배치·렌더 확장, 독립 차량 상태·자원 수명을 확인한다. 지점01 양방향·지점04 네 방향의 중심광선이 첫 30m 동안 GIS 폭 범위 안인지 0.5m 간격으로 보는 로컬 스냅샷도 있다. 이는 실제 차도 경계나 촬영 가능 범위 검증이 아니다. 생성 자료가 없으면 CCTV의 Node 실제 스냅샷 4개와 Python 실제 입력 검사를 건너뛴다.
+
+검사 명령은 루트 README를 따른다. 자동 검사 결과는 브라우저 WebGL 시연·새 PC 재현·현장 검증·TC-09 통과와 구분한다. 이 절의 자료 수·높이 분포는 현재 보유 로컬 결과 기준이며 이번 문서 통합을 원천 재생성이나 정식 계약 승인으로 기록하지 않는다.
