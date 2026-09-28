@@ -1,0 +1,241 @@
+/* 도로 중심선에 맞춘 가상 시점. 원본 CCTV 위치·광학값을 수정하지 않는다.
+ * 수치는 현장 설치·통행·가시성 정책이 아니라 이 로컬 화면의 임시 구성값이다.
+ * 도로는 선택 구간과 문맥 구간 모두 사용한다. 연결은 GIS의 동일 끝점만 인정한다.
+ */
+import { headingToward } from "./camera-math.js";
+import { pointInClosedPolygon } from "../core/geometry.js";
+
+const REVIEW = Object.freeze({
+  junction_radius_m: 15, aim_distance_m: 25, entry_search_m: 12,
+  front_check_m: 35, continuation_turn_deg: 45,
+});
+const CARDINALS = [
+  { key: "north", label: "북쪽" }, { key: "east", label: "동쪽" },
+  { key: "south", label: "남쪽" }, { key: "west", label: "서쪽" },
+];
+
+// 이 지점은 하나의 사거리로 저장되지 않았다. 가장 가까운 T자와 서쪽 T자를
+// 잇는 원본 DM00249만 그룹 내부 연결로 취급한다. 다른 지점으로 자동 확대하지 않는다.
+const GROUP_POLICY = Object.freeze({
+  site_id: "gis-cctv-site-56", source_feature_index: 56,
+  connector_road_id: "DM-193321-283644-JFYG", // DM00249
+  north_road_id: "DM-193314-283654-JFYG", // DM02470, DM03261 방향
+  excluded_road_ids: ["DM-193340-283657-JFYG", "DM-193357-283675-JFYG"], // DM02472·DM02474
+});
+const finitePoint = (p) => Array.isArray(p) && p.length === 2
+  && typeof p[0] === "number" && typeof p[1] === "number" && p.every(Number.isFinite);
+const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const pointKey = (p) => p.join(",");
+const samePoint = (a, b) => a[0] === b[0] && a[1] === b[1];
+const cardinalIndex = (heading) => Math.floor((heading + 45) / 90) % 4;
+const angleDelta = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+const fail = (message) => { throw new TypeError(`CCTV 도로 방향 오류: ${message}`); };
+
+function prepareRoads(site) {
+  if (!Array.isArray(site?.roads) || !site.roads.length) fail("도로 중심선이 없습니다.");
+  const ids = new Set(), nodes = new Map();
+  const roads = site.roads.map((road) => {
+    if (typeof road?.id !== "string" || !road.id || ids.has(road.id)) fail("도로 ID가 없거나 중복입니다.");
+    ids.add(road.id);
+    if (!Array.isArray(road.points) || road.points.length < 2 || !road.points.every(finitePoint)) fail("도로 좌표가 잘못됐습니다.");
+    const points = road.points.filter((p, i) => i === 0 || !samePoint(p, road.points[i - 1])).map((p) => p.slice());
+    if (points.length < 2 || points.slice(1).some((p, i) => !Number.isFinite(distance(p, points[i])))) fail("도로 길이가 유효하지 않습니다.");
+    return { ...road, points };
+  }).sort((a, b) => a.id.localeCompare(b.id));
+  for (const road of roads) for (const end of ["start", "end"]) {
+    const point = end === "start" ? road.points[0] : road.points.at(-1);
+    const key = pointKey(point);
+    if (!nodes.has(key)) nodes.set(key, { point, branches: [] });
+    nodes.get(key).branches.push({ road, end });
+  }
+  return { roads, nodes };
+}
+
+function nearestProjection(point, roads) {
+  let best = null;
+  for (const road of roads) for (let i = 0; i < road.points.length - 1; i++) {
+    const a = road.points[i], b = road.points[i + 1];
+    const length = distance(a, b), dx = (b[0] - a[0]) / length, dy = (b[1] - a[1]) / length;
+    const along = Math.max(0, Math.min(length, (point[0] - a[0]) * dx + (point[1] - a[1]) * dy));
+    const projected = [a[0] + along * dx, a[1] + along * dy];
+    const d = distance(point, projected);
+    if (!Number.isFinite(d)) fail("도로까지의 거리가 계산 범위를 벗어났습니다.");
+    if (!best || d < best.distance_m) best = { road, edge_index: i, point: projected, distance_m: d };
+  }
+  return best;
+}
+
+function buildingIdsAt(point, buildings) {
+  return buildings.filter((building) => building.polygons?.some((polygon) =>
+    pointInClosedPolygon(point, polygon[0]) && !polygon.slice(1).some((ring) => pointInClosedPolygon(point, ring))))
+    .map((building) => building.id);
+}
+
+function orientedPoints(branch) {
+  return branch.end === "start" ? branch.road.points : [...branch.road.points].reverse();
+}
+
+function extendPath(branch, initialPoints, nodes, excluded) {
+  const points = initialPoints.map((p) => p.slice());
+  const roadIds = [branch.road.id];
+  let lastRoad = branch.road;
+  // 각 원본 도로를 한 번만 방문한다. 끊긴 context 끝을 실제 막다른 길로 판정하지 않는다.
+  while (points.length >= 2) {
+    const end = points.at(-1), before = points.at(-2);
+    const heading = headingToward(before, end);
+    const node = nodes.get(pointKey(end));
+    const next = (node?.branches ?? []).filter((candidate) => candidate.road.id !== lastRoad.id
+      && !roadIds.includes(candidate.road.id) && !excluded.has(candidate.road.id))
+      .map((candidate) => ({ ...candidate, turn: angleDelta(heading, headingToward(...orientedPoints(candidate).slice(0, 2))) }))
+      .filter((candidate) => candidate.turn <= REVIEW.continuation_turn_deg)
+      .sort((a, b) => a.turn - b.turn || a.road.id.localeCompare(b.road.id))[0];
+    if (!next) break;
+    points.push(...orientedPoints(next).slice(1).map((p) => p.slice()));
+    roadIds.push(next.road.id);
+    lastRoad = next.road;
+  }
+  return { points, roadIds };
+}
+
+function pointAlong(points, meters) {
+  let remaining = meters;
+  for (let i = 0; i < points.length - 1; i++) {
+    const length = distance(points[i], points[i + 1]);
+    if (remaining <= length) return points[i].map((value, axis) => value + (points[i + 1][axis] - value) * remaining / length);
+    remaining -= length;
+  }
+  return points.at(-1).slice();
+}
+
+// 지면상의 앞 중심선이 건물 외곽 안으로 들어가는 최초 거리만 검사한다.
+// 높이·화각·가림을 포함한 실제 가시영역 검사나 관측 성능 보장은 아니다.
+function frontClearance(position, target, checkLength, buildings) {
+  const targetLength = distance(position, target);
+  const end = position.map((value, axis) => value + (target[axis] - value) * checkLength / targetLength);
+  const ray = [end[0] - position[0], end[1] - position[1]];
+  const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
+  const hits = [0, 1];
+  for (const building of buildings) for (const polygon of building.polygons ?? []) for (const ring of polygon) {
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length];
+      const edge = [b[0] - a[0], b[1] - a[1]], delta = [a[0] - position[0], a[1] - position[1]];
+      const divisor = cross(ray, edge);
+      if (divisor === 0) continue;
+      const t = cross(delta, edge) / divisor, u = cross(delta, ray) / divisor;
+      if (t > 0 && t < 1 && u >= 0 && u <= 1) hits.push(t);
+    }
+  }
+  hits.sort((a, b) => a - b);
+  for (let i = 0; i < hits.length - 1; i++) {
+    const mid = (hits[i] + hits[i + 1]) / 2;
+    const point = position.map((value, axis) => value + ray[axis] * mid);
+    if (buildingIdsAt(point, buildings).length) return hits[i] * checkLength;
+  }
+  return checkLength;
+}
+
+function entryPose(path, buildings) {
+  const lengths = path.slice(1).map((p, i) => distance(path[i], p));
+  const total = lengths.reduce((a, b) => a + b, 0);
+  const entries = [{ position: path[0], along: 0 }];
+  let along = 0;
+  for (let i = 1; i < path.length - 1; i++) {
+    along += lengths[i - 1];
+    if (along > REVIEW.entry_search_m) break;
+    entries.push({ position: path[i], along });
+  }
+  const choices = entries.filter((entry) => !buildingIdsAt(entry.position, buildings).length).map((entry) => {
+    const target = pointAlong(path, entry.along + REVIEW.aim_distance_m);
+    const checkLength = Math.min(REVIEW.front_check_m, total - entry.along);
+    return { ...entry, target, clearance: frontClearance(entry.position, target, checkLength, buildings), checkLength };
+  });
+  if (!choices.length) fail("도로 진입부가 건물 외곽과 겹쳐 가상 시점을 만들 수 없습니다.");
+  choices.sort((a, b) => Number(b.clearance >= b.checkLength) - Number(a.clearance >= a.checkLength)
+    || (a.clearance >= a.checkLength && b.clearance >= b.checkLength ? a.along - b.along : b.clearance - a.clearance));
+  const best = choices[0];
+  return { position: best.position.slice(), heading_deg: headingToward(best.position, best.target),
+    entry_shift_m: best.along, front_check_m: best.checkLength, front_clearance_m: best.clearance };
+}
+
+/** 반환 Map은 표시 전용이다. 원본의 위치·null 광학값과 ScenePackage 계약은 바꾸지 않는다. */
+export function deriveRoadDirections(cameras, site) {
+  if (!Array.isArray(cameras)) fail("CCTV 지점 목록이 없습니다.");
+  const { roads, nodes } = prepareRoads(site);
+  const buildings = Array.isArray(site.buildings) ? site.buildings : [];
+  const result = new Map();
+  for (const camera of cameras) {
+    if (typeof camera?.id !== "string" || !camera.id || result.has(camera.id) || !finitePoint(camera.position)) fail("CCTV ID 또는 위치가 잘못됐습니다.");
+    const projection = nearestProjection(camera.position, roads);
+    const insideBuildings = buildingIdsAt(camera.position, buildings);
+    const junction = [...nodes.values()].filter((node) => node.branches.length >= 3)
+      .map((node) => ({ node, distance_m: distance(camera.position, node.point) }))
+      .sort((a, b) => a.distance_m - b.distance_m || pointKey(a.node.point).localeCompare(pointKey(b.node.point)))[0];
+    const useJunction = !insideBuildings.length && junction && junction.distance_m <= REVIEW.junction_radius_m;
+    const grouped = new Set();
+    const excluded = new Set();
+    let trialPosition, positionReason, branches, connector = null;
+    if (useJunction) {
+      trialPosition = junction.node.point.slice();
+      grouped.add(pointKey(junction.node.point));
+      positionReason = "원본 위치와 별도로 가장 가까운 GIS 교차부에 둔 가상 시험 위치입니다.";
+      if (camera.id === GROUP_POLICY.site_id && camera.source_feature_index === GROUP_POLICY.source_feature_index) {
+        connector = roads.find((road) => road.id === GROUP_POLICY.connector_road_id);
+        const north = roads.find((road) => road.id === GROUP_POLICY.north_road_id);
+        if (!connector || !north || ![connector.points[0], connector.points.at(-1)].some((p) => grouped.has(pointKey(p)))) {
+          fail("지점의 두 교차부 연결도로가 바뀌었습니다. 도로 그룹 기준을 다시 확인해 주세요.");
+        }
+        for (const p of [connector.points[0], connector.points.at(-1)]) grouped.add(pointKey(p));
+        if (![north.points[0], north.points.at(-1)].some((p) => grouped.has(pointKey(p)))) fail("주 북향 도로가 교차부 그룹에 연결되지 않았습니다.");
+        for (const id of GROUP_POLICY.excluded_road_ids) excluded.add(id);
+        positionReason = "가까운 T자 교차부와 서쪽 연결 교차부를 묶은 가상 시험 위치입니다. 방향별 도로 진입점을 사용합니다.";
+      }
+      branches = [...grouped].flatMap((key) => nodes.get(key).branches)
+        .filter((branch) => branch.road.id !== connector?.id && !excluded.has(branch.road.id))
+        .map((branch) => ({ ...branch, points: orientedPoints(branch) }));
+    } else {
+      trialPosition = projection.point.slice();
+      positionReason = insideBuildings.length
+        ? "원본 GIS 지점이 건물 외곽 안에 있어 가장 가까운 도로 중심선의 투영점에 둔 가상 시험 위치입니다."
+        : "가까운 GIS 교차부가 없어 가장 가까운 도로 중심선의 투영점에 둔 가상 시험 위치입니다.";
+      const { road, edge_index: index, point } = projection;
+      branches = [
+        { road, end: "end", points: [point, ...road.points.slice(0, index + 1).reverse()] },
+        { road, end: "start", points: [point, ...road.points.slice(index + 1)] },
+      ].map((branch) => ({ ...branch, points: branch.points.filter((p, i) => i === 0 || !samePoint(p, branch.points[i - 1])) }))
+        .filter((branch) => branch.points.length >= 2);
+    }
+    const directions = branches.map((branch) => {
+      const path = extendPath(branch, branch.points, nodes, excluded);
+      const pose = entryPose(path.points, buildings);
+      const cardinal = CARDINALS[cardinalIndex(pose.heading_deg)];
+      const entryMoved = !samePoint(pose.position, trialPosition);
+      return {
+        id: `${camera.id}:${branch.road.id}:${cardinal.key}`, label: `${cardinal.label} · ${branch.road.name || "이름 없는 도로"}`,
+        heading_deg: pose.heading_deg, position: pose.position, source_road_ids: path.roadIds,
+        position_reason: entryMoved
+          ? "굽은 도로 또는 묶인 교차부의 해당 도로 진입점에 둔 가상 시험 위치입니다. 원본 CCTV 좌표는 그대로 보존합니다."
+          : positionReason,
+        evidence: { entry_shift_m: pose.entry_shift_m, front_check_m: pose.front_check_m,
+          front_clearance_m: pose.front_clearance_m, position_override: entryMoved,
+          heading_basis: "도로 진행 방향 25m 앞 중심선 목표점(남은 길이가 짧으면 끝점)",
+          visibility_status: "PLANAR_CENTER_RAY_ONLY_NOT_FIELD_VISIBILITY" },
+      };
+    }).sort((a, b) => cardinalIndex(a.heading_deg) - cardinalIndex(b.heading_deg)
+      || ((a.heading_deg + 45) % 360) - ((b.heading_deg + 45) % 360) || a.id.localeCompare(b.id));
+    // 같은 도로가 중복 연결되거나 겹친 경우 동일 방위 표시는 하나로 합친다.
+    const unique = directions.filter((direction, index) => directions.findIndex((other) =>
+      angleDelta(direction.heading_deg, other.heading_deg) < 1e-7) === index);
+    result.set(camera.id, {
+      site_id: camera.id, trial_position: trialPosition, position_reason: positionReason, directions: unique,
+      evidence: { mode: connector ? "GROUPED_JUNCTION" : useJunction ? "NEAREST_JUNCTION" : "NEAREST_ROAD_PROJECTION",
+        source_building_ids: insideBuildings, nearest_road_id: projection.road.id,
+        source_to_road_m: projection.distance_m, source_to_trial_m: distance(camera.position, trialPosition),
+        grouped_node_count: grouped.size, connector_road_id: connector?.id ?? null,
+        connector_length_m: connector ? connector.points.slice(1).reduce((sum, p, i) => sum + distance(p, connector.points[i]), 0) : null,
+        excluded_road_ids: [...excluded], exclusion_reason: excluded.size
+          ? "주 북향 연결도로를 사용하며 동쪽의 별도 좁은 북향 가지 DM02472·DM02474는 이 지점의 기본 방향에서 제외합니다. GIS 폭은 현장 검증값이 아닙니다." : null,
+        review_parameters: { ...REVIEW }, position_status: "VIRTUAL_ROAD_VIEW_NOT_INSTALLED_CCTV" },
+    });
+  }
+  return result;
+}
