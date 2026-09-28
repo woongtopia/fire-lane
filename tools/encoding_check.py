@@ -23,6 +23,7 @@ tools/encoding_check.py — 저장소 텍스트의 인코딩·개행을 검사�
 """
 from __future__ import annotations
 
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -47,6 +48,16 @@ SKIP_DIR = {".git", ".venv", "node_modules", "__pycache__",
 #     **팀 기계에서만** 커밋이 막힌다(2026-09-07 실제로 겪음). 같은 이유로
 #     `SKIP_DIR` 의 `data/raw` 도 posix 로 대조한다.
 GENERATED = ("data/processed/", "data/golden/", "data/baseline/", "web/data/")
+
+# 비공개 시연 인계에서 원본 바이트를 보존하는 정확한 파일만 허용한다.
+# 새 파일이나 수정본은 자동으로 예외가 되지 않는다. SHA가 다르면 --fix도 실패한다.
+PRESERVED_BYTES = {
+    "scene3d/data/building_ledger.csv": "8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323",
+    "scene3d/gis/generated/site.json": "c750f255aa148db2609712ce263ca3e9531032d26057cefa6d2e966a78968f4a",
+    "scene3d/cctv/generated/cameras.json": "42b7270f448fa38044765b4949efd4c9477c47bb1a87215cb5bf910d8b66ff5f",
+    "scene3d/vehicles/generated/model-info.json": "b5819be9438c9b4e860bf19fdd827c7ed670e75c50cd75ee53ca20ed404eca46",
+    "scene3d/vehicles/generated/sportage-2020.glb": "45b246687fee02fb0de62531fbb6d32c415f9c63dee716fa814bd887b017332b",
+}
 
 
 def is_generated(p: Path) -> bool:
@@ -130,9 +141,20 @@ def main() -> int:
     _safe_stdout()
     do_fix = "--fix" in sys.argv
     hits, fixed = [], 0
+    preserved_errors = []
 
     for p in tracked():
         rel = p.as_posix()
+        expected = PRESERVED_BYTES.get(rel)
+        if expected is not None:
+            try:
+                actual = hashlib.sha256(p.read_bytes()).hexdigest()
+            except OSError as exc:
+                preserved_errors.append((p, f"읽기 실패 ({type(exc).__name__})"))
+            else:
+                if actual != expected:
+                    preserved_errors.append((p, f"SHA-256 불일치: expected={expected}, actual={actual}"))
+            continue
         if any(s in rel for s in SKIP_DIR):
             continue
         if p.suffix.lower() not in TEXT_EXT:
@@ -147,7 +169,14 @@ def main() -> int:
         if do_fix and not gen and "비UTF-8" not in bad and fix(p, b):
             fixed += 1
 
+    if preserved_errors:
+        print(f"원본 바이트 검증 실패 {len(preserved_errors)}건 — --fix로 수정하지 않는다")
+        for p, reason in preserved_errors:
+            print(f"  {p}: {reason}")
+
     if not any(not g for _, _, g in hits):
+        if preserved_errors:
+            return 1
         print("인코딩 OK — 손으로 쓰는 파일은 전부 UTF-8 · LF · 개행 있음"
               + (f" (생성물 {sum(1 for _,_,g in hits if g)}건은 대상 아님)" if hits else ""))
         return 0
@@ -174,10 +203,10 @@ def main() -> int:
             print("★ 비UTF-8 은 자동으로 안 고친다. 원본 인코딩을 확인하고 판단할 것:")
             for p in left:
                 print(f"    {p}")
-        return 0
+        return 1 if preserved_errors else 0
 
     print("\n고치려면:  uv run python tools/encoding_check.py --fix")
-    return 1 if hand else 0
+    return 1 if hand or preserved_errors else 0
 
 
 if __name__ == "__main__":

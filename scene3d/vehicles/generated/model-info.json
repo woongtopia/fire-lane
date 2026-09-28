@@ -1,0 +1,38 @@
+{
+  "model_id": "sportage-2020-simplified-v1",
+  "name": "2020 스포티지 더 볼드 QL · 기본형",
+  "dimensions_m": {
+    "length": 4.485,
+    "body_width": 1.855,
+    "height": 1.635,
+    "mirror_width": 2.1
+  },
+  "source": {
+    "kind": "USER_DOCUMENT",
+    "file_name": "2020년_스포티지_기본형_차량크기_제원표.docx",
+    "sha256": "d0dc166629f9f77cfdfee61f5e7962b83b2a158884a766212be40b9e1396936e",
+    "document_date": "2026-09-18",
+    "claimed_reference": "기아 스포티지 카탈로그 2020년 7월판 제원표, PDF 12쪽",
+    "external_catalog_verified": false,
+    "dimension_status": "USER_DOCUMENT_VALUES",
+    "height_basis": "루프랙 제외",
+    "body_width_basis": "사이드미러 제외"
+  },
+  "frame": {
+    "units": "m",
+    "forward": "+X",
+    "up": "+Y",
+    "anchor": "bottom_center",
+    "status": "MODEL_PREVIEW_PROPOSAL"
+  },
+  "geometry_status": "SIMPLIFIED_MODEL",
+  "mirror_width_status": "PROVISIONAL_MODEL_VALUE",
+  "asset": "sportage-2020.glb",
+  "notes": [
+    "길이·차체폭·높이는 사용자 첨부 문서의 값이며 이번 작업에서 외부 카탈로그를 대조하지 않았습니다.",
+    "미러 포함 폭 2.100m는 모형 제작용 임시값이며 실제 차량 제원이 아닙니다.",
+    "바퀴 지름·축간거리·유리창·차체 윤곽·미러 형상·색상은 단순 표현을 위한 모델값입니다.",
+    "앞 +X와 바닥 중심 원점은 기존 화면 좌표와 맞춘 제작 제안이며 공통 계약을 확정하지 않습니다.",
+    "이 모델은 차량 검토용 자산입니다. GIS 장면 배치·편집·충돌·통행 판정은 연결하지 않았습니다."
+  ]
+}

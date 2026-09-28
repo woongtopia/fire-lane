@@ -3101,13 +3101,15 @@ timings: load_validate_project_s, extract_hash_verify_s, total_s
 
 `height_source`는 원래 필드·값·층수·3.3m 가정·CSV 파일명/SHA-256/행/대장 PK·연결 방법/상태/후보/사유를 보존한다. CSV 0은 양수 높이를 쓸 수 없다는 뜻이며 이유를 단정하지 않는다. 높이 상태는 원래 `source_properties`와 별도다.
 
-현재 로컬 CSV는 1,989행, SHA-256 `8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323`이며 해당 자료의 생성 결과는 78동 중 대장 높이 14동·대장 층수 추정 4동·GIS 층수 추정 60동이다. ALCC는 대장 높이 21.5m다. 코너베이크샵 주소의 주건축물 기록이 두 개라 특정 대장을 확정하지 않고 GIS 2층으로 6.6m를 표시한다. CSV 미지정 생성 결과와 같은 높이 분포로 취급하지 않는다.
+현재 CSV는 `scene3d/data/building_ledger.csv`로 제공하며 기존 로컬 입력과 같은 1,989행·77열, SHA-256 `8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323`의 원본 사본이다. 해당 자료의 생성 결과는 78동 중 대장 높이 14동·대장 층수 추정 4동·GIS 층수 추정 60동이다. ALCC는 대장 높이 21.5m다. 코너베이크샵 주소의 주건축물 기록이 두 개라 특정 대장을 확정하지 않고 GIS 2층으로 6.6m를 표시한다. CSV 미지정 생성 결과와 같은 높이 분포로 취급하지 않는다.
 
 기존 `src/firelane/publish_web.py`의 h는 flo×3.3 추정이며 flo에는 결측·0을 1로 보정한 이력이 있어 실제 1층과 보정된 1층을 구별할 수 없다. 그 제한을 화면·출처에 남기고 유효 층수가 없는 새 입력에 임의로 1층을 만들지 않는다. 모든 외곽·구멍을 높이만큼 돌출하고 전체 보기를 높이에 맞춘다. 지붕·층별 윤곽·바닥 표고·도로 경사는 모델링하지 않으며 건물은 고정 시설물이다.
 
 출력 `scene3d/gis/generated/site.json`은 고정 경로이고 입력을 임의 다른 경로로 덮어쓰는 CLI 옵션은 없다. 입력 오류·선택 ID/기준점 변경 또는 입력 읽기 전후 해시 차이는 실패이며 기존 결과를 유지한다. sources에는 입력 3개와 선택 CSV의 SHA-256·크기를 남긴다. timings는 파일 읽기·검증·투영, 추출·해시 재검사의 `perf_counter` 시간이며 JSON 쓰기·전송·브라우저 렌더링 시간은 제외한다.
 
-생성물은 로컬 검토용이며 각 `.gitignore`로 제외한다. 주소 전자지도 공개 저장소·퍼블릭 버킷 업로드 제한은 §18-3, 공개 조건 보류는 PLAN #105를 따른다. 기존 웹 파일의 공개 이력은 새 3D 결과의 재배포 허가 증거가 아니다. 실제 원천·선택 CSV·사진·모델을 Git이나 공개 배포에 임의 추가하지 않는다.
+2026-09-28 사용자 요청으로 위 CSV 사본과 `scene3d/gis/generated/site.json`, `scene3d/cctv/generated/cameras.json`, `scene3d/vehicles/generated/model-info.json`·`sportage-2020.glb`만 비공개 저장소의 팀 검토용으로 추적한다. 다른 원천·사진·모델·생성 폴더 전체를 포함하는 허가는 아니다. `.gitattributes`는 이 5개의 바이트를 보존하고 `tools/encoding_check.py`의 정확 경로·SHA-256 검사와 `tests/test_scene3d_preserved_bytes.py`가 원본 불변을 확인한다. 값이 다르면 `--fix`에서도 고치거나 통과시키지 않는다. 새 결과를 인계할 때는 GIS→CCTV 연결과 원천 사본을 검토한 뒤 보존 해시 기준을 함께 갱신한다(DECISIONS §154).
+
+이번 인계는 공개 웹 배포나 재배포 조건의 확인 완료가 아니다. 주소 전자지도 공개 저장소·퍼블릭 버킷 업로드 제한은 §18-3, 공개 조건 보류는 PLAN #105를 유지한다. 현재 배포는 `web`을 대상으로 하며 시연 자료를 그곳으로 복사하지 않는다. 기존 웹 파일의 공개 이력도 새 3D 결과의 재배포 허가 증거가 아니다. 원본 바이트 보존으로 `site.json`에 당시 CSV 파일명과 로컬 절대경로가 남으며, 이는 출처 기록이지 다른 PC가 실행 중 읽어야 하는 경로가 아니다. CSV를 영문명으로 복사해도 해시와 모든 값은 동일하다.
 
 ### 21-4. GCTV 위치·가상 촬영값·방향
 
@@ -3123,7 +3125,7 @@ timings: load_validate_project_s, extract_hash_verify_s, total_s
 
 임시 방향 규칙은 교차부 15m 이내, 도로를 따라 25m 앞 목표점, 45° 이하 직진 연결이다. 굽은 진입부는 첫 12m의 꼭짓점을 후보로 비교하고 앞 중심선의 건물 평면 교차를 최대 35m까지 확인한다. 지점04는 DM00249로 이어지는 두 T자 교차부만 묶는 예외이며 내부 연결은 독립 방향에서 빼고 DM02470→DM03261을 북향으로 쓴다. 동쪽의 DM02472·DM02474는 기본 방향에서 제외하고 근거를 남긴다. 연결도로가 달라지면 임의 재분류하지 않고 오류로 중단한다.
 
-출력 `scene3d/cctv/generated/cameras.json`은 Git 제외다. 입력 GIS 전체 바이트·CCTV 원본의 SHA와 frame을 기록하고 입력 변경·오류 때 이전 결과를 보존한다. 화면도 SHA·frame 불일치를 차단하고 재생성 명령을 표시한다. GIS timings 변경만으로도 SHA가 달라질 수 있으므로 최종 GIS 생성 뒤 CCTV를 생성한다.
+출력 `scene3d/cctv/generated/cameras.json`은 §21-3의 한정된 시연 인계 파일이다. 입력 GIS 전체 바이트·CCTV 원본의 SHA와 frame을 기록하고 입력 변경·오류 때 이전 결과를 보존한다. 화면도 SHA·frame 불일치를 차단하고 재생성 명령을 표시한다. GIS timings 변경만으로도 SHA가 달라질 수 있으므로 최종 GIS 생성 뒤 CCTV를 생성한다.
 
 ### 21-5. GCTV 화면·검색
 
@@ -3139,7 +3141,7 @@ timings: load_validate_project_s, extract_hash_verify_s, total_s
 
 `scene3d/vehicles/profile.json`이 모델 치수·출처의 정본이다. 첨부 `2020년_스포티지_기본형_차량크기_제원표.docx`의 전장 4.485m·미러 제외 차체폭 1.855m·루프랙 제외 전고 1.635m를 적용하며 미러 포함 폭 2.100m는 임시 모델값이다. 첨부가 인용한 기아 2020년 7월 카탈로그와의 외부 대조는 미실행이다. 차체·유리창·바퀴 4개·미러를 코드로 만든 단순 SUV이며 바퀴·축간거리·윤곽·색상은 정밀 실차 복원이 아니다. 첨부 원문·카탈로그 이미지·외부 에셋을 복제하지 않는다.
 
-생성기는 Python 표준 라이브러리만 사용한다. `generated/sportage-2020.glb`는 외부 텍스처·버퍼가 필요 없는 glTF 2.0 바이너리다. `generated/model-info.json`과 GLB 루트 extras에 출처·치수·임시값을 남기며 모두 Git 제외다. 파일 구조 참고는 [Khronos glTF 2.0 명세](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)다. 단독 미리보기의 시점 조작은 차량 크기·좌표 편집이 아니다.
+생성기는 Python 표준 라이브러리만 사용한다. `generated/sportage-2020.glb`는 외부 텍스처·버퍼가 필요 없는 glTF 2.0 바이너리다. `generated/model-info.json`과 GLB 루트 extras에 출처·치수·임시값을 남기며 이 두 파일만 §21-3의 시연 인계에 포함한다. 파일 구조 참고는 [Khronos glTF 2.0 명세](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)다. 단독 미리보기의 시점 조작은 차량 크기·좌표 편집이 아니다.
 
 단위는 m, 앞은 +X, 위는 +Y, 폭은 Z다. 원점은 길이·폭 중심을 지면에 내린 바닥 중심 `(0,0,0)`이고 바퀴 최저점은 y=0이다. 기존 ground-frame에 맞춘 모델 검토용 제안이며 공통 계약 확정이 아니다. 북향은 `yawForHeading(0)`, 배치는 `groundToWorldXYZ([east,north],0)`을 사용하고 합성 상자의 height/2를 다시 더하지 않는다. 미러 노드 extras의 category는 mirror이며 차체폭과 전체 최대폭을 구별한다.
 
