@@ -643,25 +643,21 @@ def test_ingest_kinds_are_documented():
         f"sources.yaml 이 쓰는 kind 가 src/firelane/README.md 표에 없다: {missing}")
 
 
-def test_etl_imports_are_declared():
-    """파이프라인이 import 하는 외부 패키지가 `pyproject` 필수 의존성에 전부 있는가.
-
-    ★ 2026-08-23. `requirements-etl.txt` 가 `rasterio` · `pillow` 를 빠뜨리고
-      있었다. 그 파일로 설치하면 `fire-lane` 이 terrain 단계에서 ImportError
-      로 죽는다. 참조하는 곳이 0곳이라 아무도 안 돌려봐서 몰랐다.
-
-      파일은 지웠고, 이제 정본은 `pyproject.dependencies` 하나다. 그것이
-      실제 import 를 덮는지는 사람이 아니라 여기가 본다.
-
-    GIS 파이프라인의 필수 의존성을 대조한다. 폐기한 CV·API의
-    선택 의존성이나 새 기획의 미정 실행 환경을 요구하지 않는다.
-    """
+def _undeclared_etl_imports(root: Path) -> dict[str, list[str]]:
+    """GIS의 외부 import만 의존성 선언과 대조한다."""
     import ast
     import re
     import sys
     import tomllib
 
-    pkg = ROOT / "src" / "firelane"
+    with (root / "pyproject.toml").open("rb") as stream:
+        cfg = tomllib.load(stream)
+    # 현재 setuptools 설정은 src 아래 일반 패키지를 모두 포함한다.
+    # 내부 이름을 firelane 하나로 고정하면 공통 contracts도 외부로 오인한다.
+    package_dirs = cfg["tool"]["setuptools"]["packages"]["find"]["where"]
+    internal = {p.parent.name for directory in package_dirs
+                for p in (root / directory).glob("*/__init__.py")}
+    pkg = root / "src" / "firelane"
     std = set(sys.stdlib_module_names)
     # import 이름 → 배포 이름. 다른 것만 적는다.
     DIST = {"PIL": "pillow", "yaml": "PyYAML", "ruamel": "ruamel-yaml"}
@@ -678,19 +674,58 @@ def test_etl_imports_are_declared():
                 continue
             for m in mods:
                 top = m.split(".")[0]
-                if top in std or top == "firelane":
+                if top in std or top in internal:
                     continue
                 used.setdefault(DIST.get(top, top).lower(), set()).add(f.name)
 
-    proj = tomllib.load((ROOT / "pyproject.toml").open("rb"))["project"]
+    proj = cfg["project"]
     declared = {re.match(r"[\w\-]+", d).group(0).lower()
                 for d in proj["dependencies"]}
 
-    missing = {k: sorted(v) for k, v in used.items() if k not in declared}
+    return {k: sorted(v) for k, v in used.items() if k not in declared}
+
+
+def test_etl_imports_are_declared():
+    """파이프라인이 import 하는 외부 패키지가 `pyproject` 필수 의존성에 전부 있는가.
+
+    ★ 2026-08-23. `requirements-etl.txt` 가 `rasterio` · `pillow` 를 빠뜨리고
+      있었다. 그 파일로 설치하면 `fire-lane` 이 terrain 단계에서 ImportError
+      로 죽는다. 참조하는 곳이 0곳이라 아무도 안 돌려봐서 몰랐다.
+
+      파일은 지웠고, 이제 정본은 `pyproject.dependencies` 하나다. 그것이
+      실제 import 를 덮는지는 사람이 아니라 여기가 본다.
+
+    GIS 파이프라인의 필수 의존성을 대조한다. 폐기한 CV·API의
+    선택 의존성이나 새 기획의 미정 실행 환경을 요구하지 않는다.
+    """
+    missing = _undeclared_etl_imports(ROOT)
     assert not missing, (
         "파이프라인이 import 하는데 pyproject 필수 의존성에 없다:\n  "
         + "\n  ".join(f"{k}  ← {v}" for k, v in sorted(missing.items()))
         + "\n  설치만 하고 돌리면 ImportError 로 죽는다.")
+
+
+@pytest.mark.parametrize("extra_import, expected", [
+    ("", {}),
+    ("from undeclared_vendor.client import Client\n",
+     {"undeclared_vendor": ["pipeline.py"]}),
+])
+def test_etl_import_guard_distinguishes_internal_packages(tmp_path, extra_import, expected):
+    """공통 계약은 내부로 분류해도 미선언 외부 의존성은 계속 잡는다."""
+    for name in ("firelane", "contracts"):
+        package = tmp_path / "src" / name
+        package.mkdir(parents=True)
+        (package / "__init__.py").write_text("", encoding="utf-8")
+    # 같은 이름의 폴더만 있다는 이유로 외부 라이브러리를 허용하지 않는다.
+    (tmp_path / "src" / "undeclared_vendor").mkdir()
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\ndependencies = ["pillow>=1"]\n'
+        '[tool.setuptools.packages.find]\nwhere = ["src"]\n', encoding="utf-8")
+    (tmp_path / "src" / "firelane" / "pipeline.py").write_text(
+        "import firelane\nimport json\nfrom contracts.cctv import cctv_site_id\n"
+        "from PIL import Image\n" + extra_import, encoding="utf-8")
+
+    assert _undeclared_etl_imports(tmp_path) == expected
 
 
 def test_no_second_dependency_ledger():

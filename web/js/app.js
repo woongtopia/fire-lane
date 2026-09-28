@@ -39,7 +39,7 @@ import { syncCctv } from "./ui/theme.js";
 import { buildToggleRows, bindToggles, bindDispatchFab } from "./ui/toggles.js";
 
 /* 기본 GIS와 데모가 공유하는 지도 초기화. 화면별 확장만 인자로 받는다. */
-export async function startMap({initOD=initDefaultOD, initMiniMap=initDefaultMiniMap, onMapReady=()=>{}}={}){
+export async function startMap({initOD=initDefaultOD, initMiniMap=initDefaultMiniMap, onMapReady=()=>{}, onMarkerClick}={}){
   const D = await loadInitial();
   const map = createMap(D.view);
 
@@ -62,7 +62,7 @@ export async function startMap({initOD=initDefaultOD, initMiniMap=initDefaultMin
     addCoverage();
 
     addMarkers();
-    bindMarkerPopups();
+    bindMarkerPopups({onMarkerClick});
     addSigns();
     placeSigns();
     map.on("move", placeSigns);

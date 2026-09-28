@@ -37,13 +37,13 @@ function setCoverVisible(spec, requestedOn){
   setLayersVisible([spec.id + "-cov-f", spec.id + "-cov-l"], requestedOn && parentOn && spec.cover?.display !== false);
 }
 
-/* 일반 모드는 CCTV, 출동 모드는 소화전 표지판을 보여 준다.
+/* CCTV 표지판은 두 모드에서 보여 주고 출동 모드에는 소화전도 추가한다.
    기존 표지판 토글 기여: @marscoolcat · 2026-09-01.
    시설 좌표·3D 지주·119 표지판은 유지하고 개별 마커의 숨김도 존중한다.
    초기 로드·마커 토글·출동 전환이 같은 표시 규칙을 사용한다. */
 export function syncFacilitySigns(){
   if(!S.map) return;
-  for(const [id,modeOn] of [["m-cctv",!S.dispatchMode],["m-hyd",S.dispatchMode]]){
+  for(const [id,modeOn] of [["m-cctv",true],["m-hyd",S.dispatchMode]]){
     const on = modeOn && !S.markerOff.has(id) && !S.orthoValidation;
     setLayersVisible([id+"-sign"],on);
   }
@@ -80,7 +80,7 @@ export function bindToggles(){
        되면 옮길 것. */
   initVehicleSelect();
 
-  /* 표지판 초기 상태(일반 = CCTV, 출동 = 소화전).
+  /* 표지판 초기 상태(일반 = CCTV, 출동 = CCTV + 소화전).
      ★ main.js 의 map.on("load") 가 먼저 등록돼 있으므로 addSigns() 다음에
        실행된다. 등록 순서가 곧 실행 순서다. 이 줄을 위로 옮기면 아직 없는
        레이어를 건드려 아무 일도 안 일어난다. */
