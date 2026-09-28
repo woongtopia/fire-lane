@@ -1,6 +1,7 @@
 /* 같은 도로망의 거리 경로와 차량 경로를 비교한다.
    발표 가정은 요청할 때만 계산기에 전달하며 원본 판정·폭은 바꾸지 않는다. */
 import { S } from "../state.js";
+import { roadWidths, roadWidthTooltipHTML } from "./road-widths.js";
 import { PXM } from "../layers/segments.js";
 import { setMiniComparison, setMiniVerdictsVisible, setMiniRouteVerdicts, setMiniWidthOverview } from "./minimap.js";
 import { createRouteOverlay } from "./route-overlay.js";
@@ -20,6 +21,34 @@ const COLORS = { baseline:"#dbe6f3", vehicle:"#439bff" };
 let hiddenVerdictLayer = null;
 let routeOverlay = null;
 let themeMap = null;
+let activeWidthTip = null, unsubscribeWidths = null;
+function refreshWidthTip(){
+  if(!activeWidthTip) return;
+  const {tip, properties, point, map} = activeWidthTip;
+  if(tip.style.display !== "block") return;
+  const roadId = properties.seg_uid;
+  tip.innerHTML = widthTooltipHTML(properties) + roadWidthTooltipHTML(roadId);
+  // 방향별 결과가 늘어나도 팝업은 화면 오른쪽·아래 바깥으로 밀리지 않는다.
+  const width = globalThis.innerWidth || document.documentElement.clientWidth || 1200;
+  const height = globalThis.innerHeight || document.documentElement.clientHeight || 800;
+  // 이벤트 좌표는 지도 안의 위치이고 #tip은 body 직속이다.
+  // 좁은 화면에서 지도가 상단 패널 아래로 내려간 만큼 보정한다.
+  const bounds = map.getContainer?.().getBoundingClientRect();
+  const x = point.x + (bounds?.left || 0), y = point.y + (bounds?.top || 0);
+  tip.style.maxWidth = Math.max(180, Math.min(340, width-24))+"px";
+  tip.style.left = Math.max(8, Math.min(x+14, width-(tip.offsetWidth || 230)-8))+"px";
+  tip.style.top = Math.max(8, Math.min(y+14, height-tip.offsetHeight-8))+"px";
+}
+function clearWidthTip(){
+  activeWidthTip = null;
+  const tip = document.getElementById("tip");
+  if(tip) tip.style.display = "none";
+}
+function releaseWidthTips(){
+  unsubscribeWidths?.();
+  unsubscribeWidths = null;
+  clearWidthTip();
+}
 function syncTheme(){
   for(const id of ["compare-verdicts-line","demo-overview-line"])
     if(themeMap?.getLayer(id)) themeMap.setPaintProperty(id,"line-color",demoVerdictColor());
@@ -35,6 +64,10 @@ const point = (c, label, color) => ({ type:"Feature", properties:{label,color},
   geometry:{type:"Point",coordinates:c} });
 export function initComparison(){
   const map = S.map;
+  releaseWidthTips();
+  themeMap?.off?.("remove", releaseWidthTips);
+  unsubscribeWidths = roadWidths.subscribe(refreshWidthTip);
+  map.on("remove", releaseWidthTips);
   themeMap?.off?.("firelane:theme",syncTheme);
   themeMap?.off?.("firelane:dispatch",syncDispatch);
   themeMap = map;
@@ -59,13 +92,12 @@ export function initComparison(){
   map.on("mousemove",layer,e => {
     const p = e.features?.[0]?.properties, tip = document.getElementById("tip");
     if(!tip || !p?.demo_verdict) return;
-    tip.innerHTML = widthTooltipHTML(p);
+    activeWidthTip = {tip, properties:p, layer, point:e.point, map};
     tip.style.display = "block";
-    tip.style.left = Math.min(e.point.x+14,innerWidth-230)+"px";
-    tip.style.top = (e.point.y+14)+"px";
+    refreshWidthTip();
   });
   map.on("mouseleave",layer,() => {
-    const tip = document.getElementById("tip"); if(tip) tip.style.display = "none";
+    if(activeWidthTip?.layer === layer) clearWidthTip();
   });
   }
   for(const kind of ["baseline", "vehicle"]){
@@ -106,7 +138,7 @@ export function clearComparison({preserveView=false}={}){
   setMiniVerdictsVisible(true);
   setMiniRouteVerdicts([]);
   if(!preserveView) setMiniComparison(null);
-  const tip = document.getElementById("tip"); if(tip) tip.style.display = "none";
+  clearWidthTip();
   document.body.classList.remove("route-comparing");
   const key = document.querySelector("#compare-map-key");
   if(key) key.hidden = true;

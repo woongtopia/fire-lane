@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FireLane conditional image-ROI minimum width v2",
+  "description": "Minimum along the selected widest complete road-run corridor inside the bounded image ROI, including adjacent-row overlap bottlenecks. No row skipping, smoothing, disconnected-gap sum, whole-road guarantee or passability verdict. The denominator of an overlap is the wider adjacent ROI cross-section. Consumers bind the source SHA-256 and dimensions and verify width_m = ratio * reference_width_m. Input mask dimensions bound scan rows; source pixels must not exceed 100,000,000.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "source",
+    "reference_width_m",
+    "status",
+    "width_m",
+    "reason",
+    "ratio",
+    "method",
+    "human_confirmed",
+    "review_required",
+    "whole_road_minimum_width_m",
+    "passability",
+    "measurement_kind",
+    "selection_policy",
+    "scan",
+    "bottleneck",
+    "diagnostics"
+  ],
+  "properties": {
+    "schema": {
+      "const": "firelane.photo-width.v2"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sha256",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000000
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000000
+        }
+      }
+    },
+    "reference_width_m": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0
+    },
+    "status": {
+      "enum": [
+        "estimated",
+        "unavailable"
+      ]
+    },
+    "width_m": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ratio": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "maximum": 1
+    },
+    "method": {
+      "const": "connected-road-minimum-v1"
+    },
+    "human_confirmed": {
+      "const": false
+    },
+    "review_required": {
+      "const": true
+    },
+    "whole_road_minimum_width_m": {
+      "const": null
+    },
+    "passability": {
+      "const": null
+    },
+    "measurement_kind": {
+      "const": "image_roi_minimum"
+    },
+    "selection_policy": {
+      "const": "widest_complete_corridor"
+    },
+    "scan": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/scan"
+        }
+      ]
+    },
+    "bottleneck": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/bottleneck"
+        }
+      ]
+    },
+    "diagnostics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "branch_rows",
+        "dead_end_runs",
+        "far_endpoint_count",
+        "multiple_complete_paths"
+      ],
+      "properties": {
+        "branch_rows": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1024
+        },
+        "dead_end_runs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "far_endpoint_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 512
+        },
+        "multiple_complete_paths": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "estimated"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reference_width_m": {
+            "type": "number"
+          },
+          "width_m": {
+            "type": "number"
+          },
+          "ratio": {
+            "type": "number"
+          },
+          "scan": {
+            "$ref": "#/$defs/scan"
+          },
+          "bottleneck": {
+            "$ref": "#/$defs/bottleneck"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "width_m": {
+            "const": null
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "line": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "$ref": "#/$defs/point"
+      }
+    },
+    "scan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mask_y_start",
+        "mask_y_end",
+        "rows_checked",
+        "roi_points"
+      ],
+      "properties": {
+        "mask_y_start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1023
+        },
+        "mask_y_end": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1023
+        },
+        "rows_checked": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        },
+        "roi_points": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/point"
+          }
+        }
+      }
+    },
+    "bottleneck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "mask_y",
+        "mask_y_other",
+        "reference_line",
+        "free_line",
+        "total_px",
+        "free_px",
+        "ratio"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "row",
+            "row_overlap"
+          ]
+        },
+        "mask_y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1023
+        },
+        "mask_y_other": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1023
+        },
+        "reference_line": {
+          "$ref": "#/$defs/line"
+        },
+        "free_line": {
+          "$ref": "#/$defs/line"
+        },
+        "total_px": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "free_px": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "ratio": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "row"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "mask_y_other": {
+                "const": null
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "mask_y_other": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -49,6 +49,7 @@ from typing import ClassVar
 from urllib.parse import urlsplit
 
 import segment_photo
+from road_width_service import RoadWidthService
 
 REPO = Path(__file__).resolve().parents[1]
 ROOT = REPO / "web"
@@ -106,6 +107,7 @@ def _scene3d_log_event(event: str, *, command=None, code=None, reason: str | Non
 
 
 API_PATH = "/api/local-segmentation"
+WIDTH_API_PATH = "/api/road-widths"
 MAX_RESULT_BYTES = 16 * 1024 * 1024
 WORKER_TIMEOUT_SECONDS = 180
 
@@ -274,7 +276,7 @@ class NoCacheHandler(StaticNoCacheHandler):
 
     def log_message(self, fmt, *args):
         # API requests never log input names, bytes, metadata, paths or worker stderr.
-        if self.path.startswith(API_PATH):
+        if self.path.startswith((API_PATH, WIDTH_API_PATH)):
             return
         super().log_message(fmt, *args)
 
@@ -315,17 +317,55 @@ class NoCacheHandler(StaticNoCacheHandler):
             raise LocalAnalysisError(403, "이 로컬 GIS 화면에서 실행한 분석 요청만 허용합니다.")
 
     def do_GET(self):
-        if self.path != API_PATH + "/status":
+        if self.path not in {API_PATH + "/status", WIDTH_API_PATH}:
             super().do_GET()
             return
         try:
             self.check_local_request(require_origin=False)
+            if self.path == WIDTH_API_PATH:
+                self.json_response(200, self.server.road_widths.snapshot())
+                return
             ready, message = self.server.segmentation.check_ready()
             self.json_response(200, {"available": ready, "message": message})
         except LocalAnalysisError as exc:
             self.json_response(exc.status, {"error": str(exc)})
 
+    def start_road_widths(self):
+        try:
+            self.check_local_request(require_origin=True)
+            if self.headers.get("Transfer-Encoding"):
+                raise LocalAnalysisError(400, "분할 전송은 지원하지 않습니다.")
+            lengths = self.headers.get_all("Content-Length", [])
+            if (len(lengths) != 1 or not lengths[0].isascii()
+                    or not lengths[0].isdigit() or len(lengths[0]) > 4):
+                raise LocalAnalysisError(411, "요청 크기를 확인할 수 없습니다.")
+            length = int(lengths[0])
+            if not 0 < length <= 1024:
+                raise LocalAnalysisError(413, "등록된 사진의 분석 요청만 허용합니다.")
+            types = self.headers.get_all("Content-Type", [])
+            if len(types) != 1 or types[0].split(";", 1)[0].strip().lower() != "application/json":
+                raise LocalAnalysisError(415, "JSON 요청이 필요합니다.")
+            self.connection.settimeout(10)
+            body = self.rfile.read(length)
+            if len(body) != length:
+                raise LocalAnalysisError(400, "요청을 모두 읽지 못했습니다.")
+            try:
+                payload = json.loads(body)
+            except (ValueError, UnicodeError) as exc:
+                raise LocalAnalysisError(400, "JSON 요청을 확인해 주세요.") from exc
+            if not isinstance(payload, dict) or payload:
+                raise LocalAnalysisError(400, "서버에 등록된 사진만 분석할 수 있습니다.")
+            result = self.server.road_widths.start()
+            self.json_response(202 if result["running"] else 200, result)
+        except TimeoutError:
+            self.json_response(408, {"error": "요청 시간이 초과됐습니다."})
+        except LocalAnalysisError as exc:
+            self.json_response(exc.status, {"error": str(exc)})
+
     def do_POST(self):
+        if self.path == WIDTH_API_PATH + "/analyze":
+            self.start_road_widths()
+            return
         if self.path != API_PATH:
             self.json_response(404, {"error": "지원하지 않는 분석 주소입니다."})
             return
@@ -367,6 +407,7 @@ def make_server(host: str, port: int, *, model_dir: Path | None = None,
     handler = partial(NoCacheHandler, directory=str(directory))
     server = ThreadingHTTPServer((host, port), handler)
     server.segmentation = LocalSegmentationService(model_dir)
+    server.road_widths = RoadWidthService(directory, server.segmentation, run_worker)
     return server
 
 
