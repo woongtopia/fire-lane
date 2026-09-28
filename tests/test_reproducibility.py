@@ -175,7 +175,10 @@ def test_no_fifth_doc():
     #   2026-08-26 에 기각·정정한 옛 판정을 그대로 들고 있었다.
     #   한 항목이 두 곳에 있으면 한쪽만 고치는 날이 온다 — 그날이 왔다.
     #   `glob` → `rglob` 으로 하위 폴더까지 본다.
-    allowed = {"MASTER.md", "PLAN.md", "DECISIONS.md", "PRD.md"}
+    # 2026-09-22 사용자 요청: ROI_PROGRESS는 개발 이어쓰기 기록이다.
+    # 제품·계약 정본 네 문서는 그대로 두고 이 기록 파일만 별도로 허용한다.
+    canonical = {"MASTER.md", "PLAN.md", "DECISIONS.md", "PRD.md"}
+    allowed = canonical | {"ROI_PROGRESS.md"}
     extra = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs").rglob("*.md")
                    if p.name not in allowed or p.parent != ROOT / "docs")
     assert not extra, (
