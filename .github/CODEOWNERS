@@ -20,6 +20,7 @@
 /web/index.html          @marscoolcat @gayeoniii
 /web/demo.html           @marscoolcat @gayeoniii
 /web/demo.css            @marscoolcat @gayeoniii
+/web/roi-photo.css       @marscoolcat @gayeoniii
 /web/js/demo/            @marscoolcat @gayeoniii
 /web/js/app.js           @gayeoniii          # !strict
 /web/README.md           @marscoolcat @gayeoniii
@@ -31,6 +32,11 @@
 /web/js/basemap.js       @gayeoniii          # !strict
 /web/js/verdict.js       @gayeoniii          # !strict
 /web/js/config-access.js @gayeoniii          # !strict
+/web/js/road-roi.js      @gayeoniii          # !strict
+/web/js/segmentation-line.js @gayeoniii      # !strict
+/web/js/segmentation-preview.js @gayeoniii   # !strict
+/web/js/vehicle-width.js @gayeoniii          # !strict
+/web/js/vehicle-width-catalog.js @gayeoniii  # !strict
 /web/js/dom.js           @marscoolcat @gayeoniii
 /web/js/layers/          @gayeoniii          # !strict
 /web/js/icons/           @marscoolcat @gayeoniii
