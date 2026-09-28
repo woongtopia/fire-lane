@@ -42,10 +42,16 @@ h1{font-size:24px}
 .camera-label{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;pointer-events:auto;font-size:10px;padding:4px 7px;background:#fff9e9f0;border:1px solid #b99559;color:#775321;box-shadow:0 2px 5px #3d33241a}
 .camera-label[aria-pressed="true"]{background:#9c691f;color:white;border-color:#9c691f}
 .vehicle-label{pointer-events:auto}
-.legend{position:absolute;top:77px;left:22px;display:flex;gap:13px;pointer-events:none;font-size:9px;color:#61766b;background:#fffdf7e6;border:1px solid #dfe5da;padding:8px 10px;border-radius:6px}
+.toolbar{flex-wrap:wrap;align-items:flex-start;justify-content:flex-start}
+.toolbar>select{margin-left:auto;min-width:0}
+.appearance-controls{flex-basis:100%;display:flex;align-items:center;gap:9px;pointer-events:none}
+.appearance-controls button{pointer-events:auto;flex-shrink:0;font-size:11px;background:#fffefa}
+.appearance-controls button[aria-pressed="true"]{border-color:#96a998}
+#appearance-note{font-size:10px;line-height:1.5;color:#61766b;background:#fffdf7e6;padding:5px 7px;border-radius:4px;overflow-wrap:anywhere}
+.legend{position:static;display:flex;flex-wrap:wrap;gap:13px;pointer-events:none;font-size:9px;color:#61766b;background:#fffdf7e6;border:1px solid #dfe5da;padding:8px 10px;border-radius:6px}
 .legend span{display:flex;align-items:center;gap:5px}
 .legend i{display:inline-block;width:7px;height:7px;border-radius:2px}
-.road-key{background:#a0bbb2}.building-key{background:#c5cbbf}.camera-key{background:#ce9e51}.vehicle-key{background:#42684f}
+.camera-key{background:#ce9e51}.vehicle-key{background:#42684f}
 .preview-card{width:320px;bottom:100px}
 .preview-card header{background:#fffefa}
 .preview-card p{background:#fffefa}

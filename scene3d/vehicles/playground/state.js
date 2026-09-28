@@ -6,6 +6,7 @@
 import { vehicleFootprint } from "../../core/placement.js";
 import { convexInsidePolygon, polygonsMeet } from "../../core/geometry.js";
 import { polygonProblem } from "../../core/scene-package.js";
+import { createHistory, undoTarget, EDIT_KIND, UNDO_ERROR } from "../../core/history.js";
 
 const finitePoint = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 const copyRecord = (record) => record ? {
@@ -13,6 +14,16 @@ const copyRecord = (record) => record ? {
 } : null;
 const failure = (code, reason) => ({ ok: false, code, reason });
 const failInput = (reason) => { throw new Error(`차량 시험 입력 오류: ${reason}`); };
+
+// 공용 이력은 내부 확정 레코드의 identity와 placement_id를 사용한다.
+// 어댑터 키는 내부에만 두어 기존 시험 화면의 id 형식·스냅샷은 유지한다.
+function immutableRecord(value) {
+  const record = copyRecord(value);
+  Object.freeze(record.center_m);
+  Object.freeze(record.dimensions_m);
+  Object.defineProperty(record, "placement_id", { value: record.id });
+  return Object.freeze(record);
+}
 
 // GIS 닫힌 링의 마지막 반복점만 제거한다. 원본 배열·좌표는 공유하지 않는다.
 function copyRing(ring, path) {
@@ -57,7 +68,10 @@ export function createTrialState({ site, profile } = {}) {
   });
 
   const records = new Map();
+  const history = createHistory();
   let nextId = 1;
+  let applying = false;
+  const busy = () => failure("VIEW_UPDATE_IN_PROGRESS", "화면 갱신을 마친 뒤 다시 조작해 주세요.");
 
   function check(center_m, heading_deg, excludeId = null) {
     if (!finitePoint(center_m) || !Number.isFinite(heading_deg)) {
@@ -88,49 +102,86 @@ export function createTrialState({ site, profile } = {}) {
   // 화면 적용이 실패하면 저장하지 않는다. apply는 동기 함수이며 전달된 복사본으로만 작업한다.
   function applyView(apply, record) {
     try {
+      applying = true;
       apply(copyRecord(record));
       return { ok: true };
     } catch {
       return failure("VIEW_UPDATE_FAILED", "차량 화면을 갱신하지 못해 기존 시험 배치를 유지했습니다.");
+    } finally {
+      applying = false;
     }
   }
 
   function add(center_m, heading_deg, apply = () => {}) {
+    if (applying) return busy();
     const result = check(center_m, heading_deg);
     if (!result.ok) return result;
     const n = nextId;
-    const record = {
+    const record = immutableRecord({
       id: `trial-vehicle-${n}`, label: `시험 차량 ${n}`,
       center_m: [...center_m], heading_deg: ((heading_deg % 360) + 360) % 360,
       dimensions_m: { ...dims }, source_kind: "VEHICLE_TRIAL",
       size_basis: "WITH_MIRRORS", value_status: "TEST",
-    };
+    });
     const applied = applyView(apply, record);
     if (!applied.ok) return applied;
+    history.record(EDIT_KIND.ADD, null, record, records.size);
     records.set(record.id, record);
     nextId++;
     return { ok: true, record: copyRecord(record) };
   }
 
   function move(id, center_m, apply = () => {}) {
+    if (applying) return busy();
     const record = records.get(id);
     if (!record) return failure("UNKNOWN_TRIAL_VEHICLE", "현재 시험에서 추가한 차량만 이동할 수 있습니다.");
     const result = check(center_m, record.heading_deg, id);
     if (!result.ok) return result;
-    const moved = { ...record, center_m: [...center_m] };
+    if (record.center_m.every((coordinate, axis) => coordinate === center_m[axis])) {
+      return { ok: true, record: copyRecord(record), changed: false };
+    }
+    const moved = immutableRecord({ ...record, center_m: [...center_m] });
     const applied = applyView(apply, moved);
     if (!applied.ok) return applied;
+    history.record(EDIT_KIND.MOVE, record, moved, [...records.keys()].indexOf(id));
     records.set(id, moved);
     return { ok: true, record: copyRecord(moved) };
   }
 
   function remove(id, apply = () => {}) {
+    if (applying) return busy();
     const record = records.get(id);
     if (!record) return failure("UNKNOWN_TRIAL_VEHICLE", "현재 시험에서 추가한 차량만 삭제할 수 있습니다.");
     const applied = applyView(apply, record);
     if (!applied.ok) return applied;
+    history.record(EDIT_KIND.DELETE, record, null, [...records.keys()].indexOf(id));
     records.delete(id);
     return { ok: true, record: copyRecord(record) };
+  }
+
+  function undo(apply = () => {}) {
+    if (applying) return busy();
+    const entry = history.peek();
+    if (!entry) return failure(UNDO_ERROR.EMPTY, "되돌릴 차량 조작이 없습니다.");
+    const before = [...records.values()];
+    // 역연산과 순서 검증은 기존 공용 구현을 그대로 사용한다.
+    const target = undoTarget(entry, before);
+    if (!target) return failure("UNDO_STATE_MISMATCH", "현재 차량 상태가 이력과 달라 되돌릴 수 없습니다.");
+    const record = entry.kind === EDIT_KIND.ADD ? entry.after : entry.before;
+    try {
+      applying = true;
+      apply({ kind: entry.kind, record: copyRecord(record), index: entry.index,
+        before: before.map(copyRecord), target: target.map(copyRecord) });
+    } catch {
+      return failure(UNDO_ERROR.VIEW_UNDO_FAILED, "화면을 복원하지 못해 차량 상태와 되돌리기 이력을 유지했습니다.");
+    } finally {
+      applying = false;
+    }
+    history.consume(entry);
+    records.clear();
+    target.forEach((placement) => records.set(placement.id, placement));
+    // ID 발급 순서는 되돌리지 않는다. 삭제를 복원할 때에는 기존 ID와 배열 순서가 살아난다.
+    return { ok: true, operation: entry.kind, record: copyRecord(record) };
   }
 
   return {
@@ -139,6 +190,7 @@ export function createTrialState({ site, profile } = {}) {
       source_kind: "VEHICLE_TRIAL", value_status: "TEST", storage: "MEMORY_ONLY",
       area_basis: "SITE_DISPLAY_BOUNDS", road_check: "NOT_CHECKED", bounds: [...trialBounds],
     }),
-    check, add, move, remove, get: (id) => copyRecord(records.get(id)),
+    check, add, move, remove, undo, undoInfo: () => history.info(),
+    get: (id) => copyRecord(records.get(id)),
   };
 }

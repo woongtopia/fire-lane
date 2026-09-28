@@ -9,7 +9,7 @@ let disposed = false, failed = false;
 let poseForPoint, rayPick;
 const labelNodes = new Map();
 const cleanups = [];
-const buttonIds = ['add','quick-add','perspective','top','all','road-focus', ...(integrated ? [] : ['camera'])];
+const buttonIds = ['add','quick-add','perspective','top','all','road-focus', ...(integrated ? ['appearance-toggle'] : ['camera'])];
 
 function say(text, kind = 'ready') {
   $('status').textContent = text;
@@ -49,6 +49,7 @@ function fail(error) {
   failed = true;
   try { cleanup(); } catch { /* 최초 오류 유지 */ }
   buttonIds.forEach((id) => { $(id).disabled = true; });
+  if ($('undo')) $('undo').disabled = true;
   for (const id of ['camera-focus','show-frustum']) if ($(id)) $(id).disabled=true;
   $('camera-picker')?.querySelectorAll('input, button').forEach((element)=>{element.disabled=true;});
   $('selection').hidden = true;
@@ -86,7 +87,21 @@ function setMode(next) {
     ? '추가할 지면을 클릭하세요. 초록색은 시험 조건을 통과한 위치, 빨간색은 겹침 등으로 추가할 수 없는 위치입니다.'
     : next === 'move' ? '선택한 차량을 옮길 지면을 클릭하세요. Esc를 누르면 원위치로 돌아갑니다.'
       : '차량을 클릭해 선택하고 끌어 이동하세요. 또는 목록에서 선택해 이동·삭제할 수 있습니다.';
+  syncUndo();
   view?.render();
+}
+
+const editNames = {ADD:'추가',MOVE:'이동',DELETE:'삭제'};
+
+function syncUndo() {
+  const button = $('undo');
+  if (!button) return;
+  const info = state?.undoInfo();
+  const busy = mode !== 'idle' || Boolean(drag);
+  button.disabled = failed || disposed || busy || !info?.count;
+  $('undo-note').textContent = busy ? '진행 중인 배치를 마치거나 취소한 뒤 되돌릴 수 있습니다.'
+    : info?.next ? `마지막 ${editNames[info.next.kind]} 되돌리기 · 남은 ${info.count}건`
+      : '되돌릴 작업이 없습니다.';
 }
 
 function select(id) {
@@ -115,12 +130,21 @@ function sync() {
     li.append(button); return li;
   }));
   const record = selectedId ? state.get(selectedId) : null;
-  $('selection').hidden = !record;
+  // 삭제 후 선택 차량이 없어도 되돌리기는 접근할 수 있어야 한다.
+  $('selection').hidden = !record && !($('undo') && state.undoInfo().count);
+  $('position').hidden = !record;
+  for (const id of ['focus','move','delete']) $(id).disabled = !record;
+  document.querySelectorAll('[data-nudge]').forEach((button)=>{button.disabled=!record;});
   if (record) {
     $('selection-name').textContent = record.label;
     $('position').textContent = `동 ${record.center_m[0].toFixed(2)}m · 북 ${record.center_m[1].toFixed(2)}m`;
     $('position').dataset.east = record.center_m[0]; $('position').dataset.north = record.center_m[1];
+  } else {
+    $('selection-name').textContent = '차량 편집';
+    $('position').textContent = '';
+    delete $('position').dataset.east; delete $('position').dataset.north;
   }
+  syncUndo();
   const ids = new Set(records.map((r) => r.id));
   for (const [id,el] of labelNodes) if (!ids.has(id)) { el.remove(); labelNodes.delete(id); }
   for (const record of records) {
@@ -174,6 +198,29 @@ function deleteSelected() {
   select(null); say(`${result.record.label} 삭제 완료 · 기본 시설은 그대로 유지됩니다.`);
 }
 
+function undoLastEdit() {
+  if (failed || disposed || mode !== 'idle' || drag) return;
+  const result = state.undo(({kind,record,index,before,target}) => {
+    if (!layer.matches(before)) throw new Error('화면과 차량 기록이 다릅니다.');
+    if (kind === 'ADD') {
+      if (!layer.remove(record.id)) throw new Error('되돌릴 차량이 화면에 없습니다.');
+    } else if (kind === 'MOVE') layer.move(record);
+    else if (kind === 'DELETE') layer.restore(record,index);
+    else throw new Error('지원하지 않는 되돌리기 작업입니다.');
+    if (!layer.matches(target)) throw new Error('차량 화면 복원을 확인하지 못했습니다.');
+  });
+  if (!result.ok) {
+    // 화면이 일부만 바뀌었다면 이력을 소비하지 않고 편집을 중단한다.
+    if (!layer.matches(state.snapshot().placements)) {
+      fail(new Error('되돌리기 중 화면과 차량 기록이 달라졌습니다. 새로고침해 주세요.'));
+      return;
+    }
+    syncUndo(); say(result.reason,'error'); return;
+  }
+  layer.clearCandidate(); select(null);
+  say(`${result.record.label} ${editNames[result.operation]} 되돌리기 완료 · 이전 상태로 복원했습니다.`);
+}
+
 function updateCandidate(clientX,clientY,forcedPoint=null) {
   const hit=forcedPoint ? {ok:true,point:forcedPoint} : view.groundPick(clientX,clientY);
   if (!hit.ok) { pending=null; layer.clearCandidate(); say(hit.reason,'error'); view.render(); return null; }
@@ -207,6 +254,7 @@ function bindPointer() {
     const hit=view.groundPick(e.clientX,e.clientY);
     if (!hit.ok) return;
     drag={pointerId:e.pointerId,start:[e.clientX,e.clientY],origin:state.get(picked.id).center_m.slice(),ground:hit.point.slice(),moved:false};
+    syncUndo();
     view.controls.enabled=false;
     canvas.setPointerCapture(e.pointerId);
   },capture);
@@ -234,6 +282,7 @@ function bindPointer() {
       if (previous.moved) say('이동할 수 없는 위치라 기존 배치를 유지했습니다.','error');
     }
     view.controls.enabled=true;
+    syncUndo();
   },capture);
   const abort=(e) => { if (drag && (!e.pointerId || drag.pointerId===e.pointerId)) { cancel(); say('이동을 취소하고 기존 위치를 유지했습니다.'); } };
   listen(canvas,'pointercancel',abort,capture);
@@ -271,7 +320,8 @@ async function initialize() {
   if (disposed) { disposeTree(gltf.scene); return; }
   template=gltf.scene;
   validateVehicleTemplate(THREE,template,profile);
-  view=createTrialView({THREE,OrbitControls,container:$('viewport'),site,onFailure:fail});
+  // 통합 화면만 채팅1의 GIS 예시 재질·조명을 사용한다. 개별 차량 시험 화면은 유지한다.
+  view=createTrialView({THREE,OrbitControls,container:$('viewport'),site,gisAppearance:integrated,onFailure:fail});
   if (failed || disposed) { view.dispose(); return; }
   layer=createVehicleLayer({THREE,scene:view.scene,template,profile});
   display=createCctvDisplay({THREE,scene:view.scene,renderer:view.renderer},{cameras,roadSites,previewElement:$('preview-screen'),previewClipElements:[$('preview-card')]});
@@ -356,8 +406,17 @@ async function initialize() {
     $('preview-card').hidden=true;display.setFrustumVisible(false);view.render();
   });
   if (integrated) {
-    const {bindCameraPicker}=await deadline(import('../../integrated/camera-picker.js'));
+    const [{bindCameraPicker},{bindAppearanceControls}]=await deadline(Promise.all([
+      import('../../integrated/camera-picker.js'),import('../../gis/appearance-controls.js'),
+    ]));
     if (failed || disposed) return;
+    // 공용 전환 UI는 예외를 호출자에게 돌려주므로 통합 화면의 기존 실패 경로로 연결한다.
+    const appearanceView={
+      setGisAppearance(next) { try { view.setGisAppearance(next); } catch (error) { fail(error); } },
+      getGisAppearance:()=>view.getGisAppearance(),
+    };
+    cleanups.push(bindAppearanceControls({button:$('appearance-toggle'),note:$('appearance-note'),
+      legend:$('data-color-legend'),getView:()=>appearanceView}));
     const picker=bindCameraPicker({root:$('camera-picker'),cameras,roadSites,onSelect:(selection,{focusSite})=>{
       selectCamera(selection.direction.id);
       if (focusSite && !failed && !disposed) view.focus(roadSites.get(selection.siteId).trial_position,45);
@@ -397,6 +456,7 @@ async function initialize() {
   listen($('cancel'),'click',()=>{cancel();say('조작을 취소했습니다.');});
   listen($('move'),'click',()=>{if(selectedId){cancel();setMode('move');say('차량을 옮길 지면을 클릭하세요.','trial');}});
   listen($('delete'),'click',deleteSelected);
+  if ($('undo')) listen($('undo'),'click',()=>{try { undoLastEdit(); } catch (error) { fail(error); }});
   listen($('focus'),'click',()=>{const r=state.get(selectedId);if(r)view.focus(r.center_m,22);});
   for (const button of document.querySelectorAll('[data-nudge]')) listen(button,'click',()=>{
     if(!selectedId)return; const r=state.get(selectedId),delta=button.dataset.nudge.split(',').map(Number);cancel();commitMove(r.id,r.center_m.map((n,i)=>n+delta[i]));

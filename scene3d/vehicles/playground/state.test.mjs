@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createTrialState } from "./state.js";
+import { EDIT_KIND, HISTORY_LIMIT, UNDO_ERROR } from "../../core/history.js";
 
 // 모든 위치·건물은 상태/기하 검사 전용 합성 자료다. 실제 GIS·현장 정확도 검사가 아니다.
 const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
@@ -196,4 +197,165 @@ test("화면 갱신 실패 시 상태·ID를 보존하며 정상 재시도에서
     assert.notEqual(state.get(first.id), null);
   }).ok, true);
   assert.equal(state.get(first.id), null);
+});
+
+test("기존 공용 이력으로 추가·이동·삭제를 역순으로 연속 되돌린다", () => {
+  const state = createTrialState(inputs());
+  const empty = state.snapshot();
+  const first = state.add([0, 0], 90).record;
+  const added = state.snapshot();
+  state.move(first.id, [5, 0]);
+  const moved = state.snapshot();
+  state.remove(first.id);
+  assert.deepEqual(state.undoInfo(), { count: 3, limit: HISTORY_LIMIT,
+    next: { kind: EDIT_KIND.DELETE, placementId: first.id } });
+  const restoredDelete = state.undo((request) => {
+    assert.equal(request.kind, EDIT_KIND.DELETE);
+    assert.equal(request.index, 0);
+    assert.deepEqual(request.record.center_m, [5, 0]);
+    assert.deepEqual(request.before, []);
+    assert.deepEqual(request.target, moved.placements);
+    assert.equal(state.get(first.id), null);
+  });
+  assert.deepEqual(restoredDelete, { ok: true, operation: EDIT_KIND.DELETE, record: moved.placements[0] });
+  assert.deepEqual(state.snapshot(), moved);
+  assert.equal(state.undo((request) => {
+    assert.equal(request.kind, EDIT_KIND.MOVE);
+    assert.deepEqual(request.record, first);
+    assert.deepEqual(request.before, moved.placements);
+    assert.deepEqual(request.target, added.placements);
+  }).operation, EDIT_KIND.MOVE);
+  assert.deepEqual(state.snapshot(), added);
+  assert.equal(state.undo((request) => {
+    assert.equal(request.kind, EDIT_KIND.ADD);
+    assert.deepEqual(request.record, first);
+    assert.deepEqual(request.before, added.placements);
+    assert.deepEqual(request.target, []);
+  }).operation, EDIT_KIND.ADD);
+  assert.deepEqual(state.snapshot(), empty);
+  assert.deepEqual(state.undoInfo(), { count: 0, limit: HISTORY_LIMIT, next: null });
+});
+
+test("거부·화면 실패·같은 좌표 이동은 되돌리기 이력에 추가하지 않는다", () => {
+  const state = createTrialState(inputs());
+  const failView = () => { throw new Error("synthetic view failure"); };
+  state.add([NaN, 0], 0);
+  state.add([0, 0], 0, failView);
+  assert.equal(state.undoInfo().count, 0);
+  const first = state.add([0, 0], 0).record;
+  const initial = state.undoInfo();
+  const before = state.snapshot();
+  assert.equal(state.add([0, 0], 0).ok, false);
+  assert.equal(state.move(first.id, [100, 0]).ok, false);
+  assert.equal(state.move(first.id, [5, 0], failView).ok, false);
+  assert.equal(state.remove(first.id, failView).ok, false);
+  assert.equal(state.remove("gis-original").ok, false);
+  assert.equal(state.move(first.id, [0, 0], () => assert.fail("같은 좌표는 화면을 다시 적용하지 않는다")).changed, false);
+  assert.deepEqual(state.undoInfo(), initial);
+  assert.deepEqual(state.snapshot(), before);
+  assert.equal(state.undo().operation, EDIT_KIND.ADD);
+});
+
+test("되돌리기 화면 실패는 모든 작업 종류에서 배치·순서·이력을 보존한다", () => {
+  const state = createTrialState(inputs());
+  const first = state.add([0, 0], 0).record;
+  state.move(first.id, [5, 0]);
+  state.remove(first.id);
+  for (const kind of [EDIT_KIND.DELETE, EDIT_KIND.MOVE, EDIT_KIND.ADD]) {
+    const before = state.snapshot();
+    const info = state.undoInfo();
+    const result = state.undo((request) => {
+      assert.equal(request.kind, kind);
+      request.record.center_m[0] = 123;
+      request.target.length = 0;
+      throw new Error("synthetic undo failure");
+    });
+    assert.equal(result.code, UNDO_ERROR.VIEW_UNDO_FAILED);
+    assert.deepEqual(state.snapshot(), before);
+    assert.deepEqual(state.undoInfo(), info);
+    assert.equal(state.undo().operation, kind);
+  }
+  assert.equal(state.add([0, 0], 0).record.id, "trial-vehicle-2");
+});
+
+test("삭제 되돌리기는 원래 ID·순서를 복원하고 발급한 ID를 되돌리지 않는다", () => {
+  const state = createTrialState(inputs());
+  const first = state.add([0, 0], 0).record;
+  const middle = state.add([10, 0], 0).record;
+  const last = state.add([20, 0], 0).record;
+  const before = state.snapshot();
+  state.remove(middle.id);
+  assert.deepEqual(state.snapshot().placements.map((p) => p.id), [first.id, last.id]);
+  state.undo((request) => assert.equal(request.index, 1));
+  assert.deepEqual(state.snapshot(), before);
+  assert.equal(state.undo().record.id, last.id);
+  const next = state.add([20, 0], 0).record;
+  assert.equal(next.id, "trial-vehicle-4");
+  assert.deepEqual(state.snapshot().placements.map((p) => p.id), [first.id, middle.id, next.id]);
+});
+
+test("기존 공용 이력의 최근 100건 제한을 지키며 오래된 변경은 유지한다", () => {
+  const state = createTrialState(inputs());
+  const first = state.add([0, 0], 0).record;
+  for (let i = 1; i <= 102; i++) assert.equal(state.move(first.id, [i / 10, 0]).ok, true);
+  assert.equal(state.undoInfo().count, 100);
+  assert.equal(state.undoInfo().limit, 100);
+  for (let i = 0; i < 100; i++) assert.equal(state.undo().operation, EDIT_KIND.MOVE);
+  assert.deepEqual(state.get(first.id).center_m, [0.2, 0]);
+  assert.equal(state.undo().code, UNDO_ERROR.EMPTY);
+});
+
+test("빈 이력은 화면 콜백을 부르지 않고 실패하며 새 시험에 이전 이력이 남지 않는다", () => {
+  const state = createTrialState(inputs());
+  const before = state.snapshot();
+  assert.equal(state.undo(() => assert.fail("빈 이력은 화면을 변경하지 않는다")).code, UNDO_ERROR.EMPTY);
+  assert.deepEqual(state.snapshot(), before);
+  state.add([0, 0], 0);
+  assert.equal(createTrialState(inputs()).undoInfo().count, 0);
+});
+
+test("공개 이력 요약·Undo payload·반환값 변경이 내부 레코드와 다음 Undo를 훼손하지 않는다", () => {
+  const data = deepFreeze(inputs());
+  const state = createTrialState(data);
+  const first = state.add([0, 0], 0).record;
+  const original = state.snapshot();
+  state.move(first.id, [5, 0]);
+  state.remove(first.id);
+  const info = state.undoInfo();
+  info.next.kind = "wrong";
+  info.next.placementId = "wrong";
+  const result = state.undo((request) => {
+    assert.equal(request.record.placement_id, undefined);
+    assert.equal(request.target[0].placement_id, undefined);
+    request.record.center_m[0] = 200;
+    request.target[0].center_m[0] = 100;
+    request.target[0].dimensions_m.width = 300;
+    request.target.push({ id: "external-injected" });
+    request.before.push({ id: "external-injected" });
+  });
+  result.record.center_m[0] = 77;
+  assert.deepEqual(state.get(first.id).center_m, [5, 0]);
+  assert.equal(state.get("external-injected"), null);
+  const movedSnapshot = state.snapshot();
+  movedSnapshot.placements[0].center_m[0] = 123;
+  assert.equal(state.undo().operation, EDIT_KIND.MOVE);
+  assert.deepEqual(state.snapshot(), original);
+  assert.equal(state.undo().operation, EDIT_KIND.ADD);
+  assert.equal(state.snapshot().placements.length, 0);
+});
+
+test("화면 콜백 안의 중첩 편집은 거부해 공용 이력의 identity와 ID 순서를 보호한다", () => {
+  const state = createTrialState(inputs());
+  const first = state.add([0, 0], 0, () => {
+    assert.equal(state.add([10, 0], 0).code, "VIEW_UPDATE_IN_PROGRESS");
+  }).record;
+  assert.equal(first.id, "trial-vehicle-1");
+  assert.equal(state.undo((request) => {
+    assert.equal(state.undo().code, "VIEW_UPDATE_IN_PROGRESS");
+    assert.equal(state.remove(first.id).code, "VIEW_UPDATE_IN_PROGRESS");
+    assert.equal(state.move(first.id, [5, 0]).code, "VIEW_UPDATE_IN_PROGRESS");
+    assert.equal(request.target.length, 0);
+  }).ok, true);
+  assert.equal(state.undoInfo().count, 0);
+  assert.equal(state.add([0, 0], 0).record.id, "trial-vehicle-2");
 });

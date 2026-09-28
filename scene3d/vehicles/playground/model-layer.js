@@ -56,7 +56,8 @@ export function validateVehicleTemplate(THREE, template, profile) {
 function pose(record) {
   if (!record || typeof record.id !== "string" || !record.id.trim()
       || !Array.isArray(record.center_m) || record.center_m.length !== 2
-      || !record.center_m.every(Number.isFinite) || !Number.isFinite(record.heading_deg)) {
+      || !Number.isFinite(record.center_m[0]) || !Number.isFinite(record.center_m[1])
+      || !Number.isFinite(record.heading_deg)) {
     throw new Error("차량 ID·위치·방향을 확인해 주세요.");
   }
   return { position: groundToWorldXYZ(record.center_m, 0), yaw: yawForHeading(record.heading_deg) };
@@ -154,21 +155,73 @@ export function createVehicleLayer({ THREE, scene, template, profile }) {
     selection.updateMatrixWorld(true);
   }
 
+  function insert(record, index) {
+    assertActive();
+    const transform = pose(record);
+    if (!Number.isInteger(index) || index < 0 || index > entries.size) {
+      throw new Error("차량을 복원할 순서가 올바르지 않습니다.");
+    }
+    if (entries.has(record.id)) throw new Error("같은 ID의 차량이 이미 있습니다.");
+    const ordered = [...entries];
+    const nextRoot = ordered[index]?.[1].root;
+    const childIndex = nextRoot ? group.children.indexOf(nextRoot) : group.children.length;
+    if (childIndex < 0 || (nextRoot && nextRoot.parent !== group)) {
+      throw new Error("차량의 실제 화면 순서가 기록과 다릅니다.");
+    }
+    const entry = instantiate(record);
+    try {
+      applyPose(entry.root, transform);
+      group.add(entry.root);
+      if (entry.root.parent !== group || group.children.filter((node) => node === entry.root).length !== 1) {
+        throw new Error("복원한 차량을 화면에 붙이지 못했습니다.");
+      }
+      // Three.js의 parent/added 이벤트는 add가 처리하고, 자체 자식 목록의 순서만 복원한다.
+      group.children.splice(group.children.indexOf(entry.root), 1);
+      group.children.splice(childIndex, 0, entry.root);
+      ordered.splice(index, 0, [record.id, entry]);
+      entries.clear();
+      ordered.forEach(([id, value]) => entries.set(id, value));
+    } catch (error) {
+      release(entry);
+      throw error;
+    }
+    return entry.root;
+  }
+
+  function sameVector(value, x, y, z) {
+    return value?.x === x && value?.y === y && value?.z === z;
+  }
+
   return {
     add(record) {
-      assertActive();
-      const transform = pose(record);
-      if (entries.has(record.id)) throw new Error("같은 ID의 차량이 이미 있습니다.");
-      const entry = instantiate(record);
+      return insert(record, entries.size);
+    },
+    restore(record, index) {
+      return insert(record, index);
+    },
+    matches(records) {
+      // 내부 Map만 맞아도 실제 장면에서 빠지거나 위치·크기가 바뀌었으면 되돌리기를 막는다.
       try {
-        applyPose(entry.root, transform);
-        group.add(entry.root);
-        entries.set(record.id, entry);
-      } catch (error) {
-        release(entry);
-        throw error;
+        if (disposed || !Array.isArray(records) || records.length !== entries.size
+            || group.parent !== scene || scene.children.filter((node) => node === group).length !== 1
+            || !group.visible || !sameVector(group.position, 0, 0, 0)
+            || !sameVector(group.rotation, 0, 0, 0) || !sameVector(group.scale, 1, 1, 1)) return false;
+        const actual = group.children.filter((node) => node !== selection && node !== candidate?.root);
+        const ordered = [...entries];
+        if (actual.length !== records.length) return false;
+        for (let index = 0; index < records.length; index++) {
+          const record = records[index], transform = pose(record);
+          const [id, entry] = ordered[index];
+          const node = entry.root;
+          if (id !== record.id || actual[index] !== node || node.parent !== group || !node.visible
+              || node.userData?.id !== id || node.userData?.vehicle_id !== id || node.userData?.role !== "vehicle"
+              || !sameVector(node.position, ...transform.position)
+              || !sameVector(node.rotation, 0, transform.yaw, 0) || !sameVector(node.scale, 1, 1, 1)) return false;
+        }
+        return true;
+      } catch {
+        return false;
       }
-      return entry.root;
     },
     move(record) {
       assertActive();

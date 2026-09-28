@@ -19,9 +19,22 @@ test('통합 HTML은 공유 차량 컨트롤러의 기존 DOM 접점을 빠짐�
   for (const id of ['camera-picker','camera-search','camera-clear','camera-result-count','camera-results',
     'camera-no-results','camera-pagination','camera-previous','camera-next','camera-page',
     'camera-selected','camera-outside-results','camera-directions']) assert.ok(actual.includes(id),`검색 접점 누락: ${id}`);
-  for (const id of ['summary-roads','summary-buildings','summary-cameras','summary-vehicles','camera-focus','show-frustum']) {
+  for (const id of ['summary-roads','summary-buildings','summary-cameras','summary-vehicles','camera-focus','show-frustum',
+    'appearance-toggle','appearance-note','data-color-legend']) {
     assert.ok(actual.includes(id),`통합 접점 누락: ${id}`);
   }
+});
+
+test('통합 화면만 채팅1 표현을 켜고 공용 전환 컨트롤을 재사용한다',()=>{
+  const source=readFileSync(new URL(moduleSources(html)[0],entry),'utf8');
+  assert.match(source,/createTrialView\(\{[^\n]*gisAppearance:integrated/);
+  assert.match(source,/import\('\.\.\/\.\.\/gis\/appearance-controls\.js'\)/);
+  assert.match(source,/cleanups\.push\(bindAppearanceControls\(/);
+  assert.match(html,/id="appearance-toggle"[^>]*disabled/);
+  assert.match(html,/id="data-color-legend" hidden/);
+  assert.match(html,/노란 중앙선\(폭 18cm\).*표시용 예시/);
+  assert.match(html,/그림자는 표시하지 않습니다/);
+  assert.doesNotMatch(legacy,/id="appearance-toggle"/);
 });
 
 test('두 화면은 같은 진입 모듈·Three.js를 한 번만 읽고 통합 모드만 명시적으로 켠다',()=>{

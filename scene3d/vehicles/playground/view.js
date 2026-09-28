@@ -1,5 +1,7 @@
 /* 차량 조작 시험의 관찰 화면. GIS 원자료와 기존 편집기의 허용 구역을 변경하지 않는다. */
 import { createGisObjects } from "../../gis/objects.js";
+import { createGisAppearance } from "../../gis/appearance.js";
+import { configureGisDaylight } from "../../gis/daylight.js";
 import { groundToWorldXYZ } from "../../view/ground-frame.js";
 
 function disposeTree(root) {
@@ -8,12 +10,15 @@ function disposeTree(root) {
     if (object.geometry) resources.add(object.geometry);
     if (object.material) [].concat(object.material).forEach((material) => resources.add(material));
   });
-  resources.forEach((resource) => resource.dispose());
-  root.removeFromParent();
-  root.clear();
+  const errors = [];
+  const attempt = (action) => { try { action(); } catch (error) { errors.push(error); } };
+  resources.forEach((resource) => attempt(() => resource.dispose()));
+  attempt(() => root.removeFromParent());
+  attempt(() => root.clear());
+  if (errors.length) throw new AggregateError(errors, "시험 화면 도형 정리에 실패했습니다.");
 }
 
-export function createTrialView({ THREE, OrbitControls, container, site, onRender, onFailure }) {
+export function createTrialView({ THREE, OrbitControls, container, site, onRender, onFailure, gisAppearance = false }) {
   const gis = createGisObjects(THREE, site);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xecf1f2);
@@ -43,11 +48,12 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   scene.add(gis.group, floor, sky, sun, sun.target);
 
   let renderer, controls, observer;
+  let appearance = null, clearDaylight = null, appearanceMode = "data";
   let afterRender = typeof onRender === "function" ? onRender : null;
   let disposed = false, rendering = false, lost = false, mode = "perspective";
   let width = 1, height = 1;
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const oblique = new THREE.Vector3(0.85, 1.15, 1.25).normalize();
+  const oblique = new THREE.Vector3(...(gisAppearance ? [0.35, 1, 0.65] : [0.85, 1.15, 1.25])).normalize();
 
   function reportFailure(error) {
     try { onFailure?.(error); } catch { /* 오류 표시 실패가 자원 정리를 막지 않는다. */ }
@@ -57,6 +63,15 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     if (disposed || lost || rendering || !renderer) return;
     rendering = true;
     try {
+      if (gisAppearance && controls) {
+        // 전체뷰는 GIS 화면과 같은 깊이 정밀도를 쓰되, 차량 근접 확대는 잘리지 않게 한다.
+        // GCTV 광학 카메라에는 적용하지 않는 관찰 카메라 전용 near이다.
+        const near = Math.max(0.1, Math.min(sceneSpan / 100, camera.position.distanceTo(controls.target) / 100));
+        if (camera.near !== near) {
+          camera.near = near;
+          camera.updateProjectionMatrix();
+        }
+      }
       scene.updateMatrixWorld(true);
       camera.updateMatrixWorld(true);
       renderer.render(scene, camera);
@@ -65,6 +80,38 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
       if (onFailure) reportFailure(error);
       else throw error;
     } finally { rendering = false; }
+  }
+
+  /** 통합 화면에서만 사용하는 표시 전환. GIS 형상과 차량·GCTV 설정은 바꾸지 않는다. */
+  function setGisAppearance(next) {
+    if (disposed || !appearance) throw new Error("GIS 화면 준비 후 표시 방식을 바꿀 수 있습니다.");
+    if (!["realistic", "data"].includes(next)) throw new Error("지원하지 않는 표시 방식입니다.");
+    if (next === appearanceMode) return;
+    if (next === "realistic") {
+      const cleanup = configureGisDaylight(THREE, { renderer, scene, sun, bounds: gis.bounds, maxHeight: gis.maxHeight });
+      try {
+        appearance.setMode(next);
+      } catch (error) {
+        const errors = [error];
+        try { appearance.setMode("data"); } catch (rollbackError) { errors.push(rollbackError); }
+        try { cleanup(); } catch (cleanupError) { errors.push(cleanupError); }
+        if (errors.length > 1) throw new AggregateError(errors, "GIS 표시 전환과 복구에 실패했습니다.");
+        throw error;
+      }
+      clearDaylight = cleanup;
+      floor.visible = false; // daylight가 소유한 표시용 바닥과 겹치지 않는다.
+    } else {
+      const cleanup = clearDaylight;
+      clearDaylight = null;
+      const errors = [];
+      try { cleanup?.(); } catch (error) { errors.push(error); }
+      try { appearance.setMode(next); } catch (error) { errors.push(error); }
+      floor.visible = true;
+      appearanceMode = next;
+      if (errors.length) throw new AggregateError(errors, "GIS 자료 색상 복구에 실패했습니다.");
+    }
+    appearanceMode = next;
+    render();
   }
 
   function orient(distance) {
@@ -163,18 +210,29 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     if (disposed) return;
     disposed = true;
     afterRender = null;
-    observer?.disconnect();
-    controls?.removeEventListener("change", render);
-    controls?.dispose();
-    renderer?.domElement.removeEventListener("webglcontextlost", contextLost);
+    const errors = [];
+    const attempt = (action) => { try { action(); } catch (error) { errors.push(error); } };
+    attempt(() => observer?.disconnect());
+    attempt(() => controls?.removeEventListener("change", render));
+    attempt(() => controls?.dispose());
+    attempt(() => renderer?.domElement.removeEventListener("webglcontextlost", contextLost));
+    // 먼저 원래 조명·재질·UV를 복구한다. 공유 외형 자원은 해당 소유자가 한 번만 정리한다.
+    attempt(() => clearDaylight?.());
+    clearDaylight = null;
+    attempt(() => appearance?.dispose());
+    appearance = null;
     // 호출자는 자기 차량/CCTV 계층을 먼저 정리한다. 다른 scene 자원은 순회하지 않는다.
-    disposeTree(gis.group);
-    disposeTree(floor);
-    for (const light of [sky, sun]) { light.dispose?.(); light.removeFromParent(); }
-    sun.target.removeFromParent();
-    renderer?.dispose();
-    renderer?.forceContextLoss();
-    renderer?.domElement.remove();
+    attempt(() => disposeTree(gis.group));
+    attempt(() => disposeTree(floor));
+    for (const light of [sky, sun]) {
+      attempt(() => light.dispose?.());
+      attempt(() => light.removeFromParent());
+    }
+    attempt(() => sun.target.removeFromParent());
+    attempt(() => renderer?.dispose());
+    attempt(() => renderer?.forceContextLoss());
+    attempt(() => renderer?.domElement.remove());
+    if (errors.length) throw new AggregateError(errors, "시험 화면 자원 정리에 실패했습니다.");
   }
 
   try {
@@ -198,17 +256,24 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     camera.far = Math.max(5000, controls.maxDistance * 3);
     camera.updateProjectionMatrix();
     controls.addEventListener("change", render);
+    if (gisAppearance) {
+      appearance = createGisAppearance(THREE, gis.group);
+      setGisAppearance("realistic");
+    }
     observer = new ResizeObserver(resize);
     observer.observe(container);
     resize();
     fitAll();
   } catch (error) {
-    dispose();
+    try { dispose(); } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], "시험 화면 생성과 정리에 실패했습니다.");
+    }
     throw error;
   }
 
   return {
     scene, camera, renderer, controls, render, setMode, focus, fitAll, project, groundPick, rayAt,
+    setGisAppearance, getGisAppearance: () => appearanceMode,
     domElement: renderer.domElement,
     setAfterRender(callback) { afterRender = typeof callback === "function" ? callback : null; },
     dispose,

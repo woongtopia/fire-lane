@@ -18,7 +18,7 @@
     <aside class="sidebar">
       <p class="eyebrow">FIRELANE / INTEGRATED SCENE</p>
       <h1>한 장면에서<br>함께 확인하세요</h1>
-      <p class="intro">도로·건물, GCTV와 시험 차량을 연결했습니다.<br>차량을 옮기면 가상 카메라 화면도 함께 바뀝니다.</p>
+      <p class="intro">도로·건물 화면을 기준으로 GCTV와 시험 차량을 연결했습니다.<br>차량을 옮기면 가상 카메라 화면도 함께 바뀝니다.</p>
       <dl class="scene-summary" aria-label="불러온 장면 구성">
         <div><dt>도로</dt><dd id="summary-roads">준비 중</dd></div>
         <div><dt>건물</dt><dd id="summary-buildings">준비 중</dd></div>
@@ -51,6 +51,8 @@
       <section class="fleet"><div class="section-title"><h2>내 테스트 차량</h2><span id="count">0대</span></div><p id="empty">차량이 없습니다. 추가 버튼으로 시험 차량을 배치하세요.</p><ul id="vehicles" aria-label="테스트 차량 목록"></ul></section>
       <section id="selection" class="selection" hidden>
         <div class="section-title"><h2 id="selection-name">선택한 차량</h2><button id="focus" type="button">가까이 보기</button></div><p id="position"></p>
+        <div class="actions history-actions"><button id="rotate" type="button" disabled aria-describedby="rotate-note">회전</button><button id="undo" type="button" disabled aria-describedby="undo-note">되돌리기</button></div>
+        <p class="action-note"><span id="rotate-note">회전은 준비 중입니다.</span><br><span id="undo-note">되돌릴 작업이 없습니다.</span></p>
         <div class="actions"><button id="move" type="button">이동</button><button id="delete" class="danger" type="button">삭제</button></div>
         <div class="nudge" aria-label="선택 차량 1m 이동"><button data-nudge="0,1" aria-label="북쪽으로 1m 이동" type="button">↑ 북</button><button data-nudge="-1,0" aria-label="서쪽으로 1m 이동" type="button">← 서</button><button data-nudge="0,-1" aria-label="남쪽으로 1m 이동" type="button">↓ 남</button><button data-nudge="1,0" aria-label="동쪽으로 1m 이동" type="button">동 →</button></div>
         <small>방향키: 1m 이동 · Delete: 삭제 · Esc: 취소</small>
@@ -58,14 +60,19 @@
       <details class="basis"><summary>자료 기준과 현재 한계</summary>
         <p>도로·건물·GCTV는 고정되고 시험 차량만 편집합니다. 기존 차량 배치 테스트를 재사용하며 공식 편집기·공통 계약을 대체하지 않습니다.</p>
         <p>도로 띠는 GIS 최소폭 모형으로 실제 연석 경계가 아닙니다. 건물에는 층수 기반 추정 높이가 포함됩니다. 평지 모형이며 실제 통행 가능 판정은 하지 않습니다.</p>
+        <p>도로·건물 재질과 노란 중앙선(폭 18cm)은 표시용 예시이며 현장 외관·실제 차선 정보를 뜻하지 않습니다. 그림자는 표시하지 않습니다. 자료 색상 보기로 원래 높이 구분과 GIS 선을 확인할 수 있습니다.</p>
         <p>GCTV 원본 위치의 검증 상태를 유지합니다. 도로 위 가상 위치와 촬영 높이·각도·화각에는 시험값이 포함되므로 실제 설치·시야 범위로 사용할 수 없습니다.</p>
         <p>차량의 미러 포함 임시 폭 2.100m로 차량·건물 외곽 겹침을 막습니다. 자료의 사각 범위 안에서만 배치하며 도로면 이탈은 검사하지 않습니다. 크기 변경·파일 저장은 지원하지 않습니다.</p>
       </details>
     </aside>
     <section class="scene" aria-label="도로 건물 GCTV 차량 통합 3D 장면">
-      <div class="toolbar"><div class="view-buttons"><button id="perspective" type="button" aria-pressed="true" disabled>입체</button><button id="top" type="button" aria-pressed="false" disabled>위에서</button><button id="all" type="button" disabled>전체 구간</button></div><select id="road-focus" aria-label="확대할 도로 구간" disabled><option value="">도로 구간 확대</option></select></div>
+      <div class="toolbar">
+        <div class="view-buttons"><button id="perspective" type="button" aria-pressed="true" disabled>입체</button><button id="top" type="button" aria-pressed="false" disabled>위에서</button><button id="all" type="button" disabled>전체 구간</button></div>
+        <select id="road-focus" aria-label="확대할 도로 구간" disabled><option value="">도로 구간 확대</option></select>
+        <div class="appearance-controls"><button id="appearance-toggle" type="button" aria-pressed="true" aria-describedby="appearance-note" disabled>자료 색상 보기</button><span id="appearance-note" role="status">예시 재질 · 외관은 현장 미확인</span></div>
+        <div class="legend" aria-label="장면 색상 안내"><span><i class="camera-key"></i>GCTV</span><span><i class="vehicle-key"></i>시험 차량</span><span id="data-color-legend" hidden>건물 높이 · 청록: 대장 / 베이지: 추정</span></div>
+      </div>
       <div id="viewport" tabindex="0" aria-label="차량을 선택해 움직일 수 있는 통합 3D 장면"><div id="labels" aria-label="장면 위치 표식"></div></div>
-      <div class="legend" aria-label="장면 색상 안내"><span><i class="road-key"></i>도로</span><span><i class="building-key"></i>건물</span><span><i class="camera-key"></i>GCTV</span><span><i class="vehicle-key"></i>시험 차량</span></div>
       <div id="loading" class="loading"><span class="spinner"></span><p>도로·건물·GCTV·차량을 같은 장면에 연결하고 있습니다.</p></div>
       <div id="preview-card" class="preview-card" hidden><header><strong id="preview-title">GCTV 가상 시점</strong><button id="close-preview" type="button" aria-label="GCTV 미리보기 닫기">×</button></header><div id="preview-screen" aria-label="같은 장면을 보여주는 GCTV 가상 화면"></div><p>동일한 도로·건물·차량 · 촬영 설정에 시험값 포함</p></div>
       <div id="status" class="status" role="status" aria-live="polite" data-state="loading">자료를 확인하고 있습니다.</div>
