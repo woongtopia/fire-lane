@@ -34,29 +34,19 @@ function setLayersVisible(ids, on){
 /* 반경·오차 원은 하위 토글이 켜져 있어도 부모 마커가 꺼져 있으면 보이면 안 된다. */
 function setCoverVisible(spec, requestedOn){
   const parentOn = !S.markerOff.has(spec.id);
-  setLayersVisible([spec.id + "-cov-f", spec.id + "-cov-l"], requestedOn && parentOn);
+  setLayersVisible([spec.id + "-cov-f", spec.id + "-cov-l"], requestedOn && parentOn && spec.cover?.display !== false);
 }
 
-/* ── CCTV 표지판은 평시에 끈다 ────────────────────────────────
-   기여: @marscoolcat · 2026-09-01
-
-   ★ 왜 끄나. CCTV 지점이 104곳이라 표지판이 상시로 켜져 있으면 노랑 아이콘
-     104개가 판정 4색 위를 덮는다. 평시 화면의 주인공은 구간 판정이다.
-     반면 출동 모드에서는 CCTV 가 "이 구간 판정을 무엇으로 했는가"의 근거라
-     그때는 보이는 편이 낫다.
-   ★ 3D 지주는 그대로 둔다. 끄는 것은 꼭대기 표지판뿐이다. 시설이 거기
-     있다는 사실 자체는 평시에도 알아야 한다.
-   ★ 마커 토글과 출동 모드가 둘 다 이 레이어를 건드리므로 한 함수로 모은다.
-     양쪽에서 setLayoutProperty 를 따로 부르면 "출동 모드인데 표지판이 없는"
-     상태가 생긴다 — 실제로 그렇게 짰다가 되돌렸다.
-   ★ 다른 마커의 표지판(소화전·119)은 평시에도 켜 둔다. 개수가 적고
-     인터뷰에서 직접 요청받은 시설이다.
-   ──────────────────────────────────────────────────────────── */
-export function syncCctvSign(){
-  const l = "m-cctv-sign";
-  if (!S.map || !S.map.getLayer(l)) return;
-  const on = S.dispatchMode && !S.markerOff.has("m-cctv");
-  S.map.setLayoutProperty(l, "visibility", on ? "visible" : "none");
+/* 일반 모드는 CCTV, 출동 모드는 소화전 표지판을 보여 준다.
+   기존 표지판 토글 기여: @marscoolcat · 2026-09-01.
+   시설 좌표·3D 지주·119 표지판은 유지하고 개별 마커의 숨김도 존중한다.
+   초기 로드·마커 토글·출동 전환이 같은 표시 규칙을 사용한다. */
+export function syncFacilitySigns(){
+  if(!S.map) return;
+  for(const [id,modeOn] of [["m-cctv",!S.dispatchMode],["m-hyd",S.dispatchMode]]){
+    const on = modeOn && !S.markerOff.has(id) && !S.orthoValidation;
+    setLayersVisible([id+"-sign"],on);
+  }
 }
 
 export function buildToggleRows(){
@@ -70,7 +60,7 @@ export function buildToggleRows(){
     /* cover 선언이 있으면 반경 원 하위 토글을 같이 만든다.
        ★ 원의 뜻이 마커마다 달라서(CCTV "이 범위를 본다" / 가로등 "이 안에 있다")
          마커와 따로 켜고 끌 수 있어야 한다. */
-    if (m.cover){
+    if (m.cover && m.cover.display !== false){
       const c = document.createElement("div");
       c.className = "row sub"; c.dataset.t = m.id + "-cov";
       const what = m.cover.radius ? `유효범위 ${m.cover.radius}m` : "위치 오차";
@@ -90,11 +80,11 @@ export function bindToggles(){
        되면 옮길 것. */
   initVehicleSelect();
 
-  /* CCTV 표지판 초기 상태(평시 = 꺼짐).
+  /* 표지판 초기 상태(일반 = CCTV, 출동 = 소화전).
      ★ main.js 의 map.on("load") 가 먼저 등록돼 있으므로 addSigns() 다음에
        실행된다. 등록 순서가 곧 실행 순서다. 이 줄을 위로 옮기면 아직 없는
        레이어를 건드려 아무 일도 안 일어난다. */
-  map.on("load", syncCctvSign);
+  map.on("load", syncFacilitySigns);
 /* 토글 */
 document.querySelectorAll(".row").forEach(r => r.onclick = () => {
   const t = r.dataset.t, tg = r.querySelector(".tg");
@@ -124,9 +114,8 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
       /* 부모를 다시 켜도 하위 토글이 꺼져 있으면 원은 되살리지 않는다. */
       setCoverVisible(spec, Boolean(on && coverToggle?.classList.contains("on")));
     }
-    /* ★ 위 forEach 가 표지판을 마커와 같이 켜 버린다. CCTV 만 평시 규칙으로
-       다시 덮는다. 순서가 중요하다 — 앞에 두면 forEach 가 도로 켠다. */
-    syncCctvSign();
+    /* 위에서 켠 표지판에 현재 모드의 표시 조건을 마지막으로 적용한다. */
+    syncFacilitySigns();
   }
   /* 반경 원 하위 토글. m-cctv-cov / m-light-cov 처럼 마커 id + "-cov" 다. */
   if(t.endsWith("-cov")){
@@ -154,6 +143,7 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
       /* 검증 모드가 저장한 레이어를 먼저 복원한 뒤, 자동으로 내린 마스크를
          마지막에 올린다. 순서를 바꾸면 저장된 "숨김"이 마스크를 다시 끈다. */
       setOrthoValidation(false);
+      syncFacilitySigns();
       if(orthoMaskAutoHidden){
         setMaskVisible(true);
         orthoMaskAutoHidden = false;
@@ -180,15 +170,15 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
     S.dispatchMode = on;
     document.getElementById("dispatch-fab")?.classList.toggle("on", on);
     CONFIG.markers.filter(m=>m.cover).forEach(m=>{
-      const coverOn = on && !S.markerOff.has(m.id);
+      const coverOn = on && !S.markerOff.has(m.id) && m.cover.display !== false;
       setCoverVisible(m, coverOn);
       /* 패널의 하위 토글 표시도 같이 맞춘다. 화면과 스위치가 어긋나면 안 된다. */
       document.querySelector(`.row[data-t="${m.id}-cov"] .tg`)?.classList.toggle("on", coverOn);
     });
-    /* CCTV 표지판을 함께 켠다. 출동 모드에서는 판정 근거가 보여야 한다. */
-    syncCctvSign();
+    syncFacilitySigns();
     restyleSegments();
     styleMiniRoute();
+    S.map.fire?.("firelane:dispatch",{on});
   }
 });
 }

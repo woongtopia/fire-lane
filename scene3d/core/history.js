@@ -1,6 +1,6 @@
 /* 확정 편집의 되돌리기 이력. 화면·DOM·로그·배치 판정은 맡지 않는다.
    레코드는 editor가 만든 깊이 동결된 확정값이다. 외부 스냅샷은 이력으로 받지 않는다.
-   최근 100건만 보관하는 개발 앱의 메모리 제한이며 배치 판정 수치가 아니다(DECISIONS §158). */
+   최근 100건만 보관하는 개발 앱의 메모리 제한이며 배치 판정 수치가 아니다(DECISIONS §184). */
 export const HISTORY_LIMIT = 100;
 export const EDIT_KIND = Object.freeze({ ADD: "ADD", MOVE: "MOVE", DELETE: "DELETE" });
 export const UNDO_ERROR = Object.freeze({

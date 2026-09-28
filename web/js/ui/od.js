@@ -32,7 +32,7 @@
 import { S } from "../state.js";
 import { $ } from "../dom.js";
 import { searchPlaces } from "./places.js";
-import { computeRoute, clearRoute } from "./route.js";
+import { computeRoute, clearRoute, projectRoadPoint } from "./route.js";
 import { makeOdPinImage, OD_PIN_W, OD_PIN_H } from "../icons/odpin.js";
 
 /* 색. 출발은 **흰 면에 파란 글자**, 도착은 **파란 면에 흰 글자**다.
@@ -55,8 +55,9 @@ const ROLE = {
 };
 const EMPTY = { type:"FeatureCollection", features:[] };
 
-/* 지정 상태의 정본. picking 은 '지도 클릭을 기다리는 역할' 이다. */
-const OD = { from:null, to:null, picking:null };
+/* c는 원래 장소, roadC는 사용자가 별도로 지정한 도로 지점이다.
+   picking의 역할은 기존 지도 이벤트에서도 읽으므로 문자열로 유지한다. */
+const OD = { from:null, to:null, picking:null, pickMode:null };
 S.od = OD;
 
 let HOST = null;        // #od. 안쪽 요소는 전부 여기서 찾는다
@@ -66,6 +67,8 @@ let MODE = null;        // "search" | "sta"
 let SEL = -1;           // 목록에서 키보드로 고른 줄
 let OPEN = null;        // 목록을 펼친 칸
 let ROUTE = null;       // ui/route.js 가 낸 마지막 요약
+let ROUTE_VIEW = null;  // 별도 페이지에서 선택적으로 주입하는 경로 표시 확장
+let PICK_ERROR = "";    // 도로 지정 중 자료가 없으면 이전 지점을 보존한다
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g,
   c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;" }[c]));
@@ -158,7 +161,10 @@ const MAP_SVG = `
    ★ 119 버튼은 소방서 표시색(#e2221c · 「시설」 범례와 같은 값)을 글자에만
      쓴다. 출동 모드는 면을 붉게 채운 넓은 행이라 형태가 달라 안 겹친다. */
 function fieldHTML(key){
-  const r = ROLE[key], p = OD[key], picking = OD.picking === key;
+  const r = ROLE[key], p = OD[key];
+  const picking = OD.picking === key && OD.pickMode === "place";
+  const roadPicking = OD.picking === key && OD.pickMode === "road";
+  const access = ROUTE?.access?.find(a => a.role === key);
   const staOn = OPEN === key && MODE === "sta";
   return `
     <div class="od-field ${key}${picking ? " picking" : ""}" data-role="${key}">
@@ -177,6 +183,16 @@ function fieldHTML(key){
       </div>
       <div class="od-drop" data-role="${key}"></div>
       ${p ? `<div class="od-sub">${esc(p.sub)}</div>` : ""}
+      ${p ? `<div class="od-road-choice${roadPicking ? " picking" : ""}">
+        <div class="od-road-actions">
+          <button type="button" data-act="pick-road" data-role="${key}"
+                  aria-pressed="${roadPicking}">${roadPicking ? "도로 지정 취소" : r.tag + " 도로 수정"}</button>
+          ${p.roadC ? `<button type="button" data-act="reset-road" data-role="${key}">자동 후보로</button>` : ""}
+        </div>
+        <div class="od-road-note">${roadPicking
+          ? esc(PICK_ERROR || "차량 출입구와 연결되는 도로를 지도에서 클릭하세요. Esc로 취소합니다.")
+          : `${p.roadC ? "직접 지정한 도로" : access?.selection === "entrance" ? "연결된 골목 입구 · 자동" : "도로 연결 후보 · 자동"}${access?.roadName ? " · " + esc(access.roadName) : ""}`}</div>
+      </div>` : ""}
     </div>`;
 }
 
@@ -184,24 +200,47 @@ function fieldHTML(key){
    ★ 무엇을 기준으로 낸 값인지 같이 적는다. 기준을 안 밝힌 수치는 뜻을
      잃는다(설계 원칙 5). 특히 이 경로는 **중형펌프차 고정**이고 패널의
      기준 차량 선택과 무관하다 — 그 사실을 화면이 말해야 한다. */
+function accessHTML(){
+  const access = ROUTE?.access || [];
+  const unverified = access.filter(a => a.unverified);
+  if(!unverified.length) return "";
+  const entrances = unverified.filter(a => a.selection === "entrance");
+  const gaps = unverified.filter(a => a.selection !== "entrance");
+  return `<div class="od-access-warning" role="status">
+      <b>시설 접근 미확인</b>
+      ${gaps.length ? `<span>${gaps.map(a => `${ROLE[a.role].tag} ${metersText(a.distance)}`).join(" · ")} — 장소와 도로 지점 사이</span>` : ""}
+      ${entrances.map(a => `<div class="od-access-entry">
+        <span><strong>${ROLE[a.role].tag} ${esc(a.blockedRoadName)} 진입 제한</strong><br>
+          ${a.role === "from" ? "연결된 골목 입구에서 차량 경로가 시작합니다." : "연결된 골목 입구까지만 차량 경로입니다."}</span>
+        <span>입구부터 대상 도로 지점까지 ${metersText(a.remainingRoadMeters)}는 차량 경로·시간에서 제외합니다.</span>
+        <span>도로와 시설 위치 차이 ${metersText(a.gapDistance)}는 접근 미확인입니다.</span>
+      </div>`).join("")}
+      <span>${entrances.length
+        ? "주황 점선은 차량 경로에서 제외한 구간이며, 통행 가능한 접근로로 확인한 것은 아닙니다."
+        : "주황 점선은 두 점의 위치 차이이며 주행 경로가 아닙니다. 접근 구간은 거리·시간에서 제외합니다."}</span>
+    </div>`;
+}
+
 function routeHTML(){
+  const summary = ROUTE_VIEW?.summaryHTML();
+  if(summary) return summary;
   if(!(OD.from && OD.to)) return "";
   if(!ROUTE) return "";
   if(!ROUTE.ok)
     return `<div class="od-route bad">
-        <b>${ROUTE.code === "access_unverified" ? "도달 미확인" : "경로 없음"}</b><span>${esc(ROUTE.reason)}</span></div>`;
+        <b>도로상 경로 없음</b><span>${esc(ROUTE.reason)}</span></div>${accessHTML()}`;
 
   const v = ROUTE.verdicts;
+  const entrances = ROUTE.access?.filter(a => a.selection === "entrance") || [];
+  const title = entrances.some(a => a.role === "to") ? "골목 입구까지 경로"
+    : entrances.length ? "골목 입구부터 경로" : "도로상 경로";
   const chip = (cls, label, n) => n
     ? `<em class="${cls}">${label} ${n}</em>` : "";
-  const snap = ROUTE.snap
-    ? `도로 접합 — 출발 ${Math.round(ROUTE.snap[0])} m · 도착 ${Math.round(ROUTE.snap[1])} m`
-    : "";
   return `
     <div class="od-route">
-      <div class="od-rt-top"><b>경로 ${metersText(ROUTE.meters)}</b>
-        <span>${ROUTE.segCount}구간 · 직선 ${metersText(straightMeters())}</span></div>
-      <div class="od-rt-eta">${minutesText(ROUTE.meters)}</div>
+      <div class="od-rt-top"><b>${title} ${metersText(ROUTE.meters)}</b>
+        <span>${ROUTE.segCount}구간</span></div>
+      <div class="od-rt-eta">도로 구간 ${minutesText(ROUTE.meters)}</div>
       <div class="od-rt-vd">
         ${chip("v-clear","통행 가능",v.clear)}
         ${chip("v-needs","판정 보류",v.needs_cv)}
@@ -211,9 +250,8 @@ function routeHTML(){
           ? "중형펌프차(통과선 3.0 m) 비용 기준 · 통행 불가 제외"
           : "차량 비용 미적용 — 거리 기준 · 통행 불가 제외"}<br>
         일방통행 · 회전제한 · 실시간 통제는 반영되지 않습니다(PLAN #1 · #2).<br>
-        시간은 <b>가정 평균 ${ASSUMED_KMH} km/h</b> 환산값입니다 — 실측 대조 전.<br>
-        ${snap}</div>
-    </div>`;
+        시간은 <b>가정 평균 ${ASSUMED_KMH} km/h</b> 환산값입니다 — 실측 대조 전.</div>
+    </div>${accessHTML()}`;
 }
 
 function render(){
@@ -221,6 +259,7 @@ function render(){
   const any = Boolean(OD.from || OD.to);
   const openKey = OPEN, openMode = MODE;
   HOST.innerHTML = `
+    ${ROUTE_VIEW?.controlsHTML() || ""}
     ${fieldHTML("from")}
     <div class="od-mid">
       <button type="button" class="od-swap" data-act="swap"
@@ -229,6 +268,7 @@ function render(){
     </div>
     ${fieldHTML("to")}
     ${routeHTML()}
+    ${ROUTE_VIEW?.viewHTML() || ""}
     <div class="od-foot">
       <span class="od-dist" title="두 지점 사이의 직선거리입니다. 도로를 따라간 거리가 아닙니다">직선 <b>${metersText(straightMeters())}</b></span>
       <button type="button" data-act="reset"${any ? "" : " disabled"}>비우기</button>
@@ -299,8 +339,8 @@ function toggleStations(key){
    갱신하는 경로를 여러 개 두면 한쪽만 갱신된 상태가 생긴다. */
 function setPoint(key, pt){
   OD[key] = pt;
-  /* 검색·119 선택도 이 칸의 지정 완료다. 이후 지도 클릭이 덮지 않는다. */
-  if(OD.picking === key) endPick();
+  /* 선택이 바뀌면 어느 칸이든 대기를 끝내 이전 모드의 클릭을 남기지 않는다. */
+  if(OD.picking) endPick();
   closeDrop();
   redraw();
   recompute();
@@ -310,23 +350,34 @@ function setPoint(key, pt){
 /* 두 지점이 다 있으면 경로를 다시 찾는다. 하나라도 없으면 선을 지운다 —
    옛 경로가 남으면 "지금 이 두 점의 경로" 로 읽힌다. */
 function recompute(){
+  const custom = ROUTE_VIEW?.compute(OD);
+  if(custom){ ROUTE = custom; return; }
   if(OD.from && OD.to){ ROUTE = computeRoute(OD.from, OD.to); return; }
   ROUTE = null; clearRoute();
 }
 
 function endPick(){
   OD.picking = null;
+  OD.pickMode = null;
+  PICK_ERROR = "";
   document.body.classList.remove("od-picking");
 }
 
-function togglePick(key){
-  if(OD.picking === key){ endPick(); render(); return; }
+function togglePick(key, mode = "place"){
+  if(mode === "road" && !OD[key]) return;
+  if(OD.picking === key && OD.pickMode === mode){ endPick(); render(); return; }
   OD.picking = key;
+  OD.pickMode = mode;
+  PICK_ERROR = "";
   closeDrop();
   /* 커서는 CSS 가 준다. 마커 레이어의 mouseenter 가 캔버스 커서를
      pointer 로 덮으므로, 여기서 style 을 직접 잡으면 곧 지워진다. */
   document.body.classList.add("od-picking");
   render();
+  if(mode === "road"){
+    const access = ROUTE?.access?.find(a => a.role === key);
+    flyTo({ c:OD[key].roadC || access?.roadCoordinate || OD[key].c });
+  }
 }
 
 function flyTo(pt){
@@ -338,17 +389,36 @@ function flyTo(pt){
    화면 밖으로 나가 "그려졌는데 안 보이는" 상태가 된다. */
 function frameBoth(){
   if(!(OD.from && OD.to && S.map)) return;
-  S.map.fitBounds([OD.from.c, OD.to.c],
-    { padding:{top:70, bottom:70, left:330, right:70}, maxZoom:17.6, duration:800 });
+  if(ROUTE_VIEW?.frame()) return;
+  const coordinates = [OD.from.c, OD.to.c,
+    ...(ROUTE?.access || []).map(a => a.roadCoordinate)];
+  const bounds = [
+    [Math.min(...coordinates.map(c => c[0])), Math.min(...coordinates.map(c => c[1]))],
+    [Math.max(...coordinates.map(c => c[0])), Math.max(...coordinates.map(c => c[1]))],
+  ];
+  const mapBox = S.map.getContainer?.().getBoundingClientRect();
+  const panelBox = document.querySelector("#panel")?.getBoundingClientRect();
+  let padding = {top:70, bottom:70, left:330, right:70};
+  const topPanel = mapBox?.width && panelBox?.width >= mapBox.width-1;
+  if(mapBox?.width && panelBox?.width){
+    // CSS가 좁은 창에서 패널을 위로 옮기므로 실제 가린 면적을 따른다.
+    padding = {top:24, bottom:24, left:24, right:24};
+    if(topPanel) padding.top += Math.max(0, panelBox.bottom-mapBox.top);
+    else padding.left += Math.max(0, panelBox.right-mapBox.left);
+  }
+  S.map.fitBounds(bounds, { padding, maxZoom:17.6, duration:800,
+    ...(topPanel ? {pitch:0} : {}) });
 }
 
 function swap(){
   const from = OD.to, to = OD.from;
   OD.from = from; OD.to = to;
+  endPick(); closeDrop();
   redraw(); recompute(); render();
 }
 
 function reset(){
+  ROUTE_VIEW?.reset();
   OD.from = OD.to = null; ROUTE = null;
   endPick(); closeDrop(); redraw(); clearRoute(); render();
 }
@@ -377,6 +447,16 @@ function onMapClick(e){
   if(!OD.picking) return;
   const key = OD.picking;
   const c = [e.lngLat.lng, e.lngLat.lat];
+  if(OD.pickMode === "road"){
+    const roadC = projectRoadPoint(c);
+    if(!roadC){
+      PICK_ERROR = "선택할 도로 자료가 없습니다. 도로 지정을 취소한 뒤 자료를 확인하세요.";
+      render();
+      return;
+    }
+    setPoint(key, { ...OD[key], roadC });
+    return;
+  }
   endPick();
   setPoint(key, poiAt(e) || { name:"지도에서 찍은 지점", sub:coordText(c), c, src:"map" });
 }
@@ -392,9 +472,16 @@ function bindPanel(){
     const el = e.target.closest("[data-act]");
     if(!el || el.disabled) return;
     const key = el.dataset.role;
+    if(ROUTE_VIEW?.handleAction(el.dataset.act)) return;
     switch(el.dataset.act){
       case "sta"  : return toggleStations(key);
       case "pick" : return togglePick(key);
+      case "pick-road": return togglePick(key, "road");
+      case "reset-road": {
+        if(!OD[key]) return;
+        const { roadC, ...place } = OD[key];
+        return setPoint(key, place);
+      }
       case "clear": return setPoint(key, null);
       case "swap" : return swap();
       case "reset": return reset();
@@ -464,10 +551,17 @@ function readStations(){
   });
 }
 
-export function initOD(){
+export function initOD({routeView=null}={}){
   HOST = $("#od");
   readStations();
   addLayers();
+  ROUTE_VIEW = routeView?.({
+    refresh({frame=true}={}){ recompute(); render(); if(frame) frameBoth(); },
+    setPoints(from,to){
+      OD.from = from; OD.to = to;
+      endPick(); closeDrop(); redraw(); recompute(); render(); frameBoth();
+    },
+  }) || null;
   S.map.on("click", onMapClick);
   document.addEventListener("keydown", e => {
     if(e.key === "Escape" && OD.picking){ endPick(); render(); }
@@ -475,4 +569,5 @@ export function initOD(){
   if(!HOST || !HOST.addEventListener) return;   // 패널이 없어도 지도는 뜬다
   bindPanel();
   render();
+  ROUTE_VIEW?.start();
 }

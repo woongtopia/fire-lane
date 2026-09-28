@@ -96,8 +96,8 @@ const CONFIG = {
     /* CCTV — 총 5.2m (13.0m x0.4, 2026-09-01).
        실물 CCTV 지주가 4~5m 이므로 이제 거의 실척에 가깝다.
        간판이 있어 멀리서도 위치는 잡히므로 기둥을 과장할 이유가 없다.
-       ★ 이 마커의 간판은 평시에 꺼 둔다 — js/ui/toggles.js 의
-         syncCctvSign() 을 볼 것. 출동 모드에서만 켠다. */
+       ★ 간판은 일반 모드에서 켜며 출동 모드에서는 소화전 간판을 보여 준다.
+         js/ui/toggles.js 의 syncFacilitySigns()를 볼 것. */
     { id:"m-cctv", label:"CCTV", data:"cctv",
       popup: p=>`<b>CCTV</b> ${p.카메라대수}대<br>${p.카메라화소||"—"} · ${p.촬영방면||""}
                 <br>설치 ${p.최초설치}${p.최근설치!==p.최초설치?`~${p.최근설치}`:""} (${p.설치회차}회 증설)
@@ -174,7 +174,8 @@ const CONFIG = {
          ★ 기본 농도(0.10)로는 거의 안 보였다. 면을 올리고 점선 테두리는 더
            진하게·굵게 잡는다 — 이 원의 뜻은 '면적'이 아니라 '경계'다.
            "이 선 안 어딘가에 폴이 있다"가 읽혀야 한다. */
-      cover:{ by:"pos_accuracy_m", style:"dashed", color:"#3fb8d8",
+      // 위치 오차 자료·원 생성은 보존하되 지도 표시와 하위 토글은 사용하지 않는다.
+      cover:{ display:false, by:"pos_accuracy_m", style:"dashed", color:"#3fb8d8",
               opacity:0.16, lineOpacity:0.75, lineWidth:1.6,
               /* ★ 라이트용. 밝은 지면(#e8e6e0)에서 밝은 청록은 그대로 묻힌다.
                  색을 눌러 진하게 하고 점선을 조금 더 굵게 잡는다.

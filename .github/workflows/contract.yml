@@ -156,9 +156,14 @@ jobs:
         run: |
           npm install --no-save jsdom
           node tools/web_boot_check.mjs
+          node tools/web_boot_check.mjs --demo
+          node tools/web_boot_check.mjs --roi-photo
 
       - name: 출발·도착 경로 및 패널 회귀
-        run: node --test tests/web_route.test.mjs tests/web_od_state.test.mjs tests/web_tools.test.mjs
+        run: node --test tests/web_route.test.mjs tests/web_od_state.test.mjs tests/web_minimap_compare.test.mjs tests/web_route_overlay.test.mjs tests/web_demo_isolation.test.mjs tests/web_tools.test.mjs tests/web_toggles.test.mjs
+
+      - name: 사진 AI·ROI·참고 폭 회귀
+        run: node --test tests/web_road_roi.test.mjs tests/web_road_roi_ui.test.mjs tests/web_roi_photo.test.mjs tests/web_segmentation_line.test.mjs tests/web_segmentation_line_ui.test.mjs tests/web_segmentation_preview.test.mjs tests/web_segmentation_preview_ui.test.mjs tests/web_vehicle_width.test.mjs tests/web_vehicle_width_ui.test.mjs
 
       - name: JS 모듈 그래프 검사
         run: node tools/js_graph_check.mjs

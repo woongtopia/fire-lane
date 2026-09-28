@@ -305,7 +305,10 @@ def test_web_uses_stable_segment_key():
     #   금지의 뜻은 "내부 키를 관제사에게 보이지 마라" 이지 "데이터를 잇지
     #   마라" 가 아니다. 그래서 **표출 금지는 그대로 두고** 그 파일이
     #   seg_uid 를 화면 문자열에 넣지 않는지 아래에서 따로 본다.
-    JOIN_OK = {"route.js"}
+    # 사진 준비 화면도 사진과 선택한 GIS 도형을 같은 키로 연결한다.
+    # roi-photo.js는 option.value와 도형 연결에만 키를 쓰며 표시 문자열은
+    # 도로명·길이를 사용한다. 웹 회귀 검사도 내부키 비표출을 확인한다.
+    JOIN_OK = {"route.js", "roi-photo.js"}
     SHOWS = ("innerHTML", "textContent", "`", "text-field", "setHTML")
 
     def strip(src):
