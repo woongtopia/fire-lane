@@ -168,8 +168,8 @@ jobs:
       - name: 3D 모듈 그래프 검사
         run: node tools/js_graph_check.mjs scene3d
 
-      - name: 3D 입력 검증·차량 추가 회귀
-        run: node --test tests/scene3d_scene_package.test.mjs tests/scene3d_placement.test.mjs
+      - name: 3D 입력 검증·차량 편집·화면 오류·수치 회귀
+        run: node --test tests/scene3d_scene_package.test.mjs tests/scene3d_placement.test.mjs tests/scene3d_view_fault.test.mjs tests/scene3d_numeric.test.mjs
 
       - name: web/data 용량 검사
         run: |

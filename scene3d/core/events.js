@@ -5,13 +5,14 @@
 
    ★ 아래 FIELDS 에 있는 키만 줄에 남긴다. 장면 JSON, 좌표, URL, 화면 문구,
      오류 메시지 본문, 자격증명은 넣지 않는다. 목록 밖 키는 버린다.
+     버전은 해당 계약 이름/숫자 버전(선택적 -draft)만 남긴다. 계약의 실행 허용 정책은 바꾸지 않는다.
    ★ 줄은 ASCII 로만 쓴다. 비ASCII 값은 \uXXXX 로 적어 cp949 콘솔에서도 깨지지
      않게 한다. 공백·따옴표·= 가 든 값은 JSON 문자열로 감싼다.
    ★ 출력 실패는 삼킨다. 로그 때문에 장면 로드·준비 판정이 멈추지 않는다.
    ★ 콘솔 호출은 consoleSink 한 곳뿐이다. 다른 모듈은 createEventLog 로 만든
      로거를 주입받아 emit 만 부른다.
 
-   새 사건은 EVENT 에 한 줄을 더한다. 선택 단위의 사건도 이렇게 더했고 이동·삭제도 같은 방식이다.
+   새 사건은 EVENT 에 한 줄을 더한다. 추가·선택·이동·삭제·되돌리기가 같은 형식을 쓴다.
    ════════════════════════════════════════════════════════════ */
 import { isSafeId } from "./scene-package.js";
 
@@ -33,6 +34,14 @@ export const EVENT = Object.freeze({
   VEHICLE_SELECTED: "vehicle_selected",
   SELECTION_CLEARED: "selection_cleared",
   SELECTION_REJECTED: "selection_rejected",
+  VEHICLE_MOVED: "vehicle_moved",
+  MOVE_REJECTED: "move_rejected",
+  DELETE_REQUESTED: "delete_requested",
+  VEHICLE_DELETED: "vehicle_deleted",
+  DELETE_REJECTED: "delete_rejected",
+  UNDO_REQUESTED: "undo_requested",
+  EDIT_UNDONE: "edit_undone",
+  UNDO_REJECTED: "undo_rejected",
   UNEXPECTED_ERROR: "unexpected_error",
 });
 
@@ -40,7 +49,7 @@ export const EVENT = Object.freeze({
 export const FIELDS = Object.freeze([
   "mode", "state", "code", "cause", "path", "scene_path", "scene_id", "source_kind",
   "contract_version", "policy_version", "model_kind", "placement_id", "area_id", "against_id",
-  "http_status", "error",
+  "http_status", "operation", "phase", "check", "error",
 ]);
 
 /**
@@ -52,6 +61,16 @@ export const safeLogId = (v) => (isSafeId(v) ? v : undefined);
 
 const KNOWN = new Set(Object.values(EVENT));
 const PLAIN = /^[A-Za-z0-9._:/[\]-]+$/;
+const VERSION_PREFIX = Object.freeze({ contract_version: "scene-package/", policy_version: "placement-policy/" });
+const VERSION_NUMBER = /^[0-9]+(?:\.[0-9]+)*(?:-draft)?/;
+
+/** 현재 두 계약의 버전 표기만 로그에 남긴다. URL·쿼리·자유 문장은 값 전체를 버린다. */
+function safeLogVersion(value, prefix) {
+  if (typeof value !== "string" || !value.startsWith(prefix)) return undefined;
+  const version = value.slice(prefix.length);
+  // 전체 일치로 확인한다. 정규식 $ 만 쓰면 마지막 줄바꿈 앞에서도 일치할 수 있다.
+  return VERSION_NUMBER.exec(version)?.[0] === version ? value : undefined;
+}
 
 const BACKSLASH = String.fromCharCode(92);
 
@@ -79,7 +98,8 @@ export function formatEvent(event, fields = {}) {
   if (!KNOWN.has(event)) throw new Error(`등록하지 않은 사건: ${event}`);
   const parts = [`event=${event}`];
   for (const key of FIELDS) {
-    const text = formatValue(fields[key]);
+    const value = VERSION_PREFIX[key] ? safeLogVersion(fields[key], VERSION_PREFIX[key]) : fields[key];
+    const text = formatValue(value);
     if (text !== null) parts.push(`${key}=${text}`);
   }
   return parts.join(" ");

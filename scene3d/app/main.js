@@ -6,11 +6,22 @@
 
    ★ 편집기(core/editor.js)는 settleView 결과가 편집 가능하고 3D 화면이 있을 때만
      한 번 만든다. "추가" 버튼 상태와 요청 거부는 editor.gate(), "선택" 버튼 상태와 선택
-     요청 거부는 editor.selectGate() 한 판정을 쓴다. 이동·삭제 버튼은 다음 단위까지 비활성이다.
-   ★ 추가·선택 요청 여부는 app/press.js 가 정한다. 누른 뒤 한 번도 움직이지 않고 같은
-     자리에서 뗄 때만 요청한다. 추가 중 끌기는 요청하지 않고 추가 모드를 유지하며, 선택
-     도구의 끌기는 시점 회전이다. 누르면 포인터를 캔버스에 잡아 캔버스 밖 이동도 받는다.
-   ★ Esc 는 진행 중인 누름을 버린 뒤, 추가 중이면 추가 취소, 아니면 선택 해제다(app/press.js pressEscape).
+     요청 거부는 editor.selectGate() 한 판정을 쓴다. 이동은 버튼이 아니라 선택한 차를 끌어서
+     하며 [이동] 버튼은 끄는 동안 눌린 표시만 한다. 삭제는 editor.deleteGate() 판정으로 버튼을
+     켜고, 선택한 차량 하나에 바로 적용한다. 되돌리기는 undoGate() 판정으로 최근 확정 작업을
+     취소한다. 추가·이동 중에는 삭제·되돌리기를 하지 않는다.
+   ★ 추가·선택·이동 요청 여부는 app/press.js 가 정한다. 추가·선택은 누른 뒤 한 번도 움직이지
+     않고 같은 자리에서 뗄 때만 요청한다. 추가 중 끌기는 요청하지 않고 추가 모드를 유지한다.
+     선택 도구에서 선택한 차를 누르면 그 누름이 끝날 때까지 시점 회전을 끄고, 움직이면 이동,
+     떼면 이동 확정 요청이다. 다른 곳의 끌기는 시점 회전이다. 누르면 포인터를 캔버스에 잡아
+     캔버스 밖 이동도 받는다(캔버스 밖에서 떼면 지면 점이 없어 옮기지 않는다).
+   ★ 미리보기(반투명 차량)는 추가 중 포인터가 캔버스 위에 있을 때와 이동 중에 보인다. 포인터
+     이동을 화면 그리기 한 번에 하나로 모아 편집기의 미리보기 판정(확정과 같은 함수)을 부른다.
+   ★ Esc 는 진행 중인 누름을 버린 뒤, 이동 중이면 이동 취소, 추가 중이면 추가 취소, 아니면
+     선택 해제다(app/press.js pressEscape). 이동을 Esc 로 취소해도 떼기 전까지 시점 회전은 꺼 둔다.
+   ★ 미리보기 그리기·편집 사건·뷰의 시점/크기 변경 오류를 공통 경계(fail)로 모은다. 오류면 진행 중인
+     추가·이동을 취소하고 오류 종류만 기록하며(editor.abortOnError) 실패를 안내한다. 정리 단계는
+     app/recover.js 가 하나씩 따로 시도한다.
    ★ 배치 정책(src/contracts/placement_policy_draft.json)은 장면 준비 뒤에 읽는다.
      못 읽으면 추가만 막고 장면 준비 판정은 바꾸지 않는다.
    ★ 준비 판정은 나오는 즉시 표시한다. 최소 뷰는 Three.js CDN 에 닿지 못해도
@@ -19,15 +30,16 @@
      부르지 않는다(core/events.js).
    ════════════════════════════════════════════════════════════ */
 import { consoleSink, createEventLog } from "../core/events.js";
-import { SELECT_CLEAR, createEditor } from "../core/editor.js";
+import { EDIT_FAULT, SELECT_CLEAR, TOOL, createEditor } from "../core/editor.js";
 import { loadPolicy } from "../core/policy.js";
 import { STATE, loadScene, loadingResult, settleView, unexpectedFailure } from "../core/readiness.js";
 import { loadVehicleModel } from "../view/model-loader.js";
-import { createAddPointer, createSelectPointer, pressEscape } from "./press.js";
+import { createAddPointer, createMovePointer, createSelectPointer, pressEscape } from "./press.js";
+import { recoverFromFault } from "./recover.js";
 import { logRejectedRequest, readRequest } from "./request.js";
 import {
-  contractLine, describeAddResult, describePlacements, describeReadiness, describeSelectResult, describeSelection,
-  describeTools, requestModeLabel, viewLine,
+  contractLine, describeAddResult, describeDeleteResult, describeDeleteTools, describeMoveResult, describePlacements, describePreview, describeReadiness,
+  describeSelectResult, describeSelection, describeTools, describeUndoResult, describeUndoTools, requestModeLabel, viewLine,
 } from "./status-text.js";
 
 const APP_ROOT = new URL("../", import.meta.url);
@@ -109,24 +121,46 @@ function renderStatus(r, view) {
 
 let editor = null;
 
-/** 도구 영역. 추가는 editor.gate(), 선택은 editor.selectGate() 로만 켠다. 이동·삭제는 다음 단위까지 비활성이다. */
+/**
+ * 도구 영역. 추가는 editor.gate(), 선택은 editor.selectGate() 로만 켠다. [이동] 은 누를 수 없고
+ * 끄는 동안 눌린 표시만 한다. 삭제·되돌리기는 각 편집기 gate 판정으로만 켠다.
+ */
 function renderTools() {
   const t = describeTools(editor ? editor.gate() : null, editor ? editor.isAdding() : false,
-    editor ? editor.selectGate() : null);
+    editor ? editor.selectGate() : null, editor ? editor.isMoving() : false);
   const add = $("tool-add");
   add.disabled = !t.addEnabled;
   add.setAttribute("aria-pressed", String(t.addPressed));
   const select = $("tool-select");
   select.disabled = !t.selectEnabled;
   select.setAttribute("aria-pressed", String(t.selectPressed));
+  $("tool-move").setAttribute("aria-pressed", String(t.movePressed));
   $("tools-hint").textContent = t.hint;
+  const deletion = describeDeleteTools(editor ? editor.deleteGate() : null);
+  $("tool-delete").disabled = !deletion.enabled;
+  $("delete-hint").textContent = deletion.hint;
+  const undo = describeUndoTools(editor ? editor.undoGate() : null, editor ? editor.undoInfo() : null);
+  $("tool-undo").disabled = !undo.enabled;
+  $("undo-hint").textContent = undo.hint;
 }
 
 /** 선택한 차량 한 줄. */
 function renderSelectionLine() {
   $("selection-line").textContent = editor
-    ? describeSelection(editor.snapshot(), editor.selectedId(), { selectGate: editor.selectGate(), adding: editor.isAdding() })
+    ? describeSelection(editor.snapshot(), editor.selectedId(),
+      { selectGate: editor.selectGate(), adding: editor.isAdding(), moving: editor.isMoving() })
     : "없음 — 편집 준비가 끝나면 놓인 차량을 눌러 선택한다";
+}
+
+/** 미리보기 한 줄. pv 는 editor.previewAdd·previewMove 결과 또는 null(숨긴다). */
+function renderPreviewLine(pv) {
+  const d = describePreview(pv, { moving: editor.isMoving() });
+  const el = $("preview-line");
+  el.hidden = !d;
+  if (d) {
+    el.dataset.tone = d.tone;
+    el.textContent = d.text;
+  }
 }
 
 /**
@@ -140,16 +174,33 @@ function noteSelectionLostDuringAdd(before) {
     cleared: { code: SELECT_CLEAR.VIEW_STATE_DIVERGED, placement_id: before } });
 }
 
-/** 선택 결과 줄. 바뀐 것이 없는 결과면 결과 줄을 숨긴다. */
-function renderSelection(res) {
-  renderSelectionLine();
-  const d = describeSelectResult(res);
+/** 선택 칸의 결과 줄(선택·이동·삭제 결과). d 가 null 이면 숨긴다. */
+function showSelectResult(d) {
   $("select-result").hidden = !d;
   if (d) {
     $("select-result").dataset.tone = d.tone;
     $("select-result-title").textContent = d.title;
     fillList($("select-result-lines"), d.lines);
   }
+}
+
+/** 선택 결과 줄. 바뀐 것이 없는 결과면 결과 줄을 숨긴다. */
+function renderSelection(res) {
+  renderSelectionLine();
+  showSelectResult(describeSelectResult(res));
+}
+
+/** 이동 결과 줄. 이동을 시작만 한 결과면 결과 줄을 그대로 둔다. */
+function renderMove(res) {
+  renderSelectionLine();
+  const d = describeMoveResult(res);
+  if (d) showSelectResult(d);
+}
+
+function renderPlacementList() {
+  fillList($("placement-list"), editor ? describePlacements(editor.snapshot()) : []);
+  $("placement-empty").hidden = Boolean(editor && editor.snapshot().placements.length);
+  renderSelectionLine();
 }
 
 function renderPlacements(last) {
@@ -160,18 +211,16 @@ function renderPlacements(last) {
     $("add-result-title").textContent = d.title;
     fillList($("add-result-lines"), d.lines);
   }
-  fillList($("placement-list"), editor ? describePlacements(editor.snapshot()) : []);
-  $("placement-empty").hidden = Boolean(editor && editor.snapshot().placements.length);
-  renderSelectionLine();
+  renderPlacementList();
 }
 
 let view = null;
 
 /** 최소 뷰를 만든다. 성공하면 null, 실패하면 오류 객체를 돌려준다. */
-async function showScene(pkg) {
+async function showScene(pkg, onError) {
   try {
     const { createInterimView } = await import("../view/interim-view.js");
-    view = createInterimView($("viewport"));
+    view = createInterimView($("viewport"), { onError });
     view.show(pkg);
     return null;
   } catch (e) {
@@ -211,14 +260,28 @@ async function main() {
   });
   renderStatus(r, r.scene ? "pending" : "none");
   if (r.scene) {
-    const viewError = await showScene(r.scene);
-    r = settleView(r, viewError, log);
+    let viewError = null;
+    // 정책을 기다리는 동안에도 ResizeObserver가 실행될 수 있다. 편집기 생성 전에는
+    // 준비 판정을 실패로 바꾸고, 생성 뒤에는 동일 콜백을 편집 복구 처리기로 연결한다.
+    let onViewError = (error) => {
+      if (viewError !== null) return;  // 편집 준비 실패는 첫 원인을 보존한다.
+      viewError = error;
+      r = settleView(r, error, log);
+      renderStatus(r, "failed");
+    };
+    const initialError = await showScene(r.scene, (error) => onViewError(error));
+    if (initialError !== null) {
+      viewError = initialError;
+      r = settleView(r, initialError, log);
+    } else if (viewError === null) r = settleView(r, null, log);
     if (r.editable && view) {
       const policyRead = await loadPolicy({
         mode: r.mode, sceneContractVersion: r.contract?.version, fetchPolicy: () => fetchJson(POLICY_URL), log,
       });
-      editor = createEditor({ result: r, policyRead, view, log });
-      connectEditing();
+      if (r.editable) {
+        editor = createEditor({ result: r, policyRead, view, log });
+        onViewError = connectEditing();
+      }
     }
     renderStatus(r, viewError === null ? "shown" : "failed");
     renderPlacements(null);
@@ -228,54 +291,190 @@ async function main() {
   return r;
 }
 
-/** 추가·선택 버튼, 캔버스 누름, Esc 를 편집기에 연결한다. 상태 판단은 편집기가 한다. */
+/** 추가·선택 버튼, 캔버스 누름·끌기, Esc 를 편집기에 연결한다. 상태 판단은 편집기가 한다. */
 function connectEditing() {
+  const canvas = view.domElement;
+  const addPointer = createAddPointer({ editor, pick: (e) => view.pickGround(e.clientX, e.clientY) });
+  const selectPointer = createSelectPointer({ editor, pick: (e) => view.pickVehicle(e.clientX, e.clientY) });
+  const movePointer = createMovePointer({
+    editor,
+    pickVehicle: (e) => view.pickVehicle(e.clientX, e.clientY),
+    pickGround: (e) => view.pickGround(e.clientX, e.clientY, editor.movingId()),
+  });
+  const pointers = [addPointer, selectPointer, movePointer];
+
+  // 선택한 차를 누른 뒤 뗄 때까지(Esc 로 이동을 취소해도) 시점 회전을 끈다. 끄지 않으면 누른 채
+  // 움직일 때 시점이 돌기 시작한다.
+  let grabbing = false;
+  const syncControls = () => view.setControlsEnabled(!editor.isAdding() && !grabbing);
+
+  // 미리보기: 포인터 이동을 화면 그리기 한 번에 하나로 모은다. 추가·이동 중이 아니면 숨긴다.
+  let hover = null;  // 마지막 포인터 좌표. 추가 중 캔버스를 벗어나면 null
+  let frame = 0;
+  let previewShown = false;
+  const refreshPreview = () => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    try {
+      let pv = null;
+      if (editor.isMoving() && hover) pv = editor.previewMove(view.pickGround(hover.x, hover.y, editor.movingId()));
+      else if (editor.isAdding() && hover) pv = editor.previewAdd(view.pickGround(hover.x, hover.y));
+      if (pv?.pose) view.showPreview(pv.pose, pv.ok);
+      else view.hidePreview();
+      previewShown = Boolean(pv?.pose);
+      view.render();
+      renderPreviewLine(pv);
+    } catch (e) {
+      fail(EDIT_FAULT.PREVIEW_FAILED, e);
+    }
+  };
+  // 추가·이동 중이거나 미리보기가 남아 있을 때만 다시 그린다(선택 도구의 포인터 이동마다 그리지 않는다).
+  const schedulePreview = () => {
+    if (!frame && (editor.isAdding() || editor.isMoving() || previewShown)) frame = requestAnimationFrame(refreshPreview);
+  };
+
+  /**
+   * 미리보기·화면 사건·뷰 콜백의 예상 밖 오류. 이 경계는 main() 의 오류 처리에 잡히지 않는다.
+   * 정리 순서와 단계별 오류 처리는 app/recover.js 에 있다(다시 그리기가 계속 실패해도 옛 안내를
+   * 지우고 오류를 안내한다). 미리보기를 다시 지우려 하지 않는다(매 화면 그리기마다 같은 오류를
+   * 되풀이하지 않게).
+   */
+  const fail = (code, err) => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    previewShown = false;
+    recoverFromFault({
+      editor, view, code, error: err,
+      ui: {
+        syncControls,
+        clearPreviewLine: () => renderPreviewLine(null),
+        renderTools,
+        renderPlacementList: () => renderPlacements(null),
+        renderResult: (res) => (res.tool === TOOL.ADD ? renderPlacements(res) : renderMove(res)),
+      },
+    });
+  };
+  /** 편집 사건 처리기를 오류 경계로 감싸 연결한다. */
+  const on = (target, type, handler) => target.addEventListener(type, (e) => {
+    try {
+      handler(e);
+    } catch (err) {
+      fail(EDIT_FAULT.HANDLER_FAILED, err);
+    }
+  });
+
   const stopAdding = (res) => {
-    view.setControlsEnabled(true);
+    syncControls();
     renderTools();
     renderPlacements(res);
+    refreshPreview();
   };
   const cancelAdding = () => {
     editor.cancelAdd();
     stopAdding({ cancelled: true });
   };
-  $("tool-add").addEventListener("click", () => {
+  /** 이동이 끝났다(확정·거부·취소). 화면·목록·도구·결과 줄·미리보기를 다시 그린다. */
+  const afterMove = (res) => {
+    syncControls();
+    renderTools();
+    renderPlacementList();
+    renderMove(res);
+    refreshPreview();  // 미리보기를 숨기고 옮긴 차·강조를 그린다
+  };
+  on($("tool-add"), "click", () => {
     if (editor.isAdding()) {
       cancelAdding();
       return;
     }
     const before = editor.selectedId();
     editor.beginAdd();
-    view.setControlsEnabled(!editor.isAdding());
+    syncControls();
     renderTools();
     renderSelectionLine();
     noteSelectionLostDuringAdd(before);  // 추가 시작 때 어긋남을 찾아 선택이 풀렸을 수 있다
   });
   // 선택 버튼: 추가 중이면 추가를 취소하고 선택 도구로 돌아간다. 선택 도구에서는 할 일이 없다.
-  $("tool-select").addEventListener("click", () => {
+  on($("tool-select"), "click", () => {
     if (editor.isAdding()) cancelAdding();
   });
-  const canvas = view.domElement;
-  const addPointer = createAddPointer({ editor, pick: (e) => view.pickGround(e.clientX, e.clientY) });
-  const selectPointer = createSelectPointer({ editor, pick: (e) => view.pickVehicle(e.clientX, e.clientY) });
-  const pointers = [addPointer, selectPointer];
-  canvas.addEventListener("pointerdown", (e) => {
-    // 도구는 하나만 켜져 있어 많아야 한쪽이 기록한다. 둘 다 불러야 각자 기록을 바꾼다.
-    const recorded = pointers.map((p) => p.down(e)).some(Boolean);
+  on($("tool-delete"), "click", () => {
+    // 선택 중의 옛 누름이 삭제 뒤 선택·이동 요청으로 이어지지 않게 한다.
+    // 추가·이동 중의 거부 요청은 진행 중인 포인터나 도구를 바꾸지 않는다.
+    if (editor.isSelecting()) pointers.forEach((p) => p.cancel());
+    const res = editor.requestDelete();
+    syncControls();
+    renderTools();
+    renderPlacements(null);
+    showSelectResult(describeDeleteResult(res));
+    view.render();
+  });
+  on($("tool-undo"), "click", () => {
+    // 진행 중인 추가·이동은 취소하지 않는다. 선택 도구의 오래된 누름만 버린다.
+    if (editor.isSelecting()) pointers.forEach((p) => p.cancel());
+    const res = editor.requestUndo();
+    syncControls();
+    renderTools();
+    renderPlacements(null);
+    showSelectResult(describeUndoResult(res));
+    view.render();
+  });
+  on(canvas, "pointerdown", (e) => {
+    // 도구는 하나만 켜져 있다. 모두 불러야 각자 기록을 바꾼다. 이동 포인터를 먼저 불러
+    // 선택한 차를 눌렀는지 보고, 눌렀으면 시점 회전을 끈다.
+    const stale = editor.isMoving();  // 뗌을 놓친 끌기(포인터를 잡지 못하고 캔버스 밖에서 뗀 경우)
+    const grabbed = movePointer.down(e);  // 새 주 버튼 누름은 놓친 끌기를 취소한다
+    if (stale && !editor.isMoving()) afterMove({ ok: true, cancelled: true });
+    const recorded = [addPointer.down(e), selectPointer.down(e)].some(Boolean) || grabbed;
+    if (e.isPrimary && e.button === 0) {
+      grabbing = grabbed;
+      syncControls();
+    }
     if (!recorded) return;
     // 잡기에 실패해도(합성 사건 등) 캔버스 위의 이동은 그대로 받는다.
     try { canvas.setPointerCapture(e.pointerId); } catch { /* 잡지 않고 진행한다 */ }
   });
-  canvas.addEventListener("pointermove", (e) => pointers.forEach((p) => p.move(e)));
-  canvas.addEventListener("pointercancel", () => pointers.forEach((p) => p.cancel()));
-  // 누르는 중에 잡기가 풀리면 이동을 놓쳤을 수 있어 다음 뗌을 요청으로 받지 않는다.
+  on(canvas, "pointermove", (e) => {
+    addPointer.move(e);
+    selectPointer.move(e);
+    const m = movePointer.move(e);
+    hover = { x: e.clientX, y: e.clientY };
+    if (m?.began) {
+      // 이동 시작(도구가 바뀐다) 또는 시작하지 않은 이유. 시작 전 대조로 선택이 풀렸을 수 있다.
+      view.render();
+      renderTools();
+      renderMove(m.began);
+    }
+    schedulePreview();
+  });
+  on(canvas, "pointerleave", () => {
+    if (editor.isMoving()) return;  // 끄는 중에는 캔버스 밖 좌표도 받는다(지면 점은 없다고 나온다)
+    hover = null;
+    schedulePreview();
+  });
+  // 누르는 중에 잡기가 풀리면 이동을 놓쳤을 수 있어 다음 뗌을 요청으로 받지 않고 이동도 취소한다.
   // 정상 뗌 뒤의 해제는 이미 기록이 비어 있어 영향이 없다.
-  canvas.addEventListener("lostpointercapture", () => pointers.forEach((p) => p.cancel()));
-  canvas.addEventListener("pointerup", (e) => {
-    // 두 포인터 모두 불러 각자 기록을 비운다. 도구가 하나라 결과는 많아야 하나다.
+  const loseGesture = () => {
+    grabbing = false;
+    addPointer.cancel();
+    selectPointer.cancel();
+    const cancelled = movePointer.cancel();
+    syncControls();
+    if (cancelled) afterMove(cancelled);
+  };
+  on(canvas, "pointercancel", loseGesture);
+  on(canvas, "lostpointercapture", loseGesture);
+  on(canvas, "pointerup", (e) => {
+    // 모든 포인터를 불러 각자 기록을 비운다. 도구가 하나라 결과는 많아야 하나다.
     const before = editor.selectedId();
     const added = addPointer.up(e);
     const picked = selectPointer.up(e);
+    const moved = movePointer.up(e);
+    if (e.isPrimary) grabbing = false;
+    syncControls();
+    if (moved) {
+      afterMove(moved);
+      return;
+    }
     if (added) {
       if (added.dragged) {
         renderPlacements(added);
@@ -292,9 +491,13 @@ function connectEditing() {
       renderSelection(picked);
     }
   });
-  window.addEventListener("keydown", (e) => {
+  on(window, "keydown", (e) => {
     if (e.key !== "Escape") return;
     const r = pressEscape({ editor, pointers });
+    if (r.moveCancelled) {
+      afterMove({ ok: true, cancelled: true });
+      return;
+    }
     if (r.addCancelled) {
       stopAdding({ cancelled: true });
       return;
@@ -303,6 +506,7 @@ function connectEditing() {
     renderTools();
     renderSelection(r.selection);
   });
+  return (error) => fail(EDIT_FAULT.VIEW_RENDER_FAILED, error);
 }
 
 window.addEventListener("pagehide", () => view?.dispose());

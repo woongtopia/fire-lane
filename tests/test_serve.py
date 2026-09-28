@@ -8,6 +8,7 @@ from __future__ import annotations
 import http.client
 import http.server
 import re
+import socket
 import threading
 import urllib.error
 import urllib.request
@@ -26,7 +27,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 @contextmanager
 def _running(handler_cls, directory):
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), partial(handler_cls, directory=str(directory)))
+    server_cls = serve.Scene3DHTTPServer if issubclass(handler_cls, serve.Scene3DHandler) else ThreadingHTTPServer
+    httpd = server_cls(("127.0.0.1", 0), partial(handler_cls, directory=str(directory)))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
         yield f"http://127.0.0.1:{httpd.server_address[1]}"
@@ -252,3 +254,230 @@ def test_scene3d_mode_binds_to_this_pc_only_and_web_mode_is_unchanged():
     assert address == ("0.0.0.0", 8124)
     assert handler.func is serve.NoCacheHandler
     assert handler.keywords["directory"] == str(serve.ROOT)
+
+
+def _raw_request(base_url: str, requestline: str, *, host: str | None = None) -> bytes:
+    """잘못된 요청 줄도 실제 HTTP 처리기에 보내고 응답 끝까지 읽는다."""
+    port = int(base_url.rsplit(":", 1)[1])
+    headers = (f"{requestline}\r\nHost: {host or f'127.0.0.1:{port}'}\r\n"
+               "Authorization: Bearer AUTH_SECRET\r\nConnection: close\r\n\r\n")
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as conn:
+        conn.sendall(headers.encode("ascii"))
+        chunks = []
+        while chunk := conn.recv(65536):
+            chunks.append(chunk)
+    return b"".join(chunks)
+
+
+_PRIVATE_REQUEST = "/PATH_SECRET?X-Amz-Signature=QUERY_SECRET&X-Amz-Credential=CREDENTIAL_SECRET"
+_ACCESS_CASES = [
+    pytest.param(f"GET {_PRIVATE_REQUEST} HTTP/1.1", None, 404, "GET", "NOT_FOUND", id="missing"),
+    pytest.param(f"GET {_PRIVATE_REQUEST} HTTP/1.1", "HOST_SECRET.invalid", 421,
+                 "GET", "MISDIRECTED_REQUEST", id="foreign-host"),
+    pytest.param(f"GET {_PRIVATE_REQUEST} EXTRA_SECRET HTTP/1.1", None, 400,
+                 "UNKNOWN", "BAD_REQUEST", id="bad-requestline"),
+    pytest.param(f"METHOD_SECRET {_PRIVATE_REQUEST} HTTP/1.1", None, 501,
+                 "UNKNOWN", "NOT_IMPLEMENTED", id="unknown-method"),
+    pytest.param(f"POST {_PRIVATE_REQUEST} HTTP/1.1", None, 501,
+                 "POST", "NOT_IMPLEMENTED", id="known-unsupported-method"),
+    pytest.param("GET http://[TARGET_SECRET]/?sig=QUERY_SECRET HTTP/1.1", None, 400,
+                 "GET", "BAD_REQUEST", id="malformed-absolute-get"),
+    pytest.param("HEAD http://[TARGET_SECRET]/?sig=QUERY_SECRET HTTP/1.1", None, 400,
+                 "HEAD", "BAD_REQUEST", id="malformed-absolute-head"),
+]
+
+
+@pytest.mark.parametrize("requestline,host,status,method,reason", _ACCESS_CASES)
+def test_scene3d_access_log_redacts_request_values(base_url, capsys, requestline, host, status, method, reason):
+    """파싱 실패·거부·미지원도 코드만 한 번 기록하고 URL·Host·원문은 버린다."""
+    response = _raw_request(base_url, requestline, host=host)
+    assert response.startswith(f"HTTP/1.0 {status} ".encode("ascii"))
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == f"event=scene3d_http_response method={method} status={status} reason={reason}\n"
+    assert re.fullmatch(r"[\x20-\x7e]+\n", captured.err)
+    captured.err.encode("cp949")
+    assert not any(value in captured.err for value in (
+        "SECRET", "X-Amz", "Authorization", "Bearer", "HTTP/1.1", "127.0.0.1", "/PATH",
+    ))
+
+
+def test_scene3d_server_error_log_uses_status_not_error_message(capsys):
+    class FailingHandler(serve.Scene3DHandler):
+        def do_GET(self):
+            self.send_error(500, "MESSAGE_SECRET", "https://EXPLANATION_SECRET.invalid/?token=TOKEN_SECRET")
+
+    with _running(FailingHandler, serve.REPO) as url:
+        response = _raw_request(url, f"GET {_PRIVATE_REQUEST} HTTP/1.1")
+    assert response.startswith(b"HTTP/1.0 500 ")
+    assert capsys.readouterr().err == (
+        "event=scene3d_http_response method=GET status=500 reason=INTERNAL_SERVER_ERROR\n"
+    )
+
+
+@pytest.mark.parametrize("requestline,host,status,method,reason", _ACCESS_CASES)
+def test_scene3d_failed_log_sink_does_not_interrupt_error_response(
+    base_url, monkeypatch, requestline, host, status, method, reason,
+):
+    class BrokenSink:
+        def write(self, text):
+            raise OSError("LOG_SINK_SECRET")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(serve.sys, "stderr", BrokenSink())
+        response = _raw_request(base_url, requestline, host=host)
+    assert response.startswith(f"HTTP/1.0 {status} ".encode("ascii"))
+
+
+def test_scene3d_free_form_diagnostics_are_fixed_and_sink_failure_is_isolated(capsys, monkeypatch):
+    handler = object.__new__(serve.Scene3DHandler)
+    handler.command = "METHOD_SECRET"
+    handler.log_message("RAW_MESSAGE_SECRET %s", "한글 https://URL_SECRET.invalid")
+    handler.log_error("Request timed out: %r", TimeoutError("TIMEOUT_SECRET"))
+    handler.log_error("RAW_ERROR_SECRET %s", "ERROR_SECRET")
+    assert capsys.readouterr().err.splitlines() == [
+        "event=scene3d_http_diagnostic method=UNKNOWN status=UNKNOWN reason=SERVER_MESSAGE",
+        "event=scene3d_http_diagnostic method=UNKNOWN status=UNKNOWN reason=REQUEST_TIMEOUT",
+        "event=scene3d_http_diagnostic method=UNKNOWN status=UNKNOWN reason=SERVER_ERROR",
+    ]
+
+    class BrokenSink:
+        def write(self, text):
+            raise UnicodeEncodeError("cp949", "\U0001f600", 0, 1, "not encodable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(serve.sys, "stderr", BrokenSink())
+        handler.log_message("RAW_MESSAGE_SECRET")
+        handler.log_error("RAW_ERROR_SECRET")
+        handler.log_request(500)
+
+
+def test_scene3d_success_is_quiet_and_web_access_logging_is_unchanged(base_url, capsys):
+    assert _status(f"{base_url}/scene3d/") == 200
+    assert capsys.readouterr().err == ""
+    with _running(serve.NoCacheHandler, serve.ROOT) as url:
+        assert _status(f"{url}/missing?WEB_MODE_SENTINEL") == 404
+    assert "/missing?WEB_MODE_SENTINEL" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
+def test_scene3d_malformed_absolute_target_is_a_safe_bad_request(base_url, capsys, method):
+    response = _raw_request(base_url, f"{method} http://[TARGET_SECRET]/?sig=QUERY_SECRET HTTP/1.1")
+    assert response.startswith(b"HTTP/1.0 400 ")
+    assert b"TARGET_SECRET" not in response
+    assert b"QUERY_SECRET" not in response
+    captured = capsys.readouterr()
+    assert captured.err == (
+        f"event=scene3d_http_response method={method} status=400 reason=BAD_REQUEST\n"
+    )
+    assert "Traceback" not in captured.err
+
+
+@pytest.mark.parametrize("response_started", [False, True])
+def test_scene3d_actual_handler_exception_is_sanitized_without_a_second_response(capsys, response_started):
+    class RaisingHandler(serve.Scene3DHandler):
+        def do_GET(self):
+            if response_started:
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"partial body")
+                self.wfile.flush()
+            raise RuntimeError("HANDLER_SECRET https://URL_SECRET.invalid/?sig=SIGNATURE_SECRET")
+
+    with _running(RaisingHandler, serve.REPO) as url:
+        response = _raw_request(url, f"GET {_PRIVATE_REQUEST} HTTP/1.1")
+    if response_started:
+        assert response.startswith(b"HTTP/1.0 200 ")
+        assert response.endswith(b"partial body")
+        assert response.count(b"HTTP/1.0 ") == 1
+    else:
+        assert response == b"", "처리기 밖 경계는 전송 단계를 모르므로 임의 500 응답을 만들지 않는다"
+    assert capsys.readouterr().err == (
+        "event=scene3d_http_diagnostic method=UNKNOWN status=UNKNOWN reason=REQUEST_HANDLER_FAILED\n"
+    )
+
+
+@pytest.mark.parametrize("cleanup", ["shutdown", "close-once", "close-always"])
+@pytest.mark.parametrize("broken_sink", [False, True])
+def test_scene3d_worker_boundary_and_socket_cleanup_errors_do_not_escape(capsys, monkeypatch, cleanup, broken_sink):
+    class FakeRequest:
+        close_calls = 0
+
+        def shutdown(self, how):
+            if cleanup == "shutdown":
+                raise RuntimeError("SHUTDOWN_SECRET https://URL_SECRET.invalid")
+
+        def close(self):
+            self.close_calls += 1
+            if cleanup == "close-always" or (cleanup == "close-once" and self.close_calls == 1):
+                raise OSError("CLOSE_SECRET")
+
+    class BrokenSink:
+        def write(self, text):
+            raise UnicodeEncodeError("cp949", "\U0001f600", 0, 1, "SINK_SECRET")
+
+    def fail_handler(request, client_address):
+        raise ValueError("HANDLER_SECRET https://URL_SECRET.invalid")
+
+    server = object.__new__(serve.Scene3DHTTPServer)
+    server.finish_request = fail_handler
+    request = FakeRequest()
+    with monkeypatch.context() as patch:
+        if broken_sink:
+            patch.setattr(serve.sys, "stderr", BrokenSink())
+        # 표준 worker의 except(handle_error)와 finally(shutdown_request)를 실제로 거친다.
+        server.process_request_thread(request, ("ADDRESS_SECRET", 12345))
+    assert request.close_calls == (1 if cleanup == "shutdown" else 2)
+    errors = capsys.readouterr().err
+    if broken_sink:
+        assert errors == ""
+    else:
+        reasons = ["REQUEST_HANDLER_FAILED", "REQUEST_CLEANUP_FAILED"]
+        if cleanup == "close-always":
+            reasons.append("REQUEST_CLOSE_FAILED")
+        assert errors.splitlines() == [
+            f"event=scene3d_http_diagnostic method=UNKNOWN status=UNKNOWN reason={reason}" for reason in reasons
+        ]
+        errors.encode("cp949")
+        assert "SECRET" not in errors
+        assert "Traceback" not in errors
+
+
+def test_web_server_unhandled_exception_logging_is_unchanged(capsys):
+    class RaisingWebHandler(serve.NoCacheHandler):
+        def do_GET(self):
+            raise RuntimeError("WEB_BOUNDARY_SENTINEL")
+
+    with _running(RaisingWebHandler, serve.ROOT) as url:
+        assert _raw_request(url, "GET / HTTP/1.1") == b""
+    errors = capsys.readouterr().err
+    assert "Traceback" in errors
+    assert "WEB_BOUNDARY_SENTINEL" in errors
+
+
+@pytest.mark.parametrize("args,expected,address,handler_cls", [
+    (["--scene3d", "8123"], "scene3d", ("127.0.0.1", 8123), serve.Scene3DHandler),
+    (["8124"], "web", ("0.0.0.0", 8124), serve.NoCacheHandler),
+])
+def test_main_uses_the_scene3d_error_boundary_only_for_scene3d(monkeypatch, capsys, args, expected, address, handler_cls):
+    seen = []
+
+    class FakeServer:
+        def __init__(self, kind, bound, handler):
+            seen.append((kind, bound, handler.func))
+
+        def __enter__(self):
+            return self
+
+        def serve_forever(self):
+            raise KeyboardInterrupt
+
+        def __exit__(self, *exc):
+            seen.append("closed")
+
+    monkeypatch.setattr(serve, "Scene3DHTTPServer", lambda *a: FakeServer("scene3d", *a))
+    monkeypatch.setattr(serve, "ThreadingHTTPServer", lambda *a: FakeServer("web", *a))
+    monkeypatch.setattr(serve.sys, "argv", ["serve.py", *args])
+    serve.main()
+    assert seen == [(expected, address, handler_cls), "closed"]
+    assert "종료" in capsys.readouterr().out

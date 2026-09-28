@@ -1,4 +1,4 @@
-/* scene3d/core/editor.js — 차량 편집 상태(추가·선택)
+/* scene3d/core/editor.js — 차량 편집 상태(추가·선택·이동·삭제·되돌리기)
    ════════════════════════════════════════════════════════════
    흐름: 준비 확인(gate) → 추가 요청 → 공통 배치 검사(core/placement.js)
          → 확정 기록 완성 → 화면에 붙이기(view.addVehicle) → 메모리 확정.
@@ -9,23 +9,43 @@
      가 [기존 ID…, 새 ID] 와 정확히 같을 때만 메모리에 확정한다. 예외 없이 붙지 않았으면
      (화면이 그대로면) 확정하지 않고, 그 밖의 차이면 편집을 막는다(VIEW_STATE_DIVERGED).
      추가 시작과 요청 첫머리에서도 대조해, 이미 어긋난 화면에서는 확정하지 않는다.
-   ★ 도구는 값 하나(tool)다. 평소에는 선택(SELECT)이고 추가를 켜면 ADD 다. 두 모드가 함께
-     켜질 수 없다. 추가 모드가 아닐 때의 클릭은 추가 요청으로 받지 않는다. 추가는 한 번
-     요청하면 결과와 관계없이 끝난다. 도구가 바뀔 때마다 세션 번호가 바뀌어(addSession·
-     selectSession), 화면 쪽은 누름이 지금 도구에서 시작됐는지 가릴 수 있다. 요청과 화면
-     변경은 동기라 요청 사이에 끼어드는 요청이 없다.
+   ★ 도구는 값 하나(tool)다. 평소에는 선택(SELECT)이고 추가를 켜면 ADD, 선택한 차를 끄는
+     동안은 MOVE 다. 여러 모드가 함께 켜질 수 없다. 추가 모드가 아닐 때의 클릭은 추가 요청으로
+     받지 않는다. 추가와 이동은 한 번 요청하면 결과와 관계없이 끝난다. 도구가 바뀔 때마다
+     세션 번호가 바뀌어(addSession·selectSession·moveSession), 화면 쪽은 누름이 지금 도구에서
+     시작됐는지 가릴 수 있다. 요청과 화면 변경은 동기라 요청 사이에 끼어드는 요청이 없다.
    ★ 선택은 차량 ID 하나(selected)다. 확정 배치·기록·스냅샷에 넣지 않는다. 선택 요청도
      "준비 확인 → 요청 → 검사 → 화면에 강조 → 화면이 보고한 강조 확인 → 메모리 반영"
      순서다. 화면 강조와 기억한 선택이 어긋나면 선택만 풀고 계속한다(2026-09-23 사용자
      결정: 저장 기능이 없어 새로고침하면 놓은 차가 모두 사라지므로). 풀지도 못하면 편집을
      막는다. 선택은 배치를 바꾸지 않으므로 배치 정책이 없어도 된다(selectGate).
+   ★ 이동은 선택한 차량(화면이 보라색으로 강조한 차)만 옮긴다. 끌기를 시작하면 도구가
+     MOVE 가 되고(beginMove), 끄는 동안의 임시 위치는 확정 배치를 바꾸지 않는다(previewMove).
+     뗄 때(commitMove) 추가와 같은 순서로 "준비 확인 → 선택 대조 → 공통 배치 검사(자기
+     자신은 비교에서 뺀다) → 확정 기록 완성 → 화면에서 옮기기(view.moveVehicle) → 화면이
+     보고한 위치(view.vehiclePose) 확인 → 메모리 확정" 을 거친다. 화면이 그대로면 확정하지
+     않고, 그 밖의 차이면 편집을 막는다. 거부·취소·실패 때는 이전 확정 배치가 그대로다.
+     놓을 구역의 기본 방향을 쓰므로 다른 방향의 구역으로 옮기면 방향도 그 구역을 따른다
+     (회전 기능이 아니라 추가와 같은 규칙이다).
+   ★ 미리보기(previewAdd·previewMove)는 확정과 같은 판정 함수(evaluate)를 쓴다. 상태를
+     바꾸지 않고 사건도 남기지 않는다(포인터를 움직일 때마다 불린다).
+   ★ 삭제는 선택 도구에서 선택한 확정 차량 하나만 받는다. 정책 없이도 가능하지만 화면의
+     차량 목록·강조를 먼저 대조하고, 지운 뒤 남은 목록 순서와 선택 해제까지 확인해야 확정한다.
+     일부만 지워졌거나 확인할 수 없으면 이전 기록을 보존하고 편집을 막는다.
+   ★ 화면이 옮기지 못했을 때는 실패한 단계(MOVE_VIEW_CAUSE)와 오류 종류를 남긴다. 편집을 막은
+     결과에는 blocked 를 붙인다(확정 기록은 보존했지만 화면이 원래대로인지 확인하지 못했다).
+   ★ 미리보기 그리기·화면 사건 처리 중 예상 밖 오류는 app 이 잡아 abortOnError 로 넘긴다.
+     진행 중인 추가·이동을 취소하고 unexpected_error 를 남긴 뒤 화면을 대조한다.
    ★ 이번 단위의 화면은 합성 시험 상자(primitive_box, 앞 방향 +x)만 그린다. glTF 모델은
      표시를 구현하지 않았으므로 버튼을 끄고 이유를 보인다.
    ★ 지면 선택 실패 원인은 PICK_CAUSE 한 곳에서 정한다. 목록 밖 원인은 그대로 옮기지
      않고 UNKNOWN 으로 바꾼다(화면 대역이 바뀌어도 로그에 자유 문장이 들어가지 않게).
-   ★ 이동·삭제·되돌리기·저장은 이번 범위가 아니다. 새로 놓은 차를 자동으로 선택하지 않는다.
+   ★ 되돌리기는 같은 세션의 확정 변경만 역순으로 취소한다(core/history.js). 화면의 ID·자세·
+     강조를 전후 대조한 뒤에만 기록을 바꾸고 이력을 소비한다. 선택과 ID 발급 순서는 되돌리지
+     않는다. 저장·회전·다시 실행(Redo)은 없다. 새로 놓은 차를 자동으로 선택하지 않는다.
    ════════════════════════════════════════════════════════════ */
 import { EVENT, errorName, safeLogId, silentLog } from "./events.js";
+import { EDIT_KIND, UNDO_ERROR, UNDO_VIEW_CAUSE, createHistory, undoTarget } from "./history.js";
 import { checkPlacement, pickArea } from "./placement.js";
 import { POLICY_BASIS, POLICY_ERROR, rulesForMode } from "./policy.js";
 import { MODE } from "./readiness.js";
@@ -51,12 +71,74 @@ export const PICK_CAUSE = Object.freeze({
   VEHICLE_HIT: "VEHICLE_HIT",
   CCTV_HIT: "CCTV_HIT",
   NO_GROUND_HIT: "NO_GROUND_HIT",
+  OUTSIDE_VIEW: "OUTSIDE_VIEW",
   VIEW_HAS_NO_SIZE: "VIEW_HAS_NO_SIZE",
   UNKNOWN: "UNKNOWN_PICK_CAUSE",
 });
 
-/** 편집 도구. 값 하나라 두 모드가 함께 켜질 수 없다. 이동 단위에서 MOVE 를 더한다. */
-export const TOOL = Object.freeze({ SELECT: "SELECT", ADD: "ADD" });
+/** 편집 도구. 값 하나라 여러 모드가 함께 켜질 수 없다. MOVE 는 선택한 차를 끄는 동안만 켜진다. */
+export const TOOL = Object.freeze({ SELECT: "SELECT", ADD: "ADD", MOVE: "MOVE" });
+
+/** 이동을 시작하지 않았거나 거부한 이유. 지면 점이 없을 때는 추가와 같은 코드를 쓴다. */
+export const MOVE_ERROR = Object.freeze({
+  VIEW_CANNOT_MOVE: "VIEW_CANNOT_MOVE",
+  NOT_SELECTED: "MOVE_TARGET_NOT_SELECTED",
+  NO_GROUND_POINT: ADD_ERROR.NO_GROUND_POINT,
+  VIEW_MOVE_FAILED: "VIEW_MOVE_FAILED",
+});
+
+/**
+ * 화면에서 옮기기가 실패한 단계(거부 사건의 cause). 유지보수 때 옮기기 함수와 위치 확인 함수 중
+ * 어디가 고장 났는지 가르려고 둔다. 오류는 종류 이름만 error 로 남기고 본문·좌표는 남기지 않는다.
+ * NOT_MOVED        예외 없이 끝났지만 화면 위치가 옛 자리 그대로다(거부하고 계속)
+ * MOVED_ELSEWHERE  새 자리도 옛 자리도 아닌 곳으로 옮겼다(편집 차단)
+ * THREW_AFTER_MOVE 새 자리로 옮긴 뒤 예외를 던졌다(편집 차단)
+ * POSE_UNREADABLE  옮긴 뒤 화면 위치를 읽지 못했다(편집 차단)
+ */
+export const MOVE_VIEW_CAUSE = Object.freeze({
+  NOT_MOVED: "VIEW_DID_NOT_MOVE",
+  MOVED_ELSEWHERE: "VIEW_MOVED_ELSEWHERE",
+  THREW_AFTER_MOVE: "VIEW_THREW_AFTER_MOVE",
+  POSE_UNREADABLE: "VIEW_POSE_UNREADABLE",
+});
+
+/** 선택한 확정 차량 하나의 삭제를 거부한 이유. 삭제는 배치 정책을 요구하지 않는다. */
+export const DELETE_ERROR = Object.freeze({
+  TOOL_NOT_SELECT: "DELETE_TOOL_NOT_SELECT",
+  NOT_SELECTED: "DELETE_TARGET_NOT_SELECTED",
+  VIEW_CANNOT_DELETE: "VIEW_CANNOT_DELETE",
+  VIEW_DELETE_FAILED: "VIEW_DELETE_FAILED",
+});
+
+/** 삭제 실패 단계. 오류 종류만 함께 기록하며 오류 본문이나 화면이 돌려준 임의 ID는 남기지 않는다. */
+export const DELETE_VIEW_CAUSE = Object.freeze({
+  NOT_DELETED: "VIEW_DID_NOT_DELETE",
+  THREW_AFTER_DELETE: "VIEW_THREW_AFTER_DELETE",
+  IDS_MISMATCH: "VIEW_DELETE_IDS_MISMATCH",
+  SELECTION_NOT_CLEARED: "VIEW_DELETE_SELECTION_NOT_CLEARED",
+  IDS_UNREADABLE: "VIEW_DELETE_IDS_UNREADABLE",
+  SELECTION_UNREADABLE: "VIEW_DELETE_SELECTION_UNREADABLE",
+});
+
+/**
+ * 편집 중 예상 밖 오류가 난 곳(unexpected_error 의 code). app 이 미리보기·화면 사건·뷰 콜백의
+ * 오류를 모아 editor.abortOnError 로 넘긴다.
+ */
+export const EDIT_FAULT = Object.freeze({
+  PREVIEW_FAILED: "PREVIEW_FAILED",
+  HANDLER_FAILED: "EDIT_HANDLER_FAILED",
+  VIEW_RENDER_FAILED: "VIEW_RENDER_FAILED",
+});
+
+/**
+ * 오류 뒤 정리에서 화면이 편집 상태를 보여 주지 못해 편집을 막은 원인(view_state_diverged 의 cause).
+ * PREVIEW_NOT_CLEARED 미리보기를 지우지 못했다(확정 상태가 아닌 차가 남았을 수 있다)
+ * VIEW_NOT_REDRAWN    3D 화면을 다시 그리지 못했다(화면에 보이는 것이 옛 상태일 수 있다)
+ */
+export const FAULT_BLOCK = Object.freeze({
+  PREVIEW_NOT_CLEARED: "PREVIEW_NOT_CLEARED",
+  VIEW_NOT_REDRAWN: "VIEW_NOT_REDRAWN",
+});
 
 /** 선택 요청을 거부한 이유. */
 export const SELECT_ERROR = Object.freeze({
@@ -87,6 +169,8 @@ export const SELECT_CLEAR = Object.freeze({
   ESCAPE: "ESCAPE",
   MISMATCH: "SELECTION_MISMATCH",
   VIEW_STATE_DIVERGED: "VIEW_STATE_DIVERGED",
+  DELETE: "VEHICLE_DELETED",
+  UNDO: "EDIT_UNDONE",
 });
 
 /** 선택을 막는 편집 차단 이유. 배치 정책·모델 문제는 선택을 막지 않는다. */
@@ -116,34 +200,54 @@ function deepFreeze(o) {
 
 const isPoint = (p) => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === "number" && Number.isFinite(v));
 const sameIds = (a, b) => Array.isArray(a) && a.length === b.length && a.every((x, i) => x === b[i]);
+/** 화면이 보고한 자세가 쓸 수 있는 형식인가(중심 [동, 북]과 유한한 방향). */
+const isPose = (p) => Boolean(p) && isPoint(p.center_m) && typeof p.heading_deg === "number" && Number.isFinite(p.heading_deg);
+/** 화면이 보고한 자세 a 가 기록 b 의 중심·방향과 정확히 같은가. 화면 값은 확인 전이라 형식부터 본다. */
+const samePose = (a, b) => isPose(a)
+  && a.center_m[0] === b.center_m[0] && a.center_m[1] === b.center_m[1] && a.heading_deg === b.heading_deg;
+/** error 가 있을 때만 붙인다(결과·기록에 빈 키를 만들지 않는다). */
+const withError = (reason, error) => (error === undefined ? reason : { ...reason, error });
+const knownCause = (pick) => (Object.values(PICK_CAUSE).includes(pick?.cause) ? pick.cause : PICK_CAUSE.UNKNOWN);
 
 /**
  * result     settleView 가 돌려준 결과
  * policyRead loadPolicy 결과({ ok, policy } | { ok: false, code })
- * view       { addVehicle(record), vehicleIds(), setSelected(id|null), selectedIds() } 또는 null
+ * view       { addVehicle(record), vehicleIds(), setSelected(id|null), selectedIds(),
+ *              moveVehicle(record), vehiclePose(id), removeVehicle(id), restoreVehicle(record, index) } 또는 null
  *            setSelected 는 없는 ID면 아무것도 바꾸기 전에 던진다. selectedIds 는 강조한 차량 ID 배열이다.
- *            addVehicle 은 이미 있는 차량의 강조를 바꾸지 않는다.
- *            선택 함수가 없는 화면이면 선택만 막고 추가는 계속한다. 누른 곳 판정 pickVehicle(x, y)
- *            → { ok: true, placementId } | { ok: false, cause } 은 app 이 부른다(VE-B 와 맞출 항목).
+ *            addVehicle·moveVehicle 은 차량의 강조와 차량 목록 순서를 바꾸지 않는다.
+ *            moveVehicle 은 같은 ID 차량을 새 기록의 자리·방향으로 옮기며 모두 되거나 아무것도 바뀌지
+ *            않는다. vehiclePose 는 화면 차량의 { center_m, heading_deg }(없으면 null)다.
+ *            선택 함수가 없는 화면이면 선택만 막고 추가는 계속한다. 이동 함수가 없으면 이동만 막는다.
+ *            removeVehicle 은 해당 차량 하나와 그 강조만 지우고 나머지 차량의 순서를 보존한다.
+ *            삭제 함수가 없으면 삭제만 막는다. 삭제 뒤 ID 목록·강조를 확인한 뒤에만 기록을 바꾼다.
+ *            restoreVehicle은 삭제 취소용으로 원래 ID 차량을 원래 순서에 다시 만든다.
+ *            되돌리기는 해당 역연산 함수와 vehiclePose가 없으면 막는다(VE-B와 맞출 항목).
+ *            누른 곳 판정 pickVehicle(x, y) → { ok: true, placementId } | { ok: false, cause },
+ *            지면 판정 pickGround(x, y, 무시할 차량 ID) 와 미리보기 표시(showPreview·hidePreview)는
+ *            app 이 부른다(VE-B 와 맞출 항목).
  * log        core/events.js 로거
  */
 export function createEditor({ result, policyRead, view, log = silentLog }) {
   const scene = result.scene;
   const mode = result.mode;
   let placements = [];
+  const history = createHistory();
   let next = 1;
   let tool = TOOL.SELECT;
   let session = 0;
   let diverged = false;
   let selected = null;
+  let movingId = null;          // 끌고 있는 차량 ID. 도구가 MOVE 일 때만 값이 있다
   let mismatchCleared = false;  // 이번 요청 중 어긋난 선택을 풀었는가(결과에 붙인다)
   let startSelected = null;     // 이번 선택 요청을 시작할 때의 선택(결과의 changed 를 사실대로 적는다)
 
-  /** 도구를 바꾼다. 바뀔 때만 세션 번호를 올린다. */
+  /** 도구를 바꾼다. 바뀔 때만 세션 번호를 올린다. MOVE 를 벗어나면 끌던 차량도 잊는다. */
   function setTool(next) {
     if (tool !== next) {
       tool = next;
       session += 1;
+      if (next !== TOOL.MOVE) movingId = null;
     }
   }
 
@@ -183,10 +287,11 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
     }
   }
 
-  function markDiverged() {
+  /** 편집을 막는다. detail 은 막은 원인({ cause, error }, 목록에 있는 코드와 오류 종류만)이다. */
+  function markDiverged(detail = {}) {
     diverged = true;
     setTool(TOOL.SELECT);
-    log.emit(EVENT.VIEW_STATE_DIVERGED, { ...head(), code: EDIT_BLOCK.VIEW_STATE_DIVERGED });
+    log.emit(EVENT.VIEW_STATE_DIVERGED, { ...head(), code: EDIT_BLOCK.VIEW_STATE_DIVERGED, cause: detail.cause, error: detail.error });
     if (selected !== null) {
       // 편집이 막혔으니 선택도 푼다. 화면 강조를 못 풀어도 편집이 막혀 있어 쓰일 곳이 없다.
       const prev = selected;
@@ -202,15 +307,21 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
     if (!sameIds(viewIds(), placements.map((p) => p.placement_id))) markDiverged();
   }
 
-  function reject(reasons, checks = null) {
+  /** 거부 사건을 이유마다 한 줄씩 남긴다. 삭제는 자체 사전·사후 대조를 하므로 중복 조회를 끈다. */
+  function logRejected(event, reasons, extra = {}, { checkView = true } = {}) {
     reasons.forEach((x, i) => {
-      log.emit(EVENT.PLACEMENT_REJECTED, {
-        ...(i === 0 ? head() : { mode }),
-        code: x.code, cause: x.cause, area_id: safeLogId(x.area_id), against_id: safeLogId(x.against_id), error: x.error,
+      log.emit(event, {
+        ...(i === 0 ? head() : { mode }), ...extra,
+        code: x.code, cause: x.cause, area_id: safeLogId(x.area_id), against_id: safeLogId(x.against_id),
+        check: ["edit_area", "building", "vehicle", "road"].includes(x.check) ? x.check : undefined, error: x.error,
       });
     });
-    verifyView();
-    return { ok: false, reasons, checks };
+    if (checkView) verifyView();
+  }
+
+  function reject(reasons, checks = null) {
+    logRejected(EVENT.PLACEMENT_REJECTED, reasons);
+    return { ok: false, reasons, checks, blocked: diverged };
   }
 
   function basisOf(area, policyBasis) {
@@ -219,6 +330,61 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
     const allActual = statuses.every((s) => s === VALUE_STATUS.ACTUAL);
     return policyBasis === POLICY_BASIS.AGREED && allActual && MODE[mode] === SOURCE_KIND.REAL
       ? PLACEMENT_BASIS.AGREED_POLICY : PLACEMENT_BASIS.TEST_CONDITION;
+  }
+
+  /**
+   * 차량 중심 point 에 놓는 후보를 공통 배치 검사로 판정한다. 추가·이동·미리보기가 모두 이 함수를
+   * 쓴다. excludeId 는 비교에서 뺄 확정 차량(이동하는 자기 자신). 정책이 준비된 뒤에만 부른다.
+   * → { ok, reasons, checks, area(구역을 못 고르면 null), check(checkPlacement 결과 또는 null) }
+   */
+  function evaluate(point, excludeId) {
+    const picked = pickArea(point, scene.edit_areas);
+    if (!picked.ok) return { ok: false, reasons: picked.reasons, checks: picked.checks, area: null, check: null };
+    const check = checkPlacement({
+      candidate: { center: point, area: picked.area, dims: scene.vehicle_asset.dimensions_m },
+      buildings: scene.base_objects.filter((o) => o.role === "building"),
+      others: placements.filter((p) => p.placement_id !== excludeId),
+      rules: rulesForMode(policyRead.policy, mode).rules,
+    });
+    return { ok: check.ok, reasons: check.reasons, checks: check.checks, area: picked.area, check };
+  }
+
+  /** 검사를 통과한 후보로 확정 기록을 만든다. 추가와 이동이 같은 모양의 기록을 쓴다. */
+  function recordFor(placementId, point, area, check) {
+    const asset = scene.vehicle_asset;
+    const policyBasis = rulesForMode(policyRead.policy, mode).basis;
+    return deepFreeze({
+      placement_id: placementId,
+      asset_id: asset.asset_id,
+      area_id: area.area_id,
+      center_m: [point[0], point[1]],
+      heading_deg: check.heading,
+      size_basis: asset.size_basis,
+      dimensions_m: { length: asset.dimensions_m.length, width: asset.dimensions_m.width, height: asset.dimensions_m.height },
+      footprint_m: check.footprint.map(([e, n]) => [e, n]),
+      policy_version: policyRead.policy.version,
+      policy_basis: policyBasis,
+      basis: basisOf(area, policyBasis),
+      checks: { ...check.checks },
+    });
+  }
+
+  /**
+   * 미리보기. 지면 판정 pick 을 받아 확정과 같은 판정을 내고, 그릴 자세를 붙인다.
+   * 구역을 못 고르면 방향을 알 수 없어 자세가 없다(pose: null). 상태를 바꾸거나 사건을 남기지 않는다.
+   * → { ok, pose: { center_m, heading_deg, dimensions_m } | null, reasons, checks }
+   */
+  function preview(pick, excludeId) {
+    if (!pick?.ok || !isPoint(pick.point)) {
+      return { ok: false, pose: null, reasons: [{ code: ADD_ERROR.NO_GROUND_POINT, cause: knownCause(pick) }], checks: null };
+    }
+    const ev = evaluate(pick.point, excludeId);
+    const d = scene.vehicle_asset.dimensions_m;
+    const pose = ev.check
+      ? { center_m: [pick.point[0], pick.point[1]], heading_deg: ev.check.heading,
+        dimensions_m: { length: d.length, width: d.width, height: d.height } }
+      : null;
+    return { ok: ev.ok, pose, reasons: ev.reasons, checks: ev.checks };
   }
 
   /**
@@ -248,60 +414,39 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
     verifyView();
     const g = gate();
     if (!g.ok) return reject(g.reasons);
-    if (!pick?.ok || !isPoint(pick.point)) {
-      const cause = Object.values(PICK_CAUSE).includes(pick?.cause) ? pick.cause : PICK_CAUSE.UNKNOWN;
-      return reject([{ code: ADD_ERROR.NO_GROUND_POINT, cause }]);
-    }
+    if (!pick?.ok || !isPoint(pick.point)) return reject([{ code: ADD_ERROR.NO_GROUND_POINT, cause: knownCause(pick) }]);
 
-    const picked = pickArea(pick.point, scene.edit_areas);
-    if (!picked.ok) return reject(picked.reasons, picked.checks);
-
-    const { rules, basis: policyBasis } = rulesForMode(policyRead.policy, mode);
-    const asset = scene.vehicle_asset;
-    const check = checkPlacement({
-      candidate: { center: pick.point, area: picked.area, dims: asset.dimensions_m },
-      buildings: scene.base_objects.filter((o) => o.role === "building"),
-      others: placements,
-      rules,
-    });
-    if (!check.ok) return reject(check.reasons, check.checks);
-
-    const record = deepFreeze({
-      placement_id: `veh-${next}`,
-      asset_id: asset.asset_id,
-      area_id: picked.area.area_id,
-      center_m: [pick.point[0], pick.point[1]],
-      heading_deg: check.heading,
-      size_basis: asset.size_basis,
-      dimensions_m: { length: asset.dimensions_m.length, width: asset.dimensions_m.width, height: asset.dimensions_m.height },
-      footprint_m: check.footprint.map(([e, n]) => [e, n]),
-      policy_version: policyRead.policy.version,
-      policy_basis: policyBasis,
-      basis: basisOf(picked.area, policyBasis),
-      checks: { ...check.checks },
-    });
+    const ev = evaluate(pick.point, null);
+    if (!ev.ok) return reject(ev.reasons, ev.checks);
+    const record = recordFor(`veh-${next}`, pick.point, ev.area, ev.check);
 
     const before = placements.map((p) => p.placement_id);
     try {
       view.addVehicle(record);
     } catch (e) {
-      return reject([{ code: ADD_ERROR.VIEW_ATTACH_FAILED, error: errorName(e) }], check.checks);
+      return reject([{ code: ADD_ERROR.VIEW_ATTACH_FAILED, error: errorName(e) }], ev.checks);
     }
     const after = viewIds();
     if (!sameIds(after, [...before, record.placement_id])) {
       if (sameIds(after, before)) {
-        return reject([{ code: ADD_ERROR.VIEW_ATTACH_FAILED, cause: NOT_ATTACHED }], check.checks);
+        return reject([{ code: ADD_ERROR.VIEW_ATTACH_FAILED, cause: NOT_ATTACHED }], ev.checks);
       }
       markDiverged();
-      return reject([{ code: EDIT_BLOCK.VIEW_STATE_DIVERGED }], check.checks);
+      return reject([{ code: EDIT_BLOCK.VIEW_STATE_DIVERGED }], ev.checks);
     }
     // 화면에 붙은 것을 확인했다. 여기부터는 예외가 날 수 없는 대입만 한다.
+    history.record(EDIT_KIND.ADD, null, record, placements.length);
     placements = [...placements, record];
     next += 1;
     log.emit(EVENT.PLACEMENT_COMMITTED, {
       ...head(), placement_id: record.placement_id, area_id: safeLogId(record.area_id),
     });
-    return { ok: true, record, reasons: [], checks: check.checks };
+    return { ok: true, record, reasons: [], checks: ev.checks };
+  }
+
+  /** 추가 모드에서 포인터가 가리키는 곳의 미리보기. 추가 모드가 아니면 null. */
+  function previewAdd(pick) {
+    return tool === TOOL.ADD ? preview(pick, null) : null;
   }
 
   // ── 선택 ──────────────────────────────────────────────
@@ -333,7 +478,11 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
    * 화면 강조를 풀지 못하면 편집을 막는다. 맞췄으면 true.
    */
   function clearMismatch() {
-    try { view.setSelected(null); } catch { /* 아래 확인에서 걸린다 */ }
+    try { view.setSelected(null); } catch (error) {
+      // 해제 뒤 예외여도 아래 확인으로 복구할 수 있다. 실패했던 호출의 원인은 따로 보존한다.
+      log.emit(EVENT.SELECTION_REJECTED, { ...head(), code: SELECT_ERROR.VIEW_SELECT_FAILED,
+        phase: "CLEAR_MISMATCH", error: errorName(error) });
+    }
     if (!sameIds(viewSelected(), [])) {
       // 선택은 markDiverged 가 풀고 selection_cleared(VIEW_STATE_DIVERGED)를 남긴다.
       markDiverged();
@@ -449,6 +598,436 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
     return finish(applySelection(null, { code: SELECT_CLEAR.ESCAPE }));
   }
 
+  // ── 삭제 ──────────────────────────────────────────────
+
+  /** 버튼과 요청이 함께 쓰는 순수 판정. 배치 정책은 필요 없고 확정 차량의 선택만 삭제 대상이다. */
+  function deleteGate() {
+    const reasons = [...selectGate().reasons];
+    if (tool !== TOOL.SELECT) reasons.push({ code: DELETE_ERROR.TOOL_NOT_SELECT });
+    if (view && (typeof view.removeVehicle !== "function" || typeof view.vehicleIds !== "function")) {
+      reasons.push({ code: DELETE_ERROR.VIEW_CANNOT_DELETE });
+    }
+    if (selected === null || !placements.some((p) => p.placement_id === selected)) {
+      reasons.push({ code: DELETE_ERROR.NOT_SELECTED });
+    }
+    return { ok: reasons.length === 0, reasons };
+  }
+
+  /** 삭제 전후 목록을 독립 사본으로 읽는다. 읽기 오류 종류를 보존하고 빈칸 배열도 거부한다. */
+  function readDeleteList(method, cause) {
+    try {
+      const value = view[method]();
+      const ids = Array.isArray(value) ? Array.from(value) : null;
+      if (ids && ids.every((id) => typeof id === "string")) return { ids };
+      return { ids: null, reason: { code: EDIT_BLOCK.VIEW_STATE_DIVERGED, cause } };
+    } catch (e) {
+      return { ids: null, reason: { code: EDIT_BLOCK.VIEW_STATE_DIVERGED, cause, error: errorName(e) } };
+    }
+  }
+
+  function readDeleteState() {
+    const ids = readDeleteList("vehicleIds", DELETE_VIEW_CAUSE.IDS_UNREADABLE);
+    const marks = readDeleteList("selectedIds", DELETE_VIEW_CAUSE.SELECTION_UNREADABLE);
+    return { ids: ids.ids, marks: marks.ids, reasons: [ids.reason, marks.reason].filter(Boolean) };
+  }
+
+  /** 삭제 결과의 changed 는 확정 차량이 지워졌을 때만 true다. 선택 복구는 별도 표시한다. */
+  function rejectDelete(id, reasons) {
+    logRejected(EVENT.DELETE_REJECTED, reasons, { placement_id: id ?? undefined }, { checkView: false });
+    const out = { ok: false, changed: false, selected, reasons };
+    if (id !== null) out.placementId = id;
+    if (diverged) out.blocked = true;
+    if (mismatchCleared) out.mismatchCleared = true;
+    mismatchCleared = false;
+    return out;
+  }
+
+  function blockDelete(id, reasons) {
+    markDiverged(reasons.find((r) => r.code === EDIT_BLOCK.VIEW_STATE_DIVERGED));
+    return rejectDelete(id, reasons);
+  }
+
+  /**
+   * 사전 강조가 어긋났으면 삭제하지 않고 선택만 푼다. 복구의 읽기 실패도 원인과 오류 종류를 남긴다.
+   * 이 정리가 차량 목록까지 바꾸었으면 단순 선택 복구가 아니므로 편집을 막는다.
+   */
+  function recoverDeleteSelection(id, before) {
+    let recoveryError;
+    try { view.setSelected(null); } catch (e) { recoveryError = errorName(e); }
+    const after = readDeleteState();
+    if (after.reasons.length) {
+      if (recoveryError !== undefined) after.reasons.push({ code: SELECT_ERROR.VIEW_SELECT_FAILED, error: recoveryError });
+      return blockDelete(id, after.reasons);
+    }
+    if (!sameIds(after.ids, before) || !sameIds(after.marks, [])) {
+      const cause = !sameIds(after.ids, before) ? DELETE_VIEW_CAUSE.IDS_MISMATCH : DELETE_VIEW_CAUSE.SELECTION_NOT_CLEARED;
+      return blockDelete(id, [withError({ code: EDIT_BLOCK.VIEW_STATE_DIVERGED, cause }, recoveryError)]);
+    }
+    selected = null;
+    mismatchCleared = true;
+    log.emit(EVENT.SELECTION_CLEARED, { ...head(), placement_id: id, code: SELECT_CLEAR.MISMATCH });
+    return rejectDelete(id, [withError({ code: DELETE_ERROR.NOT_SELECTED, cause: SELECT_CLEAR.MISMATCH }, recoveryError)]);
+  }
+
+  /**
+   * 선택한 확정 차량 하나만 지운다. 화면의 남은 ID 순서·강조 해제가 확인돼야 메모리도 확정한다.
+   * 화면이 그대로면 거부하고 계속하며, 일부 삭제·조회 실패·삭제 후 예외이면 기록을 보존하고 막는다.
+   * 선택 도구의 요청은 거부돼도 세션을 바꿔, 버튼을 누르기 전에 시작한 선택·이동 누름을 무효화한다.
+   * 추가·이동 중에는 도구·세션·임시 상태를 바꾸지 않는다.
+   */
+  function requestDelete() {
+    const id = selected;
+    log.emit(EVENT.DELETE_REQUESTED, { ...head(), placement_id: id ?? undefined });
+    if (tool !== TOOL.SELECT) return rejectDelete(id, [{ code: DELETE_ERROR.TOOL_NOT_SELECT }]);
+    session += 1;
+    mismatchCleared = false;
+    const g = deleteGate();
+    if (!g.ok) return rejectDelete(id, g.reasons);
+
+    const before = placements.map((p) => p.placement_id);
+    const start = readDeleteState();
+    if (start.reasons.length) return blockDelete(id, start.reasons);
+    if (!sameIds(start.ids, before)) {
+      return blockDelete(id, [{ code: EDIT_BLOCK.VIEW_STATE_DIVERGED, cause: DELETE_VIEW_CAUSE.IDS_MISMATCH }]);
+    }
+    if (!sameIds(start.marks, [id])) return recoverDeleteSelection(id, before);
+
+    const remaining = placements.filter((p) => p.placement_id !== id);
+    const want = remaining.map((p) => p.placement_id);
+    let removeError;
+    try { view.removeVehicle(id); } catch (e) { removeError = errorName(e); }
+    const after = readDeleteState();
+    if (after.reasons.length) {
+      // 조회 오류가 삭제 함수 오류를 덮지 않도록 둘 다 남긴다.
+      if (removeError !== undefined) after.reasons.push({ code: DELETE_ERROR.VIEW_DELETE_FAILED, error: removeError });
+      return blockDelete(id, after.reasons);
+    }
+    if (removeError === undefined && sameIds(after.ids, want) && sameIds(after.marks, [])) {
+      // 화면 삭제와 선택 해제를 확인했다. 여기부터는 예외가 날 수 없는 대입만 한다.
+      history.record(EDIT_KIND.DELETE, placements.find((p) => p.placement_id === id), null,
+        placements.findIndex((p) => p.placement_id === id));
+      placements = remaining;
+      selected = null;
+      log.emit(EVENT.VEHICLE_DELETED, { ...head(), placement_id: id });
+      log.emit(EVENT.SELECTION_CLEARED, { ...head(), placement_id: id, code: SELECT_CLEAR.DELETE });
+      return { ok: true, changed: true, placementId: id, selected: null, reasons: [] };
+    }
+    if (sameIds(after.ids, before) && sameIds(after.marks, [id])) {
+      return rejectDelete(id, [removeError === undefined
+        ? { code: DELETE_ERROR.VIEW_DELETE_FAILED, cause: DELETE_VIEW_CAUSE.NOT_DELETED }
+        : { code: DELETE_ERROR.VIEW_DELETE_FAILED, error: removeError }]);
+    }
+    let cause;
+    if (!sameIds(after.ids, want)) cause = DELETE_VIEW_CAUSE.IDS_MISMATCH;
+    else if (!sameIds(after.marks, [])) cause = DELETE_VIEW_CAUSE.SELECTION_NOT_CLEARED;
+    else cause = DELETE_VIEW_CAUSE.THREW_AFTER_DELETE;
+    return blockDelete(id, [withError({ code: EDIT_BLOCK.VIEW_STATE_DIVERGED, cause }, removeError)]);
+  }
+
+  // ── 이동 ──────────────────────────────────────────────
+
+  const canMove = () => Boolean(view) && typeof view.moveVehicle === "function" && typeof view.vehiclePose === "function";
+
+  /** 이동을 할 수 있는가. 확정 배치를 바꾸므로 추가와 같은 판정(gate)에 화면의 이동 기능을 더한다. */
+  function moveGate() {
+    const reasons = [...gate().reasons];
+    if (view && !canMove()) reasons.push({ code: MOVE_ERROR.VIEW_CANNOT_MOVE });
+    return { ok: reasons.length === 0, reasons };
+  }
+
+  /** 화면이 보고한 차량 자세. → { pose }(형식은 부른 쪽이 isPose 로 본다) | { pose: null, error: 오류 종류 } */
+  function readPose(id) {
+    try {
+      return { pose: view.vehiclePose(id) ?? null };
+    } catch (e) {
+      return { pose: null, error: errorName(e) };
+    }
+  }
+
+  /**
+   * 결과에 이번 요청 중 어긋난 선택을 풀었는지 붙이고 표시를 되돌린다. 편집이 막혀 있으면
+   * blocked 를 붙인다. 이때 확정 기록은 보존했지만 화면 상태가 달라 "원래 자리 그대로"라고 말할 수 없다.
+   */
+  function moveResult(res) {
+    const out = { ...res, selected };
+    if (mismatchCleared) out.mismatchCleared = true;
+    if (diverged) out.blocked = true;
+    mismatchCleared = false;
+    return out;
+  }
+
+  function rejectMove(id, reasons, checks = null) {
+    logRejected(EVENT.MOVE_REJECTED, reasons, { placement_id: id });
+    return moveResult({ ok: false, changed: false, placementId: id, reasons, checks });
+  }
+
+  /**
+   * 선택한 차량 target 을 끌기 시작한다(포인터가 처음 움직일 때). 선택 도구가 아니면 받지 않는다.
+   * 이동할 수 없거나 target 이 지금 강조된 선택이 아니면 도구를 바꾸지 않고 이유를 돌려준다.
+   * 시작은 확정 배치를 바꾸지 않아 사건을 남기지 않는다(추가 모드 시작과 같다).
+   */
+  function beginMove(target) {
+    if (tool !== TOOL.SELECT) return { ok: false, ignored: true, reasons: [] };
+    mismatchCleared = false;
+    verifyView();
+    verifySelection();
+    const g = moveGate();
+    if (!g.ok) return moveResult({ ok: false, stage: "begin", reasons: g.reasons });
+    if (selected === null || target !== selected) {
+      return moveResult({ ok: false, stage: "begin", reasons: [{ code: MOVE_ERROR.NOT_SELECTED }] });
+    }
+    setTool(TOOL.MOVE);
+    movingId = target;
+    return moveResult({ ok: true, stage: "begin", placementId: target });
+  }
+
+  /** 끄는 동안 포인터가 가리키는 곳의 미리보기. 끌고 있는 차는 비교에서 뺀다. 이동 중이 아니면 null. */
+  function previewMove(pick) {
+    return tool === TOOL.MOVE ? preview(pick, movingId) : null;
+  }
+
+  /**
+   * 뗀 곳(pick 은 view.pickGround 결과)으로 끌던 차를 옮긴다. 결과와 관계없이 이동은 끝난다.
+   * 유효하고 화면이 새 자리를 보고할 때만 메모리에 확정한다.
+   */
+  function commitMove(pick) {
+    if (tool !== TOOL.MOVE) return { ok: false, ignored: true, changed: false, reasons: [], checks: null };
+    const id = movingId;
+    setTool(TOOL.SELECT);
+    mismatchCleared = false;
+    verifyView();
+    verifySelection();
+    const g = moveGate();
+    if (!g.ok) return rejectMove(id, g.reasons);
+    const prev = placements.find((p) => p.placement_id === id);
+    // 끄는 사이 강조가 어긋나 선택이 풀렸으면 사용자가 보는 보라색 차와 옮길 차가 같다고 할 수 없다.
+    if (selected !== id || !prev) return rejectMove(id, [{ code: MOVE_ERROR.NOT_SELECTED }]);
+    if (!pick?.ok || !isPoint(pick.point)) return rejectMove(id, [{ code: MOVE_ERROR.NO_GROUND_POINT, cause: knownCause(pick) }]);
+
+    const ev = evaluate(pick.point, id);
+    if (!ev.ok) return rejectMove(id, ev.reasons, ev.checks);
+    const record = recordFor(id, pick.point, ev.area, ev.check);
+    // 같은 자리·방향이면 입력이 같아 판정도 같다. 화면을 건드리지 않고 사건도 남기지 않는다.
+    if (samePose(record, prev)) return moveResult({ ok: true, changed: false, record: prev, reasons: [], checks: ev.checks });
+
+    let moveError;
+    try {
+      view.moveVehicle(record);
+    } catch (e) {
+      moveError = errorName(e);
+    }
+    const read = readPose(id);
+    const now = read.pose;
+    if (moveError === undefined && samePose(now, record)) {
+      // 화면이 새 자리를 보고했다. 여기부터는 예외가 날 수 없는 대입만 한다. 목록 순서는 그대로다.
+      history.record(EDIT_KIND.MOVE, prev, record, placements.findIndex((p) => p.placement_id === id));
+      placements = placements.map((p) => (p.placement_id === id ? record : p));
+      log.emit(EVENT.VEHICLE_MOVED, { ...head(), placement_id: id, area_id: safeLogId(record.area_id) });
+      return moveResult({ ok: true, changed: true, record, previous: prev, reasons: [], checks: ev.checks });
+    }
+    if (samePose(now, prev)) {
+      // 화면 위치가 옛 자리임을 확인했다. 화면과 메모리가 같아 편집은 계속한다.
+      return rejectMove(id, [moveError === undefined
+        ? { code: MOVE_ERROR.VIEW_MOVE_FAILED, cause: MOVE_VIEW_CAUSE.NOT_MOVED }
+        : { code: MOVE_ERROR.VIEW_MOVE_FAILED, error: moveError }], ev.checks);
+    }
+    // 화면과 메모리가 같다고 할 수 없다. 어느 단계가 실패했는지와 오류 종류를 남기고 편집을 막는다.
+    let detail;
+    if (!isPose(now)) detail = withError({ cause: MOVE_VIEW_CAUSE.POSE_UNREADABLE }, read.error);
+    else if (samePose(now, record)) detail = withError({ cause: MOVE_VIEW_CAUSE.THREW_AFTER_MOVE }, moveError);
+    else detail = withError({ cause: MOVE_VIEW_CAUSE.MOVED_ELSEWHERE }, moveError);
+    const reasons = [{ code: EDIT_BLOCK.VIEW_STATE_DIVERGED, ...detail }];
+    // 위치를 못 읽었으면 detail 의 오류는 읽기 오류다. 옮기기 오류도 있었으면 따로 한 줄 남긴다.
+    if (!isPose(now) && moveError !== undefined) reasons.push({ code: MOVE_ERROR.VIEW_MOVE_FAILED, error: moveError });
+    markDiverged(detail);
+    return rejectMove(id, reasons, ev.checks);
+  }
+
+  /** 끌기 취소(Esc·포인터 잃음). 확정 배치·화면·선택은 그대로다. 사건을 남기지 않는다. */
+  function cancelMove() {
+    if (tool !== TOOL.MOVE) return { ok: false, ignored: true };
+    const id = movingId;
+    setTool(TOOL.SELECT);
+    return { ok: true, cancelled: true, placementId: id, selected };
+  }
+
+  // ── 되돌리기 ──────────────────────────────────────────
+
+  const undoMethod = (entry) => ({ [EDIT_KIND.ADD]: "removeVehicle", [EDIT_KIND.MOVE]: "moveVehicle",
+    [EDIT_KIND.DELETE]: "restoreVehicle" })[entry?.kind];
+
+  /** 동일 장면 세션의 이미 확정된 기록만 복원한다. 새 배치나 정책 합의로 취급하지 않는다. */
+  function undoGate() {
+    const reasons = [...selectGate().reasons];
+    const entry = history.peek();
+    if (tool !== TOOL.SELECT) reasons.push({ code: UNDO_ERROR.TOOL_NOT_SELECT });
+    if (!entry) reasons.push({ code: UNDO_ERROR.EMPTY });
+    if (view && (typeof view.vehicleIds !== "function" || typeof view.vehiclePose !== "function"
+      || (entry && typeof view[undoMethod(entry)] !== "function"))) {
+      reasons.push({ code: UNDO_ERROR.VIEW_CANNOT_UNDO });
+    }
+    return { ok: reasons.length === 0, reasons };
+  }
+
+  /** 화면 조회값은 독립 사본으로 읽는다. 임의 ID/자세나 예외 본문을 결과·로그로 내보내지 않는다. */
+  function readUndoState() {
+    let phase = "READ_IDS";
+    try {
+      const rawIds = view.vehicleIds();
+      const ids = Array.isArray(rawIds) ? Array.from(rawIds) : null;
+      if (!ids || ids.some((id) => typeof id !== "string") || new Set(ids).size !== ids.length) throw new TypeError();
+      phase = "READ_SELECTION";
+      const rawMarks = view.selectedIds();
+      const marks = Array.isArray(rawMarks) ? Array.from(rawMarks) : null;
+      if (!marks || marks.some((id) => typeof id !== "string")) throw new TypeError();
+      phase = "READ_POSES";
+      const poses = ids.map((id) => {
+        const p = view.vehiclePose(id);
+        if (!isPose(p)) throw new TypeError();
+        return { center_m: [p.center_m[0], p.center_m[1]], heading_deg: p.heading_deg };
+      });
+      return { ids, marks, poses };
+    } catch (e) {
+      return { reason: { code: EDIT_BLOCK.VIEW_STATE_DIVERGED, cause: UNDO_VIEW_CAUSE.STATE_UNREADABLE,
+        phase, error: errorName(e) } };
+    }
+  }
+
+  const undoPlacementsMatch = (state, records) => !state.reason
+    && sameIds(state.ids, records.map((p) => p.placement_id))
+    && records.every((p, i) => samePose(state.poses[i], p));
+
+  const undoStateMatches = (state, records, marks) => undoPlacementsMatch(state, records)
+    && sameIds(state.marks, marks);
+
+  /** 사전 선택 복구는 성공·거부 모두 알리되 다음 요청까지 남기지 않는다. */
+  function undoResult(result) {
+    const out = { ...result };
+    if (mismatchCleared) out.mismatchCleared = true;
+    mismatchCleared = false;
+    return out;
+  }
+
+  function rejectUndo(entry, reasons, block = false) {
+    if (block) markDiverged(reasons[0]);
+    const details = { operation: entry?.kind, placement_id: entry?.placementId };
+    // 복원 단계는 임의 메시지가 아니라 아래 고정된 phase 값만 남긴다.
+    reasons.forEach((r) => log.emit(EVENT.UNDO_REJECTED,
+      { ...head(), ...details, code: r.code, cause: r.cause, phase: r.phase, error: r.error }));
+    return undoResult({ ok: false, changed: false, selected, reasons, operation: entry?.kind,
+      placementId: entry?.placementId, blocked: diverged });
+  }
+
+  /**
+   * 역연산 한 건. 외부 스냅샷/ID를 인자로 받지 않는다. 도중에 화면이 일부 바뀌면 이전 확정 기록과
+   * 이력을 보존하고 편집을 막는다. 무변경 실패는 이력을 소비하지 않아 같은 버튼으로 재시도한다.
+   * 성공하면 선택만 해제하고 ID 발급 순서는 유지한다. 새 이력은 만들지 않는다(Redo 없음).
+   */
+  function requestUndo() {
+    mismatchCleared = false;
+    const entry = history.peek();
+    const details = { operation: entry?.kind, placement_id: entry?.placementId };
+    log.emit(EVENT.UNDO_REQUESTED, { ...head(), ...details });
+    if (tool !== TOOL.SELECT) return rejectUndo(entry, [{ code: UNDO_ERROR.TOOL_NOT_SELECT }]);
+    session += 1;
+    const g = undoGate();
+    if (!g.ok) return rejectUndo(entry, g.reasons);
+    const target = undoTarget(entry, placements);
+    let start = readUndoState();
+    if (start.reason) return rejectUndo(entry, [start.reason], true);
+    if (!target || !undoPlacementsMatch(start, placements)) {
+      return rejectUndo(entry, [{ code: EDIT_BLOCK.VIEW_STATE_DIVERGED, cause: UNDO_VIEW_CAUSE.STATE_MISMATCH }], true);
+    }
+    if (!sameIds(start.marks, expectedMarks())) {
+      // Undo 대상은 선택이 아니라 이력이다. 강조만 정리되면 같은 역작업을 계속할 수 있다.
+      if (!clearMismatch()) return rejectUndo(entry,
+        [{ code: EDIT_BLOCK.VIEW_STATE_DIVERGED, cause: UNDO_VIEW_CAUSE.STATE_MISMATCH }]);
+      start = readUndoState();
+      if (start.reason) return rejectUndo(entry, [start.reason], true);
+      // 선택 정리가 차량 목록·순서·자세까지 바꿨다면 단순 강조 복구로 보지 않는다.
+      if (!undoStateMatches(start, placements, [])) return rejectUndo(entry,
+        [{ code: EDIT_BLOCK.VIEW_STATE_DIVERGED, cause: UNDO_VIEW_CAUSE.STATE_MISMATCH }], true);
+    }
+    let applyError;
+    let phase = "APPLY";
+    try {
+      if (entry.kind === EDIT_KIND.ADD) view.removeVehicle(entry.placementId);
+      else if (entry.kind === EDIT_KIND.MOVE) view.moveVehicle(entry.before);
+      else view.restoreVehicle(entry.before, entry.index);
+    } catch (e) { applyError = errorName(e); }
+    // 역연산이 아무것도 하지 않았다면 선택까지 풀지 않는다. 그대로 실패한 요청은 재시도할 수 있다.
+    const applied = readUndoState();
+    const operationMarks = start.marks.filter((id) => target.some((p) => p.placement_id === id));
+    const operationRestored = undoStateMatches(applied, target, operationMarks);
+    if (applied.reason) return rejectUndo(entry, [applied.reason,
+      ...(applyError ? [{ code: UNDO_ERROR.VIEW_UNDO_FAILED, phase, error: applyError }] : [])], true);
+    if (applyError !== undefined || !operationRestored) {
+      const unchanged = undoStateMatches(applied, placements, start.marks);
+      return rejectUndo(entry, [withError({ code: unchanged ? UNDO_ERROR.VIEW_UNDO_FAILED : EDIT_BLOCK.VIEW_STATE_DIVERGED,
+        cause: unchanged ? UNDO_VIEW_CAUSE.NOT_RESTORED
+          : operationRestored ? UNDO_VIEW_CAUSE.THREW_AFTER_RESTORE : UNDO_VIEW_CAUSE.STATE_MISMATCH,
+        phase }, applyError)], !unchanged);
+    }
+    phase = "CLEAR_SELECTION";
+    try { view.setSelected(null); } catch (e) { applyError = errorName(e); }
+    const after = readUndoState();
+    const failure = withError({ code: UNDO_ERROR.VIEW_UNDO_FAILED, phase }, applyError);
+    if (after.reason) return rejectUndo(entry, [after.reason, ...(applyError ? [failure] : [])], true);
+    const restored = undoStateMatches(after, target, []);
+    if (applyError === undefined && restored) {
+      const previousSelected = selected;
+      history.consume(entry);
+      placements = target;
+      selected = null;
+      log.emit(EVENT.EDIT_UNDONE, { ...head(), ...details });
+      if (previousSelected !== null) log.emit(EVENT.SELECTION_CLEARED,
+        { ...head(), placement_id: previousSelected, code: SELECT_CLEAR.UNDO });
+      return undoResult({ ok: true, changed: true, selected: null, operation: entry.kind, placementId: entry.placementId, reasons: [] });
+    }
+    return rejectUndo(entry, [{ ...failure, code: EDIT_BLOCK.VIEW_STATE_DIVERGED,
+      cause: restored ? UNDO_VIEW_CAUSE.THREW_AFTER_RESTORE : UNDO_VIEW_CAUSE.STATE_MISMATCH }], true);
+  }
+
+  // ── 예상 밖 오류 ──────────────────────────────────────
+
+  /**
+   * 미리보기 그리기나 화면 사건 처리 중 예상 밖 오류가 났다(app 이 잡아 부른다. 이 경계는 비동기라
+   * 시작 단계의 오류 처리에 잡히지 않는다). 사용자가 보고 판단할 표시를 믿을 수 없으므로 진행 중인
+   * 추가·이동을 취소하고, 오류 종류만 unexpected_error 로 남긴다(본문·좌표는 남기지 않는다). 이어서
+   * 화면을 대조해 어긋났으면 편집을 막는다. 미리보기를 지우지 못했으면(previewCleared false) 확정
+   * 상태가 아닌 차가 화면에 남았을 수 있어 편집을 막는다. redraw 는 app 이 넘기는 3D 다시 그리기다.
+   * 이 정리로 바뀐 강조까지 그린 뒤 부르며, 던지거나 false 면 화면이 옛 상태를 보일 수 있어 편집을
+   * 막는다(오류 뒤 한 번만 다시 시도한다. 일시적 실패면 여기서 회복한다). 편집을 막았으면 그 원인을
+   * 결과 이유에 한 줄 더한다. 이 취소 자체는 확정 배치를 바꾸지 않는다.
+   */
+  function abortOnError(code, error, { previewCleared = true, redraw = null } = {}) {
+    const fault = Object.values(EDIT_FAULT).includes(code) ? code : EDIT_FAULT.HANDLER_FAILED;
+    const was = tool;
+    const id = movingId;
+    setTool(TOOL.SELECT);
+    log.emit(EVENT.UNEXPECTED_ERROR, { ...head(), code: fault, cause: was, placement_id: id ?? undefined, error: errorName(error) });
+    mismatchCleared = false;
+    verifyView();
+    verifySelection();
+    const reasons = [{ code: fault, error: errorName(error) }];
+    const block = (cause) => {
+      if (diverged) return;
+      markDiverged({ cause });
+      reasons.push({ code: EDIT_BLOCK.VIEW_STATE_DIVERGED, cause });
+    };
+    if (!previewCleared) block(FAULT_BLOCK.PREVIEW_NOT_CLEARED);
+    if (redraw !== null) {
+      let redrawn;
+      try {
+        redrawn = redraw() !== false;
+      } catch {
+        redrawn = false;
+      }
+      if (!redrawn) block(FAULT_BLOCK.VIEW_NOT_REDRAWN);
+    }
+    return moveResult({ ok: false, aborted: true, tool: was, placementId: id ?? undefined, reasons });
+  }
+
   /** 확정 배치의 독립 사본. 고쳐도 편집 상태에 영향이 없다. 파일 저장이 아니다. */
   function snapshot() {
     return structuredClone({
@@ -462,9 +1041,17 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
   }
 
   return Object.freeze({
-    gate, beginAdd, cancelAdd, requestAdd, snapshot,
+    gate, beginAdd, cancelAdd, requestAdd, previewAdd, snapshot,
     selectGate, requestSelect, clearSelection, isSelecting,
+    deleteGate, requestDelete,
+    undoGate, requestUndo, undoInfo: () => history.info(),
+    moveGate, beginMove, previewMove, commitMove, cancelMove, abortOnError,
     isAdding: () => tool === TOOL.ADD,
+    isMoving: () => tool === TOOL.MOVE,
+    /** 끌고 있는 차량 ID. 이동 중이 아니면 null. */
+    movingId: () => movingId,
+    /** 지금 이동의 번호. 이동 중이 아니면 null. */
+    moveSession: () => (tool === TOOL.MOVE ? session : null),
     /** 지금 켜진 추가 모드의 번호. 추가 모드가 아니면 null. */
     addSession: () => (tool === TOOL.ADD ? session : null),
     /** 지금 선택 도구의 번호. 선택을 받을 수 없으면 null. */

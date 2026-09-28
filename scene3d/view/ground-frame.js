@@ -3,7 +3,8 @@
    변환 규약은 여기 한 곳이다. 계약 지면 [동, 북](m)과 높이(위)를 Three.js 의
    x = 동, y = 위, z = −북 으로 옮긴다(core/scene-package.js FRAME).
    차량 상자의 크기·회전·위치(boxPose)와 지면 클릭 판정(decideGroundPick), 차량 선택
-   판정(decideVehiclePick)도 여기서 정한다. view/interim-view.js 는 이 결과를 Three.js 객체에 옮기기만 한다.
+   판정(decideVehiclePick), 캔버스 안 판정(insideView)도 여기서 정한다. view/interim-view.js 는
+   이 결과를 Three.js 객체에 옮기기만 한다.
    Three.js 없이 돌아 node --test 로 core 의 차량 외곽과 화면 상자가 같은 자리·같은
    방향인지, 지면보다 앞의 물체를 누르면 지면 점을 내지 않는지 확인한다.
    ════════════════════════════════════════════════════════════ */
@@ -38,6 +39,14 @@ export function boxPose(record) {
     position: groundToWorldXYZ(record.center_m, height / 2),
   };
 }
+
+/**
+ * 화면 좌표가 캔버스 사각형 안(경계 포함)인가. rect 는 getBoundingClientRect 결과.
+ * 차를 끌다 캔버스 밖에서 떼면 포인터를 잡고 있어 뗀 좌표가 캔버스 밖일 수 있다. 그 광선도
+ * 지면과 만나지만 사용자가 볼 수 없는 곳이라 지면 점을 내지 않는다(pickGround).
+ */
+export const insideView = (clientX, clientY, rect) =>
+  clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
 
 /** 지면보다 먼저 맞으면 지면 점을 내지 않는 물체의 역할과 원인. */
 export const BLOCKING_ROLES = Object.freeze({

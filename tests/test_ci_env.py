@@ -146,7 +146,8 @@ def test_scene3d_checks_run_in_contract_ci_and_local_verify():
     """
     wanted = (
         ["node", "tools/js_graph_check.mjs", "scene3d"],
-        ["node", "--test", "tests/scene3d_scene_package.test.mjs", "tests/scene3d_placement.test.mjs"],
+        ["node", "--test", "tests/scene3d_scene_package.test.mjs", "tests/scene3d_placement.test.mjs",
+         "tests/scene3d_view_fault.test.mjs", "tests/scene3d_numeric.test.mjs"],
     )
     contract = yaml.safe_load((ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8"))
     ci = [shlex.split(line) for step in contract["jobs"]["contract-shared"]["steps"]
