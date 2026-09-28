@@ -1,4 +1,5 @@
 /* 실제 GIS를 검토하는 읽기 전용 진입점. 편집용 ScenePackage로 해석하지 않는다. */
+import { bindAppearanceControls } from "./appearance-controls.js";
 const $ = (id) => document.getElementById(id);
 let view = null;
 let currentMode = "perspective";
@@ -170,6 +171,8 @@ function setMode(mode) {
 $("view-top").addEventListener("click", () => setMode("top"));
 $("view-perspective").addEventListener("click", () => setMode("perspective"));
 $("view-reset").addEventListener("click", () => setMode(currentMode));
+const unbindAppearance = bindAppearanceControls({ button: $("appearance-toggle"), note: $("appearance-note"),
+  legend: $("data-color-legend"), getView: () => view });
 
 async function main() {
   const started = performance.now();
@@ -187,7 +190,7 @@ async function main() {
   view.showGisCandidates(data);
   $("status").dataset.state = "ready";
   $("status").textContent = `${widthSummary} ${heightSummary}`;
-  for (const id of ["view-top", "view-perspective", "view-reset"]) $(id).disabled = false;
+  for (const id of ["view-top", "view-perspective", "view-reset", "appearance-toggle"]) $(id).disabled = false;
   const seconds = (performance.now() - started) / 1000;
   $("load-time").textContent = `이번 화면 준비 ${seconds.toFixed(2)}초`;
   placeLabels();
@@ -202,6 +205,7 @@ main().catch((error) => {
 });
 
 window.addEventListener("pagehide", () => {
+  unbindAppearance();
   view?.dispose();
   view = null;
 });

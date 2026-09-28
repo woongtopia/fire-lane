@@ -5,6 +5,7 @@ import { createDirectionSelection } from "./direction-selection.js";
 import { bindDirectionShortcuts } from "./direction-shortcuts.js";
 import { createCameraSearchIndex, filterCameraSites } from "./camera-search.js";
 import { bindPreviewLayout } from "./preview-layout.js";
+import { bindAppearanceControls } from "../gis/appearance-controls.js";
 
 const $ = (id) => document.getElementById(id);
 let view = null, display = null;
@@ -282,6 +283,7 @@ function setMode(next) {
 
 $("view-top").addEventListener("click", () => setMode("top"));
 $("view-perspective").addEventListener("click", () => setMode("perspective"));
+const unbindAppearance = bindAppearanceControls({ button: $("appearance-toggle"), note: $("appearance-note"), getView: () => view });
 $("show-frustum").addEventListener("click", () => {
   if (!display) return;
   showFrustum = !showFrustum;
@@ -341,7 +343,7 @@ async function main() {
   $("status").hidden = cameras.length > 0;
   for (const button of [...buttons, ...directionButtons]) button.disabled = false;
   unbindDirectionShortcuts = bindDirectionShortcuts(window, selectedDirectionCount, selectDirection);
-  for (const id of ["view-top", "view-perspective"]) $(id).disabled = false;
+  for (const id of ["view-top", "view-perspective", "appearance-toggle"]) $(id).disabled = false;
   $("show-frustum").disabled = cameras.length === 0;
   $("camera-search").disabled = false;
   updateSearch();
@@ -371,6 +373,7 @@ const unbindPreviewLayout = bindPreviewLayout({
   onRender: () => view?.render(),
 });
 window.addEventListener("pagehide", () => {
+  unbindAppearance();
   unbindDirectionShortcuts();
   try { unbindPreviewLayout(); }
   finally {

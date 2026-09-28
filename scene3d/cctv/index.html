@@ -55,9 +55,9 @@
       <div id="viewport" aria-label="GCTV 위치·방향·시험 시야"><div id="labels"></div></div>
       <div class="toolbar" aria-label="장면 보기 도구">
         <div><button id="view-perspective" type="button" aria-pressed="true" disabled>비스듬히</button><button id="view-top" type="button" aria-pressed="false" disabled>위에서</button></div>
-        <button id="show-frustum" type="button" aria-pressed="true" disabled>시험 시야</button>
+        <div><button id="appearance-toggle" type="button" aria-pressed="true" disabled>자료 색상 보기</button><button id="show-frustum" type="button" aria-pressed="true" disabled>시험 시야</button></div>
       </div>
-      <div class="scene-note"><span>청록 · 원본 GIS / 대장 높이</span><span>주황 · 가상 시점 / 베이지 · 추정 높이</span></div>
+      <div class="scene-note"><span id="appearance-note">예시 재질 · 외관은 현장 미확인</span><span>청록 · 원본 GIS 위치 / 주황 · 가상 시점</span></div>
       <article id="preview-card" class="preview-card" hidden aria-label="선택 GCTV의 가상 시점">
         <header>
           <div><span class="preview-kicker">가상 시점 · 설치 위치 미확인</span><h2 id="preview-title">GCTV</h2><p id="preview-site"></p></div>
