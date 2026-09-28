@@ -184,9 +184,9 @@ export function drawWidthOverview(result,{preserveView=false}={}){
   setMiniComparison(null,{preserveView});
   setMiniWidthOverview(features);
   setMiniVerdictsVisible(false);
-  mapKey().innerHTML = `<b>① 동명동 전체 도로 · 차량 폭 판정</b>
+  mapKey().innerHTML = `<b>① 전체 도로 · 차량 폭 판정</b>
     <div>${features.length}개 구간 · 차량 폭을 바꾸면 색이 바뀝니다</div>
-    <small>${widthBasisHTML(result.widthDemo)}<br>도면 폭 기준 시연 · 장애물·회전 조건 미반영<br>확인 후 ② 선택 경로 비교</small>`;
+    <small>${widthBasisHTML(result.widthDemo)}<br>주변 연결 도로 포함 · 원본 지도와 같은 범위<br>도면 폭 기준 시연 · 장애물·회전 조건 미반영<br>확인 후 ② 선택 경로 비교</small>`;
 }
 
 function widthBasisHTML(v){
