@@ -5,11 +5,12 @@
    이 파일은 DOM 연결과 흐름 순서만 맡는다.
 
    ★ 편집기(core/editor.js)는 settleView 결과가 편집 가능하고 3D 화면이 있을 때만
-     한 번 만든다. "추가" 버튼 상태와 요청 거부는 모두 editor.gate() 한 판정을 쓴다.
-     선택·이동·삭제 버튼은 다음 단위까지 비활성이다.
-   ★ 추가 요청 여부는 app/press.js 가 정한다. 누른 뒤 한 번도 움직이지 않고 같은 자리에서
-     뗄 때만 요청하며, 끌었다 놓으면(원위치로 돌아와 떼도) 요청하지 않고 추가 모드를
-     유지한다. 누르면 포인터를 캔버스에 잡아 캔버스 밖으로 나간 이동도 받는다.
+     한 번 만든다. "추가" 버튼 상태와 요청 거부는 editor.gate(), "선택" 버튼 상태와 선택
+     요청 거부는 editor.selectGate() 한 판정을 쓴다. 이동·삭제 버튼은 다음 단위까지 비활성이다.
+   ★ 추가·선택 요청 여부는 app/press.js 가 정한다. 누른 뒤 한 번도 움직이지 않고 같은
+     자리에서 뗄 때만 요청한다. 추가 중 끌기는 요청하지 않고 추가 모드를 유지하며, 선택
+     도구의 끌기는 시점 회전이다. 누르면 포인터를 캔버스에 잡아 캔버스 밖 이동도 받는다.
+   ★ Esc 는 진행 중인 누름을 버린 뒤, 추가 중이면 추가 취소, 아니면 선택 해제다(app/press.js pressEscape).
    ★ 배치 정책(src/contracts/placement_policy_draft.json)은 장면 준비 뒤에 읽는다.
      못 읽으면 추가만 막고 장면 준비 판정은 바꾸지 않는다.
    ★ 준비 판정은 나오는 즉시 표시한다. 최소 뷰는 Three.js CDN 에 닿지 못해도
@@ -18,14 +19,15 @@
      부르지 않는다(core/events.js).
    ════════════════════════════════════════════════════════════ */
 import { consoleSink, createEventLog } from "../core/events.js";
-import { createEditor } from "../core/editor.js";
+import { SELECT_CLEAR, createEditor } from "../core/editor.js";
 import { loadPolicy } from "../core/policy.js";
 import { STATE, loadScene, loadingResult, settleView, unexpectedFailure } from "../core/readiness.js";
 import { loadVehicleModel } from "../view/model-loader.js";
-import { createAddPointer } from "./press.js";
+import { createAddPointer, createSelectPointer, pressEscape } from "./press.js";
 import { logRejectedRequest, readRequest } from "./request.js";
 import {
-  contractLine, describeAddResult, describePlacements, describeReadiness, describeTools, requestModeLabel, viewLine,
+  contractLine, describeAddResult, describePlacements, describeReadiness, describeSelectResult, describeSelection,
+  describeTools, requestModeLabel, viewLine,
 } from "./status-text.js";
 
 const APP_ROOT = new URL("../", import.meta.url);
@@ -107,13 +109,47 @@ function renderStatus(r, view) {
 
 let editor = null;
 
-/** 도구 영역. 추가 버튼은 editor.gate() 로만 켠다. 나머지 버튼은 다음 단위까지 비활성이다. */
+/** 도구 영역. 추가는 editor.gate(), 선택은 editor.selectGate() 로만 켠다. 이동·삭제는 다음 단위까지 비활성이다. */
 function renderTools() {
-  const t = describeTools(editor ? editor.gate() : null, editor ? editor.isAdding() : false);
+  const t = describeTools(editor ? editor.gate() : null, editor ? editor.isAdding() : false,
+    editor ? editor.selectGate() : null);
   const add = $("tool-add");
   add.disabled = !t.addEnabled;
   add.setAttribute("aria-pressed", String(t.addPressed));
+  const select = $("tool-select");
+  select.disabled = !t.selectEnabled;
+  select.setAttribute("aria-pressed", String(t.selectPressed));
   $("tools-hint").textContent = t.hint;
+}
+
+/** 선택한 차량 한 줄. */
+function renderSelectionLine() {
+  $("selection-line").textContent = editor
+    ? describeSelection(editor.snapshot(), editor.selectedId(), { selectGate: editor.selectGate(), adding: editor.isAdding() })
+    : "없음 — 편집 준비가 끝나면 놓인 차량을 눌러 선택한다";
+}
+
+/**
+ * 추가 흐름 도중 차량 목록 어긋남으로 편집이 막히면 편집기가 선택을 푼다. 선택 결과 줄과
+ * 3D 강조가 옛 선택을 보이지 않게 다시 그린다. before 는 추가 흐름 전의 선택 ID.
+ */
+function noteSelectionLostDuringAdd(before) {
+  if (before === null || editor.selectedId() !== null) return;
+  view.render();
+  renderSelection({ ok: true, changed: true, selected: null,
+    cleared: { code: SELECT_CLEAR.VIEW_STATE_DIVERGED, placement_id: before } });
+}
+
+/** 선택 결과 줄. 바뀐 것이 없는 결과면 결과 줄을 숨긴다. */
+function renderSelection(res) {
+  renderSelectionLine();
+  const d = describeSelectResult(res);
+  $("select-result").hidden = !d;
+  if (d) {
+    $("select-result").dataset.tone = d.tone;
+    $("select-result-title").textContent = d.title;
+    fillList($("select-result-lines"), d.lines);
+  }
 }
 
 function renderPlacements(last) {
@@ -126,6 +162,7 @@ function renderPlacements(last) {
   }
   fillList($("placement-list"), editor ? describePlacements(editor.snapshot()) : []);
   $("placement-empty").hidden = Boolean(editor && editor.snapshot().placements.length);
+  renderSelectionLine();
 }
 
 let view = null;
@@ -185,55 +222,86 @@ async function main() {
     }
     renderStatus(r, viewError === null ? "shown" : "failed");
     renderPlacements(null);
+    renderSelection(null);
   }
   if (r.state !== STATE.READY) $("scenes").open = true;
   return r;
 }
 
-/** 추가 버튼·지면 누름·Esc 를 편집기에 연결한다. 상태 판단은 편집기가 한다. */
+/** 추가·선택 버튼, 캔버스 누름, Esc 를 편집기에 연결한다. 상태 판단은 편집기가 한다. */
 function connectEditing() {
   const stopAdding = (res) => {
     view.setControlsEnabled(true);
     renderTools();
     renderPlacements(res);
   };
+  const cancelAdding = () => {
+    editor.cancelAdd();
+    stopAdding({ cancelled: true });
+  };
   $("tool-add").addEventListener("click", () => {
     if (editor.isAdding()) {
-      editor.cancelAdd();
-      stopAdding({ cancelled: true });
+      cancelAdding();
       return;
     }
+    const before = editor.selectedId();
     editor.beginAdd();
     view.setControlsEnabled(!editor.isAdding());
     renderTools();
+    renderSelectionLine();
+    noteSelectionLostDuringAdd(before);  // 추가 시작 때 어긋남을 찾아 선택이 풀렸을 수 있다
+  });
+  // 선택 버튼: 추가 중이면 추가를 취소하고 선택 도구로 돌아간다. 선택 도구에서는 할 일이 없다.
+  $("tool-select").addEventListener("click", () => {
+    if (editor.isAdding()) cancelAdding();
   });
   const canvas = view.domElement;
-  const pointer = createAddPointer({ editor, pick: (e) => view.pickGround(e.clientX, e.clientY) });
+  const addPointer = createAddPointer({ editor, pick: (e) => view.pickGround(e.clientX, e.clientY) });
+  const selectPointer = createSelectPointer({ editor, pick: (e) => view.pickVehicle(e.clientX, e.clientY) });
+  const pointers = [addPointer, selectPointer];
   canvas.addEventListener("pointerdown", (e) => {
-    if (!pointer.down(e)) return;
+    // 도구는 하나만 켜져 있어 많아야 한쪽이 기록한다. 둘 다 불러야 각자 기록을 바꾼다.
+    const recorded = pointers.map((p) => p.down(e)).some(Boolean);
+    if (!recorded) return;
     // 잡기에 실패해도(합성 사건 등) 캔버스 위의 이동은 그대로 받는다.
     try { canvas.setPointerCapture(e.pointerId); } catch { /* 잡지 않고 진행한다 */ }
   });
-  canvas.addEventListener("pointermove", (e) => pointer.move(e));
-  canvas.addEventListener("pointercancel", () => pointer.cancel());
+  canvas.addEventListener("pointermove", (e) => pointers.forEach((p) => p.move(e)));
+  canvas.addEventListener("pointercancel", () => pointers.forEach((p) => p.cancel()));
   // 누르는 중에 잡기가 풀리면 이동을 놓쳤을 수 있어 다음 뗌을 요청으로 받지 않는다.
   // 정상 뗌 뒤의 해제는 이미 기록이 비어 있어 영향이 없다.
-  canvas.addEventListener("lostpointercapture", () => pointer.cancel());
+  canvas.addEventListener("lostpointercapture", () => pointers.forEach((p) => p.cancel()));
   canvas.addEventListener("pointerup", (e) => {
-    const res = pointer.up(e);
-    if (!res) return;
-    if (res.dragged) {
-      renderPlacements(res);
+    // 두 포인터 모두 불러 각자 기록을 비운다. 도구가 하나라 결과는 많아야 하나다.
+    const before = editor.selectedId();
+    const added = addPointer.up(e);
+    const picked = selectPointer.up(e);
+    if (added) {
+      if (added.dragged) {
+        renderPlacements(added);
+        return;
+      }
+      view.render();
+      stopAdding(added);
+      noteSelectionLostDuringAdd(before);
+      return;
+    }
+    if (picked) {
+      view.render();
+      renderTools();
+      renderSelection(picked);
+    }
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const r = pressEscape({ editor, pointers });
+    if (r.addCancelled) {
+      stopAdding({ cancelled: true });
       return;
     }
     view.render();
-    stopAdding(res);
-  });
-  window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && editor.isAdding()) {
-      editor.cancelAdd();
-      stopAdding({ cancelled: true });
-    }
+    renderTools();
+    renderSelection(r.selection);
   });
 }
 

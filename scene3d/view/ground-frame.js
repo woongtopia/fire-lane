@@ -2,12 +2,12 @@
    ════════════════════════════════════════════════════════════
    변환 규약은 여기 한 곳이다. 계약 지면 [동, 북](m)과 높이(위)를 Three.js 의
    x = 동, y = 위, z = −북 으로 옮긴다(core/scene-package.js FRAME).
-   차량 상자의 크기·회전·위치(boxPose)와 지면 클릭 판정(decideGroundPick)도 여기서
-   정한다. view/interim-view.js 는 이 결과를 Three.js 객체에 옮기기만 한다.
+   차량 상자의 크기·회전·위치(boxPose)와 지면 클릭 판정(decideGroundPick), 차량 선택
+   판정(decideVehiclePick)도 여기서 정한다. view/interim-view.js 는 이 결과를 Three.js 객체에 옮기기만 한다.
    Three.js 없이 돌아 node --test 로 core 의 차량 외곽과 화면 상자가 같은 자리·같은
    방향인지, 지면보다 앞의 물체를 누르면 지면 점을 내지 않는지 확인한다.
    ════════════════════════════════════════════════════════════ */
-import { PICK_CAUSE } from "../core/editor.js";
+import { PICK_CAUSE, VEHICLE_PICK_CAUSE } from "../core/editor.js";
 import { sinCosDeg } from "../core/geometry.js";
 
 /** [동, 북], 높이 → [x, y, z] */
@@ -60,4 +60,24 @@ export function decideGroundPick(blocker, groundDistance, groundPoint) {
   }
   if (groundDistance === null) return { ok: false, cause: PICK_CAUSE.NO_GROUND_HIT };
   return { ok: true, point: groundPoint };
+}
+
+/**
+ * 광선 판정 → 누른 차량. { ok: true, placementId } | { ok: false, cause }.
+ * 지면 판정(decideGroundPick)의 결과에서 만든다. 그래서 건물·CCTV 표식이 앞을 가리면 뒤의
+ * 차량을 고르지 않는 규칙이 두 판정에서 같다. blocker 는 { role, distance, placementId }.
+ */
+export function decideVehiclePick(blocker, groundDistance) {
+  const ground = decideGroundPick(blocker, groundDistance, null);
+  if (ground.ok) return { ok: false, cause: VEHICLE_PICK_CAUSE.GROUND_HIT };
+  switch (ground.cause) {
+    case PICK_CAUSE.VEHICLE_HIT:
+      return typeof blocker?.placementId === "string"
+        ? { ok: true, placementId: blocker.placementId }
+        : { ok: false, cause: VEHICLE_PICK_CAUSE.UNKNOWN };
+    case PICK_CAUSE.BUILDING_HIT: return { ok: false, cause: VEHICLE_PICK_CAUSE.BUILDING_HIT };
+    case PICK_CAUSE.CCTV_HIT: return { ok: false, cause: VEHICLE_PICK_CAUSE.CCTV_HIT };
+    case PICK_CAUSE.NO_GROUND_HIT: return { ok: false, cause: VEHICLE_PICK_CAUSE.NO_HIT };
+    default: return { ok: false, cause: VEHICLE_PICK_CAUSE.UNKNOWN };
+  }
 }

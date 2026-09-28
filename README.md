@@ -151,9 +151,9 @@ uv run python tools/tidy.py --yes    # 실제로
 
 ### 3D 편집 앱 골격 (합성 시험)
 
-이 절은 로컬 기준 `f495eb4`의 기본 편집기를 설명한다. 원격 `part/3d`의 차량 선택 기능과 별도 로컬 검토 화면의 구분은 [MASTER §21](docs/MASTER.md#21-3d-로컬-검토-화면)을 따른다. 아래 실제 자료 반입·계약 미합의 설명은 기본 편집기 연결 범위이며, Git 제외 로컬 생성물을 사용하는 별도 검토 화면과 구별한다.
+이 절은 기본 `scene3d/index.html` 편집기를 설명한다. 별도 로컬 검토 화면과의 구분은 [MASTER §21](docs/MASTER.md#21-3d-로컬-검토-화면)을 따른다. 아래 실제 자료 반입·계약 미합의 설명은 기본 편집기 연결 범위이며, Git 제외 로컬 생성물을 사용하는 별도 검토 화면과 구별한다.
 
-로컬 `f495eb4`의 기본 `scene3d/index.html`은 합성 ScenePackage를 읽어 최소 장면을 그리고 편집 준비 여부와 입력 누락 사유를 보여 준다. 차량 추가는 공통 배치 검사(편집 구역 안, 건물·차량과 겹침·닿음 없음)를 통과할 때만 확정한다. 이 기본 화면에는 선택·이동·삭제·회전·되돌리기·저장이 아직 없다. 합성 장면의 "편집 준비됨"과 확정 배치는 합성 시험 결과이며 실제 장면 연결·실제 배치 검증·통행 판정·TC-09 통과가 아니다. 장면 계약은 `src/contracts/scene_package_draft.json`, 배치 정책은 `src/contracts/placement_policy_draft.json`의 합의 전 초안이다(DECISIONS §147·DECISIONS §149).
+기본 `scene3d/index.html`은 3D 조작 쪽 구현이다. 합성 ScenePackage를 읽어 최소 장면을 그리고 편집 준비 여부와 입력 누락 사유를 보여 준다. 차량 추가는 공통 배치 검사(편집 구역 안, 건물·차량과 겹침·닿음 없음)를 통과할 때만 확정한다. 놓인 차량은 눌러서 선택할 수 있다. 이동·삭제·회전·되돌리기·저장은 아직 없다. 합성 장면의 "편집 준비됨"과 확정 배치는 합성 시험 결과이며 실제 장면 연결·실제 배치 검증·통행 판정·TC-09 통과가 아니다. 장면 계약은 `src/contracts/scene_package_draft.json`, 배치 정책은 `src/contracts/placement_policy_draft.json`의 합의 전 초안이다(DECISIONS §147·DECISIONS §149·DECISIONS §150).
 
 ```powershell
 uv run python tools/serve.py --scene3d   # http://127.0.0.1:8000/scene3d/?mode=fixture
@@ -166,6 +166,8 @@ uv run python tools/serve.py --scene3d   # http://127.0.0.1:8000/scene3d/?mode=f
 `?mode=fixture`는 합성 시험 장면만, `?mode=real&scene=<scene3d 기준 경로>`는 실제 장면만 받는다. 모드와 장면 종류가 다르면 편집을 막는다. 경로는 영문·숫자·`_`·`-`·`.` 구간만 받는다. 실제 장면·모델의 보관 위치는 백진욱과 합의 전이며, 출처·이용조건을 확인하기 전에는 실제 자료를 `scene3d/`에 두거나 커밋하지 않는다. 화면의 "장면 고르기"에서 편집 구역 겹침·건물 닿음(추가 거부 확인)·입력 누락·편집 구역 출처 없음·지원하지 않는 버전·모델 파일 없음·장면 파일 없음 사례를 열 수 있다. CCTV 높이·방향·기울기·화각이 없으면 고정 시점만 미준비로 표시하고 편집 준비와 따로 판정한다.
 
 차량을 추가하려면 "추가"를 누른 뒤 지면을 한 번 눌렀다 뗀다. 누른 채 움직이면 원위치로 돌아와 떼더라도 요청으로 받지 않고 추가 모드를 유지한다. 건물·이미 놓인 차량·CCTV 표식을 누르면 그 뒤의 지면을 쓰지 않고 거부한다. 추가 중에는 시점 회전이 잠시 멈추고, Esc나 "추가"를 다시 누르면 취소한다. 차량은 누른 점을 중심으로 편집 구역의 기본 방향(`vehicle_heading`)에 놓인다. 거부되면 이유와 검사별 결과(통과·실패·미실행·검사 안 함)를 보이고 이전 확정 배치를 그대로 둔다. 합성 시험 모드는 배치 정책의 `test_condition`(여유 0m, 닿으면 겹침, 한 편집 구역 안, 도로면 미검사)을 쓴다. 실제 자료 모드는 정책이 합의되지 않아(`agreed`가 null) 추가를 확정하지 않는다. 확정 배치는 메모리에만 있고 새로고침하면 사라진다.
+
+평소 도구는 "선택"이다. 놓인 차량을 한 번 눌렀다 떼면 그 차만 보라색으로 강조되고 "선택한 차량" 칸에 보인다. 다른 차를 누르면 선택이 옮겨 가고, 빈 땅·건물·CCTV 표식·하늘을 누르거나 Esc를 누르면 선택이 풀린다. Esc는 진행 중인 누름도 버리므로, 차를 누른 채 Esc로 선택을 풀고 떼도 다시 선택되지 않는다. 누른 채 끌면 시점만 돈다. 선택은 확정 배치를 바꾸지 않으며 배치 정책이 없어도 된다. 추가를 해도 선택은 그대로이고 새로 놓은 차는 자동으로 선택하지 않는다. 추가 중 Esc나 "선택"을 누르면 추가가 취소된다. 화면 강조와 편집 상태가 어긋나면 선택만 풀고 편집은 계속하며, 강조를 풀지도 못하면 편집을 막는다.
 
 ```bash
 node --test tests/scene3d_scene_package.test.mjs tests/scene3d_placement.test.mjs   # 입력 검증·준비 판정·차량 추가
@@ -226,7 +228,8 @@ GCTV 화면은 지점·방향 버튼과 `Shift+1~4`로 방향을 고른다. 위�
 uv run --locked python -m unittest discover -s scene3d/gis -p 'test_*.py' -v
 uv run --locked python -m unittest discover -s scene3d/cctv -p 'test_*.py' -v
 uv run --locked python -m unittest discover -s scene3d/vehicles -p 'test_*.py' -v
-node --test --experimental-default-type=module scene3d/gis/objects.test.mjs scene3d/cctv/*.test.mjs scene3d/vehicles/playground/*.test.mjs
+$tests3d = Get-ChildItem -LiteralPath 'scene3d/gis', 'scene3d/cctv', 'scene3d/vehicles/playground' -Filter '*.test.mjs' -File
+node --test --experimental-default-type=module $tests3d.FullName
 node tools/js_graph_check.mjs scene3d
 uv run --locked ruff check scene3d
 ```
