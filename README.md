@@ -232,9 +232,13 @@ GIS를 다시 만들면 실행 시간 때문에 파일 해시도 바뀔 수 있�
 
 GCTV 화면은 지점·방향 버튼과 `Shift+1~4`로 방향을 고른다. 위에서 보기·시험 시야 표시·미리보기 접기/펼치기를 제공한다. 방향 선택은 접힌 미리보기를 펼치며 지점별 마지막 방향을 기억한다. 검색칸·편집 영역·IME 조합 중에는 단축키를 처리하지 않는다. 주소 일부(`224번길`, `162`, `백서로224번길 2`) 또는 명시적인 표시명(`GCTV 03`, `GCTV3-2`)으로 검색하고 `비우기`로 전체 목록을 복원한다. 실제 CCTV 영상이 아닌 가상 시점이다.
 
+GIS·GCTV 검토 화면과 통합 화면에는 자체 생성한 아스팔트·외벽·창문·평지붕 재질과 고정 낮 조명을 적용한다. 현실감 보기에서는 주변 도로까지 GIS 중심선을 따라 폭 0.18m의 노란 단일 실선을 표시한다. 중앙선 위치·폭은 표시용이며 실제 노면 도색을 조사한 결과가 아니다. `자료 색상 보기`로 기존 대장 높이/추정 높이 색상과 중심선을 확인하고, `현실감 보기`로 돌아온다. 창문 간격·조명 방향·중립 바닥은 예시이며 현장 사진·출입구·지붕 형태·보도 경계의 재현이 아니다. 사용자 요청에 따라 투영 그림자는 표시하지 않으며, 나무와 도로 경사도 포함하지 않는다. 외부 거리뷰 사진을 추출하거나 저장하지 않으며 기존 좌표·높이·ID·촬영값은 유지한다. 통합 화면은 GIS 표현 모듈을 재사용하므로 같은 장면의 GCTV 미리보기에도 함께 반영된다. 개별 차량 시험 화면의 기존 표현은 유지한다.
+
 차량 미리보기는 시점 전환·회전·확대·치수 표시를 제공하며 차량 크기·좌표는 편집하지 않는다. 독립 차량 시험 화면에서는 `차량 생성·추가` 후 지면 클릭 또는 `도로 중심선에 1대 추가`로 배치한다. 차량을 클릭하거나 목록에서 선택해 드래그하고, `이동` 후 지면 클릭 또는 방향 버튼·방향키로 1m씩 옮길 수 있다. `삭제`·Delete는 선택 차량만 지우고 Esc는 조작을 취소한다. 건물과 GIS 출처 GCTV는 고정이며 차량 배치는 새로고침하면 초기화된다. 겹침 검사는 시험 조건으로, 실제 통행 판정이 아니다.
 
 통합 화면은 같은 차량 시험 컨트롤러와 GIS·GCTV 표시를 재사용한다. 처음에는 차량 없이 전체 구간을 보여 주며, 차량은 사용자가 추가 버튼으로 직접 배치한다. 차량 이름을 누르면 선택·확대된다. GCTV는 주소 일부 또는 `GCTV 3`처럼 번호로 검색해 지점을 고르고, 방향 버튼이나 `Shift+1~4`로 같은 장면의 가상 미리보기를 전환한다. 결과는 20곳씩 표시하며 검색·페이지 변경과 미리보기 닫기는 선택한 지점·마지막 방향을 지우지 않는다. 검색창·편집 영역·IME 조합 중에는 방향 단축키가 작동하지 않는다. 장면의 GCTV 이름으로도 지점을 선택할 수 있다. `선택 GCTV 가까이`·`시야 표시`·`전체 구간`으로 관찰한다. 기존 개별 화면은 상단 링크로 열 수 있다. 배치는 메모리에서만 유지되며 공식 편집기 연결·실시간 영상·통행 판정·외부 배포는 포함하지 않는다. 통합 화면 회귀 검사는 `node --test --experimental-test-isolation=none scene3d/integrated/entry.test.mjs scene3d/integrated/camera-picker.test.mjs`로 실행한다. 검색·페이지 검사의 합성 500지점은 실제 500지점의 3D 렌더링 성능 검증을 뜻하지 않는다.
+
+통합 화면과 독립 차량 시험 화면의 `되돌리기`는 성공한 차량 추가·이동·삭제를 최근 순서로 취소한다. 마지막 차량을 삭제해도 버튼은 남으며, 표시 재질 전환은 차량 이력에 포함하지 않는다. `회전`은 아직 연결 대기 중인 비활성 버튼이다. 이 조작 시험의 Undo는 기존 공용 이력 모듈을 쓰지만 공식 편집기·ScenePackage 연결이나 실제 통행 검증이 완료됐다는 뜻은 아니다.
 
 관련 자동 검사는 다음과 같다. 마지막 차량 Python 검사는 생성 GLB·설명 파일과의 바이트 일치까지 보므로 모델 생성 후 실행한다. GIS Python 실제 입력 검사는 위 입력을 필요로 한다. CCTV의 실제 자료 검사는 생성 파일이 없으면 일부를 건너뛰므로 결과의 skip을 확인한다.
 
@@ -242,7 +246,7 @@ GCTV 화면은 지점·방향 버튼과 `Shift+1~4`로 방향을 고른다. 위�
 uv run --locked python -m unittest discover -s scene3d/gis -p 'test_*.py' -v
 uv run --locked python -m unittest discover -s scene3d/cctv -p 'test_*.py' -v
 uv run --locked python -m unittest discover -s scene3d/vehicles -p 'test_*.py' -v
-$tests3d = Get-ChildItem -LiteralPath 'scene3d/gis', 'scene3d/cctv', 'scene3d/vehicles/playground' -Filter '*.test.mjs' -File
+$tests3d = Get-ChildItem -LiteralPath 'scene3d/gis', 'scene3d/cctv', 'scene3d/vehicles/playground', 'scene3d/integrated' -Filter '*.test.mjs' -File
 node --test --experimental-default-type=module $tests3d.FullName
 node tools/js_graph_check.mjs scene3d
 uv run --locked ruff check scene3d
