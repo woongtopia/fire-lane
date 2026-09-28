@@ -4,6 +4,7 @@ import { initOD } from "../ui/od.js";
 import { initMiniMap } from "./minimap.js";
 import { createDemoRouteView } from "./controller.js";
 import { S } from "../state.js";
+import { roadWidths, stopRoadWidthsOnPageHide } from "./road-widths.js";
 import { createCctvPhotoViewer } from "./cctv-photos.js";
 
 // 검수한 공개용 사진과 지점 연결은 데모에서만 읽는다.
@@ -27,4 +28,11 @@ await startMap({
     return photos.open(context);
   },
 });
-S.map.on("remove", () => photos.destroy());
+window.addEventListener("pagehide", stopRoadWidthsOnPageHide);
+S.map.on("remove", () => {
+  photos.destroy();
+  roadWidths.stop();
+  window.removeEventListener("pagehide", stopRoadWidthsOnPageHide);
+});
+// 지도를 먼저 표시하고 등록 사진은 백엔드에서 한 번만 분석한다.
+void roadWidths.start();

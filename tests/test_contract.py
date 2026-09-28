@@ -308,7 +308,9 @@ def test_web_uses_stable_segment_key():
     # 사진 준비 화면도 사진과 선택한 GIS 도형을 같은 키로 연결한다.
     # roi-photo.js는 option.value와 도형 연결에만 키를 쓰며 표시 문자열은
     # 도로명·길이를 사용한다. 웹 회귀 검사도 내부키 비표출을 확인한다.
-    JOIN_OK = {"route.js", "roi-photo.js"}
+    # 데모 경로도 seg_uid로 사진 최소 폭 결과를 조회한다. route-comparison.js는
+    # 키를 조회 인자로만 전달하며 실제 호버 회귀에서 내부 키 비표출을 확인한다.
+    JOIN_OK = {"route.js", "roi-photo.js", "route-comparison.js"}
     SHOWS = ("innerHTML", "textContent", "`", "text-field", "setHTML")
 
     def strip(src):
