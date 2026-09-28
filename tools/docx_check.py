@@ -37,6 +37,8 @@ import re
 import sys
 from pathlib import Path
 
+from console_output import safe_stdout
+
 ROOT = Path(__file__).resolve().parent.parent
 from firelane import paths as _p
 
@@ -166,13 +168,17 @@ def audit(p: Path) -> list[str]:
 
 
 def main() -> int:
+    safe_stdout()
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
 
     docs = sorted((ROOT / "docs").glob("*.docx"))
     if not docs:
-        print("docs/ 에 docx 가 없다 — 건너뛴다")
+        if a.json:
+            print(json.dumps({"stale": 0}, ensure_ascii=True))
+        else:
+            print("docs/ 에 docx 가 없다 — 건너뛴다")
         return 0
 
     allbad: list[str] = []
@@ -180,7 +186,8 @@ def main() -> int:
         allbad += audit(p)
 
     if a.json:
-        print(json.dumps({"stale": len(allbad)}, ensure_ascii=False))
+        print(json.dumps({"stale": len(allbad)}, ensure_ascii=True))
+        return 1 if allbad else 0
 
     if not allbad:
         print(f"기획서 OK — 산출물과 일치 (구간 {_canon().get('구간 수'):,})")
@@ -198,4 +205,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

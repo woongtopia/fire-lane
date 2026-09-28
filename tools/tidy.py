@@ -38,6 +38,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from console_output import safe_stdout
+
 ROOT = Path(__file__).resolve().parents[1]
 
 C = {"r": "\033[31m", "g": "\033[32m", "y": "\033[33m", "c": "\033[36m",
@@ -57,10 +59,12 @@ def human(n: int) -> str:
 
 
 def sh(*args: str) -> list[str] | None:
-    r = subprocess.run(args, capture_output=True, text=True, cwd=ROOT)
+    # 호출자는 Git뿐이다. 경로·브랜치 이름을 locale로 읽거나 대체하지 않는다.
+    # bytes로 받은 뒤 직접 해석해 Windows 읽기 스레드 밖으로 디코딩 오류를 전한다.
+    r = subprocess.run(args, capture_output=True, cwd=ROOT)
     if r.returncode:
         return None
-    return [x for x in r.stdout.splitlines() if x.strip()]
+    return [x for x in r.stdout.decode("utf-8").splitlines() if x.strip()]
 
 
 # ── 파일 규칙 ──────────────────────────────────────────────────
@@ -162,6 +166,7 @@ def scan_git() -> tuple[list[tuple[str, str]], list[str], list[str]]:
 
 # ── 실행 ───────────────────────────────────────────────────────
 def main() -> int:
+    safe_stdout()
     ap = argparse.ArgumentParser()
     ap.add_argument("--yes", action="store_true", help="실제로 지운다")
     ap.add_argument("--only", choices=["git", "fs"], help="한쪽만")
