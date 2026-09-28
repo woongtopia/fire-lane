@@ -745,7 +745,8 @@ def test_local_verify_covers_ci():
             "CI 가 web/data 용량을 보는데 verify.sh 는 안 본다"
 
 
-def test_scan_data_sizes_add_up():
+@pytest.mark.parametrize("encoding", ["cp949", "utf-8"])
+def test_scan_data_sizes_add_up(encoding):
     """`scan_data` 의 제공기관 크기 합이 raw 계층 크기와 같은가.
 
     ★ 2026-08-23. `psize[k] += sz` 가 루프 변수(`_sz`)가 아니라 **앞 루프의
@@ -769,7 +770,11 @@ def test_scan_data_sizes_add_up():
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_bytes(b"\0" * n)
         r = subprocess.run([sys.executable, str(ROOT / "tools/scan_data.py"),
-                            "--root", str(base)], capture_output=True, text=True)
+                            "--root", str(base)], capture_output=True, text=True,
+                           encoding=encoding,
+                           env={**os.environ, "PYTHONIOENCODING": encoding,
+                                "FIRE_LANE_DATA": ""})
+    assert r.returncode == 0, f"scan_data 실패 ({r.returncode}):\n{r.stderr}"
     out = r.stdout
     unit = {"B": 1, "KB": 1 << 10, "MB": 1 << 20, "GB": 1 << 30}
     to_b = lambda v, u: float(v) * unit[u]

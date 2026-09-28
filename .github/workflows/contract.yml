@@ -168,6 +168,14 @@ jobs:
       - name: JS 모듈 그래프 검사
         run: node tools/js_graph_check.mjs
 
+      # 3D 편집 골격(scene3d/)은 web/js 밖이라 위 두 검사가 보지 않는다.
+      # 필수 체크 이름을 새로 만들지 않도록 같은 job 의 스텝으로 붙인다.
+      - name: 3D 모듈 그래프 검사
+        run: node tools/js_graph_check.mjs scene3d
+
+      - name: 3D 입력 검증·차량 편집·화면 오류·수치 회귀
+        run: node --test tests/scene3d_scene_package.test.mjs tests/scene3d_placement.test.mjs tests/scene3d_view_fault.test.mjs tests/scene3d_numeric.test.mjs
+
       - name: web/data 용량 검사
         run: |
           SIZE=$(du -sm web/data | cut -f1)

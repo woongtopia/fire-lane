@@ -1,0 +1,7 @@
+{
+  "package_version": "scene-package/9.9",
+  "scene_id": "fixture-unsupported-version",
+  "scene_version": "1",
+  "source_kind": "SYNTHETIC_FIXTURE",
+  "description": "합성 실패 사례. 지원하지 않는 장면 버전이다. 다른 항목을 읽기 전에 편집을 막아야 한다."
+}

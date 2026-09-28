@@ -1,0 +1,31 @@
+{
+  "package_version": "scene-package/0.1-draft",
+  "scene_id": "fixture-model-missing",
+  "scene_version": "1",
+  "source_kind": "SYNTHETIC_FIXTURE",
+  "description": "합성 실패 사례. 모델 파일이 없다. 상자 모형으로 대체하지 않고 모델 로드 실패로 편집을 막아야 한다.",
+  "frame": { "units": "m", "ground_axes": ["east", "north"] },
+  "edit_areas": [
+    {
+      "area_id": "edit-1",
+      "polygon": [[-3, -40], [3, -40], [3, 40], [-3, 40]],
+      "value_status": "TEST",
+      "source": "합성 시험 경계",
+      "vehicle_heading": { "deg": 0, "value_status": "TEST", "source": "합성 시험 방향. 직선 도로의 남북 방향" }
+    }
+  ],
+  "base_objects": [
+    { "object_id": "road-1", "role": "road", "fixed": true,
+      "footprint": [[-4, -50], [4, -50], [4, 50], [-4, 50]] }
+  ],
+  "vehicle_asset": {
+    "asset_id": "vehicle-missing-model",
+    "model": { "kind": "gltf", "uri": "models/does-not-exist.glb" },
+    "dimensions_m": { "length": 4.0, "width": 2.0, "height": 1.5 },
+    "value_status": "TEST",
+    "size_basis": "BODY",
+    "forward_axis": "+x",
+    "anchor": "bottom_center",
+    "source": "합성 시험값"
+  }
+}

@@ -1,0 +1,136 @@
+/* 통합 화면의 검색·페이지 UI. 검색 규칙과 방향 기억·단축키는 CCTV 모듈을 재사용한다. */
+import {createCameraSearchIndex, filterCameraSites} from '../cctv/camera-search.js';
+import {createDirectionSelection} from '../cctv/direction-selection.js';
+import {bindDirectionShortcuts} from '../cctv/direction-shortcuts.js';
+
+export function createCameraPickerState(cameras, roadSites, {pageSize = 20} = {}) {
+  if (!Number.isInteger(pageSize) || pageSize < 1) throw new RangeError('페이지 크기는 양의 정수여야 합니다.');
+  const index = createCameraSearchIndex(cameras, roadSites);
+  const byId = new Map(index.map((entry) => [entry.cameraId, entry]));
+  const selection = createDirectionSelection(roadSites);
+  let query = '', page = 0, matches = filterCameraSites(index, query);
+  const pageCount = () => Math.ceil(matches.length / pageSize);
+
+  function snapshot() {
+    const current = selection.current();
+    return {
+      query, page, pageSize, pageCount: pageCount(), totalSites: index.length,
+      totalMatches: matches.length, entries: matches.slice(page * pageSize, (page + 1) * pageSize),
+      selection: current, selectedSite: current ? byId.get(current.siteId) : null,
+      selectedInResults: Boolean(current && matches.some((entry) => entry.cameraId === current.siteId)),
+      directions: current ? roadSites.get(current.siteId).directions : [],
+    };
+  }
+  return {
+    snapshot,
+    setQuery(value) {
+      query = String(value ?? ''); page = 0;
+      matches = filterCameraSites(index, query);
+      return snapshot();
+    },
+    setPage(value) {
+      if (Number.isInteger(value)) page = Math.max(0, Math.min(value, Math.max(0, pageCount() - 1)));
+      return snapshot();
+    },
+    selectSite(id) { return byId.has(id) ? selection.selectSite(id) : null; },
+    selectDirection(index) { return selection.selectDirection(index); },
+  };
+}
+
+export function bindCameraPicker({root, cameras, roadSites, keyTarget = window, onSelect}) {
+  const state = createCameraPickerState(cameras, roadSites);
+  const doc = root.ownerDocument;
+  const get = (id) => root.querySelector(`#${id}`);
+  const search = get('camera-search'), clear = get('camera-clear'), list = get('camera-results');
+  const previous = get('camera-previous'), next = get('camera-next'), directions = get('camera-directions');
+  const cleanups = [];
+  let disposed = false, renderedSite = null, renderedDirection = null;
+  const listen = (element, type, handler) => {
+    element.addEventListener(type, handler);
+    cleanups.push(() => element.removeEventListener(type, handler));
+  };
+  const address = (entry) => entry.searchFields.find((field) => field.kind === 'address')?.value || '주소 미상';
+  const selectedButton = () => directions.querySelector('[aria-pressed="true"]');
+
+  function render({resetScroll = false} = {}) {
+    const s = state.snapshot();
+    const scrollTop = resetScroll ? 0 : list.scrollTop;
+    get('camera-result-count').textContent = `검색 결과 ${s.totalMatches}곳 / 전체 ${s.totalSites}곳`;
+    get('camera-no-results').hidden = s.totalMatches > 0;
+    clear.disabled = !s.query;
+    list.replaceChildren(...s.entries.map((entry) => {
+      const item = doc.createElement('li'), button = doc.createElement('button');
+      const name = doc.createElement('strong'), detail = doc.createElement('small');
+      button.type = 'button'; button.dataset.cameraId = entry.cameraId;
+      button.setAttribute('aria-pressed', String(entry.cameraId === s.selection?.siteId));
+      button.disabled = entry.directionCount === 0;
+      name.textContent = `GCTV ${entry.number} · ${entry.directionCount}방향`;
+      detail.textContent = address(entry);
+      button.append(name, detail); item.append(button); return item;
+    }));
+    list.scrollTop = scrollTop;
+    get('camera-pagination').hidden = s.pageCount <= 1;
+    get('camera-page').textContent = s.pageCount ? `${s.page + 1} / ${s.pageCount}페이지` : '0 / 0페이지';
+    previous.disabled = s.page === 0; next.disabled = s.page + 1 >= s.pageCount;
+    get('camera-selected').textContent = s.selectedSite
+      ? `선택: GCTV ${s.selectedSite.number} · ${address(s.selectedSite)}` : 'GCTV 지점을 먼저 선택하세요.';
+    get('camera-outside-results').hidden = !s.selection || s.selectedInResults;
+
+    // 검색 입력 중에는 방향 버튼과 키보드 초점을 다시 만들지 않는다.
+    if (renderedSite !== s.selection?.siteId || renderedDirection !== s.selection?.directionIndex) {
+      const hadDirectionFocus = directions.contains(doc.activeElement);
+      renderedSite = s.selection?.siteId; renderedDirection = s.selection?.directionIndex;
+      directions.replaceChildren(...s.directions.map((direction, i) => {
+        const button = doc.createElement('button');
+        button.type = 'button'; button.dataset.directionIndex = i;
+        button.setAttribute('aria-pressed', String(i === s.selection.directionIndex));
+        const label = doc.createElement('span'), shortcut = doc.createElement('small');
+        label.textContent = `${i + 1}. ${direction.label}`;
+        shortcut.textContent = i < 4 ? `Shift + ${i + 1}` : '버튼으로 선택';
+        button.append(label, shortcut); return button;
+      }));
+      if (hadDirectionFocus) selectedButton()?.focus({preventScroll: true});
+    }
+  }
+
+  function selectSite(id) {
+    if (disposed) return false;
+    const selection = state.selectSite(id);
+    if (!selection) return false;
+    render(); onSelect(selection, {focusSite: true});
+    if (!disposed) selectedButton()?.focus({preventScroll: true});
+    return true;
+  }
+  function selectDirection(index) {
+    if (disposed) return false;
+    const selection = state.selectDirection(index);
+    if (!selection) return false;
+    render(); onSelect(selection, {focusSite: false});
+    return true;
+  }
+  listen(search, 'input', () => { state.setQuery(search.value); render({resetScroll: true}); });
+  listen(clear, 'click', () => { search.value = ''; state.setQuery(''); render({resetScroll: true}); search.focus(); });
+  listen(previous, 'click', () => { state.setPage(state.snapshot().page - 1); render({resetScroll: true}); });
+  listen(next, 'click', () => { state.setPage(state.snapshot().page + 1); render({resetScroll: true}); });
+  listen(list, 'click', (event) => {
+    const button = event.target.closest('button[data-camera-id]');
+    if (button && list.contains(button) && !button.disabled) selectSite(button.dataset.cameraId);
+  });
+  listen(directions, 'click', (event) => {
+    const button = event.target.closest('button[data-direction-index]');
+    if (button && directions.contains(button)) selectDirection(Number(button.dataset.directionIndex));
+  });
+  cleanups.push(bindDirectionShortcuts(keyTarget,
+    () => disposed ? 0 : state.snapshot().directions.length, selectDirection));
+  search.disabled = false;
+  render();
+  return {
+    selectSite,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      cleanups.splice(0).reverse().forEach((fn) => fn());
+      root.querySelectorAll('input, button').forEach((element) => { element.disabled = true; });
+    },
+  };
+}

@@ -50,7 +50,7 @@ PLAN(미래)  →  도래  →  MASTER(현재)  →  회고  →  DECISIONS(과�
 **한 항목은 한 문서에만 산다.** 두 곳에 있으면 한쪽만 고치는 날이 온다.
 남은 일의 정본은 `PLAN §1` 하나다.
 
-PRD는 제품 요구, MASTER는 기존 구현과 운영, PLAN은 미정·남은 작업, DECISIONS는 변경 이유를 관리한다. `docs/proposal.docx`는 이전에 사용자 확인을 거쳐 공개한 검토본이며 이번 MD와 노랑 기준 정정은 반영하지 않았다. 최신 개발 문서는 outputs 목록에서 읽는다.
+PRD는 제품 요구, MASTER는 기존 구현과 운영, PLAN은 미정·남은 작업, DECISIONS는 변경 이유를 관리한다. `docs/proposal.docx`는 이전 검토본이며 이번 MD와 노랑 기준 정정은 반영하지 않았다. 최신 개발 문서는 outputs 목록에서 읽는다.
 
 기존 제출 PDF·PPTX·WBS와 중복 명세는 제거했다. 새 파일 형식으로 재작성한 것으로 보고하지 않는다. 현재 전달 자료와 실행 계약의 관계는 [MASTER §15](docs/MASTER.md#15-대외-산출물)를 따른다.
 
@@ -154,6 +154,107 @@ uv run python tools/tidy.py --yes    # 실제로
 `tools/serve.py` 로 직접 확인한다.
 
 `index.html` 을 더블클릭하면 안 된다. `file://` 에서는 `fetch()` 가 CORS 로 막힌다.
+
+### 3D 편집 앱 골격 (합성 시험)
+
+이 절은 기본 `scene3d/index.html` 편집기를 설명한다. 별도 로컬 검토 화면과의 구분은 [MASTER §21](docs/MASTER.md#21-3d-로컬-검토-화면)을 따른다. 아래 실제 자료 반입·계약 미합의 설명은 기본 편집기 연결 범위이며, Git 제외 로컬 생성물을 사용하는 별도 검토 화면과 구별한다.
+
+기본 `scene3d/index.html`은 3D 조작 쪽 구현이다. 합성 ScenePackage를 읽어 최소 장면을 그리고 편집 준비 여부와 입력 누락 사유를 보여 준다. 차량 추가는 공통 배치 검사(편집 구역 안, 건물·차량과 겹침·닿음 없음)를 통과할 때만 확정하며, 추가 중에는 놓일 자리를 반투명 차량으로 미리 보여 준다. 놓인 차량은 눌러서 선택하고, 보라색으로 강조된 선택 차량을 끌어 옮긴다. 끄는 동안 옮길 자리와 판정(빨강이면 놓을 수 없음)을 보여 주고, 뗄 때 같은 배치 검사를 통과해야 옮긴다. 거부·취소(Esc) 때는 원래 자리 그대로다. 수치 계산으로 경계 접촉 여부를 확정할 수 없는 배치는 별도 사유(CONTACT_UNCERTAIN)로 차단한다. 명확한 간격·겹침 및 정확히 표현되는 구역 경계 포함은 구분한다. 실제 거리 허용오차 합의와 실제 장면·터치·TC-09 검증은 아직 남아 있다(DECISIONS §185). 선택한 차는 "삭제" 버튼으로 바로 지우며, 확인 대화·키보드 삭제 단축키는 두지 않았다. 사용자 요청으로 후속 단위인 "되돌리기"(Undo)도 연결했다. 같은 페이지에서 성공한 추가·이동·삭제를 최근 순서로 한 건씩 되돌린다. Redo·회전·저장은 아직 없다. 합성 장면의 "편집 준비됨"과 확정 배치는 합성 시험 결과이며 실제 장면 연결·실제 배치 검증·통행 판정·TC-09 통과가 아니다. 장면 계약은 `src/contracts/scene_package_draft.json`, 배치 정책은 `src/contracts/placement_policy_draft.json`의 합의 전 초안이다(DECISIONS §173·DECISIONS §175·DECISIONS §176·DECISIONS §182·DECISIONS §183·DECISIONS §184).
+
+```powershell
+uv run python tools/serve.py --scene3d   # http://127.0.0.1:8000/scene3d/?mode=fixture
+```
+
+이 모드는 이 PC(127.0.0.1)에서만 열리고 `scene3d/`와 앱이 읽는 계약 초안 두 파일(장면 계약·배치 정책)만 내준다. 계약 폴더에 다른 파일이 생겨도 열지 않는다. Host 헤더가 `127.0.0.1`·`localhost`와 서버 포트가 아니면 421로 거부하고(DNS 리바인딩 방지), 디렉터리 목록은 보여 주지 않는다. 응답에는 `X-Content-Type-Options: nosniff` 등 기본 보안 헤더를 붙인다. Three.js 0.186.0은 jsDelivr CDN에서 고정 버전으로 불러오므로 인터넷 연결이 필요하다. 연결이 없으면 준비 상태 표시는 남지만 3D 화면과 모델 파일 로드는 실패한다. CDN을 쓰는 동안에는 CSP(콘텐츠 보안 정책)를 두지 않았다. 빌드 도구·npm·벤더링 중 어느 방식으로 바꿀지는 백진욱과 합의할 사항이다.
+
+유지보수용 사건 로그는 브라우저 개발자 도구의 콘솔에 `event=edit_ready mode=fixture state=READY ...`처럼 한 줄에 한 사건으로 남는다. 형식과 허용 키는 `scene3d/core/events.js`의 `FIELDS` 한 곳에서 정하며, 목록 밖 키와 문자열·숫자·참거짓이 아닌 값은 버린다. 화면의 이유 문구와 달리 사건 코드와 진단 값만 담는다. 장면 파일에서 온 값은 검증된 형식일 때만 남긴다. 장면 ID는 영문·숫자·`_`·`-`·`.` 형식일 때, 장면 종류는 계약 열거값일 때만 남기며, 지원하지 않는 버전의 원값은 남기지 않는다. 장면 JSON·좌표·URL·화면 문구·오류 메시지 본문은 넣지 않는다.
+
+`?mode=fixture`는 합성 시험 장면만, `?mode=real&scene=<scene3d 기준 경로>`는 실제 장면만 받는다. 모드와 장면 종류가 다르면 편집을 막는다. 경로는 영문·숫자·`_`·`-`·`.` 구간만 받는다. 실제 장면·모델의 보관 위치는 백진욱과 합의 전이며, 출처·이용조건을 확인하기 전에는 실제 자료를 `scene3d/`에 두거나 커밋하지 않는다. 화면의 "장면 고르기"에서 편집 구역 겹침·건물 닿음(추가 거부 확인)·입력 누락·편집 구역 출처 없음·지원하지 않는 버전·모델 파일 없음·장면 파일 없음 사례를 열 수 있다. CCTV 높이·방향·기울기·화각이 없으면 고정 시점만 미준비로 표시하고 편집 준비와 따로 판정한다.
+
+차량을 추가하려면 "추가"를 누른 뒤 지면을 한 번 눌렀다 뗀다. 누른 채 움직이면 원위치로 돌아와 떼더라도 요청으로 받지 않고 추가 모드를 유지한다. 건물·이미 놓인 차량·CCTV 표식을 누르면 그 뒤의 지면을 쓰지 않고 거부한다. 추가 중에는 시점 회전이 잠시 멈추고, Esc나 "추가"를 다시 누르면 취소한다. 차량은 누른 점을 중심으로 편집 구역의 기본 방향(`vehicle_heading`)에 놓인다. 거부되면 이유와 검사별 결과(통과·실패·미실행·검사 안 함)를 보이고 이전 확정 배치를 그대로 둔다. 합성 시험 모드는 배치 정책의 `test_condition`(여유 0m, 닿으면 겹침, 한 편집 구역 안, 도로면 미검사)을 쓴다. 실제 자료 모드는 정책이 합의되지 않아(`agreed`가 null) 추가를 확정하지 않는다. 확정 배치는 메모리에만 있고 새로고침하면 사라진다.
+
+평소 도구는 "선택"이다. 놓인 차량을 한 번 눌렀다 떼면 그 차만 보라색으로 강조되고 "선택한 차량" 칸에 보인다. 다른 차를 누르면 선택이 옮겨 가고, 빈 땅·건물·CCTV 표식·하늘을 누르거나 Esc를 누르면 선택이 풀린다. Esc는 진행 중인 누름도 버리므로, 차를 누른 채 Esc로 선택을 풀고 떼도 다시 선택되지 않는다. 선택하지 않은 차나 빈 곳을 누른 채 끌면 시점만 돈다. 선택은 확정 배치를 바꾸지 않으며 배치 정책이 없어도 된다. 추가를 해도 선택은 그대로이고 새로 놓은 차는 자동으로 선택하지 않는다. 추가 중 Esc나 "선택"을 누르면 추가가 취소된다. 화면 강조와 편집 상태가 어긋나면 선택만 풀고 편집은 계속하며, 강조를 풀지도 못하면 편집을 막는다.
+
+선택한 차량을 지우려면 "삭제"를 누른다. 선택이 없거나 추가·이동 중이면 버튼을 끄고 이유를 보인다. 삭제는 새 배치를 만들지 않으므로 배치 정책이 없어도 된다. 화면에서 해당 차량만 지우고 남은 차량 ID 목록·순서와 강조 해제를 확인한 뒤 메모리의 확정 기록을 지운다. 삭제한 ID는 새 차량에 다시 발급하지 않는다. 화면·선택이 그대로인 실패는 삭제를 거부하고 계속하며, 일부만 바뀌거나 결과를 읽지 못하면 확정 기록을 보존하고 편집을 막는다.
+
+"되돌리기"는 같은 장면·페이지 세션에서 성공한 추가·이동·삭제를 최대 100건까지 보관하고 마지막 한 건부터 취소한다. 선택·미리보기·취소·거부·같은 자리 이동은 이력에 넣지 않는다. 성공하면 선택을 풀고 원래 차량 ID·확정 기록·순서를 복원하되, 새 ID 발급 순서는 되돌리지 않는다. 기존에 확정한 기록의 복원이므로 새 배치 정책 판정은 하지 않으며 통행 가능 검증도 아니다. 추가·이동 중이거나 이력이 없으면 막는다. 화면 ID·순서·위치·방향·강조를 전후로 확인한 뒤에만 확정 기록을 바꾸고 이력 한 건을 지운다. 시작 전 차량 목록·자세는 맞고 선택 강조만 다르면 선택을 풀고 전체 상태를 다시 확인한 뒤 같은 되돌리기를 계속한다(DECISIONS §187). 화면이 그대로인 실패는 같은 작업을 다시 시도할 수 있고, 일부 변경·확인 실패는 확정 기록과 이력을 보존한 채 편집을 막는다. 키보드 단축키·Redo·파일 저장은 없으며 새로고침하면 배치와 이력이 모두 사라진다.
+
+```bash
+node --test tests/scene3d_scene_package.test.mjs tests/scene3d_placement.test.mjs tests/scene3d_view_fault.test.mjs tests/scene3d_numeric.test.mjs   # 입력·편집·화면 오류·수치
+node tools/js_graph_check.mjs scene3d              # 문법·미해결 import·순환
+uv run pytest -q tests/test_serve.py               # 개발 서버 제공 범위
+```
+
+CI contract-shared와 `tools/verify.sh`는 앞의 두 검사를 돌리고, 셋째는 전체 pytest에 들어 있다. WebGL 화면은 스크립트가 보지 않으므로 브라우저에서 직접 확인한다.
+
+시점 조작·화면 크기 변경의 그리기 오류도 편집 오류와 같은 복구 경로를 따른다. 진행 중 편집을 취소하고 재그리기에 성공하면 계속할 수 있지만 재그리기도 실패하면 기록을 보존하고 편집을 막는다. 오류 복구 때는 현재 확정 기록으로 차량 목록을 다시 표시한다. 개발 서버의 잘못된 URL은 400으로 거부하고 처리기 밖 예외도 원문 대신 고정 사건만 기록한다. 계약 버전의 로그 값도 허용 형식만 남긴다(DECISIONS §186).
+
+### 3D 로컬 시연 준비
+
+도로·건물 검토, GCTV 가상 시점, 차량 모델과 독립 조작 시험 화면의 실행 안내다. 위의 합성 편집기와 별도 진입점이며 정식 ScenePackage 연결·현장 검증 완료를 뜻하지 않는다. 현재 구현·출처·임시값은 [MASTER §21](docs/MASTER.md#21-3d-로컬-검토-화면), 남은 연결 작업은 [PLAN의 3D 인계 항목](docs/PLAN.md#1-27-3d-로컬-검토와-공동-편집기-연결)을 따른다.
+
+다른 PC에서는 먼저 위의 Python 개발 환경 준비를 완료한다. Python 3.11 이상과 잠금 파일의 의존성, WebGL 지원 브라우저가 필요하다. JavaScript 검사는 Node.js로 실행하며 현재 확인 환경은 Python 3.12.10·Node.js 22.22.3이다. 이는 프로젝트의 Python 최소 기준 변경이 아니다. Three.js 0.186.0은 기존 앱처럼 CDN에서 읽으므로 인터넷 연결이 필요하다.
+
+Git으로 소스·기존 GIS 파생 입력과 시연 자료를 함께 받는다. 사용자 요청으로 건물대장 사본 `scene3d/data/building_ledger.csv`와 아래 생성 파일 4개만 비공개 팀 검토용으로 추적한다. 공개 웹 배포·외부 재배포 허가를 뜻하지 않으며 그 조건은 PLAN #105에 미확인으로 유지한다.
+
+**현재 장면을 보기만 할 때는 재생성이 필요 없다.** 개발 환경 준비 후 저장소 루트에서 다음 명령을 실행하고 아래 표의 통합 화면을 연다. 터미널은 켜 둔다. 종료는 `Ctrl+C`이며 다음 실행도 같은 명령을 사용한다.
+
+```powershell
+uv run --locked python tools/serve.py --scene3d 8011
+```
+
+다음 입력 목록과 생성 명령은 자료를 의도적으로 다시 만들 때만 사용한다. 빈 파일이나 합성 자료로 대체하지 않는다.
+
+| 입력 | 용도 |
+|---|---|
+| `data/processed/segments.geojson` | 도로 중심선·ID·기존 최소폭 |
+| `web/data/buildings.geojson` | 건물 외곽·기존 층수 |
+| `web/data/poi.geojson` | 위치 표제와 건물대장 연결 근거 |
+| `web/data/cctv.geojson` | GIS 등록 CCTV 위치 |
+| `scene3d/data/building_ledger.csv` | 대장 높이를 연결한 장면의 재생성 입력. 완성된 화면을 보기만 할 때는 읽지 않음 |
+
+```powershell
+# 재생성할 때만 실행한다. 기존 생성 파일을 갱신하므로 순서를 지킨다.
+uv run --locked python scene3d/gis/build_scene.py --building-ledger scene3d/data/building_ledger.csv
+uv run --locked python scene3d/cctv/build_cameras.py
+uv run --locked python scene3d/vehicles/build_model.py
+```
+
+`--building-ledger`를 생략하면 기존 GIS 층수 기반 높이를 사용하므로 현재 대장 높이가 반영된 화면과 달라진다. CSV는 기존 시연 입력과 같은 1,989행의 원본 사본이며 파일명만 영문으로 정리했다. 열 이름·주소·높이·인코딩·줄바꿈을 변환하지 않는다. 기존 생성 파일에는 당시 원본 파일명과 로컬 경로가 출처 기록으로 남아 있지만 실행 중 그 경로를 열지는 않는다.
+
+시연 출력 4개는 `scene3d/gis/generated/site.json`, `scene3d/cctv/generated/cameras.json`, `scene3d/vehicles/generated/sportage-2020.glb`·`model-info.json`이다. 각 `.gitignore`는 이 파일만 허용하며 다른 생성물은 계속 제외한다. CSV와 4개 출력은 `.gitattributes`로 Git의 바이트 변환을 막고 `tools/encoding_check.py`가 정확한 경로·SHA-256을 검사한다. 해시가 다르면 `--fix`에서도 원본을 수정하지 않고 실패한다. 재생성 결과를 다시 커밋할 때는 자료와 연결을 검토한 뒤 보존 해시 기준도 함께 갱신한다.
+
+GIS를 다시 만들면 실행 시간 때문에 파일 해시도 바뀔 수 있으므로 CCTV도 그다음에 다시 만든다. GIS·CCTV 생성 실패 시 기존 결과가 남아 있어도 새 실행 성공으로 취급하지 않는다. 현재 표시를 그대로 유지하려면 준비된 결과를 불필요하게 재생성하지 않는다. 이 순서는 원천 GIS 파이프라인 전체 실행이 아니다.
+
+서버가 이미 8011에서 실행 중이면 중복 실행하지 않는다. 각 담당자는 자기 PC에서 서버를 열며 아래 주소는 인터넷 배포 주소가 아니다. HTML 파일을 직접 더블클릭하지 않는다.
+
+| 화면 | 접속 주소 |
+|---|---|
+| 도로·건물·GCTV·차량 한 화면에서 조작 | [3D 통합 화면](http://127.0.0.1:8011/scene3d/integrated/) |
+| 도로·건물 검토 | [GIS 화면](http://127.0.0.1:8011/scene3d/gis/) |
+| GCTV 위치·도로 방향별 가상 시점 | [GCTV 화면](http://127.0.0.1:8011/scene3d/cctv/) |
+| 차량 모델 단독 보기 | [차량 미리보기](http://127.0.0.1:8011/scene3d/vehicles/) |
+| 실제 자료 위 독립 차량 조작 시험 | [차량 시험 화면](http://127.0.0.1:8011/scene3d/vehicles/playground/) |
+
+GCTV 화면은 지점·방향 버튼과 `Shift+1~4`로 방향을 고른다. 위에서 보기·시험 시야 표시·미리보기 접기/펼치기를 제공한다. 방향 선택은 접힌 미리보기를 펼치며 지점별 마지막 방향을 기억한다. 검색칸·편집 영역·IME 조합 중에는 단축키를 처리하지 않는다. 주소 일부(`224번길`, `162`, `백서로224번길 2`) 또는 명시적인 표시명(`GCTV 03`, `GCTV3-2`)으로 검색하고 `비우기`로 전체 목록을 복원한다. 실제 CCTV 영상이 아닌 가상 시점이다.
+
+차량 미리보기는 시점 전환·회전·확대·치수 표시를 제공하며 차량 크기·좌표는 편집하지 않는다. 독립 차량 시험 화면에서는 `차량 생성·추가` 후 지면 클릭 또는 `도로 중심선에 1대 추가`로 배치한다. 차량을 클릭하거나 목록에서 선택해 드래그하고, `이동` 후 지면 클릭 또는 방향 버튼·방향키로 1m씩 옮길 수 있다. `삭제`·Delete는 선택 차량만 지우고 Esc는 조작을 취소한다. 건물과 GIS 출처 GCTV는 고정이며 차량 배치는 새로고침하면 초기화된다. 겹침 검사는 시험 조건으로, 실제 통행 판정이 아니다.
+
+통합 화면은 같은 차량 시험 컨트롤러와 GIS·GCTV 표시를 재사용한다. 처음에는 차량 없이 전체 구간을 보여 주며, 차량은 사용자가 추가 버튼으로 직접 배치한다. 차량 이름을 누르면 선택·확대된다. GCTV는 주소 일부 또는 `GCTV 3`처럼 번호로 검색해 지점을 고르고, 방향 버튼이나 `Shift+1~4`로 같은 장면의 가상 미리보기를 전환한다. 결과는 20곳씩 표시하며 검색·페이지 변경과 미리보기 닫기는 선택한 지점·마지막 방향을 지우지 않는다. 검색창·편집 영역·IME 조합 중에는 방향 단축키가 작동하지 않는다. 장면의 GCTV 이름으로도 지점을 선택할 수 있다. `선택 GCTV 가까이`·`시야 표시`·`전체 구간`으로 관찰한다. 기존 개별 화면은 상단 링크로 열 수 있다. 배치는 메모리에서만 유지되며 공식 편집기 연결·실시간 영상·통행 판정·외부 배포는 포함하지 않는다. 통합 화면 회귀 검사는 `node --test --experimental-test-isolation=none scene3d/integrated/entry.test.mjs scene3d/integrated/camera-picker.test.mjs`로 실행한다. 검색·페이지 검사의 합성 500지점은 실제 500지점의 3D 렌더링 성능 검증을 뜻하지 않는다.
+
+관련 자동 검사는 다음과 같다. 마지막 차량 Python 검사는 생성 GLB·설명 파일과의 바이트 일치까지 보므로 모델 생성 후 실행한다. GIS Python 실제 입력 검사는 위 입력을 필요로 한다. CCTV의 실제 자료 검사는 생성 파일이 없으면 일부를 건너뛰므로 결과의 skip을 확인한다.
+
+```powershell
+uv run --locked python -m unittest discover -s scene3d/gis -p 'test_*.py' -v
+uv run --locked python -m unittest discover -s scene3d/cctv -p 'test_*.py' -v
+uv run --locked python -m unittest discover -s scene3d/vehicles -p 'test_*.py' -v
+$tests3d = Get-ChildItem -LiteralPath 'scene3d/gis', 'scene3d/cctv', 'scene3d/vehicles/playground' -Filter '*.test.mjs' -File
+node --test --experimental-default-type=module $tests3d.FullName
+node tools/js_graph_check.mjs scene3d
+uv run --locked ruff check scene3d
+```
+
+Node 자식 프로세스가 제한된 환경에서는 지원되는 Node의 `--experimental-test-isolation=none`을 사용할 수 있다. 기존 CI의 3D 회귀 목록에는 새 하위 폴더의 모든 검사가 들어 있지 않으므로 위 검사를 별도로 실행한다. 자동 검사 통과와 브라우저 시연·새 PC 재현·현장 검증은 별개다.
 
 ### 원천 데이터 파이프라인
 
@@ -339,6 +440,14 @@ pull_data 는 그 둘을 부를 뿐 판정을 다시 쓰지 않는다.
 ```
 sources.yaml              데이터 정본. layers · datasets · outputs · retired
 src/contracts/            파트 간 접점. 새 ROI·경로 실행 계약은 미정 (MASTER §19)
+  scene_package_draft.json  3D 기반 → 조작 ScenePackage 초안. 합의 전 (DECISIONS §173)
+  placement_policy_draft.json  3D 차량 배치 판정 규칙 초안. 합의 전 (DECISIONS §175)
+scene3d/                  3D 편집 앱 골격. 합성 시험 장면의 입력 검증·준비 상태·차량 추가·선택·이동·삭제·Undo(시험 조건)
+                          폴더·파일 경계는 임시. 백진욱과 합의 전 (PLAN #101)
+  core/                   입력 검증·준비 판정·배치 검사·편집 상태·사건 로그. Three.js 없음
+  app/                    진입점·주소 해석·화면 문구·편집 도구 연결·오류 복구
+  view/                   최소 뷰·모델 로드. VE-B가 오면 교체할 대역
+  fixtures/               합성 시험 장면. 실제 구간·치수가 아니다
 src/firelane/
   paths.py                경로 정본. FIRE_LANE_DATA 환경변수
   layers.py               계층 선언과 경로를 이름으로 묶는다
@@ -407,11 +516,11 @@ tools/
   release_brief.py        ★ 이 PR 이 무엇을 흡수하나 — 판정·계보·대장·계약
   ruleset_check.py        GitHub 룰셋 ↔ 문서 방침 대조 (사람이 주기적으로)
   ledger_feeds.py         feeds 산문 → 소비자 리스트
-  serve.py                캐시 없는 개발 서버
+  serve.py                캐시 없는 개발 서버. --scene3d 는 3D 골격 전용
   wmax_audit.py           width_max_m 결손이 판정에 미치는 규모
   desk_check.py           정사영상 위에 구간·폭 렌더
   docpatch.py             문서 절 단위 멱등 교체 · 표 행 추가
-  js_graph_check.mjs      ES 모듈 의존 그래프 · 순환 참조
+  js_graph_check.mjs      ES 모듈 의존 그래프 · 순환 참조. 인자로 scene3d 도 본다
   web_boot_check.mjs      UI 부팅 경로 점검
      ※ 날짜 붙은 일회성 스크립트는 두지 않는다(MASTER §18-5 R8). CI 가 막는다.
 tests/

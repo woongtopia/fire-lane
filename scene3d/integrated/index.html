@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FireLane · 3D 통합 보기</title>
+  <link rel="stylesheet" href="../vehicles/playground/style.css">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"}}</script>
+</head>
+<body data-screen="integrated">
+  <header class="header">
+    <a class="brand" href="./"><span>F</span> FireLane <small>3D</small></a>
+    <span class="test-badge">통합 검토 · 로컬 시험</span>
+    <nav class="part-links" aria-label="기존 개별 화면"><a href="../gis/">도로·건물 ↗</a><a href="../cctv/">GCTV ↗</a><a href="../vehicles/">차량 모델 ↗</a></nav>
+  </header>
+  <main>
+    <aside class="sidebar">
+      <p class="eyebrow">FIRELANE / INTEGRATED SCENE</p>
+      <h1>한 장면에서<br>함께 확인하세요</h1>
+      <p class="intro">도로·건물, GCTV와 시험 차량을 연결했습니다.<br>차량을 옮기면 가상 카메라 화면도 함께 바뀝니다.</p>
+      <dl class="scene-summary" aria-label="불러온 장면 구성">
+        <div><dt>도로</dt><dd id="summary-roads">준비 중</dd></div>
+        <div><dt>건물</dt><dd id="summary-buildings">준비 중</dd></div>
+        <div><dt>GCTV</dt><dd id="summary-cameras">준비 중</dd></div>
+        <div><dt>시험 차량</dt><dd id="summary-vehicles">0대</dd></div>
+      </dl>
+      <p class="session-note">처음에는 차량 없이 시작합니다. 필요할 때 직접 추가하세요. 배치는 저장되지 않으며 새로고침하면 초기화됩니다.</p>
+      <section class="camera-section">
+        <div class="section-title"><h2>GCTV 가상 화면</h2><span>같은 장면 연결</span></div>
+        <div id="camera-picker">
+          <label for="camera-search">GCTV 검색</label>
+          <div class="camera-search-row"><input id="camera-search" type="search" placeholder="주소 일부 또는 GCTV 번호" aria-describedby="camera-search-help" autocomplete="off" disabled><button id="camera-clear" type="button" disabled>비우기</button></div>
+          <p id="camera-search-help" class="quiet">예: 백서로 · 224번길 · GCTV 3</p>
+          <p id="camera-result-count" class="camera-result-count" role="status" aria-live="polite">지점 준비 중</p>
+          <ul id="camera-results" aria-label="GCTV 검색 결과"></ul>
+          <p id="camera-no-results" class="quiet" hidden>일치하는 지점이 없습니다. 주소나 GCTV 번호를 확인하세요.</p>
+          <div id="camera-pagination" class="camera-pagination" hidden><button id="camera-previous" type="button" disabled>이전</button><span id="camera-page"></span><button id="camera-next" type="button" disabled>다음</button></div>
+          <p id="camera-selected" class="camera-selected">GCTV 지점을 먼저 선택하세요.</p>
+          <p id="camera-outside-results" class="quiet" hidden>선택한 지점은 현재 검색 결과 밖에 있습니다. 시점 선택은 유지됩니다.</p>
+          <div id="camera-directions" aria-label="선택 GCTV 방향"></div>
+          <p class="quiet">지점 선택 후 <strong>Shift + 1~4</strong>로 방향 전환<br>검색창 입력 중에는 단축키가 동작하지 않습니다.</p>
+        </div>
+        <div class="camera-actions"><button id="camera-focus" type="button" disabled>선택 GCTV 가까이</button><label><input id="show-frustum" type="checkbox" disabled> 시야 표시</label></div>
+        <p class="quiet">실시간 CCTV 영상이 아닌 3D 가상 시점입니다. 지면의 파란 원과 이름은 원본 GIS 위치, 장비 표식은 도로 위 가상 위치입니다.</p>
+      </section>
+      <section class="asset" aria-label="추가할 차량"><div class="car-icon" aria-hidden="true">▰</div><div><strong>스포티지 2020</strong><span>4.485 × 1.855 × 1.635 m</span><small>미러 포함 2.100m · 임시 모델값</small></div></section>
+      <button id="add" class="primary" type="button" disabled>＋ 차량 생성·추가</button>
+      <button id="quick-add" class="secondary" type="button" disabled>도로 중심선에 1대 추가</button>
+      <div id="mode-panel" class="mode-panel"><p id="instruction">자료와 장면을 준비하고 있습니다.</p><button id="cancel" type="button" hidden>취소 · Esc</button></div>
+      <section class="fleet"><div class="section-title"><h2>내 테스트 차량</h2><span id="count">0대</span></div><p id="empty">차량이 없습니다. 추가 버튼으로 시험 차량을 배치하세요.</p><ul id="vehicles" aria-label="테스트 차량 목록"></ul></section>
+      <section id="selection" class="selection" hidden>
+        <div class="section-title"><h2 id="selection-name">선택한 차량</h2><button id="focus" type="button">가까이 보기</button></div><p id="position"></p>
+        <div class="actions"><button id="move" type="button">이동</button><button id="delete" class="danger" type="button">삭제</button></div>
+        <div class="nudge" aria-label="선택 차량 1m 이동"><button data-nudge="0,1" aria-label="북쪽으로 1m 이동" type="button">↑ 북</button><button data-nudge="-1,0" aria-label="서쪽으로 1m 이동" type="button">← 서</button><button data-nudge="0,-1" aria-label="남쪽으로 1m 이동" type="button">↓ 남</button><button data-nudge="1,0" aria-label="동쪽으로 1m 이동" type="button">동 →</button></div>
+        <small>방향키: 1m 이동 · Delete: 삭제 · Esc: 취소</small>
+      </section>
+      <details class="basis"><summary>자료 기준과 현재 한계</summary>
+        <p>도로·건물·GCTV는 고정되고 시험 차량만 편집합니다. 기존 차량 배치 테스트를 재사용하며 공식 편집기·공통 계약을 대체하지 않습니다.</p>
+        <p>도로 띠는 GIS 최소폭 모형으로 실제 연석 경계가 아닙니다. 건물에는 층수 기반 추정 높이가 포함됩니다. 평지 모형이며 실제 통행 가능 판정은 하지 않습니다.</p>
+        <p>GCTV 원본 위치의 검증 상태를 유지합니다. 도로 위 가상 위치와 촬영 높이·각도·화각에는 시험값이 포함되므로 실제 설치·시야 범위로 사용할 수 없습니다.</p>
+        <p>차량의 미러 포함 임시 폭 2.100m로 차량·건물 외곽 겹침을 막습니다. 자료의 사각 범위 안에서만 배치하며 도로면 이탈은 검사하지 않습니다. 크기 변경·파일 저장은 지원하지 않습니다.</p>
+      </details>
+    </aside>
+    <section class="scene" aria-label="도로 건물 GCTV 차량 통합 3D 장면">
+      <div class="toolbar"><div class="view-buttons"><button id="perspective" type="button" aria-pressed="true" disabled>입체</button><button id="top" type="button" aria-pressed="false" disabled>위에서</button><button id="all" type="button" disabled>전체 구간</button></div><select id="road-focus" aria-label="확대할 도로 구간" disabled><option value="">도로 구간 확대</option></select></div>
+      <div id="viewport" tabindex="0" aria-label="차량을 선택해 움직일 수 있는 통합 3D 장면"><div id="labels" aria-label="장면 위치 표식"></div></div>
+      <div class="legend" aria-label="장면 색상 안내"><span><i class="road-key"></i>도로</span><span><i class="building-key"></i>건물</span><span><i class="camera-key"></i>GCTV</span><span><i class="vehicle-key"></i>시험 차량</span></div>
+      <div id="loading" class="loading"><span class="spinner"></span><p>도로·건물·GCTV·차량을 같은 장면에 연결하고 있습니다.</p></div>
+      <div id="preview-card" class="preview-card" hidden><header><strong id="preview-title">GCTV 가상 시점</strong><button id="close-preview" type="button" aria-label="GCTV 미리보기 닫기">×</button></header><div id="preview-screen" aria-label="같은 장면을 보여주는 GCTV 가상 화면"></div><p>동일한 도로·건물·차량 · 촬영 설정에 시험값 포함</p></div>
+      <div id="status" class="status" role="status" aria-live="polite" data-state="loading">자료를 확인하고 있습니다.</div>
+      <div class="map-footer"><span>빈 곳 드래그: 회전 · 휠: 확대 · 오른쪽 드래그: 화면 이동</span><span id="facility-count"></span></div>
+    </section>
+  </main>
+  <noscript>통합 화면을 사용하려면 JavaScript를 켜 주세요.</noscript>
+  <script type="module" src="../vehicles/playground/main.js"></script>
+</body>
+</html>

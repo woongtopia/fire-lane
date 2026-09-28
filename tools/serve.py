@@ -18,7 +18,17 @@ tools/serve.py — web/ 개발 서버. 캐시를 끈다.
     uv run python tools/serve.py           # 8000
     uv run python tools/serve.py 8080
     uv run python tools/serve.py 8000 --host 127.0.0.1
+    uv run python tools/serve.py --scene3d        # 3D 편집 골격. 127.0.0.1:8000
+    uv run python tools/serve.py --scene3d 8080
 
+★ `--scene3d` 는 앱이 계약 정본(장면 계약·배치 정책 초안)을
+  읽어야 해서 저장소 루트를 기준으로 연다. 루트 전체(.env·data 등)를 내주지
+  않도록 `scene3d/` 와 CONTRACT_FILES 에 적은 계약 파일 밖은 404 로 막고, 이 PC
+  (127.0.0.1)에서만 받는다. 다른 계약 파일이 생겨도 자동으로 열지 않는다.
+  Host 헤더가 이 PC 이름·서버 포트가 아니면 421 로 거부하고 디렉터리 목록을
+  끈다. 기본 보안 헤더를 붙이고 MIME 을 고정한다. CSP 는 Three.js CDN·importmap
+  방식이 합의 전이라 아직 두지 않는다(DECISIONS §173). 로컬 AI 분석은 web/
+  모드에만 연결하고 3D 서버에는 분석 API나 서비스를 만들지 않는다.
 ════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
@@ -32,13 +42,69 @@ import sys
 import threading
 import time
 from functools import partial
+from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import ClassVar
 from urllib.parse import urlsplit
 
 import segment_photo
 
-ROOT = Path(__file__).resolve().parents[1] / "web"
+REPO = Path(__file__).resolve().parents[1]
+ROOT = REPO / "web"
+SCENE3D = REPO / "scene3d"
+CONTRACTS = REPO / "src" / "contracts"
+# 앱(scene3d/app/main.js)이 읽는 계약 파일만 적는다. 계약 폴더에 파일이 생겨도 자동으로
+# 열지 않는다. 두 목록이 같은지는 tests/test_serve.py 가 대조한다.
+CONTRACT_FILES = (
+    CONTRACTS / "scene_package_draft.json",
+    CONTRACTS / "placement_policy_draft.json",
+)
+
+# 로컬 개발 서버에 맞는 기본 보안 헤더.
+SCENE3D_HEADERS = (
+    ("X-Content-Type-Options", "nosniff"),
+    ("X-Frame-Options", "DENY"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Cross-Origin-Resource-Policy", "same-origin"),
+)
+# ES 모듈 스크립트는 nosniff 와 관계없이 JavaScript MIME 이 아니면 브라우저가 막는다.
+# Python mimetypes 는 Windows 레지스트리 매핑(.js → text/plain 등)을 따를 수 있어
+# 기계에 따라 앱이 뜨지 않으므로 유형을 고정한다. nosniff 는 script·style 응답을
+# 엄격하게 만든다. JSON·glTF 는 fetch 로 읽어 nosniff 대상이 아니며 일관성을 위해 함께 고정한다.
+SCENE3D_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json",
+    ".glb": "model/gltf-binary",
+    ".gltf": "model/gltf+json",
+}
+# Host 헤더로 받을 이름. 127.0.0.1 에만 바인딩해도 DNS 리바인딩을 쓰면 외부 페이지가
+# 같은 출처처럼 요청할 수 있으므로 이름과 포트를 함께 본다.
+LOCAL_HOSTS = ("127.0.0.1", "localhost")
+# 요청 메서드 원문도 사용자 입력이다. 알려진 이름만 진단에 남긴다.
+SCENE3D_LOG_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT"})
+
+
+def _scene3d_log_event(event: str, *, command=None, code=None, reason: str | None = None):
+    """3D 처리기·서버 오류의 공통 출력점. 요청·예외 원문이나 주소는 받지 않는다."""
+    method = command if isinstance(command, str) and command in SCENE3D_LOG_METHODS else "UNKNOWN"
+    status = code if isinstance(code, int) and 100 <= code <= 599 else "UNKNOWN"
+    if event == "scene3d_http_response" and isinstance(status, int) and 200 <= status < 300:
+        return  # 기존처럼 정상 파일 응답은 조용히 둔다.
+    if reason is None:
+        try:
+            reason = HTTPStatus(status).name
+        except ValueError:
+            reason = "UNKNOWN_STATUS"
+    try:
+        sys.stderr.write(f"event={event} method={method} status={status} reason={reason}\n")
+    except Exception:
+        # 닫힌 콘솔·인코딩·로그 장치 오류가 응답이나 연결 정리를 중단시키지 않는다.
+        pass
+
+
 API_PATH = "/api/local-segmentation"
 MAX_RESULT_BYTES = 16 * 1024 * 1024
 WORKER_TIMEOUT_SECONDS = 180
@@ -182,8 +248,8 @@ def is_loopback(address: str) -> bool:
         return False
 
 
-class NoCacheHandler(SimpleHTTPRequestHandler):
-    """No-store static files and an explicitly local-only, in-memory AI endpoint."""
+class StaticNoCacheHandler(SimpleHTTPRequestHandler):
+    """양쪽 모드의 정적 파일 캐시 처리만 공유한다. 분석 API는 포함하지 않는다."""
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
@@ -197,11 +263,18 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         super().send_header(keyword, value)
 
     def log_message(self, fmt, *args):
-        # API requests never log input names, bytes, metadata, paths or worker stderr.
-        if self.path.startswith(API_PATH):
-            return
         code = args[1] if len(args) > 1 else ""
         if str(code).startswith("2"):
+            return
+        super().log_message(fmt, *args)
+
+
+class NoCacheHandler(StaticNoCacheHandler):
+    """No-store web files and an explicitly local-only, in-memory AI endpoint."""
+
+    def log_message(self, fmt, *args):
+        # API requests never log input names, bytes, metadata, paths or worker stderr.
+        if self.path.startswith(API_PATH):
             return
         super().log_message(fmt, *args)
 
@@ -297,19 +370,165 @@ def make_server(host: str, port: int, *, model_dir: Path | None = None,
     return server
 
 
-def main():
-    parser = argparse.ArgumentParser(description="GIS development server with local SegFormer analysis")
+def _inside(target: Path) -> bool:
+    """실제 파일 시스템 경로(링크를 푼 뒤)가 제공 범위 안인가."""
+    if target == SCENE3D or SCENE3D in target.parents:
+        return True
+    return target in CONTRACT_FILES
+
+
+class Scene3DHandler(StaticNoCacheHandler):
+    """3D 편집 골격용. `scene3d/` 와 CONTRACT_FILES 의 계약 초안만 내준다."""
+
+    extensions_map: ClassVar[dict[str, str]] = {**StaticNoCacheHandler.extensions_map, **SCENE3D_TYPES}
+    # 디렉터리 요청 때 표준 처리기가 여는 index 파일. Python 3.12 부터 표준 처리기의
+    # 속성이지만 3.11(pyproject·CI·Docker 기준)에는 없고 send_head 안에 같은 두 이름이
+    # 고정돼 있다. 두 버전에서 allowed() 가 표준 처리기와 같은 파일을 보도록 직접 둔다.
+    index_pages = ("index.html", "index.htm")
+
+    def _log_event(self, event: str, *, code=None, reason: str | None = None):
+        _scene3d_log_event(event, command=getattr(self, "command", None), code=code, reason=reason)
+
+    def log_request(self, code="-", size="-"):
+        # BaseHTTPRequestHandler의 requestline·크기·주소를 조합하지 않는다.
+        self._log_event("scene3d_http_response", code=code)
+
+    def log_error(self, fmt, *args):
+        # 표준 send_error는 바로 이어 send_response→log_request를 호출한다.
+        # 이 경로는 응답 로그 한 건으로 남기고 원문 message를 중복 출력하지 않는다.
+        if fmt == "code %d, message %s" and len(args) == 2 and isinstance(args[0], int):
+            return
+        reason = "REQUEST_TIMEOUT" if fmt == "Request timed out: %r" else "SERVER_ERROR"
+        self._log_event("scene3d_http_diagnostic", reason=reason)
+
+    def log_message(self, fmt, *args):
+        # 표준 처리기의 다른 자유 형식 진단도 URL·Host·예외 본문 대신 고정 사건만 남긴다.
+        self._log_event("scene3d_http_diagnostic", reason="SERVER_MESSAGE")
+
+    def end_headers(self):
+        for keyword, value in SCENE3D_HEADERS:
+            self.send_header(keyword, value)
+        super().end_headers()
+
+    def allowed(self, path: str) -> bool:
+        # ★ 경로가 너무 길거나 NUL 이 있으면 resolve 가 ValueError·OSError 를 낸다.
+        #   막지 못한 것을 내주지 않도록 거부로 처리한다.
+        try:
+            target = Path(self.translate_path(path)).resolve()
+            if not _inside(target):
+                return False
+            # 디렉터리 요청이면 표준 처리기가 판정 뒤에 index 파일을 골라 연다.
+            # 그 파일도 링크를 푼 경로로 다시 본다.
+            if target.is_dir():
+                for name in self.index_pages:
+                    index = target / name
+                    if index.is_file():
+                        return _inside(index.resolve())
+            return True
+        except (OSError, ValueError):
+            return False
+
+    def host_ok(self) -> bool:
+        """Host 헤더가 이 PC 이름과 이 서버 포트인가."""
+        host = self.headers.get("Host")
+        if not host:
+            return False
+        try:
+            parts = urlsplit(f"//{host}")
+            return parts.hostname in LOCAL_HOSTS and parts.port == self.server.server_address[1]
+        except ValueError:
+            return False
+
+    def list_directory(self, path):
+        # 앱은 장면 목록을 index.html 에 적어 두므로 디렉터리 목록이 필요 없다.
+        self.send_error(404, "Directory listing is disabled")
+        return None
+
+    def send_head(self):
+        if not self.host_ok():
+            # 상태 줄은 latin-1 로 나간다. 한글을 넣지 않는다.
+            self.send_error(421, "Misdirected Request")
+            return None
+        try:
+            path = urlsplit(self.path).path
+        except ValueError:
+            # 잘못된 absolute-form의 IPv6 주소 등은 예외 본문에 요청 값이 포함될 수 있다.
+            # 요청을 읽은 단계에서 고정 문구로 거부하며 원문 예외는 로그나 응답에 넣지 않는다.
+            self.send_error(400, "Invalid request target")
+            return None
+        if path == "/":
+            self.send_response(302)
+            self.send_header("Location", "/scene3d/")
+            self.end_headers()
+            return None
+        if not self.allowed(self.path):
+            # 상태 줄은 latin-1 로 나간다. 한글을 넣지 않는다.
+            self.send_error(404, "Not served by the scene3d dev server")
+            return None
+        return super().send_head()
+
+
+class Scene3DHTTPServer(ThreadingHTTPServer):
+    """3D 요청 처리·연결 정리의 최종 오류 경계. 기본 서버의 원문 traceback을 쓰지 않는다."""
+
+    def handle_error(self, request, client_address):
+        # 여기서는 처리기 생성 실패·응답 일부 전송 여부를 알 수 없다. 새 500 응답을 덧붙이지
+        # 않고 고정 사건만 남긴다. ThreadingHTTPServer가 이어서 연결을 정리한다.
+        _scene3d_log_event("scene3d_http_diagnostic", reason="REQUEST_HANDLER_FAILED")
+
+    def shutdown_request(self, request):
+        try:
+            super().shutdown_request(request)
+        except Exception:
+            # 표준 worker의 finally에서 난 정리 오류는 handle_error를 거치지 않는다.
+            _scene3d_log_event("scene3d_http_diagnostic", reason="REQUEST_CLEANUP_FAILED")
+            try:
+                request.close()
+            except Exception:
+                _scene3d_log_event("scene3d_http_diagnostic", reason="REQUEST_CLOSE_FAILED")
+
+
+def _parse_args(args: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="GIS local AI or isolated scene3d development server")
     parser.add_argument("port", type=int, nargs="?", default=8000)
-    parser.add_argument("--host", default="127.0.0.1", help="bind address (AI requires loopback)")
-    parser.add_argument("--model-dir", type=Path, help="pinned local SegFormer model directory")
-    args = parser.parse_args()
+    parser.add_argument("--host", default="127.0.0.1", help="web bind address (AI requires loopback)")
+    parser.add_argument("--model-dir", type=Path, help="web mode pinned local SegFormer model directory")
+    parser.add_argument("--scene3d", action="store_true", help="serve only scene3d and its contract files")
+    parsed = parser.parse_args(args)
+    if parsed.scene3d and parsed.host != "127.0.0.1":
+        parser.error("--scene3d only supports --host 127.0.0.1")
+    if parsed.scene3d and parsed.model_dir is not None:
+        parser.error("--model-dir is only available in web mode")
+    return parsed
+
+
+def _build(args: argparse.Namespace):
+    if args.scene3d:
+        if not SCENE3D.exists():
+            raise SystemExit(f"★ {SCENE3D} 가 없다")
+        return (("127.0.0.1", args.port), partial(Scene3DHandler, directory=str(REPO)),
+                f"scene3d/ → http://127.0.0.1:{args.port}/scene3d/?mode=fixture   (캐시 없음, 이 PC에서만)")
     if not ROOT.exists():
         raise SystemExit(f"★ {ROOT} 가 없다")
     display_host = "localhost" if args.host == "0.0.0.0" else args.host
-    print(f"web/ → http://{display_host}:{args.port}   (캐시 없음)")
+    return ((args.host, args.port), partial(NoCacheHandler, directory=str(ROOT)),
+            f"web/ → http://{display_host}:{args.port}   (캐시 없음)")
+
+
+def build(args: list[str]):
+    """명령행 인자 → (주소, 처리기, 안내문). 서버·분석 서비스는 만들지 않는다."""
+    return _build(_parse_args(args))
+
+
+def main():
+    args = _parse_args(sys.argv[1:])
+    address, handler, banner = _build(args)
+    print(banner)
     print("  Ctrl+C 로 종료")
     try:
-        with make_server(args.host, args.port, model_dir=args.model_dir) as server:
+        server = (Scene3DHTTPServer(address, handler) if args.scene3d
+                  else make_server(args.host, args.port, model_dir=args.model_dir))
+        with server:
             server.serve_forever()
     except KeyboardInterrupt:
         print("\n종료")

@@ -134,3 +134,28 @@ def test_verify_covers_configured_python_and_ci_node_tests():
              for arg in shlex.split(line) if arg.endswith(".mjs")}
     assert ci_js, "CI의 Node 회귀 범위를 찾지 못했다"
     assert ci_js <= local_js, f"로컬 검증에 없는 CI 회귀: {ci_js - local_js}"
+
+
+def test_scene3d_checks_run_in_contract_ci_and_local_verify():
+    """3D 골격 검사가 contract-shared CI와 verify.sh 양쪽에 있다.
+
+    ★ 위 검사는 CI ⊆ 로컬만 보고, test_guards 는 도구 이름만 본다. 인자 없는
+      `js_graph_check.mjs` 가 이미 있어서 `scene3d` 줄을 어느 쪽에서 지워도
+      기존 검사가 통과한다. 3D 코드는 web/js 밖이라 이 두 줄이 빠지면 검사를
+      전혀 받지 않는다.
+    """
+    wanted = (
+        ["node", "tools/js_graph_check.mjs", "scene3d"],
+        ["node", "--test", "tests/scene3d_scene_package.test.mjs", "tests/scene3d_placement.test.mjs",
+         "tests/scene3d_view_fault.test.mjs", "tests/scene3d_numeric.test.mjs"],
+    )
+    contract = yaml.safe_load((ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8"))
+    ci = [shlex.split(line) for step in contract["jobs"]["contract-shared"]["steps"]
+          for line in step.get("run", "").splitlines() if line.strip().startswith("node ")]
+    script = (ROOT / "tools/verify.sh").read_text(encoding="utf-8")
+    local = [args[args.index("node"):] for args in
+             (shlex.split(line) for line in script.splitlines()
+              if line.startswith("step ") and " node " in line)]
+    for command in wanted:
+        assert command in ci, f"contract-shared CI에 없다: {' '.join(command)}"
+        assert command in local, f"tools/verify.sh에 없다: {' '.join(command)}"
