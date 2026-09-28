@@ -1,0 +1,4 @@
+# 사용자 요청으로 인계하는 건물대장 사본 하나만 추적한다.
+*
+!.gitignore
+!building_ledger.csv

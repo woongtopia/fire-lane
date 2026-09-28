@@ -183,7 +183,15 @@ CI contract-shared와 `tools/verify.sh`는 앞의 두 검사를 돌리고, 셋�
 
 다른 PC에서는 먼저 위의 Python 개발 환경 준비를 완료한다. Python 3.11 이상과 잠금 파일의 의존성, WebGL 지원 브라우저가 필요하다. JavaScript 검사는 Node.js로 실행하며 현재 확인 환경은 Python 3.12.10·Node.js 22.22.3이다. 이는 프로젝트의 Python 최소 기준 변경이 아니다. Three.js 0.186.0은 기존 앱처럼 CDN에서 읽으므로 인터넷 연결이 필요하다.
 
-Git으로 받는 것은 소스와 기존 GIS 파생 입력이다. 아래 입력이 있는지 확인하고 저장소 루트에서 실행한다. 빈 파일이나 합성 자료로 대체하지 않는다.
+Git으로 소스·기존 GIS 파생 입력과 시연 자료를 함께 받는다. 사용자 요청으로 건물대장 사본 `scene3d/data/building_ledger.csv`와 아래 생성 파일 4개만 비공개 팀 검토용으로 추적한다. 공개 웹 배포·외부 재배포 허가를 뜻하지 않으며 그 조건은 PLAN #105에 미확인으로 유지한다.
+
+**현재 장면을 보기만 할 때는 재생성이 필요 없다.** 개발 환경 준비 후 저장소 루트에서 다음 명령을 실행하고 아래 표의 통합 화면을 연다. 터미널은 켜 둔다. 종료는 `Ctrl+C`이며 다음 실행도 같은 명령을 사용한다.
+
+```powershell
+uv run --locked python tools/serve.py --scene3d 8011
+```
+
+다음 입력 목록과 생성 명령은 자료를 의도적으로 다시 만들 때만 사용한다. 빈 파일이나 합성 자료로 대체하지 않는다.
 
 | 입력 | 용도 |
 |---|---|
@@ -191,23 +199,20 @@ Git으로 받는 것은 소스와 기존 GIS 파생 입력이다. 아래 입력�
 | `web/data/buildings.geojson` | 건물 외곽·기존 층수 |
 | `web/data/poi.geojson` | 위치 표제와 건물대장 연결 근거 |
 | `web/data/cctv.geojson` | GIS 등록 CCTV 위치 |
-| 별도 전달받은 건물대장 CSV — 선택 입력 | 대장 높이를 연결한 현재 화면 재현 |
+| `scene3d/data/building_ledger.csv` | 대장 높이를 연결한 장면의 재생성 입력. 완성된 화면을 보기만 할 때는 읽지 않음 |
 
 ```powershell
-# GIS를 먼저 만들고, 그 파일에 연결되는 CCTV 자료와 차량 모델을 만든다.
-uv run --locked python scene3d/gis/build_scene.py
+# 재생성할 때만 실행한다. 기존 생성 파일을 갱신하므로 순서를 지킨다.
+uv run --locked python scene3d/gis/build_scene.py --building-ledger scene3d/data/building_ledger.csv
 uv run --locked python scene3d/cctv/build_cameras.py
 uv run --locked python scene3d/vehicles/build_model.py
-uv run --locked python tools/serve.py --scene3d 8011
 ```
 
-첫 명령은 기존 GIS 층수 기반 높이를 사용한다. 대장 높이를 포함한 화면을 재현하려면 첫 명령 대신 아래 명령을 실행한다. 예시 경로는 실제로 전달받은 CSV 경로로 바꾼다. CSV를 Git에 임의로 추가하지 않는다.
+`--building-ledger`를 생략하면 기존 GIS 층수 기반 높이를 사용하므로 현재 대장 높이가 반영된 화면과 달라진다. CSV는 기존 시연 입력과 같은 1,989행의 원본 사본이며 파일명만 영문으로 정리했다. 열 이름·주소·높이·인코딩·줄바꿈을 변환하지 않는다. 기존 생성 파일에는 당시 원본 파일명과 로컬 경로가 출처 기록으로 남아 있지만 실행 중 그 경로를 열지는 않는다.
 
-```powershell
-uv run --locked python scene3d/gis/build_scene.py --building-ledger "C:\자료\동명동_건물_데이터.csv"
-```
+시연 출력 4개는 `scene3d/gis/generated/site.json`, `scene3d/cctv/generated/cameras.json`, `scene3d/vehicles/generated/sportage-2020.glb`·`model-info.json`이다. 각 `.gitignore`는 이 파일만 허용하며 다른 생성물은 계속 제외한다. CSV와 4개 출력은 `.gitattributes`로 Git의 바이트 변환을 막고 `tools/encoding_check.py`가 정확한 경로·SHA-256을 검사한다. 해시가 다르면 `--fix`에서도 원본을 수정하지 않고 실패한다. 재생성 결과를 다시 커밋할 때는 자료와 연결을 검토한 뒤 보존 해시 기준도 함께 갱신한다.
 
-출력은 `scene3d/gis/generated/site.json`, `scene3d/cctv/generated/cameras.json`, `scene3d/vehicles/generated/sportage-2020.glb`·`model-info.json`이다. 모두 Git 제외이며 생성 명령은 해당 로컬 결과를 갱신한다. GIS를 다시 만들면 실행 시간 때문에 파일 해시도 바뀔 수 있으므로 CCTV도 그다음에 다시 만든다. GIS·CCTV 생성 실패 시 기존 결과가 남아 있어도 새 실행 성공으로 취급하지 않는다. 현재 표시를 그대로 유지하려면 준비된 결과를 불필요하게 재생성하지 않는다. 이 순서는 원천 GIS 파이프라인 전체 실행이 아니다.
+GIS를 다시 만들면 실행 시간 때문에 파일 해시도 바뀔 수 있으므로 CCTV도 그다음에 다시 만든다. GIS·CCTV 생성 실패 시 기존 결과가 남아 있어도 새 실행 성공으로 취급하지 않는다. 현재 표시를 그대로 유지하려면 준비된 결과를 불필요하게 재생성하지 않는다. 이 순서는 원천 GIS 파이프라인 전체 실행이 아니다.
 
 서버가 이미 8011에서 실행 중이면 중복 실행하지 않는다. 각 담당자는 자기 PC에서 서버를 열며 아래 주소는 인터넷 배포 주소가 아니다. HTML 파일을 직접 더블클릭하지 않는다.
 
