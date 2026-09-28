@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import {existsSync,readFileSync} from 'node:fs';
+import {test} from 'node:test';
+
+const entry=new URL('./index.html',import.meta.url);
+const legacyEntry=new URL('../vehicles/playground/index.html',import.meta.url);
+const html=readFileSync(entry,'utf8');
+const legacy=readFileSync(legacyEntry,'utf8');
+const ids=(source)=>[...source.matchAll(/\bid="([^"]+)"/g)].map((match)=>match[1]);
+const moduleSources=(source)=>[...source.matchAll(/<script\s+type="module"\s+src="([^"]+)"/g)].map((match)=>match[1]);
+
+test('통합 HTML은 공유 차량 컨트롤러의 기존 DOM 접점을 빠짐없이 제공한다',()=>{
+  const actual=ids(html);
+  assert.equal(new Set(actual).size,actual.length,'DOM ID 중복');
+  // 통합 화면만 방향 dropdown을 검색·방향 picker로 교체한다.
+  for (const id of ids(legacy).filter((id)=>id!=='camera')) assert.ok(actual.includes(id),`기존 접점 누락: ${id}`);
+  assert.ok(ids(legacy).includes('camera'));
+  assert.ok(!actual.includes('camera'));
+  for (const id of ['camera-picker','camera-search','camera-clear','camera-result-count','camera-results',
+    'camera-no-results','camera-pagination','camera-previous','camera-next','camera-page',
+    'camera-selected','camera-outside-results','camera-directions']) assert.ok(actual.includes(id),`검색 접점 누락: ${id}`);
+  for (const id of ['summary-roads','summary-buildings','summary-cameras','summary-vehicles','camera-focus','show-frustum']) {
+    assert.ok(actual.includes(id),`통합 접점 누락: ${id}`);
+  }
+});
+
+test('두 화면은 같은 진입 모듈·Three.js를 한 번만 읽고 통합 모드만 명시적으로 켠다',()=>{
+  const currentModules=moduleSources(html),previousModules=moduleSources(legacy);
+  assert.equal(currentModules.length,1);
+  assert.equal(previousModules.length,1);
+  assert.equal(new URL(currentModules[0],entry).href,new URL(previousModules[0],legacyEntry).href);
+  const importMap=(source)=>JSON.parse(source.match(/<script type="importmap">([^<]+)<\/script>/)[1]);
+  assert.deepEqual(importMap(html),importMap(legacy));
+  assert.match(html,/<body data-screen="integrated">/);
+  assert.doesNotMatch(legacy,/data-screen="integrated"/);
+  assert.doesNotMatch(html,/<iframe\b/i);
+});
+
+test('통합 화면의 상대 링크와 스타일·실행 모듈은 기존 파일로 연결된다',()=>{
+  for (const [,target] of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
+    const path=target.endsWith('/') ? `${target}index.html` : target;
+    assert.ok(existsSync(new URL(path,entry)),`파일 없음: ${target}`);
+  }
+});
+
+test('통합 시작 화면은 차량 0대이며 초기 표시 단계에서 차량을 자동 추가하지 않는다',()=>{
+  assert.match(html, /id="summary-vehicles">0대</);
+  assert.match(html, /처음에는 차량 없이 시작합니다/);
+  const source=readFileSync(new URL(moduleSources(html)[0],entry),'utf8');
+  // 이벤트 연결 이후 초기 화면을 표시하는 단계의 자동 배치 재도입을 막는다.
+  const start=source.lastIndexOf('  bindPointer();');
+  const end=source.indexOf('\n}',start);
+  assert.ok(start>=0 && end>start,'초기 화면 표시 단계가 변경되면 검사를 함께 갱신한다.');
+  assert.doesNotMatch(source.slice(start,end),/\b(?:commitAdd|state\.add|layer\.add)\s*\(/);
+});
