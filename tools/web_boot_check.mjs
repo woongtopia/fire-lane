@@ -18,18 +18,24 @@
      "모듈 배선이 성립하고 레이어 호출이 전부 나가는가" 까지다.
      화면은 사람이 봐야 한다:  cd web && python -m http.server 8000
 
-   실행:  node tools/web_boot_check.mjs      (jsdom 필요)
+   실행:  node tools/web_boot_check.mjs          (기본 GIS · jsdom 필요)
+          node tools/web_boot_check.mjs --demo   (발표 비교 페이지)
+          node tools/web_boot_check.mjs --roi-photo (사진 AI 분석 진입)
    ════════════════════════════════════════════════════════════ */
 import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const DEMO = process.argv.includes("--demo");
+const ROI = !DEMO && process.argv.includes("--roi-photo");
+const entry = DEMO ? {html:"demo.html",module:"js/demo/main.js"}
+  : {html:"index.html",module:"js/main.js"};
 
 import { JSDOM } from "jsdom";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const dom = new JSDOM(readFileSync(ROOT + "/web/index.html", "utf8"),
-                      { runScripts: "outside-only", url: "http://localhost:8000/" });
+const dom = new JSDOM(readFileSync(ROOT + "/web/" + entry.html, "utf8"),
+                      { runScripts: "outside-only", url: "http://localhost:8000/" + entry.html + (ROI ? "?roi-photo=1" : "") });
 const w = dom.window;
 
 /* config.js 를 실행한다.
@@ -44,27 +50,32 @@ w.eval(readFileSync(ROOT + "/web/config.js", "utf8") + "\n; globalThis.__CFG = C
 
 const calls = { addSource: [], addLayer: [], on: [], addImage: [], addControl: 0, loadCbs: [] };
 function stubMap(){
+  const sources = new Map();
   const m = {
     on: (ev, a, b) => { calls.on.push(typeof a === "string" ? `${ev}:${a}` : ev);
                         const cb = typeof a === "function" ? a : b;
                         if (ev === "load") calls.loadCbs.push(cb); },
-    addSource: (id) => calls.addSource.push(id),
+    addSource: (id, spec) => {
+      calls.addSource.push(id);
+      sources.set(id, {...spec, setData(data){ this.data = data; }});
+    },
     addLayer: (spec) => calls.addLayer.push(spec.id),
     addImage: (id) => calls.addImage.push(id),
-    hasImage: () => false, getLayer: () => null, getSource: () => null,
+    hasImage: () => false, getLayer: () => null, getSource: id => sources.get(id),
     setPaintProperty(){}, setLayoutProperty(){}, setFilter(){}, moveLayer(){},
     setTerrain(){}, addControl: () => calls.addControl++,
     getCanvas: () => ({ clientWidth: 1200, clientHeight: 800, style: {} }),
     getZoom: () => 16, getPitch: () => 45, getBearing: () => -18,
     getCenter: () => ({ lat: 35.15, lng: 126.92, distanceTo: () => 500 }),
     unproject: () => ({ distanceTo: () => 100, lat: 35.15, lng: 126.92 }),
-    flyTo(){}, transform: { cameraToCenterDistance: 1200 },
+    flyTo(){}, fitBounds(){}, transform: { cameraToCenterDistance: 1200 },
   };
   Object.assign(this, m);
   globalThis.__maps = (globalThis.__maps||[]).concat(this);
   return this;
 }
 w.maplibregl = { Map: stubMap, NavigationControl: class {}, ScaleControl: class {},
+                 LngLat: class { distanceTo(){ return 100; } },
                  Popup: class { setLngLat(){return this;} setHTML(){return this;} addTo(){return this;} } };
 w.requestAnimationFrame = () => 0;
 Object.defineProperty(w, "performance", { value: { now: () => 0 }, configurable: true });
@@ -92,7 +103,7 @@ w.HTMLCanvasElement.prototype.getContext = function () {
       ? () => ({ data: new Uint8ClampedArray(4), width: 192, height: 192 }) : noop });
 };
 
-await import(pathToFileURL(ROOT + "/web/js/main.js").href);
+await import(pathToFileURL(ROOT + "/web/" + entry.module).href);
 /* map.on("load") 콜백을 실제로 실행시킨다 — 여기가 원본 880줄의 자리다. */
 if (!calls.loadCbs.length) { console.error("★ load 핸들러가 등록되지 않았다"); process.exit(1); }
 for (const cb of calls.loadCbs) await cb();
@@ -112,7 +123,12 @@ const MUST_LAYERS = ["seg-l","bld-3d","bnd-l","mask-l","mask-soft-l",
                      "hyd-pulse","hyd-pulse2","mk-3d","poi-dot","poi-label",
                      "od-pin","od-dot","od-route-l",
                      "mbnd-l","mroute-l","mview-f","mview-halo","mview-l"];
-const missing = MUST_LAYERS.filter(l => !calls.addLayer.includes(l));
+const DEMO_LAYERS = ["demo-overview-line","mwidth-overview-l","compare-verdicts-line","compare-baseline-line","compare-vehicle-line",
+                     "compare-access-line","compare-points-dot","compare-points-label",
+                     "mcompare-verdicts-l","mcompare-baseline-l","mcompare-vehicle-l",
+                     "mview-center-ring","mview-center-dot"];
+const expectedLayers = DEMO ? [...MUST_LAYERS,...DEMO_LAYERS] : MUST_LAYERS;
+const missing = expectedLayers.filter(l => !calls.addLayer.includes(l));
 if (missing.length) {
   console.error("\n★ 레이어 누락:", missing.join(" "));
   process.exit(1);
@@ -121,4 +137,37 @@ if (!calls.loadCbs.length || calls.addSource.length < 12) {
   console.error("\n★ 초기화가 끝까지 안 갔다");
   process.exit(1);
 }
-console.log("\nOK  부팅 · 필수 레이어 " + MUST_LAYERS.length + "개 전부 생성");
+if (DEMO) {
+  const key = document.querySelector("#compare-map-key");
+  const overviewButton = document.querySelector('[data-demo-stage="overview"]');
+  const expectedCount = JSON.parse(readFileSync(ROOT+"/web/data/segments.geojson","utf8"))
+    .features.filter(f => f.properties.in_emd === true).length;
+  if(!overviewButton || overviewButton.getAttribute("aria-pressed") !== "true" ||
+      !key?.textContent.includes("동명동 전체 도로") ||
+      !key?.textContent.includes(`${expectedCount}개 구간`) || document.querySelector(".compare-card")){
+    console.error("\n★ 데모 시작 시 동명동 전체 폭 판정 단계가 표시되지 않았다");
+    process.exit(1);
+  }
+  document.querySelector('[data-demo-stage="routes"]').click();
+  const mini = document.querySelector("#minimap.route-detail");
+  const demoSelectors = ["[data-act='demo']","[data-act='compare']",
+    ".compare-card.baseline",".compare-card.vehicle",".compare-demo-note"];
+  const missingUI = demoSelectors.filter(selector => !document.querySelector(selector));
+  if (missingUI.length || !key || key.hidden || !key.textContent.includes("일반 내비 방식") ||
+      !key.textContent.includes("소방차 경로") || !mini?.querySelector(".mini-detail-reset")) {
+    console.error("\n★ 데모 경로 비교 UI가 표시되지 않았다", missingUI.join(" "));
+    process.exit(1);
+  }
+} else {
+  const leaked = calls.addLayer.filter(id => DEMO_LAYERS.includes(id) || id.startsWith("compare-") || id.startsWith("mcompare-"));
+  if (leaked.length || document.querySelector("#compare-map-key,.mini-detail-title,[data-act=demo],[data-act=compare]")) {
+    console.error("\n★ 기본 GIS에 데모 전용 레이어·UI가 섞였다", leaked.join(" "));
+    process.exit(1);
+  }
+}
+const photoPanel = document.querySelector("#roi-photo-panel");
+if (ROI ? !photoPanel?.querySelector("#roi-photo-file") || !photoPanel?.querySelector("#roi-seg-run") : photoPanel) {
+  console.error("\n★ 사진 분석 패널의 진입/분리 상태가 맞지 않는다");
+  process.exit(1);
+}
+console.log(`\nOK  ${DEMO ? "데모" : ROI ? "사진 AI 분석" : "기본 GIS"} 부팅 · 필수 레이어 ${expectedLayers.length}개 전부 생성`);

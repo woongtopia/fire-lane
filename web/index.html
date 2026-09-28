@@ -7,6 +7,7 @@
 <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.1.0/dist/maplibre-gl.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
 <link href="./style.css?v=BUILD" rel="stylesheet">
+<link href="./roi-photo.css?v=BUILD" rel="stylesheet">
 </head>
 <body>
 <div id="map"></div>
@@ -17,6 +18,7 @@
 <aside id="panel">
   <h1>Fire-Lane</h1>
   <div class="sub">전남광주통합특별시 동구 동명동</div>
+  <a class="page-switch" href="./demo.html">데모 페이지로 이동 <span aria-hidden="true">→</span></a>
   <!-- 출동 모드. 갈 수 있는 길만 남기고 나머지를 죽인다. @marscoolcat
        ★ 2026-09-15 에 제목 바로 아래로 올렸다. 종전에 이 자리에 있던
          주의 상자(도면 기반 1차 분류)는 뺐고, 같은 문장은 「진입 판정」
@@ -32,6 +34,11 @@
          전환이 조용히 죽는다. .dn 은 style.css 에서 덧칠하는 표현일 뿐이다.
        ★ 켜짐(.on) = 라이트다. setTheme(on?"light":"dark") 와 방향이 같아야 한다. -->
   <div class="row theme" data-t="theme"><span>화면 테마</span><i class="tg dn"></i></div>
+
+  <a class="roi-photo-entry" href="./?roi-photo=1">
+    <strong>사진 AI 분석</strong>
+    <span>사진 → AI 분석 → GIS 기준 폭 초안</span>
+  </a>
 
   <!-- 출발지 · 도착지. 관제사가 "어디에서 어디로" 를 먼저 고정하는 자리다.
        ★ 2026-09-15. 패널 위쪽의 단순 검색창(#search)을 없앴다(사용자 결정).
@@ -84,7 +91,7 @@
   <div class="note" style="padding:2px 7px;margin-top:2px">
     마커는 실제 형상 비율로 세웠고 크기는 2~3배 과장했습니다.
     실물 치수(소화전 0.9m)로는 화면에서 보이지 않습니다.
-    CCTV 표지판은 출동 모드에서만 표시됩니다.</div>
+    일반 모드는 CCTV, 출동 모드는 소화전 아이콘을 표시합니다.</div>
 
   <h2>상가 업종</h2>
   <!-- 색표는 CONFIG.poi.color 로 app.js 가 생성한다. 손으로 나열하면 어긋난다. -->

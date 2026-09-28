@@ -15,6 +15,7 @@ import urllib.request
 from contextlib import contextmanager
 from functools import partial
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 import serve
@@ -244,16 +245,38 @@ def test_app_reads_the_same_contract_file_the_server_allows():
     assert sorted(found) == sorted(f.relative_to(serve.REPO).as_posix() for f in serve.CONTRACT_FILES)
 
 
-def test_scene3d_mode_binds_to_this_pc_only_and_web_mode_is_unchanged():
+def test_scene3d_and_web_modes_default_to_this_pc_only():
+    """dev의 로컬 AI 연결이 web 기본을 loopback으로 바꿨고 3D도 계속 로컬 전용이다."""
     address, handler, banner = serve.build(["--scene3d", "8123"])
     assert address == ("127.0.0.1", 8123)
     assert handler.func is serve.Scene3DHandler
     assert handler.keywords["directory"] == str(serve.REPO)
     banner.encode("cp949")  # Windows 기본 콘솔에서도 안내문을 찍을 수 있다
     address, handler, _ = serve.build(["8124"])
-    assert address == ("0.0.0.0", 8124)
+    assert address == ("127.0.0.1", 8124)
     assert handler.func is serve.NoCacheHandler
     assert handler.keywords["directory"] == str(serve.ROOT)
+
+
+def test_web_cli_keeps_explicit_host_and_scene3d_cli_accepts_loopback():
+    address, handler, banner = serve.build(["--host", "0.0.0.0", "8124"])
+    assert address == ("0.0.0.0", 8124)
+    assert handler.func is serve.NoCacheHandler
+    assert "http://localhost:8124" in banner
+    address, handler, _ = serve.build(["8125", "--scene3d", "--host", "127.0.0.1"])
+    assert address == ("127.0.0.1", 8125)
+    assert handler.func is serve.Scene3DHandler
+
+
+@pytest.mark.parametrize("args", [
+    ["--scene3d", "--host", "0.0.0.0"],
+    ["--scene3d", "--host", "192.0.2.1"],
+    ["--scene3d", "--model-dir", "unused-model"],
+])
+def test_scene3d_cli_rejects_nonlocal_binding_and_ai_configuration(args):
+    with pytest.raises(SystemExit) as error:
+        serve.build(args)
+    assert error.value.code == 2
 
 
 def _raw_request(base_url: str, requestline: str, *, host: str | None = None) -> bytes:
@@ -267,6 +290,23 @@ def _raw_request(base_url: str, requestline: str, *, host: str | None = None) ->
         while chunk := conn.recv(65536):
             chunks.append(chunk)
     return b"".join(chunks)
+
+
+@pytest.mark.parametrize("method,path,status", [
+    ("GET", serve.API_PATH + "/status", 404),
+    ("HEAD", serve.API_PATH + "/status", 404),
+    ("POST", serve.API_PATH, 501),
+])
+def test_scene3d_does_not_inherit_or_expose_the_web_ai_endpoint(base_url, monkeypatch, method, path, status):
+    def unexpected(_handler):
+        pytest.fail("scene3d must not invoke the web analysis handler")
+
+    monkeypatch.setattr(serve.NoCacheHandler, "do_GET", unexpected)
+    monkeypatch.setattr(serve.NoCacheHandler, "do_POST", unexpected)
+    response = _raw_request(base_url, f"{method} {path} HTTP/1.1")
+    assert response.startswith(f"HTTP/1.0 {status} ".encode("ascii"))
+    assert b"application/json" not in response
+    assert b"X-Content-Type-Options: nosniff" in response
 
 
 _PRIVATE_REQUEST = "/PATH_SECRET?X-Amz-Signature=QUERY_SECRET&X-Amz-Credential=CREDENTIAL_SECRET"
@@ -455,12 +495,17 @@ def test_web_server_unhandled_exception_logging_is_unchanged(capsys):
     assert "WEB_BOUNDARY_SENTINEL" in errors
 
 
-@pytest.mark.parametrize("args,expected,address,handler_cls", [
-    (["--scene3d", "8123"], "scene3d", ("127.0.0.1", 8123), serve.Scene3DHandler),
-    (["8124"], "web", ("0.0.0.0", 8124), serve.NoCacheHandler),
+@pytest.mark.parametrize("args,expected,address,handler_cls,model_dir", [
+    (["--scene3d", "8123"], "scene3d", ("127.0.0.1", 8123), serve.Scene3DHandler, None),
+    (["8124"], "web", ("127.0.0.1", 8124), serve.NoCacheHandler, None),
+    (["8124", "--host", "0.0.0.0", "--model-dir", "synthetic-model"],
+     "web", ("0.0.0.0", 8124), serve.NoCacheHandler, Path("synthetic-model")),
 ])
-def test_main_uses_the_scene3d_error_boundary_only_for_scene3d(monkeypatch, capsys, args, expected, address, handler_cls):
+def test_main_uses_separate_scene3d_boundary_and_web_ai_service(
+    monkeypatch, capsys, args, expected, address, handler_cls, model_dir,
+):
     seen = []
+    services = []
 
     class FakeServer:
         def __init__(self, kind, bound, handler):
@@ -475,9 +520,16 @@ def test_main_uses_the_scene3d_error_boundary_only_for_scene3d(monkeypatch, caps
         def __exit__(self, *exc):
             seen.append("closed")
 
+    def fake_service(selected_model):
+        assert expected == "web", "3D startup must not create an AI service"
+        services.append(selected_model)
+        return object()
+
+    monkeypatch.setattr(serve, "LocalSegmentationService", fake_service)
     monkeypatch.setattr(serve, "Scene3DHTTPServer", lambda *a: FakeServer("scene3d", *a))
     monkeypatch.setattr(serve, "ThreadingHTTPServer", lambda *a: FakeServer("web", *a))
     monkeypatch.setattr(serve.sys, "argv", ["serve.py", *args])
     serve.main()
     assert seen == [(expected, address, handler_cls), "closed"]
+    assert services == ([] if expected == "scene3d" else [model_dir])
     assert "종료" in capsys.readouterr().out

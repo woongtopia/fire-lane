@@ -17,6 +17,7 @@ tools/serve.py — web/ 개발 서버. 캐시를 끈다.
 사용:
     uv run python tools/serve.py           # 8000
     uv run python tools/serve.py 8080
+    uv run python tools/serve.py 8000 --host 127.0.0.1
     uv run python tools/serve.py --scene3d        # 3D 편집 골격. 127.0.0.1:8000
     uv run python tools/serve.py --scene3d 8080
 
@@ -26,19 +27,28 @@ tools/serve.py — web/ 개발 서버. 캐시를 끈다.
   (127.0.0.1)에서만 받는다. 다른 계약 파일이 생겨도 자동으로 열지 않는다.
   Host 헤더가 이 PC 이름·서버 포트가 아니면 421 로 거부하고 디렉터리 목록을
   끈다. 기본 보안 헤더를 붙이고 MIME 을 고정한다. CSP 는 Three.js CDN·importmap
-  방식이 합의 전이라 아직 두지 않는다(DECISIONS §147). 기존 web/ 모드는
-  바꾸지 않는다.
+  방식이 합의 전이라 아직 두지 않는다(DECISIONS §173). 로컬 AI 분석은 web/
+  모드에만 연결하고 3D 서버에는 분석 API나 서비스를 만들지 않는다.
 ════════════════════════════════════════════════════════════════
 """
 from __future__ import annotations
 
+import argparse
+import ipaddress
+import json
+import os
+import subprocess
 import sys
+import threading
+import time
 from functools import partial
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import ClassVar
 from urllib.parse import urlsplit
+
+import segment_photo
 
 REPO = Path(__file__).resolve().parents[1]
 ROOT = REPO / "web"
@@ -95,8 +105,151 @@ def _scene3d_log_event(event: str, *, command=None, code=None, reason: str | Non
         pass
 
 
-class NoCacheHandler(SimpleHTTPRequestHandler):
-    """모든 응답에 no-store. 조건부 요청도 막는다."""
+API_PATH = "/api/local-segmentation"
+MAX_RESULT_BYTES = 16 * 1024 * 1024
+WORKER_TIMEOUT_SECONDS = 180
+
+
+class LocalAnalysisError(ValueError):
+    """Safe public failure without filenames, paths or model tracebacks."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+
+
+def model_directory(explicit: Path | None = None) -> Path:
+    configured = explicit or os.environ.get("FIRE_LANE_SEGFORMER_MODEL")
+    if configured:
+        return Path(configured).expanduser().resolve()
+    local_data = Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local" / "share"))
+    return local_data / "FireLane" / "models" / "segformer-b0-cityscapes"
+
+
+def worker_python() -> list[str]:
+    configured = os.environ.get("FIRE_LANE_SEGMENT_PYTHON")
+    if configured:
+        # Exactly one executable, never parse user configuration as a shell command.
+        return [configured]
+    return ["py", "-3.12"] if os.name == "nt" else [sys.executable]
+
+
+def run_worker(command: list[str], data: bytes = b"", *, timeout: float = WORKER_TIMEOUT_SECONDS,
+               max_output: int = MAX_RESULT_BYTES) -> tuple[int, bytes]:
+    """Bound the lifetime and stdout while never writing input to disk or logs."""
+    try:
+        process = subprocess.Popen(
+            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            shell=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "HF_HUB_OFFLINE": "1",
+                 "TRANSFORMERS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1"},
+        )
+    except OSError as exc:
+        raise LocalAnalysisError(503, "AI 실행용 Python을 찾지 못했어요. 서버의 Python 설정을 확인해 주세요.") from exc
+    output = bytearray()
+    exceeded = threading.Event()
+
+    def read_output():
+        try:
+            while True:
+                chunk = process.stdout.read(min(65536, max_output + 1 - len(output)))
+                if not chunk:
+                    break
+                output.extend(chunk)
+                if len(output) > max_output:
+                    exceeded.set()
+                    process.kill()
+                    break
+        finally:
+            process.stdout.close()
+
+    def write_input():
+        try:
+            process.stdin.write(data)
+        except (BrokenPipeError, OSError):
+            pass
+        finally:
+            try:
+                process.stdin.close()
+            except OSError:
+                pass
+
+    reader = threading.Thread(target=read_output, daemon=True)
+    writer = threading.Thread(target=write_input, daemon=True)
+    reader.start()
+    writer.start()
+    try:
+        returncode = process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        process.kill()
+        process.wait()
+        raise LocalAnalysisError(504, "AI 분석 시간이 초과됐어요. 잠시 후 다시 실행해 주세요.") from exc
+    finally:
+        reader.join(timeout=5)
+        writer.join(timeout=5)
+    if exceeded.is_set():
+        raise LocalAnalysisError(502, "AI 결과가 표시 가능한 크기를 넘었어요.")
+    return returncode, bytes(output)
+
+
+class LocalSegmentationService:
+    def __init__(self, model_dir: Path | None = None):
+        self.model_dir = model_directory(model_dir)
+        self.worker = worker_python() + ["-B", str(Path(segment_photo.__file__).resolve())]
+        self.busy = threading.Lock()
+        self._ready_lock = threading.Lock()
+        self._ready_key = None
+        self._ready_at = 0.0
+
+    def check_ready(self) -> tuple[bool, str]:
+        with self._ready_lock:
+            try:
+                files = [self.model_dir / name for name in
+                         ("config.json", "preprocessor_config.json", "model.safetensors")]
+                key = tuple((path.stat().st_mtime_ns, path.stat().st_size) for path in files)
+                if key == self._ready_key and time.monotonic() - self._ready_at < 30:
+                    return True, "이 컴퓨터의 SegFormer로 분석할 준비가 됐어요."
+                segment_photo.verify_model_files(self.model_dir)
+            except (OSError, ValueError, TypeError, AttributeError):
+                return False, "로컬 SegFormer 모델이 없거나 지정된 모델과 달라요. 서버의 모델 폴더를 확인해 주세요."
+            try:
+                code, output = run_worker(self.worker + ["--check-runtime"], timeout=15, max_output=4096)
+                ready = code == 0 and json.loads(output).get("available") is True
+            except (LocalAnalysisError, ValueError, AttributeError):
+                ready = False
+            if not ready:
+                return False, "AI 실행 환경을 사용할 수 없어요. Python 3.12의 torch·transformers 설치를 확인해 주세요."
+            self._ready_key, self._ready_at = key, time.monotonic()
+            return True, "이 컴퓨터의 SegFormer로 분석할 준비가 됐어요."
+
+    def analyze(self, data: bytes) -> dict:
+        ready, message = self.check_ready()
+        if not ready:
+            raise LocalAnalysisError(503, message)
+        code, output = run_worker(
+            self.worker + ["--stdin-worker", "--model-dir", str(self.model_dir)], data,
+        )
+        if code:
+            raise LocalAnalysisError(422 if code == 2 else 500,
+                                     "사진 분석에 실패했어요. JPG·PNG·WebP 형식과 사진 크기, 로컬 모델을 확인해 주세요.")
+        try:
+            payload = json.loads(output)
+        except ValueError as exc:
+            raise LocalAnalysisError(502, "AI 결과를 읽지 못했어요. 다시 실행해 주세요.") from exc
+        if not isinstance(payload, dict) or payload.get("schema") != segment_photo.SCHEMA:
+            raise LocalAnalysisError(502, "AI 결과 형식이 올바르지 않아요.")
+        return payload
+
+
+def is_loopback(address: str) -> bool:
+    try:
+        return ipaddress.ip_address(address).is_loopback
+    except ValueError:
+        return False
+
+
+class StaticNoCacheHandler(SimpleHTTPRequestHandler):
+    """양쪽 모드의 정적 파일 캐시 처리만 공유한다. 분석 API는 포함하지 않는다."""
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
@@ -105,18 +258,116 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def send_header(self, keyword, value):
-        # ★ Last-Modified 를 보내면 브라우저가 304 로 되돌아온다.
-        #   no-store 를 붙였어도 조건부 요청 자체를 없애는 편이 확실하다.
         if keyword == "Last-Modified":
             return
         super().send_header(keyword, value)
 
     def log_message(self, fmt, *args):
-        # 304 는 이제 안 나오는 게 정상이다. 200 만 조용히 남긴다.
         code = args[1] if len(args) > 1 else ""
         if str(code).startswith("2"):
             return
         super().log_message(fmt, *args)
+
+
+class NoCacheHandler(StaticNoCacheHandler):
+    """No-store web files and an explicitly local-only, in-memory AI endpoint."""
+
+    def log_message(self, fmt, *args):
+        # API requests never log input names, bytes, metadata, paths or worker stderr.
+        if self.path.startswith(API_PATH):
+            return
+        super().log_message(fmt, *args)
+
+    def json_response(self, status: int, payload: dict):
+        data = json.dumps(payload, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
+        self.close_connection = True
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def check_local_request(self, *, require_origin: bool):
+        if not is_loopback(self.server.server_address[0]) or not is_loopback(self.client_address[0]):
+            raise LocalAnalysisError(403, "AI 분석은 127.0.0.1에 실행한 로컬 서버에서만 사용할 수 있어요.")
+        hosts, origins = self.headers.get_all("Host", []), self.headers.get_all("Origin", [])
+        if len(hosts) != 1 or len(origins) > 1:
+            raise LocalAnalysisError(403, "로컬 서버 주소를 확인해 주세요.")
+        host = hosts[0]
+        try:
+            parsed = urlsplit("http://" + host)
+            valid = (parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+                     and parsed.port == self.server.server_port
+                     and not (parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment))
+        except ValueError:
+            valid = False
+        if not valid:
+            raise LocalAnalysisError(403, "로컬 서버 주소를 확인해 주세요.")
+        origin = origins[0] if origins else None
+        if ((require_origin and origin is None)
+                or (origin is not None and origin != "http://" + host)
+                or self.headers.get("Sec-Fetch-Site", "same-origin") not in {"same-origin", "none"}):
+            raise LocalAnalysisError(403, "이 로컬 GIS 화면에서 실행한 분석 요청만 허용합니다.")
+
+    def do_GET(self):
+        if self.path != API_PATH + "/status":
+            super().do_GET()
+            return
+        try:
+            self.check_local_request(require_origin=False)
+            ready, message = self.server.segmentation.check_ready()
+            self.json_response(200, {"available": ready, "message": message})
+        except LocalAnalysisError as exc:
+            self.json_response(exc.status, {"error": str(exc)})
+
+    def do_POST(self):
+        if self.path != API_PATH:
+            self.json_response(404, {"error": "지원하지 않는 분석 주소입니다."})
+            return
+        acquired = False
+        try:
+            self.check_local_request(require_origin=True)
+            if self.headers.get("Transfer-Encoding"):
+                raise LocalAnalysisError(400, "분할 전송은 지원하지 않아요. 사진 파일을 다시 선택해 주세요.")
+            lengths = self.headers.get_all("Content-Length", [])
+            if len(lengths) != 1 or len(lengths[0]) > 10 or not lengths[0].isascii() or not lengths[0].isdigit():
+                raise LocalAnalysisError(411, "사진 파일의 크기를 확인할 수 없어요.")
+            length = int(lengths[0])
+            if not 0 < length <= segment_photo.MAX_PHOTO_BYTES:
+                raise LocalAnalysisError(413, "40 MiB 이하의 사진 한 장을 선택해 주세요.")
+            types = self.headers.get_all("Content-Type", [])
+            if len(types) != 1 or types[0].split(";", 1)[0].strip().lower() != "application/octet-stream":
+                raise LocalAnalysisError(415, "사진 파일 자체를 선택해 주세요. 경로나 JSON은 분석 입력이 아닙니다.")
+            acquired = self.server.segmentation.busy.acquire(blocking=False)
+            if not acquired:
+                raise LocalAnalysisError(409, "다른 사진을 분석 중이에요. 완료 후 다시 실행해 주세요.")
+            self.connection.settimeout(30)
+            data = self.rfile.read(length)
+            if len(data) != length:
+                raise LocalAnalysisError(400, "사진을 모두 읽지 못했어요. 다시 실행해 주세요.")
+            self.json_response(200, self.server.segmentation.analyze(data))
+        except TimeoutError:
+            self.json_response(408, {"error": "사진을 읽는 시간이 초과됐어요. 다시 선택해 주세요."})
+        except LocalAnalysisError as exc:
+            self.json_response(exc.status, {"error": str(exc)})
+        except Exception:
+            self.json_response(500, {"error": "로컬 AI 분석에 실패했어요. 서버를 확인하고 다시 실행해 주세요."})
+        finally:
+            if acquired:
+                self.server.segmentation.busy.release()
+
+
+def make_server(host: str, port: int, *, model_dir: Path | None = None,
+                directory: Path = ROOT) -> ThreadingHTTPServer:
+    handler = partial(NoCacheHandler, directory=str(directory))
+    server = ThreadingHTTPServer((host, port), handler)
+    server.segmentation = LocalSegmentationService(model_dir)
+    return server
 
 
 def _inside(target: Path) -> bool:
@@ -126,10 +377,10 @@ def _inside(target: Path) -> bool:
     return target in CONTRACT_FILES
 
 
-class Scene3DHandler(NoCacheHandler):
+class Scene3DHandler(StaticNoCacheHandler):
     """3D 편집 골격용. `scene3d/` 와 CONTRACT_FILES 의 계약 초안만 내준다."""
 
-    extensions_map: ClassVar[dict[str, str]] = {**NoCacheHandler.extensions_map, **SCENE3D_TYPES}
+    extensions_map: ClassVar[dict[str, str]] = {**StaticNoCacheHandler.extensions_map, **SCENE3D_TYPES}
     # 디렉터리 요청 때 표준 처리기가 여는 index 파일. Python 3.12 부터 표준 처리기의
     # 속성이지만 3.11(pyproject·CI·Docker 기준)에는 없고 send_head 안에 같은 두 이름이
     # 고정돼 있다. 두 버전에서 allowed() 가 표준 처리기와 같은 파일을 보도록 직접 둔다.
@@ -237,29 +488,47 @@ class Scene3DHTTPServer(ThreadingHTTPServer):
                 _scene3d_log_event("scene3d_http_diagnostic", reason="REQUEST_CLOSE_FAILED")
 
 
-def build(args: list[str]):
-    """명령행 인자 → (주소, 처리기, 안내문)."""
-    scene3d = "--scene3d" in args
-    rest = [a for a in args if a != "--scene3d"]
-    port = int(rest[0]) if rest else 8000
-    if scene3d:
+def _parse_args(args: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="GIS local AI or isolated scene3d development server")
+    parser.add_argument("port", type=int, nargs="?", default=8000)
+    parser.add_argument("--host", default="127.0.0.1", help="web bind address (AI requires loopback)")
+    parser.add_argument("--model-dir", type=Path, help="web mode pinned local SegFormer model directory")
+    parser.add_argument("--scene3d", action="store_true", help="serve only scene3d and its contract files")
+    parsed = parser.parse_args(args)
+    if parsed.scene3d and parsed.host != "127.0.0.1":
+        parser.error("--scene3d only supports --host 127.0.0.1")
+    if parsed.scene3d and parsed.model_dir is not None:
+        parser.error("--model-dir is only available in web mode")
+    return parsed
+
+
+def _build(args: argparse.Namespace):
+    if args.scene3d:
         if not SCENE3D.exists():
             raise SystemExit(f"★ {SCENE3D} 가 없다")
-        return (("127.0.0.1", port), partial(Scene3DHandler, directory=str(REPO)),
-                f"scene3d/ → http://127.0.0.1:{port}/scene3d/?mode=fixture   (캐시 없음, 이 PC에서만)")
+        return (("127.0.0.1", args.port), partial(Scene3DHandler, directory=str(REPO)),
+                f"scene3d/ → http://127.0.0.1:{args.port}/scene3d/?mode=fixture   (캐시 없음, 이 PC에서만)")
     if not ROOT.exists():
         raise SystemExit(f"★ {ROOT} 가 없다")
-    return (("0.0.0.0", port), partial(NoCacheHandler, directory=str(ROOT)),
-            f"web/ → http://localhost:{port}   (캐시 없음)")
+    display_host = "localhost" if args.host == "0.0.0.0" else args.host
+    return ((args.host, args.port), partial(NoCacheHandler, directory=str(ROOT)),
+            f"web/ → http://{display_host}:{args.port}   (캐시 없음)")
+
+
+def build(args: list[str]):
+    """명령행 인자 → (주소, 처리기, 안내문). 서버·분석 서비스는 만들지 않는다."""
+    return _build(_parse_args(args))
 
 
 def main():
-    address, handler, banner = build(sys.argv[1:])
+    args = _parse_args(sys.argv[1:])
+    address, handler, banner = _build(args)
     print(banner)
     print("  Ctrl+C 로 종료")
-    server_type = Scene3DHTTPServer if handler.func is Scene3DHandler else ThreadingHTTPServer
     try:
-        with server_type(address, handler) as server:
+        server = (Scene3DHTTPServer(address, handler) if args.scene3d
+                  else make_server(args.host, args.port, model_dir=args.model_dir))
+        with server:
             server.serve_forever()
     except KeyboardInterrupt:
         print("\n종료")

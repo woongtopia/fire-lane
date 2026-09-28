@@ -1,0 +1,177 @@
+"""Local-only HTTP boundary and subprocess limits; no model downloads or real inference."""
+from __future__ import annotations
+
+import hashlib
+import http.client
+import json
+import sys
+import threading
+from contextlib import contextmanager
+
+import pytest
+import segment_photo
+import serve
+
+
+class FakeService:
+    def __init__(self):
+        self.busy = threading.Lock()
+        self.received = []
+
+    def check_ready(self):
+        return True, "준비 완료"
+
+    def analyze(self, data):
+        self.received.append(data)
+        source = {"sha256": hashlib.sha256(data).hexdigest(), "width": 2, "height": 2}
+        return segment_photo.build_preview(source, [0, 0, 13, 13], 0.01)
+
+
+@contextmanager
+def running_server(tmp_path, host="127.0.0.1"):
+    (tmp_path / "index.html").write_text("GIS test", encoding="utf-8")
+    with serve.make_server(host, 0, directory=tmp_path) as server:
+        server.segmentation = FakeService()
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield server
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+
+
+def request(server, method="POST", path=serve.API_PATH, body=b"private image bytes", headers=None):
+    authority = "127.0.0.1:" + str(server.server_port)
+    selected_headers = {"Origin": "http://" + authority, "Content-Type": "application/octet-stream"}
+    selected_headers.update(headers or {})
+    selected_headers = {key: value for key, value in selected_headers.items() if value is not None}
+    connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+    try:
+        connection.request(method, path, body=body, headers=selected_headers)
+        response = connection.getresponse()
+        return response.status, dict(response.getheaders()), response.read()
+    finally:
+        connection.close()
+
+
+def test_raw_body_returns_same_schema_hash_and_never_writes_photo(tmp_path):
+    with running_server(tmp_path) as server:
+        status, headers, body = request(server)
+        assert status == 200
+        payload = json.loads(body)
+        assert payload["source"]["sha256"] == hashlib.sha256(b"private image bytes").hexdigest()
+        assert payload["schema"] == segment_photo.SCHEMA
+        assert payload["width_m"] is None and payload["passability"] is None
+        assert server.segmentation.received == [b"private image bytes"]
+        assert headers["Cache-Control"].startswith("no-store")
+        assert "Access-Control-Allow-Origin" not in headers
+        assert sorted(path.name for path in tmp_path.iterdir()) == ["index.html"]
+
+
+@pytest.mark.parametrize("headers", [
+    {"Origin": "http://attacker.example"}, {"Origin": "null"}, {"Origin": None},
+    {"Host": "attacker.example:8000"}, {"Host": "127.0.0.1:1"},
+    {"Sec-Fetch-Site": "cross-site"},
+])
+def test_cross_origin_rebinding_or_missing_origin_cannot_start_worker(tmp_path, headers):
+    with running_server(tmp_path) as server:
+        status, _, body = request(server, headers=headers)
+        assert status == 403 and "error" in json.loads(body)
+        assert not server.segmentation.received
+
+
+def test_non_loopback_binding_disables_api_but_preserves_static_files(tmp_path):
+    with running_server(tmp_path, "0.0.0.0") as server:
+        assert request(server)[0] == 403
+        status, headers, body = request(server, "GET", "/", body=None)
+        assert status == 200 and body == b"GIS test"
+        assert "Last-Modified" not in headers
+
+
+@pytest.mark.parametrize(("headers", "body", "expected"), [
+    ({"Content-Length": str(segment_photo.MAX_PHOTO_BYTES + 1)}, b"", 413),
+    ({"Content-Length": "0"}, b"", 413),
+    ({"Content-Length": "garbage"}, b"", 411),
+    ({"Content-Type": "application/json"}, b'{"path":"private.jpg"}', 415),
+    ({"Transfer-Encoding": "chunked"}, b"0\r\n\r\n", 400),
+])
+def test_invalid_body_contract_is_rejected_before_analysis(tmp_path, headers, body, expected):
+    with running_server(tmp_path) as server:
+        status, _, response = request(server, headers=headers, body=body)
+        assert status == expected and "error" in json.loads(response)
+        assert not server.segmentation.received
+
+
+def test_busy_rejects_concurrent_request_without_reading_or_starting_inference(tmp_path):
+    with running_server(tmp_path) as server:
+        server.segmentation.busy.acquire()
+        try:
+            assert request(server)[0] == 409
+            assert not server.segmentation.received
+        finally:
+            server.segmentation.busy.release()
+        assert request(server)[0] == 200
+
+
+def test_analysis_error_releases_busy_lock_and_does_not_expose_traceback(tmp_path):
+    with running_server(tmp_path) as server:
+        def fail(_data):
+            raise serve.LocalAnalysisError(422, "사진을 확인해 주세요.")
+
+        server.segmentation.analyze = fail
+        status, _, body = request(server)
+        assert status == 422
+        assert json.loads(body) == {"error": "사진을 확인해 주세요."}
+        assert server.segmentation.busy.acquire(blocking=False)
+        server.segmentation.busy.release()
+
+
+def test_status_exposes_availability_without_model_path_and_static_still_works(tmp_path):
+    with running_server(tmp_path) as server:
+        status, _, body = request(server, "GET", serve.API_PATH + "/status", body=None,
+                                  headers={"Origin": None})
+        assert status == 200 and json.loads(body) == {"available": True, "message": "준비 완료"}
+        assert request(server, "GET", "/", body=None)[0] == 200
+        assert request(server, path="/api/other")[0] == 404
+
+
+def test_worker_uses_stdin_and_bounded_stdout_without_disk(tmp_path):
+    code, output = serve.run_worker(
+        [sys.executable, "-c", "import sys; data=sys.stdin.buffer.read(); sys.stdout.buffer.write(data)"],
+        b"round trip input", timeout=5, max_output=1024,
+    )
+    assert code == 0 and output == b"round trip input"
+    assert not list(tmp_path.iterdir())
+
+
+def test_worker_timeout_is_bounded_and_safe():
+    with pytest.raises(serve.LocalAnalysisError) as error:
+        serve.run_worker([sys.executable, "-c", "import time; time.sleep(20)"], timeout=0.1)
+    assert error.value.status == 504
+
+
+def test_worker_output_limit_terminates_worker():
+    with pytest.raises(serve.LocalAnalysisError) as error:
+        serve.run_worker([sys.executable, "-c", "import sys; sys.stdout.write('x'*50000)"],
+                         timeout=5, max_output=1024)
+    assert error.value.status == 502
+
+
+def test_missing_model_does_not_start_runtime_probe(tmp_path, monkeypatch):
+    def unexpected(*_args, **_kwargs):
+        pytest.fail("Missing model must fail before starting a Python process")
+
+    monkeypatch.setattr(serve, "run_worker", unexpected)
+    ready, message = serve.LocalSegmentationService(tmp_path).check_ready()
+    assert not ready and "모델" in message
+    assert str(tmp_path) not in message
+
+
+def test_model_and_python_configuration_are_not_shell_commands(tmp_path, monkeypatch):
+    monkeypatch.setenv("FIRE_LANE_SEGMENT_PYTHON", "C:/a path/python.exe")
+    monkeypatch.setenv("FIRE_LANE_SEGFORMER_MODEL", str(tmp_path / "model"))
+    service = serve.LocalSegmentationService()
+    assert service.worker[0] == "C:/a path/python.exe"
+    assert service.worker[1] == "-B"
+    assert service.model_dir == (tmp_path / "model").resolve()
