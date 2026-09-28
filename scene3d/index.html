@@ -33,10 +33,14 @@
       <div class="buttons">
         <button type="button" id="tool-add" aria-pressed="false" disabled>추가</button>
         <button type="button" id="tool-select" aria-pressed="false" disabled>선택</button>
-        <button type="button" disabled title="다음 단위에서 연결한다">이동</button>
-        <button type="button" disabled title="다음 단위에서 연결한다">삭제</button>
+        <button type="button" id="tool-move" aria-pressed="false" disabled title="버튼이 아니라 끌기로 한다. 선택한 차량(보라)을 누른 채 끌어 옮긴다">이동</button>
+        <button type="button" id="tool-delete" disabled aria-describedby="delete-hint">삭제</button>
+        <button type="button" id="tool-undo" disabled aria-describedby="undo-hint">되돌리기</button>
       </div>
-      <p class="hint" id="tools-hint">3D 화면과 편집 준비가 끝나야 편집할 수 있다. 이동·삭제는 다음 단위다</p>
+      <p class="hint" id="tools-hint">3D 화면과 편집 준비가 끝나야 편집할 수 있다</p>
+      <p class="hint" id="delete-hint">편집 준비가 끝나면 선택한 차량을 삭제할 수 있다</p>
+      <p class="hint" id="undo-hint">편집 준비가 끝나면 확정 작업을 되돌릴 수 있다</p>
+      <p id="preview-line" hidden></p>
     </section>
 
     <section id="selection" aria-label="선택한 차량">

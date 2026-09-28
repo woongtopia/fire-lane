@@ -1,22 +1,20 @@
 /* scene3d/core/geometry.js — 지면 평면 기하(순수 함수, Three.js 없음)
    ════════════════════════════════════════════════════════════
-   좌표는 [동, 북](m). 입력 검증(자기교차 다각형 거부)과 배치 검사가 함께 쓴다.
+   좌표는 [동, 북](m). 차량 외곽·표시 방향 생성과 입력 다각형의 자기교차 검사에 쓴다.
 
-   ★ 판정에 오차 허용(epsilon)을 두지 않는다. 경계에 정확히 닿는지는 부동소수
-     계산 결과를 그대로 따른다. 허용오차는 미정 정책(PLAN #101)이라 코드에 숫자를
-     만들지 않는다. 대신 방위각이 90°의 배수면 sin·cos 를 정확한 값으로 돌려,
+   ★ 이 기본 기하에는 거리 허용오차(epsilon)를 두지 않는다. 배치 확정은 이 파일의
+     부동소수 결과만으로 결정하지 않고 placement-certainty.js의 수치 인증을 거친다.
+     허용오차는 미정 정책(PLAN #101)이라 코드에 숫자를 만들지 않는다.
+     방위각이 90°의 배수면 sin·cos 를 정확한 값으로 돌려,
      같은 배치를 0°·180°·360° 로 적어도 판정이 갈리지 않게 한다.
    ★ 다각형은 단순 다각형(자기교차 없음)을 전제로 한다. 입력 검증이 먼저 거른다.
-   ★ 절대 좌표끼리 곱하거나 더하지 않고 좌표끼리의 차이로 계산한다. 방향과 중심은 첫
-     꼭짓점 기준, 점 포함의 교차 비교는 각 변의 시작점 기준이다. 절대 좌표를 서로
-     곱하면(예: 원점 기준 신발끈 넓이) 큰 좌표에서 반올림 오차가 넓이보다 커져 방향
-     부호가 뒤집힌다. 2026-09-23 검토에서 좌표 약 3억 m 이상에서 1×1m 구역이 4×2m
-     차량을 받아들이는 결함으로 드러났다.
-     그래서 이 파일의 판정 함수는 꼭짓점을 정확히 평행이동한 입력에서 같은 결과를 낸다.
-     다만 차량 외곽 꼭짓점(orientedRect)은 절대 중심에 오프셋을 더해 만들므로 반올림
-     크기가 좌표 크기를 따른다. 90° 배수가 아닌 방향에서 수학적으로 정확히 닿는 경우는
-     원점에서도 반올림에 따라 겹침 여부가 갈리고 위치에 따라서도 달라질 수 있다. 이를
-     정하는 허용오차는 미정 정책이다(PLAN #101).
+   ★ 자기교차 검사에 쓰는 외적은 절대 좌표의 곱 대신 점 사이의 차이로 계산한다.
+     편집기 배치의 포함·겹침 판정은 exact-polygon.js와 placement-certainty.js가 맡는다. 아래의
+     부동소수 판정 함수(pointInClosedPolygon·polygonsMeet·convexInsidePolygon)는 검토 화면용이다.
+     차량 외곽 꼭짓점(orientedRect)은 중심에 오프셋을 더해 만들므로 반올림 크기가
+     좌표 크기를 따른다. 배치는 생성 과정의 불확실성을 별도로 추적하고, 접촉 여부를
+     증명하지 못하면 CONTACT_UNCERTAIN으로 막는다.
+     측량 정확도와 실제 허용 간격의 합의는 여전히 별개다(PLAN #101).
    ════════════════════════════════════════════════════════════ */
 
 /** 방위각(북 0°, 시계 방향, 도) → [sin, cos]. 90° 배수는 정확한 값. */
@@ -45,19 +43,19 @@ export function orientedRect([ce, cn], headingDeg, length, width) {
 }
 
 /** o→a 와 o→b 의 외적. 양수면 b 가 o→a 의 왼쪽. */
-export function cross(o, a, b) {
+function cross(o, a, b) {
   return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
 }
 
 /** p 가 닫힌 선분 ab 위인가. */
-export function onSegment(p, a, b) {
+function onSegment(p, a, b) {
   return cross(a, b, p) === 0
     && Math.min(a[0], b[0]) <= p[0] && p[0] <= Math.max(a[0], b[0])
     && Math.min(a[1], b[1]) <= p[1] && p[1] <= Math.max(a[1], b[1]);
 }
 
 /** 닫힌 선분 ab 와 cd 가 한 점이라도 만나는가(끝점 닿음·공선 겹침 포함). */
-export function segmentsMeet(a, b, c, d) {
+function segmentsMeet(a, b, c, d) {
   const d1 = cross(c, d, a), d2 = cross(c, d, b), d3 = cross(a, b, c), d4 = cross(a, b, d);
   if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true;
   return (d1 === 0 && onSegment(a, c, d)) || (d2 === 0 && onSegment(b, c, d))
@@ -65,6 +63,10 @@ export function segmentsMeet(a, b, c, d) {
 }
 
 const edges = (poly) => poly.map((p, i) => [p, poly[(i + 1) % poly.length]]);
+
+// ── 검토 화면용 부동소수 포함·겹침 판정 ─────────────────────────
+// 편집기의 배치 확정은 쓰지 않는다(exact-polygon.js·placement-certainty.js). part/3d의 GCTV 도로 방향
+// (cctv/road-directions.js)과 차량 시험 화면(vehicles/playground/state.js)이 쓰므로 6ab2bb57 판을 그대로 둔다.
 
 /** 점이 닫힌 다각형(경계 포함) 안인가. */
 export function pointInClosedPolygon(p, poly) {

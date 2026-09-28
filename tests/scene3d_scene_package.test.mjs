@@ -12,6 +12,8 @@ import {
   LOAD_ERROR, STATE, loadScene, settleView, unexpectedFailure, withViewFailure,
 } from "../scene3d/core/readiness.js";
 import { EVENT, FIELDS, createEventLog, formatEvent } from "../scene3d/core/events.js";
+import { createEditor } from "../scene3d/core/editor.js";
+import { readPolicy } from "../scene3d/core/policy.js";
 import { DEFAULT_FIXTURE, REQUEST_ERROR, logRejectedRequest, readRequest } from "../scene3d/app/request.js";
 import { describeReadiness, requestModeLabel } from "../scene3d/app/status-text.js";
 import { MODEL_FAILURE, loadVehicleModel } from "../scene3d/view/model-loader.js";
@@ -517,6 +519,67 @@ test("로그 출력이 실패해도 장면 로드와 준비 판정은 그대로�
   assert.equal((await load({ log: encodeFails })).r.state, STATE.READY);
 });
 
+test("버전 로그는 해당 계약 이름과 숫자 버전·draft만 남기고 URL·쿼리·자유 문장은 버린다", () => {
+  for (const [key, name] of [["contract_version", "scene-package"], ["policy_version", "placement-policy"]]) {
+    for (const version of ["0.1", "0.1-draft", "2.3.4"]) {
+      assert.equal(formatEvent(EVENT.EDIT_READY, { [key]: `${name}/${version}` }),
+        `event=edit_ready ${key}=${name}/${version}`);
+    }
+    const invalid = [
+      "https://invalid.example/TEST_ONLY?X-Amz-Signature=TEST_ONLY",
+      `${name}/0.1?token=TEST_ONLY`, `${name}/0.1#TEST_ONLY`, `${name}/0.1%3Ftoken%3DTEST_ONLY`,
+      `${name}/0.1/TEST_ONLY`, `${name}/0.1+TEST_ONLY`, `${name}/0.1-TEST_ONLY`,
+      `${name}/0.1\nTEST_ONLY`, `${name}/0.1\tTEST_ONLY`, `${name}/０.１`,
+      `${name}/0.1\n`, `${name}/0.1\r\n`, `${name}/0.1${String.fromCharCode(0x2028)}`, `${name}/`,
+      "TEST_ONLY free sentence", "한글 시험 문장", "", null, undefined, 1, true, [], {},
+      key === "contract_version" ? "placement-policy/0.1" : "scene-package/0.1",
+    ];
+    for (const value of invalid) {
+      assert.equal(formatEvent(EVENT.EDIT_READY, { mode: "fixture", [key]: value }),
+        "event=edit_ready mode=fixture", `로그 버전 형식 거부: ${String(value)}`);
+    }
+  }
+});
+
+test("버전 로그 필터는 계약 허용·편집 결과를 바꾸지 않고 cp949·출력 실패에도 안전하다", async () => {
+  // 실제 파일은 바꾸지 않는다. 메모리 복제 입력의 버전 필드만 합성 표식으로 바꾼다.
+  const altered = rawContract();
+  altered.contract_version = "https://invalid.example/TEST_ONLY?X-Amz-Signature=TEST_ONLY";
+  assert.equal(readContract(altered).ok, true, "로그 형식 제한은 계약 읽기 정책이 아니다");
+  const rawPolicy = JSON.parse(readFileSync(new URL("../src/contracts/placement_policy_draft.json", import.meta.url), "utf8"));
+  rawPolicy.contract_version = "한글 TEST_ONLY policy token=TEST_ONLY";
+  rawPolicy.applies_to_scene_contract = altered.contract_version;
+  const policyRead = readPolicy(rawPolicy, altered.contract_version);
+  assert.equal(policyRead.ok, true, "로그 형식 제한은 정책 읽기 정책이 아니다");
+  const lines = [];
+  const sinks = [
+    (line) => lines.push(line),
+    (line) => { assert.match(line, /^[\x20-\x7e]+$/); lines.push(line); }, // ASCII는 cp949에도 표현 가능
+    () => { throw new Error("TEST_ONLY sink unavailable"); },
+  ];
+  let expected;
+  for (const sink of sinks) {
+    const log = createEventLog(sink);
+    const result = settleView((await load({ contractRaw: altered, log })).r, null, log);
+    assert.equal(result.state, STATE.READY);
+    assert.equal(result.editable, true);
+    assert.equal(result.contract.version, altered.contract_version, "로그 밖 계약 값은 변경하지 않는다");
+    const editor = createEditor({ result, policyRead,
+      view: { vehicleIds: () => [], selectedIds: () => [], setSelected() {}, removeVehicle() {} }, log });
+    const outcome = { gate: editor.gate(), deleted: editor.requestDelete(), snapshot: editor.snapshot() };
+    if (!expected) expected = outcome;
+    else assert.deepEqual(outcome, expected, "로그 출력 방식·실패는 편집 판정과 기록에 영향을 주지 않는다");
+  }
+  assert.ok(expected.gate.ok);
+  assert.equal(expected.deleted.ok, false);
+  assert.ok(lines.some((line) => line.includes("event=edit_ready")));
+  assert.ok(lines.some((line) => line.includes("event=delete_rejected")));
+  for (const line of lines) {
+    assert.match(line, /^[\x20-\x7e]+$/);
+    assert.doesNotMatch(line, /contract_version=|policy_version=|TEST_ONLY|invalid\.example|Signature|token=/);
+  }
+});
+
 test("로그 줄은 ASCII 이고 검증된 형식의 값만 남기며 장면 값·좌표·URL·문구를 넣지 않는다", async () => {
   const pkg = fixture("synthetic-missing-source.scene.json");
   pkg.scene_id = "동명동 시험\n장면 \"x\"=1";
@@ -553,15 +616,15 @@ test("로그 줄은 ASCII 이고 검증된 형식의 값만 남기며 장면 값
   assert.doesNotMatch(arr.lines.join("\n"), /123456/, "문자열이 아닌 식별 값은 남기지 않는다");
   assert.equal(formatEvent(EVENT.EDIT_READY, { mode: "fixture", message: "화면 문구", url: "https://x/y?sig=1",
     scene_id: [1, 2], error: { name: "x" }, http_status: Infinity }), "event=edit_ready mode=fixture");
-  // 허용 키의 비ASCII 값은 JSON 유니코드 이스케이프로 적고 되읽을 수 있다(DEL·C1·줄 구분자·서로게이트 포함).
+  // 별도 형식 제한이 없는 허용 키의 비ASCII 값은 JSON 이스케이프로 되읽는다(DEL·C1·줄 구분자·서로게이트 포함).
   const odd = ["한", String.fromCharCode(0x7f), String.fromCharCode(0x85), String.fromCharCode(0x2028),
     String.fromCodePoint(0x1f600), " =\""].join("");
-  const line = formatEvent(EVENT.EDIT_READY, { contract_version: odd });
+  const line = formatEvent(EVENT.EDIT_READY, { path: odd });
   assert.match(line, /^[\x20-\x7e]+$/, line);
-  assert.equal(JSON.parse(line.slice(line.indexOf("contract_version=") + "contract_version=".length)), odd);
+  assert.equal(JSON.parse(line.slice(line.indexOf("path=") + "path=".length)), odd);
   assert.ok(FIELDS.every((k) => /^[a-z_]+$/.test(k)));
   // 차량 추가 단위에서 placement_* 를 등록했다. 아직 없는 이동 사건 이름으로 미등록 거부를 본다.
-  assert.throws(() => formatEvent("vehicle_moved", {}), /등록하지 않은 사건/);
+  assert.throws(() => formatEvent("not_registered_event", {}), /등록하지 않은 사건/);
 });
 
 test("이유가 여러 개여도 장면 식별 값은 첫 줄에만 남긴다", async () => {

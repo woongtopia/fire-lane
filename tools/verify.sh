@@ -158,7 +158,7 @@ fi
 
 # CI와 같은 실제 경로·패널·Windows 도구 회귀를 실행한다.
 step "출발·도착 경로 및 패널 회귀" node --test tests/web_route.test.mjs tests/web_od_state.test.mjs tests/web_tools.test.mjs
-step "3D 입력 검증·차량 추가 회귀" node --test tests/scene3d_scene_package.test.mjs tests/scene3d_placement.test.mjs
+step "3D 입력 검증·차량 편집·화면 오류·수치 회귀" node --test tests/scene3d_scene_package.test.mjs tests/scene3d_placement.test.mjs tests/scene3d_view_fault.test.mjs tests/scene3d_numeric.test.mjs
 
 # ── 8. 파이프라인 전량 + 판정 불변 ───────────────────────────
 # ★ 여기가 진짜 검증이다. 위의 전부가 통과해도 판정이 바뀌면 실패다.

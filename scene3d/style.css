@@ -55,3 +55,6 @@ button[aria-pressed="true"] { background: #0f766e; color: #fff; border-color: #0
 #add-result-title, #select-result-title { font-weight: 600; margin: 0; }
 #add-result-lines, #select-result-lines, #placement-list { margin: 6px 0; padding-left: 18px; font-size: 12px; }
 #selection-line { margin: 0 0 6px; }
+#preview-line { margin: 6px 0 0; font-size: 12px; font-weight: 600; }
+#preview-line[data-tone="ok"] { color: #166534; }
+#preview-line[data-tone="blocked"] { color: #991b1b; }

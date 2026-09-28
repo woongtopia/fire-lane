@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import sys
 from functools import partial
+from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import ClassVar
@@ -72,6 +73,26 @@ SCENE3D_TYPES = {
 # Host 헤더로 받을 이름. 127.0.0.1 에만 바인딩해도 DNS 리바인딩을 쓰면 외부 페이지가
 # 같은 출처처럼 요청할 수 있으므로 이름과 포트를 함께 본다.
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
+# 요청 메서드 원문도 사용자 입력이다. 알려진 이름만 진단에 남긴다.
+SCENE3D_LOG_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT"})
+
+
+def _scene3d_log_event(event: str, *, command=None, code=None, reason: str | None = None):
+    """3D 처리기·서버 오류의 공통 출력점. 요청·예외 원문이나 주소는 받지 않는다."""
+    method = command if isinstance(command, str) and command in SCENE3D_LOG_METHODS else "UNKNOWN"
+    status = code if isinstance(code, int) and 100 <= code <= 599 else "UNKNOWN"
+    if event == "scene3d_http_response" and isinstance(status, int) and 200 <= status < 300:
+        return  # 기존처럼 정상 파일 응답은 조용히 둔다.
+    if reason is None:
+        try:
+            reason = HTTPStatus(status).name
+        except ValueError:
+            reason = "UNKNOWN_STATUS"
+    try:
+        sys.stderr.write(f"event={event} method={method} status={status} reason={reason}\n")
+    except Exception:
+        # 닫힌 콘솔·인코딩·로그 장치 오류가 응답이나 연결 정리를 중단시키지 않는다.
+        pass
 
 
 class NoCacheHandler(SimpleHTTPRequestHandler):
@@ -113,6 +134,25 @@ class Scene3DHandler(NoCacheHandler):
     # 속성이지만 3.11(pyproject·CI·Docker 기준)에는 없고 send_head 안에 같은 두 이름이
     # 고정돼 있다. 두 버전에서 allowed() 가 표준 처리기와 같은 파일을 보도록 직접 둔다.
     index_pages = ("index.html", "index.htm")
+
+    def _log_event(self, event: str, *, code=None, reason: str | None = None):
+        _scene3d_log_event(event, command=getattr(self, "command", None), code=code, reason=reason)
+
+    def log_request(self, code="-", size="-"):
+        # BaseHTTPRequestHandler의 requestline·크기·주소를 조합하지 않는다.
+        self._log_event("scene3d_http_response", code=code)
+
+    def log_error(self, fmt, *args):
+        # 표준 send_error는 바로 이어 send_response→log_request를 호출한다.
+        # 이 경로는 응답 로그 한 건으로 남기고 원문 message를 중복 출력하지 않는다.
+        if fmt == "code %d, message %s" and len(args) == 2 and isinstance(args[0], int):
+            return
+        reason = "REQUEST_TIMEOUT" if fmt == "Request timed out: %r" else "SERVER_ERROR"
+        self._log_event("scene3d_http_diagnostic", reason=reason)
+
+    def log_message(self, fmt, *args):
+        # 표준 처리기의 다른 자유 형식 진단도 URL·Host·예외 본문 대신 고정 사건만 남긴다.
+        self._log_event("scene3d_http_diagnostic", reason="SERVER_MESSAGE")
 
     def end_headers(self):
         for keyword, value in SCENE3D_HEADERS:
@@ -158,7 +198,14 @@ class Scene3DHandler(NoCacheHandler):
             # 상태 줄은 latin-1 로 나간다. 한글을 넣지 않는다.
             self.send_error(421, "Misdirected Request")
             return None
-        if urlsplit(self.path).path == "/":
+        try:
+            path = urlsplit(self.path).path
+        except ValueError:
+            # 잘못된 absolute-form의 IPv6 주소 등은 예외 본문에 요청 값이 포함될 수 있다.
+            # 요청을 읽은 단계에서 고정 문구로 거부하며 원문 예외는 로그나 응답에 넣지 않는다.
+            self.send_error(400, "Invalid request target")
+            return None
+        if path == "/":
             self.send_response(302)
             self.send_header("Location", "/scene3d/")
             self.end_headers()
@@ -168,6 +215,26 @@ class Scene3DHandler(NoCacheHandler):
             self.send_error(404, "Not served by the scene3d dev server")
             return None
         return super().send_head()
+
+
+class Scene3DHTTPServer(ThreadingHTTPServer):
+    """3D 요청 처리·연결 정리의 최종 오류 경계. 기본 서버의 원문 traceback을 쓰지 않는다."""
+
+    def handle_error(self, request, client_address):
+        # 여기서는 처리기 생성 실패·응답 일부 전송 여부를 알 수 없다. 새 500 응답을 덧붙이지
+        # 않고 고정 사건만 남긴다. ThreadingHTTPServer가 이어서 연결을 정리한다.
+        _scene3d_log_event("scene3d_http_diagnostic", reason="REQUEST_HANDLER_FAILED")
+
+    def shutdown_request(self, request):
+        try:
+            super().shutdown_request(request)
+        except Exception:
+            # 표준 worker의 finally에서 난 정리 오류는 handle_error를 거치지 않는다.
+            _scene3d_log_event("scene3d_http_diagnostic", reason="REQUEST_CLEANUP_FAILED")
+            try:
+                request.close()
+            except Exception:
+                _scene3d_log_event("scene3d_http_diagnostic", reason="REQUEST_CLOSE_FAILED")
 
 
 def build(args: list[str]):
@@ -190,8 +257,10 @@ def main():
     address, handler, banner = build(sys.argv[1:])
     print(banner)
     print("  Ctrl+C 로 종료")
+    server_type = Scene3DHTTPServer if handler.func is Scene3DHandler else ThreadingHTTPServer
     try:
-        ThreadingHTTPServer(address, handler).serve_forever()
+        with server_type(address, handler) as server:
+            server.serve_forever()
     except KeyboardInterrupt:
         print("\n종료")
 
