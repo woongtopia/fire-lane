@@ -73,11 +73,13 @@ for (const callback of ["change", "resize"]) {
       ui: { syncControls() {}, clearPreviewLine() {}, renderTools() {}, renderPlacementList() {}, renderResult() {} } }));
     editor = createEditor({ result: ready(), view: h.view, policyRead: policy, log: createEventLog((line) => lines.push(line)) });
     const snapshot = editor.snapshot();
+    // 뷰는 만들 때 한 번 그린다(확장 화면 초기 표시). 그 뒤의 그리기 횟수만 센다.
+    const rendersBefore = h.renders();
     h.fail(Infinity);
     assert.doesNotThrow(() => h.callbacks.get(callback)());
     assert.equal(editor.gate().ok, false);
     assert.deepEqual(editor.snapshot(), snapshot);
-    assert.equal(h.renders(), 2, "최초 실패와 복구 재그리기만 호출한다");
+    assert.equal(h.renders() - rendersBefore, 2, "최초 실패와 복구 재그리기만 호출한다");
     assert.ok(lines.some((line) => line.includes("cause=VIEW_NOT_REDRAWN")));
   });
 }

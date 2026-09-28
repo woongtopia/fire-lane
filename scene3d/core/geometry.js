@@ -9,7 +9,8 @@
      같은 배치를 0°·180°·360° 로 적어도 판정이 갈리지 않게 한다.
    ★ 다각형은 단순 다각형(자기교차 없음)을 전제로 한다. 입력 검증이 먼저 거른다.
    ★ 자기교차 검사에 쓰는 외적은 절대 좌표의 곱 대신 점 사이의 차이로 계산한다.
-     배치의 포함·겹침 판정은 exact-polygon.js와 placement-certainty.js가 맡는다.
+     편집기 배치의 포함·겹침 판정은 exact-polygon.js와 placement-certainty.js가 맡는다. 아래의
+     부동소수 판정 함수(pointInClosedPolygon·polygonsMeet·convexInsidePolygon)는 검토 화면용이다.
      차량 외곽 꼭짓점(orientedRect)은 중심에 오프셋을 더해 만들므로 반올림 크기가
      좌표 크기를 따른다. 배치는 생성 과정의 불확실성을 별도로 추적하고, 접촉 여부를
      증명하지 못하면 CONTACT_UNCERTAIN으로 막는다.
@@ -62,6 +63,71 @@ function segmentsMeet(a, b, c, d) {
 }
 
 const edges = (poly) => poly.map((p, i) => [p, poly[(i + 1) % poly.length]]);
+
+// ── 검토 화면용 부동소수 포함·겹침 판정 ─────────────────────────
+// 편집기의 배치 확정은 쓰지 않는다(exact-polygon.js·placement-certainty.js). part/3d의 GCTV 도로 방향
+// (cctv/road-directions.js)과 차량 시험 화면(vehicles/playground/state.js)이 쓰므로 6ab2bb57 판을 그대로 둔다.
+
+/** 점이 닫힌 다각형(경계 포함) 안인가. */
+export function pointInClosedPolygon(p, poly) {
+  if (edges(poly).some(([a, b]) => onSegment(p, a, b))) return true;
+  let inside = false;
+  for (const [[xi, yi], [xj, yj]] of edges(poly)) {
+    // 교차점의 x 를 절대 좌표로 만들지 않고 변의 시작점 기준 차이끼리 비교한다.
+    if ((yi > p[1]) !== (yj > p[1]) && p[0] - xi < ((xj - xi) * (p[1] - yi)) / (yj - yi)) inside = !inside;
+  }
+  return inside;
+}
+
+/** 다각형 꼭짓점 순서의 방향 부호(반시계 +1, 시계 −1). 첫 꼭짓점 기준 차이로 계산한다. */
+function orientation(poly) {
+  let twice = 0;
+  for (let i = 1; i + 1 < poly.length; i++) twice += cross(poly[0], poly[i], poly[i + 1]);
+  return twice > 0 ? 1 : -1;
+}
+
+/** 닫힌 다각형 A 와 B 가 한 점이라도 만나는가(변 교차, 닿음, 한쪽이 다른 쪽을 통째로 포함). */
+export function polygonsMeet(A, B) {
+  const ea = edges(A), eb = edges(B);
+  if (ea.some(([a, b]) => eb.some(([c, d]) => segmentsMeet(a, b, c, d)))) return true;
+  return A.some((p) => pointInClosedPolygon(p, B)) || B.some((p) => pointInClosedPolygon(p, A));
+}
+
+/**
+ * 닫힌 선분 ab 가 볼록 다각형 R 의 열린 내부와 만나는가(Liang–Barsky).
+ * R 의 각 변 i 에 대해 g_i(t) = s·cross(v_i, v_i+1, a + t(b − a)) 가 모두 0 보다 큰 t ∈ [0, 1] 이
+ * 있는지 본다. s 는 R 의 꼭짓점 순서 방향 부호다.
+ */
+export function segmentMeetsOpenConvex(a, b, R) {
+  const s = orientation(R);
+  let lo = 0, hi = 1;
+  for (const [v, w] of edges(R)) {
+    const p0 = s * cross(v, w, a);
+    const q = s * (cross(v, w, b) - cross(v, w, a));
+    if (q === 0) {
+      if (p0 <= 0) return false;
+    } else if (q > 0) {
+      lo = Math.max(lo, -p0 / q);
+    } else {
+      hi = Math.min(hi, -p0 / q);
+    }
+    if (lo >= hi) return false;
+  }
+  return lo < hi;
+}
+
+/**
+ * 볼록 다각형 R 이 단순 다각형 P 안(경계 포함)에 완전히 들어가는가.
+ * P 의 어떤 변도 R 의 열린 내부와 만나지 않으면 R 의 내부는 통째로 P 안이거나 통째로 밖이다.
+ * 그러므로 R 의 중심 한 점이 닫힌 P 안인지로 판정한다. 오목한 P 에서도 성립한다.
+ */
+export function convexInsidePolygon(R, P) {
+  if (edges(P).some(([a, b]) => segmentMeetsOpenConvex(a, b, R))) return false;
+  // 중심도 첫 꼭짓점 기준 차이의 평균으로 구해 큰 좌표를 여러 번 더하지 않는다.
+  const [ox, oy] = R[0];
+  const center = [ox + R.reduce((t, p) => t + (p[0] - ox), 0) / R.length, oy + R.reduce((t, p) => t + (p[1] - oy), 0) / R.length];
+  return pointInClosedPolygon(center, P);
+}
 
 /** 단순 다각형인가. 아니면 이유 문장을, 맞으면 null 을 돌려준다. 꼭짓점 수의 제곱에 비례한다. */
 export function simplePolygonProblem(poly) {
