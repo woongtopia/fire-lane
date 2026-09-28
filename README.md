@@ -151,7 +151,9 @@ uv run python tools/tidy.py --yes    # 실제로
 
 ### 3D 편집 앱 골격 (합성 시험)
 
-`scene3d/`는 3D 조작 쪽 구현이다. 합성 ScenePackage를 읽어 최소 장면을 그리고 편집 준비 여부와 입력 누락 사유를 보여 준다. 차량 추가는 공통 배치 검사(편집 구역 안, 건물·차량과 겹침·닿음 없음)를 통과할 때만 확정한다. 선택·이동·삭제·회전·되돌리기·저장은 아직 없다. 합성 장면의 "편집 준비됨"과 확정 배치는 합성 시험 결과이며 실제 장면 연결·실제 배치 검증·통행 판정·TC-09 통과가 아니다. 장면 계약은 `src/contracts/scene_package_draft.json`, 배치 정책은 `src/contracts/placement_policy_draft.json`의 합의 전 초안이다(DECISIONS §147·DECISIONS §149).
+이 절은 로컬 기준 `f495eb4`의 기본 편집기를 설명한다. 원격 `part/3d`의 차량 선택 기능과 별도 로컬 검토 화면의 구분은 [MASTER §21](docs/MASTER.md#21-3d-로컬-검토-화면)을 따른다. 아래 실제 자료 반입·계약 미합의 설명은 기본 편집기 연결 범위이며, Git 제외 로컬 생성물을 사용하는 별도 검토 화면과 구별한다.
+
+로컬 `f495eb4`의 기본 `scene3d/index.html`은 합성 ScenePackage를 읽어 최소 장면을 그리고 편집 준비 여부와 입력 누락 사유를 보여 준다. 차량 추가는 공통 배치 검사(편집 구역 안, 건물·차량과 겹침·닿음 없음)를 통과할 때만 확정한다. 이 기본 화면에는 선택·이동·삭제·회전·되돌리기·저장이 아직 없다. 합성 장면의 "편집 준비됨"과 확정 배치는 합성 시험 결과이며 실제 장면 연결·실제 배치 검증·통행 판정·TC-09 통과가 아니다. 장면 계약은 `src/contracts/scene_package_draft.json`, 배치 정책은 `src/contracts/placement_policy_draft.json`의 합의 전 초안이다(DECISIONS §147·DECISIONS §149).
 
 ```powershell
 uv run python tools/serve.py --scene3d   # http://127.0.0.1:8000/scene3d/?mode=fixture
@@ -172,6 +174,64 @@ uv run pytest -q tests/test_serve.py               # 개발 서버 제공 범위
 ```
 
 CI contract-shared와 `tools/verify.sh`는 앞의 두 검사를 돌리고, 셋째는 전체 pytest에 들어 있다. WebGL 화면은 스크립트가 보지 않으므로 브라우저에서 직접 확인한다.
+
+### 3D 로컬 시연 준비
+
+도로·건물 검토, GCTV 가상 시점, 차량 모델과 독립 조작 시험 화면의 실행 안내다. 위의 합성 편집기와 별도 진입점이며 정식 ScenePackage 연결·현장 검증 완료를 뜻하지 않는다. 현재 구현·출처·임시값은 [MASTER §21](docs/MASTER.md#21-3d-로컬-검토-화면), 남은 연결 작업은 [PLAN의 3D 인계 항목](docs/PLAN.md#1-27-3d-로컬-검토와-공동-편집기-연결)을 따른다.
+
+다른 PC에서는 먼저 위의 Python 개발 환경 준비를 완료한다. Python 3.11 이상과 잠금 파일의 의존성, WebGL 지원 브라우저가 필요하다. JavaScript 검사는 Node.js로 실행하며 현재 확인 환경은 Python 3.12.10·Node.js 22.22.3이다. 이는 프로젝트의 Python 최소 기준 변경이 아니다. Three.js 0.186.0은 기존 앱처럼 CDN에서 읽으므로 인터넷 연결이 필요하다.
+
+Git으로 받는 것은 소스와 기존 GIS 파생 입력이다. 아래 입력이 있는지 확인하고 저장소 루트에서 실행한다. 빈 파일이나 합성 자료로 대체하지 않는다.
+
+| 입력 | 용도 |
+|---|---|
+| `data/processed/segments.geojson` | 도로 중심선·ID·기존 최소폭 |
+| `web/data/buildings.geojson` | 건물 외곽·기존 층수 |
+| `web/data/poi.geojson` | 위치 표제와 건물대장 연결 근거 |
+| `web/data/cctv.geojson` | GIS 등록 CCTV 위치 |
+| 별도 전달받은 건물대장 CSV — 선택 입력 | 대장 높이를 연결한 현재 화면 재현 |
+
+```powershell
+# GIS를 먼저 만들고, 그 파일에 연결되는 CCTV 자료와 차량 모델을 만든다.
+uv run --locked python scene3d/gis/build_scene.py
+uv run --locked python scene3d/cctv/build_cameras.py
+uv run --locked python scene3d/vehicles/build_model.py
+uv run --locked python tools/serve.py --scene3d 8011
+```
+
+첫 명령은 기존 GIS 층수 기반 높이를 사용한다. 대장 높이를 포함한 화면을 재현하려면 첫 명령 대신 아래 명령을 실행한다. 예시 경로는 실제로 전달받은 CSV 경로로 바꾼다. CSV를 Git에 임의로 추가하지 않는다.
+
+```powershell
+uv run --locked python scene3d/gis/build_scene.py --building-ledger "C:\자료\동명동_건물_데이터.csv"
+```
+
+출력은 `scene3d/gis/generated/site.json`, `scene3d/cctv/generated/cameras.json`, `scene3d/vehicles/generated/sportage-2020.glb`·`model-info.json`이다. 모두 Git 제외이며 생성 명령은 해당 로컬 결과를 갱신한다. GIS를 다시 만들면 실행 시간 때문에 파일 해시도 바뀔 수 있으므로 CCTV도 그다음에 다시 만든다. GIS·CCTV 생성 실패 시 기존 결과가 남아 있어도 새 실행 성공으로 취급하지 않는다. 현재 표시를 그대로 유지하려면 준비된 결과를 불필요하게 재생성하지 않는다. 이 순서는 원천 GIS 파이프라인 전체 실행이 아니다.
+
+서버가 이미 8011에서 실행 중이면 중복 실행하지 않는다. 각 담당자는 자기 PC에서 서버를 열며 아래 주소는 인터넷 배포 주소가 아니다. HTML 파일을 직접 더블클릭하지 않는다.
+
+| 화면 | 접속 주소 |
+|---|---|
+| 도로·건물 검토 | [GIS 화면](http://127.0.0.1:8011/scene3d/gis/) |
+| GCTV 위치·도로 방향별 가상 시점 | [GCTV 화면](http://127.0.0.1:8011/scene3d/cctv/) |
+| 차량 모델 단독 보기 | [차량 미리보기](http://127.0.0.1:8011/scene3d/vehicles/) |
+| 실제 자료 위 독립 차량 조작 시험 | [차량 시험 화면](http://127.0.0.1:8011/scene3d/vehicles/playground/) |
+
+GCTV 화면은 지점·방향 버튼과 `Shift+1~4`로 방향을 고른다. 위에서 보기·시험 시야 표시·미리보기 접기/펼치기를 제공한다. 방향 선택은 접힌 미리보기를 펼치며 지점별 마지막 방향을 기억한다. 검색칸·편집 영역·IME 조합 중에는 단축키를 처리하지 않는다. 주소 일부(`224번길`, `162`, `백서로224번길 2`) 또는 명시적인 표시명(`GCTV 03`, `GCTV3-2`)으로 검색하고 `비우기`로 전체 목록을 복원한다. 실제 CCTV 영상이 아닌 가상 시점이다.
+
+차량 미리보기는 시점 전환·회전·확대·치수 표시를 제공하며 차량 크기·좌표는 편집하지 않는다. 독립 차량 시험 화면에서는 `차량 생성·추가` 후 지면 클릭 또는 `도로 중심선에 1대 추가`로 배치한다. 차량을 클릭하거나 목록에서 선택해 드래그하고, `이동` 후 지면 클릭 또는 방향 버튼·방향키로 1m씩 옮길 수 있다. `삭제`·Delete는 선택 차량만 지우고 Esc는 조작을 취소한다. 건물과 GIS 출처 GCTV는 고정이며 차량 배치는 새로고침하면 초기화된다. 겹침 검사는 시험 조건으로, 실제 통행 판정이 아니다.
+
+관련 자동 검사는 다음과 같다. 마지막 차량 Python 검사는 생성 GLB·설명 파일과의 바이트 일치까지 보므로 모델 생성 후 실행한다. GIS Python 실제 입력 검사는 위 입력을 필요로 한다. CCTV의 실제 자료 검사는 생성 파일이 없으면 일부를 건너뛰므로 결과의 skip을 확인한다.
+
+```powershell
+uv run --locked python -m unittest discover -s scene3d/gis -p 'test_*.py' -v
+uv run --locked python -m unittest discover -s scene3d/cctv -p 'test_*.py' -v
+uv run --locked python -m unittest discover -s scene3d/vehicles -p 'test_*.py' -v
+node --test --experimental-default-type=module scene3d/gis/objects.test.mjs scene3d/cctv/*.test.mjs scene3d/vehicles/playground/*.test.mjs
+node tools/js_graph_check.mjs scene3d
+uv run --locked ruff check scene3d
+```
+
+Node 자식 프로세스가 제한된 환경에서는 지원되는 Node의 `--experimental-test-isolation=none`을 사용할 수 있다. 기존 CI의 3D 회귀 목록에는 새 하위 폴더의 모든 검사가 들어 있지 않으므로 위 검사를 별도로 실행한다. 자동 검사 통과와 브라우저 시연·새 PC 재현·현장 검증은 별개다.
 
 ### 원천 데이터 파이프라인
 
