@@ -27,13 +27,14 @@ test("기본 GIS는 데모 코드·스타일을 불러오지 않고 데모는 �
     assert.ok(basic.includes(new URL(path,web).href));
     assert.ok(demo.includes(new URL(path,web).href));
   }
-  for(const file of ["controller.js","route-comparison.js","route-overlay.js","minimap.js"])
+  for(const file of ["controller.js","route-comparison.js","route-overlay.js","minimap.js","cctv-photos.js"])
     assert.ok(demo.includes(new URL(`js/demo/${file}`,web).href));
   const index = read("index.html"), demoHTML = read("demo.html");
   assert.match(index,/src="\.\/js\/main\.js\?v=BUILD"/);
-  assert.doesNotMatch(index,/demo\.css|js\/demo\//);
+  assert.doesNotMatch(index,/demo\.css|cctv-photos\.css|js\/demo\//);
   assert.match(demoHTML,/src="\.\/js\/demo\/main\.js\?v=BUILD"/);
   assert.match(demoHTML,/href="\.\/demo\.css\?v=BUILD"/);
+  assert.match(demoHTML,/href="\.\/cctv-photos\.css\?v=BUILD"/);
   assert.match(demoHTML,/href="\.\/style\.css\?v=BUILD"/);
   assert.doesNotMatch(read("style.css"),/\.compare-|#compare-map-key|\.route-overlay|\.mini-detail-|\.route-detail/);
   assert.match(read("demo.css"),/\.route-overlay/);

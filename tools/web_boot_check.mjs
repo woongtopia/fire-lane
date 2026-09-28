@@ -135,11 +135,11 @@ if (DEMO) {
   const key = document.querySelector("#compare-map-key");
   const overviewButton = document.querySelector('[data-demo-stage="overview"]');
   const expectedCount = JSON.parse(readFileSync(ROOT+"/web/data/segments.geojson","utf8"))
-    .features.filter(f => f.properties.in_emd === true).length;
+    .features.length;
   if(!overviewButton || overviewButton.getAttribute("aria-pressed") !== "true" ||
-      !key?.textContent.includes("동명동 전체 도로") ||
+      !key?.textContent.includes("전체 도로") ||
       !key?.textContent.includes(`${expectedCount}개 구간`) || document.querySelector(".compare-card")){
-    console.error("\n★ 데모 시작 시 동명동 전체 폭 판정 단계가 표시되지 않았다");
+    console.error("\n★ 데모 시작 시 주변 연결 도로를 포함한 전체 폭 판정 단계가 표시되지 않았다");
     process.exit(1);
   }
   document.querySelector('[data-demo-stage="routes"]').click();
