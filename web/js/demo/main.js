@@ -5,6 +5,6 @@ import { initMiniMap } from "./minimap.js";
 import { createDemoRouteView } from "./controller.js";
 
 await startMap({
-  initOD:() => initOD({routeView:createDemoRouteView}),
+  initOD:() => initOD({routeView:ctx => createDemoRouteView(ctx,{widthDemo:true})}),
   initMiniMap,
 });

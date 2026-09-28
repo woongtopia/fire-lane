@@ -36,6 +36,9 @@
      경로를 제안한다. 무관한 옆 도로로 이동시키지 않는다(§148).
    ★ 도로 중간에 임시 노드를 넣고 누적 형상 길이 비율로 정본 길이·비용을
      나눈다. GIS 원본·전체 그래프는 수정하지 않는다.
+   ★ 별도 데모 페이지는 명시적 edgePolicy로 차량 폭 시험을 할 수 있다.
+     이 경우의 비용은 vehicle-width-demo로 구분하고, 정본·기본 경로와
+     독립인 그래프를 만든다. 기존 비용이나 통행 허용 가정을 자동 상속하지 않는다.
    ════════════════════════════════════════════════════════════ */
 import { S } from "../state.js";
 import { PXM } from "../layers/segments.js";
@@ -75,8 +78,11 @@ export function projectRoadPoint(c){
    끝점 접합은 기존 0.5m 기준을 유지한다. 원본은 이미 노딩된 구간이다.
    차단선도 edges에 남겨 위치 대조에 사용하지만 탐색 간선에는 넣지 않는다.
    그래야 차단선 위의 입력을 옆 통행 가능 도로로 옮기는 오류를 막는다. */
-function buildGraph({ distanceOnly = false, scenario = null } = {}){
-  const feats = (S.DATA && S.DATA.segRaw) || [];
+function buildGraph({ distanceOnly = false, scenario = null, edgePolicy = null } = {}){
+  const originals = (S.DATA && S.DATA.segRaw) || [];
+  // 별도 페이지가 전달한 시험 정책은 복사본만 평가한다. 기본 지도는
+  // 기존 정본 판정·비용을 그대로 사용하고 시험 속성을 받지 않는다.
+  const feats = edgePolicy ? originals.map(f => ({ ...f, properties:{ ...f.properties } })) : originals;
   const pts = [], cells = new Map(), adj = new Map(), edges = [];
   const cx = c => Math.round(c[0] * MPD_LNG / NODE_TOL);
   const cy = c => Math.round(c[1] * MPD_LAT / NODE_TOL);
@@ -114,13 +120,22 @@ function buildGraph({ distanceOnly = false, scenario = null } = {}){
     const p = f.properties || {};
     const rv = RV && RV[p.seg_uid];
     const meters = Number.isFinite(p.length_m) && p.length_m > 0 ? p.length_m : total;
-    const opened = scenario?.openedUids.has(p.seg_uid);
-    const denied = !distanceOnly && (scenario?.blockedUids.has(p.seg_uid) ||
+    const opened = Boolean(scenario?.openedUids.has(p.seg_uid));
+    const scenarioBlocked = Boolean(scenario?.blockedUids.has(p.seg_uid));
+    let denied = !distanceOnly && (scenarioBlocked ||
       (!opened && (p.verdict === "blocked" || rv?.passable === 0)));
     // 발행물 전체가 없을 때만 명시된 거리 모드다. 일부 키 누락은 비용 혼합 금지.
     // 발표 가정은 별도 그래프에서만 적용한다. 통행 허용은 폭 측정값을 만들지 않는다.
-    const cost = distanceOnly || opened ? meters : RV ? rv?.cost : (p.length_m || total);
-    const allowed = !denied && (distanceOnly || opened || !RV || rv?.passable === 1)
+    let cost = distanceOnly || opened ? meters : RV ? rv?.cost : (p.length_m || total);
+    if(edgePolicy){
+      // blocked/opened는 가정 입력일 뿐이다. 차량별 시험 정책이 폭 부족과
+      // 가정의 우선순위를 함께 판단하며 기존 opened 무조건 허용을 상속하지 않는다.
+      const evaluated = edgePolicy({ ...p }, { meters, blocked:scenarioBlocked, opened });
+      denied = evaluated?.denied === true;
+      cost = typeof evaluated?.denied === "boolean" ? evaluated.cost : null;
+      Object.assign(p, demoProperties(evaluated?.properties));
+    }
+    const allowed = !denied && (edgePolicy || distanceOnly || opened || !RV || rv?.passable === 1)
       && Number.isFinite(cost) && cost > 0;
     if(!rv) noCost++;
     const edge = { fi, co, cumulative, total, cost, denied, allowed, meters };
@@ -156,10 +171,17 @@ function buildGraph({ distanceOnly = false, scenario = null } = {}){
     nc++;
   }
   const assumed = scenario && (scenario.blockedUids.size || scenario.openedUids.size);
-  const costFromLedger = !distanceOnly && !assumed && RV != null && noCost === 0;
+  const costFromLedger = !edgePolicy && !distanceOnly && !assumed && RV != null && noCost === 0;
   return { pts, adj, deniedAdj, entranceNodes, edges, comp, parts:nc, blocked, invalidGeometry, features:feats,
-    costFromLedger, costMode:distanceOnly ? "distance" : assumed ? "presentation-scenario"
+    costFromLedger, costMode:edgePolicy ? "vehicle-width-demo" : distanceOnly ? "distance" : assumed ? "presentation-scenario"
       : RV ? "vehicle-ledger" : "distance-fallback" };
+}
+
+// 발표용 추가 정보만 허용한다. 콜백이 정본 verdict·폭·길이·식별자를
+// 반환하더라도 원본 속성이나 부분 경로의 길이를 덮지 않는다.
+function demoProperties(properties){
+  if(!properties || typeof properties !== "object" || Array.isArray(properties)) return {};
+  return Object.fromEntries(Object.entries(properties).filter(([key]) => key.startsWith("demo_")));
 }
 
 /* 선의 각 직선 조각에 수직 투영한다. 굽은 도로의 위치는 누적길이로 보존한다.
@@ -456,7 +478,7 @@ function calculateRoute(g, from, to){
       return fail("invalid_road_point", `${name}의 지정 도로 지점이 현재 도로 선과 맞지 않습니다. 도로 지점을 다시 지정하세요.`);
     if(!pick.edge.allowed && ((i ? to : from).roadC != null || !pick.edge.denied))
       return fail(pick.edge.denied ? "blocked_endpoint" : "missing_cost",
-        `${name}의 도로 지점은 ${pick.edge.denied ? "기준 차량 통행 불가" : "차량 비용 자료 미확인"}입니다. 직접 지정한 도로를 확인하거나 자동 후보로 되돌려 주세요.`, originalAccess);
+        `${name}의 도로 지점은 ${pick.edge.denied ? "기준 차량 통행 불가" : g.costMode === "vehicle-width-demo" ? "도로 폭 자료 미확인" : "차량 비용 자료 미확인"}입니다. 직접 지정한 도로를 확인하거나 자동 후보로 되돌려 주세요.`, originalAccess);
   }
   const candidates = [roadCandidates(g, from, a), roadCandidates(g, to, b)];
   for(const [i, list] of candidates.entries()) if(!list.length)
@@ -514,17 +536,27 @@ function validateScenario(scenario){
 
 /* 빨간 도로도 포함하는 거리 우선 비교 경로는 상용 내비 결과가 아니다.
    두 그래프를 독립 생성하므로 발표 가정이 일반 경로나 정본 자료에 남지 않는다.
-   blocked/opened는 vehicle에만 적용하며 baseline은 원래 거리 기준을 유지한다. */
-export function computeRouteComparison(from, to, scenario = null){
+   blocked/opened는 vehicle에만 적용하며 baseline은 원래 거리 기준을 유지한다.
+   edgePolicy가 있으면 데모 정책으로 차량 그래프만 평가하고 demo_* 메타만
+   양쪽 결과에 더한다. 평가 함수는 도로별 denied·cost를 모두 반환해야 한다. */
+export function computeRouteComparison(from, to, scenario = null, { edgePolicy = null } = {}){
   const validated = validateScenario(scenario);
   if(validated.error) return {
     baseline:fail("invalid_scenario", validated.error),
     vehicle:fail("invalid_scenario", validated.error),
-    assumedFeatures:[],
+    assumedFeatures:[], evaluatedFeatures:[],
   };
-  const vehicleGraph = buildGraph({ scenario:validated.scenario });
+  const vehicleGraph = buildGraph({ scenario:validated.scenario, edgePolicy });
   const baseline = calculateRoute(buildGraph({ distanceOnly:true }), from, to);
   const vehicle = calculateRoute(vehicleGraph, from, to);
+  if(edgePolicy){
+    const evaluated = new Map(vehicleGraph.features.map(f => [f.properties?.seg_uid,
+      demoProperties(f.properties)]));
+    // 거리 비교의 선택·형상·부분 길이는 그대로 두고, 동일 차량 조건의
+    // 시험 판정만 실어 두 경로 아래 색과 제외 길이가 같은 평가를 참조한다.
+    baseline.features = baseline.features.map(f => ({ ...f,
+      properties:{ ...f.properties, ...evaluated.get(f.properties?.seg_uid) } }));
+  }
   // 차량 제외 정책은 여기서만 해석한다. UI가 원본 폭·비용으로 재판정하지 않는다.
   // 비용 미확인 간선은 denied가 아니므로 통행 불가 거리로 잘못 합산하지 않는다.
   const excludedUids = new Set(vehicleGraph.edges.filter(e => e.denied)
@@ -535,5 +567,12 @@ export function computeRouteComparison(from, to, scenario = null){
   const assumedFeatures = validated.scenario ? vehicleGraph.features.filter(f =>
     validated.scenario.blockedUids.has(f.properties?.seg_uid) ||
     validated.scenario.openedUids.has(f.properties?.seg_uid)) : [];
-  return { baseline, vehicle, assumedFeatures };
+  // 두 경로에 겹친 구간은 한 번만 센다. 표시는 내부 조인 키를 받지 않는다.
+  const displayed = new Map([baseline,vehicle].flatMap(r => r.ok ? r.features : [])
+    .map(f => [f.properties.seg_uid,f.properties.demo_verdict]));
+  const displayVerdicts = {blocked:0,needs_cv:0,clear:0,unknown:0};
+  displayed.forEach(v => { if(v in displayVerdicts) displayVerdicts[v]++; });
+  return { baseline, vehicle, assumedFeatures,
+    displayVerdicts,
+    evaluatedFeatures:edgePolicy ? vehicleGraph.features : [] };
 }

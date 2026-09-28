@@ -556,7 +556,7 @@ export function initOD({routeView=null}={}){
   readStations();
   addLayers();
   ROUTE_VIEW = routeView?.({
-    refresh(){ recompute(); render(); frameBoth(); },
+    refresh({frame=true}={}){ recompute(); render(); if(frame) frameBoth(); },
     setPoints(from,to){
       OD.from = from; OD.to = to;
       endPick(); closeDrop(); redraw(); recompute(); render(); frameBoth();

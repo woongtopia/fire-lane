@@ -80,6 +80,13 @@ const turnTrusted = () => SPEC?.turn_radius_verified === true;
      찾을 이유가 없고, id 를 안 쓰면 이름 충돌도 안 난다.
    ★ index.html 에 실제로 있는 id 는 "veh" 하나뿐이다. */
 let HOST = null;
+const vehicleListeners = new Set();
+
+// 별도 화면은 선택 변경을 구독한다. 기본 GIS의 판정·비용은 변경하지 않는다.
+export function onVehicleChange(listener){
+  vehicleListeners.add(listener);
+  return () => vehicleListeners.delete(listener);
+}
 
 export const passLine = width =>
   width == null ? null : width + (CONFIG.vehicleClearance ?? 0.5);
@@ -163,15 +170,15 @@ export function setVehicle(id){
   if (sel && sel.value !== e.id) sel.value = e.id;
 
   const sum = HOST && HOST.querySelector(".veh-sum");
-  if (!sum) return;
   const warn = !PROFILES
     ? `<div class="veh-warn">제원 미확인 — profiles.json 을 못 읽었다</div>`
     : e.match === "확정" ? ""
     : `<div class="veh-warn"><b>제원 ${e.match}</b>${e.note ? " · " + e.note : ""}</div>`;
-  sum.innerHTML =
+  if(sum) sum.innerHTML =
     `<div class="veh-name">${e.label}
        <i class="veh-match ${MATCH_CLASS[e.match] || "m-none"}">${e.match}</i></div>
      ${rowsFor(e)}${warn}`;
+  vehicleListeners.forEach(listener => listener(S.vehicle));
 }
 
 export async function initVehicleSelect(){
