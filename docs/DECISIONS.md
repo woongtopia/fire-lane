@@ -6778,6 +6778,8 @@ PR #220의 공통·엄격 CI에서 내부 `contracts` import를 미선언 외부
 
 강제자는 `tests/web_ai_routing.test.mjs`·`tests/web_road_widths.test.mjs`의 사진별 근거·부분 실패·서버 단절·예상 경로와 열린 툴팁 갱신, `tests/web_cctv_photos.test.mjs`·`tests/web_photo_zoom.test.mjs`의 사진창 닫기·정보 아이콘·확대 위치, `tests/web_route_overlay.test.mjs`의 마커 알파 영역, `tests/web_od_state.test.mjs`의 슬라이더·버튼 증감 검사다. 합성 검사와 실제 모델 실행은 현장 통행 가능성이나 독립 실측 정확도 검증을 대신하지 않는다. 공통 저장·변화 검사·정식 보정·Android 전달은 PLAN의 잔여 항목으로 유지한다.
 
+PR #228의 계약 검사에서 새 데모 모듈의 `seg_uid` 조인을 기존 허용 목록이 누락한 것을 확인했다. 경로·사진 결과 연결에 필요한 네 모듈만 정확한 상대 경로로 허용하고 각 용도를 검사에 남긴다. 내부 키 화면 표출 금지는 유지한다. `tests/test_contract.py`는 허용 모듈의 표출과 다른 폴더의 동명 파일을 거부하며, `tests/web_road_widths.test.mjs`는 실제 호버가 키로 조회해도 도로명만 표시하는지 확인한다.
+
 ## 173. 로컬 AI 기록 결과를 정적 데모에 함께 전달
 
 > 2026-09-29
