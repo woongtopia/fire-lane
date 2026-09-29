@@ -34,6 +34,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from console_output import safe_stdout as _safe_stdout
+
 ROOT = Path(__file__).resolve().parents[1]
 
 WATCH = {
@@ -42,23 +44,6 @@ WATCH = {
     "대장": "sources.yaml",
     "계약": "web/data/segments.schema.json",
 }
-
-
-def _safe_stdout() -> None:
-    """인코딩 때문에 브리핑이 제 표를 못 찍고 죽지 않게 한다.
-
-    2026-09-07. 팀 기계(Windows·cp949)에서 이 도구가 **판정 표까지만 찍고
-    죽었다.** `—` 가 cp949 에 없다. `MASTER 12-8b` 0단계가 릴리즈 PR
-    마다 이 도구를 요구하는데 그 절차가 끝까지 돈 적이 없었다는 뜻이다.
-
-    같은 출력 보호를 `tools/encoding_check.py::_safe_stdout` 에도 적용한다.
-    """
-    reconfigure = getattr(sys.stdout, "reconfigure", None)
-    if reconfigure is not None:
-        try:
-            reconfigure(errors="backslashreplace")
-        except (ValueError, OSError):    # 이미 감싸졌거나 재설정 불가
-            pass
 
 
 def _at(ref: str, rel: str) -> str | None:

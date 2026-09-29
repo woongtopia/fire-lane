@@ -309,6 +309,7 @@ def test_web_uses_stable_segment_key():
     # 파일명만 허용하면 다른 폴더의 동명 파일까지 열리므로 정확한 경로로 제한한다.
     JOIN_OK = {
         "ui/route.js",              # route_vehicle.json과 구간·경로 결과 조인
+        "ui/roi-photo.js",          # 사진·선택 도형 조인; 화면에는 도로명·길이 표시
         "demo/controller.js",       # 시연 목적지 확대 범위의 구간 선택
         "demo/route-comparison.js", # 호버 구간 갱신과 사진 분석 결과 조회
         "demo/vehicle-width.js",    # 도로별 사진 폭 근거를 차량 폭 정책에 연결
@@ -346,10 +347,12 @@ def test_web_uses_stable_segment_key():
 
 @pytest.mark.parametrize("relative,display", [
     ("ui/route.js", True),
+    ("ui/roi-photo.js", True),
     ("demo/controller.js", True),
     ("demo/route-comparison.js", True),
     ("demo/vehicle-width.js", True),
     ("other/route.js", False),
+    ("other/roi-photo.js", False),
     ("other/controller.js", False),
     ("other/route-comparison.js", False),
     ("other/vehicle-width.js", False),

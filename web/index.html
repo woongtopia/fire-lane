@@ -7,6 +7,7 @@
 <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.1.0/dist/maplibre-gl.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
 <link href="./style.css?v=BUILD" rel="stylesheet">
+<link href="./roi-photo.css?v=BUILD" rel="stylesheet">
 </head>
 <body>
 <div id="map"></div>
@@ -33,6 +34,11 @@
          전환이 조용히 죽는다. .dn 은 style.css 에서 덧칠하는 표현일 뿐이다.
        ★ 켜짐(.on) = 라이트다. setTheme(on?"light":"dark") 와 방향이 같아야 한다. -->
   <div class="row theme" data-t="theme"><span>화면 테마</span><i class="tg dn"></i></div>
+
+  <a class="roi-photo-entry" href="./?roi-photo=1">
+    <strong>사진 AI 분석</strong>
+    <span>새 AI 분석은 로컬 서버 전용 · 저장 결과 확인</span>
+  </a>
 
   <!-- 출발지 · 도착지. 관제사가 "어디에서 어디로" 를 먼저 고정하는 자리다.
        ★ 2026-09-15. 패널 위쪽의 단순 검색창(#search)을 없앴다(사용자 결정).

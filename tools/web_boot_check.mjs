@@ -20,11 +20,13 @@
 
    실행:  node tools/web_boot_check.mjs          (기본 GIS · jsdom 필요)
           node tools/web_boot_check.mjs --demo   (발표 비교 페이지)
+          node tools/web_boot_check.mjs --roi-photo (사진 AI 분석 진입)
    ════════════════════════════════════════════════════════════ */
 import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEMO = process.argv.includes("--demo");
+const ROI = !DEMO && process.argv.includes("--roi-photo");
 const entry = DEMO ? {html:"demo.html",module:"js/demo/main.js"}
   : {html:"index.html",module:"js/main.js"};
 
@@ -33,7 +35,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const dom = new JSDOM(readFileSync(ROOT + "/web/" + entry.html, "utf8"),
-                      { runScripts: "outside-only", url: "http://localhost:8000/" + entry.html });
+                      { runScripts: "outside-only", url: "http://localhost:8000/" + entry.html + (ROI ? "?roi-photo=1" : "") });
 const w = dom.window;
 
 /* config.js 를 실행한다.
@@ -48,14 +50,18 @@ w.eval(readFileSync(ROOT + "/web/config.js", "utf8") + "\n; globalThis.__CFG = C
 
 const calls = { addSource: [], addLayer: [], on: [], addImage: [], addControl: 0, loadCbs: [] };
 function stubMap(){
+  const sources = new Map();
   const m = {
     on: (ev, a, b) => { calls.on.push(typeof a === "string" ? `${ev}:${a}` : ev);
                         const cb = typeof a === "function" ? a : b;
                         if (ev === "load") calls.loadCbs.push(cb); },
-    addSource: (id) => calls.addSource.push(id),
+    addSource: (id, spec) => {
+      calls.addSource.push(id);
+      sources.set(id, {...spec, setData(data){ this.data = data; }});
+    },
     addLayer: (spec) => calls.addLayer.push(spec.id),
     addImage: (id) => calls.addImage.push(id),
-    hasImage: () => false, getLayer: () => null, getSource: () => null,
+    hasImage: () => false, getLayer: () => null, getSource: id => sources.get(id),
     setPaintProperty(){}, setLayoutProperty(){}, setFilter(){}, moveLayer(){},
     setTerrain(){}, addControl: () => calls.addControl++,
     getCanvas: () => ({ clientWidth: 1200, clientHeight: 800, style: {} }),
@@ -163,4 +169,9 @@ if (DEMO) {
     process.exit(1);
   }
 }
-console.log(`\nOK  ${DEMO ? "데모" : "기본 GIS"} 부팅 · 필수 레이어 ${expectedLayers.length}개 전부 생성`);
+const photoPanel = document.querySelector("#roi-photo-panel");
+if (ROI ? !photoPanel?.querySelector("#roi-photo-file") || !photoPanel?.querySelector("#roi-seg-run") : photoPanel) {
+  console.error("\n★ 사진 분석 패널의 진입/분리 상태가 맞지 않는다");
+  process.exit(1);
+}
+console.log(`\nOK  ${DEMO ? "데모" : ROI ? "사진 AI 분석" : "기본 GIS"} 부팅 · 필수 레이어 ${expectedLayers.length}개 전부 생성`);

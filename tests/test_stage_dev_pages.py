@@ -497,7 +497,7 @@ def test_current_site_runtime_references_survive_staging(tmp_path: Path):
         html = (output / page).read_text(encoding="utf-8")
         for ref in re.findall(r'(?:href|src)="(\./[^"?#]+)(?:[?#][^"]*)?"', html):
             assert (output / ref).exists(), f"{page}: missing {ref}"
-    for asset in ("cctv-photos.css", "demo-photo-sites.json",
+    for asset in ("roi-photo.css", "cctv-photos.css", "demo-photo-sites.json",
                   "demo-road-photos.json", "demo-road-widths.json"):
         assert (output / asset).read_bytes() == (source / asset).read_bytes()
     photos = json.loads((output / "demo-photo-sites.json").read_text(encoding="utf-8"))

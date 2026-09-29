@@ -1,0 +1,3 @@
+/generated/*
+!/generated/cameras.json
+__pycache__/
