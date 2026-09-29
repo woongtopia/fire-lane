@@ -14,6 +14,7 @@ const THREE = {
   BufferAttribute: Attribute,
   BufferGeometry: class { constructor() { return geometry([], false); } },
   MeshBasicMaterial: class { constructor(options) { Object.assign(this, resource(), options); } },
+  MeshStandardMaterial: class { constructor(options) { Object.assign(this, resource(), options); } },
   Mesh: class {
     constructor(geometry, material) {
       Object.assign(this, { geometry, material, visible: true, castShadow: false, receiveShadow: false, userData: {} });
@@ -152,6 +153,44 @@ test("현실감 모드 왕복은 GIS 좌표·높이·출처와 원본 재질을 
   });
   assert.strictEqual(building.userData.source, buildingData);
   assert.deepEqual(site, before);
+});
+
+test("사진 참고 건물은 현실감에서 교체하고 자료 모드에서는 원형으로 복원한다", () => {
+  const original = mesh("gis_building", { userData: { role: "gis_building", sourceId: 34488, photoReplaced: true } });
+  const parts = [0, 1].map(() => mesh("gis_building", { visible: false, userData: {
+    role: "gis_building", sourceId: 34488, photoReference: { roofColor: 0x4494bd, wallPalette: 0 },
+  } }));
+  const edges = mesh("gis_building_outline", { visible: false, userData: {
+    role: "gis_building_outline", photoReference: { kind: "photo_partition" },
+  } });
+  const objects = [original, ...parts, edges];
+  const saved = objects.map((object) => ({ material: object.material, visible: object.visible,
+    position: [...object.geometry.attributes.position.array] }));
+  const surfaces = surfaceFixture();
+  const appearance = createGisAppearance(THREE, group(...objects), surfaces.factory);
+  appearance.setMode("realistic");
+  assert.equal(original.visible, false);
+  assert.equal(edges.visible, false);
+  parts.forEach((part) => assert.equal(part.visible, true));
+  const roof = parts[0].material[0];
+  assert.strictEqual(roof, parts[1].material[0]);
+  assert.equal(roof.color, 0x4494bd);
+  assert.strictEqual(roof.map, surfaces.bundle.roof.map);
+  assert.strictEqual(parts[0].material[1], surfaces.bundle.walls[0]);
+  appearance.setMode("data");
+  objects.forEach((object, i) => {
+    assert.equal(object.visible, saved[i].visible);
+    assert.strictEqual(object.material, saved[i].material);
+  });
+  appearance.setMode("realistic");
+  appearance.dispose(); appearance.dispose();
+  assert.equal(roof.disposals, 1);
+  surfaces.resources.forEach((resource) => assert.equal(resource.disposals, 1));
+  objects.forEach((object, i) => {
+    assert.equal(object.visible, saved[i].visible);
+    assert.equal(object.material.disposals, 0);
+    assert.deepEqual([...object.geometry.attributes.position.array], saved[i].position);
+  });
 });
 
 test("사선 벽의 UV 간격은 실제 수평 길이·높이이며 지붕과 도로는 지면 미터를 쓴다", () => {

@@ -5,7 +5,7 @@ export function bindAppearanceControls({ button, note, legend, getView }) {
     button.setAttribute("aria-pressed", String(realistic));
     button.textContent = realistic ? "자료 색상 보기" : "현실감 보기";
     note.textContent = realistic
-      ? "예시 재질 · 외관은 현장 미확인"
+      ? "사진 참고 외관 · 치수 추정 · 현장 미확인"
       : "자료 색상 · 청록: 대장 높이 / 베이지: 추정 높이";
     if (legend) legend.hidden = realistic;
   };

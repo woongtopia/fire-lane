@@ -5,7 +5,9 @@ import { createDirectionSelection } from "./direction-selection.js";
 import { bindDirectionShortcuts } from "./direction-shortcuts.js";
 import { createCameraSearchIndex, filterCameraSites } from "./camera-search.js";
 import { bindPreviewLayout } from "./preview-layout.js";
+import { bindPreviewResize } from "./preview-resize.js";
 import { bindAppearanceControls } from "../gis/appearance-controls.js";
+import { getPhotoReference } from "../gis/photo-reference.js";
 
 const $ = (id) => document.getElementById(id);
 let view = null, display = null;
@@ -291,7 +293,25 @@ $("show-frustum").addEventListener("click", () => {
   $("show-frustum").setAttribute("aria-pressed", String(showFrustum));
   view.render();
 });
+const unbindPreviewResize = bindPreviewResize({
+  card: $("preview-card"),
+  handles: [
+    { element: $("preview-resize-left"), axis: "x" },
+    { element: $("preview-resize-top"), axis: "y" },
+    { element: $("preview-resize-corner"), axis: "both" },
+  ],
+  getBounds: () => {
+    const card = $("preview-card");
+    const inset = Number.parseFloat(getComputedStyle(card).right) || 0;
+    const max = Math.max(1, card.parentElement.clientWidth - inset * 2);
+    return { min: Math.min(320, max), max };
+  },
+  aspectRatio: TRIAL_OPTICS.aspect_ratio,
+  onRender: () => view?.render(),
+});
+
 function setPreviewCollapsed(collapsed) {
+  $("preview-resize-handles").hidden = collapsed;
   $("preview-body").hidden = collapsed;
   $("collapse-preview").textContent = collapsed ? "펼치기" : "접기";
   $("collapse-preview").setAttribute("aria-expanded", String(!collapsed));
@@ -318,6 +338,9 @@ async function main() {
     import("../view/interim-view.js"), import("../gis/objects.js"),
   ]);
   inspectGisCandidates(site);
+  const photo = getPhotoReference(site);
+  $("photo-reference-note").hidden = !photo;
+  $("photo-reference-note").textContent = photo ? `현실감 보기: ${photo.summary} 자료 색상 보기에서는 원본 GIS로 돌아갑니다.` : "";
   roadSites = deriveRoadDirections(cameras, site);
   searchIndex = createCameraSearchIndex(cameras, roadSites);
   selection = createDirectionSelection(roadSites);
@@ -373,6 +396,7 @@ const unbindPreviewLayout = bindPreviewLayout({
   onRender: () => view?.render(),
 });
 window.addEventListener("pagehide", () => {
+  unbindPreviewResize();
   unbindAppearance();
   unbindDirectionShortcuts();
   try { unbindPreviewLayout(); }

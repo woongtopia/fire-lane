@@ -1,0 +1,287 @@
+// Synthetic binder tests with a minimal DOM; not browser layout or rendering tests.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {bindCameraPicker} from './camera-picker.js';
+
+class FakeEventTarget {
+  listeners = new Map();
+  addEventListener(type, listener) {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+    this.listeners.get(type).add(listener);
+  }
+  removeEventListener(type, listener) { this.listeners.get(type)?.delete(listener); }
+  emit(type, event) {
+    for (const listener of [...(this.listeners.get(type) ?? [])]) listener(event);
+  }
+  listenerCount(type) { return this.listeners.get(type)?.size ?? 0; }
+}
+
+class FakeElement extends FakeEventTarget {
+  constructor(tagName, ownerDocument) {
+    super();
+    this.tagName = tagName.toUpperCase();
+    this.ownerDocument = ownerDocument;
+    this.children = [];
+    this.attributes = new Map();
+    this.dataset = {};
+    this.parentElement = this.parentNode = null;
+    this.id = this.textContent = this.value = '';
+    this.disabled = this.hidden = false;
+    this.scrollTop = 0;
+  }
+  setAttribute(name, value) { this.attributes.set(name, String(value)); }
+  getAttribute(name) {
+    if (name === 'id') return this.id || null;
+    if (name.startsWith('data-')) {
+      const key = name.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+      return Object.hasOwn(this.dataset, key) ? String(this.dataset[key]) : null;
+    }
+    return this.attributes.get(name) ?? null;
+  }
+  append(...elements) {
+    for (const element of elements) {
+      element.parentElement = element.parentNode = this;
+      this.children.push(element);
+    }
+  }
+  replaceChildren(...elements) {
+    for (const child of this.children) child.parentElement = child.parentNode = null;
+    this.children = [];
+    this.append(...elements);
+  }
+  contains(element) {
+    return this === element || this.children.some((child) => child.contains(element));
+  }
+  matches(selector) {
+    if (selector.startsWith('#')) return this.id === selector.slice(1);
+    const match = /^([a-z]+)?(?:\[([\w-]+)(?:="([^"]*)")?\])?$/.exec(selector);
+    assert.ok(match, `Unsupported fake-DOM selector: ${selector}`);
+    if (match[1] && this.tagName !== match[1].toUpperCase()) return false;
+    if (!match[2]) return true;
+    const value = this.getAttribute(match[2]);
+    return match[3] === undefined ? value !== null : value === match[3];
+  }
+  querySelectorAll(selector) {
+    const selectors = selector.split(',').map((part) => part.trim());
+    const found = [];
+    const visit = (parent) => {
+      for (const child of parent.children) {
+        if (selectors.some((part) => child.matches(part))) found.push(child);
+        visit(child);
+      }
+    };
+    visit(this);
+    return found;
+  }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
+  closest(selector) {
+    for (let element = this; element; element = element.parentElement) {
+      if (element.matches(selector)) return element;
+    }
+    return null;
+  }
+  focus() { this.ownerDocument.activeElement = this; }
+}
+
+function event(target, overrides = {}) {
+  return {
+    target, defaultPrevented: false,
+    preventDefault() { this.defaultPrevented = true; },
+    ...overrides,
+  };
+}
+
+function bubble(target, type) {
+  const value = event(target);
+  for (let element = target; element; element = element.parentElement) element.emit(type, value);
+  return value;
+}
+
+function fixture(t) {
+  const doc = {activeElement: null, createElement(tag) { return new FakeElement(tag, this); }};
+  const make = (tag, id, parent) => {
+    const element = doc.createElement(tag);
+    element.id = id;
+    parent?.append(element);
+    return element;
+  };
+  const body = make('body', 'body');
+  const root = make('aside', 'camera-picker', body);
+  const elements = {};
+  for (const [tag, id] of [
+    ['input', 'camera-search'], ['button', 'camera-clear'], ['ul', 'camera-results'],
+    ['p', 'camera-result-count'], ['p', 'camera-no-results'], ['div', 'camera-pagination'],
+    ['span', 'camera-page'], ['button', 'camera-previous'], ['button', 'camera-next'],
+    ['p', 'camera-outside-results'],
+  ]) elements[id] = make(tag, id, root);
+  elements['camera-search'].disabled = true;
+  const card = make('article', 'preview-card', body);
+  const directionRoot = make('div', 'camera-directions', card);
+  const collapse = make('button', 'collapse-preview', card);
+  const vehicle = make('button', 'add-vehicle', body);
+  const keyTarget = new FakeEventTarget();
+  const cameras = [
+    {id: 'site-alpha', label: '시험시 첫길 10'},
+    {id: 'site-beta', label: '시험시 둘길 20'},
+    {id: 'site-empty', label: '시험시 빈길 30'},
+  ];
+  const roadSites = new Map(cameras.map((camera, siteIndex) => [camera.id, {
+    directions: ['북쪽', '동쪽', '남쪽', '서쪽'].slice(0, [4, 2, 0][siteIndex]).map((name, i) => ({
+      id: `${camera.id}:direction-${i + 1}`, label: `${name} · 합성 도로`,
+    })),
+  }]));
+  const selections = [];
+  const picker = bindCameraPicker({root, directionRoot, cameras, roadSites, keyTarget,
+    onSelect(selection, options) { selections.push({selection, ...options}); }});
+  t.after(() => picker.dispose());
+  return {
+    doc, body, root, directionRoot, card, collapse, vehicle, keyTarget, elements, picker, selections,
+    siteButton(id) {
+      return elements['camera-results'].querySelectorAll('button').find((button) => button.dataset.cameraId === id);
+    },
+    direction(index) { return directionRoot.querySelectorAll('button')[index]; },
+    chosen() { return directionRoot.querySelector('[aria-pressed="true"]'); },
+    search(query) {
+      const input = elements['camera-search'];
+      input.focus(); input.value = query; bubble(input, 'input');
+    },
+    key(code, target = doc.activeElement ?? body, overrides = {}) {
+      const value = event(target, {code, shiftKey: true, ctrlKey: false, altKey: false, metaKey: false,
+        repeat: false, isComposing: false, ...overrides});
+      keyTarget.emit('keydown', value);
+      return value;
+    },
+  };
+}
+
+test('separate preview container renders numbered compass buttons and handles nested clicks', (t) => {
+  const f = fixture(t);
+  assert.equal(f.root.contains(f.directionRoot), false);
+  assert.equal(f.root.querySelector('#camera-selected'), null, 'removed selection block is not required');
+  assert.equal(f.root.querySelector('#camera-directions'), null);
+  assert.equal(f.elements['camera-search'].disabled, false);
+  assert.equal(f.directionRoot.children.length, 0);
+  assert.equal(f.siteButton('site-empty').disabled, true);
+  bubble(f.siteButton('site-empty').querySelector('strong'), 'click');
+  assert.equal(f.selections.length, 0);
+
+  bubble(f.siteButton('site-alpha').querySelector('strong'), 'click');
+  assert.equal(f.directionRoot.children.length, 4);
+  assert.equal(f.direction(0).querySelector('strong').textContent, 'GCTV 1-1');
+  assert.equal(f.direction(0).querySelector('small').textContent, '북쪽');
+  assert.equal(f.direction(3).getAttribute('aria-keyshortcuts'), 'Shift+4');
+  assert.equal(f.direction(0).getAttribute('aria-label'), 'GCTV 1-1 · 북쪽 · 합성 도로');
+  assert.equal(f.doc.activeElement, f.chosen());
+  assert.equal(f.selections.at(-1).focusSite, true);
+
+  bubble(f.direction(1).querySelector('small'), 'click');
+  assert.equal(f.selections.at(-1).selection.direction.id, 'site-alpha:direction-2');
+  assert.equal(f.selections.at(-1).focusSite, false);
+  assert.equal(f.chosen(), f.direction(1));
+  assert.equal(f.doc.activeElement, f.chosen(), 'focus follows the recreated selected direction');
+});
+
+test('Shift uses the selected site and remains bound when the preview is hidden', (t) => {
+  const f = fixture(t);
+  assert.equal(f.key('Digit1', f.body).defaultPrevented, false, 'no site is selected yet');
+  f.picker.selectSite('site-alpha');
+  assert.equal(f.key('Digit4').defaultPrevented, true);
+  assert.equal(f.selections.at(-1).selection.directionIndex, 3);
+  assert.equal(f.selections.at(-1).focusSite, false);
+  assert.equal(f.doc.activeElement, f.chosen());
+  const count = f.selections.length;
+  assert.equal(f.key('Digit1', f.body, {shiftKey: false}).defaultPrevented, false);
+  assert.equal(f.selections.length, count);
+
+  f.card.hidden = true;
+  assert.equal(f.key('Digit2', f.body).defaultPrevented, true);
+  assert.equal(f.selections.at(-1).selection.directionIndex, 1);
+  f.picker.selectSite('site-beta');
+  const afterSwitch = f.selections.length;
+  assert.equal(f.key('Digit4', f.body).defaultPrevented, false, 'the new site has only two directions');
+  assert.equal(f.selections.length, afterSwitch);
+});
+
+test('typing a search preserves direction nodes and selection while blocking shortcuts in the input', (t) => {
+  const f = fixture(t);
+  f.picker.selectSite('site-alpha');
+  bubble(f.direction(2), 'click');
+  const buttons = [...f.directionRoot.children];
+  const count = f.selections.length;
+  f.elements['camera-results'].scrollTop = 75;
+  f.search('둘길');
+  assert.deepEqual(f.directionRoot.children, buttons, 'filtering does not recreate direction buttons');
+  assert.equal(f.doc.activeElement, f.elements['camera-search']);
+  assert.equal(f.chosen(), buttons[2]);
+  assert.equal(f.elements['camera-outside-results'].hidden, false);
+  assert.equal(f.elements['camera-results'].scrollTop, 0);
+  assert.equal(f.elements['camera-results'].querySelectorAll('button').length, 1);
+  assert.equal(f.siteButton('site-beta').querySelector('strong').textContent, 'GCTV 2 · 2방향');
+  assert.equal(f.key('Digit1').defaultPrevented, false);
+  assert.equal(f.selections.length, count);
+  assert.equal(f.chosen(), buttons[2]);
+
+  f.search('없는 합성 주소');
+  assert.equal(f.elements['camera-no-results'].hidden, false);
+  assert.equal(f.direction(2), buttons[2]);
+  bubble(f.elements['camera-clear'], 'click');
+  assert.equal(f.elements['camera-search'].value, '');
+  assert.equal(f.doc.activeElement, f.elements['camera-search']);
+  assert.equal(f.elements['camera-outside-results'].hidden, true);
+  assert.equal(f.siteButton('site-alpha').getAttribute('aria-pressed'), 'true');
+  assert.equal(f.chosen(), buttons[2]);
+  assert.equal(f.selections.length, count, 'search and clear are not selection callbacks');
+});
+
+test('site changes restore each direction remembered before filtering', (t) => {
+  const f = fixture(t);
+  f.picker.selectSite('site-alpha');
+  bubble(f.direction(3), 'click');
+  f.search('둘길');
+  bubble(f.siteButton('site-beta').querySelector('strong'), 'click');
+  assert.equal(f.selections.at(-1).selection.directionIndex, 0);
+  bubble(f.direction(1), 'click');
+  f.search('첫길');
+  bubble(f.siteButton('site-alpha').querySelector('strong'), 'click');
+  assert.equal(f.selections.at(-1).selection.directionIndex, 3);
+  assert.equal(f.chosen().querySelector('strong').textContent, 'GCTV 1-4');
+  assert.equal(f.picker.selectSite('site-beta'), true);
+  assert.equal(f.selections.at(-1).selection.directionIndex, 1);
+  assert.equal(f.chosen().querySelector('strong').textContent, 'GCTV 2-2');
+  const count = f.selections.length;
+  assert.equal(f.picker.selectSite('missing-site'), false);
+  assert.equal(f.selections.length, count);
+});
+
+test('cleanup disables only picker and direction controls and removes only its listeners', (t) => {
+  const f = fixture(t);
+  f.picker.selectSite('site-alpha');
+  let unrelatedKeys = 0, unrelatedInputs = 0, vehicleClicks = 0;
+  f.keyTarget.addEventListener('keydown', () => { unrelatedKeys += 1; });
+  f.elements['camera-search'].addEventListener('input', () => { unrelatedInputs += 1; });
+  f.vehicle.addEventListener('click', () => { vehicleClicks += 1; });
+  assert.equal(f.keyTarget.listenerCount('keydown'), 2);
+  const count = f.selections.length;
+  const firstResult = f.elements['camera-results'].children[0];
+  f.picker.dispose();
+  f.picker.dispose();
+  assert.ok(f.root.querySelectorAll('input, button').every((element) => element.disabled));
+  assert.ok(f.directionRoot.querySelectorAll('button').every((element) => element.disabled));
+  assert.equal(f.collapse.disabled, false, 'unrelated controls in the preview card are untouched');
+  assert.equal(f.vehicle.disabled, false, 'vehicle controls outside the picker remain usable');
+  assert.equal(f.keyTarget.listenerCount('keydown'), 1);
+  assert.equal(f.elements['camera-search'].listenerCount('input'), 1);
+  assert.equal(f.elements['camera-results'].listenerCount('click'), 0);
+  assert.equal(f.directionRoot.listenerCount('click'), 0);
+
+  assert.equal(f.key('Digit2', f.body).defaultPrevented, false);
+  f.search('둘길');
+  bubble(f.direction(1), 'click');
+  bubble(f.vehicle, 'click');
+  assert.equal(f.picker.selectSite('site-beta'), false);
+  assert.equal(f.elements['camera-results'].children[0], firstResult, 'disposed input no longer renders');
+  assert.equal(f.selections.length, count);
+  assert.equal(unrelatedKeys, 1);
+  assert.equal(unrelatedInputs, 1);
+  assert.equal(vehicleClicks, 1);
+});

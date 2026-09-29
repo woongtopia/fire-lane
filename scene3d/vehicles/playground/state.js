@@ -1,6 +1,6 @@
 /* 독립 차량 조작 시험 상태. 실제 배치 승인·도로 통행 판정·공통 편집 정책이 아니다.
    site.bounds는 화면 범위일 뿐 도로/주차 허용 구역이 아니다. 건물 외곽과 차량의
-   미러 포함 직사각형이 닿아도 시험 배치를 거부한다. 건물 안쪽 구멍은 출입·높이가
+   모델별 치수의 직사각형이 닿아도 시험 배치를 거부한다. 건물 안쪽 구멍은 출입·높이가
    확인되지 않아 이 시험에서 사용하지 않는다. 분리된 MultiPolygon 면은 따로 검사한다.
    입력 자료와 기존 GIS 객체를 수정하지 않으며 상태는 메모리에만 두고 새로고침 시 버린다. */
 import { vehicleFootprint } from "../../core/placement.js";
@@ -36,7 +36,7 @@ function copyRing(ring, path) {
 }
 
 /** site와 profile 모두 명시적으로 공급한다. 치수·좌표·방향 기본값을 추측하지 않는다. */
-export function createTrialState({ site, profile } = {}) {
+export function createTrialState({ site, profile, profiles } = {}) {
   const bounds = site?.bounds;
   if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(Number.isFinite)
       || bounds[0] >= bounds[2] || bounds[1] >= bounds[3]) {
@@ -46,11 +46,26 @@ export function createTrialState({ site, profile } = {}) {
   const [minE, minN, maxE, maxN] = trialBounds;
   const area = [[minE, minN], [maxE, minN], [maxE, maxN], [minE, maxN]];
   if (polygonProblem(area)) failInput("표시 범위의 면적을 계산할 수 없습니다.");
-  const inputDims = profile?.dimensions_m;
-  const dims = { length: inputDims?.length, width: inputDims?.mirror_width, height: inputDims?.height };
-  if (!Object.values(dims).every((value) => Number.isFinite(value) && value > 0)) {
-    failInput("profile의 length·mirror_width·height에 양수 미터 치수가 필요합니다.");
-  }
+  const inputs = profiles === undefined ? [profile] : profiles;
+  if (!Array.isArray(inputs) || inputs.length === 0) failInput("profiles에 차량 모델이 필요합니다.");
+  const models = new Map();
+  inputs.forEach((input) => {
+    const id = input?.model_id;
+    if ((profiles !== undefined || id !== undefined) && (typeof id !== "string" || !id.trim())) {
+      failInput("각 차량 모델에 고유한 model_id가 필요합니다.");
+    }
+    if (models.has(id)) failInput("차량 model_id가 중복되었습니다.");
+    const sizeBasis = input?.size_basis === "BODY_ONLY" ? "BODY_ONLY" : "WITH_MIRRORS";
+    const widthKey = sizeBasis === "BODY_ONLY" ? "body_width" : "mirror_width";
+    const d = input?.dimensions_m;
+    const dims = { length: d?.length, width: d?.[widthKey], height: d?.height };
+    if (!Object.values(dims).every((value) => Number.isFinite(value) && value > 0)) {
+      failInput(`profile의 length·${widthKey}·height에 양수 미터 치수가 필요합니다.`);
+    }
+    models.set(id, { id, dims, sizeBasis, label: input?.short_name || input?.name || "시험 차량" });
+  });
+  const defaultModelId = (profile ?? inputs[0])?.model_id;
+  if (!models.has(defaultModelId)) failInput("기본 profile이 profiles에 등록되어 있지 않습니다.");
   if (!Array.isArray(site?.buildings)) failInput("site.buildings를 명시해야 합니다(없으면 빈 배열).");
   const buildingExteriors = [];
   site.buildings.forEach((building, i) => {
@@ -73,13 +88,17 @@ export function createTrialState({ site, profile } = {}) {
   let applying = false;
   const busy = () => failure("VIEW_UPDATE_IN_PROGRESS", "화면 갱신을 마친 뒤 다시 조작해 주세요.");
 
-  function check(center_m, heading_deg, excludeId = null) {
+  function check(center_m, heading_deg, excludeId = null, modelId = defaultModelId) {
     if (!finitePoint(center_m) || !Number.isFinite(heading_deg)) {
       return failure("INVALID_POSITION", "동·북 좌표와 방향을 유한한 숫자로 지정해 주세요.");
     }
     if (excludeId !== null && !records.has(excludeId)) {
       return failure("UNKNOWN_TRIAL_VEHICLE", "현재 시험에서 추가한 차량만 이동할 수 있습니다.");
     }
+    const moving = records.get(excludeId);
+    if (!moving && !models.has(modelId)) return failure("UNKNOWN_VEHICLE_MODEL", "등록된 차량 모델을 선택해 주세요.");
+    // 이동은 현재 선택한 추가 모델이 아니라 이미 배치된 차량의 크기로 검사한다.
+    const dims = moving?.dimensions_m ?? models.get(modelId).dims;
     const footprint = vehicleFootprint(center_m, heading_deg, dims);
     if (polygonProblem(footprint)) {
       return failure("GEOMETRY_NOT_COMPUTABLE", "이 좌표와 방향에서 차량 외곽을 계산할 수 없습니다.");
@@ -92,8 +111,8 @@ export function createTrialState({ site, profile } = {}) {
     }
     for (const record of records.values()) {
       if (record.id === excludeId) continue;
-      if (polygonsMeet(footprint, vehicleFootprint(record.center_m, record.heading_deg, dims))) {
-        return failure("OVERLAP_TRIAL_VEHICLE", "다른 시험 차량의 미러 포함 외곽과 겹치거나 닿습니다.");
+      if (polygonsMeet(footprint, vehicleFootprint(record.center_m, record.heading_deg, record.dimensions_m))) {
+        return failure("OVERLAP_TRIAL_VEHICLE", "다른 시험 차량의 모델 치수 외곽과 겹치거나 닿습니다.");
       }
     }
     return { ok: true };
@@ -112,16 +131,18 @@ export function createTrialState({ site, profile } = {}) {
     }
   }
 
-  function add(center_m, heading_deg, apply = () => {}) {
+  function add(center_m, heading_deg, apply = () => {}, modelId = defaultModelId) {
     if (applying) return busy();
-    const result = check(center_m, heading_deg);
+    const result = check(center_m, heading_deg, null, modelId);
     if (!result.ok) return result;
+    const model = models.get(modelId);
     const n = nextId;
     const record = immutableRecord({
-      id: `trial-vehicle-${n}`, label: `시험 차량 ${n}`,
+      id: `trial-vehicle-${n}`, label: `${model.label} ${n}`,
+      ...(model.id === undefined ? {} : { model_id: model.id }),
       center_m: [...center_m], heading_deg: ((heading_deg % 360) + 360) % 360,
-      dimensions_m: { ...dims }, source_kind: "VEHICLE_TRIAL",
-      size_basis: "WITH_MIRRORS", value_status: "TEST",
+      dimensions_m: { ...model.dims }, source_kind: "VEHICLE_TRIAL",
+      size_basis: model.sizeBasis, value_status: "TEST",
     });
     const applied = applyView(apply, record);
     if (!applied.ok) return applied;

@@ -42,6 +42,7 @@
       <details id="data-guide" class="data-guide">
         <summary>자료 안내 · 표시 기준</summary>
         <div class="limitations">
+          <p id="photo-reference-note" hidden></p>
           <p>청록색 고리는 원본 GIS 위치, 주황색 장비·화살표는 도로 위 가상 시점입니다. 점선은 두 위치의 차이입니다.</p>
           <p>GCTV의 방향별 미리보기는 원본 지점에서 파생한 가상 시점이며 실제 설치대수가 아닙니다. 별도로 추가하는 가상 CCTV인 ctv와 구분합니다.</p>
           <p>청록색 건물은 건축물대장 높이, 베이지색은 층수×3.3m 추정 높이입니다. 높이·층수 미확인 건물은 평면으로 남깁니다. 대장 높이도 현장 실측값은 아닙니다.</p>
@@ -61,8 +62,13 @@
       <article id="preview-card" class="preview-card" hidden aria-label="선택 GCTV의 가상 시점">
         <header>
           <div><span class="preview-kicker">가상 시점 · 설치 위치 미확인</span><h2 id="preview-title">GCTV</h2><p id="preview-site"></p></div>
-          <button id="collapse-preview" type="button" aria-expanded="true" aria-controls="preview-body">접기</button>
+          <button id="collapse-preview" type="button" aria-expanded="true" aria-controls="preview-resize-handles preview-body">접기</button>
         </header>
+        <div id="preview-resize-handles" class="preview-resize-handles">
+          <div id="preview-resize-left" class="preview-resize-handle resize-left" aria-hidden="true" title="테두리를 끌어 크기 조절 · 더블클릭하면 기본 크기"></div>
+          <div id="preview-resize-top" class="preview-resize-handle resize-top" aria-hidden="true" title="테두리를 끌어 크기 조절 · 더블클릭하면 기본 크기"></div>
+          <button id="preview-resize-corner" class="preview-resize-handle resize-corner" type="button" aria-label="미리보기 크기 조절. 모서리 드래그 또는 방향키로 조절, Enter로 기본 크기" aria-controls="preview-card" title="모서리를 끌어 크기 조절 · 더블클릭하면 기본 크기"></button>
+        </div>
         <div id="preview-body" class="preview-body">
           <div class="direction-controls">
             <div class="direction-heading"><span>도로 방향</span><kbd>Shift+1~4</kbd></div>

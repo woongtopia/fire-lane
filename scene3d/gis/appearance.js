@@ -1,6 +1,9 @@
-/* 현장 사진이 아닌 자체 생성 재질. GIS 좌표·높이·가림 형상은 바꾸지 않는다. */
+/* 자체 생성 재질과 사진 참고 보완 표시. 원본 GIS 자료 보기로 복원할 수 있다. */
 import { createSurfaceMaterials } from "./surface-materials.js";
 import { createGisRoadMarkings } from "./road-markings.js";
+import { createRoadviewMaterials } from "./roadview-materials.js";
+import { createRoadviewDetails } from "./roadview-details.js";
+import { createRoofDetails } from "./roof-details.js";
 
 export function facadeVariant(id, count) {
   let hash = 2166136261;
@@ -29,8 +32,10 @@ export function applyMetricUv(THREE, geometry, walls = false) {
 
 export function createGisAppearance(THREE, group, materialFactory = createSurfaceMaterials) {
   const surfaces = materialFactory(THREE);
+  const roadviewMaterials = createRoadviewMaterials(THREE);
   const entries = [];
-  let markings;
+  const photoRoofs = new Map();
+  let markings, roadviewDetails, roofDetails;
   let disposed = false;
   try {
     group.traverse((object) => {
@@ -39,17 +44,46 @@ export function createGisAppearance(THREE, group, materialFactory = createSurfac
       const road = role === "gis_min_width_band";
       const guide = ["gis_building_outline", "gis_min_width_edge", "gis_road_centerline", "gis_road_vertices"].includes(role);
       if (!building && !road && !guide) return;
+      const reference = object.userData.photoReference;
+      let roof = surfaces.roof;
+      if (building && Number.isInteger(reference?.roofColor)) {
+        if (!photoRoofs.has(reference.roofColor)) photoRoofs.set(reference.roofColor, new THREE.MeshStandardMaterial({
+          color: reference.roofColor, map: surfaces.roof.map,
+          roughness: 0.97, metalness: 0, side: THREE.DoubleSide,
+        }));
+        roof = photoRoofs.get(reference.roofColor);
+      }
+      const wall = Number.isInteger(reference?.wallPalette) && surfaces.walls[reference.wallPalette]
+        ? reference.wallPalette : facadeVariant(object.userData.sourceId ?? object.userData.id, surfaces.walls.length);
+      const observedWall = building && object.userData.roadviewReference
+        ? roadviewMaterials.get(object.userData.roadviewReference.wall) : null;
       const uv = (building || road) ? object.geometry.getAttribute("uv") : null;
       entries.push({ object, material: object.material, visible: object.visible,
         castShadow: object.castShadow, receiveShadow: object.receiveShadow,
-        uv, uvValues: uv?.array.slice(), building, road, guide });
+        uv, uvValues: uv?.array.slice(), building, road, guide, roof, wall, observedWall });
       if (building || road) applyMetricUv(THREE, object.geometry, building);
     });
     markings = createGisRoadMarkings(THREE, group);
+    roadviewDetails = createRoadviewDetails(THREE, group, roadviewMaterials.get);
+    roofDetails = createRoofDetails(THREE, group, roadviewMaterials.get);
   } catch (error) {
     for (const entry of entries) restoreUv(entry, true);
-    surfaces.dispose();
+    const errors = [error];
+    for (const cleanup of [() => roofDetails?.dispose(), () => roadviewDetails?.dispose(), () => markings?.dispose(), disposeMaterials]) {
+      try { cleanup(); } catch (cleanupError) { errors.push(cleanupError); }
+    }
+    if (errors.length > 1) throw new AggregateError(errors, "GIS 외관 생성과 정리에 실패했습니다.");
     throw error;
+  }
+  function disposeMaterials() {
+    const errors = [];
+    for (const material of photoRoofs.values()) {
+      try { material.dispose(); } catch (error) { errors.push(error); }
+    }
+    photoRoofs.clear();
+    try { roadviewMaterials.dispose(); } catch (error) { errors.push(error); }
+    try { surfaces.dispose(); } catch (error) { errors.push(error); }
+    if (errors.length) throw new AggregateError(errors, "GIS 표시 재질 정리에 실패했습니다.");
   }
   function restoreUv(entry, rollback = false) {
     if (!entry.building && !entry.road) return;
@@ -66,13 +100,17 @@ export function createGisAppearance(THREE, group, materialFactory = createSurfac
     for (const entry of entries) {
       const { object, building, road, guide } = entry;
       object.material = realistic && building
-        ? [surfaces.roof, surfaces.walls[facadeVariant(object.userData.sourceId ?? object.userData.id, surfaces.walls.length)]]
+        ? [entry.roof, entry.observedWall ?? surfaces.walls[entry.wall]]
         : realistic && road ? surfaces.road : entry.material;
-      object.visible = realistic && guide ? false : entry.visible;
+      object.visible = realistic
+        ? !guide && !object.userData.photoReplaced && (object.userData.photoReference ? true : entry.visible)
+        : entry.visible;
       object.castShadow = realistic ? false : entry.castShadow;
       object.receiveShadow = realistic ? false : entry.receiveShadow;
     }
     markings.setVisible(realistic);
+    roadviewDetails.setVisible(realistic);
+    roofDetails.setVisible(realistic);
   }
   return {
     setMode,
@@ -81,8 +119,11 @@ export function createGisAppearance(THREE, group, materialFactory = createSurfac
       setMode("data");
       disposed = true;
       for (const entry of entries) restoreUv(entry);
-      try { markings.dispose(); }
-      finally { surfaces.dispose(); }
+      const errors = [];
+      for (const cleanup of [() => roofDetails.dispose(), () => roadviewDetails.dispose(), () => markings.dispose(), disposeMaterials]) {
+        try { cleanup(); } catch (error) { errors.push(error); }
+      }
+      if (errors.length) throw new AggregateError(errors, "GIS 외관 자원 정리에 실패했습니다.");
     },
   };
 }

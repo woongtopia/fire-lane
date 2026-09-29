@@ -19,7 +19,7 @@ function disposeTree(root) {
 }
 
 export function createTrialView({ THREE, OrbitControls, container, site, onRender, onFailure, gisAppearance = false }) {
-  const gis = createGisObjects(THREE, site);
+  const gis = createGisObjects(THREE, site, { photoReference: gisAppearance });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xecf1f2);
   const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 5000);
@@ -182,7 +182,8 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     if (!raycaster) return { ok: false, reason: "장면 안의 지면을 선택해 주세요." };
     const hit = raycaster.ray.intersectPlane(ground, new THREE.Vector3());
     if (!hit) return { ok: false, reason: "이 시점에서는 지면을 선택할 수 없습니다." };
-    const building = raycaster.intersectObjects(buildings, true)[0];
+    // 사진 보완/원본 자료 전환으로 숨긴 외곽은 현재 화면의 가림 대상이 아니다.
+    const building = raycaster.intersectObjects(buildings.filter((object) => object.visible), true)[0];
     if (building && building.distance <= raycaster.ray.origin.distanceTo(hit) + 1e-6) {
       return { ok: false, reason: "건물이 가린 위치입니다. 시점을 바꾸거나 열린 지면을 선택해 주세요." };
     }

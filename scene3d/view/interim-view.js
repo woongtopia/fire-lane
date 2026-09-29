@@ -202,7 +202,7 @@ export function createInterimView(container, { onRender, viewExtension, onError 
   /** 편집 장면으로 가장하지 않는 읽기 전용 실제 도로·건물 높이 검토. */
   function showGisCandidates(data) {
     if (shown) throw new Error("show 는 한 번만 부른다. 장면을 바꾸려면 페이지를 새로 연다");
-    const prepared = createGisObjects(THREE, data); // 빈/비유한 좌표는 content·camera 변경 전에 거부한다.
+    const prepared = createGisObjects(THREE, data, { photoReference: true }); // 빈/비유한 좌표는 content·camera 변경 전에 거부한다.
     shown = true;
     gisReview = true;
     gisBounds = prepared.bounds;

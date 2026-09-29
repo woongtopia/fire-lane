@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createTrialView } from "./view.js";
 
@@ -77,6 +78,20 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false } 
       this.originalUv = this.getAttribute("uv").array.slice();
     }
   }
+  class ExtrudeGeometry extends ShapeGeometry {
+    constructor(shape, { depth }) {
+      super(shape);
+      // 수명주기 대역에 위쪽 캡 삼각형 하나를 제공한다. 실제 외곽/구멍 삼각분할 검사는 지붕 모듈 테스트가 맡는다.
+      const cap = shape.points.slice(0, 3);
+      const cross = (cap[1][0] - cap[0][0]) * (cap[2][1] - cap[0][1])
+        - (cap[1][1] - cap[0][1]) * (cap[2][0] - cap[0][0]);
+      if (cross < 0) [cap[1], cap[2]] = [cap[2], cap[1]];
+      this.setFromPoints(cap.map(([e, n]) => new Vector3(e, depth, -n)));
+      this.setAttribute("normal", new Attribute(new Float32Array(cap.flatMap(() => [0, 1, 0])), 3));
+      this.setAttribute("uv", new Attribute(new Float32Array(cap.flatMap(() => [0.2, 0.7])), 2));
+      this.originalUv = this.getAttribute("uv").array.slice();
+    }
+  }
   class PlaneGeometry extends BufferGeometry {}
   class Material extends Resource { constructor(options) { super("material"); Object.assign(this, options); } }
   class Mesh extends Object3D {
@@ -134,7 +149,7 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false } 
   };
   t.after(() => { globalThis.ResizeObserver = originalObserver; });
   const THREE = { Vector3, Color, Object3D, Group: Object3D, Scene: Object3D, PerspectiveCamera,
-    BufferGeometry, BufferAttribute: Attribute, Shape, Path: Shape, ShapeGeometry, ExtrudeGeometry: ShapeGeometry,
+    BufferGeometry, BufferAttribute: Attribute, Shape, Path: Shape, ShapeGeometry, ExtrudeGeometry,
     EdgesGeometry: BufferGeometry, PlaneGeometry, Mesh, Line, LineLoop: Line, LineSegments: Line, Points: Line,
     MeshStandardMaterial: Material, MeshBasicMaterial: Material, LineBasicMaterial: Material, PointsMaterial: Material,
     DataTexture, HemisphereLight, DirectionalLight, WebGLRenderer, Plane: class {},
@@ -163,6 +178,35 @@ function assertReleased(f) {
   for (const controls of f.controlsList) { assert.equal(controls.disposals, 1); assert.equal(controls.events.size, 0); }
   for (const observer of f.observers) assert.equal(observer.disconnections, 1);
   for (const canvas of f.container.children) { assert.equal(canvas.removed, true); assert.equal(canvas.events.size, 0); }
+}
+
+function photoFixture(t) {
+  const f = fixture(t);
+  const actual = JSON.parse(readFileSync(new URL("../../gis/generated/site.json", import.meta.url), "utf8"));
+  const church = actual.buildings.find((building) => building.source_id === 34488);
+  assert.ok(church, "사진 보완의 원본 교회 외곽이 필요하다");
+  Object.assign(f.site, actual, { roads: [], landmarks: [], buildings: [church] });
+  return f;
+}
+
+function captureGroundRayCandidates(f, view) {
+  const state = { calls: [], blocker: null };
+  f.THREE.Vector2 = class { constructor(x, y) { Object.assign(this, { x, y }); } };
+  f.THREE.Raycaster = class {
+    constructor() {
+      this.ray = {
+        origin: new f.THREE.Vector3(0, 20, 0),
+        intersectPlane: (_plane, target) => target.set(0, 0, 0),
+      };
+    }
+    setFromCamera() {}
+    intersectObjects(objects, recursive) {
+      state.calls.push({ objects: [...objects], recursive });
+      return objects.includes(state.blocker) ? [{ object: state.blocker, distance: 1 }] : [];
+    }
+  };
+  view.renderer.domElement.getBoundingClientRect = () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600 });
+  return state;
 }
 
 test("기본 차량 화면은 기존 조명·바닥·near를 보존하고 GIS 외형을 만들지 않는다", (t) => {
@@ -225,6 +269,152 @@ test("opt-in 외형 왕복은 원본·바닥·조명을 복구하고 종료 시 
   assert.deepEqual(road.geometry.getAttribute("uv").array, road.geometry.originalUv);
   assert.deepEqual(building.geometry.getAttribute("uv").array, building.geometry.originalUv);
   assert.throws(() => view.setGisAppearance("data"), /GIS 화면 준비/);
+  assertReleased(f);
+});
+
+test("사진 보완 전환 시 숨긴 교회 원본·보완 건물은 지면 선택의 가림 후보에서 제외한다", (t) => {
+  const f = photoFixture(t), before = structuredClone(f.site);
+  const view = f.create({ gisAppearance: true });
+  const buildings = byRole(f, "gis_building");
+  const original = buildings.find((object) => object.userData.photoReplaced);
+  const supplements = buildings.filter((object) => object.userData.photoReference);
+  const details = byRole(f, "roadview_detail");
+  const roofDetails = byRole(f, "roof_detail");
+  const buildingShapes = buildings.map((object) => ({ object, geometry: object.geometry,
+    positions: object.geometry.getAttribute("position").array.slice(),
+    normals: object.geometry.getAttribute("normal").array.slice(),
+    height: object.userData.height_m, status: object.userData.height_status }));
+  assert.ok(original);
+  assert.equal(original.userData.height_m, before.buildings[0].height_m);
+  assert.equal(supplements.length, 12);
+  assert.deepEqual(supplements.filter((object) => object.userData.photoReference.kind === "photo_partition")
+    .map((object) => object.userData.height_m).sort((a, b) => a - b), [6.6, 14.93]);
+  assert.equal(supplements.filter((object) => object.userData.photoReference.kind === "gis_context").length, 10);
+  assert.equal(original.visible, false);
+  assert.ok(supplements.every((object) => object.visible));
+  assert.ok(details.length > 0, "실제 교회 자료에서 로드뷰 부품을 생성해야 한다");
+  assert.ok(roofDetails.length > 0, "실제 교회 자료에서 지붕·옥상 부품을 생성해야 한다");
+  assert.equal(original.userData.roofReference, undefined, "대체된 원본에 중복 지붕을 만들지 않는다");
+  assert.ok(supplements.every((object) => object.userData.roofReference?.height_m === object.userData.height_m));
+  const detailProfiles = new Set(details.flatMap((object) => object.userData.profiles));
+  for (const profile of ["church-white", "church-metal", "site-fence", "site-paving"]) {
+    assert.ok(detailProfiles.has(profile), profile + " 부품이 포함되어야 한다");
+  }
+  assert.equal(detailProfiles.has("site-wall"), false, "철제 펜스와 건물 외관은 유지하고 별도 도로변 담장은 제거한다");
+  for (const object of [...details, ...roofDetails]) {
+    assert.ok(object.geometry.getAttribute("position").count > 0);
+    assert.equal(object.visible, true);
+    assert.equal(object.userData.editable, false);
+    assert.equal(object.userData.fixed, true);
+    assert.equal(object.userData.reference_only, true);
+    assert.equal(object.castShadow, false);
+    assert.equal(object.receiveShadow, false);
+  }
+
+  const ray = captureGroundRayCandidates(f, view);
+  ray.blocker = original;
+  assert.equal(view.groundPick(400, 300).ok, true, "숨긴 원본은 가림 후보가 될 수 없다");
+  assert.deepEqual(ray.calls.at(-1).objects, supplements);
+  assert.equal(ray.calls.at(-1).recursive, true);
+  ray.blocker = supplements[0];
+  assert.equal(view.groundPick(400, 300).ok, false, "보이는 보완 건물은 지면을 가릴 수 있다");
+  ray.blocker = details[0];
+  assert.equal(view.groundPick(400, 300).ok, true, "표시용 로드뷰 부품은 건물 가림 후보에 추가하지 않는다");
+  assert.deepEqual(ray.calls.at(-1).objects, supplements);
+  ray.blocker = roofDetails[0];
+  assert.equal(view.groundPick(400, 300).ok, true, "표시용 지붕·옥상 부품은 건물 가림 후보에 추가하지 않는다");
+  assert.deepEqual(ray.calls.at(-1).objects, supplements);
+
+  view.setGisAppearance("data");
+  assert.equal(original.visible, true);
+  assert.ok(supplements.every((object) => !object.visible));
+  assert.ok(details.every((object) => !object.visible));
+  assert.ok(roofDetails.every((object) => !object.visible));
+  ray.blocker = supplements[0];
+  assert.equal(view.groundPick(400, 300).ok, true, "숨긴 보완 건물은 가림 후보가 될 수 없다");
+  assert.deepEqual(ray.calls.at(-1).objects, [original]);
+  ray.blocker = original;
+  assert.equal(view.groundPick(400, 300).ok, false, "자료 모드의 보이는 원본은 지면을 가릴 수 있다");
+
+  view.setGisAppearance("realistic");
+  assert.ok(details.every((object) => object.visible));
+  assert.ok(roofDetails.every((object) => object.visible));
+  assert.equal(view.groundPick(400, 300).ok, true);
+  assert.deepEqual(ray.calls.at(-1).objects, supplements);
+  for (const { object, geometry, positions, normals, height, status } of buildingShapes) {
+    assert.equal(object.geometry, geometry);
+    assert.deepEqual(geometry.getAttribute("position").array, positions);
+    assert.deepEqual(geometry.getAttribute("normal").array, normals);
+    assert.equal(object.userData.height_m, height);
+    assert.equal(object.userData.height_status, status);
+  }
+  assert.deepEqual(f.site, before);
+  view.dispose(); view.dispose(); assertReleased(f);
+});
+
+test("사진 보완·로드뷰·지붕 부품은 관찰·재질 왕복 시 자원을 재사용하고 한 번씩 정리한다", (t) => {
+  const f = photoFixture(t), before = structuredClone(f.site);
+  const view = f.create({ gisAppearance: true });
+  const supplements = byRole(f, "gis_building").filter((object) => object.userData.photoReference);
+  const details = byRole(f, "roadview_detail");
+  const roofDetails = byRole(f, "roof_detail");
+  assert.equal(supplements.length, 12);
+  assert.ok(details.length > 0);
+  assert.ok(roofDetails.length > 0);
+  const roofs = new Map(supplements.map((object) => [object, object.material[0]]));
+  const walls = new Map(supplements.map((object) => [object, object.material[1]]));
+  const detailResources = [...details, ...roofDetails].map((object) => ({ object, geometry: object.geometry, material: object.material,
+    attributes: Object.fromEntries(["position", "normal", "uv"].map((name) =>
+      [name, object.geometry.getAttribute(name).array.slice()])) }));
+  const roofMaterials = new Set(roofs.values());
+  assert.ok(roofMaterials.size > 1, "사진의 서로 다른 지붕색 재질을 실제로 검사한다");
+  const roofMaps = new Set([...roofMaterials].map((material) => material.map));
+  assert.equal(roofMaps.size, 1);
+  const [sharedTexture] = roofMaps;
+  assert.equal(sharedTexture.name, "generic-flat-roof-color");
+  for (let i = 0; i < 2; i++) {
+    view.setGisAppearance("data");
+    assert.ok(details.every((object) => !object.visible));
+    assert.ok(roofDetails.every((object) => !object.visible));
+    for (const object of supplements) {
+      assert.equal(object.material, object.originalMaterial);
+      assert.equal(object.visible, false);
+    }
+    view.setMode("top");
+    view.focus([45, 70], 22);
+    assert.ok(details.every((object) => !object.visible), "관찰 시점 변경이 자료 모드의 부품을 드러내지 않는다");
+    assert.ok(roofDetails.every((object) => !object.visible), "관찰 시점 변경이 자료 모드의 지붕을 드러내지 않는다");
+    view.setGisAppearance("realistic");
+    view.setMode("perspective");
+    view.fitAll();
+    for (const object of supplements) {
+      assert.equal(object.material[0], roofs.get(object), "모드 왕복 때 지붕 재질을 다시 만들지 않는다");
+      assert.equal(object.material[1], walls.get(object), "관찰·모드 왕복 때 외벽 재질도 유지한다");
+      assert.equal(object.material[0].map, sharedTexture);
+      assert.equal(object.visible, true);
+    }
+    assert.deepEqual(byRole(f, "roadview_detail"), details, "왕복 때 부품을 중복 생성하지 않는다");
+    assert.deepEqual(byRole(f, "roof_detail"), roofDetails, "왕복 때 지붕·옥상을 중복 생성하지 않는다");
+    for (const { object, geometry, material, attributes } of detailResources) {
+      assert.equal(object.visible, true);
+      assert.equal(object.geometry, geometry);
+      assert.equal(object.material, material);
+      assert.equal(geometry.disposals, 0);
+      assert.equal(material.disposals, 0);
+      for (const [name, values] of Object.entries(attributes)) {
+        assert.deepEqual(geometry.getAttribute(name).array, values, "관찰·모드 전환은 부품 형상을 바꾸지 않는다");
+      }
+    }
+  }
+  assert.deepEqual(f.site, before);
+  view.dispose(); view.dispose();
+  for (const { object, geometry, material } of detailResources) {
+    assert.equal(object.parent, null);
+    assert.equal(object.visible, false);
+    assert.equal(geometry.disposals, 1);
+    assert.equal(material.disposals, 1);
+  }
+  for (const object of supplements) assert.deepEqual(object.geometry.getAttribute("uv").array, object.geometry.originalUv);
   assertReleased(f);
 });
 

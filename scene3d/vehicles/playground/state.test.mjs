@@ -359,3 +359,73 @@ test("화면 콜백 안의 중첩 편집은 거부해 공용 이력의 identity�
   assert.equal(state.undoInfo().count, 0);
   assert.equal(state.add([0, 0], 0).record.id, "trial-vehicle-2");
 });
+
+// 다중 차종 계산 전용 합성 치수이며 실제 소방차 제원의 증거로 사용하지 않는다.
+function mixedInputs() {
+  const { site, profile } = inputs();
+  return { site, profiles: [
+    { ...profile, model_id: "synthetic-suv", short_name: "시험 SUV" },
+    { model_id: "synthetic-fire-engine", short_name: "시험 소방차", size_basis: "BODY_ONLY",
+      mirror_width_status: "NOT_MODELED", dimensions_m: { length: 8, body_width: 2.5, height: 3.5 } },
+  ] };
+}
+
+test("혼합 차종의 양쪽 실제 치수로 겹침·범위를 검사하고 차량별 크기 기준을 기록한다", () => {
+  const data = mixedInputs(), state = createTrialState(data);
+  const truck = state.add([0, 0], 0, undefined, "synthetic-fire-engine").record;
+  assert.equal(truck.model_id, "synthetic-fire-engine");
+  assert.equal(truck.label, "시험 소방차 1");
+  assert.equal(truck.size_basis, "BODY_ONLY");
+  assert.deepEqual(truck.dimensions_m, { length: 8, width: 2.5, height: 3.5 });
+  assert.equal(state.add([0, 5.5], 0).code, "OVERLAP_TRIAL_VEHICLE", "기존 큰 차를 SUV 크기로 축소하여 검사하지 않는다");
+  assert.equal(state.check([0, 6.3], 0).ok, true);
+  assert.equal(state.check([0, 37], 0).ok, true);
+  assert.equal(state.check([0, 37], 0, null, "synthetic-fire-engine").code, "OUT_OF_TRIAL_BOUNDS");
+  assert.equal(state.check([0, 37], 0, truck.id, "synthetic-suv").code, "OUT_OF_TRIAL_BOUNDS");
+  assert.equal(state.move(truck.id, [0, 37]).code, "OUT_OF_TRIAL_BOUNDS");
+  const reverse = createTrialState(mixedInputs());
+  const suv = reverse.add([0, 0], 0).record;
+  assert.equal(suv.size_basis, "WITH_MIRRORS");
+  assert.equal(suv.dimensions_m.width, 2.1);
+  assert.equal(reverse.add([0, 5.5], 0, undefined, "synthetic-fire-engine").code, "OVERLAP_TRIAL_VEHICLE");
+});
+
+test("차체 전용 모델은 미러 폭 없이 차체 폭으로 배치하며 등록되지 않은 모델은 거부한다", () => {
+  const data = mixedInputs();
+  data.site.bounds = [-1.25, -4, 1.25, 4];
+  data.profile = data.profiles[1];
+  const state = createTrialState(data);
+  assert.equal(state.check([0, 0], 0).ok, true);
+  assert.equal(state.check([0.01, 0], 0).code, "OUT_OF_TRIAL_BOUNDS");
+  assert.equal(state.check([0, 0], 0, null, "missing").code, "UNKNOWN_VEHICLE_MODEL");
+  assert.equal(state.add([0, 0], 0, () => assert.fail("미등록 차종은 화면을 변경하지 않는다"), "missing").code, "UNKNOWN_VEHICLE_MODEL");
+  assert.equal(state.snapshot().placements.length, 0);
+  assert.equal(state.undoInfo().count, 0);
+  const truck = state.add([0, 0], 0).record;
+  assert.equal(truck.model_id, "synthetic-fire-engine");
+  assert.equal(truck.id, "trial-vehicle-1");
+  assert.throws(() => createTrialState({ ...mixedInputs(), profiles: [] }), /profiles/);
+  const duplicate = mixedInputs();
+  duplicate.profiles[1].model_id = duplicate.profiles[0].model_id;
+  assert.throws(() => createTrialState(duplicate), /중복/);
+});
+
+test("혼합 차량의 삭제·이동 되돌리기가 원래 모델·치수·순서를 복원한다", () => {
+  const data = mixedInputs(), state = createTrialState(data);
+  const first = state.add([-10, 0], 0).record;
+  const truck = state.add([0, 0], 90, undefined, "synthetic-fire-engine").record;
+  const last = state.add([10, 0], 0).record;
+  const original = state.snapshot();
+  data.profiles[1].dimensions_m.length = 100; // 생성 후 원본 수정이 기존 차량에 전파되지 않는다.
+  assert.equal(state.move(truck.id, [0, 10]).ok, true);
+  assert.equal(state.remove(truck.id).ok, true);
+  assert.deepEqual(state.snapshot().placements.map((p) => p.id), [first.id, last.id]);
+  assert.equal(state.undo(({ record, index }) => {
+    assert.equal(index, 1);
+    assert.equal(record.model_id, truck.model_id);
+    assert.deepEqual(record.dimensions_m, truck.dimensions_m);
+  }).ok, true);
+  assert.equal(state.undo().ok, true);
+  assert.deepEqual(state.snapshot(), original);
+  assert.equal(state.add([0, 15], 0, undefined, "synthetic-fire-engine").record.dimensions_m.length, 8);
+});

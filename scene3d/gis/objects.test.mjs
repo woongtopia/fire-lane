@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { createGisObjects, inspectGisCandidates } from "./objects.js";
 
 // 좌표 검증용 합성 입력이다. 실제 GIS 정확도·현장 검증을 대신하지 않는다.
@@ -236,6 +237,35 @@ test("돌출은 원본 다중면·구멍을 보존하고 depth m을 양의 y축�
   });
   assert.equal(attachedResources.size, spy.resources.length);
   assert.ok(spy.resources.every((r) => r.disposals === 0));
+});
+
+test("사진 보완은 원본 교회를 보존한 별도 도형이며 확대 범위에 주변 건물도 포함한다", () => {
+  const data = JSON.parse(readFileSync(new URL("./generated/site.json", import.meta.url), "utf8"));
+  data.roads = []; data.landmarks = [];
+  data.buildings = data.buildings.filter((building) => building.source_id === 34488);
+  const before = structuredClone(data);
+  const sourceOnly = createGisObjects(recordingThree().api, data);
+  assert.equal(sourceOnly.group.children.filter((object) => object.userData.role === "gis_building").length, 1);
+  assert.equal(sourceOnly.maxHeight, 3.3);
+  const spy = recordingThree();
+  const result = createGisObjects(spy.api, data, { photoReference: true });
+  const meshes = result.group.children.filter((object) => object.userData.role === "gis_building");
+  const original = meshes.find((object) => object.userData.photoReplaced);
+  const parts = meshes.filter((object) => object.userData.photoReference?.kind === "photo_partition");
+  const added = meshes.filter((object) => object.userData.photoReference?.kind === "gis_context");
+  assert.equal(original.geometry.options.depth, 3.3);
+  assert.deepEqual(parts.map((object) => object.geometry.options.depth), [14.93, 6.6]);
+  assert.equal(added.length, 10);
+  [...parts, ...added].forEach((object) => {
+    assert.equal(object.visible, false);
+    assert.equal(object.userData.fixed, true);
+    assert.equal(object.userData.editable, false);
+    assert.ok(object.geometry.shape.points.every(([e, n]) => e >= result.bounds[0] && e <= result.bounds[2]
+      && n >= result.bounds[1] && n <= result.bounds[3]));
+  });
+  assert.ok(result.bounds[2] >= 134.27);
+  assert.ok(result.maxHeight >= 14.93);
+  assert.deepEqual(data, before);
 });
 
 test("층수 추정은 베이지색 돌출이고 null 높이는 평면 도형을 유지한다", () => {
