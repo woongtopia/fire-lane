@@ -1,4 +1,6 @@
 /generated/*
 !/generated/model-info.json
 !/generated/sportage-2020.glb
+!/generated/fire-engine-info.json
+!/generated/fire-engine.glb
 __pycache__/

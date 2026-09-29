@@ -27,11 +27,12 @@
       <div id="status" role="status" aria-live="polite" data-state="loading">실제 자료를 불러오는 중입니다.</div>
       <dl class="stats">
         <div><dt>선택 도로</dt><dd id="road-count">—</dd></div>
-        <div><dt>주변 건물</dt><dd id="building-count">—</dd></div>
+        <div><dt>원본 GIS 건물</dt><dd id="building-count">—</dd></div>
       </dl>
       <section class="heights" aria-label="건물 높이 표시 기준">
         <h2>건물 높이 <span id="height-count"></span></h2>
         <p id="height-summary">건물 높이를 확인하는 중입니다.</p>
+        <p id="photo-reference-note" class="quiet" hidden></p>
         <p class="quiet">높이가 없는 건물은 층수 × 3.3m로 추정합니다. GIS의 1층 값에는 원래 층수가 없어서 보정된 경우도 포함됩니다.</p>
         <details>
           <summary>건물별 높이와 근거 보기</summary>
@@ -61,7 +62,7 @@
           </table>
         </details>
       </section>
-      <section class="legend" aria-label="표시 기준">
+      <section id="data-color-legend" class="legend" aria-label="표시 기준" hidden>
         <h2>화면 읽기</h2>
         <p><i class="road-band"></i><span>대상 도로 · 최소폭 모형</span></p>
         <p><i class="road-band context-band"></i><span>주변 도로 · 최소폭 모형</span></p>
@@ -99,11 +100,11 @@
           <button id="view-perspective" type="button" aria-pressed="true" disabled>비스듬히</button>
           <button id="view-top" type="button" aria-pressed="false" disabled>위에서</button>
         </div>
-        <button id="view-reset" type="button" disabled>전체 보기</button>
+        <div class="view-switch"><button id="appearance-toggle" type="button" aria-pressed="true" disabled>자료 색상 보기</button><button id="view-reset" type="button" disabled>전체 보기</button></div>
       </div>
       <div id="viewport" aria-label="실제 GIS 도로와 높이가 적용된 건물"><div id="labels" aria-hidden="true"></div></div>
       <div class="map-caption"><span>드래그: 회전 · 휠: 확대 · 오른쪽 드래그: 이동</span><span id="load-time"></span></div>
-      <div class="scene-note">도로 띠 = GIS 최소폭 모형 · 현장 경계 미확인</div>
+      <div class="scene-note" id="appearance-note">예시 재질 · 외관은 현장 미확인</div>
     </section>
   </main>
 </body>

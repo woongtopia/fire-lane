@@ -11,18 +11,28 @@
   <header class="header"><a class="brand" href="../"><span>F</span> FireLane <small>3D</small></a><span class="test-badge">차량 배치 테스트</span><a class="back" href="../../integrated/">통합 화면 ↗</a><a href="../">모델 보기 ↗</a></header>
   <main>
     <aside class="sidebar">
-      <p class="eyebrow">SPORTAGE / PLACEMENT TEST</p>
+      <p class="eyebrow">VEHICLES / PLACEMENT TEST</p>
       <h1>차량을 직접<br>배치해 보세요</h1>
       <p class="intro">기존 도로·건물·GCTV는 고정됩니다.<br>추가한 차량만 움직여 보세요.</p>
       <p class="session-note">임시 실험 · 새로고침하면 차량이 초기화됩니다.</p>
-      <section class="asset" aria-label="추가할 차량"><div class="car-icon" aria-hidden="true">▰</div><div><strong>스포티지 2020</strong><span>4.485 × 1.855 × 1.635 m</span><small>미러 포함 2.100m · 임시 모델값</small></div></section>
+      <label class="model-label" for="vehicle-model">추가할 차종</label>
+      <select id="vehicle-model" aria-describedby="asset-basis asset-source" disabled></select>
+      <section class="asset" aria-label="추가할 차량"><div class="car-icon" aria-hidden="true">▰</div><div><strong id="asset-name">차량 준비 중</strong><span id="asset-dimensions"></span><small id="asset-basis"></small><small id="asset-source"></small></div></section>
       <button id="add" class="primary" type="button" disabled>＋ 차량 생성·추가</button>
       <button id="quick-add" class="secondary" type="button" disabled>도로 중심선에 1대 추가</button>
       <div id="mode-panel" class="mode-panel"><p id="instruction">모델과 GIS 장면을 준비하고 있습니다.</p><button id="cancel" type="button" hidden>취소 · Esc</button></div>
       <section class="fleet"><div class="section-title"><h2>내 테스트 차량</h2><span id="count">0대</span></div><p id="empty">아직 차량이 없습니다. 차량을 생성한 뒤 지면을 클릭해 추가하세요.</p><ul id="vehicles" aria-label="테스트 차량 목록"></ul></section>
-      <section id="selection" class="selection" hidden><div class="section-title"><h2 id="selection-name">선택한 차량</h2><button id="focus" type="button">가까이 보기</button></div><p id="position"></p><div class="actions"><button id="move" type="button">이동</button><button id="delete" class="danger" type="button">삭제</button></div><div class="nudge" aria-label="선택 차량 1m 이동"><button data-nudge="0,1" aria-label="북쪽으로 1m 이동" type="button">↑ 북</button><button data-nudge="-1,0" aria-label="서쪽으로 1m 이동" type="button">← 서</button><button data-nudge="0,-1" aria-label="남쪽으로 1m 이동" type="button">↓ 남</button><button data-nudge="1,0" aria-label="동쪽으로 1m 이동" type="button">동 →</button></div><small>방향키: 1m 이동 · Delete: 삭제 · Esc: 취소</small></section>
+      <section id="selection" class="selection" hidden>
+        <div class="section-title"><h2 id="selection-name">선택한 차량</h2><button id="focus" type="button">가까이 보기</button></div><p id="position"></p>
+        <!-- 회전은 재웅님 기능 연결 전까지 disabled. 되돌리기는 기존 core/history.js를 재사용한다. -->
+        <div class="actions history-actions"><button id="rotate" type="button" disabled aria-describedby="rotate-note">회전</button><button id="undo" type="button" disabled aria-describedby="undo-note">되돌리기</button></div>
+        <p class="action-note"><span id="rotate-note">회전은 준비 중입니다.</span><br><span id="undo-note">되돌릴 작업이 없습니다.</span></p>
+        <div class="actions"><button id="move" type="button">이동</button><button id="delete" class="danger" type="button">삭제</button></div>
+        <div class="nudge" aria-label="선택 차량 1m 이동"><button data-nudge="0,1" aria-label="북쪽으로 1m 이동" type="button">↑ 북</button><button data-nudge="-1,0" aria-label="서쪽으로 1m 이동" type="button">← 서</button><button data-nudge="0,-1" aria-label="남쪽으로 1m 이동" type="button">↓ 남</button><button data-nudge="1,0" aria-label="동쪽으로 1m 이동" type="button">동 →</button></div>
+        <small>방향키: 1m 이동 · Delete: 삭제 · Esc: 취소</small>
+      </section>
       <section class="camera-section"><h2>GCTV에서 보기</h2><label for="camera">도로 방향별 가상 시점</label><select id="camera" disabled><option value="">GCTV 시점 선택</option></select><p class="quiet">원본 GIS 위치와 도로 위 가상 시점을 구분합니다. 목록은 실제 설치 대수가 아닙니다.</p></section>
-      <details class="basis"><summary>테스트 범위와 자료 기준</summary><p>이 화면의 배치는 임시 차량 실험입니다. 기존 편집 계약이나 실제 통행 가능 판정이 아닙니다.</p><p>미러 포함 임시 폭 2.100m의 직사각형으로 차량·건물 외곽 겹침을 막습니다. 건물 안뜰도 배치 대상에서 제외합니다.</p><p>화면 자료의 사각 범위 안에서 시험하며 도로면 이탈은 검사하지 않습니다. 보이는 도로 띠는 GIS 최소폭 모형이고 실제 연석 경계가 아닙니다.</p><p>건물은 대장 높이 또는 층수 기반 추정 높이입니다. GCTV 위치·촬영값의 기존 실제/시험 상태를 그대로 사용합니다.</p><p>차량은 가까운 도로 진행방향을 참고해 추가합니다. 시험용 방향이며 실제 주행 방향을 뜻하지 않습니다. 차량 크기 변경·파일 저장은 지원하지 않습니다.</p></details>
+      <details class="basis"><summary>테스트 범위와 자료 기준</summary><p>이 화면의 배치는 임시 차량 실험입니다. 기존 편집 계약이나 실제 통행 가능 판정이 아닙니다.</p><p>차종별 직사각형으로 차량·건물 외곽 겹침을 막습니다. 스포티지는 미러 포함 임시 폭 2,100 mm, 소방차는 미러 없는 모형 폭 2,310 mm를 사용합니다. 건물 안뜰도 배치 대상에서 제외합니다.</p><p>소방차는 소방청 「주력소방차 제원」 원본 PDF 1쪽에서 확인한 중형 펌프차 대표 모델입니다. 원문 전폭의 미러 포함 범위는 미확인이며, 특정 소방서 차량의 실측 모델이 아닙니다.</p><p>화면 자료의 사각 범위 안에서 시험하며 도로면 이탈은 검사하지 않습니다. 보이는 도로 띠는 GIS 최소폭 모형이고 실제 연석 경계가 아닙니다.</p><p>건물은 대장 높이 또는 층수 기반 추정 높이입니다. GCTV 위치·촬영값의 기존 실제/시험 상태를 그대로 사용합니다.</p><p>차량은 가까운 도로 진행방향을 참고해 추가합니다. 시험용 방향이며 실제 주행 방향을 뜻하지 않습니다. 차량 크기 변경·파일 저장은 지원하지 않습니다.</p></details>
     </aside>
     <section class="scene" aria-label="GIS 가상환경 차량 배치 테스트">
       <div class="toolbar"><div class="view-buttons"><button id="perspective" type="button" aria-pressed="true" disabled>입체</button><button id="top" type="button" aria-pressed="false" disabled>위에서</button><button id="all" type="button" disabled>전체 구간</button></div><select id="road-focus" aria-label="확대할 도로 구간" disabled><option value="">도로 구간 확대</option></select></div>

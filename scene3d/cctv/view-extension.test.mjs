@@ -121,7 +121,26 @@ function harness({ failAt } = {}) {
     createGisObjects(three, data) {
       assert.equal(three, THREE);
       step("gis.prepare");
-      return { group: new Group(), bounds: data.bounds, maxHeight: data.maxHeight };
+      instances.gisGroup = new Group();
+      return { group: instances.gisGroup, bounds: data.bounds, maxHeight: data.maxHeight };
+    },
+    createGisAppearance(three, group) {
+      assert.equal(three, THREE);
+      assert.equal(group, instances.gisGroup);
+      step("appearance.create");
+      instances.appearanceMode = "data";
+      return {
+        setMode(mode) { step(`appearance.${mode}`); instances.appearanceMode = mode; },
+        dispose() { step("appearance.dispose"); instances.appearanceMode = "data"; },
+      };
+    },
+    configureGisDaylight(three, context) {
+      assert.equal(three, THREE);
+      assert.equal(context.renderer, instances.renderer);
+      step("daylight.configure");
+      instances.daylightActive = true;
+      instances.daylightContext = context;
+      return () => { step("daylight.restore"); instances.daylightActive = false; };
     },
   }, { filename: "interim-view.js" });
   const container = { clientWidth: 640, clientHeight: 480, appendChild() { step("dom.append"); } };
@@ -323,4 +342,73 @@ test("merged GIS review still rejects ground editing and adding vehicles before 
   assert.deepEqual(Array.from(view.vehicleIds()), []);
   assert.deepEqual(Array.from(view.selectedIds()), []);
   view.dispose();
+});
+
+test("GIS appearance round trips retain one renderer and one prepared geometry without moving the camera", () => {
+  const h = harness();
+  const view = h.createInterimView(h.container);
+  assert.throws(() => view.setGisAppearance("realistic"), /GIS 화면 준비 후/);
+  const data = { bounds: [0, 0, 10, 20], maxHeight: 4 };
+  const before = structuredClone(data);
+  view.showGisCandidates(data);
+  const camera = h.instances.controls.camera;
+  const position = { ...camera.position }, target = { ...h.instances.controls.target };
+  assert.equal(h.instances.appearanceMode, "realistic");
+  assert.equal(h.instances.daylightActive, true);
+  assert.equal(h.instances.daylightContext.bounds, data.bounds);
+  assert.equal(h.instances.daylightContext.maxHeight, data.maxHeight);
+  const renders = count(h.events, "renderer.render");
+  view.setGisAppearance("realistic");
+  assert.equal(count(h.events, "renderer.render"), renders, "같은 모드는 자원을 다시 만들지 않는다");
+  view.setGisAppearance("data");
+  assert.equal(h.instances.appearanceMode, "data");
+  assert.equal(h.instances.daylightActive, false);
+  view.setGisAppearance("data");
+  assert.equal(count(h.events, "daylight.restore"), 1);
+  view.setGisAppearance("realistic");
+  assert.equal(h.instances.appearanceMode, "realistic");
+  assert.equal(h.instances.daylightActive, true);
+  assert.equal(count(h.events, "gis.prepare"), 1);
+  assert.equal(count(h.events, "appearance.create"), 1);
+  assert.equal(count(h.events, "renderer.create"), 1);
+  assert.equal(count(h.events, "geometry.dispose"), 0);
+  assert.deepEqual({ ...camera.position }, position);
+  assert.deepEqual({ ...h.instances.controls.target }, target);
+  assert.deepEqual(data, before);
+  assert.throws(() => view.setGisAppearance("photograph"), /지원하지 않는/);
+  assert.equal(h.instances.appearanceMode, "realistic");
+  view.dispose();
+  assertCleaned(h.events);
+});
+
+test("GIS disposal restores appearance before content traversal and only releases each owner once", () => {
+  const h = harness();
+  const view = h.createInterimView(h.container, {
+    viewExtension() { return { dispose() { h.events.push("extension.dispose"); } }; },
+  });
+  view.showGisCandidates({ bounds: [0, 0, 10, 20], maxHeight: 4 });
+  view.dispose();
+  view.dispose();
+  for (const event of ["extension.dispose", "daylight.restore", "appearance.dispose"]) {
+    assert.equal(count(h.events, event), 1, event);
+  }
+  const order = ["extension.dispose", "daylight.restore", "appearance.dispose", "group.clear", "renderer.dispose"];
+  for (let i = 1; i < order.length; i++) {
+    assert.ok(h.events.indexOf(order[i - 1]) < h.events.indexOf(order[i]), `${order[i - 1]} precedes ${order[i]}`);
+  }
+  assert.equal(h.instances.appearanceMode, "data");
+  assert.equal(h.instances.daylightActive, false);
+  assert.throws(() => view.setGisAppearance("realistic"), /GIS 화면 준비 후/);
+  assertCleaned(h.events);
+});
+
+test("GIS appearance cleanup failure still releases content and the shared renderer", () => {
+  const h = harness({ failAt: "appearance.dispose" });
+  const view = h.createInterimView(h.container);
+  view.showGisCandidates({ bounds: [0, 0, 10, 20], maxHeight: 4 });
+  assert.throws(() => view.dispose(), (error) => error.errors[0].message === "failure: appearance.dispose");
+  view.dispose();
+  assert.equal(count(h.events, "appearance.dispose"), 1);
+  assert.equal(count(h.events, "daylight.restore"), 1);
+  assertCleaned(h.events);
 });

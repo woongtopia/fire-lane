@@ -1,4 +1,5 @@
 /* 차량 모델 단독 미리보기. 모델과 공통 편집 상태는 바꾸지 않고 관찰 카메라만 움직인다. */
+import { formatMillimeters } from "./display-units.js";
 const stage = document.querySelector("#stage");
 const status = document.querySelector("#status");
 const loading = document.querySelector("#loading");
@@ -7,6 +8,16 @@ const dimensionToggle = document.querySelector("#show-dimensions");
 const viewButtons = [...document.querySelectorAll("[data-view]")];
 const viewLabel = document.querySelector("#view-label");
 const viewNames = { perspective: "입체 보기", front: "정면 보기 · 앞 방향 +X", side: "측면 보기", top: "위에서 보기" };
+const modelSelect = document.querySelector("#vehicle-model");
+const selectedModel = new URLSearchParams(window.location.search).get("model") === "fire-engine" ? "fire-engine" : "sportage";
+const modelFiles = { sportage: { info: "model-info.json", asset: "sportage-2020.glb" }, "fire-engine": { info: "fire-engine-info.json", asset: "fire-engine.glb" } };
+modelSelect.value = selectedModel;
+modelSelect.addEventListener("change", () => {
+  const url = new URL(window.location.href);
+  if (modelSelect.value === "fire-engine") url.searchParams.set("model", "fire-engine");
+  else url.searchParams.delete("model");
+  window.location.assign(url.href);
+});
 let disposePreview = () => {};
 let terminated = false;
 
@@ -44,8 +55,11 @@ function showFailure(error) {
 
 function inspectInfo(info) {
   const d = info?.dimensions_m;
-  if (!d || ![d.length, d.body_width, d.height, d.mirror_width].every((n) => Number.isFinite(n) && n > 0)
-      || d.mirror_width < d.body_width || info.asset !== "sportage-2020.glb"
+  const bodyOnly = info?.size_basis === "BODY_ONLY";
+  const validWidth = bodyOnly ? info.mirror_width_status === "NOT_MODELED" && !Object.hasOwn(d ?? {}, "mirror_width")
+    : Number.isFinite(d?.mirror_width) && d.mirror_width >= d.body_width;
+  if (!d || ![d.length, d.body_width, d.height].every((n) => Number.isFinite(n) && n > 0)
+      || !validWidth || info.asset !== modelFiles[selectedModel].asset
       || info.frame?.units !== "m" || info.frame?.forward !== "+X"
       || info.frame?.up !== "+Y" || info.frame?.anchor !== "bottom_center") {
     throw new Error("모델 정보의 치수·방향·기준점이 이 미리보기와 맞지 않습니다.");
@@ -75,7 +89,7 @@ async function initialize() {
   try {
     [THREE, { OrbitControls }, { GLTFLoader }, info] = await withDeadline(Promise.all([
       import("three"), import("three/addons/controls/OrbitControls.js"), import("three/addons/loaders/GLTFLoader.js"),
-      fetch("./generated/model-info.json", { cache: "no-store" }).then(async (response) => {
+      fetch(`./generated/${modelFiles[selectedModel].info}`, { cache: "no-store" }).then(async (response) => {
         if (!response.ok) throw new Error(`모델 정보를 읽지 못했습니다 (HTTP ${response.status}). 모델 생성 결과를 확인해 주세요.`);
         return response.json();
       }),
@@ -85,10 +99,35 @@ async function initialize() {
   }
   if (terminated) return;
   const dims = inspectInfo(info);
-  document.querySelector("#length-value").textContent = dims.length.toFixed(3);
-  document.querySelector("#width-value").textContent = dims.body_width.toFixed(3);
-  document.querySelector("#height-value").textContent = dims.height.toFixed(3);
-  document.querySelector("#mirror-value").textContent = `${dims.mirror_width.toFixed(3)}m`;
+  const bodyOnly = info.size_basis === "BODY_ONLY";
+  const modelWidth = bodyOnly ? dims.body_width : dims.mirror_width;
+  document.querySelector("#length-value").textContent = formatMillimeters(dims.length);
+  document.querySelector("#width-value").textContent = formatMillimeters(dims.body_width);
+  document.querySelector("#height-value").textContent = formatMillimeters(dims.height);
+  document.querySelector("#mirror-value").textContent = bodyOnly ? "생략" : `${formatMillimeters(dims.mirror_width)} mm`;
+  document.querySelector(".export-link").href = `./generated/${info.asset}`;
+  document.querySelector(".export-link").download = info.asset;
+  document.title = `FireLane · ${info.short_name ?? "스포티지 2020"} 차량 모델`;
+  if (bodyOnly) {
+    for (const link of document.querySelectorAll('a[href="./playground/"]')) link.href = `./playground/?model=${encodeURIComponent(info.model_id)}`;
+    document.querySelector(".eyebrow").textContent = "VEHICLE STUDY / FIRE ENGINE";
+    document.querySelector("#page-title").textContent = info.short_name;
+    document.querySelector(".intro-copy").textContent = "소방청 대표 제원으로 만든 단순 소방차 · 미러 생략";
+    document.querySelector("#width-basis").textContent = "모형 폭 · 미러 생략";
+    document.querySelector("#height-basis").textContent = "대표 전고";
+    document.querySelector(".source-note").textContent = "소방청 「주력소방차 제원」 1쪽의 중형펌프차 치수를 확인했습니다. 대표 제원이며 특정 차량의 실측값이나 제작규격 상한이 아닙니다. ";
+    const sourceLink = document.createElement("a");
+    sourceLink.textContent = "소방청 원문 PDF";
+    sourceLink.href = info.source.url;
+    sourceLink.target = "_blank";
+    sourceLink.rel = "noopener noreferrer";
+    document.querySelector(".source-note").append(sourceLink);
+    document.querySelector(".trial-badge").textContent = "차체 형상만 구현";
+    document.querySelector("#mirror-heading").textContent = "사이드미러";
+    document.querySelector(".mirror-note p").textContent = "미러 없는 모형입니다. 출처 전폭의 미러 포함 범위는 미확인으로, 실제 미러 제외 전폭으로 확정하지 않습니다.";
+    document.querySelector(".model-note > p").textContent = "승무원실·장비실·바퀴·경광등·상부 사다리와 호스를 단순화했습니다. 축거와 부품 치수는 표현을 위한 모델값입니다.";
+    document.querySelector(".page-footer p:last-child").textContent = `출처 · 소방청 ${info.source.document_title} (${info.source.document_date}) · ${info.source.page}쪽`;
+  }
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xeceee8);
@@ -122,7 +161,7 @@ async function initialize() {
     controls.enableDamping = false;
     controls.enablePan = false;
     controls.minDistance = 3;
-    controls.maxDistance = 22;
+    controls.maxDistance = Math.max(22, dims.length * 7);
     controls.maxPolarAngle = Math.PI / 2 - 0.015;
     controls.target.set(0, dims.height * 0.43, 0);
 
@@ -153,7 +192,7 @@ async function initialize() {
     status.textContent = "차량 모델을 불러오는 중";
     let gltf;
     try {
-      gltf = await withDeadline(new GLTFLoader().loadAsync("./generated/sportage-2020.glb"),
+      gltf = await withDeadline(new GLTFLoader().loadAsync(`./generated/${info.asset}`),
         "차량 파일을 불러오는 데 25초 이상 걸렸습니다. 로컬 서버를 확인한 뒤 새로고침해 주세요.",
         (lateGltf) => disposeObjects(lateGltf.scene));
     } catch (error) {
@@ -169,7 +208,7 @@ async function initialize() {
     const bounds = new THREE.Box3().setFromObject(model);
     const size = bounds.getSize(new THREE.Vector3());
     const close = (a, b) => Math.abs(a - b) < 0.002;
-    if (!close(size.x, dims.length) || !close(size.y, dims.height) || !close(size.z, dims.mirror_width)
+    if (!close(size.x, dims.length) || !close(size.y, dims.height) || !close(size.z, modelWidth)
         || !close(bounds.min.y, 0) || !close(bounds.min.x + bounds.max.x, 0)
         || !close(bounds.min.z + bounds.max.z, 0)) {
       throw new Error("차량 모델의 실제 외곽이 치수 정보 또는 바닥 기준점과 맞지 않습니다.");
@@ -195,13 +234,13 @@ async function initialize() {
       const geometry = new THREE.BufferGeometry().setFromPoints(points.map((p) => new THREE.Vector3(...p)));
       measurements.add(new THREE.LineSegments(geometry, material));
     };
-    const halfL = dims.length / 2, halfW = dims.mirror_width / 2;
+    const halfL = dims.length / 2, halfW = modelWidth / 2;
     makeDimension([-halfL, 0.018, halfW + 0.60], [halfL, 0.018, halfW + 0.60], [0, 0, 0.11]);
-    makeLabel(`${dims.length.toFixed(3)}m · 길이`, [0, 0.03, halfW + 0.77]);
-    makeDimension([-halfL - 0.55, 0.018, -halfW], [-halfL - 0.55, 0.018, halfW], [0.11, 0, 0], trialMaterial);
-    makeLabel(`${dims.mirror_width.toFixed(3)}m · 미러 포함(임시)`, [-halfL - 0.76, 0.1, 0], "dimension-label provisional");
+    makeLabel(`${formatMillimeters(dims.length)} mm · 길이`, [0, 0.03, halfW + 0.77]);
+    makeDimension([-halfL - 0.55, 0.018, -halfW], [-halfL - 0.55, 0.018, halfW], [0.11, 0, 0], bodyOnly ? lineMaterial : trialMaterial);
+    makeLabel(`${formatMillimeters(modelWidth)} mm · ${bodyOnly ? "모형 폭(미러 생략)" : "미러 포함(임시)"}`, [-halfL - 0.76, 0.1, 0], bodyOnly ? "dimension-label" : "dimension-label provisional");
     makeDimension([halfL + 0.52, 0, -halfW - 0.2], [halfL + 0.52, dims.height, -halfW - 0.2], [0.11, 0, 0]);
-    makeLabel(`${dims.height.toFixed(3)}m · 높이`, [halfL + 0.58, dims.height * 0.5, -halfW - 0.28]);
+    makeLabel(`${formatMillimeters(dims.height)} mm · 높이`, [halfL + 0.58, dims.height * 0.5, -halfW - 0.28]);
 
     const frontArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(halfL + 0.3, 0.025, 0), 0.75, 0x6b8b72, 0.2, 0.17);
     scene.add(frontArrow);

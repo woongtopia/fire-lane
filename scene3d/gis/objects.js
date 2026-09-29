@@ -4,6 +4,9 @@
    표시용 lift·점 크기는 실측 치수가 아니다.
    Three는 기존 뷰가 넘긴다. renderer·scene·입력 보정·편집 상태를 따로 만들지 않는다. */
 import { groundToWorldXYZ } from "../view/ground-frame.js";
+import { getPhotoReference } from "./photo-reference.js";
+import { getRoadviewBuildingReference, getRoadviewSiteReference } from "./roadview-reference.js";
+import { getRoofReference } from "./roof-reference.js";
 
 const COLORS = Object.freeze({
   context: 0x9aa7af, selected: 0x0098b4, building: 0xe5d8c2,
@@ -157,10 +160,23 @@ function footprintShape(THREE, rings) {
   return shape;
 }
 
-export function createGisObjects(THREE, data) {
-  const { points, bounds, maxHeight } = inspectGisCandidates(data);
+export function createGisObjects(THREE, data, { photoReference = false } = {}) {
+  const inspected = inspectGisCandidates(data);
+  const photo = photoReference ? getPhotoReference(data) : null;
+  const points = [...inspected.points];
+  const bounds = [...inspected.bounds];
+  let maxHeight = inspected.maxHeight;
+  for (const building of photo?.buildings || []) {
+    maxHeight = Math.max(maxHeight, building.height_m);
+    for (const point of building.polygons.flat(2)) {
+      points.push(point);
+      bounds[0] = Math.min(bounds[0], point[0]); bounds[1] = Math.min(bounds[1], point[1]);
+      bounds[2] = Math.max(bounds[2], point[0]); bounds[3] = Math.max(bounds[3], point[1]);
+    }
+  }
   const group = new THREE.Group();
   group.name = "실제 GIS 후보 검토";
+  if (photo) group.userData.roadviewSite = getRoadviewSiteReference();
   // 붙이기 전 실패한 건물 geometry·material도 정리한다. 성공 시에는 기존 content 트리가 소유한다.
   const buildingResources = new Set();
   const own = (resource) => { buildingResources.add(resource); return resource; };
@@ -180,6 +196,16 @@ export function createGisObjects(THREE, data) {
       height_source: building.height_source,
       editable: false, fixed: true,
     });
+    if (building.photoReference) {
+      object.userData.photoReference = building.photoReference;
+      object.visible = false; // 원본 자료 모드에서는 보완 도형을 숨긴다.
+    } else if (photo?.replacementSourceIds.includes(building.source_id)) {
+      object.userData.photoReplaced = true;
+    }
+    if (photo && role === "gis_building") {
+      const reference = getRoadviewBuildingReference(building);
+      if (reference) object.userData.roadviewReference = reference;
+    }
     return object;
   };
   try {
@@ -212,7 +238,7 @@ export function createGisObjects(THREE, data) {
         })), "gis_road_vertices", road);
       }
     }
-    for (const building of data.buildings) {
+    for (const building of [...data.buildings, ...(photo?.buildings || [])]) {
       const raised = building.height_m !== null;
       const registered = building.height_status === "REGISTERED_HEIGHT";
       const color = !raised ? COLORS.building : registered ? COLORS.registeredBuilding : COLORS.estimatedBuilding;
@@ -227,7 +253,8 @@ export function createGisObjects(THREE, data) {
           color, side: THREE.DoubleSide, roughness: 0.92, metalness: 0,
           flatShading: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
         }));
-        attachBuilding(new THREE.Mesh(geometry, material), raised ? "gis_building" : "gis_building_footprint", building);
+        const mesh = attachBuilding(new THREE.Mesh(geometry, material), raised ? "gis_building" : "gis_building_footprint", building);
+        if (photo && raised && !mesh.userData.photoReplaced) mesh.userData.roofReference = getRoofReference(building, rings);
         if (raised) {
           // 지붕·바닥 경계와 벽면 모서리만 그린다. 내부 구멍의 벽면도 유지한다.
           const edgeGeometry = own(new THREE.EdgesGeometry(geometry, 25));

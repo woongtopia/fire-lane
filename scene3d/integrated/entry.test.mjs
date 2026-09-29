@@ -12,16 +12,57 @@ const moduleSources=(source)=>[...source.matchAll(/<script\s+type="module"\s+src
 test('통합 HTML은 공유 차량 컨트롤러의 기존 DOM 접점을 빠짐없이 제공한다',()=>{
   const actual=ids(html);
   assert.equal(new Set(actual).size,actual.length,'DOM ID 중복');
-  // 통합 화면만 방향 dropdown을 검색·방향 picker로 교체한다.
-  for (const id of ids(legacy).filter((id)=>id!=='camera')) assert.ok(actual.includes(id),`기존 접점 누락: ${id}`);
+  // 통합 화면은 dropdown 대신 검색·방향 picker, 닫기 대신 본문 접기를 쓴다.
+  for (const id of ids(legacy).filter((id)=>!['camera','close-preview'].includes(id))) assert.ok(actual.includes(id),`기존 접점 누락: ${id}`);
   assert.ok(ids(legacy).includes('camera'));
   assert.ok(!actual.includes('camera'));
   for (const id of ['camera-picker','camera-search','camera-clear','camera-result-count','camera-results',
     'camera-no-results','camera-pagination','camera-previous','camera-next','camera-page',
-    'camera-selected','camera-outside-results','camera-directions']) assert.ok(actual.includes(id),`검색 접점 누락: ${id}`);
-  for (const id of ['summary-roads','summary-buildings','summary-cameras','summary-vehicles','camera-focus','show-frustum']) {
+    'camera-outside-results','camera-directions']) assert.ok(actual.includes(id),`검색 접점 누락: ${id}`);
+  for (const id of ['summary-roads','summary-buildings','summary-cameras','summary-vehicles',
+    'appearance-toggle','appearance-note','data-color-legend']) {
     assert.ok(actual.includes(id),`통합 접점 누락: ${id}`);
   }
+});
+
+test('방향·촬영설정·근거는 미리보기 카드에 있고 왼쪽 중복 조작은 제거한다',()=>{
+  const sidebar=html.match(/<aside\b[^>]*>([\s\S]*?)<\/aside>/)[1];
+  const card=html.match(/<article id="preview-card"[^>]*>([\s\S]*?)<\/article>/)[1];
+  for (const id of ['camera-selected','camera-focus','show-frustum','close-preview']) assert.ok(!ids(html).includes(id),`제거 대상 잔존: ${id}`);
+  assert.ok(ids(sidebar).includes('camera-results'),'검색 결과 목록 유지');
+  assert.ok(!ids(sidebar).includes('camera-directions'),'방향은 왼쪽이 아닌 카드 소유');
+  for (const id of ['preview-title','preview-site','collapse-preview','preview-body','camera-directions',
+    'preview-screen','settings-details','camera-settings','trial-position-note','source-details','source-info']) {
+    assert.ok(ids(card).includes(id),`카드 접점 누락: ${id}`);
+  }
+  assert.match(card,/aria-controls="preview-resize-handles preview-body"/);
+  for (const id of ['preview-resize-handles','preview-resize-left','preview-resize-top','preview-resize-corner']) {
+    assert.ok(ids(card).includes(id),`크기 조절 접점 누락: ${id}`);
+  }
+  assert.doesNotMatch(card,/type="range"|reset-preview-size/,'이전 크기 슬라이더는 사용하지 않는다');
+  assert.match(card,/가상 화면 · 실제 영상 아님/);
+  assert.match(card,/화각 임시 · 실제 가림 미검증/);
+  assert.match(card,/현장 확인값은 아닙니다/);
+  assert.doesNotMatch(card,/<details[^>]*\bopen\b/,'상세 정보는 기본 접힘');
+  const source=readFileSync(new URL(moduleSources(html)[0],entry),'utf8');
+  assert.match(source,/previewClipElements=\[\$\('preview-card'\),.*\$\('preview-body'\)/);
+  assert.match(source,/scrollElement:window/,'기존 페이지 스크롤 렌더 유지');
+  assert.match(source,/scrollElement:\$\('preview-body'\)/);
+  assert.match(source,/toggleElements:\[\$\('settings-details'\),\$\('source-details'\)\]/);
+  assert.match(source,/directionRoot:\$\('camera-directions'\)/);
+  assert.ok(ids(legacy).includes('close-preview'),'기존 차량 화면 닫기 유지');
+});
+
+test('통합 화면만 채팅1 표현을 켜고 공용 전환 컨트롤을 재사용한다',()=>{
+  const source=readFileSync(new URL(moduleSources(html)[0],entry),'utf8');
+  assert.match(source,/createTrialView\(\{[^\n]*gisAppearance:integrated/);
+  assert.match(source,/import\('\.\.\/\.\.\/gis\/appearance-controls\.js'\)/);
+  assert.match(source,/cleanups\.push\(bindAppearanceControls\(/);
+  assert.match(html,/id="appearance-toggle"[^>]*disabled/);
+  assert.match(html,/id="data-color-legend" hidden/);
+  assert.match(html,/노란 중앙선\(폭 18cm\).*표시용 예시/);
+  assert.match(html,/그림자는 표시하지 않습니다/);
+  assert.doesNotMatch(legacy,/id="appearance-toggle"/);
 });
 
 test('두 화면은 같은 진입 모듈·Three.js를 한 번만 읽고 통합 모드만 명시적으로 켠다',()=>{

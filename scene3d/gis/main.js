@@ -1,4 +1,6 @@
 /* 실제 GIS를 검토하는 읽기 전용 진입점. 편집용 ScenePackage로 해석하지 않는다. */
+import { bindAppearanceControls } from "./appearance-controls.js";
+import { getPhotoReference } from "./photo-reference.js";
 const $ = (id) => document.getElementById(id);
 let view = null;
 let currentMode = "perspective";
@@ -11,16 +13,20 @@ const HEIGHT_LABELS = Object.freeze({
   LEDGER_FLOORS_ESTIMATE: "대장 층수 추정",
   GIS_FLOORS_ESTIMATE: "GIS 층수 추정",
   UNKNOWN_HEIGHT: "높이 미확인",
+  PHOTO_LEDGER_REFERENCE: "대장 참고 · 사진 대응 추정",
 });
 
 function describeHeights(data) {
+  const photo = getPhotoReference(data);
+  $("photo-reference-note").hidden = !photo;
+  $("photo-reference-note").textContent = photo ? `현실감 보기: ${photo.summary} 자료 색상 보기에서는 원본 GIS로 돌아갑니다.` : "";
   const registered = data.buildings.filter((b) => b.height_status === "REGISTERED_HEIGHT").length;
   const estimated = data.buildings.filter((b) => ["LEDGER_FLOORS_ESTIMATE", "GIS_FLOORS_ESTIMATE"].includes(b.height_status)).length;
   const unknown = data.buildings.length - registered - estimated;
   heightSummary = `건물 ${registered}개는 대장 높이, ${estimated}개는 층수 기반 추정입니다.`;
   $("height-summary").textContent = heightSummary + (unknown ? ` ${unknown}개는 높이 미확인으로 평면 표시합니다.` : "");
   $("height-count").textContent = `${registered + estimated}개 입체 표시`;
-  const rows = data.buildings.map((building) => {
+  const rows = [...data.buildings, ...(photo?.buildings || [])].map((building) => {
     const landmark = (data.landmarks || []).find((item) =>
       (item.source_id != null && item.source_id === building.source_id)
       || (item.source_feature_index != null && building.height_source?.match?.poi_feature_indices?.includes(item.source_feature_index)));
@@ -29,7 +35,7 @@ function describeHeights(data) {
   $("building-height-rows").replaceChildren(...rows.map(({ building, landmark }) => {
     const row = document.createElement("tr");
     const name = document.createElement("td"), height = document.createElement("td"), basis = document.createElement("td");
-    name.textContent = landmark?.label || building.name || `건물 ${building.source_id}`;
+    name.textContent = (building.photoReference ? "[보완] " : "") + (landmark?.label || building.name || `건물 ${building.source_id}`);
     height.textContent = Number.isFinite(building.height_m) ? `${Number(building.height_m.toFixed(2))} m` : "미확인";
     basis.textContent = HEIGHT_LABELS[building.height_status] || "높이 미확인";
     row.dataset.heightKind = building.height_status === "REGISTERED_HEIGHT" ? "registered" : "estimated";
@@ -170,6 +176,8 @@ function setMode(mode) {
 $("view-top").addEventListener("click", () => setMode("top"));
 $("view-perspective").addEventListener("click", () => setMode("perspective"));
 $("view-reset").addEventListener("click", () => setMode(currentMode));
+const unbindAppearance = bindAppearanceControls({ button: $("appearance-toggle"), note: $("appearance-note"),
+  legend: $("data-color-legend"), getView: () => view });
 
 async function main() {
   const started = performance.now();
@@ -187,7 +195,7 @@ async function main() {
   view.showGisCandidates(data);
   $("status").dataset.state = "ready";
   $("status").textContent = `${widthSummary} ${heightSummary}`;
-  for (const id of ["view-top", "view-perspective", "view-reset"]) $(id).disabled = false;
+  for (const id of ["view-top", "view-perspective", "view-reset", "appearance-toggle"]) $(id).disabled = false;
   const seconds = (performance.now() - started) / 1000;
   $("load-time").textContent = `이번 화면 준비 ${seconds.toFixed(2)}초`;
   placeLabels();
@@ -202,6 +210,7 @@ main().catch((error) => {
 });
 
 window.addEventListener("pagehide", () => {
+  unbindAppearance();
   view?.dispose();
   view = null;
 });
