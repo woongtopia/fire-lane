@@ -21,7 +21,7 @@ const photos = createCctvPhotoViewer({groups});
 photos.init();
 
 await startMap({
-  initOD:() => initOD({routeView:ctx => createDemoRouteView(ctx,{widthDemo:true})}),
+  initOD:() => initOD({routeView:ctx => createDemoRouteView(ctx,{widthDemo:true,aiWidths:true})}),
   initMiniMap,
   onMarkerClick:context => {
     if(S.od?.picking) return true;

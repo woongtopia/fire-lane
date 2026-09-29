@@ -94,3 +94,8 @@ body.route-comparing #dispatch-fab{top:auto;bottom:25px;right:65px;width:48px;he
 [data-theme="light"] .demo-width-note,
 [data-theme="light"] .compare-width-stats { color:#425e7a; }
 [data-theme="light"] .demo-width-input input { background:#fff; color:#18324d; }
+
+/* 사진 AI 적용 여부와 관측 공백을 차량 설정 바로 옆에 표시한다. */
+.demo-ai-toggle {display:flex;align-items:flex-start;gap:7px;font-size:12px;line-height:1.5;margin:10px 0 5px;cursor:pointer}
+.demo-ai-toggle input {margin:3px 0 0;accent-color:#439bff;flex:none}
+.demo-ai-status {font-size:11px;line-height:1.5;color:var(--dim);margin:4px 0 10px}

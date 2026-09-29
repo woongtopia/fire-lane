@@ -10,15 +10,30 @@ export function createPhotoZoom({stage,zoomIn,zoomOut,reset:resetButton,status})
     return Boolean(target?.closest?.("button,input,select,a,.cctv-photo-zoom,[role=toolbar]"));
   }
 
+  // object-fit:contain과 확대·이동을 반영한 실제 사진의 stage 안 위치.
+  function imageBox(rect){
+    if(!ready || !rect.width || !rect.height) return null;
+    const fit = Math.min(rect.width/image.naturalWidth,rect.height/image.naturalHeight);
+    const width = image.naturalWidth*fit*scale, height = image.naturalHeight*fit*scale;
+    return {left:(rect.width-width)/2+x,top:(rect.height-height)/2+y,width,height};
+  }
+
   function bounds(){
-    const rect = stage.getBoundingClientRect();
-    if(!ready || !rect.width || !rect.height) return {x:0,y:0};
-    // object-fit:contain의 실제 사진 크기를 사용해 여백 쪽으로 무한 이동하지 못하게 한다.
-    const fit = Math.min(rect.width / image.naturalWidth,rect.height / image.naturalHeight);
+    const rect = stage.getBoundingClientRect(), box = imageBox(rect);
     return {
-      x:Math.max(0,(image.naturalWidth * fit * scale - rect.width) / 2),
-      y:Math.max(0,(image.naturalHeight * fit * scale - rect.height) / 2),
+      x:box ? Math.max(0,(box.width-rect.width)/2) : 0,
+      y:box ? Math.max(0,(box.height-rect.height)/2) : 0,
     };
+  }
+
+  // img 요소는 stage 전체를 덮으므로 object-fit 여백을 실제 사진과 구분한다.
+  function containsImagePoint(clientX,clientY){
+    if(!ready || image.hidden) return false;
+    const rect = stage.getBoundingClientRect(), box = imageBox(rect);
+    if(!box) return false;
+    const localX = clientX-rect.left, localY = clientY-rect.top;
+    return localX >= box.left && localX <= box.left+box.width
+      && localY >= box.top && localY <= box.top+box.height;
   }
 
   function render(){
@@ -28,6 +43,13 @@ export function createPhotoZoom({stage,zoomIn,zoomOut,reset:resetButton,status})
     if(image){
       image.style.transformOrigin = "center";
       image.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    }
+    const box = imageBox(stage.getBoundingClientRect());
+    // 정보 아이콘은 사진 왼쪽에, 넘김 화살표는 사진 양옆 여백에 배치한다.
+    for(const [name,value] of [["--photo-left",box?.left],["--photo-top",box?.top],
+      ["--photo-right",box ? box.left+box.width : undefined]]){
+      if(value === undefined) stage.style.removeProperty(name);
+      else stage.style.setProperty(name,`${value}px`);
     }
     stage.classList.toggle("is-zoomed",ready && scale > minScale);
     stage.classList.toggle("is-dragging",Boolean(drag));
@@ -156,5 +178,5 @@ export function createPhotoZoom({stage,zoomIn,zoomOut,reset:resetButton,status})
     win.removeEventListener("resize",onResize);
   }
 
-  return {setImage,reset,destroy};
+  return {setImage,reset,destroy,containsImagePoint};
 }

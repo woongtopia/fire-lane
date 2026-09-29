@@ -19,6 +19,15 @@ FILES = ("index.html", "style.css", "config.js")
 DEMO_FILES = ("demo.html", "demo.css")
 DIRECTORIES = ("js", "data", "assets")
 MARKER = "<body>"
+# Keep older snapshots without photo screens supported. Known runtime assets
+# present in the checkout are copied; a missing referenced asset stops staging.
+PHOTO_ASSETS = {
+    "roi-photo.css": ("index.html",),
+    "cctv-photos.css": ("demo.html",),
+    "demo-photo-sites.json": ("js/demo/main.js",),
+    "demo-road-photos.json": ("js/demo/main.js", "js/demo/road-widths.js"),
+    "demo-road-widths.json": ("js/demo/road-widths.js",),
+}
 
 
 def _parse_time(value: str | None) -> datetime:
@@ -74,6 +83,17 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
             raise ValueError(f"incomplete demo file set: {', '.join(missing)}")
         files += DEMO_FILES
         page_entries["demo.html"] = "demo/main.js"
+
+    for asset, consumers in PHOTO_ASSETS.items():
+        referenced = any(
+            (source / consumer).is_file()
+            and asset in (source / consumer).read_text(encoding="utf-8")
+            for consumer in consumers
+        )
+        if referenced and not (source / asset).is_file():
+            raise ValueError(f"required photo asset is missing: {asset}")
+        if (source / asset).is_file():
+            files += (asset,)
 
     if output.exists():
         shutil.rmtree(output)

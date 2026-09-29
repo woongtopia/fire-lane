@@ -93,14 +93,25 @@ test("사진을 먼저 표시하고 정보 보기는 옆 패널을 열며 현재
   ui.open();
   const info = ui.find(".cctv-photo-info"), toggle = ui.find(".cctv-photo-info-toggle");
   assert.equal(info.hidden,true);
-  assert.equal(toggle.textContent,"정보 보기");
+  assert.equal(ui.find(".cctv-photo-close"),null,"사진 닫기 버튼을 표시하지 않는다");
+  assert.equal(toggle.parentElement,ui.find(".cctv-photo-stage"),"정보 아이콘을 사진 영역에 둔다");
+  const icon = toggle.querySelector("svg");
+  assert.ok(icon,"정보 버튼에 SVG 아이콘이 있다");
+  assert.equal(icon.getAttribute("aria-hidden"),"true");
+  assert.equal(toggle.getAttribute("aria-label"),"정보 보기");
+  assert.equal(toggle.title,"정보 보기");
   assert.equal(toggle.getAttribute("aria-expanded"),"false");
   assert.equal(toggle.getAttribute("aria-controls"),info.id);
+  assert.equal(document.activeElement,toggle);
   const image = ui.find(".cctv-photo-image");
   toggle.click();
   assert.equal(info.hidden,false);
+  assert.equal(ui.find("dialog").open,true);
   assert.equal(ui.find("dialog").classList.contains("has-info"),true);
   assert.equal(toggle.getAttribute("aria-expanded"),"true");
+  assert.equal(toggle.getAttribute("aria-label"),"정보 닫기");
+  assert.equal(toggle.title,"정보 닫기");
+  assert.equal(toggle.querySelector("svg"),icon,"토글할 때 아이콘을 텍스트로 바꾸지 않는다");
   assert.equal(ui.find(".cctv-photo-image"),image,"정보를 열어도 사진을 재요청하지 않는다");
   ui.find('[data-photo-action="next"]').click();
   assert.equal(info.hidden,false,"사진 변경 중에도 정보 패널을 유지한다");
@@ -109,9 +120,19 @@ test("사진을 먼저 표시하고 정보 보기는 옆 패널을 열며 현재
   toggle.click();
   assert.equal(info.hidden,true);
   assert.equal(ui.find("dialog").classList.contains("has-info"),false);
+  assert.equal(toggle.getAttribute("aria-label"),"정보 보기");
+  assert.equal(toggle.title,"정보 보기");
+  assert.equal(toggle.getAttribute("aria-expanded"),"false");
+  assert.equal(toggle.querySelector("svg"),icon);
   assert.match(ui.find(".cctv-photo-image").src,/south.jpg$/);
-  toggle.click(); ui.find(".cctv-photo-close").click(); ui.open();
+  toggle.click();
+  document.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
+  ui.open();
   assert.equal(info.hidden,true,"다시 열 때는 사진 우선 화면으로 돌아간다");
+  assert.equal(toggle.getAttribute("aria-label"),"정보 보기");
+  assert.equal(toggle.getAttribute("aria-expanded"),"false");
+  assert.equal(toggle.querySelector("svg"),icon,"다시 열어도 같은 정보 아이콘을 유지한다");
+  assert.equal(document.activeElement,toggle);
 });
 
 test("사진창 안의 좌우 방향키는 한 장씩 넘기고 첫/끝 사진과 닫힌 창에서는 유지한다",t => {
@@ -133,9 +154,9 @@ test("사진창 안의 좌우 방향키는 한 장씩 넘기고 첫/끝 사진�
   assert.equal(ui.find(".cctv-photo-image"),last);
   assert.equal(key("ArrowLeft",document,{altKey:true}),false,"브라우저 단축키를 유지한다");
   assert.equal(ui.find(".cctv-photo-image"),last);
-  key("ArrowLeft",ui.find(".cctv-photo-close"));
+  key("ArrowLeft",ui.find(".cctv-photo-info-toggle"));
   assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 2");
-  ui.find(".cctv-photo-close").click();
+  key("Escape");
   assert.equal(key("ArrowRight"),false);
 });
 
@@ -155,14 +176,14 @@ test("확대된 상태에서 방향키로 사진을 바꾸면 새 사진은 화�
 });
 
 for(const native of [false,true]){
-  test(`${native ? "native" : "fallback"} 모달은 닫기·Esc·cancel 후 포커스를 돌리고 재열기·정리를 지원한다`,t => {
+  test(`${native ? "native" : "fallback"} 모달은 Esc·cancel 후 포커스를 돌리고 재열기·정리를 지원한다`,t => {
     const ui = setup(t,{native});
     const mapFocus = ui.find("#map-focus");
-    for(const method of ["button","escape","cancel"]){
+    for(const method of ["escape","cancel"]){
       mapFocus.focus(); ui.open();
-      assert.equal(document.activeElement,ui.find(".cctv-photo-close"));
-      if(method === "button") ui.find(".cctv-photo-close").click();
-      else if(method === "escape") document.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
+      assert.equal(document.activeElement,ui.find(".cctv-photo-info-toggle"));
+      assert.equal(ui.find(".cctv-photo-close"),null);
+      if(method === "escape") document.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
       else ui.find("dialog").dispatchEvent(new ui.w.Event("cancel",{cancelable:true}));
       assert.equal(ui.find("dialog").open,false);
       assert.equal(document.activeElement,mapFocus);
@@ -204,4 +225,176 @@ test("IPv4·IPv6 루프백에서도 같은 origin 사진을 즉시 연다",t => 
     assert.equal(new URL(ui.find(".cctv-photo-image").src).origin,new URL(url).origin);
     ui.viewer.destroy();
   }
+});
+
+
+// 사진 요소 전체가 아닌 실제 object-fit 사진과 검은 여백을 구분해 클릭한다.
+function blankClickFixture(ui){
+  const stage = ui.find(".cctv-photo-stage"), dialog = ui.find("dialog");
+  stage.getBoundingClientRect = () => ({left:100,top:100,right:900,bottom:700,width:800,height:600});
+  dialog.getBoundingClientRect = () => ({left:80,top:50,right:920,bottom:750,width:840,height:700});
+  Object.defineProperties(ui.find(".cctv-photo-image"),{naturalWidth:{value:400},naturalHeight:{value:600}});
+  ui.imageEvent("load");
+  function pointer(type,x,y,target=stage){
+    const event = new ui.w.Event(type,{bubbles:true,cancelable:true});
+    Object.defineProperties(event,{pointerId:{value:1},button:{value:0},isPrimary:{value:true},
+      clientX:{value:x},clientY:{value:y}});
+    target.dispatchEvent(event);
+  }
+  function click(x,y,target=stage){
+    target.dispatchEvent(new ui.w.MouseEvent("click",{bubbles:true,cancelable:true,button:0,clientX:x,clientY:y}));
+  }
+  function tap(x,y,target=stage){
+    pointer("pointerdown",x,y,target); pointer("pointerup",x,y,target); click(x,y,target);
+  }
+  return {stage,dialog,pointer,click,tap};
+}
+
+for(const native of [false,true]){
+  test((native ? "native" : "fallback")+" 여백 화살표는 창과 정보를 유지하며 방향키·기존 버튼과 한 장씩 이동한다",t=>{
+    const records=[{...groups[0],photos:[...groups[0].photos,
+      {filename:"west.jpg",label:"서쪽",url:"./assets/demo/cctv/west.jpg"}]}];
+    const ui=setup(t,{native,records});ui.open();
+    const box=blankClickFixture(ui);
+    const previous=ui.find('[data-photo-step="-1"]'),next=ui.find('[data-photo-step="1"]');
+    assert.ok(previous&&next,"사진 영역에 좌우 화살표가 있다");
+    for(const [button,name,side] of [[previous,"이전 사진","previous"],[next,"다음 사진","next"]]){
+      assert.equal(button.type,"button");
+      assert.equal(button.getAttribute("aria-label"),name);
+      assert.ok(button.classList.contains("cctv-photo-arrow"));
+      assert.ok(button.classList.contains(`cctv-photo-arrow-${side}`));
+      assert.equal(button.closest(".cctv-photo-stage"),box.stage);
+      assert.equal(button.hidden,false);
+    }
+    const first=ui.find(".cctv-photo-image");
+    assert.equal(previous.disabled,true);assert.equal(next.disabled,false);
+    previous.click();
+    assert.equal(ui.find(".cctv-photo-image"),first,"첫 장의 이전 화살표는 순환·재요청하지 않는다");
+    ui.find(".cctv-photo-info-toggle").click();
+    ui.find('[data-photo-zoom="in"]').click();
+    assert.equal(ui.find(".cctv-photo-zoom-value").textContent,"125%");
+    // SVG까지 클릭해도 버튼의 검은 여백을 모달 닫기 클릭으로 해석하지 않는다.
+    box.tap(850,400,next.querySelector("svg")||next);
+    assert.equal(box.dialog.open,true);
+    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 3","한 번 클릭으로 한 장만 이동한다");
+    assert.match(ui.find(".cctv-photo-image").src,/south.jpg$/);
+    assert.equal(ui.find(".cctv-photo-zoom-value").textContent,"100%");
+    assert.equal(box.stage.classList.contains("is-zoomed"),false);
+    assert.equal(ui.find(".cctv-photo-info").hidden,false);
+    assert.equal(ui.find(".cctv-photo-direction").textContent,"촬영 방향: 남쪽");
+    assert.equal(previous.disabled,false);assert.equal(next.disabled,false);
+    next.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}));
+    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 3 / 3");
+    assert.equal(next.disabled,true);
+    assert.equal(ui.find('[data-photo-action="next"]').disabled,true);
+    const last=ui.find(".cctv-photo-image");
+    next.click();
+    document.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}));
+    assert.equal(ui.find(".cctv-photo-image"),last,"마지막 장에서 클릭·방향키가 첫 장으로 순환하지 않는다");
+    ui.find('[data-photo-action="previous"]').click();
+    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 3");
+    assert.equal(next.disabled,false,"기존 footer 버튼도 여백 화살표 상태를 갱신한다");
+    box.tap(150,400,previous.querySelector("svg")||previous);
+    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 3");
+    assert.equal(previous.disabled,true);
+    assert.equal(box.dialog.open,true);
+    assert.equal(ui.find(".cctv-photo-info").hidden,false);
+    assert.match(ui.find(".cctv-photo-info").textContent,/촬영 방향: 북쪽/);
+  });
+}
+
+test("사진이 한 장이거나 없는 지점에서는 여백 화살표를 숨기고 여러 장 지점에서 복구한다",t=>{
+  const singleSite="CCTV-33333333333333333333333333333333";
+  const records=[...groups,{...groups[0],siteId:singleSite,photos:[groups[0].photos[0]]}];
+  const ui=setup(t,{records});
+  for(const siteId of [singleSite,siteB]){
+    ui.open(siteId);
+    const arrows=[ui.find('[data-photo-step="-1"]'),ui.find('[data-photo-step="1"]')];
+    assert.ok(arrows.every(button=>button?.hidden),"사진이 두 장 미만이면 이동 화살표가 숨겨진다");
+    assert.equal(ui.find("dialog").open,true);
+  }
+  ui.open(siteA);
+  assert.equal(ui.find('[data-photo-step="-1"]').hidden,false);
+  assert.equal(ui.find('[data-photo-step="1"]').hidden,false);
+  assert.equal(ui.find('[data-photo-step="-1"]').disabled,true);
+  assert.equal(ui.find('[data-photo-step="1"]').disabled,false);
+  ui.find('[data-photo-step="1"]').click();
+  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 2");
+});
+
+for(const native of [false,true]){
+  test((native ? "native" : "fallback")+" 사진 안·확대 버튼은 유지하고 검은 여백 클릭만 닫는다",t=>{
+    const ui=setup(t,{native}), focus=ui.find("#map-focus");
+    focus.focus(); ui.open();
+    const box=blankClickFixture(ui);
+    const toggle=ui.find(".cctv-photo-info-toggle"), icon=toggle.querySelector("svg");
+    box.tap(125,125,icon);
+    assert.equal(box.dialog.open,true,"사진 왼쪽 위 아이콘 클릭은 여백 닫기로 처리하지 않는다");
+    assert.equal(ui.find(".cctv-photo-info").hidden,false);
+    assert.equal(toggle.querySelector("svg"),icon);
+    box.tap(125,125,icon);
+    assert.equal(box.dialog.open,true);
+    assert.equal(ui.find(".cctv-photo-info").hidden,true);
+    box.tap(500,400);
+    assert.equal(box.dialog.open,true,"실제 사진 클릭은 닫지 않는다");
+    box.tap(500,650,ui.find('[data-photo-zoom="in"]'));
+    assert.equal(ui.find(".cctv-photo-zoom-value").textContent,"125%");
+    box.tap(275,400);
+    assert.equal(box.dialog.open,true,"확대해 사진이 된 영역은 닫지 않는다");
+    box.tap(150,400);
+    assert.equal(box.dialog.open,false,"확대 후에도 남은 검은 여백은 닫힌다");
+    assert.equal(document.activeElement,focus);
+  });
+  test((native ? "native" : "fallback")+" 창 내부 패딩은 유지하고 창 밖 배경 클릭으로 닫는다",t=>{
+    const ui=setup(t,{native}); ui.open();
+    const box=blankClickFixture(ui);
+    box.tap(90,90,box.dialog);
+    assert.equal(box.dialog.open,true);
+    box.tap(20,20,native ? box.dialog : ui.find(".cctv-photo-backdrop"));
+    assert.equal(box.dialog.open,false);
+  });
+}
+
+test("사진·검은 여백에서 시작한 드래그와 취소된 포인터는 사진창을 닫지 않는다",t=>{
+  const ui=setup(t); ui.open();
+  const box=blankClickFixture(ui);
+  ui.find('[data-photo-zoom="in"]').click();
+  for(const startX of [500,150]){
+    box.pointer("pointerdown",startX,400);
+    box.pointer("pointermove",200,500);
+    box.pointer("pointermove",startX,400);
+    box.pointer("pointerup",startX,400);
+    box.click(startX,400);
+    assert.equal(box.dialog.open,true,"왕복 드래그도 클릭으로 처리하지 않는다");
+  }
+  box.pointer("pointerdown",150,400);
+  box.pointer("pointercancel",150,400);
+  box.click(150,400);
+  assert.equal(box.dialog.open,true);
+  box.tap(150,400);
+  assert.equal(box.dialog.open,false,"드래그·취소 뒤 새 여백 클릭은 정상 동작한다");
+});
+
+test("fallback에서 정보 아이콘이 첫 포커스이며 닫기 버튼 없이 Tab 순환을 유지한다",t=>{
+  const ui=setup(t),mapFocus=ui.find("#map-focus");
+  mapFocus.focus();ui.open();
+  blankClickFixture(ui);
+  const toggle=ui.find(".cctv-photo-info-toggle");
+  const controls=[...ui.find("dialog").querySelectorAll("button:not([disabled]),select:not([disabled])")]
+    .filter(control=>!control.closest("[hidden]"));
+  assert.equal(controls[0],toggle);
+  assert.equal(document.activeElement,toggle);
+  const last=controls.at(-1);
+  last.focus();
+  const tab=new ui.w.KeyboardEvent("keydown",{key:"Tab",bubbles:true,cancelable:true});
+  last.dispatchEvent(tab);
+  assert.equal(tab.defaultPrevented,true);
+  assert.equal(document.activeElement,toggle);
+  const back=new ui.w.KeyboardEvent("keydown",{key:"Tab",shiftKey:true,bubbles:true,cancelable:true});
+  toggle.dispatchEvent(back);
+  assert.equal(back.defaultPrevented,true);
+  assert.equal(document.activeElement,last);
+  last.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
+  assert.equal(ui.find("dialog").open,false);
+  assert.equal(document.activeElement,mapFocus);
 });
