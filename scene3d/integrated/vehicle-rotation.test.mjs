@@ -63,6 +63,7 @@ function fixture(htmlPath='./index.html') {
     },
     select(id){this.selected=id;},
     clearCandidate(){clearCount++;},
+    showRotateHandle(pose){this.handle=pose;},hideRotateHandle(){this.handle=null;},
     remove:id=>records.delete(id),
     restore(record,index){
       const ordered=[...records];draw(record);const added=records.get(record.id);
@@ -73,7 +74,7 @@ function fixture(htmlPath='./index.html') {
   assert.equal(added.ok,true);
   const context={
     state,layer,document,$:id=>nodes.get(id)??null,window:element('WINDOW'),labelNodes:new Map(),readAngleInput,rotateKey,ROTATE_STEP_DEG,
-    selectedId:added.record.id,mode:'idle',drag:null,failed:false,disposed:false,
+    selectedId:added.record.id,mode:'idle',drag:null,rotatePointerId:null,failed:false,disposed:false,
     integrated:htmlPath==='./index.html',
     view:{render(){renderCount++;},focus(){}},
     listen:(target,name,handler)=>target.addEventListener(name,handler),
