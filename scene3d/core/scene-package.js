@@ -259,7 +259,8 @@ export function validateScenePackage(pkg, contract) {
         add(a.source === undefined ? ISSUE.MISSING : ISSUE.INVALID, `${path}.source`,
           `편집 구역 ${a.area_id ?? i}의 출처(source)가 없거나 빈 문자열이다. 경계를 가져온 자료를 적어야 한다`);
       }
-      // 차량 기본 방향. 회전 기능이 후속이라 추가한 차량은 이 방향으로 놓인다(합의 전 제안 필드).
+      // 차량 기본 방향(합의 전 제안 필드). 추가한 차와 돌린 적 없는 차(AREA_DEFAULT)는 놓을 구역의 이 방향을
+      // 따르고, 사용자가 돌린 차(USER_SET)는 자기 절대 방향을 유지한다(core/editor.js HEADING_BASIS).
       const h = a.vehicle_heading, hp = `${path}.vehicle_heading`, name = `편집 구역 ${a.area_id ?? i}의 차량 방향`;
       if (!isObject(h)) {
         add(h === undefined ? ISSUE.MISSING : ISSUE.INVALID, hp, `${name}(vehicle_heading)이 없다`);

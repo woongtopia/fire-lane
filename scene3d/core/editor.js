@@ -1,4 +1,4 @@
-/* scene3d/core/editor.js — 차량 편집 상태(추가·선택·이동·삭제·되돌리기)
+/* scene3d/core/editor.js — 차량 편집 상태(추가·선택·이동·회전·삭제·되돌리기)
    ════════════════════════════════════════════════════════════
    흐름: 준비 확인(gate) → 추가 요청 → 공통 배치 검사(core/placement.js)
          → 확정 기록 완성 → 화면에 붙이기(view.addVehicle) → 메모리 확정.
@@ -10,9 +10,10 @@
      (화면이 그대로면) 확정하지 않고, 그 밖의 차이면 편집을 막는다(VIEW_STATE_DIVERGED).
      추가 시작과 요청 첫머리에서도 대조해, 이미 어긋난 화면에서는 확정하지 않는다.
    ★ 도구는 값 하나(tool)다. 평소에는 선택(SELECT)이고 추가를 켜면 ADD, 선택한 차를 끄는
-     동안은 MOVE 다. 여러 모드가 함께 켜질 수 없다. 추가 모드가 아닐 때의 클릭은 추가 요청으로
-     받지 않는다. 추가와 이동은 한 번 요청하면 결과와 관계없이 끝난다. 도구가 바뀔 때마다
-     세션 번호가 바뀌어(addSession·selectSession·moveSession), 화면 쪽은 누름이 지금 도구에서
+     동안은 MOVE, 회전 고리를 끄는 동안은 ROTATE 다. 여러 모드가 함께 켜질 수 없다. 추가 모드가
+     아닐 때의 클릭은 추가 요청으로 받지 않는다. 추가·이동·고리 회전은 한 번 요청하면 결과와 관계없이
+     끝난다. 도구가 바뀔 때마다 세션 번호가 바뀌어(addSession·selectSession·moveSession·
+     rotateSession), 화면 쪽은 누름이 지금 도구에서
      시작됐는지 가릴 수 있다. 요청과 화면 변경은 동기라 요청 사이에 끼어드는 요청이 없다.
    ★ 선택은 차량 ID 하나(selected)다. 확정 배치·기록·스냅샷에 넣지 않는다. 선택 요청도
      "준비 확인 → 요청 → 검사 → 화면에 강조 → 화면이 보고한 강조 확인 → 메모리 반영"
@@ -25,26 +26,33 @@
      자신은 비교에서 뺀다) → 확정 기록 완성 → 화면에서 옮기기(view.moveVehicle) → 화면이
      보고한 위치(view.vehiclePose) 확인 → 메모리 확정" 을 거친다. 화면이 그대로면 확정하지
      않고, 그 밖의 차이면 편집을 막는다. 거부·취소·실패 때는 이전 확정 배치가 그대로다.
-     놓을 구역의 기본 방향을 쓰므로 다른 방향의 구역으로 옮기면 방향도 그 구역을 따른다
-     (회전 기능이 아니라 추가와 같은 규칙이다).
-   ★ 미리보기(previewAdd·previewMove)는 확정과 같은 판정 함수(evaluate)를 쓴다. 상태를
-     바꾸지 않고 사건도 남기지 않는다(포인터를 움직일 때마다 불린다).
+     방향은 기록의 heading_basis 로 정한다. 돌린 적 없는 차(AREA_DEFAULT)는 놓을 구역의 기본
+     방향을 따라 다른 방향의 구역으로 옮기면 방향도 바뀌고, 사용자가 돌린 차(USER_SET)는 절대
+     방향을 유지한다(2026-09-29 사용자 결정 "절대 방향 유지").
+   ★ 회전은 선택한 차량 하나의 방향만 바꾼다(중심·구역·ID·목록 순서는 그대로). 회전 고리 끌기
+     (beginRotate → previewRotate → commitRotate)와 버튼·키·각도 입력(requestRotate)이 같은 확정
+     경로를 쓴다: 준비 확인 → 선택 대조 → 같은 중심에서 새 방향으로 공통 배치 검사(자기 자신은
+     뺀다) → 확정 기록(USER_SET) → 화면에서 옮기기·자세 확인(commitPose, 이동과 같다) → 메모리
+     확정. 각도 입력 오류는 고치지 않고 거부한다. 방향은 0 이상 360 미만으로 기록한다.
+   ★ 미리보기(previewAdd·previewMove·previewRotate)는 확정과 같은 판정 함수(evaluate)를 쓴다.
+     상태를 바꾸지 않고 사건도 남기지 않는다(포인터를 움직일 때마다 불린다).
    ★ 삭제는 선택 도구에서 선택한 확정 차량 하나만 받는다. 정책 없이도 가능하지만 화면의
      차량 목록·강조를 먼저 대조하고, 지운 뒤 남은 목록 순서와 선택 해제까지 확인해야 확정한다.
      일부만 지워졌거나 확인할 수 없으면 이전 기록을 보존하고 편집을 막는다.
    ★ 화면이 옮기지 못했을 때는 실패한 단계(MOVE_VIEW_CAUSE)와 오류 종류를 남긴다. 편집을 막은
      결과에는 blocked 를 붙인다(확정 기록은 보존했지만 화면이 원래대로인지 확인하지 못했다).
    ★ 미리보기 그리기·화면 사건 처리 중 예상 밖 오류는 app 이 잡아 abortOnError 로 넘긴다.
-     진행 중인 추가·이동을 취소하고 unexpected_error 를 남긴 뒤 화면을 대조한다.
+     진행 중인 추가·이동·고리 회전을 취소하고 unexpected_error 를 남긴 뒤 화면을 대조한다.
    ★ 이번 단위의 화면은 합성 시험 상자(primitive_box, 앞 방향 +x)만 그린다. glTF 모델은
      표시를 구현하지 않았으므로 버튼을 끄고 이유를 보인다.
    ★ 지면 선택 실패 원인은 PICK_CAUSE 한 곳에서 정한다. 목록 밖 원인은 그대로 옮기지
      않고 UNKNOWN 으로 바꾼다(화면 대역이 바뀌어도 로그에 자유 문장이 들어가지 않게).
-   ★ 되돌리기는 같은 세션의 확정 변경만 역순으로 취소한다(core/history.js). 화면의 ID·자세·
-     강조를 전후 대조한 뒤에만 기록을 바꾸고 이력을 소비한다. 선택과 ID 발급 순서는 되돌리지
-     않는다. 저장·회전·다시 실행(Redo)은 없다. 새로 놓은 차를 자동으로 선택하지 않는다.
+   ★ 되돌리기는 같은 세션의 확정 변경(추가·이동·회전·삭제)만 역순으로 취소한다(core/history.js).
+     화면의 ID·자세·강조를 전후 대조한 뒤에만 기록을 바꾸고 이력을 소비한다. 선택과 ID 발급
+     순서는 되돌리지 않는다. 저장·다시 실행(Redo)은 없다. 새로 놓은 차를 자동으로 선택하지 않는다.
    ════════════════════════════════════════════════════════════ */
 import { EVENT, errorName, safeLogId, silentLog } from "./events.js";
+import { normalizeDeg } from "./geometry.js";
 import { EDIT_KIND, UNDO_ERROR, UNDO_VIEW_CAUSE, createHistory, undoTarget } from "./history.js";
 import { checkPlacement, pickArea } from "./placement.js";
 import { POLICY_BASIS, POLICY_ERROR, rulesForMode } from "./policy.js";
@@ -76,8 +84,18 @@ export const PICK_CAUSE = Object.freeze({
   UNKNOWN: "UNKNOWN_PICK_CAUSE",
 });
 
-/** 편집 도구. 값 하나라 여러 모드가 함께 켜질 수 없다. MOVE 는 선택한 차를 끄는 동안만 켜진다. */
-export const TOOL = Object.freeze({ SELECT: "SELECT", ADD: "ADD", MOVE: "MOVE" });
+/**
+ * 편집 도구. 값 하나라 여러 모드가 함께 켜질 수 없다. MOVE 는 선택한 차를 끄는 동안, ROTATE 는
+ * 선택한 차의 회전 고리를 끄는 동안만 켜진다(버튼·키·각도 입력 회전은 선택 도구에서 바로 확정한다).
+ */
+export const TOOL = Object.freeze({ SELECT: "SELECT", ADD: "ADD", MOVE: "MOVE", ROTATE: "ROTATE" });
+
+/**
+ * 확정 기록의 방향이 어디서 왔는가(heading_basis). 이동할 때의 방향을 정한다.
+ * AREA_DEFAULT 놓은 구역의 기본 방향(추가 그대로). 다른 구역으로 옮기면 그 구역의 방향을 따른다.
+ * USER_SET     사용자가 돌린 방향. 다른 구역으로 옮겨도 이 절대 방향을 유지한다.
+ */
+export const HEADING_BASIS = Object.freeze({ AREA_DEFAULT: "AREA_DEFAULT", USER_SET: "USER_SET" });
 
 /** 이동을 시작하지 않았거나 거부한 이유. 지면 점이 없을 때는 추가와 같은 코드를 쓴다. */
 export const MOVE_ERROR = Object.freeze({
@@ -88,18 +106,33 @@ export const MOVE_ERROR = Object.freeze({
 });
 
 /**
- * 화면에서 옮기기가 실패한 단계(거부 사건의 cause). 유지보수 때 옮기기 함수와 위치 확인 함수 중
- * 어디가 고장 났는지 가르려고 둔다. 오류는 종류 이름만 error 로 남기고 본문·좌표는 남기지 않는다.
- * NOT_MOVED        예외 없이 끝났지만 화면 위치가 옛 자리 그대로다(거부하고 계속)
- * MOVED_ELSEWHERE  새 자리도 옛 자리도 아닌 곳으로 옮겼다(편집 차단)
- * THREW_AFTER_MOVE 새 자리로 옮긴 뒤 예외를 던졌다(편집 차단)
- * POSE_UNREADABLE  옮긴 뒤 화면 위치를 읽지 못했다(편집 차단)
+ * 화면에서 옮기기(view.moveVehicle — 이동·회전이 함께 쓴다)가 실패한 단계(거부 사건의 cause).
+ * 유지보수 때 옮기기 함수와 위치 확인 함수 중 어디가 고장 났는지 가르려고 둔다. 오류는 종류 이름만
+ * error 로 남기고 본문·좌표는 남기지 않는다. 자세는 중심과 방향을 함께 뜻한다.
+ * NOT_MOVED        예외 없이 끝났지만 화면 자세가 옛 자세 그대로다(거부하고 계속)
+ * MOVED_ELSEWHERE  새 자세도 옛 자세도 아닌 자세로 놓았다(편집 차단)
+ * THREW_AFTER_MOVE 새 자세로 바꾼 뒤 예외를 던졌다(편집 차단)
+ * POSE_UNREADABLE  바꾼 뒤 화면 자세를 읽지 못했다(편집 차단)
  */
 export const MOVE_VIEW_CAUSE = Object.freeze({
   NOT_MOVED: "VIEW_DID_NOT_MOVE",
   MOVED_ELSEWHERE: "VIEW_MOVED_ELSEWHERE",
   THREW_AFTER_MOVE: "VIEW_THREW_AFTER_MOVE",
   POSE_UNREADABLE: "VIEW_POSE_UNREADABLE",
+});
+
+/**
+ * 회전을 시작하지 않았거나 거부한 이유. 회전은 배치를 바꾸므로 추가·이동과 같은 준비 판정(gate)도 쓴다.
+ * INVALID_ANGLE 각도가 유한한 숫자가 아니거나 0 이상 360 미만이 아니다(고치지 않고 거부한다)
+ * NO_ANGLE      고리로 가리킨 곳에서 방향을 정하지 못했다(지면 평면을 가리키지 않았거나 차 중심). 끄는 중 미리보기와 뗌 확정이 함께 쓴다
+ */
+export const ROTATE_ERROR = Object.freeze({
+  TOOL_NOT_SELECT: "ROTATE_TOOL_NOT_SELECT",
+  NOT_SELECTED: "ROTATE_TARGET_NOT_SELECTED",
+  VIEW_CANNOT_ROTATE: "VIEW_CANNOT_ROTATE",
+  INVALID_ANGLE: "ROTATE_ANGLE_INVALID",
+  NO_ANGLE: "ROTATE_NO_ANGLE",
+  VIEW_ROTATE_FAILED: "VIEW_ROTATE_FAILED",
 });
 
 /** 선택한 확정 차량 하나의 삭제를 거부한 이유. 삭제는 배치 정책을 요구하지 않는다. */
@@ -218,14 +251,16 @@ const knownCause = (pick) => (Object.values(PICK_CAUSE).includes(pick?.cause) ? 
  *            addVehicle·moveVehicle 은 차량의 강조와 차량 목록 순서를 바꾸지 않는다.
  *            moveVehicle 은 같은 ID 차량을 새 기록의 자리·방향으로 옮기며 모두 되거나 아무것도 바뀌지
  *            않는다. vehiclePose 는 화면 차량의 { center_m, heading_deg }(없으면 null)다.
- *            선택 함수가 없는 화면이면 선택만 막고 추가는 계속한다. 이동 함수가 없으면 이동만 막는다.
+ *            선택 함수가 없는 화면이면 선택만 막고 추가는 계속한다. 이동 함수가 없으면 이동·회전만 막는다
+ *            (회전도 moveVehicle·vehiclePose 로 바꾸고 확인한다).
  *            removeVehicle 은 해당 차량 하나와 그 강조만 지우고 나머지 차량의 순서를 보존한다.
  *            삭제 함수가 없으면 삭제만 막는다. 삭제 뒤 ID 목록·강조를 확인한 뒤에만 기록을 바꾼다.
  *            restoreVehicle은 삭제 취소용으로 원래 ID 차량을 원래 순서에 다시 만든다.
  *            되돌리기는 해당 역연산 함수와 vehiclePose가 없으면 막는다(VE-B와 맞출 항목).
  *            누른 곳 판정 pickVehicle(x, y) → { ok: true, placementId } | { ok: false, cause },
- *            지면 판정 pickGround(x, y, 무시할 차량 ID) 와 미리보기 표시(showPreview·hidePreview)는
- *            app 이 부른다(VE-B 와 맞출 항목).
+ *            지면 판정 pickGround(x, y, 무시할 차량 ID) 와 미리보기 표시(showPreview·hidePreview), 회전
+ *            고리(showRotateHandle·hideRotateHandle·pickRotateHandle·pickGroundPlane)는 app 이
+ *            부른다(VE-B 와 맞출 항목).
  * log        core/events.js 로거
  */
 export function createEditor({ result, policyRead, view, log = silentLog }) {
@@ -239,15 +274,17 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
   let diverged = false;
   let selected = null;
   let movingId = null;          // 끌고 있는 차량 ID. 도구가 MOVE 일 때만 값이 있다
+  let rotatingId = null;        // 고리를 돌리고 있는 차량 ID. 도구가 ROTATE 일 때만 값이 있다
   let mismatchCleared = false;  // 이번 요청 중 어긋난 선택을 풀었는가(결과에 붙인다)
   let startSelected = null;     // 이번 선택 요청을 시작할 때의 선택(결과의 changed 를 사실대로 적는다)
 
-  /** 도구를 바꾼다. 바뀔 때만 세션 번호를 올린다. MOVE 를 벗어나면 끌던 차량도 잊는다. */
+  /** 도구를 바꾼다. 바뀔 때만 세션 번호를 올린다. MOVE·ROTATE 를 벗어나면 다루던 차량도 잊는다. */
   function setTool(next) {
     if (tool !== next) {
       tool = next;
       session += 1;
       if (next !== TOOL.MOVE) movingId = null;
+      if (next !== TOOL.ROTATE) rotatingId = null;
     }
   }
 
@@ -326,6 +363,8 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
 
   function basisOf(area, policyBasis) {
     // 값 상태가 계약에 있는 입력만 본다. 고정 객체의 값 상태가 계약에 생기면 여기서 함께 본다.
+    // 사용자가 돌린 방향(USER_SET)도 구역 방향의 값 상태를 함께 본다. 근거를 올리지 않는 쪽이며,
+    // 화면 문구는 이때 방향을 실제값이 아니라 사용자가 돌린 값으로 적는다(app/status-text.js basisText).
     const statuses = [scene.vehicle_asset.value_status, area.value_status, area.vehicle_heading.value_status];
     const allActual = statuses.every((s) => s === VALUE_STATUS.ACTUAL);
     return policyBasis === POLICY_BASIS.AGREED && allActual && MODE[mode] === SOURCE_KIND.REAL
@@ -333,15 +372,16 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
   }
 
   /**
-   * 차량 중심 point 에 놓는 후보를 공통 배치 검사로 판정한다. 추가·이동·미리보기가 모두 이 함수를
-   * 쓴다. excludeId 는 비교에서 뺄 확정 차량(이동하는 자기 자신). 정책이 준비된 뒤에만 부른다.
+   * 차량 중심 point 에 놓는 후보를 공통 배치 검사로 판정한다. 추가·이동·회전·미리보기가 모두 이 함수를
+   * 쓴다. excludeId 는 비교에서 뺄 확정 차량(옮기거나 돌리는 자기 자신). heading 이 null 이면 구역의
+   * 기본 방향이다. 정책이 준비된 뒤에만 부른다.
    * → { ok, reasons, checks, area(구역을 못 고르면 null), check(checkPlacement 결과 또는 null) }
    */
-  function evaluate(point, excludeId) {
+  function evaluate(point, excludeId, heading = null) {
     const picked = pickArea(point, scene.edit_areas);
     if (!picked.ok) return { ok: false, reasons: picked.reasons, checks: picked.checks, area: null, check: null };
     const check = checkPlacement({
-      candidate: { center: point, area: picked.area, dims: scene.vehicle_asset.dimensions_m },
+      candidate: { center: point, area: picked.area, dims: scene.vehicle_asset.dimensions_m, heading },
       buildings: scene.base_objects.filter((o) => o.role === "building"),
       others: placements.filter((p) => p.placement_id !== excludeId),
       rules: rulesForMode(policyRead.policy, mode).rules,
@@ -349,8 +389,11 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
     return { ok: check.ok, reasons: check.reasons, checks: check.checks, area: picked.area, check };
   }
 
-  /** 검사를 통과한 후보로 확정 기록을 만든다. 추가와 이동이 같은 모양의 기록을 쓴다. */
-  function recordFor(placementId, point, area, check) {
+  /**
+   * 검사를 통과한 후보로 확정 기록을 만든다. 추가·이동·회전이 같은 모양의 기록을 쓴다.
+   * headingBasis 는 HEADING_BASIS 값(방향이 구역 기본인지 사용자가 돌린 것인지).
+   */
+  function recordFor(placementId, point, area, check, headingBasis) {
     const asset = scene.vehicle_asset;
     const policyBasis = rulesForMode(policyRead.policy, mode).basis;
     return deepFreeze({
@@ -359,6 +402,7 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
       area_id: area.area_id,
       center_m: [point[0], point[1]],
       heading_deg: check.heading,
+      heading_basis: headingBasis,
       size_basis: asset.size_basis,
       dimensions_m: { length: asset.dimensions_m.length, width: asset.dimensions_m.width, height: asset.dimensions_m.height },
       footprint_m: check.footprint.map(([e, n]) => [e, n]),
@@ -370,21 +414,26 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
   }
 
   /**
-   * 미리보기. 지면 판정 pick 을 받아 확정과 같은 판정을 내고, 그릴 자세를 붙인다.
-   * 구역을 못 고르면 방향을 알 수 없어 자세가 없다(pose: null). 상태를 바꾸거나 사건을 남기지 않는다.
+   * 중심 point·방향 heading(null 이면 구역 기본) 후보의 미리보기. 확정과 같은 판정을 내고 그릴 자세를
+   * 붙인다. 구역을 못 고르면 자세가 없다(pose: null). 상태를 바꾸거나 사건을 남기지 않는다.
    * → { ok, pose: { center_m, heading_deg, dimensions_m } | null, reasons, checks }
    */
-  function preview(pick, excludeId) {
-    if (!pick?.ok || !isPoint(pick.point)) {
-      return { ok: false, pose: null, reasons: [{ code: ADD_ERROR.NO_GROUND_POINT, cause: knownCause(pick) }], checks: null };
-    }
-    const ev = evaluate(pick.point, excludeId);
+  function previewAt(point, excludeId, heading) {
+    const ev = evaluate(point, excludeId, heading);
     const d = scene.vehicle_asset.dimensions_m;
     const pose = ev.check
-      ? { center_m: [pick.point[0], pick.point[1]], heading_deg: ev.check.heading,
+      ? { center_m: [point[0], point[1]], heading_deg: ev.check.heading,
         dimensions_m: { length: d.length, width: d.width, height: d.height } }
       : null;
     return { ok: ev.ok, pose, reasons: ev.reasons, checks: ev.checks };
+  }
+
+  /** 지면 판정 pick 을 받은 미리보기(추가·이동). 지면 점이 없으면 자세가 없다. */
+  function preview(pick, excludeId, heading = null) {
+    if (!pick?.ok || !isPoint(pick.point)) {
+      return { ok: false, pose: null, reasons: [{ code: ADD_ERROR.NO_GROUND_POINT, cause: knownCause(pick) }], checks: null };
+    }
+    return previewAt(pick.point, excludeId, heading);
   }
 
   /**
@@ -418,7 +467,7 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
 
     const ev = evaluate(pick.point, null);
     if (!ev.ok) return reject(ev.reasons, ev.checks);
-    const record = recordFor(`veh-${next}`, pick.point, ev.area, ev.check);
+    const record = recordFor(`veh-${next}`, pick.point, ev.area, ev.check, HEADING_BASIS.AREA_DEFAULT);
 
     const before = placements.map((p) => p.placement_id);
     try {
@@ -781,9 +830,16 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
     return moveResult({ ok: true, stage: "begin", placementId: target });
   }
 
+  /**
+   * 옮길 때 쓸 방향. 사용자가 돌린 차는 그 절대 방향을 유지하고, 아니면 null(놓을 구역의 기본 방향)이다.
+   * 2026-09-29 사용자 결정 "절대 방향 유지". 돌린 적 없는 차는 이동 기능의 기존 규칙 그대로다.
+   */
+  const keptHeading = (record) => (record?.heading_basis === HEADING_BASIS.USER_SET ? record.heading_deg : null);
+  const placementOf = (id) => placements.find((p) => p.placement_id === id);
+
   /** 끄는 동안 포인터가 가리키는 곳의 미리보기. 끌고 있는 차는 비교에서 뺀다. 이동 중이 아니면 null. */
   function previewMove(pick) {
-    return tool === TOOL.MOVE ? preview(pick, movingId) : null;
+    return tool === TOOL.MOVE ? preview(pick, movingId, keptHeading(placementOf(movingId))) : null;
   }
 
   /**
@@ -804,12 +860,24 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
     if (selected !== id || !prev) return rejectMove(id, [{ code: MOVE_ERROR.NOT_SELECTED }]);
     if (!pick?.ok || !isPoint(pick.point)) return rejectMove(id, [{ code: MOVE_ERROR.NO_GROUND_POINT, cause: knownCause(pick) }]);
 
-    const ev = evaluate(pick.point, id);
+    const ev = evaluate(pick.point, id, keptHeading(prev));
     if (!ev.ok) return rejectMove(id, ev.reasons, ev.checks);
-    const record = recordFor(id, pick.point, ev.area, ev.check);
+    const record = recordFor(id, pick.point, ev.area, ev.check, prev.heading_basis);
     // 같은 자리·방향이면 입력이 같아 판정도 같다. 화면을 건드리지 않고 사건도 남기지 않는다.
     if (samePose(record, prev)) return moveResult({ ok: true, changed: false, record: prev, reasons: [], checks: ev.checks });
+    return commitPose(EDIT_KIND.MOVE, prev, record, ev.checks);
+  }
 
+  /**
+   * 검사를 통과한 새 기록 record 로 화면의 같은 ID 차량을 옮기고(view.moveVehicle), 화면이 보고한 자세가
+   * 새 기록과 같을 때만 메모리에 확정한다. 이동·회전이 함께 쓴다(kind 는 EDIT_KIND.MOVE·ROTATE).
+   * 화면이 옛 자세 그대로면 거부하고 계속하며, 그 밖의 차이면 실패 단계를 남기고 편집을 막는다.
+   */
+  function commitPose(kind, prev, record, checks) {
+    const rotate = kind === EDIT_KIND.ROTATE;
+    const failed = rotate ? ROTATE_ERROR.VIEW_ROTATE_FAILED : MOVE_ERROR.VIEW_MOVE_FAILED;
+    const rejectPose = rotate ? rejectRotate : rejectMove;
+    const id = prev.placement_id;
     let moveError;
     try {
       view.moveVehicle(record);
@@ -819,17 +887,18 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
     const read = readPose(id);
     const now = read.pose;
     if (moveError === undefined && samePose(now, record)) {
-      // 화면이 새 자리를 보고했다. 여기부터는 예외가 날 수 없는 대입만 한다. 목록 순서는 그대로다.
-      history.record(EDIT_KIND.MOVE, prev, record, placements.findIndex((p) => p.placement_id === id));
+      // 화면이 새 자세를 보고했다. 여기부터는 예외가 날 수 없는 대입만 한다. 목록 순서는 그대로다.
+      history.record(kind, prev, record, placements.findIndex((p) => p.placement_id === id));
       placements = placements.map((p) => (p.placement_id === id ? record : p));
-      log.emit(EVENT.VEHICLE_MOVED, { ...head(), placement_id: id, area_id: safeLogId(record.area_id) });
-      return moveResult({ ok: true, changed: true, record, previous: prev, reasons: [], checks: ev.checks });
+      log.emit(rotate ? EVENT.VEHICLE_ROTATED : EVENT.VEHICLE_MOVED,
+        { ...head(), placement_id: id, area_id: safeLogId(record.area_id) });
+      return moveResult({ ok: true, changed: true, record, previous: prev, reasons: [], checks });
     }
     if (samePose(now, prev)) {
-      // 화면 위치가 옛 자리임을 확인했다. 화면과 메모리가 같아 편집은 계속한다.
-      return rejectMove(id, [moveError === undefined
-        ? { code: MOVE_ERROR.VIEW_MOVE_FAILED, cause: MOVE_VIEW_CAUSE.NOT_MOVED }
-        : { code: MOVE_ERROR.VIEW_MOVE_FAILED, error: moveError }], ev.checks);
+      // 화면 자세가 옛 자세임을 확인했다. 화면과 메모리가 같아 편집은 계속한다.
+      return rejectPose(id, [moveError === undefined
+        ? { code: failed, cause: MOVE_VIEW_CAUSE.NOT_MOVED }
+        : { code: failed, error: moveError }], checks);
     }
     // 화면과 메모리가 같다고 할 수 없다. 어느 단계가 실패했는지와 오류 종류를 남기고 편집을 막는다.
     let detail;
@@ -837,10 +906,10 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
     else if (samePose(now, record)) detail = withError({ cause: MOVE_VIEW_CAUSE.THREW_AFTER_MOVE }, moveError);
     else detail = withError({ cause: MOVE_VIEW_CAUSE.MOVED_ELSEWHERE }, moveError);
     const reasons = [{ code: EDIT_BLOCK.VIEW_STATE_DIVERGED, ...detail }];
-    // 위치를 못 읽었으면 detail 의 오류는 읽기 오류다. 옮기기 오류도 있었으면 따로 한 줄 남긴다.
-    if (!isPose(now) && moveError !== undefined) reasons.push({ code: MOVE_ERROR.VIEW_MOVE_FAILED, error: moveError });
+    // 자세를 못 읽었으면 detail 의 오류는 읽기 오류다. 옮기기 오류도 있었으면 따로 한 줄 남긴다.
+    if (!isPose(now) && moveError !== undefined) reasons.push({ code: failed, error: moveError });
     markDiverged(detail);
-    return rejectMove(id, reasons, ev.checks);
+    return rejectPose(id, reasons, checks);
   }
 
   /** 끌기 취소(Esc·포인터 잃음). 확정 배치·화면·선택은 그대로다. 사건을 남기지 않는다. */
@@ -851,10 +920,143 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
     return { ok: true, cancelled: true, placementId: id, selected };
   }
 
+  // ── 회전 ──────────────────────────────────────────────
+
+  /**
+   * 회전을 할 수 있는가. 버튼·키·각도 입력의 사용 여부, 요청 거부, 고리 끌기 시작이 같은 판정을 쓴다.
+   * 배치를 바꾸므로 추가·이동과 같은 준비 판정(gate)에 화면의 자세 변경 기능, 선택 도구, 확정 차량
+   * 선택을 더한다.
+   */
+  function rotateGate() {
+    const reasons = [...gate().reasons];
+    if (view && !canMove()) reasons.push({ code: ROTATE_ERROR.VIEW_CANNOT_ROTATE });
+    if (tool !== TOOL.SELECT) reasons.push({ code: ROTATE_ERROR.TOOL_NOT_SELECT });
+    // 편집이 막혔으면 markDiverged 가 선택을 풀었다. 막힌 이유만 보인다(이동 결과와 같다).
+    if (!diverged && (selected === null || !placementOf(selected))) reasons.push({ code: ROTATE_ERROR.NOT_SELECTED });
+    return { ok: reasons.length === 0, reasons };
+  }
+
+  /** 0 이상 360 미만의 유한한 숫자인가. 범위 밖·문자·NaN 은 고치지 않고 거부한다. */
+  const isHeading = (h) => typeof h === "number" && Number.isFinite(h) && h >= 0 && h < 360;
+
+  /**
+   * 회전 요청의 목표 방향. { to } 는 절대 방향(0 이상 360 미만), { by } 는 지금 확정 방향에 더할 도
+   * (유한한 숫자. 결과는 0 이상 360 미만으로 옮긴다). 둘 중 하나만 받는다. 아니면 null.
+   */
+  function targetHeading(prev, input) {
+    const hasTo = Boolean(input) && Object.hasOwn(input, "to");
+    const hasBy = Boolean(input) && Object.hasOwn(input, "by");
+    if (hasTo === hasBy) return null;
+    if (hasTo) return isHeading(input.to) ? normalizeDeg(input.to) : null;
+    // 지금 방향은 0 이상 360 미만으로, 더할 값은 360 으로 나눈 나머지(부호 유지)로 줄인 뒤 더한다. 어느 쪽이든 아주
+    // 크면 그대로 더할 때 작은 쪽의 정밀도를 잃는다(구역 기본 방향 1e17, 더할 값 2^60 등). 나머지(%)는 정확하고,
+    // 부호를 지켜야 ±90° 같은 보통 단계가 줄이기 전과 같은 값이 된다(−90 을 270 으로 바꿔 더하면 반올림이 늘어난다).
+    return typeof input.by === "number" && Number.isFinite(input.by)
+      ? normalizeDeg(normalizeDeg(prev.heading_deg) + (input.by % 360)) : null;
+  }
+
+  function rejectRotate(id, reasons, checks = null, { checkView = true } = {}) {
+    logRejected(EVENT.ROTATE_REJECTED, reasons, { placement_id: id ?? undefined }, { checkView });
+    return moveResult({ ok: false, changed: false, placementId: id, reasons, checks });
+  }
+
+  /**
+   * 확정 차량 id 를 같은 중심에서 새 방향으로 돌린다. 대조 → 준비 판정 → 선택 확인 → 목표 방향
+   * (resolve(prev), 없으면 badAngle 로 거부) → 공통 배치 검사(자기 자신은 뺀다) → 확정 기록(USER_SET)
+   * → 화면 확인·확정(commitPose). 중심·구역·ID·목록 순서는 바꾸지 않는다.
+   */
+  function rotateTo(id, resolve, badAngle) {
+    verifyView();
+    verifySelection();
+    const g = rotateGate();
+    if (!g.ok) return rejectRotate(id, g.reasons);
+    const prev = placementOf(id);
+    // 요청 사이 강조가 어긋나 선택이 바뀌었으면 사용자가 보는 보라색 차와 돌릴 차가 같다고 할 수 없다.
+    if (selected !== id || !prev) return rejectRotate(id, [{ code: ROTATE_ERROR.NOT_SELECTED }]);
+    const heading = resolve(prev);
+    if (heading === null) return rejectRotate(id, [{ code: badAngle }]);
+    // 같은 방향(0°·360° 같은 표기 차이 포함)이면 화면을 건드리지 않고 사건도 남기지 않는다. 방향 근거도 그대로다.
+    if (normalizeDeg(prev.heading_deg) === heading) {
+      return moveResult({ ok: true, changed: false, record: prev, placementId: id, reasons: [], checks: null });
+    }
+    const ev = evaluate(prev.center_m, id, heading);
+    if (!ev.ok) return rejectRotate(id, ev.reasons, ev.checks);
+    return commitPose(EDIT_KIND.ROTATE, prev, recordFor(id, prev.center_m, ev.area, ev.check, HEADING_BASIS.USER_SET), ev.checks);
+  }
+
+  /**
+   * 버튼·키·각도 입력의 회전 요청. input 은 { to: 절대 방향 } 또는 { by: 더할 도 }. 선택 도구에서
+   * 선택한 확정 차량 하나에 바로 적용한다. 추가·이동·고리 회전 중에는 도구·세션·임시 상태를 바꾸지
+   * 않고 거부한다. 선택 도구의 요청은 거부돼도 세션을 바꿔, 누르던 선택·이동·회전 누름을 무효화한다.
+   */
+  function requestRotate(input) {
+    const id = selected;
+    if (tool !== TOOL.SELECT) {
+      return rejectRotate(id, [{ code: ROTATE_ERROR.TOOL_NOT_SELECT }], null, { checkView: false });
+    }
+    session += 1;
+    mismatchCleared = false;
+    return rotateTo(id, (prev) => targetHeading(prev, input), ROTATE_ERROR.INVALID_ANGLE);
+  }
+
+  /**
+   * 선택한 차량 target 의 회전 고리 끌기를 시작한다(포인터가 처음 움직일 때). 선택 도구가 아니면 받지
+   * 않는다. 회전할 수 없거나 target 이 지금 강조된 선택이 아니면 도구를 바꾸지 않고 이유를 돌려준다.
+   * 시작은 확정 배치를 바꾸지 않아 사건을 남기지 않는다. 성공하면 방향 계산에 쓸 중심과 지금 방향
+   * (0 이상 360 미만)을 돌려준다.
+   */
+  function beginRotate(target) {
+    if (tool !== TOOL.SELECT) return { ok: false, ignored: true, reasons: [] };
+    mismatchCleared = false;
+    verifyView();
+    verifySelection();
+    const g = rotateGate();
+    if (!g.ok) return moveResult({ ok: false, stage: "begin", reasons: g.reasons });
+    if (target !== selected) return moveResult({ ok: false, stage: "begin", reasons: [{ code: ROTATE_ERROR.NOT_SELECTED }] });
+    const prev = placementOf(target);
+    setTool(TOOL.ROTATE);
+    rotatingId = target;
+    return moveResult({ ok: true, stage: "begin", placementId: target,
+      center_m: [prev.center_m[0], prev.center_m[1]], heading_deg: normalizeDeg(prev.heading_deg) });
+  }
+
+  /**
+   * 고리를 끄는 동안의 미리보기. heading 은 포인터로 계산한 방향(정하지 못했으면 null). 같은 중심에서
+   * 확정과 같은 판정을 낸다. 회전 중이 아니면 null.
+   */
+  function previewRotate(heading) {
+    if (tool !== TOOL.ROTATE) return null;
+    const prev = placementOf(rotatingId);
+    if (!prev) return { ok: false, pose: null, reasons: [{ code: ROTATE_ERROR.NOT_SELECTED }], checks: null };
+    if (!isHeading(heading)) {
+      return { ok: false, pose: null, checks: null,
+        reasons: [{ code: heading === null ? ROTATE_ERROR.NO_ANGLE : ROTATE_ERROR.INVALID_ANGLE }] };
+    }
+    return previewAt(prev.center_m, rotatingId, normalizeDeg(heading));
+  }
+
+  /** 고리를 뗀 방향 heading(정하지 못했으면 null)으로 돌린다. 결과와 관계없이 고리 회전은 끝난다. */
+  function commitRotate(heading) {
+    if (tool !== TOOL.ROTATE) return { ok: false, ignored: true, changed: false, reasons: [], checks: null };
+    const id = rotatingId;
+    setTool(TOOL.SELECT);
+    mismatchCleared = false;
+    return rotateTo(id, () => (isHeading(heading) ? normalizeDeg(heading) : null),
+      heading === null ? ROTATE_ERROR.NO_ANGLE : ROTATE_ERROR.INVALID_ANGLE);
+  }
+
+  /** 고리 회전 취소(Esc·포인터 잃음). 확정 배치·화면·선택은 그대로다. 사건을 남기지 않는다. */
+  function cancelRotate() {
+    if (tool !== TOOL.ROTATE) return { ok: false, ignored: true };
+    const id = rotatingId;
+    setTool(TOOL.SELECT);
+    return { ok: true, cancelled: true, placementId: id, selected };
+  }
+
   // ── 되돌리기 ──────────────────────────────────────────
 
   const undoMethod = (entry) => ({ [EDIT_KIND.ADD]: "removeVehicle", [EDIT_KIND.MOVE]: "moveVehicle",
-    [EDIT_KIND.DELETE]: "restoreVehicle" })[entry?.kind];
+    [EDIT_KIND.ROTATE]: "moveVehicle", [EDIT_KIND.DELETE]: "restoreVehicle" })[entry?.kind];
 
   /** 동일 장면 세션의 이미 확정된 기록만 복원한다. 새 배치나 정책 합의로 취급하지 않는다. */
   function undoGate() {
@@ -952,7 +1154,7 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
     let phase = "APPLY";
     try {
       if (entry.kind === EDIT_KIND.ADD) view.removeVehicle(entry.placementId);
-      else if (entry.kind === EDIT_KIND.MOVE) view.moveVehicle(entry.before);
+      else if (entry.kind === EDIT_KIND.MOVE || entry.kind === EDIT_KIND.ROTATE) view.moveVehicle(entry.before);
       else view.restoreVehicle(entry.before, entry.index);
     } catch (e) { applyError = errorName(e); }
     // 역연산이 아무것도 하지 않았다면 선택까지 풀지 않는다. 그대로 실패한 요청은 재시도할 수 있다.
@@ -993,7 +1195,7 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
   /**
    * 미리보기 그리기나 화면 사건 처리 중 예상 밖 오류가 났다(app 이 잡아 부른다. 이 경계는 비동기라
    * 시작 단계의 오류 처리에 잡히지 않는다). 사용자가 보고 판단할 표시를 믿을 수 없으므로 진행 중인
-   * 추가·이동을 취소하고, 오류 종류만 unexpected_error 로 남긴다(본문·좌표는 남기지 않는다). 이어서
+   * 추가·이동·고리 회전을 취소하고, 오류 종류만 unexpected_error 로 남긴다(본문·좌표는 남기지 않는다). 이어서
    * 화면을 대조해 어긋났으면 편집을 막는다. 미리보기를 지우지 못했으면(previewCleared false) 확정
    * 상태가 아닌 차가 화면에 남았을 수 있어 편집을 막는다. redraw 는 app 이 넘기는 3D 다시 그리기다.
    * 이 정리로 바뀐 강조까지 그린 뒤 부르며, 던지거나 false 면 화면이 옛 상태를 보일 수 있어 편집을
@@ -1003,7 +1205,7 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
   function abortOnError(code, error, { previewCleared = true, redraw = null } = {}) {
     const fault = Object.values(EDIT_FAULT).includes(code) ? code : EDIT_FAULT.HANDLER_FAILED;
     const was = tool;
-    const id = movingId;
+    const id = movingId ?? rotatingId;
     setTool(TOOL.SELECT);
     log.emit(EVENT.UNEXPECTED_ERROR, { ...head(), code: fault, cause: was, placement_id: id ?? undefined, error: errorName(error) });
     mismatchCleared = false;
@@ -1046,12 +1248,18 @@ export function createEditor({ result, policyRead, view, log = silentLog }) {
     deleteGate, requestDelete,
     undoGate, requestUndo, undoInfo: () => history.info(),
     moveGate, beginMove, previewMove, commitMove, cancelMove, abortOnError,
+    rotateGate, requestRotate, beginRotate, previewRotate, commitRotate, cancelRotate,
     isAdding: () => tool === TOOL.ADD,
     isMoving: () => tool === TOOL.MOVE,
+    isRotating: () => tool === TOOL.ROTATE,
     /** 끌고 있는 차량 ID. 이동 중이 아니면 null. */
     movingId: () => movingId,
     /** 지금 이동의 번호. 이동 중이 아니면 null. */
     moveSession: () => (tool === TOOL.MOVE ? session : null),
+    /** 고리를 돌리고 있는 차량 ID. 고리 회전 중이 아니면 null. */
+    rotatingId: () => rotatingId,
+    /** 지금 고리 회전의 번호. 고리 회전 중이 아니면 null. */
+    rotateSession: () => (tool === TOOL.ROTATE ? session : null),
     /** 지금 켜진 추가 모드의 번호. 추가 모드가 아니면 null. */
     addSession: () => (tool === TOOL.ADD ? session : null),
     /** 지금 선택 도구의 번호. 선택을 받을 수 없으면 null. */
