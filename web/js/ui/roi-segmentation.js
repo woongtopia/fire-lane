@@ -5,6 +5,7 @@ const MAX_RESULT_BYTES = 16*1024*1024;
 const MAX_PHOTO_BYTES = 40*1024*1024;
 
 export function createSegmentationViewer(container, sourceStage, {onResult = () => {}} = {}){
+  const localInference = ["127.0.0.1","localhost","[::1]"].includes(window.location.hostname);
   container.classList.add("roi-segmentation");
   container.innerHTML = [
     '<h3>3. AI 도로·장애물 분할 확인</h3>',
@@ -37,8 +38,8 @@ export function createSegmentationViewer(container, sourceStage, {onResult = () 
   const canAnalyze = () => photo && photoFile && photoFile.size <= MAX_PHOTO_BYTES &&
     photo.width*photo.height <= 40000000;
   const updateActions = () => {
-    el("run").disabled = !canAnalyze() || busy;
-    el("run").textContent = busy ? "도로·장애물 분석 중…" : "AI로 분석하기";
+    el("run").disabled = !localInference || !canAnalyze() || busy;
+    el("run").textContent = busy ? "도로·장애물 분석 중…" : localInference ? "AI로 분석하기" : "AI 실행 · 로컬 서버 전용";
     el("file").disabled = !canAnalyze() || busy;
     el("download").hidden = !resultData;
     container.setAttribute("aria-busy",String(busy));
@@ -65,7 +66,8 @@ export function createSegmentationViewer(container, sourceStage, {onResult = () 
     const tooLarge = !file || file.size > MAX_PHOTO_BYTES || value.width*value.height > 40000000;
     updateActions();
     el("status").textContent = tooLarge ? "분할 비교는 40 MiB·4,000만 픽셀 이하 사진을 지원합니다." :
-      "사진을 열었어요. ‘AI로 분석하기’를 누르면 이 사진에 맞는 결과가 자동으로 연결됩니다.";
+      localInference ? "사진을 열었어요. ‘AI로 분석하기’를 누르면 이 사진에 맞는 결과가 자동으로 연결됩니다." :
+      "공개 지도에서는 AI를 실행할 수 없습니다. ‘저장한 결과 불러오기’로 이 사진의 JSON을 열어 주세요.";
   };
   const opacity = () => {
     el("overlay").style.opacity = String(Number(el("opacity").value)/100);
@@ -141,7 +143,7 @@ export function createSegmentationViewer(container, sourceStage, {onResult = () 
     busy = true; emptyResult(); updateActions();
     el("status").textContent = "도로·장애물 분석 중… 처음 실행은 모델을 읽는 시간이 걸립니다.";
     try {
-      if(!["127.0.0.1","localhost","[::1]"].includes(window.location.hostname))
+      if(!localInference)
         throw new Error("AI 실행은 이 컴퓨터의 localhost 개발 서버에서만 사용할 수 있습니다.");
       const response = await fetch("/api/local-segmentation",{
         method:"POST",headers:{"Content-Type":"application/octet-stream"},body:sourceFile,
@@ -174,5 +176,6 @@ export function createSegmentationViewer(container, sourceStage, {onResult = () 
     document.body.append(link); link.click(); link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),0);
   });
+  updateActions();
   return {setPhoto,clear};
 }

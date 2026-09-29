@@ -13,33 +13,57 @@ const timed = (callback, delay) => {
 export function createRoadWidths({
   fetchImpl = (...args) => globalThis.fetch(...args),
   schedule = timed, cancel = clearTimeout, now = () => Date.now(),
-  pollMs = 1000, maxPollMs = 600000, requestTimeoutMs = 15000,
+  pollMs = 1000, maxPollMs = 600000, requestTimeoutMs = 15000, idlePollMs = 0, snapshotUrl = null,
 } = {}){
   let roads = new Map(), connection = "idle", running = false, pollExpired = false;
   let started = false, stopped = false, timer = null, controller = null, began = 0;
+  let source = "live", snapshotCapturedAt = null;
   const listeners = new Set();
   const notify = () => listeners.forEach(listener => listener());
-  function accept(value){
+  function accept(value, recorded = false){
     if(value?.schema !== SCHEMA || value.error || !Array.isArray(value.roads) || typeof value.running !== "boolean")
       throw new Error("Invalid road-width response");
+    if(recorded){
+      const meta = value.snapshot, ids = new Set(), photos = new Set();
+      const captured = meta?.captured_at;
+      if(meta?.kind !== "recorded_demo" || typeof captured !== "string"
+        || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(captured)
+        || !Number.isFinite(Date.parse(captured)) || value.running || !value.roads.length
+        || value.roads.some(road => {
+          if(!road || typeof road.road_id !== "string" || !road.road_id || ids.has(road.road_id)
+            || !["ready","unavailable","failed"].includes(road.status)
+            || !Array.isArray(road.observations) || !road.observations.length) return true;
+          ids.add(road.road_id);
+          return road.observations.some(observation => {
+            if(!observation || observation.road_id !== road.road_id
+              || typeof observation.photo_id !== "string" || !observation.photo_id || photos.has(observation.photo_id)
+              || !["estimated","unavailable","failed"].includes(observation.status)
+              || (observation.status === "estimated" ? !validWidth(observation.width_m) : observation.width_m !== null)) return true;
+            photos.add(observation.photo_id);
+            return false;
+          });
+        })) throw new Error("Invalid recorded road-width snapshot");
+    }
+    source = recorded ? "snapshot" : "live";
+    snapshotCapturedAt = recorded ? value.snapshot.captured_at : null;
     roads = new Map(value.roads.filter(road => typeof road?.road_id === "string")
       .map(road => [road.road_id, road]));
     running = value.running;
     connection = "online";
     notify();
   }
-  async function request(method = "GET"){
+  async function request(method = "GET", recorded = false){
     controller = new AbortController();
     const timeout = schedule(() => controller?.abort(), requestTimeoutMs);
     try {
-      const response = await fetchImpl(method === "POST" ? `${API}/analyze` : API, {
+      const response = await fetchImpl(recorded ? snapshotUrl : method === "POST" ? `${API}/analyze` : API, {
         method, credentials:"same-origin", mode:"same-origin", cache:"no-store",
         signal:controller.signal,
         ...(method === "POST" ? {headers:{"Content-Type":"application/json"}, body:"{}"} : {}),
       });
-      if(!response.ok) throw new Error(`Road-width API HTTP ${response.status}`);
+      if(!response.ok) throw Object.assign(new Error(`Road-width API HTTP ${response.status}`), {status:response.status});
       const result = await response.json();
-      if(!stopped) accept(result);
+      if(!stopped) accept(result,recorded);
     } finally {
       cancel(timeout);
       controller = null;
@@ -52,19 +76,23 @@ export function createRoadWidths({
     notify();
   }
   function next(){
-    if(stopped || !running) return;
-    if(now() - began >= maxPollMs){
+    if(stopped || source === "snapshot") return;
+    if(running && !pollExpired && now() - began >= maxPollMs){
       pollExpired = true;
       notify();
-      return;
     }
+    // 경로에 쓰는 store는 분석 완료 뒤에도 상태만 재조회한다. 재추론하지 않는다.
+    const delay = running && !pollExpired
+      ? Math.min(pollMs, maxPollMs - (now() - began)) : idlePollMs;
+    if(!(delay > 0)) return;
     timer = schedule(async () => {
       timer = null;
-      try { await request(); next(); } catch { unavailable(); }
-    }, Math.min(pollMs, maxPollMs - (now() - began)));
+      try { await request(); } catch { unavailable(); }
+      next();
+    }, delay);
   }
   return {
-    get(roadId){ return {connection, running, pollExpired, road:roads.get(roadId) ?? null}; },
+    get(roadId){ return {connection, running, pollExpired, source, snapshotCapturedAt, road:roads.get(roadId) ?? null}; },
     subscribe(listener){ listeners.add(listener); return () => listeners.delete(listener); },
     async start(){
       if(started || stopped) return;
@@ -73,13 +101,17 @@ export function createRoadWidths({
       connection = "connecting";
       notify();
       try {
-        await request();
-        if(stopped) return;
+        try { await request(); } catch(error) {
+          // API가 없는 정적 배포에서만 명시된 저장 결과를 읽는다. 서버 장애는 숨기지 않는다.
+          if(stopped || error.status !== 404 || !snapshotUrl) throw error;
+          await request("GET",true);
+        }
+        if(stopped || source === "snapshot") return;
         const needsAnalysis = [...roads.values()].some(road => ["pending", "failed"].includes(road.status)
           || road.observations?.some(observation => ["pending", "failed"].includes(observation.status)));
         if(!running && needsAnalysis) await request("POST");
         next();
-      } catch { unavailable(); }
+      } catch { unavailable(); next(); }
     },
     stop(){
       stopped = true;
@@ -90,7 +122,7 @@ export function createRoadWidths({
   };
 }
 
-export const roadWidths = createRoadWidths();
+export const roadWidths = createRoadWidths({idlePollMs:15000,snapshotUrl:"./demo-road-widths.json"});
 
 export function stopRoadWidthsOnPageHide(event, store = roadWidths){
   // bfcache 복원에서는 같은 모듈·구독이 재사용된다.
@@ -139,6 +171,43 @@ function minimumEvidence(observation){
   const percent = position => Math.round(position/source.height*100);
   return {position:percent(y),start:percent(yStart),end:percent(yEnd),
     alternative:diagnostics.multiple_complete_paths};
+}
+
+// 데모의 사진별 비교 입력. 전체 도로 폭·정식 passability는 생성하지 않는다.
+export function photoWidthObservations(roadId, referenceWidth, store = roadWidths){
+  const {connection, road, pollExpired} = store.get(roadId);
+  if(connection !== "online") return {kind:"unavailable", observations:[], total:0,
+    reason:connection === "idle" || connection === "connecting" ? "AI 서버 확인 중" : "AI 서버 미연결"};
+  if(!road) return {kind:"unregistered", observations:[], total:0, reason:"연결 사진 없음 · 도면 폭 비교"};
+  const all = Array.isArray(road.observations) ? road.observations : [];
+  const observations = all.filter(o => o && o.status === "estimated"
+    && road.road_id === roadId && o.road_id === roadId
+    && typeof o.photo_id === "string" && o.photo_id.length > 0
+    && /^[a-f0-9]{64}$/.test(o.source?.sha256)
+    && o.source_sha256 === o.source.sha256
+    && validWidth(referenceWidth) && Math.abs(o.reference_width_m-referenceWidth) < 1e-6
+    && minimumEvidence(o));
+  const complete = all.length > 0 && observations.length === all.length;
+  const labels = [
+    ["analyzing", pollExpired ? "분석 지연" : "분석 중"],
+    ["pending", "분석 대기 · 새로고침으로 시작"],
+    ["failed", "분석 실패"],
+    ["unavailable", "산출 불가"],
+    ["invalid", "근거 불일치 · 재분석 필요"],
+  ];
+  const counts = new Map();
+  for(const observation of all){
+    if(observations.includes(observation)) continue;
+    const state = labels.some(([key]) => key === observation?.status)
+      ? observation.status : "invalid";
+    counts.set(state,(counts.get(state) || 0)+1);
+  }
+  const details = labels.filter(([state]) => counts.has(state))
+    .map(([state,label]) => `${counts.get(state)}장 ${label}`).join(" · ");
+  const reason = complete ? "연결 사진별 AI 추정 폭 비교"
+    : all.length ? `연결 사진 ${all.length}장 중 ${details}`
+    : "연결 사진 없음 · 분석 근거 미확인";
+  return {kind:complete ? "complete" : "incomplete", observations, total:all.length, reason};
 }
 
 function observationHTML(observation, pollExpired){

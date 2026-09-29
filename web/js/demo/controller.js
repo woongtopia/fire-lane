@@ -5,17 +5,20 @@ import { DETOUR_DEMO, initComparison, drawComparison, clearComparison,
   comparisonHTML, frameComparison, drawWidthOverview, frameWidthOverview } from "./route-comparison.js";
 import { S } from "../state.js";
 import { createVehicleWidthDemo } from "./vehicle-width.js";
+import { roadWidths } from "./road-widths.js";
 
-export function createDemoRouteView(context,{autoStart=true,widthDemo=false}={}){
+export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWidths=false,roadWidthStore=roadWidths}={}){
   let active = false, assumed = false, result = null;
   let stage = widthDemo ? "overview" : "routes";
   let preserveView = false;
   initComparison();
-  const vehicleWidth = widthDemo ? createVehicleWidthDemo(() => {
+  const refreshWidths = () => {
     preserveView = true;
-    context.refresh({frame:false});
-    preserveView = false;
-  }) : null;
+    try { context.refresh({frame:false}); } finally { preserveView = false; }
+  };
+  const vehicleWidth = widthDemo ? createVehicleWidthDemo(refreshWidths,
+    {photoStore:aiWidths ? roadWidthStore : null,aiEnabled:aiWidths}) : null;
+  const unsubscribeAI = widthDemo && aiWidths ? roadWidthStore.subscribe(refreshWidths) : null;
   const steps = widthDemo ? document.querySelector(".demo-stage-controls") : null;
   const selectStep = e => {
     const next = e.target.closest("[data-demo-stage]")?.dataset.demoStage;
@@ -23,7 +26,7 @@ export function createDemoRouteView(context,{autoStart=true,widthDemo=false}={})
   };
   steps?.addEventListener("click",selectStep);
   S.map.on("remove",() => {
-    vehicleWidth?.destroy(); steps?.removeEventListener("click",selectStep);
+    unsubscribeAI?.(); vehicleWidth?.destroy(); steps?.removeEventListener("click",selectStep);
   });
 
   function syncStage(){
@@ -41,7 +44,8 @@ export function createDemoRouteView(context,{autoStart=true,widthDemo=false}={})
     if(next === "overview") frameWidthOverview();
   }
   function showDemo({overview=false}={}){
-    active = true; assumed = true;
+    // 폭 시연의 예시는 출발·도착만 준비한다. 고정 차단 가정은 폭 재판정을 막는다.
+    active = true; assumed = !widthDemo;
     if(widthDemo) stage = overview ? "overview" : "routes";
     syncStage();
     context.setPoints(structuredClone(DETOUR_DEMO.from),structuredClone(DETOUR_DEMO.to));
@@ -70,10 +74,18 @@ export function createDemoRouteView(context,{autoStart=true,widthDemo=false}={})
       result = computeRouteComparison(from,to,assumed ? DETOUR_DEMO : null,vehicleWidth?.options());
       if(vehicleWidth){
         result.widthDemo = vehicleWidth.describe();
+        // 목적지 확대 범위는 통행 가정과 분리한다. 다른 목적지는 해당 경로를 사용한다.
+        if(to.roadC?.every((v,i) => v === DETOUR_DEMO.to.roadC[i])){
+          const focusUids = new Set([...DETOUR_DEMO.blockedUids,...DETOUR_DEMO.openedUids]);
+          result.focusFeatures = result.evaluatedFeatures.filter(f => focusUids.has(f.properties.seg_uid));
+        }
         if(result.widthDemo.required == null){
           result.vehicle = {...result.vehicle,ok:false,features:[],meters:null,
             reason:"차량 폭을 입력하거나 제원이 있는 차량을 선택하세요."};
         }
+        if(result.widthDemo.aiEnabled && !result.vehicle.ok && result.widthDemo.required != null)
+          result.vehicle.reason = "AI 폭 부족·미확인 구간을 제외한 예상 경로를 찾지 못했습니다. " + (result.vehicle.reason || "");
+        result.aiFeatures = result.evaluatedFeatures.filter(f => f.properties.demo_width_source === "photo");
         vehicleWidth.update(result);
       }
       drawComparison(result,assumed,{preserveView});
@@ -94,7 +106,7 @@ export function createDemoRouteView(context,{autoStart=true,widthDemo=false}={})
     },
     viewHTML(){
       return result?.baseline?.ok && result?.vehicle?.ok
-        ? `<div class="compare-actions compare-view"><button type="button" data-act="compare-frame">전체 경로 보기</button>${assumed ? '<button type="button" data-act="compare-detail">목적지 골목 확대</button>' : ""}</div>` : "";
+        ? `<div class="compare-actions compare-view"><button type="button" data-act="compare-frame">전체 경로 보기</button>${assumed || result.focusFeatures?.length || result.aiFeatures?.length ? '<button type="button" data-act="compare-detail">목적지 골목 확대</button>' : ""}</div>` : "";
     },
     frame(){
       if(widthDemo && stage === "overview"){ frameWidthOverview(); return true; }

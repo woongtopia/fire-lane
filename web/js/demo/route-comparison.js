@@ -39,6 +39,13 @@ function refreshWidthTip(){
   tip.style.left = Math.max(8, Math.min(x+14, width-(tip.offsetWidth || 230)-8))+"px";
   tip.style.top = Math.max(8, Math.min(y+14, height-tip.offsetHeight-8))+"px";
 }
+function updateWidthTip(features){
+  if(!activeWidthTip) return;
+  const feature = features.find(f => f.properties?.seg_uid === activeWidthTip.properties.seg_uid);
+  if(!feature){ clearWidthTip(); return; }
+  activeWidthTip.properties = feature.properties;
+  refreshWidthTip();
+}
 function clearWidthTip(){
   activeWidthTip = null;
   const tip = document.getElementById("tip");
@@ -121,6 +128,9 @@ export function initComparison(){
   map.addLayer({id:"compare-points-label",type:"symbol",source:"compare-points",minzoom:18,
     layout:{"text-field":["get","label"],"text-size":15,"text-anchor":"top","text-offset":[0,0.8],"text-allow-overlap":true},
     paint:{"text-color":"#ffffff","text-halo-color":"#101623","text-halo-width":2.5}});
+  // SVG 경로의 아이콘 마스크 안에서도 native 판정선이 마커를 덮지 않게 한다.
+  for(const id of ["m-cctv-sign","od-dot","od-pin"])
+    if(map.getLayer?.(id)) map.moveLayer?.(id);
 }
 
 function put(id, features){ S.map.getSource?.(id)?.setData({type:"FeatureCollection",features}); }
@@ -138,7 +148,7 @@ export function clearComparison({preserveView=false}={}){
   setMiniVerdictsVisible(true);
   setMiniRouteVerdicts([]);
   if(!preserveView) setMiniComparison(null);
-  clearWidthTip();
+  if(!preserveView) clearWidthTip();
   document.body.classList.remove("route-comparing");
   const key = document.querySelector("#compare-map-key");
   if(key) key.hidden = true;
@@ -147,12 +157,13 @@ export function clearComparison({preserveView=false}={}){
 
 export function drawComparison(result, demo = false,{preserveView=false}={}){
   clearComparison({preserveView});
-  if(!result) return;
+  if(!result){ clearWidthTip(); return; }
   // 전체 판정선은 숨기고 계산 결과에 포함된 도로만 별도 표시한다.
   hideSourceVerdicts();
   setMiniVerdictsVisible(false);
   const verdictFeatures = [result.baseline,result.vehicle].flatMap(route => route?.ok ? route.features : []);
   put("compare-verdicts",verdictFeatures);
+  updateWidthTip(verdictFeatures);
   setMiniRouteVerdicts(verdictFeatures);
   document.body.classList.add("route-comparing");
   const accessLines = [], points = [];
@@ -181,7 +192,7 @@ export function drawComparison(result, demo = false,{preserveView=false}={}){
   if(result.baseline?.ok || result.vehicle?.ok) setMiniComparison({
     baseline:result.baseline?.ok ? result.baseline.features : [],
     vehicle:result.vehicle?.ok ? result.vehicle.features : [],
-    focusFeatures:demo ? result.assumedFeatures : verdictFeatures,colors:COLORS,
+    focusFeatures:result.focusFeatures || (demo ? result.assumedFeatures : result.aiFeatures?.length ? result.aiFeatures : verdictFeatures),colors:COLORS,
     widthDemo:result.widthDemo,assumed:demo},{preserveView});
   else setMiniComparison(null);
   put("compare-access",accessLines);
@@ -189,8 +200,8 @@ export function drawComparison(result, demo = false,{preserveView=false}={}){
   const key = mapKey();
   key.innerHTML = `<b>${esc(S.od?.from?.name || "출발")} → ${esc(S.od?.to?.name || "도착")}</b>
     <div><span class="baseline">┄ 일반 내비 방식 <strong>${meters(result.baseline?.meters)}</strong></span>
-    <span class="vehicle">━ 소방차 경로 <strong>${result.vehicle?.ok ? meters(result.vehicle.meters) : "경로 없음"}</strong></span></div>
-    <small>${result.widthDemo ? widthBasisHTML(result.widthDemo) : demo ? "CCTV 판정 가정: 서쪽 불가 · 동쪽 가능 / 원래 두 도로는 노랑" : "일반 내비 방식은 거리 기준 시뮬레이션 · 차량 경로는 통행 불가 제외"}<br>경로 아래 = ${result.widthDemo ? "차량 폭 비교색 · 도면 기준 시연" : "원자료 판정색"}</small>`;
+    <span class="vehicle">━ ${result.widthDemo?.aiEnabled ? "AI 반영 예상 경로" : "소방차 경로"} <strong>${result.vehicle?.ok ? meters(result.vehicle.meters) : "경로 없음"}</strong></span></div>
+    <small>${result.widthDemo ? widthBasisHTML(result.widthDemo) : demo ? "CCTV 판정 가정: 서쪽 불가 · 동쪽 가능 / 원래 두 도로는 노랑" : "일반 내비 방식은 거리 기준 시뮬레이션 · 차량 경로는 통행 불가 제외"}<br>경로 아래 = ${result.widthDemo ? widthSourceText(result.widthDemo) : "원자료 판정색"}</small>`;
 }
 
 function hideSourceVerdicts(){
@@ -212,13 +223,19 @@ export function drawWidthOverview(result,{preserveView=false}={}){
   hideSourceVerdicts();
   const features = result.evaluatedFeatures;
   put("demo-overview",features);
+  updateWidthTip(features);
   S.map.setLayoutProperty("demo-overview-line","visibility","visible");
   setMiniComparison(null,{preserveView});
   setMiniWidthOverview(features);
   setMiniVerdictsVisible(false);
   mapKey().innerHTML = `<b>① 전체 도로 · 차량 폭 판정</b>
     <div>${features.length}개 구간 · 차량 폭을 바꾸면 색이 바뀝니다</div>
-    <small>${widthBasisHTML(result.widthDemo)}<br>주변 연결 도로 포함 · 원본 지도와 같은 범위<br>도면 폭 기준 시연 · 장애물·회전 조건 미반영<br>확인 후 ② 선택 경로 비교</small>`;
+    <small>${widthBasisHTML(result.widthDemo)}<br>주변 연결 도로 포함 · 원본 지도와 같은 범위<br>${widthSourceText(result.widthDemo)}<br>확인 후 ② 선택 경로 비교</small>`;
+}
+
+function widthSourceText(v){
+  return v?.aiEnabled ? "AI 사진 폭 반영 · 미등록 도로는 도면 폭 · 보정 전·현장 미검증"
+    : "도면 폭 기준 시연 · 장애물·회전 조건 미반영";
 }
 
 function widthBasisHTML(v){
@@ -239,25 +256,26 @@ export function comparisonHTML(result, demo = false){
   if(!result) return "";
   const {baseline,vehicle} = result;
   const card = (kind, route) => `<article class="compare-card ${kind}">
-    <div class="compare-card-head"><b><i></i>${kind === "baseline" ? "일반 내비 방식" : "소방차 경로"}</b>
+    <div class="compare-card-head"><b><i></i>${kind === "baseline" ? "일반 내비 방식" : result.widthDemo?.aiEnabled ? "AI 반영 예상 경로" : "소방차 경로"}</b>
       <strong>${route?.ok ? meters(route.meters) : "경로 없음"}</strong></div>
     <p>${kind === "baseline" ? "거리 우선 · 소방차 폭 제한 미적용" : result.widthDemo
-      ? "선택 차량 폭 기준 · 빨강 제외 · 거리 최단" : demo
+      ? result.widthDemo.aiEnabled ? "AI 폭 부족·사진 미확인 제외 · 거리 최단" : "선택 차량 폭 기준 · 빨강 제외 · 거리 최단" : demo
       ? "CCTV 확인 결과 가정 · 통행 불가 골목 제외" : route?.costMode === "distance-fallback"
         ? "차량 비용 미적용 · 거리 기준 · 통행 불가 제외" : "현재 중형펌프차 비용 기준 · 통행 불가 제외"}</p>
     ${route?.ok ? `<div class="compare-result">${kind === "baseline"
       ? result.widthDemo && result.widthDemo.required == null ? "차량 폭 미입력 · 제외 구간 미산출"
-        : `소방차 제외 구간 <b>${meters(route.excludedMeters ?? 0)}</b> 포함`
+        : `${result.widthDemo?.aiEnabled ? "폭 부족 구간" : "소방차 제외 구간"} <b>${meters(route.excludedMeters ?? 0)}</b> 포함`
       : `${route.segCount}개 도로 구간`}</div>${result.widthDemo ? routeWidthStats(route) : ""}${accessText(route)}`
       : `<p class="compare-error">${esc(route?.reason || "경로를 계산하지 못했습니다.")}</p>`}
   </article>`;
   const sameEnds = baseline?.ok && vehicle?.ok && baseline.access.every((a,i) =>
     a.roadCoordinate.every((v,j) => Math.abs(v-vehicle.access[i].roadCoordinate[j]) < 1e-9));
+  const difference = vehicle?.meters - baseline?.meters;
   return `<div class="compare-cards">${card("baseline",baseline)}${card("vehicle",vehicle)}</div>
     ${baseline?.ok && vehicle?.ok ? `<p class="compare-difference">${sameEnds
-      ? `같은 도로 출발·도착점 · 거리 차이 <b>${meters(Math.abs(vehicle.meters-baseline.meters))}</b>${vehicle.meters >= baseline.meters ? " 더 이동" : " 덜 이동"}`
+      ? `같은 도로 출발·도착점 · 거리 차이 <b>${meters(Math.abs(difference))}</b>${Math.abs(difference) < 0.5 ? "" : difference > 0 ? " 더 이동" : " 덜 이동"}`
       : "실제 도로 출발·도착점이 다릅니다. 각 경로의 남은 접근 구간을 확인하세요."}</p>` : ""}
-    <p class="compare-basis">${demo ? result.widthDemo ? "관제 확인 상황을 가정한 발표 시나리오입니다.<br>" : "발표 시나리오 · 실제 CCTV 분석 결과가 아닙니다. <br>" : ""}${result.widthDemo ? "도면 폭 비교 · 노랑/회색 회피 가중치 미적용<br>" : ""}일반 내비 방식은 거리 기준 시뮬레이션입니다. <br>일방통행·회전제한·실시간 교통 미반영</p>`;
+    <p class="compare-basis">${demo ? result.widthDemo ? "관제 확인 상황을 가정한 발표 시나리오입니다.<br>" : "발표 시나리오 · 실제 CCTV 분석 결과가 아닙니다. <br>" : ""}${result.widthDemo ? widthSourceText(result.widthDemo)+"<br>노랑/도면 회색 회피 가중치 미적용<br>" : ""}일반 내비 방식은 거리 기준 시뮬레이션입니다. <br>일방통행·회전제한·실시간 교통 미반영</p>`;
 }
 
 function routeWidthStats(route){
@@ -269,7 +287,7 @@ function routeWidthStats(route){
 }
 
 export function frameComparison(result, detail = false){
-  const coordinates = detail ? (result?.assumedFeatures || []).flatMap(f => f.geometry.coordinates)
+  const coordinates = detail ? (result?.focusFeatures || (result?.aiFeatures?.length ? result.aiFeatures : result?.assumedFeatures || [])).flatMap(f => f.geometry.coordinates)
     : [result?.baseline,result?.vehicle].flatMap(r => r?.ok
     ? [...r.features.flatMap(f => f.geometry.coordinates), ...(r.access || []).flatMap(a => [a.placeCoordinate,a.roadCoordinate])] : []);
   if(!coordinates.length) return;

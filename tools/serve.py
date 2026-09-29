@@ -17,9 +17,12 @@ tools/serve.py — web/ 개발 서버. 캐시를 끈다.
 사용:
     uv run python tools/serve.py           # 8000
     uv run python tools/serve.py 8080
-    uv run python tools/serve.py 8000 --host 127.0.0.1
+    uv run python tools/serve.py 8000 --host 127.0.0.1 --model-dir <모델 폴더>
     uv run python tools/serve.py --scene3d        # 3D 편집 골격. 127.0.0.1:8000
     uv run python tools/serve.py --scene3d 8080
+
+기본 web 주소는 이 PC의 127.0.0.1이다. GIS 파일과 등록 사진 AI 분석 API를 같은
+서버에서 제공한다. --host 0.0.0.0으로 파일을 공유할 때는 AI API를 허용하지 않는다.
 
 ★ `--scene3d` 는 앱이 계약 정본(장면 계약·배치 정책 초안)을
   읽어야 해서 저장소 루트를 기준으로 연다. 루트 전체(.env·data 등)를 내주지
@@ -37,6 +40,7 @@ import argparse
 import ipaddress
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -110,6 +114,8 @@ API_PATH = "/api/local-segmentation"
 WIDTH_API_PATH = "/api/road-widths"
 MAX_RESULT_BYTES = 16 * 1024 * 1024
 WORKER_TIMEOUT_SECONDS = 180
+REJECT_DRAIN_MAX_BYTES = 64 * 1024
+REJECT_DRAIN_TIMEOUT_SECONDS = 0.2
 
 
 class LocalAnalysisError(ValueError):
@@ -253,6 +259,14 @@ def is_loopback(address: str) -> bool:
 class StaticNoCacheHandler(SimpleHTTPRequestHandler):
     """양쪽 모드의 정적 파일 캐시 처리만 공유한다. 분석 API는 포함하지 않는다."""
 
+    def send_head(self):
+        # 예전 서버에서 저장한 조건부 요청도 새 로컬 파일로 응답한다.
+        # Last-Modified 응답 헤더만 빼면 SimpleHTTPRequestHandler가 304를 낸다.
+        for name in ("If-Modified-Since", "If-None-Match"):
+            if name in self.headers:
+                del self.headers[name]
+        return super().send_head()
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
         self.send_header("Pragma", "no-cache")
@@ -280,7 +294,31 @@ class NoCacheHandler(StaticNoCacheHandler):
             return
         super().log_message(fmt, *args)
 
+    def finish(self):
+        super().finish()
+        if not getattr(self, "_drain_rejected_post", False):
+            return
+        # Flush/half-close the response before discarding a bounded amount of late
+        # request data. Closing with unread bytes can reset the JSON response on
+        # Windows. This transport cleanup never passes rejected bytes to analysis.
+        try:
+            self.connection.shutdown(socket.SHUT_WR)
+            deadline = time.monotonic() + REJECT_DRAIN_TIMEOUT_SECONDS
+            remaining = REJECT_DRAIN_MAX_BYTES
+            while remaining > 0:
+                timeout = deadline - time.monotonic()
+                if timeout <= 0:
+                    break
+                self.connection.settimeout(timeout)
+                chunk = self.connection.recv(min(8192, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        except OSError:
+            pass
+
     def json_response(self, status: int, payload: dict):
+        self._drain_rejected_post = self.command == "POST" and status >= 400
         data = json.dumps(payload, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
         self.close_connection = True
         self.send_response(status)
