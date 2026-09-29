@@ -102,6 +102,7 @@ export function initRoiPhoto(segments){
     <header class="roi-photo-head"><div><span class="roi-photo-tag">기획서 기반 · 사진 분석 준비</span>
       <h2>사진 기반 통행 폭 분석</h2></div><div class="roi-photo-head-actions"><button id="roi-photo-expand" type="button" aria-pressed="false">분석 크게 보기</button><a href="./">기본 지도 ↗</a></div></header>
     <div class="roi-photo-body">
+      <p class="roi-photo-note">새 AI 분석은 모델을 준비한 로컬 서버에서만 실행됩니다. 공개 지도에서는 사진과 저장한 분석 결과 JSON을 열어 확인할 수 있습니다.</p>
       <p class="roi-photo-flow">사진·기준 폭 → 도로·장애물 구분 → 연결 통로 폭 → 보정·통행 판정 → GIS·경로</p>
       <p class="roi-photo-intro">사진의 통로 비율에 선택한 도로의 GIS 폭을 적용해 추정합니다. 실측 폭이 있으면 선택해 비교할 수 있으며, 통행 판정은 아직 하지 않습니다.</p>
       <section class="roi-photo-road-section">

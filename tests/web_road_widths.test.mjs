@@ -302,3 +302,125 @@ test("기준선·선택 구간·픽셀 길이가 ROI 단면과 일치하지 않�
     assert.match(html,/근거 불일치 · 재분석 필요/);assert.doesNotMatch(html,/2\.68 m|최소 위치:|분석 범위:/);
   }
 });
+
+
+test("경로용 상태 조회는 완료 후에도 단절·입력 무효화를 감지하고 재추론하지 않는다", async () => {
+  const timer=clock(), calls=[];
+  const values=[response(snapshot([road()])),new Error("offline"),
+    response(snapshot([road({status:"pending",observations:[observation({status:"pending",width_m:null})]})]))];
+  const store=createRoadWidths({...timer,idlePollMs:15000,fetchImpl:async (_url,options)=>{
+    calls.push(options.method);
+    const value=values.shift();
+    if(value instanceof Error) throw value;
+    return value;
+  }});
+  await store.start();
+  assert.equal(store.get("road-43").connection,"online");
+  await timer.tick(15000);
+  assert.equal(store.get("road-43").connection,"unavailable");
+  assert.match(roadWidthTooltipHTML("road-43",store),/서버 미연결/);
+  await timer.tick(15000);
+  assert.equal(store.get("road-43").connection,"online");
+  assert.equal(store.get("road-43").road.observations[0].width_m,null);
+  assert.match(roadWidthTooltipHTML("road-43",store),/분석 대기/);
+  assert.deepEqual(calls,["GET","GET","GET"]);
+  store.stop();assert.equal(timer.timers.size,0);
+});
+
+test("최초 서버 단절 후 저빈도 상태 조회가 복구되며 종료 후에는 조회하지 않는다", async () => {
+  const timer=clock();let calls=0;
+  const store=createRoadWidths({...timer,idlePollMs:15000,fetchImpl:async ()=>{
+    if(++calls===1) throw new Error("offline");
+    return response(snapshot([road()]));
+  }});
+  await store.start();assert.equal(store.get("road-43").connection,"unavailable");
+  await timer.tick(15000);assert.equal(store.get("road-43").connection,"online");
+  store.stop();assert.equal(timer.timers.size,0);assert.equal(calls,2);
+});
+
+
+const recordedSnapshot = () => ({...snapshot([road({observations:[observation({road_id:"road-43"})]})]),
+  snapshot:{kind:"recorded_demo",captured_at:"2026-09-29T04:25:00.000Z"}});
+
+test("API 404 정적 배포는 저장 결과를 읽고 분석 POST·지속 조회를 하지 않는다", async () => {
+  const timer=clock(), calls=[];
+  const saved=recordedSnapshot();
+  // 실패한 사진도 저장 시점의 결과로 유지하며 재분석하지 않는다.
+  saved.roads[0].observations.push(observation({road_id:"road-43",photo_id:"photo-4780",status:"failed",width_m:null}));
+  const store=createRoadWidths({...timer,idlePollMs:15000,snapshotUrl:"./demo-road-widths.json",
+    fetchImpl:async (url,options) => {
+      calls.push([url,options.method]);
+      return calls.length === 1 ? {ok:false,status:404} : response(saved);
+    }});
+  await store.start();await store.start();
+  assert.deepEqual(calls,[["/api/road-widths","GET"],["./demo-road-widths.json","GET"]]);
+  assert.equal(store.get("road-43").connection,"online");
+  assert.equal(store.get("road-43").source,"snapshot");
+  assert.equal(store.get("road-43").snapshotCapturedAt,saved.snapshot.captured_at);
+  assert.equal(store.get("road-43").road.observations.length,2);
+  assert.equal(timer.timers.size,0);store.stop();
+});
+
+test("정상 API는 저장 결과를 요청하지 않고 실시간 출처를 유지한다", async () => {
+  const timer=clock(),calls=[];
+  const store=createRoadWidths({...timer,snapshotUrl:"./demo-road-widths.json",fetchImpl:async url => {
+    calls.push(url);return response(snapshot([road()]));
+  }});
+  await store.start();assert.deepEqual(calls,["/api/road-widths"]);
+  assert.equal(store.get("road-43").source,"live");assert.equal(store.get("road-43").snapshotCapturedAt,null);
+  store.stop();
+});
+
+test("서버 오류·네트워크 실패·계약 오류는 저장 결과로 대체하지 않는다", async () => {
+  for(const result of [{ok:false,status:500},{ok:false,status:403},new Error("offline"),response({schema:"other"})]){
+    const timer=clock(),calls=[];
+    const store=createRoadWidths({...timer,snapshotUrl:"./demo-road-widths.json",fetchImpl:async url => {
+      calls.push(url);if(result instanceof Error) throw result;return result;
+    }});
+    await store.start();assert.deepEqual(calls,["/api/road-widths"]);
+    assert.equal(store.get("road-43").connection,"unavailable");assert.equal(timer.timers.size,0);store.stop();
+  }
+});
+
+test("API 시간 초과에는 저장 결과를 요청하지 않는다", async () => {
+  const timer=clock(),calls=[];
+  const store=createRoadWidths({...timer,requestTimeoutMs:50,snapshotUrl:"./demo-road-widths.json",
+    fetchImpl:async (url,options) => {
+      calls.push(url);return new Promise((_resolve,reject) => options.signal.addEventListener("abort",() => reject(new Error("aborted"))));
+    }});
+  const pending=store.start();await timer.tick(50);await pending;
+  assert.deepEqual(calls,["/api/road-widths"]);assert.equal(store.get("road-43").connection,"unavailable");store.stop();
+});
+
+test("저장 결과가 없거나 메타·내용이 손상되면 통행 폭을 사용하지 않는다", async () => {
+  const mutations=[
+    value => {delete value.snapshot;},value => {value.snapshot.kind="live";},
+    value => {value.snapshot.captured_at="yesterday";},value => {value.snapshot.captured_at="2026-09-29";},
+    value => {value.schema="firelane.road-widths.v1";},value => {value.running=true;},
+    value => {value.roads=[];},value => {value.roads.push(value.roads[0]);},
+    value => {value.roads[0].observations=[];},value => {value.roads[0].observations[0].road_id="another";},
+    value => {value.roads[0].observations[0].status="pending";},
+    value => {delete value.roads[0].observations[0].width_m;},
+    value => {value.roads[0].observations.push(value.roads[0].observations[0]);},
+  ];
+  for(const result of [{ok:false,status:404},...mutations.map(mutate => {
+    const saved=recordedSnapshot();mutate(saved);return response(saved);
+  })]){
+    const timer=clock();let calls=0;
+    const store=createRoadWidths({...timer,snapshotUrl:"./demo-road-widths.json",fetchImpl:async () =>
+      ++calls === 1 ? {ok:false,status:404} : result});
+    await store.start();assert.equal(calls,2);assert.equal(store.get("road-43").connection,"unavailable");
+    assert.equal(store.get("road-43").road,null);assert.equal(store.get("road-43").source,"live");
+    assert.equal(store.get("road-43").snapshotCapturedAt,null);store.stop();
+  }
+});
+
+test("실시간 조회 도중 404는 저장 결과로 바꾸지 않는다", async () => {
+  const timer=clock(),calls=[];
+  const store=createRoadWidths({...timer,idlePollMs:15000,snapshotUrl:"./demo-road-widths.json",fetchImpl:async url => {
+    calls.push(url);return calls.length === 1 ? response(snapshot([road()])) : {ok:false,status:404};
+  }});
+  await store.start();await timer.tick(15000);
+  assert.deepEqual(calls,["/api/road-widths","/api/road-widths"]);
+  assert.equal(store.get("road-43").connection,"unavailable");assert.equal(store.get("road-43").source,"live");store.stop();
+});

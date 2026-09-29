@@ -305,12 +305,15 @@ def test_web_uses_stable_segment_key():
     #   금지의 뜻은 "내부 키를 관제사에게 보이지 마라" 이지 "데이터를 잇지
     #   마라" 가 아니다. 그래서 **표출 금지는 그대로 두고** 그 파일이
     #   seg_uid 를 화면 문자열에 넣지 않는지 아래에서 따로 본다.
-    # 사진 준비 화면도 사진과 선택한 GIS 도형을 같은 키로 연결한다.
-    # roi-photo.js는 option.value와 도형 연결에만 키를 쓰며 표시 문자열은
-    # 도로명·길이를 사용한다. 웹 회귀 검사도 내부키 비표출을 확인한다.
-    # 데모 경로도 seg_uid로 사진 최소 폭 결과를 조회한다. route-comparison.js는
-    # 키를 조회 인자로만 전달하며 실제 호버 회귀에서 내부 키 비표출을 확인한다.
-    JOIN_OK = {"route.js", "roi-photo.js", "route-comparison.js"}
+    # 2026-09-29: 사진 결과와 시연 구간도 같은 안정 키로 연결한다.
+    # 파일명만 허용하면 다른 폴더의 동명 파일까지 열리므로 정확한 경로로 제한한다.
+    JOIN_OK = {
+        "ui/route.js",              # route_vehicle.json과 구간·경로 결과 조인
+        "ui/roi-photo.js",          # 사진·선택 도형 조인; 화면에는 도로명·길이 표시
+        "demo/controller.js",       # 시연 목적지 확대 범위의 구간 선택
+        "demo/route-comparison.js", # 호버 구간 갱신과 사진 분석 결과 조회
+        "demo/vehicle-width.js",    # 도로별 사진 폭 근거를 차량 폭 정책에 연결
+    }
     SHOWS = ("innerHTML", "textContent", "`", "text-field", "setHTML")
 
     def strip(src):
@@ -331,7 +334,8 @@ def test_web_uses_stable_segment_key():
             "호버에는 road_name을 표시한다")
         if "seg_uid" not in code:
             continue
-        assert f.name in JOIN_OK, (
+        relative = f.relative_to(WEBDIR / "js").as_posix()
+        assert relative in JOIN_OK, (
             f"{f.name} 이 seg_uid 를 쓴다 — 내부 키다. 화면에 띄우지 마라. "
             "호버에는 road_name을 표시한다. 데이터 조인이 필요하면 이 테스트의 "
             "JOIN_OK 에 근거와 함께 적어라")
@@ -339,6 +343,34 @@ def test_web_uses_stable_segment_key():
             if "seg_uid" in line:
                 assert not any(t in line for t in SHOWS), (
                     f"{f.name} 이 seg_uid 를 화면 문자열에 넣는다: {line.strip()[:70]}")
+
+
+@pytest.mark.parametrize("relative,display", [
+    ("ui/route.js", True),
+    ("ui/roi-photo.js", True),
+    ("demo/controller.js", True),
+    ("demo/route-comparison.js", True),
+    ("demo/vehicle-width.js", True),
+    ("other/route.js", False),
+    ("other/roi-photo.js", False),
+    ("other/controller.js", False),
+    ("other/route-comparison.js", False),
+    ("other/vehicle-width.js", False),
+])
+def test_segment_key_guard_rejects_display_and_unregistered_paths(tmp_path, monkeypatch,
+                                                                relative, display):
+    """조인 허용이 내부 키 표출이나 다른 폴더의 동명 파일까지 허용하지 않는다."""
+    web = tmp_path / "web"
+    tooltip = web / "js/ui/tooltip.js"
+    tooltip.parent.mkdir(parents=True)
+    tooltip.write_text("tip.textContent = p.road_name;\n", encoding="utf-8")
+    target = web / "js" / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    code = "tip.textContent = p.seg_uid;" if display else "const road = records[p.seg_uid];"
+    target.write_text(code + "\n", encoding="utf-8")
+    monkeypatch.setitem(globals(), "WEBDIR", web)
+    with pytest.raises(AssertionError, match="화면 문자열" if display else "JOIN_OK"):
+        test_web_uses_stable_segment_key()
 
 
 def test_web_css_has_no_dead_tip_rules():

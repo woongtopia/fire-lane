@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 208" role="img" aria-label="소방 사다리차 상부 아이콘">
+  <g fill="#263238">
+    <rect x="7" y="28" width="12" height="25" rx="5"/><rect x="77" y="28" width="12" height="25" rx="5"/>
+    <rect x="7" y="116" width="12" height="27" rx="5"/><rect x="77" y="116" width="12" height="27" rx="5"/>
+    <rect x="7" y="169" width="12" height="27" rx="5"/><rect x="77" y="169" width="12" height="27" rx="5"/>
+  </g>
+  <rect x="16" y="5" width="64" height="198" rx="11" fill="#d92d20" stroke="#721c16" stroke-width="3"/>
+  <path d="M23 13h50l5 31H18z" fill="#ef473a"/>
+  <rect x="25" y="16" width="46" height="19" rx="5" fill="#b9d8e8" stroke="#263238" stroke-width="2"/>
+  <circle cx="48" cy="164" r="22" fill="#aebbc3" stroke="#536672" stroke-width="3"/>
+  <circle cx="48" cy="164" r="9" fill="#721c16"/>
+  <rect x="34" y="44" width="28" height="140" rx="5" fill="#e7edf1" stroke="#536672" stroke-width="3"/>
+  <path d="M38 49v129M58 49v129" stroke="#536672" stroke-width="3"/>
+  <path d="M38 57h20M38 68h20M38 79h20M38 90h20M38 101h20M38 112h20M38 123h20M38 134h20M38 145h20M38 156h20M38 167h20" stroke="#7b8d98" stroke-width="2"/>
+  <rect x="22" y="190" width="52" height="8" rx="2" fill="#f7c948"/>
+</svg>

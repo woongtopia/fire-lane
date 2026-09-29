@@ -21,42 +21,42 @@ export function make119Image(){
   g.arcTo(W-pad, pad,   W-pad, W-pad, r); g.arcTo(W-pad, W-pad, pad, W-pad, r);
   g.arcTo(pad,   W-pad, pad,   pad,   r); g.arcTo(pad,   pad,   W-pad, pad,   r);
   g.closePath();
-  g.fillStyle = RED; g.fill();
-  g.lineWidth = 9; g.strokeStyle = "#ffffff"; g.stroke();
+  g.fillStyle = "#ffffff"; g.fill();
+  g.lineWidth = 9; g.strokeStyle = RED; g.stroke();
 
-  /* 헤드셋 쓴 상황실 요원 — 흰색.
+  /* 헤드셋 쓴 상황실 요원 — 빨강.
      ★ 그리는 순서가 중요하다. 헤드밴드·마이크를 먼저 깔고 머리·어깨를 나중에
        덮어야 밴드가 머리 뒤로 지나가는 것처럼 보인다.
-     ★ 칸을 나누는 선은 배경과 같은 빨강으로 긋는다. 전부 흰색이면 뭉친다. */
+     ★ 칸을 나누는 선은 배경과 같은 흰색으로 그어 형태를 구분한다. */
   g.lineJoin = "round"; g.lineCap = "round";
 
   g.beginPath();                       // 헤드밴드(머리 위 아치)
   g.arc(96, 86, 40, Math.PI, 2*Math.PI);
-  g.strokeStyle = "#ffffff"; g.lineWidth = 11; g.stroke();
+  g.strokeStyle = RED; g.lineWidth = 11; g.stroke();
 
   g.beginPath();                       // 마이크 붐
   g.moveTo(133, 104); g.quadraticCurveTo(130, 128, 108, 132);
-  g.strokeStyle = "#ffffff"; g.lineWidth = 8; g.stroke();
+  g.strokeStyle = RED; g.lineWidth = 8; g.stroke();
   g.beginPath(); g.arc(104, 133, 8, 0, Math.PI*2);
-  g.fillStyle = "#ffffff"; g.fill();
+  g.fillStyle = RED; g.fill();
 
   const cup = (x)=>{ g.beginPath();    // 좌·우 이어컵
     g.moveTo(x+6, 74); g.arcTo(x+18, 74, x+18, 104, 6);
     g.arcTo(x+18, 104, x, 104, 6); g.arcTo(x, 104, x, 74, 6);
     g.arcTo(x, 74, x+18, 74, 6); g.closePath();
-    g.fillStyle = "#ffffff"; g.fill();
-    g.strokeStyle = RED; g.lineWidth = 5; g.stroke(); };
+    g.fillStyle = RED; g.fill();
+    g.strokeStyle = "#ffffff"; g.lineWidth = 5; g.stroke(); };
   cup(50); cup(124);
 
   g.beginPath();                       // 머리
   g.arc(96, 86, 26, 0, Math.PI*2);
-  g.fillStyle = "#ffffff"; g.fill();
-  g.strokeStyle = RED; g.lineWidth = 5; g.stroke();
+  g.fillStyle = RED; g.fill();
+  g.strokeStyle = "#ffffff"; g.lineWidth = 5; g.stroke();
 
   g.beginPath();                       // 어깨(반원 몸통)
   g.arc(96, 162, 40, Math.PI, 2*Math.PI); g.closePath();
-  g.fillStyle = "#ffffff"; g.fill();
-  g.strokeStyle = RED; g.lineWidth = 5; g.stroke();
+  g.fillStyle = RED; g.fill();
+  g.strokeStyle = "#ffffff"; g.lineWidth = 5; g.stroke();
 
   return c;
 }
