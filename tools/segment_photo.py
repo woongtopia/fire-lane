@@ -1,0 +1,291 @@
+"""Local SegFormer preview only: no uploads, metric widths, or passability decisions."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import io
+import json
+import math
+import os
+import sys
+import time
+from collections.abc import Iterable
+from numbers import Integral
+from pathlib import Path
+from typing import Any
+
+SCHEMA = "firelane.segmentation-preview.v1"
+MODEL_ID = "nvidia/segformer-b0-finetuned-cityscapes-1024-1024"
+MODEL_REVISION = "a8df754056355c08d3d8c9c4f5b5988e4bd2f676"
+WEIGHTS_SHA256 = "1ed65f56d8c76fc7e11988ed5b7b4302e1c78706ea86583a54c1c9e07133c1d5"
+WEIGHTS_PROVENANCE = "SFconvertbot conversion PR #4; not merged main"
+INPUT_SIZE = 512
+MASK_MAX_SIDE = 1024
+MAX_PHOTO_BYTES = 40 * 1024 * 1024
+MAX_PHOTO_PIXELS = 40_000_000
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+LABELS = (
+    "road", "sidewalk", "building", "wall", "fence", "pole", "traffic light",
+    "traffic sign", "vegetation", "terrain", "sky", "person", "rider", "car",
+    "truck", "bus", "train", "motorcycle", "bicycle",
+)
+
+
+class PreviewError(ValueError):
+    """A validation failure safe to display without photo paths or metadata."""
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def mask_size(width: int, height: int) -> tuple[int, int]:
+    if min(width, height) < 1 or width * height > MAX_PHOTO_PIXELS:
+        raise PreviewError("Photo dimensions are outside the supported range.")
+    scale = min(1.0, MASK_MAX_SIDE / max(width, height))
+    return max(1, math.floor(width * scale + 0.5)), max(1, math.floor(height * scale + 0.5))
+
+
+def encode_runs(values: Iterable[int], *, width: int, height: int) -> list[list[int]]:
+    """Encode row-major labels as [label, positive run length] pairs."""
+    if min(width, height) < 1 or max(width, height) > MASK_MAX_SIDE:
+        raise PreviewError("Invalid mask dimensions.")
+    runs: list[list[int]] = []
+    total = 0
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, Integral) or not 0 <= value < len(LABELS):
+            raise PreviewError("Mask contains an invalid Cityscapes label.")
+        total += 1
+        if total > width * height:
+            raise PreviewError("Mask pixel count does not match its dimensions.")
+        label = int(value)
+        if runs and runs[-1][0] == label:
+            runs[-1][1] += 1
+        else:
+            runs.append([label, 1])
+    if total != width * height:
+        raise PreviewError("Mask pixel count does not match its dimensions.")
+    return runs
+
+
+def load_photo_bytes(data: bytes) -> tuple[Any, dict[str, Any]]:
+    """Decode only the primary frame and retain the submitted file's exact hash."""
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    if not data or len(data) > MAX_PHOTO_BYTES:
+        raise PreviewError("Photo is empty or larger than 40 MiB.")
+    try:
+        with Image.open(io.BytesIO(data)) as opened:
+            if opened.format not in {"JPEG", "MPO", "PNG", "WEBP"}:
+                raise PreviewError("Only JPEG, MPO, PNG and WebP photos are supported.")
+            opened.seek(0)
+            mask_size(*opened.size)
+            photo = ImageOps.exif_transpose(opened).convert("RGB")
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError,
+            Image.DecompressionBombWarning) as exc:
+        raise PreviewError("Photo cannot be decoded safely.") from exc
+    return photo, {
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "width": photo.width,
+        "height": photo.height,
+    }
+
+
+def load_photo(path: Path) -> tuple[Any, dict[str, Any]]:
+    if not path.is_file() or path.stat().st_size > MAX_PHOTO_BYTES:
+        raise PreviewError("Photo is missing or larger than 40 MiB.")
+    with path.open("rb") as handle:
+        data = handle.read(MAX_PHOTO_BYTES + 1)
+    return load_photo_bytes(data)
+
+
+def verify_model_files(model_dir: Path) -> None:
+    required = ("config.json", "preprocessor_config.json", "model.safetensors")
+    if not model_dir.is_dir() or any(not (model_dir / name).is_file() for name in required):
+        raise PreviewError("The three required local model files are missing.")
+    if sha256_file(model_dir / "model.safetensors") != WEIGHTS_SHA256:
+        raise PreviewError("Local safetensors checksum does not match the pinned revision.")
+    config = json.loads((model_dir / "config.json").read_text(encoding="utf-8"))
+    if config.get("model_type") != "segformer":
+        raise PreviewError("Local model is not SegFormer.")
+    if config.get("id2label") != {str(i): label for i, label in enumerate(LABELS)}:
+        raise PreviewError("Local model labels do not match the 19 Cityscapes labels.")
+
+
+def infer_labels(photo: Any, model_dir: Path) -> tuple[Any, float]:
+    # Do not resolve remote revisions or download missing files.
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
+    try:
+        import torch
+        from transformers import SegformerForSemanticSegmentation, SegformerImageProcessor
+    except ImportError as exc:
+        raise PreviewError(
+            "This Python environment needs torch, transformers and safetensors; no packages were installed."
+        ) from exc
+
+    processor = SegformerImageProcessor.from_pretrained(
+        str(model_dir), local_files_only=True,
+        do_resize=True, size={"height": INPUT_SIZE, "width": INPUT_SIZE},
+        do_reduce_labels=False,
+    )
+    model = SegformerForSemanticSegmentation.from_pretrained(
+        str(model_dir), local_files_only=True, use_safetensors=True, trust_remote_code=False,
+    ).to("cpu").eval()
+    if model.config.id2label != dict(enumerate(LABELS)):
+        raise PreviewError("Loaded model labels differ from the pinned preview contract.")
+    inputs = processor(images=photo, return_tensors="pt")
+    if tuple(inputs["pixel_values"].shape) != (1, 3, INPUT_SIZE, INPUT_SIZE):
+        raise PreviewError("Model preprocessing did not produce the required 512 x 512 input.")
+    inputs = {key: value.to("cpu") for key, value in inputs.items()}
+    width, height = mask_size(photo.width, photo.height)
+    started = time.perf_counter()
+    with torch.inference_mode():
+        logits = model(**inputs).logits
+        if logits.ndim != 4 or logits.shape[0] != 1 or logits.shape[1] != len(LABELS):
+            raise PreviewError("Model output does not contain the required 19 label planes.")
+        resized = torch.nn.functional.interpolate(
+            logits, size=(height, width), mode="bilinear", align_corners=False,
+        )
+        labels = resized.argmax(dim=1)[0].to(dtype=torch.uint8).cpu().numpy()
+    return labels, time.perf_counter() - started
+
+
+def build_preview(source: dict[str, Any], values: Iterable[int], inference_seconds: float) -> dict:
+    if not math.isfinite(inference_seconds) or inference_seconds < 0:
+        raise PreviewError("Inference timing is invalid.")
+    width, height = mask_size(source["width"], source["height"])
+    return {
+        "schema": SCHEMA,
+        "source": {key: source[key] for key in ("sha256", "width", "height")},
+        "model": {
+            "id": MODEL_ID,
+            "revision": MODEL_REVISION,
+            "weights_sha256": WEIGHTS_SHA256,
+            "input_width": INPUT_SIZE,
+            "input_height": INPUT_SIZE,
+            "device": "cpu",
+            "weights_provenance": WEIGHTS_PROVENANCE,
+        },
+        "mask": {"width": width, "height": height,
+                 "runs": encode_runs(values, width=width, height=height)},
+        "labels": list(LABELS),
+        "inference_seconds": round(inference_seconds, 6),
+        "width_m": None,
+        "passability": None,
+    }
+
+
+def validate_output(path: Path) -> Path:
+    resolved = path.expanduser().resolve()
+    if resolved.is_relative_to(REPOSITORY_ROOT.resolve()):
+        raise PreviewError("Save preview JSON outside the repository, for example in the OS temp folder.")
+    if resolved.suffix.lower() != ".json":
+        raise PreviewError("Output must use the .json extension.")
+    if resolved.exists():
+        raise PreviewError("Output already exists; overwriting is disabled.")
+    if not resolved.parent.is_dir():
+        raise PreviewError("Output parent directory does not exist.")
+    return resolved
+
+
+def write_preview(path: Path, payload: dict) -> None:
+    # Re-check immediately before an exclusive create; never overwrite.
+    path = validate_output(path)
+    serialized = json.dumps(payload, ensure_ascii=True, separators=(",", ":"), allow_nan=False) + "\n"
+    with path.open("x", encoding="utf-8", newline="\n") as handle:
+        handle.write(serialized)
+
+
+def run(photo_path: Path, model_dir: Path, output_path: Path) -> dict:
+    output_path = validate_output(output_path)
+    model_dir = model_dir.expanduser().resolve()
+    verify_model_files(model_dir)
+    photo_path = photo_path.expanduser().resolve()
+    photo, source = load_photo(photo_path)
+    try:
+        labels, seconds = infer_labels(photo, model_dir)
+        payload = build_preview(source, labels.reshape(-1), seconds)
+    finally:
+        photo.close()
+    if sha256_file(photo_path) != source["sha256"]:
+        raise PreviewError("The photo changed during analysis; no preview was saved.")
+    write_preview(output_path, payload)
+    return payload
+
+
+def run_bytes(data: bytes, model_dir: Path) -> dict:
+    """In-memory local HTTP worker; never create an image or result file."""
+    model_dir = model_dir.expanduser().resolve()
+    photo, source = load_photo_bytes(data)
+    try:
+        verify_model_files(model_dir)
+        labels, seconds = infer_labels(photo, model_dir)
+        return build_preview(source, labels.reshape(-1), seconds)
+    finally:
+        photo.close()
+
+
+def runtime_available() -> bool:
+    return all(importlib.util.find_spec(name) is not None
+               for name in ("PIL", "torch", "transformers", "safetensors", "numpy"))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Create an offline SegFormer label preview JSON without copying or uploading the photo.",
+    )
+    parser.add_argument("--photo", type=Path, help="Existing local JPEG, MPO, PNG or WebP photo")
+    parser.add_argument("--model-dir", type=Path, help="Directory containing the pinned local model")
+    parser.add_argument("--output", type=Path, help="New JSON path outside the repository; OS temp recommended")
+    worker_modes = parser.add_mutually_exclusive_group()
+    worker_modes.add_argument("--stdin-worker", action="store_true", help=argparse.SUPPRESS)
+    worker_modes.add_argument("--check-runtime", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    if args.check_runtime:
+        ready = runtime_available()
+        print(json.dumps({"available": ready}))
+        return 0 if ready else 2
+    if not args.model_dir:
+        parser.error("--model-dir is required")
+    if args.stdin_worker and (args.photo or args.output):
+        parser.error("--stdin-worker cannot use file input or output options")
+    if not args.stdin_worker and (not args.photo or not args.output):
+        parser.error("--photo and --output are required")
+    try:
+        if args.stdin_worker:
+            payload = run_bytes(sys.stdin.buffer.read(MAX_PHOTO_BYTES + 1), args.model_dir)
+        else:
+            payload = run(args.photo, args.model_dir, args.output)
+    except PreviewError as exc:
+        if args.stdin_worker:
+            print(json.dumps({"error": str(exc)}, ensure_ascii=True))
+        else:
+            print(f"segmentation_preview_failed reason={exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:
+        # Dependency and decoder errors may contain paths; do not echo them.
+        if args.stdin_worker:
+            print(json.dumps({"error": "Local inference failed."}))
+        else:
+            print(f"segmentation_preview_failed error_type={type(exc).__name__}", file=sys.stderr)
+        return 1
+    if args.stdin_worker:
+        print(json.dumps(payload, ensure_ascii=True, separators=(",", ":"), allow_nan=False))
+    else:
+        print(
+            "segmentation_preview_written "
+            f"mask_width={payload['mask']['width']} mask_height={payload['mask']['height']} "
+            f"inference_seconds={payload['inference_seconds']}",
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

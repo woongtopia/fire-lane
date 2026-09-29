@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 160" role="img" aria-label="소방 펌프차 상부 아이콘">
+  <g fill="#263238">
+    <rect x="8" y="29" width="12" height="25" rx="5"/><rect x="76" y="29" width="12" height="25" rx="5"/>
+    <rect x="8" y="111" width="12" height="28" rx="5"/><rect x="76" y="111" width="12" height="28" rx="5"/>
+  </g>
+  <rect x="17" y="5" width="62" height="150" rx="11" fill="#d92d20" stroke="#721c16" stroke-width="3"/>
+  <path d="M24 13h48l5 30H19z" fill="#ef473a"/>
+  <rect x="25" y="16" width="46" height="19" rx="5" fill="#b9d8e8" stroke="#263238" stroke-width="2"/>
+  <rect x="30" y="8" width="36" height="6" rx="3" fill="#f4f7f9" stroke="#721c16" stroke-width="2"/>
+  <rect x="23" y="50" width="50" height="93" rx="5" fill="#d9e1e6" stroke="#721c16" stroke-width="2"/>
+  <rect x="27" y="55" width="18" height="55" rx="3" fill="#f7c948"/>
+  <path d="M31 58v48m5-48v48m5-48v48" stroke="#a75b00" stroke-width="2"/>
+  <rect x="50" y="55" width="18" height="55" rx="3" fill="#536672"/>
+  <path d="M54 59v47m5-47v47m5-47v47" stroke="#cbd5dc" stroke-width="2"/>
+  <circle cx="48" cy="126" r="12" fill="#b71c1c" stroke="#721c16" stroke-width="2"/>
+  <circle cx="48" cy="126" r="5" fill="#f4f7f9"/>
+  <rect x="24" y="145" width="48" height="7" rx="2" fill="#f7c948"/>
+</svg>

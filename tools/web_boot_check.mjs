@@ -145,11 +145,15 @@ if (DEMO) {
   document.querySelector('[data-demo-stage="routes"]').click();
   const mini = document.querySelector("#minimap.route-detail");
   const demoSelectors = ["[data-act='demo']","[data-act='compare']",
-    ".compare-card.baseline",".compare-card.vehicle",".compare-demo-note"];
+    ".compare-card.baseline",".compare-card.vehicle","#demo-ai-widths:checked",".demo-ai-status"];
   const missingUI = demoSelectors.filter(selector => !document.querySelector(selector));
   if (missingUI.length || !key || key.hidden || !key.textContent.includes("일반 내비 방식") ||
-      !key.textContent.includes("소방차 경로") || !mini?.querySelector(".mini-detail-reset")) {
+      !key.textContent.includes("AI 반영 예상 경로") || !mini?.querySelector(".mini-detail-reset")) {
     console.error("\n★ 데모 경로 비교 UI가 표시되지 않았다", missingUI.join(" "));
+    process.exit(1);
+  }
+  if(document.querySelector(".compare-demo-note,[data-act='demo-off']")){
+    console.error("\n★ 차량 폭 데모에 고정 차단 가정이 적용됐다");
     process.exit(1);
   }
 } else {

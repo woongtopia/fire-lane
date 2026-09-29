@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -486,3 +487,50 @@ curl() {
     else:
         assert result.returncode != 0
         assert not output.exists()
+
+
+def test_current_site_runtime_references_survive_staging(tmp_path: Path):
+    source = ROOT / "web"
+    output = tmp_path / "dev"
+    stage(source, output, "abcdef1234567890", datetime.now(UTC))
+    for page in ("index.html", "demo.html"):
+        html = (output / page).read_text(encoding="utf-8")
+        for ref in re.findall(r'(?:href|src)="(\./[^"?#]+)(?:[?#][^"]*)?"', html):
+            assert (output / ref).exists(), f"{page}: missing {ref}"
+    for asset in ("cctv-photos.css", "demo-photo-sites.json",
+                  "demo-road-photos.json", "demo-road-widths.json"):
+        assert (output / asset).read_bytes() == (source / asset).read_bytes()
+    photos = json.loads((output / "demo-photo-sites.json").read_text(encoding="utf-8"))
+    for group in photos["groups"]:
+        for photo in group["photos"]:
+            assert (output / photo["url"]).is_file()
+    roads = json.loads((output / "demo-road-photos.json").read_text(encoding="utf-8"))
+    for association in roads["associations"]:
+        assert (output / association["photo_url"]).is_file()
+    for module in ("demo/road-widths.js", "road-minimum.js", "segmentation-preview.js"):
+        assert (output / "js" / "abcdef1234567890" / module).is_file()
+
+
+@pytest.mark.parametrize("asset,consumer", [
+    ("roi-photo.css", "index.html"),
+    ("cctv-photos.css", "demo.html"),
+    ("demo-photo-sites.json", "js/demo/main.js"),
+    ("demo-road-photos.json", "js/demo/main.js"),
+    ("demo-road-widths.json", "js/demo/road-widths.js"),
+])
+def test_stage_rejects_referenced_photo_asset_missing_from_source(tmp_path, asset, consumer):
+    source = _source(tmp_path)
+    _add_demo(source)
+    path = source / consumer
+    reference = f'\n<link href="./{asset}" rel="stylesheet">' if asset.endswith(".css") else (
+        f'\nfetch("./{asset}");'
+    )
+    previous = path.read_text(encoding="utf-8") if path.exists() else ""
+    path.write_text(previous + reference, encoding="utf-8")
+    output = tmp_path / "site"
+    output.mkdir()
+    sentinel = output / "keep.txt"
+    sentinel.write_text("previous deployment", encoding="utf-8")
+    with pytest.raises(ValueError, match=f"required photo asset is missing: {asset}"):
+        stage(source, output, "abcdef1", datetime.now(UTC))
+    assert sentinel.read_text(encoding="utf-8") == "previous deployment"

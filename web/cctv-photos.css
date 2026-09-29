@@ -6,7 +6,7 @@
 .cctv-photo-dialog.is-fallback{position:fixed;inset:0;z-index:10001}
 .cctv-photo-backdrop{position:fixed;inset:0;z-index:10000;background:#05090fc9;backdrop-filter:blur(4px)}
 .cctv-photo-dialog [hidden],.cctv-photo-backdrop[hidden]{display:none!important}
-.cctv-photo-header,.cctv-photo-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cctv-photo-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .cctv-photo-heading{min-width:0}
 .cctv-photo-dialog h2{margin:0;font-size:20px;letter-spacing:-.03em;font-weight:750}
 .cctv-photo-site{margin:4px 0 0;font-size:13px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
@@ -16,8 +16,17 @@
 .cctv-photo-dialog button:hover:not(:disabled){border-color:var(--dim)}
 .cctv-photo-dialog button:disabled{opacity:.4;cursor:default}
 .cctv-photo-dialog button:focus-visible,.cctv-photo-dialog select:focus-visible{outline:2px solid #439bff;outline-offset:3px}
-.cctv-photo-info-toggle[aria-expanded=true]{border-color:#5ac0ff;color:#5ac0ff}
-.cctv-photo-close span{font-size:20px;line-height:1;margin-left:8px;vertical-align:-1px}
+.cctv-photo-dialog .cctv-photo-info-toggle{position:absolute;top:max(8px,calc(var(--photo-top,0px) + 8px));left:max(8px,calc(var(--photo-left,72px) - 64px));z-index:2;display:grid;place-items:center;width:56px;height:56px;min-height:56px;padding:8px;border:0;border-radius:50%;background:transparent;color:#fff}
+.cctv-photo-info-toggle svg{display:block;width:40px;height:40px;pointer-events:none;filter:drop-shadow(0 1px 3px #0009)}
+.cctv-photo-dialog .cctv-photo-info-toggle:hover,.cctv-photo-dialog .cctv-photo-info-toggle[aria-expanded=true]{background:#ffffff1f;color:#fff}
+.cctv-photo-dialog .cctv-photo-info-toggle:focus-visible{outline-color:#fff}
+.cctv-photo-dialog .cctv-photo-arrow{--photo-arrow-size:clamp(56px,8vw,88px);position:absolute;top:50%;transform:translateY(-50%);z-index:2;display:grid;place-items:center;width:var(--photo-arrow-size);height:var(--photo-arrow-size);padding:8px;border:0;border-radius:50%;background:transparent;color:#fff;cursor:pointer}
+.cctv-photo-arrow-previous{left:max(8px,calc(var(--photo-left,0px)/2 - var(--photo-arrow-size)/2))}
+.cctv-photo-arrow-next{right:max(8px,calc((100% - var(--photo-right,100%))/2 - var(--photo-arrow-size)/2))}
+.cctv-photo-arrow svg{display:block;width:100%;height:auto;pointer-events:none;filter:drop-shadow(0 2px 4px #000a)}
+.cctv-photo-dialog .cctv-photo-arrow:hover:not(:disabled){background:#ffffff14}
+.cctv-photo-dialog .cctv-photo-arrow:disabled{opacity:.25;cursor:default}
+.cctv-photo-dialog .cctv-photo-arrow:focus-visible{outline-color:#fff}
 .cctv-photo-body{position:relative;display:grid;grid-template-columns:minmax(0,1fr);min-height:0;min-width:0;gap:12px}
 .cctv-photo-dialog.has-info .cctv-photo-body{grid-template-columns:minmax(0,1fr) 300px}
 .cctv-photo-stage{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#080c12}
@@ -45,7 +54,7 @@
 .cctv-photo-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:640px){
   .cctv-photo-dialog{width:calc(100vw - 16px);height:calc(100dvh - 16px);padding:10px;border-radius:10px;gap:8px}
-  .cctv-photo-header,.cctv-photo-actions{gap:6px}
+  .cctv-photo-header{gap:6px}
   .cctv-photo-dialog h2{font-size:16px}
   .cctv-photo-site{font-size:11px}
   .cctv-photo-dialog button{padding:7px 9px;font-size:12px}

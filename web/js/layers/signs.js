@@ -35,12 +35,26 @@ import { makeCctvImage }    from "../icons/cctv.js";
 /* 간판을 꼭대기보다 더/덜 올리고 싶을 때 쓰는 배수. 1.0 = 정확히 꼭대기.
    화면에서 간판이 낮아 보이면 1.1~1.2 로, 떠 보이면 0.9 로 조정한다. */
 const SIGN_LIFT = 1.0;
+const SIGN_PIXEL_RATIO = 2;
 
 const bake = cv => cv.getContext("2d").getImageData(0,0,SIGN_PX,SIGN_PX);
 
 const SIGN_DRAW = { truck:makeTruckImage, "119":make119Image,
                     hydrant:makeHydrantImage, cctv:makeCctvImage };
 const SIGN_SIZE_DEFAULT = [[14,0.18],[16,0.30],[18,0.55],[20,0.90],[22,0.90]];
+
+// 화면 위 표지판도 native symbol과 같은 크기·줌 구간을 사용한다.
+export function signScreenSize(spec,zoom){
+  const stops = spec.sign.size || SIGN_SIZE_DEFAULT;
+  let scale = stops[0][1];
+  for(let i=1;i<stops.length;i++){
+    const [z0,s0] = stops[i-1], [z1,s1] = stops[i];
+    if(zoom < z0) break;
+    scale = s0+(s1-s0)*Math.min(1,(zoom-z0)/(z1-z0));
+    if(zoom <= z1) break;
+  }
+  return {pixels:SIGN_PX/SIGN_PIXEL_RATIO*scale,scale};
+}
 
 export function addSigns(){
   const map = S.map;
@@ -49,7 +63,7 @@ export function addSigns(){
     const sg = spec.sign, painter = sg && SIGN_DRAW[sg.draw], src = S.DATA[spec.data];
     if (!sg || !painter || !src) continue;
     const img = "sign-" + sg.draw;
-    if (!map.hasImage(img)) map.addImage(img, bake(painter()), {pixelRatio:2});
+    if (!map.hasImage(img)) map.addImage(img, bake(painter()), {pixelRatio:SIGN_PIXEL_RATIO});
     const ptId = "pt-" + spec.data;
     if (!map.getSource(ptId)) map.addSource(ptId, {type:"geojson", data:src});
     map.addLayer({

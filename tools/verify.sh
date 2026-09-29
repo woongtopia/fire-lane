@@ -158,7 +158,7 @@ else
 fi
 
 # CI와 같은 실제 경로·패널·Windows 도구 회귀를 실행한다.
-step "출발·도착 경로 및 패널 회귀" node --test tests/web_route.test.mjs tests/web_od_state.test.mjs tests/web_minimap_compare.test.mjs tests/web_route_overlay.test.mjs tests/web_demo_isolation.test.mjs tests/web_tools.test.mjs tests/web_toggles.test.mjs tests/web_cctv_photos.test.mjs tests/web_photo_zoom.test.mjs tests/web_marker_photos.test.mjs
+step "출발·도착 경로 및 패널 회귀" node --test tests/web_route.test.mjs tests/web_od_state.test.mjs tests/web_minimap_compare.test.mjs tests/web_route_overlay.test.mjs tests/web_demo_isolation.test.mjs tests/web_tools.test.mjs tests/web_toggles.test.mjs tests/web_cctv_photos.test.mjs tests/web_photo_zoom.test.mjs tests/web_marker_photos.test.mjs tests/web_ai_routing.test.mjs tests/web_road_widths.test.mjs tests/road_minimum.test.mjs tests/width_pipeline.test.mjs
 
 # ── 8. 파이프라인 전량 + 판정 불변 ───────────────────────────
 # ★ 여기가 진짜 검증이다. 위의 전부가 통과해도 판정이 바뀌면 실패다.
