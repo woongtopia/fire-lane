@@ -23,6 +23,7 @@ import * as recover from "../scene3d/app/recover.js";
 // 선택 단위의 새 이름은 모듈 전체로 읽는다. 구현 전에는 새 테스트만 하나씩 실패한다.
 import * as editorMod from "../scene3d/core/editor.js";
 import * as frame from "../scene3d/view/ground-frame.js";
+import { showRotateHandle as showHandle } from "../scene3d/view/rotate-handle.js";
 import * as text from "../scene3d/app/status-text.js";
 import {
   checksLine, describeAddResult, describePlacements, describeTools, placementReasonText,
@@ -4414,7 +4415,7 @@ function interimHarness({ fail = {} } = {}) {
     THREE, window: { devicePixelRatio: 1 },
     OrbitControls: class { constructor() { this.target = new Vector3(); } addEventListener() {} removeEventListener() {} update() {} dispose() {} },
     ResizeObserver: class { observe() {} disconnect() {} },
-    ...editorMod, ...frame, createGisObjects() { throw new Error("쓰지 않는다"); },
+    ...editorMod, ...frame, showHandle, createGisObjects() { throw new Error("쓰지 않는다"); },
   });
   const view = createInterimView({ clientWidth: 640, clientHeight: 480, appendChild() {} });
   // 화면(handles 묶음)에 붙은 고리만 찾는다. 만들다 실패한 묶음은 붙지 않는다.

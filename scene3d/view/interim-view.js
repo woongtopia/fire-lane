@@ -46,7 +46,8 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PICK_CAUSE, VEHICLE_PICK_CAUSE } from "../core/editor.js";
 // 진욱 님 화면 검사(cctv/view-extension.test.mjs)는 한 줄 import 만 걷어 내고 실행하므로 한 줄로 둔다.
-import { BLOCKING_ROLES, ROTATE_HANDLE, boxPose, decideGroundPick, decideHandlePick, decideVehiclePick, groundToWorldXYZ, handlePose, insideView, worldToGround } from "./ground-frame.js";
+import { BLOCKING_ROLES, boxPose, decideGroundPick, decideHandlePick, decideVehiclePick, groundToWorldXYZ, insideView, worldToGround } from "./ground-frame.js";
+import { showRotateHandle as showHandle } from "./rotate-handle.js";
 import { createGisObjects } from "../gis/objects.js";
 import { createGisAppearance } from "../gis/appearance.js";
 import { configureGisDaylight } from "../gis/daylight.js";
@@ -61,9 +62,6 @@ const COLOR = Object.freeze({
   previewBad: 0xdc2626,
 });
 const PREVIEW_OPACITY = 0.45;
-// 회전 고리. 편집 구역 면(0.03)·테두리(0.05)보다 조금 위에 그린다. 표시용 높이·투명도이며 판정 숫자가 아니다.
-const HANDLE_LIFT = 0.07;
-const HANDLE_OPACITY = 0.6;
 
 export function groundToWorld(point, height = 0) {
   return new THREE.Vector3(...groundToWorldXYZ(point, height));
@@ -357,55 +355,9 @@ export function createInterimView(container, { onRender, viewExtension, onError 
     return { ok: true, point: worldToGround(hit.x, hit.z) };
   }
 
-  /**
-   * 회전 고리 한 벌. 고리와 화살표(앞 방향 +x)를 반지름 1(= 차량 반 대각선, ROTATE_HANDLE) 기준으로 눕혀 만들고 크기는
-   * scale 로 맞춘다. 만들다 실패하면 화면에 붙이지 않고 그때까지 만든 도형·재질을 해제한 뒤 던진다(차량 생성과 같다).
-   */
-  function makeHandle() {
-    const created = [];  // 만든 도형·재질. 화면에 붙기 전에 실패하면 이것만 해제한다
-    const keep = (resource) => {
-      created.push(resource);
-      return resource;
-    };
-    const material = () => new THREE.MeshBasicMaterial({ color: COLOR.vehicleSelected, transparent: true,
-      opacity: HANDLE_OPACITY, depthWrite: false, side: THREE.DoubleSide });
-    const group = new THREE.Group();
-    try {
-      const { inner, outer, arrow } = ROTATE_HANDLE;
-      const tip = new THREE.Shape();
-      tip.moveTo(outer + arrow, 0);
-      tip.lineTo(inner, arrow);
-      tip.lineTo(inner, -arrow);
-      tip.closePath();
-      for (const make of [() => new THREE.RingGeometry(inner, outer, 64), () => new THREE.ShapeGeometry(tip)]) {
-        const geometry = keep(make());
-        const mesh = new THREE.Mesh(flat(geometry, 0), keep(material()));
-        mesh.userData.role = "rotate_handle";
-        group.add(mesh);
-      }
-      group.visible = false;
-      handles.add(group);
-      return group;
-    } catch (e) {
-      // 화면에 붙은 뒤의 예외면 그 자원은 전체 정리(dispose)가 해제한다. 쓰일 수 있는 자원을 여기서 해제하지 않는다.
-      if (handles.children.includes(group)) throw e;
-      const failures = [e];
-      for (const resource of created) {
-        try { resource.dispose(); } catch (cleanupError) { failures.push(cleanupError); }
-      }
-      if (failures.length > 1) throw new AggregateError(failures, "회전 고리 생성과 오류 정리가 실패했다");
-      throw e;
-    }
-  }
-
   /** 회전 고리를 pose({ center_m, heading_deg, dimensions_m }) 둘레에 보인다. 화살표가 차량 앞을 가리킨다. */
   function showRotateHandle(pose) {
-    const p = handlePose(pose, HANDLE_LIFT);  // 계산이 실패하면 고리를 바꾸기 전에 던진다
-    if (!handle) handle = makeHandle();
-    handle.scale.set(p.radius, 1, p.radius);
-    handle.rotation.y = p.yaw;
-    handle.position.set(...p.position);
-    handle.visible = true;
+    handle = showHandle(THREE, handles, handle, pose, COLOR.vehicleSelected);
   }
 
   function hideRotateHandle() {
