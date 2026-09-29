@@ -1,6 +1,7 @@
 /* 사용자 승인 테스트 화면. 기존 편집 계약/정책·GIS 입력은 수정하지 않는다. */
 import { getPhotoReference } from "../../gis/photo-reference.js";
 import { formatMillimeters } from "../display-units.js";
+import { readAngleInput, rotateKey, ROTATE_STEP_DEG } from "../../app/press.js";
 const $ = (id) => document.getElementById(id);
 const integrated = document.body.dataset.screen === 'integrated';
 // 진입 HTML이 달라도 동일한 원본 자산을 읽는다.
@@ -107,9 +108,20 @@ function setMode(next) {
   view?.render();
 }
 
-const editNames = {ADD:'추가',MOVE:'이동',DELETE:'삭제'};
+const editNames = {ADD:'추가',MOVE:'이동',ROTATE:'회전',DELETE:'삭제'};
+
+function syncRotation() {
+  const record = selectedId ? state?.get(selectedId) : null;
+  const busy = mode !== 'idle' || Boolean(drag);
+  const disabled = failed || disposed || busy || !record;
+  for (const id of ['rotate','rotate-left','rotation-heading','apply-rotation']) $(id).disabled = disabled;
+  $('rotate-note').textContent = busy ? '추가·이동을 마치거나 취소한 뒤 회전할 수 있습니다.'
+    : record ? '북 0° · 시계방향 · Q/E: 90° 회전' : '회전할 차량을 선택하세요.';
+  if (document.activeElement !== $('rotation-heading')) $('rotation-heading').value = record ? String(record.heading_deg) : '';
+}
 
 function syncUndo() {
+  syncRotation();
   const button = $('undo');
   if (!button) return;
   const info = state?.undoInfo();
@@ -153,12 +165,14 @@ function sync() {
   document.querySelectorAll('[data-nudge]').forEach((button)=>{button.disabled=!record;});
   if (record) {
     $('selection-name').textContent = record.label;
-    $('position').textContent = `동 ${record.center_m[0].toFixed(2)}m · 북 ${record.center_m[1].toFixed(2)}m`;
+    $('position').textContent = `동 ${record.center_m[0].toFixed(2)}m · 북 ${record.center_m[1].toFixed(2)}m · 방향 ${record.heading_deg.toFixed(1)}°`;
     $('position').dataset.east = record.center_m[0]; $('position').dataset.north = record.center_m[1];
+    $('position').dataset.heading = record.heading_deg;
   } else {
     $('selection-name').textContent = '차량 편집';
     $('position').textContent = '';
     delete $('position').dataset.east; delete $('position').dataset.north;
+    delete $('position').dataset.heading;
   }
   syncUndo();
   const ids = new Set(records.map((r) => r.id));
@@ -205,6 +219,47 @@ function commitMove(id, point) {
   return true;
 }
 
+function rotateSelected(heading) {
+  if (failed || disposed || mode !== 'idle' || drag || !selectedId) return;
+  const previous = state.get(selectedId);
+  if (!previous) return;
+  const before = state.snapshot().placements;
+  const result = state.rotate(selectedId,heading,(record) => {
+    if (!layer.matches(before)) throw new Error('화면과 차량 기록이 다릅니다.');
+    layer.move(record);
+    const target = before.map((item) => item.id === record.id ? record : item);
+    if (!layer.matches(target)) throw new Error('차량 회전을 화면에서 확인하지 못했습니다.');
+  });
+  if (!result.ok) {
+    // 화면 적용 도중 실패해도 확정 기록과 같은 방향으로 복원한다.
+    if (!layer.matches(before)) {
+      try { layer.move(previous); } catch { /* 아래에서 복원 여부 확인 */ }
+      if (!layer.matches(before)) {
+        fail(new Error('회전 중 화면과 차량 기록이 달라졌습니다. 새로고침해 주세요.'));
+        return;
+      }
+    }
+    sync(); say(`${result.reason} 기존 방향을 유지합니다.`,'error'); return;
+  }
+  sync();
+  say(result.changed === false ? '현재와 같은 방향입니다.'
+    : `${result.record.label} 회전 완료 · 방향 ${result.record.heading_deg.toFixed(1)}°`);
+}
+
+function rotateBy(delta) {
+  const record = selectedId ? state?.get(selectedId) : null;
+  if (record) rotateSelected(record.heading_deg + delta);
+}
+
+function applyRotationInput() {
+  const { to: heading } = readAngleInput($('rotation-heading').value);
+  if (!Number.isFinite(heading) || heading < 0 || heading >= 360) {
+    say('방향은 0 이상 360 미만의 숫자로 입력하세요. 기존 방향을 유지합니다.','error');
+    return;
+  }
+  rotateSelected(heading);
+}
+
 function deleteSelected() {
   if (!selectedId || failed) return;
   const id=selectedId;
@@ -220,7 +275,7 @@ function undoLastEdit() {
     if (!layer.matches(before)) throw new Error('화면과 차량 기록이 다릅니다.');
     if (kind === 'ADD') {
       if (!layer.remove(record.id)) throw new Error('되돌릴 차량이 화면에 없습니다.');
-    } else if (kind === 'MOVE') layer.move(record);
+    } else if (kind === 'MOVE' || kind === 'ROTATE') layer.move(record);
     else if (kind === 'DELETE') layer.restore(record,index);
     else throw new Error('지원하지 않는 되돌리기 작업입니다.');
     if (!layer.matches(target)) throw new Error('차량 화면 복원을 확인하지 못했습니다.');
@@ -493,6 +548,17 @@ async function initialize() {
   listen($('cancel'),'click',()=>{cancel();say('조작을 취소했습니다.');});
   listen($('move'),'click',()=>{if(selectedId){cancel();setMode('move');say('차량을 옮길 지면을 클릭하세요.','trial');}});
   listen($('delete'),'click',deleteSelected);
+  listen($('rotate'),'click',()=>rotateBy(ROTATE_STEP_DEG));
+  listen($('rotate-left'),'click',()=>rotateBy(-ROTATE_STEP_DEG));
+  listen($('rotation-form'),'submit',(e)=>{e.preventDefault();applyRotationInput();});
+  listen($('rotation-heading'),'keydown',(e)=>{
+    if(e.key==='Escape') {
+      e.preventDefault();e.stopPropagation();
+      const record=selectedId ? state.get(selectedId) : null;
+      $('rotation-heading').value=record ? String(record.heading_deg) : '';
+      $('rotation-heading').blur();
+    }
+  });
   if ($('undo')) listen($('undo'),'click',()=>{try { undoLastEdit(); } catch (error) { fail(error); }});
   listen($('focus'),'click',()=>{const r=state.get(selectedId);if(r)view.focus(r.center_m,22);});
   for (const button of document.querySelectorAll('[data-nudge]')) listen(button,'click',()=>{
@@ -512,6 +578,8 @@ async function initialize() {
     if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||e.target.isContentEditable)return;
     if(e.key==='Escape'){e.preventDefault();cancel();say('조작을 취소하고 기존 배치를 유지했습니다.');return;}
     if(!selectedId)return;
+    const rotation=rotateKey(e);
+    if(rotation){e.preventDefault();rotateBy(rotation.by);return;}
     if(e.key==='Delete'){e.preventDefault();deleteSelected();return;}
     const delta={ArrowUp:[0,1],ArrowDown:[0,-1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
     if(delta){e.preventDefault();const record=state.get(selectedId);cancel();commitMove(record.id,record.center_m.map((n,i)=>n+delta[i]));}

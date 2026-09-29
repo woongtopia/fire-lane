@@ -4,7 +4,7 @@
    확인되지 않아 이 시험에서 사용하지 않는다. 분리된 MultiPolygon 면은 따로 검사한다.
    입력 자료와 기존 GIS 객체를 수정하지 않으며 상태는 메모리에만 두고 새로고침 시 버린다. */
 import { vehicleFootprint } from "../../core/placement.js";
-import { convexInsidePolygon, polygonsMeet } from "../../core/geometry.js";
+import { convexInsidePolygon, normalizeDeg, polygonsMeet } from "../../core/geometry.js";
 import { polygonProblem } from "../../core/scene-package.js";
 import { createHistory, undoTarget, EDIT_KIND, UNDO_ERROR } from "../../core/history.js";
 
@@ -97,7 +97,7 @@ export function createTrialState({ site, profile, profiles } = {}) {
     }
     const moving = records.get(excludeId);
     if (!moving && !models.has(modelId)) return failure("UNKNOWN_VEHICLE_MODEL", "등록된 차량 모델을 선택해 주세요.");
-    // 이동은 현재 선택한 추가 모델이 아니라 이미 배치된 차량의 크기로 검사한다.
+    // 이동·회전은 현재 선택한 추가 모델이 아니라 이미 배치된 차량의 크기로 검사한다.
     const dims = moving?.dimensions_m ?? models.get(modelId).dims;
     const footprint = vehicleFootprint(center_m, heading_deg, dims);
     if (polygonProblem(footprint)) {
@@ -140,7 +140,7 @@ export function createTrialState({ site, profile, profiles } = {}) {
     const record = immutableRecord({
       id: `trial-vehicle-${n}`, label: `${model.label} ${n}`,
       ...(model.id === undefined ? {} : { model_id: model.id }),
-      center_m: [...center_m], heading_deg: ((heading_deg % 360) + 360) % 360,
+      center_m: [...center_m], heading_deg: normalizeDeg(heading_deg),
       dimensions_m: { ...model.dims }, source_kind: "VEHICLE_TRIAL",
       size_basis: model.sizeBasis, value_status: "TEST",
     });
@@ -180,6 +180,26 @@ export function createTrialState({ site, profile, profiles } = {}) {
     return { ok: true, record: copyRecord(record) };
   }
 
+  /** 같은 중심에서 절대 방위각(북 0, 시계 방향)으로 돌린다. 회전 단계는 UI가 정한다. */
+  function rotate(id, heading_deg, apply = () => {}) {
+    if (applying) return busy();
+    const record = records.get(id);
+    if (!record) return failure("UNKNOWN_TRIAL_VEHICLE", "현재 시험에서 추가한 차량만 회전할 수 있습니다.");
+    // 잘못된 입력을 0 등으로 강제 변환하지 않고 기존 check의 입력 검사로 보낸다.
+    const heading = Number.isFinite(heading_deg) ? normalizeDeg(heading_deg) : heading_deg;
+    const result = check(record.center_m, heading, id);
+    if (!result.ok) return result;
+    if (record.heading_deg === heading) {
+      return { ok: true, record: copyRecord(record), changed: false };
+    }
+    const rotated = immutableRecord({ ...record, heading_deg: heading });
+    const applied = applyView(apply, rotated);
+    if (!applied.ok) return applied;
+    history.record(EDIT_KIND.ROTATE, record, rotated, [...records.keys()].indexOf(id));
+    records.set(id, rotated);
+    return { ok: true, record: copyRecord(rotated), changed: true };
+  }
+
   function undo(apply = () => {}) {
     if (applying) return busy();
     const entry = history.peek();
@@ -211,7 +231,7 @@ export function createTrialState({ site, profile, profiles } = {}) {
       source_kind: "VEHICLE_TRIAL", value_status: "TEST", storage: "MEMORY_ONLY",
       area_basis: "SITE_DISPLAY_BOUNDS", road_check: "NOT_CHECKED", bounds: [...trialBounds],
     }),
-    check, add, move, remove, undo, undoInfo: () => history.info(),
+    check, add, move, rotate, remove, undo, undoInfo: () => history.info(),
     get: (id) => copyRecord(records.get(id)),
   };
 }

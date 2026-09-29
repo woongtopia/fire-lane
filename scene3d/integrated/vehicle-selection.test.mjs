@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
+import {rotateKey} from '../app/press.js';
 
 // 공유 컨트롤러의 실제 연결 함수를 합성 ray/layer로 검사한다.
 // GPU 렌더·실제 GIS 충돌 경계를 검증하는 테스트는 아니다.
@@ -71,7 +72,7 @@ test('크기 조절 핸들·드래그 중에는 차량 전역 이동·삭제 단
   let handler, resizing=false, cancels=0, deletes=0;
   const moves=[];
   const context={
-    window:{}, listen:(_target,_type,fn)=>{handler=fn;}, failed:false, integrated:true, selectedId:'vehicle-1',
+    window:{}, listen:(_target,_type,fn)=>{handler=fn;}, failed:false, integrated:true, selectedId:'vehicle-1',rotateKey,
     $:()=>({classList:{contains:()=>resizing}}), cancel:()=>{cancels++;}, say:()=>{},
     state:{get:()=>({id:'vehicle-1',center_m:[2,3]})},
     commitMove:(id,point)=>moves.push({id,point:[...point]}), deleteSelected:()=>{deletes++;},
