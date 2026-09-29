@@ -17,10 +17,11 @@ export function createCctvPhotoViewer({groups=[]}={}){
   let dialog = null, backdrop = null, refs = null, currentGroup = null;
   let photoIndex = 0, currentImage = null, previousFocus = null;
   let fallback = false, destroyed = false;
-  let zoom = null;
+  let zoom = null, dismissPointer = null;
 
   function finishClose(){
     if(!dialog) return;
+    dismissPointer = null;
     zoom?.reset();
     backdrop.hidden = true;
     dialog.classList.remove("is-fallback");
@@ -34,6 +35,42 @@ export function createCctvPhotoViewer({groups=[]}={}){
     if(!fallback && typeof dialog.close === "function") dialog.close();
     else dialog.removeAttribute("open");
     finishClose();
+  }
+
+  function isBlank(event){
+    if(event.target === backdrop) return true;
+    if(event.target === refs?.stage){
+      const rect = refs.stage.getBoundingClientRect();
+      if(event.clientX < rect.left || event.clientX > rect.right
+        || event.clientY < rect.top || event.clientY > rect.bottom) return false;
+      const hit = document.elementFromPoint?.(event.clientX,event.clientY);
+      if(hit && hit !== refs.stage) return false;
+      return !zoom.containsImagePoint(event.clientX,event.clientY);
+    }
+    if(event.target !== dialog) return false;
+    // 네이티브 ::backdrop의 포인터 사건은 dialog를 대상으로 전달된다.
+    const rect = dialog.getBoundingClientRect();
+    return event.clientX < rect.left || event.clientX > rect.right
+      || event.clientY < rect.top || event.clientY > rect.bottom;
+  }
+
+  function onDismissStart(event){
+    dismissPointer = event.button === 0 && event.isPrimary !== false
+      ? {id:event.pointerId,x:event.clientX,y:event.clientY,blank:isBlank(event),moved:false} : null;
+  }
+  function onDismissMove(event){
+    if(!dismissPointer || dismissPointer.id !== event.pointerId) return;
+    // 터치/마우스의 작은 떨림은 허용하되 여백에서 시작한 드래그도 닫지 않는다.
+    if(Math.hypot(event.clientX-dismissPointer.x,event.clientY-dismissPointer.y) > 6)
+      dismissPointer.moved = true;
+  }
+  function cancelDismiss(){ dismissPointer = null; }
+  function onBlankClick(event){
+    const pointer = dismissPointer;
+    dismissPointer = null;
+    if(event.button === 0 && pointer?.blank && !pointer.moved && isBlank(event)){
+      event.preventDefault(); event.stopPropagation(); close();
+    }
   }
 
   function onKeyDown(event){
@@ -66,7 +103,7 @@ export function createCctvPhotoViewer({groups=[]}={}){
     backdrop = document.createElement("div");
     backdrop.className = "cctv-photo-backdrop";
     backdrop.hidden = true;
-    backdrop.addEventListener("click", close);
+
     dialog = document.createElement("dialog");
     dialog.className = "cctv-photo-dialog";
     dialog.setAttribute("aria-labelledby", titleId);
@@ -77,13 +114,22 @@ export function createCctvPhotoViewer({groups=[]}={}){
       <header class="cctv-photo-header">
         <div class="cctv-photo-heading"><h2 id="${titleId}">현장 촬영 사진</h2>
           <p class="cctv-photo-site"></p></div>
-        <div class="cctv-photo-actions">
-          <button type="button" class="cctv-photo-info-toggle" aria-expanded="false" aria-controls="${infoId}">정보 보기</button>
-          <button type="button" class="cctv-photo-close" aria-label="사진 닫기">닫기 <span aria-hidden="true">×</span></button>
-        </div>
       </header>
       <div class="cctv-photo-body">
         <div class="cctv-photo-stage">
+          <button type="button" class="cctv-photo-info-toggle" aria-label="정보 보기" title="정보 보기" aria-expanded="false" aria-controls="${infoId}">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.5"/>
+              <circle cx="12" cy="7.5" r="1.5" fill="currentColor"/>
+              <path d="M12 11.5v5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <button type="button" class="cctv-photo-arrow cctv-photo-arrow-previous" data-photo-step="-1" aria-label="이전 사진" title="이전 사진 (←)">
+            <svg viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M56 24H8m18-16L8 24l18 16"/></svg>
+          </button>
+          <button type="button" class="cctv-photo-arrow cctv-photo-arrow-next" data-photo-step="1" aria-label="다음 사진" title="다음 사진 (→)">
+            <svg viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 24h48M38 8l18 16-18 16"/></svg>
+          </button>
           <p class="cctv-photo-message" role="status" aria-live="polite"></p>
           <div class="cctv-photo-zoom" role="group" aria-label="사진 확대·축소">
             <button type="button" data-photo-zoom="out" aria-label="사진 축소" title="사진 축소">−</button>
@@ -116,22 +162,33 @@ export function createCctvPhotoViewer({groups=[]}={}){
         <span class="cctv-photo-count"></span>
       </footer>`;
     const find = selector => dialog.querySelector(selector);
-    refs = {close:find(".cctv-photo-close"), site:find(".cctv-photo-site"),
+    refs = {site:find(".cctv-photo-site"),
       info:find(".cctv-photo-info"), infoToggle:find(".cctv-photo-info-toggle"),
       stage:find(".cctv-photo-stage"), message:find(".cctv-photo-message"),
       navigation:find(".cctv-photo-navigation"), select:find("select"),
       previous:find('[data-photo-action="previous"]'), next:find('[data-photo-action="next"]'),
+      arrows:[...dialog.querySelectorAll("[data-photo-step]")],
       count:find(".cctv-photo-count"), direction:find(".cctv-photo-direction"),
       captured:find(".cctv-photo-captured"), siteLocation:find(".cctv-photo-site-location"),
       captureLocation:find(".cctv-photo-capture-location")};
-    refs.close.addEventListener("click", close);
     zoom = createPhotoZoom({stage:refs.stage,
       zoomIn:find('[data-photo-zoom="in"]'), zoomOut:find('[data-photo-zoom="out"]'),
       reset:find('[data-photo-zoom="reset"]'), status:find(".cctv-photo-zoom-value")});
     refs.infoToggle.addEventListener("click", () => showInfo(refs.info.hidden));
     refs.previous.addEventListener("click", () => selectPhoto(photoIndex - 1));
     refs.next.addEventListener("click", () => selectPhoto(photoIndex + 1));
+    refs.arrows.forEach(button => button.addEventListener("click", () =>
+      selectPhoto(photoIndex + Number(button.dataset.photoStep))));
     refs.select.addEventListener("change", () => selectPhoto(Number(refs.select.value)));
+    for(const surface of [dialog,backdrop]){
+      // 확대 드래그가 버블링을 멈춰도 시작 위치와 이동을 먼저 기록한다.
+      surface.addEventListener("pointerdown",onDismissStart,true);
+      surface.addEventListener("pointermove",onDismissMove,true);
+      surface.addEventListener("pointerup",onDismissMove,true);
+      surface.addEventListener("pointercancel",cancelDismiss,true);
+      surface.addEventListener("wheel",cancelDismiss,true);
+      surface.addEventListener("click",onBlankClick);
+    }
     dialog.addEventListener("cancel", event => {event.preventDefault(); close();});
     dialog.addEventListener("close", finishClose);
     document.addEventListener("keydown", onKeyDown);
@@ -142,7 +199,9 @@ export function createCctvPhotoViewer({groups=[]}={}){
     refs.info.hidden = !visible;
     dialog.classList.toggle("has-info",visible);
     refs.infoToggle.setAttribute("aria-expanded",String(visible));
-    refs.infoToggle.textContent = visible ? "정보 닫기" : "정보 보기";
+    const label = visible ? "정보 닫기" : "정보 보기";
+    refs.infoToggle.setAttribute("aria-label",label);
+    refs.infoToggle.title = label;
   }
 
   function showMessage(message){
@@ -158,6 +217,7 @@ export function createCctvPhotoViewer({groups=[]}={}){
   }
 
   function renderPhoto(){
+    dismissPointer = null;
     zoom.setImage(null);
     currentImage?.remove();
     currentImage = null;
@@ -165,6 +225,10 @@ export function createCctvPhotoViewer({groups=[]}={}){
     refs.select.value = String(photoIndex);
     refs.previous.disabled = photoIndex <= 0;
     refs.next.disabled = photoIndex >= photos.length - 1;
+    refs.arrows.forEach(button => {
+      button.hidden = photos.length < 2;
+      button.disabled = Number(button.dataset.photoStep) < 0 ? refs.previous.disabled : refs.next.disabled;
+    });
     refs.count.textContent = photos.length ? `사진 ${photoIndex + 1} / ${photos.length}` : "사진 0장";
     refs.direction.textContent = `촬영 방향: ${photo?.label || "미제공"}`;
     refs.captured.textContent = `촬영 시각: ${photo?.capturedAt || "미제공"}`;
@@ -239,7 +303,7 @@ export function createCctvPhotoViewer({groups=[]}={}){
         backdrop.hidden = false;
       }
     }
-    refs.close.focus({preventScroll:true});
+    refs.infoToggle.focus({preventScroll:true});
     return true;
   }
 

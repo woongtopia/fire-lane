@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 160" role="img" aria-label="구조공작차 상부 아이콘">
+  <g fill="#263238">
+    <rect x="8" y="29" width="12" height="25" rx="5"/><rect x="76" y="29" width="12" height="25" rx="5"/>
+    <rect x="8" y="111" width="12" height="28" rx="5"/><rect x="76" y="111" width="12" height="28" rx="5"/>
+  </g>
+  <rect x="17" y="5" width="62" height="150" rx="11" fill="#d92d20" stroke="#721c16" stroke-width="3"/>
+  <path d="M24 13h48l5 30H19z" fill="#ef473a"/>
+  <rect x="25" y="16" width="46" height="19" rx="5" fill="#b9d8e8" stroke="#263238" stroke-width="2"/>
+  <rect x="23" y="50" width="50" height="93" rx="5" fill="#d9e1e6" stroke="#721c16" stroke-width="2"/>
+  <path d="M48 53v87M26 82h44M26 112h44" stroke="#7b8d98" stroke-width="3"/>
+  <rect x="29" y="59" width="14" height="16" rx="2" fill="#ff8a34"/>
+  <rect x="53" y="59" width="14" height="16" rx="2" fill="#536672"/>
+  <path d="M30 91h12m12 0h12M30 121h12m12 0h12" stroke="#f4f7f9" stroke-width="4" stroke-linecap="round"/>
+  <rect x="30" y="145" width="36" height="7" rx="3" fill="#263238"/>
+  <circle cx="40" cy="148.5" r="3" fill="#f7c948"/><circle cx="56" cy="148.5" r="3" fill="#f7c948"/>
+</svg>
