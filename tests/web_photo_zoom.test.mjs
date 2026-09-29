@@ -177,3 +177,40 @@ test("잘못된 자연 크기 또는 표시 크기가 0인 동안에는 이동�
   const img=ui.loaded(); ui.resizeTo(0,0); ui.wheel({x:900,y:900});
   assert.deepEqual(ui.measure(img),{x:0,y:0,scale:1.25});
 });
+
+function photoPosition(stage){
+  const value=name=>{
+    const raw=stage.style.getPropertyValue(name);
+    assert.match(raw,/^-?[\d.]+px$/,"사진 기준 위치는 stage 상대 px 값이다");
+    return Number.parseFloat(raw);
+  };
+  return {left:value("--photo-left"),top:value("--photo-top")};
+}
+
+test("사진 왼쪽 정보 아이콘의 기준 위치가 세로 사진 확대·이동·크기 변경·맞춤을 따른다",t=>{
+  const ui=setup(t);
+  ui.loaded({width:400,height:800});
+  assert.deepEqual(photoPosition(ui.stage),{left:250,top:0},"800×600 안의 300×600 사진");
+  for(let i=0;i<8;i++) ui.zoomIn.click();
+  assert.deepEqual(photoPosition(ui.stage),{left:-50,top:-600},"3배 사진의 잘린 가장자리도 실제 좌표로 전달한다");
+  ui.pointer("pointerdown");
+  ui.pointer("pointermove",{x:450,y:430});
+  ui.pointer("pointerup");
+  assert.deepEqual(photoPosition(ui.stage),{left:-20,top:-500},"좌우·상하 이동을 모두 반영한다");
+  ui.resizeTo(1200,300);
+  assert.deepEqual(photoPosition(ui.stage),{left:375,top:-200},"새 contain 비율과 이동 제한을 적용한다");
+  ui.reset.click();
+  assert.deepEqual(photoPosition(ui.stage),{left:525,top:0});
+});
+
+test("다른 비율의 사진을 열면 이전 확대 위치 대신 새 사진의 실제 왼쪽·위쪽을 사용한다",t=>{
+  const ui=setup(t);
+  ui.loaded({width:400,height:800});ui.zoomIn.click();
+  assert.deepEqual(photoPosition(ui.stage),{left:212.5,top:-75});
+  ui.loaded({width:1600,height:800});
+  assert.deepEqual(photoPosition(ui.stage),{left:0,top:100},"가로 사진의 위아래 여백을 반영한다");
+  ui.zoomIn.click();
+  assert.deepEqual(photoPosition(ui.stage),{left:-100,top:50});
+  ui.makeImage({width:800,height:800,complete:true});
+  assert.deepEqual(photoPosition(ui.stage),{left:100,top:0},"캐시된 정사각 사진도 즉시 새 기준 위치를 쓴다");
+});
