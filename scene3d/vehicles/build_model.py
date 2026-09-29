@@ -178,19 +178,22 @@ def make_meshes(profile):
     return meshes
 
 
-def encode_glb(profile, meshes):
+def encode_glb(profile, meshes, *, material_definitions=None,
+               generator='FireLane simplified SUV builder'):
     materials = []
-    for name, color, metal, rough in [
+    if material_definitions is None:
+        material_definitions = [
         ('warm_white',[.80,.82,.80,1],.12,.33),
         ('dark_glass',[.028,.068,.093,1],.22,.19),
         ('rubber_and_trim',[.026,.032,.038,1],.0,.79),
         ('wheel_alloy',[.30,.35,.38,1],.6,.30),
         ('headlight',[.77,.86,.9,1],.25,.23),
         ('taillight',[.45,.025,.025,1],.05,.32),
-    ]:
+        ]
+    for name, color, metal, rough in material_definitions:
         materials.append({'name':name,'pbrMetallicRoughness':{
             'baseColorFactor':color,'metallicFactor':metal,'roughnessFactor':rough}})
-    doc = {'asset':{'version':'2.0','generator':'FireLane simplified SUV builder'},
+    doc = {'asset':{'version':'2.0','generator':generator},
            'scene':0,'scenes':[{'nodes':[0]}],
            'nodes':[{'name':profile['model_id'],'children':[], 'extras':profile}],
            'meshes':[],'materials':materials,'accessors':[],'bufferViews':[]}

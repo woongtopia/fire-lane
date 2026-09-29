@@ -42,6 +42,8 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PICK_CAUSE, VEHICLE_PICK_CAUSE } from "../core/editor.js";
 import { BLOCKING_ROLES, boxPose, decideGroundPick, decideVehiclePick, groundToWorldXYZ, insideView, worldToGround } from "./ground-frame.js";
 import { createGisObjects } from "../gis/objects.js";
+import { createGisAppearance } from "../gis/appearance.js";
+import { configureGisDaylight } from "../gis/daylight.js";
 
 const COLOR = Object.freeze({
   background: 0xeef1f4, ground: 0xdfe3e8, road: 0x8a9099, building: 0xd8cbb5,
@@ -107,6 +109,9 @@ export function createInterimView(container, { onRender, viewExtension, onError 
   let gisReview = false;
   let gisBounds = null;
   let gisMaxHeight = 0;
+  let gisAppearance = null;
+  let clearDaylight = null;
+  let appearanceMode = "data";
   let extension = null;
   let rendering = false;
   let disposed = false;
@@ -197,7 +202,7 @@ export function createInterimView(container, { onRender, viewExtension, onError 
   /** 편집 장면으로 가장하지 않는 읽기 전용 실제 도로·건물 높이 검토. */
   function showGisCandidates(data) {
     if (shown) throw new Error("show 는 한 번만 부른다. 장면을 바꾸려면 페이지를 새로 연다");
-    const prepared = createGisObjects(THREE, data); // 빈/비유한 좌표는 content·camera 변경 전에 거부한다.
+    const prepared = createGisObjects(THREE, data, { photoReference: true }); // 빈/비유한 좌표는 content·camera 변경 전에 거부한다.
     shown = true;
     gisReview = true;
     gisBounds = prepared.bounds;
@@ -205,7 +210,26 @@ export function createInterimView(container, { onRender, viewExtension, onError 
     content.add(prepared.group);
     controls.maxPolarAngle = Math.PI / 2 - 0.04;
     scene.background.set(0xf1f3f3);
+    gisAppearance = createGisAppearance(THREE, prepared.group);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    setGisAppearance("realistic");
     fitView("perspective");
+  }
+
+  /** 같은 GIS 형상의 재질/자료 색상 전환. 실제 현장 외관을 확정하지 않는다. */
+  function setGisAppearance(mode) {
+    if (disposed || !gisAppearance) throw new Error("GIS 화면 준비 후 표시 방식을 바꿀 수 있습니다.");
+    if (!["realistic", "data"].includes(mode)) throw new Error("지원하지 않는 표시 방식입니다.");
+    if (mode === appearanceMode) return;
+    if (mode === "realistic") {
+      clearDaylight = configureGisDaylight(THREE, { renderer, scene, sun, bounds: gisBounds, maxHeight: gisMaxHeight });
+    } else {
+      clearDaylight?.();
+      clearDaylight = null;
+    }
+    gisAppearance.setMode(mode);
+    appearanceMode = mode;
+    render();
   }
 
   /** GIS 후보 전체 맞춤. top은 북쪽이 화면 위인 수직에 가까운 시점이다. */
@@ -224,7 +248,9 @@ export function createInterimView(container, { onRender, viewExtension, onError 
       : new THREE.Vector3(0.35, 1, 0.65).normalize();
     controls.target.copy(center);
     camera.position.copy(center).addScaledVector(direction, distance);
-    camera.near = Math.max(span / 10000, 0.001);
+    // 수백 m 전체뷰에서도 도로와 6 cm 아래 표시용 바닥의 깊이를 구분한다.
+    // GCTV 광학 카메라는 별도이며 이 관찰 카메라의 near만 조정한다.
+    camera.near = Math.max(span / 100, 0.1);
     camera.far = Math.max(span * 30, distance * 4);
     controls.minDistance = span * 0.03;
     controls.maxDistance = distance * 4;
@@ -443,6 +469,8 @@ export function createInterimView(container, { onRender, viewExtension, onError 
     cleanup(() => observer?.disconnect());
     cleanup(() => controls.removeEventListener("change", onControlChange));
     cleanup(() => controls.dispose());
+    cleanup(() => clearDaylight?.());
+    cleanup(() => gisAppearance?.dispose());
     cleanup(() => disposeTree(content));
     cleanup(() => disposeTree(vehicles));
     cleanup(() => disposeTree(previews));
@@ -469,7 +497,8 @@ export function createInterimView(container, { onRender, viewExtension, onError 
   }
 
   return {
-    show, showGisCandidates, fitView, projectPoint,
+    show, showGisCandidates, fitView, projectPoint, setGisAppearance,
+    getGisAppearance: () => appearanceMode,
     dispose, render, pickGround, pickVehicle, addVehicle, restoreVehicle, removeVehicle, vehicleIds, setSelected, selectedIds,
     moveVehicle, vehiclePose, showPreview, hidePreview, setControlsEnabled,
     domElement: renderer.domElement,

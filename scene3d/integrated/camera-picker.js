@@ -37,12 +37,12 @@ export function createCameraPickerState(cameras, roadSites, {pageSize = 20} = {}
   };
 }
 
-export function bindCameraPicker({root, cameras, roadSites, keyTarget = window, onSelect}) {
+export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTarget = window, onSelect}) {
   const state = createCameraPickerState(cameras, roadSites);
   const doc = root.ownerDocument;
   const get = (id) => root.querySelector(`#${id}`);
   const search = get('camera-search'), clear = get('camera-clear'), list = get('camera-results');
-  const previous = get('camera-previous'), next = get('camera-next'), directions = get('camera-directions');
+  const previous = get('camera-previous'), next = get('camera-next'), directions = directionRoot;
   const cleanups = [];
   let disposed = false, renderedSite = null, renderedDirection = null;
   const listen = (element, type, handler) => {
@@ -72,8 +72,6 @@ export function bindCameraPicker({root, cameras, roadSites, keyTarget = window, 
     get('camera-pagination').hidden = s.pageCount <= 1;
     get('camera-page').textContent = s.pageCount ? `${s.page + 1} / ${s.pageCount}페이지` : '0 / 0페이지';
     previous.disabled = s.page === 0; next.disabled = s.page + 1 >= s.pageCount;
-    get('camera-selected').textContent = s.selectedSite
-      ? `선택: GCTV ${s.selectedSite.number} · ${address(s.selectedSite)}` : 'GCTV 지점을 먼저 선택하세요.';
     get('camera-outside-results').hidden = !s.selection || s.selectedInResults;
 
     // 검색 입력 중에는 방향 버튼과 키보드 초점을 다시 만들지 않는다.
@@ -84,10 +82,14 @@ export function bindCameraPicker({root, cameras, roadSites, keyTarget = window, 
         const button = doc.createElement('button');
         button.type = 'button'; button.dataset.directionIndex = i;
         button.setAttribute('aria-pressed', String(i === s.selection.directionIndex));
-        const label = doc.createElement('span'), shortcut = doc.createElement('small');
-        label.textContent = `${i + 1}. ${direction.label}`;
-        shortcut.textContent = i < 4 ? `Shift + ${i + 1}` : '버튼으로 선택';
-        button.append(label, shortcut); return button;
+        const label = doc.createElement('strong'), compass = doc.createElement('small');
+        const name = `GCTV ${s.selectedSite.number}-${i + 1}`;
+        label.textContent = name;
+        compass.textContent = direction.label.split(' · ')[0];
+        button.title = `${name} · ${direction.label}${i < 4 ? ` · Shift+${i + 1}` : ''}`;
+        button.setAttribute('aria-label', `${name} · ${direction.label}`);
+        if (i < 4) button.setAttribute('aria-keyshortcuts', `Shift+${i + 1}`);
+        button.append(label, compass); return button;
       }));
       if (hadDirectionFocus) selectedButton()?.focus({preventScroll: true});
     }
@@ -131,6 +133,7 @@ export function bindCameraPicker({root, cameras, roadSites, keyTarget = window, 
       disposed = true;
       cleanups.splice(0).reverse().forEach((fn) => fn());
       root.querySelectorAll('input, button').forEach((element) => { element.disabled = true; });
+      directions.querySelectorAll('button').forEach((element) => { element.disabled = true; });
     },
   };
 }
