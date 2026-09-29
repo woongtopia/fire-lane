@@ -296,6 +296,9 @@ def _raw_request(base_url: str, requestline: str, *, host: str | None = None) ->
     ("GET", serve.API_PATH + "/status", 404),
     ("HEAD", serve.API_PATH + "/status", 404),
     ("POST", serve.API_PATH, 501),
+    ("GET", serve.WIDTH_API_PATH, 404),
+    ("HEAD", serve.WIDTH_API_PATH, 404),
+    ("POST", serve.WIDTH_API_PATH + "/analyze", 501),
 ])
 def test_scene3d_does_not_inherit_or_expose_the_web_ai_endpoint(base_url, monkeypatch, method, path, status):
     def unexpected(_handler):
@@ -506,6 +509,7 @@ def test_main_uses_separate_scene3d_boundary_and_web_ai_service(
 ):
     seen = []
     services = []
+    width_services = []
 
     class FakeServer:
         def __init__(self, kind, bound, handler):
@@ -525,11 +529,19 @@ def test_main_uses_separate_scene3d_boundary_and_web_ai_service(
         services.append(selected_model)
         return object()
 
+    def fake_width_service(directory, segmentation, worker):
+        assert expected == "web", "3D startup must not create a width analysis service"
+        assert directory == serve.ROOT and worker is serve.run_worker
+        width_services.append(segmentation)
+        return object()
+
     monkeypatch.setattr(serve, "LocalSegmentationService", fake_service)
+    monkeypatch.setattr(serve, "RoadWidthService", fake_width_service)
     monkeypatch.setattr(serve, "Scene3DHTTPServer", lambda *a: FakeServer("scene3d", *a))
     monkeypatch.setattr(serve, "ThreadingHTTPServer", lambda *a: FakeServer("web", *a))
     monkeypatch.setattr(serve.sys, "argv", ["serve.py", *args])
     serve.main()
     assert seen == [(expected, address, handler_cls), "closed"]
     assert services == ([] if expected == "scene3d" else [model_dir])
+    assert len(width_services) == (0 if expected == "scene3d" else 1)
     assert "종료" in capsys.readouterr().out

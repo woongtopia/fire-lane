@@ -39,16 +39,16 @@ export function widthEdgePolicy(width){
   };
 }
 
-// 동명동 전체 화면은 행정동 소속 표기를 따른다. 경로 그래프의 외곽 연결 도로는
-// 그대로 두고, 이 화면의 표시·건수만 좁힌다. 관제 차단 가정도 이 단계에는 넣지 않는다.
+// 원본 지도와 같은 전체 도로에 폭 조건을 적용한다. 행정동 밖 연결 도로도 포함하며
+// 관제 차단 가정은 이 단계에 넣지 않는다.
 export function evaluateWidthOverview(features,width){
   const evaluate = widthEdgePolicy(width);
-  const evaluatedFeatures = features.filter(f => f.properties?.in_emd === true).map(f => ({
+  const evaluatedFeatures = features.map(f => ({
     ...f,properties:{...f.properties,...evaluate(f.properties,{meters:f.properties.length_m}).properties},
   }));
   const displayVerdicts = Object.fromEntries(Object.keys(labels).map(k => [k,0]));
   evaluatedFeatures.forEach(f => displayVerdicts[f.properties.demo_verdict]++);
-  return {evaluatedFeatures,displayVerdicts,scopeLabel:"동명동 전체 도로"};
+  return {evaluatedFeatures,displayVerdicts,scopeLabel:"전체 도로 · 주변 연결 도로 포함"};
 }
 
 export function demoVerdictColor(){
@@ -80,7 +80,14 @@ export function createVehicleWidthDemo(onChange){
   if(controls){
     controls.className = "demo-vehicle-width";
     controls.innerHTML = `<div class="demo-width-title"><b>차량 폭 비교 시연</b><span>도면 기준</span></div>
-      <label class="demo-width-input">전폭 <input type="number" min="${MIN_WIDTH}" max="${MAX_WIDTH}" step="0.5" aria-label="시연 차량 전폭(m)"> m</label>
+      <div class="demo-width-input"><label for="demo-width-value">전폭</label>
+        <div class="demo-width-number"><input id="demo-width-value" type="number" min="${MIN_WIDTH}" max="${MAX_WIDTH}" step="0.5" aria-label="시연 차량 전폭(m)">
+          <div class="demo-width-steppers">
+            <button type="button" data-width-step="up" aria-label="전폭 0.5m 늘리기">▲</button>
+            <button type="button" data-width-step="down" aria-label="전폭 0.5m 줄이기">▼</button>
+          </div>
+        </div><span>m</span>
+      </div>
       <input class="demo-width-slider" type="range" min="${MIN_WIDTH}" max="${MAX_WIDTH}" step="0.005" aria-label="차량 전폭 조절">
       <div class="demo-width-basis" role="status"></div>
       <button class="demo-width-reset" type="button">
@@ -112,6 +119,13 @@ export function createVehicleWidthDemo(onChange){
     onChange();
   }
   input?.addEventListener("input",() => { custom = true; apply(input.valueAsNumber,{keepInput:true}); });
+  controls?.querySelectorAll("[data-width-step]").forEach(button => {
+    button.addEventListener("click",() => {
+      if(button.dataset.widthStep === "up") input.stepUp();
+      else input.stepDown();
+      custom = true; apply(input.valueAsNumber,{keepInput:true});
+    });
+  });
   slider?.addEventListener("input",() => { custom = true; apply(slider.valueAsNumber); });
   controls?.querySelector(".demo-width-reset").addEventListener("click",() => {
     custom = false; apply(S.vehicle?.width);

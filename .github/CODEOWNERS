@@ -21,6 +21,9 @@
 /web/demo.html           @marscoolcat @gayeoniii
 /web/demo.css            @marscoolcat @gayeoniii
 /web/roi-photo.css       @marscoolcat @gayeoniii
+/web/cctv-photos.css     @marscoolcat @gayeoniii
+/web/demo-photo-sites.json @marscoolcat @gayeoniii
+/web/demo-road-photos.json @marscoolcat @gayeoniii
 /web/js/demo/            @marscoolcat @gayeoniii
 /web/js/app.js           @gayeoniii          # !strict
 /web/README.md           @marscoolcat @gayeoniii
@@ -33,6 +36,7 @@
 /web/js/verdict.js       @gayeoniii          # !strict
 /web/js/config-access.js @gayeoniii          # !strict
 /web/js/road-roi.js      @gayeoniii          # !strict
+/web/js/road-minimum.js  @gayeoniii          # !strict
 /web/js/segmentation-line.js @gayeoniii      # !strict
 /web/js/segmentation-preview.js @gayeoniii   # !strict
 /web/js/vehicle-width.js @gayeoniii          # !strict

@@ -499,7 +499,7 @@ test("차량 폭 판정은 음수·0·0.5·0.51m 여유 경계를 구분한다",
   }
 });
 
-test("전체 폭 판정은 동명동 내부 도로만 같은 정책으로 평가하고 집계하며 원자료를 보존한다", async () => {
+test("전체 폭 판정은 행정동 표기에 관계없이 원본의 모든 도로를 평가하고 원자료를 보존한다", async () => {
   const {evaluateWidthOverview} = await import("../web/js/demo/vehicle-width.js");
   const feature = (id,width,verdict,inEmd) => ({type:"Feature",
     properties:{seg_uid:id,width_min_m:width,verdict,in_emd:inEmd,length_m:10},
@@ -510,15 +510,15 @@ test("전체 폭 판정은 동명동 내부 도로만 같은 정책으로 평가
     feature("string",1,"blocked","true")];
   const before = JSON.stringify(features);
   const result = evaluateWidthOverview(features,2.5);
-  assert.deepEqual(result.evaluatedFeatures.map(f => f.properties.seg_uid),["red","yellow","green","gray"]);
-  assert.deepEqual(result.evaluatedFeatures.map(f => f.properties.demo_verdict),["blocked","needs_cv","clear","unknown"]);
-  assert.deepEqual(result.displayVerdicts,{blocked:1,needs_cv:1,clear:1,unknown:1});
+  assert.deepEqual(result.evaluatedFeatures.map(f => f.properties.seg_uid),features.map(f => f.properties.seg_uid));
+  assert.deepEqual(result.evaluatedFeatures.map(f => f.properties.demo_verdict),["blocked","needs_cv","clear","unknown","blocked","blocked","blocked"]);
+  assert.deepEqual(result.displayVerdicts,{blocked:4,needs_cv:1,clear:1,unknown:1});
   assert.equal(Object.values(result.displayVerdicts).reduce((sum,n) => sum+n,0),result.evaluatedFeatures.length);
   assert.equal(result.evaluatedFeatures[0].properties.verdict,"clear");
   assert.deepEqual(result.evaluatedFeatures[0].geometry,features[0].geometry);
   assert.equal(JSON.stringify(features),before);
   const empty = evaluateWidthOverview(features,null);
-  assert.deepEqual(empty.displayVerdicts,{blocked:0,needs_cv:0,clear:0,unknown:4});
+  assert.deepEqual(empty.displayVerdicts,{blocked:0,needs_cv:0,clear:0,unknown:7});
 });
 
 test("미확인 상태와 폭 누락을 구분하고 CCTV 허용 가정도 폭 부족을 열지 않는다", async () => {
@@ -569,6 +569,26 @@ test("차량 제원이 늦게 도착해도 같은 차종의 직접 입력 폭과
   ui.find(".demo-width-reset").click();
   assert.equal(ui.find('.demo-vehicle-width input[type="number"]').value,"2.5");
   assert.deepEqual(ui.sources.get("compare-vehicle").data.features.map(f => f.properties.seg_uid),["wide"]);
+});
+
+test("전폭 화살표 버튼은 0.5m 단위로 폭과 경로를 갱신하고 입력 범위를 지킨다", async t => {
+  const ui = await setup(t,{demo:true,widthDemo:true});
+  await widthRouteFixture();
+  chooseStation(ui.find); chooseShop(ui);
+  ui.find('[data-act="compare"]').click();
+  setDemoWidth(ui,2.5);
+  const input = ui.find('.demo-width-input input');
+  const down = ui.find('[data-width-step="down"]');
+  const up = ui.find('[data-width-step="up"]');
+  const route = () => ui.sources.get("compare-vehicle").data.features.map(f => f.properties.seg_uid);
+  down.click();
+  assert.equal(input.value,"2");
+  assert.deepEqual(route(),["narrow"]);
+  up.click();
+  assert.equal(input.value,"2.5");
+  assert.deepEqual(route(),["wide"]);
+  setDemoWidth(ui,6); up.click(); assert.equal(input.value,"6");
+  setDemoWidth(ui,0.5); down.click(); assert.equal(input.value,"0.5");
 });
 
 test("실제 차량 선택·직접 폭·빈값·복원이 판정색과 경로를 갱신하고 카메라·원본을 보존한다", async t => {
@@ -633,26 +653,28 @@ test("실제 발표 골목에서도 차량 폭 변경 후 일반 내비를 유�
   assert.equal(JSON.stringify(S.DATA.segRaw),original);
 });
 
-test("폭 데모는 동명동 전체에서 시작하고 두 단계 전환에 선택 지점·폭·원자료를 보존한다", async t => {
+test("폭 데모는 원본 전체 도로에서 시작하고 두 단계 전환에 선택 지점·폭·원자료를 보존한다", async t => {
   const ui = await setup(t,{demo:true,widthDemo:true,autoStart:true,beforeInit:comparisonFixture});
   const original = JSON.stringify(S.DATA.segRaw);
   const originalPaint = structuredClone(ui.layers.get("seg-l").paint);
   const places = structuredClone({from:S.od.from,to:S.od.to});
   assert.equal(places.from.name,"대인119안전센터");
   const overview = () => ui.sources.get("demo-overview").data.features;
-  assert.equal(overview().length,416,"실제 자료의 동명동 내부 구간만 전체 판정에 포함한다");
-  assert.ok(overview().every(f => f.properties.in_emd === true && f.properties.demo_verdict));
+  assert.equal(overview().length,S.DATA.segRaw.length,"원본 지도의 모든 구간을 전체 판정에 포함한다");
+  assert.deepEqual(overview().map(f => f.properties.seg_uid),S.DATA.segRaw.map(f => f.properties.seg_uid));
+  assert.ok(overview().some(f => f.properties.in_emd === false),"주변 연결 도로도 표시한다");
+  assert.ok(overview().every(f => f.properties.demo_verdict));
   assert.equal(ui.layers.get("demo-overview-line").layout.visibility,"visible");
   for(const layer of ["od-pin","od-dot"])
     assert.equal(ui.layers.get(layer).layout.visibility,"none","전체 판정에서는 출발·도착 핀을 숨긴다");
   for(const source of ["od-route","compare-baseline","compare-vehicle"])
     assert.deepEqual(ui.sources.get(source).data.features,[],"전체 단계에는 기본 단일 경로나 비교선이 섞이지 않는다");
-  assert.match(ui.find(".demo-width-counts").textContent,/동명동 전체.*416/);
+  assert.match(ui.find(".demo-width-counts").textContent,new RegExp(`전체 도로.*${S.DATA.segRaw.length}`));
   assert.equal(ui.find('[data-demo-stage="overview"]').getAttribute("aria-pressed"),"true");
   const previousVerdicts = overview().map(f => f.properties.demo_verdict);
   const frames = ui.frames.length;
   setDemoWidth(ui,3.4);
-  assert.equal(overview().length,416);
+  assert.equal(overview().length,S.DATA.segRaw.length);
   assert.notDeepEqual(overview().map(f => f.properties.demo_verdict),previousVerdicts);
   assert.equal(ui.find('[data-demo-stage="overview"]').getAttribute("aria-pressed"),"true");
   assert.equal(ui.frames.length,frames,"전체 단계에서 폭을 바꿔도 단계와 카메라를 유지한다");
@@ -671,12 +693,12 @@ test("폭 데모는 동명동 전체에서 시작하고 두 단계 전환에 선
     assert.equal(ui.layers.get(layer).layout.visibility,"visible","경로 비교에서는 저장된 출발·도착 핀을 다시 표시한다");
   assert.equal(ui.find(".compare-card.baseline strong").textContent,"1.54 km");
   assert.ok(ui.sources.get("compare-vehicle").data.features.length);
-  assert.ok(ui.sources.get("compare-verdicts").data.features.length < 416);
+  assert.ok(ui.sources.get("compare-verdicts").data.features.length < S.DATA.segRaw.length);
   assert.deepEqual({from:S.od.from,to:S.od.to},places);
   assert.equal(ui.find('.demo-vehicle-width input[type="number"]').value,"3.4");
   ui.find('[data-demo-stage="overview"]').click();
   assert.equal(ui.layers.get("demo-overview-line").layout.visibility,"visible");
-  assert.equal(overview().length,416);
+  assert.equal(overview().length,S.DATA.segRaw.length);
   assert.deepEqual(ui.sources.get("compare-vehicle").data.features,[]);
   assert.deepEqual({from:S.od.from,to:S.od.to},places);
   assert.equal(ui.find('.demo-vehicle-width input[type="number"]').value,"3.4");
