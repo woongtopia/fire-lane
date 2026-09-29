@@ -12,6 +12,23 @@ const {S} = await import("../web/js/state.js");
 const {buildToggleRows,bindToggles,bindDispatchFab} = await import("../web/js/ui/toggles.js");
 const {addCoverage} = await import("../web/js/layers/coverage.js");
 
+test("CCTV 팝업은 설치 지점 ID를 숨기되 데이터의 ID와 시설 정보는 보존한다",() => {
+  const cctv = JSON.parse(readFileSync(new URL("../web/data/cctv.geojson",import.meta.url),"utf8"));
+  const popup = CONFIG.markers.find(m => m.id === "m-cctv").popup;
+  for(const feature of cctv.features){
+    const p = feature.properties;
+    const before = structuredClone(p);
+    assert.match(p.cctv_site_id,/^CCTV-[0-9a-f]{32}$/);
+    const html = popup(p);
+    assert.ok(!html.includes(p.cctv_site_id));
+    assert.ok(!html.includes("설치 지점 ID"));
+    assert.ok(html.includes(`${p.카메라대수}대`));
+    assert.deepEqual(p,before);
+  }
+  assert.ok(!popup({}).includes("미부여"));
+  assert.ok(!popup({cctv_site_id:'<img src=x onerror="alert(1)">'}).includes("<img"));
+});
+
 function setup(t,page="index.html"){
   const dom = new JSDOM(readFileSync(new URL(`../web/${page}`,import.meta.url),"utf8"));
   globalThis.document = dom.window.document;
@@ -44,7 +61,7 @@ function setup(t,page="index.html"){
 }
 
 for(const page of ["index.html","demo.html"]){
-  test(`${page}: 일반 CCTV → 출동 소화전 → 일반 CCTV, 기존 출동 강조와 범위 원 유지`,t => {
+  test(`${page}: 일반 CCTV → 출동 CCTV·소화전 → 일반 CCTV, 기존 출동 강조와 범위 원 유지`,t => {
     const ui=setup(t,page), before=structuredClone(ui.layers.get("mk-3d"));
     const dispatchEvents=[];
     S.map.on("firelane:dispatch",({on}) => dispatchEvents.push(on));
@@ -52,7 +69,7 @@ for(const page of ["index.html","demo.html"]){
     assert.equal(ui.visible("m-hyd-sign"),"none");
     ui.fab();
     assert.equal(S.dispatchMode,true);
-    assert.equal(ui.visible("m-cctv-sign"),"none");
+    assert.equal(ui.visible("m-cctv-sign"),"visible");
     assert.equal(ui.visible("m-hyd-sign"),"visible");
     assert.equal(ui.visible("m-sta-sign"),"visible");
     assert.equal(ui.visible("m-fs-sign"),"visible");
@@ -73,7 +90,9 @@ for(const page of ["index.html","demo.html"]){
 
 test("개별 CCTV·소화전 숨김은 모드 왕복으로 풀리지 않고 다시 켜도 현재 모드를 따른다",t => {
   const ui=setup(t);
-  ui.click("m-cctv"); ui.fab(); ui.fab();
+  ui.click("m-cctv"); ui.fab();
+  assert.equal(ui.visible("m-cctv-sign"),"none","개별 숨김은 출동 중에도 유지한다");
+  ui.fab();
   assert.equal(ui.visible("m-cctv-sign"),"none");
   ui.click("m-cctv");
   assert.equal(ui.visible("m-cctv-sign"),"visible");
@@ -82,8 +101,10 @@ test("개별 CCTV·소화전 숨김은 모드 왕복으로 풀리지 않고 다�
   assert.ok(S.markerOff.has("m-hyd"));
   ui.click("m-hyd");
   assert.equal(ui.visible("m-hyd-sign"),"visible");
-  ui.click("m-cctv"); ui.click("m-cctv");
-  assert.equal(ui.visible("m-cctv-sign"),"none","출동 중 CCTV를 켜도 표지판은 숨김");
+  ui.click("m-cctv");
+  assert.equal(ui.visible("m-cctv-sign"),"none","출동 중 개별 CCTV를 끌 수 있다");
+  ui.click("m-cctv");
+  assert.equal(ui.visible("m-cctv-sign"),"visible","출동 중 CCTV를 다시 켜면 표시한다");
   ui.fab(); ui.click("m-hyd"); ui.click("m-hyd");
   assert.equal(ui.visible("m-hyd-sign"),"none","일반 모드에서 소화전을 켜도 표지판은 숨김");
 });
@@ -114,6 +135,6 @@ test("항공 정합 검증 중 아이콘은 숨기고 종료 시 현재 출동 �
   assert.equal(ui.visible("m-cctv-sign"),"none");
   assert.equal(ui.visible("m-hyd-sign"),"none");
   ui.click("ortho");
-  assert.equal(ui.visible("m-cctv-sign"),"none");
+  assert.equal(ui.visible("m-cctv-sign"),"visible");
   assert.equal(ui.visible("m-hyd-sign"),"visible");
 });

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-09-10T09:27:22+09:00",
+  "generated_at": "2026-09-28T13:44:11+09:00",
   "note": "publish_web.py 산출물. 손으로 고치지 마라 — 다음 실행에 덮어써진다.",
   "source": {
     "segments.geojson": {
@@ -25,8 +25,8 @@
       "bytes": 2177722
     },
     "cctv.geojson": {
-      "sha256": "83ea8f3d10f7ebdee8439db3c61d4d46da6207ecaeceb19a6720e33e610e48df",
-      "bytes": 39189
+      "sha256": "b9cf7d4b88c01c7e509f889e5f4f7b2bbfc539b677dd7e22891044d784fc22a9",
+      "bytes": 45117
     },
     "hydrants.geojson": {
       "sha256": "01d0a99e44750aeefe4fb72e98b394ec07e682fd6513d6564490933a161235b1",
@@ -73,8 +73,8 @@
       "bytes": 349
     },
     "view.json": {
-      "sha256": "33de31121649f42a7acc889a34fb9f2274bab7175c7f5ef8e9539c02db4f280c",
-      "bytes": 581
+      "sha256": "abc9c9163744744701082cd7bccb21036e71a5ae0496eff3efa3866bdd8e25ff",
+      "bytes": 590
     }
   },
   "tiles": {
@@ -112,5 +112,5 @@
     }
   },
   "tiles_digest": "8e55743fd69a7048",
-  "total_mb": 29.12
+  "total_mb": 29.13
 }
