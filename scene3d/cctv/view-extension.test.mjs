@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { PICK_CAUSE, VEHICLE_PICK_CAUSE } from "../core/editor.js";
-import { BLOCKING_ROLES, boxPose, decideGroundPick, decideVehiclePick, groundToWorldXYZ, insideView, worldToGround } from "../view/ground-frame.js";
+import { BLOCKING_ROLES, ROTATE_HANDLE, boxPose, decideGroundPick, decideHandlePick, decideVehiclePick, groundToWorldXYZ, handlePose, insideView, worldToGround } from "../view/ground-frame.js";
 
 const source = readFileSync(new URL("../view/interim-view.js", import.meta.url), "utf8")
   .replace(/^import .*;\r?\n/gm, "")
@@ -115,8 +115,8 @@ function harness({ failAt } = {}) {
   };
   const createInterimView = vm.runInNewContext(`${source}\ncreateInterimView;`, {
     THREE, OrbitControls: Controls, ResizeObserver: Observer, window: { devicePixelRatio: 1 },
-    PICK_CAUSE, VEHICLE_PICK_CAUSE, BLOCKING_ROLES, boxPose,
-    decideGroundPick, decideVehiclePick, groundToWorldXYZ, insideView, worldToGround,
+    PICK_CAUSE, VEHICLE_PICK_CAUSE, BLOCKING_ROLES, ROTATE_HANDLE, boxPose,
+    decideGroundPick, decideHandlePick, decideVehiclePick, groundToWorldXYZ, handlePose, insideView, worldToGround,
     // GIS 도형 생성은 별도 검사 대상이다. 여기서는 실제 showGisCandidates의 모드 전환을 검사한다.
     createGisObjects(three, data) {
       assert.equal(three, THREE);
@@ -152,8 +152,8 @@ function assertCleaned(events) {
   for (const event of ["observer.disconnect", "controls.unlisten", "controls.dispose", "renderer.dispose", "dom.remove"]) {
     assert.equal(count(events, event), 1, event);
   }
-  // 기반 객체(content)·차량(vehicles)·편집 미리보기(previews) 묶음을 모두 정리한다.
-  assert.equal(count(events, "group.clear"), 3);
+  // 기반 객체(content)·차량(vehicles)·편집 미리보기(previews)·회전 고리(handles) 묶음을 모두 정리한다.
+  assert.equal(count(events, "group.clear"), 4);
 }
 
 test("without extension the existing renderer and onRender run once per requested frame", () => {

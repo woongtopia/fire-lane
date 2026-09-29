@@ -3,7 +3,8 @@
    변환 규약은 여기 한 곳이다. 계약 지면 [동, 북](m)과 높이(위)를 Three.js 의
    x = 동, y = 위, z = −북 으로 옮긴다(core/scene-package.js FRAME).
    차량 상자의 크기·회전·위치(boxPose)와 지면 클릭 판정(decideGroundPick), 차량 선택
-   판정(decideVehiclePick), 캔버스 안 판정(insideView)도 여기서 정한다. view/interim-view.js 는
+   판정(decideVehiclePick), 캔버스 안 판정(insideView), 회전 고리 자세·누름 판정(handlePose·
+   decideHandlePick)도 여기서 정한다. view/interim-view.js 는
    이 결과를 Three.js 객체에 옮기기만 한다.
    Three.js 없이 돌아 node --test 로 core 의 차량 외곽과 화면 상자가 같은 자리·같은
    방향인지, 지면보다 앞의 물체를 누르면 지면 점을 내지 않는지 확인한다.
@@ -70,6 +71,38 @@ export function decideGroundPick(blocker, groundDistance, groundPoint) {
   if (groundDistance === null) return { ok: false, cause: PICK_CAUSE.NO_GROUND_HIT };
   return { ok: true, point: groundPoint };
 }
+
+/**
+ * 회전 고리 크기. 차량 외곽의 반 대각선(중심에서 꼭짓점까지)에 곱하는 비율이다. inner 가 1보다 커서
+ * 고리는 차체 밖에 놓인다(차체를 누르면 이동, 고리를 누르면 회전). arrow 는 앞 방향 화살표 크기다. 화살표 끝이
+ * 고리 바깥 가장자리(outer) 밖으로 나오는 길이이자 밑변(inner 위치)의 반폭이다(화살표 길이는 outer + arrow − inner).
+ * 표시·누름용 크기이며 배치 판정 숫자가 아니다.
+ */
+export const ROTATE_HANDLE = Object.freeze({ inner: 1.1, outer: 1.35, arrow: 0.35 });
+
+/**
+ * 차량 자세(확정 기록 또는 미리보기 { center_m, heading_deg, dimensions_m }) → 회전 고리 자세.
+ * radius 는 반 대각선(고리 크기의 기준), yaw 는 상자와 같은 회전(화살표가 차량 앞을 가리킨다),
+ * position 은 높이 lift 의 고리 중심. 계산할 수 없으면 던진다(화면은 고리를 바꾸기 전에 부른다).
+ */
+export function handlePose(pose, lift) {
+  const { length, width } = pose.dimensions_m;
+  const radius = Math.hypot(length, width) / 2;
+  const yaw = yawForHeading(pose.heading_deg);
+  const position = groundToWorldXYZ(pose.center_m, lift);
+  if (!(radius > 0) || ![radius, yaw, ...position].every(Number.isFinite)) {
+    throw new RangeError("회전 고리 자세를 계산할 수 없다");
+  }
+  return { radius, yaw, position };
+}
+
+/**
+ * 회전 고리를 눌렀는가. handleDistance 는 광선이 고리에 맞은 거리(맞지 않으면 null), blocker 는
+ * 처음 맞은 가림 물체(건물·차량·CCTV 표식) 또는 null. 고리가 더 가까울 때만 고리를 누른 것이다
+ * (같은 거리면 가림 물체. 지면 판정의 "가깝거나 같으면 가림" 규칙과 같다).
+ */
+export const decideHandlePick = (handleDistance, blocker) =>
+  typeof handleDistance === "number" && (blocker === null || handleDistance < blocker.distance);
 
 /**
  * 광선 판정 → 누른 차량. { ok: true, placementId } | { ok: false, cause }.

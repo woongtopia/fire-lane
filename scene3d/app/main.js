@@ -9,21 +9,25 @@
      요청 거부는 editor.selectGate() 한 판정을 쓴다. 이동은 버튼이 아니라 선택한 차를 끌어서
      하며 [이동] 버튼은 끄는 동안 눌린 표시만 한다. 삭제는 editor.deleteGate() 판정으로 버튼을
      켜고, 선택한 차량 하나에 바로 적용한다. 되돌리기는 undoGate() 판정으로 최근 확정 작업을
-     취소한다. 추가·이동 중에는 삭제·되돌리기를 하지 않는다.
+     취소한다. 추가·이동·고리 회전 중에는 삭제·되돌리기를 하지 않는다.
+   ★ 회전은 선택한 차 둘레의 고리를 끌거나, [↺ 90°]·[↻ 90°] 버튼·Q·E 키·각도 입력으로 한다. 버튼·
+     입력 칸·키와 고리는 editor.rotateGate() 한 판정으로 켜고, 고리는 그 판정이 통과할 때 선택한 차의
+     확정 자세에 보인다(고리를 끄는 동안은 미리보기 방향). 고리 누름은 선택 요청으로 받지 않는다.
    ★ 추가·선택·이동 요청 여부는 app/press.js 가 정한다. 추가·선택은 누른 뒤 한 번도 움직이지
      않고 같은 자리에서 뗄 때만 요청한다. 추가 중 끌기는 요청하지 않고 추가 모드를 유지한다.
      선택 도구에서 선택한 차를 누르면 그 누름이 끝날 때까지 시점 회전을 끄고, 움직이면 이동,
      떼면 이동 확정 요청이다. 다른 곳의 끌기는 시점 회전이다. 누르면 포인터를 캔버스에 잡아
      캔버스 밖 이동도 받는다(캔버스 밖에서 떼면 지면 점이 없어 옮기지 않는다).
-   ★ 미리보기(반투명 차량)는 추가 중 포인터가 캔버스 위에 있을 때와 이동 중에 보인다. 포인터
+   ★ 미리보기(반투명 차량)는 추가 중 포인터가 캔버스 위에 있을 때와 이동·고리 회전 중에 보인다. 포인터
      이동을 화면 그리기 한 번에 하나로 모아 편집기의 미리보기 판정(확정과 같은 함수)을 부른다.
-   ★ Esc 는 진행 중인 누름을 버린 뒤, 이동 중이면 이동 취소, 추가 중이면 추가 취소, 아니면
-     선택 해제다(app/press.js pressEscape). 이동을 Esc 로 취소해도 떼기 전까지 시점 회전은 꺼 둔다.
+   ★ Esc 는 진행 중인 누름을 버린 뒤, 이동·고리 회전 중이면 그 취소, 추가 중이면 추가 취소, 아니면
+     선택 해제다(app/press.js pressEscape). 다만 선택 도구에서 각도 입력 칸에 초점이 있으면 누름만
+     버리고 입력 칸을 벗어난다(선택은 그대로). 이동을 Esc 로 취소해도 떼기 전까지 시점 회전은 꺼 둔다.
    ★ 미리보기 그리기·편집 사건·뷰의 시점/크기 변경 오류를 공통 경계(fail)로 모은다. 오류면 진행 중인
-     추가·이동을 취소하고 오류 종류만 기록하며(editor.abortOnError) 실패를 안내한다. 정리 단계는
+     추가·이동·고리 회전을 취소하고 오류 종류만 기록하며(editor.abortOnError) 실패를 안내한다. 정리 단계는
      app/recover.js 가 하나씩 따로 시도한다.
    ★ 배치 정책(src/contracts/placement_policy_draft.json)은 장면 준비 뒤에 읽는다.
-     못 읽으면 추가만 막고 장면 준비 판정은 바꾸지 않는다.
+     못 읽으면 배치를 바꾸는 추가·이동·회전만 막고 장면 준비 판정은 바꾸지 않는다.
    ★ 준비 판정은 나오는 즉시 표시한다. 최소 뷰는 Three.js CDN 에 닿지 못해도
      상태 표시가 살아 있도록 그 뒤에 동적으로 불러온다.
    ★ 사건 로거는 여기서 한 번 만들어 core 에 주입한다. 이 파일도 콘솔을 직접
@@ -34,12 +38,16 @@ import { EDIT_FAULT, SELECT_CLEAR, TOOL, createEditor } from "../core/editor.js"
 import { loadPolicy } from "../core/policy.js";
 import { STATE, loadScene, loadingResult, settleView, unexpectedFailure } from "../core/readiness.js";
 import { loadVehicleModel } from "../view/model-loader.js";
-import { createAddPointer, createMovePointer, createSelectPointer, pressEscape } from "./press.js";
+import {
+  ROTATE_STEP_DEG, createAddPointer, createMovePointer, createRotatePointer, createSelectPointer, isTyping, pressEscape, readAngleInput,
+  rotateKey,
+} from "./press.js";
 import { recoverFromFault } from "./recover.js";
 import { logRejectedRequest, readRequest } from "./request.js";
 import {
   contractLine, describeAddResult, describeDeleteResult, describeDeleteTools, describeMoveResult, describePlacements, describePreview, describeReadiness,
-  describeSelectResult, describeSelection, describeTools, describeUndoResult, describeUndoTools, requestModeLabel, viewLine,
+  describeRotateResult, describeRotateTools, describeSelectResult, describeSelection, describeTools, describeUndoResult, describeUndoTools,
+  requestModeLabel, viewLine,
 } from "./status-text.js";
 
 const APP_ROOT = new URL("../", import.meta.url);
@@ -123,11 +131,11 @@ let editor = null;
 
 /**
  * 도구 영역. 추가는 editor.gate(), 선택은 editor.selectGate() 로만 켠다. [이동] 은 누를 수 없고
- * 끄는 동안 눌린 표시만 한다. 삭제·되돌리기는 각 편집기 gate 판정으로만 켠다.
+ * 끄는 동안 눌린 표시만 한다. 삭제·되돌리기·회전(버튼·각도 입력)은 각 편집기 gate 판정으로만 켠다.
  */
 function renderTools() {
   const t = describeTools(editor ? editor.gate() : null, editor ? editor.isAdding() : false,
-    editor ? editor.selectGate() : null, editor ? editor.isMoving() : false);
+    editor ? editor.selectGate() : null, editor ? editor.isMoving() : false, editor ? editor.isRotating() : false);
   const add = $("tool-add");
   add.disabled = !t.addEnabled;
   add.setAttribute("aria-pressed", String(t.addPressed));
@@ -142,19 +150,22 @@ function renderTools() {
   const undo = describeUndoTools(editor ? editor.undoGate() : null, editor ? editor.undoInfo() : null);
   $("tool-undo").disabled = !undo.enabled;
   $("undo-hint").textContent = undo.hint;
+  const rotation = describeRotateTools(editor ? editor.rotateGate() : null);
+  for (const id of ["rotate-left", "rotate-right", "rotate-angle", "rotate-apply"]) $(id).disabled = !rotation.enabled;
+  $("rotate-hint").textContent = rotation.hint;
 }
 
 /** 선택한 차량 한 줄. */
 function renderSelectionLine() {
   $("selection-line").textContent = editor
-    ? describeSelection(editor.snapshot(), editor.selectedId(),
-      { selectGate: editor.selectGate(), adding: editor.isAdding(), moving: editor.isMoving() })
+    ? describeSelection(editor.snapshot(), editor.selectedId(), { selectGate: editor.selectGate(),
+      adding: editor.isAdding(), moving: editor.isMoving(), rotating: editor.isRotating() })
     : "없음 — 편집 준비가 끝나면 놓인 차량을 눌러 선택한다";
 }
 
-/** 미리보기 한 줄. pv 는 editor.previewAdd·previewMove 결과 또는 null(숨긴다). */
+/** 미리보기 한 줄. pv 는 editor.previewAdd·previewMove·previewRotate 결과 또는 null(숨긴다). */
 function renderPreviewLine(pv) {
-  const d = describePreview(pv, { moving: editor.isMoving() });
+  const d = describePreview(pv, { moving: editor.isMoving(), rotating: editor.isRotating() });
   const el = $("preview-line");
   el.hidden = !d;
   if (d) {
@@ -194,6 +205,13 @@ function renderSelection(res) {
 function renderMove(res) {
   renderSelectionLine();
   const d = describeMoveResult(res);
+  if (d) showSelectResult(d);
+}
+
+/** 회전 결과 줄. 고리 회전을 시작만 한 결과면 결과 줄을 그대로 둔다. */
+function renderRotate(res) {
+  renderSelectionLine();
+  const d = describeRotateResult(res);
   if (d) showSelectResult(d);
 }
 
@@ -291,7 +309,7 @@ async function main() {
   return r;
 }
 
-/** 추가·선택 버튼, 캔버스 누름·끌기, Esc 를 편집기에 연결한다. 상태 판단은 편집기가 한다. */
+/** 추가·선택 버튼과 회전 버튼·각도 입력, 캔버스 누름·끌기, Esc·Q·E 를 편집기에 연결한다. 상태 판단은 편집기가 한다. */
 function connectEditing() {
   const canvas = view.domElement;
   const addPointer = createAddPointer({ editor, pick: (e) => view.pickGround(e.clientX, e.clientY) });
@@ -301,36 +319,78 @@ function connectEditing() {
     pickVehicle: (e) => view.pickVehicle(e.clientX, e.clientY),
     pickGround: (e) => view.pickGround(e.clientX, e.clientY, editor.movingId()),
   });
-  const pointers = [addPointer, selectPointer, movePointer];
+  // 회전 고리 함수가 없는 화면이면 고리(표시·끌기)만 끈다. 버튼·키·각도 입력 회전은 그대로다
+  // (이동·선택이 화면 기능이 없을 때 그 기능만 막는 것과 같다).
+  const ringView = ["showRotateHandle", "hideRotateHandle", "pickRotateHandle", "pickGroundPlane"]
+    .every((name) => typeof view[name] === "function");
+  const rotatePointer = createRotatePointer({
+    editor,
+    pickHandle: (e) => ringView && view.pickRotateHandle(e.clientX, e.clientY),
+    pickPlane: (e) => view.pickGroundPlane(e.clientX, e.clientY),
+  });
+  const pointers = [addPointer, selectPointer, movePointer, rotatePointer];
 
-  // 선택한 차를 누른 뒤 뗄 때까지(Esc 로 이동을 취소해도) 시점 회전을 끈다. 끄지 않으면 누른 채
+  // 선택한 차나 회전 고리를 누른 뒤 뗄 때까지(Esc 로 취소해도) 시점 회전을 끈다. 끄지 않으면 누른 채
   // 움직일 때 시점이 돌기 시작한다.
   let grabbing = false;
   const syncControls = () => view.setControlsEnabled(!editor.isAdding() && !grabbing);
 
-  // 미리보기: 포인터 이동을 화면 그리기 한 번에 하나로 모은다. 추가·이동 중이 아니면 숨긴다.
+  const recordOf = (id) => (id === null ? null : editor.snapshot().placements.find((p) => p.placement_id === id) ?? null);
+  /**
+   * 회전 고리. 고리를 끄는 동안은 미리보기 자세(pv. 방향을 정하지 못했으면 확정 자세)에, 그 밖에는
+   * 회전할 수 있을 때(editor.rotateGate) 선택한 차의 확정 자세에 보인다. 아니면 숨긴다.
+   */
+  const syncRotateHandle = (pv = null) => {
+    if (!ringView) return;
+    let pose = null;
+    if (editor.isRotating()) pose = pv?.pose ?? recordOf(editor.rotatingId());
+    else if (editor.rotateGate().ok) pose = recordOf(editor.selectedId());
+    if (pose) view.showRotateHandle(pose);
+    else view.hideRotateHandle();
+  };
+  /** 회전 고리를 지금 상태에 맞춘 뒤 3D 화면을 다시 그린다. */
+  const redraw = () => {
+    syncRotateHandle();
+    view.render();
+  };
+
+  // 미리보기: 포인터 이동을 화면 그리기 한 번에 하나로 모은다. 추가·이동·고리 회전 중이 아니면 숨긴다.
   let hover = null;  // 마지막 포인터 좌표. 추가 중 캔버스를 벗어나면 null
   let frame = 0;
   let previewShown = false;
-  const refreshPreview = () => {
+  /** 미리보기·회전 고리를 지금 상태에 맞추고 3D 화면을 그린다. 오류는 부른 쪽으로 던진다. */
+  const drawPreview = () => {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
+    let pv = null;
+    if (editor.isMoving() && hover) pv = editor.previewMove(view.pickGround(hover.x, hover.y, editor.movingId()));
+    else if (editor.isRotating()) pv = editor.previewRotate(rotatePointer.heading());
+    else if (editor.isAdding() && hover) pv = editor.previewAdd(view.pickGround(hover.x, hover.y));
+    if (pv?.pose) view.showPreview(pv.pose, pv.ok);
+    else view.hidePreview();
+    previewShown = Boolean(pv?.pose);
+    syncRotateHandle(pv);
+    view.render();
+    renderPreviewLine(pv);
+  };
+  /**
+   * 포인터 이동에 따른 미리보기 그리기와 추가 끝의 미리보기 정리. 여기서 난 오류만 미리보기 오류(PREVIEW_FAILED)로
+   * 보낸다. 그렸으면 true, 오류를 복구·안내했으면 false.
+   */
+  const refreshPreview = () => {
     try {
-      let pv = null;
-      if (editor.isMoving() && hover) pv = editor.previewMove(view.pickGround(hover.x, hover.y, editor.movingId()));
-      else if (editor.isAdding() && hover) pv = editor.previewAdd(view.pickGround(hover.x, hover.y));
-      if (pv?.pose) view.showPreview(pv.pose, pv.ok);
-      else view.hidePreview();
-      previewShown = Boolean(pv?.pose);
-      view.render();
-      renderPreviewLine(pv);
+      drawPreview();
+      return true;
     } catch (e) {
       fail(EDIT_FAULT.PREVIEW_FAILED, e);
+      return false;
     }
   };
-  // 추가·이동 중이거나 미리보기가 남아 있을 때만 다시 그린다(선택 도구의 포인터 이동마다 그리지 않는다).
+  // 추가·이동·고리 회전 중이거나 미리보기가 남아 있을 때만 다시 그린다(선택 도구의 포인터 이동마다 그리지 않는다).
   const schedulePreview = () => {
-    if (!frame && (editor.isAdding() || editor.isMoving() || previewShown)) frame = requestAnimationFrame(refreshPreview);
+    if (!frame && (editor.isAdding() || editor.isMoving() || editor.isRotating() || previewShown)) {
+      frame = requestAnimationFrame(refreshPreview);
+    }
   };
 
   /**
@@ -346,11 +406,17 @@ function connectEditing() {
     recoverFromFault({
       editor, view, code, error: err,
       ui: {
+        redraw,
+        syncHandle: () => syncRotateHandle(),
         syncControls,
         clearPreviewLine: () => renderPreviewLine(null),
         renderTools,
         renderPlacementList: () => renderPlacements(null),
-        renderResult: (res) => (res.tool === TOOL.ADD ? renderPlacements(res) : renderMove(res)),
+        renderResult: (res) => {
+          if (res.tool === TOOL.ADD) renderPlacements(res);
+          else if (res.tool === TOOL.ROTATE) renderRotate(res);
+          else renderMove(res);
+        },
       },
     });
   };
@@ -363,23 +429,33 @@ function connectEditing() {
     }
   });
 
+  /** 추가를 끝낸다(확정·거부·취소). 미리보기를 지우고 그렸으면 true, 그 오류를 복구·안내했으면 false. */
   const stopAdding = (res) => {
     syncControls();
     renderTools();
     renderPlacements(res);
-    refreshPreview();
+    return refreshPreview();
   };
   const cancelAdding = () => {
     editor.cancelAdd();
     stopAdding({ cancelled: true });
   };
-  /** 이동이 끝났다(확정·거부·취소). 화면·목록·도구·결과 줄·미리보기를 다시 그린다. */
-  const afterMove = (res) => {
+  /** 이동·회전이 끝났다(확정·거부·취소). 화면·목록·도구·결과 줄·미리보기를 다시 그린다. */
+  const afterPose = (res, render) => {
     syncControls();
     renderTools();
     renderPlacementList();
-    renderMove(res);
-    refreshPreview();  // 미리보기를 숨기고 옮긴 차·강조를 그린다
+    render(res);
+    // 미리보기를 숨기고 옮기거나 돌린 차·강조·회전 고리를 그린다. 확정 뒤일 수 있으므로 오류는 이 사건 처리의
+    // 오류(확정 배치 목록을 확인하라는 안내)로 보낸다. 미리보기 오류로 안내하지 않는다.
+    drawPreview();
+  };
+  const afterMove = (res) => afterPose(res, renderMove);
+  const afterRotate = (res) => afterPose(res, renderRotate);
+  /** 버튼·키·각도 입력의 회전 요청. 선택 도구의 오래된 누름은 버린다(삭제·되돌리기와 같다). */
+  const rotate = (input) => {
+    if (editor.isSelecting()) pointers.forEach((p) => p.cancel());
+    afterRotate(editor.requestRotate(input));  // 확정 직후 그리기 오류는 afterPose 가 사건 처리 오류로 보낸다
   };
   on($("tool-add"), "click", () => {
     if (editor.isAdding()) {
@@ -391,6 +467,7 @@ function connectEditing() {
     syncControls();
     renderTools();
     renderSelectionLine();
+    redraw();  // 추가 중에는 회전 고리를 숨긴다(시작 대조로 편집이 막혔어도 고리를 남기지 않는다)
     noteSelectionLostDuringAdd(before);  // 추가 시작 때 어긋남을 찾아 선택이 풀렸을 수 있다
   });
   // 선택 버튼: 추가 중이면 추가를 취소하고 선택 도구로 돌아간다. 선택 도구에서는 할 일이 없다.
@@ -406,7 +483,7 @@ function connectEditing() {
     renderTools();
     renderPlacements(null);
     showSelectResult(describeDeleteResult(res));
-    view.render();
+    redraw();
   });
   on($("tool-undo"), "click", () => {
     // 진행 중인 추가·이동은 취소하지 않는다. 선택 도구의 오래된 누름만 버린다.
@@ -416,20 +493,35 @@ function connectEditing() {
     renderTools();
     renderPlacements(null);
     showSelectResult(describeUndoResult(res));
-    view.render();
+    redraw();
+  });
+  on($("rotate-left"), "click", () => rotate({ by: -ROTATE_STEP_DEG }));
+  on($("rotate-right"), "click", () => rotate({ by: ROTATE_STEP_DEG }));
+  on($("rotate-form"), "submit", (e) => {
+    e.preventDefault();  // 페이지를 새로 열지 않는다
+    rotate(readAngleInput($("rotate-angle").value));
   });
   on(canvas, "pointerdown", (e) => {
-    // 도구는 하나만 켜져 있다. 모두 불러야 각자 기록을 바꾼다. 이동 포인터를 먼저 불러
-    // 선택한 차를 눌렀는지 보고, 눌렀으면 시점 회전을 끈다.
-    const stale = editor.isMoving();  // 뗌을 놓친 끌기(포인터를 잡지 못하고 캔버스 밖에서 뗀 경우)
-    const grabbed = movePointer.down(e);  // 새 주 버튼 누름은 놓친 끌기를 취소한다
-    if (stale && !editor.isMoving()) afterMove({ ok: true, cancelled: true });
-    const recorded = [addPointer.down(e), selectPointer.down(e)].some(Boolean) || grabbed;
+    // 도구는 하나만 켜져 있다. 모두 불러야 각자 기록을 바꾼다. 회전 고리가 가장 앞에 맞으면 회전 누름이며
+    // 이동·선택 누름으로 받지 않는다(빈 곳 누름으로 보고 선택을 풀지 않게). 아니면 이동 포인터로 선택한
+    // 차를 눌렀는지 본다. 둘 중 하나를 눌렀으면 시점 회전을 끈다.
+    const staleMove = editor.isMoving();  // 뗌을 놓친 끌기(포인터를 잡지 못하고 캔버스 밖에서 뗀 경우)
+    const staleTurn = editor.isRotating();
+    const turning = rotatePointer.down(e);  // 새 주 버튼 누름은 놓친 고리 회전을 취소한다
+    let grabbed = false;
+    if (turning) movePointer.cancel();
+    else grabbed = movePointer.down(e);  // 새 주 버튼 누름은 놓친 끌기를 취소한다
+    if (staleMove && !editor.isMoving()) afterMove({ ok: true, cancelled: true });
+    if (staleTurn && !editor.isRotating()) afterRotate({ ok: true, cancelled: true });
+    const added = addPointer.down(e);
+    let picked = false;
+    if (turning) selectPointer.cancel();
+    else picked = selectPointer.down(e);
     if (e.isPrimary && e.button === 0) {
-      grabbing = grabbed;
+      grabbing = grabbed || turning;
       syncControls();
     }
-    if (!recorded) return;
+    if (!(added || picked || grabbed || turning)) return;
     // 잡기에 실패해도(합성 사건 등) 캔버스 위의 이동은 그대로 받는다.
     try { canvas.setPointerCapture(e.pointerId); } catch { /* 잡지 않고 진행한다 */ }
   });
@@ -437,29 +529,40 @@ function connectEditing() {
     addPointer.move(e);
     selectPointer.move(e);
     const m = movePointer.move(e);
+    const r = rotatePointer.move(e);
     hover = { x: e.clientX, y: e.clientY };
     if (m?.began) {
       // 이동 시작(도구가 바뀐다) 또는 시작하지 않은 이유. 시작 전 대조로 선택이 풀렸을 수 있다.
-      view.render();
+      redraw();
       renderTools();
       renderMove(m.began);
+    }
+    if (r?.began) {
+      redraw();
+      renderTools();
+      renderRotate(r.began);
     }
     schedulePreview();
   });
   on(canvas, "pointerleave", () => {
-    if (editor.isMoving()) return;  // 끄는 중에는 캔버스 밖 좌표도 받는다(지면 점은 없다고 나온다)
+    // 끄는 중에는 캔버스 밖 좌표도 받는다(이동은 지면 점이 없다고 나오고, 회전은 지면 평면으로 방향을 계산한다)
+    if (editor.isMoving() || editor.isRotating()) return;
     hover = null;
     schedulePreview();
   });
   // 누르는 중에 잡기가 풀리면 이동을 놓쳤을 수 있어 다음 뗌을 요청으로 받지 않고 이동도 취소한다.
   // 정상 뗌 뒤의 해제는 이미 기록이 비어 있어 영향이 없다.
-  const loseGesture = () => {
+  const loseGesture = (e) => {
+    // 누름은 주 포인터만 기록한다. 두 번째 손가락의 취소·해제는 진행 중인 이동·회전을 버리지 않는다.
+    if (e?.isPrimary === false) return;
     grabbing = false;
     addPointer.cancel();
     selectPointer.cancel();
     const cancelled = movePointer.cancel();
+    const turned = rotatePointer.cancel();
     syncControls();
     if (cancelled) afterMove(cancelled);
+    if (turned) afterRotate(turned);
   };
   on(canvas, "pointercancel", loseGesture);
   on(canvas, "lostpointercapture", loseGesture);
@@ -469,10 +572,15 @@ function connectEditing() {
     const added = addPointer.up(e);
     const picked = selectPointer.up(e);
     const moved = movePointer.up(e);
+    const turned = rotatePointer.up(e);
     if (e.isPrimary) grabbing = false;
     syncControls();
     if (moved) {
       afterMove(moved);
+      return;
+    }
+    if (turned) {
+      afterRotate(turned);
       return;
     }
     if (added) {
@@ -481,28 +589,46 @@ function connectEditing() {
         return;
       }
       view.render();
-      stopAdding(added);
-      noteSelectionLostDuringAdd(before);
+      // 미리보기 정리 오류는 fail 이 이미 복구·안내했다. 선택 해제 안내로 그 안내를 덮거나 같은 오류를 또 기록하지 않는다.
+      if (stopAdding(added)) noteSelectionLostDuringAdd(before);
       return;
     }
     if (picked) {
-      view.render();
+      redraw();
       renderTools();
       renderSelection(picked);
     }
   });
   on(window, "keydown", (e) => {
-    if (e.key !== "Escape") return;
+    if (e.key !== "Escape") {
+      // Q·E 회전. 회전할 수 없으면(선택 없음·추가·이동 중 등) 요청하지 않는다. 이유는 회전 안내 줄에 있다.
+      const input = rotateKey(e);
+      if (!input || !editor.rotateGate().ok) return;
+      e.preventDefault();
+      rotate(input);
+      return;
+    }
+    // 각도 입력 칸 안의 Esc 는 누름만 버리고 입력을 그만둔다(선택은 풀지 않는다). 선택 도구의 누름은 아직
+    // 이동·회전을 시작하지 않았으므로 버려도 확정 배치는 그대로다. 이동·고리 회전·추가 중이면 아래에서 그대로 취소한다.
+    if (isTyping(e.target) && editor.isSelecting()) {
+      pointers.forEach((p) => p.cancel());
+      e.target.blur?.();
+      return;
+    }
     const r = pressEscape({ editor, pointers });
     if (r.moveCancelled) {
       afterMove({ ok: true, cancelled: true });
+      return;
+    }
+    if (r.rotateCancelled) {
+      afterRotate({ ok: true, cancelled: true });
       return;
     }
     if (r.addCancelled) {
       stopAdding({ cancelled: true });
       return;
     }
-    view.render();
+    redraw();
     renderTools();
     renderSelection(r.selection);
   });
