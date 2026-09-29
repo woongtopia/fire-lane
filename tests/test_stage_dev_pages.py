@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -486,3 +487,36 @@ curl() {
     else:
         assert result.returncode != 0
         assert not output.exists()
+
+
+def test_current_site_runtime_references_survive_staging(tmp_path: Path):
+    source = ROOT / "web"
+    output = tmp_path / "dev"
+    stage(source, output, "abcdef1234567890", datetime.now(UTC))
+    for page in ("index.html", "demo.html"):
+        html = (output / page).read_text(encoding="utf-8")
+        for ref in re.findall(r'(?:href|src)="(\./[^"?#]+)(?:[?#][^"]*)?"', html):
+            path = output / ref
+            assert path.exists(), f"{page}: missing {ref}"
+    for asset in ("roi-photo.css", "cctv-photos.css", "demo-photo-sites.json"):
+        assert (output / asset).read_bytes() == (source / asset).read_bytes()
+    manifest = json.loads((output / "demo-photo-sites.json").read_text(encoding="utf-8"))
+    for group in manifest["groups"]:
+        for photo in group["photos"]:
+            assert (output / photo["url"]).is_file()
+    # Server registration is not fetched by the static browser.
+    assert not (output / "demo-road-photos.json").exists()
+
+
+@pytest.mark.parametrize("asset,consumer", [
+    ("roi-photo.css", "index.html"),
+    ("cctv-photos.css", "demo.html"),
+    ("demo-photo-sites.json", "js/demo/main.js"),
+])
+def test_stage_rejects_referenced_photo_asset_missing_from_source(tmp_path, asset, consumer):
+    source = _source(tmp_path)
+    _add_demo(source)
+    path = source / consumer
+    path.write_text(path.read_text(encoding="utf-8") + f"\n<!-- {asset} -->", encoding="utf-8")
+    with pytest.raises(ValueError, match=f"required photo asset is missing: {asset}"):
+        stage(source, tmp_path / "site", "abcdef1", datetime.now(UTC))

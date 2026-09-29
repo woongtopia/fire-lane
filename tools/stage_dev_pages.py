@@ -19,6 +19,14 @@ FILES = ("index.html", "style.css", "config.js")
 DEMO_FILES = ("demo.html", "demo.css")
 DIRECTORIES = ("js", "data", "assets")
 MARKER = "<body>"
+# Root assets referenced by the optional photo screens. Keep old dev snapshots
+# supported, but never stage a referring screen without its dependency.
+PHOTO_ASSETS = {
+    "roi-photo.css": ("index.html",),
+    "cctv-photos.css": ("demo.html",),
+    "demo-photo-sites.json": ("js/demo/main.js",),
+}
+
 
 
 def _parse_time(value: str | None) -> datetime:
@@ -74,6 +82,14 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
             raise ValueError(f"incomplete demo file set: {', '.join(missing)}")
         files += DEMO_FILES
         page_entries["demo.html"] = "demo/main.js"
+
+    for asset, consumers in PHOTO_ASSETS.items():
+        if any((source / consumer).is_file() and asset in
+               (source / consumer).read_text(encoding="utf-8")
+               for consumer in consumers):
+            if not (source / asset).is_file():
+                raise ValueError(f"required photo asset is missing: {asset}")
+            files += (asset,)
 
     if output.exists():
         shutil.rmtree(output)

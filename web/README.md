@@ -228,3 +228,12 @@ js/
 읽다 `export` 에서 실패하면 조용히 넘어간다(실측: `export const a=1;
 const b={{{;` → 종료코드 0). 그래서 `js_graph_check` 가 `--input-type=module`
 로 다시 본다. `node --check` 만 믿으면 검사가 죽은 채 초록불이 뜬다.
+
+
+### 공개 dev의 사진 분석 화면
+
+공개 Pages의 `?roi-photo=1`에서는 사진과 저장한 분석 결과 JSON을 열어 비교할 수 있다.
+새 SegFormer 추론은 모델을 준비한 로컬 서버에서만 가능하다. 공개 주소에서는 실행 버튼이 비활성화된다.
+개발 배포는 `tools/stage_dev_pages.py`가 화면에서 참조하는 `roi-photo.css`, `cctv-photos.css`,
+`demo-photo-sites.json`을 함께 복사한다. 이 참조 자산이 원본에서 빠지면 배포 준비가 실패한다.
+`demo-road-photos.json`은 로컬 Python 서버의 사진 등록 자료로 정적 Pages에서 실행할 API를 대신하지 않는다.
