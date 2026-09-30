@@ -75,7 +75,8 @@ export function setTheme(mode){
   document.documentElement.dataset.theme = light ? "light" : "";
   /* 판정 색을 테마에 맞춰 다시 칠한다. 화면 면적을 제일 많이 차지하는 것이
      구간 선이라, 여기만 바꿔도 라이트 모드의 눈부심이 크게 줄어든다. */
-  if(S.map.getLayer("seg-l")) S.map.setPaintProperty("seg-l","line-color", segColor());
+  for(const id of ["seg-l", "od-route-verdict"])
+    if(S.map.getLayer(id)) S.map.setPaintProperty(id,"line-color", segColor());
   syncCctv(light);
   /* 가로등 밝기 면. 옅은 노랑은 밝은 지면에서 그대로 묻히므로 색표를 바꾼다.
      ★ 08-17 에 가로등 원이 "아예 전환 대상도 아니었던" 것과 같은 실수를

@@ -74,6 +74,9 @@ h1{font-size:15px;font-weight:700;letter-spacing:-.01em}
 h2{font-size:10px;font-weight:600;letter-spacing:.09em;color:var(--dim);
   text-transform:uppercase;margin:24px 0 9px}
 
+h2.veh-heading{display:flex;align-items:center;gap:7px}
+.veh-heading-icon{flex:none;font-size:24px;line-height:1;letter-spacing:0}
+
 /* 범례 */
 .lg{display:flex;align-items:center;gap:9px;padding:6px 7px;border-radius:5px;
   cursor:pointer;user-select:none;transition:background .12s}
@@ -123,10 +126,11 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
    (2026-09-15 에 위쪽 단순 검색창을 없앴다).
    ★ 칸 하나가 곧 검색창이다. 태그가 칸 안에 들어가 있어 비어 있을 때도
      무엇을 찾는 자리인지 읽힌다.
-   ★ 색은 출발 파랑 · 도착 빨강이고 지도 말풍선(icons/odpin.js)과 같은
+   ★ 색은 출발 흰색 · 도착 파랑이고 지도 말풍선(icons/odpin.js)과 같은
      값이다. 패널 태그와 지도 핀이 다른 색이면 둘이 같은 것이라는 게
      안 읽힌다. */
-#od{display:flex;flex-direction:column;gap:7px}
+#od{--od-from-fill:#ffffff;--od-to-fill:#3d8dff;
+  display:flex;flex-direction:column;gap:7px}
 
 #od .od-field{position:relative}
 #od .od-box{display:flex;align-items:center;gap:6px;height:34px;padding:0 5px 0 7px;
@@ -138,13 +142,13 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
 /* 지도 지정 대기. 지금 클릭이 어느 칸으로 가는지 화면에 남아 있어야 한다 */
 #od .od-field.picking.from .od-box{border-color:#1f6feb;background:rgba(31,111,235,.16)}
 #od .od-field.picking.to .od-box{border-color:#3d8dff;background:rgba(61,141,255,.16)}
-/* 태그는 지도 핀과 같은 배색이다 — 출발은 파란 면에 흰 글자, 도착은
-   흰 면에 파란 글자. 패널과 지도가 다른 배색이면 둘이 같은 것이라는 게
+/* 태그는 지도 핀과 같은 배색이다 — 출발은 흰 면에 파란 글자, 도착은
+   파란 면에 흰 글자. 패널과 지도가 다른 배색이면 둘이 같은 것이라는 게
    안 읽힌다(도착을 빨강에서 뒤집은 이유는 js/ui/od.js 의 ROLE 주석). */
 #od .od-tag{font-style:normal;flex:none;font-size:9.5px;font-weight:700;
   padding:3px 5px;border-radius:4px;letter-spacing:.02em;border:1px solid transparent}
-#od .od-tag.from{background:#ffffff;color:#1f6feb;border-color:#1f6feb}
-#od .od-tag.to{background:#3d8dff;color:#fff}
+#od .od-tag.from{background:var(--od-from-fill);color:#1f6feb;border-color:#1f6feb}
+#od .od-tag.to{background:var(--od-to-fill);color:#fff}
 #od .od-in{flex:1;min-width:0;height:100%;border:none;outline:none;background:none;
   color:var(--text);font-size:12px;
   font-family:Pretendard,-apple-system,system-ui,sans-serif}
@@ -157,7 +161,7 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
    ★ 색은 「시설」 범례의 소방서 빨강(#e2221c)이다 — 같은 것을 같은 색으로
      칠한다. 출동 모드는 면을 가득 채운 넓은 행이라 형태가 달라 안 겹친다.
    ★ 글자를 그대로 쓴다. 소방 아이콘은 이 크기에서 무엇인지 안 읽히고,
-     🚒 를 쓰면 출동 모드와 같은 그림이 되어 다시 헷갈린다. */
+     🚒 를 쓰면 기준 차량과 같은 그림이 되어 다시 헷갈린다. */
 #od .od-sta-btn{width:auto;padding:0 5px;font-size:9.5px;font-weight:700;
   letter-spacing:.02em;color:#e2221c;border:1px solid rgba(226,34,28,.45);
   background:rgba(226,34,28,.10)}
@@ -201,9 +205,49 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
 /* ── 경로 요약 ─────────────────────────────
    ★ 숫자보다 기준이 길다. 그래야 한다 — 이 경로는 중형펌프차 고정이고
      일방통행·회전제한을 반영하지 않는다. 기준을 안 밝힌 수치는 뜻을 잃는다. */
+#od .od-route-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#od .od-route-option{display:flex;flex-direction:column;gap:4px;min-width:0;padding:9px 8px;
+  border:1px solid color-mix(in srgb,var(--route-accent) 45%,var(--line));border-radius:8px;
+  background:color-mix(in srgb,var(--panel-up) 94%,var(--route-accent));color:var(--text);
+  text-align:left;font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+#od .od-route-option:hover:not(:disabled){border-color:var(--route-accent)}
+#od .od-route-option[aria-pressed="true"]:not(:disabled){border-color:var(--route-accent);
+  background:linear-gradient(145deg,color-mix(in srgb,var(--panel-up) 80%,var(--route-accent)),
+    color-mix(in srgb,var(--panel-up) 94%,var(--route-accent)));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--route-accent) 45%,transparent)}
+#od .od-route-option:focus-visible{outline:2px solid var(--route-accent);outline-offset:2px}
+#od .od-route-option:disabled{cursor:default;opacity:.65}
+#od .od-option-title{display:flex;align-items:center;justify-content:space-between;gap:3px;
+  margin:-9px -8px 3px;padding:7px 8px;border-radius:7px 7px 0 0;
+  background:var(--route-accent);color:#14231b;font-size:11px;font-weight:700;white-space:nowrap}
+/* 선택 원은 카드 버튼의 aria-pressed를 따르는 장식이다. 별도 클릭 영역을 만들지 않는다. */
+#od .od-option-radio{display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:16px;height:16px;border:2px solid var(--route-ink);border-radius:50%;color:var(--route-ink)}
+#od .od-option-radio::after{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;
+  transform:scale(0);transition:transform .15s}
+#od .od-route-option[aria-pressed="true"]:not(:disabled) .od-option-radio::after{transform:scale(1)}
+#od .od-route-option[aria-pressed="false"]{background:color-mix(in srgb,var(--panel-up) 97%,var(--route-accent));
+  border-color:color-mix(in srgb,var(--route-accent) 30%,var(--line))}
+#od .od-route-option[aria-pressed="false"] .od-option-title{
+  background:color-mix(in srgb,var(--panel-up) 75%,var(--route-accent));color:var(--text)}
+#od .od-route-option[aria-pressed="false"] .od-option-radio{border-color:var(--dim)}
+#od .od-route-option strong{font-size:16px;line-height:1.3;font-variant-numeric:tabular-nums;color:var(--route-accent)}
+[data-theme="light"] #od .od-route-option strong{color:var(--route-ink)}
+#od .od-route-option[aria-pressed="false"] strong{color:color-mix(in srgb,var(--route-accent) 50%,var(--dim))}
+[data-theme="light"] #od .od-route-option[aria-pressed="false"] strong{color:color-mix(in srgb,var(--route-ink) 50%,var(--dim))}
+#od .od-option-metric{font-size:10px;line-height:1.4;color:var(--text)}
+#od .od-route-option[aria-pressed="false"] .od-option-metric{color:color-mix(in srgb,var(--text) 72%,var(--dim))}
+#od .od-option-hint{font-size:9px;line-height:1.4;color:var(--dim);margin-top:auto;padding-top:3px}
+#od .od-route-option[aria-pressed="true"]:not(:disabled) .od-option-hint{color:var(--route-accent)}
+[data-theme="light"] #od .od-route-option[aria-pressed="true"]:not(:disabled) .od-option-hint{color:var(--route-ink)}
+#od .od-option-unavailable{font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+#od .od-route-same{font-size:10px;line-height:1.4;color:var(--dim);padding:0 2px}
+#od .od-route-choice-summary .od-rt-eta{font-size:10px;line-height:1.5;white-space:normal;color:var(--dim)}
 #od .od-route{padding:8px 9px;border-radius:7px;background:rgba(61,141,255,.10);
   border:1px solid rgba(61,141,255,.28)}
 #od .od-route.bad{background:rgba(255,171,46,.10);border-color:rgba(255,171,46,.30)}
+#od .od-route-choice-summary{background:color-mix(in srgb,var(--panel) 91%,var(--route-accent));
+  border-color:color-mix(in srgb,var(--route-accent) 38%,var(--line))}
 #od .od-rt-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px 6px}
 #od .od-rt-top b{font-size:13px;font-weight:700;color:var(--text);white-space:nowrap}
 #od .od-rt-top span{white-space:nowrap}
@@ -239,10 +283,16 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
      길어지는데, 이 버튼은 보조 동작이라 자리를 더 먹으면 안 된다. */
 #od .od-mid{display:flex;justify-content:center;margin:-6px 0;position:relative;z-index:2}
 #od .od-swap{display:flex;align-items:center;justify-content:center;
-  width:26px;height:26px;padding:0;border-radius:8px;color:#fff;background:#3d8dff;
-  border:1px solid rgba(255,255,255,.22);box-shadow:0 2px 7px rgba(0,0,0,.28);
-  cursor:pointer}
-#od .od-swap:hover:not(:disabled){background:#2f7ef0;border-color:rgba(255,255,255,.35)}
+  width:32px;height:32px;flex:none;padding:0;border-radius:50%;color:var(--text);
+  background:linear-gradient(150deg,
+    color-mix(in srgb,var(--panel-up) 55%,#5ac0ff),color-mix(in srgb,var(--panel-up) 88%,#3d8dff));
+  border:1px solid #5ac0ff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 2px 5px rgba(0,0,0,.22);
+  cursor:pointer;transition:filter .15s,box-shadow .15s}
+#od .od-swap svg{width:18px;height:18px}
+#od .od-swap:hover:not(:disabled){filter:brightness(1.08);
+  box-shadow:0 0 0 2px rgba(90,192,255,.14),0 3px 7px rgba(0,0,0,.25)}
+#od .od-swap:focus-visible{outline:2px solid #5ac0ff;outline-offset:3px}
 #od .od-swap:disabled{opacity:.45;cursor:default}
 
 #od .od-foot{display:flex;align-items:center;justify-content:space-between;
