@@ -30,7 +30,7 @@
          주의 상자(도면 기반 1차 분류)는 뺐고, 같은 문장은 「진입 판정」
          범례 아래 한 줄로 남겼다 — 판정 색이 무엇에 근거하는지는 화면에
          남아 있어야 한다(verdict.js · legend.js 주석이 그 문장을 든다). -->
-  <div class="row dispatch" data-t="dispatch"><span>🚒 출동 모드 — 갈 수 있는 길 강조</span><i class="tg"></i></div>
+  <div class="row dispatch" data-t="dispatch"><span><span aria-hidden="true">🚨</span> 출동 모드 — 갈 수 있는 길 강조</span><i class="tg"></i></div>
 
   <!-- 화면 테마. 2026-09-07 에 「레이어」 목록에서 여기로 옮겼다. @marscoolcat
        ★ 레이어가 아니라 전역 환경 설정이다. 건물 3D·항공영상과 같은 목록에
@@ -49,7 +49,7 @@
          레이어·범례는 '화면을 어떻게 볼까' 라 성격이 다르다.
        ★ 안쪽은 js/ui/od.js 가 채운다. 여기에 칸 HTML 을 적어 두면
          지정 상태(S.od)와 화면이 갈린다. id 는 "od" 하나만 둔다. -->
-  <h2>기준 차량 · 폭 시연</h2>
+  <h2 class="veh-heading"><span class="veh-heading-icon" aria-hidden="true">🚒</span> 기준 차량 · 폭 시연</h2>
   <div id="veh"></div>
 
   <h2>출발지 · 도착지</h2>
