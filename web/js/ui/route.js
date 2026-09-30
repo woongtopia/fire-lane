@@ -1,11 +1,11 @@
 /* Fire-Lane · 출발 → 도착 경로 표시
    ════════════════════════════════════════════════════════════
-   ★ 이것은 정식 경로 탐색이 아니다. PLAN #1(일방통행·회전제한 그래프
+   ★ 이것은 정식 내비게이션이 아니다. PLAN #1(일방통행·회전제한 그래프
      투입)·#2(차량 제약 비용함수 재구현)은 이가연 담당으로 남아 있다.
-     여기서 하는 것은 **이미 산출된 값으로 최단 비용 경로를 찾아 그려
-     보이는 것**이다. 화면이 새로 판정하지 않는다.
+     여기서는 **이미 산출된 통행 조건·판정으로 경로를 계산해 표시**한다.
+     화면이 새로 판정하지 않는다.
 
-   ★ 비용을 화면에서 만들지 않는다. `web/data/route_vehicle.json` 이
+   ★ 차량 통행 허용과 기존 단일 경로 비용은 `web/data/route_vehicle.json`이
      정본이다(seg/vehicle.py `edge_cost` → processed/route_vehicle.csv →
      publish_web.py). 그 값에 이미 들어 있는 것 —
 
@@ -16,9 +16,12 @@
 
      기준 차량은 대장의 **중형펌프차**(전폭 2.5m + 여유 0.5m = 통과선 3.0m,
      `web/data/vehicle_spec.json`)다.
-   ★ 패널의 「기준 차량」 선택은 이 비용에 반영되지 않는다. 반영하려면
-     파이프라인이 차종별로 다시 내야 한다 — 화면이 비용을 다시 계산하면
-     그 순간 판정 정본이 둘이 된다(설계 원칙 6). 그래서 화면에 기준을
+   ★ 일반 지도의 두 후보는 같은 허용 그래프와 도로 종점을 공유한다.
+     빠른 경로는 거리 최단, 안전 경로는 비초록 거리 우선·전체 거리 차순의
+     사전식 Dijkstra다. 시간 자료나 새 통행 판정을 만들지 않는다.
+   ★ 패널의 「기준 차량」 선택은 이 통행 조건과 기존 비용에 반영되지 않는다.
+     반영하려면 파이프라인이 차종별로 다시 내야 한다 — 화면이 폭·통행 여부를
+     다시 판정하면 정본이 둘이 된다(설계 원칙 6). 그래서 화면에 기준을
      적어 둔다. 적지 않은 수치는 뜻을 잃는다(설계 원칙 5).
 
    ★ 반영되지 않은 것도 화면에 적는다 — 일방통행 · 회전제한 · 실시간 통제.
@@ -41,7 +44,7 @@
      독립인 그래프를 만든다. 기존 비용이나 통행 허용 가정을 자동 상속하지 않는다.
    ════════════════════════════════════════════════════════════ */
 import { S } from "../state.js";
-import { PXM } from "../layers/segments.js";
+import { segColor } from "../layers/segments.js";
 
 /* 정본은 src/firelane/seg/params.py 의 NODE_TOL. 여기 값은 그 사본이며
    바뀌면 같이 고쳐야 한다(같은 위상을 만들기 위한 값이다). */
@@ -265,20 +268,26 @@ function pieceFeature(piece, features){
 
 /* ── Dijkstra ────────────────────────────────────────────────
    노드 2천여 개 · 엣지 1천여 개라 이진 힙이면 즉시 끝난다. */
-function dijkstra(g, src, dst = null){
+function dijkstra(g, src, dst = null, metric = e => [e.cost, 0], tolerance = 0){
   const dist = new Float64Array(g.pts.length).fill(Infinity);
+  const secondary = new Float64Array(g.pts.length).fill(Infinity);
   const prev = new Int32Array(g.pts.length).fill(-1);
   const prevEdge = new Array(g.pts.length).fill(null);
   const done = new Uint8Array(g.pts.length);
-  const heap = [[0, src]];
+  const heap = [[0, 0, src]];
   dist[src] = 0;
+  secondary[src] = 0;
+  // 비초록 거리와 전체 거리를 따로 비교한다. 임의 배율이나 큰 상수를
+  // 쓰지 않으며, 초록 간선도 양의 전체 거리가 있어 우회 순환을 보상하지 않는다.
+  const less = (a, b) => a[0] < b[0]-tolerance ||
+    (Math.abs(a[0]-b[0]) <= tolerance && a[1] < b[1]-tolerance);
 
   const push = it => {
     heap.push(it);
     let i = heap.length - 1;
     while(i > 0){
       const p = (i - 1) >> 1;
-      if(heap[p][0] <= heap[i][0]) break;
+      if(!less(heap[i], heap[p])) break;
       [heap[p], heap[i]] = [heap[i], heap[p]]; i = p;
     }
   };
@@ -290,8 +299,8 @@ function dijkstra(g, src, dst = null){
       for(;;){
         const l = 2*i + 1, r = l + 1;
         let m = i;
-        if(l < heap.length && heap[l][0] < heap[m][0]) m = l;
-        if(r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if(l < heap.length && less(heap[l], heap[m])) m = l;
+        if(r < heap.length && less(heap[r], heap[m])) m = r;
         if(m === i) break;
         [heap[m], heap[i]] = [heap[i], heap[m]]; i = m;
       }
@@ -300,19 +309,21 @@ function dijkstra(g, src, dst = null){
   };
 
   while(heap.length){
-    const [d, u] = pop();
+    const [d, s, u] = pop();
     if(done[u]) continue;
     done[u] = 1;
     if(u === dst) break;
     for(const e of (g.adj.get(u) || [])){
-      const nd = d + e.cost;
-      if(nd < dist[e.to]){
-        dist[e.to] = nd; prev[e.to] = u; prevEdge[e.to] = e;
-        push([nd, e.to]);
+      const [primaryCost, secondaryCost] = metric(e);
+      const nd = d + primaryCost, ns = s + secondaryCost;
+      if(less([nd, ns], [dist[e.to], secondary[e.to]])){
+        dist[e.to] = nd; secondary[e.to] = ns;
+        prev[e.to] = u; prevEdge[e.to] = e;
+        push([nd, ns, e.to]);
       }
     }
   }
-  return { dist, prev, prevEdge };
+  return { dist, secondary, prev, prevEdge };
 }
 
 function pathTo({ dist, prev, prevEdge }, dst){
@@ -361,7 +372,7 @@ function describeAccess(g, places, candidates){
 /* 입구 후보 중 차단 도로를 따라 남는 거리가 짧은 조합을 먼저 고른다.
    같은 거리면 기존 차량 경로 비용, 좌표 순으로 고정한다. 접근 거리와
    차량 비용을 임의 가중치로 합치지 않는다. 직접 지정한 지점은 대체하지 않는다. */
-function selectRoadRoute(g, fromCandidates, toCandidates){
+function selectRoadRoute(g, fromCandidates, toCandidates, metric){
   const pairs = [];
   for(const a of fromCandidates) for(const b of toCandidates){
     if(g.comp[a.pick.edge.a] !== g.comp[b.pick.edge.a]) continue;
@@ -379,7 +390,7 @@ function selectRoadRoute(g, fromCandidates, toCandidates){
     if(best && pair.remaining > best.remaining+EPS) break;
     const picks = pair.candidates.map(c => ({ ...c.pick }));
     const query = splitAtPoints(g, picks);
-    const paths = dijkstra(query, picks[0].node, picks[1].node);
+    const paths = dijkstra(query, picks[0].node, picks[1].node, metric, metric ? EPS : 0);
     const edges = pathTo(paths, picks[1].node);
     if(!edges) continue;
     const cost = paths.dist[picks[1].node];
@@ -389,23 +400,53 @@ function selectRoadRoute(g, fromCandidates, toCandidates){
 }
 
 /* ── 그리기 ──────────────────────────────────────────────────
-   ★ 판정선(seg-l) **아래**에 깐다. 위에 그리면 경로가 지나는 구간의 판정
-     색을 덮는다 — "이 길로 간다"는 알겠는데 "그 길이 통과 가능한가"가
-     가려진다. 그 둘은 같이 보여야 한다.
-   ★ 굵기는 도로 폭의 1.9배다. 판정선이 실제 폭으로 그려지므로, 그보다
-     넓은 띠여야 아래에서 삐져나와 보인다. */
+   판정선(seg-l) 위에 파란 실선·흰 외곽·흰 진행방향 화살표를 그린다.
+   빠른/안전 선택과 무관한 표시이며 시설 표지판과 출발·도착 핀은 그 위에 둔다.
+   app.js에서 판정선 다음·시설 마커 전에 초기화한다. */
+const ROUTE_COLOR = "#0788f5";
+const ROUTE_ARROW_IMAGE = "od-route-arrow";
+const routeWidth = (extra = 0) => ["interpolate",["linear"],["zoom"],12,6+extra,20,10+extra];
+
+// 선의 진행 방향인 +x를 향하는 흰 삼각형. 2배 해상도와 가장자리 알파로
+// 작은 크기에서도 매끈하게 표시하며 외부 아이콘·글꼴을 기다리지 않는다.
+function routeArrowImage(){
+  const width = 32, height = 32, data = new Uint8Array(width*height*4);
+  for(let y = 0; y < height; y++) for(let x = 0; x < width; x++){
+    const edge = Math.min(x-6, (26-x)*0.4-Math.abs(y-16));
+    const alpha = Math.max(0, Math.min(1, edge+0.5));
+    const i = (y*width+x)*4;
+    data[i] = data[i+1] = data[i+2] = 255;
+    data[i+3] = Math.round(255*alpha);
+  }
+  return { width, height, data };
+}
+
 export function initRoute(routeVehicle){
   RV = routeVehicle || null;
   GRAPH = null;
   const map = S.map;
   map.addSource("od-route", { type:"geojson", data:EMPTY });
+  map.addSource("od-route-arrows", { type:"geojson", data:EMPTY });
+  // 선택 경로의 원래 판정을 구간별로 표시한다. 실제 도로 폭과 별개인
+  // 표시용 색띠로, 흰 테두리 양옆에 4px씩 남겨 좁은 길도 읽을 수 있게 한다.
+  map.addLayer({ id:"od-route-verdict", type:"line", source:"od-route",
+    layout:{ "line-cap":"butt", "line-join":"round" },
+    paint:{ "line-color":segColor(), "line-opacity":1, "line-width":routeWidth(12) }});
+  // 연결된 표시 형상을 공유해 도로 조각마다 둥근 끝단이 생기지 않게 한다.
+  map.addLayer({ id:"od-route-casing", type:"line", source:"od-route-arrows",
+    layout:{ "line-cap":"round", "line-join":"round" },
+    // 파란 실선 양옆에 흰 테두리가 2px씩 보이도록 한다.
+    paint:{ "line-color":"#ffffff", "line-opacity":1, "line-width":routeWidth(4) }});
   map.addLayer({ id:"od-route-l", type:"line", source:"od-route",
     layout:{ "line-cap":"round", "line-join":"round" },
-    paint:{ "line-color":"#3d8dff", "line-opacity":.72, "line-blur":.3,
-      "line-width":["interpolate",["exponential",2],["zoom"],
-        12, ["max", 3.5, ["*",["coalesce",["get","width_min_m"],4], 2.2, PXM(12)]],
-        20, ["max", 8, ["*",["coalesce",["get","width_min_m"],4], 2.2, PXM(20)]]] }},
-    map.getLayer("seg-l") ? "seg-l" : undefined);
+    paint:{ "line-color":ROUTE_COLOR, "line-opacity":1, "line-width":routeWidth() }});
+  if(!map.hasImage?.(ROUTE_ARROW_IMAGE))
+    map.addImage?.(ROUTE_ARROW_IMAGE, routeArrowImage(), { pixelRatio:2 });
+  map.addLayer({ id:"od-route-arrows-l", type:"symbol", source:"od-route-arrows",
+    layout:{ "symbol-placement":"line", "symbol-spacing":72,
+      "icon-image":ROUTE_ARROW_IMAGE, "icon-size":["interpolate",["linear"],["zoom"],12,.65,20,1],
+      "icon-rotation-alignment":"map", "icon-pitch-alignment":"map", "icon-keep-upright":false,
+      "icon-allow-overlap":true, "icon-ignore-placement":true } });
   map.addSource("od-access", { type:"geojson", data:EMPTY });
   map.addLayer({ id:"od-access-l", type:"line", source:"od-access",
     paint:{ "line-color":"#ffab2e", "line-width":2.5, "line-dasharray":[2, 2] } });
@@ -422,6 +463,27 @@ export function initRoute(routeVehicle){
 function draw(features, source = "od-route"){
   const src = S.map && S.map.getSource && S.map.getSource(source);
   if(src) src.setData({ type:"FeatureCollection", features });
+}
+
+/* 경로 조각 순서·방향은 계산 결과 그대로다. 맞닿는 조각만 화살표용으로
+   합쳐 짧은 도로마다 화살표가 겹치지 않게 한다. 0.5m 그래프 접합 범위는
+   그림에 적용하지 않으며 실제 선 사이의 틈을 새 안내선으로 잇지 않는다. */
+function drawRoute(features){
+  draw(features);
+  const arrows = [];
+  let current = null;
+  for(const feature of features){
+    const geometry = feature.geometry;
+    if(geometry?.type !== "LineString" || geometry.coordinates.length < 2){ current = null; continue; }
+    const coordinates = geometry.coordinates.map(c => c.slice(0, 2));
+    if(current && mdist(current.at(-1), coordinates[0]) <= EPS){
+      current.push(...coordinates.slice(1));
+    } else {
+      current = coordinates;
+      arrows.push({ type:"Feature", properties:{}, geometry:{ type:"LineString", coordinates } });
+    }
+  }
+  draw(arrows, "od-route-arrows");
 }
 
 function drawAccess(access){
@@ -443,7 +505,15 @@ function drawAccess(access){
 }
 
 export function clearRoute(){
-  draw([]); draw([], "od-access"); draw([], "od-road-points");
+  drawRoute([]); draw([], "od-access"); draw([], "od-road-points");
+}
+
+/* 후보 계산은 지도를 건드리지 않는다. 선택한 후보를 그릴 때만 호출하며
+   실패·입력 해제 시에는 이전 경로와 접근 보조선도 함께 지운다. */
+export function showRoute(result){
+  if(!result?.ok){ clearRoute(); return; }
+  drawRoute(result.features);
+  drawAccess(result.access);
 }
 
 /* 두 지점으로 경로를 찾고 그린다. 요약을 돌려주고, 화면 문구는 패널이 만든다.
@@ -451,7 +521,7 @@ export function clearRoute(){
 export function computeRoute(from, to){
   if(!(from && to)){ clearRoute(); return null; }
   const result = calculateRoute(graph(), from, to);
-  draw(result.features);
+  drawRoute(result.features);
   drawAccess(result.access);
   return result;
 }
@@ -463,35 +533,39 @@ function fail(code, reason, access = []){
 
 /* 지도·전역 그래프를 변경하지 않는 계산. 일반 경로와 비교 경로가 같은
    투영·입구 선택·부분 간선·다익스트라를 사용하도록 한 곳에 둔다. */
-function calculateRoute(g, from, to){
+function prepareRoute(g, from, to){
   if([from, to].some(p => !p || !validPoint(p.c) || (p.roadC != null && !validPoint(p.roadC))))
-    return fail("invalid_point", "출발·도착 좌표를 확인할 수 없습니다");
+    return { failure:fail("invalid_point", "출발·도착 좌표를 확인할 수 없습니다") };
   if(g.invalidGeometry || !g.edges.length)
-    return fail("invalid_graph", "도로망 형상을 읽지 못했습니다");
+    return { failure:fail("invalid_graph", "도로망 형상을 읽지 못했습니다") };
   const a = nearestOnRoad(g, from.roadC ?? from.c), b = nearestOnRoad(g, to.roadC ?? to.c);
-  if(!a || !b) return fail("invalid_graph", "출발·도착을 대조할 도로 선이 없습니다");
+  if(!a || !b) return { failure:fail("invalid_graph", "출발·도착을 대조할 도로 선이 없습니다") };
   const originalAccess = describeAccess(g, [from, to], [{ pick:a }, { pick:b }]);
   for(const [i, pick] of [a, b].entries()){
     const name = i ? "도착지" : "출발지";
     // 직접 지정한 도로 좌표가 데이터 교체 등으로 도로 밖이 되면 재지정한다.
     if((i ? to : from).roadC != null && pick.dist > NODE_TOL)
-      return fail("invalid_road_point", `${name}의 지정 도로 지점이 현재 도로 선과 맞지 않습니다. 도로 지점을 다시 지정하세요.`);
+      return { failure:fail("invalid_road_point", `${name}의 지정 도로 지점이 현재 도로 선과 맞지 않습니다. 도로 지점을 다시 지정하세요.`) };
     if(!pick.edge.allowed && ((i ? to : from).roadC != null || !pick.edge.denied))
-      return fail(pick.edge.denied ? "blocked_endpoint" : "missing_cost",
-        `${name}의 도로 지점은 ${pick.edge.denied ? "기준 차량 통행 불가" : g.costMode === "vehicle-width-demo" ? "도로 폭 자료 미확인" : "차량 비용 자료 미확인"}입니다. 직접 지정한 도로를 확인하거나 자동 후보로 되돌려 주세요.`, originalAccess);
+      return { failure:fail(pick.edge.denied ? "blocked_endpoint" : "missing_cost",
+        `${name}의 도로 지점은 ${pick.edge.denied ? "기준 차량 통행 불가" : g.costMode === "vehicle-width-demo" ? "도로 폭 자료 미확인" : "차량 비용 자료 미확인"}입니다. 직접 지정한 도로를 확인하거나 자동 후보로 되돌려 주세요.`, originalAccess) };
   }
   const candidates = [roadCandidates(g, from, a), roadCandidates(g, to, b)];
   for(const [i, list] of candidates.entries()) if(!list.length)
-    return fail("no_entrance", `${i ? "도착지" : "출발지"}의 진입 제한 골목과 통행 가능한 도로가 연결되는 입구 후보를 찾지 못했습니다.`, originalAccess);
-  const selected = selectRoadRoute(g, candidates[0], candidates[1]);
-  if(!selected){
-    const hasEntrance = candidates.some(list => list.some(c => c.entrance));
-    return fail(hasEntrance ? "entrance_unreachable" : "disconnected", hasEntrance
-      ? "골목 입구 후보는 있지만 선택한 출발·도착 도로 사이에서 차량 경로가 이어지지 않습니다."
-      : g.costMode === "distance"
-        ? "선택한 두 도로 사이의 도로망이 이어지지 않습니다. 다른 도로로 자동 이동하지 않습니다."
-        : `통행 불가 ${g.blocked}구간을 제외하면 선택한 두 도로가 이어지지 않습니다. 다른 도로로 자동 이동하지 않습니다.`, originalAccess);
-  }
+    return { failure:fail("no_entrance", `${i ? "도착지" : "출발지"}의 진입 제한 골목과 통행 가능한 도로가 연결되는 입구 후보를 찾지 못했습니다.`, originalAccess) };
+  return { candidates, originalAccess };
+}
+
+function unreachableRoute(g, { candidates, originalAccess }){
+  const hasEntrance = candidates.some(list => list.some(c => c.entrance));
+  return fail(hasEntrance ? "entrance_unreachable" : "disconnected", hasEntrance
+    ? "골목 입구 후보는 있지만 선택한 출발·도착 도로 사이에서 차량 경로가 이어지지 않습니다."
+    : g.costMode === "distance"
+      ? "선택한 두 도로 사이의 도로망이 이어지지 않습니다. 다른 도로로 자동 이동하지 않습니다."
+      : `통행 불가 ${g.blocked}구간을 제외하면 선택한 두 도로가 이어지지 않습니다. 다른 도로로 자동 이동하지 않습니다.`, originalAccess);
+}
+
+function describeRoute(g, from, to, selected){
   const { edges } = selected;
   const access = describeAccess(g, [from, to], selected.candidates);
   const snap = access.map(a => a.distance);
@@ -510,6 +584,60 @@ function calculateRoute(g, from, to){
   return { ok:true, meters, segCount:counted.size, verdicts:vd,
     snap, access, accessUnverified:access.some(a => a.unverified), costFromLedger:g.costFromLedger,
     features:used, cost:selected.cost, costMode:g.costMode };
+}
+
+function calculateRoute(g, from, to){
+  const prepared = prepareRoute(g, from, to);
+  if(prepared.failure) return prepared.failure;
+  const selected = selectRoadRoute(g, ...prepared.candidates);
+  return selected ? describeRoute(g, from, to, selected) : unreachableRoute(g, prepared);
+}
+
+const pieceMeters = piece => piece.edge.meters*Math.abs(piece.end-piece.start)/piece.edge.total;
+
+function describeChoice(result, policy){
+  const verdictMeters = { clear:0, needs_cv:0, unknown:0, blocked:0 };
+  if(result.ok) for(const feature of result.features){
+    const { verdict, length_m } = feature.properties;
+    const key = Object.hasOwn(verdictMeters, verdict) ? verdict : "unknown";
+    verdictMeters[key] += length_m;
+  }
+  return { ...result, policy, costMode:policy === "fast" ? "distance-fast" : "green-first",
+    costFromLedger:false, eligibilityFromLedger:RV != null,
+    endpointPolicy:"shared-fast", verdictMeters:result.ok ? verdictMeters : null,
+    nonClearMeters:result.ok ? verdictMeters.needs_cv+verdictMeters.unknown+verdictMeters.blocked : null };
+}
+
+/* 빠른 경로는 거리 최소, 안전 경로는 비초록 거리 최소·동률 전체 거리
+   최소다(DECISIONS §206). 통행 판정은 다시 계산하지 않는다.
+   입구 후보는 남은 차단골목 거리→빠른 경로 거리→좌표 순으로 한 번 고르고
+   두 후보가 공유한다. 다른 종점까지의 거리를 경로 대안처럼 비교하지 않는다. */
+export function computeRouteChoices(from, to){
+  if(!(from && to)) return { fast:null, safe:null, sameRoute:false };
+  const g = graph(), prepared = prepareRoute(g, from, to);
+  const fastMetric = piece => [pieceMeters(piece), 0];
+  const safeMetric = piece => {
+    const meters = pieceMeters(piece);
+    return [g.features[piece.edge.fi].properties?.verdict === "clear" ? 0 : meters, meters];
+  };
+  const fastSelection = prepared.failure ? null : selectRoadRoute(g, ...prepared.candidates, fastMetric);
+  if(!fastSelection){
+    const failure = prepared.failure || unreachableRoute(g, prepared);
+    return { fast:describeChoice(failure, "fast"), safe:describeChoice(failure, "safe"), sameRoute:false };
+  }
+  const [fromCandidate, toCandidate] = fastSelection.candidates;
+  const safeSelection = selectRoadRoute(g, [fromCandidate], [toCandidate], safeMetric);
+  const fast = describeChoice(describeRoute(g, from, to, fastSelection), "fast");
+  const safe = describeChoice(safeSelection ? describeRoute(g, from, to, safeSelection)
+    : unreachableRoute(g, prepared), "safe");
+  // 구간 집합만 같아도 순서·방향·부분 끝점이 다를 수 있으므로 실제 주행 조각을 비교한다.
+  const sameRoute = Boolean(safeSelection && fastSelection.edges.length === safeSelection.edges.length &&
+    fastSelection.edges.every((piece, i) => {
+      const other = safeSelection.edges[i];
+      return piece.edge === other.edge && Math.abs(piece.start-other.start) <= EPS &&
+        Math.abs(piece.end-other.end) <= EPS;
+    }));
+  return { fast, safe, sameRoute };
 }
 
 /* 발표 가정은 명시된 UID에만 적용한다. 잘못된 선택을 조용히 무시하면
