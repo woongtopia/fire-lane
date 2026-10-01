@@ -4,12 +4,13 @@
   "verdict": {
    "blocked": 129,
    "clear": 465,
-   "needs_cv": 240,
-   "unknown": 447
+   "needs_cv": 239,
+   "unknown": 448
   },
   "unknown_reason": {
    "no_cctv_band": 183,
    "no_cctv_narrow": 118,
+   "no_cctv_side_road": 1,
    "no_cctv_single": 13,
    "no_cctv_thin": 133
   },
@@ -9913,11 +9914,11 @@
    "route_usage": 265
   },
   "DM-194028-283629-MCOP": {
-   "verdict": "needs_cv",
+   "verdict": "unknown",
    "width_min_m": 4.6,
    "width_max_m": 13.47,
    "width_src": "ngii1k",
-   "unknown_reason": null,
+   "unknown_reason": "no_cctv_side_road",
    "length_m": 88.0,
    "route_usage": 0
   },

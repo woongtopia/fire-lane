@@ -2540,6 +2540,7 @@ outputs:
     consumers:
     - web/js/data.js
     - src/firelane/publish_web.py
+    - src/firelane/cctv_review.py
     - src/firelane/sample_design.py
     - tests/test_contract.py
     # ★ 2026-09-03. 셋을 더했다. `test_declaration_reality` 가 실물에서
@@ -2659,7 +2660,7 @@ outputs:
     produced_by: src/firelane/segments.py
     path: data/processed/route_vehicle.csv
     inputs: [segments, node_link, turn_restriction]
-    consumers: [tools/route_probe.py]
+    consumers: [tools/route_probe.py, src/firelane/cctv_review.py]
     what: 소방차 통행 비용 기준 경로 산출. 거리만 대 차등 비교용
     verified: false
   streetlight_point:

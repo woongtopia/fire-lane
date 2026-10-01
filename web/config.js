@@ -36,7 +36,7 @@ const CONFIG = {
     clear   : { color:[ 74,209,143], lightColor:[ 26,150, 96], label:"통행 가능",
                 desc:"도로 폭 7.0m 이상. 양쪽에 주차가 있어도 통과. 영상판정 불필요" },
     unknown : { color:[ 90, 98,114], lightColor:[110,120,138], label:"영상판정 불가",
-                desc:"CCTV 유효범위 25m 밖. 영상판정 자체가 성립하지 않는다" },
+                desc:"CCTV 거리 후보 밖이거나 관측 연결이 확인되지 않은 구간" },
   },
 
   /* 일반 지도 경로 선택 카드 색. 빠른 노랑·안전 초록은 카드와 요약에서 사용한다.
@@ -67,8 +67,8 @@ const CONFIG = {
   lightTint: { color:"#cfe0ee", opacity:0 },
 
   /* noCctvColor(갈색)는 제거했다. 화면 색은 verdict 4종이 전부다.
-     CCTV 사각 구간은 unknown(회색)에 그대로 포함된다 — 회색의 정의가 곧
-     "CCTV 없음 / 25m 밖"이기 때문이다. 되살리지 말 것. */
+     CCTV 거리 후보 밖과 관측 연결 미확인 구간은 unknown(회색)에 포함한다.
+     거리만으로 실제 촬영 가능 여부를 확정하지 않는다. */
 
   /* 회색(unknown)의 사유. 2026-08-22 에 넷으로 쪼갰다.
      종전에는 352구간이 전부 no_cctv 하나여서, 화면이 "왜 회색인가" 를
@@ -79,6 +79,7 @@ const CONFIG = {
     no_cctv_thin  : "노면 3m 미만 · 대장폭은 3m 이상 — 근거 하나뿐",
     no_cctv_band  : "3~7m 대역 · 주정차 여부로 갈림 · CCTV 25m 밖",
     no_cctv_single: "7m 이상이나 표본 부족으로 통과 확정 보류",
+    no_cctv_side_road: "인근 CCTV와 관측 연결이 확인되지 않은 옆 골목",
     /* 옛 키. 재발행 전 산출물을 열었을 때를 위해 남긴다. */
     no_cctv: "CCTV 유효범위 25m 밖 · 영상판정 불가",
     width  : "실폭도로·건물 폴리곤 부재 · 폭 산출 불가",
