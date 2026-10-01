@@ -1,0 +1,85 @@
+"""CCTV 위치 후보와 사람이 확인한 별도 골목 제외를 함께 평가한다.
+
+25m 최단거리는 촬영 방향이나 도로 연결을 보장하지 않는다. 2026-09-30
+사진 3 검토에서 사용자가 지정한 지산로52번길 옆 골목만 후보에서 제외한다.
+다른 길로 일반화하지 않으며, 승인 당시 EPSG:5186 기하와 도로명이 달라지면
+다시 확인해야 한다. CCTV 거리 자체는 근거로 보존한다.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass
+
+from firelane.seg.centerline_correction import geometry_sha256
+from firelane.seg.params import CCTV_RANGE
+
+
+@dataclass(frozen=True)
+class CctvExclusion:
+    review_id: str
+    road_name: str
+    geometry_sha256: str
+    published_geometry_sha256: str
+
+
+JISAN_SIDE_ROAD = CctvExclusion(
+    review_id="jisan-52-side-road-20260930",
+    road_name="지산로52번길",
+    geometry_sha256=(
+        "423BCCE56466BA0F7E3E1FF04CB9B2D0767741C3F26F69C6764894FB04D17750"
+    ),
+    # 같은 승인 선을 publish_web PREC(EPSG:4326 소수 6자리)로 발행한 지문.
+    published_geometry_sha256=(
+        "3B98A61EFF619D7F3FAAEA1C476A44A082E2D83040699A1E23D40229C22D184C"
+    ),
+)
+APPROVED_EXCLUSIONS = (JISAN_SIDE_ROAD,)
+SIDE_ROAD_REASON = "no_cctv_side_road"
+
+
+def approved_exclusion(geometry, road_name, *, published=False, exclusions=APPROVED_EXCLUSIONS):
+    """원본 또는 공개 정밀도의 기하와 도로명이 함께 일치하는 승인 건만 찾는다."""
+    fingerprint = geometry_sha256(geometry)
+    for exclusion in exclusions:
+        expected = exclusion.published_geometry_sha256 if published else exclusion.geometry_sha256
+        if fingerprint != expected:
+            continue
+        if road_name != exclusion.road_name:
+            raise ValueError(f"{exclusion.review_id}: 승인 CCTV 제외 구간의 도로명이 달라졌습니다.")
+        return exclusion
+    return None
+
+
+@dataclass(frozen=True)
+class CctvAssessment:
+    distance_m: float
+    feasible: bool
+    exclusion_reason: str | None = None
+
+
+class CctvAssessor:
+    """EPSG:5186 구간 평가와 승인 제외 대상의 단일 적용을 확인한다."""
+
+    def __init__(self, cameras, exclusions=APPROVED_EXCLUSIONS):
+        self.cameras = cameras
+        self.exclusions = tuple(exclusions)
+        self._matches: Counter[str] = Counter()
+
+    def assess(self, geometry, road_name: str | None) -> CctvAssessment:
+        # 기존 반올림·25m 비교 순서를 유지한다. 승인 골목 외에는 동일하다.
+        distance = round(geometry.distance(self.cameras), 1)
+        exclusion = approved_exclusion(geometry, road_name, exclusions=self.exclusions)
+        if exclusion:
+            self._matches[exclusion.review_id] += 1
+            return CctvAssessment(distance, False, SIDE_ROAD_REASON)
+        return CctvAssessment(distance, distance <= CCTV_RANGE)
+
+    def validate_approved_matches(self) -> None:
+        """누락·기하 변경·중복을 조용히 넘기고 이전 색으로 돌아가지 않는다."""
+        for exclusion in self.exclusions:
+            count = self._matches[exclusion.review_id]
+            if count != 1:
+                raise ValueError(
+                    f"{exclusion.review_id}: 승인 CCTV 제외 구간이 {count}건입니다. "
+                    "EPSG:5186 기하·도로명과 승인 범위를 다시 확인해야 합니다."
+                )

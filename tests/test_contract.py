@@ -512,15 +512,15 @@ def test_unknown_reason_vocabulary_is_declared_in_three_places():
 
     ★ 산출물이 아니라 **코드**를 본다. 스키마 JSON 은 생성물이라 파이프라인을
       다시 돌려야 갱신되는데, 그러면 이 검사가 재실행 시점에 의존한다.
-      어휘를 정하는 곳은 `segments.py` 이므로 거기서 읽는다.
+      어휘를 정하는 `segments.py`와 승인 CCTV 제외 모듈에서 읽는다.
     """
     import re
     # ★ 주석을 먼저 걷어낸다. segments.py 는 이 어휘를 주석에서도 잔뜩
     #   설명하므로, 안 걷으면 "설명만 있고 코드에는 없는" 값까지 잡는다.
     seg_src = "\n".join(
         re.sub(r"#.*$", "", ln)
-        for ln in (ROOT / "src/firelane/segments.py")
-        .read_text(encoding="utf-8").splitlines())
+        for rel in ("src/firelane/segments.py", "src/firelane/seg/cctv.py")
+        for ln in (ROOT / rel).read_text(encoding="utf-8").splitlines())
     # ★ `reason = "..."` 만 보면 안 된다. 실제 코드에는 여러 줄 삼항이 있어
     #   (`("no_cctv_narrow" if ... else "no_cctv_thin")`) 그 방식으로는
     #   넷 중 둘을 놓친다. 값 자체를 찾는다.
@@ -632,11 +632,18 @@ def test_segment_fields_are_internally_consistent(seg):
         # 표본이 없으면 폭도 없다
         if ns == 0:
             chk(wmin is None, "n_sample 0 인데 폭이 있다", p)
-        # cv_feasible 은 cctv_dist_m 의 함수다(CCTV_RANGE)
+        # 가까워도 검토 승인된 별도 골목은 관측 후보에서 제외한다.
         if dist is not None:
+            from shapely.geometry import shape
+
+            from firelane.seg.cctv import SIDE_ROAD_REASON, approved_exclusion
             from firelane.seg.params import CCTV_RANGE
-            chk(bool(p.get("cv_feasible")) == (dist <= CCTV_RANGE),
+            excluded = approved_exclusion(shape(f["geometry"]), p.get("road_name"), published=True)
+            candidate = dist <= CCTV_RANGE and excluded is None
+            chk(bool(p.get("cv_feasible")) == candidate,
                 f"cv_feasible={p.get('cv_feasible')} 인데 cctv_dist_m={dist}", p)
+            if p.get("unknown_reason") == SIDE_ROAD_REASON:
+                chk(excluded is not None, "승인하지 않은 기하에 별도 골목 사유가 붙었습니다", p)
         # 회색이면 사유가 있고, 회색이 아니면 사유가 없다
         chk((p["verdict"] == "unknown") == bool(p.get("unknown_reason")),
             f"verdict={p['verdict']} · reason={p.get('unknown_reason')!r}", p)

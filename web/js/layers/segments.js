@@ -13,7 +13,7 @@ import { vColor } from "../verdict.js";
 export const segColor = () => {
   const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
   /* no_cctv 갈색 분기는 제거했다(2025-08 팀 결정).
-     회색(unknown)의 정의 자체가 "CCTV 없음 / 25m 밖"이라 하위 색이 필요 없다.
+     CCTV 거리 후보 밖과 관측 연결 미확인은 같은 회색(unknown)을 사용한다.
      범례에 없는 색이 지도에만 남는 상태가 제일 나쁘다는 판단.
      사유 구분은 구간 툴팁(.rsn)과 범례 아래 `.basis-line` 문장이 담당한다. */
   return ["match",["get","verdict"],
@@ -29,6 +29,13 @@ export const segOpacity = () => S.dispatchMode
    MapLibre line-width 는 픽셀이므로 줌별 미터당 픽셀로 환산한다.
    위도 35도 기준 px/m = 256 * 2^z / (40075016 * cos35°) */
 export const PXM = z => 256 * Math.pow(2, z) / (40075016 * Math.cos(35.15 * Math.PI/180));
+/* 접속부는 좁은 골목부터 그리고 넓은 본선을 위에 둔다.
+   도로대장 폭은 그리는 순서에만 사용한다. 판정·실폭·형상은 그대로라
+   본선 폭 밖의 골목은 원래 색을 유지한다. 측정 이상치가 순서를 뒤집지 않게
+   명목 폭을 우선하고, 없으면 측정 폭을 쓴다. GeoJSON 폭 필드는 유한한 숫자다. */
+export const segSortKey = () => ["case",
+  [">",["coalesce",["get","road_bt_m"],0],0], ["get","road_bt_m"],
+  [">",["coalesce",["get","width_min_m"],0],0], ["get","width_min_m"], 1];
 export const segWidth = () => {
   /* 정합 검증에서는 실제 폭을 면처럼 채우지 않고 중심 위치만 확인한다.
      줌을 올려도 영상의 도로 가장자리를 가리지 않도록 고정 화면폭을 쓴다. */
@@ -57,6 +64,6 @@ export function restyleSegments(){
 export function addSegments(seg){
   S.map.addSource("seg",{type:"geojson",data:seg});
   S.map.addLayer({id:"seg-l",type:"line",source:"seg",
-    layout:{"line-cap":"round","line-join":"round"},
+    layout:{"line-cap":"round","line-join":"round","line-sort-key":segSortKey()},
     paint:{"line-color":segColor(),"line-opacity":segOpacity(),"line-width":segWidth()}});
 }

@@ -1,6 +1,6 @@
 {
   "crs": "EPSG:4326",
-  "sha256": "8b7963e15ac56d666b5205a7fb9d2e5305035d39e6ae070db766d9ba542ea41d",
+  "sha256": "cd28984b0c3a63ab032bf7981aeb6f2d1b86d86727ee95ea1a8e51a499210ad8",
   "count": 1281,
   "width_verified": false,
   "note": "width_* 는 D-25 레이저 실측 전 미검증 값. verdict 문자열만 참조하고 임계값을 하드코딩하지 말 것.",
@@ -35,8 +35,8 @@
     "run_length_m": "float|null 같은 판정이 이어지는 연속 구간장(m)",
     "nfa_designated": "bool 소방청 지정 기준(연속 100m 이상) 충족",
     "cctv_dist_m": "float 가장 가까운 CCTV 까지의 거리(m)",
-    "cv_feasible": "bool CCTV 유효범위(25m) 안. 영상판정 성립 여부",
-    "unknown_reason": "null|no_cctv_narrow|no_cctv_thin|no_cctv_band|no_cctv_single|width — 회색(unknown)이 된 이유. narrow=노면·대장폭 둘 다 3m 미만이나 담~담은 여유 있음 / thin=노면만 3m 미만(근거 하나) / band=3~7m 대역, 주정차로 갈림 / single=7m 이상이나 정규표본 1개라 clear 보류 / width=폭 산출 불가(현재 0건)"
+    "cv_feasible": "bool CCTV 위치 25m 후보이며 승인된 별도 골목 제외 대상이 아님. 실제 시야 검증값은 아님",
+    "unknown_reason": "null|no_cctv_narrow|no_cctv_thin|no_cctv_band|no_cctv_single|no_cctv_side_road|width — 회색(unknown)이 된 이유. narrow=노면·대장폭 둘 다 3m 미만이나 담~담은 여유 있음 / thin=노면만 3m 미만(근거 하나) / band=3~7m 대역, 주정차로 갈림 / single=7m 이상이나 정규표본 1개라 clear 보류 / side_road=검토 승인된 별도 골목으로 CCTV 관측 후보 제외 / width=폭 산출 불가(현재 0건)"
   },
   "standard": "소방청 2025 화재현장 골든타임 확보 종합대책 (구간 100m) + 2026-08-06 현장 답사 (통과 하한 3.0m)",
   "params": {
@@ -56,6 +56,7 @@
     "wmin >= 7.0 + 정규표본 1개 -> needs_cv (표본 하나로 clear 를 주지 않는다)",
     "wmin 있음 -> needs_cv (상습주차 여부로 갈림. 영상판정 대상)",
     "그 외 -> unknown (reason=width). 폭 산출 불가",
-    "needs_cv 인데 CCTV 25m 밖 -> unknown (reason=no_cctv). 영상판정 불가"
+    "needs_cv 인데 CCTV 25m 밖 -> unknown (reason=no_cctv). 영상판정 불가",
+    "needs_cv 인데 검토 승인된 별도 골목 -> unknown (reason=no_cctv_side_road). 거리와 별개로 관측 후보 제외"
   ]
 }
