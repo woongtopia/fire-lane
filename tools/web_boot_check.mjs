@@ -119,22 +119,27 @@ console.log("addControl:", calls.addControl);
    그 핀 레이어도 같이 사라졌다(사용자 결정). 대신 그 자리를 이어받은
    출발·도착 핀과 경로선을 넣는다. 목록을 줄이기만 하면 검사가 약해지므로
    **없앤 만큼 새로 생긴 것을 적는다.** */
-const MUST_LAYERS = ["seg-l","bld-3d","bnd-l","mask-l","mask-soft-l",
+const MUST_LAYERS = ["seg-l","bld-3d","bnd-l","mask-l",
                      "hyd-pulse","hyd-pulse2","mk-3d","poi-dot","poi-label",
-                     "od-pin","od-dot","od-route-l",
-                     "mbnd-l","mroute-l","mview-f","mview-halo","mview-l"];
-const DEMO_LAYERS = ["demo-overview-line","mwidth-overview-l","compare-verdicts-line","compare-baseline-line","compare-vehicle-line",
-                     "compare-access-line","compare-points-dot","compare-points-label",
-                     "mcompare-verdicts-l","mcompare-baseline-l","mcompare-vehicle-l",
-                     "mview-center-ring","mview-center-dot"];
+                     "od-pin","od-dot","od-route-l"];
+const DEMO_LAYERS = ["demo-overview-line","compare-verdicts-line","compare-baseline-line","compare-vehicle-line",
+                     "compare-access-line","compare-points-dot","compare-points-label"];
 const expectedLayers = DEMO ? [...MUST_LAYERS,...DEMO_LAYERS] : MUST_LAYERS;
 const missing = expectedLayers.filter(l => !calls.addLayer.includes(l));
 if (missing.length) {
   console.error("\n★ 레이어 누락:", missing.join(" "));
   process.exit(1);
 }
+if (calls.addLayer.includes("mask-soft-l") || calls.addSource.includes("mask-soft")) {
+  console.error("\n★ 지도 내부를 어둡게 하는 가리개가 생성됐다");
+  process.exit(1);
+}
 if (!calls.loadCbs.length || calls.addSource.length < 12) {
   console.error("\n★ 초기화가 끝까지 안 갔다");
+  process.exit(1);
+}
+if (globalThis.__maps.length !== 1 || document.querySelector("#minimap,#poi-legend,[data-t=terrain],[data-t=poi]")) {
+  console.error("\n★ 제거한 지도 보조 UI 또는 추가 지도 인스턴스가 생성됐다");
   process.exit(1);
 }
 if (DEMO) {
@@ -149,12 +154,11 @@ if (DEMO) {
     process.exit(1);
   }
   document.querySelector('[data-demo-stage="routes"]').click();
-  const mini = document.querySelector("#minimap.route-detail");
   const demoSelectors = ["[data-act='demo']","[data-act='compare']",
     ".compare-card.baseline",".compare-card.vehicle","#demo-ai-widths:checked",".demo-ai-status"];
   const missingUI = demoSelectors.filter(selector => !document.querySelector(selector));
   if (missingUI.length || !key || key.hidden || !key.textContent.includes("일반 내비 방식") ||
-      !key.textContent.includes("AI 반영 예상 경로") || !mini?.querySelector(".mini-detail-reset")) {
+      !key.textContent.includes("AI 반영 예상 경로")) {
     console.error("\n★ 데모 경로 비교 UI가 표시되지 않았다", missingUI.join(" "));
     process.exit(1);
   }

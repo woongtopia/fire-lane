@@ -28,9 +28,6 @@ const setLayerVisibility = (map, id, visibility) => {
   if(map.getLayer(id)) map.setLayoutProperty(id, "visibility", visibility);
 };
 
-const terrainToggleOn = () =>
-  document.querySelector('.row[data-t="terrain"] .tg')?.classList.contains("on");
-
 function setTerrain(on){
   try {
     S.map.setTerrain(on ? {source:"dem", exaggeration:CONFIG.terrain.exaggeration} : null);
@@ -64,7 +61,8 @@ export function setOrthoValidation(on){
   session = null;
   S.orthoValidation = false;
   previous.layers.forEach(([id, visibility]) => setLayerVisibility(map, id, visibility));
-  setTerrain(Boolean(terrainToggleOn()));
+  // 검증 중에만 평면으로 보고, 종료하면 기본 지형 설정을 복원한다.
+  setTerrain(CONFIG.terrain.enabled);
   restyleSegments();
   document.body.classList.remove("ortho-validation");
   map.easeTo({...previous.camera, duration:550});

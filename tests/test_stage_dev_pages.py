@@ -507,21 +507,26 @@ def test_current_site_runtime_references_survive_staging(tmp_path: Path):
     roads = json.loads((output / "demo-road-photos.json").read_text(encoding="utf-8"))
     for association in roads["associations"]:
         assert (output / association["photo_url"]).is_file()
-    for module in ("demo/road-widths.js", "road-minimum.js", "segmentation-preview.js"):
+    for module in ("demo/road-widths.js", "road-minimum.js", "segmentation-preview.js",
+                   "ui/cctv-photo-support.js", "ui/cctv-photos.js", "ui/photo-zoom.js"):
         assert (output / "js" / "abcdef1234567890" / module).is_file()
 
 
 @pytest.mark.parametrize("asset,consumer", [
     ("roi-photo.css", "index.html"),
+    ("cctv-photos.css", "index.html"),
     ("cctv-photos.css", "demo.html"),
     ("demo-photo-sites.json", "js/demo/main.js"),
+    ("demo-photo-sites.json", "js/ui/cctv-photo-support.js"),
     ("demo-road-photos.json", "js/demo/main.js"),
+    ("demo-road-photos.json", "js/ui/cctv-photo-support.js"),
     ("demo-road-widths.json", "js/demo/road-widths.js"),
 ])
 def test_stage_rejects_referenced_photo_asset_missing_from_source(tmp_path, asset, consumer):
     source = _source(tmp_path)
     _add_demo(source)
     path = source / consumer
+    path.parent.mkdir(parents=True, exist_ok=True)
     reference = f'\n<link href="./{asset}" rel="stylesheet">' if asset.endswith(".css") else (
         f'\nfetch("./{asset}");'
     )

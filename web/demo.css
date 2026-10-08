@@ -39,20 +39,10 @@
 #compare-map-key .vehicle{color:#70b5ff}
 #compare-map-key small{display:block;font-size:10px;color:#c2cddd;margin-top:7px;line-height:1.5}
 body.route-comparing #dispatch-fab{top:auto;bottom:25px;right:65px;width:48px;height:48px}
-#minimap.route-detail{width:300px;height:300px;top:125px;bottom:auto;right:18px;opacity:1;transform:none;border:1px solid #54718d;pointer-events:auto}
-#minimap.route-detail canvas{cursor:grab}
-#minimap.route-detail canvas:active{cursor:grabbing}
-.mini-detail-title{position:absolute;top:0;left:0;right:0;z-index:2;padding:10px 70px 10px 12px;background:#142034ed;color:#e5edf8;font-size:12px;font-weight:700;pointer-events:none}
-.mini-detail-reset{position:absolute;top:6px;right:7px;z-index:3;padding:4px 7px;border:1px solid #54718d;border-radius:4px;background:#22344c;color:#e5edf8;font-size:10px;cursor:pointer}
-.mini-detail-reset:focus-visible{outline:2px solid #70b5ff;outline-offset:1px}
-.mini-detail-note{position:absolute;bottom:0;left:0;right:0;z-index:2;padding:8px 10px;background:#142034ed;color:#c2cddd;font-size:10px;line-height:1.4;white-space:pre-line;pointer-events:none}
 @media(max-width:820px){
   #compare-map-key{top:calc(47% + 10px);left:10px;right:10px;max-width:none;padding:9px 11px}
   #compare-map-key>b{font-size:11px;margin-bottom:6px}
   #compare-map-key>div{font-size:11px;gap:12px}
-  #minimap.route-detail{display:block;width:180px;height:215px;right:10px;top:auto;bottom:60px}
-  .mini-detail-title{font-size:10px;padding:8px 64px 8px 8px}
-  .mini-detail-note{font-size:9px;padding:6px}
 }
 
 /* 지도 WebGL 위, 지도 조작 버튼 아래. 포인터는 지도로 그대로 통과한다. */

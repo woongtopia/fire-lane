@@ -23,6 +23,7 @@ import { createMap } from "./map.js";
 import { addMask, addBoundary, addBuildings } from "./layers/mask.js";
 import { addHydrantPulse } from "./layers/hydrants.js";
 import { addSegments } from "./layers/segments.js";
+import { addPhotoRoadHighlight } from "./layers/photo-road.js";
 import { addCoverage } from "./layers/coverage.js";
 import { addMarkers, bindMarkerPopups } from "./layers/markers.js";
 import { addSigns, placeSigns } from "./layers/signs.js";
@@ -32,14 +33,13 @@ import { addPoles, bindPolePopups } from "./layers/poles.js";
 import { bindTooltip } from "./ui/tooltip.js";
 import { initOD as initDefaultOD } from "./ui/od.js";
 import { initRoute } from "./ui/route.js";
-import { buildPoiLegend, buildVerdictLegend } from "./ui/legend.js";
+import { buildVerdictLegend } from "./ui/legend.js";
 import { renderStats } from "./ui/stats.js";
-import { initMiniMap as initDefaultMiniMap } from "./ui/minimap.js";
 import { syncCctv } from "./ui/theme.js";
 import { buildToggleRows, bindToggles, bindDispatchFab } from "./ui/toggles.js";
 
 /* 기본 GIS와 데모가 공유하는 지도 초기화. 화면별 확장만 인자로 받는다. */
-export async function startMap({initOD=initDefaultOD, initMiniMap=initDefaultMiniMap, onMapReady=()=>{}, onMarkerClick}={}){
+export async function startMap({initOD=initDefaultOD, onMapReady=()=>{}, onMarkerClick}={}){
   const D = await loadInitial();
   const map = createMap(D.view);
 
@@ -53,7 +53,7 @@ export async function startMap({initOD=initDefaultOD, initMiniMap=initDefaultMin
   S.SEG = D.segments;
 
   map.on("load", () => {
-    addMask(D.mask, D.maskSoft);
+    addMask(D.mask);
     addHydrantPulse(D.hyd);
     addBoundary(D.boundary);
     addBuildings(D.buildings);
@@ -82,12 +82,11 @@ export async function startMap({initOD=initDefaultOD, initMiniMap=initDefaultMin
     addPoi(D.poi);
     initOD();
 
-    buildPoiLegend(D.poi);
     buildVerdictLegend(D.segments);
     renderStats({seg:D.segments, bld:D.buildings, hyd:D.hyd,
                  cctv:D.cctv, poi:D.poi});
 
-    initMiniMap(D.segments, D.boundary);
+    addPhotoRoadHighlight(map);
     onMapReady(D);
   });
 
