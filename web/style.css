@@ -57,6 +57,8 @@ h1{font-size:15px;font-weight:700;letter-spacing:-.01em}
   background:var(--panel-up);color:var(--text);font-size:12px;font-weight:700;text-decoration:none}
 .page-switch:hover{background:var(--panel);box-shadow:0 0 8px rgb(90 192 255 / 20%)}
 .page-switch:focus-visible{outline:2px solid #5ac0ff;outline-offset:3px}
+.page-switch-label{display:inline-flex;align-items:center;gap:7px}
+.page-switch-label svg{flex-shrink:0}
 /* 판정의 근거. 2026-09-15 에 제목 아래 주의 상자에서 「진입 판정」 범례
    아래로 내렸다 — 자리는 내리되 문장은 남긴다. 색이 무엇에 근거하는지가
    화면에서 사라지면 관제사가 이 지도를 실황으로 읽는다.

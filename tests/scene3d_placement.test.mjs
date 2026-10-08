@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import test from "node:test";
 
 import { orientedRect, simplePolygonProblem, sinCosDeg } from "../scene3d/core/geometry.js";
@@ -22,6 +23,7 @@ import * as recover from "../scene3d/app/recover.js";
 // 선택 단위의 새 이름은 모듈 전체로 읽는다. 구현 전에는 새 테스트만 하나씩 실패한다.
 import * as editorMod from "../scene3d/core/editor.js";
 import * as frame from "../scene3d/view/ground-frame.js";
+import { showRotateHandle as showHandle } from "../scene3d/view/rotate-handle.js";
 import * as text from "../scene3d/app/status-text.js";
 import {
   checksLine, describeAddResult, describePlacements, describeTools, placementReasonText,
@@ -935,7 +937,7 @@ test("모든 추가 차단·거부 코드에 화면 문구가 있고 미실행�
   editor.beginAdd();
   const res = editor.requestAdd(at([0, 10]));
   assert.match(describeAddResult(res).title, /veh-1 확정 — 시험 조건 배치 — 실제 배치 검증·통행 판정이 아니다/);
-  assert.match(describePlacements(editor.snapshot())[0], /veh-1 · 구역 edit-1 · 중심 \(0\.00, 10\.00\) m · 방향 0° · 차체 기준 외곽 · 시험 조건/);
+  assert.match(describePlacements(editor.snapshot())[0], /veh-1 · 구역 edit-1 · 중심 \(0\.00, 10\.00\) m · 방향 0°\(구역 기본\) · 차체 기준 외곽 · 시험 조건/);
   assert.equal(describeAddResult({ ok: false, ignored: true }), null);
 });
 
@@ -1874,7 +1876,7 @@ test("이동 문구 — 모든 이동 코드에 화면 문구가 있고 도구 �
   assert.match(moving.hint, /이동 중: 반투명 차량이 옮길 자리다\(빨강이면 놓을 수 없다\)/);
   assert.equal(text.describeTools(ok, false, ok).movePressed, false);
   assert.match(text.describeTools(ok, true, ok).hint, /반투명 차량이 놓일 자리다/);
-  assert.match(text.describeTools({ ok: false, reasons: [{ code: EDIT_BLOCK.POLICY_UNAVAILABLE }] }, false, ok).hint, /^추가·이동할 수 없다/);
+  assert.match(text.describeTools({ ok: false, reasons: [{ code: EDIT_BLOCK.POLICY_UNAVAILABLE }] }, false, ok).hint, /^추가·이동·회전할 수 없다/);
   assert.equal(text.describePreview(null), null);
   assert.deepEqual(text.describePreview({ ok: true, reasons: [] }, { moving: true }), { tone: "ok", text: "이동 중 — 여기에 놓을 수 있다" });
   const bad = text.describePreview({ ok: false, reasons: [{ code: PLACEMENT_REASON.OVERLAP_BUILDING, against_id: "building-2" }] });
@@ -2208,7 +2210,7 @@ test("삭제는 추가·이동 중 거부하며 진행 중 도구·세션·선�
   const source = readFileSync(new URL("../scene3d/app/main.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
   const start = source.indexOf("function renderTools() {"), end = source.indexOf("/** 선택한 차량 한 줄.");
   assert.ok(start >= 0 && end > start, "실제 renderTools 함수의 범위를 찾는다");
-  const connectRender = new Function("editor", "$", "describeTools", "describeDeleteTools", "describeUndoTools",
+  const connectRender = new Function("editor", "$", "describeTools", "describeDeleteTools", "describeUndoTools", "describeRotateTools",
     `${source.slice(start, end)}; return renderTools;`);
   for (const tool of ["add", "move"]) {
     const { editor, view, stub } = withDeletable();
@@ -2217,7 +2219,7 @@ test("삭제는 추가·이동 중 거부하며 진행 중 도구·세션·선�
       if (!nodes.has(id)) nodes.set(id, { setAttribute() {} });
       return nodes.get(id);
     };
-    const renderTools = connectRender(editor, $, text.describeTools, text.describeDeleteTools, text.describeUndoTools);
+    const renderTools = connectRender(editor, $, text.describeTools, text.describeDeleteTools, text.describeUndoTools, text.describeRotateTools);
     assert.equal(editor.deleteGate().ok, true, "차량을 선택한 평상시에는 삭제 가능하다");
     renderTools();
     assert.equal($("tool-delete").disabled, false, "선택 도구에서는 실제 삭제 버튼을 켠다");
@@ -2977,7 +2979,7 @@ test("되돌리기 로그는 작업 종류·성공·거부를 구분하며 좌�
 
 test("되돌리기 문구는 모든 거부·부분 실패와 다음 작업·보관 한도를 설명한다", async () => {
   const { UNDO_ERROR: U, UNDO_VIEW_CAUSE: C, EDIT_KIND, HISTORY_LIMIT } = await import("../scene3d/core/history.js");
-  assert.deepEqual(EDIT_KIND, { ADD: "ADD", MOVE: "MOVE", DELETE: "DELETE" });
+  assert.deepEqual(EDIT_KIND, { ADD: "ADD", MOVE: "MOVE", ROTATE: "ROTATE", DELETE: "DELETE" });
   assert.equal(HISTORY_LIMIT, 100);
   assert.ok(FIELDS.includes("operation"));
   const info = { count: 2, limit: HISTORY_LIMIT, next: { kind: "DELETE", placementId: "veh-1" } };
@@ -3001,7 +3003,9 @@ test("되돌리기 문구는 모든 거부·부분 실패와 다음 작업·보�
   for (const operation of Object.values(EDIT_KIND)) {
     const result = text.describeUndoResult({ ok: true, changed: true, operation, placementId: "veh-1", selected: null, reasons: [] });
     assert.equal(result.tone, "ok");
-    assert.match(result.title, /veh-1/);
+    assert.match(result.title, /veh-1 (추가|이동|회전|삭제) 되돌리기 완료/, "모든 작업 종류에 이름이 있다");
+    assert.match(text.describeUndoTools({ ok: true, reasons: [] }, { ...info, next: { kind: operation, placementId: "veh-1" } }).hint,
+      /다음: veh-1 (추가|이동|회전|삭제) 취소/);
   }
   assert.equal(text.describeUndoResult(null), null);
 });
@@ -3159,7 +3163,7 @@ test("되돌리기 실패 로그는 조회·역연산·선택 해제 단계를 �
 });
 
 // 실제 앱 처리기의 확정 후 오류 복구. DOM과 렌더러만 대역이고 처리 순서는 main.js에서 그대로 읽는다.
-async function connectedEditingScreen() {
+async function connectedEditingScreen({ ringView = true } = {}) {
   const { runInNewContext } = await import("node:vm");
   const source = readFileSync(new URL("../scene3d/app/main.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
   const section = (from, until) => {
@@ -3181,33 +3185,69 @@ async function connectedEditingScreen() {
     return nodes.get(id);
   };
   const view = moveView(), canvas = makeNode(), stub = logStub();
-  let remainingFailures = 0, renderCalls = 0, groundPoint = [0, 10];
+  let remainingFailures = 0, renderCalls = 0, groundPoint = [0, 10], rendersAtPress = 0, rendersToSkip = 0;
+  let handleShown = null;  // 회전 고리가 보이는 자세(숨겼으면 null)
+  let controlsOn = null, previewPose = null;  // 마지막 시점 조작 켜짐·미리보기 자세(숨겼으면 null)
+  const frames = [];  // requestAnimationFrame 콜백. flush() 로 부른다
+  // 광선이 맞는 곳. vehicle: 누른 차량 ID(null 이면 빈 지면), ring: 회전 고리를 누르는가, plane: 지면 평면 점,
+  // ground: 지면 누름 점(null 이면 마지막 add 의 점).
+  const aimed = { vehicle: null, ring: false, plane: null, ground: null };
   Object.assign(view, {
     domElement: canvas,
-    setControlsEnabled() {}, hidePreview() {}, showPreview() {},
-    pickGround: () => at([...groundPoint]),
-    pickVehicle: () => ({ ok: false, cause: editorMod.VEHICLE_PICK_CAUSE.GROUND_HIT }),
+    setControlsEnabled(on) { controlsOn = on; },
+    hidePreview() { previewPose = null; },
+    showPreview(pose, ok) { previewPose = { ...structuredClone(pose), ok }; },
+    showRotateHandle(pose) { handleShown = structuredClone(pose); },
+    hideRotateHandle() { handleShown = null; },
+    pickRotateHandle: () => aimed.ring,
+    pickGroundPlane: () => (aimed.plane ? { ok: true, point: [...aimed.plane] } : { ok: false }),
+    pickGround: () => at([...(aimed.ground ?? groundPoint)]),
+    pickVehicle: () => (aimed.vehicle ? veh(aimed.vehicle) : { ok: false, cause: editorMod.VEHICLE_PICK_CAUSE.GROUND_HIT }),
     render() {
       renderCalls += 1;
+      if (rendersToSkip > 0) { rendersToSkip -= 1; return; }
       if (remainingFailures > 0) { remainingFailures -= 1; throw new TypeError("render failed"); }
     },
   });
+  // 회전 고리 함수가 없는 화면(편집기 문서의 화면 함수만 구현한 VE-B 등)
+  if (!ringView) for (const name of ["showRotateHandle", "hideRotateHandle", "pickRotateHandle", "pickGroundPlane"]) delete view[name];
   const editor = createEditor({ result: readyResult(), policyRead: policyOk(), view, log: stub.log });
+  const win = makeNode();
   const context = { ...text, ...press, ...editorMod, recoverFromFault: recover.recoverFromFault,
-    editor, view, $, document: { createElement: makeNode }, window: makeNode(),
-    requestAnimationFrame: () => 1, cancelAnimationFrame() {} };
+    editor, view, $, document: { createElement: makeNode }, window: win,
+    requestAnimationFrame: (fn) => frames.push(fn), cancelAnimationFrame(id) { if (id) frames[id - 1] = null; } };
   runInNewContext(section("function fillList(", "function fillValues(")
     + section("function renderTools() {", "let view = null;")
     + section("function connectEditing() {", '\nwindow.addEventListener("pagehide"')
     + "\nglobalThis.notifyRenderFailure = connectEditing(); renderPlacements(null);", context);
-  return { editor, view, $, stub, renderCalls: () => renderCalls,
+  return { editor, view, $, stub, canvas, window: win, renderCalls: () => renderCalls,
+    /** 회전 고리가 보이는 자세. 숨겼으면 null. */
+    handle: () => handleShown,
+    /** 시점 조작이 켜져 있는가(마지막 setControlsEnabled 값). */
+    controls: () => controlsOn,
+    /** 미리보기 자세와 판정({ ...pose, ok }). 숨겼으면 null. */
+    preview: () => previewPose,
+    /** 모아 둔 화면 그리기 한 번(requestAnimationFrame 콜백)을 실행한다. */
+    flush() { for (const fn of frames.splice(0)) fn?.(); },
+    /** 앞의 그리기 after 번은 성공시키고 그다음 n 번을 실패시킨다. */
+    failRenders(n, { after = 0 } = {}) { remainingFailures = n; rendersToSkip = after; },
+    /** 다음 누름·끌기의 광선이 맞는 곳을 바꾼다. */
+    aim(next) { Object.assign(aimed, next); },
+    /** 같은 좌표에서 눌렀다 뗀다. */
+    click(x = 100, y = 100) {
+      canvas.fire("pointerdown", pev(x, y));
+      canvas.fire("pointerup", pev(x, y));
+    },
     notifyRenderFailure(error, failures = 0) {
       remainingFailures = failures;
       context.notifyRenderFailure(error);
     },
+    /** 마지막 add 의 지면 누름부터 센 그리기 횟수([추가] 버튼의 고리 정리 그리기는 빼고 센다). */
+    rendersSincePress: () => renderCalls - rendersAtPress,
     add(point, failures = 0) {
       groundPoint = point;
       $("tool-add").fire("click");
+      rendersAtPress = renderCalls;
       const event = pev(100, 100);
       canvas.fire("pointerdown", event);
       remainingFailures = failures;
@@ -3225,7 +3265,7 @@ test("확정 뒤 첫 그리기 실패를 복구할 때 SELECT 상태여도 실�
     assert.deepEqual(Array.from(screen.$("placement-list").children, (node) => node.textContent),
       text.describePlacements(screen.editor.snapshot()), "복구가 마지막 도구가 아니라 현재 확정 기록을 보여 준다");
     assert.equal(screen.$("placement-empty").hidden, true, "실제로 차량이 있으므로 빈 목록 안내를 숨긴다");
-    assert.equal(screen.renderCalls(), 2, "첫 그리기와 복구 그리기를 각각 한 번 시도한다");
+    assert.equal(screen.rendersSincePress(), 2, "지면 누름 뒤 첫 그리기와 복구 그리기를 각각 한 번 시도한다");
     assert.equal(screen.editor.gate().ok, failures === 1);
     const title = screen.$("select-result-title").textContent;
     if (failures === 1) assert.match(title, /확정 배치 목록을 확인한다/);
@@ -3313,9 +3353,9 @@ function connectActualToolRenderer(editor) {
     if (!nodes.has(id)) nodes.set(id, { setAttribute() {} });
     return nodes.get(id);
   };
-  const render = new Function("editor", "$", "describeTools", "describeDeleteTools", "describeUndoTools",
+  const render = new Function("editor", "$", "describeTools", "describeDeleteTools", "describeUndoTools", "describeRotateTools",
     `${source.slice(start, end)}; return renderTools;`)(
-    editor, $, text.describeTools, text.describeDeleteTools, text.describeUndoTools,
+    editor, $, text.describeTools, text.describeDeleteTools, text.describeUndoTools, text.describeRotateTools,
   );
   return { render, $ };
 }
@@ -3335,7 +3375,7 @@ test("되돌리기 버튼은 실제 추가·이동 중 gate와 renderTools 연�
     assert.equal(text.describeUndoTools(gate, history).enabled, false);
     screen.render();
     assert.equal(screen.$("tool-undo").disabled, true, `${tool}: 실제 버튼이 비활성화된다`);
-    assert.match(screen.$("undo-hint").textContent, /추가·이동 중에는 되돌리지 않는다.*Esc/);
+    assert.match(screen.$("undo-hint").textContent, /추가·이동·회전 중에는 되돌리지 않는다.*Esc/);
     const session = tool === "add" ? editor.addSession() : editor.moveSession();
     const snap = editor.snapshot();
     assert.equal(editor.requestUndo().ok, false);
@@ -3478,5 +3518,1290 @@ test("되돌리기 사전 강조 정리 예외는 복구 여부와 무관하게 
       assert.ok(failures[0].includes("error=TypeError"));
       assert.ok(w.stub.lines.every((line) => isAscii(line) && !/https|secret|center_m|123\.456/.test(line)));
     }
+  }
+});
+
+// ── 회전 ──────────────────────────────────────────────
+
+const R = editorMod.ROTATE_ERROR;
+const { USER_SET, AREA_DEFAULT } = editorMod.HEADING_BASIS;
+
+/** points 에 차량을 놓고 veh-1 을 선택한 이동·회전 가능 편집기. 로그는 비운 상태로 돌려준다. */
+function movableWith(points, scene = BASE, makeView = moveView) {
+  const stub = logStub();
+  const view = makeView();
+  const editor = createEditor({ result: readyResult(scene), policyRead: policyOk(), view, log: stub.log });
+  for (const p of points) {
+    editor.beginAdd();
+    assert.equal(editor.requestAdd(at(p)).ok, true, JSON.stringify(p));
+  }
+  assert.equal(editor.requestSelect(veh("veh-1")).ok, true);
+  stub.lines.splice(0);
+  return { editor, view, stub };
+}
+
+/** 편집 구역을 동 −20~20 으로 넓힌 합성 장면(차량을 옆으로 나란히 놓을 수 있다). */
+function wideScene() {
+  const scene = clone(BASE);
+  scene.edit_areas[0].polygon = [[-20, -40], [20, -40], [20, 40], [-20, 40]];
+  return scene;
+}
+
+/** 기본 방향 90° 인 구역 edit-9(동 20~40, 북 −10~10)를 더한 합성 장면. */
+function sceneWithEastArea() {
+  const scene = clone(BASE);
+  scene.edit_areas.push({ ...clone(BASE.edit_areas[0]), area_id: "edit-9", polygon: [[20, -10], [40, -10], [40, 10], [20, 10]],
+    vehicle_heading: { deg: 90, value_status: "TEST", source: "합성 시험 입력" } });
+  return scene;
+}
+
+test("고리 회전은 선택한 차만 시작하고, 떼면 같은 중심에서 방향만 바꿔 화면·메모리에 함께 확정한다", () => {
+  const { editor, view, stub } = movableWith([[0, 10], [0, -10]]);
+  assert.deepEqual(editor.beginRotate("veh-2").reasons, [{ code: R.NOT_SELECTED }], "보라색이 아닌 차는 돌리지 않는다");
+  assert.equal(editor.isRotating(), false);
+  const began = editor.beginRotate("veh-1");
+  assert.equal(began.ok, true);
+  assert.equal(began.stage, "begin");
+  assert.deepEqual(began.center_m, [0, 10]);
+  assert.equal(began.heading_deg, 0);
+  assert.equal(text.describeRotateResult(began), null, "시작만 한 결과는 결과 줄을 바꾸지 않는다");
+  assert.equal(editor.isRotating(), true);
+  assert.equal(editor.rotatingId(), "veh-1");
+  assert.equal(typeof editor.rotateSession(), "number");
+  assert.equal(editor.isSelecting(), false);
+  assert.equal(editor.selectSession(), null);
+  assert.equal(editor.requestSelect(veh("veh-2")).ignored, true);
+  assert.equal(editor.requestAdd(at([0, 30])).ignored, true);
+  assert.equal(editor.beginMove("veh-1").ignored, true);
+  assert.equal(editor.beginRotate("veh-1").ignored, true, "돌리는 중에 다시 시작하지 않는다");
+  assert.ok(editor.rotateGate().reasons.some((x) => x.code === R.TOOL_NOT_SELECT), "고리 회전 중에는 버튼·키 회전을 막는다");
+  assert.deepEqual(stub.lines, [], "시작은 확정 배치를 바꾸지 않아 사건을 남기지 않는다");
+
+  const before = editor.snapshot();
+  const pv = editor.previewRotate(90);
+  assert.equal(pv.ok, true);
+  assert.deepEqual(pv.pose, { center_m: [0, 10], heading_deg: 90, dimensions_m: DIMS });
+  assert.deepEqual(editor.previewRotate(null).reasons, [{ code: R.NO_ANGLE }]);
+  assert.deepEqual(editor.previewRotate(360).reasons, [{ code: R.INVALID_ANGLE }]);
+  assert.deepEqual(editor.snapshot(), before, "미리보기는 확정 배치를 바꾸지 않는다");
+  assert.deepEqual(view.vehiclePose("veh-1"), { center_m: [0, 10], heading_deg: 0 });
+  assert.equal(view.moveCalls, 0);
+  assert.deepEqual(stub.lines, []);
+
+  const r = editor.commitRotate(90);
+  assert.equal(r.ok, true, JSON.stringify(r.reasons));
+  assert.equal(r.changed, true);
+  assert.equal(r.record.heading_deg, 90);
+  assert.equal(r.record.heading_basis, USER_SET);
+  assert.deepEqual(r.record.center_m, [0, 10]);
+  assert.equal(r.record.area_id, "edit-1");
+  assert.deepEqual(sortPts(r.record.footprint_m), [[-2, 9], [-2, 11], [2, 9], [2, 11]]);
+  assert.equal(r.previous.heading_deg, 0);
+  assert.equal(r.previous.heading_basis, AREA_DEFAULT);
+  assert.ok(Object.isFrozen(r.record) && Object.isFrozen(r.record.center_m), "확정 기록은 깊게 동결된다");
+  assert.deepEqual(view.vehiclePose("veh-1"), { center_m: [0, 10], heading_deg: 90 });
+  assert.deepEqual(editor.snapshot().placements.map((p) => p.placement_id), ["veh-1", "veh-2"], "ID·목록 순서는 그대로다");
+  assert.equal(editor.snapshot().placements[0].heading_deg, 90);
+  assert.equal(editor.selectedId(), "veh-1", "돌린 차는 계속 선택돼 있다");
+  assert.equal(editor.isRotating(), false);
+  assert.equal(editor.rotatingId(), null, "회전이 끝나면 돌리던 차도 잊는다");
+  assert.equal(editor.rotateSession(), null);
+  assert.equal(editor.isSelecting(), true);
+  assert.deepEqual(editor.undoInfo().next, { kind: "ROTATE", placementId: "veh-1" });
+  assert.deepEqual(stub.events(), [EVENT.VEHICLE_ROTATED]);
+  assert.match(stub.lines[0], /placement_id=veh-1 area_id=edit-1/);
+  assert.doesNotMatch(stub.lines[0], /heading|=90(\s|$)/, "방향 값을 로그에 남기지 않는다");
+  assert.match(text.describeRotateResult(r).title, /^veh-1 회전 확정\(방향 90°\) — 시험 조건 배치 — 실제 배치 검증·통행 판정이 아니다/);
+  assert.match(text.describePlacements(editor.snapshot())[0], /방향 90°\(직접 돌림\)/);
+  assert.equal(editor.commitRotate(0).ignored, true, "끝난 회전의 뗌은 다시 확정하지 않는다");
+});
+
+test("버튼·키·각도 입력 회전은 90° 단계·절대 각도로 바로 확정하고 0 이상 360 미만으로 기록한다", () => {
+  assert.equal(press.ROTATE_STEP_DEG, 90, "2026-09-29 사용자 결정");
+  const { editor, view, stub } = movableWith([[0, 10], [0, -10]]);
+  const steps = [[{ by: 90 }, 90], [{ by: 90 }, 180], [{ by: 90 }, 270], [{ by: 90 }, 0], [{ by: -90 }, 270],
+    [{ to: 45 }, 45], [{ to: 359.5 }, 359.5], [{ to: 0 }, 0]];
+  for (const [input, want] of steps) {
+    const r = editor.requestRotate(input);
+    assert.equal(r.ok, true, JSON.stringify([input, r.reasons]));
+    assert.equal(r.changed, true);
+    assert.equal(r.record.heading_deg, want, JSON.stringify(input));
+    assert.deepEqual(view.vehiclePose("veh-1"), { center_m: [0, 10], heading_deg: want });
+  }
+  assert.equal(stub.events().filter((e) => e === EVENT.VEHICLE_ROTATED).length, steps.length);
+  assert.equal(editor.undoInfo().count, 2 + steps.length, "회전마다 되돌리기 이력이 하나씩 생긴다");
+  assert.equal(editor.snapshot().placements[0].heading_basis, USER_SET, "구역 기본과 같은 방향으로 돌려도 사용자가 정한 방향이다");
+
+  // 같은 방향(0°·360° 표기 차이 포함)이면 화면·이력·로그를 건드리지 않는다.
+  stub.lines.splice(0);
+  const history = editor.undoInfo(), calls = view.moveCalls, snap = editor.snapshot();
+  for (const input of [{ to: 0 }, { by: 360 }, { by: -720 }, { to: -0 }]) {
+    const same = editor.requestRotate(input);
+    assert.equal(same.ok, true, JSON.stringify(input));
+    assert.equal(same.changed, false);
+    assert.equal(text.describeRotateResult(same).title, "같은 방향이라 돌리지 않았다");
+  }
+  assert.deepEqual(stub.lines, []);
+  assert.deepEqual(editor.undoInfo(), history);
+  assert.equal(view.moveCalls, calls);
+  assert.deepEqual(editor.snapshot(), snap);
+});
+
+test("구역 기본 방향이 0 이상 360 미만이 아니어도 같은 방향으로 비교하고 돌린 결과는 0 이상 360 미만이다", () => {
+  const scene = clone(BASE);
+  scene.edit_areas[0].vehicle_heading.deg = 450;
+  const { editor } = movableWith([[0, 10]], scene);
+  assert.equal(editor.snapshot().placements[0].heading_deg, 450, "구역 기본 방향은 받은 값 그대로 기록한다");
+  assert.equal(editor.requestRotate({ to: 90 }).changed, false, "450° 와 90° 는 같은 방향이다");
+  assert.equal(editor.snapshot().placements[0].heading_basis, AREA_DEFAULT);
+  assert.equal(editor.beginRotate("veh-1").heading_deg, 90, "고리 계산의 시작 방향은 0 이상 360 미만");
+  editor.cancelRotate();
+  assert.equal(editor.requestRotate({ by: 90 }).record.heading_deg, 180);
+});
+
+test("각도 입력 오류는 고치지 않고 거부하며 확정 배치·화면·이력을 그대로 둔다", () => {
+  const { editor, view, stub } = movableWith([[0, 10], [0, -10]]);
+  const before = editor.snapshot(), history = editor.undoInfo();
+  const inputs = [{ to: 360 }, { to: -1 }, { to: -0.0001 }, { to: 1e300 }, { to: NaN }, { to: Infinity }, { to: "90" }, { to: null },
+    { by: NaN }, { by: "90" }, { by: Infinity }, {}, { to: 90, by: 90 }, null, undefined,
+    press.readAngleInput(""), press.readAngleInput("   "), press.readAngleInput("abc"), press.readAngleInput("400"), press.readAngleInput("12,5")];
+  for (const input of inputs) {
+    const session = editor.selectSession();
+    const r = editor.requestRotate(input);
+    assert.equal(r.ok, false, JSON.stringify(input));
+    assert.deepEqual(r.reasons, [{ code: R.INVALID_ANGLE }], JSON.stringify(input));
+    assert.equal(r.blocked, undefined, "입력 오류는 편집을 막지 않는다");
+    assert.notEqual(editor.selectSession(), session, "거부해도 누르던 선택·이동·회전 누름을 무효화한다");
+  }
+  assert.deepEqual(editor.snapshot(), before);
+  assert.deepEqual(editor.undoInfo(), history);
+  assert.equal(view.moveCalls, 0);
+  assert.equal(editor.selectedId(), "veh-1");
+  assert.equal(stub.lines.length, inputs.length);
+  for (const line of stub.lines) {
+    assert.match(line, /^event=rotate_rejected .*code=ROTATE_ANGLE_INVALID .*placement_id=veh-1/);
+  }
+  assert.deepEqual(press.readAngleInput(" 45.5 "), { to: 45.5 });
+  assert.deepEqual(press.readAngleInput(0), { to: 0 });
+  const lines = text.describeRotateResult(editor.requestRotate({ to: 360 }));
+  assert.match(lines.title, /^돌리지 않았다 — 원래 방향 그대로다/);
+  assert.match(lines.lines.join(" "), /0 이상 360 미만의 숫자/);
+});
+
+test("회전도 같은 중심에서 새 방향으로 공통 배치 검사를 하고 다른 차·구역 이탈이면 거부해 이전 방향을 둔다", () => {
+  // 넓은 구역에 나란히 놓은 두 차(동 −1~1, 2~4). 90° 돌리면 veh-1 이 동 −2~2 가 되어 veh-2 에 닿는다(닿으면 겹침).
+  const { editor, view, stub } = movableWith([[0, 10], [3, 10]], wideScene());
+  const before = editor.snapshot();
+  const touch = editor.requestRotate({ by: 90 });
+  assert.equal(touch.ok, false);
+  assert.deepEqual(touch.reasons, [{ code: PLACEMENT_REASON.OVERLAP_VEHICLE, against_id: "veh-2" }]);
+  assert.equal(touch.checks.vehicle, CHECK.FAILED);
+  assert.deepEqual(editor.snapshot(), before);
+  assert.deepEqual(view.vehiclePose("veh-1"), { center_m: [0, 10], heading_deg: 0 });
+  assert.equal(view.moveCalls, 0, "검사에서 거부하면 화면을 건드리지 않는다");
+  assert.deepEqual(stub.events(), [EVENT.ROTATE_REJECTED]);
+  assert.match(stub.lines[0], /code=OVERLAP_VEHICLE .*placement_id=veh-1 against_id=veh-2$/);
+  assert.match(text.describeRotateResult(touch).title, /^돌리지 않았다 — 원래 방향 그대로다\(이전 확정 배치 보존\)/);
+  assert.match(text.describeRotateResult(touch).lines.join(" "), /이미 놓인 차량과 겹치거나 닿는다/);
+  // 고리 미리보기도 같은 판정이라 빨강(ok false)으로 그린다.
+  editor.beginRotate("veh-1");
+  const pv = editor.previewRotate(90);
+  assert.equal(pv.ok, false);
+  assert.equal(pv.pose.heading_deg, 90);
+  assert.equal(editor.commitRotate(90).ok, false);
+  assert.deepEqual(editor.snapshot(), before);
+
+  // 구역 이탈: 좁은 구역(동 −3~3)에서 동 1.5 의 차를 90° 돌리면 동 3.5 까지 나간다.
+  const edge = movableWith([[1.5, 10]]);
+  const out = edge.editor.requestRotate({ by: 90 });
+  assert.deepEqual(out.reasons, [{ code: PLACEMENT_REASON.OUT_OF_AREA, area_id: "edit-1" }]);
+  assert.equal(edge.editor.snapshot().placements[0].heading_deg, 0);
+  assert.equal(edge.editor.requestRotate({ by: 180 }).ok, true, "180° 는 같은 외곽이라 놓을 수 있다");
+});
+
+test("돌린 차는 다른 방향 구역으로 옮겨도 절대 방향을 유지하고, 돌리지 않은 차는 구역 방향을 따른다", () => {
+  const { editor, view } = movableWith([[0, 10], [0, -10]], sceneWithEastArea());
+  assert.equal(editor.requestRotate({ to: 45 }).ok, true);
+  editor.beginMove("veh-1");
+  assert.equal(editor.previewMove(at([30, 0])).pose.heading_deg, 45, "미리보기도 돌린 방향으로 그린다");
+  const moved = editor.commitMove(at([30, 0]));
+  assert.equal(moved.ok, true, JSON.stringify(moved.reasons));
+  assert.equal(moved.record.area_id, "edit-9");
+  assert.equal(moved.record.heading_deg, 45);
+  assert.equal(moved.record.heading_basis, USER_SET);
+  assert.deepEqual(moved.record.footprint_m, vehicleFootprint([30, 0], 45, DIMS));
+  assert.deepEqual(view.vehiclePose("veh-1"), { center_m: [30, 0], heading_deg: 45 });
+  editor.beginMove("veh-1");
+  const back = editor.commitMove(at([0, 10]));
+  assert.equal(back.record.area_id, "edit-1");
+  assert.equal(back.record.heading_deg, 45, "원래 구역으로 돌아와도 돌린 방향 그대로다");
+  assert.equal(back.record.heading_basis, USER_SET);
+  // 돌리지 않은 차는 이동 기능의 기존 규칙(놓을 구역의 기본 방향)을 따른다.
+  assert.equal(editor.requestSelect(veh("veh-2")).ok, true);
+  editor.beginMove("veh-2");
+  assert.equal(editor.previewMove(at([30, 0])).pose.heading_deg, 90);
+  const other = editor.commitMove(at([30, 0]));
+  assert.equal(other.record.heading_deg, 90);
+  assert.equal(other.record.heading_basis, AREA_DEFAULT);
+  const lines = text.describePlacements(editor.snapshot());
+  assert.match(lines[0], /방향 45°\(직접 돌림\)/);
+  assert.match(lines[1], /방향 90°\(구역 기본\)/);
+  // 유지한 방향이 새 구역에 맞지 않으면 구역 방향으로 바꾸지 않고 거부한다(좁은 구역 동 −3~3 의 가장자리).
+  assert.equal(editor.requestSelect(veh("veh-1")).ok, true);
+  editor.beginMove("veh-1");
+  const tight = editor.commitMove(at([1.5, 20]));
+  assert.deepEqual(tight.reasons, [{ code: PLACEMENT_REASON.OUT_OF_AREA, area_id: "edit-1" }]);
+  assert.deepEqual(editor.snapshot().placements[0].center_m, [0, 10]);
+});
+
+test("되돌리기는 회전을 이전 방향·방향 근거로 되돌리고, 회전 뒤 이동도 역순으로 되돌린다", () => {
+  const { editor, view, stub } = withUndo();
+  assert.equal(editor.requestSelect(veh("veh-1")).ok, true);
+  const added = editor.snapshot();
+  assert.equal(editor.requestRotate({ by: 90 }).ok, true);
+  const rotated = editor.snapshot();
+  assert.equal(editor.beginMove("veh-1").ok, true);
+  assert.equal(editor.commitMove(at([0, 20])).ok, true);
+  assert.equal(editor.snapshot().placements[0].heading_deg, 90, "돌린 방향을 유지해 옮긴다");
+  assert.deepEqual(editor.undoInfo().next, { kind: "MOVE", placementId: "veh-1" });
+  stub.lines.splice(0);
+  assert.equal(editor.requestUndo().ok, true);
+  assert.deepEqual(editor.snapshot(), rotated);
+  assert.deepEqual(editor.undoInfo().next, { kind: "ROTATE", placementId: "veh-1" });
+  assert.match(text.describeUndoTools(editor.undoGate(), editor.undoInfo()).hint, /다음: veh-1 회전 취소/);
+  const undone = editor.requestUndo();
+  assert.equal(undone.ok, true, JSON.stringify(undone.reasons));
+  assert.equal(undone.operation, "ROTATE");
+  assert.deepEqual(editor.snapshot(), added);
+  assert.equal(editor.snapshot().placements[0].heading_basis, AREA_DEFAULT);
+  assert.deepEqual(view.vehiclePose("veh-1"), { center_m: [0, 10], heading_deg: 0 });
+  assert.equal(editor.selectedId(), null);
+  assert.ok(stub.lines.some((line) => line.startsWith("event=edit_undone") && line.includes("operation=ROTATE")));
+  assert.match(text.describeUndoResult(undone).title, /^veh-1 회전 되돌리기 완료/);
+});
+
+test("회전은 선택 없음·정책 없음·자세 변경 기능 없는 화면에서 막고, 추가·이동·고리 회전 중 요청은 진행 중 상태를 바꾸지 않는다", () => {
+  const noSel = withTwoMovable();
+  assert.deepEqual(noSel.editor.rotateGate().reasons, [{ code: R.NOT_SELECTED }]);
+  assert.deepEqual(noSel.editor.requestRotate({ by: 90 }).reasons, [{ code: R.NOT_SELECTED }]);
+  assert.deepEqual(noSel.editor.beginRotate("veh-1").reasons, [{ code: R.NOT_SELECTED }]);
+  assert.equal(text.describeRotateTools(noSel.editor.rotateGate()).enabled, false);
+  assert.match(text.describeRotateTools(noSel.editor.rotateGate()).hint, /^회전할 수 없다 — 돌릴 차량이 선택되어 있지 않다/);
+
+  const noPolicy = createEditor({ result: readyResult(), policyRead: { ok: false, code: "POLICY_FETCH_FAILED" }, view: moveView() });
+  assert.ok(noPolicy.rotateGate().reasons.some((x) => x.code === EDIT_BLOCK.POLICY_UNAVAILABLE), "배치를 바꾸므로 정책이 필요하다");
+
+  const noMove = createEditor({ result: readyResult(), policyRead: policyOk(), view: moveView({ noMove: true }) });
+  noMove.beginAdd();
+  assert.equal(noMove.requestAdd(at([0, 10])).ok, true);
+  assert.equal(noMove.requestSelect(veh("veh-1")).ok, true);
+  assert.deepEqual(noMove.rotateGate().reasons, [{ code: R.VIEW_CANNOT_ROTATE }]);
+  assert.deepEqual(noMove.requestRotate({ by: 90 }).reasons, [{ code: R.VIEW_CANNOT_ROTATE }]);
+  assert.deepEqual(noMove.beginRotate("veh-1").reasons, [{ code: R.VIEW_CANNOT_ROTATE }]);
+
+  for (const tool of ["add", "move", "rotate"]) {
+    const { editor, view, stub } = movableWith([[0, 10], [0, -10]]);
+    const begin = { add: () => editor.beginAdd(), move: () => editor.beginMove("veh-1"), rotate: () => editor.beginRotate("veh-1") };
+    const sessionOf = { add: () => editor.addSession(), move: () => editor.moveSession(), rotate: () => editor.rotateSession() };
+    assert.equal(begin[tool]().ok, true, tool);
+    const session = sessionOf[tool]();
+    const gate = editor.rotateGate();
+    assert.deepEqual(gate.reasons, [{ code: R.TOOL_NOT_SELECT }], tool);
+    assert.match(text.describeRotateTools(gate).hint, /추가·이동·회전 중에는 버튼·키·각도 입력으로 돌리지 않는다/);
+    const snap = editor.snapshot();
+    const res = editor.requestRotate({ by: 90 });
+    assert.deepEqual(res.reasons, [{ code: R.TOOL_NOT_SELECT }], tool);
+    assert.equal(sessionOf[tool](), session, `${tool}: 진행 중인 도구의 세션을 바꾸지 않는다`);
+    assert.deepEqual(editor.snapshot(), snap);
+    assert.equal(view.moveCalls, 0);
+    assert.equal(editor.selectedId(), "veh-1");
+    assert.deepEqual(stub.events(), [EVENT.ROTATE_REJECTED]);
+  }
+});
+
+test("화면이 방향을 바꾸지 못하면 — 그대로면 거부하고 계속, 엉뚱하게 바꾸거나 바꾼 뒤 던지거나 못 읽으면 편집을 막는다", () => {
+  const C = editorMod.MOVE_VIEW_CAUSE;
+  const cases = [
+    ["moveSilent", false, { code: R.VIEW_ROTATE_FAILED, cause: C.NOT_MOVED }],
+    ["moveBefore", false, { code: R.VIEW_ROTATE_FAILED, error: "TypeError" }],
+    ["moveWrong", true, { code: EDIT_BLOCK.VIEW_STATE_DIVERGED, cause: C.MOVED_ELSEWHERE }],
+    ["moveAfter", true, { code: EDIT_BLOCK.VIEW_STATE_DIVERGED, cause: C.THREW_AFTER_MOVE, error: "RangeError" }],
+    ["poseThrows", true, { code: EDIT_BLOCK.VIEW_STATE_DIVERGED, cause: C.POSE_UNREADABLE, error: "Error" }],
+  ];
+  for (const [flag, blocked, reason] of cases) {
+    const { editor, view, stub } = movableWith([[0, 10], [0, -10]]);
+    const before = editor.snapshot(), history = editor.undoInfo();
+    view.flags[flag] = true;
+    const r = editor.requestRotate({ by: 90 });
+    assert.equal(r.ok, false, flag);
+    assert.deepEqual(r.reasons, [reason], flag);
+    assert.equal(r.blocked === true, blocked, flag);
+    assert.deepEqual(editor.snapshot(), before, `${flag}: 확정 기록은 그대로다`);
+    assert.deepEqual(editor.undoInfo(), history, `${flag}: 이력을 만들지 않는다`);
+    assert.equal(editor.gate().ok, !blocked, flag);
+    const d = text.describeRotateResult(r);
+    if (blocked) {
+      assert.equal(d.title, "회전 확정 실패 — 확정 기록은 보존했지만 화면 상태가 달라 편집을 막았다", flag);
+      assert.ok(stub.events().includes(EVENT.VIEW_STATE_DIVERGED), flag);
+      assert.equal(editor.selectedId(), null, `${flag}: 편집을 막으면 선택도 푼다`);
+    } else {
+      assert.match(d.title, /^돌리지 않았다 — 원래 방향 그대로다/, flag);
+      assert.equal(editor.selectedId(), "veh-1", flag);
+    }
+    assert.match(d.lines.join(" "), /방향/, flag);
+    const rejected = stub.lines.find((line) => line.startsWith("event=rotate_rejected"));
+    assert.ok(rejected, flag);
+    for (const line of stub.lines) assert.doesNotMatch(line, /geometry lost|render failed|pose lost/, line);
+  }
+});
+
+test("회전 요청 첫머리에서 강조가 어긋나면 선택만 풀고 돌리지 않으며, 차량 목록이 어긋나면 편집을 막는다", () => {
+  const { editor, view, stub } = movableWith([[0, 10], [0, -10]]);
+  view.forceMarked(["veh-2"]);
+  const r = editor.requestRotate({ by: 90 });
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.reasons, [{ code: R.NOT_SELECTED }]);
+  assert.equal(r.mismatchCleared, true);
+  assert.equal(editor.selectedId(), null);
+  assert.deepEqual(view.selectedIds(), []);
+  assert.equal(view.moveCalls, 0, "보라색이 아닐 수 있는 차를 돌리지 않는다");
+  assert.equal(editor.gate().ok, true, "강조만 어긋났으면 편집은 계속한다");
+  assert.ok(stub.events().includes(EVENT.SELECTION_CLEARED));
+  assert.ok(text.describeRotateResult(r).lines.some((line) => /선택 표시가 편집 상태와 달라/.test(line)));
+  assert.equal(editor.requestRotate({ by: 90 }).mismatchCleared, undefined, "선택 복구 표시는 다음 요청으로 새지 않는다");
+
+  const w = movableWith([[0, 10], [0, -10]]);
+  w.view.ids.push("ghost");
+  const b = w.editor.requestRotate({ by: 90 });
+  assert.equal(b.ok, false);
+  assert.equal(b.blocked, true);
+  assert.deepEqual(b.reasons, [{ code: EDIT_BLOCK.VIEW_STATE_DIVERGED }], "막힌 이유만 보인다(선택 없음 이유를 덧붙이지 않는다)");
+  assert.deepEqual(w.editor.beginRotate("veh-1").reasons, [{ code: EDIT_BLOCK.VIEW_STATE_DIVERGED }]);
+  assert.doesNotMatch(text.describeRotateResult(b).lines.join(" "), /돌릴 차량이 선택되어 있지 않다/);
+  assert.equal(w.editor.gate().ok, false);
+  assert.equal(w.view.moveCalls, 0);
+  assert.match(text.describeRotateResult(b).title, /^회전 확정 실패 — 확정 기록은 보존했지만/);
+});
+
+test("고리 회전 취소·Esc·예상 밖 오류는 회전만 끝내고 확정 배치·화면·선택을 그대로 둔다", () => {
+  const { editor, view, stub } = movableWith([[0, 10], [0, -10]]);
+  editor.beginRotate("veh-1");
+  editor.previewRotate(90);
+  const c = editor.cancelRotate();
+  assert.deepEqual(c, { ok: true, cancelled: true, placementId: "veh-1", selected: "veh-1" });
+  assert.equal(editor.isRotating(), false);
+  assert.equal(editor.commitRotate(90).ignored, true, "취소 뒤의 뗌은 확정이 아니다");
+  assert.equal(editor.cancelRotate().ignored, true);
+  assert.equal(editor.previewRotate(90), null);
+  assert.deepEqual(stub.lines, []);
+  assert.equal(text.describeRotateResult(c).title, "회전을 취소했다 — 원래 방향 그대로다");
+
+  editor.beginRotate("veh-1");
+  const pointers = [press.createRotatePointer({ editor, pickHandle: () => true, pickPlane: () => ({ ok: false }) })];
+  assert.deepEqual(press.pressEscape({ editor, pointers }), { rotateCancelled: true });
+  assert.equal(editor.isRotating(), false);
+  assert.equal(editor.selectedId(), "veh-1", "Esc 는 회전만 취소하고 선택은 그대로다");
+
+  editor.beginRotate("veh-1");
+  const a = editor.abortOnError(editorMod.EDIT_FAULT.PREVIEW_FAILED, new TypeError("https://invalid.example/?sig=secret"));
+  assert.equal(a.tool, "ROTATE");
+  assert.equal(a.placementId, "veh-1");
+  assert.equal(editor.isRotating(), false);
+  const line = stub.lines.find((l) => l.startsWith("event=unexpected_error"));
+  assert.match(line, /code=PREVIEW_FAILED cause=ROTATE .*placement_id=veh-1 .*error=TypeError/);
+  assert.doesNotMatch(line, /https?:|secret/);
+  assert.match(text.describeRotateResult(a).title, /^미리보기를 그리지 못해 회전을 취소했다/);
+  assert.equal(editor.snapshot().placements[0].heading_deg, 0);
+  assert.equal(view.moveCalls, 0);
+});
+
+test("회전 고리 포인터 — 누른 곳 방위 기준으로 끈 만큼 돌리고 뗀 방향으로 확정하며, 누름 한 번·고리 밖·도구 변경은 회전이 아니다", () => {
+  const { editor } = movableWith([[0, 10], [0, -10]]);
+  let ring = true;
+  const rp = press.createRotatePointer({ editor, pickHandle: () => ring,
+    pickPlane: (e) => (e.plane ? { ok: true, point: e.plane } : { ok: false }) });
+  // 움직이지 않고 떼면 회전이 아니다.
+  assert.equal(rp.down(pev(10, 10, { plane: [3, 10] })), true);
+  assert.equal(rp.holding(), true);
+  assert.equal(rp.up(pev(10, 10, { plane: [3, 10] })), null);
+  assert.equal(editor.isRotating(), false);
+  // 동(방위 90°)을 눌러 북(0°)으로 끌면 −90° → 270°, 남(180°)에서 떼면 +90° → 90°.
+  assert.equal(rp.down(pev(10, 10, { plane: [3, 10] })), true);
+  assert.equal(rp.move(pev(10, 10, { plane: [3, 10] })), null, "같은 좌표의 이동은 시작이 아니다");
+  const m = rp.move(pev(11, 10, { plane: [0, 13] }));
+  assert.equal(m.began.ok, true);
+  assert.equal(editor.isRotating(), true);
+  assert.equal(rp.heading(), 270);
+  assert.equal(editor.previewRotate(rp.heading()).pose.heading_deg, 270);
+  assert.equal(rp.move(pev(12, 10, { plane: [0, 7] })), null);
+  assert.equal(rp.heading(), 90);
+  assert.equal(rp.move(pev(13, 10, { pointerId: 2, plane: [-3, 10] })), null, "다른 포인터의 이동은 무시한다");
+  assert.equal(rp.heading(), 90);
+  const done = rp.up(pev(12, 10, { plane: [0, 7] }));
+  assert.equal(done.ok, true, JSON.stringify(done.reasons));
+  assert.equal(done.record.heading_deg, 90);
+  assert.equal(rp.holding(), false);
+  assert.equal(rp.heading(), null);
+
+  // 뗀 곳이 지면 평면이 아니면 방향을 정하지 못해 거부한다(다른 방향으로 바꾸지 않는다).
+  rp.down(pev(10, 10, { plane: [3, 10] }));
+  rp.move(pev(11, 10, { plane: [0, 13] }));
+  const lost = rp.up(pev(11, 10));
+  assert.deepEqual(lost.reasons, [{ code: R.NO_ANGLE }]);
+  assert.equal(editor.snapshot().placements[0].heading_deg, 90);
+  assert.equal(editor.isRotating(), false);
+  // 차 중심을 누르면 누른 방위가 없어 방향을 정하지 못한다.
+  rp.down(pev(10, 10, { plane: [0, 10] }));
+  rp.move(pev(11, 10, { plane: [0, 13] }));
+  assert.equal(rp.heading(), null);
+  assert.deepEqual(editor.previewRotate(rp.heading()).reasons, [{ code: R.NO_ANGLE }]);
+  assert.deepEqual(rp.up(pev(11, 10, { plane: [0, 13] })).reasons, [{ code: R.NO_ANGLE }]);
+
+  // 다른 포인터로 떼거나 포인터를 잃으면 취소한다.
+  rp.down(pev(10, 10, { plane: [3, 10] }));
+  rp.move(pev(11, 10, { plane: [0, 13] }));
+  assert.equal(rp.up(pev(11, 10, { pointerId: 2, plane: [0, 7] })).cancelled, true);
+  assert.equal(editor.isRotating(), false);
+  rp.down(pev(10, 10, { plane: [3, 10] }));
+  rp.move(pev(11, 10, { plane: [0, 13] }));
+  assert.equal(rp.cancel().cancelled, true);
+  assert.equal(rp.cancel(), null);
+  assert.equal(editor.snapshot().placements[0].heading_deg, 90);
+
+  // 누르는 중에 도구·세션이 바뀌면(버튼 회전 요청 등) 그 누름은 회전이 아니다.
+  rp.down(pev(10, 10, { plane: [3, 10] }));
+  editor.requestRotate({ to: 400 });
+  assert.deepEqual(rp.move(pev(11, 10, { plane: [0, 13] })), { dropped: true });
+  assert.equal(editor.isRotating(), false);
+  // 새 누름은 뗌을 놓친 회전을 취소한다.
+  rp.down(pev(10, 10, { plane: [3, 10] }));
+  rp.move(pev(11, 10, { plane: [0, 13] }));
+  assert.equal(rp.down(pev(10, 10, { plane: [3, 10] })), true);
+  assert.equal(editor.isRotating(), false);
+  rp.cancel();
+
+  // 고리 밖·보조 버튼·선택 없음·선택 도구가 아닐 때는 기록하지 않는다.
+  ring = false;
+  assert.equal(rp.down(pev(10, 10, { plane: [3, 10] })), false);
+  ring = true;
+  assert.equal(rp.down(pev(10, 10, { plane: [3, 10], button: 2 })), false);
+  assert.equal(rp.down(pev(10, 10, { plane: [3, 10], isPrimary: false })), false);
+  editor.beginAdd();
+  assert.equal(rp.down(pev(10, 10, { plane: [3, 10] })), false);
+  editor.cancelAdd();
+  editor.clearSelection();
+  assert.equal(rp.down(pev(10, 10, { plane: [3, 10] })), false);
+  assert.equal(rp.holding(), false);
+});
+
+test("Q·E 키는 키 자리로 90°씩 돌리고, 반복·조합 키·입력 칸 안의 키는 받지 않는다", () => {
+  const key = (code, extra = {}) => ({ code, key: "x", repeat: false, ctrlKey: false, altKey: false, metaKey: false,
+    target: { tagName: "BODY" }, ...extra });
+  assert.deepEqual(press.rotateKey(key("KeyQ")), { by: -90 });
+  assert.deepEqual(press.rotateKey(key("KeyE")), { by: 90 });
+  assert.deepEqual(press.rotateKey(key("KeyQ", { key: "ㅂ" })), { by: -90 }, "한글 입력 상태에서도 같은 자리의 키");
+  assert.deepEqual(press.rotateKey(key("KeyE", { shiftKey: true, key: "E" })), { by: 90 });
+  for (const e of [key("KeyQ", { repeat: true }), key("KeyE", { ctrlKey: true }), key("KeyE", { altKey: true }),
+    key("KeyE", { metaKey: true }), key("KeyE", { target: { tagName: "INPUT" } }), key("KeyE", { target: { tagName: "TEXTAREA" } }),
+    key("KeyE", { target: { tagName: "SELECT" } }), key("KeyE", { target: { tagName: "DIV", isContentEditable: true } }),
+    key("KeyW"), key("KeyR"), key("Escape")]) {
+    assert.equal(press.rotateKey(e), null, JSON.stringify(e));
+  }
+});
+
+test("회전 문구 — 모든 회전 코드에 화면 문구가 있고 도구 안내·미리보기·결과 줄이 쉬운 말로 나온다", () => {
+  for (const code of Object.values(R)) {
+    const line = text.placementReasonText({ code });
+    assert.ok(line && line !== code, code);
+    const tools = text.describeRotateTools({ ok: false, reasons: [{ code }] });
+    assert.equal(tools.enabled, false);
+    assert.ok(!tools.hint.includes(code), code);
+  }
+  for (const cause of Object.values(editorMod.MOVE_VIEW_CAUSE)) {
+    assert.match(text.placementReasonText({ code: R.VIEW_ROTATE_FAILED, cause }), /방향을 바꾸지 못해 .*\(.*자리·방향/, cause);
+  }
+  const ok = { ok: true, reasons: [] };
+  assert.equal(text.describeRotateTools(ok).enabled, true);
+  assert.match(text.describeRotateTools(ok).hint, /고리.*Q·E.*0 이상 360 미만.*방향을 유지한다/);
+  assert.equal(text.describeRotateTools(null).enabled, false);
+  const rotating = text.describeTools(ok, false, ok, false, true);
+  assert.match(rotating.hint, /^회전 중: /);
+  assert.equal(rotating.addEnabled, false);
+  assert.equal(rotating.selectPressed, false);
+  assert.equal(rotating.movePressed, false);
+  assert.match(text.describeTools(ok, false, ok).hint, /고리를 누른 채 끌면 돌린다/);
+  assert.deepEqual(text.describePreview({ ok: true, pose: { heading_deg: 12.345 }, reasons: [] }, { rotating: true }),
+    { tone: "ok", text: "회전 중(방향 12.3°) — 이 방향으로 놓을 수 있다" });
+  assert.match(text.describePreview({ ok: false, pose: null, reasons: [{ code: R.NO_ANGLE }] }, { rotating: true }).text,
+    /^회전 중 — 고리로 가리킨 곳에서 방향을 정하지 못했다\(지면을 가리키지 않았거나 차 중심을 가리켰다\)$/);
+  assert.equal(text.headingText(90), "90°");
+  assert.equal(text.headingText(12.345), "12.3°");
+  const { editor } = movableWith([[0, 10]]);
+  editor.beginRotate("veh-1");
+  assert.match(text.describeSelection(editor.snapshot(), "veh-1", { rotating: true }), /— 회전 중\(떼기 전까지 이 확정 배치 그대로\)/);
+  assert.equal(text.describeRotateResult({ ok: false, stage: "begin", reasons: [{ code: R.NOT_SELECTED }] }).title,
+    "회전을 시작하지 않았다 — 원래 방향 그대로다");
+  assert.match(text.describeRotateResult({ ok: false, stage: "begin", blocked: true, reasons: [{ code: EDIT_BLOCK.VIEW_STATE_DIVERGED }] }).title,
+    /^회전을 시작하지 않았다 — 확정 기록은 보존했지만 화면 상태가 달라 편집을 막았다/);
+  assert.equal(text.describeRotateResult(null), null);
+  assert.equal(text.describeRotateResult({ ok: false, ignored: true }), null);
+});
+
+test("회전 고리 자세는 차량 상자와 같은 중심·방향이고 차체 밖에 놓이며, 고리가 가림 물체보다 가까울 때만 누른 것이다", () => {
+  const pose = { center_m: [3, -4], heading_deg: 30, dimensions_m: DIMS };
+  const h = frame.handlePose(pose, 0.07);
+  const box = frame.boxPose(pose);
+  assert.equal(h.yaw, box.yaw, "화살표가 상자의 앞 방향을 가리킨다");
+  assert.deepEqual(h.position, frame.groundToWorldXYZ([3, -4], 0.07));
+  assert.equal(h.radius, Math.hypot(4, 2) / 2);
+  assert.ok(frame.ROTATE_HANDLE.inner > 1, "고리 안쪽이 차체 꼭짓점 밖이라 차체 누름(이동)과 겹치지 않는다");
+  assert.ok(frame.ROTATE_HANDLE.outer > frame.ROTATE_HANDLE.inner);
+  for (const bad of [{ ...pose, heading_deg: NaN }, { ...pose, center_m: [Infinity, 0] }, { ...pose, dimensions_m: { length: 0, width: 0, height: 1 } }]) {
+    assert.throws(() => frame.handlePose(bad, 0.07), RangeError);
+  }
+  assert.equal(frame.decideHandlePick(5, null), true);
+  assert.equal(frame.decideHandlePick(5, { role: "vehicle", distance: 6 }), true);
+  assert.equal(frame.decideHandlePick(5, { role: "building", distance: 5 }), false, "같은 거리면 가림 물체");
+  assert.equal(frame.decideHandlePick(5, { role: "vehicle", distance: 4 }), false, "차체가 앞이면 이동 누름");
+  assert.equal(frame.decideHandlePick(null, null), false);
+});
+
+test("실제 앱 연결 — 회전 버튼·Q·E·각도 입력·고리 끌기가 같은 확정 경로로 돌리고 회전 고리를 확정 자세에 맞춘다", async () => {
+  const screen = await connectedEditingScreen();
+  const heading = () => screen.editor.snapshot().placements[0].heading_deg;
+  const key = (code, extra = {}) => ({ key: code === "Escape" ? "Escape" : "x", code, repeat: false, preventDefault() {}, ...extra });
+  screen.add([0, 10]);
+  assert.equal(screen.$("rotate-left").disabled, true, "선택 전에는 회전 버튼을 끈다");
+  assert.equal(screen.handle(), null, "선택 전에는 고리가 없다");
+  const rejectedBefore = screen.stub.events().filter((e) => e === EVENT.ROTATE_REJECTED).length;
+  screen.window.fire("keydown", key("KeyE"));
+  assert.equal(screen.stub.events().filter((e) => e === EVENT.ROTATE_REJECTED).length, rejectedBefore,
+    "회전할 수 없으면 키를 요청으로 보내지 않는다");
+
+  screen.aim({ vehicle: "veh-1" });
+  screen.click();
+  assert.equal(screen.editor.selectedId(), "veh-1");
+  assert.equal(screen.handle().heading_deg, 0, "선택하면 확정 자세에 고리를 보인다");
+  for (const id of ["rotate-left", "rotate-right", "rotate-angle", "rotate-apply"]) assert.equal(screen.$(id).disabled, false, id);
+  assert.match(screen.$("rotate-hint").textContent, /^회전: /);
+
+  screen.$("rotate-right").fire("click");
+  assert.equal(heading(), 90);
+  assert.equal(screen.handle().heading_deg, 90, "고리가 새 확정 방향을 가리킨다");
+  assert.match(screen.$("select-result-title").textContent, /^veh-1 회전 확정\(방향 90°\)/);
+  screen.$("rotate-left").fire("click");
+  assert.equal(heading(), 0);
+  screen.window.fire("keydown", key("KeyE"));
+  assert.equal(heading(), 90);
+  screen.window.fire("keydown", key("KeyQ", { repeat: true }));
+  assert.equal(heading(), 90, "누르고 있어 반복되는 키는 받지 않는다");
+  screen.window.fire("keydown", key("KeyQ"));
+  assert.equal(heading(), 0);
+
+  let prevented = false;
+  screen.$("rotate-angle").value = " 45 ";
+  screen.$("rotate-form").fire("submit", { preventDefault() { prevented = true; } });
+  assert.equal(prevented, true, "적용은 페이지를 새로 열지 않는다");
+  assert.equal(heading(), 45);
+  assert.match(screen.$("selection-line").textContent, /방향 45°\(직접 돌림\)/);
+  screen.$("rotate-angle").value = "360";
+  screen.$("rotate-form").fire("submit", { preventDefault() {} });
+  assert.equal(heading(), 45);
+  assert.match(screen.$("select-result-title").textContent, /^돌리지 않았다 — 원래 방향 그대로다/);
+  assert.match(screen.$("select-result-lines").children.map((node) => node.textContent).join(" "), /0 이상 360 미만/);
+
+  // 고리 끌기: 동(90°)을 눌러 남(180°)에서 떼면 +90° → 135°. 고리 누름은 빈 곳 누름이 아니라 선택을 풀지 않는다.
+  screen.aim({ vehicle: null, ring: true, plane: [3, 10] });
+  screen.canvas.fire("pointerdown", pev(100, 100));
+  screen.aim({ plane: [0, 13] });
+  screen.canvas.fire("pointermove", pev(101, 100));
+  assert.equal(screen.editor.isRotating(), true);
+  assert.equal(screen.$("rotate-left").disabled, true, "고리 회전 중에는 버튼을 끈다");
+  assert.match(screen.$("tools-hint").textContent, /^회전 중: /);
+  screen.aim({ plane: [0, 7] });
+  screen.canvas.fire("pointerup", pev(101, 100));
+  assert.equal(screen.editor.isRotating(), false);
+  assert.equal(heading(), 135);
+  assert.equal(screen.editor.selectedId(), "veh-1");
+  assert.equal(screen.handle().heading_deg, 135);
+  assert.equal(screen.$("rotate-left").disabled, false);
+  screen.click();
+  assert.equal(screen.editor.selectedId(), "veh-1", "고리를 눌렀다 떼도 선택을 풀지 않는다");
+
+  // 고리를 끄는 중 Esc 는 회전만 취소한다. 선택이 없으면 고리를 숨긴다.
+  screen.canvas.fire("pointerdown", pev(100, 100));
+  screen.canvas.fire("pointermove", pev(101, 100));
+  assert.equal(screen.editor.isRotating(), true);
+  screen.window.fire("keydown", key("Escape"));
+  assert.equal(screen.editor.isRotating(), false);
+  assert.equal(screen.editor.selectedId(), "veh-1");
+  assert.equal(heading(), 135);
+  screen.canvas.fire("pointerup", pev(101, 100));
+  screen.window.fire("keydown", key("Escape"));
+  assert.equal(screen.editor.selectedId(), null);
+  assert.equal(screen.handle(), null, "선택을 풀면 고리를 숨긴다");
+  assert.equal(screen.$("rotate-left").disabled, true);
+});
+
+test("고리 회전 시작도 강조를 먼저 대조해 어긋나면 선택만 풀고 시작하지 않으며, 고리 확정의 각도 오류를 구분한다", () => {
+  const { editor, view, stub } = movableWith([[0, 10], [0, -10]]);
+  view.forceMarked(["veh-2"]);
+  const b = editor.beginRotate("veh-1");
+  assert.equal(b.ok, false);
+  assert.deepEqual(b.reasons, [{ code: R.NOT_SELECTED }]);
+  assert.equal(b.mismatchCleared, true);
+  assert.equal(editor.isRotating(), false, "보라색이 아닐 수 있는 차의 회전을 시작하지 않는다");
+  assert.equal(editor.selectedId(), null);
+  assert.ok(stub.events().includes(EVENT.SELECTION_CLEARED));
+
+  const w = movableWith([[0, 10], [0, -10]]);
+  for (const [heading, code] of [[null, R.NO_ANGLE], [400, R.INVALID_ANGLE], [NaN, R.INVALID_ANGLE], [-1, R.INVALID_ANGLE], [undefined, R.INVALID_ANGLE]]) {
+    assert.equal(w.editor.beginRotate("veh-1").ok, true);
+    const r = w.editor.commitRotate(heading);
+    assert.deepEqual(r.reasons, [{ code }], String(heading));
+    assert.equal(w.editor.isRotating(), false, "결과와 관계없이 고리 회전은 끝난다");
+  }
+  assert.equal(w.editor.snapshot().placements[0].heading_deg, 0);
+  assert.equal(w.view.moveCalls, 0);
+});
+
+test("90° 단계는 구역 기본 방향이 아주 커도 지금 보이는 방향에서 정확히 90° 돌린다", () => {
+  const scene = clone(BASE);
+  scene.edit_areas[0].vehicle_heading.deg = 1e17;  // 0 이상 360 미만으로 옮기면 280°
+  const { editor } = movableWith([[0, 10]], scene);
+  assert.equal(editor.beginRotate("veh-1").heading_deg, 280);
+  editor.cancelRotate();
+  assert.equal(editor.requestRotate({ by: 90 }).record.heading_deg, 10);
+  assert.equal(editor.requestRotate({ by: -90 }).record.heading_deg, 280);
+});
+
+test("방향 표시는 360.0° 대신 같은 방향인 0.0° 로 적고, 사용자가 돌린 방향은 합의 정책 배치라도 실제값이라 하지 않는다", () => {
+  assert.equal(text.headingText(359.97), "0.0°");
+  assert.equal(text.headingText(359.94), "359.9°");
+  assert.equal(text.headingText(0.04), "0.0°");
+  const record = { placement_id: "veh-1", area_id: "edit-1", center_m: [0, 10], heading_deg: 90, size_basis: "BODY",
+    basis: PLACEMENT_BASIS.AGREED_POLICY, heading_basis: USER_SET };
+  const title = text.describeRotateResult({ ok: true, changed: true, record, checks: null, reasons: [] }).title;
+  assert.match(title, /방향은 사용자가 돌린 값/);
+  assert.doesNotMatch(title, /방향은 실제값/);
+  assert.match(text.describeSelection({ placements: [record] }, "veh-1"), /방향은 사용자가 돌린 값/);
+  const areaRecord = { ...record, heading_basis: AREA_DEFAULT };
+  assert.match(text.describeSelection({ placements: [areaRecord] }, "veh-1"), /차량 치수·편집 구역·방향은 실제값/);
+});
+
+test("고리 회전 중에는 삭제·되돌리기를 거부하고 회전 도구·세션·선택·확정 배치를 그대로 둔다", () => {
+  const { editor, view, stub } = movableWith([[0, 10], [0, -10]], BASE, deleteView);
+  assert.equal(editor.beginRotate("veh-1").ok, true);
+  const session = editor.rotateSession(), snap = editor.snapshot(), history = editor.undoInfo();
+  assert.deepEqual(editor.requestDelete().reasons, [{ code: editorMod.DELETE_ERROR.TOOL_NOT_SELECT }]);
+  assert.ok(editor.requestUndo().reasons.some((x) => x.code === "UNDO_TOOL_NOT_SELECT"));
+  assert.equal(editor.requestSelect(veh("veh-2")).ignored, true);
+  assert.equal(editor.clearSelection().ignored, true);
+  assert.equal(editor.isRotating(), true);
+  assert.equal(editor.rotateSession(), session);
+  assert.equal(editor.selectedId(), "veh-1");
+  assert.deepEqual(editor.snapshot(), snap);
+  assert.deepEqual(editor.undoInfo(), history);
+  assert.equal(view.removeCalls, 0, "화면 삭제 함수를 부르지 않는다");
+  assert.equal(text.describeDeleteTools(editor.deleteGate()).enabled, false);
+  assert.match(text.describeDeleteTools(editor.deleteGate()).hint, /추가·이동·회전 중에는 삭제하지 않는다/);
+  assert.ok(stub.events().includes(EVENT.DELETE_REJECTED));
+  assert.equal(editor.commitRotate(90).ok, true, "거부 뒤에도 진행 중인 고리 회전은 그대로 확정할 수 있다");
+});
+
+test("오류 뒤 정리는 앱의 redraw(회전 고리 맞춤 포함)로 다시 그리고, 편집기 정리 뒤 고리를 한 번 더 맞춘다", () => {
+  for (const withRing of [true, false]) {
+    const { editor } = movableWith([[0, 10]]);
+    const calls = [];
+    const ui = { syncControls() {}, clearPreviewLine() {}, renderTools() {}, renderPlacementList() {}, renderResult() {} };
+    if (withRing) {
+      ui.redraw = () => calls.push(`redraw:${editor.isRotating()}`);
+      ui.syncHandle = () => calls.push(`sync:${editor.isRotating()}`);
+    }
+    editor.beginRotate("veh-1");
+    const res = recover.recoverFromFault({ editor, view: { hidePreview() {}, render: () => calls.push("render") }, ui,
+      code: editorMod.EDIT_FAULT.PREVIEW_FAILED, error: new TypeError("x") });
+    assert.deepEqual(calls, withRing ? ["redraw:false", "sync:false"] : ["render"], "회전을 끝낸 뒤 다시 그리고 고리를 맞춘다");
+    assert.equal(res.tool, "ROTATE");
+    assert.equal(editor.isRotating(), false);
+    assert.equal(editor.gate().ok, true);
+  }
+  // 고리 맞춤이 던져도 나머지 안내 갱신은 계속한다.
+  const { editor } = movableWith([[0, 10]]);
+  const steps = [];
+  recover.recoverFromFault({ editor, view: { hidePreview() {}, render() {} }, code: editorMod.EDIT_FAULT.HANDLER_FAILED, error: new Error("x"),
+    ui: { syncHandle() { throw new TypeError("ring lost"); }, syncControls: () => steps.push("controls"), clearPreviewLine() {},
+      renderTools: () => steps.push("tools"), renderPlacementList() {}, renderResult: () => steps.push("result") } });
+  assert.deepEqual(steps, ["controls", "tools", "result"]);
+});
+
+test("실제 앱 연결 — 회전 고리는 회전할 수 있을 때만 보이고, 추가 시작·편집 차단·복구 실패 뒤에는 남지 않는다", async () => {
+  const screen = await connectedEditingScreen();
+  screen.add([0, 10]);
+  screen.aim({ vehicle: "veh-1" });
+  screen.click();
+  assert.equal(screen.handle().heading_deg, 0);
+  screen.$("tool-add").fire("click");
+  assert.equal(screen.editor.isAdding(), true);
+  assert.equal(screen.editor.selectedId(), "veh-1", "추가 중에도 선택은 그대로다");
+  assert.equal(screen.handle(), null, "추가 중에는 회전할 수 없어 고리를 숨긴다");
+  screen.$("tool-select").fire("click");
+  assert.equal(screen.handle().heading_deg, 0, "추가를 취소하면 고리가 돌아온다");
+
+  // 추가 시작 때 차량 목록 어긋남을 찾아 편집을 막으면 선택과 고리를 함께 푼다.
+  screen.view.ids.push("ghost");
+  screen.$("tool-add").fire("click");
+  assert.equal(screen.editor.gate().ok, false);
+  assert.equal(screen.editor.selectedId(), null);
+  assert.equal(screen.handle(), null);
+
+  // 복구 그리기까지 계속 실패해 편집이 막혀도 고리를 남기지 않는다. 한 번만 실패하면 고리는 확정 자세 그대로다.
+  for (const failures of [0, Infinity]) {
+    const s = await connectedEditingScreen();
+    s.add([0, 10]);
+    s.aim({ vehicle: "veh-1" });
+    s.click();
+    s.notifyRenderFailure(new TypeError("context lost"), failures);
+    assert.equal(s.editor.gate().ok, failures === 0);
+    if (failures === 0) assert.equal(s.handle().heading_deg, 0);
+    else assert.equal(s.handle(), null, "편집이 막히면 고리를 숨긴다");
+  }
+});
+
+test("실제 앱 연결 — 고리를 끄는 중 포인터를 잃거나 뗌을 놓친 뒤 새로 누르면 회전을 취소하고 확정 방향을 둔다", async () => {
+  const screen = await connectedEditingScreen();
+  const heading = () => screen.editor.snapshot().placements[0].heading_deg;
+  screen.add([0, 10]);
+  screen.aim({ vehicle: "veh-1" });
+  screen.click();
+  for (const lose of ["pointercancel", "lostpointercapture", "pointerdown"]) {
+    screen.aim({ vehicle: null, ring: true, plane: [3, 10] });
+    screen.canvas.fire("pointerdown", pev(100, 100));
+    screen.aim({ plane: [0, 13] });
+    screen.canvas.fire("pointermove", pev(101, 100));
+    assert.equal(screen.editor.isRotating(), true, lose);
+    screen.canvas.fire(lose, pev(100, 100));
+    assert.equal(screen.editor.isRotating(), false, lose);
+    assert.equal(heading(), 0, lose);
+    assert.equal(screen.$("select-result-title").textContent, "회전을 취소했다 — 원래 방향 그대로다", lose);
+    assert.equal(screen.handle().heading_deg, 0, `${lose}: 고리는 확정 방향으로 돌아간다`);
+    screen.canvas.fire("pointerup", pev(100, 100));
+    assert.equal(heading(), 0, `${lose}: 그 뒤의 뗌은 확정이 아니다`);
+  }
+});
+
+test("실제 앱 연결 — 회전 고리 함수가 없는 화면은 고리만 끄고 버튼·키·각도 입력 회전과 다른 편집은 계속한다", async () => {
+  const screen = await connectedEditingScreen({ ringView: false });
+  screen.add([0, 10]);
+  screen.aim({ vehicle: "veh-1", ring: true, plane: [3, 10] });
+  screen.click();
+  assert.equal(screen.editor.selectedId(), "veh-1");
+  assert.equal(screen.$("rotate-right").disabled, false);
+  screen.$("rotate-right").fire("click");
+  assert.equal(screen.editor.snapshot().placements[0].heading_deg, 90);
+  screen.window.fire("keydown", { key: "x", code: "KeyE", repeat: false, preventDefault() {} });
+  assert.equal(screen.editor.snapshot().placements[0].heading_deg, 180);
+  screen.click();  // 선택한 차가 있을 때의 캔버스 누름도 고리 판정 함수를 부르지 않는다
+  assert.equal(screen.editor.selectedId(), "veh-1");
+  assert.ok(!screen.stub.events().includes(EVENT.UNEXPECTED_ERROR), "고리 함수가 없어도 오류로 편집을 막지 않는다");
+  assert.equal(screen.editor.gate().ok, true);
+  screen.add([0, -10]);
+  assert.deepEqual(screen.editor.snapshot().placements.map((x) => x.placement_id), ["veh-1", "veh-2"], "다른 편집도 계속한다");
+});
+
+/**
+ * 실제 view/interim-view.js 를 WebGL 없이 실행하는 최소 대역(회전 고리 함수 검사용). 진욱 님 화면 검사
+ * (scene3d/cctv/view-extension.test.mjs)와 같이 import 줄을 걷어 내고 vm 으로 실행한다. show() 는 부르지 않는다.
+ */
+function interimHarness({ fail = {} } = {}) {
+  // fail.shapeGeometry: ShapeGeometry 생성이 던진다. fail.basicMaterialAt: n 번째 MeshBasicMaterial 생성이 던진다.
+  // fail.attachHandle: 고리 묶음을 붙인 뒤 add 가 던진다. fail.disposeRing: 고리 도형(RingGeometry) 해제가 던진다.
+  const made = { groups: [], meshes: [], geometries: [], materials: [], shapes: [], disposed: [] };
+  let basicMaterials = 0;
+  class Vector3 {
+    constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); }
+    set(x, y, z) { Object.assign(this, { x, y, z }); return this; }
+    copy(o) { return this.set(o.x, o.y, o.z); }
+    distanceTo(o) { return Math.hypot(this.x - o.x, this.y - o.y, this.z - o.z); }
+  }
+  class Object3D {
+    constructor() {
+      this.children = []; this.visible = true; this.userData = {}; this.rotation = {}; this.position = new Vector3();
+      this.scale = new Vector3(1, 1, 1);
+    }
+    add(...objects) {
+      for (const o of objects) o.parent = this;
+      this.children.push(...objects);
+      if (fail.attachHandle && objects.some((o) => o.children?.some((c) => c.userData.role === "rotate_handle"))) {
+        throw new TypeError("attach failed");
+      }
+    }
+    remove(...objects) { this.children = this.children.filter((c) => !objects.includes(c)); }
+    traverse(fn) { fn(this); for (const c of this.children) c.traverse(fn); }
+    clear() { this.children = []; }
+  }
+  class Group extends Object3D { constructor() { super(); made.groups.push(this); } }
+  class Mesh extends Object3D {
+    constructor(geometry, material) { super(); Object.assign(this, { geometry, material, isMesh: true }); made.meshes.push(this); }
+  }
+  class Geometry {
+    constructor(...args) { this.args = args; made.geometries.push(this); }
+    rotateX() { return this; }
+    translate() { return this; }
+    dispose() { made.disposed.push(this); }
+  }
+  class Material {
+    constructor(opts = {}) { Object.assign(this, opts); this.color = { hex: opts.color, setHex(h) { this.hex = h; } }; made.materials.push(this); }
+    dispose() { made.disposed.push(this); }
+  }
+  class Shape {
+    constructor() { this.points = []; made.shapes.push(this); }
+    moveTo(x, y) { this.points.push([x, y]); }
+    lineTo(x, y) { this.points.push([x, y]); }
+    closePath() {}
+  }
+  const rc = { hits: [], plane: null };
+  class Raycaster {
+    constructor() {
+      this.ray = { origin: new Vector3(0, 20, 0), intersectPlane: (plane, target) => (rc.plane ? target.set(...rc.plane) : null) };
+    }
+    setFromCamera() {}
+    intersectObjects(objects) { return rc.hits.filter((h) => objects.includes(h.object)); }
+  }
+  const THREE = {
+    WebGLRenderer: class {
+      constructor() {
+        this.domElement = { remove() {}, getBoundingClientRect: () => ({ left: 0, top: 0, right: 640, bottom: 480, width: 640, height: 480 }) };
+      }
+      setPixelRatio() {}
+      setSize() {}
+      render() {}
+      dispose() {}
+    },
+    Scene: class extends Object3D {},
+    Color: class { constructor(h) { this.hex = h; } set(h) { this.hex = h; } },
+    HemisphereLight: class extends Object3D {},
+    DirectionalLight: class extends Object3D {},
+    PerspectiveCamera: class extends Object3D { updateProjectionMatrix() {} },
+    Group, Mesh, Raycaster, Vector3, Shape,
+    Vector2: class { constructor(x, y) { Object.assign(this, { x, y }); } },
+    Plane: class {},
+    BoxGeometry: Geometry,
+    RingGeometry: class extends Geometry {
+      dispose() {
+        made.disposed.push(this);
+        if (fail.disposeRing) throw new RangeError("dispose failed");
+      }
+    },
+    ShapeGeometry: class extends Geometry {
+      constructor(...args) {
+        if (fail.shapeGeometry) throw new TypeError("shape failed");
+        super(...args);
+      }
+    },
+    MeshStandardMaterial: Material,
+    MeshBasicMaterial: class extends Material {
+      constructor(opts) {
+        basicMaterials += 1;
+        if (basicMaterials === fail.basicMaterialAt) throw new TypeError("material failed");
+        super(opts);
+      }
+    },
+    DoubleSide: "DOUBLE_SIDE",
+  };
+  const source = readFileSync(new URL("../scene3d/view/interim-view.js", import.meta.url), "utf8")
+    .replace(/^import .*;\r?\n/gm, "").replace(/^export function /gm, "function ");
+  const createInterimView = runInNewContext(`${source}\ncreateInterimView;`, {
+    THREE, window: { devicePixelRatio: 1 },
+    OrbitControls: class { constructor() { this.target = new Vector3(); } addEventListener() {} removeEventListener() {} update() {} dispose() {} },
+    ResizeObserver: class { observe() {} disconnect() {} },
+    ...editorMod, ...frame, showHandle, createGisObjects() { throw new Error("쓰지 않는다"); },
+  });
+  const view = createInterimView({ clientWidth: 640, clientHeight: 480, appendChild() {} });
+  // 화면(handles 묶음)에 붙은 고리만 찾는다. 만들다 실패한 묶음은 붙지 않는다.
+  const handleGroup = () => made.groups.find((g) => g.parent && g.children.some((c) => c.userData.role === "rotate_handle")) ?? null;
+  return { view, rc, made, handleGroup };
+}
+
+test("실제 화면 함수 — 회전 고리는 차 자세 둘레에 앞 방향 화살표로 보이고, 숨기거나 가려지면 누를 수 없으며 차량 목록·판정에 들어가지 않는다", () => {
+  const { view, rc, made, handleGroup } = interimHarness();
+  const pose = { center_m: [3, -4], heading_deg: 30, dimensions_m: DIMS };
+  assert.equal(view.pickRotateHandle(100, 100), false, "고리를 보이기 전에는 누를 수 없다");
+  view.addVehicle({ placement_id: "veh-1", center_m: [3, -4], heading_deg: 30, dimensions_m: DIMS });
+  view.showRotateHandle(pose);
+  const g = handleGroup();
+  assert.ok(g, "고리 묶음을 만든다");
+  const { inner, outer, arrow } = frame.ROTATE_HANDLE;
+  assert.equal(g.visible, true);
+  assert.equal(g.rotation.y, frame.boxPose(pose).yaw, "화살표(앞 +x)가 상자와 같은 방향을 가리킨다");
+  assert.deepEqual([g.scale.x, g.scale.y, g.scale.z], [Math.hypot(4, 2) / 2, 1, Math.hypot(4, 2) / 2]);
+  assert.deepEqual([g.position.x, g.position.y, g.position.z], frame.groundToWorldXYZ([3, -4], 0.07));
+  const ring = g.children.find((m) => m.geometry.args.length === 3);
+  const tip = g.children.find((m) => m !== ring);
+  assert.deepEqual(ring.geometry.args, [inner, outer, 64]);
+  assert.deepEqual(made.shapes.at(-1).points[0], [outer + arrow, 0], "화살표 끝은 고리 밖 +x 쪽이다");
+  for (const m of [ring, tip]) {
+    assert.equal(m.material.side, "DOUBLE_SIDE");
+    assert.equal(m.material.color.hex, 0x7c3aed, "선택 강조와 같은 보라색");
+  }
+  assert.deepEqual(view.vehicleIds(), ["veh-1"], "고리는 차량 목록 대조에 들어가지 않는다");
+
+  // 광선이 고리에 맞으면 누른 것이다. 앞을 가린 차체가 더 가까우면 차체 누름(이동)이다.
+  const car = made.meshes.find((m) => m.userData.placementId === "veh-1");
+  rc.plane = [5, 0, -7];
+  rc.hits = [{ object: ring, distance: 5 }];
+  assert.equal(view.pickRotateHandle(100, 100), true);
+  assert.deepEqual(view.pickVehicle(100, 100), { ok: false, cause: editorMod.VEHICLE_PICK_CAUSE.GROUND_HIT }, "고리는 가림 물체가 아니다");
+  rc.hits = [{ object: car, distance: 4 }, { object: ring, distance: 5 }];
+  assert.equal(view.pickRotateHandle(100, 100), false, "차체가 앞이면 고리를 누른 것이 아니다");
+  rc.hits = [{ object: ring, distance: 5 }];
+  assert.equal(view.pickRotateHandle(700, 100), false, "캔버스 밖 좌표는 누름이 아니다");
+  view.hideRotateHandle();
+  assert.equal(g.visible, false);
+  assert.equal(view.pickRotateHandle(100, 100), false, "숨긴 고리는 광선에 맞아도 누를 수 없다");
+
+  // 계산할 수 없는 자세는 고리를 바꾸기 전에 던진다.
+  view.showRotateHandle(pose);
+  assert.throws(() => view.showRotateHandle({ ...pose, heading_deg: NaN }), RangeError);
+  assert.equal(g.rotation.y, frame.boxPose(pose).yaw);
+  assert.equal(g.visible, true);
+  assert.equal(made.groups.filter((x) => x.children.some((c) => c.userData.role === "rotate_handle")).length, 1, "고리는 한 벌만 만든다");
+
+  // 지면 평면 점은 가림·캔버스 밖을 따지지 않는다(방향 계산용). 평면과 만나지 않으면 없다.
+  rc.hits = [{ object: car, distance: 1 }];
+  // vm 안에서 만든 객체라 복사해 비교한다.
+  assert.deepEqual(structuredClone(view.pickGroundPlane(700, 100)), { ok: true, point: [5, 7] });
+  rc.plane = null;
+  assert.deepEqual(structuredClone(view.pickGroundPlane(100, 100)), { ok: false });
+
+  view.dispose();
+  for (const m of [ring, tip]) {
+    assert.ok(made.disposed.includes(m.geometry) && made.disposed.includes(m.material), "정리 때 고리 자원도 해제한다");
+  }
+});
+
+test("범위 안의 각도는 그대로 기록하고(45.3 은 45.3), 음수 0·360 넘김만 0 이상 360 미만으로 옮긴다", async () => {
+  const { normalizeDeg } = await import("../scene3d/core/geometry.js");
+  for (const d of [0, 45.3, 0.1, 89.99999999999999, 359.9999999999999]) assert.equal(normalizeDeg(d), d, String(d));
+  assert.ok(Object.is(normalizeDeg(-0), 0));
+  assert.equal(normalizeDeg(360), 0);
+  assert.equal(normalizeDeg(-90), 270);
+  assert.equal(normalizeDeg(-1e-20), 0, "360 으로 반올림되는 음수는 같은 방향인 0");
+  assert.equal(normalizeDeg(725.5), 5.5);
+  assert.ok(Number.isNaN(normalizeDeg(NaN)) && Number.isNaN(normalizeDeg(Infinity)));
+  const { editor } = movableWith([[0, 10]]);
+  assert.equal(editor.requestRotate(press.readAngleInput("45.3")).record.heading_deg, 45.3);
+  assert.equal(editor.requestRotate({ by: 0.1 }).record.heading_deg, 45.4);
+  assert.equal(text.headingText(-0.01), "0.0°", "음수 0 흔적도 0.0°");
+  assert.equal(text.headingText(-0.05), "-0.1°");
+});
+
+test("0° 로 돌린 차도 기본 방향이 다른 구역으로 옮기면 0° 를 유지한다", () => {
+  const { editor } = movableWith([[0, 10], [0, -10]], sceneWithEastArea());
+  assert.equal(editor.requestRotate({ by: 90 }).ok, true);
+  assert.equal(editor.requestRotate({ to: 0 }).record.heading_deg, 0);
+  assert.equal(editor.snapshot().placements[0].heading_basis, USER_SET);
+  editor.beginMove("veh-1");
+  assert.equal(editor.previewMove(at([30, 0])).pose.heading_deg, 0);
+  const kept = editor.commitMove(at([30, 0]));
+  assert.equal(kept.record.area_id, "edit-9");
+  assert.equal(kept.record.heading_deg, 0, "0 이 '방향 없음'으로 읽혀 구역 방향(90°)으로 바뀌지 않는다");
+  assert.equal(kept.record.heading_basis, USER_SET);
+});
+
+test("실제 앱 연결 — 고리를 끄는 동안 미리보기·고리 화살표·판정 줄이 미리보기 방향을 따르고 시점 회전은 꺼진다", async () => {
+  const screen = await connectedEditingScreen();
+  screen.add([0, 10]);
+  screen.aim({ vehicle: "veh-1" });
+  screen.click();
+  assert.equal(screen.controls(), true);
+  screen.aim({ vehicle: null, ring: true, plane: [3, 10] });
+  screen.canvas.fire("pointerdown", pev(100, 100));
+  assert.equal(screen.controls(), false, "고리를 누르면 시점 회전을 끈다");
+  screen.aim({ plane: [0, 13] });
+  screen.canvas.fire("pointermove", pev(101, 100));
+  screen.flush();
+  assert.equal(screen.handle().heading_deg, 270, "끄는 중 고리 화살표는 미리보기 방향을 가리킨다");
+  assert.deepEqual(screen.preview(), { center_m: [0, 10], heading_deg: 270, dimensions_m: DIMS, ok: true });
+  assert.equal(screen.$("preview-line").hidden, false);
+  assert.equal(screen.$("preview-line").textContent, "회전 중(방향 270°) — 이 방향으로 놓을 수 있다");
+  assert.equal(screen.controls(), false);
+  assert.equal(screen.editor.snapshot().placements[0].heading_deg, 0, "끄는 동안 확정 배치는 그대로다");
+  // 방향을 정할 수 없는 곳(지면 평면 밖)을 가리키면 확정 자세로 고리를 두고 이유만 보인다.
+  screen.aim({ plane: null });
+  screen.canvas.fire("pointermove", pev(102, 100));
+  screen.flush();
+  assert.equal(screen.preview(), null);
+  assert.equal(screen.handle().heading_deg, 0);
+  assert.match(screen.$("preview-line").textContent, /^회전 중 — 고리로 가리킨 곳에서 방향을 정하지 못했다/);
+  screen.aim({ plane: [0, 7] });
+  screen.canvas.fire("pointerup", pev(102, 100));
+  assert.equal(screen.editor.snapshot().placements[0].heading_deg, 90);
+  assert.equal(screen.controls(), true, "떼면 시점 회전을 다시 켠다");
+  assert.equal(screen.preview(), null);
+  assert.equal(screen.$("preview-line").hidden, true);
+  assert.equal(screen.handle().heading_deg, 90);
+});
+
+test("실제 앱 연결 — 고리와 선택한 차가 한 광선에 함께 맞으면 이동이 아니라 회전 누름이다", async () => {
+  const screen = await connectedEditingScreen();
+  screen.add([0, 10]);
+  screen.aim({ vehicle: "veh-1" });
+  screen.click();
+  screen.aim({ vehicle: "veh-1", ring: true, plane: [3, 10] });
+  screen.canvas.fire("pointerdown", pev(100, 100));
+  screen.aim({ plane: [0, 7] });
+  screen.canvas.fire("pointermove", pev(101, 100));
+  assert.equal(screen.editor.isRotating(), true);
+  assert.equal(screen.editor.isMoving(), false);
+  screen.canvas.fire("pointerup", pev(101, 100));
+  const r = screen.editor.snapshot().placements[0];
+  assert.deepEqual([r.center_m, r.heading_deg], [[0, 10], 90], "자리는 그대로이고 방향만 바뀐다");
+});
+
+test("실제 앱 연결 — 버튼 회전 확정 직후 그리기가 실패하면 미리보기 오류가 아니라 확정 목록을 확인하라고 안내한다", async () => {
+  const screen = await connectedEditingScreen();
+  screen.add([0, 10]);
+  screen.aim({ vehicle: "veh-1" });
+  screen.click();
+  screen.stub.lines.splice(0);
+  screen.failRenders(1);
+  screen.$("rotate-right").fire("click");
+  assert.equal(screen.editor.snapshot().placements[0].heading_deg, 90, "확정은 이미 끝났다");
+  const fault = screen.stub.lines.find((l) => l.startsWith("event=unexpected_error"));
+  assert.match(fault, /code=EDIT_HANDLER_FAILED/);
+  assert.doesNotMatch(fault, /PREVIEW_FAILED/);
+  assert.match(screen.$("select-result-title").textContent, /확정 배치 목록을 확인한다/);
+  assert.equal(screen.editor.gate().ok, true, "한 번의 실패는 복구 그리기로 회복한다");
+});
+
+test("실제 앱 연결 — 고리 회전이 화면 오류로 끝나면 그 뒤 포인터 이동마다 같은 오류를 되풀이하지 않는다", async () => {
+  const screen = await connectedEditingScreen();
+  screen.add([0, 10]);
+  screen.aim({ vehicle: "veh-1" });
+  screen.click();
+  screen.aim({ vehicle: null, ring: true, plane: [3, 10] });
+  screen.canvas.fire("pointerdown", pev(100, 100));
+  screen.aim({ plane: [0, 13] });
+  screen.canvas.fire("pointermove", pev(101, 100));
+  assert.equal(screen.editor.isRotating(), true);
+  let calls = 0;
+  screen.view.pickGroundPlane = () => { calls += 1; throw new TypeError("ray lost"); };
+  screen.stub.lines.splice(0);
+  for (let i = 0; i < 5; i++) screen.canvas.fire("pointermove", pev(102 + i, 100));
+  assert.equal(calls, 1, "오류 정리 뒤에는 지면 평면을 다시 읽지 않는다");
+  assert.equal(screen.stub.events().filter((e) => e === EVENT.UNEXPECTED_ERROR).length, 1);
+  assert.equal(screen.editor.isRotating(), false);
+  screen.canvas.fire("pointerup", pev(106, 100));
+  assert.equal(screen.editor.snapshot().placements[0].heading_deg, 0);
+  assert.equal(screen.editor.undoInfo().next.kind, "ADD", "이력을 만들지 않는다");
+});
+
+test("실제 앱 연결 — 두 번째 손가락의 취소·해제는 진행 중인 고리 회전을 버리지 않는다", async () => {
+  const screen = await connectedEditingScreen();
+  screen.add([0, 10]);
+  screen.aim({ vehicle: "veh-1" });
+  screen.click();
+  screen.aim({ vehicle: null, ring: true, plane: [3, 10] });
+  screen.canvas.fire("pointerdown", pev(100, 100));
+  screen.aim({ plane: [0, 13] });
+  screen.canvas.fire("pointermove", pev(101, 100));
+  for (const type of ["pointercancel", "lostpointercapture"]) {
+    screen.canvas.fire(type, pev(200, 200, { pointerId: 2, isPrimary: false }));
+    assert.equal(screen.editor.isRotating(), true, type);
+  }
+  assert.equal(screen.controls(), false, "시점 회전도 계속 꺼 둔다");
+  screen.aim({ plane: [0, 7] });
+  screen.canvas.fire("pointerup", pev(101, 100));
+  assert.equal(screen.editor.snapshot().placements[0].heading_deg, 90);
+});
+
+test("실제 앱 연결 — 각도 입력 칸 안의 Esc 는 입력만 그만두고 선택을 풀지 않는다", async () => {
+  const screen = await connectedEditingScreen();
+  screen.add([0, 10]);
+  screen.aim({ vehicle: "veh-1" });
+  screen.click();
+  let blurred = false;
+  screen.window.fire("keydown", { key: "Escape", code: "Escape", preventDefault() {}, target: { tagName: "INPUT", blur() { blurred = true; } } });
+  assert.equal(blurred, true);
+  assert.equal(screen.editor.selectedId(), "veh-1");
+  assert.equal(screen.$("rotate-angle").disabled, false);
+  // 누르고 아직 움직이지 않은 고리 누름은 입력 칸 안의 Esc 로도 버린다(그 뒤 끌어도 돌리지 않는다).
+  screen.aim({ vehicle: null, ring: true, plane: [3, 10] });
+  screen.canvas.fire("pointerdown", pev(100, 100));
+  screen.window.fire("keydown", { key: "Escape", code: "Escape", preventDefault() {}, target: { tagName: "INPUT", blur() {} } });
+  screen.aim({ plane: [0, 7] });
+  screen.canvas.fire("pointermove", pev(101, 100));
+  screen.canvas.fire("pointerup", pev(101, 100));
+  assert.equal(screen.editor.isRotating(), false);
+  assert.equal(screen.editor.snapshot().placements[0].heading_deg, 0, "버린 누름은 회전으로 이어지지 않는다");
+  assert.equal(screen.editor.selectedId(), "veh-1");
+  // 입력 칸 밖의 Esc 는 전처럼 선택을 푼다.
+  screen.aim({ vehicle: "veh-1", ring: false, plane: null });
+  screen.window.fire("keydown", { key: "Escape", code: "Escape", preventDefault() {} });
+  assert.equal(screen.editor.selectedId(), null);
+  // 고리 회전 중이면 입력 칸 안의 Esc 도 회전을 취소한다.
+  screen.click();
+  screen.aim({ vehicle: null, ring: true, plane: [3, 10] });
+  screen.canvas.fire("pointerdown", pev(100, 100));
+  screen.aim({ plane: [0, 13] });
+  screen.canvas.fire("pointermove", pev(101, 100));
+  screen.window.fire("keydown", { key: "Escape", code: "Escape", preventDefault() {}, target: { tagName: "INPUT", blur() {} } });
+  assert.equal(screen.editor.isRotating(), false);
+  assert.equal(screen.editor.selectedId(), "veh-1");
+});
+
+test("실제 앱 연결 — 고리 회전·끌어 이동 확정 직후 그리기가 실패하면 미리보기 오류가 아니라 확정 목록을 확인하라고 안내한다", async () => {
+  for (const kind of ["rotate", "move"]) {
+    const screen = await connectedEditingScreen();
+    screen.add([0, 10]);
+    screen.aim({ vehicle: "veh-1" });
+    screen.click();
+    if (kind === "rotate") screen.aim({ vehicle: null, ring: true, plane: [3, 10] });
+    else screen.aim({ vehicle: "veh-1", ring: false, ground: [0, 20] });
+    screen.canvas.fire("pointerdown", pev(100, 100));
+    if (kind === "rotate") screen.aim({ plane: [0, 7] });
+    screen.canvas.fire("pointermove", pev(101, 100));
+    screen.flush();  // 끄는 중 미리보기를 한 번 그린다(미리보기가 실제로 있던 상태)
+    screen.stub.lines.splice(0);
+    screen.failRenders(1);
+    screen.canvas.fire("pointerup", pev(101, 100));
+    const r = screen.editor.snapshot().placements[0];
+    if (kind === "rotate") assert.equal(r.heading_deg, 90, "회전은 이미 확정됐다");
+    else assert.deepEqual(r.center_m, [0, 20], "이동은 이미 확정됐다");
+    const fault = screen.stub.lines.find((l) => l.startsWith("event=unexpected_error"));
+    assert.match(fault, /code=EDIT_HANDLER_FAILED/, kind);
+    assert.doesNotMatch(fault, /PREVIEW_FAILED/, kind);
+    const title = screen.$("select-result-title").textContent;
+    assert.match(title, /확정 배치 목록을 확인한다/, kind);
+    assert.doesNotMatch(title, /미리보기/, kind);
+    assert.equal(screen.editor.gate().ok, true, `${kind}: 한 번의 실패는 복구 그리기로 회복한다`);
+    assert.equal(screen.preview(), null, `${kind}: 미리보기는 지웠다`);
+  }
+});
+
+test("아주 큰 상대 회전값도 지금 방향에서 정확히 더한다", () => {
+  const { editor } = movableWith([[0, 10]]);
+  assert.equal(editor.requestRotate({ to: 45 }).record.heading_deg, 45);
+  assert.equal(2 ** 60 % 360, 136);
+  assert.equal(editor.requestRotate({ by: 2 ** 60 }).record.heading_deg, 181, "45 + (2^60 을 360 으로 나눈 나머지 136)");
+  assert.equal(editor.requestRotate({ by: -(2 ** 60) }).record.heading_deg, 45);
+  assert.equal(editor.requestRotate({ by: 1e300 }).record.heading_deg, (45 + (1e300 % 360)) % 360);
+});
+
+test("실제 화면 함수 — 회전 고리를 만들다 실패하면 먼저 만든 도형·재질을 해제하고 다음 표시에서 다시 만든다", () => {
+  for (const fail of [{ shapeGeometry: true }, { basicMaterialAt: 2 }]) {
+    const h = interimHarness({ fail });
+    const pose = { center_m: [0, 10], heading_deg: 0, dimensions_m: DIMS };
+    assert.throws(() => h.view.showRotateHandle(pose), TypeError, JSON.stringify(fail));
+    // 이 대역에서는 차량·미리보기를 만들지 않아 만든 도형·재질은 모두 고리 것이다.
+    const leaked = [...h.made.geometries, ...h.made.materials].filter((r) => !h.made.disposed.includes(r));
+    assert.deepEqual(leaked, [], `${JSON.stringify(fail)}: 만든 고리 자원을 모두 해제한다`);
+    assert.equal(h.handleGroup(), null, "반쯤 만든 고리를 화면에 붙이지 않는다");
+    assert.equal(h.view.pickRotateHandle(100, 100), false);
+    fail.shapeGeometry = false;
+    fail.basicMaterialAt = 0;
+    h.view.showRotateHandle(pose);
+    assert.equal(h.handleGroup().visible, true, "다음 표시에서 새로 만든다");
+  }
+});
+
+test("실제 앱 연결 — 추가 확정 뒤 미리보기 정리와 복구 그리기가 실패하면 오류를 한 번만 기록하고 편집 차단 안내를 덮지 않는다", async () => {
+  for (const failures of [Infinity, 2]) {
+    const screen = await connectedEditingScreen();
+    screen.add([0, 10]);
+    screen.aim({ vehicle: "veh-1" });
+    screen.click();
+    screen.$("tool-add").fire("click");
+    screen.aim({ ground: [0, -10] });
+    screen.canvas.fire("pointerdown", pev(100, 100));
+    screen.stub.lines.splice(0);
+    screen.failRenders(failures, { after: 1 });  // 누름 뒤 첫 그리기(확정 직후)는 성공, 미리보기 정리부터 실패
+    screen.canvas.fire("pointerup", pev(100, 100));
+    assert.deepEqual(screen.editor.snapshot().placements.map((p) => p.placement_id), ["veh-1", "veh-2"], "추가는 확정됐다");
+    const faults = screen.stub.lines.filter((l) => l.startsWith("event=unexpected_error"));
+    assert.equal(faults.length, 1, `${failures}: 같은 오류를 두 번 기록하지 않는다`);
+    assert.match(faults[0], /code=PREVIEW_FAILED/);
+    assert.equal(screen.editor.gate().ok, false, "복구 그리기도 실패해 편집을 막았다");
+    assert.match(screen.$("select-result-title").textContent, /편집을 막았다/, "차단 안내를 선택 해제 안내로 덮지 않는다");
+    const lines = screen.$("select-result-lines").children.map((node) => node.textContent).join(" ");
+    assert.match(lines, /미리보기/);
+    assert.match(lines, /3D 화면을 다시 그리지 못했다/);
+  }
+});
+
+test("보통 단계(±90°)는 나머지로 줄이기 전과 같은 값을 더하고, 아주 큰 단계만 줄인다", () => {
+  const { editor } = movableWith([[0, 10]]);
+  assert.equal(editor.requestRotate({ to: 90.1 }).record.heading_deg, 90.1);
+  assert.equal(editor.requestRotate({ by: -90 }).record.heading_deg, 90.1 - 90, "−90 을 270 으로 바꿔 더하지 않는다");
+  assert.equal(editor.requestRotate({ to: 45 }).record.heading_deg, 45);
+  assert.equal(editor.requestRotate({ by: -(2 ** 60) }).record.heading_deg, 269);
+});
+
+test("실제 화면 함수 — 고리를 붙인 뒤 예외면 쓰일 수 있는 자원을 해제하지 않고, 해제 실패가 겹쳐도 원래 오류와 나머지 해제를 지킨다", () => {
+  const attached = interimHarness({ fail: { attachHandle: true } });
+  const pose = { center_m: [0, 10], heading_deg: 0, dimensions_m: DIMS };
+  assert.throws(() => attached.view.showRotateHandle(pose), /attach failed/);
+  assert.deepEqual(attached.made.disposed, [], "붙은 묶음의 자원은 전체 정리(dispose)가 해제한다");
+  const g = attached.handleGroup();
+  assert.ok(g, "붙은 묶음이다");
+  assert.equal(g.visible, false, "반쯤 만든 고리는 보이지 않는다");
+  assert.equal(attached.view.pickRotateHandle(100, 100), false);
+  attached.view.dispose();
+  assert.ok(g.children.every((m) => attached.made.disposed.includes(m.geometry) && attached.made.disposed.includes(m.material)));
+
+  const cleanup = interimHarness({ fail: { basicMaterialAt: 2, disposeRing: true } });
+  let error;
+  try { cleanup.view.showRotateHandle(pose); } catch (e) { error = e; }
+  // vm 안에서 만든 오류라 instanceof 대신 이름으로 본다.
+  assert.equal(error?.name, "AggregateError", "생성 오류와 해제 오류를 함께 던진다");
+  assert.match(String(error.errors[0]), /material failed/, "첫 원소는 원래 오류다");
+  assert.ok(error.errors.some((e) => /dispose failed/.test(String(e))));
+  const leaked = [...cleanup.made.geometries, ...cleanup.made.materials].filter((r) => !cleanup.made.disposed.includes(r));
+  assert.deepEqual(leaked, [], "한 자원의 해제가 실패해도 나머지 해제를 시도한다");
+});
+
+test("고리 끌기는 1° 단위, Shift 를 누르면 15° 단위로 맞추고 360 으로 반올림되면 0 이다", () => {
+  assert.equal(press.ROTATE_DRAG_STEP_DEG, 1, "2026-09-29 사용자 결정");
+  assert.equal(press.ROTATE_DRAG_SHIFT_STEP_DEG, 15, "2026-09-29 사용자 결정");
+  const { editor } = movableWith([[0, 10], [0, -10]]);
+  const rp = press.createRotatePointer({ editor, pickHandle: () => true,
+    pickPlane: (e) => (e.plane ? { ok: true, point: e.plane } : { ok: false }) });
+  // 동(방위 90°)을 눌러 (동 1, 북 2) 쪽(방위 26.565…°)으로 끌면 0 + (26.565 − 90) = 296.565…°
+  rp.down(pev(10, 10, { plane: [3, 10] }));
+  rp.move(pev(11, 10, { plane: [1, 12] }));
+  assert.equal(rp.heading(), 297, "1° 단위로 반올림한다");
+  assert.equal(editor.previewRotate(rp.heading()).pose.heading_deg, 297);
+  rp.move(pev(12, 10, { plane: [1, 12], shiftKey: true }));
+  assert.equal(rp.heading(), 300, "Shift 면 15° 의 배수");
+  const done = rp.up(pev(12, 10, { plane: [1, 12], shiftKey: true }));
+  assert.equal(done.record.heading_deg, 300, "뗄 때도 같은 단위로 확정한다");
+  assert.match(text.describePlacements(editor.snapshot())[0], /방향 300°\(직접 돌림\)/);
+  // 300° 에서 동을 눌러 방위 89.6° 쪽으로 끌면 300 − 0.4 = 299.6 → 300(변화 없음)
+  rp.down(pev(10, 10, { plane: [3, 10] }));
+  rp.move(pev(11, 10, { plane: [1, 10 + Math.tan((0.4 * Math.PI) / 180)] }));
+  assert.equal(rp.heading(), 300);
+  assert.equal(rp.up(pev(11, 10, { plane: [1, 10 + Math.tan((0.4 * Math.PI) / 180)] })).changed, false, "같은 방향이면 바꾸지 않는다");
+  // 0° 차에서 −0.4° 로 끌면 359.6 → 360 이 아니라 0
+  assert.equal(editor.requestRotate({ to: 0 }).record.heading_deg, 0);
+  rp.down(pev(10, 10, { plane: [3, 10] }));
+  rp.move(pev(11, 10, { plane: [1, 10 + Math.tan((0.4 * Math.PI) / 180)] }));
+  assert.ok(Object.is(rp.heading(), 0), "360 이 아니라 0");
+  rp.cancel();
+  assert.match(text.describeRotateTools({ ok: true, reasons: [] }).hint, /1° 단위, Shift 를 누르면 15° 단위/);
+  assert.match(text.describeTools({ ok: true, reasons: [] }, false, { ok: true, reasons: [] }, false, true).hint, /Shift 를 누르면 15° 단위/);
+});
+
+test("고리를 끄다 Shift 를 누르거나 뗀 뒤 움직이지 않고 떼면 마지막 미리보기와 같은 방향으로 확정한다", () => {
+  for (const [moveShift, upShift, want] of [[true, false, 300], [false, true, 297]]) {
+    const { editor } = movableWith([[0, 10], [0, -10]]);
+    const rp = press.createRotatePointer({ editor, pickHandle: () => true,
+      pickPlane: (e) => (e.plane ? { ok: true, point: e.plane } : { ok: false }) });
+    rp.down(pev(10, 10, { plane: [3, 10] }));
+    rp.move(pev(11, 10, { plane: [1, 12], shiftKey: moveShift }));
+    assert.equal(rp.heading(), want, "미리보기 방향");
+    assert.equal(editor.previewRotate(rp.heading()).pose.heading_deg, want);
+    const done = rp.up(pev(11, 10, { plane: [1, 12], shiftKey: upShift }));
+    assert.equal(done.record.heading_deg, want, `move Shift ${moveShift}, up Shift ${upShift}: 보이던 방향으로 확정한다`);
   }
 });

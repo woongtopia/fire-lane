@@ -499,7 +499,7 @@ test("차량 폭 판정은 음수·0·0.5·0.51m 여유 경계를 구분한다",
   }
 });
 
-test("전체 폭 판정은 동명동 내부 도로만 같은 정책으로 평가하고 집계하며 원자료를 보존한다", async () => {
+test("전체 폭 판정은 행정동 표기에 관계없이 원본의 모든 도로를 평가하고 원자료를 보존한다", async () => {
   const {evaluateWidthOverview} = await import("../web/js/demo/vehicle-width.js");
   const feature = (id,width,verdict,inEmd) => ({type:"Feature",
     properties:{seg_uid:id,width_min_m:width,verdict,in_emd:inEmd,length_m:10},
@@ -510,15 +510,15 @@ test("전체 폭 판정은 동명동 내부 도로만 같은 정책으로 평가
     feature("string",1,"blocked","true")];
   const before = JSON.stringify(features);
   const result = evaluateWidthOverview(features,2.5);
-  assert.deepEqual(result.evaluatedFeatures.map(f => f.properties.seg_uid),["red","yellow","green","gray"]);
-  assert.deepEqual(result.evaluatedFeatures.map(f => f.properties.demo_verdict),["blocked","needs_cv","clear","unknown"]);
-  assert.deepEqual(result.displayVerdicts,{blocked:1,needs_cv:1,clear:1,unknown:1});
+  assert.deepEqual(result.evaluatedFeatures.map(f => f.properties.seg_uid),features.map(f => f.properties.seg_uid));
+  assert.deepEqual(result.evaluatedFeatures.map(f => f.properties.demo_verdict),["blocked","needs_cv","clear","unknown","blocked","blocked","blocked"]);
+  assert.deepEqual(result.displayVerdicts,{blocked:4,needs_cv:1,clear:1,unknown:1});
   assert.equal(Object.values(result.displayVerdicts).reduce((sum,n) => sum+n,0),result.evaluatedFeatures.length);
   assert.equal(result.evaluatedFeatures[0].properties.verdict,"clear");
   assert.deepEqual(result.evaluatedFeatures[0].geometry,features[0].geometry);
   assert.equal(JSON.stringify(features),before);
   const empty = evaluateWidthOverview(features,null);
-  assert.deepEqual(empty.displayVerdicts,{blocked:0,needs_cv:0,clear:0,unknown:4});
+  assert.deepEqual(empty.displayVerdicts,{blocked:0,needs_cv:0,clear:0,unknown:7});
 });
 
 test("미확인 상태와 폭 누락을 구분하고 CCTV 허용 가정도 폭 부족을 열지 않는다", async () => {
@@ -571,6 +571,80 @@ test("차량 제원이 늦게 도착해도 같은 차종의 직접 입력 폭과
   assert.deepEqual(ui.sources.get("compare-vehicle").data.features.map(f => f.properties.seg_uid),["wide"]);
 });
 
+test("전폭 화살표는 0.5m, 바는 0.2m 단위로 폭과 경로를 갱신한다", async t => {
+  const ui = await setup(t,{demo:true,widthDemo:true});
+  await widthRouteFixture();
+  chooseStation(ui.find); chooseShop(ui);
+  ui.find('[data-act="compare"]').click();
+  setDemoWidth(ui,2.5);
+  const input = ui.find('.demo-width-input input');
+  const slider = ui.find('.demo-width-slider');
+  assert.equal(input.step,"0.5");
+  assert.equal(slider.step,"0.2");
+  assert.equal(slider.min,"0.6","슬라이더 격자를 0m 기준 0.2 배수로 고정한다");
+  const down = ui.find('[data-width-step="down"]');
+  const up = ui.find('[data-width-step="up"]');
+  assert.equal(up.getAttribute("aria-label"),"전폭 0.5m 늘리기");
+  assert.equal(down.getAttribute("aria-label"),"전폭 0.5m 줄이기");
+  const route = () => ui.sources.get("compare-vehicle").data.features.map(f => f.properties.seg_uid);
+  down.click();
+  assert.equal(input.value,"2");
+  assert.deepEqual(route(),["narrow"]);
+  up.click();
+  assert.equal(input.value,"2.5");
+  assert.deepEqual(route(),["wide"]);
+  slider.stepDown(); slider.dispatchEvent(new ui.w.Event("input",{bubbles:true}));
+  assert.equal(input.value,"2.4");
+  assert.deepEqual(route(),["wide"]);
+  slider.stepDown(); slider.dispatchEvent(new ui.w.Event("input",{bubbles:true}));
+  assert.equal(input.value,"2.2");
+  assert.deepEqual(route(),["narrow"]);
+  slider.stepUp(); slider.dispatchEvent(new ui.w.Event("input",{bubbles:true}));
+  assert.equal(input.value,"2.4");
+  assert.deepEqual(route(),["wide"]);
+  up.click(); assert.equal(input.value,"2.9","바 사용 후에도 정확히 0.5m 증가한다");
+  down.click(); assert.equal(input.value,"2.4");
+  setDemoWidth(ui,1.995); up.click(); assert.equal(input.value,"2.495","입력 정밀도를 보존한다");
+  setDemoWidth(ui,6); up.click(); assert.equal(input.value,"6");
+  setDemoWidth(ui,0.5); down.click(); assert.equal(input.value,"0.5");
+});
+
+test("버튼으로 만든 3.5m에서도 슬라이더 방향키는 고정 0.2m 격자로 증가·감소한다", async t => {
+  const ui = await setup(t,{demo:true,widthDemo:true});
+  await widthRouteFixture();
+  chooseStation(ui.find); chooseShop(ui);
+  ui.find('[data-act="compare"]').click();
+  const input = ui.find('.demo-width-input input'),slider = ui.find('.demo-width-slider');
+  const up = ui.find('[data-width-step="up"]');
+  const key = name => {
+    const event = new ui.w.KeyboardEvent("keydown",{key:name,bubbles:true,cancelable:true});
+    slider.dispatchEvent(event);
+    assert.equal(event.defaultPrevented,true,"브라우저의 추가 기본 증감을 막는다");
+    assert.equal(slider.min,"0.6");
+    assert.equal(slider.step,"0.2");
+    return input.valueAsNumber;
+  };
+  setDemoWidth(ui,3);up.click();
+  assert.equal(input.value,"3.5");
+  assert.equal(key("ArrowRight"),3.6);
+  assert.equal(key("ArrowRight"),3.8);
+  assert.equal(key("ArrowUp"),4);
+  assert.equal(key("ArrowLeft"),3.8);
+  assert.equal(key("ArrowDown"),3.6);
+  up.click();assert.equal(input.value,"4.1","버튼의 0.5m 증가는 고정 격자와 별개다");
+  assert.equal(key("ArrowLeft"),4);
+  setDemoWidth(ui,3);up.click();
+  assert.equal(key("ArrowLeft"),3.4,"3.5m에서 첫 감소는 3.4m이다");
+  assert.equal(key("ArrowDown"),3.2);
+  assert.equal(key("ArrowUp"),3.4);
+  setDemoWidth(ui,1.995);
+  assert.equal(input.value,"1.995","슬라이더 조작 전 차량 제원 정밀도를 보존한다");
+  assert.equal(key("ArrowRight"),2);
+  setDemoWidth(ui,6);assert.equal(key("ArrowRight"),6);
+  setDemoWidth(ui,0.5);assert.equal(key("ArrowLeft"),0.5);
+  assert.equal(key("ArrowRight"),0.6);
+  assert.equal(key("ArrowLeft"),0.6,"유효 범위 내 첫 0.2m 격자 아래로 이동하지 않는다");
+});
 test("실제 차량 선택·직접 폭·빈값·복원이 판정색과 경로를 갱신하고 카메라·원본을 보존한다", async t => {
   const ui = await setup(t,{demo:true,widthDemo:true});
   await widthRouteFixture();
@@ -615,44 +689,151 @@ test("실제 차량 선택·직접 폭·빈값·복원이 판정색과 경로를
   }
 });
 
-test("실제 발표 골목에서도 차량 폭 변경 후 일반 내비를 유지하고 좁아진 동쪽 구간을 제외한다", async t => {
-  const ui = await setup(t,{demo:true,widthDemo:true});
-  await comparisonFixture();
-  const original = JSON.stringify(S.DATA.segRaw);
-  ui.find('[data-act="demo"]').click();
-  const baseline = routeIdentity(ui.sources.get("compare-baseline").data.features);
-  assert.equal(ui.find(".compare-card.baseline strong").textContent,"1.54 km");
-  assert.ok(ui.sources.get("compare-vehicle").data.features.some(f => f.properties.seg_uid === "DM-193322-283550-1GLE"));
+for(const autoStart of [true,false]) test(`폭 데모 ${autoStart ? "자동 시작" : "대인 예시 버튼"}은 실제 골목의 폭 경계에 따라 색과 최단 경로를 함께 갱신한다`, async t => {
+  let costs;
+  const ui = await setup(t,{demo:true,widthDemo:true,autoStart,beforeInit:async () => {
+    costs = await comparisonFixture();
+  }});
+  const original = JSON.stringify({features:S.DATA.segRaw,costs});
+  const westUid = "DM-193292-283547-YR44";
+  if(autoStart) ui.find('[data-demo-stage="routes"]').click();
+  else ui.find('[data-act="demo"]').click();
+  const features = kind => ui.sources.get(`compare-${kind}`).data.features;
+  const baseline = routeIdentity(features("baseline"));
+  const places = structuredClone({from:S.od.from,to:S.od.to});
+  const west = () => features("baseline").find(f => f.properties.seg_uid === westUid).properties;
+  const length = kind => features(kind).reduce((sum,f) => sum+f.properties.length_m,0);
+  assert.equal(ui.find('.demo-vehicle-width input[type="number"]').value,"2.5");
+  assert.equal(west().width_min_m,3.56,"발행 도면 폭을 바꾸거나 임의로 장애물 폭을 차감하지 않는다");
+  assert.equal(west().demo_margin_m,0.56);
+  assert.equal(west().demo_verdict,"clear","기본 전폭도 여유가 충분하므로 서쪽 차단 가정이 적용되면 안 된다");
+  assert.deepEqual(routeIdentity(features("vehicle")),baseline);
+  assert.ok(Math.abs(length("vehicle")-1539.669982) < 0.01);
+  assert.equal(ui.find(".compare-demo-note"),null);
+  assert.equal(ui.find('[data-act="demo-off"]'),null);
+  assert.ok(ui.sources.get("compare-points").data.features.every(f => !/차단 가정|통행 불가 가정/.test(f.properties.label)));
+  assert.match(ui.find(".compare-difference").textContent,/거리 차이 0 m/);
+  assert.doesNotMatch(ui.find(".compare-difference").textContent,/더 이동|덜 이동/);
+  const detailButton = ui.find('[data-act="compare-detail"]');
+  assert.ok(detailButton,"고정 차단 가정 없이도 목적지 골목 확대를 제공한다");
+  detailButton.click();
+  const detail = ui.frames.at(-1);
+  assert.equal(detail.options.maxZoom,18.8);
+  assert.ok(detail.bounds[1][0]-detail.bounds[0][0] < 0.002,"센터부터 전체 경로 대신 목적지 골목만 확대한다");
+  for(const uid of [westUid,"DM-193315-283468-1GLE","DM-193322-283550-1GLE","DM-193325-283628-1GLE"])
+    for(const c of S.DATA.segRaw.find(f => f.properties.seg_uid === uid).geometry.coordinates)
+      assert.ok(c.every((v,i) => v >= detail.bounds[0][i] && v <= detail.bounds[1][i]),"서쪽과 동쪽 골목을 모두 확대 범위에 포함한다");
   const frames = ui.frames.length;
+  // 실제 도로 폭 3.56m와 기존 가산 폭 0.5m의 경계. 0·0.5m 여유는 노랑이며 통행 후보다.
+  for(const [width,verdict,margin,usesWest] of [
+    [3.2,"blocked",-0.14,false],
+    [3.06,"needs_cv",0,true],
+    [2.56,"needs_cv",0.5,true],
+    [2.5,"clear",0.56,true],
+    [3.2,"blocked",-0.14,false],
+  ]){
+    setDemoWidth(ui,width);
+    assert.equal(west().demo_verdict,verdict);
+    assert.equal(west().demo_margin_m,margin);
+    assert.equal(features("vehicle").some(f => f.properties.seg_uid === westUid),usesWest);
+    assert.ok(Math.abs(length("vehicle")-(usesWest ? 1539.669982 : 1598.069982)) < 0.01);
+    if(usesWest) assert.deepEqual(routeIdentity(features("vehicle")),baseline,"통행 가능한 빠른 원래 길로 돌아온다");
+    else assert.ok(features("vehicle").some(f => f.properties.seg_uid === "DM-193322-283550-1GLE"));
+    assert.deepEqual(routeIdentity(features("baseline")),baseline,"일반 내비의 거리 경로는 폭 변경과 무관하다");
+    assert.ok(features("verdicts").filter(f => f.properties.seg_uid === westUid)
+      .every(f => f.properties.demo_verdict === verdict),"실제로 그리는 판정 밴드도 같은 현재 색을 쓴다");
+  }
   setDemoWidth(ui,5);
-  assert.deepEqual(routeIdentity(ui.sources.get("compare-baseline").data.features),baseline);
-  assert.ok(ui.sources.get("compare-vehicle").data.features.every(f =>
-    !["DM-193315-283468-1GLE","DM-193322-283550-1GLE"].includes(f.properties.seg_uid)),
-    "동쪽 통행 허용 가정이어도 5.5m 통과선보다 좁은 구간은 쓰지 않는다");
-  assert.equal(ui.frames.length,frames);
-  assert.equal(JSON.stringify(S.DATA.segRaw),original);
+  assert.ok(features("vehicle").length);
+  assert.ok(features("vehicle").every(f => !["DM-193315-283468-1GLE","DM-193322-283550-1GLE"].includes(f.properties.seg_uid)),
+    "동쪽 골목도 통과선보다 좁아지면 경로에서 제외한다");
+  assert.deepEqual(routeIdentity(features("baseline")),baseline);
+  setDemoWidth(ui,3.2);
+  assert.equal(ui.frames.length,frames,"폭 변경은 사용자가 보던 지도 위치를 유지한다");
+  ui.find('[data-demo-stage="overview"]').click();
+  const overviewWest = () => ui.sources.get("demo-overview").data.features.find(f => f.properties.seg_uid === westUid).properties;
+  assert.equal(overviewWest().demo_verdict,"blocked");
+  setDemoWidth(ui,2.5);
+  assert.equal(overviewWest().demo_verdict,"clear");
+  ui.find('[data-demo-stage="routes"]').click();
+  assert.equal(west().demo_verdict,"clear","두 단계 왕복에도 고정 차단이 다시 켜지지 않는다");
+  assert.deepEqual(routeIdentity(features("vehicle")),baseline);
+  assert.deepEqual({from:S.od.from,to:S.od.to},places);
+  assert.equal(ui.find('.demo-vehicle-width input[type="number"]').value,"2.5");
+  assert.equal(JSON.stringify({features:S.DATA.segRaw,costs}),original);
 });
 
-test("폭 데모는 동명동 전체에서 시작하고 두 단계 전환에 선택 지점·폭·원자료를 보존한다", async t => {
+test("데모 CCTV 표지는 경로 위에서 native 크기·위치·숨김을 따르고 경로 해제 시 정리된다", async t => {
+  const ui = await setup(t,{demo:true,widthDemo:true,autoStart:true,beforeInit:async () => {
+    await comparisonFixture();
+    S.DATA.cctv = {features:[{type:"Feature",properties:{cctv_site_id:"test-camera"},
+      geometry:{type:"Point",coordinates:[126.92636,35.14842]}}]};
+    S.map.moveLayer = () => {};
+    const {addSigns} = await import("../web/js/layers/signs.js");
+    const {SIGN_PX} = await import("../web/js/icons/size.js");
+    addSigns();
+    // WebGL 이미지 버퍼만 합성한다. 크기·줌·배치는 실제 표지판 선언을 쓴다.
+    const pixels = new Uint8Array(SIGN_PX*SIGN_PX*4);
+    pixels[(SIGN_PX+1)*4+3] = 255;
+    S.map.getImage = () => ({data:{width:SIGN_PX,height:SIGN_PX,data:pixels},pixelRatio:2});
+    S.map.queryRenderedFeatures = () => S.DATA.cctv.features.map(f => ({...f,layer:{id:"m-cctv-sign"}}));
+    S.map.setPaintProperty("m-cctv-sign","icon-translate",[0,-8]);
+  }});
+  const {signScreenSize} = await import("../web/js/layers/signs.js");
+  const {syncFacilitySigns} = await import("../web/js/ui/toggles.js");
+  const spec = CONFIG.markers.find(m => m.id === "m-cctv");
+  const before = JSON.stringify(S.DATA.cctv);
+  const foreground = () => ui.find('.route-overlay [data-marker-layer="m-cctv-sign"]');
+  assert.equal(foreground(),null,"경로가 없으면 native 표지만 표시한다");
+  ui.find('[data-demo-stage="routes"]').click();
+  const {pixels,scale} = signScreenSize(spec,17);
+  assert.ok(Math.abs(pixels-40.8) < 1e-9,"192px 원본·pixelRatio 2·줌 17의 보간값을 공유한다");
+  const p = S.map.project(S.DATA.cctv.features[0].geometry.coordinates);
+  assert.equal(foreground().getAttribute("transform"),`translate(${p.x-pixels/2} ${p.y-8-pixels}) scale(${scale/2})`);
+  assert.equal(ui.find(".route-sign-overlay"),null,"native 마커를 별도 canvas로 복제하지 않는다");
+  S.map.getZoom = () => 20;
+  S.map.setPaintProperty("m-cctv-sign","icon-translate",[0,-20]);
+  S.map.fire("render");
+  assert.equal(foreground().getAttribute("transform"),`translate(${p.x-86.4/2} ${p.y-20-86.4}) scale(0.45)`);
+  const previous = {off:S.markerOff,ortho:S.orthoValidation,dispatch:S.dispatchMode};
+  t.after(() => {S.markerOff=previous.off; S.orthoValidation=previous.ortho; S.dispatchMode=previous.dispatch;});
+  S.markerOff = new Set(["m-cctv"]);
+  syncFacilitySigns(); S.map.fire("render");
+  assert.equal(foreground(),null,"개별 CCTV 숨김을 따른다");
+  S.markerOff.clear(); S.orthoValidation=true;
+  syncFacilitySigns(); S.map.fire("render");
+  assert.equal(foreground(),null,"항공 정합 검증 중 표지를 되살리지 않는다");
+  S.orthoValidation=false; S.dispatchMode=true;
+  syncFacilitySigns(); S.map.fire("render");
+  assert.ok(foreground(),"출동 모드에도 같은 표지를 다시 표시한다");
+  ui.find('[data-demo-stage="overview"]').click();
+  assert.equal(foreground(),null);
+  assert.equal(ui.layers.get("m-cctv-sign").layout.visibility,"visible","원래 클릭 대상 표지는 유지한다");
+  assert.equal(JSON.stringify(S.DATA.cctv),before);
+});
+
+test("폭 데모는 원본 전체 도로에서 시작하고 두 단계 전환에 선택 지점·폭·원자료를 보존한다", async t => {
   const ui = await setup(t,{demo:true,widthDemo:true,autoStart:true,beforeInit:comparisonFixture});
   const original = JSON.stringify(S.DATA.segRaw);
   const originalPaint = structuredClone(ui.layers.get("seg-l").paint);
   const places = structuredClone({from:S.od.from,to:S.od.to});
   assert.equal(places.from.name,"대인119안전센터");
   const overview = () => ui.sources.get("demo-overview").data.features;
-  assert.equal(overview().length,416,"실제 자료의 동명동 내부 구간만 전체 판정에 포함한다");
-  assert.ok(overview().every(f => f.properties.in_emd === true && f.properties.demo_verdict));
+  assert.equal(overview().length,S.DATA.segRaw.length,"원본 지도의 모든 구간을 전체 판정에 포함한다");
+  assert.deepEqual(overview().map(f => f.properties.seg_uid),S.DATA.segRaw.map(f => f.properties.seg_uid));
+  assert.ok(overview().some(f => f.properties.in_emd === false),"주변 연결 도로도 표시한다");
+  assert.ok(overview().every(f => f.properties.demo_verdict));
   assert.equal(ui.layers.get("demo-overview-line").layout.visibility,"visible");
   for(const layer of ["od-pin","od-dot"])
     assert.equal(ui.layers.get(layer).layout.visibility,"none","전체 판정에서는 출발·도착 핀을 숨긴다");
   for(const source of ["od-route","compare-baseline","compare-vehicle"])
     assert.deepEqual(ui.sources.get(source).data.features,[],"전체 단계에는 기본 단일 경로나 비교선이 섞이지 않는다");
-  assert.match(ui.find(".demo-width-counts").textContent,/동명동 전체.*416/);
+  assert.match(ui.find(".demo-width-counts").textContent,new RegExp(`전체 도로.*${S.DATA.segRaw.length}`));
   assert.equal(ui.find('[data-demo-stage="overview"]').getAttribute("aria-pressed"),"true");
   const previousVerdicts = overview().map(f => f.properties.demo_verdict);
   const frames = ui.frames.length;
   setDemoWidth(ui,3.4);
-  assert.equal(overview().length,416);
+  assert.equal(overview().length,S.DATA.segRaw.length);
   assert.notDeepEqual(overview().map(f => f.properties.demo_verdict),previousVerdicts);
   assert.equal(ui.find('[data-demo-stage="overview"]').getAttribute("aria-pressed"),"true");
   assert.equal(ui.frames.length,frames,"전체 단계에서 폭을 바꿔도 단계와 카메라를 유지한다");
@@ -671,12 +852,12 @@ test("폭 데모는 동명동 전체에서 시작하고 두 단계 전환에 선
     assert.equal(ui.layers.get(layer).layout.visibility,"visible","경로 비교에서는 저장된 출발·도착 핀을 다시 표시한다");
   assert.equal(ui.find(".compare-card.baseline strong").textContent,"1.54 km");
   assert.ok(ui.sources.get("compare-vehicle").data.features.length);
-  assert.ok(ui.sources.get("compare-verdicts").data.features.length < 416);
+  assert.ok(ui.sources.get("compare-verdicts").data.features.length < S.DATA.segRaw.length);
   assert.deepEqual({from:S.od.from,to:S.od.to},places);
   assert.equal(ui.find('.demo-vehicle-width input[type="number"]').value,"3.4");
   ui.find('[data-demo-stage="overview"]').click();
   assert.equal(ui.layers.get("demo-overview-line").layout.visibility,"visible");
-  assert.equal(overview().length,416);
+  assert.equal(overview().length,S.DATA.segRaw.length);
   assert.deepEqual(ui.sources.get("compare-vehicle").data.features,[]);
   assert.deepEqual({from:S.od.from,to:S.od.to},places);
   assert.equal(ui.find('.demo-vehicle-width input[type="number"]').value,"3.4");

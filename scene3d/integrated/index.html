@@ -50,11 +50,12 @@
       <section class="fleet"><div class="section-title"><h2>내 테스트 차량</h2><span id="count">0대</span></div><p id="empty">차량이 없습니다. 추가 버튼으로 시험 차량을 배치하세요.</p><ul id="vehicles" aria-label="테스트 차량 목록"></ul></section>
       <section id="selection" class="selection" hidden>
         <div class="section-title"><h2 id="selection-name">선택한 차량</h2><button id="focus" type="button">가까이 보기</button></div><p id="position"></p>
-        <div class="actions history-actions"><button id="rotate" type="button" disabled aria-describedby="rotate-note">회전</button><button id="undo" type="button" disabled aria-describedby="undo-note">되돌리기</button></div>
-        <p class="action-note"><span id="rotate-note">회전은 준비 중입니다.</span><br><span id="undo-note">되돌릴 작업이 없습니다.</span></p>
+        <div class="actions history-actions"><button id="rotate-left" type="button" disabled aria-describedby="rotate-note" title="반시계방향 90° 회전 · Q">↺ 90°</button><button id="rotate" type="button" disabled aria-describedby="rotate-note" title="시계방향 90° 회전 · E">회전 ↻ 90°</button><button id="undo" type="button" disabled aria-describedby="undo-note">되돌리기</button></div>
+        <p class="action-note"><span id="rotate-note">회전할 차량을 선택하세요.</span><br><span id="undo-note">되돌릴 작업이 없습니다.</span></p>
+        <form id="rotation-form" class="rotation-input" novalidate><label for="rotation-heading">방향 °</label><input id="rotation-heading" type="number" min="0" max="360" step="any" inputmode="decimal" aria-describedby="rotate-note" disabled><button id="apply-rotation" type="submit" disabled>적용</button></form>
         <div class="actions"><button id="move" type="button">이동</button><button id="delete" class="danger" type="button">삭제</button></div>
         <div class="nudge" aria-label="선택 차량 1m 이동"><button data-nudge="0,1" aria-label="북쪽으로 1m 이동" type="button">↑ 북</button><button data-nudge="-1,0" aria-label="서쪽으로 1m 이동" type="button">← 서</button><button data-nudge="0,-1" aria-label="남쪽으로 1m 이동" type="button">↓ 남</button><button data-nudge="1,0" aria-label="동쪽으로 1m 이동" type="button">동 →</button></div>
-        <small>방향키: 1m 이동 · Delete: 삭제 · Esc: 취소</small>
+        <small>고리: 1° · Shift+고리: 15° · Q/E: 90° · 방향키: 1m 이동 · Delete: 삭제 · Esc: 취소</small>
       </section>
       <details class="basis"><summary>자료 기준과 현재 한계</summary>
         <p>도로·건물·GCTV는 고정되고 시험 차량만 편집합니다. 기존 차량 배치 테스트를 재사용하며 공식 편집기·공통 계약을 대체하지 않습니다.</p>

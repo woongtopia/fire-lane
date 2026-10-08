@@ -287,6 +287,22 @@ test("확장 건물은 기본 외곽과 높이만 만들고 기존 교회의 상
   view.dispose(); assertReleased(f);
 });
 
+test("고리 끌기의 방향 평면은 가림·캔버스 밖을 허용하고 배치 클릭은 계속 차단한다", (t) => {
+  const f = fixture(t), view = f.create();
+  const ray = captureGroundRayCandidates(f,view);
+  ray.blocker = byRole(f,"gis_building")[0];
+  assert.ok(ray.blocker);
+  assert.equal(view.groundPick(100,100).ok,false);
+  assert.deepEqual(view.groundPlanePick(100,100),{ok:true,point:[0,-0]});
+  assert.equal(view.groundPick(-10,100).ok,false);
+  assert.deepEqual(view.groundPlanePick(-10,100),{ok:true,point:[0,-0]});
+  assert.equal(view.groundPlanePick(NaN,100).ok,false);
+  assert.equal(view.groundPlanePick(100,Infinity).ok,false);
+  view.dispose();
+  assert.equal(view.groundPlanePick(100,100).ok,false);
+  assertReleased(f);
+});
+
 test("기본 차량 화면은 기존 조명·바닥·near를 보존하고 GIS 외형을 만들지 않는다", (t) => {
   const f = fixture(t), view = f.create();
   assert.equal(view.getGisAppearance(), "data");

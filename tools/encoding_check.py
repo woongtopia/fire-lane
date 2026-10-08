@@ -56,7 +56,7 @@ GENERATED = ("data/processed/", "data/golden/", "data/baseline/", "web/data/")
 PRESERVED_BYTES = {
     "scene3d/data/building_ledger.csv": "8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323",
     "scene3d/gis/generated/site.json": "c750f255aa148db2609712ce263ca3e9531032d26057cefa6d2e966a78968f4a",
-    "scene3d/cctv/generated/cameras.json": "42b7270f448fa38044765b4949efd4c9477c47bb1a87215cb5bf910d8b66ff5f",
+    "scene3d/cctv/generated/cameras.json": "e7b2233908a081de4184f8d6e039c4da223e8010846fa76cbadcf0c7a3bdfd5d",
     "scene3d/vehicles/generated/model-info.json": "b5819be9438c9b4e860bf19fdd827c7ed670e75c50cd75ee53ca20ed404eca46",
     "scene3d/vehicles/generated/sportage-2020.glb": "45b246687fee02fb0de62531fbb6d32c415f9c63dee716fa814bd887b017332b",
 }

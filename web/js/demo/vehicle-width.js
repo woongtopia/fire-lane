@@ -1,4 +1,4 @@
-/* 발표 전용 폭 비교. 도면 폭을 빈 통로로 가정하며 ROI 실측 판정이 아니다.
+/* 발표 전용 폭 비교. 사진 AI 모드는 사진별 추정값을 쓰며 ROI 실측 판정이 아니다.
    색 경계: outputs/04_데이터분석설계서.md §5 (0과 0.5m 모두 노랑).
    차량 가산 폭은 기존 CONFIG.vehicleClearance를 passLine()으로 재사용한다.
    주차 장애물 보정·실측 미러 폭·회전 조건은 여기서 만들어 넣지 않는다. */
@@ -6,26 +6,46 @@ import { S } from "../state.js";
 import { CONFIG } from "../config-access.js";
 import { onVehicleChange, passLine } from "../ui/vehicle.js";
 import { vColor } from "../verdict.js";
+import { photoWidthObservations } from "./road-widths.js";
 
 export const CAUTION_MARGIN_M = 0.5;
 const MIN_WIDTH = 0.5, MAX_WIDTH = 6; // 입력 가능한 시연 범위이며 차량 제원이 아니다.
+const BUTTON_WIDTH_STEP = 0.5, SLIDER_WIDTH_STEP = 0.2;
+// 0m 기준 0.2m 격자에서 입력 허용 범위 안의 첫 값은 0.6m다.
+const SLIDER_MIN_WIDTH = Number((Math.ceil(MIN_WIDTH/SLIDER_WIDTH_STEP)*SLIDER_WIDTH_STEP).toFixed(9));
 const labels = {blocked:"폭 부족 / 차단",needs_cv:"폭 여유 주의",clear:"폭 여유 있음",unknown:"미확인"};
 const esc = s => String(s ?? "").replace(/[&<>\"]/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const validWidth = w => Number.isFinite(w) && w >= MIN_WIDTH && w <= MAX_WIDTH;
 const marginText = n => Number.isFinite(n) ? `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(2)} m` : "—";
 
-export function widthEdgePolicy(width){
+export function widthEdgePolicy(width,{photoStore=null}={}){
   const required = validWidth(width) ? passLine(width) : null;
   return (p,{meters,blocked=false,opened=false}) => {
     const road = typeof p.width_min_m === "number" && Number.isFinite(p.width_min_m)
       && p.width_min_m > 0 ? p.width_min_m : null;
+    const photo = photoStore ? photoWidthObservations(p.seg_uid,road,photoStore) : null;
+    // 연결 사진은 각각 비교한다. 가장 좁은 사진은 설명용 근거이며 도로 전체 폭이 아니다.
+    const limiting = photo?.observations.reduce((a,b) => !a || b.width_m < a.width_m ? b : a,null);
+    const usingPhoto = photo && photo.kind !== "unregistered";
+    const effective = usingPhoto ? limiting?.width_m ?? null : road;
     // 경계의 부동소수점 오차만 정리한다. 입력 폭의 정밀도를 바꾸지 않는다.
-    const margin = road != null && required != null ? Math.round((road-required)*1e9)/1e9 : null;
+    const margin = effective != null && required != null ? Math.round((effective-required)*1e9)/1e9 : null;
     let verdict = "unknown", reason = "차량 폭 미확인", denied = false;
     let cost = required != null && road != null ? meters : null;
     if(required != null){
-      if(blocked){ verdict = "blocked"; reason = "서쪽 골목 차단 가정"; denied = true; }
+      if(usingPhoto){
+        cost = null;
+        reason = photo.reason + " · 미확인 구간은 예상 경로에서 제외";
+        if(margin != null && margin < 0){
+          verdict = "blocked"; denied = true; cost = meters;
+          reason = "연결 사진 중 차량 통과선보다 좁은 AI 추정 폭 · 예상 경로 제외";
+        } else if(photo.kind === "complete"){
+          verdict = margin <= CAUTION_MARGIN_M ? "needs_cv" : "clear"; cost = meters;
+          reason = "연결 사진별 AI 추정 폭 비교 · 보정 전·현장 미검증";
+        }
+      }
+      else if(blocked){ verdict = "blocked"; reason = "서쪽 골목 차단 가정"; denied = true; }
       else if(road == null) reason = "도로 폭 미확인 · 계산 제외";
       else if(margin < 0){ verdict = "blocked"; reason = "도면 폭이 차량 통과선보다 좁음"; denied = true; }
       else if(p.verdict === "unknown" && !opened) reason = "CCTV 미확인 · 폭상 여유만 계산";
@@ -35,20 +55,26 @@ export function widthEdgePolicy(width){
       }
     }
     return {denied,cost,properties:{demo_verdict:verdict,demo_margin_m:margin,
-      demo_required_width_m:required,demo_reason:reason}};
+      demo_required_width_m:required,demo_reason:reason,
+      demo_width_source:usingPhoto ? limiting ? "photo" : "photo_unavailable" : "gis",
+      demo_effective_width_m:effective, demo_ai_enabled:Boolean(photoStore),
+      demo_photo_id:limiting?.photo_id ?? null, demo_photo_label:limiting?.label ?? null,
+      demo_photo_ids:JSON.stringify(photo?.observations.map(o => o.photo_id) || []),
+      demo_photo_count:photo?.observations.length ?? 0, demo_photo_total:photo?.total ?? 0,
+      demo_ai_complete:photo?.kind === "complete"}};
   };
 }
 
-// 동명동 전체 화면은 행정동 소속 표기를 따른다. 경로 그래프의 외곽 연결 도로는
-// 그대로 두고, 이 화면의 표시·건수만 좁힌다. 관제 차단 가정도 이 단계에는 넣지 않는다.
-export function evaluateWidthOverview(features,width){
-  const evaluate = widthEdgePolicy(width);
-  const evaluatedFeatures = features.filter(f => f.properties?.in_emd === true).map(f => ({
+// 원본 지도와 같은 전체 도로에 폭 조건을 적용한다. 행정동 밖 연결 도로도 포함하며
+// 관제 차단 가정은 이 단계에 넣지 않는다.
+export function evaluateWidthOverview(features,width,options){
+  const evaluate = widthEdgePolicy(width,options);
+  const evaluatedFeatures = features.map(f => ({
     ...f,properties:{...f.properties,...evaluate(f.properties,{meters:f.properties.length_m}).properties},
   }));
   const displayVerdicts = Object.fromEntries(Object.keys(labels).map(k => [k,0]));
   evaluatedFeatures.forEach(f => displayVerdicts[f.properties.demo_verdict]++);
-  return {evaluatedFeatures,displayVerdicts,scopeLabel:"동명동 전체 도로"};
+  return {evaluatedFeatures,displayVerdicts,scopeLabel:"전체 도로 · 주변 연결 도로 포함"};
 }
 
 export function demoVerdictColor(){
@@ -67,32 +93,45 @@ export function widthTooltipHTML(p){
   return `<div class="id">${esc(p.road_name || "도로명 없음")}</div>
     <div class="vd" style="color:rgb(${vColor(verdict)})">${labels[verdict]} · 시연</div>
     <dl><dt>도면 도로 폭</dt><dd>${Number.isFinite(p.width_min_m) ? p.width_min_m.toFixed(2)+" m" : "—"}</dd>
+    ${p.demo_width_source === "photo" ? `<dt>비교 근거 사진 폭</dt><dd>${p.demo_effective_width_m.toFixed(2)} m</dd><dt>사진 방향</dt><dd>${esc(p.demo_photo_label || "연결 사진")}</dd>` : ""}
     <dt>차량 통과선</dt><dd>${Number.isFinite(p.demo_required_width_m) ? p.demo_required_width_m.toFixed(3)+" m" : "—"}</dd>
     <dt>잔여 여유</dt><dd>${marginText(p.demo_margin_m)}</dd></dl>
-    <div class="basis-v">${esc(p.demo_reason)}<br>주차 장애물·회전 조건 미반영</div>`;
+    <div class="basis-v">${esc(p.demo_reason)}<br>${p.demo_ai_enabled ? "사진 없는 도로는 도면 폭 · 사진 밖·회전 조건 미검증" : "주차 장애물·회전 조건 미반영"}</div>`;
 }
 
-export function createVehicleWidthDemo(onChange){
+export function createVehicleWidthDemo(onChange,{photoStore=null,aiEnabled=false}={}){
   const host = document.getElementById("veh");
   let width = S.vehicle?.width ?? null, custom = false;
   let profileId = S.vehicle?.id;
   const controls = host ? document.createElement("section") : null;
   if(controls){
     controls.className = "demo-vehicle-width";
-    controls.innerHTML = `<div class="demo-width-title"><b>차량 폭 비교 시연</b><span>도면 기준</span></div>
-      <label class="demo-width-input">전폭 <input type="number" min="${MIN_WIDTH}" max="${MAX_WIDTH}" step="0.5" aria-label="시연 차량 전폭(m)"> m</label>
-      <input class="demo-width-slider" type="range" min="${MIN_WIDTH}" max="${MAX_WIDTH}" step="0.005" aria-label="차량 전폭 조절">
+    controls.innerHTML = `<div class="demo-width-title"><b>차량 폭 비교 시연</b><span>${photoStore ? "사진 AI + 도면" : "도면 기준"}</span></div>
+      ${photoStore ? `<label class="demo-ai-toggle"><input id="demo-ai-widths" type="checkbox" ${aiEnabled ? "checked" : ""}>사진 AI 추정 폭을 경로에 반영</label><p class="demo-ai-status" role="status"></p>` : ""}
+      <div class="demo-width-input"><label for="demo-width-value">전폭</label>
+        <div class="demo-width-number"><input id="demo-width-value" type="number" min="${MIN_WIDTH}" max="${MAX_WIDTH}" step="${BUTTON_WIDTH_STEP}" aria-label="시연 차량 전폭(m)">
+          <div class="demo-width-steppers">
+            <button type="button" data-width-step="up" aria-label="전폭 ${BUTTON_WIDTH_STEP}m 늘리기">▲</button>
+            <button type="button" data-width-step="down" aria-label="전폭 ${BUTTON_WIDTH_STEP}m 줄이기">▼</button>
+          </div>
+        </div><span>m</span>
+      </div>
+      <input class="demo-width-slider" type="range" min="${SLIDER_MIN_WIDTH}" max="${MAX_WIDTH}" step="${SLIDER_WIDTH_STEP}" aria-label="차량 전폭 조절">
       <div class="demo-width-basis" role="status"></div>
       <button class="demo-width-reset" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
           <path d="M3 3v5h5M21 12A9 9 0 0 0 5.6 5.6L3 8m18 13v-5h-5M3 12a9 9 0 0 0 15.4 6.4L21 16"/>
         </svg><span>선택 차량 폭으로 복원</span>
       </button>
-      <p class="demo-width-rule">잔여 여유 = 도면 폭 − 통과선<br>빨강 &lt; 0 · 노랑 0~${CAUTION_MARGIN_M} · 초록 &gt; ${CAUTION_MARGIN_M} m<br>회색은 미확인 후보입니다.</p>
+      <p class="demo-width-rule">잔여 여유 = 비교 폭 − 통과선<br>빨강 &lt; 0 · 노랑 0~${CAUTION_MARGIN_M} · 초록 &gt; ${CAUTION_MARGIN_M} m<br>${photoStore ? "회색은 미확인 · AI 사진 미확인은 경로 제외" : "회색은 미확인 후보입니다."}</p>
       <div class="demo-width-counts" aria-live="polite"></div>
-      <p class="demo-width-note">① 전체 도로의 폭 비교색 확인<br>② 선택 경로와 소방차 우회 비교<br>주차 장애물·회전 조건·노랑/회색 회피 미반영</p>`;
+      <p class="demo-width-note">① 전체 도로의 폭 비교색 확인<br>② 선택 경로와 소방차 우회 비교<br>${photoStore ? "AI 사진 폭은 보정 전 추정 · 실시간 통행 보장 아님" : "주차 장애물·회전 조건·노랑/회색 회피 미반영"}</p>`;
     host.querySelector(".veh-pick")?.after(controls);
   }
+  controls?.querySelector("#demo-ai-widths")?.addEventListener("change",event => {
+    aiEnabled = event.target.checked; onChange();
+  });
+  const policyOptions = () => ({photoStore:aiEnabled ? photoStore : null});
   const input = controls?.querySelector('input[type="number"]');
   const slider = controls?.querySelector('input[type="range"]');
   function render({keepInput=false}={}){
@@ -112,7 +151,28 @@ export function createVehicleWidthDemo(onChange){
     onChange();
   }
   input?.addEventListener("input",() => { custom = true; apply(input.valueAsNumber,{keepInput:true}); });
+  controls?.querySelectorAll("[data-width-step]").forEach(button => {
+    button.addEventListener("click",() => {
+      const delta = button.dataset.widthStep === "up" ? BUTTON_WIDTH_STEP : -BUTTON_WIDTH_STEP;
+      // 바에서 선택한 2.3m도 0.5m 격자로 스냅하지 않고 정확히 0.5m 증감한다.
+      const next = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber+delta : MIN_WIDTH;
+      custom = true;
+      apply(Math.min(MAX_WIDTH,Math.max(MIN_WIDTH,Math.round(next*1e9)/1e9)));
+    });
+  });
   slider?.addEventListener("input",() => { custom = true; apply(slider.valueAsNumber); });
+  slider?.addEventListener("keydown",event => {
+    const direction = ["ArrowRight","ArrowUp"].includes(event.key) ? 1
+      : ["ArrowLeft","ArrowDown"].includes(event.key) ? -1 : 0;
+    if(!direction || event.altKey || event.ctrlKey || event.metaKey || !validWidth(width)) return;
+    event.preventDefault();
+    if(direction < 0 && width <= SLIDER_MIN_WIDTH || direction > 0 && width >= MAX_WIDTH) return;
+    // 브라우저가 range의 3.5를 3.6으로 표시해도 현재 입력 폭에서 다음 격자로 이동한다.
+    const position = Math.round(width/SLIDER_WIDTH_STEP*1e9)/1e9;
+    const nextIndex = direction > 0 ? Math.floor(position)+1 : Math.ceil(position)-1;
+    const next = Math.round(nextIndex*SLIDER_WIDTH_STEP*1e9)/1e9;
+    custom = true; apply(Math.min(MAX_WIDTH,Math.max(SLIDER_MIN_WIDTH,next)));
+  });
   controls?.querySelector(".demo-width-reset").addEventListener("click",() => {
     custom = false; apply(S.vehicle?.width);
   });
@@ -123,12 +183,25 @@ export function createVehicleWidthDemo(onChange){
   });
   render();
   return {
-    options(){ return {edgePolicy:widthEdgePolicy(width)}; },
-    describe(){ return {width,required:validWidth(width) ? passLine(width) : null,
+    options(){ return {edgePolicy:widthEdgePolicy(width,policyOptions())}; },
+    describe(){ return {width,aiEnabled:Boolean(photoStore && aiEnabled),required:validWidth(width) ? passLine(width) : null,
       label:custom ? "직접 입력 차량" : S.vehicle?.label || "차량 제원 미확인"}; },
-    overview(features){ return {...evaluateWidthOverview(features,width),widthDemo:this.describe()}; },
+    overview(features){ return {...evaluateWidthOverview(features,width,policyOptions()),widthDemo:this.describe()}; },
     update(result){
       if(!controls) return;
+      const aiStatus = controls.querySelector(".demo-ai-status");
+      if(aiStatus){
+        const current = photoStore.get("");
+        const features = result?.evaluatedFeatures || [];
+        const photos = features.filter(f => f.properties.demo_width_source === "photo").length;
+        const unknown = features.filter(f => f.properties.demo_ai_enabled && f.properties.demo_width_source !== "gis"
+          && f.properties.demo_verdict === "unknown").length;
+        aiStatus.textContent = !aiEnabled ? "AI 반영 끔 · 도면 폭만 비교 · 고정 차단 가정 없음"
+          : current.connection !== "online" ? "AI 서버 연결 대기/미연결 · 예상 경로 계산 보류"
+          : (current.source === "snapshot"
+            ? `저장된 AI 분석 결과 · ${new Date(current.snapshotCapturedAt).toLocaleString("ko-KR")} 저장 · 실시간 분석 아님. `
+            : "") + `AI 사진 결과 ${photos}구간 · 사진 미확인 제외 ${unknown}구간. 사진 없는 도로는 도면 폭을 사용합니다.`;
+      }
       const counts = result?.displayVerdicts || Object.fromEntries(Object.keys(labels).map(k => [k,0]));
       const total = Object.values(counts).reduce((sum,n) => sum+n,0);
       controls.querySelector(".demo-width-counts").innerHTML = result

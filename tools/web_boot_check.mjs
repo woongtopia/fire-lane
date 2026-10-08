@@ -141,21 +141,25 @@ if (DEMO) {
   const key = document.querySelector("#compare-map-key");
   const overviewButton = document.querySelector('[data-demo-stage="overview"]');
   const expectedCount = JSON.parse(readFileSync(ROOT+"/web/data/segments.geojson","utf8"))
-    .features.filter(f => f.properties.in_emd === true).length;
+    .features.length;
   if(!overviewButton || overviewButton.getAttribute("aria-pressed") !== "true" ||
-      !key?.textContent.includes("동명동 전체 도로") ||
+      !key?.textContent.includes("전체 도로") ||
       !key?.textContent.includes(`${expectedCount}개 구간`) || document.querySelector(".compare-card")){
-    console.error("\n★ 데모 시작 시 동명동 전체 폭 판정 단계가 표시되지 않았다");
+    console.error("\n★ 데모 시작 시 주변 연결 도로를 포함한 전체 폭 판정 단계가 표시되지 않았다");
     process.exit(1);
   }
   document.querySelector('[data-demo-stage="routes"]').click();
   const mini = document.querySelector("#minimap.route-detail");
   const demoSelectors = ["[data-act='demo']","[data-act='compare']",
-    ".compare-card.baseline",".compare-card.vehicle",".compare-demo-note"];
+    ".compare-card.baseline",".compare-card.vehicle","#demo-ai-widths:checked",".demo-ai-status"];
   const missingUI = demoSelectors.filter(selector => !document.querySelector(selector));
   if (missingUI.length || !key || key.hidden || !key.textContent.includes("일반 내비 방식") ||
-      !key.textContent.includes("소방차 경로") || !mini?.querySelector(".mini-detail-reset")) {
+      !key.textContent.includes("AI 반영 예상 경로") || !mini?.querySelector(".mini-detail-reset")) {
     console.error("\n★ 데모 경로 비교 UI가 표시되지 않았다", missingUI.join(" "));
+    process.exit(1);
+  }
+  if(document.querySelector(".compare-demo-note,[data-act='demo-off']")){
+    console.error("\n★ 차량 폭 데모에 고정 차단 가정이 적용됐다");
     process.exit(1);
   }
 } else {

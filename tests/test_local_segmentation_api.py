@@ -6,6 +6,7 @@ import http.client
 import json
 import sys
 import threading
+import time
 from contextlib import contextmanager
 
 import pytest
@@ -134,6 +135,37 @@ def test_status_exposes_availability_without_model_path_and_static_still_works(t
         assert status == 200 and json.loads(body) == {"available": True, "message": "준비 완료"}
         assert request(server, "GET", "/", body=None)[0] == 200
         assert request(server, path="/api/other")[0] == 404
+
+
+@pytest.mark.parametrize(("path", "headers", "expected"), [
+    (serve.API_PATH, {"Origin": None}, 403),
+    (serve.API_PATH, {"Content-Type": "application/json"}, 415),
+    (serve.API_PATH, {"Transfer-Encoding": "chunked"}, 400),
+    ("/api/other", {}, 404),
+])
+def test_rejected_post_keeps_json_response_when_body_arrives_after_headers(tmp_path, path, headers, expected):
+    with running_server(tmp_path) as server:
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+        try:
+            connection.putrequest("POST", path)
+            selected_headers = {"Origin": "http://127.0.0.1:" + str(server.server_port),
+                                "Content-Type": "application/octet-stream", "Content-Length": "19"}
+            selected_headers.update(headers)
+            for name, value in selected_headers.items():
+                if value is not None:
+                    connection.putheader(name, value)
+            connection.endheaders()
+            # HTTP headers and upload bytes can arrive in different TCP packets.
+            time.sleep(0.02)
+            connection.send(b"private image bytes")
+            time.sleep(0.005)
+            response = connection.getresponse()
+            assert response.status == expected
+            assert "error" in json.loads(response.read())
+            assert response.getheader("Connection") == "close"
+            assert not server.segmentation.received
+        finally:
+            connection.close()
 
 
 def test_worker_uses_stdin_and_bounded_stdout_without_disk(tmp_path):

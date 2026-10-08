@@ -24,7 +24,8 @@ OUTPUT_PATH = "scene3d/cctv/generated/camera-expansion.json"
 BOUNDARY_PATHS = {"data/processed/segments.geojson", "web/data/segments.geojson"}
 # 이 원본의 기존 GCTV 05~16 번호를 보존하고 새 지점만 뒤에 추가한다.
 # 다른 원본의 같은 행 번호를 기존 지점으로 오인하지 않도록 바이트 지문과 묶는다.
-PRESERVED_NUMBER_SOURCE_SHA256 = "83ea8f3d10f7ebdee8439db3c61d4d46da6207ecaeceb19a6720e33e610e48df"
+# 최신 원본은 cctv_site_id만 추가됐고 104행의 순서·좌표·기존 속성이 동일함을 확인했다(DECISIONS §235).
+PRESERVED_NUMBER_SOURCE_SHA256 = "b9cf7d4b88c01c7e509f889e5f4f7b2bbfc539b677dd7e22891044d784fc22a9"
 PRESERVED_EXPANSION_INDICES = (36, 40, 41, 45, 46, 49, 58, 62, 63, 65, 67, 68)
 sha256 = base_builder.sha256
 verify_inputs = base_builder.verify_inputs

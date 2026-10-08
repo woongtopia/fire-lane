@@ -62,7 +62,7 @@ function miniDetailNote(){
   const widthMode = miniRouteVerdicts.some(f => f.properties?.demo_verdict);
   const roads = miniRouteVerdicts.length ? `경로 아래 = ${widthMode ? "차량 폭 비교색 · 시연" : "원자료 판정색"}`
     : miniVerdictsVisible ? "노란 도로 = 원자료 · 안내선은 경로" : "판정색 숨김 · 두 안내 경로만 표시";
-  const scenario = widthMode ? (miniComparison?.assumed ? "서쪽 차단 가정 · 동쪽도 폭 조건 적용" : "도면 폭 기준 · 관제 사진 연동 전")
+  const scenario = miniComparison?.widthDemo?.aiEnabled ? "AI 추정 폭 반영 · 보정 전·현장 미검증" : widthMode ? (miniComparison?.assumed ? "서쪽 차단 가정 · 동쪽도 폭 조건 적용" : "도면 폭 기준 · 관제 사진 연동 전")
     : "서쪽 통행 불가 · 동쪽 통행 가능 가정";
   return `${roads}\n${scenario}\n점 = 큰 지도 중심`;
 }

@@ -46,6 +46,19 @@
     <section id="selection" aria-label="선택한 차량">
       <h2>선택한 차량</h2>
       <p id="selection-line" class="hint">없음 — 편집 준비가 끝나면 놓인 차량을 눌러 선택한다</p>
+      <form id="rotate-form" class="buttons" novalidate aria-label="선택한 차량 회전" aria-describedby="rotate-hint">
+        <span class="group">
+          <button type="button" id="rotate-left" disabled title="반시계 방향으로 90° 돌린다(Q)">↺ 90°</button>
+          <button type="button" id="rotate-right" disabled title="시계 방향으로 90° 돌린다(E)">↻ 90°</button>
+        </span>
+        <span class="group">
+          <label for="rotate-angle">방향</label>
+          <input type="number" id="rotate-angle" step="any" inputmode="decimal" placeholder="예: 90" disabled>
+          <span aria-hidden="true">°</span>
+          <button type="submit" id="rotate-apply" disabled>적용</button>
+        </span>
+      </form>
+      <p class="hint" id="rotate-hint">편집 준비가 끝나면 선택한 차량을 돌릴 수 있다</p>
       <div id="select-result" role="status" aria-live="polite" hidden>
         <p id="select-result-title"></p>
         <ul id="select-result-lines" hidden></ul>

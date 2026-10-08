@@ -1,5 +1,6 @@
 /* 독립 시험 화면의 차량 렌더링. 원본 모델/시설과 공통 편집 계약은 변경하지 않는다. */
-import { groundToWorldXYZ, yawForHeading } from "../../view/ground-frame.js";
+import { decideHandlePick, groundToWorldXYZ, yawForHeading } from "../../view/ground-frame.js";
+import { showRotateHandle as showHandle } from "../../view/rotate-handle.js";
 
 function dimensions(profile) {
   const d = profile?.dimensions_m;
@@ -97,6 +98,7 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
   group.userData = { purpose: "TEST_ONLY", editable_facilities: false };
   const entries = new Map();
   let disposed = false, selectedId = null, candidate = null;
+  let handles = null, handle = null;
   const selection = new THREE.Group();
   selection.name = "vehicle-selection-decoration";
   const outline = new THREE.Box3Helper(new THREE.Box3(
@@ -231,6 +233,15 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
     return value?.x === x && value?.y === y && value?.z === z;
   }
 
+  const visible = (object) => {
+    for (let node = object; node; node = node.parent) if (node.visible === false) return false;
+    return true;
+  };
+  const belongsTo = (object, roots) => {
+    for (let node = object; node; node = node.parent) if (roots.includes(node)) return true;
+    return false;
+  };
+
   return {
     add(record) {
       return insert(record, entries.size);
@@ -245,7 +256,7 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
             || group.parent !== scene || scene.children.filter((node) => node === group).length !== 1
             || !group.visible || !sameVector(group.position, 0, 0, 0)
             || !sameVector(group.rotation, 0, 0, 0) || !sameVector(group.scale, 1, 1, 1)) return false;
-        const actual = group.children.filter((node) => node !== selection && node !== candidate?.root);
+        const actual = group.children.filter((node) => node !== selection && node !== candidate?.root && node !== handles);
         const ordered = [...entries];
         if (actual.length !== records.length) return false;
         for (let index = 0; index < records.length; index++) {
@@ -281,12 +292,13 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
       if (!entry) return false;
       release(entry);
       entries.delete(id);
-      if (selectedId === id) { selectedId = null; selection.visible = false; }
+      if (selectedId === id) { selectedId = null; selection.visible = false; if (handle) handle.visible = false; }
       return true;
     },
     select(id) {
       assertActive();
       if (id !== null && !entries.has(id)) throw new Error("선택할 차량이 없습니다.");
+      if (id !== selectedId && handle) handle.visible = false;
       selectedId = id;
       if (id === null) selection.visible = false;
       else selectionAt(entries.get(id));
@@ -322,6 +334,33 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
     clearCandidate() {
       if (candidate) candidate.root.visible = false;
     },
+    showRotateHandle(pose) {
+      assertActive();
+      if (!handles) {
+        handles = new THREE.Group();
+        handles.name = "vehicle-rotation-handles";
+        group.add(handles);
+      }
+      handle = showHandle(THREE, handles, handle, pose);
+    },
+    hideRotateHandle() {
+      if (handle) handle.visible = false;
+    },
+    /** 가림 객체 배열에 원본 시설을 받으며, 확정 차량은 레이어 내부에서 함께 검사한다. */
+    pickRotateHandle(raycaster, occluders = []) {
+      if (disposed || !raycaster || !handle?.visible || !visible(handle)) return false;
+      group.updateMatrixWorld(true);
+      const validHit = (hit) => Number.isFinite(hit.distance) && hit.distance >= 0 && visible(hit.object);
+      const hits = raycaster.intersectObjects(handle.children, false)
+        .filter((hit) => validHit(hit) && handle.children.includes(hit.object));
+      if (!hits.length) return false;
+      const distance = Math.min(...hits.map((hit) => hit.distance));
+      const roots = [...occluders, ...[...entries.values()].map((entry) => entry.root)].filter(visible);
+      const blockers = raycaster.intersectObjects(roots, true)
+        .filter((hit) => validHit(hit) && belongsTo(hit.object, roots));
+      const blocker = blockers.length ? { distance: Math.min(...blockers.map((hit) => hit.distance)) } : null;
+      return decideHandlePick(distance, blocker);
+    },
     pick(raycaster) {
       if (disposed) return null;
       group.updateMatrixWorld(true);
@@ -341,13 +380,26 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
     dispose() {
       if (disposed) return;
       disposed = true;
-      entries.forEach(release);
+      const errors = [];
+      const cleanup = (action) => { try { action(); } catch (error) { errors.push(error); } };
+      entries.forEach((entry) => cleanup(() => release(entry)));
       entries.clear();
-      if (candidate) { release(candidate); candidate = null; }
-      outline.geometry.dispose();
-      outline.material.dispose();
-      group.clear();
-      scene.remove(group);
+      if (candidate) { cleanup(() => release(candidate)); candidate = null; }
+      if (handles) {
+        const resources = new Set();
+        handles.traverse((object) => {
+          if (object.geometry) resources.add(object.geometry);
+          for (const material of [].concat(object.material ?? [])) resources.add(material);
+        });
+        for (const resource of resources) cleanup(() => resource.dispose());
+        cleanup(() => handles.clear());
+        handle = null;
+      }
+      cleanup(() => outline.geometry.dispose());
+      cleanup(() => outline.material.dispose());
+      cleanup(() => group.clear());
+      cleanup(() => scene.remove(group));
+      if (errors.length) throw new AggregateError(errors, "차량 시험 레이어 정리 중 오류가 발생했습니다.");
     },
   };
 }

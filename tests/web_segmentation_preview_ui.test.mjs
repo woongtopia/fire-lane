@@ -269,6 +269,12 @@ test("remote pages cannot send photos and an old local server gives a restart in
 
 test("AI requests are blocked on a non-loopback page before fetch",async t=>{
   const ui=setup(t,{url:"https://example.test/",requestHandler:async()=>response()});
-  ui.setPhoto();ui.el("run").click();await ui.failed();
-  assert.equal(ui.requests.length,0);assert.match(ui.el("status").textContent,/localhost/);ui.assertEmpty();
+  assert.equal(ui.el("run").disabled,true);
+  assert.match(ui.el("run").textContent,/로컬 서버 전용/);
+  ui.setPhoto();ui.el("run").click();
+  assert.equal(ui.el("run").disabled,true);
+  assert.equal(ui.el("file").disabled,false);
+  assert.equal(ui.requests.length,0);assert.match(ui.el("status").textContent,/공개 지도에서는 AI를 실행할 수 없습니다/);ui.assertEmpty();
+  ui.pick(rawResult());await ui.shown();
+  assert.equal(ui.requests.length,0);
 });

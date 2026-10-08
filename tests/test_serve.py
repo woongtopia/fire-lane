@@ -296,6 +296,9 @@ def _raw_request(base_url: str, requestline: str, *, host: str | None = None) ->
     ("GET", serve.API_PATH + "/status", 404),
     ("HEAD", serve.API_PATH + "/status", 404),
     ("POST", serve.API_PATH, 501),
+    ("GET", serve.WIDTH_API_PATH, 404),
+    ("HEAD", serve.WIDTH_API_PATH, 404),
+    ("POST", serve.WIDTH_API_PATH + "/analyze", 501),
 ])
 def test_scene3d_does_not_inherit_or_expose_the_web_ai_endpoint(base_url, monkeypatch, method, path, status):
     def unexpected(_handler):
@@ -506,6 +509,7 @@ def test_main_uses_separate_scene3d_boundary_and_web_ai_service(
 ):
     seen = []
     services = []
+    width_services = []
 
     class FakeServer:
         def __init__(self, kind, bound, handler):
@@ -525,11 +529,91 @@ def test_main_uses_separate_scene3d_boundary_and_web_ai_service(
         services.append(selected_model)
         return object()
 
+    def fake_width_service(directory, segmentation, worker):
+        assert expected == "web", "3D startup must not create a width analysis service"
+        assert directory == serve.ROOT and worker is serve.run_worker
+        width_services.append(segmentation)
+        return object()
+
     monkeypatch.setattr(serve, "LocalSegmentationService", fake_service)
+    monkeypatch.setattr(serve, "RoadWidthService", fake_width_service)
     monkeypatch.setattr(serve, "Scene3DHTTPServer", lambda *a: FakeServer("scene3d", *a))
     monkeypatch.setattr(serve, "ThreadingHTTPServer", lambda *a: FakeServer("web", *a))
     monkeypatch.setattr(serve.sys, "argv", ["serve.py", *args])
     serve.main()
     assert seen == [(expected, address, handler_cls), "closed"]
     assert services == ([] if expected == "scene3d" else [model_dir])
+    assert len(width_services) == (0 if expected == "scene3d" else 1)
     assert "종료" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("arguments", "address"), [
+    ([], ("127.0.0.1", 8000)),
+    (["8080"], ("127.0.0.1", 8080)),
+    (["8080", "--host", "0.0.0.0"], ("0.0.0.0", 8080)),
+])
+def test_existing_port_commands_select_web_root_without_starting_a_server(arguments, address):
+    actual, handler, banner = serve.build(arguments)
+    assert actual == address
+    assert handler.func is serve.NoCacheHandler
+    assert Path(handler.keywords["directory"]) == serve.ROOT
+    assert "web/" in banner and str(address[1]) in banner
+
+
+def test_model_directory_and_host_reach_server_without_becoming_shell_arguments(monkeypatch, tmp_path):
+    calls = []
+
+    class FakeServer:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            calls.append("closed")
+
+        def serve_forever(self):
+            raise KeyboardInterrupt
+
+    def factory(host, port, *, model_dir):
+        calls.append((host, port, model_dir))
+        return FakeServer()
+
+    folder = tmp_path / "model with spaces"
+    monkeypatch.setattr(serve, "make_server", factory)
+    monkeypatch.setattr(serve.sys, "argv", ["serve.py", "8081", "--host", "127.0.0.1",
+                                           "--model-dir", str(folder)])
+    serve.main()
+    assert calls == [("127.0.0.1", 8081, folder), "closed"]
+
+
+def test_missing_web_root_fails_before_binding(monkeypatch, tmp_path):
+    monkeypatch.setattr(serve, "ROOT", tmp_path / "missing-web")
+    with pytest.raises(SystemExit):
+        serve.build([])
+
+
+def test_original_nocache_handler_still_serves_get_head_and_fresh_files(tmp_path):
+    page = tmp_path / "index.html"
+    page.write_text("first version", encoding="utf-8")
+    # Existing callers can still instantiate the handler without AI services.
+    with ThreadingHTTPServer(("127.0.0.1", 0), partial(serve.NoCacheHandler, directory=str(tmp_path))) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            for method, expected in [("GET", b"first version"), ("HEAD", b""), ("GET", b"next version")]:
+                if expected == b"next version":
+                    page.write_text("next version", encoding="utf-8")
+                connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                try:
+                    connection.request(method, "/", headers={"If-Modified-Since": "Tue, 01 Jan 2030 00:00:00 GMT"})
+                    response = connection.getresponse()
+                    headers = dict(response.getheaders())
+                    assert response.status == 200
+                    assert response.read() == expected
+                    assert headers["Cache-Control"].startswith("no-store")
+                    assert headers["Pragma"] == "no-cache"
+                    assert "Last-Modified" not in headers
+                finally:
+                    connection.close()
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)

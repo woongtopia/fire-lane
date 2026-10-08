@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createVehicleLayer, validateVehicleTemplate } from "./model-layer.js";
+import { handlePose, ROTATE_HANDLE } from "../../view/ground-frame.js";
 
 // GPU 대신 객체/자원 수명만 대역으로 검사한다. GLB 치수는 기존 test_model.py와 화면에서 검사한다.
 class Vector3 {
@@ -30,9 +31,10 @@ class Group {
   }
 }
 class Material {
-  constructor() {
+  constructor(options = {}) {
+    Object.assign(this, options);
     this.disposeCount = 0;
-    this.color = { value: 0xffffff, setHex(value) { this.value = value; } };
+    this.color = { value: options.color ?? 0xffffff, setHex(value) { this.value = value; } };
     this.emissive = { value: 0, setHex(value) { this.value = value; } };
   }
   clone() { const copy = new Material(); this.lastClone = copy; return copy; }
@@ -62,7 +64,23 @@ class Box3Helper extends Group {
     this.geometry = { disposeCount: 0, dispose() { this.disposeCount++; } };
   }
 }
-const THREE = { Vector3, Group, Box3, Box3Helper };
+class Geometry {
+  constructor(...args) { this.args = args; this.disposeCount = 0; }
+  rotateX(angle) { this.flatRotation = angle; return this; }
+  translate() { return this; }
+  dispose() { this.disposeCount++; }
+}
+class Shape {
+  constructor() { this.points = []; }
+  moveTo(x, y) { this.points.push([x, y]); }
+  lineTo(x, y) { this.points.push([x, y]); }
+  closePath() {}
+}
+class Mesh extends Group {
+  constructor(geometry, material) { super(); Object.assign(this, { geometry, material, isMesh: true }); }
+}
+const THREE = { Vector3, Group, Box3, Box3Helper, Shape, Mesh,
+  RingGeometry: Geometry, ShapeGeometry: Geometry, MeshBasicMaterial: Material, DoubleSide: "DoubleSide" };
 const profile = {
   model_id: "test-suv", dimensions_m: { length: 4.485, body_width: 1.855, height: 1.635, mirror_width: 2.1 },
   frame: { units: "m", forward: "+X", up: "+Y", anchor: "bottom_center", status: "MODEL_PREVIEW_PROPOSAL" },
@@ -441,6 +459,97 @@ test("mixed-model delete restoration keeps the fire engine's model, metadata and
   assert.equal(meshOf(restored).geometry, f.fire.template.children[0].geometry);
   assert.equal(oldMaterial.disposeCount, 1);
   assert.notEqual(meshOf(restored).material, oldMaterial);
+});
+
+const handleOf = (owned) => owned.children.find((child) => child.name === "vehicle-rotation-handles")?.children[0];
+const rayWith = (hits) => ({ intersectObjects(roots, recursive) {
+  const objects = new Set();
+  roots.forEach((root) => { if (recursive) root.traverse((node) => objects.add(node)); else objects.add(root); });
+  return hits.filter((hit) => objects.has(hit.object)).sort((a, b) => a.distance - b.distance);
+} });
+
+test("shared rotation handle follows each model's true dimensions and is absent from vehicle matching and picking", () => {
+  const f = mixedFixture();
+  const records = [typedRecord("suv", profile, [-10, 4]), typedRecord("fire", fireProfile, [10, -4])];
+  const roots = records.map((item) => f.layer.add(item));
+  let firstHandle;
+  for (const [index, original] of records.entries()) {
+    const pose = { ...original, heading_deg: index ? 90 : 30 };
+    f.layer.select(original.id);
+    f.layer.showRotateHandle(pose);
+    const handle = handleOf(f.owned), expected = handlePose(pose, 0.07);
+    if (firstHandle) assert.equal(handle, firstHandle, "차종 변경에도 고리 도형 한 벌을 재사용한다");
+    firstHandle = handle;
+    assert.equal(handle.visible, true);
+    assert.deepEqual([handle.position.x, handle.position.y, handle.position.z], expected.position);
+    assert.equal(handle.rotation.y, expected.yaw);
+    assert.deepEqual([handle.scale.x, handle.scale.y, handle.scale.z], [expected.radius, 1, expected.radius]);
+    assert.deepEqual(handle.children[0].geometry.args, [ROTATE_HANDLE.inner, ROTATE_HANDLE.outer, 64]);
+    assert.equal(handle.children[0].geometry.flatRotation, -Math.PI / 2);
+    assert.equal(f.layer.matches(records), true, "미리보기 방향 고리는 확정 차량 자세를 바꾸지 않는다");
+    assert.deepEqual(f.layer.ids(), ["suv", "fire"]);
+    const ray = rayWith([{ object: handle.children[0], distance: 1 }, { object: meshOf(roots[index]), distance: 3 }]);
+    assert.deepEqual(f.layer.pick(ray), { id: original.id, distance: 3 }, "고리는 차량 선택 대상이 아니다");
+  }
+  const before = handleOf(f.owned).rotation.y;
+  assert.throws(() => f.layer.showRotateHandle({ ...records[0], heading_deg: NaN }), RangeError);
+  assert.equal(handleOf(f.owned).rotation.y, before, "잘못된 자세는 기존 고리를 바꾸지 않는다");
+  f.layer.select(null);
+  assert.equal(firstHandle.visible, false);
+});
+
+test("rotation handle requires a visible nearer hit than both vehicles and fixed occluders", () => {
+  const f = mixedFixture(), item = typedRecord("a", profile), vehicle = f.layer.add(item);
+  const buildingGroup = new Group(), building = new Mesh(new Geometry(), new Material());
+  buildingGroup.add(building); f.scene.add(buildingGroup);
+  assert.equal(f.layer.pickRotateHandle(rayWith([]), [building]), false);
+  f.layer.select(item.id); f.layer.showRotateHandle(item);
+  const handle = handleOf(f.owned), ring = handle.children[0];
+  const ringHit = { object: ring, distance: 5 };
+  assert.equal(f.layer.pickRotateHandle(rayWith([ringHit]), [building]), true);
+  for (const obstacle of [meshOf(vehicle), building]) {
+    for (const distance of [4, 5]) {
+      assert.equal(f.layer.pickRotateHandle(rayWith([ringHit, { object: obstacle, distance }]), [building]), false);
+    }
+    assert.equal(f.layer.pickRotateHandle(rayWith([ringHit, { object: obstacle, distance: 6 }]), [building]), true);
+  }
+  buildingGroup.visible = false;
+  assert.equal(f.layer.pickRotateHandle(rayWith([ringHit, { object: building, distance: 1 }]), [building]), true,
+    "상위 그룹이 숨긴 건물도 가리지 않는다");
+  f.owned.visible = false;
+  assert.equal(f.layer.pickRotateHandle(rayWith([ringHit]), []), false);
+  f.owned.visible = true;
+  f.layer.hideRotateHandle();
+  assert.equal(f.layer.pickRotateHandle(rayWith([ringHit]), []), false);
+  f.layer.showRotateHandle(item);
+  for (const distance of [NaN, Infinity, -1]) {
+    assert.equal(f.layer.pickRotateHandle(rayWith([{ object: ring, distance }]), []), false);
+  }
+  f.layer.remove(item.id);
+  assert.equal(handle.visible, false, "선택 차량을 삭제하면 고리도 숨긴다");
+});
+
+test("rotation handle resources are released once while templates survive, including disposal failures", () => {
+  for (const failRing of [false, true]) {
+    const f = mixedFixture(), item = typedRecord("a", profile);
+    f.layer.add(item); f.layer.showRotateHandle(item);
+    const handle = handleOf(f.owned);
+    const resources = handle.children.flatMap((mesh) => [mesh.geometry, mesh.material]);
+    if (failRing) {
+      const ring = resources[0];
+      ring.dispose = () => { ring.disposeCount++; throw new Error("synthetic ring disposal failure"); };
+      assert.throws(() => f.layer.dispose(), AggregateError);
+    } else f.layer.dispose();
+    f.layer.dispose();
+    for (const resource of resources) assert.equal(resource.disposeCount, 1);
+    assert.equal(f.scene.children.includes(f.owned), false);
+    assert.equal(f.layer.pickRotateHandle(rayWith([])), false);
+    assert.throws(() => f.layer.showRotateHandle(item), /종료/);
+    for (const source of [f.suv, f.fire]) {
+      assert.equal(source.material.disposeCount, 0);
+      for (const mesh of source.template.children) assert.equal(mesh.geometry.disposeCount, 0);
+    }
+  }
 });
 
 test("template validation accepts body-only geometry and rejects hidden mirrors or mismatched dimensions", () => {

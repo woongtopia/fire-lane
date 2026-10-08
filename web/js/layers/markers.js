@@ -90,7 +90,7 @@ export function addMarkers(){
    정본은 config.js 의 `spec.popup` 이다(결정 83 · MASTER §11-2).
    선언이 이미 정확한 HTML 을 만들고 있었으므로 그것을 부르기만 하면 된다.
    `properties.kind` 에는 buildMarkers() 가 spec.id 를 넣는다. */
-export function bindMarkerPopups(){
+export function bindMarkerPopups({onMarkerClick}={}){
   const byId = Object.fromEntries(CONFIG.markers.map(m => [m.id, m]));
 
   /* ★ 2026-08-31. 종전에는 `mk-3d` 에만 걸었다. 그런데 **사용자가 클릭하는
@@ -115,6 +115,7 @@ export function bindMarkerPopups(){
        쓰므로 `markers.js` 가 넣는 `kind` 가 없다(실측: 속성 9종에 kind 없음).
        **어느 레이어를 눌렀는지는 이미 알고 있다.** 그것으로 찾는다. */
     const spec = byId[p.kind] || byId[lid.replace(/-sign$/, "")];
+    if(onMarkerClick?.({spec, properties:p, lngLat:e.lngLat}) === true) return;
     /* 선언이 없거나 팝업이 없는 마커는 라벨만 띄운다. 조용히 넘어가지 않는다 —
        빈 팝업이 뜨면 "데이터가 없다" 로 오독된다. */
     const html = (spec && spec.popup)

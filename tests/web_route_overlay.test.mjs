@@ -16,13 +16,18 @@ function setup(t){
   style.textContent = readFileSync(new URL("../web/demo.css",import.meta.url),"utf8");
   document.head.appendChild(style);
   const host = document.getElementById("canvas"), events = new Map();
-  let project = ([lng,lat]) => ({x:lng*10,y:lat*10});
+  let project = ([lng,lat]) => ({x:lng*10,y:lat*10}), zoom=17, markers=[];
+  const layers=new Map(), images=new Map();
   const map = {getCanvasContainer:() => host, project:c => project(c),
+    getLayer:id=>layers.get(id), getLayoutProperty:(id,key)=>layers.get(id)?.layout?.[key],
+    getPaintProperty:(id,key)=>layers.get(id)?.paint?.[key], getImage:id=>images.get(id),
+    getZoom:()=>zoom,queryRenderedFeatures:({layers:ids})=>markers.filter(f=>ids.includes(f.layer.id)),
     on:(event,fn) => events.set(event,fn),
     off:(event,fn) => {if(events.get(event) === fn) events.delete(event);}};
   const overlay = createRouteOverlay(map), svg = host.querySelector("svg");
   t.after(() => {overlay.destroy(); dom.window.close();});
-  return {overlay,svg,host,events,dom,project:value => {project=value;}};
+  return {overlay,svg,host,events,dom,layers,images,project:value => {project=value;},
+    zoom:value=>{zoom=value;},markers:value=>{markers=value;}};
 }
 
 test("두 경로는 같은 지상 중심을 쓰며 건물 캔버스 위에서 파랑과 흰 점선을 함께 표시한다",t => {
@@ -68,4 +73,64 @@ test("지도 제거 시 화면 경로와 렌더 리스너를 함께 정리한다
   ui.events.get("remove")();
   assert.equal(ui.host.querySelector("svg"),null);
   assert.equal(ui.events.size,0);
+});
+
+
+const marker=(layer,coordinates,properties={})=>({layer:{id:layer},properties,
+  geometry:{type:"Point",coordinates}});
+function addTestMarkers(ui){
+  // 투명 여백과 들쭉날쭉한 가장자리가 있는 작은 합성 아이콘이다.
+  const pixels=new Uint8Array(4*6*4);
+  for(const [x,y] of [[1,1],[2,1],[2,2]]) pixels[(y*4+x)*4+3]=255;
+  const image={data:{width:4,height:6,data:pixels},pixelRatio:2};
+  for(const name of ["sign-cctv","od-pin-from","od-pin-to"])ui.images.set(name,image);
+  ui.layers.set("m-cctv-sign",{layout:{"icon-image":"sign-cctv","icon-anchor":"bottom",
+    "icon-size":["interpolate",["linear"],["zoom"],15,.5,17,1],"icon-offset":[2,0]},
+    paint:{"icon-translate":[0,-5]}});
+  ui.layers.set("od-pin",{layout:{"icon-image":["match",["get","role"],"from","od-pin-from","od-pin-to"],
+    "icon-anchor":"bottom","icon-size":1,"icon-offset":[0,3]}});
+  ui.layers.set("od-dot",{paint:{"circle-radius":3.5,"circle-stroke-width":1.6}});
+}
+
+test("CCTV와 출발·도착의 실제 아이콘/지점 영역만 선보다 앞에 남기고 투명 여백은 뚫지 않는다",t=>{
+  const ui=setup(t);addTestMarkers(ui);
+  const pins=[marker("m-cctv-sign",[1,2]),marker("od-pin",[3,4],{role:"from"}),
+    marker("od-pin",[5,6],{role:"to"}),marker("od-dot",[3,4],{role:"from"})];
+  ui.markers([...pins,pins[0]]); // 타일 경계의 중복 결과는 하나만 가린다.
+  ui.overlay.setRoutes({vehicle:[feature([[1,2],[5,6]])]},COLORS);
+  const mask=ui.svg.querySelector("mask"), group=mask.querySelector("g");
+  assert.equal(ui.svg.querySelector('g[mask]').getAttribute("mask"),`url(#${mask.id})`);
+  assert.equal(group.querySelectorAll("use").length,3);
+  assert.equal(group.querySelectorAll("circle").length,1);
+  assert.equal(group.querySelector('[data-marker-layer="m-cctv-sign"]').getAttribute("transform"),"translate(11 12) scale(0.5)");
+  const pinUses=[...group.querySelectorAll('[data-marker-layer="od-pin"]')];
+  assert.equal(pinUses[0].getAttribute("transform"),"translate(29 40) scale(0.5)");
+  assert.notEqual(pinUses[0].getAttribute("href"),pinUses[1].getAttribute("href"),"출발/도착의 현재 이미지 선택을 따른다");
+  assert.equal(group.querySelector("circle").getAttribute("r"),"5.1");
+  const silhouette=ui.svg.querySelector(group.querySelector("use").getAttribute("href"));
+  assert.equal(silhouette.getAttribute("d"),"M1 1h2v1h-2ZM2 2h1v1h-1Z","큰 사각형 대신 실제 alpha 픽셀만 가린다");
+  assert.equal(ui.svg.querySelectorAll('path[data-role]').length,2,"마커 자체를 복제해서 그리지 않는다");
+});
+
+test("마커 마스크는 이동·줌·표지판 높이·숨김·출발도착 변경을 현재 렌더에 맞춘다",t=>{
+  const ui=setup(t);addTestMarkers(ui);
+  ui.markers([marker("m-cctv-sign",[1,2]),marker("od-pin",[3,4],{role:"from"})]);
+  ui.overlay.setRoutes({vehicle:[feature([[1,2],[3,4]])]},COLORS);
+  const group=ui.svg.querySelector('[data-route-marker-mask]');
+  const first=group.firstElementChild;
+  ui.events.get("render")();
+  assert.equal(group.firstElementChild,first,"변화 없는 프레임에서는 마스크 DOM을 다시 만들지 않는다");
+  ui.project(([x,y])=>({x:x*20,y:y*20}));ui.zoom(16);
+  ui.layers.get("m-cctv-sign").paint["icon-translate"]=[0,-8];
+  ui.events.get("render")();
+  assert.equal(group.querySelector('[data-marker-layer="m-cctv-sign"]').getAttribute("transform"),"translate(20.75 29.75) scale(0.375)");
+  ui.layers.get("m-cctv-sign").layout.visibility="none";
+  ui.markers([marker("m-cctv-sign",[1,2]),marker("od-pin",[7,8],{role:"to"})]);
+  ui.events.get("render")();
+  assert.equal(group.querySelectorAll("use").length,1);
+  assert.equal(group.firstElementChild.getAttribute("transform"),"translate(139 160) scale(0.5)");
+  ui.markers([]);ui.events.get("render")();
+  assert.equal(group.children.length,0,"없어진 마커 자리에 오래된 구멍을 남기지 않는다");
+  ui.overlay.clear();
+  assert.equal(ui.svg.querySelector("mask"),null);
 });

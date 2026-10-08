@@ -169,11 +169,11 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     };
   }
 
-  function rayAt(clientX, clientY) {
+  function rayAt(clientX, clientY, allowOutside = false) {
     if (disposed || lost) return null;
     const rect = renderer.domElement.getBoundingClientRect();
     if (!Number.isFinite(clientX) || !Number.isFinite(clientY) || !rect.width || !rect.height
-        || clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
+        || (!allowOutside && (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom))) return null;
     scene.updateMatrixWorld(true);
     camera.updateMatrixWorld(true);
     const raycaster = new THREE.Raycaster();
@@ -182,6 +182,14 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
       1 - (clientY - rect.top) / rect.height * 2,
     ), camera);
     return raycaster;
+  }
+
+  // 고리를 잡은 뒤에는 가림·캔버스 밖과 무관하게 같은 지면 평면에서 방향만 계산한다.
+  function groundPlanePick(clientX, clientY) {
+    const raycaster = rayAt(clientX,clientY,true);
+    const hit = raycaster?.ray.intersectPlane(ground,new THREE.Vector3());
+    return hit && [hit.x,hit.z].every(Number.isFinite)
+      ? {ok:true,point:[hit.x,-hit.z]} : {ok:false,reason:'지면 방향을 정할 수 없습니다.'};
   }
 
   function groundPick(clientX, clientY) {
@@ -282,7 +290,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   }
 
   return {
-    scene, camera, renderer, controls, render, setMode, focus, fitAll, project, groundPick, rayAt,
+    scene, camera, renderer, controls, render, setMode, focus, fitAll, project, groundPick, groundPlanePick, rayAt,
     setGisAppearance, getGisAppearance: () => appearanceMode,
     domElement: renderer.domElement,
     setAfterRender(callback) { afterRender = typeof callback === "function" ? callback : null; },

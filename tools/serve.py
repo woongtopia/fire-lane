@@ -17,9 +17,12 @@ tools/serve.py — web/ 개발 서버. 캐시를 끈다.
 사용:
     uv run python tools/serve.py           # 8000
     uv run python tools/serve.py 8080
-    uv run python tools/serve.py 8000 --host 127.0.0.1
+    uv run python tools/serve.py 8000 --host 127.0.0.1 --model-dir <모델 폴더>
     uv run python tools/serve.py --scene3d        # 3D 편집 골격. 127.0.0.1:8000
     uv run python tools/serve.py --scene3d 8080
+
+기본 web 주소는 이 PC의 127.0.0.1이다. GIS 파일과 등록 사진 AI 분석 API를 같은
+서버에서 제공한다. --host 0.0.0.0으로 파일을 공유할 때는 AI API를 허용하지 않는다.
 
 ★ `--scene3d` 는 앱이 계약 정본(장면 계약·배치 정책 초안)을
   읽어야 해서 저장소 루트를 기준으로 연다. 루트 전체(.env·data 등)를 내주지
@@ -37,6 +40,7 @@ import argparse
 import ipaddress
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -49,6 +53,7 @@ from typing import ClassVar
 from urllib.parse import urlsplit
 
 import segment_photo
+from road_width_service import RoadWidthService
 
 REPO = Path(__file__).resolve().parents[1]
 ROOT = REPO / "web"
@@ -106,8 +111,11 @@ def _scene3d_log_event(event: str, *, command=None, code=None, reason: str | Non
 
 
 API_PATH = "/api/local-segmentation"
+WIDTH_API_PATH = "/api/road-widths"
 MAX_RESULT_BYTES = 16 * 1024 * 1024
 WORKER_TIMEOUT_SECONDS = 180
+REJECT_DRAIN_MAX_BYTES = 64 * 1024
+REJECT_DRAIN_TIMEOUT_SECONDS = 0.2
 
 
 class LocalAnalysisError(ValueError):
@@ -251,6 +259,14 @@ def is_loopback(address: str) -> bool:
 class StaticNoCacheHandler(SimpleHTTPRequestHandler):
     """양쪽 모드의 정적 파일 캐시 처리만 공유한다. 분석 API는 포함하지 않는다."""
 
+    def send_head(self):
+        # 예전 서버에서 저장한 조건부 요청도 새 로컬 파일로 응답한다.
+        # Last-Modified 응답 헤더만 빼면 SimpleHTTPRequestHandler가 304를 낸다.
+        for name in ("If-Modified-Since", "If-None-Match"):
+            if name in self.headers:
+                del self.headers[name]
+        return super().send_head()
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
         self.send_header("Pragma", "no-cache")
@@ -274,11 +290,35 @@ class NoCacheHandler(StaticNoCacheHandler):
 
     def log_message(self, fmt, *args):
         # API requests never log input names, bytes, metadata, paths or worker stderr.
-        if self.path.startswith(API_PATH):
+        if self.path.startswith((API_PATH, WIDTH_API_PATH)):
             return
         super().log_message(fmt, *args)
 
+    def finish(self):
+        super().finish()
+        if not getattr(self, "_drain_rejected_post", False):
+            return
+        # Flush/half-close the response before discarding a bounded amount of late
+        # request data. Closing with unread bytes can reset the JSON response on
+        # Windows. This transport cleanup never passes rejected bytes to analysis.
+        try:
+            self.connection.shutdown(socket.SHUT_WR)
+            deadline = time.monotonic() + REJECT_DRAIN_TIMEOUT_SECONDS
+            remaining = REJECT_DRAIN_MAX_BYTES
+            while remaining > 0:
+                timeout = deadline - time.monotonic()
+                if timeout <= 0:
+                    break
+                self.connection.settimeout(timeout)
+                chunk = self.connection.recv(min(8192, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+        except OSError:
+            pass
+
     def json_response(self, status: int, payload: dict):
+        self._drain_rejected_post = self.command == "POST" and status >= 400
         data = json.dumps(payload, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
         self.close_connection = True
         self.send_response(status)
@@ -315,17 +355,55 @@ class NoCacheHandler(StaticNoCacheHandler):
             raise LocalAnalysisError(403, "이 로컬 GIS 화면에서 실행한 분석 요청만 허용합니다.")
 
     def do_GET(self):
-        if self.path != API_PATH + "/status":
+        if self.path not in {API_PATH + "/status", WIDTH_API_PATH}:
             super().do_GET()
             return
         try:
             self.check_local_request(require_origin=False)
+            if self.path == WIDTH_API_PATH:
+                self.json_response(200, self.server.road_widths.snapshot())
+                return
             ready, message = self.server.segmentation.check_ready()
             self.json_response(200, {"available": ready, "message": message})
         except LocalAnalysisError as exc:
             self.json_response(exc.status, {"error": str(exc)})
 
+    def start_road_widths(self):
+        try:
+            self.check_local_request(require_origin=True)
+            if self.headers.get("Transfer-Encoding"):
+                raise LocalAnalysisError(400, "분할 전송은 지원하지 않습니다.")
+            lengths = self.headers.get_all("Content-Length", [])
+            if (len(lengths) != 1 or not lengths[0].isascii()
+                    or not lengths[0].isdigit() or len(lengths[0]) > 4):
+                raise LocalAnalysisError(411, "요청 크기를 확인할 수 없습니다.")
+            length = int(lengths[0])
+            if not 0 < length <= 1024:
+                raise LocalAnalysisError(413, "등록된 사진의 분석 요청만 허용합니다.")
+            types = self.headers.get_all("Content-Type", [])
+            if len(types) != 1 or types[0].split(";", 1)[0].strip().lower() != "application/json":
+                raise LocalAnalysisError(415, "JSON 요청이 필요합니다.")
+            self.connection.settimeout(10)
+            body = self.rfile.read(length)
+            if len(body) != length:
+                raise LocalAnalysisError(400, "요청을 모두 읽지 못했습니다.")
+            try:
+                payload = json.loads(body)
+            except (ValueError, UnicodeError) as exc:
+                raise LocalAnalysisError(400, "JSON 요청을 확인해 주세요.") from exc
+            if not isinstance(payload, dict) or payload:
+                raise LocalAnalysisError(400, "서버에 등록된 사진만 분석할 수 있습니다.")
+            result = self.server.road_widths.start()
+            self.json_response(202 if result["running"] else 200, result)
+        except TimeoutError:
+            self.json_response(408, {"error": "요청 시간이 초과됐습니다."})
+        except LocalAnalysisError as exc:
+            self.json_response(exc.status, {"error": str(exc)})
+
     def do_POST(self):
+        if self.path == WIDTH_API_PATH + "/analyze":
+            self.start_road_widths()
+            return
         if self.path != API_PATH:
             self.json_response(404, {"error": "지원하지 않는 분석 주소입니다."})
             return
@@ -367,6 +445,7 @@ def make_server(host: str, port: int, *, model_dir: Path | None = None,
     handler = partial(NoCacheHandler, directory=str(directory))
     server = ThreadingHTTPServer((host, port), handler)
     server.segmentation = LocalSegmentationService(model_dir)
+    server.road_widths = RoadWidthService(directory, server.segmentation, run_worker)
     return server
 
 

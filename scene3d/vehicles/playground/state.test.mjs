@@ -429,3 +429,132 @@ test("혼합 차량의 삭제·이동 되돌리기가 원래 모델·치수·순
   assert.deepEqual(state.snapshot(), original);
   assert.equal(state.add([0, 15], 0, undefined, "synthetic-fire-engine").record.dimensions_m.length, 8);
 });
+
+test("회전은 자기 자신을 제외하고 선택 차량의 방향만 바꾸며 모델·중심·순서를 보존한다", () => {
+  const data = mixedInputs(), beforeInputs = structuredClone(data);
+  const state = createTrialState(deepFreeze(data));
+  state.add([-15, 0], 0);
+  const truck = state.add([0, 0], 0, undefined, "synthetic-fire-engine").record;
+  state.add([15, 0], 0);
+  const before = state.snapshot();
+  for (const [input, expected] of [[45.3, 45.3], [450, 90], [-90, 270], [360, 0], [1e18, 280]]) {
+    const previous = state.get(truck.id);
+    const result = state.rotate(truck.id, input, (record) => {
+      assert.deepEqual(record, { ...previous, heading_deg: expected });
+      assert.deepEqual(state.get(truck.id), previous, "화면 적용 전에 상태를 확정하지 않는다");
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.changed, true);
+    assert.deepEqual(state.snapshot().placements, before.placements.map((record) =>
+      record.id === truck.id ? { ...record, heading_deg: expected } : record));
+    assert.deepEqual(state.undoInfo().next, { kind: EDIT_KIND.ROTATE, placementId: truck.id });
+  }
+  assert.deepEqual(data, beforeInputs, "원본 GIS와 차종 입력은 수정하지 않는다");
+});
+
+test("회전의 잘못된 각도·없는 차량·같은 방향은 화면과 이력을 바꾸지 않는다", () => {
+  const state = createTrialState(inputs());
+  const first = state.add([0, 0], 0).record;
+  const before = state.snapshot(), history = state.undoInfo();
+  const never = () => assert.fail("거부하거나 같은 방향이면 화면을 변경하지 않는다");
+  for (const angle of [undefined, null, NaN, Infinity, -Infinity, "90", {}, []]) {
+    assert.equal(state.rotate(first.id, angle, never).code, "INVALID_POSITION");
+  }
+  assert.equal(state.rotate("gis-original", 90, never).code, "UNKNOWN_TRIAL_VEHICLE");
+  for (const angle of [0, -0, 360, -720]) {
+    assert.deepEqual(state.rotate(first.id, angle, never), { ok: true, record: first, changed: false });
+  }
+  assert.deepEqual(state.snapshot(), before);
+  assert.deepEqual(state.undoInfo(), history);
+  const decimal = state.add([10, 0], 45.3).record;
+  assert.equal(decimal.heading_deg, 45.3, "추가와 회전은 같은 공용 각도 정규화를 쓴다");
+  assert.equal(state.rotate(decimal.id, 45.3, never).changed, false);
+});
+
+test("회전도 건물·다른 차 접촉과 범위 이탈을 거부하고 현재 차종 전체 외곽을 검사한다", () => {
+  const smallInputs = () => {
+    const data = inputs();
+    Object.assign(data.profile.dimensions_m, { length: 4, mirror_width: 2 });
+    return data;
+  };
+  for (const [code, prepare, other] of [
+    ["OVERLAP_BUILDING", (data) => { data.site.buildings = [{ polygons: [[box(2, -1, 3, 1)]] }]; }],
+    ["OVERLAP_TRIAL_VEHICLE", () => {}, [3, 0]],
+    ["OUT_OF_TRIAL_BOUNDS", (data) => { data.site.bounds = [-1.5, -3, 1.5, 3]; }],
+  ]) {
+    const data = smallInputs();
+    prepare(data);
+    const state = createTrialState(data), first = state.add([0, 0], 0).record;
+    if (other) assert.equal(state.add(other, 0).ok, true);
+    const before = state.snapshot(), history = state.undoInfo();
+    assert.equal(state.rotate(first.id, 90, () => assert.fail("검사 실패 시 화면을 바꾸지 않는다")).code, code);
+    assert.deepEqual(state.snapshot(), before);
+    assert.deepEqual(state.undoInfo(), history);
+  }
+  const boundary = smallInputs();
+  boundary.site.bounds = [-2, -3, 2, 3];
+  const exact = createTrialState(boundary), first = exact.add([0, 0], 0).record;
+  assert.equal(exact.rotate(first.id, 90).ok, true, "화면 범위 경계 포함은 기존 check와 같다");
+  const mixed = mixedInputs();
+  mixed.site.bounds = [-3, -5, 3, 5];
+  const state = createTrialState(mixed);
+  const truck = state.add([0, 0], 0, undefined, "synthetic-fire-engine").record;
+  assert.equal(state.rotate(truck.id, 90).code, "OUT_OF_TRIAL_BOUNDS", "기본 SUV가 아닌 선택 소방차 치수로 검사한다");
+});
+
+test("회전 화면 실패는 배치·이력을 보존하고 콜백 복사본과 중첩 편집으로 기록을 바꿀 수 없다", () => {
+  const state = createTrialState(inputs()), first = state.add([0, 0], 0).record;
+  const before = state.snapshot(), history = state.undoInfo();
+  assert.equal(state.rotate(first.id, 90, (record) => {
+    record.heading_deg = 180;
+    record.center_m[0] = 100;
+    throw new Error("synthetic rotation failure");
+  }).code, "VIEW_UPDATE_FAILED");
+  assert.deepEqual(state.snapshot(), before);
+  assert.deepEqual(state.undoInfo(), history);
+  const result = state.rotate(first.id, 90, (record) => {
+    for (const nested of [
+      () => state.add([10, 0], 0), () => state.move(first.id, [5, 0]),
+      () => state.rotate(first.id, 180), () => state.remove(first.id), () => state.undo(),
+    ]) assert.equal(nested().code, "VIEW_UPDATE_IN_PROGRESS");
+    record.heading_deg = 180;
+    record.center_m[0] = 100;
+    record.dimensions_m.width = 200;
+  });
+  assert.equal(result.ok, true);
+  result.record.heading_deg = 270;
+  result.record.center_m[0] = 300;
+  assert.deepEqual(state.get(first.id), { ...first, heading_deg: 90 });
+  assert.equal(state.undoInfo().count, history.count + 1);
+});
+
+test("회전·이동·삭제를 역순으로 되돌리고 회전 Undo 실패는 방향·모델·순서·이력을 보존한다", () => {
+  const state = createTrialState(mixedInputs());
+  state.add([-15, 0], 0);
+  const truck = state.add([0, 0], 0, undefined, "synthetic-fire-engine").record;
+  state.add([15, 0], 0);
+  const original = state.snapshot();
+  assert.equal(state.rotate(truck.id, 90).ok, true);
+  const rotated = state.snapshot();
+  assert.equal(state.move(truck.id, [0, 10]).ok, true);
+  assert.equal(state.get(truck.id).heading_deg, 90, "회전 뒤 이동은 방향을 유지한다");
+  assert.equal(state.remove(truck.id).ok, true);
+  assert.equal(state.undo().operation, EDIT_KIND.DELETE);
+  assert.equal(state.undo().operation, EDIT_KIND.MOVE);
+  assert.deepEqual(state.snapshot(), rotated);
+  const history = state.undoInfo();
+  assert.equal(state.undo((request) => {
+    assert.equal(request.kind, EDIT_KIND.ROTATE);
+    assert.equal(request.index, 1);
+    assert.deepEqual(request.record, truck);
+    assert.deepEqual(request.target, original.placements);
+    assert.equal(state.rotate(truck.id, 180).code, "VIEW_UPDATE_IN_PROGRESS");
+    request.record.heading_deg = 180;
+    request.target.length = 0;
+    throw new Error("synthetic rotation undo failure");
+  }).code, UNDO_ERROR.VIEW_UNDO_FAILED);
+  assert.deepEqual(state.snapshot(), rotated);
+  assert.deepEqual(state.undoInfo(), history);
+  assert.equal(state.undo().operation, EDIT_KIND.ROTATE);
+  assert.deepEqual(state.snapshot(), original);
+});

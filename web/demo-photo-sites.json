@@ -1,0 +1,116 @@
+{
+  "groups": [
+    {
+      "siteId": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+      "label": "장동로43번길 · 서쪽 골목",
+      "photos": [
+        {
+          "filename": "장동로43번길_동계천로방향_IMG_4777.JPG",
+          "label": "동계천로 방향",
+          "capturedAt": "2026-09-23",
+          "captureCoordinates": [
+            126.9264,
+            35.148411
+          ],
+          "captureAccuracyM": 15.8,
+          "url": "./assets/demo/cctv/photo-4777.jpg"
+        },
+        {
+          "filename": "장동로43번길_동계천로반대방향_IMG_4780.JPG",
+          "label": "동계천로 반대 방향",
+          "capturedAt": "2026-09-23",
+          "captureCoordinates": [
+            126.926378,
+            35.148389
+          ],
+          "captureAccuracyM": 48.3,
+          "url": "./assets/demo/cctv/photo-4780.jpg"
+        }
+      ],
+      "address": "동구 장동로43번길 10",
+      "coordinates": [
+        126.926428,
+        35.148349
+      ]
+    },
+    {
+      "siteId": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+      "label": "백서로224번길 접점 · 동쪽 골목",
+      "photos": [
+        {
+          "filename": "백서로224번길촬영지_우측_구도조정_IMG_4760.JPG",
+          "label": "백서로 북쪽 · 구도 조정",
+          "capturedAt": "2026-09-23",
+          "captureCoordinates": [
+            126.926719,
+            35.147786
+          ],
+          "captureAccuracyM": 14.2,
+          "url": "./assets/demo/cctv/photo-4760.jpg"
+        },
+        {
+          "filename": "백서로224번길촬영지_좌측_IMG_4763.JPG",
+          "label": "백서로 남쪽 방향",
+          "capturedAt": "2026-09-23",
+          "captureCoordinates": [
+            126.926789,
+            35.147775
+          ],
+          "captureAccuracyM": 14.2,
+          "url": "./assets/demo/cctv/photo-4763.jpg"
+        },
+        {
+          "filename": "백서로224번길촬영지_우측_IMG_4757.JPG",
+          "label": "백서로 북쪽 방향",
+          "capturedAt": "2026-09-23",
+          "captureCoordinates": [
+            126.92675,
+            35.147769
+          ],
+          "captureAccuracyM": 10.3,
+          "url": "./assets/demo/cctv/photo-4757.jpg"
+        },
+        {
+          "filename": "백서로224번길_정면_IMG_4754.JPG",
+          "label": "인접 백서로224번길 갈림길 방향",
+          "capturedAt": "2026-09-23",
+          "captureCoordinates": [
+            126.926833,
+            35.147786
+          ],
+          "captureAccuracyM": 13.0,
+          "url": "./assets/demo/cctv/photo-4754.jpg"
+        }
+      ],
+      "address": "동구 백서로224번길 2",
+      "coordinates": [
+        126.926693,
+        35.147724
+      ]
+    },
+    {
+      "siteId": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "label": "동계천로·백서로 교차로",
+      "photos": [
+        {
+          "filename": "동계천로아비오사거리_백서로방향_IMG_4774.JPG",
+          "label": "백서로 방향",
+          "capturedAt": "2026-09-23",
+          "captureCoordinates": [
+            126.926772,
+            35.149106
+          ],
+          "captureAccuracyM": 14.2,
+          "url": "./assets/demo/cctv/photo-4774.jpg"
+        }
+      ],
+      "address": "동구 동계천로 162",
+      "coordinates": [
+        126.926774,
+        35.149109
+      ]
+    }
+  ],
+  "source": "사용자가 제공한 팀원 현장 촬영 사진 · 2026-09-23 촬영",
+  "locationNote": "CCTV 설치 좌표와 사진 촬영 GPS는 별개다. 촬영 GPS는 오차가 있으며 실제 CCTV 프레임이나 전 구간 관측을 뜻하지 않는다."
+}

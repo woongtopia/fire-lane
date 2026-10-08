@@ -52,4 +52,3 @@ test("울타리·포장 좌표는 반환 사본이고 별도 도로변 담장은
   a.paving[0].bounds[0] += 10;
   assert.deepEqual(b, getRoadviewSiteReference());
 });
-
