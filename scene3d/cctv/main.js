@@ -2,7 +2,7 @@ import { inspectCctvReview, TRIAL_OPTICS } from "./review-data.js";
 import { createCctvDisplay } from "./display.js";
 import { deriveRoadDirections } from "./road-directions.js";
 import { createDirectionSelection } from "./direction-selection.js";
-import { bindDirectionShortcuts } from "./direction-shortcuts.js";
+import { bindDirectionShortcuts, DIRECTION_SHORTCUT_LIMIT } from "./direction-shortcuts.js";
 import { createCameraSearchIndex, filterCameraSites } from "./camera-search.js";
 import { bindPreviewLayout } from "./preview-layout.js";
 import { bindPreviewResize } from "./preview-resize.js";
@@ -61,6 +61,7 @@ function showSelection(chosen) {
   if (!chosen) return false;
   const { siteId: id, direction, directionIndex } = chosen;
   const record = cameras.find((camera) => camera.id === id);
+  const roadSite = roadSites.get(id);
   const number = cameras.indexOf(record) + 1;
   const title = `GCTV ${number}-${directionIndex + 1} · ${direction.label}`;
   const { config, pose } = display.select(id, direction.id);
@@ -69,42 +70,48 @@ function showSelection(chosen) {
   for (const [siteId, list] of directionLists) list.hidden = siteId !== id;
   $("preview-title").textContent = title;
   $("preview-site").textContent = record.label;
-  $("preview-screen").setAttribute("aria-label", `${record.label} · ${title} · 도로 방향별 GCTV 가상 화면`);
+  $("preview-screen").setAttribute("aria-label", `${record.label} · ${title} · 가까운 도로에 임시 배치한 GCTV 가상 화면`);
+  const directionCount = roadSite.directions.length;
+  $("direction-heading-label").textContent = `도로 가지별 ${directionCount}방향 · 임시`;
+  const shortcutCount = Math.min(directionCount, DIRECTION_SHORTCUT_LIMIT);
+  $("direction-shortcuts-hint").textContent = `Shift+${shortcutCount === 1 ? "1" : `1~${shortcutCount}`}${directionCount > DIRECTION_SHORTCUT_LIMIT ? " · 전체 방향은 버튼 선택" : ""}`;
   $("preview-card").hidden = false;
   setPreviewCollapsed(false);
   $("preview-body").scrollTop = 0;
   const offset = Math.hypot(...config.position.map((n, i) => n - record.position[i]));
-  $("trial-position-note").textContent = `도로 위 가상 위치 · 원본 GIS 지점과 ${offset.toFixed(1)} m 차이. ${direction.position_reason || roadSites.get(id).position_reason}`;
+  $("trial-position-note").textContent = `도로 위 임시 위치 · 원본 GIS 지점과 ${offset.toFixed(1)} m 차이. ${direction.position_reason || roadSite.position_reason} 실측 후 필요한 지점의 위치를 조정할 예정입니다.`;
   describeRows($("camera-settings"), [
     ["선택한 GCTV 방향", title],
     ["높이 · 지면 위 · 문서 기준", `${config.height_m.toFixed(1)} m`],
     ["방향 · 북 0°, 시계방향", `${config.heading_deg.toFixed(1)}°`],
-    ["아래로 기울기 · 평지 기준", `${config.tilt_deg.toFixed(1)}°`],
+    ["아래로 기울기 · 사용자 조정", `${config.tilt_deg.toFixed(1)}° · 기존보다 위로 10°`],
     ["수평 / 수직 화각 · 임시", `${config.horizontal_fov_deg.toFixed(1)}° / ${pose.vertical_fov_deg.toFixed(1)}°`],
     ["화면 비율", "16:9"],
     ["시야 표시 끝거리", `${config.preview_depth_m} m · 광축 기준`],
   ], true);
   describeRows($("source-info"), [
     ["표시명 / 출처", `GCTV ${String(number).padStart(2, "0")} · GIS 자료 출처 CCTV`],
-    ["위치 상태", "GIS 등록 위치 · 현장 미확인"],
+    ["위치 상태", "도로 위 지점은 중앙선만 보정 · 도로 밖은 가까운 큰 도로 우선 · 원본 GIS 좌표 보존 · 현장 미확인"],
     ["경도, 위도", record.lonlat.map((n) => n.toFixed(6)).join(", ")],
     ["로컬 동, 북 (m)", record.position.map((n) => n.toFixed(3)).join(", ")],
-    ["가상 관찰 위치 (동, 북 m)", config.position.map((n) => n.toFixed(3)).join(", ")],
-    ["위치 차이 / 조정 사유", `${offset.toFixed(3)} m · ${direction.position_reason || roadSites.get(id).position_reason}`],
+    ["임시 촬영 위치 (동, 북 m)", config.position.map((n) => n.toFixed(3)).join(", ")],
+    ["위치 차이 / 조정 사유", `${offset.toFixed(3)} m · ${direction.position_reason || roadSite.position_reason}`],
+    ["배치 기준 도로", roadSite.evidence?.anchor_road_id ?? "자료 없음"],
     ["방향 근거 도로", direction.source_road_ids.join(", ")],
     ["조준 기준", direction.evidence.heading_basis],
-    ["교차부 방향 구성", roadSites.get(id).evidence.exclusion_reason || "연결 도로별 가상 방향 · 선택된 제작 구간 밖의 도로도 포함"],
+    ["방향 구성", `연결 도로 가지마다 1방향 · 총 ${directionCount}방향 · 방위가 같아도 별도로 표시`],
     ["가상 방향 ID", direction.id],
-    ["방향·배치 상태", "연결 도로에서 계산한 MVP 가상 시점 · 실제 설치대수·설치좌표 아님"],
-    ["촬영 설정 근거", "한화비전 XNO-6080RG 제품사양과 촬영설정표 v1.5 · 2장"],
-    ["촬영값 상태", "높이·평지 기울기는 문서 기준 · 화각은 임시값 · 현장 촬영값 미확인"],
+    ["방향·배치 상태", "도로 중앙선 기준 공통 위치 · 교차부·가림 회피 추가 이동 없음 · 실제 설치 위치·방향 미확인"],
+    ["촬영 설정 근거", "한화비전 XNO-6080RG 촬영설정표 v1.5 · 2장 · 기울기는 사용자 요청으로 하향 30°에서 20°로 조정"],
+    ["촬영값 상태", "높이는 문서 기준 · 기울기는 사용자 조정 · 화각은 임시값 · 현장 촬영값 미확인"],
     ["지점 ID / 원본 행", `${record.id} / ${record.source_feature_index} (0부터)`],
     ["GIS 미터 좌표계", `${data.frame.metric_crs} · x=동, y=높이, z=−북`],
     ["GIS 원점 (동, 북)", data.frame.origin.join(", ")],
     ["위치 자료", data.source.path],
     ["위치 자료 SHA-256", data.source.sha256],
     ["장면 SHA-256", data.site_sha256],
-    ["목록 선택 기준", "대상 중심선 30m 이내 지점 · 화면 문맥용, 촬영 범위 아님"],
+    ...(data.camera_expansion ? [["확장 장면 SHA-256", data.camera_expansion.gis_expansion_sha256]] : []),
+    ["목록 선택 기준", data.selection.meaning],
     ["원본 촬영방면", `${record.source_properties?.["촬영방면"] ?? "자료 없음"} · 실제 방위각·화각으로 사용하지 않음`],
     ["장비 표시", "지주·카메라 외형 크기는 위치 확인용 기호"],
   ]);
@@ -132,7 +139,7 @@ function populate() {
     count.className = "number";
     count.textContent = siteName;
     title.textContent = record.label;
-    note.textContent = `방향 ${roadSites.get(record.id).directions.length}개`;
+    note.textContent = `도로 기준 임시 배치 · ${roadSites.get(record.id).directions.length}방향`;
     text.append(title, note);
     button.append(count, text);
     button.addEventListener("click", () => selectCamera(record.id));
@@ -147,7 +154,7 @@ function populate() {
     const list = document.createElement("div");
     list.className = "direction-list";
     list.hidden = true;
-    list.setAttribute("aria-label", `${siteName} 도로 방향 선택`);
+    list.setAttribute("aria-label", `${siteName} 촬영 방향 선택`);
     directionLists.set(record.id, list);
     $("direction-options").append(list);
     for (const [directionIndex, direction] of roadSites.get(record.id).directions.entries()) {
@@ -156,13 +163,13 @@ function populate() {
       directionButton.className = "direction-option";
       directionButton.dataset.directionId = direction.id;
       directionButton.setAttribute("aria-pressed", "false");
-      if (directionIndex < 4) directionButton.setAttribute("aria-keyshortcuts", `Shift+${directionIndex + 1}`);
+      if (directionIndex < DIRECTION_SHORTCUT_LIMIT) directionButton.setAttribute("aria-keyshortcuts", `Shift+${directionIndex + 1}`);
       const directionName = `GCTV ${index + 1}-${directionIndex + 1}`;
-      directionButton.title = `${directionName} · ${direction.label}${directionIndex < 4 ? ` · Shift+${directionIndex + 1}` : ""}`;
+      directionButton.title = `${directionName} · ${direction.label}${directionIndex < DIRECTION_SHORTCUT_LIMIT ? ` · Shift+${directionIndex + 1}` : ""}`;
       directionButton.setAttribute("aria-label", `${directionName} · ${direction.label}`);
       const directionTitle = document.createElement("strong"), compass = document.createElement("small");
       directionTitle.textContent = directionName;
-      compass.textContent = direction.label.split(" · ")[0];
+      compass.textContent = `${direction.label.split(" · ")[0]} · ${direction.heading_deg.toFixed(1)}°`;
       directionButton.append(directionTitle, compass);
       directionButton.disabled = true;
       directionButton.addEventListener("click", () => selectDirection(directionIndex));
@@ -174,7 +181,7 @@ function populate() {
       directionLabel.className = "camera-label direction-label";
       directionLabel.dataset.directionId = direction.id;
       directionLabel.textContent = directionName;
-      directionLabel.title = `${direction.label} · 도로 위 가상 위치`;
+      directionLabel.title = `${direction.label} · 가까운 도로에 임시 배치`;
       directionLabel.setAttribute("aria-label", `${directionName} ${direction.label} 가상 방향 선택`);
       directionLabel.setAttribute("aria-pressed", "false");
       directionLabel.hidden = true;
@@ -331,6 +338,7 @@ async function main() {
     readBytes("../gis/generated/site.json", ".venv\\Scripts\\python.exe scene3d\\gis\\build_scene.py"),
     readBytes("./generated/cameras.json", ".venv\\Scripts\\python.exe scene3d\\cctv\\build_cameras.py"),
   ]);
+  // 현재 고도화 범위는 기존 GCTV 1~4 구역이다. 확장 자료는 자동으로 불러오지 않는다.
   site = JSON.parse(new TextDecoder().decode(siteBytes));
   data = JSON.parse(new TextDecoder().decode(cameraBytes));
   cameras = inspectCctvReview(data, site, await sha256(siteBytes));

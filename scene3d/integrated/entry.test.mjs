@@ -32,7 +32,7 @@ test('방향·촬영설정·근거는 미리보기 카드에 있고 왼쪽 중�
   assert.ok(ids(sidebar).includes('camera-results'),'검색 결과 목록 유지');
   assert.ok(!ids(sidebar).includes('camera-directions'),'방향은 왼쪽이 아닌 카드 소유');
   for (const id of ['preview-title','preview-site','collapse-preview','preview-body','camera-directions',
-    'preview-screen','settings-details','camera-settings','trial-position-note','source-details','source-info']) {
+    'preview-screen','settings-details','camera-settings','trial-position-note','source-details','source-info','direction-heading-label','direction-shortcuts-hint']) {
     assert.ok(ids(card).includes(id),`카드 접점 누락: ${id}`);
   }
   assert.match(card,/aria-controls="preview-resize-handles preview-body"/);
@@ -53,6 +53,24 @@ test('방향·촬영설정·근거는 미리보기 카드에 있고 왼쪽 중�
   assert.ok(ids(legacy).includes('close-preview'),'기존 차량 화면 닫기 유지');
 });
 
+test('두 화면은 원본 GIS 좌표 보존과 도로 임시 배치·N방향을 구분한다',()=>{
+  for (const entry of [html,legacy]) {
+    assert.match(entry,/같은 도로의 중앙선만 보정/);
+    assert.match(entry,/도로 밖.*가까운 큰 도로/);
+    assert.match(entry,/모든 방향은 같은/);
+    assert.match(entry,/원본 GIS 좌표.*보존/);
+    assert.match(entry,/현장.*미확인|실제 위치·가림 미확인/);
+    assert.match(entry,/도로.*가지/);
+    assert.doesNotMatch(entry,/북·동·남·서 임시 4방향|GCTV 01은 건물 모형에 가릴 수|GIS 등록 좌표를 옮기지 않습니다/);
+  }
+  const source=readFileSync(new URL(moduleSources(html)[0],entry),'utf8');
+  assert.match(source,/import\('\.\.\/\.\.\/cctv\/road-directions\.js'\)/);
+  assert.match(source,/roadSites=deriveRoadDirections\(cameras,site\)/);
+  assert.doesNotMatch(source,/deriveRegisteredDirections|cctv\/registered-directions\.js/);
+  const css=readFileSync(new URL('./style.css',entry),'utf8');
+  assert.match(css,/#camera-directions\{[^}]*repeat\(auto-fit,/);
+});
+
 test('통합 화면만 채팅1 표현을 켜고 공용 전환 컨트롤을 재사용한다',()=>{
   const source=readFileSync(new URL(moduleSources(html)[0],entry),'utf8');
   assert.match(source,/createTrialView\(\{[^\n]*gisAppearance:integrated/);
@@ -60,7 +78,14 @@ test('통합 화면만 채팅1 표현을 켜고 공용 전환 컨트롤을 재�
   assert.match(source,/cleanups\.push\(bindAppearanceControls\(/);
   assert.match(html,/id="appearance-toggle"[^>]*disabled/);
   assert.match(html,/id="data-color-legend" hidden/);
-  assert.match(html,/노란 중앙선\(폭 18cm\).*표시용 예시/);
+  assert.match(html,/표시선은 표시용 예시/);
+  assert.match(html,/흰색 양쪽 경계선\(폭 18cm\).*현재 도로 면의 경계.*20cm 안쪽/);
+  assert.match(html,/교차로 내부와 구간 끝의 횡선은 제외/);
+  assert.match(html,/노란 중앙선\(폭 18cm\).*유효한 표시 폭이 6m 이상/);
+  assert.match(html,/폭이 다른 연속 도로의 끝단.*표시용/);
+  assert.match(html,/원본 GIS 폭·좌표와 통행 판정은 바꾸지 않으며/);
+  assert.match(html,/자료 색상 보기에서는 원본 도로 면/);
+  assert.match(html,/시각화용이며 법적 차선 설치 기준이나 통행 가능 판정이 아닙니다/);
   assert.match(html,/그림자는 표시하지 않습니다/);
   assert.doesNotMatch(legacy,/id="appearance-toggle"/);
 });

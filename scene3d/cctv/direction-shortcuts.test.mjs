@@ -22,22 +22,25 @@ function keyEvent(overrides = {}) {
   };
 }
 
-test("Shift+physical Digit1..4 selects existing directions without reading localized key", () => {
-  for (let index = 0; index < 4; index += 1) {
+test("Shift+physical Digit1..9 selects existing directions without reading localized key", () => {
+  for (let index = 0; index < 9; index += 1) {
     const event = keyEvent({ code: `Digit${index + 1}` });
     Object.defineProperty(event, "key", { get() { throw new Error("key must not be read"); } });
-    assert.equal(directionShortcutIndex(event, 4), index);
+    assert.equal(directionShortcutIndex(event, 12), index);
     assert.equal(event.prevented, 0);
   }
   assert.equal(directionShortcutIndex(keyEvent({ code: "Digit2", key: "ㅂ" }), 4), 1);
   assert.equal(directionShortcutIndex(keyEvent({ code: "KeyQ", key: "1" }), 4), null);
 });
 
-test("only the first four physical number keys are supported, even with more directions", () => {
-  for (const code of ["Digit0", "Digit5", "Digit9", "Numpad1", "KeyA", "digit1", "Digit11", "", null]) {
+test("number shortcuts do not treat direction counts above nine as invalid", () => {
+  for (const code of ["Digit0", "Numpad1", "KeyA", "digit1", "Digit11", "", null]) {
     assert.equal(directionShortcutIndex(keyEvent({ code }), 10), null, String(code));
   }
   assert.equal(directionShortcutIndex(keyEvent({ code: "Digit4" }), 10), 3);
+  assert.equal(directionShortcutIndex(keyEvent({ code: "Digit5" }), 10), 4);
+  assert.equal(directionShortcutIndex(keyEvent({ code: "Digit9" }), 12), 8);
+  assert.equal(directionShortcutIndex(keyEvent({ code: "Digit6" }), 5), null);
 });
 
 test("Shift is required and modifier combinations, repeats, IME or consumed events are ignored", () => {
@@ -163,21 +166,21 @@ function fakeEventTarget() {
 
 test("bound keydown reads the current site's count after switches and leaves invalid events alone", () => {
   const target = fakeEventTarget();
-  const counts = { "site-a": 3, "site-b": 1 };
+  const counts = { "site-a": 6, "site-b": 1 };
   let siteId = "site-a";
   const selections = [];
   const cleanup = bindDirectionShortcuts(target, () => counts[siteId], (index) => selections.push([siteId, index]));
-  const first = keyEvent({ code: "Digit3" });
+  const first = keyEvent({ code: "Digit6" });
   target.dispatch("keydown", first);
   assert.equal(first.prevented, 1);
   siteId = "site-b";
-  const unavailable = keyEvent({ code: "Digit3" });
+  const unavailable = keyEvent({ code: "Digit6" });
   target.dispatch("keydown", unavailable);
   assert.equal(unavailable.prevented, 0);
   const second = keyEvent();
   target.dispatch("keydown", second);
   assert.equal(second.prevented, 1);
-  assert.deepEqual(selections, [["site-a", 2], ["site-b", 0]]);
+  assert.deepEqual(selections, [["site-a", 5], ["site-b", 0]]);
   for (const event of [keyEvent({ code: "KeyQ" }), keyEvent({ isComposing: true }), keyEvent({ target: node("INPUT") })]) {
     target.dispatch("keydown", event);
     assert.equal(event.prevented, 0);

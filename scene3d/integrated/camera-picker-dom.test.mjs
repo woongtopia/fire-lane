@@ -97,7 +97,7 @@ function bubble(target, type) {
   return value;
 }
 
-function fixture(t) {
+function fixture(t, directionCounts = [4, 2, 0]) {
   const doc = {activeElement: null, createElement(tag) { return new FakeElement(tag, this); }};
   const make = (tag, id, parent) => {
     const element = doc.createElement(tag);
@@ -126,9 +126,12 @@ function fixture(t) {
     {id: 'site-empty', label: '시험시 빈길 30'},
   ];
   const roadSites = new Map(cameras.map((camera, siteIndex) => [camera.id, {
-    directions: ['북쪽', '동쪽', '남쪽', '서쪽'].slice(0, [4, 2, 0][siteIndex]).map((name, i) => ({
-      id: `${camera.id}:direction-${i + 1}`, label: `${name} · 합성 도로`,
-    })),
+    evidence: { mode: siteIndex === 0 ? 'GIS_POSITION_CARDINAL_FALLBACK' : 'GIS_POSITION_ROAD_DIRECTIONS' },
+    directions: Array.from({length: directionCounts[siteIndex]}, (_, i) => {
+      const heading = 360 * i / directionCounts[siteIndex];
+      const name = ['북쪽', '동쪽', '남쪽', '서쪽'][Math.round(heading / 90) % 4];
+      return {id: `${camera.id}:direction-${i + 1}`, label: `${name} · 합성 도로`, heading_deg: heading};
+    }),
   }]));
   const selections = [];
   const picker = bindCameraPicker({root, directionRoot, cameras, roadSites, keyTarget,
@@ -162,15 +165,16 @@ test('separate preview container renders numbered compass buttons and handles ne
   assert.equal(f.elements['camera-search'].disabled, false);
   assert.equal(f.directionRoot.children.length, 0);
   assert.equal(f.siteButton('site-empty').disabled, true);
+  assert.equal(f.siteButton('site-alpha').querySelector('strong').textContent, 'GCTV 1 · 4방향');
   bubble(f.siteButton('site-empty').querySelector('strong'), 'click');
   assert.equal(f.selections.length, 0);
 
   bubble(f.siteButton('site-alpha').querySelector('strong'), 'click');
   assert.equal(f.directionRoot.children.length, 4);
   assert.equal(f.direction(0).querySelector('strong').textContent, 'GCTV 1-1');
-  assert.equal(f.direction(0).querySelector('small').textContent, '북쪽');
+  assert.equal(f.direction(0).querySelector('small').textContent, '북쪽 · 0.0°');
   assert.equal(f.direction(3).getAttribute('aria-keyshortcuts'), 'Shift+4');
-  assert.equal(f.direction(0).getAttribute('aria-label'), 'GCTV 1-1 · 북쪽 · 합성 도로');
+  assert.equal(f.direction(0).getAttribute('aria-label'), 'GCTV 1-1 · 북쪽 · 합성 도로 · 0.0°');
   assert.equal(f.doc.activeElement, f.chosen());
   assert.equal(f.selections.at(-1).focusSite, true);
 
@@ -179,6 +183,47 @@ test('separate preview container renders numbered compass buttons and handles ne
   assert.equal(f.selections.at(-1).focusSite, false);
   assert.equal(f.chosen(), f.direction(1));
   assert.equal(f.doc.activeElement, f.chosen(), 'focus follows the recreated selected direction');
+});
+
+test('six and twelve directions keep every branch selectable with only existing numeric shortcuts', (t) => {
+  const f = fixture(t, [6, 12, 0]);
+  for (const [siteId, number, count] of [['site-alpha', 1, 6], ['site-beta', 2, 12]]) {
+    assert.equal(f.siteButton(siteId).querySelector('strong').textContent, `GCTV ${number} · ${count}방향`);
+    f.picker.selectSite(siteId);
+    assert.equal(f.directionRoot.children.length, count);
+    for (let index = 0; index < count; index++) {
+      const button = f.direction(index);
+      assert.equal(button.querySelector('strong').textContent, `GCTV ${number}-${index + 1}`);
+      assert.equal(button.disabled, false);
+      assert.equal(button.getAttribute('aria-keyshortcuts'), index < 9 ? `Shift+${index + 1}` : null);
+      assert.equal(button.title.includes('Shift+'), index < 9);
+      bubble(button.querySelector('small'), 'click');
+      assert.equal(f.selections.at(-1).selection.direction.id, `${siteId}:direction-${index + 1}`);
+      assert.equal(f.chosen(), f.direction(index));
+    }
+    if (count === 6) {
+      assert.equal(f.key('Digit6', f.body).defaultPrevented, true);
+      assert.equal(f.selections.at(-1).selection.directionIndex, 5);
+      assert.equal(f.key('Digit7', f.body).defaultPrevented, false);
+      assert.equal(f.key('Digit9', f.body).defaultPrevented, false);
+    }
+  }
+
+  assert.equal(f.direction(0).querySelector('small').textContent, '북쪽 · 0.0°');
+  assert.equal(f.direction(1).querySelector('small').textContent, '북쪽 · 30.0°');
+  assert.equal(f.key('Digit9', f.body).defaultPrevented, true);
+  assert.equal(f.selections.at(-1).selection.directionIndex, 8);
+  const chosen = f.chosen(), selections = f.selections.length;
+  for (const code of ['Digit0', 'Digit10', 'Numpad0']) {
+    assert.equal(f.key(code, f.body).defaultPrevented, false);
+  }
+  f.search('첫길');
+  assert.equal(f.key('Digit9').defaultPrevented, false, 'Shift+9 must not interrupt search typing');
+  assert.equal(f.chosen(), chosen);
+  assert.equal(f.selections.length, selections);
+  assert.equal(f.directionRoot.children.length, 12);
+  bubble(f.direction(11).querySelector('small'), 'click');
+  assert.equal(f.selections.at(-1).selection.directionIndex, 11, 'directions beyond shortcuts remain clickable');
 });
 
 test('Shift uses the selected site and remains bound when the preview is hidden', (t) => {

@@ -3,6 +3,7 @@ import { createGisObjects } from "../../gis/objects.js";
 import { createGisAppearance } from "../../gis/appearance.js";
 import { configureGisDaylight } from "../../gis/daylight.js";
 import { groundToWorldXYZ } from "../../view/ground-frame.js";
+import { fitGroundPointsDistance } from "../../view/fit-points.js";
 
 function disposeTree(root) {
   const resources = new Set();
@@ -147,7 +148,13 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     const radius = Math.max(15, Math.hypot(spanE, spanN, gis.maxHeight) / 2);
     const halfVertical = THREE.MathUtils.degToRad(camera.fov / 2);
     const halfHorizontal = Math.atan(Math.tan(halfVertical) * camera.aspect);
-    orient(Math.min(controls.maxDistance, radius / Math.sin(Math.min(halfVertical, halfHorizontal)) * 1.12));
+    const distance = site.area_expansion ? fitGroundPointsDistance({
+      points: gis.points, maxHeight: gis.maxHeight,
+      target: [controls.target.x, controls.target.y, controls.target.z],
+      direction: mode === "top" ? [0, 1, 0.00001] : [oblique.x, oblique.y, oblique.z],
+      verticalFovDeg: camera.fov, aspect: camera.aspect,
+    }) : radius / Math.sin(Math.min(halfVertical, halfHorizontal)) * 1.12;
+    orient(Math.min(controls.maxDistance, distance));
   }
 
   function project(center_m, elevation = 0) {
@@ -257,6 +264,8 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     renderer.domElement.addEventListener("webglcontextlost", contextLost);
     container.appendChild(renderer.domElement);
     controls = new OrbitControls(camera, renderer.domElement);
+    controls.mouseButtons.LEFT = THREE.MOUSE.PAN;
+    controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
     controls.enableDamping = false;
     controls.screenSpacePanning = false;
     controls.minDistance = 5;

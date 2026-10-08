@@ -55,11 +55,12 @@ export function renderCctvPreview({ renderer, scene, camera, group, previewEleme
 
 export function createCctvDisplay({ THREE, scene, renderer }, { cameras, roadSites, previewElement, previewClipElements = [] }) {
   const group = new THREE.Group();
-  group.name = "원본 CCTV GIS 위치와 도로 방향별 가상 시점";
+  group.name = "GIS 등록 위치와 가까운 도로의 임시 CCTV 시점";
   const markers = new THREE.Group(), frustum = new THREE.Group();
   group.add(markers, frustum);
   const settings = new Map();
   const markerMaterials = new Map();
+  const coLocatedBodies = new Map();
   const previewCamera = new THREE.PerspectiveCamera();
   let selected = null;
   let disposed = false;
@@ -82,25 +83,37 @@ export function createCctvDisplay({ THREE, scene, renderer }, { cameras, roadSit
         const marker = new THREE.Group();
         marker.name = direction.id;
         marker.userData = { role: "virtual-cctv-direction", siteId: record.id, directionId: direction.id,
-          sourceFeatureIndex: record.source_feature_index, positionStatus: "TRIAL_ROAD_POSITION" };
+          sourceFeatureIndex: record.source_feature_index,
+          positionStatus: roadSite.evidence?.position_status ?? "TRIAL_ROAD_POSITION" };
         markers.add(marker); // 생성 도중 실패해도 이 지점의 앞서 만든 자원을 회수한다.
+        const positionKey = JSON.stringify([record.id, config.position, config.height_m]);
+        if (!coLocatedBodies.has(positionKey)) coLocatedBodies.set(positionKey, []);
+        const bodies = coLocatedBodies.get(positionKey);
         // 지주·하우징 치수는 위치를 알아보기 위한 아이콘 크기이며 실제 장비 모델이 아니다.
-        const pole = mesh(new THREE.CylinderGeometry(0.09, 0.14, config.height_m, 10), 0x83949a);
-        pole.position.set(...groundToWorldXYZ(config.position, config.height_m / 2));
-        marker.add(pole);
+        if (!bodies.length) {
+          const pole = mesh(new THREE.CylinderGeometry(0.09, 0.14, config.height_m, 10), 0x83949a);
+          pole.position.set(...groundToWorldXYZ(config.position, config.height_m / 2));
+          marker.add(pole);
+        }
+        // 같은 좌표의 여러 방향은 장비 외형 하나만 표시해 겹친 면의 깜빡임을 막는다.
+        const body = new THREE.Group();
+        body.name = `${direction.id}:body`;
+        body.visible = bodies.length === 0;
+        bodies.push({ id: direction.id, body });
+        marker.add(body);
         const housing = mesh(new THREE.BoxGeometry(0.8, 0.65, 1.5), 0xe3a343);
         housing.position.set(...pose.position);
         housing.up.set(...pose.up);
         housing.lookAt(new THREE.Vector3(...pose.position).add(new THREE.Vector3(...pose.forward)));
-        marker.add(housing);
+        body.add(housing);
         const dot = mesh(new THREE.SphereGeometry(0.26, 12, 8), 0x263f48);
         dot.position.copy(housing.position).addScaledVector(new THREE.Vector3(...pose.forward), 0.8);
-        marker.add(dot);
+        body.add(dot);
         const base = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.5, 32),
           new THREE.MeshBasicMaterial({ color: 0xc18a39, side: THREE.DoubleSide }));
         base.rotation.x = -Math.PI / 2;
         base.position.set(...groundToWorldXYZ(config.position, 0.13));
-        marker.add(base);
+        body.add(base);
         const arrow = new THREE.ArrowHelper(new THREE.Vector3(...pose.forward), new THREE.Vector3(...pose.position), 8, 0xc8ad83, 1.7, 0.8);
         marker.add(arrow);
         if (Math.hypot(...config.position.map((n, i) => n - record.position[i])) > 0.1) {
@@ -127,6 +140,10 @@ export function createCctvDisplay({ THREE, scene, renderer }, { cameras, roadSit
     const pose = cameraGeometry(config);
     disposeTree(frustum);
     selected = directionId;
+    for (const bodies of coLocatedBodies.values()) {
+      const visible = bodies.find((entry) => entry.id === directionId) ?? bodies[0];
+      for (const entry of bodies) entry.body.visible = entry === visible;
+    }
     for (const [key, materials] of markerMaterials) materials.forEach((m) => m.color.set(key === directionId ? 0xb87316 : 0xc8ad83));
     previewCamera.fov = pose.vertical_fov_deg;
     previewCamera.aspect = config.aspect_ratio;
@@ -177,6 +194,7 @@ export function createCctvDisplay({ THREE, scene, renderer }, { cameras, roadSit
       scene.remove(group);
       disposeTree(group);
       markerMaterials.clear();
+      coLocatedBodies.clear();
       settings.clear();
     },
   };

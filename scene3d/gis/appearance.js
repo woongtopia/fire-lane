@@ -41,7 +41,7 @@ export function createGisAppearance(THREE, group, materialFactory = createSurfac
     group.traverse((object) => {
       const role = object.userData?.role;
       const building = role === "gis_building";
-      const road = role === "gis_min_width_band";
+      const road = ["gis_min_width_band", "gis_road_junction_band"].includes(role);
       const guide = ["gis_building_outline", "gis_min_width_edge", "gis_road_centerline", "gis_road_vertices"].includes(role);
       if (!building && !road && !guide) return;
       const reference = object.userData.photoReference;
@@ -103,7 +103,8 @@ export function createGisAppearance(THREE, group, materialFactory = createSurfac
         ? [entry.roof, entry.observedWall ?? surfaces.walls[entry.wall]]
         : realistic && road ? surfaces.road : entry.material;
       object.visible = realistic
-        ? !guide && !object.userData.photoReplaced && (object.userData.photoReference ? true : entry.visible)
+        ? !guide && !object.userData.photoReplaced && !object.userData.junctionReplaced
+          && (object.userData.photoReference || object.userData.realisticOnly ? true : entry.visible)
         : entry.visible;
       object.castShadow = realistic ? false : entry.castShadow;
       object.receiveShadow = realistic ? false : entry.receiveShadow;

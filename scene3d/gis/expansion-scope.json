@@ -1,0 +1,59 @@
+{
+  "kind": "GIS_EXPANSION_DISPLAY_SCOPE",
+  "version": 1,
+  "selection_mode": "all_available_gis",
+  "label": "전체 GIS 자료 · 동명동·접근 회랑·119안전센터 주변",
+  "status": "source_extent_not_surveyed",
+  "source_crs": "EPSG:4326",
+  "metric_crs": "EPSG:5186",
+  "meaning": "현재 보유한 도로 1,281구간과 건물 5,738개를 빠짐없이 포함한다. 사각형은 두 원본 자료의 경위도 외접 범위일 뿐 행정경계·실측 경계·도로 연석 또는 통행 판정 경계가 아니다.",
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          126.91125304566509,
+          35.143425313351024
+        ],
+        [
+          126.9420688004365,
+          35.143425313351024
+        ],
+        [
+          126.9420688004365,
+          35.157436
+        ],
+        [
+          126.91125304566509,
+          35.157436
+        ],
+        [
+          126.91125304566509,
+          35.143425313351024
+        ]
+      ]
+    ]
+  },
+  "display_buffer_m": 20,
+  "display_buffer_reason": "원본 외접 범위의 좌표 투영과 경계 노면 표시를 위한 문맥 여유. 전체 도로·건물 선택은 배열 전수이며 폭·좌표·판정값을 수정하지 않는다.",
+  "full_source_extents": [
+    {
+      "role": "roads",
+      "path": "data/processed/segments.geojson",
+      "sha256": "01e086ce8dc653eca4104bffc58d369277f4107650a2e082dc51cd85025332d2",
+      "feature_count": 1281
+    },
+    {
+      "role": "buildings",
+      "path": "web/data/buildings.geojson",
+      "sha256": "87536ec97e1ea76b5bdb4ba8e37b93431b55642d03108d727a0260b9f2cab6e5",
+      "feature_count": 5738
+    }
+  ],
+  "notes": [
+    "도로 원본은 동명동 416구간과 접근 회랑·119안전센터 주변 865구간으로 구성된다. 원본 자료 밖의 길과 건물은 생성하지 않는다.",
+    "기존 선택 도로 3구간과 건물 78개의 원본 장면 기록·좌표 기준을 유지한다.",
+    "추가 건물 높이는 같은 대장 연결 규칙을 적용하며 결측을 현장 확정값으로 채우지 않는다.",
+    "전체 도로 폭은 기존 width_min_m과 출처를 사용하고 결측 2구간은 폭 면을 만들지 않는다. CSV 시험 폭은 사용하지 않는다."
+  ]
+}

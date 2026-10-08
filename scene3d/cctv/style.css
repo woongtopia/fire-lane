@@ -79,9 +79,9 @@ summary { cursor: pointer; font-size: 11px; color: #56717c; }
 .preview-card.is-resizing { user-select: none; border-color: #2c8294; }
 .preview-body { min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; }
 .direction-controls { background: #fff; padding: 9px 10px 10px; }
-.direction-heading { display: flex; justify-content: space-between; margin-bottom: 7px; font-size: 10px; color: #65808b; }
+.direction-heading { display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: space-between; margin-bottom: 7px; font-size: 10px; color: #65808b; }
 kbd { font: inherit; font-size: 9px; color: #82969d; }
-.direction-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.direction-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(86px, 1fr)); gap: 4px; }
 .direction-option { display: flex; flex-direction: column; gap: 3px; justify-content: center; align-items: center; text-align: center; min-width: 0; min-height: 44px; border: 1px solid #d9e3e5; border-radius: 4px; background: #f9fbfb; color: #65818b; padding: 5px 2px; font-size: 9px; white-space: nowrap; }
 .direction-option strong { font-size: 9px; font-weight: 700; }
 .direction-option small { font-size: 9px; }

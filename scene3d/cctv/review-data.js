@@ -1,10 +1,11 @@
 /* CCTV 내부 검토 입력. ScenePackage 계약이나 현장 확정값이 아니다. */
 
-// 사용자 지정: 한화비전 XNO-6080RG 촬영설정표 v1.5 2장의 높이·평지 기울기.
+// 높이: 한화비전 XNO-6080RG 촬영설정표 v1.5 2장 기준.
+// 기울기: 사용자 요청으로 문서의 하향 30°에서 위로 10° 올린 하향 20° 적용.
 // 현장 실측값은 아니며, 수평 화각은 사용자 요청대로 기존 임시 60°를 유지한다.
 // 현재 GIS 장면은 평면이므로 경사 보정 없이 평지 기준을 적용한다.
 export const TRIAL_OPTICS = Object.freeze({
-  height_m: 5, tilt_deg: 30, horizontal_fov_deg: 60,
+  height_m: 5, tilt_deg: 20, horizontal_fov_deg: 60,
   aspect_ratio: 16 / 9, preview_depth_m: 180,
 });
 

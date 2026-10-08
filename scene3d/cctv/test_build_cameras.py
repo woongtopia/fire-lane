@@ -175,6 +175,18 @@ class AtomicOutputTests(unittest.TestCase):
 
 
 class RealLocalInputTests(unittest.TestCase):
+    @unittest.skipUnless(all((builder.REPO / relative).is_file() for relative in
+                            (builder.SITE_PATH, builder.SOURCE_PATH, builder.OUTPUT_PATH)),
+                         "Tracked CCTV review inputs are not available")
+    def test_tracked_cameras_match_current_source_payload_and_serialized_bytes(self):
+        watched = (builder.SITE_PATH, builder.SOURCE_PATH, builder.OUTPUT_PATH)
+        before = {relative: (builder.REPO / relative).read_bytes() for relative in watched}
+        payload = builder.build()
+        self.assertEqual(json.loads(before[builder.OUTPUT_PATH]), payload)
+        expected = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+        self.assertEqual(before[builder.OUTPUT_PATH], expected)
+        self.assertEqual(before, {relative: (builder.REPO / relative).read_bytes() for relative in watched})
+
     @unittest.skipUnless((builder.REPO / builder.SITE_PATH).is_file(), "Local GIS review input is not available")
     def test_real_candidate_positions_optics_and_source_identification(self):
         # These observed source rows are a local integration fixture, not a field survey.

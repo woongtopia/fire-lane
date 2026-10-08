@@ -1,0 +1,238 @@
+// 실제 표시 함수를 작은 Three.js 객체 stub으로 검사한다. WebGL·브라우저 영상 검증은 아니다.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createCctvDisplay } from "./display.js";
+import { deriveRoadDirections } from "./road-directions.js";
+
+function harness() {
+  const resources = [];
+  class Vector3 {
+    constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); }
+    set(x, y, z) { Object.assign(this, { x, y, z }); return this; }
+    copy(other) { return this.set(other.x, other.y, other.z); }
+    add(other) { return this.addScaledVector(other, 1); }
+    addScaledVector(other, scale) {
+      return this.set(this.x + other.x * scale, this.y + other.y * scale, this.z + other.z * scale);
+    }
+    // 투영 행렬·프러스텀 형상 정확도는 이 수명주기 검사의 대상이 아니다.
+    unproject() { return this; }
+    toArray() { return [this.x, this.y, this.z]; }
+  }
+  class Group {
+    constructor() {
+      Object.assign(this, { children: [], userData: {}, visible: true, position: new Vector3(),
+        up: new Vector3(0, 1, 0), rotation: {}, name: "" });
+    }
+    add(...objects) {
+      for (const object of objects) { object.parent?.remove(object); object.parent = this; this.children.push(object); }
+    }
+    remove(object) { this.children = this.children.filter((child) => child !== object); object.parent = null; }
+    clear() { for (const object of [...this.children]) this.remove(object); }
+    traverse(callback) { callback(this); for (const child of this.children) child.traverse(callback); }
+    lookAt(target) { this.target = target.toArray(); }
+  }
+  class Geometry {
+    constructor() { this.disposals = 0; resources.push(this); }
+    dispose() { this.disposals++; }
+    setFromPoints(points) { this.points = points; return this; }
+    rotateX() { return this; }
+    translate() { return this; }
+  }
+  class Material {
+    constructor({ color }) {
+      this.color = { value: color, set(value) { this.value = value; } };
+      this.disposals = 0;
+      resources.push(this);
+    }
+    dispose() { this.disposals++; }
+  }
+  class DashedMaterial extends Material {}
+  class Mesh extends Group {
+    constructor(geometry, material) { super(); Object.assign(this, { geometry, material }); }
+  }
+  class ArrowHelper extends Group {
+    constructor(direction, origin) {
+      super();
+      this.direction = direction;
+      this.position.copy(origin);
+      this.line = new Mesh(new Geometry(), new Material({ color: 0 }));
+      this.cone = new Mesh(new Geometry(), new Material({ color: 0 }));
+      this.add(this.line, this.cone);
+    }
+  }
+  class Camera extends Group {
+    updateProjectionMatrix() {}
+    updateMatrixWorld() {}
+  }
+  class Line extends Mesh { computeLineDistances() {} }
+  class CylinderGeometry extends Geometry {}
+  const THREE = {
+    Vector3, Vector4: class {}, Group, Mesh, PerspectiveCamera: Camera,
+    RingGeometry: Geometry, CylinderGeometry, BoxGeometry: Geometry, SphereGeometry: Geometry,
+    BufferGeometry: Geometry, ShapeGeometry: Geometry,
+    MeshBasicMaterial: Material, MeshStandardMaterial: Material,
+    LineBasicMaterial: Material, LineDashedMaterial: DashedMaterial,
+    ArrowHelper, Line, LineSegments: Line, LineLoop: Line, DoubleSide: 2,
+    Shape: class { moveTo() {} lineTo() {} closePath() {} },
+  };
+  const scene = new Group();
+  return {
+    scene, resources, THREE,
+    create(cameras, roadSites) {
+      return createCctvDisplay({ THREE, scene, renderer: {} }, { cameras, roadSites, previewElement: {} });
+    },
+    objects(predicate) {
+      const matches = [];
+      scene.traverse((object) => { if (predicate(object)) matches.push(object); });
+      return matches;
+    },
+    poles() { return this.objects((object) => object.geometry instanceof CylinderGeometry); },
+    bodies() { return this.objects((object) => object.name.endsWith(":body")); },
+    markers() { return this.objects((object) => object.userData.role === "virtual-cctv-direction"); },
+    links() { return this.objects((object) => object.material instanceof DashedMaterial); },
+    arrows() { return this.markers().flatMap((marker) => marker.children.filter((child) => child instanceof ArrowHelper)); },
+  };
+}
+
+function fixture(id = "gis-cctv-site-1", position = [120.25, -85.75], directionPositions = null) {
+  const camera = { id, position: [...position], source_feature_index: 1 };
+  const directions = [0, 90, 180, 270].map((heading, index) => ({
+    id: `${id}:cardinal:${index}`, heading_deg: heading,
+    position: [...(directionPositions?.[index] ?? position)],
+  }));
+  const roadSite = { directions, evidence: { position_status: "REGISTERED_GIS_POSITION" } };
+  return { camera, directions, roadSite, roadSites: new Map([[id, roadSite]]) };
+}
+
+test("registered GCTV views retain the GIS coordinates and produce no relocation lines", () => {
+  const h = harness(), f = fixture(), before = structuredClone(f.camera);
+  const display = h.create([f.camera], f.roadSites);
+  for (const direction of f.directions) {
+    const { config, pose } = display.select(f.camera.id, direction.id);
+    assert.deepEqual(config.position, f.camera.position);
+    assert.deepEqual(pose.position, [120.25, 5, 85.75]);
+    assert.equal(config.heading_deg, direction.heading_deg);
+  }
+  assert.deepEqual(f.camera, before);
+  assert.equal(h.links().length, 0);
+  assert.ok(h.markers().every((marker) => marker.userData.positionStatus === f.roadSite.evidence.position_status));
+  display.dispose();
+});
+
+test("four colocated directions show one pole and body while retaining every direction arrow", () => {
+  const h = harness(), f = fixture();
+  const display = h.create([f.camera], f.roadSites);
+  assert.equal(h.poles().length, 1);
+  assert.deepEqual(h.poles()[0].position.toArray(), [120.25, 2.5, 85.75]);
+  assert.equal(h.bodies().length, 4);
+  assert.equal(h.bodies().filter((body) => body.visible).length, 1);
+  assert.equal(h.arrows().length, 4);
+  for (const direction of [...f.directions].reverse()) {
+    display.select(f.camera.id, direction.id);
+    assert.deepEqual(h.bodies().filter((body) => body.visible).map((body) => body.name), [`${direction.id}:body`]);
+    assert.ok(h.arrows().every((arrow) => arrow.visible && arrow.parent.visible));
+    assert.equal(h.poles().length, 1);
+  }
+  display.dispose();
+});
+
+test("road directions at distinct positions move the camera with their visible bodies and poles", () => {
+  const positions = [[100, 0], [110, 0], [100, 10], [100, -10]];
+  const h = harness(), f = fixture("legacy", [90, 0], positions);
+  delete f.roadSite.evidence.position_status;
+  const display = h.create([f.camera], f.roadSites);
+  assert.equal(h.poles().length, 4);
+  assert.equal(h.links().length, 4);
+  for (const direction of f.directions) {
+    const { config, pose } = display.select(f.camera.id, direction.id);
+    assert.deepEqual(config.position, direction.position);
+    assert.deepEqual(pose.position, [direction.position[0], 5, -direction.position[1]]);
+    assert.equal(config.tilt_deg, 20);
+    assert.equal(h.bodies().filter((body) => body.visible).length, 4);
+  }
+  assert.ok(h.markers().every((marker) => marker.userData.positionStatus === "TRIAL_ROAD_POSITION"));
+  display.dispose();
+});
+
+test("colocated grouping stays independent for different GIS site IDs", () => {
+  const h = harness(), first = fixture("site-a"), second = fixture("site-b");
+  const display = h.create([first.camera, second.camera], new Map([...first.roadSites, ...second.roadSites]));
+  assert.equal(h.poles().length, 2);
+  display.select(second.camera.id, second.directions[2].id);
+  assert.deepEqual(h.bodies().filter((body) => body.visible).map((body) => body.name).sort(),
+    [`${first.directions[0].id}:body`, `${second.directions[2].id}:body`].sort());
+  display.select(first.camera.id, first.directions[3].id);
+  const visible = h.bodies().filter((body) => body.visible).map((body) => body.name).sort();
+  // 비선택 지점은 첫 대표 외형으로 돌아가며, 두 지점이 같은 좌표여도 모두 표시한다.
+  assert.deepEqual(visible, [`${first.directions[3].id}:body`, `${second.directions[0].id}:body`].sort());
+  assert.equal(h.arrows().length, 8);
+  display.dispose();
+});
+
+test("disposing after direction changes releases hidden bodies and every owned resource once", () => {
+  const h = harness(), f = fixture();
+  const display = h.create([f.camera], f.roadSites);
+  for (const direction of f.directions) display.select(f.camera.id, direction.id);
+  assert.ok(h.bodies().some((body) => !body.visible));
+  display.dispose();
+  display.dispose();
+  assert.equal(h.scene.children.length, 0);
+  assert.ok(h.resources.length > 0);
+  assert.ok(h.resources.every((resource) => resource.disposals === 1));
+  assert.throws(() => display.select(f.camera.id, f.directions[0].id), /정리된 CCTV/);
+});
+
+test("six and twelve derived road branches remain individually displayed and selectable at twenty degrees", () => {
+  for (const branchCount of [6, 12]) {
+    const h = harness();
+    const camera = { id: `junction-${branchCount}`, source_feature_index: 1, position: [4, 3],
+      height_m: null, heading_deg: null, tilt_deg: null, horizontal_fov_deg: null };
+    const site = { buildings: [], roads: Array.from({ length: branchCount }, (_, index) => {
+      const radians = index * 2 * Math.PI / branchCount;
+      return { id: `branch-${index}`, name: `시험 갈래 ${index + 1}`,
+        points: [[0, 0], [Math.sin(radians) * 60, Math.cos(radians) * 60]] };
+    }) };
+    const before = structuredClone({ camera, site });
+    const roadSites = deriveRoadDirections([camera], site);
+    const roadSite = roadSites.get(camera.id), { directions, trial_position: anchor } = roadSite;
+    // 두 합성 교차부 모두 [4, 3]에서 가장 가까운 가지는 북 기준 60°다.
+    // 단위 방향 [sqrt(3)/2, 1/2]에 내적 투영한 좌표를 독립적으로 계산한다.
+    const expectedAnchor = [3 + 3 * Math.sqrt(3) / 4, Math.sqrt(3) + 3 / 4];
+    expectedAnchor.forEach((value, axis) => assert.ok(Math.abs(anchor[axis] - value) < 1e-12));
+    assert.equal(roadSite.evidence.anchor_road_id, `branch-${branchCount / 6}`);
+    assert.equal(roadSite.evidence.mode, "NEAREST_JUNCTION");
+    assert.equal(directions.length, site.roads.length);
+    assert.deepEqual(new Set(directions.map((direction) => direction.source_road_ids[0])),
+      new Set(site.roads.map((road) => road.id)));
+    assert.equal(new Set(directions.map((direction) => direction.id)).size, branchCount);
+    const display = h.create([camera], roadSites);
+    try {
+      assert.equal(h.markers().length, site.roads.length);
+      assert.equal(h.arrows().length, site.roads.length);
+      assert.equal(h.bodies().length, site.roads.length);
+      assert.equal(h.poles().length, 1);
+      const worldAnchor = [anchor[0], 5, -anchor[1]];
+      assert.deepEqual(h.poles()[0].position.toArray(), [anchor[0], 2.5, -anchor[1]]);
+      for (const arrow of h.arrows()) assert.deepEqual(arrow.position.toArray(), worldAnchor);
+      for (const body of h.bodies()) assert.deepEqual(body.children[0].position.toArray(), worldAnchor);
+      const original = h.objects((object) => object.name === `${camera.id}:original-gis-position`);
+      assert.equal(original.length, 1);
+      assert.deepEqual(original[0].position.toArray(), [4, 0.14, -3]);
+      for (const direction of directions) {
+        const { config, pose } = display.select(camera.id, direction.id);
+        assert.deepEqual(config.position, direction.position);
+        assert.deepEqual(config.position, anchor);
+        assert.equal(config.heading_deg, direction.heading_deg);
+        assert.equal(config.tilt_deg, 20);
+        assert.deepEqual(pose.position, worldAnchor);
+        assert.deepEqual(h.bodies().filter((body) => body.visible).map((body) => body.name), [`${direction.id}:body`]);
+        assert.ok(h.arrows().every((arrow) => arrow.visible && arrow.parent.visible));
+      }
+      assert.deepEqual({ camera, site }, before);
+    } finally {
+      display.dispose();
+    }
+    assert.equal(h.scene.children.length, 0);
+    assert.ok(h.resources.every((resource) => resource.disposals === 1));
+  }
+});

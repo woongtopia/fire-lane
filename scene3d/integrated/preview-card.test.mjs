@@ -4,6 +4,7 @@ import { runInNewContext } from "node:vm";
 import test from "node:test";
 import { cameraGeometry } from "../cctv/camera-math.js";
 import { trialSettings } from "../cctv/review-data.js";
+import { DIRECTION_SHORTCUT_LIMIT } from "../cctv/direction-shortcuts.js";
 import { bindIntegratedPreview, buildPreviewDetails } from "./preview-card.js";
 
 // 합성 metadata/DOM 시험이다. 실제 GIS 위치·영상·렌더 품질을 검증하지 않는다.
@@ -11,13 +12,18 @@ function selection() {
   const camera = { id: "synthetic-camera", label: "시험시 합성로 3", position: [1, 2],
     lonlat: [127.1234567, 37.7654321], source_feature_index: 17, source_properties: { "촬영방면": "기존 원문" } };
   const direction = { id: "synthetic-direction", label: "북쪽 · 시험도로", position: [4, 6], heading_deg: 24.5,
-    source_road_ids: ["synthetic-road-1", "synthetic-road-2"], position_reason: "방향별 가상 위치 사유",
+    source_road_ids: ["synthetic-road-1", "synthetic-road-2"], position_reason: "가까운 도로에 임시 배치한 합성 방향입니다.",
     evidence: { heading_basis: "합성 방향 근거" } };
   const config = trialSettings(direction);
   return { camera, direction, title: `GCTV 3-2 · ${direction.label}`, number: 3, config, pose: cameraGeometry(config),
-    roadSite: { position_reason: "지점 공통 위치 사유", evidence: { exclusion_reason: "합성 교차부 제외 근거" } },
+    roadSite: { trial_position: [100, 200], position_reason: "지점 공통 임시 배치 사유",
+      directions: [{ ...direction, id: "synthetic-other-direction" }, direction], evidence: {
+      mode: "SYNTHETIC_ROAD_DIRECTIONS", source_building_ids: [],
+    } },
     data: { frame: { metric_crs: "EPSG:5186", origin: [200000, 500000] },
-      source: { path: "synthetic/cameras.json", sha256: "a".repeat(64) }, site_sha256: "b".repeat(64) } };
+      source: { path: "synthetic/cameras.json", sha256: "a".repeat(64) }, site_sha256: "b".repeat(64),
+      selection: { meaning: "합성 확장 범위 · 실제 촬영 범위 아님" },
+      camera_expansion: { gis_expansion_sha256: "c".repeat(64) } } };
 }
 
 function dom() {
@@ -61,14 +67,20 @@ function dom() {
   const root = new Element("article");
   root.hidden = true;
   for (const id of ["preview-title", "preview-site", "preview-body", "collapse-preview", "camera-settings",
-    "trial-position-note", "source-info", "preview-screen", "preview-resize-handles",
+    "trial-position-note", "source-info", "preview-screen", "direction-heading-label", "direction-shortcuts-hint", "preview-resize-handles",
     "preview-resize-left", "preview-resize-top", "preview-resize-corner"]) elements.set(id, new Element("div"));
   elements.get("collapse-preview").disabled = true;
   return { root, elements, documentListeners, get: (id) => elements.get(id) };
 }
 
-test("기존 GCTV showSelection의 설정 7개와 출처 22개를 같은 입력으로 그대로 표시한다", () => {
-  const input = selection(), before = structuredClone(input), nodes = new Map();
+for (const directionCount of [2, 6, 12]) test(`확장 GCTV ${directionCount}방향 showSelection의 설정 7개와 출처 24개를 그대로 표시한다`, () => {
+  const input = selection(), nodes = new Map();
+  input.roadSite.directions = Array.from({ length: directionCount }, (_, i) => ({ ...input.direction, id: `branch-${i}` }));
+  if (directionCount === 12) {
+    input.roadSite.evidence.source_building_ids = ["gis-building-9503"];
+    input.direction.position_reason = "";
+  }
+  const before = structuredClone(input);
   const source = readFileSync(new URL("../cctv/main.js", import.meta.url), "utf8");
   const start = source.indexOf("function showSelection(chosen) {");
   const end = source.indexOf("\nfunction populate()", start);
@@ -76,7 +88,7 @@ test("기존 GCTV showSelection의 설정 7개와 출처 22개를 같은 입력�
   const context = {
     cameras: [{}, {}, input.camera], roadSites: new Map([[input.camera.id, input.roadSite]]), data: input.data,
     display: { select: () => ({ config: input.config, pose: input.pose }) },
-    buttons: [], directionButtons: [], directionLists: new Map(), view: null,
+    buttons: [], directionButtons: [], directionLists: new Map(), view: null, DIRECTION_SHORTCUT_LIMIT,
     $: (id) => {
       if (!nodes.has(id)) nodes.set(id, { setAttribute() {} });
       return nodes.get(id);
@@ -87,13 +99,44 @@ test("기존 GCTV showSelection의 설정 7개와 출처 22개를 같은 입력�
   runInNewContext(`${source.slice(start, end)}\nshowSelection(chosen);`, context);
   const details = buildPreviewDetails(input);
   assert.equal(details.settingsRows.length, 7);
-  assert.equal(details.sourceRows.length, 22);
+  assert.equal(details.sourceRows.length, 24);
   assert.deepEqual(details.settingsRows, nodes.get("camera-settings").rows);
   assert.deepEqual(details.sourceRows, nodes.get("source-info").rows);
   assert.equal(details.positionNote, nodes.get("trial-position-note").textContent);
   assert.equal(details.title, nodes.get("preview-title").textContent);
   assert.equal(details.site, nodes.get("preview-site").textContent);
+  assert.equal(details.directionHeading, nodes.get("direction-heading-label").textContent);
+  assert.equal(details.shortcutHint, nodes.get("direction-shortcuts-hint").textContent);
   assert.deepEqual(input, before, "입력 설정·근거를 변경하지 않는다");
+});
+
+test("확장 범위와 지문은 전달된 근거를 쓰고 기존 자료에 확장 근거를 만들지 않는다", () => {
+  const input = selection();
+  let rows = new Map(buildPreviewDetails(input).sourceRows);
+  assert.equal(rows.get("목록 선택 기준"), input.data.selection.meaning);
+  assert.equal(rows.get("확장 장면 SHA-256"), input.data.camera_expansion.gis_expansion_sha256);
+  delete input.data.camera_expansion;
+  input.data.selection.meaning = "기존 지점 선별 근거";
+  rows = new Map(buildPreviewDetails(input).sourceRows);
+  assert.equal(rows.get("목록 선택 기준"), "기존 지점 선별 근거");
+  assert.equal(rows.has("확장 장면 SHA-256"), false);
+  delete input.data.selection;
+  rows = new Map(buildPreviewDetails(input).sourceRows);
+  assert.equal(rows.get("목록 선택 기준"), "선택 기준 자료 없음");
+});
+
+test("방향 수에 맞춰 단축키 안내를 갱신하고 10번째 이후 방향도 숨기지 않는다", () => {
+  const d = dom(), card = bindIntegratedPreview({ root: d.root });
+  for (const [count, expected] of [[1, "Shift+1"], [6, "Shift+1~6"],
+    [9, "Shift+1~9"], [12, "Shift+1~9 · 전체 방향은 버튼 선택"]]) {
+    const input = selection();
+    input.roadSite.directions = Array.from({ length: count }, (_, i) => ({ ...input.direction, id: `branch-${i}` }));
+    card.show(input);
+    assert.equal(d.get("direction-heading-label").textContent, `도로 가지별 ${count}방향 · 임시`);
+    assert.equal(d.get("direction-shortcuts-hint").textContent, expected);
+    assert.match(new Map(buildPreviewDetails(input).sourceRows).get("방향 구성"), new RegExp(`총 ${count}방향`));
+  }
+  card.dispose();
 });
 
 test("높이·기울기·화각·비율·거리 모두 전달된 config/pose를 사용한다", () => {
@@ -104,35 +147,62 @@ test("높이·기울기·화각·비율·거리 모두 전달된 config/pose를 
   const { settingsRows, sourceRows, positionNote } = buildPreviewDetails(input);
   assert.equal(settingsRows[1][1], "7.2 m");
   assert.equal(settingsRows[2][1], "123.4°");
-  assert.equal(settingsRows[3][1], "18.4°");
+  assert.equal(settingsRows[3][1], "18.4° · 기존보다 위로 10°");
   assert.equal(settingsRows[4][1], `72.6° / ${input.pose.vertical_fov_deg.toFixed(1)}°`);
   assert.equal(settingsRows[5][1], "4:3");
   assert.equal(settingsRows[6][1], "210.75 m · 광축 기준");
-  assert.equal(new Map(sourceRows).get("가상 관찰 위치 (동, 북 m)"), "7.000, 10.000");
-  assert.match(positionNote, /10\.0 m 차이/);
+  assert.equal(new Map(sourceRows).get("임시 촬영 위치 (동, 북 m)"), "7.000, 10.000");
+  assert.equal(new Map(sourceRows).get("로컬 동, 북 (m)"), "1.000, 2.000");
+  assert.equal(new Map(sourceRows).get("위치 차이 / 조정 사유"), `10.000 m · ${input.direction.position_reason}`);
+  assert.match(positionNote, /원본 GIS 지점과 10.0 m 차이/);
   input.config.aspect_ratio = 1;
   assert.equal(buildPreviewDetails(input).settingsRows[5][1], "1:1");
   input.config.aspect_ratio = Math.SQRT2;
   assert.equal(buildPreviewDetails(input).settingsRows[5][1], `${Math.SQRT2}:1`);
 });
 
-test("방향 사유 우선·지점 사유 대체와 미확인·가상 배치·SHA 근거를 보존한다", () => {
+test("공용 하향 20도 설정을 사용자 조정으로 표시하고 전달된 임시 위치·수평 방향을 유지한다", () => {
+  const input = selection(), before = structuredClone(input);
+  const details = buildPreviewDetails(input);
+  const settings = new Map(details.settingsRows), source = new Map(details.sourceRows);
+  assert.equal(input.config.tilt_deg, 20);
+  assert.equal(settings.get("아래로 기울기 · 사용자 조정"), "20.0° · 기존보다 위로 10°");
+  assert.equal(settings.get("높이 · 지면 위 · 문서 기준"), "5.0 m");
+  assert.equal(settings.get("방향 · 북 0°, 시계방향"), "24.5°");
+  assert.match(source.get("촬영 설정 근거"), /사용자 요청으로 하향 30°에서 20°로 조정/);
+  assert.equal(source.get("촬영값 상태"), "높이는 문서 기준 · 기울기는 사용자 조정 · 화각은 임시값 · 현장 촬영값 미확인");
+  assert.equal(source.get("위치 차이 / 조정 사유"), `5.000 m · ${input.direction.position_reason}`);
+  assert.deepEqual(input, before);
+  for (const path of ["./index.html", "../cctv/index.html"]) {
+    const html = readFileSync(new URL(path, import.meta.url), "utf8");
+    assert.match(html, /촬영설정 · 문서 기준 및 사용자 조정/);
+    assert.match(html, /기존 하향 30°에서 위로 10° 올려 하향 20°/);
+    assert.doesNotMatch(html, /높이·평지 기울기는 촬영설정표/);
+  }
+});
+
+test("임시 배치와 원본 근거를 구분하고 원본 건물 포함 정보를 현재 시점 가림으로 단정하지 않는다", () => {
   const input = selection();
   let details = buildPreviewDetails(input), info = new Map(details.sourceRows);
-  assert.match(details.positionNote, /방향별 가상 위치 사유/);
-  assert.equal(info.get("교차부 방향 구성"), input.roadSite.evidence.exclusion_reason);
+  assert.match(details.positionNote, /원본 GIS 지점과 5.0 m 차이/);
+  assert.equal(info.has("도로 포함 기준"), false);
+  assert.equal(details.directionHeading, "도로 가지별 2방향 · 임시");
+  assert.doesNotMatch(details.positionNote, /건물 모형/);
   assert.equal(info.get("위치 자료 SHA-256"), input.data.source.sha256);
   assert.equal(info.get("장면 SHA-256"), input.data.site_sha256);
-  assert.match(info.get("방향·배치 상태"), /실제 설치대수·설치좌표 아님/);
+  assert.match(info.get("방향·배치 상태"), /도로 중앙선 기준 공통 위치 · 교차부·가림 회피 추가 이동 없음 · 실제 설치 위치·방향 미확인/);
   assert.match(info.get("촬영값 상태"), /화각은 임시값 · 현장 촬영값 미확인/);
   assert.match(info.get("원본 촬영방면"), /기존 원문 · 실제 방위각·화각으로 사용하지 않음/);
   input.direction.position_reason = "";
-  input.roadSite.evidence.exclusion_reason = "";
+  input.roadSite.evidence.source_building_ids = ["gis-building-9503"];
   delete input.camera.source_properties;
   details = buildPreviewDetails(input); info = new Map(details.sourceRows);
-  assert.match(details.positionNote, /지점 공통 위치 사유/);
-  assert.match(info.get("위치 차이 \/ 조정 사유"), /5\.000 m · 지점 공통 위치 사유/);
-  assert.match(info.get("교차부 방향 구성"), /선택된 제작 구간 밖의 도로도 포함/);
+  assert.match(details.positionNote, /지점 공통 임시 배치 사유/);
+  assert.doesNotMatch(details.positionNote, /건물 모형|가릴 수/);
+  assert.equal(info.get("위치 차이 / 조정 사유"), "5.000 m · 지점 공통 임시 배치 사유");
+  assert.equal(info.get("방향 구성"), "연결 도로 가지마다 1방향 · 총 2방향 · 방위가 같아도 별도로 표시");
+  assert.equal(info.get("방향 근거 도로"), input.direction.source_road_ids.join(", "));
+  assert.equal(details.directionHeading, "도로 가지별 2방향 · 임시");
   assert.match(info.get("원본 촬영방면"), /^자료 없음/);
 });
 
@@ -161,11 +231,13 @@ test("show는 카드를 표시·활성화하고 textContent로 설정·근거를
   assert.equal(d.get("collapse-preview").attributes["aria-expanded"], "true");
   assert.equal(d.get("preview-title").textContent, input.title);
   assert.equal(d.get("preview-site").textContent, input.camera.label);
-  assert.match(d.get("preview-screen").attributes["aria-label"], /도로 방향별 GCTV 가상 화면/);
+  assert.match(d.get("preview-screen").attributes["aria-label"], /가까운 도로에 임시 배치한 GCTV 가상 화면/);
+  assert.equal(d.get("direction-heading-label").textContent, "도로 가지별 2방향 · 임시");
+  assert.equal(d.get("direction-shortcuts-hint").textContent, "Shift+1~2");
   assert.equal(d.get("camera-settings").children.length, 7);
   assert.deepEqual(d.get("camera-settings").children[0].children.map((x) => x.tag), ["dt", "dd"]);
   assert.equal(d.get("camera-settings").children[0].children[1].textContent, input.title);
-  assert.equal(d.get("source-info").children.length, 44);
+  assert.equal(d.get("source-info").children.length, 48);
   assert.equal(renders, 1);
   card.dispose();
 });
