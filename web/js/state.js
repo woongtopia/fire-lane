@@ -1,7 +1,7 @@
 /* Fire-Lane · 공유 가변 상태
    ────────────────────────────────────────────────────────────
    ★ 왜 객체 하나에 모아두나.
-     원본 app.js 는 전체가 IIFE 하나라 `map` · `miniMap` · `lightTheme` ·
+     원본 app.js 는 전체가 IIFE 하나라 `map` · `lightTheme` ·
      `dispatchMode` 가 전부 클로저 변수였다. 모듈로 쪼개면 그 클로저가
      사라지므로 어딘가에 두어야 한다.
 
@@ -14,7 +14,6 @@
    ──────────────────────────────────────────────────────────── */
 export const S = {
   map      : null,     // 메인 지도
-  miniMap  : null,     // 미니맵
   VIEW     : null,     // web/data/view.json
   TB       : null,     // 타일 소스 bounds
 

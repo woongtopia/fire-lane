@@ -7,6 +7,7 @@ let overlayNumber = 0;
 // 현재 마커의 선언을 그대로 읽는다. 숫자 크기·줌 경계·핀 모양을 복제하지 않는다.
 function markerValue(value,properties,zoom){
   if(!Array.isArray(value)) return value;
+  if(value[0] === "literal") return value[1];
   if(value[0] === "get") return properties[value[1]];
   if(value[0] === "zoom") return zoom;
   if(value[0] === "match"){
@@ -44,19 +45,30 @@ function createMarkerMask(map,defs,id){
     if(!pixels?.data || !(pixels.width > 0 && pixels.height > 0 && image.pixelRatio > 0)) return null;
     let cached = icons.get(name);
     if(cached?.pixels === pixels.data) return cached;
-    const path = cached?.path || document.createElementNS(NS,"path");
+    const path = cached?.path || document.createElementNS(NS,"g");
     if(!cached){ path.id = `${id}-icon-${icons.size}`; defs.appendChild(path); }
     // 화면 여백 전체를 뚫지 않는다. 투명 픽셀은 경로가 그대로 이어진다.
-    const rows = [];
+    const rows = new Map();
     for(let y=0;y<pixels.height;y++){
-      let start = null;
+      let start = 0, alpha = 0;
       for(let x=0;x<=pixels.width;x++){
-        const opaque = x<pixels.width && pixels.data[(y*pixels.width+x)*4+3] > 0;
-        if(opaque && start === null) start = x;
-        if(!opaque && start !== null){ rows.push(`M${start} ${y}h${x-start}v1h${start-x}Z`); start = null; }
+        const next = x<pixels.width ? pixels.data[(y*pixels.width+x)*4+3] : 0;
+        if(next === alpha) continue;
+        if(alpha){
+          if(!rows.has(alpha)) rows.set(alpha,[]);
+          rows.get(alpha).push(`M${start} ${y}h${x-start}v1h${start-x}Z`);
+        }
+        start = x; alpha = next;
       }
     }
-    path.setAttribute("d",rows.join(""));
+    // 부드러운 글로우의 낮은 alpha까지 경로를 완전히 잘라내지 않는다.
+    path.replaceChildren(...[...rows].map(([alpha,segments])=>{
+      const shape=document.createElementNS(NS,"path");
+      shape.setAttribute("d",segments.join(""));
+      shape.setAttribute("fill","black");
+      shape.setAttribute("fill-opacity",String(alpha/255));
+      return shape;
+    }));
     cached = {path,pixels:pixels.data,width:pixels.width,height:pixels.height,pixelRatio:image.pixelRatio};
     icons.set(name,cached); return cached;
   }

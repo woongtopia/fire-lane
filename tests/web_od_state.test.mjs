@@ -26,8 +26,12 @@ async function setup(t,{demo=false,widthDemo=false,autoStart=false,beforeInit=nu
   globalThis.maplibregl = { LngLat:class { distanceTo(){ return 100; } } };
   const noop = () => {};
   w.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, {
-    get:(_target, key) => key === "getImageData"
-      ? () => ({ data:new Uint8ClampedArray(4), width:1, height:1 }) : noop,
+    get:(_target, key) => {
+      if(key === "getImageData")
+        return () => ({ data:new Uint8ClampedArray(4), width:1, height:1 });
+      if(key === "createRadialGradient") return () => ({ addColorStop:noop });
+      return noop;
+    },
   });
   const sources = new Map(), events = new Map(), frames = [], layers = new Map(), jumps = [];
   S.map = {
@@ -1250,8 +1254,6 @@ test("GIS 화면에서 발표 예시와 전체·골목 확대를 사용해도 �
 test("장소 변경과 맞바꾸기 이후에도 차단·허용 가정은 명시적으로 해제할 때까지 유지한다", async t => {
   const ui = await setup(t,{demo:true});
   await comparisonFixture();
-  const { setMiniComparison } = await import("../web/js/demo/minimap.js");
-  assert.doesNotThrow(() => setMiniComparison(null), "미니맵을 초기화하지 않은 하네스도 해제를 처리한다");
   ui.find('[data-act="demo"]').click();
   const roadStart = ui.sources.get("compare-baseline").data.features[0].geometry.coordinates[0];
   ui.find('[data-act="pick"][data-role="from"]').click();
@@ -1277,5 +1279,4 @@ test("장소 변경과 맞바꾸기 이후에도 차단·허용 가정은 명시
   assert.equal(ui.find(".compare-demo-note"), null);
   assert.equal(ui.find('[data-act="compare-detail"]'), null);
   assert.ok(ui.sources.get("compare-vehicle").data.features.some(f => f.properties.seg_uid === "DM-193292-283547-YR44"));
-  assert.doesNotThrow(() => setMiniComparison(null));
 });

@@ -3,7 +3,6 @@
 import { S } from "../state.js";
 import { roadWidths, roadWidthTooltipHTML } from "./road-widths.js";
 import { PXM } from "../layers/segments.js";
-import { setMiniComparison, setMiniVerdictsVisible, setMiniRouteVerdicts, setMiniWidthOverview } from "./minimap.js";
 import { createRouteOverlay } from "./route-overlay.js";
 import { demoVerdictColor, demoVerdictOpacity, widthTooltipHTML } from "./vehicle-width.js";
 
@@ -128,6 +127,9 @@ export function initComparison(){
   map.addLayer({id:"compare-points-label",type:"symbol",source:"compare-points",minzoom:18,
     layout:{"text-field":["get","label"],"text-size":15,"text-anchor":"top","text-offset":[0,0.8],"text-allow-overlap":true},
     paint:{"text-color":"#ffffff","text-halo-color":"#101623","text-halo-width":2.5}});
+  // 뒤늦게 추가한 데모 판정선 위로 사진 도로를 올리고 CCTV·OD 표지는 그 위에 둔다.
+  for(const id of ["cctv-photo-road-halo","cctv-photo-road-line"])
+    if(map.getLayer?.(id)) map.moveLayer?.(id);
   // SVG 경로의 아이콘 마스크 안에서도 native 판정선이 마커를 덮지 않게 한다.
   for(const id of ["m-cctv-sign","od-dot","od-pin"])
     if(map.getLayer?.(id)) map.moveLayer?.(id);
@@ -139,15 +141,11 @@ export function clearComparison({preserveView=false}={}){
   routeOverlay?.clear();
   put("demo-overview",[]);
   if(S.map.getLayer?.("demo-overview-line")) S.map.setLayoutProperty("demo-overview-line","visibility","none");
-  setMiniWidthOverview(null);
   if(hiddenVerdictLayer){
     const {map,visibility} = hiddenVerdictLayer;
     if(map.getLayer("seg-l")) map.setLayoutProperty("seg-l","visibility",visibility);
     hiddenVerdictLayer = null;
   }
-  setMiniVerdictsVisible(true);
-  setMiniRouteVerdicts([]);
-  if(!preserveView) setMiniComparison(null);
   if(!preserveView) clearWidthTip();
   document.body.classList.remove("route-comparing");
   const key = document.querySelector("#compare-map-key");
@@ -160,11 +158,9 @@ export function drawComparison(result, demo = false,{preserveView=false}={}){
   if(!result){ clearWidthTip(); return; }
   // 전체 판정선은 숨기고 계산 결과에 포함된 도로만 별도 표시한다.
   hideSourceVerdicts();
-  setMiniVerdictsVisible(false);
   const verdictFeatures = [result.baseline,result.vehicle].flatMap(route => route?.ok ? route.features : []);
   put("compare-verdicts",verdictFeatures);
   updateWidthTip(verdictFeatures);
-  setMiniRouteVerdicts(verdictFeatures);
   document.body.classList.add("route-comparing");
   const accessLines = [], points = [];
   for(const kind of ["baseline", "vehicle"]){
@@ -188,13 +184,6 @@ export function drawComparison(result, demo = false,{preserveView=false}={}){
       point([126.92636,35.14842], "서쪽 골목 · 통행 불가 가정", COLORS.baseline),
       point([126.926737,35.14855], result.widthDemo ? "동쪽 골목 · 차량 폭 조건 확인" : "동쪽 골목 · 통행 가능 가정", COLORS.vehicle));
   }
-  // 차량 경로 실패·가정 해제에도 일반 경로와 현재 색상은 미니맵에 남긴다.
-  if(result.baseline?.ok || result.vehicle?.ok) setMiniComparison({
-    baseline:result.baseline?.ok ? result.baseline.features : [],
-    vehicle:result.vehicle?.ok ? result.vehicle.features : [],
-    focusFeatures:result.focusFeatures || (demo ? result.assumedFeatures : result.aiFeatures?.length ? result.aiFeatures : verdictFeatures),colors:COLORS,
-    widthDemo:result.widthDemo,assumed:demo},{preserveView});
-  else setMiniComparison(null);
   put("compare-access",accessLines);
   put("compare-points",points);
   const key = mapKey();
@@ -225,9 +214,6 @@ export function drawWidthOverview(result,{preserveView=false}={}){
   put("demo-overview",features);
   updateWidthTip(features);
   S.map.setLayoutProperty("demo-overview-line","visibility","visible");
-  setMiniComparison(null,{preserveView});
-  setMiniWidthOverview(features);
-  setMiniVerdictsVisible(false);
   mapKey().innerHTML = `<b>① 전체 도로 · 차량 폭 판정</b>
     <div>${features.length}개 구간 · 차량 폭을 바꾸면 색이 바뀝니다</div>
     <small>${widthBasisHTML(result.widthDemo)}<br>주변 연결 도로 포함 · 원본 지도와 같은 범위<br>${widthSourceText(result.widthDemo)}<br>확인 후 ② 선택 경로 비교</small>`;

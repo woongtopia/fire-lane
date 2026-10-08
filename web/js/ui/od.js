@@ -79,7 +79,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g,
 const coordText = c => `${c[0].toFixed(5)}, ${c[1].toFixed(5)}`;
 
 /* 직선거리. 거리 공식을 또 구현하지 않고 maplibre 의 LngLat.distanceTo 를
-   쓴다(ui/minimap.js 가 쓰는 것과 같다). */
+   쓴다. */
 function straightMeters(){
   if(!(OD.from && OD.to)) return null;
   const L = ([lng, lat]) => new maplibregl.LngLat(lng, lat);

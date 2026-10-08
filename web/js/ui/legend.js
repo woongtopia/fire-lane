@@ -4,28 +4,9 @@
      데이터가 바뀔 때 조용히 어긋난다.
    ★ 지도와 범례가 다른 색이면 범례가 거짓말이 된다. vColor() 하나를 본다.
    ──────────────────────────────────────────────────────────── */
-import { CONFIG } from "../config-access.js";
 import { S } from "../state.js";
 import { $ } from "../dom.js";
 import { VERDICT, vColor } from "../verdict.js";
-
-export function buildPoiLegend(poi){
-  {
-    const host = $("#poi-legend");
-    if(host){
-      const n = {};
-      poi.features.forEach(f=>{ const c=f.properties.cat; n[c]=(n[c]||0)+1; });
-      const named = Object.keys(CONFIG.poi.color).filter(k=>k!=="other");
-      const rest  = Object.entries(n).filter(([k])=>!named.includes(k))
-                          .reduce((a,[,v])=>a+v, 0);
-      host.innerHTML =
-        named.map(k=>`<div class="mk"><i style="background:${CONFIG.poi.color[k]}"></i>${k}
-                      <span>${n[k]||0}</span></div>`).join("") +
-        `<div class="mk"><i style="background:${CONFIG.poi.color.other}"></i>${CONFIG.poi.otherLabel}
-         <span>${rest}</span></div>`;
-    }
-  }
-}
 
 export function buildVerdictLegend(seg){
   const cnt = {};

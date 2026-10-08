@@ -116,11 +116,10 @@ export async function loadInitial() {
   //   어떤 파일은 스탬프 없이 나가고 어떤 파일은 붙는다.
   const view = await loadView();
   const keys = [...BASE_KEYS, ...markerKeys()];
-  const [data, mask, maskSoft, routeVehicle] = await Promise.all([
+  const [data, mask, routeVehicle] = await Promise.all([
     loadAll(keys),
     load("mask"),
-    load("mask_soft"),
     loadJson("route_vehicle"),   // 차량 비용 경로. 없으면 null
   ]);
-  return { ...data, view, mask, maskSoft, routeVehicle };
+  return { ...data, view, mask, routeVehicle };
 }

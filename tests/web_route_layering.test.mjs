@@ -8,12 +8,15 @@ globalThis.CONFIG = vm.runInNewContext(
 const {S} = await import("../web/js/state.js");
 const {initRoute} = await import("../web/js/ui/route.js");
 const {segColor} = await import("../web/js/layers/segments.js");
+const {addPhotoRoadHighlight} = await import("../web/js/layers/photo-road.js");
 
 test("공통 지도는 판정색 위·시설과 출발도착 핀 아래에 파란 채움·흰 외곽·흰 진행 화살표를 그린다", async () => {
   const layers = [], callbacks = new Map(), images = new Map();
   const map = {
     on(event, callback){ callbacks.set(event, callback); },
     addSource(){},
+    getSource:id => id === "seg" ? {} : undefined,
+    getStyle:() => ({layers}),
     hasImage(id){ return images.has(id); },
     addImage(id, data, options){ images.set(id, { data, options }); },
     getLayer(id){ return layers.find(layer => layer.id === id); },
@@ -38,14 +41,14 @@ test("공통 지도는 판정색 위·시설과 출발도착 핀 아래에 파�
     createMap:() => (S.map = map),
     addMask:add("mask"), addBoundary:add("boundary"), addBuildings:add("bld-3d"),
     addHydrantPulse:() => { add("hyd-pulse2")(); add("hyd-pulse")(); },
-    addSegments:add("seg-l"),
+    addSegments:add("seg-l"), addPhotoRoadHighlight,
     addCoverage:() => map.addLayer({id:"coverage"}, "seg-l"),
     addMarkers:add("mk-3d"), addSigns:add("m-cctv-sign"),
     addPoles:add("poles"), addPoi:add("poi"), initDefaultOD:add("od-pin"),
     initRoute,
     bindMarkerPopups:noop, placeSigns:noop, syncCctv:noop, bindTooltip:noop,
-    bindPolePopups:noop, buildPoiLegend:noop, buildVerdictLegend:noop,
-    renderStats:noop, initDefaultMiniMap:noop, buildToggleRows:noop,
+    bindPolePopups:noop, buildVerdictLegend:noop,
+    renderStats:noop, buildToggleRows:noop,
     bindToggles:noop, bindDispatchFab:noop,
   };
   // 부트스트랩 호출 순서는 실제 코드를 실행하고, 데이터 로딩·지도 주변 기능만 대체한다.
@@ -65,6 +68,11 @@ test("공통 지도는 판정색 위·시설과 출발도착 핀 아래에 파�
   for(const id of ["mk-3d", "m-cctv-sign", "poi", "od-pin"])
     assert.ok(index("od-route-arrows-l") < index(id), `${id}가 안내선과 화살표에 가리지 않는다`);
   assert.ok(index("od-route-arrows-l") < index("od-access-l"), "접근 미확인 보조선도 읽을 수 있다");
+  for(const id of ["cctv-photo-road-halo","cctv-photo-road-line"]){
+    assert.ok(index("seg-l") < index(id), "사진 연결 도로는 판정선 위에 표시한다");
+    assert.ok(index(id) < index("m-cctv-sign"), "사진 도로가 CCTV 아이콘을 가리지 않는다");
+    assert.ok(index(id) < index("od-pin"), "사진 도로가 출발·도착 핀을 가리지 않는다");
+  }
   const paint = map.getLayer("od-route-l").paint;
   assert.equal(paint["line-opacity"], 1);
   assert.equal(paint["line-color"], "#0788f5", "중심 채움은 파란색이다");
@@ -118,7 +126,7 @@ test("라이트·다크 전환은 선택 경로의 판정색 띠도 원래 도�
   const source = readFileSync(new URL("../web/js/ui/theme.js", import.meta.url), "utf8")
     .replace(/^import .+;\r?$/gm, "").replace(/export function /g, "function ");
   const setTheme = vm.runInNewContext(source + "\nsetTheme;", {
-    S, CONFIG, document, segColor, USE_VWORLD:true, syncPoleHeat(){}, styleMiniTheme(){},
+    S, CONFIG, document, segColor, USE_VWORLD:true,
   });
   try {
     let lightColor;

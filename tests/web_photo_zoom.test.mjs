@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import test from "node:test";
-import {createPhotoZoom} from "../web/js/demo/photo-zoom.js";
+import {createPhotoZoom} from "../web/js/ui/photo-zoom.js";
 
 const {JSDOM} = createRequire(import.meta.url)("jsdom");
 
@@ -187,7 +187,7 @@ function photoPosition(stage){
   return {left:value("--photo-left"),top:value("--photo-top")};
 }
 
-test("사진 왼쪽 정보 아이콘의 기준 위치가 세로 사진 확대·이동·크기 변경·맞춤을 따른다",t=>{
+test("사진 왼쪽 위치 이동 아이콘의 기준 위치가 세로 사진 확대·이동·크기 변경·맞춤을 따른다",t=>{
   const ui=setup(t);
   ui.loaded({width:400,height:800});
   assert.deepEqual(photoPosition(ui.stage),{left:250,top:0},"800×600 안의 300×600 사진");
