@@ -90,6 +90,23 @@ async function checkPull({ github, repo, listed, requestReview, targetUrl, core 
       const { data: current } = await github.rest.pulls.get({ ...repo, pull_number: pr.number });
       if (!active(current)) return { number: pr.number, state: "skipped" };
       if (current.head?.sha !== knownHead || current.draft !== pr.draft) continue;
+      if (result.state === "success") {
+        // 처음 목록을 읽은 뒤 다른 PR이 같은 head로 바뀔 수 있다. SHA에 붙는
+        // 성공을 게시하기 직전 현재 열린 dev PR의 소유 관계를 다시 확인한다.
+        const currentPulls = await github.paginate(github.rest.pulls.list, {
+          ...repo, state: "open", base: POLICY.base, per_page: 100,
+        });
+        if (!Array.isArray(currentPulls)) throw new Error("PR 목록 API 응답이 배열이 아닙니다.");
+        const peers = currentPulls.filter((candidate) => active(candidate)
+          && candidate.head?.sha === knownHead);
+        const listedCurrent = peers.find((candidate) => candidate.number === pr.number);
+        if (!listedCurrent || listedCurrent.draft !== pr.draft) continue;
+        if (peers.length > 1) {
+          await status(github, repo, knownHead, "failure", "같은 커밋의 dev PR이 여러 개입니다. 검토할 PR을 하나로 정리하세요.", targetUrl);
+          core.info(`PR #${pr.number}: 현재 head를 공유하는 dev PR이 있어 승인을 차단했습니다.`);
+          return { number: pr.number, state: "failure", reviewer: result.reviewer, reason: "duplicate-head" };
+        }
+      }
       await status(github, repo, knownHead, result.state, result.reason, targetUrl);
       core.info(`PR #${pr.number}: ${result.reason}`);
       return { number: pr.number, ...result };

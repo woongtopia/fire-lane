@@ -23,7 +23,7 @@ const context = (overrides = {}) => ({
   payload: { action: "opened", pull_request: pr() }, ...overrides,
 });
 
-function harness({ pulls = [pr()], reviews = [review()], get, errorAt, postError } = {}) {
+function harness({ pulls = [pr()], reviews = [review()], get, list, errorAt, postError } = {}) {
   const calls = { statuses: [], requests: [], gets: [], lists: [], warnings: [], infos: [] };
   const github = {
     rest: {
@@ -47,7 +47,7 @@ function harness({ pulls = [pr()], reviews = [review()], get, errorAt, postError
       calls.lists.push(args);
       if (endpoint === github.rest.pulls.list) {
         if (errorAt === "list") throw new Error("PR list unavailable");
-        return pulls;
+        return list ? list(calls.lists.filter((call) => call.state === "open").length) : pulls;
       }
       if (endpoint === github.rest.pulls.listReviews) {
         if (errorAt === "reviews") throw new Error("reviews unavailable");
@@ -165,6 +165,46 @@ test("같은 SHA를 가진 다른 PR의 승인을 빌려 통과할 수 없다", 
   assert.equal(h.calls.statuses.some((s) => s.state === "success"), false);
 });
 
+test("목록 조회 뒤 두 PR의 head가 같아지면 다른 PR의 승인으로 성공을 덮어쓰지 않는다", async () => {
+  const listed = [pr(), pr({ number: 43, head: { sha: NEXT } })];
+  const current = listed.map((candidate) => ({ ...candidate, head: { sha: NEXT } }));
+  const h = harness({
+    pulls: listed,
+    list: (count) => count === 1 ? listed : current,
+    get: (_count, args) => current.find((candidate) => candidate.number === args.pull_number),
+    reviews: (args) => args.pull_number === 43 ? [review({ commit_id: NEXT })] : [],
+  });
+  const result = await run({ ...h, context: context() });
+  assert.equal(result[0].state, "failure");
+  assert.equal(result[1].reason, "duplicate-head");
+  assert.equal(h.calls.statuses.findLast((s) => s.sha === NEXT).state, "failure");
+  assert.equal(h.calls.statuses.some((s) => s.state === "success"), false);
+});
+
+test("성공 전 현재 head 소유 목록을 확인하지 못하면 승인 대신 failure를 기록한다", async () => {
+  for (const invalidResponse of [false, true]) {
+    const h = harness({ list: (count) => {
+      if (count === 1) return [pr()];
+      if (invalidResponse) return null;
+      throw new Error("PR list refresh unavailable");
+    } });
+    await assert.rejects(run({ ...h, context: context() }));
+    assert.equal(h.calls.statuses.at(-1).state, "failure");
+    assert.equal(h.calls.statuses.some((s) => s.state === "success"), false);
+  }
+});
+
+test("중복 PR이 dev에서 다른 base로 이동한 edited에서도 남은 PR 상태를 갱신한다", async () => {
+  const h = harness();
+  const moved = pr({ number: 43, base: { ref: "main" } });
+  const result = await run({ ...h, context: context({
+    ref: "refs/heads/main", payload: { action: "edited", pull_request: moved },
+  }) });
+  assert.equal(result[0].state, "success");
+  assert.ok(h.calls.lists.filter((call) => call.state === "open").every((call) => call.base === "dev"));
+  assert.equal(h.calls.requests.length, 0);
+});
+
 test("목록·PR·리뷰 API 오류는 알려진 head에 failure를 남기고 실행도 실패한다", async () => {
   for (const errorAt of ["list", "get", "reviews"]) {
     const h = harness({ errorAt });
@@ -200,6 +240,9 @@ test("workflow는 신뢰된 dev만 checkout하고 signal은 권한·checkout·�
   const main = read("dev-review.yml");
   const signal = read("dev-review-signal.yml");
   assert.match(main, /pull_request_target:/);
+  const targetTrigger = main.split("  pull_request_target:")[1].split("  workflow_run:")[0];
+  assert.doesNotMatch(targetTrigger, /branches(?:-ignore)?:/);
+  assert.match(targetTrigger, /types: \[[^\]]*closed[^\]]*edited[^\]]*\]/);
   assert.match(main, /workflow_run:\s*\n\s*workflows: \[Dev review signal\]/);
   assert.match(main, /ref: refs\/heads\/dev\s*\n\s*persist-credentials: false/);
   assert.match(main, /contents: read/);

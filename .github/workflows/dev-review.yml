@@ -3,8 +3,8 @@ name: Dev designated review
 # PR의 코드/산출물은 실행하지 않는다. 기본 dev의 도구가 API만 조회한다.
 on:
   pull_request_target:
-    branches: [dev]
-    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft]
+    # dev에서 다른 base로 옮긴 edited/closed도 남은 dev PR의 상태를 갱신한다.
+    types: [opened, synchronize, reopened, closed, edited, ready_for_review, converted_to_draft]
   workflow_run:
     workflows: [Dev review signal]
     types: [completed]
