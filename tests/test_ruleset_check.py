@@ -100,11 +100,11 @@ def test_branch_transition_rejects_policy_regressions(remote, capsys, fault):
 
 @pytest.mark.parametrize("fault", ["approval", "designated_check", "stale_approval"])
 def test_dev_designated_review_policy(remote, capsys, fault):
-    """승인 수만 올리고 지정자·최신 커밋 검사를 빠뜨린 설정을 거부한다."""
+    """독립 작업을 막는 일괄 승인 요구와 조건부 승인 검사 누락을 거부한다."""
     trunk = remote[f"repos/{ruleset_check.REPO}/rulesets/trunk"]
     pr = next(r["parameters"] for r in trunk["rules"] if r["type"] == "pull_request")
     if fault == "approval":
-        pr["required_approving_review_count"] = 0
+        pr["required_approving_review_count"] = 1
     elif fault == "stale_approval":
         pr["dismiss_stale_reviews_on_push"] = False
     else:

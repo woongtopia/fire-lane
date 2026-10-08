@@ -63,7 +63,7 @@ EXPECT = {
         "merge": ["merge"], "checks": ["contract-shared", "contract-strict"],
     },
     "trunk": {
-        "ref": "refs/heads/dev", "approvals": 1, "codeowners": False,
+        "ref": "refs/heads/dev", "approvals": 0, "codeowners": False,
         "merge": ["merge"],
         "checks": ["contract-shared", DEV_REVIEW_POLICY["status_context"]],
         "dismiss_stale_reviews": True,

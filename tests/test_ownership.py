@@ -167,3 +167,45 @@ def test_route_ownership_preserves_gis_review_and_strict_checks():
     assert "@marscoolcat" in owners_of("tests/test_contract.py")
     assert is_strict("tests/test_contract.py")
     assert owners_of("src/firelane/width.py") == {"@gayeoniii"}
+
+
+def test_infra_and_scene3d_ownership_preserve_shared_review():
+    """3D·인프라의 전용 경계를 나누고 공통 검토자·검사 강도는 보존한다."""
+    from owned_paths import is_strict
+
+    assert owners_of("README.md") == {"@diyon13"}
+    for path in (
+        "scene3d/index.html", "scene3d/integrated/style.css",
+        "scene3d/vehicles/playground/main.js",
+    ):
+        assert owners_of(path) == {"@wlsdnr052475"}, path
+        assert not is_strict(path), path
+
+    for path in (
+        ".github/CODEOWNERS", ".github/workflows/contract.yml",
+        ".githooks/pre-commit", ".gitignore", ".gitattributes",
+        "tools/ruleset_check.py", "tests/test_ruleset_check.py",
+    ):
+        assert owners_of(path) == {"@diyon13"}, path
+        assert is_strict(path), path
+
+    for path in (
+        "tests/scene3d_scene_package.test.mjs",
+        "tests/scene3d_route_parity.test.mjs",
+        "tests/test_scene3d_preserved_bytes.py",
+    ):
+        assert owners_of(path) == {"@wlsdnr052475"}, path
+        assert is_strict(path), path
+
+    for path in (
+        "docs/MASTER.md", "docs/PLAN.md", "docs/DECISIONS.md",
+        "tests/test_ownership.py", "tools/owned_paths.py",
+    ):
+        assert owners_of(path) == {"@diyon13", "@wlsdnr052475"}, path
+        assert is_strict(path), path
+    assert owners_of("src/contracts/__init__.py") == {
+        "@marscoolcat", "@gayeoniii", "@diyon13", "@wlsdnr052475",
+    }
+    assert is_strict("src/contracts/__init__.py")
+    assert owners_of("Dockerfile") == {"@diyon13", "@gayeoniii"}
+    assert owners_of("docker-compose.yml") == {"@diyon13", "@gayeoniii"}

@@ -1,6 +1,5 @@
 {
   "base_branch": "dev",
   "primary_reviewer": "diyon13",
-  "author_fallback_reviewer": "gayeoniii",
   "status_context": "dev-designated-review"
 }

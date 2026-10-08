@@ -1,63 +1,178 @@
 "use strict";
 
+const { execFileSync } = require("node:child_process");
+const path = require("node:path");
+class PolicyError extends Error {}
+
 // 승인 정책은 JSON 정본에서 읽는다. PR 코드나 산출물을 실행하지 않고 API 값만 검사한다.
 const configured = require("../.github/dev-review-policy.json");
 const CONTEXT = configured.status_context;
 const POLICY = Object.freeze({
   base: configured.base_branch,
   primary: configured.primary_reviewer,
-  alternate: configured.author_fallback_reviewer,
   signalWorkflow: "Dev review signal",
   maxHeadAttempts: 3,
 });
-if (![CONTEXT, POLICY.base, POLICY.primary, POLICY.alternate].every((value) =>
-  typeof value === "string" && value.trim()) || POLICY.primary === POLICY.alternate) {
-  throw new Error("dev 승인 정책에 서로 다른 지정 리뷰어와 브랜치·검사명이 필요합니다.");
+if (![CONTEXT, POLICY.base, POLICY.primary].every((value) =>
+  typeof value === "string" && value.trim())) {
+  throw new Error("dev 승인 정책에 지정 리뷰어와 브랜치·검사명이 필요합니다.");
 }
 
 const login = (value) => String(value || "").toLowerCase();
 const active = (pr) => pr.state === "open" && pr.base?.ref === POLICY.base;
-const reviewerFor = (author) => login(author) === POLICY.primary
-  ? POLICY.alternate : POLICY.primary;
 
-function evaluateReview(pr, reviews) {
+function readOwnership(paths, codeowners) {
+  // 기본 dev에서 checkout한 기존 Python 파서만 실행한다. 경로는 stdin의 데이터다.
+  const output = execFileSync(process.platform === "win32" ? "python" : "python3", [
+    path.join(__dirname, "owned_paths.py"), "--resolve-json",
+  ], { input: JSON.stringify({ paths, ...(codeowners === undefined ? {} : { codeowners }) }),
+    encoding: "utf8", shell: false, windowsHide: true,
+    env: { ...process.env, PYTHONUTF8: "1" } });
+  return JSON.parse(output);
+}
+
+function parseImpact(body, knownOwners, author) {
+  const fields = { "영향 담당자": [], "영향 근거": [] };
+  let fence = null;
+  for (const line of String(body || "").replace(/<!--[\s\S]*?(?:-->|$)/g, "").split(/\r?\n/)) {
+    const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (marker) {
+      if (!fence) fence = marker[1];
+      else if (marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
+      continue;
+    }
+    if (fence || /^(?: {4}| {0,3}\t)/.test(line)) continue;
+    const match = line.match(/^ {0,3}(영향 담당자|영향 근거):\s*(.*?)\s*$/);
+    if (match) fields[match[1]].push(match[2]);
+  }
+  if (Object.values(fields).some((values) => values.length !== 1 || !values[0])) {
+    throw new PolicyError("본문에 영향 담당자와 영향 근거를 각각 한 번 명시해야 합니다.");
+  }
+  if (/^(?:\.{3}|…|TODO|미작성|-)$/i.test(fields["영향 근거"][0])) {
+    throw new PolicyError("영향 근거에 실제 확인한 범위를 적어야 합니다.");
+  }
+  const raw = fields["영향 담당자"][0];
+  if (raw === "없음") return [];
+  const handles = raw.split(",").map((item) => login(item.trim()));
+  const known = new Set(knownOwners.map(login));
+  if (handles.some((handle) => !/^@[a-z0-9-]+$/.test(handle) || !known.has(handle)
+      || handle === `@${login(author)}`) || new Set(handles).size !== handles.length) {
+    throw new PolicyError("영향 담당자는 CODEOWNERS의 외부 담당자 핸들을 중복 없이 적어야 합니다.");
+  }
+  return handles.map((handle) => handle.slice(1));
+}
+
+function changedPaths(pr, files) {
+  if (!Array.isArray(files) || !Number.isInteger(pr.changed_files)
+      || pr.changed_files < 1 || pr.changed_files > 3000 || files.length !== pr.changed_files) {
+    throw new PolicyError("PR의 변경 파일 전체를 확인하지 못했습니다(최대 3000개). PR 범위를 나누세요.");
+  }
+  const paths = new Set();
+  for (const file of files) {
+    if (typeof file.filename !== "string" || !file.filename
+      || (file.status === "renamed" && !file.previous_filename)) {
+      throw new PolicyError("변경 파일 또는 이름 변경 전 경로를 확인하지 못했습니다.");
+    }
+    paths.add(file.filename);
+    if (file.previous_filename) paths.add(file.previous_filename);
+  }
+  if (new Set(files.map((file) => file.filename)).size !== files.length) {
+    throw new PolicyError("변경 파일 목록이 중복되어 전체 범위를 확정하지 못했습니다.");
+  }
+  return [...paths];
+}
+
+function reviewersForImpact(pr, paths, ownership) {
+  if (!ownership || !Array.isArray(ownership.known_owners) || !ownership.owners) {
+    throw new PolicyError("CODEOWNERS 조회 결과를 확인하지 못했습니다.");
+  }
+  const required = new Set(parseImpact(pr.body, ownership.known_owners, pr.user?.login));
+  const known = new Set(ownership.known_owners.map(login));
+  for (const filename of paths) {
+    const owners = ownership.owners[filename];
+    if (!Array.isArray(owners) || !owners.length) throw new PolicyError(`소유자를 확인하지 못한 경로: ${filename}`);
+    for (const owner of owners) {
+      const handle = login(owner);
+      if (!/^@[a-z0-9-]+$/.test(handle) || !known.has(handle)) {
+        throw new PolicyError("개인 담당자로 해석하지 못한 CODEOWNERS 항목이 있습니다.");
+      }
+      if (handle !== `@${login(pr.user.login)}`) required.add(handle.slice(1));
+    }
+  }
+  return [...required].sort();
+}
+
+function evaluateReview(pr, reviews, reviewers) {
   if (!Array.isArray(reviews)) throw new Error("리뷰 API 응답이 배열이 아닙니다.");
-  const reviewer = reviewerFor(pr.user?.login);
+  if (!Array.isArray(reviewers)) throw new Error("필수 리뷰어를 먼저 확인해야 합니다.");
   if (!pr.user?.login || !pr.head?.sha) {
     throw new Error("PR 작성자 또는 현재 커밋을 확인하지 못했습니다.");
   }
-  if (pr.draft) return { state: "failure", reviewer, reason: "초안 PR은 검토 준비 뒤 승인합니다." };
-  const decisive = reviews.filter((review) => login(review.user?.login) === reviewer
-    && !["COMMENTED", "PENDING"].includes(review.state))
-    .sort((a, b) => Number(b.id) - Number(a.id));
-  const latest = decisive[0];
-  if (!latest) return { state: "failure", reviewer, reason: `@${reviewer}의 승인이 필요합니다.` };
-  if (latest.state !== "APPROVED") {
-    return { state: "failure", reviewer, reason: `@${reviewer}의 최신 승인이 없거나 취소됐습니다.` };
+  if (pr.draft) return { state: "failure", reviewers, reason: "초안 PR은 검토 준비 뒤 승인합니다." };
+  const missing = reviewers.filter((reviewer) => {
+    const latest = reviews.filter((review) => login(review.user?.login) === reviewer
+      && !["COMMENTED", "PENDING"].includes(review.state))
+      .sort((a, b) => Number(b.id) - Number(a.id))[0];
+    return latest?.state !== "APPROVED" || latest.commit_id !== pr.head.sha;
+  });
+  if (missing.length) {
+    return { state: "failure", reviewers, missing, reason: `${missing.map((name) => `@${name}`).join(", ")}의 현재 커밋 승인이 필요합니다.` };
   }
-  if (latest.commit_id !== pr.head.sha) {
-    return { state: "failure", reviewer, reason: `새 커밋에 @${reviewer}의 재승인이 필요합니다.` };
+  return { state: "success", reviewers, missing: [], reason: reviewers.length
+    ? "필요한 담당자 모두 현재 커밋을 승인했습니다."
+    : "독립 작업: 다른 파트의 승인 대상이 없습니다." };
+}
+
+async function inspectPull({ github, repo, pr, resolveOwnership = readOwnership }) {
+  let reviewers = [POLICY.primary];
+  if (login(pr.user?.login) === POLICY.primary) {
+    if (!pr.base?.sha) throw new Error("PR 기준 브랜치의 커밋을 확인하지 못했습니다.");
+    const files = await github.paginate(github.rest.pulls.listFiles, {
+      ...repo, pull_number: pr.number, per_page: 100,
+    });
+    const paths = changedPaths(pr, files);
+    // 실행 코드는 신뢰 dev이며 소유권 데이터도 PR base의 정확한 커밋에서 읽는다.
+    const { data } = await github.rest.repos.getContent({
+      ...repo, path: ".github/CODEOWNERS", ref: pr.base.sha,
+    });
+    if (data?.type !== "file" || data.encoding !== "base64" || typeof data.content !== "string"
+      || !data.content.trim() || data.size > 3 * 1024 * 1024) {
+      throw new Error("기준 커밋의 CODEOWNERS를 읽지 못했습니다.");
+    }
+    const source = Buffer.from(data.content, "base64").toString("utf8");
+    reviewers = reviewersForImpact(pr, paths, await resolveOwnership(paths, source));
   }
-  return { state: "success", reviewer, reason: `@${reviewer}가 현재 커밋을 승인했습니다.` };
+  const reviews = await github.paginate(github.rest.pulls.listReviews, {
+    ...repo, pull_number: pr.number, per_page: 100,
+  });
+  return { ...evaluateReview(pr, reviews, reviewers), reviews };
+}
+
+function sameScope(before, after, includeFileCount = true) {
+  return before.head?.sha === after.head?.sha && before.base?.sha === after.base?.sha
+    && before.base?.ref === after.base?.ref && before.draft === after.draft
+    && before.body === after.body && before.user?.login === after.user?.login
+    && (!includeFileCount || before.changed_files === after.changed_files);
 }
 
 async function status(github, repo, sha, state, description, targetUrl) {
   if (!sha) return;
   await github.rest.repos.createCommitStatus({
-    ...repo, sha, state, context: CONTEXT, description,
+    ...repo, sha, state, context: CONTEXT, description: [...description].slice(0, 140).join(""),
     ...(targetUrl ? { target_url: targetUrl } : {}),
   });
 }
 
-async function failKnownHead(github, repo, sha, targetUrl, core) {
+async function failKnownHead(github, repo, sha, targetUrl, core,
+  reason = "승인 상태를 확인하지 못했습니다. 검사를 다시 실행하세요.") {
   try {
-    await status(github, repo, sha, "failure", "승인 상태를 확인하지 못했습니다. 검사를 다시 실행하세요.", targetUrl);
+    await status(github, repo, sha, "failure", reason, targetUrl);
   } catch {
     core.warning("승인 검사 실패 상태도 게시하지 못했습니다. GitHub API 연결을 확인하세요.");
   }
 }
 
-async function checkPull({ github, repo, listed, requestReview, targetUrl, core }) {
+async function checkPull({ github, repo, listed, requestReview, targetUrl, core, resolveOwnership }) {
   let knownHead = listed.head?.sha;
   try {
     // 읽기 실패가 예전 성공을 그대로 남기지 않도록 알려진 head부터 대기로 바꾼다.
@@ -70,26 +185,24 @@ async function checkPull({ github, repo, listed, requestReview, targetUrl, core 
         knownHead = pr.head.sha;
         await status(github, repo, knownHead, "pending", "새 커밋의 승인을 확인합니다.", targetUrl);
       }
-      const reviews = await github.paginate(github.rest.pulls.listReviews, {
-        ...repo, pull_number: pr.number, per_page: 100,
-      });
-      const result = evaluateReview(pr, reviews);
+      const { reviews, ...result } = await inspectPull({ github, repo, pr, resolveOwnership });
       // 자동 요청은 opened 한 번만. 재실행·지연 실행 때도 기존 요청/리뷰를 보존한다.
-      if (requestReview && !pr.draft
-        && !pr.requested_reviewers?.some((user) => login(user.login) === result.reviewer)
-        && !reviews.some((review) => login(review.user?.login) === result.reviewer)) {
+      const toRequest = result.reviewers.filter((reviewer) =>
+        !pr.requested_reviewers?.some((user) => login(user.login) === reviewer)
+        && !reviews.some((review) => login(review.user?.login) === reviewer));
+      if (requestReview && !pr.draft && toRequest.length) {
         try {
           await github.rest.pulls.requestReviewers({
-            ...repo, pull_number: pr.number, reviewers: [result.reviewer],
+            ...repo, pull_number: pr.number, reviewers: toRequest,
           });
         } catch {
-          core.warning(`PR #${pr.number}: 자동 리뷰 요청 실패. @${result.reviewer}에게 직접 요청하세요.`);
+          core.warning(`PR #${pr.number}: 자동 리뷰 요청 실패. ${toRequest.join(", ")}에게 직접 요청하세요.`);
         }
         requestReview = false;
       }
       const { data: current } = await github.rest.pulls.get({ ...repo, pull_number: pr.number });
       if (!active(current)) return { number: pr.number, state: "skipped" };
-      if (current.head?.sha !== knownHead || current.draft !== pr.draft) continue;
+      if (!sameScope(pr, current)) continue;
       if (result.state === "success") {
         // 처음 목록을 읽은 뒤 다른 PR이 같은 head로 바뀔 수 있다. SHA에 붙는
         // 성공을 게시하기 직전 현재 열린 dev PR의 소유 관계를 다시 확인한다.
@@ -100,11 +213,11 @@ async function checkPull({ github, repo, listed, requestReview, targetUrl, core 
         const peers = currentPulls.filter((candidate) => active(candidate)
           && candidate.head?.sha === knownHead);
         const listedCurrent = peers.find((candidate) => candidate.number === pr.number);
-        if (!listedCurrent || listedCurrent.draft !== pr.draft) continue;
+        if (!listedCurrent || !sameScope(pr, listedCurrent, false)) continue;
         if (peers.length > 1) {
           await status(github, repo, knownHead, "failure", "같은 커밋의 dev PR이 여러 개입니다. 검토할 PR을 하나로 정리하세요.", targetUrl);
           core.info(`PR #${pr.number}: 현재 head를 공유하는 dev PR이 있어 승인을 차단했습니다.`);
-          return { number: pr.number, state: "failure", reviewer: result.reviewer, reason: "duplicate-head" };
+          return { number: pr.number, state: "failure", reviewers: result.reviewers, reason: "duplicate-head" };
         }
       }
       await status(github, repo, knownHead, result.state, result.reason, targetUrl);
@@ -113,7 +226,8 @@ async function checkPull({ github, repo, listed, requestReview, targetUrl, core 
     }
     throw new Error("검사 중 PR이 계속 바뀌어 승인 상태를 확정하지 못했습니다.");
   } catch (error) {
-    await failKnownHead(github, repo, knownHead, targetUrl, core);
+    await failKnownHead(github, repo, knownHead, targetUrl, core,
+      error instanceof PolicyError ? error.message : undefined);
     throw error;
   }
 }
@@ -127,7 +241,7 @@ function acceptsEvent(context) {
     && run.status === "completed";
 }
 
-async function run({ github, context, core }) {
+async function run({ github, context, core, resolveOwnership }) {
   if (!acceptsEvent(context)) {
     core.info("이 이벤트에서는 dev 승인 검사를 실행하지 않습니다.");
     return [];
@@ -166,19 +280,23 @@ async function run({ github, context, core }) {
         continue;
       }
       results.push(await checkPull({
-        github, repo, listed: pr, targetUrl, core,
+        github, repo, listed: pr, targetUrl, core, resolveOwnership,
         requestReview: context.eventName === "pull_request_target"
           && context.payload.action === "opened"
           && context.payload.pull_request?.number === pr.number,
       }));
-    } catch {
+    } catch (error) {
       failures.push(pr.number);
-      core.warning(`PR #${pr.number}: 승인 API 확인 실패. 성공으로 처리하지 않았습니다.`);
+      core.warning(`PR #${pr.number}: ${error instanceof PolicyError
+        ? error.message : "승인 API 확인 실패. 성공으로 처리하지 않았습니다."}`);
     }
   }
-  if (failures.length) throw new Error(`승인 상태 조회 실패: PR ${failures.join(", ")}`);
+  if (failures.length) throw new Error(`승인 상태 확인 실패: PR ${failures.join(", ")}`);
   core.info(`열린 dev PR ${results.length}개의 승인 상태를 확인했습니다.`);
   return results;
 }
 
-module.exports = { CONTEXT, POLICY, reviewerFor, evaluateReview, acceptsEvent, checkPull, run };
+module.exports = {
+  CONTEXT, POLICY, readOwnership, parseImpact, changedPaths, reviewersForImpact,
+  evaluateReview, inspectPull, sameScope, acceptsEvent, checkPull, run,
+};

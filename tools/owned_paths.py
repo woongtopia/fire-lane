@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -41,7 +42,7 @@ CODEOWNERS = ROOT / ".github/CODEOWNERS"
 
 
 # ── 파싱 ───────────────────────────────────────────────────────
-def rules() -> list[tuple[str, set[str], bool]]:
+def rules(text: str | None = None) -> list[tuple[str, set[str], bool]]:
     """CODEOWNERS 를 (패턴, 소유자집합, 엄격여부) 목록으로. 선언 순서를 보존한다.
 
     ★ 엄격 여부는 줄 끝 `# !strict` 태그로 표시한다. 별도 파일을 만들지
@@ -49,10 +50,12 @@ def rules() -> list[tuple[str, set[str], bool]]:
       소유자가 누구냐와 엄격하게 관리할 것이냐는 상관관계지 같은 것이
       아니므로, 소유자로 추론하지 않고 명시적으로 적는다.
     """
-    if not CODEOWNERS.exists():
-        return []
+    if text is None:
+        if not CODEOWNERS.exists():
+            return []
+        text = CODEOWNERS.read_text(encoding="utf-8")
     out: list[tuple[str, set[str], bool]] = []
-    for line in CODEOWNERS.read_text(encoding="utf-8").splitlines():
+    for line in text.splitlines():
         head, _, tail = line.partition("#")
         s = head.strip()
         if not s:
@@ -77,13 +80,30 @@ def _match(pattern: str, rel: str) -> bool:
     return rel == p or rel.startswith(p + "/")
 
 
-def owners_of(rel: str) -> set[str]:
+def owners_of(rel: str, parsed_rules=None) -> set[str]:
     """경로 하나의 소유자. 매치가 없으면 빈 집합 = 미소유."""
     found: set[str] = set()
-    for pat, own, _ in rules():               # 마지막 매치가 이긴다
+    for pat, own, _ in rules() if parsed_rules is None else parsed_rules:
         if _match(pat, rel):
             found = own
     return found
+
+
+def resolve_paths(paths: list[str], codeowners_text: str | None = None) -> dict:
+    """PR API에서 받은 경로의 소유권을 읽는다. 파일 존재 여부와 무관하다."""
+    if not isinstance(paths, list) or not paths:
+        raise ValueError("paths는 비어 있지 않은 경로 목록이어야 한다")
+    for rel in paths:
+        if (not isinstance(rel, str) or not rel or "\\" in rel or ":" in rel
+                or rel.startswith("/") or any(p in ("", ".", "..") for p in rel.split("/"))):
+            raise ValueError("저장소 기준 상대 경로만 조회할 수 있다")
+    if codeowners_text is not None and not isinstance(codeowners_text, str):
+        raise ValueError("codeowners는 문자열이어야 한다")
+    parsed = rules(codeowners_text)
+    return {
+        "owners": {rel: sorted(owners_of(rel, parsed)) for rel in paths},
+        "known_owners": sorted({owner for _, owners, _ in parsed for owner in owners}),
+    }
 
 
 def is_strict(rel: str) -> bool:
@@ -137,7 +157,21 @@ def main() -> int:
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--unowned", action="store_true")
     ap.add_argument("--py-only", action="store_true", help="*.py 만")
+    ap.add_argument("--resolve-json", action="store_true",
+                    help="stdin의 {paths: [...]}를 CODEOWNERS로 조회해 JSON 출력")
     a = ap.parse_args()
+
+    if a.resolve_json:
+        try:
+            payload = json.load(sys.stdin)
+            if (not isinstance(payload, dict) or "paths" not in payload
+                    or set(payload) - {"paths", "codeowners"}):
+                raise ValueError("입력은 paths와 선택적인 codeowners를 가진 JSON 객체여야 한다")
+            print(json.dumps(resolve_paths(payload["paths"], payload.get("codeowners")),
+                             ensure_ascii=False))
+        except (ValueError, TypeError) as exc:
+            ap.error(str(exc))
+        return 0
 
     if a.unowned:
         for f in unowned():

@@ -1,9 +1,11 @@
 # 경로별 리뷰 대상과 엄격 검사 범위의 정본. 마지막 매치가 이긴다.
-# 2026-09-21: nav 우지혜, ROI 이가연, 3D 김재웅·백진욱.
-# 개인 핸들은 경로별 검토 담당이다. 조직의 nav·roi·3d 팀 구성은 MASTER §8·§12-1a를 따른다.
+# 2026-10-08: nav 우지혜, ROI 이가연, infra 김재웅, 3D 백진욱.
+# 개인 핸들은 경로별 검토 담당이다. 조직의 nav·roi·infra·3d 팀 구성은 MASTER §8·§12-1a를 따른다.
 # PR/승인 의무는 룰셋이 정한다. # !strict 태그는 기존 검사 강도를 유지한다.
-# 새 3D 경로는 공동 기본 소유를 적용하고 실제 파일 경계 확정 후 세분한다.
-*                        @diyon13 @wlsdnr052475
+# 기본 공통·인프라는 재웅, 3D 전용 경로는 진욱이 맡고 공통 계약·검토 경계는 유지한다.
+*                        @diyon13
+
+/scene3d/                @wlsdnr052475
 
 /sources.yaml            @gayeoniii          # !strict
 /src/firelane/           @gayeoniii          # !strict
@@ -57,14 +59,18 @@
 /web/data/route_vehicle.json @marscoolcat @gayeoniii
 /pyproject.toml             @marscoolcat @gayeoniii @diyon13 @wlsdnr052475
 /uv.lock                    @marscoolcat @gayeoniii @diyon13 @wlsdnr052475
-/.github/                   @diyon13 @wlsdnr052475  # !strict
-/.githooks/                 @diyon13 @wlsdnr052475  # !strict
-/.gitignore                 @diyon13 @wlsdnr052475  # !strict
-/.gitattributes             @diyon13 @wlsdnr052475  # !strict
+/.github/                   @diyon13  # !strict
+/.githooks/                 @diyon13  # !strict
+/.gitignore                 @diyon13  # !strict
+/.gitattributes             @diyon13  # !strict
 /.devcontainer/          @gayeoniii @diyon13
 /.env.example            @gayeoniii @diyon13
 /tests/                     @diyon13 @wlsdnr052475  # !strict
 /tools/                     @diyon13 @wlsdnr052475  # !strict
+/tests/scene3d_*.test.mjs    @wlsdnr052475  # !strict
+/tests/test_scene3d_*.py     @wlsdnr052475  # !strict
+/tools/ruleset_check.py     @diyon13  # !strict
+/tests/test_ruleset_check.py @diyon13  # !strict
 /tests/test_route_*.py    @marscoolcat @gayeoniii  # !strict
 /tools/route_probe.py    @marscoolcat @gayeoniii  # !strict
 /tests/test_contract.py     @marscoolcat @gayeoniii @diyon13 @wlsdnr052475  # !strict
