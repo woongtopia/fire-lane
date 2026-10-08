@@ -49,6 +49,9 @@ jobs:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
 
+      - name: dev 지정 승인 정책 회귀
+        run: node --test tests/dev_review_check.test.cjs
+
       - name: 의존성 — uv.lock 이 정본이다
         run: uv sync --frozen --all-extras
 
