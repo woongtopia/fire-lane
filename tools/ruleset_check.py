@@ -39,8 +39,12 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 REPO = "woongtopia/fire-lane"
+DEV_REVIEW_POLICY = json.loads(
+    (Path(__file__).resolve().parents[1] / ".github/dev-review-policy.json").read_text(encoding="utf-8")
+)
 
 # docs/MASTER.md §12-1 의 표와 같아야 한다.
 # 여기를 고치면 그 둘도 같이 고친다.
@@ -59,8 +63,10 @@ EXPECT = {
         "merge": ["merge"], "checks": ["contract-shared", "contract-strict"],
     },
     "trunk": {
-        "ref": "refs/heads/dev", "approvals": 0, "codeowners": False,
-        "merge": ["merge"], "checks": ["contract-shared"],
+        "ref": "refs/heads/dev", "approvals": 1, "codeowners": False,
+        "merge": ["merge"],
+        "checks": ["contract-shared", DEV_REVIEW_POLICY["status_context"]],
+        "dismiss_stale_reviews": True,
     },
     # ★ 2026-08-31 정정. 처음엔 `["squash"]` 단독으로 걸었다. **해보고 틀린 것을
     #   알았다** — `part` 가 `dev` 를 받는 PR 자체가 squash 로 막힌다.
@@ -194,6 +200,9 @@ def main() -> int:
             n = pr.get("required_approving_review_count")
             if n != want["approvals"]:
                 bad.append(f"{name}: 승인 {n} != {want['approvals']}")
+            if "dismiss_stale_reviews" in want:
+                if pr.get("dismiss_stale_reviews_on_push") != want["dismiss_stale_reviews"]:
+                    bad.append(f"{name}: 새 커밋의 이전 승인 무효화 설정이 방침과 다르다")
             co = bool(pr.get("require_code_owner_review"))
             if co != want["codeowners"]:
                 bad.append(f"{name}: Code Owners {co} != {want['codeowners']}")

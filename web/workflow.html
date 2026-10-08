@@ -632,6 +632,13 @@ git push -u origin feat/3d-오늘작업이름
       </div>
 
       <!-- 파트 통합 PR 담당 카드 -->
+      <div class="border border-slate-200 rounded-lg p-5 bg-white shadow-sm space-y-3" data-slot="12-6b" data-canon="MASTER §12-6b">
+        <span class="text-xs font-bold text-slate-900">로컬 리뷰와 지정 승인 (§12-6b)</span>
+        <div class="text-xs text-slate-700 leading-relaxed space-y-3" data-fill="12-6b" data-kind="why">
+<p>2026-10-08 사용자 요청으로 이슈 구현 → 자체 검사 → PR → 다른 팀원의 로컬 실행·리뷰 → 작성자 수정·재리뷰 → 지정 승인 → dev 병합 → 완료 조건 확인·이슈 종료 순서를 정했다. 재현 환경·입력·명령·결과와 확인한 커밋을 PR에 남긴다. 실제 로컬 실행은 사람의 운영 절차이며 자동 검사가 대신 증명하지 않는다.</p><p>지정 승인자는 김재웅 <code>@diyon13</code>이고 김재웅이 작성한 PR은 이가연 <code>@gayeoniii</code>가 승인한다. 정책 정본은 <code>.github/dev-review-policy.json</code>이다. 최신 PR head의 지정자 Approve만 인정하며 새 커밋·승인 취소·수정 요청은 재검토 대상으로 둔다. 자기 승인이나 단순 댓글은 승인으로 처리하지 않는다. 자동 검사 정본은 <code>tools/dev_review_check.cjs</code>, 회귀 검사는 <code>tests/dev_review_check.test.cjs</code>다.</p><p><b>원격 적용 대기:</b> 이 절은 결정한 운영 목표다. 10월 8일 확인한 원격 dev 룰셋은 아직 승인 0명·필수 <code>contract-shared</code>이며 지정 승인 검사는 미등록이다. 중간 설정 변경은 자동 승인 검토에서 거절됐다. 설치 PR을 가연이 검토·승인하고 기존 검사를 통과해 기본 dev에 병합한 뒤, 신뢰된 기본 브랜치의 검사 실행을 확인하고 dev에 승인 1명·기존 <code>contract-shared</code>·추가 <code>dev-designated-review</code>를 필수로 적용한다. 새 커밋 시 기존 승인을 무효화하고 기존 Merge 방식·최신 base 검사·삭제/강제 push 방지·관리자 우회 금지를 유지한다. 다른 브랜치의 승인 조건은 변경하지 않는다. 적용 전에 없는 체크를 필수로 등록해 설치 PR을 막지 않는다.</p><p><code>dev-review-signal.yml</code>은 쓰기 권한 없이 리뷰 이벤트만 전달한다. <code>dev-review.yml</code>은 기본 브랜치 코드로 현재 열린 dev PR·리뷰를 API 재조회하며 PR 코드나 산출물은 실행하지 않는다. 검사 설치와 원격 필수 조건 활성화, 리뷰어의 로컬 실행·승인은 서로 다른 확인이다. <code>ruleset_check.py</code>는 새 적용 목표와 원격을 대조하므로 전환 전에는 미적용 차이를 실패로 보고한다.</p>
+</div>
+      </div>
+
       <div class="border border-slate-200 rounded-lg p-3.5 bg-white shadow-sm flex items-center justify-between text-xs" data-slot="12-8c" data-canon="MASTER §12-8c">
         <div class="text-blue-900">
           <b>파트 통합 PR 담당 (§12-8c):</b> <code class="font-mono">part/* &rarr; dev</code> PR은 네비 우지혜, ROI 이가연이 올립니다. 3D는 백진욱·김재웅이 변경 묶음마다 통합 담당 한 명을 정합니다.
