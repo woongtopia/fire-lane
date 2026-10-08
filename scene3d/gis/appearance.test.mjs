@@ -91,7 +91,9 @@ test("현실감 모드 왕복은 GIS 좌표·높이·출처와 원본 재질을 
   } });
   const road = mesh("gis_min_width_band");
   const guide = mesh("gis_building_outline", { visible: false });
-  const centerline = mesh("gis_road_centerline");
+  const centerline = mesh("gis_road_centerline", { userData: {
+    role: "gis_road_centerline", sourceId: "synthetic-road", widthM: 8, widthStatus: "GIS_DERIVED_MIN_WIDTH",
+  } });
   const landmark = mesh("gis_landmark");
   const objects = [building, road, guide, centerline, landmark];
   const snapshots = objects.map((object) => ({
@@ -103,10 +105,15 @@ test("현실감 모드 왕복은 GIS 좌표·높이·출처와 원본 재질을 
   }));
   const surfaces = surfaceFixture();
   const scene = group(...objects);
+  scene.userData = { roadBoundarySegments: [{ id: "synthetic-road", sourceId: "synthetic-road",
+    widthM: 8, widthStatus: "GIS_DERIVED_MIN_WIDTH", segments: [[[0, 4], [10, 4]], [[0, -4], [10, -4]]] }] };
   const appearance = createGisAppearance(THREE, scene, surfaces.factory);
   const marking = scene.children.find((object) => object.userData.role === "gis_road_marking");
+  const edgeMarking = scene.children.find((object) => object.userData.role === "gis_road_edge_marking");
   assert.ok(marking);
+  assert.ok(edgeMarking);
   assert.equal(marking.visible, false);
+  assert.equal(edgeMarking.visible, false);
   objects.forEach((object, i) => assert.strictEqual(object.material, snapshots[i].material));
   assert.strictEqual(building.geometry.attributes.uv, snapshots[0].uv);
   assert.strictEqual(building.geometry.attributes.uv.array, snapshots[0].uvArray);
@@ -119,11 +126,13 @@ test("현실감 모드 왕복은 GIS 좌표·높이·출처와 원본 재질을 
   assert.equal(road.receiveShadow, false);
   assert.equal(centerline.visible, false);
   assert.equal(marking.visible, true);
+  assert.equal(edgeMarking.visible, true);
   assert.equal(marking.castShadow, false);
   assert.equal(marking.receiveShadow, false);
   assert.strictEqual(landmark.material, snapshots[4].material);
   appearance.setMode("data");
   assert.equal(marking.visible, false);
+  assert.equal(edgeMarking.visible, false);
   objects.forEach((object, i) => {
     const saved = snapshots[i];
     assert.strictEqual(object.material, saved.material);
@@ -133,10 +142,14 @@ test("현실감 모드 왕복은 GIS 좌표·높이·출처와 원본 재질을 
   });
   appearance.setMode("realistic");
   assert.equal(marking.visible, true);
+  assert.equal(edgeMarking.visible, true);
   appearance.dispose();
   assert.equal(scene.children.includes(marking), false);
+  assert.equal(scene.children.includes(edgeMarking), false);
   assert.equal(marking.geometry.disposals, 1);
   assert.equal(marking.material.disposals, 1);
+  assert.equal(edgeMarking.geometry.disposals, 1);
+  assert.equal(edgeMarking.material.disposals, 1);
   objects.forEach((object, i) => {
     const saved = snapshots[i];
     assert.strictEqual(object.geometry.attributes.position, saved.position);
@@ -191,6 +204,58 @@ test("사진 참고 건물은 현실감에서 교체하고 자료 모드에서�
     assert.equal(object.material.disposals, 0);
     assert.deepEqual([...object.geometry.attributes.position.array], saved[i].position);
   });
+});
+
+test("다듬은 도로 면은 현실감에서만 교체하며 왕복·정리 후 원본 폭·좌표·재질을 복원한다", () => {
+  const original = mesh("gis_min_width_band", { userData: {
+    role: "gis_min_width_band", sourceId: "synthetic-junction", widthM: 50, junctionReplaced: true,
+  }, geometry: geometry([[0, 0.005, 25], [8, 0.005, 25], [8, 0.005, -25]]) });
+  const replacement = mesh("gis_road_junction_band", { visible: false, userData: {
+    role: "gis_road_junction_band", sourceId: "synthetic-junction", widthM: 50, realisticOnly: true,
+    junctionAdjustment: { id: "junction", sourceWidthM: 50 },
+  }, geometry: geometry([[0, 0.005, 6.5], [8, 0.005, 6.5], [8, 0.005, -6.5]]) });
+  const hiddenContext = mesh("gis_min_width_band", { visible: false });
+  const objects = [original, replacement, hiddenContext];
+  const saved = objects.map((object) => ({
+    material: object.material, visible: object.visible, metadata: structuredClone(object.userData),
+    geometry: object.geometry, position: object.geometry.attributes.position,
+    coordinates: [...object.geometry.attributes.position.array], uv: object.geometry.attributes.uv,
+    uvValues: [...object.geometry.attributes.uv.array],
+  }));
+  const surfaces = surfaceFixture();
+  const appearance = createGisAppearance(THREE, group(...objects), surfaces.factory);
+  assert.equal(original.visible, true);
+  assert.equal(replacement.visible, false);
+  for (let cycle = 0; cycle < 2; cycle++) {
+    appearance.setMode("realistic");
+    assert.equal(original.visible, false);
+    assert.equal(replacement.visible, true);
+    assert.equal(hiddenContext.visible, false);
+    assert.strictEqual(replacement.material, surfaces.bundle.road);
+    assert.equal(replacement.castShadow, false);
+    assert.equal(replacement.receiveShadow, false);
+    appearance.setMode("data");
+    objects.forEach((object, i) => {
+      assert.equal(object.visible, saved[i].visible);
+      assert.strictEqual(object.material, saved[i].material);
+      assert.strictEqual(object.geometry, saved[i].geometry);
+      assert.strictEqual(object.geometry.attributes.position, saved[i].position);
+      assert.deepEqual([...object.geometry.attributes.position.array], saved[i].coordinates);
+      assert.deepEqual(object.userData, saved[i].metadata);
+    });
+  }
+  appearance.setMode("realistic");
+  appearance.dispose(); appearance.dispose();
+  objects.forEach((object, i) => {
+    assert.equal(object.visible, saved[i].visible);
+    assert.strictEqual(object.material, saved[i].material);
+    assert.strictEqual(object.geometry.attributes.uv, saved[i].uv);
+    assert.deepEqual([...object.geometry.attributes.uv.array], saved[i].uvValues);
+    assert.deepEqual(object.userData, saved[i].metadata);
+    assert.equal(object.material.disposals, 0);
+    assert.equal(object.geometry.disposals, 0);
+  });
+  surfaces.resources.forEach((resource) => assert.equal(resource.disposals, 1));
 });
 
 test("사선 벽의 UV 간격은 실제 수평 길이·높이이며 지붕과 도로는 지면 미터를 쓴다", () => {

@@ -320,25 +320,38 @@ async function initialize() {
   const [modules,siteBytes,cameraBytes,profileBytes,fireEngineBytes]=await deadline(Promise.all([
     Promise.all([import('three'),import('three/addons/controls/OrbitControls.js'),import('three/addons/loaders/GLTFLoader.js'),
       import('./state.js'),import('./model-layer.js'),import('./view.js'),import('../../cctv/review-data.js'),
-      import('../../cctv/road-directions.js'),import('../../cctv/display.js'),import('../../cctv/preview-layout.js')]),
+      import('../../cctv/road-directions.js'),import('../../cctv/display.js'),import('../../cctv/preview-layout.js'),
+      integrated ? import('../../cctv/expansion-review.js') : Promise.resolve({})]),
     readBytes(assetUrl('../../gis/generated/site.json')),readBytes(assetUrl('../../cctv/generated/cameras.json')),readBytes(assetUrl('../generated/model-info.json')),
     readBytes(assetUrl('../generated/fire-engine-info.json')),
   ]));
   if (disposed) return;
   const [THREE,{OrbitControls},{GLTFLoader},{createTrialState},{createVehicleLayer,validateVehicleTemplate},{createTrialView},
-    {inspectCctvReview},{deriveRoadDirections},{createCctvDisplay},{bindPreviewLayout}]=modules;
+    {inspectCctvReview},{deriveRoadDirections},{createCctvDisplay},{bindPreviewLayout},{loadExpandedCctvReview}]=modules;
   const decode=(bytes)=>JSON.parse(new TextDecoder().decode(bytes));
-  site=decode(siteBytes);
   const profiles=[decode(profileBytes),decode(fireEngineBytes)];
+  let cameraData,cameras,roadSites;
+  if (integrated) {
+    // 통합 화면만 보유 GIS 전체 범위를 연결한다. 기존 지점 번호·표시 보정은 확장 로더가 보존한다.
+    const expanded=await deadline(loadExpandedCctvReview({siteBytes,cameraBytes,
+      gisExpansionUrl:assetUrl('../../gis/generated/expansion.json'),
+      cameraExpansionUrl:assetUrl('../../cctv/generated/camera-expansion.json')}));
+    if (disposed) return;
+    ({site,data:cameraData,cameras,roadSites}=expanded);
+  } else {
+    // 독립 차량 시험은 기존 GCTV 1~4 구역을 사용한다.
+    site=decode(siteBytes);
+    cameraData=decode(cameraBytes);
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',siteBytes)),(n)=>n.toString(16).padStart(2,'0')).join('');
+    if (disposed) return;
+    cameras=inspectCctvReview(cameraData,site,hash);
+    roadSites=deriveRoadDirections(cameras,site);
+  }
   if (integrated) {
     const photo = getPhotoReference(site);
     $('photo-reference-note').hidden = !photo;
     $('photo-reference-note').textContent = photo ? `현실감 보기: ${photo.summary} 자료 색상 보기에서는 원본 GIS로 돌아갑니다.` : '';
   }
-  const cameraData=decode(cameraBytes);
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',siteBytes)),(n)=>n.toString(16).padStart(2,'0')).join('');
-  const cameras=inspectCctvReview(cameraData,site,hash);
-  const roadSites=deriveRoadDirections(cameras,site);
   state=createTrialState({site,profiles});
   for (const modelProfile of profiles) {
     const gltf=await deadline(new GLTFLoader().loadAsync(assetUrl(`../generated/${modelProfile.asset}`)),(late)=>disposeTree(late.scene));
@@ -379,6 +392,19 @@ async function initialize() {
       placeLabel(el,record.center_m,record.dimensions_m.height+.4);
     }
     for (const {camera,el} of cameraLabels) placeLabel(el,camera.position,2);
+    // 전체보기에서는 HTML 이름표끼리만 정리한다. 지점·3D 표식·검색 결과는 그대로 유지한다.
+    // 매 렌더에서 다시 배치하므로 확대하면 숨긴 이름표도 돌아온다.
+    const priority=(el)=>el.getAttribute('aria-pressed')==='true' ? 2 : document.activeElement===el ? 1 : 0;
+    const ordered=[...cameraLabels].sort((a,b)=>priority(b.el)-priority(a.el));
+    const occupied=[];
+    for (const {el} of ordered) {
+      if (el.hidden) continue;
+      const rect=el.getBoundingClientRect();
+      const overlaps=occupied.some((other)=>rect.left<other.right+4 && rect.right+4>other.left
+        && rect.top<other.bottom+4 && rect.bottom+4>other.top);
+      if (overlaps && !priority(el)) el.hidden=true;
+      else occupied.push(rect);
+    }
   });
   cleanups.push(bindPreviewLayout({scrollElement:window,resizeElements:[$('preview-card')],onRender:()=>view.render()}));
   if (integrated) cleanups.push(bindPreviewLayout({scrollElement:$('preview-body'),

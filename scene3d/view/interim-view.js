@@ -44,6 +44,7 @@ import { BLOCKING_ROLES, boxPose, decideGroundPick, decideVehiclePick, groundToW
 import { createGisObjects } from "../gis/objects.js";
 import { createGisAppearance } from "../gis/appearance.js";
 import { configureGisDaylight } from "../gis/daylight.js";
+import { fitGroundPointsDistance } from "./fit-points.js";
 
 const COLOR = Object.freeze({
   background: 0xeef1f4, ground: 0xdfe3e8, road: 0x8a9099, building: 0xd8cbb5,
@@ -109,6 +110,7 @@ export function createInterimView(container, { onRender, viewExtension, onError 
   let gisReview = false;
   let gisBounds = null;
   let gisMaxHeight = 0;
+  let gisFitPoints = null;
   let gisAppearance = null;
   let clearDaylight = null;
   let appearanceMode = "data";
@@ -207,6 +209,7 @@ export function createInterimView(container, { onRender, viewExtension, onError 
     gisReview = true;
     gisBounds = prepared.bounds;
     gisMaxHeight = prepared.maxHeight ?? 0;
+    gisFitPoints = data.area_expansion ? prepared.points : null;
     content.add(prepared.group);
     controls.maxPolarAngle = Math.PI / 2 - 0.04;
     scene.background.set(0xf1f3f3);
@@ -243,9 +246,12 @@ export function createInterimView(container, { onRender, viewExtension, onError 
     const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
     const limitingFov = Math.atan(Math.tan(halfFov) * Math.min(aspect, 1));
     const radius = Math.hypot(maxE - minE, maxN - minN, gisMaxHeight) / 2;
-    const distance = Math.max(radius, 5) / Math.sin(limitingFov) * 1.15;
     const direction = mode === "top" ? new THREE.Vector3(0, 1, 0.00001)
       : new THREE.Vector3(0.35, 1, 0.65).normalize();
+    const distance = gisFitPoints ? fitGroundPointsDistance({
+      points: gisFitPoints, maxHeight: gisMaxHeight, target: [center.x, center.y, center.z],
+      direction: [direction.x, direction.y, direction.z], verticalFovDeg: camera.fov, aspect,
+    }) : Math.max(radius, 5) / Math.sin(limitingFov) * 1.15;
     controls.target.copy(center);
     camera.position.copy(center).addScaledVector(direction, distance);
     // 수백 m 전체뷰에서도 도로와 6 cm 아래 표시용 바닥의 깊이를 구분한다.

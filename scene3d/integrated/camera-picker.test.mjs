@@ -160,6 +160,29 @@ test("each site retains its last direction across searches and site switches", (
   assert.deepEqual(state.selectSite(firstId), firstDirection);
 });
 
+test("twelve directions remain searchable and remembered beyond the numeric shortcut range", () => {
+  const input = fixture();
+  const cameraId = input.cameras[1].id;
+  const directions = Array.from({length: 12}, (_, index) => ({
+    id: `${cameraId}:direction-${index + 1}`, label: "합성 도로 가지", heading_deg: index * 30,
+  }));
+  input.roadSites.set(cameraId, {directions});
+  const {cameras, state} = create(input);
+  const result = state.setQuery("GCTV 2-12");
+  assert.deepEqual(ids(result), [cameraId]);
+  assert.equal(result.entries[0].directionCount, 12);
+  state.selectSite(cameraId);
+  const chosen = state.selectDirection(11);
+  assert.equal(chosen.direction.id, directions[11].id);
+  assert.deepEqual(state.snapshot().directions, directions);
+  state.setQuery("8877");
+  state.selectSite(cameras[498].id);
+  assert.deepEqual(state.selectSite(cameraId), chosen);
+  assert.deepEqual(state.setQuery("GCTV 2-13").entries, []);
+  assert.equal(state.selectDirection(12), null);
+  assert.deepEqual(state.snapshot().selection, chosen);
+});
+
 test("missing sites, directionless sites and invalid directions do not replace selection", () => {
   const input = fixture();
   input.roadSites.set(input.cameras[449].id, { directions: [] });

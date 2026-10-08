@@ -1,5 +1,8 @@
 /* CCTV 방향 선택 단축키. 물리 숫자 키(code)를 쓰며 텍스트 입력에는 개입하지 않는다. */
 
+// 숫자 단축키 개수일 뿐 촬영 방향 개수의 상한이 아니다. 모든 방향은 버튼으로 선택한다.
+export const DIRECTION_SHORTCUT_LIMIT = 9;
+
 function attribute(node, name) {
   return typeof node?.getAttribute === "function" ? node.getAttribute(name) : null;
 }
@@ -36,14 +39,14 @@ function hasTextInput(event) {
   return false;
 }
 
-/** Return an existing 0-based direction for Shift+Digit1..4, otherwise null. */
+/** Return an existing 0-based direction for Shift+Digit1..9, otherwise null. */
 export function directionShortcutIndex(event, directionCount) {
   if (!event || !Number.isInteger(directionCount) || directionCount < 0
       || event.shiftKey !== true || event.ctrlKey || event.altKey || event.metaKey
       || event.repeat || event.isComposing || event.defaultPrevented
-      || typeof event.code !== "string" || !/^Digit[1-4]$/.test(event.code)) return null;
+      || typeof event.code !== "string" || !/^Digit[1-9]$/.test(event.code)) return null;
   const index = Number(event.code.slice(-1)) - 1;
-  if (index >= directionCount || hasTextInput(event)) return null;
+  if (index >= DIRECTION_SHORTCUT_LIMIT || index >= directionCount || hasTextInput(event)) return null;
   return index;
 }
 

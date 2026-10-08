@@ -3,12 +3,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { deriveRoadDirections } from "./road-directions.js";
+import { getRoadDisplayPoints } from "../gis/road-width-review.js";
+import { pointInClosedPolygon } from "../core/geometry.js";
 
 const road = (id, points, name = "시험 도로") => ({ id, points, name, selected: false, width_display: { width_m: 4 } });
 const camera = (id, position) => ({ id, position, height_m: null, heading_deg: null, tilt_deg: null, horizontal_fov_deg: null });
 const building = (id, ring) => ({ id, polygons: [[ring]] });
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const directionAngle = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
 const sector = (heading) => Math.floor((heading + 45) / 90) % 4;
 const freezeDeep = (value) => {
   if (value && typeof value === "object") {
@@ -18,13 +19,30 @@ const freezeDeep = (value) => {
   return value;
 };
 function distanceToRoad(point, source) {
-  return Math.min(...source.points.slice(1).map((b, i) => {
-    const a = source.points[i], dx = b[0] - a[0], dy = b[1] - a[1];
+  const points = getRoadDisplayPoints(source);
+  return Math.min(...points.slice(1).map((b, i) => {
+    const a = points[i], dx = b[0] - a[0], dy = b[1] - a[1];
     const scale = dx * dx + dy * dy;
     if (!scale) return distance(point, a);
     const t = Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / scale));
     return distance(point, [a[0] + dx * t, a[1] + dy * t]);
   }));
+}
+
+function assertCommonAnchor(result, site) {
+  const anchorRoad = site.roads.find((source) => source.id === result.evidence.anchor_road_id);
+  assert.ok(anchorRoad, "anchor road must be identified");
+  assert.ok(distanceToRoad(result.trial_position, anchorRoad) < 1e-7, "anchor lies on its displayed road");
+  assert.ok(result.evidence.placement?.placement_mode, "placement and direction topology have separate evidence");
+  assert.ok(result.position_reason.length > 0);
+  for (const direction of result.directions) {
+    assert.deepEqual(direction.position, result.trial_position, "every view uses the same camera anchor");
+    assert.equal(direction.evidence.position_override, false);
+    assert.equal(direction.evidence.entry_shift_m, 0);
+    const sources = site.roads.filter((source) => direction.source_road_ids.includes(source.id));
+    assert.ok(sources.some((source) => distanceToRoad(direction.evidence.target_position, source) < 1e-7),
+      "target lies on a displayed direction road");
+  }
 }
 
 test("a camera inside a building gets two virtual road views without modifying its source", () => {
@@ -38,10 +56,76 @@ test("a camera inside a building gets two virtual road views without modifying i
   assert.deepEqual(result.trial_position, [0, 20]);
   assert.deepEqual(result.directions.map((direction) => direction.heading_deg), [0, 180]);
   assert.deepEqual(result.directions.map((direction) => direction.source_road_ids), [["road-ns"], ["road-ns"]]);
+  assertCommonAnchor(result, site);
   assert.ok(JSON.stringify({ cams, site }) === before, "source data changed");
 });
 
-test("the nearest real shared endpoint supplies all context road directions", () => {
+test("a centerline camera stays exactly in place even near an incident junction", () => {
+  const cams = freezeDeep([camera("centerline-camera", [0, 8])]);
+  const site = freezeDeep({ roads: [road("north", [[0, 0], [0, 60]]),
+    road("east", [[0, 0], [60, 0]]), road("west", [[0, 0], [-60, 0]])], buildings: [] });
+  const before = JSON.stringify({ cams, site });
+  const result = deriveRoadDirections(cams, site).get(cams[0].id);
+  assert.deepEqual(result.trial_position, cams[0].position);
+  assert.equal(result.evidence.source_to_trial_m, 0);
+  assert.equal(result.evidence.anchor_road_id, "north");
+  assert.equal(result.evidence.mode, "NEAREST_JUNCTION");
+  assert.equal(result.directions.length, 3);
+  assertCommonAnchor(result, site);
+  assert.equal(JSON.stringify({ cams, site }), before);
+});
+
+test("a camera on a narrow road only centers on that road despite a nearby wider road", () => {
+  const cams = freezeDeep([camera("narrow-road", [1, 20])]);
+  const narrow = { ...road("narrow", [[0, -40], [0, 80]]), width_display: {
+    status: "GIS_DERIVED_MIN_WIDTH", width_m: 4, polygons: [[[[-2, -40], [2, -40], [2, 80], [-2, 80]]]],
+  } };
+  const wide = { ...road("wide", [[8, -40], [8, 80]]), width_display: {
+    status: "GIS_DERIVED_MIN_WIDTH", width_m: 10, polygons: [[[[3, -40], [13, -40], [13, 80], [3, 80]]]],
+  } };
+  const site = freezeDeep({ roads: [wide, narrow], buildings: [] });
+  const result = deriveRoadDirections(cams, site).get(cams[0].id);
+  assert.equal(result.evidence.anchor_road_id, "narrow");
+  assert.equal(result.evidence.placement.placement_mode, "SAME_ROAD_CENTERLINE");
+  assert.deepEqual(result.trial_position, [0, 20]);
+  assert.equal(result.evidence.source_to_trial_m, 1);
+  assert.ok(result.directions.every((direction) => direction.source_road_ids[0] === "narrow"));
+  assertCommonAnchor(result, site);
+});
+
+test("a nearby junction on an unrelated road cannot replace the selected road's directions", () => {
+  const cams = [camera("unrelated-junction", [0, 8])];
+  const site = { roads: [road("anchor", [[0, -50], [0, 50]]),
+    road("north", [[8, 8], [8, 60]]), road("east", [[8, 8], [60, 8]]),
+    road("south", [[8, -50], [8, 8]])], buildings: [] };
+  const result = deriveRoadDirections(cams, site).get(cams[0].id);
+  assert.equal(result.evidence.mode, "NEAREST_ROAD_PROJECTION");
+  assert.equal(result.evidence.anchor_road_id, "anchor");
+  assert.deepEqual(result.trial_position, [0, 8]);
+  assert.deepEqual(result.directions.map((direction) => direction.source_road_ids), [["anchor"], ["anchor"]]);
+  assertCommonAnchor(result, site);
+});
+
+test("an off-road camera uses the wider nearby road without jumping to a distant arterial", () => {
+  const makeVertical = (id, x, width) => ({ ...road(id, [[x, -40], [x, 80]]), width_display: {
+    status: "GIS_DERIVED_MIN_WIDTH", width_m: width,
+    polygons: [[[[x - width / 2, -40], [x + width / 2, -40],
+      [x + width / 2, 80], [x - width / 2, 80]]]],
+  } });
+  const site = freezeDeep({ roads: [makeVertical("narrow", 0, 4), makeVertical("nearby-wide", 8, 10),
+    makeVertical("distant-arterial", 100, 40)], buildings: [] });
+  const cams = freezeDeep([camera("off-road", [2.5, 20])]);
+  const before = JSON.stringify({ cams, site });
+  const result = deriveRoadDirections(cams, site).get(cams[0].id);
+  assert.equal(result.evidence.anchor_road_id, "nearby-wide");
+  assert.equal(result.evidence.placement.placement_mode, "NEARBY_WIDER_ROAD");
+  assert.deepEqual(result.trial_position, [8, 20]);
+  assert.ok(result.directions.every((direction) => direction.source_road_ids[0] === "nearby-wide"));
+  assertCommonAnchor(result, site);
+  assert.equal(JSON.stringify({ cams, site }), before);
+});
+
+test("an incident junction supplies every branch while the camera only centers on its own road", () => {
   const cams = [camera("synthetic-crossroads", [2, 1])];
   const site = { roads: [
     road("north", [[0, 0], [0, 40]]), road("east", [[0, 0], [40, 0]]),
@@ -49,9 +133,111 @@ test("the nearest real shared endpoint supplies all context road directions", ()
   ], buildings: [] };
   const result = deriveRoadDirections(cams, site).get(cams[0].id);
   assert.equal(result.evidence.mode, "NEAREST_JUNCTION");
-  assert.deepEqual(result.directions.map((direction) => direction.heading_deg), [0, 90, 180, 270]);
+  assert.equal(result.evidence.anchor_road_id, "east");
+  assert.deepEqual(result.trial_position, [2, 0]);
+  assert.deepEqual(new Set(result.directions.map((direction) => direction.source_road_ids[0])),
+    new Set(["north", "east", "south", "west"]));
   assert.equal(result.directions.length, 4);
+  assertCommonAnchor(result, site);
   assert.ok(site.roads.every((source) => source.selected === false));
+});
+
+for (const count of [5, 6]) test(`a ${count}-way junction keeps one view for every outgoing road branch`, () => {
+  const cams = freezeDeep([camera(`junction-${count}`, [0, 0])]);
+  const site = freezeDeep({ roads: Array.from({ length: count }, (_, i) => {
+    const angle = i * Math.PI * 2 / count;
+    return road(`branch-${i}`, [[0, 0], [Math.sin(angle) * 60, Math.cos(angle) * 60]]);
+  }), buildings: [] });
+  const before = JSON.stringify({ cams, site });
+  const result = deriveRoadDirections(cams, site).get(cams[0].id);
+  assert.equal(result.directions.length, count);
+  assert.equal(result.evidence.mode, "NEAREST_JUNCTION");
+  assert.equal(new Set(result.directions.map((direction) => direction.id)).size, count);
+  assert.deepEqual(new Set(result.directions.map((direction) => direction.source_road_ids[0])),
+    new Set(site.roads.map((source) => source.id)));
+  assert.deepEqual(result.trial_position, [0, 0]);
+  assertCommonAnchor(result, site);
+  for (const direction of result.directions) {
+    assert.ok(Number.isFinite(direction.heading_deg) && direction.heading_deg >= 0 && direction.heading_deg < 360);
+    assert.deepEqual(direction.position, [0, 0]);
+  }
+  assert.equal(JSON.stringify({ cams, site }), before);
+});
+
+test("different roads sharing a cardinal label or exactly the same heading remain separate views", () => {
+  const cams = [camera("same-heading", [0, 0])];
+  const site = { roads: [
+    road("north-left", [[0, 0], [0, 30], [-20, 60]]),
+    road("north-right", [[0, 0], [0, 30], [20, 60]]),
+    road("north-angled", [[0, 0], [15, 60]]),
+    road("east", [[0, 0], [60, 0]]), road("south", [[0, 0], [0, -60]]),
+  ], buildings: [] };
+  const result = deriveRoadDirections(cams, site).get(cams[0].id);
+  const north = result.directions.filter((direction) => sector(direction.heading_deg) === 0);
+  assert.equal(result.directions.length, 5);
+  assert.equal(north.length, 3);
+  assert.equal(north.filter((direction) => direction.heading_deg === 0).length, 2);
+  assert.deepEqual(new Set(north.map((direction) => direction.source_road_ids[0])),
+    new Set(["north-left", "north-right", "north-angled"]));
+  assert.equal(new Set(result.directions.map((direction) => direction.id)).size, 5);
+  const reordered = deriveRoadDirections(cams, { ...site,
+    roads: [...site.roads].reverse().map((source) => ({ ...source, points: [...source.points].reverse() })),
+  }).get(cams[0].id);
+  assert.deepEqual(reordered.directions.map((direction) => direction.id), result.directions.map((direction) => direction.id));
+});
+
+test("the two sides of one bent road get stable distinct IDs when both point into the same cardinal sector", () => {
+  const cams = [camera("two-north-exits", [0, 0])];
+  const source = road("bent", [[-10, 40], [-1, 0], [0, 0], [1, 0], [10, 40]]);
+  const derive = (points) => deriveRoadDirections(cams, { roads: [{ ...source, points }], buildings: [] }).get(cams[0].id);
+  const result = derive(source.points), reversed = derive([...source.points].reverse());
+  assert.equal(result.evidence.mode, "NEAREST_ROAD_PROJECTION");
+  assert.equal(result.directions.length, 2);
+  assert.ok(result.directions.every((direction) => sector(direction.heading_deg) === 0));
+  assert.deepEqual(new Set(result.directions.map((direction) => direction.id)),
+    new Set(["two-north-exits:bent:north:branch-a", "two-north-exits:bent:north:branch-b"]));
+  for (const direction of result.directions) {
+    const other = reversed.directions.find((candidate) => candidate.id === direction.id);
+    assert.ok(other);
+    assert.ok(Math.abs(other.heading_deg - direction.heading_deg) < 1e-10);
+    assert.deepEqual(other.position, direction.position);
+  }
+});
+
+test("loop endpoints and exactly retraced paths retain two incidences with stable noncolliding IDs", () => {
+  for (const points of [
+    [[0, 0], [0, 30], [10, 40], [20, 30], [0, 30], [0, 0]],
+    [[0, 0], [0, 40], [0, 0]],
+  ]) {
+    const cams = [camera("loop-site", [0, 0])];
+    const site = { roads: [road("loop", points), road("west", [[0, 0], [-40, 0]])], buildings: [] };
+    const result = deriveRoadDirections(cams, site).get(cams[0].id);
+    assert.equal(result.directions.length, 3);
+    const exits = result.directions.filter((direction) => direction.source_road_ids[0] === "loop");
+    assert.equal(exits.length, 2);
+    assert.ok(exits.every((direction) => direction.heading_deg === 0));
+    assert.deepEqual(new Set(exits.map((direction) => direction.id)),
+      new Set(["loop-site:loop:north:branch-a", "loop-site:loop:north:branch-b"]));
+    const reversed = deriveRoadDirections(cams, { ...site,
+      roads: [...site.roads].reverse().map((source) => ({ ...source, points: [...source.points].reverse() })),
+    }).get(cams[0].id);
+    assert.deepEqual(reversed.directions, result.directions);
+  }
+});
+
+test("a loop shorter than the aiming distance uses its outgoing edge when its endpoint returns to the camera", () => {
+  const cams = [camera("short-loop", [0, 0])];
+  const site = { roads: [road("loop", [[0, 0], [3, 0], [3, 3], [0, 3], [0, 0]]),
+    road("northeast", [[0, 0], [30, 30]])], buildings: [] };
+  const result = deriveRoadDirections(cams, site).get(cams[0].id);
+  const exits = result.directions.filter((direction) => direction.source_road_ids[0] === "loop");
+  assert.equal(result.directions.length, 3);
+  assert.deepEqual(exits.map((direction) => direction.heading_deg), [0, 90]);
+  assert.ok(exits.every((direction) => direction.evidence.front_check_m === 12));
+  assert.ok(exits.every((direction) => direction.evidence.front_clearance_m === 12));
+  assert.ok(exits.every((direction) => direction.evidence.heading_basis === "짧은 순환 도로의 다음 외향 꼭짓점"));
+  const straight = result.directions.find((direction) => direction.source_road_ids[0] === "northeast");
+  assert.equal(straight.evidence.heading_basis, "도로 진행 방향 25m 앞 중심선 목표점(남은 길이가 짧으면 끝점)");
 });
 
 test("lines crossing without shared GIS endpoints do not invent a junction", () => {
@@ -62,7 +248,7 @@ test("lines crossing without shared GIS endpoints do not invent a junction", () 
   assert.equal(result.directions.length, 2);
 });
 
-test("a bent road can move its virtual entry to keep the front ray out of a building", () => {
+test("a bent road keeps its anchor and honestly reports the building intersecting its front ray", () => {
   const cams = [camera("bent-entry", [0, 0])];
   const site = { roads: [
     road("bent-north", [[0, 0], [4, 4], [4, 45]]),
@@ -70,11 +256,32 @@ test("a bent road can move its virtual entry to keep the front ray out of a buil
   ], buildings: [building("beside-bend", [[4.5, 8], [10, 8], [10, 40], [4.5, 40]])] };
   const result = deriveRoadDirections(cams, site).get(cams[0].id);
   const north = result.directions.find((direction) => direction.source_road_ids.includes("bent-north"));
-  assert.deepEqual(north.position, [4, 4]);
-  assert.equal(north.heading_deg, 0);
-  assert.equal(north.evidence.position_override, true);
-  assert.equal(north.evidence.front_clearance_m, north.evidence.front_check_m);
+  assert.deepEqual(north.position, [0, 0]);
+  assert.ok(north.heading_deg > 0 && north.heading_deg < 45);
+  assert.equal(north.evidence.position_override, false);
+  assert.equal(north.evidence.entry_shift_m, 0);
+  // 목표점은 첫 대각선 sqrt(32)m 뒤 북쪽으로 진행한다. 광선은 x=4.5 경계에 처음 닿는다.
+  const target = [4, 4 + 25 - Math.sqrt(32)];
+  assert.deepEqual(north.evidence.target_position, target);
+  const blockedAt = 4.5 * Math.hypot(...target) / target[0];
+  assert.ok(Math.abs(north.evidence.front_clearance_m - blockedAt) < 1e-9);
+  assert.ok(north.evidence.front_clearance_m < north.evidence.front_check_m);
   assert.deepEqual(result.trial_position, [0, 0]);
+  assertCommonAnchor(result, site);
+});
+
+test("an anchor overlapping a building stays fixed and records that overlap instead of searching for a clear entry", () => {
+  const cams = freezeDeep([camera("overlapping-anchor", [0, 20])]);
+  const site = freezeDeep({ roads: [road("north-south", [[0, -40], [0, 80]])],
+    buildings: [building("anchor-building", [[-1, 19], [1, 19], [1, 21], [-1, 21]])] });
+  const before = JSON.stringify({ cams, site });
+  const result = deriveRoadDirections(cams, site).get(cams[0].id);
+  assert.deepEqual(result.trial_position, [0, 20]);
+  assert.deepEqual(result.evidence.anchor_building_ids, ["anchor-building"]);
+  assert.deepEqual(result.evidence.source_building_ids, ["anchor-building"]);
+  assert.ok(result.directions.every((direction) => direction.evidence.front_clearance_m === 0));
+  assertCommonAnchor(result, site);
+  assert.equal(JSON.stringify({ cams, site }), before);
 });
 
 test("invalid road and camera inputs fail without silently filling missing directions", () => {
@@ -95,10 +302,10 @@ const loadSnapshot = () => ({
   site: JSON.parse(readFileSync(sitePath, "utf8")), cameras: JSON.parse(readFileSync(camerasPath, "utf8")).cameras,
 });
 
-test("local GIS snapshot yields 2/4/3/4 directions and includes the main north road", snapshotOptions, () => {
+test("local GIS snapshot keeps every outward branch of the grouped junction and excludes only its connector", snapshotOptions, () => {
   const { cameras, site } = loadSnapshot();
   const result = deriveRoadDirections(cameras, site);
-  for (const [id, count] of [["gis-cctv-site-51", 2], ["gis-cctv-site-52", 4], ["gis-cctv-site-54", 3], ["gis-cctv-site-56", 4]]) {
+  for (const [id, count] of [["gis-cctv-site-51", 2], ["gis-cctv-site-52", 4], ["gis-cctv-site-54", 3]]) {
     assert.equal(result.get(id).directions.length, count, id);
   }
   const first = result.get("gis-cctv-site-51");
@@ -106,25 +313,31 @@ test("local GIS snapshot yields 2/4/3/4 directions and includes the main north r
   assert.ok(first.evidence.source_building_ids.length > 0);
   const fourth = result.get("gis-cctv-site-56");
   const roadIds = (segId) => site.roads.find((source) => source.seg_id === segId).id;
-  const north = fourth.directions.find((direction) => sector(direction.heading_deg) === 0);
+  const north = fourth.directions.find((direction) => direction.source_road_ids[0] === roadIds("DM02470"));
   assert.ok(north.source_road_ids.includes(roadIds("DM02470")));
   assert.ok(north.source_road_ids.includes(roadIds("DM03261")));
   assert.equal(fourth.evidence.mode, "GROUPED_JUNCTION");
   assert.equal(fourth.evidence.grouped_node_count, 2);
   assert.ok(fourth.evidence.connector_length_m > 8 && fourth.evidence.connector_length_m < 8.3);
-  assert.ok(north.evidence.position_override);
-  for (const id of [roadIds("DM02472"), roadIds("DM02474")]) {
-    assert.ok(fourth.evidence.excluded_road_ids.includes(id));
-    assert.ok(fourth.directions.every((direction) => !direction.source_road_ids.includes(id)));
-  }
+  assertCommonAnchor(fourth, site);
+  const connector = site.roads.find((source) => source.id === fourth.evidence.connector_road_id);
+  const groupEnds = [connector.points[0], connector.points.at(-1)].map((point) => JSON.stringify(point));
+  const outgoing = site.roads.filter((source) => source.id !== connector.id)
+    .flatMap((source) => [source.points[0], source.points.at(-1)]
+      .filter((point) => groupEnds.includes(JSON.stringify(point))).map(() => source.id));
+  assert.equal(fourth.directions.length, outgoing.length);
+  assert.deepEqual(fourth.directions.map((direction) => direction.source_road_ids[0]).sort(), outgoing.sort());
+  assert.deepEqual(fourth.evidence.excluded_road_ids, [connector.id]);
+  assert.ok(fourth.directions.every((direction) => !direction.source_road_ids.includes(connector.id)));
+  assert.match(fourth.evidence.exclusion_reason, /내부 연결도로만 제외/);
 });
 
-test("snapshot virtual positions lie on source roads and headings are distinct and north-first", snapshotOptions, () => {
+test("snapshot views share their displayed road anchor and preserve distinct north-first branch IDs", snapshotOptions, () => {
   const { cameras, site } = loadSnapshot();
   const result = deriveRoadDirections(cameras, site);
   const ids = new Set();
   for (const entry of result.values()) {
-    assert.ok(site.roads.some((source) => distanceToRoad(entry.trial_position, source) < 1e-7), entry.site_id);
+    assertCommonAnchor(entry, site);
     let lastSector = -1;
     for (const direction of entry.directions) {
       assert.ok(!ids.has(direction.id), "duplicate virtual camera ID");
@@ -133,12 +346,7 @@ test("snapshot virtual positions lie on source roads and headings are distinct a
       assert.ok(Number.isFinite(direction.heading_deg) && direction.heading_deg >= 0 && direction.heading_deg < 360);
       assert.ok(sector(direction.heading_deg) >= lastSector, "directions should begin at north and continue clockwise");
       lastSector = sector(direction.heading_deg);
-      const sources = site.roads.filter((source) => direction.source_road_ids.includes(source.id));
-      assert.ok(sources.some((source) => distanceToRoad(direction.position, source) < 1e-7), direction.id);
       assert.ok(direction.position_reason.length > 0);
-    }
-    for (let i = 0; i < entry.directions.length; i++) for (let j = i + 1; j < entry.directions.length; j++) {
-      assert.ok(directionAngle(entry.directions[i].heading_deg, entry.directions[j].heading_deg) > 1, "duplicate heading");
     }
   }
 });
@@ -159,18 +367,30 @@ test("snapshot direction IDs survive source ordering changes while original coor
   assert.ok(cameras.every((source) => ["height_m", "heading_deg", "tilt_deg", "horizontal_fov_deg"].every((key) => source[key] === null)));
 });
 
-test("snapshot camera 1 and camera 4 front center rays follow their GIS road-width corridors for 30m", snapshotOptions, () => {
+test("snapshot front-ray evidence is measured from each unchanged common anchor", snapshotOptions, () => {
   const { cameras, site } = loadSnapshot();
   const result = deriveRoadDirections(cameras, site);
-  for (const id of ["gis-cctv-site-51", "gis-cctv-site-56"]) for (const direction of result.get(id).directions) {
-    const heading = direction.heading_deg * Math.PI / 180;
-    const roads = site.roads.filter((source) => direction.source_road_ids.includes(source.id));
-    // 0.5m 간격의 평면 기하 회귀다. 실측 도로 경계·촬영 가능 범위로 해석하지 않는다.
-    for (let meters = 0; meters <= 30; meters += 0.5) {
-      const point = [direction.position[0] + Math.sin(heading) * meters, direction.position[1] + Math.cos(heading) * meters];
-      assert.ok(roads.some((source) => distanceToRoad(point, source) <= source.width_display.width_m / 2 + 1e-7),
-        `${id} ${direction.label}: front ray leaves the GIS road-width corridor at ${meters}m`);
+  const buildingsAt = (point) => site.buildings.filter((source) => source.polygons.some((polygon) =>
+    pointInClosedPolygon(point, polygon[0]) && !polygon.slice(1).some((ring) => pointInClosedPolygon(point, ring))))
+    .map((source) => source.id);
+  for (const entry of result.values()) {
+    assert.deepEqual(entry.evidence.anchor_building_ids, buildingsAt(entry.trial_position));
+    for (const direction of entry.directions) {
+      assert.deepEqual(direction.position, entry.trial_position);
+      const { front_check_m: checked, front_clearance_m: clearance, target_position: target } = direction.evidence;
+      assert.ok(Number.isFinite(clearance) && clearance >= 0 && clearance <= checked);
+      assert.ok(checked > 0 && checked <= entry.evidence.review_parameters.front_check_m);
+      const length = distance(direction.position, target);
+      const pointAt = (meters) => direction.position.map((value, axis) => value
+        + (target[axis] - value) * meters / length);
+      // 5cm 간격의 독립 평면 표본으로 근거를 대조한다. 30m 가시성 보장을 요구하지 않는다.
+      for (let meters = 0.025; meters < clearance - 1e-7; meters += 0.05) {
+        assert.deepEqual(buildingsAt(pointAt(meters)), [], `${direction.id}: reported clear ray enters a building`);
+      }
+      if (clearance + 0.025 < checked) {
+        assert.ok(buildingsAt(pointAt(clearance + 0.025)).length > 0,
+          `${direction.id}: reported obstruction must occur on the ray from the anchor`);
+      }
     }
-    assert.ok(direction.evidence.front_clearance_m >= 30, `${id} ${direction.label}: building outline intersects the front ray`);
   }
 });
