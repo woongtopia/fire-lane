@@ -268,7 +268,7 @@ async function setupController(t,{store=photoStore(),aiWidths=true,autoStart=fal
   const dom=new JSDOM('<!doctype html><body><div id="map"></div><div id="veh"><div class="veh-pick"></div></div><div id="tip"></div><div id="controls"></div><nav class="demo-stage-controls"><button data-demo-stage="overview">전체 도로</button><button data-demo-stage="routes">경로 비교</button></nav></body>',{url:"http://127.0.0.1:8000/demo.html"});
   const previous={document:globalThis.document,location:globalThis.location};
   globalThis.document=dom.window.document;globalThis.location=dom.window.location;
-  const rig=simpleMap();S.map=rig.map;S.miniMap=null;S.VIEW={};
+  const rig=simpleMap();S.map=rig.map;S.VIEW={};
   S.vehicle={id:"test-truck",label:"합성 시험 차량",width:vehicleWidth};
   let fixture=graphFixture();
   const {DETOUR_DEMO}=await import("../web/js/demo/route-comparison.js");

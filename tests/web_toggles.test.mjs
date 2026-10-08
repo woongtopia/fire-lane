@@ -11,6 +11,11 @@ globalThis.location = {origin:"http://localhost:8000"};
 const {S} = await import("../web/js/state.js");
 const {buildToggleRows,bindToggles,bindDispatchFab} = await import("../web/js/ui/toggles.js");
 const {addCoverage} = await import("../web/js/layers/coverage.js");
+const {addMask,addBuildings} = await import("../web/js/layers/mask.js");
+const {addPoles} = await import("../web/js/layers/poles.js");
+const {addPoi} = await import("../web/js/layers/poi.js");
+const {createMap} = await import("../web/js/map.js");
+const maskData = JSON.parse(readFileSync(new URL("../web/data/mask.geojson",import.meta.url),"utf8"));
 
 test("CCTV 팝업은 설치 지점 ID를 숨기되 데이터의 ID와 시설 정보는 보존한다",() => {
   const cctv = JSON.parse(readFileSync(new URL("../web/data/cctv.geojson",import.meta.url),"utf8"));
@@ -32,31 +37,45 @@ test("CCTV 팝업은 설치 지점 ID를 숨기되 데이터의 ID와 시설 정
 function setup(t,page="index.html"){
   const dom = new JSDOM(readFileSync(new URL(`../web/${page}`,import.meta.url),"utf8"));
   globalThis.document = dom.window.document;
+  const eventErrors=[];
+  dom.window.addEventListener("error",event => {
+    eventErrors.push(event.error?.message || event.message);
+    event.preventDefault();
+  });
   // 이 검사는 차량 제원 fetch와 독립적이다.
   document.getElementById("veh").remove();
-  S.dispatchMode = false; S.orthoValidation = false; S.markerOff = new Set(); S.miniMap = null;
-  const layers = new Map(), events = new Map(), sources = new Map();
+  S.dispatchMode = false; S.orthoValidation = false; S.lightTheme = false; S.markerOff = new Set();
+  const layers = new Map(), events = new Map(), sources = new Map(), terrainChanges = [];
   S.DATA = {streetlights:{type:"FeatureCollection",features:[{type:"Feature",
     properties:{pos_accuracy_m:12},geometry:{type:"Point",coordinates:[126.92,35.15]}}]}};
-  const ids = ["seg-l","mk-3d","hyd-pulse","hyd-pulse2","bld-3d","mask-l","mask-soft-l","ortho",
+  const ids = ["seg-l","mk-3d","hyd-pulse","hyd-pulse2","bg","base","base-tint","bnd-l","ortho",
     ...CONFIG.markers.flatMap(m => [m.id+"-sign",m.id+"-cov-f",m.id+"-cov-l",...(m.linkedLayers||[])])];
   for(const id of ids) layers.set(id,{id,layout:{visibility:"visible"},paint:{}});
+  sources.set("base",{setTiles(tiles){ this.tiles=tiles; }});
   S.map = {
     addSource:(id,source) => sources.set(id,source),addLayer:layer => layers.set(layer.id,layer),
+    getSource:id => sources.get(id),
     getLayer:id => layers.get(id), getStyle:() => ({layers:[...layers.values()]}),
-    getLayoutProperty:(id,key) => layers.get(id).layout[key],
-    setLayoutProperty:(id,key,value) => {layers.get(id).layout[key]=value;},
+    getLayoutProperty:(id,key) => layers.get(id).layout?.[key],
+    setLayoutProperty:(id,key,value) => {(layers.get(id).layout ??= {})[key]=value;},
     setPaintProperty:(id,key,value) => {layers.get(id).paint[key]=value;},
     setFilter:(id,value) => {layers.get(id).filter=value;},
     on:(event,callback) => events.set(event,callback),
     fire:(event,data) => events.get(event)?.(data),
     getCenter:() => ({lng:126.92,lat:35.15}), getZoom:() => 16,
-    getPitch:() => 30, getBearing:() => 0, easeTo(){},setTerrain(){},
+    getPitch:() => 30, getBearing:() => 0, easeTo(){},
+    setTerrain:value => terrainChanges.push(value),
   };
+  addMask(maskData);
+  // 건물의 실제 paint 설정을 확인하며 이 검사에서는 형상 렌더링을 하지 않는다.
+  addBuildings({type:"FeatureCollection",features:[]});
   addCoverage(); buildToggleRows(); bindToggles(); bindDispatchFab(); events.get("load")();
-  t.after(() => dom.window.close());
-  return {layers,sources,click:key => document.querySelector(`.row[data-t="${key}"]`).click(),
-    visible:id => layers.get(id).layout.visibility,
+  t.after(() => {
+    dom.window.close();
+    assert.deepEqual(eventErrors,[],"토글 이벤트 중 브라우저 오류가 없어야 한다");
+  });
+  return {layers,sources,terrainChanges,click:key => document.querySelector(`.row[data-t="${key}"]`).click(),
+    visible:id => layers.get(id).layout?.visibility || "visible",
     fab:() => document.getElementById("dispatch-fab").click()};
 }
 
@@ -138,3 +157,180 @@ test("항공 정합 검증 중 아이콘은 숨기고 종료 시 현재 출동 �
   assert.equal(ui.visible("m-cctv-sign"),"visible");
   assert.equal(ui.visible("m-hyd-sign"),"visible");
 });
+
+test("가로등은 실제 위치만 표시하고 주변 밝기를 나누는 면·발광을 만들지 않는다",t => {
+  const ui=setup(t);
+  const poles=JSON.parse(readFileSync(new URL("../web/data/lightpoles.geojson",import.meta.url),"utf8"));
+  const original=structuredClone(poles);
+  addPoles(poles);
+  assert.equal(ui.sources.get("poles").data,poles);
+  assert.deepEqual(poles,original,"표시를 바꿔도 원천 좌표·속성은 유지한다");
+  assert.equal(ui.layers.get("pole-dot").type,"circle");
+  assert.equal(ui.layers.has("pole-heat"),false);
+  assert.equal(ui.layers.has("pole-glow"),false);
+  ui.click("m-light");
+  assert.equal(ui.visible("pole-dot"),"none");
+  ui.click("m-light");
+  assert.equal(ui.visible("pole-dot"),"visible");
+});
+
+test("상가 점은 줌 16·상호는 줌 17부터 표시하고 토글 없이 기본 활성화한다",t => {
+  const ui=setup(t);
+  const poi=JSON.parse(readFileSync(new URL("../web/data/poi.geojson",import.meta.url),"utf8"));
+  const original=structuredClone(poi);
+  const view=JSON.parse(readFileSync(new URL("../web/data/view.json",import.meta.url),"utf8"));
+  addPoi(poi);
+  for(const [id,minZoom] of [["poi-dot",16],["poi-label",17]]){
+    const layer=ui.layers.get(id);
+    assert.equal(layer.minzoom,minZoom,`${id}는 예전 확대 단계에서만 표시한다`);
+    assert.ok((layer.maxzoom ?? 24) > view.maxZoom,`${id}를 지도 최대 줌까지 표시한다`);
+    assert.equal(ui.visible(id),"visible");
+  }
+  const dot=ui.layers.get("poi-dot"), label=ui.layers.get("poi-label");
+  assert.equal(label.minzoom,CONFIG.poi.labelFromZoom,"상호 확대 기준은 공통 설정을 사용한다");
+  assert.equal(document.querySelector('[data-t="poi"]'),null,"표시 토글은 복원하지 않는다");
+  assert.equal(label.layout["text-allow-overlap"],false,"축소해도 상호가 서로 겹쳐 그려지지 않는다");
+  assert.notEqual(label.layout["text-ignore-placement"],true);
+  assert.deepEqual(label.layout["text-field"],["get","name"]);
+  assert.deepEqual(dot.paint["circle-color"],label.paint["text-color"],"점과 상호는 같은 업종 색을 쓴다");
+  assert.deepEqual(dot.layout["circle-sort-key"],["-",0,label.layout["symbol-sort-key"]],
+    "같은 위치의 점과 상호는 같은 상가를 우선한다");
+  assert.equal(ui.sources.get("poi").data,poi);
+  assert.deepEqual(poi.features.map(({properties:{si,...properties},...feature}) => ({...feature,properties})),
+    original.features,"표시 순서 속성 외 상호·업종·주소·좌표는 보존한다");
+  ui.click("theme");
+  assert.equal(ui.visible("poi-label"),"visible");
+  ui.click("ortho");
+  assert.equal(ui.visible("poi-label"),"none","항공 정합 검증 중에만 기존처럼 보조 상호를 숨긴다");
+  ui.click("ortho");
+  ui.click("theme");
+  assert.equal(ui.visible("poi-label"),"visible","검증·테마 왕복 뒤 상호가 다시 표시된다");
+  assert.equal(ui.visible("poi-dot"),"visible");
+});
+
+test("확대해서 표시된 상가는 기존 위치 점 클릭 정보창과 포인터 동작을 유지한다",t => {
+  setup(t);
+  const handlers=new Map(), canvas={style:{cursor:""}}, shown=[];
+  S.map.on=(event,layer,handler) => handlers.set(`${event}:${layer}`,handler);
+  S.map.getCanvas=() => canvas;
+  const previous=globalThis.maplibregl;
+  globalThis.maplibregl={Popup:class {
+    constructor(options){ this.options=options; }
+    setLngLat(coordinates){ this.coordinates=coordinates; return this; }
+    setHTML(html){ this.html=html; return this; }
+    addTo(map){ this.map=map; shown.push(this); return this; }
+  }};
+  t.after(() => { globalThis.maplibregl=previous; });
+  const poi=JSON.parse(readFileSync(new URL("../web/data/poi.geojson",import.meta.url),"utf8"));
+  addPoi(poi);
+  const feature=poi.features[0];
+  handlers.get("click:poi-dot")({features:[feature]});
+  assert.equal(shown.length,1);
+  assert.equal(shown[0].map,S.map);
+  assert.deepEqual(shown[0].coordinates,feature.geometry.coordinates);
+  for(const key of ["name","cat","sub","addr"])
+    if(feature.properties[key]) assert.ok(shown[0].html.includes(feature.properties[key]));
+  handlers.get("mouseenter:poi-dot")();
+  assert.equal(canvas.style.cursor,"pointer");
+  handlers.get("mouseleave:poi-dot")();
+  assert.equal(canvas.style.cursor,"");
+});
+
+test("지형은 지도 스타일 로드 시 기본 굴곡값으로 적용한다",t => {
+  const events=new Map(), terrainChanges=[];
+  const oldMaplibre=globalThis.maplibregl, oldMap=S.map;
+  globalThis.maplibregl={
+    Map:class {
+      on(event,handler){ events.set(event,handler); }
+      addControl(){}
+      setTerrain(value){ terrainChanges.push(value); }
+    },
+    NavigationControl:class {},
+  };
+  t.after(() => { globalThis.maplibregl=oldMaplibre; S.map=oldMap; });
+  const view=JSON.parse(readFileSync(new URL("../web/data/view.json",import.meta.url),"utf8"));
+  createMap(view);
+  events.get("style.load")();
+  assert.equal(CONFIG.terrain.enabled,true);
+  assert.deepEqual(terrainChanges,[{source:"dem",exaggeration:CONFIG.terrain.exaggeration}]);
+});
+
+for(const page of ["index.html","demo.html"]){
+  test(`${page}: 굴곡 토글 없이 항공 정합 검증을 왕복해도 기본 지형을 복원한다`,t => {
+    const ui=setup(t,page);
+    assert.equal(document.querySelector('[data-t="terrain"]'),null);
+    ui.click("ortho");
+    assert.equal(ui.terrainChanges.at(-1),null,"항공 정합 확인 중에만 평면으로 전환한다");
+    ui.click("ortho");
+    assert.deepEqual(ui.terrainChanges.at(-1),{source:"dem",exaggeration:CONFIG.terrain.exaggeration});
+    assert.equal(S.orthoValidation,false);
+  });
+}
+
+for(const page of ["index.html","demo.html"]){
+  test(`${page}: 가리개는 기존 외곽만 생성하고 토글이 내부 지도·건물을 바꾸지 않는다`,t => {
+    const original=structuredClone(maskData), ui=setup(t,page);
+    assert.equal(ui.sources.has("mask-soft"),false,"지도 내부 밝기 면을 만들지 않는다");
+    assert.equal(ui.layers.has("mask-soft-l"),false);
+    assert.equal(ui.sources.get("mask").data,maskData,"외곽 경계를 다시 만들거나 축소하지 않는다");
+    assert.equal(ui.layers.get("mask-l").type,"fill");
+    assert.equal(ui.visible("mask-l"),"visible");
+    const otherLayers=() => [...ui.layers].filter(([id]) => id!=="mask-l");
+    const before=structuredClone(otherLayers());
+    for(const visibility of ["none","visible"]){
+      ui.click("mask");
+      assert.equal(ui.visible("mask-l"),visibility);
+      assert.deepEqual(otherLayers(),before,"외곽 토글로 내부 지도·건물·시설 설정이 변하지 않는다");
+      assert.equal(document.querySelector('[data-t="mask"] .tg').classList.contains("on"),visibility==="visible");
+    }
+    assert.deepEqual(maskData,original,"원본 외곽 도형은 보존한다");
+  });
+
+  test(`${page}: 테마를 바꿔도 내부 면은 없고 외곽 가리개의 색·숨김을 유지한다`,t => {
+    const ui=setup(t,page);
+    ui.click("mask");
+    for(const [light,color,opacity] of [[true,"#ccd2da",.82],[false,"#05070b",.9]]){
+      ui.click("theme");
+      assert.equal(S.lightTheme,light);
+      assert.equal(ui.layers.get("mask-l").paint["fill-color"],color);
+      assert.equal(ui.layers.get("mask-l").paint["fill-opacity"],opacity);
+      assert.equal(ui.visible("mask-l"),"none","테마 전환은 사용자가 끈 가리개를 되살리지 않는다");
+      assert.equal(ui.sources.has("mask-soft"),false);
+      assert.equal(ui.layers.has("mask-soft-l"),false);
+    }
+    ui.click("mask");
+    assert.equal(ui.visible("mask-l"),"visible");
+    assert.equal(ui.layers.get("mask-l").paint["fill-color"],"#05070b");
+  });
+
+  for(const initiallyOn of [true,false]){
+    test(`${page}: 항공 검증 왕복 후 외곽 가리개의 ${initiallyOn ? "켜짐" : "꺼짐"} 선택을 복원한다`,t => {
+      const ui=setup(t,page);
+      if(!initiallyOn) ui.click("mask");
+      ui.click("ortho");
+      assert.equal(ui.visible("mask-l"),"none");
+      ui.click("ortho");
+      assert.equal(ui.visible("mask-l"),initiallyOn ? "visible" : "none");
+      assert.equal(document.querySelector('[data-t="mask"] .tg').classList.contains("on"),initiallyOn);
+      assert.equal(ui.sources.has("mask-soft"),false);
+      assert.equal(ui.layers.has("mask-soft-l"),false);
+    });
+  }
+
+  test(`${page}: 항공 검증 중 바꾼 외곽 가리개 선택은 종료 스냅샷에 덮이지 않는다`,t => {
+    const ui=setup(t,page);
+    ui.click("ortho");
+    assert.equal(ui.visible("mask-l"),"none");
+    ui.click("mask");
+    assert.equal(ui.visible("mask-l"),"visible");
+    ui.click("ortho");
+    assert.equal(ui.visible("mask-l"),"visible","항공 모드 진입 때 저장한 숨김보다 최신 선택을 우선한다");
+    assert.equal(document.querySelector('[data-t="mask"] .tg').classList.contains("on"),true);
+    ui.click("ortho");
+    ui.click("mask");
+    ui.click("mask");
+    ui.click("ortho");
+    assert.equal(ui.visible("mask-l"),"none","항공 모드에서 다시 끈 선택도 유지한다");
+    assert.equal(document.querySelector('[data-t="mask"] .tg').classList.contains("on"),false);
+  });
+}

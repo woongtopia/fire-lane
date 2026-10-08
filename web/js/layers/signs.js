@@ -30,14 +30,20 @@ import { SIGN_PX }         from "../icons/size.js";
 import { makeTruckImage }   from "../icons/truck.js";
 import { make119Image }     from "../icons/ops119.js";
 import { makeHydrantImage } from "../icons/hydrant.js";
-import { makeCctvImage }    from "../icons/cctv.js";
+import { makeCctvImage, makeCctvGlowImage, CCTV_GLOW_PADDING } from "../icons/cctv.js";
 
 /* 간판을 꼭대기보다 더/덜 올리고 싶을 때 쓰는 배수. 1.0 = 정확히 꼭대기.
    화면에서 간판이 낮아 보이면 1.1~1.2 로, 떠 보이면 0.9 로 조정한다. */
 const SIGN_LIFT = 1.0;
 const SIGN_PIXEL_RATIO = 2;
+const CCTV_GLOW_IMAGE = "sign-cctv-glow";
 
-const bake = cv => cv.getContext("2d").getImageData(0,0,SIGN_PX,SIGN_PX);
+const bake = cv => cv.getContext("2d").getImageData(0,0,cv.width,cv.height);
+
+function ensureCctvGlowImage(map){
+  if(!map.hasImage(CCTV_GLOW_IMAGE))
+    map.addImage(CCTV_GLOW_IMAGE,bake(makeCctvGlowImage()),{pixelRatio:SIGN_PIXEL_RATIO});
+}
 
 const SIGN_DRAW = { truck:makeTruckImage, "119":make119Image,
                     hydrant:makeHydrantImage, cctv:makeCctvImage };
@@ -64,6 +70,7 @@ export function addSigns(){
     if (!sg || !painter || !src) continue;
     const img = "sign-" + sg.draw;
     if (!map.hasImage(img)) map.addImage(img, bake(painter()), {pixelRatio:SIGN_PIXEL_RATIO});
+    if(sg.draw === "cctv") ensureCctvGlowImage(map);
     const ptId = "pt-" + spec.data;
     if (!map.getSource(ptId)) map.addSource(ptId, {type:"geojson", data:src});
     map.addLayer({
@@ -83,6 +90,24 @@ export function addSigns(){
      물결은 건물 위에 강제로 그려지기 때문이다. 표지판은 그 어긋남을 메운다. */
   CONFIG.markers.filter(m=>m.sign).forEach(m=>{
     if(map.getLayer(m.id+"-sign")) map.moveLayer(m.id+"-sign"); });
+}
+
+// 선택 표지판도 같은 symbol 레이어의 좌표·지형·기울기·높이 보정을 사용한다.
+export function setCctvSignHighlight(map,siteId=null){
+  const spec = CONFIG.markers.find(marker => marker.id === "m-cctv" && marker.sign?.draw === "cctv");
+  if(!spec || !map?.getLayer(spec.id+"-sign")) return false;
+  const layer = spec.id+"-sign", image = "sign-"+spec.sign.draw, dx = spec.sign.dx || 0;
+  if(typeof siteId === "string" && siteId){
+    ensureCctvGlowImage(map);
+    map.setLayoutProperty(layer,"icon-image",["match",["get","cctv_site_id"],siteId,CCTV_GLOW_IMAGE,image]);
+    // bottom anchor에서 늘어난 아래 여백만 되돌려 원래 원판 중심을 유지한다.
+    map.setLayoutProperty(layer,"icon-offset",["match",["get","cctv_site_id"],siteId,
+      ["literal",[dx,CCTV_GLOW_PADDING/SIGN_PIXEL_RATIO]],["literal",[dx,0]]]);
+  } else {
+    map.setLayoutProperty(layer,"icon-image",image);
+    map.setLayoutProperty(layer,"icon-offset",[dx,0]);
+  }
+  return true;
 }
 
 /* ── 표지판을 기둥 꼭대기에 붙이기 ────────────────────────────

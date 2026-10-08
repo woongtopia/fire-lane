@@ -13,6 +13,8 @@
             35.148411
           ],
           "captureAccuracyM": 15.8,
+          "viewBearingDeg": 0,
+          "viewBearingBasis": "사진 설명의 동계천로 방향·북쪽 교차로와 연결 도로의 남북축 기준",
           "url": "./assets/demo/cctv/photo-4777.jpg"
         },
         {
@@ -24,6 +26,8 @@
             35.148389
           ],
           "captureAccuracyM": 48.3,
+          "viewBearingDeg": 180,
+          "viewBearingBasis": "같은 촬영 지점에서 동계천로 방향(북쪽)의 반대편을 보는 사진 설명 기준",
           "url": "./assets/demo/cctv/photo-4780.jpg"
         }
       ],
@@ -46,6 +50,8 @@
             35.147786
           ],
           "captureAccuracyM": 14.2,
+          "viewBearingDeg": 0,
+          "viewBearingBasis": "사진 설명의 백서로 북쪽 방향 기준",
           "url": "./assets/demo/cctv/photo-4760.jpg"
         },
         {
@@ -57,6 +63,8 @@
             35.147775
           ],
           "captureAccuracyM": 14.2,
+          "viewBearingDeg": 180,
+          "viewBearingBasis": "사진 설명의 백서로 남쪽 방향 기준",
           "url": "./assets/demo/cctv/photo-4763.jpg"
         },
         {
@@ -68,6 +76,8 @@
             35.147769
           ],
           "captureAccuracyM": 10.3,
+          "viewBearingDeg": 0,
+          "viewBearingBasis": "사진 설명의 백서로 북쪽 방향 기준",
           "url": "./assets/demo/cctv/photo-4757.jpg"
         },
         {
@@ -79,6 +89,8 @@
             35.147786
           ],
           "captureAccuracyM": 13.0,
+          "viewBearingDeg": 90,
+          "viewBearingBasis": "CCTV 설치점 앞에서 동쪽으로 이어지는 백서로224번길 진입 골목·갈림길의 지도 방향 기준; demo-road-photos.json 연결 후보 DM-193327-283490-U9HZ",
           "url": "./assets/demo/cctv/photo-4754.jpg"
         }
       ],
@@ -101,6 +113,8 @@
             35.149106
           ],
           "captureAccuracyM": 14.2,
+          "viewBearingDeg": 180,
+          "viewBearingBasis": "동계천로 교차로에서 남쪽 백서로를 바라보는 사진 설명·도로 방향 기준",
           "url": "./assets/demo/cctv/photo-4774.jpg"
         }
       ],
@@ -112,5 +126,6 @@
     }
   ],
   "source": "사용자가 제공한 팀원 현장 촬영 사진 · 2026-09-23 촬영",
+  "viewBearingNote": "viewBearingDeg는 북쪽 0도·시계 방향의 지도 관찰 방위다. 기존 사진 방향 설명과 연결 도로의 방향을 기준으로 한 화면용 4방위이며 실측 CCTV 자세나 EXIF 촬영각이 아니다.",
   "locationNote": "CCTV 설치 좌표와 사진 촬영 GPS는 별개다. 촬영 GPS는 오차가 있으며 실제 CCTV 프레임이나 전 구간 관측을 뜻하지 않는다."
 }

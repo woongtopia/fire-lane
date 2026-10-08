@@ -310,6 +310,8 @@ def test_web_uses_stable_segment_key():
     JOIN_OK = {
         "ui/route.js",              # route_vehicle.json과 구간·경로 결과 조인
         "ui/roi-photo.js",          # 사진·선택 도형 조인; 화면에는 도로명·길이 표시
+        "ui/cctv-photo-support.js", # 사진 연결 구간과 도로 원자료 조인; 도로명·길이 표시
+        "layers/photo-road.js",    # 사진에 연결된 도로를 안정 키 필터로 강조
         "demo/controller.js",       # 시연 목적지 확대 범위의 구간 선택
         "demo/route-comparison.js", # 호버 구간 갱신과 사진 분석 결과 조회
         "demo/vehicle-width.js",    # 도로별 사진 폭 근거를 차량 폭 정책에 연결
@@ -348,11 +350,15 @@ def test_web_uses_stable_segment_key():
 @pytest.mark.parametrize("relative,display", [
     ("ui/route.js", True),
     ("ui/roi-photo.js", True),
+    ("ui/cctv-photo-support.js", True),
+    ("layers/photo-road.js", True),
     ("demo/controller.js", True),
     ("demo/route-comparison.js", True),
     ("demo/vehicle-width.js", True),
     ("other/route.js", False),
     ("other/roi-photo.js", False),
+    ("other/cctv-photo-support.js", False),
+    ("other/photo-road.js", False),
     ("other/controller.js", False),
     ("other/route-comparison.js", False),
     ("other/vehicle-width.js", False),
@@ -565,7 +571,9 @@ def test_web_data_has_no_unintended_orphan():
     #   화이트리스트가 비는 것이 정상 상태다. 여기에 뭔가 있으면
     #   "발행은 하는데 아무도 안 쓴다" 는 뜻이고, 그건 web/data 40MB
     #   상한을 갉아먹는다.
-    INTENDED: set[str] = set()
+    # 2026-10-07: 지도 내부 음영을 제거해 현재 웹에서는 읽지 않는다.
+    # 기존 발행 데이터·계보는 재생성하지 않고 보존한다(DECISIONS §209).
+    INTENDED: set[str] = {"mask_soft.geojson"}
 
     js = _read("js/data.js")
     cfg = _read("config.js")
