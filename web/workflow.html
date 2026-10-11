@@ -641,6 +641,17 @@ git push origin part/3d
         <span class="canon-tag ml-2 shrink-0">정본: MASTER §12-8c</span>
       </div>
 
+      <div class="border border-slate-200 rounded-lg p-5 bg-white shadow-sm space-y-3" data-slot="12-6a" data-canon="MASTER §12-6a">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-900 uppercase">이슈와 PR로 작업 관리 (§12-6a)</span>
+          <span class="canon-tag">정본: MASTER §12-6a</span>
+        </div>
+        <div class="text-xs text-slate-700 leading-relaxed space-y-3" data-fill="12-6a" data-kind="why">
+<p>착수 전에 기존 이슈의 담당자·최근 댓글·연결된 브랜치와 PR을 확인한다. 이미 진행 중인 작업이면 같은 기능을 구현하기 전에 담당자와 작업 범위를 나눈다. 이슈의 진행 상태와 실제 파일 변경을 함께 확인한다.</p><p>작업을 중단하거나 담당자를 바꿀 때는 기존 이슈에 현재 브랜치·커밋, 완료한 부분, 남은 작업, 검사 결과, 다음 착수 지점을 짧게 남긴다. 별도 인수인계 보고서를 만들지 않으며, 원격 댓글은 승인한 작업 범위에서 남긴다.</p><p>연동 작업에는 먼저 완료돼야 하는 이슈 링크와 필요한 입력·계약을 적는다. 다른 파트의 선행 작업이 끝났다는 표시만으로 연동 완료를 판단하지 않고 실제 결과와 계약을 확인한다. 기다리는 동안 가능한 독립 작업을 진행하며 막힌 부분의 재개 조건은 해당 이슈에 남긴다.</p><p>전체 계획·큰 작업 항목·미정 정책은 PLAN §1에서, 개별 기능·버그의 주담당·진행 상황·완료 조건은 GitHub 이슈에서 관리한다. PR은 실제 코드 변경과 검사·검토·반영 근거를 연결하고, 중요한 방법·정책의 결정 이유는 DECISIONS에 남긴다. 같은 상세 진행 기록을 PLAN과 이슈에 반복 복사하지 않는다. 공통 작업 지침은 <code>AGENTS.md</code> §3을 따른다.</p><p>기능 개발·버그 수정·다른 파트에 영향을 주는 작업은 기존 이슈를 먼저 확인한다. 없으면 승인한 원격 작업 범위에서 기능 작업용 <code>.github/ISSUE_TEMPLATE/task.yml</code> 또는 버그 신고용 <code>.github/ISSUE_TEMPLATE/bug_report.yml</code>로 등록한다. 이슈 하나는 팀원이 검토할 수 있는 작은 기능이나 문제로 나누고, 목표·범위 또는 증상·재현 방법·기대 결과, 관련 PLAN 항목과 문서 링크, 주담당자, 우선순위·영향, 완료 조건·검사 방법·목표 통합 브랜치를 적는다. 주담당자는 시작 전에 확정하고 GitHub Assignees와 맞춘다. 폼의 담당 입력만으로 실제 배정이 이뤄지지는 않는다. 우선순위는 높음(핵심 기능·공동 작업을 막음), 중간(일반 기능·버그), 낮음(작업을 막지 않는 개선)으로 정하고 영향 근거를 함께 적는다.</p><p><code>PLAN #번호</code>와 GitHub 이슈 번호는 별개다. 이슈에는 관련 PLAN 항목과 문서 링크를, PLAN의 큰 항목에는 이슈 링크와 큰 단계의 상태 요약을 연결한다. 관련 PLAN 항목이 없으면 새 작업의 이유를 적고 제품 범위·미정 정책에 영향을 줄 때 큰 계획을 보완한다. 기존 PLAN 번호·상태·이력을 일괄 이동하지 않는다. 단순 오타·작은 안내 문구 수정은 PR에 범위와 이유를 적고 별도 이슈를 생략할 수 있다. 원격에 접근할 수 없으면 미등록·미갱신 사실을 알리고 확인 가능한 독립 작업을 진행하며 번호나 종료 결과를 만들어 내지 않는다.</p><p>개별 이슈의 상태는 대기 → 진행 → 검토 순서로 본문이나 댓글에 갱신한다. 막히면 보류 사유·필요한 자료·재개 조건을 남긴다. PR에는 관련 이슈 링크·PLAN 항목·검사 결과·남은 검증을 적는다. 완료 조건·관련 검사·목표 통합 브랜치 반영을 확인한 뒤 담당자가 PR·커밋과 검사 근거를 남기고 이슈를 종료한다. 기본 완료 범위는 <code>dev</code> 통합이며, dev 통합이 완료 조건인 이슈를 파트 브랜치 반영만으로 완료 처리하지 않는다. <code>main</code> 배포나 현장 검증까지 필요한 작업은 완료 조건에 명시하고 그 확인 뒤 종료한다. 기각·중복·범위 종료는 해결 완료와 구분해 사유를 남긴다. 이슈 하나의 종료를 PLAN의 큰 항목 전체 완료로 승계하지 않는다.</p><p>자동 종료 키워드는 저장소의 현재 기본 브랜치를 확인하고 모든 완료 조건이 충족되는 PR에만 쓴다. 기본 브랜치가 <code>dev</code>인 현재 운영에서는 완결된 <code>part → dev</code> PR에 사용할 수 있다. 기본 브랜치 이외의 PR에는 일반 이슈 링크를 남긴다. 배포·현장 검증이 남은 이슈에는 자동 종료 키워드를 쓰지 않는다. GitHub는 기본 브랜치를 대상으로 하는 PR에서만 종료 키워드를 해석하고, 커밋 메시지의 종료 키워드도 기본 브랜치 반영 시 이슈를 닫을 수 있다(공식 근거는 DECISIONS §246의 출처 링크를 따른다).</p><p>이슈 폼과 PR 템플릿은 기본 브랜치에 반영된 뒤 GitHub 작성 화면에서 사용할 수 있다(공식 근거는 DECISIONS §246의 출처 링크를 따른다). 일반 작업 이슈의 분류·상태 갱신·종료 판단은 CI가 자동 강제하지 않는 운영 권고다. YAML 폼의 필수 입력과 기존 PR 본문 검사의 리뷰 지목·산출물·계약 확인은 별개이며, 일반 작업 이슈 링크·검사 결과의 진실성을 CI가 검증하는 것으로 보고하지 않는다.</p><p>PR 충돌 이슈에는 §12-4의 별도 절차를 적용한다. 자동 이슈와 봇의 발생 기록·해결 기록을 같은 PR에 연결하고, 충돌 이력이 있는 PR의 해결 기록 누락을 필수 검사에서 막는다. 충돌 이슈에 자동 종료 키워드를 임의로 붙이지 않는다. 단순한 <code>mergeable</code> 변경과 실제 병합·해결 기록의 완료를 구분한다.</p>
+</div>
+        <p class="text-[11px] text-slate-500">공식 근거: <a class="underline" href="https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue">GitHub 이슈 연결·종료</a> · <a class="underline" href="https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/about-issue-and-pull-request-templates">이슈·PR 템플릿</a></p>
+      </div>
+
       <!-- 이어서 작업할 때 (Draft PR) 카드 -->
       <div class="border border-slate-200 rounded-lg p-5 bg-white shadow-sm space-y-3">
         <div class="flex items-center justify-between">
@@ -764,6 +775,10 @@ uv run python tools/pull_data.py --yes --all # 3. 반입 후 파이프라인 전
           </span>
           <span class="canon-tag">정본: MASTER §12-4</span>
         </div>
+
+        <div class="text-xs text-slate-700 leading-relaxed space-y-3" data-fill="12-4" data-kind="why">
+<p>같은 부분에서 충돌하면 통합 대상 브랜치에 먼저 병합 완료된 변경을 우선한다. 작업 시작 시각이나 커밋 작성 시각이 아니라 병합 완료 순서가 기준이다. 나중에 병합하려는 작업자가 최신 기준 브랜치를 받아 자신의 충돌 부분을 조정하고 관련 검사를 실행한다. 예를 들어 A가 <code>dev</code>에 먼저 병합한 뒤 B의 변경과 충돌하면 B가 A의 변경을 기준으로 자신의 기능을 맞춘다. 공통 작업 지침은 <code>AGENTS.md</code> §3을 따른다.</p><p>충돌하지 않은 양쪽 변경은 보존하며 소스·문서 파일 전체를 한쪽 버전으로 덮지 않는다. <code>ours</code>·<code>theirs</code>는 현재 브랜치와 병합 방향에 따른 구분이므로 선행·후행 작업과 동일하게 취급하지 않는다. 충돌 자체를 원격 갱신 누락으로 단정하지 않고 실제 변경과 병합 기록을 확인한다. 선행 변경 우선과 후속 작업자의 조정은 병합 순서를 자동 판정·해결하는 검사가 없는 운영 권고다.</p><p><b>충돌 해결 기록은 필수다.</b> PR 본문의 <code>충돌 해결 기록</code>에서 <code>충돌 없음</code>·<code>충돌 있음</code> 중 정확히 하나를 선택한다. 충돌이 있으면 실제 충돌 파일·원인, 해결 방법·선택 이유, 해결 커밋, 검사 명령·결과, 충돌 이슈·최신 발생 ID를 작성한다. 먼저 병합된 변경을 유지하고 자신의 변경을 어떻게 조정했는지 설명한다. 해결 커밋은 실제 PR 이력에 포함된 커밋을 적고, 검사 실패·건너뜀·미실행과 남은 검증도 구분한다.</p><p><code>PR 충돌 기록</code>이 감지한 충돌은 PR별 이슈 하나에 남긴다. 당시 base·head 브랜치와 SHA, 발생 ID를 기록하며 재발은 같은 이슈의 새 발생으로 보존한다. PR 작성자를 이슈 담당자로 배정하고, 자동 배정이 실패하면 기록은 보존하며 경고에 따라 담당자를 직접 확인한다. GitHub의 변경 파일 목록은 실제 충돌 파일 목록이 아니므로 해결자가 충돌 중 <code>git diff --name-only --diff-filter=U</code> 등으로 실제 대상을 확인해 기록한다. 기록하지 못한 과거 원인이나 해결 방법을 봇이 만들어 내지 않는다.</p><p>자동 감지 전에 로컬에서 해결한 충돌도 <code>충돌 있음</code>으로 기록한다. 이슈가 아직 없으면 먼저 본문을 저장해 자동 등록을 요청하고, 생성된 이슈의 번호·발생 ID를 보충한다. 기록을 채운 PR 본문을 사람이 다시 저장하면 기존 <code>contract</code>가 재실행된다. 충돌 이력이 있는데 <code>없음</code>으로 선택하거나 최신 발생의 해결 기록을 비우면 <code>contract-shared</code>가 실패한다. 원격 조회 실패를 기록 없음으로 통과시키지 않는다.</p><p>충돌이 사라진 것만으로 이슈를 해결 완료로 닫지 않는다. 해당 PR의 병합과 유효한 해결 기록을 확인한 뒤 종료한다. 미병합으로 닫힌 PR은 취소·범위 종료로 구분한다. 해결 기록은 읽기 쉬운 한국어 봇 댓글로 이슈에 보존하고 기존 기록을 덮어쓰지 않는다. 기록의 검증 성공·실패·미확인을 표시하며 자동화용 JSON은 접힌 영역에 둔다. 자동 감지·검사의 실행 범위와 기본 브랜치 반영 조건은 §12-7을 따른다.</p><p>강제자 — <code>tools/pr_conflict.py</code>, <code>tools/pr_body_check.py --check-conflicts</code>, <code>.github/workflows/pr-conflict.yml</code>과 <code>tests/test_pr_conflict.py</code>. 기록 형식·이력·커밋 포함 여부는 검사하지만 설명과 검사 결과의 진실성을 대신 검증하지 않는다.</p><p>아래 잠금 파일·자동 생성 데이터 명령은 <b>작업 브랜치에서 최신 <code>origin/dev</code>를 받는 일반 merge</b>의 예시다. 이 방향에서만 <code>theirs</code>가 받은 <code>dev</code>다. 먼저 의존성 선언·생성 코드의 충돌을 위 기준으로 해결하고, 필요한 입력과 생성·덮어쓰기 범위를 확인한 뒤 재생성한다. 원천 데이터·수동 관리 파일·재생성 불가 파일에는 적용하지 않는다. 다른 병합 방향이나 rebase에는 아래 <code>--theirs</code> 명령을 그대로 적용하지 않는다.</p><p><code>main</code>·<code>dev</code>는 PR로 반영한다. 네 파트는 각 담당자가 자기 브랜치에 직접 push한다. 모든 상시 브랜치에서 삭제·강제 push를 막는다. 임시 <code>feat/*</code>는 작업 완료 후 확인해 정리한다.</p>
+</div>
         
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -774,7 +789,7 @@ uv run python tools/pull_data.py --yes --all # 3. 반입 후 파이프라인 전
                 <tr><th class="p-2">대상</th><th class="p-2">처리</th></tr>
               </thead>
               <tbody data-fill="12-4" data-kind="rows" data-nth="1">
-<tr><td><code>uv.lock</code></td><td><code>git checkout --theirs uv.lock &amp;&amp; uv lock</code> — 손으로 풀지 않는다</td></tr><tr><td><code>web/data/</code></td><td><code>git checkout --theirs web/data/</code> 후 재생성. 생성물이다</td></tr><tr><td>그 외</td><td>아침에 <code>git pull --ff-only</code> 를 빼먹은 것이다</td></tr>
+<tr><td><code>uv.lock</code></td><td><code>pyproject.toml</code> 충돌 해결 후 <code>git checkout --theirs uv.lock &amp;&amp; uv lock</code>. 확정한 의존성으로 재생성하며 손으로 풀지 않는다</td></tr><tr><td><code>web/data/</code></td><td>자동 생성 파일에 한해 <code>git checkout --theirs web/data/</code> 후 기존 파이프라인으로 재생성한다. 실제 입력·대상 범위를 먼저 확인한다</td></tr><tr><td>그 외</td><td>먼저 병합된 변경을 기준으로 후속 작업자가 충돌 부분을 조정하고 관련 검사를 실행한다</td></tr>
 </tbody>
             </table>
           </div>
@@ -788,7 +803,7 @@ uv run python tools/pull_data.py --yes --all # 3. 반입 후 파이프라인 전
             <pre id="c-lock" class="font-mono text-xs text-slate-800 overflow-x-auto">git checkout --theirs uv.lock
 uv lock
 git add uv.lock && git commit -m "fix: uv.lock 재생성"</pre>
-            <p class="text-[11px] text-slate-500">theirs로 덮고 uv lock으로 재계산합니다.</p>
+            <p class="text-[11px] text-slate-500">작업 브랜치에서 최신 origin/dev를 받는 일반 merge의 예시입니다. pyproject.toml 충돌을 먼저 해결한 뒤 받은 dev의 잠금 파일을 기준으로 재계산합니다.</p>
           </div>
 
           <!-- Generated web data -->
@@ -802,7 +817,7 @@ git add uv.lock && git commit -m "fix: uv.lock 재생성"</pre>
             <pre id="c-webdata" class="font-mono text-xs text-slate-800 overflow-x-auto">git checkout --theirs web/data/
 uv run fire-lane --only publish
 git add web/data/ && git commit -m "fix: web data 재생성"</pre>
-            <p class="text-[11px] text-slate-500">theirs로 받은 후 파이프라인에서 다시 발행합니다.</p>
+            <p class="text-[11px] text-slate-500">같은 병합 방향에서 자동 생성 파일에만 적용합니다. 생성 코드의 충돌을 해결하고 실제 입력·생성·덮어쓰기 범위를 확인한 뒤 다시 발행합니다.</p>
           </div>
         </div>
       </div>
@@ -830,14 +845,14 @@ uv run python tools/docnum_check.py    # 3. MASTER.md 수치와 코드 동기화
 bash tools/verify.sh --fast         # 4. CI 전체 위생 검사 고속 재현</pre>
         </div>
 
-        <!-- 검사 항목 테이블 -->
+        <!-- 자동 검사·배포 목록: MASTER §12-7에서 생성 -->
         <div class="border border-slate-200 rounded overflow-hidden">
           <table class="w-full text-left text-xs fl-table">
             <thead class="bg-slate-50 text-slate-800 border-b border-slate-200 font-bold">
-              <tr><th class="p-2">색</th><th class="p-2">라벨</th><th class="p-2">기준</th><th class="p-2">뜻</th></tr>
+              <tr><th class="p-2">워크플로</th><th class="p-2">시점</th><th class="p-2">하는 일</th></tr>
             </thead>
-            <tbody data-fill="10-2" data-kind="rows" data-nth="1">
-<tr><td>초록</td><td>통행 가능</td><td>최소 폭 ≥ 7.0m</td><td>정적 폭·주차 점유 가정상 기준 충족. 현재 장애물 상태는 별도 확인 대상</td></tr><tr><td>노랑</td><td><b>판정 보류</b></td><td>그 사이</td><td><b>정적 규칙상 주정차 등 추가 확인 대상</b></td></tr><tr><td>빨강</td><td>통행 불가</td><td>최대 폭 &lt; 3.0m</td><td>현재 정적 폭 근거상 기준 미달. 폭 실측 검증은 별도</td></tr><tr><td>회색</td><td>영상판정 불가</td><td>—</td><td>CCTV 위치 25m 후보 밖. 실제 촬영·확인 가능 여부는 미검증</td></tr>
+            <tbody data-fill="12-7" data-kind="rows" data-nth="1">
+<tr><td><code>contract</code></td><td><code>main</code> · <code>dev</code> · <code>part/<b></code> · <code>feat/</b></code> 로 push · PR</td><td>계약·위생·문서 검사. 파트는 결과 알림, dev/main은 필수 검사 실패 시 병합 차단</td></tr><tr><td><code>PR 충돌 기록</code> (<code>pr-conflict.yml</code>)</td><td>PR 생성·수정·재개·종료, 관련 브랜치 push, 수동 확인</td><td>충돌 이슈 자동 등록·재사용, 발생과 해결 기록 보존</td></tr><tr><td><code>정식 지도 배포</code> (<code>pages.yml</code>)</td><td><code>main</code> 의 <code>web/**</code> 변경 · <code>main</code>에서 수동 실행</td><td>정식 <code>web/</code> + 검증된 <code>web/dev/</code> <b>전체</b> 배포</td></tr><tr><td><code>개발자용 지도 배포</code> (<code>dev-pages.yml</code>)</td><td><code>dev</code> push의 <code>contract</code> 성공 · <code>dev</code>에서 수동 실행</td><td>별도 체크아웃한 <code>main</code>의 정식 페이지 + 검증된 dev 지도를 <code>/dev/</code>에 넣어 <b>전체</b> 배포</td></tr><tr><td><code>협업 방침 배포</code> (<code>docs.yml</code>)</td><td><code>main</code> 의 <code>docs/MASTER.md</code> · <code>render_workflow.py</code> 변경</td><td>재생성 후 dev를 포함한 <code>web/</code> <b>전체</b> 배포</td></tr><tr><td><code>기획서 배포</code> (<code>proposal.yml</code>)</td><td><code>main</code> 의 <code>docs/proposal.docx</code> · <code>web/proposal.html</code> · <code>stage_pages.py</code> 변경</td><td><code>stage_pages</code> 후 dev를 포함한 <code>web/</code> <b>전체</b> 배포</td></tr>
 </tbody>
           </table>
         </div>

@@ -632,6 +632,15 @@ git push origin part/3d
         <span class="canon-tag ml-2 shrink-0">정본: MASTER §12-8c</span>
       </div>
 
+      <div class="border border-slate-200 rounded-lg p-5 bg-white shadow-sm space-y-3" data-slot="12-6a" data-canon="MASTER §12-6a">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-900 uppercase">이슈와 PR로 작업 관리 (§12-6a)</span>
+          <span class="canon-tag">정본: MASTER §12-6a</span>
+        </div>
+        <div class="text-xs text-slate-700 leading-relaxed space-y-3" data-fill="12-6a" data-kind="why"></div>
+        <p class="text-[11px] text-slate-500">공식 근거: <a class="underline" href="https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue">GitHub 이슈 연결·종료</a> · <a class="underline" href="https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/about-issue-and-pull-request-templates">이슈·PR 템플릿</a></p>
+      </div>
+
       <!-- 이어서 작업할 때 (Draft PR) 카드 -->
       <div class="border border-slate-200 rounded-lg p-5 bg-white shadow-sm space-y-3">
         <div class="flex items-center justify-between">
@@ -755,6 +764,8 @@ uv run python tools/pull_data.py --yes --all # 3. 반입 후 파이프라인 전
           </span>
           <span class="canon-tag">정본: MASTER §12-4</span>
         </div>
+
+        <div class="text-xs text-slate-700 leading-relaxed space-y-3" data-fill="12-4" data-kind="why"></div>
         
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -777,7 +788,7 @@ uv run python tools/pull_data.py --yes --all # 3. 반입 후 파이프라인 전
             <pre id="c-lock" class="font-mono text-xs text-slate-800 overflow-x-auto">git checkout --theirs uv.lock
 uv lock
 git add uv.lock && git commit -m "fix: uv.lock 재생성"</pre>
-            <p class="text-[11px] text-slate-500">theirs로 덮고 uv lock으로 재계산합니다.</p>
+            <p class="text-[11px] text-slate-500">작업 브랜치에서 최신 origin/dev를 받는 일반 merge의 예시입니다. pyproject.toml 충돌을 먼저 해결한 뒤 받은 dev의 잠금 파일을 기준으로 재계산합니다.</p>
           </div>
 
           <!-- Generated web data -->
@@ -791,7 +802,7 @@ git add uv.lock && git commit -m "fix: uv.lock 재생성"</pre>
             <pre id="c-webdata" class="font-mono text-xs text-slate-800 overflow-x-auto">git checkout --theirs web/data/
 uv run fire-lane --only publish
 git add web/data/ && git commit -m "fix: web data 재생성"</pre>
-            <p class="text-[11px] text-slate-500">theirs로 받은 후 파이프라인에서 다시 발행합니다.</p>
+            <p class="text-[11px] text-slate-500">같은 병합 방향에서 자동 생성 파일에만 적용합니다. 생성 코드의 충돌을 해결하고 실제 입력·생성·덮어쓰기 범위를 확인한 뒤 다시 발행합니다.</p>
           </div>
         </div>
       </div>
@@ -819,13 +830,13 @@ uv run python tools/docnum_check.py    # 3. MASTER.md 수치와 코드 동기화
 bash tools/verify.sh --fast         # 4. CI 전체 위생 검사 고속 재현</pre>
         </div>
 
-        <!-- 검사 항목 테이블 -->
+        <!-- 자동 검사·배포 목록: MASTER §12-7에서 생성 -->
         <div class="border border-slate-200 rounded overflow-hidden">
           <table class="w-full text-left text-xs fl-table">
             <thead class="bg-slate-50 text-slate-800 border-b border-slate-200 font-bold">
-              <tr><th class="p-2">색</th><th class="p-2">라벨</th><th class="p-2">기준</th><th class="p-2">뜻</th></tr>
+              <tr><th class="p-2">워크플로</th><th class="p-2">시점</th><th class="p-2">하는 일</th></tr>
             </thead>
-            <tbody data-fill="10-2" data-kind="rows" data-nth="1"></tbody>
+            <tbody data-fill="12-7" data-kind="rows" data-nth="1"></tbody>
           </table>
         </div>
       </div>

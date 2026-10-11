@@ -21,6 +21,7 @@ name: contract
 permissions:
   contents: read
   pull-requests: write
+  issues: read
 
 on:
   push:
@@ -135,7 +136,9 @@ jobs:
         #   모든 PR 이 "Waiting for status to be reported" 로 영구 대기한다.
         #   2026-08-27 에 실제로 그 데드락을 겪었다. 스텝으로 붙인다.
         if: github.event_name == 'pull_request'
-        run: uv run python tools/pr_body_check.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: uv run python tools/pr_body_check.py --check-conflicts
 
       - name: 커밋 정책
         run: uv run python tools/commit_policy.py --tracked

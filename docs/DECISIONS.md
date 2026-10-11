@@ -7856,3 +7856,19 @@ KPI 실제 달성의 강제자 없음 — 자동 평가는 아직 구현되지 �
 검토 기준은 part/infra `10d0ffd`와 당시 로컬 Git 이력이다. 9월 초 CV·S3 구현은 9/21 제거 이력과 구분한다. 9/30·10/1 nav 커밋은 조상 이력에 있지만 현재 작업본과 파일 내용이 다르고, 10/8 nav 추가 변경은 현재 작업본에 없다. 첫 작업에서 재사용 가능성을 대조할 대상으로 기록하며 이번 문서 수정에서 코드를 복원·이동·병합하지 않는다. 재웅은 PM·일정 관리·Terraform·공통 실행 환경·배포·운영을, 각 기능 담당은 자기 기능의 API·저장·파트 간 연결을 맡는다.
 
 강제자 없음 — 세부 일정과 점검 방식은 운영 계획이며 자동 마감 강제가 아니다. 기존 문서 참조·형식 검사를 활용하고 일정 반영을 기능 구현·배포·KPI 달성으로 표시하지 않는다. outputs/README와 PLAN의 세부 일정 미정 안내는 08의 새 일정표를 참조하도록 맞춘다. 현재 제품 요구·KPI 목표·원본 WBS·Word·실행 코드는 변경하지 않는다.
+
+## 246. 로컬 이슈 양식과 충돌 기록 자동화를 최신 infra에 이식
+
+> 2026-10-11
+
+사용자는 로컬에 남아 있던 기능·버그 이슈 양식 2개와 PR 충돌 관리 도구·워크플로·검사 4개를 보관한 뒤 최신 `part/infra`를 받아 필요한 연결과 함께 다시 push하도록 요청했다. 기존 로컬 작업을 보존하고 해당 기능만 이식한다. 이슈 양식은 목표·재현·담당·우선순위·완료 조건·검사 방법·목표 통합 브랜치를 입력하도록 돕는다. PLAN은 큰 계획과 미정 정책, 이슈는 개별 작업, PR은 변경·검사·반영 근거를 맡으며 번호와 상세 진행 기록을 혼용하지 않는다.
+
+충돌 자동화는 PR별 이슈에 발생 당시 base·head·발생 ID와 해결 기록을 보존한다. 해결자는 PR 본문에 실제 충돌 파일·원인, 해결 방법·선택 이유, 해결 커밋과 검사 결과를 작성한다. 같은 부분에서는 먼저 통합된 변경을 기준으로 후속 작업자가 조정하며 충돌하지 않은 양쪽 변경을 보존한다. 로컬에서 먼저 해결한 충돌도 사람이 기록하고, 원격 조회 실패·계산 중 상태를 충돌 없음으로 통과시키지 않는다. 충돌 소멸만으로 이슈를 닫지 않고 실제 병합과 유효한 해결 기록을 확인한다.
+
+충돌 중 실행할 쓰기 작업은 신뢰된 기본 브랜치의 도구만 사용하며 PR 코드를 실행하지 않는다. 권한은 코드·PR 조회와 이슈 작성으로 제한한다. 기존 `contract-shared`의 PR 본문 검사에 충돌 이력 확인을 연결하고 새 필수 검사 이름이나 룰셋 예외를 만들지 않는다. §244의 네 파트 직접 push, dev 통합 검사, main 보호와 기존 제품·역할·일정은 유지한다. 지정 승인 자동화는 이번 이식 범위가 아니다.
+
+`part/infra`에 저장하는 단계와 원격 활성화는 구분한다. 기본 브랜치 `dev`에 도구·양식·워크플로를 반영하고 PR 대상 브랜치의 검사 연결까지 확인해야 실제 운영으로 전환할 수 있다. 기본 브랜치에 도구가 없으면 준비 중임을 표시하고 기록 실행을 건너뛴다. 이는 충돌 없음이나 기록 완료가 아니다. 이 기록은 이식 이유와 적용 조건을 남기며 검사 통과·push 완료·dev 통합·원격 이슈 생성·자동화 실행 성공을 미리 주장하지 않는다. 기존 결정 §1~245와 다른 로컬 작업의 과거 기록은 덮어쓰지 않는다.
+
+GitHub의 동작 근거는 [이슈 연결과 종료](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue), [이슈·PR 양식 제공 조건](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/about-issue-and-pull-request-templates), [PR 충돌과 target 이벤트](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target), [mergeable 상태](https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request), [토큰으로 발생한 이벤트의 재실행 제한](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow), [target 실행 보안](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target), [동시 실행·대기 설정](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)을 따른다.
+
+강제자 — `tools/pr_conflict.py`, `tools/pr_body_check.py --check-conflicts`, `.github/workflows/pr-conflict.yml`과 `tests/test_pr_conflict.py`·`tests/test_pr_conflict_workflow.py`가 기록 형식·이력·실패 경계·신뢰된 코드 실행을 확인한다. 기존 PR 본문·문서 참조·협업 화면 동기화 검사도 적용한다. 설명과 검사 결과의 진실성, 일반 이슈의 진행·완료 판단과 과거에 사라진 충돌의 복원까지 자동 검증하지는 않는다.

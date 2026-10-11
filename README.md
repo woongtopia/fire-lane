@@ -48,13 +48,20 @@ PLAN(미래)  →  도래  →  MASTER(현재)  →  회고  →  DECISIONS(과�
 | 문서 | 시제 | 담는 것 |
 |---|---|---|
 | [`docs/PRD.md`](docs/PRD.md) | 제품 요구 | 제품 목적 · 범위 · 최신 요구사항과 수용조건 |
-| [`docs/PLAN.md`](docs/PLAN.md) | 미래 | 남은 일 · 미결정 · 담당 공백 |
+| [`docs/PLAN.md`](docs/PLAN.md) | 미래 | 전체 계획 · 큰 작업 항목 · 미정 정책 · 관련 이슈 연결 |
+| GitHub 이슈 | 개별 작업 | 기능·버그의 주담당 · 진행 상황 · 완료 조건 |
+| PR | 변경·검토 | 실제 코드 변경 · 검사 · 반영 근거 |
 | [`docs/MASTER.md`](docs/MASTER.md) | 현재 | 판정 · 데이터 · 용어 · UI 계약 · 운영 |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | 과거 | 왜 그렇게 됐나 (append-only) |
 | [`docs/proposal.docx`](docs/proposal.docx) | 검토용 기획서 | 10월 8일 GIS 중심 범위·역할·인프라·API·KPI를 반영한 기획 검토본 |
 
-**한 항목은 한 문서에만 산다.** 두 곳에 있으면 한쪽만 고치는 날이 온다.
-남은 일의 정본은 `PLAN §1` 하나다.
+**같은 내용을 두 곳에 반복하지 않는다.** 전체 계획과 큰 작업 항목의 정본은 `PLAN §1`이며, 개별 작업의 담당·진행·완료 조건은 GitHub 이슈에서 관리한다. PLAN과 이슈는 링크로 연결하고, PR에는 변경·검사·반영 근거를 남긴다. 운영 절차는 [MASTER §12-6a](docs/MASTER.md#12-6a-이슈와-pr-운영)를 따른다.
+
+**충돌은 해결 기록까지 남긴다.** PR 본문에서 충돌 여부를 선택하고, 충돌이 있으면 파일·원인·해결 방법·커밋·검사 결과와 충돌 이슈·발생 ID를 채운다. `PR 충돌 기록`은 PR별 이슈와 발생별 보존 댓글을 관리하며, 기록을 채운 본문을 사람이 저장하면 필수 검사가 다시 실행된다. 원격 이슈 생성이 아직 끝나지 않았다면 Actions 실행 결과에서 번호·발생 ID를 확인해 보충한다. 절차와 적용 전 수동 기록은 [MASTER §12-4](docs/MASTER.md#12-4-충돌), 활성화 범위는 [§12-7](docs/MASTER.md#12-7-자동으로-도는-것)을 따른다.
+
+로컬에서 복사한 PR 본문의 형식만 확인하려면 `uv run python tools/pr_body_check.py --body-file <본문파일>`을 사용한다. 실제 충돌 이력·해결 커밋 확인은 인증된 Actions의 `--check-conflicts` 실행으로 구분한다. 재확인이 필요하면 기본 브랜치 반영 후 Actions의 `PR 충돌 기록`에서 PR 번호를 넣어 수동 실행할 수 있다.
+
+현재 이슈 양식과 충돌 자동화는 `part/infra`에 이식하는 준비 단계다. GitHub 작성 화면의 양식과 실제 충돌 기록 실행은 기본 브랜치 `dev` 반영 뒤 확인한다. 기본 브랜치에 도구가 없으면 워크플로는 준비 중으로 기록 실행을 건너뛰며, 이 상태는 원격 활성화 완료가 아니다.
 
 PRD는 제품 요구, MASTER는 기존 구현과 운영, PLAN은 미정·남은 작업, DECISIONS는 변경 이유를 관리한다. [Word 기획 요약본](docs/proposal.docx)은 2026-10-08 기준으로 이 문서들과 outputs의 기획·설계를 요약하며 정본을 대신하지 않는다. 이번 갱신은 로컬 파일 수정이며 Git 반영·공개 기획서 배포는 별도다. 최신 개발 문서는 outputs 목록에서 읽는다.
 
@@ -568,6 +575,7 @@ tools/
   web_manifest.py         web/data 계보 검사
   owned_paths.py          ★ CODEOWNERS 를 소유권·검사강도의 정본으로 읽는다
   pr_body_check.py        PR 본문이 템플릿을 실제로 채웠는가
+  pr_conflict.py          PR 충돌 이슈 등록·발생/해결 기록 보존. check는 원격 이력 조회만
   docx_check.py           기획서 ↔ 산출물 숫자·폐기 용어 대조
   docx_fix.py             기획서 낡은 숫자·용어 자동 교정 (--write)
   doctor.py               ★ 전 계층 진단 한 명령 — 정체·무결성·백업·할 일
@@ -610,6 +618,8 @@ tests/
   test_ownership.py       ★ 미소유 경로가 없는가. CODEOWNERS 전수 검사
   test_docref.py          절 참조 무결성 · 하위 절 번호 유일·연속
   test_workflow_html_sync.py   web/workflow.html ↔ 브랜치·팀·워크플로 대조
+  test_pr_conflict.py          충돌 등록·재발·해결 기록·미병합 종료·권한 경계 회귀
+  test_pr_conflict_workflow.py 충돌 중 실행·신뢰된 코드·최소 권한·필수 검사 연결
   test_ledger_outputs.py  대장 outputs ↔ 실제 산출물
   test_place_idempotent.py 지점 집계 멱등성
 web/
