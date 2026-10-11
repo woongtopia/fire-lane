@@ -48,9 +48,11 @@ def test_recording_waits_for_installation_on_the_trusted_default_branch(tmp_path
     steps = workflow("pr-conflict.yml")["jobs"]["record"]["steps"]
     installation = next(step for step in steps if step.get("id") == "installation")
     checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
-    writer = next(step for step in steps if step.get("run") == "python tools/pr_conflict.py sync")
+    writer = next(step for step in steps if step.get("run") == "uv run --frozen python tools/pr_conflict.py sync")
+    uv_setup = next(step for step in steps if step.get("uses", "").startswith("astral-sh/setup-uv@"))
     assert steps.index(checkout) < steps.index(installation) < steps.index(writer)
-    assert installation["shell"] == "python"
+    assert steps.index(uv_setup) < steps.index(installation)
+    assert installation["shell"] == "uv run --frozen python {0}"
     assert writer["if"] == "steps.installation.outputs.ready == 'true'"
     if tool_present:
         (tmp_path / "tools").mkdir()
