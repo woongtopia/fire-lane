@@ -104,31 +104,6 @@ def refresh_web_build():
     return stamp
 
 
-def publish_segment_schema(source_path, target_path, fields):
-    """발행하는 필드만 서술하는 웹 스키마를 기록한다."""
-    schema = json.loads(source_path.read_text(encoding="utf-8"))
-    dropped = sorted(k for k in schema["fields"] if k not in fields)
-    schema["fields"] = {k: v for k, v in schema["fields"].items() if k in fields}
-    schema["fields"]["seg_no"] = ("int 도로명 안에서의 구간 순번. ★ 표기 전용이고 "
-                                  "publish 가 만든다. 노딩이 바뀌면 밀린다 — "
-                                  "외부 참조는 seg_uid, 화면 표기는 seg_label")
-    schema["scope"] = "web — 표출용 사본. processed 전용 컬럼은 뺐다"
-    schema["dropped_from_processed"] = dropped
-    target_path.write_text(json.dumps(schema, ensure_ascii=False, indent=2), encoding="utf-8")
-    return schema, dropped
-
-
-def publish_vehicle_routes(source_path, target_path):
-    """계산한 차량 비용을 기존 웹 계약으로 발행한다."""
-    rows = pd.read_csv(source_path)
-    result = {r.seg_uid: {"use": int(r.route_vehicle), "cost": round(float(r.cost), 1),
-                          "passable": int(r.passable), "reachable": int(r.reachable)}
-              for r in rows.itertuples()}
-    target_path.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")),
-                           encoding="utf-8")
-    return len(result)
-
-
 def publish_cctv_only():
     """CCTV·캐시 버전·웹 지문만 갱신한다. 다른 지도 산출물은 재생성하지 않는다."""
     from firelane import lineage
@@ -374,9 +349,17 @@ def main():
     # `test_schema_matches_data` 는 `>=`(부분집합)만 봐서 못 잡았다.
     # MASTER §18-5 R7 은 "컬럼 집합 == 스키마 키 집합" 검사를 넣겠다고
     # 적어놓고 안 넣었다. `pipeline.verify()` 가 이제 그것을 본다.
+    _sch = json.loads((P/"segments.schema.json").read_text(encoding="utf-8"))
     _pub = set(_cols) | {"seg_no"} | ({"z"} if "z" in _seg.columns else set())
-    _sch, _dropped = publish_segment_schema(
-        P / "segments.schema.json", W / "segments.schema.json", _pub)
+    _dropped = sorted(k for k in _sch["fields"] if k not in _pub)
+    _sch["fields"] = {k: v for k, v in _sch["fields"].items() if k in _pub}
+    _sch["fields"]["seg_no"] = ("int 도로명 안에서의 구간 순번. ★ 표기 전용이고 "
+                                "publish 가 만든다. 노딩이 바뀌면 밀린다 — "
+                                "외부 참조는 seg_uid, 화면 표기는 seg_label")
+    _sch["scope"] = "web — 표출용 사본. processed 전용 컬럼은 뺐다"
+    _sch["dropped_from_processed"] = _dropped
+    (W/"segments.schema.json").write_text(
+        json.dumps(_sch, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # ── 차량 제원 대장 → 화면 ──────────────────────────────────
     # ★ 2026-09-01. 화면이 최소회전반경 7.30m 을 확정값처럼 띄우는데
@@ -448,8 +431,16 @@ def main():
     #   2차다. 조인 키는 `seg_uid` — `seg_id` 는 실행 간 유지되지 않는다.
     _rv = P / "route_vehicle.csv"
     if _rv.exists():
-        _n_route = publish_vehicle_routes(_rv, W / "route_vehicle.json")
-        print(f"  route_vehicle.json {_n_route:,}구간")
+        _d = pd.read_csv(_rv)
+        _out = {r.seg_uid: {"use": int(r.route_vehicle),
+                            "cost": round(float(r.cost), 1),
+                            "passable": int(r.passable),
+                            "reachable": int(r.reachable)}
+                for r in _d.itertuples()}
+        (W / "route_vehicle.json").write_text(
+            json.dumps(_out, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8")
+        print(f"  route_vehicle.json {len(_out):,}구간")
     else:
         print("  ! route_vehicle.csv 없음 — 2차 경로를 안 낸다")
 

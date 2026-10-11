@@ -2,7 +2,7 @@
    레코드는 editor가 만든 깊이 동결된 확정값이다. 외부 스냅샷은 이력으로 받지 않는다.
    최근 100건만 보관하는 개발 앱의 메모리 제한이며 배치 판정 수치가 아니다(DECISIONS §184). */
 export const HISTORY_LIMIT = 100;
-export const EDIT_KIND = Object.freeze({ ADD: "ADD", MOVE: "MOVE", DELETE: "DELETE" });
+export const EDIT_KIND = Object.freeze({ ADD: "ADD", MOVE: "MOVE", ROTATE: "ROTATE", DELETE: "DELETE" });
 export const UNDO_ERROR = Object.freeze({
   TOOL_NOT_SELECT: "UNDO_TOOL_NOT_SELECT",
   EMPTY: "UNDO_HISTORY_EMPTY",
@@ -48,7 +48,8 @@ export function undoTarget(entry, placements) {
   } else {
     if (target[index] !== after) return null;
     if (kind === EDIT_KIND.ADD) target.splice(index, 1);
-    else if (kind === EDIT_KIND.MOVE) target[index] = before;
+    // 회전은 같은 ID 차량의 자세만 바꾸므로 이동과 같은 역연산이다.
+    else if (kind === EDIT_KIND.MOVE || kind === EDIT_KIND.ROTATE) target[index] = before;
     else return null;
   }
   return target;

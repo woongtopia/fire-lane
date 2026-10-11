@@ -216,15 +216,8 @@ def write_outputs(g):
 
     g.to_file(OUT / "segments_5186.gpkg", driver="GPKG", layer="segments")
     g.to_crs(CRS_W).to_file(OUT / "segments.geojson", driver="GeoJSON")
-    h = write_schema(g, OUT / "segments.geojson", OUT / "segments.schema.json")
-    print(g.verdict.value_counts().to_string())
-    print(f"\n→ segments {len(g)} · 경로사용 {(g.route_usage>0).sum()} · sha {h[:16]}")
-
-
-def write_schema(g, geojson_path, schema_path):
-    """일반 산출과 승인 검토 갱신이 같은 스키마를 기록한다."""
-    h = hashlib.sha256(geojson_path.read_bytes()).hexdigest()
-    schema_path.write_text(json.dumps({
+    h = hashlib.sha256((OUT / "segments.geojson").read_bytes()).hexdigest()
+    (OUT / "segments.schema.json").write_text(json.dumps({
         "crs": CRS_W, "sha256": h, "count": len(g), "width_verified": False,
         "note": "width_* 는 D-25 레이저 실측 전 미검증 값. verdict 문자열만 참조하고 임계값을 하드코딩하지 말 것.",
         "fields": {
@@ -267,18 +260,17 @@ def write_schema(g, geojson_path, schema_path):
             "run_length_m": "float|null 같은 판정이 이어지는 연속 구간장(m)",
             "nfa_designated": "bool 소방청 지정 기준(연속 100m 이상) 충족",
             "cctv_dist_m": "float 가장 가까운 CCTV 까지의 거리(m)",
-            "cv_feasible": "bool CCTV 위치 25m 후보이며 승인된 별도 골목 제외 대상이 아님. 실제 시야 검증값은 아님",
+            "cv_feasible": "bool CCTV 유효범위(25m) 안. 영상판정 성립 여부",
             # ★ 2026-08-23 정정. 08-22 에 no_cctv 를 넷으로 쪼갰는데 스키마는
             #   옛 어휘를 그대로 적고 있었다(R7 위반). UI 가 이 표를 보고
             #   분기하면 없는 키로 분기한다 — web/config.js 의 reason 표는
             #   이미 넷을 갖고 있어 화면은 멀쩡했고, 그래서 아무도 몰랐다.
             "unknown_reason": ("null|no_cctv_narrow|no_cctv_thin|no_cctv_band"
-                               "|no_cctv_single|no_cctv_side_road|width — 회색(unknown)이 된 이유. "
+                               "|no_cctv_single|width — 회색(unknown)이 된 이유. "
                                "narrow=노면·대장폭 둘 다 3m 미만이나 담~담은 여유 있음 / "
                                "thin=노면만 3m 미만(근거 하나) / "
                                "band=3~7m 대역, 주정차로 갈림 / "
                                "single=7m 이상이나 정규표본 1개라 clear 보류 / "
-                               "side_road=검토 승인된 별도 골목으로 CCTV 관측 후보 제외 / "
                                "width=폭 산출 불가(현재 0건)")},
         "standard": "소방청 2025 화재현장 골든타임 확보 종합대책 (구간 100m) + 2026-08-06 현장 답사 (통과 하한 3.0m)",
         "params": {"truck_width_m": TRUCK, "park_occupancy_m": PARK, "nfa_run_m": NFA_RUN_M, "cctv_range_m": CCTV_RANGE,
@@ -286,4 +278,5 @@ def write_schema(g, geojson_path, schema_path):
                    "min_seg_len_m": MIN_SEG_LEN, "snap_tol_m": SNAP_TOL},
         "verdict_rule": list(VERDICT_RULE),
     }, ensure_ascii=False, indent=2), encoding="utf-8")
-    return h
+    print(g.verdict.value_counts().to_string())
+    print(f"\n→ segments {len(g)} · 경로사용 {(g.route_usage>0).sum()} · sha {h[:16]}")

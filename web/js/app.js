@@ -60,8 +60,6 @@ export async function startMap({initOD=initDefaultOD, initMiniMap=initDefaultMin
 
     addSegments(D.segments);          // ← addCoverage 의 기준 레이어
     addCoverage();
-    /* 판정색 위에 안내선을 그리고 시설 표지판·출발/도착 핀은 위에 둔다. */
-    initRoute(D.routeVehicle);
 
     addMarkers();
     bindMarkerPopups({onMarkerClick});
@@ -80,6 +78,9 @@ export async function startMap({initOD=initDefaultOD, initMiniMap=initDefaultMin
     addPoles(D.lightpoles);
     bindPolePopups();
     addPoi(D.poi);
+    /* 경로는 판정선 아래에 깔리므로 seg-l 이 생긴 뒤에 부른다.
+       출발·도착 핀은 맨 위라 순서를 안 탄다. */
+    initRoute(D.routeVehicle);
     initOD();
 
     buildPoiLegend(D.poi);

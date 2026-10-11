@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-09-30T17:45:47+09:00",
+  "generated_at": "2026-09-28T13:44:11+09:00",
   "note": "publish_web.py 산출물. 손으로 고치지 마라 — 다음 실행에 덮어써진다.",
   "source": {
     "segments.geojson": {
-      "sha256": "cd28984b0c3a63ab032bf7981aeb6f2d1b86d86727ee95ea1a8e51a499210ad8",
-      "bytes": 1219848
+      "sha256": "01e086ce8dc653eca4104bffc58d369277f4107650a2e082dc51cd85025332d2",
+      "bytes": 1250805
     },
     "segments.schema.json": {
-      "sha256": "de2f96d70921750f67ae4b5e314bb577ffd67476c453cd5fc77b4d873d3a75bb",
-      "bytes": 5330
+      "sha256": "0b18d7f3530110087c162704effa6889e72587b72d05b08aea3e08081a1ec11e",
+      "bytes": 5046
     },
     "_manifest.json": {
       "sha256": "74696960c0a3e46c841298a4baf048b87219b02d7b62643a2e37df1150dab340",
@@ -53,12 +53,12 @@
       "bytes": 96651
     },
     "segments.geojson": {
-      "sha256": "34dc3c2ece9686a8d35ecc6ace733d16b357c4284201fe8c50fab9528fa7e93e",
-      "bytes": 1031413
+      "sha256": "f10007e0145fe2f3b7135966846d0896cf2bb263b8d57e7ab5709327a35148e2",
+      "bytes": 1052749
     },
     "segments.schema.json": {
-      "sha256": "03be5e599a7b8b08295e2abe50d907aaa02a64154946498241498acaf85a8502",
-      "bytes": 5125
+      "sha256": "8cebe53129c578fe0e80909afe384520fd098fef9ae1b5c9b84d380e3db23637",
+      "bytes": 4841
     },
     "stations.geojson": {
       "sha256": "fcae4cdae12a84abea5335ccbe66d293733b24b24b4edcb228447c21cf0d4781",
@@ -73,7 +73,7 @@
       "bytes": 349
     },
     "view.json": {
-      "sha256": "38b3fda7ab8dd4eaa6ab1a3c86c6ab999fd74d2567185edeb821b093c7351bcf",
+      "sha256": "abc9c9163744744701082cd7bccb21036e71a5ae0496eff3efa3866bdd8e25ff",
       "bytes": 590
     }
   },
@@ -112,5 +112,5 @@
     }
   },
   "tiles_digest": "8e55743fd69a7048",
-  "total_mb": 29.11
+  "total_mb": 29.13
 }

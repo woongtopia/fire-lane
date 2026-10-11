@@ -48,3 +48,4 @@ scene3d/gis/generated/site.json -text -eol
 scene3d/cctv/generated/cameras.json -text -eol
 scene3d/vehicles/generated/model-info.json -text -eol
 scene3d/vehicles/generated/sportage-2020.glb binary
+scene3d/vehicles/generated/fire-engine.glb binary

@@ -51,11 +51,11 @@ from firelane.paths import PROCESSED
 from firelane.seg import graph as seg_graph
 from firelane.seg import report as seg_report
 from firelane.seg.basisno import BasisIntervalIndex
-from firelane.seg.cctv import CctvAssessor
 from firelane.seg.centerline_correction import apply_approved_centerline_corrections
 from firelane.seg.geom import _dirv, _join, _seal, verdict
 from firelane.seg.params import (
     _DBG,
+    CCTV_RANGE,
     DEBUG_SEG,
     DEBUG_XY,
     EMD_CD,
@@ -115,7 +115,7 @@ def endpoint_snap(lines, tol=SNAP_TOL):
 _SAMPLES: dict[str, list] = {}
 
 
-def _write_route(g, *, out_path=None) -> None:
+def _write_route(g) -> None:
     """폭·내륜차를 반영한 2차 경로를 낸다.
 
     ★ 판정을 안 바꾼다. `segments.geojson` 에 컬럼을 더하지 않는다.
@@ -246,7 +246,7 @@ def _write_route(g, *, out_path=None) -> None:
             for u2, v2 in zip(pp, pp[1:], strict=False):
                 use[P.edges[u2, v2]["seg_id"]] += 1
 
-    dst = out_path if out_path is not None else PROCESSED / "route_vehicle.csv"
+    dst = PROCESSED / "route_vehicle.csv"
     n_blk = sum(1 for d in meta.values() if d["blocked"])
     with dst.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
@@ -426,7 +426,6 @@ def main():
     # CCTV 유효 범위. needs_cv 구간이 이 안에 없으면 영상판정 자체가 불가능하다.
     cctv = gpd.read_file(OUT/"cctv_5186.gpkg").to_crs(CRS_M)
     cctv_u = unary_union(list(cctv.geometry))
-    cctv_assessor = CctvAssessor(cctv_u)
 
     corridors = [c["geometry"] for c in corr]
     stations = gpd.read_file(PROCESSED / "fire_station.geojson").to_crs(CRS_M)
@@ -708,10 +707,9 @@ def main():
                 and _road_bt is not None and _road_bt < TRUCK):
             v = "blocked"
 
-        # 위치 후보 거리와 승인된 별도 골목 제외를 함께 확인한다.
-        # 실제 촬영 방향·가림을 자동 추정하는 규칙은 아니다.
-        cctv_assessment = cctv_assessor.assess(g, _road_nm)
-        d_cctv, cv_ok = cctv_assessment.distance_m, cctv_assessment.feasible
+        # 영상판정 가능성. 구간에서 가장 가까운 CCTV 까지의 거리로 판단한다.
+        d_cctv = round(g.distance(cctv_u), 1)
+        cv_ok = d_cctv <= CCTV_RANGE
 
         # needs_cv 인데 CCTV 사각이면 영상판정이 성립하지 않는다.
         # 도면으로도 확정 못 하고 영상으로도 확정 못 하므로 unknown 이다.
@@ -739,9 +737,7 @@ def main():
         #   ★ 색은 바뀌지 않는다. 판정도 바뀌지 않는다. 툴팁만 정확해진다.
         reason = None
         if v == "needs_cv" and not cv_ok:
-            if cctv_assessment.exclusion_reason:
-                reason = cctv_assessment.exclusion_reason
-            elif wmin is None:
+            if wmin is None:
                 reason = "width"
             elif wmin >= TRUCK + 2 * PARK:
                 reason = "no_cctv_single"      # 표본 부족으로 clear 보류
@@ -808,8 +804,6 @@ def main():
     # 인접 상속은 하지 않는다. 교차로 파편의 이웃은 사방이라 어느 값을
     # 물려받아도 근거가 없다. 편차가 이웃 자체의 두 배였다(-2.00 vs -1.00).
     # 못 잰 것은 못 잰 것으로 둔다.
-
-    cctv_assessor.validate_approved_matches()
 
     # 소방청 지정 기준의 "구간 100m 이상"은 세그먼트 단위가 아니라 연속 구간 단위다.
     # 같은 판정을 가진 인접 세그먼트를 이어붙여 연속 길이를 잰다.

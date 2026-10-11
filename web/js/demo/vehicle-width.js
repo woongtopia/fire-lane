@@ -111,8 +111,8 @@ export function createVehicleWidthDemo(onChange,{photoStore=null,aiEnabled=false
       <div class="demo-width-input"><label for="demo-width-value">전폭</label>
         <div class="demo-width-number"><input id="demo-width-value" type="number" min="${MIN_WIDTH}" max="${MAX_WIDTH}" step="${BUTTON_WIDTH_STEP}" aria-label="시연 차량 전폭(m)">
           <div class="demo-width-steppers">
-            <button type="button" data-width-step="up" aria-label="전폭 ${BUTTON_WIDTH_STEP}m 눈금으로 늘리기">▲</button>
-            <button type="button" data-width-step="down" aria-label="전폭 ${BUTTON_WIDTH_STEP}m 눈금으로 줄이기">▼</button>
+            <button type="button" data-width-step="up" aria-label="전폭 ${BUTTON_WIDTH_STEP}m 늘리기">▲</button>
+            <button type="button" data-width-step="down" aria-label="전폭 ${BUTTON_WIDTH_STEP}m 줄이기">▼</button>
           </div>
         </div><span>m</span>
       </div>
@@ -153,11 +153,9 @@ export function createVehicleWidthDemo(onChange,{photoStore=null,aiEnabled=false
   input?.addEventListener("input",() => { custom = true; apply(input.valueAsNumber,{keepInput:true}); });
   controls?.querySelectorAll("[data-width-step]").forEach(button => {
     button.addEventListener("click",() => {
-      const position = input.valueAsNumber/BUTTON_WIDTH_STEP;
-      // 직접 입력·슬라이더 값에서도 누른 방향의 다음 0.5m 눈금으로 이동한다.
-      const next = Number.isFinite(position)
-        ? (button.dataset.widthStep === "up" ? Math.floor(position)+1 : Math.ceil(position)-1)*BUTTON_WIDTH_STEP
-        : MIN_WIDTH;
+      const delta = button.dataset.widthStep === "up" ? BUTTON_WIDTH_STEP : -BUTTON_WIDTH_STEP;
+      // 바에서 선택한 2.3m도 0.5m 격자로 스냅하지 않고 정확히 0.5m 증감한다.
+      const next = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber+delta : MIN_WIDTH;
       custom = true;
       apply(Math.min(MAX_WIDTH,Math.max(MIN_WIDTH,Math.round(next*1e9)/1e9)));
     });

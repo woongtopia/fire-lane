@@ -13,7 +13,9 @@
      새 상한 숫자는 두지 않고 입력 검증과 같은 다각형 검사(polygonProblem)를 쓴다.
    ★ 계산 가능한 외곽도 분리·포함·겹침을 증명하지 못하면 CONTACT_UNCERTAIN으로 막는다.
      증명하지 못한 상태를 겹침이나 구역 밖이라고 단정하지 않는다.
-   ★ 비교할 차량 목록은 호출자가 넘긴다. 이동 단위에서는 자기 자신을 빼고 넘긴다.
+   ★ 비교할 차량 목록은 호출자가 넘긴다. 이동·회전에서는 자기 자신을 빼고 넘긴다.
+   ★ 차량 방향은 호출자가 넘긴 heading 이고, 없으면 구역의 기본 방향이다(회전한 차량과 그
+     차량의 이동은 방향을 넘긴다. core/editor.js HEADING_BASIS).
    ════════════════════════════════════════════════════════════ */
 import { orientedRect } from "./geometry.js";
 import { exactPointInClosedPolygon } from "./exact-polygon.js";
@@ -69,7 +71,8 @@ export function vehicleFootprint(center, headingDeg, dims, clearance = 0) {
 
 /**
  * 후보 배치를 검사한다.
- * candidate { center, area, dims }  — area 는 pickArea 가 고른 구역, dims 는 차량 치수
+ * candidate { center, area, dims, heading? } — area 는 pickArea 가 고른 구역, dims 는 차량 치수,
+ *            heading 은 방위각(도). 없으면(undefined·null) 구역의 기본 방향을 쓴다
  * buildings  [{ object_id, footprint }]
  * others     [{ placement_id, center_m, heading_deg, dimensions_m, footprint_m }]
  *            확정 차량은 생성 입력에서 구간을 다시 만든다. footprint_m만 있는 호출은
@@ -77,7 +80,7 @@ export function vehicleFootprint(center, headingDeg, dims, clearance = 0) {
  * rules      rulesForMode(...).rules
  */
 export function checkPlacement({ candidate, buildings, others, rules }) {
-  const heading = candidate.area.vehicle_heading.deg;
+  const heading = candidate.heading ?? candidate.area.vehicle_heading.deg;
   const footprint = vehicleFootprint(candidate.center, heading, candidate.dims);
   const reasons = [];
   const checks = { edit_area: CHECK.PASSED, building: CHECK.PASSED, vehicle: CHECK.PASSED, road: CHECK.NOT_CHECKED };

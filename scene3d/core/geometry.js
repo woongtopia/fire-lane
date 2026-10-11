@@ -17,9 +17,28 @@
      측량 정확도와 실제 허용 간격의 합의는 여전히 별개다(PLAN #101).
    ════════════════════════════════════════════════════════════ */
 
+/**
+ * 같은 방향을 0 이상 360 미만의 방위각(도)으로 옮긴다. 유한하지 않은 값은 NaN 이 된다.
+ * 나머지(%)는 정확하므로 0 이상 360 미만의 값은 그대로 돌려준다(−0 은 0). 음수만 360 을 더하며, 그 더하기가
+ * 360 으로 반올림되면 같은 방향인 0 이다. 360 을 더했다 빼면 범위 안의 값도 반올림돼 45.3 이 45.30000000000001 이 된다.
+ */
+export function normalizeDeg(deg) {
+  const r = deg % 360;
+  if (r >= 0) return r + 0;
+  const up = r + 360;
+  return up === 360 ? 0 : up;
+}
+
+/** from 에서 to 를 향한 방위각(북 0°, 시계 방향, 0 이상 360 미만). 두 점이 같으면 방향이 없어 null. */
+export function azimuthDeg([fromE, fromN], [toE, toN]) {
+  const de = toE - fromE, dn = toN - fromN;
+  if (de === 0 && dn === 0) return null;
+  return normalizeDeg((Math.atan2(de, dn) * 180) / Math.PI);
+}
+
 /** 방위각(북 0°, 시계 방향, 도) → [sin, cos]. 90° 배수는 정확한 값. */
 export function sinCosDeg(deg) {
-  const d = ((deg % 360) + 360) % 360;
+  const d = normalizeDeg(deg);
   if (d === 0) return [0, 1];
   if (d === 90) return [1, 0];
   if (d === 180) return [0, -1];

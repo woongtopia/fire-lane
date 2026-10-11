@@ -4,7 +4,9 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 
 import pytest
+import render_erd
 import render_figures
+import render_system_architecture
 
 
 @pytest.mark.parametrize("parts", [("nav", "roi", "3d"), ("gis", "cv", "infra", "route")])
@@ -47,3 +49,16 @@ def test_branch_nodes_fit_without_overlap(tmp_path, monkeypatch, parts):
     for row in rows.values():
         intervals = sorted(row)
         assert all(left[1] < right[0] for left, right in zip(intervals, intervals[1:], strict=False))
+
+
+@pytest.mark.parametrize("generator, output", [
+    (render_erd, render_erd.SVG),
+    (render_system_architecture, render_system_architecture.OUTPUT),
+])
+def test_planning_svg_matches_documented_source(generator, output):
+    """기획 도식을 실제로 재생성해 문서·생성기와 저장 SVG의 차이를 잡는다."""
+    expected = generator.render()
+    ET.fromstring(expected)
+    assert output.read_text(encoding="utf-8") == expected, (
+        f"{output.name} is stale; regenerate the planning diagram"
+    )

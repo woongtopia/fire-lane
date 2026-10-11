@@ -1,0 +1,38 @@
+{
+  "model_id": "fire-engine-medium-pump-v1",
+  "name": "중형 소방펌프차 · 소방청 대표 제원",
+  "short_name": "중형 소방펌프차",
+  "dimensions_m": {"length": 7.54, "body_width": 2.31, "height": 2.97},
+  "source": {
+    "kind": "OFFICIAL_PDF",
+    "authority": "소방청",
+    "document_title": "주력소방차 제원",
+    "file_name": "주력소방차 제원.pdf",
+    "document_date": "2024-03-04",
+    "ledger_ref": "sources.yaml#nfa_vehicle_spec_2024",
+    "url": "https://www.nfa.go.kr/board/file/bbs_0000000000000022/643111/FILE_000000000022543/2024090315493838581",
+    "page": 1,
+    "page_count": 6,
+    "license": "공공누리 제1유형",
+    "sha256": "3c5d91db980d0b896e8f2cfd2b2c51a385e580d40f7b355f6b5b6835509ba623",
+    "registered_sha256": "3c5d91db980d0b896e8f2cfd2b2c51a385e580d40f7b355f6b5b6835509ba623",
+    "source_hash_reverified": true,
+    "external_catalog_verified": true,
+    "dimension_status": "DOCUMENT_REPRESENTATIVE_VALUES",
+    "width_scope": "SOURCE_UNSPECIFIED",
+    "body_width_basis": "원문 전폭의 미러 포함 범위 미확인 · 모델은 미러 생략",
+    "height_basis": "소방청 원문 1쪽의 중형펌프차 대표 전고"
+  },
+  "frame": {"units": "m", "forward": "+X", "up": "+Y", "anchor": "bottom_center", "status": "MODEL_PREVIEW_PROPOSAL"},
+  "geometry_status": "SIMPLIFIED_MODEL",
+  "size_basis": "BODY_ONLY",
+  "mirror_width_status": "NOT_MODELED",
+  "asset": "fire-engine.glb",
+  "notes": [
+    "전장 7.540m·전폭 2.310m·전고 2.970m는 소방청 주력소방차 제원 PDF 1쪽의 중형펌프차 대표 제원입니다. 공식 원문과 대장 해시를 대조했습니다. 특정 소방서 차량의 실측값은 아닙니다.",
+    "8.0m·2.5m·3.2m 제작규격 상한과 구분합니다.",
+    "모델은 사이드미러를 만들지 않았습니다. 원문 전폭의 미러 포함 범위는 확인되지 않아 실제 미러 제외 전폭으로 확정하지 않습니다.",
+    "축간거리·바퀴 지름·승무원실·장비실·사다리·호스·경광등·색상은 식별을 위한 단순 모델값이며 원문 제원이 아닙니다.",
+    "이 자산은 가상환경 배치 검토용이며 실제 통행 가능 판정용 검증 차량이 아닙니다."
+  ]
+}

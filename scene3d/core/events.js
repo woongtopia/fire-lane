@@ -12,7 +12,7 @@
    ★ 콘솔 호출은 consoleSink 한 곳뿐이다. 다른 모듈은 createEventLog 로 만든
      로거를 주입받아 emit 만 부른다.
 
-   새 사건은 EVENT 에 한 줄을 더한다. 추가·선택·이동·삭제·되돌리기가 같은 형식을 쓴다.
+   새 사건은 EVENT 에 한 줄을 더한다. 추가·선택·이동·회전·삭제·되돌리기가 같은 형식을 쓴다.
    ════════════════════════════════════════════════════════════ */
 import { isSafeId } from "./scene-package.js";
 
@@ -36,6 +36,8 @@ export const EVENT = Object.freeze({
   SELECTION_REJECTED: "selection_rejected",
   VEHICLE_MOVED: "vehicle_moved",
   MOVE_REJECTED: "move_rejected",
+  VEHICLE_ROTATED: "vehicle_rotated",
+  ROTATE_REJECTED: "rotate_rejected",
   DELETE_REQUESTED: "delete_requested",
   VEHICLE_DELETED: "vehicle_deleted",
   DELETE_REJECTED: "delete_rejected",
