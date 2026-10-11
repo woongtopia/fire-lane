@@ -1,8 +1,8 @@
 # FireLane API 명세서
 
-기준: 2026년 10월 8일 · 신규 공통 서버 v1 설계안 · 구현 전
+기준: 2026년 10월 11일 · 신규 공통 서버 v1 설계안 · 구현 전 · 변경 근거: DECISIONS §243
 
-사진 등록부터 AI 분석, GIS 경로 추천, 사람의 검토와 선택 이력까지 연결하는 HTTP 규약이다. 기능 주담당은 자기 영역의 API·저장 로직을 구현하고 재웅은 공통 실행·인증·DB/S3 운영을 연결한다. 이 문서의 `/api/v1`은 아직 제공되는 API가 아니며, 기존 로컬 API와의 차이는 10절에 정리한다. 이 명세가 HTTP 규약의 정본이며 [DB 설계](03_데이터베이스설계서.md)와 [시스템 설계](05_시스템및연동설계서.md)를 함께 적용한다.
+사진 등록부터 AI 분석, GIS 경로 추천, 사람의 검토와 선택 이력까지 연결하는 HTTP 규약이다. 기능 주담당은 자기 영역의 API·저장 로직과 파트 간 연결을 구현한다. 재웅은 PM·일정 관리·인프라·배포를 맡고 공통 실행·인증·DB/S3 환경을 제공하며 전체 기능 통합을 전담하지 않는다. 이 문서의 `/api/v1`은 아직 제공되는 API가 아니며, 기존 로컬 API와의 차이는 10절에 정리한다. 이 명세가 HTTP 규약의 정본이며 [DB 설계](03_데이터베이스설계서.md)와 [시스템 설계](05_시스템및연동설계서.md)를 함께 적용한다.
 
 ## 1. 공통 규약
 
@@ -75,7 +75,7 @@
 | GET /catalog | 사용할 도로/노드 자료 버전·차량·설정 목록 조회 | viewer | 가연·지혜 |
 | POST /photos | 마스킹 확인한 사진·실험 이미지 등록 | operator | 가연, 진욱 입력 협업 |
 | GET /photos/{photo_id} | 사진 정보 조회 | viewer | 가연 |
-| GET /photos/{photo_id}/content | 사진 파일 전달 | viewer | 가연·재웅 |
+| GET /photos/{photo_id}/content | 사진 파일 전달 | viewer | 가연, S3 접근 환경 재웅 |
 | POST /analysis-jobs | 분석 작업 접수 | operator | 가연 |
 | GET /analysis-jobs/{job_id} | 작업 상태·결과 조회 | viewer | 가연 |
 | GET /roads/status | 차량별 도로 상태·사람 판단 조회 | viewer | 가연·지혜 |
@@ -87,7 +87,7 @@
 | POST /roads/{road_id}/manual-judgments | 사람의 판단 등록 | reviewer | 지혜 |
 | GET /roads/{road_id}/manual-judgments | 판단·취소 이력 조회 | viewer | 지혜 |
 | POST /manual-judgments/{judgment_id}/revocation | 판단 취소 | reviewer | 지혜 |
-| POST /client-events | GIS 표시·실패·실제 경과시간 기록 | operator | 가연·지혜, 재웅 수집 연결 |
+| POST /client-events | GIS 표시·실패·실제 경과시간 기록 | operator | 가연·지혜, 수집 실행 환경 재웅 |
 | GET /health | 의존성과 모델 준비 상태 | viewer | 재웅·가연 |
 
 목록은 기능별 구현 단위다. 최초 통합은 catalog→사진→분석→도로 상태→경로→표시 기록 순서로 연결하고 관제 선택·저장, 사람 검토·운영 검사를 이어서 구현한다. 선택 저장 API는 이번 개발 범위에 포함한다.
@@ -98,11 +98,11 @@
 
 200 응답에 `dataset_id`, `dataset_kind`(real 또는 simulation), `road_graph_version`, `road_data_url`(같은 서버의 허가된 GeoJSON 자원), `vehicle_profiles`, `analysis_configs`를 제공한다. 각 차량에는 id·name·input_width_m·width_basis·source_ref, 설정에는 id·algorithm_version·passage_deduction_m·yellow_upper_m을 포함한다. 입력용 노드/도로 ID는 같은 버전의 GeoJSON에서 선택한다. 미확인 차량 제원은 null이며 새 분석의 판정 성공에 사용할 수 없다. 사진별 측정 ROI·기준 폭은 작업 입력으로 전달한다.
 
-2026-10-08 신규 설정은 passage_deduction_m=0.3과 yellow_upper_m=0.3을 각각 제공한다. 두 값은 폭 차감과 색상 경계라는 별도 항목이다. 변경은 새 config_id로 발행하며 기존 설정·결과·경로 근거를 소급 변경하지 않는다. 아래 cfg-001은 이 신규 기준을 설명하는 예시 ID다.
+2026-10-08 신규 설정은 passage_deduction_m=0.3과 yellow_upper_m=0.3을 각각 제공한다. 두 값은 차량 사이드미러를 고려한 단회 차감과 GIS 노랑 상한이라는 별도 항목이다. 제원의 미러 포함 범위와 함께 확인해 사이드미러를 중복 반영하지 않는다. 변경은 새 config_id로 발행하며 기존 설정·결과·경로 근거를 소급 변경하지 않는다. 아래 cfg-001은 이 신규 기준을 설명하는 예시 ID다.
 
 ### 3.2 POST /photos
 
-multipart/form-data의 file(사진 한 장), metadata(JSON 문자열)는 필수다. JPEG/PNG/WebP의 실제 내용·크기·방향을 검사한다. 최대 바이트/해상도는 운영 설정이며 미정 상태로 무제한 업로드하지 않는다. 가상 자료는 experiment_manifest(JSON 파일)를 추가한다.
+목표 입력은 CCTV에서 추출한 단일 프레임이며 이번 현실 실험은 field_photo로 등록한 현장 촬영 사진으로 대체한다. 실제 CCTV 연속 영상 수신은 이번 API의 필수 입력이 아니다. multipart/form-data의 file(사진 한 장), metadata(JSON 문자열)는 필수다. JPEG/PNG/WebP의 실제 내용·크기·방향을 검사한다. 최대 바이트/해상도는 운영 설정이며 미정 상태로 무제한 업로드하지 않는다. 가상 자료는 experiment_manifest(JSON 파일)를 추가한다.
 
 | metadata 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
@@ -233,7 +233,7 @@ measurement_input은 `reference_width_m`(유한한 양수), `reference_source`(g
 }
 ```
 
-성공 색상은 차감 전후 폭·확인된 제원·여유가 모두 유효할 때만 제공한다. 신규 설정의 색상은 margin_m < 0이면 red, 0 ≤ margin_m ≤ 0.3이면 yellow, margin_m > 0.3이면 green이다. 경계 예시 −0.01·0·0.3·0.31m는 각각 red·yellow·yellow·green이며 위 응답의 0.3m도 yellow다. 0.3m는 사진 대표 AI 통행폭에서 단 한 번 차감한다. 제원 미확인/폭 미산출이면 status=failed, reason_code를 제공하고 result가 있더라도 판정의 color·margin_m은 null이다. 부분 산출한 raw_free_width_m은 근거로 보존할 수 있다. 기존 조건부 ROI 폭만으로 도로 전체 통행을 확인한 것으로 응답하지 않는다.
+성공 색상은 차감 전후 폭·확인된 제원·여유가 모두 유효할 때만 제공한다. 신규 설정의 색상은 margin_m < 0이면 red, 0 ≤ margin_m ≤ 0.3이면 yellow, margin_m > 0.3이면 green이다. 경계 예시 −0.01·0·0.3·0.31m는 각각 red·yellow·yellow·green이며 위 응답의 0.3m도 yellow다. 0.3m는 차량 사이드미러를 고려해 사진 대표 AI 통행폭에서 단 한 번 차감하며 제원의 미러 포함 범위와 중복되지 않게 확인한다. 제원 미확인/폭 미산출이면 status=failed, reason_code를 제공하고 result가 있더라도 판정의 color·margin_m은 null이다. 부분 산출한 raw_free_width_m은 근거로 보존할 수 있다. 기존 조건부 ROI 폭만으로 도로 전체 통행을 확인한 것으로 응답하지 않는다.
 
 계산 성공과 현재 도로 상태 게시는 다르다. 결과 저장 시 input_sequence가 최신 접수 순서와 같고 현재 road_status.version이 publish_base_version과 같을 때만 게시한다. 더 새 입력이 있거나 기준이 바뀌었으면 publication_status=history_only, publication_reason_code=superseded_input 또는 status_version_changed, road_status_version=null로 반환하며 원본 결과 이력만 보존한다. 오래된 작업의 완료로 기준 사진·사람 판단·경로를 되돌리지 않는다. 작업 소유/시도 검사는 이 서로 다른 사진 간 게시 순서 검사와 함께 적용한다.
 
@@ -298,6 +298,7 @@ manual_judgment는 없으면 null, 있으면 judgment_id·decision·status·reas
       "status": "ready",
       "guidance_end_node_id": "node-b",
       "distance_m": 120.0,
+      "policy_version": "route-policy-initial-1-2-5",
       "duration_s": null,
       "time_basis": null,
       "segments": [
@@ -319,9 +320,9 @@ manual_judgment는 없으면 null, 있으면 judgment_id·decision·status·reas
 }
 ```
 
-예시는 같은 노드 그래프에 연결된 도로를 가정한다. 실제 후보는 도로 연결·방향·합계 거리를 검사한다. 현재 MVP 후보는 최대 1개이며 fast 호환 슬롯을 사용한다. safe·복수 후보는 후속 확장이다. 기존 fast 명칭은 내부 계약 호환을 위한 것이며 화면에는 거리 기준 우회 경로로 표시한다. 노랑을 후보에 포함하되 초록보다 후순위로 두는 요구를 반영하므로 순수 거리 최단이나 더 빠른 도착을 주장하지 않는다. 노랑 수치 비용·거리 절충·우회 한도는 정책 확정이 필요하다. 예상시간은 후속이며 현재 duration_s·time_basis는 null이다. geometry는 동일 road_graph_version의 도로 형상과 segments로 구성한다. 기준 그래프 버전도 응답에 포함한다.
+예시는 같은 노드 그래프에 연결된 도로를 가정한다. 실제 후보는 도로 연결·방향·합계 거리를 검사한다. 현재 MVP 후보는 최대 1개이며 fast 호환 슬롯을 사용한다. safe·복수 후보는 후속 확장이다. 기존 fast 명칭은 내부 계약 호환을 위한 것이며 화면에는 거리 기준 우회 경로로 표시한다. 유효한 사람 판단이 없는 AI 빨강을 제외하고 구간 실제 길이 × 상태 가중치(초록 1·노랑 2·회색 5)의 합이 낮은 후보를 선택한다. 초기값은 비교 검증 후 최종 확정하며 순수 거리 최단이나 더 빠른 도착을 주장하지 않는다. distance_m은 실제 길이 합이고 가중 점수가 아니다. 적용 가중치·점수·비교 설정·회색 포함 여부는 policy_version과 기존 평가 근거 로그에 연결한다. 응답 예시의 정책 버전은 초기 비교 설정을 식별하는 설명용 값이다. 노랑·회색 포함 길이와 추가 거리를 비교하며 후보 조합·최종 선정 기준·동점 규칙·우회 한도는 별도 확정한다. 회색의 snapshot_color는 null과 기존 analysis_state를 유지하고 미확인 구간 포함을 UI에 표시한다. 유효한 사람 판단의 우선 적용은 유지하되 AI 빨강을 사람 판단으로 허용한 구간의 비용 상태 매핑은 별도 확정한다. 예상시간은 후속이며 현재 duration_s·time_basis는 null이다. geometry는 동일 road_graph_version의 도로 형상과 segments로 구성한다. 기준 그래프 버전도 응답에 포함한다.
 
-진행 중에는 route_status=null, candidates=[]다. 정상 계산에서 접근 가능한 경로가 없으면 job_status=completed, route_status=unreachable, candidates=[], reason_code=no_passable_route로 응답한다. 현재 MVP는 원래 목적지에 접근할 수 없으면 unreachable로 표시하며 임의의 입구로 바꾸지 않는다. 입구 앞 대체 종점은 후속 정책이 확정되면 원래 목적지·실제 종점·사유를 구분해 추가한다. 계산 실패/정책 미정은 job_status=failed와 원인으로 구분한다. 정상적인 경로 없음이 KPI 성공인지는 확정할 시나리오 기준으로 판정한다. 현재 MVP에서는 safe 후보를 생성하지 않는다. 단일 거리 기반 후보에 필요한 노랑 후순위·미관측/실패 도로 정책이 없으면 policy_unresolved로 처리한다.
+진행 중에는 route_status=null, candidates=[]다. 정상 계산에서 접근 가능한 경로가 없으면 job_status=completed, route_status=unreachable, candidates=[], reason_code=no_passable_route로 응답한다. 현재 MVP는 원래 목적지에 접근할 수 없으면 unreachable로 표시하며 임의의 입구로 바꾸지 않는다. 입구 앞 대체 종점은 후속 정책이 확정되면 원래 목적지·실제 종점·사유를 구분해 추가한다. 계산 실패/정책 미정은 job_status=failed와 원인으로 구분한다. 독립 정답과 사전에 고정한 정책상 모든 경로가 차단된 시나리오에서 올바른 unreachable은 KPI 성공이다. 가능한 경로를 누락한 unreachable은 실패다. 현재 MVP에서는 safe 후보를 생성하지 않는다. 초록 1·노랑 2·회색 5 초기 비교 실험은 정책 전체 미정으로 차단하지 않는다. 사람 판단 적용 구간의 비용 매핑 등 해당 사례에 꼭 필요한 별도 조건이 없는 경우만 policy_unresolved로 구분한다. 회색 경로의 available은 후보가 있다는 의미이며 통행 확인이나 KPI 성공을 뜻하지 않는다.
 
 ## 5. 경로 선택과 저장
 
@@ -418,7 +419,7 @@ GIS는 요청 전 실행 기록을 만들고 이벤트 전송이 실패하면 �
 
 5초 이내는 elapsed_ms <=5000이며 5초 초과·실패·미계측을 별도 기록한다. 모델 최초 로딩과 사진 사전 준비는 측정 조건으로 남기고 요청 이후 작업 대기·S3 다운로드·AI·경로·통신·폴링·GIS 표시·추가 재시도 최대 2회를 모두 포함한다. 202만 받고 타이머를 멈추지 않는다. 결과 표시가 5초를 넘겨 끝나도 실제 시간을 기록한다.
 
-통행폭 KPI는 차감 전 raw_free_width_m과 독립 정답으로 사진별 `100 − abs(AI 폭 − 정답 폭) / 정답 폭 × 100`을 계산한 뒤 유효 표본의 산술평균을 낸다. 가상환경과 현실사진의 평균 목표는 각각 95% 이상이며 표본·평균을 합산하지 않는다. 현실사진은 별도 실측 남은 통행 폭, 가상환경은 같은 위치·장애물 배치의 장면 기하에서 AI와 독립적으로 구한 남은 통행 폭을 정답으로 사용한다. 환산용 차도 기준 폭을 정답으로 재사용하지 않는다. 각 평가의 전체·유효·미산출 수와 사유를 보존하며 정답 0·음수·누락과 AI 실패를 임의 수치로 채우지 않는다. 30cm는 GIS 노랑의 잔여 여유 상한으로 측정 허용오차가 아니며 통행 판정용 단회 차감 0.3m와도 별개다. 경로 성공률은 3D 가상환경에서 측정하며 목표는 95% 이상이다. 평가 표본 수·반복 횟수와 경로 성공 기준은 추가 확정한다. API의 성공 응답을 KPI 성공으로 대체하지 않는다. 정답을 직접 넣은 경로 시험과 이미지부터 처리한 통합 시험도 구분한다. 사전학습된 기존 모델을 사용하며 추가 학습은 하지 않는다.
+통행폭 KPI는 차감 전 raw_free_width_m과 독립 정답으로 사진별 `100 − abs(AI 폭 − 정답 폭) / 정답 폭 × 100`을 계산한 뒤 유효 표본의 산술평균을 낸다. 가상환경과 현실사진의 평균 목표는 각각 95% 이상이며 표본·평균을 합산하지 않는다. 현실사진은 별도 실측 남은 통행 폭, 가상환경은 같은 위치·장애물 배치의 장면 기하에서 AI와 독립적으로 구한 남은 통행 폭을 정답으로 사용한다. 환산용 차도 기준 폭을 정답으로 재사용하지 않는다. 각 평가의 전체·유효·미산출 수와 사유를 보존하며 정답 0·음수·누락과 AI 실패를 임의 수치로 채우지 않는다. 30cm는 GIS 노랑의 잔여 여유 상한으로 측정 허용오차가 아니며 통행 판정용 단회 차감 0.3m와도 별개다. 경로 성공률은 3D 가상환경에서 측정하며 목표는 95% 이상이다. 독립 정답과 고정한 차량·경로 정책으로 기대 결과를 사전에 작성한다. 조건에 맞는 정상·우회 경로를 제시하거나 모든 경로 차단 시 경로 없음을 표시하면 성공이다. 통행 불가 구간 추천·가능한 경로 누락·예상하지 못한 분석 실패나 결과 누락은 실패다. 성공률은 `성공 시나리오 수 / 전체 평가 시나리오 수 × 100`으로 계산한다. 의도적 회색 시험의 KPI 집계 세부 기준·표본 수·반복 횟수는 추가 확정하며 가중치 조정용 자료와 최종 평가 자료를 구분한다. API의 성공 응답·displayed를 KPI 성공으로 대체하지 않는다. 정답을 직접 넣은 경로 시험과 이미지부터 처리한 통합 시험도 구분한다. 사전학습된 기존 모델을 사용하며 추가 학습은 하지 않는다.
 
 ## 8. 준비 상태
 
@@ -461,4 +462,4 @@ worker는 자신이 확보한 작업의 `/photos/{id}/content`만 읽는다. 실
 | 사람이 수정 | AI 원본 보존·사유/주체 기록·새 관측 재검토·취소/대체 후 경로 갱신 |
 | KPI | 202와 완료 구분·같은 GIS 시계·5초 초과/미계측 보존·실제/가상 별도 집계 |
 
-운영 미정은 AI 실행 위치·서버 사양/비용, 실제 차량 제원·ID 대응, 폭 KPI 평가별 표본 수·반복 횟수·3D 경로 성공 기준과 평가 분모, 관측 TTL/대표 결과·실패 도로 정책, 경로 가중치·시간 자료, 사람 판단 유지/승인 정책, 토큰/사진/백업 보관기간이다. 필수 정책이 없는 상황은 policy_unresolved로 드러내고 성공 데이터를 임의로 만들지 않는다.
+운영 미정은 AI 실행 위치·서버 사양/비용, 실제 차량 제원·ID 대응, 폭·경로 KPI 표본 수·반복 횟수·평가 사례 목록과 의도적 회색 시험의 KPI 집계 세부 기준, 관측 TTL/대표 결과, 초기 1·2·5와 비교할 가중치 조합·최종 선정 기준·동점 처리·우회 한도·시간 자료, 사람 판단으로 AI 색상을 대체한 구간의 비용 상태 매핑·판단 유지/승인 정책, 토큰/사진/백업 보관기간이다. 이미 합의한 초기 가중치·회색 후순위·KPI 성공 정의와 미정인 세부 조건을 구분한다. 해당 사례의 필수 정책이 없는 상황만 policy_unresolved로 드러내고 성공 데이터를 임의로 만들지 않는다.
