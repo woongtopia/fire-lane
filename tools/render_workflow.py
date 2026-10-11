@@ -376,7 +376,7 @@ def as_prose(md: str) -> str:
 #   뷰어이지 렌더가 아니다. 구조를 읽어 **컴포넌트로 다시 조립한다.**
 
 BRANCH_RE = re.compile(
-    r"^\s*(?:[└├│]\s*)*(main|dev|part/[a-z]+|feat/\*)\s*[─\-]*\s*(.*)$")
+    r"^\s*(?:[└├│]\s*)*(main|dev|part/[a-z0-9-]+|feat/\*)\s*[─\-]*\s*(.*)$")
 
 
 def as_tree(md: str) -> str:

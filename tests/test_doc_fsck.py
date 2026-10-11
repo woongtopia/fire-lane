@@ -135,12 +135,11 @@ def test_elsewhere_points_at_committed_files():
 
 
 @pytest.mark.parametrize("branch,blocked", [
-    ("part/nav", False), ("part/roi", False), ("part/3d", True),
-    ("part/nav-extra", True), ("part/roi/child", True),
+    ("part/nav", False), ("part/roi", False), ("part/3d", False), ("part/infra", False),
     ("main", True), ("dev", True), ("feat/3d-test", False),
 ])
-def test_commands_respect_exact_solo_exceptions(monkeypatch, branch, blocked):
-    """단독 예외가 다른 part·main·dev의 PR 보호까지 풀지 않는다."""
+def test_commands_respect_current_pr_requirements(monkeypatch, branch, blocked):
+    """파트는 직접 push하고 main·dev는 PR을 거치는 현재 정책을 검사한다."""
     monkeypatch.setattr(doc_fsck, "CMD_DOCS", ("README.md",))
     monkeypatch.setattr(doc_fsck, "_blocks", lambda _rel: [[
         f"git switch {branch}", "git merge origin/dev",

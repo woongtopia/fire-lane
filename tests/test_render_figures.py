@@ -7,11 +7,12 @@ import pytest
 import render_erd
 import render_figures
 import render_system_architecture
+import render_workflow
 
 
-@pytest.mark.parametrize("parts", [("nav", "roi", "3d"), ("gis", "cv", "infra", "route")])
+@pytest.mark.parametrize("parts", [("nav", "roi", "3d", "infra"), ("gis", "cv", "infra", "route")])
 def test_branch_nodes_fit_without_overlap(tmp_path, monkeypatch, parts):
-    """합성 팀 목록으로 기존 3파트와 새 4파트의 실제 SVG 배치를 검사한다."""
+    """합성 팀 목록으로 현재 네 파트와 다른 네 파트의 실제 SVG 배치를 검사한다."""
     docs = tmp_path / "docs"
     docs.mkdir()
     (docs / "MASTER.md").write_text(
@@ -22,8 +23,7 @@ def test_branch_nodes_fit_without_overlap(tmp_path, monkeypatch, parts):
         ("release", "refs/heads/main", "1"),
         ("trunk", "refs/heads/dev", "0"),
         ("part", "refs/heads/part/**", "0"),
-        ("nav", "refs/heads/part/nav", "0"),
-        ("roi", "refs/heads/part/roi", "0"),
+        *[(f"{part}-owner", f"refs/heads/part/{part}", "0") for part in parts],
     ])
 
     svg = ET.fromstring(render_figures.fig_branch())
@@ -33,9 +33,8 @@ def test_branch_nodes_fit_without_overlap(tmp_path, monkeypatch, parts):
         assert f"part/{part}" in labels
         assert f"feat/{part}-*" in labels
 
-    if "nav" in parts:
-        assert "직접 push · 삭제/강제 금지" in labels
-        assert "PR · 승인 0" in labels
+    assert "담당자만 직접 push · CI 알림" in labels
+    assert "PR · 승인 0" not in labels
     _, _, width, height = map(float, svg.attrib["viewBox"].split())
     rows = {}
     for rect in svg.findall("svg:rect", ns):
@@ -49,6 +48,17 @@ def test_branch_nodes_fit_without_overlap(tmp_path, monkeypatch, parts):
     for row in rows.values():
         intervals = sorted(row)
         assert all(left[1] < right[0] for left, right in zip(intervals, intervals[1:], strict=False))
+
+
+def test_workflow_branch_tree_keeps_digit_in_3d():
+    """3d를 정규식에서 잘라내지 않고 네 파트 모두 계층 카드로 표시한다."""
+    parts = ("nav", "roi", "3d", "infra")
+    tree = "main ── 배포\n   dev ── 통합\n" + "\n".join(
+        f"      ├ part/{part} ── 담당" for part in parts)
+    rendered = render_workflow.as_tree(tree)
+    assert rendered.startswith('<div class="tree">')
+    for part in parts:
+        assert f'<span class="tname">part/{part}</span>' in rendered
 
 
 @pytest.mark.parametrize("generator, output", [

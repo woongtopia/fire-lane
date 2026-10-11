@@ -52,6 +52,6 @@ LLM 에 붙일 때는 위 세 절을 그대로 넘긴다 — 무엇을 바꿨고
 
 - [ ] `git config core.hooksPath .githooks` 를 이 기계에서 한 번 쳤다
 - [ ] 아침에 `git pull --ff-only` 로 원격을 받았다
-- [ ] base 브랜치가 맞다 — 3D 작업 → `part/3d` · 파트 → `dev` · 릴리즈 → `main` (nav·roi 직접 push는 전환 완료 뒤 허용)
+- [ ] base 브랜치가 맞다 — 파트 → `dev` · 릴리즈 → `main` (nav·roi·3d·infra는 각 담당자가 자기 파트에 직접 push, 파트 CI는 알림용)
 - [ ] CI 초록불. 빨간불이면 **실패 메시지를 끝까지 읽었다** (고치는 법이 그 안에 있다)
 </details>

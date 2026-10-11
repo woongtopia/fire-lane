@@ -805,7 +805,7 @@ lightpoles   1,143점             실제 폴 위치. 구분만 있고 등 수는
 | 김재웅 | [시스템](../outputs/05_시스템및연동설계서.md) · [DB](../outputs/03_데이터베이스설계서.md) | 공통 실행 환경·S3·PostgreSQL·권한·보관·복구. PLAN #106·108·112 |
 | 백진욱 | [요구](../outputs/02_요구사항정의서.md) · [검증](../outputs/07_검증계획서.md) | 편집 인수·가상 촬영·조건 기록. PLAN #100~103 |
 
-현재 `.github/CODEOWNERS`·§12의 nav/roi/3d 브랜치·팀 권한은 9월 21일 적용 기록을 유지한다. 새 역할에 맞는 파일·리뷰·인프라 작업 브랜치 경계는 PLAN #110에서 확인하며 문서 수정만으로 새 브랜치 생성·소유권·원격 권한 변경 완료라고 쓰지 않는다. 코드 폴더를 담당이나 브랜치 이름에 맞춰 임의로 옮기지 않는다. 예전 CV·관측 API는 제거한 상태이며 새 정식 API 구현과 구분한다.
+파일별 리뷰 대상은 `.github/CODEOWNERS`를 따른다. 2026-10-11 원격 설정 확인으로 nav/roi/3d/infra의 단독 담당 push 권한과 dev 통합 검사를 적용했다(§12·DECISIONS §244). 기능별 파일 경계와 인수의 남은 작업은 PLAN #110을 따른다. 코드 폴더를 담당이나 브랜치 이름에 맞춰 임의로 옮기지 않는다. 예전 CV·관측 API는 제거한 상태이며 새 정식 API 구현과 구분한다.
 
 **기존 GIS 구축 기여**
 
@@ -1302,27 +1302,25 @@ if (p.width_max_m < 3.0)  …        // 이러면 안 된다
 
 ## 12. 협업
 
-2026-09-21 문서 사용자 검토와 main 릴리즈, main→dev 동기화를 마쳤다. `dev`는 통합 기준이고
-`main`은 배포 스냅샷이다. nav·roi·3d 세 브랜치를 동기화한 dev의 같은 커밋에서 생성했다. 각 브랜치는 저장소 전체를 갖는다. 적용 내역은 §12-1a를 따른다.
-표시용 사본은 `web/workflow.html`이며 `tests/test_workflow_html_sync.py`가 대조한다. 아래 브랜치·담당 표는 적용된 Git 운영 설정이다. 10월 8일 기능 역할은 §8을 따르며 소유권·팀·브랜치 정합성 확인은 PLAN #110에 남는다.
+2026-10-11 사용자 요청으로 네 파트는 각 담당자만 직접 push하고, `dev` 통합은 PR과 필수 검사를 거치도록 원격 룰셋을 적용했다. `main`은 배포 스냅샷이며 기존 보호를 유지한다. 각 브랜치는 저장소 전체를 갖는다. 표시용 사본은 `web/workflow.html`이며 `tests/test_workflow_html_sync.py`가 대조한다. 기능 역할은 §8, 변경 이유는 DECISIONS §244를 따른다.
 
 ```
-main ────────────────────── 배포. PR · 승인 1 · 필수 검사
- └ dev ─────────────────── 통합. PR · 승인 0 · 공통 검사
-    ├ part/nav ─────────── 우지혜(@marscoolcat). 직접 push
-    ├ part/roi ─────────── 이가연(@gayeoniii). 직접 push
-    └ part/3d ──────────── 김재웅(@diyon13) · 백진욱(@wlsdnr052475). PR
-       └ feat/*   임시 작업. 3D 작업을 PR로 합칠 때 사용
+main ────────────────────── 배포. PR · 승인 1 · 공통/엄격 검사
+ └ dev ─────────────────── 통합. PR · 승인 0 · 공통/엄격 검사
+    ├ part/nav ─────────── 우지혜(@marscoolcat). 본인 직접 push
+    ├ part/roi ─────────── 이가연(@gayeoniii). 본인 직접 push
+    ├ part/3d ──────────── 백진욱(@wlsdnr052475). 본인 직접 push
+    └ part/infra ───────── 김재웅(@diyon13). 본인 직접 push
 ```
 
 | 영역 | 담당 | 작업 경계 |
 |---|---|---|
-| `part/nav` | 우지혜 | 공통 경로·비교·내비 |
-| `part/roi` | 이가연 | ROI·영상 폭 분석·차량별 판정·GIS |
-| `part/3d` | 김재웅·백진욱 | 재웅: 조작·상태·연결. 진욱: 장면·모델·카메라. 공통 파일 공동 검토 |
+| `part/nav` | 우지혜 | 경로 추천·사람 검토와 관련 GIS 화면·API·저장 |
+| `part/roi` | 이가연 | 사진 분석·폭 추정·차량별 판정과 관련 화면·API·저장 |
+| `part/3d` | 백진욱 | 3D 장면·모델·객체 편집·가상 카메라·실험 이미지 생성 |
+| `part/infra` | 김재웅 | PM·일정 관리·인프라·배포 |
 
-사용자 지시로 기존 `part/gis`·`part/route`·`part/cv`·`part/infra`의 원격 브랜치와 남아 있던 로컬 브랜치를 정리했다.
-예전 infra 커밋을 `dev`에 추가 통합하지 않았으며 로컬 미커밋 파일은 stash에 보존했다. 기존 기여·결정 기록도 유지한다. 현재 영구 브랜치는 `main`·`dev`·`part/nav`·`part/roi`·`part/3d` 다섯 개다. 삭제와 보호 복구 결과는 §12-1a와 DECISIONS §142를 따른다.
+현재 영구 브랜치는 `main`·`dev`·`part/nav`·`part/roi`·`part/3d`·`part/infra` 여섯 개다. 9월의 이전 브랜치 정리와 stash 보존은 §12-1a·DECISIONS §142의 당시 이력이다. 10월 11일 PR #270으로 현재 기획 작업본을 `part/infra`에 반영했다. 다른 파트의 현재 커밋을 이번 권한 변경으로 이동하거나 병합하지 않았다.
 현재 전달 기획은 §15-4와 outputs/README.md의 10월 11일 기획·설계·API 9종이다. 문서의 상세 파일·좌표·서버 계약은 현재 실행 구현과 구분한다. 브랜치 동기화는 기능 구현 완료가 아니다.
 
 ★ **브랜치는 폴더가 아니다.** `part/nav`에도 GIS 생성 코드와 웹 등 저장소 전체가
@@ -1335,8 +1333,7 @@ main ────────────────────── 배포. 
     받는다   origin/dev  --->  작업 브랜치      매일. Draft 여도 한다
     준다     작업 브랜치 --->  PR 머지          끝났을 때만
 
-Draft 는 "남들이 이 브랜치를 못 받는다" 는 뜻이지 "이 브랜치가 남의 것을
-못 받는다" 가 아니다. 받는 것은 브랜치 안에서만 일어나고 남에게 영향이 없다.
+Draft PR은 미완성 상태를 표시하고 병합을 막는다. 다른 사람이 브랜치를 읽거나 받는 것을 막지는 않는다. 원격 dev를 자기 브랜치로 받는 작업은 계속한다.
 2026-08-31 에 `part/gis` 가 `dev` 를 20커밋 안 받아 충돌 10건이 났다.
 
 ★ **하루에 못 끝낼 것 같으면 쪼갠다.** 사흘짜리 하나는 매일 받아도 사흘치
@@ -1399,23 +1396,31 @@ diff 가 쌓인다. 하루짜리 셋이면 매일 착지한다.
 
 ### 12-1. 룰셋
 
-아래는 2026-09-21 사용자 요청에 따라 원격에 적용한 룰셋이다. 실제 브랜치 생성 상태와 이번 릴리즈의 한시 승인 변경·복구 내역은 §12-1a에 구분한다.
+아래는 2026-10-11 원격 REST로 저장 후 다시 조회한 현재 정책이다. 팀별 멤버도 같은 조회에서 확인했다.
 
 | 룰셋 | 대상 | 승인 | Code Owners | 필수 검사 | 머지 방식 | PR |
 |---|---|---|---|---|---|---|
 | `release` | `refs/heads/main` | 1 | — | shared · strict | Merge | 필수 |
-| `trunk` | `refs/heads/dev` | 0 | — | shared | Merge | 필수 |
-| `part` | `refs/heads/part/**` | 0 | — | shared | Squash · Merge | 필수 |
+| `trunk` | `refs/heads/dev` | 0 | — | shared · strict | Merge | 필수 |
+| `part` | `refs/heads/part/**` | 0 | — | — | — | 선택 |
 | `nav` | `refs/heads/part/nav` | 0 | — | — | — | 선택 |
 | `roi` | `refs/heads/part/roi` | 0 | — | — | — | 선택 |
-| — | `feat/**` | — | — | — | — | 선택 |
+| `3d` | `refs/heads/part/3d` | 0 | — | — | — | 선택 |
+| `infra` | `refs/heads/part/infra` | 0 | — | — | — | 선택 |
+| — | `feat/**` · `codex/**` | — | — | — | — | 선택 |
 
-`part` 룰셋에서 `refs/heads/part/nav`와 `refs/heads/part/roi`를 정확히 제외한다.
-두 단독 룰셋은 `deletion`·`non_fast_forward`만 적용해 직접 push를 허용한다.
-나머지 세 룰셋은 `pull_request`·`required_status_checks`도 요구한다.
-`part/3d`는 기존 part 규칙 그대로 PR 필수·승인 0·공통 검사 필수다.
-단독 브랜치도 push 시 CI는 실행하지만 사전 통과를 요구하지 않는다. `part → dev`에서는
-모두 PR과 `contract-shared`를 통과해야 한다. 관리자 우회는 어느 룰셋에도 두지 않는다.
+`part`는 제외 대상 없이 모든 `part/**`의 삭제(`deletion`)·강제 push(`non_fast_forward`)를 막으며 우회 권한은 없다. 네 개별 룰셋은 해당 브랜치의 갱신(`update`)만 제한하고 단독 담당 팀 하나에만 `always` 우회를 준다. 이 우회는 담당자의 일반 push 허용용이며 공통 삭제·강제 push 보호나 dev/main의 PR·검사를 우회하지 않는다. upstream 자동 갱신 예외도 허용하지 않는다.
+
+| 파트 | 담당 계정 | 허용 팀 ID | 개별 룰셋 ID |
+|---|---|---|---|
+| nav | `marscoolcat` | 19176432 | 23744327 |
+| roi | `gayeoniii` | 19176456 | 23744328 |
+| 3d | `wlsdnr052475` | 19176521 | 24875191 |
+| infra | `diyon13` | 19977508 | 24875192 |
+
+각 팀은 표의 담당자 한 명이며 부모 팀이 없다. 팀에 다른 계정을 추가하면 push 허용 대상도 늘어나므로 `tools/ruleset_check.py`가 룰셋과 팀 멤버를 함께 확인한다. 네 사람의 기존 관리자 역할은 변경하지 않았다. 일반 push에는 이 제한이 적용되지만 관리자가 설정 자체를 변경할 수 있는 권한까지 없앤 것은 아니다.
+
+파트 push의 `contract-shared`·`contract-strict`는 계속 실행해 실패를 알린다. 두 검사는 파트의 필수 통과 조건이 아니므로 미완성 작업도 자기 브랜치에 올릴 수 있다. 실패를 숨기는 `continue-on-error`는 추가하지 않는다. `part → dev`는 PR과 두 검사 통과가 필수이며 최신 base에 대한 검사 조건을 유지한다. `main`은 기존 PR·다른 사람 승인 1명·두 검사 조건을 유지한다. `CODEOWNERS`는 파일별 리뷰 대상이며 브랜치 push 허용 명단을 대신하지 않는다.
 
 **룰셋 밖에 저장소 설정이 있다.** 룰셋만 적어두면 이 층이 안 보인다 —
 2026-09-02 에 여기서 사고가 났다(`DECISIONS §101`).
@@ -1443,6 +1448,8 @@ git push origin --delete feat/<이름>
 권한으로 실행된다. **규칙이 있어도 예외가 있으면 없는 것과 같다**(`DECISIONS §79`).
 
 ### 12-1a. 예외와 회수
+
+**2026-10-11 적용 확인.** §12-1의 7개 룰셋과 네 단독 팀을 원격 조회했다. `part`는 삭제·강제 push 보호만 남기고, nav/roi/3d/infra는 소속 담당자만 갱신할 수 있게 분리했다. dev의 필수 검사를 shared·strict 두 개로 맞췄으며 release 전체 설정은 변경 전과 같다. 재웅 계정의 개별 규칙 우회 조회는 infra만 `always`, 다른 세 파트와 공통 보호·dev/main은 `never`다. 기존 관리자·팀 구성은 변경하지 않았다. 아래 9월 기록은 당시 운영 이력이며 현재 정책은 §12-1을 따른다.
 
 2026-09-21 사용자가 팀 동의를 확인하고 PR #191에 한해 필요한 승인 수를 잠시 1명에서 0명으로 낮추도록 명시적으로 승인했다. 필수 검사를 통과한 PR #191을 main `046de98c`에 merge commit으로 병합한 즉시 승인 수를 1명으로 복구했고, 룰셋 전체가 변경 전 원본과 같은지 확인했다. CI·삭제·강제 push 방지와 관리자 우회 금지는 변경하지 않았다. `v0.10` 태그와 공개 main·dev 배포 manifest, 배포된 기획서 원본의 일치를 확인했다. GitHub 리뷰어 승인을 받은 것으로 기록하지 않는다.
 
@@ -1486,8 +1493,7 @@ bypass 는 개인이 아니라 역할에 준다. **admin 이 늘면 우회 가�
 개별 조회 `.../rulesets/{id}` 가 실물이다. 2026-09-01 에 목록 조회를 믿고
 "bypass 없음" 으로 두 번 판단했고 두 번 다 틀렸다.
 
-★ **승인 0과 PR 면제는 다르다.** `dev`와 `part/3d`는 PR을 남기고 검사한다.
-`part/nav`·`part/roi`만 PR 의무를 없앤다. `main`의 다른 사람 승인 1명은 유지한다.
+★ **승인 0과 PR 면제는 다르다.** 현재 `dev`는 승인 수 0이어도 PR과 두 필수 검사를 거친다. 네 파트는 담당자의 직접 push를 허용한다. `main`의 다른 사람 승인 1명은 유지한다.
 
 **2026-09-10 원격 확인 — 경로 파트.** `part/route`를 `dev`의 `3ccb00d`에서 생성했다. GitHub 화면에서 활성 `part` 룰셋(`21908667`)의 적용 브랜치 네 개에 `part/route`가 포함됨을 확인했다. 우회 권한 없이 PR·`contract-shared`·최신 base 검사를 요구하고 삭제·강제푸시를 막는다. 승인 0, Code Owners 끔, Squash·Merge 허용으로 기존 파트와 같다. 기존 룰셋의 적용 범위에 들어가므로 보호 규칙을 추가하거나 완화하지 않았다.
 
@@ -1495,9 +1501,9 @@ bypass 는 개인이 아니라 역할에 준다. **admin 이 늘면 우회 가�
 
 위 내용은 GitHub 화면의 저장 완료·팀 멤버·저장소 역할·개별 룰셋으로 확인했다. CLI `ruleset_check`는 인증 부재로 미실행했다. 이 확인은 위의 개인 admin 명단이나 포괄 CODEOWNERS와 릴리즈 담당의 정합성을 재검증한 것이 아니며, 남은 확인은 PLAN #79가 든다.
 
-**2026-09-21 원격 확인 — 조직 팀 전환.** 사용자가 팀 이름·멤버 변경과 기존 route 팀 삭제를 승인했다. 기존 gis·cv·infra 팀의 ID와 저장소 연결을 유지하며 각각 nav·roi·3d로 이름을 바꿨고, 중복된 route 팀은 삭제했다. 현재 구성은 다음과 같다.
+**2026-09-21 원격 확인 — 조직 팀 전환.** 사용자가 팀 이름·멤버 변경과 기존 route 팀 삭제를 승인했다. 기존 gis·cv·infra 팀의 ID와 저장소 연결을 유지하며 각각 nav·roi·3d로 이름을 바꿨고, 중복된 route 팀은 삭제했다. 당시 구성은 다음과 같다. 현재 단독 담당 팀은 §12-1을 따른다.
 
-| 조직 팀 | 현재 멤버 | fire-lane 저장소 역할 |
+| 조직 팀 | 당시 멤버 | fire-lane 저장소 역할 |
 |---|---|---|
 | `@woongtopia/nav` | 우지혜 `marscoolcat` | Write |
 | `@woongtopia/roi` | 이가연 `gayeoniii` | Write |
@@ -1509,15 +1515,7 @@ Teams의 이름·멤버·저장소 역할과 변경 전후 상태는 원격 REST
 
 ### 12-1b. 브랜치 이름과 보호
 
-★ **PR을 사용할 때 머지 방식은 PR 종류가 정한다.** `main` · `dev` 는 Merge 단독이다.
-`part/**` 만 둘을 허용하며 기준은 취향이 아니라 사실이다 —
-
-    feat → part   작업            squash
-    dev  → part   일일 동기화      merge commit
-
-08-31 에 `part` 를 Squash 단독으로 걸었다가 **해보고 틀린 것을 알았다.**
-`part` 가 `dev` 를 받는 PR 자체가 막혔고, 그것을 squash 하면 `dev` 커밋이
-조상에서 사라져 다음 통합이 통째로 충돌한다(§12-2).
+`main`·`dev` 대상 PR은 Merge 단독이다. 네 파트는 직접 push하며 `dev`를 받을 때 로컬 merge 후 자기 브랜치로 push한다. 파트 대상 PR은 선택 사항이고 갱신할 권한은 해당 담당자에게만 있다. 임시 기능 브랜치의 squash는 base 밖 공유 이력을 흡수하지 않았을 때만 사용한다. 일일 동기화에서 squash를 사용하지 않는 이유는 §12-2를 따른다.
 
 ★ 실물 대조는 `uv run python tools/ruleset_check.py` 가 한다.
 정본은 그 파일의 `EXPECT` 이며 이 표와 `web/workflow.html` 의 `§12-1` 카드는
@@ -1535,8 +1533,8 @@ Teams의 이름·멤버·저장소 역할과 변경 전후 상태는 원격 REST
 이름의 브랜치를 만들지 않는다.
 
 보호는 GitHub 룰셋으로 관리한다. 여러 룰셋은 강한 조건이 함께 적용되므로,
-단독 브랜치 룰셋 추가만으로 기존 `part/**`의 PR 의무가 해제되지 않는다.
-`tools/ruleset_check.py`가 대상·제외·직접 push 보호·PR·검사·우회와 브랜치 존재를 대조한다.
+개별 담당자 제한과 공통 삭제·강제 push 보호가 함께 적용된다. 파트의 PR·필수 검사 조건은 공통 룰셋에서도 제거해야 한다.
+`tools/ruleset_check.py`가 대상·제외·보호·PR·검사·제한된 팀 우회·팀 구성과 브랜치 존재를 대조한다.
 원격 적용 여부는 실행 결과로 확인한다. 이전 09-10 확인 기록을 새 설정의 증거로 사용하지 않는다.
 
 ★ **회수 게이트는 지금 걸 대상이 없어 꺼져 있다.** `DECISIONS §80` 이
@@ -1583,12 +1581,12 @@ bypass 를 한시로 부여하고 회수를 사람 기억에 맡겼으므로 `do
 | `web/data/` | `git checkout --theirs web/data/` 후 재생성. 생성물이다 |
 | 그 외 | 아침에 `git pull --ff-only` 를 빼먹은 것이다 |
 
-`main`·`dev`·`part/3d`는 PR로 반영한다. `part/nav`·`part/roi`는 직접 push한다.
+`main`·`dev`는 PR로 반영한다. 네 파트는 각 담당자가 자기 브랜치에 직접 push한다.
 모든 상시 브랜치에서 삭제·강제 push를 막는다. 임시 `feat/*`는 작업 완료 후 확인해 정리한다.
 
 ### 12-5. 하루 흐름
 
-단독 담당은 자기 파트에서 작업한다. 아래 `part/nav`를 ROI 담당은 `part/roi`로 바꾼다.
+각 담당자는 자기 파트에서 작업한다. 아래 `part/nav`를 자신의 `part/roi`·`part/3d`·`part/infra`로 바꾼다.
 
 ```bash
 git fetch origin
@@ -1601,13 +1599,9 @@ git push origin part/nav
 # 완성한 변경만 PR: part/nav → dev (merge commit)
 ```
 
-3D 담당은 최신 `part/3d`에서 `feat/3d-작업이름`을 만들고 수정한 파일만 커밋·push한다.
-`feat → part/3d`는 PR과 공통 검사를 거쳐 squash하며 승인 0명을 유지한다.
-`dev → part/3d` 동기화는 merge commit PR을 사용한다. 두 사람은 같은 파일을 동시에
-수정하지 않도록 담당을 나누고, 공통 계약·진입점은 변경 전에 서로 확인한다(협업 권고).
+파트 작업마다 임시 브랜치나 파트 대상 PR을 만들 필요는 없다. 공통 API·자료형·공유 파일 변경은 영향을 받는 담당자와 확인한다(협업 권고).
 
-세 파트 모두 `part → dev`는 PR과 merge commit을 사용한다. 미완성 작업은 Draft PR로
-표시하고 상시 파트 브랜치는 삭제하지 않는다. 직접 push 허용은 `dev`·`main`의 검사 면제가 아니다.
+네 파트 모두 `part → dev`는 PR과 merge commit을 사용한다. 미완성 작업은 자기 파트에 push해 저장하고, 통합 준비 전 PR은 Draft로 표시한다. 작은 기능 단위로 자주 통합하고 상시 파트 브랜치는 삭제하지 않는다. 직접 push 허용은 dev/main의 검사 면제가 아니다.
 
 ### 12-6. 커밋 메시지
 
@@ -1624,7 +1618,7 @@ fix:  버그
 
 | 워크플로 | 시점 | 하는 일 |
 |---|---|---|
-| `contract` | `main` · `dev` · `part/**` · `feat/**` 로 push · PR | 계약·위생·문서 검사. 깨지면 머지 차단 |
+| `contract` | `main` · `dev` · `part/**` · `feat/**` 로 push · PR | 계약·위생·문서 검사. 파트는 결과 알림, dev/main은 필수 검사 실패 시 병합 차단 |
 | `정식 지도 배포` (`pages.yml`) | `main` 의 `web/**` 변경 · `main`에서 수동 실행 | 정식 `web/` + 검증된 `web/dev/` **전체** 배포 |
 | `개발자용 지도 배포` (`dev-pages.yml`) | `dev` push의 `contract` 성공 · `dev`에서 수동 실행 | 별도 체크아웃한 `main`의 정식 페이지 + 검증된 dev 지도를 `/dev/`에 넣어 **전체** 배포 |
 | `협업 방침 배포` (`docs.yml`) | `main` 의 `docs/MASTER.md` · `render_workflow.py` 변경 | 재생성 후 dev를 포함한 `web/` **전체** 배포 |
@@ -1730,12 +1724,9 @@ CI 가 데이터를 다시 만들지는 **않는다.** `data/raw` 가 저장소�
          → 그 머지 커밋이 보여야 태그를 붙인다
     2  git tag vX.Y && git push origin vX.Y
     3  main → dev   흡수 PR (merge commit) — 릴리즈 매니저
-    4  dev → part   각 파트 통합 담당이 자기 브랜치로 PR (§12-8c)
+    4  dev → part   각 담당자가 로컬 merge 후 자기 브랜치에 push (§12-8c)
 
-★ **3·4단계는 직푸시가 아니라 PR 이다.** `dev` · `part/**` 는 모두
-`pull_request` 필수다(§12-1). `git push origin dev` 로 되던 것은
-`bypass_actors` 때문이었고 **2026-09-03 회수 후에는 막힌다.** 승인은
-둘 다 0이라 실질 비용은 CI 대기뿐이다.
+3단계는 dev 대상 PR과 필수 검사를 거친다. 4단계는 각 담당자가 자기 파트에서 `git merge origin/dev` 후 일반 push하며 별도 PR은 필요하지 않다. 삭제·강제 push 방지는 계속 적용된다.
 
 ★ **4단계는 릴리즈 매니저가 대신 하지 않는다.** 파트 브랜치는 그 파트
 통합 담당의 것이고(§12-8c · CODEOWNERS), 남이 올리면 그 파트가 자기
@@ -1746,8 +1737,12 @@ CI 가 데이터를 다시 만들지는 **않는다.** `data/raw` 가 저장소�
 # 3  릴리즈 매니저
 gh pr create --base dev --head main --fill && gh pr merge --merge
 
-# 4  3D는 PR로 동기화. nav·roi는 §12-5의 로컬 merge 후 push
-gh pr create --base part/3d --head dev --fill && gh pr merge --merge
+# 4  각 담당자가 자기 파트에서 실행한다(예: infra).
+git fetch origin
+git switch part/infra
+git pull --ff-only
+git merge origin/dev
+git push origin part/infra
 ```
 
 ★ 잘못 붙인 태그는 지우고 다시 붙인다 —
@@ -1762,9 +1757,8 @@ gh pr create --base part/3d --head dev --fill && gh pr merge --merge
 
 ### 12-8c. 파트 통합 담당
 
-`part → dev`는 네비 우지혜, ROI 이가연이 올린다. 3D는 김재웅·백진욱이
-중복 PR을 만들지 않도록 한 명을 정해 올린다(협업 권고). 통합 방식은 merge commit이다.
-단독 파트는 `dev`를 로컬 merge 후 push하고, 3D는 `dev → part/3d` PR로 받는다.
+`part → dev`는 nav 우지혜, ROI 이가연, 3D 백진욱, infra 김재웅이 각자 올린다. 통합 방식은 merge commit이다. 기능 접점은 해당 담당자가 검토하며 김재웅이 전체 기능 통합을 전담하지 않는다.
+네 파트 모두 `dev`를 로컬 merge 후 자기 브랜치에 push한다.
 릴리즈 후에도 같은 절차로 `main → dev → 각 파트`를 동기화한다.
 
 ### 12-9. 락이 3중인 이유

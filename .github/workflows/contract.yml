@@ -3,16 +3,16 @@
 # 값(폭·판정)은 실측 후 바뀐다. 구조는 안 바뀐다. 그 경계를 여기서 지킨다.
 #
 # 브랜치 운영과 원격 적용 상태의 정본은 MASTER §12다.
-# nav·roi는 직접 push, 3D는 feat → part/3d PR을 사용한다.
+# nav·roi·3d·infra는 각 담당자만 자기 파트에 직접 push한다.
 # 직접 push 허용과 CI 실행 여부는 별개이므로
-# part/** 트리거는 세 파트 모두에 유지한다.
+# part/** 트리거는 네 파트 모두에 유지한다.
 #
 # contract-shared: 전 경로의 공통 검사.
 # contract-strict: CODEOWNERS의 # !strict 태그가 붙은 경로의 엄격 검사.
 # 소유자 수로 검사 강도를 추론하지 않으며 tools/owned_paths.py가 태그를 읽는다.
 #
-# 원격 필수 체크는 main에 shared·strict, dev와 part/3d에 shared다.
-# nav·roi는 검사·PR을 push 차단 조건으로 두지 않되 CI는 계속 실행한다.
+# 원격 필수 체크는 main·dev 모두 shared·strict다.
+# 네 파트는 검사·PR을 push 차단 조건으로 두지 않되 CI 실패는 그대로 알린다.
 # 정식 Pages의 소스는 main이고 검증된 dev 지도는 별도 /dev/ 경로에 게시한다.
 name: contract
 
