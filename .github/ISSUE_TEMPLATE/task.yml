@@ -1,6 +1,7 @@
 name: 기능·작업
 description: 개별 기능이나 작업의 목표·담당·완료 조건을 정한다.
 title: "[작업] "
+projects: ["woongtopia/1"]
 body:
   - type: markdown
     attributes:

@@ -1,6 +1,7 @@
 name: 버그 제보
 description: 증상·재현 방법·담당·수정 완료 조건을 정한다.
 title: "[버그] "
+projects: ["woongtopia/1"]
 body:
   - type: markdown
     attributes:
