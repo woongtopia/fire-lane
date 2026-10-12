@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-10-12T15:13:07+09:00",
+  "generated_at": "2026-10-12T16:55:27+09:00",
   "note": "publish_web.py 산출물. 손으로 고치지 마라 — 다음 실행에 덮어써진다.",
   "source": {
     "segments.geojson": {
@@ -7,8 +7,8 @@
       "bytes": 1253872
     },
     "segments.schema.json": {
-      "sha256": "5cb6956d006448959876cd14e5ad24f39ad4e07c724b790dbacd5ce8efbc0809",
-      "bytes": 5352
+      "sha256": "9ee4222a13f783882c203ebed22614571fb344b8a33434d2cfcb9b1173857c78",
+      "bytes": 5602
     },
     "_manifest.json": {
       "sha256": "74696960c0a3e46c841298a4baf048b87219b02d7b62643a2e37df1150dab340",
@@ -57,8 +57,8 @@
       "bytes": 1054166
     },
     "segments.schema.json": {
-      "sha256": "029b930539283d3e5c3e615d33f7c6745c7c60395418c21d4f84341614cfbf77",
-      "bytes": 5147
+      "sha256": "88a7f636f5e814373149f85c9c3de5ac6668c081b8e961d755af5a7b07bb5594",
+      "bytes": 5397
     },
     "stations.geojson": {
       "sha256": "fcae4cdae12a84abea5335ccbe66d293733b24b24b4edcb228447c21cf0d4781",
