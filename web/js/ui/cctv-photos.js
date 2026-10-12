@@ -1,4 +1,4 @@
-/* 데모 전용 현장 사진. 공개용 가림 처리 사본을 같은 origin에서 표시한다. */
+/* 기본 GIS·데모의 현장 사진. 공개용 가림 처리 사본을 같은 origin에서 표시한다. */
 import {createPhotoZoom} from "./photo-zoom.js";
 
 let viewerNumber = 0;
@@ -11,23 +11,29 @@ function coordinateText(coordinates){
   return `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
 }
 
-export function createCctvPhotoViewer({groups=[]}={}){
+export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,onPhotoChange=()=>{},onClose=()=>{}}={}){
   const bySite = new Map(groups.filter(group => group?.siteId)
     .map(group => [group.siteId, group]));
-  let dialog = null, backdrop = null, refs = null, currentGroup = null;
-  let photoIndex = 0, currentImage = null, previousFocus = null;
+  const gallery = [...bySite.values()].flatMap(group =>
+    (group.photos || []).map(photo => ({group,photo})));
+  let dialog = null, refs = null, currentGroup = null;
+  let photoIndex = -1, currentImage = null, previousFocus = null;
   let fallback = false, destroyed = false;
   let zoom = null, dismissPointer = null;
 
   function finishClose(){
-    if(!dialog) return;
+    if(!dialog || dialog.open) return;
+    const closedGroup = currentGroup;
+    currentGroup = null;
+    renderRoadInfo(null);
     dismissPointer = null;
     zoom?.reset();
-    backdrop.hidden = true;
-    dialog.classList.remove("is-fallback");
     const target = previousFocus;
     previousFocus = null;
-    if(target?.isConnected) target.focus?.({preventScroll:true});
+    // 사용자가 지도에 옮긴 포커스는 닫을 때 다시 빼앗지 않는다.
+    if(target?.isConnected && (dialog.contains(document.activeElement) || document.activeElement === document.body))
+      target.focus?.({preventScroll:true});
+    if(closedGroup) onClose(closedGroup);
   }
 
   function close(){
@@ -38,7 +44,6 @@ export function createCctvPhotoViewer({groups=[]}={}){
   }
 
   function isBlank(event){
-    if(event.target === backdrop) return true;
     if(event.target === refs?.stage){
       const rect = refs.stage.getBoundingClientRect();
       if(event.clientX < rect.left || event.clientX > rect.right
@@ -47,11 +52,7 @@ export function createCctvPhotoViewer({groups=[]}={}){
       if(hit && hit !== refs.stage) return false;
       return !zoom.containsImagePoint(event.clientX,event.clientY);
     }
-    if(event.target !== dialog) return false;
-    // 네이티브 ::backdrop의 포인터 사건은 dialog를 대상으로 전달된다.
-    const rect = dialog.getBoundingClientRect();
-    return event.clientX < rect.left || event.clientX > rect.right
-      || event.clientY < rect.top || event.clientY > rect.bottom;
+    return false;
   }
 
   function onDismissStart(event){
@@ -77,21 +78,12 @@ export function createCctvPhotoViewer({groups=[]}={}){
     if(!dialog?.open) return;
     if(event.key === "Escape"){
       event.preventDefault(); event.stopPropagation(); close();
-    } else if((event.key === "ArrowLeft" || event.key === "ArrowRight") &&
+    } else if(dialog.contains(event.target) && (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
               !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
               !event.isComposing && !event.target?.closest?.("input,textarea,[contenteditable=true]")){
       // select에도 같은 규칙을 적용해 기본 키 조작으로 두 번 넘어가지 않게 한다.
       event.preventDefault(); event.stopPropagation();
-      selectPhoto(photoIndex + (event.key === "ArrowRight" ? 1 : -1));
-    } else if(fallback && event.key === "Tab"){
-      const controls = [...dialog.querySelectorAll("button:not([disabled]),select:not([disabled])")]
-        .filter(control => !control.closest("[hidden]"));
-      const first = controls[0], last = controls.at(-1);
-      if(event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))){
-        event.preventDefault(); last?.focus();
-      } else if(!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))){
-        event.preventDefault(); first?.focus();
-      }
+      stepPhoto(event.key === "ArrowRight" ? 1 : -1);
     }
   }
 
@@ -100,35 +92,35 @@ export function createCctvPhotoViewer({groups=[]}={}){
     const titleId = `cctv-photo-title-${++viewerNumber}`;
     const noteId = `cctv-photo-note-${viewerNumber}`;
     const infoId = `cctv-photo-info-${viewerNumber}`;
-    backdrop = document.createElement("div");
-    backdrop.className = "cctv-photo-backdrop";
-    backdrop.hidden = true;
-
     dialog = document.createElement("dialog");
     dialog.className = "cctv-photo-dialog";
     dialog.setAttribute("aria-labelledby", titleId);
-    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-modal", "false");
     dialog.tabIndex = -1;
     // 속성·사진 설명은 아래에서 textContent로만 넣는다.
     dialog.innerHTML = `
       <header class="cctv-photo-header">
-        <div class="cctv-photo-heading"><h2 id="${titleId}">현장 촬영 사진</h2>
-          <p class="cctv-photo-site"></p></div>
+        <div class="cctv-photo-heading">
+          <div class="cctv-photo-title-row"><h2 id="${titleId}">현장 촬영 사진</h2>
+            <button type="button" class="cctv-photo-info-toggle" aria-label="정보 보기" title="정보 보기" aria-expanded="false" aria-controls="${infoId}">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/>
+                <circle cx="12" cy="7.5" r="1.3" fill="currentColor"/>
+                <path d="M12 11.5v5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+          <p class="cctv-photo-site"></p>
+          <p class="cctv-photo-road" role="status" aria-live="polite" hidden></p></div>
+        <button type="button" class="cctv-photo-close" aria-label="사진 닫기" title="사진 닫기 (Esc)">✕</button>
       </header>
       <div class="cctv-photo-body">
         <div class="cctv-photo-stage">
-          <button type="button" class="cctv-photo-info-toggle" aria-label="정보 보기" title="정보 보기" aria-expanded="false" aria-controls="${infoId}">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.5"/>
-              <circle cx="12" cy="7.5" r="1.5" fill="currentColor"/>
-              <path d="M12 11.5v5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-            </svg>
-          </button>
           <button type="button" class="cctv-photo-arrow cctv-photo-arrow-previous" data-photo-step="-1" aria-label="이전 사진" title="이전 사진 (←)">
-            <svg viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M56 24H8m18-16L8 24l18 16"/></svg>
+            <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="43" stroke-width="3.5"/><path d="M57 25L34 48l23 23" stroke-width="6"/></svg>
           </button>
           <button type="button" class="cctv-photo-arrow cctv-photo-arrow-next" data-photo-step="1" aria-label="다음 사진" title="다음 사진 (→)">
-            <svg viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 24h48M38 8l18 16-18 16"/></svg>
+            <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="43" stroke-width="3.5"/><path d="M39 25l23 23-23 23" stroke-width="6"/></svg>
           </button>
           <p class="cctv-photo-message" role="status" aria-live="polite"></p>
           <div class="cctv-photo-zoom" role="group" aria-label="사진 확대·축소">
@@ -141,58 +133,63 @@ export function createCctvPhotoViewer({groups=[]}={}){
         <aside class="cctv-photo-info" id="${infoId}" aria-label="사진 정보" hidden>
           <h3>사진 정보</h3>
           <p class="cctv-photo-eyebrow">공개용 가림 처리 사진</p>
-          <div class="cctv-photo-details">
-            <p class="cctv-photo-direction"></p>
-            <p class="cctv-photo-captured"></p>
-          </div>
-          <div class="cctv-photo-location">
-            <p class="cctv-photo-site-location"></p>
-            <p class="cctv-photo-capture-location"></p>
-          </div>
+          <dl class="cctv-photo-details">
+            <div><dt>촬영 방향</dt><dd class="cctv-photo-direction"></dd></div>
+            <div><dt>촬영 시각</dt><dd class="cctv-photo-captured"></dd></div>
+          </dl>
+          <h4>위치 정보</h4>
+          <dl class="cctv-photo-location">
+            <div><dt>CCTV 주소</dt><dd class="cctv-photo-site-address"></dd></div>
+            <div><dt>CCTV 설치 좌표</dt><dd class="cctv-photo-site-location"></dd></div>
+            <div><dt>사진 촬영 좌표</dt><dd class="cctv-photo-capture-location"></dd></div>
+            <div><dt>촬영 위치 근거</dt><dd class="cctv-photo-capture-basis"></dd></div>
+          </dl>
           <p class="cctv-photo-note" id="${noteId}">현장 촬영 사진 · 실시간 CCTV 영상이 아닙니다.</p>
+          <p class="cctv-photo-note">지도 강조는 사진에 연결된 도로 구간이며 실제 CCTV 시야 범위가 아닙니다.</p>
           <p class="cctv-photo-note">휠로 확대·축소 · 확대 후 드래그로 이동 · ← / → 키로 사진 넘기기</p>
         </aside>
       </div>
       <footer class="cctv-photo-footer">
         <div class="cctv-photo-navigation" aria-label="현장 사진 선택">
-          <button type="button" data-photo-action="previous" aria-label="이전 사진">← 이전</button>
-          <label><span class="cctv-photo-sr-only">촬영 방향 선택</span><select aria-label="촬영 방향 선택"></select></label>
-          <button type="button" data-photo-action="next" aria-label="다음 사진">다음 →</button>
+          <label><span class="cctv-photo-sr-only">사진 선택</span><select aria-label="사진 선택"></select></label>
         </div>
         <span class="cctv-photo-count"></span>
       </footer>`;
     const find = selector => dialog.querySelector(selector);
-    refs = {site:find(".cctv-photo-site"),
+    refs = {site:find(".cctv-photo-site"), road:find(".cctv-photo-road"),
       info:find(".cctv-photo-info"), infoToggle:find(".cctv-photo-info-toggle"),
       stage:find(".cctv-photo-stage"), message:find(".cctv-photo-message"),
       navigation:find(".cctv-photo-navigation"), select:find("select"),
-      previous:find('[data-photo-action="previous"]'), next:find('[data-photo-action="next"]'),
       arrows:[...dialog.querySelectorAll("[data-photo-step]")],
       count:find(".cctv-photo-count"), direction:find(".cctv-photo-direction"),
-      captured:find(".cctv-photo-captured"), siteLocation:find(".cctv-photo-site-location"),
-      captureLocation:find(".cctv-photo-capture-location")};
+      captured:find(".cctv-photo-captured"), siteAddress:find(".cctv-photo-site-address"),
+      siteLocation:find(".cctv-photo-site-location"), captureLocation:find(".cctv-photo-capture-location"),
+      captureBasis:find(".cctv-photo-capture-basis")};
+    gallery.forEach(({group,photo},index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = `사진 ${index + 1} · ${group.label || "CCTV 촬영 지점"} · ${photo.label || "방향 미제공"}`;
+      refs.select.append(option);
+    });
     zoom = createPhotoZoom({stage:refs.stage,
       zoomIn:find('[data-photo-zoom="in"]'), zoomOut:find('[data-photo-zoom="out"]'),
       reset:find('[data-photo-zoom="reset"]'), status:find(".cctv-photo-zoom-value")});
     refs.infoToggle.addEventListener("click", () => showInfo(refs.info.hidden));
-    refs.previous.addEventListener("click", () => selectPhoto(photoIndex - 1));
-    refs.next.addEventListener("click", () => selectPhoto(photoIndex + 1));
+    find(".cctv-photo-close").addEventListener("click", close);
     refs.arrows.forEach(button => button.addEventListener("click", () =>
-      selectPhoto(photoIndex + Number(button.dataset.photoStep))));
+      stepPhoto(Number(button.dataset.photoStep))));
     refs.select.addEventListener("change", () => selectPhoto(Number(refs.select.value)));
-    for(const surface of [dialog,backdrop]){
-      // 확대 드래그가 버블링을 멈춰도 시작 위치와 이동을 먼저 기록한다.
-      surface.addEventListener("pointerdown",onDismissStart,true);
-      surface.addEventListener("pointermove",onDismissMove,true);
-      surface.addEventListener("pointerup",onDismissMove,true);
-      surface.addEventListener("pointercancel",cancelDismiss,true);
-      surface.addEventListener("wheel",cancelDismiss,true);
-      surface.addEventListener("click",onBlankClick);
-    }
+    // 확대 드래그가 버블링을 멈춰도 시작 위치와 이동을 먼저 기록한다.
+    dialog.addEventListener("pointerdown",onDismissStart,true);
+    dialog.addEventListener("pointermove",onDismissMove,true);
+    dialog.addEventListener("pointerup",onDismissMove,true);
+    dialog.addEventListener("pointercancel",cancelDismiss,true);
+    dialog.addEventListener("wheel",cancelDismiss,true);
+    dialog.addEventListener("click",onBlankClick);
     dialog.addEventListener("cancel", event => {event.preventDefault(); close();});
     dialog.addEventListener("close", finishClose);
     document.addEventListener("keydown", onKeyDown);
-    document.body.append(backdrop, dialog);
+    document.body.append(dialog);
   }
 
   function showInfo(visible){
@@ -209,11 +206,53 @@ export function createCctvPhotoViewer({groups=[]}={}){
     refs.message.hidden = false;
   }
 
+  function renderRoadInfo(photo){
+    let road = null;
+    if(photo){
+      try {road = getPhotoRoad(photo);} catch {road = {status:"error"};}
+    }
+    const text = road?.status === "ready"
+      ? `사진 도로 · ${road.label || "도로명 미제공"}`
+      : ({loading:"도로 연결 확인 중",unavailable:"연결 도로 정보 없음",
+        error:"도로 연결 정보를 불러오지 못했습니다"})[road?.status] || "";
+    refs.road.textContent = text;
+    refs.road.hidden = !text;
+    if(text) refs.road.dataset.roadStatus = road.status;
+    else delete refs.road.dataset.roadStatus;
+  }
+
+  function refreshRoadInfo(){
+    if(destroyed || !dialog?.open || !currentGroup) return;
+    renderRoadInfo(gallery[photoIndex]?.photo);
+  }
+
+  function stepPhoto(step){
+    const nextIndex = photoIndex + step;
+    selectPhoto(step > 0 && nextIndex === gallery.length ? 0 : nextIndex);
+  }
+
   function selectPhoto(index){
-    const photos = currentGroup?.photos || [];
-    if(!Number.isInteger(index) || index < 0 || index >= photos.length || index === photoIndex) return;
+    // 빈 지점을 열었을 때 다른 CCTV의 사진으로 조용히 대체하지 않는다.
+    if(!dialog?.open || !currentGroup || photoIndex < 0 || !Number.isInteger(index) ||
+      index < 0 || index >= gallery.length || index === photoIndex) return;
     photoIndex = index;
+    setCurrentGroup(gallery[index].group);
     renderPhoto();
+    notifyPhotoChange();
+  }
+
+  function setCurrentGroup(group){
+    if(currentGroup && currentGroup.siteId !== group.siteId) onClose(currentGroup);
+    currentGroup = group;
+    refs.site.textContent = group.label || "CCTV 촬영 지점";
+    refs.siteAddress.textContent = group.address || "주소 미제공";
+    refs.siteLocation.textContent = coordinateText(group.coordinates);
+  }
+
+  function notifyPhotoChange(){
+    // 열린 사진창의 실제 크기를 기준으로 지도에서 가리지 않는 위치를 계산한다.
+    if(!destroyed && dialog?.open && currentGroup && gallery[photoIndex])
+      onPhotoChange(currentGroup,gallery[photoIndex].photo);
   }
 
   function renderPhoto(){
@@ -221,23 +260,25 @@ export function createCctvPhotoViewer({groups=[]}={}){
     zoom.setImage(null);
     currentImage?.remove();
     currentImage = null;
-    const photos = currentGroup.photos || [], photo = photos[photoIndex];
+    const photo = gallery[photoIndex]?.photo;
+    renderRoadInfo(photo);
     refs.select.value = String(photoIndex);
-    refs.previous.disabled = photoIndex <= 0;
-    refs.next.disabled = photoIndex >= photos.length - 1;
+    refs.navigation.hidden = !photo || gallery.length < 2;
     refs.arrows.forEach(button => {
-      button.hidden = photos.length < 2;
-      button.disabled = Number(button.dataset.photoStep) < 0 ? refs.previous.disabled : refs.next.disabled;
+      button.hidden = !photo || gallery.length < 2;
+      button.disabled = !photo || (Number(button.dataset.photoStep) < 0
+        ? photoIndex <= 0 : gallery.length < 2);
     });
-    refs.count.textContent = photos.length ? `사진 ${photoIndex + 1} / ${photos.length}` : "사진 0장";
-    refs.direction.textContent = `촬영 방향: ${photo?.label || "미제공"}`;
-    refs.captured.textContent = `촬영 시각: ${photo?.capturedAt || "미제공"}`;
+    refs.count.textContent = photo ? `사진 ${photoIndex + 1} / ${gallery.length}` : "사진 0장";
+    refs.direction.textContent = photo?.label || "미제공";
+    refs.captured.textContent = photo?.capturedAt || "미제공";
     const capturePosition = coordinateText(photo?.captureCoordinates);
     const accuracy = photo?.captureAccuracyM;
     const accuracyText = Number.isFinite(accuracy) && accuracy >= 0
       ? ` · 오차 약 ${Math.round(accuracy * 10) / 10} m` : "";
     const captureBasis = capturePosition === "좌표 미제공" ? "현장 촬영" : `현장 촬영 · GPS 추정${accuracyText}`;
-    refs.captureLocation.textContent = `사진 촬영 위치: ${capturePosition} (${captureBasis})`;
+    refs.captureLocation.textContent = capturePosition;
+    refs.captureBasis.textContent = captureBasis;
     if(!photo){
       showMessage("이 지점에 연결된 현장 사진이 없습니다.");
       return;
@@ -277,33 +318,23 @@ export function createCctvPhotoViewer({groups=[]}={}){
     const group = spec?.id === "m-cctv" && bySite.get(properties?.cctv_site_id);
     if(!group || destroyed) return false;
     init();
-    currentGroup = group;
-    photoIndex = 0;
+    photoIndex = gallery.findIndex(entry => entry.group === group);
+    setCurrentGroup(group);
     showInfo(false);
-    refs.site.textContent = group.label || "CCTV 촬영 지점";
-    refs.siteLocation.textContent = `CCTV 위치: ${group.address || "주소 미제공"} · ${coordinateText(group.coordinates)}`;
-    refs.select.replaceChildren();
-    (group.photos || []).forEach((photo, index) => {
-      const option = document.createElement("option");
-      option.value = String(index);
-      option.textContent = `사진 ${index + 1} · ${photo.label || "방향 미제공"}`;
-      refs.select.append(option);
-    });
-    refs.navigation.hidden = (group.photos || []).length < 2;
     renderPhoto();
     if(!dialog.open){
       previousFocus = document.activeElement;
-      fallback = typeof dialog.showModal !== "function";
+      // 비모달 창으로 열어 지도 클릭·이동과 키보드 접근을 유지한다.
+      fallback = typeof dialog.show !== "function";
       if(!fallback){
-        try {dialog.showModal();} catch {fallback = true;}
+        try {dialog.show();} catch {fallback = true;}
       }
       if(fallback){
         dialog.setAttribute("open", "");
-        dialog.classList.add("is-fallback");
-        backdrop.hidden = false;
       }
     }
     refs.infoToggle.focus({preventScroll:true});
+    notifyPhotoChange();
     return true;
   }
 
@@ -312,10 +343,10 @@ export function createCctvPhotoViewer({groups=[]}={}){
     zoom?.destroy();
     document.removeEventListener("keydown", onKeyDown);
     currentImage = null;
-    dialog?.remove(); backdrop?.remove();
-    dialog = null; backdrop = null; refs = null; currentGroup = null;
+    dialog?.remove();
+    dialog = null; refs = null; currentGroup = null;
     destroyed = true;
   }
 
-  return {init, open, destroy};
+  return {init, open, refreshRoadInfo, destroy};
 }

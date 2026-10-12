@@ -1,13 +1,18 @@
 /* 공통 마커 클릭 확장과 실제 데모 사진 목록의 지점 연결을 확인한다. */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {createRequire} from "node:module";
 import test from "node:test";
 import vm from "node:vm";
 
 const read = path => readFileSync(new URL(`../web/${path}`,import.meta.url),"utf8");
+const {JSDOM} = createRequire(import.meta.url)("jsdom");
 globalThis.CONFIG = vm.runInNewContext(read("config.js")+"\nCONFIG;");
 const {S} = await import("../web/js/state.js");
 const {bindMarkerPopups} = await import("../web/js/layers/markers.js");
+const {CONFIG:signConfig} = await import("../web/js/config-access.js");
+const {addSigns,placeSigns,setCctvSignHighlight} = await import("../web/js/layers/signs.js");
+const {CCTV_GLOW_PADDING} = await import("../web/js/icons/cctv.js");
 const manifest = JSON.parse(read("demo-photo-sites.json"));
 
 test("실제 사진 목록은 고유한 CCTV 설치 지점과 파일명에 연결된다",() => {
@@ -53,4 +58,182 @@ test("사진 확장은 CCTV 표지판·3D 마커 모두 받고 기본/미등록 
   bindMarkerPopups();
   fire("m-cctv-sign",{cctv_site_id:manifest.groups[0].siteId,카메라대수:3});
   assert.equal(popups.length,3,"확장이 없는 원본 GIS는 기존 팝업 사용");
+});
+
+test("CCTV 정보는 도로폭처럼 제목과 항목·값을 구분하고 실제 시설 속성을 보존한다",() => {
+  const popup=CONFIG.markers.find(m => m.id==="m-cctv").popup;
+  const cctv=JSON.parse(read("data/cctv.geojson"));
+  const before=structuredClone(cctv);
+  for(const {properties:p} of cctv.features){
+    const fragment=JSDOM.fragment(popup(p));
+    assert.equal(fragment.querySelector(".pop-title")?.textContent,"CCTV");
+    const details=fragment.querySelector("dl"), rows={};
+    assert.ok(details,"시설 속성을 줄바꿈 문자열 대신 정보행으로 읽는다");
+    for(const label of details.querySelectorAll("dt")) rows[label.textContent]=label.nextElementSibling.textContent;
+    assert.deepEqual(rows,{
+      "카메라":`${p.카메라대수}대`,"화소":p.카메라화소,"촬영 방향":p.촬영방면,
+      "설치 기간":p.최초설치===p.최근설치 ? String(p.최초설치) : `${p.최초설치} ~ ${p.최근설치}`,
+      "설치 이력":`${p.설치회차}회`,"주소":p.소재지도로명주소 || "주소 미제공",
+    });
+    assert.ok(!fragment.textContent.includes(p.cctv_site_id));
+  }
+  assert.deepEqual(cctv,before);
+});
+
+test("CCTV 정보의 결측·0을 구분하고 외부 속성은 HTML로 실행하지 않는다",() => {
+  const popup=CONFIG.markers.find(m => m.id==="m-cctv").popup;
+  const empty=JSDOM.fragment(popup({}));
+  assert.ok(!empty.textContent.includes("undefined"));
+  assert.ok(!empty.textContent.includes("null"));
+  assert.ok(empty.textContent.includes("주소 미제공"));
+  const payload='<img src=x onerror="alert(1)">&\'"';
+  const props=Object.fromEntries(["카메라대수","카메라화소","촬영방면","최초설치","최근설치","설치회차","소재지도로명주소"]
+    .map(key => [key,payload]));
+  const escaped=JSDOM.fragment(popup(props));
+  assert.equal(escaped.querySelector("img,script,svg,[onerror]"),null);
+  assert.ok(escaped.textContent.includes(payload),"속성 문자는 삭제하지 않고 일반 텍스트로 표시한다");
+  const zero=JSDOM.fragment(popup({카메라대수:0,설치회차:0}));
+  assert.ok(zero.textContent.includes("0대"));
+  assert.ok(zero.textContent.includes("0회"));
+});
+
+test("라이트·다크의 CCTV와 다른 시설 팝업은 도로폭 정보창과 같은 본문 글자색을 쓴다",() => {
+  const popup=CONFIG.markers.find(m => m.id==="m-cctv").popup;
+  for(const mode of ["light",""]){
+    const dom=new JSDOM(`<html data-theme="${mode}"><style>${read("style.css")}</style><body>
+      <div class="maplibregl-popup-content"><div class="pop">${popup({카메라대수:3})}</div></div>
+      <div class="maplibregl-popup-content"><div class="pop" id="other-facility"><b>소화전</b></div></div>
+      <div id="tip"><dl><dt>도로 폭</dt><dd>3.50 m</dd></dl></div></body></html>`);
+    try {
+      const {document,getComputedStyle}=dom.window;
+      // jsdom은 CSS 변수 표기를 남기므로 계산된 변수값으로 해석해 비교한다.
+      const color=selector => {
+        const style=getComputedStyle(document.querySelector(selector));
+        return style.color.replace(/var\((--[\w-]+)\)/g,(_,name)=>style.getPropertyValue(name).trim());
+      };
+      assert.equal(color(".maplibregl-popup-content"),color("#tip"));
+      assert.equal(color(".pop-details dd"),color("#tip dd"));
+      assert.equal(color("#other-facility"),color("#tip"));
+    } finally { dom.window.close(); }
+  }
+});
+
+test("선택 CCTV의 native 글로우는 원판 중심·클릭 레이어·숨김 상태를 보존한다",() => {
+  const previous={map:S.map,data:S.DATA,document:globalThis.document};
+  const canvases=[],bakes=[];
+  globalThis.document={createElement(tag){
+    assert.equal(tag,"canvas");
+    const canvas={width:0,height:0,draws:[]};
+    const context=new Proxy({
+      createRadialGradient(){return {addColorStop(){}};},
+      drawImage(image,x,y){canvas.draws.push({image,x,y});},
+      getImageData(x,y,width,height){
+        bakes.push({canvas,x,y,width,height});
+        return {width,height,data:new Uint8ClampedArray(width*height*4)};
+      },
+    },{get:(target,key)=>key in target ? target[key] : ()=>{}});
+    canvas.getContext=()=>context;
+    canvases.push(canvas);
+    return canvas;
+  }};
+  const data={type:"FeatureCollection",features:["camera-a","camera-b"].map((siteId,i)=>({
+    type:"Feature",geometry:{type:"Point",coordinates:[126.92+i*.001,35.15]},
+    properties:{cctv_site_id:siteId},
+  }))};
+  const originalData=structuredClone(data),layers=new Map(),images=new Map(),sources=new Map();
+  let scene={zoom:14,pitch:0,metersPerPixel:5,terrain:false,point:{x:200,y:100}};
+  const map={
+    hasImage:id=>images.has(id),addImage:(id,image,options)=>images.set(id,{...image,...options}),
+    getSource:id=>sources.get(id),addSource:(id,source)=>sources.set(id,source),
+    getLayer:id=>layers.get(id),addLayer:layer=>layers.set(layer.id,structuredClone(layer)),
+    moveLayer(){},
+    setLayoutProperty(id,key,value){layers.get(id).layout[key]=value;},
+    setPaintProperty(id,key,value){layers.get(id).paint[key]=value;},
+    getCanvas:()=>({clientWidth:800,clientHeight:600}),
+    unproject:()=>({distanceTo:()=>scene.metersPerPixel*100}),
+    getPitch:()=>scene.pitch,
+    // Synthetic projected points include a terrain shift; real terrain rendering is browser QA.
+    project:()=>({x:scene.point.x,y:scene.point.y-(scene.terrain ? 37 : 0)}),
+  };
+  const value=(expression,feature)=>{
+    if(!Array.isArray(expression)) return expression;
+    if(expression[0]==="get") return feature.properties[expression[1]];
+    if(expression[0]==="literal") return expression[1];
+    if(expression[0]==="match"){
+      const input=value(expression[1],feature);
+      for(let i=2;i<expression.length-1;i+=2)
+        if(input===expression[i]) return value(expression[i+1],feature);
+      return value(expression.at(-1),feature);
+    }
+    if(expression[0]==="interpolate"){
+      const stops=expression.slice(3);
+      for(let i=2;i<stops.length;i+=2){
+        if(scene.zoom<=stops[i]){
+          const fraction=Math.max(0,(scene.zoom-stops[i-2])/(stops[i]-stops[i-2]));
+          return stops[i-1]+(stops[i+1]-stops[i-1])*fraction;
+        }
+      }
+      return stops.at(-1);
+    }
+    return expression;
+  };
+  try {
+    S.map=map; S.DATA={cctv:data}; addSigns();
+    const layer=layers.get("m-cctv-sign"),initial=structuredClone(layer);
+    assert.deepEqual([...layers.keys()],["m-cctv-sign"],"새 클릭 레이어를 만들지 않는다");
+    assert.deepEqual([...sources.keys()],["pt-cctv"]);
+    assert.equal(sources.get("pt-cctv").data,data,"원본 지점 좌표와 속성을 그대로 사용한다");
+    const base=images.get("sign-cctv"),glow=images.get("sign-cctv-glow");
+    assert.deepEqual([base.width,base.height,base.pixelRatio],[192,192,2]);
+    assert.deepEqual([glow.width,glow.height,glow.pixelRatio],[384,384,2]);
+    assert.equal(glow.width-base.width,CCTV_GLOW_PADDING*2);
+    assert.ok(bakes.some(({canvas,width,height})=>width===384 && height===384 &&
+      canvas.width===width && canvas.height===height),"큰 sprite 전체를 추출해 글로우가 잘리지 않는다");
+    const padded=canvases.find(canvas=>canvas.width===glow.width);
+    assert.equal(padded.draws.length,1);
+    assert.deepEqual([padded.draws[0].image.width,padded.draws[0].image.height,
+      padded.draws[0].x,padded.draws[0].y],[base.width,base.height,CCTV_GLOW_PADDING,CCTV_GLOW_PADDING]);
+    const center=feature=>{
+      const image=images.get(value(layer.layout["icon-image"],feature));
+      const size=value(layer.layout["icon-size"],feature),offset=value(layer.layout["icon-offset"],feature);
+      const point=map.project(feature.geometry.coordinates),translate=layer.paint["icon-translate"];
+      const padding=(image.width-base.width)/2,ratio=image.pixelRatio;
+      // MapLibre bottom anchor + native icon offset, then the original disc center inside the sprite.
+      return [point.x+offset[0]*size+translate[0]-image.width/ratio*size/2+(padding+base.width/2)/ratio*size,
+        point.y+offset[1]*size+translate[1]-image.height/ratio*size+(padding+base.height/2)/ratio*size];
+    };
+    for(const nextScene of [
+      {zoom:14,pitch:0,metersPerPixel:5,terrain:false,point:{x:200,y:100}},
+      {zoom:17,pitch:35,metersPerPixel:1.2,terrain:true,point:{x:431,y:268}},
+      {zoom:20,pitch:60,metersPerPixel:.2,terrain:true,point:{x:85,y:379}},
+    ]){
+      scene=nextScene; setCctvSignHighlight(map); placeSigns();
+      const before=data.features.map(center),translate=structuredClone(layer.paint["icon-translate"]);
+      assert.equal(setCctvSignHighlight(map,"camera-a"),true);
+      assert.deepEqual(data.features.map(feature=>value(layer.layout["icon-image"],feature)),
+        ["sign-cctv-glow","sign-cctv"],"site ID가 같은 한 지점만 강조한다");
+      assert.deepEqual(value(layer.layout["icon-offset"],data.features[0]),
+        [signConfig.markers.find(marker=>marker.id==="m-cctv").sign.dx || 0,CCTV_GLOW_PADDING/base.pixelRatio]);
+      data.features.map(center).forEach((actual,index)=>actual.forEach((coordinate,axis)=>
+        assert.ok(Math.abs(coordinate-before[index][axis])<1e-9,`줌 ${scene.zoom}, 기울기 ${scene.pitch}에서 원판 중심 유지`)));
+      assert.deepEqual(layer.paint["icon-translate"],translate);
+      for(const key of ["icon-size","icon-anchor","icon-allow-overlap","icon-ignore-placement"])
+        assert.deepEqual(layer.layout[key],initial.layout[key]);
+      assert.equal(layer.source,initial.source);
+    }
+    setCctvSignHighlight(map,"camera-b");
+    assert.deepEqual(data.features.map(feature=>value(layer.layout["icon-image"],feature)),["sign-cctv","sign-cctv-glow"]);
+    map.setLayoutProperty(layer.id,"visibility","none");
+    setCctvSignHighlight(map,"camera-a");
+    assert.equal(layer.layout.visibility,"none","표지판 토글/항공 모드로 숨긴 레이어를 선택이 다시 켜지 않는다");
+    assert.equal(setCctvSignHighlight(map),true);
+    assert.equal(layer.layout["icon-image"],initial.layout["icon-image"]);
+    assert.deepEqual(layer.layout["icon-offset"],initial.layout["icon-offset"]);
+    assert.equal(layer.layout.visibility,"none");
+    assert.deepEqual(data,originalData);
+  } finally {
+    S.map=previous.map; S.DATA=previous.data;
+    if(previous.document===undefined) delete globalThis.document;
+    else globalThis.document=previous.document;
+  }
 });

@@ -32,7 +32,7 @@
 import { S } from "../state.js";
 import { $ } from "../dom.js";
 import { searchPlaces } from "./places.js";
-import { computeRoute, clearRoute, projectRoadPoint } from "./route.js";
+import { computeRoute, computeRouteChoices, showRoute, clearRoute, projectRoadPoint } from "./route.js";
 import { makeOdPinImage, OD_PIN_W, OD_PIN_H } from "../icons/odpin.js";
 
 /* 색. 출발은 **흰 면에 파란 글자**, 도착은 **파란 면에 흰 글자**다.
@@ -67,6 +67,8 @@ let MODE = null;        // "search" | "sta"
 let SEL = -1;           // 목록에서 키보드로 고른 줄
 let OPEN = null;        // 목록을 펼친 칸
 let ROUTE = null;       // ui/route.js 가 낸 마지막 요약
+let ROUTE_CHOICES = null; // 일반 GIS의 빠른·안전 후보. 판정·계산은 route.js가 담당한다.
+let ROUTE_POLICY = "fast";
 let ROUTE_VIEW = null;  // 별도 페이지에서 선택적으로 주입하는 경로 표시 확장
 let PICK_ERROR = "";    // 도로 지정 중 자료가 없으면 이전 지점을 보존한다
 
@@ -77,7 +79,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g,
 const coordText = c => `${c[0].toFixed(5)}, ${c[1].toFixed(5)}`;
 
 /* 직선거리. 거리 공식을 또 구현하지 않고 maplibre 의 LngLat.distanceTo 를
-   쓴다(ui/minimap.js 가 쓰는 것과 같다). */
+   쓴다. */
 function straightMeters(){
   if(!(OD.from && OD.to)) return null;
   const L = ([lng, lat]) => new maplibregl.LngLat(lng, lat);
@@ -221,13 +223,41 @@ function accessHTML(){
     </div>`;
 }
 
+const ROUTE_LABEL = { fast:"빠른 경로", safe:"안전 경로" };
+const routeColorStyle = policy => {
+  const { color, ink } = CONFIG.routeChoice[policy];
+  return `--route-accent:${color};--route-ink:${ink}`;
+};
+
+function routeChoicesHTML(){
+  if(!ROUTE_CHOICES) return "";
+  return `<div class="od-route-options" role="group" aria-label="경로 선택">
+      ${Object.entries(ROUTE_LABEL).map(([policy, label]) => {
+        const result = ROUTE_CHOICES[policy];
+        const selected = ROUTE_POLICY === policy;
+        const clearPercent = result?.ok && result.meters > 0
+          ? `${Math.round(100 * result.verdictMeters.clear / result.meters)}%` : "—";
+        return `<button type="button" class="od-route-option" data-act="route-policy"
+            data-route-policy="${policy}" style="${routeColorStyle(policy)}" aria-pressed="${selected}"${result?.ok ? "" : " disabled"}>
+          <span class="od-option-title">${label}<i class="od-option-radio" aria-hidden="true"></i></span>
+          ${result?.ok ? `<strong>${metersText(result.meters)}</strong>
+            <span class="od-option-metric">초록길 ${clearPercent}</span>
+            <span class="od-option-metric">노랑·회색 ${metersText(result.nonClearMeters)}</span>`
+            : `<span class="od-option-unavailable">${esc(result?.reason || "경로를 계산할 수 없습니다.")}</span>`}
+          <span class="od-option-hint">${result?.ok ? selected ? "선택됨" : "선택해 안내 전환" : "선택 불가"}</span>
+        </button>`;
+      }).join("")}
+    </div>
+    ${ROUTE_CHOICES.sameRoute ? `<div class="od-route-same">두 기준의 경로가 같습니다.</div>` : ""}`;
+}
+
 function routeHTML(){
   const summary = ROUTE_VIEW?.summaryHTML();
   if(summary) return summary;
   if(!(OD.from && OD.to)) return "";
   if(!ROUTE) return "";
   if(!ROUTE.ok)
-    return `<div class="od-route bad">
+    return `${routeChoicesHTML()}<div class="od-route bad">
         <b>도로상 경로 없음</b><span>${esc(ROUTE.reason)}</span></div>${accessHTML()}`;
 
   const v = ROUTE.verdicts;
@@ -237,20 +267,29 @@ function routeHTML(){
   const chip = (cls, label, n) => n
     ? `<em class="${cls}">${label} ${n}</em>` : "";
   return `
-    <div class="od-route">
+    ${routeChoicesHTML()}
+    <div class="od-route${ROUTE_CHOICES ? " od-route-choice-summary" : ""}"${ROUTE_CHOICES ? ` style="${routeColorStyle(ROUTE_POLICY)}"` : ""}>
       <div class="od-rt-top"><b>${title} ${metersText(ROUTE.meters)}</b>
         <span>${ROUTE.segCount}구간</span></div>
-      <div class="od-rt-eta">도로 구간 ${minutesText(ROUTE.meters)}</div>
+      <div class="od-rt-eta">${ROUTE_CHOICES ? "도로 구간 · 거리 기준 · 소요시간 미산출"
+        : `도로 구간 ${minutesText(ROUTE.meters)}`}</div>
       <div class="od-rt-vd">
         ${chip("v-clear","통행 가능",v.clear)}
         ${chip("v-needs","판정 보류",v.needs_cv)}
         ${chip("v-unknown","영상판정 불가",v.unknown)}
       </div>
-      <div class="od-rt-basis">${ROUTE.costFromLedger
+      <div class="od-rt-basis">${ROUTE_CHOICES ? `빠른: 허용 도로의 최단거리.<br>
+        안전: 노랑·회색 거리 최소, 같으면 전체 거리 최소.<br>
+        ${ROUTE.eligibilityFromLedger
+          ? "중형펌프차(통과선 3.0 m) 통과 조건 · 빨강 제외"
+          : "차량 통과 조건 자료 없음 · 판정색 기준 · 빨강 제외"}<br>
+        주행속도 자료가 없어 시간을 계산하지 않습니다.<br>
+        일방통행 · 회전제한 · 실시간 통제 미반영. 실제 안전을 보증하지 않습니다.`
+        : `${ROUTE.costFromLedger
           ? "중형펌프차(통과선 3.0 m) 비용 기준 · 통행 불가 제외"
           : "차량 비용 미적용 — 거리 기준 · 통행 불가 제외"}<br>
         일방통행 · 회전제한 · 실시간 통제는 반영되지 않습니다(PLAN #1 · #2).<br>
-        시간은 <b>가정 평균 ${ASSUMED_KMH} km/h</b> 환산값입니다 — 실측 대조 전.</div>
+        시간은 <b>가정 평균 ${ASSUMED_KMH} km/h</b> 환산값입니다 — 실측 대조 전.`}</div>
     </div>${accessHTML()}`;
 }
 
@@ -350,10 +389,29 @@ function setPoint(key, pt){
 /* 두 지점이 다 있으면 경로를 다시 찾는다. 하나라도 없으면 선을 지운다 —
    옛 경로가 남으면 "지금 이 두 점의 경로" 로 읽힌다. */
 function recompute(){
+  ROUTE_CHOICES = null;
   const custom = ROUTE_VIEW?.compute(OD);
   if(custom){ ROUTE = custom; return; }
-  if(OD.from && OD.to){ ROUTE = computeRoute(OD.from, OD.to); return; }
+  if(OD.from && OD.to){
+    if(ROUTE_VIEW){ ROUTE = computeRoute(OD.from, OD.to); return; }
+    ROUTE_CHOICES = computeRouteChoices(OD.from, OD.to);
+    ROUTE = ROUTE_CHOICES[ROUTE_POLICY];
+    showRoute(ROUTE);
+    return;
+  }
   ROUTE = null; clearRoute();
+}
+
+function selectRoute(policy){
+  const result = ROUTE_CHOICES?.[policy];
+  if(!result?.ok || !Object.hasOwn(ROUTE_LABEL, policy)) return;
+  ROUTE_POLICY = policy;
+  ROUTE = result;
+  endPick(); closeDrop();
+  showRoute(ROUTE);
+  render(); frameBoth();
+  // 패널을 다시 그려도 키보드 사용자가 선택 버튼에서 계속 전환할 수 있다.
+  HOST.querySelector(`[data-route-policy="${policy}"]`)?.focus({preventScroll:true});
 }
 
 function endPick(){
@@ -391,7 +449,8 @@ function frameBoth(){
   if(!(OD.from && OD.to && S.map)) return;
   if(ROUTE_VIEW?.frame()) return;
   const coordinates = [OD.from.c, OD.to.c,
-    ...(ROUTE?.access || []).map(a => a.roadCoordinate)];
+    ...(ROUTE?.access || []).map(a => a.roadCoordinate),
+    ...(ROUTE?.features || []).flatMap(f => f.geometry.coordinates)];
   const bounds = [
     [Math.min(...coordinates.map(c => c[0])), Math.min(...coordinates.map(c => c[1]))],
     [Math.max(...coordinates.map(c => c[0])), Math.max(...coordinates.map(c => c[1]))],
@@ -419,7 +478,7 @@ function swap(){
 
 function reset(){
   ROUTE_VIEW?.reset();
-  OD.from = OD.to = null; ROUTE = null;
+  OD.from = OD.to = null; ROUTE = null; ROUTE_CHOICES = null; ROUTE_POLICY = "fast";
   endPick(); closeDrop(); redraw(); clearRoute(); render();
 }
 
@@ -485,6 +544,7 @@ function bindPanel(){
       case "clear": return setPoint(key, null);
       case "swap" : return swap();
       case "reset": return reset();
+      case "route-policy": return selectRoute(el.dataset.routePolicy);
     }
   });
   /* 줄을 누를 때 입력칸이 먼저 blur 되면 목록이 닫혀 클릭이 허공을 친다.

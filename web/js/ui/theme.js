@@ -10,8 +10,6 @@ import { S } from "../state.js";
 import { vColor } from "../verdict.js";
 import { CARTO, USE_VWORLD } from "../basemap.js";
 import { segColor } from "../layers/segments.js";
-import { syncPoleHeat } from "../layers/poles.js";
-import { styleMiniTheme } from "./minimap.js";
 
 export function syncCctv(light){
   /* 3D 마커 — 파트의 c(다크) / cl(라이트) 를 갈아끼운다. */
@@ -61,27 +59,18 @@ export function syncOrthoView(on = document.querySelector('.row[data-t="ortho"] 
     S.map.setPaintProperty("base","raster-opacity", light ? .95 : .82);
   if(S.map.getLayer("bld-3d"))
     S.map.setPaintProperty("bld-3d","fill-extrusion-opacity", on ? .28 : (light ? .95 : .88));
-  ["mask-l","mask-soft-l"].forEach((l,i)=>{
-    if(!S.map.getLayer(l)) return;
-    const normal = light ? (i===0 ? .82 : .38) : (i===0 ? .9 : .42);
-    const aerial = i===0 ? .18 : .08;
-    S.map.setPaintProperty(l,"fill-opacity", on ? aerial : normal);
-  });
+  if(S.map.getLayer("mask-l"))
+    S.map.setPaintProperty("mask-l","fill-opacity", on ? .18 : (light ? .82 : .9));
 }
 
 export function setTheme(mode){
   const light = mode === "light";
   S.lightTheme = light;
   document.documentElement.dataset.theme = light ? "light" : "";
-  /* 판정 색을 테마에 맞춰 다시 칠한다. 화면 면적을 제일 많이 차지하는 것이
-     구간 선이라, 여기만 바꿔도 라이트 모드의 눈부심이 크게 줄어든다. */
-  if(S.map.getLayer("seg-l")) S.map.setPaintProperty("seg-l","line-color", segColor());
+  /* 도로와 선택 경로의 판정색을 같은 색표로 갱신한다. */
+  for(const id of ["seg-l", "od-route-verdict"])
+    if(S.map.getLayer(id)) S.map.setPaintProperty(id,"line-color", segColor());
   syncCctv(light);
-  /* 가로등 밝기 면. 옅은 노랑은 밝은 지면에서 그대로 묻히므로 색표를 바꾼다.
-     ★ 08-17 에 가로등 원이 "아예 전환 대상도 아니었던" 것과 같은 실수를
-       반복하지 않으려고 여기 건다. */
-  syncPoleHeat(light);
-  styleMiniTheme();
   if(S.map.getLayer("base-tint"))
     S.map.setPaintProperty("base-tint","background-opacity", light ? CONFIG.lightTint.opacity : 0);
   /* 범례 스와치도 같은 색으로. 지도와 범례가 다른 색이면 범례가 거짓말이 된다. */
@@ -92,10 +81,10 @@ export function setTheme(mode){
   if(!USE_VWORLD) S.map.getSource("base").setTiles(CARTO(mode));
   S.map.setPaintProperty("base","raster-opacity", light ? .95 : .82);
   S.map.setPaintProperty("base","raster-saturation", light ? -.1 : -.35);
-  /* 눈부심은 색이 아니라 '배경 밝기'로 잡는다. 사무실 모니터 기준.
-     ★ raster-brightness-max 로 타일의 흰 부분만 눌렀다. 불투명도를 낮추면
-       도로명·지명 라벨까지 흐려지지만, 밝기 상한은 라벨 대비를 유지한다. */
-  S.map.setPaintProperty("base","raster-brightness-max", light ? .88 : 1);
+  /* 라이트 지면을 눌러 밝은 건물과 구분한다(2026-10-07 사용자 요청).
+     raster-brightness-max로 배경 타일만 조절한다. 불투명도를 낮추면
+     도로명·지명 라벨까지 흐려지지만, 밝기 상한은 라벨 대비를 유지한다. */
+  S.map.setPaintProperty("base","raster-brightness-max", light ? .55 : 1);
   S.map.setPaintProperty("bg","background-color", light ? "#dfe3ea" : "#0a0d13");
   S.map.setPaintProperty("bld-3d","fill-extrusion-color",
     light ? ["interpolate",["linear"],["get","flo"],1,"#eef1f6",3,"#e2e7ef",6,"#d1d8e4",12,"#bfc7d6"]
@@ -107,13 +96,12 @@ export function setTheme(mode){
        다크에서 밖이 더 어두운 것과 같은 논리를 라이트에도 적용해, 지면보다
        한 단계 어두운 회색으로 간다. 색을 더하지 않는 이유는 '관심 밖'이라는
        뜻이라 시선을 끌면 안 되기 때문이다. */
-  ["mask-l","mask-soft-l"].forEach((l,i)=>{
+  if(S.map.getLayer("mask-l")){
     /* 지면(CARTO 베이지)보다는 어둡되 너무 무겁지 않은 지점.
        #b8c0cc(대비 1.36)는 밖이 무거워 시선을 뺏었고, #d8dce2(1.08)는
        티가 안 났다. 그 사이에서 한 칸 밝은 쪽으로 잡는다. */
-    S.map.setPaintProperty(l,"fill-color", light ? "#ccd2da" : "#05070b");
-    S.map.setPaintProperty(l,"fill-opacity", light ? (i===0?.82:.38) : (i===0?.9:.42));
-  });
+    S.map.setPaintProperty("mask-l","fill-color", light ? "#ccd2da" : "#05070b");
+  }
   /* 테마 전환이 배경·건물·마스크 농도를 초기화했으므로 마지막에 다시 맞춘다. */
   syncOrthoView();
   /* 동명동 경계. 안과 밖을 가르는 유일한 선이라 라이트에서 더 진하고 굵게 간다. */

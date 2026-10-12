@@ -42,6 +42,7 @@ VERDICT_RULE = (
     "wmin 있음 -> needs_cv (상습주차 여부로 갈림. 영상판정 대상)",
     "그 외 -> unknown (reason=width). 폭 산출 불가",
     "needs_cv 인데 CCTV 25m 밖 -> unknown (reason=no_cctv). 영상판정 불가",
+    "needs_cv 인데 검토 승인된 별도 골목 -> unknown (reason=no_cctv_side_road). 거리와 별개로 관측 후보 제외",
 )
 """판정 규칙의 문언 정본.
 
@@ -49,8 +50,8 @@ VERDICT_RULE = (
 생성된다. 손으로 적으면 규칙을 고칠 때 한쪽만 바뀐다 — 실제로
 `nreg <= 1` 보류 규칙이 코드·테스트·UI 에는 있고 스키마에만 없었다.
 
-순서는 아래 `verdict()` 의 분기 순서이며, 마지막 줄만 `segments.py` 가
-CCTV 거리로 적용한다. 강제자 — `tests/test_declaration_sync.py`
+순서는 아래 `verdict()` 의 분기 순서이며, CCTV 위치 후보·승인 제외는
+`segments.py` 가 적용한다. 강제자 — `tests/test_declaration_sync.py`
 """
 
 

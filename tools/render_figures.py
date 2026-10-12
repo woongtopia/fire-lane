@@ -181,11 +181,12 @@ def fig_unknown() -> str:
     rs = g["unknown_reason"]
     tot = sum(rs.values())
     ko = {"no_cctv_band": "대역 밖", "no_cctv_thin": "폭 부족",
-          "no_cctv_narrow": "각도 부족", "no_cctv_single": "단일 관측"}
+          "no_cctv_narrow": "각도 부족", "no_cctv_single": "단일 관측",
+          "no_cctv_side_road": "별도 골목"}
     body = [f'<text x="12" y="30" font-size="15" font-weight="700" '
             f'fill="#0f172a">영상판정 불가 {tot}구간의 사유</text>',
             '<text x="12" y="50" font-size="11" fill="#64748b">'
-            '정본 data/golden — 전부 CCTV 사각이며 폭 산출 불가는 0이다</text>']
+            '정본 data/golden/segments.fingerprint.json</text>']
     x = 60
     for i, (k, c) in enumerate(sorted(rs.items(), key=lambda kv: -kv[1])):
         wd = round(560 * c / tot, 1)
@@ -195,7 +196,7 @@ def fig_unknown() -> str:
                     f'fill="#0f172a">{c}</text>')
         body.append(f'<text x="{x - 48}" y="{100 + i * 44}" font-size="11" '
                     f'fill="#475569">{ko.get(k, k)}</text>')
-    return _svg("".join(body), h=80 + 4 * 44 + 16)
+    return _svg("".join(body), h=80 + len(rs) * 44 + 16)
 
 
 def _rulesets() -> list[tuple[str, str, str]]:

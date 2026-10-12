@@ -8,7 +8,7 @@ test_release_procedure.py — 릴리즈 절차가 룰셋과 어긋나지 않는�
 `bypass_actors` 가 살아 있어 통과했다. **09-03 회수 후에는 막힌다.**
 규약은 있고 강제자가 없었다(§17). DECISIONS §90.
 
-2026-10-11. 파트는 담당자 직접 push를 허용한다(DECISIONS §244).
+2026-10-11. 파트는 담당자 직접 push를 허용한다(DECISIONS §264).
 현재 PR 필수 대상인 main·dev의 직접 push만 금지한다.
 
 IN    docs/MASTER.md §12-8b

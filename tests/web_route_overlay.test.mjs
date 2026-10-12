@@ -108,7 +108,7 @@ test("CCTV와 출발·도착의 실제 아이콘/지점 영역만 선보다 앞�
   assert.notEqual(pinUses[0].getAttribute("href"),pinUses[1].getAttribute("href"),"출발/도착의 현재 이미지 선택을 따른다");
   assert.equal(group.querySelector("circle").getAttribute("r"),"5.1");
   const silhouette=ui.svg.querySelector(group.querySelector("use").getAttribute("href"));
-  assert.equal(silhouette.getAttribute("d"),"M1 1h2v1h-2ZM2 2h1v1h-1Z","큰 사각형 대신 실제 alpha 픽셀만 가린다");
+  assert.equal(silhouette.querySelector("path").getAttribute("d"),"M1 1h2v1h-2ZM2 2h1v1h-1Z","큰 사각형 대신 실제 alpha 픽셀만 가린다");
   assert.equal(ui.svg.querySelectorAll('path[data-role]').length,2,"마커 자체를 복제해서 그리지 않는다");
 });
 
@@ -133,4 +133,28 @@ test("마커 마스크는 이동·줌·표지판 높이·숨김·출발도착 �
   assert.equal(group.children.length,0,"없어진 마커 자리에 오래된 구멍을 남기지 않는다");
   ui.overlay.clear();
   assert.equal(ui.svg.querySelector("mask"),null);
+});
+
+test("선택 CCTV 글로우의 여백 보정도 데모 안내선 마스크가 같은 위치로 따라간다",t=>{
+  const ui=setup(t);addTestMarkers(ui);
+  const base=ui.images.get("sign-cctv");
+  // 좌우·위아래에 2px씩 늘어난 선택 sprite와 그에 따른 bottom-anchor 보정이다.
+  const glowPixels=new Uint8Array(8*10*4).fill(255);
+  glowPixels[3]=51;
+  ui.images.set("sign-cctv-glow",{data:{width:8,height:10,data:glowPixels},pixelRatio:2});
+  const sign=ui.layers.get("m-cctv-sign");
+  sign.layout["icon-image"]=["match",["get","cctv_site_id"],"selected","sign-cctv-glow","sign-cctv"];
+  sign.layout["icon-offset"]=["match",["get","cctv_site_id"],"selected",["literal",[2,1]],["literal",[2,0]]];
+  ui.markers([marker("m-cctv-sign",[1,2],{cctv_site_id:"selected"}),
+    marker("m-cctv-sign",[3,4],{cctv_site_id:"other"})]);
+  ui.overlay.setRoutes({vehicle:[feature([[1,2],[3,4]])]},COLORS);
+  const uses=[...ui.svg.querySelectorAll('[data-route-marker-mask] use')];
+  assert.equal(uses[0].getAttribute("transform"),"translate(10 11) scale(0.5)");
+  assert.equal(uses[1].getAttribute("transform"),"translate(31 32) scale(0.5)");
+  assert.notEqual(uses[0].getAttribute("href"),uses[1].getAttribute("href"));
+  const glowMask=ui.svg.querySelector(uses[0].getAttribute("href"));
+  assert.equal(glowMask.querySelector('path[fill-opacity="0.2"]').getAttribute("d"),"M0 0h1v1h-1Z",
+    "약한 글로우에서는 경로를 완전히 끊지 않고 같은 농도로만 가린다");
+  assert.equal(ui.images.get("sign-cctv"),base,"선택하지 않은 CCTV 원본은 유지한다");
+  assert.ok(!ui.svg.innerHTML.includes("NaN"),"literal 배열을 식으로 오인하지 않는다");
 });

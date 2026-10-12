@@ -12,15 +12,13 @@ import { S } from "../state.js";
 import { restyleSegments } from "../layers/segments.js";
 import { setOrthoValidation } from "./ortho-validation.js";
 import { setTheme, syncOrthoView } from "./theme.js";
-import { styleMiniRoute } from "./minimap.js";
 import { initVehicleSelect } from "./vehicle.js";
 
 let orthoMaskAutoHidden = false;
 
 function setMaskVisible(on){
-  ["mask-l","mask-soft-l"].forEach(l=>{
-    if(S.map.getLayer(l)) S.map.setLayoutProperty(l,"visibility",on?"visible":"none");
-  });
+  if(S.map.getLayer("mask-l"))
+    S.map.setLayoutProperty("mask-l","visibility",on?"visible":"none");
   document.querySelector('.row[data-t="mask"] .tg')?.classList.toggle("on", on);
 }
 
@@ -141,16 +139,15 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
       setOrthoValidation(true);
     } else {
       /* 검증 모드가 저장한 레이어를 먼저 복원한 뒤, 자동으로 내린 마스크를
-         마지막에 올린다. 순서를 바꾸면 저장된 "숨김"이 마스크를 다시 끈다. */
+         복원하거나 검증 중 사용자가 고른 외곽 표시 상태를 적용한다. */
+      const maskOn = orthoMaskAutoHidden || Boolean(
+        document.querySelector('.row[data-t="mask"] .tg')?.classList.contains("on"));
       setOrthoValidation(false);
       syncFacilitySigns();
-      if(orthoMaskAutoHidden){
-        setMaskVisible(true);
-        orthoMaskAutoHidden = false;
-      }
+      setMaskVisible(maskOn);
+      orthoMaskAutoHidden = false;
     }
   }
-  if(t==="poi"){ ["poi-dot","poi-label"].forEach(l=>S.map.setLayoutProperty(l,"visibility",on?"visible":"none")); }
   if(t==="mask"){
     setMaskVisible(on);
     /* 항공 모드 중 사용자가 직접 바꾼 상태는 종료 시 덮어쓰지 않는다. */
@@ -158,14 +155,6 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
       orthoMaskAutoHidden = false;
   }
   if(t==="theme"){ setTheme(on?"light":"dark"); }
-  if(t==="terrain"){
-    try {
-      S.map.setTerrain(on ? {source:"dem", exaggeration:CONFIG.terrain.exaggeration} : null);
-      /* 지형을 켜고 끄면 MapLibre 가 레이어를 다시 올린다.
-         그 과정에서 페인트 표현식이 초기화될 수 있어 다시 칠한다. */
-      restyleSegments();
-    } catch(e){ console.warn("지형 전환 실패", e); }
-  }
   if(t==="dispatch"){
     S.dispatchMode = on;
     document.getElementById("dispatch-fab")?.classList.toggle("on", on);
@@ -177,7 +166,6 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
     });
     syncFacilitySigns();
     restyleSegments();
-    styleMiniRoute();
     S.map.fire?.("firelane:dispatch",{on});
   }
 });

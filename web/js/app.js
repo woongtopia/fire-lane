@@ -23,6 +23,7 @@ import { createMap } from "./map.js";
 import { addMask, addBoundary, addBuildings } from "./layers/mask.js";
 import { addHydrantPulse } from "./layers/hydrants.js";
 import { addSegments } from "./layers/segments.js";
+import { addPhotoRoadHighlight } from "./layers/photo-road.js";
 import { addCoverage } from "./layers/coverage.js";
 import { addMarkers, bindMarkerPopups } from "./layers/markers.js";
 import { addSigns, placeSigns } from "./layers/signs.js";
@@ -32,14 +33,13 @@ import { addPoles, bindPolePopups } from "./layers/poles.js";
 import { bindTooltip } from "./ui/tooltip.js";
 import { initOD as initDefaultOD } from "./ui/od.js";
 import { initRoute } from "./ui/route.js";
-import { buildPoiLegend, buildVerdictLegend } from "./ui/legend.js";
+import { buildVerdictLegend } from "./ui/legend.js";
 import { renderStats } from "./ui/stats.js";
-import { initMiniMap as initDefaultMiniMap } from "./ui/minimap.js";
 import { syncCctv } from "./ui/theme.js";
 import { buildToggleRows, bindToggles, bindDispatchFab } from "./ui/toggles.js";
 
 /* 기본 GIS와 데모가 공유하는 지도 초기화. 화면별 확장만 인자로 받는다. */
-export async function startMap({initOD=initDefaultOD, initMiniMap=initDefaultMiniMap, onMapReady=()=>{}, onMarkerClick}={}){
+export async function startMap({initOD=initDefaultOD, onMapReady=()=>{}, onMarkerClick}={}){
   const D = await loadInitial();
   const map = createMap(D.view);
 
@@ -53,13 +53,15 @@ export async function startMap({initOD=initDefaultOD, initMiniMap=initDefaultMin
   S.SEG = D.segments;
 
   map.on("load", () => {
-    addMask(D.mask, D.maskSoft);
+    addMask(D.mask);
     addHydrantPulse(D.hyd);
     addBoundary(D.boundary);
     addBuildings(D.buildings);
 
     addSegments(D.segments);          // ← addCoverage 의 기준 레이어
     addCoverage();
+    /* 판정색 위에 안내선을 그리고 시설 표지판·출발/도착 핀은 위에 둔다. */
+    initRoute(D.routeVehicle);
 
     addMarkers();
     bindMarkerPopups({onMarkerClick});
@@ -78,17 +80,13 @@ export async function startMap({initOD=initDefaultOD, initMiniMap=initDefaultMin
     addPoles(D.lightpoles);
     bindPolePopups();
     addPoi(D.poi);
-    /* 경로는 판정선 아래에 깔리므로 seg-l 이 생긴 뒤에 부른다.
-       출발·도착 핀은 맨 위라 순서를 안 탄다. */
-    initRoute(D.routeVehicle);
     initOD();
 
-    buildPoiLegend(D.poi);
     buildVerdictLegend(D.segments);
     renderStats({seg:D.segments, bld:D.buildings, hyd:D.hyd,
                  cctv:D.cctv, poi:D.poi});
 
-    initMiniMap(D.segments, D.boundary);
+    addPhotoRoadHighlight(map);
     onMapReady(D);
   });
 

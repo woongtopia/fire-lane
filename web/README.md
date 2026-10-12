@@ -41,15 +41,15 @@ $env:FIRE_LANE_SEGFORMER_MODEL = Join-Path $env:LOCALAPPDATA 'FireLane\models\se
 
 기록 결과의 산출 불가·분석 실패도 그대로 보존한다. 연결 사진 중 일부만 유효하면 `연결 사진 2장 중 1장 산출 불가`처럼 미확인 원인을 표시하고 해당 구간은 예상 경로에서 제외한다. 정적 시연은 AI의 재실행이나 현재 현장 상태 검증을 뜻하지 않는다.
 
-## 데모 CCTV 사진
+## CCTV 현장 사진
 
-`demo.html`에서 경로 주변 CCTV 마커를 누르면 현장 사진이 바로 열린다. 같은 지점·제목별 대표 사진 한 장씩만 남겨 백서로224번길 접점 4장, 동계천로·백서로 교차로 1장, 장동로43번길 2장, 총 7장이다. 이전·다음 버튼, 촬영 방향 선택, 키보드 ←/→로 사진을 바꾼다. 사진 아래 +/− 버튼이나 마우스 휠로 100~400% 확대·축소하고 확대 후 드래그로 이동한다. `맞춤`은 화면에 맞는 크기로 돌아가며 사진을 바꾸면 확대·이동이 초기화된다. 실제 사진 왼쪽의 흰 원형 `i` 버튼으로 위치·촬영 정보 패널을 열고 닫는다. 이 버튼은 확대·이동·창 크기 변경에도 사진 위치를 따라간다. 별도 닫기 버튼 없이 사진 바깥 검은 여백 클릭 또는 Esc로 닫으며, 사진 이동 드래그는 닫기 동작으로 처리하지 않는다. 다른 CCTV와 원본 GIS는 기존 시설 정보창을 유지한다.
+`index.html`과 `demo.html`에서 사진이 등록된 CCTV 마커를 누르면 해당 CCTV의 첫 현장 사진이 화면 오른쪽 아래의 작은 사진창으로 열린다. 사진창을 연 채 지도를 클릭하거나 드래그할 수 있다. 좁은 화면에서는 높이를 제한한 사진창을 상단 패널 위에 배치해 아래쪽 지도를 함께 보여 준다. 같은 지점·제목별 대표 사진 한 장씩만 남겨 백서로224번길 접점 4장, 동계천로·백서로 교차로 1장, 장동로43번길 2장, 총 7장이다. 사진 위 양옆의 큰 원형 화살표와 사진창에 초점이 있을 때의 키보드 ←/→로 지점 구분 없이 전체 7장을 넘긴다. 하단 이전/다음 버튼은 제거하고 사진 선택 목록과 장수만 남긴다. 마지막 사진에서 오른쪽 큰 화살표나 →를 누르면 첫 사진으로 돌아가 CCTV 위치·관찰 방향·글로우를 갱신하고 사진 확대·이동을 초기화하며, 첫 사진에서 왼쪽으로 넘기면 그대로 머문다(DECISIONS §218). `사진 선택` 목록에는 CCTV 이름과 촬영 방향이 함께 나오며 사진에 맞춰 제목·주소·설치 좌표도 바뀐다. 현재 사진의 연결 도로 구간을 흰 테두리의 보라색 선으로 강조하고 사진창에 `사진 도로 · 도로명`를 표시한다(DECISIONS §219). 사진창을 열거나 이 조작들로 사진을 바꾸면 현재 사진에 연결된 CCTV의 설치 위치로 지도가 즉시 자동 이동하고 해당 아이콘 둘레에 파란색 글로우를 표시한다. 이때 사진별 관찰 방향에 맞춰 지도도 회전한다. 같은 CCTV의 다른 사진으로 넘기면 설치 위치는 유지하며 사진 방향에 맞춰 지도를 보여 준다. 사진의 방위가 없거나 유효하지 않으면 기존 지도 각도를 유지한다. 지도를 수동으로 드래그할 수 있고 다음 사진 전환 때 다시 해당 CCTV와 사진 방향으로 이동한다(DECISIONS §216·§217). 사진 아래 +/− 버튼이나 마우스 휠로 100~400% 확대·축소하고 확대 후 드래그로 이동한다. `맞춤`은 창에 맞는 크기로 돌아가며 사진을 바꾸면 확대·이동이 초기화된다. 사진창 제목 옆의 `i` 버튼으로 위치·촬영 정보 패널을 열고 닫는다. 별도 위치 이동 버튼은 제거했다. 설치 좌표가 없거나 유효하지 않으면 이전 강조와 진행 중인 자동 이동을 정리하며 임의 이동이나 사진 촬영 GPS로의 대체는 하지 않는다. 아이콘의 원판 크기와 위치는 유지하며 CCTV 숨김·항공 정합 검증 중에는 글로우도 함께 숨긴다. 사진창·사이드바에 가리지 않는 지도 영역에 위치를 보여 주며 다른 지점의 사진으로 바뀌면 강조도 현재 CCTV로 옮긴다. 사진창을 닫으면 글로우를 해제하고 진행 중인 자동 이동을 취소한다(DECISIONS §213·§214·§216). 닫기 버튼 또는 Esc로 닫는다. 사진이 등록되지 않은 CCTV는 기존 시설 정보창을 유지한다.
 
 사진은 사용자가 제공한 팀원 촬영 자료(2026-09-23)이며 실제 CCTV 프레임이 아니다. 사용자의 공개 시연 요청에 따라 번호판·얼굴을 가린 JPEG 사본만 `assets/demo/cctv/`에 둔다. 원본은 복사하거나 업로드하지 않는다. 이 고정 시연 자산의 제공은 자동 업로드·개인정보 검수 시스템이 구현됐다는 뜻이 아니다.
 
-`demo-photo-sites.json`이 사진과 고정 CCTV ID를 연결하는 목록이다. CCTV 주소·설치 좌표와 사진의 촬영 GPS·위치 오차를 구분해 보존한다. 촬영 위치는 GPS 추정이며 마커 위치와 동일한 카메라 촬영임을 뜻하지 않는다. 공개 JPEG에서는 위치 정보를 포함한 원본 EXIF와 숨은 축소판을 제거하고, 필요한 위치는 이 목록과 사진창에서 제공한다.
+`demo-photo-sites.json`이 사진과 고정 CCTV ID를 연결하는 공통 목록이다. 기본 GIS와 데모는 `js/ui/cctv-photo-support.js`를 통해 같은 목록·사진·뷰어를 사용한다(DECISIONS §210). CCTV 주소·설치 좌표와 사진의 촬영 GPS·위치 오차를 구분해 보존한다. 촬영 위치는 GPS 추정이며 마커 위치와 동일한 카메라 촬영임을 뜻하지 않는다. 사진별 `viewBearingDeg`는 북쪽 0도·시계 방향의 지도 관찰 방위다. `viewBearingBasis`에는 기존 사진 방향 설명과 도로 맥락에 따른 근거를 기록하며 실측 CCTV 자세나 EXIF의 정밀 촬영각을 뜻하지 않는다(DECISIONS §217). 공개 JPEG에서는 위치 정보를 포함한 원본 EXIF와 숨은 축소판을 제거하고, 필요한 위치는 이 목록과 사진창에서 제공한다.
 
-`demo-road-photos.json`은 AI 분석 사진과 GIS 도로의 연결 후보를 별도로 기록한다. 도로 호버에는 사진별 최소 추정 폭·분석 범위·최소 위치를 표시하며 여러 사진의 값을 도로 전체의 확정 최소 폭으로 합치지 않는다. CCTV·출발/도착 핀의 실제 아이콘 영역에서는 안내선을 가려 마커와 사진 클릭을 유지한다.
+`demo-road-photos.json`의 7사진·5구간 연결은 사용자가 2026-10-08 팀원과 확인해 모두 맞다고 확인했다(DECISIONS §220). 사진창은 도로명만 표시한다. 기존 AI 시연 API 호환을 위해 `mapping_status: candidate`는 유지하며 이 값이 팀의 도로 연결 검토를 취소하는 것은 아니다. 같은 연결 자료를 AI 분석과 현재 사진의 도로 강조에서 함께 사용한다. 사진을 넘기거나 첫 사진으로 순환하면 등록된 도로 구간 전체를 강조하며, 같은 도로를 보는 반대 방향 사진은 선이 같고 지도 방위만 달라진다. 닫기·미등록·연결 결측 때 강조를 정리한다. 연결 목록 로딩 실패 시에도 사진과 CCTV 자동 이동은 계속되며 늦게 도착한 목록은 현재 사진의 도로만 갱신한다. 확인한 연결과 도로 기하는 바꾸지 않으며 강조선은 실측 CCTV 시야나 사진의 정확한 가시 범위·통행 판정을 뜻하지 않는다. 도로 호버에는 사진별 최소 추정 폭·분석 범위·최소 위치를 표시하며 여러 사진의 값을 도로 전체의 확정 최소 폭으로 합치지 않는다. CCTV·출발/도착 핀의 실제 아이콘 영역에서는 안내선을 가려 마커와 사진 클릭을 유지한다.
 
 코드·목록·가림 처리 사진·`demo-road-widths.json` 기록 결과를 함께 커밋하면 GitHub Pages에서도 폴더 선택 없이 표시된다. 상대 주소를 사용하므로 저장소 및 `/dev/` 하위 배포에서도 동작한다. `tools/stage_dev_pages.py`는 사진 CSS·목록·기록 결과도 함께 복사하며, 화면에서 참조하는 파일이 빠졌으면 배포 준비를 중단한다. 실제 배포에는 해당 배포 브랜치 반영이 별도로 필요하다.
 
@@ -77,6 +77,8 @@ Set-Location 'C:\dev\fire-lane'
 ## CCTV 설치 지점 ID
 
 `data/cctv.geojson`의 각 설치 지점에는 `properties.cctv_site_id`가 있다. 현재 104지점 모두 중복 없는 `CCTV-` + 32자리 식별자를 사용하며 원본·데모의 CCTV 정보창에는 ID를 표시하지 않는다. 사진을 연결할 때는 이 값을 그대로 전달한다. 한 지점에 여러 카메라가 있을 수 있으므로 개별 카메라 번호나 DB PK 생성 완료를 뜻하지 않는다.
+
+일반 CCTV 시설 정보창은 카메라 대수·화소·촬영 방향·설치 기간·설치 이력·주소를 항목과 값으로 나눠 표시한다. 라이트에서도 도로폭 정보창처럼 글자와 배경을 구별할 수 있도록 테마 색을 사용한다. 결측은 `—`, 주소 결측은 `주소 미제공`으로 표시한다(DECISIONS §211).
 
 ID는 `src/contracts/cctv.py`가 기존 집계와 같은 EPSG:4326 소수 6자리 좌표로 결정한다. 행 순서·설치연도·카메라 대수와 무관하게 유지한다. 6자리 기준 좌표를 정정하면 ID가 달라지므로 기존 사진·외부 참조의 이관을 확인해야 한다. 데모 현장 사진의 설치 지점 연결은 아래 목록을 사용한다. 개별 카메라 영상 식별과 실제 관측 결과 연동은 별도 작업이다.
 
@@ -163,7 +165,7 @@ GIS·지도 주책임은 이가연이며 우지혜가 공통 경로·내비 인�
 | `js/data.js` | **이가연** | ★ 데이터 접근 단일 지점 |
 | `js/layers/` | **이가연** | 레이어·판정 렌더링 |
 | `js/icons/` | 공동 | 표지판 캔버스 그림 |
-| `js/ui/` | 공동 | 범례·검색·테마·토글·미니맵 |
+| `js/ui/` | 공동 | 범례·검색·테마·토글 |
 | `data/` | 생성물 | `publish_web.py` 산출. 손으로 고치지 말 것 |
 
 현재 역할에 맞춰 CODEOWNERS를 개정했다. 사용자 문서 확인 뒤 main 릴리즈와 main→dev 동기화를 마쳤으며 새 파트의 생성·보호 상태는 MASTER §12-1a를 따른다. 조직 팀도 nav·roi·3d로 정리했으며 개인 계정 권한은 유지했다.
@@ -187,22 +189,26 @@ GIS·지도 주책임은 이가연이며 우지혜가 공통 경로·내비 인�
 
 제원 출처는 [소방청 소방차량 표준규격](https://www.nfa.go.kr/nfa/releaseinformation/0010/0001/), [강원 소방 건축 검토 지침의 차량 치수·회전반경](https://inje119.gwd.go.kr/egf/bp/board/article/download?fileSeq=1222463), [5톤 구조공작차 조달 제원](https://www.g2b.go.kr/pn/pnp/pnpe/UntyAtchFile/downloadFile.do?bidPbancNo=R26BK01327034&bidPbancOrd=000&fileSeq=4&fileType=&prcmBsneSeCd=01), [소방서 설계의 펌프차·물탱크차·구급차 치수 사례](https://www.g2b.go.kr/pn/pnp/pnpe/UntyAtchFile/downloadFile.do?bidPbancNo=R26BK01452564&bidPbancOrd=000&fileSeq=2&fileType=&prcmBsneSeCd=03)다.
 
-## 출동 모드 · 미니맵
+## 지도 표시 · 출동 모드
+
+기본 GIS와 데모 모두 상가 업종 범례와 미니맵을 표시하지 않는다. 지도 위 상가와 장소 검색은 유지한다. 가로등은 위치만 표시하고 주변 밝기를 바꾸는 면·번짐 효과는 사용하지 않는다. 지형 굴곡은 `CONFIG.terrain`의 기본 설정으로 적용하며 별도 토글은 없다. 항공 정합 검증 중에는 일시적으로 평면으로 보고 종료하면 기본 지형 설정으로 돌아간다(DECISIONS §208).
+
+상가 점은 줌 16 이상, 상호는 줌 17 이상에서 자동 표시하며 별도 상가 토글은 없다. 멀리서 전체 지도를 볼 때는 숨겨 복잡함을 줄인다. 겹치는 상호를 숨기는 기존 충돌 방지와 점·상호의 색상 대응은 유지한다. 항공 정합 검증 중에는 상가를 일시적으로 숨기고 종료하면 현재 줌에 따라 복원한다(DECISIONS §212).
+
+`스코프 가리기`는 기본으로 켜져 있으며 동명동·접근 회랑·안전센터 주변을 합친 전체 지도 범위의 바깥만 가린다. 토글을 바꿔도 범위 안을 어둡게 하지 않는다. 외곽의 `mask.geojson`만 사용하고, 접근 회랑을 어둡게 하던 `mask_soft.geojson`은 기존 발행 파일로 남기되 웹에서 읽거나 표시하지 않는다. 판정·표출 범위와 원천·발행 자료는 유지한다(DECISIONS §209).
 
 `@marscoolcat` 기여(faf9774). 파일 분리 과정에서 새 구조로 옮겼다.
 
 | 기능 | 위치 |
 |---|---|
 | 출동 모드 토글 · FAB 버튼 | `index.html` + `style.css` + `js/ui/toggles.js` |
-| 미니맵 (줌 16↑ 표시, 뷰박스·현위치 동기화) | `js/ui/minimap.js` + `style.css` |
 | 소화전 물결 (출동 모드에서만) | `js/layers/hydrants.js` |
 | 출동 시 통과 구간 강조 · 나머지 흐림 | `js/layers/segments.js` + `config.js` |
 
-조정값은 `config.js` 의 `dispatch` 와 `minimap` 에 있다.
+출동 모드 조정값은 `config.js`의 `dispatch`에 있다.
 
 ```js
 dispatch: { clearWidthScale: 1.6, dimAlpha: 102, pulseMs: 1200 }
-minimap : { showFromZoom: 16 }
 ```
 
 소화전 물결은 지면에 링이 퍼지고 그 위에 3D 기둥이 서는 구조다.
@@ -228,16 +234,16 @@ minimap : { showFromZoom: 16 }
 90m 격자는 골목 20개를 한 픽셀로 덮으므로 구간별 경사 산출이 불가능하다.
 
 
-## 모듈 구조 (2026-09-29)
+## 모듈 구조
 
-2026-08-21의 지도 모듈 분리 이후 출발·도착과 경로 등을 추가했다. 현재 `web/js/`는 52개 모듈이다. `app.js`는 두 진입점의 초기화 순서만 공유하며 로직을 합치지 않는다. 모듈 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
+2026-08-21의 지도 모듈 분리 이후 출발·도착과 경로 등을 추가했다. `app.js`는 두 진입점의 초기화 순서만 공유하며 로직을 합치지 않는다. 현재 모듈 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
 
 ```
 js/
   main.js            기본 GIS 진입점
   app.js             공통 부트스트랩. 순서만 정한다. 로직을 여기 쓰지 마라
-  demo/              main · controller · route-comparison · route-overlay · minimap · vehicle-width
-                     cctv-photos · photo-zoom · road-widths
+  demo/              main · controller · route-comparison · route-overlay · vehicle-width
+                     road-widths
   data.js            ★ 데이터 접근 단일 지점. 현재는 정적 GIS 파일 조회
   config-access.js   전역 CONFIG 를 만지는 유일한 곳
   state.js           공유 가변 상태. import 없음(그래프 뿌리)
@@ -250,8 +256,9 @@ js/
   map.js  basemap.js  verdict.js  dom.js
   icons/   size · truck · ops119 · hydrant · cctv · odpin
   layers/  segments · mask · hydrants · markers · coverage · signs · poi · poles
-  ui/      tooltip · od · route · places · legend · stats · minimap · theme
+  ui/      tooltip · od · route · places · legend · stats · theme
            toggles · vehicle · ortho-validation · roi-photo · roi-segmentation
+           cctv-photo-support · cctv-photos · photo-zoom
 ```
 
 다음 검사가 CI에서 실행된다:
@@ -263,7 +270,7 @@ js/
 | `tests/test_contract.py` | DOM id · 토글 · 데이터 파일 · 도로명 호버 대조 |
 | `tests/web_route.test.mjs` · `tests/web_od_state.test.mjs` | 도로 접합 · 부분 경로 · 실패 사유 · 출발·도착 선택 상태 |
 | `tests/web_ai_routing.test.mjs` · `tests/web_road_widths.test.mjs` | 사진별 근거·실패·서버 단절과 예상 경로 갱신 |
-| `tests/web_cctv_photos.test.mjs` · `tests/web_photo_zoom.test.mjs` · `tests/web_route_overlay.test.mjs` | 사진창·확대·여백 닫기·정보 버튼·마커와 안내선 |
+| `tests/web_cctv_photos.test.mjs` · `tests/web_photo_zoom.test.mjs` · `tests/web_route_overlay.test.mjs` | 사진창·확대·닫기·정보 버튼·마커와 안내선 |
 | `tests/web_vehicle_width.test.mjs` · `tests/web_vehicle_width_ui.test.mjs` | 제원 범위 계산 · 빈칸/명시 0 · 사진·도로 변경 시 초기화 |
 | `tests/web_segmentation_line.test.mjs` · `tests/web_segmentation_line_ui.test.mjs` | 분리된 틈 비합산 · 픽셀 경계 · 명시 후보 선택 · 미확인·기준 폭 누락 · 초기화 |
 | `tests/web_segmentation_preview.test.mjs` · `tests/web_segmentation_preview_ui.test.mjs` | 라벨 0 · RLE · 원본 일치 · 결과 초기화·경쟁 처리 |

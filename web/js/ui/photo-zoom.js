@@ -45,7 +45,7 @@ export function createPhotoZoom({stage,zoomIn,zoomOut,reset:resetButton,status})
       image.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
     }
     const box = imageBox(stage.getBoundingClientRect());
-    // 정보 아이콘은 사진 왼쪽에, 넘김 화살표는 사진 양옆 여백에 배치한다.
+    // 위치 이동 아이콘은 사진 왼쪽에, 넘김 화살표는 사진 양옆 여백에 배치한다.
     for(const [name,value] of [["--photo-left",box?.left],["--photo-top",box?.top],
       ["--photo-right",box ? box.left+box.width : undefined]]){
       if(value === undefined) stage.style.removeProperty(name);
@@ -93,7 +93,7 @@ export function createPhotoZoom({stage,zoomIn,zoomOut,reset:resetButton,status})
   const onZoomIn = () => zoomTo(scale + scaleStep);
   const onZoomOut = () => zoomTo(scale - scaleStep);
   function onWheel(event){
-    // 모달 위의 휠이 뒤쪽 지도 또는 페이지를 움직이지 않도록 여기서 끝낸다.
+    // 사진 위의 휠이 뒤쪽 지도 또는 페이지를 움직이지 않도록 여기서 끝낸다.
     event.preventDefault(); event.stopPropagation();
     if(isControl(event.target) || !event.deltaY) return;
     zoomTo(scale + (event.deltaY < 0 ? scaleStep : -scaleStep),{x:event.clientX,y:event.clientY});

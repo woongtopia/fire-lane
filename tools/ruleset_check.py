@@ -40,8 +40,12 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 REPO = "woongtopia/fire-lane"
+DEV_REVIEW_POLICY = json.loads(
+    (Path(__file__).resolve().parents[1] / ".github/dev-review-policy.json").read_text(encoding="utf-8")
+)
 
 # docs/MASTER.md §12-1 의 표와 같아야 한다.
 # 여기를 고치면 그 둘도 같이 고친다.
@@ -66,7 +70,9 @@ EXPECT = {
     },
     "trunk": {
         "ref": "refs/heads/dev", "approvals": 0, "codeowners": False,
-        "merge": ["merge"], "checks": ["contract-shared", "contract-strict"],
+        "merge": ["merge"],
+        "checks": ["contract-shared", "contract-strict", DEV_REVIEW_POLICY["status_context"]],
+        "dismiss_stale_reviews": True,
     },
     # 삭제·강제 push 보호는 담당자도 우회할 수 없는 공통 룰셋에 둔다.
     # 담당 팀 우회와 합치면 담당자가 보호까지 우회하므로 반드시 분리한다.
@@ -199,6 +205,9 @@ def main() -> int:
             n = pr.get("required_approving_review_count")
             if n != want["approvals"]:
                 bad.append(f"{name}: 승인 {n} != {want['approvals']}")
+            if "dismiss_stale_reviews" in want:
+                if pr.get("dismiss_stale_reviews_on_push") != want["dismiss_stale_reviews"]:
+                    bad.append(f"{name}: 새 커밋의 이전 승인 무효화 설정이 방침과 다르다")
             co = bool(pr.get("require_code_owner_review"))
             if co != want["codeowners"]:
                 bad.append(f"{name}: Code Owners {co} != {want['codeowners']}")

@@ -26,8 +26,12 @@ async function setup(t,{demo=false,widthDemo=false,autoStart=false,beforeInit=nu
   globalThis.maplibregl = { LngLat:class { distanceTo(){ return 100; } } };
   const noop = () => {};
   w.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, {
-    get:(_target, key) => key === "getImageData"
-      ? () => ({ data:new Uint8ClampedArray(4), width:1, height:1 }) : noop,
+    get:(_target, key) => {
+      if(key === "getImageData")
+        return () => ({ data:new Uint8ClampedArray(4), width:1, height:1 });
+      if(key === "createRadialGradient") return () => ({ addColorStop:noop });
+      return noop;
+    },
   });
   const sources = new Map(), events = new Map(), frames = [], layers = new Map(), jumps = [];
   S.map = {
@@ -114,6 +118,22 @@ async function entranceFixture(){
   initRoute({ alley:{ passable:0, cost:null }, main:{ passable:1, cost:70 } });
 }
 
+async function routeChoiceFixture(){
+  // 합성 도로망: 짧은 노랑길과 긴 초록길, 직접 지정 실패를 확인할 빨강길.
+  const from = [126.9208,35.1501], to = [126.92,35.15];
+  const road = (uid,verdict,meters,coordinates) => ({type:"Feature",
+    properties:{seg_uid:uid,road_name:`검수 ${uid}`,verdict,length_m:meters},
+    geometry:{type:"LineString",coordinates}});
+  S.DATA.segRaw = [
+    road("short-yellow","needs_cv",80,[from,to]),
+    road("long-green","clear",160,[from,[126.921,35.1505],to]),
+    road("blocked-red","blocked",50,[from,[126.9204,35.1497],to]),
+  ];
+  const {initRoute} = await import("../web/js/ui/route.js");
+  initRoute({"short-yellow":{passable:1,cost:200},"long-green":{passable:1,cost:160},
+    "blocked-red":{passable:0,cost:null}});
+}
+
 async function comparisonFixture(){
   // 발표 화면도 실제 도로 자료와 배포 비용표로 계산한다. CCTV 결과는 명시적 가정이다.
   S.DATA.segRaw = JSON.parse(readFileSync(new URL("../web/data/segments.geojson", import.meta.url))).features;
@@ -160,6 +180,102 @@ function chooseShop({ find, input }, role = "to", query = "동명"){
   input(role, query);
   find(`.od-field.${role} .od-row`).click();
 }
+
+test("일반 GIS는 빠른·안전 경로를 비교하고 선택한 안내선과 요약·포커스를 함께 전환한다", async t => {
+  const ui = await setup(t);
+  await routeChoiceFixture();
+  chooseStation(ui.find); chooseShop(ui);
+  const button = policy => ui.find(`[data-route-policy="${policy}"]`);
+  const displayed = () => ui.sources.get("od-route").data.features.map(f => f.properties.seg_uid);
+  const places = structuredClone({from:S.od.from,to:S.od.to});
+  assert.equal(ui.w.document.querySelectorAll(".od-route-option").length,2);
+  assert.equal(button("fast").getAttribute("aria-pressed"),"true");
+  assert.equal(button("safe").getAttribute("aria-pressed"),"false");
+  assert.match(button("fast").textContent,/80 m[\s\S]*초록길 0%[\s\S]*노랑·회색 80 m/);
+  assert.match(button("safe").textContent,/160 m[\s\S]*초록길 100%[\s\S]*노랑·회색 0 m/);
+  assert.deepEqual(displayed(),["short-yellow"],"발행 비용 최소가 아니라 거리 최단을 기본 선택한다");
+  assert.equal(ui.find(".od-route-status"),null,"카드 아래 안내 중 문구를 표시하지 않는다");
+  const color = policy => CONFIG.routeChoice[policy].color;
+  const displayedColor = () => ui.layers.get("od-route-l").paint["line-color"];
+  assert.equal(button("fast").style.getPropertyValue("--route-accent"),color("fast"));
+  assert.equal(button("safe").style.getPropertyValue("--route-accent"),color("safe"));
+  assert.equal(displayedColor(),"#0788f5","경로는 카드 색과 관계없이 파란색으로 채운다");
+  assert.equal(ui.layers.get("od-route-casing").paint["line-opacity"],1);
+  assert.match(ui.find(".od-rt-eta").textContent,/소요시간 미산출/);
+  assert.doesNotMatch(ui.find(".od-route").textContent,/가정 평균|약 \d+분|1분 미만/);
+  button("safe").focus(); button("safe").click();
+  assert.deepEqual(displayed(),["long-green"]);
+  assert.equal(displayedColor(),"#0788f5","안전 경로로 바꿔도 파란 채움을 유지한다");
+  assert.equal(ui.find(".od-route-choice-summary").style.getPropertyValue("--route-accent"),color("safe"));
+  assert.equal(button("safe").getAttribute("aria-pressed"),"true");
+  assert.equal(ui.w.document.activeElement,button("safe"));
+  assert.match(ui.find(".od-rt-top").textContent,/160 m/);
+  assert.equal(ui.find(".od-route-status"),null);
+  assert.deepEqual({from:S.od.from,to:S.od.to},places);
+  assert.equal(ui.frames.at(-1).bounds[1][1],35.1505,"먼 우회 구간도 지도 범위에 포함한다");
+  button("fast").click();
+  assert.deepEqual(displayed(),["short-yellow"]);
+  assert.equal(displayedColor(),"#0788f5","경로는 카드 색과 관계없이 파란색으로 채운다");
+  assert.match(ui.find(".od-rt-top").textContent,/80 m/);
+  assert.equal(ui.w.document.activeElement,button("fast"));
+});
+
+test("일반 GIS 안전 선택은 맞바꾸기·도로 수정·한쪽 재입력에도 유지되고 전체 비우기만 초기화한다", async t => {
+  const ui = await setup(t);
+  await routeChoiceFixture();
+  chooseStation(ui.find); chooseShop(ui);
+  ui.find('[data-route-policy="safe"]').click();
+  const assertSafe = () => {
+    assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
+    assert.equal(ui.find(".od-route-status"),null);
+  };
+  ui.find('[data-act="swap"]').click(); assertSafe();
+  ui.find('[data-act="pick-road"][data-role="from"]').click();
+  ui.mapClick([126.9203,35.150125]); assertSafe();
+  ui.find('[data-act="reset-road"][data-role="from"]').click(); assertSafe();
+  ui.find('[data-act="clear"][data-role="from"]').click();
+  assert.equal(ui.find(".od-route-options"),null);
+  assert.equal(ui.find(".od-route-status"),null);
+  for(const source of ["od-route","od-route-arrows","od-access","od-road-points"])
+    assert.deepEqual(ui.sources.get(source).data.features,[]);
+  chooseShop(ui,"from"); assertSafe();
+  ui.find('[data-act="reset"]').click();
+  chooseStation(ui.find); chooseShop(ui);
+  assert.equal(ui.find('[data-route-policy="fast"]').getAttribute("aria-pressed"),"true");
+  assert.equal(ui.find(".od-route-status"),null,"카드 아래 안내 중 문구를 표시하지 않는다");
+});
+
+test("일반 GIS 두 후보가 같아도 선택을 유지하고 같은 경로임을 알린다", async t => {
+  const ui = await setup(t);
+  await roadFixture();
+  chooseStation(ui.find); chooseShop(ui);
+  assert.match(ui.find(".od-route-same").textContent,/두 기준의 경로가 같습니다/);
+  const before = structuredClone(ui.sources.get("od-route").data);
+  ui.find('[data-route-policy="safe"]').click();
+  assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
+  assert.deepEqual(ui.sources.get("od-route").data,before);
+  assert.match(ui.find(".od-access-warning").textContent,/출발 11 m/);
+});
+
+test("일반 GIS 직접 지정한 차단 도로는 후보 선택을 막고 이전 안내선을 지운다", async t => {
+  const ui = await setup(t);
+  await routeChoiceFixture();
+  chooseStation(ui.find); chooseShop(ui);
+  ui.find('[data-route-policy="safe"]').click();
+  ui.find('[data-act="pick-road"][data-role="to"]').click();
+  ui.mapClick([126.9204,35.1497]);
+  for(const policy of ["fast","safe"]){
+    const button = ui.find(`[data-route-policy="${policy}"]`);
+    assert.equal(button.disabled,true);
+    assert.match(button.textContent,/통행 불가/);
+  }
+  assert.match(ui.find(".od-route.bad").textContent,/도로상 경로 없음/);
+  assert.deepEqual(ui.sources.get("od-route").data.features,[]);
+  ui.find('[data-act="reset-road"][data-role="to"]').click();
+  assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
+  assert.equal(ui.find('[data-route-policy="safe"]').disabled,false);
+  assert.deepEqual(ui.sources.get("od-route").data.features.map(f => f.properties.seg_uid),["long-green"]);
+});
 
 test("다른 칸을 검색하면 이전 출발 목록이 닫히며 도착 결과만 선택된다", async t => {
   const { find, input } = await setup(t);
@@ -308,7 +424,7 @@ test("자동 입구 경로를 비우면 입구와 미확인 접근 표시도 남
   assert.equal(S.od.to, null);
   assert.equal(ui.find(".od-route"), null);
   assert.equal(ui.find(".od-access-entry"), null);
-  for(const source of ["od-route", "od-access", "od-road-points"])
+  for(const source of ["od-route", "od-route-arrows", "od-access", "od-road-points"])
     assert.deepEqual(ui.sources.get(source).data.features, []);
 });
 
@@ -444,7 +560,7 @@ for(const action of ["clear", "reset"]){
     assert.equal(S.od.picking, null);
     assert.equal(ui.find(".od-route"), null);
     assert.equal(ui.find(".od-access-warning"), null);
-    for(const source of ["od-route", "od-access", "od-road-points"])
+    for(const source of ["od-route", "od-route-arrows", "od-access", "od-road-points"])
       assert.deepEqual(ui.sources.get(source).data.features, []);
   });
 }
@@ -571,7 +687,7 @@ test("차량 제원이 늦게 도착해도 같은 차종의 직접 입력 폭과
   assert.deepEqual(ui.sources.get("compare-vehicle").data.features.map(f => f.properties.seg_uid),["wide"]);
 });
 
-test("전폭 화살표는 0.5m, 바는 0.2m 단위로 폭과 경로를 갱신한다", async t => {
+test("전폭 화살표는 고정 0.5m, 바는 고정 0.2m 눈금으로 폭과 경로를 갱신한다", async t => {
   const ui = await setup(t,{demo:true,widthDemo:true});
   await widthRouteFixture();
   chooseStation(ui.find); chooseShop(ui);
@@ -584,8 +700,8 @@ test("전폭 화살표는 0.5m, 바는 0.2m 단위로 폭과 경로를 갱신한
   assert.equal(slider.min,"0.6","슬라이더 격자를 0m 기준 0.2 배수로 고정한다");
   const down = ui.find('[data-width-step="down"]');
   const up = ui.find('[data-width-step="up"]');
-  assert.equal(up.getAttribute("aria-label"),"전폭 0.5m 늘리기");
-  assert.equal(down.getAttribute("aria-label"),"전폭 0.5m 줄이기");
+  assert.equal(up.getAttribute("aria-label"),"전폭 0.5m 눈금으로 늘리기");
+  assert.equal(down.getAttribute("aria-label"),"전폭 0.5m 눈금으로 줄이기");
   const route = () => ui.sources.get("compare-vehicle").data.features.map(f => f.properties.seg_uid);
   down.click();
   assert.equal(input.value,"2");
@@ -602,11 +718,38 @@ test("전폭 화살표는 0.5m, 바는 0.2m 단위로 폭과 경로를 갱신한
   slider.stepUp(); slider.dispatchEvent(new ui.w.Event("input",{bubbles:true}));
   assert.equal(input.value,"2.4");
   assert.deepEqual(route(),["wide"]);
-  up.click(); assert.equal(input.value,"2.9","바 사용 후에도 정확히 0.5m 증가한다");
-  down.click(); assert.equal(input.value,"2.4");
-  setDemoWidth(ui,1.995); up.click(); assert.equal(input.value,"2.495","입력 정밀도를 보존한다");
-  setDemoWidth(ui,6); up.click(); assert.equal(input.value,"6");
-  setDemoWidth(ui,0.5); down.click(); assert.equal(input.value,"0.5");
+  up.click(); assert.equal(input.value,"2.5","바 사용 후 다음 0.5m 눈금으로 증가한다");
+  down.click(); assert.equal(input.value,"2");
+  assert.deepEqual(route(),["narrow"]);
+  slider.stepUp(); slider.dispatchEvent(new ui.w.Event("input",{bubbles:true}));
+  assert.equal(input.value,"2.2","버튼 사용 후 바는 다시 0.2m 눈금으로 이동한다");
+  up.click(); assert.equal(input.value,"2.5");
+  assert.deepEqual(route(),["wide"]);
+});
+
+test("전폭 버튼은 직접 입력을 보존하다가 방향에 맞는 다음 0.5m 눈금으로 이동한다", async t => {
+  const ui = await setup(t,{demo:true,widthDemo:true});
+  const input = ui.find('.demo-width-input input');
+  const up = ui.find('[data-width-step="up"]'),down = ui.find('[data-width-step="down"]');
+  setDemoWidth(ui,2.3);
+  assert.equal(input.value,"2.3","버튼을 누르기 전 직접 입력은 반올림하지 않는다");
+  up.click(); assert.equal(input.value,"2.5");
+  up.click(); assert.equal(input.value,"3","격자 위에서는 다음 눈금까지 0.5m 증가한다");
+  down.click(); assert.equal(input.value,"2.5");
+  down.click(); assert.equal(input.value,"2");
+  setDemoWidth(ui,2.3);
+  down.click(); assert.equal(input.value,"2","2.3m에서 감소하면 이전 눈금인 2m로 이동한다");
+  down.click(); assert.equal(input.value,"1.5");
+  setDemoWidth(ui,1.995);
+  assert.equal(input.value,"1.995","버튼 조작 전 입력 정밀도를 보존한다");
+  up.click(); assert.equal(input.value,"2");
+  setDemoWidth(ui,1.995); down.click(); assert.equal(input.value,"1.5");
+  setDemoWidth(ui,5.9); up.click(); assert.equal(input.value,"6");
+  up.click(); assert.equal(input.value,"6","최댓값을 넘지 않는다");
+  down.click(); assert.equal(input.value,"5.5");
+  setDemoWidth(ui,0.6); down.click(); assert.equal(input.value,"0.5");
+  down.click(); assert.equal(input.value,"0.5","최솟값 아래로 내려가지 않는다");
+  up.click(); assert.equal(input.value,"1");
 });
 
 test("버튼으로 만든 3.5m에서도 슬라이더 방향키는 고정 0.2m 격자로 증가·감소한다", async t => {
@@ -631,8 +774,8 @@ test("버튼으로 만든 3.5m에서도 슬라이더 방향키는 고정 0.2m �
   assert.equal(key("ArrowUp"),4);
   assert.equal(key("ArrowLeft"),3.8);
   assert.equal(key("ArrowDown"),3.6);
-  up.click();assert.equal(input.value,"4.1","버튼의 0.5m 증가는 고정 격자와 별개다");
-  assert.equal(key("ArrowLeft"),4);
+  up.click();assert.equal(input.value,"4","3.6m에서 버튼을 누르면 다음 0.5m 눈금인 4m로 이동한다");
+  assert.equal(key("ArrowLeft"),3.8,"버튼 사용 후에도 바는 이전 0.2m 눈금으로 이동한다");
   setDemoWidth(ui,3);up.click();
   assert.equal(key("ArrowLeft"),3.4,"3.5m에서 첫 감소는 3.4m이다");
   assert.equal(key("ArrowDown"),3.2);
@@ -1111,8 +1254,6 @@ test("GIS 화면에서 발표 예시와 전체·골목 확대를 사용해도 �
 test("장소 변경과 맞바꾸기 이후에도 차단·허용 가정은 명시적으로 해제할 때까지 유지한다", async t => {
   const ui = await setup(t,{demo:true});
   await comparisonFixture();
-  const { setMiniComparison } = await import("../web/js/demo/minimap.js");
-  assert.doesNotThrow(() => setMiniComparison(null), "미니맵을 초기화하지 않은 하네스도 해제를 처리한다");
   ui.find('[data-act="demo"]').click();
   const roadStart = ui.sources.get("compare-baseline").data.features[0].geometry.coordinates[0];
   ui.find('[data-act="pick"][data-role="from"]').click();
@@ -1138,5 +1279,4 @@ test("장소 변경과 맞바꾸기 이후에도 차단·허용 가정은 명시
   assert.equal(ui.find(".compare-demo-note"), null);
   assert.equal(ui.find('[data-act="compare-detail"]'), null);
   assert.ok(ui.sources.get("compare-vehicle").data.features.some(f => f.properties.seg_uid === "DM-193292-283547-YR44"));
-  assert.doesNotThrow(() => setMiniComparison(null));
 });

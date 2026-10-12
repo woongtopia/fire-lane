@@ -310,6 +310,8 @@ def test_web_uses_stable_segment_key():
     JOIN_OK = {
         "ui/route.js",              # route_vehicle.json과 구간·경로 결과 조인
         "ui/roi-photo.js",          # 사진·선택 도형 조인; 화면에는 도로명·길이 표시
+        "ui/cctv-photo-support.js", # 사진 연결 구간과 도로 원자료 조인; 도로명·길이 표시
+        "layers/photo-road.js",    # 사진에 연결된 도로를 안정 키 필터로 강조
         "demo/controller.js",       # 시연 목적지 확대 범위의 구간 선택
         "demo/route-comparison.js", # 호버 구간 갱신과 사진 분석 결과 조회
         "demo/vehicle-width.js",    # 도로별 사진 폭 근거를 차량 폭 정책에 연결
@@ -348,11 +350,15 @@ def test_web_uses_stable_segment_key():
 @pytest.mark.parametrize("relative,display", [
     ("ui/route.js", True),
     ("ui/roi-photo.js", True),
+    ("ui/cctv-photo-support.js", True),
+    ("layers/photo-road.js", True),
     ("demo/controller.js", True),
     ("demo/route-comparison.js", True),
     ("demo/vehicle-width.js", True),
     ("other/route.js", False),
     ("other/roi-photo.js", False),
+    ("other/cctv-photo-support.js", False),
+    ("other/photo-road.js", False),
     ("other/controller.js", False),
     ("other/route-comparison.js", False),
     ("other/vehicle-width.js", False),
@@ -512,15 +518,15 @@ def test_unknown_reason_vocabulary_is_declared_in_three_places():
 
     ★ 산출물이 아니라 **코드**를 본다. 스키마 JSON 은 생성물이라 파이프라인을
       다시 돌려야 갱신되는데, 그러면 이 검사가 재실행 시점에 의존한다.
-      어휘를 정하는 곳은 `segments.py` 이므로 거기서 읽는다.
+      어휘를 정하는 `segments.py`와 승인 CCTV 제외 모듈에서 읽는다.
     """
     import re
     # ★ 주석을 먼저 걷어낸다. segments.py 는 이 어휘를 주석에서도 잔뜩
     #   설명하므로, 안 걷으면 "설명만 있고 코드에는 없는" 값까지 잡는다.
     seg_src = "\n".join(
         re.sub(r"#.*$", "", ln)
-        for ln in (ROOT / "src/firelane/segments.py")
-        .read_text(encoding="utf-8").splitlines())
+        for rel in ("src/firelane/segments.py", "src/firelane/seg/cctv.py")
+        for ln in (ROOT / rel).read_text(encoding="utf-8").splitlines())
     # ★ `reason = "..."` 만 보면 안 된다. 실제 코드에는 여러 줄 삼항이 있어
     #   (`("no_cctv_narrow" if ... else "no_cctv_thin")`) 그 방식으로는
     #   넷 중 둘을 놓친다. 값 자체를 찾는다.
@@ -565,7 +571,9 @@ def test_web_data_has_no_unintended_orphan():
     #   화이트리스트가 비는 것이 정상 상태다. 여기에 뭔가 있으면
     #   "발행은 하는데 아무도 안 쓴다" 는 뜻이고, 그건 web/data 40MB
     #   상한을 갉아먹는다.
-    INTENDED: set[str] = set()
+    # 2026-10-07: 지도 내부 음영을 제거해 현재 웹에서는 읽지 않는다.
+    # 기존 발행 데이터·계보는 재생성하지 않고 보존한다(DECISIONS §209).
+    INTENDED: set[str] = {"mask_soft.geojson"}
 
     js = _read("js/data.js")
     cfg = _read("config.js")
@@ -632,11 +640,18 @@ def test_segment_fields_are_internally_consistent(seg):
         # 표본이 없으면 폭도 없다
         if ns == 0:
             chk(wmin is None, "n_sample 0 인데 폭이 있다", p)
-        # cv_feasible 은 cctv_dist_m 의 함수다(CCTV_RANGE)
+        # 가까워도 검토 승인된 별도 골목은 관측 후보에서 제외한다.
         if dist is not None:
+            from shapely.geometry import shape
+
+            from firelane.seg.cctv import SIDE_ROAD_REASON, approved_exclusion
             from firelane.seg.params import CCTV_RANGE
-            chk(bool(p.get("cv_feasible")) == (dist <= CCTV_RANGE),
+            excluded = approved_exclusion(shape(f["geometry"]), p.get("road_name"), published=True)
+            candidate = dist <= CCTV_RANGE and excluded is None
+            chk(bool(p.get("cv_feasible")) == candidate,
                 f"cv_feasible={p.get('cv_feasible')} 인데 cctv_dist_m={dist}", p)
+            if p.get("unknown_reason") == SIDE_ROAD_REASON:
+                chk(excluded is not None, "승인하지 않은 기하에 별도 골목 사유가 붙었습니다", p)
         # 회색이면 사유가 있고, 회색이 아니면 사유가 없다
         chk((p["verdict"] == "unknown") == bool(p.get("unknown_reason")),
             f"verdict={p['verdict']} · reason={p.get('unknown_reason')!r}", p)

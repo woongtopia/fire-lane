@@ -1,8 +1,8 @@
-/* 공개용 현장 사진 모달: 합성 메타데이터로 실제 DOM 이벤트를 검증한다. */
+/* 공개용 현장 사진 팝업: 합성 메타데이터로 실제 DOM 이벤트를 검증한다. */
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import test from "node:test";
-import {createCctvPhotoViewer} from "../web/js/demo/cctv-photos.js";
+import {createCctvPhotoViewer} from "../web/js/ui/cctv-photos.js";
 
 const {JSDOM} = createRequire(import.meta.url)("jsdom");
 const siteA = "CCTV-11111111111111111111111111111111";
@@ -12,16 +12,20 @@ const groups = [{siteId:siteA,label:"합성 골목 입구",address:"검수용 �
   {filename:"south.jpg",label:"남쪽",capturedAt:null,url:"./assets/demo/cctv/south.jpg"},
 ]},{siteId:siteB,label:"합성 빈 지점",photos:[]}];
 
-function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=false}={}){
-  const dom = new JSDOM('<!doctype html><body><button id="map-focus">지도</button></body>',{url});
+function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=false,getPhotoRoad,onPhotoChange,onClose}={}){
+  const dom = new JSDOM('<!doctype html><body><button id="map-focus">지도</button><button id="map-other">다른 지도 도구</button></body>',{url});
   globalThis.document = dom.window.document;
+  dom.window.HTMLDialogElement.prototype.showModal = () => assert.fail("사진창은 지도를 막는 모달로 열지 않는다");
   if(native){
-    dom.window.HTMLDialogElement.prototype.showModal = function(){this.setAttribute("open","");};
+    dom.window.HTMLDialogElement.prototype.show = function(){this.setAttribute("open","");};
     dom.window.HTMLDialogElement.prototype.close = function(){
       this.removeAttribute("open"); this.dispatchEvent(new dom.window.Event("close"));
     };
   }
-  const viewer = createCctvPhotoViewer({groups:records});
+  const viewer = createCctvPhotoViewer({groups:records,getPhotoRoad,onPhotoChange:onPhotoChange && ((group,photo) => {
+    assert.equal(document.querySelector("dialog").open,true,"사진 변경 통지는 팝업이 열린 뒤 전달해 지도 배치에 크기를 사용할 수 있다");
+    onPhotoChange(group,photo);
+  }),onClose});
   viewer.init();
   const find = selector => document.querySelector(selector);
   const open = (id=siteA,spec="m-cctv") => viewer.open({spec:{id:spec},properties:{cctv_site_id:id}});
@@ -39,6 +43,12 @@ test("등록된 CCTV만 열고 사이트 ID·파일 선택 UI를 표시하지 �
   assert.equal(document.querySelectorAll("dialog").length,1);
   assert.equal(ui.open(),true);
   assert.equal(ui.find("dialog").open,true);
+  assert.equal(ui.find("dialog").getAttribute("aria-modal"),"false");
+  assert.equal(ui.find(".cctv-photo-backdrop"),null,"지도를 가리는 배경 요소가 없다");
+  assert.equal(ui.find(".cctv-photo-road").hidden,true,"도로 연결 공급자가 없으면 안내 줄을 숨긴다");
+  assert.equal(ui.find(".cctv-photo-locate"),null,"사진 열기·전환으로 위치를 따라가므로 별도 위치 버튼을 두지 않는다");
+  assert.equal(ui.find(".cctv-photo-footer").querySelectorAll("button").length,0,"하단은 사진 선택과 개수만 표시한다");
+  assert.equal(ui.find(".cctv-photo-stage").querySelectorAll("[data-photo-step]").length,2,"사진 위의 큰 좌우 화살표는 유지한다");
   assert.equal(ui.find("input[type=file]"),null);
   assert.ok(!ui.find("dialog").textContent.includes(siteA));
   assert.match(ui.find("dialog").textContent,/공개용 가림 처리 사진/);
@@ -46,28 +56,128 @@ test("등록된 CCTV만 열고 사이트 ID·파일 선택 UI를 표시하지 �
   assert.match(ui.find(".cctv-photo-image").src,/^http:\/\/localhost:8000\/assets\/demo\/cctv\/north.jpg$/);
   assert.equal(ui.find(".cctv-photo-image").alt,"합성 골목 입구 · 북쪽 현장 촬영 사진");
   assert.match(ui.find(".cctv-photo-captured").textContent,/2026-09-28 10:00/);
-  assert.equal(ui.find(".cctv-photo-site-location").textContent,"CCTV 위치: 검수용 합성 도로 1 · 35.150240, 126.920150");
-  assert.equal(ui.find(".cctv-photo-capture-location").textContent,"사진 촬영 위치: 35.150290, 126.920180 (현장 촬영 · GPS 추정 · 오차 약 3.3 m)");
+  assert.equal(ui.find(".cctv-photo-site-address").textContent,"검수용 합성 도로 1");
+  assert.equal(ui.find(".cctv-photo-site-location").textContent,"35.150240, 126.920150");
+  assert.equal(ui.find(".cctv-photo-capture-location").textContent,"35.150290, 126.920180");
+  assert.equal(ui.find(".cctv-photo-capture-basis").textContent,"현장 촬영 · GPS 추정 · 오차 약 3.3 m");
+  for(const [field,label] of [["site-address","CCTV 주소"],["site-location","CCTV 설치 좌표"],
+    ["capture-location","사진 촬영 좌표"],["capture-basis","촬영 위치 근거"],
+    ["direction","촬영 방향"],["captured","촬영 시각"]]){
+    const value=ui.find(`.cctv-photo-${field}`);
+    assert.equal(value.tagName,"DD","값은 항목과 분리된 설명 목록에 표시한다");
+    assert.equal(value.previousElementSibling.tagName,"DT");
+    assert.equal(value.previousElementSibling.textContent,label);
+  }
 });
 
-test("이전·다음과 방향 선택은 사진·설명을 함께 바꾸고 늦은 이미지 사건을 무시한다",t => {
+test("연결 도로 안내는 현재 사진마다 바뀌며 도로명을 HTML로 실행하지 않는다",t=>{
+  const injected='<img src=x onerror="alert(1)"><script>alert(2)</script>';
+  const labels=new Map([[groups[0].photos[0],injected],[groups[0].photos[1],"합성 남쪽 도로"]]);
+  const reads=[],changed=[];
+  const ui=setup(t,{getPhotoRoad:photo=>{
+    reads.push(photo);
+    return {status:"ready",label:labels.get(photo)};
+  },onPhotoChange:(group,photo)=>changed.push({group,photo})});
+  ui.open();
+  const road=ui.find(".cctv-photo-road");
+  assert.equal(road.previousElementSibling,ui.find(".cctv-photo-site"));
+  assert.equal(road.closest(".cctv-photo-header"),ui.find(".cctv-photo-header"));
+  assert.equal(road.hidden,false);
+  assert.equal(road.dataset.roadStatus,"ready");
+  assert.equal(road.textContent,`사진 도로 · ${injected}`);
+  assert.equal(road.querySelector("*"),null,"도로명은 textContent로만 표시한다");
+  assert.match(ui.find(".cctv-photo-info").textContent,/지도 강조는 사진에 연결된 도로 구간이며 실제 CCTV 시야 범위가 아닙니다\./);
+  ui.find('[data-photo-step="1"]').click();
+  assert.equal(road.textContent,"사진 도로 · 합성 남쪽 도로");
+  assert.equal(changed.at(-1).photo,groups[0].photos[1]);
+  labels.set(groups[0].photos[1],"갱신된 남쪽 도로");
+  ui.viewer.refreshRoadInfo();
+  assert.equal(road.textContent,"사진 도로 · 갱신된 남쪽 도로","지연 갱신도 현재 선택된 사진을 조회한다");
+  assert.equal(changed.length,2);
+  ui.find('[data-photo-step="1"]').click();
+  assert.equal(road.textContent,`사진 도로 · ${injected}`,"마지막에서 처음으로 순환해도 현재 사진의 도로를 표시한다");
+  assert.deepEqual(reads,[groups[0].photos[0],groups[0].photos[1],groups[0].photos[1],groups[0].photos[0]]);
+  assert.equal(changed.length,3);
+});
+
+for(const native of [false,true]){
+  test(`${native ? "native" : "fallback"} 늦은 도로 정보는 사진·확대·변경 통지를 유지하고 닫기·빈 지점·정리 때 남지 않는다`,t=>{
+    let roadInfo={status:"loading"},reads=0;
+    const changed=[];
+    const ui=setup(t,{native,getPhotoRoad:()=>{reads++;return roadInfo;},
+      onPhotoChange:(group,photo)=>changed.push({group,photo})});
+    ui.viewer.refreshRoadInfo();
+    assert.equal(reads,0,"닫힌 사진창은 도로 정보를 조회하지 않는다");
+    ui.open();
+    const road=ui.find(".cctv-photo-road"),image=ui.find(".cctv-photo-image");
+    assert.equal(road.textContent,"도로 연결 확인 중");
+    assert.equal(road.dataset.roadStatus,"loading");
+    blankClickFixture(ui);
+    ui.find('[data-photo-zoom="in"]').click();
+    ui.find(".cctv-photo-info-toggle").click();
+    for(const [state,text] of [
+      [{status:"ready",label:"뒤늦게 연결된 도로"},"사진 도로 · 뒤늦게 연결된 도로"],
+      [{status:"unavailable"},"연결 도로 정보 없음"],
+      [{status:"error"},"도로 연결 정보를 불러오지 못했습니다"],
+      [null,""],
+    ]){
+      roadInfo=state;
+      ui.viewer.refreshRoadInfo();
+      assert.equal(road.textContent,text);
+      assert.equal(road.hidden,!text);
+      assert.equal(road.dataset.roadStatus,state?.status);
+      assert.equal(ui.find(".cctv-photo-image"),image,"도로 정보 갱신으로 사진을 다시 요청하지 않는다");
+      assert.equal(ui.find(".cctv-photo-zoom-value").textContent,"125%");
+      assert.equal(ui.find(".cctv-photo-info").hidden,false);
+      assert.equal(ui.find("select").value,"0");
+      assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 2");
+      assert.equal(changed.length,1,"도로 정보만 도착했을 때 지도 이동을 다시 통지하지 않는다");
+    }
+    roadInfo={status:"ready",label:"닫기 전 도로"};
+    ui.viewer.refreshRoadInfo();
+    ui.find(".cctv-photo-close").click();
+    const closedReads=reads;
+    ui.viewer.refreshRoadInfo();
+    assert.equal(reads,closedReads);
+    assert.equal(road.hidden,true);
+    assert.equal(road.textContent,"");
+    assert.equal(road.hasAttribute("data-road-status"),false);
+    ui.open();
+    assert.equal(road.textContent,"사진 도로 · 닫기 전 도로");
+    const reopenedReads=reads;
+    ui.open(siteB);
+    ui.viewer.refreshRoadInfo();
+    assert.equal(road.hidden,true);
+    assert.equal(road.textContent,"");
+    assert.equal(reads,reopenedReads,"빈 지점을 열면 이전 사진의 도로를 조회하지 않는다");
+    assert.equal(changed.length,2);
+    ui.viewer.destroy();
+    assert.doesNotThrow(()=>ui.viewer.refreshRoadInfo());
+    assert.equal(reads,reopenedReads);
+    assert.equal(ui.find(".cctv-photo-road"),null);
+    assert.equal(changed.length,2);
+  });
+}
+
+test("사진 위 화살표와 사진 선택은 사진·설명을 함께 바꾸고 늦은 이미지 사건을 무시한다",t => {
   const ui = setup(t);
   ui.open();
   const oldImage = ui.find(".cctv-photo-image");
   ui.imageEvent("load");
   assert.equal(oldImage.hidden,false);
   assert.equal(ui.find(".cctv-photo-message").hidden,true);
-  assert.equal(ui.find('[data-photo-action="previous"]').disabled,true);
-  ui.find('[data-photo-action="next"]').click();
+  assert.equal(ui.find('[data-photo-step="-1"]').disabled,true);
+  ui.find('[data-photo-step="1"]').click();
   assert.equal(oldImage.isConnected,false);
   assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 2");
-  assert.equal(ui.find(".cctv-photo-direction").textContent,"촬영 방향: 남쪽");
-  assert.equal(ui.find(".cctv-photo-captured").textContent,"촬영 시각: 미제공");
-  assert.equal(ui.find(".cctv-photo-capture-location").textContent,"사진 촬영 위치: 좌표 미제공 (현장 촬영)");
-  assert.equal(ui.find('[data-photo-action="next"]').disabled,true);
+  assert.equal(ui.find(".cctv-photo-direction").textContent,"남쪽");
+  assert.equal(ui.find(".cctv-photo-captured").textContent,"미제공");
+  assert.equal(ui.find(".cctv-photo-capture-location").textContent,"좌표 미제공");
+  assert.equal(ui.find(".cctv-photo-capture-basis").textContent,"현장 촬영");
+  assert.equal(ui.find('[data-photo-step="1"]').disabled,false,"마지막 사진에서도 다음 화살표로 순환할 수 있다");
   oldImage.dispatchEvent(new ui.w.Event("error"));
   assert.equal(ui.find(".cctv-photo-message").textContent,"사진을 불러오는 중입니다.");
-  ui.find('[data-photo-action="previous"]').click();
+  ui.find('[data-photo-step="-1"]').click();
   assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 2");
   ui.find("select").value = "1";
   ui.find("select").dispatchEvent(new ui.w.Event("change"));
@@ -85,7 +195,8 @@ test("사진 로드 실패·빈 지점을 구분하고 다른 지점에 이전 �
   assert.match(ui.find(".cctv-photo-message").textContent,/연결된 현장 사진이 없습니다/);
   assert.equal(ui.find(".cctv-photo-count").textContent,"사진 0장");
   assert.equal(ui.find(".cctv-photo-navigation").hidden,true);
-  assert.equal(ui.find(".cctv-photo-site-location").textContent,"CCTV 위치: 주소 미제공 · 좌표 미제공");
+  assert.equal(ui.find(".cctv-photo-site-address").textContent,"주소 미제공");
+  assert.equal(ui.find(".cctv-photo-site-location").textContent,"좌표 미제공");
 });
 
 test("사진을 먼저 표시하고 정보 보기는 옆 패널을 열며 현재 사진의 위치를 유지한다",t => {
@@ -93,8 +204,10 @@ test("사진을 먼저 표시하고 정보 보기는 옆 패널을 열며 현재
   ui.open();
   const info = ui.find(".cctv-photo-info"), toggle = ui.find(".cctv-photo-info-toggle");
   assert.equal(info.hidden,true);
-  assert.equal(ui.find(".cctv-photo-close"),null,"사진 닫기 버튼을 표시하지 않는다");
-  assert.equal(toggle.parentElement,ui.find(".cctv-photo-stage"),"정보 아이콘을 사진 영역에 둔다");
+  assert.equal(ui.find(".cctv-photo-close").getAttribute("aria-label"),"사진 닫기");
+  assert.equal(toggle.previousElementSibling,ui.find("h2"),"정보 아이콘을 헤더 제목 바로 옆에 둔다");
+  assert.equal(toggle.closest(".cctv-photo-header"),ui.find(".cctv-photo-header"));
+  assert.equal(toggle.closest(".cctv-photo-stage"),null);
   const icon = toggle.querySelector("svg");
   assert.ok(icon,"정보 버튼에 SVG 아이콘이 있다");
   assert.equal(icon.getAttribute("aria-hidden"),"true");
@@ -113,10 +226,10 @@ test("사진을 먼저 표시하고 정보 보기는 옆 패널을 열며 현재
   assert.equal(toggle.title,"정보 닫기");
   assert.equal(toggle.querySelector("svg"),icon,"토글할 때 아이콘을 텍스트로 바꾸지 않는다");
   assert.equal(ui.find(".cctv-photo-image"),image,"정보를 열어도 사진을 재요청하지 않는다");
-  ui.find('[data-photo-action="next"]').click();
+  ui.find('[data-photo-step="1"]').click();
   assert.equal(info.hidden,false,"사진 변경 중에도 정보 패널을 유지한다");
-  assert.match(info.textContent,/촬영 방향: 남쪽/);
-  assert.match(info.textContent,/촬영 위치: 좌표 미제공/);
+  assert.equal(info.querySelector(".cctv-photo-direction").textContent,"남쪽");
+  assert.equal(info.querySelector(".cctv-photo-capture-location").textContent,"좌표 미제공");
   toggle.click();
   assert.equal(info.hidden,true);
   assert.equal(ui.find("dialog").classList.contains("has-info"),false);
@@ -135,9 +248,9 @@ test("사진을 먼저 표시하고 정보 보기는 옆 패널을 열며 현재
   assert.equal(document.activeElement,toggle);
 });
 
-test("사진창 안의 좌우 방향키는 한 장씩 넘기고 첫/끝 사진과 닫힌 창에서는 유지한다",t => {
+test("사진창 안의 오른쪽 방향키는 끝에서 처음으로 넘기고 첫 장의 왼쪽·닫힌 창은 유지한다",t => {
   const ui = setup(t);
-  const key = (value,target=document,modifiers={}) => {
+  const key = (value,target=ui.find(".cctv-photo-info-toggle"),modifiers={}) => {
     const event = new ui.w.KeyboardEvent("keydown",{key:value,bubbles:true,cancelable:true,...modifiers});
     target.dispatchEvent(event);
     return event.defaultPrevented;
@@ -151,10 +264,14 @@ test("사진창 안의 좌우 방향키는 한 장씩 넘기고 첫/끝 사진�
   assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 2");
   const last = ui.find(".cctv-photo-image");
   key("ArrowRight");
-  assert.equal(ui.find(".cctv-photo-image"),last);
-  assert.equal(key("ArrowLeft",document,{altKey:true}),false,"브라우저 단축키를 유지한다");
-  assert.equal(ui.find(".cctv-photo-image"),last);
+  const wrapped = ui.find(".cctv-photo-image");
+  assert.notEqual(wrapped,last);
+  assert.match(wrapped.src,/north.jpg$/);
+  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 2");
+  assert.equal(key("ArrowLeft",ui.find(".cctv-photo-info-toggle"),{altKey:true}),false,"브라우저 단축키를 유지한다");
+  assert.equal(ui.find(".cctv-photo-image"),wrapped);
   key("ArrowLeft",ui.find(".cctv-photo-info-toggle"));
+  assert.equal(ui.find(".cctv-photo-image"),wrapped,"첫 사진에서 왼쪽 방향키는 마지막 사진으로 순환하지 않는다");
   assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 2");
   key("Escape");
   assert.equal(key("ArrowRight"),false);
@@ -169,25 +286,25 @@ test("확대된 상태에서 방향키로 사진을 바꾸면 새 사진은 화�
   ui.imageEvent("load");
   ui.find('[data-photo-zoom="in"]').click();
   assert.equal(ui.find(".cctv-photo-zoom-value").textContent,"125%");
-  document.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}));
+  ui.find(".cctv-photo-info-toggle").dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}));
   assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 2");
   assert.equal(ui.find(".cctv-photo-zoom-value").textContent,"100%");
   assert.equal(ui.find(".cctv-photo-stage").classList.contains("is-zoomed"),false);
 });
 
 for(const native of [false,true]){
-  test(`${native ? "native" : "fallback"} 모달은 Esc·cancel 후 포커스를 돌리고 재열기·정리를 지원한다`,t => {
+  test(`${native ? "native" : "fallback"} 팝업은 닫기 버튼·Esc·cancel 후 포커스를 돌리고 재열기·정리를 지원한다`,t => {
     const ui = setup(t,{native});
     const mapFocus = ui.find("#map-focus");
-    for(const method of ["escape","cancel"]){
+    for(const method of ["button","escape","cancel"]){
       mapFocus.focus(); ui.open();
       assert.equal(document.activeElement,ui.find(".cctv-photo-info-toggle"));
-      assert.equal(ui.find(".cctv-photo-close"),null);
-      if(method === "escape") document.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
+      if(method === "button") ui.find(".cctv-photo-close").click();
+      else if(method === "escape") document.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
       else ui.find("dialog").dispatchEvent(new ui.w.Event("cancel",{cancelable:true}));
       assert.equal(ui.find("dialog").open,false);
       assert.equal(document.activeElement,mapFocus);
-      assert.equal(ui.find(".cctv-photo-backdrop").hidden,true);
+      assert.equal(ui.find(".cctv-photo-backdrop"),null);
     }
     ui.open();
     ui.viewer.destroy();
@@ -251,7 +368,7 @@ function blankClickFixture(ui){
 }
 
 for(const native of [false,true]){
-  test((native ? "native" : "fallback")+" 여백 화살표는 창과 정보를 유지하며 방향키·기존 버튼과 한 장씩 이동한다",t=>{
+  test((native ? "native" : "fallback")+" 여백 화살표는 창과 정보를 유지하며 방향키와 한 장씩 이동한다",t=>{
     const records=[{...groups[0],photos:[...groups[0].photos,
       {filename:"west.jpg",label:"서쪽",url:"./assets/demo/cctv/west.jpg"}]}];
     const ui=setup(t,{native,records});ui.open();
@@ -273,7 +390,7 @@ for(const native of [false,true]){
     ui.find(".cctv-photo-info-toggle").click();
     ui.find('[data-photo-zoom="in"]').click();
     assert.equal(ui.find(".cctv-photo-zoom-value").textContent,"125%");
-    // SVG까지 클릭해도 버튼의 검은 여백을 모달 닫기 클릭으로 해석하지 않는다.
+    // SVG까지 클릭해도 버튼의 검은 여백을 팝업 닫기 클릭으로 해석하지 않는다.
     box.tap(850,400,next.querySelector("svg")||next);
     assert.equal(box.dialog.open,true);
     assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 3","한 번 클릭으로 한 장만 이동한다");
@@ -281,46 +398,144 @@ for(const native of [false,true]){
     assert.equal(ui.find(".cctv-photo-zoom-value").textContent,"100%");
     assert.equal(box.stage.classList.contains("is-zoomed"),false);
     assert.equal(ui.find(".cctv-photo-info").hidden,false);
-    assert.equal(ui.find(".cctv-photo-direction").textContent,"촬영 방향: 남쪽");
+    assert.equal(ui.find(".cctv-photo-direction").textContent,"남쪽");
     assert.equal(previous.disabled,false);assert.equal(next.disabled,false);
     next.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}));
     assert.equal(ui.find(".cctv-photo-count").textContent,"사진 3 / 3");
-    assert.equal(next.disabled,true);
-    assert.equal(ui.find('[data-photo-action="next"]').disabled,true);
+    assert.equal(next.disabled,false);
     const last=ui.find(".cctv-photo-image");
     next.click();
-    document.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}));
-    assert.equal(ui.find(".cctv-photo-image"),last,"마지막 장에서 클릭·방향키가 첫 장으로 순환하지 않는다");
-    ui.find('[data-photo-action="previous"]').click();
+    assert.notEqual(ui.find(".cctv-photo-image"),last);
+    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 3","마지막 장에서 다음 화살표는 첫 장으로 순환한다");
+    next.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}));
     assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 3");
-    assert.equal(next.disabled,false,"기존 footer 버튼도 여백 화살표 상태를 갱신한다");
+    assert.equal(next.disabled,false,"방향키도 여백 화살표 상태를 갱신한다");
     box.tap(150,400,previous.querySelector("svg")||previous);
     assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 3");
     assert.equal(previous.disabled,true);
     assert.equal(box.dialog.open,true);
     assert.equal(ui.find(".cctv-photo-info").hidden,false);
-    assert.match(ui.find(".cctv-photo-info").textContent,/촬영 방향: 북쪽/);
+    assert.equal(ui.find(".cctv-photo-direction").textContent,"북쪽");
   });
 }
 
-test("사진이 한 장이거나 없는 지점에서는 여백 화살표를 숨기고 여러 장 지점에서 복구한다",t=>{
-  const singleSite="CCTV-33333333333333333333333333333333";
-  const records=[...groups,{...groups[0],siteId:singleSite,photos:[groups[0].photos[0]]}];
-  const ui=setup(t,{records});
-  for(const siteId of [singleSite,siteB]){
+test("전체 사진이 한 장이거나 빈 지점을 열면 화살표를 숨기고 넘김으로 재통지하지 않는다",t=>{
+  const changed=[];
+  const records=[{...groups[0],photos:[groups[0].photos[0]]},groups[1]];
+  const ui=setup(t,{records,onPhotoChange:(group,photo)=>changed.push({group,photo})});
+  for(const siteId of [siteA,siteB]){
     ui.open(siteId);
-    const arrows=[ui.find('[data-photo-step="-1"]'),ui.find('[data-photo-step="1"]')];
-    assert.ok(arrows.every(button=>button?.hidden),"사진이 두 장 미만이면 이동 화살표가 숨겨진다");
+    const arrows=[...ui.find("dialog").querySelectorAll("[data-photo-step]")];
+    assert.ok(arrows.every(button=>button.hidden));
     assert.equal(ui.find("dialog").open,true);
+    const image=ui.find(".cctv-photo-image"), count=changed.length;
+    arrows.forEach(button=>button.click());
+    for(const key of ["ArrowRight","ArrowLeft"])
+      ui.find("select").dispatchEvent(new ui.w.KeyboardEvent("keydown",{key,bubbles:true,cancelable:true}));
+    ui.find("select").value="0";
+    ui.find("select").dispatchEvent(new ui.w.Event("change"));
+    assert.equal(ui.find(".cctv-photo-image"),image,"사진 한 장이나 빈 지점에서 불필요하게 다시 로드하지 않는다");
+    assert.equal(changed.length,count,"넘길 사진이 없으면 지도 이동을 재통지하지 않는다");
   }
-  ui.open(siteA);
-  assert.equal(ui.find('[data-photo-step="-1"]').hidden,false);
-  assert.equal(ui.find('[data-photo-step="1"]').hidden,false);
-  assert.equal(ui.find('[data-photo-step="-1"]').disabled,true);
-  assert.equal(ui.find('[data-photo-step="1"]').disabled,false);
-  ui.find('[data-photo-step="1"]').click();
-  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 2");
+  assert.deepEqual(changed,[{group:records[0],photo:records[0].photos[0]}]);
 });
+
+test("사진이 한 장인 CCTV에서도 이전 CCTV의 사진으로 넘길 수 있다",t=>{
+  const records=[groups[0],{...groups[1],photos:[{label:"서쪽",url:"./assets/demo/cctv/west.jpg"}]}];
+  const ui=setup(t,{records});ui.open(siteB);
+  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 3 / 3");
+  assert.equal(ui.find('[data-photo-step="-1"]').hidden,false);
+  assert.equal(ui.find('[data-photo-step="-1"]').disabled,false);
+  assert.equal(ui.find('[data-photo-step="1"]').disabled,false);
+  ui.find('[data-photo-step="-1"]').click();
+  assert.equal(ui.find(".cctv-photo-site").textContent,groups[0].label);
+  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 3");
+  assert.match(ui.find(".cctv-photo-image").src,/south.jpg$/);
+});
+
+test("사진 선택 목록의 범위 밖 인덱스는 처음으로 순환하지 않는다",t=>{
+  const changed=[];
+  const ui=setup(t,{onPhotoChange:(group,photo)=>changed.push({group,photo})});
+  ui.open();
+  const select=ui.find("select");
+  select.value="1";
+  select.dispatchEvent(new ui.w.Event("change"));
+  const last=ui.find(".cctv-photo-image");
+  for(const value of ["2","-1","0.5","invalid"]){
+    const option=document.createElement("option");
+    option.value=value;
+    select.append(option);
+    select.value=value;
+    select.dispatchEvent(new ui.w.Event("change"));
+    assert.equal(ui.find(".cctv-photo-image"),last,"잘못된 선택값을 다음 화살표의 순환으로 처리하지 않는다");
+    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 2");
+    assert.equal(changed.length,2,"범위 밖·소수·숫자가 아닌 선택은 통지하지 않는다");
+    option.remove();
+  }
+  select.value="0";
+  select.dispatchEvent(new ui.w.Event("change"));
+  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 2");
+  assert.equal(changed.length,3);
+  assert.equal(changed.at(-1).photo,groups[0].photos[0],"정확한 인덱스 선택은 그대로 지원한다");
+});
+
+for(const native of [false,true]){
+  test(`${native ? "native" : "fallback"} 마지막 사진의 다음 화살표·방향키는 첫 CCTV 정보와 사진을 한 번 갱신한다`,t=>{
+    const changed=[],closed=[];
+    const records=[groups[0],{...groups[1],label:"합성 교차로",address:"검수용 합성 도로 2",
+      coordinates:[126.93,35.16],photos:[{label:"동쪽",capturedAt:"2026-09-28 11:00",
+        captureCoordinates:[126.9301,35.1602],url:"./assets/demo/cctv/east.jpg"}]}];
+    const ui=setup(t,{native,records,onPhotoChange:(group,photo)=>changed.push({group,photo}),
+      onClose:group=>closed.push(group)});
+    for(const method of ["click","keyboard"]){
+      ui.open(siteB);
+      const box=blankClickFixture(ui),last=ui.find(".cctv-photo-image");
+      const next=ui.find('[data-photo-step="1"]'),previous=ui.find('[data-photo-step="-1"]');
+      assert.equal(ui.find(".cctv-photo-count").textContent,"사진 3 / 3");
+      assert.equal(next.disabled,false,"다음 화살표는 마지막 사진에서도 활성 상태다");
+      ui.find(".cctv-photo-info-toggle").click();
+      ui.find('[data-photo-zoom="in"]').click();
+      assert.equal(ui.find(".cctv-photo-zoom-value").textContent,"125%");
+      const changedBefore=changed.length,closedBefore=closed.length;
+      if(method==="click") box.tap(850,400,next.querySelector("svg"));
+      else next.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}));
+      const first=ui.find(".cctv-photo-image");
+      assert.equal(box.dialog.open,true);
+      assert.equal(last.isConnected,false);
+      assert.match(first.src,/north.jpg$/);
+      assert.equal(first.alt,"합성 골목 입구 · 북쪽 현장 촬영 사진");
+      assert.equal(ui.find(".cctv-photo-site").textContent,records[0].label);
+      assert.equal(ui.find(".cctv-photo-site-address").textContent,records[0].address);
+      assert.equal(ui.find(".cctv-photo-site-location").textContent,"35.150240, 126.920150");
+      assert.equal(ui.find(".cctv-photo-direction").textContent,"북쪽");
+      assert.equal(ui.find(".cctv-photo-captured").textContent,"2026-09-28 10:00");
+      assert.equal(ui.find(".cctv-photo-capture-location").textContent,"35.150290, 126.920180");
+      assert.equal(ui.find(".cctv-photo-capture-basis").textContent,"현장 촬영 · GPS 추정 · 오차 약 3.3 m");
+      assert.equal(ui.find(".cctv-photo-info").hidden,false,"정보 패널을 연 상태를 유지한다");
+      assert.equal(ui.find("select").value,"0");
+      assert.equal(ui.find("select").selectedIndex,0);
+      assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 3");
+      assert.equal(ui.find(".cctv-photo-zoom-value").textContent,"100%");
+      assert.equal(box.stage.classList.contains("is-zoomed"),false);
+      assert.equal(changed.length,changedBefore+1,"한 번의 순환은 사진 변경을 정확히 한 번 통지한다");
+      assert.equal(changed.at(-1).group,records[0]);
+      assert.equal(changed.at(-1).photo,records[0].photos[0]);
+      assert.equal(closed.length,closedBefore+1,"마지막 CCTV 강조를 정리한다");
+      assert.equal(closed.at(-1),records[1]);
+      assert.equal(previous.disabled,true);
+      assert.equal(next.disabled,false);
+      previous.click();
+      previous.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true,cancelable:true}));
+      assert.equal(ui.find(".cctv-photo-image"),first,"첫 사진의 이전 조작은 마지막으로 순환하지 않는다");
+      last.dispatchEvent(new ui.w.Event("load"));
+      last.dispatchEvent(new ui.w.Event("error"));
+      assert.equal(ui.find(".cctv-photo-message").textContent,"사진을 불러오는 중입니다.");
+      ui.imageEvent("load");
+      assert.equal(first.hidden,false);
+      assert.equal(changed.length,changedBefore+1,"이전 조작·이미지 사건으로 변경 통지를 반복하지 않는다");
+    }
+  });
+}
 
 for(const native of [false,true]){
   test((native ? "native" : "fallback")+" 사진 안·확대 버튼은 유지하고 검은 여백 클릭만 닫는다",t=>{
@@ -329,7 +544,7 @@ for(const native of [false,true]){
     const box=blankClickFixture(ui);
     const toggle=ui.find(".cctv-photo-info-toggle"), icon=toggle.querySelector("svg");
     box.tap(125,125,icon);
-    assert.equal(box.dialog.open,true,"사진 왼쪽 위 아이콘 클릭은 여백 닫기로 처리하지 않는다");
+    assert.equal(box.dialog.open,true,"헤더 정보 아이콘 클릭은 여백 닫기로 처리하지 않는다");
     assert.equal(ui.find(".cctv-photo-info").hidden,false);
     assert.equal(toggle.querySelector("svg"),icon);
     box.tap(125,125,icon);
@@ -345,13 +560,26 @@ for(const native of [false,true]){
     assert.equal(box.dialog.open,false,"확대 후에도 남은 검은 여백은 닫힌다");
     assert.equal(document.activeElement,focus);
   });
-  test((native ? "native" : "fallback")+" 창 내부 패딩은 유지하고 창 밖 배경 클릭으로 닫는다",t=>{
+  test((native ? "native" : "fallback")+" 사진창 밖 지도 클릭·휠·방향키는 지도를 조작하고 사진을 유지한다",t=>{
     const ui=setup(t,{native}); ui.open();
     const box=blankClickFixture(ui);
     box.tap(90,90,box.dialog);
     assert.equal(box.dialog.open,true);
-    box.tap(20,20,native ? box.dialog : ui.find(".cctv-photo-backdrop"));
-    assert.equal(box.dialog.open,false);
+    const mapFocus=ui.find("#map-focus"), image=ui.find(".cctv-photo-image");
+    let clicks=0;
+    mapFocus.addEventListener("click",()=>clicks++);
+    mapFocus.focus();
+    box.tap(20,20,mapFocus);
+    assert.equal(clicks,1);
+    assert.equal(box.dialog.open,true,"지도 클릭 뒤에도 지도와 사진을 함께 본다");
+    for(const event of [new ui.w.WheelEvent("wheel",{deltaY:100,bubbles:true,cancelable:true}),
+      new ui.w.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true})]){
+      mapFocus.dispatchEvent(event);
+      assert.equal(event.defaultPrevented,false,"지도 조작을 가로채지 않는다");
+    }
+    assert.equal(ui.find(".cctv-photo-image"),image,"지도 방향키가 사진을 넘기지 않는다");
+    assert.equal(ui.find(".cctv-photo-zoom-value").textContent,"100%");
+    assert.equal(document.activeElement,mapFocus);
   });
 }
 
@@ -375,7 +603,7 @@ test("사진·검은 여백에서 시작한 드래그와 취소된 포인터는 
   assert.equal(box.dialog.open,false,"드래그·취소 뒤 새 여백 클릭은 정상 동작한다");
 });
 
-test("fallback에서 정보 아이콘이 첫 포커스이며 닫기 버튼 없이 Tab 순환을 유지한다",t=>{
+test("정보 아이콘으로 시작하되 Tab을 가두지 않고 지도에 옮긴 포커스를 유지한다",t=>{
   const ui=setup(t),mapFocus=ui.find("#map-focus");
   mapFocus.focus();ui.open();
   blankClickFixture(ui);
@@ -388,13 +616,161 @@ test("fallback에서 정보 아이콘이 첫 포커스이며 닫기 버튼 없�
   last.focus();
   const tab=new ui.w.KeyboardEvent("keydown",{key:"Tab",bubbles:true,cancelable:true});
   last.dispatchEvent(tab);
-  assert.equal(tab.defaultPrevented,true);
-  assert.equal(document.activeElement,toggle);
+  assert.equal(tab.defaultPrevented,false,"Tab으로 사진창 밖으로 이동할 수 있다");
+  assert.equal(document.activeElement,last,"jsdom은 브라우저의 기본 Tab 이동을 흉내내지 않는다");
   const back=new ui.w.KeyboardEvent("keydown",{key:"Tab",shiftKey:true,bubbles:true,cancelable:true});
   toggle.dispatchEvent(back);
-  assert.equal(back.defaultPrevented,true);
-  assert.equal(document.activeElement,last);
-  last.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
+  assert.equal(back.defaultPrevented,false);
+  const other=ui.find("#map-other");
+  other.focus();
+  other.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}));
   assert.equal(ui.find("dialog").open,false);
-  assert.equal(document.activeElement,mapFocus);
+  assert.equal(document.activeElement,other,"이미 지도 도구를 쓰는 중이면 처음 지점으로 되돌리지 않는다");
 });
+
+for(const native of [false,true]){
+  test(`${native ? "native" : "fallback"} 사진을 열고 바꿀 때만 현재 CCTV를 한 번 통지하고 닫힌 창은 통지하지 않는다`,t=>{
+    const changed=[],changedPhotos=[],closed=[];
+    const records=[groups[0],{...groups[1],coordinates:[126.93,35.15],
+      photos:[{label:"동쪽",url:"./assets/demo/cctv/east.jpg"}]}];
+    const ui=setup(t,{native,records,onPhotoChange:(group,photo)=>{
+      changed.push(group);changedPhotos.push(photo);
+    },onClose:group=>closed.push(group)});
+    assert.deepEqual(changed,[],"사진창 초기화만으로 이동하지 않는다");
+    ui.open();
+    assert.deepEqual(changed,[records[0]],"최초 열기에서 한 번 통지한다");
+    assert.equal(changedPhotos[0],records[0].photos[0],"열린 사진의 실제 객체를 두 번째 인자로 전달한다");
+    const box=blankClickFixture(ui);
+    ui.find('[data-photo-zoom="in"]').click();
+    const image=ui.find(".cctv-photo-image");
+    ui.find(".cctv-photo-info-toggle").click();
+    ui.find(".cctv-photo-info-toggle").click();
+    assert.deepEqual(changed,[records[0]],"이미지 로드·확대·정보 토글은 이동을 반복하지 않는다");
+    assert.equal(box.dialog.open,true);
+    assert.equal(ui.find(".cctv-photo-image"),image);
+    assert.equal(ui.find(".cctv-photo-zoom-value").textContent,"125%");
+    ui.find('[data-photo-step="1"]').click();
+    assert.deepEqual(changed,[records[0],records[0]],"같은 CCTV의 다른 사진도 한 번 통지한다");
+    assert.equal(changedPhotos[1],records[0].photos[1],"같은 CCTV라도 사진을 넘기면 새 사진 객체를 전달한다");
+    assert.notEqual(changedPhotos[0],changedPhotos[1]);
+    assert.deepEqual(closed,[],"같은 CCTV 사진 넘김으로 이전 강조를 정리하지 않는다");
+    image.dispatchEvent(new ui.w.Event("load"));
+    image.dispatchEvent(new ui.w.Event("error"));
+    ui.imageEvent("error");
+    ui.imageEvent("load");
+    ui.find("select").dispatchEvent(new ui.w.Event("change"));
+    assert.equal(changed.length,2,"늦은 load/error·현재 이미지 사건·같은 사진 선택으로 재통지하지 않는다");
+    ui.open();
+    assert.deepEqual(changed,[records[0],records[0],records[0]],"열려 있는 CCTV를 다시 열어도 한 번 통지한다");
+    assert.equal(changedPhotos[2],records[0].photos[0],"마커에서 다시 열면 첫 사진의 방향 근거를 전달한다");
+    assert.deepEqual(closed,[],"같은 CCTV를 다시 열 때는 강조를 유지한다");
+    ui.open(siteB);
+    assert.deepEqual(closed,[records[0]],"다른 CCTV를 열기 전에 이전 강조를 정리한다");
+    assert.deepEqual(changed,[records[0],records[0],records[0],records[1]]);
+    assert.equal(changedPhotos[3],records[1].photos[0]);
+    ui.find(".cctv-photo-close").click();
+    assert.deepEqual(closed,[records[0],records[1]],"close 사건과 닫기 함수가 중복 정리하지 않는다");
+    ui.find('[data-photo-step="-1"]').click();
+    ui.find('[data-photo-step="1"]').click();
+    ui.find("select").value="0";
+    ui.find("select").dispatchEvent(new ui.w.Event("change"));
+    ui.find("select").dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true,cancelable:true}));
+    ui.find("select").dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}));
+    assert.equal(changed.length,4,"닫힌 사진창의 선택·화살표·방향키는 통지하지 않는다");
+    ui.open();
+    assert.deepEqual(changed,[records[0],records[0],records[0],records[1],records[0]],"닫은 뒤 다시 열 때도 한 번 통지한다");
+    ui.find("dialog").dispatchEvent(new ui.w.Event("close"));
+    assert.equal(closed.length,2,"다시 연 뒤 이전 창의 늦은 close 사건은 무시한다");
+    assert.equal(changed.length,5);
+    ui.viewer.destroy();
+    assert.equal(closed.length,3,"뷰어 정리 때 열린 지점의 강조도 정리한다");
+    assert.equal(closed.at(-1),records[0]);
+    assert.equal(changed.length,5,"정리는 사진 변경으로 통지하지 않는다");
+  });
+}
+
+test("설치 좌표가 잘못된 사진도 원래 CCTV 그룹을 통지하고 빈 지점은 통지하지 않는다",t=>{
+  const changed=[];
+  const records=[undefined,[126],[181,35],[126,91],["126",35],[NaN,35]].map((coordinates,index)=>({
+    ...groups[0],siteId:`missing-${index}`,coordinates,
+  }));
+  const ui=setup(t,{records:[...records,groups[1]],onPhotoChange:group=>changed.push(group)});
+  for(const group of records){
+    ui.open(group.siteId);
+    assert.equal(changed.at(-1),group,"지도 지원 모듈이 설치 좌표를 검증하도록 원래 그룹을 전달한다");
+    assert.equal(ui.find("dialog").open,true);
+    assert.equal(ui.find(".cctv-photo-capture-location").textContent,"35.150290, 126.920180");
+  }
+  assert.deepEqual(changed,records);
+  ui.open(siteB);
+  ui.find("select").value="0";
+  ui.find("select").dispatchEvent(new ui.w.Event("change"));
+  ui.find('[data-photo-step="1"]').click();
+  ui.find("select").dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}));
+  assert.equal(ui.find(".cctv-photo-image"),null);
+  assert.deepEqual(changed,records,"빈 지점·빈 지점에서의 넘김 시도는 다른 사진의 CCTV로 이동하지 않는다");
+  assert.equal(ui.open("unregistered"),false);
+  assert.deepEqual(changed,records,"등록되지 않은 지점도 변경 사건을 만들지 않는다");
+});
+
+for(const native of [false,true]){
+  test(`${native ? "native" : "fallback"} 모든 사진 선택 방식은 현재 CCTV 정보와 변경 통지를 함께 갱신한다`,t=>{
+    const changed=[],closed=[],events=[];
+    const records=[groups[0],{
+      siteId:siteB,label:"합성 교차로",address:"검수용 합성 도로 2",coordinates:[126.93,35.16],photos:[
+        {label:"동쪽",url:"./assets/demo/cctv/east.jpg",captureCoordinates:[126.9301,35.1602]},
+        {label:"서쪽",url:"./assets/demo/cctv/west.jpg"},
+      ]
+    },{siteId:"missing",label:"설치 좌표 미제공",photos:[{label:"북쪽",url:"./assets/demo/cctv/unknown.jpg"}]}];
+    const ui=setup(t,{native,records,onPhotoChange:(group,photo)=>{
+      assert.equal(document.querySelector(".cctv-photo-site").textContent,group.label,"통지 전에 현재 CCTV 제목을 갱신한다");
+      assert.ok(group.photos.includes(photo),"현재 CCTV에 연결된 사진 객체를 전달한다");
+      assert.equal(document.querySelector(".cctv-photo-image").src,new URL(photo.url,document.location.href).href,
+        "사진 선택 방식과 관계없이 표시된 사진과 통지된 사진이 일치한다");
+      changed.push(group);events.push(["change",group.siteId]);
+    },onClose:group=>{closed.push(group);events.push(["close",group.siteId]);}});
+    ui.open();
+    const select=ui.find("select");
+    assert.equal(select.getAttribute("aria-label"),"사진 선택");
+    assert.equal(select.options.length,5);
+    assert.ok(select.options[2].textContent.includes(records[1].label));
+    assert.ok(select.options[2].textContent.includes("동쪽"));
+    assert.deepEqual(changed,[records[0]]);
+    ui.find(".cctv-photo-info-toggle").click();
+    ui.find('[data-photo-step="1"]').click();
+    assert.deepEqual(closed,[],"같은 CCTV의 다른 방향 사진은 기존 강조를 유지한다");
+    assert.deepEqual(changed,[records[0],records[0]]);
+    const oldImage=ui.find(".cctv-photo-image");
+    ui.find('[data-photo-step="1"]').click();
+    assert.deepEqual(closed,[records[0]],"다른 CCTV 사진으로 넘어갈 때만 이전 강조를 정리한다");
+    assert.deepEqual(changed,[records[0],records[0],records[1]],"다른 CCTV 사진으로 넘기면 새 그룹을 한 번 전달한다");
+    assert.deepEqual(events.slice(-2),[["close",records[0].siteId],["change",records[1].siteId]],"이전 강조를 정리한 뒤 새 사진을 통지한다");
+    assert.equal(ui.find(".cctv-photo-site").textContent,records[1].label);
+    assert.equal(ui.find(".cctv-photo-site-address").textContent,records[1].address);
+    assert.equal(ui.find(".cctv-photo-site-location").textContent,"35.160000, 126.930000");
+    assert.equal(ui.find(".cctv-photo-capture-location").textContent,"35.160200, 126.930100");
+    assert.equal(ui.find(".cctv-photo-info").hidden,false);
+    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 3 / 5");
+    assert.match(ui.find(".cctv-photo-image").src,/east.jpg$/);
+    oldImage.dispatchEvent(new ui.w.Event("error"));
+    assert.equal(ui.find(".cctv-photo-message").textContent,"사진을 불러오는 중입니다.");
+    assert.equal(changed.length,3);
+    ui.find('[data-photo-step="1"]').click();
+    assert.equal(changed.length,4,"같은 CCTV의 다음 사진도 한 번 통지한다");
+    assert.equal(changed.at(-1),records[1]);
+    select.value="4";select.dispatchEvent(new ui.w.Event("change"));
+    assert.equal(changed.length,5,"드롭다운으로 다른 CCTV를 고르면 한 번 통지한다");
+    assert.equal(changed.at(-1),records[2],"설치 좌표 결측도 이전 CCTV로 대신하지 않는다");
+    assert.equal(ui.find(".cctv-photo-site-location").textContent,"좌표 미제공");
+    select.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true,cancelable:true}));
+    assert.equal(ui.find(".cctv-photo-site").textContent,records[1].label);
+    assert.equal(changed.length,6,"방향키도 한 번 통지한다");
+    assert.equal(changed.at(-1),records[1]);
+    ui.open(siteB);
+    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 3 / 5","CCTV 마커는 해당 CCTV의 첫 사진을 연다");
+    assert.equal(changed.length,7,"마커에서 다시 열 때도 갤러리 현재 그룹을 통지한다");
+    ui.find(".cctv-photo-close").click();
+    assert.equal(closed.at(-1),records[1]);
+    assert.equal(changed.length,7);
+  });
+}
