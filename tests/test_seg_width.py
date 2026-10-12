@@ -14,7 +14,7 @@ golden 은 "리팩 전후가 같은가"만 본다. 지금 값이 **옳은가**�
 from pathlib import Path
 
 import pytest
-from shapely.geometry import LineString, MultiPoint, Polygon
+from shapely.geometry import LineString, MultiPoint, Polygon, box
 from shapely.ops import unary_union
 
 from firelane.seg.params import COV_MIN, SNAP_MAX, WMAX_CAP
@@ -31,10 +31,10 @@ def road(width_m: float, length: float = 100.0, y0: float = 0.0):
 EMPTY = unary_union([])          # 건물 0건. 운영에서도 None 이 아니라 빈 기하다.
 
 
-def engine(ngii1k=None, ngii=None, rw=None, bld=None, xn=None, xsec=None):
+def engine(ngii1k=None, ngii=None, rw=None, bld=None, xn=None, xsec=None, **kwargs):
     return WidthEngine(ngii1k, ngii, rw, EMPTY if bld is None else bld,
                        xn if xn is not None else MultiPoint([(-9999, -9999)]),
-                       xsec)
+                       xsec, **kwargs)
 
 
 CENTER = LineString([(0, 0), (100, 0)])
@@ -177,3 +177,210 @@ def test_engine_state_is_explicit():
     wx = engine(ngii1k=road(6.0))
     for f in ("ngii1k_u", "ngii_u", "rw_u", "bld_u", "xn", "xsec_poly"):
         assert hasattr(wx, f), f"{f} 가 엔진 상태에 없다"
+
+
+def test_trace_records_the_actual_selected_span_without_changing_width():
+    """감사 지도는 재구현한 선이 아닌 엔진이 실제로 채택한 선을 그린다."""
+    import json
+
+    wx = engine(ngii1k=road(6.0), rw=road(10.0))
+    trace = {}
+    result = wx.measure(CENTER, 50, trace=trace)
+    assert result == wx.measure(CENTER, 50)
+    assert trace["origin"] == trace["selected_point"] == [50, 0]
+    assert trace["normal"] == [0, 1]
+    assert trace["selected_source"] == "ngii1k"
+    assert trace["span"] == [[50, -3], [50, 3]]
+    assert trace["sources"]["silpok"]["span"] == [[50, -5], [50, 5]]
+    json.dumps(trace)  # 기하 객체를 별도 변환하지 않고 감사 자료로 저장할 수 있다.
+
+
+def test_cross_section_entering_intersection_is_rejected_without_source_fallback():
+    """표본점 밖의 교차부를 단면이 관통해도 제외한다. 다른 소스로 우회하지 않는다."""
+    xsec = box(40, 3, 60, 8)
+    walls = unary_union([box(-10, -7, 110, -6), box(-10, 6, 110, 7)])
+    wx = engine(ngii1k=road(10), ngii=road(4), xsec=xsec, bld=walls)
+    trace = {}
+    assert not xsec.covers(CENTER.interpolate(50))
+    a, b, src, pr, why, res = wx.measure(CENTER, 50, trace=trace)
+    assert (a, b, src, pr) == (None, None, None, (None, None, None))
+    assert why == trace["reason"] == "cross_section_intersection"
+    assert all(value[0] is None for value in res.values())
+    assert trace["span"] == [[50, -5], [50, 5]]
+    assert trace["selected_source"] == "ngii1k"
+    baseline = engine(ngii1k=road(10), xsec=xsec, reject_crossing_spans=False)
+    assert baseline.measure(CENTER, 50)[0] == 10
+
+
+@pytest.mark.parametrize("xsec", [box(40, 5, 60, 8), box(50, 1, 60, 4)])
+def test_cross_section_touching_intersection_boundary_remains_valid(xsec):
+    """끝점 접촉과 경계선을 따라 겹친 경우에는 교차부 내부를 잰 것이 아니다."""
+    assert engine(ngii1k=road(10), xsec=xsec).measure(CENTER, 50)[0] == 10
+
+
+def test_intersection_on_a_different_road_span_does_not_reject_selected_span():
+    surfaces = unary_union([road(6), road(6, y0=10)])
+    wx = engine(ngii1k=surfaces, xsec=box(40, 8, 60, 12))
+    assert wx.measure(CENTER, 50)[0] == 6
+
+
+def test_crossing_alternate_source_cannot_reenter_segment_source_selection():
+    """정상 주소스를 유지하되 구간별 대표 소스 후보에는 오염값을 남기지 않는다."""
+    wx = engine(ngii1k=road(4), ngii=road(10), xsec=box(40, 3, 60, 8))
+    trace = {}
+    a, _b, src, pr, why, res = wx.measure(CENTER, 50, trace=trace)
+    assert (a, src, pr, why) == (4, "ngii1k", (4, None, None), None)
+    assert res["ngii"][1] == "cross_section_intersection"
+    assert trace["sources"]["ngii"]["measured_width_m"] == 10
+
+
+def test_crossing_span_reason_is_preserved_in_width_samples():
+    wx = engine(ngii1k=road(10), xsec=box(-10, 3, 110, 8))
+    wmin, wmax, _fb, src, _dis, reason, cov = wx.widths(CENTER)
+    assert (wmin, wmax, src) == (None, None, None)
+    assert reason == "cross_section_intersection"
+    assert cov[2] and all(row["drop"] == reason for row in cov[2])
+
+
+@pytest.mark.parametrize("source", ["ngii1k", "ngii", "rw"])
+def test_excluded_strip_is_not_restored_by_seal_or_gap_merging(source):
+    """0.2m 제외면도 이미 seal된 모든 폭 소스에서 실제 경계로 유지한다."""
+    from firelane.seg.geom import _seal
+
+    surface = _seal([road(10)])
+    wx = engine(**{source: surface}, excluded_surface=box(-10, 1, 110, 1.2))
+    assert wx.measure(CENTER, 50)[0] == pytest.approx(6)
+    assert wx.widths(CENTER)[0] == pytest.approx(6)
+
+
+def test_point_on_excluded_surface_cannot_snap_or_fall_back_to_building_width():
+    walls = unary_union([box(-10, -7, 110, -6), box(-10, 6, 110, 7)])
+    wx = engine(ngii1k=road(10), ngii=road(12), rw=road(8), bld=walls,
+                excluded_surface=box(-10, -0.1, 110, 0.1))
+    a, b, src, pr, reason, _res = wx.measure(CENTER, 50)
+    assert (a, b, src, pr) == (None, None, None, (None, None, None))
+    assert reason == "excluded_surface_alignment"
+
+
+def test_snap_crossing_excluded_surface_cannot_fall_back_to_uncut_source():
+    wx = engine(ngii1k=box(-10, 1, 110, 5), ngii=road(10),
+                excluded_surface=box(-10, 0.4, 110, 0.6))
+    assert wx.measure(CENTER, 50)[:5] == (
+        None, None, None, (None, None, None), "excluded_surface_alignment")
+
+
+def test_excluded_alignment_is_not_hidden_by_remaining_valid_samples():
+    """불명인 병목 표본 하나를 버린 뒤 남은 넓은 폭으로 판정하지 않는다."""
+    wx = engine(ngii1k=road(10), excluded_surface=box(48, -0.1, 52, 0.1))
+    wmin, wmax, _fb, src, _dis, reason, cov = wx.widths(CENTER)
+    assert (wmin, wmax, src) == (None, None, None)
+    assert reason == "excluded_surface_alignment"
+    assert any(row["w"] == 10 for row in cov[2])
+    assert any(row["drop"] == reason for row in cov[2])
+
+
+def test_empty_exclusion_preserves_normal_roads_and_real_bottlenecks():
+    surfaces = [road(6), road(1.87)]
+    for surface in surfaces:
+        assert engine(ngii1k=surface).widths(CENTER) == engine(
+            ngii1k=surface, excluded_surface=EMPTY).widths(CENTER)
+
+
+@pytest.mark.parametrize("kind", ["accepted", "intersection", "no_value"])
+def test_sample_position_keeps_exact_distance_and_existing_display_precision(kind):
+    line = LineString([(0, 0), (1.35, 0)])
+    wx = engine(ngii1k=road(6) if kind != "no_value" else None,
+                xsec=box(-1, -1, 2, 1) if kind == "intersection" else None)
+    result = wx.widths(line)
+    assert len(result) == 7
+    assert len(result[6]) == 4
+    sample = result[6][2][0]
+    assert sample["s"] == .34
+    assert sample["s_exact"] == pytest.approx(.3375)
+    if kind == "accepted":
+        assert result[0] == 6
+        assert sample["w"] == 6
+        assert sample["drop"] is None
+    elif kind == "intersection":
+        assert sample["drop"] == "xsec"
+    else:
+        assert sample["w"] is None
+
+
+
+def test_crossing_removal_preserves_original_source_and_remaining_narrow_samples():
+    """표본 3→2로 희소 예외가 켜져 실폭 1.94m가 25m 소스로 바뀌면 안 된다."""
+    line = LineString([(0, 0), (13, 0)])
+    primary = box(-1, -12.5, 4, 12.5)
+    narrow = box(-1, -.97, 21, .97)
+    xsec = unary_union([box(.8, 2, 1.2, 3), box(3.6, 2, 3.8, 3),
+                       box(4.8, -.1, 5.2, .1)])
+    before = engine(ngii1k=primary, rw=narrow, xsec=xsec, reject_crossing_spans=False)
+    after = engine(ngii1k=primary, rw=narrow, xsec=xsec)
+    baseline, revised = before.widths(line), after.widths(line)
+    assert (baseline[0], baseline[3], baseline[6][3]) == (1.94, "silpok", 3)
+    assert baseline[6][0]["ngii1k"] == .4
+    assert (revised[0], revised[3], revised[6][3]) == (1.94, "silpok", 2)
+    assert revised[6][0]["ngii1k"] == .2
+    assert revised[6][0]["silpok"] == .4
+    # 표본마다 선택된 ngii1k의 25m와, 같은 지점에 살아 있는 silpok의
+    # 1.94m를 구별한다. 구간 대표 소스는 원래 선택한 silpok이다.
+    assert any(sample["w"] == 25 for sample in revised[6][2])
+
+
+def test_losing_original_source_cannot_fall_back_to_another_surviving_source():
+    line = LineString([(0, 0), (17, 0)])
+    xsec = unary_union([box(-2, 3, 5.1, 8), box(6, -.1, 12, .1)])
+    args = dict(ngii1k=box(-1, -5, 5, 5), rw=box(-1, -2, 21, 2), xsec=xsec)
+    baseline = engine(**args, reject_crossing_spans=False).widths(line)
+    revised = engine(**args).widths(line)
+    assert baseline[3] == "ngii1k"
+    assert revised[:6] == (None, None, False, None, None, "cross_section_intersection")
+    assert revised[6][0]["silpok"] == .4
+    assert revised[6][3] == 0
+    assert any(sample["w"] == 4 for sample in revised[6][2])
+
+
+def test_clear_evidence_counts_only_remaining_samples_of_original_source():
+    from firelane.seg.geom import verdict
+
+    line = LineString([(0, 0), (17, 0)])
+    xsec = unary_union([box(.8, 3, 1.2, 8), box(2.8, 3, 3.2, 8),
+                       box(6, -.1, 12, .1)])
+    wx = engine(ngii1k=box(-1, -5, 5, 5), rw=box(-1, -2, 21, 2), xsec=xsec)
+    revised = wx.widths(line)
+    assert (revised[0], revised[3], revised[6][3]) == (10, "ngii1k", 1)
+    assert sum(sample["w"] is not None for sample in revised[6][2]) == 3
+    assert verdict(revised[0], revised[1], revised[6][3]) != "clear"
+
+
+def test_no_crossing_removal_preserves_legacy_source_and_sample_count():
+    line = LineString([(0, 0), (17, 0)])
+    args = dict(ngii1k=box(-1, -5, 5, 5), rw=box(-1, -2, 21, 2),
+                xsec=box(6, -.1, 12, .1))
+    baseline = engine(**args, reject_crossing_spans=False).widths(line)
+    assert baseline[3] == "ngii1k"
+    assert baseline[6][3] == 5  # 이번 교차 제외가 없으면 종전 집계를 바꾸지 않는다.
+    assert engine(**args).widths(line) == baseline
+
+
+def test_unselected_crossing_is_in_source_snapshot_before_filtering():
+    wx = engine(ngii1k=road(4), ngii=road(10), xsec=box(40, 3, 60, 8))
+    snapshot = {}
+    measured = wx.measure(CENTER, 50, _source_snapshot=snapshot)
+    assert measured[0] == 4
+    assert measured[3] == (4, None, None)
+    assert snapshot["selected_source"] == "ngii1k"
+    assert snapshot["crossing_rejected"] is True
+    assert snapshot["sources"]["ngii"][0] == 10
+
+
+
+def test_crossing_only_untrusted_alternative_does_not_change_source_evidence():
+    wx = engine(ngii1k=road(4), ngii=box(-10, 3, 110, 13), xsec=box(40, 4, 60, 6))
+    snapshot = {}
+    measured = wx.measure(CENTER, 50, _source_snapshot=snapshot)
+    assert measured[0] == 4
+    assert measured[5]["ngii"][1] == "cross_section_intersection"
+    assert snapshot["sources"]["ngii"][3] > 2
+    assert snapshot["crossing_rejected"] is False

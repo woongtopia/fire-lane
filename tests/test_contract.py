@@ -6,6 +6,7 @@ UI(web/index.html)가 의존해도 되는 것만 여기서 고정한다.
 
 깨지면: GIS 쪽이 UI를 말없이 부순 것이다. 머지하기 전에 UI 담당과 합의할 것.
 """
+import hashlib
 import json
 from pathlib import Path
 
@@ -80,6 +81,15 @@ def test_schema_matches_data(seg):
     assert s["count"] == len(seg["features"]), "schema.count 와 실제 건수 불일치"
     assert s["crs"] == "EPSG:4326"
     assert set(s["fields"]) >= set(REQUIRED)
+
+
+def test_segment_schemas_identify_final_processed_data():
+    """웹 스키마도 고도 처리가 끝난 processed 원본의 해시를 보존한다."""
+    processed = ROOT / "data" / "processed"
+    expected = hashlib.sha256((processed / "segments.geojson").read_bytes()).hexdigest()
+    for directory in (processed, WEB):
+        schema = json.loads((directory / "segments.schema.json").read_text(encoding="utf-8"))
+        assert schema["sha256"] == expected, f"{directory}: 최종 원본과 스키마 해시 불일치"
 
 
 def test_buildings_have_height():
@@ -402,6 +412,7 @@ def test_verdict_matches_rules_for_every_segment():
 
     여기서 재현하는 규칙 — 정본은 seg/geom.py verdict() 와 segments.py 다.
 
+      0. min/max 없음 · unknown_reason=width  unknown   단면 검토 보류
       1. wmax < 3.0                        blocked   담이 소방차보다 좁다
       2. wmax 없음 · wmin < 3.0 ·
          road_bt < 3.0                     blocked   ★ 두 근거 독립 일치
@@ -433,7 +444,7 @@ def test_verdict_matches_rules_for_every_segment():
     #   "표본 1개 방어" 18구간이 규칙 위반으로 잡혔다. 판정은 멀쩡했고
     #   검사가 못 읽은 것이었다. 없으면 통과가 아니라 실패해야 한다.
     need = {"width_min_m", "width_max_m", "road_bt_m", "n_sample",
-            "cv_feasible", "verdict"}
+            "cv_feasible", "verdict", "unknown_reason"}
     missing = need - set(feats[0]["properties"])
     assert not missing, (
         f"segments.geojson 에 컬럼이 없다: {sorted(missing)}\n"
@@ -448,7 +459,10 @@ def test_verdict_matches_rules_for_every_segment():
         ns = x.get("n_sample")
         ns = int(ns) if ns not in (None, "") else None
 
-        if wmax is not None and wmax < TRUCK:
+        if wmin is None and wmax is None and x.get("unknown_reason") == "width":
+            # 측정 불가 사유는 명목폭 단독 판정보다 먼저 보존한다(결정 268).
+            exp = "unknown"
+        elif wmax is not None and wmax < TRUCK:
             exp = "blocked"
         elif (wmax is None and (wmin is None or wmin < TRUCK)
               and bt is not None and bt < TRUCK):
@@ -471,6 +485,31 @@ def test_verdict_matches_rules_for_every_segment():
     assert not bad, (
         f"판정이 규칙과 어긋난 구간 {len(bad)}개\n  "
         + "\n  ".join(bad[:15]))
+
+
+
+@pytest.mark.parametrize("wmin,wmax,reason,value,valid", [
+    (None, None, "width", "unknown", True),
+    (None, None, None, "unknown", False),
+    (None, None, "width", "blocked", False),
+    (1.87, 2.25, "width", "unknown", False),
+])
+def test_review_contract_requires_missing_width_and_explicit_reason(
+        tmp_path, monkeypatch, wmin, wmax, reason, value, valid):
+    """단면 보류를 허용하되 사유 누락과 실제 좁은 폭의 오분류를 잡는다."""
+    output = tmp_path / "web" / "data"
+    output.mkdir(parents=True)
+    properties = dict(seg_id="SYNTHETIC", road_name="합성도로", width_min_m=wmin,
+                      width_max_m=wmax, road_bt_m=2.0, n_sample=0,
+                      cv_feasible=False, verdict=value, unknown_reason=reason)
+    (output / "segments.geojson").write_text(
+        json.dumps({"features": [{"properties": properties}]}), encoding="utf-8")
+    monkeypatch.setitem(globals(), "ROOT", tmp_path)
+    if valid:
+        test_verdict_matches_rules_for_every_segment()
+    else:
+        with pytest.raises(AssertionError, match="판정이 규칙과 어긋난"):
+            test_verdict_matches_rules_for_every_segment()
 
 
 def test_marker_popup_declaration_is_used():

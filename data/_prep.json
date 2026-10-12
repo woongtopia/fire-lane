@@ -232,7 +232,55 @@
    "hangul_ratio": 0.3348,
    "notes": [],
    "at": "2026-09-01T23:16:35+09:00"
+  },
+  "nfa/nfa_dispatch_119_jngj-dongmyeong_20260903.csv": {
+   "key": "nfa_dispatch_119",
+   "src_sha256": "740dedf4e0c6f6de0424971e59391c04f6e58d9f37747fa6d822352471950371",
+   "dst_sha256": "e572bd001a92157b29593580472993cc8586f034097733a21053ec4cae58026d",
+   "src_encoding": "utf-8-sig",
+   "src_newline": "lf",
+   "dst_encoding": "utf-8",
+   "dst_newline": "lf",
+   "hangul_ratio": 0.1391,
+   "notes": [],
+   "at": "2026-10-12T14:32:17+09:00"
+  },
+  "nfa/nfa_rescue_jngj-dongmyeong_20260903.csv": {
+   "key": "nfa_rescue",
+   "src_sha256": "66cd210b56f6fb13f4dbd7f26b560e2059936e34f4a06a38a9b3ce820d7363f5",
+   "dst_sha256": "be0ce80de28f6b4e7840d5ec4ae52368ec10f52eb2f1b57fb10561571d07d502",
+   "src_encoding": "utf-8-sig",
+   "src_newline": "lf",
+   "dst_encoding": "utf-8",
+   "dst_newline": "lf",
+   "hangul_ratio": 0.116,
+   "notes": [],
+   "at": "2026-10-12T14:32:17+09:00"
+  },
+  "nfa/nfa_fire_incident_jngj-donggu_20260903.csv": {
+   "key": "nfa_fire_incident",
+   "src_sha256": "c1f98a86160ef4f7d545d609ac953e33a288ad4d8113e25b45f0371e95f2f621",
+   "dst_sha256": "7ebfcb62b453bbb093401c2b561a9ca7008eb2fcfc6632d5f32884840f69ae74",
+   "src_encoding": "utf-8-sig",
+   "src_newline": "lf",
+   "dst_encoding": "utf-8",
+   "dst_newline": "lf",
+   "hangul_ratio": 0.2864,
+   "notes": [],
+   "at": "2026-10-12T14:32:17+09:00"
+  },
+  "nfa/nfa_target_building_jngj-dongmyeong_20260903.csv": {
+   "key": "nfa_target_building",
+   "src_sha256": "d85ec9f5b7fbdca363c3fb2a569aee5cca8d139169f54f00aee1b8f11f934394",
+   "dst_sha256": "de004d05808e35772bd9c2caa467b11a9390db1a0b6f81a613631a028062b51b",
+   "src_encoding": "utf-8-sig",
+   "src_newline": "mixed",
+   "dst_encoding": "utf-8",
+   "dst_newline": "lf",
+   "hangul_ratio": 0.329,
+   "notes": [],
+   "at": "2026-10-12T14:32:17+09:00"
   }
  },
- "at": "2026-09-01T23:16:35+09:00"
+ "at": "2026-10-12T14:37:30+09:00"
 }

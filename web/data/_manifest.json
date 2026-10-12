@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-09-30T17:45:47+09:00",
+  "generated_at": "2026-10-12T15:13:07+09:00",
   "note": "publish_web.py 산출물. 손으로 고치지 마라 — 다음 실행에 덮어써진다.",
   "source": {
     "segments.geojson": {
-      "sha256": "cd28984b0c3a63ab032bf7981aeb6f2d1b86d86727ee95ea1a8e51a499210ad8",
-      "bytes": 1219848
+      "sha256": "e7b5535aa35a5e8ffa25502a90d2aae6c71f4e4d4e0bbbeb5420c14ddc0f0c5b",
+      "bytes": 1253872
     },
     "segments.schema.json": {
-      "sha256": "de2f96d70921750f67ae4b5e314bb577ffd67476c453cd5fc77b4d873d3a75bb",
-      "bytes": 5330
+      "sha256": "5cb6956d006448959876cd14e5ad24f39ad4e07c724b790dbacd5ce8efbc0809",
+      "bytes": 5352
     },
     "_manifest.json": {
       "sha256": "74696960c0a3e46c841298a4baf048b87219b02d7b62643a2e37df1150dab340",
@@ -49,16 +49,16 @@
       "bytes": 525100
     },
     "route_vehicle.json": {
-      "sha256": "1e08460684e47a07685eb14a85360b16b17ca3f0a18275ba57431793d0b6c31b",
-      "bytes": 96651
+      "sha256": "81a62abf6647bbe4c635e59306e1cf80e087d2f62ed4cc1e38b0b6d3d3559439",
+      "bytes": 96740
     },
     "segments.geojson": {
-      "sha256": "34dc3c2ece9686a8d35ecc6ace733d16b357c4284201fe8c50fab9528fa7e93e",
-      "bytes": 1031413
+      "sha256": "f40331ea8c4ef819a6796e787a6d275a6f7ee76c08edf0844059bc4fbe8cf0e0",
+      "bytes": 1054166
     },
     "segments.schema.json": {
-      "sha256": "03be5e599a7b8b08295e2abe50d907aaa02a64154946498241498acaf85a8502",
-      "bytes": 5125
+      "sha256": "029b930539283d3e5c3e615d33f7c6745c7c60395418c21d4f84341614cfbf77",
+      "bytes": 5147
     },
     "stations.geojson": {
       "sha256": "fcae4cdae12a84abea5335ccbe66d293733b24b24b4edcb228447c21cf0d4781",
@@ -73,7 +73,7 @@
       "bytes": 349
     },
     "view.json": {
-      "sha256": "38b3fda7ab8dd4eaa6ab1a3c86c6ab999fd74d2567185edeb821b093c7351bcf",
+      "sha256": "ecc661755b5a5bc61997b1416eb3b2e2dcac6cea07e11eae2a36b417c74156f9",
       "bytes": 590
     }
   },
@@ -112,5 +112,5 @@
     }
   },
   "tiles_digest": "8e55743fd69a7048",
-  "total_mb": 29.11
+  "total_mb": 29.13
 }

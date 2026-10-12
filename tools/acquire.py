@@ -112,9 +112,23 @@ def sha256(p: Path, chunk: int = 1 << 20) -> str:
 def load_ledger() -> dict:
     if LEDGER.exists():
         try:
-            return json.loads(LEDGER.read_text(encoding="utf-8"))
+            data = json.loads(LEDGER.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             pass
+        else:
+            # 예전 Windows 키도 같은 파일로 검증한다. 서로 다른 기록을
+            # 덮어쓰면 손상된 raw 를 새 기준으로 승인할 수 있으므로 멈춘다.
+            files, original_keys = {}, {}
+            for key, record in data["files"].items():
+                rel = key.replace("\\", "/")
+                if rel in files and files[rel] != record:
+                    raise ValueError(
+                        f"sha 대장 키 충돌: {original_keys[rel]!r}, {key!r} — "
+                        "같은 파일의 기록이 다릅니다. 원래 SHA를 확인해야 합니다.")
+                files[rel] = record
+                original_keys[rel] = key
+            data["files"] = files
+            return data
     return {"files": {}}
 
 
@@ -324,7 +338,12 @@ def cmd_verify() -> int:
     ★ 크기가 아니라 내용을 본다. `normalize_raw` 의 "이미 있음" 은 크기만
       봐서, 같은 크기로 잘린 파일을 통과시킨다.
     """
-    led = load_ledger()["files"]
+    try:
+        ledger = load_ledger()
+    except ValueError as exc:
+        print(col(str(exc), "r"))
+        return 1
+    led = ledger["files"]
     files = raw_files()
     if not files:
         print(col(f"raw 가 비었다: {RAW}", "r"))
@@ -333,7 +352,7 @@ def cmd_verify() -> int:
         print(col("sha 대장이 없다 — 지금 만든다 (기준선)", "y"))
         d = {"files": {}}
         for p in files:
-            d["files"][str(p.relative_to(RAW))] = {
+            d["files"][p.relative_to(RAW).as_posix()] = {
                 "sha256": sha256(p), "bytes": p.stat().st_size}
             print(f"  {col('기록', 'd')}  {p.relative_to(RAW)}")
         save_ledger(d)
@@ -342,7 +361,7 @@ def cmd_verify() -> int:
 
     bad, new = [], []
     for p in files:
-        rel = str(p.relative_to(RAW))
+        rel = p.relative_to(RAW).as_posix()
         want = led.get(rel)
         if want is None:
             new.append(rel)
@@ -377,20 +396,20 @@ def cmd_verify() -> int:
         print(f"  {col('대장에 없음', 'y')}  {rel}   (--verify 를 다시 돌리면 기록된다)")
     if not (bad or gone):
         print(f"  {col('전부 일치', 'g')}")
-        if new or moved:
-            led2 = load_ledger()
-            for rel in new:
-                p = RAW / rel
-                led2["files"][rel] = {"sha256": sha256(p), "bytes": p.stat().st_size}
-            # 격리된 것은 대장에서 뺀다. 대장은 **raw 의 현재 상태**를 말한다 —
-            # 무엇이 있었는지의 역사는 sources.yaml 의 retired 가 맡는다.
-            for rel in moved:
-                led2["files"].pop(rel, None)
-            save_ledger(led2)
-            if new:
-                print(f"  {col(f'새 파일 {len(new)}개 기록', 'd')}")
-            if moved:
-                print(f"  {col(f'격리분 {len(moved)}개 대장에서 제거', 'd')}")
+        for rel in new:
+            p = RAW / rel
+            led[rel] = {"sha256": sha256(p), "bytes": p.stat().st_size}
+        # 격리된 것은 대장에서 뺀다. 대장은 **raw 의 현재 상태**를 말한다 —
+        # 무엇이 있었는지의 역사는 sources.yaml 의 retired 가 맡는다.
+        for rel in moved:
+            led.pop(rel, None)
+        # 해시 대조가 성공한 뒤에만 옛 키·동일 중복을 정리한다.
+        # 이미 정규화된 대장은 save_ledger 가 내용 비교 후 그대로 둔다.
+        save_ledger(ledger)
+        if new:
+            print(f"  {col(f'새 파일 {len(new)}개 기록', 'd')}")
+        if moved:
+            print(f"  {col(f'격리분 {len(moved)}개 대장에서 제거', 'd')}")
         return 0
     print(col("\n★ 손상되거나 바뀐 파일이 있다. raw 는 불변이어야 한다.", "r"))
     print("  landing 원본이 남아 있으면 --stage 로 다시 넣고, 없으면 재취득하라.")
@@ -456,7 +475,7 @@ def cmd_stage(dry: bool) -> int:
     from firelane import naming as _nm
     _bad = []
     for q in raw_files():
-        _rel = str(q.relative_to(RAW))
+        _rel = q.relative_to(RAW).as_posix()
         _folder, _, _fn = _rel.partition("/")
         _ok, _msgs = _nm.check(_fn, folder=_folder)
         if _msgs:

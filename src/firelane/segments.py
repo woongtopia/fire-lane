@@ -377,6 +377,53 @@ def _write_scope(poly, corridors, stations) -> None:
     print(f"스코프 {scope.area / 1e6:.3f}km2 -> {dst.name}")
 
 
+def requires_width_review(result):
+    """측정 불가 단면을 명목폭이나 이웃 폭으로 채우지 않는다."""
+    review_reasons = {"cross_section_intersection", "excluded_surface_alignment"}
+    return result[0] is None and (
+        result[5] in review_reasons
+        or any(row.get("drop") in review_reasons for row in result[6][2])
+    )
+
+
+def classify_width_result(geometry, result, road_name, road_bt, cctv_assessor):
+    """생산과 읽기 전용 폭 검수에서 같은 정적 판정·CCTV 후처리를 쓴다.
+
+    교차부를 관통한 단면과 제외면 정렬 실패는 폭의 증거가 아니다.
+    이 경우 명목폭 단독으로 blocked를 만들거나 fragment로 흡수하지 않는다.
+    공개 사유 어휘는 기존 unknown/width를 유지하고 상세 원인은 표본에 둔다.
+    """
+    wmin, wmax, _, _, _, _, (_, _, _, nreg) = result
+    assessment = cctv_assessor.assess(geometry, road_name)
+    reason = None
+    if requires_width_review(result):
+        value, reason = "unknown", "width"
+    else:
+        value = verdict(wmin, wmax, nreg)
+        if geometry.length < MIN_SEG_LEN and wmin is None:
+            value = "fragment"
+        if (wmax is None and (wmin is None or wmin < TRUCK)
+                and road_bt is not None and road_bt < TRUCK):
+            value = "blocked"
+        if value == "needs_cv" and not assessment.feasible:
+            if assessment.exclusion_reason:
+                reason = assessment.exclusion_reason
+            elif wmin is None:
+                reason = "width"
+            elif wmin >= TRUCK + 2 * PARK:
+                reason = "no_cctv_single"
+            elif wmin < TRUCK:
+                reason = ("no_cctv_narrow" if road_bt is not None and road_bt < TRUCK
+                          else "no_cctv_thin")
+            else:
+                reason = "no_cctv_band"
+            value = "unknown"
+        elif value == "unknown":
+            reason = "width"
+    return dict(verdict=value, unknown_reason=reason,
+                cctv_dist_m=assessment.distance_m, cv_feasible=bool(assessment.feasible))
+
+
 def main():
     emd = load("boundary_emd")
     poly = shapely.make_valid(emd.loc[emd.EMD_CD == EMD_CD, "geometry"].iloc[0])
@@ -592,7 +639,7 @@ def main():
     _mrg = []
     for _pass in range(0 if NO_MERGE else MERGE_PASS):
         _todo = [uid for uid in list(units)
-                 if uid in W and W[uid][0] is None]
+                 if uid in W and W[uid][0] is None and not requires_width_review(W[uid])]
         if not _todo:
             break
         _n_moved = 0
@@ -608,6 +655,8 @@ def main():
                 for vid in list(node2u.get(nd, ())):
                     if vid == uid or vid not in units or nd not in units[vid]["ends"]:
                         continue
+                    if vid in W and requires_width_review(W[vid]):
+                        continue  # 검토할 단면을 이웃의 정상 폭에 흡수하지 않는다.
                     dv = _dirv(units[vid]["geom"], nd)
                     if dv is None:
                         continue
@@ -656,7 +705,6 @@ def main():
         if not g.intersects(keep):
             continue
         sid = f"DM{i:05d}"
-        short = g.length < MIN_SEG_LEN
         if uid not in W:
             W[uid] = widths(g)          # 병합으로 범위 안에 들어온 단위
         wmin, wmax, fb, wsrc, wdis, wfail, (wcov, wnt, wrows, wneff) = W[uid]
@@ -669,94 +717,9 @@ def main():
         #   `sid`(DM00001)를 쓴다. 그것이 `rec` 의 키이자 `g.seg_id` 다.
         _SAMPLES[sid] = wrows
         _road_nm, _road_side, _road_bt = _rnx.match(g)
-        # ★ 2026-08-24 회수(a64a8c5, 2026-08-19). 종전에는 wnt(**시도**
-        #   표본 수)를 넘겼다. verdict 의 '표본 1개로는 clear 를 주지
-        #   않는다' 규칙은 **값이 나온** 표본을 세야 한다.
-        #
-        #       DM02647 구성로238번길
-        #         시도 18 · 유효 1(width_cov 0.056) · wmin 10.51m
-        #         도로대장 명목폭 2.0m
-        #       근거 하나로 clear 가 나갔다. clear 는 '영상판정조차 필요
-        #       없다' 는 가장 강한 주장이라 근거가 필요하다.
-        #
-        #   ★ 파라미터 이름이 처음부터 `nreg` 였다. 이름이 맞지 않는 것을
-        #     아무도 못 봤다. 이 수정은 2026-08-19 에 이미 있었으나
-        #     feat/audit-eval-wmin 브랜치에 갇혀 있었다(#40 계열).
-        v = verdict(wmin, wmax, wneff)
-        if short and wmin is None:
-            v = "fragment"
-
-        # ── 도로대장 명목폭에 의한 확정 (2026-08-18 적용 범위 확대) ──
-        # verdict() 는 blocked 를 wmax 로만 낸다. wmax 가 없으면 아무리 좁아도
-        # blocked 로 갈 길이 없다. 결손 496건 중 도로 폭 3.0m 미만이 160건이며
-        # 그중 blocked 는 0 이었다(대조군은 24%). 폭 0.38m 짜리가 "CCTV 가 없어
-        # 판정 보류"로 표시됐다. 결손이 관대한 쪽으로 해석되고 있었다.
-        #
-        # 종전에는 아래 `elif v == "unknown"` 가지에만 걸려 적용이 2건이었다.
-        # 그 가지는 wmin 조차 없는 구간만 오는데, 실제로 막힌 것은
-        # **wmin 은 있고 wmax 가 없는** 구간이다.
-        #
-        # 두 근거가 독립적으로 일치할 때만 건다.
-        #     실측 노면폭 < TRUCK   그리고   도로대장 명목폭 < TRUCK
-        # 대장폭 단독으로 실측을 뒤집지 않는다(§3-3 원칙). 실측이 3.0 이상인데
-        # 대장이 미만인 모순 6건은 이 규칙에 걸리지 않는다.
-        #
-        # CCTV 강등보다 앞에 둔다. blocked 는 도면으로 확정되므로 카메라 유무와
-        # 무관하다. 뒤에 두면 needs_cv → no_cctv 로 먼저 내려가 이 규칙을 비껴간다.
-        if (wmax is None
-                and (wmin is None or wmin < TRUCK)
-                and _road_bt is not None and _road_bt < TRUCK):
-            v = "blocked"
-
-        # 위치 후보 거리와 승인된 별도 골목 제외를 함께 확인한다.
-        # 실제 촬영 방향·가림을 자동 추정하는 규칙은 아니다.
-        cctv_assessment = cctv_assessor.assess(g, _road_nm)
-        d_cctv, cv_ok = cctv_assessment.distance_m, cctv_assessment.feasible
-
-        # needs_cv 인데 CCTV 사각이면 영상판정이 성립하지 않는다.
-        # 도면으로도 확정 못 하고 영상으로도 확정 못 하므로 unknown 이다.
-        # blocked / clear 는 도면만으로 확정되므로 CCTV 와 무관하다.
-        # ★ 2026-08-22. unknown 352구간이 전부 "no_cctv" 하나였다.
-        #   화면에서 회색 한 덩어리로 보이지만 안에는 성격이 다른 넷이 있다.
-        #   판정은 전부 정당하다 — 확인한 결과 오분류는 0건이었다. 다만
-        #   "왜 회색인가" 를 화면이 설명하지 못했다.
-        #
-        #     no_cctv_narrow  62  노면 < 3.0 이고 **대장폭도** < 3.0 이다.
-        #                         두 근거가 일치하는데도 blocked 가 아닌 이유는
-        #                         담~담이 3.0 이상이기 때문이다. 갓길로 지날
-        #                         여지가 있어 도면만으로 확정하지 않는다.
-        #                         (62건 전부 wmax >= 3.0 · 최대 17.26m)
-        #     no_cctv_thin   128  노면만 < 3.0 이고 대장폭은 3.0 이상이거나
-        #                         없다. 근거가 하나뿐이라 더 약하다.
-        #                         §3-3 — 대장폭 단독으로 실측을 뒤집지 않는다.
-        #     no_cctv_band   152  3.0~7.0 대역. 주정차 여부로 갈린다.
-        #                         영상판정의 본래 대상이다.
-        #     no_cctv_single  10  wmin >= 7.0 인데 정규표본이 1개라 clear 를
-        #                         보류했다. DM02825 사고(2.7m 구간이 표본
-        #                         하나로 42.1m → clear)의 방어다.
-        #     width          128  폭 산출 자체가 안 됐거나 근거가 하나다.
-        #
-        #   ★ 색은 바뀌지 않는다. 판정도 바뀌지 않는다. 툴팁만 정확해진다.
-        reason = None
-        if v == "needs_cv" and not cv_ok:
-            if cctv_assessment.exclusion_reason:
-                reason = cctv_assessment.exclusion_reason
-            elif wmin is None:
-                reason = "width"
-            elif wmin >= TRUCK + 2 * PARK:
-                reason = "no_cctv_single"      # 표본 부족으로 clear 보류
-            elif wmin < TRUCK:
-                # 대장폭이 같이 좁으면 근거 2개, 아니면 1개다. 갈라 적는다.
-                reason = ("no_cctv_narrow"
-                          if _road_bt is not None and _road_bt < TRUCK
-                          else "no_cctv_thin")
-            else:
-                reason = "no_cctv_band"        # 3~7m. 주정차로 갈린다
-            v = "unknown"
-        elif v == "unknown":
-            # ROAD_BT 에 의한 확정은 위로 올렸다. 여기 남은 unknown 은
-            # 대장폭도 없거나 3.0m 이상인 구간이다.
-            reason = "width"
+        classification = classify_width_result(g, W[uid], _road_nm, _road_bt, cctv_assessor)
+        v, reason = classification["verdict"], classification["unknown_reason"]
+        d_cctv, cv_ok = classification["cctv_dist_m"], classification["cv_feasible"]
 
         rec[sid] = dict(seg_id=sid, width_min_m=wmin, width_max_m=wmax,
                         verdict=v, unknown_reason=reason,

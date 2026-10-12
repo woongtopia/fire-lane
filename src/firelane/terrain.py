@@ -12,6 +12,7 @@ OUT   processed/dem_scope.tif · web/data/terrain/**  (Terrain-RGB 타일)
       processed/segments_5186.gpkg
       ★ processed/segments.geojson 에 z 를 **덧쓴다.** 이 줄이 없어서
         2026-08-18 에 `--only publish` 로 z 가 소실됐다
+      processed/segments.schema.json  (z 반영 후 GeoJSON 해시 갱신)
       ★ web/data/view.json 에 demBounds 를 덧쓴다 (publish 산출. 후진 의존)
       ★ processed/_manifest.json 에 terrain 기록을 덧쓴다
       processed/_manifest.json 의 terrain 절
@@ -55,6 +56,7 @@ from rasterio.windows import from_bounds
 
 from firelane import quiet_gdal  # noqa: F401  GDAL cp949 로그 잡음 억제. rasterio 보다 먼저
 from firelane.paths import PROCESSED, RAW, ROOT
+from firelane.seg.report import write_schema
 
 OUT = PROCESSED
 
@@ -263,6 +265,9 @@ def main():
         g.to_file(f, driver="GPKG", layer=key)
         if (OUT / f"{key}.geojson").exists():
             g.to_crs(4326).to_file(OUT / f"{key}.geojson", driver="GeoJSON")
+            if key == "segments":
+                # z를 덧쓴 최종 바이트와 계약의 해시를 함께 갱신한다.
+                write_schema(g, OUT / "segments.geojson", OUT / "segments.schema.json")
         touched.append(key)
         print(f"[OK     ] {key:22} z {g.z.min():.1f} ~ {g.z.max():.1f} m")
 
