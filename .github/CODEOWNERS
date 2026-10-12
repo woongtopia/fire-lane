@@ -32,6 +32,7 @@
 /web/js/segmentation-line.js @marscoolcat @gayeoniii
 /web/js/road-roi.js       @marscoolcat @gayeoniii
 /web/js/road-minimum.js   @marscoolcat @gayeoniii
+/web/js/package.json        @marscoolcat @gayeoniii  # !strict
 /web/js/app.js           @gayeoniii          # !strict
 /web/README.md           @marscoolcat @gayeoniii
 /web/config.js           @marscoolcat @gayeoniii  # !strict
