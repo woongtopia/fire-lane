@@ -633,3 +633,5 @@ Actions에서 **정식 지도 배포**는 `main` 지도, **개발자용 지도 �
 
 머리의 [문서 정본](#문서-정본) 표가 정본이다.
 어긋나면 `uv run python tools/doc_fsck.py` 가 운다.
+
+<!-- Temporary verification for issue #266. Do not merge. -->
