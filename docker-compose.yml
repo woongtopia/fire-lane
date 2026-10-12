@@ -36,7 +36,26 @@ services:
       interval: 10s
       timeout: 3s
       retries: 3
-
+  db:
+    image: postgres:18.6-bookworm
+    profiles: ["db"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:15432:5432"
+    environment:
+      POSTGRES_DB: firelane
+      POSTGRES_USER: firelane_admin
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin_password
+    secrets:
+      - postgres_admin_password
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
   etl:
     build: .
     profiles: ["etl"]
@@ -51,3 +70,10 @@ services:
       - ./data:/app/data
       - ./src:/app/src
       - "${FIRE_LANE_DATA:-./data}:/data:ro"
+
+volumes:
+  postgres_data:
+
+secrets:
+  postgres_admin_password:
+    file: ./.secrets/postgres_admin_password.txt
