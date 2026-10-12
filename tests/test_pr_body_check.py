@@ -32,7 +32,10 @@ PARAM 없음
 """
 from __future__ import annotations
 
+import json
+from io import StringIO
 from pathlib import Path
+from types import SimpleNamespace
 
 import pr_body_check as P
 import pytest
@@ -63,6 +66,7 @@ def _filled(*, look: str = POINT, out: bool = True, con: bool = True,
         b = b.replace("- [ ] 안 바뀐다", "- [x] 안 바뀐다", 1)
     if con:
         b = b.replace("- [ ] 안 건드린다", "- [x] 안 건드린다", 1)
+    b = b.replace("- [ ] 충돌 없음", "- [x] 충돌 없음", 1)
     if checklist:
         for frag in ("- [ ] `git config", "- [ ] 아침에",
                      "- [ ] base 브랜치", "- [ ] CI 초록불"):
@@ -92,7 +96,8 @@ def test_details_blocks_are_outside_every_section():
     사람이 빨간불을 보고 어디를 고칠지 안다.
     """
     b = P._strip_comments(_filled())
-    for title in ("리뷰어가 볼 곳", "산출물이 바뀌는가", "계약을 건드리는가"):
+    for title in ("리뷰어가 볼 곳", "산출물이 바뀌는가", "계약을 건드리는가",
+                  "충돌 해결 기록"):
         sec = P._section(b, title)
         assert "<details>" not in sec, (
             f"`{title}` 절이 `<details>` 블록까지 삼킨다.\n"
@@ -126,3 +131,136 @@ def test_no_path_fails():
 
 def test_empty_body_fails():
     assert P.check("")
+
+
+def test_conflict_choice_cannot_be_removed_or_left_unchecked():
+    filled = _filled()
+    assert P.check(filled.replace("- [x] 충돌 없음", "- [ ] 충돌 없음", 1))
+    prefix, suffix = filled.split("## 충돌 해결 기록", 1)
+    without_record = prefix + "---" + suffix.split("---", 1)[1]
+    assert P.check(without_record)
+
+
+def test_ci_blocks_when_remote_conflict_history_cannot_be_read(monkeypatch, capsys):
+    event = json.dumps({"pull_request": {"number": 12, "body": _filled()}})
+    monkeypatch.setattr(P, "Path", lambda _path: SimpleNamespace(exists=lambda: True))
+    monkeypatch.setattr(P, "open", lambda *_args, **_kwargs: StringIO(event), raising=False)
+    monkeypatch.setenv("GITHUB_EVENT_PATH", "event.json")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "woongtopia/fire-lane")
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    monkeypatch.setattr(P.sys, "argv", ["pr_body_check.py", "--check-conflicts"])
+
+    def unavailable(_token):
+        raise RuntimeError("simulated unavailable API")
+
+    monkeypatch.setattr(P, "GitHubAPI", unavailable)
+    assert P.main() == 1
+    output = capsys.readouterr().out
+    assert "원격 충돌 이력 조회 실패" in output
+    assert "test-token" not in output
+
+
+def test_ci_applies_remote_history_errors_to_otherwise_valid_body(monkeypatch):
+    event = json.dumps({"pull_request": {"number": 12, "body": _filled()}})
+    monkeypatch.setattr(P, "Path", lambda _path: SimpleNamespace(exists=lambda: True))
+    monkeypatch.setattr(P, "open", lambda *_args, **_kwargs: StringIO(event), raising=False)
+    monkeypatch.setenv("GITHUB_EVENT_PATH", "event.json")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "woongtopia/fire-lane")
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    monkeypatch.setattr(P.sys, "argv", ["pr_body_check.py", "--check-conflicts"])
+    monkeypatch.setattr(P, "GitHubAPI", lambda _token: object())
+    monkeypatch.setattr(P, "recording_is_installed", lambda _api, _repo: True)
+    calls = []
+
+    def recorded_conflict(api, repo, number, *, body):
+        calls.append((repo, number, body))
+        return ["충돌 이력이 있어 없음으로 처리할 수 없다."]
+
+    monkeypatch.setattr(P, "check_pr", recorded_conflict)
+    assert P.main() == 1
+    assert calls == [("woongtopia/fire-lane", 12, _filled())]
+
+
+def test_explicit_remote_check_cannot_skip_missing_event(monkeypatch, capsys):
+    monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
+    monkeypatch.setattr(P.sys, "argv", ["pr_body_check.py", "--check-conflicts"])
+    assert P.main() == 1
+    assert "PR 이벤트 파일이 필요하다" in capsys.readouterr().out
+
+
+def _manual_conflict_without_bot_id():
+    body = _filled().replace("- [x] 충돌 없음", "- [ ] 충돌 없음").replace(
+        "- [ ] 충돌 있음", "- [x] 충돌 있음")
+    values = {
+        "충돌 파일·원인": "tools/example.py의 같은 함수가 양쪽에서 변경됐다.",
+        "해결 방법·선택 이유": "먼저 반영된 검사와 후속 기능을 함께 유지했다.",
+        "해결 커밋": "a" * 40,
+        "검사 명령·결과": "uv run pytest tests/test_example.py -q: 2 passed",
+    }
+    for title, value in values.items():
+        body = body.replace("### " + title, "### " + title + "\n" + value)
+    return body, values
+
+
+def _bootstrap_ci(monkeypatch, body, *, files=(), tree_error=False):
+    event = json.dumps({"pull_request": {"number": 12, "body": body}})
+    monkeypatch.setattr(P, "Path", lambda _path: SimpleNamespace(exists=lambda: True))
+    monkeypatch.setattr(P, "open", lambda *_args, **_kwargs: StringIO(event), raising=False)
+    monkeypatch.setenv("GITHUB_EVENT_PATH", "event.json")
+    monkeypatch.setenv("GITHUB_REPOSITORY", "woongtopia/fire-lane")
+    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
+    monkeypatch.setattr(P.sys, "argv", ["pr_body_check.py", "--check-conflicts"])
+    calls = []
+
+    class FakeInstallationAPI:
+        def request(self, method, path):
+            assert method == "GET"
+            calls.append(path)
+            if path == "/repos/woongtopia/fire-lane":
+                return {"full_name": "woongtopia/fire-lane", "default_branch": "main"}
+            assert path == "/repos/woongtopia/fire-lane/git/trees/main?recursive=1"
+            if tree_error:
+                raise RuntimeError("fake API permission failure")
+            return {"truncated": False,
+                    "tree": [{"path": item, "type": "blob"} for item in files]}
+
+    monkeypatch.setattr(P, "GitHubAPI", lambda _token: FakeInstallationAPI())
+    return calls
+
+
+@pytest.mark.parametrize("files", [(), ("tools/pr_conflict.py",),
+                                   (".github/workflows/pr-conflict.yml",)])
+def test_uninstalled_recorder_checks_manual_evidence_without_requiring_bot_id(
+        monkeypatch, capsys, files):
+    body, _ = _manual_conflict_without_bot_id()
+    calls = _bootstrap_ci(monkeypatch, body, files=files)
+    assert P.main() == 0
+    assert len(calls) == 2
+    output = capsys.readouterr().out
+    assert "충돌 자동 기록 미활성" in output
+    assert "원격 충돌 이력 검사 미실행" in output
+
+
+@pytest.mark.parametrize("field", ["충돌 파일·원인", "해결 방법·선택 이유", "해결 커밋", "검사 명령·결과"])
+def test_bootstrap_still_rejects_missing_human_resolution_evidence(monkeypatch, field):
+    body, values = _manual_conflict_without_bot_id()
+    _bootstrap_ci(monkeypatch, body.replace(values[field], ""))
+    assert P.main() == 1
+
+
+def test_installed_recorder_requires_bot_id_even_with_valid_manual_evidence(monkeypatch, capsys):
+    body, _ = _manual_conflict_without_bot_id()
+    _bootstrap_ci(monkeypatch, body, files=("tools/pr_conflict.py", ".github/workflows/pr-conflict.yml"))
+    assert P.main() == 1
+    output = capsys.readouterr().out
+    assert "충돌 이슈·발생 ID" in output
+    assert "미활성" not in output
+
+
+def test_installation_lookup_failure_cannot_fall_back_to_bootstrap(monkeypatch, capsys):
+    _bootstrap_ci(monkeypatch, _filled(), tree_error=True)
+    assert P.main() == 1
+    output = capsys.readouterr().out
+    assert "원격 충돌 이력 조회 실패" in output
+    assert "미활성" not in output
+    assert "test-token" not in output

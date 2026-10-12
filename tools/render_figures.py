@@ -181,11 +181,12 @@ def fig_unknown() -> str:
     rs = g["unknown_reason"]
     tot = sum(rs.values())
     ko = {"no_cctv_band": "대역 밖", "no_cctv_thin": "폭 부족",
-          "no_cctv_narrow": "각도 부족", "no_cctv_single": "단일 관측"}
+          "no_cctv_narrow": "각도 부족", "no_cctv_single": "단일 관측",
+          "no_cctv_side_road": "별도 골목"}
     body = [f'<text x="12" y="30" font-size="15" font-weight="700" '
             f'fill="#0f172a">영상판정 불가 {tot}구간의 사유</text>',
             '<text x="12" y="50" font-size="11" fill="#64748b">'
-            '정본 data/golden — 전부 CCTV 사각이며 폭 산출 불가는 0이다</text>']
+            '정본 data/golden/segments.fingerprint.json</text>']
     x = 60
     for i, (k, c) in enumerate(sorted(rs.items(), key=lambda kv: -kv[1])):
         wd = round(560 * c / tot, 1)
@@ -195,7 +196,7 @@ def fig_unknown() -> str:
                     f'fill="#0f172a">{c}</text>')
         body.append(f'<text x="{x - 48}" y="{100 + i * 44}" font-size="11" '
                     f'fill="#475569">{ko.get(k, k)}</text>')
-    return _svg("".join(body), h=80 + 4 * 44 + 16)
+    return _svg("".join(body), h=80 + len(rs) * 44 + 16)
 
 
 def _rulesets() -> list[tuple[str, str, str]]:
@@ -253,16 +254,17 @@ def fig_branch() -> str:
     for i, p in enumerate(parts):
         part_center = (i + 0.5) * column_width
         x = part_center - box_width / 2
-        direct = p in rs and rs[p][1] == f"refs/heads/part/{p}"
-        policy = "직접 push · 삭제/강제 금지" if direct else f"PR · 승인 {pt[2]}"
+        direct = any(row[1] == f"refs/heads/part/{p}" for row in rs.values())
+        policy = "담당자만 직접 push · CI 알림" if direct else f"PR · 승인 {pt[2]}"
         body.append(box(x, 210, box_width, f"part/{p}", policy, "#dcfce7", "#22c55e"))
         body.append(arrow(part_center, 210, center, 180))
-        body.append(box(x, 285, box_width, f"feat/{p}-*", "당일 · 룰셋 밖", "#f1f5f9", "#cbd5e1"))
+        body.append(box(x, 285, box_width, f"feat/{p}-*", "선택 · 룰셋 밖", "#f1f5f9", "#cbd5e1"))
         body.append(arrow(part_center, 285, part_center, 260))
     body.append('<text x="12" y="352" font-size="11" fill="#64748b">'
-                  'nav·roi는 직접 push 가능. dev·main 통합은 PR. '
+                  '파트는 담당자만 직접 push, CI는 알림. dev·main은 PR·필수 검사.</text>')
+    body.append('<text x="12" y="368" font-size="11" fill="#64748b">'
                   '모든 상시 브랜치는 삭제·강제 push 금지(§12-4).</text>')
-    return _svg("".join(body), w=width, h=372)
+    return _svg("".join(body), w=width, h=388)
 
 
 def fig_deploy() -> str:

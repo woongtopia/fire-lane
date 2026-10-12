@@ -1,15 +1,33 @@
 /* 사용자 승인 테스트 화면. 기존 편집 계약/정책·GIS 입력은 수정하지 않는다. */
+import { getPhotoReference } from "../../gis/photo-reference.js";
+import { formatMillimeters } from "../display-units.js";
+import { createRotatePointer, readAngleInput, rotateKey, ROTATE_STEP_DEG } from "../../app/press.js";
 const $ = (id) => document.getElementById(id);
 const integrated = document.body.dataset.screen === 'integrated';
 // 진입 HTML이 달라도 동일한 원본 자산을 읽는다.
 const assetUrl = (path) => new URL(path, import.meta.url).href;
-let view, layer, state, display, template;
-let site, profile, selectedId = null, mode = 'idle', drag = null, pending = null;
+let view, layer, state, display;
+const models = [];
+let site, profile, selectedModelId, selectedId = null, mode = 'idle', drag = null, pending = null;
 let disposed = false, failed = false;
 let poseForPoint, rayPick;
+let rotatePointer = null, rotatePointerId = null, fixedMeshes = [];
 const labelNodes = new Map();
 const cleanups = [];
-const buttonIds = ['add','quick-add','perspective','top','all','road-focus', ...(integrated ? [] : ['camera'])];
+const buttonIds = ['vehicle-model','add','quick-add','perspective','top','all','road-focus', ...(integrated ? ['appearance-toggle'] : ['camera'])];
+
+function syncModel() {
+  profile = models.find((model) => model.profile.model_id === selectedModelId).profile;
+  const dims = profile.dimensions_m;
+  $('asset-name').textContent = profile.short_name || profile.name;
+  $('asset-dimensions').textContent = `${[dims.length,dims.body_width,dims.height].map(formatMillimeters).join(' × ')} mm · 길이 × 폭 × 높이`;
+  $('asset-basis').textContent = profile.size_basis === 'BODY_ONLY'
+    ? '미러 없는 모형 · 원문 전폭의 미러 포함 범위 미확인'
+    : `미러 포함 ${formatMillimeters(dims.mirror_width)} mm · 임시 모델값`;
+  $('asset-source').textContent = profile.size_basis === 'BODY_ONLY'
+    ? '소방청 「주력소방차 제원」(2024) 1쪽 · 대표 제원 확인'
+    : '사용자 제공 2020 스포티지 제원 문서';
+}
 
 function say(text, kind = 'ready') {
   $('status').textContent = text;
@@ -17,8 +35,9 @@ function say(text, kind = 'ready') {
 }
 
 function listen(target, type, handler, options) {
-  target.addEventListener(type, handler, options);
-  cleanups.push(() => target.removeEventListener(type, handler, options));
+  const guarded = (event) => { try {handler(event);} catch(error) {fail(error);} };
+  target.addEventListener(type, guarded, options);
+  cleanups.push(() => target.removeEventListener(type, guarded, options));
 }
 
 function disposeTree(root) {
@@ -40,7 +59,7 @@ function cleanup() {
   for (const fn of cleanups.splice(0).reverse()) { try { fn(); } catch { /* 계속 정리 */ } }
   try { layer?.dispose(); } finally {
     try { display?.dispose(); } finally {
-      try { view?.dispose(); } finally { disposeTree(template); template = null; }
+      try { view?.dispose(); } finally { models.splice(0).forEach((model) => disposeTree(model.template)); }
     }
   }
 }
@@ -49,8 +68,9 @@ function fail(error) {
   failed = true;
   try { cleanup(); } catch { /* 최초 오류 유지 */ }
   buttonIds.forEach((id) => { $(id).disabled = true; });
-  for (const id of ['camera-focus','show-frustum']) if ($(id)) $(id).disabled=true;
+  if ($('undo')) $('undo').disabled = true;
   $('camera-picker')?.querySelectorAll('input, button').forEach((element)=>{element.disabled=true;});
+  $('camera-directions')?.querySelectorAll('button').forEach((element)=>{element.disabled=true;});
   $('selection').hidden = true;
   $('preview-card').hidden = true;
   $('loading').hidden = false;
@@ -77,7 +97,7 @@ function deadline(promise, disposeLate = () => {}) {
 function setMode(next) {
   mode = next; pending = null;
   layer?.clearCandidate();
-  if (view) view.controls.enabled = next === 'idle';
+  if (view) view.controls.enabled = next === 'idle' && rotatePointerId === null;
   $('viewport').dataset.mode = next;
   $('add').setAttribute('aria-pressed', String(next === 'add'));
   $('move').setAttribute('aria-pressed', String(next === 'move'));
@@ -85,8 +105,39 @@ function setMode(next) {
   $('instruction').textContent = next === 'add'
     ? '추가할 지면을 클릭하세요. 초록색은 시험 조건을 통과한 위치, 빨간색은 겹침 등으로 추가할 수 없는 위치입니다.'
     : next === 'move' ? '선택한 차량을 옮길 지면을 클릭하세요. Esc를 누르면 원위치로 돌아갑니다.'
-      : '차량을 클릭해 선택하고 끌어 이동하세요. 또는 목록에서 선택해 이동·삭제할 수 있습니다.';
+      : next === 'rotate' ? '보라색 고리를 끌어 방향을 조정하세요. 놓으면 확정하고 Esc로 취소합니다.'
+        : '차량은 끌어 이동하고, 선택한 차량 둘레의 보라색 고리는 끌어 회전하세요.';
+  syncUndo();
   view?.render();
+}
+
+const editNames = {ADD:'추가',MOVE:'이동',ROTATE:'회전',DELETE:'삭제'};
+
+function syncRotation() {
+  const record = selectedId ? state?.get(selectedId) : null;
+  const busy = mode !== 'idle' || Boolean(drag) || rotatePointerId !== null;
+  const disabled = failed || disposed || busy || !record;
+  for (const id of ['rotate','rotate-left','rotation-heading','apply-rotation']) $(id).disabled = disabled;
+  for (const id of ['focus','move','delete']) $(id).disabled = !record || rotatePointerId !== null;
+  document.querySelectorAll('[data-nudge]').forEach((button)=>{button.disabled=!record || rotatePointerId!==null;});
+  $('rotate-note').textContent = busy ? '현재 조작을 마치거나 취소한 뒤 버튼으로 회전할 수 있습니다.'
+    : record ? '고리 끌기: 1° · Shift: 15° · Q/E: 90° · 북 0°' : '회전할 차량을 선택하세요.';
+  if (document.activeElement !== $('rotation-heading')) $('rotation-heading').value = record ? String(record.heading_deg) : '';
+  if (!failed && !disposed && record && !drag && (mode === 'idle' || mode === 'rotate')) {
+    layer.showRotateHandle(mode === 'rotate' && pending ? {...record,heading_deg:pending.heading} : record);
+  } else layer?.hideRotateHandle();
+}
+
+function syncUndo() {
+  syncRotation();
+  const button = $('undo');
+  if (!button) return;
+  const info = state?.undoInfo();
+  const busy = mode !== 'idle' || Boolean(drag) || rotatePointerId !== null;
+  button.disabled = failed || disposed || busy || !info?.count;
+  $('undo-note').textContent = busy ? '진행 중인 배치를 마치거나 취소한 뒤 되돌릴 수 있습니다.'
+    : info?.next ? `마지막 ${editNames[info.next.kind]} 되돌리기 · 남은 ${info.count}건`
+      : '되돌릴 작업이 없습니다.';
 }
 
 function select(id) {
@@ -115,12 +166,23 @@ function sync() {
     li.append(button); return li;
   }));
   const record = selectedId ? state.get(selectedId) : null;
-  $('selection').hidden = !record;
+  // 삭제 후 선택 차량이 없어도 되돌리기는 접근할 수 있어야 한다.
+  $('selection').hidden = !record && !($('undo') && state.undoInfo().count);
+  $('position').hidden = !record;
+  for (const id of ['focus','move','delete']) $(id).disabled = !record;
+  document.querySelectorAll('[data-nudge]').forEach((button)=>{button.disabled=!record;});
   if (record) {
     $('selection-name').textContent = record.label;
-    $('position').textContent = `동 ${record.center_m[0].toFixed(2)}m · 북 ${record.center_m[1].toFixed(2)}m`;
+    $('position').textContent = `동 ${record.center_m[0].toFixed(2)}m · 북 ${record.center_m[1].toFixed(2)}m · 방향 ${record.heading_deg.toFixed(1)}°`;
     $('position').dataset.east = record.center_m[0]; $('position').dataset.north = record.center_m[1];
+    $('position').dataset.heading = record.heading_deg;
+  } else {
+    $('selection-name').textContent = '차량 편집';
+    $('position').textContent = '';
+    delete $('position').dataset.east; delete $('position').dataset.north;
+    delete $('position').dataset.heading;
   }
+  syncUndo();
   const ids = new Set(records.map((r) => r.id));
   for (const [id,el] of labelNodes) if (!ids.has(id)) { el.remove(); labelNodes.delete(id); }
   for (const record of records) {
@@ -145,13 +207,18 @@ function sync() {
 function cancel() {
   const previous = drag;
   drag = null;
+  const rotationId = rotatePointerId;
+  rotatePointerId = null;
+  rotatePointer?.cancel();
+  if (rotationId !== null && view.domElement.hasPointerCapture(rotationId)) view.domElement.releasePointerCapture(rotationId);
   if (previous && view.domElement.hasPointerCapture(previous.pointerId)) view.domElement.releasePointerCapture(previous.pointerId);
   $('viewport').dataset.dragging = 'false';
+  $('viewport').dataset.rotating = 'false';
   setMode('idle');
 }
 
 function commitAdd(point, heading) {
-  const result = state.add(point,heading,(record) => layer.add(record));
+  const result = state.add(point,heading,(record) => layer.add(record),selectedModelId);
   if (!result.ok) { say(result.reason,'error'); return false; }
   setMode('idle'); select(result.record.id);
   say(`${result.record.label} 추가 완료 · 임시 차량 ${state.snapshot().placements.length}대`);
@@ -165,6 +232,49 @@ function commitMove(id, point) {
   return true;
 }
 
+function rotateSelected(heading) {
+  if (failed || disposed || mode !== 'idle' || drag || rotatePointerId !== null || !selectedId) return;
+  const previous = state.get(selectedId);
+  if (!previous) return;
+  const before = state.snapshot().placements;
+  const result = state.rotate(selectedId,heading,(record) => {
+    if (!layer.matches(before)) throw new Error('화면과 차량 기록이 다릅니다.');
+    layer.move(record);
+    const target = before.map((item) => item.id === record.id ? record : item);
+    if (!layer.matches(target)) throw new Error('차량 회전을 화면에서 확인하지 못했습니다.');
+  });
+  if (!result.ok) {
+    // 화면 적용 도중 실패해도 확정 기록과 같은 방향으로 복원한다.
+    if (!layer.matches(before)) {
+      try { layer.move(previous); } catch { /* 아래에서 복원 여부 확인 */ }
+      if (!layer.matches(before)) {
+        fail(new Error('회전 중 화면과 차량 기록이 달라졌습니다. 새로고침해 주세요.'));
+        return;
+      }
+    }
+    sync(); say(`${result.reason} 기존 방향을 유지합니다.`,'error'); return result;
+  }
+  sync();
+  if(failed || disposed)return result;
+  say(result.changed === false ? '현재와 같은 방향입니다.'
+    : `${result.record.label} 회전 완료 · 방향 ${result.record.heading_deg.toFixed(1)}°`);
+  return result;
+}
+
+function rotateBy(delta) {
+  const record = selectedId ? state?.get(selectedId) : null;
+  if (record) rotateSelected(record.heading_deg + delta);
+}
+
+function applyRotationInput() {
+  const { to: heading } = readAngleInput($('rotation-heading').value);
+  if (!Number.isFinite(heading) || heading < 0 || heading >= 360) {
+    say('방향은 0 이상 360 미만의 숫자로 입력하세요. 기존 방향을 유지합니다.','error');
+    return;
+  }
+  rotateSelected(heading);
+}
+
 function deleteSelected() {
   if (!selectedId || failed) return;
   const id=selectedId;
@@ -174,24 +284,104 @@ function deleteSelected() {
   select(null); say(`${result.record.label} 삭제 완료 · 기본 시설은 그대로 유지됩니다.`);
 }
 
+function undoLastEdit() {
+  if (failed || disposed || mode !== 'idle' || drag || rotatePointerId !== null) return;
+  const result = state.undo(({kind,record,index,before,target}) => {
+    if (!layer.matches(before)) throw new Error('화면과 차량 기록이 다릅니다.');
+    if (kind === 'ADD') {
+      if (!layer.remove(record.id)) throw new Error('되돌릴 차량이 화면에 없습니다.');
+    } else if (kind === 'MOVE' || kind === 'ROTATE') layer.move(record);
+    else if (kind === 'DELETE') layer.restore(record,index);
+    else throw new Error('지원하지 않는 되돌리기 작업입니다.');
+    if (!layer.matches(target)) throw new Error('차량 화면 복원을 확인하지 못했습니다.');
+  });
+  if (!result.ok) {
+    // 화면이 일부만 바뀌었다면 이력을 소비하지 않고 편집을 중단한다.
+    if (!layer.matches(state.snapshot().placements)) {
+      fail(new Error('되돌리기 중 화면과 차량 기록이 달라졌습니다. 새로고침해 주세요.'));
+      return;
+    }
+    syncUndo(); say(result.reason,'error'); return;
+  }
+  layer.clearCandidate(); select(null);
+  say(`${result.record.label} ${editNames[result.operation]} 되돌리기 완료 · 이전 상태로 복원했습니다.`);
+}
+
 function updateCandidate(clientX,clientY,forcedPoint=null) {
   const hit=forcedPoint ? {ok:true,point:forcedPoint} : view.groundPick(clientX,clientY);
   if (!hit.ok) { pending=null; layer.clearCandidate(); say(hit.reason,'error'); view.render(); return null; }
   const record=selectedId ? state.get(selectedId) : null;
   const heading=(mode==='move' || drag) && record ? record.heading_deg : poseForPoint(hit.point).heading;
   const exclude=mode==='move' || drag ? selectedId : null;
-  const check=state.check(hit.point,heading,exclude);
+  const modelId=exclude ? record.model_id : selectedModelId;
+  const check=state.check(hit.point,heading,exclude,modelId);
   pending={point:hit.point.slice(),heading,check};
-  layer.setCandidate(pending.point,heading,check.ok);
+  layer.setCandidate(pending.point,heading,check.ok,modelId);
   say(check.ok ? '클릭하거나 드래그를 놓아 시험 배치를 확정하세요. Esc로 취소할 수 있습니다.' : check.reason,check.ok?'trial':'error');
   view.render(); return pending;
+}
+
+function previewRotation() {
+  const record = selectedId ? state.get(selectedId) : null;
+  const heading = rotatePointer.heading();
+  if (!record || heading === null) {
+    pending = null; layer.clearCandidate(); syncRotation();
+    say('고리 방향을 정할 수 없습니다. 기존 방향을 유지합니다.','error'); view.render(); return;
+  }
+  const check = state.check(record.center_m,heading,record.id);
+  pending = {point:record.center_m.slice(),heading,check};
+  layer.setCandidate(record.center_m,heading,check.ok,record.model_id);
+  syncRotation();
+  say(check.ok ? `방향 ${heading}° · 놓으면 회전 확정 · Esc로 취소` : check.reason,check.ok?'trial':'error');
+  view.render();
 }
 
 function bindPointer() {
   const canvas=view.domElement;
   const capture={capture:true};
+  // 각도 계산·1°/Shift 15° 맞춤·포인터 세션은 기본 편집기의 구현을 재사용한다.
+  rotatePointer=createRotatePointer({
+    editor:{
+      isSelecting:()=>mode==='idle' && !drag && !failed && !disposed,
+      selectedId:()=>selectedId, selectSession:()=>selectedId,
+      isRotating:()=>mode==='rotate', rotateSession:()=>mode==='rotate' ? selectedId : null,
+      beginRotate(id) {
+        const record=state.get(id);
+        if(!record || selectedId!==id || mode!=='idle' || drag) return {ok:false};
+        setMode('rotate');
+        if(failed || disposed)return {ok:false};
+        return {ok:true,center_m:record.center_m,heading_deg:record.heading_deg};
+      },
+      commitRotate(heading) {
+        rotatePointerId=null;
+        setMode('idle');
+        if(failed || disposed)return {ok:false};
+        if(heading===null) {say('방향을 정할 수 없어 기존 방향을 유지했습니다.','error');return {ok:false};}
+        return rotateSelected(heading);
+      },
+      cancelRotate(){setMode('idle');return {ok:true,cancelled:true};},
+    },
+    pickHandle:(e)=>layer.pickRotateHandle(view.rayAt(e.clientX,e.clientY),fixedMeshes),
+    pickPlane:(e)=>view.groundPlanePick(e.clientX,e.clientY),
+  });
+  const handleRotation=(action)=>{try {action();} catch(error) {fail(error);}};
   listen(canvas,'pointerdown',(e) => {
-    if (failed || e.button!==0 || !e.isPrimary) return;
+    if (failed || disposed || e.button!==0 || !e.isPrimary || rotatePointerId!==null || drag) return;
+    let handle=false;
+    handleRotation(()=>{handle=rotatePointer.down(e);});
+    if(failed || disposed)return;
+    if(handle) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      handleRotation(()=>{
+        rotatePointerId=e.pointerId;
+        view.controls.enabled=false;
+        $('viewport').dataset.rotating='true';
+        $('cancel').hidden=false;
+        syncUndo();
+        canvas.setPointerCapture(e.pointerId);
+      });
+      return;
+    }
     if (mode!=='idle') {
       e.preventDefault(); e.stopImmediatePropagation();
       const candidate=updateCandidate(e.clientX,e.clientY);
@@ -207,11 +397,18 @@ function bindPointer() {
     const hit=view.groundPick(e.clientX,e.clientY);
     if (!hit.ok) return;
     drag={pointerId:e.pointerId,start:[e.clientX,e.clientY],origin:state.get(picked.id).center_m.slice(),ground:hit.point.slice(),moved:false};
+    syncUndo();
     view.controls.enabled=false;
     canvas.setPointerCapture(e.pointerId);
   },capture);
   listen(canvas,'pointermove',(e) => {
     if (failed) return;
+    if(rotatePointerId!==null) {
+      if(rotatePointerId!==e.pointerId)return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      handleRotation(()=>{rotatePointer.move(e);if(!failed && !disposed && mode==='rotate')previewRotation();});
+      return;
+    }
     if (drag && drag.pointerId===e.pointerId) {
       e.preventDefault(); e.stopImmediatePropagation();
       if (!drag.moved && Math.hypot(e.clientX-drag.start[0],e.clientY-drag.start[1])<4) return;
@@ -222,6 +419,19 @@ function bindPointer() {
     } else if (mode!=='idle') updateCandidate(e.clientX,e.clientY);
   },capture);
   listen(canvas,'pointerup',(e) => {
+    if(rotatePointerId!==null) {
+      if(rotatePointerId!==e.pointerId || e.button!==0 || !e.isPrimary)return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      handleRotation(()=>{
+        rotatePointer.up(e);
+        rotatePointerId=null;
+        if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
+        if(failed || disposed)return;
+        $('viewport').dataset.rotating='false';
+        setMode('idle');
+      });
+      return;
+    }
     if (!drag || drag.pointerId!==e.pointerId) return;
     e.preventDefault(); e.stopImmediatePropagation();
     const previous=drag, candidate=pending;
@@ -234,12 +444,20 @@ function bindPointer() {
       if (previous.moved) say('이동할 수 없는 위치라 기존 배치를 유지했습니다.','error');
     }
     view.controls.enabled=true;
+    syncUndo();
   },capture);
-  const abort=(e) => { if (drag && (!e.pointerId || drag.pointerId===e.pointerId)) { cancel(); say('이동을 취소하고 기존 위치를 유지했습니다.'); } };
+  const abort=(e) => {
+    if(failed || disposed)return;
+    if(rotatePointerId!==null && (e.pointerId===undefined || rotatePointerId===e.pointerId)) {
+      handleRotation(()=>{cancel();say('회전을 취소하고 기존 방향을 유지했습니다.');});
+    } else if(drag && (e.pointerId===undefined || drag.pointerId===e.pointerId)) {
+      cancel(); say('이동을 취소하고 기존 위치를 유지했습니다.');
+    }
+  };
   listen(canvas,'pointercancel',abort,capture);
   listen(canvas,'lostpointercapture',abort,capture);
-  listen(canvas,'pointerleave',() => { if (mode!=='idle' && !drag) { pending=null; layer.clearCandidate(); view.render(); } });
-  listen(window,'blur',() => { if (drag || mode!=='idle') { cancel(); say('포커스가 바뀌어 조작을 취소했습니다.'); } });
+  listen(canvas,'pointerleave',() => { if (mode!=='idle' && !drag && rotatePointerId===null) { pending=null; layer.clearCandidate(); view.render(); } });
+  listen(window,'blur',() => { if (drag || mode!=='idle' || rotatePointerId!==null) { handleRotation(()=>{cancel(); say('포커스가 바뀌어 조작을 취소했습니다.');}); } });
 }
 
 function roadSegments() {
@@ -251,30 +469,61 @@ function roadSegments() {
 }
 
 async function initialize() {
-  const [modules,siteBytes,cameraBytes,profileBytes]=await deadline(Promise.all([
+  const [modules,siteBytes,cameraBytes,profileBytes,fireEngineBytes]=await deadline(Promise.all([
     Promise.all([import('three'),import('three/addons/controls/OrbitControls.js'),import('three/addons/loaders/GLTFLoader.js'),
       import('./state.js'),import('./model-layer.js'),import('./view.js'),import('../../cctv/review-data.js'),
-      import('../../cctv/road-directions.js'),import('../../cctv/display.js'),import('../../cctv/preview-layout.js')]),
+      import('../../cctv/road-directions.js'),import('../../cctv/display.js'),import('../../cctv/preview-layout.js'),
+      integrated ? import('../../cctv/expansion-review.js') : Promise.resolve({})]),
     readBytes(assetUrl('../../gis/generated/site.json')),readBytes(assetUrl('../../cctv/generated/cameras.json')),readBytes(assetUrl('../generated/model-info.json')),
+    readBytes(assetUrl('../generated/fire-engine-info.json')),
   ]));
   if (disposed) return;
   const [THREE,{OrbitControls},{GLTFLoader},{createTrialState},{createVehicleLayer,validateVehicleTemplate},{createTrialView},
-    {inspectCctvReview},{deriveRoadDirections},{createCctvDisplay},{bindPreviewLayout}]=modules;
+    {inspectCctvReview},{deriveRoadDirections},{createCctvDisplay},{bindPreviewLayout},{loadExpandedCctvReview}]=modules;
   const decode=(bytes)=>JSON.parse(new TextDecoder().decode(bytes));
-  site=decode(siteBytes); profile=decode(profileBytes);
-  const cameraData=decode(cameraBytes);
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',siteBytes)),(n)=>n.toString(16).padStart(2,'0')).join('');
-  const cameras=inspectCctvReview(cameraData,site,hash);
-  const roadSites=deriveRoadDirections(cameras,site);
-  state=createTrialState({site,profile});
-  const gltf=await deadline(new GLTFLoader().loadAsync(assetUrl('../generated/sportage-2020.glb')),(late)=>disposeTree(late.scene));
-  if (disposed) { disposeTree(gltf.scene); return; }
-  template=gltf.scene;
-  validateVehicleTemplate(THREE,template,profile);
-  view=createTrialView({THREE,OrbitControls,container:$('viewport'),site,onFailure:fail});
+  const profiles=[decode(profileBytes),decode(fireEngineBytes)];
+  let cameraData,cameras,roadSites;
+  if (integrated) {
+    // 통합 화면만 보유 GIS 전체 범위를 연결한다. 기존 지점 번호·표시 보정은 확장 로더가 보존한다.
+    const expanded=await deadline(loadExpandedCctvReview({siteBytes,cameraBytes,
+      gisExpansionUrl:assetUrl('../../gis/generated/expansion.json'),
+      cameraExpansionUrl:assetUrl('../../cctv/generated/camera-expansion.json')}));
+    if (disposed) return;
+    ({site,data:cameraData,cameras,roadSites}=expanded);
+  } else {
+    // 독립 차량 시험은 기존 GCTV 1~4 구역을 사용한다.
+    site=decode(siteBytes);
+    cameraData=decode(cameraBytes);
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',siteBytes)),(n)=>n.toString(16).padStart(2,'0')).join('');
+    if (disposed) return;
+    cameras=inspectCctvReview(cameraData,site,hash);
+    roadSites=deriveRoadDirections(cameras,site);
+  }
+  if (integrated) {
+    const photo = getPhotoReference(site);
+    $('photo-reference-note').hidden = !photo;
+    $('photo-reference-note').textContent = photo ? `현실감 보기: ${photo.summary} 자료 색상 보기에서는 원본 GIS로 돌아갑니다.` : '';
+  }
+  state=createTrialState({site,profiles});
+  for (const modelProfile of profiles) {
+    const gltf=await deadline(new GLTFLoader().loadAsync(assetUrl(`../generated/${modelProfile.asset}`)),(late)=>disposeTree(late.scene));
+    if (disposed) { disposeTree(gltf.scene); return; }
+    models.push({template:gltf.scene,profile:modelProfile});
+    validateVehicleTemplate(THREE,gltf.scene,modelProfile);
+    const option=document.createElement('option');
+    option.value=modelProfile.model_id; option.textContent=modelProfile.short_name || modelProfile.name;
+    $('vehicle-model').append(option);
+  }
+  const requestedModelId=new URLSearchParams(location.search).get('model');
+  selectedModelId=profiles.some((item)=>item.model_id===requestedModelId) ? requestedModelId : profiles[0].model_id;
+  $('vehicle-model').value=selectedModelId;
+  syncModel();
+  // 통합 화면만 채팅1의 GIS 예시 재질·조명을 사용한다. 개별 차량 시험 화면은 유지한다.
+  view=createTrialView({THREE,OrbitControls,container:$('viewport'),site,gisAppearance:integrated,onFailure:fail});
   if (failed || disposed) { view.dispose(); return; }
-  layer=createVehicleLayer({THREE,scene:view.scene,template,profile});
-  display=createCctvDisplay({THREE,scene:view.scene,renderer:view.renderer},{cameras,roadSites,previewElement:$('preview-screen'),previewClipElements:[$('preview-card')]});
+  layer=createVehicleLayer({THREE,scene:view.scene,models});
+  const previewClipElements=[$('preview-card'), ...(integrated ? [$('preview-body')] : [])];
+  display=createCctvDisplay({THREE,scene:view.scene,renderer:view.renderer},{cameras,roadSites,previewElement:$('preview-screen'),previewClipElements});
   display.setFrustumVisible(false);
   const cameraLabels=[];
   view.setAfterRender(()=>{
@@ -292,17 +541,34 @@ async function initialize() {
     for (const record of state.snapshot().placements) {
       const el=labelNodes.get(record.id);
       if (!el) continue;
-      placeLabel(el,record.center_m,profile.dimensions_m.height+.4);
+      placeLabel(el,record.center_m,record.dimensions_m.height+.4);
     }
     for (const {camera,el} of cameraLabels) placeLabel(el,camera.position,2);
+    // 전체보기에서는 HTML 이름표끼리만 정리한다. 지점·3D 표식·검색 결과는 그대로 유지한다.
+    // 매 렌더에서 다시 배치하므로 확대하면 숨긴 이름표도 돌아온다.
+    const priority=(el)=>el.getAttribute('aria-pressed')==='true' ? 2 : document.activeElement===el ? 1 : 0;
+    const ordered=[...cameraLabels].sort((a,b)=>priority(b.el)-priority(a.el));
+    const occupied=[];
+    for (const {el} of ordered) {
+      if (el.hidden) continue;
+      const rect=el.getBoundingClientRect();
+      const overlaps=occupied.some((other)=>rect.left<other.right+4 && rect.right+4>other.left
+        && rect.top<other.bottom+4 && rect.bottom+4>other.top);
+      if (overlaps && !priority(el)) el.hidden=true;
+      else occupied.push(rect);
+    }
   });
   cleanups.push(bindPreviewLayout({scrollElement:window,resizeElements:[$('preview-card')],onRender:()=>view.render()}));
-  const fixedMeshes=[];
+  if (integrated) cleanups.push(bindPreviewLayout({scrollElement:$('preview-body'),
+    resizeElements:[$('preview-body'),$('preview-screen')],
+    toggleElements:[$('settings-details'),$('source-details')],onRender:()=>view.render()}));
+  fixedMeshes=[];
   view.scene.traverse((o)=>{if(o.isMesh && ['gis_building','gis_building_footprint'].includes(o.userData.role))fixedMeshes.push(o);});
   rayPick=(x,y)=>{
     const ray=view.rayAt(x,y); if (!ray) return null;
     const hit=layer.pick(ray); if (!hit) return null;
-    const blocked=ray.intersectObjects(fixedMeshes,false)[0];
+    // 사진 보완/자료 색상 전환으로 숨긴 건물은 차량 선택을 가리지 않는다.
+    const blocked=ray.intersectObjects(fixedMeshes.filter(object=>object.visible),false)[0];
     return blocked && blocked.distance<=hit.distance ? null : hit;
   };
   const segments=roadSegments();
@@ -321,7 +587,7 @@ async function initialize() {
     return Array.from({length:count},(_,i)=>({point:s.a.map((v,j)=>v+(s.b[j]-v)*(i+.5)/count),heading:s.heading}));
   });
   const bounds=site.bounds, middle=[(bounds[0]+bounds[2])/2,(bounds[1]+bounds[3])/2];
-  const initial=candidatePoints.filter((p)=>state.check(p.point,p.heading).ok).sort((a,b)=>Math.hypot(a.point[0]-middle[0],a.point[1]-middle[1])-Math.hypot(b.point[0]-middle[0],b.point[1]-middle[1]))[0];
+  const initial=candidatePoints.filter((p)=>state.check(p.point,p.heading,null,selectedModelId).ok).sort((a,b)=>Math.hypot(a.point[0]-middle[0],a.point[1]-middle[1])-Math.hypot(b.point[0]-middle[0],b.point[1]-middle[1]))[0];
   view.focus(initial?.point ?? poseForPoint(middle).point,38);
   if (failed || disposed) return;
   for (const road of site.roads.filter((r)=>r.selected)) {
@@ -330,50 +596,54 @@ async function initialize() {
   const cameraOptions=new Map();
   cameras.forEach((camera,i)=>roadSites.get(camera.id).directions.forEach((direction,j)=>{
     const key=direction.id,title=`GCTV ${i+1}-${j+1} · ${direction.label}`;
-    cameraOptions.set(key,{camera,direction,title});
+    cameraOptions.set(key,{camera,direction,title,number:i+1});
     if (!integrated) {
       const option=document.createElement('option');option.value=key;option.textContent=title;$('camera').append(option);
     }
   }));
-  let activeCameraKey='';
+  let previewCard=null;
   const selectCamera=(key)=>{
     if (failed || disposed) return;
     cancel();
     if (failed || disposed) return;
-    activeCameraKey=key;
     const selected=cameraOptions.get(key);
     $('preview-card').hidden=!selected;
-    if (selected) { display.select(selected.camera.id,selected.direction.id); $('preview-title').textContent=selected.title; }
-    if ($('camera-focus')) $('camera-focus').disabled=!selected;
-    display.setFrustumVisible(Boolean(selected && $('show-frustum')?.checked));
+    if (selected) {
+      const {config,pose}=display.select(selected.camera.id,selected.direction.id);
+      if (previewCard) previewCard.show({...selected,roadSite:roadSites.get(selected.camera.id),data:cameraData,config,pose});
+      else $('preview-title').textContent=selected.title;
+    }
+    display.setFrustumVisible(false);
     for (const {camera,el} of cameraLabels) el.setAttribute('aria-pressed',String(camera.id===selected?.camera.id));
     view.render();
   };
-  if (!integrated) listen($('camera'),'change',()=>selectCamera($('camera').value));
-  listen($('close-preview'),'click',()=>{
-    if (!integrated) {$('camera').value='';selectCamera('');return;}
-    // 미리보기만 접고 지점·방향 기억은 유지한다. 다음 방향 선택으로 다시 열린다.
-    $('preview-card').hidden=true;display.setFrustumVisible(false);view.render();
-  });
+  if (!integrated) {
+    listen($('camera'),'change',()=>selectCamera($('camera').value));
+    listen($('close-preview'),'click',()=>{$('camera').value='';selectCamera('');});
+  }
   if (integrated) {
-    const {bindCameraPicker}=await deadline(import('../../integrated/camera-picker.js'));
+    const [{bindCameraPicker},{bindAppearanceControls},{bindIntegratedPreview}]=await deadline(Promise.all([
+      import('../../integrated/camera-picker.js'),import('../../gis/appearance-controls.js'),import('../../integrated/preview-card.js'),
+    ]));
     if (failed || disposed) return;
-    const picker=bindCameraPicker({root:$('camera-picker'),cameras,roadSites,onSelect:(selection,{focusSite})=>{
+    previewCard=bindIntegratedPreview({root:$('preview-card'),onRender:()=>view.render(),
+      layout:{scene:document.querySelector('.scene'),toolbar:document.querySelector('.toolbar'),status:$('status')}});
+    cleanups.push(()=>previewCard.dispose());
+    // 공용 전환 UI는 예외를 호출자에게 돌려주므로 통합 화면의 기존 실패 경로로 연결한다.
+    const appearanceView={
+      setGisAppearance(next) { try { view.setGisAppearance(next); } catch (error) { fail(error); } },
+      getGisAppearance:()=>view.getGisAppearance(),
+    };
+    cleanups.push(bindAppearanceControls({button:$('appearance-toggle'),note:$('appearance-note'),
+      legend:$('data-color-legend'),getView:()=>appearanceView}));
+    const picker=bindCameraPicker({root:$('camera-picker'),directionRoot:$('camera-directions'),cameras,roadSites,onSelect:(selection,{focusSite})=>{
       selectCamera(selection.direction.id);
       if (focusSite && !failed && !disposed) view.focus(roadSites.get(selection.siteId).trial_position,45);
     }});
     cleanups.push(()=>picker.dispose());
-    $('show-frustum').disabled=false;
     $('summary-roads').textContent=`${site.roads.length}구간`;
     $('summary-buildings').textContent=`${site.buildings.length}개`;
     $('summary-cameras').textContent=`${cameras.length}곳 · ${cameraOptions.size}방향`;
-    listen($('camera-focus'),'click',()=>{
-      const selected=cameraOptions.get(activeCameraKey);
-      if (selected) {cancel();view.focus(selected.direction.position,45);}
-    });
-    listen($('show-frustum'),'change',()=>{
-      display.setFrustumVisible(Boolean(activeCameraKey && !$('preview-card').hidden && $('show-frustum').checked));view.render();
-    });
     cameras.forEach((camera,i)=>{
       const el=document.createElement('button');
       el.type='button';el.className='camera-label';el.textContent=`GCTV ${i+1}`;
@@ -386,17 +656,33 @@ async function initialize() {
       cleanups.push(()=>el.remove());
     });
   }
+  listen($('vehicle-model'),'change',()=>{
+    cancel(); selectedModelId=$('vehicle-model').value; syncModel();
+    say(`${profile.short_name || profile.name} 선택 · 추가할 위치를 지정하세요.`,'trial');
+  });
   listen($('add'),'click',()=>{cancel();setMode('add');say('차량을 추가할 빈 지면을 클릭하세요.','trial');});
   listen($('quick-add'),'click',()=>{
     cancel();
     const target=[view.controls.target.x,-view.controls.target.z];
-    const pick=candidatePoints.filter((p)=>state.check(p.point,p.heading).ok).sort((a,b)=>Math.hypot(a.point[0]-target[0],a.point[1]-target[1])-Math.hypot(b.point[0]-target[0],b.point[1]-target[1]))[0];
+    const pick=candidatePoints.filter((p)=>state.check(p.point,p.heading,null,selectedModelId).ok).sort((a,b)=>Math.hypot(a.point[0]-target[0],a.point[1]-target[1])-Math.hypot(b.point[0]-target[0],b.point[1]-target[1]))[0];
     if (!pick) {say('대상 도로 중심선에 시험 조건을 통과하는 빈 위치를 찾지 못했습니다.','error');return;}
     if(commitAdd(pick.point,pick.heading))view.focus(pick.point,24);
   });
   listen($('cancel'),'click',()=>{cancel();say('조작을 취소했습니다.');});
   listen($('move'),'click',()=>{if(selectedId){cancel();setMode('move');say('차량을 옮길 지면을 클릭하세요.','trial');}});
   listen($('delete'),'click',deleteSelected);
+  listen($('rotate'),'click',()=>rotateBy(ROTATE_STEP_DEG));
+  listen($('rotate-left'),'click',()=>rotateBy(-ROTATE_STEP_DEG));
+  listen($('rotation-form'),'submit',(e)=>{e.preventDefault();applyRotationInput();});
+  listen($('rotation-heading'),'keydown',(e)=>{
+    if(e.key==='Escape') {
+      e.preventDefault();e.stopPropagation();
+      const record=selectedId ? state.get(selectedId) : null;
+      $('rotation-heading').value=record ? String(record.heading_deg) : '';
+      $('rotation-heading').blur();
+    }
+  });
+  if ($('undo')) listen($('undo'),'click',()=>{try { undoLastEdit(); } catch (error) { fail(error); }});
   listen($('focus'),'click',()=>{const r=state.get(selectedId);if(r)view.focus(r.center_m,22);});
   for (const button of document.querySelectorAll('[data-nudge]')) listen(button,'click',()=>{
     if(!selectedId)return; const r=state.get(selectedId),delta=button.dataset.nudge.split(',').map(Number);cancel();commitMove(r.id,r.center_m.map((n,i)=>n+delta[i]));
@@ -411,16 +697,20 @@ async function initialize() {
   });
   listen(window,'keydown',(e)=>{
     if(failed || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey)return;
+    if(integrated && ($('preview-card').classList.contains('is-resizing') || e.target.closest?.('.preview-resize-handle')))return;
     if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||e.target.isContentEditable)return;
     if(e.key==='Escape'){e.preventDefault();cancel();say('조작을 취소하고 기존 배치를 유지했습니다.');return;}
     if(!selectedId)return;
+    if(rotatePointerId!==null)return;
+    const rotation=rotateKey(e);
+    if(rotation){e.preventDefault();rotateBy(rotation.by);return;}
     if(e.key==='Delete'){e.preventDefault();deleteSelected();return;}
     const delta={ArrowUp:[0,1],ArrowDown:[0,-1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
     if(delta){e.preventDefault();const record=state.get(selectedId);cancel();commitMove(record.id,record.center_m.map((n,i)=>n+delta[i]));}
   });
   bindPointer();
   buttonIds.forEach((id)=>{$(id).disabled=false;});
-  $('facility-count').textContent=`고정 건물 ${site.buildings.length}개 · GCTV ${cameras.length}곳`;
+  $('facility-count').textContent=`원본 GIS 건물 ${site.buildings.length}개 · GCTV ${cameras.length}곳`;
   $('loading').hidden=true;
   setMode('idle');sync();
   if (failed || disposed) return;

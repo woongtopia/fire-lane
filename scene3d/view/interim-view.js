@@ -32,6 +32,11 @@
      자리를 비우는 중이라 조금만 옮길 때 자기 몸에 가려 지면을 못 찾지 않게).
    ★ 미리보기(반투명 상자)는 vehicles 와 따로 둔 previews 그룹의 상자 하나다. 광선 판정과
      차량 목록 대조에 들어가지 않는다. 놓을 수 있으면 차량색(청록), 없으면 빨강이다.
+   ★ 회전 고리: 선택한 차 둘레에 눕힌 고리와 앞 방향 화살표 하나다(handles 그룹). vehicles·content
+     와 따로 두어 차량 목록 대조·가림 판정에 들어가지 않는다. showRotateHandle 은 자세를 먼저 모두
+     계산한 뒤 바꾼다. 앱이 확정 기록(평소) 또는 회전 미리보기 자세(고리를 끄는 동안)를 넘긴다.
+     pickRotateHandle 은 고리가 가림 물체보다 가까울 때만 true 다(ground-frame.js decideHandlePick).
+     pickGroundPlane 은 가림·캔버스 밖을 따지지 않은 지면 평면 점으로, 고리를 끄는 방향 계산에만 쓴다.
    ★ 차량 삭제: removeVehicle 은 대상과 해제할 자원을 먼저 확인하고 그 차량만 그룹에서 뺀다.
      차량별 도형·재질은 addVehicle 에서 따로 만든 자원이므로 대상 것만 해제한다. 그룹에서
      빠지면 선택 표시도 목록에서 함께 사라진다. 삭제·자원 해제가 일부만 끝나면 예외를 전달해
@@ -40,8 +45,13 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PICK_CAUSE, VEHICLE_PICK_CAUSE } from "../core/editor.js";
-import { BLOCKING_ROLES, boxPose, decideGroundPick, decideVehiclePick, groundToWorldXYZ, insideView, worldToGround } from "./ground-frame.js";
+// 진욱 님 화면 검사(cctv/view-extension.test.mjs)는 한 줄 import 만 걷어 내고 실행하므로 한 줄로 둔다.
+import { BLOCKING_ROLES, boxPose, decideGroundPick, decideHandlePick, decideVehiclePick, groundToWorldXYZ, insideView, worldToGround } from "./ground-frame.js";
+import { showRotateHandle as showHandle } from "./rotate-handle.js";
 import { createGisObjects } from "../gis/objects.js";
+import { createGisAppearance } from "../gis/appearance.js";
+import { configureGisDaylight } from "../gis/daylight.js";
+import { fitGroundPointsDistance } from "./fit-points.js";
 
 const COLOR = Object.freeze({
   background: 0xeef1f4, ground: 0xdfe3e8, road: 0x8a9099, building: 0xd8cbb5,
@@ -99,14 +109,20 @@ export function createInterimView(container, { onRender, viewExtension, onError 
   const content = new THREE.Group();
   const vehicles = new THREE.Group();
   const previews = new THREE.Group();
-  scene.add(content, vehicles, previews);
+  const handles = new THREE.Group();
+  scene.add(content, vehicles, previews, handles);
   let ghost = null;  // 미리보기 상자. 처음 보일 때 만든다
+  let handle = null;  // 회전 고리(고리·화살표). 처음 보일 때 만든다
   const raycaster = new THREE.Raycaster();
   const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   let shown = false;
   let gisReview = false;
   let gisBounds = null;
   let gisMaxHeight = 0;
+  let gisFitPoints = null;
+  let gisAppearance = null;
+  let clearDaylight = null;
+  let appearanceMode = "data";
   let extension = null;
   let rendering = false;
   let disposed = false;
@@ -197,15 +213,35 @@ export function createInterimView(container, { onRender, viewExtension, onError 
   /** 편집 장면으로 가장하지 않는 읽기 전용 실제 도로·건물 높이 검토. */
   function showGisCandidates(data) {
     if (shown) throw new Error("show 는 한 번만 부른다. 장면을 바꾸려면 페이지를 새로 연다");
-    const prepared = createGisObjects(THREE, data); // 빈/비유한 좌표는 content·camera 변경 전에 거부한다.
+    const prepared = createGisObjects(THREE, data, { photoReference: true }); // 빈/비유한 좌표는 content·camera 변경 전에 거부한다.
     shown = true;
     gisReview = true;
     gisBounds = prepared.bounds;
     gisMaxHeight = prepared.maxHeight ?? 0;
+    gisFitPoints = data.area_expansion ? prepared.points : null;
     content.add(prepared.group);
     controls.maxPolarAngle = Math.PI / 2 - 0.04;
     scene.background.set(0xf1f3f3);
+    gisAppearance = createGisAppearance(THREE, prepared.group);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    setGisAppearance("realistic");
     fitView("perspective");
+  }
+
+  /** 같은 GIS 형상의 재질/자료 색상 전환. 실제 현장 외관을 확정하지 않는다. */
+  function setGisAppearance(mode) {
+    if (disposed || !gisAppearance) throw new Error("GIS 화면 준비 후 표시 방식을 바꿀 수 있습니다.");
+    if (!["realistic", "data"].includes(mode)) throw new Error("지원하지 않는 표시 방식입니다.");
+    if (mode === appearanceMode) return;
+    if (mode === "realistic") {
+      clearDaylight = configureGisDaylight(THREE, { renderer, scene, sun, bounds: gisBounds, maxHeight: gisMaxHeight });
+    } else {
+      clearDaylight?.();
+      clearDaylight = null;
+    }
+    gisAppearance.setMode(mode);
+    appearanceMode = mode;
+    render();
   }
 
   /** GIS 후보 전체 맞춤. top은 북쪽이 화면 위인 수직에 가까운 시점이다. */
@@ -219,12 +255,17 @@ export function createInterimView(container, { onRender, viewExtension, onError 
     const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
     const limitingFov = Math.atan(Math.tan(halfFov) * Math.min(aspect, 1));
     const radius = Math.hypot(maxE - minE, maxN - minN, gisMaxHeight) / 2;
-    const distance = Math.max(radius, 5) / Math.sin(limitingFov) * 1.15;
     const direction = mode === "top" ? new THREE.Vector3(0, 1, 0.00001)
       : new THREE.Vector3(0.35, 1, 0.65).normalize();
+    const distance = gisFitPoints ? fitGroundPointsDistance({
+      points: gisFitPoints, maxHeight: gisMaxHeight, target: [center.x, center.y, center.z],
+      direction: [direction.x, direction.y, direction.z], verticalFovDeg: camera.fov, aspect,
+    }) : Math.max(radius, 5) / Math.sin(limitingFov) * 1.15;
     controls.target.copy(center);
     camera.position.copy(center).addScaledVector(direction, distance);
-    camera.near = Math.max(span / 10000, 0.001);
+    // 수백 m 전체뷰에서도 도로와 6 cm 아래 표시용 바닥의 깊이를 구분한다.
+    // GCTV 광학 카메라는 별도이며 이 관찰 카메라의 near만 조정한다.
+    camera.near = Math.max(span / 100, 0.1);
     camera.far = Math.max(span * 30, distance * 4);
     controls.minDistance = span * 0.03;
     controls.maxDistance = distance * 4;
@@ -245,16 +286,22 @@ export function createInterimView(container, { onRender, viewExtension, onError 
       && Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z >= -1 && p.z <= 1 };
   }
 
+  /** 화면 좌표로 광선을 맞춘다(raycaster). 화면 크기가 0이면 false. */
+  function aim(clientX, clientY) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return false;
+    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    return true;
+  }
+
   /**
    * 화면 좌표에서 광선을 쏜다. 화면 크기가 0이면 null. ignoreId 차량은 가림 물체에서 뺀다.
    * → { blocker: { role, distance, placementId } | null, groundDistance, groundPoint }
    */
   function cast(clientX, clientY, ignoreId = null) {
-    const rect = renderer.domElement.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return null;
-    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1,
-      -((clientY - rect.top) / rect.height) * 2 + 1);
-    raycaster.setFromCamera(ndc, camera);
+    if (!aim(clientX, clientY)) return null;
     const blockers = [...content.children, ...vehicles.children]
       .filter((o) => o.isMesh && Object.hasOwn(BLOCKING_ROLES, o.userData.role)
         && (ignoreId === null || o.userData.placementId !== ignoreId));
@@ -290,6 +337,37 @@ export function createInterimView(container, { onRender, viewExtension, onError 
     const c = cast(clientX, clientY);
     if (!c) return { ok: false, cause: VEHICLE_PICK_CAUSE.VIEW_HAS_NO_SIZE };
     return decideVehiclePick(c.blocker, c.groundDistance);
+  }
+
+  /** 화면 좌표가 보이는 회전 고리를 누르는가. 캔버스 밖·숨긴 고리·앞을 가린 물체면 false. */
+  function pickRotateHandle(clientX, clientY) {
+    if (!handle?.visible) return false;  // 광선 판정은 숨김 여부를 보지 않는다
+    const rect = renderer.domElement.getBoundingClientRect();
+    if (!insideView(clientX, clientY, rect)) return false;
+    const c = cast(clientX, clientY);
+    if (!c) return false;
+    const hit = raycaster.intersectObjects(handle.children, false)[0];
+    return decideHandlePick(hit ? hit.distance : null, c.blocker);
+  }
+
+  /**
+   * 화면 좌표의 광선이 지면 평면(y = 0)과 만나는 점. 가림 물체·캔버스 밖을 따지지 않는다(고리를 끄는
+   * 방향 계산용이며 배치 지점이 아니다). → { ok: true, point: [동, 북] } | { ok: false }
+   */
+  function pickGroundPlane(clientX, clientY) {
+    if (gisReview || !aim(clientX, clientY)) return { ok: false };
+    const hit = new THREE.Vector3();
+    if (raycaster.ray.intersectPlane(groundPlane, hit) === null) return { ok: false };
+    return { ok: true, point: worldToGround(hit.x, hit.z) };
+  }
+
+  /** 회전 고리를 pose({ center_m, heading_deg, dimensions_m }) 둘레에 보인다. 화살표가 차량 앞을 가리킨다. */
+  function showRotateHandle(pose) {
+    handle = showHandle(THREE, handles, handle, pose, COLOR.vehicleSelected);
+  }
+
+  function hideRotateHandle() {
+    if (handle) handle.visible = false;
   }
 
   /** 새 상자 하나를 지정한 순서에 넣는다. 기존 차량의 객체·강조·상대 순서는 바꾸지 않는다. */
@@ -425,7 +503,7 @@ export function createInterimView(container, { onRender, viewExtension, onError 
   const selectedIds = () => vehicles.children.filter((m) => m.userData.selected).map((m) => m.userData.placementId);
 
   /**
-   * 추가 모드 동안과 선택한 차를 누른 동안 시점이 움직이지 않게 시점 조작을 끈다. 그 밖의
+   * 추가 모드 동안과 선택한 차나 그 회전 고리를 누른 동안 시점이 움직이지 않게 시점 조작을 끈다. 그 밖의
    * 선택 도구에서는 켜 둔다(끌면 시점이 돈다). 누름과 끌기의 판정은 app/press.js 가 한다.
    */
   function setControlsEnabled(on) {
@@ -443,10 +521,14 @@ export function createInterimView(container, { onRender, viewExtension, onError 
     cleanup(() => observer?.disconnect());
     cleanup(() => controls.removeEventListener("change", onControlChange));
     cleanup(() => controls.dispose());
+    cleanup(() => clearDaylight?.());
+    cleanup(() => gisAppearance?.dispose());
     cleanup(() => disposeTree(content));
     cleanup(() => disposeTree(vehicles));
     cleanup(() => disposeTree(previews));
     ghost = null;
+    cleanup(() => disposeTree(handles));
+    handle = null;
     cleanup(() => renderer.dispose());
     cleanup(() => renderer.domElement.remove());
     if (errors.length) throw new AggregateError(errors, "장면 자원 정리 중 오류가 발생했습니다.");
@@ -469,9 +551,11 @@ export function createInterimView(container, { onRender, viewExtension, onError 
   }
 
   return {
-    show, showGisCandidates, fitView, projectPoint,
+    show, showGisCandidates, fitView, projectPoint, setGisAppearance,
+    getGisAppearance: () => appearanceMode,
     dispose, render, pickGround, pickVehicle, addVehicle, restoreVehicle, removeVehicle, vehicleIds, setSelected, selectedIds,
     moveVehicle, vehiclePose, showPreview, hidePreview, setControlsEnabled,
+    showRotateHandle, hideRotateHandle, pickRotateHandle, pickGroundPlane,
     domElement: renderer.domElement,
   };
 }

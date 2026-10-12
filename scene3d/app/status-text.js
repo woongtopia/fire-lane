@@ -4,8 +4,8 @@
    바꾸지 않고 DOM 도 만지지 않는다. 사건 로그 코드(core/events.js)와 섞지 않는다.
    ════════════════════════════════════════════════════════════ */
 import {
-  ADD_ERROR, DELETE_ERROR, DELETE_VIEW_CAUSE, EDIT_BLOCK, EDIT_FAULT, FAULT_BLOCK, MOVE_ERROR, MOVE_VIEW_CAUSE, PICK_CAUSE, PLACEMENT_BASIS, SELECT_CLEAR, SELECT_ERROR,
-  TOOL, VEHICLE_PICK_CAUSE,
+  ADD_ERROR, DELETE_ERROR, DELETE_VIEW_CAUSE, EDIT_BLOCK, EDIT_FAULT, FAULT_BLOCK, HEADING_BASIS, MOVE_ERROR, MOVE_VIEW_CAUSE, PICK_CAUSE, PLACEMENT_BASIS,
+  ROTATE_ERROR, SELECT_CLEAR, SELECT_ERROR, TOOL, VEHICLE_PICK_CAUSE,
 } from "../core/editor.js";
 import { EDIT_KIND, UNDO_ERROR, UNDO_VIEW_CAUSE } from "../core/history.js";
 import { CHECK, PLACEMENT_REASON } from "../core/placement.js";
@@ -83,14 +83,14 @@ export function describeReadiness(r) {
 // ── 차량 추가 ─────────────────────────────────────────────
 
 /**
- * 추가·이동을 막거나 거부한 이유 코드마다 한 문장. 코드가 새로 생기면 여기에도 문장이 있어야 한다.
+ * 추가·이동·회전을 막거나 거부한 이유 코드마다 한 문장. 코드가 새로 생기면 여기에도 문장이 있어야 한다.
  * 지면 점 없음은 누름(추가)·끌기(이동)·미리보기가 함께 쓰므로 "가리킨 곳"으로 적는다.
  */
 const PLACEMENT_TEXT = Object.freeze({
   [EDIT_BLOCK.SCENE_NOT_EDITABLE]: "장면이 편집 준비 상태가 아니다",
   [EDIT_BLOCK.VIEW_UNAVAILABLE]: "3D 화면이 없어 차량을 그릴 수 없다",
   [EDIT_BLOCK.POLICY_UNAVAILABLE]: "배치 정책 파일을 쓸 수 없다",
-  [EDIT_BLOCK.POLICY_NOT_AGREED]: "배치 정책이 합의되지 않아 실제 자료 모드에서는 추가·이동을 확정하지 않는다",
+  [EDIT_BLOCK.POLICY_NOT_AGREED]: "배치 정책이 합의되지 않아 실제 자료 모드에서는 추가·이동·회전을 확정하지 않는다",
   [EDIT_BLOCK.MODEL_NOT_DISPLAYABLE]: "이 차량 모델은 아직 화면에 그릴 수 없다(합성 시험 상자·앞 방향 +x 만 지원)",
   [EDIT_BLOCK.VIEW_STATE_DIVERGED]: "화면 표시(차량 목록·위치·선택 표시)와 편집 상태가 어긋나 편집을 막았다. 페이지를 새로 연다",
   [ADD_ERROR.NO_GROUND_POINT]: "가리킨 곳이 보이는 지면이 아니다",
@@ -98,11 +98,17 @@ const PLACEMENT_TEXT = Object.freeze({
   [MOVE_ERROR.VIEW_CANNOT_MOVE]: "3D 화면이 차량 이동을 지원하지 않는다",
   [MOVE_ERROR.NOT_SELECTED]: "옮길 차량이 선택되어 있지 않다(보라색으로 선택한 차량만 끌어 옮긴다)",
   [MOVE_ERROR.VIEW_MOVE_FAILED]: "화면에서 차량을 옮기지 못해 확정하지 않았다",
-  [DELETE_ERROR.TOOL_NOT_SELECT]: "추가·이동 중에는 삭제하지 않는다. 진행 중인 작업을 끝내거나 Esc 로 취소한다",
+  [ROTATE_ERROR.TOOL_NOT_SELECT]: "추가·이동·회전 중에는 버튼·키·각도 입력으로 돌리지 않는다. 진행 중인 작업을 끝내거나 Esc 로 취소한다",
+  [ROTATE_ERROR.NOT_SELECTED]: "돌릴 차량이 선택되어 있지 않다(보라색으로 선택한 차량만 돌린다)",
+  [ROTATE_ERROR.VIEW_CANNOT_ROTATE]: "3D 화면이 차량 회전을 지원하지 않는다",
+  [ROTATE_ERROR.INVALID_ANGLE]: "방향 각도는 0 이상 360 미만의 숫자로 입력한다(북 0°, 시계 방향)",
+  [ROTATE_ERROR.NO_ANGLE]: "고리로 가리킨 곳에서 방향을 정하지 못했다(지면을 가리키지 않았거나 차 중심을 가리켰다)",
+  [ROTATE_ERROR.VIEW_ROTATE_FAILED]: "화면에서 차량 방향을 바꾸지 못해 확정하지 않았다",
+  [DELETE_ERROR.TOOL_NOT_SELECT]: "추가·이동·회전 중에는 삭제하지 않는다. 진행 중인 작업을 끝내거나 Esc 로 취소한다",
   [DELETE_ERROR.NOT_SELECTED]: "삭제할 차량이 선택되어 있지 않다",
   [DELETE_ERROR.VIEW_CANNOT_DELETE]: "3D 화면이 차량 삭제를 지원하지 않는다",
   [DELETE_ERROR.VIEW_DELETE_FAILED]: "화면에서 차량을 지우지 못해 삭제를 확정하지 않았다",
-  [UNDO_ERROR.TOOL_NOT_SELECT]: "추가·이동 중에는 되돌리지 않는다. 작업을 끝내거나 Esc 로 취소한다",
+  [UNDO_ERROR.TOOL_NOT_SELECT]: "추가·이동·회전 중에는 되돌리지 않는다. 작업을 끝내거나 Esc 로 취소한다",
   [UNDO_ERROR.EMPTY]: "되돌릴 확정 작업이 없다",
   [UNDO_ERROR.VIEW_CANNOT_UNDO]: "3D 화면이 이 작업의 되돌리기 또는 위치 확인을 지원하지 않는다",
   [UNDO_ERROR.VIEW_UNDO_FAILED]: "화면을 이전 배치로 되돌리지 못했다",
@@ -117,12 +123,15 @@ const PLACEMENT_TEXT = Object.freeze({
   [PLACEMENT_REASON.CONTACT_UNCERTAIN]: "계산 정밀도로 경계 접촉 여부를 확정하지 못해 배치를 막았다. 경계에서 더 떨어진 위치를 고른다",
 });
 
-/** 화면 옮기기가 실패한 단계와 오류 뒤 화면 정리 실패마다 한 문장(편집 차단·옮기기 실패 이유의 cause). */
+/**
+ * 화면 옮기기(이동·회전)가 실패한 단계와 오류 뒤 화면 정리 실패마다 한 문장(편집 차단·옮기기 실패
+ * 이유의 cause). 이동과 회전이 같은 화면 함수를 쓰므로 자리·방향을 함께 적는다.
+ */
 const VIEW_CAUSE_TEXT = Object.freeze({
-  [MOVE_VIEW_CAUSE.NOT_MOVED]: "화면이 차를 옮기지 않았다",
-  [MOVE_VIEW_CAUSE.MOVED_ELSEWHERE]: "화면이 차를 다른 자리로 옮겼다",
-  [MOVE_VIEW_CAUSE.THREW_AFTER_MOVE]: "화면이 차를 옮긴 뒤 오류를 냈다",
-  [MOVE_VIEW_CAUSE.POSE_UNREADABLE]: "옮긴 뒤 화면의 차 위치를 읽지 못했다",
+  [MOVE_VIEW_CAUSE.NOT_MOVED]: "화면이 차의 자리·방향을 바꾸지 않았다",
+  [MOVE_VIEW_CAUSE.MOVED_ELSEWHERE]: "화면이 차를 기록과 다른 자리·방향에 놓았다",
+  [MOVE_VIEW_CAUSE.THREW_AFTER_MOVE]: "화면이 차의 자리·방향을 바꾼 뒤 오류를 냈다",
+  [MOVE_VIEW_CAUSE.POSE_UNREADABLE]: "바꾼 뒤 화면의 차 자리·방향을 읽지 못했다",
   [DELETE_VIEW_CAUSE.NOT_DELETED]: "화면이 차량을 지우지 않았다",
   [DELETE_VIEW_CAUSE.THREW_AFTER_DELETE]: "화면이 차량을 지운 뒤 오류를 냈다",
   [DELETE_VIEW_CAUSE.IDS_MISMATCH]: "화면의 차량 목록이 확정 기록 또는 삭제 예상 결과와 다르다",
@@ -183,20 +192,35 @@ const BASIS_TEXT = Object.freeze({
     "합의 정책 배치(차량 치수·편집 구역·방향은 실제값, 건물 외곽 등 고정 객체의 값 상태는 확인 안 함) — 실제 배치 검증·통행 판정이 아니다",
 });
 
+/**
+ * 확정 기록의 근거 한 줄. 사용자가 돌린 방향(USER_SET)은 구역 방향 입력이 아니므로 합의 정책 배치라도
+ * 방향을 실제값이라고 적지 않는다(core/editor.js basisOf 는 이때도 구역 방향의 값 상태를 함께 본다).
+ */
+function basisText(r) {
+  if (r.basis === PLACEMENT_BASIS.AGREED_POLICY && r.heading_basis === HEADING_BASIS.USER_SET) {
+    return "합의 정책 배치(차량 치수·편집 구역은 실제값, 방향은 사용자가 돌린 값, 건물 외곽 등 고정 객체의 값 상태는 확인 안 함) — "
+      + "실제 배치 검증·통행 판정이 아니다";
+  }
+  return BASIS_TEXT[r.basis] ?? r.basis;
+}
+
 const SELECT_HINT = "놓인 차량을 한 번 눌렀다 떼면 선택한다(보라색). 선택한 차량을 누른 채 끌면 옮기고, "
-  + "다른 곳을 누른 채 끌면 시점이 돈다. 빈 곳을 누르거나 Esc 로 선택을 푼다. "
+  + "차 둘레의 보라색 고리를 누른 채 끌면 돌린다. 다른 곳을 누른 채 끌면 시점이 돈다. 빈 곳을 누르거나 Esc 로 선택을 푼다. "
   + "새 차량은 [추가]를 누른 뒤 편집 구역(주황 면) 안을 누른다. 선택한 차는 [삭제]로 지운다";
 const ADDING_HINT = "추가 중: 반투명 차량이 놓일 자리다(빨강이면 놓을 수 없다). 지면을 한 번 눌렀다 떼면 그 자리에 "
   + "차량을 놓는다. 누른 채 움직이면 요청하지 않는다. Esc 로 취소한다(시점 회전은 잠시 멈춘다)";
 const MOVING_HINT = "이동 중: 반투명 차량이 옮길 자리다(빨강이면 놓을 수 없다). 떼면 검사를 통과할 때만 옮기고, "
   + "아니면 원래 자리 그대로다. Esc 로 취소한다";
+const ROTATING_HINT = "회전 중: 반투명 차량과 고리의 화살표가 돌릴 방향이다(빨강이면 놓을 수 없다). 1° 단위로 돌고 Shift 를 "
+  + "누르면 15° 단위다. 떼면 검사를 통과할 때만 돌리고, 아니면 원래 방향 그대로다. Esc 로 취소한다";
 
 /**
  * 도구 영역. gate 는 editor.gate(), selectGate 는 editor.selectGate() 결과. 편집기가 없으면 null.
  * 선택은 추가와 따로 판정한다. 추가가 막혀도(예: 배치 정책 없음) 선택은 될 수 있다.
  * 이동은 추가와 같은 판정을 쓰고 선택한 차를 끌어서 한다. [이동] 버튼은 끄는 동안 눌린 표시만 한다.
+ * rotating 은 회전 고리를 끄는 중인지다(버튼·키·각도 입력 회전은 바로 끝나 이 상태가 없다).
  */
-export function describeTools(gate, adding, selectGate = null, moving = false) {
+export function describeTools(gate, adding, selectGate = null, moving = false, rotating = false) {
   const enabled = gate?.ok === true;
   const selectEnabled = selectGate?.ok === true;
   const selectBlocked = selectGate && !selectEnabled
@@ -204,17 +228,18 @@ export function describeTools(gate, adding, selectGate = null, moving = false) {
   let hint;
   if (!gate) hint = "3D 화면과 편집 준비가 끝나야 편집할 수 있다";
   else if (moving) hint = MOVING_HINT;
+  else if (rotating) hint = ROTATING_HINT;
   else if (!enabled) {
-    hint = `추가·이동할 수 없다 — ${gate.reasons.map(placementReasonText).join(" / ")}`
+    hint = `추가·이동·회전할 수 없다 — ${gate.reasons.map(placementReasonText).join(" / ")}`
       + (selectEnabled ? " (놓인 차량은 눌러서 선택할 수 있다)" : "");
   } else if (adding) hint = ADDING_HINT;
   else if (selectEnabled) hint = SELECT_HINT;
   else hint = `추가를 누른 뒤 지면을 누른다. ${selectBlocked}`.trim();
   return {
-    addEnabled: enabled && !moving,
+    addEnabled: enabled && !moving && !rotating,
     addPressed: enabled && adding,
     selectEnabled,
-    selectPressed: selectEnabled && !adding && !moving,
+    selectPressed: selectEnabled && !adding && !moving && !rotating,
     movePressed: moving,
     hint,
   };
@@ -232,7 +257,7 @@ export function describeAddResult(res) {
     const r = res.record;
     return {
       tone: "ok",
-      title: `${r.placement_id} 확정 — ${BASIS_TEXT[r.basis] ?? r.basis}`,
+      title: `${r.placement_id} 확정 — ${basisText(r)}`,
       lines: [checksLine(res.checks)],
     };
   }
@@ -245,10 +270,29 @@ export function describeAddResult(res) {
   };
 }
 
+/**
+ * 방향 표시(도). 정수가 아니면 소수 한 자리로 줄인다. 중심 좌표의 소수 두 자리처럼 표시만 줄이며
+ * 확정 기록·판정 값은 바꾸지 않는다. 고리로 돌린 방향은 1°(Shift 면 15°) 단위로 맞춰 기록되므로 소수 방향은 각도 입력,
+ * 그 방향에서 버튼·Q·E 로 돌린 방향, 구역 기본 방향에서만 나온다.
+ * 반올림해 "360.0" 이나 "-0.0" 이 되는 값은 각도 입력 규칙(0 이상 360 미만)과 어긋나 보이므로 같은 방향인 "0.0" 으로
+ * 적는다. 구역 기본 방향(AREA_DEFAULT)은 장면 값을 옮기지 않고 기록하므로 0~360 밖의 값은 그 값을 반올림해 보인다.
+ */
+export function headingText(deg) {
+  if (Number.isInteger(deg)) return `${deg}°`;
+  const shown = deg.toFixed(1);
+  return `${shown === "360.0" || shown === "-0.0" ? "0.0" : shown}°`;
+}
+
+const HEADING_BASIS_TEXT = Object.freeze({
+  [HEADING_BASIS.AREA_DEFAULT]: "구역 기본",
+  [HEADING_BASIS.USER_SET]: "직접 돌림",
+});
+
 /** 확정 배치 한 줄. */
 function placementLine(p) {
   const [e, n] = p.center_m;
-  return `${p.placement_id} · 구역 ${p.area_id} · 중심 (${e.toFixed(2)}, ${n.toFixed(2)}) m · 방향 ${p.heading_deg}° · `
+  const basis = HEADING_BASIS_TEXT[p.heading_basis] ?? p.heading_basis;
+  return `${p.placement_id} · 구역 ${p.area_id} · 중심 (${e.toFixed(2)}, ${n.toFixed(2)}) m · 방향 ${headingText(p.heading_deg)}(${basis}) · `
     + `${p.size_basis === "BODY" ? "차체 기준 외곽" : "미러 포함 외곽"} · ${p.basis === PLACEMENT_BASIS.TEST_CONDITION ? "시험 조건" : "합의 정책"}`;
 }
 
@@ -301,10 +345,11 @@ export function selectReasonText(reason) {
  * selectGate 는 editor.selectGate() 결과, adding 은 추가 중인지. 선택할 수 없으면 그 이유를,
  * 추가 중이면 '없음'만 보인다(추가 중 안내는 도구 영역에 있다).
  */
-export function describeSelection(snapshot, selectedId, { selectGate = null, adding = false, moving = false } = {}) {
+export function describeSelection(snapshot, selectedId, { selectGate = null, adding = false, moving = false, rotating = false } = {}) {
   const p = selectedId ? snapshot.placements.find((x) => x.placement_id === selectedId) : null;
   if (p && moving) return `${placementLine(p)} — 이동 중(떼기 전까지 이 확정 배치 그대로)`;
-  if (p) return `${placementLine(p)} — ${BASIS_TEXT[p.basis] ?? p.basis}`;
+  if (p && rotating) return `${placementLine(p)} — 회전 중(떼기 전까지 이 확정 배치 그대로)`;
+  if (p) return `${placementLine(p)} — ${basisText(p)}`;
   if (selectGate && !selectGate.ok) return `선택할 수 없음 — ${selectGate.reasons.map(selectReasonText).join(" / ")}`;
   if (adding) return "없음";
   return "없음 — 놓인 차량을 한 번 눌렀다 뗀다";
@@ -332,35 +377,61 @@ export function describeSelectResult(res) {
 
 // ── 차량 이동 ─────────────────────────────────────────────
 
-/**
- * 이동 시작·확정·취소 결과(editor.beginMove·commitMove·cancelMove). 시작에 성공했거나 받지 않은
- * 결과는 null(앱은 결과 줄을 바꾸지 않는다).
- */
-export function describeMoveResult(res) {
+/** 이동·회전 결과 문구의 낱말. 두 결과는 같은 모양이라 describePoseResult 하나로 만든다. */
+const MOVE_WORDS = Object.freeze({
+  noun: "이동", object: "이동을", kept: "원래 자리 그대로다", same: "같은 자리라 옮기지 않았다", notDone: "이동하지 않았다",
+  okTitle: (r) => `${r.placement_id} 이동 확정`,
+});
+const ROTATE_WORDS = Object.freeze({
+  noun: "회전", object: "회전을", kept: "원래 방향 그대로다", same: "같은 방향이라 돌리지 않았다", notDone: "돌리지 않았다",
+  okTitle: (r) => `${r.placement_id} 회전 확정(방향 ${headingText(r.heading_deg)})`,
+});
+
+/** 이동·회전의 시작·확정·취소 결과. 시작에 성공했거나 받지 않은 결과는 null(앱은 결과 줄을 바꾸지 않는다). */
+function describePoseResult(res, w) {
   if (!res || res.ignored || (res.ok && res.stage === "begin")) return null;
   if (res.aborted) return describeAbort(res);
   const notes = res.mismatchCleared ? [MISMATCH_LINE] : [];
-  if (res.cancelled) return { tone: "wait", title: "이동을 취소했다 — 원래 자리 그대로다", lines: notes };
-  if (res.ok && !res.changed) return { tone: "wait", title: "같은 자리라 옮기지 않았다", lines: notes };
+  if (res.cancelled) return { tone: "wait", title: `${w.object} 취소했다 — ${w.kept}`, lines: notes };
+  if (res.ok && !res.changed) return { tone: "wait", title: w.same, lines: notes };
   if (res.ok) {
     const r = res.record;
-    return { tone: "ok", title: `${r.placement_id} 이동 확정 — ${BASIS_TEXT[r.basis] ?? r.basis}`, lines: [...notes, checksLine(res.checks)] };
+    return { tone: "ok", title: `${w.okTitle(r)} — ${basisText(r)}`, lines: [...notes, checksLine(res.checks)] };
   }
   // 편집이 막혔으면 화면이 원래대로인지 확인하지 못했다. 확정 기록 보존만 말한다(2026-09-28 검토).
   let title;
   if (res.blocked) {
     title = res.stage === "begin"
-      ? "이동을 시작하지 않았다 — 확정 기록은 보존했지만 화면 상태가 달라 편집을 막았다"
-      : "이동 확정 실패 — 확정 기록은 보존했지만 화면 상태가 달라 편집을 막았다";
+      ? `${w.object} 시작하지 않았다 — 확정 기록은 보존했지만 화면 상태가 달라 편집을 막았다`
+      : `${w.noun} 확정 실패 — 확정 기록은 보존했지만 화면 상태가 달라 편집을 막았다`;
   } else {
     title = res.stage === "begin"
-      ? "이동을 시작하지 않았다 — 원래 자리 그대로다"
-      : "이동하지 않았다 — 원래 자리 그대로다(이전 확정 배치 보존)";
+      ? `${w.object} 시작하지 않았다 — ${w.kept}`
+      : `${w.notDone} — ${w.kept}(이전 확정 배치 보존)`;
   }
   return {
     tone: "blocked",
     title,
     lines: [...notes, ...res.reasons.map(placementReasonText), checksLine(res.checks)].filter(Boolean),
+  };
+}
+
+/** 이동 시작·확정·취소 결과(editor.beginMove·commitMove·cancelMove). */
+export const describeMoveResult = (res) => describePoseResult(res, MOVE_WORDS);
+
+// ── 차량 회전 ─────────────────────────────────────────────
+
+/** 회전 시작·확정·취소 결과(editor.beginRotate·commitRotate·cancelRotate·requestRotate). */
+export const describeRotateResult = (res) => describePoseResult(res, ROTATE_WORDS);
+
+/** 회전 버튼·키·각도 입력은 편집기의 rotateGate 판정을 그대로 쓴다. 고리 끌기도 같은 판정으로 시작한다. */
+export function describeRotateTools(gate) {
+  return {
+    enabled: gate?.ok === true,
+    hint: !gate ? "편집 준비가 끝나면 선택한 차량을 돌릴 수 있다"
+      : gate.ok ? "회전: 차 둘레 고리를 끌거나(1° 단위, Shift 를 누르면 15° 단위) [↺ 90°]·[↻ 90°](Q·E 키), 또는 방향 각도(북 0°, "
+        + "시계 방향, 0 이상 360 미만, 소수 가능)를 입력한다. 돌린 차는 다른 구역으로 옮겨도 그 방향을 유지한다"
+        : `회전할 수 없다 — ${gate.reasons.map(deleteReasonText).join(" / ")}`,
   };
 }
 
@@ -401,7 +472,9 @@ export function describeDeleteResult(res) {
 
 // ── 확정 작업 되돌리기 ─────────────────────────────────────
 
-const EDIT_KIND_TEXT = Object.freeze({ [EDIT_KIND.ADD]: "추가", [EDIT_KIND.MOVE]: "이동", [EDIT_KIND.DELETE]: "삭제" });
+const EDIT_KIND_TEXT = Object.freeze({
+  [EDIT_KIND.ADD]: "추가", [EDIT_KIND.MOVE]: "이동", [EDIT_KIND.ROTATE]: "회전", [EDIT_KIND.DELETE]: "삭제",
+});
 
 export function describeUndoTools(gate, info) {
   const last = info?.next;
@@ -426,12 +499,14 @@ export function describeUndoResult(res) {
 }
 
 /**
- * 예상 밖 오류로 추가·이동을 취소한 결과(editor.abortOnError). 사건 처리 중 오류는 확정이 끝난 뒤
- * 났을 수도 있어 확정 배치가 바뀌지 않았다고 말하지 않는다. 편집이 막혔으면 화면 상태가 다를 수 있다.
+ * 예상 밖 오류로 추가·이동·고리 회전을 취소한 결과(editor.abortOnError). 사건 처리 중 오류는 확정이
+ * 끝난 뒤 났을 수도 있어 확정 배치가 바뀌지 않았다고 말하지 않는다. 편집이 막혔으면 화면 상태가 다를 수 있다.
  */
+const ABORTED_WORK = Object.freeze({ [TOOL.MOVE]: "이동을", [TOOL.ROTATE]: "회전을", [TOOL.ADD]: "추가를" });  // 목적어 조사까지
+
 function describeAbort(res) {
   const preview = res.reasons?.[0]?.code === EDIT_FAULT.PREVIEW_FAILED;
-  const what = res.tool === TOOL.MOVE ? "이동을" : res.tool === TOOL.ADD ? "추가를" : null;  // 목적어 조사까지
+  const what = ABORTED_WORK[res.tool] ?? null;
   let title;
   if (res.blocked) title = "편집을 막았다 — 확정 기록은 보존했지만 화면 상태가 다를 수 있다. 페이지를 새로 연다";
   else if (preview && what) title = `미리보기를 그리지 못해 ${what} 취소했다 — 확정 배치는 이 취소로 바뀌지 않는다`;
@@ -442,11 +517,18 @@ function describeAbort(res) {
 }
 
 /**
- * 미리보기 한 줄(editor.previewAdd·previewMove 결과). 없으면 null(앱은 줄을 숨긴다).
- * 포인터를 움직일 때마다 바뀌므로 짧게 쓴다. 확정 판정과 같은 함수의 결과다.
+ * 미리보기 한 줄(editor.previewAdd·previewMove·previewRotate 결과). 없으면 null(앱은 줄을 숨긴다).
+ * 포인터를 움직일 때마다 바뀌므로 짧게 쓴다. 확정 판정과 같은 함수의 결과다. 회전 중이면 방향을 함께 보인다.
  */
-export function describePreview(pv, { moving = false } = {}) {
+export function describePreview(pv, { moving = false, rotating = false } = {}) {
   if (!pv) return null;
+  if (rotating) {
+    const head = pv.pose ? `회전 중(방향 ${headingText(pv.pose.heading_deg)})` : "회전 중";
+    if (pv.ok) return { tone: "ok", text: `${head} — 이 방향으로 놓을 수 있다` };
+    const why = pv.reasons.map(placementReasonText).join(" / ");
+    // 방향을 정하지 못했으면(자세 없음) '이 방향'이 없으므로 이유만 적는다.
+    return { tone: "blocked", text: pv.pose ? `${head} — 이 방향으로 놓을 수 없다: ${why}` : `${head} — ${why}` };
+  }
   const head = moving ? "이동 중" : "추가 미리보기";
   if (pv.ok) return { tone: "ok", text: `${head} — 여기에 놓을 수 있다` };
   return { tone: "blocked", text: `${head} — 여기에 놓을 수 없다: ${pv.reasons.map(placementReasonText).join(" / ")}` };

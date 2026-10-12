@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f3ef">
-  <title>FireLane · 스포티지 차량 모델</title>
+  <title>FireLane · 차량 모델</title>
   <link rel="stylesheet" href="./style.css">
   <script type="importmap">
   {"imports": {
@@ -24,9 +24,10 @@
       <div><p class="eyebrow">VEHICLE STUDY / SPORTAGE</p><h1 id="page-title">스포티지 <span>2020</span></h1><p class="intro-copy">더 볼드 QL 기본형 · 문서 치수로 만든 단순 SUV</p></div>
       <p class="preview-badge"><span aria-hidden="true"></span>모델 단독 미리보기</p>
     </section>
+    <label class="vehicle-picker" for="vehicle-model"><span>미리볼 차량</span><select id="vehicle-model"><option value="sportage">스포티지 2020</option><option value="fire-engine">중형 소방펌프차</option></select></label>
     <div class="workspace">
       <section class="viewer" aria-label="차량 3D 미리보기">
-        <div class="stage-heading"><span class="stage-name">차량 형상</span><span class="scale-note">1칸 = 1m</span></div>
+        <div class="stage-heading"><span class="stage-name">차량 형상</span><span class="scale-note">1칸 = 1,000 mm</span></div>
         <div id="stage" class="stage" role="img" aria-label="첨부 문서 치수에 맞춘 차량 3D 모델. 아래 시점 버튼으로 정면, 측면, 위쪽을 볼 수 있습니다.">
           <div id="loading" class="loading"><span class="loading-ring" aria-hidden="true"></span><p>차량 모델을 불러오는 중입니다.</p></div>
           <div id="labels" class="labels" aria-hidden="true"></div>
@@ -47,13 +48,13 @@
         <section class="dimensions-card" aria-labelledby="dimensions-title">
           <p class="card-kicker">문서 기준 치수</p><h2 id="dimensions-title">실제 크기에 맞춘 비율</h2>
           <dl class="dimensions-list">
-            <div><dt>전장 <span>길이</span></dt><dd><strong id="length-value">4.485</strong><span>m</span></dd></div>
-            <div><dt>전폭 <span>미러 제외</span></dt><dd><strong id="width-value">1.855</strong><span>m</span></dd></div>
-            <div><dt>전고 <span>루프랙 제외</span></dt><dd><strong id="height-value">1.635</strong><span>m</span></dd></div>
+            <div><dt>전장 <span>길이</span></dt><dd><strong id="length-value">4,485</strong><span>mm</span></dd></div>
+            <div><dt>전폭 <span id="width-basis">미러 제외</span></dt><dd><strong id="width-value">1,855</strong><span>mm</span></dd></div>
+            <div><dt>전고 <span id="height-basis">루프랙 제외</span></dt><dd><strong id="height-value">1,635</strong><span>mm</span></dd></div>
           </dl>
           <p class="source-note">사용자 첨부 제원표 기준입니다.<br>제조사 원본 카탈로그와의 대조는 미완료입니다.</p>
         </section>
-        <section class="mirror-note" aria-labelledby="mirror-title"><span class="trial-badge">임시 모델 값</span><h2 id="mirror-title">미러 포함 <strong id="mirror-value">2.100m</strong></h2><p>양쪽 사이드미러를 펼친 모델의 최대 폭입니다. 확인된 차량 제원과 구분하며, 실제 최대 폭은 확인이 필요합니다.</p></section>
+        <section class="mirror-note" aria-labelledby="mirror-title"><span class="trial-badge">임시 모델 값</span><h2 id="mirror-title"><span id="mirror-heading">미러 포함</span> <strong id="mirror-value">2,100 mm</strong></h2><p>양쪽 사이드미러를 펼친 모델의 최대 폭입니다. 확인된 차량 제원과 구분하며, 실제 최대 폭은 확인이 필요합니다.</p></section>
         <section class="model-note" aria-labelledby="model-title"><h2 id="model-title">형상과 기준점</h2><p>차체·유리창·바퀴·미러를 단순화했습니다. 세부 윤곽과 부품 치수는 실제 차량과 다를 수 있습니다.</p><dl class="frame-list"><div><dt>모델 앞 방향</dt><dd>+X</dd></div><div><dt>바닥 기준점</dt><dd>차량 중심 · 지면 높이 0</dd></div></dl><p class="integration-note">방향·기준점은 이번 모델의 제안 기준입니다. <a href="./playground/">별도 테스트 화면에서 생성·이동·삭제</a>를 시험할 수 있습니다. 실제 통행 판정과 본 편집기 연동은 미적용입니다.</p></section>
       </aside>
     </div>

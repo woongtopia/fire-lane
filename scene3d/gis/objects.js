@@ -4,6 +4,12 @@
    표시용 lift·점 크기는 실측 치수가 아니다.
    Three는 기존 뷰가 넘긴다. renderer·scene·입력 보정·편집 상태를 따로 만들지 않는다. */
 import { groundToWorldXYZ } from "../view/ground-frame.js";
+import { getPhotoReference } from "./photo-reference.js";
+import { getRoadviewBuildingReference, getRoadviewSiteReference } from "./roadview-reference.js";
+import { getRoofReference } from "./roof-reference.js";
+import { getRoadDisplayWidth, getRoadDisplayPoints, hasDisplayWidth, REVIEW_WIDTH_STATUS, CONNECTION_REVIEW_STATUS } from "./road-width-review.js";
+import { buildRoadBoundarySegments } from "./road-boundaries.js";
+import { buildRoadJunctionDisplay } from "./road-junctions.js";
 
 const COLORS = Object.freeze({
   context: 0x9aa7af, selected: 0x0098b4, building: 0xe5d8c2,
@@ -69,6 +75,14 @@ function inspectBuildingHeight(building, path) {
     if (!Number.isFinite(registered) || registered <= 0 || Math.abs(height - registered) > 0.000500001) {
       fail(`${path}의 높이와 대장 원값이 맞지 않는다`);
     }
+  } else if (status === "USER_FLOORS_ESTIMATE") {
+    if (source.kind !== "user_floors" || source.source_field !== "사용자 지정 층수"
+        || !Number.isSafeInteger(source.floors) || source.floors <= 0 || source.source_value !== source.floors
+        || !Number.isFinite(source.height_per_floor_m) || source.height_per_floor_m <= 0
+        || typeof source.source_note !== "string" || !source.source_note.trim()
+        || Math.abs(height - source.floors * source.height_per_floor_m) > 0.000500001) {
+      fail(`${path}의 사용자 지정 층수·추정 높이 근거가 유효하지 않다`);
+    }
   } else if (status === "LEDGER_FLOORS_ESTIMATE" || status === "GIS_FLOORS_ESTIMATE") {
     const ledger = status === "LEDGER_FLOORS_ESTIMATE";
     if (source.kind !== (ledger ? "building_ledger" : "gis_floors")
@@ -125,6 +139,32 @@ export function inspectGisCandidates(data) {
         fail(`${path}에 유효한 폭이 없는 도로 띠가 있다`);
       }
     }
+    if (road.width_review !== undefined) {
+      const review = road.width_review, range = review?.evidence?.range_m;
+      if (![REVIEW_WIDTH_STATUS, CONNECTION_REVIEW_STATUS].includes(review?.status) || review.field_verified !== false
+          || !Number.isFinite(review.width_m) || review.width_m <= 0
+          || !/^[a-f0-9]{64}$/.test(review.source_manifest_sha256)) {
+        fail(`roads[${i}].width_review의 표시 보정 근거가 유효하지 않다`);
+      }
+      if (review.status === CONNECTION_REVIEW_STATUS) {
+        if (review.width_basis !== "GIS_MIN_WIDTH_RETAINED" || width?.status !== "GIS_DERIVED_MIN_WIDTH"
+            || review.width_m !== width.width_m || review.source !== width.source || review.source_field !== width.source_field
+            || review.evidence?.method !== "USER_REQUESTED_CONNECTION" || range !== null
+            || review.evidence?.sample_count !== null || review.geometry_adjustment?.kind !== "smooth_connection") {
+          fail(`roads[${i}].width_review의 접속부 보정·GIS 폭 유지 근거가 유효하지 않다`);
+        }
+      } else if (review.width_basis !== "USER_MAP_RANGE_MIDPOINT" || review.source !== "user_naver_map_distance"
+          || review.source_field !== "proposed_width_m" || review.evidence?.method !== "USER_NAVER_MAP_DISTANCE"
+          || !Array.isArray(range) || range.length !== 2 || !range.every(Number.isFinite)
+          || range[0] <= 0 || range[0] > review.width_m || range[1] < review.width_m
+          || !Number.isSafeInteger(review.evidence.sample_count) || review.evidence.sample_count <= 0
+          || !["east_preserve_west", "symmetric"].includes(review.expansion_side)) {
+        fail(`roads[${i}].width_review의 지도 측정 보정 근거가 유효하지 않다`);
+      }
+      itemsAt(review.display_points, `roads[${i}].width_review.display_points`, 2);
+      review.display_points.forEach((p, j) => pushPoint(p, `roads[${i}].width_review.display_points[${j}]`));
+      inspectPolygons(review.polygons, `roads[${i}].width_review.polygons`, pushPoint);
+    }
   }
   for (const [i, building] of data.buildings.entries()) {
     maxHeight = Math.max(maxHeight, inspectBuildingHeight(building, `buildings[${i}]`));
@@ -157,10 +197,29 @@ function footprintShape(THREE, rings) {
   return shape;
 }
 
-export function createGisObjects(THREE, data) {
-  const { points, bounds, maxHeight } = inspectGisCandidates(data);
+export function createGisObjects(THREE, data, { photoReference = false } = {}) {
+  const inspected = inspectGisCandidates(data);
+  const photo = photoReference ? getPhotoReference(data) : null;
+  const points = [...inspected.points];
+  const bounds = [...inspected.bounds];
+  let maxHeight = inspected.maxHeight;
+  for (const building of photo?.buildings || []) {
+    maxHeight = Math.max(maxHeight, building.height_m);
+    for (const point of building.polygons.flat(2)) {
+      points.push(point);
+      bounds[0] = Math.min(bounds[0], point[0]); bounds[1] = Math.min(bounds[1], point[1]);
+      bounds[2] = Math.max(bounds[2], point[0]); bounds[3] = Math.max(bounds[3], point[1]);
+    }
+  }
   const group = new THREE.Group();
   group.name = "실제 GIS 후보 검토";
+  const junctionDisplay = buildRoadJunctionDisplay(data.roads);
+  const junctionRoads = new Map(junctionDisplay.roads.map((road) => [road.id, road]));
+  const junctionChanges = new Map(junctionDisplay.adjustments.map((change) => [change.id, change]));
+  // 현실감 모드의 다듬어진 면과 같은 경계. 페인트 두께는 도로 폭에서 빼지 않는다.
+  group.userData.roadBoundarySegments = buildRoadBoundarySegments(junctionDisplay.roads);
+  group.userData.roadJunctionAdjustments = junctionDisplay.adjustments;
+  if (photo) group.userData.roadviewSite = getRoadviewSiteReference();
   // 붙이기 전 실패한 건물 geometry·material도 정리한다. 성공 시에는 기존 content 트리가 소유한다.
   const buildingResources = new Set();
   const own = (resource) => { buildingResources.add(resource); return resource; };
@@ -180,12 +239,23 @@ export function createGisObjects(THREE, data) {
       height_source: building.height_source,
       editable: false, fixed: true,
     });
+    if (building.photoReference) {
+      object.userData.photoReference = building.photoReference;
+      object.visible = false; // 원본 자료 모드에서는 보완 도형을 숨긴다.
+    } else if (photo?.replacementSourceIds.includes(building.source_id)) {
+      object.userData.photoReplaced = true;
+    }
+    if (photo && role === "gis_building" && !building.areaExpansion) {
+      const reference = getRoadviewBuildingReference(building);
+      if (reference) object.userData.roadviewReference = reference;
+    }
     return object;
   };
   try {
     for (const road of data.roads) {
-      const width = road.width_display;
-      if (width?.status === "GIS_DERIVED_MIN_WIDTH") {
+      const width = getRoadDisplayWidth(road);
+      const displayPoints = getRoadDisplayPoints(road);
+      if (hasDisplayWidth(width)) {
         for (const rings of width.polygons) {
           const geometry = new THREE.ShapeGeometry(footprintShape(THREE, rings));
           geometry.rotateX(-Math.PI / 2);
@@ -195,24 +265,46 @@ export function createGisObjects(THREE, data) {
           })), "gis_min_width_band", road);
           band.userData.widthM = width.width_m;
           band.userData.widthSource = width.source;
+          band.userData.widthStatus = width.status;
+          band.userData.widthReviewId = width.review_id ?? null;
+          if (junctionChanges.has(road.id)) band.userData.junctionReplaced = true;
           for (const ring of rings) {
             attach(new THREE.LineLoop(geometryOf(ring, road.selected ? 0.008 : 0.002),
               new THREE.LineBasicMaterial({ color: road.selected ? COLORS.roadEdge : COLORS.contextEdge })), "gis_min_width_edge", road);
           }
         }
+        if (junctionChanges.has(road.id)) {
+          const displayWidth = getRoadDisplayWidth(junctionRoads.get(road.id));
+          for (const rings of displayWidth.polygons) {
+            const geometry = own(new THREE.ShapeGeometry(footprintShape(THREE, rings)));
+            geometry.rotateX(-Math.PI / 2);
+            geometry.translate(0, road.selected ? 0.005 : 0.001, 0);
+            const band = attach(new THREE.Mesh(geometry, own(new THREE.MeshBasicMaterial({
+              color: road.selected ? COLORS.roadBand : COLORS.contextBand, side: THREE.DoubleSide,
+            }))), "gis_road_junction_band", road);
+            band.visible = false;
+            Object.assign(band.userData, { realisticOnly: true, widthM: width.width_m,
+              widthSource: width.source, widthStatus: width.status,
+              junctionAdjustment: junctionChanges.get(road.id) });
+          }
+        }
       }
-      attach(new THREE.Line(geometryOf(road.points, 0.06), new THREE.LineBasicMaterial({
+      const centerline = attach(new THREE.Line(geometryOf(displayPoints, 0.06), new THREE.LineBasicMaterial({
         color: road.selected ? COLORS.selected : COLORS.context,
         transparent: !road.selected, opacity: road.selected ? 1 : 0.65,
       })), "gis_road_centerline", road);
+      Object.assign(centerline.userData, {
+        widthM: hasDisplayWidth(width) ? width.width_m : null,
+        widthStatus: width?.status ?? "MISSING_WIDTH",
+      });
       if (road.selected) {
         // 화면 픽셀 크기 표식이며 도로 폭이나 경계가 아니다.
-        attach(new THREE.Points(geometryOf(road.points, 0.07), new THREE.PointsMaterial({
+        attach(new THREE.Points(geometryOf(displayPoints, 0.07), new THREE.PointsMaterial({
           color: COLORS.selected, size: 3, sizeAttenuation: false,
         })), "gis_road_vertices", road);
       }
     }
-    for (const building of data.buildings) {
+    for (const building of [...data.buildings, ...(photo?.buildings || [])]) {
       const raised = building.height_m !== null;
       const registered = building.height_status === "REGISTERED_HEIGHT";
       const color = !raised ? COLORS.building : registered ? COLORS.registeredBuilding : COLORS.estimatedBuilding;
@@ -227,7 +319,8 @@ export function createGisObjects(THREE, data) {
           color, side: THREE.DoubleSide, roughness: 0.92, metalness: 0,
           flatShading: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
         }));
-        attachBuilding(new THREE.Mesh(geometry, material), raised ? "gis_building" : "gis_building_footprint", building);
+        const mesh = attachBuilding(new THREE.Mesh(geometry, material), raised ? "gis_building" : "gis_building_footprint", building);
+        if (photo && raised && !mesh.userData.photoReplaced && !building.areaExpansion) mesh.userData.roofReference = getRoofReference(building, rings);
         if (raised) {
           // 지붕·바닥 경계와 벽면 모서리만 그린다. 내부 구멍의 벽면도 유지한다.
           const edgeGeometry = own(new THREE.EdgesGeometry(geometry, 25));

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { createGisObjects, inspectGisCandidates } from "./objects.js";
 
 // 좌표 검증용 합성 입력이다. 실제 GIS 정확도·현장 검증을 대신하지 않는다.
@@ -197,8 +198,8 @@ function recordingThree({ failMaterialAt = 0 } = {}) {
   return {
     resources, groups,
     api: { Group, Shape, Path, Vector3, ExtrudeGeometry, ShapeGeometry, MeshStandardMaterial,
-      BufferGeometry: Geometry, EdgesGeometry: Geometry, Mesh, LineSegments: Mesh, LineLoop: Mesh,
-      LineBasicMaterial: Material, DoubleSide: 2 },
+      BufferGeometry: Geometry, EdgesGeometry: Geometry, Mesh, Line: Mesh, LineSegments: Mesh, LineLoop: Mesh,
+      MeshBasicMaterial: Material, LineBasicMaterial: Material, DoubleSide: 2 },
   };
 }
 
@@ -236,6 +237,35 @@ test("돌출은 원본 다중면·구멍을 보존하고 depth m을 양의 y축�
   });
   assert.equal(attachedResources.size, spy.resources.length);
   assert.ok(spy.resources.every((r) => r.disposals === 0));
+});
+
+test("사진 보완은 원본 교회를 보존한 별도 도형이며 확대 범위에 주변 건물도 포함한다", () => {
+  const data = JSON.parse(readFileSync(new URL("./generated/site.json", import.meta.url), "utf8"));
+  data.roads = []; data.landmarks = [];
+  data.buildings = data.buildings.filter((building) => building.source_id === 34488);
+  const before = structuredClone(data);
+  const sourceOnly = createGisObjects(recordingThree().api, data);
+  assert.equal(sourceOnly.group.children.filter((object) => object.userData.role === "gis_building").length, 1);
+  assert.equal(sourceOnly.maxHeight, 3.3);
+  const spy = recordingThree();
+  const result = createGisObjects(spy.api, data, { photoReference: true });
+  const meshes = result.group.children.filter((object) => object.userData.role === "gis_building");
+  const original = meshes.find((object) => object.userData.photoReplaced);
+  const parts = meshes.filter((object) => object.userData.photoReference?.kind === "photo_partition");
+  const added = meshes.filter((object) => object.userData.photoReference?.kind === "gis_context");
+  assert.equal(original.geometry.options.depth, 3.3);
+  assert.deepEqual(parts.map((object) => object.geometry.options.depth), [14.93, 6.6]);
+  assert.equal(added.length, 10);
+  [...parts, ...added].forEach((object) => {
+    assert.equal(object.visible, false);
+    assert.equal(object.userData.fixed, true);
+    assert.equal(object.userData.editable, false);
+    assert.ok(object.geometry.shape.points.every(([e, n]) => e >= result.bounds[0] && e <= result.bounds[2]
+      && n >= result.bounds[1] && n <= result.bounds[3]));
+  });
+  assert.ok(result.bounds[2] >= 134.27);
+  assert.ok(result.maxHeight >= 14.93);
+  assert.deepEqual(data, before);
 });
 
 test("층수 추정은 베이지색 돌출이고 null 높이는 평면 도형을 유지한다", () => {
@@ -281,6 +311,87 @@ test("GIS 등폭 모형의 양옆 좌표를 카메라 범위에 포함하고 원
   assert.deepEqual(result.bounds, [0, -2, 30, 12]);
   assert.deepEqual(data, before);
   assert.equal(data.roads[0].width_display.field_verified, false);
+});
+
+test("도로 중심선의 표시 폭과 실제 양쪽 면 경계를 표시선에 전달하고 원본을 보존한다", () => {
+  const data = withWidthBand();
+  data.buildings = []; data.landmarks = [];
+  data.roads[0].selected = false;
+  data.roads.push({ id: "unknown", source_id: "unknown-source", points: [[40, 0], [50, 0]], selected: false });
+  const before = structuredClone(data);
+  const { group } = createGisObjects(recordingThree().api, data);
+  const centers = group.children.filter((object) => object.userData.role === "gis_road_centerline");
+  assert.equal(centers.length, 2);
+  assert.deepEqual(centers.map(({ userData }) => [userData.sourceId, userData.widthM, userData.widthStatus]), [
+    ["test-road", 4, "GIS_DERIVED_MIN_WIDTH"], ["unknown-source", null, "MISSING_WIDTH"],
+  ]);
+  const boundaries = group.userData.roadBoundarySegments;
+  assert.equal(boundaries.length, 1);
+  assert.equal(boundaries[0].id, "r1");
+  assert.equal(boundaries[0].sourceId, "test-road");
+  assert.equal(boundaries[0].widthM, 4);
+  assert.equal(boundaries[0].widthStatus, "GIS_DERIVED_MIN_WIDTH");
+  assert.equal(boundaries[0].segments.length, 2);
+  for (const [a, b] of boundaries[0].segments) {
+    assert.equal(a[1], b[1]);
+    assert.equal(Math.abs(a[1]), 2);
+    assert.equal(Math.abs(a[0] - b[0]), 30);
+  }
+  assert.deepEqual(data, before);
+});
+
+test("짧고 과도하게 넓은 접속부만 별도 표시 면으로 다듬고 원본 폭·도형은 보존한다", () => {
+  const data = candidate();
+  data.buildings = []; data.landmarks = [];
+  const road = (id, start, end, width) => ({
+    id, source_id: `source-${id}`, points: [[start, 0], [end, 0]], selected: false,
+    width_display: {
+      status: "GIS_DERIVED_MIN_WIDTH", width_m: width, source_field: "width_min_m",
+      source: "ngii1k", field_verified: false,
+      polygons: [[[[start, -width / 2], [end, -width / 2], [end, width / 2],
+        [start, width / 2], [start, -width / 2]]]],
+    },
+  });
+  // 실제 도로를 바꾸는 실측 값이 아니라 접속부 표시 동작을 검사하는 합성 입력이다.
+  data.roads = [road("west", -30, 0, 13), road("junction", 0, 8, 50), road("east", 8, 38, 13)];
+  const before = structuredClone(data);
+  const { group } = createGisObjects(recordingThree().api, data);
+  const originals = group.children.filter((object) => object.userData.role === "gis_min_width_band");
+  const corrected = group.children.filter((object) => object.userData.role === "gis_road_junction_band");
+  assert.equal(originals.length, 3);
+  assert.equal(corrected.length, 1);
+  const original = originals.find((object) => object.userData.id === "junction");
+  assert.deepEqual(original.geometry.shape.points, before.roads[1].width_display.polygons[0][0]);
+  assert.equal(original.userData.widthM, 50);
+  assert.equal(original.userData.junctionReplaced, true);
+  for (const other of originals.filter((object) => object !== original)) {
+    assert.equal(other.userData.junctionReplaced, undefined);
+    assert.equal(other.userData.widthM, 13);
+  }
+  const replacement = corrected[0];
+  assert.equal(replacement.userData.id, "junction");
+  assert.equal(replacement.userData.sourceId, "source-junction");
+  assert.equal(replacement.visible, false);
+  assert.equal(replacement.userData.realisticOnly, true);
+  assert.equal(replacement.userData.widthM, 50);
+  assert.equal(replacement.userData.widthStatus, "GIS_DERIVED_MIN_WIDTH");
+  assert.equal(group.userData.roadJunctionAdjustments.length, 1);
+  assert.deepEqual(replacement.userData.junctionAdjustment, group.userData.roadJunctionAdjustments[0]);
+  assert.notStrictEqual(replacement.geometry, original.geometry);
+  assert.ok(replacement.geometry.shape.points.every(([, north]) => Math.abs(north) <= 6.5 + 1e-8));
+  const boundaries = group.userData.roadBoundarySegments;
+  assert.ok(boundaries.length > 0);
+  assert.ok(boundaries.flatMap((boundary) => boundary.segments).flat().every(([, north]) => Math.abs(north) <= 6.5 + 1e-8));
+  const center = group.children.find((object) => object.userData.role === "gis_road_centerline"
+    && object.userData.id === "junction");
+  assert.equal(center.userData.widthM, 50);
+  assert.deepEqual(center.geometry.points.map(({ x, z }) => [x, z === 0 ? 0 : -z]), before.roads[1].points);
+  assert.deepEqual(data, before);
+  // 표시 객체를 변경해도 원본 자료와 자료 모드용 원형에 역으로 쓰이지 않는다.
+  replacement.geometry.shape.points[0][1] = 1000;
+  boundaries.find((boundary) => boundary.segments.length).segments[0][0][1] = 1000;
+  assert.deepEqual(original.geometry.shape.points, before.roads[1].width_display.polygons[0][0]);
+  assert.deepEqual(data, before);
 });
 
 test("주변 도로에도 같은 미터 폭 검증과 카메라 범위를 적용한다", () => {

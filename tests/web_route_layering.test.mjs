@@ -132,6 +132,8 @@ test("라이트·다크 전환은 선택 경로의 판정색 띠도 원래 도�
     let lightColor;
     for(const mode of ["light", "dark"]){
       setTheme(mode);
+      assert.equal(paint.get("base:raster-brightness-max"), mode === "light" ? .55 : 1,
+        "배경 밝기 조절과 선택 경로의 판정색 갱신을 함께 유지한다");
       assert.deepEqual(paint.get("od-route-verdict:line-color"), segColor());
       assert.deepEqual(paint.get("od-route-verdict:line-color"), paint.get("seg-l:line-color"));
       if(mode === "light") lightColor = paint.get("od-route-verdict:line-color");

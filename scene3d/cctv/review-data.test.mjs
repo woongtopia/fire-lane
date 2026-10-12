@@ -144,7 +144,7 @@ test("road trial settings copy virtual position without changing source optics o
   assert.equal(data.cameras[0].height_m, null);
 });
 
-test("document settings reach render geometry while changing tilt leaves virtual and source positions intact", () => {
+test("user tilt adjustment raises the view 10 degrees while preserving positions and document height", () => {
   const { data, site } = fixture();
   const direction = { position: [12, 25], heading_deg: 90 };
   const original = structuredClone({ data, site, direction });
@@ -155,27 +155,29 @@ test("document settings reach render geometry while changing tilt leaves virtual
 
   const trial = trialSettings(direction);
   assert.equal(trial.height_m, 5);
-  assert.equal(trial.tilt_deg, 30);
+  assert.equal(trial.tilt_deg, 20);
   assert.equal(trial.horizontal_fov_deg, 60);
   const pose = cameraGeometry(trial);
   assert.deepEqual(pose.position, [12, 5, -25]);
   const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-10,
     `expected ${expected}, received ${actual}`);
-  close(pose.forward[0], Math.sqrt(3) / 2);
-  close(pose.forward[1], -0.5);
+  close(pose.forward[0], Math.cos(20 * Math.PI / 180));
+  close(pose.forward[1], -Math.sin(20 * Math.PI / 180));
   close(pose.forward[2], 0);
-  // 5m 높이·아래 30°의 중심 광선은 지면에서 5√3m 앞을 향한다.
+  // 5m 높이·아래 20°의 중심 광선은 지면에서 약 13.737m 앞을 향한다.
   const groundRayDistance = -pose.position[1] / pose.forward[1];
-  close(pose.position[0] + pose.forward[0] * groundRayDistance, 12 + 5 * Math.sqrt(3));
+  close(pose.position[0] + pose.forward[0] * groundRayDistance, 12 + 13.737387097273);
   close(pose.position[1] + pose.forward[1] * groundRayDistance, 0);
   close(pose.position[2] + pose.forward[2] * groundRayDistance, -25);
   // 임시 수평 60°를 16:9 화면에 맞게 세로 화각으로 변환해야 한다.
   close(pose.vertical_fov_deg, 2 * Math.atan(Math.tan(Math.PI / 6) / (16 / 9)) * 180 / Math.PI);
 
-  const otherTilt = cameraGeometry({ ...trial, tilt_deg: 12 });
-  assert.deepEqual(otherTilt.position, pose.position);
-  assert.notDeepEqual(otherTilt.forward, pose.forward);
-  assert.notDeepEqual(otherTilt.ground_polygon, pose.ground_polygon);
+  const previousPose = cameraGeometry({ ...trial, tilt_deg: 30 });
+  assert.deepEqual(previousPose.position, pose.position);
+  assert.deepEqual(previousPose.right, pose.right);
+  const elevation = (camera) => Math.asin(camera.forward[1]) * 180 / Math.PI;
+  close(elevation(pose) - elevation(previousPose), 10);
+  assert.notDeepEqual(previousPose.ground_polygon, pose.ground_polygon);
   assert.deepEqual(trial.position, direction.position);
   assert.deepEqual({ data, site, direction }, original);
   for (const key of ["height_m", "heading_deg", "tilt_deg", "horizontal_fov_deg"]) {

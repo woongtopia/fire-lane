@@ -24,7 +24,8 @@ ruleset_check.py — GitHub 룰셋 실물이 문서의 방침과 같은가.
 ── 무엇을 보는가 ───────────────────────────────────────────────
     1. EXPECT의 룰셋이 존재하고 active 인가
     2. 대상 ref · 승인 수 · Code Owners · 머지 방식 · 필수 검사
-    3. bypass_actors 가 비어 있는가            ← 예외는 문서 밖에서 자란다
+    3. 보호 규칙은 우회가 없고, 파트 갱신은 담당자 단독 팀만 허용하는가
+    4. 담당 팀 ID · 직접/상속 멤버 · 부모 팀이 선언과 같은가
 
 ★ 이 도구는 **CI 에 붙이지 않는다.** 룰셋 읽기에는 관리자 토큰이 필요하고,
   그 토큰을 CI 시크릿에 두면 룰셋을 지킬 물건이 룰셋을 바꿀 수 있게 된다.
@@ -48,12 +49,17 @@ DEV_REVIEW_POLICY = json.loads(
 
 # docs/MASTER.md §12-1 의 표와 같아야 한다.
 # 여기를 고치면 그 둘도 같이 고친다.
-# ★ bypass 는 개인이 아니라 역할에 준다. admin 이 늘면 우회 가능자도
-#   는다(DECISIONS 80). 2026-09-01 실측에서 팀 전원이 admin 이었고
-#   MASTER §12-1 에 그 선언이 없었다. 실물이 이 목록과 다르면 운다.
-# ★ 2026-09-03. AIMasterFox 이탈로 제거. bypass 는 개인이 아니라 역할에
-#   주므로 admin 이 줄면 우회 가능자도 준다(MASTER §12-1a).
+# 관리자 역할에는 우회를 주지 않는다. admin은 설정을 바꿀 수 있으므로
+# 명단 변경도 확인하되, admin 권한과 브랜치 push 허용을 혼동하지 않는다.
 ADMINS = ["diyon13", "gayeoniii", "marscoolcat", "wlsdnr052475"]
+
+# 2026-10-11 원격에서 확인한 단독 담당 팀. CODEOWNERS는 push 권한이 아니다.
+OWNERS = {
+    "nav": {"id": 19176432, "login": "marscoolcat"},
+    "roi": {"id": 19176456, "login": "gayeoniii"},
+    "3d": {"id": 19176521, "login": "wlsdnr052475"},
+    "infra": {"id": 19977508, "login": "diyon13"},
+}
 
 EXPECT = {
     "release": {
@@ -65,38 +71,29 @@ EXPECT = {
     "trunk": {
         "ref": "refs/heads/dev", "approvals": 0, "codeowners": False,
         "merge": ["merge"],
-        "checks": ["contract-shared", DEV_REVIEW_POLICY["status_context"]],
+        "checks": ["contract-shared", "contract-strict", DEV_REVIEW_POLICY["status_context"]],
         "dismiss_stale_reviews": True,
     },
-    # ★ 2026-08-31 정정. 처음엔 `["squash"]` 단독으로 걸었다. **해보고 틀린 것을
-    #   알았다** — `part` 가 `dev` 를 받는 PR 자체가 squash 로 막힌다.
-    #   그것을 squash 하면 `dev` 커밋이 조상에서 사라져 다음 통합이 통째로
-    #   충돌한다(§12-2, 여섯 번 겪음).
-    #
-    #   ★ 예외가 생겼지만 **취향이 아니라 PR 종류로 결정된다.**
-    #       feat → part   작업        squash
-    #       dev  → part   일일 동기화  merge commit
-    #     "이 PR 이 base 밖 커밋을 흡수했나" 는 사실 판단이고,
-    #     `base 와의 간극` 스텝이 이미 그것을 재고 있다.
+    # 삭제·강제 push 보호는 담당자도 우회할 수 없는 공통 룰셋에 둔다.
+    # 담당 팀 우회와 합치면 담당자가 보호까지 우회하므로 반드시 분리한다.
     "part": {
         "ref": "refs/heads/part/**", "approvals": 0, "codeowners": False,
-        "merge": ["squash", "merge"], "checks": ["contract-shared"],
-        "exclude": ["refs/heads/part/nav", "refs/heads/part/roi"],
-    },
-    "nav": {
-        "ref": "refs/heads/part/nav", "approvals": 0, "codeowners": False,
         "merge": [], "checks": [], "pr": False,
     },
-    "roi": {
-        "ref": "refs/heads/part/roi", "approvals": 0, "codeowners": False,
-        "merge": [], "checks": [], "pr": False,
+    **{
+        name: {
+            "ref": f"refs/heads/part/{name}", "approvals": 0, "codeowners": False,
+            "merge": [], "checks": [], "pr": False, "owner": name,
+        }
+        for name in OWNERS
     },
 }
 
-# 모든 보호 규칙은 브랜치 삭제와 히스토리 덮어쓰기를 막는다.
+# 갱신 제한은 담당 팀만 우회하고, 별도의 보호 규칙은 누구도 우회하지 않는다.
 REQUIRED_RULES = {"deletion", "non_fast_forward", "pull_request",
                   "required_status_checks"}
 DIRECT_PUSH_RULES = {"deletion", "non_fast_forward"}
+OWNER_RULES = {"update"}
 
 # ★ 2026-09-02. 룰셋만 보고 **저장소 설정**은 안 봤다. 그래서
 #   `delete_branch_on_merge: true` 를 아무도 못 봤고, 그것이 4계층 모델과
@@ -115,7 +112,7 @@ REPO_SETTINGS = {
 }
 
 # 수명이 영구인 브랜치. 사라지면 그 사실을 아무도 안 알려준다.
-PERMANENT = ("main", "dev", "part/nav", "part/roi", "part/3d")
+PERMANENT = ("main", "dev", "part/nav", "part/roi", "part/3d", "part/infra")
 
 
 def _gh(path: str):
@@ -188,11 +185,19 @@ def main() -> int:
             bad.append(f"{name}: 제외 대상 {excluded} != {want.get('exclude', [])}")
 
         types = {r["type"] for r in d.get("rules", [])}
-        required = REQUIRED_RULES if want.get("pr", True) else DIRECT_PUSH_RULES
+        owner = OWNERS.get(want.get("owner"))
+        required = (OWNER_RULES if owner else
+                    REQUIRED_RULES if want.get("pr", True) else DIRECT_PUSH_RULES)
         for miss in sorted(required - types):
             bad.append(f"{name}: 규칙 없음 — {miss}")
         if not want.get("pr", True) and types - required:
             bad.append(f"{name}: 직접 push를 막을 수 있는 추가 규칙 — {sorted(types - required)}")
+        if owner:
+            update = next((r.get("parameters") or {} for r in d.get("rules", [])
+                           if r["type"] == "update"), {})
+            # GitHub는 false를 저장한 뒤 조회 응답에서 parameters를 생략한다.
+            if update.get("update_allows_fetch_and_merge", False) is not False:
+                bad.append(f"{name}: 담당자 외 fetch/merge가 허용돼 있다")
 
         pr = next((r.get("parameters") or {} for r in d.get("rules", [])
                    if r["type"] == "pull_request"), {})
@@ -219,19 +224,37 @@ def main() -> int:
                        "\n      ★ 승인을 낮춰도 검사는 낮추지 않는다")
 
         by = d.get("bypass_actors") or []
-        if by:
+        expected_bypass = ([{
+            "actor_type": "Team", "actor_id": owner["id"], "bypass_mode": "always",
+        }] if owner else [])
+        if by != expected_bypass:
             who = [f"{a.get('actor_type')}:{a.get('actor_id')}"
                    f"({a.get('bypass_mode')})" for a in by]
-            bad.append(f"{name}: bypass actor {who}"
-                       "\n      ★ 예외는 문서 밖에서 자란다. 08-31 에 한 사람이"
-                       "\n        PR 요구를 우회할 수 있었고 아무 문서에도 없었다")
+            bad.append(f"{name}: bypass actor {who} != {expected_bypass}"
+                       "\n      ★ 담당 팀은 update만 우회한다. 보호 규칙의 우회는 금지한다")
+
+    # List team members는 하위 팀에서 상속한 멤버도 포함한다.
+    # 단독 담당자 외 멤버와 부모 팀 연결을 검사해 팀 변경으로 권한이 넓어지는 것을 찾는다.
+    org = REPO.split("/", 1)[0]
+    for name, owner in OWNERS.items():
+        path = f"orgs/{org}/teams/{name}"
+        team = _gh(path)
+        if team.get("id") != owner["id"]:
+            bad.append(f"{name}: 팀 ID {team.get('id')} != {owner['id']}")
+        if team.get("parent") is not None:
+            bad.append(f"{name}: 담당 팀에 부모 팀이 연결돼 있다")
+        members = _gh(f"{path}/members?per_page=100")
+        logins = sorted(member["login"] for member in members)
+        if logins != [owner["login"]]:
+            bad.append(f"{name}: 팀 멤버(상속 포함) {logins} != {[owner['login']]}")
+        if any(member.get("inherited") for member in members):
+            bad.append(f"{name}: 담당 팀에 상속 멤버가 있다 — 직접 단독 소속이어야 한다")
 
     admins = sorted(c["login"] for c in _gh(f"repos/{REPO}/collaborators")
                     if (c.get("permissions") or {}).get("admin"))
     if admins != sorted(ADMINS):
         bad.append(f"admin 명단 {admins} != {sorted(ADMINS)}"
-                   "\n      ★ admin 이 늘면 bypass 대상도 는다. 개인 지정은"
-                   "\n        룰셋이 지원하지 않는다(DECISIONS 80)")
+                   "\n      ★ 관리자 설정 권한과 브랜치 push 허용은 별도로 관리한다")
 
     if bad:
         print("★ 룰셋 실물이 방침과 다르다.\n")
@@ -246,7 +269,7 @@ def main() -> int:
         print(f"  {name:<8} {want['ref']:<22} 승인={want['approvals']}"
               f" PR={want.get('pr', True)} CO={want['codeowners']} 머지={','.join(want['merge']) or '직접 push'}"
               f" 검사={len(want['checks'])}종")
-    print("\n룰셋 OK — 실물이 MASTER §12-1 표와 같다. bypass 0.")
+    print("\n룰셋 OK — 실물이 MASTER §12-1 표와 같다. 보호 우회 0, 갱신은 담당 팀만 허용.")
     return 0
 
 
