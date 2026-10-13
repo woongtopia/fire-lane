@@ -125,6 +125,7 @@ STEPS = [
          # ★ view.json 은 publish 가 만드는데 여기서 덧쓴다 — 후진 의존이다.
          #   `if vj.exists()` 로 첫 실행을 넘긴다. test_guards.BACKWARD 가 든다.
          mutates=(P / "segments.geojson", P / "segments_5186.gpkg",
+                  P / "segments.schema.json",
                   P / "building.geojson", P / "building_5186.gpkg",
                   P / "cctv.geojson", P / "cctv_5186.gpkg",
                   P / "hydrant_point.geojson", P / "hydrant_point_5186.gpkg",

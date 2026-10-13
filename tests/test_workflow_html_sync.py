@@ -38,6 +38,50 @@ def _mod():
     return m
 
 
+@pytest.mark.parametrize(("source", "expected"), [
+    (
+        "일정은 [`FireLane 일정`](https://github.com/orgs/woongtopia/projects/1)에서 본다.",
+        '일정은 <a href="https://github.com/orgs/woongtopia/projects/1">'
+        "<code>FireLane 일정</code></a>에서 본다.",
+    ),
+    (
+        "[안내](https://example.test/guide)",
+        '<a href="https://example.test/guide">안내</a>',
+    ),
+    (
+        '**[안내](https://example.test/guide)** · `dev`',
+        '<b><a href="https://example.test/guide">안내</a></b> · <code>dev</code>',
+    ),
+    (
+        '[<안내>](https://example.test/?a=1&b="value")',
+        '<a href="https://example.test/?a=1&amp;b=&quot;value&quot;">'
+        "&lt;안내&gt;</a>",
+    ),
+])
+def test_inline_renders_markdown_links(source, expected):
+    """일정 링크를 클릭할 수 있고 코드 라벨·기존 강조·이스케이프를 보존한다."""
+    assert _mod().inline(source) == expected
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    (
+        "`[안내](https://example.test/guide)`",
+        "<code>[안내](https://example.test/guide)</code>",
+    ),
+    (
+        "[안내](javascript:alert(1))",
+        "[안내](javascript:alert(1))",
+    ),
+    (
+        '**확인** · `<script>` · <img src=x onerror="alert(1)">',
+        "<b>확인</b> · <code>&lt;script&gt;</code> · "
+        "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;",
+    ),
+])
+def test_inline_preserves_literal_code_and_escapes_html(source, expected):
+    assert _mod().inline(source) == expected
+
+
 def test_generated_matches_master():
     """재생성 결과가 커밋된 것과 같은가.
 

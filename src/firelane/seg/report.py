@@ -279,7 +279,7 @@ def write_schema(g, geojson_path, schema_path):
                                "band=3~7m 대역, 주정차로 갈림 / "
                                "single=7m 이상이나 정규표본 1개라 clear 보류 / "
                                "side_road=검토 승인된 별도 골목으로 CCTV 관측 후보 제외 / "
-                               "width=폭 산출 불가(현재 0건)")},
+                               "width=유효 폭 산출 불가 또는 단면 검토 필요")},
         "standard": "소방청 2025 화재현장 골든타임 확보 종합대책 (구간 100m) + 2026-08-06 현장 답사 (통과 하한 3.0m)",
         "params": {"truck_width_m": TRUCK, "park_occupancy_m": PARK, "nfa_run_m": NFA_RUN_M, "cctv_range_m": CCTV_RANGE,
                    "intersection_exclusion_m": XSEC_EXCL, "wmax_cap_m": WMAX_CAP,
