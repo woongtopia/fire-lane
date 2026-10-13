@@ -9,6 +9,10 @@ import { vColor } from "../verdict.js";
 import { photoWidthObservations } from "./road-widths.js";
 
 export const CAUTION_MARGIN_M = 0.5;
+/* 상태 가중치. 정본은 src/firelane/seg/vehicle.py 의 STATUS_WEIGHT 이며 여기 값은
+   그 사본이다(tests/test_guards.py 가 대조). 경로 점수는 실제 거리 × 가중치의 합이고
+   표시 거리는 실제 거리다(DECISIONS §263). 빨강(blocked)은 가중치가 아니라 제외다. */
+export const STATUS_WEIGHT = Object.freeze({clear:1, needs_cv:2, unknown:5});
 const MIN_WIDTH = 0.5, MAX_WIDTH = 6; // 입력 가능한 시연 범위이며 차량 제원이 아니다.
 const BUTTON_WIDTH_STEP = 0.5, SLIDER_WIDTH_STEP = 0.2;
 // 0m 기준 0.2m 격자에서 입력 허용 범위 안의 첫 값은 0.6m다.
@@ -54,7 +58,10 @@ export function widthEdgePolicy(width,{photoStore=null}={}){
         reason = opened ? "동쪽 관제 확인 가정 · 도면 폭 비교" : "도면 폭 비교 시연";
       }
     }
-    return {denied,cost,properties:{demo_verdict:verdict,demo_margin_m:margin,
+    // 통행 후보에만 상태 가중치를 곱한다. 제외(denied)와 미산출(null)은 그대로 둔다.
+    const weight = denied || cost == null ? null : STATUS_WEIGHT[verdict];
+    if(weight != null) cost = meters*weight;
+    return {denied,cost,properties:{demo_verdict:verdict,demo_margin_m:margin,demo_weight:weight,
       demo_required_width_m:required,demo_reason:reason,
       demo_width_source:usingPhoto ? limiting ? "photo" : "photo_unavailable" : "gis",
       demo_effective_width_m:effective, demo_ai_enabled:Boolean(photoStore),
@@ -123,7 +130,7 @@ export function createVehicleWidthDemo(onChange,{photoStore=null,aiEnabled=false
           <path d="M3 3v5h5M21 12A9 9 0 0 0 5.6 5.6L3 8m18 13v-5h-5M3 12a9 9 0 0 0 15.4 6.4L21 16"/>
         </svg><span>선택 차량 폭으로 복원</span>
       </button>
-      <p class="demo-width-rule">잔여 여유 = 비교 폭 − 통과선<br>빨강 &lt; 0 · 노랑 0~${CAUTION_MARGIN_M} · 초록 &gt; ${CAUTION_MARGIN_M} m<br>${photoStore ? "회색은 미확인 · AI 사진 미확인은 경로 제외" : "회색은 미확인 후보입니다."}</p>
+      <p class="demo-width-rule">잔여 여유 = 비교 폭 − 통과선<br>빨강 &lt; 0 · 노랑 0~${CAUTION_MARGIN_M} · 초록 &gt; ${CAUTION_MARGIN_M} m<br>${photoStore ? "회색은 미확인 · AI 사진 미확인은 경로 제외" : "회색은 미확인 후보입니다."}<br>경로 가중치 초록 ×${STATUS_WEIGHT.clear} · 노랑 ×${STATUS_WEIGHT.needs_cv} · 회색 ×${STATUS_WEIGHT.unknown} · 표시 거리는 실제 거리</p>
       <div class="demo-width-counts" aria-live="polite"></div>
       <p class="demo-width-note">① 전체 도로의 폭 비교색 확인<br>② 선택 경로와 소방차 우회 비교<br>${photoStore ? "AI 사진 폭은 보정 전 추정 · 실시간 통행 보장 아님" : "주차 장애물·회전 조건·노랑/회색 회피 미반영"}</p>`;
     host.querySelector(".veh-pick")?.after(controls);
