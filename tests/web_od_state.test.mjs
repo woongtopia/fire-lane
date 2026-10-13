@@ -840,7 +840,7 @@ test("실제 차량 선택·직접 폭·빈값·복원이 판정색과 경로를
 
 // 가중치 경로의 실제 자료 기대값. 거리 최단 1,539.67m 경로는 CCTV 미확인 회색 54.3m(×5)를
 // 지나 점수 1,756.87 이고, 이를 피해 215m 를 더 도는 1,754.63m 경로가 점수 1,754.63 으로 낮다.
-// 표시 거리는 실제 거리다(DECISIONS §271). 비교 검증·최종값 확정은 PLAN #89·#98 에 남아 있다.
+// 표시 거리는 실제 거리다(DECISIONS §272). 비교 검증·최종값 확정은 PLAN #89·#98 에 남아 있다.
 const WEIGHTED_DEMO_METERS = 1754.630018, SHORTEST_DEMO_METERS = 1539.669982;
 const weightedScore = features => features.reduce((sum,f) => sum+f.properties.length_m*f.properties.demo_weight,0);
 
