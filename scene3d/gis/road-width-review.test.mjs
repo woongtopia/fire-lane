@@ -14,9 +14,9 @@ const expansionUrl = new URL("./generated/expansion.json", import.meta.url);
 const manifestUrl = new URL("../data/gctv14-road-width-review.json", import.meta.url);
 const localDataAvailable = existsSync(siteUrl) && existsSync(expansionUrl);
 const targetSegments = ["DM00935", "DM00936"];
-const connectionSegment = "DM03263";
+const connectionSegment = "DM03264";
 const sourceInputs = [
-  { role: "roads", path: "data/processed/segments.geojson", key: "seg_uid", count: 1281 },
+  { role: "roads", path: "data/processed/segments.geojson", key: "seg_uid", count: 1282 },
   { role: "buildings", path: "web/data/buildings.geojson", key: "BUL_MAN_NO", count: 5738 },
 ];
 const localSourcesAvailable = localDataAvailable
@@ -70,6 +70,7 @@ test("실제 확장 결합은 두 도로만 9.75m로 넓히고 북쪽 연결 도
   }
   const northRoad = merged.roads.find((road) => road.seg_id === connectionSegment);
   assert.ok(northRoad);
+  assert.equal(northRoad.source_id, "DM-193453-283738-367J");
   assert.equal(getRoadDisplayWidth(northRoad).width_m, 9.69);
   assert.equal(northRoad.width_review.width_m, northRoad.width_display.width_m);
   assert.equal(northRoad.width_review.status, CONNECTION_REVIEW_STATUS);
@@ -80,7 +81,7 @@ test("실제 확장 결합은 두 도로만 9.75m로 넓히고 북쪽 연결 도
   assert.equal(northRoad.width_review.evidence.range_m, null);
   assert.equal(northRoad.width_review.evidence.sample_count, null);
   assert.equal(northRoad.width_review.field_verified, false);
-  assert.equal(merged.roads.length, 1281);
+  assert.equal(merged.roads.length, 1282);
   assert.doesNotThrow(() => inspectGisCandidates(merged));
   assert.deepEqual({ base, extension }, before);
   assert.equal(digest(readFileSync(siteUrl)), digest(siteBytes));
@@ -122,7 +123,8 @@ test("전체 GIS 병합은 원천 도로·건물의 ID·속성·출처 해시를
     assert.equal(extent.feature_count, raw.features.length);
   }
   const missingWidths = merged.roads.filter((road) => road.source_properties.width_min_m === null);
-  assert.equal(missingWidths.length, 2);
+  assert.equal(missingWidths.length, 22);
+  assert.ok(missingWidths.some((road) => road.seg_id === "DM00249"));
   for (const road of missingWidths) {
     assert.equal(road.width_display.status, "MISSING_WIDTH");
     assert.equal(road.width_display.width_m, null);
