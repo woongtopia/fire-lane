@@ -1,12 +1,8 @@
 """합성 GIS로 후보 선정·미관측 계획의 경계를 검사한다. 현장 검증이 아니다."""
 import copy
-import sys
-from pathlib import Path
 
 import pytest
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from parking_observation_kit import build_plan, select_sites  # noqa: E402
+from parking_observation_kit import build_plan, select_sites
 
 
 def source():
