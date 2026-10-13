@@ -8142,3 +8142,15 @@ GitHub의 동작 근거는 [이슈 연결과 종료](https://docs.github.com/en/
 `terrain`은 고도를 덧쓴 최종 `segments.geojson`에 기존 스키마 작성 함수를 적용한다. 해당 스키마를 단계의 변경 산출물로 선언하고, 웹 스키마는 최종 processed 원본의 해시를 계승한다. 현재 파일은 두 스키마와 웹 계보만 갱신했으며 기존 구간·폭·판정·경로와 golden 바이트는 보존했다. 전체 파이프라인 재실행·배포·독립 실측은 수행하지 않았다.
 
 강제자 — `tests/test_state_ledger_keys.py`의 실제 임시 파일 대조, `tests/test_width_surface_review.py`의 대체 소스 제외와 적용 보류 검사, `tests/test_terrain_extract.py`의 합성 DEM 처리, `tests/test_contract.py`의 최종 원본 해시 대조와 기존 `tests/test_declaration_reality.py`를 사용한다. 합성 회귀 검사는 현실 도로의 정확도 검증을 대신하지 않는다.
+
+## 271. 일정 운영을 GitHub Project로 옮기고 발표 자료 준비 마감을 11월 30일로 반영
+
+> 2026-10-12
+
+김재웅의 결정으로 노션은 자료·회의록·진행일지 공유에 두고, 일정과 이슈 진행 상태는 woongtopia 조직의 비공개 GitHub Project [`FireLane 일정`](https://github.com/orgs/woongtopia/projects/1)에서 운영한다. 작업 이슈는 [#276](https://github.com/woongtopia/fire-lane/issues/276)이다. 노션의 기존 GitHub 연동은 2026-10-30에 종료되고 새 GitHub 동기화는 Business 요금제에서 PR만 가져오며 이슈를 지원하지 않는다([Notion 안내](https://www.notion.com/help/github), [기존 연동 안내](https://www.notion.com/help/github-legacy)). 팀의 기능·버그 이슈와 담당자는 이미 GitHub에 있고, Project는 이슈가 닫히거나 PR이 병합되면 Status를 완료로 바꾸는 기본 자동화를 제공한다([GitHub 기본 자동화](https://docs.github.com/en/issues/planning-and-tracking-with-projects/automating-your-project/using-the-built-in-automations)). 노션에 별도 동기화 코드와 토큰을 두는 방식보다 이중 관리와 자격증명이 줄어든다.
+
+Project에는 `outputs/08` §9의 담당별 일정 1.1~4.7, 중간 마감 M1~M7, 개발 이후 일정을 시작일·종료일·WBS 번호·파트를 가진 초안 항목으로 넣고, 기능 이슈는 같은 WBS 번호로 연결한다. 기능 이슈와 WBS 일정은 1:1이 아니므로 WBS 일정 항목과 마일스톤은 연결 이슈와 완료 조건을 PM이 확인한 뒤 완료로 바꾼다. Status를 완료로 옮기면 이슈를 닫는 자동화는 끈다. 이슈 종료는 MASTER §12-6a의 완료 조건을 따르며 Project의 완료 표시는 시험 통과·현장 검증·KPI 달성을 뜻하지 않는다. 이슈 상태 갱신 위치는 본문·댓글에서 Project의 Status로 바꾸고 보류 사유는 댓글에 남긴다(MASTER §12-6a, 이슈 양식). 날짜의 근거는 `outputs/08` §9이며 엑셀 WBS는 PM의 로컬 파일로 저장소·`outputs/`에 넣지 않는다. §257·§265의 원본 WBS 미수정 원칙은 유지한다. 노션의 일정·액션 DB는 10월 12일까지의 이전 기록으로 보존한다.
+
+같은 날 김재웅 확인에 따라 발표 자료는 11월 30일까지 모두 준비하고 12월 11일은 발표일로 둔다. 08 §1.1의 '최종 제출 일정 별도 확인'은 이 확인으로 대체한다. 11월 30일 이후의 수정 결과를 발표 자료에 반영할지는 정하지 않았다. 진욱의 첫 구간은 10월 12일 WBS에 맞춰 10월 13~14일·10시간으로 둔다. 10월 12일은 결석으로 처리하며 보충 일정은 두지 않는다.
+
+강제자 없음 — 사유: Project의 항목·날짜·Status는 CI가 검사하지 않는 운영 권고다. 이슈 양식·문서 문구의 형식만 기존 문서 검사를 받는다.

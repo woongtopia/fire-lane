@@ -1,13 +1,14 @@
 name: 버그 제보
 description: 증상·재현 방법·담당·수정 완료 조건을 정한다.
 title: "[버그] "
+projects: ["woongtopia/1"]
 body:
   - type: markdown
     attributes:
       value: |
         - 만들기 전에 같은 증상의 기존 이슈를 확인한다.
         - PLAN 항목 번호와 GitHub 이슈 번호는 별개다. 관련 PLAN 번호와 문서 링크를 구분해 적는다.
-        - 상태(대기·진행·검토·보류)는 본문·댓글로 갱신한다. 작업 시작 전에 주담당을 확정하고 실제 Assignees를 확인한다.
+        - 상태(대기·진행·검토·보류)는 GitHub Project `FireLane 일정`의 Status로 갱신하고, 보류 사유는 댓글에 남긴다. 작업 시작 전에 주담당을 확정하고 실제 Assignees를 확인한다.
         - 완료 조건과 검사 결과, 목표 통합 브랜치 반영을 확인한 뒤 이슈를 종료한다.
         - 자격증명·개인정보·민감한 원천 자료는 본문이나 첨부에 넣지 않는다.
   - type: textarea
