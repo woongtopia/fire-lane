@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {createRequire} from 'node:module';
 import vm from 'node:vm';
 import test from 'node:test';
+
+const {JSDOM} = createRequire(import.meta.url)('jsdom');
 
 const source = fs.readFileSync(new URL('../tools/parking_observation_view.py', import.meta.url), 'utf8');
 const coreSource = source.match(/_CORE_JS = r"""\r?\n([\s\S]*?)\r?\n"""/)[1];
@@ -26,6 +29,14 @@ test('all embedded executable JavaScript parses', () => {
     if (!script[1].includes('application/json')) assert.doesNotThrow(() => new vm.Script(script[2]));
   }
   assert(!html.includes('download-evaluation'));
+});
+
+test('the shipped observation recorder contains the current generator scripts', () => {
+  const generated = fs.readFileSync(new URL('../data/field/parking_presence_pilot_20261013/observation_recorder.html', import.meta.url), 'utf8');
+  const template = source.match(/_HTML = r"""([\s\S]*?)\r?\n"""/)[1].replace('__CORE__', coreSource);
+  const scripts = html => [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)]
+    .filter(match => !match[1].includes('application/json')).map(match => match[2].replace(/\r\n/g, '\n').trim());
+  assert.deepEqual(scripts(generated), scripts(template), 'regenerate the shipped HTML after changing its core or UI script');
 });
 
 test('a directly observed positive remains valid with partial visibility', () => {
@@ -133,4 +144,242 @@ test('CSV protects formulas while the JSON-compatible record retains raw text', 
   assert(C.toCSV([value]).includes('"\'=HYPERLINK(""example"")"'));
   assert.equal(value.notes, '=HYPERLINK("example")');
   assert(C.toCSV([]).startsWith('\ufeffobservation_id,segment_id,road_name,observed_at,presence,'));
+});
+
+// Synthetic sites and observations exercise the executable page, not just its pure helpers.
+const pagePayload = {...payload, sites: [
+  {...payload.sites[0], seg_label: '시험 구간 1', length_m: 10,
+    coordinates: [[126.9, 35.1], [126.9001, 35.1]],
+    start_lat: 35.1, start_lon: 126.9, end_lat: 35.1, end_lon: 126.9001},
+  {site_id: 'P02', segment_id: 'seg2', road_name: '시험도로 2', seg_label: '시험 구간 2', length_m: 10,
+    coordinates: [[126.901, 35.1], [126.9011, 35.1]],
+    start_lat: 35.1, start_lon: 126.901, end_lat: 35.1, end_lon: 126.9011},
+], context: []};
+const pageHTML = source.match(/_HTML = r"""([\s\S]*?)\r?\n"""/)[1]
+  .replace('__CORE__', coreSource).replace('__PAYLOAD__', JSON.stringify(pagePayload))
+  .replace('__PRINT_SITES__', '').replace('__PAPER_ROWS__', '');
+const storageKey = `parking-observation:${payload.kit_id}:v1`;
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+function browserGroup(t, initial = null) {
+  const values = new Map(initial === null ? [] : [[storageKey, initial]]);
+  const tabs = [], tails = new Map();
+  let readFails = false, writeFails = false, writes = 0, gate = null;
+  const locks = {request(name, options, callback) {
+    const run = typeof options === 'function' ? options : callback;
+    const next = (tails.get(name) || Promise.resolve()).then(async () => {
+      if (gate) await gate;
+      return run({name, mode: 'exclusive'});
+    });
+    tails.set(name, next.catch(() => {}));
+    return next;
+  }};
+  const group = {
+    values, get writes() { return writes; },
+    failReads(value = true) { readFails = value; },
+    failWrites(value = true) { writeFails = value; },
+    holdLocks() { let release; gate = new Promise(resolve => {release = resolve;});
+      return () => {gate = null; release();}; },
+    async flush() {
+      // File.text(), DOM handlers, and LockManager promises each add a microtask turn.
+      for (let i = 0; i < 3; i++) { await tick(); await Promise.all([...tails.values()]); }
+    },
+    open({noLocks = false, rejectLocks = false} = {}) {
+      const downloads = [], blobs = new Map();
+      const dom = new JSDOM(pageHTML, {url: 'https://observation.test/recorder.html',
+        runScripts: 'dangerously', beforeParse(window) {
+          const NativeDate = window.Date;
+          window.Date = class extends NativeDate {
+            constructor(...args) { super(...(args.length ? args : [now])); }
+            static now() { return now; }
+          };
+          Object.defineProperty(window, 'localStorage', {value: {
+            getItem(key) { if (readFails) throw new Error('test read failure'); return values.get(key) ?? null; },
+            setItem(key, value) { if (writeFails) throw new Error('test quota exceeded'); values.set(key, value); writes++; },
+          }});
+          if (!noLocks) Object.defineProperty(window.navigator, 'locks', {value: rejectLocks ? {
+            request() { return Promise.reject(new Error('test lock access denied')); },
+          } : locks});
+          window.Blob = Blob;
+          window.URL.createObjectURL = blob => {
+            const url = `blob:https://observation.test/${blobs.size}`; blobs.set(url, blob); return url;
+          };
+          window.URL.revokeObjectURL = () => {};
+          window.HTMLAnchorElement.prototype.click = function () {
+            downloads.push({filename: this.download, blob: blobs.get(this.href)});
+          };
+        }});
+      const {window} = dom, $ = id => window.document.getElementById(id);
+      const tab = {window, $, downloads,
+        input(evidence, minute = '30') {
+          $('observed-at').value = `2026-10-20T08:${minute}:00`;
+          $('presence').value = '1'; $('visible').value = 'true';
+          $('location').checked = true; $('evidence').value = evidence;
+        },
+        submit() { $('form').dispatchEvent(new window.Event('submit', {bubbles: true, cancelable: true})); },
+        importRecords(records) {
+          const text = JSON.stringify(backup(records));
+          Object.defineProperty($('import'), 'files', {configurable: true,
+            value: [{size: text.length, text: async () => text}]});
+          $('import').dispatchEvent(new window.Event('change', {bubbles: true}));
+        },
+        async download(kind = 'json') {
+          const before = downloads.length; $(`download-${kind}`).click(); await group.flush();
+          assert.equal(downloads.length, before + 1, 'a downloadable backup must be produced');
+          return downloads.at(-1).blob.text();
+        },
+        unloadWarns() {
+          const event = new window.Event('beforeunload', {cancelable: true}); window.dispatchEvent(event);
+          return event.defaultPrevented;
+        },
+      };
+      tabs.push(tab); return tab;
+    },
+  };
+  t.after(() => { for (const tab of tabs) tab.window.close(); });
+  return group;
+}
+
+test('page restores existing version 1 browser records without rewriting them', async t => {
+  const original = JSON.stringify(backup([record()])), group = browserGroup(t, original), tab = group.open();
+  assert.match(tab.$('count').textContent, /1건/);
+  assert.equal(group.values.get(storageKey), original);
+  assert.equal(group.writes, 0);
+  assert.equal(JSON.parse(await tab.download()).records[0].observation_id, 'OBS_test1');
+});
+
+test('two stale tabs preserve both observations across sequential saves and reload', async t => {
+  const group = browserGroup(t), a = group.open(), b = group.open();
+  a.input('tab-a.jpg'); a.submit(); await group.flush();
+  b.input('tab-b.jpg', '31'); b.submit(); await group.flush();
+  assert.deepEqual(JSON.parse(group.values.get(storageKey)).records.map(r => r.evidence_ref).sort(),
+    ['tab-a.jpg', 'tab-b.jpg']);
+  assert.match(b.$('count').textContent, /2건/);
+  assert.match(group.open().$('count').textContent, /2건/);
+});
+
+test('the newest observation remains visible when a stale tab merges twenty stored records', async t => {
+  const group = browserGroup(t), stale = group.open(), other = group.open();
+  other.importRecords(Array.from({length: 20}, (_, index) => record({
+    observation_id: `OBS_previous_${index}`,
+    observed_at: `2026-10-20T08:${String(index).padStart(2, '0')}:00`,
+    evidence_ref: `previous-${index}.jpg`,
+  })));
+  await group.flush();
+  stale.input('newest.jpg', '30'); stale.submit(); await group.flush();
+  assert.match(stale.$('count').textContent, /21건/);
+  assert.equal(stale.$('records').children.length, 20);
+  assert.match(stale.$('records').firstElementChild.textContent, /newest\.jpg/);
+  assert.equal(JSON.parse(group.values.get(storageKey)).records.at(-1).evidence_ref, 'newest.jpg');
+});
+
+test('simultaneous submissions serialize the entire read-merge-write operation', async t => {
+  const group = browserGroup(t), a = group.open(), b = group.open(), release = group.holdLocks();
+  a.input('simultaneous-a.jpg'); b.input('simultaneous-b.jpg', '31'); a.submit(); b.submit();
+  await tick(); assert.equal(group.writes, 0);
+  release(); await group.flush();
+  assert.deepEqual(JSON.parse(group.values.get(storageKey)).records.map(r => r.evidence_ref).sort(),
+    ['simultaneous-a.jpg', 'simultaneous-b.jpg']);
+});
+
+test('a concurrent save and JSON import preserve both records and repeated import is idempotent', async t => {
+  const group = browserGroup(t), a = group.open(), b = group.open(), release = group.holdLocks();
+  const imported = record({observation_id: 'OBS_import', observed_at: '2026-10-20T08:31', evidence_ref: 'import.jpg'});
+  a.input('saved.jpg'); a.submit(); b.importRecords([imported]);
+  await tick(); release(); await group.flush();
+  assert.deepEqual(JSON.parse(group.values.get(storageKey)).records.map(r => r.evidence_ref).sort(),
+    ['import.jpg', 'saved.jpg']);
+  b.importRecords([imported]); await group.flush();
+  assert.equal(JSON.parse(group.values.get(storageKey)).records.length, 2);
+});
+
+test('pending first save blocks duplicate submissions, changing sites and premature downloads', async t => {
+  const group = browserGroup(t), tab = group.open(), release = group.holdLocks();
+  tab.input('busy.jpg'); tab.submit(); await tick();
+  assert.equal(tab.$('site').disabled, true);
+  assert.equal(tab.$('import-button').disabled, true);
+  assert.equal(tab.$('form').querySelector('[type="submit"]').disabled, true);
+  assert.equal(tab.unloadWarns(), true, 'the pending first record also needs unload protection');
+  tab.submit(); tab.$('download-json').click(); tab.$('download-csv').click();
+  const selected = tab.$('site').value;
+  tab.$('map').querySelector('.site:not(.selected)').dispatchEvent(new tab.window.Event('click'));
+  assert.equal(tab.$('site').value, selected);
+  assert.equal(tab.downloads.length, 0);
+  release(); await group.flush();
+  assert.equal(JSON.parse(group.values.get(storageKey)).records.length, 1);
+  assert.equal(tab.$('site').disabled, false);
+});
+
+test('a cross-tab timestamp conflict preserves stored bytes and the rejected record for JSON backup', async t => {
+  const group = browserGroup(t), a = group.open(), b = group.open();
+  a.input('first.jpg'); a.submit(); await group.flush();
+  const original = group.values.get(storageKey), writes = group.writes;
+  b.input('conflicting.jpg'); b.submit(); await group.flush();
+  assert.equal(group.values.get(storageKey), original);
+  assert.equal(group.writes, writes);
+  assert.equal(b.$('storage-status').classList.contains('error'), true);
+  assert.equal(b.unloadWarns(), true);
+  assert.deepEqual(JSON.parse(await b.download()).records.map(r => r.evidence_ref), ['conflicting.jpg']);
+  assert.equal(group.values.get(storageKey), original);
+});
+
+test('a stale import with conflicting observation ID cannot replace another tab record', async t => {
+  const group = browserGroup(t), a = group.open(), b = group.open();
+  a.input('id-original.jpg'); a.submit(); await group.flush();
+  const original = group.values.get(storageKey), storedRecord = JSON.parse(original).records[0];
+  b.importRecords([{...storedRecord, notes: 'same ID but different content'}]); await group.flush();
+  assert.equal(group.values.get(storageKey), original);
+  assert.equal(b.$('storage-status').classList.contains('error'), true);
+  assert.equal(JSON.parse(await b.download()).records[0].notes, 'same ID but different content');
+  assert.equal(group.values.get(storageKey), original);
+});
+
+test('an unreadable backup at page startup is never overwritten by a new observation', async t => {
+  const original = '{unreadable version 1 backup', group = browserGroup(t, original), tab = group.open();
+  tab.input('recovery.jpg'); tab.submit(); await group.flush();
+  assert.equal(group.values.get(storageKey), original);
+  assert.equal(group.writes, 0);
+  assert.equal(tab.unloadWarns(), true);
+  assert.deepEqual(JSON.parse(await tab.download()).records.map(r => r.evidence_ref), ['recovery.jpg']);
+});
+
+for (const failure of ['malformed', 'read', 'write', 'no locks', 'rejected locks']) {
+  test(`page preserves observations as downloadable JSON after ${failure} failure`, async t => {
+    const group = browserGroup(t), tab = group.open({noLocks: failure === 'no locks', rejectLocks: failure === 'rejected locks'});
+    if (failure === 'malformed') group.values.set(storageKey, '{broken original');
+    if (failure === 'read') group.failReads();
+    if (failure === 'write') group.failWrites();
+    const original = group.values.get(storageKey);
+    tab.input('unsaved.jpg'); tab.submit(); await group.flush();
+    assert.equal(group.values.get(storageKey), original, 'failed persistence must not replace the original');
+    assert.equal(group.writes, 0);
+    assert.equal(tab.$('storage-status').classList.contains('error'), true);
+    assert.equal(tab.unloadWarns(), true);
+    assert.deepEqual(JSON.parse(await tab.download()).records.map(r => r.evidence_ref), ['unsaved.jpg']);
+  });
+}
+
+test('JSON and CSV exports refresh a stale tab even before its storage event arrives', async t => {
+  const group = browserGroup(t), a = group.open(), b = group.open();
+  a.input('export-a.jpg'); a.submit(); await group.flush();
+  b.input('export-b.jpg', '31'); b.submit(); await group.flush();
+  const writes = group.writes;
+  assert.deepEqual(JSON.parse(await a.download()).records.map(r => r.evidence_ref).sort(), ['export-a.jpg', 'export-b.jpg']);
+  const csv = await a.download('csv');
+  assert.match(csv, /export-a\.jpg/); assert.match(csv, /export-b\.jpg/);
+  assert.equal(group.writes, writes, 'export refresh only reads and merges');
+});
+
+test('storage notifications refresh records without writing back or clearing an unfinished form', async t => {
+  const group = browserGroup(t), a = group.open(), b = group.open();
+  a.input('unfinished.jpg', '31'); b.input('notified.jpg'); b.submit(); await group.flush();
+  const writes = group.writes;
+  const event = new a.window.Event('storage');
+  Object.defineProperties(event, {key: {value: storageKey}, newValue: {value: group.values.get(storageKey)},
+    storageArea: {value: a.window.localStorage}});
+  a.window.dispatchEvent(event);
+  await group.flush();
+  assert.match(a.$('count').textContent, /1건/);
+  assert.equal(a.$('evidence').value, 'unfinished.jpg');
+  assert.equal(group.writes, writes);
 });

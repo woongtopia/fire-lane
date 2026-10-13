@@ -132,7 +132,7 @@ export function createVehicleWidthDemo(onChange,{photoStore=null,aiEnabled=false
       </button>
       <p class="demo-width-rule">잔여 여유 = 비교 폭 − 통과선<br>빨강 &lt; 0 · 노랑 0~${CAUTION_MARGIN_M} · 초록 &gt; ${CAUTION_MARGIN_M} m<br>${photoStore ? "회색은 미확인 · AI 사진 미확인은 경로 제외" : "회색은 미확인 후보입니다."}<br>경로 가중치 초록 ×${STATUS_WEIGHT.clear} · 노랑 ×${STATUS_WEIGHT.needs_cv} · 회색 ×${STATUS_WEIGHT.unknown} · 표시 거리는 실제 거리</p>
       <div class="demo-width-counts" aria-live="polite"></div>
-      <p class="demo-width-note">① 전체 도로의 폭 비교색 확인<br>② 선택 경로와 소방차 우회 비교<br>${photoStore ? "AI 사진 폭은 보정 전 추정 · 실시간 통행 보장 아님" : "주차 장애물·회전 조건·노랑/회색 회피 미반영"}</p>`;
+      <p class="demo-width-note">① 전체 도로의 폭 비교색 확인<br>② 선택 경로와 소방차 우회 비교<br>${photoStore ? "AI 사진 폭은 보정 전 추정 · 실시간 통행 보장 아님" : "주차 장애물·회전 조건 미반영 · 실시간 통행 보장 아님"}</p>`;
     host.querySelector(".veh-pick")?.after(controls);
   }
   controls?.querySelector("#demo-ai-widths")?.addEventListener("change",event => {

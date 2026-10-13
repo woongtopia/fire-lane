@@ -130,7 +130,7 @@ _HTML = r"""<!doctype html>
 <div class="field-row"><div><label for="layout">주차 배치 · 선택</label><select id="layout"><option value="">선택하지 않음</option><option value="none">주차 없음</option><option value="one_side">한쪽</option><option value="two_sides">양쪽</option><option value="other">그 외 배치</option><option value="unknown">모름</option></select><small>양쪽에 차가 있어도 같은 단면을 동시에 막는다고 단정하지 않습니다. 실제 위치는 사진과 메모에 남기세요.</small></div><div><label for="width">직접 측정한 남은 폭 (m)</label><input id="width" type="number" min="0" step="any" placeholder="측정하지 않았다면 빈칸"><small>눈대중·자동 계산값을 넣지 않습니다. 빈칸은 0m와 다릅니다.</small></div></div>
 <label for="notes">메모 · 확인 불가 사유</label><textarea id="notes" maxlength="4000" placeholder="가림·접근 제한·구간 식별 문제, 트럭·버스 등 승용차 외 차종을 적어 주세요."></textarea>
 <div class="summary-box" id="preview" aria-live="polite">시각과 관측 결과를 입력하면 저장할 내용을 여기에서 확인할 수 있습니다.</div><button class="primary" type="submit" style="width:100%;margin-top:12px">확인한 내용으로 기록 저장</button><div id="form-status" class="status" role="status" aria-live="polite"></div></form></section></div>
-<section class="card no-print" id="storage-area"><h2>3. 파일로 백업</h2><p>브라우저 임시 보관만으로는 안전하게 보존되지 않습니다. 답사나 관측을 마칠 때마다 <strong>JSON 원본과 CSV를 모두 다운로드</strong>하고, 사진·영상 원본과 함께 보관하세요.</p><div id="storage-status" class="status" role="status"></div><div class="actions"><button type="button" id="download-json">원본 JSON 백업</button><button type="button" id="download-csv">관측 전체 CSV</button><button type="button" id="test-download">다운로드 시험</button><button type="button" id="import-button">JSON 백업 가져오기</button><input id="import" type="file" accept="application/json,.json" hidden></div><div id="file-status" class="status" role="status"></div><small>전체 CSV에는 확인 불가도 남깁니다. CSV와 JSON에는 사진 파일명만 저장되며 사진 원본은 포함되지 않습니다. CSV에서 수식으로 해석될 수 있는 문자는 보호 처리하며 원본 텍스트는 JSON에 보존됩니다.</small><p class="muted">사용 전 ‘다운로드 시험’을 눌러 실제 파일이 저장되는지 확인하세요. 모바일 파일 미리보기에서 버튼이 작동하지 않으면 PC 브라우저를 사용하거나 아래 조사표를 인쇄하세요. 다운로드 요청 성공은 기기에 파일이 저장됐다는 확인을 대신하지 않습니다.</p></section>
+<section class="card no-print" id="storage-area"><h2>3. 파일로 백업</h2><p>수정 전 파일을 열어 둔 창은 모두 닫고 이 파일을 다시 여세요. 안전한 임시 저장을 지원하지 않는 환경에서는 JSON 백업을 안내합니다. 브라우저 임시 보관만으로는 안전하게 보존되지 않습니다. 답사나 관측을 마칠 때마다 <strong>JSON 원본과 CSV를 모두 다운로드</strong>하고, 사진·영상 원본과 함께 보관하세요.</p><div id="storage-status" class="status" role="status"></div><div class="actions"><button type="button" id="download-json">원본 JSON 백업</button><button type="button" id="download-csv">관측 전체 CSV</button><button type="button" id="test-download">다운로드 시험</button><button type="button" id="import-button">JSON 백업 가져오기</button><input id="import" type="file" accept="application/json,.json" hidden></div><div id="file-status" class="status" role="status"></div><small>전체 CSV에는 확인 불가도 남깁니다. CSV와 JSON에는 사진 파일명만 저장되며 사진 원본은 포함되지 않습니다. CSV에서 수식으로 해석될 수 있는 문자는 보호 처리하며 원본 텍스트는 JSON에 보존됩니다.</small><p class="muted">사용 전 ‘다운로드 시험’을 눌러 실제 파일이 저장되는지 확인하세요. 모바일 파일 미리보기에서 버튼이 작동하지 않으면 PC 브라우저를 사용하거나 아래 조사표를 인쇄하세요. 다운로드 요청 성공은 기기에 파일이 저장됐다는 확인을 대신하지 않습니다.</p></section>
 <section class="card no-print" id="record-list-section"><h2>최근 저장한 실제 관측</h2><p id="empty-list" class="muted">아직 현장에서 저장한 관측이 없습니다. 아래 관측 계획은 이 목록에 자동으로 추가되지 않습니다.</p><div class="table-wrap"><table><thead><tr><th>현장</th><th>실제 관측 시각</th><th>결과</th><th>전체 확인</th><th>증거 파일</th></tr></thead><tbody id="records"></tbody></table></div><small>최신 20건을 표시하며 백업에는 전체 기록이 포함됩니다. 저장한 원본을 바꾸거나 삭제하는 기능은 없습니다. 오기록은 원본을 보존하고 정정 사유를 별도 메모로 관리하세요.</small></section>
 <section class="card"><h2>시작 전 체크 · 인쇄용 조사 계획</h2><p>시작일과 정확한 시각은 <strong>미정</strong>입니다. 첫 답사에서 구간 식별과 접근을 확인한 뒤, 아래 6회차의 날짜·시각을 정하고 같은 구간을 반복 관측하세요. 차량 유무에 관계없이 한 회차의 모든 구간을 기록합니다.</p><p id="plan-count"></p><div class="actions no-print"><button type="button" id="print">조사 계획·빈 조사표 인쇄</button></div><div class="table-wrap"><table class="plan-table"><thead><tr><th>회차 제안</th><th>관측 날짜</th><th>시작·종료 시각</th></tr></thead><tbody><tr><td>평일 아침</td><td>미정 / ________</td><td>________</td></tr><tr><td>평일 점심</td><td>미정 / ________</td><td>________</td></tr><tr><td>평일 저녁</td><td>미정 / ________</td><td>________</td></tr><tr><td>주말 아침</td><td>미정 / ________</td><td>________</td></tr><tr><td>주말 점심</td><td>미정 / ________</td><td>________</td></tr><tr><td>주말 저녁</td><td>미정 / ________</td><td>________</td></tr></tbody></table></div>
 <h3>사전 선정 구간 · 첫 답사에서 경계 확인</h3><div class="table-wrap"><table><thead><tr><th>현장</th><th>도로 / 구간</th><th>시작 A · 위도, 경도</th><th>끝 B · 위도, 경도</th></tr></thead><tbody id="print-sites">__PRINT_SITES__</tbody></table></div><p class="muted">이번 소규모 조사는 기록 방법·반복 가능성·자료 품질을 확인하는 예비조사입니다. 이 횟수만으로 모델 정확도가 보장되지 않으며, 임계값 조정에 사용한 자료와 후일 평가 자료는 분리해야 합니다.</p>
@@ -140,16 +140,43 @@ _HTML = r"""<!doctype html>
 const DATA = JSON.parse(document.getElementById("payload").textContent);
 const C = ObservationCore, $ = id => document.getElementById(id);
 const storageKey = `parking-observation:${DATA.kit_id}:v1`;
-let records = [], pending = null, mapMode = "site", storageWritable = true, storageBlocked = false;
+let records = [], pending = null, mapMode = "site", storageWritable = true, storageBlocked = false, saving = false;
 const labels = {"1":"있음", "0":"없음", "unknown":"확인 불가"};
 const layoutLabels = {"":"미기록", "none":"주차 없음", "one_side":"한쪽", "two_sides":"양쪽", "other":"그 외", "unknown":"모름"};
 function status(id, message, error = false) { $(id).textContent = message; $(id).classList.toggle("error", error); }
 function backup(values = records) { return {schema_version:1, kit_id:DATA.kit_id, exported_at:C.normalizeTime(C.localNow()), records:values}; }
-function persist(values) {
+function mergeStored(values) {
+  const stored = localStorage.getItem(storageKey);
+  if (stored === null) return C.validateRecords(values, DATA);
+  const existing = C.mergeBackup([], JSON.parse(stored), DATA).records;
+  return C.validateRecords(C.mergeBackup(existing, backup(values), DATA).records, DATA);
+}
+function refreshRecords() {
+  try { records = mergeStored(records); renderRecords(); return true; }
+  catch (error) {
+    storageWritable = false;
+    status("storage-status", `기존 임시 기록을 합치지 못했습니다: ${error.message} 현재 화면의 기록은 유지했습니다. JSON으로 백업하고 다른 창의 기록도 확인하세요.`, true);
+    return false;
+  }
+}
+function setSaving(value) {
+  saving = value;
+  for (const element of document.querySelectorAll("#form input, #form select, #form textarea, #form button, #site, #import-button, #import")) element.disabled = value;
+}
+async function persist(values) {
+  storageWritable = false;
   if (storageBlocked) { status("storage-status", "기존 임시 기록을 읽지 못해 덮어쓰기를 막았습니다. 새 기록은 이 화면에서만 유지됩니다. 지금 JSON으로 백업하세요.", true); return false; }
-  try { localStorage.setItem(storageKey, JSON.stringify(backup(values))); storageWritable = true;
+  try {
+    if (typeof navigator.locks?.request !== "function") throw new Error("이 환경에서는 여러 창의 안전한 임시 저장을 지원하지 않습니다.");
+    // 같은 키트의 읽기·병합·쓰기를 함께 잠근다. 읽기 후 잠그면 다른 탭의 기록을 잃는다.
+    await navigator.locks.request(storageKey, () => {
+      const merged = mergeStored(values);
+      localStorage.setItem(storageKey, JSON.stringify(backup(merged)));
+      records = merged;
+    });
+    storageWritable = true;
     status("storage-status", "이 브라우저에 임시 보관 중입니다. 파일을 이동하거나 브라우저 데이터를 지우면 복원되지 않을 수 있습니다."); return true;
-  } catch { storageWritable = false; status("storage-status", "브라우저 임시 저장 실패: 기록은 현재 화면에만 있습니다. 창을 닫거나 새로고침하기 전에 JSON을 다운로드하세요.", true); return false; }
+  } catch (error) { status("storage-status", `임시 저장 실패: ${error.message} 기존 임시 기록은 덮어쓰지 않았습니다. 새 기록은 현재 화면에만 있으니 창을 닫거나 새로고침하기 전에 JSON을 다운로드하세요.`, true); return false; }
 }
 function selectedSite() { return DATA.sites.find(site => site.segment_id === $("site").value); }
 function coords(lat, lon) { return `${Number(lat).toFixed(6)}, ${Number(lon).toFixed(6)}`; }
@@ -167,13 +194,13 @@ function drawMap() {
   const project = point => { const p = projected(point); return [400 + (p[0] - cx) * scale, 210 - (p[1] - cy) * scale]; };
   const line = (coordinates, css) => svgNode("polyline", {points:coordinates.map(p => project(p).join(",")).join(" "), class:css});
   for (const segment of DATA.context) svg.append(line(segment.coordinates, "context"));
-  for (const other of DATA.sites.filter(s => s.segment_id !== site.segment_id)) { const poly = line(other.coordinates, "site"); poly.addEventListener("click", () => { $("site").value = other.segment_id; changeSite(); }); svg.append(poly); if (mapMode === "all") { const p = project(other.coordinates[Math.floor(other.coordinates.length / 2)]); svg.append(svgNode("text", {x:p[0]+8,y:p[1]-7},other.site_id)); } }
+  for (const other of DATA.sites.filter(s => s.segment_id !== site.segment_id)) { const poly = line(other.coordinates, "site"); poly.addEventListener("click", () => { if (saving) return; $("site").value = other.segment_id; changeSite(); }); svg.append(poly); if (mapMode === "all") { const p = project(other.coordinates[Math.floor(other.coordinates.length / 2)]); svg.append(svgNode("text", {x:p[0]+8,y:p[1]-7},other.site_id)); } }
   svg.append(line(site.coordinates, "site selected"));
   [[site.coordinates[0], "A 시작"], [site.coordinates[site.coordinates.length - 1], "B 끝"]].forEach(([point, label], index) => { const p = project(point); svg.append(svgNode("circle", {cx:p[0],cy:p[1],r:7,fill:index ? "#b57227" : "#175c40",stroke:"#fff","stroke-width":2})); svg.append(svgNode("text", {x:p[0]+12,y:p[1]+(index ? 22 : -12)},label)); });
   svg.append(svgNode("text", {x:25,y:30},"북 ↑")); svg.append(svgNode("text", {x:25,y:395},`${site.site_id} · ${site.road_name} · ${mapMode === "site" ? "선택 구간 확대" : "전체 선정 구간"}`));
 }
 function resetInputs() { for (const id of ["observed-at", "presence", "visible", "evidence", "notes", "layout", "width"]) $(id).value = ""; $("location").checked = false; pending = null; renderPreview(); }
-function changeSite() { const site = selectedSite(); $("site-name").textContent = `${site.road_name} / ${site.seg_label}`; $("site-length").textContent = `${Number(site.length_m).toFixed(1)}m (GIS 값)`; $("start").textContent = coords(site.start_lat, site.start_lon); $("end").textContent = coords(site.end_lat, site.end_lon); resetInputs(); status("form-status", "구간을 바꾸면 이전 구간의 미저장 입력이 초기화됩니다."); drawMap(); }
+function changeSite() { if (saving) return; const site = selectedSite(); $("site-name").textContent = `${site.road_name} / ${site.seg_label}`; $("site-length").textContent = `${Number(site.length_m).toFixed(1)}m (GIS 값)`; $("start").textContent = coords(site.start_lat, site.start_lon); $("end").textContent = coords(site.end_lat, site.end_lon); resetInputs(); status("form-status", "구간을 바꾸면 이전 구간의 미저장 입력이 초기화됩니다."); drawMap(); }
 function newId() { if (globalThis.crypto && typeof crypto.randomUUID === "function") return "OBS_" + crypto.randomUUID(); return "OBS_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 12); }
 function collectRecord() { const site = selectedSite(); return {
   observation_id:newId(), segment_id:site.segment_id, road_name:site.road_name, observed_at:$("observed-at").value,
@@ -184,6 +211,15 @@ function renderPreview() { const site = selectedSite(); $("preview").textContent
 function renderRecords() { $("count").textContent = `실제 관측 ${records.length}건`; $("empty-list").hidden = records.length > 0; $("records").replaceChildren(); for (const record of records.slice(-20).reverse()) { const row = document.createElement("tr"); [record.site_id, record.observed_at.replace("T", " ").replace("+09:00", ""), labels[record.presence], record.full_segment_visible ? "예" : "아니요", record.evidence_ref || "사유만 기록"].forEach(value => { const td = document.createElement("td"); td.textContent = value; row.append(td); }); $("records").append(row); } }
 function download(filename, text, type) { if (typeof Blob === "undefined" || !globalThis.URL || typeof URL.createObjectURL !== "function" || !("download" in document.createElement("a"))) throw new Error("이 환경에서는 다운로드 기능을 사용할 수 없습니다. PC 브라우저에서 열거나 인쇄용 조사표를 사용하세요."); const url = URL.createObjectURL(new Blob([text], {type})), anchor = document.createElement("a"); anchor.href = url; anchor.download = filename; document.body.append(anchor); anchor.click(); anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); status("file-status", `‘${filename}’ 다운로드를 요청했습니다. 기기의 다운로드 폴더에서 파일을 확인하세요.`); }
 function fileAction(callback) { try { callback(); } catch (error) { status("file-status", error.message, true); } }
+function exportRecords(format) {
+  if (saving) { status("file-status", "저장·가져오기가 끝난 뒤 백업하세요. 처리 중인 기록을 빠뜨리지 않도록 내보내기를 기다립니다.", true); return; }
+  const complete = refreshRecords();
+  fileAction(() => {
+    if (format === "json") download(`${DATA.kit_id}_observations.json`, JSON.stringify(backup(), null, 2), "application/json;charset=utf-8");
+    else download(`${DATA.kit_id}_all.csv`, C.toCSV(records), "text/csv;charset=utf-8");
+    if (!complete) status("file-status", "기존 임시 기록을 합치지 못해 현재 화면의 기록만 내보냈습니다. 이 파일을 보존하고 다른 창의 기록도 별도로 백업하세요.", true);
+  });
+}
 for (const site of DATA.sites) { const option = document.createElement("option"); option.value = site.segment_id; option.textContent = `${site.site_id} · ${site.road_name} / ${site.seg_label}`; $("site").append(option); }
 $("kit-label").textContent = `${DATA.sites.length}개 고정 후보 구간 · 첫 답사 후 확정`;
 $("plan-count").textContent = `예비조사 제안: ${DATA.sites.length}개 구간 × 6회 = ${DATA.sites.length * 6}개 관측 계획. 계획은 실제 관측 기록에 포함되지 않습니다.`;
@@ -192,13 +228,38 @@ try { const stored = localStorage.getItem(storageKey); if (stored !== null) reco
 catch { storageBlocked = true; storageWritable = false; status("storage-status", "이전 임시 기록에 접근하지 못했거나 형식이 달라 복원하지 못했습니다. 기존 값을 덮어쓰지 않습니다. 새 기록은 반드시 JSON 파일로 백업하세요.", true); }
 $("site").addEventListener("change", changeSite); $("zoom-site").addEventListener("click", () => {mapMode="site";drawMap();}); $("zoom-all").addEventListener("click", () => {mapMode="all";drawMap();});
 $("now").addEventListener("click", () => {$("observed-at").value=C.localNow();renderPreview();}); $("form").addEventListener("input", renderPreview); $("form").addEventListener("change", renderPreview);
-$("form").addEventListener("submit", event => { event.preventDefault(); try { pending = C.validateRecord(collectRecord(), DATA); const updated = C.validateRecords([...records, pending], DATA); records = updated; const saved = persist(records), id = pending.observation_id; resetInputs(); renderRecords(); status("form-status", `기록 저장 완료 · ${id}${saved ? "" : " · 임시 보관 실패: 지금 JSON 백업 필요"}`, !saved); } catch (error) { status("form-status", error.message, true); } });
-$("download-json").addEventListener("click", () => fileAction(() => download(`${DATA.kit_id}_observations.json`, JSON.stringify(backup(), null, 2), "application/json;charset=utf-8")));
-$("download-csv").addEventListener("click", () => fileAction(() => download(`${DATA.kit_id}_all.csv`, C.toCSV(records), "text/csv;charset=utf-8")));
+$("form").addEventListener("submit", async event => {
+  event.preventDefault(); if (saving) return;
+  try {
+    pending = C.validateRecord(collectRecord(), DATA);
+    records = C.validateRecords([...records, pending], DATA);
+    const id = pending.observation_id;
+    setSaving(true); renderRecords(); status("form-status", "기록을 임시 저장하는 중입니다. 창을 닫지 마세요.");
+    const saved = await persist(records);
+    resetInputs(); renderRecords();
+    status("form-status", `${saved ? "기록 저장 완료" : "화면에만 기록됨 · 지금 JSON 백업 필요"} · ${id}`, !saved);
+  } catch (error) { status("form-status", error.message, true); }
+  finally { setSaving(false); }
+});
+$("download-json").addEventListener("click", () => exportRecords("json"));
+$("download-csv").addEventListener("click", () => exportRecords("csv"));
 $("test-download").addEventListener("click", () => fileAction(() => download(`${DATA.kit_id}_download_test.txt`, "다운로드 시험 파일입니다. 실제 관측 자료가 아닙니다.\n", "text/plain;charset=utf-8")));
 $("import-button").addEventListener("click", () => $("import").click());
-$("import").addEventListener("change", async () => { try { const file = $("import").files[0]; if (!file) return; if (file.size > 30000000) throw new Error("30MB 이하의 JSON 백업을 선택하세요."); const result = C.mergeBackup(records, JSON.parse(await file.text()), DATA); records = result.records; const saved = persist(records); renderRecords(); status("file-status", `${result.added}건을 새로 가져왔습니다. 같은 내용의 기존 ID는 중복 저장하지 않았습니다.${saved ? "" : " 임시 보관 실패: 합친 JSON을 지금 백업하세요."}`, !saved); } catch (error) { status("file-status", `가져오기 실패: ${error.message}`, true); } finally { $("import").value = ""; } });
-$("print").addEventListener("click", () => window.print()); window.addEventListener("beforeunload", event => { if (records.length && !storageWritable) {event.preventDefault();event.returnValue="";} });
+$("import").addEventListener("change", async () => {
+  if (saving) return;
+  try {
+    const file = $("import").files[0]; if (!file) return;
+    if (file.size > 30000000) throw new Error("30MB 이하의 JSON 백업을 선택하세요.");
+    setSaving(true);
+    const result = C.mergeBackup(records, JSON.parse(await file.text()), DATA);
+    records = result.records;
+    const saved = await persist(records);
+    renderRecords(); status("file-status", `${result.added}건을 새로 가져왔습니다. 같은 내용의 기존 ID는 중복 저장하지 않았습니다.${saved ? "" : " 임시 보관 실패: 합친 JSON을 지금 백업하세요."}`, !saved);
+  } catch (error) { status("file-status", `가져오기 실패: ${error.message}`, true); }
+  finally { $("import").value = ""; setSaving(false); }
+});
+window.addEventListener("storage", event => { if (!saving && (event.key === storageKey || event.key === null)) refreshRecords(); });
+$("print").addEventListener("click", () => window.print()); window.addEventListener("beforeunload", event => { if (saving || (records.length && !storageWritable)) {event.preventDefault();event.returnValue="";} });
 changeSite(); status("form-status", ""); renderRecords();
 </script></body></html>
 """
