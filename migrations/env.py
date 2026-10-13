@@ -11,6 +11,7 @@ from firelane.db_config import (
     MIGRATION_SCHEMA,
     MIGRATOR_ROLE,
     local_db_connect_args,
+    password_file,
     read_password_file,
 )
 
@@ -37,9 +38,7 @@ target_metadata = None
 def get_migration_connect_args() -> dict[str, str | int]:
     """마이그레이션용 접속 정보를 준비한다. 반환값 전체를 출력하지 않는다."""
     root = Path(__file__).resolve().parents[1]
-    password = read_password_file(
-        root / ".secrets" / "postgres_migration_password.txt"
-    )
+    password = read_password_file(password_file(root, MIGRATOR_ROLE))
     return local_db_connect_args(
         user=MIGRATOR_ROLE,
         password=password,

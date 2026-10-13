@@ -7,21 +7,45 @@ from console_output import safe_stdout
 from psycopg import sql
 
 from firelane.db_config import (
+    ADMIN_ROLE,
+    API_ROLE,
     DATA_SCHEMAS,
     MIGRATION_SCHEMA,
     MIGRATOR_ROLE,
+    READONLY_ROLE,
     local_db_connect_args,
+    password_file,
     read_password_file,
 )
 
+# bootstrap이 준비하는 로그인 계정. 이 순서대로 만들거나 검사한다.
+LOGIN_ROLES = (MIGRATOR_ROLE, API_ROLE, READONLY_ROLE)
 
-def ensure_migrator(connection: psycopg.Connection, password: str) -> bool:
+
+def read_account_passwords(root: Path) -> tuple[str, dict[str, str]]:
+    """관리자와 로그인 계정의 비밀번호를 읽고 모두 서로 다른지 확인한다."""
+    admin_password = read_password_file(password_file(root, ADMIN_ROLE))
+    role_passwords = {
+        role_name: read_password_file(password_file(root, role_name))
+        for role_name in LOGIN_ROLES
+    }
+
+    all_passwords = [admin_password, *role_passwords.values()]
+    if len(set(all_passwords)) != len(all_passwords):
+        raise ValueError("Each DB account must use a different password.")
+
+    return admin_password, role_passwords
+
+
+def ensure_login_role(
+    connection: psycopg.Connection, role_name: str, password: str
+) -> bool:
     """새 계정을 만들면 True, 기존 계정의 기본 속성이 같으면 False."""
     existing = connection.execute(
         "SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, "
         "rolreplication, rolbypassrls, rolinherit "
         "FROM pg_roles WHERE rolname = %s",
-        (MIGRATOR_ROLE,),
+        (role_name,),
     ).fetchone()
 
     expected = (True, False, False, False, False, False, False)
@@ -29,7 +53,7 @@ def ensure_migrator(connection: psycopg.Connection, password: str) -> bool:
     if existing is not None:
         if existing != expected:
             raise ValueError(
-                "Existing migration role has unexpected attributes; review required."
+                f"Existing role {role_name} has unexpected attributes; review required."
             )
 
         # 이 계정이 다른 역할을 받았거나, 다른 계정에 부여됐는지 확인한다.
@@ -40,12 +64,12 @@ def ensure_migrator(connection: psycopg.Connection, password: str) -> bool:
             "ON (r.oid = m.member OR r.oid = m.roleid) "
             "WHERE r.rolname = %s "
             "LIMIT 1",
-            (MIGRATOR_ROLE,),
+            (role_name,),
         ).fetchone()
 
         if membership is not None:
             raise ValueError(
-                "Existing migration role has role memberships; review required."
+                f"Existing role {role_name} has role memberships; review required."
             )
 
         return False
@@ -53,7 +77,7 @@ def ensure_migrator(connection: psycopg.Connection, password: str) -> bool:
     # 원문 비밀번호 대신 SCRAM 검증값을 생성 SQL에 사용한다.
     verifier = connection.pgconn.encrypt_password(
         password.encode("ascii"),
-        MIGRATOR_ROLE.encode("ascii"),
+        role_name.encode("ascii"),
         b"scram-sha-256",
     )
 
@@ -62,7 +86,7 @@ def ensure_migrator(connection: psycopg.Connection, password: str) -> bool:
             "CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
             "NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD {}"
         ).format(
-            sql.Identifier(MIGRATOR_ROLE),
+            sql.Identifier(role_name),
             sql.Literal(verifier.decode("ascii")),
         )
     )
@@ -110,26 +134,18 @@ def ensure_schemas(connection: psycopg.Connection) -> list[str]:
     return created
 
 def main() -> int:
-    """현재 로컬 Compose DB에 마이그레이션 계정을 준비한다."""
+    """현재 로컬 Compose DB에 마이그레이션·실행 계정을 준비한다."""
     safe_stdout()
     root = Path(__file__).resolve().parents[1]
     stage = "password_files"
 
     try:
-        admin_password = read_password_file(
-            root / ".secrets" / "postgres_admin_password.txt"
-        )
-        migration_password = read_password_file(
-            root / ".secrets" / "postgres_migration_password.txt"
-        )
-
-        if admin_password == migration_password:
-            raise ValueError("Admin and migration passwords must be different.")
+        admin_password, role_passwords = read_account_passwords(root)
 
         stage = "connect"
         with psycopg.connect(
             **local_db_connect_args(
-                user="firelane_admin",
+                user=ADMIN_ROLE,
                 password=admin_password,
             ),
             options=(
@@ -148,11 +164,14 @@ def main() -> int:
                 "FROM pg_roles WHERE rolname = current_user"
             ).fetchone()
 
-            if target != ("firelane", "firelane_admin", True):
+            if target != ("firelane", ADMIN_ROLE, True):
                 raise ValueError("Unexpected database or bootstrap account.")
 
-            stage = "ensure_migrator"
-            created = ensure_migrator(connection, migration_password)
+            created_roles: list[str] = []
+            for role_name, password in role_passwords.items():
+                stage = f"ensure_role:{role_name}"
+                if ensure_login_role(connection, role_name, password):
+                    created_roles.append(role_name)
 
             stage = "ensure_schemas"
             created_schemas = ensure_schemas(connection)
@@ -174,10 +193,11 @@ def main() -> int:
         print(f"FAIL: interrupted during {stage}; check DB state before retry.")
         return 130
 
-    if created:
-        print("PASS: migration role created")
-    else:
-        print("PASS: existing migration role checks passed (password unchanged)")
+    for role_name in role_passwords:
+        if role_name in created_roles:
+            print(f"PASS: role created: {role_name}")
+        else:
+            print(f"PASS: existing role checks passed: {role_name} (password unchanged)")
 
     if created_schemas:
         print(f"PASS: schemas created: {', '.join(created_schemas)}")
