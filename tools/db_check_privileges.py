@@ -1,8 +1,13 @@
 """로컬 PostgreSQL 실행 계정의 허용·거부 권한을 실제 접속으로 확인한다.
 
 Windows에서 127.0.0.1:15432로 각 계정의 비밀번호(SCRAM)를 써서 접속한다.
-계정마다 트랜잭션 하나 안에서 시험하고 마지막에 모두 취소한다. 수정·삭제 시험은
-같은 트랜잭션에서 추가한 임시 행에만 하며, 보존 중인 자료는 개수만 조회한다.
+계정마다 트랜잭션 하나 안에서 시험하고 마지막에 모두 취소한다. 각 검사는 그 안의
+savepoint에서 실행하고 바로 되돌리므로 검사끼리 영향을 주지 않는다. 임시 행 추가만
+남겨 두었다가 끝에 함께 취소한다. 수정·삭제 시험은 그 임시 행에만 하며, 보존 중인
+자료는 개수만 조회한다. real·simulation 두 스키마를 같은 기준으로 확인한다.
+
+수정 권한은 열마다 따로 확인한다. 여러 열을 한 문장에서 수정하면 한 열의 권한이
+잘못 들어가도 다른 열의 권한 부족으로 거절되어 놓치기 때문이다.
 
 결과는 한 줄에 한 사건(key=value)으로 출력한다. 비밀번호·SQL 원문·DB 오류 상세는
 출력하지 않는다. 마이그레이션을 적용한 뒤 사람이 실행한다.
@@ -17,6 +22,8 @@ from console_output import safe_stdout
 
 from firelane.db_config import (
     API_ROLE,
+    DATA_SCHEMAS,
+    MIGRATION_SCHEMA,
     READONLY_ROLE,
     local_db_connect_args,
     password_file,
@@ -30,61 +37,94 @@ DENIED = "42501"
 PROBE_KEY = ("privilege-check", "POST /privilege-check", "privilege-check-001")
 PROBE_WHERE = " WHERE actor_id = %s AND operation = %s AND request_key = %s"
 
-SELECT_REAL = "SELECT count(*) FROM real.api_request"
-SELECT_SIMULATION = "SELECT count(*) FROM simulation.api_request"
-SELECT_MIGRATION_HISTORY = "SELECT version_num FROM firelane_meta.alembic_version"
-INSERT_PROBE = (
-    "INSERT INTO simulation.api_request "
-    "(actor_id, operation, request_key, request_fingerprint, state, created_at) "
-    "VALUES (%s, %s, %s, 'privilege-check', 'processing', now())"
-)
-UPDATE_RESULT = (
-    "UPDATE simulation.api_request SET state = 'completed', response_status = 201"
-    + PROBE_WHERE
-)
-UPDATE_CREATED_AT = "UPDATE simulation.api_request SET created_at = now()" + PROBE_WHERE
-UPDATE_FINGERPRINT = (
-    "UPDATE simulation.api_request SET request_fingerprint = 'changed'" + PROBE_WHERE
-)
-DELETE_PROBE = "DELETE FROM simulation.api_request" + PROBE_WHERE
-CREATE_TABLE = "CREATE TABLE simulation.privilege_check_probe (id integer)"
-COUNT_PROBE = "SELECT count(*) FROM simulation.api_request" + PROBE_WHERE
-
-# 계정별 (검사 이름, 기대 결과, SQL, 매개변수). 이 순서대로 실행한다.
-# 허용 검사는 오류 없이 정확히 한 행을 읽거나 바꿔야 통과한다.
-CHECKS = {
-    API_ROLE: (
-        ("select_real", "allow", SELECT_REAL, None),
-        ("select_simulation", "allow", SELECT_SIMULATION, None),
-        ("insert_probe", "allow", INSERT_PROBE, PROBE_KEY),
-        ("update_result_columns", "allow", UPDATE_RESULT, PROBE_KEY),
-        ("update_created_at", "deny", UPDATE_CREATED_AT, PROBE_KEY),
-        ("update_fingerprint", "deny", UPDATE_FINGERPRINT, PROBE_KEY),
-        ("delete_probe", "deny", DELETE_PROBE, PROBE_KEY),
-        ("create_table", "deny", CREATE_TABLE, None),
-        ("select_migration_history", "deny", SELECT_MIGRATION_HISTORY, None),
-    ),
-    READONLY_ROLE: (
-        ("select_real", "allow", SELECT_REAL, None),
-        ("select_simulation", "allow", SELECT_SIMULATION, None),
-        ("select_migration_history", "allow", SELECT_MIGRATION_HISTORY, None),
-        ("insert_probe", "deny", INSERT_PROBE, PROBE_KEY),
-        ("update_result_columns", "deny", UPDATE_RESULT, PROBE_KEY),
-        ("create_table", "deny", CREATE_TABLE, None),
-    ),
+# api_request의 열과 수정 시험에 넣을 값(고정 SQL 표현)
+COLUMN_VALUES = {
+    "actor_id": "'changed'",
+    "operation": "'changed'",
+    "request_key": "'changed'",
+    "request_fingerprint": "'changed'",
+    "resource_id": "'privilege-check-resource'",
+    "response_status": "201",
+    "response_body": "'{}'::jsonb",
+    "state": "'completed'",
+    "created_at": "now()",
 }
+
+# DECISIONS §268의 기대 정책. 마이그레이션에서 가져오지 않고 따로 적어 대조한다.
+API_UPDATABLE_COLUMNS = ("state", "response_status", "response_body", "resource_id")
+
+
+def table_checks(role_name: str, schema: str) -> list[tuple]:
+    """한 스키마의 api_request 검사 목록. (이름, 기대, SQL, 매개변수, 남길지)."""
+    table = f"{schema}.api_request"
+    is_api = role_name == API_ROLE
+
+    checks: list[tuple] = [
+        (f"{schema}.select", "allow", f"SELECT count(*) FROM {table}", None, False),
+        (
+            f"{schema}.insert_probe",
+            "allow" if is_api else "deny",
+            f"INSERT INTO {table} "
+            "(actor_id, operation, request_key, request_fingerprint, state, created_at) "
+            "VALUES (%s, %s, %s, 'privilege-check', 'processing', now())",
+            PROBE_KEY,
+            is_api,
+        ),
+    ]
+
+    for column, value in COLUMN_VALUES.items():
+        allowed = is_api and column in API_UPDATABLE_COLUMNS
+        checks.append((
+            f"{schema}.update_{column}",
+            "allow" if allowed else "deny",
+            f"UPDATE {table} SET {column} = {value}" + PROBE_WHERE,
+            PROBE_KEY,
+            False,
+        ))
+
+    checks += [
+        (f"{schema}.delete_probe", "deny", f"DELETE FROM {table}" + PROBE_WHERE, PROBE_KEY, False),
+        (
+            f"{schema}.create_table",
+            "deny",
+            f"CREATE TABLE {schema}.privilege_check_probe (id integer)",
+            None,
+            False,
+        ),
+    ]
+    return checks
+
+
+def role_checks(role_name: str) -> list[tuple]:
+    """한 계정의 전체 검사 목록. 이 순서대로 실행한다."""
+    checks: list[tuple] = []
+    for schema in DATA_SCHEMAS:
+        checks += table_checks(role_name, schema)
+
+    checks.append((
+        "migration_history.select",
+        "allow" if role_name == READONLY_ROLE else "deny",
+        f"SELECT version_num FROM {MIGRATION_SCHEMA}.alembic_version",
+        None,
+        False,
+    ))
+    return checks
 
 
 def run_check(
-    connection: psycopg.Connection, statement: str, params: tuple | None
+    connection: psycopg.Connection, statement: str, params: tuple | None, keep: bool
 ) -> tuple[str, int]:
-    """savepoint 안에서 실행하고 ('ok', 행 수) 또는 (SQLSTATE, -1)을 돌려준다."""
+    """savepoint 안에서 실행하고 ('ok', 행 수) 또는 (SQLSTATE, -1)을 돌려준다.
+
+    keep이 False면 성공해도 savepoint를 되돌려 다음 검사에 영향을 주지 않는다.
+    """
     try:
-        with connection.transaction():
+        with connection.transaction(force_rollback=not keep):
             cursor = connection.execute(statement, params)
+            rows = cursor.rowcount
     except psycopg.Error as exc:
         return exc.sqlstate or "unknown", -1
-    return "ok", cursor.rowcount
+    return "ok", rows
 
 
 def report(role_name: str, check: str, expect: str, passed: bool, result: str) -> None:
@@ -118,26 +158,28 @@ def check_role(role_name: str, password: str) -> tuple[int, int]:
                 return passed, failed + 1
             passed += 1
 
-            # 바깥 트랜잭션은 항상 취소한다. 각 검사는 그 안의 savepoint에서 실행한다.
+            # 바깥 트랜잭션은 항상 취소한다.
             stage = "checks"
             with connection.transaction(force_rollback=True):
-                for check, expect, statement, params in CHECKS[role_name]:
-                    result, rows = run_check(connection, statement, params)
+                for check, expect, statement, params, keep in role_checks(role_name):
+                    result, rows = run_check(connection, statement, params, keep)
                     if expect == "allow":
                         ok = result == "ok" and rows == 1
-                        shown = f"{result} rows={rows}" if result == "ok" else result
                     else:
                         ok = result == DENIED
-                        shown = result
+                    shown = f"ok rows={rows}" if result == "ok" else result
                     report(role_name, check, expect, ok, shown)
                     passed, failed = (passed + 1, failed) if ok else (passed, failed + 1)
 
             # 취소 뒤 임시 행이 남지 않았는지 새 트랜잭션에서 확인한다.
             stage = "verify_rollback"
-            leftover = connection.execute(COUNT_PROBE, PROBE_KEY).fetchone()[0]
-            ok = leftover == 0
-            report(role_name, "probe_rolled_back", "absent", ok, f"rows={leftover}")
-            passed, failed = (passed + 1, failed) if ok else (passed, failed + 1)
+            for schema in DATA_SCHEMAS:
+                leftover = connection.execute(
+                    f"SELECT count(*) FROM {schema}.api_request" + PROBE_WHERE, PROBE_KEY
+                ).fetchone()[0]
+                ok = leftover == 0
+                report(role_name, f"{schema}.probe_rolled_back", "absent", ok, f"rows={leftover}")
+                passed, failed = (passed + 1, failed) if ok else (passed, failed + 1)
 
     except psycopg.Error as exc:
         # DB 오류의 상세 내용에는 SQL이 포함될 수 있어 출력하지 않는다.
@@ -156,7 +198,7 @@ def main() -> int:
     root = Path(__file__).resolve().parents[1]
     passed = failed = 0
 
-    for role_name in CHECKS:
+    for role_name in (API_ROLE, READONLY_ROLE):
         try:
             password = read_password_file(password_file(root, role_name))
         except ValueError as exc:

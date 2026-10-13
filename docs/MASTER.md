@@ -2730,12 +2730,18 @@ uv run python -m firelane.datalog impact ngii1k
 
 로컬 실행 기반은 #244에서 만들었다. Compose `db` 프로필(PostgreSQL 18, 127.0.0.1:15432)에 실제·가상 고정 데이터셋 `real`·`simulation`과 Alembic 적용 이력 `firelane_meta` 스키마를 둔다. 구조 변경은 `firelane_migrator`, API 저장은 `firelane_api`, 운영 조회는 `firelane_readonly`가 맡는다(DECISIONS §268). 현재 표는 공통 `api_request` 하나이며 기능 테이블 DDL·정식 서버 실행은 미구현이다. DB 도구는 pyproject의 `db` 선택 의존성이고, 비밀번호 파일 이름은 `src/firelane/db_config.py`가 정한다.
 
+실행 전에 저장소 루트의 `.secrets/`에 계정별 비밀번호 파일 네 개를 둔다. `postgres_admin_password.txt`(관리자), `postgres_migration_password.txt`(구조 변경), `postgres_api_password.txt`(API 저장), `postgres_readonly_password.txt`(운영 조회)다. 각 파일은 영문·숫자 32자 이상 한 줄이고 UTF-8(BOM 없음)·LF 줄바꿈이며, 네 값은 모두 달라야 한다. 형식이 틀리거나 값이 겹치면 bootstrap이 DB에 접속하기 전에 이유를 출력하고 멈춘다. 파일 내용은 출력하거나 공유하지 않는다. `.secrets/`는 Git과 Docker 빌드 입력에서 제외된다.
+
+관리자 비밀번호는 `postgres_data` 볼륨이 비어 있을 때 처음 한 번만 DB에 적용된다. 기존 볼륨이 있으면 관리자 파일을 새로 만들거나 바꾸지 않는다. 이전 구성으로 DB를 이미 만든 사용자는 API·조회 계정 파일 두 개만 추가한다. bootstrap은 이미 있는 계정의 비밀번호를 바꾸지 않는다.
+
 ```
-docker compose --profile db up -d db
+docker compose --profile db up -d --wait db
 uv run --no-sync python tools/db_bootstrap.py
 uv run --no-sync alembic upgrade head
 uv run --no-sync python tools/db_check_privileges.py
 ```
+
+`--wait`는 healthcheck가 `healthy`가 될 때까지 기다리고, 실패하면 0이 아닌 종료 코드로 끝난다. 그 경우 다음 명령으로 넘어가지 않는다.
 
 아래 SQL과 세 가지 원칙은 이전 PostGIS 확장안의 기록이다. 현재 PostgreSQL의 실행 DDL이나 필수 PostGIS 구성으로 사용하지 않으며, `sources.yaml`을 자동으로 새 DDL로 변환한다는 계약도 확정하지 않았다.
 

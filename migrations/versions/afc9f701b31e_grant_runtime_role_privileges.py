@@ -9,18 +9,18 @@ from collections.abc import Sequence
 
 from alembic import op
 
-from firelane.db_config import (
-    API_ROLE,
-    DATA_SCHEMAS,
-    MIGRATION_SCHEMA,
-    READONLY_ROLE,
-)
-
 # revision identifiers, used by Alembic.
 revision: str = "afc9f701b31e"
 down_revision: str | Sequence[str] | None = "eb65b28d537d"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
+
+# 마이그레이션은 이력이므로 작성 당시 이름을 고정한다. db_config.py의 현재 설정이
+# 바뀌어도 이 파일의 적용·취소 대상은 바뀌지 않는다.
+DATA_SCHEMAS = ("real", "simulation")
+MIGRATION_SCHEMA = "firelane_meta"
+API_ROLE = "firelane_api"
+READONLY_ROLE = "firelane_readonly"
 
 # 처리 결과로만 바뀌는 열. 기본 키·요청 지문·최초 접수 시각은 수정 대상에서 뺀다.
 API_REQUEST_RESULT_COLUMNS = "state, response_status, response_body, resource_id"
