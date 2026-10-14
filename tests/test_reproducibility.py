@@ -202,6 +202,8 @@ def test_no_fifth_doc():
         "web/README.md",                # UI 담당용 실행 안내
         "src/firelane/README.md",       # 대장 작성법 · kind 표
         "data/field/fieldsheet.md",     # 야장. 들고 나가는 종이다
+        # 관리카드 전사·제원 출처 참고자료다. 판정 규약 정본이 아니다(DECISIONS §269).
+        "data/field/fire_vehicle_cards_README.md",
         # ★ 2026-08-27. 규약을 서술하는 문서가 아니라 **양식**이다.
         #   GitHub 이 PR 화면에 자동으로 채워 넣는 폼이고, 내용의 정본은
         #   MASTER §12 다. 강제자는 tools/pr_body_check.py 가 따로 든다.

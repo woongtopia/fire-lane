@@ -38,6 +38,25 @@ from firelane.seg.params import (
 )
 
 
+def _trusted_source_measurement(value):
+    return (value is not None and value[0] is not None
+            and (value[3] is None or value[3] <= SNAP_TRUST))
+
+
+def _select_source(by_source, attempts, regular_samples):
+    """기존 소스 우선순위·커버율 자격·희소 표본 예외를 한 곳에서 적용한다."""
+    for name in ("ngii1k", "ngii", "silpok"):
+        values = by_source[name]
+        if not values:
+            continue
+        coverage = round(len(values) / attempts, 3) if attempts else None
+        if coverage is not None and coverage < COV_MIN and regular_samples >= 3:
+            continue
+        return name
+    # 종전의 전부 자격 미달 폴백도 그대로 유지한다.
+    return next((name for name in ("ngii1k", "ngii", "silpok") if by_source[name]), None)
+
+
 class WidthEngine:
     """폭 산출에 필요한 공간 소스를 한 묶음으로 들고 다닌다.
 
@@ -47,23 +66,66 @@ class WidthEngine:
     bld_u     건물.                담~담(wmax) 측정용
     xn        교차 노드 점집합.     XSEC_EXCL 폴백용
     xsec_poly 평면교차점 실형상.    있으면 이쪽이 우선
+    excluded_surface 호출자가 검토한 제외면. None 이면 차감하지 않는다.
+    reject_crossing_spans 교차부를 관통하는 단면 제외. False 는 종전값 재현용.
     """
 
-    def __init__(self, ngii1k_u, ngii_u, rw_u, bld_u, xn, xsec_poly):
-        self.ngii1k_u = ngii1k_u
-        self.ngii_u = ngii_u
-        self.rw_u = rw_u
+    def __init__(self, ngii1k_u, ngii_u, rw_u, bld_u, xn, xsec_poly,
+                 *, excluded_surface=None, reject_crossing_spans=True):
+        # 제외면은 검토된 영역을 호출자가 명시했을 때만 적용한다. 도로면의
+        # 미세 틈을 닫은 뒤 차감해야 closing 이 보도 등을 다시 메우지 않는다.
+        # 제외면 자체에는 seal/buffer 를 적용하지 않는다.
+        self.excluded_surface = excluded_surface
+        self._has_exclusion = excluded_surface is not None and not excluded_surface.is_empty
+
+        def _usable(u):
+            return u.difference(excluded_surface) if self._has_exclusion and u is not None else u
+
+        self.ngii1k_u = _usable(ngii1k_u)
+        self.ngii_u = _usable(ngii_u)
+        self.rw_u = _usable(rw_u)
         self.bld_u = bld_u
         self.xn = xn
         self.xsec_poly = xsec_poly
+        self.reject_crossing_spans = reject_crossing_spans
 
-    def measure(self, s, t):
+    def measure(self, s, t, *, trace=None, _source_snapshot=None):
+        """단면을 측정한다. trace 는 같은 계산의 실제 위치·선택 구간만 기록한다."""
+        if _source_snapshot is not None:
+            _source_snapshot.clear()
         p0 = s.interpolate(t)
+        if trace is not None:
+            trace.clear()
+            trace.update(origin=[p0.x, p0.y], normal=None, selected_point=None,
+                         span=None, selected_source=None, sources={}, reason=None)
         a, b = s.interpolate(max(t-.5, 0)), s.interpolate(min(t+.5, s.length))
         dx, dy = b.x-a.x, b.y-a.y; L = np.hypot(dx, dy)
         if L == 0:
+            if trace is not None:
+                trace["reason"] = "L0"
             return None, None, None, (None, None, None), "L0", {}
         ux, uy = -dy/L, dx/L
+        if trace is not None:
+            trace["normal"] = [float(ux), float(uy)]
+
+        def _rejected(res, why):
+            # 재는 위치가 불명하거나 단면이 교차부를 관통하면 다른 소스나
+            # 건물 폭으로 대신하지 않는다. 거절 전 측정선은 감사용으로 남긴다.
+            failed = {nm: (None, why, value[2], value[3]) for nm, value in res.items()}
+            if trace is not None:
+                trace["reason"] = why
+                for nm, value in failed.items():
+                    detail = trace["sources"].setdefault(nm, {})
+                    detail["measured_width_m"] = detail.get("width_m")
+                    detail.update(width_m=None, reason=why, snap_m=value[3])
+                    if value[2] is not None:
+                        detail["point"] = [value[2].x, value[2].y]
+            return None, None, None, (None, None, None), why, failed
+
+        if self._has_exclusion and self.excluded_surface.covers(p0):
+            return _rejected({nm: (None, None, None, None)
+                              for nm in ("ngii1k", "ngii", "silpok")},
+                             "excluded_surface_alignment")
 
         def _pt_for(u):
             """이 소스 기준으로 잴 지점. 소스마다 독립으로 판정한다.
@@ -96,7 +158,7 @@ class WidthEngine:
                         return _c, round(d, 2)
             return q, round(d, 2)
 
-        def _span(poly_u, p):
+        def _span(poly_u, p, detail=None):
             """법선을 도로면으로 자른 조각들을 이어붙이고 좌우 거리를 잰다.
 
             실폭도로 폴리곤은 도로 중심선을 따라 좌/우로 쪼개져 있고
@@ -108,6 +170,8 @@ class WidthEngine:
             된다. 그 표본은 폭이 아니므로 버린다.
             """
             r = LineString([(p.x-ux*60, p.y-uy*60), (p.x+ux*60, p.y+uy*60)])
+            if detail is not None:
+                detail["ray"] = [list(c) for c in r.coords]
             sg = r.intersection(poly_u)
             if sg.is_empty:
                 return None, "empty"          # 법선이 이 소스와 아예 안 만난다
@@ -134,7 +198,17 @@ class WidthEngine:
             # 0.5m 이내로 벌어진 구간은 같은 노면으로 본다(폴리곤 분할 틈).
             merged = [list(iv[0])]
             for lo, hi in iv[1:]:
-                if lo - merged[-1][1] <= 0.5:
+                gap = lo - merged[-1][1]
+                # 명시적으로 제외한 면은 작은 틈이어도 이어붙이지 않는다.
+                # 폴리곤 차감만 하면 기존 0.5m 틈 보정이 제외를 되돌린다.
+                excluded_gap = False
+                if self._has_exclusion and 0 < gap <= 0.5:
+                    gap_line = LineString([
+                        (p.x + ux * merged[-1][1], p.y + uy * merged[-1][1]),
+                        (p.x + ux * lo, p.y + uy * lo),
+                    ])
+                    excluded_gap = gap_line.intersection(self.excluded_surface).length > 0
+                if gap <= 0.5 and not excluded_gap:
                     merged[-1][1] = max(merged[-1][1], hi)
                 else:
                     merged.append([lo, hi])
@@ -143,6 +217,9 @@ class WidthEngine:
             if run is None:
                 return None, "no_run"         # p 가 이 폴리곤 밖 (snap 실패)
             left, right = -run[0], run[1]
+            if detail is not None:
+                detail["span"] = [[float(p.x + ux * bound), float(p.y + uy * bound)]
+                                  for bound in run]
             if left > WMAX_CAP or right > WMAX_CAP:   # 교차로에서 길을 따라 나갔다
                 return None, "cap"
             v = left + right
@@ -173,14 +250,28 @@ class WidthEngine:
         else:
             _pts = {nm: _pt_for(u) for u, nm in _srcs3}
 
+        if self._has_exclusion and any(
+                pt is not None and not pt.equals(p0)
+                and LineString([p0, pt]).relate_pattern(self.excluded_surface, "1********")
+                for pt, _sn in _pts.values()):
+            return _rejected({nm: (None, None, pt, sn) for nm, (pt, sn) in _pts.items()},
+                             "excluded_surface_alignment")
+
         res = {}
+        details = {}
         for u, nm in _srcs3:
             pt, sn = _pts[nm][0], _pts[nm][1]
+            detail = details[nm] = {"point": [pt.x, pt.y] if pt is not None else None,
+                                    "snap_m": sn, "span": None}
             if u is None or u.is_empty:
-                res[nm] = (None, "absent", None, None); continue
+                res[nm] = (None, "absent", None, None)
+                detail.update(width_m=None, reason="absent")
+                continue
             if pt is None:
-                res[nm] = (None, "far", None, None); continue
-            v, c = _span(u, pt)
+                res[nm] = (None, "far", None, None)
+                detail.update(width_m=None, reason="far")
+                continue
+            v, c = _span(u, pt, detail)
             # 자기일관성 검사. 폭 v 인 도로에 속한 점이라면 그 밖으로 벗어난
             # 거리가 반폭을 넘을 수 없다. 4.3m 를 밀어 넣어 1.26m 폭을 쟀다면
             # 원래 점은 그 조각 바깥 4.3m 에 있었던 것이고 1.26m 도로의 점일 수
@@ -190,6 +281,10 @@ class WidthEngine:
             if (not OLD_SNAP) and v is not None and sn is not None and sn > v / 2.0:
                 v, c = None, f"snap{sn:.1f}>w/2"
             res[nm] = (v, c, pt, sn)
+            detail.update(width_m=float(v) if v is not None else None, reason=c)
+
+        if trace is not None:
+            trace["sources"] = details
 
         # 세 소스를 다 재고 신뢰도 순으로 채택한다. 좁은 쪽을 고르지 않는다.
         # 실폭도로는 실측 11.8m 인 동계천로에 1.30m 짜리 측구 조각을 그려 놓았고
@@ -199,6 +294,36 @@ class WidthEngine:
             if res[nm][0] is not None:
                 A, src, P = res[nm][0], nm, res[nm][2]
                 break
+
+        if _source_snapshot is not None:
+            # 교차 제외 전의 대표 소스 자격을 재계산 없이 보존한다.
+            _source_snapshot.update(selected_source=src, sources=res.copy(),
+                                    crossing_rejected=False)
+        if trace is not None:
+            trace.update(selected_point=[P.x, P.y], selected_source=src,
+                         span=details[src]["span"] if src is not None else None)
+        # 표본점이 교차부 밖이어도 법선이 옆 도로를 따라가면 도로폭이 아니다.
+        # 선택한 연속 구간만 검사한다. 떨어진 다른 도로 조각이나 경계 접촉은
+        # 제외 근거가 아니며, 다른 폭 소스로 폴백하여 교차부를 우회하지 않는다.
+        if self.reject_crossing_spans and self.xsec_poly is not None:
+            crossing = {nm for nm, value in res.items() if value[0] is not None
+                        and LineString(details[nm]["span"]).relate_pattern(
+                            self.xsec_poly, "1********")}
+            if _source_snapshot is not None:
+                # 이미 snap 자격이 없던 대체 소스만 지워졌으면 대표 소스의
+                # 증거는 변하지 않았다. 선택 단면 거절은 모든 소스를 지운다.
+                affected = res.values() if src in crossing else (res[nm] for nm in crossing)
+                _source_snapshot["crossing_rejected"] = any(
+                    _trusted_source_measurement(value) for value in affected)
+            if src in crossing:
+                return _rejected(res, "cross_section_intersection")
+            # widths() 는 소스별 값을 모아 구간 전체의 대표 소스를 고른다.
+            # 비선택 소스의 오염값도 제거해야 그 경로로 되살아나지 않는다.
+            for nm in crossing:
+                value = res[nm]
+                res[nm] = (None, "cross_section_intersection", value[2], value[3])
+                details[nm].update(measured_width_m=details[nm]["width_m"], width_m=None,
+                                   reason="cross_section_intersection")
 
         # 담~담(상한)은 폭을 채택한 지점과 같은 곳에서 잰다. 다른 지점에서 재면
         # wmin 과 wmax 가 서로 다른 단면을 기술하게 된다.
@@ -234,6 +359,8 @@ class WidthEngine:
         if A is None:
             why = "|".join(f"{k}:{res[n][1]}" for k, n in
                            (("1k", "ngii1k"), ("ng", "ngii"), ("rw", "silpok")))
+        if trace is not None:
+            trace["reason"] = why
         return A, B, src, (a_1k, a_ngii, a_rw), why, res
 
     def widths(self, s):
@@ -251,6 +378,10 @@ class WidthEngine:
         _cov = {"ngii1k": 0, "ngii": 0, "silpok": 0}
         _by  = {"ngii1k": [], "ngii": [], "silpok": []}
         _n_try = 0
+        _before_by = {name: [] for name in _by}
+        _before_nreg = 0
+        _crossing_changed = False
+        _effective_nreg = None
 
         # ★ 2026-08-23. 표본을 버리지 않고 남긴다.
         #
@@ -268,6 +399,8 @@ class WidthEngine:
         #
         #   ★ 판정은 건드리지 않는다. 산출물 컬럼도 안 더한다.
         #     `width_samples.csv` 를 따로 낼 뿐이라 golden 지문이 그대로다.
+        # s 는 기존 CSV 표시 정밀도를 유지한다. 감사 재측정에는 반올림 전
+        # s_exact 를 써야 짧은 구간에서 다른 단면·교차부를 재지 않는다.
         _rows = []
 
         def _covr():
@@ -287,7 +420,8 @@ class WidthEngine:
             #   있었다. `_n_reg = len(A)` 는 여기보다 아래에서 정의되므로
             #   클로저로 못 잡는다. `A` 를 직접 센다 — 같은 값이다.
             return ({k: (round(v/_n_try, 3) if _n_try else None)
-                     for k, v in _cov.items()}, _n_try, _rows, len(A))
+                     for k, v in _cov.items()}, _n_try, _rows,
+                    len(A) if _effective_nreg is None else _effective_nreg)
         for t in _ts:
             _nc += 1
             _pt = s.interpolate(t)
@@ -322,7 +456,7 @@ class WidthEngine:
                 _skip = False
             if _skip:
                 _nx_skip += 1
-                _rows.append({"s": round(t, 2), "w": None, "src": None,
+                _rows.append({"s": round(t, 2), "s_exact": float(t), "w": None, "src": None,
                               "drop": "xsec"})
                 if _DBG["on"]:
                     _how = "폴리곤" if (self.xsec_poly is not None
@@ -332,8 +466,17 @@ class WidthEngine:
             if _DBG["on"]:
                 _pp = s.interpolate(t)
                 print(f"    t={t:7.1f}  ({_pp.x:.1f},{_pp.y:.1f})")
-            a, b, sc, pr, _why, _res = self.measure(s, t)
+            _snapshot = {} if self.reject_crossing_spans else None
+            a, b, sc, pr, _why, _res = self.measure(s, t, _source_snapshot=_snapshot)
             _n_try += 1
+            if _snapshot:
+                _original = _snapshot["sources"]
+                _before_nreg += _trusted_source_measurement(
+                    _original.get(_snapshot["selected_source"]))
+                for _nm, _value in _original.items():
+                    if _trusted_source_measurement(_value):
+                        _before_by[_nm].append(_value[0])
+                _crossing_changed |= _snapshot["crossing_rejected"]
 
             def _trusted(_nm, _res=_res):
                 """이 지점에서 그 소스의 표본을 믿을 수 있는가.
@@ -344,11 +487,7 @@ class WidthEngine:
                   새거나 지연 평가되는 순간 **다른 표본의 값으로 신뢰도를
                   판정한다**. 폭 채택 소스가 바뀌는 자리다.
                 """
-                _r = _res.get(_nm)
-                if _r is None or _r[0] is None:
-                    return False
-                _sn = _r[3]
-                return _sn is None or _sn <= SNAP_TRUST
+                return _trusted_source_measurement(_res.get(_nm))
 
             for _nm in ("ngii1k", "ngii", "silpok"):
                 if _trusted(_nm):
@@ -357,12 +496,12 @@ class WidthEngine:
             # 채택된 소스의 snap 이 크면 그 표본 자체를 버린다.
             if a and (sc is None or _trusted(sc)):
                 A.append(a); S.append(sc); D.append(pr)
-                _rows.append({"s": round(t, 2), "w": round(float(a), 3),
+                _rows.append({"s": round(t, 2), "s_exact": float(t), "w": round(float(a), 3),
                               "src": sc, "drop": None})
             else:
                 # 잰 시도는 했는데 값이 안 나온 자리. `w(s)` 의 결측이다 —
                 # 커버율은 이 개수만 세지만 **어디가** 비었는지는 못 준다.
-                _rows.append({"s": round(t, 2), "w": None, "src": None,
+                _rows.append({"s": round(t, 2), "s_exact": float(t), "w": None, "src": None,
                               "drop": _why or "no_value"})
             # ★ pr 은 measure() 가 항상 3-튜플로 준다. strict=True 로
             #   그 계약을 고정한다 — 소스가 늘거나 줄면 여기서 죽어야
@@ -371,6 +510,10 @@ class WidthEngine:
                 if _vv is not None and _trusted(_nm):
                     _by[_nm].append(_vv)
             if b: B.append(b)
+        # 제외면을 통과한 원점·snap 을 버리고 나머지 표본의 min 을 쓰면
+        # 불명인 병목을 지워 폭이 증가한다. 이 경우 구간 전체를 보류한다.
+        if "excluded_surface_alignment" in _whys:
+            return None, None, False, None, None, "excluded_surface_alignment", _covr()
         if A:
             _rsn = None
         elif _nc == 0:
@@ -397,23 +540,19 @@ class WidthEngine:
         # width_cov 로 노출해 D-25 실측 우선순위에 쓴다.
         _pick = None
         if not MIX_SRC:
-            # 커버율은 소스를 '고르는' 기준이 아니라 '자격'이다.
-            # 커버율로 고르면 실폭도로(0.955)가 항상 이겨 결정 63 이 뒤집힌다.
-            _covnow = _covr()[0]
-            for _nm in ("ngii1k", "ngii", "silpok"):
-                if not _by[_nm]:
-                    continue
-                _cv = _covnow.get(_nm)
-                if _cv is not None and _cv < COV_MIN and _n_reg >= 3:
-                    continue          # 자격 미달. 다음 순위로 넘긴다
-                _pick = _nm
-                break
-            # 전부 자격 미달이면 우선순위대로 하나는 쓴다(폭을 못 내는 것보다 낫다).
-            if _pick is None:
-                for _nm in ("ngii1k", "ngii", "silpok"):
-                    if _by[_nm]:
-                        _pick = _nm
-                        break
+            if _crossing_changed:
+                # 표본을 버렸다고 희소 표본 예외가 켜져 대표 소스가 바뀌면
+                # 남아 있는 좁은 폭을 넓은 소스 한 표본으로 지워 버린다.
+                # 제외 전과 동일한 소스를 정하고 그 소스의 유효 단면만 쓴다.
+                _pick = _select_source(_before_by, _n_try, _before_nreg)
+                _effective_nreg = len(_by[_pick]) if _pick is not None else 0
+                _n_reg = _effective_nreg
+                if not _n_reg:
+                    # 다른 소스가 남아 있어도 원대표 소스의 증거를 대신하지 않는다.
+                    return (None, None, False, None, None, "cross_section_intersection",
+                            _covr())
+            else:
+                _pick = _select_source(_by, _n_try, _n_reg)
         wmin = None
         if _pick is not None:
             wmin = round(min(_by[_pick]), 2)

@@ -50,7 +50,7 @@ COLUMN_VALUES = {
     "created_at": "now()",
 }
 
-# DECISIONS §268의 기대 정책. 마이그레이션에서 가져오지 않고 따로 적어 대조한다.
+# DECISIONS §272의 기대 정책. 마이그레이션에서 가져오지 않고 따로 적어 대조한다.
 API_UPDATABLE_COLUMNS = ("state", "response_status", "response_body", "resource_id")
 
 

@@ -2121,6 +2121,9 @@ datasets:
           이 PDF 에 축거 항목이 없다. 2026-09-03 전수 0건.
           값 자체는 profiles.json 이 4,260 · 4,925mm 를 든다 —
           강원 인제소방서 자료이고 미검증이며 대장 밖이다(PLAN #59)
+          ★ 2026-10-12. 동부소방서 관리카드 7대(data/field/fire_vehicle_cards_README.md)
+            에도 축거 항목이 없다. 파비스 4,300 · HD120 4,260 · K300LSA 4,930mm 는
+            제조사 참고값이며 해당 등록번호의 실차 확인값이 아니다.
       turn_radius_m:
         in: 주력소방차 제원 PDF
         elsewhere: web/assets/vehicles/profiles.json
@@ -2130,6 +2133,9 @@ datasets:
           붐이 뻗는 거리이지 회전반경이 아니다 — 굴절 70M 의 24m 를
           회전반경으로 읽으면 판정이 망가진다.
           값 자체는 profiles.json 이 7,300~11,889mm 를 든다(미검증)
+          ★ 2026-10-12. 동부소방서 관리카드 7대에도 주행 최소회전반경이 없다.
+            7.42 · 7.3m 는 제조사 참고, 대인11호 약 8.5m 는 계산 추정이다
+            (data/field/fire_vehicle_cards_README.md §3). 판정값에 쓰지 않는다.
 
   nfa_mas_spec_2025:
     feeds: 미투입 — vehicle_spec 상한의 근거 원문
@@ -2503,10 +2509,12 @@ outputs:
     inputs: [segments]
     consumers:
     - src/firelane/publish_web.py
+    - src/firelane/terrain.py
     - src/firelane/contract.py
     - tests/test_contract.py
     note: |
       segments.geojson 의 컬럼 계약. publish 가 web/data 로 사본을 낸다.
+      terrain 이 고도를 덧쓴 뒤 최종 GeoJSON의 해시와 스키마를 함께 갱신한다.
       ★ 2026-09-04 등재. `Step('segments').writes` 에는 있었고
         `layers.processed.committed_exceptions` 에도 이름이 있었는데
         **`outputs` 에만 없었다** — 같은 파일을 세 곳이 각자 들고 있고
@@ -2548,6 +2556,7 @@ outputs:
     - src/firelane/guards.py
     - src/firelane/pipeline.py
     - tools/width_fn.py
+    - tools/width_surface_review.py
     what: 구간 단위 통행 판정. verdict 4종 + 폭 + CCTV 가시성
     verified: false
     known_issues:

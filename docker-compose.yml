@@ -1,7 +1,7 @@
 # Fire-Lane 컨테이너 구성 — 로컬 개발과 배포가 같은 파일을 쓴다
 #
 # ★ 2026-10-13. 공통 저장 설계(outputs/03)의 서비스 기록용 로컬 PostgreSQL
-#   `db` 를 profile db 로 추가했다(#244 · MASTER §18-9 · DECISIONS §268).
+#   `db` 를 profile db 로 추가했다(#244 · MASTER §18-9 · DECISIONS §272).
 #   127.0.0.1:15432 에만 열고 자료는 postgres_data 볼륨에 둔다. 배포 구성은
 #   아직 아니다. 그래서 아래 옛 제목 "DB 를 지금 넣지 않는 이유" 를 GIS
 #   파이프라인으로 좁혔다. 그 절의 "seg_uid → status 한 테이블" 예측은
