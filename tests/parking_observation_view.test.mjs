@@ -196,6 +196,8 @@ function browserGroup(t, initial = null) {
           Object.defineProperty(window, 'localStorage', {value: {
             getItem(key) { if (readFails) throw new Error('test read failure'); return values.get(key) ?? null; },
             setItem(key, value) { if (writeFails) throw new Error('test quota exceeded'); values.set(key, value); writes++; },
+            removeItem(key) { values.delete(key); },
+            clear() { values.clear(); },
           }});
           if (!noLocks) Object.defineProperty(window.navigator, 'locks', {value: rejectLocks ? {
             request() { return Promise.reject(new Error('test lock access denied')); },
@@ -231,6 +233,12 @@ function browserGroup(t, initial = null) {
         unloadWarns() {
           const event = new window.Event('beforeunload', {cancelable: true}); window.dispatchEvent(event);
           return event.defaultPrevented;
+        },
+        notifyStorage(key = storageKey) {
+          const event = new window.Event('storage');
+          Object.defineProperties(event, {key: {value: key}, newValue: {value: values.get(key) ?? null},
+            storageArea: {value: window.localStorage}});
+          window.dispatchEvent(event);
         },
       };
       tabs.push(tab); return tab;
@@ -381,5 +389,102 @@ test('storage notifications refresh records without writing back or clearing an 
   await group.flush();
   assert.match(a.$('count').textContent, /1건/);
   assert.equal(a.$('evidence').value, 'unfinished.jpg');
+  assert.equal(group.writes, writes);
+});
+
+for (const change of ['key removal', 'storage clear', 'empty backup', 'partial backup']) {
+  test(`a ${change} notification preserves memory and requires backup without restoring storage`, async t => {
+    const group = browserGroup(t), tab = group.open(), other = group.open();
+    tab.input('retained-first.jpg'); tab.submit(); await group.flush();
+    tab.input('retained-second.jpg', '31'); tab.submit(); await group.flush();
+    const storedRecords = JSON.parse(group.values.get(storageKey)).records;
+    assert.equal(tab.unloadWarns(), false, 'successful storage initially protects both records');
+    if (change === 'key removal') other.window.localStorage.removeItem(storageKey);
+    if (change === 'storage clear') other.window.localStorage.clear();
+    if (change === 'empty backup') other.window.localStorage.setItem(storageKey, JSON.stringify(backup([])));
+    if (change === 'partial backup') other.window.localStorage.setItem(storageKey, JSON.stringify(backup(storedRecords.slice(0, 1))));
+    const changedStorage = group.values.get(storageKey), writes = group.writes;
+    tab.notifyStorage(change === 'storage clear' ? null : storageKey); await group.flush();
+    assert.match(tab.$('count').textContent, /2건/);
+    assert.equal(tab.unloadWarns(), true, 'records missing from storage need unload protection');
+    assert.equal(tab.$('storage-status').classList.contains('error'), true);
+    assert.match(tab.$('storage-status').textContent, /JSON/);
+    assert.deepEqual(JSON.parse(await tab.download()).records, storedRecords, 'JSON retains every in-memory observation');
+    assert.equal(tab.unloadWarns(), true, 'requesting a download does not prove that the user saved the file');
+    assert.equal(group.values.get(storageKey), changedStorage, 'refresh and export must not undo external removal');
+    assert.equal(group.writes, writes, 'no automatic storage writes after removal or replacement');
+  });
+}
+
+for (const change of ['key removal', 'storage clear', 'empty backup']) {
+  test(`a ${change} notification on a fresh empty page does not report unsaved records`, async t => {
+    const group = browserGroup(t), tab = group.open(), other = group.open();
+    if (change === 'key removal') other.window.localStorage.removeItem(storageKey);
+    if (change === 'storage clear') other.window.localStorage.clear();
+    if (change === 'empty backup') other.window.localStorage.setItem(storageKey, JSON.stringify(backup([])));
+    const writes = group.writes;
+    tab.notifyStorage(change === 'storage clear' ? null : storageKey); await group.flush();
+    assert.match(tab.$('count').textContent, /0건/);
+    assert.equal(tab.unloadWarns(), false);
+    assert.equal(tab.$('storage-status').classList.contains('error'), false);
+    assert.deepEqual(JSON.parse(await tab.download()).records, []);
+    assert.equal(group.writes, writes);
+  });
+}
+
+test('a complete stored backup remains saved after a storage notification', async t => {
+  const group = browserGroup(t), tab = group.open();
+  tab.input('still-stored.jpg'); tab.submit(); await group.flush();
+  const original = group.values.get(storageKey), writes = group.writes;
+  tab.notifyStorage(); await group.flush();
+  assert.match(tab.$('count').textContent, /1건/);
+  assert.equal(tab.unloadWarns(), false);
+  assert.equal(tab.$('storage-status').classList.contains('error'), false);
+  assert.equal(group.values.get(storageKey), original);
+  assert.equal(group.writes, writes);
+});
+
+test('an equally sized replacement backup cannot hide a missing in-memory observation', async t => {
+  const group = browserGroup(t), tab = group.open(), other = group.open();
+  tab.input('kept-in-memory.jpg'); tab.submit(); await group.flush();
+  const replacement = JSON.stringify(backup([record({observation_id: 'OBS_replacement',
+    observed_at: '2026-10-20T08:31:00+09:00', evidence_ref: 'replacement.jpg'})]));
+  other.window.localStorage.setItem(storageKey, replacement);
+  const writes = group.writes;
+  tab.notifyStorage(); await group.flush();
+  assert.match(tab.$('count').textContent, /2건/);
+  assert.equal(tab.unloadWarns(), true);
+  assert.equal(tab.$('storage-status').classList.contains('error'), true);
+  assert.match(tab.$('storage-status').textContent, /JSON/);
+  assert.deepEqual(JSON.parse(await tab.download()).records.map(r => r.evidence_ref).sort(),
+    ['kept-in-memory.jpg', 'replacement.jpg']);
+  assert.equal(group.values.get(storageKey), replacement);
+  assert.equal(group.writes, writes);
+});
+
+test('a successful user-initiated save after deletion restores saved status for all retained records', async t => {
+  const group = browserGroup(t), tab = group.open(), other = group.open();
+  tab.input('before-deletion.jpg'); tab.submit(); await group.flush();
+  other.window.localStorage.removeItem(storageKey); tab.notifyStorage(); await group.flush();
+  assert.equal(tab.unloadWarns(), true);
+  assert.equal(group.values.has(storageKey), false);
+  const writes = group.writes;
+  tab.input('explicit-new-save.jpg', '31'); tab.submit(); await group.flush();
+  assert.deepEqual(JSON.parse(group.values.get(storageKey)).records.map(r => r.evidence_ref).sort(),
+    ['before-deletion.jpg', 'explicit-new-save.jpg']);
+  assert.equal(group.writes, writes + 1);
+  assert.equal(tab.unloadWarns(), false);
+  assert.equal(tab.$('storage-status').classList.contains('error'), false);
+  assert.match(group.open().$('count').textContent, /2건/);
+});
+
+test('an unrelated key removal does not change saved observation status', async t => {
+  const group = browserGroup(t), tab = group.open(), other = group.open();
+  tab.input('unrelated.jpg'); tab.submit(); await group.flush();
+  const original = group.values.get(storageKey), status = tab.$('storage-status').textContent, writes = group.writes;
+  other.window.localStorage.removeItem('other-kit'); tab.notifyStorage('other-kit'); await group.flush();
+  assert.equal(tab.unloadWarns(), false);
+  assert.equal(tab.$('storage-status').textContent, status);
+  assert.equal(group.values.get(storageKey), original);
   assert.equal(group.writes, writes);
 });

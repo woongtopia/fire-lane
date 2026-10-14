@@ -147,12 +147,19 @@ function status(id, message, error = false) { $(id).textContent = message; $(id)
 function backup(values = records) { return {schema_version:1, kit_id:DATA.kit_id, exported_at:C.normalizeTime(C.localNow()), records:values}; }
 function mergeStored(values) {
   const stored = localStorage.getItem(storageKey);
-  if (stored === null) return C.validateRecords(values, DATA);
-  const existing = C.mergeBackup([], JSON.parse(stored), DATA).records;
-  return C.validateRecords(C.mergeBackup(existing, backup(values), DATA).records, DATA);
+  const existing = stored === null ? [] : C.mergeBackup([], JSON.parse(stored), DATA).records;
+  const result = C.mergeBackup(existing, backup(values), DATA);
+  return {records:C.validateRecords(result.records, DATA), storedAll:result.added === 0};
 }
 function refreshRecords() {
-  try { records = mergeStored(records); renderRecords(); return true; }
+  try {
+    const result = mergeStored(records);
+    records = result.records;
+    storageWritable = result.storedAll;
+    if (!storageWritable) status("storage-status", "현재 기록 중 임시 저장소에 없는 기록이 있습니다. 해당 기록은 이 화면에만 남아 있으니 창을 닫기 전에 JSON으로 백업하세요.", true);
+    else status("storage-status", records.length ? "이 브라우저에 임시 보관 중입니다. 파일을 이동하거나 브라우저 데이터를 지우면 복원되지 않을 수 있습니다." : "아직 저장된 실제 관측이 없습니다. 첫 기록 후 임시 저장 상태를 확인하세요.");
+    renderRecords(); return true;
+  }
   catch (error) {
     storageWritable = false;
     status("storage-status", `기존 임시 기록을 합치지 못했습니다: ${error.message} 현재 화면의 기록은 유지했습니다. JSON으로 백업하고 다른 창의 기록도 확인하세요.`, true);
@@ -170,7 +177,7 @@ async function persist(values) {
     if (typeof navigator.locks?.request !== "function") throw new Error("이 환경에서는 여러 창의 안전한 임시 저장을 지원하지 않습니다.");
     // 같은 키트의 읽기·병합·쓰기를 함께 잠근다. 읽기 후 잠그면 다른 탭의 기록을 잃는다.
     await navigator.locks.request(storageKey, () => {
-      const merged = mergeStored(values);
+      const merged = mergeStored(values).records;
       localStorage.setItem(storageKey, JSON.stringify(backup(merged)));
       records = merged;
     });
