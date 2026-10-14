@@ -1793,9 +1793,9 @@ CI 가 데이터를 다시 만들지는 **않는다.** `data/raw` 가 저장소�
 | `pages` | `main` 의 `web/**` | GitHub Pages. 정적 지도 |
 | `pages-dev` | `dev` push의 `contract` 성공 · `dev`에서 수동 실행 | 같은 Pages의 `/dev/`. 검사 성공 커밋의 개발 검수 지도 |
 
-기존 API·vision 이미지에 대한 안내와 API 배포 준비 설정은 현재 트리에서 제거했다. 로컬·원격 컨테이너 이미지를 삭제한 변경은 아니다. 10월 8일 현재 설계는 공통 API·GIS/3D 웹을 제공하는 클라우드 서버와 PostgreSQL·비공개 S3다. Terraform은 AWS 자원·권한 구성, Compose는 서버 프로그램 실행 구성에 사용한다. AI 실행 위치·서버 사양·비용·접속 주소와 새 구성의 실제 적용은 미정이며 과거 EC2·Compose 결정은 DECISIONS §93의 이력이다. 새 운영 계획은 PLAN #106·#108·#112를 따른다. 실행 중인 원격 서비스를 중단하거나 새 백엔드를 배포한 변경은 아니다. 현재 `docker-compose.yml`의 실물은 정적 nginx `web`과 선택 `etl` 프로필이며 PostgreSQL·정식 API·AI 워커가 들어 있지 않다. 현행 `Dockerfile`도 GIS ETL 이미지다. 기존 배포 도식과 이 실물을 신규 서비스의 배포 완료 증거로 사용하지 않는다.
+기존 API·vision 이미지에 대한 안내와 API 배포 준비 설정은 현재 트리에서 제거했다. 로컬·원격 컨테이너 이미지를 삭제한 변경은 아니다. 10월 8일 현재 설계는 공통 API·GIS/3D 웹을 제공하는 클라우드 서버와 PostgreSQL·비공개 S3다. Terraform은 AWS 자원·권한 구성, Compose는 서버 프로그램 실행 구성에 사용한다. AI 실행 위치·서버 사양·비용·접속 주소와 새 구성의 실제 적용은 미정이며 과거 EC2·Compose 결정은 DECISIONS §93의 이력이다. 새 운영 계획은 PLAN #106·#108·#112를 따른다. 실행 중인 원격 서비스를 중단하거나 새 백엔드를 배포한 변경은 아니다. 현재 `docker-compose.yml`의 실물은 정적 nginx `web`, 선택 `etl` 프로필과 로컬 확인용 PostgreSQL `db` 프로필이며 정식 API·AI 워커는 들어 있지 않다. 현행 `Dockerfile`도 GIS ETL 이미지다. 기존 배포 도식과 이 실물을 신규 서비스의 배포 완료 증거로 사용하지 않는다.
 
-`Dockerfile`과 `docker-compose.yml`은 GIS ETL 배치와 정적 웹 확인에 사용한다. ETL은 원천 데이터가 필요한 배치이며 API 서빙 이미지가 아니다. 전체 처리는 실제 입력과 생성·덮어쓰기 범위를 확인한 뒤 실행한다.
+`Dockerfile`과 `docker-compose.yml`은 GIS ETL 배치와 정적 웹 확인에 사용한다. ETL은 원천 데이터가 필요한 배치이며 API 서빙 이미지가 아니다. 전체 처리는 실제 입력과 생성·덮어쓰기 범위를 확인한 뒤 실행한다. `db` 프로필은 #244의 로컬 PostgreSQL이며 127.0.0.1:15432에만 열고 자료는 `postgres_data` 볼륨에 둔다. 실행 순서는 §18-9를 따른다.
 
 새 배포를 구현할 때도 자격증명은 로컬 AWS 프로필·배포 IAM 역할로 관리하고 장기 키를 저장소에 넣지 않는다. 원격 배포의 OIDC 신뢰 범위는 main으로 제한하며 저장소 전체 ref에 열지 않는다. EC2를 다시 채택하는 경우에도 저장한 SSH 키 대신 역할과 SSM을 사용한다.
 
@@ -2747,7 +2747,22 @@ uv run python -m firelane.datalog impact ngii1k
 
 ### 18-9. DB 확장
 
-현재 GIS 파이프라인은 파일과 `sources.yaml`을 사용한다. 새 서비스 저장은 [DB 설계](../outputs/03_데이터베이스설계서.md)의 PostgreSQL 메타데이터·분석·관제 선택·검토 이력과 비공개 S3 사진을 연결한다. 기존 GeoJSON·프로그램 공간 검색을 활용하며 PostGIS를 초기 필수로 추가하지 않는다. DDL·마이그레이션·정식 서버 실행은 미구현이며 실제 GIS 키·상태·버전 대응은 PLAN #106, 보관·삭제·복구는 #108, 실행 환경은 #112를 따른다.
+현재 GIS 파이프라인은 파일과 `sources.yaml`을 사용한다. 새 서비스 저장은 [DB 설계](../outputs/03_데이터베이스설계서.md)의 PostgreSQL 메타데이터·분석·관제 선택·검토 이력과 비공개 S3 사진을 연결한다. 기존 GeoJSON·프로그램 공간 검색을 활용하며 PostGIS를 초기 필수로 추가하지 않는다. 실제 GIS 키·상태·버전 대응은 PLAN #106, 보관·삭제·복구는 #108, 실행 환경은 #112를 따른다.
+
+로컬 실행 기반은 #244에서 만들었다. Compose `db` 프로필(PostgreSQL 18, 127.0.0.1:15432)에 실제·가상 고정 데이터셋 `real`·`simulation`과 Alembic 적용 이력 `firelane_meta` 스키마를 둔다. 구조 변경은 `firelane_migrator`, API 저장은 `firelane_api`, 운영 조회는 `firelane_readonly`가 맡는다(DECISIONS §272). 현재 표는 공통 `api_request` 하나이며 기능 테이블 DDL·정식 서버 실행은 미구현이다. DB 도구는 pyproject의 `db` 선택 의존성이고, 비밀번호 파일 이름은 `src/firelane/db_config.py`가 정한다.
+
+실행 전에 저장소 루트의 `.secrets/`에 계정별 비밀번호 파일 네 개를 둔다. `postgres_admin_password.txt`(관리자), `postgres_migration_password.txt`(구조 변경), `postgres_api_password.txt`(API 저장), `postgres_readonly_password.txt`(운영 조회)다. 각 파일은 영문·숫자 32자 이상 한 줄이고 UTF-8(BOM 없음)·LF 줄바꿈이며, 네 값은 모두 달라야 한다. 형식이 틀리거나 값이 겹치면 bootstrap이 DB에 접속하기 전에 이유를 출력하고 멈춘다. 파일 내용은 출력하거나 공유하지 않는다. `.secrets/`는 Git과 Docker 빌드 입력에서 제외된다.
+
+관리자 비밀번호는 `postgres_data` 볼륨이 비어 있을 때 처음 한 번만 DB에 적용된다. 기존 볼륨이 있으면 관리자 파일을 새로 만들거나 바꾸지 않는다. 이전 구성으로 DB를 이미 만든 사용자는 API·조회 계정 파일 두 개만 추가한다. bootstrap은 이미 있는 계정의 비밀번호를 바꾸지 않는다.
+
+```
+docker compose --profile db up -d --wait db
+uv run --no-sync python tools/db_bootstrap.py
+uv run --no-sync alembic upgrade head
+uv run --no-sync python tools/db_check_privileges.py
+```
+
+`--wait`는 healthcheck가 `healthy`가 될 때까지 기다리고, 실패하면 0이 아닌 종료 코드로 끝난다. 그 경우 다음 명령으로 넘어가지 않는다.
 
 아래 SQL과 세 가지 원칙은 이전 PostGIS 확장안의 기록이다. 현재 PostgreSQL의 실행 DDL이나 필수 PostGIS 구성으로 사용하지 않으며, `sources.yaml`을 자동으로 새 DDL로 변환한다는 계약도 확정하지 않았다.
 
