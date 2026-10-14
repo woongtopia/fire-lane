@@ -8187,3 +8187,8 @@ GCTV14 표시 보정의 세 대상은 동일한 `seg_uid`·형상·폭을 유지
 클라우드 브라우저의 촬영 대조에서 기존 작은 CCTV 미리보기의 도로가 표현용 중립 지면에 가려지는 현상을 확인했다. 캡처 전에도 발생하고 같은 renderer·카메라의 전체 화면에서는 정상이며, 중립 지면을 숨기면 작은 화면도 정상이다. 중립 지면을 배경부터 그리고 깊이를 기록하지 않도록 수정해 GCTV 1·2·20의 각 2방향에서 도로와 건물이 표시됨을 확인했다. 지면 크기·높이와 실제 도로폭·좌표·카메라 설정은 유지했다. 큰 평면의 깊이 간섭은 재현했지만 GPU 내부 정밀도 문제의 상세 원인은 추정이며 다른 PC 검증은 남아 있다. `scene3d/gis/daylight.test.mjs`는 표현 지면의 순서·깊이 처리와 기존 객체·자원 보존을 확인한다.
 
 강제자 — `scene3d/integrated/object-dock.test.mjs`가 화면 영역과 접점을, 같은 폴더의 `obstacle-placement.test.mjs`·`cctv-capture.test.mjs`가 실제 컨트롤러의 드래그·편집·Undo, 촬영 순간의 배치 기록·중복 요청·실패 후 재시도를 검사한다. `scene3d/vehicles/playground/obstacle-drag.test.mjs`·`state.test.mjs`·`model-layer.test.mjs`는 지면 치수·역방향 드래그·겹침·Undo·자원 처리를, `scene3d/cctv/capture-frame.test.mjs`·`capture-client.test.mjs`는 촬영 픽셀·보조물 제외·화면 상태 보존·메타데이터를 검사한다. `tests/test_scene3d_capture.py`는 PNG/JSON·순번·실패 보존을, `tests/test_scene3d_capture_http.py`는 실제 HTTP 저장·Host/Origin·요청 크기·저장 경로 제한과 저장 파일 비공개를, `tests/test_serve.py`는 기존 정적 서버의 경계를 검사한다. 사용자 Windows PC 저장·실제 카메라 및 현장 검증·AI 전체 통합은 미완료다. 실행은 README의 3D 로컬 시연 준비를 따른다.
+
+
+같은 날 사용자 후속 요청으로 검색 결과를 80px 행 세 개 높이의 스크롤 영역으로 줄이고 페이지당 20곳의 검색·페이지 이동은 유지했다. 상단의 추가·주요 편집 버튼을 44px 이상으로 키우고 배치 목록·정밀 조정·자료를 접을 수 있게 했다. 촬영 버튼과 저장 상태는 왼쪽에서 미리보기 카드의 고정 하단으로 옮겨 본문을 접어도 사용할 수 있다. 촬영 이미지의 픽셀·메타데이터·번호 규칙은 유지한다.
+
+사용자 PC의 저장 실패 화면은 PNG와 메타데이터 검증을 통과한 뒤 파일 생성·쓰기 단계에서 OS 오류가 발생했음을 보여 준다. 기존 메시지는 권한과 용량을 한 문장으로 안내해 원인을 구분할 수 없었다. 저장 경로의 `C:\Users\aica\_`와 사용자 PowerShell의 `C:\Users\aica_`가 다른 것은 확인했으나, 그 차이가 실제 OS 오류의 원인인지는 미확인이다. 기본 경로는 유지하고 쓰기 권한·용량·잘못된 경로·Windows 파일 점유를 구분해 실제 저장 위치와 조치를 표시한다. 임의 경로로 자동 저장하거나 성공으로 처리하지 않는다. 다른 PC에서는 README의 `--capture-dir`로 현재 계정의 쓰기 가능한 폴더를 명시한다. 오류 주입과 실제 HTTP 회귀는 분류·기존 파일 보존·대체 저장 없음을 검사하며 사용자 Windows PC의 실제 저장 성공 확인은 별도다.

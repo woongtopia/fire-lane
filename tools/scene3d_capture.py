@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import errno
 import hashlib
 import io
 import json
@@ -19,6 +20,28 @@ DEFAULT_WINDOWS_ROOT = r"C:\Users\aica\_\Virtual_Environment_Image"
 MAX_REQUEST_BYTES = 16 * 1024 * 1024
 MAX_PNG_BYTES = 10 * 1024 * 1024
 RESOLUTION = (1920, 1080)
+
+
+def _storage_failure(error: OSError, directory: Path) -> str:
+    """Describe the OS failure without guessing a new destination or exposing its raw text."""
+    windows_code = getattr(error, "winerror", None)
+    if windows_code in {32, 33}:
+        reason = "다른 프로그램이 촬영 파일 또는 폴더를 사용하고 있습니다."
+        recovery = "파일을 사용 중인 프로그램을 닫은 뒤 다시 촬영하세요."
+    elif error.errno in {errno.EACCES, errno.EPERM, errno.EROFS} or windows_code in {5, 19, 1314}:
+        reason = "저장 폴더에 쓸 권한이 없거나 읽기 전용입니다."
+        recovery = "서버 실행 계정의 권한을 확인하거나 --capture-dir로 쓰기 가능한 폴더를 지정하세요."
+    elif error.errno in {errno.ENOSPC, getattr(errno, "EDQUOT", -1)} or windows_code in {39, 112, 1295}:
+        reason = "저장 장치의 여유 공간 또는 계정의 저장 할당량이 부족합니다."
+        recovery = "저장 공간을 확보한 뒤 다시 촬영하세요."
+    elif error.errno in {errno.ENOENT, errno.ENOTDIR, errno.EISDIR, errno.EEXIST,
+                         errno.ENAMETOOLONG, errno.EINVAL} or windows_code in {3, 15, 123, 161, 183, 206, 267}:
+        reason = "저장 경로를 만들거나 열 수 없습니다."
+        recovery = "드라이브와 상위 폴더, 같은 이름의 파일 여부를 확인하고 --capture-dir 경로를 점검하세요."
+    else:
+        reason = "저장 중 운영체제 오류가 발생했습니다."
+        recovery = "저장 장치와 폴더 상태를 확인하세요."
+    return f"촬영 파일을 저장하지 못했습니다. {reason} 저장 위치: {directory}. {recovery}"
 
 
 class CaptureError(ValueError):
@@ -86,7 +109,7 @@ class CaptureStore:
         except CaptureError:
             raise
         except OSError as exc:
-            raise CaptureError(500, "촬영 파일을 저장하지 못했습니다. 서버의 저장 폴더 권한과 여유 공간을 확인하세요.") from exc
+            raise CaptureError(500, _storage_failure(exc, self.root)) from exc
 
     def _write(self, number, data, metadata):
         if self.root.is_symlink() or self.root.resolve() != self.root:

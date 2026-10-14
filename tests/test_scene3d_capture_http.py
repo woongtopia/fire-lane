@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import errno
 import http.client
 import io
 import json
@@ -10,6 +11,7 @@ import socket
 import threading
 from contextlib import contextmanager
 from functools import partial
+from pathlib import Path
 
 import pytest
 import serve
@@ -162,6 +164,35 @@ def test_get_info_rejects_foreign_origin(server):
     assert status == 403
     assert json.loads(body)["error"]
     assert not server.capture_store.root.exists()
+
+
+@pytest.mark.parametrize("error_number,reason", [
+    (errno.EACCES, "쓸 권한이 없거나 읽기 전용"),
+    (errno.ENOSPC, "여유 공간 또는 계정의 저장 할당량"),
+    (errno.ENOTDIR, "저장 경로를 만들거나 열 수 없습니다"),
+])
+def test_save_failure_returns_actionable_json_with_configured_directory(
+    server, capture_body, monkeypatch, error_number, reason,
+):
+    directory = server.capture_store.root
+    original_mkdir = Path.mkdir
+
+    def fail_destination(path, *args, **kwargs):
+        if path == directory:
+            raise OSError(error_number, "private raw storage diagnostic")
+        return original_mkdir(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "mkdir", fail_destination)
+        status, headers, body = request(server, "POST", body=capture_body)
+    assert status == 500
+    assert headers["Content-Type"].startswith("application/json")
+    message = json.loads(body)["error"]
+    assert reason in message
+    assert str(directory) in message
+    assert "private raw" not in message
+    assert server.capture_store.root == directory
+    assert not directory.exists()
 
 
 def test_captured_png_and_metadata_are_not_served_as_static_assets(server, capture_body):

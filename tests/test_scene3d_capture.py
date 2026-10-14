@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import errno
 import hashlib
 import io
 import json
@@ -42,6 +43,7 @@ def expect_error(status, action):
     with pytest.raises(CaptureError) as failure:
         action()
     assert failure.value.status == status
+    return failure.value
 
 
 def test_store_writes_matching_png_and_metadata_without_modifying_payload(tmp_path, payload, png_bytes):
@@ -238,8 +240,49 @@ def test_metadata_create_failure_rolls_back_png_and_preserves_existing_files(tmp
 def test_unwritable_root_is_reported_as_storage_failure(tmp_path, payload):
     directory = tmp_path / "existing-file"
     directory.write_text("preserved", encoding="utf-8")
-    expect_error(500, lambda: CaptureStore(directory).save(payload))
+    failure = expect_error(500, lambda: CaptureStore(directory).save(payload))
+    assert "저장 경로를 만들거나 열 수 없습니다" in str(failure)
+    assert str(directory) in str(failure)
     assert directory.read_text(encoding="utf-8") == "preserved"
+
+
+@pytest.mark.parametrize("error_number,windows_code,reason", [
+    (errno.EACCES, None, "쓸 권한이 없거나 읽기 전용"),
+    (errno.EROFS, None, "쓸 권한이 없거나 읽기 전용"),
+    (errno.ENOSPC, None, "여유 공간 또는 계정의 저장 할당량"),
+    (getattr(errno, "EDQUOT", -1), None, "여유 공간 또는 계정의 저장 할당량"),
+    (errno.ENOENT, None, "저장 경로를 만들거나 열 수 없습니다"),
+    (errno.ENOTDIR, None, "저장 경로를 만들거나 열 수 없습니다"),
+    (errno.ENAMETOOLONG, None, "저장 경로를 만들거나 열 수 없습니다"),
+    (0, 5, "쓸 권한이 없거나 읽기 전용"),
+    (0, 112, "여유 공간 또는 계정의 저장 할당량"),
+    (0, 3, "저장 경로를 만들거나 열 수 없습니다"),
+    (errno.EACCES, 32, "다른 프로그램이 촬영 파일 또는 폴더를 사용"),
+    (errno.EIO, None, "저장 중 운영체제 오류"),
+])
+def test_storage_failure_reports_the_actual_destination_and_cause_without_fallback(
+    tmp_path, payload, monkeypatch, error_number, windows_code, reason,
+):
+    directory = tmp_path / "계정 폴더" / "Virtual_Environment_Image"
+    store = CaptureStore(directory)
+    original_mkdir = Path.mkdir
+    error = OSError(error_number, "raw diagnostic that must not leak")
+    if windows_code is not None:
+        error.winerror = windows_code
+
+    def fail_destination(path, *args, **kwargs):
+        if path == directory:
+            raise error
+        return original_mkdir(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "mkdir", fail_destination)
+        failure = expect_error(500, lambda: store.save(payload))
+    assert reason in str(failure)
+    assert str(directory) in str(failure)
+    assert "raw diagnostic" not in str(failure)
+    assert store.root == directory
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_relative_capture_directory_is_rejected():
