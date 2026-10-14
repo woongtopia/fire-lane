@@ -76,7 +76,7 @@ async function runController(input, { integrated = true, disposed = false, fetch
 
 test("공유 컨트롤러는 동일 방위의 6개 도로 가지도 모두 선택 옵션으로 연결한다", () => {
   const start = source.indexOf("  const cameraOptions=new Map();");
-  const end = source.indexOf("  let previewCard=null;", start);
+  const end = source.indexOf("  const captureButton=", start);
   assert.ok(start >= 0 && end > start, "실제 컨트롤러의 방향 목록 연결 구간");
   const camera = { id: "synthetic-six-branch-site", position: [0, 0] };
   const directions = Array.from({ length: 6 }, (_, index) => ({

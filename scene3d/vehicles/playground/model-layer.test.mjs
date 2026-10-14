@@ -80,7 +80,8 @@ class Mesh extends Group {
   constructor(geometry, material) { super(); Object.assign(this, { geometry, material, isMesh: true }); }
 }
 const THREE = { Vector3, Group, Box3, Box3Helper, Shape, Mesh,
-  RingGeometry: Geometry, ShapeGeometry: Geometry, MeshBasicMaterial: Material, DoubleSide: "DoubleSide" };
+  RingGeometry: Geometry, ShapeGeometry: Geometry, BoxGeometry: Geometry,
+  MeshBasicMaterial: Material, MeshStandardMaterial: Material, DoubleSide: "DoubleSide" };
 const profile = {
   model_id: "test-suv", dimensions_m: { length: 4.485, body_width: 1.855, height: 1.635, mirror_width: 2.1 },
   frame: { units: "m", forward: "+X", up: "+Y", anchor: "bottom_center", status: "MODEL_PREVIEW_PROPOSAL" },
@@ -103,6 +104,76 @@ function fixture() {
   return { layer, scene, template, external, geometry, material, owned };
 }
 const meshOf = (root) => root.children[0].children[0];
+const cubeRecord = (id = "cube", side = 3, center_m = [6, 8], heading_deg = 0) => ({
+  id, center_m, heading_deg, source_kind: "OBSTACLE_TRIAL", object_role: "obstruction", shape: "cube",
+  dimensions_m: { length: side, width: side, height: side }, value_status: "TEST",
+});
+
+test("cube is grounded at its measured size and shares selection, movement, picking and restore", () => {
+  const f = fixture(), record = cubeRecord(), cube = f.layer.add(record), mesh = cube.children[0];
+  assert.deepEqual(mesh.geometry.args, [3, 3, 3]);
+  assert.equal(mesh.position.y, 1.5);
+  assert.deepEqual({ ...cube.position }, { x: 6, y: 0, z: -8 });
+  assert.equal(cube.userData.role, "obstacle");
+  assert.equal(cube.userData.object_role, "obstruction");
+  assert.equal(f.layer.matches([record]), true);
+  f.layer.select(record.id);
+  const outline = f.owned.children[0].children[0];
+  assert.deepEqual({ ...outline.box.max }, { x: 1.5, y: 3, z: 1.5 });
+  const moved = { ...record, center_m: [-2, 4], heading_deg: 90 };
+  f.layer.move(moved);
+  assert.equal(f.layer.matches([moved]), true);
+  assert.equal(f.layer.matches([record]), false);
+  assert.deepEqual(f.layer.pick({ intersectObjects: () => [{ object: mesh, distance: 7 }] }), { id: record.id, distance: 7 });
+  assert.throws(() => f.layer.move(cubeRecord(record.id, 4)), /치수/);
+  assert.equal(f.layer.matches([moved]), true);
+  f.layer.remove(record.id);
+  assert.equal(mesh.geometry.disposeCount, 1);
+  assert.equal(mesh.material.disposeCount, 1);
+  f.layer.restore(moved, 0);
+  assert.equal(f.layer.matches([moved]), true);
+  f.layer.dispose();
+  assert.equal(mesh.geometry.disposeCount, 1);
+  assert.equal(f.geometry.disposeCount, 0);
+});
+
+test("cube drag preview replaces size safely, excludes decorations from capture, and keeps vehicles intact", () => {
+  const f = fixture(), car = f.layer.add(record("car"));
+  f.layer.setObstacleCandidate([0, 0], 2, true);
+  const first = f.owned.children.at(-1), mesh = first.children[0];
+  assert.equal(first.userData.excludeFromCctvCapture, true);
+  assert.equal(f.owned.children[0].userData.excludeFromCctvCapture, true);
+  assert.equal(mesh.material.opacity, 0.38);
+  assert.deepEqual(mesh.geometry.args, [2, 2, 2]);
+  f.layer.setObstacleCandidate([1, 1], 4, false);
+  assert.equal(mesh.geometry.disposeCount, 1);
+  assert.equal(mesh.material.disposeCount, 1);
+  const next = f.owned.children.at(-1);
+  assert.deepEqual(next.children[0].geometry.args, [4, 4, 4]);
+  assert.equal(next.userData.valid, false);
+  assert.deepEqual(f.layer.ids(), ["car"]);
+  f.layer.setCandidate([0, 0], 0, true);
+  assert.equal(next.children.length, 0);
+  assert.equal(f.layer.matches([record("car")]), true);
+  assert.equal(meshOf(car).material.disposeCount, 0);
+  f.layer.showRotateHandle(cubeRecord());
+  assert.equal(f.owned.children.at(-1).userData.excludeFromCctvCapture, true);
+  f.layer.dispose();
+});
+
+test("malformed cube dimensions cannot bypass vehicle model checks or alter existing entries", () => {
+  const f = fixture(), original = record("car");
+  f.layer.add(original);
+  for (const side of [0, -1, Infinity, NaN, "3"]) assert.throws(() => f.layer.add(cubeRecord("bad", side)), /치수/);
+  const nonCube = cubeRecord("bad"); nonCube.dimensions_m.width = 2;
+  assert.throws(() => f.layer.add(nonCube), /치수/);
+  const wrongRole = cubeRecord("bad"); wrongRole.object_role = "fire_engine";
+  assert.throws(() => f.layer.add(wrongRole), /치수/);
+  assert.throws(() => f.layer.add({ ...original, id: "wrong-size", dimensions_m: { length: 1, width: 1, height: 1 } }), /치수/);
+  assert.equal(f.layer.matches([original]), true);
+  assert.deepEqual(f.layer.ids(), ["car"]);
+  f.layer.dispose();
+});
 
 test("instance removal leaves other instances and source geometry/material alive", () => {
   const f = fixture();

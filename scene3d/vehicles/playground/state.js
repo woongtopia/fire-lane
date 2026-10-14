@@ -62,7 +62,9 @@ export function createTrialState({ site, profile, profiles } = {}) {
     if (!Object.values(dims).every((value) => Number.isFinite(value) && value > 0)) {
       failInput(`profile의 length·${widthKey}·height에 양수 미터 치수가 필요합니다.`);
     }
-    models.set(id, { id, dims, sizeBasis, label: input?.short_name || input?.name || "시험 차량" });
+    const objectRole = input?.object_role ?? (id === "fire-engine-medium-pump-v1" ? "fire_engine" : "obstruction");
+    if (!["fire_engine", "obstruction"].includes(objectRole)) failInput("차량 object_role이 올바르지 않습니다.");
+    models.set(id, { id, dims, sizeBasis, objectRole, label: input?.short_name || input?.name || "시험 차량" });
   });
   const defaultModelId = (profile ?? inputs[0])?.model_id;
   if (!models.has(defaultModelId)) failInput("기본 profile이 profiles에 등록되어 있지 않습니다.");
@@ -99,12 +101,19 @@ export function createTrialState({ site, profile, profiles } = {}) {
     if (!moving && !models.has(modelId)) return failure("UNKNOWN_VEHICLE_MODEL", "등록된 차량 모델을 선택해 주세요.");
     // 이동·회전은 현재 선택한 추가 모델이 아니라 이미 배치된 차량의 크기로 검사한다.
     const dims = moving?.dimensions_m ?? models.get(modelId).dims;
+    return checkFootprint(center_m, heading_deg, dims, excludeId);
+  }
+
+  function checkFootprint(center_m, heading_deg, dims, excludeId = null) {
+    if (!finitePoint(center_m) || !Number.isFinite(heading_deg)) {
+      return failure("INVALID_POSITION", "동·북 좌표와 방향을 유한한 숫자로 지정해 주세요.");
+    }
     const footprint = vehicleFootprint(center_m, heading_deg, dims);
     if (polygonProblem(footprint)) {
-      return failure("GEOMETRY_NOT_COMPUTABLE", "이 좌표와 방향에서 차량 외곽을 계산할 수 없습니다.");
+      return failure("GEOMETRY_NOT_COMPUTABLE", "이 좌표와 방향에서 객체 외곽을 계산할 수 없습니다.");
     }
     if (!convexInsidePolygon(footprint, area)) {
-      return failure("OUT_OF_TRIAL_BOUNDS", "차량 전체가 시험 화면 범위 안에 들어와야 합니다.");
+      return failure("OUT_OF_TRIAL_BOUNDS", "객체 전체가 시험 화면 범위 안에 들어와야 합니다.");
     }
     if (buildingExteriors.some((exterior) => polygonsMeet(footprint, exterior))) {
       return failure("OVERLAP_BUILDING", "건물 외곽과 겹치거나 닿습니다. 건물의 구멍·안뜰도 이번 시험에서는 배치하지 않습니다.");
@@ -112,10 +121,19 @@ export function createTrialState({ site, profile, profiles } = {}) {
     for (const record of records.values()) {
       if (record.id === excludeId) continue;
       if (polygonsMeet(footprint, vehicleFootprint(record.center_m, record.heading_deg, record.dimensions_m))) {
-        return failure("OVERLAP_TRIAL_VEHICLE", "다른 시험 차량의 모델 치수 외곽과 겹치거나 닿습니다.");
+        return record.source_kind === "OBSTACLE_TRIAL"
+          ? failure("OVERLAP_TRIAL_OBSTACLE", "다른 시험 장애물의 외곽과 겹치거나 닿습니다.")
+          : failure("OVERLAP_TRIAL_VEHICLE", "다른 시험 차량의 모델 치수 외곽과 겹치거나 닿습니다.");
       }
     }
     return { ok: true };
+  }
+
+  function checkObstacle(center_m, side_m) {
+    if (!Number.isFinite(side_m) || side_m <= 0) {
+      return failure("INVALID_OBSTACLE_SIZE", "장애물 한 변은 0보다 큰 유한한 미터 값이어야 합니다.");
+    }
+    return checkFootprint(center_m, 0, { length: side_m, width: side_m, height: side_m });
   }
 
   // 화면 적용이 실패하면 저장하지 않는다. apply는 동기 함수이며 전달된 복사본으로만 작업한다.
@@ -142,7 +160,26 @@ export function createTrialState({ site, profile, profiles } = {}) {
       ...(model.id === undefined ? {} : { model_id: model.id }),
       center_m: [...center_m], heading_deg: normalizeDeg(heading_deg),
       dimensions_m: { ...model.dims }, source_kind: "VEHICLE_TRIAL",
-      size_basis: model.sizeBasis, value_status: "TEST",
+      size_basis: model.sizeBasis, value_status: "TEST", object_role: model.objectRole,
+    });
+    const applied = applyView(apply, record);
+    if (!applied.ok) return applied;
+    history.record(EDIT_KIND.ADD, null, record, records.size);
+    records.set(record.id, record);
+    nextId++;
+    return { ok: true, record: copyRecord(record) };
+  }
+
+  /** 드래그로 정한 한 변을 세 축에 같이 적용하는 시험 정육면체. 실물 제원이 아니다. */
+  function addObstacle(center_m, side_m, apply = () => {}) {
+    if (applying) return busy();
+    const result = checkObstacle(center_m, side_m);
+    if (!result.ok) return result;
+    const record = immutableRecord({
+      id: `trial-obstacle-${nextId}`, label: `정육면체 장애물 ${nextId}`,
+      center_m: [...center_m], heading_deg: 0,
+      dimensions_m: { length: side_m, width: side_m, height: side_m },
+      source_kind: "OBSTACLE_TRIAL", object_role: "obstruction", shape: "cube", value_status: "TEST",
     });
     const applied = applyView(apply, record);
     if (!applied.ok) return applied;
@@ -231,7 +268,7 @@ export function createTrialState({ site, profile, profiles } = {}) {
       source_kind: "VEHICLE_TRIAL", value_status: "TEST", storage: "MEMORY_ONLY",
       area_basis: "SITE_DISPLAY_BOUNDS", road_check: "NOT_CHECKED", bounds: [...trialBounds],
     }),
-    check, add, move, rotate, remove, undo, undoInfo: () => history.info(),
+    check, add, checkObstacle, addObstacle, move, rotate, remove, undo, undoInfo: () => history.info(),
     get: (id) => copyRecord(records.get(id)),
   };
 }

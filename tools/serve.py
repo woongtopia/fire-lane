@@ -54,6 +54,13 @@ from urllib.parse import urlsplit
 
 import segment_photo
 from road_width_service import RoadWidthService
+from scene3d_capture import (
+    CAPTURE_API,
+    DEFAULT_WINDOWS_ROOT,
+    MAX_REQUEST_BYTES,
+    CaptureError,
+    CaptureStore,
+)
 
 REPO = Path(__file__).resolve().parents[1]
 ROOT = REPO / "web"
@@ -285,6 +292,27 @@ class StaticNoCacheHandler(SimpleHTTPRequestHandler):
         super().log_message(fmt, *args)
 
 
+def _drain_rejected_post(handler):
+    # Flush/half-close the response before discarding a bounded amount of late
+    # request data. Closing with unread bytes can reset the JSON response on
+    # Windows. This transport cleanup never passes rejected bytes to analysis.
+    try:
+        handler.connection.shutdown(socket.SHUT_WR)
+        deadline = time.monotonic() + REJECT_DRAIN_TIMEOUT_SECONDS
+        remaining = REJECT_DRAIN_MAX_BYTES
+        while remaining > 0:
+            timeout = deadline - time.monotonic()
+            if timeout <= 0:
+                break
+            handler.connection.settimeout(timeout)
+            chunk = handler.connection.recv(min(8192, remaining))
+            if not chunk:
+                break
+            remaining -= len(chunk)
+    except OSError:
+        pass
+
+
 class NoCacheHandler(StaticNoCacheHandler):
     """No-store web files and an explicitly local-only, in-memory AI endpoint."""
 
@@ -298,24 +326,7 @@ class NoCacheHandler(StaticNoCacheHandler):
         super().finish()
         if not getattr(self, "_drain_rejected_post", False):
             return
-        # Flush/half-close the response before discarding a bounded amount of late
-        # request data. Closing with unread bytes can reset the JSON response on
-        # Windows. This transport cleanup never passes rejected bytes to analysis.
-        try:
-            self.connection.shutdown(socket.SHUT_WR)
-            deadline = time.monotonic() + REJECT_DRAIN_TIMEOUT_SECONDS
-            remaining = REJECT_DRAIN_MAX_BYTES
-            while remaining > 0:
-                timeout = deadline - time.monotonic()
-                if timeout <= 0:
-                    break
-                self.connection.settimeout(timeout)
-                chunk = self.connection.recv(min(8192, remaining))
-                if not chunk:
-                    break
-                remaining -= len(chunk)
-        except OSError:
-            pass
+        _drain_rejected_post(self)
 
     def json_response(self, status: int, payload: dict):
         self._drain_rejected_post = self.command == "POST" and status >= 400
@@ -465,6 +476,64 @@ class Scene3DHandler(StaticNoCacheHandler):
     # 고정돼 있다. 두 버전에서 allowed() 가 표준 처리기와 같은 파일을 보도록 직접 둔다.
     index_pages = ("index.html", "index.htm")
 
+    def finish(self):
+        super().finish()
+        if getattr(self, "_drain_rejected_post", False):
+            _drain_rejected_post(self)
+
+    def json_response(self, status, payload):
+        NoCacheHandler.json_response(self, status, payload)
+
+    def check_capture_request(self, *, require_origin):
+        try:
+            NoCacheHandler.check_local_request(self, require_origin=require_origin)
+        except LocalAnalysisError as exc:
+            raise CaptureError(403, "이 PC의 3D 화면에서 실행한 촬영 요청만 허용합니다.") from exc
+
+    def do_GET(self):
+        if self.path != CAPTURE_API:
+            super().do_GET()
+            return
+        try:
+            self.check_capture_request(require_origin=False)
+            self.json_response(200, self.server.capture_store.info())
+        except CaptureError as exc:
+            self.json_response(exc.status, {"error": str(exc)})
+
+    def do_POST(self):
+        if self.path != CAPTURE_API:
+            self.send_error(501, "Unsupported method ('POST')")
+            return
+        try:
+            self.check_capture_request(require_origin=True)
+            if self.headers.get("Transfer-Encoding"):
+                raise CaptureError(400, "분할 전송은 지원하지 않습니다.")
+            lengths = self.headers.get_all("Content-Length", [])
+            if (len(lengths) != 1 or len(lengths[0]) > 10
+                    or not lengths[0].isascii() or not lengths[0].isdigit()):
+                raise CaptureError(411, "촬영 요청 크기를 확인할 수 없습니다.")
+            length = int(lengths[0])
+            if not 0 < length <= MAX_REQUEST_BYTES:
+                raise CaptureError(413, "촬영 요청은 16 MiB 이하여야 합니다.")
+            types = self.headers.get_all("Content-Type", [])
+            if len(types) != 1 or types[0].split(";", 1)[0].strip().lower() != "application/json":
+                raise CaptureError(415, "JSON 촬영 요청이 필요합니다.")
+            self.connection.settimeout(30)
+            body = self.rfile.read(length)
+            if len(body) != length:
+                raise CaptureError(400, "촬영 요청을 모두 읽지 못했습니다.")
+            try:
+                payload = json.loads(body)
+            except (ValueError, UnicodeError, RecursionError) as exc:
+                raise CaptureError(400, "촬영 요청 JSON을 확인해 주세요.") from exc
+            self.json_response(201, self.server.capture_store.save(payload))
+        except TimeoutError:
+            self.json_response(408, {"error": "촬영 저장 요청 시간이 초과됐습니다."})
+        except CaptureError as exc:
+            self.json_response(exc.status, {"error": str(exc)})
+        except Exception:
+            self.json_response(500, {"error": "촬영 저장에 실패했습니다. 서버를 확인해 주세요."})
+
     def _log_event(self, event: str, *, code=None, reason: str | None = None):
         _scene3d_log_event(event, command=getattr(self, "command", None), code=code, reason=reason)
 
@@ -550,6 +619,10 @@ class Scene3DHandler(StaticNoCacheHandler):
 class Scene3DHTTPServer(ThreadingHTTPServer):
     """3D 요청 처리·연결 정리의 최종 오류 경계. 기본 서버의 원문 traceback을 쓰지 않는다."""
 
+    def __init__(self, *args, **kwargs):
+        self.capture_store = CaptureStore()
+        super().__init__(*args, **kwargs)
+
     def handle_error(self, request, client_address):
         # 여기서는 처리기 생성 실패·응답 일부 전송 여부를 알 수 없다. 새 500 응답을 덧붙이지
         # 않고 고정 사건만 남긴다. ThreadingHTTPServer가 이어서 연결을 정리한다.
@@ -573,11 +646,21 @@ def _parse_args(args: list[str]) -> argparse.Namespace:
     parser.add_argument("--host", default="127.0.0.1", help="web bind address (AI requires loopback)")
     parser.add_argument("--model-dir", type=Path, help="web mode pinned local SegFormer model directory")
     parser.add_argument("--scene3d", action="store_true", help="serve only scene3d and its contract files")
+    parser.add_argument("--capture-dir", type=Path,
+                        help=f"scene3d image folder outside repository (Windows default: {DEFAULT_WINDOWS_ROOT})")
     parsed = parser.parse_args(args)
     if parsed.scene3d and parsed.host != "127.0.0.1":
         parser.error("--scene3d only supports --host 127.0.0.1")
     if parsed.scene3d and parsed.model_dir is not None:
         parser.error("--model-dir is only available in web mode")
+    if parsed.capture_dir is not None:
+        if not parsed.scene3d:
+            parser.error("--capture-dir is only available in scene3d mode")
+        if not parsed.capture_dir.is_absolute():
+            parser.error("--capture-dir requires an absolute path on this server")
+        resolved = parsed.capture_dir.resolve()
+        if resolved == REPO or REPO in resolved.parents:
+            parser.error("--capture-dir must be outside the repository")
     return parsed
 
 
@@ -607,6 +690,8 @@ def main():
     try:
         server = (Scene3DHTTPServer(address, handler) if args.scene3d
                   else make_server(args.host, args.port, model_dir=args.model_dir))
+        if args.scene3d:
+            server.capture_store = CaptureStore(args.capture_dir)
         with server:
             server.serve_forever()
     except KeyboardInterrupt:

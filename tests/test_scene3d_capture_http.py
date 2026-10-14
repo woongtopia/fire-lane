@@ -1,0 +1,216 @@
+"""Loopback HTTP capture API tests with synthetic images and temporary storage."""
+from __future__ import annotations
+
+import base64
+import http.client
+import io
+import json
+import os
+import socket
+import threading
+from contextlib import contextmanager
+from functools import partial
+
+import pytest
+import serve
+from PIL import Image
+from scene3d_capture import CAPTURE_API, MAX_REQUEST_BYTES, CaptureStore
+
+
+@contextmanager
+def running(store):
+    server = serve.Scene3DHTTPServer(
+        ("127.0.0.1", 0), partial(serve.Scene3DHandler, directory=str(serve.REPO)),
+    )
+    server.capture_store = store
+    thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
+    thread.start()
+    try:
+        yield server
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+        assert not thread.is_alive()
+
+
+@pytest.fixture
+def server(tmp_path):
+    with running(CaptureStore(tmp_path / "images")) as live:
+        yield live
+
+
+@pytest.fixture(scope="module")
+def capture_body():
+    stream = io.BytesIO()
+    Image.new("RGBA", (1920, 1080), (30, 60, 90, 255)).save(stream, format="PNG")
+    return json.dumps({
+        "gctv_number": 3, "image_base64": base64.b64encode(stream.getvalue()).decode("ascii"),
+        "metadata": {"source_kind": "simulation", "test": "loopback capture"},
+    }).encode("utf-8")
+
+
+def post_headers(server, body):
+    host = f"127.0.0.1:{server.server_port}"
+    return [("Host", host), ("Origin", f"http://{host}"), ("Content-Type", "application/json"),
+            ("Content-Length", str(len(body))), ("Sec-Fetch-Site", "same-origin")]
+
+
+def request(server, method, *, path=CAPTURE_API, body=b"", headers=None):
+    if headers is None:
+        headers = post_headers(server, body) if method == "POST" else [("Host", f"127.0.0.1:{server.server_port}")]
+    connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+    try:
+        connection.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
+        for key, value in headers:
+            connection.putheader(key, value)
+        connection.endheaders(body)
+        response = connection.getresponse()
+        return response.status, response.headers, response.read()
+    finally:
+        connection.close()
+
+
+def test_get_storage_info_and_same_origin_post_save_real_files(server, capture_body):
+    status, headers, body = request(server, "GET")
+    assert status == 200
+    info = json.loads(body)
+    assert info["available"] is True
+    assert (info["width"], info["height"]) == (1920, 1080)
+    assert info["directory"] == str(server.capture_store.root)
+    assert not server.capture_store.root.exists()
+    assert headers["Content-Type"].startswith("application/json")
+    status, headers, body = request(server, "POST", body=capture_body)
+    assert status == 201
+    result = json.loads(body)
+    image = server.capture_store.root / result["relative_path"]
+    assert result["filename"] == "GCTV3_1.png"
+    assert image.read_bytes() == base64.b64decode(json.loads(capture_body)["image_base64"])
+    metadata = json.loads(image.with_suffix(".json").read_text(encoding="utf-8"))
+    assert metadata["metadata"] == json.loads(capture_body)["metadata"]
+    assert metadata["image_sha256"] == result["image_sha256"]
+    assert headers["X-Content-Type-Options"] == "nosniff"
+    assert headers["Cross-Origin-Resource-Policy"] == "same-origin"
+    assert headers["Access-Control-Allow-Origin"] is None
+    assert headers["Connection"] == "close"
+    second = json.loads(request(server, "POST", body=capture_body)[2])
+    assert second["filename"] == "GCTV3_2.png"
+
+
+@pytest.mark.parametrize("case,expected", [
+    ("other-origin", 403), ("missing-origin", 403), ("duplicate-origin", 403),
+    ("rebinding-host", 403), ("duplicate-host", 403), ("missing-host", 403),
+    ("wrong-port", 403), ("cross-site", 403), ("transfer-encoding", 400),
+    ("missing-length", 411), ("duplicate-length", 411), ("negative-length", 411),
+    ("non-numeric-length", 411), ("zero-length", 413), ("oversize", 413),
+    ("malformed-json", 400), ("invalid-utf8", 400),
+    ("wrong-mimetype", 415), ("duplicate-mimetype", 415), ("missing-mimetype", 415),
+])
+def test_invalid_capture_requests_are_denied_without_files(server, capture_body, case, expected):
+    body = b"{" if case == "malformed-json" else b"\xff" if case == "invalid-utf8" else capture_body
+    headers = post_headers(server, body)
+
+    def replace(key, value):
+        nonlocal headers
+        headers = [(name, old) for name, old in headers if name.lower() != key.lower()]
+        if value is not None:
+            headers.append((key, value))
+
+    replacements = {
+        "other-origin": ("Origin", "https://other.example"),
+        "missing-origin": ("Origin", None),
+        "rebinding-host": ("Host", f"other.example:{server.server_port}"),
+        "missing-host": ("Host", None), "wrong-port": ("Host", "127.0.0.1:1"),
+        "cross-site": ("Sec-Fetch-Site", "cross-site"),
+        "missing-length": ("Content-Length", None), "negative-length": ("Content-Length", "-1"),
+        "non-numeric-length": ("Content-Length", "1e4"), "zero-length": ("Content-Length", "0"),
+        "oversize": ("Content-Length", str(MAX_REQUEST_BYTES + 1)),
+        "wrong-mimetype": ("Content-Type", "text/plain"), "missing-mimetype": ("Content-Type", None),
+    }
+    if case in replacements:
+        replace(*replacements[case])
+    if case == "transfer-encoding":
+        headers.append(("Transfer-Encoding", "chunked"))
+    for scenario, key in [("duplicate-host", "Host"), ("duplicate-origin", "Origin"),
+                          ("duplicate-length", "Content-Length"), ("duplicate-mimetype", "Content-Type")]:
+        if case == scenario:
+            headers.append(next(item for item in headers if item[0] == key))
+    status, response_headers, response_body = request(server, "POST", body=body, headers=headers)
+    assert status == expected
+    assert json.loads(response_body)["error"]
+    assert response_headers["Access-Control-Allow-Origin"] is None
+    assert not server.capture_store.root.exists()
+
+
+def test_short_body_is_reported_without_waiting_for_the_read_timeout(server):
+    host = f"127.0.0.1:{server.server_port}"
+    raw = (f"POST {CAPTURE_API} HTTP/1.1\r\nHost: {host}\r\nOrigin: http://{host}\r\n"
+           "Content-Type: application/json\r\nContent-Length: 100\r\n\r\n{}").encode("ascii")
+    with socket.create_connection(server.server_address, timeout=5) as connection:
+        connection.sendall(raw)
+        connection.shutdown(socket.SHUT_WR)
+        response = http.client.HTTPResponse(connection)
+        response.begin()
+        assert response.status == 400
+        assert json.loads(response.read())["error"]
+    assert not server.capture_store.root.exists()
+
+
+def test_get_info_rejects_foreign_origin(server):
+    headers = [("Host", f"127.0.0.1:{server.server_port}"), ("Origin", "https://other.example")]
+    status, _, body = request(server, "GET", headers=headers)
+    assert status == 403
+    assert json.loads(body)["error"]
+    assert not server.capture_store.root.exists()
+
+
+def test_captured_png_and_metadata_are_not_served_as_static_assets(server, capture_body):
+    status, _, body = request(server, "POST", body=capture_body)
+    assert status == 201
+    result = json.loads(body)
+    for path in [
+        "/images/" + result["relative_path"],
+        CAPTURE_API + "/" + result["relative_path"],
+        "/" + result["relative_path"],
+        "/images/" + result["relative_path"].replace(".png", ".json"),
+    ]:
+        assert request(server, "GET", path=path)[0] == 404
+    assert (server.capture_store.root / result["relative_path"]).exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has an explicitly documented default capture directory")
+def test_cloud_default_get_reports_unavailable_and_post_returns_503(capture_body):
+    with running(CaptureStore()) as server:
+        status, _, body = request(server, "GET")
+        assert status == 200
+        assert json.loads(body)["available"] is False
+        status, _, body = request(server, "POST", body=capture_body)
+        assert status == 503
+        assert json.loads(body)["error"]
+
+
+def test_cli_capture_directory_is_only_absolute_outside_repo_in_scene3d_mode(tmp_path):
+    outside = tmp_path / "images"
+    args = serve._parse_args(["--scene3d", "--capture-dir", str(outside), "8011"])
+    assert args.capture_dir == outside
+    assert args.scene3d is True
+    assert args.port == 8011
+    assert not outside.exists()
+    for invalid in [
+        ["--capture-dir", str(outside)],
+        ["--scene3d", "--capture-dir", "relative-images"],
+        ["--scene3d", "--capture-dir", str(serve.REPO)],
+        ["--scene3d", "--capture-dir", str(serve.REPO / "scene3d" / "captures")],
+    ]:
+        with pytest.raises(SystemExit) as failure:
+            serve._parse_args(invalid)
+        assert failure.value.code == 2
+
+
+def test_cli_resolves_symlinks_before_rejecting_repository_storage(tmp_path):
+    link = tmp_path / "repository-link"
+    link.symlink_to(serve.REPO, target_is_directory=True)
+    with pytest.raises(SystemExit) as failure:
+        serve._parse_args(["--scene3d", "--capture-dir", str(link / "captures")])
+    assert failure.value.code == 2
+    assert not (serve.REPO / "captures").exists()

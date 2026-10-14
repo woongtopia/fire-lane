@@ -1,0 +1,213 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import {runInNewContext} from 'node:vm';
+import {createTrialState} from '../vehicles/playground/state.js';
+import {cubeFromGroundDrag} from '../vehicles/playground/obstacle-drag.js';
+import {createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG} from '../app/press.js';
+
+// 실제 main 컨트롤러·큐브 기하·상태를 연결한다. DOM·광선·GPU 표시는 합성 대역이며
+// 실제 화면의 축·치수와 촬영 출력은 model-layer 검사 및 브라우저 검증에서 확인한다.
+const source=readFileSync(new URL('../vehicles/playground/main.js',import.meta.url),'utf8').replaceAll('\r\n','\n');
+const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+function between(startText,endText) {
+  const start=source.indexOf(startText),end=source.indexOf(endText,start+startText.length);
+  assert.ok(start>=0 && end>start,`실제 컨트롤러 경계: ${startText}`);
+  return source.slice(start,end);
+}
+const controller=[
+  between('function say(', 'function disposeTree('),
+  between('function setMode(', 'function roadSegments('),
+  between("  listen(window,'keydown'", '  bindPointer();'),
+].join('\n');
+const copy=record=>structuredClone(record);
+
+function element(tagName='BUTTON') {
+  const listeners=new Map(),classes=new Set();
+  return {
+    tagName,value:'',hidden:false,disabled:false,textContent:'',dataset:{},children:[],
+    classList:{contains:name=>classes.has(name),toggle(name,on){on?classes.add(name):classes.delete(name);}},
+    setAttribute(){},append(...items){this.children.push(...items);},
+    replaceChildren(...items){this.children=items;},closest:()=>null,remove(){},
+    addEventListener(name,handler){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(handler);},
+    removeEventListener(name,handler){listeners.set(name,(listeners.get(name)??[]).filter(item=>item!==handler));},
+    emit(name,event){for(const handler of listeners.get(name)??[])handler(event);},
+  };
+}
+function pointer(x,y,changes={}) {
+  return {pointerId:1,isPrimary:true,button:0,buttons:1,clientX:x,clientY:y,shiftKey:false,
+    preventDefault(){this.defaultPrevented=true;},stopImmediatePropagation(){this.stopped=true;},...changes};
+}
+function fixture({site={bounds:[-40,-40,40,40],buildings:[]},existing=false}={}) {
+  const nodes=new Map([...html.matchAll(/<([\w-]+)\b[^>]*\bid="([^"]+)"/g)]
+    .map(([,tag,id])=>[id,element(tag.toUpperCase())]));
+  const get=id=>{assert.ok(nodes.has(id),`화면 DOM ${id}`);return nodes.get(id);};
+  const canvas=element('CANVAS'),window=element('WINDOW'),captures=new Set(),records=new Map();
+  const document={activeElement:null,createElement:tag=>element(tag.toUpperCase()),querySelectorAll:()=>[]};
+  canvas.setPointerCapture=id=>captures.add(id);
+  canvas.hasPointerCapture=id=>captures.has(id);
+  canvas.releasePointerCapture=id=>{captures.delete(id);canvas.emit('lostpointercapture',{pointerId:id});};
+  const state=createTrialState({site:{kind:'SYNTHETIC_FIXTURE',...site},
+    profile:{model_id:'synthetic-car',name:'합성 차량',dimensions_m:{length:4,body_width:1.8,mirror_width:2,height:1.5}}});
+  const failures=[],candidates=[];
+  let failAdd=false,renderFailure=false,groundEnabled=true,handleHit=false,pickedId=null;
+  const draw=record=>records.set(record.id,copy(record));
+  const layer={
+    candidate:null,handle:null,
+    add(record){if(failAdd)throw new Error('합성 큐브 표시 실패');draw(record);},move:draw,
+    remove:id=>records.delete(id),restore(record,index){
+      const ordered=[...records];ordered.splice(index,0,[record.id,copy(record)]);
+      records.clear();ordered.forEach(([id,item])=>records.set(id,item));
+    },
+    matches:expected=>JSON.stringify(expected)===JSON.stringify([...records.values()]),
+    select(id){this.selected=id;},clearCandidate(){this.candidate=null;},
+    setCandidate(center,heading,ok,modelId){this.candidate={kind:'vehicle',center:[...center],heading,ok,modelId};candidates.push(this.candidate);},
+    setObstacleCandidate(center,side,ok,heading=0){this.candidate={kind:'cube',center:[...center],side,ok,heading};candidates.push(this.candidate);},
+    showRotateHandle(record){this.handle=copy(record);},hideRotateHandle(){this.handle=null;},
+    pickRotateHandle:()=>handleHit,
+  };
+  const previous=existing?state.add([-15,-15],0,layer.add).record:null;
+  const context={state,layer,document,window,$:id=>nodes.get(id)??null,labelNodes:new Map(),cleanups:[],fixedMeshes:[],
+    createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG,cubeFromGroundDrag,
+    selectedId:previous?.id??null,selectedModelId:'synthetic-car',mode:'idle',drag:null,pending:null,
+    rotatePointer:null,rotatePointerId:null,failed:false,disposed:false,integrated:true,
+    view:{domElement:canvas,controls:{enabled:true},focus(){},rayAt:(x,y)=>({x,y}),
+      groundPick:(x,y)=>groundEnabled?{ok:true,point:[x,y]}:{ok:false,reason:'합성 지면 없음'},
+      groundPlanePick:(x,y)=>groundEnabled?{ok:true,point:[x,y]}:{ok:false,reason:'합성 지면 없음'},
+      render(){if(renderFailure){renderFailure=false;context.fail(new Error('합성 렌더 실패'));}},
+    },
+    rayPick:()=>pickedId?{id:pickedId}:null,poseForPoint:point=>({point,heading:0}),
+    fail(error){context.failed=true;context.disposed=true;failures.push(error.message);
+      for(const cleanup of context.cleanups.splice(0).reverse())cleanup();
+      context.view.controls.enabled=false;
+      get('status').textContent=`합성 준비 실패: ${error.message}`;
+    },
+  };
+  runInNewContext(controller,context);
+  context.bindPointer();context.setMode('idle');
+  return {context,state,layer,canvas,get,records,failures,candidates,captures,previous,
+    start(){context.cancel();context.setMode('obstacle');},
+    emit(name,event){canvas.emit(name,event);return event;},
+    blur(){window.emit('blur',{});},
+    key(key){window.emit('keydown',{key,code:key,target:element(),preventDefault(){}});},
+    ground(enabled){groundEnabled=enabled;},handle(enabled){handleHit=enabled;},pick(id){pickedId=id;},
+    failAdding(){failAdd=true;},failNextRender(){renderFailure=true;},
+  };
+}
+function assertIdle(f) {
+  assert.equal(f.context.mode,'idle');assert.equal(f.context.drag,null);assert.equal(f.context.pending,null);
+  assert.equal(f.layer.candidate,null);assert.equal(f.captures.size,0);
+  assert.equal(f.context.view.controls.enabled,true);assert.deepEqual(f.failures,[]);
+}
+function drawCube(f,anchor=[0,0],end=[2,5]) {
+  f.start();f.emit('pointerdown',pointer(...anchor));f.emit('pointermove',pointer(...end));
+  f.emit('pointerup',pointer(...end,{buttons:0}));
+  return f.state.get(f.context.selectedId);
+}
+
+test('실제 지면 드래그는 m 치수를 미리보기한 뒤 한 번 확정하고 Undo한다',()=>{
+  const f=fixture(),empty=f.state.snapshot();
+  f.start();const down=f.emit('pointerdown',pointer(0,0));
+  assert.equal(down.defaultPrevented,true);assert.equal(down.stopped,true);
+  assert.equal(f.context.drag.kind,'obstacle');assert.equal(f.context.view.controls.enabled,false);
+  assert.equal(f.captures.has(1),true);
+  f.emit('pointermove',pointer(2,5));
+  assert.deepEqual(f.layer.candidate,{kind:'cube',center:[2.5,2.5],side:5,ok:true,heading:0});
+  assert.match(f.get('obstacle-size').textContent,/5\.00m/);
+  assert.deepEqual(f.state.snapshot(),empty);assert.equal(f.state.undoInfo().count,0);
+  f.emit('pointerup',pointer(3,6,{buttons:0}));
+  assertIdle(f);
+  const [record]=f.state.snapshot().placements;
+  assert.deepEqual(record.center_m,[3,3]);
+  assert.deepEqual(record.dimensions_m,{length:6,width:6,height:6});
+  assert.equal(record.object_role,'obstruction');assert.equal(record.source_kind,'OBSTACLE_TRIAL');
+  assert.equal(f.context.selectedId,record.id);assert.equal(f.state.undoInfo().count,1);
+  assert.equal(f.layer.matches([record]),true);
+  f.context.undoLastEdit();assert.deepEqual(f.state.snapshot(),empty);assert.equal(f.records.size,0);
+});
+
+for(const cancelKind of ['Escape','blur','pointercancel','lostpointercapture']) {
+  test(`${cancelKind}로 장애물 드래그를 취소하면 기존 객체와 이력이 유지된다`,()=>{
+    const f=fixture({existing:true}),before=f.state.snapshot(),history=f.state.undoInfo();
+    f.start();f.emit('pointerdown',pointer(0,0));f.emit('pointermove',pointer(2,5));
+    if(cancelKind==='Escape')f.key('Escape');
+    else if(cancelKind==='blur')f.blur();
+    else f.emit(cancelKind,{pointerId:1});
+    assertIdle(f);assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
+    assert.equal(f.context.selectedId,f.previous.id);
+    f.emit('pointerup',pointer(2,5,{buttons:0}));
+    assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
+  });
+}
+
+test('크기 없는 클릭·지면 상실·건물 겹침·범위 이탈은 큐브를 확정하지 않는다',()=>{
+  const cases=[
+    {name:'클릭',end:null},
+    {name:'지면 상실',end:[2,5],loseGround:true},
+    {name:'건물',end:[2,5],site:{bounds:[-40,-40,40,40],buildings:[{polygons:[[[[2,2],[4,2],[4,4],[2,4]]]]}]}},
+    {name:'범위',end:[20,20],site:{bounds:[-10,-10,10,10],buildings:[]}},
+  ];
+  for(const item of cases) {
+    const f=fixture({site:item.site}),before=f.state.snapshot();
+    f.start();f.emit('pointerdown',pointer(0,0));
+    if(item.end)f.emit('pointermove',pointer(...item.end));
+    if(item.loseGround)f.ground(false);
+    f.emit('pointerup',pointer(...(item.end??[0,0]),{buttons:0}));
+    assertIdle(f);assert.deepEqual(f.state.snapshot(),before,item.name);assert.equal(f.state.undoInfo().count,0);
+  }
+});
+
+test('기존 일반 차량과 큐브의 충돌 후보는 붉게 표시하고 기존 상태를 보존한다',()=>{
+  const f=fixture({existing:true}),before=f.state.snapshot();
+  f.start();f.emit('pointerdown',pointer(-17,-17));f.emit('pointermove',pointer(-11,-11));
+  assert.equal(f.layer.candidate.ok,false);assert.equal(f.context.pending.check.code,'OVERLAP_TRIAL_VEHICLE');
+  f.emit('pointerup',pointer(-11,-11,{buttons:0}));assertIdle(f);assert.deepEqual(f.state.snapshot(),before);
+});
+
+test('다른 포인터·보조 버튼·비주 포인터 뗌은 진행 중 큐브를 확정하지 않는다',()=>{
+  const f=fixture(),before=f.state.snapshot();
+  f.start();f.emit('pointerdown',pointer(0,0));f.emit('pointermove',pointer(2,5));
+  for(const changes of [{pointerId:2},{button:2},{isPrimary:false}]) {
+    f.emit('pointerup',pointer(2,5,{buttons:0,...changes}));
+    assert.deepEqual(f.state.snapshot(),before);
+    assert.equal(f.context.drag?.pointerId,1);
+  }
+  f.emit('pointerup',pointer(2,5,{buttons:0}));assertIdle(f);assert.equal(f.state.snapshot().placements.length,1);
+});
+
+test('큐브 이동·고리 회전은 큐브 후보 치수를 유지하고 삭제·Undo로 같은 배치를 복원한다',()=>{
+  const f=fixture(),cube=drawCube(f,[0,0],[0,4]),original=f.state.snapshot();
+  assert.equal(cube.dimensions_m.length,4);
+  f.context.setMode('move');f.context.updateCandidate(12,12);
+  assert.deepEqual(f.layer.candidate,{kind:'cube',center:[12,12],side:4,ok:true,heading:0});
+  f.context.commitMove(cube.id,[12,12]);assertIdle(f);
+  f.handle(true);
+  f.emit('pointerdown',pointer(12,22));
+  f.emit('pointermove',pointer(22,12));
+  assert.equal(f.layer.candidate.kind,'cube');assert.equal(f.layer.candidate.side,4);
+  assert.equal(f.layer.candidate.heading,90);
+  f.emit('pointerup',pointer(22,12,{buttons:0}));assertIdle(f);
+  assert.equal(f.state.get(cube.id).heading_deg,90);
+  f.context.deleteSelected();assert.equal(f.state.get(cube.id),null);
+  f.context.undoLastEdit();assert.equal(f.state.get(cube.id).heading_deg,90);
+  f.context.undoLastEdit();assert.equal(f.state.get(cube.id).heading_deg,0);
+  f.context.undoLastEdit();assert.deepEqual(f.state.snapshot(),original);
+  assert.equal(f.layer.matches(original.placements),true);
+});
+
+test('큐브 화면 추가 실패는 저장된 객체와 Undo 이력을 바꾸지 않는다',()=>{
+  const f=fixture({existing:true}),before=f.state.snapshot(),history=f.state.undoInfo();
+  f.failAdding();drawCube(f);
+  assertIdle(f);assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
+  assert.equal(f.layer.matches(before.placements),true);assert.equal(f.get('status').dataset.state,'error');
+});
+
+test('뗌의 마지막 미리보기 렌더 실패 뒤에는 큐브를 추가하거나 실패 상태를 덮지 않는다',()=>{
+  const f=fixture({existing:true}),before=f.state.snapshot(),history=f.state.undoInfo();
+  f.start();f.emit('pointerdown',pointer(0,0));f.emit('pointermove',pointer(2,5));
+  f.failNextRender();f.emit('pointerup',pointer(3,6,{buttons:0}));
+  assert.equal(f.context.failed,true);assert.equal(f.context.disposed,true);
+  assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
+  assert.equal(f.context.view.controls.enabled,false);
+  assert.match(f.get('status').textContent,/합성 준비 실패: 합성 렌더 실패/);
+});

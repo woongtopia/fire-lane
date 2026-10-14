@@ -1,0 +1,143 @@
+"""Loopback 3D capture storage. PNGs and trial metadata stay outside the repository."""
+from __future__ import annotations
+
+import base64
+import binascii
+import hashlib
+import io
+import json
+import os
+import re
+import threading
+from datetime import UTC, datetime
+from pathlib import Path
+
+from PIL import Image
+
+CAPTURE_API = "/api/scene3d/captures"
+DEFAULT_WINDOWS_ROOT = r"C:\Users\aica\_\Virtual_Environment_Image"
+MAX_REQUEST_BYTES = 16 * 1024 * 1024
+MAX_PNG_BYTES = 10 * 1024 * 1024
+RESOLUTION = (1920, 1080)
+
+
+class CaptureError(ValueError):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+
+
+class CaptureStore:
+    def __init__(self, root: Path | None = None):
+        if root is None and os.name == "nt":
+            root = Path(DEFAULT_WINDOWS_ROOT)
+        if root is not None and not root.is_absolute():
+            raise ValueError("촬영 저장 폴더에는 절대 경로가 필요합니다.")
+        self.root = root.resolve() if root is not None else None
+        repository = Path(__file__).resolve().parents[1]
+        if self.root is not None and (self.root == repository or repository in self.root.parents):
+            raise ValueError("촬영 저장 폴더는 저장소 밖에 지정해 주세요.")
+        self.lock = threading.Lock()
+
+    def info(self):
+        return {
+            "available": self.root is not None,
+            "directory": str(self.root) if self.root else DEFAULT_WINDOWS_ROOT,
+            "width": RESOLUTION[0], "height": RESOLUTION[1],
+            "message": "촬영할 때 GCTV별 폴더를 만들고 PNG와 촬영 조건을 저장합니다."
+            if self.root else "Windows PC에서 서버를 실행하거나 --capture-dir로 이 서버의 저장 폴더를 지정하세요.",
+        }
+
+    def save(self, payload):
+        if self.root is None:
+            raise CaptureError(503, self.info()["message"])
+        if not isinstance(payload, dict) or set(payload) - {"gctv_number", "image_base64", "metadata"}:
+            raise CaptureError(400, "GCTV 번호·PNG·촬영 조건만 전달해 주세요.")
+        number = payload.get("gctv_number")
+        if type(number) is not int or not 1 <= number <= 999999:
+            raise CaptureError(400, "GCTV 번호가 올바르지 않습니다.")
+        encoded = payload.get("image_base64")
+        if not isinstance(encoded, str) or len(encoded) > (MAX_PNG_BYTES + 2) // 3 * 4:
+            raise CaptureError(413, "촬영 PNG 크기를 확인해 주세요.")
+        try:
+            data = base64.b64decode(encoded, validate=True)
+            with Image.open(io.BytesIO(data)) as picture:
+                if picture.format != "PNG" or picture.size != RESOLUTION or getattr(picture, "n_frames", 1) != 1:
+                    raise CaptureError(422, "1920×1080 PNG 한 프레임만 저장할 수 있습니다.")
+                picture.verify()
+            with Image.open(io.BytesIO(data)) as picture:
+                picture.load()
+        except CaptureError:
+            raise
+        except (ValueError, OSError, SyntaxError, binascii.Error) as exc:
+            raise CaptureError(422, "촬영 PNG를 읽을 수 없습니다.") from exc
+        metadata = payload.get("metadata", {})
+        try:
+            if not isinstance(metadata, dict):
+                raise ValueError("metadata")
+            serialized = json.dumps(metadata, ensure_ascii=False, allow_nan=False)
+            if len(serialized.encode("utf-8")) > 256 * 1024:
+                raise ValueError("metadata size")
+        except (ValueError, TypeError, RecursionError) as exc:
+            raise CaptureError(400, "촬영 조건은 256 KiB 이하의 유효한 JSON 객체여야 합니다.") from exc
+        try:
+            with self.lock:
+                return self._write(number, data, metadata)
+        except CaptureError:
+            raise
+        except OSError as exc:
+            raise CaptureError(500, "촬영 파일을 저장하지 못했습니다. 서버의 저장 폴더 권한과 여유 공간을 확인하세요.") from exc
+
+    def _write(self, number, data, metadata):
+        if self.root.is_symlink() or self.root.resolve() != self.root:
+            raise CaptureError(403, "촬영 저장 폴더가 지정 위치 밖을 가리킵니다.")
+        self.root.mkdir(parents=True, exist_ok=True)
+        name = f"GCTV{number}"
+        folder = self.root / name
+        folder.mkdir(exist_ok=True)
+        if folder.is_symlink() or folder.resolve().parent != self.root:
+            raise CaptureError(403, "GCTV 폴더가 지정 저장 위치 밖을 가리킵니다.")
+        pattern = re.compile(rf"{name}_([0-9]+)\.(?:png|json)$", re.IGNORECASE)
+        last = max((int(m[1]) for path in folder.iterdir() if (m := pattern.fullmatch(path.name))), default=0)
+        # Exclusive creation also protects two local server processes using the same folder.
+        while True:
+            last += 1
+            png_path = folder / f"{name}_{last}.png"
+            json_path = png_path.with_suffix(".json")
+            if json_path.exists():
+                continue
+            try:
+                png_file = png_path.open("xb")
+                break
+            except FileExistsError:
+                continue
+        created_metadata = False
+        try:
+            with png_file:
+                png_file.write(data)
+                png_file.flush()
+                os.fsync(png_file.fileno())
+            document = {
+                "schema": "firelane.local-cctv-capture.v1", "source_kind": "simulation",
+                "gctv_number": number, "filename": png_path.name,
+                "image_sha256": hashlib.sha256(data).hexdigest(),
+                "width": RESOLUTION[0], "height": RESOLUTION[1],
+                "saved_at": datetime.now(UTC).isoformat(), "metadata": metadata,
+            }
+            with json_path.open("x", encoding="utf-8") as sidecar:
+                created_metadata = True
+                json.dump(document, sidecar, ensure_ascii=False, indent=2, allow_nan=False)
+                sidecar.write("\n")
+                sidecar.flush()
+                os.fsync(sidecar.fileno())
+        except Exception:
+            # Only remove files created by this request; previous captures are never replaced.
+            if created_metadata:
+                json_path.unlink(missing_ok=True)
+            png_path.unlink(missing_ok=True)
+            raise
+        return {
+            "filename": png_path.name, "relative_path": f"{name}/{png_path.name}",
+            "metadata_filename": json_path.name, "directory": str(self.root),
+            "image_sha256": document["image_sha256"], "width": RESOLUTION[0], "height": RESOLUTION[1],
+        }

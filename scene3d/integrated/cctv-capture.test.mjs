@@ -1,0 +1,98 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { buildCaptureMetadata } from "../cctv/capture-client.js";
+
+// 실제 main의 비동기 촬영 제어를 실행한다. GPU·로컬 파일 기록은 별도 검사한다.
+const source = readFileSync(new URL("../vehicles/playground/main.js", import.meta.url), "utf8");
+const start = source.indexOf("  const captureButton=$('capture-cctv')");
+const end = source.indexOf("  let previewCard=null;", start);
+assert.ok(start >= 0 && end > start);
+
+async function fixture({ readyError = null, renderError = null, saveError = null, deferredFrame = false } = {}) {
+  const button = { disabled: true }, status = { textContent: "", dataset: {} };
+  const saved = [], failures = [];
+  let selection = { siteId: "site-14", directionId: "direction-a", settingsStatus: "TRIAL_NOT_FIELD_VERIFIED",
+    config: { position: [1, 2], height_m: 5 }, pose: { position: [1, 5, -2] }, camera: { name: "first" } };
+  let placements = [{ id: "obstacle-1", center_m: [3, 4], dimensions_m: { length: 2, width: 2, height: 2 } }];
+  let resolveFrame, renderCalls = 0;
+  const context = {
+    $: (id) => id === "capture-cctv" ? button : status, failed: false, disposed: false,
+    mode: "idle", drag: null, rotatePointerId: null, THREE: {},
+    listen(target, type, handler) { assert.equal(target, button); assert.equal(type, "click"); button.click = handler; },
+    cameraOptions: new Map([["direction-a", { number: 14 }], ["direction-b", { number: 15 }]]),
+    display: { getSelectedCapture: () => structuredClone(selection) },
+    state: { snapshot: () => ({ placements: structuredClone(placements) }) },
+    site: { kind: "REAL_GIS_REVIEW", version: 1, frame: { units: "m" }, sources: [], bounds: [-1, -1, 10, 10] },
+    cameraData: { site_sha256: "a".repeat(64) }, view: { renderer: {}, scene: {}, getGisAppearance: () => "realistic" },
+    buildCaptureMetadata,
+    readCaptureAvailability: async () => { if (readyError) throw readyError; return { directory: "/tmp/captures" }; },
+    captureCctvFrame: () => {
+      renderCalls++;
+      if (renderError) return Promise.reject(renderError);
+      const frame = { blob: new Blob(["png"], { type: "image/png" }), width: 1920, height: 1080 };
+      return deferredFrame ? new Promise((resolve) => { resolveFrame = () => resolve(frame); }) : Promise.resolve(frame);
+    },
+    saveCaptureFrame: async (request) => {
+      saved.push(request);
+      if (saveError) throw saveError;
+      return { filename: "GCTV_14.png", directory: "/tmp/captures" };
+    },
+    fail(error) { failures.push(error); },
+  };
+  runInNewContext(source.slice(start, end) + "\nthis.captureUi=captureUi;this.capture=captureSelectedFrame;", context);
+  await new Promise((resolve) => setImmediate(resolve));
+  context.captureUi.selected = true;
+  return { button, status, saved, failures, context, renderCalls: () => renderCalls,
+    finishFrame: () => resolveFrame(), change() {
+      selection = { ...selection, directionId: "direction-b", config: { position: [9, 9], height_m: 9 } };
+      placements = [];
+    } };
+}
+
+test("capture uses the original camera and placement snapshot while PNG encoding is pending and ignores duplicate clicks", async () => {
+  const f = await fixture({ deferredFrame: true });
+  const first = f.context.capture();
+  assert.equal(f.button.disabled, true);
+  assert.equal(f.renderCalls(), 1);
+  f.change();
+  await f.context.capture();
+  assert.equal(f.renderCalls(), 1);
+  f.finishFrame();
+  await first;
+  assert.equal(f.saved.length, 1);
+  assert.equal(f.saved[0].gctvNumber, 14);
+  assert.equal(f.saved[0].metadata.camera.direction_id, "direction-a");
+  assert.deepEqual(f.saved[0].metadata.camera.config.position, [1, 2]);
+  assert.equal(f.saved[0].metadata.placement_snapshot.placements[0].id, "obstacle-1");
+  assert.match(f.status.textContent, /저장 완료.*GCTV_14.png/);
+  assert.equal(f.button.disabled, false);
+});
+
+test("renderer and server save failures remain local to capture and allow retry without disposing editing", async () => {
+  for (const option of [{ renderError: new Error("GPU readback") }, { saveError: new Error("disk full") }]) {
+    const f = await fixture(option);
+    await f.context.capture();
+    assert.match(f.status.textContent, /촬영 저장 실패/);
+    assert.equal(f.status.dataset.state, "error");
+    assert.equal(f.context.captureUi.busy, false);
+    assert.equal(f.button.disabled, false);
+    assert.deepEqual(f.failures, []);
+    assert.equal(f.context.disposed, false);
+  }
+});
+
+test("unavailable storage and unfinished edits do not render or upload a misleading capture", async () => {
+  const unavailable = await fixture({ readyError: new Error("저장 폴더 없음") });
+  await unavailable.context.capture();
+  assert.equal(unavailable.renderCalls(), 0);
+  assert.equal(unavailable.button.disabled, true);
+  assert.match(unavailable.status.textContent, /저장 폴더 없음/);
+  const editing = await fixture();
+  editing.context.mode = "obstacle";
+  await editing.context.capture();
+  assert.equal(editing.renderCalls(), 0);
+  assert.equal(editing.saved.length, 0);
+  assert.match(editing.status.textContent, /배치를 확정하거나 취소/);
+});

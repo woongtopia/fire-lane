@@ -2,6 +2,9 @@
 import { getPhotoReference } from "../../gis/photo-reference.js";
 import { formatMillimeters } from "../display-units.js";
 import { createRotatePointer, readAngleInput, rotateKey, ROTATE_STEP_DEG } from "../../app/press.js";
+import { cubeFromGroundDrag } from "./obstacle-drag.js";
+import { captureCctvFrame } from "../../cctv/capture-frame.js";
+import { buildCaptureMetadata, readCaptureAvailability, saveCaptureFrame } from "../../cctv/capture-client.js";
 const $ = (id) => document.getElementById(id);
 const integrated = document.body.dataset.screen === 'integrated';
 // 진입 HTML이 달라도 동일한 원본 자산을 읽는다.
@@ -14,7 +17,8 @@ let poseForPoint, rayPick;
 let rotatePointer = null, rotatePointerId = null, fixedMeshes = [];
 const labelNodes = new Map();
 const cleanups = [];
-const buttonIds = ['vehicle-model','add','quick-add','perspective','top','all','road-focus', ...(integrated ? ['appearance-toggle'] : ['camera'])];
+const buttonIds = ['vehicle-model','add','quick-add','perspective','top','all','road-focus',
+  ...(integrated ? ['appearance-toggle','add-fire-engine','add-general-vehicle','add-obstacle'] : ['camera'])];
 
 function syncModel() {
   profile = models.find((model) => model.profile.model_id === selectedModelId).profile;
@@ -67,7 +71,8 @@ function cleanup() {
 function fail(error) {
   failed = true;
   try { cleanup(); } catch { /* 최초 오류 유지 */ }
-  buttonIds.forEach((id) => { $(id).disabled = true; });
+  buttonIds.forEach((id) => { if ($(id)) $(id).disabled = true; });
+  if ($('capture-cctv')) $('capture-cctv').disabled = true;
   if ($('undo')) $('undo').disabled = true;
   $('camera-picker')?.querySelectorAll('input, button').forEach((element)=>{element.disabled=true;});
   $('camera-directions')?.querySelectorAll('button').forEach((element)=>{element.disabled=true;});
@@ -100,13 +105,19 @@ function setMode(next) {
   if (view) view.controls.enabled = next === 'idle' && rotatePointerId === null;
   $('viewport').dataset.mode = next;
   $('add').setAttribute('aria-pressed', String(next === 'add'));
+  for (const [id, modelId] of [['add-fire-engine','fire-engine-medium-pump-v1'],['add-general-vehicle','sportage-2020-simplified-v1']]) {
+    $(id)?.setAttribute('aria-pressed', String(next === 'add' && selectedModelId === modelId));
+  }
+  $('add-obstacle')?.setAttribute('aria-pressed', String(next === 'obstacle'));
+  if ($('obstacle-size')) $('obstacle-size').textContent = next === 'obstacle' ? '지면을 끌어 크기를 정하세요.' : '';
   $('move').setAttribute('aria-pressed', String(next === 'move'));
   $('cancel').hidden = next === 'idle';
   $('instruction').textContent = next === 'add'
     ? '추가할 지면을 클릭하세요. 초록색은 시험 조건을 통과한 위치, 빨간색은 겹침 등으로 추가할 수 없는 위치입니다.'
-    : next === 'move' ? '선택한 차량을 옮길 지면을 클릭하세요. Esc를 누르면 원위치로 돌아갑니다.'
+    : next === 'obstacle' ? '지면의 한 모서리에서 끌어 정육면체 크기를 정하세요. 놓으면 확정하고 Esc로 취소합니다.'
+    : next === 'move' ? '선택한 객체를 옮길 지면을 클릭하세요. Esc를 누르면 원위치로 돌아갑니다.'
       : next === 'rotate' ? '보라색 고리를 끌어 방향을 조정하세요. 놓으면 확정하고 Esc로 취소합니다.'
-        : '차량은 끌어 이동하고, 선택한 차량 둘레의 보라색 고리는 끌어 회전하세요.';
+        : '객체는 끌어 이동하고, 선택한 객체 둘레의 보라색 고리는 끌어 회전하세요.';
   syncUndo();
   view?.render();
 }
@@ -150,8 +161,8 @@ function select(id) {
 function sync() {
   const records = state.snapshot().placements;
   if (selectedId && !state.get(selectedId)) selectedId = null;
-  $('count').textContent = `${records.length}대`;
-  if ($('summary-vehicles')) $('summary-vehicles').textContent = `${records.length}대`;
+  $('count').textContent = `${records.length}개`;
+  if ($('summary-vehicles')) $('summary-vehicles').textContent = `${records.length}개`;
   $('empty').hidden = records.length > 0;
   $('vehicles').replaceChildren(...records.map((record) => {
     const li = document.createElement('li'), button = document.createElement('button');
@@ -160,7 +171,10 @@ function sync() {
     button.dataset.vehicleId = record.id;
     const name = document.createElement('strong'), value = document.createElement('small');
     name.textContent = record.label;
-    value.textContent = `${record.center_m[0].toFixed(1)}, ${record.center_m[1].toFixed(1)} m`;
+    const role = record.object_role === 'fire_engine' ? '통행 대상 · 소방차'
+      : record.source_kind === 'OBSTACLE_TRIAL' ? `장애물 · 한 변 ${record.dimensions_m.length.toFixed(2)}m`
+        : '장애물 · 일반 차량';
+    value.textContent = `${role} · ${record.center_m[0].toFixed(1)}, ${record.center_m[1].toFixed(1)} m`;
     button.append(name,value);
     button.addEventListener('click', () => { cancel(); select(record.id); view.focus(record.center_m,24); });
     li.append(button); return li;
@@ -177,7 +191,7 @@ function sync() {
     $('position').dataset.east = record.center_m[0]; $('position').dataset.north = record.center_m[1];
     $('position').dataset.heading = record.heading_deg;
   } else {
-    $('selection-name').textContent = '차량 편집';
+    $('selection-name').textContent = '객체 편집';
     $('position').textContent = '';
     delete $('position').dataset.east; delete $('position').dataset.north;
     delete $('position').dataset.heading;
@@ -190,7 +204,7 @@ function sync() {
       const el=document.createElement(integrated ? 'button' : 'span');
       el.className='vehicle-label';
       if (integrated) {
-        el.type='button';el.title='시험 차량 선택 · 가까이 보기';
+        el.type='button';el.title='시험 객체 선택 · 가까이 보기';
         el.addEventListener('click',()=>{
           if (failed || disposed) return;
           const current=state.get(record.id);
@@ -221,7 +235,16 @@ function commitAdd(point, heading) {
   const result = state.add(point,heading,(record) => layer.add(record),selectedModelId);
   if (!result.ok) { say(result.reason,'error'); return false; }
   setMode('idle'); select(result.record.id);
-  say(`${result.record.label} 추가 완료 · 임시 차량 ${state.snapshot().placements.length}대`);
+  say(`${result.record.label} 추가 완료 · 시험 객체 ${state.snapshot().placements.length}개`);
+  return true;
+}
+
+function commitObstacle(candidate) {
+  const result = state.addObstacle(candidate.center_m,candidate.side_m,(record) => layer.add(record));
+  setMode('idle');
+  if (!result.ok) { say(result.reason,'error'); return false; }
+  select(result.record.id);
+  say(`${result.record.label} 추가 완료 · 한 변 ${candidate.side_m.toFixed(2)}m`);
   return true;
 }
 
@@ -316,8 +339,26 @@ function updateCandidate(clientX,clientY,forcedPoint=null) {
   const modelId=exclude ? record.model_id : selectedModelId;
   const check=state.check(hit.point,heading,exclude,modelId);
   pending={point:hit.point.slice(),heading,check};
-  layer.setCandidate(pending.point,heading,check.ok,modelId);
+  if (exclude && record.source_kind === 'OBSTACLE_TRIAL') {
+    layer.setObstacleCandidate(pending.point,record.dimensions_m.length,check.ok,heading);
+  } else layer.setCandidate(pending.point,heading,check.ok,modelId);
   say(check.ok ? '클릭하거나 드래그를 놓아 시험 배치를 확정하세요. Esc로 취소할 수 있습니다.' : check.reason,check.ok?'trial':'error');
+  view.render(); return pending;
+}
+
+function updateObstacleCandidate(clientX,clientY) {
+  const hit = view.groundPick(clientX,clientY);
+  const cube = hit.ok ? cubeFromGroundDrag(drag.ground,hit.point) : hit;
+  if (!cube.ok) {
+    pending=null; layer.clearCandidate();
+    if ($('obstacle-size')) $('obstacle-size').textContent = cube.reason;
+    say(cube.reason,'error'); view.render(); return null;
+  }
+  const check = state.checkObstacle(cube.center_m,cube.side_m);
+  pending={...cube,check};
+  layer.setObstacleCandidate(cube.center_m,cube.side_m,check.ok);
+  if ($('obstacle-size')) $('obstacle-size').textContent = `가로·세로·높이 ${cube.side_m.toFixed(2)}m`;
+  say(check.ok ? `한 변 ${cube.side_m.toFixed(2)}m · 놓으면 장애물 확정 · Esc로 취소` : check.reason,check.ok?'trial':'error');
   view.render(); return pending;
 }
 
@@ -330,7 +371,8 @@ function previewRotation() {
   }
   const check = state.check(record.center_m,heading,record.id);
   pending = {point:record.center_m.slice(),heading,check};
-  layer.setCandidate(record.center_m,heading,check.ok,record.model_id);
+  if (record.source_kind === 'OBSTACLE_TRIAL') layer.setObstacleCandidate(record.center_m,record.dimensions_m.length,check.ok,heading);
+  else layer.setCandidate(record.center_m,heading,check.ok,record.model_id);
   syncRotation();
   say(check.ok ? `방향 ${heading}° · 놓으면 회전 확정 · Esc로 취소` : check.reason,check.ok?'trial':'error');
   view.render();
@@ -367,6 +409,16 @@ function bindPointer() {
   const handleRotation=(action)=>{try {action();} catch(error) {fail(error);}};
   listen(canvas,'pointerdown',(e) => {
     if (failed || disposed || e.button!==0 || !e.isPrimary || rotatePointerId!==null || drag) return;
+    if (mode==='obstacle') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const hit=view.groundPick(e.clientX,e.clientY);
+      if (!hit.ok) {say(hit.reason,'error');return;}
+      drag={kind:'obstacle',pointerId:e.pointerId,ground:hit.point.slice(),start:[e.clientX,e.clientY],moved:false};
+      pending=null; view.controls.enabled=false;
+      canvas.setPointerCapture(e.pointerId);
+      syncUndo();
+      return;
+    }
     let handle=false;
     handleRotation(()=>{handle=rotatePointer.down(e);});
     if(failed || disposed)return;
@@ -413,10 +465,11 @@ function bindPointer() {
       e.preventDefault(); e.stopImmediatePropagation();
       if (!drag.moved && Math.hypot(e.clientX-drag.start[0],e.clientY-drag.start[1])<4) return;
       drag.moved=true; $('viewport').dataset.dragging='true';
+      if (drag.kind==='obstacle') {updateObstacleCandidate(e.clientX,e.clientY);return;}
       const hit=view.groundPick(e.clientX,e.clientY);
       if (!hit.ok) { pending=null; layer.clearCandidate(); say(hit.reason+' 기존 위치를 유지합니다.','error'); view.render(); return; }
       updateCandidate(e.clientX,e.clientY,hit.point.map((n,i)=>n+drag.origin[i]-drag.ground[i]));
-    } else if (mode!=='idle') updateCandidate(e.clientX,e.clientY);
+    } else if (mode!=='idle' && mode!=='obstacle') updateCandidate(e.clientX,e.clientY);
   },capture);
   listen(canvas,'pointerup',(e) => {
     if(rotatePointerId!==null) {
@@ -432,13 +485,18 @@ function bindPointer() {
       });
       return;
     }
-    if (!drag || drag.pointerId!==e.pointerId) return;
+    if (failed || disposed || !drag || drag.pointerId!==e.pointerId || e.button!==0 || !e.isPrimary) return;
     e.preventDefault(); e.stopImmediatePropagation();
+    if (drag.kind==='obstacle' && drag.moved) updateObstacleCandidate(e.clientX,e.clientY);
+    if (failed || disposed) return;
     const previous=drag, candidate=pending;
     drag=null;
     if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
     $('viewport').dataset.dragging='false';
-    if (previous.moved && candidate?.check.ok) commitMove(selectedId,candidate.point);
+    if (previous.kind==='obstacle') {
+      if (previous.moved && candidate?.check.ok) commitObstacle(candidate);
+      else {setMode('idle');say('유효한 크기·위치를 정하지 않아 장애물을 추가하지 않았습니다.','error');}
+    } else if (previous.moved && candidate?.check.ok) commitMove(selectedId,candidate.point);
     else {
       setMode('idle');
       if (previous.moved) say('이동할 수 없는 위치라 기존 배치를 유지했습니다.','error');
@@ -451,7 +509,8 @@ function bindPointer() {
     if(rotatePointerId!==null && (e.pointerId===undefined || rotatePointerId===e.pointerId)) {
       handleRotation(()=>{cancel();say('회전을 취소하고 기존 방향을 유지했습니다.');});
     } else if(drag && (e.pointerId===undefined || drag.pointerId===e.pointerId)) {
-      cancel(); say('이동을 취소하고 기존 위치를 유지했습니다.');
+      const obstacle=drag.kind==='obstacle';
+      cancel(); say(obstacle ? '장애물 추가를 취소했습니다.' : '이동을 취소하고 기존 위치를 유지했습니다.');
     }
   };
   listen(canvas,'pointercancel',abort,capture);
@@ -601,12 +660,59 @@ async function initialize() {
       const option=document.createElement('option');option.value=key;option.textContent=title;$('camera').append(option);
     }
   }));
+  const captureButton=$('capture-cctv'),captureStatus=$('capture-status');
+  const captureUi={ready:false,busy:false,selected:false};
+  const syncCaptureButton=()=>{
+    if(captureButton) captureButton.disabled=failed || disposed || !captureUi.ready || captureUi.busy || !captureUi.selected;
+  };
+  const captureSelectedFrame=async()=>{
+    if(!captureUi.ready || captureUi.busy || !captureUi.selected || failed || disposed)return;
+    if(mode!=='idle' || drag || rotatePointerId!==null) {
+      captureStatus.textContent='진행 중인 배치를 확정하거나 취소한 뒤 촬영해 주세요.';
+      captureStatus.dataset.state='error';return;
+    }
+    captureUi.busy=true;syncCaptureButton();
+    captureStatus.textContent='선택한 가상 시점을 촬영하고 있습니다.';captureStatus.dataset.state='loading';
+    try {
+      // PNG를 비동기 인코딩하는 동안 선택·배치가 바뀌어도 촬영 순간의 근거를 보존한다.
+      const selection=display.getSelectedCapture();
+      const option=cameraOptions.get(selection.directionId);
+      if(!option)throw new Error('선택한 GCTV 방향을 찾지 못했습니다.');
+      const metadata=buildCaptureMetadata({selection,gctvNumber:option.number,
+        placementSnapshot:state.snapshot(),site,cameraData,appearanceMode:view.getGisAppearance()});
+      const frame=await captureCctvFrame({THREE,renderer:view.renderer,scene:view.scene,camera:selection.camera});
+      if(disposed)return;
+      const saved=await saveCaptureFrame({blob:frame.blob,gctvNumber:option.number,metadata});
+      if(disposed)return;
+      captureStatus.textContent=`저장 완료 · ${saved.filename} · ${saved.directory}`;
+      captureStatus.dataset.state='ready';
+    } catch(error) {
+      if(!disposed){captureStatus.textContent=`촬영 저장 실패 · ${error.message}`;captureStatus.dataset.state='error';}
+    } finally {
+      captureUi.busy=false;
+      if(!disposed)syncCaptureButton();
+    }
+  };
+  if(captureButton && captureStatus) {
+    listen(captureButton,'click',()=>{void captureSelectedFrame();});
+    void (async()=>{
+      try {
+        const target=await readCaptureAvailability();
+        if(disposed)return;
+        captureUi.ready=true;
+        captureStatus.textContent=`저장 위치 · ${target.directory}`;captureStatus.dataset.state='ready';
+      } catch(error) {
+        if(!disposed){captureStatus.textContent=error.message;captureStatus.dataset.state='error';}
+      } finally {if(!disposed)syncCaptureButton();}
+    })();
+  }
   let previewCard=null;
   const selectCamera=(key)=>{
     if (failed || disposed) return;
     cancel();
     if (failed || disposed) return;
     const selected=cameraOptions.get(key);
+    captureUi.selected=Boolean(selected);syncCaptureButton();
     $('preview-card').hidden=!selected;
     if (selected) {
       const {config,pose}=display.select(selected.camera.id,selected.direction.id);
@@ -661,6 +767,15 @@ async function initialize() {
     say(`${profile.short_name || profile.name} 선택 · 추가할 위치를 지정하세요.`,'trial');
   });
   listen($('add'),'click',()=>{cancel();setMode('add');say('차량을 추가할 빈 지면을 클릭하세요.','trial');});
+  for(const [id,modelId] of [['add-fire-engine','fire-engine-medium-pump-v1'],['add-general-vehicle','sportage-2020-simplified-v1']]) {
+    if($(id))listen($(id),'click',()=>{
+      cancel();selectedModelId=modelId;$('vehicle-model').value=modelId;syncModel();
+      setMode('add');say(`${profile.short_name || profile.name}을 추가할 빈 지면을 클릭하세요.`,'trial');
+    });
+  }
+  if($('add-obstacle'))listen($('add-obstacle'),'click',()=>{
+    cancel();setMode('obstacle');say('지면을 끌어 정육면체 장애물의 크기를 정하세요.','trial');
+  });
   listen($('quick-add'),'click',()=>{
     cancel();
     const target=[view.controls.target.x,-view.controls.target.z];
@@ -709,7 +824,7 @@ async function initialize() {
     if(delta){e.preventDefault();const record=state.get(selectedId);cancel();commitMove(record.id,record.center_m.map((n,i)=>n+delta[i]));}
   });
   bindPointer();
-  buttonIds.forEach((id)=>{$(id).disabled=false;});
+  buttonIds.forEach((id)=>{if($(id))$(id).disabled=false;});
   $('facility-count').textContent=`원본 GIS 건물 ${site.buildings.length}개 · GCTV ${cameras.length}곳`;
   $('loading').hidden=true;
   setMode('idle');sync();
@@ -717,7 +832,7 @@ async function initialize() {
   if (integrated) {
     view.fitAll();
     if (failed || disposed) return;
-    say('통합 화면 준비 완료 · 차량 없이 시작합니다. 필요할 때 차량 추가 버튼으로 배치하세요.','trial');
+    say('통합 화면 준비 완료 · 소방차·일반 차량·장애물을 추가해 시험 배치하세요.','trial');
   } else {
     say('준비 완료 · 차량을 추가해 이동·삭제를 시험해 보세요. 실제 통행 판정은 수행하지 않습니다.','trial');
   }

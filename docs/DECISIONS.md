@@ -8170,3 +8170,20 @@ GCTV14 표시 보정의 세 대상은 동일한 `seg_uid`·형상·폭을 유지
 강제자 — `scene3d/gis/test_build_scene.py`·`test_build_expansion.py`가 고정 원점과 실제 입력의 속성·폭·결측 보존을, `test_build_road_width_review.py`·`road-width-review.test.mjs`가 표시 보정의 식별자·형상·폭·입력 해시를 확인한다. `road-junctions.test.mjs`는 최신 전체 도로의 독립 전수 비교를, `scene3d/integrated/cctv-expansion.test.mjs`는 확장 로더의 전체 포함·카메라·실패 경계를 검사한다. 현장 정확도와 사용자 PC에서의 화면 검수는 이 검사로 대신하지 않는다.
 
 재현 — 루트 README의 `3D 로컬 시연 준비` 생성·실행·검사 절차를 따른다.
+
+
+## 273. 통합 객체 도구를 분리하고 정육면체 장애물과 로컬 CCTV 촬영을 연결
+
+> 2026-10-14
+
+사용자 요청에 따라 왼쪽 사이드바는 CCTV 검색·지점 목록·저장에 사용하고, 소방차·장애물·일반차량의 추가·목록·선택 편집·Undo·자료 근거를 3D 장면 위의 별도 영역으로 옮긴다. 도구 영역이 실제 화면 높이를 차지하도록 격자 행을 나누고 기존 미리보기는 장면 안에 유지한다. 소방차의 `object_role=fire_engine`과 일반차량·정육면체의 `obstruction`을 구분하며 이 분류를 실제 통행 판정 결과로 취급하지 않는다.
+
+정육면체는 사용자가 지면의 한 모서리에서 드래그해 처음 만들 때 크기를 정한다. 화면 픽셀 대신 동·북 지면 좌표의 차이를 m로 사용하고 `max(abs(동 차이), abs(북 차이))`를 길이·폭·높이에 같은 값으로 적용한다. 드래그 방향으로 중심을 정하고 초기 방향은 북 0°로 둔다. 드래그 미리보기와 확정 모두 기존 배치 검사를 사용하며 건물·차량·장애물 겹침과 장면 범위 이탈을 거부한다. Esc·포인터 취소는 확정 기록을 보존하고 성공한 장애물 추가·이동·회전·삭제는 기존 세션 Undo에 포함한다. 도로면 이탈·실측 치수·현장 통행 판정은 별도다.
+
+선택한 GCTV 지점·방향과 확정 배치를 1920×1080 PNG로 촬영하고 같은 이름의 JSON에 촬영 조건·장면 출처·배치와 가상 자료 상태를 기록한다. 촬영용 비부착 canvas와 별도 renderer는 같은 장면·카메라를 사용하고 촬영 후 정리하며, 기존 장면·미리보기 renderer의 상태는 유지한다. DOM 이름표·화면 버튼·선택 고리·배치 미리보기·촬영 제외 표식은 PNG에 넣지 않는다. 실제 카메라와의 일치 및 렌즈 왜곡은 검증·보정하지 않고 JSON에 미검증 상태를 남긴다. AI 분석이나 공통 사진 API 실행으로 자동 연결하지 않는다.
+
+파일은 서버가 실행되는 컴퓨터에 저장한다. Windows 기본 루트는 `C:\Users\aica\_\Virtual_Environment_Image`이며 GCTV별 폴더 아래 `GCTV3_1.png`와 `GCTV3_1.json`처럼 쓴다. Linux는 `--capture-dir`로 저장소 밖 절대 경로를 지정해야 하고 사용자 Windows PC 저장은 해당 PC에서 서버를 실행해야 한다. 기존 PNG·JSON의 최댓값 다음 순번과 배타 생성을 사용해 재시작·동시 요청에서도 기존 파일을 덮어쓰지 않는다. 저장 오류는 이번 요청의 새 파일만 정리하고, 강제 종료로 남은 단독 파일도 다음 순번 계산에 포함한다. 루프백·Host와 POST의 동일 Origin·요청 크기·PNG 형식을 검사한다. 사진·조건 JSON은 장면 영속 저장·복원 기능이 아니며 현재 배치와 Undo는 새로고침하면 초기화된다.
+
+클라우드 브라우저의 촬영 대조에서 기존 작은 CCTV 미리보기의 도로가 표현용 중립 지면에 가려지는 현상을 확인했다. 캡처 전에도 발생하고 같은 renderer·카메라의 전체 화면에서는 정상이며, 중립 지면을 숨기면 작은 화면도 정상이다. 중립 지면을 배경부터 그리고 깊이를 기록하지 않도록 수정해 GCTV 1·2·20의 각 2방향에서 도로와 건물이 표시됨을 확인했다. 지면 크기·높이와 실제 도로폭·좌표·카메라 설정은 유지했다. 큰 평면의 깊이 간섭은 재현했지만 GPU 내부 정밀도 문제의 상세 원인은 추정이며 다른 PC 검증은 남아 있다. `scene3d/gis/daylight.test.mjs`는 표현 지면의 순서·깊이 처리와 기존 객체·자원 보존을 확인한다.
+
+강제자 — `scene3d/integrated/object-dock.test.mjs`가 화면 영역과 접점을, 같은 폴더의 `obstacle-placement.test.mjs`·`cctv-capture.test.mjs`가 실제 컨트롤러의 드래그·편집·Undo, 촬영 순간의 배치 기록·중복 요청·실패 후 재시도를 검사한다. `scene3d/vehicles/playground/obstacle-drag.test.mjs`·`state.test.mjs`·`model-layer.test.mjs`는 지면 치수·역방향 드래그·겹침·Undo·자원 처리를, `scene3d/cctv/capture-frame.test.mjs`·`capture-client.test.mjs`는 촬영 픽셀·보조물 제외·화면 상태 보존·메타데이터를 검사한다. `tests/test_scene3d_capture.py`는 PNG/JSON·순번·실패 보존을, `tests/test_scene3d_capture_http.py`는 실제 HTTP 저장·Host/Origin·요청 크기·저장 경로 제한과 저장 파일 비공개를, `tests/test_serve.py`는 기존 정적 서버의 경계를 검사한다. 사용자 Windows PC 저장·실제 카메라 및 현장 검증·AI 전체 통합은 미완료다. 실행은 README의 3D 로컬 시연 준비를 따른다.
