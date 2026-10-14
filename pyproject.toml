@@ -37,6 +37,13 @@ dev = [
     "pre-commit>=3.8",
 ]
 
+# PostgreSQL 연결과 DB 구조 변경 이력 관리
+db = [
+    "alembic>=1.16,<2",
+    "sqlalchemy>=2.0,<3",
+    "psycopg[binary]>=3.3,<4",
+]
+
 # ★ 단일 진입점. `python src/etl/pipeline.py` 는 cwd 에 따라 깨졌다.
 [project.scripts]
 fire-lane = "firelane.pipeline:main"
