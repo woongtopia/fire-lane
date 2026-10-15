@@ -181,7 +181,7 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false } 
     create: (options = {}) => createTrialView({ THREE, OrbitControls, container, site, ...options }) };
 }
 
-test("통합 화면은 이동 3배·회전 0.8배·WASD를 연결하며 종료하면 전역 키 구독도 정리한다", (t) => {
+test("통합 화면은 이동 3배·회전 0.5배·WASD를 연결하며 종료하면 전역 키 구독도 정리한다", (t) => {
   const original = fixture(t), plain = original.create();
   assert.equal(plain.controls.panSpeed, 1);
   assert.equal(plain.controls.rotateSpeed, 1);
@@ -190,12 +190,12 @@ test("통합 화면은 이동 3배·회전 0.8배·WASD를 연결하며 종료�
   plain.dispose(); assertReleased(original);
   const enabled = original, view = enabled.create({ navigation: true });
   assert.equal(view.controls.panSpeed, 3);
-  assert.equal(view.controls.rotateSpeed, 0.8);
+  assert.equal(view.controls.rotateSpeed, 0.5);
   assert.ok(enabled.window.events.has("keydown"));
   assert.ok(enabled.document.events.has("visibilitychange"));
   view.setMode("top"); view.focus([20, 0]); view.fitAll();
   assert.equal(view.controls.panSpeed, 3);
-  assert.equal(view.controls.rotateSpeed, 0.8);
+  assert.equal(view.controls.rotateSpeed, 0.5);
   view.dispose(); assertReleased(enabled);
   assert.equal(enabled.window.events.size, 0);
   assert.equal(enabled.document.events.size, 0);

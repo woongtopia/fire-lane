@@ -291,7 +291,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     controls.screenSpacePanning = false;
     if (navigation) {
       controls.panSpeed = 3;
-      controls.rotateSpeed = 0.8;
+      controls.rotateSpeed = 0.5;
     }
     controls.minDistance = 5;
     controls.maxDistance = Math.max(1000, sceneSpan * 12);
