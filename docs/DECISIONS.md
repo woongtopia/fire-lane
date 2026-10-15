@@ -8327,3 +8327,5 @@ Idempotency-Key는 HTTP 헤더와 DB 인덱스의 입력 범위를 제한하기 
 로컬에서 인증·자료 분리·오류·준비 상태 회귀와 별도 PostgreSQL 합성 DB의 동시 요청·실패 취소·응답 유실 후 재전송을 확인했다. 기존 DB 권한 검사도 다시 확인했다. CI에는 일회성 PostgreSQL 서비스와 별도 실제 DB 검사 단계를 연결했으며 원격 실행 결과는 아직 없다. 기능 API·S3·worker 작업 소유권·모델 준비 상태와 운영 정책 확인, 필요한 리뷰·dev 통합이 남아 있어 #247 전체 완료나 배포 완료로 기록하지 않는다.
 
 강제자 — `tests/test_api_common.py`, `tests/test_api_auth.py`, `tests/test_api_health.py`, `tests/test_api_idempotency.py`, `tests/test_api_postgres.py`가 공통 동작·권한·중복·실패 복구를 검사한다. `tests/test_api_dependencies.py`는 선택 의존성 선언과 CI의 실제 DB 검사 연결을 확인한다. `tools/test_api_postgres.py`는 기존 로컬 DB 계정으로 별도 시험 DB를 만들고 자신이 만든 DB만 제거한다. 실제 기능 통합·운영 정책·원격 승인·현장 검증은 이 자동 검사가 대신하지 않는다.
+
+**후속 별칭 보완(#291, 2026-10-15).** PR #288의 비차단 리뷰에서 Query 모델의 `AliasChoices` 두 번째 별칭으로 보낸 오류가 같은 `<field>`로 합쳐지는 문제를 확인했다. 모델의 JSON Schema에는 첫 별칭만 나타나므로, 오류 위치의 허용 이름을 수집할 때 모델 필드에 선언된 선택 별칭도 읽는다. 입력 허용 여부와 공통 오류 객체·상태·코드는 유지하며 요청의 임의 키를 허용 목록에 넣지 않는다. `tests/test_api_error_locations.py`에서 첫·두 번째·혼합 별칭의 오류 분리, 정상 요청, 미등록 키·입력값 비노출을 검사한다.
