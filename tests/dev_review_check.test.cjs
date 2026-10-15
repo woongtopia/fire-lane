@@ -119,7 +119,7 @@ test("단순 댓글은 승인을 유지하고 변경 요청·취소는 막으며
   }
 });
 
-test("네 담당자 모두 명시적인 자기 독립 작업은 면제하며 다른 사람 인프라는 primary 승인 대상이다", async () => {
+test("재웅의 명시적인 자기 독립 작업만 면제하며 다른 사람의 PR은 자기 범위 독립 작업도 primary 승인 대상이다", async () => {
   const own = ownPr();
   const h = harness({ pulls: [own], reviews: [] });
   const result = await inspectPull({ ...h, repo: context().repo, pr: own });
@@ -140,8 +140,9 @@ test("네 담당자 모두 명시적인 자기 독립 작업은 면제하며 다
     const candidate = pr({ user: { login: author } });
     const ownHarness = harness({ pulls: [candidate], files: [{ filename }], reviews: [] });
     const ownResult = await inspectPull({ ...ownHarness, repo: context().repo, pr: candidate });
-    assert.equal(ownResult.state, "success");
-    assert.deepEqual(ownResult.reviewers, []);
+    assert.equal(ownResult.state, "failure");
+    assert.deepEqual(ownResult.reviewers, [POLICY.primary]);
+    assert.equal(evaluateReview(candidate, [review()], ownResult.reviewers).state, "success");
   }
 });
 
@@ -158,7 +159,32 @@ test("API 연동 영향 선언과 다른 파일 소유자의 합집합 모두 �
   assert.equal(approved.state, "success");
 });
 
-test("공유 계약은 다른 소유자 전원 승인 대상이며 없음 선언이 소유권을 무시하지 않는다", () => {
+test("다른 사람의 PR은 다른 파트·계약 영향이 있어도 재웅 승인 하나로 판단한다", async () => {
+  // #279처럼 공동 담당 경로(src·data·web·tools·tests·docs)와 영향 선언이 섞인 실제 CODEOWNERS 범위.
+  const paths = [
+    "src/firelane/seg/vehicle.py", "data/field/parking_presence_pilot_20261013/survey_plan.json",
+    "web/index.html", "tools/parking_observation_view.py", "tests/test_parking_presence.py",
+    "docs/DECISIONS.md", ".github/workflows/contract.yml",
+  ];
+  const candidate = pr({ user: { login: "marscoolcat" }, body:
+    "영향 담당자: @gayeoniii, @diyon13, @wlsdnr052475\n영향 근거: 차량 비용과 공동 화면을 바꾼다.\n공용 문서 변경: 정책·설계" });
+  assert.deepEqual(reviewersForImpact(candidate, paths, readOwnership(paths)), ["diyon13"]);
+  const contract = [...paths, "src/contracts/cctv.py"];
+  assert.deepEqual(reviewersForImpact(candidate, contract, readOwnership(contract)), ["diyon13"]);
+  assert.equal(evaluateReview(candidate, [review()], ["diyon13"]).state, "success");
+  assert.equal(evaluateReview(candidate, [review({ user: { login: "gayeoniii" } })], ["diyon13"]).state, "failure");
+  // 재웅 판단으로 모아도 다른 사람이 남긴 수정 요청은 계속 막는다.
+  const requested = review({ id: 5, user: { login: "gayeoniii" }, state: "CHANGES_REQUESTED" });
+  assert.equal(evaluateReview(candidate, [requested, review({ id: 20 })], ["diyon13"]).state, "failure");
+  const affected = pr({ user: { login: "marscoolcat" }, changed_files: 3, body: IMPACT_NONE });
+  const h = harness({ pulls: [affected], reviews: [],
+    files: [{ filename: "nav/route.js" }, { filename: "roi/result.py" }, { filename: "scene3d/editor.js" }] });
+  const result = await inspectPull({ ...h, repo: context().repo, pr: affected });
+  assert.deepEqual(result.reviewers, ["diyon13"]);
+  assert.deepEqual(result.missing, ["diyon13"]);
+});
+
+test("재웅 PR의 공유 계약은 다른 소유자 전원 승인 대상이며 없음 선언이 소유권을 무시하지 않는다", () => {
   const paths = ["src/contracts/new.json"];
   const owners = readOwnership(paths, OWNERS);
   const reviewers = reviewersForImpact(ownPr(), paths, owners);
@@ -166,12 +192,13 @@ test("공유 계약은 다른 소유자 전원 승인 대상이며 없음 선언
   assert.equal(evaluateReview(ownPr(), [review({ user: { login: "gayeoniii" } })], reviewers).state, "failure");
 });
 
-test("공용 의존성은 팀원 승인을 면제하지만 선언한 연동 영향과 외부 기여자는 면제하지 않는다", () => {
+test("공용 의존성은 재웅 PR에서만 승인을 면제하고 선언한 연동 영향과 다른 작성자는 면제하지 않는다", () => {
   const paths = ["pyproject.toml", "uv.lock", "web/js/package.json"];
   const source = OWNERS + "\n/pyproject.toml " + KNOWN.join(" ") + "\n/uv.lock " + KNOWN.join(" ");
-  for (const author of KNOWN.map((name) => name.slice(1))) {
+  assert.deepEqual(reviewersForImpact(ownPr(), paths, readOwnership(paths, source)), []);
+  for (const author of ["gayeoniii", "marscoolcat", "wlsdnr052475"]) {
     const candidate = pr({ user: { login: author } });
-    assert.deepEqual(reviewersForImpact(candidate, paths, readOwnership(paths, source)), []);
+    assert.deepEqual(reviewersForImpact(candidate, paths, readOwnership(paths, source)), [POLICY.primary]);
   }
   const coupled = ownPr({ body: "영향 담당자: @gayeoniii\n영향 근거: 라이브러리와 ROI 입출력을 함께 바꾼다." });
   assert.deepEqual(reviewersForImpact(coupled, paths, readOwnership(paths, source)), ["gayeoniii"]);
@@ -179,20 +206,24 @@ test("공용 의존성은 팀원 승인을 면제하지만 선언한 연동 영�
   assert.ok(reviewersForImpact(outsider, paths, readOwnership(paths, source)).includes("diyon13"));
 });
 
-test("정리 선언은 Markdown 공용 문서만 면제하고 정책·설계와 HTML·계약·다른 코드는 그대로 검사한다", () => {
-  const source = OWNERS + "\n/docs/ @diyon13 @wlsdnr052475\n/outputs/ @diyon13 @wlsdnr052475";
-  const candidate = pr({ user: { login: "marscoolcat" }, body: `${IMPACT_NONE}\n공용 문서 변경: 정리` });
+test("정리 선언은 재웅 PR의 Markdown 공용 문서만 면제하고 정책·설계와 HTML·계약·다른 코드는 그대로 검사한다", () => {
+  const source = OWNERS + "\n/docs/ @diyon13 @wlsdnr052475\n/outputs/ @diyon13 @wlsdnr052475"
+    + "\n/AGENTS.md @diyon13 @wlsdnr052475\n/.github/ @diyon13 @wlsdnr052475";
+  const candidate = ownPr({ body: `${IMPACT_NONE}\n공용 문서 변경: 정리` });
   const docs = ["docs/PLAN.md", "outputs/README.md", "README.md"];
   assert.deepEqual(reviewersForImpact(candidate, docs, readOwnership(docs, source)), []);
   const policy = { ...candidate, body: `${IMPACT_NONE}\n공용 문서 변경: 정책·설계` };
   assert.deepEqual(reviewersForImpact(policy, ["docs/PLAN.md"], readOwnership(["docs/PLAN.md"], source)),
-    ["diyon13", "wlsdnr052475"]);
+    ["wlsdnr052475"]);
   for (const filename of ["docs/active.html", "AGENTS.md", ".github/dev-review-policy.json", "roi/code.py"]) {
     assert.ok(reviewersForImpact(candidate, [filename], readOwnership([filename], source)).length > 0);
   }
   const contract = ["src/contracts/example.md"];
   assert.deepEqual(reviewersForImpact(candidate, contract, readOwnership(contract, source)),
-    ["diyon13", "gayeoniii", "wlsdnr052475"]);
+    ["gayeoniii", "marscoolcat", "wlsdnr052475"]);
+  // 다른 작성자는 정리 선언이어도 재웅 승인 대상이다.
+  const other = pr({ user: { login: "marscoolcat" }, body: `${IMPACT_NONE}\n공용 문서 변경: 정리` });
+  assert.deepEqual(reviewersForImpact(other, docs, readOwnership(docs, source)), [POLICY.primary]);
   assert.throws(() => reviewersForImpact({ ...candidate, body: `${IMPACT_NONE}\n공용 문서 변경: 없음` },
     docs, readOwnership(docs, source)), /문서가 변경/);
   assert.equal(parseDocumentChange(IMPACT_NONE), "정책·설계");
@@ -247,11 +278,13 @@ test("실제 CODEOWNERS의 #281 인프라 전체 범위는 면제하고 계약·
     ["gayeoniii", "marscoolcat", "wlsdnr052475"]);
   const other = [...paths, "web/js/ui/route.js"];
   assert.deepEqual(reviewersForImpact(candidate, other, readOwnership(other)), ["marscoolcat"]);
+  assert.deepEqual(reviewersForImpact(ownPr(), ["tools/dev_review_check.cjs"],
+    readOwnership(["tools/dev_review_check.cjs"])), []);
   for (const [author, filename] of [
-    ["gayeoniii", "web/js/road-roi.js"], ["marscoolcat", "web/js/ui/route.js"],
-    ["wlsdnr052475", "scene3d/editor.js"], ["diyon13", "tools/dev_review_check.cjs"],
+    ["gayeoniii", "web/js/road-roi.js"], ["marscoolcat", "web/js/ui/route.js"], ["wlsdnr052475", "scene3d/editor.js"],
   ]) {
-    assert.deepEqual(reviewersForImpact(pr({ user: { login: author } }), [filename], readOwnership([filename])), []);
+    assert.deepEqual(reviewersForImpact(pr({ user: { login: author } }), [filename], readOwnership([filename])),
+      [POLICY.primary]);
   }
   const nonInfra = pr({ user: { login: "gayeoniii" } });
   assert.deepEqual(reviewersForImpact(nonInfra, ["src/firelane/db_config.py"],

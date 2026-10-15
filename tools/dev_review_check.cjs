@@ -145,6 +145,9 @@ function reviewersForImpact(pr, paths, ownership) {
     }
     for (const owner of external) required.add(owner.slice(1));
   }
+  // 다른 사람의 PR은 독립 작업이어도 재웅이 판단한다(DECISIONS §223 재조정).
+  // 위 계산은 본문·담당 경로 검증과 재웅 본인 PR의 승인 대상에만 쓴다.
+  if (author !== `@${login(POLICY.primary)}`) return [POLICY.primary];
   return [...required].sort();
 }
 
