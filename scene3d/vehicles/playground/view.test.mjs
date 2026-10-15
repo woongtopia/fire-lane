@@ -123,12 +123,17 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false } 
     addEventListener(name, fn) { this.events.set(name, fn); }
     removeEventListener(name, fn) { if (this.events.get(name) === fn) this.events.delete(name); }
   }
+  const window = Object.assign(new Events(), { performance: { now: () => 0 },
+    requestAnimationFrame() { return 1; }, cancelAnimationFrame() {} });
+  const document = Object.assign(new Events(), { defaultView: window, hidden: false,
+    hasFocus: () => true, activeElement: {} });
   class WebGLRenderer extends Resource {
     constructor() {
       super("renderer");
       this.shadowMap = { enabled: false };
       this.capabilities = { getMaxAnisotropy: () => 8 };
-      this.domElement = Object.assign(new Events(), { style: {}, removed: false, setAttribute() {},
+      this.domElement = Object.assign(new Events(), { ownerDocument: document, isConnected: true,
+        style: {}, removed: false, setAttribute() {},
         remove() { this.removed = true; } });
       this.renderCount = 0;
     }
@@ -139,7 +144,7 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false } 
   }
   class OrbitControls extends Events {
     constructor() {
-      super(); this.target = new Vector3(); this.disposals = 0;
+      super(); this.target = new Vector3(); this.disposals = 0; this.panSpeed = 1; this.rotateSpeed = 1; this.enabled = true;
       this.mouseButtons = { LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN };
       controlsList.push(this);
     }
@@ -172,9 +177,52 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false } 
       polygons: [[[[2, 3], [12, 3], [12, 12], [2, 12]]]] }],
   };
   const container = { clientWidth: 800, clientHeight: 600, children: [], appendChild(child) { this.children.push(child); } };
-  return { THREE, OrbitControls, container, site, resources, objects, controlsList, observers,
+  return { THREE, OrbitControls, container, site, resources, objects, controlsList, observers, window, document,
     create: (options = {}) => createTrialView({ THREE, OrbitControls, container, site, ...options }) };
 }
+
+test("통합 화면은 이동 3배·회전 0.5배·WASD를 연결하며 종료하면 전역 키 구독도 정리한다", (t) => {
+  const original = fixture(t), plain = original.create();
+  assert.equal(plain.controls.panSpeed, 1);
+  assert.equal(plain.controls.rotateSpeed, 1);
+  assert.equal(original.window.events.size, 0);
+  assert.equal(original.document.events.size, 0);
+  plain.dispose(); assertReleased(original);
+  const enabled = original, view = enabled.create({ navigation: true });
+  assert.equal(view.controls.panSpeed, 3);
+  assert.equal(view.controls.rotateSpeed, 0.5);
+  assert.ok(enabled.window.events.has("keydown"));
+  assert.ok(enabled.document.events.has("visibilitychange"));
+  view.setMode("top"); view.focus([20, 0]); view.fitAll();
+  assert.equal(view.controls.panSpeed, 3);
+  assert.equal(view.controls.rotateSpeed, 0.5);
+  view.dispose(); assertReleased(enabled);
+  assert.equal(enabled.window.events.size, 0);
+  assert.equal(enabled.document.events.size, 0);
+});
+
+test("지정 지점 보기로 전체보다 좁은 범위를 맞추고 원자료·지면 좌표·전체 보기 복귀를 보존한다", (t) => {
+  const f = fixture(t), view = f.create(), siteBefore = structuredClone(f.site);
+  const fullDistance = view.camera.position.distanceTo(view.controls.target);
+  const points = [[20, -10], [30, 0], [70, 10], [80, 20]], pointsBefore = structuredClone(points);
+  view.fitPoints(points, { maxHeight: 8, padding: 1.2 });
+  assert.deepEqual([view.controls.target.x, view.controls.target.y, view.controls.target.z], [50, 4, -5]);
+  const selectedDistance = view.camera.position.distanceTo(view.controls.target);
+  assert.ok(selectedDistance < fullDistance / 3);
+  assert.deepEqual(points, pointsBefore);
+  assert.deepEqual(f.site, siteBefore);
+  const beforeInvalid = [view.camera.position.clone(), view.controls.target.clone()];
+  for (const [invalid, options] of [[[], {}], [[[1, NaN]], {}], [points, { maxHeight: -1 }], [points, { padding: 0.5 }]]) {
+    assert.throws(() => view.fitPoints(invalid, options));
+    assert.deepEqual([view.camera.position, view.controls.target], beforeInvalid);
+  }
+  view.setMode("top"); view.fitPoints(points, { maxHeight: 8 });
+  assert.ok(view.camera.position.y > view.controls.target.y);
+  assert.ok(Math.abs(view.camera.position.x - view.controls.target.x) < 1e-9);
+  view.setMode("perspective"); view.fitAll();
+  assert.ok(Math.abs(view.camera.position.distanceTo(view.controls.target) - fullDistance) < 1e-9);
+  view.dispose(); assertReleased(f);
+});
 
 const byRole = (f, role) => f.objects.filter((object) => object.userData.role === role);
 
@@ -233,6 +281,8 @@ function assertReleased(f) {
   for (const controls of f.controlsList) { assert.equal(controls.disposals, 1); assert.equal(controls.events.size, 0); }
   for (const observer of f.observers) assert.equal(observer.disconnections, 1);
   for (const canvas of f.container.children) { assert.equal(canvas.removed, true); assert.equal(canvas.events.size, 0); }
+  assert.equal(f.window.events.size, 0);
+  assert.equal(f.document.events.size, 0);
 }
 
 function photoFixture(t) {
@@ -721,7 +771,7 @@ for (const [name, options] of [
 ]) {
   test(name + " 실패도 초기화된 자원과 DOM을 정리한다", (t) => {
     const f = fixture(t, options);
-    assert.throws(() => f.create({ gisAppearance: true }), /failure/);
+    assert.throws(() => f.create({ gisAppearance: true, navigation: true }), /failure/);
     assertReleased(f);
     for (const object of byRole(f, "gis_min_width_band")) {
       assert.deepEqual(object.geometry.getAttribute("uv").array, object.geometry.originalUv);
@@ -730,7 +780,7 @@ for (const [name, options] of [
 }
 
 test("일부 텍스처 정리가 실패해도 다른 자원·renderer·DOM을 빠짐없이 정리한다", (t) => {
-  const f = fixture(t, { failDispose: true }), view = f.create({ gisAppearance: true });
+  const f = fixture(t, { failDispose: true }), view = f.create({ gisAppearance: true, navigation: true });
   assert.throws(() => view.dispose(), AggregateError);
   view.dispose(); assertReleased(f);
 });

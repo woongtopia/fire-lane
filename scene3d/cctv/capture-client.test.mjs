@@ -1,0 +1,136 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildCaptureMetadata, openCaptureFolder, readCaptureAvailability, saveCaptureFrame } from "./capture-client.js";
+
+const response = (data, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => data });
+const saved = { filename: "GCTV_14_20261014_153000.png", directory: "/tmp/test-captures", width: 1920, height: 1080 };
+
+test("folder opening sends only the selected GCTV number in an explicit POST", async () => {
+  const opened = { opened: true, gctv_number: 14, directory: "C:\\촬영 저장\\GCTV14" };
+  let calls = 0;
+  const result = await openCaptureFolder({ gctvNumber: 14, fetcher: async (url, options) => {
+    calls++;
+    assert.equal(url, "/api/scene3d/captures/open-folder");
+    assert.equal(options.method, "POST");
+    assert.equal(options.headers["Content-Type"], "application/json");
+    assert.deepEqual(JSON.parse(options.body), { gctv_number: 14 });
+    assert.ok(options.signal instanceof AbortSignal);
+    return response(opened);
+  } });
+  assert.deepEqual(result, opened);
+  assert.equal(calls, 1);
+});
+
+test("folder opening rejects invalid numbers before sending a request", async () => {
+  for (const gctvNumber of [undefined, true, 0, 1.5, 1000000, "../outside"]) {
+    await assert.rejects(openCaptureFolder({ gctvNumber, fetcher: () => assert.fail("must not fetch") }), /GCTV 번호/);
+  }
+});
+
+test("folder opening surfaces unsupported, missing and denied targets and rejects a mismatched success", async () => {
+  for (const [status, message] of [[501, "Windows PC에서만 지원"], [404, "먼저 저장해 주세요"], [403, "지정 위치 밖"]]) {
+    await assert.rejects(openCaptureFolder({ gctvNumber: 14, fetcher: async () => response({ error: message }, status) }),
+      (error) => error.message === message);
+  }
+  for (const invalid of [null, {}, { opened: false, gctv_number: 14, directory: "C:\\captures" },
+    { opened: true, gctv_number: 3, directory: "C:\\captures\\GCTV3" },
+    { opened: true, gctv_number: 14, directory: " " }]) {
+    await assert.rejects(openCaptureFolder({ gctvNumber: 14, fetcher: async () => response(invalid) }), /응답의 GCTV/);
+  }
+});
+
+test("capture availability accepts only an enabled 1920×1080 target and surfaces the server's reason", async () => {
+  const target = { available: true, directory: "/tmp/test-captures", width: 1920, height: 1080 };
+  assert.deepEqual(await readCaptureAvailability(async (url, options) => {
+    assert.equal(url, "/api/scene3d/captures");
+    assert.equal(options.cache, "no-store");
+    return response(target);
+  }), target);
+  await assert.rejects(readCaptureAvailability(async () => response({ available: false, message: "저장 폴더 미지정" })), /저장 폴더 미지정/);
+  await assert.rejects(readCaptureAvailability(async () => response({ ...target, width: 640 })), /사진 크기/);
+  await assert.rejects(readCaptureAvailability(async () => response({ message: "접근 거부" }, 403)), /접근 거부/);
+});
+
+test("capture metadata is a deep snapshot of the selected camera, trial obstacles and actual source hashes", () => {
+  const input = {
+    selection: { siteId: "gis-14", directionId: "gis-14:branch-a", settingsStatus: "TRIAL_NOT_FIELD_VERIFIED",
+      config: { position: [2, 3], height_m: 5, tilt_deg: 20, horizontal_fov_deg: 60 },
+      pose: { position: [2, 5, -3], forward: [1, 0, 0] } },
+    gctvNumber: 14, capturedAt: "2026-10-14T06:30:00.000Z", appearanceMode: "realistic",
+    placementSnapshot: { placements: [{ id: "trial-obstacle-1", source_kind: "OBSTACLE_TRIAL",
+      object_role: "obstruction", center_m: [4, 5], dimensions_m: { length: 2, width: 2, height: 2 } }],
+      value_status: "TEST", road_check: "NOT_CHECKED" },
+    site: { kind: "REAL_GIS_REVIEW", version: 1, frame: { units: "m" }, bounds: [-50, -50, 50, 50],
+      sources: [{ path: "segments.geojson", sha256: "a".repeat(64) }],
+      area_expansion: { selection: { scope_sha256: "b".repeat(64) } } },
+    cameraData: { site_sha256: "c".repeat(64), camera_expansion: {
+      base_cameras_sha256: "d".repeat(64), gis_expansion_sha256: "e".repeat(64) } },
+  };
+  const metadata = buildCaptureMetadata(input);
+  input.selection.config.position[0] = 999;
+  input.selection.pose.position[0] = 999;
+  input.placementSnapshot.placements[0].dimensions_m.length = 999;
+  input.site.sources[0].sha256 = "changed";
+  assert.equal(metadata.source_kind, "simulation");
+  assert.equal(metadata.camera.gctv_number, 14);
+  assert.equal(metadata.camera.direction_id, "gis-14:branch-a");
+  assert.equal(metadata.camera.config.position[0], 2);
+  assert.equal(metadata.camera.pose.position[0], 2);
+  assert.equal(metadata.camera.settings_status, "TRIAL_NOT_FIELD_VERIFIED");
+  assert.equal(metadata.camera.lens_distortion, "NOT_APPLIED_UNCALIBRATED");
+  assert.equal(metadata.placement_snapshot.placements[0].dimensions_m.length, 2);
+  assert.equal(metadata.scene.sources[0].sha256, "a".repeat(64));
+  assert.equal(metadata.scene.gis_expansion_sha256, "e".repeat(64));
+  assert.equal(metadata.validation.passability, null);
+  assert.equal(metadata.validation.ai_analysis, "NOT_RUN");
+});
+
+test("PNG upload preserves every byte across base64 chunks and sends the capture metadata once", async () => {
+  const bytes = new Uint8Array(70001).map((_, index) => index % 256);
+  const blob = new Blob([bytes], { type: "image/png" });
+  const metadata = { kind: "test", camera: { direction_id: "branch-b" } };
+  let calls = 0;
+  const result = await saveCaptureFrame({ blob, gctvNumber: 14, metadata, fetcher: async (url, options) => {
+    calls++;
+    assert.equal(url, "/api/scene3d/captures");
+    assert.equal(options.method, "POST");
+    assert.equal(options.headers["Content-Type"], "application/json");
+    const body = JSON.parse(options.body);
+    assert.equal(body.gctv_number, 14);
+    assert.deepEqual(body.metadata, metadata);
+    assert.deepEqual(new Uint8Array(Buffer.from(body.image_base64, "base64")), bytes);
+    return response(saved, 201);
+  } });
+  assert.equal(calls, 1);
+  assert.deepEqual(result, saved);
+});
+
+test("save errors and malformed completion responses are rejected without silent retries", async () => {
+  const blob = new Blob(["png"], { type: "image/png" });
+  let calls = 0;
+  const fetcher = async () => { calls++; return response({ message: "저장 공간 부족" }, 500); };
+  await assert.rejects(saveCaptureFrame({ blob, gctvNumber: 1, metadata: {}, fetcher }), /저장 공간 부족/);
+  assert.equal(calls, 1);
+  await assert.rejects(saveCaptureFrame({ blob, gctvNumber: 1, metadata: {}, fetcher: async () => response({}, 201) }), /파일 정보/);
+  await assert.rejects(saveCaptureFrame({ blob, gctvNumber: 0, metadata: {}, fetcher }), /GCTV 번호/);
+  assert.equal(calls, 1);
+});
+
+test("GET and POST preserve the server's string error and structured message without exposing object coercion", async () => {
+  const blob = new Blob(["png"], { type: "image/png" });
+  for (const [body, expected] of [
+    [{ error: "촬영 저장 요청 시간이 초과됐습니다." }, "촬영 저장 요청 시간이 초과됐습니다."],
+    [{ error: { message: "저장 권한이 없습니다." } }, "저장 권한이 없습니다."],
+    [{ message: "명시한 설명", error: "다른 설명" }, "명시한 설명"],
+    [{ error: { code: "NO_MESSAGE" } }, "촬영 저장 요청 실패 (HTTP 500)."],
+    [null, "촬영 저장 요청 실패 (HTTP 500)."],
+  ]) {
+    const fetcher = async () => response(body, 500);
+    for (const operation of [
+      () => readCaptureAvailability(fetcher),
+      () => saveCaptureFrame({ blob, gctvNumber: 14, metadata: {}, fetcher }),
+    ]) {
+      await assert.rejects(operation, (error) => error.message === expected);
+    }
+  }
+});

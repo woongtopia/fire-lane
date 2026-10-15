@@ -66,6 +66,7 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
       button.disabled = entry.directionCount === 0;
       name.textContent = `GCTV ${entry.number} · ${entry.directionCount}방향`;
       detail.textContent = address(entry);
+      button.title = `${name.textContent} · ${detail.textContent}`;
       button.append(name, detail); item.append(button); return item;
     }));
     list.scrollTop = scrollTop;

@@ -143,7 +143,7 @@ test('실제 고리 드래그는 잡은 방위에서 1°로 미리보기하고 �
   assert.equal(down.defaultPrevented,true);assert.equal(down.stopped,true);
   assert.equal(f.context.rotatePointerId,1);assert.equal(f.context.view.controls.enabled,false);
   assert.equal(f.context.mode,'idle','움직이기 전에는 회전을 시작하지 않는다');
-  assert.equal(f.get('rotate').disabled,true);assert.equal(f.get('undo').disabled,true);
+  assert.equal(f.get('rotation-heading').disabled,true);assert.equal(f.get('undo').disabled,true);
   assert.equal(f.handlePicks[0].occluders,f.fixedMeshes);
   assert.equal(f.canvas.listeners.get('pointerdown')[0].options.capture,true);
 
@@ -161,7 +161,7 @@ test('실제 고리 드래그는 잡은 방위에서 1°로 미리보기하고 �
   assert.equal(f.state.get(f.id).heading_deg,54);assert.equal(f.records.get(f.id).heading_deg,54);
   assert.equal(f.state.undoInfo().count,history.count+1);assert.equal(f.state.undoInfo().next.kind,'ROTATE');
   assert.equal(f.moves.length,1);assert.equal(f.context.selectedId,f.id);assert.equal(f.layer.handle.heading_deg,54);
-  assert.equal(f.get('rotate').disabled,false);assert.equal(f.get('undo').disabled,false);
+  assert.equal(f.get('rotation-heading').disabled,false);assert.equal(f.get('undo').disabled,false);
   f.context.undoLastEdit();
   assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
   assert.equal(f.records.get(f.id).heading_deg,25);assert.equal(f.context.selectedId,null);
@@ -286,3 +286,58 @@ for(const stage of ['시작','확정']) {
     assert.equal(f.moves.length,0);
   });
 }
+
+const rightPointer=(x,changes={})=>pointer(0,{radius:0,clientX:x,clientY:0,button:2,buttons:2,...changes});
+
+test('선택 객체 중심의 우클릭 가로 드래그는 화면을 움직이지 않고 한 번 회전·Undo한다',()=>{
+  const f=fixture({heading:25}),before=f.state.snapshot(),history=f.state.undoInfo();
+  f.context.rayPick=()=>({id:f.id});
+  const down=f.emit('pointerdown',rightPointer(0));
+  assert.equal(down.stopped,true);assert.equal(f.context.view.controls.enabled,false);
+  assert.equal(f.handlePicks.length,0,'객체 몸체는 고리를 맞히지 않아도 된다');
+  f.emit('pointermove',rightPointer(60));
+  assert.equal(f.layer.candidate.heading,55);assert.equal(f.layer.candidate.ok,true);
+  assert.deepEqual(f.state.snapshot(),before);
+  f.emit('pointerup',rightPointer(60,{button:0}));
+  assert.equal(f.context.rotatePointerId,1,'다른 버튼을 놓아도 회전을 확정하지 않는다');
+  f.emit('pointerup',rightPointer(60,{buttons:0}));
+  assertIdle(f);assert.equal(f.state.get(f.id).heading_deg,55);
+  assert.equal(f.state.undoInfo().count,history.count+1);
+  f.context.undoLastEdit();assert.deepEqual(f.state.snapshot(),before);
+});
+
+test('선택하지 않은 객체·빈 곳·독립 차량 화면의 우클릭은 기존 화면 회전에 남긴다',()=>{
+  for(const hit of [null,{id:'different'}]) {
+    const f=fixture(),before=f.state.snapshot();f.context.rayPick=()=>hit;
+    const down=f.emit('pointerdown',rightPointer(0));
+    assert.equal(down.stopped,undefined);assert.equal(f.context.rotatePointerId,null);
+    assert.equal(f.context.view.controls.enabled,true);assert.deepEqual(f.state.snapshot(),before);
+  }
+  const f=fixture();f.context.integrated=false;
+  f.context.rayPick=()=>assert.fail('독립 화면의 보조 클릭은 객체를 검사하지 않는다');
+  assert.equal(f.emit('pointerdown',rightPointer(0)).stopped,undefined);
+});
+
+test('우클릭 회전은 클릭만 하면 이력이 없고 Shift의 마지막 미리보기 단위로 확정한다',()=>{
+  const f=fixture(),history=f.state.undoInfo();f.context.rayPick=()=>({id:f.id});
+  f.emit('pointerdown',rightPointer(0));f.emit('pointerup',rightPointer(0,{buttons:0}));
+  assertIdle(f);assert.deepEqual(f.state.undoInfo(),history);
+  f.emit('pointerdown',rightPointer(0));f.emit('pointermove',rightPointer(44,{shiftKey:true}));
+  assert.equal(f.layer.candidate.heading,15);
+  f.emit('pointerup',rightPointer(44,{shiftKey:false,buttons:0}));
+  assertIdle(f);assert.equal(f.state.get(f.id).heading_deg,15);
+});
+
+test('우클릭 회전도 겹침을 거부하며 Esc·포커스·포인터 취소 뒤 기존 방향을 보존한다',()=>{
+  for(const cancelKind of ['Escape','blur','pointercancel','lostpointercapture','collision']) {
+    const f=fixture(cancelKind==='collision'?{neighbor:[2.7,0]}:{}),before=f.state.snapshot(),history=f.state.undoInfo();
+    f.context.rayPick=()=>({id:f.id});
+    f.emit('pointerdown',rightPointer(0));f.emit('pointermove',rightPointer(180));
+    if(cancelKind==='Escape')f.key('Escape');
+    else if(cancelKind==='blur')f.blur();
+    else if(cancelKind==='collision')assert.equal(f.layer.candidate.ok,false);
+    else f.emit(cancelKind,{pointerId:1});
+    f.emit('pointerup',rightPointer(180,{buttons:0}));
+    assertIdle(f);assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
+  }
+});

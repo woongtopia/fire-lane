@@ -192,6 +192,53 @@ def test_nan_inside_nested_object_is_400(client):
     assert_error(post_raw(client, raw), "malformed_request")
 
 
+@pytest.mark.parametrize("raw", [
+    b'{"name": "SECRET-INPUT\\ud800"}',
+    b'{"name": "SECRET-INPUT\\udfff"}',
+    b'{"name": "SECRET-INPUT\\ud800\\ud800"}',
+    b'{"name": "SECRET-INPUT\\udc00\\ud800"}',
+    b'{"SECRET-INPUT\\ud800": "value"}',
+    b'{"items": [{"name": "SECRET-INPUT\\udc00"}]}',
+    b'{"items": [{"SECRET-INPUT\\udfff": "value"}]}',
+])
+def test_invalid_unicode_is_rejected_before_handler_without_exposing_input(raw, caplog):
+    caplog.set_level(logging.INFO, logger=audit.AUDIT_LOGGER)
+    unicode_router = api_router(permission=OPERATE)
+    called = []
+
+    @unicode_router.post("/_test/unicode")
+    def unicode_input(body: dict) -> dict:
+        called.append(True)
+        return body
+
+    with TestClient(
+        create_app(token_registry=test_registry(), feature_routers=[unicode_router]),
+        raise_server_exceptions=False,
+    ) as client:
+        response = client.post(f"{API_PREFIX}/_test/unicode", content=raw, headers={
+            "Authorization": "Bearer common-test-token", "X-Dataset-Id": "real",
+            "Idempotency-Key": "unicode-test", "Content-Type": "application/json",
+        })
+    error = assert_error(response, "malformed_request")
+    assert error["fields"] == {}
+    assert called == []
+    assert "SECRET-INPUT" not in response.text + caplog.text
+    assert "event=api_error" not in caplog.text
+
+
+@pytest.mark.parametrize("ensure_ascii", [True, False])
+def test_valid_unicode_values_and_keys_round_trip(client, ensure_ascii):
+    # ASCII JSON의 정상 surrogate pair도 해석 후에는 하나의 이모지다.
+    body = {"message": "한글 😀", "😀": ["한글", "😀"]}
+    response = client.post(
+        f"{API_PREFIX}/_test/free-json",
+        content=json.dumps(body, ensure_ascii=ensure_ascii).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+    assert response.status_code == 200
+    assert response.json() == body
+
+
 @pytest.mark.parametrize(
     "content_type",
     [None, "text/plain", "application/x-www-form-urlencoded", "application/json; charset=latin-1"],

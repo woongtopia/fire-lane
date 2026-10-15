@@ -81,6 +81,7 @@
 # 인프라·DB 기반·승인 자동화: 파일 위치가 기능 모듈 안이어도 운영 책임은 재웅.
 /AGENTS.md                  @diyon13
 /CLAUDE.md                  @diyon13
+/README.md                  @diyon13
 /.dockerignore              @diyon13
 /alembic.ini                @diyon13
 /migrations/                @diyon13  # !strict

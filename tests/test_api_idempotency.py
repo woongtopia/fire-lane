@@ -10,7 +10,7 @@ from starlette.requests import Request
 
 from contracts.api_v1 import OPERATE
 from firelane_api.app import create_app
-from firelane_api.auth import TokenRegistry
+from firelane_api.auth import Principal, RequestContext, TokenRegistry
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import (
     PostgresIdempotencyExecutor,
@@ -56,11 +56,18 @@ def test_fingerprint_input_ignores_object_order_but_preserves_arrays_and_null():
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf"),
                                   {1: "not a JSON key"}, (1, 2), {"nested": [float("nan")]},
-                                  {"not-json"}])
+                                  {"not-json"}, "\ud800", {"name": "\udfff"},
+                                  {"\ud800": "value"}, {"items": [{"\udc00": "value"}]}])
 def test_fingerprint_rejects_non_json_values_without_silent_conversion(value):
     with pytest.raises(ApiError) as error:
         canonical_json(value)
     assert error.value.code == "invalid_input"
+
+
+def test_canonical_json_preserves_valid_unicode_as_utf8():
+    value = {"이름": "한글 😀", "😀": ["한글", "😀"]}
+    expected = '{"이름":"한글 😀","😀":["한글","😀"]}'
+    assert canonical_json(value).encode("utf-8") == expected.encode("utf-8")
 
 
 @pytest.mark.parametrize("method,path", [
@@ -86,7 +93,9 @@ def test_operation_keeps_resource_identity_and_method():
 
 
 @pytest.mark.parametrize("response", [StoredResponse(500, {}), StoredResponse(204, {}),
-    StoredResponse(201, {"bad": float("inf")}), StoredResponse(201, {}, replayed=True)])
+    StoredResponse(201, {"bad": float("inf")}), StoredResponse(201, {}, replayed=True),
+    StoredResponse(201, {"items": [{"name": "\ud800"}]}),
+    StoredResponse(201, {"items": [{"\udc00": "value"}]})])
 def test_success_storage_rejects_invalid_response(response):
     with pytest.raises((ValueError, ApiError)):
         PostgresIdempotencyExecutor._validate_response(response)
@@ -115,6 +124,26 @@ def test_executor_rejects_unauthenticated_context_before_opening_database():
         PostgresIdempotencyExecutor(must_not_connect).execute(
             None, method="POST", path="/api/v1/photos", key="key", payload={}, action=lambda _: None
         )
+
+
+@pytest.mark.parametrize("payload", [
+    {"name": "SECRET-INPUT\ud800"}, {"items": [{"SECRET-INPUT\udc00": "value"}]},
+])
+def test_executor_rejects_invalid_unicode_before_opening_database(payload):
+    def must_not_connect():
+        pytest.fail("잘못된 유니코드 입력은 DB 연결 전에 거절해야 합니다.")
+
+    context = RequestContext(Principal(
+        actor_id="actor-test", role="operator", datasets=frozenset({"real"}),
+        expires_at=datetime(2099, 1, 1, tzinfo=UTC), token_id="unicode-test",
+    ), "real")
+    with pytest.raises(ApiError) as error:
+        PostgresIdempotencyExecutor(must_not_connect).execute(
+            context, method="POST", path="/api/v1/photos", key="key", payload=payload,
+            action=lambda _: pytest.fail("잘못된 입력으로 저장을 실행하면 안 됩니다."),
+        )
+    assert error.value.code == "invalid_input"
+    assert "SECRET-INPUT" not in str(error.value)
 
 
 @pytest.mark.parametrize("method", ["POST", "PUT"])

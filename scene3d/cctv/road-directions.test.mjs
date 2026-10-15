@@ -312,10 +312,16 @@ test("local GIS snapshot keeps every outward branch of the grouped junction and 
   assert.equal(first.evidence.mode, "NEAREST_ROAD_PROJECTION");
   assert.ok(first.evidence.source_building_ids.length > 0);
   const fourth = result.get("gis-cctv-site-56");
-  const roadIds = (segId) => site.roads.find((source) => source.seg_id === segId).id;
-  const north = fourth.directions.find((direction) => direction.source_road_ids[0] === roadIds("DM02470"));
-  assert.ok(north.source_road_ids.includes(roadIds("DM02470")));
-  assert.ok(north.source_road_ids.includes(roadIds("DM03261")));
+  // Display segment numbers change when the GIS is regenerated. These source
+  // IDs and coordinates identify the same two connected northbound roads.
+  const northRoad = site.roads.find((source) => source.source_id === "DM-193314-283654-JFYG");
+  const continuation = site.roads.find((source) => source.source_id === "DM-193308-283672-JFYG");
+  assert.ok(northRoad && continuation);
+  assert.deepEqual(northRoad.points, [[-2.694, 155.433], [-9.723, 176.854]]);
+  assert.deepEqual(continuation.points, [[-9.723, 176.854], [-14.341, 190.924]]);
+  const north = fourth.directions.find((direction) => direction.source_road_ids[0] === northRoad.id);
+  assert.ok(north.source_road_ids.includes(northRoad.id));
+  assert.ok(north.source_road_ids.includes(continuation.id));
   assert.equal(fourth.evidence.mode, "GROUPED_JUNCTION");
   assert.equal(fourth.evidence.grouped_node_count, 2);
   assert.ok(fourth.evidence.connector_length_m > 8 && fourth.evidence.connector_length_m < 8.3);

@@ -12,8 +12,9 @@ const moduleSources=(source)=>[...source.matchAll(/<script\s+type="module"\s+src
 test('통합 HTML은 공유 차량 컨트롤러의 기존 DOM 접점을 빠짐없이 제공한다',()=>{
   const actual=ids(html);
   assert.equal(new Set(actual).size,actual.length,'DOM ID 중복');
-  // 통합 화면은 dropdown 대신 검색·방향 picker, 닫기 대신 본문 접기를 쓴다.
-  for (const id of ids(legacy).filter((id)=>!['camera','close-preview'].includes(id))) assert.ok(actual.includes(id),`기존 접점 누락: ${id}`);
+  // 통합 화면은 검색·본문 접기·객체 우클릭 회전을 쓰며 공용 바인더는 제거한 버튼을 선택적으로 연결한다.
+  for (const id of ids(legacy).filter((id)=>!['camera','close-preview','focus','rotate','rotate-left'].includes(id))) assert.ok(actual.includes(id),`기존 접점 누락: ${id}`);
+  for (const id of ['focus','rotate','rotate-left']) assert.ok(!actual.includes(id),`제거한 버튼 잔존: ${id}`);
   assert.ok(ids(legacy).includes('camera'));
   assert.ok(!actual.includes('camera'));
   for (const id of ['camera-picker','camera-search','camera-clear','camera-result-count','camera-results',

@@ -173,7 +173,7 @@ test("미확인 폭은 생략하고 비유한 도형은 거부하며 2mm 미만 
 
 const siteUrl = new URL("./generated/site.json", import.meta.url);
 const expansionUrl = new URL("./generated/expansion.json", import.meta.url);
-test("실제 전체 GIS 1281개 도로에서 보정면을 포함하여 유한·중복 없는 표시 경계를 생성한다", {
+test("실제 전체 GIS 1282개 도로에서 결측 폭을 채우지 않고 유한·중복 없는 표시 경계를 생성한다", {
   skip: existsSync(siteUrl) && existsSync(expansionUrl) ? false : "로컬 장면 생성 자료 없음",
 }, (t) => {
   const bytes = readFileSync(siteUrl), expansion = JSON.parse(readFileSync(expansionUrl, "utf8"));
@@ -181,8 +181,12 @@ test("실제 전체 GIS 1281개 도로에서 보정면을 포함하여 유한·�
   const before = JSON.stringify(scene.roads), started = performance.now();
   const result = buildRoadBoundarySegments(scene.roads), elapsed = performance.now() - started;
   const segments = result.flatMap((item) => item.segments);
-  assert.equal(scene.roads.length, 1281);
+  assert.equal(scene.roads.length, 1282);
   assert.equal(result.length, scene.roads.filter((item) => Number.isFinite((item.width_review ?? item.width_display)?.width_m)).length);
+  const missingWidths = scene.roads.filter((item) => item.width_display.status === "MISSING_WIDTH");
+  assert.equal(missingWidths.length, 22);
+  assert.ok(missingWidths.some((item) => item.seg_id === "DM00249"));
+  for (const item of missingWidths) assert.ok(!result.some((boundary) => boundary.id === item.id));
   assert.ok(segments.length > 0);
   assert.ok(segments.flat(2).every(Number.isFinite));
   assert.ok(segments.every((segment) => lengthOf(segment) >= 0.002));
@@ -240,16 +244,17 @@ test("실제 다섯 접속부에서 안쪽 이동 후 이웃 차도에 들어오
   };
   const insidePolygons = (point, polygons) => polygons.some(([outer,...holes]) => insideRing(point,outer)
     && !holes.some((hole) => insideRing(point,hole)));
-  // 이전 출력에서 합계 1.63m의 파편이 발생한 도로 쌍과 파편 중점. 도로면 자체는 원본 자료다.
+  // 이전 출력에서 합계 1.63m의 파편이 발생한 도로 쌍과 파편 중점.
+  // 재생성으로 바뀌는 seg_id 표시 번호 대신 같은 원천 도로의 source_id를 사용한다.
   const cases = [
-    ["DM02471", "DM02473", [34.617505347,151.728263249]],
-    ["DM00895", "DM00894", [32.088745295,343.583621673]],
-    ["DM01072", "DM01070", [167.716844317,271.003125423]],
-    ["DM01888", "DM02535", [262.002757073,189.375291032]],
-    ["DM00987", "DM00991", [-212.715940192,47.581181676]],
+    ["DM-193348-283646-JFYG", "DM-193365-283644-JFYG", [34.617505347,151.728263249]],
+    ["DM-193345-283801-N84A", "DM-193395-283814-OKXU", [32.088745295,343.583621673]],
+    ["DM-193475-283791-O8MY", "DM-193495-283760-WQ35", [167.716844317,271.003125423]],
+    ["DM-193597-283676-RXXI", "DM-193577-283706-LRZT", [262.002757073,189.375291032]],
+    ["DM-193092-283542-GO22", "DM-193120-283544-GO22", [-212.715940192,47.581181676]],
   ];
   for (const [sourceId,neighbourId,oldMidpoint] of cases) {
-    const pair = [sourceId,neighbourId].map((id) => scene.roads.find((item) => item.seg_id === id));
+    const pair = [sourceId,neighbourId].map((id) => scene.roads.find((item) => item.source_id === id));
     const before = structuredClone(pair), polygons = pair[1].width_display.polygons;
     assert.ok(insidePolygons(oldMidpoint,polygons), `${sourceId} 재현점은 이웃 차도 내부여야 한다`);
     const entry = buildRoadBoundarySegments(pair)[0];

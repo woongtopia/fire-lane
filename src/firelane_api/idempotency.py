@@ -40,6 +40,7 @@ from firelane.db_config import API_ROLE
 from firelane_api import audit
 from firelane_api.auth import RequestContext, resolve_context
 from firelane_api.errors import ApiError
+from firelane_api.validation import validate_json_unicode
 
 # 명세가 길이를 정하지 않아 통신 헤더에 안전한 ASCII 1~128자로 제한한다.
 # 값 자체와 지문은 로그에 남기지 않는다. 공백/제어문자/비ASCII는 거부한다.
@@ -91,6 +92,7 @@ def canonical_json(payload: Any) -> str:
     """검증된 JSON 값만 허용하고 객체 키 순서를 고정한다. 불명확한 형 변환은 하지 않는다."""
     try:
         _validate_json(payload)
+        validate_json_unicode(payload)
         return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
     except (ValueError, TypeError, RecursionError):
         raise ApiError("invalid_input", "재전송 비교에는 유효한 JSON 값이 필요합니다.") from None

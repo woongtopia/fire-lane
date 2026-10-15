@@ -65,6 +65,12 @@ class MetricGeometryTests(unittest.TestCase):
         self.assertAlmostEqual(returned[1], builder.ORIGIN_LONLAT[1], places=9)
         self.assertEqual(builder.local_pair(projected, projected), [0, 0])
 
+    def test_published_metric_origin_agrees_with_projection_within_one_micrometre(self):
+        projected = builder.FORWARD.transform(*builder.ORIGIN_LONLAT)
+        self.assertEqual(tuple(builder.ORIGIN_METRIC), (193319.86059711163, 283487.9611762134))
+        for actual, expected in zip(projected, builder.ORIGIN_METRIC, strict=True):
+            self.assertAlmostEqual(actual, expected, delta=1e-6)
+
     def test_multipolygon_and_holes_survive_serialization(self):
         origin = (100, 200)
         polygon = Polygon(
@@ -182,6 +188,7 @@ class RealLocalInputsTests(unittest.TestCase):
         paths = {key: builder.REPO / name for key, name in builder.INPUTS.items()}
         before = {key: builder.sha256(path) for key, path in paths.items()}
         scene = builder.build_scene()
+        self.assertEqual(scene["frame"]["origin"], list(builder.ORIGIN_METRIC))
         self.assertEqual(before, {key: builder.sha256(path) for key, path in paths.items()})
         self.assertEqual(scene["selection"]["road_ids"], list(builder.SELECTED_IDS))
         selected = [road for road in scene["roads"] if road["selected"]]
@@ -196,20 +203,29 @@ class RealLocalInputsTests(unittest.TestCase):
             if road["selected"]:
                 self.assertEqual(road["points"], [builder.local_pair(builder.FORWARD.transform(*point), scene["frame"]["origin"]) for point in original["geometry"]["coordinates"]])
             display = road["width_display"]
-            self.assertEqual(display["status"], "GIS_DERIVED_MIN_WIDTH")
             self.assertEqual(display["width_m"], original["properties"]["width_min_m"])
             self.assertEqual(display["source"], original["properties"]["width_src"])
             self.assertIs(display["field_verified"], original["properties"]["width_verified"])
+            if original["properties"]["width_min_m"] is None:
+                self.assertEqual(display["status"], "MISSING_WIDTH")
+                self.assertEqual(display["polygons"], [])
+                self.assertTrue(display["reason"])
+                continue
+            self.assertEqual(display["status"], "GIS_DERIVED_MIN_WIDTH")
             band = MultiPolygon([Polygon(rings[0], rings[1:]) for rings in display["polygons"]])
             self.assertTrue(band.is_valid)
             self.assertGreater(band.area, 0)
             self.assertTrue(box(*scene["bounds"]).covers(band))
-        broad_context = next(road for road in scene["roads"] if road["seg_id"] == "DM00249")
-        self.assertFalse(broad_context["selected"])
-        self.assertEqual(broad_context["width_display"]["width_m"], 49.87)
-        self.assertEqual(broad_context["source_properties"]["n_sample"], 1)
-        self.assertIsNone(broad_context["source_properties"]["width_max_m"])
-        self.assertTrue(any("DM00249" in warning and "49.87" in warning and "표본 1개" in warning for warning in scene["warnings"]))
+        missing_context = next(road for road in scene["roads"] if road["seg_id"] == "DM00249")
+        self.assertFalse(missing_context["selected"])
+        self.assertEqual(missing_context["width_display"]["status"], "MISSING_WIDTH")
+        self.assertIsNone(missing_context["width_display"]["width_m"])
+        self.assertEqual(missing_context["width_display"]["polygons"], [])
+        self.assertEqual(missing_context["source_properties"]["n_sample"], 0)
+        self.assertIsNone(missing_context["source_properties"]["width_max_m"])
+        self.assertIsNone(missing_context["source_properties"]["width_src"])
+        self.assertEqual(missing_context["source_properties"]["unknown_reason"], "width")
+        self.assertFalse(any("DM00249" in warning and "49.87" in warning for warning in scene["warnings"]))
         self.assertAlmostEqual(scene["selection"]["route_length_m"], 198.472, places=3)
         self.assertTrue(scene["buildings"])
         self.assertTrue(all(item["height_m"] > 0 for item in scene["buildings"]))
