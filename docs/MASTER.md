@@ -2751,7 +2751,7 @@ uv run python -m firelane.datalog impact ngii1k
 
 현재 GIS 파이프라인은 파일과 `sources.yaml`을 사용한다. 새 서비스 저장은 [DB 설계](../outputs/03_데이터베이스설계서.md)의 PostgreSQL 메타데이터·분석·관제 선택·검토 이력과 비공개 S3 사진을 연결한다. 기존 GeoJSON·프로그램 공간 검색을 활용하며 PostGIS를 초기 필수로 추가하지 않는다. 실제 GIS 키·상태·버전 대응은 PLAN #106, 보관·삭제·복구는 #108, 실행 환경은 #112를 따른다.
 
-로컬 실행 기반은 #244에서 만들었다. Compose `db` 프로필(PostgreSQL 18, 127.0.0.1:15432)에 실제·가상 고정 데이터셋 `real`·`simulation`과 Alembic 적용 이력 `firelane_meta` 스키마를 둔다. 구조 변경은 `firelane_migrator`, API 저장은 `firelane_api`, 운영 조회는 `firelane_readonly`가 맡는다(DECISIONS §272). 현재 표는 공통 `api_request` 하나이며 기능 테이블 DDL·정식 서버 실행은 미구현이다. DB 도구는 pyproject의 `db` 선택 의존성이고, 비밀번호 파일 이름은 `src/firelane/db_config.py`가 정한다.
+로컬 실행 기반은 #244에서 만들었다. Compose `db` 프로필(PostgreSQL 18, 127.0.0.1:15432)에 실제·가상 고정 데이터셋 `real`·`simulation`과 Alembic 적용 이력 `firelane_meta` 스키마를 둔다. 구조 변경은 `firelane_migrator`, API 저장은 `firelane_api`, 운영 조회는 `firelane_readonly`가 맡는다(DECISIONS §272). 현재 표는 공통 `api_request` 하나이며 기능 테이블 DDL은 미구현이다. #247의 공통 API 실행·인증·중복 요청 기반은 로컬 구현했고, 기능별 API·저장 연결과 dev 통합·배포는 남아 있다(DECISIONS §278). DB 도구는 pyproject의 `db` 선택 의존성이고, 비밀번호 파일 이름은 `src/firelane/db_config.py`가 정한다.
 
 실행 전에 저장소 루트의 `.secrets/`에 계정별 비밀번호 파일 네 개를 둔다. `postgres_admin_password.txt`(관리자), `postgres_migration_password.txt`(구조 변경), `postgres_api_password.txt`(API 저장), `postgres_readonly_password.txt`(운영 조회)다. 각 파일은 영문·숫자 32자 이상 한 줄이고 UTF-8(BOM 없음)·LF 줄바꿈이며, 네 값은 모두 달라야 한다. 형식이 틀리거나 값이 겹치면 bootstrap이 DB에 접속하기 전에 이유를 출력하고 멈춘다. 파일 내용은 출력하거나 공유하지 않는다. `.secrets/`는 Git과 Docker 빌드 입력에서 제외된다.
 
@@ -2765,6 +2765,29 @@ uv run --no-sync python tools/db_check_privileges.py
 ```
 
 `--wait`는 healthcheck가 `healthy`가 될 때까지 기다리고, 실패하면 0이 아닌 종료 코드로 끝난다. 그 경우 다음 명령으로 넘어가지 않는다.
+
+**공통 API 기반과 기능 인계.** `src/firelane_api/`는 FastAPI 선택 의존성을 쓰는 서버 패키지다. GIS의 `src/firelane/`와 분리하며 기존 GIS 필수 의존성 검사는 유지한다. 헤더·역할·오류·준비 상태 이름은 `src/contracts/api_v1.py`에서 Python 기능 모듈이 재사용한다. 브라우저는 Python 파일을 직접 읽지 않고 [API 명세](../outputs/09_API명세서.md)의 HTTP 요청·응답을 사용한다.
+
+| 공통 기능 | 구현과 필요한 이유 |
+| --- | --- |
+| 요청 추적·오류·입력 검사 | `app.py`, `errors.py`, `validation.py`, `routing.py`. 요청마다 새 번호를 부여하고 실패를 같은 구조로 반환한다. JSON 오류·null·UTC·유한한 숫자 검사를 재사용해 기능별 해석 차이를 줄인다. |
+| 인증·역할·자료 분리 | `auth.py`. 토큰의 주체·만료·회수·권한을 확인하고 `RequestContext`로 허용 데이터셋을 전달한다. 두 스키마에 접근 가능한 DB 계정만으로 사용자 접근 격리가 끝나지 않기 때문에 필요하다. |
+| 중복 요청 저장 | `idempotency.py`. 같은 요청이 다시 와도 기존 결과를 반환하고, 다른 본문이면 409를 반환한다. 업무 저장과 `api_request` 결과를 한 DB 트랜잭션에서 함께 확정하거나 함께 취소한다. |
+| 준비 상태·감사 사건 | `health.py`, `audit.py`. 준비하지 못한 의존성을 드러내며 실패 기록을 한 줄의 `key=value`로 남긴다. 기본 access log는 끄고 원본 URL·토큰·본문·예외 원문을 감사 로그에 넣지 않는다. |
+
+기능 담당자는 다음 순서로 연결한다.
+
+1. `api_router(permission=READ/OPERATE/REVIEW/WORK)`로 필요한 권한별 라우터를 만들고 `features.FEATURE_ROUTERS`에 등록한다. 권한 상수는 `contracts.api_v1`에서 가져온다. READ는 GET·HEAD만 허용하며 WORK 라우터는 `/api/v1/internal/` 아래에 둔다. 권한 선언이 없는 라우터와 인증 설정이 없는 `create_app()`은 거부한다.
+2. 요청 본문은 `RequestModel`과 `FiniteFloat`·`UtcDateTime` 등 공통 형식을 재사용한다. 필수·null 허용 여부는 필드별 명세로 정한다. 저장 주체는 본문의 `actor_id` 대신 `resolve_context(request).actor_id`에서 읽고, 조회는 같은 컨텍스트의 데이터셋으로 먼저 제한한다.
+3. 공개 상태 생성 POST/PUT은 `Idempotency-Key`를 받고, 검증한 본문과 DB 저장 함수를 `execute_idempotent()`에 전달한다. 이 함수는 앱의 `idempotency_executor`를 사용한다. 저장 함수는 전달받은 `ScopedTransaction.table()`과 `execute()`로 해당 데이터셋의 표에 값을 저장하고 `StoredResponse`를 반환한다. 동기 라우터 또는 스레드 실행 경로에서 호출한다. 헤더 존재 검사만으로 업무 저장의 중복 방지가 완성되는 것은 아니다.
+4. 파일 업로드는 파일 내용 지문·검증된 메타데이터를, 동작에 영향을 주는 쿼리 인자는 정규화한 값을 요청 비교 내용에 포함한다. S3 변경은 DB 트랜잭션으로 함께 취소할 수 없으므로 기능 담당자가 실패 복구·남은 객체 정리를 연결한다. client_run_id별 업무 중복 조건도 기능 구현에서 별도로 확인한다.
+5. worker 사진 GET은 `api_router(permission=READ, worker_photo_param="photo_id")`와 서버의 현재 작업 소유권 조회 함수를 함께 연결한다. `worker_photo_authorizer`가 DB에서 현재 주체·자료·사진·실행 중인 작업·시도 번호·유효 임대를 확인해 `WorkerPhotoGrant`를 제공해야 한다. 미연결·만료·불일치는 404이며 DB 어댑터의 실제 기능 통합 검증은 남아 있다.
+
+같은 중복 요청이 동시에 들어오면 PostgreSQL의 고유 키 충돌 처리가 선행 트랜잭션의 완료를 기다린다. 선행 요청이 확정되면 같은 결과를 반환하고, 중간 실패로 취소되면 후행 요청이 실행된다. 이미 별도 저장된 `processing`·`failed` 행은 효과를 확인할 수 없어 각각 `request_in_progress`·`job_not_ready` 409로 남기며 자동 인계하지 않는다. 보관기간·재시도 기간은 #243에서 확정하고 현재 코드에는 만료·삭제 기능을 넣지 않았다.
+
+설치·토큰 설정·실행 명령은 [README의 공통 API 안내](../README.md#공통-api-로컬-실행과-확인)를 따른다. 기본 주소는 `127.0.0.1:8001`이며 현재 기능 라우터 목록은 비어 있다. `/api/v1/health`는 인증이 필요하고 DB 계정·공통 표를 실제 조회한다. DB 상태 조회의 SQL은 문장당 기본 5초로 제한해 잠금 중에도 실패를 보고한다. 이는 준비 상태 조회의 제한이며 업무 KPI나 재시도 기간이 아니다. S3·worker·model 연결이 없으면 `unknown`과 503을 반환한다. 실제 배포의 필수 의존성은 확인 후 설정하며 503을 없애기 위해 준비 상태를 임의로 바꾸지 않는다.
+
+`tests/test_api_common.py`, `test_api_auth.py`, `test_api_health.py`, `test_api_idempotency.py`가 공통 동작을 확인한다. `tools/test_api_postgres.py`는 별도 합성 시험 DB에서 실제 마이그레이션 권한을 적용하고 동시 요청·취소·재시작 후 재전송·데이터셋 격리를 검사한다. CI에도 별도 PostgreSQL 서비스 검사를 연결했으나 원격 CI 실행은 아직 확인하지 않았다. `test_api_dependencies.py`는 선택 의존성 누락과 CI의 DB 검사 누락을 확인한다. 이 검증은 기능 API·S3·모델 통합, 현장 검증과 구분한다.
 
 아래 SQL과 세 가지 원칙은 이전 PostGIS 확장안의 기록이다. 현재 PostgreSQL의 실행 DDL이나 필수 PostGIS 구성으로 사용하지 않으며, `sources.yaml`을 자동으로 새 DDL로 변환한다는 계약도 확정하지 않았다.
 
@@ -2952,7 +2975,7 @@ acquire --quarantine     retired 근거가 있는 것만 내린다
 
 현재 CCTV 설치 지점 식별 계약은 `src/contracts/cctv.py`의 `cctv_site_id`다. 웹의 각 지점에 같은 이름의 속성으로 발행하며 현재 104지점에 고유값이 있다. 기존 좌표 집계 기준(EPSG:4326 소수 6자리)과 UUIDv5를 사용해 행 순서·재발행·대수 변경에도 유지한다. 좌표 정정 시 기존 참조 이관이 필요하며 개별 카메라 ID나 SQLite PK 구현을 뜻하지 않는다. ID는 데이터에 보존하되 원본·데모 CCTV 정보창에는 표시하지 않는다(DECISIONS §192).
 
-`src/contracts/`는 새 파트 간 계약을 둘 위치다. 예전 영상·관측 실행 모델과 전용 검사는 제거했다. 현재 등록 사진의 폭 근거는 `src/contracts/photo_width.schema.json`으로 검사하지만 정식 ROI·공통 서버·내비 인계 계약의 구현은 남아 있다. 9월 22일의 ROI 전용 합성 결과 데모는 제거했다(DECISIONS §165). 현재 `/demo.html`의 사진 AI 또는 도면 폭 경로 비교는 별도 발표 기능이며 §20-5에서 설명한다.
+`src/contracts/`는 새 파트 간 계약을 둘 위치다. 예전 영상·관측 실행 모델과 전용 검사는 제거했다. 현재 등록 사진의 폭 근거는 `src/contracts/photo_width.schema.json`으로 검사한다. #247에서 `src/contracts/api_v1.py`에 공통 HTTP 이름·권한·오류를 구현했고 서버 연결 방법은 §18-9를 따른다. 정식 ROI·기능별 API·내비 인계 계약의 연결 검증은 남아 있다. 9월 22일의 ROI 전용 합성 결과 데모는 제거했다(DECISIONS §165). 현재 `/demo.html`의 사진 AI 또는 도면 폭 경로 비교는 별도 발표 기능이며 §20-5에서 설명한다.
 
 현재 제품 MVP 흐름은 사진·GIS 기준 폭(실측은 독립 검증) → SegFormer 도로·장애물 구분 → 한 연속 통로의 픽셀 비율을 미터 폭으로 환산 → 공식 차량 제원과 비교한 4색 화면 상태 → 최종 유효 판단의 불가 제외·노랑 후순위 거리 기반 우회 경로 1개 → GIS 표시와 CCTV 현장 사진 팝업이다. GIS 선택 저장·사람 검토 기록과 반영은 이번 구현 목표다. Android 동일 경로·ROI 변화 감지는 후속이다. 로컬 분석 도구에서는 GIS를 기본 기준으로 사용하고 실측 입력은 선택 비교로 유지한다(DECISIONS §167·DECISIONS §170).
 

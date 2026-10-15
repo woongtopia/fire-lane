@@ -27,6 +27,8 @@
 
 **현재 구현** GIS·차량비용 Dijkstra 배치와 웹 출발·도착 지정·단일 경로 표시를 유지한다. 사용자 지시로 예전 CV·관측 API와 전용 계약·실행 설정을 현재 트리에서 제거했다(DECISIONS §145). [로컬 사진 분석 화면](web/README.md#로컬-사진-ai-분석)에서 사진을 선택하고 AI 분석 버튼을 누르면 로컬 SegFormer 분할·도로 경계·7개 측정선·연결 마스크 후보와 조건부 GIS 폭 초안을 함께 만든다(DECISIONS §172). 미확인 초안과 사람이 경계·통로를 확인한 기존 두 점·네 점 비교 흐름을 구분하며, 실측 기준은 선택 비교용이다. 차량 제원·GIS 가정 추정은 접힌 별도 참고 실험이다. 실제 같은 통로의 검증·도로 전체의 물리적 최소 폭·보정·통행 판정·정식 관측 저장과 전체 서비스 통합은 남아 있다. 웹 경로·도로명 호버·Windows JS 검사 수정은 PR #187로 dev `97140a7`에 통합됐다. 요구사항은 [PRD](docs/PRD.md), 실제 상태는 [MASTER](docs/MASTER.md), 미정과 실행 순서는 [PLAN](docs/PLAN.md)을 본다.
 
+**공통 API 기반** [#247](https://github.com/woongtopia/fire-lane/issues/247)의 `src/firelane_api/`에 요청 번호·공통 오류·인증·자료 접근 분리·PostgreSQL 중복 요청 처리·준비 상태 조회를 로컬 구현했다. 기능 담당자의 사진·분석·경로 API 연결, dev 통합과 배포는 남아 있다. 아래 공통 API 실행 안내와 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)를 따른다.
+
 **MVP 발표 화면** `/demo.html`은 주변 연결 도로를 포함한 동명동 전체 도로의 차량 전폭 비교와 일반·소방차 경로 비교를 제공한다. 등록한 가림 처리 사진 7장·5도로의 AI 추정 폭을 기본으로 비교하며, 사진별 근거를 검증해 색상과 예상 경로를 갱신한다(DECISIONS §202). 하나라도 폭이 부족하면 제외하고 일부 산출 불가·실패는 미확인으로 제외한다. AI 비교를 끄면 도면 폭을 사용하며, 차량 폭을 줄여 통과 조건을 충족한 도로는 최단 경로 후보로 복귀한다. 도로 호버에는 사진별 **최소 통행 폭(추정)**과 사진 내 최소 위치·분석 범위를 표시한다(DECISIONS §199). `road-minimum.js`가 사진 분석 영역의 모든 마스크 행과 인접 행 교집합을 검사해, 끝까지 이어지는 후보 중 병목이 가장 넓은 통로의 최소 폭을 계산한다. 정적 배포에서는 최초 API 404일 때 저장된 분석 결과를 읽고 기록 시각을 표시한다(DECISIONS §203). 사진 영역 안의 미확인 추정이며 도로 전체 최소 폭·실차 통행 검증과 구분한다. 기본 GIS 판정·발행 데이터·golden은 유지한다. 실행 방법은 [웹 안내](web/README.md#데모-도로의-이미지-추정-통행-폭)를 따른다.
 
 **가연 파트 개발 재개** [진행 기록](docs/ROI_PROGRESS.md)에 진행 범위·보완 항목·다음 작업·회차별 결과를 이어서 남긴다. 개발 전 마지막 기록을 확인하고 작업 후 같은 파일을 갱신한다. 팀의 요구·실행 항목 정본은 아래 문서 체계를 유지한다.
@@ -110,7 +112,7 @@ uv run python -m pytest tests/test_doc_style.py tests/test_reproducibility.py -q
 
 AI는 [AGENTS.md](AGENTS.md)의 시작 흐름에 따라 역할·현재 브랜치·로컬 변경·기존 구현을 확인하고 작은 기능부터 구현·검사한다. 첨부만으로 구현을 시작하거나 문서의 미정 사항을 확정하지 않는다. 첫 기능에 필요한 모델·사진·GIS 원자료가 없으면 해당 입력을 확인하면서 독립 작업을 진행한다. 기존 GIS·로컬 분석·3D 화면과 새 공통 API·PostgreSQL·S3·가상 촬영 연동의 구현 상태를 대조한다. 역할 개정만으로 브랜치·CODEOWNERS·배포 권한이 변경되지는 않는다.
 
-### GIS와 검사 도구의 Python 개발 환경 준비
+### GIS·공통 API와 검사 도구의 Python 개발 환경 준비
 
 PowerShell과 Git Bash 모두 저장소 루트에서 다음 명령을 실행한다.
 
@@ -120,7 +122,7 @@ uv sync --locked --all-extras
 git config core.hooksPath .githooks   # 커밋 시점 방어. 클론 후 1회
 ```
 
-`uv.lock`은 직접·간접 의존성의 정확한 버전과 배포 파일 해시를 기록하는 잠금 파일이다. 팀원이 같은 의존성 기준으로 설치하도록 `pyproject.toml`과 함께 Git으로 공유하며 유지한다. 삭제하거나 손으로 편집하지 않는다. 의존성을 바꿀 때는 uv로 갱신하고 `uv lock --check`로 선언과 잠금의 일치를 확인한다. `--locked`는 잠금 갱신이 필요한 상태에서 설치를 중단하고, `--all-extras`는 현재 GIS와 개발·검사 도구를 함께 설치한다. 예전 CV·API 전용 의존성은 제거했다. 로컬 사진 AI 데모는 별도의 기존 모델·Python 환경을 사용하며 준비된 PC의 실행 방법은 `web/README.md`를 따른다. 정식 ROI·공통 API 의존성 채택은 별도 작업이다. 새 3D 앱의 실행 환경까지 준비됐다는 뜻은 아니다.
+`uv.lock`은 직접·간접 의존성의 정확한 버전과 배포 파일 해시를 기록하는 잠금 파일이다. 팀원이 같은 의존성 기준으로 설치하도록 `pyproject.toml`과 함께 Git으로 공유하며 유지한다. 삭제하거나 손으로 편집하지 않는다. 의존성을 바꿀 때는 uv로 갱신하고 `uv lock --check`로 선언과 잠금의 일치를 확인한다. `--locked`는 잠금 갱신이 필요한 상태에서 설치를 중단하고, `--all-extras`는 현재 GIS·DB·공통 API와 개발·검사 도구를 함께 설치한다. 신규 API는 `api` 선택 의존성, PostgreSQL 연결은 `db` 선택 의존성을 사용한다. 로컬 사진 AI 데모는 별도의 기존 모델·Python 환경을 사용하며 준비된 PC의 실행 방법은 `web/README.md`를 따른다. 정식 ROI와 새 3D 앱의 실행 환경까지 준비됐다는 뜻은 아니다.
 
 `uv pip install -e .` 은 쓰지 않는다. `[build-system]` 이 있으므로 위 `uv sync`가
 현재 저장소를 editable로 설치한다. 데이터 재생성 없이 기존 웹을 확인할 때는 다음 명령을 쓴다.
@@ -128,6 +130,40 @@ git config core.hooksPath .githooks   # 커밋 시점 방어. 클론 후 1회
 ```powershell
 uv run python tools/serve.py        # 캐시 없는 개발 서버
 ```
+
+### 공통 API 로컬 실행과 확인
+
+공통 API는 기능 담당자가 같은 인증·오류·저장 규칙을 재사용하는 기반이다. 현재 제공하는 실제 주소는 `GET /api/v1/health`이며, 사진·분석·경로 라우터는 아직 등록하지 않았다. `tools/serve.py`의 로컬 사진 분석 서버와 별도로 실행한다.
+
+먼저 위 의존성을 설치하고 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)의 기존 DB·계정·마이그레이션을 준비한다. 운영자가 제공한 토큰 설정을 Git에서 제외되는 `.secrets/api_tokens.json`에 UTF-8로 둔다. 최상위 구조는 `{"tokens": [...]}`이고 목록의 각 항목은 다음 값을 가진다.
+
+| 필드 | 내용 |
+| --- | --- |
+| `token_id`, `actor_id` | 토큰을 관리할 식별자와 사용자·작업자 식별자 |
+| `token_sha256` | 토큰 원문의 SHA-256 지문, 소문자 16진수 64자리. 원문은 파일에 저장하지 않는다. |
+| `role` | `viewer`, `operator`, `reviewer`, `worker` 중 하나 |
+| `datasets` | 접근할 데이터셋 목록. `real`, `simulation` 중 허용된 값 |
+| `expires_at` | 운영자가 명시한 UTC ISO 8601 만료시각. `Z` 또는 `+00:00` 필수 |
+| `revoked`, `disabled` | 선택 boolean. 회수·사용 중지 여부이며 생략하면 `false` |
+
+토큰 발급 방식과 만료기간 정책은 #243에서 확정한다. 프로그램은 만료일을 임의로 정하지 않으며, 토큰 파일을 요청마다 다시 읽어 회수·권한 변경을 적용한다. 읽기 실패 시 이전 설정으로 계속 허용하지 않고 503을 반환한다. 토큰 원문은 저장소·프런트엔드 번들·로그에 넣지 않는다.
+
+```powershell
+uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json
+```
+
+기본 주소는 `http://127.0.0.1:8001`이고 `--port`로 포트만 바꿀 수 있다. 이 명령은 같은 PC에서 확인하는 용도다. 인증 설정이 없거나 잘못되면 서버 시작을 거부한다. 요청에는 `Authorization: Bearer <토큰 원문>`과 `X-Dataset-Id: real` 또는 `simulation`이 필요하다. 토큰이 없거나 만료되면 401, 역할·데이터셋 권한이 부족하면 403이다. 오류의 `request_id`는 응답 헤더 `X-Request-Id`와 같아 실패한 요청을 찾는 번호표가 된다.
+
+`health`는 API와 DB를 실제로 확인하고, 아직 연결하지 않은 저장소·작업자·모델을 `unknown`으로 표시한다. 따라서 현재 기본 실행의 HTTP 503은 필수 구성요소가 아직 준비되지 않았다는 정상적인 보고다. 서버 실행 성공이나 health 응답 속도가 전체 기능 완료·5초 KPI 달성을 뜻하지 않는다.
+
+```powershell
+uv run --no-sync pytest tests -q -k api
+uv run --no-sync python tools/test_api_postgres.py
+```
+
+첫 명령은 API 관련 검사를 실행하며, 별도 시험 DB 연결이 없으면 실제 PostgreSQL 검사는 건너뛴다. 둘째 명령은 실행 중인 기존 로컬 DB와 `.secrets/`의 관리자·API 비밀번호로 `firelane_api_test_<UUID>` 전용 DB를 새로 만들고, 실제 동시 요청·실패 취소·재전송·접근 분리를 검사한 뒤 자신이 만든 DB만 제거한다. 기존 `firelane` DB의 표와 자료는 수정하지 않는다. 합성 시험용 저장 결과이며 실제 사진이나 업무 자료를 처리한 결과가 아니다. 기능 라우터의 연결 방법과 보장 범위는 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)에 둔다.
+
+### 변경한 기능과 전체 검사
 
 수정한 기능은 관련 테스트부터 확인한다. 아래 통합 검사에서 `--fast`는 원천 데이터 파이프라인 전량 실행을 생략한다. 전량 검사는 실제 입력과 산출물 덮어쓰기 범위를 확인한 뒤 실행한다.
 Windows에서 아래 `bash` 명령은 **Git Bash**에서 실행한다. PowerShell의 `bash`가 WSL을 가리키면 Git Bash를 열어 실행한다.

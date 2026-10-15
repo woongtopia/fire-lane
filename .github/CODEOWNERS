@@ -85,6 +85,9 @@
 /alembic.ini                @diyon13
 /migrations/                @diyon13  # !strict
 /src/firelane/db_config.py  @diyon13  # !strict
+/src/firelane_api/          @diyon13  # !strict
+/tests/test_api_*.py        @diyon13  # !strict
+/tools/test_api_postgres.py @diyon13  # !strict
 /tools/db_bootstrap.py      @diyon13  # !strict
 /tools/db_check_privileges.py @diyon13  # !strict
 /tests/test_db_tools.py     @diyon13  # !strict

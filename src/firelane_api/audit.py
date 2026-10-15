@@ -1,0 +1,79 @@
+"""기계가 읽는 감사 사건. 한 줄에 한 사건을 key=value로 남긴다.
+
+사람이 읽는 진행 안내(firelane_api 로거)와 분리한다(AGENTS §4 로깅).
+
+- 키는 FIELDS에 적은 것만 남긴다. 토큰·비밀번호·서명 URL·요청 본문은 키 목록에
+  없으므로 실수로 넘겨도 남지 않고, 버린 개수만 dropped로 남긴다.
+- 값은 ASCII 퍼센트 인코딩으로 적는다. Windows cp949 콘솔에서도 깨지지 않고
+  공백·줄바꿈을 섞어 가짜 사건을 만드는 것을 막는다.
+- 로그 출력이 실패해도 요청 처리를 멈추지 않는다.
+
+IN    사건 이름과 키·값
+OUT   firelane_api.audit 로거의 INFO 한 줄
+PARAM FIELDS(허용 키와 출력 순서), MAX_VALUE_LENGTH
+"""
+from __future__ import annotations
+
+import logging
+from collections.abc import Mapping
+from contextvars import ContextVar
+from urllib.parse import quote
+
+AUDIT_LOGGER = "firelane_api.audit"
+AUDIT_SCOPE_KEY = "firelane.audit"
+CURRENT_REQUEST_ID: ContextVar[str | None] = ContextVar("firelane_request_id", default=None)
+
+# 허용 키와 출력 순서. 새 키는 여기에만 추가한다.
+FIELDS = (
+    "request_id",
+    "method",
+    "route",
+    "status",
+    "duration_ms",
+    "actor_id",
+    "token_id",
+    "role",
+    "dataset",
+    "outcome",
+    "reason",
+    "error",
+)
+
+# 값 하나의 최대 길이. 넘으면 잘라 끝에 ~ 를 붙인다.
+MAX_VALUE_LENGTH = 200
+
+# 인코딩하지 않고 그대로 두는 문자(영문·숫자 외)
+_SAFE_CHARS = "._:/@+-"
+
+_logger = logging.getLogger(AUDIT_LOGGER)
+
+
+def _encode(value: object) -> str:
+    text = str(value)
+    if len(text) > MAX_VALUE_LENGTH:
+        text = text[:MAX_VALUE_LENGTH] + "~"
+    return quote(text, safe=_SAFE_CHARS) or "-"
+
+
+def format_event(event: str, fields: Mapping[str, object]) -> str:
+    """사건 한 줄을 만든다. 값이 None인 키는 생략한다."""
+    parts = [f"event={_encode(event)}"]
+    for key in FIELDS:
+        value = fields.get(key)
+        if value is not None:
+            parts.append(f"{key}={_encode(value)}")
+    dropped = sum(1 for key in fields if key not in FIELDS)
+    if dropped:
+        parts.append(f"dropped={dropped}")
+    return " ".join(parts)
+
+
+def emit(event: str, **fields: object) -> None:
+    """감사 사건을 남긴다. 어떤 출력 오류도 호출자에게 넘기지 않는다."""
+    try:
+        # 동기 라우터의 threadpool에도 요청 컨텍스트가 전달된다. 요청 밖 사건은 비워 둔다.
+        if "request_id" not in fields and CURRENT_REQUEST_ID.get() is not None:
+            fields["request_id"] = CURRENT_REQUEST_ID.get()
+        _logger.info(format_event(event, fields))
+    except Exception:  # 로그 실패가 본 작업을 멈추지 않게 한다(AGENTS §4)
+        pass
