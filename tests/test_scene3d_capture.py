@@ -291,6 +291,47 @@ def test_relative_capture_directory_is_rejected():
         CaptureStore(Path("relative/captures"))
 
 
+@pytest.mark.parametrize("account", ["aica_", "다른 PC 계정"])
+def test_windows_default_uses_current_account_and_preserves_explicit_directory(tmp_path, monkeypatch, account):
+    home = tmp_path / account
+    home.mkdir()
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+    monkeypatch.setattr(capture, "os", SimpleNamespace(name="nt"))
+    expected = home / "Virtual_Environment_Image"
+    store = CaptureStore()
+    assert store.root == expected
+    assert store.info()["directory"] == str(expected)
+    assert store.info()["available"] is True
+    assert not expected.exists(), "reading configuration must not create a folder"
+    explicit = tmp_path / "explicit capture folder"
+    assert CaptureStore(explicit).root == explicit
+    assert not explicit.exists()
+
+
+def test_windows_default_saves_then_opens_the_same_current_account_folder(tmp_path, monkeypatch, payload, png_bytes):
+    home = tmp_path / "aica_"
+    home.mkdir()
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+    # Only the Windows desktop launch is replaced; PNG/JSON creation uses the real filesystem.
+    opened = []
+    monkeypatch.setattr(capture, "os", SimpleNamespace(
+        name="nt", fsync=os.fsync, startfile=lambda *args: opened.append(args),
+    ))
+    store = CaptureStore()
+    assert opened == []
+    first = store.save(payload)
+    second = CaptureStore().save(payload)
+    folder = home / "Virtual_Environment_Image" / "GCTV3"
+    assert first["filename"] == "GCTV3_1.png"
+    assert second["filename"] == "GCTV3_2.png"
+    assert (folder / first["filename"]).read_bytes() == png_bytes
+    assert (folder / second["filename"]).read_bytes() == png_bytes
+    assert json.loads((folder / "GCTV3_2.json").read_text(encoding="utf-8"))["gctv_number"] == 3
+    assert store.open_folder({"gctv_number": 3})["directory"] == str(folder)
+    assert opened == [(str(folder), "explore")]
+    assert list(home.iterdir()) == [folder.parent]
+
+
 def test_capture_store_rejects_effective_root_inside_repository(tmp_path):
     repository = Path(capture.__file__).resolve().parents[1]
     link = tmp_path / "checkout-link"

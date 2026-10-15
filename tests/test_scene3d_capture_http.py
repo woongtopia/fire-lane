@@ -205,6 +205,71 @@ def test_save_failure_returns_actionable_json_with_configured_directory(
     assert not directory.exists()
 
 
+def test_save_permission_failure_then_missing_folder_recovers_without_changing_destination(
+    server, capture_body, monkeypatch,
+):
+    directory = server.capture_store.root
+    folder = directory / "GCTV3"
+    open_body = b'{"gctv_number":3}'
+    opened = []
+    # Keep actual file writes/fsync; substitute only the Windows platform/desktop launcher.
+    monkeypatch.setattr(capture, "os", SimpleNamespace(
+        name="nt", fsync=os.fsync, startfile=lambda *args: opened.append(args),
+    ))
+    original_mkdir = Path.mkdir
+
+    def denied_destination(path, *args, **kwargs):
+        if path == directory:
+            raise PermissionError(errno.EACCES, "simulated inaccessible capture directory")
+        return original_mkdir(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "mkdir", denied_destination)
+        status, _, response = request(server, "POST", body=capture_body)
+        assert status == 500
+        assert "쓸 권한" in json.loads(response)["error"]
+        assert str(directory) in json.loads(response)["error"]
+        status, _, response = request(server, "POST", path=OPEN_FOLDER_API, body=open_body)
+        assert status == 404
+        assert "먼저 저장" in json.loads(response)["error"]
+        assert str(folder) in json.loads(response)["error"]
+    assert opened == []
+    assert not directory.exists()
+    assert server.capture_store.root == directory
+
+    # Restoring permission is enough: same running server, store and configured directory.
+    status, _, response = request(server, "POST", body=capture_body)
+    assert status == 201
+    first = json.loads(response)
+    assert first["filename"] == "GCTV3_1.png", "a failed attempt must not consume a number"
+    image = directory / first["relative_path"]
+    sidecar = image.with_suffix(".json")
+    original_files = {path: path.read_bytes() for path in (image, sidecar)}
+    assert original_files[image] == base64.b64decode(json.loads(capture_body)["image_base64"])
+    metadata = json.loads(original_files[sidecar])
+    assert metadata["filename"] == first["filename"]
+    assert metadata["metadata"] == json.loads(capture_body)["metadata"]
+    assert metadata["image_sha256"] == first["image_sha256"]
+
+    status, _, response = request(server, "POST", path=OPEN_FOLDER_API, body=open_body)
+    assert status == 200
+    assert json.loads(response) == {"opened": True, "gctv_number": 3, "directory": str(folder)}
+    assert opened == [(str(folder), "explore")]
+    assert {path.name for path in folder.iterdir()} == {"GCTV3_1.png", "GCTV3_1.json"}
+
+    status, _, response = request(server, "POST", body=capture_body)
+    assert status == 201
+    second = json.loads(response)
+    assert second["filename"] == "GCTV3_2.png"
+    second_image = directory / second["relative_path"]
+    assert second_image.is_file()
+    assert json.loads(second_image.with_suffix(".json").read_text(encoding="utf-8"))["filename"] == "GCTV3_2.png"
+    for path, contents in original_files.items():
+        assert path.read_bytes() == contents, "opening the folder or saving again must preserve the first pair"
+    assert server.capture_store.root == directory
+    assert opened == [(str(folder), "explore")], "saving must not launch Explorer"
+
+
 def test_captured_png_and_metadata_are_not_served_as_static_assets(server, capture_body):
     status, _, body = request(server, "POST", body=capture_body)
     assert status == 201
@@ -228,6 +293,13 @@ def test_cloud_default_get_reports_unavailable_and_post_returns_503(capture_body
         status, _, body = request(server, "POST", body=capture_body)
         assert status == 503
         assert json.loads(body)["error"]
+
+
+def test_cli_help_displays_current_windows_account_default(capsys):
+    with pytest.raises(SystemExit) as result:
+        serve._parse_args(["--help"])
+    assert result.value.code == 0
+    assert capture.DEFAULT_WINDOWS_ROOT in capsys.readouterr().out
 
 
 def test_cli_capture_directory_is_only_absolute_outside_repo_in_scene3d_mode(tmp_path):

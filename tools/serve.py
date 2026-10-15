@@ -654,7 +654,7 @@ def _parse_args(args: list[str]) -> argparse.Namespace:
     parser.add_argument("--model-dir", type=Path, help="web mode pinned local SegFormer model directory")
     parser.add_argument("--scene3d", action="store_true", help="serve only scene3d and its contract files")
     parser.add_argument("--capture-dir", type=Path,
-                        help=f"scene3d image folder outside repository (Windows default: {DEFAULT_WINDOWS_ROOT})")
+                        help=f"scene3d image folder outside repository (Windows default: {DEFAULT_WINDOWS_ROOT.replace('%', '%%')})")
     parsed = parser.parse_args(args)
     if parsed.scene3d and parsed.host != "127.0.0.1":
         parser.error("--scene3d only supports --host 127.0.0.1")

@@ -17,7 +17,8 @@ from PIL import Image
 
 CAPTURE_API = "/api/scene3d/captures"
 OPEN_FOLDER_API = CAPTURE_API + "/open-folder"
-DEFAULT_WINDOWS_ROOT = r"C:\Users\aica\_\Virtual_Environment_Image"
+CAPTURE_DIRECTORY_NAME = "Virtual_Environment_Image"
+DEFAULT_WINDOWS_ROOT = rf"%USERPROFILE%\{CAPTURE_DIRECTORY_NAME}"
 MAX_REQUEST_BYTES = 16 * 1024 * 1024
 MAX_PNG_BYTES = 10 * 1024 * 1024
 MAX_OPEN_FOLDER_REQUEST_BYTES = 1024
@@ -55,7 +56,7 @@ class CaptureError(ValueError):
 class CaptureStore:
     def __init__(self, root: Path | None = None):
         if root is None and os.name == "nt":
-            root = Path(DEFAULT_WINDOWS_ROOT)
+            root = Path.home() / CAPTURE_DIRECTORY_NAME
         if root is not None and not root.is_absolute():
             raise ValueError("촬영 저장 폴더에는 절대 경로가 필요합니다.")
         self.root = root.resolve() if root is not None else None
