@@ -289,7 +289,10 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
     controls.enableDamping = false;
     controls.screenSpacePanning = false;
-    if (navigation) controls.panSpeed = 1.5;
+    if (navigation) {
+      controls.panSpeed = 3;
+      controls.rotateSpeed = 0.8;
+    }
     controls.minDistance = 5;
     controls.maxDistance = Math.max(1000, sceneSpan * 12);
     controls.maxPolarAngle = Math.PI / 2 - 0.02;

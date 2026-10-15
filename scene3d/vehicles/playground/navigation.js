@@ -7,7 +7,7 @@ const editing = (target) => Boolean(target?.isContentEditable
 /**
  * OrbitControls의 지면 pan과 같은 화면 오른쪽·지면 앞 방향 및 거리/FOV 배율을 쓴다.
  * 키 입력의 기준 속도는 초당 화면 높이 한 번이다. 실제 마우스의 이동 속도를 뜻하지 않는다.
- * panSpeed=1.5이면 키도 같은 배율을 적용한다. 대각선과 프레임률은 속도를 늘리지 않는다.
+ * 키도 마우스 panSpeed와 같은 배율을 적용한다. 대각선과 프레임률은 속도를 늘리지 않는다.
  */
 export function createViewNavigation({ camera, controls, element, canNavigate = () => true, onFailure }) {
   const document = element.ownerDocument, window = document.defaultView;

@@ -86,6 +86,7 @@ test("held movement is frame-rate independent, normalized diagonally and scaled 
   assert.ok(Math.abs(run(60, ["KeyW", "KeyD"]) - single) < 1e-10);
   assert.ok(Math.abs(run(60, ["KeyW"], 2) - single * 2) < 1e-10);
   assert.ok(Math.abs(run(60, ["KeyW"], 1, 1) * 1.5 - single) < 1e-10);
+  assert.ok(Math.abs(run(60, ["KeyW"], 1, 3) - single * 2) < 1e-10);
 });
 
 test("opposite keys cancel, repeat does not create multiple loops and one released diagonal key leaves the other active", () => {
