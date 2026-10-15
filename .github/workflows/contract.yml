@@ -174,6 +174,9 @@ jobs:
       - name: JS 모듈 그래프 검사
         run: node tools/js_graph_check.mjs
 
+      - name: 현장 관측 입력·저장 회귀
+        run: node --test tests/parking_observation_view.test.mjs
+
       # 3D 편집 골격(scene3d/)은 web/js 밖이라 위 두 검사가 보지 않는다.
       # 필수 체크 이름을 새로 만들지 않도록 같은 job 의 스텝으로 붙인다.
       - name: 3D 모듈 그래프 검사

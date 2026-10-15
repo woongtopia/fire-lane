@@ -51,7 +51,8 @@ const evaluate=(observations,extra={})=>widthEdgePolicy(vehicleWidth,{
 })(props(),{meters:100,...extra});
 const ids=value=>JSON.parse(value.properties.demo_photo_ids);
 
-for(const [margin,verdict,denied] of [[-.01,"blocked",true],[0,"needs_cv",false],[.5,"needs_cv",false],[.51,"clear",false]]){
+// 비용은 실제 거리 × 상태 가중치(초록 1·노랑 2)다. 차단은 가중치 없이 제외한다.
+for(const [margin,verdict,denied,cost] of [[-.01,"blocked",true,100],[0,"needs_cv",false,200],[.5,"needs_cv",false,200],[.51,"clear",false,100]]){
   test(`AI 사진 폭 여유 ${margin}m의 시연 경계와 원본 미확인 상태를 보존한다`,()=>{
     const input=observation("alley",required+margin),before=structuredClone(input);
     const result=evaluate([input]);
@@ -61,7 +62,7 @@ for(const [margin,verdict,denied] of [[-.01,"blocked",true],[0,"needs_cv",false]
     assert.equal(result.properties.demo_margin_m,margin);
     assert.equal(result.properties.demo_effective_width_m,input.width_m);
     assert.equal(result.properties.demo_required_width_m,required);
-    assert.equal(result.cost,100);
+    assert.equal(result.cost,cost);
     assert.deepEqual(ids(result),[input.photo_id]);
     assert.deepEqual(input,before,"사진 근거에 사람 확인이나 통행 판정을 써 넣지 않는다");
   });
@@ -335,7 +336,11 @@ test("저장된 분석 결과도 같은 폭 조건으로 경로를 계산하고 
   assert.deepEqual(ui.featureIds("compare-vehicle"),["detour"]);
   ui.find("#demo-width-value").value="2";
   ui.find("#demo-width-value").dispatchEvent(new ui.w.Event("input",{bubbles:true}));
-  assert.deepEqual(ui.featureIds("compare-vehicle"),["direct"]);
+  // 2.8m 사진은 2m 차량(통과선 2.5m)에 여유 0.3m 노랑이다. 노랑 100m×2 보다 초록 141m 우회가 점수가 낮다.
+  assert.deepEqual(ui.featureIds("compare-vehicle"),["detour"]);
+  ui.find("#demo-width-value").value="1.5";
+  ui.find("#demo-width-value").dispatchEvent(new ui.w.Event("input",{bubbles:true}));
+  assert.deepEqual(ui.featureIds("compare-vehicle"),["direct"],"여유가 0.5m 를 넘어 초록이 되면 직선이 복귀한다");
   assert.match(ui.find(".demo-ai-status").textContent,/저장된 AI 분석 결과/);
 });
 

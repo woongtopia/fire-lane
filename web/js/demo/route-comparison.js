@@ -4,7 +4,7 @@ import { S } from "../state.js";
 import { roadWidths, roadWidthTooltipHTML } from "./road-widths.js";
 import { PXM } from "../layers/segments.js";
 import { createRouteOverlay } from "./route-overlay.js";
-import { demoVerdictColor, demoVerdictOpacity, widthTooltipHTML } from "./vehicle-width.js";
+import { STATUS_WEIGHT, demoVerdictColor, demoVerdictOpacity, widthTooltipHTML } from "./vehicle-width.js";
 
 // 대인센터부터 실제 도로망으로 계산한다. 도착은 가게 남쪽의 공통 교차점이다.
 export const DETOUR_DEMO = Object.freeze({
@@ -245,7 +245,7 @@ export function comparisonHTML(result, demo = false){
     <div class="compare-card-head"><b><i></i>${kind === "baseline" ? "일반 내비 방식" : result.widthDemo?.aiEnabled ? "AI 반영 예상 경로" : "소방차 경로"}</b>
       <strong>${route?.ok ? meters(route.meters) : "경로 없음"}</strong></div>
     <p>${kind === "baseline" ? "거리 우선 · 소방차 폭 제한 미적용" : result.widthDemo
-      ? result.widthDemo.aiEnabled ? "AI 폭 부족·사진 미확인 제외 · 거리 최단" : "선택 차량 폭 기준 · 빨강 제외 · 거리 최단" : demo
+      ? result.widthDemo.aiEnabled ? "AI 폭 부족·사진 미확인 제외 · 거리×상태 가중치 최소" : "선택 차량 폭 기준 · 빨강 제외 · 거리×상태 가중치 최소" : demo
       ? "CCTV 확인 결과 가정 · 통행 불가 골목 제외" : route?.costMode === "distance-fallback"
         ? "차량 비용 미적용 · 거리 기준 · 통행 불가 제외" : "현재 중형펌프차 비용 기준 · 통행 불가 제외"}</p>
     ${route?.ok ? `<div class="compare-result">${kind === "baseline"
@@ -261,7 +261,7 @@ export function comparisonHTML(result, demo = false){
     ${baseline?.ok && vehicle?.ok ? `<p class="compare-difference">${sameEnds
       ? `같은 도로 출발·도착점 · 거리 차이 <b>${meters(Math.abs(difference))}</b>${Math.abs(difference) < 0.5 ? "" : difference > 0 ? " 더 이동" : " 덜 이동"}`
       : "실제 도로 출발·도착점이 다릅니다. 각 경로의 남은 접근 구간을 확인하세요."}</p>` : ""}
-    <p class="compare-basis">${demo ? result.widthDemo ? "관제 확인 상황을 가정한 발표 시나리오입니다.<br>" : "발표 시나리오 · 실제 CCTV 분석 결과가 아닙니다. <br>" : ""}${result.widthDemo ? widthSourceText(result.widthDemo)+"<br>노랑/도면 회색 회피 가중치 미적용<br>" : ""}일반 내비 방식은 거리 기준 시뮬레이션입니다. <br>일방통행·회전제한·실시간 교통 미반영</p>`;
+    <p class="compare-basis">${demo ? result.widthDemo ? "관제 확인 상황을 가정한 발표 시나리오입니다.<br>" : "발표 시나리오 · 실제 CCTV 분석 결과가 아닙니다. <br>" : ""}${result.widthDemo ? widthSourceText(result.widthDemo)+`<br>초기 가중치 초록 ${STATUS_WEIGHT.clear}·노랑 ${STATUS_WEIGHT.needs_cv}·회색 ${STATUS_WEIGHT.unknown} 적용 · 표시 거리는 실제 거리<br>` : ""}일반 내비 방식은 거리 기준 시뮬레이션입니다. <br>일방통행·회전제한·실시간 교통 미반영</p>`;
 }
 
 function routeWidthStats(route){

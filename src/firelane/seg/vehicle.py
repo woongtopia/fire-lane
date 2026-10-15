@@ -216,6 +216,18 @@ def can_turn(radius_m: float | None) -> bool:
     return radius_m is None or radius_m >= float(spec()["turn_radius_m"])
 
 
+# ── 상태 가중치 ──────────────────────────────────────────────────
+# 2026-10-11 합의한 초기 가중치(DECISIONS §263 · PRD FL 04 · GitHub #242).
+# 경로 점수 = Σ(실제 거리 × 상태 가중치). 화면 표시는 실제 거리다.
+# 위험 확률이나 주행시간의 배수가 아니라 거리와 상태를 절충하는 실험
+# 초기값이다 — 거리 기준·다른 후보와 비교한 뒤 최종값을 고정한다(PLAN #89·#98).
+# ★ 정본은 여기 하나다. web/js/demo/vehicle-width.js 의 STATUS_WEIGHT 는
+#   사본이며 tests/test_guards.py 가 두 값을 대조한다.
+STATUS_WEIGHT = {"green": 1.0, "yellow": 2.0, "gray": 5.0}
+# 노랑 상한. 잔여 여유 0~0.5m 는 양끝을 포함해 노랑이다(outputs/04 §5).
+CAUTION_MARGIN_M = 0.5
+
+
 def edge_cost(length_m: float,
               width_m: float | None,
               verdict: str | None = None,
@@ -239,13 +251,19 @@ def edge_cost(length_m: float,
     ★ 어느 쪽이든 **`blocked` 는 막는다.** 그것만은 판정이 확정이다.
 
     ── 비용 ────────────────────────────────────────────────────
-    거리에 배수를 곱한다. 소방차는 좁은 길에서 실제로 느리다.
+    실제 거리에 화면 4색 상태의 가중치를 곱한다. 배수는 `STATUS_WEIGHT`
+    한 곳에서 가져온다(2026-10-11 합의 초기값 · DECISIONS §263·§273).
 
-        여유 충분        ×1.0
-        여유 0~0.5m      ×1.8      서행 · 접이식 미러
-        필요폭 미만      막힘
+        여유 > 0.5m      초록 ×1
+        여유 0~0.5m      노랑 ×2
+        필요폭 미만      빨강 막힘
         회전 불가        막힘
-        모름             ×2.5 (lenient 면 ×1.2)
+        폭 모름          회색 ×5 (lenient 면 ×1.2 · 판정 어휘 없으면 ×1.5)
+
+    ★ 2026-10-13 이전에는 ×1.8 · ×2.5 · ×3.0 이었고 여유 0.5m 는 초록이었다.
+      그 값은 폭 여유에 따른 서행 추정이었다. 합의한 1·2·5 는 위험 확률이나
+      주행시간의 배수가 아니라 거리와 상태를 절충하는 실험 초기값이며,
+      노랑 경계는 화면 색(0~0.5m 포함)과 맞춘다. 최종값은 비교 뒤 고정한다.
     """
     if length_m is None or length_m <= 0:
         return math.inf
@@ -257,14 +275,15 @@ def edge_cost(length_m: float,
     need = required_width(radius_m)
 
     if width_m is None:
-        # 폭을 모른다. 판정 어휘가 남은 정보다.
-        if verdict in ("needs_cv", "unknown"):
-            return length_m * (1.2 if lenient else 2.5)
-        return length_m * (1.5 if lenient else 3.0)
+        # 폭을 모른다 — 화면의 회색이다. lenient 는 연결성 확인용이라
+        # 판정 어휘가 있는 곳(needs_cv·unknown)만 조금 더 싸게 둔다.
+        if lenient:
+            return length_m * (1.2 if verdict in ("needs_cv", "unknown") else 1.5)
+        return length_m * STATUS_WEIGHT["gray"]
 
     if width_m < need:
         return math.inf
     margin = width_m - need
-    if margin < 0.5:
-        return length_m * 1.8
-    return float(length_m)
+    if margin <= CAUTION_MARGIN_M:
+        return length_m * STATUS_WEIGHT["yellow"]
+    return length_m * STATUS_WEIGHT["green"]
