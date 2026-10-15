@@ -169,6 +169,24 @@ def test_route_ownership_preserves_gis_review_and_strict_checks():
     assert owners_of("src/firelane/width.py") == {"@gayeoniii"}
 
 
+def test_readme_and_api_have_explicit_review_ownership():
+    """포괄 연락 담당만으로 새 API 경로의 승인 범위를 판단하지 않는다."""
+    from owned_paths import is_strict, resolve_paths
+
+    api_paths = [
+        path for path in tracked()
+        if path.startswith("src/firelane_api/")
+        or (path.startswith("tests/test_api_") and path.endswith(".py"))
+        or path == "tools/test_api_postgres.py"
+    ]
+    assert api_paths
+    result = resolve_paths(["README.md", *api_paths])
+    for path in ["README.md", *api_paths]:
+        assert result["owners"][path] == ["@diyon13"], path
+        assert result["matched_patterns"][path] not in (None, "*"), path
+    assert all(is_strict(path) for path in api_paths)
+
+
 def test_infra_and_scene3d_ownership_preserve_contract_review():
     """전용 작업은 담당자가 맡고 공통 계약 검토와 기존 검사 강도를 보존한다."""
     from owned_paths import is_strict
