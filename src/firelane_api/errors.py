@@ -153,11 +153,12 @@ async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
 
 
 def _safe_location(request: Request, error: Mapping[str, Any]) -> str:
-    """모델에 선언한 필드 이름만 응답한다. 임의 JSON 키나 union 값은 반사하지 않는다."""
-    allowed = {"body", "query", "path", "header", "cookie"}
+    """선언된 입력 이름만 응답한다. 임의 키나 union 분기 값은 반사하지 않는다."""
+    parts = error.get("loc", ())
+    source = parts[0] if parts else None
+    sources = {"body", "query", "path", "header", "cookie"}
+    allowed: set[str] = set()
     route = request.scope.get("route")
-    body_field = getattr(route, "body_field", None)
-    model = getattr(getattr(body_field, "field_info", None), "annotation", None)
 
     def collect(value):
         if isinstance(value, dict):
@@ -168,14 +169,34 @@ def _safe_location(request: Request, error: Mapping[str, Any]) -> str:
             for child in value:
                 collect(child)
 
-    if callable(getattr(model, "model_json_schema", None)):
-        collect(model.model_json_schema())
+    def collect_model(field):
+        model = getattr(getattr(field, "field_info", None), "annotation", None)
+        if callable(getattr(model, "model_json_schema", None)):
+            collect(model.model_json_schema())
+
+    if source == "body":
+        collect_model(getattr(route, "body_field", None))
+    elif source in sources:
+        # Depends 안의 입력도 선언의 일부다. 요청에 포함된 키에서 이름을 모으지 않는다.
+        dependants = [getattr(route, "dependant", None)]
+        visited: set[int] = set()
+        while dependants:
+            dependant = dependants.pop()
+            if dependant is None or id(dependant) in visited:
+                continue
+            visited.add(id(dependant))
+            for field in getattr(dependant, f"{source}_params", ()):
+                for name in (field.name, field.alias, field.field_info.validation_alias):
+                    if isinstance(name, str):
+                        allowed.add(name)
+                # Query/헤더/쿠키 모델은 매개변수 이름 대신 모델 필드가 위치에 온다.
+                collect_model(field)
+            dependants.extend(dependant.dependencies)
     location = []
-    parts = error.get("loc", ())
     for index, part in enumerate(parts):
         if index == len(parts) - 1 and error.get("type") == "extra_forbidden":
             location.append("<extra>")
-        elif isinstance(part, int) or part in allowed:
+        elif (index == 0 and part in sources) or isinstance(part, int) or part in allowed:
             location.append(str(part))
         else:
             location.append("<field>")

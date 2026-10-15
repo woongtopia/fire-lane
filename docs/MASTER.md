@@ -2783,11 +2783,13 @@ uv run --no-sync python tools/db_check_privileges.py
 4. 파일 업로드는 파일 내용 지문·검증된 메타데이터를, 동작에 영향을 주는 쿼리 인자는 정규화한 값을 요청 비교 내용에 포함한다. S3 변경은 DB 트랜잭션으로 함께 취소할 수 없으므로 기능 담당자가 실패 복구·남은 객체 정리를 연결한다. client_run_id별 업무 중복 조건도 기능 구현에서 별도로 확인한다.
 5. worker 사진 GET은 `api_router(permission=READ, worker_photo_param="photo_id")`와 서버의 현재 작업 소유권 조회 함수를 함께 연결한다. `worker_photo_authorizer`가 DB에서 현재 주체·자료·사진·실행 중인 작업·시도 번호·유효 임대를 확인해 `WorkerPhotoGrant`를 제공해야 한다. 미연결·만료·불일치는 404이며 DB 어댑터의 실제 기능 통합 검증은 남아 있다.
 
-같은 중복 요청이 동시에 들어오면 PostgreSQL의 고유 키 충돌 처리가 선행 트랜잭션의 완료를 기다린다. 선행 요청이 확정되면 같은 결과를 반환하고, 중간 실패로 취소되면 후행 요청이 실행된다. 이미 별도 저장된 `processing`·`failed` 행은 효과를 확인할 수 없어 각각 `request_in_progress`·`job_not_ready` 409로 남기며 자동 인계하지 않는다. 보관기간·재시도 기간은 #243에서 확정하고 현재 코드에는 만료·삭제 기능을 넣지 않았다.
+같은 중복 요청이 동시에 들어오면 PostgreSQL의 고유 키 충돌 처리가 선행 트랜잭션의 완료를 기다린다. `PostgresIdempotencyExecutor(factory, claim_timeout_ms=...)`에 양의 정수 밀리초를 반드시 지정하며, CLI에서는 `--idempotency-wait-ms`로 받는다. 요청 기록 INSERT 한 문장에 이 상한을 적용하되 기존 DB 제한이 더 짧으면 완화하지 않는다. 기록 확보 뒤에는 기존 설정을 복원해 업무 함수에 이 제한이 남지 않게 한다. 대기 초과는 후행 트랜잭션을 롤백한 뒤 503 `dependency_unavailable`과 같은 키 재시도 안내로 반환하며 선행 요청을 취소하거나 기록을 지우지 않는다. 재시도 때 선행 요청이 확정됐으면 기존 결과를 반환하고, 취소됐으면 새로 실행한다. 잠금 대기만으로 선행 요청의 상태·본문을 알 수 없어 409로 단정하지 않는다. 이미 별도 저장된 `processing`·`failed` 행은 효과를 확인할 수 없어 각각 `request_in_progress`·`job_not_ready` 409로 남기며 자동 인계하지 않는다. 운영 대기 시간값·재시도 간격·보관기간은 #243에서 확정하고 현재 코드에는 만료·삭제 기능을 넣지 않았다.
+
+정수 변환 한도나 과도한 중첩으로 JSON 해석이 실패해도 기능 실행 전에 400으로 거절한다. 유한한 숫자 검사의 422와 실제 기능 내부 오류의 500은 유지한다. 오류 위치는 본문 모델과 라우트·의존성에 선언된 경로·쿼리·헤더·쿠키 이름 및 별칭으로 구분한다. 사용자 입력에서 임의 이름을 수집하지 않으며 미등록 키·입력값은 응답이나 감사 로그에 넣지 않는다.
 
 설치·토큰 설정·실행 명령은 [README의 공통 API 안내](../README.md#공통-api-로컬-실행과-확인)를 따른다. 기본 주소는 `127.0.0.1:8001`이며 현재 기능 라우터 목록은 비어 있다. `/api/v1/health`는 인증이 필요하고 DB 계정·공통 표를 실제 조회한다. DB 상태 조회의 SQL은 문장당 기본 5초로 제한해 잠금 중에도 실패를 보고한다. 이는 준비 상태 조회의 제한이며 업무 KPI나 재시도 기간이 아니다. S3·worker·model 연결이 없으면 `unknown`과 503을 반환한다. 실제 배포의 필수 의존성은 확인 후 설정하며 503을 없애기 위해 준비 상태를 임의로 바꾸지 않는다.
 
-`tests/test_api_common.py`, `test_api_auth.py`, `test_api_health.py`, `test_api_idempotency.py`가 공통 동작을 확인한다. `tools/test_api_postgres.py`는 별도 합성 시험 DB에서 실제 마이그레이션 권한을 적용하고 동시 요청·취소·재시작 후 재전송·데이터셋 격리를 검사한다. CI에도 별도 PostgreSQL 서비스 검사를 연결했으나 원격 CI 실행은 아직 확인하지 않았다. `test_api_dependencies.py`는 선택 의존성 누락과 CI의 DB 검사 누락을 확인한다. 이 검증은 기능 API·S3·모델 통합, 현장 검증과 구분한다.
+`tests/test_api_common.py`, `test_api_auth.py`, `test_api_health.py`, `test_api_idempotency.py`가 공통 동작을 확인한다. `test_api_json_limits.py`와 `test_api_error_locations.py`는 파서 제한과 오류 위치 보존을 검사한다. `tools/test_api_postgres.py`는 별도 합성 시험 DB에서 실제 마이그레이션 권한을 적용하고 동시 요청·대기 초과·취소·재시작 후 재전송·데이터셋 격리를 검사한다. CI에도 별도 PostgreSQL 서비스 검사를 연결한다. `test_api_dependencies.py`는 선택 의존성 누락과 CI의 DB 검사 누락을 확인한다. 이 검증은 기능 API·S3·모델 통합, 현장 검증과 구분한다.
 
 아래 SQL과 세 가지 원칙은 이전 PostGIS 확장안의 기록이다. 현재 PostgreSQL의 실행 DDL이나 필수 PostGIS 구성으로 사용하지 않으며, `sources.yaml`을 자동으로 새 DDL로 변환한다는 계약도 확정하지 않았다.
 

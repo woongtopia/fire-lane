@@ -29,7 +29,8 @@ def test_installed_cli_auth_health_and_safe_access_log(tmp_path):
     env = {**os.environ, "PYTHONUTF8": "1"}
     # 실제 설치된 패키지를 다른 cwd에서 실행해 저장소 상대 경로 의존도 확인한다.
     process = subprocess.Popen(
-        [sys.executable, "-m", "firelane_api", "--token-file", str(token_file), "--port", str(port)],
+        [sys.executable, "-m", "firelane_api", "--token-file", str(token_file), "--port", str(port),
+         "--idempotency-wait-ms", "1000"],
         cwd=tmp_path, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )

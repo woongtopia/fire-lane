@@ -11,6 +11,9 @@ execute로 같은 연결에 저장한다. callback 안에서 commit하거나 다
 
 INSERT의 고유 키 경합은 PostgreSQL이 기다린다. 선행 요청이 commit하면 응답을 재사용하고
 rollback하면 후행 요청이 실행된다. 처리 중인 상태는 새 요청의 트랜잭션 밖에 보이지 않는다.
+요청 기록 INSERT는 호출자가 지정한 claim_timeout_ms 안에 끝나야 하며 기존 DB의 더 짧은
+제한을 완화하지 않는다. 대기 초과는 후행 트랜잭션을 취소하고 같은 키의 재시도를 안내한다.
+이 제한은 업무 callback과 재사용 조회에는 남기지 않으며 전체 요청의 실행 제한이 아니다.
 과거에 별도 저장된 processing/failed 행은 효과를 알 수 없어 자동으로 인계하지 않는다.
 보관 기간은 #243 정책 확정 전까지 정하지 않으며 이 모듈은 기록을 삭제하지 않는다.
 
@@ -159,8 +162,14 @@ class PostgresIdempotencyExecutor:
     FastAPI의 동기 라우터 또는 threadpool에서 호출해 이벤트 루프를 막지 않게 한다.
     """
 
-    def __init__(self, connection_factory: Callable[[], psycopg.Connection]) -> None:
+    def __init__(
+        self, connection_factory: Callable[[], psycopg.Connection], *, claim_timeout_ms: int,
+    ) -> None:
+        # PostgreSQL statement_timeout의 ms 정수 범위다. 운영 대기 시간은 호출자가 정한다.
+        if type(claim_timeout_ms) is not int or not 1 <= claim_timeout_ms <= 2_147_483_647:
+            raise ValueError("idempotency claim timeout must be a positive PostgreSQL integer")
         self._connection_factory = connection_factory
+        self._claim_timeout_ms = claim_timeout_ms
 
     def execute(
         self,
@@ -191,15 +200,33 @@ class PostgresIdempotencyExecutor:
                     cursor.execute("SELECT current_user")
                     if cursor.fetchone() != (API_ROLE,):
                         raise RuntimeError("Idempotency storage requires the firelane_api DB role.")
-                    cursor.execute(
-                        sql.SQL("""INSERT INTO {} (
-                            actor_id, operation, request_key, request_fingerprint, state, created_at
-                        ) VALUES (%s, %s, %s, %s, 'processing', CURRENT_TIMESTAMP)
-                        ON CONFLICT (actor_id, operation, request_key) DO NOTHING
-                        RETURNING actor_id""").format(table),
-                        (*identity, fingerprint),
+                    cursor.execute("SELECT setting::integer FROM pg_settings WHERE name = 'statement_timeout'")
+                    previous_timeout = cursor.fetchone()[0]
+                    claim_timeout = min(previous_timeout, self._claim_timeout_ms) if previous_timeout else (
+                        self._claim_timeout_ms
                     )
-                    if cursor.fetchone() is None:
+                    cursor.execute("SELECT set_config('statement_timeout', %s, true)", (str(claim_timeout),))
+                    try:
+                        cursor.execute(
+                            sql.SQL("""INSERT INTO {} (
+                                actor_id, operation, request_key, request_fingerprint, state, created_at
+                            ) VALUES (%s, %s, %s, %s, 'processing', CURRENT_TIMESTAMP)
+                            ON CONFLICT (actor_id, operation, request_key) DO NOTHING
+                            RETURNING actor_id""").format(table),
+                            (*identity, fingerprint),
+                        )
+                    except (psycopg.errors.QueryCanceled, psycopg.errors.LockNotAvailable):
+                        # 예외를 밖으로 전파해 후행 트랜잭션을 롤백한다. 선행 요청의
+                        # 완료·내용을 아직 읽지 못했으므로 409라고 단정하지 않는다.
+                        raise ApiError(
+                            "dependency_unavailable",
+                            "요청 기록을 확보하지 못했습니다. 같은 키로 다시 시도해 주세요.",
+                        ) from None
+                    inserted = cursor.fetchone()
+                    # 실패한 트랜잭션에서 복원 SQL을 실행하지 않는다. 실패 시에는 rollback이
+                    # SET LOCAL을 취소하며, 성공 시 callback/조회 전에 원래 제한을 되돌린다.
+                    cursor.execute("SELECT set_config('statement_timeout', %s, true)", (str(previous_timeout),))
+                    if inserted is None:
                         result = self._replay(cursor, table, identity, fingerprint)
                     else:
                         result = action(ScopedTransaction(connection, context))

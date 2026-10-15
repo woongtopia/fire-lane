@@ -149,10 +149,12 @@ uv run python tools/serve.py        # 캐시 없는 개발 서버
 토큰 발급 방식과 만료기간 정책은 #243에서 확정한다. 프로그램은 만료일을 임의로 정하지 않으며, 토큰 파일을 요청마다 다시 읽어 회수·권한 변경을 적용한다. 읽기 실패 시 이전 설정으로 계속 허용하지 않고 503을 반환한다. 토큰 원문은 저장소·프런트엔드 번들·로그에 넣지 않는다.
 
 ```powershell
-uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json
+uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json --idempotency-wait-ms 1000
 ```
 
-기본 주소는 `http://127.0.0.1:8001`이고 `--port`로 포트만 바꿀 수 있다. 이 명령은 같은 PC에서 확인하는 용도다. 인증 설정이 없거나 잘못되면 서버 시작을 거부한다. 요청에는 `Authorization: Bearer <토큰 원문>`과 `X-Dataset-Id: real` 또는 `simulation`이 필요하다. 토큰이 없거나 만료되면 401, 역할·데이터셋 권한이 부족하면 403이다. 오류의 `request_id`는 응답 헤더 `X-Request-Id`와 같아 실패한 요청을 찾는 번호표가 된다.
+`--idempotency-wait-ms`는 요청 기록을 확보하는 DB 문장의 대기 상한이며 반드시 지정한다. 위 1000ms는 로컬 시험 예시이고 운영 기본값이 아니다. 운영 시간값과 재시도 간격은 #243에서 정한다. 같은 키의 요청이 상한을 넘겨 기다리면 후행 요청을 롤백하고 503을 반환한다. 먼저 실행 중인 요청은 보존하며 같은 키로 다시 시도한다. 이 제한은 기록 확보 뒤 업무 처리에는 남기지 않고, DB에 이미 더 짧은 제한이 있으면 그 제한을 유지한다.
+
+기본 주소는 `http://127.0.0.1:8001`이고 `--port`로 포트를 바꿀 수 있다. 이 명령은 같은 PC에서 확인하는 용도다. 토큰이나 대기 제한 설정이 없거나 잘못되면 서버 시작을 거부한다. 요청에는 `Authorization: Bearer <토큰 원문>`과 `X-Dataset-Id: real` 또는 `simulation`이 필요하다. 토큰이 없거나 만료되면 401, 역할·데이터셋 권한이 부족하면 403이다. 오류의 `request_id`는 응답 헤더 `X-Request-Id`와 같아 실패한 요청을 찾는 번호표가 된다.
 
 `health`는 API와 DB를 실제로 확인하고, 아직 연결하지 않은 저장소·작업자·모델을 `unknown`으로 표시한다. 따라서 현재 기본 실행의 HTTP 503은 필수 구성요소가 아직 준비되지 않았다는 정상적인 보고다. 서버 실행 성공이나 health 응답 속도가 전체 기능 완료·5초 KPI 달성을 뜻하지 않는다.
 

@@ -1,4 +1,4 @@
-"""로컬 공통 API: python -m firelane_api --token-file <비공개 설정 파일>."""
+"""로컬 공통 API. 토큰 파일과 요청 기록 대기 제한을 지정하는 명령은 README를 따른다."""
 from __future__ import annotations
 
 import argparse
@@ -35,6 +35,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="FireLane 로컬 공통 API (loopback 전용)")
     parser.add_argument("--token-file", required=True, type=Path, help="운영자가 준비한 토큰 해시 설정")
     parser.add_argument("--port", type=int, default=8001)
+    parser.add_argument(
+        "--idempotency-wait-ms", required=True, type=int,
+        help="요청 기록 확보 SQL의 대기 상한(ms). 운영자가 정한 양의 정수",
+    )
     args = parser.parse_args(argv)
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
@@ -44,10 +48,12 @@ def main(argv: list[str] | None = None) -> int:
         app = create_app(
             token_registry=registry,
             health_service=HealthService({"db": postgres_probe(factory)}),
-            idempotency_executor=PostgresIdempotencyExecutor(factory),
+            idempotency_executor=PostgresIdempotencyExecutor(
+                factory, claim_timeout_ms=args.idempotency_wait_ms,
+            ),
         )
     except (ValueError, OSError):
-        parser.exit(2, "API 설정을 확인해 주세요. 토큰 파일의 형식·권한·만료 설정을 확인하세요.\n")
+        parser.exit(2, "API 설정을 확인해 주세요. 토큰 파일과 요청 기록 대기 제한 설정을 확인하세요.\n")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     import uvicorn
 

@@ -4,6 +4,8 @@ JSON 본문 (09 §1 데이터)
     UTF-8 한 가지로 읽는다. NaN·Infinity는 JSON 표준 밖 값이므로, 같은 키가 두 번
     나오는 객체는 해석이 갈리므로 형식 오류(400)로 거절한다. 짝이 없는 surrogate는
     UTF-8로 응답·저장할 수 없으므로 문자열 값과 객체 키에서 함께 거절한다.
+    Python 해석기의 정수 자리수·중첩 깊이 한도를 넘는 본문도 400으로 거절한다.
+    서버 전체의 한도를 바꾸지 않고 JSON 해석·문자 검사 구간에서만 분류한다.
 
 요청 모델 (09 §1 필수·null)
     RequestModel을 상속한다. 정의되지 않은 항목은 거절한다(422).
@@ -90,7 +92,7 @@ def validate_json_unicode(value: Any) -> None:
 
 
 def parse_json_body(raw: bytes) -> Any:
-    """요청 본문을 엄격하게 해석한다. 실패는 json.JSONDecodeError로 알린다."""
+    """형식 실패는 JSONDecodeError, 유한 범위 밖 숫자는 NonFiniteJsonNumber로 알린다."""
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
@@ -104,8 +106,15 @@ def parse_json_body(raw: bytes) -> Any:
         )
         validate_json_unicode(value)
         return value
+    except (NonFiniteJsonNumber, json.JSONDecodeError):
+        # 1e999 같은 값의 기존 422 분류와 JSON 문법 오류를 유지한다.
+        raise
     except _RejectedJson as exc:
         raise json.JSONDecodeError(str(exc), text, 0) from None
+    except (ValueError, RecursionError):
+        # 정수 변환·재귀 한도는 입력 처리 실패다. 원문과 해석기 예외 문구는 넘기지 않는다.
+        # 기능 처리기의 같은 예외까지 400으로 바꾸지 않도록 이 경계에서만 처리한다.
+        raise json.JSONDecodeError("JSON 본문이 해석 가능한 범위를 넘었습니다", "", 0) from None
 
 
 def _utc_datetime(value: object) -> datetime:

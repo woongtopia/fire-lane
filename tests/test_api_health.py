@@ -115,7 +115,7 @@ def test_cli_refuses_missing_or_invalid_token_file(tmp_path, capsys):
         main([])
     assert result.value.code == 2
     with pytest.raises(SystemExit) as result:
-        main(["--token-file", str(tmp_path / "SECRET_FILE_PATH")])
+        main(["--token-file", str(tmp_path / "SECRET_FILE_PATH"), "--idempotency-wait-ms", "1000"])
     assert result.value.code == 2
     assert "SECRET_FILE_PATH" not in capsys.readouterr().err
 
@@ -123,11 +123,39 @@ def test_cli_refuses_missing_or_invalid_token_file(tmp_path, capsys):
 def test_cli_configures_loopback_without_raw_url_access_log(tmp_path, monkeypatch):
     import uvicorn
 
+    from firelane_api import __main__ as cli
+
     config = tmp_path / "test-tokens.json"
     config.write_text(json.dumps(registry_config()), encoding="utf-8")
     called = []
+    executor_calls = []
+    original_executor = cli.PostgresIdempotencyExecutor
+
+    def configured_executor(factory, **kwargs):
+        executor_calls.append(kwargs)
+        return original_executor(factory, **kwargs)
+
+    monkeypatch.setattr(cli, "PostgresIdempotencyExecutor", configured_executor)
     monkeypatch.setattr(uvicorn, "run", lambda app, **kwargs: called.append((app, kwargs)))
-    assert main(["--token-file", str(config), "--port", "8765"]) == 0
+    assert main([
+        "--token-file", str(config), "--port", "8765", "--idempotency-wait-ms", "1234",
+    ]) == 0
     app, kwargs = called[0]
     assert kwargs == {"host": "127.0.0.1", "port": 8765, "access_log": False}
     assert app.state.token_registry is not None
+    assert executor_calls == [{"claim_timeout_ms": 1234}]
+
+
+@pytest.mark.parametrize("wait_args", [
+    [], ["--idempotency-wait-ms", "0"], ["--idempotency-wait-ms", "-1"],
+    ["--idempotency-wait-ms", "2147483648"], ["--idempotency-wait-ms", "1.5"],
+])
+def test_cli_requires_explicit_valid_idempotency_wait(tmp_path, monkeypatch, wait_args):
+    import uvicorn
+
+    config = tmp_path / "test-tokens.json"
+    config.write_text(json.dumps(registry_config()), encoding="utf-8")
+    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: pytest.fail("잘못된 설정으로 서버 시작"))
+    with pytest.raises(SystemExit) as result:
+        main(["--token-file", str(config), *wait_args])
+    assert result.value.code == 2

@@ -119,13 +119,14 @@ def context(actor="operator-a", dataset="real"):
     ), dataset)
 
 
-def executor(pg, *, on_connect=None):
+def executor(pg, *, on_connect=None, claim_timeout_ms=10_000, statement_timeout_ms=0):
     def connect():
-        connection = psycopg.connect(pg[1])
+        # 이 값들은 합성 DB 검사의 제어 조건이며 서비스의 운영 기본값이 아니다.
+        connection = psycopg.connect(pg[1], options=f"-c statement_timeout={statement_timeout_ms}")
         if on_connect:
             on_connect(connection)
         return connection
-    return PostgresIdempotencyExecutor(connect)
+    return PostgresIdempotencyExecutor(connect, claim_timeout_ms=claim_timeout_ms)
 
 
 def create_resource(tx, resource="r-1"):
@@ -284,7 +285,7 @@ def test_existing_incomplete_record_requires_explicit_recovery(pg, state, code):
 
 def test_admin_connection_is_rejected(pg):
     with pytest.raises(RuntimeError, match="DB role"):
-        execute(PostgresIdempotencyExecutor(lambda: psycopg.connect(pg[0])))
+        execute(PostgresIdempotencyExecutor(lambda: psycopg.connect(pg[0]), claim_timeout_ms=100))
     assert count_resources(pg) == 0
 
 
@@ -295,7 +296,7 @@ def test_existing_transaction_is_rejected(pg):
         return connection
 
     with pytest.raises(RuntimeError, match="fresh connection"):
-        execute(PostgresIdempotencyExecutor(active_connection))
+        execute(PostgresIdempotencyExecutor(active_connection, claim_timeout_ms=100))
     assert count_resources(pg) == 0
 
 
@@ -391,6 +392,92 @@ def test_http_concurrent_requests_return_same_response_after_one_insert(pg):
     assert [response.status_code for response in responses] == [201, 201]
     assert responses[0].json() == responses[1].json() == {"id": "r-1", "value": 42}
     assert responses[0].headers["X-Request-Id"] != responses[1].headers["X-Request-Id"]
+    assert count_resources(pg) == 1
+
+
+@pytest.mark.parametrize("first_fails", [False, True])
+@pytest.mark.parametrize("claim_timeout_ms,statement_timeout_ms", [(100, 0), (60_000, 100)])
+def test_http_claim_wait_timeout_preserves_first_request_and_same_key_retry(
+    pg, first_fails, claim_timeout_ms, statement_timeout_ms,
+):
+    entered = threading.Event()
+    release = threading.Event()
+
+    def first_action(tx):
+        result = create_resource(tx)
+        entered.set()
+        assert release.wait(15)
+        if first_fails:
+            raise RuntimeError("synthetic first request rollback")
+        return result
+
+    first_app = http_app(executor(pg), action=first_action)
+    waiting_app = http_app(executor(
+        pg, claim_timeout_ms=claim_timeout_ms, statement_timeout_ms=statement_timeout_ms,
+    ), action=must_not_run)
+
+    def send(app):
+        with TestClient(app) as client:
+            return client.post("/api/v1/test-resources", headers=HTTP_HEADERS, json={"value": 42})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(send, first_app)
+        try:
+            assert entered.wait(10)
+            waiting = pool.submit(send, waiting_app)
+            # 100ms는 테스트 전용 값이다. 설정이 빠지거나 기존 100ms를 60초로 완화하면
+            # 선행 요청을 해제하기 전 결과를 못 받아 이 검사가 실패한다.
+            timed_out = waiting.result(timeout=5)
+            assert timed_out.status_code == 503
+            error = timed_out.json()["error"]
+            assert error["code"] == "dependency_unavailable"
+            assert error["request_id"] == timed_out.headers["X-Request-Id"]
+            assert "같은 키" in error["message"]
+            assert not first.done(), "후행 요청의 timeout이 선행 요청을 취소하면 안 됩니다."
+            assert count_resources(pg) == 0
+            with psycopg.connect(pg[0]) as admin:
+                assert admin.execute("SELECT count(*) FROM real.api_request").fetchone() == (0,)
+        finally:
+            release.set()
+        first_response = first.result(timeout=10)
+    assert first_response.status_code == (500 if first_fails else 201)
+    assert count_resources(pg) == (0 if first_fails else 1)
+
+    retry = send(http_app(executor(pg), action=create_resource if first_fails else must_not_run))
+    assert retry.status_code == 201
+    assert retry.json() == {"id": "r-1", "value": 42}
+    assert len({response.headers["X-Request-Id"] for response in (
+        timed_out, first_response, retry,
+    )}) == 3
+    assert send(http_app(executor(pg), action=must_not_run)).status_code == 201
+    assert count_resources(pg) == 1
+    with psycopg.connect(pg[0]) as admin:
+        assert admin.execute("SELECT state FROM real.api_request").fetchall() == [("completed",)]
+
+
+@pytest.mark.parametrize("previous_timeout_ms", [0, 80, 10_000])
+def test_claim_timeout_restores_database_setting_before_action_and_replay(pg, monkeypatch, previous_timeout_ms):
+    observed = []
+    setting_query = sql.SQL("SELECT setting::integer FROM pg_settings WHERE name = 'statement_timeout'")
+
+    def action(tx):
+        observed.append(("action", tx.execute(setting_query).fetchone()[0]))
+        if previous_timeout_ms == 0:
+            # INSERT 제한 100ms가 업무 쿼리에 남으면 이 200ms 합성 쿼리가 실패한다.
+            tx.execute(sql.SQL("SELECT pg_sleep(0.2)"))
+        return create_resource(tx)
+
+    original_replay = PostgresIdempotencyExecutor._replay
+
+    def replay(cursor, table, identity, fingerprint):
+        observed.append(("replay", cursor.execute(setting_query).fetchone()[0]))
+        return original_replay(cursor, table, identity, fingerprint)
+
+    monkeypatch.setattr(PostgresIdempotencyExecutor, "_replay", staticmethod(replay))
+    engine = executor(pg, claim_timeout_ms=100, statement_timeout_ms=previous_timeout_ms)
+    assert execute(engine, action=action).replayed is False
+    assert execute(engine, action=must_not_run).replayed is True
+    assert observed == [("action", previous_timeout_ms), ("replay", previous_timeout_ms)]
     assert count_resources(pg) == 1
 
 

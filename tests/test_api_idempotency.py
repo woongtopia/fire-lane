@@ -25,6 +25,17 @@ from firelane_api.idempotency import (
 from firelane_api.routing import api_router
 
 
+@pytest.mark.parametrize("timeout", [None, True, False, 0, -1, 1.5, "100", 2_147_483_648])
+def test_claim_timeout_requires_explicit_positive_postgres_milliseconds(timeout):
+    with pytest.raises(ValueError, match="claim timeout"):
+        PostgresIdempotencyExecutor(lambda: None, claim_timeout_ms=timeout)
+
+
+def test_claim_timeout_has_no_unagreed_default():
+    with pytest.raises(TypeError, match="claim_timeout_ms"):
+        PostgresIdempotencyExecutor(lambda: None)
+
+
 @pytest.mark.parametrize("key", [None, "", " ", "has space", "line\nbreak", "한글", "a" * 129])
 def test_key_rejects_missing_or_ambiguous_header(key):
     with pytest.raises(ApiError) as error:
@@ -121,7 +132,7 @@ def test_executor_rejects_unauthenticated_context_before_opening_database():
         pytest.fail("invalid authentication must not reach DB")
 
     with pytest.raises(TypeError):
-        PostgresIdempotencyExecutor(must_not_connect).execute(
+        PostgresIdempotencyExecutor(must_not_connect, claim_timeout_ms=100).execute(
             None, method="POST", path="/api/v1/photos", key="key", payload={}, action=lambda _: None
         )
 
@@ -138,7 +149,7 @@ def test_executor_rejects_invalid_unicode_before_opening_database(payload):
         expires_at=datetime(2099, 1, 1, tzinfo=UTC), token_id="unicode-test",
     ), "real")
     with pytest.raises(ApiError) as error:
-        PostgresIdempotencyExecutor(must_not_connect).execute(
+        PostgresIdempotencyExecutor(must_not_connect, claim_timeout_ms=100).execute(
             context, method="POST", path="/api/v1/photos", key="key", payload=payload,
             action=lambda _: pytest.fail("잘못된 입력으로 저장을 실행하면 안 됩니다."),
         )
@@ -200,7 +211,7 @@ def test_http_helper_reports_missing_or_unavailable_storage_without_secrets(fail
 
         return execute_idempotent(request, payload={"value": 42}, action=must_not_save)
 
-    engine = PostgresIdempotencyExecutor(connect) if failure else None
+    engine = PostgresIdempotencyExecutor(connect, claim_timeout_ms=100) if failure else None
     with TestClient(create_app(
         token_registry=registry, feature_routers=[router], idempotency_executor=engine,
     )) as client:
