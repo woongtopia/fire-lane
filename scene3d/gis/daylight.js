@@ -97,12 +97,14 @@ export function configureGisDaylight(THREE, { renderer, scene, sun, bounds, maxH
     const geometry = own(new THREE.PlaneGeometry(extent.groundSize, extent.groundSize));
     geometry.rotateX(-Math.PI / 2);
     const material = own(new THREE.MeshStandardMaterial({
-      color: 0xd6d0c3, map: texture, roughness: 1, metalness: 0,
+      color: 0xd6d0c3, map: texture, roughness: 1, metalness: 0, depthWrite: false,
     }));
     const ground = new THREE.Mesh(geometry, material);
     ground.name = "시각화용 중립 바닥 · 실제 보도 경계 아님";
     ground.userData = { role: "gis_presentation_ground", illustrative: true, editable: false, fixed: true };
     ground.position.set(extent.center[0], -0.06, extent.center[2]);
+    // 큰 표현용 평면의 깊이 오차가 작은 CCTV viewport에서 도로를 가리지 않게 배경부터 그린다.
+    ground.renderOrder = -1;
     group.add(ground);
 
     if (!hemispheres.length) group.add(new THREE.HemisphereLight(0xe9f1ff, 0xb5a994, 1.25));

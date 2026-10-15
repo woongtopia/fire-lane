@@ -160,7 +160,7 @@ class RealExpansionTests(unittest.TestCase):
         source_roads = builder.load_features(builder.REPO / builder.INPUTS["roads"], {"LineString"}, "seg_uid")
         source_buildings = builder.load_features(builder.REPO / builder.INPUTS["buildings"], {"Polygon", "MultiPolygon"}, "BUL_MAN_NO")
         self.assertEqual(self.scene["selection"]["selection_mode"], "all_available_gis")
-        self.assertEqual(len(self.scene["roads"]), 1281)
+        self.assertEqual(len(self.scene["roads"]), 1282)
         self.assertEqual(len(self.scene["buildings"]), 5738)
         roads = {road["source_id"]: road for road in self.scene["roads"]}
         buildings = {building["source_id"]: building for building in self.scene["buildings"]}
@@ -184,7 +184,10 @@ class RealExpansionTests(unittest.TestCase):
             else:
                 self.assertEqual(road["width_display"]["width_m"], props["width_min_m"])
                 self.assertEqual(road["width_display"]["source"], props["width_src"])
-        self.assertEqual(missing_width, 2)
+        self.assertEqual(missing_width, 22)
+        missing_context = next(road for road in self.scene["roads"] if road["seg_id"] == "DM00249")
+        self.assertEqual(missing_context["width_display"]["status"], "MISSING_WIDTH")
+        self.assertEqual(missing_context["width_display"]["polygons"], [])
         for _, feature, geometry in source_buildings:
             props = feature["properties"]
             self.assertEqual(buildings[props["BUL_MAN_NO"]]["source_properties"], props)

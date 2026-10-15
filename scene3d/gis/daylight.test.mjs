@@ -148,6 +148,30 @@ test("기존 그림자가 켜져 있어도 낮 조명에서는 끄고 정리 뒤
   }
 });
 
+test("표현용 바닥은 실제 객체보다 먼저 그리며 깊이를 가리지 않고 크기·높이·실제 재질을 보존한다", () => {
+  for (const span of [220, 2811.811, 8000]) {
+    const input = fixture();
+    input.options.bounds = [0, 0, span, 70];
+    const road = input.marker;
+    road.renderOrder = 0;
+    road.material = { depthWrite: true, depthTest: true };
+    road.position.y = 0.005;
+    const before = { material: { ...road.material }, y: road.position.y, order: road.renderOrder };
+    const cleanup = configureGisDaylight(input.THREE, input.options);
+    const ground = input.options.scene.children.at(-1).children.find((child) => child.material);
+    assert.ok(ground.renderOrder < road.renderOrder);
+    assert.equal(ground.material.depthWrite, false);
+    assert.equal(ground.position.y, -0.06);
+    assert.equal(ground.geometry.width, Math.max(1200, span * 6));
+    assert.equal(ground.geometry.height, ground.geometry.width);
+    assert.equal(ground.geometry.rotationX, -Math.PI / 2);
+    assert.deepEqual({ material: road.material, y: road.position.y, order: road.renderOrder }, before);
+    cleanup();
+    assert.deepEqual({ material: road.material, y: road.position.y, order: road.renderOrder }, before);
+    assert.ok(input.resources.every((resource) => resource.disposeCount === 1));
+  }
+});
+
 test("잘못된 bounds/높이는 자원 생성이나 환경 변경 전에 거부한다", () => {
   const cases = [{ bounds: [] }, { bounds: [0, 0, NaN, 1] }, { bounds: [2, 0, 1, 3] },
     { bounds: [-Number.MAX_VALUE, 0, Number.MAX_VALUE, 1] }, { maxHeight: -1 }, { maxHeight: Infinity }];

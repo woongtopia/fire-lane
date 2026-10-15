@@ -15,6 +15,60 @@ function deepFreeze(value) {
   return value;
 }
 
+test("정육면체·차량·건물·범위를 함께 검사하며 실험 역할과 치수를 보존한다", () => {
+  const data = inputs();
+  data.site.buildings.push({ polygons: [[box(15, 15, 20, 20)]] });
+  const state = createTrialState(data);
+  const car = state.add([0, 0], 0).record;
+  assert.equal(car.object_role, "obstruction");
+  assert.equal(state.checkObstacle([0, 0], 2).code, "OVERLAP_TRIAL_VEHICLE");
+  assert.equal(state.checkObstacle([16, 16], 2).code, "OVERLAP_BUILDING");
+  assert.equal(state.checkObstacle([39, 0], 3).code, "OUT_OF_TRIAL_BOUNDS");
+  const cube = state.addObstacle([8, 0], 3).record;
+  assert.equal(cube.source_kind, "OBSTACLE_TRIAL");
+  assert.equal(cube.object_role, "obstruction");
+  assert.equal(cube.shape, "cube");
+  assert.deepEqual(cube.dimensions_m, { length: 3, width: 3, height: 3 });
+  assert.equal(state.addObstacle([11, 0], 3).code, "OVERLAP_TRIAL_OBSTACLE", "닿는 두 큐브를 거부한다");
+  assert.equal(state.add([8, 0], 90).code, "OVERLAP_TRIAL_OBSTACLE");
+  assert.equal(state.move(car.id, [8, 0]).code, "OVERLAP_TRIAL_OBSTACLE");
+  assert.equal(state.move(cube.id, [0, 0]).code, "OVERLAP_TRIAL_VEHICLE");
+  assert.equal(state.move(cube.id, [8, 8]).ok, true);
+  assert.equal(state.rotate(cube.id, 45).ok, true);
+  assert.deepEqual(state.get(cube.id).dimensions_m, cube.dimensions_m);
+});
+
+test("큐브 실패·무효 입력은 이력과 ID를 보존하고 이동·회전·삭제 Undo를 공유한다", () => {
+  const state = createTrialState(inputs()), before = state.snapshot();
+  for (const side of [null, undefined, 0, -1, NaN, Infinity, "2"]) {
+    assert.equal(state.addObstacle([0, 0], side).code, "INVALID_OBSTACLE_SIZE");
+  }
+  assert.equal(state.addObstacle([NaN, 0], 2).code, "INVALID_POSITION");
+  let failedId;
+  assert.equal(state.addObstacle([0, 0], 2, (r) => { failedId = r.id; throw new Error("view failed"); }).code, "VIEW_UPDATE_FAILED");
+  assert.deepEqual(state.snapshot(), before);
+  assert.equal(state.undoInfo().count, 0);
+  const added = state.addObstacle([0, 0], 2).record;
+  assert.equal(added.id, failedId);
+  state.move(added.id, [5, 5]); state.rotate(added.id, 45); state.remove(added.id);
+  assert.equal(state.undo().operation, EDIT_KIND.DELETE);
+  assert.equal(state.get(added.id).heading_deg, 45);
+  assert.equal(state.undo().operation, EDIT_KIND.ROTATE);
+  assert.equal(state.undo().operation, EDIT_KIND.MOVE);
+  assert.deepEqual(state.get(added.id), added);
+  assert.equal(state.undo().operation, EDIT_KIND.ADD);
+  assert.deepEqual(state.snapshot(), before);
+});
+
+test("소방차는 통행 대상 역할을 보존하고 큐브와 충돌한다", () => {
+  const data = inputs();
+  data.profile.model_id = "fire-engine-medium-pump-v1";
+  const state = createTrialState(data);
+  state.addObstacle([0, 0], 3);
+  assert.equal(state.add([0, 0], 0).code, "OVERLAP_TRIAL_OBSTACLE");
+  assert.equal(state.add([10, 0], 0).record.object_role, "fire_engine");
+});
+
 test("고정 입력과 원본 GIS ID를 보존하고 시험 차량만 추가·이동·삭제한다", () => {
   const data = inputs();
   data.site.buildings.push({ id: "gis-building-original", polygons: [[box(15, 15, 25, 25)]] });

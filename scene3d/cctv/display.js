@@ -56,6 +56,7 @@ export function renderCctvPreview({ renderer, scene, camera, group, previewEleme
 export function createCctvDisplay({ THREE, scene, renderer }, { cameras, roadSites, previewElement, previewClipElements = [] }) {
   const group = new THREE.Group();
   group.name = "GIS 등록 위치와 가까운 도로의 임시 CCTV 시점";
+  group.userData.excludeFromCctvCapture = true;
   const markers = new THREE.Group(), frustum = new THREE.Group();
   group.add(markers, frustum);
   const settings = new Map();
@@ -187,6 +188,14 @@ export function createCctvDisplay({ THREE, scene, renderer }, { cameras, roadSit
 
   return {
     select, render,
+    getSelectedCapture() {
+      if (disposed) throw new Error("정리된 CCTV 표시입니다.");
+      if (selected === null) throw new Error("촬영할 CCTV 방향을 먼저 선택해 주세요.");
+      const { siteId, config } = settings.get(selected);
+      const snapshot = { ...config, position: config.position.slice() };
+      return { siteId, directionId: selected, config: snapshot, pose: cameraGeometry(snapshot),
+        camera: previewCamera.clone(), settingsStatus: "TRIAL_NOT_FIELD_VERIFIED" };
+    },
     setFrustumVisible(value) { frustum.visible = Boolean(value); },
     dispose() {
       if (disposed) return;

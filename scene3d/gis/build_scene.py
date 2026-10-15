@@ -23,6 +23,9 @@ SELECTED_IDS = (
     "DM-193325-283628-1GLE",  # DM00247: north junction
 )
 ORIGIN_LONLAT = (126.92669160070326, 35.14774052254556)
+# Preserve the published scene frame used by photo/building display adjustments.
+# Reprojecting this origin can differ below a nanometre between PROJ platforms.
+ORIGIN_METRIC = (193319.86059711163, 283487.9611762134)
 FORWARD = Transformer.from_crs("EPSG:4326", "EPSG:5186", always_xy=True)
 INVERSE = Transformer.from_crs("EPSG:5186", "EPSG:4326", always_xy=True)
 INPUTS = {
@@ -209,7 +212,7 @@ def build_scene(repo: Path = REPO, building_radius_m: float = 30, context_radius
         if previous.coords[-1] != following.coords[0]:
             raise ValueError("Selected source segment endpoints do not connect in south-to-north order")
     route = unary_union([geom for _, geom in selected])
-    origin = FORWARD.transform(*ORIGIN_LONLAT)
+    origin = ORIGIN_METRIC
     selected_roads = [make_road(feature, geom, origin, True) for feature, geom in selected]
     context_roads = []
     clip_area = route.buffer(context_radius_m)
