@@ -157,6 +157,8 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
   if(t==="theme"){ setTheme(on?"light":"dark"); }
   if(t==="dispatch"){
     S.dispatchMode = on;
+    /* 패널 출동 버튼은 .tg 를 감추므로 행 자체에 .on 을 붙여 켜짐을 그린다. */
+    r.classList.toggle("on", on);
     document.getElementById("dispatch-fab")?.classList.toggle("on", on);
     CONFIG.markers.filter(m=>m.cover).forEach(m=>{
       const coverOn = on && !S.markerOff.has(m.id) && m.cover.display !== false;

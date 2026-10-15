@@ -30,16 +30,22 @@
          주의 상자(도면 기반 1차 분류)는 뺐고, 같은 문장은 「진입 판정」
          범례 아래 한 줄로 남겼다 — 판정 색이 무엇에 근거하는지는 화면에
          남아 있어야 한다(verdict.js · legend.js 주석이 그 문장을 든다). -->
-  <div class="row dispatch" data-t="dispatch"><span>🚒 출동 모드 — 갈 수 있는 길 강조</span><i class="tg"></i></div>
-
-  <!-- 화면 테마. 2026-09-07 에 「레이어」 목록에서 여기로 옮겼다. @marscoolcat
-       ★ 레이어가 아니라 전역 환경 설정이다. 건물 3D·항공영상과 같은 목록에
-         두면 "지도에 무엇을 덧그릴까"와 "화면을 어떻게 볼까"가 섞인다.
-       ★ data-t="theme" 과 <i class="tg"> 는 그대로 둔다. ui/toggles.js 가
-         tg.classList.contains("on") 으로 상태를 읽으므로, 클래스를 갈아치우면
-         전환이 조용히 죽는다. .dn 은 style.css 에서 덧칠하는 표현일 뿐이다.
-       ★ 켜짐(.on) = 라이트다. setTheme(on?"light":"dark") 와 방향이 같아야 한다. -->
-  <div class="row theme" data-t="theme"><span>화면 테마</span><i class="tg dn"></i></div>
+  <!-- ★ 2026-10-13 에 출동 모드 행과 화면 테마 행을 한 줄(.mode-bar)로 합쳤다.
+         왼쪽은 화면 테마 토글, 오른쪽은 우상단 #dispatch-fab 과 같은 원형
+         비상 버튼 모양의 출동 버튼이다(같은 날 자리를 맞바꿨다). 「화면 테마」
+         글자는 뺐다 — 노브의 다크/라이트 글자가 현재 모드를 들고 있어 따로
+         적을 필요가 없다.
+       ★ data-t="dispatch" · data-t="theme" 과 <i class="tg"> 는 그대로 둔다.
+         ui/toggles.js 가 tg.classList.contains("on") 으로 상태를 읽으므로,
+         클래스를 갈아치우면 전환이 조용히 죽는다. 출동 버튼의 .tg 는 CSS 로
+         감추고 켜짐은 toggles.js 가 붙이는 .row.dispatch.on 으로 그린다.
+       ★ 화면 테마는 레이어가 아니라 전역 환경 설정이라 「레이어」 목록에
+         두지 않는다(2026-09-07). 켜짐(.on) = 라이트다. setTheme(on?"light":"dark")
+         와 방향이 같아야 한다. .dn 은 style.css 에서 덧칠하는 표현일 뿐이다. -->
+  <div class="mode-bar">
+    <div class="row theme" data-t="theme" role="button" aria-label="화면 테마" title="화면 테마"><i class="tg dn"></i></div>
+    <div class="row dispatch" data-t="dispatch" role="button" aria-label="출동 모드 켜기/끄기" title="출동 모드 켜기/끄기"><span>출동</span><i class="tg"></i></div>
+  </div>
 
   <!-- 출발지 · 도착지. 관제사가 "어디에서 어디로" 를 먼저 고정하는 자리다.
        ★ 2026-09-15. 패널 위쪽의 단순 검색창(#search)을 없앴다(사용자 결정).

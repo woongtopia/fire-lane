@@ -12,10 +12,18 @@ const POLICY = Object.freeze({
   primary: configured.primary_reviewer,
   signalWorkflow: "Dev review signal",
   maxHeadAttempts: 3,
+  exemptFiles: configured.approval_exempt_files,
+  documentFiles: configured.routine_document_files,
+  documentPrefixes: configured.routine_document_prefixes,
+  contractPrefixes: configured.shared_contract_prefixes,
 });
 if (![CONTEXT, POLICY.base, POLICY.primary].every((value) =>
   typeof value === "string" && value.trim())) {
   throw new Error("dev 승인 정책에 지정 리뷰어와 브랜치·검사명이 필요합니다.");
+}
+if (![POLICY.exemptFiles, POLICY.documentFiles, POLICY.documentPrefixes, POLICY.contractPrefixes]
+  .every((items) => Array.isArray(items) && items.every((item) => typeof item === "string" && item))) {
+  throw new Error("승인 면제와 공용 문서·계약 경로 목록이 필요합니다.");
 }
 
 const login = (value) => String(value || "").toLowerCase();
@@ -31,8 +39,8 @@ function readOwnership(paths, codeowners) {
   return JSON.parse(output);
 }
 
-function parseImpact(body, knownOwners, author) {
-  const fields = { "영향 담당자": [], "영향 근거": [] };
+function declarationFields(body) {
+  const fields = { "영향 담당자": [], "영향 근거": [], "공용 문서 변경": [] };
   let fence = null;
   for (const line of String(body || "").replace(/<!--[\s\S]*?(?:-->|$)/g, "").split(/\r?\n/)) {
     const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
@@ -42,10 +50,26 @@ function parseImpact(body, knownOwners, author) {
       continue;
     }
     if (fence || /^(?: {4}| {0,3}\t)/.test(line)) continue;
-    const match = line.match(/^ {0,3}(영향 담당자|영향 근거):\s*(.*?)\s*$/);
+    const match = line.match(/^ {0,3}(영향 담당자|영향 근거|공용 문서 변경):\s*(.*?)\s*$/);
     if (match) fields[match[1]].push(match[2]);
   }
-  if (Object.values(fields).some((values) => values.length !== 1 || !values[0])) {
+  return fields;
+}
+
+function parseDocumentChange(body) {
+  const values = declarationFields(body)["공용 문서 변경"];
+  // 예전 PR은 문서 면제를 자동 추정하지 않는다. 명시한 정리만 면제한다.
+  if (!values.length) return "정책·설계";
+  if (values.length !== 1 || !["없음", "정리", "정책·설계"].includes(values[0])) {
+    throw new PolicyError("공용 문서 변경은 없음, 정리, 정책·설계 중 하나를 한 번 적어야 합니다.");
+  }
+  return values[0];
+}
+
+function parseImpact(body, knownOwners, author) {
+  const fields = declarationFields(body);
+  if ([fields["영향 담당자"], fields["영향 근거"]]
+    .some((values) => values.length !== 1 || !values[0])) {
     throw new PolicyError("본문에 영향 담당자와 영향 근거를 각각 한 번 명시해야 합니다.");
   }
   if (/^(?:\.{3}|…|TODO|미작성|-)$/i.test(fields["영향 근거"][0])) {
@@ -83,11 +107,16 @@ function changedPaths(pr, files) {
 }
 
 function reviewersForImpact(pr, paths, ownership) {
-  if (!ownership || !Array.isArray(ownership.known_owners) || !ownership.owners) {
+  if (!ownership || !Array.isArray(ownership.known_owners) || !ownership.owners
+    || !ownership.matched_patterns) {
     throw new PolicyError("CODEOWNERS 조회 결과를 확인하지 못했습니다.");
   }
   const required = new Set(parseImpact(pr.body, ownership.known_owners, pr.user?.login));
   const known = new Set(ownership.known_owners.map(login));
+  const author = `@${login(pr.user?.login)}`;
+  const teamAuthor = known.has(author);
+  const documentMode = parseDocumentChange(pr.body);
+  if (!teamAuthor) required.add(POLICY.primary);
   for (const filename of paths) {
     const owners = ownership.owners[filename];
     if (!Array.isArray(owners) || !owners.length) throw new PolicyError(`소유자를 확인하지 못한 경로: ${filename}`);
@@ -96,9 +125,29 @@ function reviewersForImpact(pr, paths, ownership) {
       if (!/^@[a-z0-9-]+$/.test(handle) || !known.has(handle)) {
         throw new PolicyError("개인 담당자로 해석하지 못한 CODEOWNERS 항목이 있습니다.");
       }
-      if (handle !== `@${login(pr.user.login)}`) required.add(handle.slice(1));
     }
+    const sharedContract = POLICY.contractPrefixes.some((prefix) => filename.startsWith(prefix));
+    const routineDocument = filename.endsWith(".md") && (POLICY.documentFiles.includes(filename)
+      || POLICY.documentPrefixes.some((prefix) => filename.startsWith(prefix)));
+    if (routineDocument && documentMode === "없음") {
+      throw new PolicyError(`공용 문서 변경을 없음으로 선언했지만 문서가 변경됐습니다: ${filename}`);
+    }
+    if (teamAuthor && !sharedContract && (POLICY.exemptFiles.includes(filename)
+      || (routineDocument && documentMode === "정리"))) continue;
+    const pattern = ownership.matched_patterns[filename];
+    const external = owners.map(login).filter((owner) => owner !== author);
+    // 기본 * 항목은 연락 담당일 뿐, 모든 미분류 파일을 자기 영역으로 만들지 않는다.
+    if (pattern === "*" && !external.length) {
+      throw new PolicyError(`명시적인 담당 범위가 없는 경로입니다. CODEOWNERS에서 담당을 정하세요: ${filename}`);
+    }
+    if (typeof pattern !== "string" || !pattern || (sharedContract && !external.length)) {
+      throw new PolicyError(`승인 범위를 확정할 수 없는 경로입니다: ${filename}`);
+    }
+    for (const owner of external) required.add(owner.slice(1));
   }
+  // 다른 사람의 PR은 독립 작업이어도 재웅이 판단한다(DECISIONS §223 재조정).
+  // 위 계산은 본문·담당 경로 검증과 재웅 본인 PR의 승인 대상에만 쓴다.
+  if (author !== `@${login(POLICY.primary)}`) return [POLICY.primary];
   return [...required].sort();
 }
 
@@ -109,10 +158,30 @@ function evaluateReview(pr, reviews, reviewers) {
     throw new Error("PR 작성자 또는 현재 커밋을 확인하지 못했습니다.");
   }
   if (pr.draft) return { state: "failure", reviewers, reason: "초안 PR은 검토 준비 뒤 승인합니다." };
+  if (reviewers.some((reviewer) => login(reviewer) === login(pr.user.login))) {
+    throw new PolicyError("작성자는 자기 PR의 승인자가 될 수 없습니다.");
+  }
+  const effective = new Map();
+  const changeRequesters = new Set();
+  for (const review of [...reviews].sort((a, b) => Number(a.id) - Number(b.id))) {
+    const reviewer = login(review.user?.login);
+    if (!reviewer || reviewer === login(pr.user.login) || ["COMMENTED", "PENDING"].includes(review.state)) continue;
+    effective.set(reviewer, review);
+    if (review.state === "CHANGES_REQUESTED") changeRequesters.add(reviewer);
+  }
+  // 승인 면제는 이미 요청된 수정을 없애지 않는다. 이전 SHA의 재승인도
+  // 새 커밋 검토를 대신하지 않는다. GitHub의 해제는 원래 리뷰의 상태를
+  // DISMISSED로 바꾼다. 별도 리뷰의 해제로 남은 수정 요청을 지우지 않는다.
+  const requestedChanges = [...changeRequesters].filter((reviewer) => {
+    const latest = effective.get(reviewer);
+    return latest?.state !== "APPROVED" || latest.commit_id !== pr.head.sha;
+  }).sort();
+  if (requestedChanges.length) {
+    return { state: "failure", reviewers, requestedChanges,
+      reason: `${requestedChanges.map((name) => `@${name}`).join(", ")}의 수정 요청이 남아 있습니다. 재검토 또는 명시적 해제가 필요합니다.` };
+  }
   const missing = reviewers.filter((reviewer) => {
-    const latest = reviews.filter((review) => login(review.user?.login) === reviewer
-      && !["COMMENTED", "PENDING"].includes(review.state))
-      .sort((a, b) => Number(b.id) - Number(a.id))[0];
+    const latest = effective.get(reviewer);
     return latest?.state !== "APPROVED" || latest.commit_id !== pr.head.sha;
   });
   if (missing.length) {
@@ -124,8 +193,8 @@ function evaluateReview(pr, reviews, reviewers) {
 }
 
 async function inspectPull({ github, repo, pr, resolveOwnership = readOwnership }) {
-  let reviewers = [POLICY.primary];
-  if (login(pr.user?.login) === POLICY.primary) {
+  let reviewers;
+  {
     if (!pr.base?.sha) throw new Error("PR 기준 브랜치의 커밋을 확인하지 못했습니다.");
     const files = await github.paginate(github.rest.pulls.listFiles, {
       ...repo, pull_number: pr.number, per_page: 100,
@@ -297,6 +366,7 @@ async function run({ github, context, core, resolveOwnership }) {
 }
 
 module.exports = {
-  CONTEXT, POLICY, readOwnership, parseImpact, changedPaths, reviewersForImpact,
+  CONTEXT, POLICY, readOwnership, parseImpact, parseDocumentChange, changedPaths, reviewersForImpact,
   evaluateReview, inspectPull, sameScope, acceptsEvent, checkPull, run,
 };
+

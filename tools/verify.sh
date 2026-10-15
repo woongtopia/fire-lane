@@ -165,6 +165,7 @@ step "출발·도착 경로 및 패널 회귀" node --test tests/web_route.test.
 
 # CI와 같은 사진 AI·ROI·참고 폭 회귀를 실행한다.
 step "사진 AI·ROI·참고 폭 회귀" node --test tests/web_road_roi.test.mjs tests/web_road_roi_ui.test.mjs tests/web_roi_photo.test.mjs tests/web_segmentation_line.test.mjs tests/web_segmentation_line_ui.test.mjs tests/web_segmentation_preview.test.mjs tests/web_segmentation_preview_ui.test.mjs tests/web_vehicle_width.test.mjs tests/web_vehicle_width_ui.test.mjs tests/road_minimum.test.mjs tests/width_pipeline.test.mjs tests/web_road_widths.test.mjs
+step "현장 관측 입력·저장 회귀" node --test tests/parking_observation_view.test.mjs
 step "3D 입력 검증·차량 편집·화면 오류·수치 회귀" node --test tests/scene3d_scene_package.test.mjs tests/scene3d_placement.test.mjs tests/scene3d_view_fault.test.mjs tests/scene3d_numeric.test.mjs
 
 # ── 8. 파이프라인 전량 + 판정 불변 ───────────────────────────

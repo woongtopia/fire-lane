@@ -68,6 +68,7 @@ EXEMPT = {
     "serve": "개발 서버",
     "tidy": "로컬 찌꺼기. verify 가 관측만 부른다",
     "triage": "대장 밖 파일을 내용으로 판정. Downloads·landing 을 본다",
+    "db_check_privileges": "로컬 PostgreSQL 과 .secrets 비밀번호가 필요하다. CI 에 DB 가 없어 마이그레이션 적용 뒤 사람이 부른다",
 }
 
 CALLERS = ("tools/verify.sh", "tools/ship.py")

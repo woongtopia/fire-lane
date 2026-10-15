@@ -1719,15 +1719,42 @@ def test_edge_cost_blocks_what_cannot_pass():
     assert V.edge_cost(40, 9.9, "blocked", lenient=True) == math.inf, \
         "lenient 에서 blocked 가 뚫린다"
     assert V.edge_cost(40, 2.8, "clear") == math.inf, "필요폭 미만인데 통과"
-    # 넓은 직선은 거리 그대로
+    # 넓은 직선(초록)은 거리 그대로
+    assert V.STATUS_WEIGHT == {"green": 1.0, "yellow": 2.0, "gray": 5.0}, \
+        "2026-10-11 합의 초기 가중치(DECISIONS §263)가 아니다"
     assert V.edge_cost(40, 5.0, "clear") == 40.0
-    # 여유가 적으면 비싸다
-    assert V.edge_cost(40, 3.2, "clear") > 40.0
-    # 모르는 곳은 lenient 에서 싸진다
+    # 여유 0~0.5m(노랑)는 ×2. 0.5m 도 노랑이다(outputs/04 §5).
+    assert V.edge_cost(40, 3.2, "clear") == 80.0
+    assert V.edge_cost(40, 3.5, "clear") == 80.0, "여유 0.5m 는 노랑이다"
+    assert V.edge_cost(40, 3.51, "clear") == 40.0
+    # 폭을 모르는 곳(회색)은 ×5 — 판정 어휘와 무관하다
     strict = V.edge_cost(40, None, "unknown")
+    assert strict == 200.0
+    assert V.edge_cost(40, None, "clear") == 200.0
+    # 모르는 곳은 lenient 에서 싸진다
     soft = V.edge_cost(40, None, "unknown", lenient=True)
     assert math.isfinite(strict) and soft < strict, \
         "lenient 가 모르는 곳을 안 열어준다 — 그래프가 끊긴다"
+
+
+def test_demo_status_weights_copy_the_vehicle_ledger_values():
+    """데모 폭 정책의 상태 가중치가 `seg/vehicle.py` 의 정본과 같은가.
+
+    ★ 2026-10-13. 초록 1·노랑 2·회색 5(DECISIONS §263)를 Python 대장 비용과
+      데모 경로 비용 두 곳에 적용했다. 한쪽만 고치면 발행 대장 경로와
+      데모 경로가 다른 정책으로 갈린다. NODE_TOL 사본과 같은 규칙이다.
+    """
+    import re
+
+    from firelane.seg import vehicle as V
+
+    src = (ROOT / "web/js/demo/vehicle-width.js").read_text(encoding="utf-8")
+    m = re.search(r"STATUS_WEIGHT\s*=\s*Object\.freeze\(\{([^}]*)\}\)", src)
+    assert m, "vehicle-width.js 에 STATUS_WEIGHT 가 없다"
+    got = {k: float(v) for k, v in re.findall(r"(\w+)\s*:\s*([\d.]+)", m.group(1))}
+    want = {"clear": V.STATUS_WEIGHT["green"], "needs_cv": V.STATUS_WEIGHT["yellow"],
+            "unknown": V.STATUS_WEIGHT["gray"]}
+    assert got == want, f"데모 가중치 {got} 가 정본 {want} 과 다르다"
 
 
 def test_turn_block_requires_a_verified_radius(monkeypatch):

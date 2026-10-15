@@ -100,8 +100,14 @@ def resolve_paths(paths: list[str], codeowners_text: str | None = None) -> dict:
     if codeowners_text is not None and not isinstance(codeowners_text, str):
         raise ValueError("codeowners는 문자열이어야 한다")
     parsed = rules(codeowners_text)
+    matched_patterns = {}
+    for rel in paths:
+        matched_patterns[rel] = next(
+            (pat for pat, _, _ in reversed(parsed) if _match(pat, rel)), None,
+        )
     return {
         "owners": {rel: sorted(owners_of(rel, parsed)) for rel in paths},
+        "matched_patterns": matched_patterns,
         "known_owners": sorted({owner for _, owners, _ in parsed for owner in owners}),
     }
 

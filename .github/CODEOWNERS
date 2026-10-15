@@ -2,7 +2,7 @@
 # 2026-10-08: nav 우지혜, ROI 이가연, infra 김재웅, 3D 백진욱.
 # 개인 핸들은 경로별 검토 담당이다. 조직의 nav·roi·infra·3d 팀 구성은 MASTER §8·§12-1a를 따른다.
 # PR/승인 의무는 룰셋이 정한다. # !strict 태그는 기존 검사 강도를 유지한다.
-# 기본 공통·인프라는 재웅, 3D 전용 경로는 진욱이 맡고 공통 계약·검토 경계는 유지한다.
+# 기본 * 는 연락 담당이다. 자기 담당 승인 면제는 명시적인 경로에서만 적용한다.
 *                        @diyon13
 
 /scene3d/                @wlsdnr052475
@@ -10,13 +10,13 @@
 /sources.yaml            @gayeoniii          # !strict
 /src/firelane/           @gayeoniii          # !strict
 /data/                   @gayeoniii          # !strict
-/docs/MASTER.md             @diyon13 @wlsdnr052475  # !strict
-/docs/PLAN.md               @diyon13 @wlsdnr052475  # !strict
-/docs/DECISIONS.md          @diyon13 @wlsdnr052475  # !strict
+/docs/MASTER.md             @diyon13  # !strict
+/docs/PLAN.md               @diyon13  # !strict
+/docs/DECISIONS.md          @diyon13  # !strict
 /src/firelane/seg/graph.py   @marscoolcat @gayeoniii  # !strict
 /src/firelane/seg/vehicle.py @marscoolcat @gayeoniii  # !strict
-/Dockerfile              @diyon13 @gayeoniii
-/docker-compose.yml      @diyon13 @gayeoniii
+/Dockerfile              @diyon13
+/docker-compose.yml      @diyon13
 /src/contracts/             @marscoolcat @gayeoniii @diyon13 @wlsdnr052475  # !strict
 /web/style.css           @marscoolcat
 /web/index.html          @marscoolcat @gayeoniii
@@ -75,5 +75,29 @@
 /tests/test_route_*.py    @marscoolcat @gayeoniii  # !strict
 /tools/route_probe.py    @marscoolcat @gayeoniii  # !strict
 /tests/test_contract.py     @marscoolcat @gayeoniii @diyon13 @wlsdnr052475  # !strict
-/web/workflow.html          @diyon13 @wlsdnr052475  # !strict
-/web/playbook.html          @diyon13 @wlsdnr052475  # !strict
+/web/workflow.html          @diyon13  # !strict
+/web/playbook.html          @diyon13  # !strict
+
+# 인프라·DB 기반·승인 자동화: 파일 위치가 기능 모듈 안이어도 운영 책임은 재웅.
+/AGENTS.md                  @diyon13
+/CLAUDE.md                  @diyon13
+/.dockerignore              @diyon13
+/alembic.ini                @diyon13
+/migrations/                @diyon13  # !strict
+/src/firelane/db_config.py  @diyon13  # !strict
+/tools/db_bootstrap.py      @diyon13  # !strict
+/tools/db_check_privileges.py @diyon13  # !strict
+/tests/test_db_tools.py     @diyon13  # !strict
+/tests/test_tools_are_wired.py @diyon13  # !strict
+/tools/dev_review_check.cjs @diyon13  # !strict
+/tests/dev_review_check.test.cjs @diyon13  # !strict
+/tools/owned_paths.py       @diyon13  # !strict
+/tests/test_owned_paths_review.py @diyon13  # !strict
+/tests/test_ownership.py    @diyon13  # !strict
+/tools/render_workflow.py   @diyon13  # !strict
+
+# 내비 내부 구현과 해당 테스트. 공통 그래프·차량·계약 경계의 공동 소유는 유지한다.
+/web/js/ui/route.js          @marscoolcat
+/web/js/demo/route-overlay.js @marscoolcat
+/web/js/demo/route-comparison.js @marscoolcat
+/tests/web_route*.test.mjs   @marscoolcat  # !strict
