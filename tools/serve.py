@@ -57,7 +57,9 @@ from road_width_service import RoadWidthService
 from scene3d_capture import (
     CAPTURE_API,
     DEFAULT_WINDOWS_ROOT,
+    MAX_OPEN_FOLDER_REQUEST_BYTES,
     MAX_REQUEST_BYTES,
+    OPEN_FOLDER_API,
     CaptureError,
     CaptureStore,
 )
@@ -501,9 +503,10 @@ class Scene3DHandler(StaticNoCacheHandler):
             self.json_response(exc.status, {"error": str(exc)})
 
     def do_POST(self):
-        if self.path != CAPTURE_API:
+        if self.path not in {CAPTURE_API, OPEN_FOLDER_API}:
             self.send_error(501, "Unsupported method ('POST')")
             return
+        opening_folder = self.path == OPEN_FOLDER_API
         try:
             self.check_capture_request(require_origin=True)
             if self.headers.get("Transfer-Encoding"):
@@ -513,8 +516,9 @@ class Scene3DHandler(StaticNoCacheHandler):
                     or not lengths[0].isascii() or not lengths[0].isdigit()):
                 raise CaptureError(411, "촬영 요청 크기를 확인할 수 없습니다.")
             length = int(lengths[0])
-            if not 0 < length <= MAX_REQUEST_BYTES:
-                raise CaptureError(413, "촬영 요청은 16 MiB 이하여야 합니다.")
+            maximum = MAX_OPEN_FOLDER_REQUEST_BYTES if opening_folder else MAX_REQUEST_BYTES
+            if not 0 < length <= maximum:
+                raise CaptureError(413, "폴더 열기 요청은 1 KiB 이하여야 합니다." if opening_folder else "촬영 요청은 16 MiB 이하여야 합니다.")
             types = self.headers.get_all("Content-Type", [])
             if len(types) != 1 or types[0].split(";", 1)[0].strip().lower() != "application/json":
                 raise CaptureError(415, "JSON 촬영 요청이 필요합니다.")
@@ -526,13 +530,16 @@ class Scene3DHandler(StaticNoCacheHandler):
                 payload = json.loads(body)
             except (ValueError, UnicodeError, RecursionError) as exc:
                 raise CaptureError(400, "촬영 요청 JSON을 확인해 주세요.") from exc
-            self.json_response(201, self.server.capture_store.save(payload))
+            if opening_folder:
+                self.json_response(200, self.server.capture_store.open_folder(payload))
+            else:
+                self.json_response(201, self.server.capture_store.save(payload))
         except TimeoutError:
-            self.json_response(408, {"error": "촬영 저장 요청 시간이 초과됐습니다."})
+            self.json_response(408, {"error": "폴더 열기 요청 시간이 초과됐습니다." if opening_folder else "촬영 저장 요청 시간이 초과됐습니다."})
         except CaptureError as exc:
             self.json_response(exc.status, {"error": str(exc)})
         except Exception:
-            self.json_response(500, {"error": "촬영 저장에 실패했습니다. 서버를 확인해 주세요."})
+            self.json_response(500, {"error": "폴더를 열지 못했습니다. 서버를 확인해 주세요." if opening_folder else "촬영 저장에 실패했습니다. 서버를 확인해 주세요."})
 
     def _log_event(self, event: str, *, code=None, reason: str | None = None):
         _scene3d_log_event(event, command=getattr(self, "command", None), code=code, reason=reason)

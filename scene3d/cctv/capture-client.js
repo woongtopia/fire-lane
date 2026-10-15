@@ -24,6 +24,23 @@ export async function readCaptureAvailability(fetcher = fetch) {
   return data;
 }
 
+/** 사용자가 폴더 열기를 요청할 때만 호출한다. 경로는 서버가 GCTV 번호에서 결정한다. */
+export async function openCaptureFolder({ gctvNumber, fetcher = fetch }) {
+  if (!Number.isInteger(gctvNumber) || gctvNumber < 1 || gctvNumber > 999999) {
+    throw new Error("폴더를 열 GCTV 번호를 확인해 주세요.");
+  }
+  const response = await fetcher(`${ENDPOINT}/open-folder`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(10000),
+    body: JSON.stringify({ gctv_number: gctvNumber }),
+  });
+  const result = await jsonResponse(response);
+  if (response.status !== 200 || result?.opened !== true || result.gctv_number !== gctvNumber
+      || typeof result.directory !== "string" || !result.directory.trim()) {
+    throw new Error("폴더 열기 응답의 GCTV 또는 저장 위치가 맞지 않습니다.");
+  }
+  return result;
+}
+
 /** await 이전에 호출한다. 이후 선택·배치가 바뀌어도 이미 촬영한 순간의 기록을 유지한다. */
 export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot, site, cameraData,
   appearanceMode, capturedAt = new Date().toISOString() }) {

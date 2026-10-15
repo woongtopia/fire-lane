@@ -16,7 +16,7 @@ test('CCTV 사이드바와 장면 위 객체 도구는 서로 다른 영역을 �
   }
   for(const id of ['add-fire-engine','add-general-vehicle','add-obstacle','obstacle-size','vehicle-model','add','quick-add',
     'asset-name','asset-dimensions','asset-basis','asset-source','instruction','cancel','vehicles','selection','rotation-form',
-    'rotate-left','rotate','undo','move','delete','focus','summary-roads','summary-buildings','summary-vehicles']) {
+    'undo','move','delete','summary-roads','summary-buildings','summary-vehicles']) {
     assert.ok(objectIds.has(id),`객체 도구 접점 누락: ${id}`);
     assert.ok(!cameraIds.has(id),`객체 접점이 CCTV 사이드바에 섞임: ${id}`);
   }
@@ -25,7 +25,7 @@ test('CCTV 사이드바와 장면 위 객체 도구는 서로 다른 영역을 �
   assert.match(dock,/<\/section>\s*$/,'객체 도구는 3D 장면의 형제 영역이어야 한다');
   assert.ok(!ids(dock).has('viewport'));
   assert.ok(!ids(dock).has('preview-card'));
-  for(const id of ['capture-cctv','capture-status']) {
+  for(const id of ['capture-cctv','open-capture-folder','capture-status']) {
     assert.ok(ids(preview).has(id),`촬영 접점이 CCTV 카드에 없음: ${id}`);
     assert.ok(!cameraIds.has(id),`촬영 접점이 사이드바에 남음: ${id}`);
     assert.ok(!objectIds.has(id),`촬영 접점이 객체 도구에 섞임: ${id}`);
@@ -41,6 +41,7 @@ test('새 객체 도구는 종류를 구분하고 자료 준비 전에 동작하
   assert.match(dock,/id="obstacle-size"[^>]*role="status"[^>]*aria-live="polite"/);
   assert.match(dock,/한 모서리에서 드래그해 정육면체 크기/);
   assert.match(preview,/id="capture-cctv"[^>]*disabled/);
+  assert.match(preview,/id="open-capture-folder"[^>]*type="button"[^>]*disabled>폴더 열기<\/button>/);
   assert.match(preview,/id="capture-status"[^>]*role="status"/);
 });
 
@@ -56,15 +57,26 @@ test('촬영은 접히는 본문 밖에 있고 기본 객체 동작은 접힌 �
     if(id) parents.set(id,[...stack]);
     if(!voidTags.has(tag)) stack.push({tag,id});
   }
-  for(const id of ['capture-cctv','capture-status']) {
+  for(const id of ['capture-cctv','open-capture-folder','capture-status']) {
     assert.ok(parents.get(id).some((element)=>element.id==='preview-card'));
     assert.ok(!parents.get(id).some((element)=>element.id==='preview-body'));
   }
-  for(const id of ['add-fire-engine','add-general-vehicle','add-obstacle','focus','move','rotate-left','rotate','undo','delete']) {
+  for(const id of ['add-fire-engine','add-general-vehicle','add-obstacle','move','undo','delete']) {
     assert.ok(!parents.get(id).some((element)=>element.tag==='details'),`기본 동작은 바로 접근: ${id}`);
   }
   for(const id of ['vehicles','rotation-form','asset-name','photo-reference-note']) {
     assert.ok(parents.get(id).some((element)=>element.tag==='details'),`보조 도구는 펼쳐서 접근: ${id}`);
   }
   assert.match(preview,/id="capture-status"[^>]*tabindex="0"/,'긴 상태는 키보드로 스크롤할 수 있다');
+});
+
+test('통합 화면은 가까이 보기·90도 버튼을 제거하고 자유 회전과 화면 이동을 안내한다',()=>{
+  for(const id of ['focus','rotate-left','rotate']) {
+    assert.ok(!ids(html).has(id),`제거한 버튼을 숨겨서 유지하지 않는다: ${id}`);
+  }
+  for(const id of ['rotation-form','rotation-heading','apply-rotation']) assert.ok(ids(dock).has(id));
+  assert.match(html,/선택 객체 우클릭 드래그: 자유 회전/);
+  assert.match(html,/WASD.*화면 이동/);
+  assert.match(html,/마우스 조작 속도는 기존의 1\.5배/);
+  assert.match(html,/Q\/E: 90°/,'키보드 회전 안내는 유지');
 });

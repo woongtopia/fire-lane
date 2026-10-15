@@ -10,17 +10,18 @@ const start = source.indexOf("  const captureButton=$('capture-cctv')");
 const end = source.indexOf("  let previewCard=null;", start);
 assert.ok(start >= 0 && end > start);
 
-async function fixture({ readyError = null, renderError = null, saveError = null, deferredFrame = false } = {}) {
-  const button = { disabled: true }, status = { textContent: "", dataset: {} };
-  const saved = [], failures = [];
+async function fixture({ readyError = null, renderError = null, saveError = null, deferredFrame = false,
+  folderError = null, deferredFolder = false } = {}) {
+  const button = { disabled: true }, folder = { disabled: true }, status = { textContent: "", dataset: {} };
+  const saved = [], opened = [], failures = [];
   let selection = { siteId: "site-14", directionId: "direction-a", settingsStatus: "TRIAL_NOT_FIELD_VERIFIED",
     config: { position: [1, 2], height_m: 5 }, pose: { position: [1, 5, -2] }, camera: { name: "first" } };
   let placements = [{ id: "obstacle-1", center_m: [3, 4], dimensions_m: { length: 2, width: 2, height: 2 } }];
-  let resolveFrame, renderCalls = 0;
+  let resolveFrame, resolveFolder, renderCalls = 0;
   const context = {
-    $: (id) => id === "capture-cctv" ? button : status, failed: false, disposed: false,
+    $: (id) => ({ "capture-cctv": button, "open-capture-folder": folder, "capture-status": status })[id], failed: false, disposed: false,
     mode: "idle", drag: null, rotatePointerId: null, THREE: {},
-    listen(target, type, handler) { assert.equal(target, button); assert.equal(type, "click"); button.click = handler; },
+    listen(target, type, handler) { assert.ok(target === button || target === folder); assert.equal(type, "click"); target.click = handler; },
     cameraOptions: new Map([["direction-a", { number: 14 }], ["direction-b", { number: 15 }]]),
     display: { getSelectedCapture: () => structuredClone(selection) },
     state: { snapshot: () => ({ placements: structuredClone(placements) }) },
@@ -39,12 +40,20 @@ async function fixture({ readyError = null, renderError = null, saveError = null
       if (saveError) throw saveError;
       return { filename: "GCTV_14.png", directory: "/tmp/captures" };
     },
+    openCaptureFolder: async (request) => {
+      opened.push(request);
+      if (folderError) throw folderError;
+      const result = { opened: true, gctv_number: request.gctvNumber, directory: `/captures/GCTV${request.gctvNumber}` };
+      return deferredFolder ? new Promise(resolve => { resolveFolder = () => resolve(result); }) : result;
+    },
     fail(error) { failures.push(error); },
   };
-  runInNewContext(source.slice(start, end) + "\nthis.captureUi=captureUi;this.capture=captureSelectedFrame;", context);
+  runInNewContext(source.slice(start, end) + "\nthis.captureUi=captureUi;this.capture=captureSelectedFrame;this.openFolder=openSelectedFolder;", context);
   await new Promise((resolve) => setImmediate(resolve));
   context.captureUi.selected = true;
-  return { button, status, saved, failures, context, renderCalls: () => renderCalls,
+  context.captureUi.number = 14;
+  return { button, folder, status, saved, opened, failures, context, renderCalls: () => renderCalls,
+    finishFolder: () => resolveFolder(),
     finishFrame: () => resolveFrame(), change() {
       selection = { ...selection, directionId: "direction-b", config: { position: [9, 9], height_m: 9 } };
       placements = [];
@@ -95,4 +104,29 @@ test("unavailable storage and unfinished edits do not render or upload a mislead
   assert.equal(editing.renderCalls(), 0);
   assert.equal(editing.saved.length, 0);
   assert.match(editing.status.textContent, /배치를 확정하거나 취소/);
+});
+
+test('folder opening snapshots the selected GCTV and blocks duplicate folder or capture requests while pending',async()=>{
+  const f=await fixture({deferredFolder:true});
+  const first=f.context.openFolder();
+  assert.equal(f.button.disabled,true);assert.equal(f.folder.disabled,true);
+  f.context.captureUi.number=15;
+  await f.context.openFolder();await f.context.capture();
+  assert.equal(f.opened.length,1);assert.equal(f.opened[0].gctvNumber,14);assert.equal(f.renderCalls(),0);
+  f.finishFolder();await first;
+  assert.match(f.status.textContent,/GCTV 14.*탐색기.*요청 완료.*GCTV14/);
+  assert.equal(f.button.disabled,false);assert.equal(f.folder.disabled,false);
+  assert.equal(f.saved.length,0,'opening does not create another capture');
+});
+
+test('folder failures remain retryable and unavailable storage does not send an open request',async()=>{
+  const f=await fixture({folderError:new Error('해당 CCTV 화면을 먼저 저장해 주세요.')});
+  await f.context.openFolder();
+  assert.match(f.status.textContent,/폴더 열기 실패.*먼저 저장/);
+  assert.equal(f.context.captureUi.folderBusy,false);assert.equal(f.folder.disabled,false);
+  assert.deepEqual(f.failures,[]);
+  await f.context.capture();assert.equal(f.saved.length,1);
+  const unavailable=await fixture({readyError:new Error('저장 위치 없음')});
+  await unavailable.context.openFolder();assert.equal(unavailable.opened.length,0);
+  assert.equal(unavailable.folder.disabled,true);
 });

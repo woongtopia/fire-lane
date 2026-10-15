@@ -60,14 +60,14 @@
         <section id="selection" class="selection" hidden>
           <div class="selection-heading"><h2 id="selection-name">선택한 객체</h2><p id="position"></p></div>
           <div class="selection-controls">
-            <div class="actions history-actions primary-actions"><button id="focus" type="button">가까이 보기</button><button id="move" type="button">이동</button><button id="rotate-left" type="button" disabled aria-describedby="rotate-note" title="반시계방향 90° 회전 · Q">↺ 90°</button><button id="rotate" type="button" disabled aria-describedby="rotate-note" title="시계방향 90° 회전 · E">회전 ↻ 90°</button><button id="undo" type="button" disabled aria-describedby="undo-note">되돌리기</button><button id="delete" class="danger" type="button">삭제</button></div>
+            <div class="actions history-actions primary-actions"><button id="move" type="button">이동</button><button id="undo" type="button" disabled aria-describedby="undo-note">되돌리기</button><button id="delete" class="danger" type="button">삭제</button></div>
             <details class="selection-details dock-disclosure">
               <summary>정밀 조정</summary>
               <div class="dock-panel">
                 <form id="rotation-form" class="rotation-input" novalidate><label for="rotation-heading">방향 °</label><input id="rotation-heading" type="number" min="0" max="360" step="any" inputmode="decimal" aria-describedby="rotate-note" disabled><button id="apply-rotation" type="submit" disabled>적용</button></form>
                 <div class="nudge" aria-label="선택 객체 1m 이동"><button data-nudge="0,1" aria-label="북쪽으로 1m 이동" type="button">↑ 북</button><button data-nudge="-1,0" aria-label="서쪽으로 1m 이동" type="button">← 서</button><button data-nudge="0,-1" aria-label="남쪽으로 1m 이동" type="button">↓ 남</button><button data-nudge="1,0" aria-label="동쪽으로 1m 이동" type="button">동 →</button></div>
                 <p class="action-note"><span id="rotate-note">회전할 객체를 선택하세요.</span><span id="undo-note">되돌릴 작업이 없습니다.</span></p>
-                <p class="quiet">고리: 1° · Shift+고리: 15° · Q/E: 90° · 방향키: 1m 이동 · Delete: 삭제 · Esc: 취소</p>
+                <p class="quiet">선택 객체 우클릭 드래그: 자유 회전 · 고리: 1° · Shift+고리: 15° · Q/E: 90° · 방향키: 1m 이동 · Delete: 삭제 · Esc: 취소</p>
               </div>
             </details>
           </div>
@@ -85,6 +85,7 @@
             </div>
             <p class="session-note">처음에는 차량 없이 시작합니다. 배치는 새로고침하면 초기화됩니다.</p>
             <p id="obstacle-help" class="quiet">장애물 그리기를 누른 뒤, 바닥의 한 모서리에서 드래그해 정육면체 크기를 정하세요. Esc로 취소합니다.</p>
+            <p class="quiet">선택 객체 위에서 오른쪽 버튼을 누른 채 드래그하면 자유롭게 회전합니다. 빈 곳의 왼쪽 드래그와 WASD는 화면 이동, 빈 곳의 오른쪽 드래그는 시점 회전, 휠은 확대·축소입니다. 마우스 조작 속도는 기존의 1.5배입니다.</p>
         <details class="asset-details"><summary>차량 제원 · 근거</summary><section class="asset" aria-label="추가할 차량"><div><strong id="asset-name">차량 준비 중</strong><span id="asset-dimensions"></span><small id="asset-basis"></small><small id="asset-source"></small></div></section></details>
         <details class="basis"><summary>자료 기준과 현재 한계</summary>
         <p>도로·건물·GCTV는 고정되고 시험 차량과 그린 장애물을 편집합니다. 기존 차량 배치 테스트를 재사용하며 공식 편집기·공통 계약을 대체하지 않습니다.</p>
@@ -143,12 +144,12 @@
           </details>
         </div>
         <section class="capture-section" aria-label="선택 CCTV 가상 화면 저장">
-          <button id="capture-cctv" type="button" aria-describedby="capture-status" disabled>CCTV 화면 저장</button>
+          <div class="capture-actions"><button id="capture-cctv" type="button" aria-describedby="capture-status" disabled>CCTV 화면 저장</button><button id="open-capture-folder" type="button" aria-describedby="capture-status" disabled>폴더 열기</button></div>
           <p id="capture-status" class="quiet" role="status" aria-live="polite" tabindex="0">먼저 GCTV 지점을 선택하세요.</p>
         </section>
       </article>
       <div id="status" class="status" role="status" aria-live="polite" data-state="loading">자료를 확인하고 있습니다.</div>
-      <div class="map-footer"><span>빈 곳 왼쪽 드래그: 화면 이동 · 오른쪽 드래그: 회전 · 휠: 확대</span><span id="facility-count"></span></div>
+      <div class="map-footer"><span>선택 객체 우클릭 드래그: 자유 회전 · WASD·빈 곳 왼쪽 드래그: 화면 이동 · 마우스 1.5배</span><span id="facility-count"></span></div>
     </section>
   </main>
   <noscript>통합 화면을 사용하려면 JavaScript를 켜 주세요.</noscript>

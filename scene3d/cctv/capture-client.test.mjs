@@ -1,9 +1,43 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildCaptureMetadata, readCaptureAvailability, saveCaptureFrame } from "./capture-client.js";
+import { buildCaptureMetadata, openCaptureFolder, readCaptureAvailability, saveCaptureFrame } from "./capture-client.js";
 
 const response = (data, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => data });
 const saved = { filename: "GCTV_14_20261014_153000.png", directory: "/tmp/test-captures", width: 1920, height: 1080 };
+
+test("folder opening sends only the selected GCTV number in an explicit POST", async () => {
+  const opened = { opened: true, gctv_number: 14, directory: "C:\\촬영 저장\\GCTV14" };
+  let calls = 0;
+  const result = await openCaptureFolder({ gctvNumber: 14, fetcher: async (url, options) => {
+    calls++;
+    assert.equal(url, "/api/scene3d/captures/open-folder");
+    assert.equal(options.method, "POST");
+    assert.equal(options.headers["Content-Type"], "application/json");
+    assert.deepEqual(JSON.parse(options.body), { gctv_number: 14 });
+    assert.ok(options.signal instanceof AbortSignal);
+    return response(opened);
+  } });
+  assert.deepEqual(result, opened);
+  assert.equal(calls, 1);
+});
+
+test("folder opening rejects invalid numbers before sending a request", async () => {
+  for (const gctvNumber of [undefined, true, 0, 1.5, 1000000, "../outside"]) {
+    await assert.rejects(openCaptureFolder({ gctvNumber, fetcher: () => assert.fail("must not fetch") }), /GCTV 번호/);
+  }
+});
+
+test("folder opening surfaces unsupported, missing and denied targets and rejects a mismatched success", async () => {
+  for (const [status, message] of [[501, "Windows PC에서만 지원"], [404, "먼저 저장해 주세요"], [403, "지정 위치 밖"]]) {
+    await assert.rejects(openCaptureFolder({ gctvNumber: 14, fetcher: async () => response({ error: message }, status) }),
+      (error) => error.message === message);
+  }
+  for (const invalid of [null, {}, { opened: false, gctv_number: 14, directory: "C:\\captures" },
+    { opened: true, gctv_number: 3, directory: "C:\\captures\\GCTV3" },
+    { opened: true, gctv_number: 14, directory: " " }]) {
+    await assert.rejects(openCaptureFolder({ gctvNumber: 14, fetcher: async () => response(invalid) }), /응답의 GCTV/);
+  }
+});
 
 test("capture availability accepts only an enabled 1920×1080 target and surfaces the server's reason", async () => {
   const target = { available: true, directory: "/tmp/test-captures", width: 1920, height: 1080 };

@@ -11,6 +11,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import scene3d_capture as capture
@@ -305,3 +306,99 @@ def test_cloud_default_does_not_claim_to_write_to_the_users_windows_pc(payload):
     assert store.info()["available"] is False
     assert store.info()["directory"] == capture.DEFAULT_WINDOWS_ROOT
     expect_error(503, lambda: store.save(payload))
+
+
+@pytest.fixture
+def folder_opener(monkeypatch):
+    calls = []
+    monkeypatch.setattr(capture, "os", SimpleNamespace(name="nt", startfile=lambda *args: calls.append(args)))
+    return calls
+
+
+def test_open_folder_opens_only_the_selected_existing_gctv_directory(tmp_path, folder_opener):
+    directory = tmp_path / "한글 계정" / "촬영 저장"
+    folder = directory / "GCTV14"
+    folder.mkdir(parents=True)
+    existing = folder / "GCTV14_1.png"
+    existing.write_bytes(b"preserved")
+    store = CaptureStore(directory)
+    assert store.info()["available"] is True
+    assert folder_opener == [], "availability queries never launch a desktop application"
+    assert store.open_folder({"gctv_number": 14}) == {
+        "opened": True, "gctv_number": 14, "directory": str(folder),
+    }
+    assert folder_opener == [(str(folder), "explore")]
+    assert existing.read_bytes() == b"preserved"
+    assert list(directory.iterdir()) == [folder]
+
+
+@pytest.mark.parametrize("payload", [
+    None, [], {}, {"gctv_number": True}, {"gctv_number": 0}, {"gctv_number": 1000000},
+    {"gctv_number": 1.5}, {"gctv_number": "../outside"},
+    {"gctv_number": 3, "path": "C:\\Windows"},
+    {"gctv_number": 3, "directory": "file:///outside"},
+])
+def test_open_folder_rejects_extra_paths_and_invalid_numbers(tmp_path, folder_opener, payload):
+    expect_error(400, lambda: CaptureStore(tmp_path / "captures").open_folder(payload))
+    assert folder_opener == []
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("existing_file", [False, True])
+def test_open_folder_missing_directory_does_not_create_it(tmp_path, folder_opener, existing_file):
+    directory = tmp_path / "captures"
+    folder = directory / "GCTV3"
+    if existing_file:
+        directory.mkdir()
+        folder.write_text("preserved", encoding="utf-8")
+    failure = expect_error(404, lambda: CaptureStore(directory).open_folder({"gctv_number": 3}))
+    assert "먼저 저장" in str(failure)
+    assert str(folder) in str(failure)
+    assert folder_opener == []
+    if existing_file:
+        assert folder.read_text(encoding="utf-8") == "preserved"
+    else:
+        assert not directory.exists()
+
+
+@pytest.mark.parametrize("link_kind", ["root", "child-outside", "child-inside"])
+def test_open_folder_rejects_changed_root_and_redirected_gctv_folders(tmp_path, folder_opener, link_kind):
+    directory, outside = tmp_path / "captures", tmp_path / "outside"
+    directory.mkdir(); outside.mkdir()
+    store = CaptureStore(directory)
+    if link_kind == "root":
+        directory.rmdir()
+        directory.symlink_to(outside, target_is_directory=True)
+    elif link_kind == "child-outside":
+        (directory / "GCTV3").symlink_to(outside, target_is_directory=True)
+    else:
+        (directory / "GCTV4").mkdir()
+        (directory / "GCTV3").symlink_to(directory / "GCTV4", target_is_directory=True)
+    expect_error(403, lambda: store.open_folder({"gctv_number": 3}))
+    assert folder_opener == []
+    assert list(outside.iterdir()) == []
+
+
+def test_open_folder_os_failure_keeps_files_and_reports_the_selected_folder(tmp_path, monkeypatch):
+    folder = tmp_path / "GCTV3"
+    folder.mkdir()
+    existing = folder / "GCTV3_1.png"
+    existing.write_bytes(b"preserved")
+
+    def fail_open(*args):
+        raise PermissionError("raw operating system detail")
+
+    monkeypatch.setattr(capture, "os", SimpleNamespace(name="nt", startfile=fail_open))
+    failure = expect_error(500, lambda: CaptureStore(tmp_path).open_folder({"gctv_number": 3}))
+    assert "Windows 탐색기" in str(failure)
+    assert str(folder) in str(failure)
+    assert "raw operating" not in str(failure)
+    assert existing.read_bytes() == b"preserved"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Linux cannot open the user's Windows Explorer")
+def test_cloud_open_folder_is_explicitly_unsupported_and_creates_nothing(tmp_path):
+    directory = tmp_path / "captures"
+    failure = expect_error(501, lambda: CaptureStore(directory).open_folder({"gctv_number": 3}))
+    assert "Windows PC" in str(failure)
+    assert not directory.exists()

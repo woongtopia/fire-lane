@@ -12,11 +12,19 @@ import threading
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+import scene3d_capture as capture
 import serve
 from PIL import Image
-from scene3d_capture import CAPTURE_API, MAX_REQUEST_BYTES, CaptureStore
+from scene3d_capture import (
+    CAPTURE_API,
+    MAX_OPEN_FOLDER_REQUEST_BYTES,
+    MAX_REQUEST_BYTES,
+    OPEN_FOLDER_API,
+    CaptureStore,
+)
 
 
 @contextmanager
@@ -99,6 +107,7 @@ def test_get_storage_info_and_same_origin_post_save_real_files(server, capture_b
     assert second["filename"] == "GCTV3_2.png"
 
 
+@pytest.mark.parametrize("path", [CAPTURE_API, OPEN_FOLDER_API])
 @pytest.mark.parametrize("case,expected", [
     ("other-origin", 403), ("missing-origin", 403), ("duplicate-origin", 403),
     ("rebinding-host", 403), ("duplicate-host", 403), ("missing-host", 403),
@@ -108,8 +117,9 @@ def test_get_storage_info_and_same_origin_post_save_real_files(server, capture_b
     ("malformed-json", 400), ("invalid-utf8", 400),
     ("wrong-mimetype", 415), ("duplicate-mimetype", 415), ("missing-mimetype", 415),
 ])
-def test_invalid_capture_requests_are_denied_without_files(server, capture_body, case, expected):
-    body = b"{" if case == "malformed-json" else b"\xff" if case == "invalid-utf8" else capture_body
+def test_invalid_capture_requests_are_denied_without_files(server, capture_body, case, expected, path):
+    valid_body = b'{"gctv_number":3}' if path == OPEN_FOLDER_API else capture_body
+    body = b"{" if case == "malformed-json" else b"\xff" if case == "invalid-utf8" else valid_body
     headers = post_headers(server, body)
 
     def replace(key, value):
@@ -137,7 +147,7 @@ def test_invalid_capture_requests_are_denied_without_files(server, capture_body,
                           ("duplicate-length", "Content-Length"), ("duplicate-mimetype", "Content-Type")]:
         if case == scenario:
             headers.append(next(item for item in headers if item[0] == key))
-    status, response_headers, response_body = request(server, "POST", body=body, headers=headers)
+    status, response_headers, response_body = request(server, "POST", path=path, body=body, headers=headers)
     assert status == expected
     assert json.loads(response_body)["error"]
     assert response_headers["Access-Control-Allow-Origin"] is None
@@ -245,3 +255,50 @@ def test_cli_resolves_symlinks_before_rejecting_repository_storage(tmp_path):
         serve._parse_args(["--scene3d", "--capture-dir", str(link / "captures")])
     assert failure.value.code == 2
     assert not (serve.REPO / "captures").exists()
+
+
+def test_open_folder_requires_an_explicit_post_and_opens_only_the_configured_gctv(server, monkeypatch):
+    folder = server.capture_store.root / "GCTV14"
+    folder.mkdir(parents=True)
+    calls = []
+    monkeypatch.setattr(capture, "os", SimpleNamespace(name="nt", startfile=lambda *args: calls.append(args)))
+    assert request(server, "GET")[0] == 200
+    assert request(server, "GET", path=OPEN_FOLDER_API)[0] == 404
+    assert request(server, "HEAD", path=OPEN_FOLDER_API)[0] == 404
+    assert calls == []
+    body = json.dumps({"gctv_number": 14}).encode("utf-8")
+    status, headers, response = request(server, "POST", path=OPEN_FOLDER_API, body=body)
+    assert status == 200
+    assert json.loads(response) == {"opened": True, "gctv_number": 14, "directory": str(folder)}
+    assert headers["Access-Control-Allow-Origin"] is None
+    assert calls == [(str(folder), "explore")]
+
+
+@pytest.mark.parametrize("payload,expected", [
+    ({"gctv_number": 3}, 404), ({"gctv_number": True}, 400),
+    ({"gctv_number": 3, "path": "C:\\Windows"}, 400),
+])
+def test_open_folder_invalid_or_missing_target_never_launches_or_creates_files(server, monkeypatch, payload, expected):
+    calls = []
+    monkeypatch.setattr(capture, "os", SimpleNamespace(name="nt", startfile=lambda *args: calls.append(args)))
+    status, _, response = request(server, "POST", path=OPEN_FOLDER_API, body=json.dumps(payload).encode("utf-8"))
+    assert status == expected
+    assert json.loads(response)["error"]
+    assert calls == []
+    assert not server.capture_store.root.exists()
+
+
+def test_open_folder_body_has_a_small_independent_size_limit(server):
+    body = b" " * (MAX_OPEN_FOLDER_REQUEST_BYTES + 1)
+    status, _, response = request(server, "POST", path=OPEN_FOLDER_API, body=body)
+    assert status == 413
+    assert "1 KiB" in json.loads(response)["error"]
+    assert not server.capture_store.root.exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Linux cannot open the user's Windows Explorer")
+def test_cloud_open_folder_returns_explicit_unsupported_json(server):
+    status, _, response = request(server, "POST", path=OPEN_FOLDER_API, body=b'{"gctv_number":3}')
+    assert status == 501
+    assert "Windows PC" in json.loads(response)["error"]
+    assert not server.capture_store.root.exists()

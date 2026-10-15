@@ -4,6 +4,7 @@ import { createGisAppearance } from "../../gis/appearance.js";
 import { configureGisDaylight } from "../../gis/daylight.js";
 import { groundToWorldXYZ } from "../../view/ground-frame.js";
 import { fitGroundPointsDistance } from "../../view/fit-points.js";
+import { createViewNavigation } from "./navigation.js";
 
 function disposeTree(root) {
   const resources = new Set();
@@ -19,7 +20,8 @@ function disposeTree(root) {
   if (errors.length) throw new AggregateError(errors, "시험 화면 도형 정리에 실패했습니다.");
 }
 
-export function createTrialView({ THREE, OrbitControls, container, site, onRender, onFailure, gisAppearance = false }) {
+export function createTrialView({ THREE, OrbitControls, container, site, onRender, onFailure,
+  gisAppearance = false, navigation = false, canNavigate }) {
   const gis = createGisObjects(THREE, site, { photoReference: gisAppearance });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xecf1f2);
@@ -48,7 +50,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   sun.target.position.set(...groundToWorldXYZ(centre));
   scene.add(gis.group, floor, sky, sun, sun.target);
 
-  let renderer, controls, observer;
+  let renderer, controls, observer, keyboard;
   let appearance = null, clearDaylight = null, appearanceMode = "data";
   let afterRender = typeof onRender === "function" ? onRender : null;
   let disposed = false, rendering = false, lost = false, mode = "perspective";
@@ -157,6 +159,23 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     orient(Math.min(controls.maxDistance, distance));
   }
 
+  /** 지정 GCTV 지점들의 지면·건물 높이를 기존 관찰 시야에 맞춘다. 원자료는 읽기만 한다. */
+  function fitPoints(points, { maxHeight = gis.maxHeight, padding = 1.2 } = {}) {
+    if (disposed) return;
+    if (!Array.isArray(points) || !points.length || !points.every((point) => Array.isArray(point)
+        && point.length === 2 && point.every(Number.isFinite))) {
+      throw new Error("관찰 범위에는 유효한 지면 좌표가 필요합니다.");
+    }
+    const east = points.map((point) => point[0]), north = points.map((point) => point[1]);
+    const target = groundToWorldXYZ([(Math.min(...east) + Math.max(...east)) / 2,
+      (Math.min(...north) + Math.max(...north)) / 2], maxHeight / 2);
+    const distance = fitGroundPointsDistance({ points, maxHeight, target, padding,
+      direction: mode === "top" ? [0, 1, 0.00001] : [oblique.x, oblique.y, oblique.z],
+      verticalFovDeg: camera.fov, aspect: camera.aspect });
+    controls.target.set(...target);
+    orient(Math.min(controls.maxDistance, Math.max(controls.minDistance, distance)));
+  }
+
   function project(center_m, elevation = 0) {
     const point = new THREE.Vector3(...groundToWorldXYZ(center_m, elevation));
     camera.updateMatrixWorld(true);
@@ -218,6 +237,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   function contextLost(event) {
     event.preventDefault();
     lost = true;
+    keyboard?.stop();
     if (controls) controls.enabled = false;
     reportFailure(new Error("3D 그래픽 연결이 끊겼습니다. 페이지를 새로고침해 주세요."));
   }
@@ -229,6 +249,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     const errors = [];
     const attempt = (action) => { try { action(); } catch (error) { errors.push(error); } };
     attempt(() => observer?.disconnect());
+    attempt(() => keyboard?.dispose());
     attempt(() => controls?.removeEventListener("change", render));
     attempt(() => controls?.dispose());
     attempt(() => renderer?.domElement.removeEventListener("webglcontextlost", contextLost));
@@ -268,12 +289,15 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
     controls.enableDamping = false;
     controls.screenSpacePanning = false;
+    if (navigation) controls.panSpeed = 1.5;
     controls.minDistance = 5;
     controls.maxDistance = Math.max(1000, sceneSpan * 12);
     controls.maxPolarAngle = Math.PI / 2 - 0.02;
     camera.far = Math.max(5000, controls.maxDistance * 3);
     camera.updateProjectionMatrix();
     controls.addEventListener("change", render);
+    if (navigation) keyboard = createViewNavigation({ camera, controls, element: renderer.domElement,
+      canNavigate, onFailure: reportFailure });
     if (gisAppearance) {
       appearance = createGisAppearance(THREE, gis.group);
       setGisAppearance("realistic");
@@ -290,7 +314,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   }
 
   return {
-    scene, camera, renderer, controls, render, setMode, focus, fitAll, project, groundPick, groundPlanePick, rayAt,
+    scene, camera, renderer, controls, render, setMode, focus, fitAll, fitPoints, project, groundPick, groundPlanePick, rayAt,
     setGisAppearance, getGisAppearance: () => appearanceMode,
     domElement: renderer.domElement,
     setAfterRender(callback) { afterRender = typeof callback === "function" ? callback : null; },

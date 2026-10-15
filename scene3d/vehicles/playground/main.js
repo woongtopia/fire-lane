@@ -4,7 +4,7 @@ import { formatMillimeters } from "../display-units.js";
 import { createRotatePointer, readAngleInput, rotateKey, ROTATE_STEP_DEG } from "../../app/press.js";
 import { cubeFromGroundDrag } from "./obstacle-drag.js";
 import { captureCctvFrame } from "../../cctv/capture-frame.js";
-import { buildCaptureMetadata, readCaptureAvailability, saveCaptureFrame } from "../../cctv/capture-client.js";
+import { buildCaptureMetadata, openCaptureFolder, readCaptureAvailability, saveCaptureFrame } from "../../cctv/capture-client.js";
 const $ = (id) => document.getElementById(id);
 const integrated = document.body.dataset.screen === 'integrated';
 // 진입 HTML이 달라도 동일한 원본 자산을 읽는다.
@@ -73,6 +73,7 @@ function fail(error) {
   try { cleanup(); } catch { /* 최초 오류 유지 */ }
   buttonIds.forEach((id) => { if ($(id)) $(id).disabled = true; });
   if ($('capture-cctv')) $('capture-cctv').disabled = true;
+  if ($('open-capture-folder')) $('open-capture-folder').disabled = true;
   if ($('undo')) $('undo').disabled = true;
   $('camera-picker')?.querySelectorAll('input, button').forEach((element)=>{element.disabled=true;});
   $('camera-directions')?.querySelectorAll('button').forEach((element)=>{element.disabled=true;});
@@ -116,8 +117,9 @@ function setMode(next) {
     ? '추가할 지면을 클릭하세요. 초록색은 시험 조건을 통과한 위치, 빨간색은 겹침 등으로 추가할 수 없는 위치입니다.'
     : next === 'obstacle' ? '지면의 한 모서리에서 끌어 정육면체 크기를 정하세요. 놓으면 확정하고 Esc로 취소합니다.'
     : next === 'move' ? '선택한 객체를 옮길 지면을 클릭하세요. Esc를 누르면 원위치로 돌아갑니다.'
-      : next === 'rotate' ? '보라색 고리를 끌어 방향을 조정하세요. 놓으면 확정하고 Esc로 취소합니다.'
-        : '객체는 끌어 이동하고, 선택한 객체 둘레의 보라색 고리는 끌어 회전하세요.';
+      : next === 'rotate' ? '마우스를 끌어 방향을 조정하세요. 놓으면 확정하고 Esc로 취소합니다.'
+        : integrated ? '선택 객체 우클릭 드래그: 회전 · WASD: 화면 이동'
+          : '객체는 끌어 이동하고, 선택한 객체 둘레의 보라색 고리는 끌어 회전하세요.';
   syncUndo();
   view?.render();
 }
@@ -128,11 +130,11 @@ function syncRotation() {
   const record = selectedId ? state?.get(selectedId) : null;
   const busy = mode !== 'idle' || Boolean(drag) || rotatePointerId !== null;
   const disabled = failed || disposed || busy || !record;
-  for (const id of ['rotate','rotate-left','rotation-heading','apply-rotation']) $(id).disabled = disabled;
-  for (const id of ['focus','move','delete']) $(id).disabled = !record || rotatePointerId !== null;
+  for (const id of ['rotate','rotate-left','rotation-heading','apply-rotation']) if($(id)) $(id).disabled = disabled;
+  for (const id of ['focus','move','delete']) if($(id)) $(id).disabled = !record || rotatePointerId !== null;
   document.querySelectorAll('[data-nudge]').forEach((button)=>{button.disabled=!record || rotatePointerId!==null;});
-  $('rotate-note').textContent = busy ? '현재 조작을 마치거나 취소한 뒤 버튼으로 회전할 수 있습니다.'
-    : record ? '고리 끌기: 1° · Shift: 15° · Q/E: 90° · 북 0°' : '회전할 차량을 선택하세요.';
+  $('rotate-note').textContent = busy ? '현재 조작을 마치거나 취소한 뒤 다시 회전할 수 있습니다.'
+    : record ? `${integrated ? '객체 우클릭 가로 끌기 또는 ' : ''}고리 끌기: 1° · Shift: 15° · Q/E: 90° · 북 0°` : '회전할 객체를 선택하세요.';
   if (document.activeElement !== $('rotation-heading')) $('rotation-heading').value = record ? String(record.heading_deg) : '';
   if (!failed && !disposed && record && !drag && (mode === 'idle' || mode === 'rotate')) {
     layer.showRotateHandle(mode === 'rotate' && pending ? {...record,heading_deg:pending.heading} : record);
@@ -183,7 +185,7 @@ function sync() {
   // 삭제 후 선택 차량이 없어도 되돌리기는 접근할 수 있어야 한다.
   $('selection').hidden = !record && !($('undo') && state.undoInfo().count);
   $('position').hidden = !record;
-  for (const id of ['focus','move','delete']) $(id).disabled = !record;
+  for (const id of ['focus','move','delete']) if($(id)) $(id).disabled = !record;
   document.querySelectorAll('[data-nudge]').forEach((button)=>{button.disabled=!record;});
   if (record) {
     $('selection-name').textContent = record.label;
@@ -381,6 +383,9 @@ function previewRotation() {
 function bindPointer() {
   const canvas=view.domElement;
   const capture={capture:true};
+  let bodyRotation=null, rotationButton=0;
+  const rotationEvent=(e)=>bodyRotation ? {button:0,isPrimary:e.isPrimary,pointerId:e.pointerId,
+    clientX:e.clientX,clientY:e.clientY,shiftKey:e.shiftKey} : e;
   // 각도 계산·1°/Shift 15° 맞춤·포인터 세션은 기본 편집기의 구현을 재사용한다.
   rotatePointer=createRotatePointer({
     editor:{
@@ -403,12 +408,24 @@ function bindPointer() {
       },
       cancelRotate(){setMode('idle');return {ok:true,cancelled:true};},
     },
-    pickHandle:(e)=>layer.pickRotateHandle(view.rayAt(e.clientX,e.clientY),fixedMeshes),
-    pickPlane:(e)=>view.groundPlanePick(e.clientX,e.clientY),
+    pickHandle:(e)=>bodyRotation ? true : layer.pickRotateHandle(view.rayAt(e.clientX,e.clientY),fixedMeshes),
+    pickPlane:(e)=>{
+      if(!bodyRotation)return view.groundPlanePick(e.clientX,e.clientY);
+      // 중심을 눌러도 방위가 사라지지 않게 가로 이동을 가상 원의 각도로 바꾼다.
+      // 2 CSS px당 1°는 조작 감도이며 실제 촬영·판정 수치가 아니다.
+      const radians=(e.clientX-bodyRotation.startX)*Math.PI/360;
+      return {ok:true,point:[bodyRotation.center[0]+Math.sin(radians),bodyRotation.center[1]+Math.cos(radians)]};
+    },
   });
   const handleRotation=(action)=>{try {action();} catch(error) {fail(error);}};
   listen(canvas,'pointerdown',(e) => {
-    if (failed || disposed || e.button!==0 || !e.isPrimary || rotatePointerId!==null || drag) return;
+    if (failed || disposed || !e.isPrimary || rotatePointerId!==null || drag) return;
+    if(e.button!==0 && !(integrated && e.button===2))return;
+    bodyRotation=null;rotationButton=e.button;
+    if(e.button===2) {
+      if(mode!=='idle' || !selectedId || rayPick(e.clientX,e.clientY)?.id!==selectedId)return;
+      bodyRotation={center:state.get(selectedId).center_m.slice(),startX:e.clientX};
+    }
     if (mode==='obstacle') {
       e.preventDefault(); e.stopImmediatePropagation();
       const hit=view.groundPick(e.clientX,e.clientY);
@@ -420,7 +437,7 @@ function bindPointer() {
       return;
     }
     let handle=false;
-    handleRotation(()=>{handle=rotatePointer.down(e);});
+    handleRotation(()=>{handle=rotatePointer.down(rotationEvent(e));});
     if(failed || disposed)return;
     if(handle) {
       e.preventDefault(); e.stopImmediatePropagation();
@@ -434,6 +451,7 @@ function bindPointer() {
       });
       return;
     }
+    if(e.button===2)return;
     if (mode!=='idle') {
       e.preventDefault(); e.stopImmediatePropagation();
       const candidate=updateCandidate(e.clientX,e.clientY);
@@ -458,7 +476,7 @@ function bindPointer() {
     if(rotatePointerId!==null) {
       if(rotatePointerId!==e.pointerId)return;
       e.preventDefault(); e.stopImmediatePropagation();
-      handleRotation(()=>{rotatePointer.move(e);if(!failed && !disposed && mode==='rotate')previewRotation();});
+      handleRotation(()=>{rotatePointer.move(rotationEvent(e));if(!failed && !disposed && mode==='rotate')previewRotation();});
       return;
     }
     if (drag && drag.pointerId===e.pointerId) {
@@ -473,10 +491,11 @@ function bindPointer() {
   },capture);
   listen(canvas,'pointerup',(e) => {
     if(rotatePointerId!==null) {
-      if(rotatePointerId!==e.pointerId || e.button!==0 || !e.isPrimary)return;
+      if(rotatePointerId!==e.pointerId || e.button!==rotationButton || !e.isPrimary)return;
       e.preventDefault(); e.stopImmediatePropagation();
       handleRotation(()=>{
-        rotatePointer.up(e);
+        rotatePointer.up(rotationEvent(e));
+        bodyRotation=null;
         rotatePointerId=null;
         if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
         if(failed || disposed)return;
@@ -515,6 +534,7 @@ function bindPointer() {
   };
   listen(canvas,'pointercancel',abort,capture);
   listen(canvas,'lostpointercapture',abort,capture);
+  if(integrated)listen(canvas,'contextmenu',(e)=>e.preventDefault());
   listen(canvas,'pointerleave',() => { if (mode!=='idle' && !drag && rotatePointerId===null) { pending=null; layer.clearCandidate(); view.render(); } });
   listen(window,'blur',() => { if (drag || mode!=='idle' || rotatePointerId!==null) { handleRotation(()=>{cancel(); say('포커스가 바뀌어 조작을 취소했습니다.');}); } });
 }
@@ -578,7 +598,8 @@ async function initialize() {
   $('vehicle-model').value=selectedModelId;
   syncModel();
   // 통합 화면만 채팅1의 GIS 예시 재질·조명을 사용한다. 개별 차량 시험 화면은 유지한다.
-  view=createTrialView({THREE,OrbitControls,container:$('viewport'),site,gisAppearance:integrated,onFailure:fail});
+  view=createTrialView({THREE,OrbitControls,container:$('viewport'),site,gisAppearance:integrated,onFailure:fail,
+    navigation:integrated,canNavigate:()=>mode==='idle' && !drag && rotatePointerId===null && !failed && !disposed});
   if (failed || disposed) { view.dispose(); return; }
   layer=createVehicleLayer({THREE,scene:view.scene,models});
   const previewClipElements=[$('preview-card'), ...(integrated ? [$('preview-body')] : [])];
@@ -661,12 +682,15 @@ async function initialize() {
     }
   }));
   const captureButton=$('capture-cctv'),captureStatus=$('capture-status');
-  const captureUi={ready:false,busy:false,selected:false};
+  const folderButton=$('open-capture-folder');
+  const captureUi={ready:false,busy:false,folderBusy:false,selected:false,number:null};
   const syncCaptureButton=()=>{
-    if(captureButton) captureButton.disabled=failed || disposed || !captureUi.ready || captureUi.busy || !captureUi.selected;
+    const disabled=failed || disposed || !captureUi.ready || captureUi.busy || captureUi.folderBusy || !captureUi.selected;
+    if(captureButton) captureButton.disabled=disabled;
+    if(folderButton) folderButton.disabled=disabled;
   };
   const captureSelectedFrame=async()=>{
-    if(!captureUi.ready || captureUi.busy || !captureUi.selected || failed || disposed)return;
+    if(!captureUi.ready || captureUi.busy || captureUi.folderBusy || !captureUi.selected || failed || disposed)return;
     if(mode!=='idle' || drag || rotatePointerId!==null) {
       captureStatus.textContent='진행 중인 배치를 확정하거나 취소한 뒤 촬영해 주세요.';
       captureStatus.dataset.state='error';return;
@@ -693,6 +717,24 @@ async function initialize() {
       if(!disposed)syncCaptureButton();
     }
   };
+  const openSelectedFolder=async()=>{
+    if(!captureUi.ready || captureUi.busy || captureUi.folderBusy || !captureUi.selected || failed || disposed)return;
+    const number=captureUi.number;
+    captureUi.folderBusy=true;syncCaptureButton();
+    captureStatus.textContent=`GCTV ${number} 저장 폴더를 열고 있습니다.`;captureStatus.dataset.state='loading';
+    try {
+      const opened=await openCaptureFolder({gctvNumber:number});
+      if(disposed)return;
+      captureStatus.textContent=`GCTV ${number} 탐색기 열기 요청 완료 · ${opened.directory}`;
+      captureStatus.dataset.state='ready';
+    } catch(error) {
+      if(!disposed){captureStatus.textContent=`폴더 열기 실패 · ${error.message}`;captureStatus.dataset.state='error';}
+    } finally {
+      captureUi.folderBusy=false;
+      if(!disposed)syncCaptureButton();
+    }
+  };
+  if(folderButton && captureStatus)listen(folderButton,'click',()=>{void openSelectedFolder();});
   if(captureButton && captureStatus) {
     listen(captureButton,'click',()=>{void captureSelectedFrame();});
     void (async()=>{
@@ -712,7 +754,7 @@ async function initialize() {
     cancel();
     if (failed || disposed) return;
     const selected=cameraOptions.get(key);
-    captureUi.selected=Boolean(selected);syncCaptureButton();
+    captureUi.selected=Boolean(selected);captureUi.number=selected?.number??null;syncCaptureButton();
     $('preview-card').hidden=!selected;
     if (selected) {
       const {config,pose}=display.select(selected.camera.id,selected.direction.id);
@@ -786,8 +828,8 @@ async function initialize() {
   listen($('cancel'),'click',()=>{cancel();say('조작을 취소했습니다.');});
   listen($('move'),'click',()=>{if(selectedId){cancel();setMode('move');say('차량을 옮길 지면을 클릭하세요.','trial');}});
   listen($('delete'),'click',deleteSelected);
-  listen($('rotate'),'click',()=>rotateBy(ROTATE_STEP_DEG));
-  listen($('rotate-left'),'click',()=>rotateBy(-ROTATE_STEP_DEG));
+  if($('rotate'))listen($('rotate'),'click',()=>rotateBy(ROTATE_STEP_DEG));
+  if($('rotate-left'))listen($('rotate-left'),'click',()=>rotateBy(-ROTATE_STEP_DEG));
   listen($('rotation-form'),'submit',(e)=>{e.preventDefault();applyRotationInput();});
   listen($('rotation-heading'),'keydown',(e)=>{
     if(e.key==='Escape') {
@@ -798,7 +840,7 @@ async function initialize() {
     }
   });
   if ($('undo')) listen($('undo'),'click',()=>{try { undoLastEdit(); } catch (error) { fail(error); }});
-  listen($('focus'),'click',()=>{const r=state.get(selectedId);if(r)view.focus(r.center_m,22);});
+  if($('focus'))listen($('focus'),'click',()=>{const r=state.get(selectedId);if(r)view.focus(r.center_m,22);});
   for (const button of document.querySelectorAll('[data-nudge]')) listen(button,'click',()=>{
     if(!selectedId)return; const r=state.get(selectedId),delta=button.dataset.nudge.split(',').map(Number);cancel();commitMove(r.id,r.center_m.map((n,i)=>n+delta[i]));
   });
@@ -830,7 +872,8 @@ async function initialize() {
   setMode('idle');sync();
   if (failed || disposed) return;
   if (integrated) {
-    view.fitAll();
+    const initialCameras=cameras.slice(0,4);
+    view.fitPoints(initialCameras.flatMap(camera=>[camera.position,roadSites.get(camera.id).trial_position]));
     if (failed || disposed) return;
     say('통합 화면 준비 완료 · 소방차·일반 차량·장애물을 추가해 시험 배치하세요.','trial');
   } else {

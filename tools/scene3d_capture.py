@@ -16,9 +16,11 @@ from pathlib import Path
 from PIL import Image
 
 CAPTURE_API = "/api/scene3d/captures"
+OPEN_FOLDER_API = CAPTURE_API + "/open-folder"
 DEFAULT_WINDOWS_ROOT = r"C:\Users\aica\_\Virtual_Environment_Image"
 MAX_REQUEST_BYTES = 16 * 1024 * 1024
 MAX_PNG_BYTES = 10 * 1024 * 1024
+MAX_OPEN_FOLDER_REQUEST_BYTES = 1024
 RESOLUTION = (1920, 1080)
 
 
@@ -111,15 +113,40 @@ class CaptureStore:
         except OSError as exc:
             raise CaptureError(500, _storage_failure(exc, self.root)) from exc
 
-    def _write(self, number, data, metadata):
+    def _folder(self, number):
         if self.root.is_symlink() or self.root.resolve() != self.root:
             raise CaptureError(403, "촬영 저장 폴더가 지정 위치 밖을 가리킵니다.")
-        self.root.mkdir(parents=True, exist_ok=True)
-        name = f"GCTV{number}"
-        folder = self.root / name
-        folder.mkdir(exist_ok=True)
-        if folder.is_symlink() or folder.resolve().parent != self.root:
+        folder = self.root / f"GCTV{number}"
+        if folder.is_symlink() or folder.resolve() != folder:
             raise CaptureError(403, "GCTV 폴더가 지정 저장 위치 밖을 가리킵니다.")
+        return folder
+
+    def open_folder(self, payload):
+        if not isinstance(payload, dict) or set(payload) != {"gctv_number"}:
+            raise CaptureError(400, "폴더를 열 GCTV 번호만 전달해 주세요.")
+        number = payload["gctv_number"]
+        if type(number) is not int or not 1 <= number <= 999999:
+            raise CaptureError(400, "GCTV 번호가 올바르지 않습니다.")
+        if os.name != "nt":
+            raise CaptureError(501, "폴더 열기는 Windows PC에서 실행한 서버에서만 지원합니다. 클라우드 서버에서 사용자 PC의 탐색기를 열 수 없습니다.")
+        if self.root is None:
+            raise CaptureError(503, "촬영 저장 폴더가 지정되지 않았습니다.")
+        folder = self.root / f"GCTV{number}"
+        try:
+            with self.lock:
+                folder = self._folder(number)
+                if not folder.is_dir():
+                    raise CaptureError(404, f"GCTV{number} 저장 폴더가 없습니다. 해당 CCTV 화면을 먼저 저장해 주세요. 저장 위치: {folder}")
+                os.startfile(str(folder), "explore")
+        except OSError as exc:
+            raise CaptureError(500, f"GCTV{number} 폴더를 열지 못했습니다. 폴더 접근 권한과 Windows 탐색기를 확인하세요. 저장 위치: {folder}") from exc
+        return {"opened": True, "gctv_number": number, "directory": str(folder)}
+
+    def _write(self, number, data, metadata):
+        folder = self._folder(number)
+        self.root.mkdir(parents=True, exist_ok=True)
+        folder.mkdir(exist_ok=True)
+        name = f"GCTV{number}"
         pattern = re.compile(rf"{name}_([0-9]+)\.(?:png|json)$", re.IGNORECASE)
         last = max((int(m[1]) for path in folder.iterdir() if (m := pattern.fullmatch(path.name))), default=0)
         # Exclusive creation also protects two local server processes using the same folder.
