@@ -12,6 +12,13 @@
   <header class="header">
     <a class="brand" href="./"><span>F</span> FireLane <small>3D</small></a>
     <span class="test-badge">통합 검토 · 로컬 시험</span>
+    <form id="place-search-form" class="place-search-form" role="search" aria-label="건물·장소 찾기">
+      <label for="place-search">건물·장소 찾기</label>
+      <input id="place-search" name="place" type="search" placeholder="건물명 또는 장소명" aria-describedby="place-search-status" autocomplete="off" disabled>
+      <button id="place-search-submit" type="submit" disabled>이동</button>
+      <button id="place-label-toggle" type="button" aria-pressed="true" aria-controls="place-labels" disabled>명칭 표시</button>
+      <p id="place-search-status" class="place-search-status" role="status" aria-live="polite" tabindex="0">GIS 명칭을 준비하고 있습니다.</p>
+    </form>
     <nav class="part-links" aria-label="기존 개별 화면"><a href="../gis/">도로·건물 ↗</a><a href="../cctv/">GCTV ↗</a><a href="../vehicles/">차량 모델 ↗</a></nav>
   </header>
   <main>
@@ -107,7 +114,7 @@
         <div class="appearance-controls"><button id="appearance-toggle" type="button" aria-pressed="true" aria-describedby="appearance-note" disabled>자료 색상 보기</button><span id="appearance-note" role="status">예시 재질 · 외관은 현장 미확인</span></div>
         <div class="legend" aria-label="장면 색상 안내"><span><i class="camera-key"></i>GCTV</span><span><i class="fire-engine-key"></i>소방차</span><span><i class="vehicle-key"></i>일반차량</span><span><i class="obstacle-key"></i>장애물</span><span id="data-color-legend" hidden>건물 높이 · 청록: 대장 / 베이지: 추정</span></div>
       </div>
-      <div id="viewport" tabindex="0" aria-label="차량을 선택해 움직일 수 있는 통합 3D 장면"><div id="labels" aria-label="장면 위치 표식"></div></div>
+      <div id="viewport" tabindex="0" aria-label="차량을 선택해 움직일 수 있는 통합 3D 장면"><div id="place-labels" aria-label="GIS 건물·장소 명칭"></div><div id="labels" aria-label="장면 위치 표식"></div></div>
       <div id="loading" class="loading"><span class="spinner"></span><p>도로·건물·GCTV·차량을 같은 장면에 연결하고 있습니다.</p></div>
       <article id="preview-card" class="preview-card" hidden aria-label="선택 GCTV의 가상 시점">
         <header>

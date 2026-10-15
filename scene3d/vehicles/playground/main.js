@@ -606,6 +606,7 @@ async function initialize() {
   display=createCctvDisplay({THREE,scene:view.scene,renderer:view.renderer},{cameras,roadSites,previewElement:$('preview-screen'),previewClipElements});
   display.setFrustumVisible(false);
   const cameraLabels=[];
+  let placePicker=null;
   view.setAfterRender(()=>{
     display.render();
     const canvasRect=view.domElement.getBoundingClientRect();
@@ -637,6 +638,8 @@ async function initialize() {
       if (overlaps && !priority(el)) el.hidden=true;
       else occupied.push(rect);
     }
+    placePicker?.render({occupied:[...occupied, ...[...labelNodes.values()].filter((el)=>!el.hidden).map((el)=>el.getBoundingClientRect())],
+      blocked:[previewRect, document.querySelector('.toolbar')?.getBoundingClientRect(), $('status')?.getBoundingClientRect()].filter(Boolean)});
   });
   cleanups.push(bindPreviewLayout({scrollElement:window,resizeElements:[$('preview-card')],onRender:()=>view.render()}));
   if (integrated) cleanups.push(bindPreviewLayout({scrollElement:$('preview-body'),
@@ -770,10 +773,14 @@ async function initialize() {
     listen($('close-preview'),'click',()=>{$('camera').value='';selectCamera('');});
   }
   if (integrated) {
-    const [{bindCameraPicker},{bindAppearanceControls},{bindIntegratedPreview}]=await deadline(Promise.all([
+    const [{bindCameraPicker},{bindAppearanceControls},{bindIntegratedPreview},{bindPlaceSearch},{createPlaceSearchIndex},placeBytes]=await deadline(Promise.all([
       import('../../integrated/camera-picker.js'),import('../../gis/appearance-controls.js'),import('../../integrated/preview-card.js'),
+      import('../../integrated/place-picker.js'),import('../../integrated/place-search.js'),readBytes(assetUrl('../../gis/generated/places.json')),
     ]));
     if (failed || disposed) return;
+    placePicker=bindPlaceSearch({form:$('place-search-form'),toggle:$('place-label-toggle'),labelRoot:$('place-labels'),
+      index:createPlaceSearchIndex(site,JSON.parse(new TextDecoder().decode(placeBytes))),view,onNavigate:cancel,onFailure:fail});
+    cleanups.push(()=>placePicker.dispose());
     previewCard=bindIntegratedPreview({root:$('preview-card'),onRender:()=>view.render(),
       layout:{scene:document.querySelector('.scene'),toolbar:document.querySelector('.toolbar'),status:$('status')}});
     cleanups.push(()=>previewCard.dispose());

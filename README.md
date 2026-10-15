@@ -275,6 +275,8 @@ CCTV 지점과 방향을 선택한 뒤 미리보기 창 아래의 `CCTV 화면 �
 
 통합 화면은 처음에 GCTV 1~4의 원본·표시 좌표가 들어오도록 확대한다. 빈 곳의 왼쪽 드래그와 `W/A/S/D`로 화면을 이동하며 이동 배율은 3으로, 직전 설정 1.5보다 2배 빠르다. 키보드도 같은 확대·이동 배율을 쓰고 기준 속도는 초당 현재 화면 높이 한 번이다. 검색·각도 입력, 객체 편집 중이거나 창에서 초점을 벗어나면 키 이동을 멈춘다. 선택한 객체 위에서 오른쪽 버튼을 누른 채 좌우로 끌면 수평 2 CSS px당 1°로 객체를 회전하고, 빈 곳의 우클릭 드래그는 배율 0.5로 화면을 회전한다. `Shift`를 누르면 객체 회전을 15° 간격으로 맞춘다. 통합 화면의 90° 회전·가까이 보기 버튼은 제거했으며 정밀 각도 입력·회전 고리·Q/E·되돌리기는 유지한다.
 
+통합 헤더의 `건물·장소 찾기`에 이름이나 주소를 입력하고 Enter 또는 `이동`을 누르면 해당 위치로 관찰 화면만 이동한다. 결과 목록은 만들지 않으며 이름 완전 일치 → 이름 부분 일치 → 주소 순으로 찾고, 같은 검색어로 다시 실행하면 다음 결과로 이동한다. `명칭 표시`는 기본으로 켜지고 겹치는 이름표는 화면에서 줄인다. 기존 CCTV 선택·방향과 객체 배치는 유지한다. GIS 건물명과 사업장 POI를 사용하며 클라우드 Chromium에서 검색·화면 이동·CCTV 유지 동작을 확인했으며 현장 위치·현재 영업 여부는 미확인이다. 자료·좌표 보존 기준은 [MASTER §21-5b](docs/MASTER.md#21-5b-통합-화면의-gis-명칭-표시와-장소-검색)를 따른다.
+
 저장 옆의 `폴더 열기`는 현재 선택한 GCTV의 기존 폴더를 Windows 탐색기로 여는 요청이다. 폴더가 없으면 먼저 저장하도록 안내하며 새 폴더나 이미지를 만들지 않는다. 탐색기는 서버를 실행한 Windows PC에서 열리며 Linux에서는 미지원 안내를 표시한다. 서버를 갱신한 뒤에는 재시작해야 새 API를 사용할 수 있다.
 
 파일은 **서버를 실행한 컴퓨터**에 저장된다. 사용자 Windows PC의 위 폴더에 저장하려면 해당 PC에서 위 서버 명령을 실행해야 한다. 클라우드 서버가 사용자 PC의 C 드라이브에 직접 저장하지는 않는다. Linux에서는 저장소 밖의 쓰기 가능한 절대 경로를 지정해야 저장 버튼을 사용할 수 있다. Windows에서도 `--capture-dir`로 저장소 밖의 다른 절대 경로를 지정할 수 있다. 예를 들어 Linux의 임시 저장 확인은 다음과 같다.
@@ -304,6 +306,7 @@ uv run --locked python tools/serve.py --scene3d 8011 --capture-dir "$env:USERPRO
 ```powershell
 # 재생성할 때만 실행한다. 기존 생성 파일을 갱신하므로 순서를 지킨다.
 uv run --locked python scene3d/gis/build_scene.py --building-ledger scene3d/data/building_ledger.csv
+uv run --locked python scene3d/gis/build_places.py
 uv run --locked python scene3d/cctv/build_cameras.py
 uv run --locked python scene3d/vehicles/build_model.py
 uv run --locked python scene3d/vehicles/build_fire_engine.py
@@ -312,6 +315,8 @@ uv run --locked python scene3d/vehicles/build_fire_engine.py
 `--building-ledger`를 생략하면 기존 GIS 층수 기반 높이를 사용하므로 현재 대장 높이가 반영된 화면과 달라진다. CSV는 기존 시연 입력과 같은 1,989행의 원본 사본이며 파일명만 영문으로 정리했다. 열 이름·주소·높이·인코딩·줄바꿈을 변환하지 않는다. 기존 생성 파일에는 당시 원본 파일명과 로컬 경로가 출처 기록으로 남아 있지만 실행 중 그 경로를 열지는 않는다.
 
 기존 시연 출력 4개는 `scene3d/gis/generated/site.json`, `scene3d/cctv/generated/cameras.json`, `scene3d/vehicles/generated/sportage-2020.glb`·`model-info.json`이다. CSV와 이 4개 출력은 `.gitattributes`로 Git의 바이트 변환을 막고 `tools/encoding_check.py`가 정확한 경로·SHA-256을 검사한다. 해시가 다르면 `--fix`에서도 원본을 수정하지 않고 실패한다. 재생성 결과를 다시 커밋할 때는 자료와 연결을 검토한 뒤 보존 해시 기준도 함께 갱신한다. 소방차의 `fire-engine.glb`·`fire-engine-info.json`도 차량 `.gitignore`에서 별도로 허용하며 `test_fire_engine.py`가 생성 결과의 바이트 일치를 검증한다.
+
+장소 생성기 `build_places.py`의 `scene3d/gis/generated/places.json`도 팀 검토용으로 추적한다. 건물·POI 원본의 해시와 기준 장면의 좌표계를 확인하고 원래 POI 위치·이름·주소·출처를 보존한다. 기준 장면이나 입력을 갱신한 경우 위 순서로 다시 생성하며, 준비된 화면을 열 때는 재생성하지 않는다.
 
 GIS를 다시 만들면 실행 시간 때문에 파일 해시도 바뀔 수 있으므로 CCTV도 그다음에 다시 만든다. GIS·CCTV 생성 실패 시 기존 결과가 남아 있어도 새 실행 성공으로 취급하지 않는다. 현재 표시를 그대로 유지하려면 준비된 결과를 불필요하게 재생성하지 않는다. 이 순서는 원천 GIS 파이프라인 전체 실행이 아니다.
 
