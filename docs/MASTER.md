@@ -2751,7 +2751,7 @@ uv run python -m firelane.datalog impact ngii1k
 
 현재 GIS 파이프라인은 파일과 `sources.yaml`을 사용한다. 새 서비스 저장은 [DB 설계](../outputs/03_데이터베이스설계서.md)의 PostgreSQL 메타데이터·분석·관제 선택·검토 이력과 비공개 S3 사진을 연결한다. 기존 GeoJSON·프로그램 공간 검색을 활용하며 PostGIS를 초기 필수로 추가하지 않는다. 실제 GIS 키·상태·버전 대응은 PLAN #106, 보관·삭제·복구는 #108, 실행 환경은 #112를 따른다.
 
-로컬 실행 기반은 #244에서 만들었다. Compose `db` 프로필(PostgreSQL 18, 127.0.0.1:15432)에 실제·가상 고정 데이터셋 `real`·`simulation`과 Alembic 적용 이력 `firelane_meta` 스키마를 둔다. 구조 변경은 `firelane_migrator`, API 저장은 `firelane_api`, 운영 조회는 `firelane_readonly`가 맡는다(DECISIONS §272). 현재 표는 공통 `api_request` 하나이며 기능 테이블 DDL은 미구현이다. #247의 공통 API 실행·인증·중복 요청 기반은 로컬 구현했고, 기능별 API·저장 연결과 dev 통합·배포는 남아 있다(DECISIONS §280). DB 도구는 pyproject의 `db` 선택 의존성이고, 비밀번호 파일 이름은 `src/firelane/db_config.py`가 정한다.
+로컬 실행 기반은 #244에서 만들었다. Compose `db` 프로필(PostgreSQL 18, 127.0.0.1:15432)에 실제·가상 고정 데이터셋 `real`·`simulation`과 Alembic 적용 이력 `firelane_meta` 스키마를 둔다. 구조 변경은 `firelane_migrator`, API 저장은 `firelane_api`, 운영 조회는 `firelane_readonly`가 맡는다(DECISIONS §272). 공통 `api_request`에 더해 #251에서 파일 저장 장부 `storage_object`의 마이그레이션을 구현했으며 기능 테이블 DDL은 미구현이다. 장부 마이그레이션의 임시 시험 DB 적용과 기존 로컬 `firelane` DB 적용은 구분한다. #247의 공통 API 실행·인증·중복 요청 기반은 PR #288로 dev에 통합했고 기능별 API·저장 연결과 배포는 남아 있다(DECISIONS §280). #251의 비공개 파일 저장·보상 처리 기반은 로컬 구현했으며 실제 S3 시험 버킷 검증과 사진 API 연결은 남아 있다(DECISIONS §281). DB 도구는 pyproject의 `db` 선택 의존성이고, 비밀번호 파일 이름은 `src/firelane/db_config.py`가 정한다.
 
 실행 전에 저장소 루트의 `.secrets/`에 계정별 비밀번호 파일 네 개를 둔다. `postgres_admin_password.txt`(관리자), `postgres_migration_password.txt`(구조 변경), `postgres_api_password.txt`(API 저장), `postgres_readonly_password.txt`(운영 조회)다. 각 파일은 영문·숫자 32자 이상 한 줄이고 UTF-8(BOM 없음)·LF 줄바꿈이며, 네 값은 모두 달라야 한다. 형식이 틀리거나 값이 겹치면 bootstrap이 DB에 접속하기 전에 이유를 출력하고 멈춘다. 파일 내용은 출력하거나 공유하지 않는다. `.secrets/`는 Git과 Docker 빌드 입력에서 제외된다.
 
@@ -2774,14 +2774,39 @@ uv run --no-sync python tools/db_check_privileges.py
 | 인증·역할·자료 분리 | `auth.py`. 토큰의 주체·만료·회수·권한을 확인하고 `RequestContext`로 허용 데이터셋을 전달한다. 두 스키마에 접근 가능한 DB 계정만으로 사용자 접근 격리가 끝나지 않기 때문에 필요하다. |
 | 중복 요청 저장 | `idempotency.py`. 같은 요청이 다시 와도 기존 결과를 반환하고, 다른 본문이면 409를 반환한다. 업무 저장과 `api_request` 결과를 한 DB 트랜잭션에서 함께 확정하거나 함께 취소한다. |
 | 준비 상태·감사 사건 | `health.py`, `audit.py`. 준비하지 못한 의존성을 드러내며 실패 기록을 한 줄의 `key=value`로 남긴다. 기본 access log는 끄고 원본 URL·토큰·본문·예외 원문을 감사 로그에 넣지 않는다. |
+| 비공개 파일 저장 | `storage.py`, `s3.py`. 서버가 객체 키를 만들고 실제 바이트의 형식·크기·해시와 마스킹 확인 근거를 확인한다. 업로드 전에 `storage_object` 장부에 기록해 S3 저장 뒤 DB 등록이 실패해도 남은 객체를 정리·재처리한다. 파일은 권한·저장 상태를 확인한 API가 직접 전달한다. `testing.py`는 시험 전용 가짜 저장소다. |
 
 기능 담당자는 다음 순서로 연결한다.
 
 1. `api_router(permission=READ/OPERATE/REVIEW/WORK)`로 필요한 권한별 라우터를 만들고 `features.FEATURE_ROUTERS`에 등록한다. 권한 상수는 `contracts.api_v1`에서 가져온다. READ는 GET·HEAD만 허용하며 WORK 라우터는 `/api/v1/internal/` 아래에 둔다. 권한 선언이 없는 라우터와 인증 설정이 없는 `create_app()`은 거부한다.
 2. 요청 본문은 `RequestModel`과 `FiniteFloat`·`UtcDateTime` 등 공통 형식을 재사용한다. 필수·null 허용 여부는 필드별 명세로 정한다. UTF-8로 표현할 수 없는 JSON 문자열 값·키는 중첩된 위치에서도 기능 실행 전에 400으로 거절한다. 정상 한글·이모지는 허용한다. 저장 주체는 본문의 `actor_id` 대신 `resolve_context(request).actor_id`에서 읽고, 조회는 같은 컨텍스트의 데이터셋으로 먼저 제한한다.
 3. 공개 상태 생성 POST/PUT은 `Idempotency-Key`를 받고, 검증한 본문과 DB 저장 함수를 `execute_idempotent()`에 전달한다. 이 함수는 앱의 `idempotency_executor`를 사용한다. 저장 함수는 전달받은 `ScopedTransaction.table()`과 `execute()`로 해당 데이터셋의 표에 값을 저장하고 `StoredResponse`를 반환한다. 동기 라우터 또는 스레드 실행 경로에서 호출한다. 헤더 존재 검사만으로 업무 저장의 중복 방지가 완성되는 것은 아니다.
-4. 파일 업로드는 파일 내용 지문·검증된 메타데이터를, 동작에 영향을 주는 쿼리 인자는 정규화한 값을 요청 비교 내용에 포함한다. S3 변경은 DB 트랜잭션으로 함께 취소할 수 없으므로 기능 담당자가 실패 복구·남은 객체 정리를 연결한다. client_run_id별 업무 중복 조건도 기능 구현에서 별도로 확인한다.
+4. 파일 업로드는 `get_object_storage(request)`의 `prepare_photo()`·`prepare_manifest()`로 검사한 뒤 `execute_idempotent_with_objects()`에 메타데이터와 함께 넘긴다. 저장 함수는 `writer.put("file")`이 돌려준 객체 키·버전·해시를 기능 표에 저장한다. 파일 지문은 요청 비교 내용에 자동으로 들어가고, 실패하면 공통 기반이 남은 객체를 정리하거나 장부에 재처리 근거를 남긴다. 객체 키·버킷·URL은 응답 본문에 넣지 않는다. 동작에 영향을 주는 쿼리 인자는 정규화한 값을 요청 비교 내용에 포함한다. client_run_id별 업무 중복 조건도 기능 구현에서 별도로 확인한다.
 5. worker 사진 GET은 `api_router(permission=READ, worker_photo_param="photo_id")`와 서버의 현재 작업 소유권 조회 함수를 함께 연결한다. `worker_photo_authorizer`가 DB에서 현재 주체·자료·사진·실행 중인 작업·시도 번호·유효 임대를 확인해 `WorkerPhotoGrant`를 제공해야 한다. 미연결·만료·불일치는 404이며 DB 어댑터의 실제 기능 통합 검증은 남아 있다.
+6. 파일 내용 GET은 photo·evidence 행으로 `StoredObjectRef`를 만들어 `object_content_response()`에 넘긴다. 다른 데이터셋은 404, 파기 확인은 410 `photo_deleted`, 파기 진행·실패는 409 `storage_unavailable`이며 worker는 사진만 받는다. 저장 상태 값과 오류 대응은 `contracts.api_v1`의 `STORAGE_STATUSES`·`STORAGE_STATUS_ERRORS`를 쓴다.
+
+**#251 사진 API 연결 검토안 — 아직 담당자 합의 전.** 공통 구현의 사용 예는 [시험의 `photo_app()`](../tests/test_api_postgres.py)에 있다. 이 함수는 합성 `test_photo` 표를 쓰는 검사이며 `/photos` 기능의 구현 완료를 뜻하지 않는다. 아래 경계를 이가연의 #254와 확인하고 실제 photo 표·라우터에 연결한다.
+
+| 경계 | 공통 저장 기반(재웅) | 사진 API(가연, simulation 입력은 진욱 협업) |
+| --- | --- | --- |
+| 입력 | 실제 바이트 형식·크기·해시, 마스킹 확인 검증기 호출 | multipart·metadata 해석, 도로·카메라·source_kind·장면 대응, 해상도·방향 검사 |
+| 저장 | 서버 키 발급, S3 저장·확인, 장부·보상·재처리 | 같은 `ScopedTransaction`으로 photo 행 저장, 응답의 photo ID 구성 |
+| 조회 | `StoredObjectRef`의 데이터셋·저장 상태 검사 후 파일 전달 | 권한 있는 데이터셋에서 photo/evidence ID 조회, 현재 worker 작업 소유권 조회 연결 |
+
+| 공통 호출 | 전달할 입력과 돌려받는 결과 |
+| --- | --- |
+| `prepare_photo(context, file, masking_status=..., privacy_review_ref=...)` | 검토 근거와 파일을 확인해 `PreparedObject` 반환. 검증기 미설정은 409 `policy_unresolved`, 근거 불일치는 422 `masking_unverified`. |
+| `execute_idempotent_with_objects(request, payload=metadata, objects={"file": prepared}, action=save)` | 파일 지문과 metadata로 재전송을 비교하고 `save(tx, writer)`의 DB 변경·응답을 함께 확정. 동기 라우터나 스레드 실행 경로에서 호출. |
+| `writer.put("file")` | 준비한 파일을 저장해 객체 키·버전·해시·크기·형식을 가진 `StoredObject` 반환. 모두 photo 행의 해당 열에 연결하고 파일 저장 실패를 성공으로 처리하지 않는다. |
+| `object_content_response(request, ref)` | 기능 행에서 만든 `StoredObjectRef`로 파일 응답 생성. `storage_status`도 기능 행에서 전달한다. 객체 키·버킷·URL을 사용자 응답에 직접 넣지 않는다. |
+
+합의할 내용은 사진 API의 `python-multipart` 의존성 추가 담당, photo 표의 객체 키·버전·해시·크기·형식·저장 상태 열, evidence 업로드 형식, 마스킹 근거의 관리 주체·조회 방식과 simulation 확인 규칙이다. evidence는 현재 조회만 지원하며 업로드 형식은 미정이다. 비공개 파일 또는 DB를 쓰는 근거 목록 검증기는 아직 연결하지 않았다. 현재 검증기는 컨텍스트·마스킹 상태·근거 ID만 받으므로, 근거가 실제 업로드 파일 또는 자료 묶음과 일치하는지 확인할 주체와 입력도 합의해야 한다. `not_required`와 simulation이라는 선언만으로 확인을 생략하지 않는다.
+
+저장 함수가 오류를 잡거나 준비한 파일 일부를 저장하지 않은 채 성공을 반환해도 공통 도구는 DB 확정 전에 거절한다. 사진 행과 `api_request` 성공 기록을 함께 취소하고 기존 장부로 남은 파일을 정리한다. `objects`에 전달한 모든 파일은 같은 저장 함수에서 각각 한 번씩 `writer.put()`으로 저장해야 한다.
+
+운영 값이 없다고 공통 앱의 시작 전체가 막히지는 않는다. `create_app(object_storage=None)`는 실행할 수 있지만 파일 기능은 미설정 오류 503으로 거절한다. 업로드 상한은 `ObjectStorage` 생성, S3 제한시간·전체 시도 횟수는 S3 클라이언트 생성, 경과시간·처리 개수는 `reconcile()` 호출 시 각각 필요하다. 시험값과 합성 자료로 독립 검사를 진행하되 #243의 운영 확정값으로 보고하지 않는다. 현재 로컬 CLI는 S3를 연결하지 않는다.
+
+실제 시험 전에는 비공개 시험 버킷·리전·최소 권한·버전 사용 여부와 실패 객체의 제거 확인 방법을 정해야 한다. 응답 유실로 버전 ID를 모를 때 이전 버전이 남을 수 있는 한계는 #255와 연결하고 실제 버킷에서 확인한다. #255·#256 전체 완료를 기다릴 필요는 없지만 #251의 실제 S3 검증을 그 뒤로 미뤄 완료 처리하지 않는다. 기존 로컬 DB 적용 전에는 대상·현재 적용 번호·자료 복구 수단을 확인한다. 장부를 보존하기 위해 새 마이그레이션의 자동 downgrade는 차단돼 있다.
 
 같은 중복 요청이 동시에 들어오면 PostgreSQL의 고유 키 충돌 처리가 선행 트랜잭션의 완료를 기다린다. `PostgresIdempotencyExecutor(factory, claim_timeout_ms=...)`에 양의 정수 밀리초를 반드시 지정하며, CLI에서는 `--idempotency-wait-ms`로 받는다. 요청 기록 INSERT 한 문장에 이 상한을 적용하되 기존 DB 제한이 더 짧으면 완화하지 않는다. 기록 확보 뒤에는 기존 설정을 복원해 업무 함수에 이 제한이 남지 않게 한다. 대기 초과는 후행 트랜잭션을 롤백한 뒤 503 `dependency_unavailable`과 같은 키 재시도 안내로 반환하며 선행 요청을 취소하거나 기록을 지우지 않는다. 재시도 때 선행 요청이 확정됐으면 기존 결과를 반환하고, 취소됐으면 새로 실행한다. 잠금 대기만으로 선행 요청의 상태·본문을 알 수 없어 409로 단정하지 않는다. 이미 별도 저장된 `processing`·`failed` 행은 효과를 확인할 수 없어 각각 `request_in_progress`·`job_not_ready` 409로 남기며 자동 인계하지 않는다. 운영 대기 시간값·재시도 간격·보관기간은 #243에서 확정하고 현재 코드에는 만료·삭제 기능을 넣지 않았다.
 
@@ -2789,7 +2814,7 @@ uv run --no-sync python tools/db_check_privileges.py
 
 설치·토큰 설정·실행 명령은 [README의 공통 API 안내](../README.md#공통-api-로컬-실행과-확인)를 따른다. 기본 주소는 `127.0.0.1:8001`이며 현재 기능 라우터 목록은 비어 있다. `/api/v1/health`는 인증이 필요하고 DB 계정·공통 표를 실제 조회한다. DB 상태 조회의 SQL은 문장당 기본 5초로 제한해 잠금 중에도 실패를 보고한다. 이는 준비 상태 조회의 제한이며 업무 KPI나 재시도 기간이 아니다. S3·worker·model 연결이 없으면 `unknown`과 503을 반환한다. 실제 배포의 필수 의존성은 확인 후 설정하며 503을 없애기 위해 준비 상태를 임의로 바꾸지 않는다.
 
-`tests/test_api_common.py`, `test_api_auth.py`, `test_api_health.py`, `test_api_idempotency.py`가 공통 동작을 확인한다. `test_api_json_limits.py`와 `test_api_error_locations.py`는 파서 제한과 오류 위치 보존을 검사한다. `tools/test_api_postgres.py`는 별도 합성 시험 DB에서 실제 마이그레이션 권한을 적용하고 동시 요청·대기 초과·취소·재시작 후 재전송·데이터셋 격리를 검사한다. CI에도 별도 PostgreSQL 서비스 검사를 연결한다. `test_api_dependencies.py`는 선택 의존성 누락과 CI의 DB 검사 누락을 확인한다. 이 검증은 기능 API·S3·모델 통합, 현장 검증과 구분한다.
+`tests/test_api_common.py`, `test_api_auth.py`, `test_api_health.py`, `test_api_idempotency.py`가 공통 동작을 확인한다. `test_api_json_limits.py`와 `test_api_error_locations.py`는 파서 제한과 오류 위치 보존을 검사한다. `test_api_storage.py`는 파일 키·형식·크기·마스킹 관문과 권한 있는 전달을, `test_api_storage_s3.py`는 실제 접속 없이 S3 요청 인자와 오류 분류를 검사한다. `tools/test_api_postgres.py`는 별도 합성 시험 DB에서 실제 마이그레이션 권한을 적용하고 동시 요청·대기 초과·취소·재시작 후 재전송·데이터셋 격리와 파일 장부의 각 단계 장애·정리 실패·재처리를 검사한다. 가짜 저장소와 Stubber 통과는 실제 S3 버킷·IAM 검증이 아니다. CI에도 별도 PostgreSQL 서비스 검사를 연결한다. `test_api_dependencies.py`는 선택 의존성 누락과 CI의 DB 검사 누락을 확인한다. 이 검증은 기능 API·S3·모델 통합, 현장 검증과 구분한다.
 
 아래 SQL과 세 가지 원칙은 이전 PostGIS 확장안의 기록이다. 현재 PostgreSQL의 실행 DDL이나 필수 PostGIS 구성으로 사용하지 않으며, `sources.yaml`을 자동으로 새 DDL로 변환한다는 계약도 확정하지 않았다.
 

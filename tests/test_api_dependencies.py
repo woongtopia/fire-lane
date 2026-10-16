@@ -76,10 +76,12 @@ def test_ci_runs_postgres_tests_with_an_isolated_database():
     candidates = [step for step in job["steps"]
                   if "tests/test_api_postgres.py" in shlex.split(step.get("run", ""))]
     assert candidates, "실제 PostgreSQL 시험을 실행하는 CI 단계가 없습니다."
+    dsn_keys = {
+        "FIRELANE_API_TEST_ADMIN_DSN", "FIRELANE_API_TEST_API_DSN", "FIRELANE_API_TEST_READONLY_DSN",
+    }
     for step in candidates:
         assert "if" not in step and not step.get("continue-on-error", False)
         environment = step.get("env", {})
-        for key in ("FIRELANE_API_TEST_ADMIN_DSN", "FIRELANE_API_TEST_API_DSN"):
+        for key in dsn_keys:
             assert environment.get(key, "").endswith(f"/{database}"), f"{key}: 전용 DB 연결 누락"
-    assert not ({"FIRELANE_API_TEST_ADMIN_DSN", "FIRELANE_API_TEST_API_DSN"}
-                & set(job.get("env", {}))), "일반 테스트에는 DB 연결을 전역 주입하지 않습니다."
+    assert not (dsn_keys & set(job.get("env", {}))), "일반 테스트에는 DB 연결을 전역 주입하지 않습니다."

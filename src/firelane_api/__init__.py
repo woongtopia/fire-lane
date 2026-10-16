@@ -11,6 +11,9 @@ features/ 아래 자기 모듈에서 구현하고 공통 모듈을 재사용한�
     validation.py  요청 본문 규칙(RequestModel·FiniteFloat·UtcDateTime·ClientRunId)
     auth.py        인증 주체·역할·데이터셋·worker 작업 소유권 검사
     idempotency.py 업무 저장과 중복 요청 결과를 같은 DB 트랜잭션으로 처리
+    storage.py     비공개 파일 저장: 서버 객체 키·업로드 검사·장부·보상 처리·권한 있는 전달
+    s3.py          storage의 S3 어댑터(boto3). 자격증명은 AWS 프로필·IAM 역할로만 받는다
+    testing.py     시험 전용 가짜 객체 저장소(실제 S3 검증 아님)
     health.py      API·DB·저장소·작업자·모델의 준비 상태
     audit.py       기계가 읽는 감사 사건 한 줄(key=value)
     __main__.py    인증 설정을 요구하는 로컬 실행 명령

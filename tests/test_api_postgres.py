@@ -1,13 +1,17 @@
-"""실제 PostgreSQL에서 중복 요청·복구를 검사한다. 합성 자료만 사용하는 별도 DB 전용.
+"""실제 PostgreSQL에서 중복 요청·복구와 파일 저장 장부·보상 처리를 검사한다.
 
-FIRELANE_API_TEST_ADMIN_DSN / FIRELANE_API_TEST_API_DSN을 설정하면 실행한다.
-두 연결은 같은 firelane_api_test_* DB여야 하고 real/simulation/firelane_meta 스키마가
+합성 자료만 사용하는 별도 DB 전용이다. 파일 저장소는 시험 전용 MemoryObjectStore이며
+실제 S3 권한·암호화 검증이 아니다.
+
+FIRELANE_API_TEST_ADMIN_DSN / FIRELANE_API_TEST_API_DSN / FIRELANE_API_TEST_READONLY_DSN이 필요하다.
+세 연결은 같은 firelane_api_test_* DB여야 하고 real/simulation/firelane_meta 스키마가
 없어야 한다. fixture는 실제 마이그레이션으로 표를 만들고 자신이 만든 스키마만 정리한다.
 기존 firelane DB에서는 거부한다. 비밀번호/DSN은 출력하지 않는다.
 """
 from __future__ import annotations
 
 import hashlib
+import io
 import os
 import re
 import runpy
@@ -24,14 +28,17 @@ import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from fastapi.testclient import TestClient
+from PIL import Image
 from psycopg import sql
 from pydantic import StrictInt
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from contracts.api_v1 import OPERATE
+from firelane.db_config import ADMIN_ROLE, API_ROLE, READONLY_ROLE
 from firelane_api.app import create_app
-from firelane_api.auth import Principal, RequestContext, TokenRegistry
+from firelane_api.auth import Principal, RequestContext, TokenRegistry, resolve_context
 from firelane_api.errors import ApiError
 from firelane_api.health import HealthService, postgres_probe
 from firelane_api.idempotency import (
@@ -41,6 +48,13 @@ from firelane_api.idempotency import (
     execute_idempotent,
 )
 from firelane_api.routing import api_router
+from firelane_api.storage import (
+    ObjectStat,
+    ObjectStorage,
+    execute_idempotent_with_objects,
+    new_object_key,
+)
+from firelane_api.testing import MemoryObjectStore
 from firelane_api.validation import RequestModel
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,26 +67,32 @@ class PgTestDatabase:
     # pytest가 실패한 함수의 인자를 표시하더라도 연결 비밀번호를 노출하지 않는다.
     admin_dsn: str = field(repr=False)
     api_dsn: str = field(repr=False)
+    readonly_dsn: str = field(repr=False)
 
     def __getitem__(self, index):
-        return (self.admin_dsn, self.api_dsn)[index]
+        return (self.admin_dsn, self.api_dsn, self.readonly_dsn)[index]
 
 
 @pytest.fixture(scope="module")
 def pg_database():
     admin_dsn = os.environ.get("FIRELANE_API_TEST_ADMIN_DSN")
     api_dsn = os.environ.get("FIRELANE_API_TEST_API_DSN")
-    if not admin_dsn and not api_dsn:
+    readonly_dsn = os.environ.get("FIRELANE_API_TEST_READONLY_DSN")
+    if not any((admin_dsn, api_dsn, readonly_dsn)):
         pytest.skip("별도 PostgreSQL 시험 DB DSN 미설정: 실제 DB 검사는 실행하지 않음")
-    if not admin_dsn or not api_dsn:
-        pytest.fail("두 FIRELANE_API_TEST_*_DSN을 모두 설정해야 합니다.")
+    if not all((admin_dsn, api_dsn, readonly_dsn)):
+        pytest.fail("FIRELANE_API_TEST_ADMIN_DSN / API_DSN / READONLY_DSN을 모두 설정해야 합니다.")
     with psycopg.connect(admin_dsn, autocommit=True) as admin:
         location = admin.execute("SELECT current_database(), inet_server_addr(), inet_server_port()").fetchone()
         if re.fullmatch(r"firelane_api_test_[a-z0-9_]+", location[0]) is None:
             pytest.fail("안전을 위해 firelane_api_test_* 전용 DB만 허용합니다.")
-        with psycopg.connect(api_dsn) as api:
-            assert api.execute("SELECT current_database(), inet_server_addr(), inet_server_port()").fetchone() == location
-            assert api.execute("SELECT current_user").fetchone() == ("firelane_api",)
+        assert admin.execute("SELECT current_user").fetchone() == (ADMIN_ROLE,)
+        for role, dsn in ((API_ROLE, api_dsn), (READONLY_ROLE, readonly_dsn)):
+            with psycopg.connect(dsn) as runtime:
+                assert runtime.execute(
+                    "SELECT current_database(), inet_server_addr(), inet_server_port()"
+                ).fetchone() == location
+                assert runtime.execute("SELECT current_user").fetchone() == (role,)
         assert not admin.execute(
             "SELECT nspname FROM pg_namespace WHERE nspname = ANY(%s)", (list(SCHEMAS),)
         ).fetchall(), "전용 시험 DB에도 기존 스키마가 있으면 덮어쓰지 않습니다."
@@ -87,7 +107,8 @@ def pg_database():
                 with engine.begin() as connection:
                     with Operations.context(MigrationContext.configure(connection)):
                         for name in ("eb65b28d537d_create_api_request_tables.py",
-                                     "afc9f701b31e_grant_runtime_role_privileges.py"):
+                                     "afc9f701b31e_grant_runtime_role_privileges.py",
+                                     "f27a539f0009_create_storage_object_tables.py"):
                             runpy.run_path(str(ROOT / "migrations" / "versions" / name))["upgrade"]()
             finally:
                 engine.dispose()
@@ -95,7 +116,13 @@ def pg_database():
                 table = sql.Identifier(schema, "test_resource")
                 admin.execute(sql.SQL("CREATE TABLE {} (id text PRIMARY KEY, value integer NOT NULL)").format(table))
                 admin.execute(sql.SQL("GRANT SELECT, INSERT ON {} TO firelane_api").format(table))
-            yield PgTestDatabase(admin_dsn, api_dsn)
+                # 사진 기능 표(#254)가 아닌 합성 표. 공통 저장 흐름만 검사한다.
+                photo = sql.Identifier(schema, "test_photo")
+                admin.execute(sql.SQL(
+                    "CREATE TABLE {} (id text PRIMARY KEY, object_key text NOT NULL UNIQUE, sha256 text NOT NULL)"
+                ).format(photo))
+                admin.execute(sql.SQL("GRANT SELECT, INSERT ON {} TO firelane_api").format(photo))
+            yield PgTestDatabase(admin_dsn, api_dsn, readonly_dsn)
         finally:
             for schema in reversed(created):
                 admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
@@ -107,7 +134,7 @@ def pg(pg_database):
     # 위 fixture가 만든 합성 시험 표에만 적용한다. 일반 실행에서는 이 정리 코드가 없다.
     with psycopg.connect(admin_dsn) as admin:
         for schema in ("real", "simulation"):
-            for table in ("api_request", "test_resource"):
+            for table in ("api_request", "test_resource", "test_photo", "storage_object"):
                 admin.execute(sql.SQL("TRUNCATE TABLE {}").format(sql.Identifier(schema, table)))
     return pg_database
 
@@ -310,14 +337,18 @@ HTTP_HEADERS = {
 }
 
 
-def http_app(engine, *, action=create_resource, lose_first_response=False):
-    """이 파일에만 있는 합성 기능. 공통 인증/오류/재전송과 실제 DB를 함께 검사한다."""
-    registry = TokenRegistry.from_config({"tokens": [{
+def operator_registry():
+    return TokenRegistry.from_config({"tokens": [{
         "token_id": "synthetic-http-token", "actor_id": "operator-a", "role": "operator",
         "token_sha256": hashlib.sha256(b"synthetic-http-token").hexdigest(),
         "datasets": ["real", "simulation"],
         "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
     }]})
+
+
+def http_app(engine, *, action=create_resource, lose_first_response=False):
+    """이 파일에만 있는 합성 기능. 공통 인증/오류/재전송과 실제 DB를 함께 검사한다."""
+    registry = operator_registry()
     router = api_router(permission=OPERATE)
 
     @router.post("/test-resources")
@@ -513,3 +544,406 @@ def test_postgres_health_times_out_on_exclusive_lock_then_recovers(pg):
     assert status == 200
     assert body["dependencies"]["db"] == "ready"
     assert body["dependencies"]["model"] == "unknown"
+
+
+# ── 공통 저장 기반(#251): 장부·보상·재처리 ───────────────────────────────
+# S3 대신 시험 전용 MemoryObjectStore를 쓴다. 실제 S3의 권한·암호화 검증이 아니다.
+# 크기 상한은 시험 조건이며 운영 업로드 정책이 아니다.
+
+STORAGE_LIMITS = {"photo": 64 * 1024, "manifest": 64 * 1024}
+PHOTO_HEADERS = {
+    **HTTP_HEADERS, "Idempotency-Key": "photo-key-1", "Content-Type": "application/octet-stream",
+}
+
+
+def png(color=(10, 20, 30)) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (8, 6), color).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def ledger_rows(pg, dataset="real"):
+    with psycopg.connect(pg[0]) as admin:
+        return admin.execute(sql.SQL("""SELECT object_key, object_kind, state, reason_code,
+            cleanup_attempts, object_version_id, created_by, request_id
+            FROM {} ORDER BY created_at, object_key""").format(
+            sql.Identifier(dataset, "storage_object"))).fetchall()
+
+
+def photo_rows(pg, dataset="real"):
+    with psycopg.connect(pg[0]) as admin:
+        return admin.execute(sql.SQL("SELECT id, object_key, sha256 FROM {} ORDER BY id").format(
+            sql.Identifier(dataset, "test_photo"))).fetchall()
+
+
+def object_storage(pg, store, *, ledger_down=None):
+    """장부 연결은 API 계정이다. ledger_down["on"]이 참이면 장부 연결 장애를 흉내 낸다."""
+    def connect():
+        if ledger_down is not None and ledger_down["on"]:
+            raise psycopg.OperationalError("synthetic ledger outage")
+        return psycopg.connect(pg[1])
+
+    return ObjectStorage(store=store, connection_factory=connect, max_bytes=STORAGE_LIMITS,
+                         privacy_verifier=lambda *_: True)
+
+
+def save_photo(tx, writer):
+    stored = writer.put("file")
+    tx.execute(sql.SQL("INSERT INTO {} (id, object_key, sha256) VALUES (%s, %s, %s)").format(
+        tx.table("test_photo")), ("photo-1", stored.object_key, stored.sha256))
+    return StoredResponse(201, {"photo_id": "photo-1"}, "photo-1")
+
+
+def photo_app(pg, store=None, *, storage=None, save=save_photo, file_names=("file",)):
+    """합성 사진 등록 라우트. 공통 저장·재전송·실제 DB를 함께 검사한다."""
+    storage = storage or object_storage(pg, store)
+    router = api_router(permission=OPERATE)
+
+    def register(request, content):
+        photo = storage.prepare_photo(resolve_context(request), content, masking_status="masked",
+                                      privacy_review_ref="review-source-001")
+        return execute_idempotent_with_objects(
+            request, payload={"road_segment_id": "road-001"},
+            objects={name: photo for name in file_names}, action=save,
+        )
+
+    @router.post("/test-photos")
+    async def endpoint(request: Request):
+        result = await run_in_threadpool(register, request, await request.body())
+        return JSONResponse(result.body, status_code=result.status_code)
+
+    return create_app(token_registry=operator_registry(), feature_routers=[router],
+                      idempotency_executor=executor(pg), object_storage=storage)
+
+
+def post_photo(app, content=None, **headers):
+    with TestClient(app) as client:
+        return client.post("/api/v1/test-photos", headers={**PHOTO_HEADERS, **headers},
+                           content=png() if content is None else content)
+
+
+def fail_after_upload(tx, writer):
+    writer.put("file")
+    raise RuntimeError("synthetic DB registration failure after S3 upload")
+
+
+def test_storage_success_links_ledger_object_and_feature_row(pg):
+    store = MemoryObjectStore(versioned=True)
+    response = post_photo(photo_app(pg, store))
+    assert response.status_code == 201
+    assert response.json() == {"photo_id": "photo-1"}
+    [(key, kind, state, reason, attempts, version, actor, request_id)] = ledger_rows(pg)
+    assert (kind, state, reason, attempts, version, actor) == ("photo", "linked", None, 0, "v1", "operator-a")
+    assert request_id == response.headers["X-Request-Id"]
+    assert key.startswith("real/photo/") and key not in response.text
+    assert photo_rows(pg) == [("photo-1", key, hashlib.sha256(png()).hexdigest())]
+    assert list(store.objects) == [key]
+
+
+def test_storage_replay_reuses_response_without_second_upload(pg):
+    store = MemoryObjectStore()
+    first = post_photo(photo_app(pg, store))
+    replay = post_photo(photo_app(pg, store, save=must_not_run))
+    conflict = post_photo(photo_app(pg, store, save=must_not_run), png((1, 2, 3)))
+    assert first.status_code == replay.status_code == 201
+    assert first.json() == replay.json()
+    assert conflict.status_code == 409
+    assert conflict.json()["error"]["code"] == "idempotency_conflict"
+    assert [operation for operation, _ in store.calls].count("put") == 1
+    assert len(ledger_rows(pg)) == 1 and len(store.objects) == 1
+
+
+def test_db_failure_after_upload_removes_object_then_same_key_retry_succeeds(pg):
+    store = MemoryObjectStore()
+    failed = post_photo(photo_app(pg, store, save=fail_after_upload))
+    assert failed.status_code == 500
+    assert failed.json()["error"]["code"] == "internal_error"
+    assert store.objects == {} and photo_rows(pg) == []
+    [(_, _, state, reason, attempts, *_)] = ledger_rows(pg)
+    assert (state, reason, attempts) == ("discarded", "registration_failed", 1)
+    with psycopg.connect(pg[0]) as admin:
+        assert admin.execute("SELECT count(*) FROM real.api_request").fetchone() == (0,)
+
+    retried = post_photo(photo_app(pg, store))
+    assert retried.status_code == 201
+    assert [row[2] for row in ledger_rows(pg)] == ["discarded", "linked"]
+    assert len(store.objects) == 1
+
+
+class MismatchedStore(MemoryObjectStore):
+    """업로드 뒤 확인한 해시가 다른 저장소(전송 중 손상·잘못된 저장)."""
+
+    def stat(self, key, *, version_id=None):
+        stat = super().stat(key, version_id=version_id)
+        return stat and ObjectStat(stat.size_bytes, "0" * 64, stat.media_type, stat.version_id)
+
+
+@pytest.mark.parametrize(("make_store", "operation", "after"), [
+    (MemoryObjectStore, "put", False),   # 저장 전에 실패
+    (MemoryObjectStore, "put", True),    # 저장됐지만 응답 유실
+    (MemoryObjectStore, "stat", False),  # 존재 확인 실패
+    (MismatchedStore, None, False),      # 존재하지만 해시 불일치
+])
+def test_storage_step_failures_return_503_and_leave_no_object(pg, make_store, operation, after):
+    store = make_store()
+    if operation:
+        store.fail(operation, "connection_failed", after=after)
+    response = post_photo(photo_app(pg, store))
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "dependency_unavailable"
+    assert store.objects == {} and photo_rows(pg) == []
+    [(_, _, state, reason, *_)] = ledger_rows(pg)
+    assert (state, reason) == ("discarded", "registration_failed")
+    # 같은 키 재전송은 처음부터 다시 처리된다(이전 요청 기록이 확정되지 않았다).
+    assert post_photo(photo_app(pg, MemoryObjectStore())).status_code == 201
+
+
+def test_cleanup_failure_is_recorded_then_reconcile_retries(pg):
+    store = MemoryObjectStore()
+    store.fail("delete", "access_denied")
+    assert post_photo(photo_app(pg, store, save=fail_after_upload)).status_code == 500
+    [(key, _, state, reason, attempts, *_)] = ledger_rows(pg)
+    assert (state, reason, attempts) == ("cleanup_failed", "access_denied", 1)
+    assert key in store.objects
+
+    storage = object_storage(pg, store)
+    assert storage.reconcile("real", older_than=timedelta(microseconds=1), limit=10) == {"discarded": 1}
+    [(_, _, state, reason, attempts, *_)] = ledger_rows(pg)
+    assert (state, reason, attempts) == ("discarded", "orphan_reconciled", 2)
+    assert store.objects == {}
+
+
+def test_ledger_outage_defers_cleanup_until_reconcile(pg):
+    store = MemoryObjectStore()
+    down = {"on": False}
+
+    def fail_and_lose_ledger(tx, writer):
+        writer.put("file")
+        down["on"] = True  # 이후 장부 연결이 끊긴다(업무 트랜잭션 연결은 별도)
+        raise RuntimeError("synthetic failure while the ledger is unreachable")
+
+    storage = object_storage(pg, store, ledger_down=down)
+    assert post_photo(photo_app(pg, storage=storage, save=fail_and_lose_ledger)).status_code == 500
+    [(key, _, state, reason, attempts, *_)] = ledger_rows(pg)
+    assert (state, reason, attempts) == ("pending", None, 0)
+    assert key in store.objects, "확정 여부를 확인하지 못하면 지우지 않는다"
+
+    down["on"] = False
+    assert storage.reconcile("real", older_than=timedelta(microseconds=1), limit=10) == {"discarded": 1}
+    assert store.objects == {}
+
+
+def test_ledger_outage_before_upload_returns_503_without_s3_write(pg):
+    store = MemoryObjectStore()
+    storage = object_storage(pg, store, ledger_down={"on": True})
+    response = post_photo(photo_app(pg, storage=storage))
+    assert response.status_code == 503
+    assert store.calls == [] and ledger_rows(pg) == []
+
+
+def insert_leftover(pg, store, *, dataset="real"):
+    """업로드 뒤 확정 전에 서버가 멈춘 상황: pending 장부와 객체만 남는다."""
+    key = new_object_key(context(dataset=dataset), "photo")
+    content = png()
+    digest = hashlib.sha256(content).hexdigest()
+    store.put(key, content, media_type="image/png", sha256=digest)
+    with psycopg.connect(pg[0]) as admin:
+        admin.execute(sql.SQL("""INSERT INTO {} (object_key, object_kind, media_type, size_bytes,
+            sha256, state, created_by, request_id, created_at, updated_at)
+            VALUES (%s, 'photo', 'image/png', %s, %s, 'pending', 'operator-a', 'req-crash',
+            clock_timestamp(), clock_timestamp())""").format(sql.Identifier(dataset, "storage_object")),
+            (key, len(content), digest))
+    return key
+
+
+def test_reconcile_respects_age_and_rows_locked_by_running_requests(pg):
+    store = MemoryObjectStore()
+    key = insert_leftover(pg, store)
+    storage = object_storage(pg, store)
+    assert storage.reconcile("real", older_than=timedelta(hours=1), limit=10) == {}
+
+    with psycopg.connect(pg[0]) as admin:
+        admin.execute("SELECT 1 FROM real.storage_object WHERE object_key = %s FOR UPDATE", (key,))
+        # 처리 중인 업무 트랜잭션이 잡은 행은 판단을 미루고 지우지 않는다.
+        assert storage.reconcile("real", older_than=timedelta(microseconds=1), limit=10) == {"deferred": 1}
+        assert key in store.objects
+    assert storage.reconcile("real", older_than=timedelta(microseconds=1), limit=10) == {"discarded": 1}
+    assert store.objects == {}
+
+
+def test_linked_objects_are_never_removed_by_compensation(pg):
+    store = MemoryObjectStore()
+    assert post_photo(photo_app(pg, store)).status_code == 201
+    [(key, *_)] = ledger_rows(pg)
+    storage = object_storage(pg, store)
+    assert storage.compensate("real", key, reason="manual_check") == "linked"
+    assert storage.reconcile("real", older_than=timedelta(microseconds=1), limit=10) == {}
+    assert key in store.objects and ledger_rows(pg)[0][2] == "linked"
+
+
+@pytest.mark.parametrize("failure_stage", ["put", "ledger"])
+def test_callback_cannot_commit_after_swallowing_storage_failure(pg, failure_stage):
+    store = MemoryObjectStore()
+    down = {"on": failure_stage == "ledger"}
+    storage = object_storage(pg, store, ledger_down=down)
+    if failure_stage == "put":
+        store.fail("put", "connection_failed", after=True)
+
+    def careless_save(tx, writer):
+        create_resource(tx)
+        try:
+            writer.put("file")
+        except ApiError:
+            pass  # 잘못된 기능 코드: 저장 실패를 삼키고 성공을 반환한다
+        return StoredResponse(201, {"photo_id": "photo-x"}, "photo-x")
+
+    failed = post_photo(photo_app(pg, storage=storage, save=careless_save))
+    assert failed.status_code == 503
+    assert failed.json()["error"]["code"] == "dependency_unavailable"
+    assert store.objects == {} and photo_rows(pg) == [] and count_resources(pg) == 0
+    with psycopg.connect(pg[0]) as admin:
+        assert admin.execute("SELECT count(*) FROM real.api_request").fetchone() == (0,)
+    if failure_stage == "put":
+        [(_, _, state, reason, *_)] = ledger_rows(pg)
+        assert (state, reason) == ("discarded", "registration_failed")
+    else:
+        assert ledger_rows(pg) == [] and store.calls == []
+
+    down["on"] = False
+    assert post_photo(photo_app(pg, storage=storage)).status_code == 201
+    [(photo_id, key, digest)] = photo_rows(pg)
+    assert (photo_id, digest) == ("photo-1", hashlib.sha256(png()).hexdigest())
+    assert key in store.objects
+    assert ledger_rows(pg)[-1][2] == "linked"
+
+
+def test_unstored_prepared_file_rolls_back_all_rows_and_objects_then_retries(pg):
+    store = MemoryObjectStore()
+    names = ("file", "second")
+    failed = post_photo(photo_app(pg, store, file_names=names))
+    assert failed.status_code == 500
+    assert store.objects == {} and photo_rows(pg) == []
+    [(_, _, state, reason, *_)] = ledger_rows(pg)
+    assert (state, reason) == ("discarded", "registration_failed")
+    with psycopg.connect(pg[0]) as admin:
+        assert admin.execute("SELECT count(*) FROM real.api_request").fetchone() == (0,)
+
+    def save_both(tx, writer):
+        result = save_photo(tx, writer)
+        writer.put("second")
+        return result
+
+    assert post_photo(photo_app(pg, store, file_names=names, save=save_both)).status_code == 201
+    assert len(photo_rows(pg)) == 1 and len(store.objects) == 2
+    assert [row[2] for row in ledger_rows(pg)] == ["discarded", "linked", "linked"]
+
+
+@pytest.mark.parametrize("invalid_name", ["file", "other"])
+def test_swallowed_duplicate_or_unlisted_put_rolls_back_completed_upload(pg, invalid_name):
+    store = MemoryObjectStore()
+
+    def careless_save(tx, writer):
+        result = save_photo(tx, writer)
+        try:
+            writer.put(invalid_name)
+        except ValueError:
+            pass
+        return result
+
+    assert post_photo(photo_app(pg, store, save=careless_save)).status_code == 500
+    assert store.objects == {} and photo_rows(pg) == []
+    [(_, _, state, reason, *_)] = ledger_rows(pg)
+    assert (state, reason) == ("discarded", "registration_failed")
+    with psycopg.connect(pg[0]) as admin:
+        assert admin.execute("SELECT count(*) FROM real.api_request").fetchone() == (0,)
+
+
+def test_double_put_or_unlisted_name_rolls_back_and_cleans_up(pg):
+    store = MemoryObjectStore()
+
+    def double_put(tx, writer):
+        writer.put("file")
+        writer.put("file")
+
+    assert post_photo(photo_app(pg, store, save=double_put)).status_code == 500
+    assert store.objects == {} and [row[2] for row in ledger_rows(pg)] == ["discarded"]
+    assert post_photo(photo_app(pg, store, save=lambda tx, writer: writer.put("other")),
+                      **{"Idempotency-Key": "photo-key-2"}).status_code == 500
+    assert len(ledger_rows(pg)) == 1
+
+
+def test_dataset_prefix_and_ledger_follow_the_authorized_dataset(pg):
+    store = MemoryObjectStore()
+    response = post_photo(photo_app(pg, store), **{"X-Dataset-Id": "simulation"})
+    assert response.status_code == 201
+    [(key, *_)] = ledger_rows(pg, "simulation")
+    assert key.startswith("simulation/photo/")
+    assert ledger_rows(pg) == [] and photo_rows(pg) == []
+    with pytest.raises(ValueError):
+        object_storage(pg, store).compensate("real", key, reason="cross_dataset")
+
+
+@pytest.mark.parametrize("statement", [
+    "DELETE FROM real.storage_object",
+    "TRUNCATE real.storage_object",
+    "UPDATE real.storage_object SET object_key = object_key",
+    "UPDATE real.storage_object SET sha256 = sha256",
+    "UPDATE real.storage_object SET size_bytes = size_bytes",
+    "UPDATE real.storage_object SET created_by = created_by",
+    "UPDATE real.storage_object SET request_id = request_id",
+])
+def test_api_role_cannot_rewrite_or_erase_ledger_evidence(pg, statement):
+    with psycopg.connect(pg[1]) as api:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            api.execute(statement)
+
+
+@pytest.mark.parametrize("schema", ["real", "simulation"])
+@pytest.mark.parametrize("role", [API_ROLE, READONLY_ROLE])
+def test_privilege_tool_checks_match_migrated_grants_and_leave_no_probes(pg, schema, role):
+    """실제 두 계정으로 권한 점검 도구의 허용·거부와 임시 기록 취소를 함께 확인한다."""
+    from db_check_privileges import (  # tools/
+        DENIED,
+        PROBE_KEY,
+        PROBE_WHERE,
+        STORAGE_PROBE_SUFFIX,
+        run_check,
+        storage_table_checks,
+        table_checks,
+    )
+
+    dsn = pg.api_dsn if role == API_ROLE else pg.readonly_dsn
+    with psycopg.connect(dsn, autocommit=True) as connection:
+        with connection.transaction(force_rollback=True):
+            checks = table_checks(role, schema) + storage_table_checks(role, schema)
+            for name, expect, statement, params, keep in checks:
+                result, rows = run_check(connection, statement, params, keep)
+                ok = (result, rows) == ("ok", 1) if expect == "allow" else result == DENIED
+                assert ok, f"{role} {name}: expected {expect}, got {result}"
+        assert connection.execute(
+            sql.SQL("SELECT count(*) FROM {}" + PROBE_WHERE).format(sql.Identifier(schema, "api_request")),
+            PROBE_KEY,
+        ).fetchone() == (0,)
+        assert connection.execute(
+            sql.SQL("SELECT count(*) FROM {} WHERE object_key = %s").format(
+                sql.Identifier(schema, "storage_object")
+            ),
+            (f"{schema}/{STORAGE_PROBE_SUFFIX}",),
+        ).fetchone() == (0,)
+        assert connection.execute("SELECT to_regclass(%s)", (f"{schema}.privilege_check_probe",)).fetchone() == (None,)
+
+
+@pytest.mark.parametrize(("key", "kind", "state", "reason"), [
+    ("simulation/photo/" + "a" * 32, "photo", "pending", None),   # 다른 데이터셋의 키
+    ("real/photo/IMG_4777.jpg", "photo", "pending", None),         # 사용자 파일명
+    ("real/photo/" + "a" * 32, "manifest", "pending", None),       # 키와 종류 불일치
+    ("real/photo/" + "a" * 32, "photo", "discarded", None),        # 정리 이유 없음
+    ("real/photo/" + "a" * 32, "photo", "lost", None),             # 정의되지 않은 상태
+])
+def test_ledger_constraints_reject_inconsistent_rows(pg, key, kind, state, reason):
+    with psycopg.connect(pg[0]) as admin:
+        with pytest.raises(psycopg.errors.CheckViolation):
+            admin.execute("""INSERT INTO real.storage_object (object_key, object_kind, media_type,
+                size_bytes, sha256, state, reason_code, created_by, request_id, created_at, updated_at)
+                VALUES (%s, %s, 'image/png', 1, %s, %s, %s, 'a', 'r', now(), now())""",
+                          (key, kind, "b" * 64, state, reason))
