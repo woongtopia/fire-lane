@@ -121,9 +121,17 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
     updateProjectionMatrix() {}
   }
   class Events {
-    constructor() { this.events = new Map(); }
-    addEventListener(name, fn) { this.events.set(name, fn); }
-    removeEventListener(name, fn) { if (this.events.get(name) === fn) this.events.delete(name); }
+    constructor() { this.events = new Map(); this.eventCapture = new Map(); }
+    addEventListener(name, fn, options = false) {
+      this.events.set(name, fn);
+      this.eventCapture.set(name, typeof options === "boolean" ? options : Boolean(options.capture));
+    }
+    removeEventListener(name, fn, options = false) {
+      const capture = typeof options === "boolean" ? options : Boolean(options.capture);
+      if (this.events.get(name) === fn && this.eventCapture.get(name) === capture) {
+        this.events.delete(name); this.eventCapture.delete(name);
+      }
+    }
   }
   const window = Object.assign(new Events(), { performance: { now: () => 0 },
     requestAnimationFrame() { return 1; }, cancelAnimationFrame() {} });
@@ -149,11 +157,13 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
   }
   class OrbitControls extends Events {
     constructor() {
-      super(); this.target = new Vector3(); this.disposals = 0; this.panSpeed = 1; this.rotateSpeed = 1; this.enabled = true;
+      super(); this.target = new Vector3(); this.disposals = 0; this.updates = 0;
+      this.panSpeed = 1; this.rotateSpeed = 1; this.enabled = true;
       this.mouseButtons = { LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN };
       controlsList.push(this);
     }
     update() {
+      this.updates++;
       if (controlsChange) this.events.get("change")?.();
       return controlsUpdateResult;
     }
@@ -202,24 +212,88 @@ test("배치 도로는 각 표시 모드에서 그린 면과 같고 전환해도
   view.dispose(); assertReleased(f);
 });
 
-test("통합 화면은 이동 3배·회전 0.5배·WASD를 연결하며 종료하면 전역 키 구독도 정리한다", (t) => {
+test("통합 화면에만 지면 이동 배율·회전 0.5배·WASD를 연결하고 종료하면 입력 구독을 정리한다", (t) => {
   const original = fixture(t), plain = original.create();
   assert.equal(plain.controls.panSpeed, 1);
   assert.equal(plain.controls.rotateSpeed, 1);
   assert.equal(original.window.events.size, 0);
   assert.equal(original.document.events.size, 0);
+  assert.equal(plain.domElement.events.has("pointerdown"), false);
+  assert.equal(plain.domElement.events.has("wheel"), false);
+  plain.focus([20, 0], 2);
+  assert.equal(plain.controls.panSpeed, 1, "독립 화면의 근접 이동 감도는 바꾸지 않는다");
   plain.dispose(); assertReleased(original);
   const enabled = original, view = enabled.create({ navigation: true });
-  assert.equal(view.controls.panSpeed, 3);
+  assert.ok(Number.isFinite(view.controls.panSpeed) && view.controls.panSpeed > 3,
+    "전체 보기의 공중 목표점보다 먼 지면까지의 거리를 반영한다");
   assert.equal(view.controls.rotateSpeed, 0.5);
   assert.ok(enabled.window.events.has("keydown"));
   assert.ok(enabled.document.events.has("visibilitychange"));
-  view.setMode("top"); view.focus([20, 0]); view.fitAll();
+  view.setMode("top"); view.focus([20, 0]);
   assert.equal(view.controls.panSpeed, 3);
+  view.fitAll();
+  assert.ok(view.controls.panSpeed > 3);
   assert.equal(view.controls.rotateSpeed, 0.5);
   view.dispose(); assertReleased(enabled);
   assert.equal(enabled.window.events.size, 0);
   assert.equal(enabled.document.events.size, 0);
+});
+
+test("줌 거리와 높은 관찰 목표점이 바뀌면 change 렌더에서 지면 이동 배율만 즉시 갱신한다", (t) => {
+  const f = fixture(t), view = f.create({ navigation: true });
+  const cases = [
+    { position: [0, 5, 0], target: [0, 0, 0], scaledDistance: 90 },
+    { position: [0, 15, 0], target: [0, 0, 0], scaledDistance: 90 },
+    { position: [0, 30, 0], target: [0, 0, 0], scaledDistance: 90 },
+    { position: [0, 60, 0], target: [0, 0, 0], scaledDistance: 180 },
+    { position: [0, 61.1, 0], target: [0, 56.1, 0], scaledDistance: 183.3 },
+    { position: [0, 61.1, 12], target: [0, 56.1, 0], scaledDistance: 476.58 },
+  ];
+  for (const { position, target, scaledDistance } of cases) {
+    view.camera.position.set(...position); view.controls.target.set(...target);
+    view.controls.panSpeed = -1;
+    const renders = view.renderer.renderCount, updates = view.controls.updates;
+    view.controls.events.get("change")();
+    assert.ok(Math.abs(view.camera.position.distanceTo(view.controls.target) * view.controls.panSpeed - scaledDistance) < 1e-10);
+    assert.equal(view.controls.rotateSpeed, 0.5);
+    assert.deepEqual([view.camera.position.x, view.camera.position.y, view.camera.position.z], position);
+    assert.deepEqual([view.controls.target.x, view.controls.target.y, view.controls.target.z], target);
+    assert.equal(view.renderer.renderCount, renders + 1);
+    assert.equal(view.controls.updates, updates, "배율 갱신은 controls.update를 재귀 호출하지 않는다");
+  }
+  view.dispose(); assertReleased(f);
+});
+
+test("포인터와 휠 capture에서 렌더 없이 배율을 준비하고 해제 뒤에는 구독이 남지 않는다", (t) => {
+  const f = fixture(t), view = f.create({ navigation: true });
+  view.camera.position.set(0, 5, 0); view.controls.target.set(0, 0, 0);
+  const renders = view.renderer.renderCount, updates = view.controls.updates;
+  for (const name of ["pointerdown", "wheel"]) {
+    assert.equal(view.domElement.eventCapture.get(name), true, "OrbitControls보다 앞선 capture 단계다");
+    view.controls.panSpeed = -1;
+    view.domElement.events.get(name)();
+    assert.equal(view.controls.panSpeed, 18);
+    assert.equal(view.renderer.renderCount, renders);
+    assert.equal(view.controls.updates, updates);
+  }
+  view.dispose(); assertReleased(f);
+  assert.equal(view.domElement.eventCapture.size, 0, "같은 capture 옵션으로 구독을 제거한다");
+});
+
+test("마지막 렌더 뒤 시점이 바뀌어도 짧은 WASD 입력에 최신 지면 배율을 연결한다", (t) => {
+  const f = fixture(t), view = f.create({ navigation: true });
+  view.camera.matrix = { elements: [1, 0, 0] };
+  f.window.events.get("keydown")({ code: "KeyW", preventDefault() {} });
+  view.camera.position.set(0, 61.1, 0); view.controls.target.set(0, 56.1, 0);
+  view.controls.panSpeed = -1;
+  f.window.performance.now = () => 80;
+  f.window.events.get("keyup")({ code: "KeyW" });
+  const expected = 2 * 61.1 * Math.tan(44 * Math.PI / 360) * 3 * 0.08;
+  assert.ok(Math.abs(view.controls.target.z + expected) < 1e-10);
+  assert.equal(view.camera.position.z, view.controls.target.z);
+  assert.equal(view.camera.position.y, 61.1);
+  assert.equal(view.controls.target.y, 56.1);
+  view.dispose(); assertReleased(f);
 });
 
 test("지정 지점 보기로 전체보다 좁은 범위를 맞추고 원자료·지면 좌표·전체 보기 복귀를 보존한다", (t) => {
@@ -254,7 +328,7 @@ for (const [name, controlsChange, controlsUpdateResult] of [
   test(`${name}에서도 화면 맞춤과 시점 변경은 동기적으로 한 번만 그린다`, (t) => {
     const f = fixture(t, { controlsChange, controlsUpdateResult });
     let afterRender = 0;
-    const view = f.create({ onRender: () => afterRender++ });
+    const view = f.create({ navigation: true, onRender: () => afterRender++ });
     assert.equal(view.renderer.renderCount, 2, "초기 resize와 전체 화면 맞춤을 각각 한 번 그린다");
     assert.equal(afterRender, 2);
     f.window.requestAnimationFrame = () => assert.fail("명시적 화면 맞춤을 비동기로 미루지 않는다");
@@ -267,9 +341,12 @@ for (const [name, controlsChange, controlsUpdateResult] of [
       ["사선 보기", () => view.setMode("perspective")],
     ]) {
       const beforeRender = view.renderer.renderCount, beforeCallback = afterRender;
+      view.controls.panSpeed = -1;
       act();
       assert.equal(view.renderer.renderCount, beforeRender + 1, label);
       assert.equal(afterRender, beforeCallback + 1, label + "의 후속 표시도 한 번만 호출한다");
+      assert.ok(Number.isFinite(view.controls.panSpeed) && view.controls.panSpeed >= 3,
+        label + "은 change가 없는 경우에도 직접 렌더에서 이동 배율을 동기화한다");
     }
     const before = view.renderer.renderCount;
     view.render(); view.render();

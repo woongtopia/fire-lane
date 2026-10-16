@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createViewNavigation } from "./navigation.js";
+import { syncGroundPanSpeed } from "./pan-scale.js";
 
-function fixture() {
+function fixture({ beforeMove } = {}) {
   class Events {
     listeners = new Map();
     addEventListener(type, listener) {
@@ -38,6 +39,7 @@ function fixture() {
     updates: 0, update() { this.updates++; } };
   const element = { ownerDocument: document, isConnected: true }, failures = [];
   const navigation = createViewNavigation({ camera, controls, element, canNavigate: () => permitted,
+    beforeMove: beforeMove && (() => beforeMove(camera, controls)),
     onFailure: (error) => failures.push(error) });
   return { window, document, camera, controls, element, pending, navigation, failures,
     setPermitted: (value) => { permitted = value; }, setFocused: (value) => { focused = value; },
@@ -87,6 +89,119 @@ test("held movement is frame-rate independent, normalized diagonally and scaled 
   assert.ok(Math.abs(run(60, ["KeyW"], 2) - single * 2) < 1e-10);
   assert.ok(Math.abs(run(60, ["KeyW"], 1, 1) * 1.5 - single) < 1e-10);
   assert.ok(Math.abs(run(60, ["KeyW"], 1, 3) - single * 2) < 1e-10);
+});
+
+test("an elevated orbit target keeps WASD movement scaled to the ground instead of the nearby target", () => {
+  const f = fixture({ beforeMove: syncGroundPanSpeed });
+  f.camera.position.y = 61.1; f.camera.position.z = 10; f.controls.target.y = 56.1;
+  const orbitDistance = f.camera.position.distanceTo(f.controls.target);
+  f.key("KeyW"); f.advance(100);
+  // 카메라에서 target을 향한 선은 지면에서 북쪽으로 122.2m 떨어진 곳에 닿는다.
+  const groundDistance = Math.hypot(61.1, 122.2);
+  const expected = 2 * groundDistance * Math.tan(44 * Math.PI / 360) * 3 * 0.1;
+  assert.ok(Math.abs(-f.controls.target.z - expected) < 1e-10);
+  assert.ok(-f.controls.target.z > 2 * orbitDistance * Math.tan(44 * Math.PI / 360) * 3 * 0.1);
+  assert.equal(f.camera.position.y, 61.1);
+  assert.equal(f.controls.target.y, 56.1);
+  assert.ok(Math.abs(f.camera.position.distanceTo(f.controls.target) - orbitDistance) < 1e-12);
+  f.navigation.dispose();
+});
+
+test("ground-scaled WASD has a 30m minimum range while preserving direction, diagonal speed and frame independence", () => {
+  const run = (orbitDistance, fps = 60, keys = ["KeyW"], rotated = false) => {
+    const f = fixture({ beforeMove: syncGroundPanSpeed });
+    f.camera.position.y = orbitDistance; f.camera.position.z = 0;
+    f.controls.panSpeed = 99; // 이전 거리의 배율이 남아 있어도 이동 직전에 갱신해야 한다.
+    if (rotated) f.camera.matrix.elements = [0, 0, -1];
+    keys.forEach((code) => f.key(code));
+    for (let i = 0; i < fps; i++) f.advance(1000 / fps);
+    const result = [f.controls.target.x, f.controls.target.z];
+    assert.equal(f.camera.position.y, orbitDistance);
+    assert.equal(f.controls.target.y, 0);
+    assert.equal(f.camera.position.x, f.controls.target.x);
+    assert.equal(f.camera.position.z, f.controls.target.z);
+    f.navigation.dispose();
+    return result;
+  };
+  const expected = 2 * 30 * Math.tan(44 * Math.PI / 360) * 3;
+  for (const orbitDistance of [5, 15, 29, 30]) {
+    const [east, south] = run(orbitDistance);
+    assert.equal(east, 0);
+    assert.ok(Math.abs(south + expected) < 1e-9);
+  }
+  assert.ok(Math.abs(Math.hypot(...run(5, 30)) - expected) < 1e-9);
+  const diagonal = run(5, 60, ["KeyW", "KeyD"]);
+  assert.ok(diagonal[0] > 0 && diagonal[1] < 0);
+  assert.ok(Math.abs(Math.hypot(...diagonal) - expected) < 1e-9);
+  const rotated = run(5, 60, ["KeyW"], true);
+  assert.ok(Math.abs(rotated[0] + expected) < 1e-9);
+  assert.equal(rotated[1], 0);
+  assert.ok(Math.abs(Math.hypot(...run(60)) - expected * 2) < 1e-9);
+});
+
+test("beforeMove refreshes a changed view even for a short keyup before the first animation frame", () => {
+  let calls = 0;
+  const f = fixture({ beforeMove(camera, controls) { calls++; syncGroundPanSpeed(camera, controls); } });
+  f.key("KeyW"); f.elapseWithoutFrame(80);
+  assert.equal(calls, 0);
+  // 키를 누른 뒤 시점 맞춤으로 관찰 중심이 바뀐 상황에서도 최신 지면 거리를 쓴다.
+  f.camera.position.y = 61.1; f.camera.position.z = 10; f.controls.target.y = 56.1;
+  f.release("KeyW");
+  const expected = 2 * Math.hypot(61.1, 122.2) * Math.tan(44 * Math.PI / 360) * 3 * 0.08;
+  assert.ok(Math.abs(-f.controls.target.z - expected) < 1e-10);
+  assert.equal(calls, 1);
+  assert.equal(f.controls.updates, 1);
+  assert.equal(f.pending.size, 0);
+  const stopped = f.position(); f.advance(500);
+  assert.deepEqual(f.position(), stopped);
+  assert.equal(calls, 1);
+  f.navigation.dispose();
+});
+
+test("a beforeMove failure stops both frame and short-keyup movement before changing camera or target", () => {
+  for (const finish of [(f) => f.advance(80), (f) => { f.elapseWithoutFrame(80); f.release("KeyW"); }]) {
+    const error = new Error("pan scale failed");
+    let calls = 0;
+    const f = fixture({ beforeMove() { calls++; throw error; } });
+    const before = f.position();
+    f.key("KeyW"); finish(f);
+    assert.deepEqual(f.position(), before);
+    assert.equal(f.distance(), 0);
+    assert.equal(f.controls.updates, 0);
+    assert.deepEqual(f.failures, [error]);
+    assert.equal(f.pending.size, 0);
+    f.key("KeyW", { repeat: true }); f.advance(500);
+    assert.equal(calls, 1);
+    assert.equal(f.pending.size, 0);
+    assert.deepEqual(f.position(), before);
+    f.navigation.dispose();
+  }
+});
+
+test("blocked or cancelled movement never invokes beforeMove", () => {
+  for (const block of [(f) => f.setPermitted(false), (f) => { f.controls.enabled = false; },
+    (f) => { f.controls.enablePan = false; }, (f) => { f.document.hidden = true; },
+    (f) => f.setFocused(false), (f) => { f.element.isConnected = false; },
+    (f) => { f.document.activeElement = { isContentEditable: true }; }]) {
+    for (const held of [false, true]) {
+      let calls = 0;
+      const f = fixture({ beforeMove(camera, controls) { calls++; syncGroundPanSpeed(camera, controls); } });
+      if (held) f.key("KeyW");
+      block(f);
+      if (!held) f.key("KeyW");
+      f.advance(80); f.release("KeyW");
+      assert.equal(calls, 0);
+      assert.equal(f.distance(), 0);
+      assert.equal(f.pending.size, 0);
+      f.navigation.dispose();
+    }
+  }
+  let calls = 0;
+  const f = fixture({ beforeMove() { calls++; } });
+  f.key("KeyW"); f.key("KeyS"); f.advance(80);
+  assert.equal(calls, 0, "서로 반대인 방향키로 실제 이동이 없으면 배율도 갱신하지 않는다");
+  f.navigation.dispose(); f.advance(80);
+  assert.equal(calls, 0);
 });
 
 test("opposite keys cancel, repeat does not create multiple loops and one released diagonal key leaves the other active", () => {

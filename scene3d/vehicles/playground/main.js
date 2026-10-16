@@ -897,8 +897,11 @@ async function initialize() {
   setMode('idle');sync();
   if (failed || disposed) return;
   if (integrated) {
-    const initialCameras=cameras.slice(0,4);
-    view.fitPoints(initialCameras.flatMap(camera=>[camera.position,roadSites.get(camera.id).trial_position]));
+    // 화면 번호와 같은 등록 순서의 GCTV3. 180m는 시작 구도를 위한 표시 범위다.
+    const initialCamera=cameras[2], initialSite=roadSites.get(initialCamera?.id);
+    if (!initialSite) throw new Error('시작 화면의 GCTV3 도로 위치를 확인할 수 없습니다.');
+    changeView('top');
+    view.focus(initialSite.trial_position,180);
     if (failed || disposed) return;
     say('통합 화면 준비 완료 · 소방차·일반 차량·장애물을 추가해 시험 배치하세요.','trial');
   } else {

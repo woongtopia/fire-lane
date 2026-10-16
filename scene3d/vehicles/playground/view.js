@@ -5,6 +5,7 @@ import { configureGisDaylight } from "../../gis/daylight.js";
 import { groundToWorldXYZ } from "../../view/ground-frame.js";
 import { fitGroundPointsDistance } from "../../view/fit-points.js";
 import { createViewNavigation } from "./navigation.js";
+import { syncGroundPanSpeed } from "./pan-scale.js";
 
 function disposeTree(root) {
   const resources = new Set();
@@ -63,11 +64,16 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     try { onFailure?.(error); } catch { /* 오류 표시 실패가 자원 정리를 막지 않는다. */ }
   }
 
+  function syncNavigationSpeed() {
+    if (navigation && controls && !disposed) syncGroundPanSpeed(camera, controls);
+  }
+
   function render() {
     if (disposed || lost || rendering || !renderer) return;
     rendering = true;
     renderAttempts += 1;
     try {
+      syncNavigationSpeed();
       if (gisAppearance && controls) {
         // 전체뷰는 GIS 화면과 같은 깊이 정밀도를 쓰되, 차량 근접 확대는 잘리지 않게 한다.
         // GCTV 광학 카메라에는 적용하지 않는 관찰 카메라 전용 near이다.
@@ -254,6 +260,8 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     const attempt = (action) => { try { action(); } catch (error) { errors.push(error); } };
     attempt(() => observer?.disconnect());
     attempt(() => keyboard?.dispose());
+    attempt(() => renderer?.domElement.removeEventListener("pointerdown", syncNavigationSpeed, true));
+    attempt(() => renderer?.domElement.removeEventListener("wheel", syncNavigationSpeed, true));
     attempt(() => controls?.removeEventListener("change", render));
     attempt(() => controls?.dispose());
     attempt(() => renderer?.domElement.removeEventListener("webglcontextlost", contextLost));
@@ -294,8 +302,10 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     controls.enableDamping = false;
     controls.screenSpacePanning = false;
     if (navigation) {
-      controls.panSpeed = 3;
+      syncNavigationSpeed();
       controls.rotateSpeed = 0.5;
+      renderer.domElement.addEventListener("pointerdown", syncNavigationSpeed, true);
+      renderer.domElement.addEventListener("wheel", syncNavigationSpeed, true);
     }
     controls.minDistance = 5;
     controls.maxDistance = Math.max(1000, sceneSpan * 12);
@@ -304,7 +314,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     camera.updateProjectionMatrix();
     controls.addEventListener("change", render);
     if (navigation) keyboard = createViewNavigation({ camera, controls, element: renderer.domElement,
-      canNavigate, onFailure: reportFailure });
+      canNavigate, beforeMove: syncNavigationSpeed, onFailure: reportFailure });
     if (gisAppearance) {
       appearance = createGisAppearance(THREE, gis.group);
       setGisAppearance("realistic");

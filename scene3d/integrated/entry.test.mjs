@@ -134,3 +134,29 @@ test('통합 시작 화면은 차량 0대이며 초기 표시 단계에서 차�
   assert.ok(start>=0 && end>start,'초기 화면 표시 단계가 변경되면 검사를 함께 갱신한다.');
   assert.doesNotMatch(source.slice(start,end),/\b(?:commitAdd|state\.add|layer\.add)\s*\(/);
 });
+
+test('통합 시작은 GCTV3의 도로 표시 위치를 지면 중심으로 위에서 보고 시점 버튼도 맞춘다',()=>{
+  const source=readFileSync(new URL(moduleSources(html)[0],entry),'utf8');
+  const modeStart=source.indexOf('  const changeView=');
+  const modeEnd=source.indexOf('\n',modeStart);
+  const start=source.indexOf('    const initialCamera=');
+  const end=source.indexOf('    if (failed || disposed) return;',start);
+  assert.ok(modeStart>=0 && start>=0 && end>start);
+  const run=new Function('cameras','roadSites','view','cancel','$',
+    source.slice(modeStart,modeEnd)+'\n'+source.slice(start,end));
+  // 등록 순서가 화면의 GCTV 번호이며 원본 위치와 도로 표시 위치는 구별한다.
+  const cameras=[{id:'first',position:[0,0]},{id:'second',position:[20,20]},
+    {id:'third',position:[40,40]},{id:'fourth',position:[80,80]}];
+  const roadSites=new Map(cameras.map((camera,i)=>[camera.id,{trial_position:[i*20+1,i*20-2]}]));
+  const original=structuredClone({cameras,roadSites}), calls=[], attributes=new Map();
+  const view={setMode:mode=>calls.push(['mode',mode]),focus:(point,span)=>calls.push(['focus',point,span])};
+  const $=id=>({setAttribute:(key,value)=>attributes.set(`${id}:${key}`,value)});
+  run(cameras,roadSites,view,()=>calls.push(['cancel']),$);
+  assert.deepEqual(calls,[['cancel'],['mode','top'],['focus',[41,38],180]]);
+  assert.equal(attributes.get('top:aria-pressed'),'true');
+  assert.equal(attributes.get('perspective:aria-pressed'),'false');
+  assert.deepEqual({cameras,roadSites},original,'원본 GCTV 좌표나 촬영 방향은 수정하지 않는다');
+  calls.length=0;
+  assert.throws(()=>run(cameras,new Map(),view,()=>calls.push(['cancel']),$),/GCTV3/);
+  assert.deepEqual(calls,[],'시작 기준이 없으면 임의 지점으로 대체하지 않는다');
+});
