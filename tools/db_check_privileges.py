@@ -72,7 +72,7 @@ STORAGE_COLUMN_VALUES = {
     "updated_at": "now()",
 }
 
-# DECISIONS §281의 기대 정책. 키·종류·크기·해시·생성 주체·요청 번호·생성 시각은 고정이다.
+# DECISIONS §287의 기대 정책. 키·종류·크기·해시·생성 주체·요청 번호·생성 시각은 고정이다.
 STORAGE_UPDATABLE_COLUMNS = (
     "state", "object_version_id", "reason_code", "cleanup_attempts", "updated_at",
 )
