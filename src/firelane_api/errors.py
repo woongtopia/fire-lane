@@ -19,6 +19,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from pydantic import AliasChoices
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse
 
@@ -173,6 +174,13 @@ def _safe_location(request: Request, error: Mapping[str, Any]) -> str:
         model = getattr(getattr(field, "field_info", None), "annotation", None)
         if callable(getattr(model, "model_json_schema", None)):
             collect(model.model_json_schema())
+            # JSON Schema에는 AliasChoices의 첫 이름만 남는다. 나머지 이름도
+            # 요청 키가 아니라 서버에 선언된 필드에서 가져온다.
+            for model_field in model.model_fields.values():
+                aliases = model_field.validation_alias
+                if isinstance(aliases, AliasChoices):
+                    for choice in aliases.convert_to_aliases():
+                        allowed.update(part for part in choice if isinstance(part, str))
 
     if source == "body":
         collect_model(getattr(route, "body_field", None))

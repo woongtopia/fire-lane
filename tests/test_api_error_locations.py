@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 import pytest
 from fastapi import Cookie, Depends, Header, Path, Query
 from fastapi.testclient import TestClient
-from pydantic import Field
+from pydantic import AliasChoices, Field
 
 from contracts.api_v1 import OPERATE, REQUEST_ID_HEADER
 from firelane_api import audit
@@ -19,6 +19,11 @@ from firelane_api.validation import RequestModel
 class PageQuery(RequestModel):
     limit: int = Field(ge=1, alias="page-size")
     offset: int = Field(ge=0, alias="page-offset")
+
+
+class ChoicePageQuery(RequestModel):
+    limit: int = Field(ge=1, validation_alias=AliasChoices("limit", "lim"))
+    offset: int = Field(ge=0, validation_alias=AliasChoices("offset", "off"))
 
 
 class PrivateBranch(RequestModel):
@@ -72,6 +77,10 @@ def client():
     def model_query(page: Annotated[PageQuery, Query()]):
         return page.model_dump()
 
+    @router.get("/_locations/choices")
+    def choice_query(page: Annotated[ChoicePageQuery, Query()]):
+        return page.model_dump()
+
     @router.get("/_locations/header")
     def header_query(x_page: Annotated[int, Header()]):
         return {"page": x_page}
@@ -121,6 +130,40 @@ def test_nested_dependency_and_parameter_aliases_keep_public_locations(client):
 def test_query_model_aliases_keep_each_error_location(client):
     response = client.get("/api/v1/_locations/model?page-size=-1&page-offset=-1")
     assert set(error_fields(response)) == {"query.page-size", "query.page-offset"}
+
+
+@pytest.mark.parametrize("limit_name,offset_name", [
+    ("limit", "offset"), ("lim", "off"), ("limit", "off"), ("lim", "offset"),
+])
+def test_query_alias_choices_keep_each_error_location(client, limit_name, offset_name):
+    response = client.get(
+        "/api/v1/_locations/choices", params={limit_name: -1, offset_name: -1},
+    )
+    assert error_fields(response) == {
+        f"query.{limit_name}": "허용 범위를 벗어났습니다.",
+        f"query.{offset_name}": "허용 범위를 벗어났습니다.",
+    }
+
+
+@pytest.mark.parametrize("limit_name,offset_name", [
+    ("limit", "offset"), ("lim", "off"), ("limit", "off"), ("lim", "offset"),
+])
+def test_valid_query_alias_choices_still_reach_the_handler(client, limit_name, offset_name):
+    response = client.get(
+        "/api/v1/_locations/choices", params={limit_name: 2, offset_name: 0},
+    )
+    assert response.status_code == 200
+    assert response.json() == {"limit": 2, "offset": 0}
+
+
+def test_query_alias_choices_do_not_expose_unknown_keys_or_input_values(client, caplog):
+    caplog.set_level(logging.INFO, logger=audit.AUDIT_LOGGER)
+    response = client.get("/api/v1/_locations/choices", params={
+        "lim": "SECRET-INPUT", "off": "SECRET-INPUT", "SECRET-KEY": "SECRET-VALUE",
+    })
+    assert set(error_fields(response)) == {"query.lim", "query.off", "query.<extra>"}
+    for secret in ("SECRET-INPUT", "SECRET-KEY", "SECRET-VALUE"):
+        assert secret not in response.text + caplog.text
 
 
 def test_automatic_header_alias_is_preserved(client):
