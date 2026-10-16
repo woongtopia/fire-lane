@@ -54,6 +54,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   let appearance = null, clearDaylight = null, appearanceMode = "data";
   let afterRender = typeof onRender === "function" ? onRender : null;
   let disposed = false, rendering = false, lost = false, mode = "perspective";
+  let renderAttempts = 0;
   let width = 1, height = 1;
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const oblique = new THREE.Vector3(...(gisAppearance ? [0.35, 1, 0.65] : [0.85, 1.15, 1.25])).normalize();
@@ -65,6 +66,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   function render() {
     if (disposed || lost || rendering || !renderer) return;
     rendering = true;
+    renderAttempts += 1;
     try {
       if (gisAppearance && controls) {
         // 전체뷰는 GIS 화면과 같은 깊이 정밀도를 쓰되, 차량 근접 확대는 잘리지 않게 한다.
@@ -122,8 +124,10 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     camera.up.set(0, 1, 0);
     camera.position.copy(controls.target).addScaledVector(offset, distance);
     camera.lookAt(controls.target);
+    const beforeUpdate = renderAttempts;
     controls.update();
-    render();
+    // change가 동기적으로 그렸으면 중복하지 않는다. 변화가 없어도 명시적 화면 맞춤은 그린다.
+    if (renderAttempts === beforeUpdate) render();
   }
 
   function setMode(next) {

@@ -54,6 +54,20 @@ test('방향·촬영설정·근거는 미리보기 카드에 있고 왼쪽 중�
   assert.ok(ids(legacy).includes('close-preview'),'기존 차량 화면 닫기 유지');
 });
 
+test('CCTV 검색은 명시적으로 제출하고 지점 목록·페이지는 기본 접힘 안에 둔다',()=>{
+  const form=html.match(/<form id="camera-search-form"[^>]*>([\s\S]*?)<\/form>/)?.[1];
+  const disclosure=html.match(/<details id="camera-results-disclosure"([^>]*)>([\s\S]*?)<\/details>/);
+  assert.ok(form,'CCTV 검색 폼이 있어야 한다');
+  assert.match(form,/id="camera-search-submit"[^>]*type="submit"[^>]*disabled>이동<\/button>/);
+  assert.match(form,/id="camera-clear"[^>]*type="button"/);
+  assert.ok(disclosure,'선택 가능한 목록은 유지한다');
+  assert.doesNotMatch(disclosure[1],/\bopen\b/,'목록은 기본 접힘');
+  for(const id of ['camera-results','camera-pagination']) assert.ok(ids(disclosure[2]).includes(id));
+  for(const id of ['camera-result-count','camera-no-results','camera-outside-results']) {
+    assert.ok(!ids(disclosure[2]).includes(id),`접혀도 안내가 읽혀야 한다: ${id}`);
+  }
+});
+
 test('두 화면은 원본 GIS 좌표 보존과 도로 임시 배치·N방향을 구분한다',()=>{
   for (const entry of [html,legacy]) {
     assert.match(entry,/같은 도로의 중앙선만 보정/);

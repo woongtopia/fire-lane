@@ -4,7 +4,8 @@ import test from "node:test";
 import { createTrialView } from "./view.js";
 
 // GIS 모듈의 자원/속성 대역과 같은 경계만 기록한다. 실제 삼각분할·GPU 화질은 검증하지 않는다.
-function fixture(t, { failTextureAt, failObserve = false, failDispose = false } = {}) {
+function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
+  controlsChange = true, controlsUpdateResult, failRenderAt } = {}) {
   const resources = [], objects = [], controlsList = [], observers = [];
   const MOUSE = { LEFT: 0, MIDDLE: 1, RIGHT: 2, ROTATE: 0, DOLLY: 1, PAN: 2 };
   let textureCount = 0;
@@ -139,7 +140,10 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false } 
     }
     setPixelRatio() {}
     setSize() {}
-    render() { this.renderCount++; }
+    render() {
+      this.renderCount++;
+      if (this.renderCount === failRenderAt) throw new Error("render failure");
+    }
     forceContextLoss() { this.contextLost = true; }
   }
   class OrbitControls extends Events {
@@ -148,7 +152,10 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false } 
       this.mouseButtons = { LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN };
       controlsList.push(this);
     }
-    update() { this.events.get("change")?.(); }
+    update() {
+      if (controlsChange) this.events.get("change")?.();
+      return controlsUpdateResult;
+    }
     dispose() { this.disposals++; }
   }
   const originalObserver = globalThis.ResizeObserver;
@@ -222,6 +229,101 @@ test("지정 지점 보기로 전체보다 좁은 범위를 맞추고 원자료�
   view.setMode("perspective"); view.fitAll();
   assert.ok(Math.abs(view.camera.position.distanceTo(view.controls.target) - fullDistance) < 1e-9);
   view.dispose(); assertReleased(f);
+});
+
+for (const [name, controlsChange, controlsUpdateResult] of [
+  ["change 이벤트와 true 반환", true, true],
+  ["change 이벤트와 기존 undefined 반환", true, undefined],
+  ["변화 없는 false 반환", false, false],
+  ["이벤트 없는 undefined 반환", false, undefined],
+]) {
+  test(`${name}에서도 화면 맞춤과 시점 변경은 동기적으로 한 번만 그린다`, (t) => {
+    const f = fixture(t, { controlsChange, controlsUpdateResult });
+    let afterRender = 0;
+    const view = f.create({ onRender: () => afterRender++ });
+    assert.equal(view.renderer.renderCount, 2, "초기 resize와 전체 화면 맞춤을 각각 한 번 그린다");
+    assert.equal(afterRender, 2);
+    f.window.requestAnimationFrame = () => assert.fail("명시적 화면 맞춤을 비동기로 미루지 않는다");
+    for (const [label, act] of [
+      ["지점 화면 맞춤", () => view.fitPoints([[20, -10], [80, 20]], { maxHeight: 8 })],
+      ["같은 지점 다시 맞춤", () => view.fitPoints([[20, -10], [80, 20]], { maxHeight: 8 })],
+      ["위치 집중", () => view.focus([45, 12], 20)],
+      ["전체 보기", () => view.fitAll()],
+      ["위에서 보기", () => view.setMode("top")],
+      ["사선 보기", () => view.setMode("perspective")],
+    ]) {
+      const beforeRender = view.renderer.renderCount, beforeCallback = afterRender;
+      act();
+      assert.equal(view.renderer.renderCount, beforeRender + 1, label);
+      assert.equal(afterRender, beforeCallback + 1, label + "의 후속 표시도 한 번만 호출한다");
+    }
+    const before = view.renderer.renderCount;
+    view.render(); view.render();
+    assert.equal(view.renderer.renderCount, before + 2, "직접 render는 촬영 등을 위해 매번 즉시 그린다");
+    view.controls.events.get("change")();
+    assert.equal(view.renderer.renderCount, before + 3, "마우스·키보드의 독립 change도 즉시 그린다");
+    view.dispose(); assertReleased(f);
+  });
+}
+
+test("화면 맞춤 중 보고한 렌더 오류는 한 번만 시도·전달하고 다음 렌더에서 회복한다", (t) => {
+  const f = fixture(t), errors = [], view = f.create({ onFailure: (error) => errors.push(error) });
+  const originalRender = view.renderer.render.bind(view.renderer), failure = new Error("synthetic frame failure");
+  let attempts = 0, callbacks = 0;
+  view.setAfterRender(() => callbacks++);
+  view.renderer.render = () => { attempts++; throw failure; };
+  assert.doesNotThrow(() => view.fitPoints([[20, 30]], { maxHeight: 5 }));
+  assert.equal(attempts, 1, "change의 실패를 같은 orient에서 다시 시도하지 않는다");
+  assert.deepEqual(errors, [failure]);
+  assert.equal(callbacks, 0);
+  view.renderer.render = originalRender;
+  const before = view.renderer.renderCount;
+  view.focus([20, 30]);
+  assert.equal(view.renderer.renderCount, before + 1);
+  assert.equal(callbacks, 1, "실패 후 rendering guard가 해제되어 다음 요청이 동작한다");
+  view.dispose(); assertReleased(f);
+});
+
+test("후속 표시의 render 재호출과 오류 처리도 렌더를 중복하거나 잠그지 않는다", (t) => {
+  const f = fixture(t), errors = [], view = f.create({ onFailure: (error) => errors.push(error) });
+  let callbacks = 0;
+  view.setAfterRender(() => { callbacks++; view.render(); });
+  const before = view.renderer.renderCount;
+  view.focus([20, 30]);
+  assert.equal(view.renderer.renderCount, before + 1);
+  assert.equal(callbacks, 1);
+  const failure = new Error("synthetic overlay failure");
+  view.setAfterRender(() => { throw failure; });
+  view.fitAll();
+  assert.equal(view.renderer.renderCount, before + 2);
+  assert.deepEqual(errors, [failure]);
+  view.setAfterRender(() => callbacks++);
+  view.render();
+  assert.equal(view.renderer.renderCount, before + 3);
+  assert.equal(callbacks, 2);
+  view.dispose(); assertReleased(f);
+});
+
+test("오류 처리기가 없으면 렌더 예외를 보존하고 다음 직접 렌더는 동기적으로 동작한다", (t) => {
+  const f = fixture(t), view = f.create(), failure = new Error("synthetic uncaught frame failure");
+  const originalRender = view.renderer.render.bind(view.renderer);
+  let attempts = 0;
+  view.renderer.render = () => { attempts++; throw failure; };
+  assert.throws(() => view.focus([20, 30]), (error) => error === failure);
+  assert.equal(attempts, 1);
+  view.renderer.render = originalRender;
+  const before = view.renderer.renderCount;
+  view.render();
+  assert.equal(view.renderer.renderCount, before + 1);
+  view.dispose(); assertReleased(f);
+});
+
+test("초기 전체 화면 맞춤의 렌더 실패도 관찰 자원·구독·DOM을 정리한다", (t) => {
+  const f = fixture(t, { failRenderAt: 2 });
+  assert.throws(() => f.create({ navigation: true }), /render failure/);
+  assertReleased(f);
+  assert.equal(f.window.events.size, 0);
+  assert.equal(f.document.events.size, 0);
 });
 
 const byRole = (f, role) => f.objects.filter((object) => object.userData.role === role);
@@ -625,10 +727,12 @@ test("사진 보완 전환 시 숨긴 교회 원본·보완 건물은 지면 선
   assert.equal(original.userData.roofReference, undefined, "대체된 원본에 중복 지붕을 만들지 않는다");
   assert.ok(supplements.every((object) => object.userData.roofReference?.height_m === object.userData.height_m));
   const detailProfiles = new Set(details.flatMap((object) => object.userData.profiles));
-  for (const profile of ["church-white", "church-metal", "site-fence", "site-paving"]) {
+  for (const profile of ["church-white", "church-metal"]) {
     assert.ok(detailProfiles.has(profile), profile + " 부품이 포함되어야 한다");
   }
-  assert.equal(detailProfiles.has("site-wall"), false, "철제 펜스와 건물 외관은 유지하고 별도 도로변 담장은 제거한다");
+  for (const profile of ["site-fence", "site-paving", "site-wall"]) {
+    assert.equal(detailProfiles.has(profile), false, "삭제한 교회 주변 부지 보완물은 생성하지 않는다: " + profile);
+  }
   for (const object of [...details, ...roofDetails]) {
     assert.ok(object.geometry.getAttribute("position").count > 0);
     assert.equal(object.visible, true);

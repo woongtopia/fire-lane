@@ -548,13 +548,18 @@ function roadSegments() {
 }
 
 async function initialize() {
-  const [modules,siteBytes,cameraBytes,profileBytes,fireEngineBytes]=await deadline(Promise.all([
+  const [modules,siteBytes,cameraBytes,profileBytes,fireEngineBytes,integratedAssets]=await deadline(Promise.all([
     Promise.all([import('three'),import('three/addons/controls/OrbitControls.js'),import('three/addons/loaders/GLTFLoader.js'),
       import('./state.js'),import('./model-layer.js'),import('./view.js'),import('../../cctv/review-data.js'),
       import('../../cctv/road-directions.js'),import('../../cctv/display.js'),import('../../cctv/preview-layout.js'),
       integrated ? import('../../cctv/expansion-review.js') : Promise.resolve({})]),
     readBytes(assetUrl('../../gis/generated/site.json')),readBytes(assetUrl('../../cctv/generated/cameras.json')),readBytes(assetUrl('../generated/model-info.json')),
     readBytes(assetUrl('../generated/fire-engine-info.json')),
+    // 검색 자료·UI는 장면 생성과 독립적이다. 무거운 GIS 생성 뒤에 요청을 시작하지 않는다.
+    integrated ? Promise.all([
+      import('../../integrated/camera-picker.js'),import('../../gis/appearance-controls.js'),import('../../integrated/preview-card.js'),
+      import('../../integrated/place-picker.js'),import('../../integrated/place-search.js'),readBytes(assetUrl('../../gis/generated/places.json')),
+    ]) : Promise.resolve(null),
   ]));
   if (disposed) return;
   const [THREE,{OrbitControls},{GLTFLoader},{createTrialState},{createVehicleLayer,validateVehicleTemplate},{createTrialView},
@@ -773,10 +778,7 @@ async function initialize() {
     listen($('close-preview'),'click',()=>{$('camera').value='';selectCamera('');});
   }
   if (integrated) {
-    const [{bindCameraPicker},{bindAppearanceControls},{bindIntegratedPreview},{bindPlaceSearch},{createPlaceSearchIndex},placeBytes]=await deadline(Promise.all([
-      import('../../integrated/camera-picker.js'),import('../../gis/appearance-controls.js'),import('../../integrated/preview-card.js'),
-      import('../../integrated/place-picker.js'),import('../../integrated/place-search.js'),readBytes(assetUrl('../../gis/generated/places.json')),
-    ]));
+    const [{bindCameraPicker},{bindAppearanceControls},{bindIntegratedPreview},{bindPlaceSearch},{createPlaceSearchIndex},placeBytes]=integratedAssets;
     if (failed || disposed) return;
     placePicker=bindPlaceSearch({form:$('place-search-form'),toggle:$('place-label-toggle'),labelRoot:$('place-labels'),
       index:createPlaceSearchIndex(site,JSON.parse(new TextDecoder().decode(placeBytes))),view,onNavigate:cancel,onFailure:fail});
