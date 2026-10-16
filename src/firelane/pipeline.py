@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from firelane import lineage
-from firelane.paths import GOLDEN, PROCESSED, RAW, ROOT, WEB
+from firelane.paths import FIELD, GOLDEN, PROCESSED, RAW, ROOT, WEB
 
 for st in (sys.stdout, sys.stderr):
     try:
@@ -77,6 +77,8 @@ def matches(path: Path, decl: Path) -> bool:
 
 
 P = PROCESSED
+# Registered manual input is a source, not a missing upstream generation step.
+EXTERNAL_INPUTS = (RAW, FIELD / "apartment_candidate_centerlines.json")
 # ★ 2026-09-03. 선언을 실물에 맞췄다. 종전에는 STEPS 가 실제 산출물의
 #   부분집합이었고, 그래서 이 파일 머리말이 약속한 셋(writes 충돌 ·
 #   하류 무효화 · 후진 의존)이 **볼 것이 없어 전부 조용했다.**
@@ -147,7 +149,8 @@ STEPS = [
                 P / "fire_station.geojson", P / "hydrant_point.geojson",
                 P / "cctv.geojson", P / "poi_store.geojson",
                 P / "corridor_5186.gpkg", P / "building_5186.gpkg",
-                P / "ngii1k_light_5186.gpkg", P / "route_vehicle.csv", P / "scope_5186.gpkg"),
+                P / "ngii1k_light_5186.gpkg", P / "route_vehicle.csv", P / "scope_5186.gpkg",
+                FIELD / "apartment_candidate_centerlines.json", RAW),
          # ★ web/data/_manifest.json 은 publish 가 마지막에 쓰는 계보다.
          #   종전에는 tools/web_manifest.py 를 사람이 따로 돌려야 했고
          #   아무도 안 돌렸다(2026-08-22 CI 가 처음 잡음).
@@ -158,7 +161,8 @@ STEPS = [
                  WEB / "hydrants.geojson", WEB / "stations.geojson",
                  WEB / "cctv.geojson", WEB / "poi.geojson",
                  WEB / "streetlights.geojson", WEB / "lightpoles.geojson",
-                 WEB / "vehicle_spec.json", WEB / "route_vehicle.json"),
+                 WEB / "vehicle_spec.json", WEB / "route_vehicle.json",
+                 WEB / "apartment_candidates.json", WEB / "apartment_ortho"),
          # ★ view.json 은 terrain·ortho 가 구운 범위를 넣어둔 것을 읽어
          #   보존하고 다시 쓴다. writes 가 아니라 mutates 다.
          mutates=(WEB / "view.json",)),

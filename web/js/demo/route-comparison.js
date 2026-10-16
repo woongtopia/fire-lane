@@ -241,16 +241,17 @@ function accessText(route){
 export function comparisonHTML(result, demo = false){
   if(!result) return "";
   const {baseline,vehicle} = result;
+  const manualCount = result.evaluatedFeatures?.filter(f=>f.properties.demo_manual_decision).length || 0;
   const card = (kind, route) => `<article class="compare-card ${kind}">
     <div class="compare-card-head"><b><i></i>${kind === "baseline" ? "일반 내비 방식" : result.widthDemo?.aiEnabled ? "AI 반영 예상 경로" : "소방차 경로"}</b>
       <strong>${route?.ok ? meters(route.meters) : "경로 없음"}</strong></div>
     <p>${kind === "baseline" ? "거리 우선 · 소방차 폭 제한 미적용" : result.widthDemo
-      ? result.widthDemo.aiEnabled ? "AI 폭 부족·사진 미확인 제외 · 거리×상태 가중치 최소" : "선택 차량 폭 기준 · 빨강 제외 · 거리×상태 가중치 최소" : demo
+      ? manualCount ? "사진·차량 조건과 사람 판단 반영 · 거리×상태 가중치 최소" : result.widthDemo.aiEnabled ? "AI 폭 부족·사진 미확인 제외 · 거리×상태 가중치 최소" : "선택 차량 폭 기준 · 빨강 제외 · 거리×상태 가중치 최소" : demo
       ? "CCTV 확인 결과 가정 · 통행 불가 골목 제외" : route?.costMode === "distance-fallback"
         ? "차량 비용 미적용 · 거리 기준 · 통행 불가 제외" : "현재 중형펌프차 비용 기준 · 통행 불가 제외"}</p>
     ${route?.ok ? `<div class="compare-result">${kind === "baseline"
       ? result.widthDemo && result.widthDemo.required == null ? "차량 폭 미입력 · 제외 구간 미산출"
-        : `${result.widthDemo?.aiEnabled ? "폭 부족 구간" : "소방차 제외 구간"} <b>${meters(route.excludedMeters ?? 0)}</b> 포함`
+        : `${result.widthDemo?.aiEnabled && !manualCount ? "폭 부족 구간" : "소방차 제외 구간"} <b>${meters(route.excludedMeters ?? 0)}</b> 포함`
       : `${route.segCount}개 도로 구간`}</div>${result.widthDemo ? routeWidthStats(route) : ""}${accessText(route)}`
       : `<p class="compare-error">${esc(route?.reason || "경로를 계산하지 못했습니다.")}</p>`}
   </article>`;
@@ -258,6 +259,7 @@ export function comparisonHTML(result, demo = false){
     a.roadCoordinate.every((v,j) => Math.abs(v-vehicle.access[i].roadCoordinate[j]) < 1e-9));
   const difference = vehicle?.meters - baseline?.meters;
   return `<div class="compare-cards">${card("baseline",baseline)}${card("vehicle",vehicle)}</div>
+    ${manualCount ? `<p class="compare-basis">사람의 임시 판단 ${manualCount}구간 적용 · 가능은 폭 여유를 산출하지 않으므로 회색 ×${STATUS_WEIGHT.unknown} 후보에 포함 · 불가는 제외</p>` : ""}
     ${baseline?.ok && vehicle?.ok ? `<p class="compare-difference">${sameEnds
       ? `같은 도로 출발·도착점 · 거리 차이 <b>${meters(Math.abs(difference))}</b>${Math.abs(difference) < 0.5 ? "" : difference > 0 ? " 더 이동" : " 덜 이동"}`
       : "실제 도로 출발·도착점이 다릅니다. 각 경로의 남은 접근 구간을 확인하세요."}</p>` : ""}
@@ -266,10 +268,10 @@ export function comparisonHTML(result, demo = false){
 
 function routeWidthStats(route){
   const features = route.features || [];
-  const length = verdict => features.filter(f => f.properties.demo_verdict === verdict)
+  const length = verdict => features.filter(f => (f.properties.demo_effective_verdict ?? f.properties.demo_verdict) === verdict)
     .reduce((sum,f) => sum + f.properties.length_m,0);
   const margins = features.map(f => f.properties.demo_margin_m).filter(Number.isFinite);
-  return `<p class="compare-width-stats">노랑 ${meters(length("needs_cv"))} · 회색 ${meters(length("unknown"))}<br>최소 잔여 여유 ${margins.length ? Math.min(...margins).toFixed(2)+" m" : "미확인"}</p>`;
+  return `<p class="compare-width-stats">노랑 ${meters(length("needs_cv"))} · 회색 ${meters(length("unknown"))}<br>${features.some(f=>f.properties.demo_manual_decision) ? "원본 폭 비교의 최소 잔여 여유" : "최소 잔여 여유"} ${margins.length ? Math.min(...margins).toFixed(2)+" m" : "미확인"}</p>`;
 }
 
 export function frameComparison(result, detail = false){

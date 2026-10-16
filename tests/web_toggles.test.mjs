@@ -9,12 +9,13 @@ const {JSDOM} = createRequire(import.meta.url)("jsdom");
 globalThis.CONFIG = vm.runInNewContext(readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
 globalThis.location = {origin:"http://localhost:8000"};
 const {S} = await import("../web/js/state.js");
-const {buildToggleRows,bindToggles,bindDispatchFab} = await import("../web/js/ui/toggles.js");
+const {buildToggleRows,bindToggles} = await import("../web/js/ui/toggles.js");
 const {addCoverage} = await import("../web/js/layers/coverage.js");
 const {addMask,addBuildings} = await import("../web/js/layers/mask.js");
 const {addPoles} = await import("../web/js/layers/poles.js");
 const {addPoi} = await import("../web/js/layers/poi.js");
 const {createMap} = await import("../web/js/map.js");
+const {addApartmentCandidates, apartmentView, APARTMENT_LAYERS} = await import("../web/js/layers/apartments.js");
 const maskData = JSON.parse(readFileSync(new URL("../web/data/mask.geojson",import.meta.url),"utf8"));
 
 test("CCTV 팝업은 설치 지점 ID를 숨기되 데이터의 ID와 시설 정보는 보존한다",() => {
@@ -44,7 +45,7 @@ function setup(t,page="index.html"){
   });
   // 이 검사는 차량 제원 fetch와 독립적이다.
   document.getElementById("veh").remove();
-  S.dispatchMode = false; S.orthoValidation = false; S.lightTheme = false; S.markerOff = new Set();
+  S.dispatchMode = false; S.orthoValidation = false; S.apartmentOrtho = false; S.lightTheme = false; S.markerOff = new Set();
   const layers = new Map(), events = new Map(), sources = new Map(), terrainChanges = [];
   S.DATA = {streetlights:{type:"FeatureCollection",features:[{type:"Feature",
     properties:{pos_accuracy_m:12},geometry:{type:"Point",coordinates:[126.92,35.15]}}]}};
@@ -69,15 +70,70 @@ function setup(t,page="index.html"){
   addMask(maskData);
   // 건물의 실제 paint 설정을 확인하며 이 검사에서는 형상 렌더링을 하지 않는다.
   addBuildings({type:"FeatureCollection",features:[]});
-  addCoverage(); buildToggleRows(); bindToggles(); bindDispatchFab(); events.get("load")();
+  addCoverage(); buildToggleRows(); bindToggles(); events.get("load")();
   t.after(() => {
     dom.window.close();
     assert.deepEqual(eventErrors,[],"토글 이벤트 중 브라우저 오류가 없어야 한다");
   });
   return {layers,sources,terrainChanges,click:key => document.querySelector(`.row[data-t="${key}"]`).click(),
-    visible:id => layers.get(id).layout?.visibility || "visible",
-    fab:() => document.getElementById("dispatch-fab").click()};
+    visible:id => layers.get(id).layout?.visibility || "visible"};
 }
+
+test("아파트 후보와 항공사진을 따로 켜며 항공 검증 왕복이 숨긴 후보를 복원하지 않는다",t=>{
+  const ui=setup(t);
+  S.DATA.apartments={segments:{type:"FeatureCollection",features:[{type:"Feature",
+    properties:{seg_uid:"apt-1",kind:"apartment_candidate",status:"candidate",routing_eligible:true,
+      width_m:null,vehicle_access:"unknown",verdict:"unknown",complex_id:"samsung",route_cost:50},
+    geometry:{type:"LineString",coordinates:[[126.92,35.15],[126.921,35.15]]}}]},
+    imagery:[{id:"samsung",url:"./data/apartment_ortho/samsung.jpg",
+      coordinates:[[126.92,35.16],[126.93,35.16],[126.93,35.15],[126.92,35.15]]}]};
+  addApartmentCandidates(S.DATA.apartments);
+  assert.deepEqual(Object.keys(ui.sources.get("apartment-ortho-samsung")).sort(),["coordinates","type","url"],
+    "MapLibre image source는 attribution 등 미지원 속성을 받지 않는다");
+  assert.equal(ui.visible("apartment-ortho-samsung"),"none");
+  ui.click("apartment-ortho"); assert.equal(ui.visible("apartment-ortho-samsung"),"visible");
+  assert.equal(ui.terrainChanges.at(-1),null,"아파트 항공사진은 지형을 꺼 이미지 잘림을 막는다");
+  ui.click("apartments");
+  APARTMENT_LAYERS.forEach(id=>assert.equal(ui.visible(id),"none"));
+  ui.click("ortho"); ui.click("ortho");
+  assert.equal(ui.terrainChanges.at(-1),null,"전체 항공 검증을 꺼도 아파트 항공사진이 남으면 평면이다");
+  APARTMENT_LAYERS.forEach(id=>assert.equal(ui.visible(id),"none"));
+  assert.equal(ui.visible("apartment-ortho-samsung"),"visible");
+  ui.click("apartments");
+  APARTMENT_LAYERS.forEach(id=>assert.equal(ui.visible(id),"visible"));
+  ui.click("apartment-ortho"); assert.equal(ui.visible("apartment-ortho-samsung"),"none");
+  assert.deepEqual(ui.terrainChanges.at(-1),{source:"dem",exaggeration:CONFIG.terrain.exaggeration});
+});
+
+test("아파트 사진 토글은 경로를 유지하고 두 항공 모드가 모두 종료될 때 지형을 복원한다",t=>{
+  const ui=setup(t);
+  ui.layers.set("od-route-l",{id:"od-route-l",layout:{visibility:"visible"},paint:{}});
+  ui.layers.set("od-pin",{id:"od-pin",layout:{visibility:"visible"},paint:{}});
+  ui.click("apartment-ortho");
+  assert.equal(ui.terrainChanges.at(-1),null);
+  assert.equal(ui.visible("od-route-l"),"visible"); assert.equal(ui.visible("od-pin"),"visible");
+  ui.click("ortho"); ui.click("apartment-ortho");
+  assert.equal(ui.terrainChanges.at(-1),null,"전체 항공 검증 중에는 아파트 사진을 꺼도 평면이다");
+  ui.click("ortho");
+  assert.deepEqual(ui.terrainChanges.at(-1),{source:"dem",exaggeration:CONFIG.terrain.exaggeration});
+  assert.equal(ui.visible("od-route-l"),"visible"); assert.equal(ui.visible("od-pin"),"visible");
+});
+
+test("아파트 항공사진 출처는 ImageSource 대신 지도 출처 컨트롤에 안전한 텍스트로 전달한다",t=>{
+  const previous=globalThis.maplibregl, previousMap=S.map;
+  let options;
+  globalThis.maplibregl={Map:class{
+    constructor(value){options=value;} on(){} addControl(){}
+  },NavigationControl:class{}};
+  t.after(()=>{globalThis.maplibregl=previous; S.map=previousMap;});
+  const image={id:"samsung",url:"./data/apartment_ortho/samsung.jpg",source:"국토지리정보원 <항공사진>",
+    coordinates:[[126.92,35.16],[126.93,35.16],[126.93,35.15],[126.92,35.15]]};
+  createMap(apartmentView({maxBounds:[[126.9,35.1],[127,35.2]]},{imagery:[image,{...image,id:"grandcentral"}]}));
+  assert.deepEqual(options.attributionControl.customAttribution,["국토지리정보원 &lt;항공사진&gt;"],
+    "동일 출처를 중복하지 않고 마크업으로 실행하지 않는다");
+  createMap({maxBounds:[[126.9,35.1],[127,35.2]]});
+  assert.equal(options.attributionControl,undefined,"이미지 없는 데모의 기존 출처 컨트롤 설정을 유지한다");
+});
 
 for(const page of ["index.html","demo.html"]){
   test(`${page}: 일반 CCTV → 출동 CCTV·소화전 → 일반 CCTV, 기존 출동 강조와 범위 원 유지`,t => {
@@ -86,7 +142,7 @@ for(const page of ["index.html","demo.html"]){
     S.map.on("firelane:dispatch",({on}) => dispatchEvents.push(on));
     assert.equal(ui.visible("m-cctv-sign"),"visible");
     assert.equal(ui.visible("m-hyd-sign"),"none");
-    ui.fab();
+    ui.click("dispatch");
     assert.equal(S.dispatchMode,true);
     assert.equal(ui.visible("m-cctv-sign"),"visible");
     assert.equal(ui.visible("m-hyd-sign"),"visible");
@@ -100,7 +156,8 @@ for(const page of ["index.html","demo.html"]){
     assert.equal(ui.visible("m-hyd-sign"),"none");
     assert.equal(ui.visible("m-cctv-cov-f"),"none");
     assert.equal(ui.layers.get("seg-l").paint["line-opacity"],0.92);
-    assert.equal(document.getElementById("dispatch-fab").classList.contains("on"),false);
+    assert.equal(document.querySelector('.row.dispatch').classList.contains("on"),false);
+    assert.equal(document.getElementById("dispatch-fab"),null,"지도 위 출동 버튼은 없다 — 패널 행이 유일한 조작이다");
     assert.deepEqual(ui.layers.get("mk-3d"),before,"3D 시설 필터·표시 상태를 바꾸지 않는다");
     assert.equal(S.markerOff.size,0);
     assert.deepEqual(dispatchEvents,[true,false],"데모 표시에도 출동 모드 변경을 알린다");
@@ -109,13 +166,13 @@ for(const page of ["index.html","demo.html"]){
 
 test("개별 CCTV·소화전 숨김은 모드 왕복으로 풀리지 않고 다시 켜도 현재 모드를 따른다",t => {
   const ui=setup(t);
-  ui.click("m-cctv"); ui.fab();
+  ui.click("m-cctv"); ui.click("dispatch");
   assert.equal(ui.visible("m-cctv-sign"),"none","개별 숨김은 출동 중에도 유지한다");
-  ui.fab();
+  ui.click("dispatch");
   assert.equal(ui.visible("m-cctv-sign"),"none");
   ui.click("m-cctv");
   assert.equal(ui.visible("m-cctv-sign"),"visible");
-  ui.click("m-hyd"); ui.fab();
+  ui.click("m-hyd"); ui.click("dispatch");
   assert.equal(ui.visible("m-hyd-sign"),"none");
   assert.ok(S.markerOff.has("m-hyd"));
   ui.click("m-hyd");
@@ -124,7 +181,7 @@ test("개별 CCTV·소화전 숨김은 모드 왕복으로 풀리지 않고 다�
   assert.equal(ui.visible("m-cctv-sign"),"none","출동 중 개별 CCTV를 끌 수 있다");
   ui.click("m-cctv");
   assert.equal(ui.visible("m-cctv-sign"),"visible","출동 중 CCTV를 다시 켜면 표시한다");
-  ui.fab(); ui.click("m-hyd"); ui.click("m-hyd");
+  ui.click("dispatch"); ui.click("m-hyd"); ui.click("m-hyd");
   assert.equal(ui.visible("m-hyd-sign"),"none","일반 모드에서 소화전을 켜도 표지판은 숨김");
 });
 
@@ -139,10 +196,10 @@ for(const page of ["index.html","demo.html"]){
     const checkHidden=() => {
       for(const id of ["m-light-cov-f","m-light-cov-l"]) assert.equal(ui.visible(id),"none");
     };
-    checkHidden(); ui.fab(); checkHidden();
+    checkHidden(); ui.click("dispatch"); checkHidden();
     ui.click("m-light"); ui.click("m-light"); checkHidden();
     ui.click("ortho"); ui.click("ortho"); checkHidden();
-    ui.fab(); checkHidden();
+    ui.click("dispatch"); checkHidden();
     assert.equal(JSON.stringify(S.DATA.streetlights),data);
     assert.equal(JSON.stringify(ui.sources.get("m-light-cov")),coverage);
   });
@@ -150,12 +207,29 @@ for(const page of ["index.html","demo.html"]){
 
 test("항공 정합 검증 중 아이콘은 숨기고 종료 시 현재 출동 모드를 반영한다",t => {
   const ui=setup(t);
-  ui.click("ortho"); ui.fab();
+  ui.click("ortho"); ui.click("dispatch");
   assert.equal(ui.visible("m-cctv-sign"),"none");
   assert.equal(ui.visible("m-hyd-sign"),"none");
   ui.click("ortho");
   assert.equal(ui.visible("m-cctv-sign"),"visible");
   assert.equal(ui.visible("m-hyd-sign"),"visible");
+});
+
+test("원룸 위치·이름은 건물 토글과 항공 정합 검증에서 함께 숨기고 복원한다",t => {
+  const ui=setup(t);
+  const ids=["building-place-dot", "building-place-label"];
+  for(const id of ids) ui.layers.set(id,{id,layout:{visibility:"visible"},paint:{}});
+  const all=["bld-3d", ...ids];
+  ui.click("buildings");
+  for(const id of all) assert.equal(ui.visible(id),"none");
+  ui.click("ortho"); ui.click("ortho");
+  for(const id of all) assert.equal(ui.visible(id),"none","검증 종료가 사용자의 숨김을 풀지 않는다");
+  ui.click("buildings");
+  for(const id of all) assert.equal(ui.visible(id),"visible");
+  ui.click("ortho");
+  for(const id of all) assert.equal(ui.visible(id),"none");
+  ui.click("ortho");
+  for(const id of all) assert.equal(ui.visible(id),"visible");
 });
 
 test("가로등은 실제 위치만 표시하고 주변 밝기를 나누는 면·발광을 만들지 않는다",t => {

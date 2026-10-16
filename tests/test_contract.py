@@ -318,12 +318,14 @@ def test_web_uses_stable_segment_key():
     # 2026-09-29: 사진 결과와 시연 구간도 같은 안정 키로 연결한다.
     # 파일명만 허용하면 다른 폴더의 동명 파일까지 열리므로 정확한 경로로 제한한다.
     JOIN_OK = {
+        "apartment-candidates.js",  # 후보 접속 구간에 기존 공공도로 비용·판정 조인
         "ui/route.js",              # route_vehicle.json과 구간·경로 결과 조인
         "ui/roi-photo.js",          # 사진·선택 도형 조인; 화면에는 도로명·길이 표시
         "ui/cctv-photo-support.js", # 사진 연결 구간과 도로 원자료 조인; 도로명·길이 표시
         "layers/photo-road.js",    # 사진에 연결된 도로를 안정 키 필터로 강조
         "demo/controller.js",       # 시연 목적지 확대 범위의 구간 선택
         "demo/route-comparison.js", # 호버 구간 갱신과 사진 분석 결과 조회
+        "demo/photo-review.js",     # 임시 판단의 도로 근거 검증·복원에 사용; 화면은 도로명 표시
         "demo/vehicle-width.js",    # 도로별 사진 폭 근거를 차량 폭 정책에 연결
     }
     SHOWS = ("innerHTML", "textContent", "`", "text-field", "setHTML")
@@ -358,6 +360,8 @@ def test_web_uses_stable_segment_key():
 
 
 @pytest.mark.parametrize("relative,display", [
+    ("apartment-candidates.js", True),
+    ("other/apartment-candidates.js", False),
     ("ui/route.js", True),
     ("ui/roi-photo.js", True),
     ("ui/cctv-photo-support.js", True),

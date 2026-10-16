@@ -34,6 +34,7 @@ import { $ } from "../dom.js";
 import { searchPlaces } from "./places.js";
 import { computeRoute, computeRouteChoices, showRoute, clearRoute, projectRoadPoint } from "./route.js";
 import { makeOdPinImage, OD_PIN_W, OD_PIN_H } from "../icons/odpin.js";
+import { apartmentPlaces } from "../apartment-candidates.js";
 
 /* 색. 출발은 **흰 면에 파란 글자**, 도착은 **파란 면에 흰 글자**다.
    ★ 2026-09-15 ①. 빨강을 버렸다. 붉은 핀은 소화전 마커(빨강 104개)
@@ -189,11 +190,11 @@ function fieldHTML(key){
         <div class="od-road-actions">
           <button type="button" data-act="pick-road" data-role="${key}"
                   aria-pressed="${roadPicking}">${roadPicking ? "도로 지정 취소" : r.tag + " 도로 수정"}</button>
-          ${p.roadC ? `<button type="button" data-act="reset-road" data-role="${key}">자동 후보로</button>` : ""}
+          ${p.roadC && p.roadSelection !== "apartment" ? `<button type="button" data-act="reset-road" data-role="${key}">${p.complexId ? "동 접근점으로" : "자동 후보로"}</button>` : ""}
         </div>
         <div class="od-road-note">${roadPicking
           ? esc(PICK_ERROR || "차량 출입구와 연결되는 도로를 지도에서 클릭하세요. Esc로 취소합니다.")
-          : `${p.roadC ? "직접 지정한 도로" : access?.selection === "entrance" ? "연결된 골목 입구 · 자동" : "도로 연결 후보 · 자동"}${access?.roadName ? " · " + esc(access.roadName) : ""}`}</div>
+          : `${p.roadSelection === "apartment" ? "동 접근 지점 후보 · 폭·차량 통행 미확인" : p.roadC ? "직접 지정한 도로" : access?.selection === "entrance" ? "연결된 골목 입구 · 자동" : "도로 연결 후보 · 자동"}${access?.roadName ? " · " + esc(access.roadName) : ""}`}</div>
       </div>` : ""}
     </div>`;
 }
@@ -276,12 +277,15 @@ function routeHTML(){
       <div class="od-rt-vd">
         ${chip("v-clear","통행 가능",v.clear)}
         ${chip("v-needs","판정 보류",v.needs_cv)}
-        ${chip("v-unknown","영상판정 불가",v.unknown)}
+        ${chip("v-unknown",ROUTE.apartmentSegCount ? "미확인" : "영상판정 불가",v.unknown)}
       </div>
-      <div class="od-rt-basis">${ROUTE_CHOICES ? `빠른: 허용 도로의 최단거리.<br>
+      ${ROUTE.apartmentSegCount ? `<div class="od-access-warning" role="status"><b>아파트 내부 통로 후보 포함</b>
+        <span>${metersText(ROUTE.apartmentMeters)} · 폭·차량 통행 미확인</span>
+        <span>도면·항공사진의 통로 연결로 동 접근 지점까지 안내합니다.</span></div>` : ""}
+      <div class="od-rt-basis">${ROUTE_CHOICES ? `빠른: ${ROUTE.apartmentSegCount ? "외부 허용 도로와 내부 통로 후보의" : "허용 도로의"} 최단거리.<br>
         안전: 노랑·회색 거리 최소, 같으면 전체 거리 최소.<br>
         ${ROUTE.eligibilityFromLedger
-          ? "중형펌프차(통과선 3.0 m) 통과 조건 · 빨강 제외"
+          ? `${ROUTE.apartmentSegCount ? "외부 도로: " : ""}중형펌프차(통과선 3.0 m) 통과 조건 · 빨강 제외`
           : "차량 통과 조건 자료 없음 · 판정색 기준 · 빨강 제외"}<br>
         주행속도 자료가 없어 시간을 계산하지 않습니다.<br>
         일방통행 · 회전제한 · 실시간 통제 미반영. 실제 안전을 보증하지 않습니다.`
@@ -325,6 +329,16 @@ function dropOf(key){ return HOST.querySelector(`.od-field.${key} .od-drop`); }
 const stationRows = () => STATIONS.map((s, i) => ({
   kind:"119", name:s.name, addr:s.addr, c:s.c, sta:i }));
 
+function placeNameHTML(it){
+  // 동 번호는 남기고 단지명만 말줄임한다. 선택에는 전체 이름을 그대로 쓴다.
+  const dong = it.kind === "아파트" ? it.dong : null;
+  if(dong && it.name.endsWith(dong)){
+    const name = it.name.slice(0, -dong.length).trimEnd();
+    return `<span class="nm apt-nm" title="${esc(it.name)}"><span class="apt-name">${esc(name)}</span> <span class="apt-dong">${esc(dong)}</span></span>`;
+  }
+  return `<span class="nm">${esc(it.name)}</span>`;
+}
+
 function fillDrop(key, rows, mode, empty){
   const box = dropOf(key);
   if(!box) return;
@@ -336,7 +350,7 @@ function fillDrop(key, rows, mode, empty){
     ? rows.map((it, i) => `
         <div class="od-row${mode === "sta" ? " sta" : ""}" data-i="${i}">
           <span class="k">${esc(it.kind)}</span>
-          <span class="nm">${esc(it.name)}</span>
+          ${placeNameHTML(it)}
           <span class="ad">${esc(it.addr)}</span>
         </div>`).join("")
     : (empty ? `<div class="od-none">${esc(empty)}</div>` : "");
@@ -486,7 +500,9 @@ function pickRow(key, it){
   if(!it) return;
   setPoint(key, { name:it.name,
     sub:it.addr || `${it.kind} · ${coordText(it.c)}`, c:it.c,
-    src:it.sta != null ? "station" : "search", sta:it.sta });
+    src:it.sta != null ? "station" : "search", sta:it.sta,
+    ...(it.complexId ? {roadC:it.roadC, complexId:it.complexId,
+      apartmentId:it.apartmentId, roadSelection:it.roadSelection} : {}) });
   /* 둘 다 있으면 경로 전체가 보이게 맞추고, 하나뿐이면 그 지점으로 간다. */
   if(OD.from && OD.to) frameBoth(); else flyTo(OD[key]);
 }
@@ -494,6 +510,12 @@ function pickRow(key, it){
 /* 클릭 지점에 상가 점이 실제로 걸렸을 때만 상호를 가져온다. */
 function poiAt(e){
   const map = S.map;
+  if(map.getLayer?.("apartment-dong-label") && map.queryRenderedFeatures){
+    const hit = map.queryRenderedFeatures(e.point, {layers:["apartment-dong-label"]})[0];
+    const place = hit && apartmentPlaces(S.DATA.apartments).find(p => String(p.apartmentId) === hit.properties.id
+      && p.complexId === hit.properties.complex_id);
+    if(place) return {...place, sub:place.addr, src:"apartment"};
+  }
   if(!map.getLayer || !map.getLayer("poi-dot") || !map.queryRenderedFeatures) return null;
   const box = [[e.point.x - 5, e.point.y - 5], [e.point.x + 5, e.point.y + 5]];
   const f = map.queryRenderedFeatures(box, { layers:["poi-dot"] })[0];
@@ -513,7 +535,7 @@ function onMapClick(e){
       render();
       return;
     }
-    setPoint(key, { ...OD[key], roadC });
+    setPoint(key, { ...OD[key], roadC, roadSelection:"manual" });
     return;
   }
   endPick();
@@ -538,7 +560,10 @@ function bindPanel(){
       case "pick-road": return togglePick(key, "road");
       case "reset-road": {
         if(!OD[key]) return;
-        const { roadC, ...place } = OD[key];
+        const apartment = apartmentPlaces(S.DATA.apartments).find(p => p.complexId === OD[key].complexId
+          && p.apartmentId === OD[key].apartmentId);
+        if(apartment) return setPoint(key, {...OD[key], roadC:apartment.roadC, roadSelection:"apartment"});
+        const { roadC, roadSelection, ...place } = OD[key];
         return setPoint(key, place);
       }
       case "clear": return setPoint(key, null);

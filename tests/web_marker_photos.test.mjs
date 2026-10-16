@@ -12,7 +12,7 @@ const {S} = await import("../web/js/state.js");
 const {bindMarkerPopups} = await import("../web/js/layers/markers.js");
 const {CONFIG:signConfig} = await import("../web/js/config-access.js");
 const {addSigns,placeSigns,setCctvSignHighlight} = await import("../web/js/layers/signs.js");
-const {CCTV_GLOW_PADDING} = await import("../web/js/icons/cctv.js");
+const {CCTV_SELECTED_COLOR} = await import("../web/js/icons/cctv.js");
 const manifest = JSON.parse(read("demo-photo-sites.json"));
 
 test("실제 사진 목록은 고유한 CCTV 설치 지점과 파일명에 연결된다",() => {
@@ -118,12 +118,12 @@ test("라이트·다크의 CCTV와 다른 시설 팝업은 도로폭 정보창�
   }
 });
 
-test("선택 CCTV의 native 글로우는 원판 중심·클릭 레이어·숨김 상태를 보존한다",() => {
+test("선택 CCTV의 native 선택 표지는 원판 중심·클릭 레이어·숨김 상태를 보존한다",() => {
   const previous={map:S.map,data:S.DATA,document:globalThis.document};
   const canvases=[],bakes=[];
   globalThis.document={createElement(tag){
     assert.equal(tag,"canvas");
-    const canvas={width:0,height:0,draws:[]};
+    const canvas={width:0,height:0,draws:[],fills:[]};
     const context=new Proxy({
       createRadialGradient(){return {addColorStop(){}};},
       drawImage(image,x,y){canvas.draws.push({image,x,y});},
@@ -131,7 +131,8 @@ test("선택 CCTV의 native 글로우는 원판 중심·클릭 레이어·숨김
         bakes.push({canvas,x,y,width,height});
         return {width,height,data:new Uint8ClampedArray(width*height*4)};
       },
-    },{get:(target,key)=>key in target ? target[key] : ()=>{}});
+    },{get:(target,key)=>key in target ? target[key] : ()=>{},
+       set(target,key,value){if(key==="fillStyle") canvas.fills.push(value); target[key]=value; return true;}});
     canvas.getContext=()=>context;
     canvases.push(canvas);
     return canvas;
@@ -183,16 +184,18 @@ test("선택 CCTV의 native 글로우는 원판 중심·클릭 레이어·숨김
     assert.deepEqual([...layers.keys()],["m-cctv-sign"],"새 클릭 레이어를 만들지 않는다");
     assert.deepEqual([...sources.keys()],["pt-cctv"]);
     assert.equal(sources.get("pt-cctv").data,data,"원본 지점 좌표와 속성을 그대로 사용한다");
-    const base=images.get("sign-cctv"),glow=images.get("sign-cctv-glow");
+    const base=images.get("sign-cctv"),selected=images.get("sign-cctv-selected");
     assert.deepEqual([base.width,base.height,base.pixelRatio],[192,192,2]);
-    assert.deepEqual([glow.width,glow.height,glow.pixelRatio],[384,384,2]);
-    assert.equal(glow.width-base.width,CCTV_GLOW_PADDING*2);
-    assert.ok(bakes.some(({canvas,width,height})=>width===384 && height===384 &&
-      canvas.width===width && canvas.height===height),"큰 sprite 전체를 추출해 글로우가 잘리지 않는다");
-    const padded=canvases.find(canvas=>canvas.width===glow.width);
-    assert.equal(padded.draws.length,1);
-    assert.deepEqual([padded.draws[0].image.width,padded.draws[0].image.height,
-      padded.draws[0].x,padded.draws[0].y],[base.width,base.height,CCTV_GLOW_PADDING,CCTV_GLOW_PADDING]);
+    assert.deepEqual([selected.width,selected.height,selected.pixelRatio],[192,192,2],
+      "선택 표지는 글로우 여백 없이 원본과 같은 크기다");
+    assert.equal(images.has("sign-cctv-glow"),false);
+    assert.ok(canvases.every(canvas=>canvas.width===base.width && canvas.draws.length===0),
+      "선택 표지도 원본처럼 직접 그린다 — 확대·합성 없음");
+    // addSigns 는 원본을 먼저, 선택 표지를 다음에 굽는다. 첫 fillStyle 이 원판색이다.
+    const [baseCanvas,selectedCanvas]=bakes.map(bake=>bake.canvas);
+    assert.equal(baseCanvas.fills[0],signConfig.cctvCov.colorDark,"기본 원판은 노란 CCTV 색");
+    assert.equal(selectedCanvas.fills[0],CCTV_SELECTED_COLOR,"선택 원판은 사진 도로와 같은 보라");
+    assert.notEqual(signConfig.cctvCov.colorDark,CCTV_SELECTED_COLOR);
     const center=feature=>{
       const image=images.get(value(layer.layout["icon-image"],feature));
       const size=value(layer.layout["icon-size"],feature),offset=value(layer.layout["icon-offset"],feature);
@@ -211,9 +214,8 @@ test("선택 CCTV의 native 글로우는 원판 중심·클릭 레이어·숨김
       const before=data.features.map(center),translate=structuredClone(layer.paint["icon-translate"]);
       assert.equal(setCctvSignHighlight(map,"camera-a"),true);
       assert.deepEqual(data.features.map(feature=>value(layer.layout["icon-image"],feature)),
-        ["sign-cctv-glow","sign-cctv"],"site ID가 같은 한 지점만 강조한다");
-      assert.deepEqual(value(layer.layout["icon-offset"],data.features[0]),
-        [signConfig.markers.find(marker=>marker.id==="m-cctv").sign.dx || 0,CCTV_GLOW_PADDING/base.pixelRatio]);
+        ["sign-cctv-selected","sign-cctv"],"site ID가 같은 한 지점만 강조한다");
+      assert.deepEqual(layer.layout["icon-offset"],initial.layout["icon-offset"],"같은 크기라 offset 보정이 없다");
       data.features.map(center).forEach((actual,index)=>actual.forEach((coordinate,axis)=>
         assert.ok(Math.abs(coordinate-before[index][axis])<1e-9,`줌 ${scene.zoom}, 기울기 ${scene.pitch}에서 원판 중심 유지`)));
       assert.deepEqual(layer.paint["icon-translate"],translate);
@@ -222,7 +224,7 @@ test("선택 CCTV의 native 글로우는 원판 중심·클릭 레이어·숨김
       assert.equal(layer.source,initial.source);
     }
     setCctvSignHighlight(map,"camera-b");
-    assert.deepEqual(data.features.map(feature=>value(layer.layout["icon-image"],feature)),["sign-cctv","sign-cctv-glow"]);
+    assert.deepEqual(data.features.map(feature=>value(layer.layout["icon-image"],feature)),["sign-cctv","sign-cctv-selected"]);
     map.setLayoutProperty(layer.id,"visibility","none");
     setCctvSignHighlight(map,"camera-a");
     assert.equal(layer.layout.visibility,"none","표지판 토글/항공 모드로 숨긴 레이어를 선택이 다시 켜지 않는다");

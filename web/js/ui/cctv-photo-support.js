@@ -30,7 +30,7 @@ function visibleMapOffset(map){
     (target.top+target.bottom-box.top-box.bottom)/2] : [0,0];
 }
 
-export function createCctvPhotoSupport(){
+export function createCctvPhotoSupport({review=null}={}){
   const controller = new AbortController();
   let viewer = null, map = null, destroyed = false;
   let highlightedSiteId = null, currentPhoto = null;
@@ -97,7 +97,8 @@ export function createCctvPhotoSupport(){
         group.photos.some(photo => !photo || typeof photo !== "object" || Array.isArray(photo))))
         throw new Error("사진 목록 형식이 올바르지 않습니다.");
       if(destroyed) return;
-      viewer = createCctvPhotoViewer({groups,getPhotoRoad,onPhotoChange:focusSite,onClose:clearHighlight});
+      review?.setPhotos?.(groups);
+      viewer = createCctvPhotoViewer({groups,getPhotoRoad,review,onPhotoChange:focusSite,onClose:clearHighlight});
       viewer.init();
     } catch(error) {
       // 사진만 이용할 수 없는 상태다. 지도와 기존 시설 정보 팝업은 계속 제공한다.
@@ -123,6 +124,7 @@ export function createCctvPhotoSupport(){
         roadLinks.set(link.photo_url,roadLinks.has(link.photo_url) && previous !== link.road_id
           ? null : link.road_id);
       }
+      review?.setRoadLinks?.(data.associations);
     } catch(error) {
       if(destroyed) return;
       roadLoadFailed = true;

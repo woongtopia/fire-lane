@@ -7,7 +7,7 @@ import { S } from "../state.js";
 import { createVehicleWidthDemo } from "./vehicle-width.js";
 import { roadWidths } from "./road-widths.js";
 
-export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWidths=false,roadWidthStore=roadWidths}={}){
+export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWidths=false,roadWidthStore=roadWidths,manualReview=null}={}){
   let active = false, assumed = false, result = null;
   let stage = widthDemo ? "overview" : "routes";
   let preserveView = false;
@@ -17,8 +17,9 @@ export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWi
     try { context.refresh({frame:false}); } finally { preserveView = false; }
   };
   const vehicleWidth = widthDemo ? createVehicleWidthDemo(refreshWidths,
-    {photoStore:aiWidths ? roadWidthStore : null,aiEnabled:aiWidths}) : null;
+    {photoStore:aiWidths ? roadWidthStore : null,aiEnabled:aiWidths,manualReview}) : null;
   const unsubscribeAI = widthDemo && aiWidths ? roadWidthStore.subscribe(refreshWidths) : null;
+  const unsubscribeReview = manualReview?.subscribe(refreshWidths);
   const steps = widthDemo ? document.querySelector(".demo-stage-controls") : null;
   const selectStep = e => {
     const next = e.target.closest("[data-demo-stage]")?.dataset.demoStage;
@@ -26,7 +27,7 @@ export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWi
   };
   steps?.addEventListener("click",selectStep);
   S.map.on("remove",() => {
-    unsubscribeAI?.(); vehicleWidth?.destroy(); steps?.removeEventListener("click",selectStep);
+    unsubscribeAI?.(); unsubscribeReview?.(); vehicleWidth?.destroy(); steps?.removeEventListener("click",selectStep);
   });
 
   function syncStage(){
@@ -84,7 +85,7 @@ export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWi
             reason:"차량 폭을 입력하거나 제원이 있는 차량을 선택하세요."};
         }
         if(result.widthDemo.aiEnabled && !result.vehicle.ok && result.widthDemo.required != null)
-          result.vehicle.reason = "AI 폭 부족·미확인 구간을 제외한 예상 경로를 찾지 못했습니다. " + (result.vehicle.reason || "");
+          result.vehicle.reason = "사진·차량 조건과 유효한 사람 판단을 반영한 예상 경로를 찾지 못했습니다. " + (result.vehicle.reason || "");
         result.aiFeatures = result.evaluatedFeatures.filter(f => f.properties.demo_width_source === "photo");
         vehicleWidth.update(result);
       }

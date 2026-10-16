@@ -7,12 +7,14 @@
 
    ★ 차량 통행 허용과 기존 단일 경로 비용은 `web/data/route_vehicle.json`이
      정본이다(seg/vehicle.py `edge_cost` → processed/route_vehicle.csv →
-     publish_web.py). 그 값에 이미 들어 있는 것 —
+     publish_web.py). 여기서는 발행된 passable·cost를 그대로 읽는다.
 
          통행 불가(blocked)        passable=0 → 그래프에서 뺀다
          필요폭 미만 · 회전 불가    같음
-         폭 여유 0~0.5m            ×1.8  (서행)
-         폭 모름(needs_cv·unknown)  ×2.5
+
+     현재 생성 규칙은 폭 여유 0~0.3m 노랑 ×2, 초록 ×1, 폭 모름 회색 ×5다.
+     기존 발행 비용은 재생성 전까지 이전 값이며 화면이 새 배수를 덧씌우지 않는다.
+     상태 가중치는 주행시간이나 위험 확률의 배수가 아니다.
 
      기준 차량은 대장의 **중형펌프차**(전폭 2.5m + 여유 0.5m = 통과선 3.0m,
      `web/data/vehicle_spec.json`)다.
@@ -45,6 +47,7 @@
    ════════════════════════════════════════════════════════════ */
 import { S } from "../state.js";
 import { segColor } from "../layers/segments.js";
+import { composeApartmentGraph } from "../apartment-candidates.js";
 
 /* 정본은 src/firelane/seg/params.py 의 NODE_TOL. 여기 값은 그 사본이며
    바뀌면 같이 고쳐야 한다(같은 위상을 만들기 위한 값이다). */
@@ -66,13 +69,18 @@ const mdist = (a, b) => {
   return Math.sqrt(dx*dx + dy*dy);
 };
 const validPoint = c => Array.isArray(c) && c.length >= 2 && c.slice(0, 2).every(Number.isFinite);
-const graph = () => GRAPH && GRAPH.features === S.DATA?.segRaw ? GRAPH : (GRAPH = buildGraph());
+const graph = (...places) => {
+  const complexIds = [...new Set(places.map(p => p?.complexId).filter(Boolean))].sort();
+  const key = complexIds.join("|");
+  return GRAPH && GRAPH.originalFeatures === S.DATA?.segRaw && GRAPH.bundle === S.DATA?.apartments
+    && GRAPH.apartmentKey === key ? GRAPH : (GRAPH = buildGraph({complexIds}));
+};
 
 /* 지도에서 도로 지점을 직접 고를 때도 같은 투영을 쓴다. 최근접 도로가
    차단되어 있더라도 통행 가능한 옆 도로로 자동 이동시키지 않는다. */
 export function projectRoadPoint(c){
   if(!validPoint(c)) return null;
-  const g = graph();
+  const g = graph(S.od?.from, S.od?.to);
   if(g.invalidGeometry) return null;
   return nearestOnRoad(g, c)?.coordinate || null;
 }
@@ -81,11 +89,13 @@ export function projectRoadPoint(c){
    끝점 접합은 기존 0.5m 기준을 유지한다. 원본은 이미 노딩된 구간이다.
    차단선도 edges에 남겨 위치 대조에 사용하지만 탐색 간선에는 넣지 않는다.
    그래야 차단선 위의 입력을 옆 통행 가능 도로로 옮기는 오류를 막는다. */
-function buildGraph({ distanceOnly = false, scenario = null, edgePolicy = null } = {}){
+function buildGraph({ distanceOnly = false, scenario = null, edgePolicy = null, complexIds = [] } = {}){
   const originals = (S.DATA && S.DATA.segRaw) || [];
+  const composed = composeApartmentGraph(originals, RV, S.DATA?.apartments, complexIds);
+  const routeVehicle = composed.costs;
   // 별도 페이지가 전달한 시험 정책은 복사본만 평가한다. 기본 지도는
   // 기존 정본 판정·비용을 그대로 사용하고 시험 속성을 받지 않는다.
-  const feats = edgePolicy ? originals.map(f => ({ ...f, properties:{ ...f.properties } })) : originals;
+  const feats = edgePolicy ? composed.features.map(f => ({ ...f, properties:{ ...f.properties } })) : composed.features;
   const pts = [], cells = new Map(), adj = new Map(), edges = [];
   const cx = c => Math.round(c[0] * MPD_LNG / NODE_TOL);
   const cy = c => Math.round(c[1] * MPD_LAT / NODE_TOL);
@@ -121,7 +131,7 @@ function buildGraph({ distanceOnly = false, scenario = null, edgePolicy = null }
     const total = cumulative[cumulative.length-1];
     if(!(total > EPS)){ invalidGeometry = true; return; }
     const p = f.properties || {};
-    const rv = RV && RV[p.seg_uid];
+    const rv = routeVehicle && routeVehicle[p.seg_uid];
     const meters = Number.isFinite(p.length_m) && p.length_m > 0 ? p.length_m : total;
     const opened = Boolean(scenario?.openedUids.has(p.seg_uid));
     const scenarioBlocked = Boolean(scenario?.blockedUids.has(p.seg_uid));
@@ -129,7 +139,7 @@ function buildGraph({ distanceOnly = false, scenario = null, edgePolicy = null }
       (!opened && (p.verdict === "blocked" || rv?.passable === 0)));
     // 발행물 전체가 없을 때만 명시된 거리 모드다. 일부 키 누락은 비용 혼합 금지.
     // 발표 가정은 별도 그래프에서만 적용한다. 통행 허용은 폭 측정값을 만들지 않는다.
-    let cost = distanceOnly || opened ? meters : RV ? rv?.cost : (p.length_m || total);
+    let cost = distanceOnly || opened ? meters : p.kind === "apartment_candidate" || RV ? rv?.cost : (p.length_m || total);
     if(edgePolicy){
       // blocked/opened는 가정 입력일 뿐이다. 차량별 시험 정책이 폭 부족과
       // 가정의 우선순위를 함께 판단하며 기존 opened 무조건 허용을 상속하지 않는다.
@@ -174,10 +184,12 @@ function buildGraph({ distanceOnly = false, scenario = null, edgePolicy = null }
     nc++;
   }
   const assumed = scenario && (scenario.blockedUids.size || scenario.openedUids.size);
-  const costFromLedger = !edgePolicy && !distanceOnly && !assumed && RV != null && noCost === 0;
+  const costFromLedger = !composed.candidateCount && !edgePolicy && !distanceOnly && !assumed && RV != null && noCost === 0;
   return { pts, adj, deniedAdj, entranceNodes, edges, comp, parts:nc, blocked, invalidGeometry, features:feats,
+    originalFeatures:originals, bundle:S.DATA?.apartments, apartmentKey:complexIds.slice().sort().join("|"),
+    apartmentError:composed.error,
     costFromLedger, costMode:edgePolicy ? "vehicle-width-demo" : distanceOnly ? "distance" : assumed ? "presentation-scenario"
-      : RV ? "vehicle-ledger" : "distance-fallback" };
+      : composed.candidateCount ? "apartment-candidate" : RV ? "vehicle-ledger" : "distance-fallback" };
 }
 
 // 발표용 추가 정보만 허용한다. 콜백이 정본 verdict·폭·길이·식별자를
@@ -364,7 +376,7 @@ function describeAccess(g, places, candidates){
     const distance = mdist(p.c, pick.coordinate);
     return { role:i ? "to" : "from", placeCoordinate:p.c, roadCoordinate:pick.coordinate,
       distance, unverified:Boolean(entrance) || distance > NODE_TOL,
-      selection:p.roadC != null ? "manual" : entrance ? "entrance" : "nearest",
+      selection:p.roadSelection === "apartment" ? "apartment" : p.roadC != null ? "manual" : entrance ? "entrance" : "nearest",
       roadName:g.features[pick.edge.fi].properties?.road_name || "도로명 없음", ...entrance };
   });
 }
@@ -499,7 +511,7 @@ function drawAccess(access){
   }
   draw(features, "od-access");
   draw(access.map(a => ({ type:"Feature", properties:{ role:a.role,
-    label:`${a.selection === "entrance" ? "골목 입구" : "도로"} ${a.role === "from" ? "출발" : "도착"}${a.selection === "manual" ? " · 지정" : a.unverified ? " · 후보" : ""}` },
+    label:`${a.selection === "apartment" ? "동 접근점" : a.selection === "entrance" ? "골목 입구" : "도로"} ${a.role === "from" ? "출발" : "도착"}${a.selection === "manual" ? " · 지정" : a.unverified || a.selection === "apartment" ? " · 후보" : ""}` },
     geometry:{ type:"Point", coordinates:a.roadCoordinate },
   })), "od-road-points");
 }
@@ -520,7 +532,7 @@ export function showRoute(result){
    실패도 사유와 함께 돌려준다 — 빈 결과만 주면 "안 눌렀나" 로 읽힌다. */
 export function computeRoute(from, to){
   if(!(from && to)){ clearRoute(); return null; }
-  const result = calculateRoute(graph(), from, to);
+  const result = calculateRoute(graph(from, to), from, to);
   drawRoute(result.features);
   drawAccess(result.access);
   return result;
@@ -534,6 +546,7 @@ function fail(code, reason, access = []){
 /* 지도·전역 그래프를 변경하지 않는 계산. 일반 경로와 비교 경로가 같은
    투영·입구 선택·부분 간선·다익스트라를 사용하도록 한 곳에 둔다. */
 function prepareRoute(g, from, to){
+  if(g.apartmentError) return {failure:fail("stale_apartment_connection", g.apartmentError)};
   if([from, to].some(p => !p || !validPoint(p.c) || (p.roadC != null && !validPoint(p.roadC))))
     return { failure:fail("invalid_point", "출발·도착 좌표를 확인할 수 없습니다") };
   if(g.invalidGeometry || !g.edges.length)
@@ -574,16 +587,23 @@ function describeRoute(g, from, to, selected){
   const vd = { clear:0, needs_cv:0, unknown:0, blocked:0 };
   let meters = 0;
   const counted = new Set();
+  let apartmentMeters = 0;
+  const apartmentSegments = new Set();
   used.forEach((f, i) => {
     const p = f.properties || {};
     meters += p.length_m || 0;
     const fi = edges[i].edge.fi;
     if(!counted.has(fi) && vd[p.verdict] != null) vd[p.verdict]++;
     counted.add(fi);
+    if(p.kind === "apartment_candidate"){
+      apartmentMeters += p.length_m || 0;
+      apartmentSegments.add(p.seg_uid);
+    }
   });
   return { ok:true, meters, segCount:counted.size, verdicts:vd,
     snap, access, accessUnverified:access.some(a => a.unverified), costFromLedger:g.costFromLedger,
-    features:used, cost:selected.cost, costMode:g.costMode };
+    features:used, cost:selected.cost, costMode:g.costMode,
+    apartmentMeters, apartmentSegCount:apartmentSegments.size };
 }
 
 function calculateRoute(g, from, to){
@@ -614,7 +634,7 @@ function describeChoice(result, policy){
    두 후보가 공유한다. 다른 종점까지의 거리를 경로 대안처럼 비교하지 않는다. */
 export function computeRouteChoices(from, to){
   if(!(from && to)) return { fast:null, safe:null, sameRoute:false };
-  const g = graph(), prepared = prepareRoute(g, from, to);
+  const g = graph(from, to), prepared = prepareRoute(g, from, to);
   const fastMetric = piece => [pieceMeters(piece), 0];
   const safeMetric = piece => {
     const meters = pieceMeters(piece);
@@ -697,7 +717,7 @@ export function computeRouteComparison(from, to, scenario = null, { edgePolicy =
     validated.scenario.openedUids.has(f.properties?.seg_uid)) : [];
   // 두 경로에 겹친 구간은 한 번만 센다. 표시는 내부 조인 키를 받지 않는다.
   const displayed = new Map([baseline,vehicle].flatMap(r => r.ok ? r.features : [])
-    .map(f => [f.properties.seg_uid,f.properties.demo_verdict]));
+    .map(f => [f.properties.seg_uid,f.properties.demo_effective_verdict ?? f.properties.demo_verdict]));
   const displayVerdicts = {blocked:0,needs_cv:0,clear:0,unknown:0};
   displayed.forEach(v => { if(v in displayVerdicts) displayVerdicts[v]++; });
   return { baseline, vehicle, assumedFeatures,
