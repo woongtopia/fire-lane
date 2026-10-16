@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createVehicleLayer, validateVehicleTemplate } from "./model-layer.js";
 import { handlePose, ROTATE_HANDLE } from "../../view/ground-frame.js";
+import { VEHICLE_CATALOG } from "../catalog.js";
 
 // GPU 대신 객체/자원 수명만 대역으로 검사한다. GLB 치수는 기존 test_model.py와 화면에서 검사한다.
 class Vector3 {
@@ -80,7 +82,8 @@ class Mesh extends Group {
   constructor(geometry, material) { super(); Object.assign(this, { geometry, material, isMesh: true }); }
 }
 const THREE = { Vector3, Group, Box3, Box3Helper, Shape, Mesh,
-  RingGeometry: Geometry, ShapeGeometry: Geometry, MeshBasicMaterial: Material, DoubleSide: "DoubleSide" };
+  RingGeometry: Geometry, ShapeGeometry: Geometry, BoxGeometry: Geometry,
+  MeshBasicMaterial: Material, MeshStandardMaterial: Material, DoubleSide: "DoubleSide" };
 const profile = {
   model_id: "test-suv", dimensions_m: { length: 4.485, body_width: 1.855, height: 1.635, mirror_width: 2.1 },
   frame: { units: "m", forward: "+X", up: "+Y", anchor: "bottom_center", status: "MODEL_PREVIEW_PROPOSAL" },
@@ -103,6 +106,76 @@ function fixture() {
   return { layer, scene, template, external, geometry, material, owned };
 }
 const meshOf = (root) => root.children[0].children[0];
+const cubeRecord = (id = "cube", side = 3, center_m = [6, 8], heading_deg = 0) => ({
+  id, center_m, heading_deg, source_kind: "OBSTACLE_TRIAL", object_role: "obstruction", shape: "cube",
+  dimensions_m: { length: side, width: side, height: side }, value_status: "TEST",
+});
+
+test("cube is grounded at its measured size and shares selection, movement, picking and restore", () => {
+  const f = fixture(), record = cubeRecord(), cube = f.layer.add(record), mesh = cube.children[0];
+  assert.deepEqual(mesh.geometry.args, [3, 3, 3]);
+  assert.equal(mesh.position.y, 1.5);
+  assert.deepEqual({ ...cube.position }, { x: 6, y: 0, z: -8 });
+  assert.equal(cube.userData.role, "obstacle");
+  assert.equal(cube.userData.object_role, "obstruction");
+  assert.equal(f.layer.matches([record]), true);
+  f.layer.select(record.id);
+  const outline = f.owned.children[0].children[0];
+  assert.deepEqual({ ...outline.box.max }, { x: 1.5, y: 3, z: 1.5 });
+  const moved = { ...record, center_m: [-2, 4], heading_deg: 90 };
+  f.layer.move(moved);
+  assert.equal(f.layer.matches([moved]), true);
+  assert.equal(f.layer.matches([record]), false);
+  assert.deepEqual(f.layer.pick({ intersectObjects: () => [{ object: mesh, distance: 7 }] }), { id: record.id, distance: 7 });
+  assert.throws(() => f.layer.move(cubeRecord(record.id, 4)), /치수/);
+  assert.equal(f.layer.matches([moved]), true);
+  f.layer.remove(record.id);
+  assert.equal(mesh.geometry.disposeCount, 1);
+  assert.equal(mesh.material.disposeCount, 1);
+  f.layer.restore(moved, 0);
+  assert.equal(f.layer.matches([moved]), true);
+  f.layer.dispose();
+  assert.equal(mesh.geometry.disposeCount, 1);
+  assert.equal(f.geometry.disposeCount, 0);
+});
+
+test("cube drag preview replaces size safely, excludes decorations from capture, and keeps vehicles intact", () => {
+  const f = fixture(), car = f.layer.add(record("car"));
+  f.layer.setObstacleCandidate([0, 0], 2, true);
+  const first = f.owned.children.at(-1), mesh = first.children[0];
+  assert.equal(first.userData.excludeFromCctvCapture, true);
+  assert.equal(f.owned.children[0].userData.excludeFromCctvCapture, true);
+  assert.equal(mesh.material.opacity, 0.38);
+  assert.deepEqual(mesh.geometry.args, [2, 2, 2]);
+  f.layer.setObstacleCandidate([1, 1], 4, false);
+  assert.equal(mesh.geometry.disposeCount, 1);
+  assert.equal(mesh.material.disposeCount, 1);
+  const next = f.owned.children.at(-1);
+  assert.deepEqual(next.children[0].geometry.args, [4, 4, 4]);
+  assert.equal(next.userData.valid, false);
+  assert.deepEqual(f.layer.ids(), ["car"]);
+  f.layer.setCandidate([0, 0], 0, true);
+  assert.equal(next.children.length, 0);
+  assert.equal(f.layer.matches([record("car")]), true);
+  assert.equal(meshOf(car).material.disposeCount, 0);
+  f.layer.showRotateHandle(cubeRecord());
+  assert.equal(f.owned.children.at(-1).userData.excludeFromCctvCapture, true);
+  f.layer.dispose();
+});
+
+test("malformed cube dimensions cannot bypass vehicle model checks or alter existing entries", () => {
+  const f = fixture(), original = record("car");
+  f.layer.add(original);
+  for (const side of [0, -1, Infinity, NaN, "3"]) assert.throws(() => f.layer.add(cubeRecord("bad", side)), /치수/);
+  const nonCube = cubeRecord("bad"); nonCube.dimensions_m.width = 2;
+  assert.throws(() => f.layer.add(nonCube), /치수/);
+  const wrongRole = cubeRecord("bad"); wrongRole.object_role = "fire_engine";
+  assert.throws(() => f.layer.add(wrongRole), /치수/);
+  assert.throws(() => f.layer.add({ ...original, id: "wrong-size", dimensions_m: { length: 1, width: 1, height: 1 } }), /치수/);
+  assert.equal(f.layer.matches([original]), true);
+  assert.deepEqual(f.layer.ids(), ["car"]);
+  f.layer.dispose();
+});
 
 test("instance removal leaves other instances and source geometry/material alive", () => {
   const f = fixture();
@@ -575,4 +648,59 @@ test("template validation preserves the declared source hash verification and wi
   const missing = modelTemplate(fireProfile);
   delete missing.template.userData.source.width_scope;
   assert.throws(() => validateVehicleTemplate(THREE, missing.template, fireProfile), /출처 상태/);
+});
+
+test("three registered fire-engine profiles keep individual extents, source metadata and owned resources", () => {
+  // 실제 생성 프로필을 소비하되 장면 객체는 대역이다. GLB 실제 정점·GPU 검증은 별도다.
+  const profiles = VEHICLE_CATALOG.filter((item) => item.role === "fire_engine")
+    .map((item) => JSON.parse(readFileSync(new URL(`../generated/${item.profileFile}`, import.meta.url), "utf8")));
+  assert.equal(profiles.length, 3);
+  assert.deepEqual(profiles.map((item) => item.dimensions_m), [
+    { length: 7.54, body_width: 2.31, height: 2.97 },
+    { length: 5.2, body_width: 1.9, height: 2.8 },
+    { length: 13, body_width: 2.5, height: 4 },
+  ]);
+  const scene = new Group(), sources = profiles.map(modelTemplate);
+  const models = profiles.map((input, index) => ({ profile: input, template: sources[index].template }));
+  for (const model of models) assert.equal(validateVehicleTemplate(THREE, model.template, model.profile).meshCount, 1);
+  const layer = createVehicleLayer({ THREE, scene, models });
+  const records = profiles.map((input, index) => ({ ...typedRecord(`registered-${index}`, input, [20 * index, 5]),
+    heading_deg: index * 90, object_role: "fire_engine", model_source: structuredClone(input.source) }));
+  const roots = records.map((item) => layer.add(item));
+  const materials = roots.map((root) => meshOf(root).material);
+  const owned = scene.children[0], outline = owned.children[0].children[0];
+  records.forEach((item, index) => {
+    layer.select(item.id);
+    assert.deepEqual({ ...outline.box.min }, { x: -item.dimensions_m.length / 2, y: 0, z: -item.dimensions_m.width / 2 });
+    assert.deepEqual({ ...outline.box.max }, { x: item.dimensions_m.length / 2, y: item.dimensions_m.height, z: item.dimensions_m.width / 2 });
+    assert.deepEqual({ ...roots[index].position }, { x: item.center_m[0], y: 0, z: -item.center_m[1] });
+    assert.deepEqual({ ...roots[index].scale }, { x: 1, y: 1, z: 1 }, "차종별 모형을 별도 배율로 맞추지 않는다");
+    assert.equal(roots[index].userData.object_role, "fire_engine");
+    assert.deepEqual(roots[index].userData.profile.source, profiles[index].source);
+    assert.deepEqual(meshOf(roots[index]).userData.model_source, profiles[index].source);
+  });
+  let ghost = null;
+  for (const input of [profiles[1], profiles[2], profiles[0], profiles[1]]) {
+    const previous = ghost, oldMaterial = previous && meshOf(previous).material;
+    layer.setCandidate([60, 0], 0, true, input.model_id);
+    ghost = owned.children.at(-1);
+    assert.equal(ghost.userData.model_id, input.model_id);
+    assert.equal(ghost.userData.excludeFromCctvCapture, true);
+    if (previous) {
+      assert.equal(previous.parent, null);
+      assert.equal(oldMaterial.disposeCount, 1);
+    }
+  }
+  layer.remove(records[2].id);
+  const restored = layer.restore(records[2], 2);
+  assert.deepEqual(restored.userData.profile.source, profiles[2].source);
+  assert.equal(layer.matches(records), true);
+  const restoredMaterial = meshOf(restored).material, ghostMaterial = meshOf(ghost).material;
+  layer.dispose();
+  for (const material of [...materials, restoredMaterial, ghostMaterial]) assert.equal(material.disposeCount, 1);
+  for (const source of sources) {
+    assert.equal(source.material.disposeCount, 0);
+    assert.equal(source.template.children[0].geometry.disposeCount, 0);
+  }
+  assert.deepEqual(scene.children, []);
 });

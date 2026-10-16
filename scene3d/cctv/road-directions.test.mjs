@@ -284,6 +284,74 @@ test("an anchor overlapping a building stays fixed and records that overlap inst
   assert.equal(JSON.stringify({ cams, site }), before);
 });
 
+test("building bounds retain boundary containment, source order and buildings enclosing the whole ray", () => {
+  const cams = freezeDeep([camera("closed-bounds", [0, 0])]);
+  const site = freezeDeep({ roads: [road("north-south", [[0, -80], [0, 80]])], buildings: [
+    building("z-left-edge", [[-2, -2], [0, -2], [0, 2], [-2, 2]]),
+    building("a-right-corner", [[0, 0], [2, 0], [2, 2], [0, 2]]),
+    building("enclosing", [[-100, -100], [100, -100], [100, 100], [-100, 100]]),
+    building("separate", [[1e-8, 10], [2, 10], [2, 12], [1e-8, 12]]),
+  ] });
+  const before = JSON.stringify({ cams, site });
+  const result = deriveRoadDirections(cams, site).get(cams[0].id);
+  assert.deepEqual(result.evidence.source_building_ids, ["z-left-edge", "a-right-corner", "enclosing"]);
+  assert.deepEqual(result.evidence.anchor_building_ids, result.evidence.source_building_ids);
+  assert.ok(result.directions.every((direction) => direction.evidence.front_clearance_m === 0));
+  const enclosingOnly = deriveRoadDirections(cams, { ...site, buildings: [site.buildings[2]] }).get(cams[0].id);
+  assert.ok(enclosingOnly.directions.every((direction) => direction.evidence.front_clearance_m === 0),
+    "a building enclosing the ray has no crossing edge but still blocks its start");
+  assert.equal(JSON.stringify({ cams, site }), before);
+});
+
+test("building bounds preserve courtyard exclusion, its closed boundary and separate polygon parts", () => {
+  const outer = [[-5, -60], [5, -60], [5, 60], [-5, 60]];
+  const hole = [[-2, -10], [2, -10], [2, 10], [-2, 10]];
+  const cases = [
+    { id: "inside-hole", position: [0, 0], polygons: [[outer, hole]], north: 10, south: 10 },
+    { id: "hole-boundary", position: [0, 10], polygons: [[outer, hole]], north: 0, south: 20 },
+    { id: "second-polygon", position: [0, 0], polygons: [
+      [[[100, 100], [102, 100], [102, 102], [100, 102]]],
+      [[[-1, 10], [1, 10], [1, 12], [-1, 12]]],
+    ], north: 10, south: 35 },
+  ];
+  for (const fixture of cases) {
+    const cams = freezeDeep([camera(fixture.id, fixture.position)]);
+    const site = freezeDeep({ roads: [road("north-south", [[0, -80], [0, 80]])],
+      buildings: [{ id: "complex-building", polygons: fixture.polygons }] });
+    const before = JSON.stringify({ cams, site });
+    const result = deriveRoadDirections(cams, site).get(fixture.id);
+    assert.deepEqual(result.evidence.source_building_ids, [], fixture.id);
+    assert.deepEqual(result.evidence.anchor_building_ids, [], fixture.id);
+    for (const [heading, expected] of [[0, fixture.north], [180, fixture.south]]) {
+      const direction = result.directions.find((entry) => entry.heading_deg === heading);
+      assert.equal(direction.evidence.front_clearance_m, expected, `${fixture.id}: ${heading}`);
+    }
+    assert.equal(JSON.stringify({ cams, site }), before);
+  }
+});
+
+test("inclusive ray bounds preserve vertex, collinear edge and endpoint contact evidence", () => {
+  const cases = [
+    { id: "collinear-edge", ring: [[0, 10], [2, 10], [2, 12], [0, 12]], clearance: 10 },
+    // 같은 t의 두 교차를 제거하지 않는다. 기존 닫힌 경계 판정의 꼭짓점 접촉도 보존한다.
+    { id: "vertex-touch", ring: [[0, 10], [2, 12], [2, 8]], clearance: 10 },
+    { id: "start-touch", ring: [[0, 0], [2, 0], [2, 10], [0, 10]], clearance: 0 },
+    { id: "end-touch", ring: [[-1, 35], [1, 35], [1, 40], [-1, 40]], clearance: 35 },
+    { id: "just-outside", ring: [[1e-8, 10], [2, 10], [2, 12], [1e-8, 12]], clearance: 35 },
+  ];
+  for (const fixture of cases) {
+    const cams = freezeDeep([camera(fixture.id, [0, 0])]);
+    const site = freezeDeep({ roads: [road("north-south", [[0, -80], [0, 80]])],
+      buildings: [building("contact-building", fixture.ring)] });
+    const before = JSON.stringify({ cams, site });
+    const result = deriveRoadDirections(cams, site).get(fixture.id);
+    const north = result.directions.find((direction) => direction.heading_deg === 0);
+    assert.equal(north.evidence.front_check_m, 35, fixture.id);
+    assert.equal(north.evidence.front_clearance_m, fixture.clearance, fixture.id);
+    assert.equal(JSON.stringify({ cams, site }), before);
+  }
+});
+
 test("invalid road and camera inputs fail without silently filling missing directions", () => {
   const validSite = { roads: [road("r", [[0, 0], [0, 40]])] };
   assert.throws(() => deriveRoadDirections(null, validSite), TypeError);
@@ -292,6 +360,19 @@ test("invalid road and camera inputs fail without silently filling missing direc
   assert.throws(() => deriveRoadDirections([camera("a", [0, 0]), camera("a", [0, 1])], validSite), TypeError);
   assert.throws(() => deriveRoadDirections([], { roads: [road("r", [[0, 0], [0, 0]])] }), TypeError);
   assert.throws(() => deriveRoadDirections([], { roads: [road("r", [[0, 0], [NaN, 1]])] }), TypeError);
+});
+
+test("uncomputable building bounds preserve existing errors and do not hide a valid polygon part", () => {
+  const roads = [road("north-south", [[0, -80], [0, 80]])];
+  const cams = [camera("invalid-building", [0, 0])];
+  assert.throws(() => deriveRoadDirections(cams, { roads, buildings: [{ id: "missing-outer", polygons: [[]] }] }), TypeError);
+  assert.throws(() => deriveRoadDirections(cams, { roads, buildings: [null] }), TypeError);
+  assert.deepEqual(deriveRoadDirections([], { roads, buildings: [null] }), new Map());
+  const polygons = [[[[NaN, 100], [102, 100], [102, 102], [100, 102]]],
+    [[[-1, -1], [1, -1], [1, 1], [-1, 1]]]];
+  const result = deriveRoadDirections(cams, { roads, buildings: [{ id: "valid-second-part", polygons }] }).get(cams[0].id);
+  assert.deepEqual(result.evidence.source_building_ids, ["valid-second-part"]);
+  assert.deepEqual(result.evidence.anchor_building_ids, ["valid-second-part"]);
 });
 
 const sitePath = new URL("../gis/generated/site.json", import.meta.url);
@@ -312,10 +393,16 @@ test("local GIS snapshot keeps every outward branch of the grouped junction and 
   assert.equal(first.evidence.mode, "NEAREST_ROAD_PROJECTION");
   assert.ok(first.evidence.source_building_ids.length > 0);
   const fourth = result.get("gis-cctv-site-56");
-  const roadIds = (segId) => site.roads.find((source) => source.seg_id === segId).id;
-  const north = fourth.directions.find((direction) => direction.source_road_ids[0] === roadIds("DM02470"));
-  assert.ok(north.source_road_ids.includes(roadIds("DM02470")));
-  assert.ok(north.source_road_ids.includes(roadIds("DM03261")));
+  // Display segment numbers change when the GIS is regenerated. These source
+  // IDs and coordinates identify the same two connected northbound roads.
+  const northRoad = site.roads.find((source) => source.source_id === "DM-193314-283654-JFYG");
+  const continuation = site.roads.find((source) => source.source_id === "DM-193308-283672-JFYG");
+  assert.ok(northRoad && continuation);
+  assert.deepEqual(northRoad.points, [[-2.694, 155.433], [-9.723, 176.854]]);
+  assert.deepEqual(continuation.points, [[-9.723, 176.854], [-14.341, 190.924]]);
+  const north = fourth.directions.find((direction) => direction.source_road_ids[0] === northRoad.id);
+  assert.ok(north.source_road_ids.includes(northRoad.id));
+  assert.ok(north.source_road_ids.includes(continuation.id));
   assert.equal(fourth.evidence.mode, "GROUPED_JUNCTION");
   assert.equal(fourth.evidence.grouped_node_count, 2);
   assert.ok(fourth.evidence.connector_length_m > 8 && fourth.evidence.connector_length_m < 8.3);

@@ -1,0 +1,207 @@
+"""등록 제작 상한을 쓰는 경형펌프차·수납 굴절차 GLB. 실차 복원이나 작동 모델이 아니다."""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+from build_fire_engine import MATERIALS
+from build_model import Mesh, box, cylinder, encode_glb
+
+HERE = Path(__file__).resolve().parent
+VARIANTS = {
+    'fire-engine-light-pump-v1': 'fire-engine-light-pump',
+    'fire-engine-articulated-50-v1': 'fire-engine-articulated-50',
+}
+
+
+class Parts:
+    def __init__(self):
+        self.meshes = []
+
+    def new(self, name, material, category='trim'):
+        mesh = Mesh(name, material, category)
+        self.meshes.append(mesh)
+        return mesh
+
+    def box(self, name, material, lo, hi, category='trim'):
+        mesh = self.new(name, material, category)
+        box(mesh, lo, hi)
+        return mesh
+
+    def wheels(self, axles, radius, half_width):
+        for index, x in enumerate(axles):
+            for sign in (-1, 1):
+                name = f'wheel_axle_{index + 1}_{"left" if sign < 0 else "right"}'
+                a, b = sorted((sign * (half_width - .28), sign * (half_width - .035)))
+                cylinder(self.new(name, 2, 'wheel'), x, radius, a, b, radius, 32)
+                a, b = sorted((sign * (half_width - .034), sign * (half_width - .015)))
+                cylinder(self.new(name + '_rim', 3, 'wheel'), x, radius, a, b, radius * .58, 24)
+
+    def cab(self, name, rear, front, bottom, waist, roof, half_width):
+        cab = self.new(name, 0, 'body')
+        box(cab, (rear, bottom, -half_width), (front, waist, half_width))
+        # 일정한 측면 폭과 기울어진 전면. 창문은 해당 면보다 바깥쪽에 둔다.
+        roof_front = front - .22
+        low = [(rear, waist, -half_width), (front, waist, -half_width),
+               (front, waist, half_width), (rear, waist, half_width)]
+        high = [(rear, roof, -half_width), (roof_front, roof, -half_width),
+                (roof_front, roof, half_width), (rear, roof, half_width)]
+        cab.face(high, (0, 1, 0))
+        for i, outward in enumerate(((0, 0, -1), (1, .2, 0), (0, 0, 1), (-1, 0, 0))):
+            j = (i + 1) % 4
+            cab.face([low[i], low[j], high[j], high[i]], outward)
+        glass = self.new(name + '_windows', 1, 'glass')
+        for sign in (-1, 1):
+            z = sign * (half_width + .004)
+            glass.face([(rear + .12, waist + .10, z), (front - .28, waist + .10, z),
+                        (roof_front - .12, roof - .12, z), (rear + .12, roof - .12, z)], (0, 0, sign))
+        points = []
+        for y, z in ((waist + .10, -half_width + .10), (waist + .10, half_width - .10),
+                     (roof - .12, half_width - .10), (roof - .12, -half_width + .10)):
+            points.append((front - .22 * (y - waist) / (roof - waist) + .004, y, z))
+        glass.face(points, (1, .2, 0))
+        self.box(name + '_grille', 2, (front + .004, waist - .4, -.35),
+                 (front + .012, waist - .12, .35))
+
+    def shutters(self, ranges, low, high, half_width):
+        shutters = self.new('equipment_shutters', 6)
+        slats = self.new('shutter_slats', 3)
+        for sign in (-1, 1):
+            z = sign * (half_width - .002)
+            for x0, x1 in ranges:
+                shutters.face([(x0, low, z), (x1, low, z), (x1, high, z), (x0, high, z)], (0, 0, sign))
+                for row in range(1, 9):
+                    y = low + (high - low) * row / 10
+                    outside = sign * (half_width - .001)
+                    slats.face([(x0, y, outside), (x1, y, outside),
+                                (x1, y + .015, outside), (x0, y + .015, outside)], (0, 0, sign))
+
+    def lights(self, front, rear, base, half_width, cab_roof, total_height, bar_x):
+        front_lamps = self.new('front_lamps', 4)
+        rear_lamps = self.new('rear_lamps', 5)
+        for sign in (-1, 1):
+            a, b = sorted((sign * half_width * .60, sign * half_width * .83))
+            box(front_lamps, (front, base, a), (front + .015, base + .20, b))
+            box(rear_lamps, (rear - .015, base, a), (rear, base + .20, b))
+        self.box('emergency_light_bar', 2, (bar_x, cab_roof, -.65), (bar_x + .26, cab_roof + .06, .65))
+        self.box('emergency_beacons_red', 9, (bar_x + .02, cab_roof + .06, -.63),
+                 (bar_x + .24, total_height, -.10))
+        self.box('emergency_beacons_blue', 8, (bar_x + .02, cab_roof + .06, .10),
+                 (bar_x + .24, total_height, .63))
+
+
+def light_pump():
+    """고유한 짧은 캡·낮은 2축 섀시·후방 장비함. 모든 부품 좌표는 표시 가정이다."""
+    p = Parts()
+    p.box('light_chassis', 2, (-2.48, .34, -.70), (2.48, .80, .70))
+    p.cab('compact_cab', 1.08, 2.46, .68, 1.60, 2.50, .87)
+    p.box('pump_equipment_body', 0, (-2.43, .78, -.94), (.97, 2.33, .94), 'body')
+    p.box('equipment_body_edge', 0, (-2.43, .78, -.95), (.97, .90, .95), 'body')
+    p.shutters([(-2.28, -.83), (-.70, .82)], .96, 2.20, .95)
+    for sign in (-1, 1):
+        a, b = sorted((sign * .94, sign * .95))
+        p.box(f'reflective_stripe_{sign}', 7, (-2.34, .82, a), (.88, .92, b))
+    p.box('front_bumper', 6, (2.44, .54, -.89), (2.60, .76, .89))
+    p.box('rear_bumper', 6, (-2.60, .54, -.91), (-2.42, .76, .91))
+    p.wheels([-1.45, 1.55], .35, .95)
+    p.box('equipment_roof', 6, (-2.40, 2.33, -.91), (.94, 2.39, .91))
+    hoses = p.new('roof_suction_hoses', 2)
+    for z in (-.70, -.42):
+        box(hoses, (-2.20, 2.40, z), (.55, 2.55, z + .15))
+    ladder = p.new('compact_roof_ladder', 6)
+    for z in (.14, .60):
+        box(ladder, (-2.20, 2.42, z), (.63, 2.48, z + .045))
+    for rung in range(9):
+        x = -2.12 + rung * .32
+        box(ladder, (x, 2.43, .18), (x + .04, 2.47, .61))
+    p.lights(2.465, -2.435, 1.05, .95, 2.50, 2.80, 1.87)
+    return p.meshes
+
+
+def articulated_50():
+    """4축·접힌 2단 붐·뒤 바스켓. 주행 상태의 외형만 만들며 전개 동작은 없다."""
+    p = Parts()
+    p.box('heavy_chassis', 2, (-6.28, .57, -.94), (6.28, 1.24, .94))
+    p.cab('heavy_cab', 3.30, 6.20, 1.18, 2.05, 2.96, 1.17)
+    p.box('equipment_deck', 0, (-6.22, 1.19, -1.25), (3.17, 1.63, 1.25), 'body')
+    p.box('equipment_body', 0, (-5.95, 1.63, -1.24), (2.98, 2.05, 1.24), 'body')
+    p.shutters([(-5.73, -3.80), (-3.63, -1.65), (-1.48, .50), (.67, 2.78)], 1.69, 1.99, 1.25)
+    p.box('front_bumper', 6, (6.17, .94, -1.20), (6.50, 1.20, 1.20))
+    p.box('rear_bumper', 6, (-6.50, .87, -1.20), (-6.19, 1.14, 1.20))
+    p.wheels([-4.65, -3.15, 2.30, 4.30], .58, 1.25)
+    supports = p.new('stowed_outriggers', 6)
+    for x in (-5.70, 1.10):
+        box(supports, (x, .95, -1.23), (x + .52, 1.17, 1.23))
+        for sign in (-1, 1):
+            a, b = sorted((sign * 1.06, sign * 1.24))
+            box(supports, (x + .05, .73, a), (x + .47, 1.27, b))
+    p.box('boom_turntable', 0, (-3.90, 2.05, -.74), (-2.20, 3.08, .74))
+    p.box('folded_lower_boom', 7, (-3.48, 3.08, -.40), (5.12, 3.47, .40), 'boom')
+    p.box('folded_front_joint', 6, (4.80, 3.08, -.47), (5.30, 3.94, .47), 'boom')
+    p.box('folded_upper_boom', 7, (-4.45, 3.60, -.31), (5.13, 4.00, .31), 'boom')
+    p.box('stowed_basket_link', 6, (-4.79, 2.74, -.26), (-4.35, 3.72, .26), 'boom')
+    basket = p.new('stowed_basket', 6, 'basket')
+    box(basket, (-6.12, 2.32, -.94), (-4.63, 2.46, .94))
+    for z in (-.94, .87):
+        box(basket, (-6.12, 3.32, z), (-4.63, 3.40, z + .07))
+        for x in (-6.12, -5.40, -4.70):
+            box(basket, (x, 2.46, z), (x + .07, 3.32, z + .07))
+    for x in (-6.12, -4.70):
+        box(basket, (x, 3.32, -.87), (x + .07, 3.40, .87))
+    p.lights(6.205, -6.235, 1.55, 1.25, 2.96, 3.25, 5.42)
+    return p.meshes
+
+
+def make_meshes(profile):
+    model_id = profile.get('model_id')
+    if model_id not in VARIANTS:
+        raise ValueError('지원하지 않는 소방차 모형입니다.')
+    dims = profile['dimensions_m']
+    for key in ('length', 'body_width', 'height'):
+        value = dims[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+            raise ValueError(f'올바른 양수 치수가 아닙니다: {key}')
+    if 'mirror_width' in dims or profile.get('mirror_width_status') != 'NOT_MODELED':
+        raise ValueError('제작 상한 모형은 미러를 별도로 모델링하지 않습니다.')
+    if profile.get('object_role') != 'fire_engine' or profile.get('size_basis') != 'BODY_ONLY':
+        raise ValueError('소방차 역할과 차체 치수 기준이 필요합니다.')
+    if profile.get('asset') != VARIANTS[model_id] + '.glb':
+        raise ValueError('모형과 생성 파일 이름이 맞지 않습니다.')
+    light = model_id == 'fire-engine-light-pump-v1'
+    meshes, base = (light_pump(), (5.2, 2.8, 1.9)) if light else (articulated_50(), (13., 4., 2.5))
+    # 서로 다른 원형을 각 프로필의 상한 외곽에 맞춘다. 중형 모형을 확대·축소하지 않는다.
+    scale = [value / original for value, original in zip(
+        (dims['length'], dims['height'], dims['body_width']), base, strict=True)]
+    for mesh in meshes:
+        mesh.positions = [tuple(v * factor for v, factor in zip(point, scale, strict=True)) for point in mesh.positions]
+        normals = [tuple(v / factor for v, factor in zip(normal, scale, strict=True)) for normal in mesh.normals]
+        mesh.normals = [tuple(v / math.sqrt(sum(n * n for n in normal)) for v in normal) for normal in normals]
+    return meshes
+
+
+def encode_model(profile):
+    return encode_glb(profile, make_meshes(profile), material_definitions=MATERIALS,
+                      generator='FireLane specification envelope fire engine variants builder')
+
+
+def build():
+    # 두 프로필을 먼저 검증·인코딩한다. 실패한 입력 때문에 한쪽만 새로 생성하지 않는다.
+    artifacts = []
+    for model_id, stem in VARIANTS.items():
+        profile = json.loads((HERE / (stem + '-profile.json')).read_text(encoding='utf-8'))
+        if profile.get('model_id') != model_id:
+            raise ValueError('프로필 파일명과 소방차 모형 ID가 맞지 않습니다.')
+        data = encode_model(profile)
+        artifacts.append((stem, profile, data))
+    output = HERE / 'generated'
+    output.mkdir(exist_ok=True)
+    for stem, profile, data in artifacts:
+        (output / (stem + '.glb')).write_bytes(data)
+        (output / (stem + '-info.json')).write_text(json.dumps(profile, ensure_ascii=False, indent=2) + '\n',
+                                                  encoding='utf-8', newline='\n')
+        print(f'Created {stem}.glb: {len(data):,} bytes')
+
+
+if __name__ == '__main__':
+    build()

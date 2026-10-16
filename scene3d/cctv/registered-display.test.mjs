@@ -63,6 +63,13 @@ function harness() {
   class Camera extends Group {
     updateProjectionMatrix() {}
     updateMatrixWorld() {}
+    clone() {
+      const clone = new Camera();
+      for (const key of ["fov", "aspect", "near", "far"]) clone[key] = this[key];
+      clone.position.copy(this.position);
+      clone.up.copy(this.up);
+      return clone;
+    }
   }
   class Line extends Mesh { computeLineDistances() {} }
   class CylinderGeometry extends Geometry {}
@@ -103,6 +110,34 @@ function fixture(id = "gis-cctv-site-1", position = [120.25, -85.75], directionP
   const roadSite = { directions, evidence: { position_status: "REGISTERED_GIS_POSITION" } };
   return { camera, directions, roadSite, roadSites: new Map([[id, roadSite]]) };
 }
+
+test("capture selection is an independent trial snapshot and hides only the display's marker hierarchy", () => {
+  const h = harness(), f = fixture();
+  const display = h.create([f.camera], f.roadSites);
+  assert.throws(() => display.getSelectedCapture(), /먼저 선택/);
+  display.select(f.camera.id, f.directions[0].id);
+  const snapshot = display.getSelectedCapture();
+  assert.equal(snapshot.siteId, f.camera.id);
+  assert.equal(snapshot.directionId, f.directions[0].id);
+  assert.equal(snapshot.settingsStatus, "TRIAL_NOT_FIELD_VERIFIED");
+  assert.deepEqual(snapshot.camera.position.toArray(), snapshot.pose.position);
+  assert.equal(snapshot.camera.aspect, 16 / 9);
+  assert.equal(h.scene.children[0].userData.excludeFromCctvCapture, true);
+  snapshot.config.position[0] = 999;
+  snapshot.config.tilt_deg = 89;
+  snapshot.pose.position[1] = 999;
+  snapshot.camera.position.x = 999;
+  const current = display.getSelectedCapture();
+  assert.equal(current.config.position[0], f.camera.position[0]);
+  assert.equal(current.config.tilt_deg, 20);
+  assert.equal(current.camera.position.x, f.camera.position[0]);
+  assert.equal(current.pose.position[1], 5);
+  display.select(f.camera.id, f.directions[1].id);
+  assert.equal(snapshot.directionId, f.directions[0].id);
+  assert.equal(display.getSelectedCapture().directionId, f.directions[1].id);
+  display.dispose();
+  assert.throws(() => display.getSelectedCapture(), /정리된 CCTV/);
+});
 
 test("registered GCTV views retain the GIS coordinates and produce no relocation lines", () => {
   const h = harness(), f = fixture(), before = structuredClone(f.camera);

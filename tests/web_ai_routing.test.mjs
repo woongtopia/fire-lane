@@ -52,7 +52,7 @@ const evaluate=(observations,extra={})=>widthEdgePolicy(vehicleWidth,{
 const ids=value=>JSON.parse(value.properties.demo_photo_ids);
 
 // 비용은 실제 거리 × 상태 가중치(초록 1·노랑 2)다. 차단은 가중치 없이 제외한다.
-for(const [margin,verdict,denied,cost] of [[-.01,"blocked",true,100],[0,"needs_cv",false,200],[.5,"needs_cv",false,200],[.51,"clear",false,100]]){
+for(const [margin,verdict,denied,cost] of [[-.01,"blocked",true,100],[0,"needs_cv",false,200],[.3,"needs_cv",false,200],[.31,"clear",false,100],[.5,"clear",false,100]]){
   test(`AI 사진 폭 여유 ${margin}m의 시연 경계와 원본 미확인 상태를 보존한다`,()=>{
     const input=observation("alley",required+margin),before=structuredClone(input);
     const result=evaluate([input]);
@@ -340,7 +340,7 @@ test("저장된 분석 결과도 같은 폭 조건으로 경로를 계산하고 
   assert.deepEqual(ui.featureIds("compare-vehicle"),["detour"]);
   ui.find("#demo-width-value").value="1.5";
   ui.find("#demo-width-value").dispatchEvent(new ui.w.Event("input",{bubbles:true}));
-  assert.deepEqual(ui.featureIds("compare-vehicle"),["direct"],"여유가 0.5m 를 넘어 초록이 되면 직선이 복귀한다");
+  assert.deepEqual(ui.featureIds("compare-vehicle"),["direct"],"여유가 0.3m 를 넘어 초록이 되면 직선이 복귀한다");
   assert.match(ui.find(".demo-ai-status").textContent,/저장된 AI 분석 결과/);
 });
 

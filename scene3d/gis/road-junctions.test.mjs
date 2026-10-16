@@ -122,19 +122,17 @@ test("반대 고리 방향에서도 같은 면적만 남기고 유한한 닫힌 
 });
 
 const expansionURL = new URL("./generated/expansion.json", import.meta.url);
-test("실제 GCTV4 돌출은 제거하고 DM00245/247의 5.08/6.77m 단차를 끝단에서 연결한다", {
+test("실제 DM00249의 결측 폭은 보존하고 DM00245/247의 5.08/6.77m 단차를 끝단에서 연결한다", {
   skip: existsSync(expansionURL) ? false : "로컬 GIS 확장 자료 없음",
 }, () => {
   const { roads } = JSON.parse(readFileSync(expansionURL, "utf8")), original = structuredClone(roads);
   const result = buildRoadJunctionDisplay(roads), source = roads.find((r) => r.seg_id === "DM00249");
-  const trimmed = result.roads.find((r) => r.seg_id === "DM00249");
-  assert.notEqual(trimmed, source);
-  assert.equal(trimmed.width_display.width_m, 49.87);
-  assert.deepEqual(trimmed.junction_display.neighbourWidthsM, [12.94, 13.46]);
-  const ring = trimmed.width_display.polygons[0][0];
-  assert.ok(Math.min(...ring.map((p) => p[1])) > 148, "남쪽 n=131m까지 뻗던 돌출 제거");
-  assert.ok(Math.max(...ring.map((p) => p[1])) < 164, "북쪽 n=181m 돌출 제거");
-  assert.ok(area(ring) < area(source.width_display.polygons[0][0]) / 2);
+  const missing = result.roads.find((r) => r.seg_id === "DM00249");
+  assert.equal(missing, source);
+  assert.equal(missing.width_display.status, "MISSING_WIDTH");
+  assert.equal(missing.width_display.width_m, null);
+  assert.deepEqual(missing.width_display.polygons, []);
+  assert.equal(missing.junction_display, undefined);
   const narrow = roads.find((r) => r.seg_id === "DM00247");
   const joined = result.roads.find((r) => r.seg_id === "DM00247");
   assert.equal(joined.width_display.width_m, narrow.width_display.width_m);
@@ -278,18 +276,18 @@ test("원본 노드와 표시 끝점 색인은 1m 틈 한계·2차원 경계·�
 });
 
 const siteURL = new URL("./generated/site.json", import.meta.url);
-test("실제 전체 1281개 도로의 435개 표시 보정은 전수 탐색과 좌표·근거·순서까지 완전히 같다", {
+test("실제 전체 1282개 도로의 표시 보정은 전수 탐색과 좌표·근거·순서까지 완전히 같다", {
   skip: existsSync(siteURL) && existsSync(expansionURL) ? false : "로컬 GIS 전체 장면 자료 없음",
 }, (t) => {
   const siteBytes = readFileSync(siteURL), expansionBytes = readFileSync(expansionURL);
   const scene = mergeGisExpansion(JSON.parse(siteBytes), JSON.parse(expansionBytes), digest(siteBytes));
   const before = structuredClone(scene.roads);
-  assert.equal(scene.roads.length, 1281);
+  assert.equal(scene.roads.length, 1282);
   const indexedStart = performance.now(), actual = buildRoadJunctionDisplay(scene.roads);
   const indexedSeconds = (performance.now() - indexedStart) / 1000;
   const referenceStart = performance.now(), reference = buildFullScanReference(scene.roads);
   const referenceSeconds = (performance.now() - referenceStart) / 1000;
-  assert.equal(actual.adjustments.length, 435);
+  assert.equal(actual.adjustments.length, 423);
   assert.deepEqual(actual, reference);
   assert.deepEqual(scene.roads, before);
   assert.equal(digest(readFileSync(siteURL)), digest(siteBytes));

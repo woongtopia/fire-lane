@@ -44,6 +44,17 @@ db = [
     "psycopg[binary]>=3.3,<4",
 ]
 
+# 신규 공통 HTTP API(/api/v1) 서버. DB 저장은 위 db 선택 의존성을 함께 쓴다.
+# 직접·간접 의존성의 정확한 판은 uv.lock으로 고정해 공유한다.
+# starlette·pydantic·pydantic-core는 코드가 직접 import하므로 따로 적는다.
+api = [
+    "fastapi>=0.142.2,<0.143",
+    "starlette>=1.7,<1.8",
+    "pydantic>=2.13.5,<2.14",
+    "pydantic-core>=2.46.5,<2.47",
+    "uvicorn>=0.54,<0.55",
+]
+
 # ★ 단일 진입점. `python src/etl/pipeline.py` 는 cwd 에 따라 깨졌다.
 [project.scripts]
 fire-lane = "firelane.pipeline:main"
@@ -116,4 +127,7 @@ dev = [
     "ruff>=0.6",
     "pre-commit>=3.8",
     "olefile>=0.47",
+    # FastAPI TestClient가 쓰는 HTTP 클라이언트. 서버 실행에는 필요 없다.
+    # starlette 1.7은 httpx2를 먼저 쓰고 httpx는 지원 종료 예정 경고를 낸다.
+    "httpx2>=2.13.1,<3",
 ]

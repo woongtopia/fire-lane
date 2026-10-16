@@ -30,19 +30,19 @@ import { SIGN_PX }         from "../icons/size.js";
 import { makeTruckImage }   from "../icons/truck.js";
 import { make119Image }     from "../icons/ops119.js";
 import { makeHydrantImage } from "../icons/hydrant.js";
-import { makeCctvImage, makeCctvGlowImage, CCTV_GLOW_PADDING } from "../icons/cctv.js";
+import { makeCctvImage, makeCctvSelectedImage } from "../icons/cctv.js";
 
 /* 간판을 꼭대기보다 더/덜 올리고 싶을 때 쓰는 배수. 1.0 = 정확히 꼭대기.
    화면에서 간판이 낮아 보이면 1.1~1.2 로, 떠 보이면 0.9 로 조정한다. */
 const SIGN_LIFT = 1.0;
 const SIGN_PIXEL_RATIO = 2;
-const CCTV_GLOW_IMAGE = "sign-cctv-glow";
+const CCTV_SELECTED_IMAGE = "sign-cctv-selected";
 
 const bake = cv => cv.getContext("2d").getImageData(0,0,cv.width,cv.height);
 
-function ensureCctvGlowImage(map){
-  if(!map.hasImage(CCTV_GLOW_IMAGE))
-    map.addImage(CCTV_GLOW_IMAGE,bake(makeCctvGlowImage()),{pixelRatio:SIGN_PIXEL_RATIO});
+function ensureCctvSelectedImage(map){
+  if(!map.hasImage(CCTV_SELECTED_IMAGE))
+    map.addImage(CCTV_SELECTED_IMAGE,bake(makeCctvSelectedImage()),{pixelRatio:SIGN_PIXEL_RATIO});
 }
 
 const SIGN_DRAW = { truck:makeTruckImage, "119":make119Image,
@@ -70,7 +70,7 @@ export function addSigns(){
     if (!sg || !painter || !src) continue;
     const img = "sign-" + sg.draw;
     if (!map.hasImage(img)) map.addImage(img, bake(painter()), {pixelRatio:SIGN_PIXEL_RATIO});
-    if(sg.draw === "cctv") ensureCctvGlowImage(map);
+    if(sg.draw === "cctv") ensureCctvSelectedImage(map);
     const ptId = "pt-" + spec.data;
     if (!map.getSource(ptId)) map.addSource(ptId, {type:"geojson", data:src});
     map.addLayer({
@@ -96,16 +96,13 @@ export function addSigns(){
 export function setCctvSignHighlight(map,siteId=null){
   const spec = CONFIG.markers.find(marker => marker.id === "m-cctv" && marker.sign?.draw === "cctv");
   if(!spec || !map?.getLayer(spec.id+"-sign")) return false;
-  const layer = spec.id+"-sign", image = "sign-"+spec.sign.draw, dx = spec.sign.dx || 0;
+  const layer = spec.id+"-sign", image = "sign-"+spec.sign.draw;
+  // 선택 sprite 는 원본과 같은 크기라 icon-offset 은 건드리지 않는다.
   if(typeof siteId === "string" && siteId){
-    ensureCctvGlowImage(map);
-    map.setLayoutProperty(layer,"icon-image",["match",["get","cctv_site_id"],siteId,CCTV_GLOW_IMAGE,image]);
-    // bottom anchor에서 늘어난 아래 여백만 되돌려 원래 원판 중심을 유지한다.
-    map.setLayoutProperty(layer,"icon-offset",["match",["get","cctv_site_id"],siteId,
-      ["literal",[dx,CCTV_GLOW_PADDING/SIGN_PIXEL_RATIO]],["literal",[dx,0]]]);
+    ensureCctvSelectedImage(map);
+    map.setLayoutProperty(layer,"icon-image",["match",["get","cctv_site_id"],siteId,CCTV_SELECTED_IMAGE,image]);
   } else {
     map.setLayoutProperty(layer,"icon-image",image);
-    map.setLayoutProperty(layer,"icon-offset",[dx,0]);
   }
   return true;
 }

@@ -51,7 +51,7 @@ export const ROAD_WIDTH_REVIEW = {
       "source_id": "DM-193450-283667-JFYG",
       "source_path": "data/processed/segments.geojson",
       "seg_id": "DM00935",
-      "source_sha256": "01e086ce8dc653eca4104bffc58d369277f4107650a2e082dc51cd85025332d2",
+      "source_sha256": "e7b5535aa35a5e8ffa25502a90d2aae6c71f4e4d4e0bbbeb5420c14ddc0f0c5b",
       "expected_points": [
         [
           125.275,
@@ -521,7 +521,7 @@ export const ROAD_WIDTH_REVIEW = {
       "source_id": "DM-193454-283710-367J",
       "source_path": "data/processed/segments.geojson",
       "seg_id": "DM00936",
-      "source_sha256": "01e086ce8dc653eca4104bffc58d369277f4107650a2e082dc51cd85025332d2",
+      "source_sha256": "e7b5535aa35a5e8ffa25502a90d2aae6c71f4e4d4e0bbbeb5420c14ddc0f0c5b",
       "expected_points": [
         [
           133.58,
@@ -751,8 +751,8 @@ export const ROAD_WIDTH_REVIEW = {
       "id": "DM-193453-283738-367J",
       "source_id": "DM-193453-283738-367J",
       "source_path": "data/processed/segments.geojson",
-      "seg_id": "DM03263",
-      "source_sha256": "01e086ce8dc653eca4104bffc58d369277f4107650a2e082dc51cd85025332d2",
+      "seg_id": "DM03264",
+      "source_sha256": "e7b5535aa35a5e8ffa25502a90d2aae6c71f4e4d4e0bbbeb5420c14ddc0f0c5b",
       "expected_points": [
         [
           133.453,
@@ -858,7 +858,7 @@ export const ROAD_WIDTH_REVIEW = {
         "source_id": "DM-193450-283779-N84A",
         "source_path": "data/processed/segments.geojson",
         "seg_id": "DM00897",
-        "source_sha256": "01e086ce8dc653eca4104bffc58d369277f4107650a2e082dc51cd85025332d2",
+        "source_sha256": "e7b5535aa35a5e8ffa25502a90d2aae6c71f4e4d4e0bbbeb5420c14ddc0f0c5b",
         "expected_points": [
           [
             134.128,
@@ -1064,7 +1064,7 @@ export const ROAD_WIDTH_REVIEW = {
           "reason": "기존 GIS 구간 최소폭을 중심선 양쪽에 절반씩 적용한 등폭 표시다. 실제 연석 경계·최소폭 위치·교차로 형상은 미확인이다."
         },
         "kind": "next_source_start",
-        "note": "원본 DM00897 시작과 공유하는 끝점에서 두 flat 끝단 사이의 바깥 삼각 쐐기만 DM03263 표시면에 포함한다. DM00897 원본·폭·표시선은 변경하지 않는다."
+        "note": "원본 DM00897 시작과 공유하는 끝점에서 두 flat 끝단 사이의 바깥 삼각 쐐기만 DM03264 표시면에 포함한다. DM00897 원본·폭·표시선은 변경하지 않는다."
       },
       "display_points": [
         [
@@ -2077,7 +2077,7 @@ export const ROAD_WIDTH_REVIEW = {
         "id": "DM-193453-283738-367J",
         "source_id": "DM-193453-283738-367J",
         "source_path": "data/processed/segments.geojson",
-        "seg_id": "DM03263",
+        "seg_id": "DM03264",
         "position_note": "같은 서쪽 도로의 바로 위 구간",
         "gis_display_width_m": 9.69,
         "gis_source_field": "width_min_m",
@@ -2113,7 +2113,7 @@ export const ROAD_WIDTH_REVIEW = {
         "modified": false
       }
     ],
-    "note": "사용자가 말한 위쪽 큰 도로의 정확한 측정 위치는 미확정이다. 같은 서쪽 남북도로의 바로 위 DM03263과 그 북쪽 DM00897을 비교 대상으로 기록하며, 공원 동쪽 별도 도로 DM01871의 road_bt_m 8.31과 혼동하지 않도록 함께 남긴다. 어느 도로도 8.3m로 변경하지 않는다. DM03263은 후속 사용자 연결 요청으로 표시선만 보정하며 폭 비교값은 그대로 유지한다."
+    "note": "사용자가 말한 위쪽 큰 도로의 정확한 측정 위치는 미확정이다. 같은 서쪽 남북도로의 바로 위 DM03264와 그 북쪽 DM00897을 비교 대상으로 기록하며, 공원 동쪽 별도 도로 DM01871의 road_bt_m 8.31과 혼동하지 않도록 함께 남긴다. 어느 도로도 8.3m로 변경하지 않는다. DM03264는 후속 사용자 연결 요청으로 표시선만 보정하며 폭 비교값은 그대로 유지한다."
   },
   "application_note": "3D 표시용 임시 보정과 GIS 검토 자료만 생성한다. 원본 data/processed/segments.geojson, web/data/segments.geojson, 기존 site.json·expansion.json 및 원본 속성·통행 판정은 변경하지 않는다. 테스트와 GIS 담당 검토 후 별도로 정식 반영 여부를 결정한다.",
   "geometry_method": {
@@ -2122,8 +2122,8 @@ export const ROAD_WIDTH_REVIEW = {
     "offset_join": "bevel",
     "offset_m": "east_preserve_west: (proposed_width_m - expected_width_display.width_m) / 2 east; symmetric: 0",
     "precision_m": 0.001,
-    "note": "좌표 반올림 단위는 측량 정확도가 아니다. DM00935와 DM00936 사이 원본 약 0.373m 간격은 GIS·그래프에 보존하고 표시선 시작점만 이어 준다. DM03263은 기존 폭과 북쪽 끝점을 유지하고 시작점 이동을 전체 길이에 걸쳐 smoothstep으로 점차 줄인다. 동쪽 평행 오프셋 후 bevel 버퍼를 만들므로 굴곡·끝단 경계는 실측과 다를 수 있다. 도로를 넓게 감싸는 hull 없이 공유점과 두 바깥 단면 끝점 사이의 삼각 쐐기만 표시면에 포함하여 접속 가장자리 결손을 보완한다.",
+    "note": "좌표 반올림 단위는 측량 정확도가 아니다. DM00935와 DM00936 사이 원본 약 0.373m 간격은 GIS·그래프에 보존하고 표시선 시작점만 이어 준다. DM03264는 기존 폭과 북쪽 끝점을 유지하고 시작점 이동을 전체 길이에 걸쳐 smoothstep으로 점차 줄인다. 동쪽 평행 오프셋 후 bevel 버퍼를 만들므로 굴곡·끝단 경계는 실측과 다를 수 있다. 도로를 넓게 감싸는 hull 없이 공유점과 두 바깥 단면 끝점 사이의 삼각 쐐기만 표시면에 포함하여 접속 가장자리 결손을 보완한다.",
     "join_fill": "shared_endpoint_outer_cap_triangle_only"
   },
-  "source_manifest_sha256": "f4d005a8ab3abc73d15714b55df552a2067aba5832520f6383c74abf7e4a7c5b"
+  "source_manifest_sha256": "f6f1d6d0a94bb31b3bc62692fb05e353c289ad84fe4d475965e242d46c12233b"
 };

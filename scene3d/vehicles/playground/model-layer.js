@@ -18,6 +18,19 @@ function dimensions(profile) {
 
 const modelWidth = (profile) => profile.dimensions_m[profile.size_basis === "BODY_ONLY" ? "body_width" : "mirror_width"];
 
+function cubeModel(record) {
+  const d = record.dimensions_m;
+  if (record.shape !== "cube" || record.object_role !== "obstruction"
+      || !Number.isFinite(d?.length) || d.length <= 0 || d.width !== d.length || d.height !== d.length) {
+    throw new Error("장애물의 세 치수는 같은 양수 미터 값이어야 합니다.");
+  }
+  const dims = { length: d.length, body_width: d.width, height: d.height };
+  return { kind: "cube", dims, metadata: { dimensions_m: dims, size_basis: "BODY_ONLY" } };
+}
+
+const sameModel = (left, right) => left === right
+  || (left.kind === "cube" && right.kind === "cube" && left.dims.length === right.dims.length);
+
 /** 렌더링 치수 대조 오차는 2mm이며 충돌/통행 판정의 허용오차가 아니다. */
 export function validateVehicleTemplate(THREE, template, profile) {
   const d = dimensions(profile);
@@ -101,6 +114,7 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
   let handles = null, handle = null;
   const selection = new THREE.Group();
   selection.name = "vehicle-selection-decoration";
+  selection.userData.excludeFromCctvCapture = true;
   const outline = new THREE.Box3Helper(new THREE.Box3(
     new THREE.Vector3(-d.length / 2, 0, -width / 2),
     new THREE.Vector3(d.length / 2, d.height, width / 2),
@@ -121,6 +135,7 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
   }
 
   function recordModel(record, candidateModel = false) {
+    if (record.source_kind === "OBSTACLE_TRIAL") return cubeModel(record);
     const id = record.model_id === undefined && models === undefined ? defaultModelId : record.model_id;
     const model = catalog.get(id);
     if (!model) throw new Error("등록된 차량 model_id가 필요합니다.");
@@ -136,6 +151,7 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
   }
 
   function instantiate(record, vehicleModel, ghost = false) {
+    if (vehicleModel.kind === "cube") return instantiateCube(record, vehicleModel, ghost);
     const modelMetadata = vehicleModel.metadata;
     const ownedMaterials = new Set();
     try {
@@ -170,10 +186,41 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
       });
       root.userData = { id: ghost ? null : record.id, vehicle_id: ghost ? null : record.id,
         role: ghost ? "vehicle-candidate" : "vehicle", placement_status: "TEST_ONLY",
-        model_id: modelMetadata.model_id, profile: JSON.parse(JSON.stringify(modelMetadata)) };
+        model_id: modelMetadata.model_id, profile: JSON.parse(JSON.stringify(modelMetadata)),
+        object_role: record.object_role, excludeFromCctvCapture: ghost };
       return { root, ownedMaterials, model: vehicleModel };
     } catch (error) {
       ownedMaterials.forEach((material) => material.dispose());
+      throw error;
+    }
+  }
+
+  function instantiateCube(record, model, ghost) {
+    const ownedMaterials = new Set(), ownedGeometries = new Set();
+    try {
+      const root = new THREE.Group();
+      root.name = ghost ? "vehicle-placement-candidate" : record.id;
+      const side = model.dims.length;
+      const geometry = new THREE.BoxGeometry(side, side, side);
+      ownedGeometries.add(geometry);
+      const material = new THREE.MeshStandardMaterial({ color: 0xd8832c,
+        ...(ghost ? { transparent: true, opacity: 0.38, depthWrite: false } : {}) });
+      ownedMaterials.add(material);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.y = side / 2;
+      mesh.castShadow = !ghost;
+      mesh.receiveShadow = !ghost;
+      const metadata = { id: ghost ? null : record.id, vehicle_id: ghost ? null : record.id,
+        role: ghost ? "obstacle-candidate" : "obstacle", object_role: "obstruction",
+        source_kind: "OBSTACLE_TRIAL", shape: "cube", placement_status: "TEST_ONLY",
+        dimensions_m: { ...record.dimensions_m }, excludeFromCctvCapture: ghost };
+      root.userData = { ...metadata };
+      mesh.userData = { ...metadata };
+      root.add(mesh);
+      return { root, ownedMaterials, ownedGeometries, model };
+    } catch (error) {
+      ownedMaterials.forEach((material) => material.dispose());
+      ownedGeometries.forEach((geometry) => geometry.dispose());
       throw error;
     }
   }
@@ -182,6 +229,8 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
     group.remove(entry.root);
     entry.ownedMaterials.forEach((material) => material.dispose());
     entry.ownedMaterials.clear();
+    entry.ownedGeometries?.forEach((geometry) => geometry.dispose());
+    entry.ownedGeometries?.clear();
     entry.root.clear();
   }
 
@@ -242,6 +291,34 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
     return false;
   };
 
+  function showCandidate(record, valid) {
+    assertActive();
+    const transform = pose(record);
+    if (typeof valid !== "boolean") throw new Error("배치 후보의 유효 상태가 없습니다.");
+    const model = recordModel(record, true);
+    if (!candidate || !sameModel(candidate.model, model)) {
+      const replacement = instantiate(record, model, true);
+      try {
+        group.add(replacement.root);
+        if (replacement.root.parent !== group) throw new Error("배치 후보를 화면에 붙이지 못했습니다.");
+      } catch (error) {
+        release(replacement);
+        throw error;
+      }
+      if (candidate) release(candidate);
+      candidate = replacement;
+    }
+    const color = valid ? 0x179460 : 0xd44843;
+    candidate.ownedMaterials.forEach((material) => {
+      material.color?.setHex(color);
+      material.emissive?.setHex(color);
+      material.emissiveIntensity = 0.2;
+    });
+    candidate.root.userData.valid = valid;
+    candidate.root.visible = true;
+    applyPose(candidate.root, transform);
+  }
+
   return {
     add(record) {
       return insert(record, entries.size);
@@ -264,9 +341,10 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
           const vehicleModel = recordModel(record);
           const [id, entry] = ordered[index];
           const node = entry.root;
+          const role = vehicleModel.kind === "cube" ? "obstacle" : "vehicle";
           if (id !== record.id || actual[index] !== node || node.parent !== group || !node.visible
-              || node.userData?.id !== id || node.userData?.vehicle_id !== id || node.userData?.role !== "vehicle"
-              || entry.model !== vehicleModel || node.userData.model_id !== vehicleModel.metadata.model_id
+              || node.userData?.id !== id || node.userData?.vehicle_id !== id || node.userData?.role !== role
+              || !sameModel(entry.model, vehicleModel) || node.userData.model_id !== vehicleModel.metadata.model_id
               || !sameVector(node.position, ...transform.position)
               || !sameVector(node.rotation, 0, transform.yaw, 0) || !sameVector(node.scale, 1, 1, 1)) return false;
         }
@@ -281,7 +359,7 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
       const vehicleModel = recordModel(record);
       const entry = entries.get(record.id);
       if (!entry) throw new Error("이동할 차량이 없습니다.");
-      if (entry.model !== vehicleModel) throw new Error("이동 중에는 차량 모델을 변경할 수 없습니다.");
+      if (!sameModel(entry.model, vehicleModel)) throw new Error("이동 중에는 모델이나 치수를 변경할 수 없습니다.");
       applyPose(entry.root, transform);
       if (selectedId === record.id) selectionAt(entry);
       return entry.root;
@@ -304,32 +382,11 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
       else selectionAt(entries.get(id));
     },
     setCandidate(center_m, heading_deg, valid, modelId = defaultModelId) {
-      assertActive();
-      const record = { id: "candidate", center_m, heading_deg, model_id: modelId };
-      const transform = pose(record);
-      if (typeof valid !== "boolean") throw new Error("배치 후보의 유효 상태가 없습니다.");
-      const vehicleModel = recordModel(record, true);
-      if (!candidate || candidate.model !== vehicleModel) {
-        const replacement = instantiate(record, vehicleModel, true);
-        try {
-          group.add(replacement.root);
-          if (replacement.root.parent !== group) throw new Error("차량 배치 후보를 화면에 붙이지 못했습니다.");
-        } catch (error) {
-          release(replacement);
-          throw error;
-        }
-        if (candidate) release(candidate);
-        candidate = replacement;
-      }
-      const color = valid ? 0x179460 : 0xd44843;
-      candidate.ownedMaterials.forEach((material) => {
-        material.color?.setHex(color);
-        material.emissive?.setHex(color);
-        material.emissiveIntensity = 0.2;
-      });
-      candidate.root.userData.valid = valid;
-      candidate.root.visible = true;
-      applyPose(candidate.root, transform);
+      showCandidate({ id: "candidate", center_m, heading_deg, model_id: modelId }, valid);
+    },
+    setObstacleCandidate(center_m, side_m, valid, heading_deg = 0) {
+      showCandidate({ id: "candidate", center_m, heading_deg, source_kind: "OBSTACLE_TRIAL",
+        object_role: "obstruction", shape: "cube", dimensions_m: { length: side_m, width: side_m, height: side_m } }, valid);
     },
     clearCandidate() {
       if (candidate) candidate.root.visible = false;
@@ -339,6 +396,7 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
       if (!handles) {
         handles = new THREE.Group();
         handles.name = "vehicle-rotation-handles";
+        handles.userData.excludeFromCctvCapture = true;
         group.add(handles);
       }
       handle = showHandle(THREE, handles, handle, pose);

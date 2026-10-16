@@ -94,21 +94,25 @@ class RoadWidthReviewTests(unittest.TestCase):
                                            hashlib.sha256(self.manifest_bytes).hexdigest())
         roads = {road["seg_id"]: road for road in generated["roads"]}
         sources = {road["seg_id"]: road for road in self.expansion["roads"]}
-        self.assertEqual(set(roads), {"DM00935", "DM00936", "DM03263"})
-        self.assertEqual([roads[key]["review_kind"] for key in ("DM00935", "DM00936", "DM03263")],
+        # seg_id display labels changed when the latest GIS added a segment;
+        # the reviewed connection and its neighbour retain their source IDs.
+        self.assertEqual(sources["DM03264"]["source_id"], "DM-193453-283738-367J")
+        self.assertEqual(sources["DM03265"]["source_id"], "DM-193431-283721-367J")
+        self.assertEqual(set(roads), {"DM00935", "DM00936", "DM03264"})
+        self.assertEqual([roads[key]["review_kind"] for key in ("DM00935", "DM00936", "DM03264")],
                          ["width", "width", "connection"])
-        self.assertEqual([roads[key]["proposed_width_m"] for key in ("DM00935", "DM00936", "DM03263")],
+        self.assertEqual([roads[key]["proposed_width_m"] for key in ("DM00935", "DM00936", "DM03264")],
                          [9.75, 9.75, 9.69])
         bands = {key: unary_union([Polygon(p[0], p[1:]) for p in road["polygons"]])
                  for key, road in roads.items()}
-        for lower, upper in (("DM00935", "DM00936"), ("DM00936", "DM03263")):
+        for lower, upper in (("DM00935", "DM00936"), ("DM00936", "DM03264")):
             with self.subTest(lower=lower, upper=upper):
                 self.assertEqual(roads[lower]["display_points"][-1], roads[upper]["display_points"][0])
                 self.assertLessEqual(bands[lower].distance(bands[upper]), 0.001)
-        connection = roads["DM03263"]
-        self.assertEqual(connection["display_points"][-1], sources["DM03263"]["points"][-1])
-        self.assertEqual(connection["expected_points"], sources["DM03263"]["points"])
-        self.assertEqual(connection["proposed_width_m"], sources["DM03263"]["width_display"]["width_m"])
+        connection = roads["DM03264"]
+        self.assertEqual(connection["display_points"][-1], sources["DM03264"]["points"][-1])
+        self.assertEqual(connection["expected_points"], sources["DM03264"]["points"])
+        self.assertEqual(connection["proposed_width_m"], sources["DM03264"]["width_display"]["width_m"])
         self.assertGreater(connection["display_points"][0][0], connection["expected_points"][0][0])
 
         def angle(a, b, c, d):
@@ -123,11 +127,11 @@ class RoadWidthReviewTests(unittest.TestCase):
         self.assertLess(angle(*upper[-2:], *original[-2:]), 3)
         for i in range(1, len(upper) - 1):
             self.assertLess(angle(upper[i - 1], upper[i], upper[i], upper[i + 1]), 10)
-        for neighbor in ("DM03264", "DM00897", "DM00918"):
+        for neighbor in ("DM03265", "DM00897", "DM00918"):
             with self.subTest(neighbor=neighbor):
                 neighbor_band = unary_union([Polygon(p[0], p[1:])
                                              for p in sources[neighbor]["width_display"]["polygons"]])
-                self.assertLessEqual(bands["DM03263"].distance(neighbor_band), 0.001)
+                self.assertLessEqual(bands["DM03264"].distance(neighbor_band), 0.001)
 
     def test_final_connection_does_not_create_building_intersections(self):
         generated, _ = builder.build_review(self.manifest, self.expansion,
@@ -136,7 +140,7 @@ class RoadWidthReviewTests(unittest.TestCase):
         footprints = {b["id"]: unary_union([Polygon(p[0], p[1:]) for p in b["polygons"]])
                       for b in [*site["buildings"], *self.expansion["buildings"]]}
         self.assertEqual(len(footprints), 5738)
-        expected_hits = {"DM00935": set(), "DM00936": {"building:24116"}, "DM03263": set()}
+        expected_hits = {"DM00935": set(), "DM00936": {"building:24116"}, "DM03264": set()}
         for road in generated["roads"]:
             with self.subTest(road=road["seg_id"]):
                 proposed = unary_union([Polygon(p[0], p[1:]) for p in road["polygons"]])
@@ -163,8 +167,8 @@ class RoadWidthReviewTests(unittest.TestCase):
         roads["DM00897"] = {"display_points": external["points"],
                              "proposed_width_m": external["width_display"]["width_m"],
                              "polygons": external["width_display"]["polygons"]}
-        for lower_id, upper_id in (("DM00935", "DM00936"), ("DM00936", "DM03263"),
-                                   ("DM03263", "DM00897")):
+        for lower_id, upper_id in (("DM00935", "DM00936"), ("DM00936", "DM03264"),
+                                   ("DM03264", "DM00897")):
             with self.subTest(lower=lower_id, upper=upper_id):
                 lower, upper = roads[lower_id], roads[upper_id]
                 shared = lower["display_points"][-1]
@@ -185,14 +189,14 @@ class RoadWidthReviewTests(unittest.TestCase):
     def test_connection_cannot_change_gis_width_or_reference_unbuilt_roads(self):
         ids = {r["seg_id"]: r["id"] for r in self.manifest["roads"]}
         changes = [
-            lambda rows: rows["DM03263"].__setitem__("proposed_width_m", 9.75),
-            lambda rows: rows["DM00936"]["display_join"].__setitem__("from_road_id", ids["DM03263"]),
-            lambda rows: rows["DM03263"]["geometry_adjustment"].__setitem__("from_road_id", ids["DM03263"]),
-            lambda rows: rows["DM03263"]["geometry_adjustment"].__setitem__("from_road_id", "missing-road"),
-            lambda rows: rows["DM03263"]["geometry_adjustment"].__setitem__("sample_step_m", 0),
-            lambda rows: rows["DM03263"]["geometry_adjustment"].__setitem__("sample_step_m", float("nan")),
-            lambda rows: rows["DM03263"].__setitem__("display_join", copy.deepcopy(rows["DM00936"]["display_join"])),
-            lambda rows: rows["DM00936"].__setitem__("geometry_adjustment", copy.deepcopy(rows["DM03263"]["geometry_adjustment"])),
+            lambda rows: rows["DM03264"].__setitem__("proposed_width_m", 9.75),
+            lambda rows: rows["DM00936"]["display_join"].__setitem__("from_road_id", ids["DM03264"]),
+            lambda rows: rows["DM03264"]["geometry_adjustment"].__setitem__("from_road_id", ids["DM03264"]),
+            lambda rows: rows["DM03264"]["geometry_adjustment"].__setitem__("from_road_id", "missing-road"),
+            lambda rows: rows["DM03264"]["geometry_adjustment"].__setitem__("sample_step_m", 0),
+            lambda rows: rows["DM03264"]["geometry_adjustment"].__setitem__("sample_step_m", float("nan")),
+            lambda rows: rows["DM03264"].__setitem__("display_join", copy.deepcopy(rows["DM00936"]["display_join"])),
+            lambda rows: rows["DM00936"].__setitem__("geometry_adjustment", copy.deepcopy(rows["DM03264"]["geometry_adjustment"])),
         ]
         for index, mutate in enumerate(changes):
             manifest = copy.deepcopy(self.manifest)
@@ -201,7 +205,7 @@ class RoadWidthReviewTests(unittest.TestCase):
                 builder.validate_manifest(manifest, self.expansion)
 
     def test_north_cap_connection_guards_unchanged_external_source(self):
-        connection = next(r for r in self.manifest["roads"] if r["seg_id"] == "DM03263")
+        connection = next(r for r in self.manifest["roads"] if r["seg_id"] == "DM03264")
         neighbor = next(r for r in self.expansion["roads"] if r["seg_id"] == "DM00897")
         self.assertEqual(neighbor["width_display"]["width_m"], 9.33)
         self.assertEqual(connection["end_join"]["id"], neighbor["id"])
@@ -217,7 +221,7 @@ class RoadWidthReviewTests(unittest.TestCase):
         ]
         for index, mutate in enumerate(changes):
             manifest = copy.deepcopy(self.manifest)
-            mutate(next(r for r in manifest["roads"] if r["seg_id"] == "DM03263")["end_join"])
+            mutate(next(r for r in manifest["roads"] if r["seg_id"] == "DM03264")["end_join"])
             with self.subTest(change=index), self.assertRaises(ValueError):
                 builder.validate_manifest(manifest, self.expansion)
 

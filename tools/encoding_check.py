@@ -55,8 +55,8 @@ GENERATED = ("data/processed/", "data/golden/", "data/baseline/", "web/data/")
 # 새 파일이나 수정본은 자동으로 예외가 되지 않는다. SHA가 다르면 --fix도 실패한다.
 PRESERVED_BYTES = {
     "scene3d/data/building_ledger.csv": "8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323",
-    "scene3d/gis/generated/site.json": "c750f255aa148db2609712ce263ca3e9531032d26057cefa6d2e966a78968f4a",
-    "scene3d/cctv/generated/cameras.json": "e7b2233908a081de4184f8d6e039c4da223e8010846fa76cbadcf0c7a3bdfd5d",
+    "scene3d/gis/generated/site.json": "badcaff586714dc5bbddfeb0dba6eee9b5571146d58b33abbc16b4d1a2831660",
+    "scene3d/cctv/generated/cameras.json": "1062cb60808ccebdefeba591f2d9d17a7ace5d1a9ede0a36086ea5676c8316bc",
     "scene3d/vehicles/generated/model-info.json": "b5819be9438c9b4e860bf19fdd827c7ed670e75c50cd75ee53ca20ed404eca46",
     "scene3d/vehicles/generated/sportage-2020.glb": "45b246687fee02fb0de62531fbb6d32c415f9c63dee716fa814bd887b017332b",
 }

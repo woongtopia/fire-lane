@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {createTrialState} from '../vehicles/playground/state.js';
+import {syntheticTrialRoad} from '../fixtures/trial-road.js';
 import {yawForHeading} from '../view/ground-frame.js';
 import {readAngleInput,rotateKey,ROTATE_STEP_DEG} from '../app/press.js';
 
@@ -18,7 +19,7 @@ const controller=[
   between('const editNames = ', 'function cancel('),
   between('function rotateSelected(', 'function deleteSelected('),
   between('function undoLastEdit(', 'function updateCandidate('),
-  between("  listen($('rotate'),'click'", "  listen($('focus'),'click'"),
+  between("  if($('rotate'))listen($('rotate'),'click'", "  if($('focus'))listen($('focus'),'click'"),
   between("  listen(window,'keydown'", '  bindPointer();'),
 ].join('\n');
 const htmlFiles=['./index.html','../vehicles/playground/index.html'];
@@ -43,8 +44,9 @@ function fixture(htmlPath='./index.html') {
     .map(([,tag,id])=>[id,element(tag.toUpperCase())]));
   const get=id=>{assert.ok(nodes.has(id),`화면의 DOM 접점: ${id}`);return nodes.get(id);};
   const document={activeElement:null,createElement:tag=>element(tag.toUpperCase()),querySelectorAll:()=>[]};
+  const bounds=[-40,-40,40,40];
   const state=createTrialState({
-    site:{kind:'SYNTHETIC_FIXTURE',bounds:[-40,-40,40,40],buildings:[]},
+    site:{kind:'SYNTHETIC_FIXTURE',bounds,buildings:[],roads:syntheticTrialRoad(bounds)},
     profile:{model_id:'synthetic-car',name:'합성 시험 차량',dimensions_m:{length:4,body_width:1.8,mirror_width:2,height:1.5}},
   });
   const records=new Map(), failures=[];
@@ -115,7 +117,7 @@ test('실제 회전 제어는 상태·화면 방향·선택을 갱신하고 ROTA
   assert.equal(f.state.undoInfo().count,count);
   assert.equal(f.context.selectedId,null);
   assert.equal(f.layer.selected,null);
-  assert.equal(f.get('rotate').disabled,true);
+  assert.equal(f.get('rotation-heading').disabled,true);
   assert.match(f.get('status').textContent,/회전 되돌리기 완료/);
   assert.ok(f.renders()>1);
   assert.equal(f.failures.length,0);
@@ -126,7 +128,7 @@ test('회전은 추가·이동·드래그·선택 없음·종료 상태에서 �
     const f=fixture(), before=f.state.snapshot(), history=f.state.undoInfo();
     Object.assign(f.context,guard);
     f.context.syncRotation();
-    for(const id of ['rotate','rotate-left','rotation-heading','apply-rotation'])assert.equal(f.get(id).disabled,true,JSON.stringify(guard));
+    for(const id of ['rotation-heading','apply-rotation'])assert.equal(f.get(id).disabled,true,JSON.stringify(guard));
     f.context.rotateBy(90);f.context.rotateSelected(45);
     assert.deepEqual(f.state.snapshot(),before);
     assert.deepEqual(f.state.undoInfo(),history);
@@ -204,13 +206,15 @@ test('Q/E는 한 번씩 회전하며 입력창·IME·반복키·수정키·미�
   assert.equal(f.moves(),moves);
 });
 
-test('두 HTML의 버튼·폼·Undo가 공유 회전 함수로 연결되고 Esc는 입력만 되돌린다',()=>{
+test('통합의 단축키와 독립 화면의 버튼·공통 폼·Undo가 회전 함수로 연결된다',()=>{
   for(const path of htmlFiles) {
     const f=fixture(path);
     assert.match(f.html,/type="module"\s+src="(?:\.\.\/vehicles\/playground\/|\.\/)main\.js"/);
-    f.emit('rotate','click');
+    if(path==='./index.html')f.key(keyEvent('e'));
+    else f.emit('rotate','click');
     assert.equal(f.state.get(f.id).heading_deg,90,path);
-    f.emit('rotate-left','click');
+    if(path==='./index.html')f.key(keyEvent('q'));
+    else f.emit('rotate-left','click');
     assert.equal(f.state.get(f.id).heading_deg,0,path);
     f.get('rotation-heading').value='125.5';
     const submit=keyEvent('Enter');f.emit('rotation-form','submit',submit);

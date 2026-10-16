@@ -38,7 +38,6 @@
 #compare-map-key .baseline{color:#dbe6f3}
 #compare-map-key .vehicle{color:#70b5ff}
 #compare-map-key small{display:block;font-size:10px;color:#c2cddd;margin-top:7px;line-height:1.5}
-body.route-comparing #dispatch-fab{top:auto;bottom:25px;right:65px;width:48px;height:48px}
 @media(max-width:820px){
   #compare-map-key{top:calc(47% + 10px);left:10px;right:10px;max-width:none;padding:9px 11px}
   #compare-map-key>b{font-size:11px;margin-bottom:6px}

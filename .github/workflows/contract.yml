@@ -37,6 +37,21 @@ jobs:
   contract-shared:
     name: contract-shared
     runs-on: ubuntu-latest
+    services:
+      # 실제 자료가 없는 일회성 CI DB. 아래 비밀번호는 시험 전용 합성 값이다.
+      postgres:
+        image: postgres:18.6-bookworm
+        env:
+          POSTGRES_DB: firelane_api_test_ci
+          POSTGRES_USER: firelane_admin
+          POSTGRES_PASSWORD: synthetic-ci-admin-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U firelane_admin -d firelane_api_test_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -166,7 +181,10 @@ jobs:
           node tools/web_boot_check.mjs --roi-photo
 
       - name: 출발·도착 경로 및 패널 회귀
-        run: node --test tests/web_route.test.mjs tests/web_od_state.test.mjs tests/web_route_choices.test.mjs tests/web_route_layering.test.mjs tests/web_segment_layering.test.mjs tests/web_route_overlay.test.mjs tests/web_demo_isolation.test.mjs tests/web_tools.test.mjs tests/web_toggles.test.mjs tests/web_cctv_photos.test.mjs tests/web_cctv_photo_support.test.mjs tests/web_photo_road.test.mjs tests/web_photo_zoom.test.mjs tests/web_marker_photos.test.mjs tests/web_ai_routing.test.mjs
+        run: node --test tests/web_route.test.mjs tests/web_od_state.test.mjs tests/web_apartment_candidates.test.mjs tests/web_building_places.test.mjs tests/web_places.test.mjs tests/web_route_choices.test.mjs tests/web_route_layering.test.mjs tests/web_segment_layering.test.mjs tests/web_route_overlay.test.mjs tests/web_demo_isolation.test.mjs tests/web_tools.test.mjs tests/web_toggles.test.mjs tests/web_cctv_photos.test.mjs tests/web_cctv_photo_support.test.mjs tests/web_photo_road.test.mjs tests/web_photo_zoom.test.mjs tests/web_marker_photos.test.mjs tests/web_ai_routing.test.mjs
+
+      - name: 사진 통행 판단 임시 저장·경로 회귀
+        run: node --test tests/web_manual_judgments.test.mjs tests/web_photo_review.test.mjs tests/web_photo_judgment_ui.test.mjs tests/web_manual_review_routing.test.mjs
 
       - name: 사진 AI·ROI·참고 폭 회귀
         run: node --test tests/web_road_roi.test.mjs tests/web_road_roi_ui.test.mjs tests/web_roi_photo.test.mjs tests/web_segmentation_line.test.mjs tests/web_segmentation_line_ui.test.mjs tests/web_segmentation_preview.test.mjs tests/web_segmentation_preview_ui.test.mjs tests/web_vehicle_width.test.mjs tests/web_vehicle_width_ui.test.mjs tests/road_minimum.test.mjs tests/width_pipeline.test.mjs tests/web_road_widths.test.mjs
@@ -200,6 +218,42 @@ jobs:
 
       - name: 전체 테스트
         run: uv run pytest -q
+
+      - name: PostgreSQL 시험용 실행 계정 준비
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: "5432"
+          PGDATABASE: firelane_api_test_ci
+          PGUSER: firelane_admin
+          PGPASSWORD: synthetic-ci-admin-only
+        run: |
+          uv run python - <<'PY'
+          import psycopg
+          from psycopg import sql
+
+          try:
+              with psycopg.connect("") as connection:
+                  for role, password in (
+                      ("firelane_api", "synthetic-ci-api-only"),
+                      ("firelane_readonly", "synthetic-ci-readonly-only"),
+                  ):
+                      connection.execute(sql.SQL(
+                          "CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
+                          "NOREPLICATION PASSWORD {}"
+                      ).format(sql.Identifier(role), sql.Literal(password)))
+                  connection.execute("REVOKE CREATE ON SCHEMA public FROM PUBLIC")
+                  connection.execute("REVOKE CREATE ON DATABASE firelane_api_test_ci FROM PUBLIC")
+          except psycopg.Error:
+              raise SystemExit("CI 시험용 DB 계정 준비 실패: 연결 정보는 출력하지 않습니다.") from None
+          PY
+
+      - name: API 실제 PostgreSQL 동시 요청·복구·권한 검사
+        # 시험 fixture가 별도 DB에 실제 migration 권한을 적용한다.
+        # 일반 전체 테스트에는 DSN을 주입하지 않아 DB 검사를 중복 실행하지 않는다.
+        env:
+          FIRELANE_API_TEST_ADMIN_DSN: postgresql://firelane_admin:synthetic-ci-admin-only@127.0.0.1:5432/firelane_api_test_ci
+          FIRELANE_API_TEST_API_DSN: postgresql://firelane_api:synthetic-ci-api-only@127.0.0.1:5432/firelane_api_test_ci
+        run: uv run pytest tests/test_api_postgres.py -q
 
   # ── CODEOWNERS의 !strict 경로. 소유자 수와는 별개다 ──────────
   contract-strict:

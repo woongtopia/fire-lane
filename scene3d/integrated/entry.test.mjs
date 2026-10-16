@@ -12,8 +12,9 @@ const moduleSources=(source)=>[...source.matchAll(/<script\s+type="module"\s+src
 test('통합 HTML은 공유 차량 컨트롤러의 기존 DOM 접점을 빠짐없이 제공한다',()=>{
   const actual=ids(html);
   assert.equal(new Set(actual).size,actual.length,'DOM ID 중복');
-  // 통합 화면은 dropdown 대신 검색·방향 picker, 닫기 대신 본문 접기를 쓴다.
-  for (const id of ids(legacy).filter((id)=>!['camera','close-preview'].includes(id))) assert.ok(actual.includes(id),`기존 접점 누락: ${id}`);
+  // 통합 화면은 검색·본문 접기·객체 우클릭 회전을 쓰며 공용 바인더는 제거한 버튼을 선택적으로 연결한다.
+  for (const id of ids(legacy).filter((id)=>!['camera','close-preview','focus','rotate','rotate-left'].includes(id))) assert.ok(actual.includes(id),`기존 접점 누락: ${id}`);
+  for (const id of ['focus','rotate','rotate-left']) assert.ok(!actual.includes(id),`제거한 버튼 잔존: ${id}`);
   assert.ok(ids(legacy).includes('camera'));
   assert.ok(!actual.includes('camera'));
   for (const id of ['camera-picker','camera-search','camera-clear','camera-result-count','camera-results',
@@ -51,6 +52,20 @@ test('방향·촬영설정·근거는 미리보기 카드에 있고 왼쪽 중�
   assert.match(source,/toggleElements:\[\$\('settings-details'\),\$\('source-details'\)\]/);
   assert.match(source,/directionRoot:\$\('camera-directions'\)/);
   assert.ok(ids(legacy).includes('close-preview'),'기존 차량 화면 닫기 유지');
+});
+
+test('CCTV 검색은 명시적으로 제출하고 지점 목록·페이지는 기본 접힘 안에 둔다',()=>{
+  const form=html.match(/<form id="camera-search-form"[^>]*>([\s\S]*?)<\/form>/)?.[1];
+  const disclosure=html.match(/<details id="camera-results-disclosure"([^>]*)>([\s\S]*?)<\/details>/);
+  assert.ok(form,'CCTV 검색 폼이 있어야 한다');
+  assert.match(form,/id="camera-search-submit"[^>]*type="submit"[^>]*disabled>이동<\/button>/);
+  assert.match(form,/id="camera-clear"[^>]*type="button"/);
+  assert.ok(disclosure,'선택 가능한 목록은 유지한다');
+  assert.doesNotMatch(disclosure[1],/\bopen\b/,'목록은 기본 접힘');
+  for(const id of ['camera-results','camera-pagination']) assert.ok(ids(disclosure[2]).includes(id));
+  for(const id of ['camera-result-count','camera-no-results','camera-outside-results']) {
+    assert.ok(!ids(disclosure[2]).includes(id),`접혀도 안내가 읽혀야 한다: ${id}`);
+  }
 });
 
 test('두 화면은 원본 GIS 좌표 보존과 도로 임시 배치·N방향을 구분한다',()=>{
@@ -118,4 +133,30 @@ test('통합 시작 화면은 차량 0대이며 초기 표시 단계에서 차�
   const end=source.indexOf('\n}',start);
   assert.ok(start>=0 && end>start,'초기 화면 표시 단계가 변경되면 검사를 함께 갱신한다.');
   assert.doesNotMatch(source.slice(start,end),/\b(?:commitAdd|state\.add|layer\.add)\s*\(/);
+});
+
+test('통합 시작은 GCTV3의 도로 표시 위치를 지면 중심으로 위에서 보고 시점 버튼도 맞춘다',()=>{
+  const source=readFileSync(new URL(moduleSources(html)[0],entry),'utf8');
+  const modeStart=source.indexOf('  const changeView=');
+  const modeEnd=source.indexOf('\n',modeStart);
+  const start=source.indexOf('    const initialCamera=');
+  const end=source.indexOf('    if (failed || disposed) return;',start);
+  assert.ok(modeStart>=0 && start>=0 && end>start);
+  const run=new Function('cameras','roadSites','view','cancel','$',
+    source.slice(modeStart,modeEnd)+'\n'+source.slice(start,end));
+  // 등록 순서가 화면의 GCTV 번호이며 원본 위치와 도로 표시 위치는 구별한다.
+  const cameras=[{id:'first',position:[0,0]},{id:'second',position:[20,20]},
+    {id:'third',position:[40,40]},{id:'fourth',position:[80,80]}];
+  const roadSites=new Map(cameras.map((camera,i)=>[camera.id,{trial_position:[i*20+1,i*20-2]}]));
+  const original=structuredClone({cameras,roadSites}), calls=[], attributes=new Map();
+  const view={setMode:mode=>calls.push(['mode',mode]),focus:(point,span)=>calls.push(['focus',point,span])};
+  const $=id=>({setAttribute:(key,value)=>attributes.set(`${id}:${key}`,value)});
+  run(cameras,roadSites,view,()=>calls.push(['cancel']),$);
+  assert.deepEqual(calls,[['cancel'],['mode','top'],['focus',[41,38],180]]);
+  assert.equal(attributes.get('top:aria-pressed'),'true');
+  assert.equal(attributes.get('perspective:aria-pressed'),'false');
+  assert.deepEqual({cameras,roadSites},original,'원본 GCTV 좌표나 촬영 방향은 수정하지 않는다');
+  calls.length=0;
+  assert.throws(()=>run(cameras,new Map(),view,()=>calls.push(['cancel']),$),/GCTV3/);
+  assert.deepEqual(calls,[],'시작 기준이 없으면 임의 지점으로 대체하지 않는다');
 });

@@ -2,6 +2,7 @@
    mask.geojson은 전체 세계에서 지도 스코프를 뺀 영역이다.
    동명동과 안전센터 접근 회랑을 포함한 지도 내부에는 음영을 더하지 않는다. */
 import { S } from "../state.js";
+import { addBuildingPlaces } from "./building-places.js";
 
 export function addMask(mask){
   S.map.addSource("mask",{type:"geojson",data:mask});
@@ -26,4 +27,5 @@ export function addBuildings(bld){
       "fill-extrusion-height":["interpolate",["linear"],["zoom"],13.6,0,14.4,["get","h"]],
       "fill-extrusion-opacity":.88,
       "fill-extrusion-vertical-gradient":true}});
+  addBuildingPlaces(bld);
 }

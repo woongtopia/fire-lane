@@ -251,7 +251,8 @@ test("local full snapshot preserves all registered positions and the old sixteen
   assert.deepEqual(site.roads.filter((r) => r.width_review).map((r) =>
     [r.seg_id, r.width_review.status, r.width_review.width_m]).sort(),
   [["DM00935", "USER_MAP_WIDTH_ESTIMATE", 9.75], ["DM00936", "USER_MAP_WIDTH_ESTIMATE", 9.75],
-    ["DM03263", "GIS_WIDTH_CONNECTION_REVIEW", 9.69]]);
+    ["DM03264", "GIS_WIDTH_CONNECTION_REVIEW", 9.69]]);
+  assert.equal(site.roads.find((road) => road.seg_id === "DM03264").source_id, "DM-193453-283738-367J");
   const fallbackIndices = [51,65,67,68,0,4,5,8,10,12,14,17,18,19,22,26,32,33,37,38,39,42,43,44,
     48,55,57,59,60,64,66,69,72,73,77,80,81,85,86,90,91,94,95,96,103];
   const roadDirections = deriveRoadDirections(cameras.filter((source) => !fallbackIndices.includes(source.source_feature_index)),
