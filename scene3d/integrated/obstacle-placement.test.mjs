@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {createTrialState} from '../vehicles/playground/state.js';
+import {syntheticTrialRoad} from '../fixtures/trial-road.js';
 import {isFireEngineProfile} from '../vehicles/catalog.js';
 import {cubeFromGroundDrag} from '../vehicles/playground/obstacle-drag.js';
 import {createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG} from '../app/press.js';
@@ -48,7 +49,8 @@ function fixture({site={bounds:[-40,-40,40,40],buildings:[]},existing=false}={})
   canvas.setPointerCapture=id=>captures.add(id);
   canvas.hasPointerCapture=id=>captures.has(id);
   canvas.releasePointerCapture=id=>{captures.delete(id);canvas.emit('lostpointercapture',{pointerId:id});};
-  const state=createTrialState({site:{kind:'SYNTHETIC_FIXTURE',...site},
+  const state=createTrialState({site:{kind:'SYNTHETIC_FIXTURE',...site,
+    ...(site.roads===undefined?{roads:syntheticTrialRoad(site.bounds)}:{})},
     profile:{model_id:'synthetic-car',name:'합성 차량',dimensions_m:{length:4,body_width:1.8,mirror_width:2,height:1.5}}});
   const failures=[],candidates=[];
   let failAdd=false,renderFailure=false,groundEnabled=true,handleHit=false,pickedId=null;

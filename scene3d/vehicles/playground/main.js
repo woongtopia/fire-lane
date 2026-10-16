@@ -117,13 +117,13 @@ function setMode(next) {
     $(id)?.setAttribute('aria-pressed', String(next === 'add' && fireEngine === isFireEngine));
   }
   $('add-obstacle')?.setAttribute('aria-pressed', String(next === 'obstacle'));
-  if ($('obstacle-size')) $('obstacle-size').textContent = next === 'obstacle' ? '지면을 끌어 크기를 정하세요.' : '';
+  if ($('obstacle-size')) $('obstacle-size').textContent = next === 'obstacle' ? '도로 위에서 끌어 크기를 정하세요.' : '';
   $('move').setAttribute('aria-pressed', String(next === 'move'));
   $('cancel').hidden = next === 'idle';
   $('instruction').textContent = next === 'add'
-    ? '추가할 지면을 클릭하세요. 초록색은 시험 조건을 통과한 위치, 빨간색은 겹침 등으로 추가할 수 없는 위치입니다.'
-    : next === 'obstacle' ? '지면의 한 모서리에서 끌어 정육면체 크기를 정하세요. 놓으면 확정하고 Esc로 취소합니다.'
-    : next === 'move' ? '선택한 객체를 옮길 지면을 클릭하세요. Esc를 누르면 원위치로 돌아갑니다.'
+    ? '도로 위를 클릭하세요. 객체 전체가 도로 안에 있어야 합니다. 초록색은 배치 가능, 빨간색은 도로 이탈·겹침 등으로 배치 불가입니다.'
+    : next === 'obstacle' ? '도로 위 한 모서리에서 끌어 정육면체 크기를 정하세요. 전체가 도로 안에 있어야 하며 Esc로 취소합니다.'
+    : next === 'move' ? '객체 전체가 들어갈 도로 위를 클릭하세요. Esc를 누르면 원위치로 돌아갑니다.'
       : next === 'rotate' ? '마우스를 끌어 방향을 조정하세요. 놓으면 확정하고 Esc로 취소합니다.'
         : integrated ? '선택 객체 우클릭 드래그: 회전 · WASD: 화면 이동'
           : '객체는 끌어 이동하고, 선택한 객체 둘레의 보라색 고리는 끌어 회전하세요.';
@@ -521,11 +521,11 @@ function bindPointer() {
     $('viewport').dataset.dragging='false';
     if (previous.kind==='obstacle') {
       if (previous.moved && candidate?.check.ok) commitObstacle(candidate);
-      else {setMode('idle');say('유효한 크기·위치를 정하지 않아 장애물을 추가하지 않았습니다.','error');}
+      else {setMode('idle');say(candidate?.check.reason || '유효한 크기·위치를 정하지 않아 장애물을 추가하지 않았습니다.','error');}
     } else if (previous.moved && candidate?.check.ok) commitMove(selectedId,candidate.point);
     else {
       setMode('idle');
-      if (previous.moved) say('이동할 수 없는 위치라 기존 배치를 유지했습니다.','error');
+      if (previous.moved) say(candidate?.check.reason || '이동할 수 없는 위치라 기존 배치를 유지했습니다.','error');
     }
     view.controls.enabled=true;
     syncUndo();
@@ -614,6 +614,7 @@ async function initialize() {
   view=createTrialView({THREE,OrbitControls,container:$('viewport'),site,gisAppearance:integrated,onFailure:fail,
     navigation:integrated,canNavigate:()=>mode==='idle' && !drag && rotatePointerId===null && !failed && !disposed});
   if (failed || disposed) { view.dispose(); return; }
+  state.setRoads(view.getPlacementRoads());
   layer=createVehicleLayer({THREE,scene:view.scene,models});
   const previewClipElements=[$('preview-card'), ...(integrated ? [$('preview-body')] : [])];
   display=createCctvDisplay({THREE,scene:view.scene,renderer:view.renderer},{cameras,roadSites,previewElement:$('preview-screen'),previewClipElements});
@@ -796,7 +797,14 @@ async function initialize() {
     cleanups.push(()=>previewCard.dispose());
     // 공용 전환 UI는 예외를 호출자에게 돌려주므로 통합 화면의 기존 실패 경로로 연결한다.
     const appearanceView={
-      setGisAppearance(next) { try { view.setGisAppearance(next); } catch (error) { fail(error); } },
+      setGisAppearance(next) {
+        try {
+          cancel();
+          const result=state.setRoads(view.getPlacementRoads(next));
+          if (!result.ok) { say(`표시 전환 불가 · ${result.reason}`,'error'); return; }
+          view.setGisAppearance(next);
+        } catch (error) { fail(error); }
+      },
       getGisAppearance:()=>view.getGisAppearance(),
     };
     cleanups.push(bindAppearanceControls({button:$('appearance-toggle'),note:$('appearance-note'),
@@ -825,15 +833,15 @@ async function initialize() {
     cancel();chooseModel($(id).value);
     say(`${profile.short_name || profile.name} 선택 · 추가 버튼을 누른 뒤 위치를 지정하세요.`,'trial');
   });
-  listen($('add'),'click',()=>{cancel();chooseModel($('vehicle-model').value);setMode('add');say('차량을 추가할 빈 지면을 클릭하세요.','trial');});
+  listen($('add'),'click',()=>{cancel();chooseModel($('vehicle-model').value);setMode('add');say('차량 전체가 들어갈 도로 위를 클릭하세요.','trial');});
   for(const [id,selectId] of [['add-fire-engine','fire-engine-model'],['add-general-vehicle','vehicle-model']]) {
     if($(id))listen($(id),'click',()=>{
       cancel();chooseModel($(selectId).value);
-      setMode('add');say(`${profile.short_name || profile.name}을 추가할 빈 지면을 클릭하세요.`,'trial');
+      setMode('add');say(`${profile.short_name || profile.name} 전체가 들어갈 도로 위를 클릭하세요.`,'trial');
     });
   }
   if($('add-obstacle'))listen($('add-obstacle'),'click',()=>{
-    cancel();setMode('obstacle');say('지면을 끌어 정육면체 장애물의 크기를 정하세요.','trial');
+    cancel();setMode('obstacle');say('도로 위에서 끌어 정육면체 장애물의 크기를 정하세요.','trial');
   });
   listen($('quick-add'),'click',()=>{
     cancel();
@@ -843,7 +851,7 @@ async function initialize() {
     if(commitAdd(pick.point,pick.heading))view.focus(pick.point,24);
   });
   listen($('cancel'),'click',()=>{cancel();say('조작을 취소했습니다.');});
-  listen($('move'),'click',()=>{if(selectedId){cancel();setMode('move');say('차량을 옮길 지면을 클릭하세요.','trial');}});
+  listen($('move'),'click',()=>{if(selectedId){cancel();setMode('move');say('객체 전체가 들어갈 도로 위를 클릭하세요.','trial');}});
   listen($('delete'),'click',deleteSelected);
   if($('rotate'))listen($('rotate'),'click',()=>rotateBy(ROTATE_STEP_DEG));
   if($('rotate-left'))listen($('rotate-left'),'click',()=>rotateBy(-ROTATE_STEP_DEG));

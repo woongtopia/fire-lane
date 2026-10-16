@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {createTrialState} from '../vehicles/playground/state.js';
+import {syntheticTrialRoad} from '../fixtures/trial-road.js';
 import {yawForHeading} from '../view/ground-frame.js';
 import {readAngleInput,rotateKey,ROTATE_STEP_DEG} from '../app/press.js';
 
@@ -43,8 +44,9 @@ function fixture(htmlPath='./index.html') {
     .map(([,tag,id])=>[id,element(tag.toUpperCase())]));
   const get=id=>{assert.ok(nodes.has(id),`화면의 DOM 접점: ${id}`);return nodes.get(id);};
   const document={activeElement:null,createElement:tag=>element(tag.toUpperCase()),querySelectorAll:()=>[]};
+  const bounds=[-40,-40,40,40];
   const state=createTrialState({
-    site:{kind:'SYNTHETIC_FIXTURE',bounds:[-40,-40,40,40],buildings:[]},
+    site:{kind:'SYNTHETIC_FIXTURE',bounds,buildings:[],roads:syntheticTrialRoad(bounds)},
     profile:{model_id:'synthetic-car',name:'합성 시험 차량',dimensions_m:{length:4,body_width:1.8,mirror_width:2,height:1.5}},
   });
   const records=new Map(), failures=[];

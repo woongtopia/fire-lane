@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { buildCaptureMetadata, openCaptureFolder, readCaptureAvailability, saveCaptureFrame } from "./capture-client.js";
 import { VEHICLE_CATALOG } from "../vehicles/catalog.js";
 import { createTrialState } from "../vehicles/playground/state.js";
+import { syntheticTrialRoad } from "../fixtures/trial-road.js";
 
 const response = (data, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => data });
 const saved = { filename: "GCTV_14_20261014_153000.png", directory: "/tmp/test-captures", width: 1920, height: 1080 };
@@ -62,7 +63,7 @@ test("capture metadata is a deep snapshot of the selected camera, trial obstacle
     gctvNumber: 14, capturedAt: "2026-10-14T06:30:00.000Z", appearanceMode: "realistic",
     placementSnapshot: { placements: [{ id: "trial-obstacle-1", source_kind: "OBSTACLE_TRIAL",
       object_role: "obstruction", center_m: [4, 5], dimensions_m: { length: 2, width: 2, height: 2 } }],
-      value_status: "TEST", road_check: "NOT_CHECKED" },
+      value_status: "TEST", area_basis: "DISPLAY_ROAD_SURFACE", road_check: "DISPLAY_ROAD_UNION_CONTAINMENT" },
     site: { kind: "REAL_GIS_REVIEW", version: 1, frame: { units: "m" }, bounds: [-50, -50, 50, 50],
       sources: [{ path: "segments.geojson", sha256: "a".repeat(64) }],
       area_expansion: { selection: { scope_sha256: "b".repeat(64) } } },
@@ -82,6 +83,8 @@ test("capture metadata is a deep snapshot of the selected camera, trial obstacle
   assert.equal(metadata.camera.settings_status, "TRIAL_NOT_FIELD_VERIFIED");
   assert.equal(metadata.camera.lens_distortion, "NOT_APPLIED_UNCALIBRATED");
   assert.equal(metadata.placement_snapshot.placements[0].dimensions_m.length, 2);
+  assert.equal(metadata.placement_snapshot.area_basis, "DISPLAY_ROAD_SURFACE");
+  assert.equal(metadata.placement_snapshot.road_check, "DISPLAY_ROAD_UNION_CONTAINMENT");
   assert.equal(metadata.scene.sources[0].sha256, "a".repeat(64));
   assert.equal(metadata.scene.gis_expansion_sha256, "e".repeat(64));
   assert.equal(metadata.validation.passability, null);
@@ -91,8 +94,8 @@ test("capture metadata is a deep snapshot of the selected camera, trial obstacle
 test("capture uploads all three fire engines with the original dimensions and representative versus upper-limit sources", async () => {
   const profiles = VEHICLE_CATALOG.filter((item) => item.role === "fire_engine")
     .map((item) => JSON.parse(readFileSync(new URL(`../vehicles/generated/${item.profileFile}`, import.meta.url), "utf8")));
-  const site = { kind: "REAL_GIS_REVIEW", version: 1, frame: { units: "m" },
-    bounds: [-100, -100, 100, 100], sources: [], buildings: [] };
+  const site = { kind: "SYNTHETIC_FIXTURE", version: 1, frame: { units: "m" },
+    bounds: [-100, -100, 100, 100], sources: [], buildings: [], roads: syntheticTrialRoad([-100, -100, 100, 100]) };
   const state = createTrialState({ site, profiles });
   const records = profiles.map((profile, index) => {
     const result = state.add([20 * index, 0], 0, undefined, profile.model_id);

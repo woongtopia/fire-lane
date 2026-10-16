@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {createTrialState} from '../vehicles/playground/state.js';
+import {syntheticTrialRoad} from '../fixtures/trial-road.js';
 import {isFireEngineProfile} from '../vehicles/catalog.js';
 import {createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG} from '../app/press.js';
 
@@ -63,7 +64,8 @@ function fixture({heading=0,site={bounds:[-40,-40,40,40],buildings:[]},neighbor=
     canvas.emit('lostpointercapture',{pointerId:id});
   };
   const state=createTrialState({
-    site:{kind:'SYNTHETIC_FIXTURE',...site},
+    site:{kind:'SYNTHETIC_FIXTURE',...site,
+      ...(site.roads===undefined?{roads:syntheticTrialRoad(site.bounds)}:{})},
     profile:{model_id:'synthetic-car',name:'합성 시험 차량',dimensions_m:{length:4,body_width:1.8,mirror_width:2,height:1.5}},
   });
   const records=new Map(),failures=[],moves=[],candidates=[],handlePicks=[];

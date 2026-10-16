@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createTrialView } from "./view.js";
+import { buildRoadJunctionDisplay } from "../../gis/road-junctions.js";
 
 // GIS 모듈의 자원/속성 대역과 같은 경계만 기록한다. 실제 삼각분할·GPU 화질은 검증하지 않는다.
 function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
@@ -187,6 +188,19 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
   return { THREE, OrbitControls, container, site, resources, objects, controlsList, observers, window, document,
     create: (options = {}) => createTrialView({ THREE, OrbitControls, container, site, ...options }) };
 }
+
+test("배치 도로는 각 표시 모드에서 그린 면과 같고 전환해도 원자료는 보존한다", (t) => {
+  const f = fixture(t), before = structuredClone(f.site), view = f.create({ gisAppearance: true });
+  assert.equal(view.getGisAppearance(), "realistic");
+  assert.deepEqual(view.getPlacementRoads(), buildRoadJunctionDisplay(f.site.roads).roads);
+  const realistic = view.getPlacementRoads();
+  view.setGisAppearance("data");
+  assert.equal(view.getPlacementRoads(), f.site.roads);
+  assert.equal(view.getPlacementRoads("realistic"), realistic, "그리기에서 준비한 동일 도로를 재사용한다");
+  assert.throws(() => view.getPlacementRoads("unknown"));
+  assert.deepEqual(f.site, before);
+  view.dispose(); assertReleased(f);
+});
 
 test("통합 화면은 이동 3배·회전 0.5배·WASD를 연결하며 종료하면 전역 키 구독도 정리한다", (t) => {
   const original = fixture(t), plain = original.create();

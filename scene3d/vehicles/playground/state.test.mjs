@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createTrialState } from "./state.js";
 import { EDIT_KIND, HISTORY_LIMIT, UNDO_ERROR } from "../../core/history.js";
+import { syntheticTrialRoad } from "../../fixtures/trial-road.js";
 
 // 모든 위치·건물은 상태/기하 검사 전용 합성 자료다. 실제 GIS·현장 정확도 검사가 아니다.
 const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
 const inputs = () => ({
-  site: { kind: "SYNTHETIC_FIXTURE", bounds: [-40, -40, 40, 40], buildings: [] },
+  site: { kind: "SYNTHETIC_FIXTURE", bounds: [-40, -40, 40, 40], buildings: [],
+    roads: syntheticTrialRoad([-40, -40, 40, 40]) },
   profile: { dimensions_m: { length: 4.485, body_width: 1.855, mirror_width: 2.1, height: 1.635 } },
 });
 function deepFreeze(value) {
@@ -203,8 +205,8 @@ test("삭제 후 ID를 재사용하지 않고 서로 다른 시험 상태는 독
   const fresh = createTrialState(inputs());
   assert.equal(fresh.snapshot().placements.length, 0);
   assert.equal(fresh.snapshot().storage, "MEMORY_ONLY");
-  assert.equal(fresh.snapshot().area_basis, "SITE_DISPLAY_BOUNDS");
-  assert.equal(fresh.snapshot().road_check, "NOT_CHECKED");
+  assert.equal(fresh.snapshot().area_basis, "DISPLAY_ROAD_SURFACE");
+  assert.equal(fresh.snapshot().road_check, "DISPLAY_ROAD_UNION_CONTAINMENT");
 });
 
 test("건물 외곽·내부 구멍을 피하되 떨어진 다중면 사이를 잘못 이어 막지 않는다", () => {
@@ -235,13 +237,20 @@ test("중심이 안쪽이어도 전체 미러 폭·차량 길이가 범위를 �
   assert.equal(state.check([0, 0], 360).ok, true);
 });
 
-test("도로 허용 판정은 하지 않고 화면 범위의 경계 접촉은 허용한다", () => {
-  const data = inputs();
-  data.site.roads = [];
-  data.site.bounds = [-1.05, -2.2425, 1.05, 2.2425];
-  const state = createTrialState(data);
-  assert.equal(state.add([0, 0], 0).ok, true);
-  assert.equal(state.snapshot().road_check, "NOT_CHECKED");
+test("화면 범위 안이어도 도로 자료가 없으면 차량·장애물 배치를 거부한다", () => {
+  for (const roads of [undefined, []]) {
+    const data = inputs();
+    data.site.roads = roads;
+    data.site.bounds = [-1.05, -2.2425, 1.05, 2.2425];
+    let state;
+    assert.doesNotThrow(() => { state = createTrialState(data); }, "도로 누락 때문에 화면 준비 자체를 중단하지 않는다");
+    const before = state.snapshot();
+    assert.equal(state.add([0, 0], 0, () => assert.fail("도로가 없으면 차량 표시를 적용하지 않는다")).ok, false);
+    assert.equal(state.addObstacle([0, 0], 1, () => assert.fail("도로가 없으면 장애물 표시를 적용하지 않는다")).ok, false);
+    assert.deepEqual(state.snapshot(), before);
+    assert.equal(state.undoInfo().count, 0);
+    assert.equal(state.snapshot().road_check, "DISPLAY_ROAD_UNION_CONTAINMENT");
+  }
 });
 
 test("비유한 좌표·방향·누락값·잘못된 배열을 거부하고 입력 기본값을 추측하지 않는다", () => {

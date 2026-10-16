@@ -6,6 +6,7 @@ import {JSDOM} from 'jsdom';
 import {DEFAULT_FIRE_ENGINE_MODEL_ID, VEHICLE_CATALOG, isFireEngineProfile, vehicleSourceSummary} from '../vehicles/catalog.js';
 import {formatMillimeters} from '../vehicles/display-units.js';
 import {createTrialState} from '../vehicles/playground/state.js';
+import {syntheticTrialRoad} from '../fixtures/trial-road.js';
 
 // 실제 HTML과 main의 선택·추가 연결 코드를 실행한다. GLB 로딩·GPU는 대역이며 원본 제원 확인 검사는 아니다.
 const source = readFileSync(new URL('../vehicles/playground/main.js', import.meta.url), 'utf8');
@@ -41,12 +42,13 @@ async function fixture(t, {integrated = true, requested = ''} = {}) {
   const dom = new JSDOM(html, {url:`http://localhost/${requested ? `?model=${requested}` : ''}`});
   t.after(() => dom.window.close());
   const {document} = dom.window, profiles = syntheticProfiles(), placed = [], loaded = [], validated = [];
+  const bounds=[-100, -100, 100, 100];
   const context = {
     document, location: dom.window.location, URLSearchParams, integrated, disposed: false,
     $: (id) => document.getElementById(id), profiles, models: [], profile: null, selectedModelId: null,
     selectedId: null, mode: 'idle', pending: null, rotatePointerId: null,
     DEFAULT_FIRE_ENGINE_MODEL_ID, VEHICLE_CATALOG, isFireEngineProfile, vehicleSourceSummary, formatMillimeters,
-    state: createTrialState({site:{bounds:[-100, -100, 100, 100],buildings:[]}, profiles}),
+    state: createTrialState({site:{bounds,buildings:[],roads:syntheticTrialRoad(bounds)}, profiles}),
     layer: {clearCandidate() {}, add: (record) => placed.push(structuredClone(record))},
     view: {controls:{enabled:true}, render() {}}, syncUndo() {},
     say(message) { document.getElementById('status').textContent = message; },

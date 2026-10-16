@@ -323,6 +323,10 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   return {
     scene, camera, renderer, controls, render, setMode, focus, fitAll, fitPoints, project, groundPick, groundPlanePick, rayAt,
     setGisAppearance, getGisAppearance: () => appearanceMode,
+    getPlacementRoads(next = appearanceMode) {
+      if (!["data", "realistic"].includes(next)) throw new Error("지원하지 않는 표시 방식입니다.");
+      return gis.roadDisplay[next];
+    },
     domElement: renderer.domElement,
     setAfterRender(callback) { afterRender = typeof callback === "function" ? callback : null; },
     dispose,
