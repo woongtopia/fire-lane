@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import io
 import json
@@ -14,7 +15,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
-from starlette.requests import Request
+from starlette.requests import ClientDisconnect, Request
+from starlette.responses import StreamingResponse
 
 from contracts.api_v1 import OPERATE, READ, STORAGE_STATUS_ERRORS, STORAGE_STATUSES
 from firelane_api.app import create_app
@@ -25,6 +27,8 @@ from firelane_api.routing import api_router
 from firelane_api.storage import (
     OBJECT_KINDS,
     ObjectStorage,
+    OpenedObject,
+    StorageUnavailable,
     StoredObjectRef,
     confirm_privacy_review,
     inspect_upload,
@@ -377,6 +381,160 @@ def test_viewer_receives_private_uncached_bytes_without_storage_location():
     assert response.headers["content-length"] == str(len(content))
     assert response.headers["x-content-type-options"] == "nosniff"
     assert key not in str(response.headers) and "location" not in response.headers
+
+
+def tracked_content_response(monkeypatch, *, read_error=None):
+    """실제 응답 수명 동안 합성 저장소의 읽기·닫기 횟수를 관찰한다."""
+    library = Library()
+    _, content = library.add("photo-1")
+    original_open = library.store.open
+    observed = {"chunks": 0, "closed": 0}
+
+    def tracked_open(*args, **kwargs):
+        opened = original_open(*args, **kwargs)
+
+        def chunks():
+            for chunk in (content[:1], content[1:]):
+                observed["chunks"] += 1
+                yield chunk
+                if read_error is not None:
+                    raise read_error
+
+        def close():
+            observed["closed"] += 1
+            opened.close()
+
+        return OpenedObject(opened.stat, chunks(), close)
+
+    monkeypatch.setattr(library.store, "open", tracked_open)
+    app = content_app(library)
+    request = Request({
+        "type": "http", "method": "GET", "path": "/api/v1/test-photos/photo-1/content",
+        "headers": [(b"authorization", b"Bearer synthetic-viewer"), (b"x-dataset-id", b"real")],
+        "app": app,
+    })
+    response = app.state.object_storage.content_response(request, library.refs["photo-1"])
+    return response, observed, content
+
+
+@pytest.mark.parametrize("spec_version", ["2.3", "2.4"])
+def test_content_stream_closes_once_after_complete_delivery(monkeypatch, spec_version):
+    response, observed, content = tracked_content_response(monkeypatch)
+
+    async def run():
+        sent = []
+
+        async def receive():
+            await asyncio.Future()  # 정상 전달이 끝날 때까지 연결을 유지한다.
+
+        async def send(message):
+            sent.append(message)
+
+        await response({"type": "http", "asgi": {"spec_version": spec_version}}, receive, send)
+        assert b"".join(message.get("body", b"") for message in sent) == content
+        assert observed == {"chunks": 2, "closed": 1}
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(("spec_version", "stage", "interruption"), [
+    ("2.3", "start", "disconnect"),
+    ("2.3", "body", "disconnect"),
+    ("2.4", "start", "send_error"),
+    ("2.4", "body", "send_error"),
+    ("2.4", "start", "cancel"),
+    ("2.4", "body", "cancel"),
+])
+def test_content_stream_closes_once_on_interruption(monkeypatch, spec_version, stage, interruption):
+    response, observed, _ = tracked_content_response(monkeypatch)
+
+    async def run():
+        reached = asyncio.Event()
+
+        async def receive():
+            await reached.wait()
+            return {"type": "http.disconnect"}
+
+        async def send(message):
+            if message["type"] == f"http.response.{stage}":
+                reached.set()
+                if interruption == "send_error":
+                    raise OSError("synthetic client disconnect")
+                await asyncio.Future()  # 다음 청크를 읽지 않고 연결 종료·취소를 기다린다.
+
+        task = asyncio.create_task(response(
+            {"type": "http", "asgi": {"spec_version": spec_version}}, receive, send,
+        ))
+        if interruption == "cancel":
+            await asyncio.wait_for(reached.wait(), timeout=5)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        elif interruption == "send_error":
+            with pytest.raises(ClientDisconnect):
+                await task
+        else:
+            await task
+        # 응답·반복자를 보관한 채 확인한다. GC나 이벤트 루프 종료의 정리에 기대지 않는다.
+        assert observed == {"chunks": int(stage == "body"), "closed": 1}
+
+    asyncio.run(run())
+
+
+def test_content_stream_closes_once_and_preserves_read_failure(monkeypatch, caplog):
+    failure = StorageUnavailable("read_failed")
+    response, observed, _ = tracked_content_response(monkeypatch, read_error=failure)
+
+    async def run():
+        async def receive():
+            pytest.fail("ASGI 2.4 응답은 receive를 사용하지 않습니다.")
+
+        async def send(message):
+            pass
+
+        with pytest.raises(StorageUnavailable) as caught:
+            await response({"type": "http", "asgi": {"spec_version": "2.4"}}, receive, send)
+        assert caught.value is failure
+        assert observed == {"chunks": 1, "closed": 1}
+
+    with caplog.at_level(logging.INFO, logger=AUDIT_LOGGER):
+        asyncio.run(run())
+    assert any("event=storage_object" in record.getMessage()
+               and "reason=read_failed" in record.getMessage()
+               for record in caplog.records if record.name == AUDIT_LOGGER)
+
+
+def test_content_stream_closes_once_if_response_construction_fails(monkeypatch):
+    library = Library()
+    library.add("photo-1")
+    app = content_app(library)
+    original_open = library.store.open
+    closed = []
+    failure = ValueError("synthetic invalid response headers")
+
+    def tracked_open(*args, **kwargs):
+        opened = original_open(*args, **kwargs)
+
+        def close():
+            closed.append(True)
+            opened.close()
+
+        return OpenedObject(opened.stat, opened.chunks, close)
+
+    def fail_headers(*args, **kwargs):
+        raise failure
+
+    monkeypatch.setattr(library.store, "open", tracked_open)
+    monkeypatch.setattr(StreamingResponse, "init_headers", fail_headers)
+    request = Request({
+        "type": "http", "method": "GET", "path": "/api/v1/test-photos/photo-1/content",
+        "headers": [(b"authorization", b"Bearer synthetic-viewer"), (b"x-dataset-id", b"real")],
+        "app": app,
+    })
+    with pytest.raises(ValueError) as caught:
+        app.state.object_storage.content_response(request, library.refs["photo-1"])
+    assert caught.value is failure
+    assert closed == [True]
 
 
 def test_worker_reads_only_the_photo_of_its_current_job():

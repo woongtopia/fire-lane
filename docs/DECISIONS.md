@@ -8352,6 +8352,8 @@ Idempotency-Key는 HTTP 헤더와 DB 인덱스의 입력 범위를 제한하기 
 
 **파일 전달.** 기능 표의 행을 받아 S3를 열기 전에 데이터셋·종류·저장 상태를 확인한다. 다른 데이터셋은 404, `deleted`는 410 `photo_deleted`, `deletion_pending`·`deletion_failed`는 409 `storage_unavailable`이며 worker에게도 같아 새 분석에 쓰지 않는다. worker는 기존 작업 소유권 확인을 통과해도 사진 종류만 받고 manifest는 404다. 읽은 객체의 크기·해시·형식이 기록과 다르거나 없으면 500과 감사 사유만 남긴다. 응답은 `private, no-store`이며 공개·서명 URL을 만들지 않는다. 저장 상태와 오류 대응, 마스킹 상태·사진 형식은 `src/contracts/api_v1.py`에 두었다.
 
+**연결 종료 보완(PR #293).** 파일을 여는 시점과 본문 반복 시작 사이에 연결이 끊기면 반복자 안의 `finally`가 실행되지 않는 문제를 재현했다. 닫기 책임을 응답 전체의 `try/finally`로 옮겨 정상 완료·전송 시작 전/중간 끊김·요청 취소·읽기 실패에서 저장소 연결을 한 번 닫는다. 응답 생성 자체가 실패할 때도 연결을 닫으며, 읽기 실패의 감사 사유와 예외 전달은 유지한다. `tests/test_api_storage.py`에서 합성 저장소와 실제 ASGI 응답 실행으로 검사하며 실제 S3 연결 시험과 구분한다.
+
 **남은 한계.** S3 버전 관리를 켜고 응답 유실로 버전 ID를 모르면 보상 삭제가 이전 버전을 남길 수 있다. 버전 사용 여부와 이전 버전 정리는 #255의 보관 정책과 함께 정한다. multipart 본문 전체의 크기 제한·S3 준비 상태 확인·`reconcile` 실행 명령·로컬 실행 명령의 S3 연결은 버킷·IAM 설계(#256)와 함께 정한다. 실제 비공개 시험 버킷의 공개 차단·IAM 허용/거부·암호화 확인은 미실행이다.
 
 강제자 — `tests/test_api_storage.py`가 키·형식·크기·마스킹 관문과 권한 있는 전달·상태 오류·불일치·로그 비노출을, `tests/test_api_storage_s3.py`가 botocore Stubber로 S3 요청 인자·오류 분류·자격증명 인자 부재를 검사한다. `tests/test_api_postgres.py`는 실제 시험 DB에서 장부·재전송·각 단계 장애·정리 실패·장부 장애·잠금·재처리·데이터셋 분리·계정 권한·CHECK를 검사하고 `tools/db_check_privileges.py`의 장부 검사 SQL을 그대로 실행한다. 가짜 저장소 `firelane_api/testing.py`와 Stubber 통과는 실제 S3 검증이 아니다.

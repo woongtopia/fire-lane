@@ -55,6 +55,7 @@ from psycopg.pq import TransactionStatus
 from psycopg.rows import tuple_row
 from starlette.requests import Request
 from starlette.responses import StreamingResponse
+from starlette.types import Receive, Scope, Send
 
 from contracts.api_v1 import (
     DATASETS,
@@ -256,6 +257,28 @@ class OpenedObject:
     stat: ObjectStat
     chunks: Iterator[bytes]
     close: Callable[[], None]
+
+
+class _ObjectStreamingResponse(StreamingResponse):
+    """본문을 읽기 전에 끊겨도 응답이 소유한 저장소 연결을 닫는다."""
+
+    def __init__(
+        self, content: Iterator[bytes], *, close: Callable[[], None],
+        media_type: str, headers: Mapping[str, str],
+    ) -> None:
+        try:
+            super().__init__(content, media_type=media_type, headers=headers)
+        except BaseException:
+            close()
+            raise
+        self._close = close
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            # 반복자가 시작되지 않으면 그 안의 finally는 실행되지 않는다.
+            self._close()
 
 
 class ObjectStore(Protocol):
@@ -682,10 +705,8 @@ class ObjectStorage:
                 audit.emit("storage_object", dataset=context.dataset_id, outcome="failed",
                            reason=exc.reason)
                 raise
-            finally:
-                opened.close()
 
-        return StreamingResponse(body(), media_type=ref.media_type, headers={
+        return _ObjectStreamingResponse(body(), close=opened.close, media_type=ref.media_type, headers={
             "Cache-Control": "private, no-store",
             "Content-Length": str(ref.size_bytes),
         })
