@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import {addPhotoRoadHighlight,setPhotoRoadHighlight} from "../web/js/layers/photo-road.js";
+import {APARTMENT_LAYERS,apartmentView} from "../web/js/layers/apartments.js";
 
 const read = path => readFileSync(new URL(`../web/${path}`,import.meta.url),"utf8");
 const CONFIG = vm.runInNewContext(read("config.js")+"\nCONFIG;");
@@ -116,6 +117,7 @@ test("항공 정합 검증 중 사진 변경은 강조를 다시 켜지 않고 �
   const source=read("js/ui/ortho-validation.js").replace(/^import .+;\r?$/gm,"").replace(/^export /gm,"");
   const setOrtho=vm.runInNewContext(source+"\nsetOrthoValidation;",{
     CONFIG,S:{map:ui.map,orthoValidation:false},restyleSegments:()=>{},console,
+    APARTMENT_LAYERS,syncTerrain:()=>{},
     document:{body:{classList:{add:value=>classes.add(value),remove:value=>classes.delete(value)}}},
   });
   setOrtho(true);
@@ -159,10 +161,11 @@ test("공통 지도는 기존 레이어와 OD 초기화 뒤·onMapReady 전에 �
   const context={
     S:{DATA:{}},CONFIG:{markers:[]},loadInitial:async()=>({poi:empty,buildings:empty,segments:ui.data}),
     createMap:()=>ui.map,addMask:noop,addHydrantPulse:noop,addBoundary:noop,addBuildings:noop,
+    apartmentView,addApartmentCandidates:noop,
     addSegments:noop,addCoverage:noop,initRoute:noop,addMarkers:noop,bindMarkerPopups:noop,
     addSigns:noop,placeSigns:noop,syncCctv:noop,bindTooltip:noop,addPoles:noop,bindPolePopups:noop,
     addPoi:noop,initDefaultOD:()=>order.push("od"),buildVerdictLegend:noop,renderStats:noop,
-    buildToggleRows:noop,bindToggles:noop,bindDispatchFab:noop,
+    buildToggleRows:noop,bindToggles:noop,
     addPhotoRoadHighlight:map=>{order.push("photo-road");addPhotoRoadHighlight(map);},
   };
   const source=read("js/app.js").replace(/^import .+;\r?$/gm,"").replace(/^export /gm,"");

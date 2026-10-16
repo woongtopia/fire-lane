@@ -501,7 +501,7 @@ test("폭 시험 정책은 차량 경로만 다시 계산하고 거리 비교 �
   const widthPolicy = width => (p, { meters }) => {
     const margin = p.width_min_m - width;
     return { denied:margin < 0, cost:meters,
-      properties:{ demo_verdict:margin < 0 ? "blocked" : margin <= 0.5 ? "needs_cv" : "clear",
+      properties:{ demo_verdict:margin < 0 ? "blocked" : margin <= 0.3 ? "needs_cv" : "clear",
         demo_margin_m:margin, demo_required_width_m:width } };
   };
   const small = route.compare(from, to, null, { edgePolicy:widthPolicy(2.5) });

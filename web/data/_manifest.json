@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-10-12T16:55:27+09:00",
+  "generated_at": "2026-10-16T15:25:43+09:00",
   "note": "publish_web.py 산출물. 손으로 고치지 마라 — 다음 실행에 덮어써진다.",
   "source": {
     "segments.geojson": {
@@ -16,13 +16,17 @@
     }
   },
   "files": {
+    "apartment_candidates.json": {
+      "sha256": "49351a7b077f1a20359fcef14f4f5fee94a64af75eac01feca1597cfb354c71e",
+      "bytes": 266913
+    },
     "boundary.geojson": {
       "sha256": "f0d00348c651316da360c26857d264a37e6038f2b3c158289c74316c6606e29b",
       "bytes": 12116
     },
     "buildings.geojson": {
-      "sha256": "87536ec97e1ea76b5bdb4ba8e37b93431b55642d03108d727a0260b9f2cab6e5",
-      "bytes": 2177722
+      "sha256": "2d075ba1b031b7598c6c8ef5c16e7d38c1acef19aaefd664bf882071936414ed",
+      "bytes": 3011601
     },
     "cctv.geojson": {
       "sha256": "b9cf7d4b88c01c7e509f889e5f4f7b2bbfc539b677dd7e22891044d784fc22a9",
@@ -73,11 +77,19 @@
       "bytes": 349
     },
     "view.json": {
-      "sha256": "ecc661755b5a5bc61997b1416eb3b2e2dcac6cea07e11eae2a36b417c74156f9",
+      "sha256": "94ff29311df17d82755f269baf7ac2a6a02ed1ec734a9c7080a85e85be880329",
       "bytes": 590
     }
   },
   "tiles": {
+    "grandcentral.jpg": {
+      "count": 1,
+      "bytes": 2117146
+    },
+    "samsung-jisan.jpg": {
+      "count": 1,
+      "bytes": 467590
+    },
     "12": {
       "count": 2,
       "bytes": 8731
@@ -111,6 +123,6 @@
       "bytes": 16416502
     }
   },
-  "tiles_digest": "8e55743fd69a7048",
-  "total_mb": 29.13
+  "tiles_digest": "47b739a0db7877af",
+  "total_mb": 32.81
 }

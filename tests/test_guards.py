@@ -393,7 +393,7 @@ def test_every_read_is_produced_by_an_earlier_step():
     지난 실행의 산출물을 읽어 조용히 돈다. 2026-08-17 의 1093 이 그것이었다.
     """
     m = _steps()
-    made = [m.RAW]
+    made = list(m.EXTERNAL_INPUTS)
     for s in m.STEPS:
         for r in s.consumes:
             if (s.name, r.name) in BACKWARD:
@@ -413,7 +413,7 @@ def test_backward_entries_are_still_real():
       같은 이름으로 생겼을 때 조용히 면제된다.
     """
     m = _steps()
-    made = [m.RAW]
+    made = list(m.EXTERNAL_INPUTS)
     pos = {}
     for s in m.STEPS:
         for r in s.consumes:
@@ -1723,10 +1723,11 @@ def test_edge_cost_blocks_what_cannot_pass():
     assert V.STATUS_WEIGHT == {"green": 1.0, "yellow": 2.0, "gray": 5.0}, \
         "2026-10-11 합의 초기 가중치(DECISIONS §263)가 아니다"
     assert V.edge_cost(40, 5.0, "clear") == 40.0
-    # 여유 0~0.5m(노랑)는 ×2. 0.5m 도 노랑이다(outputs/04 §5).
+    # 여유 0~0.3m(노랑)는 ×2. 0.3m 도 노랑이다(PRD FL 04).
     assert V.edge_cost(40, 3.2, "clear") == 80.0
-    assert V.edge_cost(40, 3.5, "clear") == 80.0, "여유 0.5m 는 노랑이다"
-    assert V.edge_cost(40, 3.51, "clear") == 40.0
+    assert V.edge_cost(40, 3.3, "clear") == 80.0, "여유 0.3m 는 노랑이다"
+    assert V.edge_cost(40, 3.31, "clear") == 40.0
+    assert V.edge_cost(40, 3.5, "clear") == 40.0, "이전 0.5m 상한을 쓰면 안 된다"
     # 폭을 모르는 곳(회색)은 ×5 — 판정 어휘와 무관하다
     strict = V.edge_cost(40, None, "unknown")
     assert strict == 200.0
@@ -1737,8 +1738,22 @@ def test_edge_cost_blocks_what_cannot_pass():
         "lenient 가 모르는 곳을 안 열어준다 — 그래프가 끊긴다"
 
 
+@pytest.mark.parametrize("need", [3.0, 3.3])
+@pytest.mark.parametrize("margin, expected", [
+    (-0.01, float("inf")), (0.0, 80.0), (0.3, 80.0),
+    (0.300001, 40.0), (0.31, 40.0), (0.5, 40.0),
+])
+def test_edge_cost_uses_inclusive_caution_margin(monkeypatch, need, margin, expected):
+    """0.3m 포함 경계가 필요폭과 부동소수점 표현에 따라 달라지지 않는다."""
+    from firelane.seg import vehicle as V
+
+    monkeypatch.setattr(V, "required_width", lambda radius_m: need)
+    assert V.CAUTION_MARGIN_M == 0.3
+    assert V.edge_cost(40, need + margin, "clear") == expected
+
+
 def test_demo_status_weights_copy_the_vehicle_ledger_values():
-    """데모 폭 정책의 상태 가중치가 `seg/vehicle.py` 의 정본과 같은가.
+    """데모 폭 정책의 상태 가중치·노랑 상한이 `seg/vehicle.py` 의 정본과 같은가.
 
     ★ 2026-10-13. 초록 1·노랑 2·회색 5(DECISIONS §263)를 Python 대장 비용과
       데모 경로 비용 두 곳에 적용했다. 한쪽만 고치면 발행 대장 경로와
@@ -1755,6 +1770,9 @@ def test_demo_status_weights_copy_the_vehicle_ledger_values():
     want = {"clear": V.STATUS_WEIGHT["green"], "needs_cv": V.STATUS_WEIGHT["yellow"],
             "unknown": V.STATUS_WEIGHT["gray"]}
     assert got == want, f"데모 가중치 {got} 가 정본 {want} 과 다르다"
+    margin = re.search(r"CAUTION_MARGIN_M\s*=\s*([\d.]+)\s*;", src)
+    assert margin, "vehicle-width.js 에 CAUTION_MARGIN_M 이 없다"
+    assert float(margin.group(1)) == V.CAUTION_MARGIN_M, "데모 노랑 상한이 정본과 다르다"
 
 
 def test_turn_block_requires_a_verified_radius(monkeypatch):

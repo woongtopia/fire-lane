@@ -1,0 +1,205 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {createManualJudgments, MANUAL_JUDGMENTS_STORAGE_KEY} from "../web/js/demo/manual-judgments.js";
+
+// 시연용 합성 판단만 사용한다. 실제 도로 통행 검증 자료가 아니다.
+function memoryStorage() {
+  const values = new Map();
+  return {getItem:key => values.get(key) ?? null, setItem:(key, value) => values.set(key, value), values};
+}
+function clock(start = 1000) {
+  let time = start, nextId = 0;
+  const tasks = new Map();
+  return {
+    now:() => time,
+    schedule:(callback, delay) => { const id = ++nextId; tasks.set(id, {callback, due:time + delay}); return id; },
+    cancel:id => tasks.delete(id),
+    advance:milliseconds => {
+      time += milliseconds;
+      for (const [id, task] of [...tasks]) {
+        if (task.due <= time) { tasks.delete(id); task.callback(); }
+      }
+    },
+    tasks,
+  };
+}
+const input = extra => ({roadId:"test-road", vehicleKey:"test-vehicle-2m", evidenceVersion:"test-photo-v1",
+  photoUrl:"/test-fixtures/alley.jpg", decision:"impassable", reason:"합성 시험 장애물", scope:"사진에 보이는 입구",
+  expiresAt:5000, ...extra});
+const query = extra => ({roadId:"test-road", vehicleKey:"test-vehicle-2m", evidenceVersion:"test-photo-v1", ...extra});
+function fixture() {
+  const time = clock(), storage = memoryStorage();
+  return {time, storage, store:createManualJudgments({storage, ...time})};
+}
+
+test("same evidence restores in a reload and other vehicles or roads never reuse a judgment", () => {
+  const {store, storage, time} = fixture();
+  const result = store.save(input());
+  assert.equal(result.ok, true);
+  assert.equal(result.record.actor, "local-session");
+  assert.equal(store.get(query()).decision, "impassable");
+  assert.equal(store.get(query({vehicleKey:"different-vehicle"})), null);
+  assert.equal(store.get(query({roadId:"other-road"})), null);
+  store.destroy();
+  const reloaded = createManualJudgments({storage, ...time});
+  assert.equal(reloaded.get(query()).id, result.record.id);
+  assert.equal(reloaded.status, "ready");
+  reloaded.destroy();
+});
+
+test("replacement and revocation keep history without reviving an earlier judgment", () => {
+  const {store, storage, time} = fixture();
+  store.save(input());
+  time.advance(1);
+  store.save(input({decision:"passable", reason:"다시 확인함"}));
+  assert.equal(store.get(query()).decision, "passable");
+  assert.deepEqual(store.list().map(record => record.status), ["active", "superseded"]);
+  assert.deepEqual(store.revoke(query()), {ok:true});
+  assert.equal(store.get(query()), null);
+  assert.deepEqual(store.list().map(record => record.status), ["revoked", "superseded"]);
+  assert.equal(store.list()[0].revokedAt, 1001);
+  store.destroy();
+  const reloaded = createManualJudgments({storage, ...time});
+  assert.equal(reloaded.get(query()), null);
+  reloaded.destroy();
+});
+
+test("evidence invalidation persists even when the older photo version returns", () => {
+  const {store, storage, time} = fixture();
+  store.save(input());
+  const events = [];
+  store.subscribe(event => events.push(event.type));
+  assert.equal(store.get(query({evidenceVersion:"test-photo-v2"})), null);
+  assert.equal(store.get(query()), null);
+  assert.equal(store.list()[0].reviewReason, "evidence_changed");
+  assert.deepEqual(events, ["invalidate"]);
+  store.destroy();
+  const reloaded = createManualJudgments({storage, ...time});
+  assert.equal(reloaded.get(query()), null);
+  assert.equal(reloaded.list()[0].status, "needs_review");
+  reloaded.destroy();
+});
+
+test("expiry notifies without a read, and elapsed records cannot be restored", () => {
+  const {store, storage, time} = fixture();
+  store.save(input({expiresAt:2000}));
+  const events = [];
+  const unsubscribe = store.subscribe(event => events.push(event.type));
+  time.advance(999);
+  assert.equal(store.get(query()).status, "active");
+  time.advance(1);
+  assert.deepEqual(events, ["expire"]);
+  assert.equal(store.get(query()), null);
+  assert.equal(store.list()[0].reviewReason, "expired");
+  assert.equal(time.tasks.size, 0);
+  unsubscribe();
+  store.destroy();
+  const reloaded = createManualJudgments({storage, ...time});
+  assert.equal(reloaded.get(query()), null);
+  reloaded.destroy();
+});
+
+test("records that expired while the page was closed are invalidated on load", () => {
+  const {store, storage, time} = fixture();
+  store.save(input({expiresAt:2000}));
+  store.destroy();
+  time.advance(1000);
+  const reloaded = createManualJudgments({storage, ...time});
+  assert.equal(reloaded.get(query()), null);
+  assert.equal(reloaded.list()[0].status, "needs_review");
+  reloaded.destroy();
+});
+
+test("invalid fields and nonfuture or coerced expiry values never replace an applied judgment", () => {
+  const {store} = fixture();
+  const initial = store.save(input()).record;
+  assert.equal(store.save({}).ok, false);
+  const cases = [null, {decision:"unknown"}, {decision:true}, {reason:" \n "}, {scope:""}, {photoUrl:null},
+    {vehicleKey:2}, {roadId:false}, {evidenceVersion:{}}, {expiresAt:1000}, {expiresAt:999},
+    {expiresAt:"5000"}, {expiresAt:Infinity}, {expiresAt:NaN}, {expiresAt:null}];
+  for (const invalid of cases) {
+    assert.equal(store.save(invalid === null ? null : input(invalid)).ok, false, JSON.stringify(invalid));
+    assert.equal(store.get(query()).id, initial.id);
+  }
+  assert.equal(store.list().length, 1);
+  store.destroy();
+});
+
+test("failed saves and revocations preserve the previous applied decision", () => {
+  const {store, storage} = fixture();
+  const initial = store.save(input()).record;
+  storage.setItem = () => { throw new Error("quota exceeded"); };
+  assert.equal(store.save(input({decision:"passable"})).ok, false);
+  assert.equal(store.status, "write_error");
+  assert.ok(store.error);
+  assert.equal(store.get(query()).id, initial.id);
+  assert.equal(store.revoke(query()).ok, false);
+  assert.equal(store.get(query()).id, initial.id);
+  assert.equal(store.list().length, 1);
+  store.destroy();
+});
+
+test("expiry and changed evidence stop applying even if writing their status fails", () => {
+  for (const cause of ["expiry", "evidence"]) {
+    const {store, storage, time} = fixture();
+    store.save(input({expiresAt:2000}));
+    storage.setItem = () => { throw new Error("blocked storage"); };
+    if (cause === "expiry") time.advance(1000);
+    else store.get(query({evidenceVersion:"changed"}));
+    assert.equal(store.get(query()), null);
+    assert.equal(store.list()[0].status, "needs_review");
+    assert.equal(store.status, "write_error");
+    store.destroy();
+  }
+});
+
+test("malformed, old-schema, wrongly typed or ambiguous stored records are never applied", () => {
+  const {store, storage, time} = fixture();
+  store.save(input());
+  const valid = JSON.parse(storage.getItem(MANUAL_JUDGMENTS_STORAGE_KEY));
+  store.destroy();
+  const bad = record => JSON.stringify({...valid, records:[{...valid.records[0], ...record}]});
+  for (const raw of ["not JSON", "null", "[]", JSON.stringify({...valid, schemaVersion:0}),
+    JSON.stringify({...valid, records:{}}), bad({expiresAt:"5000"}), bad({status:"made_up"}),
+    bad({actor:"authenticated-admin"}), bad({reason:" "}), bad({reviewReason:"expired"}),
+    bad({status:"revoked", revokedAt:null}), bad({unexpected:true}),
+    JSON.stringify({...valid, records:[valid.records[0], {...valid.records[0], id:"other-id"}]})]) {
+    storage.setItem(MANUAL_JUDGMENTS_STORAGE_KEY, raw);
+    const reloaded = createManualJudgments({storage, ...time});
+    assert.equal(reloaded.status, "corrupt", raw);
+    assert.ok(reloaded.error);
+    assert.equal(reloaded.get(query()), null);
+    assert.deepEqual(reloaded.list(), []);
+    reloaded.destroy();
+  }
+});
+
+test("unreadable storage reports an error and returned records cannot mutate the store", () => {
+  const time = clock();
+  const unavailable = createManualJudgments({storage:{getItem() { throw new Error("blocked"); }}, ...time});
+  assert.equal(unavailable.status, "unavailable");
+  assert.equal(unavailable.save(input()).ok, false);
+  unavailable.destroy();
+  const {store} = fixture();
+  const result = store.save(input());
+  result.record.decision = "passable";
+  store.get(query()).decision = "passable";
+  store.list()[0].decision = "passable";
+  assert.equal(store.get(query()).decision, "impassable");
+  store.destroy();
+});
+
+test("destroy cancels expiry callbacks and rejects later mutations", () => {
+  const {store, time} = fixture();
+  store.save(input());
+  let count = 0;
+  store.subscribe(() => count++);
+  assert.equal(time.tasks.size, 1);
+  store.destroy();
+  assert.equal(time.tasks.size, 0);
+  time.advance(10000);
+  assert.equal(count, 0);
+  assert.equal(store.save(input()).ok, false);
+  assert.equal(store.revoke(query()).ok, false);
+  assert.equal(store.get(query()), null);
+});

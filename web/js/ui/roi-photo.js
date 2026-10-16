@@ -100,7 +100,7 @@ export function initRoiPhoto(segments){
   panel.setAttribute("aria-label","사진 측정 준비");
   panel.innerHTML = `
     <header class="roi-photo-head"><div><span class="roi-photo-tag">기획서 기반 · 사진 분석 준비</span>
-      <h2>사진 기반 통행 폭 분석</h2></div><div class="roi-photo-head-actions"><button id="roi-photo-expand" type="button" aria-pressed="false">분석 크게 보기</button><a href="./">기본 지도 ↗</a></div></header>
+      <h2>사진 기반 통행 폭 분석</h2></div><div class="roi-photo-head-actions"><button id="roi-photo-expand" type="button" aria-pressed="false">분석 크게 보기</button><a href="./">기본 지도 ↗</a><button id="roi-photo-close" class="roi-photo-close" type="button" aria-label="사진 AI 분석 닫기" title="닫기">×</button></div></header>
     <div class="roi-photo-body">
       <p class="roi-photo-note">새 AI 분석은 모델을 준비한 로컬 서버에서만 실행됩니다. 공개 지도에서는 사진과 저장한 분석 결과 JSON을 열어 확인할 수 있습니다.</p>
       <p class="roi-photo-flow">사진·기준 폭 → 도로·장애물 구분 → 연결 통로 폭 → 보정·통행 판정 → GIS·경로</p>
@@ -615,5 +615,20 @@ export function initRoiPhoto(segments){
   el("locate").addEventListener("click",locate);
   road.addEventListener("change",() => {removePhoto();locate();});
   window.addEventListener("pagehide",removePhoto);
+  /* X 닫기 — 페이지를 다시 읽지 않고 기본 지도로 돌아간다. 사진·blob 을 먼저
+     정리하고 지도 위 후보 도로 강조를 비운 뒤 창과 body 모드를 거둔다.
+     주소의 roi-photo·road 는 지워 새로고침해도 창이 다시 열리지 않게 한다.
+     「기본 지도 ↗」 링크는 전체 재진입용으로 그대로 둔다. */
+  const close = () => {
+    removePhoto();
+    window.removeEventListener("pagehide",removePhoto);
+    S.map.getSource(SOURCE)?.setData(EMPTY());
+    panel.remove();
+    document.body.classList.remove("roi-photo-mode");
+    const url = new URL(window.location.href);
+    url.searchParams.delete("roi-photo"); url.searchParams.delete("road");
+    window.history.replaceState(window.history.state,"",url);
+  };
+  el("close").addEventListener("click",close);
   locate(); render();
 }

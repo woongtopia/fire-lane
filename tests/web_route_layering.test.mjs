@@ -38,7 +38,7 @@ test("공통 지도는 판정색 위·시설과 출발도착 핀 아래에 파�
   const context = {
     S, CONFIG:{markers:[]},
     loadInitial:async () => ({poi:empty, buildings:empty, segments:empty}),
-    createMap:() => (S.map = map),
+    createMap:() => (S.map = map), apartmentView:view => view, addApartmentCandidates:noop,
     addMask:add("mask"), addBoundary:add("boundary"), addBuildings:add("bld-3d"),
     addHydrantPulse:() => { add("hyd-pulse2")(); add("hyd-pulse")(); },
     addSegments:add("seg-l"), addPhotoRoadHighlight,
@@ -49,7 +49,7 @@ test("공통 지도는 판정색 위·시설과 출발도착 핀 아래에 파�
     bindMarkerPopups:noop, placeSigns:noop, syncCctv:noop, bindTooltip:noop,
     bindPolePopups:noop, buildVerdictLegend:noop,
     renderStats:noop, buildToggleRows:noop,
-    bindToggles:noop, bindDispatchFab:noop,
+    bindToggles:noop,
   };
   // 부트스트랩 호출 순서는 실제 코드를 실행하고, 데이터 로딩·지도 주변 기능만 대체한다.
   const source = readFileSync(new URL("../web/js/app.js", import.meta.url), "utf8")

@@ -224,8 +224,9 @@ def can_turn(radius_m: float | None) -> bool:
 # ★ 정본은 여기 하나다. web/js/demo/vehicle-width.js 의 STATUS_WEIGHT 는
 #   사본이며 tests/test_guards.py 가 두 값을 대조한다.
 STATUS_WEIGHT = {"green": 1.0, "yellow": 2.0, "gray": 5.0}
-# 노랑 상한. 잔여 여유 0~0.5m 는 양끝을 포함해 노랑이다(outputs/04 §5).
-CAUTION_MARGIN_M = 0.5
+# 노랑 상한. 잔여 여유 0~0.3m 는 양끝을 포함해 노랑이다(PRD FL 04·DECISIONS §261).
+# AI 추정 폭의 0.3m 단회 차감과 별개다. 데모 사본은 test_guards.py 가 대조한다.
+CAUTION_MARGIN_M = 0.3
 
 
 def edge_cost(length_m: float,
@@ -254,8 +255,8 @@ def edge_cost(length_m: float,
     실제 거리에 화면 4색 상태의 가중치를 곱한다. 배수는 `STATUS_WEIGHT`
     한 곳에서 가져온다(2026-10-11 합의 초기값 · DECISIONS §263·§273).
 
-        여유 > 0.5m      초록 ×1
-        여유 0~0.5m      노랑 ×2
+        여유 > 0.3m      초록 ×1
+        여유 0~0.3m      노랑 ×2
         필요폭 미만      빨강 막힘
         회전 불가        막힘
         폭 모름          회색 ×5 (lenient 면 ×1.2 · 판정 어휘 없으면 ×1.5)
@@ -263,7 +264,7 @@ def edge_cost(length_m: float,
     ★ 2026-10-13 이전에는 ×1.8 · ×2.5 · ×3.0 이었고 여유 0.5m 는 초록이었다.
       그 값은 폭 여유에 따른 서행 추정이었다. 합의한 1·2·5 는 위험 확률이나
       주행시간의 배수가 아니라 거리와 상태를 절충하는 실험 초기값이며,
-      노랑 경계는 화면 색(0~0.5m 포함)과 맞춘다. 최종값은 비교 뒤 고정한다.
+      노랑 경계는 현재 화면 색(0~0.3m 포함)과 맞춘다. 가중치 최종값은 비교 뒤 고정한다.
     """
     if length_m is None or length_m <= 0:
         return math.inf
@@ -283,7 +284,8 @@ def edge_cost(length_m: float,
 
     if width_m < need:
         return math.inf
-    margin = width_m - need
+    # 데모와 같은 정밀도로 이진 부동소수점 오차만 정리한다(3.6 - 3.3 > 0.3).
+    margin = round(width_m - need, 9)
     if margin <= CAUTION_MARGIN_M:
         return length_m * STATUS_WEIGHT["yellow"]
     return length_m * STATUS_WEIGHT["green"]

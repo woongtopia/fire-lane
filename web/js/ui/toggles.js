@@ -13,6 +13,8 @@ import { restyleSegments } from "../layers/segments.js";
 import { setOrthoValidation } from "./ortho-validation.js";
 import { setTheme, syncOrthoView } from "./theme.js";
 import { initVehicleSelect } from "./vehicle.js";
+import { APARTMENT_LAYERS, apartmentImageryLayers } from "../layers/apartments.js";
+import { syncTerrain } from "../terrain.js";
 
 let orthoMaskAutoHidden = false;
 
@@ -88,7 +90,15 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
   const t = r.dataset.t, tg = r.querySelector(".tg");
   const on = !tg.classList.contains("on");
   tg.classList.toggle("on", on);
-  if(t==="buildings") S.map.setLayoutProperty("bld-3d","visibility",on?"visible":"none");
+  if(t==="buildings")
+    setLayersVisible(["bld-3d", "building-place-dot", "building-place-label"], on);
+  if(t==="apartments") setLayersVisible(APARTMENT_LAYERS, on);
+  if(t==="apartment-ortho"){
+    S.apartmentOrtho = on;
+    setLayersVisible(apartmentImageryLayers(S.DATA.apartments), on);
+    syncTerrain();
+    if(on) map.easeTo({pitch:0, bearing:0, duration:550});
+  }
   /* 하위 원 토글(m-light-cov 등)은 m- 로 시작하지만 마커가 아니다.
      CONFIG 에 정확히 등록된 id 만 부모 마커로 처리해야 markerOff가 오염되지 않는다. */
   const spec = CONFIG.markers.find(m => m.id === t);
@@ -159,7 +169,6 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
     S.dispatchMode = on;
     /* 패널 출동 버튼은 .tg 를 감추므로 행 자체에 .on 을 붙여 켜짐을 그린다. */
     r.classList.toggle("on", on);
-    document.getElementById("dispatch-fab")?.classList.toggle("on", on);
     CONFIG.markers.filter(m=>m.cover).forEach(m=>{
       const coverOn = on && !S.markerOff.has(m.id) && m.cover.display !== false;
       setCoverVisible(m, coverOn);
@@ -171,10 +180,4 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
     S.map.fire?.("firelane:dispatch",{on});
   }
 });
-}
-
-/* 우하단 플로팅 버튼 — 좌측 출동 모드 토글과 연동. 기여: @marscoolcat */
-export function bindDispatchFab(){
-  document.getElementById("dispatch-fab")?.addEventListener("click",
-    () => document.querySelector(".row.dispatch")?.click());
 }
