@@ -606,14 +606,18 @@ class ObjectStorage:
                 row = cursor.fetchone()
                 if row is None:
                     outcome, detail = "missing_record", reason
-                elif row[0] in {"linked", "discarded"}:
+                elif row[0] == "linked":
                     outcome, detail = row[0], None
                 else:
                     version_id = row[1] or version_hint
+                    delete_attempts = 0
                     try:
-                        self.store.delete(key, version_id=version_id)
-                        if self.store.stat(key, version_id=version_id) is not None:
-                            raise StorageUnavailable("delete_not_confirmed")
+                        # 정리 뒤 늦게 끝난 업로드도 확인하되, 이미 없는 객체는 다시 삭제하지 않는다.
+                        if row[0] != "discarded" or self.store.stat(key, version_id=version_id) is not None:
+                            delete_attempts = 1
+                            self.store.delete(key, version_id=version_id)
+                            if self.store.stat(key, version_id=version_id) is not None:
+                                raise StorageUnavailable("delete_not_confirmed")
                     except StorageUnavailable as exc:
                         outcome, detail = "cleanup_failed", exc.reason
                     else:
@@ -621,10 +625,10 @@ class ObjectStorage:
                     cursor.execute(
                         sql.SQL("""UPDATE {} SET state = %s, reason_code = %s,
                             object_version_id = COALESCE(object_version_id, %s),
-                            cleanup_attempts = cleanup_attempts + 1,
+                            cleanup_attempts = cleanup_attempts + %s,
                             updated_at = clock_timestamp()
                             WHERE object_key = %s""").format(table),
-                        (outcome, detail, version_id, key),
+                        (outcome, detail, version_id, delete_attempts, key),
                     )
         except psycopg.errors.LockNotAvailable:
             outcome, detail = "deferred", "ledger_locked"
@@ -634,10 +638,11 @@ class ObjectStorage:
         return outcome
 
     def reconcile(self, dataset_id: str, *, older_than: timedelta, limit: int) -> dict[str, int]:
-        """오래된 pending·cleanup_failed를 다시 보상한다. 기준 시간·개수는 운영자가 정한다.
+        """오래된 미확정·정리 기록을 다시 확인한다. 기준 시간·개수는 운영자가 정한다.
 
         older_than은 정상 요청의 업로드가 끝날 시간보다 길게 정한다. 처리 중인 행은 잠금으로
         한 번 더 보호하지만, 장부 기록과 잠금 사이의 아주 짧은 순간은 이 시간이 보호한다.
+        DB 연결이 끊긴 뒤에도 업로드는 끝날 수 있으므로 discarded도 다시 확인한다.
         """
         if not isinstance(older_than, timedelta) or older_than <= timedelta(0):
             raise ValueError("older_than must be a positive operator-chosen interval")
@@ -646,7 +651,7 @@ class ObjectStorage:
         with self._ledger() as cursor:
             cursor.execute(
                 sql.SQL("""SELECT object_key FROM {}
-                    WHERE state IN ('pending', 'cleanup_failed')
+                    WHERE state IN ('pending', 'cleanup_failed', 'discarded')
                       AND updated_at < clock_timestamp() - %s
                     ORDER BY updated_at, object_key LIMIT %s""").format(_ledger_table(dataset_id)),
                 (older_than, limit),

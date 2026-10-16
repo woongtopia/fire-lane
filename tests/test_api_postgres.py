@@ -733,6 +733,58 @@ def test_ledger_outage_defers_cleanup_until_reconcile(pg):
     assert store.objects == {}
 
 
+@pytest.mark.parametrize("versioned", [False, True])
+@pytest.mark.parametrize("recovery", ["immediate", "ledger_outage", "delete_retry"])
+def test_late_upload_after_discard_is_removed_after_connection_loss(pg, monkeypatch, versioned, recovery):
+    """DB 잠금이 풀린 뒤 먼저 끝난 정리와 늦은 업로드를 실제 DB에서 순서대로 재현한다."""
+    store = MemoryObjectStore(versioned=versioned)
+    down = {"on": False}
+    storage = object_storage(pg, store, ledger_down=down)
+    backend_pid = []
+    original_put = store.put
+
+    def delayed_put(key, content, *, media_type, sha256):
+        with psycopg.connect(pg[0], autocommit=True) as admin:
+            # 종료 완료까지 기다려 업무 트랜잭션의 행 잠금이 실제로 해제되게 한다.
+            assert admin.execute("SELECT pg_terminate_backend(%s, 5000)", (backend_pid[0],)).fetchone() == (True,)
+        assert storage.reconcile("real", older_than=timedelta(microseconds=1), limit=1) == {"discarded": 1}
+        assert ledger_rows(pg)[0][2] == "discarded" and key not in store.objects
+        # 정리 시점에는 없던 파일이 이제 저장된다. 다음 DB UPDATE는 끊긴 연결이라 실패한다.
+        version = original_put(key, content, media_type=media_type, sha256=sha256)
+        if recovery == "ledger_outage":
+            down["on"] = True  # 요청의 즉시 보상을 실행할 장부 연결도 얻지 못한다.
+        elif recovery == "delete_retry":
+            store.fail("delete", "access_denied")
+        return version
+
+    monkeypatch.setattr(store, "put", delayed_put)
+
+    def save_with_backend_pid(tx, writer):
+        backend_pid.append(tx.execute(sql.SQL("SELECT pg_backend_pid()")).fetchone()[0])
+        return save_photo(tx, writer)
+
+    failed = post_photo(photo_app(pg, storage=storage, save=save_with_backend_pid))
+    assert failed.status_code == 503
+    assert failed.json()["error"]["code"] == "dependency_unavailable"
+    assert photo_rows(pg) == []
+    with psycopg.connect(pg[0]) as admin:
+        assert admin.execute("SELECT count(*) FROM real.api_request").fetchone() == (0,)
+    [(key, _, state, reason, attempts, *_)] = ledger_rows(pg)
+    if recovery == "immediate":
+        assert (state, reason, attempts) == ("discarded", "registration_failed", 2)
+    else:
+        assert key in store.objects
+        if recovery == "ledger_outage":
+            assert (state, reason, attempts) == ("discarded", "orphan_reconciled", 1)
+        else:
+            assert (state, reason, attempts) == ("cleanup_failed", "access_denied", 2)
+        down["on"] = False
+        assert storage.reconcile("real", older_than=timedelta(microseconds=1), limit=1) == {"discarded": 1}
+        [(_, _, state, reason, later_attempts, *_)] = ledger_rows(pg)
+        assert (state, reason, later_attempts) == ("discarded", "orphan_reconciled", attempts + 1)
+    assert store.objects == {}
+
+
 def test_ledger_outage_before_upload_returns_503_without_s3_write(pg):
     store = MemoryObjectStore()
     storage = object_storage(pg, store, ledger_down={"on": True})
@@ -768,6 +820,54 @@ def test_reconcile_respects_age_and_rows_locked_by_running_requests(pg):
         assert storage.reconcile("real", older_than=timedelta(microseconds=1), limit=10) == {"deferred": 1}
         assert key in store.objects
     assert storage.reconcile("real", older_than=timedelta(microseconds=1), limit=10) == {"discarded": 1}
+    assert store.objects == {}
+
+
+def test_reconcile_rechecks_discarded_without_delete_and_advances_limited_batch(pg):
+    store = MemoryObjectStore()
+    storage = object_storage(pg, store)
+    discarded = insert_leftover(pg, store)
+    assert storage.compensate("real", discarded, reason="registration_failed") == "discarded"
+    pending = insert_leftover(pg, store)
+    old = datetime(2020, 1, 1, tzinfo=UTC)
+    with psycopg.connect(pg[0]) as admin:
+        for key, checked_at in ((discarded, old), (pending, old + timedelta(seconds=1))):
+            admin.execute("UPDATE real.storage_object SET updated_at = %s WHERE object_key = %s",
+                          (checked_at, key))
+    store.calls.clear()
+
+    # limit=1이어도 가장 오래 전에 확인한 discarded를 다시 확인하고 뒤로 보낸다.
+    assert storage.reconcile("real", older_than=timedelta(microseconds=1), limit=1) == {"discarded": 1}
+    assert store.calls == [("stat", discarded)], "이미 없는 파일에는 불필요한 삭제를 보내지 않는다"
+    assert ledger_rows(pg)[0][4] == 1, "존재 여부 재확인을 삭제 시도 횟수로 세지 않는다"
+    assert pending in store.objects
+    with psycopg.connect(pg[0]) as admin:
+        checked_at, = admin.execute(
+            "SELECT updated_at FROM real.storage_object WHERE object_key = %s", (discarded,),
+        ).fetchone()
+        assert checked_at > old + timedelta(seconds=1)
+
+    # 다음 실행이 같은 discarded에 머물지 않고 미처리 pending을 정리한다.
+    assert storage.reconcile("real", older_than=timedelta(microseconds=1), limit=1) == {"discarded": 1}
+    assert store.objects == {}
+    assert ("delete", pending) in store.calls and ("delete", discarded) not in store.calls
+
+
+def test_discarded_probe_failure_records_retry_without_counting_a_delete(pg):
+    store = MemoryObjectStore()
+    storage = object_storage(pg, store)
+    key = insert_leftover(pg, store)
+    assert storage.compensate("real", key, reason="registration_failed") == "discarded"
+    store.calls.clear()
+    store.fail("stat", "connection_failed")
+
+    assert storage.reconcile("real", older_than=timedelta(microseconds=1), limit=1) == {"cleanup_failed": 1}
+    [(_, _, state, reason, attempts, *_)] = ledger_rows(pg)
+    assert (state, reason, attempts) == ("cleanup_failed", "connection_failed", 1)
+    assert store.calls == [("stat", key)], "조회 실패를 파일 없음이나 삭제 시도로 기록하지 않는다"
+
+    assert storage.reconcile("real", older_than=timedelta(microseconds=1), limit=1) == {"discarded": 1}
+    assert ledger_rows(pg)[0][2:4] == ("discarded", "orphan_reconciled")
     assert store.objects == {}
 
 
