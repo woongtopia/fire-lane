@@ -319,6 +319,45 @@ test("지정 지점 보기로 전체보다 좁은 범위를 맞추고 원자료�
   view.dispose(); assertReleased(f);
 });
 
+for (const mode of ["top", "perspective"]) for (const controlsChange of [true, false]) {
+  test(`${mode}에서 수동 회전 후 CCTV 위치 집중은 각도와 범위를 보존한다(change=${controlsChange})`, (t) => {
+    const f = fixture(t, { controlsChange }), beforeSite = structuredClone(f.site);
+    let painted = 0;
+    const view = f.create({ gisAppearance: true, navigation: true, onRender: () => painted++ });
+    const direction = () => view.camera.position.clone().addScaledVector(view.controls.target, -1).normalize();
+    const manual = new f.THREE.Vector3(-3, 4, -5).normalize();
+    view.setMode(mode);
+    view.controls.target.set(120, 17, -80);
+    view.camera.position.copy(view.controls.target).addScaledVector(manual, 72);
+    view.controls.update();
+    const center = [35, -46], beforeCenter = center.slice();
+    const distance = 45 / (2 * Math.tan(44 * Math.PI / 360) * Math.min(1, view.camera.aspect));
+    const renders = view.renderer.renderCount, callbacks = painted;
+    view.focus(center, 45, { preserveAngle: true });
+    assert.deepEqual([view.controls.target.x, view.controls.target.y, view.controls.target.z], [35, 0, 46]);
+    assert.ok(direction().distanceTo(manual) < 1e-12, "기억한 보기 모드보다 실제 방위와 경사를 보존한다");
+    assert.ok(Math.abs(view.camera.position.distanceTo(view.controls.target) - distance) < 1e-10);
+    assert.equal(view.renderer.renderCount, renders + 1);
+    assert.equal(painted, callbacks + 1, "change가 없는 controls도 즉시 한 번 그린다");
+    view.focus([80, 90], 45, { preserveAngle: true });
+    assert.ok(direction().distanceTo(manual) < 1e-12, "다른 지점을 연속 선택해도 각도가 누적 변경되지 않는다");
+    assert.equal(view.renderer.renderCount, renders + 2);
+    assert.equal(painted, callbacks + 2);
+
+    view.setMode("top");
+    assert.ok(direction().distanceTo(new f.THREE.Vector3(0, 1, 0.00001).normalize()) < 1e-12);
+    view.setMode("perspective");
+    const oblique = new f.THREE.Vector3(0.35, 1, 0.65).normalize();
+    assert.ok(direction().distanceTo(oblique) < 1e-12, "명시적인 시점 버튼은 여전히 기본 방향으로 전환한다");
+    view.camera.position.copy(view.controls.target).addScaledVector(manual, 72);
+    view.focus([10, 20], 45);
+    assert.ok(direction().distanceTo(oblique) < 1e-12, "옵션 없는 기존 위치 집중 동작은 유지한다");
+    assert.deepEqual(center, beforeCenter);
+    assert.deepEqual(f.site, beforeSite);
+    view.dispose(); assertReleased(f);
+  });
+}
+
 for (const [name, controlsChange, controlsUpdateResult] of [
   ["change 이벤트와 true 반환", true, true],
   ["change 이벤트와 기존 undefined 반환", true, undefined],

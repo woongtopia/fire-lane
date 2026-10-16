@@ -811,7 +811,7 @@ async function initialize() {
       legend:$('data-color-legend'),getView:()=>appearanceView}));
     const picker=bindCameraPicker({root:$('camera-picker'),directionRoot:$('camera-directions'),cameras,roadSites,onSelect:(selection,{focusSite})=>{
       selectCamera(selection.direction.id);
-      if (focusSite && !failed && !disposed) view.focus(roadSites.get(selection.siteId).trial_position,45);
+      if (focusSite && !failed && !disposed) view.focus(roadSites.get(selection.siteId).trial_position,45,{preserveAngle:true});
     }});
     cleanups.push(()=>picker.dispose());
     $('summary-roads').textContent=`${site.roads.length}구간`;

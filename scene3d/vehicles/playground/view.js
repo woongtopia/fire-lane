@@ -125,8 +125,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     render();
   }
 
-  function orient(distance) {
-    const offset = mode === "top" ? new THREE.Vector3(0, 1, 0.00001).normalize() : oblique;
+  function orient(distance, offset = mode === "top" ? new THREE.Vector3(0, 1, 0.00001).normalize() : oblique) {
     camera.up.set(0, 1, 0);
     camera.position.copy(controls.target).addScaledVector(offset, distance);
     camera.lookAt(controls.target);
@@ -144,14 +143,22 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     orient(distance);
   }
 
-  function focus(center_m, span = 28) {
+  function focus(center_m, span = 28, { preserveAngle = false } = {}) {
     if (disposed) return;
     if (!Array.isArray(center_m) || center_m.length !== 2 || !center_m.every(Number.isFinite)
         || !Number.isFinite(span) || span <= 0) throw new Error("관찰할 위치와 범위가 유효하지 않습니다.");
+    let offset;
+    if (preserveAngle) {
+      const distance = camera.position.distanceTo(controls.target);
+      if (!Number.isFinite(distance) || distance <= 0) throw new Error("현재 관찰 각도를 확인할 수 없습니다.");
+      // target을 옮기기 전에 사용자가 직접 돌려 놓은 방위와 기울기를 보존한다.
+      offset = new THREE.Vector3(camera.position.x - controls.target.x,
+        camera.position.y - controls.target.y, camera.position.z - controls.target.z).normalize();
+    }
     controls.target.set(...groundToWorldXYZ(center_m));
     const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
     orient(Math.min(controls.maxDistance, Math.max(controls.minDistance,
-      span / (2 * Math.tan(halfFov) * Math.min(1, camera.aspect)))));
+      span / (2 * Math.tan(halfFov) * Math.min(1, camera.aspect)))), offset);
   }
 
   function fitAll() {
