@@ -5,6 +5,7 @@ Windows에서 127.0.0.1:15432로 각 계정의 비밀번호(SCRAM)를 써서 접
 savepoint에서 실행하고 바로 되돌리므로 검사끼리 영향을 주지 않는다. 임시 행 추가만
 남겨 두었다가 끝에 함께 취소한다. 수정·삭제 시험은 그 임시 행에만 하며, 보존 중인
 자료는 개수만 조회한다. real·simulation 두 스키마를 같은 기준으로 확인한다.
+대상 표는 api_request와 파일 저장 장부 storage_object(#251)다.
 
 수정 권한은 열마다 따로 확인한다. 여러 열을 한 문장에서 수정하면 한 열의 권한이
 잘못 들어가도 다른 열의 권한 부족으로 거절되어 놓치기 때문이다.
@@ -53,6 +54,29 @@ COLUMN_VALUES = {
 # DECISIONS §272의 기대 정책. 마이그레이션에서 가져오지 않고 따로 적어 대조한다.
 API_UPDATABLE_COLUMNS = ("state", "response_status", "response_body", "resource_id")
 
+# storage_object(#251) 임시 행의 객체 키 끝부분과 수정 시험 값. 제약을 지키는 값만 쓴다.
+STORAGE_PROBE_SUFFIX = "photo/" + "0" * 32
+STORAGE_COLUMN_VALUES = {
+    "object_key": "object_key",
+    "object_kind": "object_kind",
+    "media_type": "'image/png'",
+    "size_bytes": "1",
+    "sha256": "sha256",
+    "object_version_id": "'privilege-check'",
+    "state": "'linked'",
+    "reason_code": "'privilege-check'",
+    "cleanup_attempts": "1",
+    "created_by": "'changed'",
+    "request_id": "'changed'",
+    "created_at": "now()",
+    "updated_at": "now()",
+}
+
+# DECISIONS §287의 기대 정책. 키·종류·크기·해시·생성 주체·요청 번호·생성 시각은 고정이다.
+STORAGE_UPDATABLE_COLUMNS = (
+    "state", "object_version_id", "reason_code", "cleanup_attempts", "updated_at",
+)
+
 
 def table_checks(role_name: str, schema: str) -> list[tuple]:
     """한 스키마의 api_request 검사 목록. (이름, 기대, SQL, 매개변수, 남길지)."""
@@ -95,11 +119,47 @@ def table_checks(role_name: str, schema: str) -> list[tuple]:
     return checks
 
 
+def storage_table_checks(role_name: str, schema: str) -> list[tuple]:
+    """한 스키마의 storage_object 검사 목록. 삭제는 누구에게도 허용하지 않는다."""
+    table = f"{schema}.storage_object"
+    is_api = role_name == API_ROLE
+    probe = (f"{schema}/{STORAGE_PROBE_SUFFIX}",)
+    where = " WHERE object_key = %s"
+
+    checks: list[tuple] = [
+        (f"{schema}.storage_select", "allow", f"SELECT count(*) FROM {table}", None, False),
+        (
+            f"{schema}.storage_insert_probe",
+            "allow" if is_api else "deny",
+            f"INSERT INTO {table} (object_key, object_kind, media_type, size_bytes, sha256, "
+            "state, created_by, request_id, created_at, updated_at) "
+            "VALUES (%s, 'photo', 'image/png', 1, repeat('0', 64), 'pending', "
+            "'privilege-check', 'privilege-check', now(), now())",
+            probe,
+            is_api,
+        ),
+    ]
+    for column, value in STORAGE_COLUMN_VALUES.items():
+        allowed = is_api and column in STORAGE_UPDATABLE_COLUMNS
+        checks.append((
+            f"{schema}.storage_update_{column}",
+            "allow" if allowed else "deny",
+            f"UPDATE {table} SET {column} = {value}" + where,
+            probe,
+            False,
+        ))
+    checks.append(
+        (f"{schema}.storage_delete_probe", "deny", f"DELETE FROM {table}" + where, probe, False)
+    )
+    return checks
+
+
 def role_checks(role_name: str) -> list[tuple]:
     """한 계정의 전체 검사 목록. 이 순서대로 실행한다."""
     checks: list[tuple] = []
     for schema in DATA_SCHEMAS:
         checks += table_checks(role_name, schema)
+        checks += storage_table_checks(role_name, schema)
 
     checks.append((
         "migration_history.select",
@@ -179,6 +239,14 @@ def check_role(role_name: str, password: str) -> tuple[int, int]:
                 ).fetchone()[0]
                 ok = leftover == 0
                 report(role_name, f"{schema}.probe_rolled_back", "absent", ok, f"rows={leftover}")
+                passed, failed = (passed + 1, failed) if ok else (passed, failed + 1)
+                leftover = connection.execute(
+                    f"SELECT count(*) FROM {schema}.storage_object WHERE object_key = %s",
+                    (f"{schema}/{STORAGE_PROBE_SUFFIX}",),
+                ).fetchone()[0]
+                ok = leftover == 0
+                report(role_name, f"{schema}.storage_probe_rolled_back", "absent", ok,
+                       f"rows={leftover}")
                 passed, failed = (passed + 1, failed) if ok else (passed, failed + 1)
 
     except psycopg.Error as exc:
