@@ -38,6 +38,9 @@
 /web/config.js           @marscoolcat @gayeoniii  # !strict
 /web/js/main.js          @gayeoniii          # !strict
 /web/js/data.js          @gayeoniii          # !strict
+/web/js/apartment-candidates.js @marscoolcat @gayeoniii
+/web/js/building-places.js @marscoolcat @gayeoniii
+/web/js/terrain.js       @gayeoniii          # !strict
 /web/js/state.js         @gayeoniii          # !strict
 /web/js/map.js           @gayeoniii          # !strict
 /web/js/basemap.js       @gayeoniii          # !strict
