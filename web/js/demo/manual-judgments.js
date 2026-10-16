@@ -61,7 +61,19 @@ export function createManualJudgments({storage, now = Date.now,
     notify({type:"error", error:message});
     return {ok:false, error:message};
   }
-  function persist(next) {
+  function discardRestoreHistory() {
+    // quota 오류 뒤에는 더 커진 needs_review JSON을 쓸 수 없어도 삭제는 가능하다.
+    // 다른 기능의 sessionStorage는 지우지 않고 이 모듈의 복원 기록만 비운다.
+    try {
+      storage.removeItem(MANUAL_JUDGMENTS_STORAGE_KEY);
+      return true;
+    } catch { /* 삭제가 막혀도 더 작은 빈 기록으로 덮을 수 있는지 확인한다. */ }
+    try {
+      storage.setItem(MANUAL_JUDGMENTS_STORAGE_KEY, JSON.stringify({schemaVersion:SCHEMA_VERSION, records:[]}));
+      return true;
+    } catch { return false; }
+  }
+  function persist(next, {invalidating = false} = {}) {
     if (!storage || typeof storage.setItem !== "function")
       return fail("이 브라우저에서 탭 임시 저장소를 사용할 수 없습니다.", "unavailable");
     try {
@@ -69,6 +81,13 @@ export function createManualJudgments({storage, now = Date.now,
       state = "ready"; lastError = null;
       return {ok:true};
     } catch {
+      if (invalidating) {
+        const discarded = discardRestoreHistory();
+        return fail(discarded
+          ? "무효화 저장에 실패해 이 탭의 모든 임시 판단 복원 기록을 삭제했습니다. 현재 화면의 이력은 유지되지만 새로고침하면 다시 확인해야 합니다."
+          : "무효화 저장과 이전 복원 기록 삭제가 모두 실패했습니다. 무효화한 판단은 현재 경로에 적용하지 않습니다. 이전 판단이 복원될 수 있으니 새로고침하지 말고 이 탭을 닫아 주세요.",
+        "write_error");
+      }
       return fail("임시 저장에 실패했습니다. 브라우저 저장 권한이나 용량을 확인해 주세요.", "write_error");
     }
   }
@@ -92,7 +111,7 @@ export function createManualJudgments({storage, now = Date.now,
     if (!changed) return;
     // 무효 판단은 저장소 오류가 나더라도 메모리에서 적용을 중단한다.
     records = next;
-    const result = persist(next);
+    const result = persist(next, {invalidating:true});
     armTimer();
     notify({type, ...(result.ok ? {} : {error:result.error})});
   }

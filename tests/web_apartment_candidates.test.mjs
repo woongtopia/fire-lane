@@ -139,3 +139,32 @@ test("실제 발행 자료의 삼성·그랜드센트럴 24동은 세 출발 시
   }
   assert.equal(JSON.stringify({originals,costs,bundle}),before,"실제 자료를 경로 계산이 변경하지 않는다");
 });
+
+
+test("항공사진 해시 변경은 요청 URL을 바꾸고 새 크롭 좌표를 함께 사용한다", async t => {
+  const {addApartmentCandidates} = await import("../web/js/layers/apartments.js");
+  const previousMap = S.map;
+  t.after(() => { S.map = previousMap; });
+  const bundle = fixture().bundle;
+  const image = {id:"samsung", url:"./data/apartment_ortho/samsung.jpg?source=ortho",
+    image_sha256:"a".repeat(64), coordinates:[c(0),c(100),c(100,100),c(0,100)]};
+  bundle.imagery = [image];
+  const display = () => {
+    const sources = new Map();
+    S.map = {addSource(id, source){ sources.set(id, source); }, addLayer(){}, on(){}};
+    addApartmentCandidates(bundle);
+    return sources.get("apartment-ortho-samsung");
+  };
+  const before = JSON.stringify(bundle), first = display();
+  assert.equal(JSON.stringify(bundle), before, "원본 발행 객체는 바꾸지 않는다");
+  assert.equal(new URL(first.url, "https://example.invalid/").searchParams.get("v"), image.image_sha256);
+  assert.equal(new URL(first.url, "https://example.invalid/").searchParams.get("source"), "ortho");
+  image.image_sha256 = "b".repeat(64);
+  image.coordinates = [c(10),c(90),c(90,90),c(10,90)];
+  const second = display();
+  assert.notEqual(second.url, first.url, "이전 JPEG 캐시와 다른 요청 주소여야 한다");
+  assert.deepEqual(second.coordinates, image.coordinates);
+  assert.equal(display().url, second.url, "같은 이미지는 동일 캐시 키를 사용한다");
+  delete image.image_sha256;
+  assert.equal(display().url, image.url, "해시가 없는 구형 자료의 주소를 유지한다");
+});

@@ -310,10 +310,11 @@ def publish_apartments_only():
                 writes=(W / "apartment_candidates.json", W / "apartment_ortho", W / "_manifest.json"),
                 mutates=(W / "view.json",))
     lineage.verify(P, ROOT, step, expand, [*STEPS, step])
-    apartments.publish(ROOT)
-    refresh_web_build()
-    webmanifest.write()
-    lineage.record(P, ROOT, step, expand)
+    metadata = (W / "view.json", W / "_manifest.json", P / lineage.LINEAGE)
+    with apartments.publish_transaction(ROOT, metadata_paths=metadata):
+        refresh_web_build()
+        webmanifest.write()
+        lineage.record(P, ROOT, step, expand)
 
 
 def main():

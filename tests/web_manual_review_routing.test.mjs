@@ -8,6 +8,7 @@ import test from "node:test";
 import vm from "node:vm";
 import {createManualJudgments} from "../web/js/demo/manual-judgments.js";
 import {createPhotoReview} from "../web/js/demo/photo-review.js";
+import {createRoadWidths} from "../web/js/demo/road-widths.js";
 
 globalThis.CONFIG = vm.runInNewContext(
   readFileSync(new URL("../web/config.js", import.meta.url), "utf8") + "\nCONFIG;");
@@ -92,7 +93,8 @@ function simpleMap() {
   };
   return {map, sources, frames};
 }
-async function setup(t, {detour = false, width = required - 0.2} = {}) {
+async function setup(t, {detour = false, width = required - 0.2,
+  storage:providedStorage, photoStore:providedPhotos} = {}) {
   const roadId = "narrow-road";
   const features = [line(roadId, [point(0), point(100)], 100)];
   if (detour) features.push(line("detour", [point(0), point(50,50), point(100)], Math.sqrt(20000)));
@@ -102,9 +104,10 @@ async function setup(t, {detour = false, width = required - 0.2} = {}) {
   const rig = simpleMap(); S.map = rig.map; S.VIEW = {};
   routing.initRoute(costs);
   const values = new Map(), time = fakeClock();
-  const storage = {getItem:key => values.get(key) ?? null, setItem:(key,value) => values.set(key,value)};
+  const storage = providedStorage || {getItem:key => values.get(key) ?? null,
+    setItem:(key,value) => values.set(key,value), removeItem:key => values.delete(key)};
   const store = createManualJudgments({storage, ...time});
-  const photoStore = photosFor(roadId, width);
+  const photoStore = providedPhotos || photosFor(roadId, width);
   const review = createPhotoReview({store, photoStore, getFeatures:() => features,
     pageUrl:() => "http://127.0.0.1:8000/demo.html",
     fetchImpl:async () => ({ok:true, arrayBuffer:async () => bytes.buffer}),
@@ -123,7 +126,7 @@ async function setup(t, {detour = false, width = required - 0.2} = {}) {
     {decision, reason:"사진을 보고 내린 합성 시험 판단", scope:"사진에 보이는 입구", expiresAt:5000, ...extra});
   const revoke = () => review.revoke(photo, roadContext(roadId));
   t.after(() => review.destroy());
-  return {...rig, roadId, features, costs, photoStore, store, review, time, compute, save, revoke, options, edgePolicy};
+  return {...rig, roadId, features, costs, storage, photoStore, store, review, time, compute, save, revoke, options, edgePolicy};
 }
 
 test("유일 통로의 사람 허용은 회색 후보로 복귀하고 철회하면 차단으로 돌아간다", async t => {
@@ -250,6 +253,46 @@ test("새 분석 근거가 게시되면 허용 경로를 무효화하고 과거 
   rig.photoStore.publish(previous);
   assert.equal(rig.compute().vehicle.ok, false);
   assert.equal(rig.review.get(rig.roadId), null);
+});
+
+test("AI 조회 장애와 무효화 저장 실패 뒤 연결 복구·새로고침에도 이전 허용 경로가 살아나지 않는다", async t => {
+  let offline = false, nextId = 0;
+  const timers = new Map();
+  const photoStore = createRoadWidths({idlePollMs:100,
+    schedule:(callback, delay) => { const id = ++nextId; timers.set(id, {callback, delay}); return id; },
+    cancel:id => timers.delete(id),
+    fetchImpl:async () => {
+      if (offline) throw new TypeError("synthetic network error");
+      return {ok:true, json:async () => ({schema:"firelane.road-widths.v2", running:false,
+        roads:[{road_id:"narrow-road", status:"ready", observations:[observation("narrow-road", required - 0.2)]}]})};
+    }});
+  t.after(() => photoStore.stop());
+  const poll = async () => {
+    const [id, timer] = [...timers].find(([, task]) => task.delay === 100);
+    timers.delete(id);
+    await timer.callback();
+    await flush();
+  };
+  await photoStore.start();
+  const rig = await setup(t, {photoStore});
+  assert.equal(rig.save("passable").ok, true);
+  assert.equal(rig.compute().vehicle.ok, true);
+  const setItem = rig.storage.setItem;
+  rig.storage.setItem = () => { throw new DOMException("synthetic quota error", "QuotaExceededError"); };
+  offline = true;
+  await poll();
+  assert.equal(rig.store.list()[0].status, "needs_review");
+  assert.equal(rig.review.get(rig.roadId), null);
+  assert.equal(rig.store.status, "write_error");
+  offline = false;
+  await poll();
+  assert.equal(rig.compute().vehicle.ok, false);
+  rig.review.destroy();
+  rig.storage.setItem = setItem;
+  const reloaded = await setup(t, {photoStore, storage:rig.storage});
+  assert.equal(reloaded.review.get(rig.roadId), null);
+  assert.equal(reloaded.compute().vehicle.ok, false);
+  assert.equal(reloaded.compute().displayVerdicts.blocked, 1);
 });
 
 test("지도 controller는 판단 저장·철회·만료를 화면 이동 없이 반영하고 해제 후 다시 그리지 않는다", async t => {

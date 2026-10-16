@@ -32,7 +32,10 @@ export function addApartmentCandidates(bundle){
   const map = S.map;
   for(const item of imagery(bundle)){
     const id = `apartment-ortho-${item.id}`;
-    map.addSource(id, {type:"image", url:item.url, coordinates:item.coordinates});
+    // JSON만 새로 받아도 이전 크롭 JPEG를 새 좌표에 붙이지 않도록 이미지별 캐시 키를 쓴다.
+    const url = /^[a-f0-9]{64}$/i.test(item.image_sha256 || "")
+      ? `${item.url}${item.url.includes("?") ? "&" : "?"}v=${item.image_sha256}` : item.url;
+    map.addSource(id, {type:"image", url, coordinates:item.coordinates});
     map.addLayer({id, type:"raster", source:id, layout:{visibility:"none"},
       paint:{"raster-opacity":0.95, "raster-fade-duration":0}}, "bld-3d");
   }

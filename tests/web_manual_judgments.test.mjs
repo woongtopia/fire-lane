@@ -5,7 +5,8 @@ import {createManualJudgments, MANUAL_JUDGMENTS_STORAGE_KEY} from "../web/js/dem
 // 시연용 합성 판단만 사용한다. 실제 도로 통행 검증 자료가 아니다.
 function memoryStorage() {
   const values = new Map();
-  return {getItem:key => values.get(key) ?? null, setItem:(key, value) => values.set(key, value), values};
+  return {getItem:key => values.get(key) ?? null, setItem:(key, value) => values.set(key, value),
+    removeItem:key => values.delete(key), values};
 }
 function clock(start = 1000) {
   let time = start, nextId = 0;
@@ -151,6 +152,75 @@ test("expiry and changed evidence stop applying even if writing their status fai
     assert.equal(store.status, "write_error");
     store.destroy();
   }
+});
+
+test("failed invalidation discards only this module's restore history before another store loads", () => {
+  for (const mode of ["quota", "write_blocked"]) {
+    const {store, storage, time} = fixture();
+    store.save(input({decision:"passable"}));
+    store.save(input({roadId:"other-road", decision:"passable"}));
+    storage.setItem("unrelated-session-data", "keep");
+    const previous = storage.getItem(MANUAL_JUDGMENTS_STORAGE_KEY), setItem = storage.setItem;
+    storage.setItem = (key, value) => {
+      if (mode === "write_blocked" || value.length > previous.length)
+        throw new DOMException("storage full", "QuotaExceededError");
+      setItem(key, value);
+    };
+    assert.equal(store.get(query({evidenceVersion:"changed"})), null);
+    assert.equal(store.get(query()), null);
+    assert.equal(store.list().find(record => record.roadId === "test-road").status, "needs_review");
+    assert.equal(store.get(query({roadId:"other-road"})).decision, "passable",
+      "현재 화면의 다른 판단과 무효화 이력은 메모리에 남는다");
+    assert.equal(store.status, "write_error");
+    assert.match(store.error, /모든 임시 판단.*복원 기록.*삭제/);
+    assert.equal(storage.getItem(MANUAL_JUDGMENTS_STORAGE_KEY), null);
+    assert.equal(storage.getItem("unrelated-session-data"), "keep");
+    store.destroy();
+    storage.setItem = setItem;
+    const reloaded = createManualJudgments({storage, ...time});
+    assert.equal(reloaded.get(query()), null);
+    assert.equal(reloaded.get(query({roadId:"other-road"})), null);
+    assert.deepEqual(reloaded.list(), []);
+    assert.equal(reloaded.save(input({decision:"passable"})).ok, true,
+      "사용자가 다시 확인하고 저장한 판단은 정상 적용한다");
+    reloaded.destroy();
+  }
+});
+
+test("failed removal replaces a stale active record with an empty restore history when writing fits", () => {
+  const {store, storage, time} = fixture();
+  store.save(input({decision:"passable"}));
+  const limit = storage.getItem(MANUAL_JUDGMENTS_STORAGE_KEY).length, setItem = storage.setItem;
+  storage.removeItem = () => { throw new DOMException("cannot remove", "SecurityError"); };
+  storage.setItem = (key, value) => {
+    if (value.length > limit) throw new DOMException("storage full", "QuotaExceededError");
+    setItem(key, value);
+  };
+  assert.equal(store.get(query({evidenceVersion:"changed"})), null);
+  assert.match(store.error, /복원 기록을 삭제/);
+  store.destroy();
+  const reloaded = createManualJudgments({storage, ...time});
+  assert.equal(reloaded.status, "ready");
+  assert.equal(reloaded.get(query()), null);
+  reloaded.destroy();
+});
+
+test("blocked writes and deletion never report durable invalidation and retain the in-memory block", () => {
+  const {store, storage} = fixture();
+  store.save(input({decision:"passable"}));
+  const before = storage.getItem(MANUAL_JUDGMENTS_STORAGE_KEY), setItem = storage.setItem;
+  storage.removeItem = storage.setItem = () => { throw new DOMException("blocked storage", "SecurityError"); };
+  assert.equal(store.get(query({evidenceVersion:"changed"})), null);
+  assert.equal(store.get(query()), null);
+  assert.equal(store.list()[0].status, "needs_review");
+  assert.equal(storage.getItem(MANUAL_JUDGMENTS_STORAGE_KEY), before);
+  assert.equal(store.status, "write_error");
+  assert.match(store.error, /삭제가 모두 실패.*새로고침하지 말고.*탭을 닫아/);
+  storage.setItem = setItem;
+  assert.equal(store.save(input({roadId:"other-road"})).ok, true,
+    "저장 권한이 복구된 뒤 새로 저장하면 메모리의 무효화 이력도 함께 반영한다");
+  assert.equal(JSON.parse(storage.getItem(MANUAL_JUDGMENTS_STORAGE_KEY)).records[0].status, "needs_review");
+  store.destroy();
 });
 
 test("malformed, old-schema, wrongly typed or ambiguous stored records are never applied", () => {

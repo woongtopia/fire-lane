@@ -2518,7 +2518,7 @@ outputs:
     produced_by: src/firelane/apartments.py (publish_web 호출)
     path: web/data/apartment_candidates.json
     inputs: [apartment_candidate_source, segments]
-    consumers: [web/js/data.js, web/js/apartment-candidates.js, web/js/layers/apartments.js, web/js/ui/route.js]
+    consumers: [web/js/data.js, web/js/apartment-candidates.js, web/js/layers/apartments.js, web/js/ui/route.js, tests/test_apartment_candidates.py]
     what: 기존 외부 도로를 보존하는 아파트 후보 연결망·동 검색·바닥 폴리곤·표출 마스크
     derives:
     - path: web/data/apartment_ortho

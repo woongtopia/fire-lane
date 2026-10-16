@@ -12,8 +12,11 @@ import hashlib
 import json
 import math
 import re
+import shutil
 from collections import defaultdict
+from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
+from tempfile import mkdtemp
 
 from pyproj import Transformer
 from shapely.geometry import LineString, Point, mapping, shape
@@ -269,8 +272,8 @@ def build_bundle(source, public, mask=None, mask_soft=None):
     return result
 
 
-def publish_imagery(source, web):
-    """Crop the same registered ortho sheets; keep the inferred transform explicit."""
+def _render_imagery(source, staging):
+    """Validate and render every crop in staging, never in published paths."""
     import rasterio
     from PIL import Image
     from rasterio.windows import Window
@@ -309,7 +312,7 @@ def publish_imagery(source, web):
             pixels=dataset.read([1,2,3],window=window).transpose(1,2,0)
             corners=[affine*(window.col_off,window.row_off),affine*(window.col_off+window.width,window.row_off),
                      affine*(window.col_off+window.width,window.row_off+window.height),affine*(window.col_off,window.row_off+window.height)]
-        folder=web/"apartment_ortho"
+        folder=staging/"apartment_ortho"
         folder.mkdir(exist_ok=True)
         target=folder/(cid+".jpg")
         Image.fromarray(pixels).save(target,quality=94,subsampling=0)
@@ -321,21 +324,100 @@ def publish_imagery(source, web):
     return imagery
 
 
-def publish(root: Path):
-    """Generate the supplemental asset using the existing public-road snapshot."""
+def _publish_event(status, **values):
+    try:
+        print("event=apartment_candidates_publish status=" + status + " " +
+              " ".join(f"{key}={value}" for key, value in values.items()))
+    except (OSError, UnicodeError):
+        pass  # A logging failure must not interrupt preservation or recovery.
+
+
+@contextmanager
+def publish_transaction(root: Path, *, metadata_paths=()):
+    """Stage the complete apartment asset and restore prior bytes on failure.
+
+    The partial publisher keeps its view, manifest and lineage updates inside
+    this context. This handles exceptions; it is not crash-safe multi-file I/O.
+    """
     source_path = root / SOURCE_REL
     web = root / "web/data"
     source = json.loads(source_path.read_text(encoding="utf-8"))
     def read(name):
         return json.loads((web/name).read_text(encoding="utf-8"))
     result=build_bundle(source,read("segments.geojson"),read("mask.geojson"),read("mask_soft.geojson"))
-    result["imagery"]=publish_imagery(source,web)
     from firelane.webmanifest import committed_bytes
-    result["base_segments_sha256"]=hashlib.sha256(committed_bytes(web/"segments.geojson")).hexdigest()
-    result["provenance"]["source_sha256"]=hashlib.sha256(committed_bytes(source_path)).hexdigest()
-    result["provenance"]["cost_policy_sha256"]=hashlib.sha256(committed_bytes(Path(__file__).with_name("seg").joinpath("vehicle.py"))).hexdigest()
-    out=web/OUTPUT_NAME
-    out.write_text(json.dumps(result,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8",newline="\n")
-    print(f"event=apartment_candidates_publish complexes={len(source['complexes'])} segments={len(result['segments']['features'])} places={len(result['places']['features'])} status=success")
-    return result
+    # Keep staging outside the entire web upload root, including retained
+    # recovery backups. No published file changes while rendering.
+    staging = Path(mkdtemp(prefix=".apartment-publish-", dir=root)).resolve()
+    cleanup = True
+    try:
+        try:
+            result["imagery"] = _render_imagery(source, staging)
+            result["base_segments_sha256"] = hashlib.sha256(committed_bytes(web/"segments.geojson")).hexdigest()
+            result["provenance"]["source_sha256"] = hashlib.sha256(committed_bytes(source_path)).hexdigest()
+            result["provenance"]["cost_policy_sha256"] = hashlib.sha256(committed_bytes(Path(__file__).with_name("seg").joinpath("vehicle.py"))).hexdigest()
+            (staging/OUTPUT_NAME).write_text(
+                json.dumps(result,ensure_ascii=False,separators=(",",":"))+"\n",
+                encoding="utf-8", newline="\n")
+            pending = sorted((path for path in staging.rglob("*") if path.is_file()),
+                             key=lambda path: (path.name == OUTPUT_NAME, str(path)))
+            targets = [web/path.relative_to(staging) for path in pending]
+            originals = {path: path.read_bytes() if path.exists() else None
+                         for path in [*targets, *metadata_paths]}
+            # Retain on rollback failure so the error never destroys the only
+            # remaining original. This folder is outside the published tree.
+            backup = staging / "previous"
+            backup.mkdir()
+            for index, content in enumerate(originals.values()):
+                if content is not None:
+                    (backup / str(index)).write_bytes(content)
+            (backup / "paths.json").write_text(json.dumps([
+                {"path": str(target), "backup": str(index) if content is not None else None}
+                for index, (target, content) in enumerate(originals.items())
+            ]), encoding="utf-8")
+            created_folders = {target.parent for target in targets if not target.parent.exists()}
+            try:
+                for prepared, target in zip(pending, targets, strict=True):
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    prepared.replace(target)
+                yield result
+            except BaseException:
+                failed = []
+                for target, content in originals.items():
+                    try:
+                        if content is None:
+                            target.unlink(missing_ok=True)
+                        else:
+                            target.write_bytes(content)
+                    except OSError:
+                        failed.append(target.name)
+                for folder in created_folders:
+                    try:
+                        if folder.exists() and not any(folder.iterdir()):
+                            folder.rmdir()
+                    except OSError:
+                        failed.append(folder.name)
+                _publish_event("rollback_failed" if failed else "rolled_back", failures=len(failed))
+                if failed:
+                    cleanup = False
+                    raise RuntimeError("Apartment publication restore failed: " + ", ".join(failed) +
+                                       f"; original backups retained at {backup}") from None
+                raise
+        except BaseException as exc:
+            _publish_event("failed", error=type(exc).__name__)
+            raise
+    finally:
+        if cleanup:
+            # Only remove this newly created staging directory, never inputs.
+            if staging.parent != root.resolve() or not staging.name.startswith(".apartment-publish-"):
+                raise RuntimeError("Unexpected apartment staging directory")
+            shutil.rmtree(staging)
+    _publish_event("success", complexes=len(source["complexes"]),
+                   segments=len(result["segments"]["features"]), places=len(result["places"]["features"]))
+
+
+def publish(root: Path):
+    """Generate the supplemental asset using the existing public-road snapshot."""
+    with publish_transaction(root) as result:
+        return result
 

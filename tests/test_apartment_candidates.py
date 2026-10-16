@@ -1,5 +1,6 @@
 """Synthetic geometry checks for candidate routing; not field validation."""
 import copy
+import hashlib
 import json
 from pathlib import Path
 
@@ -185,4 +186,183 @@ def test_grandcentral_curve_uses_reviewed_117_junction_not_greenery_shortcut():
     junction=Point(192252,284465)
     edges=[transform(_TO_METRIC,shape(f["geometry"])) for f in features]
     assert sum(any(Point(p).distance(junction)<.01 for p in [g.coords[0],g.coords[-1]]) for g in edges)>=3
+
+
+@pytest.fixture
+def imagery_publication(tmp_path, monkeypatch):
+    """Two synthetic TIFFs exercise publication failures, not aerial accuracy."""
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    from firelane import apartments, lineage, paths, pipeline, publish_web, webmanifest
+
+    source, public = fixture_data()
+    source["complexes"].append(copy.deepcopy(source["complexes"][0]))
+    source["complexes"][1]["id"] = "second"
+    raw, web, processed = tmp_path / "raw", tmp_path / "web/data", tmp_path / "processed"
+    for folder in (raw, web, processed, tmp_path / "data/field"):
+        folder.mkdir(parents=True)
+    for index, item in enumerate(source["complexes"]):
+        image_path = raw / f"{item['id']}.tif"
+        pixels = np.arange(3 * 8 * 8, dtype=np.uint8).reshape(3, 8, 8) + index
+        with rasterio.open(image_path, "w", driver="GTiff", width=8, height=8, count=3,
+                           dtype="uint8", crs="EPSG:5186", transform=from_origin(192000, 284000, .25, .25)) as dataset:
+            dataset.write(pixels)
+        item["imagery"] = {"raw_relative": image_path.name,
+                           "sha256": hashlib.sha256(image_path.read_bytes()).hexdigest(),
+                           "sheet": "037", "pixel_window": [0, 0, 4, 4]}
+    source_path = tmp_path / apartments.SOURCE_REL
+    source_path.write_text(json.dumps(source), encoding="utf-8")
+    for name, data in (("segments.geojson", public), ("mask.geojson", collection()),
+                       ("mask_soft.geojson", collection()), ("cctv.geojson", collection()),
+                       ("view.json", {"build": "before"})):
+        (web / name).write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(paths, "RAW", raw)
+    monkeypatch.setattr(publish_web, "ROOT", tmp_path)
+    monkeypatch.setattr(publish_web, "W", web)
+    monkeypatch.setattr(publish_web, "P", processed)
+    monkeypatch.setattr(webmanifest, "PROCESSED", processed)
+    monkeypatch.setattr(webmanifest, "WEB", web)
+    monkeypatch.setattr(webmanifest, "MANIFEST", web / "_manifest.json")
+    # No upstream synthetic pipeline producers; exercise the real partial publisher.
+    monkeypatch.setattr(pipeline, "STEPS", [])
+    (processed / lineage.LINEAGE).write_text("{}", encoding="utf-8")
+    apartments.publish(tmp_path)
+    publish_web.refresh_web_build()
+    webmanifest.write()
+    return source_path, source, raw, web, processed
+
+
+def publication_bytes(web, processed):
+    return {path: path.read_bytes() for path in [*web.rglob("*"), *processed.rglob("*")]
+            if path.is_file()}
+
+
+@pytest.mark.parametrize("failure", ["missing", "hash"])
+def test_later_imagery_failure_preserves_snapshot_and_can_retry(imagery_publication, failure):
+    from firelane import publish_web, webmanifest
+
+    source_path, source, raw, web, processed = imagery_publication
+    before = publication_bytes(web, processed)
+    source["complexes"][0]["imagery"]["pixel_window"] = [1, 1, 2, 3]
+    second = raw / source["complexes"][1]["imagery"]["raw_relative"]
+    original = second.read_bytes()
+    if failure == "missing":
+        second.unlink()
+    else:
+        second.write_bytes(original + b"changed")
+    source_path.write_text(json.dumps(source), encoding="utf-8")
+    with pytest.raises(ValueError, match="Missing registered|source changed"):
+        publish_web.publish_apartments_only()
+    assert publication_bytes(web, processed) == before
+    assert webmanifest.check() == 0
+    second.write_bytes(original)
+    publish_web.publish_apartments_only()
+    assert webmanifest.check() == 0
+    assert (web / "apartment_ortho/test.jpg").read_bytes() != before[web / "apartment_ortho/test.jpg"]
+    result = json.loads((web / "apartment_candidates.json").read_text(encoding="utf-8"))
+    for image in result["imagery"]:
+        assert image["image_sha256"] == hashlib.sha256(
+            (web / "apartment_ortho" / f"{image['id']}.jpg").read_bytes()).hexdigest()
+
+
+def test_later_image_render_failure_preserves_published_files(imagery_publication, monkeypatch):
+    from PIL import Image
+
+    from firelane import publish_web, webmanifest
+
+    source_path, source, _, web, processed = imagery_publication
+    before = publication_bytes(web, processed)
+    source["complexes"][0]["imagery"]["pixel_window"] = [1, 1, 2, 3]
+    source_path.write_text(json.dumps(source), encoding="utf-8")
+    original_save = Image.Image.save
+
+    def fail_second(image, destination, *args, **kwargs):
+        if Path(destination).name == "second.jpg":
+            raise OSError("synthetic second render failure")
+        return original_save(image, destination, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Image.Image, "save", fail_second)
+        with pytest.raises(OSError, match="second render"):
+            publish_web.publish_apartments_only()
+    assert publication_bytes(web, processed) == before
+    assert webmanifest.check() == 0
+    publish_web.publish_apartments_only()
+    assert webmanifest.check() == 0
+
+
+@pytest.mark.parametrize("failure", ["image_replace", "json_replace", "manifest", "lineage"])
+def test_partial_publish_rolls_back_final_write_failures_and_retries(imagery_publication, monkeypatch, failure):
+    from firelane import lineage, publish_web, webmanifest
+
+    source_path, source, _, web, processed = imagery_publication
+    before = publication_bytes(web, processed)
+    source["complexes"][0]["imagery"]["pixel_window"] = [1, 1, 2, 3]
+    source["complexes"][1]["imagery"]["pixel_window"] = [1, 1, 2, 3]
+    source_path.write_text(json.dumps(source), encoding="utf-8")
+    original_replace, original_manifest, original_record = Path.replace, webmanifest.write, lineage.record
+
+    def fail_replace(prepared, target):
+        name = "test.jpg" if failure == "image_replace" else "apartment_candidates.json"
+        if Path(target).name == name:
+            raise OSError("synthetic final replacement failure")
+        return original_replace(prepared, target)
+
+    def fail_manifest():
+        original_manifest()
+        raise OSError("synthetic manifest failure")
+
+    def fail_record(*args, **kwargs):
+        original_record(*args, **kwargs)
+        raise OSError("synthetic lineage failure")
+
+    with monkeypatch.context() as patch:
+        if failure.endswith("replace"):
+            patch.setattr(Path, "replace", fail_replace)
+        elif failure == "manifest":
+            patch.setattr(webmanifest, "write", fail_manifest)
+        else:
+            patch.setattr(lineage, "record", fail_record)
+        with pytest.raises(OSError, match="synthetic"):
+            publish_web.publish_apartments_only()
+    assert publication_bytes(web, processed) == before
+    assert webmanifest.check() == 0
+    assert not list(web.parent.parent.glob(".apartment-publish-*"))
+    publish_web.publish_apartments_only()
+    assert webmanifest.check() == 0
+    assert (web / "apartment_ortho/test.jpg").read_bytes() != before[web / "apartment_ortho/test.jpg"]
+
+
+def test_restore_failure_keeps_original_backups(imagery_publication, monkeypatch):
+    from firelane import publish_web, webmanifest
+
+    source_path, source, _, web, processed = imagery_publication
+    before = publication_bytes(web, processed)
+    source["complexes"][0]["imagery"]["pixel_window"] = [1, 1, 2, 3]
+    source_path.write_text(json.dumps(source), encoding="utf-8")
+    original_write = Path.write_bytes
+
+    def fail_restore(target, content):
+        if target == web / "apartment_ortho/test.jpg":
+            raise PermissionError("synthetic restore failure")
+        return original_write(target, content)
+
+    def fail_manifest():
+        raise OSError("synthetic manifest failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "write_bytes", fail_restore)
+        patch.setattr(webmanifest, "write", fail_manifest)
+        with pytest.raises(RuntimeError, match="original backups retained at"):
+            publish_web.publish_apartments_only()
+    [staging] = list(web.parent.parent.glob(".apartment-publish-*"))
+    assert not staging.is_relative_to(web.parent)
+    assert not list(web.parent.rglob(".apartment-publish-*"))
+    backup = staging / "previous"
+    entries = json.loads((backup / "paths.json").read_text(encoding="utf-8"))
+    for entry in entries:
+        if entry["backup"] is not None:
+            assert (backup / entry["backup"]).read_bytes() == before[Path(entry["path"])]
 
