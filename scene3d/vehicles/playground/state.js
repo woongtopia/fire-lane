@@ -1,5 +1,5 @@
 /* 독립 차량 조작 시험 상태. 실제 배치 승인·도로 통행 판정·공통 편집 정책이 아니다.
-   site.bounds는 화면 범위일 뿐 도로/주차 허용 구역이 아니다. 건물 외곽과 차량의
+   site.bounds는 화면 범위일 뿐이다. 현재 표시 도로 면 안에 객체 외곽 전체가 있어야 하며 건물 외곽과 차량의
    모델별 치수의 직사각형이 닿아도 시험 배치를 거부한다. 건물 안쪽 구멍은 출입·높이가
    확인되지 않아 이 시험에서 사용하지 않는다. 분리된 MultiPolygon 면은 따로 검사한다.
    입력 자료와 기존 GIS 객체를 수정하지 않으며 상태는 메모리에만 두고 새로고침 시 버린다. */
@@ -7,10 +7,13 @@ import { vehicleFootprint } from "../../core/placement.js";
 import { convexInsidePolygon, normalizeDeg, polygonsMeet } from "../../core/geometry.js";
 import { polygonProblem } from "../../core/scene-package.js";
 import { createHistory, undoTarget, EDIT_KIND, UNDO_ERROR } from "../../core/history.js";
+import { isFireEngineProfile } from "../catalog.js";
+import { createRoadPlacement } from "./road-placement.js";
 
 const finitePoint = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 const copyRecord = (record) => record ? {
   ...record, center_m: [...record.center_m], dimensions_m: { ...record.dimensions_m },
+  ...(record.model_source === undefined ? {} : { model_source: structuredClone(record.model_source) }),
 } : null;
 const failure = (code, reason) => ({ ok: false, code, reason });
 const failInput = (reason) => { throw new Error(`차량 시험 입력 오류: ${reason}`); };
@@ -36,7 +39,7 @@ function copyRing(ring, path) {
 }
 
 /** site와 profile 모두 명시적으로 공급한다. 치수·좌표·방향 기본값을 추측하지 않는다. */
-export function createTrialState({ site, profile, profiles } = {}) {
+export function createTrialState({ site, profile, profiles, roads = site?.roads } = {}) {
   const bounds = site?.bounds;
   if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(Number.isFinite)
       || bounds[0] >= bounds[2] || bounds[1] >= bounds[3]) {
@@ -62,9 +65,10 @@ export function createTrialState({ site, profile, profiles } = {}) {
     if (!Object.values(dims).every((value) => Number.isFinite(value) && value > 0)) {
       failInput(`profile의 length·${widthKey}·height에 양수 미터 치수가 필요합니다.`);
     }
-    const objectRole = input?.object_role ?? (id === "fire-engine-medium-pump-v1" ? "fire_engine" : "obstruction");
+    const objectRole = input?.object_role ?? (isFireEngineProfile(input) ? "fire_engine" : "obstruction");
     if (!["fire_engine", "obstruction"].includes(objectRole)) failInput("차량 object_role이 올바르지 않습니다.");
-    models.set(id, { id, dims, sizeBasis, objectRole, label: input?.short_name || input?.name || "시험 차량" });
+    models.set(id, { id, dims, sizeBasis, objectRole, label: input?.short_name || input?.name || "시험 차량",
+      source: input?.source === undefined ? undefined : structuredClone(input.source) });
   });
   const defaultModelId = (profile ?? inputs[0])?.model_id;
   if (!models.has(defaultModelId)) failInput("기본 profile이 profiles에 등록되어 있지 않습니다.");
@@ -86,6 +90,7 @@ export function createTrialState({ site, profile, profiles } = {}) {
 
   const records = new Map();
   const history = createHistory();
+  let roadPlacement = createRoadPlacement(roads);
   let nextId = 1;
   let applying = false;
   const busy = () => failure("VIEW_UPDATE_IN_PROGRESS", "화면 갱신을 마친 뒤 다시 조작해 주세요.");
@@ -118,6 +123,8 @@ export function createTrialState({ site, profile, profiles } = {}) {
     if (buildingExteriors.some((exterior) => polygonsMeet(footprint, exterior))) {
       return failure("OVERLAP_BUILDING", "건물 외곽과 겹치거나 닿습니다. 건물의 구멍·안뜰도 이번 시험에서는 배치하지 않습니다.");
     }
+    const roadResult = roadPlacement.check(footprint);
+    if (!roadResult.ok) return roadResult;
     for (const record of records.values()) {
       if (record.id === excludeId) continue;
       if (polygonsMeet(footprint, vehicleFootprint(record.center_m, record.heading_deg, record.dimensions_m))) {
@@ -134,6 +141,24 @@ export function createTrialState({ site, profile, profiles } = {}) {
       return failure("INVALID_OBSTACLE_SIZE", "장애물 한 변은 0보다 큰 유한한 미터 값이어야 합니다.");
     }
     return checkFootprint(center_m, 0, { length: side_m, width: side_m, height: side_m });
+  }
+
+  function checkRecordsOnRoad(checker, placements) {
+    for (const record of placements) {
+      const result = checker.check(vehicleFootprint(record.center_m, record.heading_deg, record.dimensions_m));
+      if (!result.ok) return { ...result, record_id: record.id, reason: `${record.label} · ${result.reason}` };
+    }
+    return { ok: true };
+  }
+
+  // 표시 방식마다 실제로 그리는 도로 면을 사용한다. 기존 객체가 도로를 벗어나면 전환하지 않는다.
+  function setRoads(nextRoads) {
+    if (applying) return busy();
+    const next = createRoadPlacement(nextRoads);
+    const result = checkRecordsOnRoad(next, records.values());
+    if (!result.ok) return result;
+    roadPlacement = next;
+    return { ok: true };
   }
 
   // 화면 적용이 실패하면 저장하지 않는다. apply는 동기 함수이며 전달된 복사본으로만 작업한다.
@@ -161,6 +186,7 @@ export function createTrialState({ site, profile, profiles } = {}) {
       center_m: [...center_m], heading_deg: normalizeDeg(heading_deg),
       dimensions_m: { ...model.dims }, source_kind: "VEHICLE_TRIAL",
       size_basis: model.sizeBasis, value_status: "TEST", object_role: model.objectRole,
+      ...(model.source === undefined ? {} : { model_source: model.source }),
     });
     const applied = applyView(apply, record);
     if (!applied.ok) return applied;
@@ -245,6 +271,9 @@ export function createTrialState({ site, profile, profiles } = {}) {
     // 역연산과 순서 검증은 기존 공용 구현을 그대로 사용한다.
     const target = undoTarget(entry, before);
     if (!target) return failure("UNDO_STATE_MISMATCH", "현재 차량 상태가 이력과 달라 되돌릴 수 없습니다.");
+    // 표시 전환 뒤 과거 위치를 복원할 때도 현재 도로를 벗어나는 배치를 만들지 않는다.
+    const roadResult = checkRecordsOnRoad(roadPlacement, target);
+    if (!roadResult.ok) return roadResult;
     const record = entry.kind === EDIT_KIND.ADD ? entry.after : entry.before;
     try {
       applying = true;
@@ -266,9 +295,9 @@ export function createTrialState({ site, profile, profiles } = {}) {
     snapshot: () => ({
       placements: [...records.values()].map(copyRecord),
       source_kind: "VEHICLE_TRIAL", value_status: "TEST", storage: "MEMORY_ONLY",
-      area_basis: "SITE_DISPLAY_BOUNDS", road_check: "NOT_CHECKED", bounds: [...trialBounds],
+      area_basis: "DISPLAY_ROAD_SURFACE", road_check: "DISPLAY_ROAD_UNION_CONTAINMENT", bounds: [...trialBounds],
     }),
-    check, add, checkObstacle, addObstacle, move, rotate, remove, undo, undoInfo: () => history.info(),
+    check, add, checkObstacle, addObstacle, move, rotate, remove, undo, setRoads, undoInfo: () => history.info(),
     get: (id) => copyRecord(records.get(id)),
   };
 }

@@ -26,7 +26,7 @@ class FakeElement extends FakeEventTarget {
     this.dataset = {};
     this.parentElement = this.parentNode = null;
     this.id = this.textContent = this.value = '';
-    this.disabled = this.hidden = false;
+    this.disabled = this.hidden = this.open = false;
     this.scrollTop = 0;
   }
   setAttribute(name, value) { this.attributes.set(name, String(value)); }
@@ -91,8 +91,8 @@ function event(target, overrides = {}) {
   };
 }
 
-function bubble(target, type) {
-  const value = event(target);
+function bubble(target, type, overrides = {}) {
+  const value = event(target, overrides);
   for (let element = target; element; element = element.parentElement) element.emit(type, value);
   return value;
 }
@@ -108,13 +108,23 @@ function fixture(t, directionCounts = [4, 2, 0]) {
   const body = make('body', 'body');
   const root = make('aside', 'camera-picker', body);
   const elements = {};
+  elements['camera-search-form'] = make('form', 'camera-search-form', root);
+  elements['camera-results-disclosure'] = make('details', 'camera-results-disclosure', root);
+  make('summary', '', elements['camera-results-disclosure']);
   for (const [tag, id] of [
-    ['input', 'camera-search'], ['button', 'camera-clear'], ['ul', 'camera-results'],
+    ['input', 'camera-search'], ['button', 'camera-search-submit'], ['button', 'camera-clear'], ['ul', 'camera-results'],
     ['p', 'camera-result-count'], ['p', 'camera-no-results'], ['div', 'camera-pagination'],
     ['span', 'camera-page'], ['button', 'camera-previous'], ['button', 'camera-next'],
     ['p', 'camera-outside-results'],
-  ]) elements[id] = make(tag, id, root);
+  ]) {
+    const parent = ['camera-search', 'camera-search-submit', 'camera-clear'].includes(id)
+      ? elements['camera-search-form']
+      : ['camera-results', 'camera-pagination'].includes(id) ? elements['camera-results-disclosure']
+      : ['camera-page', 'camera-previous', 'camera-next'].includes(id) ? elements['camera-pagination'] : root;
+    elements[id] = make(tag, id, parent);
+  }
   elements['camera-search'].disabled = true;
+  elements['camera-search-submit'].disabled = true;
   const card = make('article', 'preview-card', body);
   const directionRoot = make('div', 'camera-directions', card);
   const collapse = make('button', 'collapse-preview', card);
@@ -148,6 +158,7 @@ function fixture(t, directionCounts = [4, 2, 0]) {
       const input = elements['camera-search'];
       input.focus(); input.value = query; bubble(input, 'input');
     },
+    submit(overrides) { return bubble(elements['camera-search-form'], 'submit', overrides); },
     key(code, target = doc.activeElement ?? body, overrides = {}) {
       const value = event(target, {code, shiftKey: true, ctrlKey: false, altKey: false, metaKey: false,
         repeat: false, isComposing: false, ...overrides});
@@ -183,6 +194,103 @@ test('separate preview container renders numbered compass buttons and handles ne
   assert.equal(f.selections.at(-1).focusSite, false);
   assert.equal(f.chosen(), f.direction(1));
   assert.equal(f.doc.activeElement, f.chosen(), 'focus follows the recreated selected direction');
+});
+
+test('the list starts closed and an explicit unique search selects the site and remembered direction', (t) => {
+  const f = fixture(t), disclosure = f.elements['camera-results-disclosure'];
+  assert.equal(disclosure.open, false);
+  assert.equal(f.elements['camera-search-submit'].disabled, false);
+  f.search('첫길');
+  assert.equal(f.selections.length, 0, 'typing never selects a unique result');
+  assert.equal(disclosure.open, false, 'typing does not open the list');
+  assert.equal(f.submit().defaultPrevented, true);
+  assert.equal(f.selections.at(-1).selection.siteId, 'site-alpha');
+  assert.equal(f.selections.at(-1).focusSite, true);
+  assert.equal(f.doc.activeElement, f.chosen());
+  assert.equal(disclosure.open, false);
+
+  bubble(f.direction(3), 'click');
+  f.search('GCTV 2-2');
+  f.submit();
+  assert.equal(f.selections.at(-1).selection.directionIndex, 0, 'the query does not replace remembered direction rules');
+  f.search('GCTV 1');
+  f.submit();
+  assert.equal(f.selections.at(-1).selection.directionIndex, 3, 'returning to a site restores its direction');
+});
+
+test('ambiguous or empty submission opens the list without selecting and a chosen result closes it', (t) => {
+  const f = fixture(t), disclosure = f.elements['camera-results-disclosure'];
+  f.search('시험시');
+  f.submit();
+  assert.equal(disclosure.open, true);
+  assert.equal(f.selections.length, 0);
+  assert.match(f.elements['camera-result-count'].textContent, /3곳.*목록/);
+  assert.equal(f.doc.activeElement, f.elements['camera-search']);
+  f.search('첫길');
+  assert.equal(disclosure.open, true, 'typing preserves the user-opened list');
+  assert.equal(f.selections.length, 0);
+  bubble(f.siteButton('site-alpha').querySelector('strong'), 'click');
+  assert.equal(disclosure.open, false);
+  assert.equal(f.doc.activeElement, f.chosen(), 'focus leaves the list before it closes');
+  const chosen = f.selections.at(-1), count = f.selections.length;
+  f.search('');
+  f.submit();
+  assert.equal(disclosure.open, true);
+  assert.equal(f.selections.length, count);
+  assert.deepEqual(f.selections.at(-1), chosen);
+});
+
+test('zero results and a directionless unique result explain the failure without replacing selection', (t) => {
+  const f = fixture(t), disclosure = f.elements['camera-results-disclosure'];
+  f.picker.selectSite('site-alpha');
+  const chosen = f.selections.at(-1), count = f.selections.length;
+  disclosure.open = true;
+  f.search('없는 주소');
+  f.submit();
+  assert.equal(disclosure.open, false);
+  assert.equal(f.elements['camera-no-results'].hidden, false);
+  assert.match(f.elements['camera-result-count'].textContent, /0곳.*확인/);
+  for (const id of ['camera-result-count', 'camera-no-results', 'camera-outside-results']) {
+    assert.equal(disclosure.contains(f.elements[id]), false, `${id} must remain readable with a closed list`);
+  }
+  disclosure.open = true;
+  f.search('GCTV 3');
+  f.submit();
+  assert.equal(disclosure.open, true, 'a failed selection does not pretend the result was chosen');
+  assert.match(f.elements['camera-result-count'].textContent, /선택할 방향이 없습니다/);
+  assert.equal(f.selections.length, count);
+  assert.deepEqual(f.selections.at(-1), chosen);
+});
+
+test('IME confirmation Enter cannot submit, including the Safari keyCode 229 order', (t) => {
+  const f = fixture(t), input = f.elements['camera-search'];
+  f.search('첫길');
+  bubble(input, 'compositionstart');
+  assert.equal(bubble(input, 'keydown', {key: 'Enter', isComposing: true}).defaultPrevented, true);
+  assert.equal(f.submit().defaultPrevented, true);
+  assert.equal(f.selections.length, 0);
+  bubble(input, 'compositionend');
+  assert.equal(bubble(input, 'keydown', {key: 'Enter', keyCode: 229}).defaultPrevented, true);
+  assert.equal(f.submit({isComposing: true}).defaultPrevented, true);
+  assert.equal(f.selections.length, 0);
+  assert.equal(bubble(input, 'keydown', {key: 'Enter', keyCode: 13}).defaultPrevented, false);
+  f.submit();
+  assert.equal(f.selections.length, 1, 'a later confirmed search may select');
+});
+
+test('submitting synchronizes the current input and clearing returns to a closed list', (t) => {
+  const f = fixture(t), disclosure = f.elements['camera-results-disclosure'];
+  f.elements['camera-search'].value = 'GCTV 2';
+  f.submit();
+  assert.equal(f.selections.at(-1).selection.siteId, 'site-beta', 'submit reads the input even without an input event');
+  const count = f.selections.length;
+  disclosure.open = true;
+  bubble(f.elements['camera-clear'], 'click');
+  assert.equal(disclosure.open, false);
+  assert.equal(f.elements['camera-search'].value, '');
+  assert.equal(f.doc.activeElement, f.elements['camera-search']);
+  assert.equal(f.selections.length, count);
+  assert.equal(f.elements['camera-results'].children.length, 3);
 });
 
 test('six and twelve directions keep every branch selectable with only existing numeric shortcuts', (t) => {
@@ -316,11 +424,16 @@ test('cleanup disables only picker and direction controls and removes only its l
   assert.equal(f.vehicle.disabled, false, 'vehicle controls outside the picker remain usable');
   assert.equal(f.keyTarget.listenerCount('keydown'), 1);
   assert.equal(f.elements['camera-search'].listenerCount('input'), 1);
+  for (const type of ['compositionstart', 'compositionend', 'keydown']) {
+    assert.equal(f.elements['camera-search'].listenerCount(type), 0);
+  }
+  assert.equal(f.elements['camera-search-form'].listenerCount('submit'), 0);
   assert.equal(f.elements['camera-results'].listenerCount('click'), 0);
   assert.equal(f.directionRoot.listenerCount('click'), 0);
 
   assert.equal(f.key('Digit2', f.body).defaultPrevented, false);
   f.search('둘길');
+  f.submit();
   bubble(f.direction(1), 'click');
   bubble(f.vehicle, 'click');
   assert.equal(f.picker.selectSite('site-beta'), false);

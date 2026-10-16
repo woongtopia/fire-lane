@@ -1,0 +1,54 @@
+{
+  "model_id": "fire-engine-light-pump-v1",
+  "name": "경형 소방펌프차 · 제작규격 상한 모형",
+  "short_name": "경형 소방펌프차",
+  "object_role": "fire_engine",
+  "dimensions_m": {
+    "length": 5.2,
+    "body_width": 1.9,
+    "height": 2.8
+  },
+  "source": {
+    "kind": "REGISTERED_SPECIFICATION",
+    "authority": "소방청",
+    "document_title": "소방장비 기본규격 · 소방펌프차 KFS-1-0073-2025-00",
+    "document_date": "2025-12-24",
+    "document_date_basis": "REGISTERED_NOTICE_DATE",
+    "ledger_ref": "sources.yaml#vehicle_profiles.items.pump_light",
+    "page": null,
+    "dimension_status": "SPECIFICATION_UPPER_LIMITS",
+    "width_scope": "SOURCE_UNSPECIFIED",
+    "source_hash_reverified": false,
+    "external_catalog_verified": false,
+    "body_width_basis": "등록 규격의 전폭 상한 1.9m · 미러 포함 범위 미확인 · 모델은 미러 생략",
+    "height_basis": "등록 규격의 전고 상한 2.8m"
+  },
+  "frame": {
+    "units": "m",
+    "forward": "+X",
+    "up": "+Y",
+    "anchor": "bottom_center",
+    "status": "MODEL_PREVIEW_PROPOSAL"
+  },
+  "geometry_status": "SIMPLIFIED_MODEL",
+  "size_basis": "BODY_ONLY",
+  "mirror_width_status": "NOT_MODELED",
+  "asset": "fire-engine-light-pump.glb",
+  "geometry_assumptions": {
+    "status": "DISPLAY_ONLY_ASSUMPTIONS",
+    "axle_count": 2,
+    "axle_centers_x_m": [
+      -1.45,
+      1.55
+    ],
+    "tire_radius_m": 0.35,
+    "cab": "짧은 단일 캡과 뒤 장비함으로 구별하는 단순 형상"
+  },
+  "notes": [
+    "5.2×1.9×2.8m는 sources.yaml에 등록된 경형펌프차의 이하 제작 상한입니다. 특정 차량의 대표 제원이나 실측값이 아닙니다.",
+    "이번 모델 생성에서 원문 PDF·실차·제작사 카탈로그를 새로 검증하지 않았습니다.",
+    "상한 외곽을 모델의 길이·폭·높이에 적용했습니다. 원문 전폭의 미러 포함 범위는 미확인이며 실제 미러 제외 폭으로 확정하지 않습니다.",
+    "축 수·축간거리·바퀴·캡·장비함·호스·경광등·색상은 시각적 구분용 가정이며 등록 규격이 보장한 치수가 아닙니다.",
+    "가상 배치 비교용 모형입니다. 실제 소방서 보유 차량과의 대응·주행 회전반경·현장 통행 검증은 미완료입니다."
+  ]
+}

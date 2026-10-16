@@ -808,6 +808,40 @@ def insert_leftover(pg, store, *, dataset="real"):
     return key
 
 
+@pytest.mark.parametrize("dataset", ["real", "simulation"])
+def test_reconcile_candidates_can_use_ordered_partial_index(pg, dataset):
+    """실제 재처리 조회가 discarded를 포함한 인덱스를 정렬 없이 사용할 수 있어야 한다."""
+    plans = []
+
+    class ExplainCursor(psycopg.Cursor):
+        def execute(self, query, params=None, **kwargs):
+            if isinstance(query, sql.Composed) and query.as_string(self.connection).startswith(
+                "SELECT object_key FROM "
+            ):
+                super().execute(sql.SQL("EXPLAIN (FORMAT JSON) ") + query, params, **kwargs)
+                plans.extend(self.fetchone()[0])
+            return super().execute(query, params, **kwargs)
+
+    def connect():
+        # 작은 합성 표의 비용 선택 대신 순서 있는 인덱스 경로의 존재만 검사한다.
+        # 비트맵 경로는 정렬을 보존하지 않으므로 함께 끈다. 성능 측정은 아니다.
+        return psycopg.connect(
+            pg[1], cursor_factory=ExplainCursor,
+            options="-c enable_seqscan=off -c enable_bitmapscan=off",
+        )
+
+    storage = ObjectStorage(
+        store=MemoryObjectStore(), connection_factory=connect, max_bytes=STORAGE_LIMITS,
+    )
+    assert storage.reconcile(dataset, older_than=timedelta(hours=1), limit=1) == {}
+    assert len(plans) == 1
+    nodes = [plans[0]["Plan"]]
+    for node in nodes:
+        nodes.extend(node.get("Plans", []))
+    assert any(node.get("Index Name") == "ix_storage_object_unresolved" for node in nodes), plans
+    assert not any(node["Node Type"] in {"Sort", "Incremental Sort"} for node in nodes), plans
+
+
 def test_reconcile_respects_age_and_rows_locked_by_running_requests(pg):
     store = MemoryObjectStore()
     key = insert_leftover(pg, store)

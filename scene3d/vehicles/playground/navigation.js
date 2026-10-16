@@ -9,7 +9,8 @@ const editing = (target) => Boolean(target?.isContentEditable
  * 키 입력의 기준 속도는 초당 화면 높이 한 번이다. 실제 마우스의 이동 속도를 뜻하지 않는다.
  * 키도 마우스 panSpeed와 같은 배율을 적용한다. 대각선과 프레임률은 속도를 늘리지 않는다.
  */
-export function createViewNavigation({ camera, controls, element, canNavigate = () => true, onFailure }) {
+export function createViewNavigation({ camera, controls, element, canNavigate = () => true,
+  beforeMove = () => {}, onFailure }) {
   const document = element.ownerDocument, window = document.defaultView;
   const keys = new Set();
   let frame = null, previous = 0, disposed = false;
@@ -35,6 +36,8 @@ export function createViewNavigation({ camera, controls, element, canNavigate = 
       for (const key of keys) { horizontal += DIRECTIONS[key][0]; vertical += DIRECTIONS[key][1]; }
       const length = Math.hypot(horizontal, vertical);
       if (length && seconds) {
+        // 줌·관찰 중심 변경 직후에도 마우스와 같은 최신 지면 이동 배율을 사용한다.
+        beforeMove();
         camera.updateMatrixWorld(true);
         const matrix = camera.matrix.elements;
         const right = { x: matrix[0], y: matrix[1], z: matrix[2] };

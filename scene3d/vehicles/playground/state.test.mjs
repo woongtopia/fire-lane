@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createTrialState } from "./state.js";
 import { EDIT_KIND, HISTORY_LIMIT, UNDO_ERROR } from "../../core/history.js";
+import { syntheticTrialRoad } from "../../fixtures/trial-road.js";
 
 // 모든 위치·건물은 상태/기하 검사 전용 합성 자료다. 실제 GIS·현장 정확도 검사가 아니다.
 const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
 const inputs = () => ({
-  site: { kind: "SYNTHETIC_FIXTURE", bounds: [-40, -40, 40, 40], buildings: [] },
+  site: { kind: "SYNTHETIC_FIXTURE", bounds: [-40, -40, 40, 40], buildings: [],
+    roads: syntheticTrialRoad([-40, -40, 40, 40]) },
   profile: { dimensions_m: { length: 4.485, body_width: 1.855, mirror_width: 2.1, height: 1.635 } },
 });
 function deepFreeze(value) {
@@ -67,6 +69,71 @@ test("소방차는 통행 대상 역할을 보존하고 큐브와 충돌한다",
   state.addObstacle([0, 0], 3);
   assert.equal(state.add([0, 0], 0).code, "OVERLAP_TRIAL_OBSTACLE");
   assert.equal(state.add([10, 0], 0).record.object_role, "fire_engine");
+});
+
+// 모델 식별·규격 치수 전달을 검증하는 합성 프로필이다. 문서 원본의 검증은 생성기 검사에서 다룬다.
+function threeFireEngines() {
+  return [
+    ["fire-engine-medium-pump-v1", "중형", 7.54, 2.31, 2.97, "DOCUMENT_REPRESENTATIVE_VALUES"],
+    ["fire-engine-light-pump-v1", "경형", 5.2, 1.9, 2.8, "SPECIFICATION_UPPER_LIMITS"],
+    ["fire-engine-articulated-50-v1", "굴절차", 13, 2.5, 4, "SPECIFICATION_UPPER_LIMITS"],
+  ].map(([model_id, short_name, length, body_width, height, dimension_status]) => ({
+    model_id, short_name, size_basis: "BODY_ONLY", dimensions_m: {length, body_width, height},
+    source: {kind: "SYNTHETIC_SPECIFICATION", dimension_status, document_title: `${short_name} 합성 근거`,
+      evidence: {fields: ["length", "body_width", "height"]}},
+  }));
+}
+
+test("소방차 3종의 역할·차종별 치수·충돌과 범위를 구분한다", () => {
+  const profiles = threeFireEngines(), state = createTrialState({...inputs(), profile: profiles[0], profiles});
+  const [medium, light, articulated] = profiles;
+  const small = state.add([0, 0], 0, undefined, light.model_id).record;
+  assert.equal(small.object_role, "fire_engine");
+  assert.deepEqual(small.dimensions_m, {length: 5.2, width: 1.9, height: 2.8});
+  assert.equal(state.check([0, 8], 0, null, medium.model_id).ok, true);
+  assert.equal(state.check([0, 8], 0, null, articulated.model_id).code, "OVERLAP_TRIAL_VEHICLE",
+    "경형 뒤의 같은 공간을 13m 굴절차가 중형 크기로 통과하지 않는다");
+  assert.equal(state.check([0, 36], 0, null, light.model_id).ok, true);
+  assert.equal(state.check([0, 36], 0, null, articulated.model_id).code, "OUT_OF_TRIAL_BOUNDS");
+  const normal = state.add([-20, 0], 0).record;
+  assert.equal(normal.model_id, medium.model_id, "기본 중형 소방차는 유지한다");
+  assert.equal(normal.object_role, "fire_engine");
+  assert.deepEqual(normal.dimensions_m, {length: 7.54, width: 2.31, height: 2.97});
+  const large = state.add([20, 0], 0, undefined, articulated.model_id).record;
+  assert.equal(large.object_role, "fire_engine");
+  assert.deepEqual(large.dimensions_m, {length: 13, width: 2.5, height: 4});
+  const before = state.snapshot();
+  assert.equal(state.rotate(large.id, 90).ok, true);
+  assert.equal(state.move(large.id, [20, 15]).ok, true);
+  assert.equal(state.remove(large.id).ok, true);
+  for (let i = 0; i < 3; i++) assert.equal(state.undo().ok, true);
+  assert.deepEqual(state.snapshot(), before, "회전·이동·삭제 Undo는 모델과 규격 근거까지 복원한다");
+});
+
+test("차량 규격 출처는 입력·화면 콜백·조회·촬영용 snapshot의 변형으로 내부 이력에 전파되지 않는다", () => {
+  const profiles = threeFireEngines(), original = structuredClone(profiles);
+  const state = createTrialState({...inputs(), profile: profiles[0], profiles});
+  profiles[2].source.evidence.fields.push("입력 변형");
+  const result = state.add([0, 0], 0, (record) => {
+    record.model_source.evidence.fields.push("화면 변형");
+  }, profiles[2].model_id);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.record.model_source, original[2].source);
+  result.record.model_source.document_title = "결과 변형";
+  const fetched = state.get(result.record.id);
+  fetched.model_source.evidence.fields.push("조회 변형");
+  const snapshot = state.snapshot();
+  snapshot.placements[0].model_source.evidence.fields.push("촬영 snapshot 변형");
+  assert.deepEqual(state.get(result.record.id).model_source, original[2].source);
+  assert.equal(state.rotate(result.record.id, 90, (record) => {
+    record.model_source.evidence.fields.push("회전 화면 변형");
+  }).ok, true);
+  assert.equal(state.undo((request) => {
+    request.record.model_source.evidence.fields.push("복원 화면 변형");
+  }).ok, true);
+  assert.deepEqual(state.get(result.record.id).model_source, original[2].source);
+  const withoutSource = createTrialState(inputs()).add([0, 0], 0).record;
+  assert.equal(Object.hasOwn(withoutSource, "model_source"), false, "없는 출처를 임의로 채우지 않는다");
 });
 
 test("고정 입력과 원본 GIS ID를 보존하고 시험 차량만 추가·이동·삭제한다", () => {
@@ -138,8 +205,8 @@ test("삭제 후 ID를 재사용하지 않고 서로 다른 시험 상태는 독
   const fresh = createTrialState(inputs());
   assert.equal(fresh.snapshot().placements.length, 0);
   assert.equal(fresh.snapshot().storage, "MEMORY_ONLY");
-  assert.equal(fresh.snapshot().area_basis, "SITE_DISPLAY_BOUNDS");
-  assert.equal(fresh.snapshot().road_check, "NOT_CHECKED");
+  assert.equal(fresh.snapshot().area_basis, "DISPLAY_ROAD_SURFACE");
+  assert.equal(fresh.snapshot().road_check, "DISPLAY_ROAD_UNION_CONTAINMENT");
 });
 
 test("건물 외곽·내부 구멍을 피하되 떨어진 다중면 사이를 잘못 이어 막지 않는다", () => {
@@ -170,13 +237,20 @@ test("중심이 안쪽이어도 전체 미러 폭·차량 길이가 범위를 �
   assert.equal(state.check([0, 0], 360).ok, true);
 });
 
-test("도로 허용 판정은 하지 않고 화면 범위의 경계 접촉은 허용한다", () => {
-  const data = inputs();
-  data.site.roads = [];
-  data.site.bounds = [-1.05, -2.2425, 1.05, 2.2425];
-  const state = createTrialState(data);
-  assert.equal(state.add([0, 0], 0).ok, true);
-  assert.equal(state.snapshot().road_check, "NOT_CHECKED");
+test("화면 범위 안이어도 도로 자료가 없으면 차량·장애물 배치를 거부한다", () => {
+  for (const roads of [undefined, []]) {
+    const data = inputs();
+    data.site.roads = roads;
+    data.site.bounds = [-1.05, -2.2425, 1.05, 2.2425];
+    let state;
+    assert.doesNotThrow(() => { state = createTrialState(data); }, "도로 누락 때문에 화면 준비 자체를 중단하지 않는다");
+    const before = state.snapshot();
+    assert.equal(state.add([0, 0], 0, () => assert.fail("도로가 없으면 차량 표시를 적용하지 않는다")).ok, false);
+    assert.equal(state.addObstacle([0, 0], 1, () => assert.fail("도로가 없으면 장애물 표시를 적용하지 않는다")).ok, false);
+    assert.deepEqual(state.snapshot(), before);
+    assert.equal(state.undoInfo().count, 0);
+    assert.equal(state.snapshot().road_check, "DISPLAY_ROAD_UNION_CONTAINMENT");
+  }
 });
 
 test("비유한 좌표·방향·누락값·잘못된 배열을 거부하고 입력 기본값을 추측하지 않는다", () => {

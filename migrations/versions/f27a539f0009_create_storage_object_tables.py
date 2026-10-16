@@ -4,7 +4,7 @@ Revision ID: f27a539f0009
 Revises: afc9f701b31e
 Create Date: 2026-10-16 09:35:55.000000
 
-S3 업로드 전에 의도를 확정해 두는 공통 장부다(#251, DECISIONS §281). 업무 트랜잭션이
+S3 업로드 전에 의도를 확정해 두는 공통 장부다(#251, DECISIONS §287). 업무 트랜잭션이
 확정되면 linked, 확정되지 않은 객체는 pending으로 남아 보상 처리·재처리 대상이 된다.
 """
 from collections.abc import Sequence
@@ -72,12 +72,13 @@ def upgrade() -> None:
             ),
             schema=schema_name,
         )
+        # 정리 뒤 늦게 끝난 업로드도 재확인하며, 제한 배치를 조회 순서대로 가져온다.
         op.create_index(
             "ix_storage_object_unresolved",
             "storage_object",
-            ["updated_at"],
+            ["updated_at", "object_key"],
             schema=schema_name,
-            postgresql_where=sa.text("state IN ('pending', 'cleanup_failed')"),
+            postgresql_where=sa.text("state IN ('pending', 'cleanup_failed', 'discarded')"),
         )
 
         table = f"{schema_name}.storage_object"

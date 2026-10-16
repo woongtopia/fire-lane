@@ -1,6 +1,7 @@
 /* 사용자 승인 테스트 화면. 기존 편집 계약/정책·GIS 입력은 수정하지 않는다. */
 import { getPhotoReference } from "../../gis/photo-reference.js";
 import { formatMillimeters } from "../display-units.js";
+import { DEFAULT_FIRE_ENGINE_MODEL_ID, VEHICLE_CATALOG, isFireEngineProfile, vehicleSourceSummary } from "../catalog.js";
 import { createRotatePointer, readAngleInput, rotateKey, ROTATE_STEP_DEG } from "../../app/press.js";
 import { cubeFromGroundDrag } from "./obstacle-drag.js";
 import { captureCctvFrame } from "../../cctv/capture-frame.js";
@@ -17,20 +18,25 @@ let poseForPoint, rayPick;
 let rotatePointer = null, rotatePointerId = null, fixedMeshes = [];
 const labelNodes = new Map();
 const cleanups = [];
-const buttonIds = ['vehicle-model','add','quick-add','perspective','top','all','road-focus',
-  ...(integrated ? ['appearance-toggle','add-fire-engine','add-general-vehicle','add-obstacle'] : ['camera'])];
+const buttonIds = ['vehicle-model','fire-engine-model','add-fire-engine','add','quick-add','perspective','top','all','road-focus',
+  ...(integrated ? ['appearance-toggle','add-general-vehicle','add-obstacle'] : ['camera'])];
 
 function syncModel() {
   profile = models.find((model) => model.profile.model_id === selectedModelId).profile;
   const dims = profile.dimensions_m;
+  const summary = vehicleSourceSummary(profile);
   $('asset-name').textContent = profile.short_name || profile.name;
   $('asset-dimensions').textContent = `${[dims.length,dims.body_width,dims.height].map(formatMillimeters).join(' × ')} mm · 길이 × 폭 × 높이`;
-  $('asset-basis').textContent = profile.size_basis === 'BODY_ONLY'
-    ? '미러 없는 모형 · 원문 전폭의 미러 포함 범위 미확인'
-    : `미러 포함 ${formatMillimeters(dims.mirror_width)} mm · 임시 모델값`;
-  $('asset-source').textContent = profile.size_basis === 'BODY_ONLY'
-    ? '소방청 「주력소방차 제원」(2024) 1쪽 · 대표 제원 확인'
-    : '사용자 제공 2020 스포티지 제원 문서';
+  $('asset-basis').textContent = summary.basis;
+  $('asset-source').textContent = summary.source;
+}
+
+function chooseModel(modelId) {
+  const model = models.find((item) => item.profile.model_id === modelId);
+  if (!model) throw new Error('등록된 차량 모델을 선택해 주세요.');
+  selectedModelId = modelId;
+  $(isFireEngineProfile(model.profile) ? 'fire-engine-model' : 'vehicle-model').value = modelId;
+  syncModel();
 }
 
 function say(text, kind = 'ready') {
@@ -105,18 +111,19 @@ function setMode(next) {
   layer?.clearCandidate();
   if (view) view.controls.enabled = next === 'idle' && rotatePointerId === null;
   $('viewport').dataset.mode = next;
-  $('add').setAttribute('aria-pressed', String(next === 'add'));
-  for (const [id, modelId] of [['add-fire-engine','fire-engine-medium-pump-v1'],['add-general-vehicle','sportage-2020-simplified-v1']]) {
-    $(id)?.setAttribute('aria-pressed', String(next === 'add' && selectedModelId === modelId));
+  const fireEngine = isFireEngineProfile(profile);
+  $('add').setAttribute('aria-pressed', String(next === 'add' && !fireEngine));
+  for (const [id, isFireEngine] of [['add-fire-engine',true],['add-general-vehicle',false]]) {
+    $(id)?.setAttribute('aria-pressed', String(next === 'add' && fireEngine === isFireEngine));
   }
   $('add-obstacle')?.setAttribute('aria-pressed', String(next === 'obstacle'));
-  if ($('obstacle-size')) $('obstacle-size').textContent = next === 'obstacle' ? '지면을 끌어 크기를 정하세요.' : '';
+  if ($('obstacle-size')) $('obstacle-size').textContent = next === 'obstacle' ? '도로 위에서 끌어 크기를 정하세요.' : '';
   $('move').setAttribute('aria-pressed', String(next === 'move'));
   $('cancel').hidden = next === 'idle';
   $('instruction').textContent = next === 'add'
-    ? '추가할 지면을 클릭하세요. 초록색은 시험 조건을 통과한 위치, 빨간색은 겹침 등으로 추가할 수 없는 위치입니다.'
-    : next === 'obstacle' ? '지면의 한 모서리에서 끌어 정육면체 크기를 정하세요. 놓으면 확정하고 Esc로 취소합니다.'
-    : next === 'move' ? '선택한 객체를 옮길 지면을 클릭하세요. Esc를 누르면 원위치로 돌아갑니다.'
+    ? '도로 위를 클릭하세요. 객체 전체가 도로 안에 있어야 합니다. 초록색은 배치 가능, 빨간색은 도로 이탈·겹침 등으로 배치 불가입니다.'
+    : next === 'obstacle' ? '도로 위 한 모서리에서 끌어 정육면체 크기를 정하세요. 전체가 도로 안에 있어야 하며 Esc로 취소합니다.'
+    : next === 'move' ? '객체 전체가 들어갈 도로 위를 클릭하세요. Esc를 누르면 원위치로 돌아갑니다.'
       : next === 'rotate' ? '마우스를 끌어 방향을 조정하세요. 놓으면 확정하고 Esc로 취소합니다.'
         : integrated ? '선택 객체 우클릭 드래그: 회전 · WASD: 화면 이동'
           : '객체는 끌어 이동하고, 선택한 객체 둘레의 보라색 고리는 끌어 회전하세요.';
@@ -514,11 +521,11 @@ function bindPointer() {
     $('viewport').dataset.dragging='false';
     if (previous.kind==='obstacle') {
       if (previous.moved && candidate?.check.ok) commitObstacle(candidate);
-      else {setMode('idle');say('유효한 크기·위치를 정하지 않아 장애물을 추가하지 않았습니다.','error');}
+      else {setMode('idle');say(candidate?.check.reason || '유효한 크기·위치를 정하지 않아 장애물을 추가하지 않았습니다.','error');}
     } else if (previous.moved && candidate?.check.ok) commitMove(selectedId,candidate.point);
     else {
       setMode('idle');
-      if (previous.moved) say('이동할 수 없는 위치라 기존 배치를 유지했습니다.','error');
+      if (previous.moved) say(candidate?.check.reason || '이동할 수 없는 위치라 기존 배치를 유지했습니다.','error');
     }
     view.controls.enabled=true;
     syncUndo();
@@ -548,19 +555,24 @@ function roadSegments() {
 }
 
 async function initialize() {
-  const [modules,siteBytes,cameraBytes,profileBytes,fireEngineBytes]=await deadline(Promise.all([
+  const [modules,siteBytes,cameraBytes,profileBytes,integratedAssets]=await deadline(Promise.all([
     Promise.all([import('three'),import('three/addons/controls/OrbitControls.js'),import('three/addons/loaders/GLTFLoader.js'),
       import('./state.js'),import('./model-layer.js'),import('./view.js'),import('../../cctv/review-data.js'),
       import('../../cctv/road-directions.js'),import('../../cctv/display.js'),import('../../cctv/preview-layout.js'),
       integrated ? import('../../cctv/expansion-review.js') : Promise.resolve({})]),
-    readBytes(assetUrl('../../gis/generated/site.json')),readBytes(assetUrl('../../cctv/generated/cameras.json')),readBytes(assetUrl('../generated/model-info.json')),
-    readBytes(assetUrl('../generated/fire-engine-info.json')),
+    readBytes(assetUrl('../../gis/generated/site.json')),readBytes(assetUrl('../../cctv/generated/cameras.json')),
+    Promise.all(VEHICLE_CATALOG.map((item)=>readBytes(assetUrl(`../generated/${item.profileFile}`)))),
+    // 검색 자료·UI는 장면 생성과 독립적이다. 무거운 GIS 생성 뒤에 요청을 시작하지 않는다.
+    integrated ? Promise.all([
+      import('../../integrated/camera-picker.js'),import('../../gis/appearance-controls.js'),import('../../integrated/preview-card.js'),
+      import('../../integrated/place-picker.js'),import('../../integrated/place-search.js'),readBytes(assetUrl('../../gis/generated/places.json')),
+    ]) : Promise.resolve(null),
   ]));
   if (disposed) return;
   const [THREE,{OrbitControls},{GLTFLoader},{createTrialState},{createVehicleLayer,validateVehicleTemplate},{createTrialView},
     {inspectCctvReview},{deriveRoadDirections},{createCctvDisplay},{bindPreviewLayout},{loadExpandedCctvReview}]=modules;
   const decode=(bytes)=>JSON.parse(new TextDecoder().decode(bytes));
-  const profiles=[decode(profileBytes),decode(fireEngineBytes)];
+  const profiles=profileBytes.map(decode);
   let cameraData,cameras,roadSites;
   if (integrated) {
     // 통합 화면만 보유 GIS 전체 범위를 연결한다. 기존 지점 번호·표시 보정은 확장 로더가 보존한다.
@@ -590,22 +602,25 @@ async function initialize() {
     models.push({template:gltf.scene,profile:modelProfile});
     validateVehicleTemplate(THREE,gltf.scene,modelProfile);
     const option=document.createElement('option');
-    option.value=modelProfile.model_id; option.textContent=modelProfile.short_name || modelProfile.name;
-    $('vehicle-model').append(option);
+    option.value=modelProfile.model_id;
+    option.textContent=VEHICLE_CATALOG.find((item)=>item.modelId===modelProfile.model_id)?.label || modelProfile.short_name || modelProfile.name;
+    $(isFireEngineProfile(modelProfile) ? 'fire-engine-model' : 'vehicle-model').append(option);
   }
+  $('fire-engine-model').value=DEFAULT_FIRE_ENGINE_MODEL_ID;
+  $('vehicle-model').value=profiles.find((item)=>!isFireEngineProfile(item)).model_id;
   const requestedModelId=new URLSearchParams(location.search).get('model');
-  selectedModelId=profiles.some((item)=>item.model_id===requestedModelId) ? requestedModelId : profiles[0].model_id;
-  $('vehicle-model').value=selectedModelId;
-  syncModel();
+  chooseModel(profiles.some((item)=>item.model_id===requestedModelId) ? requestedModelId : $('vehicle-model').value);
   // 통합 화면만 채팅1의 GIS 예시 재질·조명을 사용한다. 개별 차량 시험 화면은 유지한다.
   view=createTrialView({THREE,OrbitControls,container:$('viewport'),site,gisAppearance:integrated,onFailure:fail,
     navigation:integrated,canNavigate:()=>mode==='idle' && !drag && rotatePointerId===null && !failed && !disposed});
   if (failed || disposed) { view.dispose(); return; }
+  state.setRoads(view.getPlacementRoads());
   layer=createVehicleLayer({THREE,scene:view.scene,models});
   const previewClipElements=[$('preview-card'), ...(integrated ? [$('preview-body')] : [])];
   display=createCctvDisplay({THREE,scene:view.scene,renderer:view.renderer},{cameras,roadSites,previewElement:$('preview-screen'),previewClipElements});
   display.setFrustumVisible(false);
   const cameraLabels=[];
+  let placePicker=null;
   view.setAfterRender(()=>{
     display.render();
     const canvasRect=view.domElement.getBoundingClientRect();
@@ -637,6 +652,8 @@ async function initialize() {
       if (overlaps && !priority(el)) el.hidden=true;
       else occupied.push(rect);
     }
+    placePicker?.render({occupied:[...occupied, ...[...labelNodes.values()].filter((el)=>!el.hidden).map((el)=>el.getBoundingClientRect())],
+      blocked:[previewRect, document.querySelector('.toolbar')?.getBoundingClientRect(), $('status')?.getBoundingClientRect()].filter(Boolean)});
   });
   cleanups.push(bindPreviewLayout({scrollElement:window,resizeElements:[$('preview-card')],onRender:()=>view.render()}));
   if (integrated) cleanups.push(bindPreviewLayout({scrollElement:$('preview-body'),
@@ -770,23 +787,31 @@ async function initialize() {
     listen($('close-preview'),'click',()=>{$('camera').value='';selectCamera('');});
   }
   if (integrated) {
-    const [{bindCameraPicker},{bindAppearanceControls},{bindIntegratedPreview}]=await deadline(Promise.all([
-      import('../../integrated/camera-picker.js'),import('../../gis/appearance-controls.js'),import('../../integrated/preview-card.js'),
-    ]));
+    const [{bindCameraPicker},{bindAppearanceControls},{bindIntegratedPreview},{bindPlaceSearch},{createPlaceSearchIndex},placeBytes]=integratedAssets;
     if (failed || disposed) return;
+    placePicker=bindPlaceSearch({form:$('place-search-form'),toggle:$('place-label-toggle'),labelRoot:$('place-labels'),
+      index:createPlaceSearchIndex(site,JSON.parse(new TextDecoder().decode(placeBytes))),view,onNavigate:cancel,onFailure:fail});
+    cleanups.push(()=>placePicker.dispose());
     previewCard=bindIntegratedPreview({root:$('preview-card'),onRender:()=>view.render(),
       layout:{scene:document.querySelector('.scene'),toolbar:document.querySelector('.toolbar'),status:$('status')}});
     cleanups.push(()=>previewCard.dispose());
     // 공용 전환 UI는 예외를 호출자에게 돌려주므로 통합 화면의 기존 실패 경로로 연결한다.
     const appearanceView={
-      setGisAppearance(next) { try { view.setGisAppearance(next); } catch (error) { fail(error); } },
+      setGisAppearance(next) {
+        try {
+          cancel();
+          const result=state.setRoads(view.getPlacementRoads(next));
+          if (!result.ok) { say(`표시 전환 불가 · ${result.reason}`,'error'); return; }
+          view.setGisAppearance(next);
+        } catch (error) { fail(error); }
+      },
       getGisAppearance:()=>view.getGisAppearance(),
     };
     cleanups.push(bindAppearanceControls({button:$('appearance-toggle'),note:$('appearance-note'),
       legend:$('data-color-legend'),getView:()=>appearanceView}));
     const picker=bindCameraPicker({root:$('camera-picker'),directionRoot:$('camera-directions'),cameras,roadSites,onSelect:(selection,{focusSite})=>{
       selectCamera(selection.direction.id);
-      if (focusSite && !failed && !disposed) view.focus(roadSites.get(selection.siteId).trial_position,45);
+      if (focusSite && !failed && !disposed) view.focus(roadSites.get(selection.siteId).trial_position,45,{preserveAngle:true});
     }});
     cleanups.push(()=>picker.dispose());
     $('summary-roads').textContent=`${site.roads.length}구간`;
@@ -804,19 +829,19 @@ async function initialize() {
       cleanups.push(()=>el.remove());
     });
   }
-  listen($('vehicle-model'),'change',()=>{
-    cancel(); selectedModelId=$('vehicle-model').value; syncModel();
-    say(`${profile.short_name || profile.name} 선택 · 추가할 위치를 지정하세요.`,'trial');
+  for(const id of ['vehicle-model','fire-engine-model']) listen($(id),'change',()=>{
+    cancel();chooseModel($(id).value);
+    say(`${profile.short_name || profile.name} 선택 · 추가 버튼을 누른 뒤 위치를 지정하세요.`,'trial');
   });
-  listen($('add'),'click',()=>{cancel();setMode('add');say('차량을 추가할 빈 지면을 클릭하세요.','trial');});
-  for(const [id,modelId] of [['add-fire-engine','fire-engine-medium-pump-v1'],['add-general-vehicle','sportage-2020-simplified-v1']]) {
+  listen($('add'),'click',()=>{cancel();chooseModel($('vehicle-model').value);setMode('add');say('차량 전체가 들어갈 도로 위를 클릭하세요.','trial');});
+  for(const [id,selectId] of [['add-fire-engine','fire-engine-model'],['add-general-vehicle','vehicle-model']]) {
     if($(id))listen($(id),'click',()=>{
-      cancel();selectedModelId=modelId;$('vehicle-model').value=modelId;syncModel();
-      setMode('add');say(`${profile.short_name || profile.name}을 추가할 빈 지면을 클릭하세요.`,'trial');
+      cancel();chooseModel($(selectId).value);
+      setMode('add');say(`${profile.short_name || profile.name} 전체가 들어갈 도로 위를 클릭하세요.`,'trial');
     });
   }
   if($('add-obstacle'))listen($('add-obstacle'),'click',()=>{
-    cancel();setMode('obstacle');say('지면을 끌어 정육면체 장애물의 크기를 정하세요.','trial');
+    cancel();setMode('obstacle');say('도로 위에서 끌어 정육면체 장애물의 크기를 정하세요.','trial');
   });
   listen($('quick-add'),'click',()=>{
     cancel();
@@ -826,7 +851,7 @@ async function initialize() {
     if(commitAdd(pick.point,pick.heading))view.focus(pick.point,24);
   });
   listen($('cancel'),'click',()=>{cancel();say('조작을 취소했습니다.');});
-  listen($('move'),'click',()=>{if(selectedId){cancel();setMode('move');say('차량을 옮길 지면을 클릭하세요.','trial');}});
+  listen($('move'),'click',()=>{if(selectedId){cancel();setMode('move');say('객체 전체가 들어갈 도로 위를 클릭하세요.','trial');}});
   listen($('delete'),'click',deleteSelected);
   if($('rotate'))listen($('rotate'),'click',()=>rotateBy(ROTATE_STEP_DEG));
   if($('rotate-left'))listen($('rotate-left'),'click',()=>rotateBy(-ROTATE_STEP_DEG));
@@ -872,8 +897,11 @@ async function initialize() {
   setMode('idle');sync();
   if (failed || disposed) return;
   if (integrated) {
-    const initialCameras=cameras.slice(0,4);
-    view.fitPoints(initialCameras.flatMap(camera=>[camera.position,roadSites.get(camera.id).trial_position]));
+    // 화면 번호와 같은 등록 순서의 GCTV3. 180m는 시작 구도를 위한 표시 범위다.
+    const initialCamera=cameras[2], initialSite=roadSites.get(initialCamera?.id);
+    if (!initialSite) throw new Error('시작 화면의 GCTV3 도로 위치를 확인할 수 없습니다.');
+    changeView('top');
+    view.focus(initialSite.trial_position,180);
     if (failed || disposed) return;
     say('통합 화면 준비 완료 · 소방차·일반 차량·장애물을 추가해 시험 배치하세요.','trial');
   } else {

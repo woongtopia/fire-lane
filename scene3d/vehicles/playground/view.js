@@ -5,6 +5,7 @@ import { configureGisDaylight } from "../../gis/daylight.js";
 import { groundToWorldXYZ } from "../../view/ground-frame.js";
 import { fitGroundPointsDistance } from "../../view/fit-points.js";
 import { createViewNavigation } from "./navigation.js";
+import { syncGroundPanSpeed } from "./pan-scale.js";
 
 function disposeTree(root) {
   const resources = new Set();
@@ -54,6 +55,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   let appearance = null, clearDaylight = null, appearanceMode = "data";
   let afterRender = typeof onRender === "function" ? onRender : null;
   let disposed = false, rendering = false, lost = false, mode = "perspective";
+  let renderAttempts = 0;
   let width = 1, height = 1;
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const oblique = new THREE.Vector3(...(gisAppearance ? [0.35, 1, 0.65] : [0.85, 1.15, 1.25])).normalize();
@@ -62,10 +64,16 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     try { onFailure?.(error); } catch { /* 오류 표시 실패가 자원 정리를 막지 않는다. */ }
   }
 
+  function syncNavigationSpeed() {
+    if (navigation && controls && !disposed) syncGroundPanSpeed(camera, controls);
+  }
+
   function render() {
     if (disposed || lost || rendering || !renderer) return;
     rendering = true;
+    renderAttempts += 1;
     try {
+      syncNavigationSpeed();
       if (gisAppearance && controls) {
         // 전체뷰는 GIS 화면과 같은 깊이 정밀도를 쓰되, 차량 근접 확대는 잘리지 않게 한다.
         // GCTV 광학 카메라에는 적용하지 않는 관찰 카메라 전용 near이다.
@@ -117,13 +125,14 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     render();
   }
 
-  function orient(distance) {
-    const offset = mode === "top" ? new THREE.Vector3(0, 1, 0.00001).normalize() : oblique;
+  function orient(distance, offset = mode === "top" ? new THREE.Vector3(0, 1, 0.00001).normalize() : oblique) {
     camera.up.set(0, 1, 0);
     camera.position.copy(controls.target).addScaledVector(offset, distance);
     camera.lookAt(controls.target);
+    const beforeUpdate = renderAttempts;
     controls.update();
-    render();
+    // change가 동기적으로 그렸으면 중복하지 않는다. 변화가 없어도 명시적 화면 맞춤은 그린다.
+    if (renderAttempts === beforeUpdate) render();
   }
 
   function setMode(next) {
@@ -134,14 +143,22 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     orient(distance);
   }
 
-  function focus(center_m, span = 28) {
+  function focus(center_m, span = 28, { preserveAngle = false } = {}) {
     if (disposed) return;
     if (!Array.isArray(center_m) || center_m.length !== 2 || !center_m.every(Number.isFinite)
         || !Number.isFinite(span) || span <= 0) throw new Error("관찰할 위치와 범위가 유효하지 않습니다.");
+    let offset;
+    if (preserveAngle) {
+      const distance = camera.position.distanceTo(controls.target);
+      if (!Number.isFinite(distance) || distance <= 0) throw new Error("현재 관찰 각도를 확인할 수 없습니다.");
+      // target을 옮기기 전에 사용자가 직접 돌려 놓은 방위와 기울기를 보존한다.
+      offset = new THREE.Vector3(camera.position.x - controls.target.x,
+        camera.position.y - controls.target.y, camera.position.z - controls.target.z).normalize();
+    }
     controls.target.set(...groundToWorldXYZ(center_m));
     const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
     orient(Math.min(controls.maxDistance, Math.max(controls.minDistance,
-      span / (2 * Math.tan(halfFov) * Math.min(1, camera.aspect)))));
+      span / (2 * Math.tan(halfFov) * Math.min(1, camera.aspect)))), offset);
   }
 
   function fitAll() {
@@ -250,6 +267,8 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     const attempt = (action) => { try { action(); } catch (error) { errors.push(error); } };
     attempt(() => observer?.disconnect());
     attempt(() => keyboard?.dispose());
+    attempt(() => renderer?.domElement.removeEventListener("pointerdown", syncNavigationSpeed, true));
+    attempt(() => renderer?.domElement.removeEventListener("wheel", syncNavigationSpeed, true));
     attempt(() => controls?.removeEventListener("change", render));
     attempt(() => controls?.dispose());
     attempt(() => renderer?.domElement.removeEventListener("webglcontextlost", contextLost));
@@ -290,8 +309,10 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     controls.enableDamping = false;
     controls.screenSpacePanning = false;
     if (navigation) {
-      controls.panSpeed = 3;
+      syncNavigationSpeed();
       controls.rotateSpeed = 0.5;
+      renderer.domElement.addEventListener("pointerdown", syncNavigationSpeed, true);
+      renderer.domElement.addEventListener("wheel", syncNavigationSpeed, true);
     }
     controls.minDistance = 5;
     controls.maxDistance = Math.max(1000, sceneSpan * 12);
@@ -300,7 +321,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     camera.updateProjectionMatrix();
     controls.addEventListener("change", render);
     if (navigation) keyboard = createViewNavigation({ camera, controls, element: renderer.domElement,
-      canNavigate, onFailure: reportFailure });
+      canNavigate, beforeMove: syncNavigationSpeed, onFailure: reportFailure });
     if (gisAppearance) {
       appearance = createGisAppearance(THREE, gis.group);
       setGisAppearance("realistic");
@@ -319,6 +340,10 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   return {
     scene, camera, renderer, controls, render, setMode, focus, fitAll, fitPoints, project, groundPick, groundPlanePick, rayAt,
     setGisAppearance, getGisAppearance: () => appearanceMode,
+    getPlacementRoads(next = appearanceMode) {
+      if (!["data", "realistic"].includes(next)) throw new Error("지원하지 않는 표시 방식입니다.");
+      return gis.roadDisplay[next];
+    },
     domElement: renderer.domElement,
     setAfterRender(callback) { afterRender = typeof callback === "function" ? callback : null; },
     dispose,

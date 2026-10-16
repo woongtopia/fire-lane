@@ -75,6 +75,37 @@ function buildingIdsAt(point, buildings) {
     .map((building) => building.id);
 }
 
+// 원본 건물 순서를 유지하며 닫힌 bbox가 겹치는 후보만 남긴다. 포함·교차 판정은
+// 아래의 기존 함수가 맡는다. 복합 면·내부 링 전체를 포함하므로 구멍을 채우거나
+// 광선 전체를 둘러싼 건물을 빠뜨리지 않으며, 원본 객체에는 색인 값을 쓰지 않는다.
+function createBuildingCandidates(buildings) {
+  const boundsOf = (building) => {
+    // 산출할 수 없는 입력은 후보에서 버리지 않는다. 기존 포함·교차 함수가
+    // 처리하도록 남겨 두어 자료 오류를 정상적인 건물 없음으로 바꾸지 않는다.
+    if (!Array.isArray(building?.polygons)) return null;
+    const bounds = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const polygon of building.polygons) {
+      if (!Array.isArray(polygon) || !polygon.length) return null;
+      for (const ring of polygon) {
+        if (!Array.isArray(ring) || !ring.length) return null;
+        for (const point of ring) {
+          if (!finitePoint(point)) return null;
+          bounds[0] = Math.min(bounds[0], point[0]); bounds[1] = Math.min(bounds[1], point[1]);
+          bounds[2] = Math.max(bounds[2], point[0]); bounds[3] = Math.max(bounds[3], point[1]);
+        }
+      }
+    }
+    return bounds;
+  };
+  const entries = buildings.map((building) => ({ building, bounds: boundsOf(building) }));
+  return (a, b = a) => {
+    const minE = Math.min(a[0], b[0]), minN = Math.min(a[1], b[1]);
+    const maxE = Math.max(a[0], b[0]), maxN = Math.max(a[1], b[1]);
+    return entries.filter(({ bounds }) => !bounds || (bounds[0] <= maxE && bounds[2] >= minE
+      && bounds[1] <= maxN && bounds[3] >= minN)).map(({ building }) => building);
+  };
+}
+
 function orientedPoints(branch, displayed = false) {
   const points = displayed ? branch.road.displayPoints : branch.road.points;
   return branch.end === "start" ? points : [...points].reverse();
@@ -142,9 +173,10 @@ function pointAlong(points, meters) {
 
 // 지면상의 앞 중심선이 건물 외곽 안으로 들어가는 최초 거리만 검사한다.
 // 높이·화각·가림을 포함한 실제 가시영역 검사나 관측 성능 보장은 아니다.
-function frontClearance(position, target, checkLength, buildings) {
+function frontClearance(position, target, checkLength, buildingCandidates) {
   const targetLength = distance(position, target);
   const end = position.map((value, axis) => value + (target[axis] - value) * checkLength / targetLength);
+  const buildings = buildingCandidates(position, end);
   const ray = [end[0] - position[0], end[1] - position[1]];
   const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
   const hits = [0, 1];
@@ -167,7 +199,7 @@ function frontClearance(position, target, checkLength, buildings) {
   return checkLength;
 }
 
-function anchoredPose(path, position, buildings) {
+function anchoredPose(path, position, buildingCandidates) {
   const lengths = path.slice(1).map((p, i) => distance(path[i], p));
   const total = lengths.reduce((a, b) => a + b, 0);
   const aimed = pointAlong(path, REVIEW.aim_distance_m);
@@ -176,7 +208,7 @@ function anchoredPose(path, position, buildings) {
   if (!target) fail("고정한 도로 중앙선 위치에서 바라볼 목표점이 없습니다.");
   const checkLength = Math.min(REVIEW.front_check_m, total + distance(position, path[0]));
   return { position: position.slice(), target_position: target.slice(), heading_deg: headingToward(position, target),
-    entry_shift_m: 0, front_check_m: checkLength, front_clearance_m: frontClearance(position, target, checkLength, buildings),
+    entry_shift_m: 0, front_check_m: checkLength, front_clearance_m: frontClearance(position, target, checkLength, buildingCandidates),
     target_fallback: targetFallback };
 }
 
@@ -185,7 +217,7 @@ export function deriveRoadDirections(cameras, site) {
   if (!Array.isArray(cameras)) fail("CCTV 지점 목록이 없습니다.");
   const { roads, nodes } = prepareRoads(site);
   const choosePlacement = createRoadPlacement(roads);
-  const buildings = Array.isArray(site.buildings) ? site.buildings : [];
+  const buildingCandidates = createBuildingCandidates(Array.isArray(site.buildings) ? site.buildings : []);
   const result = new Map();
   for (const camera of cameras) {
     if (typeof camera?.id !== "string" || !camera.id || result.has(camera.id) || !finitePoint(camera.position)) fail("CCTV ID 또는 위치가 잘못됐습니다.");
@@ -195,7 +227,7 @@ export function deriveRoadDirections(cameras, site) {
     // 표시 선의 연속 중복 꼭짓점을 정리한 배열에 맞춰 가지 절단 인덱스를 다시 구한다.
     // 배치 좌표 자체는 재계산 결과로 덮어쓰지 않는다.
     const displayProjection = { ...nearestProjection(placement.point, [anchorRoad], true), point: placement.point.slice() };
-    const insideBuildings = buildingIdsAt(camera.position, buildings);
+    const insideBuildings = buildingIdsAt(camera.position, buildingCandidates(camera.position));
     const junction = [...nodes.values()].filter((node) => node.branches.length >= 3
       && node.branches.some((branch) => branch.road.id === anchorRoad.id))
       .map((node) => ({ node, distance_m: distance(placement.point, node.point) }))
@@ -204,7 +236,7 @@ export function deriveRoadDirections(cameras, site) {
     const grouped = new Set();
     const excluded = new Set();
     const trialPosition = placement.point.slice();
-    const anchorBuildingIds = buildingIdsAt(trialPosition, buildings);
+    const anchorBuildingIds = buildingIdsAt(trialPosition, buildingCandidates(trialPosition));
     const positionReason = placement.reason + (anchorBuildingIds.length
       ? " 표시 도로 중앙선과 건물 외곽이 겹칩니다. 위치는 추가 이동하지 않으며 자료 확인이 필요합니다." : "");
     let branches, connector = null;
@@ -240,7 +272,7 @@ export function deriveRoadDirections(cameras, site) {
     }
     const directions = branches.map((branch) => {
       const path = displayedPath(branch, extendPath(branch, branch.points, nodes, excluded));
-      const pose = anchoredPose(path.points, trialPosition, buildings);
+      const pose = anchoredPose(path.points, trialPosition, buildingCandidates);
       const cardinal = CARDINALS[cardinalIndex(pose.heading_deg)];
       const entryMoved = !samePoint(pose.position, trialPosition);
       return {

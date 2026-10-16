@@ -350,7 +350,8 @@ export function createGisObjects(THREE, data, { photoReference = false } = {}) {
         color, size: origin ? 8 : 6, sizeAttenuation: false,
       })), "gis_landmark_point", landmark);
     }
-    return { group, points, bounds, maxHeight };
+    return { group, points, bounds, maxHeight,
+      roadDisplay: { data: data.roads, realistic: junctionDisplay.roads } };
   } catch (error) {
     group.traverse((object) => {
       if (object.geometry) buildingResources.add(object.geometry);

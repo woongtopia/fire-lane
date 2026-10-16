@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createVehicleLayer, validateVehicleTemplate } from "./model-layer.js";
 import { handlePose, ROTATE_HANDLE } from "../../view/ground-frame.js";
+import { VEHICLE_CATALOG } from "../catalog.js";
 
 // GPU 대신 객체/자원 수명만 대역으로 검사한다. GLB 치수는 기존 test_model.py와 화면에서 검사한다.
 class Vector3 {
@@ -646,4 +648,59 @@ test("template validation preserves the declared source hash verification and wi
   const missing = modelTemplate(fireProfile);
   delete missing.template.userData.source.width_scope;
   assert.throws(() => validateVehicleTemplate(THREE, missing.template, fireProfile), /출처 상태/);
+});
+
+test("three registered fire-engine profiles keep individual extents, source metadata and owned resources", () => {
+  // 실제 생성 프로필을 소비하되 장면 객체는 대역이다. GLB 실제 정점·GPU 검증은 별도다.
+  const profiles = VEHICLE_CATALOG.filter((item) => item.role === "fire_engine")
+    .map((item) => JSON.parse(readFileSync(new URL(`../generated/${item.profileFile}`, import.meta.url), "utf8")));
+  assert.equal(profiles.length, 3);
+  assert.deepEqual(profiles.map((item) => item.dimensions_m), [
+    { length: 7.54, body_width: 2.31, height: 2.97 },
+    { length: 5.2, body_width: 1.9, height: 2.8 },
+    { length: 13, body_width: 2.5, height: 4 },
+  ]);
+  const scene = new Group(), sources = profiles.map(modelTemplate);
+  const models = profiles.map((input, index) => ({ profile: input, template: sources[index].template }));
+  for (const model of models) assert.equal(validateVehicleTemplate(THREE, model.template, model.profile).meshCount, 1);
+  const layer = createVehicleLayer({ THREE, scene, models });
+  const records = profiles.map((input, index) => ({ ...typedRecord(`registered-${index}`, input, [20 * index, 5]),
+    heading_deg: index * 90, object_role: "fire_engine", model_source: structuredClone(input.source) }));
+  const roots = records.map((item) => layer.add(item));
+  const materials = roots.map((root) => meshOf(root).material);
+  const owned = scene.children[0], outline = owned.children[0].children[0];
+  records.forEach((item, index) => {
+    layer.select(item.id);
+    assert.deepEqual({ ...outline.box.min }, { x: -item.dimensions_m.length / 2, y: 0, z: -item.dimensions_m.width / 2 });
+    assert.deepEqual({ ...outline.box.max }, { x: item.dimensions_m.length / 2, y: item.dimensions_m.height, z: item.dimensions_m.width / 2 });
+    assert.deepEqual({ ...roots[index].position }, { x: item.center_m[0], y: 0, z: -item.center_m[1] });
+    assert.deepEqual({ ...roots[index].scale }, { x: 1, y: 1, z: 1 }, "차종별 모형을 별도 배율로 맞추지 않는다");
+    assert.equal(roots[index].userData.object_role, "fire_engine");
+    assert.deepEqual(roots[index].userData.profile.source, profiles[index].source);
+    assert.deepEqual(meshOf(roots[index]).userData.model_source, profiles[index].source);
+  });
+  let ghost = null;
+  for (const input of [profiles[1], profiles[2], profiles[0], profiles[1]]) {
+    const previous = ghost, oldMaterial = previous && meshOf(previous).material;
+    layer.setCandidate([60, 0], 0, true, input.model_id);
+    ghost = owned.children.at(-1);
+    assert.equal(ghost.userData.model_id, input.model_id);
+    assert.equal(ghost.userData.excludeFromCctvCapture, true);
+    if (previous) {
+      assert.equal(previous.parent, null);
+      assert.equal(oldMaterial.disposeCount, 1);
+    }
+  }
+  layer.remove(records[2].id);
+  const restored = layer.restore(records[2], 2);
+  assert.deepEqual(restored.userData.profile.source, profiles[2].source);
+  assert.equal(layer.matches(records), true);
+  const restoredMaterial = meshOf(restored).material, ghostMaterial = meshOf(ghost).material;
+  layer.dispose();
+  for (const material of [...materials, restoredMaterial, ghostMaterial]) assert.equal(material.disposeCount, 1);
+  for (const source of sources) {
+    assert.equal(source.material.disposeCount, 0);
+    assert.equal(source.template.children[0].geometry.disposeCount, 0);
+  }
+  assert.deepEqual(scene.children, []);
 });
