@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {createTrialState} from '../vehicles/playground/state.js';
+import {isFireEngineProfile} from '../vehicles/catalog.js';
 import {createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG} from '../app/press.js';
 
 // 실제 통합 컨트롤러·공용 회전 포인터·배치 상태를 실행한다. DOM·차량 화면·광선/지면·오류 정리는
@@ -92,6 +93,7 @@ function fixture({heading=0,site={bounds:[-40,-40,40,40],buildings:[]},neighbor=
   let planeEnabled=true,renderCount=0,renderFailure=null;
   const fixedMeshes=[{name:'합성 고정시설'}];
   const context={
+    isFireEngineProfile,profile:{model_id:'synthetic-car'},
     state,layer,document,window,$:id=>nodes.get(id)??null,labelNodes:new Map(),cleanups:[],fixedMeshes,
     createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG,
     selectedId:added.record.id,selectedModelId:'synthetic-car',mode:'idle',drag:null,pending:null,

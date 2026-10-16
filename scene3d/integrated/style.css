@@ -46,14 +46,17 @@ main{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:a
 .camera-basis{margin-top:18px;border-top:1px solid #dce5d9;padding-top:6px}
 .camera-basis summary{display:flex;align-items:center;min-height:44px;font-size:11px;color:#6d8274;cursor:pointer}
 .object-dock{grid-area:objects;min-width:0;min-height:0;max-height:none;overflow:visible;padding:10px 14px;background:#fffefa;border-bottom:1px solid #ccdace}
-.object-dock button,.object-dock input,.object-dock summary{min-height:44px;min-width:44px;font-size:12px}
-.object-create-row{display:flex;align-items:center;gap:12px}
+.object-dock button,.object-dock input,.object-dock select,.object-dock summary{min-height:44px;min-width:44px;font-size:12px}
+.object-create-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .object-group{display:flex;align-items:center;flex-shrink:0;gap:10px;padding:6px 8px;border:1px solid #dbe3d9;border-radius:8px;background:#f8faf5}
 .object-group h3{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:650;color:#55715b;white-space:nowrap}
 .object-group h3 i{width:8px;height:8px;border-radius:2px;background:#759286}
-.fire-engine-group{background:#fff6f1;border-color:#ead7ce}
+.fire-engine-group{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;min-width:0;max-width:100%;background:#fff6f1;border-color:#ead7ce}
 .fire-engine-group h3{color:#975c48}
 .fire-engine-group h3 i{background:#bd6650}
+.fire-engine-controls{display:flex;align-items:center;gap:8px;min-width:0}
+#fire-engine-model{width:180px;min-width:0;flex:1;color:#984d38;border-color:#deb7a9}
+.fire-engine-group .quiet{grid-column:1/-1;margin:0;font-size:10px;line-height:1.6;color:#8b685a}
 .object-group button{padding:10px 14px;font-weight:600;white-space:nowrap}
 #add-fire-engine{color:#984d38;border-color:#deb7a9;background:#fffefa}
 #add-fire-engine:hover{background:#fbe6dc}
@@ -220,6 +223,7 @@ main{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:a
 }
 
 @media(max-width:700px){
+  .fire-engine-group{flex-basis:100%}
   .header{height:auto;min-height:52px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;padding:10px 12px}
   .header .brand{grid-column:1;grid-row:1}
   .header .part-links{grid-column:2;grid-row:1;justify-self:end;margin:0}

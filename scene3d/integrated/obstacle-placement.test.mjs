@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {createTrialState} from '../vehicles/playground/state.js';
+import {isFireEngineProfile} from '../vehicles/catalog.js';
 import {cubeFromGroundDrag} from '../vehicles/playground/obstacle-drag.js';
 import {createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG} from '../app/press.js';
 
@@ -69,6 +70,7 @@ function fixture({site={bounds:[-40,-40,40,40],buildings:[]},existing=false}={})
   const previous=existing?state.add([-15,-15],0,layer.add).record:null;
   const context={state,layer,document,window,$:id=>nodes.get(id)??null,labelNodes:new Map(),cleanups:[],fixedMeshes:[],
     createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG,cubeFromGroundDrag,
+    isFireEngineProfile,profile:{model_id:'synthetic-car'},
     selectedId:previous?.id??null,selectedModelId:'synthetic-car',mode:'idle',drag:null,pending:null,
     rotatePointer:null,rotatePointerId:null,failed:false,disposed:false,integrated:true,
     view:{domElement:canvas,controls:{enabled:true},focus(){},rayAt:(x,y)=>({x,y}),

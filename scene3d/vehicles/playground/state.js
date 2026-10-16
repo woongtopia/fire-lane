@@ -7,10 +7,12 @@ import { vehicleFootprint } from "../../core/placement.js";
 import { convexInsidePolygon, normalizeDeg, polygonsMeet } from "../../core/geometry.js";
 import { polygonProblem } from "../../core/scene-package.js";
 import { createHistory, undoTarget, EDIT_KIND, UNDO_ERROR } from "../../core/history.js";
+import { isFireEngineProfile } from "../catalog.js";
 
 const finitePoint = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 const copyRecord = (record) => record ? {
   ...record, center_m: [...record.center_m], dimensions_m: { ...record.dimensions_m },
+  ...(record.model_source === undefined ? {} : { model_source: structuredClone(record.model_source) }),
 } : null;
 const failure = (code, reason) => ({ ok: false, code, reason });
 const failInput = (reason) => { throw new Error(`차량 시험 입력 오류: ${reason}`); };
@@ -62,9 +64,10 @@ export function createTrialState({ site, profile, profiles } = {}) {
     if (!Object.values(dims).every((value) => Number.isFinite(value) && value > 0)) {
       failInput(`profile의 length·${widthKey}·height에 양수 미터 치수가 필요합니다.`);
     }
-    const objectRole = input?.object_role ?? (id === "fire-engine-medium-pump-v1" ? "fire_engine" : "obstruction");
+    const objectRole = input?.object_role ?? (isFireEngineProfile(input) ? "fire_engine" : "obstruction");
     if (!["fire_engine", "obstruction"].includes(objectRole)) failInput("차량 object_role이 올바르지 않습니다.");
-    models.set(id, { id, dims, sizeBasis, objectRole, label: input?.short_name || input?.name || "시험 차량" });
+    models.set(id, { id, dims, sizeBasis, objectRole, label: input?.short_name || input?.name || "시험 차량",
+      source: input?.source === undefined ? undefined : structuredClone(input.source) });
   });
   const defaultModelId = (profile ?? inputs[0])?.model_id;
   if (!models.has(defaultModelId)) failInput("기본 profile이 profiles에 등록되어 있지 않습니다.");
@@ -161,6 +164,7 @@ export function createTrialState({ site, profile, profiles } = {}) {
       center_m: [...center_m], heading_deg: normalizeDeg(heading_deg),
       dimensions_m: { ...model.dims }, source_kind: "VEHICLE_TRIAL",
       size_basis: model.sizeBasis, value_status: "TEST", object_role: model.objectRole,
+      ...(model.source === undefined ? {} : { model_source: model.source }),
     });
     const applied = applyView(apply, record);
     if (!applied.ok) return applied;

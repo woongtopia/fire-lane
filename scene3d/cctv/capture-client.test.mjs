@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { buildCaptureMetadata, openCaptureFolder, readCaptureAvailability, saveCaptureFrame } from "./capture-client.js";
+import { VEHICLE_CATALOG } from "../vehicles/catalog.js";
+import { createTrialState } from "../vehicles/playground/state.js";
 
 const response = (data, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => data });
 const saved = { filename: "GCTV_14_20261014_153000.png", directory: "/tmp/test-captures", width: 1920, height: 1080 };
@@ -83,6 +86,48 @@ test("capture metadata is a deep snapshot of the selected camera, trial obstacle
   assert.equal(metadata.scene.gis_expansion_sha256, "e".repeat(64));
   assert.equal(metadata.validation.passability, null);
   assert.equal(metadata.validation.ai_analysis, "NOT_RUN");
+});
+
+test("capture uploads all three fire engines with the original dimensions and representative versus upper-limit sources", async () => {
+  const profiles = VEHICLE_CATALOG.filter((item) => item.role === "fire_engine")
+    .map((item) => JSON.parse(readFileSync(new URL(`../vehicles/generated/${item.profileFile}`, import.meta.url), "utf8")));
+  const site = { kind: "REAL_GIS_REVIEW", version: 1, frame: { units: "m" },
+    bounds: [-100, -100, 100, 100], sources: [], buildings: [] };
+  const state = createTrialState({ site, profiles });
+  const records = profiles.map((profile, index) => {
+    const result = state.add([20 * index, 0], 0, undefined, profile.model_id);
+    assert.equal(result.ok, true);
+    return result.record;
+  });
+  const placementSnapshot = state.snapshot(), expected = structuredClone(placementSnapshot);
+  const metadata = buildCaptureMetadata({
+    selection: { siteId: "test-site", directionId: "test-north", settingsStatus: "TRIAL_NOT_FIELD_VERIFIED",
+      config: { position: [0, 0], height_m: 5 }, pose: { position: [0, 5, 0] } },
+    gctvNumber: 1, placementSnapshot, site, cameraData: { site_sha256: "a".repeat(64) }, appearanceMode: "realistic",
+  });
+  let uploaded;
+  const pending = saveCaptureFrame({ blob: new Blob(["test PNG payload"], { type: "image/png" }), gctvNumber: 1,
+    metadata, fetcher: async (_url, options) => { uploaded = JSON.parse(options.body); return response(saved, 201); } });
+  state.remove(records[2].id);
+  profiles[0].source.dimension_status = "changed after capture";
+  placementSnapshot.placements[1].model_source.ledger_ref = "changed after capture";
+  await pending;
+  const captured = uploaded.metadata.placement_snapshot;
+  assert.deepEqual(captured, expected);
+  assert.equal(captured.placements.length, 3);
+  assert.ok(captured.placements.every((record) => record.object_role === "fire_engine" && record.size_basis === "BODY_ONLY"));
+  assert.deepEqual(captured.placements.map((record) => record.dimensions_m), [
+    { length: 7.54, width: 2.31, height: 2.97 },
+    { length: 5.2, width: 1.9, height: 2.8 },
+    { length: 13, width: 2.5, height: 4 },
+  ]);
+  assert.deepEqual(captured.placements.map((record) => record.model_source.dimension_status), [
+    "DOCUMENT_REPRESENTATIVE_VALUES", "SPECIFICATION_UPPER_LIMITS", "SPECIFICATION_UPPER_LIMITS",
+  ]);
+  assert.deepEqual(captured.placements.map((record) => record.model_source.source_hash_reverified), [true, false, false]);
+  assert.ok(captured.placements.every((record) => record.model_source.width_scope === "SOURCE_UNSPECIFIED"));
+  assert.equal(uploaded.metadata.validation.passability, null);
+  assert.equal(uploaded.metadata.validation.ai_analysis, "NOT_RUN");
 });
 
 test("PNG upload preserves every byte across base64 chunks and sends the capture metadata once", async () => {

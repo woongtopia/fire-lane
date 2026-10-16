@@ -1,5 +1,6 @@
 /* 차량 모델 단독 미리보기. 모델과 공통 편집 상태는 바꾸지 않고 관찰 카메라만 움직인다. */
 import { formatMillimeters } from "./display-units.js";
+import { VEHICLE_CATALOG, vehicleSourceSummary } from "./catalog.js";
 const stage = document.querySelector("#stage");
 const status = document.querySelector("#status");
 const loading = document.querySelector("#loading");
@@ -9,12 +10,18 @@ const viewButtons = [...document.querySelectorAll("[data-view]")];
 const viewLabel = document.querySelector("#view-label");
 const viewNames = { perspective: "입체 보기", front: "정면 보기 · 앞 방향 +X", side: "측면 보기", top: "위에서 보기" };
 const modelSelect = document.querySelector("#vehicle-model");
-const selectedModel = new URLSearchParams(window.location.search).get("model") === "fire-engine" ? "fire-engine" : "sportage";
-const modelFiles = { sportage: { info: "model-info.json", asset: "sportage-2020.glb" }, "fire-engine": { info: "fire-engine-info.json", asset: "fire-engine.glb" } };
-modelSelect.value = selectedModel;
+const requestedModel = new URLSearchParams(window.location.search).get("model");
+const selectedModel = VEHICLE_CATALOG.find((item) => item.previewKey === requestedModel) ?? VEHICLE_CATALOG[0];
+for (const item of VEHICLE_CATALOG) {
+  const option = document.createElement("option");
+  option.value = item.previewKey;
+  option.textContent = item.label;
+  modelSelect.append(option);
+}
+modelSelect.value = selectedModel.previewKey;
 modelSelect.addEventListener("change", () => {
   const url = new URL(window.location.href);
-  if (modelSelect.value === "fire-engine") url.searchParams.set("model", "fire-engine");
+  if (modelSelect.value !== "sportage") url.searchParams.set("model", modelSelect.value);
   else url.searchParams.delete("model");
   window.location.assign(url.href);
 });
@@ -59,7 +66,7 @@ function inspectInfo(info) {
   const validWidth = bodyOnly ? info.mirror_width_status === "NOT_MODELED" && !Object.hasOwn(d ?? {}, "mirror_width")
     : Number.isFinite(d?.mirror_width) && d.mirror_width >= d.body_width;
   if (!d || ![d.length, d.body_width, d.height].every((n) => Number.isFinite(n) && n > 0)
-      || !validWidth || info.asset !== modelFiles[selectedModel].asset
+      || !validWidth || info.asset !== selectedModel.asset || info.model_id !== selectedModel.modelId
       || info.frame?.units !== "m" || info.frame?.forward !== "+X"
       || info.frame?.up !== "+Y" || info.frame?.anchor !== "bottom_center") {
     throw new Error("모델 정보의 치수·방향·기준점이 이 미리보기와 맞지 않습니다.");
@@ -89,7 +96,7 @@ async function initialize() {
   try {
     [THREE, { OrbitControls }, { GLTFLoader }, info] = await withDeadline(Promise.all([
       import("three"), import("three/addons/controls/OrbitControls.js"), import("three/addons/loaders/GLTFLoader.js"),
-      fetch(`./generated/${modelFiles[selectedModel].info}`, { cache: "no-store" }).then(async (response) => {
+      fetch(`./generated/${selectedModel.profileFile}`, { cache: "no-store" }).then(async (response) => {
         if (!response.ok) throw new Error(`모델 정보를 읽지 못했습니다 (HTTP ${response.status}). 모델 생성 결과를 확인해 주세요.`);
         return response.json();
       }),
@@ -109,24 +116,37 @@ async function initialize() {
   document.querySelector(".export-link").download = info.asset;
   document.title = `FireLane · ${info.short_name ?? "스포티지 2020"} 차량 모델`;
   if (bodyOnly) {
+    const upperLimit = info.source.dimension_status === "SPECIFICATION_UPPER_LIMITS";
+    const articulated = selectedModel.previewKey === "fire-engine-articulated-50";
+    const sourceSummary = vehicleSourceSummary(info);
     for (const link of document.querySelectorAll('a[href="./playground/"]')) link.href = `./playground/?model=${encodeURIComponent(info.model_id)}`;
     document.querySelector(".eyebrow").textContent = "VEHICLE STUDY / FIRE ENGINE";
     document.querySelector("#page-title").textContent = info.short_name;
-    document.querySelector(".intro-copy").textContent = "소방청 대표 제원으로 만든 단순 소방차 · 미러 생략";
+    document.querySelector(".intro-copy").textContent = upperLimit
+      ? "제작규격 상한 크기로 만든 단순 소방차 · 미러 생략"
+      : "소방청 대표 제원으로 만든 단순 소방차 · 미러 생략";
+    document.querySelector(".card-kicker").textContent = upperLimit ? "제작규격 상한 기준" : "문서 대표 제원";
+    document.querySelector("#dimensions-title").textContent = upperLimit ? "규격 상한 크기의 모형" : "대표 제원에 맞춘 비율";
     document.querySelector("#width-basis").textContent = "모형 폭 · 미러 생략";
-    document.querySelector("#height-basis").textContent = "대표 전고";
-    document.querySelector(".source-note").textContent = "소방청 「주력소방차 제원」 1쪽의 중형펌프차 치수를 확인했습니다. 대표 제원이며 특정 차량의 실측값이나 제작규격 상한이 아닙니다. ";
-    const sourceLink = document.createElement("a");
-    sourceLink.textContent = "소방청 원문 PDF";
-    sourceLink.href = info.source.url;
-    sourceLink.target = "_blank";
-    sourceLink.rel = "noopener noreferrer";
-    document.querySelector(".source-note").append(sourceLink);
+    document.querySelector("#height-basis").textContent = upperLimit ? "규격 상한 전고" : "대표 전고";
+    document.querySelector(".source-note").textContent = upperLimit
+      ? `${sourceSummary.source}. 보유 제원표의 ‘이하’ 상한을 모델 크기로 사용했습니다. 특정 실차의 치수가 아니며 이번 작업에서 원문 PDF를 재검증하지 않았습니다.`
+      : "소방청 「주력소방차 제원」 1쪽의 중형펌프차 치수를 확인했습니다. 대표 제원이며 특정 차량의 실측값이나 제작규격 상한이 아닙니다. ";
+    if (info.source.url) {
+      const sourceLink = document.createElement("a");
+      sourceLink.textContent = "소방청 원문 PDF";
+      sourceLink.href = info.source.url;
+      sourceLink.target = "_blank";
+      sourceLink.rel = "noopener noreferrer";
+      document.querySelector(".source-note").append(sourceLink);
+    }
     document.querySelector(".trial-badge").textContent = "차체 형상만 구현";
     document.querySelector("#mirror-heading").textContent = "사이드미러";
     document.querySelector(".mirror-note p").textContent = "미러 없는 모형입니다. 출처 전폭의 미러 포함 범위는 미확인으로, 실제 미러 제외 전폭으로 확정하지 않습니다.";
-    document.querySelector(".model-note > p").textContent = "승무원실·장비실·바퀴·경광등·상부 사다리와 호스를 단순화했습니다. 축거와 부품 치수는 표현을 위한 모델값입니다.";
-    document.querySelector(".page-footer p:last-child").textContent = `출처 · 소방청 ${info.source.document_title} (${info.source.document_date}) · ${info.source.page}쪽`;
+    document.querySelector(".model-note > p").textContent = articulated
+      ? "4축 차체·접힌 붐·바스켓을 단순화했습니다. 50m는 작업높이 등급이며 모델 전장은 13m입니다. 붐 전개·지지대 작동은 구현하지 않았고 축거·부품 치수는 표현용 가정값입니다."
+      : "운전실·장비실·바퀴·경광등·상부 장비를 단순화했습니다. 축거와 부품 치수는 표현을 위한 모델값입니다.";
+    document.querySelector(".page-footer p:last-child").textContent = `출처 · ${sourceSummary.source}`;
   }
 
   const scene = new THREE.Scene();
@@ -156,7 +176,7 @@ async function initialize() {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.setAttribute("aria-hidden", "true");
     stage.prepend(renderer.domElement);
-    const camera = new THREE.PerspectiveCamera(33, 1, 0.05, 100);
+    const camera = new THREE.PerspectiveCamera(33, 1, 0.05, Math.max(100, dims.length * 15));
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = false;
     controls.enablePan = false;
@@ -170,7 +190,8 @@ async function initialize() {
     sun.position.set(4, 7, 5);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 0.5, far: 20 });
+    const shadowExtent = Math.max(5, dims.length * 0.75);
+    Object.assign(sun.shadow.camera, { left: -shadowExtent, right: shadowExtent, top: shadowExtent, bottom: -shadowExtent, near: 0.5, far: Math.max(20, dims.length * 3) });
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.025;
     scene.add(sun);
@@ -183,7 +204,8 @@ async function initialize() {
     floor.position.y = -0.016;
     floor.receiveShadow = true;
     scene.add(floor);
-    const grid = new THREE.GridHelper(12, 12, 0xcbd3c6, 0xd8ded2);
+    const gridSize = Math.max(12, Math.ceil(dims.length + 4));
+    const grid = new THREE.GridHelper(gridSize, gridSize, 0xcbd3c6, 0xd8ded2);
     grid.position.y = -0.012;
     grid.material.transparent = true;
     grid.material.opacity = 0.52;
