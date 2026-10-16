@@ -1,4 +1,4 @@
-"""#247의 실제 PostgreSQL 회귀 검사. 합성 자료용 임시 DB를 만들고 검사 뒤 제거한다.
+"""#247·#251의 실제 PostgreSQL 회귀 검사. 임시 DB에서 API·조회 계정을 확인한다.
 
 기존 #244 로컬 서버·계정·비밀번호 파일을 사용하지만 firelane DB의 표는 수정하지 않는다.
 이 도구가 방금 만든 firelane_api_test_<UUID> DB만 정리한다. Docker 엔진과 DB는 먼저
@@ -23,6 +23,7 @@ from psycopg.conninfo import make_conninfo
 from firelane.db_config import (
     ADMIN_ROLE,
     API_ROLE,
+    READONLY_ROLE,
     local_db_connect_args,
     password_file,
     read_password_file,
@@ -41,6 +42,9 @@ def main() -> int:
         api_args = local_db_connect_args(
             user=API_ROLE, password=read_password_file(password_file(ROOT, API_ROLE))
         )
+        readonly_args = local_db_connect_args(
+            user=READONLY_ROLE, password=read_password_file(password_file(ROOT, READONLY_ROLE))
+        )
         with psycopg.connect(**admin_args, autocommit=True) as admin:
             if admin.execute("SELECT current_database(), current_user").fetchone() != ("firelane", ADMIN_ROLE):
                 raise ValueError("unexpected local database")
@@ -52,6 +56,9 @@ def main() -> int:
                 environment["PYTHONUTF8"] = "1"
                 environment["FIRELANE_API_TEST_ADMIN_DSN"] = make_conninfo(**{**admin_args, "dbname": database})
                 environment["FIRELANE_API_TEST_API_DSN"] = make_conninfo(**{**api_args, "dbname": database})
+                environment["FIRELANE_API_TEST_READONLY_DSN"] = make_conninfo(
+                    **{**readonly_args, "dbname": database}
+                )
                 return subprocess.run(
                     [sys.executable, "-m", "pytest", "tests/test_api_postgres.py", "-q", "--tb=short"],
                     cwd=ROOT, env=environment, check=False,

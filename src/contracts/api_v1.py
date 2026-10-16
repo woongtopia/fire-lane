@@ -1,6 +1,7 @@
 """신규 공통 HTTP API v1에서 파트들이 함께 쓰는 이름과 값.
 
-정본은 outputs/09_API명세서.md §1·§1.1·§1.2·§8이다. 이 파일은 명세의 표를 코드로
+정본은 outputs/09_API명세서.md §1·§1.1·§1.2·§3.2·§8과 저장 상태를 정한
+outputs/03_데이터베이스설계서.md §3.6·§3.15다. 이 파일은 명세의 표를 코드로
 옮겨 Python 서버(src/firelane_api)와 기능 라우터가 재사용한다. 브라우저는 Python을
 import하지 않고 명세와 HTTP 요청·응답을 통해 같은 이름을 사용한다.
 
@@ -75,6 +76,22 @@ FOUNDATION_ERRORS = {
 }
 
 ERROR_STATUS = {**SPEC_TABLE_ERRORS, **SPEC_TEXT_ERRORS, **FOUNDATION_ERRORS}
+
+# 사진 등록의 마스킹 상태 (03 §3.6, 09 §3.2). 실제 사진은 확인된 근거가 있어야 한다
+MASKING_STATUSES = ("masked", "not_required")
+
+# 사진 등록이 받는 실제 파일 형식 (09 §3.2 JPEG/PNG/WebP). 확장자가 아니라 내용으로 판별한다
+PHOTO_MEDIA_TYPES = ("image/jpeg", "image/png", "image/webp")
+
+# 사진·근거 파일의 저장 상태 (03 §3.6·§3.15 storage_status). photo·evidence 표가 같은 값을 쓴다
+STORAGE_STATUSES = ("available", "deletion_pending", "deleted", "deletion_failed")
+
+# 파일 조회에서 저장 상태 → 오류 코드 (09 §3.2). available만 파일을 전달한다
+STORAGE_STATUS_ERRORS = {
+    "deletion_pending": "storage_unavailable",
+    "deletion_failed": "storage_unavailable",
+    "deleted": "photo_deleted",
+}
 
 # 준비 상태 (09 §8)
 HEALTH_STATUSES = ("ready", "degraded", "unavailable")
