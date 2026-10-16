@@ -652,7 +652,7 @@ class ObjectStorage:
             cursor.execute(
                 sql.SQL("""SELECT object_key FROM {}
                     WHERE state IN ('pending', 'cleanup_failed', 'discarded')
-                      AND updated_at < clock_timestamp() - %s
+                      AND updated_at < statement_timestamp() - %s
                     ORDER BY updated_at, object_key LIMIT %s""").format(_ledger_table(dataset_id)),
                 (older_than, limit),
             )

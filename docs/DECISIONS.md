@@ -8439,6 +8439,8 @@ Idempotency-Key는 HTTP 헤더와 DB 인덱스의 입력 범위를 제한하기 
 
 **재처리 인덱스 보완(PR #293).** 재처리 조회에 `discarded`를 추가하면서 장부의 부분 인덱스 조건도 같은 세 상태로 맞췄다. 제한 배치의 조회 순서인 `(updated_at, object_key)`를 인덱스 열로 사용한다. 실제 PostgreSQL의 두 스키마에서 `reconcile` 조회가 해당 인덱스로 별도 정렬 없이 실행 가능한지 회귀 검사한다. 시험 연결에서만 순차·비트맵 스캔을 끄므로 운영 자료량에서의 성능 측정이나 실행 계획 보장은 아니다.
 
+**재처리 시간 범위 보완(PR #293).** 후속 리뷰에서 `clock_timestamp()`의 변동성 때문에 시간 조건이 인덱스 탐색 범위가 아닌 조회 후 필터로 남는 문제를 확인했다. 조회 기준은 SQL 문장 시작 시각인 `statement_timestamp()`로 고정해 오래된 기록의 범위만 탐색하게 한다. 장부에 실제 변경·확인 시각을 쓰는 `clock_timestamp()`는 유지한다. 기존 인덱스 이름·정렬 생략 검사에 더해, 실제 PostgreSQL의 두 스키마에 최근 `discarded` 합성 기록 20,000개를 넣고 기본·강제 인덱스 설정에서 실제 `reconcile` 조회의 `EXPLAIN ANALYZE`를 검사한다. 시간 조건의 `Index Cond` 적용과 불필요한 필터 탈락 0행을 확인하며 실제 운영 성능·S3 검증과는 구분한다.
+
 **남은 한계.** S3 버전 관리를 켜고 응답 유실로 버전 ID를 모르면 보상 삭제가 이전 버전을 남길 수 있다. 버전 사용 여부와 이전 버전 정리는 #255의 보관 정책과 함께 정한다. multipart 본문 전체의 크기 제한·S3 준비 상태 확인·`reconcile` 실행 명령·로컬 실행 명령의 S3 연결은 버킷·IAM 설계(#256)와 함께 정한다. 실제 비공개 시험 버킷의 공개 차단·IAM 허용/거부·암호화 확인은 미실행이다.
 
 강제자 — `tests/test_api_storage.py`가 키·형식·크기·마스킹 관문과 권한 있는 전달·상태 오류·불일치·로그 비노출을, `tests/test_api_storage_s3.py`가 botocore Stubber로 S3 요청 인자·오류 분류·자격증명 인자 부재를 검사한다. `tests/test_api_postgres.py`는 실제 시험 DB에서 장부·재전송·각 단계 장애·정리 실패·장부 장애·잠금·재처리·데이터셋 분리·계정 권한·CHECK를 검사하고 `tools/db_check_privileges.py`의 장부 검사 SQL을 그대로 실행한다. 가짜 저장소 `firelane_api/testing.py`와 Stubber 통과는 실제 S3 검증이 아니다.

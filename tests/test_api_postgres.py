@@ -809,8 +809,19 @@ def insert_leftover(pg, store, *, dataset="real"):
 
 
 @pytest.mark.parametrize("dataset", ["real", "simulation"])
-def test_reconcile_candidates_can_use_ordered_partial_index(pg, dataset):
-    """실제 재처리 조회가 discarded를 포함한 인덱스를 정렬 없이 사용할 수 있어야 한다."""
+@pytest.mark.parametrize("force_index", [False, True], ids=["default-plan", "index-path"])
+def test_reconcile_candidates_can_use_ordered_partial_index(pg, dataset, force_index):
+    """아직 정리할 기록이 없으면 최근 discarded 2만 행을 읽어 거르지 않아야 한다."""
+    table = sql.Identifier(dataset, "storage_object")
+    with psycopg.connect(pg[0]) as admin:
+        assert admin.execute(sql.SQL("""INSERT INTO {} (object_key, object_kind, media_type,
+            size_bytes, sha256, state, reason_code, created_by, request_id, created_at, updated_at)
+            SELECT %s || lpad(to_hex(n), 32, '0'), 'photo', 'image/png', 1, repeat('a', 64),
+                'discarded', 'synthetic_cleanup', 'index-test', 'recent-cleanup',
+                statement_timestamp(), statement_timestamp()
+            FROM generate_series(1, 20000) AS n""").format(table),
+            (f"{dataset}/photo/",)).rowcount == 20000
+        admin.execute(sql.SQL("ANALYZE {}").format(table))
     plans = []
 
     class ExplainCursor(psycopg.Cursor):
@@ -818,16 +829,15 @@ def test_reconcile_candidates_can_use_ordered_partial_index(pg, dataset):
             if isinstance(query, sql.Composed) and query.as_string(self.connection).startswith(
                 "SELECT object_key FROM "
             ):
-                super().execute(sql.SQL("EXPLAIN (FORMAT JSON) ") + query, params, **kwargs)
+                super().execute(sql.SQL("EXPLAIN (ANALYZE, FORMAT JSON) ") + query, params, **kwargs)
                 plans.extend(self.fetchone()[0])
             return super().execute(query, params, **kwargs)
 
     def connect():
-        # 작은 합성 표의 비용 선택 대신 순서 있는 인덱스 경로의 존재만 검사한다.
-        # 비트맵 경로는 정렬을 보존하지 않으므로 함께 끈다. 성능 측정은 아니다.
+        # 기본 계획과 인덱스 경로를 각각 확인한다. 시험 연결 외의 설정은 바꾸지 않는다.
+        options = "-c enable_seqscan=off -c enable_bitmapscan=off" if force_index else ""
         return psycopg.connect(
-            pg[1], cursor_factory=ExplainCursor,
-            options="-c enable_seqscan=off -c enable_bitmapscan=off",
+            pg[1], cursor_factory=ExplainCursor, options=options,
         )
 
     storage = ObjectStorage(
@@ -838,7 +848,12 @@ def test_reconcile_candidates_can_use_ordered_partial_index(pg, dataset):
     nodes = [plans[0]["Plan"]]
     for node in nodes:
         nodes.extend(node.get("Plans", []))
-    assert any(node.get("Index Name") == "ix_storage_object_unresolved" for node in nodes), plans
+    index_ranges = [
+        (node.get("Index Cond", ""), node.get("Rows Removed by Filter", 0))
+        for node in nodes if node.get("Index Name") == "ix_storage_object_unresolved"
+    ]
+    assert index_ranges, plans
+    assert all("updated_at <" in condition and removed == 0 for condition, removed in index_ranges), index_ranges
     assert not any(node["Node Type"] in {"Sort", "Incremental Sort"} for node in nodes), plans
 
 
