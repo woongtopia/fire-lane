@@ -10,6 +10,7 @@ import { pointInClosedPolygon } from "../core/geometry.js";
 import { REVIEW_WIDTH_STATUS, CONNECTION_REVIEW_STATUS, getRoadDisplayPoints } from "../gis/road-width-review.js";
 import { cameraGeometry } from "../cctv/camera-math.js";
 import { createTrialState } from "../vehicles/playground/state.js";
+import { VEHICLE_CATALOG } from "../vehicles/catalog.js";
 import { getPhotoReference } from "../gis/photo-reference.js";
 import { buildPreviewDetails } from "./preview-card.js";
 
@@ -27,7 +28,7 @@ assert.doesNotMatch(source, /deriveRegisteredDirections|cctv\/registered-directi
 
 const basePaths = {
   siteBytes: "../../gis/generated/site.json", cameraBytes: "../../cctv/generated/cameras.json",
-  profileBytes: "../generated/model-info.json", fireEngineBytes: "../generated/fire-engine-info.json",
+  ...Object.fromEntries(VEHICLE_CATALOG.map((item, index) => [`profile${index}Bytes`, `../generated/${item.profileFile}`])),
 };
 const paths = { ...basePaths,
   gisBytes: "../../gis/generated/expansion.json", extraBytes: "../../cctv/generated/camera-expansion.json" };
@@ -48,6 +49,7 @@ async function runController(input, { integrated = true, disposed = false, fetch
   const calls = [], nodes = new Map(), stateCalls = [];
   const context = {
     ...input, integrated, disposed, TextDecoder, crypto: webcrypto, getPhotoReference,
+    profileBytes: VEHICLE_CATALOG.map((_item, index) => input[`profile${index}Bytes`]),
     inspectCctvReview, deriveRoadDirections,
     assetUrl: (path) => new URL(path, mainUrl).href,
     deadline: (promise) => promise,

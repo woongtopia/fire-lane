@@ -42,13 +42,14 @@ test("현재 사진 대응 8동만 외관을 받고 원본 좌표·대장 높이
   assert.notEqual(getRoadviewBuildingReference(source).faces[0].a[0], 1000);
 });
 
-test("울타리·포장 좌표는 반환 사본이고 별도 도로변 담장은 포함하지 않는다", () => {
+test("삭제한 교회 주변 울타리·포장·도로변 담장은 생성 입력에 포함하지 않는다", () => {
   const a = getRoadviewSiteReference(), b = getRoadviewSiteReference();
   assert.equal(a.status, "PHOTO_APPEARANCE_ESTIMATE");
-  assert.equal(a.fences.length, 3);
-  assert.equal(a.paving.length, 2);
+  assert.deepEqual(a.fences, []);
+  assert.deepEqual(a.paving, []);
   assert.equal(a.walls, undefined);
-  a.fences[0].points[0][0] += 10;
-  a.paving[0].bounds[0] += 10;
+  a.fences.push({ label: "사본 변경 시험" });
+  a.paving.push({ label: "사본 변경 시험" });
+  a.imageNumbers.push(100);
   assert.deepEqual(b, getRoadviewSiteReference());
 });

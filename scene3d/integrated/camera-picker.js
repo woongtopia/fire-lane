@@ -42,9 +42,11 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
   const doc = root.ownerDocument;
   const get = (id) => root.querySelector(`#${id}`);
   const search = get('camera-search'), clear = get('camera-clear'), list = get('camera-results');
+  const form = get('camera-search-form'), submit = get('camera-search-submit');
+  const disclosure = get('camera-results-disclosure'), count = get('camera-result-count');
   const previous = get('camera-previous'), next = get('camera-next'), directions = directionRoot;
   const cleanups = [];
-  let disposed = false, renderedSite = null, renderedDirection = null;
+  let disposed = false, composing = false, renderedSite = null, renderedDirection = null;
   const listen = (element, type, handler) => {
     element.addEventListener(type, handler);
     cleanups.push(() => element.removeEventListener(type, handler));
@@ -55,7 +57,7 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
   function render({resetScroll = false} = {}) {
     const s = state.snapshot();
     const scrollTop = resetScroll ? 0 : list.scrollTop;
-    get('camera-result-count').textContent = `검색 결과 ${s.totalMatches}곳 / 전체 ${s.totalSites}곳`;
+    count.textContent = s.query.trim() ? `검색 결과 ${s.totalMatches}곳` : `전체 ${s.totalSites}곳`;
     get('camera-no-results').hidden = s.totalMatches > 0;
     clear.disabled = !s.query;
     list.replaceChildren(...s.entries.map((entry) => {
@@ -103,7 +105,10 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
     const selection = state.selectSite(id);
     if (!selection) return false;
     render(); onSelect(selection, {focusSite: true});
-    if (!disposed) selectedButton()?.focus({preventScroll: true});
+    if (!disposed) {
+      selectedButton()?.focus({preventScroll: true});
+      disclosure.open = false;
+    }
     return true;
   }
   function selectDirection(index) {
@@ -114,7 +119,33 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
     return true;
   }
   listen(search, 'input', () => { state.setQuery(search.value); render({resetScroll: true}); });
-  listen(clear, 'click', () => { search.value = ''; state.setQuery(''); render({resetScroll: true}); search.focus(); });
+  listen(search, 'compositionstart', () => { composing = true; });
+  listen(search, 'compositionend', () => { composing = false; });
+  listen(search, 'keydown', (event) => {
+    // 조합 확정 Enter를 검색 제출로 처리하지 않는다. Safari의 229 순서도 포함한다.
+    if ((event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter')
+        && (composing || event.isComposing || event.keyCode === 229)) event.preventDefault();
+  });
+  listen(form, 'submit', (event) => {
+    event.preventDefault();
+    if (disposed || composing || event.isComposing) return;
+    const s = state.setQuery(search.value);
+    render({resetScroll: true});
+    if (s.totalMatches === 0) {
+      disclosure.open = false;
+      count.textContent = '검색 결과 0곳 · 주소나 GCTV 번호를 확인하세요.';
+    } else if (s.query.trim() && s.totalMatches === 1) {
+      const entry = s.entries[0];
+      if (!selectSite(entry.cameraId)) count.textContent = `GCTV ${entry.number}에는 선택할 방향이 없습니다.`;
+    } else {
+      disclosure.open = true;
+      count.textContent = `${s.totalMatches}곳 · 목록에서 지점을 선택하세요.`;
+    }
+  });
+  listen(clear, 'click', () => {
+    search.value = ''; state.setQuery(''); render({resetScroll: true});
+    disclosure.open = false; search.focus();
+  });
   listen(previous, 'click', () => { state.setPage(state.snapshot().page - 1); render({resetScroll: true}); });
   listen(next, 'click', () => { state.setPage(state.snapshot().page + 1); render({resetScroll: true}); });
   listen(list, 'click', (event) => {
@@ -128,6 +159,8 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
   cleanups.push(bindDirectionShortcuts(keyTarget,
     () => disposed ? 0 : state.snapshot().directions.length, selectDirection));
   search.disabled = false;
+  submit.disabled = false;
+  disclosure.open = false;
   render();
   return {
     selectSite,

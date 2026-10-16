@@ -79,20 +79,11 @@ export function getRoadviewBuildingReference(building) {
 }
 
 export function getRoadviewSiteReference() {
-  // 도로 폭 띠를 침범하지 않는 표시선. 실제 필지 경계/울타리 끝점으로 사용하지 않는다.
+  // 2026-10-16 사용자 요청으로 교회 주변 추정 울타리 3구간과 포장면 2개를 제거했다.
+  // 건물 외관과 합쳐진 재질별 메시를 숨기지 않고 부지 보완물의 생성 입력만 비운다.
   return {
     status: "PHOTO_APPEARANCE_ESTIMATE", imageNumbers: [14, 15, 16, 17],
-    fences: [
-      { label: "교회 서쪽 돌기단·흰 울타리", style: "white", baseHeight: 0.5, height: 1.15,
-        points: [[4.9, 25], [5.8, 50], [6.7, 75], [7.7, 100], [8.2, 112]] },
-      { label: "북서 주차장 초록 울타리", style: "green", baseHeight: 0.15, height: 1.2,
-        points: [[0.4, 128.5], [0.2, 124], [0, 118.5], [-10, 118.5], [-21.5, 120]] },
-      { label: "교회 북서쪽 초록 울타리", style: "green", baseHeight: 0.1, height: 1.2,
-        points: [[8.4, 113.5], [8.6, 118.8], [15.8, 118.6]] },
-    ],
-    paving: [
-      { label: "교회 앞 포장 참고", bounds: [8.5, 30, 24, 86], material: "asphalt", height: 0.015 },
-      { label: "북서 주차장 포장 참고", bounds: [-21, 120.3, -0.3, 128.5], material: "concrete", height: 0.015 },
-    ],
+    fences: [],
+    paving: [],
   };
 }
