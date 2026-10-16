@@ -253,7 +253,7 @@ def test_later_imagery_failure_preserves_snapshot_and_can_retry(imagery_publicat
     else:
         second.write_bytes(original + b"changed")
     source_path.write_text(json.dumps(source), encoding="utf-8")
-    with pytest.raises(ValueError, match="Missing registered|source changed"):
+    with pytest.raises(ValueError, match=r"Missing registered|source changed"):
         publish_web.publish_apartments_only()
     assert publication_bytes(web, processed) == before
     assert webmanifest.check() == 0
