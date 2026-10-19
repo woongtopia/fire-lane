@@ -25,6 +25,7 @@ SCHEMA = "firelane.synthetic-road-comparison.v1"
 CAPTURE_SCHEMAS = {"firelane.local-cctv-capture.v1", "firelane.local-cctv-capture.v2"}
 SCENE_KEYS = ("kind", "version", "frame", "bounds", "sources", "appearance_mode",
               "base_site_sha256", "base_cameras_sha256", "gis_expansion_sha256", "scope_sha256")
+WEATHER_REVISION = "synthetic-weather-v1"
 
 
 class ComparisonError(ValueError):
@@ -53,6 +54,94 @@ def sibling_file(sidecar: Path, name: str) -> Path:
     return result
 
 
+def fault_condition(metadata: dict, *, camera: dict | None = None) -> dict:
+    """Compare visual fault inputs while preserving compatibility with older normal captures."""
+    if "fault_simulation" not in metadata:
+        return {"mode": "normal"}
+    fault = metadata["fault_simulation"]
+    if not isinstance(fault, dict):
+        raise ComparisonError("INVALID_CCTV_FAULT_METADATA")
+    if camera is not None:
+        # Older site-wide snapshots omitted direction_id or used null. Keep those readable,
+        # but a scoped snapshot must identify the exact camera screen, including normal mode.
+        for key in ("site_id", "direction_id"):
+            if key not in fault or (key == "direction_id" and fault[key] is None):
+                continue
+            value = fault[key]
+            if not isinstance(value, str) or not value or value.strip() != value:
+                raise ComparisonError("INVALID_CCTV_FAULT_IDENTITY")
+            if value != camera.get(key):
+                raise ComparisonError(f"CCTV_FAULT_{key.removesuffix('_id').upper()}_MISMATCH")
+        if fault.get("direction_id") is not None and "site_id" not in fault:
+            raise ComparisonError("INVALID_CCTV_FAULT_IDENTITY")
+    mode = fault.get("mode")
+    if mode == "normal" and fault.get("effect") is None:
+        return {"mode": "normal"}
+    if mode == "camera_offline":
+        raise ComparisonError("OFFLINE_CAMERA_CAPTURE_HAS_NO_INPUT")
+    effect = fault.get("effect")
+    if mode != "lens_obscured" or not isinstance(effect, dict):
+        raise ComparisonError("INVALID_CCTV_FAULT_METADATA")
+    if (effect.get("kind") != "LENS_OBSCURATION"
+            or any(not isinstance(effect.get(key), str) or not effect[key].strip()
+                   for key in ("revision", "basis", "road_mask_semantics"))):
+        raise ComparisonError("INVALID_CCTV_FAULT_EFFECT")
+    opaque = effect.get("opaque_radius")
+    regions = effect.get("regions_normalized")
+    if (type(opaque) not in (int, float) or not math.isfinite(opaque) or not 0 < opaque <= 1
+            or not isinstance(regions, list) or not regions):
+        raise ComparisonError("INVALID_CCTV_FAULT_EFFECT")
+    for region in regions:
+        if (not isinstance(region, dict)
+                or any(type(region.get(key)) not in (int, float)
+                       or not math.isfinite(region[key]) for key in ("x", "y", "rx", "ry"))
+                or not 0 <= region["x"] <= 1 or not 0 <= region["y"] <= 1
+                or region["rx"] <= 0 or region["ry"] <= 0):
+            raise ComparisonError("INVALID_CCTV_FAULT_EFFECT")
+    # Keep the complete effect so new preset fields cannot silently compare as identical.
+    return {"mode": mode, "effect": effect}
+
+
+def weather_condition(metadata: dict) -> dict:
+    """Legacy captures use clear weather; nonclear conditions include the exact frozen preset."""
+    clear = {"mode": "clear", "revision": WEATHER_REVISION}
+    if "weather" not in metadata:
+        return clear
+    weather = metadata["weather"]
+    if (not isinstance(weather, dict) or weather.get("schema") != "firelane.virtual-weather.v1"
+            or weather.get("source_kind") != "SIMULATION" or weather.get("is_mock") is not True
+            or weather.get("is_measured") is not False):
+        raise ComparisonError("INVALID_WEATHER_METADATA")
+    mode, strength, phase = (weather.get(key) for key in ("mode", "strength", "phase_s"))
+    if (mode not in ("clear", "overcast", "rain", "snow", "fog")
+            or type(strength) not in (int, float) or not math.isfinite(strength) or not 0 <= strength <= 1
+            or type(phase) not in (int, float) or not math.isfinite(phase) or phase < 0
+            or any(not isinstance(weather.get(key), str) or not weather[key].strip()
+                   for key in ("revision", "basis", "mask_semantics"))
+            or type(weather.get("seed")) is not int or weather["seed"] < 0
+            or not isinstance(weather.get("preset"), dict) or not weather["preset"]):
+        raise ComparisonError("INVALID_WEATHER_METADATA")
+    if ((mode not in ("rain", "snow") or strength == 0) and phase != 0) or (mode == "clear" and strength != 0):
+        raise ComparisonError("INVALID_WEATHER_METADATA")
+    preset = weather["preset"]
+    numeric_keys = ("fog_density_per_m", "sun_intensity_scale", "sky_intensity_scale",
+                    "road_darkening", "road_snow_tint", "precipitation_max_alpha")
+    if (any(type(preset.get(key)) not in (int, float) or not math.isfinite(preset[key])
+            or preset[key] < 0 for key in numeric_keys)
+            or type(preset.get("background_tint")) is not int or not 0 <= preset["background_tint"] <= 0xFFFFFF
+            or type(preset.get("precipitation_count")) is not int or preset["precipitation_count"] < 0
+            or any(preset[key] >= 1 for key in ("road_darkening", "road_snow_tint", "precipitation_max_alpha"))
+            or "road_roughness" not in preset
+            or (preset["road_roughness"] is not None
+                and (type(preset["road_roughness"]) not in (int, float)
+                     or not math.isfinite(preset["road_roughness"]) or not 0 <= preset["road_roughness"] <= 1))):
+        raise ComparisonError("INVALID_WEATHER_METADATA")
+    if mode == "clear":
+        # A clear preset has no animated effect. Its revision still separates later visual baselines.
+        return {**clear, "revision": weather["revision"]}
+    return weather
+
+
 def load_capture(path: Path) -> dict:
     path = path.expanduser().resolve()
     document = read_json(path, 512 * 1024)
@@ -73,7 +162,9 @@ def load_capture(path: Path) -> dict:
             or not isinstance(placements, dict) or not isinstance(placements.get("placements"), list)):
         raise ComparisonError("REPRODUCIBLE_CAMERA_SCENE_AND_PLACEMENTS_REQUIRED")
     condition = {"camera": camera, "scene": {key: scene[key] for key in SCENE_KEYS},
-                 "placement_snapshot": placements, "image_size": [source["width"], source["height"]]}
+                 "placement_snapshot": placements, "image_size": [source["width"], source["height"]],
+                 "fault_simulation": fault_condition(metadata, camera=camera),
+                 "weather": weather_condition(metadata)}
     result = {"sidecar": str(path), "sidecar_sha256": segmentation.sha256_file(path),
               "image": str(image), "source": source, "conditions": condition, "road_mask": None,
               "appearance_revision": scene.get("appearance_revision")}

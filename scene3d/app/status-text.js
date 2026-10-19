@@ -473,7 +473,7 @@ export function describeDeleteResult(res) {
 // ── 확정 작업 되돌리기 ─────────────────────────────────────
 
 const EDIT_KIND_TEXT = Object.freeze({
-  [EDIT_KIND.ADD]: "추가", [EDIT_KIND.MOVE]: "이동", [EDIT_KIND.ROTATE]: "회전", [EDIT_KIND.DELETE]: "삭제",
+  [EDIT_KIND.ADD]: "추가", [EDIT_KIND.MOVE]: "이동", [EDIT_KIND.ROTATE]: "회전", [EDIT_KIND.RESIZE]: "크기 변경", [EDIT_KIND.DELETE]: "삭제",
 });
 
 export function describeUndoTools(gate, info) {

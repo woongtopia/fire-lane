@@ -1078,3 +1078,39 @@ test("일부 텍스처 정리가 실패해도 다른 자원·renderer·DOM을 �
   assert.throws(() => view.dispose(), AggregateError);
   view.dispose(); assertReleased(f);
 });
+
+test('날씨는 표시 전환 후 유지되고 맑음·종료 시 재질과 조명을 복구하며 GIS를 바꾸지 않는다',t=>{
+  const f=fixture(t),before=structuredClone(f.site);
+  // 색 변화의 GPU 품질 대신 공유 재질·기준 조명 복구와 수명주기를 검사한다.
+  Object.assign(f.THREE.Color.prototype,{isColor:true,
+    lerp(color,amount){this.value=this.value+(color.value-this.value)*amount;return this;},
+    multiplyScalar(amount){this.value*=amount;return this;}});
+  f.THREE.DirectionalLight.prototype.isDirectionalLight=true;
+  f.THREE.FogExp2=class {constructor(color,density){Object.assign(this,{color,density});}};
+  for(const name of ['MeshStandardMaterial','MeshBasicMaterial']) {
+    const Base=f.THREE[name];
+    f.THREE[name]=class extends Base {constructor(options){super({...options,color:new f.THREE.Color(options.color??0xffffff)});}};
+  }
+  const view=f.create({gisAppearance:true});
+  const background=view.scene.background,sun=f.objects.find(o=>o.isDirectionalLight),intensity=sun.intensity;
+  const road=byRole(f,'gis_min_width_band')[0],material=road.material,color=material.color.clone(),roughness=material.roughness;
+  const coordinates=road.geometry.getAttribute('position').array.slice();
+  const resources=f.resources.length;
+  view.setWeather({mode:'rain',strength:.8,phase_s:3});
+  assert.equal(view.getWeather().mode,'rain');assert.ok(sun.intensity<intensity);assert.ok(material.roughness<roughness);
+  assert.equal(f.resources.length,resources,'날씨 설정은 GPU 자산을 추가하지 않는다');
+  assert.ok(view.scene.fog.density>0);
+  const current=view.scene.fog;
+  assert.throws(()=>view.setWeather({mode:'storm'}),/날씨/);assert.equal(view.scene.fog,current);
+  view.setGisAppearance('data');assert.equal(view.getWeather().mode,'rain');assert.ok(view.scene.fog.density>0);
+  view.setWeather({mode:'clear'});assert.equal(view.scene.background.value,0xecf1f2);
+  assert.equal(sun.intensity,2.7);assert.equal(view.scene.fog,undefined);
+  view.setGisAppearance('realistic');
+  assert.equal(sun.intensity,intensity);assert.equal(road.material,material);
+  assert.equal(road.material.color.value,color.value);assert.equal(road.material.roughness,roughness);
+  view.setWeather({mode:'fog',strength:1});view.setWeather({mode:'clear'});
+  assert.equal(view.scene.background.value,background.value);assert.equal(sun.intensity,intensity);
+  assert.deepEqual(road.geometry.getAttribute('position').array,coordinates);assert.deepEqual(f.site,before);
+  view.setWeather({mode:'snow',strength:.7});view.dispose();view.dispose();assertReleased(f);
+  assert.throws(()=>view.setWeather({mode:'clear'}),/3D 화면 준비/);
+});

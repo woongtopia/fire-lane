@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { buildCaptureMetadata } from "../cctv/capture-client.js";
+import { createTrialState } from "../vehicles/playground/state.js";
+import { syntheticTrialRoad } from "../fixtures/trial-road.js";
+import { createCctvFaultSimulation } from "../cctv/fault-simulation.js";
+import { describeWeather } from "../weather/weather.js";
 
 // 실제 main의 비동기 촬영 제어를 실행한다. GPU·로컬 파일 기록은 별도 검사한다.
 const source = readFileSync(new URL("../vehicles/playground/main.js", import.meta.url), "utf8");
@@ -11,28 +15,31 @@ const end = source.indexOf("  let previewCard=null;", start);
 assert.ok(start >= 0 && end > start);
 
 async function fixture({ readyError = null, renderError = null, saveError = null, deferredFrame = false,
-  folderError = null, deferredFolder = false } = {}) {
+  folderError = null, deferredFolder = false, deferredAvailability = false, weather = null } = {}) {
   const button = { disabled: true }, folder = { disabled: true }, status = { textContent: "", dataset: {} };
-  const saved = [], opened = [], failures = [];
+  const saved = [], opened = [], failures = [], frameFaults=[],frameWeather=[];
   let selection = { siteId: "site-14", directionId: "direction-a", settingsStatus: "TRIAL_NOT_FIELD_VERIFIED",
     config: { position: [1, 2], height_m: 5 }, pose: { position: [1, 5, -2] }, camera: { name: "first" } };
   let placements = [{ id: "obstacle-1", center_m: [3, 4], dimensions_m: { length: 2, width: 2, height: 2 } }];
-  let resolveFrame, resolveFolder, renderCalls = 0;
+  let resolveFrame, resolveFolder, resolveAvailability, renderCalls = 0;
   const context = {
     $: (id) => ({ "capture-cctv": button, "open-capture-folder": folder, "capture-status": status })[id], failed: false, disposed: false,
-    mode: "idle", drag: null, rotatePointerId: null, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
+    mode: "idle", drag: null, rotatePointerId: null, weatherControls: null, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
     listen(target, type, handler) { assert.ok(target === button || target === folder); assert.equal(type, "click"); target.click = handler; },
     cameraOptions: new Map([["direction-a", { number: 14 }], ["direction-b", { number: 15 }]]),
     display: { getSelectedCapture: () => structuredClone(selection) },
     state: { snapshot: () => ({ placements: structuredClone(placements) }) },
     site: { kind: "REAL_GIS_REVIEW", version: 1, frame: { units: "m" }, sources: [], bounds: [-1, -1, 10, 10] },
-    cameraData: { site_sha256: "a".repeat(64) }, view: { renderer: {}, scene: {}, getGisAppearance: () => "realistic" },
-    buildCaptureMetadata,
+    cameraData: { site_sha256: "a".repeat(64) }, view: { renderer: {}, scene: {}, getGisAppearance: () => "realistic", getWeather:()=>weather },
+    buildCaptureMetadata, createCctvFaultSimulation,
     readCaptureAvailability: async (_, options) => {
       assert.equal(options.requireRoadMask, true);
+      if(deferredAvailability)return new Promise(resolve=>{resolveAvailability=()=>resolve({directory:'/tmp/captures'});});
       if (readyError) throw readyError; return { directory: "/tmp/captures" };
     },
     captureCctvFrame: (options) => {
+      frameFaults.push(options.faultSimulation);
+      frameWeather.push(options.weather);
       assert.equal(options.includeRoadMask, true);
       renderCalls++;
       if (renderError) return Promise.reject(renderError);
@@ -53,11 +60,14 @@ async function fixture({ readyError = null, renderError = null, saveError = null
     },
     fail(error) { failures.push(error); },
   };
-  runInNewContext(source.slice(start, end) + "\nthis.captureUi=captureUi;this.capture=captureSelectedFrame;this.openFolder=openSelectedFolder;", context);
+  runInNewContext(source.slice(start, end) + "\nthis.captureUi=captureUi;this.capture=captureSelectedFrame;this.openFolder=openSelectedFolder;this.faults=faultSimulation;this.syncCapture=syncCaptureButton;this.showInput=showSelectedInputStatus;", context);
   await new Promise((resolve) => setImmediate(resolve));
   context.captureUi.selected = true;
   context.captureUi.number = 14;
-  return { button, folder, status, saved, opened, failures, context, renderCalls: () => renderCalls,
+  context.captureUi.siteId = "site-14";
+  context.captureUi.directionId = "direction-a";
+  return { button, folder, status, saved, opened, failures, frameFaults, frameWeather, changeWeather:value=>{weather=value;}, context, renderCalls: () => renderCalls,
+    finishAvailability:()=>resolveAvailability(),
     finishFolder: () => resolveFolder(),
     finishFrame: () => resolveFrame(), change() {
       selection = { ...selection, directionId: "direction-b", config: { position: [9, 9], height_m: 9 } };
@@ -108,11 +118,13 @@ test("unavailable storage and unfinished edits do not render or upload a mislead
   assert.equal(unavailable.button.disabled, true);
   assert.match(unavailable.status.textContent, /저장 폴더 없음/);
   const editing = await fixture();
-  editing.context.mode = "obstacle";
-  await editing.context.capture();
-  assert.equal(editing.renderCalls(), 0);
-  assert.equal(editing.saved.length, 0);
-  assert.match(editing.status.textContent, /배치를 확정하거나 취소/);
+  for (const mode of ["obstacle", "resize"]) {
+    editing.context.mode = mode;
+    await editing.context.capture();
+    assert.equal(editing.renderCalls(), 0);
+    assert.equal(editing.saved.length, 0);
+    assert.match(editing.status.textContent, /배치를 확정하거나 취소/);
+  }
 });
 
 test('folder opening snapshots the selected GCTV and blocks duplicate folder or capture requests while pending',async()=>{
@@ -138,4 +150,95 @@ test('folder failures remain retryable and unavailable storage does not send an 
   const unavailable=await fixture({readyError:new Error('저장 위치 없음')});
   await unavailable.context.openFolder();assert.equal(unavailable.opened.length,0);
   assert.equal(unavailable.folder.disabled,true);
+});
+
+test('확정된 상자 크기·자세를 촬영 JSON에 복사하고 이후 Undo와 독립적으로 보존한다',async()=>{
+  const f=await fixture({deferredFrame:true}),bounds=[-20,-20,20,20];
+  const state=createTrialState({site:{bounds,buildings:[],roads:syntheticTrialRoad(bounds)},
+    profile:{model_id:'synthetic-car',dimensions_m:{length:4,body_width:2,mirror_width:2.1,height:1.6}}});
+  f.context.state=state;
+  const cube=state.addObstacle([2,3],2).record;
+  assert.equal(state.rotate(cube.id,31).ok,true);
+  assert.equal(state.resizeObstacle(cube.id,3.25).ok,true);
+  const expected=state.snapshot().placements;
+  assert.equal(state.resizeObstacle(cube.id,0).ok,false);
+  const pending=f.context.capture();
+  assert.equal(f.renderCalls(),1);
+  assert.equal(state.undo().operation,'RESIZE');
+  f.finishFrame();await pending;
+  assert.deepEqual(f.saved[0].metadata.placement_snapshot.placements,expected);
+  assert.deepEqual(f.saved[0].metadata.placement_snapshot.placements[0].dimensions_m,{length:3.25,width:3.25,height:3.25});
+  assert.equal(state.get(cube.id).dimensions_m.length,2);
+});
+
+test('화면 고장은 촬영 버튼과 직접 촬영을 차단하고 사유를 남기며 복구 후 저장한다',async()=>{
+  const f=await fixture();f.context.captureUi.siteId='site-14';
+  f.context.faults.set('site-14','direction-a','camera_offline');f.context.syncCapture();
+  assert.equal(f.button.disabled,true);assert.equal(f.folder.disabled,false);
+  await f.context.capture();assert.equal(f.renderCalls(),0);assert.equal(f.saved.length,0);
+  assert.match(f.status.textContent,/고장.*입력 영상이 없어/);assert.equal(f.status.dataset.state,'error');
+  assert.equal(f.context.failed,false);assert.deepEqual(f.failures,[]);
+  f.context.faults.clear('site-14','direction-a');f.context.syncCapture();assert.equal(f.button.disabled,false);
+  await f.context.capture();assert.equal(f.saved.length,1);assert.equal(f.saved[0].metadata.fault_simulation.mode,'normal');
+});
+
+test('오염 촬영은 효과와 사유를 같은 방향 화면 스냅샷에 고정하며 다른 지점에 전파하지 않는다',async()=>{
+  const f=await fixture({deferredFrame:true});f.context.captureUi.siteId='site-14';
+  f.context.faults.set('site-14','direction-a','lens_obscured');f.context.syncCapture();
+  assert.equal(f.button.disabled,false);assert.match(f.button.textContent,/오염/);
+  const pending=f.context.capture();assert.equal(f.frameFaults[0].mode,'lens_obscured');
+  assert.equal(f.context.faults.get('site-15','direction-b').mode,'normal');
+  f.context.faults.clear('site-14','direction-a');f.finishFrame();await pending;
+  const metadata=f.saved[0].metadata;assert.equal(metadata.fault_simulation.mode,'lens_obscured');
+  assert.equal(metadata.image.overlays,'SIMULATED_LENS_OBSCURATION');
+  assert.equal(metadata.validation.ai_analysis,'NOT_RUN');assert.equal(metadata.validation.passability,null);
+  assert.equal(metadata.validation.analysis_input_usable,false);
+  assert.equal(metadata.fault_simulation.direction_id,'direction-a');
+  assert.equal(f.context.faults.get('site-14','direction-b').mode,'normal');
+});
+
+test('느린 저장 설정 응답은 고장 사유를 덮지 않고 같은 지점의 정상 화면 전환은 이전 오류를 지운다',async()=>{
+  const f=await fixture({deferredAvailability:true});f.context.captureUi.siteId='site-14';
+  f.context.faults.set('site-14','direction-a','camera_offline');f.context.showInput();assert.match(f.status.textContent,/고장/);
+  f.finishAvailability();await new Promise(resolve=>setImmediate(resolve));
+  assert.match(f.status.textContent,/고장/);assert.equal(f.status.dataset.state,'error');assert.equal(f.button.disabled,true);
+  f.context.captureUi.directionId='direction-b';f.context.showInput();f.context.syncCapture();
+  assert.match(f.status.textContent,/저장 위치/);assert.equal(f.status.dataset.state,'ready');assert.equal(f.button.disabled,false);
+  assert.equal(f.context.faults.get('site-14','direction-a').mode,'camera_offline');
+});
+
+test('저장 대기 중 같은 지점의 고장 화면으로 전환해도 완료 후 현재 화면 사유를 유지한다',async()=>{
+  const f=await fixture({deferredFrame:true});
+  f.context.faults.set('site-14','direction-b','camera_offline');
+  const pending=f.context.capture();
+  f.change();f.context.captureUi.directionId='direction-b';f.context.showInput();f.context.syncCapture();
+  f.finishFrame();await pending;
+  assert.equal(f.saved[0].metadata.camera.direction_id,'direction-a');
+  assert.equal(f.saved[0].metadata.fault_simulation.direction_id,'direction-a');
+  assert.equal(f.saved[0].metadata.fault_simulation.mode,'normal');
+  assert.match(f.status.textContent,/입력 영상이 없어/);assert.equal(f.status.dataset.state,'error');
+  assert.equal(f.button.disabled,true);assert.equal(f.folder.disabled,false);
+});
+
+test('폴더 열기 대기 중 다른 방향으로 전환하면 완료 후 현재 화면 입력 상태를 표시한다',async()=>{
+  const f=await fixture({deferredFolder:true});
+  f.context.faults.set('site-14','direction-b','lens_obscured');
+  const pending=f.context.openFolder();
+  f.context.captureUi.directionId='direction-b';f.context.showInput();
+  f.finishFolder();await pending;
+  assert.equal(f.opened[0].gctvNumber,14);
+  assert.match(f.status.textContent,/렌즈 이물질/);assert.equal(f.status.dataset.state,'error');
+  assert.equal(f.button.disabled,false);assert.match(f.button.textContent,/오염/);
+});
+
+
+test('날씨 종류·강도·강수 순간은 촬영 JSON과 RGB에 동일하게 전달하고 비동기 저장 중 변경과 독립적이다',async()=>{
+  const rain=describeWeather({mode:'rain',strength:.75,phase_s:4.25});
+  const f=await fixture({deferredFrame:true,weather:rain});
+  const pending=f.context.capture();
+  assert.deepEqual(f.frameWeather[0],rain);
+  f.changeWeather(describeWeather({mode:'snow',strength:.4,phase_s:1}));
+  f.finishFrame();await pending;
+  assert.deepEqual(f.saved[0].metadata.weather,rain);
+  assert.equal(f.saved[0].metadata.weather.mask_semantics,'GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED');
 });

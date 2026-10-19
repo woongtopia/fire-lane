@@ -6,10 +6,10 @@ const HANDLE_LIFT = 0.07;
 const HANDLE_OPACITY = 0.6;
 const HANDLE_COLOR = 0x7c3aed;
 
-function makeHandle(THREE, parent, color) {
+function makeHandle(THREE, parent, color, arrowColor) {
   const created = [];
   const keep = (resource) => { created.push(resource); return resource; };
-  const material = () => new THREE.MeshBasicMaterial({ color, transparent: true,
+  const material = (partColor) => new THREE.MeshBasicMaterial({ color: partColor, transparent: true,
     opacity: HANDLE_OPACITY, depthWrite: false, side: THREE.DoubleSide });
   const group = new THREE.Group();
   try {
@@ -19,12 +19,16 @@ function makeHandle(THREE, parent, color) {
     tip.lineTo(inner, arrow);
     tip.lineTo(inner, -arrow);
     tip.closePath();
-    for (const make of [() => new THREE.RingGeometry(inner, outer, 64), () => new THREE.ShapeGeometry(tip)]) {
+    for (const [part, make, partColor] of [
+      ["ring", () => new THREE.RingGeometry(inner, outer, 64), color],
+      ["arrow", () => new THREE.ShapeGeometry(tip), arrowColor],
+    ]) {
       const geometry = keep(make());
       geometry.rotateX(-Math.PI / 2);
       geometry.translate(0, 0, 0);
-      const mesh = new THREE.Mesh(geometry, keep(material()));
+      const mesh = new THREE.Mesh(geometry, keep(material(partColor)));
       mesh.userData.role = "rotate_handle";
+      mesh.userData.part = part;
       group.add(mesh);
     }
     group.visible = false;
@@ -42,10 +46,11 @@ function makeHandle(THREE, parent, color) {
   }
 }
 
-/** 자세를 먼저 검증하고 고리 한 벌을 재사용한다. 도형·재질의 해제 책임은 parent 소유자에게 있다. */
-export function showRotateHandle(THREE, parent, current, pose, color = HANDLE_COLOR) {
+/** 자세를 먼저 검증하고 고리 한 벌을 재사용한다. 화살표 색을 생략하면 고리 색을 함께 쓴다.
+ * 도형·재질의 해제 책임은 parent 소유자에게 있다. */
+export function showRotateHandle(THREE, parent, current, pose, color = HANDLE_COLOR, arrowColor = color) {
   const transform = handlePose(pose, HANDLE_LIFT);
-  const handle = current ?? makeHandle(THREE, parent, color);
+  const handle = current ?? makeHandle(THREE, parent, color, arrowColor);
   handle.scale.set(transform.radius, 1, transform.radius);
   handle.rotation.y = transform.yaw;
   handle.position.set(...transform.position);

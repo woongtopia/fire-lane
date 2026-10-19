@@ -76,7 +76,7 @@ function threeFireEngines() {
   return [
     ["fire-engine-medium-pump-v1", "중형", 7.54, 2.31, 2.97, "DOCUMENT_REPRESENTATIVE_VALUES"],
     ["fire-engine-light-pump-v1", "경형", 5.2, 1.9, 2.8, "SPECIFICATION_UPPER_LIMITS"],
-    ["fire-engine-articulated-50-v1", "굴절차", 13, 2.5, 4, "SPECIFICATION_UPPER_LIMITS"],
+    ["fire-engine-small-ladder-v1", "소형사다리차", 8.5, 2.5, 3.8, "SPECIFICATION_UPPER_LIMITS"],
   ].map(([model_id, short_name, length, body_width, height, dimension_status]) => ({
     model_id, short_name, size_basis: "BODY_ONLY", dimensions_m: {length, body_width, height},
     source: {kind: "SYNTHETIC_SPECIFICATION", dimension_status, document_title: `${short_name} 합성 근거`,
@@ -86,22 +86,22 @@ function threeFireEngines() {
 
 test("소방차 3종의 역할·차종별 치수·충돌과 범위를 구분한다", () => {
   const profiles = threeFireEngines(), state = createTrialState({...inputs(), profile: profiles[0], profiles});
-  const [medium, light, articulated] = profiles;
+  const [medium, light, ladder] = profiles;
   const small = state.add([0, 0], 0, undefined, light.model_id).record;
   assert.equal(small.object_role, "fire_engine");
   assert.deepEqual(small.dimensions_m, {length: 5.2, width: 1.9, height: 2.8});
-  assert.equal(state.check([0, 8], 0, null, medium.model_id).ok, true);
-  assert.equal(state.check([0, 8], 0, null, articulated.model_id).code, "OVERLAP_TRIAL_VEHICLE",
-    "경형 뒤의 같은 공간을 13m 굴절차가 중형 크기로 통과하지 않는다");
+  assert.equal(state.check([0, 6.6], 0, null, medium.model_id).ok, true);
+  assert.equal(state.check([0, 6.6], 0, null, ladder.model_id).code, "OVERLAP_TRIAL_VEHICLE",
+    "경형 뒤의 같은 공간을 8.5m 소형사다리차가 중형 크기로 통과하지 않는다");
   assert.equal(state.check([0, 36], 0, null, light.model_id).ok, true);
-  assert.equal(state.check([0, 36], 0, null, articulated.model_id).code, "OUT_OF_TRIAL_BOUNDS");
+  assert.equal(state.check([0, 36], 0, null, ladder.model_id).code, "OUT_OF_TRIAL_BOUNDS");
   const normal = state.add([-20, 0], 0).record;
   assert.equal(normal.model_id, medium.model_id, "기본 중형 소방차는 유지한다");
   assert.equal(normal.object_role, "fire_engine");
   assert.deepEqual(normal.dimensions_m, {length: 7.54, width: 2.31, height: 2.97});
-  const large = state.add([20, 0], 0, undefined, articulated.model_id).record;
+  const large = state.add([20, 0], 0, undefined, ladder.model_id).record;
   assert.equal(large.object_role, "fire_engine");
-  assert.deepEqual(large.dimensions_m, {length: 13, width: 2.5, height: 4});
+  assert.deepEqual(large.dimensions_m, {length: 8.5, width: 2.5, height: 3.8});
   const before = state.snapshot();
   assert.equal(state.rotate(large.id, 90).ok, true);
   assert.equal(state.move(large.id, [20, 15]).ok, true);

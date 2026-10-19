@@ -1,4 +1,4 @@
-"""등록된 규격 상한으로 만든 경형·굴절 소방차의 실제 GLB와 출처 표시를 검사한다."""
+"""등록된 규격 상한으로 만든 경형펌프차·소형사다리차의 실제 GLB와 출처 표시를 검사한다."""
 import copy
 import json
 import math
@@ -24,13 +24,13 @@ VARIANTS = (
         'details': {'compact_cab', 'pump_equipment_body', 'equipment_shutters'},
     },
     {
-        'base': 'fire-engine-articulated-50',
-        'model_id': 'fire-engine-articulated-50-v1',
-        'ledger_item': 'articulated_50',
-        'dimensions': {'length': 13.0, 'body_width': 2.5, 'height': 4.0},
-        'wheel_count': 8,
-        'cab': 'heavy_cab',
-        'details': {'heavy_cab', 'folded_lower_boom', 'folded_upper_boom',
+        'base': 'fire-engine-small-ladder',
+        'model_id': 'fire-engine-small-ladder-v1',
+        'ledger_item': 'ladder_small',
+        'dimensions': {'length': 8.5, 'body_width': 2.5, 'height': 3.8},
+        'wheel_count': 4,
+        'cab': 'ladder_cab',
+        'details': {'ladder_cab', 'stowed_ladder_stage_1', 'stowed_ladder_stage_2', 'stowed_ladder_stage_3',
                     'stowed_basket', 'stowed_outriggers'},
     },
 )
@@ -148,6 +148,19 @@ class FireEngineVariantsTest(unittest.TestCase):
                 cab_lower, cab_upper = self.bounds(self.points(doc, binary, variant['cab']))
                 self.assertGreater(cab_lower[0]+cab_upper[0], 0)
 
+    def test_small_ladder_separates_working_height_from_stowed_model_dimensions(self):
+        variant, _, profile, _, doc, binary = self.cases[1]
+        self.assertEqual(variant['ledger_item'], 'ladder_small')
+        self.assertEqual(profile['source']['working_height_m'], {'min': 15, 'max_exclusive': 25})
+        self.assertEqual(profile['operating_state'], 'STOWED_ONLY')
+        self.assertEqual(profile['geometry_assumptions']['status'], 'DISPLAY_ONLY_ASSUMPTIONS')
+        self.assertEqual(profile['geometry_assumptions']['axle_count'], 2)
+        for stage in range(1, 4):
+            lower, upper = self.bounds(self.points(doc, binary, f'stowed_ladder_stage_{stage}'))
+            self.assertGreater(lower[1], 2.9, '사다리는 장비함 위의 수납 상태로 둔다.')
+            self.assertLessEqual(upper[1], 3.8)
+        self.assertNotIn('chassis_limit', profile['source'], '등록 원문에 없는 축 구성을 규격으로 꾸미지 않는다.')
+
     def test_finite_non_degenerate_triangles_unit_normals_and_accessor_bounds(self):
         for variant, _, _, _, doc, binary in self.cases:
             for mesh in doc['meshes']:
@@ -199,7 +212,8 @@ class FireEngineVariantsTest(unittest.TestCase):
     def test_invalid_model_dimensions_and_mirror_conflicts_are_rejected(self):
         for variant, _, profile, _, _, _ in self.cases:
             invalid = []
-            for model_id in ('', None, 'unknown-fire-engine', 'fire-engine-medium-pump-v1'):
+            for model_id in ('', None, 'unknown-fire-engine', 'fire-engine-medium-pump-v1',
+                             'fire-engine-articulated-50-v1'):
                 changed = copy.deepcopy(profile)
                 changed['model_id'] = model_id
                 invalid.append(('model_id', model_id, changed))
@@ -263,7 +277,7 @@ class FireEngineVariantsTest(unittest.TestCase):
             generated = root/'generated'
             generated.mkdir()
             first, second = self.cases
-            # 둘 다 개별적으로 유효한 경형 프로필이지만 두 번째 파일은 굴절차용이다.
+            # 둘 다 개별적으로 유효한 경형 프로필이지만 두 번째 파일은 소형사다리차용이다.
             for case in (first, second):
                 (root/f"{case[0]['base']}-profile.json").write_bytes(first[1])
             (generated/f"{first[0]['base']}.glb").write_bytes(b'previous-light-model\x00')

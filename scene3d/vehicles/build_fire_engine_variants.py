@@ -1,4 +1,4 @@
-"""등록 제작 상한을 쓰는 경형펌프차·수납 굴절차 GLB. 실차 복원이나 작동 모델이 아니다."""
+"""등록 제작 상한을 쓰는 경형펌프차·수납 소형사다리차 GLB. 실차 복원이나 작동 모델이 아니다."""
 from __future__ import annotations
 
 import json
@@ -11,7 +11,7 @@ from build_model import Mesh, box, cylinder, encode_glb
 HERE = Path(__file__).resolve().parent
 VARIANTS = {
     'fire-engine-light-pump-v1': 'fire-engine-light-pump',
-    'fire-engine-articulated-50-v1': 'fire-engine-articulated-50',
+    'fire-engine-small-ladder-v1': 'fire-engine-small-ladder',
 }
 
 
@@ -119,37 +119,49 @@ def light_pump():
     return p.meshes
 
 
-def articulated_50():
-    """4축·접힌 2단 붐·뒤 바스켓. 주행 상태의 외형만 만들며 전개 동작은 없다."""
+def small_ladder():
+    """2축·수납 사다리·뒤 바스켓. 축 수와 부품 위치는 실차 확인 전의 표시 가정이다."""
     p = Parts()
-    p.box('heavy_chassis', 2, (-6.28, .57, -.94), (6.28, 1.24, .94))
-    p.cab('heavy_cab', 3.30, 6.20, 1.18, 2.05, 2.96, 1.17)
-    p.box('equipment_deck', 0, (-6.22, 1.19, -1.25), (3.17, 1.63, 1.25), 'body')
-    p.box('equipment_body', 0, (-5.95, 1.63, -1.24), (2.98, 2.05, 1.24), 'body')
-    p.shutters([(-5.73, -3.80), (-3.63, -1.65), (-1.48, .50), (.67, 2.78)], 1.69, 1.99, 1.25)
-    p.box('front_bumper', 6, (6.17, .94, -1.20), (6.50, 1.20, 1.20))
-    p.box('rear_bumper', 6, (-6.50, .87, -1.20), (-6.19, 1.14, 1.20))
-    p.wheels([-4.65, -3.15, 2.30, 4.30], .58, 1.25)
+    p.box('ladder_chassis', 2, (-4.05, .45, -.92), (4.05, 1.00, .92))
+    p.cab('ladder_cab', 1.60, 4.00, .92, 1.85, 2.82, 1.17)
+    p.box('equipment_deck', 0, (-4.00, .98, -1.25), (1.48, 1.42, 1.25), 'body')
+    p.box('equipment_body', 0, (-3.83, 1.42, -1.24), (1.40, 1.95, 1.24), 'body')
+    p.shutters([(-3.62, -2.08), (-1.94, -.42), (-.28, 1.22)], 1.49, 1.88, 1.25)
+    p.box('front_bumper', 6, (3.98, .74, -1.20), (4.25, .98, 1.20))
+    p.box('rear_bumper', 6, (-4.25, .73, -1.20), (-3.98, .97, 1.20))
+    p.wheels([-2.50, 2.70], .46, 1.25)
     supports = p.new('stowed_outriggers', 6)
-    for x in (-5.70, 1.10):
-        box(supports, (x, .95, -1.23), (x + .52, 1.17, 1.23))
+    for x in (-3.70, .60):
+        box(supports, (x, .81, -1.23), (x + .45, 1.01, 1.23))
         for sign in (-1, 1):
             a, b = sorted((sign * 1.06, sign * 1.24))
-            box(supports, (x + .05, .73, a), (x + .47, 1.27, b))
-    p.box('boom_turntable', 0, (-3.90, 2.05, -.74), (-2.20, 3.08, .74))
-    p.box('folded_lower_boom', 7, (-3.48, 3.08, -.40), (5.12, 3.47, .40), 'boom')
-    p.box('folded_front_joint', 6, (4.80, 3.08, -.47), (5.30, 3.94, .47), 'boom')
-    p.box('folded_upper_boom', 7, (-4.45, 3.60, -.31), (5.13, 4.00, .31), 'boom')
-    p.box('stowed_basket_link', 6, (-4.79, 2.74, -.26), (-4.35, 3.72, .26), 'boom')
+            box(supports, (x + .04, .62, a), (x + .41, 1.13, b))
+    p.box('ladder_turntable', 0, (-1.82, 1.95, -.73), (-.30, 2.90, .73))
+    p.box('stowed_ladder_cradle', 6, (-2.38, 2.90, -.65), (2.80, 3.06, .65), 'ladder')
+    # 겹쳐 수납한 사다리의 옆대와 발판을 만든다. 전개와 실제 도달 높이는 재현하지 않는다.
+    for stage, (rear, front, half_width, lower, upper) in enumerate((
+        (-3.35, 3.65, .62, 3.05, 3.28),
+        (-3.20, 3.50, .48, 3.31, 3.54),
+        (-3.05, 3.35, .34, 3.57, 3.80),
+    ), 1):
+        rails = p.new(f'stowed_ladder_stage_{stage}', 6, 'ladder')
+        for sign in (-1, 1):
+            a, b = sorted((sign * (half_width - .055), sign * half_width))
+            box(rails, (rear, lower, a), (front, upper, b))
+        for rung in range(14):
+            x = rear + .18 + rung * (front - rear - .40) / 13
+            box(rails, (x, lower + .075, -half_width + .055),
+                (x + .045, lower + .12, half_width - .055))
+    p.box('stowed_basket_link', 6, (-3.27, 2.35, -.24), (-2.95, 3.23, .24), 'ladder')
     basket = p.new('stowed_basket', 6, 'basket')
-    box(basket, (-6.12, 2.32, -.94), (-4.63, 2.46, .94))
+    box(basket, (-4.00, 2.03, -.94), (-2.86, 2.15, .94))
     for z in (-.94, .87):
-        box(basket, (-6.12, 3.32, z), (-4.63, 3.40, z + .07))
-        for x in (-6.12, -5.40, -4.70):
-            box(basket, (x, 2.46, z), (x + .07, 3.32, z + .07))
-    for x in (-6.12, -4.70):
-        box(basket, (x, 3.32, -.87), (x + .07, 3.40, .87))
-    p.lights(6.205, -6.235, 1.55, 1.25, 2.96, 3.25, 5.42)
+        box(basket, (-4.00, 3.05, z), (-2.86, 3.12, z + .07))
+        for x in (-4.00, -3.48, -2.93):
+            box(basket, (x, 2.15, z), (x + .07, 3.05, z + .07))
+    for x in (-4.00, -2.93):
+        box(basket, (x, 3.05, -.87), (x + .07, 3.12, .87))
+    p.lights(4.005, -4.015, 1.18, 1.25, 2.82, 3.10, 3.27)
     return p.meshes
 
 
@@ -169,7 +181,7 @@ def make_meshes(profile):
     if profile.get('asset') != VARIANTS[model_id] + '.glb':
         raise ValueError('모형과 생성 파일 이름이 맞지 않습니다.')
     light = model_id == 'fire-engine-light-pump-v1'
-    meshes, base = (light_pump(), (5.2, 2.8, 1.9)) if light else (articulated_50(), (13., 4., 2.5))
+    meshes, base = (light_pump(), (5.2, 2.8, 1.9)) if light else (small_ladder(), (8.5, 3.8, 2.5))
     # 서로 다른 원형을 각 프로필의 상한 외곽에 맞춘다. 중형 모형을 확대·축소하지 않는다.
     scale = [value / original for value, original in zip(
         (dims['length'], dims['height'], dims['body_width']), base, strict=True)]
