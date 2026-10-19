@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-10-16T15:25:43+09:00",
+  "generated_at": "2026-10-19T09:21:00+09:00",
   "note": "publish_web.py 산출물. 손으로 고치지 마라 — 다음 실행에 덮어써진다.",
   "source": {
     "segments.geojson": {
@@ -17,8 +17,8 @@
   },
   "files": {
     "apartment_candidates.json": {
-      "sha256": "49351a7b077f1a20359fcef14f4f5fee94a64af75eac01feca1597cfb354c71e",
-      "bytes": 266913
+      "sha256": "5aab64d5484bb4541a78821448a6e6ef8c2cbfa3ef1f4fc521bf60480130b045",
+      "bytes": 270628
     },
     "boundary.geojson": {
       "sha256": "f0d00348c651316da360c26857d264a37e6038f2b3c158289c74316c6606e29b",
@@ -77,7 +77,7 @@
       "bytes": 349
     },
     "view.json": {
-      "sha256": "94ff29311df17d82755f269baf7ac2a6a02ed1ec734a9c7080a85e85be880329",
+      "sha256": "ee6408e3d8a47d46fc3806cbf7e968a636c943f5dbf5bba53cac26a4bb44111c",
       "bytes": 590
     }
   },
@@ -124,5 +124,5 @@
     }
   },
   "tiles_digest": "47b739a0db7877af",
-  "total_mb": 32.81
+  "total_mb": 32.82
 }
