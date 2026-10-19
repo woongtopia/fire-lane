@@ -94,7 +94,7 @@ test('통합 화면은 가까이 보기·90도 버튼을 제거하고 자유 회
     assert.ok(!ids(html).has(id),`제거한 버튼을 숨겨서 유지하지 않는다: ${id}`);
   }
   for(const id of ['rotation-form','rotation-heading','apply-rotation']) assert.ok(ids(dock).has(id));
-  assert.match(html,/선택 객체 우클릭 드래그: 자유 회전/);
+  assert.match(html,/초록 삼각형 우클릭 드래그: 회전/);
   assert.match(html,/WASD.*화면 이동/);
   assert.match(html,/GCTV3 삼거리를 위에서 보여 줍니다/);
   assert.match(html,/확대 상태에서는 마우스와 WASD의 이동 속도가 너무 느려지지 않도록 보정/);

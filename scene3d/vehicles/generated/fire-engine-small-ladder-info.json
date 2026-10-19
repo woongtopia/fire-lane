@@ -1,28 +1,31 @@
 {
-  "model_id": "fire-engine-articulated-50-v1",
-  "name": "50m급 이상 굴절차 · 제작규격 상한 모형",
-  "short_name": "50m급 이상 굴절차",
+  "model_id": "fire-engine-small-ladder-v1",
+  "name": "소형사다리차 · 제작규격 상한 모형",
+  "short_name": "소형사다리차",
   "object_role": "fire_engine",
   "dimensions_m": {
-    "length": 13.0,
+    "length": 8.5,
     "body_width": 2.5,
-    "height": 4.0
+    "height": 3.8
   },
   "source": {
     "kind": "REGISTERED_SPECIFICATION",
     "authority": "소방청",
-    "document_title": "소방장비 기본규격 · 굴절차 KFS-1-0077-2025-00",
+    "document_title": "소방장비 기본규격 · 소형사다리차 KFS-1-0030-2025-01",
     "document_date": "2025-12-24",
     "document_date_basis": "REGISTERED_NOTICE_DATE",
-    "ledger_ref": "sources.yaml#vehicle_profiles.items.articulated_50",
+    "ledger_ref": "sources.yaml#vehicle_profiles.items.ladder_small",
     "page": null,
     "dimension_status": "SPECIFICATION_UPPER_LIMITS",
     "width_scope": "SOURCE_UNSPECIFIED",
     "source_hash_reverified": false,
     "external_catalog_verified": false,
     "body_width_basis": "등록 규격의 전폭 상한 2.5m · 미러 포함 범위 미확인 · 모델은 미러 생략",
-    "height_basis": "등록 규격의 전고 상한 4.0m",
-    "chassis_limit": "8x4(4축) 이하"
+    "height_basis": "등록 규격의 전고 상한 3.8m",
+    "working_height_m": {
+      "min": 15,
+      "max_exclusive": 25
+    }
   },
   "frame": {
     "units": "m",
@@ -35,25 +38,23 @@
   "size_basis": "BODY_ONLY",
   "mirror_width_status": "NOT_MODELED",
   "operating_state": "STOWED_ONLY",
-  "asset": "fire-engine-articulated-50.glb",
+  "asset": "fire-engine-small-ladder.glb",
   "geometry_assumptions": {
     "status": "DISPLAY_ONLY_ASSUMPTIONS",
-    "axle_count": 4,
+    "axle_count": 2,
     "axle_centers_x_m": [
-      -4.65,
-      -3.15,
-      2.3,
-      4.3
+      -2.5,
+      2.7
     ],
-    "tire_radius_m": 0.58,
-    "boom": "접힌 2단 붐·연결부·후방 바스켓·수납 아우트리거의 단순 형상"
+    "tire_radius_m": 0.46,
+    "ladder": "상부에 겹쳐 수납한 3단 사다리·회전대·후방 바스켓·수납 아우트리거의 단순 형상"
   },
   "notes": [
-    "13.0×2.5×4.0m는 sources.yaml에 등록된 50m급 이상 굴절차의 이하 제작 상한입니다. 특정 차량의 대표 제원이나 실측값이 아닙니다.",
+    "8.5×2.5×3.8m는 sources.yaml에 등록된 소형사다리차의 이하 제작 상한입니다. 특정 차량의 대표 제원이나 실측값이 아닙니다.",
     "이번 모델 생성에서 원문 PDF·실차·제작사 카탈로그를 새로 검증하지 않았습니다.",
     "상한 외곽을 모델의 길이·폭·높이에 적용했습니다. 원문 전폭의 미러 포함 범위는 미확인이며 실제 미러 제외 폭으로 확정하지 않습니다.",
-    "규격의 8x4(4축) 이하를 참고해 네 축을 표현했습니다. 축 위치·축간거리·조향·바퀴와 부품 치수는 시각적 가정이며 실차 확인값이 아닙니다.",
-    "붐·바스켓·아우트리거는 수납 모습만 표현합니다. 붐 전개·50m 작업높이·작업반경·지지 안정성·차량 주행 회전반경을 모사하거나 검증하지 않습니다.",
+    "2축의 축 수·위치·축간거리와 사다리·바스켓·아우트리거·바퀴·부품 치수는 시각적 가정이며 등록 규격이 보장한 값이 아닙니다.",
+    "작업높이는 15m 이상 25m 미만이라는 등록 등급입니다. 모델 전장 8.5m와 다르며 사다리 전개·작업반경·지지 안정성·차량 주행 회전반경을 모사하거나 검증하지 않습니다.",
     "가상 배치 비교용 모형입니다. 실제 소방서 보유 차량과의 대응·현장 통행 검증은 미완료입니다."
   ]
 }

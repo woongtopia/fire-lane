@@ -143,6 +143,21 @@ export function createTrialState({ site, profile, profiles, roads = site?.roads 
     return checkFootprint(center_m, 0, { length: side_m, width: side_m, height: side_m });
   }
 
+  // 미리보기 검사도 확정 직전 검사도 현재 위치·방향에서 같은 외곽을 사용한다.
+  // 차량 제원은 고정하며, 아직 확정하지 않은 치수는 기존 기록이나 이력에 쓰지 않는다.
+  function checkObstacleResize(id, side_m) {
+    const record = records.get(id);
+    if (!record) return failure("UNKNOWN_TRIAL_OBSTACLE", "현재 시험에서 추가한 장애물을 선택해 주세요.");
+    if (record.source_kind !== "OBSTACLE_TRIAL" || record.shape !== "cube") {
+      return failure("OBSTACLE_RESIZE_ONLY", "정육면체 장애물만 크기를 변경할 수 있습니다. 차량 제원은 고정입니다.");
+    }
+    if (!Number.isFinite(side_m) || side_m <= 0) {
+      return failure("INVALID_OBSTACLE_SIZE", "장애물 한 변은 0보다 큰 유한한 미터 값이어야 합니다.");
+    }
+    return checkFootprint(record.center_m, record.heading_deg,
+      { length: side_m, width: side_m, height: side_m }, id);
+  }
+
   function checkRecordsOnRoad(checker, placements) {
     for (const record of placements) {
       const result = checker.check(vehicleFootprint(record.center_m, record.heading_deg, record.dimensions_m));
@@ -213,6 +228,24 @@ export function createTrialState({ site, profile, profiles, roads = site?.roads 
     records.set(record.id, record);
     nextId++;
     return { ok: true, record: copyRecord(record) };
+  }
+
+  /** 정육면체의 한 변을 세 축에 같이 적용한다. 중심·방향·ID는 바꾸지 않는다. */
+  function resizeObstacle(id, side_m, apply = () => {}) {
+    if (applying) return busy();
+    const result = checkObstacleResize(id, side_m);
+    if (!result.ok) return result;
+    const record = records.get(id);
+    if (Object.values(record.dimensions_m).every((value) => value === side_m)) {
+      return { ok: true, record: copyRecord(record), changed: false };
+    }
+    const resized = immutableRecord({ ...record,
+      dimensions_m: { length: side_m, width: side_m, height: side_m } });
+    const applied = applyView(apply, resized);
+    if (!applied.ok) return applied;
+    history.record(EDIT_KIND.RESIZE, record, resized, [...records.keys()].indexOf(id));
+    records.set(id, resized);
+    return { ok: true, record: copyRecord(resized), changed: true };
   }
 
   function move(id, center_m, apply = () => {}) {
@@ -297,7 +330,8 @@ export function createTrialState({ site, profile, profiles, roads = site?.roads 
       source_kind: "VEHICLE_TRIAL", value_status: "TEST", storage: "MEMORY_ONLY",
       area_basis: "DISPLAY_ROAD_SURFACE", road_check: "DISPLAY_ROAD_UNION_CONTAINMENT", bounds: [...trialBounds],
     }),
-    check, add, checkObstacle, addObstacle, move, rotate, remove, undo, setRoads, undoInfo: () => history.info(),
+    check, add, checkObstacle, addObstacle, checkObstacleResize, resizeObstacle,
+    move, rotate, remove, undo, setRoads, undoInfo: () => history.info(),
     get: (id) => copyRecord(records.get(id)),
   };
 }

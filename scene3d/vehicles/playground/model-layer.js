@@ -2,6 +2,9 @@
 import { decideHandlePick, groundToWorldXYZ, yawForHeading } from "../../view/ground-frame.js";
 import { showRotateHandle as showHandle } from "../../view/rotate-handle.js";
 
+// 앞 방향 삼각형만 회전 조작부임을 구분하는 표시 색이다.
+const ROTATE_ARROW_COLOR = 0x218a52;
+
 function dimensions(profile) {
   const d = profile?.dimensions_m;
   const bodyOnly = profile?.size_basis === "BODY_ONLY";
@@ -110,8 +113,8 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
   group.name = "vehicle-playground-owned-layer";
   group.userData = { purpose: "TEST_ONLY", editable_facilities: false };
   const entries = new Map();
-  let disposed = false, selectedId = null, candidate = null;
-  let handles = null, handle = null;
+  let disposed = false, selectedId = null, candidate = null, resizePreview = null;
+  let handles = null, handle = null, resizeHandles = null, resizeHandleId = null;
   const selection = new THREE.Group();
   selection.name = "vehicle-selection-decoration";
   selection.userData.excludeFromCctvCapture = true;
@@ -282,6 +285,80 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
     return value?.x === x && value?.y === y && value?.z === z;
   }
 
+  function cubeMatches(entry, record) {
+    const side = record.dimensions_m.length, mesh = entry.root.children[0];
+    const sameDimensions = (value) => value?.length === side && value?.width === side && value?.height === side;
+    return entry.root.children.length === 1 && mesh?.isMesh && mesh.parent === entry.root && mesh.visible
+      && mesh.userData.id === record.id && mesh.userData.vehicle_id === record.id
+      && mesh.userData.role === "obstacle" && entry.root.userData.shape === "cube"
+      && sameDimensions(entry.root.userData.dimensions_m) && sameDimensions(mesh.userData.dimensions_m)
+      && sameVector(mesh.position, 0, side / 2, 0) && sameVector(mesh.rotation, 0, 0, 0)
+      && sameVector(mesh.scale, 1, 1, 1)
+      && mesh.geometry?.parameters?.width === side && mesh.geometry.parameters.height === side
+      && mesh.geometry.parameters.depth === side && entry.ownedGeometries.has(mesh.geometry);
+  }
+
+  function resize(record) {
+    assertActive();
+    const transform = pose(record), model = recordModel(record), entry = entries.get(record.id);
+    if (!entry) throw new Error("크기를 바꿀 장애물이 없습니다.");
+    if (entry.model.kind !== "cube" || model.kind !== "cube") {
+      throw new Error("차량은 고정 제원을 유지하며 상자 장애물만 크기를 바꿀 수 있습니다.");
+    }
+    if (!sameVector(entry.root.position, ...transform.position)
+        || !sameVector(entry.root.rotation, 0, transform.yaw, 0)
+        || !sameVector(entry.root.scale, 1, 1, 1)) {
+      throw new Error("크기 변경 중에는 장애물의 위치·방향을 변경할 수 없습니다.");
+    }
+    const previous = { ...record, dimensions_m: { length: entry.model.dims.length,
+      width: entry.model.dims.length, height: entry.model.dims.length } };
+    if (!cubeMatches(entry, previous)) throw new Error("장애물의 실제 크기가 배치 기록과 다릅니다.");
+    if (sameModel(entry.model, model)) return entry.root;
+    const mesh = entry.root.children[0], oldGeometry = mesh.geometry, oldModel = entry.model;
+    const oldRootData = entry.root.userData, oldMeshData = mesh.userData;
+    const oldMatrix = mesh.matrix?.clone(), oldWorldMatrix = mesh.matrixWorld?.clone();
+    const oldMatrixNeedsUpdate = mesh.matrixWorldNeedsUpdate;
+    const selectionState = { min: { ...outline.box.min }, max: { ...outline.box.max },
+      position: { ...selection.position }, rotation: { x: selection.rotation.x, y: selection.rotation.y, z: selection.rotation.z },
+      visible: selection.visible, matrix: selection.matrix?.clone(), worldMatrix: selection.matrixWorld?.clone(),
+      matrixNeedsUpdate: selection.matrixWorldNeedsUpdate };
+    // 새 geometry 할당이 실패하면 기존 메시·선택 표시·소유 자원에는 손대지 않는다.
+    const geometry = new THREE.BoxGeometry(model.dims.length, model.dims.height, model.dims.body_width);
+    try {
+      mesh.geometry = geometry;
+      mesh.position.y = model.dims.height / 2;
+      entry.root.userData = { ...oldRootData, dimensions_m: { ...record.dimensions_m } };
+      mesh.userData = { ...oldMeshData, dimensions_m: { ...record.dimensions_m } };
+      entry.model = model;
+      mesh.updateMatrixWorld(true);
+      if (selectedId === record.id) selectionAt(entry);
+      entry.ownedGeometries.add(geometry);
+      oldGeometry.dispose();
+      entry.ownedGeometries.delete(oldGeometry);
+    } catch (error) {
+      mesh.geometry = oldGeometry;
+      mesh.position.y = oldModel.dims.height / 2;
+      entry.root.userData = oldRootData;
+      mesh.userData = oldMeshData;
+      entry.model = oldModel;
+      if (oldMatrix) mesh.matrix.copy(oldMatrix);
+      if (oldWorldMatrix) mesh.matrixWorld.copy(oldWorldMatrix);
+      mesh.matrixWorldNeedsUpdate = oldMatrixNeedsUpdate;
+      outline.box.min.copy(selectionState.min);
+      outline.box.max.copy(selectionState.max);
+      selection.position.copy(selectionState.position);
+      selection.rotation.set(selectionState.rotation.x, selectionState.rotation.y, selectionState.rotation.z);
+      selection.visible = selectionState.visible;
+      if (selectionState.matrix) selection.matrix.copy(selectionState.matrix);
+      if (selectionState.worldMatrix) selection.matrixWorld.copy(selectionState.worldMatrix);
+      selection.matrixWorldNeedsUpdate = selectionState.matrixNeedsUpdate;
+      entry.ownedGeometries.delete(geometry);
+      geometry.dispose();
+      throw error;
+    }
+    return entry.root;
+  }
+
   const visible = (object) => {
     for (let node = object; node; node = node.parent) if (node.visible === false) return false;
     return true;
@@ -290,6 +367,87 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
     for (let node = object; node; node = node.parent) if (roots.includes(node)) return true;
     return false;
   };
+
+  function pickRotationPart(raycaster, occluders, part = null) {
+    if (disposed || !raycaster || !handle?.visible || !visible(handle)) return false;
+    group.updateMatrixWorld(true);
+    const parts = handle.children.filter((mesh) => part === null || mesh.userData.part === part);
+    const validHit = (hit) => Number.isFinite(hit.distance) && hit.distance >= 0 && visible(hit.object);
+    const hits = raycaster.intersectObjects(parts, false)
+      .filter((hit) => validHit(hit) && parts.includes(hit.object));
+    if (!hits.length) return false;
+    const distance = Math.min(...hits.map((hit) => hit.distance));
+    const roots = [...occluders, ...[...entries.values()].map((entry) => entry.root)].filter(visible);
+    const blockers = raycaster.intersectObjects(roots, true)
+      .filter((hit) => validHit(hit) && belongsTo(hit.object, roots));
+    const blocker = blockers.length ? { distance: Math.min(...blockers.map((hit) => hit.distance)) } : null;
+    return decideHandlePick(distance, blocker);
+  }
+
+  function hideResizeHandles() {
+    if (resizeHandles) resizeHandles.visible = false;
+    resizeHandleId = null;
+  }
+
+  function makeResizeHandles() {
+    const container = new THREE.Group(), resources = new Set();
+    container.name = "vehicle-resize-handles";
+    container.userData.excludeFromCctvCapture = true;
+    container.visible = false;
+    try {
+      const geometry = new THREE.BoxGeometry(1, 1, 1);
+      resources.add(geometry);
+      const material = new THREE.MeshBasicMaterial({ color: 0x08a6c2,
+        depthTest: false, depthWrite: false });
+      resources.add(material);
+      for (const forward of [-1, 1]) for (const right of [-1, 1]) {
+        const knob = new THREE.Mesh(geometry, material);
+        knob.name = `obstacle-resize-${forward}-${right}`;
+        knob.userData = { role: "resize_handle", corner: [forward, right], excludeFromCctvCapture: true };
+        knob.renderOrder = 20;
+        container.add(knob);
+      }
+      group.add(container);
+      resizeHandles = container;
+      return container;
+    } catch (error) {
+      // add가 붙인 뒤 던졌으면 레이어가 소유권을 유지하고 dispose에서 한 번만 해제한다.
+      if (group.children.includes(container)) { resizeHandles = container; throw error; }
+      const errors = [error];
+      for (const resource of resources) {
+        try { resource.dispose(); } catch (cleanupError) { errors.push(cleanupError); }
+      }
+      if (errors.length > 1) throw new AggregateError(errors, "크기 조절점 생성과 자원 정리가 실패했습니다.");
+      throw error;
+    }
+  }
+
+  function showResizeHandles(record, handleSize_m = 0.3) {
+    assertActive();
+    if (record?.source_kind !== "OBSTACLE_TRIAL") { hideResizeHandles(); return; }
+    const transform = pose(record), model = cubeModel(record), entry = entries.get(record.id);
+    if (!entry || entry.model.kind !== "cube") throw new Error("크기를 조절할 상자 장애물이 없습니다.");
+    if (!Number.isFinite(handleSize_m) || handleSize_m <= 0) throw new Error("크기 조절점의 표시 크기가 올바르지 않습니다.");
+    const container = resizeHandles ?? makeResizeHandles();
+    const side = model.dims.length;
+    for (const knob of container.children) {
+      const [forward, right] = knob.userData.corner;
+      knob.position.set(forward * side / 2, 0.1, right * side / 2);
+      knob.scale.set(handleSize_m, 0.08, handleSize_m);
+    }
+    applyPose(container, transform);
+    resizeHandleId = record.id;
+    container.visible = true;
+  }
+
+  function restoreResizePreview() {
+    if (!resizePreview) return;
+    const previous = resizePreview;
+    resizePreview = null;
+    if (entries.get(previous.id) !== previous.entry) return;
+    previous.entry.root.visible = previous.visible;
+    if (selectedId === previous.id) selection.visible = previous.selectionVisible;
+  }
 
   function showCandidate(record, valid) {
     assertActive();
@@ -333,7 +491,8 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
             || group.parent !== scene || scene.children.filter((node) => node === group).length !== 1
             || !group.visible || !sameVector(group.position, 0, 0, 0)
             || !sameVector(group.rotation, 0, 0, 0) || !sameVector(group.scale, 1, 1, 1)) return false;
-        const actual = group.children.filter((node) => node !== selection && node !== candidate?.root && node !== handles);
+        const actual = group.children.filter((node) => node !== selection && node !== candidate?.root
+          && node !== handles && node !== resizeHandles);
         const ordered = [...entries];
         if (actual.length !== records.length) return false;
         for (let index = 0; index < records.length; index++) {
@@ -346,7 +505,8 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
               || node.userData?.id !== id || node.userData?.vehicle_id !== id || node.userData?.role !== role
               || !sameModel(entry.model, vehicleModel) || node.userData.model_id !== vehicleModel.metadata.model_id
               || !sameVector(node.position, ...transform.position)
-              || !sameVector(node.rotation, 0, transform.yaw, 0) || !sameVector(node.scale, 1, 1, 1)) return false;
+              || !sameVector(node.rotation, 0, transform.yaw, 0) || !sameVector(node.scale, 1, 1, 1)
+              || (vehicleModel.kind === "cube" && !cubeMatches(entry, record))) return false;
         }
         return true;
       } catch {
@@ -364,32 +524,62 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
       if (selectedId === record.id) selectionAt(entry);
       return entry.root;
     },
+    resize,
     remove(id) {
       assertActive();
       const entry = entries.get(id);
       if (!entry) return false;
+      if (resizePreview?.entry === entry) {
+        restoreResizePreview();
+        if (candidate) candidate.root.visible = false;
+      }
       release(entry);
       entries.delete(id);
       if (selectedId === id) { selectedId = null; selection.visible = false; if (handle) handle.visible = false; }
+      if (resizeHandleId === id) hideResizeHandles();
       return true;
     },
     select(id) {
       assertActive();
       if (id !== null && !entries.has(id)) throw new Error("선택할 차량이 없습니다.");
+      if (id !== selectedId && resizePreview) {
+        restoreResizePreview();
+        if (candidate) candidate.root.visible = false;
+      }
       if (id !== selectedId && handle) handle.visible = false;
+      if (id !== selectedId) hideResizeHandles();
       selectedId = id;
       if (id === null) selection.visible = false;
+      else if (resizePreview?.id === id) selection.visible = false;
       else selectionAt(entries.get(id));
     },
     setCandidate(center_m, heading_deg, valid, modelId = defaultModelId) {
       showCandidate({ id: "candidate", center_m, heading_deg, model_id: modelId }, valid);
+      restoreResizePreview();
     },
     setObstacleCandidate(center_m, side_m, valid, heading_deg = 0) {
       showCandidate({ id: "candidate", center_m, heading_deg, source_kind: "OBSTACLE_TRIAL",
         object_role: "obstruction", shape: "cube", dimensions_m: { length: side_m, width: side_m, height: side_m } }, valid);
+      restoreResizePreview();
+    },
+    setResizeCandidate(record, valid) {
+      assertActive();
+      const entry = entries.get(record?.id);
+      if (!entry || entry.model.kind !== "cube" || record?.source_kind !== "OBSTACLE_TRIAL") {
+        throw new Error("크기 변경을 미리 볼 상자 장애물이 없습니다.");
+      }
+      showCandidate(record, valid);
+      if (resizePreview?.entry !== entry) {
+        restoreResizePreview();
+        resizePreview = { id: record.id, entry, visible: entry.root.visible,
+          selectionVisible: selection.visible };
+      }
+      entry.root.visible = false;
+      selection.visible = false;
     },
     clearCandidate() {
       if (candidate) candidate.root.visible = false;
+      restoreResizePreview();
     },
     showRotateHandle(pose) {
       assertActive();
@@ -399,25 +589,38 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
         handles.userData.excludeFromCctvCapture = true;
         group.add(handles);
       }
-      handle = showHandle(THREE, handles, handle, pose);
+      handle = showHandle(THREE, handles, handle, pose, undefined, ROTATE_ARROW_COLOR);
     },
     hideRotateHandle() {
       if (handle) handle.visible = false;
     },
-    /** 가림 객체 배열에 원본 시설을 받으며, 확정 차량은 레이어 내부에서 함께 검사한다. */
-    pickRotateHandle(raycaster, occluders = []) {
-      if (disposed || !raycaster || !handle?.visible || !visible(handle)) return false;
+    showResizeHandles,
+    hideResizeHandles,
+    pickResizeHandle(raycaster, occluders = []) {
+      if (disposed || !raycaster || !resizeHandles?.visible || !visible(resizeHandles)) return null;
+      const selectedRoot = entries.get(resizeHandleId)?.root;
+      if (!selectedRoot || !visible(selectedRoot)) return null;
       group.updateMatrixWorld(true);
       const validHit = (hit) => Number.isFinite(hit.distance) && hit.distance >= 0 && visible(hit.object);
-      const hits = raycaster.intersectObjects(handle.children, false)
-        .filter((hit) => validHit(hit) && handle.children.includes(hit.object));
-      if (!hits.length) return false;
-      const distance = Math.min(...hits.map((hit) => hit.distance));
-      const roots = [...occluders, ...[...entries.values()].map((entry) => entry.root)].filter(visible);
+      const hits = raycaster.intersectObjects(resizeHandles.children, false)
+        .filter((hit) => validHit(hit) && resizeHandles.children.includes(hit.object));
+      if (!hits.length) return null;
+      const nearest = hits.reduce((best, hit) => hit.distance < best.distance ? hit : best);
+      const roots = [...occluders, ...[...entries.values()].map((entry) => entry.root)]
+        .filter((root) => root !== selectedRoot && visible(root));
       const blockers = raycaster.intersectObjects(roots, true)
-        .filter((hit) => validHit(hit) && belongsTo(hit.object, roots));
+        .filter((hit) => validHit(hit) && belongsTo(hit.object, roots)
+          && !belongsTo(hit.object, [selectedRoot, resizeHandles]));
       const blocker = blockers.length ? { distance: Math.min(...blockers.map((hit) => hit.distance)) } : null;
-      return decideHandlePick(distance, blocker);
+      return decideHandlePick(nearest.distance, blocker) ? { corner: [...nearest.object.userData.corner] } : null;
+    },
+    /** 가림 객체 배열에 원본 시설을 받으며, 확정 차량은 레이어 내부에서 함께 검사한다. */
+    pickRotateHandle(raycaster, occluders = []) {
+      return pickRotationPart(raycaster, occluders);
+    },
+    /** 회전 시작은 앞 방향 삼각형의 실제 메시를 눌렀을 때만 허용한다. */
+    pickRotateArrow(raycaster, occluders = []) {
+      return pickRotationPart(raycaster, occluders, "arrow");
     },
     pick(raycaster) {
       if (disposed) return null;
@@ -438,21 +641,23 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
     dispose() {
       if (disposed) return;
       disposed = true;
+      resizePreview = null;
       const errors = [];
       const cleanup = (action) => { try { action(); } catch (error) { errors.push(error); } };
       entries.forEach((entry) => cleanup(() => release(entry)));
       entries.clear();
       if (candidate) { cleanup(() => release(candidate)); candidate = null; }
-      if (handles) {
+      for (const decoration of [handles, resizeHandles]) if (decoration) {
         const resources = new Set();
-        handles.traverse((object) => {
+        decoration.traverse((object) => {
           if (object.geometry) resources.add(object.geometry);
           for (const material of [].concat(object.material ?? [])) resources.add(material);
         });
         for (const resource of resources) cleanup(() => resource.dispose());
-        cleanup(() => handles.clear());
-        handle = null;
+        cleanup(() => decoration.clear());
       }
+      handle = null;
+      resizeHandleId = null;
       cleanup(() => outline.geometry.dispose());
       cleanup(() => outline.material.dispose());
       cleanup(() => group.clear());

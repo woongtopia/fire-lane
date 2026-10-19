@@ -2979,7 +2979,7 @@ test("되돌리기 로그는 작업 종류·성공·거부를 구분하며 좌�
 
 test("되돌리기 문구는 모든 거부·부분 실패와 다음 작업·보관 한도를 설명한다", async () => {
   const { UNDO_ERROR: U, UNDO_VIEW_CAUSE: C, EDIT_KIND, HISTORY_LIMIT } = await import("../scene3d/core/history.js");
-  assert.deepEqual(EDIT_KIND, { ADD: "ADD", MOVE: "MOVE", ROTATE: "ROTATE", DELETE: "DELETE" });
+  assert.deepEqual(EDIT_KIND, { ADD: "ADD", MOVE: "MOVE", ROTATE: "ROTATE", RESIZE: "RESIZE", DELETE: "DELETE" });
   assert.equal(HISTORY_LIMIT, 100);
   assert.ok(FIELDS.includes("operation"));
   const info = { count: 2, limit: HISTORY_LIMIT, next: { kind: "DELETE", placementId: "veh-1" } };
@@ -3003,9 +3003,9 @@ test("되돌리기 문구는 모든 거부·부분 실패와 다음 작업·보�
   for (const operation of Object.values(EDIT_KIND)) {
     const result = text.describeUndoResult({ ok: true, changed: true, operation, placementId: "veh-1", selected: null, reasons: [] });
     assert.equal(result.tone, "ok");
-    assert.match(result.title, /veh-1 (추가|이동|회전|삭제) 되돌리기 완료/, "모든 작업 종류에 이름이 있다");
+    assert.match(result.title, /veh-1 (추가|이동|회전|크기 변경|삭제) 되돌리기 완료/, "모든 작업 종류에 이름이 있다");
     assert.match(text.describeUndoTools({ ok: true, reasons: [] }, { ...info, next: { kind: operation, placementId: "veh-1" } }).hint,
-      /다음: veh-1 (추가|이동|회전|삭제) 취소/);
+      /다음: veh-1 (추가|이동|회전|크기 변경|삭제) 취소/);
   }
   assert.equal(text.describeUndoResult(null), null);
 });
