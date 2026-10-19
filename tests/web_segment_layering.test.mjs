@@ -9,7 +9,14 @@ const {S} = await import("../web/js/state.js");
 const {addSegments, segSortKey, segColor} = await import("../web/js/layers/segments.js");
 const {vColor} = await import("../web/js/verdict.js");
 const data = JSON.parse(readFileSync(new URL("../web/data/segments.geojson", import.meta.url), "utf8"));
-const road = id => data.features.find(f => f.properties.seg_id === id);
+// 도로 추가 뒤 바뀌는 행 번호 대신, 기하·판정이 보존된 동명로의 안정 키를 쓴다.
+const MAIN = "DM-193792-283827-6Z8Q", CORNER = "DM-193810-283826-6Z8Q";
+const SIDES = ["DM-193774-283791-6Z8Q", "DM-193804-283789-6Z8Q"];
+const road = uid => {
+  const matches = data.features.filter(f => f.properties.seg_uid === uid);
+  assert.equal(matches.length, 1, `${uid}: 검수한 동명로 구간이 하나 있어야 한다`);
+  return matches[0];
+};
 
 // 지도 엔진에 전달하는 표현식의 속성 선택만 평가한다. WebGL 렌더 검사는 별도다.
 function evaluate(expression, properties){
@@ -40,8 +47,8 @@ test("동명로 두 골목은 본선 아래에서 그리되 골목 형상·빨�
   assert.equal(layers.length, 1, "기존 판정·필터·호버가 사용하는 단일 레이어를 유지한다");
   const layer = layers[0], sort = layer.layout["line-sort-key"];
   assert.equal(layer.id, "seg-l");
-  for(const id of ["DM02071", "DM02073"]){
-    const side = road(id), main = road("DM02070");
+  for(const id of SIDES){
+    const side = road(id), main = road(MAIN);
     assert.equal(side.properties.verdict, "blocked");
     assert.equal(main.properties.verdict, "clear");
     assert.ok(main.geometry.coordinates.some(c => c.every((v, i) => v === side.geometry.coordinates[0][i])),
@@ -56,13 +63,15 @@ test("동명로 두 골목은 본선 아래에서 그리되 골목 형상·빨�
 });
 
 test("판정색 우선순위를 만들지 않고 도로대장 폭으로 겹침 순서만 정한다", () => {
-  const main = {...road("DM02070").properties, verdict:"blocked"};
-  const side = {...road("DM02071").properties, verdict:"clear"};
+  const main = {...road(MAIN).properties, verdict:"blocked"};
+  const side = {...road(SIDES[0]).properties, verdict:"clear"};
   assert.ok(evaluate(segSortKey(), main) > evaluate(segSortKey(), side),
     "빨강 본선과 초록 골목이어도 넓은 본선이 위에 남는다");
   assert.equal(evaluate(segColor(), main), `rgb(${vColor("blocked")})`);
   assert.equal(evaluate(segColor(), side), `rgb(${vColor("clear")})`);
-  const singleSample = road("DM02072").properties;
+  // 실제 교차부 폭은 현재 미확정이다. 과대 단일 표본이 들어오는 경우의
+  // 표시 우선순위만 합성하며 발행 폭·판정을 바꾸거나 실측값으로 주장하지 않는다.
+  const singleSample = {...road(CORNER).properties, width_min_m:44.35};
   assert.equal(evaluate(segSortKey(), singleSample), singleSample.road_bt_m,
     "한 표본 폭 44.35m가 표시 순서에서 본선 20m보다 높은 우선권을 얻지 않는다");
   assert.equal(evaluate(segSortKey(), {road_bt_m:null,width_min_m:7}), 7);

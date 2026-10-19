@@ -109,6 +109,26 @@ def test_reachability_checks_all_parts_even_if_parent_outer_endpoints_match(tmp_
     assert output.loc["S0", "reachable"] == 0
 
 
+@pytest.mark.parametrize("connect_middle", [False, True])
+def test_parent_outer_endpoints_alone_do_not_establish_reachability(
+        connect_middle, tmp_path, monkeypatch):
+    # 부모 양끝은 허용된 바깥 우회로 연결된다. 내부 공유 정점은 별도로 검사한다.
+    lines = [
+        _line([(0, 0), (10, 0), (20, 0)]),
+        _line([(0, 0), (0, 10), (10, 10), (20, 10), (20, 0)]),
+        _line([(10, 0), (10, -10)]),
+    ]
+    if connect_middle:
+        lines.append(_line([(10, 0), (10, 10)]))
+    output, _, graph = _route(_frame(lines, blocked=(0,)), tmp_path, monkeypatch)
+    assert output.loc["S1", "reachable"] == 1, "부모 양끝을 잇는 우회는 도달 가능하다"
+    assert output.loc["S0", "reachable"] == int(connect_middle)
+    assert output.loc["S2", "reachable"] == int(connect_middle)
+    assert output.loc["S0", "passable"] == 0
+    assert output.loc["S0", "route_vehicle"] == 0
+    assert all(data["seg_id"] != "S0" for _, _, data in graph.edges(data=True))
+
+
 def test_repeated_vertex_in_one_feature_does_not_create_a_shared_vertex():
     line = _line([(0, 0), (10, 0), (10, 10), (10, 0), (20, 0)])
     parts = split_route_parts([line])

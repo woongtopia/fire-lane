@@ -1905,31 +1905,59 @@ def test_route_usage_is_not_a_passability_claim():
         "route_vehicle 을 segments 컬럼으로 넣었다 — golden 이 깨진다"
 
 
-def test_route_does_not_pass_through_blocked_edges():
-    """차량 경로가 통행 불가 엣지를 지나가지 않는가.
+@pytest.mark.parametrize("with_detour", [False, True])
+def test_route_does_not_pass_through_blocked_edges(with_detour, tmp_path, monkeypatch):
+    """차단 다리를 건너지 않으며 양끝 도달성과 통행 가능을 구분한다.
 
-    ★ 2026-08-24. 처음엔 막힌 엣지에 `BIG = 1e7` 을 주고 그래프에 남겼다.
-      `math.inf` 를 networkx 가 못 다루기 때문이었다. 그러나 **다른 길이
-      없으면 Dijkstra 가 그 엣지를 쓴다.**
-
-          통행 불가 416  ·  경로에 쓰인 구간 996
-
-      "막힌 길로라도 도달" 이라 답이 아니다. 막힌 엣지를 **빼고** 돈다.
-      도달하지 못하면 그것이 사실이다 — `unknown` 352구간을 회색으로
-      남기는 것과 같은 규칙이다.
-
-    ★ `reachable` 은 양 끝 노드가 모두 도달 가능할 때만 1 이다.
-      한쪽만 닿으면 그 구간에 들어갈 수 없다.
+    출발 쪽과 먼 쪽을 잇는 유일한 다리가 차단이면 먼 도로는 도달 불가다.
+    허용 우회가 있을 때는 차단 다리의 양끝도 도달하지만 다리 자체는 쓰지 않는다.
+    비용에 큰 숫자를 주고 남겨 두는 회귀와 한쪽 끝만 보는 회귀를 함께 잡는다.
     """
-    src = (ROOT / "src/firelane/segments.py").read_text(encoding="utf-8")
-    i = src.index("def _write_route")
-    body = src[i:i + 6000]
-    assert "P.remove_edges_from" in body, \
-        "막힌 엣지를 그래프에 남겨둔 채 경로를 돈다"
-    assert 'd["blocked"]]' in body, "무엇을 뺄지 blocked 로 안 고른다"
-    assert "reachable" in body, "도달 가능 여부를 안 낸다"
-    assert 'd["a"] in reach and d["b"] in reach' in body, \
-        "한쪽 끝만 닿아도 도달로 본다 — 그 구간에는 못 들어간다"
+    import csv
+    import math
+
+    import geopandas as gpd
+    from shapely.geometry import Point
+
+    import firelane.segments as segments
+    from firelane.seg import vehicle
+
+    coordinates = [
+        [(0, 0), (10, 0)],
+        [(10, 0), (20, 0)],  # 차단 다리
+        [(20, 0), (30, 0)],
+    ]
+    if with_detour:
+        coordinates.append([(10, 0), (10, 10), (20, 10), (20, 0)])
+    lines = [LineString([(192000 + x, 284000 + y) for x, y in points])
+             for points in coordinates]
+    frame = gpd.GeoDataFrame([
+        {"seg_id": f"S{i}", "seg_uid": f"synthetic-{i}", "length_m": line.length,
+         "width_min_m": 7.2, "verdict": "blocked" if i == 1 else "clear",
+         "geometry": line}
+        for i, line in enumerate(lines)
+    ], crs=5186)
+    source = gpd.GeoSeries([Point(192000, 284000)], crs=5186).to_crs(4326).iloc[0]
+    monkeypatch.setattr(segments.seg_graph, "STATIONS", {"synthetic": (source.x, source.y)})
+    monkeypatch.setattr(vehicle, "spec", lambda: {})
+    monkeypatch.setattr(vehicle, "edge_cost", lambda length, width, verdict, curvature:
+                        math.inf if verdict == "blocked" else length)
+    path = tmp_path / "route.csv"
+    segments._write_route(frame, out_path=path)
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        rows = {row["seg_id"]: row for row in csv.DictReader(stream)}
+
+    assert rows["S0"]["reachable"] == "1"
+    assert rows["S1"]["passable"] == "0"
+    assert rows["S1"]["route_vehicle"] == "0", "차단 다리를 경로에 사용했다"
+    assert rows["S1"]["reachable"] == str(int(with_detour)), "양끝 도달 조건이 다르다"
+    assert rows["S2"]["passable"] == "1"
+    assert rows["S2"]["reachable"] == str(int(with_detour)), "차단 너머를 도달로 봤다"
+    assert (int(rows["S2"]["route_vehicle"]) > 0) == with_detour
+    if with_detour:
+        assert rows["S3"]["passable"] == "1"
+        assert rows["S3"]["reachable"] == "1"
+        assert int(rows["S3"]["route_vehicle"]) > 0
 
 
 def test_route_graph_snaps_nodes_like_build_graph():
