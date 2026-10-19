@@ -83,8 +83,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
           camera.updateProjectionMatrix();
         }
       }
-      scene.updateMatrixWorld(true);
-      camera.updateMatrixWorld(true);
+      // WebGLRenderer가 scene·독립 camera의 행렬을 갱신한다. 같은 트리를 먼저 강제 갱신하지 않는다.
       renderer.render(scene, camera);
       afterRender?.();
     } catch (error) {
@@ -326,6 +325,14 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
       appearance = createGisAppearance(THREE, gis.group);
       setGisAppearance("realistic");
     }
+    // 이 뷰의 scene 루트는 항등 변환이고 GIS 계층은 편집하지 않는다. 외관 도형까지
+    // 만든 뒤 월드 행렬을 한 번 확정한다. 이후 재질/가시성 전환과 촬영은 그대로 허용한다.
+    // 차량·장애물·CCTV·카메라·조명은 별도 계층이므로 자동 갱신을 유지한다.
+    gis.group.updateMatrixWorld(true);
+    gis.group.traverse((object) => {
+      object.matrixAutoUpdate = false;
+      object.matrixWorldAutoUpdate = false;
+    });
     observer = new ResizeObserver(resize);
     observer.observe(container);
     resize();

@@ -1,5 +1,6 @@
 /* 표시 도로 면의 양쪽 경계와 폭 6m 이상 도로의 중앙선. 실제 차선 조사 자료가 아니다. */
 import { hasDisplayWidth } from "./road-width-review.js";
+import { createRoadPaintMaterial } from "./surface-materials.js";
 
 export const MIN_CENTERLINE_ROAD_WIDTH_M = 6;
 const CENTER_HALF_WIDTH = 0.09;
@@ -86,18 +87,36 @@ export function createGisRoadMarkings(THREE, group) {
     const materials = new Map();
     const addMarking = (positions, data, edge = false) => {
       if (!positions.length) return;
-      if (!materials.has(edge)) materials.set(edge, own(new THREE.MeshBasicMaterial({
-        color: edge ? 0xffffff : 0xf6cf32, side: THREE.DoubleSide, transparent: false, opacity: 1, toneMapped: false,
-      })));
+      if (!materials.has(edge)) materials.set(edge, own(createRoadPaintMaterial(THREE, edge)).material);
       const geometry = own(new THREE.BufferGeometry());
-      geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(positions), 3));
+      const vertices = new Float32Array(positions);
+      geometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
+      const normals = new Float32Array(positions.length), uv = new Float32Array(positions.length / 3 * 2);
+      // Ribbons and bevel joins have different windings. Preserve all original
+      // positions and winding, but make normals agree with each triangle so
+      // DoubleSide's backface flip still lights the visible top of the paint.
+      for (let i = 0; i < vertices.length; i += 9) {
+        const abX = vertices[i + 3] - vertices[i], abY = vertices[i + 4] - vertices[i + 1], abZ = vertices[i + 5] - vertices[i + 2];
+        const acX = vertices[i + 6] - vertices[i], acY = vertices[i + 7] - vertices[i + 1], acZ = vertices[i + 8] - vertices[i + 2];
+        const x = abY * acZ - abZ * acY, y = abZ * acX - abX * acZ, z = abX * acY - abY * acX;
+        const length = Math.hypot(x, y, z);
+        if (length > 0) for (let offset = 0; offset < 9; offset += 3) {
+          normals.set([x / length, y / length, z / length], i + offset);
+        }
+      }
+      for (let i = 0; i < positions.length / 3; i++) {
+        uv[i * 2] = positions[i * 3];
+        uv[i * 2 + 1] = -positions[i * 3 + 2];
+      }
+      geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+      geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       const mesh = new THREE.Mesh(geometry, materials.get(edge));
       mesh.name = edge ? "표시 도로 면의 흰색 양쪽 경계선" : "표시용 노란색 단일 중앙선";
       mesh.userData = { role: edge ? "gis_road_edge_marking" : "gis_road_marking",
         id: data.id, sourceId: data.sourceId, widthM: data.widthM, widthStatus: data.widthStatus };
       mesh.visible = false;
       mesh.castShadow = false;
-      mesh.receiveShadow = false;
+      mesh.receiveShadow = true;
       meshes.push(mesh);
     };
     for (const road of roads) {

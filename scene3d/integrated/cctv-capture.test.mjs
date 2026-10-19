@@ -20,7 +20,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
   let resolveFrame, resolveFolder, renderCalls = 0;
   const context = {
     $: (id) => ({ "capture-cctv": button, "open-capture-folder": folder, "capture-status": status })[id], failed: false, disposed: false,
-    mode: "idle", drag: null, rotatePointerId: null, THREE: {},
+    mode: "idle", drag: null, rotatePointerId: null, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
     listen(target, type, handler) { assert.ok(target === button || target === folder); assert.equal(type, "click"); target.click = handler; },
     cameraOptions: new Map([["direction-a", { number: 14 }], ["direction-b", { number: 15 }]]),
     display: { getSelectedCapture: () => structuredClone(selection) },
@@ -28,17 +28,22 @@ async function fixture({ readyError = null, renderError = null, saveError = null
     site: { kind: "REAL_GIS_REVIEW", version: 1, frame: { units: "m" }, sources: [], bounds: [-1, -1, 10, 10] },
     cameraData: { site_sha256: "a".repeat(64) }, view: { renderer: {}, scene: {}, getGisAppearance: () => "realistic" },
     buildCaptureMetadata,
-    readCaptureAvailability: async () => { if (readyError) throw readyError; return { directory: "/tmp/captures" }; },
-    captureCctvFrame: () => {
+    readCaptureAvailability: async (_, options) => {
+      assert.equal(options.requireRoadMask, true);
+      if (readyError) throw readyError; return { directory: "/tmp/captures" };
+    },
+    captureCctvFrame: (options) => {
+      assert.equal(options.includeRoadMask, true);
       renderCalls++;
       if (renderError) return Promise.reject(renderError);
-      const frame = { blob: new Blob(["png"], { type: "image/png" }), width: 1920, height: 1080 };
+      const frame = { blob: new Blob(["png"], { type: "image/png" }),
+        roadMaskBlob: new Blob(["mask"], { type: "image/png" }), width: 1920, height: 1080 };
       return deferredFrame ? new Promise((resolve) => { resolveFrame = () => resolve(frame); }) : Promise.resolve(frame);
     },
     saveCaptureFrame: async (request) => {
       saved.push(request);
       if (saveError) throw saveError;
-      return { filename: "GCTV_14.png", directory: "/tmp/captures" };
+      return { filename: "GCTV_14.png", directory: "/tmp/captures", road_mask: { filename: "GCTV_14_road_mask.png" } };
     },
     openCaptureFolder: async (request) => {
       opened.push(request);
@@ -75,7 +80,10 @@ test("capture uses the original camera and placement snapshot while PNG encoding
   assert.equal(f.saved[0].metadata.camera.direction_id, "direction-a");
   assert.deepEqual(f.saved[0].metadata.camera.config.position, [1, 2]);
   assert.equal(f.saved[0].metadata.placement_snapshot.placements[0].id, "obstacle-1");
+  assert.equal(await f.saved[0].roadMaskBlob.text(), "mask");
+  assert.equal(f.saved[0].metadata.scene.appearance_revision, "weathered-road-v1");
   assert.match(f.status.textContent, /저장 완료.*GCTV_14.png/);
+  assert.match(f.status.textContent, /GCTV_14_road_mask.png.*촬영 조건 JSON/);
   assert.equal(f.button.disabled, false);
 });
 
@@ -84,6 +92,7 @@ test("renderer and server save failures remain local to capture and allow retry 
     const f = await fixture(option);
     await f.context.capture();
     assert.match(f.status.textContent, /촬영 저장 실패/);
+    assert.match(f.status.textContent, option.renderError ? /이미지·도로면 마스크 생성.*GPU readback/ : /파일 저장.*disk full/);
     assert.equal(f.status.dataset.state, "error");
     assert.equal(f.context.captureUi.busy, false);
     assert.equal(f.button.disabled, false);

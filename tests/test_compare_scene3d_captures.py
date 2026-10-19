@@ -1,0 +1,217 @@
+"""Synthetic evaluator checks; fixtures and mocked predictions are not model inference."""
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+import compare_scene3d_captures as comparison
+import numpy as np
+import pytest
+import segment_photo as segmentation
+from PIL import Image
+
+
+def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1) -> Path:
+    image = tmp_path / f"{name}.png"
+    Image.new("RGB", (2, 2), (70, 75, 80)).save(image)
+    image_hash = segmentation.sha256_file(image)
+    scene = {key: None for key in comparison.SCENE_KEYS}
+    scene.update(kind="test-scene", version=1, frame={"units": "m"}, bounds=[0, 0, 10, 10],
+                 sources=[], appearance_mode="realistic", base_site_sha256="a" * 64)
+    doc = {"schema": "firelane.local-cctv-capture.v2" if mask else "firelane.local-cctv-capture.v1",
+           "source_kind": "simulation", "filename": image.name, "image_sha256": image_hash,
+           "width": 2, "height": 2, "metadata": {
+               "camera": {"config": {"fov": 90}, "pose": {"x": camera_x}}, "scene": scene,
+               "placement_snapshot": {"placements": []}}}
+    if mask:
+        truth_path = tmp_path / f"{name}_road_mask.png"
+        Image.fromarray(np.array([[1, 1], [0, 0]], dtype=np.uint8)).save(truth_path)
+        doc["road_mask"] = {"filename": truth_path.name, "sha256": segmentation.sha256_file(truth_path),
+                            "paired_image_sha256": image_hash, "width": 2, "height": 2,
+                            "encoding": "PNG_UINT8", "label_space": "firelane.visible-road.binary.v1",
+                            "labels": {"nonroad": 0, "road": 1}, "visibility": "VISIBLE_ONLY"}
+    sidecar = image.with_suffix(".json")
+    sidecar.write_text(json.dumps(doc), encoding="utf-8")
+    return sidecar
+
+
+def test_cityscapes_zero_and_binary_one_are_distinct_road_labels(tmp_path):
+    truth = tmp_path / "truth.png"
+    Image.fromarray(np.array([[1, 1], [0, 0]], dtype=np.uint8)).save(truth)
+    result = comparison.road_metrics(np.array([[0, 1], [0, 2]], dtype=np.uint8), truth)
+    assert (result["true_positive"], result["false_positive"], result["false_negative"],
+            result["true_negative"]) == (1, 1, 1, 1)
+    assert result["iou"] == pytest.approx(1 / 3)
+    assert result["precision"] == result["recall"] == 0.5
+
+
+def test_ground_truth_resize_uses_nearest_and_no_road_metrics_stay_undefined(tmp_path):
+    truth = tmp_path / "truth.png"
+    Image.fromarray(np.array([[1, 1, 0, 0]] * 4, dtype=np.uint8)).save(truth)
+    result = comparison.road_metrics(np.array([[0, 1], [0, 1]], dtype=np.uint8), truth)
+    assert result["iou"] == 1
+    Image.new("L", (4, 4), 0).save(truth)
+    empty = comparison.road_metrics(np.ones((2, 2), dtype=np.uint8), truth)
+    assert empty["iou"] is empty["precision"] is empty["recall"] is None
+    assert empty["undefined_metrics"] == ["iou", "precision", "recall"]
+
+
+def test_saved_ground_truth_must_match_rgb_identity_and_binary_encoding(tmp_path):
+    path = capture(tmp_path, "before")
+    doc = json.loads(path.read_text())
+    doc["road_mask"]["paired_image_sha256"] = "0" * 64
+    path.write_text(json.dumps(doc))
+    with pytest.raises(comparison.ComparisonError, match="UNPAIRED"):
+        comparison.load_capture(path)
+    doc["road_mask"]["paired_image_sha256"] = doc["image_sha256"]
+    mask = tmp_path / doc["road_mask"]["filename"]
+    Image.new("L", (2, 2), 255).save(mask)
+    doc["road_mask"]["sha256"] = segmentation.sha256_file(mask)
+    path.write_text(json.dumps(doc))
+    with pytest.raises(comparison.ComparisonError, match="ZERO_ONE"):
+        comparison.load_capture(path)
+
+
+def test_image_hash_and_sibling_path_are_checked(tmp_path):
+    path = capture(tmp_path, "before")
+    Image.new("RGB", (2, 2), (0, 0, 0)).save(path.with_suffix(".png"))
+    with pytest.raises(comparison.ComparisonError, match="HASH_OR_SIZE"):
+        comparison.load_capture(path)
+    for name in ("../secret.png", "..\\secret.png", "/abs/file.png"):
+        with pytest.raises(comparison.ComparisonError, match="SIBLING"):
+            comparison.sibling_file(path, name)
+
+
+def test_condition_changes_refuse_comparison_before_model_or_worker(tmp_path, monkeypatch):
+    before, after = capture(tmp_path, "before"), capture(tmp_path, "after", camera_x=2)
+    monkeypatch.setattr(comparison, "run_worker", lambda *_: pytest.fail("must not run"))
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["status"] == "NOT_RUN"
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["camera"]}
+    assert report["width_accuracy"] is report["passability"] is None
+
+
+def test_model_absence_preserves_inputs_replay_and_not_run_reason(tmp_path):
+    before, after = capture(tmp_path, "before"), capture(tmp_path, "after")
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["status"] == "NOT_RUN"
+    assert report["reason"] == "PINNED_LOCAL_MODEL_MISSING_OR_INVALID"
+    assert report["cases"]["before"]["source"]["sha256"]
+    assert report["cases"]["after"]["metrics"]["status"] == "NOT_EVALUATED"
+    assert not (tmp_path / "result_evidence").exists()
+
+
+def test_appearance_revisions_are_reported_without_breaking_same_condition_check(tmp_path):
+    before, after = capture(tmp_path, "before"), capture(tmp_path, "after")
+    for path, revision in ((before, "legacy-flat-road-paint"), (after, "weathered-road-v1")):
+        document = json.loads(path.read_text())
+        document["metadata"]["scene"]["appearance_revision"] = revision
+        path.write_text(json.dumps(document))
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"]["status"] == "MATCH"
+    assert report["cases"]["before"]["appearance_revision"] == "legacy-flat-road-paint"
+    assert report["cases"]["after"]["appearance_revision"] == "weathered-road-v1"
+
+
+def fake_worker(command, _timeout):
+    if command[-1] == "--check-runtime":
+        return subprocess.CompletedProcess(command, 0, b'{"available": true}', b"")
+    # Ground truth is never an input to the worker, even in a successful comparison.
+    assert all("road_mask" not in argument for argument in command)
+    path = Path(command[command.index("--photo") + 1])
+    photo, source = segmentation.load_photo(path)
+    photo.close()
+    values = [0, 0, 1, 1] if path.stem == "before" else [0, 1, 0, 1]
+    output = Path(command[command.index("--output") + 1])
+    segmentation.write_preview(output, segmentation.build_preview(source, values, 0.01))
+    return subprocess.CompletedProcess(command, 0, b"ok", b"")
+
+
+def test_comparison_keeps_predictions_and_reports_negative_metric_delta(tmp_path, monkeypatch):
+    before, after = capture(tmp_path, "before"), capture(tmp_path, "after")
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda _: None)
+    monkeypatch.setattr(comparison, "run_worker", fake_worker)
+    report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 10)
+    assert report["status"] == "COMPLETED"
+    assert report["cases"]["before"]["metrics"]["iou"] == 1
+    assert report["cases"]["after"]["metrics"]["iou"] == pytest.approx(1 / 3)
+    assert report["after_minus_before"]["iou"] == pytest.approx(-2 / 3)
+    assert Path(report["cases"]["after"]["prediction"]).is_file()
+
+
+def test_legacy_capture_without_truth_can_infer_but_cannot_claim_improvement(tmp_path, monkeypatch):
+    before, after = capture(tmp_path, "before", mask=False), capture(tmp_path, "after")
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda _: None)
+    monkeypatch.setattr(comparison, "run_worker", fake_worker)
+    report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 10)
+    assert report["status"] == "COMPLETED"
+    assert report["cases"]["before"]["metrics"] == {
+        "status": "NOT_EVALUATED", "reason": "GROUND_TRUTH_NOT_CAPTURED"}
+    assert "after_minus_before" not in report
+
+
+def test_timeout_is_per_image_and_is_not_reported_as_impassability(tmp_path, monkeypatch):
+    before, after = capture(tmp_path, "before"), capture(tmp_path, "after")
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda _: None)
+
+    def worker(command, timeout):
+        if "--photo" in command and "before.png" in " ".join(command):
+            raise subprocess.TimeoutExpired(command, timeout)
+        return fake_worker(command, timeout)
+
+    monkeypatch.setattr(comparison, "run_worker", worker)
+    report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 0.5)
+    assert report["status"] == "PARTIAL"
+    assert report["cases"]["before"]["reason"] == "SEGFORMER_WORKER_TIMEOUT"
+    assert report["cases"]["after"]["inference_status"] == "COMPLETED"
+    assert report["passability"] is None and "after_minus_before" not in report
+
+
+@pytest.mark.parametrize(("line", "expected"), [
+    (b"segmentation_preview_failed reason=Photo cannot be decoded safely.",
+     {"reason": "Photo cannot be decoded safely."}),
+    (b"segmentation_preview_failed error_type=RuntimeError", {"error_type": "RuntimeError"}),
+])
+def test_worker_failure_keeps_safe_diagnostic_and_discards_other_stderr(tmp_path, monkeypatch, line, expected):
+    before, after = capture(tmp_path, "before"), capture(tmp_path, "after")
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda _: None)
+
+    def worker(command, timeout):
+        if command[-1] == "--check-runtime":
+            return fake_worker(command, timeout)
+        return subprocess.CompletedProcess(command, 2, b"", b"private traceback omitted\n" + line + b"\n")
+
+    monkeypatch.setattr(comparison, "run_worker", worker)
+    report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 1)
+    assert report["status"] == "FAILED"
+    assert report["cases"]["before"]["worker_diagnostic"] == expected
+    assert "private traceback" not in json.dumps(report)
+
+
+def test_worker_diagnostic_is_bounded_and_ignores_unrecognized_errors():
+    assert comparison.worker_diagnostic(b"Traceback private data\n") is None
+    assert comparison.worker_diagnostic(b"segmentation_preview_failed error_type=/private/path") is None
+    message = comparison.worker_diagnostic(b"segmentation_preview_failed reason=" + b"x" * 1000)
+    assert len(message["reason"]) == 400
+
+
+def test_wrong_prediction_identity_and_incomplete_runs_are_rejected():
+    source = {"sha256": "a" * 64, "width": 2, "height": 2}
+    payload = segmentation.build_preview(source, [0, 0, 1, 1], 0.01)
+    with pytest.raises(comparison.ComparisonError, match="IDENTITY"):
+        comparison.decode_prediction(payload, {**source, "sha256": "b" * 64})
+    payload["mask"]["runs"] = [[0, 3]]
+    with pytest.raises(comparison.ComparisonError, match="INCOMPLETE"):
+        comparison.decode_prediction(payload, source)
+
+
+def test_cli_records_missing_input_and_refuses_overwrite(tmp_path):
+    output = tmp_path / "report.json"
+    arguments = ["--before", str(tmp_path / "missing.json"), "--after", str(tmp_path / "other.json"),
+                 "--output", str(output)]
+    assert comparison.main(arguments) == 2
+    original = output.read_bytes()
+    assert json.loads(original)["reason"] == "JSON_FILE_MISSING_OR_TOO_LARGE"
+    assert comparison.main(arguments) == 2
+    assert output.read_bytes() == original

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import errno
+import hashlib
 import http.client
 import io
 import json
@@ -60,6 +61,18 @@ def capture_body():
     }).encode("utf-8")
 
 
+@pytest.fixture(scope="module")
+def paired_body(capture_body):
+    picture = Image.new("RGBA", (1920, 1080), (0, 0, 0, 255))
+    picture.paste((255, 255, 255, 255), (800, 200, 1200, 1080))
+    stream = io.BytesIO()
+    picture.save(stream, format="PNG")
+    payload = json.loads(capture_body)
+    payload["road_mask_base64"] = base64.b64encode(stream.getvalue()).decode("ascii")
+    payload["metadata"]["road_mask"] = {"visibility": "VISIBLE_ONLY"}
+    return json.dumps(payload).encode("utf-8")
+
+
 def post_headers(server, body):
     host = f"127.0.0.1:{server.server_port}"
     return [("Host", host), ("Origin", f"http://{host}"), ("Content-Type", "application/json"),
@@ -105,6 +118,68 @@ def test_get_storage_info_and_same_origin_post_save_real_files(server, capture_b
     assert headers["Connection"] == "close"
     second = json.loads(request(server, "POST", body=capture_body)[2])
     assert second["filename"] == "GCTV3_2.png"
+
+
+def test_http_saves_rgb_label_mask_and_sidecar_as_one_numbered_capture(server, paired_body):
+    info = json.loads(request(server, "GET")[2])
+    assert info["road_mask"]["label_space"] == "firelane.visible-road.binary.v1"
+    assert info["road_mask"]["labels"] == {"nonroad": 0, "road": 1}
+    status, headers, response = request(server, "POST", body=paired_body)
+    assert status == 201
+    assert headers["Content-Type"].startswith("application/json")
+    result = json.loads(response)
+    descriptor = result["road_mask"]
+    image = server.capture_store.root / result["relative_path"]
+    mask = server.capture_store.root / descriptor["relative_path"]
+    document = json.loads(image.with_suffix(".json").read_text(encoding="utf-8"))
+    assert document["schema"] == "firelane.local-cctv-capture.v2"
+    assert document["road_mask"] == descriptor
+    assert descriptor["sha256"] == hashlib.sha256(mask.read_bytes()).hexdigest()
+    assert descriptor["paired_image_sha256"] == hashlib.sha256(image.read_bytes()).hexdigest()
+    assert descriptor["transport_sha256"] == hashlib.sha256(base64.b64decode(json.loads(paired_body)["road_mask_base64"])).hexdigest()
+    with Image.open(mask) as labels:
+        assert labels.mode == "L" and labels.size == (1920, 1080)
+        assert labels.getpixel((799, 500)) == 0
+        assert labels.getpixel((800, 500)) == 1
+    assert sorted(path.name for path in image.parent.iterdir()) == [
+        "GCTV3_1.json", "GCTV3_1.png", "GCTV3_1_road_mask.png",
+    ]
+
+
+@pytest.mark.parametrize("case,status", [("invalid-mask", 422), ("missing-mask", 400)])
+def test_http_mask_failure_never_saves_a_partial_rgb_capture(server, paired_body, case, status):
+    payload = json.loads(paired_body)
+    if case == "invalid-mask":
+        payload["road_mask_base64"] = base64.b64encode(b"not a PNG").decode("ascii")
+    else:
+        del payload["road_mask_base64"]
+    response_status, _, response = request(server, "POST", body=json.dumps(payload).encode("utf-8"))
+    assert response_status == status
+    assert "마스크" in json.loads(response)["error"]
+    assert not server.capture_store.root.exists()
+
+
+def test_http_failed_mask_flush_reports_storage_reason_and_can_retry_the_same_number(server, paired_body, monkeypatch):
+    original_fsync = capture.os.fsync
+    count = 0
+
+    def fail_mask(fd):
+        nonlocal count
+        count += 1
+        if count == 2:
+            raise OSError(errno.ENOSPC, "private low disk diagnostic")
+        return original_fsync(fd)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(capture.os, "fsync", fail_mask)
+        status, _, response = request(server, "POST", body=paired_body)
+    assert status == 500
+    assert "여유 공간" in json.loads(response)["error"]
+    assert "private" not in json.loads(response)["error"]
+    assert list((server.capture_store.root / "GCTV3").iterdir()) == []
+    status, _, response = request(server, "POST", body=paired_body)
+    assert status == 201
+    assert json.loads(response)["filename"] == "GCTV3_1.png"
 
 
 @pytest.mark.parametrize("path", [CAPTURE_API, OPEN_FOLDER_API])
