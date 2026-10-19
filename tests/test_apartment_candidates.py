@@ -188,6 +188,43 @@ def test_grandcentral_curve_uses_reviewed_117_junction_not_greenery_shortcut():
     assert sum(any(Point(p).distance(junction)<.01 for p in [g.coords[0],g.coords[-1]]) for g in edges)>=3
 
 
+def test_grandcentral_114_115_arc_adds_two_junctions_without_replacing_existing_path():
+    """2026-10-19 user/image addition; connectivity is not vehicle verification."""
+    root=Path(__file__).resolve().parents[1]
+    source=json.loads((root/"data/field/apartment_candidate_centerlines.json").read_text(encoding="utf-8"))
+    public=json.loads((root/"web/data/segments.geojson").read_text(encoding="utf-8"))
+    result=build_bundle(source,public)
+    features=[f for f in result["segments"]["features"] if f["properties"]["complex_id"]=="grandcentral"]
+    added=[f for f in features if f["properties"]["source_id"]=="GC-114-115-ARC-20261019"]
+    assert added, "The reviewed curved passage must survive regeneration"
+    curve=unary_union([transform(_TO_METRIC,shape(f["geometry"])) for f in added])
+    for xy in [(192143,284553),(192153,284571),(192182,284575)]:
+        assert curve.distance(Point(*xy))<.01
+    edges=[transform(_TO_METRIC,shape(f["geometry"])) for f in features]
+    for xy in [(192172,284533),(192194,284573)]:
+        junction=Point(*xy)
+        assert curve.boundary.distance(junction)<.01
+        assert sum(any(Point(p).distance(junction)<.01 for p in [g.coords[0],g.coords[-1]]) for g in edges)==3
+
+    # Preserve the existing diagonal route as well as the new curved alternative.
+    existing_vertices=[(192198,284578),(192190,284568),(192182,284555),(192175,284542),(192172,284533)]
+    for n,(a,b) in enumerate(zip(existing_vertices,existing_vertices[1:],strict=False),start=8):
+        retained=unary_union([transform(_TO_METRIC,shape(f["geometry"])) for f in features
+                              if f["properties"]["source_id"]==f"GC-WEST-ARC-{n:03d}"])
+        expected=LineString([a,b])
+        assert not retained.is_empty
+        assert retained.hausdorff_distance(expected)<.01
+        assert retained.length==pytest.approx(expected.length,abs=.01)
+    for f in added:
+        p=f["properties"]
+        assert p["width_m"] is None and p["vehicle_access"]=="unknown"
+        assert p["status"]=="candidate" and p["verdict"]=="unknown" and p["routing_eligible"]
+        assert p["route_cost"]==pytest.approx(p["length_m"]*STATUS_WEIGHT["gray"])
+
+    published=json.loads((root/"web/data/apartment_candidates.json").read_text(encoding="utf-8"))
+    assert published["segments"]==json.loads(json.dumps(result["segments"])), "Republish the reviewed source for GIS"
+
+
 @pytest.fixture
 def imagery_publication(tmp_path, monkeypatch):
     """Two synthetic TIFFs exercise publication failures, not aerial accuracy."""
