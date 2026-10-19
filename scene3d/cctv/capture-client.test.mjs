@@ -8,6 +8,7 @@ import { createCctvFaultSimulation, describeCctvFault,
 import { VEHICLE_CATALOG } from "../vehicles/catalog.js";
 import { createTrialState } from "../vehicles/playground/state.js";
 import { syntheticTrialRoad } from "../fixtures/trial-road.js";
+import { describeWeather } from "../weather/weather.js";
 
 const response = (data, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => data });
 const saved = { filename: "GCTV_14_20261014_153000.png", directory: "/tmp/test-captures", width: 1920, height: 1080 };
@@ -349,4 +350,47 @@ test("same-site camera directions capture independent fault and normal records w
   assert.equal(south.fault_simulation.mode, "normal");
   assert.equal(capture("gis-1:south").fault_simulation.mode, "camera_offline");
   assert.equal(capture("gis-1:north").fault_simulation.mode, "normal");
+});
+
+test("weather metadata freezes the exact atmospheric preset and precipitation phase without claiming measured weather or analysis", () => {
+  const weather = { mode: "rain", strength: 0.7, phase_s: 12.5, is_mock: false, is_measured: true };
+  const expected = describeWeather(weather);
+  const metadata = buildCaptureMetadata({ selection: {}, gctvNumber: 1, placementSnapshot: {},
+    site: {}, cameraData: {}, appearanceMode: "realistic", roadMask: true, weather });
+  weather.mode = "snow";
+  weather.strength = 0.1;
+  weather.phase_s = 99;
+  assert.deepEqual(metadata.weather, expected);
+  assert.equal(metadata.weather.source_kind, "SIMULATION");
+  assert.equal(metadata.weather.is_mock, true);
+  assert.equal(metadata.weather.is_measured, false);
+  assert.equal(metadata.weather.basis, "ARBITRARY_VISUAL_PRESET_NOT_MEASURED");
+  assert.equal(metadata.weather.mask_semantics, "GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED");
+  assert.equal(metadata.image.overlays, "SIMULATED_RAIN");
+  assert.equal(metadata.validation.ai_analysis, "NOT_RUN");
+  assert.equal(metadata.validation.passability, null);
+  assert.equal(metadata.road_mask.visibility, "VISIBLE_ONLY");
+  metadata.weather.preset.fog_density_per_m = 99;
+  assert.notEqual(describeWeather({ mode: "rain", strength: 0.7 }).preset.fog_density_per_m, 99);
+});
+
+test("rain and snow metadata records overlay order before lens dirt while legacy and nonprecipitating weather add no particles", () => {
+  const input = { selection: { siteId: "gis-1", directionId: "gis-1:north" }, gctvNumber: 1,
+    placementSnapshot: {}, site: {}, cameraData: {}, appearanceMode: "realistic" };
+  assert.equal(Object.hasOwn(buildCaptureMetadata(input), "weather"), false);
+  for (const mode of ["rain", "snow"]) {
+    const metadata = buildCaptureMetadata({ ...input, weather: { mode, strength: 0.4, phase_s: 3 },
+      faultSimulation: describeCctvFault("gis-1", "lens_obscured", "gis-1:north") });
+    assert.equal(metadata.image.overlays, `SIMULATED_${mode.toUpperCase()}+SIMULATED_LENS_OBSCURATION`);
+    assert.equal(metadata.weather.phase_s, 3);
+    assert.equal(metadata.fault_simulation.direction_id, "gis-1:north");
+  }
+  for (const mode of ["clear", "overcast", "fog"]) {
+    const metadata = buildCaptureMetadata({ ...input, weather: { mode, strength: 0.4, phase_s: 3 } });
+    assert.equal(metadata.image.overlays, "NONE");
+    assert.equal(metadata.weather.phase_s, 0);
+  }
+  const dry = buildCaptureMetadata({ ...input, weather: { mode: "rain", strength: 0, phase_s: 99 } });
+  assert.equal(dry.image.overlays, "NONE");
+  assert.equal(dry.weather.phase_s, 0);
 });

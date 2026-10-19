@@ -6,6 +6,7 @@ import { buildCaptureMetadata } from "../cctv/capture-client.js";
 import { createTrialState } from "../vehicles/playground/state.js";
 import { syntheticTrialRoad } from "../fixtures/trial-road.js";
 import { createCctvFaultSimulation } from "../cctv/fault-simulation.js";
+import { describeWeather } from "../weather/weather.js";
 
 // 실제 main의 비동기 촬영 제어를 실행한다. GPU·로컬 파일 기록은 별도 검사한다.
 const source = readFileSync(new URL("../vehicles/playground/main.js", import.meta.url), "utf8");
@@ -14,22 +15,22 @@ const end = source.indexOf("  let previewCard=null;", start);
 assert.ok(start >= 0 && end > start);
 
 async function fixture({ readyError = null, renderError = null, saveError = null, deferredFrame = false,
-  folderError = null, deferredFolder = false, deferredAvailability = false } = {}) {
+  folderError = null, deferredFolder = false, deferredAvailability = false, weather = null } = {}) {
   const button = { disabled: true }, folder = { disabled: true }, status = { textContent: "", dataset: {} };
-  const saved = [], opened = [], failures = [], frameFaults=[];
+  const saved = [], opened = [], failures = [], frameFaults=[],frameWeather=[];
   let selection = { siteId: "site-14", directionId: "direction-a", settingsStatus: "TRIAL_NOT_FIELD_VERIFIED",
     config: { position: [1, 2], height_m: 5 }, pose: { position: [1, 5, -2] }, camera: { name: "first" } };
   let placements = [{ id: "obstacle-1", center_m: [3, 4], dimensions_m: { length: 2, width: 2, height: 2 } }];
   let resolveFrame, resolveFolder, resolveAvailability, renderCalls = 0;
   const context = {
     $: (id) => ({ "capture-cctv": button, "open-capture-folder": folder, "capture-status": status })[id], failed: false, disposed: false,
-    mode: "idle", drag: null, rotatePointerId: null, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
+    mode: "idle", drag: null, rotatePointerId: null, weatherControls: null, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
     listen(target, type, handler) { assert.ok(target === button || target === folder); assert.equal(type, "click"); target.click = handler; },
     cameraOptions: new Map([["direction-a", { number: 14 }], ["direction-b", { number: 15 }]]),
     display: { getSelectedCapture: () => structuredClone(selection) },
     state: { snapshot: () => ({ placements: structuredClone(placements) }) },
     site: { kind: "REAL_GIS_REVIEW", version: 1, frame: { units: "m" }, sources: [], bounds: [-1, -1, 10, 10] },
-    cameraData: { site_sha256: "a".repeat(64) }, view: { renderer: {}, scene: {}, getGisAppearance: () => "realistic" },
+    cameraData: { site_sha256: "a".repeat(64) }, view: { renderer: {}, scene: {}, getGisAppearance: () => "realistic", getWeather:()=>weather },
     buildCaptureMetadata, createCctvFaultSimulation,
     readCaptureAvailability: async (_, options) => {
       assert.equal(options.requireRoadMask, true);
@@ -38,6 +39,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
     },
     captureCctvFrame: (options) => {
       frameFaults.push(options.faultSimulation);
+      frameWeather.push(options.weather);
       assert.equal(options.includeRoadMask, true);
       renderCalls++;
       if (renderError) return Promise.reject(renderError);
@@ -64,7 +66,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
   context.captureUi.number = 14;
   context.captureUi.siteId = "site-14";
   context.captureUi.directionId = "direction-a";
-  return { button, folder, status, saved, opened, failures, frameFaults, context, renderCalls: () => renderCalls,
+  return { button, folder, status, saved, opened, failures, frameFaults, frameWeather, changeWeather:value=>{weather=value;}, context, renderCalls: () => renderCalls,
     finishAvailability:()=>resolveAvailability(),
     finishFolder: () => resolveFolder(),
     finishFrame: () => resolveFrame(), change() {
@@ -227,4 +229,16 @@ test('폴더 열기 대기 중 다른 방향으로 전환하면 완료 후 현�
   assert.equal(f.opened[0].gctvNumber,14);
   assert.match(f.status.textContent,/렌즈 이물질/);assert.equal(f.status.dataset.state,'error');
   assert.equal(f.button.disabled,false);assert.match(f.button.textContent,/오염/);
+});
+
+
+test('날씨 종류·강도·강수 순간은 촬영 JSON과 RGB에 동일하게 전달하고 비동기 저장 중 변경과 독립적이다',async()=>{
+  const rain=describeWeather({mode:'rain',strength:.75,phase_s:4.25});
+  const f=await fixture({deferredFrame:true,weather:rain});
+  const pending=f.context.capture();
+  assert.deepEqual(f.frameWeather[0],rain);
+  f.changeWeather(describeWeather({mode:'snow',strength:.4,phase_s:1}));
+  f.finishFrame();await pending;
+  assert.deepEqual(f.saved[0].metadata.weather,rain);
+  assert.equal(f.saved[0].metadata.weather.mask_semantics,'GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED');
 });

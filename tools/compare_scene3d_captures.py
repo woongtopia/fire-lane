@@ -25,6 +25,7 @@ SCHEMA = "firelane.synthetic-road-comparison.v1"
 CAPTURE_SCHEMAS = {"firelane.local-cctv-capture.v1", "firelane.local-cctv-capture.v2"}
 SCENE_KEYS = ("kind", "version", "frame", "bounds", "sources", "appearance_mode",
               "base_site_sha256", "base_cameras_sha256", "gis_expansion_sha256", "scope_sha256")
+WEATHER_REVISION = "synthetic-weather-v1"
 
 
 class ComparisonError(ValueError):
@@ -101,6 +102,46 @@ def fault_condition(metadata: dict, *, camera: dict | None = None) -> dict:
     return {"mode": mode, "effect": effect}
 
 
+def weather_condition(metadata: dict) -> dict:
+    """Legacy captures use clear weather; nonclear conditions include the exact frozen preset."""
+    clear = {"mode": "clear", "revision": WEATHER_REVISION}
+    if "weather" not in metadata:
+        return clear
+    weather = metadata["weather"]
+    if (not isinstance(weather, dict) or weather.get("schema") != "firelane.virtual-weather.v1"
+            or weather.get("source_kind") != "SIMULATION" or weather.get("is_mock") is not True
+            or weather.get("is_measured") is not False):
+        raise ComparisonError("INVALID_WEATHER_METADATA")
+    mode, strength, phase = (weather.get(key) for key in ("mode", "strength", "phase_s"))
+    if (mode not in ("clear", "overcast", "rain", "snow", "fog")
+            or type(strength) not in (int, float) or not math.isfinite(strength) or not 0 <= strength <= 1
+            or type(phase) not in (int, float) or not math.isfinite(phase) or phase < 0
+            or any(not isinstance(weather.get(key), str) or not weather[key].strip()
+                   for key in ("revision", "basis", "mask_semantics"))
+            or type(weather.get("seed")) is not int or weather["seed"] < 0
+            or not isinstance(weather.get("preset"), dict) or not weather["preset"]):
+        raise ComparisonError("INVALID_WEATHER_METADATA")
+    if ((mode not in ("rain", "snow") or strength == 0) and phase != 0) or (mode == "clear" and strength != 0):
+        raise ComparisonError("INVALID_WEATHER_METADATA")
+    preset = weather["preset"]
+    numeric_keys = ("fog_density_per_m", "sun_intensity_scale", "sky_intensity_scale",
+                    "road_darkening", "road_snow_tint", "precipitation_max_alpha")
+    if (any(type(preset.get(key)) not in (int, float) or not math.isfinite(preset[key])
+            or preset[key] < 0 for key in numeric_keys)
+            or type(preset.get("background_tint")) is not int or not 0 <= preset["background_tint"] <= 0xFFFFFF
+            or type(preset.get("precipitation_count")) is not int or preset["precipitation_count"] < 0
+            or any(preset[key] >= 1 for key in ("road_darkening", "road_snow_tint", "precipitation_max_alpha"))
+            or "road_roughness" not in preset
+            or (preset["road_roughness"] is not None
+                and (type(preset["road_roughness"]) not in (int, float)
+                     or not math.isfinite(preset["road_roughness"]) or not 0 <= preset["road_roughness"] <= 1))):
+        raise ComparisonError("INVALID_WEATHER_METADATA")
+    if mode == "clear":
+        # A clear preset has no animated effect. Its revision still separates later visual baselines.
+        return {**clear, "revision": weather["revision"]}
+    return weather
+
+
 def load_capture(path: Path) -> dict:
     path = path.expanduser().resolve()
     document = read_json(path, 512 * 1024)
@@ -122,7 +163,8 @@ def load_capture(path: Path) -> dict:
         raise ComparisonError("REPRODUCIBLE_CAMERA_SCENE_AND_PLACEMENTS_REQUIRED")
     condition = {"camera": camera, "scene": {key: scene[key] for key in SCENE_KEYS},
                  "placement_snapshot": placements, "image_size": [source["width"], source["height"]],
-                 "fault_simulation": fault_condition(metadata, camera=camera)}
+                 "fault_simulation": fault_condition(metadata, camera=camera),
+                 "weather": weather_condition(metadata)}
     result = {"sidecar": str(path), "sidecar_sha256": segmentation.sha256_file(path),
               "image": str(image), "source": source, "conditions": condition, "road_mask": None,
               "appearance_revision": scene.get("appearance_revision")}

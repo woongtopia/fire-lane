@@ -2,6 +2,7 @@
 import { CCTV_FRAME_SIZE, ROAD_MASK_CONTRACT } from "./capture-frame.js";
 import { CCTV_FAULT_MODES, describeCctvFault, LENS_OBSCURATION_EFFECT_REVISION,
   LENS_OBSCURATION_REGIONS, LENS_OBSCURATION_OPAQUE_RADIUS } from "./fault-simulation.js";
+import { describeWeather } from "../weather/weather.js";
 
 const ENDPOINT = "/api/scene3d/captures";
 
@@ -54,7 +55,7 @@ export async function openCaptureFolder({ gctvNumber, fetcher = fetch }) {
 /** await 이전에 호출한다. 이후 선택·배치가 바뀌어도 이미 촬영한 순간의 기록을 유지한다. */
 export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot, site, cameraData,
   appearanceMode, appearanceRevision = null, roadMask = false, capturedAt = new Date().toISOString(),
-  faultSimulation = null }) {
+  faultSimulation = null, weather = null }) {
   const fault = faultSimulation === null ? null
     : describeCctvFault(faultSimulation.site_id, faultSimulation.mode, faultSimulation.direction_id);
   if (fault && fault.site_id !== selection.siteId) throw new Error("촬영 지점과 CCTV 장애 상태의 지점이 다릅니다.");
@@ -65,10 +66,17 @@ export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot,
     throw new Error("촬영 화면과 CCTV 장애 상태의 방향 ID가 다릅니다.");
   }
   const obscured = fault?.mode === CCTV_FAULT_MODES.LENS_OBSCURED;
+  const weatherState = weather === null ? null : describeWeather(weather);
+  const overlays = [];
+  if (["rain", "snow"].includes(weatherState?.mode) && weatherState.strength > 0) {
+    overlays.push(`SIMULATED_${weatherState.mode.toUpperCase()}`);
+  }
+  if (obscured) overlays.push("SIMULATED_LENS_OBSCURATION");
   return structuredClone({
     kind: "VIRTUAL_CCTV_CAPTURE", version: roadMask ? 2 : 1, source_kind: "simulation", value_status: "TEST",
     captured_at: capturedAt,
-    image: { ...CCTV_FRAME_SIZE, mime_type: "image/png", overlays: obscured ? "SIMULATED_LENS_OBSCURATION" : "NONE" },
+    image: { ...CCTV_FRAME_SIZE, mime_type: "image/png", overlays: overlays.join("+") || "NONE" },
+    ...(weatherState ? { weather: weatherState } : {}),
     ...(fault ? { fault_simulation: { ...fault,
       ...(obscured ? { effect: {
         kind: "LENS_OBSCURATION", revision: LENS_OBSCURATION_EFFECT_REVISION, basis: "ARBITRARY_TEST_PRESET_NOT_MEASURED",

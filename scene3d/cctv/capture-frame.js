@@ -1,5 +1,6 @@
-/* 가상 CCTV PNG. DOM·편집 보조물은 제외하고 명시한 장애 가정 효과만 영상에 합성한다. */
+/* 가상 CCTV PNG. DOM·편집 보조물은 제외하고 명시한 날씨·장애 효과를 영상에 합성한다. */
 import { CCTV_FAULT_MODES, describeCctvFault, drawLensObscuration } from "./fault-simulation.js";
+import { describeWeather, drawWeatherPrecipitation } from "../weather/weather.js";
 
 export const CCTV_FRAME_SIZE = Object.freeze({ width: 1920, height: 1080 });
 export const ROAD_MASK_CONTRACT = Object.freeze({
@@ -124,7 +125,7 @@ export function flipRgbaRows(pixels, width, height) {
  * visibility와 WebGL 자원은 PNG의 비동기 인코딩을 기다리기 전에 복원·정리한다.
  */
 export async function captureCctvFrame({ THREE, renderer, scene, camera, hiddenObjects = [], includeRoadMask = false,
-  faultSimulation = null }) {
+  faultSimulation = null, weather = null }) {
   const fault = faultSimulation === null ? null
     : describeCctvFault(faultSimulation.site_id, faultSimulation.mode, faultSimulation.direction_id);
   const faultMode = fault?.mode ?? CCTV_FAULT_MODES.NORMAL;
@@ -133,6 +134,7 @@ export async function captureCctvFrame({ THREE, renderer, scene, camera, hiddenO
     error.code = "SIMULATED_CAMERA_OFFLINE";
     throw error;
   }
+  const weatherState = weather === null ? null : describeWeather(weather);
   const { width, height } = CCTV_FRAME_SIZE;
   if (!camera?.isPerspectiveCamera || !Number.isFinite(camera.aspect)
       || Math.abs(camera.aspect - width / height) > 1e-9) {
@@ -193,6 +195,8 @@ export async function captureCctvFrame({ THREE, renderer, scene, camera, hiddenO
       context.putImageData(image, 0, 0);
       // No await between RGB and mask: same geometry, visibility, camera and placement instant.
       if (maskContext) renderVisibleRoadMask(THREE, captureRenderer, scene, snapshotCamera, maskContext);
+      // Translucent precipitation attenuates RGB; the geometric road labels stay unchanged.
+      if (weatherState) drawWeatherPrecipitation(context, width, height, weatherState);
       if (faultMode === CCTV_FAULT_MODES.LENS_OBSCURED) {
         drawLensObscuration(context, width, height);
         if (maskContext) drawLensObscuration(maskContext, width, height, { mask: true });

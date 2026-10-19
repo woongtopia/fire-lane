@@ -10,6 +10,7 @@ import { captureCctvFrame } from "../../cctv/capture-frame.js";
 import { buildCaptureMetadata, openCaptureFolder, readCaptureAvailability, saveCaptureFrame } from "../../cctv/capture-client.js";
 import { createCctvFaultSimulation } from "../../cctv/fault-simulation.js";
 import { bindCctvFaultControls } from "../../integrated/cctv-fault-controls.js";
+import { bindWeatherControls } from "../../integrated/weather-controls.js";
 const $ = (id) => document.getElementById(id);
 const integrated = document.body.dataset.screen === 'integrated';
 // 진입 HTML이 달라도 동일한 원본 자산을 읽는다.
@@ -758,7 +759,7 @@ async function initialize() {
   display=createCctvDisplay({THREE,scene:view.scene,renderer:view.renderer},{cameras,roadSites,previewElement:$('preview-screen'),previewClipElements});
   display.setFrustumVisible(false);
   const cameraLabels=[];
-  let placePicker=null;
+  let placePicker=null,weatherControls=null;
   view.setAfterRender(()=>{
     display.render();
     const canvasRect=view.domElement.getBoundingClientRect();
@@ -793,6 +794,7 @@ async function initialize() {
     }
     placePicker?.render({occupied:[...occupied, ...[...labelNodes.values()].filter((el)=>!el.hidden).map((el)=>el.getBoundingClientRect())],
       blocked:[previewRect, document.querySelector('.toolbar')?.getBoundingClientRect(), $('status')?.getBoundingClientRect()].filter(Boolean)});
+    weatherControls?.redraw();
   });
   cleanups.push(bindPreviewLayout({scrollElement:window,resizeElements:[$('preview-card')],onRender:()=>view.render()}));
   if (integrated) cleanups.push(bindPreviewLayout({scrollElement:$('preview-body'),
@@ -858,6 +860,7 @@ async function initialize() {
     }
     if(folderButton) folderButton.disabled=disabled;
     faultControls?.setBusy(captureUi.busy || captureUi.folderBusy);
+    weatherControls?.setBusy(captureUi.busy || captureUi.folderBusy);
   };
   const captureSelectedFrame=async()=>{
     if(!captureUi.ready || captureUi.busy || captureUi.folderBusy || !captureUi.selected || failed || disposed)return;
@@ -876,12 +879,13 @@ async function initialize() {
       if(!option)throw new Error('선택한 GCTV 방향을 찾지 못했습니다.');
       const fault=faultSimulation.get(selection.siteId,selection.directionId);
       if(!fault.image_available)throw new Error(fault.reason);
+      const weather=weatherControls?.getSnapshot() ?? view.getWeather?.();
       const metadata=buildCaptureMetadata({selection,gctvNumber:option.number,
         placementSnapshot:state.snapshot(),site,cameraData,appearanceMode:view.getGisAppearance(),
-        appearanceRevision:SURFACE_APPEARANCE_REVISION,roadMask:true,faultSimulation:fault});
+        appearanceRevision:SURFACE_APPEARANCE_REVISION,roadMask:true,faultSimulation:fault,weather});
       captureStage='이미지·도로면 마스크 생성';
       const frame=await captureCctvFrame({THREE,renderer:view.renderer,scene:view.scene,camera:selection.camera,
-        includeRoadMask:true,faultSimulation:fault});
+        includeRoadMask:true,faultSimulation:fault,weather});
       if(disposed)return;
       captureStage='파일 저장';
       const saved=await saveCaptureFrame({blob:frame.blob,roadMaskBlob:frame.roadMaskBlob,gctvNumber:option.number,metadata});
@@ -960,6 +964,11 @@ async function initialize() {
   }
   if (integrated) {
     const [{bindCameraPicker},{bindAppearanceControls},{bindIntegratedPreview},{bindPlaceSearch},{createPlaceSearchIndex},placeBytes]=integratedAssets;
+    if (failed || disposed) return;
+    weatherControls=bindWeatherControls({root:document.body,applyWeather:weather=>view.setWeather(weather),
+      onFailure:error=>say(`날씨 변경 실패 · ${error.message}`,'error')});
+    cleanups.push(()=>weatherControls.dispose());
+    view.setWeather(weatherControls.getSnapshot());
     if (failed || disposed) return;
     placePicker=bindPlaceSearch({form:$('place-search-form'),toggle:$('place-label-toggle'),labelRoot:$('place-labels'),
       index:createPlaceSearchIndex(site,JSON.parse(new TextDecoder().decode(placeBytes))),view,onNavigate:cancel,onFailure:fail});

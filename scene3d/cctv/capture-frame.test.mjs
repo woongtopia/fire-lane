@@ -3,9 +3,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { captureCctvFrame, CCTV_FRAME_SIZE, flipRgbaRows } from "./capture-frame.js";
 import { describeCctvFault, LENS_OBSCURATION_REGIONS } from "./fault-simulation.js";
+import { describeWeather } from "../weather/weather.js";
 
 function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRoadMask = false, maskAllRoad = false } = {}) {
   const calls = [], renderers = [], canvases = [], maskMaterials = [], targets = [], images = [], finishBlobs = [];
+  const rainLines = [], snowDots = [];
   const selected = { visible: true, userData: { excludeFromCctvCapture: true } };
   const alreadyHidden = { visible: false, userData: { excludeFromCctvCapture: true } };
   const extra = { visible: true, userData: {} };
@@ -29,7 +31,7 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
     assert.equal(tag, "canvas");
     const canvas = { width: 0, height: 0, getContext(type) {
       assert.equal(type, "2d");
-      let canvasImage;
+      let canvasImage, lineStart, lineEnd, circle;
       return { createImageData(width, height) { return { width, height, data: new Uint8ClampedArray(width * height * 4) }; },
         putImageData(data, x, y) {
           assert.deepEqual([x, y], [0, 0]); canvasImage = data; renderedImage = data; images.push(data); step("putImageData");
@@ -39,9 +41,15 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
           step("getImageData");
           return { width, height, data: canvasImage.data.slice() };
         },
-        save() {}, restore() {}, setTransform() {}, translate() {}, scale() {}, beginPath() {}, arc() {},
+        save() {}, restore() {}, setTransform() {}, translate() {}, scale() {}, beginPath() {},
+        arc(...args) { circle = args; },
+        moveTo(...args) { lineStart = args; }, lineTo(...args) { lineEnd = args; },
+        stroke() { step("rainStroke"); rainLines.push({ points: [...lineStart, ...lineEnd], canvas }); },
         createRadialGradient() { step("lensGradient"); return { addColorStop() {} }; },
-        fill() { step("lensFill"); },
+        fill() {
+          if (typeof this.fillStyle === "string") { step("snowFill"); snowDots.push({ circle, canvas }); }
+          else step("lensFill");
+        },
       };
     }, toBlob(callback, type) {
       step("toBlob");
@@ -154,7 +162,8 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
     background: scene.background, fog: scene.fog, overrideMaterial: scene.overrideMaterial,
     physical: physical.map((object) => ({ material: object.material, visible: object.visible })) });
   return { input, calls, renderers, canvases, failure, state, before: state(), image: () => renderedImage,
-    images, maskMaterials, targets, finishBlob: () => finishBlob(), finishAllBlobs: () => finishBlobs.forEach((fn) => fn()) };
+    images, maskMaterials, targets, rainLines, snowDots,
+    finishBlob: () => finishBlob(), finishAllBlobs: () => finishBlobs.forEach((fn) => fn()) };
 }
 
 test("clean 1920×1080 capture copies display colors, omits aids, preserves image orientation and leaves the main renderer intact", async () => {
@@ -281,6 +290,67 @@ test("failed lens compositing restores the scene and releases both RGB and mask 
     assert.ok(h.canvases.every((canvas) => canvas.width === 0 && canvas.height === 0));
     assert.equal(h.calls.includes("toBlob"), false);
   }
+});
+
+test("rain and snow use a frozen reproducible phase on RGB only and preserve the geometric road mask", async () => {
+  for (const mode of ["rain", "snow"]) {
+    const weather = { mode, strength: 0.6, phase_s: 2 };
+    const h = harness({ includeRoadMask: true, maskAllRoad: true, deferBlob: true });
+    h.input.weather = weather;
+    const pending = captureCctvFrame(h.input);
+    weather.phase_s = 99;
+    weather.mode = "clear";
+    const particles = mode === "rain" ? h.rainLines : h.snowDots;
+    assert.equal(particles.length, describeWeather({ mode, strength: 0.6 }).preset.precipitation_count);
+    assert.ok(particles.every((particle) => particle.canvas === h.canvases[0]), "particles must never label the mask canvas");
+    assert.equal(h.images.length, 2);
+    assert.equal(h.calls.includes("getImageData"), false);
+    assert.ok(h.images[1].data.every((value) => value === 255), "rain and snow cannot erase geometric road labels");
+    assert.deepEqual(h.state(), h.before);
+    assert.ok(h.calls.indexOf(mode === "rain" ? "rainStroke" : "snowFill") < h.calls.indexOf("toBlob"));
+    const other = harness();
+    other.input.weather = { mode, strength: 0.6, phase_s: 2 };
+    await captureCctvFrame(other.input);
+    const expected = mode === "rain" ? other.rainLines[0].points : other.snowDots[0].circle;
+    assert.deepEqual(mode === "rain" ? particles[0].points : particles[0].circle, expected);
+    h.finishAllBlobs();
+    await pending;
+  }
+});
+
+test("rain is composited before lens dirt and drawing failures restore all scene and GPU resources", async () => {
+  const h = harness({ includeRoadMask: true });
+  h.input.weather = { mode: "rain", strength: 0.6, phase_s: 2 };
+  h.input.faultSimulation = describeCctvFault("gis-1", "lens_obscured", "gis-1:north");
+  await captureCctvFrame(h.input);
+  assert.ok(h.calls.lastIndexOf("rainStroke") < h.calls.indexOf("lensFill"));
+  assert.ok(h.calls.lastIndexOf("lensFill") < h.calls.indexOf("getImageData"));
+  assert.deepEqual(h.state(), h.before);
+  for (const [mode, failAt] of [["rain", "rainStroke"], ["snow", "snowFill"]]) {
+    const failed = harness({ includeRoadMask: true, failAt });
+    failed.input.weather = { mode, strength: 0.6, phase_s: 2 };
+    await assert.rejects(captureCctvFrame(failed.input), (error) => error === failed.failure);
+    assert.deepEqual(failed.state(), failed.before);
+    assert.ok(failed.targets.every((target) => target.disposed));
+    assert.ok(failed.maskMaterials.every((material) => material.disposed));
+    assert.ok(failed.calls.includes("dispose"));
+    assert.ok(failed.calls.includes("forceContextLoss"));
+    assert.equal(failed.calls.includes("toBlob"), false);
+  }
+});
+
+test("nonprecipitating weather adds no particles and invalid weather rejects before graphics allocation", async () => {
+  for (const mode of ["clear", "overcast", "fog"]) {
+    const h = harness();
+    h.input.weather = { mode, strength: 0.5, phase_s: 3 };
+    await captureCctvFrame(h.input);
+    assert.equal(h.rainLines.length + h.snowDots.length, 0);
+  }
+  const invalid = harness();
+  invalid.input.weather = { mode: "rain", strength: -1 };
+  await assert.rejects(captureCctvFrame(invalid.input), /날씨 강도/);
+  assert.equal(invalid.canvases.length, 0);
+  assert.equal(invalid.renderers.length, 0);
 });
 
 test("RGBA row conversion keeps channels and horizontal order for odd and even heights", () => {

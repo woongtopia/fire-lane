@@ -13,7 +13,7 @@ import segment_photo as segmentation
 from PIL import Image
 
 
-def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1, fault=None) -> Path:
+def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1, fault=None, weather=None) -> Path:
     image = tmp_path / f"{name}.png"
     Image.new("RGB", (2, 2), (70, 75, 80)).save(image)
     image_hash = segmentation.sha256_file(image)
@@ -28,6 +28,8 @@ def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1, fault=None) -> 
                "placement_snapshot": {"placements": []}}}
     if fault is not None:
         doc["metadata"]["fault_simulation"] = fault
+    if weather is not None:
+        doc["metadata"]["weather"] = weather
     if mask:
         truth_path = tmp_path / f"{name}_road_mask.png"
         Image.fromarray(np.array([[1, 1], [0, 0]], dtype=np.uint8)).save(truth_path)
@@ -253,6 +255,113 @@ def test_appearance_revisions_are_reported_without_breaking_same_condition_check
     assert report["conditions"]["status"] == "MATCH"
     assert report["cases"]["before"]["appearance_revision"] == "legacy-flat-road-paint"
     assert report["cases"]["after"]["appearance_revision"] == "weathered-road-v1"
+
+
+def weather_state(mode="rain", *, strength=0.6, phase_s=2) -> dict:
+    """Synthetic weather snapshot; these visual values do not measure real precipitation."""
+    return {"schema": "firelane.virtual-weather.v1", "revision": "synthetic-weather-v1",
+            "source_kind": "SIMULATION", "is_mock": True, "is_measured": False,
+            "basis": "ARBITRARY_VISUAL_PRESET_NOT_MEASURED", "mode": mode,
+            "strength": 0 if mode == "clear" else strength,
+            "phase_s": phase_s if mode in ("rain", "snow") and strength else 0, "seed": 82917,
+            "preset": {"fog_density_per_m": 0.01, "background_tint": 0x738493,
+                       "sun_intensity_scale": 0.6, "sky_intensity_scale": 0.8,
+                       "road_darkening": 0.2, "road_snow_tint": 0, "road_roughness": 0.7,
+                       "precipitation_count": 40, "precipitation_max_alpha": 0.44},
+            "mask_semantics": "GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED"}
+
+
+def test_legacy_absent_weather_and_explicit_clear_are_the_same_input_condition(tmp_path):
+    before = capture(tmp_path, "before")
+    after = capture(tmp_path, "after", weather=weather_state("clear"))
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"] == {"status": "MATCH", "different_fields": []}
+    assert report["reason"] == "PINNED_LOCAL_MODEL_MISSING_OR_INVALID"
+    assert report["cases"]["before"]["conditions"]["weather"] == {
+        "mode": "clear", "revision": "synthetic-weather-v1"}
+
+
+def test_matching_weather_preserves_exact_preset_and_phase_without_claiming_inference(tmp_path):
+    weather = weather_state()
+    before = capture(tmp_path, "before", weather=weather)
+    after = capture(tmp_path, "after", weather=deepcopy(weather))
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"] == {"status": "MATCH", "different_fields": []}
+    assert report["cases"]["before"]["conditions"]["weather"] == weather
+    assert report["status"] == "NOT_RUN"
+    assert report["width_accuracy"] is report["passability"] is None
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("mode", "snow"), ("strength", 0.8), ("phase_s", 2.1), ("revision", "synthetic-weather-v2"),
+    ("seed", 1234), ("basis", "ANOTHER_VISUAL_PRESET"),
+    ("mask_semantics", "ANOTHER_MASK_SEMANTICS"),
+])
+def test_different_weather_including_particle_phase_stops_comparison_before_model(tmp_path, monkeypatch, key, value):
+    original, changed = weather_state(), weather_state()
+    changed[key] = value
+    before, after = capture(tmp_path, "before", weather=original), capture(tmp_path, "after", weather=changed)
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda *_: pytest.fail("must not check model"))
+    monkeypatch.setattr(comparison, "run_worker", lambda *_: pytest.fail("must not run"))
+    report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 10)
+    assert report["status"] == "NOT_RUN"
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["weather"]}
+    assert report["width_accuracy"] is report["passability"] is None
+
+
+def test_different_derived_weather_presets_do_not_silently_compare_as_identical(tmp_path):
+    original, changed = weather_state(), weather_state()
+    changed["preset"]["fog_density_per_m"] = 0.2
+    changed["preset"]["road_darkening"] = 0.4
+    before, after = capture(tmp_path, "before", weather=original), capture(tmp_path, "after", weather=changed)
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["weather"]}
+
+
+def test_clear_weather_revision_changes_are_not_hidden_by_legacy_compatibility(tmp_path):
+    changed = weather_state("clear")
+    changed["revision"] = "synthetic-weather-v2"
+    before, after = capture(tmp_path, "before"), capture(tmp_path, "after", weather=changed)
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["weather"]}
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("schema", "unknown"), ("mode", "storm"), ("strength", True), ("strength", -0.1),
+    ("strength", 1.1), ("strength", float("nan")), ("phase_s", -1), ("phase_s", float("inf")),
+    ("phase_s", True), ("revision", ""), ("seed", True), ("seed", -1), ("preset", None),
+    ("preset", {}), ("source_kind", "REAL"), ("is_mock", False), ("is_measured", True),
+])
+def test_weather_condition_rejects_invalid_or_misrepresented_weather(key, value):
+    weather = weather_state()
+    weather[key] = value
+    with pytest.raises(comparison.ComparisonError, match="INVALID_WEATHER_METADATA"):
+        comparison.weather_condition({"weather": weather})
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("fog_density_per_m", -0.1), ("background_tint", "gray"), ("precipitation_count", 1.5),
+    ("precipitation_max_alpha", 1), ("road_darkening", True), ("road_roughness", float("nan")),
+])
+def test_weather_condition_rejects_unreproducible_or_opaque_presets(key, value):
+    weather = weather_state()
+    weather["preset"][key] = value
+    with pytest.raises(comparison.ComparisonError, match="INVALID_WEATHER_METADATA"):
+        comparison.weather_condition({"weather": weather})
+
+
+@pytest.mark.parametrize("weather", [None, [], {}, "rain"])
+def test_explicit_malformed_weather_cannot_silently_become_clear(weather):
+    with pytest.raises(comparison.ComparisonError, match="INVALID_WEATHER_METADATA"):
+        comparison.weather_condition({"weather": weather})
+
+
+@pytest.mark.parametrize("mode", ["clear", "overcast", "fog"])
+def test_unanimated_weather_cannot_claim_an_unfrozen_particle_phase(mode):
+    weather = weather_state(mode)
+    weather["phase_s"] = 3
+    with pytest.raises(comparison.ComparisonError, match="INVALID_WEATHER_METADATA"):
+        comparison.weather_condition({"weather": weather})
 
 
 def fake_worker(command, _timeout):

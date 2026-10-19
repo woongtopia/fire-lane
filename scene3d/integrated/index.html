@@ -60,6 +60,13 @@
           <h3 id="obstacle-heading"><i aria-hidden="true"></i>장애물·일반차량</h3>
           <div class="object-buttons"><button id="add-general-vehicle" type="button" aria-pressed="false" disabled>일반차량 추가</button><button id="add-obstacle" type="button" aria-pressed="false" aria-describedby="obstacle-help obstacle-size" disabled>장애물 그리기</button></div>
         </section>
+        <section class="object-group weather-controls" aria-label="장면과 CCTV 날씨">
+          <h3><label for="weather-mode">날씨</label></h3>
+          <select id="weather-mode" aria-describedby="weather-note" disabled><option value="clear">맑음</option><option value="overcast">흐림</option><option value="rain">비</option><option value="snow">눈</option><option value="fog">안개</option></select>
+          <label class="weather-strength" for="weather-strength">강도 <input id="weather-strength" type="range" min="10" max="100" step="10" value="50" disabled><output id="weather-strength-value" for="weather-strength">50%</output></label>
+          <label class="weather-animation"><input id="weather-animate" type="checkbox" checked disabled>비·눈 움직임</label>
+          <span id="weather-note">장면·CCTV에 적용</span>
+        </section>
         <div class="object-mode-guide">
           <div id="mode-panel" class="mode-panel"><p id="instruction">자료와 장면을 준비하고 있습니다.</p><button id="cancel" type="button" hidden>취소 · Esc</button></div>
           <p id="obstacle-size" role="status" aria-live="polite">정육면체 크기: 그리기를 시작하세요.</p>
@@ -131,7 +138,7 @@
         <div class="appearance-controls"><button id="appearance-toggle" type="button" aria-pressed="true" aria-describedby="appearance-note" disabled>자료 색상 보기</button><span id="appearance-note" role="status">예시 재질 · 외관은 현장 미확인</span></div>
         <div class="legend" aria-label="장면 색상 안내"><span><i class="camera-key"></i>GCTV</span><span><i class="fire-engine-key"></i>소방차</span><span><i class="vehicle-key"></i>일반차량</span><span><i class="obstacle-key"></i>장애물</span><span id="fault-map-alert" class="fault-summary" role="status" hidden></span><span id="data-color-legend" hidden>건물 높이 · 청록: 대장 / 베이지: 추정</span></div>
       </div>
-      <div id="viewport" tabindex="0" aria-label="차량을 선택해 움직일 수 있는 통합 3D 장면"><div id="place-labels" aria-label="GIS 건물·장소 명칭"></div><div id="labels" aria-label="장면 위치 표식"></div></div>
+      <div id="viewport" tabindex="0" aria-label="차량을 선택해 움직일 수 있는 통합 3D 장면"><canvas id="weather-scene-overlay" class="weather-overlay" aria-hidden="true" hidden></canvas><div id="place-labels" aria-label="GIS 건물·장소 명칭"></div><div id="labels" aria-label="장면 위치 표식"></div></div>
       <div id="loading" class="loading"><span class="spinner"></span><p>도로·건물·GCTV·차량을 같은 장면에 연결하고 있습니다.</p></div>
       <article id="preview-card" class="preview-card" hidden aria-label="선택 GCTV의 가상 시점">
         <header>
@@ -149,6 +156,7 @@
             <div id="camera-directions" aria-label="선택 GCTV 방향"></div>
           </div>
           <div id="preview-screen" class="preview-screen" role="img" aria-label="같은 도로·건물·차량을 보여주는 GCTV 가상 화면">
+            <canvas id="weather-preview-overlay" class="weather-overlay" aria-hidden="true" hidden></canvas>
             <div id="fault-offline-screen" class="fault-offline-screen" hidden><strong>! CCTV 고장</strong><span>영상 입력 없음 · 해당 화면 도로 인식 불가</span></div>
             <svg id="fault-lens-overlay" class="fault-lens-overlay" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" hidden></svg>
             <span class="frame-corner top-left"></span><span class="frame-corner bottom-right"></span>
