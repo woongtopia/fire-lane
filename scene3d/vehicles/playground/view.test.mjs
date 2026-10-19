@@ -685,7 +685,8 @@ test("유효 표시 폭 6m부터 중앙선을 만들고 18cm 흰 선의 안쪽 �
     const displayWidth = entry.displayWidth ?? entry.width, displayNorth = entry.north + (entry.displayOffset ?? 0);
     assert.equal(edge.userData.widthM, displayWidth);
     assert.equal(edge.userData.widthStatus, entry.reviewStatus ?? "GIS_DERIVED_MIN_WIDTH");
-    assert.equal(edge.material.color, 0xffffff, "백색선은 순백색이다");
+    assert.equal(edge.material.name, "generic-worn-white-road-paint");
+    assert.ok(edge.material.map, "백색선에 마모 텍스처를 연결한다");
     const boundaryData = byRole(f, "fixed_gis_context")[0].userData.roadBoundarySegments
       .find((boundary) => boundary.id === entry.id);
     const inset = Math.min(0.2, displayWidth / 4);
@@ -705,7 +706,8 @@ test("유효 표시 폭 6m부터 중앙선을 만들고 18cm 흰 선의 안쪽 �
         `${entry.id}: 흰 선 폭은 18cm이며 현재 표시 면 경계의 안쪽 페인트 중심을 따른다`);
     }
     if (center) {
-      assert.equal(center.material.color, 0xf6cf32);
+      assert.equal(center.material.name, "generic-worn-yellow-road-paint");
+      assert.ok(center.material.map);
       assert.equal(center.userData.widthM, displayWidth);
       assert.equal(center.userData.widthStatus, edge.userData.widthStatus);
       const position = center.geometry.getAttribute("position");
@@ -720,7 +722,8 @@ test("유효 표시 폭 6m부터 중앙선을 만들고 18cm 흰 선의 안쪽 �
     material: object.material, position: object.geometry.getAttribute("position").array.slice() }));
   for (const { object } of markings) {
     assert.equal(object.visible, true);
-    assert.equal(object.castShadow, false); assert.equal(object.receiveShadow, false);
+    assert.equal(object.castShadow, false); assert.equal(object.receiveShadow, true);
+    assert.equal(object.material.toneMapped, true);
   }
   for (let i = 0; i < 2; i++) {
     view.setGisAppearance("data");

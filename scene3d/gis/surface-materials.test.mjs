@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createSurfaceMaterials } from "./surface-materials.js";
+import { createSurfaceMaterials, createRoadPaintMaterial, SURFACE_APPEARANCE_REVISION } from "./surface-materials.js";
 
 function recordingThree({ failMaterialAt = 0, failDisposeAt = 0 } = {}) {
   const resources = [];
@@ -121,4 +121,63 @@ test("construction remains identifiable when failure cleanup also throws", () =>
     return true;
   });
   assert.ok(THREE.resources.every((resource) => resource.disposals === 1));
+});
+
+test("road textures contain aggregate and broad weathering without changing their metre scale", () => {
+  const bundle = createSurfaceMaterials(recordingThree());
+  const { data, width, height } = bundle.road.map.image;
+  assert.equal(SURFACE_APPEARANCE_REVISION, "weathered-road-v1");
+  assert.equal(width, 256); assert.equal(height, 256);
+  const patchAverages = [];
+  for (let y = 0; y < height; y += 32) {
+    for (let x = 0; x < width; x += 32) {
+      let sum = 0;
+      for (let dy = 0; dy < 32; dy++) for (let dx = 0; dx < 32; dx++) sum += data[((y + dy) * width + x + dx) * 4];
+      patchAverages.push(sum / (32 * 32));
+    }
+  }
+  assert.ok(Math.max(...patchAverages) - Math.min(...patchAverages) > 8,
+    "weathering must remain visible after nearby grains average out");
+  assert.ok(bundle.road.roughness >= 0.95);
+  assert.equal(bundle.road.metalness, 0);
+  assert.ok(bundle.road.bumpScale > 0 && bundle.road.bumpScale <= 0.02);
+  bundle.dispose();
+});
+
+test("matte road paint is deterministic, off-white or yellow, faded and chipped without alpha holes", () => {
+  for (const edge of [false, true]) {
+    const THREE = recordingThree(), first = createRoadPaintMaterial(THREE, edge);
+    const second = createRoadPaintMaterial(recordingThree(), edge);
+    const { material } = first, pixels = material.map.image.data;
+    assert.deepEqual(pixels, second.material.map.image.data);
+    assert.equal(material.map.colorSpace, THREE.SRGBColorSpace);
+    assert.equal(material.map.repeat.x * 2, 1); assert.equal(material.map.repeat.y * 2, 1);
+    assert.equal(material.transparent, false); assert.equal(material.opacity, 1);
+    assert.equal(material.toneMapped, true);
+    assert.equal(material.metalness, 0); assert.ok(material.roughness >= 0.95);
+    const redValues = [], blueValues = [];
+    for (let p = 0; p < pixels.length; p += 4) {
+      assert.equal(pixels[p + 3], 255);
+      for (let c = 0; c < 3; c++) assert.ok(pixels[p + c] < 230, "no pure-white paint pixels");
+      redValues.push(pixels[p]); blueValues.push(pixels[p + 2]);
+    }
+    assert.ok(Math.max(...redValues) - Math.min(...redValues) > 70, "both paint and dark wear remain");
+    if (!edge) {
+      const sum = (values) => values.reduce((total, value) => total + value, 0);
+      assert.ok(sum(redValues) > sum(blueValues) * 1.6, "centre paint retains a yellow hue");
+    }
+    first.dispose(); first.dispose(); second.dispose();
+    assert.ok(THREE.resources.every((resource) => resource.disposals === 1));
+  }
+});
+
+test("paint construction and disposal failures still release all owned textures once", () => {
+  const failed = recordingThree({ failMaterialAt: 1 });
+  assert.throws(() => createRoadPaintMaterial(failed, true), /synthetic material failure/);
+  assert.equal(failed.resources.length, 1);
+  assert.equal(failed.resources[0].disposals, 1);
+  const THREE = recordingThree({ failDisposeAt: 2 }), paint = createRoadPaintMaterial(THREE, false);
+  assert.throws(paint.dispose, AggregateError);
+  assert.ok(THREE.resources.every((resource) => resource.disposals === 1));
+  assert.doesNotThrow(paint.dispose);
 });

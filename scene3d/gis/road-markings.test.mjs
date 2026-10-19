@@ -26,8 +26,15 @@ function fixture(lines, { failAt, disposeFailure, widths, boundaries = [] } = {}
   class Material extends Resource {
     constructor(options) { super("material"); Object.assign(this, options); }
   }
+  class DataTexture extends Resource {
+    constructor(data, width, height) {
+      super("texture"); this.image = { data, width, height };
+      this.repeat = { set(x, y) { Object.assign(this, { x, y }); } };
+    }
+  }
   class Mesh { constructor(geometry, material) { Object.assign(this, { geometry, material, userData: {} }); } }
-  const THREE = { BufferGeometry: Geometry, BufferAttribute: Attribute, MeshBasicMaterial: Material, Mesh, DoubleSide: "double" };
+  const THREE = { BufferGeometry: Geometry, BufferAttribute: Attribute, MeshStandardMaterial: Material,
+    DataTexture, Mesh, DoubleSide: "double", SRGBColorSpace: "srgb", NoColorSpace: "linear" };
   const originals = lines.map((points, index) => ({
     geometry: { position: new Attribute(new Float32Array(points.flat()), 3),
       getAttribute() { return this.position; }, dispose() { assert.fail("원본 geometry를 해제했다"); } },
@@ -64,14 +71,14 @@ test("직선은 중심 양쪽 0.09m이고 원본 lift·좌표·재질·출처를
   const [mesh] = input.added();
   assert.equal(mesh.visible, false);
   assert.equal(mesh.castShadow, false);
-  assert.equal(mesh.receiveShadow, false);
+  assert.equal(mesh.receiveShadow, true);
   assert.deepEqual(mesh.userData, { role: "gis_road_marking", id: "road-0", sourceId: "source-0",
     widthM: 8, widthStatus: "GIS_DERIVED_MIN_WIDTH" });
-  assert.equal(mesh.material.color, 0xf6cf32);
+  assert.equal(mesh.material.name, "generic-worn-yellow-road-paint");
   assert.equal(mesh.material.side, "double");
   assert.equal(mesh.material.transparent, false);
   assert.equal(mesh.material.opacity, 1);
-  assert.equal(mesh.material.toneMapped, false);
+  assert.equal(mesh.material.toneMapped, true);
   const points = pointsOf(mesh);
   close(Math.max(...points.map((p) => p[2])) - Math.min(...points.map((p) => p[2])), 0.18);
   for (const [x, y, z] of points) { assert.ok(x === 0 || x === 4); close(y, 0.06); close(Math.abs(z), 0.09); }
@@ -140,7 +147,7 @@ test("여러 도로는 재질 하나를 공유하고 모든 자체 자원을 한
   assert.equal(second.userData.sourceId, "source-1");
   markings.dispose(); markings.dispose();
   assert.equal(input.added().length, 0);
-  assert.equal(input.resources.length, 3);
+  assert.equal(input.resources.length, 4);
   assert.ok(input.resources.every((resource) => resource.disposals === 1));
   assert.throws(() => markings.setVisible(true), /정리된/);
 });
@@ -166,7 +173,7 @@ test("표시 폭 6m 미만과 폭 미확인은 중앙선을 만들지 않고 6m 
   markings.dispose();
 });
 
-test("좁은 도로도 양쪽 경계 안쪽의 표시 좌표에 18cm 순백색 선을 별도로 그린다", () => {
+test("좁은 도로도 양쪽 경계 안쪽의 표시 좌표에 18cm 마모된 회백색 선을 별도로 그린다", () => {
   const boundaries = [{ id: "narrow", sourceId: "source-narrow", widthM: 4,
     widthStatus: "GIS_DERIVED_MIN_WIDTH", segments: [[[0, -2], [4, -2]], [[0, 2], [4, 2]]],
     paintSegments: [[[0, -1.8], [4, -1.8]], [[0, 1.8], [4, 1.8]]] }];
@@ -177,10 +184,10 @@ test("좁은 도로도 양쪽 경계 안쪽의 표시 좌표에 18cm 순백색 �
   const [edge] = input.added();
   assert.deepEqual(edge.userData, { role: "gis_road_edge_marking", id: "narrow", sourceId: "source-narrow",
     widthM: 4, widthStatus: "GIS_DERIVED_MIN_WIDTH" });
-  assert.equal(edge.material.color, 0xffffff);
-  assert.equal(edge.material.toneMapped, false);
+  assert.equal(edge.material.name, "generic-worn-white-road-paint");
+  assert.equal(edge.material.toneMapped, true);
   assert.equal(edge.castShadow, false);
-  assert.equal(edge.receiveShadow, false);
+  assert.equal(edge.receiveShadow, true);
   const positions = pointsOf(edge);
   assert.equal(positions.length, 12);
   for (let i = 0; i < 2; i++) {
@@ -221,7 +228,7 @@ test("경계 재질은 도로끼리 공유하고 중앙선 재질과는 분리�
   const [center, edge1, edge2] = input.added();
   assert.notEqual(center.material, edge1.material);
   assert.equal(edge1.material, edge2.material);
-  assert.equal(input.resources.length, 5);
+  assert.equal(input.resources.length, 7);
   markings.setVisible(true);
   input.added().forEach((mesh) => assert.equal(mesh.visible, true));
   markings.dispose(); markings.dispose();
@@ -254,8 +261,55 @@ test("후속 도로가 잘못되거나 생성·부착이 실패해도 원본만 
 test("일부 해제 실패도 나머지 자원 정리와 추가 객체 제거를 막지 않는다", () => {
   const input = fixture([line, line], { disposeFailure: "material" });
   const markings = createGisRoadMarkings(input.THREE, input.group);
-  assert.throws(markings.dispose, (error) => error instanceof AggregateError && /dispose material/.test(error.errors[0].message));
+  assert.throws(markings.dispose, (error) => error instanceof AggregateError
+    && /dispose material/.test(error.errors[0].errors[0].message));
   assert.equal(input.added().length, 0);
   assert.ok(input.resources.every((resource) => resource.disposals === 1));
+  markings.dispose();
+});
+
+test("마모 무늬는 도로별 늘어남 없이 동일한 지면 미터 UV를 사용한다", () => {
+  const input = fixture([line, [[4, 0.06, 0], [8, 0.06, -4]]]);
+  const markings = createGisRoadMarkings(input.THREE, input.group);
+  for (const mesh of input.added()) {
+    const points = pointsOf(mesh), uv = mesh.geometry.getAttribute("uv"), normal = mesh.geometry.getAttribute("normal");
+    assert.equal(uv.count, points.length);
+    assert.equal(normal.count, points.length);
+    for (let i = 0; i < points.length; i++) {
+      close(uv.getX(i), points[i][0]); close(uv.getY(i), -points[i][2]);
+    }
+    assert.equal(mesh.material.map.repeat.x, 0.5);
+    assert.equal(mesh.material.map.repeat.y, 0.5);
+  }
+  markings.dispose();
+});
+
+test("표시선 법선은 삼각형 winding을 따라 양면 재질의 윗면 조명이 뒤집히지 않는다", () => {
+  const input = fixture([line, [...line, [4, 0.06, 4]], [...line, [4, 0.06, -4]],
+    [[-2, 0.04, 0], [4, 0.08, 1], [8, 0.1, 2]]]);
+  const markings = createGisRoadMarkings(input.THREE, input.group), signs = new Set();
+  for (const mesh of input.added()) {
+    const points = pointsOf(mesh), normal = mesh.geometry.getAttribute("normal");
+    assert.equal(mesh.material.side, input.THREE.DoubleSide);
+    for (let i = 0; i < points.length; i += 3) {
+      const [a, b, c] = points.slice(i, i + 3);
+      const ab = b.map((value, j) => value - a[j]), ac = c.map((value, j) => value - a[j]);
+      const cross = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2],
+        ab[0] * ac[1] - ab[1] * ac[0]];
+      const length = Math.hypot(...cross);
+      if (!length) continue;
+      signs.add(Math.sign(cross[1]));
+      for (let vertex = i; vertex < i + 3; vertex++) {
+        const n = [normal.getX(vertex), normal.getY(vertex), normal.getZ(vertex)];
+        close(Math.hypot(...n), 1);
+        assert.ok(n.reduce((dot, value, j) => dot + value * cross[j] / length, 0) > 0.999999,
+          "stored normal must agree with the existing triangle winding");
+        const frontFacingFromAbove = cross[1] > 0;
+        const litNormalY = n[1] * (frontFacingFromAbove ? 1 : -1);
+        assert.ok(litNormalY > 0.99, "DoubleSide flips backface normals; visible paint must receive light from above");
+      }
+    }
+  }
+  assert.deepEqual([...signs].sort(), [-1, 1], "straight ribbons and bevel joins exercise both windings");
   markings.dispose();
 });

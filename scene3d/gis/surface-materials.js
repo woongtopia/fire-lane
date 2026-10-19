@@ -4,6 +4,7 @@
 
 const WALL_WIDTH_M = 2.7;
 const WALL_HEIGHT_M = 3.3;
+export const SURFACE_APPEARANCE_REVISION = "weathered-road-v1";
 const WALL_PALETTES = [
   { name: "cream-render", base: [206, 199, 180], frame: [178, 176, 165] },
   { name: "muted-brick", base: [153, 112, 91], frame: [174, 165, 147], brick: true },
@@ -33,11 +34,54 @@ function rgbaPixels(size, pixelAt) {
   return pixels;
 }
 
+// Smooth, periodic noise provides irregular patches without visible tile seams
+// or the regular waves of a single sine. Periods are illustrative, not surveyed.
+function patchNoise(x, y, size, cells, seed) {
+  const u = x / size * cells, v = y / size * cells;
+  const left = Math.floor(u), bottom = Math.floor(v);
+  const smooth = (t) => t * t * (3 - 2 * t);
+  const mix = (a, b, t) => a + (b - a) * t;
+  const at = (a, b) => noise(a % cells, b % cells, seed);
+  return mix(mix(at(left, bottom), at(left + 1, bottom), smooth(u - left)),
+    mix(at(left, bottom + 1), at(left + 1, bottom + 1), smooth(u - left)), smooth(v - bottom));
+}
+
 function asphaltPixel(x, y, size) {
-  const grain = (noise(x, y, 13) - 0.5) * 20;
-  const broad = Math.sin(x / size * Math.PI * 2) * Math.cos(y / size * Math.PI * 4) * 3;
-  const aggregate = noise(x, y, 31) > 0.965 ? 12 : 0;
-  return [82, 85, 84].map((channel) => channel + grain + broad + aggregate);
+  const grain = (noise(x, y, 13) - 0.5) * 17;
+  const weather = (patchNoise(x, y, size, 3, 47) - 0.5) * 24
+    + (patchNoise(x, y, size, 13, 59) - 0.5) * 12;
+  const aggregate = noise(Math.floor(x / 2), Math.floor(y / 2), 31) > 0.91 ? 15 : 0;
+  const pores = noise(x, y, 83) > 0.975 ? -19 : 0;
+  return [91, 93, 90].map((channel) => channel + grain + weather + aggregate + pores);
+}
+
+function paintPixel(x, y, size, edge) {
+  const base = edge ? [211, 207, 193] : [209, 176, 73];
+  const fade = 0.72 + patchNoise(x, y, size, 5, 131) * 0.24;
+  const grain = (noise(x, y, 149) - 0.5) * 13;
+  const weather = patchNoise(x, y, size, 29, 167);
+  const chip = noise(x, y, 181) > 0.965 ? 0.82 : 0;
+  const wear = Math.max(chip, Math.min(0.85, Math.max(0, weather - 0.59) * 3));
+  // Opaque dark flecks suggest exposed aggregate; they remain road pixels in a
+  // semantic mask. No transparent holes, road-boundary changes or fake geometry.
+  return base.map((channel, index) => (channel * fade) * (1 - wear)
+    + [91, 93, 90][index] * wear + grain);
+}
+
+function surfaceTexture(THREE, textures, name, size, periodX, periodY, pixelAt, color = true) {
+  const texture = new THREE.DataTexture(rgbaPixels(size, pixelAt), size, size,
+    THREE.RGBAFormat, THREE.UnsignedByteType);
+  textures.push(texture);
+  texture.name = name;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1 / periodX, 1 / periodY);
+  texture.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 function roofPixel(x, y, size) {
@@ -108,21 +152,7 @@ export function createSurfaceMaterials(THREE) {
     if (failures.length) throw new AggregateError(failures, "Surface resource cleanup failed");
   };
 
-  const textureOf = (name, size, periodX, periodY, pixelAt, color = true) => {
-    const texture = new THREE.DataTexture(rgbaPixels(size, pixelAt), size, size,
-      THREE.RGBAFormat, THREE.UnsignedByteType);
-    textures.push(texture);
-    texture.name = name;
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(1 / periodX, 1 / periodY);
-    texture.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    texture.magFilter = THREE.LinearFilter;
-    texture.minFilter = THREE.LinearMipmapLinearFilter;
-    texture.generateMipmaps = true;
-    texture.anisotropy = 4;
-    texture.needsUpdate = true;
-    return texture;
-  };
+  const textureOf = (...args) => surfaceTexture(THREE, textures, ...args);
 
   const materialOf = (name, options) => {
     const material = new THREE.MeshStandardMaterial({
@@ -135,12 +165,15 @@ export function createSurfaceMaterials(THREE) {
   };
 
   try {
-    const roadMap = textureOf("generic-asphalt-color", 128, 4, 4, asphaltPixel);
-    const roadBump = textureOf("generic-asphalt-height", 128, 4, 4, (x, y) => {
-      const value = 114 + noise(x, y, 13) * 28;
+    const roadMap = textureOf("generic-weathered-asphalt-color", 256, 4, 4, asphaltPixel);
+    const roadBump = textureOf("generic-weathered-asphalt-height", 256, 4, 4, (x, y) => {
+      const aggregate = noise(Math.floor(x / 2), Math.floor(y / 2), 31) > 0.91 ? 18 : 0;
+      const value = 113 + noise(x, y, 13) * 28 + aggregate;
       return [value, value, value];
     }, false);
-    const road = materialOf("generic-asphalt", { map: roadMap, bumpMap: roadBump, bumpScale: 0.018 });
+    const road = materialOf("generic-weathered-asphalt", {
+      map: roadMap, bumpMap: roadBump, bumpScale: 0.012, roughness: 0.98,
+    });
     const roof = materialOf("generic-flat-roof", {
       map: textureOf("generic-flat-roof-color", 128, 6, 6, roofPixel),
       roughness: 0.97,
@@ -153,6 +186,39 @@ export function createSurfaceMaterials(THREE) {
   } catch (error) {
     try { dispose(); } catch (cleanupError) {
       throw new AggregateError([error, cleanupError], "Surface creation and cleanup failed", { cause: error });
+    }
+    throw error;
+  }
+}
+
+/** One shared, matte paint material per colour. UVs are ground metres, with a
+ * 2×2 m repeat. Fading/chipping is generic procedural appearance, not field
+ * evidence or a change to the nominal 18 cm marking geometry. */
+export function createRoadPaintMaterial(THREE, edge) {
+  const textures = [];
+  let material, disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    const failures = [];
+    for (const resource of [material, ...textures].filter(Boolean)) {
+      try { resource.dispose(); } catch (error) { failures.push(error); }
+    }
+    if (failures.length) throw new AggregateError(failures, "Road paint resource cleanup failed");
+  };
+  try {
+    const name = `generic-worn-${edge ? "white" : "yellow"}-road-paint`;
+    const map = surfaceTexture(THREE, textures, `${name}-color`, 256, 2, 2,
+      (x, y, size) => paintPixel(x, y, size, edge));
+    material = new THREE.MeshStandardMaterial({
+      map, color: 0xffffff, side: THREE.DoubleSide, roughness: 0.98, metalness: 0,
+      transparent: false, opacity: 1, toneMapped: true,
+    });
+    material.name = name;
+    return { material, textures, dispose };
+  } catch (error) {
+    try { dispose(); } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], "Road paint creation and cleanup failed", { cause: error });
     }
     throw error;
   }
