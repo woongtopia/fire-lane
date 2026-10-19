@@ -1,7 +1,12 @@
 {
   "model_id": "sportage-2020-simplified-v1",
   "name": "2020 스포티지 더 볼드 QL · 기본형",
-  "dimensions_m": {"length": 4.485, "body_width": 1.855, "height": 1.635, "mirror_width": 2.1},
+  "dimensions_m": {
+    "length": 4.485,
+    "body_width": 1.855,
+    "height": 1.635,
+    "mirror_width": 2.1
+  },
   "source": {
     "kind": "USER_DOCUMENT",
     "file_name": "2020년_스포티지_기본형_차량크기_제원표.docx",
@@ -13,15 +18,50 @@
     "height_basis": "루프랙 제외",
     "body_width_basis": "사이드미러 제외"
   },
-  "frame": {"units": "m", "forward": "+X", "up": "+Y", "anchor": "bottom_center", "status": "MODEL_PREVIEW_PROPOSAL"},
+  "frame": {
+    "units": "m",
+    "forward": "+X",
+    "up": "+Y",
+    "anchor": "bottom_center",
+    "status": "MODEL_PREVIEW_PROPOSAL"
+  },
   "geometry_status": "SIMPLIFIED_MODEL",
   "mirror_width_status": "PROVISIONAL_MODEL_VALUE",
   "asset": "sportage-2020.glb",
   "notes": [
     "길이·차체폭·높이는 사용자 첨부 문서의 값이며 이번 작업에서 외부 카탈로그를 대조하지 않았습니다.",
     "미러 포함 폭 2.100m는 모형 제작용 임시값이며 실제 차량 제원이 아닙니다.",
-    "바퀴 지름·축간거리·유리창·차체 윤곽·미러 형상·색상은 단순 표현을 위한 모델값입니다.",
+    "QL 세대의 윤곽·램프·그릴을 참고한 절차형 외관이며 실제 설계도·스캔·특정 트림의 정확한 재현이 아닙니다.",
+    "축간거리·바퀴 지름·유리창·미러·휠 디자인·색상·부품 세부 치수는 외관 표현을 위한 모델값입니다.",
     "앞 +X와 바닥 중심 원점은 기존 화면 좌표와 맞춘 제작 제안이며 공통 계약을 확정하지 않습니다.",
-    "이 모델은 차량 검토용 자산입니다. GIS 장면 배치·편집·충돌·통행 판정은 연결하지 않았습니다."
-  ]
+    "통합 GIS 장면의 배치·편집·가상 CCTV 촬영에 쓰는 자산입니다. 외관 개선은 실제 통행·차량 간 충돌·AI 분석 정확도를 검증하지 않습니다."
+  ],
+  "appearance_revision": "ql-procedural-detail-v2",
+  "appearance_status": "PROCEDURAL_REFERENCE_APPROXIMATION",
+  "appearance_basis": {
+    "generation": "2020 스포티지 더 볼드 QL 참고",
+    "external_assets_used": false,
+    "exact_trim_verified": false,
+    "manufacturer_geometry_verified": false,
+    "assumptions": [
+      "루프·보닛 곡면과 창문 윤곽",
+      "높은 위치의 헤드램프와 중앙 그릴",
+      "램프 내부·휠 스포크·도어선·마감색",
+      "축간거리·바퀴·미러 형상"
+    ],
+    "references": [
+      {
+        "kind": "MANUFACTURER_APPEARANCE_REFERENCE",
+        "title": "Kia 2018 Sportage QL facelift press kit",
+        "url": "https://prod2-press.kia.com/ie/en/home/media-resouces/press-kits/products/2018/SportagePressKit.html",
+        "scope": "세대 외관 참고; 한국 기본형 세부 트림·치수 검증 아님"
+      },
+      {
+        "kind": "MANUFACTURER_APPEARANCE_REFERENCE",
+        "title": "Kia Sportage MY20 brochure",
+        "url": "https://www.kia.com/content/dam/kwcms/ge/ka/brochures/kia_sportage_my20_product_brochure__15096_88764.pdf",
+        "scope": "해외 MY20 외관 참고; 재질·사진 파일을 자산에 포함하지 않음"
+      }
+    ]
+  }
 }

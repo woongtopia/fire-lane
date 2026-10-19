@@ -28,7 +28,9 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
   class Object3D {
     constructor() {
       Object.assign(this, { children: [], userData: {}, position: new Vector3(), rotation: {},
-        visible: true, castShadow: false, receiveShadow: false });
+        visible: true, castShadow: false, receiveShadow: false,
+        matrixAutoUpdate: true, matrixWorldAutoUpdate: true, matrixWorldNeedsUpdate: false,
+        matrixUpdates: 0, worldUpdates: 0, localPosition: new Vector3(), worldPosition: new Vector3() });
       objects.push(this);
     }
     add(...children) { for (const child of children) { child.removeFromParent(); child.parent = this; this.children.push(child); } }
@@ -36,7 +38,21 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
     removeFromParent() { this.parent?.remove(this); }
     clear() { for (const child of [...this.children]) this.remove(child); }
     traverse(fn) { fn(this); for (const child of this.children) child.traverse(fn); }
-    updateMatrixWorld() {}
+    updateMatrixWorld(force = false) {
+      // Three의 자동 갱신 플래그·부모 force 전파를 따른 위치 전용 대역이다.
+      if (this.matrixAutoUpdate) {
+        this.localPosition.copy(this.position); this.matrixUpdates++; this.matrixWorldNeedsUpdate = true;
+      }
+      if (this.matrixWorldNeedsUpdate || force) {
+        if (this.matrixWorldAutoUpdate) {
+          this.worldPosition.copy(this.localPosition);
+          if (this.parent) this.worldPosition.addScaledVector(this.parent.worldPosition, 1);
+          this.worldUpdates++;
+        }
+        this.matrixWorldNeedsUpdate = false; force = true;
+      }
+      for (const child of this.children) child.updateMatrixWorld(force);
+    }
   }
   class Resource {
     constructor(kind) { this.kind = kind; this.disposals = 0; resources.push(this); }
@@ -149,9 +165,11 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
     }
     setPixelRatio() {}
     setSize() {}
-    render() {
+    render(scene, camera) {
       this.renderCount++;
       if (this.renderCount === failRenderAt) throw new Error("render failure");
+      scene.updateMatrixWorld();
+      if (!camera.parent) camera.updateMatrixWorld();
     }
     forceContextLoss() { this.contextLost = true; }
   }
@@ -197,6 +215,45 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
   const container = { clientWidth: 800, clientHeight: 600, children: [], appendChild(child) { this.children.push(child); } };
   return { THREE, OrbitControls, container, site, resources, objects, controlsList, observers, window, document,
     create: (options = {}) => createTrialView({ THREE, OrbitControls, container, site, ...options }) };
+}
+
+for (const gisAppearance of [false, true]) {
+  test(`${gisAppearance ? "통합" : "차량 시험"} 렌더는 고정 GIS 행렬을 재사용하며 동적 객체·카메라 갱신을 보존한다`, (t) => {
+    const f = fixture(t), view = f.create({ gisAppearance });
+    const gis = view.scene.children.find((object) => object.userData.role === "fixed_gis_context");
+    const fixed = [];
+    gis.traverse((object) => fixed.push({ object, local: object.matrixUpdates, world: object.worldUpdates,
+      position: object.worldPosition.clone() }));
+    assert.ok(fixed.length > 1);
+    for (const { object, local, world } of fixed) {
+      assert.equal(object.matrixAutoUpdate, false);
+      assert.equal(object.matrixWorldAutoUpdate, false);
+      assert.ok(local > 0 && world > 0, "고정하기 전에 실제 행렬을 계산한다");
+    }
+    const vehicle = new f.THREE.Group(), body = new f.THREE.Object3D();
+    vehicle.position.set(7, 0, -3); body.position.set(1, 2, 0);
+    vehicle.add(body); view.scene.add(vehicle);
+    const beforeScene = view.scene.worldUpdates, beforeCamera = view.camera.worldUpdates;
+    view.render();
+    assert.equal(view.scene.worldUpdates - beforeScene, 1, "renderer 전에 같은 장면을 중복 갱신하지 않는다");
+    assert.equal(view.camera.worldUpdates - beforeCamera, 1);
+    assert.deepEqual(body.worldPosition, new f.THREE.Vector3(8, 2, -3));
+    vehicle.position.set(-4, 0, 6);
+    view.scene.updateMatrixWorld(true); // raycast·촬영의 강제 갱신도 고정 계층을 손상시키지 않는다.
+    assert.deepEqual(body.worldPosition, new f.THREE.Vector3(-3, 2, 6));
+    if (gisAppearance) { view.setGisAppearance("data"); view.setGisAppearance("realistic"); }
+    view.render();
+    for (const { object, local, world, position } of fixed) {
+      assert.equal(object.matrixUpdates, local);
+      assert.equal(object.worldUpdates, world);
+      assert.deepEqual(object.worldPosition, position);
+    }
+    assert.equal(vehicle.matrixAutoUpdate, true);
+    assert.equal(body.matrixWorldAutoUpdate, true);
+    assert.equal(view.camera.matrixWorldAutoUpdate, true);
+    vehicle.removeFromParent();
+    view.dispose(); assertReleased(f);
+  });
 }
 
 test("배치 도로는 각 표시 모드에서 그린 면과 같고 전환해도 원자료는 보존한다", (t) => {
