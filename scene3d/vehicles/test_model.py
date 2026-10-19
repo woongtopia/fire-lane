@@ -222,6 +222,29 @@ class ModelTest(unittest.TestCase):
         self.assertEqual(self.encoded,(HERE/'generated'/self.profile['asset']).read_bytes())
         self.assertEqual(self.profile,json.loads((HERE/'generated/model-info.json').read_text(encoding='utf-8')))
 
+    def test_libm_roundoff_preserves_exact_model_bytes(self):
+        # Simulate a one-ULP libm difference on curved surfaces. Exact cardinal
+        # results stay fixed: changing sin(pi/2)=1 would move wheel contact
+        # points, unlike the planar-normal cancellation reported on Windows.
+        original_sin, original_cos = math.sin, math.cos
+
+        def perturbed(function, direction):
+            def evaluate(angle):
+                value = function(angle)
+                if 1e-12 < abs(value) < 1-1e-12:
+                    return math.nextafter(value, direction)
+                return value
+            return evaluate
+
+        for direction in (-math.inf, math.inf):
+            for functions in (('sin',), ('cos',), ('sin', 'cos')):
+                with self.subTest(direction=direction, functions=functions):
+                    sin = perturbed(original_sin, direction) if 'sin' in functions else original_sin
+                    cos = perturbed(original_cos, direction) if 'cos' in functions else original_cos
+                    with patch.object(build_model.math, 'sin', sin), patch.object(build_model.math, 'cos', cos):
+                        actual = encode_glb(self.profile, make_meshes(self.profile))
+                    self.assertEqual(actual, self.encoded)
+
     def test_build_writes_utf8_lf_without_changing_profile_or_geometry(self):
         source = (HERE/'profile.json').read_bytes()
         with tempfile.TemporaryDirectory(prefix='firelane-vehicle-test-') as directory:

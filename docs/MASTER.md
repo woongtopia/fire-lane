@@ -3483,6 +3483,8 @@ GIS `expansion.json`과 CCTV `camera-expansion.json`은 별도 Git 제외 로컬
 
 생성기는 Python 표준 라이브러리만 사용한다. `generated/sportage-2020.glb`는 외부 텍스처·버퍼가 필요 없는 glTF 2.0 바이너리다. `generated/model-info.json`과 GLB 루트 extras에 출처·치수·임시값을 남기며 이 두 파일만 §21-3의 시연 인계에 포함한다. 파일 구조 참고는 [Khronos glTF 2.0 명세](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html)다. 단독 미리보기의 시점 조작은 차량 크기·좌표 편집이 아니다.
 
+스포티지는 최종 단위 법선의 절댓값 1e-12 미만 성분을 양의 0으로 고정해 운영체제별 삼각함수 계산 잔차를 제거한다. 위치·치수·나머지 법선은 유지하고 공용 메시·직렬화기와 소방차에는 적용하지 않는다. 저장 GLB와 재생성 결과의 정확한 바이트 비교·보존 해시 검사를 유지하며 `vehicle-models` 워크플로가 Linux·Windows의 Python 3.12.7에서 확인한다(DECISIONS §282-2).
+
 통합·독립 차량 시험의 고정 GIS 계층은 외관 생성 후 좌표 변환을 확정해 반복 렌더링에서 재사용한다. 장면 루트의 항등 변환·GIS 편집 불가 조건에 한정하며 차량·장애물·CCTV·카메라·조명은 계속 갱신한다. 현실감·자료 모드 전환과 촬영 마스크의 가시성·재질 변경은 유지한다. 클라우드에서 최적화 전후의 촬영 RGB·마스크 일치와 동적 객체 조작을 확인했으며 성능 수치·남는 전체 구간 병목은 DECISIONS §282-1에 기록한다.
 
 단위는 m, 앞은 +X, 위는 +Y, 폭은 Z다. 원점은 길이·폭 중심을 지면에 내린 바닥 중심 `(0,0,0)`이고 바퀴 최저점은 y=0이다. 기존 ground-frame에 맞춘 모델 검토용 제안이며 공통 계약 확정이 아니다. 북향은 `yawForHeading(0)`, 배치는 `groundToWorldXYZ([east,north],0)`을 사용하고 합성 상자의 height/2를 다시 더하지 않는다. 미러 노드 extras의 category는 mirror이며 차체폭과 전체 최대폭을 구별한다.

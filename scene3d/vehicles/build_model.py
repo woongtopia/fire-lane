@@ -444,6 +444,12 @@ def make_meshes(profile):
         mesh.positions=[tuple(v*s for v,s in zip(p,scale,strict=True)) for p in mesh.positions]
         transformed=[tuple(v/s for v,s in zip(n,scale,strict=True)) for n in mesh.normals]
         mesh.normals=[tuple(v/math.sqrt(sum(x*x for x in n)) for v in n) for n in transformed]
+        # Trig/cross-product cancellation leaves platform-dependent ~1e-14
+        # components on planar surfaces. Canonicalize only these near-zero
+        # unit-normal components (including -0.0), below float32's ~1e-7
+        # precision at unit scale. Keep positions and nonzero directions exact;
+        # shared Mesh/encode_glb and the fire-engine assets remain unchanged.
+        mesh.normals=[tuple(0.0 if abs(v) < 1e-12 else v for v in n) for n in mesh.normals]
     return meshes
 
 def encode_glb(profile, meshes, *, material_definitions=None,
