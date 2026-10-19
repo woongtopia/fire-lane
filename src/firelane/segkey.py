@@ -60,21 +60,21 @@ def _b36(n: int, width: int) -> str:
     return s.rjust(width, "0")[-width:]
 
 
-def _road_hash(road_name: str | None) -> str:
+def _road_hash(road_name: object) -> str:
     """
     도로명 해시.
 
     ★ 도로명만으로 구간을 특정할 수 없다. 필문대로289번길 하나에 세그먼트가
       30개 넘게 달린다. 그래서 좌표가 주 키이고 도로명은 충돌 방지용 보조다.
-    ★ None 을 빈 문자열로 접지 않고 별도 토큰을 준다. 도로명이 없는 구간과
-      도로명이 "" 인 구간이 같은 키를 받으면 안 된다.
+    ★ None·NaN·pd.NA는 기존 이름 없음 토큰을 공유한다. 빈 문자열도 기존
+      규칙대로 이 토큰을 사용하며, 이름이 있는 구간의 해시는 바꾸지 않는다.
     """
-    src = (road_name or "\x00NONAME").strip()
+    src = "\x00NONAME" if pd.isna(road_name) else (road_name or "\x00NONAME").strip()
     h = hashlib.blake2s(src.encode("utf-8"), digest_size=4).digest()
     return _b36(int.from_bytes(h, "big"), HASH_LEN)
 
 
-def make_seg_uid(geom: LineString, road_name: str | None,
+def make_seg_uid(geom: LineString, road_name: object,
                  region: str = REGION) -> str:
     """구간 하나의 seg_uid. geom 은 반드시 CRS_M(미터) 좌표계여야 한다."""
     mid = geom.interpolate(0.5, normalized=True)
