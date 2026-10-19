@@ -72,6 +72,12 @@ class Geometry {
   translate() { return this; }
   dispose() { this.disposeCount++; }
 }
+class BoxGeometry extends Geometry {
+  constructor(width, height, depth) {
+    super(width, height, depth);
+    this.parameters = { width, height, depth };
+  }
+}
 class Shape {
   constructor() { this.points = []; }
   moveTo(x, y) { this.points.push([x, y]); }
@@ -82,7 +88,7 @@ class Mesh extends Group {
   constructor(geometry, material) { super(); Object.assign(this, { geometry, material, isMesh: true }); }
 }
 const THREE = { Vector3, Group, Box3, Box3Helper, Shape, Mesh,
-  RingGeometry: Geometry, ShapeGeometry: Geometry, BoxGeometry: Geometry,
+  RingGeometry: Geometry, ShapeGeometry: Geometry, BoxGeometry,
   MeshBasicMaterial: Material, MeshStandardMaterial: Material, DoubleSide: "DoubleSide" };
 const profile = {
   model_id: "test-suv", dimensions_m: { length: 4.485, body_width: 1.855, height: 1.635, mirror_width: 2.1 },
@@ -137,6 +143,132 @@ test("cube is grounded at its measured size and shares selection, movement, pick
   f.layer.dispose();
   assert.equal(mesh.geometry.disposeCount, 1);
   assert.equal(f.geometry.disposeCount, 0);
+});
+
+test("cube resize keeps its pose and selection while geometry, metadata and picking use the new size", () => {
+  const f = fixture(), before = cubeRecord("cube", 2, [6, 8], 37);
+  const car = f.layer.add(record("car")), root = f.layer.add(before), mesh = root.children[0];
+  f.layer.select(before.id);
+  const oldGeometry = mesh.geometry, material = mesh.material;
+  const position = { ...root.position }, rotation = { ...root.rotation };
+  const after = cubeRecord(before.id, 4.5, before.center_m, before.heading_deg);
+  assert.equal(f.layer.resize(after), root, "the selected/pickable root keeps its identity");
+  assert.deepEqual(mesh.geometry.parameters, { width: 4.5, height: 4.5, depth: 4.5 });
+  assert.equal(mesh.position.y, 2.25, "the cube bottom stays on the ground");
+  assert.deepEqual(root.userData.dimensions_m, after.dimensions_m);
+  assert.deepEqual(mesh.userData.dimensions_m, after.dimensions_m);
+  assert.deepEqual({ ...root.position }, position);
+  assert.deepEqual({ ...root.rotation }, rotation);
+  assert.equal(mesh.material, material);
+  assert.equal(oldGeometry.disposeCount, 1);
+  assert.equal(material.disposeCount, 0);
+  assert.equal(f.layer.matches([record("car"), after]), true);
+  assert.equal(f.layer.matches([record("car"), before]), false);
+  const selection = f.owned.children[0], outline = selection.children[0];
+  assert.deepEqual({ ...outline.box.min }, { x: -2.25, y: 0, z: -2.25 });
+  assert.deepEqual({ ...outline.box.max }, { x: 2.25, y: 4.5, z: 2.25 });
+  assert.equal(selection.visible, true);
+  assert.deepEqual(selection.position, root.position);
+  assert.deepEqual(selection.rotation, root.rotation);
+  assert.deepEqual(f.layer.pick({ intersectObjects: (roots) => {
+    assert.deepEqual(roots, [car, root]);
+    return [{ object: mesh, distance: 3 }];
+  } }), { id: before.id, distance: 3 });
+  const resizedGeometry = mesh.geometry;
+  f.layer.resize(before);
+  assert.equal(resizedGeometry.disposeCount, 1);
+  assert.equal(f.layer.matches([record("car"), before]), true, "Undo can restore the prior dimensions");
+  const moved = { ...before, center_m: [4, 5], heading_deg: 83 };
+  f.layer.move(moved);
+  assert.equal(f.layer.matches([record("car"), moved]), true);
+  f.layer.remove(before.id);
+  f.layer.restore(moved, 1);
+  assert.equal(f.layer.matches([record("car"), moved]), true, "delete/restore still use the current dimensions");
+  f.layer.dispose();
+  assert.equal(oldGeometry.disposeCount, 1);
+  assert.equal(resizedGeometry.disposeCount, 1);
+  assert.equal(material.disposeCount, 1);
+  assert.equal(f.geometry.disposeCount, 0);
+});
+
+test("resize refuses vehicles, malformed cubes and pose changes without changing any existing object", () => {
+  const f = fixture(), before = cubeRecord(), root = f.layer.add(before), mesh = root.children[0];
+  f.layer.add(record("car"));
+  f.layer.select(before.id);
+  const geometry = mesh.geometry, data = root.userData, selection = f.owned.children[0];
+  const bounds = { min: { ...selection.children[0].box.min }, max: { ...selection.children[0].box.max } };
+  const invalid = [record("car"), cubeRecord("car"), cubeRecord("missing"),
+    ...[0, -1, Infinity, NaN, "4"].map((size) => cubeRecord(before.id, size)),
+    { ...cubeRecord(), dimensions_m: { length: 4, width: 3, height: 4 } },
+    cubeRecord(before.id, 4, [7, 8]), cubeRecord(before.id, 4, before.center_m, 90),
+    { ...cubeRecord(), source_kind: "VEHICLE_TRIAL" }];
+  for (const next of invalid) {
+    assert.throws(() => f.layer.resize(next));
+    assert.equal(f.layer.matches([before, record("car")]), true);
+    assert.equal(root.userData, data);
+    assert.equal(mesh.geometry, geometry);
+    assert.equal(geometry.disposeCount, 0);
+    assert.deepEqual({ ...selection.children[0].box.min }, bounds.min);
+    assert.deepEqual({ ...selection.children[0].box.max }, bounds.max);
+  }
+  assert.equal(f.layer.resize(before), root, "an unchanged size allocates nothing");
+  assert.equal(mesh.geometry, geometry);
+  f.layer.dispose();
+});
+
+test("failed cube resize allocation or scene update rolls back geometry, metadata and selection", () => {
+  for (const failure of ["allocation", "mesh", "selection"]) {
+    const f = fixture(), before = cubeRecord(), root = f.layer.add(before), mesh = root.children[0];
+    f.layer.select(before.id);
+    const geometry = mesh.geometry, rootData = root.userData, meshData = mesh.userData;
+    const selection = f.owned.children[0], outline = selection.children[0];
+    const oldBox = { min: { ...outline.box.min }, max: { ...outline.box.max } };
+    let failedGeometry;
+    const originalBoxGeometry = THREE.BoxGeometry;
+    try {
+      if (failure === "allocation") {
+        THREE.BoxGeometry = class { constructor() { throw new Error("allocation failed"); } };
+      } else {
+        const target = failure === "mesh" ? mesh : selection;
+        target.updateMatrixWorld = () => { failedGeometry = mesh.geometry; throw new Error("scene update failed"); };
+      }
+      assert.throws(() => f.layer.resize(cubeRecord(before.id, 5)), /failed/);
+    } finally {
+      THREE.BoxGeometry = originalBoxGeometry;
+    }
+    assert.equal(f.layer.matches([before]), true);
+    assert.equal(mesh.geometry, geometry);
+    assert.equal(root.userData, rootData);
+    assert.equal(mesh.userData, meshData);
+    assert.equal(mesh.position.y, 1.5);
+    assert.equal(geometry.disposeCount, 0);
+    assert.equal(mesh.material.disposeCount, 0);
+    if (failedGeometry) assert.equal(failedGeometry.disposeCount, 1);
+    assert.deepEqual({ ...outline.box.min }, oldBox.min);
+    assert.deepEqual({ ...outline.box.max }, oldBox.max);
+    assert.equal(selection.visible, true);
+    f.layer.dispose();
+    assert.equal(geometry.disposeCount, 1);
+    if (failedGeometry) assert.equal(failedGeometry.disposeCount, 1);
+  }
+});
+
+test("cube matching and resize refuse actual mesh or metadata drift despite an unchanged internal size", () => {
+  const mutations = [
+    (root) => { root.children[0].geometry.parameters.width = 9; },
+    (root) => { root.children[0].position.y = 9; },
+    (root) => { root.children[0].scale.x = 9; },
+    (root) => { root.children[0].rotation.y = 9; },
+    (root) => { root.children[0].visible = false; },
+    (root) => { root.userData.dimensions_m.length = 9; },
+  ];
+  for (const mutate of mutations) {
+    const f = fixture(), before = cubeRecord(), root = f.layer.add(before);
+    mutate(root);
+    assert.equal(f.layer.matches([before]), false);
+    assert.throws(() => f.layer.resize(cubeRecord(before.id, 4)), /실제 크기/);
+    f.layer.dispose();
+  }
 });
 
 test("cube drag preview replaces size safely, excludes decorations from capture, and keeps vehicles intact", () => {

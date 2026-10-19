@@ -20,6 +20,7 @@ function between(startText,endText) {
 const controller=[
   between('function say(', 'function disposeTree('),
   between('function setMode(', 'function roadSegments('),
+  between("  if ($('obstacle-resize-form'))", "  if($('focus'))listen"),
   between("  listen(window,'keydown'", '  bindPointer();'),
 ].join('\n');
 const copy=record=>structuredClone(record);
@@ -30,7 +31,7 @@ function element(tagName='BUTTON') {
     tagName,value:'',hidden:false,disabled:false,textContent:'',dataset:{},children:[],
     classList:{contains:name=>classes.has(name),toggle(name,on){on?classes.add(name):classes.delete(name);}},
     setAttribute(){},append(...items){this.children.push(...items);},
-    replaceChildren(...items){this.children=items;},closest:()=>null,remove(){},
+    replaceChildren(...items){this.children=items;},closest:()=>null,remove(){},blur(){},
     addEventListener(name,handler){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(handler);},
     removeEventListener(name,handler){listeners.set(name,(listeners.get(name)??[]).filter(item=>item!==handler));},
     emit(name,event){for(const handler of listeners.get(name)??[])handler(event);},
@@ -53,11 +54,12 @@ function fixture({site={bounds:[-40,-40,40,40],buildings:[]},existing=false}={})
     ...(site.roads===undefined?{roads:syntheticTrialRoad(site.bounds)}:{})},
     profile:{model_id:'synthetic-car',name:'합성 차량',dimensions_m:{length:4,body_width:1.8,mirror_width:2,height:1.5}}});
   const failures=[],candidates=[];
-  let failAdd=false,renderFailure=false,groundEnabled=true,handleHit=false,pickedId=null;
+  let failAdd=false,renderFailure=false,groundEnabled=true,handleHit=false,pickedId=null,resizeFault=null;
   const draw=record=>records.set(record.id,copy(record));
   const layer={
     candidate:null,handle:null,
     add(record){if(failAdd)throw new Error('합성 큐브 표시 실패');draw(record);},move:draw,
+    resize(record){if(resizeFault)resizeFault(record,draw);else draw(record);},
     remove:id=>records.delete(id),restore(record,index){
       const ordered=[...records];ordered.splice(index,0,[record.id,copy(record)]);
       records.clear();ordered.forEach(([id,item])=>records.set(id,item));
@@ -96,6 +98,7 @@ function fixture({site={bounds:[-40,-40,40,40],buildings:[]},existing=false}={})
     key(key){window.emit('keydown',{key,code:key,target:element(),preventDefault(){}});},
     ground(enabled){groundEnabled=enabled;},handle(enabled){handleHit=enabled;},pick(id){pickedId=id;},
     failAdding(){failAdd=true;},failNextRender(){renderFailure=true;},
+    failResize(callback){resizeFault=callback;},
   };
 }
 function assertIdle(f) {
@@ -214,4 +217,86 @@ test('뗌의 마지막 미리보기 렌더 실패 뒤에는 큐브를 추가하�
   assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
   assert.equal(f.context.view.controls.enabled,false);
   assert.match(f.get('status').textContent,/합성 준비 실패: 합성 렌더 실패/);
+});
+
+function placedCube(f,center=[1,1]) {
+  const result=f.state.addObstacle(center,2,f.layer.add);
+  assert.equal(result.ok,true);f.context.select(result.record.id);return result.record;
+}
+
+function resize(f,value) {
+  f.get('obstacle-side').value=String(value);
+  f.get('obstacle-resize-form').emit('submit',{preventDefault(){}});
+}
+function assertPreserved(f,before,history) {
+  assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
+  assert.equal(f.layer.matches(before.placements),true);assert.deepEqual(f.failures,[]);
+}
+
+test('선택 상자 입력은 세 치수·목록·표시를 바꾸고 기존 편집과 Undo를 이어간다',()=>{
+  const f=fixture(),cube=placedCube(f),initial=f.state.snapshot();
+  assert.equal(f.get('obstacle-resize-form').hidden,false);
+  resize(f,3.25);
+  const resized=f.state.snapshot();
+  assert.deepEqual(resized.placements[0],{...cube,dimensions_m:{length:3.25,width:3.25,height:3.25}});
+  assert.equal(f.layer.matches(resized.placements),true);
+  assert.match(f.get('selection-dimensions').textContent,/3.25 × 폭 3.25 × 높이 3.25 m/);
+  assert.match(f.get('vehicles').children[0].children[0].children[1].textContent,/3.25m/);
+  assert.match(f.get('undo-note').textContent,/크기 변경/);
+  f.context.commitMove(cube.id,[10,10]);const moved=f.state.snapshot();
+  f.context.rotateSelected(31);const rotated=f.state.snapshot();
+  f.context.deleteSelected();assert.equal(f.state.snapshot().placements.length,0);
+  for(const expected of [rotated,moved,resized,initial]) {
+    f.context.undoLastEdit();assert.deepEqual(f.state.snapshot(),expected);
+    assert.equal(f.layer.matches(expected.placements),true);
+  }
+  assert.equal(f.state.undoInfo().count,1);
+});
+
+for(const action of ['button','Escape','same']) {
+  test(`크기 ${action} 취소·동일값은 치수·자세와 Undo를 보존한다`,()=>{
+    const f=fixture(),cube=placedCube(f);
+    f.context.rotateSelected(37);
+    const before=f.state.snapshot(),history=f.state.undoInfo();
+    f.get('obstacle-side').value='7';
+    if(action==='button')f.get('cancel-resize').emit('click',{});
+    else if(action==='Escape')f.get('obstacle-side').emit('keydown',{key:'Escape',preventDefault(){},stopPropagation(){}});
+    else resize(f,2);
+    assert.equal(f.get('obstacle-side').value,'2');assertPreserved(f,before,history);
+    f.context.undoLastEdit();assert.equal(f.state.get(cube.id).heading_deg,0);
+  });
+}
+
+test('크기 입력 오류·객체 충돌·도로 이탈은 화면과 이전 이력을 보존한다',()=>{
+  for(const value of ['',0,-1,'Infinity','bad']) {
+    const f=fixture();placedCube(f);
+    const before=f.state.snapshot(),history=f.state.undoInfo();resize(f,value);
+    assertPreserved(f,before,history);assert.match(f.get('status').textContent,/기존 크기/);
+  }
+  const f=fixture(),cube=placedCube(f);
+  assert.equal(f.state.addObstacle([4,1],2,f.layer.add).ok,true);
+  f.context.select(cube.id);
+  const before=f.state.snapshot(),history=f.state.undoInfo();resize(f,4);
+  assertPreserved(f,before,history);assert.match(f.get('status').textContent,/겹/);
+  const road={width_display:{status:'GIS_DERIVED_MIN_WIDTH',width_m:4,
+    polygons:[[[[-2,-30],[2,-30],[2,30],[-2,30],[-2,-30]]]]}};
+  const g=fixture({site:{bounds:[-40,-40,40,40],buildings:[],roads:[road]}});
+  placedCube(g,[0,0]);g.context.rotateSelected(45);
+  const onRoad=g.state.snapshot(),roadHistory=g.state.undoInfo();resize(g,3);
+  assertPreserved(g,onRoad,roadHistory);assert.match(g.get('status').textContent,/도로/);
+});
+
+test('크기 적용 중 표시 실패는 부분 갱신을 복원하고 기존 Undo를 남긴다',()=>{
+  const f=fixture();placedCube(f);
+  const before=f.state.snapshot(),history=f.state.undoInfo();let first=true;
+  f.failResize((record,draw)=>{draw(record);if(first){first=false;throw new Error('합성 부분 갱신 실패');}});
+  resize(f,4);assertPreserved(f,before,history);assert.match(f.get('status').textContent,/기존 크기/);
+});
+
+test('차량 선택 시 크기 양식을 숨기고 강제 제출도 고정 제원을 바꾸지 않는다',()=>{
+  const f=fixture({existing:true});f.context.sync();
+  const before=f.state.snapshot(),history=f.state.undoInfo();
+  assert.equal(f.get('obstacle-resize-form').hidden,true);
+  assert.equal(f.get('obstacle-side').disabled,true);assert.match(f.get('selection-dimensions').textContent,/고정 제원/);
+  resize(f,3);assertPreserved(f,before,history);
 });

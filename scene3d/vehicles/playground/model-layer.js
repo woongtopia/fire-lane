@@ -282,6 +282,80 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
     return value?.x === x && value?.y === y && value?.z === z;
   }
 
+  function cubeMatches(entry, record) {
+    const side = record.dimensions_m.length, mesh = entry.root.children[0];
+    const sameDimensions = (value) => value?.length === side && value?.width === side && value?.height === side;
+    return entry.root.children.length === 1 && mesh?.isMesh && mesh.parent === entry.root && mesh.visible
+      && mesh.userData.id === record.id && mesh.userData.vehicle_id === record.id
+      && mesh.userData.role === "obstacle" && entry.root.userData.shape === "cube"
+      && sameDimensions(entry.root.userData.dimensions_m) && sameDimensions(mesh.userData.dimensions_m)
+      && sameVector(mesh.position, 0, side / 2, 0) && sameVector(mesh.rotation, 0, 0, 0)
+      && sameVector(mesh.scale, 1, 1, 1)
+      && mesh.geometry?.parameters?.width === side && mesh.geometry.parameters.height === side
+      && mesh.geometry.parameters.depth === side && entry.ownedGeometries.has(mesh.geometry);
+  }
+
+  function resize(record) {
+    assertActive();
+    const transform = pose(record), model = recordModel(record), entry = entries.get(record.id);
+    if (!entry) throw new Error("크기를 바꿀 장애물이 없습니다.");
+    if (entry.model.kind !== "cube" || model.kind !== "cube") {
+      throw new Error("차량은 고정 제원을 유지하며 상자 장애물만 크기를 바꿀 수 있습니다.");
+    }
+    if (!sameVector(entry.root.position, ...transform.position)
+        || !sameVector(entry.root.rotation, 0, transform.yaw, 0)
+        || !sameVector(entry.root.scale, 1, 1, 1)) {
+      throw new Error("크기 변경 중에는 장애물의 위치·방향을 변경할 수 없습니다.");
+    }
+    const previous = { ...record, dimensions_m: { length: entry.model.dims.length,
+      width: entry.model.dims.length, height: entry.model.dims.length } };
+    if (!cubeMatches(entry, previous)) throw new Error("장애물의 실제 크기가 배치 기록과 다릅니다.");
+    if (sameModel(entry.model, model)) return entry.root;
+    const mesh = entry.root.children[0], oldGeometry = mesh.geometry, oldModel = entry.model;
+    const oldRootData = entry.root.userData, oldMeshData = mesh.userData;
+    const oldMatrix = mesh.matrix?.clone(), oldWorldMatrix = mesh.matrixWorld?.clone();
+    const oldMatrixNeedsUpdate = mesh.matrixWorldNeedsUpdate;
+    const selectionState = { min: { ...outline.box.min }, max: { ...outline.box.max },
+      position: { ...selection.position }, rotation: { x: selection.rotation.x, y: selection.rotation.y, z: selection.rotation.z },
+      visible: selection.visible, matrix: selection.matrix?.clone(), worldMatrix: selection.matrixWorld?.clone(),
+      matrixNeedsUpdate: selection.matrixWorldNeedsUpdate };
+    // 새 geometry 할당이 실패하면 기존 메시·선택 표시·소유 자원에는 손대지 않는다.
+    const geometry = new THREE.BoxGeometry(model.dims.length, model.dims.height, model.dims.body_width);
+    try {
+      mesh.geometry = geometry;
+      mesh.position.y = model.dims.height / 2;
+      entry.root.userData = { ...oldRootData, dimensions_m: { ...record.dimensions_m } };
+      mesh.userData = { ...oldMeshData, dimensions_m: { ...record.dimensions_m } };
+      entry.model = model;
+      mesh.updateMatrixWorld(true);
+      if (selectedId === record.id) selectionAt(entry);
+      entry.ownedGeometries.add(geometry);
+      oldGeometry.dispose();
+      entry.ownedGeometries.delete(oldGeometry);
+    } catch (error) {
+      mesh.geometry = oldGeometry;
+      mesh.position.y = oldModel.dims.height / 2;
+      entry.root.userData = oldRootData;
+      mesh.userData = oldMeshData;
+      entry.model = oldModel;
+      if (oldMatrix) mesh.matrix.copy(oldMatrix);
+      if (oldWorldMatrix) mesh.matrixWorld.copy(oldWorldMatrix);
+      mesh.matrixWorldNeedsUpdate = oldMatrixNeedsUpdate;
+      outline.box.min.copy(selectionState.min);
+      outline.box.max.copy(selectionState.max);
+      selection.position.copy(selectionState.position);
+      selection.rotation.set(selectionState.rotation.x, selectionState.rotation.y, selectionState.rotation.z);
+      selection.visible = selectionState.visible;
+      if (selectionState.matrix) selection.matrix.copy(selectionState.matrix);
+      if (selectionState.worldMatrix) selection.matrixWorld.copy(selectionState.worldMatrix);
+      selection.matrixWorldNeedsUpdate = selectionState.matrixNeedsUpdate;
+      entry.ownedGeometries.delete(geometry);
+      geometry.dispose();
+      throw error;
+    }
+    return entry.root;
+  }
+
   const visible = (object) => {
     for (let node = object; node; node = node.parent) if (node.visible === false) return false;
     return true;
@@ -346,7 +420,8 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
               || node.userData?.id !== id || node.userData?.vehicle_id !== id || node.userData?.role !== role
               || !sameModel(entry.model, vehicleModel) || node.userData.model_id !== vehicleModel.metadata.model_id
               || !sameVector(node.position, ...transform.position)
-              || !sameVector(node.rotation, 0, transform.yaw, 0) || !sameVector(node.scale, 1, 1, 1)) return false;
+              || !sameVector(node.rotation, 0, transform.yaw, 0) || !sameVector(node.scale, 1, 1, 1)
+              || (vehicleModel.kind === "cube" && !cubeMatches(entry, record))) return false;
         }
         return true;
       } catch {
@@ -364,6 +439,7 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
       if (selectedId === record.id) selectionAt(entry);
       return entry.root;
     },
+    resize,
     remove(id) {
       assertActive();
       const entry = entries.get(id);

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { buildCaptureMetadata } from "../cctv/capture-client.js";
+import { createTrialState } from "../vehicles/playground/state.js";
+import { syntheticTrialRoad } from "../fixtures/trial-road.js";
 
 // 실제 main의 비동기 촬영 제어를 실행한다. GPU·로컬 파일 기록은 별도 검사한다.
 const source = readFileSync(new URL("../vehicles/playground/main.js", import.meta.url), "utf8");
@@ -138,4 +140,23 @@ test('folder failures remain retryable and unavailable storage does not send an 
   const unavailable=await fixture({readyError:new Error('저장 위치 없음')});
   await unavailable.context.openFolder();assert.equal(unavailable.opened.length,0);
   assert.equal(unavailable.folder.disabled,true);
+});
+
+test('확정된 상자 크기·자세를 촬영 JSON에 복사하고 이후 Undo와 독립적으로 보존한다',async()=>{
+  const f=await fixture({deferredFrame:true}),bounds=[-20,-20,20,20];
+  const state=createTrialState({site:{bounds,buildings:[],roads:syntheticTrialRoad(bounds)},
+    profile:{model_id:'synthetic-car',dimensions_m:{length:4,body_width:2,mirror_width:2.1,height:1.6}}});
+  f.context.state=state;
+  const cube=state.addObstacle([2,3],2).record;
+  assert.equal(state.rotate(cube.id,31).ok,true);
+  assert.equal(state.resizeObstacle(cube.id,3.25).ok,true);
+  const expected=state.snapshot().placements;
+  assert.equal(state.resizeObstacle(cube.id,0).ok,false);
+  const pending=f.context.capture();
+  assert.equal(f.renderCalls(),1);
+  assert.equal(state.undo().operation,'RESIZE');
+  f.finishFrame();await pending;
+  assert.deepEqual(f.saved[0].metadata.placement_snapshot.placements,expected);
+  assert.deepEqual(f.saved[0].metadata.placement_snapshot.placements[0].dimensions_m,{length:3.25,width:3.25,height:3.25});
+  assert.equal(state.get(cube.id).dimensions_m.length,2);
 });

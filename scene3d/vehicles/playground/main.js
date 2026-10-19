@@ -132,7 +132,29 @@ function setMode(next) {
   view?.render();
 }
 
-const editNames = {ADD:'추가',MOVE:'이동',ROTATE:'회전',DELETE:'삭제'};
+const editNames = {ADD:'추가',MOVE:'이동',ROTATE:'회전',RESIZE:'크기 변경',DELETE:'삭제'};
+
+function syncResize(reset = false) {
+  const form = $('obstacle-resize-form');
+  if (!form) return;
+  const record = selectedId ? state?.get(selectedId) : null;
+  const cube = record?.source_kind === 'OBSTACLE_TRIAL' && record.shape === 'cube';
+  const busy = failed || disposed || mode !== 'idle' || Boolean(drag) || rotatePointerId !== null;
+  form.hidden = !cube;
+  for (const id of ['obstacle-side','apply-resize','cancel-resize']) $(id).disabled = !cube || busy;
+  const input = $('obstacle-side');
+  if (reset || input.dataset.placementId !== record?.id || document.activeElement !== input) {
+    input.value = cube ? String(record.dimensions_m.length) : '';
+    input.dataset.placementId = record?.id ?? '';
+  }
+  const dimensions = $('selection-dimensions');
+  if (dimensions) {
+    dimensions.hidden = !record;
+    dimensions.textContent = record
+      ? `${cube ? '상자' : '차량 고정 제원'} · 길이 ${record.dimensions_m.length.toFixed(2)} × 폭 ${record.dimensions_m.width.toFixed(2)} × 높이 ${record.dimensions_m.height.toFixed(2)} m`
+      : '';
+  }
+}
 
 function syncRotation() {
   const record = selectedId ? state?.get(selectedId) : null;
@@ -151,6 +173,7 @@ function syncRotation() {
 
 function syncUndo() {
   syncRotation();
+  syncResize();
   const button = $('undo');
   if (!button) return;
   const info = state?.undoInfo();
@@ -239,6 +262,7 @@ function cancel() {
   $('viewport').dataset.dragging = 'false';
   $('viewport').dataset.rotating = 'false';
   setMode('idle');
+  syncResize(true);
 }
 
 function commitAdd(point, heading) {
@@ -308,6 +332,40 @@ function applyRotationInput() {
   rotateSelected(heading);
 }
 
+function applyResizeInput() {
+  if (failed || disposed || mode !== 'idle' || drag || rotatePointerId !== null || !selectedId) return;
+  const previous = state.get(selectedId);
+  if (!previous) return;
+  const text = $('obstacle-side').value.trim();
+  const side = text === '' ? NaN : Number(text);
+  const before = state.snapshot().placements;
+  const result = state.resizeObstacle(selectedId,side,(record) => {
+    if (!layer.matches(before)) throw new Error('화면과 배치 기록이 다릅니다.');
+    layer.resize(record);
+    if (!layer.matches(before.map((item) => item.id === record.id ? record : item))) {
+      throw new Error('상자 크기 변경을 화면에서 확인하지 못했습니다.');
+    }
+  });
+  if (!result.ok && !layer.matches(before)) {
+    try { layer.resize(previous); } catch { /* 아래에서 복원 여부 확인 */ }
+    if (!layer.matches(before)) {
+      fail(new Error('크기 변경 중 화면과 배치 기록이 달라졌습니다. 새로고침해 주세요.'));
+      return result;
+    }
+  }
+  syncResize(true); sync();
+  if (failed || disposed) return result;
+  say(!result.ok ? `${result.reason} 기존 크기·위치·방향을 유지합니다.`
+    : result.changed === false ? '현재와 같은 크기입니다.'
+      : `${result.record.label} 크기 변경 완료 · 한 변 ${side}m`,result.ok ? 'trial' : 'error');
+  return result;
+}
+
+function cancelResizeInput() {
+  syncResize(true);
+  say('크기 변경을 취소했습니다. 기존 크기·위치·방향과 되돌리기 이력을 유지합니다.');
+}
+
 function deleteSelected() {
   if (!selectedId || failed) return;
   const id=selectedId;
@@ -324,6 +382,7 @@ function undoLastEdit() {
     if (kind === 'ADD') {
       if (!layer.remove(record.id)) throw new Error('되돌릴 차량이 화면에 없습니다.');
     } else if (kind === 'MOVE' || kind === 'ROTATE') layer.move(record);
+    else if (kind === 'RESIZE') layer.resize(record);
     else if (kind === 'DELETE') layer.restore(record,index);
     else throw new Error('지원하지 않는 되돌리기 작업입니다.');
     if (!layer.matches(target)) throw new Error('차량 화면 복원을 확인하지 못했습니다.');
@@ -870,6 +929,13 @@ async function initialize() {
     }
   });
   if ($('undo')) listen($('undo'),'click',()=>{try { undoLastEdit(); } catch (error) { fail(error); }});
+  if ($('obstacle-resize-form')) {
+    listen($('obstacle-resize-form'),'submit',(e)=>{e.preventDefault();applyResizeInput();});
+    listen($('cancel-resize'),'click',cancelResizeInput);
+    listen($('obstacle-side'),'keydown',(e)=>{
+      if (e.key === 'Escape') {e.preventDefault();e.stopPropagation();cancelResizeInput();$('obstacle-side').blur();}
+    });
+  }
   if($('focus'))listen($('focus'),'click',()=>{const r=state.get(selectedId);if(r)view.focus(r.center_m,22);});
   for (const button of document.querySelectorAll('[data-nudge]')) listen(button,'click',()=>{
     if(!selectedId)return; const r=state.get(selectedId),delta=button.dataset.nudge.split(',').map(Number);cancel();commitMove(r.id,r.center_m.map((n,i)=>n+delta[i]));
