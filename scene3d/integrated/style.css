@@ -134,6 +134,9 @@ main{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:a
 #viewport[data-mode="obstacle"]{cursor:crosshair}
 .toolbar{top:12px;left:14px;right:14px;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px}
 .toolbar button,.toolbar select{min-height:44px;min-width:44px;font-size:12px}
+.panel-toggles{display:flex;gap:4px;padding:4px;border:1px solid #cfdbd1;border-radius:9px;background:#fffefa;box-shadow:0 2px 6px #203b3215}
+.panel-toggles button{padding:10px;white-space:nowrap;font-weight:600}
+.panel-toggles button[aria-expanded="false"]{background:#e7f2e8;border-color:#5d937b}
 .view-buttons button{padding:10px 12px}
 .toolbar>select{margin-left:auto;min-width:0;max-width:190px}
 .appearance-controls{display:flex;align-items:center;gap:8px;pointer-events:none}
@@ -152,6 +155,16 @@ main{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:a
 @media(max-width:850px) and (min-width:701px){main{grid-template-columns:235px minmax(0,1fr)}.sidebar{padding:18px 12px}.object-group{display:block}.object-group h3{margin-bottom:6px}.object-mode-guide{display:block}.selection-controls{grid-template-columns:1fr}.selection-details{justify-self:start}.selection-details[open]{justify-self:stretch}}
 @media(max-width:700px){.part-links{gap:8px;font-size:9px}.brand small,.test-badge{display:none}main{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(640px,65dvh) auto;grid-template-areas:"objects" "scene" "cameras";height:auto;min-height:0}.object-dock{padding:12px}.object-create-row{gap:8px}.object-group{display:block;flex:1}.object-group h3{margin-bottom:6px}.obstacle-group{flex:2}.object-buttons{flex-wrap:wrap}.object-mode-guide{display:block}.object-workbench{gap:8px}.selection-controls{grid-template-columns:1fr}.selection-details{justify-self:start}.selection-details[open]{justify-self:stretch}.object-dock .dock-panel{max-height:none;overflow:visible}.fleet[open],.object-more[open]{width:100%}.fleet[open]{grid-column:1/-1}.object-more[open]{grid-column:1/-1;grid-row:auto}.scene{order:initial;height:auto;min-height:0;border-bottom:1px solid #d6e2d6}.sidebar{overflow:visible;padding:22px 18px;border-right:0}.sidebar .intro{display:block}.sidebar .intro br{display:none}.camera-section{margin:0}.camera-total{margin:12px 0}.toolbar{left:12px;right:12px;gap:6px}.toolbar>select{max-width:145px}.appearance-controls{flex-wrap:wrap;gap:5px}.legend{font-size:9px}.status{font-size:10px;left:12px;bottom:36px;max-width:calc(100% - 24px)}.map-footer{padding:8px 12px}}
 @media(max-width:380px){.part-links{gap:6px}.part-links a{font-size:8px}.toolbar>select{max-width:125px}.view-buttons button{padding:10px 8px}.object-group button{padding:10px}.selection .actions button{padding:9px 7px}}
+
+/* 숨긴 패널의 grid 행·열도 제거한다. 지도 안의 토글은 계속 접근 가능하다. */
+body[data-sidebar-collapsed="true"] main{grid-template-columns:minmax(0,1fr);grid-template-areas:"objects" "scene"}
+body[data-top-collapsed="true"] main{height:100dvh;grid-template-rows:minmax(0,1fr);grid-template-areas:"cameras scene"}
+body[data-top-collapsed="true"][data-sidebar-collapsed="true"] main{grid-template-areas:"scene"}
+@media(max-width:700px){
+  body[data-sidebar-collapsed="true"] main{grid-template-rows:auto minmax(640px,65dvh)}
+  body[data-top-collapsed="true"] main{height:auto;grid-template-rows:minmax(640px,100dvh) auto;grid-template-areas:"scene" "cameras"}
+  body[data-top-collapsed="true"][data-sidebar-collapsed="true"] main{height:100dvh;grid-template-rows:minmax(0,1fr);grid-template-areas:"scene"}
+}
 
 /* 채팅3의 카드 구성. 기존 단일 canvas가 비치도록 카드·본문·영상은 투명하게 둔다. */
 .preview-card{right:16px;bottom:var(--preview-bottom-space,122px);z-index:4;width:var(--preview-width,var(--preview-default-width,480px));max-width:calc(100% - 32px);max-height:calc(100% - var(--preview-top-space,148px) - var(--preview-bottom-space,122px));display:flex;flex-direction:column;background:transparent;border-color:#bccdd1;box-shadow:0 8px 26px #244b5a24;container:cctv-preview / inline-size}

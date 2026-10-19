@@ -9,7 +9,7 @@
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"}}</script>
 </head>
 <body data-screen="integrated">
-  <header class="header">
+  <header id="page-header" class="header">
     <a class="brand" href="./"><span>F</span> FireLane <small>3D</small></a>
     <span class="test-badge">통합 검토 · 로컬 시험</span>
     <form id="place-search-form" class="place-search-form" role="search" aria-label="건물·장소 찾기">
@@ -22,7 +22,7 @@
     <nav class="part-links" aria-label="기존 개별 화면"><a href="../gis/">도로·건물 ↗</a><a href="../cctv/">GCTV ↗</a><a href="../vehicles/">차량 모델 ↗</a></nav>
   </header>
   <main>
-    <aside class="sidebar" aria-label="CCTV 검색과 지점 목록">
+    <aside id="cctv-sidebar" class="sidebar" aria-label="CCTV 검색과 지점 목록">
       <p class="eyebrow">FIRELANE / CCTV</p>
       <h1>CCTV</h1><p id="fault-summary" class="fault-summary" role="status" hidden></p>
       <p class="intro">지점을 선택하면 같은 장면의<br>가상 카메라 화면을 볼 수 있습니다.</p>
@@ -133,6 +133,10 @@
     </section>
     <section class="scene" aria-label="도로 건물 GCTV 차량 통합 3D 장면">
       <div class="toolbar">
+        <div class="panel-toggles" role="group" aria-label="지도 공간 넓히기">
+          <button id="toggle-sidebar" type="button" aria-expanded="true" aria-controls="cctv-sidebar" disabled>◀ CCTV 접기</button>
+          <button id="toggle-top-panels" type="button" aria-expanded="true" aria-controls="page-header object-dock" disabled>▲ 상단 접기</button>
+        </div>
         <div class="view-buttons"><button id="perspective" type="button" aria-pressed="true" disabled>입체</button><button id="top" type="button" aria-pressed="false" disabled>위에서</button><button id="all" type="button" disabled>전체 구간</button></div>
         <select id="road-focus" aria-label="확대할 도로 구간" disabled><option value="">도로 구간 확대</option></select>
         <div class="appearance-controls"><button id="appearance-toggle" type="button" aria-pressed="true" aria-describedby="appearance-note" disabled>자료 색상 보기</button><span id="appearance-note" role="status">예시 재질 · 외관은 현장 미확인</span></div>

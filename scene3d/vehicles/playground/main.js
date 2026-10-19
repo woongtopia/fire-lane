@@ -976,6 +976,26 @@ async function initialize() {
     previewCard=bindIntegratedPreview({root:$('preview-card'),onRender:()=>view.render(),
       layout:{scene:document.querySelector('.scene'),toolbar:document.querySelector('.toolbar'),status:$('status')}});
     cleanups.push(()=>previewCard.dispose());
+    // DOM과 장면은 유지하고 공간만 돌려준다. 기존 ResizeObserver가 캔버스를 맞춘다.
+    for (const [id,key,targets,openLabel,closedLabel] of [
+      ['toggle-sidebar','sidebarCollapsed',['cctv-sidebar'],'◀ CCTV 접기','▶ CCTV 펼치기'],
+      ['toggle-top-panels','topCollapsed',['page-header','object-dock'],'▲ 상단 접기','▼ 상단 펼치기'],
+    ]) {
+      const button=$(id);
+      button.disabled=false;
+      listen(button,'click',()=>{
+        const collapsed=button.getAttribute('aria-expanded')==='true';
+        if (collapsed && key==='topCollapsed') {
+          cancel();
+          say('상단을 접었습니다. 진행 중 조작은 취소하고 배치한 객체는 유지합니다.');
+        }
+        document.body.dataset[key]=String(collapsed);
+        for (const target of targets) $(target).hidden=collapsed;
+        button.setAttribute('aria-expanded',String(!collapsed));
+        button.textContent=collapsed?closedLabel:openLabel;
+        button.focus();
+      });
+    }
     // 공용 전환 UI는 예외를 호출자에게 돌려주므로 통합 화면의 기존 실패 경로로 연결한다.
     const appearanceView={
       setGisAppearance(next) {
