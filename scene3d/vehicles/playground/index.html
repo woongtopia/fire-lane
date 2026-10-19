@@ -33,11 +33,16 @@
         <div class="actions history-actions"><button id="rotate-left" type="button" disabled aria-describedby="rotate-note" title="반시계방향 90° 회전 · Q">↺ 90°</button><button id="rotate" type="button" disabled aria-describedby="rotate-note" title="시계방향 90° 회전 · E">회전 ↻ 90°</button><button id="undo" type="button" disabled aria-describedby="undo-note">되돌리기</button></div>
         <p class="action-note"><span id="rotate-note">회전할 차량을 선택하세요.</span><br><span id="undo-note">되돌릴 작업이 없습니다.</span></p>
         <form id="rotation-form" class="rotation-input" novalidate><label for="rotation-heading">방향 °</label><input id="rotation-heading" type="number" min="0" max="360" step="any" inputmode="decimal" aria-describedby="rotate-note" disabled><button id="apply-rotation" type="submit" disabled>적용</button></form>
-        <form id="obstacle-resize-form" class="obstacle-resize" hidden novalidate>
-              <label for="obstacle-side">상자 한 변 (m)</label><input id="obstacle-side" type="number" min="0" step="any" inputmode="decimal" aria-describedby="resize-note" disabled>
-              <button id="apply-resize" type="submit" disabled>크기 적용</button><button id="cancel-resize" type="button" disabled>취소</button>
-              <small id="resize-note">가로·세로·높이를 함께 변경합니다. Esc로 취소</small>
-            </form>
+        <div id="obstacle-resize-tools" class="obstacle-resize-tools" hidden>
+              <p id="resize-drag-note" class="resize-drag-note">하늘색 모서리 점을 끌어 크기 조절 · 놓으면 적용 · Esc 취소 <strong id="resize-live-size" aria-live="polite"></strong></p>
+              <details class="resize-precision" id="resize-precision"><summary>치수 직접 입력</summary>
+                <form id="obstacle-resize-form" class="obstacle-resize" hidden novalidate>
+                  <label for="obstacle-side">상자 한 변 (m)</label><input id="obstacle-side" type="number" min="0" step="any" inputmode="decimal" aria-describedby="resize-note" disabled>
+                  <button id="apply-resize" type="submit" disabled>크기 적용</button><button id="cancel-resize" type="button" disabled>취소</button>
+                  <small id="resize-note">가로·세로·높이를 함께 변경합니다. Esc로 취소</small>
+                </form>
+              </details>
+            </div>
         <div class="actions"><button id="move" type="button">이동</button><button id="delete" class="danger" type="button">삭제</button></div>
         <div class="nudge" aria-label="선택 차량 1m 이동"><button data-nudge="0,1" aria-label="북쪽으로 1m 이동" type="button">↑ 북</button><button data-nudge="-1,0" aria-label="서쪽으로 1m 이동" type="button">← 서</button><button data-nudge="0,-1" aria-label="남쪽으로 1m 이동" type="button">↓ 남</button><button data-nudge="1,0" aria-label="동쪽으로 1m 이동" type="button">동 →</button></div>
         <small>고리: 1° · Shift+고리: 15° · Q/E: 90° · 방향키: 1m 이동 · Delete: 삭제 · Esc: 취소</small>

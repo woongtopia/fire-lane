@@ -6,6 +6,7 @@ import {createTrialState} from '../vehicles/playground/state.js';
 import {syntheticTrialRoad} from '../fixtures/trial-road.js';
 import {isFireEngineProfile} from '../vehicles/catalog.js';
 import {cubeFromGroundDrag} from '../vehicles/playground/obstacle-drag.js';
+import {cubeResizeFromGroundDrag} from '../vehicles/playground/obstacle-resize-drag.js';
 import {createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG} from '../app/press.js';
 
 // 실제 main 컨트롤러·큐브 기하·상태를 연결한다. DOM·광선·GPU 표시는 합성 대역이며
@@ -54,7 +55,7 @@ function fixture({site={bounds:[-40,-40,40,40],buildings:[]},existing=false}={})
     ...(site.roads===undefined?{roads:syntheticTrialRoad(site.bounds)}:{})},
     profile:{model_id:'synthetic-car',name:'합성 차량',dimensions_m:{length:4,body_width:1.8,mirror_width:2,height:1.5}}});
   const failures=[],candidates=[];
-  let failAdd=false,renderFailure=false,groundEnabled=true,handleHit=false,pickedId=null,resizeFault=null;
+  let failAdd=false,renderFailure=false,groundEnabled=true,handleHit=false,pickedId=null,resizeFault=null,resizeCorner=null;
   const draw=record=>records.set(record.id,copy(record));
   const layer={
     candidate:null,handle:null,
@@ -69,11 +70,13 @@ function fixture({site={bounds:[-40,-40,40,40],buildings:[]},existing=false}={})
     setCandidate(center,heading,ok,modelId){this.candidate={kind:'vehicle',center:[...center],heading,ok,modelId};candidates.push(this.candidate);},
     setObstacleCandidate(center,side,ok,heading=0){this.candidate={kind:'cube',center:[...center],side,ok,heading};candidates.push(this.candidate);},
     showRotateHandle(record){this.handle=copy(record);},hideRotateHandle(){this.handle=null;},
+    showResizeHandles(record){this.resizeHandles=copy(record);},hideResizeHandles(){this.resizeHandles=null;},
+    pickResizeHandle:()=>resizeCorner?{corner:[...resizeCorner]}:null,
     pickRotateHandle:()=>handleHit,
   };
   const previous=existing?state.add([-15,-15],0,layer.add).record:null;
   const context={state,layer,document,window,$:id=>nodes.get(id)??null,labelNodes:new Map(),cleanups:[],fixedMeshes:[],
-    createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG,cubeFromGroundDrag,
+    createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG,cubeFromGroundDrag,cubeResizeFromGroundDrag,
     isFireEngineProfile,profile:{model_id:'synthetic-car'},
     selectedId:previous?.id??null,selectedModelId:'synthetic-car',mode:'idle',drag:null,pending:null,
     rotatePointer:null,rotatePointerId:null,failed:false,disposed:false,integrated:true,
@@ -97,6 +100,7 @@ function fixture({site={bounds:[-40,-40,40,40],buildings:[]},existing=false}={})
     blur(){window.emit('blur',{});},
     key(key){window.emit('keydown',{key,code:key,target:element(),preventDefault(){}});},
     ground(enabled){groundEnabled=enabled;},handle(enabled){handleHit=enabled;},pick(id){pickedId=id;},
+    resizeHandle(corner){resizeCorner=corner;},
     failAdding(){failAdd=true;},failNextRender(){renderFailure=true;},
     failResize(callback){resizeFault=callback;},
   };
@@ -299,4 +303,84 @@ test('차량 선택 시 크기 양식을 숨기고 강제 제출도 고정 제�
   assert.equal(f.get('obstacle-resize-form').hidden,true);
   assert.equal(f.get('obstacle-side').disabled,true);assert.match(f.get('selection-dimensions').textContent,/고정 제원/);
   resize(f,3);assertPreserved(f,before,history);
+});
+
+function startResize(f,start=[2,2],corner=[1,1]) {
+  f.resizeHandle(corner);const event=f.emit('pointerdown',pointer(...start));
+  assert.equal(event.defaultPrevented,true);assert.equal(event.stopped,true);
+  assert.equal(f.context.mode,'resize');assert.equal(f.context.drag.kind,'resize');
+  assert.equal(f.get('viewport').dataset.resizing,'true');
+  assert.equal(f.context.view.controls.enabled,false);
+}
+
+test('모서리 드래그는 미리보기만 바꾸고 마지막 뗀 좌표의 치수를 한 번 확정·Undo한다',()=>{
+  const f=fixture(),cube=placedCube(f),before=f.state.snapshot(),history=f.state.undoInfo();
+  startResize(f);f.emit('pointermove',pointer(6,2));
+  assertPreserved(f,before,history);assert.equal(f.layer.candidate.side,6);
+  assert.equal(f.layer.resizeHandles.dimensions_m.length,6);
+  assert.match(f.get('resize-live-size').textContent,/미리보기.*6.00m/);
+  assert.equal(f.get('resize-live-size').dataset.state,'valid');
+  for(const id of ['undo','move','delete','rotation-heading','apply-resize'])assert.equal(f.get(id).disabled,true,id);
+  f.key('Delete');f.key('ArrowUp');f.key('q');assertPreserved(f,before,history);
+  f.context.undoLastEdit();assertPreserved(f,before,history);
+  f.emit('pointerup',pointer(6,3,{buttons:0}));assertIdle(f);
+  assert.equal(f.get('viewport').dataset.resizing,'false');
+  assert.deepEqual(f.state.get(cube.id),{...cube,dimensions_m:{length:7,width:7,height:7}});
+  assert.equal(f.state.undoInfo().count,history.count+1);assert.equal(f.layer.matches(f.state.snapshot().placements),true);
+  f.context.undoLastEdit();assertPreserved(f,before,history);
+});
+
+for(const cancelKind of ['Escape','blur','pointercancel','lostpointercapture']) {
+  test(`모서리 ${cancelKind} 취소는 치수·위치·방향과 이력을 보존한다`,()=>{
+    const f=fixture();placedCube(f);f.context.rotateSelected(33);
+    const before=f.state.snapshot(),history=f.state.undoInfo();startResize(f);
+    f.emit('pointermove',pointer(6,2));assertPreserved(f,before,history);
+    if(cancelKind==='Escape')f.key('Escape');
+    else if(cancelKind==='blur')f.blur();
+    else f.emit(cancelKind,{pointerId:1});
+    assertIdle(f);assertPreserved(f,before,history);
+    assert.equal(f.get('viewport').dataset.resizing,'false');
+    f.emit('pointerup',pointer(6,2,{buttons:0}));assertPreserved(f,before,history);
+  });
+}
+
+test('유효 미리보기 뒤 최종 크기가 잘못되거나 충돌·도로 이탈·평면 상실이면 변경을 거부한다',()=>{
+  for(const kind of ['size','overlap','road','plane']) {
+    const road={width_display:{status:'GIS_DERIVED_MIN_WIDTH',width_m:4,
+      polygons:[[[[-2,-30],[2,-30],[2,30],[-2,30],[-2,-30]]]]}};
+    const f=kind==='road'?fixture({site:{bounds:[-40,-40,40,40],buildings:[],roads:[road]}}):fixture();
+    const cube=placedCube(f,kind==='road'?[0,0]:[1,1]);
+    if(kind==='overlap')assert.equal(f.state.addObstacle([5,1],2,f.layer.add).ok,true);
+    f.context.select(cube.id);const before=f.state.snapshot(),history=f.state.undoInfo();
+    startResize(f);f.emit('pointermove',pointer(6,-1));
+    assert.equal(f.layer.candidate.side,3);assert.equal(f.layer.candidate.ok,true);
+    if(kind==='plane')f.ground(false);
+    f.emit('pointerup',pointer(kind==='size'?-2:6,2,{buttons:0}));
+    assertIdle(f);assertPreserved(f,before,history);
+    assert.equal(f.get('status').dataset.state,'error');
+  }
+});
+
+test('모서리 클릭만 하거나 다른 포인터·보조 버튼으로 뗄 때는 치수를 확정하지 않는다',()=>{
+  const f=fixture();placedCube(f);const before=f.state.snapshot(),history=f.state.undoInfo();
+  startResize(f);f.emit('pointerup',pointer(2,2,{buttons:0}));assertIdle(f);assertPreserved(f,before,history);
+  startResize(f);f.emit('pointermove',pointer(6,2));
+  const pending=f.context.pending,candidate=f.layer.candidate;
+  for(const changes of [{pointerId:2},{isPrimary:false}]) {
+    f.emit('pointermove',pointer(-20,-20,changes));
+    assert.equal(f.context.pending,pending);assert.equal(f.layer.candidate,candidate);
+  }
+  for(const changes of [{pointerId:2},{button:2},{isPrimary:false}]) {
+    f.emit('pointerup',pointer(6,2,{buttons:0,...changes}));
+    assert.equal(f.context.mode,'resize');assertPreserved(f,before,history);
+  }
+  f.key('Escape');assertIdle(f);assertPreserved(f,before,history);
+});
+
+test('모서리 미리보기 렌더 실패는 크기 확정이나 이력 소비로 이어지지 않는다',()=>{
+  const f=fixture();placedCube(f);const before=f.state.snapshot(),history=f.state.undoInfo();
+  startResize(f);f.emit('pointermove',pointer(6,2));f.failNextRender();
+  f.emit('pointerup',pointer(6,3,{buttons:0}));
+  assert.equal(f.context.failed,true);assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
+  assert.equal(f.records.values().next().value.dimensions_m.length,2);
 });

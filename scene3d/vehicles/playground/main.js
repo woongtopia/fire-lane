@@ -5,6 +5,7 @@ import { formatMillimeters } from "../display-units.js";
 import { DEFAULT_FIRE_ENGINE_MODEL_ID, VEHICLE_CATALOG, isFireEngineProfile, vehicleSourceSummary } from "../catalog.js";
 import { createRotatePointer, readAngleInput, rotateKey, ROTATE_STEP_DEG } from "../../app/press.js";
 import { cubeFromGroundDrag } from "./obstacle-drag.js";
+import { cubeResizeFromGroundDrag } from "./obstacle-resize-drag.js";
 import { captureCctvFrame } from "../../cctv/capture-frame.js";
 import { buildCaptureMetadata, openCaptureFolder, readCaptureAvailability, saveCaptureFrame } from "../../cctv/capture-client.js";
 const $ = (id) => document.getElementById(id);
@@ -112,6 +113,7 @@ function setMode(next) {
   layer?.clearCandidate();
   if (view) view.controls.enabled = next === 'idle' && rotatePointerId === null;
   $('viewport').dataset.mode = next;
+  $('viewport').dataset.resizeHandle = 'false';
   const fireEngine = isFireEngineProfile(profile);
   $('add').setAttribute('aria-pressed', String(next === 'add' && !fireEngine));
   for (const [id, isFireEngine] of [['add-fire-engine',true],['add-general-vehicle',false]]) {
@@ -126,6 +128,7 @@ function setMode(next) {
     : next === 'obstacle' ? '도로 위 한 모서리에서 끌어 정육면체 크기를 정하세요. 전체가 도로 안에 있어야 하며 Esc로 취소합니다.'
     : next === 'move' ? '객체 전체가 들어갈 도로 위를 클릭하세요. Esc를 누르면 원위치로 돌아갑니다.'
       : next === 'rotate' ? '마우스를 끌어 방향을 조정하세요. 놓으면 확정하고 Esc로 취소합니다.'
+        : next === 'resize' ? '모서리 점을 끌어 상자 크기를 조절하세요. 놓으면 적용하고 Esc로 취소합니다.'
         : integrated ? '선택 객체 우클릭 드래그: 회전 · WASD: 화면 이동'
           : '객체는 끌어 이동하고, 선택한 객체 둘레의 보라색 고리는 끌어 회전하세요.';
   syncUndo();
@@ -141,6 +144,7 @@ function syncResize(reset = false) {
   const cube = record?.source_kind === 'OBSTACLE_TRIAL' && record.shape === 'cube';
   const busy = failed || disposed || mode !== 'idle' || Boolean(drag) || rotatePointerId !== null;
   form.hidden = !cube;
+  if ($('obstacle-resize-tools')) $('obstacle-resize-tools').hidden = !cube;
   for (const id of ['obstacle-side','apply-resize','cancel-resize']) $(id).disabled = !cube || busy;
   const input = $('obstacle-side');
   if (reset || input.dataset.placementId !== record?.id || document.activeElement !== input) {
@@ -154,6 +158,14 @@ function syncResize(reset = false) {
       ? `${cube ? '상자' : '차량 고정 제원'} · 길이 ${record.dimensions_m.length.toFixed(2)} × 폭 ${record.dimensions_m.width.toFixed(2)} × 높이 ${record.dimensions_m.height.toFixed(2)} m`
       : '';
   }
+  const preview = mode === 'resize' && drag?.kind === 'resize' && pending ? pending : null;
+  if ($('resize-live-size')) {
+    $('resize-live-size').textContent = cube ? `${preview ? '미리보기 · ' : ''}한 변 ${(preview?.side_m ?? record.dimensions_m.length).toFixed(2)}m` : '';
+    $('resize-live-size').dataset.state = preview ? preview.check.ok ? 'valid' : 'invalid' : 'ready';
+  }
+  if (!failed && !disposed && cube && ((mode === 'idle' && !drag) || (mode === 'resize' && drag?.kind === 'resize'))) {
+    layer.showResizeHandles?.(preview ? {...record,dimensions_m:preview.dimensions_m} : record);
+  } else layer?.hideResizeHandles?.();
 }
 
 function syncRotation() {
@@ -161,8 +173,9 @@ function syncRotation() {
   const busy = mode !== 'idle' || Boolean(drag) || rotatePointerId !== null;
   const disabled = failed || disposed || busy || !record;
   for (const id of ['rotate','rotate-left','rotation-heading','apply-rotation']) if($(id)) $(id).disabled = disabled;
-  for (const id of ['focus','move','delete']) if($(id)) $(id).disabled = !record || rotatePointerId !== null;
-  document.querySelectorAll('[data-nudge]').forEach((button)=>{button.disabled=!record || rotatePointerId!==null;});
+  const resizing = mode === 'resize' || drag?.kind === 'resize';
+  for (const id of ['focus','move','delete']) if($(id)) $(id).disabled = !record || rotatePointerId !== null || resizing;
+  document.querySelectorAll('[data-nudge]').forEach((button)=>{button.disabled=!record || rotatePointerId!==null || resizing;});
   $('rotate-note').textContent = busy ? '현재 조작을 마치거나 취소한 뒤 다시 회전할 수 있습니다.'
     : record ? `${integrated ? '객체 우클릭 가로 끌기 또는 ' : ''}고리 끌기: 1° · Shift: 15° · Q/E: 90° · 북 0°` : '회전할 객체를 선택하세요.';
   if (document.activeElement !== $('rotation-heading')) $('rotation-heading').value = record ? String(record.heading_deg) : '';
@@ -261,6 +274,7 @@ function cancel() {
   if (previous && view.domElement.hasPointerCapture(previous.pointerId)) view.domElement.releasePointerCapture(previous.pointerId);
   $('viewport').dataset.dragging = 'false';
   $('viewport').dataset.rotating = 'false';
+  $('viewport').dataset.resizing = 'false';
   setMode('idle');
   syncResize(true);
 }
@@ -333,11 +347,14 @@ function applyRotationInput() {
 }
 
 function applyResizeInput() {
+  const text = $('obstacle-side').value.trim();
+  return resizeSelected(text === '' ? NaN : Number(text));
+}
+
+function resizeSelected(side) {
   if (failed || disposed || mode !== 'idle' || drag || rotatePointerId !== null || !selectedId) return;
   const previous = state.get(selectedId);
   if (!previous) return;
-  const text = $('obstacle-side').value.trim();
-  const side = text === '' ? NaN : Number(text);
   const before = state.snapshot().placements;
   const result = state.resizeObstacle(selectedId,side,(record) => {
     if (!layer.matches(before)) throw new Error('화면과 배치 기록이 다릅니다.');
@@ -431,6 +448,23 @@ function updateObstacleCandidate(clientX,clientY) {
   view.render(); return pending;
 }
 
+function updateResizeCandidate(clientX,clientY) {
+  const hit = view.groundPlanePick(clientX,clientY);
+  const cube = hit.ok ? cubeResizeFromGroundDrag(drag.record,drag.corner,drag.ground,hit.point) : hit;
+  if (!cube.ok) {
+    pending=null;layer.clearCandidate();syncResize();
+    say(`${cube.reason} 기존 크기를 유지합니다.`,'error');view.render();return null;
+  }
+  const check=state.checkObstacleResize(drag.record.id,cube.side_m);
+  pending={...cube,check};
+  const record={...drag.record,dimensions_m:cube.dimensions_m};
+  if(layer.setResizeCandidate)layer.setResizeCandidate(record,check.ok);
+  else layer.setObstacleCandidate(cube.center_m,cube.side_m,check.ok,cube.heading_deg);
+  syncResize();
+  say(check.ok ? `한 변 ${cube.side_m.toFixed(2)}m · 놓으면 크기 적용 · Esc로 취소` : check.reason,check.ok?'trial':'error');
+  view.render();return pending;
+}
+
 function previewRotation() {
   const record = selectedId ? state.get(selectedId) : null;
   const heading = rotatePointer.heading();
@@ -503,6 +537,24 @@ function bindPointer() {
       syncUndo();
       return;
     }
+    if (mode==='idle' && e.button===0 && selectedId) {
+      const record=state.get(selectedId);
+      const handle=record?.source_kind==='OBSTACLE_TRIAL'
+        ? layer.pickResizeHandle?.(view.rayAt(e.clientX,e.clientY),fixedMeshes) : null;
+      if(handle) {
+        e.preventDefault();e.stopImmediatePropagation();
+        const hit=view.groundPlanePick(e.clientX,e.clientY);
+        if(!hit.ok){say(hit.reason,'error');return;}
+        drag={kind:'resize',pointerId:e.pointerId,record,corner:handle.corner.slice(),
+          ground:hit.point.slice(),start:[e.clientX,e.clientY],moved:false};
+        $('viewport').dataset.resizing='true';
+        setMode('resize');
+        if(failed || disposed)return;
+        canvas.setPointerCapture(e.pointerId);
+        say('모서리 점을 끌어 크기를 조절하세요. 놓으면 적용하고 Esc로 취소합니다.','trial');
+        return;
+      }
+    }
     let handle=false;
     handleRotation(()=>{handle=rotatePointer.down(rotationEvent(e));});
     if(failed || disposed)return;
@@ -540,6 +592,7 @@ function bindPointer() {
   },capture);
   listen(canvas,'pointermove',(e) => {
     if (failed) return;
+    if (drag?.kind==='resize' && (drag.pointerId!==e.pointerId || !e.isPrimary)) return;
     if(rotatePointerId!==null) {
       if(rotatePointerId!==e.pointerId)return;
       e.preventDefault(); e.stopImmediatePropagation();
@@ -551,10 +604,15 @@ function bindPointer() {
       if (!drag.moved && Math.hypot(e.clientX-drag.start[0],e.clientY-drag.start[1])<4) return;
       drag.moved=true; $('viewport').dataset.dragging='true';
       if (drag.kind==='obstacle') {updateObstacleCandidate(e.clientX,e.clientY);return;}
+      if (drag.kind==='resize') {updateResizeCandidate(e.clientX,e.clientY);return;}
       const hit=view.groundPick(e.clientX,e.clientY);
       if (!hit.ok) { pending=null; layer.clearCandidate(); say(hit.reason+' 기존 위치를 유지합니다.','error'); view.render(); return; }
       updateCandidate(e.clientX,e.clientY,hit.point.map((n,i)=>n+drag.origin[i]-drag.ground[i]));
     } else if (mode!=='idle' && mode!=='obstacle') updateCandidate(e.clientX,e.clientY);
+    else if (mode==='idle' && !drag) {
+      $('viewport').dataset.resizeHandle=String(Boolean(selectedId
+        && layer.pickResizeHandle?.(view.rayAt(e.clientX,e.clientY),fixedMeshes)));
+    }
   },capture);
   listen(canvas,'pointerup',(e) => {
     if(rotatePointerId!==null) {
@@ -574,12 +632,19 @@ function bindPointer() {
     if (failed || disposed || !drag || drag.pointerId!==e.pointerId || e.button!==0 || !e.isPrimary) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (drag.kind==='obstacle' && drag.moved) updateObstacleCandidate(e.clientX,e.clientY);
+    if (drag.kind==='resize' && drag.moved) updateResizeCandidate(e.clientX,e.clientY);
     if (failed || disposed) return;
     const previous=drag, candidate=pending;
     drag=null;
     if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
     $('viewport').dataset.dragging='false';
-    if (previous.kind==='obstacle') {
+    $('viewport').dataset.resizing='false';
+    if (previous.kind==='resize') {
+      setMode('idle');
+      if(failed || disposed)return;
+      if(previous.moved && candidate?.check.ok)resizeSelected(candidate.side_m);
+      else if(previous.moved)say(candidate?.check.reason || '유효한 크기가 아니어서 기존 크기를 유지했습니다.','error');
+    } else if (previous.kind==='obstacle') {
       if (previous.moved && candidate?.check.ok) commitObstacle(candidate);
       else {setMode('idle');say(candidate?.check.reason || '유효한 크기·위치를 정하지 않아 장애물을 추가하지 않았습니다.','error');}
     } else if (previous.moved && candidate?.check.ok) commitMove(selectedId,candidate.point);
@@ -595,14 +660,18 @@ function bindPointer() {
     if(rotatePointerId!==null && (e.pointerId===undefined || rotatePointerId===e.pointerId)) {
       handleRotation(()=>{cancel();say('회전을 취소하고 기존 방향을 유지했습니다.');});
     } else if(drag && (e.pointerId===undefined || drag.pointerId===e.pointerId)) {
-      const obstacle=drag.kind==='obstacle';
-      cancel(); say(obstacle ? '장애물 추가를 취소했습니다.' : '이동을 취소하고 기존 위치를 유지했습니다.');
+      const kind=drag.kind;
+      cancel(); say(kind==='obstacle' ? '장애물 추가를 취소했습니다.'
+        : kind==='resize' ? '크기 변경을 취소하고 기존 배치를 유지했습니다.' : '이동을 취소하고 기존 위치를 유지했습니다.');
     }
   };
   listen(canvas,'pointercancel',abort,capture);
   listen(canvas,'lostpointercapture',abort,capture);
   if(integrated)listen(canvas,'contextmenu',(e)=>e.preventDefault());
-  listen(canvas,'pointerleave',() => { if (mode!=='idle' && !drag && rotatePointerId===null) { pending=null; layer.clearCandidate(); view.render(); } });
+  listen(canvas,'pointerleave',() => {
+    $('viewport').dataset.resizeHandle='false';
+    if (mode!=='idle' && !drag && rotatePointerId===null) { pending=null; layer.clearCandidate(); view.render(); }
+  });
   listen(window,'blur',() => { if (drag || mode!=='idle' || rotatePointerId!==null) { handleRotation(()=>{cancel(); say('포커스가 바뀌어 조작을 취소했습니다.');}); } });
 }
 
@@ -953,6 +1022,7 @@ async function initialize() {
     if(integrated && ($('preview-card').classList.contains('is-resizing') || e.target.closest?.('.preview-resize-handle')))return;
     if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||e.target.isContentEditable)return;
     if(e.key==='Escape'){e.preventDefault();cancel();say('조작을 취소하고 기존 배치를 유지했습니다.');return;}
+    if(drag?.kind==='resize')return;
     if(!selectedId)return;
     if(rotatePointerId!==null)return;
     const rotation=rotateKey(e);

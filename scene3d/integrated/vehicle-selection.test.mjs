@@ -72,7 +72,7 @@ test('크기 조절 핸들·드래그 중에는 차량 전역 이동·삭제 단
   let handler, resizing=false, cancels=0, deletes=0;
   const moves=[];
   const context={
-    window:{}, listen:(_target,_type,fn)=>{handler=fn;}, failed:false, integrated:true, selectedId:'vehicle-1',rotateKey,rotatePointerId:null,
+    window:{}, listen:(_target,_type,fn)=>{handler=fn;}, failed:false, integrated:true, selectedId:'vehicle-1',rotateKey,rotatePointerId:null,drag:null,
     $:()=>({classList:{contains:()=>resizing}}), cancel:()=>{cancels++;}, say:()=>{},
     state:{get:()=>({id:'vehicle-1',center_m:[2,3]})},
     commitMove:(id,point)=>moves.push({id,point:[...point]}), deleteSelected:()=>{deletes++;},
@@ -84,6 +84,10 @@ test('크기 조절 핸들·드래그 중에는 차량 전역 이동·삭제 단
   handler(key('ArrowUp',false)); handler(key('Delete',false));
   assert.equal(moves.length,0); assert.equal(deletes,0); assert.equal(cancels,0);
   resizing=false;
+  context.drag={kind:'resize'};
+  handler(key('ArrowUp',false));handler(key('Delete',false));handler(key('q',false));
+  assert.equal(moves.length,0);assert.equal(deletes,0);assert.equal(cancels,0);
+  context.drag=null;
   handler(key('ArrowUp',false));
   assert.deepEqual(moves,[{id:'vehicle-1',point:[2,4]}],'일반 조작은 기존 1m 이동 유지');
 });

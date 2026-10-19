@@ -110,11 +110,13 @@ test("unavailable storage and unfinished edits do not render or upload a mislead
   assert.equal(unavailable.button.disabled, true);
   assert.match(unavailable.status.textContent, /저장 폴더 없음/);
   const editing = await fixture();
-  editing.context.mode = "obstacle";
-  await editing.context.capture();
-  assert.equal(editing.renderCalls(), 0);
-  assert.equal(editing.saved.length, 0);
-  assert.match(editing.status.textContent, /배치를 확정하거나 취소/);
+  for (const mode of ["obstacle", "resize"]) {
+    editing.context.mode = mode;
+    await editing.context.capture();
+    assert.equal(editing.renderCalls(), 0);
+    assert.equal(editing.saved.length, 0);
+    assert.match(editing.status.textContent, /배치를 확정하거나 취소/);
+  }
 });
 
 test('folder opening snapshots the selected GCTV and blocks duplicate folder or capture requests while pending',async()=>{

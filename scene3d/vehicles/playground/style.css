@@ -13,3 +13,13 @@
 .obstacle-resize input{width:100px;min-height:44px;padding:8px;border:1px solid var(--line,#cedbd1);border-radius:6px;font:inherit}
 .obstacle-resize button{min-height:44px;padding:8px 12px}
 .obstacle-resize small{font-size:11px;color:var(--muted,#697b70)}
+
+.obstacle-resize-tools:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;grid-column:1/-1}
+.resize-drag-note{margin:4px 0;font-size:12px;color:var(--muted,#697b70)}
+.resize-drag-note strong{display:inline-block;margin-left:8px;color:#287fa1}
+.resize-drag-note strong[data-state="invalid"]{color:#ae352b}
+.resize-drag-note strong[data-state="valid"]{color:#246e4d}
+.resize-precision>summary{cursor:pointer;padding:10px 12px;border:1px solid var(--line,#cedbd1);border-radius:6px;font-size:12px}
+.resize-precision[open]{flex-basis:100%}
+#viewport[data-resizing="true"] canvas{cursor:grabbing}
+#viewport[data-resize-handle="true"] canvas{cursor:nwse-resize}
