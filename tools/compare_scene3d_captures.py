@@ -53,13 +53,26 @@ def sibling_file(sidecar: Path, name: str) -> Path:
     return result
 
 
-def fault_condition(metadata: dict) -> dict:
+def fault_condition(metadata: dict, *, camera: dict | None = None) -> dict:
     """Compare visual fault inputs while preserving compatibility with older normal captures."""
     if "fault_simulation" not in metadata:
         return {"mode": "normal"}
     fault = metadata["fault_simulation"]
     if not isinstance(fault, dict):
         raise ComparisonError("INVALID_CCTV_FAULT_METADATA")
+    if camera is not None:
+        # Older site-wide snapshots omitted direction_id or used null. Keep those readable,
+        # but a scoped snapshot must identify the exact camera screen, including normal mode.
+        for key in ("site_id", "direction_id"):
+            if key not in fault or (key == "direction_id" and fault[key] is None):
+                continue
+            value = fault[key]
+            if not isinstance(value, str) or not value or value.strip() != value:
+                raise ComparisonError("INVALID_CCTV_FAULT_IDENTITY")
+            if value != camera.get(key):
+                raise ComparisonError(f"CCTV_FAULT_{key.removesuffix('_id').upper()}_MISMATCH")
+        if fault.get("direction_id") is not None and "site_id" not in fault:
+            raise ComparisonError("INVALID_CCTV_FAULT_IDENTITY")
     mode = fault.get("mode")
     if mode == "normal" and fault.get("effect") is None:
         return {"mode": "normal"}
@@ -109,7 +122,7 @@ def load_capture(path: Path) -> dict:
         raise ComparisonError("REPRODUCIBLE_CAMERA_SCENE_AND_PLACEMENTS_REQUIRED")
     condition = {"camera": camera, "scene": {key: scene[key] for key in SCENE_KEYS},
                  "placement_snapshot": placements, "image_size": [source["width"], source["height"]],
-                 "fault_simulation": fault_condition(metadata)}
+                 "fault_simulation": fault_condition(metadata, camera=camera)}
     result = {"sidecar": str(path), "sidecar_sha256": segmentation.sha256_file(path),
               "image": str(image), "source": source, "conditions": condition, "road_mask": None,
               "appearance_revision": scene.get("appearance_revision")}

@@ -1,4 +1,4 @@
-/* 가상 CCTV의 지점별 장애 조작·경고. 실제 장비 상태나 AI 분석을 수행하지 않는다. */
+/* 가상 CCTV의 방향 화면별 장애 조작·경고. 실제 장비 상태나 AI 분석을 수행하지 않는다. */
 import { CCTV_FAULT_MODES, LENS_OBSCURATION_REGIONS, LENS_OBSCURATION_OPAQUE_RADIUS } from '../cctv/fault-simulation.js';
 
 export function bindCctvFaultControls({ root, simulation, onChange, onFailure }) {
@@ -28,41 +28,42 @@ export function bindCctvFaultControls({ root, simulation, onChange, onFailure })
   const cleanups=[];
   function render() {
     if(disposed)return;
-    const fault=selected?simulation.get(selected.siteId):null;
+    const fault=selected?simulation.get(selected.siteId,selected.directionId):null;
     controls.hidden=!selected;
     for(const [id,mode] of buttons) {get(id).disabled=busy||!selected;get(id).setAttribute('aria-pressed',String(fault?.mode===mode));}
-    const label=fault?.mode===CCTV_FAULT_MODES.CAMERA_OFFLINE?'모의 CCTV 고장':'모의 렌즈 오염';
+    const label=fault?.mode===CCTV_FAULT_MODES.CAMERA_OFFLINE?'CCTV 고장':'렌즈 오염';
     const isOffline=fault?.mode===CCTV_FAULT_MODES.CAMERA_OFFLINE;
     const isDirty=fault?.mode===CCTV_FAULT_MODES.LENS_OBSCURED;
     badge.hidden=!fault?.warning;badge.textContent=fault?.warning?`! ${label}`:'';
     warning.hidden=!fault?.warning;warning.dataset.faultMode=fault?.mode??'normal';
     reason.textContent=fault?.warning?`${fault.reason} 도로 인식: 미실행 · 통행 상태: 미판정.`:'';
-    scope.textContent=selected?`GCTV ${selected.number} 지점의 전체 방향에 적용 · 모의 시험 · 새로고침하면 초기화`:'';
+    scope.textContent=selected?`GCTV ${selected.number}-${selected.directionNumber} 화면에만 적용 · 새로고침하면 초기화`:'';
     offline.hidden=!isOffline;lens.hidden=!isDirty;
     // SVGElement의 hidden 속성은 HTMLElement처럼 자동 반영되지 않는다.
     if(isDirty)lens.removeAttribute('hidden');else lens.setAttribute('hidden','');
-    live.textContent=fault?.warning?(isOffline?'영상 없음 · 입력 불가':'오염 영상 · 인식 불가 가정'):'영상 입력 가능 · AI 분석 연동 전(미실행)';
+    live.textContent=fault?.warning?(isOffline?'영상 없음 · 입력 불가':'오염 영상 · 인식 불가'):'영상 입력 가능 · AI 분석 연동 전(미실행)';
     footer.textContent=fault?.warning?`! ${label} · 분석 입력 불가`:'화각 임시 · 실제 가림 미검증';
     const faults=simulation.snapshot();
-    for(const element of summary) {element.hidden=!faults.length;element.textContent=`! CCTV 모의 장애 ${faults.length}곳 · 해당 지점 도로 인식 불가`;
+    for(const element of summary) {element.hidden=!faults.length;element.textContent=`! CCTV 장애 ${faults.length}화면 · 해당 화면 도로 인식 불가`;
       element.title=faults.map(item=>item.reason).join('\n');}
   }
   for(const [id,mode] of buttons) {
     const handler=()=>{
       if(disposed||busy||!selected)return;
-      try {const fault=simulation.set(selected.siteId,mode);render();onChange?.(selected.siteId,fault);}
+      try {const fault=simulation.set(selected.siteId,selected.directionId,mode);render();onChange?.(selected.siteId,selected.directionId,fault);}
       catch(error){if(onFailure)onFailure(error);else throw error;}
     };
     get(id).addEventListener('click',handler);cleanups.push(()=>get(id).removeEventListener('click',handler));
   }
   render();
   return {
-    selectSite(selection) {
+    selectView(selection) {
       if(disposed)return;
-      if(selection!==null && (!selection || typeof selection.siteId!=='string' || !Number.isInteger(selection.number) || selection.number<1)) {
-        throw new TypeError('CCTV 지점과 표시 번호가 필요합니다.');
+      if(selection!==null && (!selection || !Number.isInteger(selection.number) || selection.number<1
+          || !Number.isInteger(selection.directionNumber) || selection.directionNumber<1)) {
+        throw new TypeError('CCTV 화면과 표시 번호가 필요합니다.');
       }
-      if(selection)simulation.get(selection.siteId);
+      if(selection)simulation.get(selection.siteId,selection.directionId);
       selected=selection?{...selection}:null;render();
     },
     setBusy(value){if(typeof value!=='boolean')throw new TypeError('CCTV 조작 대기 상태가 필요합니다.');busy=value;render();},

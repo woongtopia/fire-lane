@@ -1,12 +1,14 @@
 // 장애 버튼의 합성 상태와 화면 효과만 검사한다. 실제 CCTV 고장·AI 결과는 아니다.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCctvFaultSimulation, CCTV_FAULT_MODES, drawLensObscuration,
+import { createCctvFaultSimulation, describeCctvFault, CCTV_FAULT_MODES, drawLensObscuration,
   LENS_OBSCURATION_REGIONS, LENS_OBSCURATION_OPAQUE_RADIUS } from "./fault-simulation.js";
 
-test("정상 가정도 실제 장비 정상·분석 완료·통행 가능 판정을 만들지 않는다", () => {
+test("정상 화면도 실제 장비 정상·분석 완료·통행 가능 판정을 만들지 않는다", () => {
   const faults = createCctvFaultSimulation();
-  const status = faults.get("site-a");
+  const status = faults.get("site-a", "direction-1");
+  assert.equal(status.site_id, "site-a");
+  assert.equal(status.direction_id, "direction-1");
   assert.equal(status.mode, CCTV_FAULT_MODES.NORMAL);
   assert.equal(status.warning, false);
   assert.equal(status.image_available, true);
@@ -16,20 +18,21 @@ test("정상 가정도 실제 장비 정상·분석 완료·통행 가능 판정
   assert.equal(status.is_actual_failure, false);
   assert.equal(status.analysis_status, "NOT_RUN");
   assert.equal(status.passability, null);
-  assert.match(status.reason, /확인/);
+  assert.match(status.reason, /AI 분석은 실행하지 않았습니다/);
+  assert.doesNotMatch(status.reason, /모의|가정/);
   assert.deepEqual(faults.snapshot(), []);
 });
 
-test("CCTV 고장과 이물질을 지점별로 구분하고 분석 미실행 사유를 남긴다", () => {
+test("같은 지점의 방향별 고장·이물질 상태를 독립적으로 구분한다", () => {
   const faults = createCctvFaultSimulation();
-  const offline = faults.set("site-a", "camera_offline");
-  const dirty = faults.set("site-b", "lens_obscured");
+  const offline = faults.set("site-a", "direction-1", "camera_offline");
+  const dirty = faults.set("site-a", "direction-2", "lens_obscured");
   assert.equal(offline.image_available, false);
   assert.equal(dirty.image_available, true);
   assert.equal(offline.reason_code, "SIMULATED_CAMERA_OFFLINE");
   assert.equal(dirty.reason_code, "SIMULATED_LENS_OBSCURED");
   assert.match(offline.reason, /입력 영상이 없어/);
-  assert.match(dirty.reason, /실제 영상 품질 측정이나 AI 분석 결과는 아닙니다/);
+  assert.match(dirty.reason, /렌즈 이물질로 화면이 가려져/);
   for (const status of [offline, dirty]) {
     assert.equal(status.warning, true);
     assert.equal(status.analysis_input_usable, false);
@@ -37,55 +40,95 @@ test("CCTV 고장과 이물질을 지점별로 구분하고 분석 미실행 사
     assert.equal(status.passability, null, "인식 불가를 도로 차단으로 바꾸지 않는다");
     assert.equal(status.is_mock, true);
     assert.equal(status.is_actual_failure, false);
+    assert.doesNotMatch(status.reason, /모의|가정/);
   }
-  assert.equal(faults.get("site-a").mode, "camera_offline");
-  assert.equal(faults.get("site-b").mode, "lens_obscured");
-  assert.equal(faults.get("site-c").warning, false);
-  assert.deepEqual(faults.snapshot().map((status) => status.site_id), ["site-a", "site-b"]);
+  assert.equal(faults.get("site-a", "direction-1").mode, "camera_offline");
+  assert.equal(faults.get("site-a", "direction-2").mode, "lens_obscured");
+  assert.equal(faults.get("site-a", "direction-3").warning, false);
+  assert.equal(faults.get("site-b", "direction-1").warning, false);
+  assert.deepEqual(faults.snapshot().map((status) => [status.site_id, status.direction_id]),
+    [["site-a", "direction-1"], ["site-a", "direction-2"]]);
 });
 
-test("복구는 해당 지점의 장애만 지우고 다른 지점 상태를 보존한다", () => {
+test("복구는 해당 방향만 지우고 같은 지점의 다른 방향과 다른 지점 상태를 보존한다", () => {
   const faults = createCctvFaultSimulation();
-  faults.set("site-a", "camera_offline");
-  faults.set("site-b", "lens_obscured");
-  const restored = faults.clear("site-a");
+  faults.set("site-a", "direction-1", "camera_offline");
+  faults.set("site-a", "direction-2", "lens_obscured");
+  faults.set("site-b", "direction-1", "lens_obscured");
+  const restored = faults.clear("site-a", "direction-1");
   assert.equal(restored.mode, "normal");
   assert.equal(restored.warning, false);
   assert.equal(restored.reason_code, "NO_SIMULATED_FAULT");
   assert.equal(restored.analysis_status, "NOT_RUN");
   assert.equal(restored.passability, null);
+  assert.equal(faults.get("site-a", "direction-2").mode, "lens_obscured");
+  assert.equal(faults.get("site-b", "direction-1").mode, "lens_obscured");
+  assert.deepEqual(faults.snapshot().map((status) => [status.site_id, status.direction_id]),
+    [["site-a", "direction-2"], ["site-b", "direction-1"]]);
+  faults.set("site-a", "direction-2", "normal");
   assert.deepEqual(faults.snapshot().map((status) => status.site_id), ["site-b"]);
-  faults.set("site-b", "normal");
+  faults.clear("site-b", "direction-1");
   assert.deepEqual(faults.snapshot(), []);
 });
 
 test("조회·스냅샷은 외부 수정으로 상태가 바뀌지 않고 이전 스냅샷도 유지한다", () => {
   const faults = createCctvFaultSimulation();
-  const before = faults.set("site-a", "camera_offline");
+  const before = faults.set("site-a", "direction-1", "camera_offline");
   const snapshot = faults.snapshot();
   assert.throws(() => { before.mode = "normal"; }, TypeError);
+  assert.throws(() => { before.direction_id = "direction-2"; }, TypeError);
   assert.throws(() => { snapshot[0].reason = "통행 가능"; }, TypeError);
   assert.throws(() => { snapshot.push({}); }, TypeError);
-  faults.set("site-a", "lens_obscured");
+  faults.set("site-a", "direction-1", "lens_obscured");
   assert.equal(snapshot[0].mode, "camera_offline");
-  assert.equal(faults.get("site-a").mode, "lens_obscured");
-  assert.notEqual(faults.get("site-a"), faults.get("site-a"));
+  assert.equal(faults.get("site-a", "direction-1").mode, "lens_obscured");
+  assert.notEqual(faults.get("site-a", "direction-1"), faults.get("site-a", "direction-1"));
 });
 
-test("유효하지 않은 지점·모드는 기존 장애 상태를 건드리지 않는다", () => {
+test("유효하지 않은 지점·방향·모드는 기존 장애 상태를 건드리지 않는다", () => {
   const faults = createCctvFaultSimulation();
-  faults.set("site-a", "camera_offline");
+  faults.set("site-a", "direction-1", "camera_offline");
   const before = faults.snapshot();
   for (const siteId of [undefined, null, 1, "", " ", " site-a", "site-a "]) {
-    assert.throws(() => faults.get(siteId), TypeError);
-    assert.throws(() => faults.set(siteId, "normal"), TypeError);
-    assert.throws(() => faults.clear(siteId), TypeError);
+    assert.throws(() => faults.get(siteId, "direction-1"), TypeError);
+    assert.throws(() => faults.set(siteId, "direction-1", "normal"), TypeError);
+    assert.throws(() => faults.clear(siteId, "direction-1"), TypeError);
+  }
+  for (const directionId of [undefined, null, 1, "", " ", " direction-1", "direction-1 "]) {
+    assert.throws(() => faults.get("site-a", directionId), TypeError);
+    assert.throws(() => faults.set("site-a", directionId, "normal"), TypeError);
+    assert.throws(() => faults.clear("site-a", directionId), TypeError);
   }
   for (const mode of [undefined, null, "offline", "", "__proto__", "toString", {}, 1,
     { toString() { return "normal"; } }]) {
-    assert.throws(() => faults.set("site-a", mode), TypeError);
+    assert.throws(() => faults.set("site-a", "direction-1", mode), TypeError);
   }
+  assert.throws(() => faults.set("site-a", "camera_offline"), TypeError, "구형 set 호출을 다른 방향의 장애로 기록하지 않는다");
   assert.deepEqual(faults.snapshot(), before);
+});
+
+test("구분 문자가 포함된 지점·방향 조합도 충돌하지 않는다", () => {
+  const faults = createCctvFaultSimulation();
+  faults.set("site:1", "north", "camera_offline");
+  faults.set("site", "1:north", "lens_obscured");
+  assert.equal(faults.get("site:1", "north").mode, "camera_offline");
+  assert.equal(faults.get("site", "1:north").mode, "lens_obscured");
+  faults.clear("site:1", "north");
+  assert.equal(faults.get("site", "1:north").mode, "lens_obscured");
+});
+
+test("촬영 상태 기술 함수는 방향을 기록하고 구형 호출의 null 방향도 지원한다", () => {
+  const legacy = describeCctvFault("site-a", "lens_obscured");
+  assert.equal(legacy.direction_id, null);
+  const current = describeCctvFault("site-a", "lens_obscured", "direction-2");
+  assert.equal(current.direction_id, "direction-2");
+  assert.equal(current.source_kind, "SIMULATION");
+  assert.equal(current.is_mock, true);
+  assert.equal(current.is_actual_failure, false);
+  assert.equal(current.analysis_status, "NOT_RUN");
+  assert.equal(current.passability, null);
+  assert.equal(describeCctvFault("site-a").mode, "normal");
+  assert.throws(() => describeCctvFault("site-a", "normal", " direction-1"), TypeError);
 });
 
 function canvasHarness({ failOnFill = false } = {}) {

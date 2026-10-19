@@ -832,7 +832,7 @@ async function initialize() {
   const cameraOptions=new Map();
   cameras.forEach((camera,i)=>roadSites.get(camera.id).directions.forEach((direction,j)=>{
     const key=direction.id,title=`GCTV ${i+1}-${j+1} · ${direction.label}`;
-    cameraOptions.set(key,{camera,direction,title,number:i+1});
+    cameraOptions.set(key,{camera,direction,title,number:i+1,directionNumber:j+1});
     if (!integrated) {
       const option=document.createElement('option');option.value=key;option.textContent=title;$('camera').append(option);
     }
@@ -841,17 +841,17 @@ async function initialize() {
   const folderButton=$('open-capture-folder');
   const faultSimulation=createCctvFaultSimulation();
   let faultControls=null,cameraPicker=null;
-  const captureUi={ready:false,busy:false,folderBusy:false,selected:false,number:null,siteId:null,
+  const captureUi={ready:false,busy:false,folderBusy:false,selected:false,number:null,siteId:null,directionId:null,
     availabilityMessage:'저장 설정을 확인하고 있습니다.',availabilityState:'loading'};
   const showSelectedInputStatus=()=>{
     if(!captureStatus || captureUi.busy || captureUi.folderBusy)return;
-    const fault=captureUi.siteId ? faultSimulation.get(captureUi.siteId) : null;
+    const fault=captureUi.siteId && captureUi.directionId ? faultSimulation.get(captureUi.siteId,captureUi.directionId) : null;
     captureStatus.textContent=fault?.warning ? fault.reason : captureUi.availabilityMessage;
     captureStatus.dataset.state=fault?.warning?'error':captureUi.availabilityState;
   };
   const syncCaptureButton=()=>{
     const disabled=failed || disposed || !captureUi.ready || captureUi.busy || captureUi.folderBusy || !captureUi.selected;
-    const fault=captureUi.siteId ? faultSimulation.get(captureUi.siteId) : null;
+    const fault=captureUi.siteId && captureUi.directionId ? faultSimulation.get(captureUi.siteId,captureUi.directionId) : null;
     if(captureButton) {
       captureButton.disabled=disabled || fault?.image_available===false;
       captureButton.textContent=fault?.mode==='lens_obscured'?'오염 CCTV 화면 저장':'CCTV 화면 저장';
@@ -865,6 +865,7 @@ async function initialize() {
       captureStatus.textContent='진행 중인 배치를 확정하거나 취소한 뒤 촬영해 주세요.';
       captureStatus.dataset.state='error';return;
     }
+    const startedSiteId=captureUi.siteId,startedDirectionId=captureUi.directionId;
     captureUi.busy=true;syncCaptureButton();
     captureStatus.textContent='선택한 가상 시점과 도로면 마스크를 촬영하고 있습니다.';captureStatus.dataset.state='loading';
     let captureStage='촬영 조건 확인';
@@ -873,7 +874,7 @@ async function initialize() {
       const selection=display.getSelectedCapture();
       const option=cameraOptions.get(selection.directionId);
       if(!option)throw new Error('선택한 GCTV 방향을 찾지 못했습니다.');
-      const fault=faultSimulation.get(selection.siteId);
+      const fault=faultSimulation.get(selection.siteId,selection.directionId);
       if(!fault.image_available)throw new Error(fault.reason);
       const metadata=buildCaptureMetadata({selection,gctvNumber:option.number,
         placementSnapshot:state.snapshot(),site,cameraData,appearanceMode:view.getGisAppearance(),
@@ -891,12 +892,16 @@ async function initialize() {
       if(!disposed){captureStatus.textContent=`촬영 저장 실패 · ${captureStage} · ${error.message}`;captureStatus.dataset.state='error';}
     } finally {
       captureUi.busy=false;
-      if(!disposed)syncCaptureButton();
+      if(!disposed) {
+        syncCaptureButton();
+        if(captureUi.siteId!==startedSiteId || captureUi.directionId!==startedDirectionId)showSelectedInputStatus();
+      }
     }
   };
   const openSelectedFolder=async()=>{
     if(!captureUi.ready || captureUi.busy || captureUi.folderBusy || !captureUi.selected || failed || disposed)return;
     const number=captureUi.number;
+    const startedSiteId=captureUi.siteId,startedDirectionId=captureUi.directionId;
     captureUi.folderBusy=true;syncCaptureButton();
     captureStatus.textContent=`GCTV ${number} 저장 폴더를 열고 있습니다.`;captureStatus.dataset.state='loading';
     try {
@@ -908,7 +913,10 @@ async function initialize() {
       if(!disposed){captureStatus.textContent=`폴더 열기 실패 · ${error.message}`;captureStatus.dataset.state='error';}
     } finally {
       captureUi.folderBusy=false;
-      if(!disposed)syncCaptureButton();
+      if(!disposed) {
+        syncCaptureButton();
+        if(captureUi.siteId!==startedSiteId || captureUi.directionId!==startedDirectionId)showSelectedInputStatus();
+      }
     }
   };
   if(folderButton && captureStatus)listen(folderButton,'click',()=>{void openSelectedFolder();});
@@ -932,14 +940,15 @@ async function initialize() {
     if (failed || disposed) return;
     const selected=cameraOptions.get(key);
     captureUi.selected=Boolean(selected);captureUi.number=selected?.number??null;
-    captureUi.siteId=selected?.camera.id??null;syncCaptureButton();
+    captureUi.siteId=selected?.camera.id??null;captureUi.directionId=selected?.direction.id??null;syncCaptureButton();
     $('preview-card').hidden=!selected;
     if (selected) {
       const {config,pose}=display.select(selected.camera.id,selected.direction.id);
       if (previewCard) previewCard.show({...selected,roadSite:roadSites.get(selected.camera.id),data:cameraData,config,pose});
       else $('preview-title').textContent=selected.title;
     }
-    faultControls?.selectSite(selected?{siteId:selected.camera.id,number:selected.number}:null);
+    faultControls?.selectView(selected?{siteId:selected.camera.id,directionId:selected.direction.id,
+      number:selected.number,directionNumber:selected.directionNumber}:null);
     showSelectedInputStatus();
     display.setFrustumVisible(false);
     for (const {camera,el} of cameraLabels) el.setAttribute('aria-pressed',String(camera.id===selected?.camera.id));
@@ -993,12 +1002,19 @@ async function initialize() {
       cleanups.push(()=>el.remove());
     });
     faultControls=bindCctvFaultControls({root:document.body,simulation:faultSimulation,onFailure:fail,
-      onChange:(siteId,fault)=>{
-        cameraPicker.setSiteWarning(siteId,fault);
+      onChange:(siteId,directionId,fault)=>{
+        cameraPicker.setDirectionWarning(siteId,directionId,fault);
         for(const {camera,el,number} of cameraLabels)if(camera.id===siteId) {
-          el.dataset.faultMode=fault.mode;el.textContent=`GCTV ${number}${fault.warning?' !':''}`;
-          el.title=`원본 GIS 위치 · ${camera.label} · ${fault.warning?fault.reason:'클릭하면 가상 시점 보기'}`;
-          el.setAttribute('aria-label',`${el.textContent} · ${fault.warning?fault.reason:camera.label}`);
+          const faults=faultSimulation.snapshot().filter(item=>item.site_id===siteId);
+          const modes=new Set(faults.map(item=>item.mode));
+          const details=faults.map(item=>{
+            const option=cameraOptions.get(item.direction_id);
+            return `GCTV ${number}-${option.directionNumber} · ${item.mode==='camera_offline'?'고장':'오염'} · ${item.reason}`;
+          }).join('\n');
+          el.dataset.faultMode=modes.size>1?'mixed':faults[0]?.mode??'normal';
+          el.dataset.faultCount=String(faults.length);el.textContent=`GCTV ${number}${faults.length?` ! ${faults.length}화면`:''}`;
+          el.title=`원본 GIS 위치 · ${camera.label} · ${faults.length?details:'클릭하면 가상 시점 보기'}`;
+          el.setAttribute('aria-label',`${el.textContent} · ${faults.length?details:camera.label}`);
         }
         showSelectedInputStatus();syncCaptureButton();view.render();
       }});

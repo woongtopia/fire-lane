@@ -218,7 +218,7 @@ test("invalid aspect and a lost main context reject before starting another WebG
 
 test("simulated offline cameras reject before accessing graphics or allocating any canvas", async () => {
   const h = harness({ includeRoadMask: true });
-  h.input.faultSimulation = describeCctvFault("gis-1", "camera_offline");
+  h.input.faultSimulation = describeCctvFault("gis-1", "camera_offline", "gis-1:north");
   h.input.renderer.getContext = () => assert.fail("offline must not access graphics");
   await assert.rejects(captureCctvFrame(h.input), (error) => {
     assert.equal(error.code, "SIMULATED_CAMERA_OFFLINE");
@@ -232,7 +232,7 @@ test("simulated offline cameras reject before accessing graphics or allocating a
 
 test("normal simulation leaves the image unchanged and unknown fault modes cannot silently capture", async () => {
   const h = harness();
-  h.input.faultSimulation = describeCctvFault("gis-1", "normal");
+  h.input.faultSimulation = describeCctvFault("gis-1", "normal", "gis-1:south");
   await captureCctvFrame(h.input);
   assert.equal(h.calls.includes("lensGradient"), false);
   assert.equal(h.calls.includes("getImageData"), false);
@@ -244,7 +244,7 @@ test("normal simulation leaves the image unchanged and unknown fault modes canno
 
 test("lens simulation composites RGB and removes only opaque mask regions before encoding without changing the display", async () => {
   const h = harness({ includeRoadMask: true, deferBlob: true, maskAllRoad: true });
-  h.input.faultSimulation = describeCctvFault("gis-1", "lens_obscured");
+  h.input.faultSimulation = describeCctvFault("gis-1", "lens_obscured", "gis-1:north");
   const pending = captureCctvFrame(h.input);
   assert.deepEqual(h.state(), h.before);
   assert.equal(h.calls.filter((step) => step === "lensFill").length, LENS_OBSCURATION_REGIONS.length);
@@ -271,7 +271,7 @@ test("lens simulation composites RGB and removes only opaque mask regions before
 test("failed lens compositing restores the scene and releases both RGB and mask resources", async () => {
   for (const failAt of ["lensFill", "getImageData"]) {
     const h = harness({ includeRoadMask: true, failAt });
-    h.input.faultSimulation = describeCctvFault("gis-1", "lens_obscured");
+    h.input.faultSimulation = describeCctvFault("gis-1", "lens_obscured", "gis-1:north");
     await assert.rejects(captureCctvFrame(h.input), (error) => error === h.failure);
     assert.deepEqual(h.state(), h.before);
     assert.ok(h.targets.every((target) => target.disposed));

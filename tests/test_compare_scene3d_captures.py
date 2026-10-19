@@ -23,7 +23,8 @@ def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1, fault=None) -> 
     doc = {"schema": "firelane.local-cctv-capture.v2" if mask else "firelane.local-cctv-capture.v1",
            "source_kind": "simulation", "filename": image.name, "image_sha256": image_hash,
            "width": 2, "height": 2, "metadata": {
-               "camera": {"config": {"fov": 90}, "pose": {"x": camera_x}}, "scene": scene,
+               "camera": {"site_id": "test-camera", "direction_id": "test-camera:north",
+                          "config": {"fov": 90}, "pose": {"x": camera_x}}, "scene": scene,
                "placement_snapshot": {"placements": []}}}
     if fault is not None:
         doc["metadata"]["fault_simulation"] = fault
@@ -113,6 +114,65 @@ def test_legacy_and_explicit_normal_fault_capture_conditions_match(tmp_path):
     assert report["conditions"] == {"status": "MATCH", "different_fields": []}
     assert report["reason"] == "PINNED_LOCAL_MODEL_MISSING_OR_INVALID"
     assert report["cases"]["before"]["conditions"]["fault_simulation"] == {"mode": "normal"}
+
+
+@pytest.mark.parametrize("direction", ["test-camera:north", None])
+@pytest.mark.parametrize("mode", ["normal", "lens_obscured"])
+def test_screen_scoped_and_legacy_null_fault_identities_load_without_changing_effect_conditions(tmp_path, direction, mode):
+    fault = lens_fault() if mode == "lens_obscured" else {"site_id": "test-camera", "mode": mode}
+    fault["direction_id"] = direction
+    loaded = comparison.load_capture(capture(tmp_path, "scoped", fault=fault))
+    condition = loaded["conditions"]
+    assert condition["camera"]["site_id"] == "test-camera"
+    assert condition["camera"]["direction_id"] == "test-camera:north"
+    assert condition["fault_simulation"]["mode"] == mode
+    if mode == "lens_obscured":
+        assert condition["fault_simulation"]["effect"] == fault["effect"]
+
+
+@pytest.mark.parametrize(("field", "value", "reason"), [
+    ("site_id", "another-camera", "CCTV_FAULT_SITE_MISMATCH"),
+    ("direction_id", "test-camera:south", "CCTV_FAULT_DIRECTION_MISMATCH"),
+])
+@pytest.mark.parametrize("mode", ["normal", "lens_obscured"])
+def test_fault_identity_cannot_name_a_different_camera_or_screen(tmp_path, field, value, reason, mode):
+    fault = lens_fault() if mode == "lens_obscured" else {"site_id": "test-camera", "mode": mode}
+    fault["direction_id"] = "test-camera:north"
+    fault[field] = value
+    path = capture(tmp_path, "wrong-screen", fault=fault)
+    with pytest.raises(comparison.ComparisonError, match=reason):
+        comparison.load_capture(path)
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("site_id", None), ("site_id", ""), ("site_id", " test-camera"), ("site_id", 1),
+    ("direction_id", ""), ("direction_id", "test-camera:north "), ("direction_id", True),
+    ("direction_id", []),
+])
+def test_fault_identity_rejects_explicit_invalid_identifiers(tmp_path, field, value):
+    fault = {"mode": "normal", "site_id": "test-camera", "direction_id": "test-camera:north", field: value}
+    with pytest.raises(comparison.ComparisonError, match="INVALID_CCTV_FAULT_IDENTITY"):
+        comparison.load_capture(capture(tmp_path, "invalid-identity", fault=fault))
+
+
+def test_screen_scoped_fault_requires_site_identity_but_legacy_unscoped_normal_remains_compatible(tmp_path):
+    old = comparison.load_capture(capture(tmp_path, "old", fault={"mode": "normal"}))
+    assert old["conditions"]["fault_simulation"] == {"mode": "normal"}
+    path = capture(tmp_path, "missing-site", fault={"mode": "normal", "direction_id": "test-camera:north"})
+    with pytest.raises(comparison.ComparisonError, match="INVALID_CCTV_FAULT_IDENTITY"):
+        comparison.load_capture(path)
+
+
+def test_fault_screen_mismatch_stops_comparison_before_model_or_worker(tmp_path, monkeypatch):
+    before = capture(tmp_path, "before")
+    after = capture(tmp_path, "after", fault={"mode": "normal", "site_id": "test-camera",
+                                              "direction_id": "test-camera:south"})
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda *_: pytest.fail("must not check model"))
+    monkeypatch.setattr(comparison, "run_worker", lambda *_: pytest.fail("must not run"))
+    report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 10)
+    assert report["status"] == "NOT_RUN"
+    assert report["reason"] == "CCTV_FAULT_DIRECTION_MISMATCH"
+    assert report["width_accuracy"] is report["passability"] is None
 
 
 def test_normal_and_obscured_inputs_refuse_comparison_before_model_or_worker(tmp_path, monkeypatch):

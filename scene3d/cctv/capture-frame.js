@@ -125,7 +125,8 @@ export function flipRgbaRows(pixels, width, height) {
  */
 export async function captureCctvFrame({ THREE, renderer, scene, camera, hiddenObjects = [], includeRoadMask = false,
   faultSimulation = null }) {
-  const fault = faultSimulation === null ? null : describeCctvFault(faultSimulation.site_id, faultSimulation.mode);
+  const fault = faultSimulation === null ? null
+    : describeCctvFault(faultSimulation.site_id, faultSimulation.mode, faultSimulation.direction_id);
   const faultMode = fault?.mode ?? CCTV_FAULT_MODES.NORMAL;
   if (faultMode === CCTV_FAULT_MODES.CAMERA_OFFLINE) {
     const error = new Error(fault.reason);

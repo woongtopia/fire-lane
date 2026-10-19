@@ -1,4 +1,4 @@
-/* 지점별 CCTV 장애 가정. 실제 장비 상태·영상 품질 측정·AI 판정과 구분한다. */
+/* CCTV 지점·방향별 장애 시험 상태. 실제 장비 상태·영상 품질 측정·AI 판정과 구분한다. */
 export const CCTV_FAULT_MODES = Object.freeze({
   NORMAL: "normal", CAMERA_OFFLINE: "camera_offline", LENS_OBSCURED: "lens_obscured",
 });
@@ -6,17 +6,17 @@ export const CCTV_FAULT_MODES = Object.freeze({
 const DETAILS = Object.freeze({
   normal: Object.freeze({
     warning: false, reason_code: "NO_SIMULATED_FAULT",
-    reason: "장애 가정이 없습니다. 실제 CCTV 상태나 분석 결과를 확인한 것은 아닙니다.",
+    reason: "영상 입력이 가능합니다. AI 분석은 실행하지 않았습니다.",
     image_available: true, analysis_input_usable: true,
   }),
   camera_offline: Object.freeze({
     warning: true, reason_code: "SIMULATED_CAMERA_OFFLINE",
-    reason: "CCTV 고장을 가정해 영상을 제공하지 않습니다. 입력 영상이 없어 해당 지점의 도로 인식을 실행할 수 없습니다.",
+    reason: "CCTV 고장으로 영상 입력이 없습니다. 입력 영상이 없어 해당 화면의 도로 인식을 실행할 수 없습니다.",
     image_available: false, analysis_input_usable: false,
   }),
   lens_obscured: Object.freeze({
     warning: true, reason_code: "SIMULATED_LENS_OBSCURED",
-    reason: "렌즈 이물질로 도로를 인식할 수 없는 상황을 가정했습니다. 실제 영상 품질 측정이나 AI 분석 결과는 아닙니다.",
+    reason: "렌즈 이물질로 화면이 가려져 해당 화면의 도로를 인식할 수 없습니다. AI 분석은 실행하지 않았습니다.",
     image_available: true, analysis_input_usable: false,
   }),
 });
@@ -27,35 +27,53 @@ function validateSiteId(siteId) {
   }
 }
 
-export function describeCctvFault(siteId, mode = CCTV_FAULT_MODES.NORMAL) {
+function validateDirectionId(directionId) {
+  if (typeof directionId !== "string" || directionId.trim().length === 0 || directionId.trim() !== directionId) {
+    throw new TypeError("비어 있지 않은 CCTV 방향 ID가 필요합니다.");
+  }
+}
+
+export function describeCctvFault(siteId, mode = CCTV_FAULT_MODES.NORMAL, directionId = null) {
   validateSiteId(siteId);
+  if (directionId !== null) validateDirectionId(directionId);
   if (typeof mode !== "string" || !Object.hasOwn(DETAILS, mode)) {
-    throw new TypeError("지원하지 않는 CCTV 장애 가정입니다.");
+    throw new TypeError("지원하지 않는 CCTV 장애 상태입니다.");
   }
   return Object.freeze({
-    site_id: siteId, mode, source_kind: "SIMULATION", is_mock: true, is_actual_failure: false,
+    site_id: siteId, direction_id: directionId, mode, source_kind: "SIMULATION", is_mock: true, is_actual_failure: false,
     ...DETAILS[mode], analysis_status: "NOT_RUN", passability: null,
   });
 }
 
-/** 메모리 안에서만 유지하며 모든 방향에 같은 지점 장애를 적용한다. */
+/** 메모리 안에서만 유지하며 같은 지점 안에서도 각 방향의 장애를 독립적으로 적용한다. */
 export function createCctvFaultSimulation() {
   const modes = new Map();
-  function get(siteId) {
-    return describeCctvFault(siteId, modes.get(siteId) ?? CCTV_FAULT_MODES.NORMAL);
+  function get(siteId, directionId) {
+    validateSiteId(siteId);
+    validateDirectionId(directionId);
+    return describeCctvFault(siteId, modes.get(siteId)?.get(directionId) ?? CCTV_FAULT_MODES.NORMAL, directionId);
   }
-  function set(siteId, mode) {
+  function set(siteId, directionId, mode) {
+    validateSiteId(siteId);
+    validateDirectionId(directionId);
     // 조회 기본값과 달리 모드 누락을 복구 요청으로 취급하지 않는다.
-    if (mode === undefined) throw new TypeError("CCTV 장애 가정 모드를 지정해야 합니다.");
-    const status = describeCctvFault(siteId, mode);
-    if (mode === CCTV_FAULT_MODES.NORMAL) modes.delete(siteId);
-    else modes.set(siteId, mode);
+    if (mode === undefined) throw new TypeError("CCTV 장애 상태를 지정해야 합니다.");
+    const status = describeCctvFault(siteId, mode, directionId);
+    if (mode === CCTV_FAULT_MODES.NORMAL) {
+      const directions = modes.get(siteId);
+      directions?.delete(directionId);
+      if (directions?.size === 0) modes.delete(siteId);
+    } else {
+      if (!modes.has(siteId)) modes.set(siteId, new Map());
+      modes.get(siteId).set(directionId, mode);
+    }
     return status;
   }
   return Object.freeze({
-    get, set, clear(siteId) { return set(siteId, CCTV_FAULT_MODES.NORMAL); },
-    // 정상 지점을 장애 목록으로 오해하지 않도록 현재 가정한 장애만 반환한다.
-    snapshot() { return Object.freeze([...modes].map(([siteId, mode]) => describeCctvFault(siteId, mode))); },
+    get, set, clear(siteId, directionId) { return set(siteId, directionId, CCTV_FAULT_MODES.NORMAL); },
+    // 정상 화면을 장애 목록으로 오해하지 않도록 현재 장애 화면만 반환한다.
+    snapshot() { return Object.freeze([...modes].flatMap(([siteId, directions]) =>
+      [...directions].map(([directionId, mode]) => describeCctvFault(siteId, mode, directionId)))); },
   });
 }
 

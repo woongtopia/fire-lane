@@ -445,9 +445,16 @@ test('cleanup disables only picker and direction controls and removes only its l
   assert.equal(vehicleClicks, 1);
 });
 
-const fault = (mode, reason = '합성 CCTV 장애 사유') => ({mode, warning: mode !== 'normal', is_mock: true, reason});
+const fault = (siteId, directionNumber, mode, reason = '합성 CCTV 장애 사유') => ({
+  site_id: siteId, direction_id: `${siteId}:direction-${directionNumber}`,
+  mode, warning: mode !== 'normal', is_mock: true, reason,
+});
+const setFault = (f, siteId, directionNumber, mode, reason) => {
+  const status = fault(siteId, directionNumber, mode, reason);
+  return f.picker.setDirectionWarning(siteId, status.direction_id, status);
+};
 
-test('mock warnings mark every direction without selecting, moving focus, scrolling or closing the list', (t) => {
+test('one direction warning preserves selection, focus, scroll and disclosure without affecting sibling views', (t) => {
   const f = fixture(t);
   f.picker.selectSite('site-alpha');
   bubble(f.direction(2), 'click');
@@ -456,8 +463,8 @@ test('mock warnings mark every direction without selecting, moving focus, scroll
   f.elements['camera-results'].scrollTop = 91;
   const selections = f.selections.length;
   const reason = '<img src=x onerror="throw 1"> & 원문 사유';
-  const input = fault('camera_offline', reason);
-  assert.equal(f.picker.setSiteWarning('site-alpha', input), true);
+  const input = fault('site-alpha', 3, 'camera_offline', reason);
+  assert.equal(f.picker.setDirectionWarning('site-alpha', input.direction_id, input), true);
   input.reason = '외부 변경';
   assert.equal(f.selections.length, selections);
   assert.equal(f.chosen(), f.direction(2));
@@ -465,16 +472,17 @@ test('mock warnings mark every direction without selecting, moving focus, scroll
   assert.equal(f.elements['camera-results-disclosure'].open, true);
   assert.equal(f.elements['camera-results'].scrollTop, 91);
   const site = f.siteButton('site-alpha');
-  assert.match(site.querySelector('strong').textContent, /! 모의 고장/);
+  assert.match(site.querySelector('strong').textContent, /! 장애 1화면/);
   assert.equal(site.dataset.faultMode, 'camera_offline');
-  assert.ok(site.title.includes(reason));
+  assert.equal(site.dataset.faultCount, '1');
+  assert.ok(site.title.includes(`GCTV 1-3 고장: ${reason}`));
   assert.equal(site.getAttribute('aria-label'), site.title);
   assert.equal(site.children.length, 2, 'reason strings do not become HTML');
-  for (const button of f.directionRoot.children) {
-    assert.match(button.querySelector('strong').textContent, /! 모의 고장/);
-    assert.equal(button.dataset.faultMode, 'camera_offline');
-    assert.ok(button.title.includes(reason));
-    assert.ok(button.getAttribute('aria-label').includes(reason));
+  for (const [i, button] of f.directionRoot.children.entries()) {
+    assert.equal(button.querySelector('strong').textContent, `GCTV 1-${i + 1}${i === 2 ? ' · ! 고장' : ''}`);
+    assert.equal(button.dataset.faultMode, i === 2 ? 'camera_offline' : undefined);
+    assert.equal(button.title.includes(reason), i === 2);
+    assert.equal(button.getAttribute('aria-label').includes(reason), i === 2);
     assert.equal(button.children.length, 2);
   }
   f.search('첫길');
@@ -482,21 +490,48 @@ test('mock warnings mark every direction without selecting, moving focus, scroll
   assert.equal(f.selections.length, selections);
 });
 
-test('warnings stay isolated by site across filtering, site switches and remembered directions', (t) => {
+test('mixed faults on one site aggregate each view and recovery removes only the requested direction', (t) => {
+  const f = fixture(t);
+  f.picker.selectSite('site-alpha');
+  setFault(f, 'site-alpha', 1, 'camera_offline', '북쪽 영상 없음');
+  f.siteButton('site-alpha').focus();
+  setFault(f, 'site-alpha', 3, 'lens_obscured', '남쪽 렌즈 오염');
+  const site = f.siteButton('site-alpha');
+  assert.equal(f.doc.activeElement, site, 'result-button focus survives its warning refresh');
+  assert.equal(site.dataset.faultMode, 'mixed');
+  assert.equal(site.dataset.faultCount, '2');
+  assert.match(site.querySelector('strong').textContent, /! 장애 2화면/);
+  assert.ok(site.title.includes('GCTV 1-1 고장: 북쪽 영상 없음'));
+  assert.ok(site.title.includes('GCTV 1-3 오염: 남쪽 렌즈 오염'));
+  assert.equal(f.direction(0).dataset.faultMode, 'camera_offline');
+  assert.equal(f.direction(2).dataset.faultMode, 'lens_obscured');
+  assert.equal(f.direction(1).dataset.faultMode, undefined);
+  assert.equal(f.direction(3).dataset.faultMode, undefined);
+  setFault(f, 'site-alpha', 1, 'normal');
+  assert.equal(f.siteButton('site-alpha').dataset.faultCount, '1');
+  assert.equal(f.siteButton('site-alpha').dataset.faultMode, 'lens_obscured');
+  assert.equal(f.siteButton('site-alpha').title.includes('북쪽 영상 없음'), false);
+  assert.ok(f.siteButton('site-alpha').title.includes('GCTV 1-3 오염'));
+  assert.equal(f.direction(0).dataset.faultMode, undefined);
+  assert.equal(f.direction(2).dataset.faultMode, 'lens_obscured');
+});
+
+test('direction warnings stay isolated by site across filtering and remembered direction switches', (t) => {
   const f = fixture(t);
   f.picker.selectSite('site-alpha');
   bubble(f.direction(3), 'click');
-  f.picker.setSiteWarning('site-alpha', fault('camera_offline'));
+  setFault(f, 'site-alpha', 1, 'camera_offline');
   const originalDirections = [...f.directionRoot.children];
   f.search('둘길');
-  f.picker.setSiteWarning('site-beta', fault('lens_obscured', '합성 렌즈 오염'));
+  setFault(f, 'site-beta', 2, 'lens_obscured', '합성 렌즈 오염');
   assert.deepEqual(f.directionRoot.children, originalDirections, 'other-site warnings do not recreate directions');
-  assert.match(f.siteButton('site-beta').querySelector('strong').textContent, /! 모의 오염/);
+  assert.match(f.siteButton('site-beta').querySelector('strong').textContent, /! 장애 1화면/);
   f.picker.selectSite('site-beta');
-  for (const button of f.directionRoot.children) assert.equal(button.dataset.faultMode, 'lens_obscured');
+  assert.equal(f.direction(0).dataset.faultMode, undefined);
+  assert.equal(f.direction(1).dataset.faultMode, 'lens_obscured');
   bubble(f.direction(1), 'click');
   const betaDirections = [...f.directionRoot.children];
-  f.picker.setSiteWarning('site-alpha', fault('normal'));
+  setFault(f, 'site-alpha', 1, 'normal');
   assert.deepEqual(f.directionRoot.children, betaDirections);
   f.search('');
   assert.equal(f.siteButton('site-alpha').dataset.faultMode, undefined);
@@ -509,16 +544,17 @@ test('warnings stay isolated by site across filtering, site switches and remembe
   assert.equal(f.chosen().dataset.faultMode, 'lens_obscured');
 });
 
-test('an off-page warning survives pagination and search without changing the selected site', (t) => {
+test('an off-page direction warning survives pagination and search without changing selection', (t) => {
   const f = fixture(t, [4, 2, 0], 25);
   f.picker.selectSite('site-alpha');
   const selected = f.chosen(), selections = f.selections.length;
   assert.equal(f.siteButton('site-extra-25'), undefined);
-  f.picker.setSiteWarning('site-extra-25', fault('camera_offline'));
+  setFault(f, 'site-extra-25', 2, 'camera_offline');
   assert.equal(f.chosen(), selected);
   bubble(f.elements['camera-next'], 'click');
   assert.equal(f.elements['camera-page'].textContent, '2 / 2페이지');
-  assert.equal(f.siteButton('site-extra-25').dataset.faultMode, 'camera_offline');
+  assert.equal(f.siteButton('site-extra-25').dataset.faultCount, '1');
+  assert.ok(f.siteButton('site-extra-25').title.includes('GCTV 25-2 고장'));
   f.search('GCTV 25');
   assert.equal(f.siteButton('site-extra-25').dataset.faultMode, 'camera_offline');
   bubble(f.elements['camera-clear'], 'click');
@@ -528,22 +564,23 @@ test('an off-page warning survives pagination and search without changing the se
   assert.equal(f.selections.length, selections);
 });
 
-test('clearing a warning restores the original labels and keeps a faulted site selectable', (t) => {
+test('clearing the last warning restores original labels and keeps faulted views selectable', (t) => {
   const f = fixture(t);
   f.picker.selectSite('site-alpha');
   const expectedSite = f.siteButton('site-alpha').title;
   const original = f.directionRoot.children.map((button) => ({
     name: button.querySelector('strong').textContent, title: button.title, aria: button.getAttribute('aria-label'),
   }));
-  f.picker.setSiteWarning('site-alpha', fault('camera_offline'));
+  setFault(f, 'site-alpha', 1, 'camera_offline');
   assert.equal(f.siteButton('site-alpha').disabled, false, 'warnings do not prevent inspecting the affected site');
   assert.equal(f.direction(0).disabled, false);
   bubble(f.direction(2), 'click');
   assert.equal(f.chosen(), f.direction(2));
   const selections = f.selections.length;
-  assert.equal(f.picker.setSiteWarning('site-alpha', fault('normal')), true);
+  assert.equal(setFault(f, 'site-alpha', 1, 'normal'), true);
   assert.equal(f.siteButton('site-alpha').title, expectedSite);
   assert.equal(f.siteButton('site-alpha').dataset.faultMode, undefined);
+  assert.equal(f.siteButton('site-alpha').dataset.faultCount, undefined);
   assert.equal(f.siteButton('site-alpha').getAttribute('aria-label'), null);
   for (const [index, button] of f.directionRoot.children.entries()) {
     assert.equal(button.querySelector('strong').textContent, original[index].name);
@@ -555,29 +592,34 @@ test('clearing a warning restores the original labels and keeps a faulted site s
   assert.equal(f.selections.length, selections);
 });
 
-test('invalid warning updates preserve the prior DOM and unknown IDs never create entries', (t) => {
-  const f = fixture(t);
-  f.picker.selectSite('site-alpha');
-  f.picker.setSiteWarning('site-alpha', fault('lens_obscured'));
-  const directions = [...f.directionRoot.children], result = f.siteButton('site-alpha');
-  for (const invalid of [null, {}, fault('unknown'), {...fault('camera_offline'), is_mock: false},
-    {...fault('camera_offline'), warning: false}, {...fault('camera_offline'), reason: null}]) {
-    assert.throws(() => f.picker.setSiteWarning('site-alpha', invalid), TypeError);
+test('invalid states and mismatched IDs preserve warnings and unknown directions never create entries', (t) => {
+  const f = fixture(t), siteId = 'site-alpha', directionId = 'site-alpha:direction-1';
+  f.picker.selectSite(siteId);
+  setFault(f, siteId, 1, 'lens_obscured');
+  const directions = [...f.directionRoot.children], result = f.siteButton(siteId);
+  const valid = fault(siteId, 1, 'camera_offline');
+  for (const invalid of [null, {}, {...valid, mode: 'unknown'}, {...valid, is_mock: false},
+    {...valid, warning: false}, {...valid, reason: null}, {...valid, site_id: 'site-beta'},
+    {...valid, direction_id: 'site-alpha:direction-2'}, {...valid, direction_id: null}]) {
+    assert.throws(() => f.picker.setDirectionWarning(siteId, directionId, invalid), TypeError);
   }
-  assert.equal(f.picker.setSiteWarning('missing-site', fault('camera_offline')), false);
-  assert.equal(f.siteButton('site-alpha'), result);
+  for (const [site, direction] of [['missing-site', directionId], [siteId, 'missing-direction'],
+    [siteId, 'site-beta:direction-1'], ['site-empty', 'site-empty:direction-1'], [siteId, null]]) {
+    assert.equal(f.picker.setDirectionWarning(site, direction, valid), false);
+  }
+  assert.equal(f.siteButton(siteId), result);
   assert.deepEqual(f.directionRoot.children, directions);
   assert.equal(f.chosen().dataset.faultMode, 'lens_obscured');
 });
 
-test('warning updates after disposal leave disabled DOM and selection untouched', (t) => {
+test('direction warning updates after disposal leave DOM and selection untouched', (t) => {
   const f = fixture(t);
   f.picker.selectSite('site-alpha');
-  f.picker.setSiteWarning('site-alpha', fault('camera_offline'));
+  setFault(f, 'site-alpha', 1, 'camera_offline');
   f.picker.dispose();
   const directions = [...f.directionRoot.children], result = f.siteButton('site-alpha'), selections = f.selections.length;
-  assert.equal(f.picker.setSiteWarning('site-alpha', fault('normal')), false);
-  assert.equal(f.picker.setSiteWarning('site-alpha', null), false);
+  assert.equal(setFault(f, 'site-alpha', 1, 'normal'), false);
+  assert.equal(f.picker.setDirectionWarning('site-alpha', 'site-alpha:direction-1', null), false);
   assert.equal(f.siteButton('site-alpha'), result);
   assert.deepEqual(f.directionRoot.children, directions);
   assert.equal(f.chosen().disabled, true);

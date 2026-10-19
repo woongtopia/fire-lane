@@ -55,8 +55,15 @@ export async function openCaptureFolder({ gctvNumber, fetcher = fetch }) {
 export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot, site, cameraData,
   appearanceMode, appearanceRevision = null, roadMask = false, capturedAt = new Date().toISOString(),
   faultSimulation = null }) {
-  const fault = faultSimulation === null ? null : describeCctvFault(faultSimulation.site_id, faultSimulation.mode);
-  if (fault && fault.site_id !== selection.siteId) throw new Error("촬영 지점과 CCTV 장애 가정의 지점이 다릅니다.");
+  const fault = faultSimulation === null ? null
+    : describeCctvFault(faultSimulation.site_id, faultSimulation.mode, faultSimulation.direction_id);
+  if (fault && fault.site_id !== selection.siteId) throw new Error("촬영 지점과 CCTV 장애 상태의 지점이 다릅니다.");
+  if (fault && typeof fault.direction_id !== "string") {
+    throw new Error("CCTV 장애 상태를 기록하려면 촬영 화면의 방향 ID가 필요합니다.");
+  }
+  if (fault && fault.direction_id !== selection.directionId) {
+    throw new Error("촬영 화면과 CCTV 장애 상태의 방향 ID가 다릅니다.");
+  }
   const obscured = fault?.mode === CCTV_FAULT_MODES.LENS_OBSCURED;
   return structuredClone({
     kind: "VIRTUAL_CCTV_CAPTURE", version: roadMask ? 2 : 1, source_kind: "simulation", value_status: "TEST",
@@ -109,7 +116,7 @@ async function sha256(bytes) {
 
 export async function saveCaptureFrame({ blob, roadMaskBlob, gctvNumber, metadata, fetcher = fetch }) {
   if (metadata?.fault_simulation?.mode === CCTV_FAULT_MODES.CAMERA_OFFLINE) {
-    throw new Error("CCTV 고장 가정은 입력 영상이 없어 촬영 이미지를 저장할 수 없습니다.");
+    throw new Error("CCTV 고장으로 입력 영상이 없어 촬영 이미지를 저장할 수 없습니다.");
   }
   if (blob?.type !== "image/png" || !Number.isInteger(gctvNumber) || gctvNumber < 1 || gctvNumber > 999999) {
     throw new Error("저장할 PNG와 GCTV 번호를 확인해 주세요.");

@@ -149,17 +149,17 @@
             <div id="camera-directions" aria-label="선택 GCTV 방향"></div>
           </div>
           <div id="preview-screen" class="preview-screen" role="img" aria-label="같은 도로·건물·차량을 보여주는 GCTV 가상 화면">
-            <div id="fault-offline-screen" class="fault-offline-screen" hidden><strong>! 모의 CCTV 고장</strong><span>영상 입력 없음 · 해당 지점 도로 인식 불가</span></div>
+            <div id="fault-offline-screen" class="fault-offline-screen" hidden><strong>! CCTV 고장</strong><span>영상 입력 없음 · 해당 화면 도로 인식 불가</span></div>
             <svg id="fault-lens-overlay" class="fault-lens-overlay" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" hidden></svg>
             <span class="frame-corner top-left"></span><span class="frame-corner bottom-right"></span>
             <div class="preview-watermark">가상 화면 · 실제 영상 아님</div>
           </div>
           <div class="preview-footer"><span id="fault-preview-quality">화각 임시 · 실제 가림 미검증</span><span>16:9</span></div>
-          <section id="fault-controls" class="fault-controls" aria-label="CCTV 장애 모의 시험" hidden>
-            <div class="fault-controls-heading"><strong>CCTV 장애 시험</strong><span id="fault-analysis-state"></span></div>
-            <div class="fault-actions"><button id="fault-offline" type="button" aria-pressed="false">고장 가정</button><button id="fault-dirty" type="button" aria-pressed="false">이물질 오염</button><button id="fault-reset" type="button" aria-pressed="true">정상 복구</button></div>
+          <section id="fault-controls" class="fault-controls" aria-label="CCTV 화면 상태 설정" hidden>
+            <div class="fault-controls-heading"><strong>CCTV 화면 상태</strong><span id="fault-analysis-state"></span></div>
+            <div class="fault-actions"><button id="fault-offline" type="button" aria-pressed="false">CCTV 고장</button><button id="fault-dirty" type="button" aria-pressed="false">이물질 오염</button><button id="fault-reset" type="button" aria-pressed="true">정상 복구</button></div>
             <p id="fault-scope" class="quiet"></p>
-            <div id="fault-warning" class="fault-warning" role="status" hidden><strong>! 모의 장애 · 해당 지점 인식 불가</strong><p id="fault-reason"></p></div>
+            <div id="fault-warning" class="fault-warning" role="status" hidden><strong>! 해당 화면 인식 불가</strong><p id="fault-reason"></p></div>
           </section>
           <details id="settings-details" class="card-details">
             <summary>촬영설정 · 문서 기준 및 사용자 조정</summary>
