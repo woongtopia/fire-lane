@@ -237,6 +237,64 @@ def runtime_available() -> bool:
                for name in ("PIL", "torch", "transformers", "safetensors", "numpy"))
 
 
+def _read_exact(stream, size: int) -> bytes:
+    chunks = []
+    remaining = size
+    while remaining:
+        chunk = stream.read(remaining)
+        if not chunk:
+            raise ValueError("Incomplete worker frame.")
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
+def read_frame(stream, limit: int) -> bytes | None:
+    """Private pipe protocol: a bounded byte length followed by exactly that body."""
+    first = stream.read(1)
+    if not first:
+        return None
+    size = int.from_bytes(first + _read_exact(stream, 3), "big")
+    if not 0 < size <= limit:
+        raise ValueError("Worker frame exceeds the supported size.")
+    return _read_exact(stream, size)
+
+
+def write_frame(stream, data: bytes) -> None:
+    stream.write(len(data).to_bytes(4, "big"))
+    stream.write(data)
+    stream.flush()
+
+
+def _stream_request(data: bytes, model_dir: Path, output_stream) -> int:
+    # Keep request objects out of the loop that waits for the next photo.
+    try:
+        payload, code = run_bytes(data, model_dir), 0
+    except PreviewError:
+        payload, code = {"error": "Photo or local model validation failed."}, 2
+    except Exception:
+        payload, code = {"error": "Local inference failed."}, 1
+    write_frame(output_stream, json.dumps(
+        {"code": code, "payload": payload}, ensure_ascii=True,
+        separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8"))
+    return code
+
+
+def stream_worker(model_dir: Path, input_stream, output_stream) -> int:
+    """Reuse imported libraries, not photos, results, or model objects."""
+    while True:
+        data = read_frame(input_stream, MAX_PHOTO_BYTES)
+        if data is None:
+            return 0
+        try:
+            code = _stream_request(data, model_dir, output_stream)
+        finally:
+            del data
+        if code == 1:
+            return code  # Unexpected inference failures require a fresh process.
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Create an offline SegFormer label preview JSON without copying or uploading the photo.",
@@ -246,6 +304,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, help="New JSON path outside the repository; OS temp recommended")
     worker_modes = parser.add_mutually_exclusive_group()
     worker_modes.add_argument("--stdin-worker", action="store_true", help=argparse.SUPPRESS)
+    worker_modes.add_argument("--stream-worker", action="store_true", help=argparse.SUPPRESS)
     worker_modes.add_argument("--check-runtime", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.check_runtime:
@@ -254,10 +313,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if ready else 2
     if not args.model_dir:
         parser.error("--model-dir is required")
-    if args.stdin_worker and (args.photo or args.output):
-        parser.error("--stdin-worker cannot use file input or output options")
-    if not args.stdin_worker and (not args.photo or not args.output):
+    pipe_worker = args.stdin_worker or args.stream_worker
+    if pipe_worker and (args.photo or args.output):
+        parser.error("Worker modes cannot use file input or output options")
+    if not pipe_worker and (not args.photo or not args.output):
         parser.error("--photo and --output are required")
+    if args.stream_worker:
+        try:
+            return stream_worker(args.model_dir, sys.stdin.buffer, sys.stdout.buffer)
+        except (OSError, ValueError):
+            return 1  # Broken/truncated pipes have no trustworthy response boundary.
     try:
         if args.stdin_worker:
             payload = run_bytes(sys.stdin.buffer.read(MAX_PHOTO_BYTES + 1), args.model_dir)
