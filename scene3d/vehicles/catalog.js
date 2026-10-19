@@ -9,8 +9,8 @@ export const VEHICLE_CATALOG = Object.freeze([
     asset:'fire-engine.glb',role:'fire_engine',label:'중형 소방펌프차'},
   {previewKey:'fire-engine-light-pump',modelId:'fire-engine-light-pump-v1',profileFile:'fire-engine-light-pump-info.json',
     asset:'fire-engine-light-pump.glb',role:'fire_engine',label:'경형 소방펌프차 · 규격 상한'},
-  {previewKey:'fire-engine-articulated-50',modelId:'fire-engine-articulated-50-v1',profileFile:'fire-engine-articulated-50-info.json',
-    asset:'fire-engine-articulated-50.glb',role:'fire_engine',label:'50m급 이상 굴절차 · 규격 상한'},
+  {previewKey:'fire-engine-small-ladder',modelId:'fire-engine-small-ladder-v1',profileFile:'fire-engine-small-ladder-info.json',
+    asset:'fire-engine-small-ladder.glb',role:'fire_engine',label:'소형사다리차 · 규격 상한'},
 ].map(Object.freeze));
 
 export function isFireEngineProfile(profile) {

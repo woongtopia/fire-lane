@@ -1,5 +1,8 @@
 /* 로컬 촬영 저장 접점. 이미지와 같은 순간의 시험 설정을 별도 JSON 근거로 연결한다. */
 import { CCTV_FRAME_SIZE, ROAD_MASK_CONTRACT } from "./capture-frame.js";
+import { CCTV_FAULT_MODES, describeCctvFault, LENS_OBSCURATION_EFFECT_REVISION,
+  LENS_OBSCURATION_REGIONS, LENS_OBSCURATION_OPAQUE_RADIUS } from "./fault-simulation.js";
+import { describeWeather } from "../weather/weather.js";
 
 const ENDPOINT = "/api/scene3d/captures";
 
@@ -51,11 +54,36 @@ export async function openCaptureFolder({ gctvNumber, fetcher = fetch }) {
 
 /** await 이전에 호출한다. 이후 선택·배치가 바뀌어도 이미 촬영한 순간의 기록을 유지한다. */
 export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot, site, cameraData,
-  appearanceMode, appearanceRevision = null, roadMask = false, capturedAt = new Date().toISOString() }) {
+  appearanceMode, appearanceRevision = null, roadMask = false, capturedAt = new Date().toISOString(),
+  faultSimulation = null, weather = null }) {
+  const fault = faultSimulation === null ? null
+    : describeCctvFault(faultSimulation.site_id, faultSimulation.mode, faultSimulation.direction_id);
+  if (fault && fault.site_id !== selection.siteId) throw new Error("촬영 지점과 CCTV 장애 상태의 지점이 다릅니다.");
+  if (fault && typeof fault.direction_id !== "string") {
+    throw new Error("CCTV 장애 상태를 기록하려면 촬영 화면의 방향 ID가 필요합니다.");
+  }
+  if (fault && fault.direction_id !== selection.directionId) {
+    throw new Error("촬영 화면과 CCTV 장애 상태의 방향 ID가 다릅니다.");
+  }
+  const obscured = fault?.mode === CCTV_FAULT_MODES.LENS_OBSCURED;
+  const weatherState = weather === null ? null : describeWeather(weather);
+  const overlays = [];
+  if (["rain", "snow"].includes(weatherState?.mode) && weatherState.strength > 0) {
+    overlays.push(`SIMULATED_${weatherState.mode.toUpperCase()}`);
+  }
+  if (obscured) overlays.push("SIMULATED_LENS_OBSCURATION");
   return structuredClone({
     kind: "VIRTUAL_CCTV_CAPTURE", version: roadMask ? 2 : 1, source_kind: "simulation", value_status: "TEST",
     captured_at: capturedAt,
-    image: { ...CCTV_FRAME_SIZE, mime_type: "image/png", overlays: "NONE" },
+    image: { ...CCTV_FRAME_SIZE, mime_type: "image/png", overlays: overlays.join("+") || "NONE" },
+    ...(weatherState ? { weather: weatherState } : {}),
+    ...(fault ? { fault_simulation: { ...fault,
+      ...(obscured ? { effect: {
+        kind: "LENS_OBSCURATION", revision: LENS_OBSCURATION_EFFECT_REVISION, basis: "ARBITRARY_TEST_PRESET_NOT_MEASURED",
+        regions_normalized: LENS_OBSCURATION_REGIONS, opaque_radius: LENS_OBSCURATION_OPAQUE_RADIUS,
+        road_mask_semantics: "OPAQUE_LENS_REGIONS_AS_NONROAD_0",
+      } } : {}),
+    } } : {}),
     ...(roadMask ? { road_mask: { ...ROAD_MASK_CONTRACT, ...CCTV_FRAME_SIZE,
       basis: "DISPLAYED_SCENE_GEOMETRY", real_world_ground_truth: false } } : {}),
     camera: {
@@ -73,7 +101,10 @@ export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot,
       scope_sha256: site.area_expansion?.selection?.scope_sha256 ?? null,
     },
     placement_snapshot: placementSnapshot,
-    validation: { real_camera_match: "NOT_VERIFIED", ai_analysis: "NOT_RUN", passability: null },
+    validation: { real_camera_match: "NOT_VERIFIED", ai_analysis: "NOT_RUN", passability: null,
+      ...(fault ? { analysis_input_usable: fault.analysis_input_usable,
+        input_reason_code: fault.reason_code, input_reason: fault.reason } : {}),
+    },
   });
 }
 
@@ -92,6 +123,9 @@ async function sha256(bytes) {
 }
 
 export async function saveCaptureFrame({ blob, roadMaskBlob, gctvNumber, metadata, fetcher = fetch }) {
+  if (metadata?.fault_simulation?.mode === CCTV_FAULT_MODES.CAMERA_OFFLINE) {
+    throw new Error("CCTV 고장으로 입력 영상이 없어 촬영 이미지를 저장할 수 없습니다.");
+  }
   if (blob?.type !== "image/png" || !Number.isInteger(gctvNumber) || gctvNumber < 1 || gctvNumber > 999999) {
     throw new Error("저장할 PNG와 GCTV 번호를 확인해 주세요.");
   }

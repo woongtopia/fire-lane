@@ -117,7 +117,7 @@ async function initialize() {
   document.title = `FireLane · ${info.short_name ?? "스포티지 2020"} 차량 모델`;
   if (bodyOnly) {
     const upperLimit = info.source.dimension_status === "SPECIFICATION_UPPER_LIMITS";
-    const articulated = selectedModel.previewKey === "fire-engine-articulated-50";
+    const smallLadder = selectedModel.previewKey === "fire-engine-small-ladder";
     const sourceSummary = vehicleSourceSummary(info);
     for (const link of document.querySelectorAll('a[href="./playground/"]')) link.href = `./playground/?model=${encodeURIComponent(info.model_id)}`;
     document.querySelector(".eyebrow").textContent = "VEHICLE STUDY / FIRE ENGINE";
@@ -143,8 +143,8 @@ async function initialize() {
     document.querySelector(".trial-badge").textContent = "차체 형상만 구현";
     document.querySelector("#mirror-heading").textContent = "사이드미러";
     document.querySelector(".mirror-note p").textContent = "미러 없는 모형입니다. 출처 전폭의 미러 포함 범위는 미확인으로, 실제 미러 제외 전폭으로 확정하지 않습니다.";
-    document.querySelector(".model-note > p").textContent = articulated
-      ? "4축 차체·접힌 붐·바스켓을 단순화했습니다. 50m는 작업높이 등급이며 모델 전장은 13m입니다. 붐 전개·지지대 작동은 구현하지 않았고 축거·부품 치수는 표현용 가정값입니다."
+    document.querySelector(".model-note > p").textContent = smallLadder
+      ? "2축 차체·수납 사다리·바스켓을 단순화했습니다. 등록 작업높이는 15m 이상 25m 미만이며 모델 전장은 8.5m입니다. 사다리 전개·지지대 작동은 구현하지 않았고 축 수·축거·부품 치수는 표현용 가정값입니다."
       : "운전실·장비실·바퀴·경광등·상부 장비를 단순화했습니다. 축거와 부품 치수는 표현을 위한 모델값입니다.";
     document.querySelector(".page-footer p:last-child").textContent = `출처 · ${sourceSummary.source}`;
   }

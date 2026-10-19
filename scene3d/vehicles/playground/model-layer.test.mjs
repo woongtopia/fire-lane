@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createVehicleLayer, validateVehicleTemplate } from "./model-layer.js";
 import { handlePose, ROTATE_HANDLE } from "../../view/ground-frame.js";
+import { showRotateHandle } from "../../view/rotate-handle.js";
 import { VEHICLE_CATALOG } from "../catalog.js";
 
 // GPU 대신 객체/자원 수명만 대역으로 검사한다. GLB 치수는 기존 test_model.py와 화면에서 검사한다.
@@ -72,6 +73,12 @@ class Geometry {
   translate() { return this; }
   dispose() { this.disposeCount++; }
 }
+class BoxGeometry extends Geometry {
+  constructor(width, height, depth) {
+    super(width, height, depth);
+    this.parameters = { width, height, depth };
+  }
+}
 class Shape {
   constructor() { this.points = []; }
   moveTo(x, y) { this.points.push([x, y]); }
@@ -82,7 +89,7 @@ class Mesh extends Group {
   constructor(geometry, material) { super(); Object.assign(this, { geometry, material, isMesh: true }); }
 }
 const THREE = { Vector3, Group, Box3, Box3Helper, Shape, Mesh,
-  RingGeometry: Geometry, ShapeGeometry: Geometry, BoxGeometry: Geometry,
+  RingGeometry: Geometry, ShapeGeometry: Geometry, BoxGeometry,
   MeshBasicMaterial: Material, MeshStandardMaterial: Material, DoubleSide: "DoubleSide" };
 const profile = {
   model_id: "test-suv", dimensions_m: { length: 4.485, body_width: 1.855, height: 1.635, mirror_width: 2.1 },
@@ -137,6 +144,132 @@ test("cube is grounded at its measured size and shares selection, movement, pick
   f.layer.dispose();
   assert.equal(mesh.geometry.disposeCount, 1);
   assert.equal(f.geometry.disposeCount, 0);
+});
+
+test("cube resize keeps its pose and selection while geometry, metadata and picking use the new size", () => {
+  const f = fixture(), before = cubeRecord("cube", 2, [6, 8], 37);
+  const car = f.layer.add(record("car")), root = f.layer.add(before), mesh = root.children[0];
+  f.layer.select(before.id);
+  const oldGeometry = mesh.geometry, material = mesh.material;
+  const position = { ...root.position }, rotation = { ...root.rotation };
+  const after = cubeRecord(before.id, 4.5, before.center_m, before.heading_deg);
+  assert.equal(f.layer.resize(after), root, "the selected/pickable root keeps its identity");
+  assert.deepEqual(mesh.geometry.parameters, { width: 4.5, height: 4.5, depth: 4.5 });
+  assert.equal(mesh.position.y, 2.25, "the cube bottom stays on the ground");
+  assert.deepEqual(root.userData.dimensions_m, after.dimensions_m);
+  assert.deepEqual(mesh.userData.dimensions_m, after.dimensions_m);
+  assert.deepEqual({ ...root.position }, position);
+  assert.deepEqual({ ...root.rotation }, rotation);
+  assert.equal(mesh.material, material);
+  assert.equal(oldGeometry.disposeCount, 1);
+  assert.equal(material.disposeCount, 0);
+  assert.equal(f.layer.matches([record("car"), after]), true);
+  assert.equal(f.layer.matches([record("car"), before]), false);
+  const selection = f.owned.children[0], outline = selection.children[0];
+  assert.deepEqual({ ...outline.box.min }, { x: -2.25, y: 0, z: -2.25 });
+  assert.deepEqual({ ...outline.box.max }, { x: 2.25, y: 4.5, z: 2.25 });
+  assert.equal(selection.visible, true);
+  assert.deepEqual(selection.position, root.position);
+  assert.deepEqual(selection.rotation, root.rotation);
+  assert.deepEqual(f.layer.pick({ intersectObjects: (roots) => {
+    assert.deepEqual(roots, [car, root]);
+    return [{ object: mesh, distance: 3 }];
+  } }), { id: before.id, distance: 3 });
+  const resizedGeometry = mesh.geometry;
+  f.layer.resize(before);
+  assert.equal(resizedGeometry.disposeCount, 1);
+  assert.equal(f.layer.matches([record("car"), before]), true, "Undo can restore the prior dimensions");
+  const moved = { ...before, center_m: [4, 5], heading_deg: 83 };
+  f.layer.move(moved);
+  assert.equal(f.layer.matches([record("car"), moved]), true);
+  f.layer.remove(before.id);
+  f.layer.restore(moved, 1);
+  assert.equal(f.layer.matches([record("car"), moved]), true, "delete/restore still use the current dimensions");
+  f.layer.dispose();
+  assert.equal(oldGeometry.disposeCount, 1);
+  assert.equal(resizedGeometry.disposeCount, 1);
+  assert.equal(material.disposeCount, 1);
+  assert.equal(f.geometry.disposeCount, 0);
+});
+
+test("resize refuses vehicles, malformed cubes and pose changes without changing any existing object", () => {
+  const f = fixture(), before = cubeRecord(), root = f.layer.add(before), mesh = root.children[0];
+  f.layer.add(record("car"));
+  f.layer.select(before.id);
+  const geometry = mesh.geometry, data = root.userData, selection = f.owned.children[0];
+  const bounds = { min: { ...selection.children[0].box.min }, max: { ...selection.children[0].box.max } };
+  const invalid = [record("car"), cubeRecord("car"), cubeRecord("missing"),
+    ...[0, -1, Infinity, NaN, "4"].map((size) => cubeRecord(before.id, size)),
+    { ...cubeRecord(), dimensions_m: { length: 4, width: 3, height: 4 } },
+    cubeRecord(before.id, 4, [7, 8]), cubeRecord(before.id, 4, before.center_m, 90),
+    { ...cubeRecord(), source_kind: "VEHICLE_TRIAL" }];
+  for (const next of invalid) {
+    assert.throws(() => f.layer.resize(next));
+    assert.equal(f.layer.matches([before, record("car")]), true);
+    assert.equal(root.userData, data);
+    assert.equal(mesh.geometry, geometry);
+    assert.equal(geometry.disposeCount, 0);
+    assert.deepEqual({ ...selection.children[0].box.min }, bounds.min);
+    assert.deepEqual({ ...selection.children[0].box.max }, bounds.max);
+  }
+  assert.equal(f.layer.resize(before), root, "an unchanged size allocates nothing");
+  assert.equal(mesh.geometry, geometry);
+  f.layer.dispose();
+});
+
+test("failed cube resize allocation or scene update rolls back geometry, metadata and selection", () => {
+  for (const failure of ["allocation", "mesh", "selection"]) {
+    const f = fixture(), before = cubeRecord(), root = f.layer.add(before), mesh = root.children[0];
+    f.layer.select(before.id);
+    const geometry = mesh.geometry, rootData = root.userData, meshData = mesh.userData;
+    const selection = f.owned.children[0], outline = selection.children[0];
+    const oldBox = { min: { ...outline.box.min }, max: { ...outline.box.max } };
+    let failedGeometry;
+    const originalBoxGeometry = THREE.BoxGeometry;
+    try {
+      if (failure === "allocation") {
+        THREE.BoxGeometry = class { constructor() { throw new Error("allocation failed"); } };
+      } else {
+        const target = failure === "mesh" ? mesh : selection;
+        target.updateMatrixWorld = () => { failedGeometry = mesh.geometry; throw new Error("scene update failed"); };
+      }
+      assert.throws(() => f.layer.resize(cubeRecord(before.id, 5)), /failed/);
+    } finally {
+      THREE.BoxGeometry = originalBoxGeometry;
+    }
+    assert.equal(f.layer.matches([before]), true);
+    assert.equal(mesh.geometry, geometry);
+    assert.equal(root.userData, rootData);
+    assert.equal(mesh.userData, meshData);
+    assert.equal(mesh.position.y, 1.5);
+    assert.equal(geometry.disposeCount, 0);
+    assert.equal(mesh.material.disposeCount, 0);
+    if (failedGeometry) assert.equal(failedGeometry.disposeCount, 1);
+    assert.deepEqual({ ...outline.box.min }, oldBox.min);
+    assert.deepEqual({ ...outline.box.max }, oldBox.max);
+    assert.equal(selection.visible, true);
+    f.layer.dispose();
+    assert.equal(geometry.disposeCount, 1);
+    if (failedGeometry) assert.equal(failedGeometry.disposeCount, 1);
+  }
+});
+
+test("cube matching and resize refuse actual mesh or metadata drift despite an unchanged internal size", () => {
+  const mutations = [
+    (root) => { root.children[0].geometry.parameters.width = 9; },
+    (root) => { root.children[0].position.y = 9; },
+    (root) => { root.children[0].scale.x = 9; },
+    (root) => { root.children[0].rotation.y = 9; },
+    (root) => { root.children[0].visible = false; },
+    (root) => { root.userData.dimensions_m.length = 9; },
+  ];
+  for (const mutate of mutations) {
+    const f = fixture(), before = cubeRecord(), root = f.layer.add(before);
+    mutate(root);
+    assert.equal(f.layer.matches([before]), false);
+    assert.throws(() => f.layer.resize(cubeRecord(before.id, 4)), /실제 크기/);
+    f.layer.dispose();
+  }
 });
 
 test("cube drag preview replaces size safely, excludes decorations from capture, and keeps vehicles intact", () => {
@@ -535,11 +668,84 @@ test("mixed-model delete restoration keeps the fire engine's model, metadata and
 });
 
 const handleOf = (owned) => owned.children.find((child) => child.name === "vehicle-rotation-handles")?.children[0];
+const resizeHandlesOf = (owned) => owned.children.find((child) => child.name === "vehicle-resize-handles");
 const rayWith = (hits) => ({ intersectObjects(roots, recursive) {
   const objects = new Set();
   roots.forEach((root) => { if (recursive) root.traverse((node) => objects.add(node)); else objects.add(root); });
   return hits.filter((hit) => objects.has(hit.object)).sort((a, b) => a.distance - b.distance);
 } });
+
+test("shared handle keeps its default ring and arrow colors while playground colors only the triangle green", () => {
+  for (const color of [undefined, 0x482a7e]) {
+    const parent = new Group();
+    const handle = showRotateHandle(THREE, parent, null, cubeRecord(), color);
+    assert.deepEqual(handle.children.map((mesh) => mesh.userData.part), ["ring", "arrow"]);
+    assert.deepEqual(handle.children.map((mesh) => mesh.userData.role), ["rotate_handle", "rotate_handle"]);
+    assert.deepEqual(handle.children.map((mesh) => mesh.material.color.value),
+      [color ?? 0x7c3aed, color ?? 0x7c3aed], "the base editor keeps its existing single color");
+  }
+  const f = fixture(), item = cubeRecord();
+  f.layer.add(item); f.layer.select(item.id); f.layer.showRotateHandle(item);
+  const handle = handleOf(f.owned);
+  const ring = handle.children.find((mesh) => mesh.userData.part === "ring");
+  const arrow = handle.children.find((mesh) => mesh.userData.part === "arrow");
+  assert.equal(ring.material.color.value, 0x7c3aed);
+  assert.equal(arrow.material.color.value, 0x218a52);
+  const resources = handle.children.flatMap((mesh) => [mesh.geometry, mesh.material]);
+  f.layer.showRotateHandle({ ...item, heading_deg: 45 });
+  assert.equal(handleOf(f.owned), handle);
+  assert.equal(ring.material.color.value, 0x7c3aed);
+  assert.equal(arrow.material.color.value, 0x218a52);
+  f.layer.dispose(); f.layer.dispose();
+  for (const resource of resources) assert.equal(resource.disposeCount, 1);
+});
+
+test("rotation arrow picking accepts only its visible triangle and keeps vehicle and fixed occlusion", () => {
+  const f = fixture(), item = cubeRecord(), vehicle = f.layer.add(item);
+  const buildingGroup = new Group(), building = new Mesh(new Geometry(), new Material());
+  buildingGroup.add(building); f.scene.add(buildingGroup);
+  assert.equal(f.layer.pickRotateArrow(rayWith([])), false);
+  f.layer.select(item.id); f.layer.showRotateHandle(item);
+  const handle = handleOf(f.owned);
+  const arrow = handle.children.find((mesh) => mesh.userData.part === "arrow");
+  const ring = handle.children.find((mesh) => mesh.userData.part === "ring");
+  const arrowHit = { object: arrow, distance: 5 };
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit])), true);
+  assert.equal(f.layer.pickRotateArrow(rayWith([{ object: ring, distance: 5 }])), false);
+  assert.equal(f.layer.pickRotateArrow(rayWith([{ object: vehicle.children[0], distance: 5 }])), false);
+  handle.children.reverse();
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit])), true, "part metadata, not child order, identifies the triangle");
+  for (const obstacle of [vehicle.children[0], building]) {
+    for (const distance of [4, 5]) {
+      assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit, { object: obstacle, distance }]), [building]), false);
+    }
+    assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit, { object: obstacle, distance: 6 }]), [building]), true);
+  }
+  buildingGroup.visible = false;
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit, { object: building, distance: 1 }]), [building]), true);
+  for (const distance of [NaN, Infinity, -1]) {
+    assert.equal(f.layer.pickRotateArrow(rayWith([{ object: arrow, distance }])), false);
+  }
+  const outside = new Mesh(new Geometry(), new Material());
+  outside.userData = { role: "rotate_handle", part: "arrow" };
+  for (const object of [outside, ring, vehicle.children[0]]) {
+    assert.equal(f.layer.pickRotateArrow({ intersectObjects: () => [{ object, distance: 1 }] }), false,
+      "foreign results or unrelated real meshes cannot impersonate the triangle");
+  }
+  arrow.visible = false;
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit])), false);
+  arrow.visible = true;
+  f.owned.visible = false;
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit])), false);
+  f.owned.visible = true;
+  f.layer.hideRotateHandle();
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit])), false);
+  f.layer.showRotateHandle(item);
+  f.layer.select(null);
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit])), false);
+  f.layer.dispose();
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit])), false);
+});
 
 test("shared rotation handle follows each model's true dimensions and is absent from vehicle matching and picking", () => {
   const f = mixedFixture();
@@ -625,6 +831,216 @@ test("rotation handle resources are released once while templates survive, inclu
   }
 });
 
+test("cube corner knobs follow rotated bottom corners and stay separate from object records and picking", () => {
+  const f = fixture(), item = cubeRecord("box", 4, [11, -7], 37), root = f.layer.add(item);
+  f.layer.select(item.id);
+  f.layer.showResizeHandles(item, 0.45);
+  const handles = resizeHandlesOf(f.owned);
+  assert.deepEqual([handles.position.x, handles.position.y, handles.position.z], [11, 0, 7]);
+  assert.equal(handles.rotation.y, handlePose(item, 0).yaw);
+  assert.equal(handles.userData.excludeFromCctvCapture, true);
+  assert.equal(handles.children.length, 4);
+  assert.deepEqual(handles.children.map((knob) => knob.userData.corner), [[-1, -1], [-1, 1], [1, -1], [1, 1]]);
+  for (const knob of handles.children) {
+    const [forward, right] = knob.userData.corner;
+    assert.deepEqual([knob.position.x, knob.position.y, knob.position.z], [forward * 2, 0.1, right * 2]);
+    assert.deepEqual([knob.scale.x, knob.scale.y, knob.scale.z], [0.45, 0.08, 0.45]);
+    assert.equal(knob.material.depthTest, false);
+    assert.equal(knob.material.depthWrite, false);
+    assert.equal(knob.userData.excludeFromCctvCapture, true);
+    assert.ok(knob.renderOrder > 5);
+    const ray = rayWith([{ object: knob, distance: 5 }, { object: root.children[0], distance: 1 }]);
+    assert.deepEqual(f.layer.pickResizeHandle(ray, [f.owned]), { corner: [forward, right] },
+      "the selected cube does not hide its own corner knob, even through an occluder parent");
+    assert.deepEqual(f.layer.pick(ray), { id: item.id, distance: 1 }, "knobs are absent from ordinary object picking");
+  }
+  assert.equal(f.layer.matches([item]), true);
+  assert.deepEqual(f.layer.ids(), [item.id]);
+  const [geometry, material] = [handles.children[0].geometry, handles.children[0].material];
+  f.layer.showResizeHandles(cubeRecord(item.id, 2, item.center_m, 90), 0.6);
+  assert.equal(resizeHandlesOf(f.owned), handles);
+  assert.equal(handles.children[0].geometry, geometry);
+  assert.equal(handles.children[3].material, material);
+  assert.equal(handles.children[3].position.x, 1);
+  assert.equal(f.layer.matches([item]), true, "preview knob positions do not alter confirmed dimensions");
+  for (const invalid of [cubeRecord(item.id, 0), { ...item, heading_deg: NaN }]) {
+    assert.throws(() => f.layer.showResizeHandles(invalid));
+    assert.equal(handles.children[3].position.x, 1, "invalid records preserve existing handle positions");
+  }
+  for (const size of [0, NaN, Infinity, -1]) assert.throws(() => f.layer.showResizeHandles(item, size));
+  f.layer.hideResizeHandles();
+  assert.equal(handles.visible, false);
+  f.layer.showResizeHandles(item);
+  f.layer.select(null);
+  assert.equal(handles.visible, false);
+  f.layer.showResizeHandles(item);
+  f.layer.showResizeHandles(record("vehicle"));
+  assert.equal(handles.visible, false, "vehicles never expose resize knobs");
+  f.layer.showResizeHandles(item);
+  f.layer.remove(item.id);
+  assert.equal(handles.visible, false);
+  f.layer.dispose(); f.layer.dispose();
+  assert.equal(geometry.disposeCount, 1);
+  assert.equal(material.disposeCount, 1);
+});
+
+test("resize knob picking respects other objects and fixed occluders, visibility and genuine handle membership", () => {
+  const f = fixture(), item = cubeRecord("box"), root = f.layer.add(item), other = f.layer.add(record("car"));
+  const buildingGroup = new Group(), building = new Mesh(new Geometry(), new Material());
+  buildingGroup.add(building); f.scene.add(buildingGroup);
+  assert.equal(f.layer.pickResizeHandle(rayWith([])), null);
+  f.layer.select(item.id); f.layer.showResizeHandles(item);
+  const handles = resizeHandlesOf(f.owned), knob = handles.children[0], knobHit = { object: knob, distance: 5 };
+  for (const obstacle of [meshOf(other), building]) {
+    for (const distance of [4, 5]) {
+      assert.equal(f.layer.pickResizeHandle(rayWith([knobHit, { object: obstacle, distance }]), [building]), null);
+    }
+    assert.deepEqual(f.layer.pickResizeHandle(rayWith([knobHit, { object: obstacle, distance: 6 }]), [building]),
+      { corner: [-1, -1] });
+  }
+  buildingGroup.visible = false;
+  assert.deepEqual(f.layer.pickResizeHandle(rayWith([knobHit, { object: building, distance: 1 }]), [building]),
+    { corner: [-1, -1] });
+  for (const distance of [NaN, Infinity, -1]) {
+    assert.equal(f.layer.pickResizeHandle(rayWith([{ object: knob, distance }])), null);
+  }
+  const outside = new Mesh(new Geometry(), new Material());
+  assert.equal(f.layer.pickResizeHandle({ intersectObjects: () => [{ object: outside, distance: 1 }] }), null);
+  assert.deepEqual(f.layer.pickResizeHandle({ intersectObjects: () => [knobHit,
+    { object: outside, distance: 1 }, { object: root.children[0], distance: 0.5 }] }), { corner: [-1, -1] });
+  f.owned.visible = false;
+  assert.equal(f.layer.pickResizeHandle(rayWith([knobHit])), null);
+  f.owned.visible = true;
+  f.layer.hideResizeHandles();
+  assert.equal(f.layer.pickResizeHandle(rayWith([knobHit])), null);
+  f.layer.dispose();
+  assert.equal(f.layer.pickResizeHandle(rayWith([knobHit])), null);
+  assert.throws(() => f.layer.showResizeHandles(item), /종료/);
+});
+
+test("resize knob creation and cleanup own shared resources once, including allocation, attach and disposal failures", () => {
+  for (const failure of ["material", "attached", "dispose"]) {
+    const f = fixture(), item = cubeRecord(), root = f.layer.add(item);
+    const OriginalGeometry = THREE.BoxGeometry, OriginalMaterial = THREE.MeshBasicMaterial;
+    let geometry;
+    THREE.BoxGeometry = class extends OriginalGeometry { constructor(...args) { super(...args); geometry = this; } };
+    try {
+      if (failure === "material") {
+        THREE.MeshBasicMaterial = class { constructor() { throw new Error("synthetic material failure"); } };
+        assert.throws(() => f.layer.showResizeHandles(item), /material failure/);
+        assert.equal(geometry.disposeCount, 1);
+        assert.equal(resizeHandlesOf(f.owned), undefined);
+        assert.equal(f.layer.matches([item]), true);
+      } else {
+        if (failure === "attached") {
+          const originalAdd = f.owned.add;
+          f.owned.add = function(child) { originalAdd.call(this, child); throw new Error("synthetic attached failure"); };
+          assert.throws(() => f.layer.showResizeHandles(item), /attached failure/);
+          f.owned.add = originalAdd;
+          assert.equal(f.layer.matches([item]), true);
+        } else f.layer.showResizeHandles(item);
+        const material = resizeHandlesOf(f.owned).children[0].material;
+        if (failure === "dispose") {
+          geometry.dispose = () => { geometry.disposeCount++; throw new Error("synthetic geometry disposal failure"); };
+          assert.throws(() => f.layer.dispose(), AggregateError);
+        } else f.layer.dispose();
+        f.layer.dispose();
+        assert.equal(geometry.disposeCount, 1);
+        assert.equal(material.disposeCount, 1);
+      }
+    } finally {
+      THREE.BoxGeometry = OriginalGeometry; THREE.MeshBasicMaterial = OriginalMaterial;
+      f.layer.dispose();
+    }
+    assert.equal(root.children.length, 0);
+    assert.equal(f.geometry.disposeCount, 0);
+    assert.equal(f.material.disposeCount, 0);
+  }
+});
+
+test("resize previews hide only the confirmed cube and restore its exact visibility without mutating dimensions", () => {
+  const f = fixture(), item = cubeRecord("box", 4), root = f.layer.add(item), geometry = root.children[0].geometry;
+  f.layer.select(item.id);
+  const selection = f.owned.children[0];
+  assert.equal(selection.visible, true);
+  f.layer.setResizeCandidate(cubeRecord(item.id, 2), true);
+  let ghost = f.owned.children.find((node) => node.name === "vehicle-placement-candidate");
+  assert.equal(root.visible, false, "the larger original cannot cover a smaller preview");
+  assert.equal(selection.visible, false);
+  f.layer.select(item.id);
+  assert.equal(selection.visible, false, "reselecting the same cube cannot revive the old preview outline");
+  assert.equal(ghost.visible, true);
+  assert.equal(ghost.children[0].geometry.parameters.width, 2);
+  assert.equal(ghost.userData.excludeFromCctvCapture, true);
+  f.layer.setResizeCandidate(cubeRecord(item.id, 5), false);
+  ghost = f.owned.children.find((node) => node.name === "vehicle-placement-candidate");
+  assert.equal(ghost.userData.valid, false);
+  assert.equal(ghost.children[0].geometry.parameters.width, 5);
+  assert.equal(root.visible, false);
+  assert.equal(root.children[0].geometry, geometry);
+  assert.equal(root.userData.dimensions_m.length, 4);
+  assert.deepEqual(f.layer.ids(), [item.id]);
+  f.layer.clearCandidate(); f.layer.clearCandidate();
+  assert.equal(root.visible, true);
+  assert.equal(selection.visible, true);
+  assert.equal(ghost.visible, false);
+  assert.equal(f.layer.matches([item]), true);
+  root.visible = false; selection.visible = false;
+  f.layer.setResizeCandidate(cubeRecord(item.id, 2), true); f.layer.clearCandidate();
+  assert.equal(root.visible, false, "an initially hidden cube stays hidden after preview cancellation");
+  assert.equal(selection.visible, false);
+  f.layer.dispose();
+});
+
+test("resize preview failures preserve the current preview and switching tools or deletion restores safely", () => {
+  for (const next of ["vehicle", "obstacle", "selection", "delete"]) {
+    const f = fixture(), item = cubeRecord("box", 4), root = f.layer.add(item);
+    f.layer.select(item.id);
+    f.layer.setResizeCandidate(cubeRecord(item.id, 2), true);
+    const ghost = f.owned.children.find((node) => node.name === "vehicle-placement-candidate");
+    const OriginalGeometry = THREE.BoxGeometry;
+    THREE.BoxGeometry = class { constructor() { throw new Error("synthetic preview allocation failure"); } };
+    try {
+      assert.throws(() => f.layer.setResizeCandidate(cubeRecord(item.id, 3), true), /allocation failure/);
+    } finally { THREE.BoxGeometry = OriginalGeometry; }
+    assert.equal(root.visible, false);
+    assert.equal(ghost.visible, true);
+    assert.equal(ghost.children[0].geometry.parameters.width, 2);
+    assert.throws(() => f.layer.setResizeCandidate(record(item.id), true), /상자 장애물/);
+    assert.equal(root.visible, false);
+    if (next === "vehicle") f.layer.setCandidate([1, 2], 0, true);
+    else if (next === "obstacle") f.layer.setObstacleCandidate([1, 2], 3, true);
+    else if (next === "selection") f.layer.select(null);
+    else f.layer.remove(item.id);
+    if (next === "delete") {
+      f.layer.clearCandidate();
+      assert.deepEqual(f.layer.ids(), []);
+      assert.equal(f.owned.children[0].visible, false);
+      assert.equal(f.layer.matches([]), true);
+    } else {
+      assert.equal(root.visible, true);
+      assert.equal(f.layer.matches([item]), true);
+    }
+    f.layer.dispose();
+  }
+});
+
+test("a failed first resize preview leaves the confirmed cube and selection visible", () => {
+  const f = fixture(), item = cubeRecord("box", 4), root = f.layer.add(item);
+  f.layer.select(item.id);
+  const OriginalGeometry = THREE.BoxGeometry;
+  THREE.BoxGeometry = class { constructor() { throw new Error("synthetic first preview failure"); } };
+  try {
+    assert.throws(() => f.layer.setResizeCandidate(cubeRecord(item.id, 2), true), /first preview failure/);
+  } finally { THREE.BoxGeometry = OriginalGeometry; }
+  assert.equal(root.visible, true);
+  assert.equal(f.owned.children[0].visible, true);
+  assert.equal(f.layer.matches([item]), true);
+  f.layer.clearCandidate();
+  assert.equal(root.visible, true);
+  f.layer.dispose();
+});
+
 test("template validation accepts body-only geometry and rejects hidden mirrors or mismatched dimensions", () => {
   const body = modelTemplate(fireProfile);
   assert.equal(validateVehicleTemplate(THREE, body.template, fireProfile).meshCount, 1);
@@ -658,7 +1074,7 @@ test("three registered fire-engine profiles keep individual extents, source meta
   assert.deepEqual(profiles.map((item) => item.dimensions_m), [
     { length: 7.54, body_width: 2.31, height: 2.97 },
     { length: 5.2, body_width: 1.9, height: 2.8 },
-    { length: 13, body_width: 2.5, height: 4 },
+    { length: 8.5, body_width: 2.5, height: 3.8 },
   ]);
   const scene = new Group(), sources = profiles.map(modelTemplate);
   const models = profiles.map((input, index) => ({ profile: input, template: sources[index].template }));

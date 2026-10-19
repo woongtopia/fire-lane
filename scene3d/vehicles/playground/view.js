@@ -6,6 +6,7 @@ import { groundToWorldXYZ } from "../../view/ground-frame.js";
 import { fitGroundPointsDistance } from "../../view/fit-points.js";
 import { createViewNavigation } from "./navigation.js";
 import { syncGroundPanSpeed } from "./pan-scale.js";
+import { createSceneWeather, describeWeather } from "../../weather/weather.js";
 
 function disposeTree(root) {
   const resources = new Set();
@@ -53,6 +54,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
 
   let renderer, controls, observer, keyboard;
   let appearance = null, clearDaylight = null, appearanceMode = "data";
+  let weather = null, weatherState = describeWeather();
   let afterRender = typeof onRender === "function" ? onRender : null;
   let disposed = false, rendering = false, lost = false, mode = "perspective";
   let renderAttempts = 0;
@@ -97,30 +99,42 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     if (disposed || !appearance) throw new Error("GIS 화면 준비 후 표시 방식을 바꿀 수 있습니다.");
     if (!["realistic", "data"].includes(next)) throw new Error("지원하지 않는 표시 방식입니다.");
     if (next === appearanceMode) return;
-    if (next === "realistic") {
-      const cleanup = configureGisDaylight(THREE, { renderer, scene, sun, bounds: gis.bounds, maxHeight: gis.maxHeight });
-      try {
-        appearance.setMode(next);
-      } catch (error) {
-        const errors = [error];
-        try { appearance.setMode("data"); } catch (rollbackError) { errors.push(rollbackError); }
-        try { cleanup(); } catch (cleanupError) { errors.push(cleanupError); }
-        if (errors.length > 1) throw new AggregateError(errors, "GIS 표시 전환과 복구에 실패했습니다.");
-        throw error;
+    weather?.restore();
+    try {
+      if (next === "realistic") {
+        const cleanup = configureGisDaylight(THREE, { renderer, scene, sun, bounds: gis.bounds, maxHeight: gis.maxHeight });
+        try {
+          appearance.setMode(next);
+        } catch (error) {
+          const errors = [error];
+          try { appearance.setMode("data"); } catch (rollbackError) { errors.push(rollbackError); }
+          try { cleanup(); } catch (cleanupError) { errors.push(cleanupError); }
+          if (errors.length > 1) throw new AggregateError(errors, "GIS 표시 전환과 복구에 실패했습니다.");
+          throw error;
+        }
+        clearDaylight = cleanup;
+        floor.visible = false; // daylight가 소유한 표시용 바닥과 겹치지 않는다.
+      } else {
+        const cleanup = clearDaylight;
+        clearDaylight = null;
+        const errors = [];
+        try { cleanup?.(); } catch (error) { errors.push(error); }
+        try { appearance.setMode(next); } catch (error) { errors.push(error); }
+        floor.visible = true;
+        appearanceMode = next;
+        if (errors.length) throw new AggregateError(errors, "GIS 자료 색상 복구에 실패했습니다.");
       }
-      clearDaylight = cleanup;
-      floor.visible = false; // daylight가 소유한 표시용 바닥과 겹치지 않는다.
-    } else {
-      const cleanup = clearDaylight;
-      clearDaylight = null;
-      const errors = [];
-      try { cleanup?.(); } catch (error) { errors.push(error); }
-      try { appearance.setMode(next); } catch (error) { errors.push(error); }
-      floor.visible = true;
       appearanceMode = next;
-      if (errors.length) throw new AggregateError(errors, "GIS 자료 색상 복구에 실패했습니다.");
-    }
-    appearanceMode = next;
+    } finally { weather?.set(weatherState); }
+    render();
+  }
+
+  function setWeather(input) {
+    if (disposed || lost) throw new Error("3D 화면 준비 후 날씨를 바꿀 수 있습니다.");
+    const next = describeWeather(input);
+    weather ??= createSceneWeather(THREE, { scene });
+    weather.set(next);
+    weatherState = next;
     render();
   }
 
@@ -272,6 +286,8 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     attempt(() => controls?.dispose());
     attempt(() => renderer?.domElement.removeEventListener("webglcontextlost", contextLost));
     // 먼저 원래 조명·재질·UV를 복구한다. 공유 외형 자원은 해당 소유자가 한 번만 정리한다.
+    attempt(() => weather?.dispose());
+    weather = null;
     attempt(() => clearDaylight?.());
     clearDaylight = null;
     attempt(() => appearance?.dispose());
@@ -347,6 +363,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   return {
     scene, camera, renderer, controls, render, setMode, focus, fitAll, fitPoints, project, groundPick, groundPlanePick, rayAt,
     setGisAppearance, getGisAppearance: () => appearanceMode,
+    setWeather, getWeather: () => weatherState,
     getPlacementRoads(next = appearanceMode) {
       if (!["data", "realistic"].includes(next)) throw new Error("지원하지 않는 표시 방식입니다.");
       return gis.roadDisplay[next];

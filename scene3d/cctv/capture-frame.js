@@ -1,4 +1,7 @@
-/* 가상 CCTV의 분석 입력용 PNG. DOM·편집 보조물·실측으로 오해할 표시는 넣지 않는다. */
+/* 가상 CCTV PNG. DOM·편집 보조물은 제외하고 명시한 날씨·장애 효과를 영상에 합성한다. */
+import { CCTV_FAULT_MODES, describeCctvFault, drawLensObscuration } from "./fault-simulation.js";
+import { describeWeather, drawWeatherPrecipitation } from "../weather/weather.js";
+
 export const CCTV_FRAME_SIZE = Object.freeze({ width: 1920, height: 1080 });
 export const ROAD_MASK_CONTRACT = Object.freeze({
   encoding: "PNG_UINT8", label_space: "firelane.visible-road.binary.v1",
@@ -121,7 +124,17 @@ export function flipRgbaRows(pixels, width, height) {
  * 일반 render target은 Three r186에서 톤 매핑을 생략하므로 기본 framebuffer를 쓴다.
  * visibility와 WebGL 자원은 PNG의 비동기 인코딩을 기다리기 전에 복원·정리한다.
  */
-export async function captureCctvFrame({ THREE, renderer, scene, camera, hiddenObjects = [], includeRoadMask = false }) {
+export async function captureCctvFrame({ THREE, renderer, scene, camera, hiddenObjects = [], includeRoadMask = false,
+  faultSimulation = null, weather = null }) {
+  const fault = faultSimulation === null ? null
+    : describeCctvFault(faultSimulation.site_id, faultSimulation.mode, faultSimulation.direction_id);
+  const faultMode = fault?.mode ?? CCTV_FAULT_MODES.NORMAL;
+  if (faultMode === CCTV_FAULT_MODES.CAMERA_OFFLINE) {
+    const error = new Error(fault.reason);
+    error.code = "SIMULATED_CAMERA_OFFLINE";
+    throw error;
+  }
+  const weatherState = weather === null ? null : describeWeather(weather);
   const { width, height } = CCTV_FRAME_SIZE;
   if (!camera?.isPerspectiveCamera || !Number.isFinite(camera.aspect)
       || Math.abs(camera.aspect - width / height) > 1e-9) {
@@ -182,6 +195,12 @@ export async function captureCctvFrame({ THREE, renderer, scene, camera, hiddenO
       context.putImageData(image, 0, 0);
       // No await between RGB and mask: same geometry, visibility, camera and placement instant.
       if (maskContext) renderVisibleRoadMask(THREE, captureRenderer, scene, snapshotCamera, maskContext);
+      // Translucent precipitation attenuates RGB; the geometric road labels stay unchanged.
+      if (weatherState) drawWeatherPrecipitation(context, width, height, weatherState);
+      if (faultMode === CCTV_FAULT_MODES.LENS_OBSCURED) {
+        drawLensObscuration(context, width, height);
+        if (maskContext) drawLensObscuration(maskContext, width, height, { mask: true });
+      }
     } catch (error) {
       primaryError = error;
       throw error;
