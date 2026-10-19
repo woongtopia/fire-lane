@@ -17,6 +17,31 @@ def feature(geom, **properties):
     return {"type":"Feature", "geometry":mapping(geom), "properties":properties}
 
 
+def assert_published_segments_match(published, regenerated):
+    """Ignore only numeric roundoff, not stale geometry or routing properties."""
+    actual = copy.deepcopy(published)
+    expected = json.loads(json.dumps(regenerated))  # Normalize GeoJSON tuples to lists.
+    assert len(actual["features"]) == len(expected["features"])
+    # PR #301 Linux/Windows diff: <= 7.2e-15 degrees, 6.2e-10 m and 3.1e-9 cost.
+    # These absolute tolerances cover calculation roundoff, not field accuracy.
+    # The length tolerance is smaller than apartments.py's 1e-5 m noding epsilon.
+    for saved, rebuilt in zip(actual["features"], expected["features"], strict=True):
+        saved_coords = saved["geometry"]["coordinates"]
+        rebuilt_coords = rebuilt["geometry"]["coordinates"]
+        assert len(saved_coords) == len(rebuilt_coords)
+        for saved_xy, rebuilt_xy in zip(saved_coords, rebuilt_coords, strict=True):
+            assert saved_xy == pytest.approx(rebuilt_xy, rel=0, abs=1e-12)
+        saved["geometry"]["coordinates"] = rebuilt_coords
+        for key, tolerance in (("length_m", 1e-8), ("route_cost", 1e-8 * STATUS_WEIGHT["gray"])):
+            assert saved["properties"][key] == pytest.approx(
+                rebuilt["properties"][key], rel=0, abs=tolerance)
+            saved["properties"][key] = rebuilt["properties"][key]
+    # JSON equality also distinguishes booleans from integers (true versus 1).
+    # Keep IDs, order, topology, unknowns and every other property exact.
+    assert json.dumps(actual, sort_keys=True) == json.dumps(expected, sort_keys=True), \
+        "Republish the reviewed source for GIS"
+
+
 def fixture_data():
     x, y = 192000, 284000
     public = collection([feature(transform(_TO_WEB,LineString([(x-10,y),(x+110,y)])),
@@ -186,6 +211,87 @@ def test_grandcentral_curve_uses_reviewed_117_junction_not_greenery_shortcut():
     junction=Point(192252,284465)
     edges=[transform(_TO_METRIC,shape(f["geometry"])) for f in features]
     assert sum(any(Point(p).distance(junction)<.01 for p in [g.coords[0],g.coords[-1]]) for g in edges)>=3
+
+
+def test_grandcentral_114_115_arc_adds_two_junctions_without_replacing_existing_path():
+    """2026-10-19 user/image addition; connectivity is not vehicle verification."""
+    root=Path(__file__).resolve().parents[1]
+    source=json.loads((root/"data/field/apartment_candidate_centerlines.json").read_text(encoding="utf-8"))
+    public=json.loads((root/"web/data/segments.geojson").read_text(encoding="utf-8"))
+    result=build_bundle(source,public)
+    features=[f for f in result["segments"]["features"] if f["properties"]["complex_id"]=="grandcentral"]
+    added=[f for f in features if f["properties"]["source_id"]=="GC-114-115-ARC-20261019"]
+    assert added, "The reviewed curved passage must survive regeneration"
+    curve=unary_union([transform(_TO_METRIC,shape(f["geometry"])) for f in added])
+    for xy in [(192143,284553),(192153,284571),(192182,284575)]:
+        assert curve.distance(Point(*xy))<.01
+    edges=[transform(_TO_METRIC,shape(f["geometry"])) for f in features]
+    for xy in [(192172,284533),(192194,284573)]:
+        junction=Point(*xy)
+        assert curve.boundary.distance(junction)<.01
+        assert sum(any(Point(p).distance(junction)<.01 for p in [g.coords[0],g.coords[-1]]) for g in edges)==3
+
+    # Preserve the existing diagonal route as well as the new curved alternative.
+    existing_vertices=[(192198,284578),(192190,284568),(192182,284555),(192175,284542),(192172,284533)]
+    for n,(a,b) in enumerate(zip(existing_vertices,existing_vertices[1:],strict=False),start=8):
+        retained=unary_union([transform(_TO_METRIC,shape(f["geometry"])) for f in features
+                              if f["properties"]["source_id"]==f"GC-WEST-ARC-{n:03d}"])
+        expected=LineString([a,b])
+        assert not retained.is_empty
+        assert retained.hausdorff_distance(expected)<.01
+        assert retained.length==pytest.approx(expected.length,abs=.01)
+    for f in added:
+        p=f["properties"]
+        assert p["width_m"] is None and p["vehicle_access"]=="unknown"
+        assert p["status"]=="candidate" and p["verdict"]=="unknown" and p["routing_eligible"]
+        assert p["route_cost"]==pytest.approx(p["length_m"]*STATUS_WEIGHT["gray"])
+
+    published=json.loads((root/"web/data/apartment_candidates.json").read_text(encoding="utf-8"))
+    assert_published_segments_match(published["segments"], result["segments"])
+
+
+def test_publication_comparison_accepts_observed_platform_roundoff_without_mutation():
+    source, public = fixture_data()
+    regenerated = build_bundle(source, public)["segments"]
+    published = json.loads(json.dumps(regenerated))
+    saved = published["features"][0]
+    saved["geometry"]["coordinates"][0][1] += 7.2e-15
+    saved["properties"]["length_m"] += 6.2e-10
+    saved["properties"]["route_cost"] += 3.1e-9
+    before = copy.deepcopy((published, regenerated))
+    assert_published_segments_match(published, regenerated)
+    assert (published, regenerated) == before
+
+
+@pytest.mark.parametrize("change", [
+    "missing_segment", "segment_order", "vertex_count", "vertex_order", "coordinate",
+    "seg_uid", "source_id", "status", "width_m", "vehicle_access", "routing_eligible",
+    "length_m", "route_cost",
+])
+def test_publication_comparison_rejects_stale_geometry_and_properties(change):
+    source, public = fixture_data()
+    regenerated = build_bundle(source, public)["segments"]
+    published = json.loads(json.dumps(regenerated))
+    saved = published["features"][0]
+    if change == "missing_segment":
+        published["features"].pop()
+    elif change == "segment_order":
+        published["features"].reverse()
+    elif change == "vertex_count":
+        saved["geometry"]["coordinates"].append(saved["geometry"]["coordinates"][-1])
+    elif change == "vertex_order":
+        saved["geometry"]["coordinates"].reverse()
+    elif change == "coordinate":
+        saved["geometry"]["coordinates"][0][1] += 1e-6
+    elif change in ("length_m", "route_cost"):
+        saved["properties"][change] += .01
+    else:
+        saved["properties"][change] = {
+            "seg_uid": "stale-id", "source_id": "stale-source", "status": "verified",
+            "width_m": 4, "vehicle_access": "allowed", "routing_eligible": 1,
+        }[change]
+    with pytest.raises(AssertionError):
+        assert_published_segments_match(published, regenerated)
 
 
 @pytest.fixture

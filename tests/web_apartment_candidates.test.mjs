@@ -141,6 +141,28 @@ test("실제 발행 자료의 삼성·그랜드센트럴 24동은 세 출발 시
 });
 
 
+test("추가한 114·115동 곡선 통로 위에서 113동까지 실제 경로가 이어진다", async () => {
+  const read = name => JSON.parse(readFileSync(new URL(`../web/data/${name}`, import.meta.url), "utf8"));
+  const bundle = read("apartment_candidates.json");
+  const added = candidateSegments(bundle).find(f => f.properties.source_id === "GC-114-115-ARC-20261019");
+  assert.ok(added, "추가 통로가 발행되어야 한다");
+  const target = apartmentPlaces(bundle).find(p => p.complexId === "grandcentral" && p.dong === "113동");
+  const coordinate = added.geometry.coordinates[8];
+  const origin = {...target, name:"114·115동 사이 통로", c:coordinate, roadC:coordinate};
+  const r = await router({originals:read("segments.geojson").features, costs:read("route_vehicle.json"), bundle});
+  const choices = r.computeRouteChoices(origin, target);
+  for(const result of [choices.fast, choices.safe]){
+    assert.equal(result.ok, true, result.reason);
+    assert.ok(result.features.some(f => f.properties.source_id === added.properties.source_id),
+      "새 통로가 표시뿐 아니라 경로 탐색에도 포함돼야 한다");
+    assert.deepEqual(result.access[1].roadCoordinate, target.roadC);
+    for(const f of result.features.filter(f => f.properties.kind === "apartment_candidate")){
+      assert.equal(f.properties.width_m, null);
+      assert.equal(f.properties.vehicle_access, "unknown");
+    }
+  }
+});
+
 test("항공사진 해시 변경은 요청 URL을 바꾸고 새 크롭 좌표를 함께 사용한다", async t => {
   const {addApartmentCandidates} = await import("../web/js/layers/apartments.js");
   const previousMap = S.map;
