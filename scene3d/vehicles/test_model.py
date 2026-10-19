@@ -42,11 +42,16 @@ class ModelTest(unittest.TestCase):
         self.assertEqual(len(values), a['count'])
         return values
 
-    def points(self, category=None, exclude=None):
+    def points(self, category=None, exclude=None, name=None):
         points = []
-        for n in self.doc['nodes'][1:]:
+        for n in self.doc['nodes']:
+            for transform in ('matrix', 'translation', 'rotation', 'scale'):
+                self.assertNotIn(transform, n, '외곽 검사는 변환 없는 실제 GLB 좌표를 사용한다.')
+            if 'mesh' not in n:
+                continue
             cat = n['extras']['category']
-            if (category is not None and cat != category) or cat == exclude:
+            if ((category is not None and cat != category) or cat == exclude
+                    or (name is not None and n['name'] != name)):
                 continue
             for p in self.doc['meshes'][n['mesh']]['primitives']:
                 points += self.values(p['attributes']['POSITION'])
@@ -77,7 +82,8 @@ class ModelTest(unittest.TestCase):
         self.assertAlmostEqual(lo[1],0,places=7)
         self.assertAlmostEqual(lo[0]+hi[0],0,places=7)
         self.assertAlmostEqual(lo[2]+hi[2],0,places=7)
-        wheels = [n for n in self.doc['nodes'][1:] if n['name'].startswith('wheel_')
+        wheels = [n for n in self.doc['nodes'][1:] if n['extras']['category'] == 'wheel'
+                  and n['name'].startswith('wheel_')
                   and not n['name'].endswith(('_rim','_hub'))]
         self.assertEqual(len(wheels),4)
         for n in wheels:
@@ -115,12 +121,90 @@ class ModelTest(unittest.TestCase):
                     v=[c[j]-a[j] for j in range(3)]
                     cross=(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])
                     self.assertGreater(sum(x*x for x in cross),1e-16)
-                    self.assertGreater(sum(x*y for x,y in zip(cross,norms[i],strict=True)),0)
+                    for normal in norms[i:i+3]:
+                        self.assertGreater(sum(x*y for x,y in zip(cross,normal,strict=True)),0)
                 a = self.doc['accessors'][p['attributes']['POSITION']]
                 lo,hi = self.bounds(coords)
                 for i in range(3):
                     self.assertAlmostEqual(lo[i],a['min'][i],places=6)
                     self.assertAlmostEqual(hi[i],a['max'][i],places=6)
+
+    def test_suv_detail_groups_remain_visible_geometry_with_bounded_cost(self):
+        # 디테일 수를 고정하지 않는다. 식별에 필요한 외장 부품의 실제 정점과
+        # 렌더링 예산을 함께 검사해, 외형 개선이 무제한 draw call로 늘지 않게 한다.
+        for name in ('front_grille', 'front_lamps', 'rear_lamps', 'wheel_arch_trim',
+                     'window_surrounds', 'body_panel_seams', 'brightwork', 'lamp_inserts'):
+            with self.subTest(part=name):
+                points = self.points(name=name)
+                self.assertGreaterEqual(len(points), 3, '부품 이름만 있고 실제 형상이 없다.')
+                lower, upper = self.bounds(points)
+                self.assertGreater(sum((upper[i]-lower[i])**2 for i in range(3)), 1e-6)
+        self.assertLessEqual(len(self.encoded), 2*1024*1024)
+        self.assertLessEqual(len(self.doc['meshes']), 32)
+        self.assertLessEqual(sum(len(mesh['primitives']) for mesh in self.doc['meshes']), 32)
+        self.assertLessEqual(sum(self.doc['accessors'][p['attributes']['POSITION']]['count']//3
+                                 for mesh in self.doc['meshes'] for p in mesh['primitives']), 12000)
+
+    def test_paint_glass_tires_and_lamps_keep_distinct_opaque_materials(self):
+        self.assertLessEqual(len(self.doc['materials']), 10)
+        assignments = {}
+        for name in ('body_shell', 'windows', 'wheel_front_left', 'front_lamps', 'rear_lamps'):
+            node = next(n for n in self.doc['nodes'] if n['name'] == name)
+            primitive = self.doc['meshes'][node['mesh']]['primitives'][0]
+            assignments[name] = primitive['material']
+        self.assertEqual(len(set(assignments.values())), len(assignments))
+        for material in self.doc['materials']:
+            pbr = material['pbrMetallicRoughness']
+            self.assertEqual(material.get('alphaMode', 'OPAQUE'), 'OPAQUE')
+            self.assertEqual(pbr['baseColorFactor'][3], 1)
+            for value in (*pbr['baseColorFactor'][:3], pbr['roughnessFactor'], pbr['metallicFactor']):
+                self.assertTrue(math.isfinite(value) and 0 <= value <= 1)
+        paint = self.doc['materials'][assignments['body_shell']]['pbrMetallicRoughness']
+        glass = self.doc['materials'][assignments['windows']]['pbrMetallicRoughness']
+        rubber = self.doc['materials'][assignments['wheel_front_left']]['pbrMetallicRoughness']
+        self.assertLess(max(paint['baseColorFactor'][:3]), .95, '도장을 순백색으로 채우지 않는다.')
+        self.assertGreater(sum(paint['baseColorFactor'][:3]), sum(glass['baseColorFactor'][:3]))
+        self.assertGreater(rubber['roughnessFactor'], paint['roughnessFactor'])
+
+    def test_windows_are_outside_cabin_surfaces_on_all_four_sides(self):
+        # 생성기 표면식을 가져오지 않고 실제 삼각면에 투영한다. 창문이 차체에
+        # 묻히거나 멀리 떠 있으면 재질을 개선해도 CCTV에서 제대로 보이지 않는다.
+        cabin = self.points(name='cabin_and_roof')
+        node = next(n for n in self.doc['nodes'] if n['name'] == 'windows')
+        seen = set()
+        for primitive in self.doc['meshes'][node['mesh']]['primitives']:
+            points = self.values(primitive['attributes']['POSITION'])
+            normals = self.values(primitive['attributes']['NORMAL'])
+            for start in range(0, len(points), 3):
+                normal = normals[start]
+                axis = 0 if abs(normal[0]) > abs(normal[2]) else 2
+                sign = 1 if normal[axis] > 0 else -1
+                seen.add((axis, sign))
+                flat = [i for i in range(3) if i != axis]
+                triangle = points[start:start+3]
+                center = tuple(sum(p[i] for p in triangle)/3 for i in range(3))
+                for sample in [*triangle, center]:
+                    u_axis, v_axis = flat
+                    x, y = sample[u_axis], sample[v_axis]
+                    surfaces = []
+                    for offset in range(0, len(cabin), 3):
+                        a, b, c = cabin[offset:offset+3]
+                        ax, ay = a[u_axis], a[v_axis]
+                        bx, by = b[u_axis], b[v_axis]
+                        cx, cy = c[u_axis], c[v_axis]
+                        det = (by-cy)*(ax-cx)+(cx-bx)*(ay-cy)
+                        if abs(det) < 1e-9:
+                            continue
+                        u = ((by-cy)*(x-cx)+(cx-bx)*(y-cy))/det
+                        v = ((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/det
+                        w = 1-u-v
+                        if min(u, v, w) >= -1e-6:
+                            surfaces.append(sign*(u*a[axis]+v*b[axis]+w*c[axis]))
+                    self.assertTrue(surfaces, f'창문 아래 차체 표면이 없다: {sample}')
+                    gap = sign*sample[axis]-max(surfaces)
+                    self.assertGreater(gap, .0005, f'창문이 차체 표면에 묻힘: {sample}')
+                    self.assertLess(gap, .02, f'창문이 차체에서 뜸: {sample}')
+        self.assertEqual(seen, {(0, -1), (0, 1), (2, -1), (2, 1)})
 
     def test_invalid_dimensions_fail_before_serialization(self):
         for value in (0,-1,float('nan'),float('inf'),True,'4.485'):

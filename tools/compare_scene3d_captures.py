@@ -1,0 +1,306 @@
+"""Compare paired synthetic captures using the existing offline SegFormer worker.
+
+Ground truth stays in this evaluator; the worker receives RGB only. Metrics measure
+visible road segmentation, never physical width accuracy or vehicle passability.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+
+import numpy as np
+import segment_photo as segmentation
+from PIL import Image
+
+SCHEMA = "firelane.synthetic-road-comparison.v1"
+CAPTURE_SCHEMAS = {"firelane.local-cctv-capture.v1", "firelane.local-cctv-capture.v2"}
+SCENE_KEYS = ("kind", "version", "frame", "bounds", "sources", "appearance_mode",
+              "base_site_sha256", "base_cameras_sha256", "gis_expansion_sha256", "scope_sha256")
+
+
+class ComparisonError(ValueError):
+    """Invalid local evidence; no inference should be claimed for this input."""
+
+
+def read_json(path: Path, max_bytes: int = 16 * 1024 * 1024) -> dict:
+    if not path.is_file() or path.stat().st_size > max_bytes:
+        raise ComparisonError("JSON_FILE_MISSING_OR_TOO_LARGE")
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+        json.dumps(value, allow_nan=False)
+    except (ValueError, UnicodeError) as exc:
+        raise ComparisonError("INVALID_JSON") from exc
+    if not isinstance(value, dict):
+        raise ComparisonError("JSON_OBJECT_REQUIRED")
+    return value
+
+
+def sibling_file(sidecar: Path, name: str) -> Path:
+    if not isinstance(name, str) or not name or Path(name).name != name or "\\" in name:
+        raise ComparisonError("CAPTURE_FILENAME_MUST_BE_A_SIBLING")
+    result = (sidecar.parent / name).resolve()
+    if result.parent != sidecar.parent.resolve() or not result.is_file():
+        raise ComparisonError("CAPTURE_FILE_MISSING_OR_OUTSIDE_FOLDER")
+    return result
+
+
+def load_capture(path: Path) -> dict:
+    path = path.expanduser().resolve()
+    document = read_json(path, 512 * 1024)
+    if document.get("schema") not in CAPTURE_SCHEMAS or document.get("source_kind") != "simulation":
+        raise ComparisonError("SYNTHETIC_CAPTURE_SIDECAR_REQUIRED")
+    image = sibling_file(path, document.get("filename"))
+    photo, source = segmentation.load_photo(image)
+    photo.close()
+    if (source["sha256"] != document.get("image_sha256")
+            or (source["width"], source["height"]) != (document.get("width"), document.get("height"))):
+        raise ComparisonError("CAPTURE_IMAGE_HASH_OR_SIZE_MISMATCH")
+    metadata = document.get("metadata", {})
+    if not isinstance(metadata, dict):
+        raise ComparisonError("CAPTURE_METADATA_REQUIRED")
+    camera, scene, placements = (metadata.get(key) for key in ("camera", "scene", "placement_snapshot"))
+    if (not isinstance(camera, dict) or not camera.get("config") or not camera.get("pose")
+            or not isinstance(scene, dict) or any(key not in scene for key in SCENE_KEYS)
+            or not isinstance(placements, dict) or not isinstance(placements.get("placements"), list)):
+        raise ComparisonError("REPRODUCIBLE_CAMERA_SCENE_AND_PLACEMENTS_REQUIRED")
+    condition = {"camera": camera, "scene": {key: scene[key] for key in SCENE_KEYS},
+                 "placement_snapshot": placements, "image_size": [source["width"], source["height"]]}
+    result = {"sidecar": str(path), "sidecar_sha256": segmentation.sha256_file(path),
+              "image": str(image), "source": source, "conditions": condition, "road_mask": None,
+              "appearance_revision": scene.get("appearance_revision")}
+    mask_info = document.get("road_mask")
+    if mask_info is not None:
+        if (not isinstance(mask_info, dict)
+                or mask_info.get("label_space") != "firelane.visible-road.binary.v1"
+                or mask_info.get("encoding") != "PNG_UINT8"
+                or mask_info.get("labels") != {"nonroad": 0, "road": 1}
+                or mask_info.get("visibility") != "VISIBLE_ONLY"
+                or mask_info.get("paired_image_sha256") != source["sha256"]):
+            raise ComparisonError("UNSUPPORTED_OR_UNPAIRED_GROUND_TRUTH")
+        mask = sibling_file(path, mask_info.get("filename"))
+        if segmentation.sha256_file(mask) != mask_info.get("sha256"):
+            raise ComparisonError("GROUND_TRUTH_HASH_MISMATCH")
+        with Image.open(mask) as opened:
+            if (opened.format != "PNG" or opened.mode != "L"
+                    or opened.size != (source["width"], source["height"])
+                    or opened.size != (mask_info.get("width"), mask_info.get("height"))
+                    or any(value not in (0, 1) for value in np.unique(np.asarray(opened)))):
+                raise ComparisonError("GROUND_TRUTH_MUST_BE_SAME_SIZE_UINT8_ZERO_ONE_PNG")
+        result["road_mask"] = {"path": str(mask), "sha256": mask_info["sha256"]}
+    return result
+
+
+def decode_prediction(payload: dict, source: dict) -> np.ndarray:
+    expected = segmentation.build_preview({"sha256": "0" * 64, "width": 1, "height": 1}, [0], 0)
+    seconds = payload.get("inference_seconds")
+    if (set(payload) != set(expected)
+            or payload.get("schema") != segmentation.SCHEMA or payload.get("source") != source
+            or payload.get("model") != expected["model"]
+            or payload.get("labels") != list(segmentation.LABELS)
+            or payload.get("width_m", "missing") is not None
+            or payload.get("passability", "missing") is not None
+            or type(seconds) not in (float, int) or not math.isfinite(seconds) or seconds < 0):
+        raise ComparisonError("PREDICTION_CONTRACT_OR_IMAGE_IDENTITY_MISMATCH")
+    mask = payload.get("mask", {})
+    size = segmentation.mask_size(source["width"], source["height"])
+    if not isinstance(mask, dict) or (mask.get("width"), mask.get("height")) != size:
+        raise ComparisonError("PREDICTION_MASK_SIZE_MISMATCH")
+    runs = mask.get("runs")
+    if not isinstance(runs, list) or not 1 <= len(runs) <= size[0] * size[1]:
+        raise ComparisonError("INVALID_PREDICTION_RUNS")
+    labels = np.empty(size[0] * size[1], dtype=np.uint8)
+    cursor = 0
+    for run in runs:
+        if (not isinstance(run, list) or len(run) != 2
+                or any(type(value) is not int for value in run)
+                or not 0 <= run[0] < len(segmentation.LABELS) or run[1] < 1
+                or cursor + run[1] > labels.size):
+            raise ComparisonError("INVALID_PREDICTION_RUNS")
+        labels[cursor:cursor + run[1]] = run[0]
+        cursor += run[1]
+    if cursor != labels.size:
+        raise ComparisonError("INCOMPLETE_PREDICTION_RUNS")
+    return labels.reshape(size[1], size[0])
+
+
+def road_metrics(prediction: np.ndarray, mask_path: Path) -> dict:
+    with Image.open(mask_path) as truth:
+        # Match the worker's aspect-preserving output, without creating intermediate labels.
+        resized = truth.resize((prediction.shape[1], prediction.shape[0]), Image.Resampling.NEAREST)
+        actual = np.asarray(resized) == 1
+    predicted = prediction == 0  # Cityscapes road trainId, distinct from binary truth background=0.
+    tp = int(np.count_nonzero(actual & predicted))
+    fp = int(np.count_nonzero(~actual & predicted))
+    fn = int(np.count_nonzero(actual & ~predicted))
+    pixels = int(actual.size)
+    return {"status": "EVALUATED", "mask_width": prediction.shape[1], "mask_height": prediction.shape[0],
+            "true_positive": tp, "false_positive": fp, "false_negative": fn,
+            "true_negative": pixels - tp - fp - fn,
+            "iou": tp / (tp + fp + fn) if tp + fp + fn else None,
+            "precision": tp / (tp + fp) if tp + fp else None,
+            "recall": tp / (tp + fn) if tp + fn else None,
+            "predicted_road_fraction": (tp + fp) / pixels,
+            "ground_truth_road_fraction": (tp + fn) / pixels,
+            "undefined_metrics": [name for name, denominator in
+                                  (("iou", tp + fp + fn), ("precision", tp + fp), ("recall", tp + fn))
+                                  if not denominator]}
+
+
+def run_worker(command: list[str], timeout: float) -> subprocess.CompletedProcess:
+    return subprocess.run(command, capture_output=True, timeout=timeout, check=False,
+                          env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "HF_HUB_OFFLINE": "1",
+                               "TRANSFORMERS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1"})
+
+
+def worker_diagnostic(stderr: bytes) -> dict | None:
+    """Keep only segment_photo's safe failure record, never arbitrary stderr/tracebacks."""
+    for line in stderr.decode("utf-8", errors="replace").splitlines():
+        for field in ("reason", "error_type"):
+            prefix = f"segmentation_preview_failed {field}="
+            if not line.startswith(prefix):
+                continue
+            value = line[len(prefix):]
+            if field == "error_type" and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,63}", value):
+                continue
+            # Existing PreviewError messages are path-free validation text.
+            return {field: "".join(char for char in value if char.isprintable())[:400]}
+    return None
+
+
+def compare(before: Path, after: Path, model_dir: Path, worker: list[str],
+            output: Path, timeout: float) -> dict:
+    report = {"schema": SCHEMA, "created_at": datetime.now(UTC).isoformat(), "status": "NOT_RUN",
+              "purpose": "SYNTHETIC_VISIBLE_ROAD_SEGMENTATION_REGRESSION",
+              "width_accuracy": None, "passability": None, "cases": {},
+              "label_mapping": {"prediction_road_train_id": 0, "ground_truth_road_value": 1,
+                                "ground_truth_nonroad_value": 0, "resize": "NEAREST"},
+              "model": {"id": segmentation.MODEL_ID, "revision": segmentation.MODEL_REVISION,
+                        "weights_sha256": segmentation.WEIGHTS_SHA256},
+              "required_runtime_packages": ["torch", "transformers", "safetensors", "Pillow", "numpy"],
+              "limitations": ["Synthetic visible road, not real-world ground truth.",
+                              "Before/after tuning evidence is not an independent accuracy evaluation.",
+                              "Road segmentation metrics do not establish width accuracy or passability."],
+              "requested_inputs": {"before": str(before.resolve()), "after": str(after.resolve())}}
+    script = str(Path(segmentation.__file__).resolve())
+    evidence_dir = output.with_name(output.stem + "_evidence")
+    try:
+        captures = {name: load_capture(path) for name, path in (("before", before), ("after", after))}
+        for name, capture in captures.items():
+            report["cases"][name] = {**capture, "inference_status": "NOT_RUN", "metrics": {
+                "status": "NOT_EVALUATED", "reason": "INFERENCE_NOT_RUN"},
+                "replay_argv": [*worker, script, "--photo", capture["image"], "--model-dir", str(model_dir),
+                                "--output", str(evidence_dir / f"{name}.json")]}
+        differences = [key for key in captures["before"]["conditions"]
+                       if captures["before"]["conditions"][key] != captures["after"]["conditions"][key]]
+        report["conditions"] = {"status": "MATCH" if not differences else "MISMATCH",
+                                "different_fields": differences}
+        if differences:
+            report["reason"] = "CAMERA_SCENE_OR_PLACEMENTS_CHANGED"
+            return report
+        try:
+            segmentation.verify_model_files(model_dir)
+        except (OSError, ValueError, TypeError, AttributeError):
+            report["reason"] = "PINNED_LOCAL_MODEL_MISSING_OR_INVALID"
+            report["required_model_files"] = ["config.json", "preprocessor_config.json", "model.safetensors"]
+            report["missing_model_files"] = [name for name in report["required_model_files"]
+                                             if not (model_dir / name).is_file()]
+            return report
+        try:
+            ready = run_worker([*worker, script, "--check-runtime"], min(timeout, 15))
+            if ready.returncode or json.loads(ready.stdout).get("available") is not True:
+                report["reason"] = "PYTHON_RUNTIME_DEPENDENCIES_UNAVAILABLE"
+                return report
+        except (OSError, subprocess.TimeoutExpired, ValueError, AttributeError):
+            report["reason"] = "PYTHON_RUNTIME_CHECK_FAILED"
+            return report
+        evidence_dir.mkdir()  # Exclusive: preserve existing evidence, including a prior failed run.
+        for name, case in report["cases"].items():
+            try:
+                completed = run_worker(case["replay_argv"], timeout)
+                if completed.returncode:
+                    case.update(inference_status="FAILED", reason="SEGFORMER_WORKER_FAILED",
+                                worker_exit_code=completed.returncode)
+                    diagnostic = worker_diagnostic(completed.stderr)
+                    if diagnostic:
+                        case["worker_diagnostic"] = diagnostic
+                    continue
+                prediction_path = evidence_dir / f"{name}.json"
+                payload = read_json(prediction_path)
+                prediction = decode_prediction(payload, case["source"])
+                if segmentation.sha256_file(Path(case["image"])) != case["source"]["sha256"]:
+                    raise ComparisonError("CAPTURE_CHANGED_DURING_INFERENCE")
+                if segmentation.sha256_file(Path(case["sidecar"])) != case["sidecar_sha256"]:
+                    raise ComparisonError("CAPTURE_METADATA_CHANGED_DURING_INFERENCE")
+                case.update(inference_status="COMPLETED", prediction=str(prediction_path),
+                            prediction_sha256=segmentation.sha256_file(prediction_path),
+                            inference_seconds=payload.get("inference_seconds"))
+                if case["road_mask"]:
+                    mask = Path(case["road_mask"]["path"])
+                    if segmentation.sha256_file(mask) != case["road_mask"]["sha256"]:
+                        raise ComparisonError("GROUND_TRUTH_CHANGED_DURING_INFERENCE")
+                    case["metrics"] = road_metrics(prediction, mask)
+                else:
+                    case["metrics"] = {"status": "NOT_EVALUATED", "reason": "GROUND_TRUTH_NOT_CAPTURED"}
+            except subprocess.TimeoutExpired:
+                case.update(inference_status="FAILED", reason="SEGFORMER_WORKER_TIMEOUT", timeout_seconds=timeout)
+            except (OSError, ValueError) as exc:
+                case.update(inference_status="FAILED", reason=str(exc) if isinstance(exc, ComparisonError)
+                            else "INFERENCE_OUTPUT_UNAVAILABLE")
+        success = sum(case["inference_status"] == "COMPLETED" for case in report["cases"].values())
+        report["status"] = "COMPLETED" if success == 2 else "PARTIAL" if success else "FAILED"
+        metrics = [report["cases"][name]["metrics"] for name in ("before", "after")]
+        if all(item["status"] == "EVALUATED" for item in metrics):
+            report["after_minus_before"] = {
+                key: metrics[1][key] - metrics[0][key]
+                if metrics[0][key] is not None and metrics[1][key] is not None else None
+                for key in ("iou", "precision", "recall", "predicted_road_fraction")}
+    except (OSError, ValueError) as exc:
+        report["reason"] = str(exc) if isinstance(exc, ComparisonError) else "LOCAL_INPUT_OR_EVIDENCE_IO_FAILED"
+    return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    from serve import model_directory, worker_python
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--before", type=Path, required=True, help="Original saved capture JSON sidecar")
+    parser.add_argument("--after", type=Path, required=True, help="Changed saved capture JSON sidecar")
+    parser.add_argument("--model-dir", type=Path, help="Existing pinned SegFormer model directory")
+    parser.add_argument("--python", help="Existing AI Python executable, one path rather than shell arguments")
+    parser.add_argument("--timeout", type=float, default=120, help="Maximum seconds per CPU inference")
+    parser.add_argument("--output", type=Path, help="New report JSON outside repository; defaults to OS temp")
+    args = parser.parse_args(argv)
+    if not math.isfinite(args.timeout) or args.timeout <= 0:
+        parser.error("--timeout must be finite and positive")
+    output = args.output or Path(tempfile.gettempdir()) / f"firelane-capture-comparison-{uuid.uuid4().hex}.json"
+    try:
+        output = segmentation.validate_output(output)
+        report = compare(args.before, args.after, model_directory(args.model_dir),
+                         [args.python] if args.python else worker_python(), output, args.timeout)
+        # A replay needs a fresh output because this tool never overwrites prior evidence.
+        report["replay_argv"] = [sys.executable, str(Path(__file__).resolve()),
+                                 "--before", str(args.before.resolve()), "--after", str(args.after.resolve()),
+                                 "--model-dir", str(model_directory(args.model_dir)),
+                                 "--timeout", str(args.timeout),
+                                 "--output", str(output.with_name(output.stem + "_rerun.json"))]
+        if args.python:
+            report["replay_argv"].extend(["--python", args.python])
+        segmentation.write_preview(output, report)
+    except (OSError, ValueError):
+        print("capture_comparison_failed reason=REPORT_OUTPUT_UNAVAILABLE", file=sys.stderr)
+        return 2
+    print(f"capture_comparison_written status={report['status']} output={output}")
+    return 0 if report["status"] == "COMPLETED" else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

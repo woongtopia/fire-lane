@@ -15,6 +15,12 @@ const THREE = {
   BufferGeometry: class { constructor() { return geometry([], false); } },
   MeshBasicMaterial: class { constructor(options) { Object.assign(this, resource(), options); } },
   MeshStandardMaterial: class { constructor(options) { Object.assign(this, resource(), options); } },
+  DataTexture: class {
+    constructor(data, width, height) {
+      Object.assign(this, resource(), { image: { data, width, height },
+        repeat: { set(x, y) { Object.assign(this, { x, y }); } } });
+    }
+  },
   Mesh: class {
     constructor(geometry, material) {
       Object.assign(this, { geometry, material, visible: true, castShadow: false, receiveShadow: false, userData: {} });
@@ -128,7 +134,7 @@ test("현실감 모드 왕복은 GIS 좌표·높이·출처와 원본 재질을 
   assert.equal(marking.visible, true);
   assert.equal(edgeMarking.visible, true);
   assert.equal(marking.castShadow, false);
-  assert.equal(marking.receiveShadow, false);
+  assert.equal(marking.receiveShadow, true);
   assert.strictEqual(landmark.material, snapshots[4].material);
   appearance.setMode("data");
   assert.equal(marking.visible, false);

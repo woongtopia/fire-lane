@@ -1,5 +1,6 @@
 /* 사용자 승인 테스트 화면. 기존 편집 계약/정책·GIS 입력은 수정하지 않는다. */
 import { getPhotoReference } from "../../gis/photo-reference.js";
+import { SURFACE_APPEARANCE_REVISION } from "../../gis/surface-materials.js";
 import { formatMillimeters } from "../display-units.js";
 import { DEFAULT_FIRE_ENGINE_MODEL_ID, VEHICLE_CATALOG, isFireEngineProfile, vehicleSourceSummary } from "../catalog.js";
 import { createRotatePointer, readAngleInput, rotateKey, ROTATE_STEP_DEG } from "../../app/press.js";
@@ -713,22 +714,26 @@ async function initialize() {
       captureStatus.dataset.state='error';return;
     }
     captureUi.busy=true;syncCaptureButton();
-    captureStatus.textContent='선택한 가상 시점을 촬영하고 있습니다.';captureStatus.dataset.state='loading';
+    captureStatus.textContent='선택한 가상 시점과 도로면 마스크를 촬영하고 있습니다.';captureStatus.dataset.state='loading';
+    let captureStage='촬영 조건 확인';
     try {
       // PNG를 비동기 인코딩하는 동안 선택·배치가 바뀌어도 촬영 순간의 근거를 보존한다.
       const selection=display.getSelectedCapture();
       const option=cameraOptions.get(selection.directionId);
       if(!option)throw new Error('선택한 GCTV 방향을 찾지 못했습니다.');
       const metadata=buildCaptureMetadata({selection,gctvNumber:option.number,
-        placementSnapshot:state.snapshot(),site,cameraData,appearanceMode:view.getGisAppearance()});
-      const frame=await captureCctvFrame({THREE,renderer:view.renderer,scene:view.scene,camera:selection.camera});
+        placementSnapshot:state.snapshot(),site,cameraData,appearanceMode:view.getGisAppearance(),
+        appearanceRevision:SURFACE_APPEARANCE_REVISION,roadMask:true});
+      captureStage='이미지·도로면 마스크 생성';
+      const frame=await captureCctvFrame({THREE,renderer:view.renderer,scene:view.scene,camera:selection.camera,includeRoadMask:true});
       if(disposed)return;
-      const saved=await saveCaptureFrame({blob:frame.blob,gctvNumber:option.number,metadata});
+      captureStage='파일 저장';
+      const saved=await saveCaptureFrame({blob:frame.blob,roadMaskBlob:frame.roadMaskBlob,gctvNumber:option.number,metadata});
       if(disposed)return;
-      captureStatus.textContent=`저장 완료 · ${saved.filename} · ${saved.directory}`;
+      captureStatus.textContent=`저장 완료 · ${saved.filename} + ${saved.road_mask.filename} + 촬영 조건 JSON · ${saved.directory}`;
       captureStatus.dataset.state='ready';
     } catch(error) {
-      if(!disposed){captureStatus.textContent=`촬영 저장 실패 · ${error.message}`;captureStatus.dataset.state='error';}
+      if(!disposed){captureStatus.textContent=`촬영 저장 실패 · ${captureStage} · ${error.message}`;captureStatus.dataset.state='error';}
     } finally {
       captureUi.busy=false;
       if(!disposed)syncCaptureButton();
@@ -756,7 +761,7 @@ async function initialize() {
     listen(captureButton,'click',()=>{void captureSelectedFrame();});
     void (async()=>{
       try {
-        const target=await readCaptureAvailability();
+        const target=await readCaptureAvailability(undefined,{requireRoadMask:true});
         if(disposed)return;
         captureUi.ready=true;
         captureStatus.textContent=`저장 위치 · ${target.directory}`;captureStatus.dataset.state='ready';

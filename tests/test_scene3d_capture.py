@@ -26,6 +26,21 @@ def png_bytes():
     return output.getvalue()
 
 
+@pytest.fixture(scope="module")
+def mask_bytes():
+    """Synthetic screen-space truth: the right half of the frame is visible road."""
+    picture = Image.new("RGBA", capture.RESOLUTION, (0, 0, 0, 255))
+    picture.paste((255, 255, 255, 255), (960, 0, 1920, 1080))
+    output = io.BytesIO()
+    picture.save(output, format="PNG")
+    return output.getvalue()
+
+
+@pytest.fixture
+def paired_payload(payload, mask_bytes):
+    return {**payload, "road_mask_base64": base64.b64encode(mask_bytes).decode("ascii")}
+
+
 @pytest.fixture
 def payload(png_bytes):
     return {
@@ -74,6 +89,55 @@ def test_store_writes_matching_png_and_metadata_without_modifying_payload(tmp_pa
     assert payload == original
 
 
+def test_mask_storage_normalizes_binary_labels_and_binds_the_pair_to_exact_bytes(
+    tmp_path, paired_payload, png_bytes, mask_bytes,
+):
+    store = CaptureStore(tmp_path / "captures")
+    original = json.loads(json.dumps(paired_payload))
+    info = store.info()
+    assert info["road_mask"]["labels"] == {"nonroad": 0, "road": 1}
+    assert info["road_mask"]["model_mapping"] == {
+        "dataset": "Cityscapes", "road_train_id": 0, "sidewalk_train_id": 1,
+        "sidewalk_included": False,
+    }
+    assert not store.root.exists()
+    result = store.save(paired_payload)
+    descriptor = result["road_mask"]
+    assert descriptor["filename"] == "GCTV3_1_road_mask.png"
+    assert descriptor["relative_path"] == "GCTV3/GCTV3_1_road_mask.png"
+    assert {key: descriptor[key] for key in info["road_mask"]} == info["road_mask"]
+    assert descriptor["encoding"] == "PNG_UINT8"
+    assert descriptor["label_space"] == "firelane.visible-road.binary.v1"
+    assert descriptor["visibility"] == "VISIBLE_ONLY"
+    assert descriptor["includes"] == ["ROAD_MARKINGS", "ROAD_SHADOWS"]
+    assert descriptor["excludes"] == ["SIDEWALKS", "VEHICLES", "OBSTACLES", "BUILDINGS", "OCCLUDED_ROAD"]
+    image = store.root / result["relative_path"]
+    mask = store.root / descriptor["relative_path"]
+    assert image.read_bytes() == png_bytes
+    assert descriptor["sha256"] == hashlib.sha256(mask.read_bytes()).hexdigest()
+    assert descriptor["transport_sha256"] == hashlib.sha256(mask_bytes).hexdigest()
+    assert descriptor["paired_image_sha256"] == result["image_sha256"] == hashlib.sha256(png_bytes).hexdigest()
+    assert descriptor["sha256"] != descriptor["transport_sha256"]
+    with Image.open(mask) as labels:
+        assert labels.format == "PNG" and labels.mode == "L"
+        assert labels.size == capture.RESOLUTION
+        assert labels.getpixel((959, 540)) == 0
+        assert labels.getpixel((960, 540)) == 1
+        assert sorted(labels.getcolors()) == [(1_036_800, 0), (1_036_800, 1)]
+    document = json.loads(image.with_suffix(".json").read_text(encoding="utf-8"))
+    assert document["schema"] == "firelane.local-cctv-capture.v2"
+    assert document["road_mask"] == descriptor
+    assert document["metadata"] == paired_payload["metadata"]
+    assert paired_payload == original
+
+
+def test_mask_metadata_without_mask_bytes_is_not_saved_as_legacy_capture(tmp_path, payload):
+    request = {**payload, "metadata": {**payload["metadata"], "road_mask": {"requested": True}}}
+    failure = expect_error(400, lambda: CaptureStore(tmp_path / "captures").save(request))
+    assert "마스크 PNG가 없습니다" in str(failure)
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_numbers_resume_after_restart_and_skip_existing_png_and_json(tmp_path, payload):
     directory = tmp_path / "captures"
     first = CaptureStore(directory).save(payload)
@@ -93,11 +157,14 @@ def test_numbers_resume_after_restart_and_skip_existing_png_and_json(tmp_path, p
 
 
 @pytest.mark.parametrize("separate_stores", [False, True])
-def test_concurrent_requests_never_replace_a_capture(tmp_path, payload, png_bytes, separate_stores):
+@pytest.mark.parametrize("with_mask", [False, True])
+def test_concurrent_requests_never_replace_a_capture(tmp_path, payload, png_bytes, mask_bytes, separate_stores, with_mask):
     directory = tmp_path / "captures"
     count = 8
     common = CaptureStore(directory)
     barrier = threading.Barrier(count)
+    if with_mask:
+        payload = {**payload, "road_mask_base64": base64.b64encode(mask_bytes).decode("ascii")}
 
     def save(index):
         store = CaptureStore(directory) if separate_stores else common
@@ -113,9 +180,26 @@ def test_concurrent_requests_never_replace_a_capture(tmp_path, payload, png_byte
         assert image.read_bytes() == png_bytes
         sidecar = json.loads(image.with_suffix(".json").read_text(encoding="utf-8"))
         assert sidecar["filename"] == image.name
+        if with_mask:
+            descriptor = sidecar["road_mask"]
+            mask = directory / descriptor["relative_path"]
+            assert descriptor == result["road_mask"]
+            assert descriptor["sha256"] == hashlib.sha256(mask.read_bytes()).hexdigest()
+            assert descriptor["paired_image_sha256"] == sidecar["image_sha256"]
         recorded_indices.add(sidecar["metadata"]["request_index"])
     assert recorded_indices == set(range(count))
-    assert len(list((directory / "GCTV3").iterdir())) == count * 2
+    assert len(list((directory / "GCTV3").iterdir())) == count * (3 if with_mask else 2)
+
+
+@pytest.mark.parametrize("with_mask", [False, True])
+def test_numbering_skips_orphan_masks_and_never_overwrites_them(tmp_path, payload, paired_payload, with_mask):
+    folder = tmp_path / "GCTV3"
+    folder.mkdir()
+    orphan = folder / "GCTV3_27_ROAD_MASK.PNG"
+    orphan.write_bytes(b"preserve unmatched existing mask")
+    result = CaptureStore(tmp_path).save(paired_payload if with_mask else payload)
+    assert result["filename"] == "GCTV3_28.png"
+    assert orphan.read_bytes() == b"preserve unmatched existing mask"
 
 
 @pytest.mark.parametrize("number", [None, True, False, 0, -1, 1.0, "3", 1_000_000, "../other"])
@@ -161,6 +245,61 @@ def test_only_complete_single_frame_full_hd_png_is_accepted(tmp_path, payload, p
         stream.write(damaged)
     invalid = base64.b64encode(stream.getvalue()).decode("ascii")
     expect_error(422, lambda: CaptureStore(tmp_path / "captures").save({**payload, "image_base64": invalid}))
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("kind", [
+    "gray", "colored", "transparent", "translucent", "stored-label-one", "sixteen-bit",
+    "wrong_dimensions", "jpeg", "animated", "truncated", "bad_crc", "bad_base64",
+])
+def test_mask_rejects_nonbinary_or_invalid_frames_without_saving_rgb(tmp_path, payload, mask_bytes, kind):
+    stream = io.BytesIO()
+    if kind in {"gray", "colored", "transparent", "translucent", "stored-label-one"}:
+        picture = Image.open(io.BytesIO(mask_bytes))
+        colors = {
+            "gray": (128, 128, 128, 255), "colored": (255, 0, 0, 255),
+            "transparent": (0, 0, 0, 0), "translucent": (255, 255, 255, 254),
+            "stored-label-one": (1, 1, 1, 255),
+        }
+        picture.putpixel((123, 456), colors[kind])
+        picture.save(stream, format="PNG")
+    elif kind == "sixteen-bit":
+        Image.new("I;16", capture.RESOLUTION, 65535).save(stream, format="PNG")
+    elif kind == "wrong_dimensions":
+        Image.new("RGB", (960, 540), "white").save(stream, format="PNG")
+    elif kind == "jpeg":
+        Image.new("RGB", capture.RESOLUTION, "white").save(stream, format="JPEG")
+    elif kind == "animated":
+        Image.new("RGBA", capture.RESOLUTION, "black").save(
+            stream, format="PNG", save_all=True,
+            append_images=[Image.new("RGBA", capture.RESOLUTION, "white")], duration=100,
+        )
+    elif kind == "truncated":
+        stream.write(mask_bytes[: len(mask_bytes) // 2])
+    elif kind == "bad_crc":
+        damaged = bytearray(mask_bytes)
+        damaged[29] ^= 1
+        stream.write(damaged)
+    encoded = "not base64!" if kind == "bad_base64" else base64.b64encode(stream.getvalue()).decode("ascii")
+    failure = expect_error(422, lambda: CaptureStore(tmp_path / "captures").save({**payload, "road_mask_base64": encoded}))
+    assert "마스크" in str(failure)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("value", [0, 255])
+def test_mask_accepts_all_nonroad_or_all_road_without_inventing_other_pixels(tmp_path, payload, value):
+    stream = io.BytesIO()
+    Image.new("RGB", capture.RESOLUTION, (value, value, value)).save(stream, format="PNG")
+    result = CaptureStore(tmp_path).save({**payload, "road_mask_base64": base64.b64encode(stream.getvalue()).decode("ascii")})
+    with Image.open(tmp_path / result["road_mask"]["relative_path"]) as labels:
+        assert labels.getextrema() == (value // 255, value // 255)
+
+
+@pytest.mark.parametrize("kind", ["null", "number", "oversize"])
+def test_mask_encoded_size_and_type_are_checked_before_creating_files(tmp_path, payload, kind):
+    encoded = None if kind == "null" else 12 if kind == "number" else "A" * (((capture.MAX_PNG_BYTES + 2) // 3 * 4) + 4)
+    failure = expect_error(413, lambda: CaptureStore(tmp_path / "captures").save({**payload, "road_mask_base64": encoded}))
+    assert "마스크" in str(failure)
     assert list(tmp_path.iterdir()) == []
 
 
@@ -219,6 +358,94 @@ def test_failed_image_or_metadata_flush_removes_only_the_new_pair(tmp_path, payl
     for path, content in preserved.items():
         assert path.read_bytes() == content
     assert store.save(payload)["filename"] == "GCTV3_2.png"
+
+
+@pytest.mark.parametrize("failed_fsync", [1, 2, 3])
+def test_failed_rgb_mask_or_metadata_flush_rolls_back_the_whole_new_bundle(
+    tmp_path, paired_payload, monkeypatch, failed_fsync,
+):
+    store = CaptureStore(tmp_path)
+    first = store.save(paired_payload)
+    folder = tmp_path / "GCTV3"
+    preserved = {path: path.read_bytes() for path in folder.iterdir()}
+    assert len(preserved) == 3
+    actual_fsync = capture.os.fsync
+    count = 0
+
+    def fail_flush(fd):
+        nonlocal count
+        count += 1
+        if count == failed_fsync:
+            raise OSError(errno.ENOSPC, "synthetic bundle flush failure")
+        return actual_fsync(fd)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(capture.os, "fsync", fail_flush)
+        failure = expect_error(500, lambda: store.save(paired_payload))
+    assert "여유 공간" in str(failure)
+    assert {path: path.read_bytes() for path in folder.iterdir()} == preserved
+    assert first["filename"] == "GCTV3_1.png"
+    assert store.save(paired_payload)["filename"] == "GCTV3_2.png"
+
+
+@pytest.mark.parametrize("filename,mode", [("GCTV3_2_road_mask.png", "xb"), ("GCTV3_2.json", "x")])
+def test_bundle_creation_failure_preserves_preexisting_files_and_removes_only_own_files(
+    tmp_path, paired_payload, monkeypatch, filename, mode,
+):
+    store = CaptureStore(tmp_path)
+    store.save(paired_payload)
+    folder = tmp_path / "GCTV3"
+    preserved = {path: path.read_bytes() for path in folder.iterdir()}
+    original_open = Path.open
+    conflicting = folder / filename
+
+    def create_external_file(path, requested_mode="r", *args, **kwargs):
+        if path == conflicting and requested_mode == mode:
+            with original_open(path, "wb") as external:
+                external.write(b"created by another writer")
+        return original_open(path, requested_mode, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", create_external_file)
+        expect_error(500, lambda: store.save(paired_payload))
+    assert {path: path.read_bytes() for path in folder.iterdir()} == {
+        **preserved, conflicting: b"created by another writer",
+    }
+    assert store.save(paired_payload)["filename"] == "GCTV3_3.png"
+
+
+def test_rollback_failure_is_explicit_and_continues_cleaning_the_other_new_files(tmp_path, paired_payload, monkeypatch):
+    store = CaptureStore(tmp_path)
+    store.save(paired_payload)
+    folder = tmp_path / "GCTV3"
+    preserved = {path: path.read_bytes() for path in folder.iterdir()}
+    original_unlink = Path.unlink
+    original_fsync = capture.os.fsync
+    count = 0
+
+    def fail_sidecar_flush(fd):
+        nonlocal count
+        count += 1
+        if count == 3:
+            raise OSError(errno.ENOSPC, "synthetic storage full")
+        return original_fsync(fd)
+
+    def fail_mask_cleanup(path, *args, **kwargs):
+        if path.name == "GCTV3_2_road_mask.png":
+            raise PermissionError(errno.EACCES, "synthetic cleanup lock")
+        return original_unlink(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(capture.os, "fsync", fail_sidecar_flush)
+        patch.setattr(Path, "unlink", fail_mask_cleanup)
+        failure = expect_error(500, lambda: store.save(paired_payload))
+    assert "여유 공간" in str(failure)
+    assert "일부 파일을 정리하지 못했습니다: GCTV3_2_road_mask.png" in str(failure)
+    assert "완성된 촬영 묶음이 아닙니다" in str(failure)
+    assert {path.name for path in folder.iterdir()} == {path.name for path in preserved} | {"GCTV3_2_road_mask.png"}
+    for path, content in preserved.items():
+        assert path.read_bytes() == content
+    assert store.save(paired_payload)["filename"] == "GCTV3_3.png"
 
 
 def test_metadata_create_failure_rolls_back_png_and_preserves_existing_files(tmp_path, payload, monkeypatch):

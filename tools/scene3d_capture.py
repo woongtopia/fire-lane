@@ -1,4 +1,4 @@
-"""Loopback 3D capture storage. PNGs and trial metadata stay outside the repository."""
+"""Loopback 3D capture storage. Images, labels and trial metadata stay outside the repository."""
 from __future__ import annotations
 
 import base64
@@ -23,6 +23,55 @@ MAX_REQUEST_BYTES = 16 * 1024 * 1024
 MAX_PNG_BYTES = 10 * 1024 * 1024
 MAX_OPEN_FOLDER_REQUEST_BYTES = 1024
 RESOLUTION = (1920, 1080)
+
+
+def _road_mask_contract():
+    """Storage labels are binary scene truth, not Cityscapes model train IDs."""
+    return {
+        "width": RESOLUTION[0], "height": RESOLUTION[1],
+        "encoding": "PNG_UINT8", "label_space": "firelane.visible-road.binary.v1",
+        "labels": {"nonroad": 0, "road": 1}, "visibility": "VISIBLE_ONLY",
+        "includes": ["ROAD_MARKINGS", "ROAD_SHADOWS"],
+        "excludes": ["SIDEWALKS", "VEHICLES", "OBSTACLES", "BUILDINGS", "OCCLUDED_ROAD"],
+        "model_mapping": {
+            "dataset": "Cityscapes", "road_train_id": 0,
+            "sidewalk_train_id": 1, "sidewalk_included": False,
+        },
+    }
+
+
+def _decode_png(encoded, *, road_mask=False):
+    subject = "도로면 마스크" if road_mask else "촬영"
+    if not isinstance(encoded, str) or len(encoded) > (MAX_PNG_BYTES + 2) // 3 * 4:
+        raise CaptureError(413, f"{subject} PNG 크기를 확인해 주세요.")
+    try:
+        data = base64.b64decode(encoded, validate=True)
+        if len(data) > MAX_PNG_BYTES:
+            raise CaptureError(413, f"{subject} PNG 크기를 확인해 주세요.")
+        with Image.open(io.BytesIO(data)) as picture:
+            if picture.format != "PNG" or picture.size != RESOLUTION or getattr(picture, "n_frames", 1) != 1:
+                raise CaptureError(422, f"{subject}에는 1920×1080 PNG 한 프레임만 저장할 수 있습니다.")
+            picture.verify()
+        with Image.open(io.BytesIO(data)) as picture:
+            picture.load()
+            if not road_mask:
+                return data
+            # Never interpolate or silently threshold an antialiased / colored label image.
+            if picture.mode not in {"1", "L", "LA", "P", "RGB", "RGBA"}:
+                raise CaptureError(422, "도로면 마스크는 불투명한 검정(0)·흰색(255) PNG여야 합니다.")
+            rgba = picture.convert("RGBA")
+            colors = rgba.getcolors(maxcolors=3)
+            if colors is None or any(color not in {(0, 0, 0, 255), (255, 255, 255, 255)} for _, color in colors):
+                raise CaptureError(422, "도로면 마스크는 불투명한 검정(0)·흰색(255) PNG여야 합니다. 색·회색·투명 픽셀은 저장하지 않습니다.")
+            # uint8 L PNG: 0 = nonroad, 1 = visible road. 255 is not a saved label.
+            labels = rgba.convert("L").point([0] * 255 + [1])
+            output = io.BytesIO()
+            labels.save(output, format="PNG")
+            return output.getvalue(), hashlib.sha256(data).hexdigest()
+    except CaptureError:
+        raise
+    except (ValueError, OSError, SyntaxError, binascii.Error) as exc:
+        raise CaptureError(422, f"{subject} PNG를 읽을 수 없습니다.") from exc
 
 
 def _storage_failure(error: OSError, directory: Path) -> str:
@@ -70,33 +119,21 @@ class CaptureStore:
             "available": self.root is not None,
             "directory": str(self.root) if self.root else DEFAULT_WINDOWS_ROOT,
             "width": RESOLUTION[0], "height": RESOLUTION[1],
-            "message": "촬영할 때 GCTV별 폴더를 만들고 PNG와 촬영 조건을 저장합니다."
+            "road_mask": _road_mask_contract(),
+            "message": "촬영할 때 GCTV별 폴더를 만들고 PNG·도로면 마스크·촬영 조건을 함께 저장합니다."
             if self.root else "Windows PC에서 서버를 실행하거나 --capture-dir로 이 서버의 저장 폴더를 지정하세요.",
         }
 
     def save(self, payload):
         if self.root is None:
             raise CaptureError(503, self.info()["message"])
-        if not isinstance(payload, dict) or set(payload) - {"gctv_number", "image_base64", "metadata"}:
-            raise CaptureError(400, "GCTV 번호·PNG·촬영 조건만 전달해 주세요.")
+        if not isinstance(payload, dict) or set(payload) - {"gctv_number", "image_base64", "road_mask_base64", "metadata"}:
+            raise CaptureError(400, "GCTV 번호·PNG·도로면 마스크·촬영 조건만 전달해 주세요.")
         number = payload.get("gctv_number")
         if type(number) is not int or not 1 <= number <= 999999:
             raise CaptureError(400, "GCTV 번호가 올바르지 않습니다.")
-        encoded = payload.get("image_base64")
-        if not isinstance(encoded, str) or len(encoded) > (MAX_PNG_BYTES + 2) // 3 * 4:
-            raise CaptureError(413, "촬영 PNG 크기를 확인해 주세요.")
-        try:
-            data = base64.b64decode(encoded, validate=True)
-            with Image.open(io.BytesIO(data)) as picture:
-                if picture.format != "PNG" or picture.size != RESOLUTION or getattr(picture, "n_frames", 1) != 1:
-                    raise CaptureError(422, "1920×1080 PNG 한 프레임만 저장할 수 있습니다.")
-                picture.verify()
-            with Image.open(io.BytesIO(data)) as picture:
-                picture.load()
-        except CaptureError:
-            raise
-        except (ValueError, OSError, SyntaxError, binascii.Error) as exc:
-            raise CaptureError(422, "촬영 PNG를 읽을 수 없습니다.") from exc
+        data = _decode_png(payload.get("image_base64"))
+        mask = _decode_png(payload["road_mask_base64"], road_mask=True) if "road_mask_base64" in payload else None
         metadata = payload.get("metadata", {})
         try:
             if not isinstance(metadata, dict):
@@ -106,9 +143,11 @@ class CaptureStore:
                 raise ValueError("metadata size")
         except (ValueError, TypeError, RecursionError) as exc:
             raise CaptureError(400, "촬영 조건은 256 KiB 이하의 유효한 JSON 객체여야 합니다.") from exc
+        if "road_mask" in metadata and mask is None:
+            raise CaptureError(400, "촬영 조건에 도로면 마스크가 있지만 마스크 PNG가 없습니다. 이미지와 마스크를 함께 다시 촬영하세요.")
         try:
             with self.lock:
-                return self._write(number, data, metadata)
+                return self._write(number, data, metadata, mask)
         except CaptureError:
             raise
         except OSError as exc:
@@ -143,52 +182,77 @@ class CaptureStore:
             raise CaptureError(500, f"GCTV{number} 폴더를 열지 못했습니다. 폴더 접근 권한과 Windows 탐색기를 확인하세요. 저장 위치: {folder}") from exc
         return {"opened": True, "gctv_number": number, "directory": str(folder)}
 
-    def _write(self, number, data, metadata):
+    def _write(self, number, data, metadata, mask):
         folder = self._folder(number)
         self.root.mkdir(parents=True, exist_ok=True)
         folder.mkdir(exist_ok=True)
         name = f"GCTV{number}"
-        pattern = re.compile(rf"{name}_([0-9]+)\.(?:png|json)$", re.IGNORECASE)
+        pattern = re.compile(rf"{name}_([0-9]+)(?:\.(?:png|json)|_road_mask\.png)$", re.IGNORECASE)
         last = max((int(m[1]) for path in folder.iterdir() if (m := pattern.fullmatch(path.name))), default=0)
         # Exclusive creation also protects two local server processes using the same folder.
         while True:
             last += 1
             png_path = folder / f"{name}_{last}.png"
             json_path = png_path.with_suffix(".json")
-            if json_path.exists():
+            mask_path = folder / f"{name}_{last}_road_mask.png"
+            if json_path.exists() or mask_path.exists():
                 continue
             try:
                 png_file = png_path.open("xb")
                 break
             except FileExistsError:
                 continue
-        created_metadata = False
+        created_paths = [png_path]
         try:
             with png_file:
                 png_file.write(data)
                 png_file.flush()
                 os.fsync(png_file.fileno())
             document = {
-                "schema": "firelane.local-cctv-capture.v1", "source_kind": "simulation",
+                "schema": "firelane.local-cctv-capture.v2" if mask else "firelane.local-cctv-capture.v1",
+                "source_kind": "simulation",
                 "gctv_number": number, "filename": png_path.name,
                 "image_sha256": hashlib.sha256(data).hexdigest(),
                 "width": RESOLUTION[0], "height": RESOLUTION[1],
                 "saved_at": datetime.now(UTC).isoformat(), "metadata": metadata,
             }
+            if mask is not None:
+                mask_data, transport_sha256 = mask
+                with mask_path.open("xb") as mask_file:
+                    created_paths.append(mask_path)
+                    mask_file.write(mask_data)
+                    mask_file.flush()
+                    os.fsync(mask_file.fileno())
+                document["road_mask"] = {
+                    **_road_mask_contract(), "filename": mask_path.name,
+                    "relative_path": f"{name}/{mask_path.name}",
+                    "sha256": hashlib.sha256(mask_data).hexdigest(),
+                    "transport_sha256": transport_sha256,
+                    "paired_image_sha256": document["image_sha256"],
+                }
             with json_path.open("x", encoding="utf-8") as sidecar:
-                created_metadata = True
+                created_paths.append(json_path)
                 json.dump(document, sidecar, ensure_ascii=False, indent=2, allow_nan=False)
                 sidecar.write("\n")
                 sidecar.flush()
                 os.fsync(sidecar.fileno())
-        except Exception:
+        except Exception as original:
             # Only remove files created by this request; previous captures are never replaced.
-            if created_metadata:
-                json_path.unlink(missing_ok=True)
-            png_path.unlink(missing_ok=True)
+            cleanup_failures = []
+            for path in reversed(created_paths):
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    cleanup_failures.append(path.name)
+            if cleanup_failures:
+                reason = _storage_failure(original, self.root) if isinstance(original, OSError) else "촬영 파일 저장이 실패했습니다."
+                raise CaptureError(500, f"{reason} 실패한 촬영의 일부 파일을 정리하지 못했습니다: {', '.join(cleanup_failures)}. 이 파일들은 완성된 촬영 묶음이 아닙니다. 폴더 권한·파일 점유를 확인하세요.") from original
             raise
-        return {
+        result = {
             "filename": png_path.name, "relative_path": f"{name}/{png_path.name}",
             "metadata_filename": json_path.name, "directory": str(self.root),
             "image_sha256": document["image_sha256"], "width": RESOLUTION[0], "height": RESOLUTION[1],
         }
+        if mask is not None:
+            result["road_mask"] = document["road_mask"]
+        return result

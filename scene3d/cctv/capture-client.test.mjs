@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildCaptureMetadata, openCaptureFolder, readCaptureAvailability, saveCaptureFrame } from "./capture-client.js";
+import { ROAD_MASK_CONTRACT } from "./capture-frame.js";
 import { VEHICLE_CATALOG } from "../vehicles/catalog.js";
 import { createTrialState } from "../vehicles/playground/state.js";
 import { syntheticTrialRoad } from "../fixtures/trial-road.js";
@@ -181,4 +182,62 @@ test("GET and POST preserve the server's string error and structured message wit
       await assert.rejects(operation, (error) => error.message === expected);
     }
   }
+});
+
+test("mask availability rejects old servers with restart instructions and distinguishes synthetic labels from Cityscapes", async () => {
+  const target = { available: true, directory: "/tmp/test-captures", width: 1920, height: 1080 };
+  await assert.rejects(readCaptureAvailability(async () => response(target), { requireRoadMask: true }), /서버.*다시 실행/);
+  const capable = { ...target, road_mask: ROAD_MASK_CONTRACT };
+  assert.deepEqual(await readCaptureAvailability(async () => response(capable), { requireRoadMask: true }), capable);
+  assert.equal(ROAD_MASK_CONTRACT.labels.road, 1);
+  assert.equal(ROAD_MASK_CONTRACT.model_mapping.road_train_id, 0);
+  assert.equal(ROAD_MASK_CONTRACT.model_mapping.sidewalk_included, false);
+});
+
+test("paired save posts both exact PNGs and rejects missing, mismatched or mislabeled mask responses", async () => {
+  const blob = new Blob(["RGB test bytes"], { type: "image/png" });
+  const roadMaskBlob = new Blob(["mask test bytes"], { type: "image/png" });
+  const digest = async (blob) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))]
+    .map((value) => value.toString(16).padStart(2, "0")).join("");
+  const imageHash = await digest(blob), maskHash = await digest(roadMaskBlob);
+  const completion = { ...saved, filename: "GCTV14_1.png", image_sha256: imageHash,
+    road_mask: { ...ROAD_MASK_CONTRACT, filename: "GCTV14_1_road_mask.png", width: 1920, height: 1080,
+      sha256: "a".repeat(64), transport_sha256: maskHash, paired_image_sha256: imageHash } };
+  let calls = 0;
+  const input = { blob, roadMaskBlob, gctvNumber: 14, metadata: { road_mask: ROAD_MASK_CONTRACT } };
+  const result = await saveCaptureFrame({ ...input, fetcher: async (_url, options) => {
+    calls++;
+    const body = JSON.parse(options.body);
+    assert.equal(Buffer.from(body.image_base64, "base64").toString(), "RGB test bytes");
+    assert.equal(Buffer.from(body.road_mask_base64, "base64").toString(), "mask test bytes");
+    return response(completion, 201);
+  } });
+  assert.equal(calls, 1);
+  assert.deepEqual(result, completion);
+  for (const changes of [
+    { road_mask: undefined },
+    { road_mask: { ...completion.road_mask, filename: "GCTV14_2_road_mask.png" } },
+    { road_mask: { ...completion.road_mask, labels: { road: 0, nonroad: 1 } } },
+    { road_mask: { ...completion.road_mask, width: 960 } },
+    { road_mask: { ...completion.road_mask, paired_image_sha256: "b".repeat(64) } },
+    { road_mask: { ...completion.road_mask, transport_sha256: "b".repeat(64) } },
+    { image_sha256: "b".repeat(64) },
+  ]) {
+    await assert.rejects(saveCaptureFrame({ ...input, fetcher: async () => response({ ...completion, ...changes }, 201) }), /마스크.*맞지/);
+  }
+  await assert.rejects(saveCaptureFrame({ ...input, roadMaskBlob: undefined,
+    fetcher: () => assert.fail("missing mask must not write an image-only capture") }), /마스크 PNG/);
+});
+
+test("paired metadata records displayed-scene ground truth, exact appearance revision and immutable label definitions", () => {
+  const metadata = buildCaptureMetadata({ selection: {}, gctvNumber: 1, placementSnapshot: {},
+    site: {}, cameraData: {}, appearanceMode: "realistic", appearanceRevision: "test-road-v2", roadMask: true });
+  assert.equal(metadata.version, 2);
+  assert.equal(metadata.scene.appearance_revision, "test-road-v2");
+  assert.equal(metadata.road_mask.basis, "DISPLAYED_SCENE_GEOMETRY");
+  assert.equal(metadata.road_mask.real_world_ground_truth, false);
+  assert.equal(metadata.road_mask.visibility, "VISIBLE_ONLY");
+  assert.deepEqual(metadata.road_mask.labels, { nonroad: 0, road: 1 });
+  metadata.road_mask.labels.road = 99;
+  assert.equal(ROAD_MASK_CONTRACT.labels.road, 1);
 });

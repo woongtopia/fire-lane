@@ -53,12 +53,13 @@ GENERATED = ("data/processed/", "data/golden/", "data/baseline/", "web/data/")
 
 # 비공개 시연 인계에서 원본 바이트를 보존하는 정확한 파일만 허용한다.
 # 새 파일이나 수정본은 자동으로 예외가 되지 않는다. SHA가 다르면 --fix도 실패한다.
+# Sportage 2개는 2026-10-19 요청한 외관 개정의 재생성·치수 검증 후 갱신했다(DECISIONS §282-1).
 PRESERVED_BYTES = {
     "scene3d/data/building_ledger.csv": "8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323",
     "scene3d/gis/generated/site.json": "badcaff586714dc5bbddfeb0dba6eee9b5571146d58b33abbc16b4d1a2831660",
     "scene3d/cctv/generated/cameras.json": "1062cb60808ccebdefeba591f2d9d17a7ace5d1a9ede0a36086ea5676c8316bc",
-    "scene3d/vehicles/generated/model-info.json": "b5819be9438c9b4e860bf19fdd827c7ed670e75c50cd75ee53ca20ed404eca46",
-    "scene3d/vehicles/generated/sportage-2020.glb": "45b246687fee02fb0de62531fbb6d32c415f9c63dee716fa814bd887b017332b",
+    "scene3d/vehicles/generated/model-info.json": "b0ec79e41a29c86825e95a3cc3f82052461e106edee8efab5222b053e1d185dc",
+    "scene3d/vehicles/generated/sportage-2020.glb": "5df766ca74f7364d015d5dce7f1693c978dd1051e4e7c544635ab89d61f090a8",
 }
 
 

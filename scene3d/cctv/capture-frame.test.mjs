@@ -3,29 +3,39 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { captureCctvFrame, CCTV_FRAME_SIZE, flipRgbaRows } from "./capture-frame.js";
 
-function harness({ failAt = null, deferBlob = false, tagsOnly = false } = {}) {
-  const calls = [], renderers = [], canvases = [];
+function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRoadMask = false } = {}) {
+  const calls = [], renderers = [], canvases = [], maskMaterials = [], targets = [], images = [], finishBlobs = [];
   const selected = { visible: true, userData: { excludeFromCctvCapture: true } };
   const alreadyHidden = { visible: false, userData: { excludeFromCctvCapture: true } };
   const extra = { visible: true, userData: {} };
   const obstacle = { visible: true, userData: { role: "obstruction" } };
-  const scene = { traverse(fn) { [selected, alreadyHidden, extra, obstacle].forEach(fn); } };
+  const originalMaterial = { side: 2, visible: true, transparent: true, opacity: 0.7, map: { texture: true } };
+  const mesh = (role, visible = true) => ({ isMesh: true, visible, userData: { role }, material: originalMaterial });
+  const road = mesh("gis_min_width_band"), junction = mesh("gis_road_junction_band", false);
+  const paint = mesh("gis_road_marking"), building = mesh("gis_building"), car = mesh("vehicle");
+  const ground = mesh("gis_presentation_ground");
+  const line = { isLine: true, visible: true, userData: { role: "gis_road_centerline" } };
+  const physical = [road, junction, paint, building, car, line, ground];
+  const scene = { background: "sky", fog: "fog", overrideMaterial: null,
+    traverse(fn) { [selected, alreadyHidden, extra, obstacle, ...physical].forEach(fn); } };
   let renderedImage, finishBlob;
   const originalCamera = { isPerspectiveCamera: true, aspect: 16 / 9, position: [1, 5, -8],
     clone() { return { isPerspectiveCamera: true, aspect: this.aspect, position: this.position.slice(),
       updateMatrixWorld() {} }; } };
   const failure = new Error(`failure:${failAt}`);
-  const step = (name) => { calls.push(name); if (name === failAt) throw failure; };
+  const step = (name) => { calls.push(name); if (name === failAt || (Array.isArray(failAt) && failAt.includes(name))) throw failure; };
   const document = { createElement(tag) {
     assert.equal(tag, "canvas");
     const canvas = { width: 0, height: 0, getContext(type) {
       assert.equal(type, "2d");
       return { createImageData(width, height) { return { width, height, data: new Uint8ClampedArray(width * height * 4) }; },
-        putImageData(data, x, y) { assert.deepEqual([x, y], [0, 0]); renderedImage = data; step("putImageData"); } };
+        putImageData(data, x, y) { assert.deepEqual([x, y], [0, 0]); renderedImage = data; images.push(data); step("putImageData"); } };
     }, toBlob(callback, type) {
       step("toBlob");
       assert.equal(type, "image/png");
-      finishBlob = () => callback(failAt === "emptyBlob" ? null : new Blob(["png"], { type }));
+      finishBlob = () => callback(failAt === "emptyBlob" || (failAt === "emptyMaskBlob" && canvas === canvases[1])
+        ? null : new Blob(["png"], { type }));
+      finishBlobs.push(finishBlob);
       if (!deferBlob) finishBlob();
     } };
     canvases.push(canvas);
@@ -55,7 +65,8 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false } = {}) {
     }
     setPixelRatio(value) { this.pixelRatio = value; }
     setSize(width, height, style) { this.size = [width, height, style]; this.domElement.width = width; this.domElement.height = height; }
-    setClearColor(color, alpha) { this.clear = [color.value, alpha]; }
+    setClearColor(color, alpha) { this.clear = [color?.value ?? color, alpha]; }
+    setRenderTarget(target) { this.target = target; }
     render(actualScene, camera) {
       assert.equal(actualScene, scene);
       assert.notEqual(camera, originalCamera);
@@ -64,7 +75,36 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false } = {}) {
       assert.equal(alreadyHidden.visible, false);
       assert.equal(extra.visible, tagsOnly);
       assert.equal(obstacle.visible, true);
-      step("render");
+      if (this.target) {
+        assert.equal(road.material.color, 0xffffff);
+        assert.equal(junction.visible, false, "the hidden pre/post junction variant must stay hidden");
+        assert.equal(paint.material.color, 0xffffff);
+        assert.equal(building.material.color, 0x000000);
+        assert.equal(car.material.color, 0x000000);
+        assert.equal(car.material.depthWrite, true);
+        assert.equal(car.material.transparent, false);
+        assert.equal(line.visible, false);
+        assert.equal(ground.visible, false, "presentation ground cannot write depth over far road pixels");
+        assert.equal(scene.background, null);
+        assert.equal(scene.fog, null);
+        assert.equal(this.shadowMap.enabled, false);
+        assert.equal(this.toneMapping, "none");
+        assert.equal(this.target.options.samples, 0);
+        this.maskCamera = camera;
+        step("maskRender");
+      } else {
+        assert.equal(road.material, originalMaterial);
+        this.rgbCamera = camera;
+        step("render");
+      }
+    }
+    readRenderTargetPixels(target, x, y, width, height, pixels) {
+      assert.equal(target, this.target);
+      assert.deepEqual([x, y, width, height], [0, 0, 1920, 1080]);
+      step("maskRead");
+      for (let offset = 3; offset < pixels.length; offset += 4) pixels[offset] = 255;
+      pixels.set([255, 255, 255, 255], (height - 1) * width * 4);
+      if (failAt === "maskMixedColor") pixels[0] = 128;
     }
     getContext() {
       return { RGBA: "rgba", UNSIGNED_BYTE: "byte", NO_ERROR: 0,
@@ -81,14 +121,26 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false } = {}) {
     dispose() { step("dispose"); }
     forceContextLoss() { step("forceContextLoss"); }
   }
-  const input = { THREE: { WebGLRenderer: Renderer, Color }, renderer: source, scene, camera: originalCamera,
+  class Material {
+    constructor(options) { Object.assign(this, options); maskMaterials.push(this); }
+    dispose() { this.disposed = true; step("maskMaterialDispose"); }
+  }
+  class Target {
+    constructor(width, height, options) { Object.assign(this, { width, height, options, texture: {} }); targets.push(this); }
+    dispose() { this.disposed = true; step("maskTargetDispose"); }
+  }
+  const input = { THREE: { WebGLRenderer: Renderer, Color, MeshBasicMaterial: Material, WebGLRenderTarget: Target,
+    NoToneMapping: "none", NoColorSpace: "none", NoBlending: "none", NearestFilter: "nearest" },
+    renderer: source, scene, camera: originalCamera, includeRoadMask,
     ...(tagsOnly ? {} : { hiddenObjects: [extra, selected, selected] }) };
   const state = () => ({ selected: selected.visible, alreadyHidden: alreadyHidden.visible, extra: extra.visible,
     obstacle: obstacle.visible, width: source.domElement.width, height: source.domElement.height,
     autoClear: source.autoClear, target: source.target, viewport: source.viewport, scissor: source.scissor,
-    scissorTest: source.scissorTest, camera: [...originalCamera.position] });
+    scissorTest: source.scissorTest, camera: [...originalCamera.position],
+    background: scene.background, fog: scene.fog, overrideMaterial: scene.overrideMaterial,
+    physical: physical.map((object) => ({ material: object.material, visible: object.visible })) });
   return { input, calls, renderers, canvases, failure, state, before: state(), image: () => renderedImage,
-    finishBlob: () => finishBlob() };
+    images, maskMaterials, targets, finishBlob: () => finishBlob(), finishAllBlobs: () => finishBlobs.forEach((fn) => fn()) };
 }
 
 test("clean 1920×1080 capture copies display colors, omits aids, preserves image orientation and leaves the main renderer intact", async () => {
@@ -162,4 +214,49 @@ test("RGBA row conversion keeps channels and horizontal order for odd and even h
     assert.deepEqual(pixels, before);
   }
   assert.throws(() => flipRgbaRows(new Uint8Array(3), 1, 1), /RGBA/);
+});
+
+test("RGB and visible-road mask use one synchronous camera snapshot, keep occlusion and restore materials before encoding", async () => {
+  const h = harness({ includeRoadMask: true, deferBlob: true });
+  const pending = captureCctvFrame(h.input);
+  assert.deepEqual(h.state(), h.before);
+  assert.deepEqual(h.calls.filter((step) => ["render", "maskRender", "toBlob"].includes(step)),
+    ["render", "maskRender", "toBlob", "toBlob"]);
+  assert.equal(h.renderers[0].rgbCamera, h.renderers[0].maskCamera);
+  assert.ok(h.maskMaterials.every((material) => material.disposed));
+  assert.ok(h.targets.every((target) => target.disposed));
+  assert.deepEqual([...h.images[1].data.subarray(0, 4)], [255, 255, 255, 255]);
+  assert.deepEqual([...h.images[1].data.subarray(4, 8)], [0, 0, 0, 255]);
+  h.finishAllBlobs();
+  const result = await pending;
+  assert.equal(result.blob.type, "image/png");
+  assert.equal(result.roadMaskBlob.type, "image/png");
+  assert.ok(h.canvases.every((canvas) => canvas.width === 0 && canvas.height === 0));
+});
+
+test("failed mask render, readback, invalid color and encoding cannot return a partial capture or change the display", async () => {
+  for (const failAt of ["maskRender", "maskRead", "maskMixedColor", "emptyMaskBlob"]) {
+    const h = harness({ includeRoadMask: true, failAt });
+    await assert.rejects(captureCctvFrame(h.input));
+    assert.deepEqual(h.state(), h.before, failAt);
+    assert.ok(h.maskMaterials.every((material) => material.disposed), failAt);
+    assert.ok(h.targets.every((target) => target.disposed), failAt);
+    assert.ok(h.canvases.every((canvas) => canvas.width === 0 && canvas.height === 0), failAt);
+    assert.equal(h.calls.filter((call) => call === "dispose").length, 1, failAt);
+  }
+});
+
+test("cleanup failures preserve the original capture failure and still dispose every owned resource", async () => {
+  const h = harness({ includeRoadMask: true, failAt: ["maskRender", "maskTargetDispose", "maskMaterialDispose", "dispose"] });
+  await assert.rejects(captureCctvFrame(h.input), (error) => {
+    assert.ok(error instanceof AggregateError);
+    assert.match(error.message, /maskRender/);
+    assert.equal(error.cause.cause, h.failure);
+    return true;
+  });
+  assert.deepEqual(h.state(), h.before);
+  assert.ok(h.maskMaterials.every((material) => material.disposed));
+  assert.ok(h.targets.every((target) => target.disposed));
+  assert.ok(h.calls.includes("forceContextLoss"));
+  assert.ok(h.canvases.every((canvas) => canvas.width === 0 && canvas.height === 0));
 });
