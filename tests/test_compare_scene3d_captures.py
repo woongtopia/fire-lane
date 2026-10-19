@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+from copy import deepcopy
 from pathlib import Path
 
 import compare_scene3d_captures as comparison
@@ -12,7 +13,7 @@ import segment_photo as segmentation
 from PIL import Image
 
 
-def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1) -> Path:
+def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1, fault=None) -> Path:
     image = tmp_path / f"{name}.png"
     Image.new("RGB", (2, 2), (70, 75, 80)).save(image)
     image_hash = segmentation.sha256_file(image)
@@ -24,6 +25,8 @@ def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1) -> Path:
            "width": 2, "height": 2, "metadata": {
                "camera": {"config": {"fov": 90}, "pose": {"x": camera_x}}, "scene": scene,
                "placement_snapshot": {"placements": []}}}
+    if fault is not None:
+        doc["metadata"]["fault_simulation"] = fault
     if mask:
         truth_path = tmp_path / f"{name}_road_mask.png"
         Image.fromarray(np.array([[1, 1], [0, 0]], dtype=np.uint8)).save(truth_path)
@@ -90,6 +93,84 @@ def test_condition_changes_refuse_comparison_before_model_or_worker(tmp_path, mo
     assert report["status"] == "NOT_RUN"
     assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["camera"]}
     assert report["width_accuracy"] is report["passability"] is None
+
+
+def lens_fault() -> dict:
+    """Synthetic preset evidence; this fixture is not a real optical calibration."""
+    return {"mode": "lens_obscured", "site_id": "test-camera", "is_mock": True,
+            "effect": {"kind": "LENS_OBSCURATION", "revision": "synthetic-lens-obscuration-v1",
+                       "basis": "ARBITRARY_TEST_PRESET_NOT_MEASURED",
+                       "regions_normalized": [{"x": 0.12, "y": 0.22, "rx": 0.27, "ry": 0.39}],
+                       "opaque_radius": 0.7,
+                       "road_mask_semantics": "OPAQUE_LENS_REGIONS_AS_NONROAD_0"}}
+
+
+def test_legacy_and_explicit_normal_fault_capture_conditions_match(tmp_path):
+    before = capture(tmp_path, "before")
+    after = capture(tmp_path, "after", fault={"mode": "normal", "site_id": "test-camera",
+                                               "reason_code": "NO_SIMULATED_FAULT"})
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"] == {"status": "MATCH", "different_fields": []}
+    assert report["reason"] == "PINNED_LOCAL_MODEL_MISSING_OR_INVALID"
+    assert report["cases"]["before"]["conditions"]["fault_simulation"] == {"mode": "normal"}
+
+
+def test_normal_and_obscured_inputs_refuse_comparison_before_model_or_worker(tmp_path, monkeypatch):
+    before = capture(tmp_path, "before")
+    after = capture(tmp_path, "after", fault=lens_fault())
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda *_: pytest.fail("must not check model"))
+    monkeypatch.setattr(comparison, "run_worker", lambda *_: pytest.fail("must not run"))
+    report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 10)
+    assert report["status"] == "NOT_RUN"
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["fault_simulation"]}
+    assert report["reason"] == "CAMERA_SCENE_OR_PLACEMENTS_CHANGED"
+    assert all(case["inference_status"] == "NOT_RUN" for case in report["cases"].values())
+    assert report["width_accuracy"] is report["passability"] is None
+
+
+def test_matching_obscuration_retains_full_effect_and_does_not_claim_inference(tmp_path):
+    fault = lens_fault()
+    before = capture(tmp_path, "before", fault=fault)
+    after = capture(tmp_path, "after", fault=deepcopy(fault))
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"] == {"status": "MATCH", "different_fields": []}
+    assert report["cases"]["after"]["conditions"]["fault_simulation"] == {
+        "mode": "lens_obscured", "effect": fault["effect"]}
+    assert report["status"] == "NOT_RUN"
+    assert report["reason"] == "PINNED_LOCAL_MODEL_MISSING_OR_INVALID"
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("revision", "synthetic-lens-obscuration-v2"),
+    ("basis", "DIFFERENT_TEST_PRESET"),
+    ("regions_normalized", [{"x": 0.3, "y": 0.22, "rx": 0.27, "ry": 0.39}]),
+    ("opaque_radius", 0.5),
+    ("road_mask_semantics", "DIFFERENT_MASK_SEMANTICS"),
+])
+def test_different_obscuration_effects_are_not_same_condition(tmp_path, key, value):
+    original, changed = lens_fault(), lens_fault()
+    changed["effect"][key] = value
+    before = capture(tmp_path, "before", fault=original)
+    after = capture(tmp_path, "after", fault=changed)
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["status"] == "NOT_RUN"
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["fault_simulation"]}
+
+
+@pytest.mark.parametrize("fault", [None, {}, {"mode": "unsupported"}, {"mode": "lens_obscured"},
+                                  {"mode": "normal", "effect": {"unexpected": True}}])
+def test_malformed_fault_evidence_is_not_treated_as_normal(fault):
+    with pytest.raises(comparison.ComparisonError, match="INVALID_CCTV_FAULT_METADATA"):
+        comparison.fault_condition({"fault_simulation": fault})
+
+
+def test_incomplete_obscuration_and_offline_image_are_rejected():
+    fault = lens_fault()
+    del fault["effect"]["regions_normalized"]
+    with pytest.raises(comparison.ComparisonError, match="INVALID_CCTV_FAULT_EFFECT"):
+        comparison.fault_condition({"fault_simulation": fault})
+    with pytest.raises(comparison.ComparisonError, match="OFFLINE_CAMERA_CAPTURE_HAS_NO_INPUT"):
+        comparison.fault_condition({"fault_simulation": {"mode": "camera_offline"}})
 
 
 def test_model_absence_preserves_inputs_replay_and_not_run_reason(tmp_path):

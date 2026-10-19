@@ -53,6 +53,41 @@ def sibling_file(sidecar: Path, name: str) -> Path:
     return result
 
 
+def fault_condition(metadata: dict) -> dict:
+    """Compare visual fault inputs while preserving compatibility with older normal captures."""
+    if "fault_simulation" not in metadata:
+        return {"mode": "normal"}
+    fault = metadata["fault_simulation"]
+    if not isinstance(fault, dict):
+        raise ComparisonError("INVALID_CCTV_FAULT_METADATA")
+    mode = fault.get("mode")
+    if mode == "normal" and fault.get("effect") is None:
+        return {"mode": "normal"}
+    if mode == "camera_offline":
+        raise ComparisonError("OFFLINE_CAMERA_CAPTURE_HAS_NO_INPUT")
+    effect = fault.get("effect")
+    if mode != "lens_obscured" or not isinstance(effect, dict):
+        raise ComparisonError("INVALID_CCTV_FAULT_METADATA")
+    if (effect.get("kind") != "LENS_OBSCURATION"
+            or any(not isinstance(effect.get(key), str) or not effect[key].strip()
+                   for key in ("revision", "basis", "road_mask_semantics"))):
+        raise ComparisonError("INVALID_CCTV_FAULT_EFFECT")
+    opaque = effect.get("opaque_radius")
+    regions = effect.get("regions_normalized")
+    if (type(opaque) not in (int, float) or not math.isfinite(opaque) or not 0 < opaque <= 1
+            or not isinstance(regions, list) or not regions):
+        raise ComparisonError("INVALID_CCTV_FAULT_EFFECT")
+    for region in regions:
+        if (not isinstance(region, dict)
+                or any(type(region.get(key)) not in (int, float)
+                       or not math.isfinite(region[key]) for key in ("x", "y", "rx", "ry"))
+                or not 0 <= region["x"] <= 1 or not 0 <= region["y"] <= 1
+                or region["rx"] <= 0 or region["ry"] <= 0):
+            raise ComparisonError("INVALID_CCTV_FAULT_EFFECT")
+    # Keep the complete effect so new preset fields cannot silently compare as identical.
+    return {"mode": mode, "effect": effect}
+
+
 def load_capture(path: Path) -> dict:
     path = path.expanduser().resolve()
     document = read_json(path, 512 * 1024)
@@ -73,7 +108,8 @@ def load_capture(path: Path) -> dict:
             or not isinstance(placements, dict) or not isinstance(placements.get("placements"), list)):
         raise ComparisonError("REPRODUCIBLE_CAMERA_SCENE_AND_PLACEMENTS_REQUIRED")
     condition = {"camera": camera, "scene": {key: scene[key] for key in SCENE_KEYS},
-                 "placement_snapshot": placements, "image_size": [source["width"], source["height"]]}
+                 "placement_snapshot": placements, "image_size": [source["width"], source["height"]],
+                 "fault_simulation": fault_condition(metadata)}
     result = {"sidecar": str(path), "sidecar_sha256": segmentation.sha256_file(path),
               "image": str(image), "source": source, "conditions": condition, "road_mask": None,
               "appearance_revision": scene.get("appearance_revision")}

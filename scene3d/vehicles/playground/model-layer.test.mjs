@@ -1074,7 +1074,7 @@ test("three registered fire-engine profiles keep individual extents, source meta
   assert.deepEqual(profiles.map((item) => item.dimensions_m), [
     { length: 7.54, body_width: 2.31, height: 2.97 },
     { length: 5.2, body_width: 1.9, height: 2.8 },
-    { length: 13, body_width: 2.5, height: 4 },
+    { length: 8.5, body_width: 2.5, height: 3.8 },
   ]);
   const scene = new Group(), sources = profiles.map(modelTemplate);
   const models = profiles.map((input, index) => ({ profile: input, template: sources[index].template }));

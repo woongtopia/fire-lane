@@ -2,8 +2,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { captureCctvFrame, CCTV_FRAME_SIZE, flipRgbaRows } from "./capture-frame.js";
+import { describeCctvFault, LENS_OBSCURATION_REGIONS } from "./fault-simulation.js";
 
-function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRoadMask = false } = {}) {
+function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRoadMask = false, maskAllRoad = false } = {}) {
   const calls = [], renderers = [], canvases = [], maskMaterials = [], targets = [], images = [], finishBlobs = [];
   const selected = { visible: true, userData: { excludeFromCctvCapture: true } };
   const alreadyHidden = { visible: false, userData: { excludeFromCctvCapture: true } };
@@ -28,8 +29,20 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
     assert.equal(tag, "canvas");
     const canvas = { width: 0, height: 0, getContext(type) {
       assert.equal(type, "2d");
+      let canvasImage;
       return { createImageData(width, height) { return { width, height, data: new Uint8ClampedArray(width * height * 4) }; },
-        putImageData(data, x, y) { assert.deepEqual([x, y], [0, 0]); renderedImage = data; images.push(data); step("putImageData"); } };
+        putImageData(data, x, y) {
+          assert.deepEqual([x, y], [0, 0]); canvasImage = data; renderedImage = data; images.push(data); step("putImageData");
+        },
+        getImageData(x, y, width, height) {
+          assert.deepEqual([x, y, width, height], [0, 0, canvas.width, canvas.height]);
+          step("getImageData");
+          return { width, height, data: canvasImage.data.slice() };
+        },
+        save() {}, restore() {}, setTransform() {}, translate() {}, scale() {}, beginPath() {}, arc() {},
+        createRadialGradient() { step("lensGradient"); return { addColorStop() {} }; },
+        fill() { step("lensFill"); },
+      };
     }, toBlob(callback, type) {
       step("toBlob");
       assert.equal(type, "image/png");
@@ -102,6 +115,7 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
       assert.equal(target, this.target);
       assert.deepEqual([x, y, width, height], [0, 0, 1920, 1080]);
       step("maskRead");
+      if (maskAllRoad) pixels.fill(255);
       for (let offset = 3; offset < pixels.length; offset += 4) pixels[offset] = 255;
       pixels.set([255, 255, 255, 255], (height - 1) * width * 4);
       if (failAt === "maskMixedColor") pixels[0] = 128;
@@ -200,6 +214,73 @@ test("invalid aspect and a lost main context reject before starting another WebG
   await assert.rejects(captureCctvFrame(lost.input), /그래픽 연결/);
   assert.equal(lost.renderers.length, 0);
   assert.deepEqual(lost.state(), lost.before);
+});
+
+test("simulated offline cameras reject before accessing graphics or allocating any canvas", async () => {
+  const h = harness({ includeRoadMask: true });
+  h.input.faultSimulation = describeCctvFault("gis-1", "camera_offline");
+  h.input.renderer.getContext = () => assert.fail("offline must not access graphics");
+  await assert.rejects(captureCctvFrame(h.input), (error) => {
+    assert.equal(error.code, "SIMULATED_CAMERA_OFFLINE");
+    assert.match(error.message, /입력 영상이 없어/);
+    return true;
+  });
+  assert.equal(h.canvases.length, 0);
+  assert.equal(h.renderers.length, 0);
+  assert.deepEqual(h.state(), h.before);
+});
+
+test("normal simulation leaves the image unchanged and unknown fault modes cannot silently capture", async () => {
+  const h = harness();
+  h.input.faultSimulation = describeCctvFault("gis-1", "normal");
+  await captureCctvFrame(h.input);
+  assert.equal(h.calls.includes("lensGradient"), false);
+  assert.equal(h.calls.includes("getImageData"), false);
+  const invalid = harness();
+  invalid.input.faultSimulation = { site_id: "gis-1", mode: "unrecognized" };
+  await assert.rejects(captureCctvFrame(invalid.input), /지원하지 않는/);
+  assert.equal(invalid.canvases.length, 0);
+});
+
+test("lens simulation composites RGB and removes only opaque mask regions before encoding without changing the display", async () => {
+  const h = harness({ includeRoadMask: true, deferBlob: true, maskAllRoad: true });
+  h.input.faultSimulation = describeCctvFault("gis-1", "lens_obscured");
+  const pending = captureCctvFrame(h.input);
+  assert.deepEqual(h.state(), h.before);
+  assert.equal(h.calls.filter((step) => step === "lensFill").length, LENS_OBSCURATION_REGIONS.length);
+  assert.ok(h.calls.lastIndexOf("lensFill") < h.calls.indexOf("getImageData"));
+  assert.ok(h.calls.indexOf("getImageData") < h.calls.indexOf("dispose"));
+  assert.ok(h.calls.indexOf("dispose") < h.calls.indexOf("toBlob"));
+  const mask = h.images.at(-1);
+  const first = LENS_OBSCURATION_REGIONS[0];
+  const center = (Math.floor(first.y * mask.height) * mask.width + Math.floor(first.x * mask.width)) * 4;
+  assert.deepEqual([...mask.data.subarray(center, center + 4)], [0, 0, 0, 255]);
+  assert.deepEqual([...mask.data.subarray(0, 4)], [255, 255, 255, 255], "visible road outside opaque regions remains road");
+  for (let offset = 0; offset < mask.data.length; offset += 4) {
+    assert.ok(mask.data[offset] === 0 || mask.data[offset] === 255);
+    assert.equal(mask.data[offset + 1], mask.data[offset]);
+    assert.equal(mask.data[offset + 2], mask.data[offset]);
+    assert.equal(mask.data[offset + 3], 255);
+  }
+  h.finishAllBlobs();
+  const result = await pending;
+  assert.equal(result.roadMaskBlob.type, "image/png");
+  assert.ok(h.canvases.every((canvas) => canvas.width === 0 && canvas.height === 0));
+});
+
+test("failed lens compositing restores the scene and releases both RGB and mask resources", async () => {
+  for (const failAt of ["lensFill", "getImageData"]) {
+    const h = harness({ includeRoadMask: true, failAt });
+    h.input.faultSimulation = describeCctvFault("gis-1", "lens_obscured");
+    await assert.rejects(captureCctvFrame(h.input), (error) => error === h.failure);
+    assert.deepEqual(h.state(), h.before);
+    assert.ok(h.targets.every((target) => target.disposed));
+    assert.ok(h.maskMaterials.every((material) => material.disposed));
+    assert.ok(h.calls.includes("dispose"));
+    assert.ok(h.calls.includes("forceContextLoss"));
+    assert.ok(h.canvases.every((canvas) => canvas.width === 0 && canvas.height === 0));
+    assert.equal(h.calls.includes("toBlob"), false);
+  }
 });
 
 test("RGBA row conversion keeps channels and horizontal order for odd and even heights", () => {

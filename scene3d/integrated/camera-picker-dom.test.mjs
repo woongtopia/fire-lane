@@ -97,7 +97,7 @@ function bubble(target, type, overrides = {}) {
   return value;
 }
 
-function fixture(t, directionCounts = [4, 2, 0]) {
+function fixture(t, directionCounts = [4, 2, 0], cameraCount = 3) {
   const doc = {activeElement: null, createElement(tag) { return new FakeElement(tag, this); }};
   const make = (tag, id, parent) => {
     const element = doc.createElement(tag);
@@ -134,11 +134,12 @@ function fixture(t, directionCounts = [4, 2, 0]) {
     {id: 'site-alpha', label: '시험시 첫길 10'},
     {id: 'site-beta', label: '시험시 둘길 20'},
     {id: 'site-empty', label: '시험시 빈길 30'},
+    ...Array.from({length: cameraCount - 3}, (_, i) => ({id: `site-extra-${i + 4}`, label: `시험시 추가길 ${i + 4}`})),
   ];
   const roadSites = new Map(cameras.map((camera, siteIndex) => [camera.id, {
     evidence: { mode: siteIndex === 0 ? 'GIS_POSITION_CARDINAL_FALLBACK' : 'GIS_POSITION_ROAD_DIRECTIONS' },
-    directions: Array.from({length: directionCounts[siteIndex]}, (_, i) => {
-      const heading = 360 * i / directionCounts[siteIndex];
+    directions: Array.from({length: directionCounts[siteIndex] ?? 2}, (_, i) => {
+      const heading = 360 * i / (directionCounts[siteIndex] ?? 2);
       const name = ['북쪽', '동쪽', '남쪽', '서쪽'][Math.round(heading / 90) % 4];
       return {id: `${camera.id}:direction-${i + 1}`, label: `${name} · 합성 도로`, heading_deg: heading};
     }),
@@ -442,4 +443,144 @@ test('cleanup disables only picker and direction controls and removes only its l
   assert.equal(unrelatedKeys, 1);
   assert.equal(unrelatedInputs, 1);
   assert.equal(vehicleClicks, 1);
+});
+
+const fault = (mode, reason = '합성 CCTV 장애 사유') => ({mode, warning: mode !== 'normal', is_mock: true, reason});
+
+test('mock warnings mark every direction without selecting, moving focus, scrolling or closing the list', (t) => {
+  const f = fixture(t);
+  f.picker.selectSite('site-alpha');
+  bubble(f.direction(2), 'click');
+  f.direction(1).focus();
+  f.elements['camera-results-disclosure'].open = true;
+  f.elements['camera-results'].scrollTop = 91;
+  const selections = f.selections.length;
+  const reason = '<img src=x onerror="throw 1"> & 원문 사유';
+  const input = fault('camera_offline', reason);
+  assert.equal(f.picker.setSiteWarning('site-alpha', input), true);
+  input.reason = '외부 변경';
+  assert.equal(f.selections.length, selections);
+  assert.equal(f.chosen(), f.direction(2));
+  assert.equal(f.doc.activeElement, f.direction(1), 'warning refresh preserves the focused direction');
+  assert.equal(f.elements['camera-results-disclosure'].open, true);
+  assert.equal(f.elements['camera-results'].scrollTop, 91);
+  const site = f.siteButton('site-alpha');
+  assert.match(site.querySelector('strong').textContent, /! 모의 고장/);
+  assert.equal(site.dataset.faultMode, 'camera_offline');
+  assert.ok(site.title.includes(reason));
+  assert.equal(site.getAttribute('aria-label'), site.title);
+  assert.equal(site.children.length, 2, 'reason strings do not become HTML');
+  for (const button of f.directionRoot.children) {
+    assert.match(button.querySelector('strong').textContent, /! 모의 고장/);
+    assert.equal(button.dataset.faultMode, 'camera_offline');
+    assert.ok(button.title.includes(reason));
+    assert.ok(button.getAttribute('aria-label').includes(reason));
+    assert.equal(button.children.length, 2);
+  }
+  f.search('첫길');
+  assert.ok(f.siteButton('site-alpha').title.includes(reason), 'warning owns a snapshot of its reason');
+  assert.equal(f.selections.length, selections);
+});
+
+test('warnings stay isolated by site across filtering, site switches and remembered directions', (t) => {
+  const f = fixture(t);
+  f.picker.selectSite('site-alpha');
+  bubble(f.direction(3), 'click');
+  f.picker.setSiteWarning('site-alpha', fault('camera_offline'));
+  const originalDirections = [...f.directionRoot.children];
+  f.search('둘길');
+  f.picker.setSiteWarning('site-beta', fault('lens_obscured', '합성 렌즈 오염'));
+  assert.deepEqual(f.directionRoot.children, originalDirections, 'other-site warnings do not recreate directions');
+  assert.match(f.siteButton('site-beta').querySelector('strong').textContent, /! 모의 오염/);
+  f.picker.selectSite('site-beta');
+  for (const button of f.directionRoot.children) assert.equal(button.dataset.faultMode, 'lens_obscured');
+  bubble(f.direction(1), 'click');
+  const betaDirections = [...f.directionRoot.children];
+  f.picker.setSiteWarning('site-alpha', fault('normal'));
+  assert.deepEqual(f.directionRoot.children, betaDirections);
+  f.search('');
+  assert.equal(f.siteButton('site-alpha').dataset.faultMode, undefined);
+  assert.equal(f.siteButton('site-beta').dataset.faultMode, 'lens_obscured');
+  f.picker.selectSite('site-alpha');
+  assert.equal(f.chosen(), f.direction(3));
+  for (const button of f.directionRoot.children) assert.equal(button.dataset.faultMode, undefined);
+  f.picker.selectSite('site-beta');
+  assert.equal(f.chosen(), f.direction(1));
+  assert.equal(f.chosen().dataset.faultMode, 'lens_obscured');
+});
+
+test('an off-page warning survives pagination and search without changing the selected site', (t) => {
+  const f = fixture(t, [4, 2, 0], 25);
+  f.picker.selectSite('site-alpha');
+  const selected = f.chosen(), selections = f.selections.length;
+  assert.equal(f.siteButton('site-extra-25'), undefined);
+  f.picker.setSiteWarning('site-extra-25', fault('camera_offline'));
+  assert.equal(f.chosen(), selected);
+  bubble(f.elements['camera-next'], 'click');
+  assert.equal(f.elements['camera-page'].textContent, '2 / 2페이지');
+  assert.equal(f.siteButton('site-extra-25').dataset.faultMode, 'camera_offline');
+  f.search('GCTV 25');
+  assert.equal(f.siteButton('site-extra-25').dataset.faultMode, 'camera_offline');
+  bubble(f.elements['camera-clear'], 'click');
+  bubble(f.elements['camera-next'], 'click');
+  assert.equal(f.siteButton('site-extra-25').dataset.faultMode, 'camera_offline');
+  assert.equal(f.chosen(), selected);
+  assert.equal(f.selections.length, selections);
+});
+
+test('clearing a warning restores the original labels and keeps a faulted site selectable', (t) => {
+  const f = fixture(t);
+  f.picker.selectSite('site-alpha');
+  const expectedSite = f.siteButton('site-alpha').title;
+  const original = f.directionRoot.children.map((button) => ({
+    name: button.querySelector('strong').textContent, title: button.title, aria: button.getAttribute('aria-label'),
+  }));
+  f.picker.setSiteWarning('site-alpha', fault('camera_offline'));
+  assert.equal(f.siteButton('site-alpha').disabled, false, 'warnings do not prevent inspecting the affected site');
+  assert.equal(f.direction(0).disabled, false);
+  bubble(f.direction(2), 'click');
+  assert.equal(f.chosen(), f.direction(2));
+  const selections = f.selections.length;
+  assert.equal(f.picker.setSiteWarning('site-alpha', fault('normal')), true);
+  assert.equal(f.siteButton('site-alpha').title, expectedSite);
+  assert.equal(f.siteButton('site-alpha').dataset.faultMode, undefined);
+  assert.equal(f.siteButton('site-alpha').getAttribute('aria-label'), null);
+  for (const [index, button] of f.directionRoot.children.entries()) {
+    assert.equal(button.querySelector('strong').textContent, original[index].name);
+    assert.equal(button.title, original[index].title);
+    assert.equal(button.getAttribute('aria-label'), original[index].aria);
+    assert.equal(button.dataset.faultMode, undefined);
+  }
+  assert.equal(f.chosen(), f.direction(2));
+  assert.equal(f.selections.length, selections);
+});
+
+test('invalid warning updates preserve the prior DOM and unknown IDs never create entries', (t) => {
+  const f = fixture(t);
+  f.picker.selectSite('site-alpha');
+  f.picker.setSiteWarning('site-alpha', fault('lens_obscured'));
+  const directions = [...f.directionRoot.children], result = f.siteButton('site-alpha');
+  for (const invalid of [null, {}, fault('unknown'), {...fault('camera_offline'), is_mock: false},
+    {...fault('camera_offline'), warning: false}, {...fault('camera_offline'), reason: null}]) {
+    assert.throws(() => f.picker.setSiteWarning('site-alpha', invalid), TypeError);
+  }
+  assert.equal(f.picker.setSiteWarning('missing-site', fault('camera_offline')), false);
+  assert.equal(f.siteButton('site-alpha'), result);
+  assert.deepEqual(f.directionRoot.children, directions);
+  assert.equal(f.chosen().dataset.faultMode, 'lens_obscured');
+});
+
+test('warning updates after disposal leave disabled DOM and selection untouched', (t) => {
+  const f = fixture(t);
+  f.picker.selectSite('site-alpha');
+  f.picker.setSiteWarning('site-alpha', fault('camera_offline'));
+  f.picker.dispose();
+  const directions = [...f.directionRoot.children], result = f.siteButton('site-alpha'), selections = f.selections.length;
+  assert.equal(f.picker.setSiteWarning('site-alpha', fault('normal')), false);
+  assert.equal(f.picker.setSiteWarning('site-alpha', null), false);
+  assert.equal(f.siteButton('site-alpha'), result);
+  assert.deepEqual(f.directionRoot.children, directions);
+  assert.equal(f.chosen().disabled, true);
+  assert.equal(f.chosen().dataset.faultMode, 'camera_offline');
+  assert.equal(f.selections.length, selections);
 });

@@ -2,6 +2,7 @@
 import {createCameraSearchIndex, filterCameraSites} from '../cctv/camera-search.js';
 import {createDirectionSelection} from '../cctv/direction-selection.js';
 import {bindDirectionShortcuts, DIRECTION_SHORTCUT_LIMIT} from '../cctv/direction-shortcuts.js';
+import {CCTV_FAULT_MODES} from '../cctv/fault-simulation.js';
 
 export function createCameraPickerState(cameras, roadSites, {pageSize = 20} = {}) {
   if (!Number.isInteger(pageSize) || pageSize < 1) throw new RangeError('페이지 크기는 양의 정수여야 합니다.');
@@ -46,13 +47,15 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
   const disclosure = get('camera-results-disclosure'), count = get('camera-result-count');
   const previous = get('camera-previous'), next = get('camera-next'), directions = directionRoot;
   const cleanups = [];
-  let disposed = false, composing = false, renderedSite = null, renderedDirection = null;
+  const knownSites = new Set(cameras.map((camera) => camera.id)), warnings = new Map();
+  let disposed = false, composing = false, renderedSite = null, renderedDirection = null, renderedWarning = null;
   const listen = (element, type, handler) => {
     element.addEventListener(type, handler);
     cleanups.push(() => element.removeEventListener(type, handler));
   };
   const address = (entry) => entry.searchFields.find((field) => field.kind === 'address')?.value || '주소 미상';
   const selectedButton = () => directions.querySelector('[aria-pressed="true"]');
+  const warningLabel = (warning) => warning?.mode === CCTV_FAULT_MODES.CAMERA_OFFLINE ? '! 모의 고장' : '! 모의 오염';
 
   function render({resetScroll = false} = {}) {
     const s = state.snapshot();
@@ -69,6 +72,13 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
       name.textContent = `GCTV ${entry.number} · ${entry.directionCount}방향`;
       detail.textContent = address(entry);
       button.title = `${name.textContent} · ${detail.textContent}`;
+      const warning = warnings.get(entry.cameraId);
+      if (warning) {
+        name.textContent += ` · ${warningLabel(warning)}`;
+        button.dataset.faultMode = warning.mode;
+        button.title = `${name.textContent} · ${detail.textContent} · ${warning.reason}`;
+        button.setAttribute('aria-label', button.title);
+      }
       button.append(name, detail); item.append(button); return item;
     }));
     list.scrollTop = scrollTop;
@@ -77,10 +87,13 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
     previous.disabled = s.page === 0; next.disabled = s.page + 1 >= s.pageCount;
     get('camera-outside-results').hidden = !s.selection || s.selectedInResults;
 
+    const warning = warnings.get(s.selection?.siteId) ?? null;
+    const selectionChanged = renderedSite !== s.selection?.siteId || renderedDirection !== s.selection?.directionIndex;
     // 검색 입력 중에는 방향 버튼과 키보드 초점을 다시 만들지 않는다.
-    if (renderedSite !== s.selection?.siteId || renderedDirection !== s.selection?.directionIndex) {
+    if (selectionChanged || renderedWarning !== warning) {
       const hadDirectionFocus = directions.contains(doc.activeElement);
-      renderedSite = s.selection?.siteId; renderedDirection = s.selection?.directionIndex;
+      const focusedIndex = hadDirectionFocus ? doc.activeElement.closest('button[data-direction-index]')?.dataset.directionIndex : null;
+      renderedSite = s.selection?.siteId; renderedDirection = s.selection?.directionIndex; renderedWarning = warning;
       directions.replaceChildren(...s.directions.map((direction, i) => {
         const button = doc.createElement('button');
         button.type = 'button'; button.dataset.directionIndex = i;
@@ -93,11 +106,34 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
         compass.textContent = `${direction.label.split(' · ')[0]} · ${heading}`;
         button.title = `${description}${i < DIRECTION_SHORTCUT_LIMIT ? ` · Shift+${i + 1}` : ''}`;
         button.setAttribute('aria-label', description);
+        if (warning) {
+          label.textContent += ` · ${warningLabel(warning)}`;
+          button.dataset.faultMode = warning.mode;
+          button.title += ` · ${warningLabel(warning)} · ${warning.reason}`;
+          button.setAttribute('aria-label', `${description} · ${warningLabel(warning)} · ${warning.reason}`);
+        }
         if (i < DIRECTION_SHORTCUT_LIMIT) button.setAttribute('aria-keyshortcuts', `Shift+${i + 1}`);
         button.append(label, compass); return button;
       }));
-      if (hadDirectionFocus) selectedButton()?.focus({preventScroll: true});
+      if (hadDirectionFocus) {
+        const focusButton = selectionChanged ? selectedButton()
+          : directions.querySelector(`button[data-direction-index="${focusedIndex}"]`) ?? selectedButton();
+        focusButton?.focus({preventScroll: true});
+      }
     }
+  }
+
+  function setSiteWarning(siteId, faultState) {
+    if (disposed || !knownSites.has(siteId)) return false;
+    const mode = faultState?.mode;
+    if (!Object.values(CCTV_FAULT_MODES).includes(mode) || faultState.is_mock !== true
+        || faultState.warning !== (mode !== CCTV_FAULT_MODES.NORMAL) || typeof faultState.reason !== 'string') {
+      throw new TypeError('모의 CCTV 장애 상태와 사유가 필요합니다.');
+    }
+    if (mode === CCTV_FAULT_MODES.NORMAL) warnings.delete(siteId);
+    else warnings.set(siteId, Object.freeze({mode, reason: faultState.reason}));
+    render();
+    return true;
   }
 
   function selectSite(id) {
@@ -164,6 +200,7 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
   render();
   return {
     selectSite,
+    setSiteWarning,
     dispose() {
       if (disposed) return;
       disposed = true;
