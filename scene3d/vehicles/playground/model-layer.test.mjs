@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createVehicleLayer, validateVehicleTemplate } from "./model-layer.js";
 import { handlePose, ROTATE_HANDLE } from "../../view/ground-frame.js";
+import { showRotateHandle } from "../../view/rotate-handle.js";
 import { VEHICLE_CATALOG } from "../catalog.js";
 
 // GPU 대신 객체/자원 수명만 대역으로 검사한다. GLB 치수는 기존 test_model.py와 화면에서 검사한다.
@@ -673,6 +674,78 @@ const rayWith = (hits) => ({ intersectObjects(roots, recursive) {
   roots.forEach((root) => { if (recursive) root.traverse((node) => objects.add(node)); else objects.add(root); });
   return hits.filter((hit) => objects.has(hit.object)).sort((a, b) => a.distance - b.distance);
 } });
+
+test("shared handle keeps its default ring and arrow colors while playground colors only the triangle green", () => {
+  for (const color of [undefined, 0x482a7e]) {
+    const parent = new Group();
+    const handle = showRotateHandle(THREE, parent, null, cubeRecord(), color);
+    assert.deepEqual(handle.children.map((mesh) => mesh.userData.part), ["ring", "arrow"]);
+    assert.deepEqual(handle.children.map((mesh) => mesh.userData.role), ["rotate_handle", "rotate_handle"]);
+    assert.deepEqual(handle.children.map((mesh) => mesh.material.color.value),
+      [color ?? 0x7c3aed, color ?? 0x7c3aed], "the base editor keeps its existing single color");
+  }
+  const f = fixture(), item = cubeRecord();
+  f.layer.add(item); f.layer.select(item.id); f.layer.showRotateHandle(item);
+  const handle = handleOf(f.owned);
+  const ring = handle.children.find((mesh) => mesh.userData.part === "ring");
+  const arrow = handle.children.find((mesh) => mesh.userData.part === "arrow");
+  assert.equal(ring.material.color.value, 0x7c3aed);
+  assert.equal(arrow.material.color.value, 0x218a52);
+  const resources = handle.children.flatMap((mesh) => [mesh.geometry, mesh.material]);
+  f.layer.showRotateHandle({ ...item, heading_deg: 45 });
+  assert.equal(handleOf(f.owned), handle);
+  assert.equal(ring.material.color.value, 0x7c3aed);
+  assert.equal(arrow.material.color.value, 0x218a52);
+  f.layer.dispose(); f.layer.dispose();
+  for (const resource of resources) assert.equal(resource.disposeCount, 1);
+});
+
+test("rotation arrow picking accepts only its visible triangle and keeps vehicle and fixed occlusion", () => {
+  const f = fixture(), item = cubeRecord(), vehicle = f.layer.add(item);
+  const buildingGroup = new Group(), building = new Mesh(new Geometry(), new Material());
+  buildingGroup.add(building); f.scene.add(buildingGroup);
+  assert.equal(f.layer.pickRotateArrow(rayWith([])), false);
+  f.layer.select(item.id); f.layer.showRotateHandle(item);
+  const handle = handleOf(f.owned);
+  const arrow = handle.children.find((mesh) => mesh.userData.part === "arrow");
+  const ring = handle.children.find((mesh) => mesh.userData.part === "ring");
+  const arrowHit = { object: arrow, distance: 5 };
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit])), true);
+  assert.equal(f.layer.pickRotateArrow(rayWith([{ object: ring, distance: 5 }])), false);
+  assert.equal(f.layer.pickRotateArrow(rayWith([{ object: vehicle.children[0], distance: 5 }])), false);
+  handle.children.reverse();
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit])), true, "part metadata, not child order, identifies the triangle");
+  for (const obstacle of [vehicle.children[0], building]) {
+    for (const distance of [4, 5]) {
+      assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit, { object: obstacle, distance }]), [building]), false);
+    }
+    assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit, { object: obstacle, distance: 6 }]), [building]), true);
+  }
+  buildingGroup.visible = false;
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit, { object: building, distance: 1 }]), [building]), true);
+  for (const distance of [NaN, Infinity, -1]) {
+    assert.equal(f.layer.pickRotateArrow(rayWith([{ object: arrow, distance }])), false);
+  }
+  const outside = new Mesh(new Geometry(), new Material());
+  outside.userData = { role: "rotate_handle", part: "arrow" };
+  for (const object of [outside, ring, vehicle.children[0]]) {
+    assert.equal(f.layer.pickRotateArrow({ intersectObjects: () => [{ object, distance: 1 }] }), false,
+      "foreign results or unrelated real meshes cannot impersonate the triangle");
+  }
+  arrow.visible = false;
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit])), false);
+  arrow.visible = true;
+  f.owned.visible = false;
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit])), false);
+  f.owned.visible = true;
+  f.layer.hideRotateHandle();
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit])), false);
+  f.layer.showRotateHandle(item);
+  f.layer.select(null);
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit])), false);
+  f.layer.dispose();
+  assert.equal(f.layer.pickRotateArrow(rayWith([arrowHit])), false);
+});
 
 test("shared rotation handle follows each model's true dimensions and is absent from vehicle matching and picking", () => {
   const f = mixedFixture();

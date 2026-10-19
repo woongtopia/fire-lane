@@ -72,7 +72,7 @@ function fixture({site={bounds:[-40,-40,40,40],buildings:[]},existing=false}={})
     showRotateHandle(record){this.handle=copy(record);},hideRotateHandle(){this.handle=null;},
     showResizeHandles(record){this.resizeHandles=copy(record);},hideResizeHandles(){this.resizeHandles=null;},
     pickResizeHandle:()=>resizeCorner?{corner:[...resizeCorner]}:null,
-    pickRotateHandle:()=>handleHit,
+    pickRotateArrow:()=>handleHit,
   };
   const previous=existing?state.add([-15,-15],0,layer.add).record:null;
   const context={state,layer,document,window,$:id=>nodes.get(id)??null,labelNodes:new Map(),cleanups:[],fixedMeshes:[],
@@ -186,18 +186,18 @@ test('다른 포인터·보조 버튼·비주 포인터 뗌은 진행 중 큐브
   f.emit('pointerup',pointer(2,5,{buttons:0}));assertIdle(f);assert.equal(f.state.snapshot().placements.length,1);
 });
 
-test('큐브 이동·고리 회전은 큐브 후보 치수를 유지하고 삭제·Undo로 같은 배치를 복원한다',()=>{
+test('큐브 이동·삼각형 우클릭 회전은 큐브 후보 치수를 유지하고 삭제·Undo로 같은 배치를 복원한다',()=>{
   const f=fixture(),cube=drawCube(f,[0,0],[0,4]),original=f.state.snapshot();
   assert.equal(cube.dimensions_m.length,4);
   f.context.setMode('move');f.context.updateCandidate(12,12);
   assert.deepEqual(f.layer.candidate,{kind:'cube',center:[12,12],side:4,ok:true,heading:0});
   f.context.commitMove(cube.id,[12,12]);assertIdle(f);
   f.handle(true);
-  f.emit('pointerdown',pointer(12,22));
-  f.emit('pointermove',pointer(22,12));
+  f.emit('pointerdown',pointer(12,22,{button:2,buttons:2}));
+  f.emit('pointermove',pointer(192,22,{button:2,buttons:2}));
   assert.equal(f.layer.candidate.kind,'cube');assert.equal(f.layer.candidate.side,4);
   assert.equal(f.layer.candidate.heading,90);
-  f.emit('pointerup',pointer(22,12,{buttons:0}));assertIdle(f);
+  f.emit('pointerup',pointer(192,22,{button:2,buttons:0}));assertIdle(f);
   assert.equal(f.state.get(cube.id).heading_deg,90);
   f.context.deleteSelected();assert.equal(f.state.get(cube.id),null);
   f.context.undoLastEdit();assert.equal(f.state.get(cube.id).heading_deg,90);

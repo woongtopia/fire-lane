@@ -2,6 +2,9 @@
 import { decideHandlePick, groundToWorldXYZ, yawForHeading } from "../../view/ground-frame.js";
 import { showRotateHandle as showHandle } from "../../view/rotate-handle.js";
 
+// 앞 방향 삼각형만 회전 조작부임을 구분하는 표시 색이다.
+const ROTATE_ARROW_COLOR = 0x218a52;
+
 function dimensions(profile) {
   const d = profile?.dimensions_m;
   const bodyOnly = profile?.size_basis === "BODY_ONLY";
@@ -365,6 +368,22 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
     return false;
   };
 
+  function pickRotationPart(raycaster, occluders, part = null) {
+    if (disposed || !raycaster || !handle?.visible || !visible(handle)) return false;
+    group.updateMatrixWorld(true);
+    const parts = handle.children.filter((mesh) => part === null || mesh.userData.part === part);
+    const validHit = (hit) => Number.isFinite(hit.distance) && hit.distance >= 0 && visible(hit.object);
+    const hits = raycaster.intersectObjects(parts, false)
+      .filter((hit) => validHit(hit) && parts.includes(hit.object));
+    if (!hits.length) return false;
+    const distance = Math.min(...hits.map((hit) => hit.distance));
+    const roots = [...occluders, ...[...entries.values()].map((entry) => entry.root)].filter(visible);
+    const blockers = raycaster.intersectObjects(roots, true)
+      .filter((hit) => validHit(hit) && belongsTo(hit.object, roots));
+    const blocker = blockers.length ? { distance: Math.min(...blockers.map((hit) => hit.distance)) } : null;
+    return decideHandlePick(distance, blocker);
+  }
+
   function hideResizeHandles() {
     if (resizeHandles) resizeHandles.visible = false;
     resizeHandleId = null;
@@ -570,7 +589,7 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
         handles.userData.excludeFromCctvCapture = true;
         group.add(handles);
       }
-      handle = showHandle(THREE, handles, handle, pose);
+      handle = showHandle(THREE, handles, handle, pose, undefined, ROTATE_ARROW_COLOR);
     },
     hideRotateHandle() {
       if (handle) handle.visible = false;
@@ -597,18 +616,11 @@ export function createVehicleLayer({ THREE, scene, template, profile, models }) 
     },
     /** 가림 객체 배열에 원본 시설을 받으며, 확정 차량은 레이어 내부에서 함께 검사한다. */
     pickRotateHandle(raycaster, occluders = []) {
-      if (disposed || !raycaster || !handle?.visible || !visible(handle)) return false;
-      group.updateMatrixWorld(true);
-      const validHit = (hit) => Number.isFinite(hit.distance) && hit.distance >= 0 && visible(hit.object);
-      const hits = raycaster.intersectObjects(handle.children, false)
-        .filter((hit) => validHit(hit) && handle.children.includes(hit.object));
-      if (!hits.length) return false;
-      const distance = Math.min(...hits.map((hit) => hit.distance));
-      const roots = [...occluders, ...[...entries.values()].map((entry) => entry.root)].filter(visible);
-      const blockers = raycaster.intersectObjects(roots, true)
-        .filter((hit) => validHit(hit) && belongsTo(hit.object, roots));
-      const blocker = blockers.length ? { distance: Math.min(...blockers.map((hit) => hit.distance)) } : null;
-      return decideHandlePick(distance, blocker);
+      return pickRotationPart(raycaster, occluders);
+    },
+    /** 회전 시작은 앞 방향 삼각형의 실제 메시를 눌렀을 때만 허용한다. */
+    pickRotateArrow(raycaster, occluders = []) {
+      return pickRotationPart(raycaster, occluders, "arrow");
     },
     pick(raycaster) {
       if (disposed) return null;

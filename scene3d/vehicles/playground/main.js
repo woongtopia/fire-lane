@@ -129,8 +129,8 @@ function setMode(next) {
     : next === 'move' ? '객체 전체가 들어갈 도로 위를 클릭하세요. Esc를 누르면 원위치로 돌아갑니다.'
       : next === 'rotate' ? '마우스를 끌어 방향을 조정하세요. 놓으면 확정하고 Esc로 취소합니다.'
         : next === 'resize' ? '모서리 점을 끌어 상자 크기를 조절하세요. 놓으면 적용하고 Esc로 취소합니다.'
-        : integrated ? '선택 객체 우클릭 드래그: 회전 · WASD: 화면 이동'
-          : '객체는 끌어 이동하고, 선택한 객체 둘레의 보라색 고리는 끌어 회전하세요.';
+        : integrated ? '초록 삼각형 우클릭 드래그: 회전 · WASD: 화면 이동'
+          : '객체는 끌어 이동하고, 앞의 초록 삼각형은 오른쪽 버튼으로 끌어 회전하세요.';
   syncUndo();
   view?.render();
 }
@@ -177,7 +177,7 @@ function syncRotation() {
   for (const id of ['focus','move','delete']) if($(id)) $(id).disabled = !record || rotatePointerId !== null || resizing;
   document.querySelectorAll('[data-nudge]').forEach((button)=>{button.disabled=!record || rotatePointerId!==null || resizing;});
   $('rotate-note').textContent = busy ? '현재 조작을 마치거나 취소한 뒤 다시 회전할 수 있습니다.'
-    : record ? `${integrated ? '객체 우클릭 가로 끌기 또는 ' : ''}고리 끌기: 1° · Shift: 15° · Q/E: 90° · 북 0°` : '회전할 객체를 선택하세요.';
+    : record ? '초록 삼각형 우클릭 가로 끌기: 1° · Shift: 15° · Q/E: 90° · 북 0°' : '회전할 객체를 선택하세요.';
   if (document.activeElement !== $('rotation-heading')) $('rotation-heading').value = record ? String(record.heading_deg) : '';
   if (!failed && !disposed && record && !drag && (mode === 'idle' || mode === 'rotate')) {
     layer.showRotateHandle(mode === 'rotate' && pending ? {...record,heading_deg:pending.heading} : record);
@@ -470,7 +470,7 @@ function previewRotation() {
   const heading = rotatePointer.heading();
   if (!record || heading === null) {
     pending = null; layer.clearCandidate(); syncRotation();
-    say('고리 방향을 정할 수 없습니다. 기존 방향을 유지합니다.','error'); view.render(); return;
+    say('회전 방향을 정할 수 없습니다. 기존 방향을 유지합니다.','error'); view.render(); return;
   }
   const check = state.check(record.center_m,heading,record.id);
   pending = {point:record.center_m.slice(),heading,check};
@@ -484,8 +484,8 @@ function previewRotation() {
 function bindPointer() {
   const canvas=view.domElement;
   const capture={capture:true};
-  let bodyRotation=null, rotationButton=0;
-  const rotationEvent=(e)=>bodyRotation ? {button:0,isPrimary:e.isPrimary,pointerId:e.pointerId,
+  let arrowRotation=null, rotationButton=2;
+  const rotationEvent=(e)=>arrowRotation ? {button:0,isPrimary:e.isPrimary,pointerId:e.pointerId,
     clientX:e.clientX,clientY:e.clientY,shiftKey:e.shiftKey} : e;
   // 각도 계산·1°/Shift 15° 맞춤·포인터 세션은 기본 편집기의 구현을 재사용한다.
   rotatePointer=createRotatePointer({
@@ -509,23 +509,26 @@ function bindPointer() {
       },
       cancelRotate(){setMode('idle');return {ok:true,cancelled:true};},
     },
-    pickHandle:(e)=>bodyRotation ? true : layer.pickRotateHandle(view.rayAt(e.clientX,e.clientY),fixedMeshes),
+    pickHandle:()=>Boolean(arrowRotation),
     pickPlane:(e)=>{
-      if(!bodyRotation)return view.groundPlanePick(e.clientX,e.clientY);
-      // 중심을 눌러도 방위가 사라지지 않게 가로 이동을 가상 원의 각도로 바꾼다.
+      if(!arrowRotation)return view.groundPlanePick(e.clientX,e.clientY);
+      // 삼각형에서 시작한 가로 이동을 가상 원의 각도로 바꾼다.
       // 2 CSS px당 1°는 조작 감도이며 실제 촬영·판정 수치가 아니다.
-      const radians=(e.clientX-bodyRotation.startX)*Math.PI/360;
-      return {ok:true,point:[bodyRotation.center[0]+Math.sin(radians),bodyRotation.center[1]+Math.cos(radians)]};
+      const radians=(e.clientX-arrowRotation.startX)*Math.PI/360;
+      return {ok:true,point:[arrowRotation.center[0]+Math.sin(radians),arrowRotation.center[1]+Math.cos(radians)]};
     },
   });
   const handleRotation=(action)=>{try {action();} catch(error) {fail(error);}};
   listen(canvas,'pointerdown',(e) => {
     if (failed || disposed || !e.isPrimary || rotatePointerId!==null || drag) return;
-    if(e.button!==0 && !(integrated && e.button===2))return;
-    bodyRotation=null;rotationButton=e.button;
+    if(e.button!==0 && e.button!==2)return;
+    arrowRotation=null;rotationButton=e.button;
     if(e.button===2) {
-      if(mode!=='idle' || !selectedId || rayPick(e.clientX,e.clientY)?.id!==selectedId)return;
-      bodyRotation={center:state.get(selectedId).center_m.slice(),startX:e.clientX};
+      if(mode!=='idle' || !selectedId || !layer.pickRotateArrow?.(view.rayAt(e.clientX,e.clientY),fixedMeshes)) {
+        if(rayPick(e.clientX,e.clientY)){e.preventDefault();e.stopImmediatePropagation();}
+        return;
+      }
+      arrowRotation={center:state.get(selectedId).center_m.slice(),startX:e.clientX};
     }
     if (mode==='obstacle') {
       e.preventDefault(); e.stopImmediatePropagation();
@@ -555,8 +558,12 @@ function bindPointer() {
         return;
       }
     }
+    if(e.button===0 && mode==='idle' && selectedId
+        && layer.pickRotateArrow?.(view.rayAt(e.clientX,e.clientY),fixedMeshes)) {
+      e.preventDefault();e.stopImmediatePropagation();return;
+    }
     let handle=false;
-    handleRotation(()=>{handle=rotatePointer.down(rotationEvent(e));});
+    if(arrowRotation)handleRotation(()=>{handle=rotatePointer.down(rotationEvent(e));});
     if(failed || disposed)return;
     if(handle) {
       e.preventDefault(); e.stopImmediatePropagation();
@@ -620,7 +627,7 @@ function bindPointer() {
       e.preventDefault(); e.stopImmediatePropagation();
       handleRotation(()=>{
         rotatePointer.up(rotationEvent(e));
-        bodyRotation=null;
+        arrowRotation=null;
         rotatePointerId=null;
         if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);
         if(failed || disposed)return;
@@ -667,7 +674,7 @@ function bindPointer() {
   };
   listen(canvas,'pointercancel',abort,capture);
   listen(canvas,'lostpointercapture',abort,capture);
-  if(integrated)listen(canvas,'contextmenu',(e)=>e.preventDefault());
+  listen(canvas,'contextmenu',(e)=>e.preventDefault());
   listen(canvas,'pointerleave',() => {
     $('viewport').dataset.resizeHandle='false';
     if (mode!=='idle' && !drag && rotatePointerId===null) { pending=null; layer.clearCandidate(); view.render(); }
