@@ -1,7 +1,7 @@
 """비공개 S3 객체 저장 어댑터(#251). storage.ObjectStore 계약을 boto3로 구현한다.
 
-자격증명은 코드·설정 파일·로그에 넣지 않는다. boto3의 기본 자격증명 순서를 그대로 쓰므로
-로컬은 AWS 프로필(AWS_PROFILE), 배포는 IAM 역할이 제공한다(AGENTS §7). 서명 URL은 만들지
+자격증명은 코드·설정 파일·로그에 넣지 않는다. 로컬 CLI는 명시한 AWS 프로필과 기대 계정을
+대조한다. 기존 기본 자격증명 순서 호출은 유지하며 배포는 IAM 역할을 쓴다(AGENTS §7). 서명 URL은 만들지
 않는다. 파일은 API가 권한을 확인한 뒤 직접 전달한다(09 §1.1).
 
     put     서버 발급 키에만 쓴다. SHA-256을 함께 보내 S3가 받은 내용을 검증하게 하고
@@ -88,18 +88,30 @@ def _stat(response: dict[str, Any]) -> ObjectStat:
     )
 
 
+def validate_bucket_name(bucket: str) -> str:
+    """설정 파일과 저장 어댑터에서 같은 버킷 이름 검사를 쓴다."""
+    if not isinstance(bucket, str) or _BUCKET_PATTERN.fullmatch(bucket) is None:
+        raise ValueError("S3 bucket name is invalid")
+    return bucket
+
+
 class S3ObjectStore:
     """한 비공개 버킷의 서버 발급 키만 다룬다. 버킷 이름은 응답·로그에 내보내지 않는다."""
 
-    def __init__(self, client: Any, bucket: str) -> None:
-        if not isinstance(bucket, str) or _BUCKET_PATTERN.fullmatch(bucket) is None:
-            raise ValueError("S3 bucket name is invalid")
+    def __init__(
+        self, client: Any, bucket: str, *, expected_bucket_owner: str | None = None,
+    ) -> None:
+        validate_bucket_name(bucket)
+        _account_id(expected_bucket_owner)
         self._client = client
         self._bucket = bucket
+        self._expected_bucket_owner = expected_bucket_owner
 
     def _target(self, key: str, version_id: str | None) -> dict[str, str]:
         parse_object_key(key)
         target = {"Bucket": self._bucket, "Key": key}
+        if self._expected_bucket_owner is not None:
+            target["ExpectedBucketOwner"] = self._expected_bucket_owner
         if version_id is not None:
             if not isinstance(version_id, str) or not version_id:
                 raise ValueError("version_id must be a non-empty string")
@@ -166,13 +178,20 @@ def _positive_number(value: object, name: str) -> None:
         raise ValueError(f"{name} must be a positive number from the operating settings")
 
 
+def _account_id(value: str | None) -> None:
+    if value is not None and (not isinstance(value, str) or re.fullmatch(r"[0-9]{12}", value) is None):
+        raise ValueError("Expected AWS account must be a 12-digit string")
+
+
 def s3_client_from_environment(
     *, region: str, connect_timeout_s: float, read_timeout_s: float, total_attempts: int,
+    profile_name: str | None = None, expected_account_id: str | None = None,
 ):
     """boto3 기본 자격증명 순서로 S3 클라이언트를 만든다. 접근 키 인자는 받지 않는다.
 
     제한시간·시도 횟수는 운영 설정(#243)이라 기본값을 두지 않는다. total_attempts는 최초
     요청을 포함한 전체 시도 횟수다. botocore의 max_attempts는 재시도만 세므로 쓰지 않는다.
+    로컬 연결 설정은 프로필을 명시하고 STS 계정을 대조한다. 이 조회는 버킷 접근 검사가 아니다.
     """
     import boto3
     from botocore.config import Config
@@ -183,8 +202,27 @@ def s3_client_from_environment(
     _positive_number(read_timeout_s, "read_timeout_s")
     if type(total_attempts) is not int or total_attempts < 1:
         raise ValueError("total_attempts must be a positive integer from the operating settings")
-    return boto3.session.Session().client("s3", region_name=region, config=Config(
+    if profile_name is not None and (
+        not isinstance(profile_name, str) or not profile_name.strip()
+        or profile_name != profile_name.strip()
+    ):
+        raise ValueError("AWS profile must be a non-empty profile name")
+    _account_id(expected_account_id)
+    config = Config(
         connect_timeout=connect_timeout_s, read_timeout=read_timeout_s,
         retries={"mode": "standard", "total_max_attempts": total_attempts},
-        signature_version="s3v4",
-    ))
+    )
+    session = boto3.session.Session(profile_name=profile_name)
+    if expected_account_id is not None:
+        sts = session.client("sts", region_name=region, config=config)
+        try:
+            identity = sts.get_caller_identity()
+        except (ClientError, BotoCoreError) as exc:
+            raise _unavailable(exc) from None
+        finally:
+            sts.close()
+        if identity.get("Account") != expected_account_id:
+            raise StorageUnavailable("account_mismatch")
+    return session.client(
+        "s3", region_name=region, config=config.merge(Config(signature_version="s3v4")),
+    )

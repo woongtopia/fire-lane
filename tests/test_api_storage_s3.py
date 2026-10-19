@@ -203,7 +203,10 @@ def test_bucket_name_must_be_a_plain_bucket_name(bucket):
 
 def test_client_factory_accepts_no_access_keys():
     parameters = set(inspect.signature(s3_client_from_environment).parameters)
-    assert parameters == {"region", "connect_timeout_s", "read_timeout_s", "total_attempts"}
+    assert parameters == {
+        "region", "connect_timeout_s", "read_timeout_s", "total_attempts",
+        "profile_name", "expected_account_id",
+    }
 
 
 def test_client_factory_applies_explicit_limits(isolated_aws):
@@ -227,3 +230,104 @@ def test_client_factory_requires_valid_operating_settings(isolated_aws, changes)
                 "total_attempts": 2, **changes}
     with pytest.raises(ValueError):
         s3_client_from_environment(**settings)
+
+
+def test_all_object_operations_require_expected_bucket_owner(isolated_aws):
+    client = boto3.session.Session().client(
+        "s3", region_name="ap-northeast-2", config=Config(signature_version=UNSIGNED),
+    )
+    owner = "123456789012"  # 합성 계정
+    store = S3ObjectStore(client, BUCKET, expected_bucket_owner=owner)
+    target = {"Bucket": BUCKET, "Key": KEY, "ExpectedBucketOwner": owner}
+    metadata = {"ContentLength": len(CONTENT), "ChecksumSHA256": CHECKSUM,
+                "ContentType": "image/png"}
+    with Stubber(client) as stubber:
+        stubber.add_response("put_object", {}, {
+            **target, "Body": CONTENT, "ContentType": "image/png",
+            "ChecksumSHA256": CHECKSUM, "IfNoneMatch": "*",
+        })
+        stubber.add_response("head_object", metadata, {**target, "ChecksumMode": "ENABLED"})
+        stubber.add_response("get_object", {
+            **metadata, "Body": StreamingBody(io.BytesIO(CONTENT), len(CONTENT)),
+        }, {**target, "ChecksumMode": "ENABLED"})
+        stubber.add_response("delete_object", {}, {**target, "VersionId": "v-1"})
+        store.put(KEY, CONTENT, media_type="image/png", sha256=SHA256)
+        assert store.stat(KEY).sha256 == SHA256
+        opened = store.open(KEY)
+        assert b"".join(opened.chunks) == CONTENT
+        opened.close()
+        store.delete(KEY, version_id="v-1")
+        stubber.assert_no_pending_responses()
+
+
+@pytest.mark.parametrize("actual_account", ["123456789012", "999999999999"])
+def test_explicit_profile_and_account_check_before_creating_s3(monkeypatch, actual_account):
+    calls = []
+    closed = []
+    sentinel = object()
+
+    class Sts:
+        def get_caller_identity(self):
+            calls.append("identity")
+            return {"Account": actual_account}
+
+        def close(self):
+            closed.append(True)
+
+    class Session:
+        def __init__(self, *, profile_name):
+            calls.append(("profile", profile_name))
+
+        def client(self, service, *, region_name, config):
+            calls.append(service)
+            assert region_name == "ap-northeast-2"
+            assert (config.connect_timeout, config.read_timeout) == (2, 3)
+            assert config.retries["total_max_attempts"] == 1
+            if service == "sts":
+                assert config.signature_version != "s3v4"
+                return Sts()
+            assert config.signature_version == "s3v4"
+            return sentinel
+
+    monkeypatch.setattr(boto3.session, "Session", Session)
+    options = dict(region="ap-northeast-2", connect_timeout_s=2, read_timeout_s=3,
+                   total_attempts=1, profile_name="synthetic-storage", expected_account_id="123456789012")
+    if actual_account == "123456789012":
+        assert s3_client_from_environment(**options) is sentinel
+        assert calls == [("profile", "synthetic-storage"), "sts", "identity", "s3"]
+    else:
+        with pytest.raises(StorageUnavailable, match=r"^account_mismatch$"):
+            s3_client_from_environment(**options)
+        assert calls == [("profile", "synthetic-storage"), "sts", "identity"]
+    assert closed == [True]
+
+
+def test_explicit_profile_takes_precedence_over_environment_keys(isolated_aws, monkeypatch, tmp_path):
+    credentials = tmp_path / "synthetic-credentials"
+    credentials.write_text(
+        "[synthetic-storage]\naws_access_key_id=SYNTHETIC_PROFILE_KEY\n"
+        "aws_secret_access_key=synthetic-profile-secret\n", encoding="utf-8",
+    )
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(credentials))
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "SYNTHETIC_ENV_KEY")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "synthetic-env-secret")
+    client = s3_client_from_environment(
+        profile_name="synthetic-storage", region="ap-northeast-2",
+        connect_timeout_s=2, read_timeout_s=3, total_attempts=1,
+    )
+    assert client._request_signer._credentials.get_frozen_credentials().access_key == "SYNTHETIC_PROFILE_KEY"
+    client.close()
+
+
+@pytest.mark.parametrize("changes", [
+    {"profile_name": ""}, {"profile_name": "  "}, {"profile_name": " name"},
+    {"profile_name": 1}, {"expected_account_id": "123"}, {"expected_account_id": 123456789012},
+    {"expected_account_id": "123456789012\n"},
+])
+def test_bad_profile_or_account_never_creates_aws_session(monkeypatch, changes):
+    monkeypatch.setattr(boto3.session, "Session", lambda **_: pytest.fail("Invalid AWS settings used"))
+    with pytest.raises(ValueError):
+        s3_client_from_environment(
+            region="ap-northeast-2", connect_timeout_s=2, read_timeout_s=3,
+            total_attempts=1, **changes,
+        )

@@ -1,0 +1,77 @@
+"""실제 Compose 병합 결과를 검사한다. Docker 실행·AWS 접속은 하지 않는다."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(scope="module")
+def configurations(tmp_path_factory):
+    docker = shutil.which("docker")
+    if docker is None:
+        pytest.skip("Compose 구성 검사에는 Docker CLI가 필요합니다.")
+    empty_env = tmp_path_factory.mktemp("compose") / "empty.env"
+    empty_env.write_text("", encoding="utf-8")
+    env = {key: value for key, value in os.environ.items() if not key.startswith((
+        "COMPOSE_", "FIRELANE_", "FIRE_LANE_", "AWS_",
+    ))}
+    env["FIRELANE_API_IDEMPOTENCY_WAIT_MS"] = "1000"  # 로컬 시험값
+    # 호스트 인증 경로가 컨테이너 설정에 스며들면 안 된다.
+    env["AWS_SHARED_CREDENTIALS_FILE"] = "/host-private/synthetic-credentials"
+    command = [docker, "compose", "--env-file", str(empty_env), "-f", "docker-compose.yml"]
+    configs = []
+    for extra in ([], ["-f", "infra/api/compose.storage.yml"]):
+        result = subprocess.run(
+            [*command, *extra, "--profile", "api", "config", "--format", "json"],
+            cwd=ROOT, env=env, capture_output=True, encoding="utf-8", timeout=30,
+            check=False,
+        )
+        assert result.returncode == 0, "Docker Compose 구성 해석 실패"
+        configs.append(json.loads(result.stdout))
+    return configs
+
+
+def test_storage_overlay_preserves_db_and_api_execution_settings(configurations):
+    base, storage = configurations
+    for service in ("web", "db"):
+        assert storage["services"][service] == base["services"][service]
+    api = storage["services"]["api"]
+    for field in ("command", "build", "ports", "depends_on"):
+        assert api[field] == base["services"]["api"][field]
+    assert api["restart"] == "no"  # 인증 실패로 시작을 반복하지 않는다.
+    assert "FIRELANE_STORAGE_CONFIG" not in base["services"]["api"].get("environment", {})
+
+
+def test_only_api_receives_storage_files_without_host_aws_directory(configurations):
+    _, storage = configurations
+    api = storage["services"]["api"]
+    environment = api["environment"]
+    assert environment["FIRELANE_STORAGE_CONFIG"] == "/run/secrets/storage_config"
+    assert environment["AWS_SHARED_CREDENTIALS_FILE"] == "/run/secrets/aws_storage_credentials"
+    assert environment["AWS_CONFIG_FILE"] == "/dev/null"
+    assert environment["AWS_EC2_METADATA_DISABLED"] == "true"
+    assert not any(key in environment for key in (
+        "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN",
+    ))
+    assert not api.get("volumes")
+    sources = {item["source"] for item in api["secrets"]}
+    assert sources == {
+        "postgres_api_password", "api_tokens", "storage_config", "aws_storage_credentials",
+    }
+    for name, service in storage["services"].items():
+        if name != "api":
+            assert not {item["source"] for item in service.get("secrets", [])} & {
+                "storage_config", "aws_storage_credentials",
+            }
+    for name, filename in (
+        ("storage_config", "storage.json"),
+        ("aws_storage_credentials", "aws_storage_credentials"),
+    ):
+        assert Path(storage["secrets"][name]["file"]) == ROOT / ".secrets" / filename
