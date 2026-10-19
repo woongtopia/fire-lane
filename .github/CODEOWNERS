@@ -88,6 +88,7 @@
 /.dockerignore              @diyon13
 /alembic.ini                @diyon13
 /migrations/                @diyon13  # !strict
+/infra/                     @diyon13
 /src/firelane/db_config.py  @diyon13  # !strict
 /src/firelane_api/          @diyon13  # !strict
 /tests/test_api_*.py        @diyon13  # !strict
