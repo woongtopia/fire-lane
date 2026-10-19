@@ -8,17 +8,19 @@
 
 import { CONFIG } from "../config-access.js";
 import { SIGN_PX } from "./size.js";
+import { PHOTO_ROAD_COLOR } from "../layers/photo-road.js";
 
-// 원판 크기는 그대로 두고 글로우가 잘리지 않을 투명 여백만 더한다.
-export const CCTV_GLOW_PADDING = 96;
+// 선택된 지점(사진 보기 중)의 원판색 = 사진 도로 강조선 색. 정본은 photo-road.js 다.
+export const CCTV_SELECTED_COLOR = PHOTO_ROAD_COLOR;
 const DISC_RADIUS = 82;
 const DISC_STROKE = 12;
 
-export function makeCctvImage(){
+// disc 를 주면 원판색만 바꾼 같은 그림을 만든다. 크기·카메라·중심은 같다.
+export function makeCctvImage(disc){
   const W = SIGN_PX, c = document.createElement("canvas");
   c.width = c.height = W;
   const g = c.getContext("2d");
-  const DISC = CONFIG.cctvCov.colorDark, BLK = "#111111";
+  const DISC = disc || CONFIG.cctvCov.colorDark, BLK = "#111111";
 
   g.beginPath(); g.arc(W/2, W/2, DISC_RADIUS, 0, Math.PI*2);
   g.fillStyle = DISC; g.fill();
@@ -50,22 +52,9 @@ export function makeCctvImage(){
   return c;
 }
 
-export function makeCctvGlowImage(){
-  const original = makeCctvImage(), c = document.createElement("canvas");
-  c.width = original.width + CCTV_GLOW_PADDING * 2;
-  c.height = original.height + CCTV_GLOW_PADDING * 2;
-  const g = c.getContext("2d");
-  const center = c.width / 2, inner = DISC_RADIUS + DISC_STROKE / 2;
-  const halo = g.createRadialGradient(center,center,inner,center,center,center);
-  // 노란 원판·도로색과 구분되는 파란 빛을 넓게 퍼뜨려 선택 위치를 드러낸다.
-  const color = "#238cff";
-  halo.addColorStop(0,`${color}fa`);
-  halo.addColorStop(.30,`${color}bd`);
-  halo.addColorStop(.65,`${color}55`);
-  halo.addColorStop(1,`${color}00`);
-  g.fillStyle = halo;
-  g.fillRect(0,0,c.width,c.height);
-  // 같은 원본을 배율 없이 한 번 그려 카메라와 원판의 중심·크기를 보존한다.
-  g.drawImage(original,CCTV_GLOW_PADDING,CCTV_GLOW_PADDING);
-  return c;
+/* 선택 표지. 종전의 파란 글로우(여백 96px 의 방사형 halo)는 원판보다 넓어
+   주변 건물·도로를 덮고 사진 도로의 보라선과 색이 어긋났다. 이제 글로우 없이
+   원판색만 보라로 바꾼다 — sprite 크기가 원본과 같아 offset 보정이 필요 없다. */
+export function makeCctvSelectedImage(){
+  return makeCctvImage(CCTV_SELECTED_COLOR);
 }

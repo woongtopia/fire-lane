@@ -5,17 +5,21 @@ import { createDemoRouteView } from "./controller.js";
 import { S } from "../state.js";
 import { roadWidths, stopRoadWidthsOnPageHide } from "./road-widths.js";
 import { createCctvPhotoSupport } from "../ui/cctv-photo-support.js";
+import { createPhotoReview } from "./photo-review.js";
 
-const photos = createCctvPhotoSupport();
+const manualReview = createPhotoReview({photoStore:roadWidths,getFeatures:()=>S.DATA.segRaw || []});
+const photos = createCctvPhotoSupport({review:manualReview});
 
 await startMap({
-  initOD:() => initOD({routeView:ctx => createDemoRouteView(ctx,{widthDemo:true,aiWidths:true})}),
+  apartmentCandidates:false,
+  initOD:() => initOD({routeView:ctx => createDemoRouteView(ctx,{widthDemo:true,aiWidths:true,manualReview})}),
   onMarkerClick:photos.onMarkerClick,
 });
 photos.attachToMap(S.map);
 window.addEventListener("pagehide", stopRoadWidthsOnPageHide);
 S.map.on("remove", () => {
   roadWidths.stop();
+  manualReview.destroy();
   window.removeEventListener("pagehide", stopRoadWidthsOnPageHide);
 });
 // 지도를 먼저 표시하고 등록 사진은 백엔드에서 한 번만 분석한다.

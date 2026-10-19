@@ -29,6 +29,7 @@ import { addMarkers, bindMarkerPopups } from "./layers/markers.js";
 import { addSigns, placeSigns } from "./layers/signs.js";
 import { addPoi } from "./layers/poi.js";
 import { addPoles, bindPolePopups } from "./layers/poles.js";
+import { addApartmentCandidates, apartmentView } from "./layers/apartments.js";
 
 import { bindTooltip } from "./ui/tooltip.js";
 import { initOD as initDefaultOD } from "./ui/od.js";
@@ -36,12 +37,13 @@ import { initRoute } from "./ui/route.js";
 import { buildVerdictLegend } from "./ui/legend.js";
 import { renderStats } from "./ui/stats.js";
 import { syncCctv } from "./ui/theme.js";
-import { buildToggleRows, bindToggles, bindDispatchFab } from "./ui/toggles.js";
+import { buildToggleRows, bindToggles } from "./ui/toggles.js";
 
 /* 기본 GIS와 데모가 공유하는 지도 초기화. 화면별 확장만 인자로 받는다. */
-export async function startMap({initOD=initDefaultOD, onMapReady=()=>{}, onMarkerClick}={}){
+export async function startMap({initOD=initDefaultOD, onMapReady=()=>{}, onMarkerClick, apartmentCandidates=true}={}){
   const D = await loadInitial();
-  const map = createMap(D.view);
+  const apartments = apartmentCandidates ? D.apartments : null;
+  const map = createMap(apartmentView(D.view, apartments));
 
   /* 마커 데이터를 공유 상태에 얹는다. 레이어 갱신 시 재사용한다. */
   Object.assign(S.DATA, Object.fromEntries(
@@ -50,15 +52,17 @@ export async function startMap({initOD=initDefaultOD, onMapReady=()=>{}, onMarke
   S.DATA.poiRaw = D.poi.features;
   S.DATA.bldRaw = D.buildings.features;
   S.DATA.segRaw = D.segments.features;
+  S.DATA.apartments = apartments;
   S.SEG = D.segments;
 
   map.on("load", () => {
-    addMask(D.mask);
+    addMask(apartments?.mask || D.mask);
     addHydrantPulse(D.hyd);
     addBoundary(D.boundary);
     addBuildings(D.buildings);
 
     addSegments(D.segments);          // ← addCoverage 의 기준 레이어
+    addApartmentCandidates(apartments);
     addCoverage();
     /* 판정색 위에 안내선을 그리고 시설 표지판·출발/도착 핀은 위에 둔다. */
     initRoute(D.routeVehicle);
@@ -92,5 +96,4 @@ export async function startMap({initOD=initDefaultOD, onMapReady=()=>{}, onMarke
 
   buildToggleRows();                  // ← bindToggles 보다 먼저
   bindToggles();
-  bindDispatchFab();
 }

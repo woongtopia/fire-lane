@@ -7,7 +7,8 @@ payload에 포함한다. 같은 요청의 객체 키 순서/공백은 무시하�
 
 기능 callback은 ScopedTransaction.table로 선택한 데이터셋의 테이블을 참조하고,
 execute로 같은 연결에 저장한다. callback 안에서 commit하거나 다른 연결/외부 저장소의
-변경까지 원자적으로 확정할 수 있다고 가정하지 않는다. S3 등의 복구는 기능 담당이다.
+변경까지 원자적으로 확정할 수 있다고 가정하지 않는다. 파일(S3)을 함께 저장하는 요청은
+storage.execute_idempotent_with_objects를 쓴다. 그 함수가 장부·보상 처리를 맡는다.
 
 INSERT의 고유 키 경합은 PostgreSQL이 기다린다. 선행 요청이 commit하면 응답을 재사용하고
 rollback하면 후행 요청이 실행된다. 처리 중인 상태는 새 요청의 트랜잭션 밖에 보이지 않는다.
@@ -311,6 +312,7 @@ def execute_idempotent(
     FastAPI의 ``def`` 라우터 또는 threadpool에서 호출한다. ``async def`` 안에서
     직접 호출하면 DB 잠금 대기 동안 이벤트 루프가 멈출 수 있다. payload는 기능 모델로
     검증한 JSON 값이어야 한다. 외부 효과를 action 안에 넣어 원자성을 가정하지 않는다.
+    파일 저장이 있으면 storage.execute_idempotent_with_objects를 쓴다.
     """
     context = resolve_context(request)
     key = require_idempotency_key(request)

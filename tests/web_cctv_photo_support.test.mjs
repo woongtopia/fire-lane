@@ -44,7 +44,7 @@ function setup(t,{entry="index",fetcher=async () => ({ok:true,json:async () => m
   const map = {
     getLayer:id=>id===sign.id?sign:roadLayers.get(id),
     setFilter(id,filter){roadLayers.get(id).filter=filter;filterChanges.push({id,filter:structuredClone(filter)});},
-    hasImage:id=>["sign-cctv","sign-cctv-glow"].includes(id),
+    hasImage:id=>["sign-cctv","sign-cctv-selected"].includes(id),
     getLayoutProperty:(_id,key)=>sign.layout[key],
     setLayoutProperty:(_id,key,value)=>{sign.layout[key]=value;},
     getContainer:() => dom.window.document.querySelector("#map"),
@@ -259,8 +259,8 @@ for(const entry of ["index","demo"]){
     assert.equal(ui.flights[0].padding,0,"이전 경로 보기의 패딩을 설치지점 이동에 누적하지 않는다");
     assert.equal(ui.find("dialog").open,true);
     assert.deepEqual(ui.flightViews[0],{open:true,site:group.label},"사진창을 연 뒤 현재 지점의 가림 회피 위치를 계산한다");
-    const selected=["match",["get","cctv_site_id"],group.siteId,"sign-cctv-glow","sign-cctv"];
-    assert.deepEqual(ui.sign.layout["icon-image"],selected,"선택한 CCTV의 기존 표지판만 글로우로 바꾼다");
+    const selected=["match",["get","cctv_site_id"],group.siteId,"sign-cctv-selected","sign-cctv"];
+    assert.deepEqual(ui.sign.layout["icon-image"],selected,"선택한 CCTV의 기존 표지판만 보라 선택 표지로 바꾼다");
     assert.equal(ui.markers.length,0,"별도 DOM 핀이나 원을 설치 좌표에 덧그리지 않는다");
     assert.equal(ui.find(".cctv-site-highlight-label"),null);
     ui.fire("m-cctv-sign",{cctv_site_id:group.siteId});
@@ -340,7 +340,7 @@ for(const entry of ["index","demo"]){
       for(const layer of layers) assert.equal(layer.layout.visibility,"visible");
       assertPhotoRoad(ui,gallery[2].photo);
       assert.deepEqual(ui.sign.layout["icon-image"],
-        ["match",["get","cctv_site_id"],gallery[2].group.siteId,"sign-cctv-glow","sign-cctv"]);
+        ["match",["get","cctv_site_id"],gallery[2].group.siteId,"sign-cctv-selected","sign-cctv"]);
       ui.find('[data-photo-step="1"]').click();
       assertGalleryPhoto(ui,gallery[3],3);
       assertPhotoRoad(ui,gallery[3].photo);
@@ -371,7 +371,7 @@ for(const entry of ["index","demo"]){
       assert.equal(ui.flights.length,index+1,"등록 지점 선택 한 번에 해당 CCTV로 한 번만 자동 이동한다");
       assert.deepEqual(ui.flights.at(-1).center,group.coordinates,"이전 그룹을 붙잡지 않고 현재 CCTV 설치 지점으로 이동한다");
       assert.deepEqual(ui.sign.layout["icon-image"],
-        ["match",["get","cctv_site_id"],group.siteId,"sign-cctv-glow","sign-cctv"]);
+        ["match",["get","cctv_site_id"],group.siteId,"sign-cctv-selected","sign-cctv"]);
     }
     assert.deepEqual(ui.flights.map(flight=>flight.center),selected.map(group=>group.coordinates));
     assert.equal(ui.popups.length,0,"등록 사진을 바꾸는 동안 일반 시설 팝업을 겹치지 않는다");
@@ -413,7 +413,7 @@ for(const entry of ["index","demo"]){
         assert.equal(ui.flights.at(-1).bearing,item.photo.viewBearingDeg,"그룹의 첫 방향이 아니라 현재 사진의 방향으로 회전한다");
         assert.notDeepEqual(ui.flights.at(-1).center,item.photo.captureCoordinates,"촬영 GPS를 CCTV 설치 좌표로 사용하지 않는다");
         assert.deepEqual(ui.sign.layout["icon-image"],
-          ["match",["get","cctv_site_id"],item.group.siteId,"sign-cctv-glow","sign-cctv"]);
+          ["match",["get","cctv_site_id"],item.group.siteId,"sign-cctv-selected","sign-cctv"]);
       }
       const previousIndex=gallery.length-2, previous=gallery[previousIndex];
       navigate(ui,previousIndex,-1);
@@ -423,7 +423,7 @@ for(const entry of ["index","demo"]){
       assert.deepEqual(ui.flights.at(-1).center,previous.group.coordinates);
       assert.equal(ui.flights.at(-1).bearing,previous.photo.viewBearingDeg,"이전 사진으로 돌아갈 때도 해당 사진의 방향을 복원한다");
       assert.deepEqual(ui.sign.layout["icon-image"],
-        ["match",["get","cctv_site_id"],previous.group.siteId,"sign-cctv-glow","sign-cctv"]);
+        ["match",["get","cctv_site_id"],previous.group.siteId,"sign-cctv-selected","sign-cctv"]);
       if(wraps){
         const lastIndex=gallery.length-1;
         navigate(ui,lastIndex,1);
@@ -440,7 +440,7 @@ for(const entry of ["index","demo"]){
         assert.deepEqual(ui.flights.at(-1).center,first.group.coordinates);
         assert.equal(ui.flights.at(-1).bearing,first.photo.viewBearingDeg);
         assert.deepEqual(ui.sign.layout["icon-image"],
-          ["match",["get","cctv_site_id"],first.group.siteId,"sign-cctv-glow","sign-cctv"]);
+          ["match",["get","cctv_site_id"],first.group.siteId,"sign-cctv-selected","sign-cctv"]);
         assert.equal(ui.find('[data-photo-step="-1"]').disabled,true,"첫 사진에서 왼쪽 화살표는 계속 비활성이다");
         navigate(ui,-1,-1);
         assertGalleryPhoto(ui,first,0);
@@ -471,7 +471,7 @@ for(const entry of ["index","demo"]){
     assert.equal(ui.flights[1].bearing,180);
     assert.deepEqual(ui.flights.map(flight=>flight.center),[group.coordinates,group.coordinates],"방향만 바뀌고 같은 CCTV 설치 좌표를 유지한다");
     assert.deepEqual(ui.sign.layout["icon-image"],
-      ["match",["get","cctv_site_id"],group.siteId,"sign-cctv-glow","sign-cctv"]);
+      ["match",["get","cctv_site_id"],group.siteId,"sign-cctv-selected","sign-cctv"]);
     ui.find('[data-photo-step="-1"]').click();
     assert.equal(ui.flights.at(-1).bearing,0);
     assert.equal(ui.map.getBearing(),0);
@@ -501,7 +501,7 @@ for(const entry of ["index","demo"]){
       assert.equal(ui.map.getBearing(),137,`${name} 방향을 임의의 0도로 대체하지 않는다`);
       assert.deepEqual(flight.center,group.coordinates);
       assert.deepEqual(ui.sign.layout["icon-image"],
-        ["match",["get","cctv_site_id"],group.siteId,"sign-cctv-glow","sign-cctv"]);
+        ["match",["get","cctv_site_id"],group.siteId,"sign-cctv-selected","sign-cctv"]);
     }
   });
 }
@@ -518,7 +518,7 @@ test("다른 등록 CCTV는 즉시 새 위치를 강조하고 미등록 CCTV는 
       assert.equal(ui.flights.length,flightsBefore+1);
       assert.deepEqual(ui.flights.at(-1).center,group.coordinates);
       assert.deepEqual(ui.sign.layout["icon-image"],
-        ["match",["get","cctv_site_id"],siteId,"sign-cctv-glow","sign-cctv"]);
+        ["match",["get","cctv_site_id"],siteId,"sign-cctv-selected","sign-cctv"]);
       assertPhotoRoad(ui,group.photos[0]);
     } else {
       assert.equal(ui.flights.length,flightsBefore,"미등록 CCTV로 임의의 자동 이동을 만들지 않는다");
@@ -531,7 +531,7 @@ test("다른 등록 CCTV는 즉시 새 위치를 강조하고 미등록 CCTV는 
   }
 });
 
-test("살아 있는 지도에서 사진 지원을 종료하면 자동 이동을 멈추고 글로우와 offset을 복원한다",async t=>{
+test("살아 있는 지도에서 사진 지원을 종료하면 자동 이동을 멈추고 선택 표지와 offset을 복원한다",async t=>{
   const ui=setup(t);
   await Promise.all([ui.photos.ready,ui.photos.roadReady]);
   ui.fire("m-cctv-sign",{cctv_site_id:manifest.groups[0].siteId});
@@ -612,7 +612,7 @@ for(const entry of ["index","demo"]){
       assert.equal(ui.flights.length,1,"유효한 지점 사진을 선택하면 해당 CCTV로 자동 이동한다");
       assert.deepEqual(ui.flights[0].center,next.coordinates);
       assert.deepEqual(ui.sign.layout["icon-image"],
-        ["match",["get","cctv_site_id"],next.siteId,"sign-cctv-glow","sign-cctv"]);
+        ["match",["get","cctv_site_id"],next.siteId,"sign-cctv-selected","sign-cctv"]);
       const stopsBefore=ui.stops.length;
       ui.find('[data-photo-step="-1"]').click();
       assert.equal(ui.find(".cctv-photo-site-location").textContent,"좌표 미제공");

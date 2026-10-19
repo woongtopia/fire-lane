@@ -19,6 +19,8 @@
 .cctv-photo-dialog .cctv-photo-close{flex:0 0 40px;width:40px;height:40px;padding:0;font-size:20px}
 .cctv-photo-dialog .cctv-photo-info-toggle{flex:0 0 32px;display:grid;place-items:center;width:32px;height:32px;min-height:32px;padding:4px;border:0;border-radius:50%;background:transparent;color:var(--text)}
 .cctv-photo-info-toggle svg{display:block;width:24px;height:24px;pointer-events:none}
+.cctv-photo-dialog .cctv-photo-review-toggle{min-height:32px;padding:4px 8px;font-size:12px}
+.cctv-photo-review-toggle[aria-expanded=true]{outline:1px solid #439bff}
 .cctv-photo-dialog .cctv-photo-info-toggle:hover,.cctv-photo-dialog .cctv-photo-info-toggle[aria-expanded=true]{background:var(--panel-up);color:var(--text)}
 .cctv-photo-dialog .cctv-photo-arrow{--photo-arrow-size:clamp(56px,8vw,88px);position:absolute;top:50%;transform:translateY(-50%);z-index:2;display:grid;place-items:center;width:var(--photo-arrow-size);height:var(--photo-arrow-size);padding:8px;border:0;border-radius:50%;background:transparent;color:#fff;cursor:pointer}
 .cctv-photo-arrow-previous{left:max(8px,calc(var(--photo-left,0px)/2 - var(--photo-arrow-size)/2))}
@@ -47,6 +49,23 @@
 .cctv-photo-site-location,.cctv-photo-capture-location{font-variant-numeric:tabular-nums}
 .cctv-photo-note{margin:0;border-top:1px solid var(--line);padding-top:12px;color:var(--text);font-size:12px;line-height:1.7}
 .cctv-photo-note + .cctv-photo-note{margin-top:12px;color:var(--dim)}
+.cctv-photo-review{position:absolute;right:0;top:0;bottom:0;z-index:3;box-sizing:border-box;width:min(340px,calc(100% - 40px));min-width:0;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--panel-up);box-shadow:-8px 0 30px #0008;overflow:auto;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.cctv-photo-review h3{margin:0 0 8px;font-size:15px}
+.cctv-photo-review p{margin:8px 0}
+.cctv-photo-review-vehicle{font-weight:700}
+.cctv-photo-review-help{color:var(--dim)}
+.cctv-photo-review-record{padding:8px;border:1px solid var(--line);border-radius:6px;white-space:pre-line}
+.cctv-photo-review-form fieldset{display:grid;gap:10px;min-width:0;margin:12px 0 8px;padding:0;border:0}
+.cctv-photo-review-form legend{margin-bottom:8px;font-weight:700}
+.cctv-photo-review-form label{display:grid;gap:4px;min-width:0}
+.cctv-photo-review-decisions{display:flex;flex-wrap:wrap;gap:12px}
+.cctv-photo-review-decisions label{display:flex;align-items:center;gap:4px}
+.cctv-photo-review-form input:not([type=radio]),.cctv-photo-review-form textarea{box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:36px;padding:6px;border:1px solid var(--line);border-radius:6px;color:var(--text);background:var(--panel);font:inherit}
+.cctv-photo-review-form textarea{resize:vertical}
+.cctv-photo-review-form input:focus-visible,.cctv-photo-review-form textarea:focus-visible{outline:2px solid #439bff;outline-offset:2px}
+.cctv-photo-review-form :disabled{opacity:.6}
+.cctv-photo-dialog .cctv-photo-review button{max-width:100%;white-space:normal;font-size:12px}
+.cctv-photo-review-feedback{font-weight:650}
 .cctv-photo-footer{display:flex;align-items:center;gap:16px;min-width:0}
 .cctv-photo-navigation{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
 .cctv-photo-navigation label{flex:1;min-width:0}

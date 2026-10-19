@@ -8,6 +8,7 @@
 import { CONFIG } from "./config-access.js";
 import { S } from "./state.js";
 import { vw, CARTO, USE_VWORLD } from "./basemap.js";
+import { syncTerrain } from "./terrain.js";
 
 export function createMap(VIEW){
   /* 타일 소스의 bounds. 이 밖의 타일은 아예 요청하지 않는다
@@ -18,6 +19,8 @@ export function createMap(VIEW){
 
   const map = new maplibregl.Map({
     container:"map", antialias:true, maxPitch:CONFIG.camera.maxPitch,
+    ...(VIEW.apartmentAttribution?.length
+      ? {attributionControl:{customAttribution:VIEW.apartmentAttribution}} : {}),
     center:VIEW.center, zoom:CONFIG.camera.zoom,
     pitch:CONFIG.camera.pitch, bearing:CONFIG.camera.bearing,
     maxBounds:VIEW.maxBounds,          // 팬 한계. 서울까지 끌고 갈 수 없다
@@ -56,12 +59,7 @@ export function createMap(VIEW){
           paint:{"raster-opacity":.95,"raster-fade-duration":200}}
       ]}
   });
-  map.on("style.load", () => {
-    if(!CONFIG.terrain.enabled) return;
-    try {
-      map.setTerrain({source:"dem", exaggeration:CONFIG.terrain.exaggeration});
-    } catch(e) { console.warn("지형 적용 실패 — 평면으로 표시합니다.", e); }
-  });
+  map.on("style.load", () => syncTerrain(map));
 
   map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),"bottom-right");
 

@@ -9,7 +9,6 @@
 
 /* Explicit local photo mode; scoped styles preserve the default GIS. */
 body.roi-photo-mode #panel,
-body.roi-photo-mode #dispatch-fab,
 body.roi-photo-mode #minimap{display:none!important}
 #roi-photo-panel{position:absolute;z-index:22;right:12px;top:12px;bottom:12px;
   width:min(720px,54vw);display:flex;flex-direction:column;background:var(--panel);
@@ -123,6 +122,8 @@ body.roi-photo-mode #minimap{display:none!important}
 
 /* Boundary proposal and explicit confirmation share the original-photo workspace. */
 .roi-photo-head-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+#roi-photo-panel .roi-photo-close{width:36px;height:36px;padding:0;border-radius:50%;
+  font-size:22px;line-height:1;display:grid;place-items:center}
 #roi-photo-panel.roi-photo-expanded{inset:12px;width:auto;height:auto}
 #roi-photo-workspace-toolbar{margin:16px 0 12px}
 #roi-photo-roi-editor{border:1px solid #8f7842;border-radius:9px;background:#29271c;padding:12px;margin:12px 0}

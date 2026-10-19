@@ -147,4 +147,11 @@ test("road choices expose real names and numeric lengths while keeping join keys
   select.dispatchEvent(new dom.window.Event("change"));
   assert.equal(joined.features[0].properties.road_id,"INTERNAL-ROAD-B");
   assert.doesNotMatch(panel.textContent,/INTERNAL-ROAD|가공 주소범위|99 m/);
+  // X 닫기: 창·모드·주소·지도 강조를 거두고 다시 읽지 않는다.
+  assert.equal(dom.window.document.body.classList.contains("roi-photo-mode"),true);
+  panel.querySelector("#roi-photo-close").click();
+  assert.equal(dom.window.document.querySelector("#roi-photo-panel"),null,"창을 없앤다");
+  assert.equal(dom.window.document.body.classList.contains("roi-photo-mode"),false,"기본 지도 패널을 되살린다");
+  assert.deepEqual(joined,{type:"FeatureCollection",features:[]},"지도 위 후보 도로 강조를 비운다");
+  assert.equal(dom.window.location.search,"","새로고침해도 창이 다시 열리지 않도록 주소를 정리한다");
 });

@@ -183,6 +183,77 @@ function chooseShop({ find, input }, role = "to", query = "동명"){
   find(`.od-field.${role} .od-row`).click();
 }
 
+test("긴 아파트 검색 이름은 동 번호를 따로 표시하고 선택한 동의 원이름·접근점을 유지한다", async t => {
+  const prefix = "그랜드센트럴아파트";
+  const apartments = [
+    {dong:"101동", id:"gc-101", c:[126.921,35.151], approach:[126.9211,35.1511]},
+    {dong:"102동", id:"gc-102", c:[126.922,35.152], approach:[126.9221,35.1521]},
+  ];
+  const {w, find, input} = await setup(t, {beforeInit:() => {
+    S.DATA.apartments = {places:{type:"FeatureCollection", features:apartments.map(a => ({
+      type:"Feature", geometry:{type:"Point", coordinates:a.c},
+      properties:{name:`${prefix} ${a.dong}`, dong:a.dong, id:a.id,
+        complex_id:"grandcentral", status:"candidate", approach_coordinate:a.approach},
+    }))}};
+  }});
+  input("to", "그랜드센트럴");
+  const rows = [...w.document.querySelectorAll(".od-field.to .od-row")];
+  assert.equal(rows.length, 2);
+  rows.forEach((row, i) => {
+    const name = row.querySelector(".nm.apt-nm");
+    assert.ok(name, "단지명과 동 번호를 나눠 표시할 이름 영역이 있어야 한다");
+    assert.equal(name.querySelector(".apt-name").textContent, prefix);
+    assert.equal(name.querySelector(".apt-dong").textContent, apartments[i].dong);
+    assert.equal(name.textContent, `${prefix} ${apartments[i].dong}`);
+    assert.equal(name.title, `${prefix} ${apartments[i].dong}`);
+  });
+  rows[1].querySelector(".apt-dong").click();
+  assert.equal(S.od.to.name, `${prefix} 102동`);
+  assert.equal(S.od.to.apartmentId, "gc-102");
+  assert.equal(S.od.to.complexId, "grandcentral");
+  assert.deepEqual(S.od.to.c, apartments[1].c);
+  assert.deepEqual(S.od.to.roadC, apartments[1].approach);
+  const to = input("to", "그랜드센트럴");
+  to.dispatchEvent(new w.KeyboardEvent("keydown", {key:"ArrowDown", bubbles:true}));
+  to.dispatchEvent(new w.KeyboardEvent("keydown", {key:"Enter", bubbles:true}));
+  assert.equal(S.od.to.name, `${prefix} 101동`);
+  assert.equal(S.od.to.apartmentId, "gc-101");
+  assert.deepEqual(S.od.to.roadC, apartments[0].approach);
+  input("to", "동명펍");
+  assert.equal(find(".od-field.to .od-row .nm").textContent, "동명펍");
+  assert.equal(find(".od-field.to .od-row .apt-dong"), null);
+});
+
+test("아파트 동 검색은 접근점을 유지하고 내부 미확인 안내·도로 수정 복귀·맞바꾸기를 연결한다",async t=>{
+  const start=[126.9208,35.1501], gate=[126.921,35.1501], approach=[126.921,35.1505], building=[126.9211,35.15055];
+  const line=(uid,co,properties)=>({type:"Feature",geometry:{type:"LineString",coordinates:co},
+    properties:{seg_uid:uid,road_name:"검수통로",...properties}});
+  const ui=await setup(t,{beforeInit:async()=>{
+    S.DATA.segRaw=[line("public",[start,gate],{length_m:20,verdict:"clear"})];
+    S.DATA.apartments={segments:{type:"FeatureCollection",features:[line("internal",[gate,approach],{
+      length_m:40,kind:"apartment_candidate",complex_id:"samsung",status:"candidate",routing_eligible:true,
+      vehicle_access:"unknown",width_m:null,verdict:"unknown",route_cost:200})]},
+      places:{type:"FeatureCollection",features:[{type:"Feature",geometry:{type:"Point",coordinates:building},
+        properties:{name:"삼성아파트 1동",dong:"1동",complex_id:"samsung",bul_man_no:"1",status:"candidate",
+          approach_coordinate:approach}}]}};
+    const {initRoute}=await import("../web/js/ui/route.js");
+    initRoute({public:{cost:20,passable:1}});
+  }});
+  chooseStation(ui.find); chooseShop(ui,"to","삼성아파트1동");
+  assert.deepEqual(S.od.to.c,building); assert.deepEqual(S.od.to.roadC,approach);
+  assert.equal(S.od.to.complexId,"samsung"); assert.equal(S.od.to.roadSelection,"apartment");
+  assert.match(ui.find("#od").textContent,/아파트 내부 통로 후보 포함/);
+  assert.match(ui.find("#od").textContent,/폭·차량 통행 미확인/);
+  assert.deepEqual(ui.sources.get("od-route").data.features.map(f=>f.properties.seg_uid),["public","internal"]);
+  ui.find('[data-act="pick-road"][data-role="to"]').click(); ui.mapClick(gate);
+  assert.equal(S.od.to.roadSelection,"manual");
+  ui.find('[data-act="reset-road"][data-role="to"]').click();
+  assert.deepEqual(S.od.to.roadC,approach); assert.equal(S.od.to.roadSelection,"apartment");
+  ui.find('[data-act="swap"]').click();
+  assert.deepEqual(S.od.from.roadC,approach); assert.equal(S.od.from.complexId,"samsung");
+  assert.match(ui.find("#od").textContent,/아파트 내부 통로 후보 포함/);
+});
+
 test("일반 GIS는 빠른·안전 경로를 비교하고 선택한 안내선과 요약·포커스를 함께 전환한다", async t => {
   const ui = await setup(t);
   await routeChoiceFixture();
@@ -599,13 +670,14 @@ test("기본 OD는 이전 데모 URL에서도 비교 버튼·가정·전용 레�
   assert.ok(ui.sources.get("od-route").data.features.length,"기본 단일 경로는 계속 동작한다");
 });
 
-test("차량 폭 판정은 음수·0·0.5·0.51m 여유 경계를 구분한다", async () => {
+test("차량 폭 판정은 음수·0·0.3·0.31m 경계와 이전 0.5m 상한을 구분한다", async () => {
   const {widthEdgePolicy} = await import("../web/js/demo/vehicle-width.js");
   const policy = widthEdgePolicy(2.5);
   // 비용은 실제 거리 × 상태 가중치(초록 1·노랑 2)다. 차단은 가중치 없이 제외한다.
   for(const [width,margin,verdict,denied,cost] of [
     [2.99,-0.01,"blocked",true,100],[3,0,"needs_cv",false,200],
-    [3.5,0.5,"needs_cv",false,200],[3.51,0.51,"clear",false,100],
+    [3.3,0.3,"needs_cv",false,200],[3.31,0.31,"clear",false,100],
+    [3.5,0.5,"clear",false,100],
   ]){
     const input = {width_min_m:width,verdict:"needs_cv"}, before = {...input};
     const result = policy(input,{meters:100});
@@ -833,7 +905,7 @@ test("실제 차량 선택·직접 폭·빈값·복원이 판정색과 경로를
   for(const light of [true,false]){
     S.lightTheme=light; S.map.fire("firelane:theme");
     assert.deepEqual(ui.layers.get("compare-verdicts-line").paint["line-color"][1],
-      ["coalesce",["get","demo_verdict"],["get","verdict"]]);
+      ["coalesce",["get","demo_effective_verdict"],["get","demo_verdict"],["get","verdict"]]);
     assert.equal(ui.layers.get("seg-l").layout.visibility,"none");
   }
 });
@@ -900,12 +972,14 @@ for(const autoStart of [true,false]) test(`폭 데모 ${autoStart ? "자동 시�
     for(const c of S.DATA.segRaw.find(f => f.properties.seg_uid === uid).geometry.coordinates)
       assert.ok(c.every((v,i) => v >= detail.bounds[0][i] && v <= detail.bounds[1][i]),"서쪽과 동쪽 골목을 모두 확대 범위에 포함한다");
   const frames = ui.frames.length;
-  // 실제 도로 폭 3.56m와 기존 가산 폭 0.5m의 경계. 0·0.5m 여유는 노랑이며 통행 후보다.
-  // 서쪽 골목이 노랑(×2)이어도 대안이 더 비싸 같은 경로를 유지한다(점수 1,930.63 < 1,932.87).
+  // 실제 도로 폭 3.56m와 기존 가산 폭 0.5m의 경계. 0·0.3m 여유는 노랑이며 통행 후보다.
+  // 노랑 상한을 넘는 0.31m와 이전 상한 0.5m의 여유는 초록이다.
   for(const [width,verdict,margin,usesWest] of [
     [3.2,"blocked",-0.14,false],
     [3.06,"needs_cv",0,true],
-    [2.56,"needs_cv",0.5,true],
+    [2.76,"needs_cv",0.3,true],
+    [2.75,"clear",0.31,true],
+    [2.56,"clear",0.5,true],
     [2.5,"clear",0.56,true],
     [3.2,"blocked",-0.14,false],
   ]){
@@ -1077,7 +1151,7 @@ test("데모 출동 모드는 전체·경로 판정색의 빨강·회색만 흐�
   assert.equal(opacity("demo-overview-line"),1);
   const original=JSON.stringify(S.DATA.segRaw);
   S.dispatchMode=true; S.map.fire("firelane:dispatch");
-  const expected=["match",["coalesce",["get","demo_verdict"],["get","verdict"]],
+  const expected=["match",["coalesce",["get","demo_effective_verdict"],["get","demo_verdict"],["get","verdict"]],
     "clear",1,"needs_cv",1,CONFIG.dispatch.dimAlpha/255];
   for(const id of ["demo-overview-line","compare-verdicts-line"]) assert.deepEqual(opacity(id),expected);
   setDemoWidth(ui,3.4);
