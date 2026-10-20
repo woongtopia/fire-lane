@@ -37,7 +37,7 @@ export function bindCctvFaultControls({ root, simulation, onChange, onFailure })
     badge.hidden=!fault?.warning;badge.textContent=fault?.warning?`! ${label}`:'';
     warning.hidden=!fault?.warning;warning.dataset.faultMode=fault?.mode??'normal';
     reason.textContent=fault?.warning?`${fault.reason} 도로 인식: 미실행 · 통행 상태: 미판정.`:'';
-    scope.textContent=selected?`GCTV ${selected.number}-${selected.directionNumber} 화면에만 적용 · 새로고침하면 초기화`:'';
+    scope.textContent=selected?`${selected.displayName ?? `GCTV ${selected.number}-${selected.directionNumber}`} 화면에만 적용 · 새로고침하면 초기화`:'';
     offline.hidden=!isOffline;lens.hidden=!isDirty;
     // SVGElement의 hidden 속성은 HTMLElement처럼 자동 반영되지 않는다.
     if(isDirty)lens.removeAttribute('hidden');else lens.setAttribute('hidden','');
@@ -60,7 +60,8 @@ export function bindCctvFaultControls({ root, simulation, onChange, onFailure })
     selectView(selection) {
       if(disposed)return;
       if(selection!==null && (!selection || !Number.isInteger(selection.number) || selection.number<1
-          || !Number.isInteger(selection.directionNumber) || selection.directionNumber<1)) {
+          || !Number.isInteger(selection.directionNumber) || selection.directionNumber<1
+          || selection.displayName!==undefined && (typeof selection.displayName!=='string' || !selection.displayName.trim()))) {
         throw new TypeError('CCTV 화면과 표시 번호가 필요합니다.');
       }
       if(selection)simulation.get(selection.siteId,selection.directionId);

@@ -12,13 +12,22 @@
   <header id="page-header" class="header">
     <a class="brand" href="./"><span>F</span> FireLane <small>3D</small></a>
     <span class="test-badge">통합 검토 · 로컬 시험</span>
-    <form id="place-search-form" class="place-search-form" role="search" aria-label="건물·장소 찾기">
-      <label for="place-search">건물·장소 찾기</label>
-      <input id="place-search" name="place" type="search" placeholder="건물명 또는 장소명" aria-describedby="place-search-status" autocomplete="off" disabled>
-      <button id="place-search-submit" type="submit" disabled>이동</button>
-      <button id="place-label-toggle" type="button" aria-pressed="true" aria-controls="place-labels" disabled>명칭 표시</button>
-      <p id="place-search-status" class="place-search-status" role="status" aria-live="polite" tabindex="0">GIS 명칭을 준비하고 있습니다.</p>
-    </form>
+    <div class="header-tools">
+      <form id="place-search-form" class="place-search-form" role="search" aria-label="건물·장소 찾기">
+        <label for="place-search">건물·장소 찾기</label>
+        <input id="place-search" name="place" type="search" placeholder="건물명 또는 장소명" aria-describedby="place-search-status" autocomplete="off" disabled>
+        <button id="place-search-submit" type="submit" disabled>이동</button>
+        <button id="place-label-toggle" type="button" aria-pressed="true" aria-controls="place-labels" disabled>명칭 표시</button>
+        <p id="place-search-status" class="place-search-status" role="status" aria-live="polite" tabindex="0">GIS 명칭을 준비하고 있습니다.</p>
+      </form>
+      <section class="object-group weather-controls" aria-label="장면과 CCTV 날씨">
+        <h3><label for="weather-mode">날씨</label></h3>
+        <select id="weather-mode" aria-describedby="weather-note" disabled><option value="clear">맑음</option><option value="overcast">흐림</option><option value="rain">비</option><option value="snow">눈</option><option value="fog">안개</option></select>
+        <label class="weather-strength" for="weather-strength">강도 <input id="weather-strength" type="range" min="10" max="100" step="10" value="50" disabled><output id="weather-strength-value" for="weather-strength">50%</output></label>
+        <label class="weather-animation"><input id="weather-animate" type="checkbox" checked disabled>비·눈 움직임</label>
+        <span id="weather-note">눈: 가장자리 적설 · 비: 고정 위치 물웅덩이</span>
+      </section>
+    </div>
     <nav class="part-links" aria-label="기존 개별 화면"><a href="../gis/">도로·건물 ↗</a><a href="../cctv/">GCTV ↗</a><a href="../vehicles/">차량 모델 ↗</a></nav>
   </header>
   <main>
@@ -28,22 +37,30 @@
       <p class="intro">지점을 선택하면 같은 장면의<br>가상 카메라 화면을 볼 수 있습니다.</p>
       <p id="summary-cameras" class="camera-total">준비 중</p>
       <section class="camera-section">
-        <div class="section-title"><h2>GCTV 지점 찾기</h2><span>주소 · 번호 검색</span></div>
+        <div class="section-title"><h2>GCTV , CCTV 찾기</h2><span>이름 · 번호 검색</span></div>
         <div id="camera-picker">
-          <form id="camera-search-form" role="search" aria-label="GCTV 지점 찾기">
-            <label for="camera-search">GCTV 검색</label>
-            <div class="camera-search-row"><input id="camera-search" type="search" placeholder="주소 또는 GCTV 번호" aria-describedby="camera-search-help" autocomplete="off" disabled><button id="camera-search-submit" type="submit" disabled>이동</button><button id="camera-clear" type="button" disabled>비우기</button></div>
+          <form id="camera-search-form" role="search" aria-label="GCTV , CCTV 찾기">
+            <label for="camera-search">GCTV · CCTV 검색</label>
+            <div class="camera-search-row"><input id="camera-search" type="search" placeholder="GCTV 3 또는 CCTV 1" aria-describedby="camera-search-help" autocomplete="off" disabled><button id="camera-search-submit" type="submit" disabled>검색</button><button id="camera-clear" type="button" disabled>비우기</button></div>
           </form>
-          <p id="camera-search-help" class="quiet">예: 백서로 · GCTV 3<br>Enter 또는 이동으로 지점을 선택하세요.</p>
+          <p id="camera-search-help" class="quiet">예: GCTV 3 · 가상 CCTV 1 · 1<br>검색 결과에서 지점을 선택하면 이동합니다.</p>
           <p id="camera-result-count" class="camera-result-count" role="status" aria-live="polite">지점 준비 중</p>
-          <p id="camera-no-results" class="quiet" hidden>일치하는 지점이 없습니다. 주소나 GCTV 번호를 확인하세요.</p>
+          <p id="camera-no-results" class="quiet" hidden>일치하는 지점이 없습니다. GCTV 또는 CCTV 이름·번호를 확인하세요.</p>
           <details id="camera-results-disclosure" class="camera-results-disclosure">
             <summary>지점 목록</summary>
-            <ul id="camera-results" aria-label="GCTV 검색 결과"></ul>
+            <ul id="camera-results" aria-label="GCTV · CCTV 검색 결과"></ul>
             <div id="camera-pagination" class="camera-pagination" hidden><button id="camera-previous" type="button" disabled>이전</button><span id="camera-page"></span><button id="camera-next" type="button" disabled>다음</button></div>
           </details>
           <p id="camera-outside-results" class="quiet" hidden>선택한 지점은 현재 검색 결과 밖에 있습니다. 시점 선택은 유지됩니다.</p>
         </div>
+      </section>
+      <section id="virtual-camera-tools" class="camera-section virtual-camera-tools" aria-label="가상 CCTV 설치와 편집">
+        <div class="section-title"><h2>가상 CCTV 설치</h2><button id="virtual-camera-add" type="button" aria-pressed="false" disabled>+ CCTV 설치</button></div>
+        <label for="virtual-camera-list">설치한 CCTV</label>
+        <select id="virtual-camera-list" disabled><option value="">설치한 CCTV 없음</option></select>
+        <div class="virtual-camera-actions"><button id="virtual-camera-delete" type="button" disabled>삭제</button><button id="virtual-camera-undo" type="button" disabled>CCTV 되돌리기</button><button id="virtual-camera-cancel" type="button" hidden>취소</button></div>
+        <p id="virtual-camera-status" class="quiet" role="status" aria-live="polite">도로 위를 클릭해 설치한 뒤 초록 삼각형을 우클릭한 채 둘레로 끌어 회전하세요.</p>
+        <p class="quiet"><span id="virtual-camera-optics">기존 GCTV 설정을 준비하고 있습니다.</span><br>기존 GCTV와 같은 설정. 본체는 왼쪽으로 끌어 이동하며, 새로고침하면 설치가 초기화됩니다.</p>
       </section>
       <details class="camera-basis"><summary>가상 시점 안내</summary>
         <p class="quiet">실시간 CCTV 영상이 아닌 3D 가상 시점입니다. 도로 위 지점은 같은 도로의 중앙선만 보정하고, 도로 밖 지점은 가까운 큰 도로를 우선합니다. 원본 GIS 좌표는 보존하며 실제 설치 위치·촬영 방향은 현장 미확인입니다.</p>
@@ -60,12 +77,15 @@
           <h3 id="obstacle-heading"><i aria-hidden="true"></i>장애물·일반차량</h3>
           <div class="object-buttons"><button id="add-general-vehicle" type="button" aria-pressed="false" disabled>일반차량 추가</button><button id="add-obstacle" type="button" aria-pressed="false" aria-describedby="obstacle-help obstacle-size" disabled>장애물 그리기</button></div>
         </section>
-        <section class="object-group weather-controls" aria-label="장면과 CCTV 날씨">
-          <h3><label for="weather-mode">날씨</label></h3>
-          <select id="weather-mode" aria-describedby="weather-note" disabled><option value="clear">맑음</option><option value="overcast">흐림</option><option value="rain">비</option><option value="snow">눈</option><option value="fog">안개</option></select>
-          <label class="weather-strength" for="weather-strength">강도 <input id="weather-strength" type="range" min="10" max="100" step="10" value="50" disabled><output id="weather-strength-value" for="weather-strength">50%</output></label>
-          <label class="weather-animation"><input id="weather-animate" type="checkbox" checked disabled>비·눈 움직임</label>
-          <span id="weather-note">장면·CCTV에 적용</span>
+        <section class="object-group time-controls" aria-labelledby="time-heading">
+          <h3 id="time-heading">시간대</h3>
+          <div class="time-buttons" role="group" aria-labelledby="time-heading" aria-describedby="time-note">
+            <button id="time-morning" type="button" value="morning" aria-pressed="false" disabled>아침</button>
+            <button id="time-day" type="button" value="day" aria-pressed="true" disabled>낮</button>
+            <button id="time-evening" type="button" value="evening" aria-pressed="false" disabled>저녁</button>
+            <button id="time-night" type="button" value="night" aria-pressed="false" disabled>밤</button>
+          </div>
+          <span id="time-note">저녁·밤 가로등 점등</span>
         </section>
         <div class="object-mode-guide">
           <div id="mode-panel" class="mode-panel"><p id="instruction">자료와 장면을 준비하고 있습니다.</p><button id="cancel" type="button" hidden>취소 · Esc</button></div>
@@ -115,7 +135,7 @@
             </div>
             <p class="session-note">처음에는 차량 없이 시작합니다. GCTV3 삼거리를 위에서 보여 줍니다. 배치는 새로고침하면 초기화됩니다.</p>
             <p id="obstacle-help" class="quiet">장애물 그리기를 누른 뒤, 도로 위 한 모서리에서 드래그해 정육면체 크기를 정하세요. 전체 외곽이 도로면 안에 있어야 합니다. Esc로 취소합니다.</p>
-            <p class="quiet">선택 객체 앞의 초록 삼각형을 오른쪽 버튼으로 누른 채 가로로 끌면 회전합니다. 객체 본체나 보라색 고리를 눌러 회전하지 않습니다. 빈 곳의 왼쪽 드래그와 WASD는 화면 이동, 빈 곳의 오른쪽 드래그는 시점 회전, 휠은 확대·축소입니다. 확대 상태에서는 마우스와 WASD의 이동 속도가 너무 느려지지 않도록 보정합니다. 화면 회전 배율은 0.5배입니다.</p>
+            <p class="quiet">선택 객체 앞의 초록 삼각형을 오른쪽 버튼으로 누른 채 객체 둘레를 따라 끌면 커서 방향에 맞춰 회전합니다. 뒤쪽으로 끌어 반대 방향까지 돌릴 수 있습니다. 객체 본체나 보라색 고리를 눌러 회전하지 않습니다. 빈 곳의 왼쪽 드래그와 WASD는 화면 이동, 빈 곳의 오른쪽 드래그는 시점 회전, 휠은 확대·축소입니다. 확대 상태에서는 마우스와 WASD의 이동 속도가 너무 느려지지 않도록 보정합니다. 화면 회전 배율은 0.5배입니다.</p>
         <details class="asset-details"><summary>차량 제원 · 근거</summary><section class="asset" aria-label="추가할 차량"><div><strong id="asset-name">차량 준비 중</strong><span id="asset-dimensions"></span><small id="asset-basis"></small><small id="asset-source"></small></div></section></details>
         <details class="basis"><summary>자료 기준과 현재 한계</summary>
         <p>도로·건물·GCTV는 고정되고 시험 차량과 그린 장애물을 편집합니다. 기존 차량 배치 테스트를 재사용하며 공식 편집기·공통 계약을 대체하지 않습니다.</p>
@@ -138,7 +158,6 @@
           <button id="toggle-top-panels" type="button" aria-expanded="true" aria-controls="page-header object-dock" disabled>▲ 상단 접기</button>
         </div>
         <div class="view-buttons"><button id="perspective" type="button" aria-pressed="true" disabled>입체</button><button id="top" type="button" aria-pressed="false" disabled>위에서</button><button id="all" type="button" disabled>전체 구간</button></div>
-        <select id="road-focus" aria-label="확대할 도로 구간" disabled><option value="">도로 구간 확대</option></select>
         <div class="appearance-controls"><button id="appearance-toggle" type="button" aria-pressed="true" aria-describedby="appearance-note" disabled>자료 색상 보기</button><span id="appearance-note" role="status">예시 재질 · 외관은 현장 미확인</span></div>
         <div class="legend" aria-label="장면 색상 안내"><span><i class="camera-key"></i>GCTV</span><span><i class="fire-engine-key"></i>소방차</span><span><i class="vehicle-key"></i>일반차량</span><span><i class="obstacle-key"></i>장애물</span><span id="fault-map-alert" class="fault-summary" role="status" hidden></span><span id="data-color-legend" hidden>건물 높이 · 청록: 대장 / 베이지: 추정</span></div>
       </div>

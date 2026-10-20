@@ -1,9 +1,10 @@
 /* Reproducible visual weather presets. No measured weather, road friction or AI verdicts. */
+import { describeRoadSurface } from "./surface-spec.js";
 
 export const WEATHER_MODES = Object.freeze({
   CLEAR: "clear", OVERCAST: "overcast", RAIN: "rain", SNOW: "snow", FOG: "fog",
 });
-export const WEATHER_REVISION = "synthetic-weather-v1";
+export const WEATHER_REVISION = "synthetic-weather-v2";
 const MODES = new Set(Object.values(WEATHER_MODES));
 const SEED = 82917;
 const ROAD_ROLES = new Set([
@@ -35,7 +36,7 @@ export function describeWeather({ mode = "clear", strength = 0.5, phase_s = 0 } 
     sun_intensity_scale: 1 - profile.sun * amount,
     sky_intensity_scale: 1 - profile.sky * amount,
     road_darkening: mode === "rain" ? 0.34 * amount : 0,
-    // A subtle colour cue only: no snow depth, blocked lanes or modified surveyed geometry.
+    // Base-road tint complements the separately rendered edge-first surface layer.
     road_snow_tint: mode === "snow" ? 0.14 * amount : 0,
     road_roughness: mode === "rain" && active ? 0.98 - 0.64 * amount : null,
     precipitation_count: precipitation
@@ -47,7 +48,8 @@ export function describeWeather({ mode = "clear", strength = 0.5, phase_s = 0 } 
     source_kind: "SIMULATION", is_mock: true, is_measured: false,
     basis: "ARBITRARY_VISUAL_PRESET_NOT_MEASURED",
     mode, strength: amount, phase_s: precipitation ? phase_s : 0, seed: SEED, preset,
-    // Fog and translucent precipitation affect RGB, not the geometric road label.
+    surface: describeRoadSurface(mode, amount),
+    // Atmosphere and surface layers affect RGB, not the underlying geometric road label.
     mask_semantics: "GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED",
   });
 }

@@ -41,9 +41,11 @@ function element(tagName='BUTTON') {
 }
 
 function pointer(heading,{radius=10,...changes}={}) {
+  const radians=heading*Math.PI/180;
   return {
     pointerId:1,isPrimary:true,button:2,buttons:2,shiftKey:false,
-    clientX:2*heading,clientY:0,
+    // 합성 위쪽 시점: 화면 아래(+y)는 지면 남쪽(-north)이다.
+    clientX:Math.sin(radians)*radius,clientY:-Math.cos(radians)*radius,
     preventDefault(){this.defaultPrevented=true;},stopImmediatePropagation(){this.stopped=true;},
     ...changes,
   };
@@ -98,14 +100,14 @@ function fixture({heading=0,site={bounds:[-40,-40,40,40],buildings:[]},neighbor=
     state,layer,document,window,$:id=>nodes.get(id)??null,labelNodes:new Map(),cleanups:[],fixedMeshes,
     createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG,
     selectedId:added.record.id,selectedModelId:'synthetic-car',mode:'idle',drag:null,pending:null,
-    rotatePointer:null,rotatePointerId:null,failed:false,disposed:false,integrated:true,
+    rotatePointer:null,rotatePointerId:null,virtualCameraEditor:null,failed:false,disposed:false,integrated:true,
     view:{
       domElement:canvas,controls:{enabled:true},render(){
         renderCount++;
         if(renderFailure){const error=renderFailure;renderFailure=null;context.fail(error);}
       },focus(){},
       rayAt:(x,y)=>({x,y}),
-      groundPlanePick:(x,y)=>planeEnabled && !context.disposed?{ok:true,point:[x,y]}:{ok:false,reason:'합성 평면 교점 없음'},
+      groundPlanePick:(x,y)=>planeEnabled && !context.disposed?{ok:true,point:[x,-y]}:{ok:false,reason:'합성 평면 교점 없음'},
       groundPick:()=>assert.fail('삼각형 조작이 배치 지면 선택으로 넘어가면 안 됩니다.'),
     },
     rayPick:()=>assert.fail('삼각형 조작이 차량 선택으로 넘어가면 안 됩니다.'),
@@ -201,10 +203,11 @@ for(const cancelKind of ['Escape','blur','pointercancel','lostpointercapture']) 
   });
 }
 
-test('삼각형 회전이 건물·차량·화면 경계에 걸리면 붉은 미리보기 뒤 원래 방향과 이력을 지킨다',()=>{
+test('삼각형 회전이 건물·차량·도로·화면 경계에 걸리면 붉은 미리보기 뒤 원래 방향과 이력을 지킨다',()=>{
   const cases=[
     {options:{site:{bounds:[-40,-40,40,40],buildings:[{polygons:[[[[1.5,-0.5],[3,-0.5],[3,0.5],[1.5,0.5]]]]}]}},code:'OVERLAP_BUILDING'},
     {options:{neighbor:[2.7,0]},code:'OVERLAP_TRIAL_VEHICLE'},
+    {options:{site:{bounds:[-40,-40,40,40],buildings:[],roads:syntheticTrialRoad([-0.1,-20,0.1,20])}},code:'OUTSIDE_ROAD'},
     {options:{site:{bounds:[-1.1,-10,5,10],buildings:[]}},code:'OUT_OF_TRIAL_BOUNDS'},
   ];
   for(const {options,code} of cases) {
@@ -219,7 +222,7 @@ test('삼각형 회전이 건물·차량·화면 경계에 걸리면 붉은 미�
   }
 });
 
-test('삼각형를 눌렀다 놓거나 원래 방향으로 돌아오면 회전 이력을 만들지 않는다',()=>{
+test('삼각형을 눌렀다 놓거나 원래 방향으로 돌아오면 회전 이력을 만들지 않는다',()=>{
   for(const roundTrip of [false,true]) {
     const f=fixture(),before=f.state.snapshot(),history=f.state.undoInfo();
     f.emit('pointerdown',pointer(0));
@@ -250,13 +253,63 @@ test('다른 포인터·보조 버튼·편집키는 진행 중인 삼각형 포�
   assert.equal(f.state.undoInfo().count,history.count+1);
 });
 
-test('삼각형 가로 회전은 지면 평면 교점을 잃어도 같은 조작 감도를 유지한다',()=>{
-  const f=fixture();f.emit('pointerdown',pointer(0));f.emit('pointermove',pointer(30));
-  assert.equal(f.layer.candidate.heading,30);
-  f.setPlaneEnabled(false);f.emit('pointermove',pointer(50));
-  assert.equal(f.layer.candidate.heading,50);
-  f.emit('pointerup',pointer(50,{buttons:0}));
-  assertIdle(f);assert.equal(f.state.get(f.id).heading_deg,50);assert.equal(f.moves.length,1);
+test('같은 화면 x에서 삼각형을 위에서 아래로 끌면 반대 방향인 180°로 회전한다',()=>{
+  const f=fixture(),before=f.state.snapshot(),history=f.state.undoInfo();
+  const top=pointer(0,{clientX:0,clientY:-10}),bottom=pointer(180,{clientX:0,clientY:10});
+  f.emit('pointerdown',top);f.emit('pointermove',bottom);
+  assert.equal(f.layer.candidate.heading,180);assert.equal(f.layer.candidate.ok,true);
+  assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
+  f.emit('pointerup',{...bottom,buttons:0});
+  assertIdle(f);assert.equal(f.state.get(f.id).heading_deg,180);
+  assert.equal(f.state.undoInfo().count,history.count+1);
+  f.context.undoLastEdit();assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
+});
+
+test('원주 드래그는 360° 경계를 양방향으로 지나도 포인터 방위를 따라가고 한 번만 기록한다',()=>{
+  for(const [heading,start,angles] of [[350,350,[355,359,1,15,359,350,340]],[10,10,[5,1,359,345,1,10,20]]]) {
+    const f=fixture({heading}),before=f.state.snapshot(),history=f.state.undoInfo();
+    f.emit('pointerdown',pointer(start));
+    for(const angle of angles) {
+      f.emit('pointermove',pointer(angle));
+      assert.equal(f.layer.candidate.heading,angle);
+      assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
+    }
+    f.emit('pointerup',pointer(angles.at(-1),{buttons:0}));
+    assertIdle(f);assert.equal(f.state.get(f.id).heading_deg,angles.at(-1));
+    assert.equal(f.moves.length,1);assert.equal(f.state.undoInfo().count,history.count+1);
+  }
+});
+
+test('시작점·드래그·뗀 위치의 지면 교점이나 중심 방위를 구할 수 없으면 기존 방향·이력을 지킨다',()=>{
+  for(const cause of ['start-plane','start-center','move-plane','move-center','up-plane','up-center']) {
+    const f=fixture({heading:12}),before=f.state.snapshot(),history=f.state.undoInfo();
+    if(cause==='start-plane')f.setPlaneEnabled(false);
+    f.emit('pointerdown',pointer(0,cause==='start-center'?{radius:0}:{}));
+    f.setPlaneEnabled(true);f.emit('pointermove',pointer(30));
+    if(cause.startsWith('start'))assert.equal(f.layer.candidate,null);
+    else assert.equal(f.layer.candidate.heading,42);
+    if(cause==='move-plane')f.setPlaneEnabled(false);
+    if(cause.startsWith('move')) {
+      f.emit('pointermove',pointer(50,cause==='move-center'?{radius:0}:{}));
+      assert.equal(f.layer.candidate,null);assert.equal(f.context.pending,null);
+      assert.equal(f.get('status').dataset.state,'error');
+    }
+    if(cause==='up-plane')f.setPlaneEnabled(false);
+    f.emit('pointerup',pointer(50,{buttons:0,...(cause.endsWith('center')&&!cause.startsWith('start')?{radius:0}:{})}));
+    assertIdle(f);assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
+    assert.equal(f.records.get(f.id).heading_deg,12);assert.equal(f.moves.length,0);
+    assert.match(f.get('status').textContent,/기존 방향을 유지/);
+  }
+});
+
+test('드래그 중 교점을 잃었다가 복구하면 유효한 마지막 방위만 확정한다',()=>{
+  const f=fixture(),history=f.state.undoInfo();
+  f.emit('pointerdown',pointer(0));f.emit('pointermove',pointer(30));
+  f.setPlaneEnabled(false);f.emit('pointermove',pointer(60));assert.equal(f.layer.candidate,null);
+  f.setPlaneEnabled(true);f.emit('pointermove',pointer(90));assert.equal(f.layer.candidate.heading,90);
+  f.emit('pointerup',pointer(90,{buttons:0}));
+  assertIdle(f);assert.equal(f.state.get(f.id).heading_deg,90);
+  assert.equal(f.moves.length,1);assert.equal(f.state.undoInfo().count,history.count+1);
 });
 
 test('삼각형 포인터 캡처 실패는 외부로 예외를 누출하지 않고 편집을 종료한다',()=>{
@@ -288,20 +341,20 @@ for(const stage of ['시작','확정']) {
   });
 }
 
-const rightPointer=(x,changes={})=>pointer(0,{radius:0,clientX:x,clientY:0,button:2,buttons:2,...changes});
+const rightPointer=(heading,changes={})=>pointer(heading,{button:2,buttons:2,...changes});
 
-test('초록 삼각형의 우클릭 가로 드래그는 화면을 움직이지 않고 한 번 회전·Undo한다',()=>{
+test('초록 삼각형의 우클릭 원주 드래그는 화면을 움직이지 않고 한 번 회전·Undo한다',()=>{
   const f=fixture({heading:25}),before=f.state.snapshot(),history=f.state.undoInfo();
   f.context.rayPick=()=>({id:f.id});
   const down=f.emit('pointerdown',rightPointer(0));
   assert.equal(down.stopped,true);assert.equal(f.context.view.controls.enabled,false);
   assert.equal(f.handlePicks.length,1,'초록 삼각형을 맞혀야 회전한다');
-  f.emit('pointermove',rightPointer(60));
+  f.emit('pointermove',rightPointer(30));
   assert.equal(f.layer.candidate.heading,55);assert.equal(f.layer.candidate.ok,true);
   assert.deepEqual(f.state.snapshot(),before);
-  f.emit('pointerup',rightPointer(60,{button:0}));
+  f.emit('pointerup',rightPointer(30,{button:0}));
   assert.equal(f.context.rotatePointerId,1,'다른 버튼을 놓아도 회전을 확정하지 않는다');
-  f.emit('pointerup',rightPointer(60,{buttons:0}));
+  f.emit('pointerup',rightPointer(30,{buttons:0}));
   assertIdle(f);assert.equal(f.state.get(f.id).heading_deg,55);
   assert.equal(f.state.undoInfo().count,history.count+1);
   f.context.undoLastEdit();assert.deepEqual(f.state.snapshot(),before);
@@ -329,7 +382,7 @@ test('삼각형 왼쪽 클릭과 고리 클릭은 회전을 시작하지 않는�
 
 test('독립 차량 화면에서도 초록 삼각형 우클릭으로만 회전한다',()=>{
   const f=fixture();f.context.integrated=false;
-  f.emit('pointerdown',rightPointer(0));f.emit('pointermove',rightPointer(60));f.emit('pointerup',rightPointer(60,{buttons:0}));
+  f.emit('pointerdown',rightPointer(0));f.emit('pointermove',rightPointer(30));f.emit('pointerup',rightPointer(30,{buttons:0}));
   assertIdle(f);assert.equal(f.state.get(f.id).heading_deg,30);
 });
 
@@ -337,9 +390,9 @@ test('우클릭 회전은 클릭만 하면 이력이 없고 Shift의 마지막 �
   const f=fixture(),history=f.state.undoInfo();f.context.rayPick=()=>({id:f.id});
   f.emit('pointerdown',rightPointer(0));f.emit('pointerup',rightPointer(0,{buttons:0}));
   assertIdle(f);assert.deepEqual(f.state.undoInfo(),history);
-  f.emit('pointerdown',rightPointer(0));f.emit('pointermove',rightPointer(44,{shiftKey:true}));
+  f.emit('pointerdown',rightPointer(0));f.emit('pointermove',rightPointer(22,{shiftKey:true}));
   assert.equal(f.layer.candidate.heading,15);
-  f.emit('pointerup',rightPointer(44,{shiftKey:false,buttons:0}));
+  f.emit('pointerup',rightPointer(22,{shiftKey:false,buttons:0}));
   assertIdle(f);assert.equal(f.state.get(f.id).heading_deg,15);
 });
 
@@ -347,12 +400,12 @@ test('우클릭 회전도 겹침을 거부하며 Esc·포커스·포인터 취�
   for(const cancelKind of ['Escape','blur','pointercancel','lostpointercapture','collision']) {
     const f=fixture(cancelKind==='collision'?{neighbor:[2.7,0]}:{}),before=f.state.snapshot(),history=f.state.undoInfo();
     f.context.rayPick=()=>({id:f.id});
-    f.emit('pointerdown',rightPointer(0));f.emit('pointermove',rightPointer(180));
+    f.emit('pointerdown',rightPointer(0));f.emit('pointermove',rightPointer(90));
     if(cancelKind==='Escape')f.key('Escape');
     else if(cancelKind==='blur')f.blur();
     else if(cancelKind==='collision')assert.equal(f.layer.candidate.ok,false);
     else f.emit(cancelKind,{pointerId:1});
-    f.emit('pointerup',rightPointer(180,{buttons:0}));
+    f.emit('pointerup',rightPointer(90,{buttons:0}));
     assertIdle(f);assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
   }
 });

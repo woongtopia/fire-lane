@@ -199,3 +199,32 @@ test("index creation and filtering do not modify inputs or selection-related rec
   assert.deepEqual(input, before);
   assert.equal(find(index, "gtv 04")[0].number, 4);
 });
+
+
+test("name-only search separates registered and installed numbers while retaining displayed addresses", () => {
+  const input = fixture();
+  const virtual = { id: "virtual-session-a-105", position_status: "USER_PLACED_VIRTUAL",
+    display_number: 1, gctv_number: 105, label: "가상 CCTV 1" };
+  input.cameras.push(virtual, { ...virtual, id: "virtual-session-a-106", display_number: 10, gctv_number: 106 });
+  for (const camera of input.cameras.slice(4)) input.roadSites.set(camera.id, {
+    directions: [{ id: `${camera.id}-1`, label: "사용자 지정" }],
+  });
+  const original = structuredClone(input);
+  const index = createCameraSearchIndex(input.cameras, input.roadSites, {namesOnly: true});
+  assert.equal(index[0].address, "동구 백서로224번길 2");
+  assert.equal(index[4].displayName, "가상 CCTV 1");
+  assert.equal(index[4].address, "");
+  assert.ok(index.every(entry => entry.searchFields.every(field => field.kind !== "address")));
+  for (const query of ["1", "０１"]) assert.deepEqual(ids(find(index, query)), ["camera-a", virtual.id]);
+  for (const query of ["GCTV1", "GCTV 01", " gtv 1-2 "]) assert.deepEqual(ids(find(index, query)), ["camera-a"]);
+  for (const query of ["cctv1", "CCTV 1", "가상 CCTV 1", " 가상  ＣＣＴＶ　０１ ", "CCTV 1-1"]) {
+    assert.deepEqual(ids(find(index, query)), [virtual.id], query);
+  }
+  assert.deepEqual(ids(find(index, "CCTV")), input.cameras.slice(4).map(camera => camera.id));
+  assert.deepEqual(ids(find(index, "가상")), input.cameras.slice(4).map(camera => camera.id));
+  assert.deepEqual(ids(find(index, "GCTV")), input.cameras.slice(0, 4).map(camera => camera.id));
+  for (const query of ["백서로", "224번길", "162", "105", "CCTV 105", "GCTV 1 백서로", "북쪽", "CCTV 1-2", "GCTV 0", "가상 CCTV 0", "1foo"]) {
+    assert.deepEqual(find(index, query), [], query);
+  }
+  assert.deepEqual(input, original);
+});
