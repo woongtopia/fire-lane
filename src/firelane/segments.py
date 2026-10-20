@@ -52,6 +52,7 @@ from firelane.seg import graph as seg_graph
 from firelane.seg import report as seg_report
 from firelane.seg.basisno import BasisIntervalIndex
 from firelane.seg.cctv import CctvAssessor
+from firelane.seg.centerline_addition import apply_approved_centerline_additions
 from firelane.seg.centerline_correction import apply_approved_centerline_corrections
 from firelane.seg.geom import _dirv, _join, _seal, verdict
 from firelane.seg.params import (
@@ -171,15 +172,15 @@ def _write_route(g, *, out_path=None) -> None:
     from shapely.strtree import STRtree
 
     from firelane.seg.params import NODE_TOL
+    from firelane.seg.route_parts import split_route_parts
 
+    rows = list(g.itertuples())
     _ends = []
-    for r in g.itertuples():
-        geom = r.geometry
-        co = list(geom.coords) if geom.geom_type == "LineString" \
-            else list(max(geom.geoms, key=lambda q: q.length).coords)
-        _ends.append((r, co[0], co[-1]))
+    for part in split_route_parts(r.geometry for r in rows):
+        co = list(part.geometry.coords)
+        _ends.append((rows[part.parent_index], co[0], co[-1], part.length_fraction))
 
-    _pts = [Point(q) for _, a, b in _ends for q in (a, b)]
+    _pts = [Point(q) for _, a, b, _ in _ends for q in (a, b)]
     _tree = STRtree(_pts)
     _par = list(range(len(_pts)))
 
@@ -199,21 +200,27 @@ def _write_route(g, *, out_path=None) -> None:
 
     H = nx.Graph()
     meta = {}
-    for k, (r, _a, _b) in enumerate(_ends):
-        a, b = _find(2 * k), _find(2 * k + 1)
-        if a == b:
-            continue
-        geom = r.geometry
+    for r in rows:
+        # 나뉜 조각을 따로 판정하면 원래 급커브·좁은 구간이 통과로 바뀔 수 있다.
+        # 부모의 폭·전체 길이·곡률로 비용을 한 번만 평가하고 부분 길이로 배분한다.
         w = getattr(r, "width_min_m", None)
         w = None if w is None or (isinstance(w, float) and w != w) else float(w)
-        c = vehicle.edge_cost(float(r.length_m), w, r.verdict,
-                              _curvature(geom))
-        d = {"cost": BIG if c == math.inf else c, "blocked": c == math.inf,
-             "seg_id": r.seg_id, "length": float(r.length_m), "a": a, "b": b}
+        c = vehicle.edge_cost(float(r.length_m), w, r.verdict, _curvature(r.geometry))
+        meta[r.seg_id] = {"cost": BIG if c == math.inf else c,
+                          "blocked": c == math.inf, "nodes": set()}
+    for k, (r, _a, _b, fraction) in enumerate(_ends):
+        a, b = _find(2 * k), _find(2 * k + 1)
+        parent = meta[r.seg_id]
+        parent["nodes"].update((a, b))
+        if a == b:
+            continue
+        d = {"cost": parent["cost"] * fraction, "blocked": parent["blocked"],
+             "seg_id": r.seg_id, "length": float(r.length_m) * fraction}
         prev = H.get_edge_data(a, b)
-        if prev is None or d["cost"] < prev["cost"]:
+        # 차단 표식 BIG도 부분 길이로 줄어든다. 그 수치가 낮더라도 허용된
+        # 병렬 도로를 밀어내면 안 된다: 차단 여부를 먼저, 같은 상태에서 비용을 비교한다.
+        if prev is None or (d["blocked"], d["cost"]) < (prev["blocked"], prev["cost"]):
             H.add_edge(a, b, **d)
-        meta[r.seg_id] = d
 
     # ★ 2026-08-24 정정. 처음엔 막힌 엣지에 `BIG` 을 주고 그래프에 남겼다.
     #   그러면 **다른 길이 없을 때 Dijkstra 가 그것을 쓴다.**
@@ -243,8 +250,9 @@ def _write_route(g, *, out_path=None) -> None:
         paths = nx.single_source_dijkstra_path(P, s, weight="cost")
         reach |= set(paths)
         for pp in paths.values():
-            for u2, v2 in zip(pp, pp[1:], strict=False):
-                use[P.edges[u2, v2]["seg_id"]] += 1
+            # 경로가 같은 부모의 여러 조각을 지나도 사용 횟수는 한 번만 센다.
+            use.update({P.edges[u2, v2]["seg_id"]
+                        for u2, v2 in zip(pp, pp[1:], strict=False)})
 
     dst = out_path if out_path is not None else PROCESSED / "route_vehicle.csv"
     n_blk = sum(1 for d in meta.values() if d["blocked"])
@@ -256,12 +264,12 @@ def _write_route(g, *, out_path=None) -> None:
             d = meta.get(r.seg_id)
             if d is None:
                 continue
-            # 양 끝 노드가 모두 도달 가능해야 그 구간에 갈 수 있다
-            rc = int(d["a"] in reach and d["b"] in reach)
+            # 부모 양끝뿐 아니라 모든 경로 조각 끝점이 도달 가능해야 한다.
+            rc = int(bool(d["nodes"]) and d["nodes"] <= reach)
             w.writerow([r.seg_uid, r.seg_id, use.get(r.seg_id, 0),
                         round(d["cost"], 1), 0 if d["blocked"] else 1, rc])
     n_reach = sum(1 for r in g.itertuples()
-                  if (d := meta.get(r.seg_id)) and d["a"] in reach and d["b"] in reach)
+                  if (d := meta.get(r.seg_id)) and d["nodes"] and d["nodes"] <= reach)
     tot = len(meta)
     print(f"  차량 경로 — 통행 불가 {n_blk:,}/{tot:,} · "
           f"안전센터에서 도달 {n_reach:,} ({n_reach / tot * 100:.0f}%) · "
@@ -465,6 +473,12 @@ def main():
         print("  ! ngii1k_5186.gpkg 없음 — 1:5,000 으로 대체")       # 결정 63: 폭 주 소스(수치지도 도로경계면)
     bld  = load("building")
     ent  = load("building_entrance")
+
+    road, addition_reports = apply_approved_centerline_additions(
+        road, ngii_center, bld, non_vehicle=load("ngii1k_walk"),
+    )
+    for report in addition_reports:
+        print(f"  누락 중심선 편입 {report.addition_id}: {report.connected_length_m:.3f}m")
 
     G, _dups = seg_graph.build_graph(road, poly, endpoint_snap)
 
@@ -837,7 +851,9 @@ def main():
         print(f"  → wmin={_r[0]} wmax={_r[1]} src={_r[3]} fail={_r[5]} cov={_r[6]}")
     _write_samples(g)
     _write_route(g)
-    seg_report.write_outputs(g)
+    from dataclasses import asdict
+
+    seg_report.write_outputs(g, centerline_additions=[asdict(r) for r in addition_reports])
     _write_scope(poly, corridors, stations.geometry)
 
 

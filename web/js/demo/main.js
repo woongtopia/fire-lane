@@ -12,7 +12,7 @@ const photos = createCctvPhotoSupport({review:manualReview});
 
 await startMap({
   apartmentCandidates:false,
-  initOD:() => initOD({routeView:ctx => createDemoRouteView(ctx,{widthDemo:true,aiWidths:true,manualReview})}),
+  initOD:() => initOD({routeView:ctx => createDemoRouteView(ctx,{widthDemo:true,aiWidths:true,manualReview,photos})}),
   onMarkerClick:photos.onMarkerClick,
 });
 photos.attachToMap(S.map);

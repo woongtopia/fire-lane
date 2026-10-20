@@ -18,9 +18,9 @@ from shapely.ops import transform, unary_union
 
 REPO = Path(__file__).resolve().parents[2]
 SELECTED_IDS = (
-    "DM-193315-283468-1GLE",  # DM00242: south bend by the corner shop
-    "DM-193322-283550-1GLE",  # DM00245: main north/south segment
-    "DM-193325-283628-1GLE",  # DM00247: north junction
+    "DM-193315-283468-1GLE",  # south bend by the corner shop
+    "DM-193322-283550-1GLE",  # main north/south segment
+    "DM-193325-283628-1GLE",  # north junction
 )
 ORIGIN_LONLAT = (126.92669160070326, 35.14774052254556)
 # Preserve the published scene frame used by photo/building display adjustments.

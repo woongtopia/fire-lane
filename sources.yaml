@@ -2568,7 +2568,7 @@ outputs:
   segments:
     produced_by: src/firelane/segments.py
     path: data/processed/segments.geojson
-    inputs: [ngii1k, ngii1k_center, ngii_road, road_rw, road_link, building, building_entrance, boundary_emd, cctv, fire_station, node_link, turn_restriction]
+    inputs: [ngii1k, ngii1k_center, ngii1k_walk, ngii_road, road_rw, road_link, building, building_entrance, boundary_emd, cctv, fire_station, node_link, turn_restriction]
     stable_key: seg_uid
     consumers:
     - src/firelane/apartments.py
@@ -2608,6 +2608,8 @@ outputs:
     what: |
       도로중심선 A0020000. 측량 성과 도로폭·일방통행·차로수 속성 보유.
       우리 기하 계산과 독립이라 대조 검증에 쓴다(절대편차 중앙 0.32m, n=909).
+      검수한 누락 연결선은 원천 전체 지문과 접속 도로를 고정하여 도로망에 편입한다.
+      편입에 사용한 선은 그 위치의 독립 검증 자료로 세지 않으며 명목폭을 통행폭으로 복사하지 않는다.
     verified: true
     known_issues:
     - 도로폭 0.500 은 차량 통행 불가 통로 코드. 스코프 내 7건 전수 확인
@@ -2617,8 +2619,8 @@ outputs:
     produced_by: src/firelane/ngii1k.py
     path: data/processed/ngii1k_walk_5186.gpkg
     inputs: [ngii1k]
-    consumers: []
-    what: 보도 A0033320. 차도폭 분리용
+    consumers: [src/firelane/segments.py, tools/width_surface_review.py]
+    what: 보도 A0033320. 차도폭 분리 검토·승인 누락 연결선의 비차량 면 교차 방지
     verified: false
     known_issues:
     - 772건이나 구간 커버율 13%. 전면 차감 불가

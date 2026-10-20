@@ -30,6 +30,7 @@ from shapely.ops import unary_union
 from firelane.paths import DATA, PROCESSED, ROOT, WEB
 from firelane.seg import graph as seg_graph
 from firelane.seg.cctv import CctvAssessor
+from firelane.seg.centerline_addition import apply_approved_centerline_additions
 from firelane.seg.centerline_correction import apply_approved_centerline_corrections
 from firelane.seg.geom import _seal
 from firelane.seg.params import EMD_CD, MIX_SRC, OLD_SNAP, WMAX_CAP
@@ -117,7 +118,7 @@ def _source_paths():
             + [ROOT / "src/firelane" / name for name in
                ("segments.py", "seg/width.py", "seg/params.py", "seg/geom.py",
                 "seg/graph.py", "seg/scope.py", "seg/cctv.py", "seg/vehicle.py",
-                "seg/centerline_correction.py")])
+                "seg/centerline_correction.py", "seg/centerline_addition.py")])
 
 
 def load_review_context():
@@ -128,6 +129,10 @@ def load_review_context():
     boundary = frames["boundary_emd"]
     poly = shapely.make_valid(boundary.loc[boundary.EMD_CD == EMD_CD, "geometry"].iloc[0])
     road, _ = apply_approved_centerline_corrections(frames["road_link"], frames["ngii1k_center"])
+    road, _ = apply_approved_centerline_additions(
+        road, frames["ngii1k_center"], frames["building"],
+        non_vehicle=frames["ngii1k_walk"],
+    )
     graph, _ = seg_graph.build_graph(road, poly, endpoint_snap)
     xn = unary_union([Point(p) for p, degree in graph.degree() if degree >= 3])
     stations = gpd.read_file(PROCESSED / "fire_station.geojson").to_crs(5186)

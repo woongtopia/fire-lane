@@ -13,6 +13,11 @@ from build_scene import local_pair, make_width_display
 from shapely.affinity import translate
 from shapely.geometry import LineString, MultiPolygon, Polygon, box
 
+# Real-data roads are identified by seg_uid: the seg_id row number shifts whenever the road
+# network is regenerated, so it must not be pinned in assertions.
+MISSING_WIDTH_CONTEXT_UID = "DM-193321-283644-JFYG"  # 동계천로 context road, width_min_m None
+PRECISION_PRESERVED_UID = "DM-194272-283897-0OQO"  # 밤실로42번길, mm rounding breaks its band topology
+
 
 class ScopeSelectionTests(unittest.TestCase):
     def setUp(self):
@@ -185,7 +190,7 @@ class RealExpansionTests(unittest.TestCase):
                 self.assertEqual(road["width_display"]["width_m"], props["width_min_m"])
                 self.assertEqual(road["width_display"]["source"], props["width_src"])
         self.assertEqual(missing_width, 22)
-        missing_context = next(road for road in self.scene["roads"] if road["seg_id"] == "DM00249")
+        missing_context = next(road for road in self.scene["roads"] if road["source_id"] == MISSING_WIDTH_CONTEXT_UID)
         self.assertEqual(missing_context["width_display"]["status"], "MISSING_WIDTH")
         self.assertEqual(missing_context["width_display"]["polygons"], [])
         for _, feature, geometry in source_buildings:
@@ -196,7 +201,7 @@ class RealExpansionTests(unittest.TestCase):
 
     def test_valid_width_band_precision_is_preserved_only_when_mm_rounding_breaks_topology(self):
         preserved = [road for road in self.scene["roads"] if road["width_display"].get("coordinate_serialization")]
-        self.assertEqual([road["seg_id"] for road in preserved], ["DM00278"])
+        self.assertEqual([road["source_id"] for road in preserved], [PRECISION_PRESERVED_UID])
         road = preserved[0]
         source = next(entry for entry in builder.load_features(builder.REPO / builder.INPUTS["roads"], {"LineString"}, "seg_uid")
                       if entry[1]["properties"]["seg_uid"] == road["source_id"])

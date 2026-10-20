@@ -59,7 +59,8 @@ def test_terrain_refreshes_schema_after_rewriting_segment_elevations(tmp_path, m
     geojson_path = tmp_path / "segments.geojson"
     schema_path = tmp_path / "segments.schema.json"
     frame.to_crs(4326).to_file(geojson_path, driver="GeoJSON")
-    write_schema(frame, geojson_path, schema_path)
+    provenance = [{"addition_id": "synthetic-reviewed-link", "centerline_ids": ["NC-TEST"]}]
+    write_schema(frame, geojson_path, schema_path, centerline_additions=provenance)
     before_schema = json.loads(schema_path.read_text(encoding="utf-8"))
     before_data = json.loads(geojson_path.read_text(encoding="utf-8"))
     (tmp_path / "_manifest.json").write_text("{}", encoding="utf-8", newline="\n")
@@ -85,6 +86,7 @@ def test_terrain_refreshes_schema_after_rewriting_segment_elevations(tmp_path, m
     actual_hash = hashlib.sha256(geojson_path.read_bytes()).hexdigest()
     assert actual_hash != before_schema["sha256"]
     assert after_schema == {**before_schema, "sha256": actual_hash}
+    assert after_schema["centerline_additions"] == provenance
     assert any(feature["properties"]["z"] != 999 for feature in after_data["features"])
     for before, after in zip(before_data["features"], after_data["features"], strict=True):
         assert {k: v for k, v in after["properties"].items() if k != "z"} == {

@@ -9,6 +9,11 @@ seg/graph.py — 노딩과 접근 회랑.
   mm 반올림으로 노드를 식별하면 4cm 떨어진 두 점이 별개 노드가 되고 그 사이에
   길이 0.04m 엣지가 남는다. 피처로서 의미가 없고 폭도 잴 수 없다(51개).
 
+★ 묶은 노드로 끝점 좌표를 옮기는 이유 (2026-10-19)
+  키만 묶고 형상을 그대로 두면 같은 노드의 구간 끝점이 최대 NODE_TOL 만큼
+  벌어진 채 산출된다. 경로 그래프는 이어져 있는데 지도·3D 면은 틈이 보인다.
+  끝점만 대표점으로 옮기고 중간 꼭짓점은 손대지 않는다(DECISIONS §294).
+
 2026-08-18 Stage 4 에서 `segments.py` 의 `main()` 밖으로 꺼냈다.
 로직은 한 글자도 바꾸지 않았다. `tools/golden.py` 로 산출물 동일을 증명한다.
 """
@@ -20,13 +25,31 @@ from pathlib import Path
 import geopandas as gpd
 import networkx as nx
 import numpy as np
-from shapely.geometry import Point
+from shapely.geometry import LineString, Point
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 from firelane.seg.params import GRAPH_BUFFER, NODE_TOL, STATIONS
 
 CRS_M, CRS_W = "EPSG:5186", "EPSG:4326"
+
+
+def _snap_ends(line, a, b):
+    """형상의 양 끝 좌표를 노드 대표점 a·b 로 옮긴다. 중간 꼭짓점은 그대로 둔다.
+
+    옮긴 끝점이 이웃 꼭짓점과 같은 자리가 되면 중복 점을 지운다. 점이 둘 미만으로
+    줄면 None 을 돌려주고 호출자가 자기루프처럼 버린다.
+    """
+    c = [tuple(p) for p in line.coords]
+    c[0] = (a[0], a[1], *c[0][2:])
+    c[-1] = (b[0], b[1], *c[-1][2:])
+    out = [c[0]]
+    for p in c[1:]:
+        if p[:2] != out[-1][:2]:
+            out.append(p)
+    if len(out) < 2:
+        return None
+    return LineString(out)
 
 
 def build_graph(road, poly, endpoint_snap):
@@ -78,6 +101,15 @@ def build_graph(road, poly, endpoint_snap):
     for i, (_, _, s) in enumerate(_E):
         a, b = _key[2*i], _key[2*i+1]
         if a == b:
+            _loop += 1
+            continue
+        # ★ 2026-10-19. 끝점을 노드 대표점으로 실제로 옮긴다.
+        #   종전에는 키만 묶고 형상은 원본 좌표를 유지해, 같은 노드에 모인
+        #   구간들의 끝점이 최대 NODE_TOL 만큼 벌어진 채 산출됐다(GCTV14 의
+        #   DM00935/DM00936 0.373m). 그래프 위상은 이미 같은 노드였으므로
+        #   경로·연결성은 변하지 않고, 산출 형상만 노드에서 정확히 만난다.
+        s = _snap_ends(s, a, b)
+        if s is None:
             _loop += 1
             continue
         if G.has_edge(a, b):

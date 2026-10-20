@@ -6,8 +6,9 @@ import { DETOUR_DEMO, initComparison, drawComparison, clearComparison,
 import { S } from "../state.js";
 import { createVehicleWidthDemo } from "./vehicle-width.js";
 import { roadWidths } from "./road-widths.js";
+import { createRoutePhotos } from "./route-photos.js";
 
-export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWidths=false,roadWidthStore=roadWidths,manualReview=null}={}){
+export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWidths=false,roadWidthStore=roadWidths,manualReview=null,photos=null}={}){
   let active = false, assumed = false, result = null;
   let stage = widthDemo ? "overview" : "routes";
   let preserveView = false;
@@ -16,6 +17,7 @@ export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWi
     preserveView = true;
     try { context.refresh({frame:false}); } finally { preserveView = false; }
   };
+  const routePhotos = photos ? createRoutePhotos({photos,onChange:refreshWidths}) : null;
   const vehicleWidth = widthDemo ? createVehicleWidthDemo(refreshWidths,
     {photoStore:aiWidths ? roadWidthStore : null,aiEnabled:aiWidths,manualReview}) : null;
   const unsubscribeAI = widthDemo && aiWidths ? roadWidthStore.subscribe(refreshWidths) : null;
@@ -28,6 +30,7 @@ export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWi
   steps?.addEventListener("click",selectStep);
   S.map.on("remove",() => {
     unsubscribeAI?.(); unsubscribeReview?.(); vehicleWidth?.destroy(); steps?.removeEventListener("click",selectStep);
+    routePhotos?.destroy();
   });
 
   function syncStage(){
@@ -52,6 +55,7 @@ export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWi
     context.setPoints(structuredClone(DETOUR_DEMO.from),structuredClone(DETOUR_DEMO.to));
   }
   function overview(){
+    routePhotos?.setRoute(null);
     result = vehicleWidth.overview(S.DATA?.segRaw || []);
     clearRoute();
     drawWidthOverview(result,{preserveView}); vehicleWidth.update(result); syncStage();
@@ -69,10 +73,17 @@ export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWi
       if(widthDemo && stage === "overview") return overview();
       result = null;
       if(!(active && from && to)){
+        routePhotos?.setRoute(null);
         clearComparison(); vehicleWidth?.update(null); return null;
       }
       clearRoute();
-      result = computeRouteComparison(from,to,assumed ? DETOUR_DEMO : null,vehicleWidth?.options());
+      try {
+        result = computeRouteComparison(from,to,assumed ? DETOUR_DEMO : null,vehicleWidth?.options());
+      } catch(error){
+        routePhotos?.setRoute(null);
+        clearComparison();
+        throw error;
+      }
       if(vehicleWidth){
         result.widthDemo = vehicleWidth.describe();
         // 목적지 확대 범위는 통행 가정과 분리한다. 다른 목적지는 해당 경로를 사용한다.
@@ -90,12 +101,13 @@ export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWi
         vehicleWidth.update(result);
       }
       drawComparison(result,assumed,{preserveView});
+      routePhotos?.setRoute(result.vehicle,JSON.stringify([from,to]));
       return result.vehicle;
     },
     summaryHTML(){
       return widthDemo && stage === "overview"
         ? '<p class="compare-basis">전체 도로의 폭 비교색을 확인한 뒤 <b>② 선택 경로 비교</b>를 누르세요. 선택한 출발·도착지는 그대로 사용합니다.</p>'
-        : result ? comparisonHTML(result,assumed) : "";
+        : result ? comparisonHTML(result,assumed) + (routePhotos?.summaryHTML() || "") : "";
     },
     controlsHTML(){
       return `<div class="compare-actions">
@@ -116,10 +128,12 @@ export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWi
     },
     reset(){
       assumed = false; result = null;
+      routePhotos?.setRoute(null);
       if(widthDemo){ stage = "overview"; overview(); frameWidthOverview(); }
       else clearComparison();
     },
     handleAction(action){
+      if(routePhotos?.handleAction(action)) return true;
       switch(action){
         case "overview": if(!widthDemo) return false; changeStage("overview"); break;
         case "routes": if(!widthDemo) return false; changeStage("routes"); break;

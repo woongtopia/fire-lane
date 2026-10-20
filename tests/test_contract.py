@@ -325,6 +325,7 @@ def test_web_uses_stable_segment_key():
         "layers/photo-road.js",    # 사진에 연결된 도로를 안정 키 필터로 강조
         "demo/controller.js",       # 시연 목적지 확대 범위의 구간 선택
         "demo/route-comparison.js", # 호버 구간 갱신과 사진 분석 결과 조회
+        "demo/route-photos.js",     # 경로 UID로 사진 조인·중복 제거; 화면은 도로 순서·이름과 CCTV명
         "demo/photo-review.js",     # 임시 판단의 도로 근거 검증·복원에 사용; 화면은 도로명 표시
         "demo/vehicle-width.js",    # 도로별 사진 폭 근거를 차량 폭 정책에 연결
     }
@@ -368,6 +369,7 @@ def test_web_uses_stable_segment_key():
     ("layers/photo-road.js", True),
     ("demo/controller.js", True),
     ("demo/route-comparison.js", True),
+    ("demo/route-photos.js", True),
     ("demo/vehicle-width.js", True),
     ("other/route.js", False),
     ("other/roi-photo.js", False),
@@ -375,6 +377,7 @@ def test_web_uses_stable_segment_key():
     ("other/photo-road.js", False),
     ("other/controller.js", False),
     ("other/route-comparison.js", False),
+    ("other/route-photos.js", False),
     ("other/vehicle-width.js", False),
 ])
 def test_segment_key_guard_rejects_display_and_unregistered_paths(tmp_path, monkeypatch,

@@ -182,6 +182,11 @@ class WidthDisplayTests(unittest.TestCase):
         self.assertTrue(road["width_display"]["polygons"])
 
 
+# 동계천로 context road with no GIS width (n_sample 0). Identified by seg_uid because the
+# seg_id row number changes with every road-network regeneration.
+MISSING_WIDTH_CONTEXT_UID = "DM-193321-283644-JFYG"
+
+
 class RealLocalInputsTests(unittest.TestCase):
     def test_real_extract_ids_estimated_heights_geometry_and_source_immutability(self):
         # Uses repository GIS files read-only; this is separate from synthetic geometry tests.
@@ -193,9 +198,12 @@ class RealLocalInputsTests(unittest.TestCase):
         self.assertEqual(scene["selection"]["road_ids"], list(builder.SELECTED_IDS))
         selected = [road for road in scene["roads"] if road["selected"]]
         self.assertEqual([road["id"] for road in selected], list(builder.SELECTED_IDS))
-        self.assertEqual([road["seg_id"] for road in selected], ["DM00242", "DM00245", "DM00247"])
-        self.assertEqual([road["width_display"]["width_m"] for road in selected], [5.21, 5.08, 6.77])
+        self.assertEqual([road["source_id"] for road in selected], list(builder.SELECTED_IDS))
         source_roads = {feature["properties"]["seg_uid"]: feature for feature in json.loads(paths["roads"].read_text(encoding="utf-8"))["features"]}
+        # seg_id is a row number that shifts whenever the road network is regenerated, so it is
+        # checked against the source row of the same seg_uid instead of a fixed value.
+        self.assertEqual([road["seg_id"] for road in selected], [source_roads[uid]["properties"]["seg_id"] for uid in builder.SELECTED_IDS])
+        self.assertEqual([road["width_display"]["width_m"] for road in selected], [5.21, 5.08, 6.77])
         self.assertEqual(len(scene["roads"]), 24)
         for road in scene["roads"]:
             original = source_roads[road["source_id"]]
@@ -216,7 +224,7 @@ class RealLocalInputsTests(unittest.TestCase):
             self.assertTrue(band.is_valid)
             self.assertGreater(band.area, 0)
             self.assertTrue(box(*scene["bounds"]).covers(band))
-        missing_context = next(road for road in scene["roads"] if road["seg_id"] == "DM00249")
+        missing_context = next(road for road in scene["roads"] if road["source_id"] == MISSING_WIDTH_CONTEXT_UID)
         self.assertFalse(missing_context["selected"])
         self.assertEqual(missing_context["width_display"]["status"], "MISSING_WIDTH")
         self.assertIsNone(missing_context["width_display"]["width_m"])
@@ -225,7 +233,8 @@ class RealLocalInputsTests(unittest.TestCase):
         self.assertIsNone(missing_context["source_properties"]["width_max_m"])
         self.assertIsNone(missing_context["source_properties"]["width_src"])
         self.assertEqual(missing_context["source_properties"]["unknown_reason"], "width")
-        self.assertFalse(any("DM00249" in warning and "49.87" in warning for warning in scene["warnings"]))
+        missing_label = missing_context["seg_id"] or missing_context["source_id"]
+        self.assertFalse(any(missing_label in warning and "49.87" in warning for warning in scene["warnings"]))
         self.assertAlmostEqual(scene["selection"]["route_length_m"], 198.472, places=3)
         self.assertTrue(scene["buildings"])
         self.assertTrue(all(item["height_m"] > 0 for item in scene["buildings"]))
