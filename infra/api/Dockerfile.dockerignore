@@ -1,0 +1,8 @@
+# API 빌드에는 선언·잠금·소스만 전송한다. 사진·AWS state·비밀 파일은 제외한다.
+**
+!pyproject.toml
+!uv.lock
+!src/
+!src/**
+**/__pycache__/
+**/*.pyc
