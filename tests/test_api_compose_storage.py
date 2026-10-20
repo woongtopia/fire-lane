@@ -38,6 +38,13 @@ def configurations(tmp_path_factory):
     return configs
 
 
+def test_web_healthcheck_uses_ipv4_loopback(configurations):
+    for config in configurations:
+        assert config["services"]["web"]["healthcheck"]["test"] == [
+            "CMD", "wget", "-qO-", "http://127.0.0.1/",
+        ]
+
+
 def test_storage_overlay_preserves_db_and_api_execution_settings(configurations):
     base, storage = configurations
     for service in ("web", "db"):
