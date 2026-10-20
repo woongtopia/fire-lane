@@ -12,13 +12,13 @@ from firelane.seg.cctv import (
 
 @pytest.fixture
 def reviewed_line():
-    # 승인 검토한 EPSG:5186 원래 선. 런마다 바뀔 수 있는 seg_id는 사용하지 않는다.
+    # 노드 끝점 접합 뒤 승인 지문과 대조한 EPSG:5186 선. seg_id는 사용하지 않는다.
     return LineString([
-        (194017.52563571165, 283586.5819006257),
+        (194017.526, 283586.582),
         (194018.70693480768, 283590.8192334399),
         (194020.08971074, 283595.32459067454),
         (194027.76353646786, 283630.53039647086),
-        (194032.1296943358, 283673.1962753556),
+        (194032.130, 283673.196),
     ])
 
 
@@ -47,6 +47,20 @@ def test_other_segment_on_same_named_road_is_not_excluded(reviewed_line, nearby_
     assert result.feasible is True
     assert result.exclusion_reason is None
     with pytest.raises(ValueError, match="0건"):
+        assessor.validate_approved_matches()
+
+
+def test_previous_unsnapped_geometry_requires_review(reviewed_line, nearby_camera):
+    # 이전 끝점 형상까지 허용 범위를 넓히지 않는다. 현재 승인 형상이 없으면
+    # 거리 평가만으로 발행을 계속하지 못하도록 배치 검증에서 중단한다.
+    coordinates = list(reviewed_line.coords)
+    coordinates[0] = (194017.52563571165, 283586.5819006257)
+    coordinates[-1] = (194032.1296943358, 283673.1962753556)
+    assessor = CctvAssessor(nearby_camera)
+    result = assessor.assess(LineString(coordinates), JISAN_SIDE_ROAD.road_name)
+    assert result.distance_m == 12.4
+    assert result.exclusion_reason is None
+    with pytest.raises(ValueError, match="승인 CCTV 제외 구간이 0건"):
         assessor.validate_approved_matches()
 
 

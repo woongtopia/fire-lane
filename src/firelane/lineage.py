@@ -190,6 +190,38 @@ def record(processed: Path, root: Path, step, expand) -> None:
         encoding="utf-8")
 
 
+def _verified_later_mutator(key, now, lg, steps, here, root, expand) -> str | None:
+    """뒤 단계가 정상 갱신한 입력만 인정한다. 낡은 갱신 기록은 복구 근거가 아니다."""
+    writers = []
+    for index, declared in enumerate(steps):
+        if not any(_key(root, path) == key for path in expand(declared.produces)):
+            continue
+        rec = lg.get(declared.name)
+        if rec is None:
+            continue
+        # 초 단위의 동률이나 시각 누락은 실행 순서를 증명하지 못한다.
+        # 어떤 기록을 무시하고 오래된 일치 항목을 고르지 않는다.
+        try:
+            at = datetime.fromisoformat(rec["at"])
+        except (KeyError, TypeError, ValueError):
+            return None
+        if at.tzinfo is None or at.utcoffset() is None:
+            return None
+        writers.append((at, index, declared, rec))
+    if not writers:
+        return None
+    latest = max(item[0] for item in writers)
+    newest = [item for item in writers if item[0] == latest]
+    if len(newest) != 1:
+        return None
+    _, index, declared, rec = newest[0]
+    if index <= here or not any(
+        _key(root, path) == key for path in expand(declared.mutates)
+    ):
+        return None
+    return declared.name if _same(rec.get("outputs", {}).get(key), now) else None
+
+
 def verify(processed: Path, root: Path, step, expand, steps,
            fresh: set[str] | None = None) -> None:
     """단계 실행 **전**. 세 가지를 본다. 어긋나면 LineageError.
@@ -292,6 +324,14 @@ def verify(processed: Path, root: Path, step, expand, steps,
             was = lg[up].get("outputs", {}).get(k)
             if was is not None:
                 if not _same(was, now):
+                    # segments가 읽는 fire_station은 뒤 단계 terrain이 z를
+                    # 덧쓴다. 다음 --from segments에서 과거 ingest 바이트와
+                    # 달라도 마지막으로 기록된 정상 갱신이면 재사용한다.
+                    # 더 최신 ingest, 미기록 변경, 낡은 terrain은 허용하지 않는다.
+                    later = _verified_later_mutator(k, now, lg, steps, here, root, expand)
+                    if later:
+                        print(f"  후행 갱신 확인 {k} ← {later} 마지막 산출물")
+                        continue
                     problems.append(
                         f"  {k}\n"
                         f"      {up} 가 쓴 것  {was}\n"

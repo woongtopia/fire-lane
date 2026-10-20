@@ -1,10 +1,13 @@
 /* 공개용 현장 사진 팝업: 합성 메타데이터로 실제 DOM 이벤트를 검증한다. */
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import test from "node:test";
 import {createCctvPhotoViewer} from "../web/js/ui/cctv-photos.js";
 
 const {JSDOM} = createRequire(import.meta.url)("jsdom");
+const demoGroups = JSON.parse(readFileSync(new URL("../web/demo-photo-sites.json",import.meta.url),"utf8")).groups;
+const demoLinks = JSON.parse(readFileSync(new URL("../web/demo-road-photos.json",import.meta.url),"utf8")).associations;
 const siteA = "CCTV-11111111111111111111111111111111";
 const siteB = "CCTV-22222222222222222222222222222222";
 const groups = [{siteId:siteA,label:"합성 골목 입구",address:"검수용 합성 도로 1",coordinates:[126.92015,35.15024],photos:[
@@ -33,6 +36,98 @@ function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=fa
   t.after(() => {viewer.destroy(); dom.window.close();});
   return {viewer,find,open,imageEvent,w:dom.window};
 }
+
+test("실제 7장·5도로의 경로 사진 범위는 같은 CCTV의 다른 도로 사진을 섞지 않는다",t=>{
+  const ui=setup(t,{records:demoGroups});
+  const roadIds=[...new Set(demoLinks.map(link=>link.road_id))];
+  assert.equal(roadIds.length,5);
+  assert.equal(demoLinks.length,7);
+  const displayed=[];
+  for(const roadId of roadIds){
+    const photoUrls=demoLinks.filter(link=>link.road_id===roadId).map(link=>link.photo_url);
+    const group=demoGroups.find(item=>item.photos.some(photo=>photoUrls.includes(photo.url)));
+    const ordered=group.photos.filter(photo=>photoUrls.includes(photo.url));
+    const context={spec:{id:"m-cctv"},properties:{cctv_site_id:group.siteId}};
+    assert.equal(ui.viewer.open(context,{photoUrls,scopeLabel:"추천 경로 · 이 CCTV의 연결 사진만"}),true);
+    assert.equal(ui.find(".cctv-photo-scope").textContent,"추천 경로 · 이 CCTV의 연결 사진만");
+    assert.equal(ui.find(".cctv-photo-scope").hidden,false);
+    const selected=()=>ui.find(".cctv-photo-image").src;
+    const expected=photo=>new URL(photo.url,ui.w.location.href).href;
+    const select=ui.find("select");
+    assert.equal(select.options.length,ordered.length);
+    assert.deepEqual([...select.options].map(option=>option.textContent),ordered.map((photo,index)=>
+      `사진 ${index+1} · ${group.label} · ${photo.label}`));
+    for(let index=0;index<ordered.length;index++){
+      select.value=String(index);
+      select.dispatchEvent(new ui.w.Event("change"));
+      assert.equal(selected(),expected(ordered[index]));
+      assert.equal(ui.find(".cctv-photo-count").textContent,`사진 ${index+1} / ${ordered.length}`);
+      displayed.push(selected());
+    }
+    // 마지막 사진에서 처음으로 돌아갈 때도 전체 7장 갤러리로 빠져나가지 않는다.
+    ui.find(".cctv-photo-info-toggle").dispatchEvent(new ui.w.KeyboardEvent("keydown",{
+      key:"ArrowRight",bubbles:true,cancelable:true,
+    }));
+    assert.equal(selected(),expected(ordered[0]));
+    if(ordered.length > 1){
+      ui.find('[data-photo-step="1"]').click();
+      assert.equal(selected(),expected(ordered[1]));
+      ui.find('[data-photo-step="1"]').click();
+      assert.equal(selected(),expected(ordered[0]));
+      ui.find('[data-photo-step="-1"]').click();
+      assert.equal(selected(),expected(ordered[0]));
+    } else {
+      assert.equal(ui.find('[data-photo-step="1"]').hidden,true);
+      assert.equal(ui.find(".cctv-photo-navigation").hidden,true);
+    }
+    for(const photo of group.photos.filter(photo=>!photoUrls.includes(photo.url)))
+      assert.ok(!select.textContent.includes(photo.label),"같은 지점의 다른 도로 사진은 선택 목록에서 제외한다");
+  }
+  assert.equal(new Set(displayed).size,7,"실제 7장 모두 각 연결 도로의 범위에서 확인한다");
+});
+
+test("경로 사진을 바꾼 뒤 기본 마커를 열면 전체 사진을 복원하고 범위 안내를 지운다",t=>{
+  const ui=setup(t,{records:demoGroups});
+  const group=demoGroups[1],context={spec:{id:"m-cctv"},properties:{cctv_site_id:group.siteId}};
+  const north=demoLinks.filter(link=>link.road_id==="DM-193322-283550-1GLE").map(link=>link.photo_url);
+  const south=demoLinks.filter(link=>link.road_id==="DM-193315-283468-1GLE").map(link=>link.photo_url);
+  ui.viewer.open(context,{photoUrls:north,scopeLabel:"추천 경로"});
+  const oldImage=ui.find(".cctv-photo-image");
+  ui.viewer.open(context,{photoUrls:south,scopeLabel:"새 경로"});
+  assert.equal(oldImage.isConnected,false);
+  assert.equal(ui.find("select").options.length,1);
+  assert.equal(ui.find(".cctv-photo-image").src,new URL(south[0],ui.w.location.href).href);
+  oldImage.dispatchEvent(new ui.w.Event("load"));
+  assert.equal(ui.find(".cctv-photo-image").src,new URL(south[0],ui.w.location.href).href);
+  assert.equal(ui.open(group.siteId),true);
+  assert.equal(ui.find("select").options.length,7);
+  assert.equal(ui.find(".cctv-photo-image").src,new URL(group.photos[0].url,ui.w.location.href).href);
+  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 3 / 7");
+  assert.equal(ui.find(".cctv-photo-scope").hidden,true);
+  assert.equal(ui.find(".cctv-photo-scope").textContent,"");
+});
+
+test("빈 경로 사진 범위·다른 CCTV 사진은 fallback하지 않고 닫힌 상태를 유지한다",t=>{
+  const closed=[];
+  const ui=setup(t,{records:demoGroups,onClose:group=>closed.push(group.siteId)});
+  const group=demoGroups[1],context={spec:{id:"m-cctv"},properties:{cctv_site_id:group.siteId}};
+  for(const photoUrls of [[],["./unregistered.jpg"],[demoGroups[0].photos[0].url]]){
+    assert.equal(ui.viewer.open(context,{photoUrls,scopeLabel:"추천 경로"}),false);
+    assert.equal(ui.find("dialog").open,false);
+    assert.equal(ui.find(".cctv-photo-image"),null);
+  }
+  const scope='<img src=x onerror="alert(1)">';
+  ui.viewer.open(context,{photoUrls:[group.photos[0].url],scopeLabel:scope});
+  assert.equal(ui.find(".cctv-photo-scope").textContent,scope);
+  assert.equal(ui.find(".cctv-photo-scope").querySelector("*"),null);
+  ui.viewer.close();
+  assert.equal(ui.find("dialog").open,false);
+  assert.equal(ui.find(".cctv-photo-scope").hidden,true);
+  assert.equal(ui.find(".cctv-photo-scope").textContent,"");
+  assert.deepEqual(closed,[group.siteId]);
+  ui.viewer.close();
+  assert.deepEqual(closed,[group.siteId],"중복 닫기는 지점 해제를 중복 통지하지 않는다");
+});
 
 test("등록된 CCTV만 열고 사이트 ID·파일 선택 UI를 표시하지 않는다",t => {
   const ui = setup(t);

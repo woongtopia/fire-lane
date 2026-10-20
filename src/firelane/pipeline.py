@@ -100,6 +100,7 @@ STEPS = [
     Step("segments", "segments", "노딩 → 폭 → 판정",
          P / "segments.geojson",
          reads=(P / "ngii1k_5186.gpkg", P / "ngii1k_center_5186.gpkg",
+                P / "ngii1k_walk_5186.gpkg", P / "building_5186.gpkg",
                 P / "ngii1k_xsec_5186.gpkg",
                 P / "road_link_5186.gpkg", P / "road_rw_5186.gpkg",
                 P / "node_link_5186.gpkg", P / "cctv_5186.gpkg",

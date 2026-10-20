@@ -35,6 +35,13 @@ export function createCctvPhotoSupport({review=null}={}){
   let viewer = null, map = null, destroyed = false;
   let highlightedSiteId = null, currentPhoto = null;
   let roadLinks = null, roadLoadFailed = false;
+  let photoGroups = null, photoLoadFailed = false, scopedPhotos = false;
+  const catalogListeners = new Set();
+  const notifyCatalog = () => { if(!destroyed) for(const listener of [...catalogListeners]) listener(); };
+  function getCatalog(){
+    return {status:photoLoadFailed || roadLoadFailed ? "error" : photoGroups && roadLinks ? "ready" : "loading",
+      groups:photoGroups || [],roadLinks:roadLinks || new Map()};
+  }
 
   function getPhotoRoad(photo){
     if(!photo) return null;
@@ -100,10 +107,12 @@ export function createCctvPhotoSupport({review=null}={}){
       review?.setPhotos?.(groups);
       viewer = createCctvPhotoViewer({groups,getPhotoRoad,review,onPhotoChange:focusSite,onClose:clearHighlight});
       viewer.init();
+      photoGroups = groups;
     } catch(error) {
       // 사진만 이용할 수 없는 상태다. 지도와 기존 시설 정보 팝업은 계속 제공한다.
-      if(!destroyed) console.warn("CCTV 사진 목록을 읽지 못했습니다.",error);
+      if(!destroyed){ photoLoadFailed = true; console.warn("CCTV 사진 목록을 읽지 못했습니다.",error); }
     }
+    notifyCatalog();
   })();
 
   // 도로 연결 로딩은 사진 열기나 지도 부팅을 막지 않는다.
@@ -132,6 +141,7 @@ export function createCctvPhotoSupport({review=null}={}){
     }
     // 늦은 응답은 현재 사진만 갱신한다. 카메라를 다시 이동시키지 않는다.
     syncPhotoRoad();
+    notifyCatalog();
   })();
 
   function onMarkerClick(context){
@@ -140,7 +150,22 @@ export function createCctvPhotoSupport({review=null}={}){
     if(S.od?.picking) return true;
     if(context.spec?.id === "m-cctv" && highlightedSiteId &&
       context.properties?.cctv_site_id !== highlightedSiteId) clearHighlight();
-    return viewer?.open(context) ?? false;
+    const opened = viewer?.open(context) ?? false;
+    if(opened) scopedPhotos = false;
+    return opened;
+  }
+
+  function openSite(siteId,options){
+    if(destroyed) return false;
+    const opened = viewer?.open({spec:{id:"m-cctv"},properties:{cctv_site_id:siteId}},options) ?? false;
+    if(opened) scopedPhotos = Array.isArray(options?.photoUrls);
+    return opened;
+  }
+
+  function closeScopedPhotos(){
+    if(!scopedPhotos) return;
+    scopedPhotos = false;
+    viewer?.close();
   }
 
   function attachToMap(nextMap){
@@ -168,6 +193,7 @@ export function createCctvPhotoSupport({review=null}={}){
     if(destroyed) return;
     destroyed = true;
     controller.abort();
+    catalogListeners.clear();
     clearHighlight();
     viewer?.destroy();
     viewer = null;
@@ -176,5 +202,10 @@ export function createCctvPhotoSupport({review=null}={}){
     map = null;
   }
 
-  return {onMarkerClick,attachToMap,destroy,ready,roadReady};
+  return {onMarkerClick,attachToMap,destroy,ready,roadReady,getCatalog,openSite,closeScopedPhotos,
+    subscribeCatalog(listener){
+      if(destroyed) return () => {};
+      catalogListeners.add(listener);
+      return () => catalogListeners.delete(listener);
+    }};
 }

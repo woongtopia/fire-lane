@@ -16,6 +16,16 @@ const line = (id, coords, length, verdict = "clear") => ({
   properties:{ seg_uid:id, seg_label:id, length_m:length, verdict, width_min_m:5 },
 });
 
+function assertRouteGeometry(result){
+  assert.ok(Number.isFinite(result.meters) && result.meters > 0);
+  assert.ok(Math.abs(result.features.reduce((sum, f) => sum+f.properties.length_m, 0)-result.meters) < 0.001);
+  for(let i = 1; i < result.features.length; i++){
+    const a = result.features[i-1].geometry.coordinates.at(-1), b = result.features[i].geometry.coordinates[0];
+    assert.ok(Math.hypot((a[0]-b[0])*mx, (a[1]-b[1])*111320) <= 0.500001,
+      "경로 조각은 기존 끝점 접합 허용거리 안에서 이어져야 한다");
+  }
+}
+
 async function setup(features, costs = null){
   const sources = new Map();
   S.DATA = { segRaw:features };
@@ -195,7 +205,10 @@ test("실제 지산센터에서 소뇨 골목 입구까지만 자동 경로를 �
   assert.equal(roadRoute.accessUnverified, true);
   assert.ok(Math.abs(roadRoute.access[0].distance - 12.618) < 0.01);
   assert.equal(roadRoute.access[0].roadName, "밤실로30번길");
-  assert.ok(roadRoute.meters > 2000);
+  // 내부 공유 정점의 접속을 복원하면 예전의 2km 우회는 줄어든다.
+  // 시설 접근·실제 경로 조각과 차량 제약이 보존되는지 검사한다.
+  assertRouteGeometry(roadRoute);
+  assert.ok(roadRoute.features.every(f => costs[f.properties.seg_uid].passable === 1 && f.properties.verdict !== "blocked"));
   const shopRoute = route.run(station, [126.924136, 35.148388]);
   assert.equal(shopRoute.ok, true);
   assert.equal(shopRoute.access[0].selection, "nearest");
@@ -204,7 +217,8 @@ test("실제 지산센터에서 소뇨 골목 입구까지만 자동 경로를 �
   assert.ok(Math.abs(shopRoute.access[1].gapDistance - 5.413) < 0.01);
   assert.ok(Math.abs(shopRoute.access[1].distance - 12.433) < 0.1);
   assert.ok(shopRoute.access[1].remainingRoadMeters > 10 && shopRoute.access[1].remainingRoadMeters < 13);
-  assert.ok(shopRoute.meters > 1900 && shopRoute.meters < 2200);
+  assertRouteGeometry(shopRoute);
+  assert.deepEqual(shopRoute.access[1].roadCoordinate, [126.924008,35.148349]);
   assert.ok(route.drawn().every(f => costs[f.properties.seg_uid].passable === 1));
   assert.ok(!route.drawn().some(f => f.properties.seg_uid === "DM-193082-283562-GO22"));
   assert.ok(route.drawn("od-access").some(f => f.properties.status === "vehicle_excluded"));
@@ -628,15 +642,31 @@ test("대인센터부터 쭈꾸미잡스 접근 도로까지 비교하며 실제
   const from = { name:"대인119안전센터", c:[126.914765,35.154579] };
   const to = { name:"쭈꾸미잡스", c:[126.926254,35.147614], roadC:[126.926339,35.147476] };
   const places = structuredClone({ from, to });
+  const sourceRoad = features.find(f => f.properties.seg_uid === "DM-192213-284293-5ICV");
+  assert.ok(sourceRoad, "기존 제봉로222번길에서 센터 접근점을 찾는다");
+  const co = sourceRoad.geometry.coordinates;
+  const expectedAccess = co.slice(1).map((b, i) => {
+    const a = co[i], dx = (b[0]-a[0])*mx, dy = (b[1]-a[1])*111320;
+    const square = dx*dx+dy*dy;
+    const t = square ? Math.max(0, Math.min(1,
+      ((from.c[0]-a[0])*mx*dx+(from.c[1]-a[1])*111320*dy)/square)) : 0;
+    const coordinate = [a[0]+t*(b[0]-a[0]), a[1]+t*(b[1]-a[1])];
+    return { coordinate, distance:Math.hypot(
+      (from.c[0]-coordinate[0])*mx, (from.c[1]-coordinate[1])*111320) };
+  }).sort((a, b) => a.distance-b.distance)[0];
+  // 기존 0.5m 끝점 정합 범위는 허용하되 먼 도로로 접근점을 옮기지 않는다.
+  assert.ok(Math.abs(expectedAccess.distance-24.11) <= 0.5);
   const scenario = { blockedUids:["DM-193292-283547-YR44"],
     openedUids:["DM-193315-283468-1GLE", "DM-193322-283550-1GLE", "DM-193325-283628-1GLE"] };
   const result = route.compare(from, to, scenario);
   const { baseline, vehicle } = result;
   assert.equal(baseline.ok, true);
   assert.equal(vehicle.ok, true);
-  assert.ok(Math.abs(baseline.meters - 1539.669982) < 0.01);
-  assert.ok(Math.abs(vehicle.meters - 1598.069982) < 0.01);
-  assert.ok(Math.abs(vehicle.meters - baseline.meters - 58.4) < 0.01);
+  // 전체 도로망의 접속이 복원되면 이 시설 경로는 시험 블록을 지나지
+  // 않을 수 있다. 해당 블록 자체의 우회는 위의 국소 시나리오가 검증한다.
+  assertRouteGeometry(baseline);
+  assertRouteGeometry(vehicle);
+  assert.ok(baseline.meters <= vehicle.meters+0.001, "제약 없는 거리 최단보다 차량 경로가 짧을 수 없다");
   assert.deepEqual({ from, to }, places, "시설 좌표나 직접 지정 도로를 계산기가 변경하지 않는다");
   assert.deepEqual(baseline.access.map(a => a.roadCoordinate), vehicle.access.map(a => a.roadCoordinate));
   for(const r of [baseline, vehicle]){
@@ -648,17 +678,20 @@ test("대인센터부터 쭈꾸미잡스 접근 도로까지 비교하며 실제
     assert.equal(r.access[1].selection, "manual");
     assert.equal(r.access[0].unverified, true);
     assert.equal(r.access[1].unverified, true);
-    assert.ok(Math.abs(r.access[0].distance - 24.11) < 0.02);
+    assert.equal(r.features[0].properties.seg_uid, sourceRoad.properties.seg_uid);
+    assert.equal(r.access[0].roadName, "제봉로222번길");
+    assert.deepEqual(r.access[0].roadCoordinate, expectedAccess.coordinate);
+    assert.ok(Math.abs(r.access[0].distance-expectedAccess.distance) < 0.000001);
     assert.ok(Math.abs(r.access[1].distance - 17.2) < 0.1);
     assert.ok(Math.abs(r.features.reduce((sum, f) => sum + f.properties.length_m, 0) - r.meters) < 0.001,
       "센터·시설과 도로 사이 접근 거리는 차량 경로 길이에 합산하지 않는다");
     assert.deepEqual(r.features[0].geometry.coordinates[0], r.access[0].roadCoordinate);
     assert.deepEqual(r.features.at(-1).geometry.coordinates.at(-1), to.roadC);
   }
-  const west = baseline.features.filter(f => scenario.blockedUids.includes(f.properties.seg_uid));
-  assert.ok(Math.abs(west.reduce((sum, f) => sum + f.properties.length_m, 0) - 176) < 0.01);
-  assert.ok(Math.abs(baseline.excludedMeters - 176) < 0.01);
-  assert.ok(vehicle.features.every(f => !scenario.blockedUids.includes(f.properties.seg_uid)));
-  for(const uid of scenario.openedUids)
-    assert.ok(vehicle.features.some(f => f.properties.seg_uid === uid));
+  const excluded = f => scenario.blockedUids.includes(f.properties.seg_uid) ||
+    (!scenario.openedUids.includes(f.properties.seg_uid) &&
+      (f.properties.verdict === "blocked" || costs[f.properties.seg_uid].passable === 0));
+  assert.ok(Math.abs(baseline.excludedMeters - baseline.features.filter(excluded)
+    .reduce((sum, f) => sum+f.properties.length_m, 0)) < 0.001);
+  assert.ok(vehicle.features.every(f => !excluded(f)));
 });

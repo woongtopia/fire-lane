@@ -146,6 +146,131 @@ function assertPhotoRoad(ui,photo){
   assert.ok(!status.textContent.includes(roadId),"내부 구간 ID를 사진창에 노출하지 않는다");
 }
 
+test("사진 연결 카탈로그는 실제 7장·5도로·3지점을 추가 요청 없이 제공한다",async t=>{
+  const ui=setup(t);
+  assert.equal(ui.photos.getCatalog().status,"loading");
+  assert.equal(ui.photos.openSite(manifest.groups[0].siteId),false,"사진 목록 도착 전에는 다른 사진으로 대신하지 않는다");
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  const catalog=ui.photos.getCatalog();
+  assert.equal(catalog.status,"ready");
+  assert.deepEqual(catalog.groups,manifest.groups);
+  assert.equal(catalog.groups.length,3);
+  assert.equal(catalog.groups.flatMap(group=>group.photos).length,7);
+  assert.deepEqual(catalog.roadLinks,roadByPhoto);
+  assert.equal(new Set(catalog.roadLinks.values()).size,5);
+  assert.equal(ui.requests.length,2,"기존 사진·도로 목록을 재사용한다");
+});
+
+for(const first of ["photos","roads"]){
+  test(`${first} 목록이 먼저 도착해도 카탈로그는 두 목록 도착 후에만 ready를 통지한다`,async t=>{
+    let resolvePhotos,resolveRoads;
+    const ui=setup(t,{fetcher:()=>new Promise(resolve=>{resolvePhotos=resolve;}),
+      roadFetcher:()=>new Promise(resolve=>{resolveRoads=resolve;})});
+    const states=[],unsubscribed=[];
+    const unsubscribe=ui.photos.subscribeCatalog(()=>states.push(ui.photos.getCatalog().status));
+    const stop=ui.photos.subscribeCatalog(()=>unsubscribed.push(ui.photos.getCatalog().status));
+    const photos=()=>resolvePhotos({ok:true,json:async()=>manifest});
+    const roads=()=>resolveRoads({ok:true,json:async()=>roadManifest});
+    assert.equal(ui.photos.getCatalog().status,"loading");
+    if(first==="photos"){photos();await ui.photos.ready;}
+    else {roads();await ui.photos.roadReady;}
+    assert.equal(ui.photos.getCatalog().status,"loading");
+    assert.deepEqual(states,["loading"]);
+    assert.deepEqual(unsubscribed,["loading"]);
+    stop();
+    if(first==="photos"){roads();await ui.photos.roadReady;}
+    else {photos();await ui.photos.ready;}
+    assert.equal(ui.photos.getCatalog().status,"ready");
+    assert.deepEqual(states,["loading","ready"]);
+    assert.deepEqual(unsubscribed,["loading"],"해지한 구독에는 늦은 목록 도착을 통지하지 않는다");
+    unsubscribe();
+  });
+}
+
+for(const failed of ["photos","roads"]){
+  test(`${failed} 목록 HTTP 실패는 빈 카탈로그 성공 대신 error로 제공한다`,async t=>{
+    const failure=async()=>({ok:false,status:503});
+    const ui=setup(t,failed==="photos" ? {fetcher:failure} : {roadFetcher:failure});
+    const states=[];
+    ui.photos.subscribeCatalog(()=>states.push(ui.photos.getCatalog().status));
+    await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+    assert.equal(ui.photos.getCatalog().status,"error");
+    assert.equal(states.at(-1),"error");
+    assert.ok(!states.includes("ready"));
+    assert.equal(ui.warnings.length,1);
+    assert.equal(ui.requests.length,2);
+  });
+}
+
+test("경로 CCTV 항목은 지정 도로 사진만 열고 경로 해제 때 사진창·CCTV·도로 강조를 정리한다",async t=>{
+  const ui=setup(t);
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  const group=manifest.groups[1],roadId="DM-193322-283550-1GLE";
+  const photoUrls=roadManifest.associations.filter(link=>link.road_id===roadId).map(link=>link.photo_url);
+  const first=group.photos.find(photo=>photoUrls.includes(photo.url));
+  assert.equal(ui.photos.openSite(group.siteId,{photoUrls,scopeLabel:"추천 경로 · 이 CCTV의 연결 사진만"}),true);
+  assert.equal(ui.find("dialog").open,true);
+  assert.equal(ui.find("select").options.length,2);
+  assert.equal(ui.find(".cctv-photo-image").src,new URL(first.url,ui.w.location.href).href);
+  assert.deepEqual(ui.flights.at(-1).center,group.coordinates);
+  assert.deepEqual(ui.sign.layout["icon-image"],
+    ["match",["get","cctv_site_id"],group.siteId,"sign-cctv-selected","sign-cctv"]);
+  assertPhotoRoad(ui,first);
+  const stops=ui.stops.length;
+  ui.photos.closeScopedPhotos();
+  assert.equal(ui.find("dialog").open,false);
+  assert.equal(ui.find(".cctv-photo-scope").textContent,"");
+  assert.equal(ui.sign.layout["icon-image"],"sign-cctv");
+  assertRoadFilter(ui);
+  assert.equal(ui.motion.active,null);
+  assert.equal(ui.stops.length,stops+1);
+  ui.photos.closeScopedPhotos();
+  assert.equal(ui.stops.length,stops+1,"이미 정리한 경로 사진을 다시 정리하지 않는다");
+});
+
+test("경로 사진 이후 일반 마커로 연 사진창은 경로 해제에서 닫지 않는다",async t=>{
+  const ui=setup(t);
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  const group=manifest.groups[1];
+  ui.photos.openSite(group.siteId,{photoUrls:[group.photos[1].url],scopeLabel:"추천 경로"});
+  assert.equal(ui.find("select").options.length,1);
+  ui.fire("m-cctv-sign",{cctv_site_id:group.siteId});
+  assertGalleryPhoto(ui,{group,photo:group.photos[0]},2);
+  const image=ui.find(".cctv-photo-image"),stops=ui.stops.length;
+  ui.photos.closeScopedPhotos();
+  assert.equal(ui.find("dialog").open,true);
+  assert.equal(ui.find(".cctv-photo-image"),image);
+  assert.equal(ui.find(".cctv-photo-scope").hidden,true);
+  assert.equal(ui.stops.length,stops);
+  assertPhotoRoad(ui,group.photos[0]);
+  assert.deepEqual(ui.sign.layout["icon-image"],
+    ["match",["get","cctv_site_id"],group.siteId,"sign-cctv-selected","sign-cctv"]);
+});
+
+test("사진 지원 종료 뒤 늦은 목록·새 구독은 카탈로그 통지와 사진창을 되살리지 않는다",async t=>{
+  let resolveRoads;
+  const ui=setup(t,{roadFetcher:()=>new Promise(resolve=>{resolveRoads=resolve;})});
+  const states=[];
+  ui.photos.subscribeCatalog(()=>states.push(ui.photos.getCatalog().status));
+  await ui.photos.ready;
+  assert.deepEqual(states,["loading"]);
+  const group=manifest.groups[0];
+  ui.photos.openSite(group.siteId,{photoUrls:[group.photos[0].url],scopeLabel:"추천 경로"});
+  ui.photos.destroy();
+  ui.photos.subscribeCatalog(()=>assert.fail("종료 후 구독은 통지하지 않는다"))();
+  assert.equal(ui.photos.openSite(group.siteId,{photoUrls:[group.photos[0].url]}),false);
+  assert.equal(ui.find("dialog"),null);
+  const flights=ui.flights.length,filters=ui.filterChanges.length;
+  resolveRoads({ok:true,json:async()=>roadManifest});
+  await ui.photos.roadReady;
+  assert.deepEqual(states,["loading"],"종료 전 구독도 늦은 응답을 받지 않는다");
+  assert.equal(ui.find("dialog"),null);
+  assert.equal(ui.flights.length,flights);
+  assert.equal(ui.filterChanges.length,filters);
+  assert.ok(ui.requests.every(request=>request.options.signal.aborted));
+  assert.doesNotThrow(()=>ui.photos.closeScopedPhotos());
+});
+
 for(const entry of ["index","demo"]){
   test(`${entry}: CCTV 표지판·3D 마커는 같은 공개 사진을 열고 미등록 시설 정보는 유지한다`,async t => {
     const ui=setup(t,{entry});

@@ -48,6 +48,7 @@
 import { S } from "../state.js";
 import { segColor } from "../layers/segments.js";
 import { composeApartmentGraph } from "../apartment-candidates.js";
+import { sharedVertexCuts } from "../route-junctions.js";
 
 /* 정본은 src/firelane/seg/params.py 의 NODE_TOL. 여기 값은 그 사본이며
    바뀌면 같이 고쳐야 한다(같은 위상을 만들기 위한 값이다). */
@@ -86,7 +87,8 @@ export function projectRoadPoint(c){
 }
 
 /* ── 그래프 ──────────────────────────────────────────────────
-   끝점 접합은 기존 0.5m 기준을 유지한다. 원본은 이미 노딩된 구간이다.
+   측정 구간 안의 공유 정점도 경로 접속으로 복원한다. 측정 단위와 판정은
+   그대로 두고 경로 간선만 나누며 끝점 접합은 기존 0.5m 기준을 유지한다.
    차단선도 edges에 남겨 위치 대조에 사용하지만 탐색 간선에는 넣지 않는다.
    그래야 차단선 위의 입력을 옆 통행 가능 도로로 옮기는 오류를 막는다. */
 function buildGraph({ distanceOnly = false, scenario = null, edgePolicy = null, complexIds = [] } = {}){
@@ -96,6 +98,7 @@ function buildGraph({ distanceOnly = false, scenario = null, edgePolicy = null, 
   // 별도 페이지가 전달한 시험 정책은 복사본만 평가한다. 기본 지도는
   // 기존 정본 판정·비용을 그대로 사용하고 시험 속성을 받지 않는다.
   const feats = edgePolicy ? composed.features.map(f => ({ ...f, properties:{ ...f.properties } })) : composed.features;
+  const junctionCuts = sharedVertexCuts(feats);
   const pts = [], cells = new Map(), adj = new Map(), edges = [];
   const cx = c => Math.round(c[0] * MPD_LNG / NODE_TOL);
   const cy = c => Math.round(c[1] * MPD_LAT / NODE_TOL);
@@ -151,13 +154,23 @@ function buildGraph({ distanceOnly = false, scenario = null, edgePolicy = null, 
     const allowed = !denied && (edgePolicy || distanceOnly || opened || !RV || rv?.passable === 1)
       && Number.isFinite(cost) && cost > 0;
     if(!rv) noCost++;
-    const edge = { fi, co, cumulative, total, cost, denied, allowed, meters };
-    edges.push(edge);
     if(denied) blocked++;
-    if(!allowed) return;
-    const a = nodeOf(co[0]), b = nodeOf(co[co.length - 1]);
-    edge.a = a; edge.b = b;
-    link(a, b, edge, 0, total); link(b, a, edge, total, 0);
+    const cuts = junctionCuts[fi];
+    for(let i = 1; i < cuts.length; i++){
+      const start = cuts[i-1], end = cuts[i], partTotal = cumulative[end]-cumulative[start];
+      // 반복 좌표는 새 거리나 비용을 만들지 않는다.
+      if(!(partTotal > 0)) continue;
+      const partCo = co.slice(start, end+1), ratio = partTotal/total;
+      const edge = { fi, co:partCo,
+        cumulative:cumulative.slice(start, end+1).map(value => value-cumulative[start]),
+        total:partTotal, cost:Number.isFinite(cost) ? cost*ratio : cost,
+        denied, allowed, meters:meters*ratio };
+      edges.push(edge);
+      if(!allowed) continue;
+      const a = nodeOf(partCo[0]), b = nodeOf(partCo.at(-1));
+      edge.a = a; edge.b = b;
+      link(a, b, edge, 0, partTotal); link(b, a, edge, partTotal, 0);
+    }
   });
   /* 통행 가능한 그래프를 먼저 고정한다. 차단 끝점을 먼저 넣으면 근처의
      서로 다른 통행 가능 노드가 차단점 하나를 통해 합쳐질 수 있다.

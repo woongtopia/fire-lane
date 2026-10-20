@@ -8,7 +8,7 @@
 대상      동명동 + 119안전센터 접근 회랑 + 안전센터 반경 300m
 ```
 
-도로 1,282구간의 GIS 도면 자료에서 통행 폭을 산출해 소방차의 정적 통행 조건을 판정하고,
+도로 1,290구간의 GIS 도면 자료에서 통행 폭을 산출해 소방차의 정적 통행 조건을 판정하고,
 **판정할 수 없는 이유까지** 지도에 표시한다.
 
 **제품 목적** 동명동 출동을 지원하는 사용자가 골목에 진입하기 전에 현장 사진 기반 통행 폭과 판정 근거를 확인하고, 통행이 어려운 구간을 피한 우회 경로를 GIS에서 확인할 수 있도록 돕는 의사결정 보조 시스템을 만든다. 2026-10-08 서비스 목표는 관제 GIS의 우회 경로 표시·현장 사진 근거 확인·경로 선택·사람 검토 기록까지다. 태블릿 내비·예상시간·변화 감지는 후속이다.
@@ -33,7 +33,7 @@
 
 **아파트 동별 접근 안내** 삼성아파트 1~5동과 그랜드센트럴아파트 101~119동을 검색해 단지 내부 접근 후보까지 경로를 확인할 수 있다. 항공사진·건물 바닥 자료로 작성한 통로 후보 116구간은 폭·차량 통행 여부를 미확인으로 유지하며, 선택한 단지의 경로에만 포함한다. 접근점은 실제 건물 출입문이 아니다. 원천 등록·재발행과 확인 범위는 [웹 안내](web/README.md#아파트-동별-접근-안내), DECISIONS §292·PLAN #115를 따른다. 현재 로컬 구현이며 dev 통합·공개 배포·현장 검증은 별도다.
 
-**가연 파트 개발 재개** [진행 기록](docs/ROI_PROGRESS.md)에 진행 범위·보완 항목·다음 작업·회차별 결과를 이어서 남긴다. 개발 전 마지막 기록을 확인하고 작업 후 같은 파일을 갱신한다. 팀의 요구·실행 항목 정본은 아래 문서 체계를 유지한다.
+**가연 파트 개발 재개** 현재 구현은 [MASTER §19](docs/MASTER.md#19-영상판정-인터페이스), 남은 작업은 [PLAN §5](docs/PLAN.md#5-roi-개발), 실행은 [웹 안내](web/README.md#데모-도로의-이미지-추정-통행-폭)에서 확인한다. [진행 기록](docs/ROI_PROGRESS.md)의 회차별 결과는 당시 근거로 참고하고 새 결과도 날짜와 함께 남긴다. 기록 속 폴더·브랜치·완료 여부를 현재 작업 상태로 승계하지 않는다.
 
 **지도** https://woongtopia.github.io/fire-lane/
 
@@ -166,6 +166,158 @@ uv run --no-sync python tools/test_api_postgres.py
 ```
 
 첫 명령은 API 관련 검사를 실행하며, 별도 시험 DB 연결이 없으면 실제 PostgreSQL 검사는 건너뛴다. 둘째 명령은 실행 중인 기존 로컬 DB와 `.secrets/`의 관리자·API·조회 전용 계정 비밀번호로 `firelane_api_test_<UUID>` 전용 DB를 새로 만들고, 실제 동시 요청·실패 취소·재전송·접근 분리와 파일 저장 장부의 보상 처리를 검사한 뒤 자신이 만든 DB만 제거한다. API·조회 전용 계정으로 각각 접속해 두 데이터셋의 허용·거부 권한과 시험 행의 롤백도 확인한다. 파일 저장소는 시험 전용 가짜 저장소이며 AWS에 접속하지 않는다. 기존 `firelane` DB의 표와 자료는 수정하지 않는다. 합성 시험용 저장 결과이며 실제 사진이나 업무 자료를 처리한 결과가 아니다. 기능 라우터의 연결 방법과 보장 범위는 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)에 둔다.
+
+### 로컬 API의 S3 연결 준비
+
+`--storage-config` 또는 `FIRELANE_STORAGE_CONFIG` 환경변수로 파일 경로를 주면 기존 공통 저장 서비스를 API에 연결한다. 명령 인자가 환경변수보다 우선하며, 둘 다 없으면 기존 API·DB 실행을 유지한다. 제한 역할의 실제 버킷 접근·로컬 Docker의 합성 파일 처리와 별도 시험 DB의 공통 장부 연결·중복 방지·DB 실패 보상을 확인했다. 정식 사진 API·photo 행 저장/조회·마스킹 정책·S3 준비 상태 연결은 별도다.
+
+`aws login` 프로필을 Python에서도 읽으려면 CRT 인증 의존성이 필요해 API 선택 의존성에 `boto3[crt]`를 사용한다([Boto3 자격증명 안내](https://docs.aws.amazon.com/boto3/latest/guide/credentials.html)). 변경된 잠금 파일로 재설치한다.
+
+```powershell
+uv sync --frozen --all-extras
+if (-not (Test-Path -LiteralPath .secrets/storage.json)) {
+    Copy-Item infra/api/storage.example.json .secrets/storage.json
+}
+```
+
+예시 파일은 의도적으로 미완성이다. 사용자가 정한 시험값 또는 확정한 운영값으로 아래 항목을 채워야 실행된다. 접근 키·비밀 키·세션 토큰은 JSON에 넣지 않는다.
+
+| 설정 | 역할 |
+| --- | --- |
+| `profile_name` | 파일 저장용 최소 권한 AWS 프로필. 현재 PC의 `firelane-storage`는 `firelane`에서 시험 역할을 맡도록 구성했다. 다른 PC에서는 아래 S3 안내에 따라 준비한다. |
+| `expected_account_id`, `bucket`, `region` | 사용할 계정·버킷·리전을 고정한다. 시작 시 같은 프로필의 STS 계정을 대조하고 모든 파일 요청에서 버킷 소유자도 확인한다. |
+| `connect_timeout_s`, `read_timeout_s`, `total_attempts` | AWS 연결·읽기 제한시간과 최초 요청을 포함한 총 시도 횟수. STS 계정 확인에도 적용한다. |
+| `max_bytes.photo`, `max_bytes.manifest` | 사진·실험 manifest의 각각 최대 바이트 수. 미정인 #243 운영값을 임의 기본값으로 채우지 않는다. |
+
+인공지능사관학교의 로그인 프로필은 `firelane`이며, 기존 `default`·`firelane-s3-test`와 계정이 다르다. 로그인 후 계정을 확인하고 사용할 비공개 버킷·제한 역할을 준비한 뒤 그 역할 프로필을 설정에 쓴다. 기존 `infra/s3-test`의 state·tfvars·plan에 새 계정 값만 덮어쓰지 않는다. 새 계정의 실행 위치는 `infra/s3-aica-test`이며 [생성과 검사 방법](infra/s3-test/README.md#인공지능사관학교-계정의-생성-계획)을 따른다. 2026-10-19 버킷·제한 역할 생성과 보안 설정 확인 뒤 제한 역할 접속, 네 허용 경로의 합성 파일 저장·조회·삭제와 금지 경로 거부를 확인했다. 같은 역할의 임시 인증으로 Docker API를 시작하고 컨테이너 안에서도 파일 처리를 확인했다. 정식 사진 API의 photo 행 저장/조회 연결과 운영 검증은 남아 있다.
+
+기존 로컬 DB·토큰과 완성한 S3 설정이 준비되면 PC에서 실행한다. 아래 1000ms는 기존 로컬 시험 예시다.
+
+```powershell
+uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json --idempotency-wait-ms 1000 --storage-config .secrets/storage.json
+```
+
+설정 누락·잘못된 값·로그인 실패·다른 계정이면 원문 오류를 출력하지 않고 시작을 중단한다. STS 일치는 로그인한 계정을 확인한 것이며 버킷의 저장·조회·삭제 권한까지 확인한 것은 아니다. 따라서 `storage` health는 계속 `unknown`이고 전체 503을 유지한다. 사진 승인 검증기는 아직 연결하지 않아 사진 저장은 `409 policy_unresolved`로 막는다. `/photos`는 가연의 #254에서 연결한다.
+
+Docker에서 연결하려면 아래 **Docker API에 S3 설정 추가** 절의 선택형 Compose 파일을 함께 지정한다. 전체 사용자 `.aws` 폴더나 장기 접근 키를 이미지에 넣지 않는다.
+
+### 공통 API를 로컬 Docker에서 실행
+
+Docker는 API와 라이브러리를 같은 실행 환경으로 묶고, Compose는 API와 DB를 함께 실행한다. `infra/api/Dockerfile`은 API용이고 기존 루트 `Dockerfile`은 GIS 데이터 생성용이다. 이 단계는 #256의 로컬 실행 기반이며 AWS 배포·사진 분석 통합 완료가 아니다.
+
+먼저 위의 DB 계정·마이그레이션과 `.secrets/api_tokens.json`을 준비한다. 기본 구성의 API에는 이 토큰 설정과 `postgres_api_password.txt` 두 파일만 읽기 전용으로 제공한다. S3를 선택하면 아래 절의 두 파일을 추가한다. 관리자·마이그레이션 계정 비밀번호는 API에 제공하지 않는다. 비밀 파일과 Terraform state는 API 빌드 입력에서 제외한다. 개발용 검사 도구 없이 기존 잠금 파일의 `api`·`db` 의존성을 설치하며, 현재 프로젝트 공통 GIS 의존성도 함께 설치된다.
+
+```powershell
+$env:FIRELANE_API_IDEMPOTENCY_WAIT_MS = "1000" # 로컬 시험값. 운영값은 #243에서 결정
+docker compose --profile api config --quiet
+docker compose --profile api up -d --build api
+docker compose --profile api ps
+docker compose --profile api logs --tail 30 api
+```
+
+`api` 프로필은 기존 `db`도 활성화하고 DB의 초기 준비 확인 뒤 API를 시작한다. DB 계정·표를 자동 생성하거나 마이그레이션을 적용하지 않는다. 기존 `postgres_data` 볼륨을 그대로 사용한다. 대기 상한을 지정하지 않으면 API 시작이 실패한다. 기본·S3 구성의 로컬 API는 자동 재시작하지 않으므로, 로그에서 설정 오류를 확인하고 값을 고친 뒤 위의 `up` 명령으로 다시 실행한다. DB의 재시작 정책은 유지하며 운영 API의 자동 복구 정책은 별도로 정한다. `config --quiet` 통과만으로 필수 입력·실행 성공을 판단하지 않는다.
+
+| 접속 위치 | 주소와 역할 |
+| --- | --- |
+| 내 PC → API | `http://127.0.0.1:8001/api/v1/health`. 위의 토큰·데이터셋 헤더 필요 |
+| API 컨테이너 → DB | `db:5432`. 같은 Compose 내부의 DB 이름과 포트 |
+| 내 PC의 기존 DB 도구 → DB | `127.0.0.1:15432`. 기존 도구의 접속 방법 유지 |
+
+컨테이너 안에서 API는 `0.0.0.0`으로 요청을 받되 PC의 공개 포트는 `127.0.0.1`에만 연결한다. CLI의 기본값은 기존 PC 실행과 같으며 Compose가 `--host`, `--db-host`, `--db-port`, `--db-password-file`을 명시한다. 8001 포트가 이미 사용 중이면 기존 프로그램을 종료하지 말고 확인한 뒤 `$env:FIRELANE_API_PORT = "8002"`처럼 다른 빈 포트를 지정한다.
+
+인증 없이 브라우저로 열면 **401**이 맞다. 유효한 토큰으로 확인하면 현재 `api`·`db`는 `ready`, 나머지는 `unknown`이라 전체 응답은 **503**이다. `ps`의 `Up`은 프로세스 실행 상태이며 전체 준비 완료 표시가 아니다. S3·worker·model을 연결하기 전에는 200을 성공 조건으로 두지 않는다.
+
+토큰 파일을 고치거나 회수한 뒤에는 다음 명령으로 최신 파일을 다시 연결한다. Compose secret은 개별 파일 마운트이므로 파일을 교체하는 편집 방식에서도 새 설정이 반영되도록 API를 재생성한다. DB는 재생성하지 않는다. 이 절차는 [Docker의 Compose secrets 파일 제공 방식](https://docs.docker.com/compose/how-tos/use-secrets/)을 따른다.
+
+```powershell
+docker compose --profile api up -d --no-deps --force-recreate api
+```
+
+작업을 마치고 API만 끌 때는 다음 명령을 쓴다. DB와 저장 볼륨은 유지된다.
+
+```powershell
+docker compose --profile api stop api
+```
+
+2026-10-16 로컬에서 이미지 빌드, 무인증 401·데이터셋 거절 403, 실제 API 계정의 DB 조회, DB 중단 시 `unavailable`과 재시작 후 재접속, API 재생성을 확인했다. 같은 DB 볼륨의 별도 임시 DB에 확정한 합성 행이 재시작 뒤 유지됐고 시험 DB를 제거했다. 토큰 회수·파일 교체 후 재생성·로그의 비밀값 비노출도 확인했다. 기존 `firelane` 업무 행은 수정하지 않았다. 시험 토큰은 회수했고 현재 로컬 토큰 목록은 비어 있으므로 사용할 토큰 설정은 별도로 준비한다. 사진 API·S3·AI·웹 화면 통합, 운영 TLS·클라우드 배포는 미검증이다.
+
+### Docker API에 S3 설정 추가
+
+`infra/api/compose.storage.yml`은 기존 API에 S3 설정과 임시 인증 파일만 추가한다. 기본 Compose 명령은 S3 없이 사용할 수 있다. 추가 파일을 선택하면 설정 누락·인증 실패 시 API가 멈추며 자동 재시작을 반복하지 않는다. 서비스 시작부터 STS 계정 확인을 위해 AWS에 접속하므로 아래 실행은 **실제 계정·버킷·제한 역할 확인을 마친 뒤** 수행한다.
+
+먼저 `.secrets/storage.json`을 위 표대로 완성한다. JSON의 `profile_name`은 PC에서 준비한 제한 역할 프로필 이름과 같아야 한다. 다음 PowerShell은 그 프로필의 임시 키만 `.secrets/aws_storage_credentials`에 저장한다. 인공지능사관학교 로그인 프로필 전체나 기존 다른 계정의 프로필을 복사하지 않는다. [AWS CLI의 export-credentials](https://docs.aws.amazon.com/cli/latest/reference/configure/export-credentials.html) 결과는 변수로 받고 화면에 출력하지 않는다.
+
+```powershell
+# 저장소 루트에서 실행. 사전에 AWS 로그인·계정·제한 역할 확인 필요.
+$storageProfile = (Get-Content -LiteralPath .secrets/storage.json -Raw | ConvertFrom-Json).profile_name
+if ($storageProfile -notmatch '^[A-Za-z0-9_.-]+$') { throw "AWS 프로필 이름을 확인하세요." }
+try {
+    $credentialOutput = aws configure export-credentials --profile $storageProfile --format process 2>$null
+    if ($LASTEXITCODE -ne 0) { throw "임시 인증을 가져오지 못했습니다. 로그인과 역할을 확인하세요." }
+    $temporaryCredentials = ($credentialOutput -join "`n") | ConvertFrom-Json
+    foreach ($field in @('AccessKeyId', 'SecretAccessKey', 'SessionToken', 'Expiration')) {
+        if ([string]::IsNullOrWhiteSpace($temporaryCredentials.$field)) { throw "임시 인증 항목이 부족합니다." }
+    }
+    $credentialExpires = [DateTimeOffset]::Parse($temporaryCredentials.Expiration)
+    if ($credentialExpires -le [DateTimeOffset]::UtcNow) { throw "이미 만료된 임시 인증입니다." }
+    $credentialLines = @(
+        "[$storageProfile]",
+        "aws_access_key_id = $($temporaryCredentials.AccessKeyId)",
+        "aws_secret_access_key = $($temporaryCredentials.SecretAccessKey)",
+        "aws_session_token = $($temporaryCredentials.SessionToken)"
+    )
+    $credentialPath = Join-Path (Resolve-Path -LiteralPath .secrets).Path 'aws_storage_credentials'
+    [IO.File]::WriteAllText($credentialPath, ($credentialLines -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
+    Write-Host "임시 인증 파일 준비 완료. 만료: $($credentialExpires.ToUniversalTime().ToString('u'))"
+} finally {
+    $credentialOutput = $null
+    $temporaryCredentials = $null
+    $credentialLines = $null
+}
+```
+
+이 파일은 Git 제외 대상인 `.secrets`에 두며, 키 값은 공유하거나 커밋하지 않는다. 파일로 내보낸 인증은 자동 갱신되지 않는다. 만료되면 호스트에서 다시 인증·내보내기한 뒤 같은 두 Compose 파일로 API를 재생성한다. 파일은 읽기 전용으로 연결하고, 컨테이너에는 호스트의 AWS 설정·로그인 캐시를 제공하지 않는다. 클라우드 배포의 IAM 역할 연결은 별도다.
+
+```powershell
+$env:FIRELANE_API_IDEMPOTENCY_WAIT_MS = "1000" # 로컬 시험값
+docker compose -f docker-compose.yml -f infra/api/compose.storage.yml --profile api config --quiet
+docker compose -f docker-compose.yml -f infra/api/compose.storage.yml --profile api up -d --build api
+# 토큰·S3 설정·임시 인증 파일을 갱신한 뒤에는 DB를 건드리지 않고 API만 재생성
+docker compose -f docker-compose.yml -f infra/api/compose.storage.yml --profile api up -d --no-deps --force-recreate api
+```
+
+상대 경로는 [첫 번째 Compose 파일의 폴더 기준](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)이므로 루트 파일을 먼저 지정한다. `config --quiet`는 구성 검사만 하며, 파일의 존재·실제 인증·버킷 권한은 증명하지 않는다. 기본 명령으로 API를 재생성하면 S3 추가 구성이 빠지므로 S3 시험 중에는 두 `-f`를 유지한다. S3 연결 설정을 읽어도 `storage` health는 `unknown`이며 사진 API·마스킹 정책의 미완료 상태도 유지한다.
+
+시험을 끝낼 때는 API를 멈추고 내보낸 파일을 제거한다. DB 자료와 S3 설정 파일은 유지한다.
+
+```powershell
+docker compose -f docker-compose.yml -f infra/api/compose.storage.yml --profile api stop api
+Remove-Item -LiteralPath .secrets/aws_storage_credentials
+```
+
+호스트의 `aws logout`은 로그인 캐시를 지우는 동작이다. 내보낸 파일 삭제나 이미 발급된 임시 키의 즉시 AWS 측 폐기를 대신하지 않는다.
+
+2026-10-19 실제 제한 역할의 임시 인증으로 API 시작과 컨테이너 내부의 43바이트 합성 manifest 저장·크기/해시/내용 조회·삭제를 확인했다. 무인증 health는 401, 시험 토큰을 사용하면 API/DB는 ready이고 storage/worker/model은 unknown인 503이었다. 시험 토큰 설정을 원복하고 API·DB를 원래 중지 상태로 돌렸으며 내보낸 인증 파일은 제거했다. 버킷의 파일은 0개다. 현재 PC의 `.secrets/storage.json`은 이번 시험용으로 사진 69바이트·manifest 43바이트, 연결/읽기 5초/30초·총 2회로 설정했다. 실제 사진이나 운영에 쓸 상한이 아니며 #243 측정 후 별도로 정한다. 사진 HTTP API와 DB 장부를 연결한 파일 시험은 이번 확인에 포함하지 않는다.
+
+별도 시험 DB와 실제 S3를 함께 사용하는 공통 저장 검사는 합성 manifest로 **3개 통과**했다. 정상 장부 연결, 같은 요청의 중복 저장 방지, 실제 DB 제약 오류 뒤 S3 자동 삭제·실패 기록·같은 키 재시도를 확인했다. 프로세스 내부 시험 라우터를 사용했으며 정식 사진 API 검증은 아니다. [실행 범위와 기록](infra/s3-test/README.md#공통-db-장부와-실제-s3-통합-시험)을 참고한다.
+
+### 웹 주소에서 공통 API 연결 확인
+
+위의 토큰·DB·대기 상한을 준비한 뒤 API와 웹을 함께 실행한다. 아래는 기본 API·DB 확인 명령이다. S3 시험 중이면 이 절의 Compose 명령에도 `-f docker-compose.yml -f infra/api/compose.storage.yml`을 함께 지정한다.
+
+```powershell
+docker compose --profile api up -d --build api web
+```
+
+기존 GIS는 `http://127.0.0.1:8080/`, 로컬 점검 화면은 `http://127.0.0.1:8080/api-check.html`이다. 웹 서버가 같은 주소의 `/api/v1` 요청을 내부 `api:8001`로 전달하므로 브라우저에서 별도 API 주소나 CORS 허용 설정이 필요하지 않다. 웹도 이 PC의 loopback에만 연다. `docker compose up -d web`으로 웹만 실행할 수 있으며 API가 꺼져 있으면 정적 GIS는 계속 제공하고 API 요청은 502로 실패한다.
+
+점검 화면에 준비한 조회 토큰과 데이터셋을 선택하고 **연결 확인**을 누른다. 토큰은 이 요청의 Authorization 헤더에만 사용하고 입력칸을 비우며 브라우저 저장소에는 넣지 않는다. 토큰을 비우면 401, 접근 범위 밖 데이터셋은 403, 현재 유효한 조회는 `api=ready`·`db=ready`와 전체 503을 보여 준다. 준비 상태 조회만 연결한 것으로, 사진→분석→경로 전체 성공을 뜻하지 않는다. 시험 종료 후 토큰 설정을 회수하고 `docker compose --profile api up -d --no-deps --force-recreate api`로 API에 반영한다.
+
+`infra/web/default.conf`는 인증·데이터셋 헤더와 API의 JSON·HTTP 상태·요청 번호를 전달한다. API 재생성 뒤 주소가 바뀌어도 Docker DNS를 다시 조회한다([nginx proxy_pass](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass), [Compose 네트워크](https://docs.docker.com/compose/how-tos/networking/)). 로컬에서 API 중단 후 DNS 조회가 오래 기다리는 현상을 확인하여 DNS 조회·TCP 연결 실패의 상한을 각각 5초로 두었다. 이는 로컬 연결 실패 확인용이며 운영 시간값은 #243/#256에서 재검토한다. 웹 요청 로그에는 상태·API 요청 번호만 남기고 URL·쿼리·토큰을 기록하지 않는다. 원문 URI를 포함하는 nginx 오류 로그는 끄고 연결 실패도 상태 로그에 남긴다.
+
+현재 nginx의 기본 본문 크기 제한·요청 버퍼링은 유지한다. 사진 API를 연결할 때 전체 multipart 용량 제한·임시 본문 파일 처리·S3 준비 상태를 함께 구현해야 한다. 기존 `/api/local-segmentation`·`/api/road-widths`는 `tools/serve.py` 전용이며 이 프록시가 대신하지 않는다. 미등록 `/api/v1/photos`는 404다.
+
+2026-10-16 실제 브라우저에서 401·403·503과 `api`·`db`의 ready를 확인하고 기존 GIS 지도를 렌더링했다. 실제 nginx에서는 API 중단 시 정적 웹 유지·502, API 없이 웹 재생성, API 재생성 후 웹 재시작 없는 재접속, 오류 JSON·헤더 보존과 로그 비밀값 비노출을 확인했다. `tests/test_api_web.py`의 합성 응답 검사는 점검 화면의 토큰 미보관·부분 준비·오류 표시를 확인하며 실제 nginx/DB 검사를 대신하지 않는다.
 
 ### 변경한 기능과 전체 검사
 
@@ -756,7 +908,7 @@ web/
   index.html              뼈대                      공동
   style.css               색·간격·타이포             @marscoolcat
   config.js               색상표·임계값·마커·카메라   공동
-  js/                     로직·레이어 59개 모듈      이가연 (경로·사람 검토 연계 우지혜)
+  js/                     로직·레이어 61개 모듈      이가연 (경로·사람 검토 연계 우지혜)
   data/                   생성물. 손으로 고치지 않는다
 ```
 
@@ -764,29 +916,31 @@ web/
 
 ## 지금 상태
 
-2026-10-12 재생성 기준이다. 교차부를 관통하는 폭 표본을 제외하고 검토할 짧은
-구간을 이웃에 흡수하지 않도록 보정했다(`DECISIONS §268`). 앞선 범위 확대와
-중심선 위치 보정의 근거는 `DECISIONS §125·§127`에 보존한다.
+2026-10-19 공유 재생성 기준이다. 교차부 단면 제외·검토 파편 병합 보호에
+노드 끝점 형상 정합과 동명파크맨션 누락 연결선·공유 정점 접속 복원 및
+추가 검수한 연결도로 3건을 통합했다
+(`DECISIONS §127-5·§294`). 앞선 범위 확대와 중심선 위치 보정의 근거는
+`DECISIONS §125·§127·§268`에 보존한다.
 
 ```
-세그먼트     1,282   (동명동 417 + 접근 회랑 + 안전센터 반경 300m)
-판정        통행 가능 451 · 판정 보류 235 · 통행 불가 129 · 영상판정 불가 467
-도달 가능    841 (65.6%)   119안전센터 기준 reachable=1 · 실제 출동 검증 결과는 아님
-총연장       58,308.6m
+세그먼트     1,290   (동명동 422 + 접근 회랑 + 안전센터 반경 300m)
+판정        통행 가능 457 · 판정 보류 235 · 통행 불가 129 · 영상판정 불가 469
+도달 가능    877 (68.0%)   119안전센터 기준 reachable=1 · 실제 출동 검증 결과는 아님
+총연장       58,470.3m
 기준        소방청 2025 골든타임 대책 + 2026-08-06 현장 답사 (통과 하한 3.0m)
 대장        `datasets` 54종 · `retired` 10종
 web/data    지형 22타일 · 정사영상 1,423타일 포함 (크기는 web_manifest 가 낸다)
 ```
 
-`영상판정 불가` 467 은 폭 미산출 또는 CCTV 위치 후보·관측 연결 제외에 따른
+`영상판정 불가` 469 은 폭 미산출 또는 CCTV 위치 후보·관측 연결 제외에 따른
 정적 보류다. 실제 화각·차폐·영상 접근 가능성을 전수 확인한 결과는 아니다.
-사유는 `width` 20 · `no_cctv_band` 182 · `no_cctv_thin` 133 · `no_cctv_narrow` 118 ·
-`no_cctv_single` 13 · `no_cctv_side_road` 1로 나눠 적는다. 지정 옆길은
+사유는 `width` 20 · `no_cctv_band` 183 · `no_cctv_thin` 133 · `no_cctv_narrow` 118 ·
+`no_cctv_single` 14 · `no_cctv_side_road` 1로 나눠 적는다. 지정 옆길은
 지산로52번길의 88.0m 구간 1개이며, 최근접 CCTV 거리 12.4m는 그대로 보존한다(DECISIONS §207).
 
 ★ `통행 불가` 129 은 **도면 기반 산출 수**이며 현장 확정 수가 아니다.
-`width_max_m` 결손은 74건이고, 이 중 명목폭이 3.0m 이상이거나 없는 것은
-67건이다. 결손 67건을 추가 통행 불가 수로 단정하지 않는다.
+`width_max_m` 결손은 77건이고, 이 중 명목폭이 3.0m 이상이거나 없는 것은
+70건이다. 결손 70건을 추가 통행 불가 수로 단정하지 않는다.
 
 **폭 값은 아직 미검증이다**(`width_verified: false`, 전건). 레이저 실측 후 바뀐다.
 기존 계약 테스트는 현재 필드와 `verdict` 어휘를 검사한다. 새 관측 상태·DB/API 필드의 호환성까지 보장하지는 않으며, 확장 계약과 검증은 PLAN #87에 남긴다.
@@ -799,7 +953,10 @@ web/data    지형 22타일 · 정사영상 1,423타일 포함 (크기는 web_ma
 1,101 노드접합 · 산출단위 병합 + 수치지형도 교체   2026-09-09 확대 전
 1,278 안전센터 반경 300m 포함                    <!--stale-ok-->
 1,281 필문대로289번길 중심선 위치 보정          2026-09-09 기준
-1,282 교차부 단면 제외 · 검토 파편 병합 보호     ← 현재 판정 단위
+1,282 교차부 단면 제외 · 검토 파편 병합 보호     2026-10-12 기준
+1,283 노드 끝점 형상 정합                      2026-10-19 단독 재생성
+1,284 동명파크맨션 누락 연결선 편입 통합        2026-10-19 1차 통합
+1,290 추가 검수한 연결도로 3건 편입             ← 현재 판정 단위
 ```
 
 노딩 규칙이 바뀌면 `seg_id` 가 전부 밀린다. 외부 참조에는 `seg_uid` 를 쓴다.

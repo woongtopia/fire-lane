@@ -13,6 +13,10 @@
 /docs/MASTER.md             @diyon13  # !strict
 /docs/PLAN.md               @diyon13  # !strict
 /docs/DECISIONS.md          @diyon13  # !strict
+/docs/ROI_PROGRESS.md       @diyon13
+/outputs/05_시스템및연동설계서.md @diyon13
+/outputs/09_API명세서.md      @diyon13
+/outputs/README.md           @diyon13
 /src/firelane/seg/graph.py   @marscoolcat @gayeoniii  # !strict
 /src/firelane/seg/vehicle.py @marscoolcat @gayeoniii  # !strict
 /Dockerfile              @diyon13
@@ -88,6 +92,7 @@
 /.dockerignore              @diyon13
 /alembic.ini                @diyon13
 /migrations/                @diyon13  # !strict
+/infra/                     @diyon13
 /src/firelane/db_config.py  @diyon13  # !strict
 /src/firelane_api/          @diyon13  # !strict
 /tests/test_api_*.py        @diyon13  # !strict
@@ -105,6 +110,7 @@
 
 # 내비 내부 구현과 해당 테스트. 공통 그래프·차량·계약 경계의 공동 소유는 유지한다.
 /web/js/ui/route.js          @marscoolcat
+/web/js/route-junctions.js    @marscoolcat
 /web/js/demo/route-overlay.js @marscoolcat
 /web/js/demo/route-comparison.js @marscoolcat
 /tests/web_route*.test.mjs   @marscoolcat  # !strict

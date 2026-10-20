@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-10-19T09:21:00+09:00",
+  "generated_at": "2026-10-19T15:56:07+09:00",
   "note": "publish_web.py 산출물. 손으로 고치지 마라 — 다음 실행에 덮어써진다.",
   "source": {
     "segments.geojson": {
-      "sha256": "e7b5535aa35a5e8ffa25502a90d2aae6c71f4e4d4e0bbbeb5420c14ddc0f0c5b",
-      "bytes": 1253872
+      "sha256": "5b4dbdfddc5ee1a651ff10598c877861f9a65d5e8517f1a0c71e2dfb37f42486",
+      "bytes": 1261806
     },
     "segments.schema.json": {
-      "sha256": "9ee4222a13f783882c203ebed22614571fb344b8a33434d2cfcb9b1173857c78",
-      "bytes": 5602
+      "sha256": "961d162188bc07fce20fc36185785693b6c2f9698112316c38408f5b0bf94e3b",
+      "bytes": 14540
     },
     "_manifest.json": {
       "sha256": "74696960c0a3e46c841298a4baf048b87219b02d7b62643a2e37df1150dab340",
@@ -17,8 +17,8 @@
   },
   "files": {
     "apartment_candidates.json": {
-      "sha256": "5aab64d5484bb4541a78821448a6e6ef8c2cbfa3ef1f4fc521bf60480130b045",
-      "bytes": 270628
+      "sha256": "daa1224944214f5e3ee0683a4783d0dad6552134194de67a455fa9c510e3362c",
+      "bytes": 270422
     },
     "boundary.geojson": {
       "sha256": "f0d00348c651316da360c26857d264a37e6038f2b3c158289c74316c6606e29b",
@@ -41,28 +41,28 @@
       "bytes": 167268
     },
     "mask.geojson": {
-      "sha256": "7262e39963a7de4eb5c8f7c1607397b29969ed7926def700b3b244f9a1feda3f",
-      "bytes": 35263
+      "sha256": "c6d790a9068957f24d776d941b11b5ce75f01dd38cba224ea510024988876ca3",
+      "bytes": 35216
     },
     "mask_soft.geojson": {
-      "sha256": "778a94fba3c8856db1a130c204e7341c87ff2cebcb0cf8d1e65705e033ef6850",
-      "bytes": 46895
+      "sha256": "4ea0063c4f3bf6ad11e859b0388cdb7a3b41ff441ef812c30a222da4403b591c",
+      "bytes": 46848
     },
     "poi.geojson": {
       "sha256": "1d099ac177ff64e5c4b7296fa432ac632f0040352ef5acb0f1643cd9ac95568c",
       "bytes": 525100
     },
     "route_vehicle.json": {
-      "sha256": "81a62abf6647bbe4c635e59306e1cf80e087d2f62ed4cc1e38b0b6d3d3559439",
-      "bytes": 96740
+      "sha256": "22ddff2ec8f54e45d460868ae2f6f7371e6c5a2744732dc949dac2093b28f470",
+      "bytes": 97372
     },
     "segments.geojson": {
-      "sha256": "f40331ea8c4ef819a6796e787a6d275a6f7ee76c08edf0844059bc4fbe8cf0e0",
-      "bytes": 1054166
+      "sha256": "01761a754762d8c75f2a359d33413469d4212f73fe3e3552df9a80ab0524269d",
+      "bytes": 1063366
     },
     "segments.schema.json": {
-      "sha256": "88a7f636f5e814373149f85c9c3de5ac6668c081b8e961d755af5a7b07bb5594",
-      "bytes": 5397
+      "sha256": "7723a7720d5cfd0da46802e1d273242faaf72311ad60a6d399992b2f6e899a07",
+      "bytes": 14335
     },
     "stations.geojson": {
       "sha256": "fcae4cdae12a84abea5335ccbe66d293733b24b24b4edcb228447c21cf0d4781",
@@ -77,7 +77,7 @@
       "bytes": 349
     },
     "view.json": {
-      "sha256": "ee6408e3d8a47d46fc3806cbf7e968a636c943f5dbf5bba53cac26a4bb44111c",
+      "sha256": "48be7dfaf082bc099bc29c021117601666b87e2517e67eed5cec0cec65eff219",
       "bytes": 590
     }
   },
@@ -124,5 +124,5 @@
     }
   },
   "tiles_digest": "47b739a0db7877af",
-  "total_mb": 32.82
+  "total_mb": 32.84
 }

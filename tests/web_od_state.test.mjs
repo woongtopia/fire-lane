@@ -173,6 +173,51 @@ function setDemoWidth(ui,value){
 const routeIdentity = features => features.map(f => ({geometry:f.geometry,
   uid:f.properties.seg_uid,length:f.properties.length_m,verdict:f.properties.verdict}));
 
+const localDemoFrom = [126.92638,35.149056];
+const routeMeters = features => features.reduce((sum,f) => sum+f.properties.length_m,0);
+const displayedMeters = value => value >= 1000 ? `${(value/1000).toFixed(2)} km` : `${Math.round(value)} m`;
+const pointDistance = (a,b) => Math.hypot((a[0]-b[0])*111320*Math.cos(35.153*Math.PI/180),(a[1]-b[1])*111320);
+function setManualFrom(ui, coordinate){
+  ui.find('[data-act="pick"][data-role="from"]').click(); ui.mapClick(coordinate);
+  ui.find('[data-act="pick-road"][data-role="from"]').click(); ui.mapClick(coordinate);
+  assert.ok(pointDistance(S.od.from.roadC,coordinate) < 0.5);
+}
+function assertComparisonDisplay(ui){
+  const baseline = ui.sources.get("compare-baseline").data.features;
+  const vehicle = ui.sources.get("compare-vehicle").data.features;
+  for(const [kind,features] of [["baseline",baseline],["vehicle",vehicle]]){
+    assert.ok(features.length, `${kind}: 실제 경로가 있어야 한다`);
+    for(const [i,f] of features.entries()){
+      assert.ok(f.properties.length_m > 0);
+      if(i) assert.ok(pointDistance(features[i-1].geometry.coordinates.at(-1),f.geometry.coordinates[0]) <= 0.5,
+        `${kind}: 경로 조각 사이에 도로 없는 직선이 생기면 안 된다`);
+    }
+    assert.equal(ui.find(`.compare-card.${kind} strong`).textContent,displayedMeters(routeMeters(features)),
+      "표시 거리는 가중 점수가 아니라 실제 부분 거리 합이다");
+    assert.ok(pointDistance(features.at(-1).geometry.coordinates.at(-1),S.od.to.roadC) < 0.5);
+  }
+  assert.deepEqual(baseline[0].geometry.coordinates[0],vehicle[0].geometry.coordinates[0],"같은 출발 도로점 비교");
+  assert.deepEqual(baseline.at(-1).geometry.coordinates.at(-1),vehicle.at(-1).geometry.coordinates.at(-1),"같은 도착 도로점 비교");
+  const difference = routeMeters(vehicle)-routeMeters(baseline);
+  const text = ui.find(".compare-difference").textContent;
+  assert.ok(text.includes(`같은 도로 출발·도착점 · 거리 차이 ${displayedMeters(Math.abs(difference))}`));
+  if(Math.abs(difference) >= 0.5) assert.ok(text.includes(difference > 0 ? "더 이동" : "덜 이동"));
+  return {baseline,vehicle};
+}
+
+function assertWidthRoute(ui){
+  const {baseline,vehicle} = assertComparisonDisplay(ui);
+  for(const f of vehicle){
+    assert.notEqual(f.properties.demo_verdict,"blocked","현재 폭에서 차단된 도로 제외");
+    assert.ok(Number.isFinite(f.properties.width_min_m) && f.properties.demo_margin_m >= 0,
+      "실제 도로 폭 근거와 통과 여유가 있는 경로만 사용");
+    assert.ok([1,2,5].includes(f.properties.demo_weight));
+  }
+  if(baseline.every(f => Number.isFinite(f.properties.demo_weight)))
+    assert.ok(weightedScore(vehicle) <= weightedScore(baseline)+1e-6,"통과 가능한 거리 최단 경로보다 가중 비용이 크지 않다");
+  return {baseline,vehicle};
+}
+
 function chooseStation(find, role = "from"){
   find(`[data-act="sta"][data-role="${role}"]`).click();
   find(`.od-field.${role} .od-row`).click();
@@ -910,10 +955,8 @@ test("실제 차량 선택·직접 폭·빈값·복원이 판정색과 경로를
   }
 });
 
-// 가중치 경로의 실제 자료 기대값. 거리 최단 1,539.67m 경로는 CCTV 미확인 회색 54.3m(×5)를
-// 지나 점수 1,756.87 이고, 이를 피해 215m 를 더 도는 1,754.63m 경로가 점수 1,754.63 으로 낮다.
-// 표시 거리는 실제 거리다(DECISIONS §273). 비교 검증·최종값 확정은 PLAN #89·#98 에 남아 있다.
-const WEIGHTED_DEMO_METERS = 1754.630018, SHORTEST_DEMO_METERS = 1539.669982;
+// 내부 공유 정점 접속을 복원한 뒤 센터의 전역 경로는 서쪽 골목을 지나지 않는다.
+// 전역 경로는 실제 거리·가중 비용을, 골목 폭 경계는 고정 북·남 교차점으로 나누어 검사한다.
 const weightedScore = features => features.reduce((sum,f) => sum+f.properties.length_m*f.properties.demo_weight,0);
 
 for(const autoStart of [true,false]) test(`폭 데모 ${autoStart ? "자동 시작" : "대인 예시 버튼"}은 실제 골목의 폭 경계에 따라 색과 가중치 경로를 함께 갱신한다`, async t => {
@@ -925,11 +968,16 @@ for(const autoStart of [true,false]) test(`폭 데모 ${autoStart ? "자동 시�
   const westUid = "DM-193292-283547-YR44";
   if(autoStart) ui.find('[data-demo-stage="routes"]').click();
   else ui.find('[data-act="demo"]').click();
+  assert.equal(S.od.from.name,"대인119안전센터","자동 시작과 예시 버튼은 실제 센터를 선택한다");
+  const globalRoutes = assertWidthRoute(ui);
+  assert.ok(weightedScore(globalRoutes.vehicle) < weightedScore(globalRoutes.baseline),
+    "센터 예시도 같은 종점에서 거리보다 상태 가중 비용을 최소화한다");
+  assert.notDeepEqual(routeIdentity(globalRoutes.vehicle),routeIdentity(globalRoutes.baseline));
+  setManualFrom(ui,localDemoFrom);
   const features = kind => ui.sources.get(`compare-${kind}`).data.features;
   const baseline = routeIdentity(features("baseline"));
   const places = structuredClone({from:S.od.from,to:S.od.to});
   const west = () => features("baseline").find(f => f.properties.seg_uid === westUid).properties;
-  const length = kind => features(kind).reduce((sum,f) => sum+f.properties.length_m,0);
   // 결정 268: 옛 우회가 지나던 교차부 단면은 폭을 보류했다. 명목폭으로 채우지 않는다.
   for(const uid of ["DM-193321-283644-JFYG","DM-193575-283843-6Z8Q"]){
     const p = S.DATA.segRaw.find(f => f.properties.seg_uid === uid).properties;
@@ -937,31 +985,24 @@ for(const autoStart of [true,false]) test(`폭 데모 ${autoStart ? "자동 시�
     assert.equal(p.verdict,"unknown");
     assert.equal(p.unknown_reason,"width");
   }
-  const assertWeightedRoute = () => {
-    assert.notDeepEqual(routeIdentity(features("vehicle")),baseline,"거리 최단이 아니라 거리×상태 가중치 최소를 고른다");
-    assert.ok(Math.abs(length("vehicle")-WEIGHTED_DEMO_METERS) < 0.01);
-    assert.ok(Math.abs(length("baseline")-SHORTEST_DEMO_METERS) < 0.01);
-    assert.ok(features("vehicle").every(f => f.properties.demo_verdict !== "unknown"),"회색 ×5 구간을 피한다");
-    assert.ok(weightedScore(features("vehicle")) < weightedScore(features("baseline")),"선택 경로의 점수가 거리 최단 경로보다 낮다");
-    assert.equal(ui.find(".compare-card.vehicle strong").textContent,"1.75 km","표시 거리는 점수가 아니라 실제 거리다");
-  };
-  const assertNoVehicleRoute = () => {
-    assert.deepEqual(features("vehicle"),[],"폭 미확정 우회를 쓰거나 이전 차량 경로를 남기지 않는다");
-    assert.equal(ui.find(".compare-card.vehicle strong").textContent,"경로 없음");
-    assert.match(ui.find(".compare-card.vehicle .compare-error").textContent,
-      /선택한 두 도로가 이어지지 않습니다.*다른 도로로 자동 이동하지 않습니다/);
-    assert.equal(ui.find("#compare-map-key .vehicle strong").textContent,"경로 없음");
-    assert.equal(ui.find(".compare-difference"),null,"경로가 없으면 거리 차이를 만들어 표시하지 않는다");
+  const assertLocalRoute = usesWest => {
+    const {vehicle} = assertWidthRoute(ui);
+    assert.equal(vehicle.some(f => f.properties.seg_uid === westUid),usesWest);
+    if(usesWest) assert.deepEqual(routeIdentity(vehicle),baseline,"폭을 통과하는 짧은 서쪽 골목 사용");
+    else {
+      assert.ok(routeMeters(vehicle) > routeMeters(features("baseline")),"차단 골목 대신 실제 연결된 우회로를 사용");
+      assert.ok(vehicle.every(f => !["DM-193321-283644-JFYG","DM-193575-283843-6Z8Q"].includes(f.properties.seg_uid)),
+        "폭이 미확정인 옛 교차부 우회를 열지 않는다");
+    }
   };
   assert.equal(ui.find('.demo-vehicle-width input[type="number"]').value,"2.5");
   assert.equal(west().width_min_m,3.56,"발행 도면 폭을 바꾸거나 임의로 장애물 폭을 차감하지 않는다");
   assert.equal(west().demo_margin_m,0.56);
   assert.equal(west().demo_verdict,"clear","기본 전폭도 여유가 충분하므로 서쪽 차단 가정이 적용되면 안 된다");
-  assertWeightedRoute();
+  assertLocalRoute(true);
   assert.equal(ui.find(".compare-demo-note"),null);
   assert.equal(ui.find('[data-act="demo-off"]'),null);
   assert.ok(ui.sources.get("compare-points").data.features.every(f => !/차단 가정|통행 불가 가정/.test(f.properties.label)));
-  assert.match(ui.find(".compare-difference").textContent,/거리 차이 215 m 더 이동/,"회색 회피로 늘어난 실제 거리를 표시한다");
   const detailButton = ui.find('[data-act="compare-detail"]');
   assert.ok(detailButton,"고정 차단 가정 없이도 목적지 골목 확대를 제공한다");
   detailButton.click();
@@ -987,16 +1028,15 @@ for(const autoStart of [true,false]) test(`폭 데모 ${autoStart ? "자동 시�
     assert.equal(west().demo_verdict,verdict);
     assert.equal(west().demo_margin_m,margin);
     assert.equal(features("vehicle").some(f => f.properties.seg_uid === westUid),usesWest);
-    if(usesWest) assertWeightedRoute();
-    else assertNoVehicleRoute();
+    assertLocalRoute(usesWest);
     assert.deepEqual(routeIdentity(features("baseline")),baseline,"일반 내비의 거리 경로는 폭 변경과 무관하다");
     assert.deepEqual({from:S.od.from,to:S.od.to},places,"경로 단절과 복원 때 선택 좌표를 옮기지 않는다");
     const westBands = features("verdicts").filter(f => f.properties.seg_uid === westUid);
-    assert.ok(westBands.length,"차량 경로가 없어도 일반 경로의 판정 밴드는 남는다");
+    assert.ok(westBands.length,"차량이 우회해도 일반 경로의 판정 밴드는 남는다");
     assert.ok(westBands.every(f => f.properties.demo_verdict === verdict),"실제로 그리는 판정 밴드도 같은 현재 색을 쓴다");
   }
   setDemoWidth(ui,5);
-  assertNoVehicleRoute();
+  assertLocalRoute(false);
   assert.deepEqual(routeIdentity(features("baseline")),baseline);
   assert.deepEqual({from:S.od.from,to:S.od.to},places);
   assert.equal(ui.frames.length,frames,"폭 변경은 사용자가 보던 지도 위치를 유지한다");
@@ -1013,11 +1053,34 @@ for(const autoStart of [true,false]) test(`폭 데모 ${autoStart ? "자동 시�
   assert.equal(overviewWest().demo_verdict,"clear");
   ui.find('[data-demo-stage="routes"]').click();
   assert.equal(west().demo_verdict,"clear","두 단계 왕복에도 고정 차단이 다시 켜지지 않는다");
-  assertWeightedRoute();
+  assertLocalRoute(true);
   assert.equal(ui.find(".compare-card.vehicle .compare-error"),null,"폭을 줄여 복원하면 단절 안내도 지운다");
   assert.deepEqual({from:S.od.from,to:S.od.to},places);
   assert.equal(ui.find('.demo-vehicle-width input[type="number"]').value,"2.5");
   assert.equal(JSON.stringify({features:S.DATA.segRaw,costs}),original);
+});
+
+test("실제 골목 내부를 직접 지정하면 폭 차단 시 이전 경로를 지우고 폭 복원 때 같은 지점으로 돌아온다", async t => {
+  const ui = await setup(t,{demo:true,widthDemo:true,autoStart:true,beforeInit:comparisonFixture});
+  ui.find('[data-demo-stage="routes"]').click();
+  const west = S.DATA.segRaw.find(f => f.properties.seg_uid === "DM-193292-283547-YR44");
+  const [a,b] = west.geometry.coordinates;
+  const interior = a.map((value,i) => (value+b[i])/2);
+  setManualFrom(ui,interior);
+  const original = assertWidthRoute(ui), places = structuredClone({from:S.od.from,to:S.od.to});
+  setDemoWidth(ui,3.2);
+  assert.deepEqual(ui.sources.get("compare-vehicle").data.features,[],"직접 지정한 차단 도로를 다른 입구로 바꾸지 않는다");
+  assert.equal(ui.find(".compare-card.vehicle strong").textContent,"경로 없음");
+  assert.equal(ui.find("#compare-map-key .vehicle strong").textContent,"경로 없음");
+  assert.match(ui.find(".compare-card.vehicle .compare-error").textContent,/도로 지점은 기준 차량 통행 불가/);
+  assert.equal(ui.find(".compare-difference"),null,"실패한 경로의 거리 차이를 만들지 않는다");
+  assert.deepEqual(routeIdentity(ui.sources.get("compare-baseline").data.features),routeIdentity(original.baseline));
+  assert.deepEqual({from:S.od.from,to:S.od.to},places);
+  setDemoWidth(ui,2.5);
+  const restored = assertWidthRoute(ui);
+  assert.deepEqual(routeIdentity(restored.vehicle),routeIdentity(original.vehicle));
+  assert.equal(ui.find(".compare-card.vehicle .compare-error"),null);
+  assert.deepEqual({from:S.od.from,to:S.od.to},places);
 });
 
 test("데모 CCTV 표지는 경로 위에서 native 크기·위치·숨김을 따르고 경로 해제 시 정리된다", async t => {
@@ -1107,14 +1170,12 @@ test("폭 데모는 원본 전체 도로에서 시작하고 두 단계 전환에
   assert.equal(ui.layers.get("demo-overview-line").layout.visibility,"none");
   for(const layer of ["od-pin","od-dot"])
     assert.equal(ui.layers.get(layer).layout.visibility,"visible","경로 비교에서는 저장된 출발·도착 핀을 다시 표시한다");
-  assert.equal(ui.find(".compare-card.baseline strong").textContent,"1.54 km");
+  assertWidthRoute(ui);
   const baseline = routeIdentity(ui.sources.get("compare-baseline").data.features);
-  assert.deepEqual(ui.sources.get("compare-vehicle").data.features,[],"3.4m 차량의 우회에 필요한 폭 근거가 없다");
-  assert.equal(ui.find(".compare-card.vehicle strong").textContent,"경로 없음");
-  assert.match(ui.find(".compare-card.vehicle .compare-error").textContent,
-    /선택한 두 도로가 이어지지 않습니다.*다른 도로로 자동 이동하지 않습니다/);
+  const wideRoute = routeIdentity(ui.sources.get("compare-vehicle").data.features);
+  assert.equal(ui.find(".compare-card.vehicle .compare-error"),null,"복원된 본선의 유효한 폭 근거로 경로가 이어진다");
   const verdictFeatures = ui.sources.get("compare-verdicts").data.features;
-  assert.ok(verdictFeatures.length,"차량 경로가 없어도 일반 경로의 판정 밴드는 남는다");
+  assert.ok(verdictFeatures.length,"실제 비교 경로의 판정 밴드는 남는다");
   assert.ok(verdictFeatures.length < S.DATA.segRaw.length);
   assert.deepEqual({from:S.od.from,to:S.od.to},places);
   assert.equal(ui.find('.demo-vehicle-width input[type="number"]').value,"3.4");
@@ -1125,17 +1186,16 @@ test("폭 데모는 원본 전체 도로에서 시작하고 두 단계 전환에
   assert.deepEqual({from:S.od.from,to:S.od.to},places);
   assert.equal(ui.find('.demo-vehicle-width input[type="number"]').value,"3.4");
   ui.find('[data-demo-stage="routes"]').click();
-  assert.deepEqual(ui.sources.get("compare-vehicle").data.features,[],"단계 왕복만으로 미확정 우회를 복원하지 않는다");
-  assert.equal(ui.find(".compare-card.vehicle strong").textContent,"경로 없음");
+  assert.deepEqual(routeIdentity(ui.sources.get("compare-vehicle").data.features),wideRoute,"단계 왕복은 실제 경로를 바꾸지 않는다");
+  assertWidthRoute(ui);
   const restoredFrames = ui.frames.length;
   setDemoWidth(ui,2.5);
   const restored = ui.sources.get("compare-vehicle").data.features;
-  assert.ok(restored.length,"전폭을 줄이면 같은 출발·도착점의 도면 경로 후보가 복원된다");
-  assert.notDeepEqual(routeIdentity(restored),baseline,"복원 경로도 거리 최단이 아니라 거리×가중치 최소다");
-  assert.ok(Math.abs(restored.reduce((sum,f) => sum+f.properties.length_m,0)-WEIGHTED_DEMO_METERS) < 0.01);
-  assert.equal(ui.find(".compare-card.vehicle strong").textContent,"1.75 km");
+  assert.ok(restored.length,"전폭을 줄여도 같은 출발·도착점의 경로를 계산한다");
+  assert.notDeepEqual(routeIdentity(restored),baseline,"경로는 거리 최단이 아니라 거리×가중치 최소다");
+  assertWidthRoute(ui);
+  assert.ok(weightedScore(restored) < weightedScore(ui.sources.get("compare-baseline").data.features));
   assert.equal(ui.find(".compare-card.vehicle .compare-error"),null);
-  assert.match(ui.find(".compare-difference").textContent,/거리 차이 215 m 더 이동/,"회색 회피로 늘어난 실제 거리를 표시한다");
   assert.equal(ui.frames.length,restoredFrames,"폭 복원은 사용자가 보던 지도 위치를 유지한다");
   assert.deepEqual({from:S.od.from,to:S.od.to},places);
   assert.equal(ui.find('.demo-vehicle-width input[type="number"]').value,"2.5");
@@ -1215,7 +1275,7 @@ test("출발·도착을 비운 뒤에도 전체 단계는 범위를 한 번 맞�
   assert.deepEqual(ui.sources.get("compare-vehicle").data.features,[]);
 });
 
-test("발표 예시는 대인센터부터 같은 남쪽 교차점까지 1.54km와 1.60km를 비교하고 센터 접근을 분리한다", async t => {
+test("발표 예시는 대인센터부터 같은 남쪽 교차점까지 실제 경로를 비교하고 센터 접근을 분리한다", async t => {
   const ui = await setup(t,{demo:true});
   await comparisonFixture();
   const originalRoad = structuredClone({data:ui.sources.get("seg").data,paint:ui.layers.get("seg-l").paint});
@@ -1223,9 +1283,7 @@ test("발표 예시는 대인센터부터 같은 남쪽 교차점까지 1.54km�
   assert.equal(ui.layers.get("seg-l").layout.visibility, "none", "비교 중 도로 판정색만 숨긴다");
   assert.deepEqual({data:ui.sources.get("seg").data,paint:ui.layers.get("seg-l").paint}, originalRoad,
     "판정색 숨김은 원본 도로 형상·판정·폭·색상식을 수정하지 않는다");
-  assert.equal(ui.find(".compare-card.baseline strong").textContent, "1.54 km");
-  assert.equal(ui.find(".compare-card.vehicle strong").textContent, "1.60 km");
-  assert.match(ui.find(".compare-difference").textContent, /같은 도로 출발·도착점.*58 m.*더 이동/);
+  assertComparisonDisplay(ui);
   assert.match(ui.find(".compare-demo-note").textContent, /원자료는 노랑.*서쪽 통행 불가.*동쪽 통행 가능/);
   assert.match(ui.find(".compare-basis").textContent, /발표 시나리오.*실제 CCTV 분석 결과가 아닙니다/);
   assert.match(ui.find(".compare-basis").textContent, /거리 기준 시뮬레이션/);
@@ -1245,10 +1303,7 @@ test("발표 예시는 대인센터부터 같은 남쪽 교차점까지 1.54km�
     assert.equal(ui.layers.get(`compare-${kind}-line`).layout.visibility,"none","지면 안내선을 중복 표시하지 않는다");
     assert.equal(ui.layers.get(`compare-${kind}-line`).paint["line-offset"],0);
   }
-  assert.ok(baseline.some(f => f.properties.seg_uid === "DM-193292-283547-YR44"));
   assert.ok(vehicle.every(f => f.properties.seg_uid !== "DM-193292-283547-YR44"));
-  for(const uid of ["DM-193315-283468-1GLE", "DM-193322-283550-1GLE", "DM-193325-283628-1GLE"])
-    assert.ok(vehicle.some(f => f.properties.seg_uid === uid));
   assert.equal(S.od.from.name, "대인119안전센터");
   assert.deepEqual(S.od.from.c, [126.914765,35.154579]);
   assert.equal(S.od.from.roadC, undefined, "실제 센터 좌표를 임의의 도로 출발점으로 바꾸지 않는다");
@@ -1267,7 +1322,11 @@ test("발표 예시는 대인센터부터 같은 남쪽 교차점까지 1.54km�
   for(const f of access) assert.deepEqual(f.geometry.coordinates.at(-1), S.od.from.c);
   const { computeRouteComparison } = await import("../web/js/ui/route.js");
   const actual = computeRouteComparison(S.od.from, S.od.to);
-  assert.ok(Math.abs(actual.baseline.access[0].distance - 24.11) < 0.02);
+  assert.deepEqual(routeIdentity(baseline),routeIdentity(actual.baseline.features));
+  assert.equal(actual.baseline.features[0].properties.seg_uid,"DM-192213-284293-5ICV","센터의 같은 최근접 도로 유지");
+  assert.ok(Math.abs(actual.baseline.access[0].distance - 24.11) < 0.5,"도로점 정합 허용치 안이며 먼 도로로 바꾸지 않는다");
+  assert.ok(Math.abs(actual.baseline.access[0].distance-pointDistance(S.od.from.c,baseline[0].geometry.coordinates[0])) < 0.001,
+    "접근 거리는 실제 선택한 도로점까지 따로 표시한다");
   assert.equal(actual.baseline.access[1].distance, 0);
   assert.deepEqual(baseline[0].geometry.coordinates[0], vehicle[0].geometry.coordinates[0]);
   assert.deepEqual(baseline.at(-1).geometry.coordinates.at(-1), S.od.to.c);
@@ -1280,7 +1339,7 @@ test("발표 예시는 대인센터부터 같은 남쪽 교차점까지 1.54km�
   assert.deepEqual(ui.sources.get("od-route").data.features, [], "비교 시 기존 단일 경로는 겹쳐 남기지 않는다");
 });
 
-test("발표 가정 해제는 같은 지점의 원자료 1.54km 경로로 돌아가며 도로·비용을 수정하지 않는다", async t => {
+test("발표 가정 해제는 같은 지점의 원자료 경로로 돌아가며 도로·비용을 수정하지 않는다", async t => {
   const ui = await setup(t,{demo:true});
   const costs = await comparisonFixture();
   const before = JSON.stringify({ features:S.DATA.segRaw, costs });
@@ -1288,8 +1347,7 @@ test("발표 가정 해제는 같은 지점의 원자료 1.54km 경로로 돌아
   const places = structuredClone({ from:S.od.from, to:S.od.to });
   ui.find('[data-act="demo-off"]').click();
   assert.equal(ui.layers.get("seg-l").layout.visibility, "none", "가정만 해제하고 두 경로 비교 중이면 판정색을 계속 숨긴다");
-  assert.equal(ui.find(".compare-card.baseline strong").textContent, "1.54 km");
-  assert.equal(ui.find(".compare-card.vehicle strong").textContent, "1.54 km");
+  assertComparisonDisplay(ui);
   assert.match(ui.find(".compare-card.vehicle").textContent, /현재 중형펌프차 비용 기준/);
   assert.equal(ui.find(".compare-demo-note"), null);
   assert.doesNotMatch(ui.find(".compare-basis").textContent, /발표 시나리오/);
@@ -1390,10 +1448,10 @@ test("장소 변경과 맞바꾸기 이후에도 차단·허용 가정은 명시
   const ui = await setup(t,{demo:true});
   await comparisonFixture();
   ui.find('[data-act="demo"]').click();
-  const roadStart = ui.sources.get("compare-baseline").data.features[0].geometry.coordinates[0];
-  ui.find('[data-act="pick"][data-role="from"]').click();
-  ui.mapClick(roadStart);
-  assert.deepEqual(S.od.from.c, roadStart);
+  // 센터의 새 전역 최단 경로는 두 골목을 지나지 않는다. 가정의 효과와
+  // 맞바꾸기는 실제 북·남 교차점 사이에서 서쪽 차단·동쪽 우회를 확인한다.
+  setManualFrom(ui,localDemoFrom);
+  assert.deepEqual(S.od.from.c, localDemoFrom);
   const assertAssumption = () => {
     assert.ok(ui.find(".compare-demo-note"));
     assert.ok(ui.find('[data-act="compare-detail"]'));

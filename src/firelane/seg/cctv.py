@@ -25,8 +25,12 @@ class CctvExclusion:
 JISAN_SIDE_ROAD = CctvExclusion(
     review_id="jisan-52-side-road-20260930",
     road_name="지산로52번길",
+    # 2026-10-19 노드 끝점 접합(DECISIONS §294) 뒤의 EPSG:5186 지문. 끝점이 노드
+    # 대표점(mm 반올림)으로 바뀌어 WKB 가 달라졌을 뿐 선형·길이(88.03m)·끝점 위치
+    # (이동 0.000m)·발행 지문은 승인 당시와 같다. 이전 값은
+    # 423BCCE56466BA0F7E3E1FF04CB9B2D0767741C3F26F69C6764894FB04D17750.
     geometry_sha256=(
-        "423BCCE56466BA0F7E3E1FF04CB9B2D0767741C3F26F69C6764894FB04D17750"
+        "DE1896ECA7E42555555690A5AFDD7326019ED90FCF73403D0DBE43265E903CA3"
     ),
     # 같은 승인 선을 publish_web PREC(EPSG:4326 소수 6자리)로 발행한 지문.
     published_geometry_sha256=(

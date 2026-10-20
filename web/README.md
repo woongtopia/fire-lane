@@ -51,6 +51,16 @@ $env:FIRE_LANE_SEGFORMER_MODEL = Join-Path $env:LOCALAPPDATA 'FireLane\models\se
 
 ## CCTV 현장 사진
 
+### 추천 경로에서 관련 CCTV 찾기
+
+`demo.html`의 **② 선택 경로 비교**에서 소방차 경로가 계산되면 요약 아래 **추천 경로의 CCTV·현장 사진**이 표시된다. 같은 CCTV는 한 번만 나열하고 그 아래 경로의 도로 순서·도로명·연결 사진 수를 구분한다. 항목을 누르면 기존 사진창과 지도 위치 이동·도로 강조를 재사용하며, 화살표·키보드·사진 선택 목록에는 **해당 CCTV와 현재 추천 경로에 함께 속하는 사진만** 나온다. 지도에서 CCTV 마커를 직접 여는 기존 전체 7장 보기는 유지한다.
+
+연결 코드는 `js/demo/route-photos.js`의 `collectRoutePhotos()`다. `controller.js`가 계산을 마친 `result.vehicle.features[].properties.seg_uid`를 전달하면, `demo-road-photos.json`의 도로 ID→사진 URL과 `demo-photo-sites.json`의 사진 URL→CCTV `siteId`를 결합한다. 목록은 기존 `cctv-photo-support.js` 로더를 공유한다. 출발·도착이나 경로가 바뀌면 목록을 교체하고 이전 경로에서 연 사진창을 닫는다. 경로 없음·입력 해제·전체 도로 보기에서는 목록도 비운다. 늦게 도착한 연결 자료는 현재 경로에만 적용한다.
+
+사진 연결이 없는 도로는 펼침 목록에 **연결된 사진 없음**으로 표시한다. 자료 로딩 실패는 연결 없음과 구분한다. 이 조회 기능은 CCTV 부재나 통행 가능을 판단하지 않으며 기존 경로 비용·AI 결과를 변경하지 않는다. 기존 7장·5도로·3지점의 연결 회귀는 `node --test tests/web_route_photos.test.mjs tests/web_cctv_photos.test.mjs tests/web_cctv_photo_support.test.mjs`로 확인한다. 실제 CCTV 수신·현장 통행·정식 API 검증과는 별개다.
+
+### 지도 마커에서 사진 보기
+
 `index.html`과 `demo.html`에서 사진이 등록된 CCTV 마커를 누르면 해당 CCTV의 첫 현장 사진이 화면 오른쪽 아래의 작은 사진창으로 열린다. 사진창을 연 채 지도를 클릭하거나 드래그할 수 있다. 좁은 화면에서는 높이를 제한한 사진창을 상단 패널 위에 배치해 아래쪽 지도를 함께 보여 준다. 같은 지점·제목별 대표 사진 한 장씩만 남겨 백서로224번길 접점 4장, 동계천로·백서로 교차로 1장, 장동로43번길 2장, 총 7장이다. 사진 위 양옆의 큰 원형 화살표와 사진창에 초점이 있을 때의 키보드 ←/→로 지점 구분 없이 전체 7장을 넘긴다. 하단 이전/다음 버튼은 제거하고 사진 선택 목록과 장수만 남긴다. 마지막 사진에서 오른쪽 큰 화살표나 →를 누르면 첫 사진으로 돌아가 CCTV 위치·관찰 방향·글로우를 갱신하고 사진 확대·이동을 초기화하며, 첫 사진에서 왼쪽으로 넘기면 그대로 머문다(DECISIONS §218). `사진 선택` 목록에는 CCTV 이름과 촬영 방향이 함께 나오며 사진에 맞춰 제목·주소·설치 좌표도 바뀐다. 현재 사진의 연결 도로 구간을 흰 테두리의 보라색 선으로 강조하고 사진창에 `사진 도로 · 도로명`를 표시한다(DECISIONS §219). 사진창을 열거나 이 조작들로 사진을 바꾸면 현재 사진에 연결된 CCTV의 설치 위치로 지도가 즉시 자동 이동하고 해당 아이콘 둘레에 파란색 글로우를 표시한다. 이때 사진별 관찰 방향에 맞춰 지도도 회전한다. 같은 CCTV의 다른 사진으로 넘기면 설치 위치는 유지하며 사진 방향에 맞춰 지도를 보여 준다. 사진의 방위가 없거나 유효하지 않으면 기존 지도 각도를 유지한다. 지도를 수동으로 드래그할 수 있고 다음 사진 전환 때 다시 해당 CCTV와 사진 방향으로 이동한다(DECISIONS §216·§217). 사진 아래 +/− 버튼이나 마우스 휠로 100~400% 확대·축소하고 확대 후 드래그로 이동한다. `맞춤`은 창에 맞는 크기로 돌아가며 사진을 바꾸면 확대·이동이 초기화된다. 사진창 제목 옆의 `i` 버튼으로 위치·촬영 정보 패널을 열고 닫는다. 별도 위치 이동 버튼은 제거했다. 설치 좌표가 없거나 유효하지 않으면 이전 강조와 진행 중인 자동 이동을 정리하며 임의 이동이나 사진 촬영 GPS로의 대체는 하지 않는다. 아이콘의 원판 크기와 위치는 유지하며 CCTV 숨김·항공 정합 검증 중에는 글로우도 함께 숨긴다. 사진창·사이드바에 가리지 않는 지도 영역에 위치를 보여 주며 다른 지점의 사진으로 바뀌면 강조도 현재 CCTV로 옮긴다. 사진창을 닫으면 글로우를 해제하고 진행 중인 자동 이동을 취소한다(DECISIONS §213·§214·§216). 닫기 버튼 또는 Esc로 닫는다. 사진이 등록되지 않은 CCTV는 기존 시설 정보창을 유지한다.
 
 사진은 사용자가 제공한 팀원 촬영 자료(2026-09-23)이며 실제 CCTV 프레임이 아니다. 사용자의 공개 시연 요청에 따라 번호판·얼굴을 가린 JPEG 사본만 `assets/demo/cctv/`에 둔다. 원본은 복사하거나 업로드하지 않는다. 이 고정 시연 자산의 제공은 자동 업로드·개인정보 검수 시스템이 구현됐다는 뜻이 아니다.
@@ -136,6 +146,10 @@ uv run python -m firelane.publish_web --apartments-only
 
 사진은 브라우저에서 열고, 분석 버튼을 누를 때 같은 컴퓨터의 `POST /api/local-segmentation`으로 파일 바이트를 보낸다. 서버와 추론 작업자는 메모리에서만 처리하며 외부 전송·사진 파일 저장·DB 등록·원본 수정은 하지 않는다. 결과 JSON은 저장 버튼을 눌렀을 때만 브라우저 다운로드로 저장된다. 이 개발용 로컬 연결은 정식 관측·게시 API가 아니다.
 
+서버를 켠 뒤 첫 분석에서 전용 Python 작업자 하나를 시작하고, 다음 사진에도 같은 작업자를 사용한다. 무거운 라이브러리를 반복해서 읽는 시간을 줄이기 위해서다. 사진·분할 결과·모델 객체를 캐시에 보관하지 않으며 사진마다 모델 파일 검증·모델 로딩·분석을 다시 수행한다. 첫 요청과 서버 재시작·작업자 복구 뒤의 첫 요청에는 라이브러리 로딩 시간이 포함된다. 준비 상태 조회만으로 라이브러리·모델을 미리 읽지는 않는다. 설치 패키지나 분석 코드를 바꿨다면 서버를 재시작한다.
+
+분석 시간 초과·잘못된 응답은 현재 요청을 실패 처리하고 작업자를 종료하며, 다음 요청에서 새로 시작한다. 잘못된 사진 입력은 오류를 반환한 뒤 다음 사진을 받을 수 있다. 서버를 `Ctrl+C`로 종료하면 분석 작업자도 함께 종료한다. 운영체제가 작업자 종료를 허용하지 않는 등 정리에 실패하면 새 작업자를 만들지 않고 오류를 알린다. 이 경우 남은 분석 프로세스를 확인·종료한 뒤 서버를 다시 실행한다.
+
 AI는 도로로 분류된 영역의 연결을 따라 후보를 제안한다. 떨어진 틈이나 작은 장애물 구간을 합치지 않으며, 분기 등으로 연결이 모호하면 추정을 보류한다. 가려진 차도 끝은 복원하지 못하고, 보이는 도로 마스크의 근사 경계를 사용한다. **AI 초안 표는 사용자 확인 전 조건부 결과**이며, 경계·통로 확인 체크를 자동으로 켜지 않는다. 실제 통로가 이어지는지, GIS 구간 폭과 사진 단면이 맞는지, 오분류가 없는지는 원본과 현장에서 확인해야 한다.
 
 기존 편집은 그대로 사용할 수 있다. **AI 경계 초안 만들기** 또는 **직접 네 모서리 지정**으로 A–D를 고치며 순서는 먼쪽 왼끝 → 먼쪽 오른끝 → 가까운 오른끝 → 가까운 왼끝이다. 경계를 확인하면 7개 측정선 중 한 선과 그 통로 후보를 검토한다. 자동 초안의 경계를 그대로 확인한 경우 같은 대표선과 추천 후보를 이어받지만, 장애물 없는 통로라는 확인은 별도로 직접 해야 한다. **비교: 차도 양 끝을 직접 선택**과 **비교: 네 점을 직접 선택**도 유지한다.
@@ -155,9 +169,21 @@ GIS 폭은 구간의 최소 표본 폭이며 사진 단면의 실제 폭과 다�
 
 브라우저의 AI 버튼 대신 터미널에서 직접 실행할 수도 있다. `tools/segment_photo.py`는 원본을 로컬 메모리로 읽고 CPU에서 추론한다. 결과 JSON에는 원본 파일 SHA-256, EXIF 방향 적용 후 크기, 모델 설정, 행 우선 라벨 RLE만 넣으며 사진 바이트·파일명·경로·EXIF는 넣지 않는다. CLI는 원본을 수정·복사·업로드하지 않고 결과의 저장소 내부 출력과 기존 파일 덮어쓰기를 거부한다. 결과 파일도 공개하지 않고 로컬 검토에만 사용한다.
 
-torch·transformers·safetensors·Pillow가 있는 Python 환경과 검증된 모델 파일을 사용한다. 이 PC의 환경은 Python 3.12, torch 2.5.1+cpu, transformers 4.57.3이며 GIS용 `.venv`에는 모델 패키지가 없다. 개발 서버는 Windows에서 기본으로 `py -3.12` 작업자를 따로 실행하므로 GIS 환경에 모델 패키지를 추가하지 않아도 된다.
+torch·transformers·safetensors·Pillow가 있는 Python 환경과 검증된 모델 파일을 사용한다. 2026-10-19 재웅 PC에서 `%LOCALAPPDATA%\FireLane\photo-ai-venv`의 Python 3.12.7, torch 2.5.1+cpu, transformers 4.57.3으로 실제 사진 실행을 확인했다. GIS용 `.venv`와 별도 환경이며 프로젝트의 Python 기준을 변경한 것은 아니다. 개발 서버에는 위 `FIRE_LANE_SEGMENT_PYTHON`을 지정한다. 미지정 시 Windows의 기본 `py -3.12`를 사용하므로 별도 환경과 같은 패키지가 있다고 가정하지 않는다.
 
-기본 모델 폴더는 `%LOCALAPPDATA%\FireLane\models\segformer-b0-cityscapes`다. 이 PC에는 아래에 명시한 고정 버전의 `config.json`, `preprocessor_config.json`, `model.safetensors`가 보관돼 있다. 서버 실행 전에 `FIRE_LANE_SEGFORMER_MODEL` 환경 변수 또는 `tools/serve.py --model-dir "모델 폴더"`로 다른 검증된 경로를 지정할 수 있다. 다른 Python 환경을 사용하려면 `FIRE_LANE_SEGMENT_PYTHON`에 그 환경의 `python.exe` 경로 하나를 지정한다. 서버 실행 시점의 설정을 사용하므로 변경 후 서버를 다시 켠다.
+라이브러리 설치 후에는 전용 환경의 Python 실행 캐시를 한 번 준비한다. 작업자는 `-B`로 실행해 자동 캐시 쓰기를 하지 않으므로, 캐시가 없는 설치에서는 새 작업자가 시작될 때 소스 해석 비용이 발생한다. [Python의 `compileall`](https://docs.python.org/3.12/library/compileall.html)로 설치된 라이브러리의 바이트코드를 미리 만든다. 아래 경로에 전용 환경이 설치된 경우의 명령이며 다른 위치에서는 그 환경의 실행 파일·`site-packages`를 지정한다. 같은 명령을 다시 실행하면 유효한 캐시는 재사용한다.
+
+```powershell
+$flPython = Join-Path $env:LOCALAPPDATA 'FireLane\photo-ai-venv\Scripts\python.exe'
+$flPackages = Join-Path $env:LOCALAPPDATA 'FireLane\photo-ai-venv\Lib\site-packages'
+& $flPython -B -m compileall -q -o 0 --invalidation-mode timestamp -e $flPackages $flPackages
+```
+
+2026-10-19 위 PC에서 캐시를 준비한 뒤 같은 사진의 기존 HTTP 응답은 11.367693초에서 5.183349초로 줄어든 것을 관찰했다. 라이브러리·모델 버전과 분석 결과는 같았으며 사진은 매 요청마다 실제 분석한다. 같은 PC·사진의 단발 비교로 OS 파일 캐시·부하 효과를 분리하지 않았고 전체 GIS 5초 KPI는 미검증이다. 구간별 근거는 [MASTER §19](../docs/MASTER.md#19-영상판정-인터페이스)에 기록했다.
+
+같은 날 작업자 재사용을 적용한 실제 HTTP 시험에서는 첫 요청 4.747860초, 후속 요청 1.548452초, 잘못된 사진을 거절한 뒤 정상 요청 1.526327초를 관찰했다. 세 정상 응답의 분할 결과는 이전과 같았다. 준비된 같은 PC·사진 한 장의 관찰이며 전체 GIS 표시·경로까지의 5초 목표 달성이나 다른 장비의 속도를 보장하지 않는다.
+
+기본 모델 폴더는 `%LOCALAPPDATA%\FireLane\models\segformer-b0-cityscapes`다. 2026-10-19 위 PC에 아래 고정 버전의 `config.json`, `preprocessor_config.json`, `model.safetensors`를 준비하고 기존 CLI의 해시·라벨 검사를 통과했다. 다른 PC의 파일 존재를 보장하는 기록은 아니다. 서버 실행 전에 `FIRE_LANE_SEGFORMER_MODEL` 환경 변수 또는 `tools/serve.py --model-dir "모델 폴더"`로 다른 검증된 경로를 지정할 수 있다. 다른 Python 환경을 사용하려면 `FIRE_LANE_SEGMENT_PYTHON`에 그 환경의 `python.exe` 경로 하나를 지정한다. 서버 실행 시점의 설정을 사용하므로 변경 후 서버를 다시 켠다.
 
 MPO 사진은 첫 번째 주 프레임을 사용하고 EXIF 방향을 적용한다. WebP도 같은 입력 처리를 거치며 결과의 SHA-256은 변환 이미지가 아닌 선택한 원본 파일 바이트를 기준으로 한다.
 
@@ -165,9 +191,10 @@ MPO 사진은 첫 번째 주 프레임을 사용하고 EXIF 방향을 적용한�
 
 ```powershell
 $photoPath = "사진의 절대경로.JPG"
+$flPython = Join-Path $env:LOCALAPPDATA "FireLane\photo-ai-venv\Scripts\python.exe"
 $modelPath = Join-Path $env:LOCALAPPDATA "FireLane\models\segformer-b0-cityscapes"
 $resultPath = Join-Path $env:TEMP ("firelane-segmentation-" + [guid]::NewGuid().ToString("N") + ".json")
-py -3.12 tools/segment_photo.py --photo $photoPath --model-dir $modelPath --output $resultPath
+& $flPython tools/segment_photo.py --photo $photoPath --model-dir $modelPath --output $resultPath
 $resultPath
 ```
 
@@ -268,7 +295,7 @@ dispatch: { clearWidthScale: 1.6, dimAlpha: 102, pulseMs: 1200 }
 
 ## 모듈 구조
 
-2026-08-21의 지도 모듈 분리 이후 출발·도착과 경로 등을 추가했다. `app.js`는 두 진입점의 초기화 순서만 공유하며 로직을 합치지 않는다. 현재 59개 모듈이며 모듈 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
+2026-08-21의 지도 모듈 분리 이후 출발·도착과 경로 등을 추가했다. `app.js`는 두 진입점의 초기화 순서만 공유하며 로직을 합치지 않는다. 현재 61개 모듈이며 모듈 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
 
 ```
 js/

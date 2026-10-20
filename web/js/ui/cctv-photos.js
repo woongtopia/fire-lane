@@ -14,8 +14,9 @@ function coordinateText(coordinates){
 export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=null,onPhotoChange=()=>{},onClose=()=>{}}={}){
   const bySite = new Map(groups.filter(group => group?.siteId)
     .map(group => [group.siteId, group]));
-  const gallery = [...bySite.values()].flatMap(group =>
+  const allPhotos = [...bySite.values()].flatMap(group =>
     (group.photos || []).map(photo => ({group,photo})));
+  let gallery = allPhotos;
   let dialog = null, refs = null, currentGroup = null;
   let photoIndex = -1, currentImage = null, previousFocus = null;
   let fallback = false, destroyed = false;
@@ -27,6 +28,8 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
     const closedGroup = currentGroup;
     currentGroup = null;
     renderRoadInfo(null);
+    refs.scope.textContent = "";
+    refs.scope.hidden = true;
     dismissPointer = null;
     zoom?.reset();
     const target = previousFocus;
@@ -114,7 +117,8 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
             ${review ? `<button type="button" class="cctv-photo-review-toggle" aria-expanded="false" aria-controls="${reviewId}">통행 판단</button>` : ""}
           </div>
           <p class="cctv-photo-site"></p>
-          <p class="cctv-photo-road" role="status" aria-live="polite" hidden></p></div>
+          <p class="cctv-photo-road" role="status" aria-live="polite" hidden></p>
+          <p class="cctv-photo-scope" hidden></p></div>
         <button type="button" class="cctv-photo-close" aria-label="사진 닫기" title="사진 닫기 (Esc)">✕</button>
       </header>
       <div class="cctv-photo-body">
@@ -183,7 +187,7 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
         <span class="cctv-photo-count"></span>
       </footer>`;
     const find = selector => dialog.querySelector(selector);
-    refs = {site:find(".cctv-photo-site"), road:find(".cctv-photo-road"),
+    refs = {site:find(".cctv-photo-site"), road:find(".cctv-photo-road"), scope:find(".cctv-photo-scope"),
       info:find(".cctv-photo-info"), infoToggle:find(".cctv-photo-info-toggle"),
       stage:find(".cctv-photo-stage"), message:find(".cctv-photo-message"),
       navigation:find(".cctv-photo-navigation"), select:find("select"),
@@ -196,12 +200,7 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
       reviewVehicle:find(".cctv-photo-review-vehicle"), reviewState:find(".cctv-photo-review-state"),
       reviewRecord:find(".cctv-photo-review-record"), reviewForm:find(".cctv-photo-review-form"),
       reviewRevoke:find(".cctv-photo-review-revoke"), reviewFeedback:find(".cctv-photo-review-feedback")};
-    gallery.forEach(({group,photo},index) => {
-      const option = document.createElement("option");
-      option.value = String(index);
-      option.textContent = `사진 ${index + 1} · ${group.label || "CCTV 촬영 지점"} · ${photo.label || "방향 미제공"}`;
-      refs.select.append(option);
-    });
+    renderNavigation();
     zoom = createPhotoZoom({stage:refs.stage,
       zoomIn:find('[data-photo-zoom="in"]'), zoomOut:find('[data-photo-zoom="out"]'),
       reset:find('[data-photo-zoom="reset"]'), status:find(".cctv-photo-zoom-value")});
@@ -229,6 +228,16 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
     dialog.addEventListener("close", finishClose);
     document.addEventListener("keydown", onKeyDown);
     document.body.append(dialog);
+  }
+
+  function renderNavigation(){
+    refs.select.replaceChildren();
+    gallery.forEach(({group,photo},index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = `사진 ${index + 1} · ${group.label || "CCTV 촬영 지점"} · ${photo.label || "방향 미제공"}`;
+      refs.select.append(option);
+    });
   }
 
   function showInfo(visible){
@@ -433,11 +442,21 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
     image.src = source.href;
   }
 
-  function open({spec,properties}={}){
+  function open({spec,properties}={},{photoUrls=null,scopeLabel=""}={}){
     const group = spec?.id === "m-cctv" && bySite.get(properties?.cctv_site_id);
     if(!group || destroyed) return false;
+    if(photoUrls !== null && !Array.isArray(photoUrls)) return false;
+    const allowed = photoUrls === null ? null : new Set(photoUrls);
+    const nextGallery = allowed ? allPhotos.filter(entry => allowed.has(entry.photo.url)) : allPhotos;
+    const nextIndex = nextGallery.findIndex(entry => entry.group === group);
+    // 경로에 사진이 없으면 같은 CCTV의 다른 도로 사진으로 대신하지 않는다.
+    if(allowed && nextIndex < 0) return false;
     init();
-    photoIndex = gallery.findIndex(entry => entry.group === group);
+    gallery = nextGallery;
+    photoIndex = nextIndex;
+    renderNavigation();
+    refs.scope.textContent = typeof scopeLabel === "string" ? scopeLabel : "";
+    refs.scope.hidden = !refs.scope.textContent;
     setCurrentGroup(group);
     showInfo(false);
     showReview(false);
@@ -470,5 +489,5 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
     destroyed = true;
   }
 
-  return {init, open, refreshRoadInfo, destroy};
+  return {init, open, close, refreshRoadInfo, destroy};
 }

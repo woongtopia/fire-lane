@@ -208,7 +208,7 @@ def diagnostics(g):
           f" · 100m초과 {(g.length_m > 100).sum()}")
 
 
-def write_outputs(g):
+def write_outputs(g, *, centerline_additions=()):
     """gpkg · geojson · schema 를 쓰고 sha 를 돌려준다."""
 
     # 진단 컬럼은 산출물에 넣지 않는다. 스키마·sha 를 바꾸면 안 된다.
@@ -216,16 +216,23 @@ def write_outputs(g):
 
     g.to_file(OUT / "segments_5186.gpkg", driver="GPKG", layer="segments")
     g.to_crs(CRS_W).to_file(OUT / "segments.geojson", driver="GeoJSON")
-    h = write_schema(g, OUT / "segments.geojson", OUT / "segments.schema.json")
+    h = write_schema(g, OUT / "segments.geojson", OUT / "segments.schema.json",
+                     centerline_additions=list(centerline_additions))
     print(g.verdict.value_counts().to_string())
     print(f"\n→ segments {len(g)} · 경로사용 {(g.route_usage>0).sum()} · sha {h[:16]}")
 
 
-def write_schema(g, geojson_path, schema_path):
+def write_schema(g, geojson_path, schema_path, *, centerline_additions=None):
     """일반 산출과 승인 검토 갱신이 같은 스키마를 기록한다."""
     h = hashlib.sha256(geojson_path.read_bytes()).hexdigest()
+    # terrain·검토 갱신은 출처를 새로 만들지 않고 직전 생성 기록을 보존한다.
+    # 전체 segments 생성은 빈 목록도 명시해 오래된 편입 기록이 남지 않게 한다.
+    if centerline_additions is None:
+        previous = json.loads(schema_path.read_text(encoding="utf-8")) if schema_path.exists() else {}
+        centerline_additions = previous.get("centerline_additions", [])
     schema_path.write_text(json.dumps({
         "crs": CRS_W, "sha256": h, "count": len(g), "width_verified": False,
+        "centerline_additions": centerline_additions,
         "note": "width_* 는 D-25 레이저 실측 전 미검증 값. verdict 문자열만 참조하고 임계값을 하드코딩하지 말 것.",
         "fields": {
             "seg_uid": "str, 실행 간 유지되는 키. {지역}-{중점X}-{중점Y}-{도로명해시}. 실측·관측점·영상판정·DB PK 는 전부 이 키를 쓴다",

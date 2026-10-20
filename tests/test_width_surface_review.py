@@ -12,8 +12,73 @@ from shapely.geometry import LineString, MultiPoint, Point, box
 from shapely.ops import unary_union
 
 from firelane.seg.cctv import CctvAssessor
+from firelane.seg.centerline_addition import AdditionSpec, ConnectionRoad
+from firelane.seg.centerline_correction import (
+    RoadKey,
+    centerline_fingerprint,
+    centerline_id,
+    geometry_sha256,
+)
 from firelane.seg.width import WidthEngine
 from firelane.segments import classify_width_result
+
+
+def test_context_includes_added_road_junctions_and_checks_walk_input(monkeypatch):
+    """검토 엔진도 승인 편입 후 생긴 교차점을 사용하며 비차량 면을 무시하지 않는다."""
+    import firelane.seg.centerline_addition as addition
+
+    road = gpd.GeoDataFrame(
+        [("1", 1, "S", "남쪽", LineString([(-10, 0), (10, 0)])),
+         ("1", 2, "N", "북쪽", LineString([(-10, 10), (10, 10)])),
+         ("1", 3, "E", "우회", LineString([(10, 0), (10, 10)]))],
+        columns=["SIG_CD", "RDS_MAN_NO", "RN_CD", "RN", "geometry"], crs=5186,
+    )
+    centers = gpd.GeoDataFrame(
+        [("", 7.5, False, LineString([(0, .2), (0, 5)])),
+         ("", 7.5, False, LineString([(0, 5), (0, 9.8)]))],
+        columns=["도로명", "도로폭", "non_vehicular", "geometry"], crs=5186,
+    )
+    centers["일방통행"] = "양방통행"
+    spec = AdditionSpec(
+        correction_id="synthetic-review-connection",
+        centerline_ids=tuple(centerline_id(row) for _, row in centers.iterrows()),
+        centerline_fingerprints=tuple(centerline_fingerprint(row) for _, row in centers.iterrows()),
+        anchors=(
+            ConnectionRoad(RoadKey("1", 1, "S", "남쪽"), geometry_sha256(road.geometry.iloc[0])),
+            ConnectionRoad(RoadKey("1", 2, "N", "북쪽"), geometry_sha256(road.geometry.iloc[1])),
+        ),
+        approved_intersections=(), expected_length_m=9.6,
+    )
+    obstacle = gpd.GeoDataFrame(geometry=[box(30, 30, 31, 31)], crs=5186)
+    surface = gpd.GeoDataFrame(geometry=[box(-20, -20, 20, 20)], crs=5186)
+    frames = {key: surface for key in review.INPUT_KEYS}
+    frames.update(
+        road_link=road, ngii1k_center=centers, building=obstacle,
+        ngii1k_walk=obstacle, ngii1k_xsec=obstacle,
+        boundary_emd=gpd.GeoDataFrame({"EMD_CD": [review.EMD_CD]},
+                                     geometry=[box(-20, -20, 20, 20)], crs=5186),
+        corridor=gpd.GeoDataFrame(geometry=[road.geometry.iloc[0]], crs=5186),
+        cctv=gpd.GeoDataFrame(geometry=[Point(0, 0)], crs=5186),
+    )
+    monkeypatch.setattr(review, "OLD_SNAP", False)
+    monkeypatch.setattr(review, "MIX_SRC", False)
+    monkeypatch.setattr(review, "load", frames.__getitem__)
+    monkeypatch.setattr(review.gpd, "read_file", lambda _: frames["cctv"])
+    monkeypatch.setattr(review, "apply_approved_centerline_corrections", lambda r, _: (r, ()))
+    monkeypatch.setattr(addition, "APPROVED_ADDITIONS", (spec,))
+
+    segments, before, after, _, _ = review.load_review_context()
+    assert segments is frames["segments"]
+    assert before.xn.equals(MultiPoint([(0, 0), (0, 10)]))
+    assert after.xn.equals(before.xn)
+    assert len(road) == 3, "검토 컨텍스트가 원본 도로를 수정하면 안 된다"
+    paths = review._source_paths()
+    assert review.ROOT / "src/firelane/seg/centerline_addition.py" in paths
+    assert review.PROCESSED / "ngii1k_walk_5186.gpkg" in paths
+
+    frames["ngii1k_walk"] = gpd.GeoDataFrame(geometry=[box(-1, 6, 1, 7)], crs=5186)
+    with pytest.raises(ValueError, match="비차량 면"):
+        review.load_review_context()
 
 
 def _fixture(*, crossing=False, width=10.0, walls=False, nominal=4.0):
