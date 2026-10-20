@@ -6,6 +6,7 @@ import { groundToWorldXYZ } from "../../view/ground-frame.js";
 import { fitGroundPointsDistance } from "../../view/fit-points.js";
 import { createViewNavigation } from "./navigation.js";
 import { syncGroundPanSpeed } from "./pan-scale.js";
+import { bindSceneLabelZoom } from "./label-zoom.js";
 import { createSceneWeather, describeWeather } from "../../weather/weather.js";
 import { createRoadSurfaceWeather } from "../../weather/road-surface.js";
 import { createTimeOfDayLighting, describeTimeOfDay } from "../../lighting/time-of-day.js";
@@ -55,7 +56,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   sun.target.position.set(...groundToWorldXYZ(centre));
   scene.add(gis.group, floor, sky, sun, sun.target);
 
-  let renderer, controls, observer, keyboard;
+  let renderer, controls, observer, keyboard, labelZoom;
   let appearance = null, clearDaylight = null, appearanceMode = "data";
   let weather = null, roadWeather = null, weatherState = describeWeather();
   let timeLighting = null, streetlights = null, timePeriod = "day";
@@ -247,17 +248,18 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
 
   function fitAll() {
     if (disposed) return;
-    controls.target.set(...groundToWorldXYZ(centre, gis.maxHeight / 2));
+    // 통합 화면의 확대 중심은 도로면이다. 높은 건물 중간에 두면 휠이 그 높이에서 멈춘다.
+    controls.target.set(...groundToWorldXYZ(centre, navigation ? 0 : gis.maxHeight / 2));
     const radius = Math.max(15, Math.hypot(spanE, spanN, gis.maxHeight) / 2);
     const halfVertical = THREE.MathUtils.degToRad(camera.fov / 2);
     const halfHorizontal = Math.atan(Math.tan(halfVertical) * camera.aspect);
-    const distance = site.area_expansion ? fitGroundPointsDistance({
+    const distance = site.area_expansion || navigation ? fitGroundPointsDistance({
       points: gis.points, maxHeight: gis.maxHeight,
       target: [controls.target.x, controls.target.y, controls.target.z],
       direction: mode === "top" ? [0, 1, 0.00001] : [oblique.x, oblique.y, oblique.z],
       verticalFovDeg: camera.fov, aspect: camera.aspect,
     }) : radius / Math.sin(Math.min(halfVertical, halfHorizontal)) * 1.12;
-    orient(Math.min(controls.maxDistance, distance));
+    orient(Math.min(controls.maxDistance, Math.max(controls.minDistance, distance)));
   }
 
   /** 지정 GCTV 지점들의 지면·건물 높이를 기존 관찰 시야에 맞춘다. 원자료는 읽기만 한다. */
@@ -269,7 +271,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     }
     const east = points.map((point) => point[0]), north = points.map((point) => point[1]);
     const target = groundToWorldXYZ([(Math.min(...east) + Math.max(...east)) / 2,
-      (Math.min(...north) + Math.max(...north)) / 2], maxHeight / 2);
+      (Math.min(...north) + Math.max(...north)) / 2], navigation ? 0 : maxHeight / 2);
     const distance = fitGroundPointsDistance({ points, maxHeight, target, padding,
       direction: mode === "top" ? [0, 1, 0.00001] : [oblique.x, oblique.y, oblique.z],
       verticalFovDeg: camera.fov, aspect: camera.aspect });
@@ -351,6 +353,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     const attempt = (action) => { try { action(); } catch (error) { errors.push(error); } };
     attempt(() => observer?.disconnect());
     attempt(() => keyboard?.dispose());
+    attempt(() => labelZoom?.dispose());
     attempt(() => renderer?.domElement.removeEventListener("pointerdown", syncNavigationSpeed, true));
     attempt(() => renderer?.domElement.removeEventListener("wheel", syncNavigationSpeed, true));
     attempt(() => controls?.removeEventListener("change", render));
@@ -406,8 +409,9 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
       controls.rotateSpeed = 0.5;
       renderer.domElement.addEventListener("pointerdown", syncNavigationSpeed, true);
       renderer.domElement.addEventListener("wheel", syncNavigationSpeed, true);
+      labelZoom = bindSceneLabelZoom({ container, canvas: renderer.domElement, controls });
     }
-    controls.minDistance = 5;
+    controls.minDistance = navigation ? 2 : 5;
     controls.maxDistance = Math.max(1000, sceneSpan * 12);
     controls.maxPolarAngle = Math.PI / 2 - 0.02;
     camera.far = Math.max(5000, controls.maxDistance * 3);

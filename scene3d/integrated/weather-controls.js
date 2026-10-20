@@ -25,6 +25,7 @@ export function bindWeatherControls({ root, applyWeather, onFailure }) {
   let state = describeWeather({ mode: 'clear', strength: 0.5, phase_s: 0 });
   let preferredStrength = 0.5;
   let animated = true, busy = false, disposed = false, frame = null, lastFrameAt = null;
+  let overlaysCleared = false;
   const cleanups = [];
 
   function report(error) {
@@ -45,27 +46,37 @@ export function bindWeatherControls({ root, applyWeather, onFailure }) {
   function draw() {
     if (disposed) return;
     const active = isPrecipitation(state);
-    for (const { canvas, context } of canvases) {
-      const rect = canvas.parentElement.getBoundingClientRect();
+    if (!active) {
+      // 정적 날씨에서는 강수를 제거한 뒤 화면 이동마다 빈 레이어를 다시 지우지 않는다.
+      // 숨겨진 동안 바뀐 크기는 다음 강수 표시 때 새로 측정한다.
+      if (overlaysCleared) return;
+      for (const { canvas, context } of canvases) {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        canvas.hidden = true;
+      }
+      overlaysCleared = true;
+      return;
+    }
+    overlaysCleared = false;
+    const layouts = canvases.map(entry => ({ ...entry, rect: entry.canvas.parentElement.getBoundingClientRect() }));
+    const card = previewCard.hidden ? null : previewCard.getBoundingClientRect();
+    for (const { canvas, context, rect } of layouts) {
       // 투명 강수 레이어의 픽셀 수를 제한한다. 캡처는 원래 촬영 해상도로 따로 그린다.
       const width = Math.max(1, Math.round(rect.width));
       const height = Math.max(1, Math.round(rect.height));
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
       context.clearRect(0, 0, width, height);
-      canvas.hidden = !active;
-      if (active && rect.width > 0 && rect.height > 0) {
+      canvas.hidden = false;
+      if (rect.width > 0 && rect.height > 0) {
         drawWeatherPrecipitation(context, width, height, state);
       }
     }
     // CCTV는 같은 WebGL canvas의 scissor 영역이다. 투명 카드 뒤의 전체 장면
     // 강수를 지워 미리보기 전용 강수와 두 번 겹치지 않게 한다.
-    if (active && !previewCard.hidden) {
-      const card = previewCard.getBoundingClientRect();
-      const viewport = canvases[0].canvas.parentElement.getBoundingClientRect();
-      if (card.width > 0 && card.height > 0) {
-        canvases[0].context.clearRect(card.left - viewport.left, card.top - viewport.top, card.width, card.height);
-      }
+    if (card && card.width > 0 && card.height > 0) {
+      const viewport = layouts[0].rect;
+      canvases[0].context.clearRect(card.left - viewport.left, card.top - viewport.top, card.width, card.height);
     }
   }
 

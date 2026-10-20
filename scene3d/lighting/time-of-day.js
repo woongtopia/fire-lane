@@ -159,7 +159,8 @@ export function createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds, m
   }
   function prepare(camera, activeRenderer = renderer) {
     if (disposed || !baseline || activeRenderer.shadowMap?.enabled === false) return;
-    const current = snapshot(camera), shadow = current.shadow;
+    // Rendering needs only the shadow pose. Full atmosphere/capture metadata is computed on request.
+    const shadow = describeShadow(state, focusFor(camera), maxHeight, weatherState);
     sun.position.set(...shadow.sun_position_world_m);
     target.position.set(shadow.focus_m[0], 0, -shadow.focus_m[1]);
     target.updateMatrixWorld(true); sun.updateMatrixWorld(true);
@@ -168,7 +169,7 @@ export function createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds, m
     ownedShadow.bias = shadow.bias; ownedShadow.normalBias = shadow.normal_bias; ownedShadow.radius = shadow.radius;
     ownedShadow.needsUpdate = shadow.enabled;
     activeRenderer.shadowMap.needsUpdate = shadow.enabled;
-    return current;
+    return shadow;
   }
   function set(input = {}, { weather = { mode: "clear", strength: 0 } } = {}) {
     if (disposed) throw new Error("정리된 시간대 조명입니다.");

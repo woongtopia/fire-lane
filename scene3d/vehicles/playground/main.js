@@ -786,18 +786,22 @@ async function initialize() {
     // 매 렌더에서 다시 배치하므로 확대하면 숨긴 이름표도 돌아온다.
     const priority=(el)=>el.getAttribute('aria-pressed')==='true' ? 3
       : el.dataset?.faultMode && el.dataset.faultMode!=='normal' ? 2 : document.activeElement===el ? 1 : 0;
-    const ordered=[...cameraLabels].sort((a,b)=>priority(b.el)-priority(a.el));
+    // 위치 쓰기 뒤 크기를 한 번에 읽는다. 겹친 이름표를 숨기며 읽기를 섞으면
+    // 이름표마다 브라우저가 배치를 다시 계산하게 된다.
+    const ordered=cameraLabels.filter(({el})=>!el.hidden)
+      .map(({el})=>({el,priority:priority(el),rect:el.getBoundingClientRect()}))
+      .sort((a,b)=>b.priority-a.priority);
+    const vehicleRects=placePicker ? [...labelNodes.values()].filter((el)=>!el.hidden).map((el)=>el.getBoundingClientRect()) : [];
+    const blocked=placePicker ? [previewRect,document.querySelector('.toolbar')?.getBoundingClientRect(),
+      $('status')?.getBoundingClientRect()].filter(Boolean) : [];
     const occupied=[];
-    for (const {el} of ordered) {
-      if (el.hidden) continue;
-      const rect=el.getBoundingClientRect();
+    for (const {el,priority,rect} of ordered) {
       const overlaps=occupied.some((other)=>rect.left<other.right+4 && rect.right+4>other.left
         && rect.top<other.bottom+4 && rect.bottom+4>other.top);
-      if (overlaps && !priority(el)) el.hidden=true;
+      if (overlaps && !priority) el.hidden=true;
       else occupied.push(rect);
     }
-    placePicker?.render({occupied:[...occupied, ...[...labelNodes.values()].filter((el)=>!el.hidden).map((el)=>el.getBoundingClientRect())],
-      blocked:[previewRect, document.querySelector('.toolbar')?.getBoundingClientRect(), $('status')?.getBoundingClientRect()].filter(Boolean)});
+    placePicker?.render({occupied:[...occupied,...vehicleRects],blocked});
     weatherControls?.redraw();
   });
   cleanups.push(bindPreviewLayout({scrollElement:window,resizeElements:[$('preview-card')],onRender:()=>view.render()}));

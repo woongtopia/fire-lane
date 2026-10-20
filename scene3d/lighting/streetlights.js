@@ -62,24 +62,36 @@ export function selectStreetlightPoles(poles, focus) {
     .slice(0, STREETLIGHT_PARAMETERS.max_active_lights).map((entry) => entry.pole);
 }
 
-/** Infer an arm direction only. Never relocate a GIS pole onto the road. */
-export function streetlightArmDirection(pole, roads) {
-  let minimum = Infinity, nearest = null;
-  const [east, north] = pole.point;
+/** Prepare immutable numeric segments once for all pole fixtures, in source order. */
+export function createStreetlightArmResolver(roads) {
+  const segments = [];
   for (const road of roads ?? []) {
     const points = getRoadDisplayPoints(road) ?? [];
     for (let i = 1; i < points.length; i += 1) {
       const a = points[i - 1], b = points[i];
       if (!point(a) || !point(b)) continue;
       const dx = b[0] - a[0], dy = b[1] - a[1], length = dx * dx + dy * dy;
-      if (length === 0) continue;
-      const t = Math.max(0, Math.min(1, ((east - a[0]) * dx + (north - a[1]) * dy) / length));
-      const x = a[0] + dx * t - east, y = a[1] + dy * t - north, distance = x * x + y * y;
-      if (distance < minimum) { minimum = distance; nearest = [x, y]; }
+      if (length !== 0) segments.push({ east: a[0], north: a[1], dx, dy, length });
     }
   }
-  return minimum > 1e-10 && nearest ? nearest.map((v) => v / Math.sqrt(minimum)) : [0, 1];
+  return (pole) => {
+    let minimum = Infinity, nearestEast = 0, nearestNorth = 1;
+    const [east, north] = pole.point;
+    for (const segment of segments) {
+      const t = Math.max(0, Math.min(1,
+        ((east - segment.east) * segment.dx + (north - segment.north) * segment.dy) / segment.length));
+      const x = segment.east + segment.dx * t - east, y = segment.north + segment.dy * t - north;
+      const distance = x * x + y * y;
+      // Strictly less preserves the first source segment on an exact-distance tie.
+      if (distance < minimum) { minimum = distance; nearestEast = x; nearestNorth = y; }
+    }
+    const norm = Math.sqrt(minimum);
+    return minimum > 1e-10 && Number.isFinite(minimum) ? [nearestEast / norm, nearestNorth / norm] : [0, 1];
+  };
 }
+
+/** Infer an arm direction only. Never relocate a GIS pole onto the road. */
+export const streetlightArmDirection = (pole, roads) => createStreetlightArmResolver(roads)(pole);
 
 function cameraFocus(THREE, camera) {
   if (!camera) return null;
@@ -101,7 +113,8 @@ export function createStreetlights(THREE, { scene, data, site }) {
   const group = new THREE.Group();
   group.name = "gis-streetlights";
   group.userData = { role: "gis_streetlights", editable: false, positionStatus: "GIS_SOURCE_NO_SNAP" };
-  const poles = loaded.poles.map((pole) => ({ ...pole, armDirection: streetlightArmDirection(pole, site.roads) }));
+  const armDirection = createStreetlightArmResolver(site.roads);
+  const poles = loaded.poles.map((pole) => ({ ...pole, armDirection: armDirection(pole) }));
   const resources = new Set();
   const own = (resource) => { resources.add(resource); return resource; };
   let materials = [], lights = [], period = "day", disposed = false;

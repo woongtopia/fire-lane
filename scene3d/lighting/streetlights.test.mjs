@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { createStreetlights, loadLightpoles, selectStreetlightPoles, streetlightArmDirection,
+import { createStreetlights, loadLightpoles, selectStreetlightPoles, streetlightArmDirection, createStreetlightArmResolver,
   STREETLIGHT_PARAMETERS } from "./streetlights.js";
 
 function fixture(points = [[0, 0], [10, 0], [30, 0]]) {
@@ -64,6 +64,32 @@ test("arm direction uses reviewed centerlines without relocating GIS pole positi
   assert.deepEqual(streetlightArmDirection(pole, [{ points: [[0, 0], [10, 0]] }]), [0, -1]);
   assert.deepEqual(streetlightArmDirection(pole, []), [0, 1]);
   assert.deepEqual(pole, before);
+});
+
+test("prepared arm segments preserve first-source ties, invalid-segment skipping and north fallback", () => {
+  const left = { points: [[-5, -5], [-5, 5]] }, right = { points: [[5, -5], [5, 5]] };
+  const invalid = { points: [[NaN, 1], [2, 3], [2, 3]] };
+  assert.deepEqual(createStreetlightArmResolver([invalid, left, right])({ point: [0, 0] }), [-1, 0]);
+  assert.deepEqual(createStreetlightArmResolver([right, left])({ point: [0, 0] }), [1, 0]);
+  assert.deepEqual(createStreetlightArmResolver([left])({ point: [-5, 0] }), [0, 1]);
+  assert.deepEqual(createStreetlightArmResolver([invalid])({ point: [0, 0] }), [0, 1]);
+  assert.deepEqual(createStreetlightArmResolver([])({ point: [0, 0] }), [0, 1]);
+});
+
+test("all fixtures reuse one numeric road preparation without rereading source coordinates", () => {
+  const { data, site } = fixture(Array.from({ length: 50 }, (_, i) => [i, 0]));
+  let reads = 0;
+  const points = [[-64, -5], [64, -5]];
+  site.roads = [{ get points() { reads += 1; return points; } }];
+  const resolver = createStreetlightArmResolver(site.roads);
+  for (const pole of data.poles) assert.deepEqual(resolver(pole), [0, -1]);
+  assert.equal(reads, 1, "road source is read once for all poles");
+  points[0][1] = points[1][1] = 10;
+  assert.deepEqual(resolver(data.poles[0]), [0, -1], "prepared numeric segments do not alias mutable source arrays");
+  reads = 0;
+  const controller = createStreetlights(THREE, { scene: new Object3D(), data, site });
+  assert.equal(reads, 1, "controller shares the preparation instead of rebuilding per pole");
+  controller.dispose();
 });
 
 // Scene-graph doubles verify resource ownership and camera selection, not pixels/real photometry.

@@ -126,15 +126,16 @@ test("CCTV and main cameras use deterministic local shadows, refreshed after pla
   const main = input.camera([80, 90, -20], [0, -1, 0]);
   const cctv = input.camera([-40, 4, -140], [0, -0.1, -Math.sqrt(0.99)]);
   const first = controller.prepare(main);
-  assert.deepEqual(first, controller.snapshot(main));
-  assert.equal(first.weather.strength, 0.8); assert.equal(first.shadow.radius, 2);
+  assert.deepEqual(first, controller.snapshot(main).shadow);
+  assert.equal(controller.snapshot(main).weather.strength, 0.8); assert.equal(first.radius, 2);
   assert.equal(sun.intensity, describeTimeOfDay({ period: "morning" }).sun.intensity, "weather dims sun later only once");
   const preview = { shadowMap: { enabled: true, needsUpdate: false } };
   const second = controller.prepare(cctv, preview);
-  assert.notDeepEqual(second.shadow.focus_m, first.shadow.focus_m);
-  assert.deepEqual([sun.position.x, sun.position.y, sun.position.z], second.shadow.sun_position_world_m);
+  assert.notDeepEqual(second.focus_m, first.focus_m);
+  assert.deepEqual(second, controller.snapshot(cctv).shadow);
+  assert.deepEqual([sun.position.x, sun.position.y, sun.position.z], second.sun_position_world_m);
   assert.equal(preview.shadowMap.needsUpdate, true);
-  assert.ok(second.shadow.camera.far > Math.hypot(sun.position.x - sun.target.position.x,
+  assert.ok(second.camera.far > Math.hypot(sun.position.x - sun.target.position.x,
     sun.position.y, sun.position.z - sun.target.position.z));
   sun.shadow.needsUpdate = false; renderer.shadowMap.needsUpdate = false;
   controller.prepare(cctv);
@@ -142,6 +143,25 @@ test("CCTV and main cameras use deterministic local shadows, refreshed after pla
   const beforeMask = visualState(input);
   assert.equal(controller.prepare(main, { shadowMap: { enabled: false } }), undefined);
   assert.deepEqual(visualState(input), beforeMask, "binary-mask pass must leave lighting untouched");
+  controller.dispose();
+});
+
+test("render preparation skips atmosphere colors while capture snapshots retain full weather metadata", () => {
+  const input = fixture(), controller = createTimeOfDayLighting(input.THREE, input.options);
+  controller.set("evening", { weather: { mode: "rain", strength: 0.7 } });
+  const camera = input.camera([20, 4, -60], [0, -0.2, -Math.sqrt(0.96)]);
+  const before = controller.snapshot(camera), OriginalColor = input.THREE.Color;
+  let allocatedColors = 0;
+  input.THREE.Color = class extends OriginalColor {
+    constructor(...args) { super(...args); allocatedColors += 1; }
+  };
+  for (let index = 0; index < 20; index += 1) {
+    assert.deepEqual(controller.prepare(camera), before.shadow);
+    assert.equal(input.options.sun.shadow.needsUpdate, true, "every render still refreshes dynamic object shadows");
+  }
+  assert.equal(allocatedColors, 0, "rendering no longer builds unused sky/weather metadata colors");
+  assert.deepEqual(controller.snapshot(camera), before);
+  assert.equal(allocatedColors, 2, "explicit capture metadata still evaluates the same atmosphere");
   controller.dispose();
 });
 
