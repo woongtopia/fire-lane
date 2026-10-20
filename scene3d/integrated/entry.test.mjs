@@ -13,8 +13,8 @@ test('통합 HTML은 공유 차량 컨트롤러의 기존 DOM 접점을 빠짐�
   const actual=ids(html);
   assert.equal(new Set(actual).size,actual.length,'DOM ID 중복');
   // 통합 화면은 검색·본문 접기·객체 우클릭 회전을 쓰며 공용 바인더는 제거한 버튼을 선택적으로 연결한다.
-  for (const id of ids(legacy).filter((id)=>!['camera','close-preview','focus','rotate','rotate-left'].includes(id))) assert.ok(actual.includes(id),`기존 접점 누락: ${id}`);
-  for (const id of ['focus','rotate','rotate-left']) assert.ok(!actual.includes(id),`제거한 버튼 잔존: ${id}`);
+  for (const id of ids(legacy).filter((id)=>!['camera','close-preview','focus','rotate','rotate-left','road-focus'].includes(id))) assert.ok(actual.includes(id),`기존 접점 누락: ${id}`);
+  for (const id of ['focus','rotate','rotate-left','road-focus']) assert.ok(!actual.includes(id),`제거한 조작 잔존: ${id}`);
   assert.ok(ids(legacy).includes('camera'));
   assert.ok(!actual.includes('camera'));
   for (const id of ['camera-picker','camera-search','camera-clear','camera-result-count','camera-results',
@@ -24,6 +24,40 @@ test('통합 HTML은 공유 차량 컨트롤러의 기존 DOM 접점을 빠짐�
     'appearance-toggle','appearance-note','data-color-legend']) {
     assert.ok(actual.includes(id),`통합 접점 누락: ${id}`);
   }
+});
+
+test('통합 화면은 도로 확대 선택창 없이 준비하고 독립 차량 화면은 기존 선택·이동을 유지한다',()=>{
+  assert.ok(ids(legacy).includes('road-focus'));
+  assert.ok(!ids(html).includes('road-focus'));
+  const source=readFileSync(new URL(moduleSources(html)[0],entry),'utf8');
+  const start=source.indexOf("  const roadFocus=$('road-focus');");
+  const end=source.indexOf('  const cameraOptions=',start);
+  const eventStart=source.indexOf("  if (roadFocus) listen(roadFocus,'change',");
+  const eventEnd=source.indexOf("  listen(window,'keydown',",eventStart);
+  assert.ok(start>=0 && end>start && eventStart>=0 && eventEnd>eventStart);
+  const run=new Function('$','document','site','listen','cancel','view',
+    source.slice(start,end)+'\n'+source.slice(eventStart,eventEnd));
+  const site={roads:[
+    {id:'road-a',selected:true,seg_id:'A',name:'백서로',points:[[0,0],[1,2],[3,4]]},
+    {id:'road-b',selected:false,seg_id:'B',points:[[5,6],[7,8]]},
+    {id:'road-c',selected:true,seg_id:'C',points:[[9,10],[11,12]]},
+  ]};
+  const before=structuredClone(site);
+  const unexpected=()=>assert.fail('선택창이 없는 통합 화면은 도로 옵션·이벤트를 만들지 않는다');
+  run(()=>null,{createElement:unexpected},site,unexpected,unexpected,{focus:unexpected});
+  const select={value:'',options:[],append(option){this.options.push(option);}},calls=[];
+  let change;
+  run(()=>select,{createElement:()=>({})},site,(target,type,handler)=>{
+    assert.equal(target,select);assert.equal(type,'change');change=handler;
+  },()=>calls.push(['cancel']),{focus:(point,span)=>calls.push(['focus',point,span])});
+  assert.deepEqual(select.options.map(({value,textContent})=>[value,textContent]),[
+    ['road-a','A · 백서로'],['road-c','C · 대상 도로'],
+  ]);
+  select.value='road-a';change();
+  assert.deepEqual(calls,[['cancel'],['focus',[1,2],38]]);
+  calls.length=0;select.value='';change();
+  assert.deepEqual(calls,[],'기본 안내 옵션을 고르면 현재 관찰 위치를 유지한다');
+  assert.deepEqual(site,before,'도로 좌표와 선택 자료를 수정하지 않는다');
 });
 
 test('방향·촬영설정·근거는 미리보기 카드에 있고 왼쪽 중복 조작은 제거한다',()=>{

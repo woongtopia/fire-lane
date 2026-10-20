@@ -25,8 +25,8 @@ let poseForPoint, rayPick;
 let rotatePointer = null, rotatePointerId = null, fixedMeshes = [];
 const labelNodes = new Map();
 const cleanups = [];
-const buttonIds = ['vehicle-model','fire-engine-model','add-fire-engine','add','quick-add','perspective','top','all','road-focus',
-  ...(integrated ? ['appearance-toggle','add-general-vehicle','add-obstacle'] : ['camera'])];
+const buttonIds = ['vehicle-model','fire-engine-model','add-fire-engine','add','quick-add','perspective','top','all',
+  ...(integrated ? ['appearance-toggle','add-general-vehicle','add-obstacle'] : ['camera','road-focus'])];
 
 function syncModel() {
   profile = models.find((model) => model.profile.model_id === selectedModelId).profile;
@@ -836,8 +836,9 @@ async function initialize() {
   const initial=candidatePoints.filter((p)=>state.check(p.point,p.heading,null,selectedModelId).ok).sort((a,b)=>Math.hypot(a.point[0]-middle[0],a.point[1]-middle[1])-Math.hypot(b.point[0]-middle[0],b.point[1]-middle[1]))[0];
   view.focus(initial?.point ?? poseForPoint(middle).point,38);
   if (failed || disposed) return;
-  for (const road of site.roads.filter((r)=>r.selected)) {
-    const option=document.createElement('option'); option.value=road.id; option.textContent=`${road.seg_id} · ${road.name||'대상 도로'}`; $('road-focus').append(option);
+  const roadFocus=$('road-focus');
+  if (roadFocus) for (const road of site.roads.filter((r)=>r.selected)) {
+    const option=document.createElement('option'); option.value=road.id; option.textContent=`${road.seg_id} · ${road.name||'대상 도로'}`; roadFocus.append(option);
   }
   const cameraOptions=new Map();
   cameras.forEach((camera,i)=>roadSites.get(camera.id).directions.forEach((direction,j)=>{
@@ -1195,8 +1196,8 @@ async function initialize() {
   listen($('perspective'),'click',()=>changeView('perspective'));
   listen($('top'),'click',()=>changeView('top'));
   listen($('all'),'click',()=>{cancel();view.fitAll();});
-  listen($('road-focus'),'change',()=>{
-    const road=site.roads.find((r)=>r.id===$('road-focus').value);
+  if (roadFocus) listen(roadFocus,'change',()=>{
+    const road=site.roads.find((r)=>r.id===roadFocus.value);
     if(road){cancel();view.focus(road.points[Math.floor(road.points.length/2)],38);}
   });
   listen(window,'keydown',(e)=>{
