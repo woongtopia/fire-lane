@@ -91,18 +91,24 @@ test("삭제 Undo는 ID·번호·세션·위치·방향과 목록 순서를 복�
   assert.deepEqual(snapshot(s), before);
 });
 
-test("번호는 삭제와 설치 Undo 뒤에도 재사용하지 않고 저장 API 상한을 넘지 않는다", () => {
+test("표시 번호는 1부터 시작하고 저장 번호와 함께 삭제·설치 Undo 뒤에도 재사용하지 않는다", () => {
   const s = state();
   const first = s.add([0, 0], 0).record;
   assert.equal(first.number, 105);
+  assert.equal(first.display_number, 1);
   assert.equal(first.id, "virtual-cctv-test-session-105");
   s.undo();
   const second = s.add([0, 0], 0).record;
   assert.equal(second.number, 106);
+  assert.equal(second.display_number, 2);
   s.remove(second.id);
-  assert.equal(s.add([0, 0], 0).record.number, 107);
+  const third = s.add([0, 0], 0).record;
+  assert.equal(third.number, 107);
+  assert.equal(third.display_number, 3);
   const last = state({ firstNumber: 999999 });
-  assert.equal(last.add([0, 0], 0).record.number, 999999);
+  const lastRecord = last.add([0, 0], 0).record;
+  assert.equal(lastRecord.number, 999999);
+  assert.equal(lastRecord.display_number, 1);
   last.undo();
   const before = snapshot(last);
   assert.equal(last.add([0, 0], 0).code, "CAMERA_NUMBER_EXHAUSTED");
@@ -139,6 +145,7 @@ test("화면 적용 실패와 재진입은 배치·이력·번호 발급을 변�
     assert.equal(s.setRoads([]).code, "VIEW_UPDATE_IN_PROGRESS");
   }).record;
   assert.equal(record.number, 105);
+  assert.equal(record.display_number, 1);
   const before = snapshot(s);
   for (const action of [() => s.move(record.id, [1, 1], fails), () => s.rotate(record.id, 90, fails),
     () => s.remove(record.id, fails), () => s.undo(fails)]) {

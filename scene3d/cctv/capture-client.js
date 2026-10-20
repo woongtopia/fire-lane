@@ -61,8 +61,10 @@ export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot,
       || installation.position_status !== "USER_PLACED_VIRTUAL"
       || !Number.isInteger(installation.number) || installation.number < 1 || installation.number > 999999
       || installation.number !== gctvNumber
+      || !Number.isInteger(installation.display_number) || installation.display_number < 1 || installation.display_number > 999999
+      || installation.display_name !== `가상 CCTV ${installation.display_number}`
       || typeof installation.session_id !== "string" || !installation.session_id.trim())) {
-    throw new Error("사용자 설치 CCTV의 출처·설치 세션·촬영 번호가 맞지 않습니다.");
+    throw new Error("사용자 설치 CCTV의 출처·설치 세션·촬영 번호·표시 번호가 맞지 않습니다.");
   }
   const fault = faultSimulation === null ? null
     : describeCctvFault(faultSimulation.site_id, faultSimulation.mode, faultSimulation.direction_id);
@@ -98,9 +100,11 @@ export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot,
       gctv_number: gctvNumber, site_id: selection.siteId, direction_id: selection.directionId,
       settings_status: selection.settingsStatus, config: selection.config, pose: selection.pose,
       reference_model: "Hanwha Vision XNO-6080RG", lens_distortion: "NOT_APPLIED_UNCALIBRATED",
-      ...(installation ? { position_status: "USER_PLACED_VIRTUAL", installation: {
+      ...(installation ? { position_status: "USER_PLACED_VIRTUAL", display_number: installation.display_number,
+        display_name: installation.display_name, installation: {
         kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
         session_id: installation.session_id, number: installation.number,
+        display_number: installation.display_number, display_name: installation.display_name,
       } } : {}),
     },
     scene: {

@@ -75,14 +75,14 @@ function dom() {
 
 function installedSelection() {
   const input = selection();
-  input.camera = { id: "virtual-cctv-session-105", gctv_number: 105, session_id: "session",
-    label: "사용자 설치 · GCTV 105", position: [15, 20], position_status: "USER_PLACED_VIRTUAL",
+  input.camera = { id: "virtual-cctv-session-105", gctv_number: 105, display_number: 1, session_id: "session",
+    label: "가상 CCTV 1", position: [15, 20], position_status: "USER_PLACED_VIRTUAL",
     lonlat: null, source_feature_index: null };
   input.direction = { id: "virtual-cctv-session-105-direction-1", position: [15, 20], heading_deg: 180,
     label: "사용자 지정", source_road_ids: [], evidence: { heading_basis: "USER_ROTATED" } };
   input.roadSite = { trial_position: [15, 20], directions: [input.direction],
     evidence: { position_status: "USER_PLACED_VIRTUAL" } };
-  input.title = "GCTV 105 · 사용자 설치";
+  input.title = "가상 CCTV 1 · 사용자 지정";
   input.number = 105;
   input.config = trialSettings(input.direction);
   input.pose = cameraGeometry(input.config);
@@ -96,7 +96,11 @@ test("사용자 설치 CCTV는 같은 광학값과 실제 선택 방향을 표�
   original.config = input.config;
   original.pose = input.pose;
   original.title = input.title;
-  assert.deepEqual(details.settingsRows, buildPreviewDetails(original).settingsRows);
+  assert.deepEqual(details.settingsRows.slice(1), buildPreviewDetails(original).settingsRows.slice(1));
+  assert.deepEqual(details.settingsRows[0], ["선택한 가상 CCTV 방향", "가상 CCTV 1 · 사용자 지정"]);
+  assert.equal(details.title, "가상 CCTV 1 · 사용자 지정");
+  assert.equal(details.site, "가상 CCTV 1");
+  assert.equal(sources.get("표시명 / 출처"), "가상 CCTV 1 · 사용자 설치");
   assert.equal(details.settingsRows[1][1], "5.0 m");
   assert.equal(details.settingsRows[2][1], "180.0°");
   assert.equal(details.settingsRows[3][1], "20.0° · 기존보다 위로 10°");
@@ -129,6 +133,14 @@ test("사용자 설치와 등록 GCTV를 번갈아 선택해도 카드 출처와
     assert.deepEqual(d.get("source-info").children.map((element) => element.textContent), expected.sourceRows.flat());
   }
   card.dispose();
+});
+
+test("가상 CCTV 표시 번호가 없거나 잘못되면 촬영 저장 번호로 대신 표시하지 않는다", () => {
+  for (const displayNumber of [undefined, 0, -1, 1.5, "1", NaN]) {
+    const input = installedSelection();
+    input.camera.display_number = displayNumber;
+    assert.throws(() => buildPreviewDetails(input), /가상 CCTV 표시 번호/);
+  }
 });
 
 for (const directionCount of [2, 6, 12]) test(`확장 GCTV ${directionCount}방향 showSelection의 설정 7개와 출처 24개를 그대로 표시한다`, () => {

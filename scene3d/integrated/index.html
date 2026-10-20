@@ -28,18 +28,18 @@
       <p class="intro">지점을 선택하면 같은 장면의<br>가상 카메라 화면을 볼 수 있습니다.</p>
       <p id="summary-cameras" class="camera-total">준비 중</p>
       <section class="camera-section">
-        <div class="section-title"><h2>GCTV 지점 찾기</h2><span>주소 · 번호 검색</span></div>
+        <div class="section-title"><h2>GCTV , CCTV 찾기</h2><span>이름 · 번호 검색</span></div>
         <div id="camera-picker">
-          <form id="camera-search-form" role="search" aria-label="GCTV 지점 찾기">
-            <label for="camera-search">GCTV 검색</label>
-            <div class="camera-search-row"><input id="camera-search" type="search" placeholder="주소 또는 GCTV 번호" aria-describedby="camera-search-help" autocomplete="off" disabled><button id="camera-search-submit" type="submit" disabled>이동</button><button id="camera-clear" type="button" disabled>비우기</button></div>
+          <form id="camera-search-form" role="search" aria-label="GCTV , CCTV 찾기">
+            <label for="camera-search">GCTV · CCTV 검색</label>
+            <div class="camera-search-row"><input id="camera-search" type="search" placeholder="GCTV 3 또는 CCTV 1" aria-describedby="camera-search-help" autocomplete="off" disabled><button id="camera-search-submit" type="submit" disabled>검색</button><button id="camera-clear" type="button" disabled>비우기</button></div>
           </form>
-          <p id="camera-search-help" class="quiet">예: 백서로 · GCTV 3<br>Enter 또는 이동으로 지점을 선택하세요.</p>
+          <p id="camera-search-help" class="quiet">예: GCTV 3 · 가상 CCTV 1 · 1<br>검색 결과에서 지점을 선택하면 이동합니다.</p>
           <p id="camera-result-count" class="camera-result-count" role="status" aria-live="polite">지점 준비 중</p>
-          <p id="camera-no-results" class="quiet" hidden>일치하는 지점이 없습니다. 주소나 GCTV 번호를 확인하세요.</p>
+          <p id="camera-no-results" class="quiet" hidden>일치하는 지점이 없습니다. GCTV 또는 CCTV 이름·번호를 확인하세요.</p>
           <details id="camera-results-disclosure" class="camera-results-disclosure">
             <summary>지점 목록</summary>
-            <ul id="camera-results" aria-label="GCTV 검색 결과"></ul>
+            <ul id="camera-results" aria-label="GCTV · CCTV 검색 결과"></ul>
             <div id="camera-pagination" class="camera-pagination" hidden><button id="camera-previous" type="button" disabled>이전</button><span id="camera-page"></span><button id="camera-next" type="button" disabled>다음</button></div>
           </details>
           <p id="camera-outside-results" class="quiet" hidden>선택한 지점은 현재 검색 결과 밖에 있습니다. 시점 선택은 유지됩니다.</p>

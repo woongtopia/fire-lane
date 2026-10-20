@@ -106,10 +106,11 @@ function fixture() {
 }
 
 test('사용자 설치 자료는 GIS 원본 행/경위도를 만들지 않으며 독립 복사본을 반환한다', () => {
-  const record = { id: 'user-camera', number: 105, session_id: 's', position: [3, 4], heading_deg: 180 };
+  const record = { id: 'user-camera', number: 105, display_number: 1, session_id: 's', position: [3, 4], heading_deg: 180 };
   const { camera, roadSite } = virtualCameraView(record);
   assert.equal(camera.source_feature_index, null); assert.equal(camera.lonlat, null);
   assert.equal(camera.position_status, 'USER_PLACED_VIRTUAL'); assert.equal(camera.gctv_number, 105);
+  assert.equal(camera.display_number, 1); assert.equal(camera.label, '가상 CCTV 1');
   assert.equal(roadSite.directions[0].heading_deg, 180);
   camera.position[0] = 100; roadSite.directions[0].position[1] = 100;
   assert.deepEqual(record.position, [3, 4]); assert.deepEqual(roadSite.trial_position, [3, 4]);
@@ -122,6 +123,8 @@ test('도로 밖 설치를 거부하고 도로 위 설치·기존 광학 사용�
   assert.equal(f.statuses.at(-1).kind, 'error');
   f.pointer('pointerdown', 0, 0);
   assert.equal(f.state.list()[0].number, 105); assert.equal(f.editor.isBusy(), false);
+  assert.equal(f.state.list()[0].display_number, 1);
+  assert.equal(f.nodes.get('list').children[1].textContent, '가상 CCTV 1 · 0°');
   assert.equal(f.view.controls.enabled, true); assert.equal(f.nodes.get('list').value, f.state.list()[0].id);
   assert.equal(f.draw(f.state.list()[0].id).heading_deg, 0);
 });
@@ -195,7 +198,9 @@ test('삭제·Undo는 설치 ID와 방향을 복원하고 번호를 재사용하
   assert.deepEqual(f.state.list(), []); assert.equal(f.selections.at(-1), null);
   f.nodes.get('undo').emit('click'); assert.deepEqual(f.state.get(record.id), record);
   assert.equal(f.editor.selectedId(), record.id);
-  const next = f.add(); assert.equal(next.number, 106);
+  const next = f.add(); assert.equal(next.number, 106); assert.equal(next.display_number, 2);
+  f.editor.select(next.id);
+  assert.match(f.statuses.at(-1).message, /^가상 CCTV 2 선택/);
 });
 
 test('외부 촬영 잠금은 편집을 막고 overlay는 preview 오류가 나도 가시성을 복원한다', () => {

@@ -99,20 +99,24 @@ test("user-installed camera metadata freezes position, rotated heading and sessi
   const selection = { siteId: "virtual-cctv-session-105", directionId: "virtual-cctv-session-105-direction-1",
     settingsStatus: "TRIAL_NOT_FIELD_VERIFIED", config: { position: [15, 20], height_m: 5, heading_deg: 180, tilt_deg: 20 },
     pose: { position: [15, 5, -20] }, installation: { kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
-      session_id: "session", number: 105, is_actual: true } };
+      session_id: "session", number: 105, display_number: 1, display_name: "가상 CCTV 1", is_actual: true } };
   const metadata = buildCaptureMetadata({ selection, gctvNumber: 105, placementSnapshot: {}, site: {}, cameraData: {},
     appearanceMode: "realistic", roadMask: true });
   selection.config.position[0] = 30;
   selection.config.heading_deg = 270;
   selection.installation.session_id = "changed-after-capture";
+  selection.installation.display_number = 2;
+  selection.installation.display_name = "가상 CCTV 2";
   assert.deepEqual(metadata.camera.installation, { kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
-    session_id: "session", number: 105 });
+    session_id: "session", number: 105, display_number: 1, display_name: "가상 CCTV 1" });
   assert.equal(metadata.camera.position_status, "USER_PLACED_VIRTUAL");
   assert.deepEqual(metadata.camera.config.position, [15, 20]);
   assert.equal(metadata.camera.config.heading_deg, 180);
   assert.equal(metadata.camera.config.height_m, 5);
   assert.equal(metadata.camera.config.tilt_deg, 20);
   assert.equal(metadata.camera.gctv_number, 105);
+  assert.equal(metadata.camera.display_number, 1);
+  assert.equal(metadata.camera.display_name, "가상 CCTV 1");
   assert.equal(metadata.camera.site_id, "virtual-cctv-session-105");
   assert.equal(metadata.source_kind, "simulation");
   assert.equal(metadata.validation.real_camera_match, "NOT_VERIFIED");
@@ -123,17 +127,41 @@ test("user-installed camera metadata freezes position, rotated heading and sessi
 
 test("user-installed capture provenance rejects mismatched folders or missing sessions while legacy metadata stays unchanged", () => {
   const installation = { kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
-    session_id: "session", number: 105 };
+    session_id: "session", number: 105, display_number: 1, display_name: "가상 CCTV 1" };
   const input = { selection: { installation }, gctvNumber: 105, placementSnapshot: {}, site: {}, cameraData: {},
     appearanceMode: "realistic" };
   for (const changes of [{ number: 104 }, { number: 1000000 }, { number: 1.5 }, { session_id: "" },
-    { session_id: null }, { kind: "GIS_REGISTERED" }, { position_status: "GIS_POSITION_UNVERIFIED" }]) {
+    { session_id: null }, { kind: "GIS_REGISTERED" }, { position_status: "GIS_POSITION_UNVERIFIED" },
+    ...[undefined, null, 0, -1, 1.5, NaN, Infinity, 1000000, "1"].map((display_number) => ({ display_number })),
+    { display_name: "GCTV 105" }, { display_name: "가상 CCTV 2" }, { display_name: undefined }]) {
     assert.throws(() => buildCaptureMetadata({ ...input, selection: { installation: { ...installation, ...changes } } }),
       /설치 CCTV.*촬영 번호/);
   }
   const legacy = buildCaptureMetadata({ ...input, selection: {} });
   assert.equal(Object.hasOwn(legacy.camera, "installation"), false);
   assert.equal(Object.hasOwn(legacy.camera, "position_status"), false);
+  assert.equal(Object.hasOwn(legacy.camera, "display_number"), false);
+  assert.equal(Object.hasOwn(legacy.camera, "display_name"), false);
+});
+
+test("virtual CCTV 1 uploads and opens storage 105 without reusing the registered GCTV 1 folder", async () => {
+  const installation = { kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
+    session_id: "session", number: 105, display_number: 1, display_name: "가상 CCTV 1" };
+  const metadata = buildCaptureMetadata({ selection: { installation }, gctvNumber: 105,
+    placementSnapshot: {}, site: {}, cameraData: {}, appearanceMode: "realistic" });
+  await saveCaptureFrame({ blob: new Blob(["test PNG payload"], { type: "image/png" }), gctvNumber: 105,
+    metadata, fetcher: async (_url, options) => {
+      const body = JSON.parse(options.body);
+      assert.equal(body.gctv_number, 105);
+      assert.equal(body.metadata.camera.gctv_number, 105);
+      assert.equal(body.metadata.camera.display_number, 1);
+      assert.equal(body.metadata.camera.display_name, "가상 CCTV 1");
+      return response({ ...saved, filename: "GCTV105_1.png", directory: "/tmp/test-captures/GCTV105" }, 201);
+    } });
+  await openCaptureFolder({ gctvNumber: 105, fetcher: async (_url, options) => {
+    assert.deepEqual(JSON.parse(options.body), { gctv_number: 105 });
+    return response({ opened: true, gctv_number: 105, directory: "/tmp/test-captures/GCTV105" });
+  } });
 });
 
 test("capture uploads all three fire engines with their registered dimensions and representative versus upper-limit sources", async () => {

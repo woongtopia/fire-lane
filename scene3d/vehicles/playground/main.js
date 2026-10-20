@@ -950,6 +950,7 @@ async function initialize() {
     if (integrated) {
       $('camera-directions').hidden=Boolean(isVirtual);
       cameraPicker?.setDirectionShortcutsEnabled(!isVirtual);
+      cameraPicker?.syncSelection(selected?.camera.id??null);
     }
     captureUi.selected=Boolean(selected);captureUi.number=selected?.number??null;
     captureUi.siteId=selected?.camera.id??null;captureUi.directionId=selected?.direction.id??null;syncCaptureButton();
@@ -960,7 +961,8 @@ async function initialize() {
       else $('preview-title').textContent=selected.title;
     } else display.clearSelection?.();
     faultControls?.selectView(selected?{siteId:selected.camera.id,directionId:selected.direction.id,
-      number:selected.number,directionNumber:selected.directionNumber}:null);
+      number:selected.number,directionNumber:selected.directionNumber,
+      ...(isVirtual?{displayName:selected.camera.label}:{})}:null);
     showSelectedInputStatus();
     display.setFrustumVisible(false);
     for (const {camera,el} of cameraLabels) el.setAttribute('aria-pressed',String(camera.id===selected?.camera.id));
@@ -1023,7 +1025,14 @@ async function initialize() {
     cleanups.push(bindAppearanceControls({button:$('appearance-toggle'),note:$('appearance-note'),
       legend:$('data-color-legend'),getView:()=>appearanceView}));
     const picker=bindCameraPicker({root:$('camera-picker'),directionRoot:$('camera-directions'),cameras,roadSites,onSelect:(selection,{focusSite})=>{
-      selectCamera(selection.direction.id);
+      if(failed || disposed)return;
+      if(cameraOptions.get(selection.direction.id)?.camera.position_status==='USER_PLACED_VIRTUAL') {
+        if(!virtualCameraEditor.select(selection.siteId)) {
+          cameraPicker.syncSelection(captureUi.siteId);
+          say('촬영·저장 작업을 마친 뒤 CCTV를 선택해 주세요.');
+          return;
+        }
+      } else selectCamera(selection.direction.id);
       if (focusSite && !failed && !disposed) view.focus(roadSites.get(selection.siteId).trial_position,45,{preserveAngle:true});
     }});
     cameraPicker=picker;
@@ -1048,7 +1057,8 @@ async function initialize() {
           const modes=new Set(faults.map(item=>item.mode));
           const details=faults.map(item=>{
             const option=cameraOptions.get(item.direction_id);
-            return `GCTV ${number}-${option.directionNumber} · ${item.mode==='camera_offline'?'고장':'오염'} · ${item.reason}`;
+            const name=camera.position_status==='USER_PLACED_VIRTUAL'?camera.label:`GCTV ${number}-${option.directionNumber}`;
+            return `${name} · ${item.mode==='camera_offline'?'고장':'오염'} · ${item.reason}`;
           }).join('\n');
           el.dataset.faultMode=modes.size>1?'mixed':faults[0]?.mode??'normal';
           const prefix=camera.position_status==='USER_PLACED_VIRTUAL'?'가상 CCTV':'GCTV';
@@ -1083,19 +1093,25 @@ async function initialize() {
           display.updateVirtualCamera(camera,roadSite);
         }
         roadSites.set(record.id,roadSite);
-        cameraOptions.set(direction.id,{camera,direction,title:`가상 CCTV ${record.number} · 사용자 지정`,number:record.number,directionNumber:1});
+        cameraOptions.set(direction.id,{camera,direction,title:camera.label,number:record.number,directionNumber:1});
         installed.set(record.id,{camera,direction});
         const entry=cameraLabels.find(item=>item.camera.id===record.id);
         if(entry)entry.camera=camera;
         else {
           const el=document.createElement('button');el.type='button';el.className='camera-label virtual-camera-label';
-          el.textContent=`가상 CCTV ${record.number}`;el.title='사용자 설치 CCTV · 클릭하면 선택·촬영';
+          el.textContent=camera.label;el.title='사용자 설치 CCTV · 클릭하면 선택·촬영';
           el.setAttribute('aria-pressed','false');
           el.onclick=()=>virtualCameraEditor.select(record.id);
-          $('labels').append(el);cameraLabels.push({camera,el,number:record.number});
+          $('labels').append(el);cameraLabels.push({camera,el,number:record.display_number});
         }
         refreshCameraFaultLabel(record.id);
       }
+      cameraPicker.setCameras([...cameras,...[...installed.values()].map(entry=>entry.camera)]);
+      for(const {camera,direction} of installed.values()) {
+        cameraPicker.setDirectionWarning(camera.id,direction.id,faultSimulation.get(camera.id,direction.id));
+      }
+      $('summary-cameras').textContent=`${cameras.length}곳 · ${cameras.reduce((sum,camera)=>sum+roadSites.get(camera.id).directions.length,0)}방향`
+        +(records.length?` · 가상 CCTV ${records.length}곳`:'');
     };
     virtualCameraEditor=bindVirtualCameraEditor({THREE,view,display,state:virtualCameraState,root:document.body,fixedMeshes,
       getBlockers:()=>[...fixedMeshes,...view.scene.getObjectByName('vehicle-playground-owned-layer').children

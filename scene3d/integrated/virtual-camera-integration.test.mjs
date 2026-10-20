@@ -7,6 +7,7 @@ import { createCctvFaultSimulation } from '../cctv/fault-simulation.js';
 import { bindCctvFaultControls } from './cctv-fault-controls.js';
 import { virtualCameraView } from './virtual-camera-editor.js';
 import { syntheticTrialRoad } from '../fixtures/trial-road.js';
+import { createCameraPickerState } from './camera-picker.js';
 
 // main의 실제 설치 동기화를 상태·장애 조작과 실행한다. DOM/Three.js 표시는 합성 대역이다.
 const source = readFileSync(new URL('../vehicles/playground/main.js', import.meta.url), 'utf8');
@@ -35,15 +36,26 @@ function fixture() {
   const root = { ownerDocument: doc, querySelector: selector => get(selector.slice(1)) };
   const roads = syntheticTrialRoad([-30, -30, 30, 30]);
   const original = Object.freeze({ id: 'registered-site', label: '등록 주소', position: Object.freeze([5, 5]) });
-  const originalRoad = Object.freeze({ trial_position: Object.freeze([5, 5]) });
+  const originalRoad = Object.freeze({ trial_position: Object.freeze([5, 5]),
+    directions: Object.freeze([Object.freeze({id:'registered-direction',label:'북쪽',heading_deg:0})]) });
   const originalOption = Object.freeze({ directionNumber: 1 });
   const originalLabel = element(); originalLabel.textContent = 'GCTV 1';
   const cameraLabels = [{ camera: original, el: originalLabel, number: 1 }];
   const roadSites = new Map([[original.id, originalRoad]]);
   const cameraOptions = new Map([['registered-direction', originalOption]]);
   const faultSimulation = createCctvFaultSimulation();
+  const pickerState = createCameraPickerState([original], roadSites), pickerWarnings = new Map();
+  const cameraPicker = {
+    setCameras(next) { pickerState.setCameras(next); for(const id of pickerWarnings.keys()) {
+      if(!next.some(camera=>camera.id===id))pickerWarnings.delete(id);
+    } },
+    setDirectionWarning(id, directionId, fault) {
+      assert.equal(roadSites.get(id).directions.some(direction=>direction.id===directionId),true);
+      if(fault.warning)pickerWarnings.set(id,fault.mode);else pickerWarnings.delete(id);
+    },
+  };
   const drawn = new Map();
-  const context = { $, document: doc, cameras: [original], cameraLabels, roadSites, cameraOptions, faultSimulation,
+  const context = { $, document: doc, cameras: [original], cameraLabels, roadSites, cameraOptions, faultSimulation, cameraPicker,
     createVirtualCameraState, virtualCameraView, crypto: { randomUUID: () => 'integration-session' },
     site: { bounds: [-30, -30, 30, 30], buildings: [] },
     view: { getPlacementRoads: () => roads }, virtualCameraState: null,
@@ -57,10 +69,10 @@ function fixture() {
   runInNewContext(source.slice(start, end) + '\nthis.syncInstalledCameras=syncInstalledCameras;this.refreshCameraFaultLabel=refreshCameraFaultLabel;', context);
   const failures = [];
   const ui = bindCctvFaultControls({ root, simulation: faultSimulation,
-    onChange: siteId => context.refreshCameraFaultLabel(siteId), onFailure: error => failures.push(error) });
+    onChange: (siteId,directionId,fault) => {context.refreshCameraFaultLabel(siteId);cameraPicker.setDirectionWarning(siteId,directionId,fault);}, onFailure: error => failures.push(error) });
   const state = context.virtualCameraState, sync = context.syncInstalledCameras;
   const selected = record => ui.selectView(record ? { siteId: record.id, directionId: `${record.id}-direction-1`,
-    number: record.number, directionNumber: 1 } : null);
+    number: record.number, directionNumber: 1, displayName:`가상 CCTV ${record.display_number}` } : null);
   const add = () => {
     const record = state.add([0, 0], 0, value => sync([...state.list(), value])).record;
     selected(record); return record;
@@ -68,7 +80,7 @@ function fixture() {
   const remove = record => { const result = state.remove(record.id, () => sync(state.list().filter(item => item.id !== record.id))); selected(null); return result; };
   const undo = () => { const result = state.undo(records => sync(records)); selected(result.record); return result; };
   const label = record => cameraLabels.find(entry => entry.camera.id === record.id)?.el;
-  return { state, drawn, faultSimulation, get, add, remove, undo, selected, label, failures,
+  return { state, drawn, faultSimulation, get, add, remove, undo, selected, label, failures, pickerState, pickerWarnings,
     originals: () => ({ camera: cameraLabels[0].camera, road: roadSites.get(original.id), option: cameraOptions.get('registered-direction'), label: originalLabel.textContent }),
     originalValues: { camera: original, road: originalRoad, option: originalOption, label: 'GCTV 1' } };
 }
@@ -79,10 +91,12 @@ for (const [button, mode] of [['fault-offline', 'camera_offline'], ['fault-dirty
     const fault = f.faultSimulation.get(record.id, `${record.id}-direction-1`);
     assert.equal(fault.mode, mode);
     assert.equal(f.label(record).dataset.faultMode, mode);
+    assert.equal(f.pickerWarnings.get(record.id),mode);
     assert.match(f.get('fault-summary').textContent, /장애 1화면/);
     assert.equal(f.remove(record).ok, true);
     assert.equal(f.drawn.has(record.id), false);
     assert.equal(f.label(record), undefined);
+    assert.equal(f.pickerWarnings.has(record.id),false);
     assert.equal(f.faultSimulation.snapshot().length, 0);
     assert.equal(f.get('fault-summary').hidden, true);
     assert.equal(f.get('fault-map-alert').hidden, true);
@@ -91,6 +105,7 @@ for (const [button, mode] of [['fault-offline', 'camera_offline'], ['fault-dirty
     assert.equal(f.faultSimulation.get(record.id, `${record.id}-direction-1`).mode, mode);
     assert.equal(f.label(record).dataset.faultMode, mode);
     assert.equal(f.label(record).dataset.faultCount, '1');
+    assert.equal(f.pickerWarnings.get(record.id),mode);
     assert.match(f.label(record).textContent, /! 1화면/);
     assert.equal(f.get('fault-summary').hidden, false);
     assert.equal(f.get('fault-preview-badge').hidden, false);
@@ -112,6 +127,26 @@ test('삭제/Undo 뒤 정상 복구한 CCTV를 다시 삭제해도 예전 고장
   assert.notEqual(second.id, first.id); assert.equal(second.number, first.number + 1);
   assert.equal(f.faultSimulation.get(second.id, `${second.id}-direction-1`).mode, 'normal');
   assert.equal(f.label(second).dataset.faultMode, 'normal');
+});
+
+test('실제 설치 동기화는 등록 주소를 보존하며 표시 번호로 검색하고 삭제·Undo를 반영한다',()=>{
+  const f=fixture();
+  f.pickerState.setQuery('CCTV 1');
+  assert.equal(f.pickerState.snapshot().totalMatches,0);
+  const first=f.add();
+  assert.equal(first.display_number,1);
+  assert.equal(f.label(first).textContent,'가상 CCTV 1');
+  assert.match(f.get('fault-scope').textContent,/^가상 CCTV 1 화면/);
+  assert.deepEqual(f.pickerState.snapshot().entries.map(entry=>entry.cameraId),[first.id]);
+  f.pickerState.setQuery('1');
+  assert.deepEqual(f.pickerState.snapshot().entries.map(entry=>entry.cameraId),['registered-site',first.id]);
+  f.pickerState.setQuery('등록 주소');
+  assert.equal(f.pickerState.snapshot().totalMatches,0);
+  f.pickerState.setQuery('CCTV 1');f.remove(first);
+  assert.equal(f.pickerState.snapshot().totalMatches,0);
+  f.undo();
+  assert.deepEqual(f.pickerState.snapshot().entries.map(entry=>entry.cameraId),[first.id]);
+  assert.deepEqual(f.originals(),f.originalValues);
 });
 
 test('다른 CCTV 장애를 보존하고 삭제한 설치의 경고만 집계에서 제거한다', () => {

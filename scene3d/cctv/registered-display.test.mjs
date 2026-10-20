@@ -142,10 +142,11 @@ test("capture selection is an independent trial snapshot and hides only the disp
   assert.throws(() => display.getSelectedCapture(), /정리된 CCTV/);
 });
 
-function virtualFixture(number = 105, position = [10, 20], heading = 0) {
+function virtualFixture(number = 105, position = [10, 20], heading = 0, displayNumber = Math.max(1, number - 104)) {
   const id = `user-cctv:session-a:${number}`, directionId = `${id}:1`;
-  const camera = { id, label: `설치 CCTV ${number}`, position: [...position], lonlat: null,
-    source_feature_index: null, position_status: "USER_PLACED_VIRTUAL", session_id: "session-a", gctv_number: number };
+  const camera = { id, label: `가상 CCTV ${displayNumber}`, position: [...position], lonlat: null,
+    source_feature_index: null, position_status: "USER_PLACED_VIRTUAL", session_id: "session-a", gctv_number: number,
+    display_number: displayNumber };
   const direction = { id: directionId, position: [...position], heading_deg: heading, label: "사용자 지정",
     source_road_ids: [], evidence: { heading_basis: "USER_ROTATED" } };
   const roadSite = { trial_position: [...position], directions: [direction],
@@ -164,10 +165,14 @@ test("user-installed camera shares optics and capture exclusion without claiming
   assert.deepEqual(capture.config.position, [10, 20]);
   assert.deepEqual(capture.camera.position.toArray(), [10, 5, -20]);
   assert.deepEqual(capture.installation, { kind: "USER_PLACED_VIRTUAL", session_id: "session-a", number: 105,
-    position_status: "USER_PLACED_VIRTUAL" });
+    display_number: 1, display_name: "가상 CCTV 1", position_status: "USER_PLACED_VIRTUAL" });
   capture.installation.number = 999;
+  capture.installation.display_number = 999;
+  capture.installation.display_name = "가상 CCTV 999";
   capture.config.position[0] = 999;
   assert.equal(display.getSelectedCapture().installation.number, 105);
+  assert.equal(display.getSelectedCapture().installation.display_number, 1);
+  assert.equal(display.getSelectedCapture().installation.display_name, "가상 CCTV 1");
   assert.deepEqual(display.getSelectedCapture().config.position, [10, 20]);
   assert.equal(h.objects((object) => object.name === `${f.camera.id}:original-gis-position`).length, 0);
   assert.equal(h.scene.children[0].userData.excludeFromCctvCapture, true);
@@ -224,6 +229,7 @@ test("invalid updates preserve the previous installation and selected camera", (
     (input) => { input.camera.position_status = "GIS_POSITION_UNVERIFIED"; },
     (input) => { input.camera.session_id = "another-session"; },
     (input) => { input.camera.gctv_number++; },
+    (input) => { input.camera.display_number++; },
     (input) => { input.direction.id += ":other"; },
   ];
   for (const mutate of badInputs) {
@@ -235,6 +241,32 @@ test("invalid updates preserve the previous installation and selected camera", (
     assert.deepEqual(actual.pose, before.pose);
     assert.deepEqual(actual.installation, before.installation);
   }
+  display.dispose();
+});
+
+test("virtual display numbers may match registered GCTV numbers but must be positive and unique among installations", () => {
+  const h = harness(), original = fixture(), f = virtualFixture();
+  const display = h.create([original.camera], original.roadSites);
+  // 등록 GCTV 1과 가상 CCTV 1이 공존해도 저장 번호 1과 105는 분리한다.
+  display.addVirtualCamera(f.camera, f.roadSite);
+  display.select(f.camera.id, f.direction.id);
+  const before = display.getSelectedCapture();
+  for (const displayNumber of [undefined, null, 0, -1, 1.5, NaN, Infinity, 1000000, "2"]) {
+    const invalid = virtualFixture(106, [12, 20], 0, displayNumber);
+    // undefined는 함수 기본값을 적용하므로 잘못된 DTO를 직접 만든다.
+    invalid.camera.display_number = displayNumber;
+    assert.throws(() => display.addVirtualCamera(invalid.camera, invalid.roadSite));
+    const changed = virtualFixture();
+    changed.camera.display_number = displayNumber;
+    assert.throws(() => display.updateVirtualCamera(changed.camera, changed.roadSite));
+    assert.deepEqual(display.getSelectedCapture().installation, before.installation);
+  }
+  const duplicate = virtualFixture(106, [12, 20], 0, 1);
+  assert.throws(() => display.addVirtualCamera(duplicate.camera, duplicate.roadSite), /이미 표시/);
+  const second = virtualFixture(106, [12, 20], 0, 2);
+  display.addVirtualCamera(second.camera, second.roadSite);
+  assert.equal(h.markers().length, original.directions.length + 2);
+  assert.equal(display.getSelectedCapture().directionId, before.directionId);
   display.dispose();
 });
 

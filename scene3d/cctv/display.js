@@ -209,6 +209,7 @@ export function createCctvDisplay({ THREE, scene, renderer }, { cameras, roadSit
     if (!text(camera?.id) || registeredSites.has(camera.id)) throw new Error("등록 GIS CCTV는 설치 편집으로 변경할 수 없습니다.");
     if (camera.position_status !== "USER_PLACED_VIRTUAL" || !text(camera.session_id)
         || !Number.isInteger(camera.gctv_number) || camera.gctv_number < 1 || camera.gctv_number > 999999
+        || !Number.isInteger(camera.display_number) || camera.display_number < 1 || camera.display_number > 999999
         || !pair(camera.position) || !text(camera.label)
         || camera.source_feature_index !== null || camera.lonlat !== null) {
       throw new TypeError("사용자 설치 CCTV의 식별자·출처·위치를 확인해 주세요.");
@@ -226,13 +227,15 @@ export function createCctvDisplay({ THREE, scene, renderer }, { cameras, roadSit
     }
     const config = trialSettings(direction);
     return { direction, config, installation: { kind: "USER_PLACED_VIRTUAL", session_id: camera.session_id,
-      number: camera.gctv_number, position_status: camera.position_status } };
+      number: camera.gctv_number, display_number: camera.display_number, display_name: `가상 CCTV ${camera.display_number}`,
+      position_status: camera.position_status } };
   }
 
   function addVirtualCamera(camera, roadSite) {
     const input = virtualInput(camera, roadSite);
     if (registeredNumbers.has(camera.gctv_number) || virtualCameras.has(camera.id) || settings.has(input.direction.id)
-        || [...virtualCameras.values()].some((entry) => entry.installation.number === camera.gctv_number)) {
+        || [...virtualCameras.values()].some((entry) => entry.installation.number === camera.gctv_number
+          || entry.installation.display_number === camera.display_number)) {
       throw new Error("이미 표시한 CCTV 지점·방향·번호입니다.");
     }
     // 동적 생성은 별도 트리에서 준비한다. 실패해도 원본 표식과 선택 카메라는 보존한다.
@@ -271,6 +274,7 @@ export function createCctvDisplay({ THREE, scene, renderer }, { cameras, roadSit
     const input = virtualInput(camera, roadSite), entry = virtualCameras.get(camera.id);
     if (!entry) throw new Error("설치한 CCTV를 찾을 수 없습니다.");
     if (input.direction.id !== entry.directionId || input.installation.number !== entry.installation.number
+        || input.installation.display_number !== entry.installation.display_number
         || input.installation.session_id !== entry.installation.session_id) {
       throw new Error("설치한 CCTV의 지점·방향·번호·세션 식별자는 변경할 수 없습니다.");
     }

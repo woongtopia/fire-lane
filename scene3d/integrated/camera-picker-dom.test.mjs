@@ -149,7 +149,7 @@ function fixture(t, directionCounts = [4, 2, 0], cameraCount = 3) {
     onSelect(selection, options) { selections.push({selection, ...options}); }});
   t.after(() => picker.dispose());
   return {
-    doc, body, root, directionRoot, card, collapse, vehicle, keyTarget, elements, picker, selections,
+    doc, body, root, directionRoot, card, collapse, vehicle, keyTarget, elements, picker, selections, cameras, roadSites,
     siteButton(id) {
       return elements['camera-results'].querySelectorAll('button').find((button) => button.dataset.cameraId === id);
     },
@@ -197,37 +197,36 @@ test('separate preview container renders numbered compass buttons and handles ne
   assert.equal(f.doc.activeElement, f.chosen(), 'focus follows the recreated selected direction');
 });
 
-test('the list starts closed and an explicit unique search selects the site and remembered direction', (t) => {
+test('a unique search opens only its result and waits for an explicit click before navigation', (t) => {
   const f = fixture(t), disclosure = f.elements['camera-results-disclosure'];
   assert.equal(disclosure.open, false);
-  assert.equal(f.elements['camera-search-submit'].disabled, false);
-  f.search('첫길');
-  assert.equal(f.selections.length, 0, 'typing never selects a unique result');
-  assert.equal(disclosure.open, false, 'typing does not open the list');
+  f.search('GCTV 1');
+  assert.equal(disclosure.open, true);
+  assert.equal(f.elements['camera-results'].children.length, 1);
+  assert.equal(f.selections.length, 0);
   assert.equal(f.submit().defaultPrevented, true);
+  assert.equal(f.selections.length, 0, 'submit shows results before moving the camera');
+  assert.equal(disclosure.open, true);
+  bubble(f.siteButton('site-alpha'), 'click');
   assert.equal(f.selections.at(-1).selection.siteId, 'site-alpha');
   assert.equal(f.selections.at(-1).focusSite, true);
-  assert.equal(f.doc.activeElement, f.chosen());
   assert.equal(disclosure.open, false);
-
   bubble(f.direction(3), 'click');
-  f.search('GCTV 2-2');
-  f.submit();
-  assert.equal(f.selections.at(-1).selection.directionIndex, 0, 'the query does not replace remembered direction rules');
-  f.search('GCTV 1');
-  f.submit();
-  assert.equal(f.selections.at(-1).selection.directionIndex, 3, 'returning to a site restores its direction');
+  f.search('GCTV 2-2'); f.submit(); bubble(f.siteButton('site-beta'), 'click');
+  assert.equal(f.selections.at(-1).selection.directionIndex, 0, 'query does not change remembered direction');
+  f.search('GCTV 1'); f.submit(); bubble(f.siteButton('site-alpha'), 'click');
+  assert.equal(f.selections.at(-1).selection.directionIndex, 3);
 });
 
 test('ambiguous or empty submission opens the list without selecting and a chosen result closes it', (t) => {
   const f = fixture(t), disclosure = f.elements['camera-results-disclosure'];
-  f.search('시험시');
+  f.search('GCTV');
   f.submit();
   assert.equal(disclosure.open, true);
   assert.equal(f.selections.length, 0);
   assert.match(f.elements['camera-result-count'].textContent, /3곳.*목록/);
   assert.equal(f.doc.activeElement, f.elements['camera-search']);
-  f.search('첫길');
+  f.search('GCTV 1');
   assert.equal(disclosure.open, true, 'typing preserves the user-opened list');
   assert.equal(f.selections.length, 0);
   bubble(f.siteButton('site-alpha').querySelector('strong'), 'click');
@@ -265,7 +264,7 @@ test('zero results and a directionless unique result explain the failure without
 
 test('IME confirmation Enter cannot submit, including the Safari keyCode 229 order', (t) => {
   const f = fixture(t), input = f.elements['camera-search'];
-  f.search('첫길');
+  f.search('GCTV 1');
   bubble(input, 'compositionstart');
   assert.equal(bubble(input, 'keydown', {key: 'Enter', isComposing: true}).defaultPrevented, true);
   assert.equal(f.submit().defaultPrevented, true);
@@ -276,14 +275,18 @@ test('IME confirmation Enter cannot submit, including the Safari keyCode 229 ord
   assert.equal(f.selections.length, 0);
   assert.equal(bubble(input, 'keydown', {key: 'Enter', keyCode: 13}).defaultPrevented, false);
   f.submit();
-  assert.equal(f.selections.length, 1, 'a later confirmed search may select');
+  assert.equal(f.selections.length, 0, 'a later confirmed search still waits for a result click');
+  bubble(f.siteButton('site-alpha'), 'click');
+  assert.equal(f.selections.length, 1);
 });
 
 test('submitting synchronizes the current input and clearing returns to a closed list', (t) => {
   const f = fixture(t), disclosure = f.elements['camera-results-disclosure'];
   f.elements['camera-search'].value = 'GCTV 2';
   f.submit();
-  assert.equal(f.selections.at(-1).selection.siteId, 'site-beta', 'submit reads the input even without an input event');
+  assert.equal(f.elements['camera-results'].children.length, 1);
+  assert.ok(f.siteButton('site-beta'), 'submit reads the input even without an input event');
+  assert.equal(f.selections.length, 0);
   const count = f.selections.length;
   disclosure.open = true;
   bubble(f.elements['camera-clear'], 'click');
@@ -326,7 +329,7 @@ test('six and twelve directions keep every branch selectable with only existing 
   for (const code of ['Digit0', 'Digit10', 'Numpad0']) {
     assert.equal(f.key(code, f.body).defaultPrevented, false);
   }
-  f.search('첫길');
+  f.search('GCTV 1');
   assert.equal(f.key('Digit9').defaultPrevented, false, 'Shift+9 must not interrupt search typing');
   assert.equal(f.chosen(), chosen);
   assert.equal(f.selections.length, selections);
@@ -381,7 +384,7 @@ test('typing a search preserves direction nodes and selection while blocking sho
   const buttons = [...f.directionRoot.children];
   const count = f.selections.length;
   f.elements['camera-results'].scrollTop = 75;
-  f.search('둘길');
+  f.search('GCTV 2');
   assert.deepEqual(f.directionRoot.children, buttons, 'filtering does not recreate direction buttons');
   assert.equal(f.doc.activeElement, f.elements['camera-search']);
   assert.equal(f.chosen(), buttons[2]);
@@ -409,11 +412,11 @@ test('site changes restore each direction remembered before filtering', (t) => {
   const f = fixture(t);
   f.picker.selectSite('site-alpha');
   bubble(f.direction(3), 'click');
-  f.search('둘길');
+  f.search('GCTV 2');
   bubble(f.siteButton('site-beta').querySelector('strong'), 'click');
   assert.equal(f.selections.at(-1).selection.directionIndex, 0);
   bubble(f.direction(1), 'click');
-  f.search('첫길');
+  f.search('GCTV 1');
   bubble(f.siteButton('site-alpha').querySelector('strong'), 'click');
   assert.equal(f.selections.at(-1).selection.directionIndex, 3);
   assert.equal(f.chosen().querySelector('strong').textContent, 'GCTV 1-4');
@@ -451,7 +454,7 @@ test('cleanup disables only picker and direction controls and removes only its l
   assert.equal(f.directionRoot.listenerCount('click'), 0);
 
   assert.equal(f.key('Digit2', f.body).defaultPrevented, false);
-  f.search('둘길');
+  f.search('GCTV 2');
   f.submit();
   bubble(f.direction(1), 'click');
   bubble(f.vehicle, 'click');
@@ -503,7 +506,7 @@ test('one direction warning preserves selection, focus, scroll and disclosure wi
     assert.equal(button.getAttribute('aria-label').includes(reason), i === 2);
     assert.equal(button.children.length, 2);
   }
-  f.search('첫길');
+  f.search('GCTV 1');
   assert.ok(f.siteButton('site-alpha').title.includes(reason), 'warning owns a snapshot of its reason');
   assert.equal(f.selections.length, selections);
 });
@@ -540,7 +543,7 @@ test('direction warnings stay isolated by site across filtering and remembered d
   bubble(f.direction(3), 'click');
   setFault(f, 'site-alpha', 1, 'camera_offline');
   const originalDirections = [...f.directionRoot.children];
-  f.search('둘길');
+  f.search('GCTV 2');
   setFault(f, 'site-beta', 2, 'lens_obscured', '합성 렌즈 오염');
   assert.deepEqual(f.directionRoot.children, originalDirections, 'other-site warnings do not recreate directions');
   assert.match(f.siteButton('site-beta').querySelector('strong').textContent, /! 장애 1화면/);
@@ -643,4 +646,59 @@ test('direction warning updates after disposal leave DOM and selection untouched
   assert.equal(f.chosen().disabled, true);
   assert.equal(f.chosen().dataset.faultMode, 'camera_offline');
   assert.equal(f.selections.length, selections);
+});
+
+
+test('addresses remain visible but never become integrated search keywords', (t) => {
+  const f = fixture(t);
+  assert.equal(f.siteButton('site-alpha').querySelector('small').textContent, '시험시 첫길 10');
+  for (const query of ['첫길', '시험시', '10']) {
+    f.search(query); f.submit();
+    assert.equal(f.elements['camera-results'].children.length, 0);
+    assert.equal(f.selections.length, 0);
+  }
+  f.search('1');
+  assert.equal(f.elements['camera-results'].children.length, 1);
+  assert.equal(f.siteButton('site-alpha').querySelector('small').textContent, '시험시 첫길 10');
+});
+
+test('dynamic installed results synchronize selection, removal and warnings without navigation callbacks', (t) => {
+  const f = fixture(t);
+  f.picker.selectSite('site-alpha');
+  bubble(f.direction(3), 'click');
+  const calls = f.selections.length;
+  const camera = {id: 'virtual-105', display_number: 1, gctv_number: 105,
+    position_status: 'USER_PLACED_VIRTUAL', label: '가상 CCTV 1'};
+  f.roadSites.set(camera.id, {directions: [{id: 'virtual-105:direction-1', label: '사용자 지정', heading_deg: 30}]});
+  f.picker.setCameras([...f.cameras, camera]);
+  f.search('1');
+  assert.equal(f.elements['camera-results'].children.length, 2);
+  assert.equal(f.siteButton(camera.id).querySelector('strong').textContent, '가상 CCTV 1 · 1방향');
+  assert.equal(f.siteButton('site-alpha').querySelector('small').textContent, '시험시 첫길 10');
+  f.submit(); assert.equal(f.selections.length, calls);
+  assert.equal(f.picker.syncSelection(camera.id), true);
+  assert.equal(f.siteButton(camera.id).getAttribute('aria-pressed'), 'true');
+  assert.equal(f.selections.length, calls);
+  assert.equal(setFault(f, camera.id, 1, 'camera_offline'), true);
+  assert.ok(f.siteButton(camera.id).title.includes('가상 CCTV 1-1 고장'));
+  f.picker.setCameras(f.cameras);
+  assert.equal(f.siteButton(camera.id), undefined);
+  assert.equal(f.directionRoot.children.length, 0);
+  assert.equal(setFault(f, camera.id, 1, 'camera_offline'), false);
+  f.picker.setCameras([...f.cameras, camera]);
+  assert.equal(f.siteButton(camera.id).dataset.faultMode, undefined);
+  f.picker.syncSelection(camera.id);
+  f.roadSites.set(camera.id, {directions: [{id: 'virtual-105:direction-1', label: '사용자 지정', heading_deg: 90}]});
+  f.picker.setCameras([...f.cameras, camera]);
+  assert.equal(f.direction(0).querySelector('small').textContent, '사용자 지정 · 90.0°');
+  f.picker.syncSelection(null);
+  assert.equal(f.directionRoot.children.length, 0);
+  f.picker.selectSite('site-alpha');
+  assert.equal(f.selections.at(-1).selection.directionIndex, 3);
+  f.search('CCTV 1');
+  f.directionRoot.hidden = true;
+  bubble(f.siteButton(camera.id), 'click');
+  assert.equal(f.doc.activeElement, f.elements['camera-search'], 'a hidden virtual direction panel cannot receive focus');
+  assert.equal(f.selections.at(-1).selection.siteId, camera.id);
+  assert.equal(f.selections.at(-1).focusSite, true);
 });

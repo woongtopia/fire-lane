@@ -56,7 +56,7 @@ export function createVirtualCameraState({ roads, firstNumber, sessionId, bounds
   }
   const sceneBounds = bounds?.slice(), buildingExteriors = copyBuildingExteriors(buildings);
   const records = new Map(), history = createHistory();
-  let roadPlacement = createRoadPlacement(roads), nextNumber = firstNumber, applying = false;
+  let roadPlacement = createRoadPlacement(roads), nextNumber = firstNumber, nextDisplayNumber = 1, applying = false;
   const busy = () => failure("VIEW_UPDATE_IN_PROGRESS", "CCTV 화면 갱신을 마친 뒤 다시 조작해 주세요.");
   const unknown = () => failure("UNKNOWN_VIRTUAL_CAMERA", "현재 설치한 가상 CCTV를 선택해 주세요.");
 
@@ -91,13 +91,16 @@ export function createVirtualCameraState({ roads, firstNumber, sessionId, bounds
     const result = check(position);
     if (!result.ok) return result;
     if (nextNumber > 999999) return failure("CAMERA_NUMBER_EXHAUSTED", "이 세션에서 사용할 CCTV 번호를 모두 사용했습니다.");
+    // 저장 번호는 기존 GCTV와 분리하고, 화면에서 보이는 가상 CCTV 번호만 1부터 시작한다.
     const record = immutableRecord({ id: `virtual-cctv-${sessionId}-${nextNumber}`, number: nextNumber,
+      display_number: nextDisplayNumber,
       session_id: sessionId, position, heading_deg: heading });
     const applied = applyView(apply, record);
     if (!applied.ok) return applied;
     history.record(EDIT_KIND.ADD, null, record, records.size);
     records.set(record.id, record);
     nextNumber++;
+    nextDisplayNumber++;
     return { ok: true, record: copy(record), changed: true };
   }
 

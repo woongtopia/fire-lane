@@ -47,6 +47,11 @@ export function buildPreviewDetails({ camera, direction, title, number, roadSite
     ["시야 표시 끝거리", `${finite(config.preview_depth_m)} m · 광축 기준`],
   ];
   if (camera.position_status === "USER_PLACED_VIRTUAL") {
+    if (!Number.isInteger(camera.display_number) || camera.display_number < 1) {
+      throw new TypeError("가상 CCTV 표시 번호는 양의 정수여야 합니다.");
+    }
+    const displayName = `가상 CCTV ${camera.display_number}`;
+    settingsRows[0] = ["선택한 가상 CCTV 방향", title];
     return {
       title, site: camera.label,
       screenLabel: `${title} · 도로 위에 사용자가 설치한 CCTV 가상 화면`,
@@ -55,7 +60,7 @@ export function buildPreviewDetails({ camera, direction, title, number, roadSite
       positionNote: "사용자 지정 설치 위치 · 현재 표시 도로면 기준. 실제 CCTV 설치 위치나 현장 측량값이 아닙니다.",
       settingsRows,
       sourceRows: [
-        ["표시명 / 출처", `GCTV ${number} · 사용자 설치 가상 CCTV`],
+        ["표시명 / 출처", `${displayName} · 사용자 설치`],
         ["위치 상태", "USER_PLACED_VIRTUAL · 현재 표시 도로면 위에 사용자 지정"],
         ["로컬 동, 북 (m)", originalPosition],
         ["촬영 위치 (동, 북 m)", trialPosition],

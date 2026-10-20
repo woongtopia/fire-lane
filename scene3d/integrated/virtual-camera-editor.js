@@ -4,8 +4,11 @@ import { groundToWorldXYZ } from '../view/ground-frame.js';
 import { showRotateHandle } from '../view/rotate-handle.js';
 
 export function virtualCameraView(record) {
-  const camera = { id: record.id, gctv_number: record.number, session_id: record.session_id,
-    position: record.position.slice(), label: `사용자 설치 · GCTV ${record.number}`,
+  if (!Number.isInteger(record.display_number) || record.display_number < 1) {
+    throw new TypeError('가상 CCTV 표시 번호는 양의 정수여야 합니다.');
+  }
+  const camera = { id: record.id, gctv_number: record.number, display_number: record.display_number, session_id: record.session_id,
+    position: record.position.slice(), label: `가상 CCTV ${record.display_number}`,
     position_status: 'USER_PLACED_VIRTUAL', source_feature_index: null, lonlat: null };
   const direction = { id: `${record.id}-direction-1`, position: record.position.slice(),
     heading_deg: record.heading_deg, label: '사용자 지정', source_road_ids: [],
@@ -71,7 +74,7 @@ export function bindVirtualCameraEditor({ THREE, view, display, state, root, key
     list.replaceChildren(placeholder, ...records.map(record => {
       const option = doc.createElement('option');
       option.value = record.id;
-      option.textContent = `GCTV ${record.number} · ${record.heading_deg}°`;
+      option.textContent = `가상 CCTV ${record.display_number} · ${record.heading_deg}°`;
       return option;
     }));
     list.value = selected ?? '';
@@ -116,7 +119,7 @@ export function bindVirtualCameraEditor({ THREE, view, display, state, root, key
     cancel(); selected = id;
     const record = state.get(id);
     showHandle(record); renderUi(); onSelect(record); view.render();
-    say(`GCTV ${record.number} 선택 · 초록 삼각형 우클릭 드래그로 회전 · 본체를 끌어 이동`);
+    say(`가상 CCTV ${record.display_number} 선택 · 초록 삼각형 우클릭 드래그로 회전 · 본체를 끌어 이동`);
     return true;
   }
   function deselect() {
