@@ -40,6 +40,7 @@ import argparse
 import ipaddress
 import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -151,11 +152,12 @@ def worker_python() -> list[str]:
     return ["py", "-3.12"] if os.name == "nt" else [sys.executable]
 
 
-def _start_worker(command: list[str]) -> subprocess.Popen:
+def _start_worker(command: list[str], *, new_session: bool = False) -> subprocess.Popen:
     try:
         return subprocess.Popen(
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             shell=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            start_new_session=new_session,
             env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "HF_HUB_OFFLINE": "1",
                  "TRANSFORMERS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1"},
         )
@@ -238,6 +240,15 @@ class ReusableSegmentationWorker:
         if process is None:
             return
         tree_failed = False
+        if os.name == "posix":
+            # Reusable workers own a separate session. The group can still hold
+            # pipe-owning children after its launcher has already exited.
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass  # The whole worker group has already exited.
+            except OSError as exc:
+                raise self._cleanup_error() from exc
         if process.poll() is None:
             if os.name == "nt":
                 # A Windows venv/py launcher can own the actual Python child.
@@ -304,7 +315,7 @@ class ReusableSegmentationWorker:
                 if self.process is not None and self.process.poll() is not None:
                     self._stop_locked()
                 if self.process is None:
-                    self.process = _start_worker(self.command)
+                    self.process = _start_worker(self.command, new_session=os.name == "posix")
                 process = self.process
             finished = threading.Event()
             reply = []

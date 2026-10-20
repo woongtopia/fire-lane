@@ -12,8 +12,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.fixture(scope="module")
-def configurations(tmp_path_factory):
+@pytest.fixture(scope="module", params=["1000", None], ids=["configured", "missing-wait-limit"])
+def configurations(tmp_path_factory, request):
     docker = shutil.which("docker")
     if docker is None:
         pytest.skip("Compose 구성 검사에는 Docker CLI가 필요합니다.")
@@ -22,7 +22,9 @@ def configurations(tmp_path_factory):
     env = {key: value for key, value in os.environ.items() if not key.startswith((
         "COMPOSE_", "FIRELANE_", "FIRE_LANE_", "AWS_",
     ))}
-    env["FIRELANE_API_IDEMPOTENCY_WAIT_MS"] = "1000"  # 로컬 시험값
+    # 미설정이어도 web/db 구성 해석은 유지하고 API 실행만 오류로 멈춘다.
+    if request.param is not None:
+        env["FIRELANE_API_IDEMPOTENCY_WAIT_MS"] = request.param  # 로컬 시험값
     # 호스트 인증 경로가 컨테이너 설정에 스며들면 안 된다.
     env["AWS_SHARED_CREDENTIALS_FILE"] = "/host-private/synthetic-credentials"
     command = [docker, "compose", "--env-file", str(empty_env), "-f", "docker-compose.yml"]
@@ -43,6 +45,11 @@ def test_web_healthcheck_uses_ipv4_loopback(configurations):
         assert config["services"]["web"]["healthcheck"]["test"] == [
             "CMD", "wget", "-qO-", "http://127.0.0.1/",
         ]
+
+
+def test_api_does_not_restart_after_configuration_error(configurations):
+    for config in configurations:
+        assert config["services"]["api"]["restart"] == "no"
 
 
 def test_storage_overlay_preserves_db_and_api_execution_settings(configurations):

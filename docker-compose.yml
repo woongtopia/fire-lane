@@ -68,7 +68,8 @@ services:
       context: .
       dockerfile: infra/api/Dockerfile
     profiles: ["api"]
-    restart: unless-stopped
+    # 로컬 설정 오류는 멈춰서 확인한다. 수정 뒤 운영자가 다시 실행한다.
+    restart: "no"
     ports:
       - "127.0.0.1:${FIRELANE_API_PORT:-8001}:8001"
     depends_on:

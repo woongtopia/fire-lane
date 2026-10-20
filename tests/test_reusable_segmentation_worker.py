@@ -4,10 +4,12 @@ from __future__ import annotations
 import io
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 import segment_photo as preview
@@ -194,7 +196,14 @@ def test_kill_permission_error_closes_service_and_blocks_reuse_or_respawn(monkey
     def unexpected_start(*args, **kwargs):
         pytest.fail("an uncleanly stopped worker must not start or probe another process")
 
+    def denied_killpg(pid, sig):
+        assert (pid, sig) == (424242, signal.SIGKILL)
+        calls.append("killpg")
+        raise PermissionError("PRIVATE_PROCESS_DETAILS")
+
     monkeypatch.setattr(serve.subprocess, "run", denied_taskkill)
+    if os.name == "posix":
+        monkeypatch.setattr(serve.os, "killpg", denied_killpg)
     monkeypatch.setattr(serve, "_start_worker", unexpected_start)
     service = serve.LocalSegmentationService()
     worker = service._analysis_worker
@@ -213,7 +222,7 @@ def test_kill_permission_error_closes_service_and_blocks_reuse_or_respawn(monkey
     with pytest.raises(serve.LocalAnalysisError) as close_error:
         service.close()
     assert close_error.value.status == 503
-    assert calls == (["taskkill", "kill"] if os.name == "nt" else ["kill"])
+    assert calls == (["taskkill", "kill"] if os.name == "nt" else ["killpg"])
 
 
 def test_close_interrupts_blocked_request_and_prevents_respawn(reusable_worker):
@@ -292,8 +301,8 @@ os._exit(0)
     launches = []
     real_start = serve._start_worker
 
-    def count_launch(command):
-        process = real_start(command)
+    def count_launch(command, **kwargs):
+        process = real_start(command, **kwargs)
         launches.append(process)
         return process
 
@@ -362,6 +371,100 @@ os._exit(0)
             worker.close()
         except serve.LocalAnalysisError:
             pass  # Cleanup failure intentionally keeps this service permanently closed.
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX worker process groups")
+@pytest.mark.parametrize("launcher_exits", [False, True])
+@pytest.mark.parametrize("stop", ["timeout", "close"])
+def test_posix_wrapper_children_are_stopped(tmp_path, launcher_exits, stop):
+    """A non-exec launcher must not leave a pipe-owning child after cleanup."""
+    marker = tmp_path / "synthetic-child-ready.txt"
+    pid_file = tmp_path / "synthetic-child.pid"
+    launcher = """
+import os, subprocess, sys, time
+from pathlib import Path
+child = subprocess.Popen(
+    [sys.executable, '-B', '-u', '-c', sys.argv[1], sys.argv[2]],
+    stdin=sys.stdin, stdout=sys.stdout, stderr=sys.stderr,
+)
+Path(sys.argv[3]).write_text(str(child.pid), encoding='ascii')
+if sys.argv[4] == 'exit':
+    while not Path(sys.argv[2]).exists():
+        time.sleep(0.01)
+    os._exit(0)
+child.wait()
+"""
+    worker = serve.ReusableSegmentationWorker([
+        sys.executable, "-B", "-c", launcher, FAKE_WORKER, str(marker), str(pid_file),
+        "exit" if launcher_exits else "wait",
+    ])
+    failures = []
+
+    def request():
+        try:
+            worker.request(b"block", timeout=5 if stop == "close" else 1, max_output=4096)
+        except serve.LocalAnalysisError as error:
+            failures.append(error)
+
+    def alive(pid):
+        try:
+            os.kill(pid, 0)
+            # Minimal containers may not reap orphans promptly. A zombie has
+            # already exited and released its pipes; it is not a live worker.
+            stat = Path(f"/proc/{pid}/stat")
+            if stat.exists() and stat.read_text().rsplit(")", 1)[1].split()[0] == "Z":
+                return False
+        except (ProcessLookupError, FileNotFoundError):
+            return False
+        return True
+
+    thread = threading.Thread(target=request, daemon=True)
+    child_pid = None
+    try:
+        thread.start()
+        deadline = time.monotonic() + 5
+        while not marker.exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert marker.exists(), "synthetic child did not receive the request"
+        child_pid = int(pid_file.read_text(encoding="ascii"))
+        process = worker.process
+        if launcher_exits:
+            process.wait(timeout=5)
+        if stop == "close":
+            worker.close()
+        thread.join(timeout=8)
+        assert not thread.is_alive(), "worker cleanup left an exchange blocked"
+        assert len(failures) == 1
+        assert process.poll() is not None
+        assert worker.process is None and worker._io_thread is None
+        deadline = time.monotonic() + 5
+        while alive(child_pid) and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert not alive(child_pid), "launcher child survived cleanup"
+        if stop == "timeout":
+            assert failures[0].status == 504 and not worker.closed
+            # Use the actual interpreter for the next exchange, not another wrapper.
+            worker.command = [sys.executable, "-B", "-u", "-c", FAKE_WORKER, str(marker)]
+            code, recovered = request_json(worker, b"recovered-photo")
+            assert code == 0 and recovered["value"] == "recovered-photo"
+        else:
+            assert worker.closed
+            with pytest.raises(serve.LocalAnalysisError):
+                worker.request(b"must-not-respawn", timeout=0.1)
+    finally:
+        # Also clean up the exact test child if an assertion fails on old code.
+        if child_pid is None and pid_file.exists():
+            child_pid = int(pid_file.read_text(encoding="ascii"))
+        if child_pid is not None:
+            try:
+                os.kill(child_pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        thread.join(timeout=6)
+        try:
+            worker.close()
+        except serve.LocalAnalysisError:
+            pass
 
 
 class ShortReadStream(io.BytesIO):
