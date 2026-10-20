@@ -7,6 +7,7 @@ import { fitGroundPointsDistance } from "../../view/fit-points.js";
 import { createViewNavigation } from "./navigation.js";
 import { syncGroundPanSpeed } from "./pan-scale.js";
 import { createSceneWeather, describeWeather } from "../../weather/weather.js";
+import { createRoadSurfaceWeather } from "../../weather/road-surface.js";
 
 function disposeTree(root) {
   const resources = new Set();
@@ -54,7 +55,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
 
   let renderer, controls, observer, keyboard;
   let appearance = null, clearDaylight = null, appearanceMode = "data";
-  let weather = null, weatherState = describeWeather();
+  let weather = null, roadWeather = null, weatherState = describeWeather();
   let afterRender = typeof onRender === "function" ? onRender : null;
   let disposed = false, rendering = false, lost = false, mode = "perspective";
   let renderAttempts = 0;
@@ -100,6 +101,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     if (!["realistic", "data"].includes(next)) throw new Error("지원하지 않는 표시 방식입니다.");
     if (next === appearanceMode) return;
     weather?.restore();
+    roadWeather?.restore();
     try {
       if (next === "realistic") {
         const cleanup = configureGisDaylight(THREE, { renderer, scene, sun, bounds: gis.bounds, maxHeight: gis.maxHeight });
@@ -125,7 +127,10 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
         if (errors.length) throw new AggregateError(errors, "GIS 자료 색상 복구에 실패했습니다.");
       }
       appearanceMode = next;
-    } finally { weather?.set(weatherState); }
+    } finally {
+      weather?.set(weatherState);
+      roadWeather?.set(weatherState);
+    }
     render();
   }
 
@@ -134,6 +139,18 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     const next = describeWeather(input);
     weather ??= createSceneWeather(THREE, { scene });
     weather.set(next);
+    try {
+      if (["rain", "snow"].includes(next.mode) && next.strength > 0) {
+        roadWeather ??= createRoadSurfaceWeather(THREE, { group: gis.group });
+      }
+      roadWeather?.set(next);
+    } catch (error) {
+      // 새 도로 효과 생성 실패 시 조명과 촬영 조건도 이전 상태에 남긴다.
+      try { weather.set(weatherState); } catch (rollbackError) {
+        throw new AggregateError([error, rollbackError], "도로 날씨 적용과 이전 날씨 복구에 실패했습니다.");
+      }
+      throw error;
+    }
     weatherState = next;
     render();
   }
@@ -286,6 +303,8 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     attempt(() => controls?.dispose());
     attempt(() => renderer?.domElement.removeEventListener("webglcontextlost", contextLost));
     // 먼저 원래 조명·재질·UV를 복구한다. 공유 외형 자원은 해당 소유자가 한 번만 정리한다.
+    attempt(() => roadWeather?.dispose());
+    roadWeather = null;
     attempt(() => weather?.dispose());
     weather = null;
     attempt(() => clearDaylight?.());

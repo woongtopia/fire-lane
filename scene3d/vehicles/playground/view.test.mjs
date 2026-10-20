@@ -71,6 +71,9 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
     constructor() { super("geometry"); this.attributes = {}; }
     setAttribute(name, value) { this.attributes[name] = value; return this; }
     getAttribute(name) { return this.attributes[name]; }
+    getIndex() { return null; }
+    computeVertexNormals() {}
+    computeBoundingSphere() {}
     deleteAttribute(name) { delete this.attributes[name]; }
     setFromPoints(points) {
       return this.setAttribute("position", new Attribute(new Float32Array(points.flatMap((p) => [p.x, p.y, p.z])), 3));
@@ -1098,8 +1101,18 @@ test('날씨는 표시 전환 후 유지되고 맑음·종료 시 재질과 조�
   const resources=f.resources.length;
   view.setWeather({mode:'rain',strength:.8,phase_s:3});
   assert.equal(view.getWeather().mode,'rain');assert.ok(sun.intensity<intensity);assert.ok(material.roughness<roughness);
-  assert.equal(f.resources.length,resources,'날씨 설정은 GPU 자산을 추가하지 않는다');
+  assert.ok(f.resources.length>resources,'도로 날씨는 별도 표시 면을 만들고 원래 GIS 자산은 유지한다');
+  const weatherResources=f.resources.length;
+  view.setWeather({mode:'rain',strength:.8,phase_s:4});
+  assert.equal(f.resources.length,weatherResources,'강수 입자 위상은 도로 도형을 다시 만들지 않는다');
   assert.ok(view.scene.fog.density>0);
+  const applied=view.getWeather(),density=view.scene.fog.density;
+  const BaseGeometry=f.THREE.BufferGeometry;
+  f.THREE.BufferGeometry=class {constructor(){throw new Error('surface allocation failure');}};
+  assert.throws(()=>view.setWeather({mode:'snow',strength:1}),/surface allocation failure/);
+  f.THREE.BufferGeometry=BaseGeometry;
+  assert.equal(view.getWeather(),applied);assert.equal(view.scene.fog.density,density);
+  assert.ok(byRole(f,'weather_road_surface').filter(o=>o.parent).every(o=>o.userData.mode==='rain'));
   const current=view.scene.fog;
   assert.throws(()=>view.setWeather({mode:'storm'}),/날씨/);assert.equal(view.scene.fog,current);
   view.setGisAppearance('data');assert.equal(view.getWeather().mode,'rain');assert.ok(view.scene.fog.density>0);

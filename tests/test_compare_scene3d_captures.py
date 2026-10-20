@@ -271,6 +271,30 @@ def weather_state(mode="rain", *, strength=0.6, phase_s=2) -> dict:
             "mask_semantics": "GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED"}
 
 
+def surface_weather_state(mode="rain", *, strength=0.6) -> dict:
+    state = weather_state(mode, strength=strength)
+    state["revision"] = "synthetic-weather-v2"
+    state["surface"] = {
+        "revision": "road-surface-weather-v1", "seed": 82917,
+        "basis": "ARBITRARY_VISUAL_SURFACE_NOT_MEASURED",
+        "snow": {"distribution": "EDGE_INWARD", "strength": strength if mode == "snow" else 0},
+        "puddles": {"distribution": "FIXED_SEEDED_PATCHES", "strength": strength if mode == "rain" else 0},
+        "parameters": {"snow_edge_fraction_min": 0.02, "snow_edge_fraction_gain": 0.44,
+                       "snow_strength_exponent": 1.5, "snow_ragged_min": 0.78, "snow_segment_m": 2,
+                       "snow_noise_wavelength_m": 8,
+                       "visual_elevation_m": 0.078, "puddle_spacing_m": 18,
+                       "puddle_lateral_width_fraction": 0.28, "puddle_long_radius_min_m": 1.1,
+                       "puddle_long_radius_max_m": 2.8, "puddle_cross_width_fraction": 0.38,
+                       "puddle_cross_radius_min_m": 0.45, "puddle_cross_radius_max_m": 1.25,
+                       "puddle_strength_exponent": 0.5, "puddle_outline_vertices": 32,
+                       "puddle_outline_wobble": 0.08, "puddle_outline_lobes": 3,
+                       "puddle_center_alpha": 0.68, "puddle_edge_alpha": 0.08, "puddle_inner_radius_fraction": 0.72},
+        "changes_gis_geometry": False, "models_drainage": False, "models_snow_depth": False,
+        "mask_semantics": "UNDERLYING_GEOMETRIC_ROAD",
+    }
+    return state
+
+
 def test_legacy_absent_weather_and_explicit_clear_are_the_same_input_condition(tmp_path):
     before = capture(tmp_path, "before")
     after = capture(tmp_path, "after", weather=weather_state("clear"))
@@ -293,7 +317,7 @@ def test_matching_weather_preserves_exact_preset_and_phase_without_claiming_infe
 
 
 @pytest.mark.parametrize(("key", "value"), [
-    ("mode", "snow"), ("strength", 0.8), ("phase_s", 2.1), ("revision", "synthetic-weather-v2"),
+    ("mode", "snow"), ("strength", 0.8), ("phase_s", 2.1), ("revision", "synthetic-weather-variant"),
     ("seed", 1234), ("basis", "ANOTHER_VISUAL_PRESET"),
     ("mask_semantics", "ANOTHER_MASK_SEMANTICS"),
 ])
@@ -319,11 +343,77 @@ def test_different_derived_weather_presets_do_not_silently_compare_as_identical(
 
 
 def test_clear_weather_revision_changes_are_not_hidden_by_legacy_compatibility(tmp_path):
-    changed = weather_state("clear")
-    changed["revision"] = "synthetic-weather-v2"
+    changed = surface_weather_state("clear")
     before, after = capture(tmp_path, "before"), capture(tmp_path, "after", weather=changed)
     report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
     assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["weather"]}
+
+
+@pytest.mark.parametrize("mode", ["clear", "rain", "snow", "fog"])
+def test_surface_weather_preserves_complete_reproducible_condition(tmp_path, mode):
+    weather = surface_weather_state(mode)
+    before, after = capture(tmp_path, "before", weather=weather), capture(tmp_path, "after", weather=weather)
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"] == {"status": "MATCH", "different_fields": []}
+    assert report["cases"]["before"]["conditions"]["weather"] == weather
+    assert report["status"] == "NOT_RUN"
+
+
+@pytest.mark.parametrize("mode", ["clear", "rain", "snow"])
+@pytest.mark.parametrize("key", ["seed", "parameters", "revision"])
+def test_changed_surface_settings_stop_comparison_before_model(tmp_path, monkeypatch, mode, key):
+    original, changed = surface_weather_state(mode), surface_weather_state(mode)
+    if key == "parameters":
+        changed["surface"][key]["puddle_spacing_m"] = 12
+    elif key == "seed":
+        changed["surface"][key] += 1
+    else:
+        changed["surface"][key] = "road-surface-weather-v2"
+    before, after = capture(tmp_path, "before", weather=original), capture(tmp_path, "after", weather=changed)
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda *_: pytest.fail("must not check model"))
+    report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["weather"]}
+    assert report["status"] == "NOT_RUN"
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("seed", True), ("seed", -1), ("revision", ""), ("basis", ""),
+    ("models_drainage", True), ("models_snow_depth", True), ("changes_gis_geometry", 0),
+    ("snow", {"distribution": "EDGE_INWARD", "strength": 0.2}),
+    ("puddles", {"distribution": "FIXED_SEEDED_PATCHES", "strength": True}),
+    ("puddles", {"distribution": "RANDOM_EACH_FRAME", "strength": 0.6}),
+    ("parameters", {}), ("mask_semantics", ""),
+])
+def test_invalid_surface_settings_are_rejected(key, value):
+    weather = surface_weather_state()
+    weather["surface"][key] = value
+    with pytest.raises(comparison.ComparisonError, match="INVALID_WEATHER_SURFACE"):
+        comparison.weather_condition({"weather": weather})
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("snow_edge_fraction_gain", 0.8), ("puddle_spacing_m", 0), ("puddle_spacing_m", True),
+    ("puddle_cross_radius_max_m", 0.2), ("puddle_outline_vertices", 2), ("puddle_outline_lobes", 1.5),
+    ("puddle_edge_alpha", 0.9), ("puddle_center_alpha", 1.5), ("snow_noise_wavelength_m", 0),
+    ("puddle_inner_radius_fraction", 1),
+])
+def test_impossible_surface_parameters_are_rejected(key, value):
+    weather = surface_weather_state()
+    weather["surface"]["parameters"][key] = value
+    with pytest.raises(comparison.ComparisonError, match="INVALID_WEATHER_SURFACE"):
+        comparison.weather_condition({"weather": weather})
+
+
+def test_surface_revision_requires_surface_metadata_and_rejects_nested_nonfinite_values():
+    weather = weather_state()
+    weather["revision"] = "synthetic-weather-v2"
+    with pytest.raises(comparison.ComparisonError, match="INVALID_WEATHER_SURFACE"):
+        comparison.weather_condition({"weather": weather})
+    for field in ["parameters", "new_nested_field"]:
+        weather = surface_weather_state()
+        weather["surface"][field] = {"nested": [float("nan")]}
+        with pytest.raises(comparison.ComparisonError, match="INVALID_WEATHER_METADATA"):
+            comparison.weather_condition({"weather": weather})
 
 
 @pytest.mark.parametrize(("key", "value"), [

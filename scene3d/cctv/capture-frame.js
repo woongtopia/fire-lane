@@ -49,9 +49,11 @@ function renderVisibleRoadMask(THREE, renderer, scene, camera, context) {
       return materials.get(key);
     };
     scene.traverse((object) => {
-      if (["gis_presentation_ground", "trial_ground_display"].includes(object.userData?.role)) {
+      if (object.userData?.weatherSurface === true
+          || ["gis_presentation_ground", "trial_ground_display"].includes(object.userData?.role)) {
         // The neutral background plane is not surveyed ground. Black clear already represents it;
         // adding depth writes to its huge triangles can hide distant roads through depth precision.
+        // Snow/water are appearance overlays: underlying road labels and physical occluders remain.
         hidden.set(object, object.visible);
         object.visible = false;
       } else if (object.isMesh && object.material) {

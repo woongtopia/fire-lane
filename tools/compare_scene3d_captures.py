@@ -25,7 +25,8 @@ SCHEMA = "firelane.synthetic-road-comparison.v1"
 CAPTURE_SCHEMAS = {"firelane.local-cctv-capture.v1", "firelane.local-cctv-capture.v2"}
 SCENE_KEYS = ("kind", "version", "frame", "bounds", "sources", "appearance_mode",
               "base_site_sha256", "base_cameras_sha256", "gis_expansion_sha256", "scope_sha256")
-WEATHER_REVISION = "synthetic-weather-v1"
+LEGACY_WEATHER_REVISION = "synthetic-weather-v1"
+SURFACE_WEATHER_REVISION = "synthetic-weather-v2"
 
 
 class ComparisonError(ValueError):
@@ -104,10 +105,16 @@ def fault_condition(metadata: dict, *, camera: dict | None = None) -> dict:
 
 def weather_condition(metadata: dict) -> dict:
     """Legacy captures use clear weather; nonclear conditions include the exact frozen preset."""
-    clear = {"mode": "clear", "revision": WEATHER_REVISION}
+    clear = {"mode": "clear", "revision": LEGACY_WEATHER_REVISION}
     if "weather" not in metadata:
         return clear
     weather = metadata["weather"]
+    # Nested visual parameters must be valid JSON too, including direct callers that
+    # did not pass through read_json. Never compare two nonfinite/opaque presets.
+    try:
+        json.dumps(weather, allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise ComparisonError("INVALID_WEATHER_METADATA") from exc
     if (not isinstance(weather, dict) or weather.get("schema") != "firelane.virtual-weather.v1"
             or weather.get("source_kind") != "SIMULATION" or weather.get("is_mock") is not True
             or weather.get("is_measured") is not False):
@@ -136,10 +143,56 @@ def weather_condition(metadata: dict) -> dict:
                 and (type(preset["road_roughness"]) not in (int, float)
                      or not math.isfinite(preset["road_roughness"]) or not 0 <= preset["road_roughness"] <= 1))):
         raise ComparisonError("INVALID_WEATHER_METADATA")
+    if weather["revision"] == SURFACE_WEATHER_REVISION or "surface" in weather:
+        validate_weather_surface(weather.get("surface"), mode, strength)
+        # Keep all surface fields, even for clear, so a later rendering baseline or
+        # parameter revision cannot silently compare as the same input condition.
+        return weather
     if mode == "clear":
         # A clear preset has no animated effect. Its revision still separates later visual baselines.
         return {**clear, "revision": weather["revision"]}
     return weather
+
+
+def validate_weather_surface(surface: dict, mode: str, strength: float) -> None:
+    """Validate reproducible visual surface settings without asserting real rainfall/depth."""
+    if (not isinstance(surface, dict)
+            or any(not isinstance(surface.get(key), str) or not surface[key].strip()
+                   for key in ("revision", "basis", "mask_semantics"))
+            or type(surface.get("seed")) is not int or surface["seed"] < 0
+            or any(surface.get(key) is not False
+                   for key in ("changes_gis_geometry", "models_drainage", "models_snow_depth"))):
+        raise ComparisonError("INVALID_WEATHER_SURFACE")
+    for key, distribution, active_mode in (("snow", "EDGE_INWARD", "snow"),
+                                            ("puddles", "FIXED_SEEDED_PATCHES", "rain")):
+        effect = surface.get(key)
+        if (not isinstance(effect, dict) or effect.get("distribution") != distribution
+                or type(effect.get("strength")) not in (int, float)
+                or not math.isfinite(effect["strength"])
+                or effect["strength"] != (strength if mode == active_mode else 0)):
+            raise ComparisonError("INVALID_WEATHER_SURFACE")
+    parameters = surface.get("parameters")
+    required = ("snow_edge_fraction_min", "snow_edge_fraction_gain", "snow_strength_exponent",
+                "snow_ragged_min", "snow_segment_m", "snow_noise_wavelength_m", "visual_elevation_m", "puddle_spacing_m",
+                "puddle_lateral_width_fraction", "puddle_long_radius_min_m", "puddle_long_radius_max_m",
+                "puddle_cross_width_fraction", "puddle_cross_radius_min_m", "puddle_cross_radius_max_m",
+                "puddle_strength_exponent", "puddle_outline_vertices", "puddle_outline_wobble",
+                "puddle_outline_lobes", "puddle_center_alpha", "puddle_edge_alpha", "puddle_inner_radius_fraction")
+    if (not isinstance(parameters, dict)
+            or any(type(parameters.get(key)) not in (int, float)
+                   or not math.isfinite(parameters[key]) or parameters[key] <= 0 for key in required)
+            or any(parameters[key] > 1 for key in ("snow_edge_fraction_min", "snow_edge_fraction_gain",
+                                                  "snow_ragged_min", "puddle_lateral_width_fraction",
+                                                  "puddle_cross_width_fraction", "puddle_outline_wobble",
+                                                  "puddle_center_alpha", "puddle_edge_alpha"))
+            or parameters["puddle_edge_alpha"] > parameters["puddle_center_alpha"]
+            or parameters["puddle_inner_radius_fraction"] >= 1
+            or parameters["snow_edge_fraction_min"] + parameters["snow_edge_fraction_gain"] > 0.5
+            or parameters["puddle_long_radius_min_m"] > parameters["puddle_long_radius_max_m"]
+            or parameters["puddle_cross_radius_min_m"] > parameters["puddle_cross_radius_max_m"]
+            or type(parameters["puddle_outline_vertices"]) is not int or parameters["puddle_outline_vertices"] < 3
+            or type(parameters["puddle_outline_lobes"]) is not int):
+        raise ComparisonError("INVALID_WEATHER_SURFACE")
 
 
 def load_capture(path: Path) -> dict:
