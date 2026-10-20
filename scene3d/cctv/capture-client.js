@@ -3,6 +3,7 @@ import { CCTV_FRAME_SIZE, ROAD_MASK_CONTRACT } from "./capture-frame.js";
 import { CCTV_FAULT_MODES, describeCctvFault, LENS_OBSCURATION_EFFECT_REVISION,
   LENS_OBSCURATION_REGIONS, LENS_OBSCURATION_OPAQUE_RADIUS } from "./fault-simulation.js";
 import { describeWeather } from "../weather/weather.js";
+import { snapshotCaptureLighting } from "../lighting/capture-contract.js";
 
 const ENDPOINT = "/api/scene3d/captures";
 
@@ -55,7 +56,17 @@ export async function openCaptureFolder({ gctvNumber, fetcher = fetch }) {
 /** await 이전에 호출한다. 이후 선택·배치가 바뀌어도 이미 촬영한 순간의 기록을 유지한다. */
 export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot, site, cameraData,
   appearanceMode, appearanceRevision = null, roadMask = false, capturedAt = new Date().toISOString(),
-  faultSimulation = null, weather = null }) {
+  faultSimulation = null, weather = null, lighting = undefined }) {
+  const installation = selection.installation;
+  if (installation !== undefined && (installation?.kind !== "USER_PLACED_VIRTUAL"
+      || installation.position_status !== "USER_PLACED_VIRTUAL"
+      || !Number.isInteger(installation.number) || installation.number < 1 || installation.number > 999999
+      || installation.number !== gctvNumber
+      || !Number.isInteger(installation.display_number) || installation.display_number < 1 || installation.display_number > 999999
+      || installation.display_name !== `가상 CCTV ${installation.display_number}`
+      || typeof installation.session_id !== "string" || !installation.session_id.trim())) {
+    throw new Error("사용자 설치 CCTV의 출처·설치 세션·촬영 번호·표시 번호가 맞지 않습니다.");
+  }
   const fault = faultSimulation === null ? null
     : describeCctvFault(faultSimulation.site_id, faultSimulation.mode, faultSimulation.direction_id);
   if (fault && fault.site_id !== selection.siteId) throw new Error("촬영 지점과 CCTV 장애 상태의 지점이 다릅니다.");
@@ -67,6 +78,7 @@ export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot,
   }
   const obscured = fault?.mode === CCTV_FAULT_MODES.LENS_OBSCURED;
   const weatherState = weather === null ? null : describeWeather(weather);
+  const lightingState = lighting === undefined ? null : snapshotCaptureLighting(lighting);
   const overlays = [];
   if (["rain", "snow"].includes(weatherState?.mode) && weatherState.strength > 0) {
     overlays.push(`SIMULATED_${weatherState.mode.toUpperCase()}`);
@@ -77,6 +89,7 @@ export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot,
     captured_at: capturedAt,
     image: { ...CCTV_FRAME_SIZE, mime_type: "image/png", overlays: overlays.join("+") || "NONE" },
     ...(weatherState ? { weather: weatherState } : {}),
+    ...(lightingState ? { lighting: lightingState } : {}),
     ...(fault ? { fault_simulation: { ...fault,
       ...(obscured ? { effect: {
         kind: "LENS_OBSCURATION", revision: LENS_OBSCURATION_EFFECT_REVISION, basis: "ARBITRARY_TEST_PRESET_NOT_MEASURED",
@@ -90,6 +103,12 @@ export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot,
       gctv_number: gctvNumber, site_id: selection.siteId, direction_id: selection.directionId,
       settings_status: selection.settingsStatus, config: selection.config, pose: selection.pose,
       reference_model: "Hanwha Vision XNO-6080RG", lens_distortion: "NOT_APPLIED_UNCALIBRATED",
+      ...(installation ? { position_status: "USER_PLACED_VIRTUAL", display_number: installation.display_number,
+        display_name: installation.display_name, installation: {
+        kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
+        session_id: installation.session_id, number: installation.number,
+        display_number: installation.display_number, display_name: installation.display_name,
+      } } : {}),
     },
     scene: {
       kind: site.kind, version: site.version, frame: site.frame, bounds: site.bounds,

@@ -67,9 +67,11 @@ test("last-page navigation clamps to the available pages", () => {
 });
 
 test("search resets pagination and its partial last page contains only remaining results", () => {
-  const { cameras, state } = create();
-  state.setPage(24);
-  const filtered = state.setQuery("묶음로");
+  const input = fixture();
+  input.cameras = input.cameras.slice(0, 43);
+  const { cameras, state } = create(input);
+  state.setPage(2);
+  const filtered = state.setQuery("GCTV");
   assert.equal(filtered.page, 0);
   assert.equal(filtered.totalMatches, 43);
   assert.equal(filtered.pageCount, 3);
@@ -79,12 +81,12 @@ test("search resets pagination and its partial last page contains only remaining
   assert.deepEqual(ids(last), cameras.slice(40, 43).map((camera) => camera.id));
   assert.deepEqual(numbers(last), [41, 42, 43]);
 
-  const changed = state.setQuery("8877");
+  const changed = state.setQuery("GCTV 42");
   assert.equal(changed.page, 0);
   assert.equal(changed.totalMatches, 1);
   assert.equal(changed.pageCount, 1);
-  assert.deepEqual(ids(changed), [cameras[498].id]);
-  assert.deepEqual(numbers(changed), [499]);
+  assert.deepEqual(ids(changed), [cameras[41].id]);
+  assert.deepEqual(numbers(changed), [42]);
 });
 
 test("zero results and clearing search keep a valid page and restore all fixed IDs", () => {
@@ -104,12 +106,14 @@ test("zero results and clearing search keep a valid page and restore all fixed I
   assert.deepEqual(ids(restored), cameras.slice(0, 20).map((camera) => camera.id));
 });
 
-test("bare address numbers and explicit GCTV aliases select different fixed sites", () => {
+test("bare numbers and explicit GCTV aliases match display numbers while address numbers do not", () => {
   const { cameras, state } = create();
   const address = state.setQuery("2");
-  assert.deepEqual(ids(address), [cameras[136].id]);
-  assert.deepEqual(numbers(address), [137]);
-  assert.ok(address.entries[0].matches.every((match) => match.kind === "address"));
+  assert.deepEqual(ids(address), [cameras[1].id]);
+  assert.deepEqual(numbers(address), [2]);
+  assert.ok(address.entries[0].matches.every((match) => match.kind === "displayName"));
+  assert.deepEqual(state.setQuery("8877").entries, []);
+  assert.deepEqual(state.setQuery("숫자로").entries, []);
 
   const alias = state.setQuery("GCTV 2");
   assert.deepEqual(ids(alias), [cameras[1].id]);
@@ -127,7 +131,7 @@ test("filter and page changes preserve the selected site and direction outside r
   const chosenId = cameras[136].id;
   state.selectSite(chosenId);
   const chosen = state.selectDirection(2);
-  const filtered = state.setQuery("8877");
+  const filtered = state.setQuery("GCTV 499");
   assert.deepEqual(filtered.selection, chosen);
   assert.equal(filtered.selectedSite.cameraId, chosenId);
   assert.equal(filtered.selectedSite.number, 137);
@@ -149,7 +153,7 @@ test("each site retains its last direction across searches and site switches", (
   const firstId = cameras[1].id, secondId = cameras[498].id;
   state.selectSite(firstId);
   const firstDirection = state.selectDirection(1);
-  state.setQuery("8877");
+  state.setQuery("GCTV 499");
   assert.equal(state.selectSite(secondId).directionIndex, 0);
   const secondDirection = state.selectDirection(3);
   state.setQuery("GCTV 2");
@@ -175,7 +179,7 @@ test("twelve directions remain searchable and remembered beyond the numeric shor
   const chosen = state.selectDirection(11);
   assert.equal(chosen.direction.id, directions[11].id);
   assert.deepEqual(state.snapshot().directions, directions);
-  state.setQuery("8877");
+  state.setQuery("GCTV 499");
   state.selectSite(cameras[498].id);
   assert.deepEqual(state.selectSite(cameraId), chosen);
   assert.deepEqual(state.setQuery("GCTV 2-13").entries, []);
@@ -203,4 +207,35 @@ test("missing sites, directionless sites and invalid directions do not replace s
     assert.equal(state.selectDirection(index), null);
     assert.deepEqual(state.snapshot().selection, chosen);
   }
+});
+
+
+test("dynamic installations retain numbers and direction memory across removal and restoration", () => {
+  const { cameras, roadSites, state } = create();
+  const selected = state.selectSite(cameras[0].id);
+  const direction = state.selectDirection(3);
+  const camera = { id: 'virtual-session-105', display_number: 1, gctv_number: 105,
+    position_status: 'USER_PLACED_VIRTUAL', label: '가상 CCTV 1' };
+  roadSites.set(camera.id, {directions: [{id: 'virtual-session-105-1', label: '사용자 지정', heading_deg: 20}]});
+  state.setQuery('1');
+  state.setCameras([...cameras, camera]);
+  assert.deepEqual(ids(state.snapshot()), [cameras[0].id, camera.id]);
+  assert.deepEqual(numbers(state.snapshot()), [1, 1]);
+  assert.deepEqual(state.snapshot().selection, direction);
+  state.syncSelection(camera.id);
+  assert.equal(state.snapshot().selectedSite.displayName, '가상 CCTV 1');
+  state.setCameras(cameras);
+  assert.equal(state.snapshot().selection, null);
+  assert.equal(state.selectDirection(0), null);
+  state.setCameras([...cameras, camera]);
+  assert.equal(state.snapshot().selection, null, 'restoring data does not silently restore active selection');
+  assert.deepEqual(state.selectSite(selected.siteId), direction);
+  state.syncSelection(null);
+  assert.equal(state.snapshot().selection, null);
+  assert.deepEqual(state.selectSite(selected.siteId), direction, 'explicit clear retains remembered directions');
+  state.setQuery('CCTV 1');
+  assert.deepEqual(ids(state.snapshot()), [camera.id]);
+  const before = state.snapshot();
+  assert.throws(() => state.setCameras([...cameras, camera, camera]), /중복/);
+  assert.deepEqual(state.snapshot(), before, 'invalid replacements preserve the prior index');
 });

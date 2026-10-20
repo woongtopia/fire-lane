@@ -22,13 +22,20 @@ function addressOf(camera) {
  * Ordinary search uses the source road-name address, falling back to an older
  * address label only when the source field is absent. Generated unknown-address
  * labels are never addresses. Direction names serve explicit GCTV aliases only.
+ * namesOnly keeps the address for display but indexes only GCTV / virtual CCTV
+ * names and exact numbers; this is the integrated-screen search policy.
  */
-export function createCameraSearchIndex(cameras, roadSites) {
+export function createCameraSearchIndex(cameras, roadSites, { namesOnly = false } = {}) {
   if (!Array.isArray(cameras) || !(roadSites instanceof Map)) {
     throw new TypeError("CCTV 목록과 도로 방향 Map이 필요합니다.");
   }
-  return cameras.map((camera, cameraIndex) => {
-    const number = cameraIndex + 1;
+  let registeredNumber = 0;
+  return cameras.map((camera) => {
+    const isVirtual = camera.position_status === "USER_PLACED_VIRTUAL";
+    const number = isVirtual ? camera.display_number : ++registeredNumber;
+    if (!Number.isSafeInteger(number) || number < 1) throw new TypeError("CCTV 표시 번호가 유효하지 않습니다.");
+    const displayName = `${isVirtual ? "가상 CCTV" : "GCTV"} ${number}`;
+    const address = isVirtual ? "" : addressOf(camera);
     const roadSite = roadSites.get(camera.id);
     const directions = Array.isArray(roadSite?.directions) ? roadSite.directions : [];
     const searchFields = [], fieldKeys = new Set();
@@ -39,15 +46,15 @@ export function createCameraSearchIndex(cameras, roadSites) {
       fieldKeys.add(key);
       searchFields.push({ kind, label: LABELS[kind], value: text, ...extra });
     };
-    addField("address", addressOf(camera));
-    addField("displayName", `GCTV ${String(number).padStart(2, "0")}`, { directionIndex: null });
+    if (!namesOnly) addField("address", address);
+    addField("displayName", isVirtual ? displayName : `GCTV ${String(number).padStart(2, "0")}`, { directionIndex: null });
     directions.forEach((direction, index) => {
       const label = textValue(direction?.label);
-      addField("displayName", `GCTV ${number}-${index + 1}${label ? ` · ${label}` : ""}`, { directionIndex: index });
+      addField("displayName", `${displayName}-${index + 1}${label ? ` · ${label}` : ""}`, { directionIndex: index });
     });
 
     return {
-      cameraId: camera.id, number, label: textValue(camera.label),
+      cameraId: camera.id, number, label: textValue(camera.label), displayName, address, isVirtual, namesOnly,
       directionCount: directions.length, searchFields,
     };
   });
@@ -70,10 +77,34 @@ function parseQuery(query) {
  * spaces. Explicit GCTV numbers (or legacy gtv) add exact display constraints.
  * Return copied entries with deduplicated actual match evidence; never renumber.
  */
+function filterNames(entry, query) {
+  const text = normalize(query);
+  if (!text) return { ...entry, matches: [] };
+  // 주소 숫자·방향 도로명·저장용 GCTV 번호는 검색에 쓰지 않는다.
+  const parsed = /^(?:(gctv|gtv)|(가상\s*(?:cctv)?|cctv))?\s*(\d+)?(?:\s*-\s*(\d+))?$/u.exec(text);
+  if (!parsed) return null;
+  const [, registered, virtual, numberText, directionText] = parsed;
+  if (!registered && !virtual && !numberText) return null;
+  if (registered && entry.isVirtual || virtual && !entry.isVirtual) return null;
+  const number = numberText === undefined ? null : Number(numberText);
+  const direction = directionText === undefined ? null : Number(directionText);
+  if (number !== null && (!Number.isSafeInteger(number) || number < 1 || entry.number !== number)) return null;
+  if (direction !== null && (number === null || !Number.isSafeInteger(direction)
+      || direction < 1 || direction > entry.directionCount)) return null;
+  const field = entry.searchFields.find(item => item.kind === "displayName"
+    && item.directionIndex === (direction === null ? null : direction - 1));
+  return field ? { ...entry, matches: [{ kind: field.kind, label: field.label, value: field.value }] } : null;
+}
+
 export function filterCameraSites(index, query) {
   const { aliases, tokens } = parseQuery(query);
   const result = [];
   for (const entry of index) {
+    if (entry.namesOnly) {
+      const matched = filterNames(entry, query);
+      if (matched) result.push(matched);
+      continue;
+    }
     const matches = [], seen = new Set();
     const addMatch = (field) => {
       const key = `${field.kind}:${normalize(field.value)}`;

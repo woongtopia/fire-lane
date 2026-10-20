@@ -25,7 +25,9 @@ SCHEMA = "firelane.synthetic-road-comparison.v1"
 CAPTURE_SCHEMAS = {"firelane.local-cctv-capture.v1", "firelane.local-cctv-capture.v2"}
 SCENE_KEYS = ("kind", "version", "frame", "bounds", "sources", "appearance_mode",
               "base_site_sha256", "base_cameras_sha256", "gis_expansion_sha256", "scope_sha256")
-WEATHER_REVISION = "synthetic-weather-v1"
+LEGACY_WEATHER_REVISION = "synthetic-weather-v1"
+SURFACE_WEATHER_REVISION = "synthetic-weather-v2"
+LEGACY_LIGHTING_CONDITION = "DEFAULT_STATIC_DAY_NO_TIME_CONTROL"
 
 
 class ComparisonError(ValueError):
@@ -104,10 +106,16 @@ def fault_condition(metadata: dict, *, camera: dict | None = None) -> dict:
 
 def weather_condition(metadata: dict) -> dict:
     """Legacy captures use clear weather; nonclear conditions include the exact frozen preset."""
-    clear = {"mode": "clear", "revision": WEATHER_REVISION}
+    clear = {"mode": "clear", "revision": LEGACY_WEATHER_REVISION}
     if "weather" not in metadata:
         return clear
     weather = metadata["weather"]
+    # Nested visual parameters must be valid JSON too, including direct callers that
+    # did not pass through read_json. Never compare two nonfinite/opaque presets.
+    try:
+        json.dumps(weather, allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise ComparisonError("INVALID_WEATHER_METADATA") from exc
     if (not isinstance(weather, dict) or weather.get("schema") != "firelane.virtual-weather.v1"
             or weather.get("source_kind") != "SIMULATION" or weather.get("is_mock") is not True
             or weather.get("is_measured") is not False):
@@ -136,10 +144,166 @@ def weather_condition(metadata: dict) -> dict:
                 and (type(preset["road_roughness"]) not in (int, float)
                      or not math.isfinite(preset["road_roughness"]) or not 0 <= preset["road_roughness"] <= 1))):
         raise ComparisonError("INVALID_WEATHER_METADATA")
+    if weather["revision"] == SURFACE_WEATHER_REVISION or "surface" in weather:
+        validate_weather_surface(weather.get("surface"), mode, strength)
+        # Keep all surface fields, even for clear, so a later rendering baseline or
+        # parameter revision cannot silently compare as the same input condition.
+        return weather
     if mode == "clear":
         # A clear preset has no animated effect. Its revision still separates later visual baselines.
         return {**clear, "revision": weather["revision"]}
     return weather
+
+
+def validate_weather_surface(surface: dict, mode: str, strength: float) -> None:
+    """Validate reproducible visual surface settings without asserting real rainfall/depth."""
+    if (not isinstance(surface, dict)
+            or any(not isinstance(surface.get(key), str) or not surface[key].strip()
+                   for key in ("revision", "basis", "mask_semantics"))
+            or type(surface.get("seed")) is not int or surface["seed"] < 0
+            or any(surface.get(key) is not False
+                   for key in ("changes_gis_geometry", "models_drainage", "models_snow_depth"))):
+        raise ComparisonError("INVALID_WEATHER_SURFACE")
+    for key, distribution, active_mode in (("snow", "EDGE_INWARD", "snow"),
+                                            ("puddles", "FIXED_SEEDED_PATCHES", "rain")):
+        effect = surface.get(key)
+        if (not isinstance(effect, dict) or effect.get("distribution") != distribution
+                or type(effect.get("strength")) not in (int, float)
+                or not math.isfinite(effect["strength"])
+                or effect["strength"] != (strength if mode == active_mode else 0)):
+            raise ComparisonError("INVALID_WEATHER_SURFACE")
+    parameters = surface.get("parameters")
+    required = ("snow_edge_fraction_min", "snow_edge_fraction_gain", "snow_strength_exponent",
+                "snow_ragged_min", "snow_segment_m", "snow_noise_wavelength_m", "visual_elevation_m", "puddle_spacing_m",
+                "puddle_lateral_width_fraction", "puddle_long_radius_min_m", "puddle_long_radius_max_m",
+                "puddle_cross_width_fraction", "puddle_cross_radius_min_m", "puddle_cross_radius_max_m",
+                "puddle_strength_exponent", "puddle_outline_vertices", "puddle_outline_wobble",
+                "puddle_outline_lobes", "puddle_center_alpha", "puddle_edge_alpha", "puddle_inner_radius_fraction")
+    if (not isinstance(parameters, dict)
+            or any(type(parameters.get(key)) not in (int, float)
+                   or not math.isfinite(parameters[key]) or parameters[key] <= 0 for key in required)
+            or any(parameters[key] > 1 for key in ("snow_edge_fraction_min", "snow_edge_fraction_gain",
+                                                  "snow_ragged_min", "puddle_lateral_width_fraction",
+                                                  "puddle_cross_width_fraction", "puddle_outline_wobble",
+                                                  "puddle_center_alpha", "puddle_edge_alpha"))
+            or parameters["puddle_edge_alpha"] > parameters["puddle_center_alpha"]
+            or parameters["puddle_inner_radius_fraction"] >= 1
+            or parameters["snow_edge_fraction_min"] + parameters["snow_edge_fraction_gain"] > 0.5
+            or parameters["puddle_long_radius_min_m"] > parameters["puddle_long_radius_max_m"]
+            or parameters["puddle_cross_radius_min_m"] > parameters["puddle_cross_radius_max_m"]
+            or type(parameters["puddle_outline_vertices"]) is not int or parameters["puddle_outline_vertices"] < 3
+            or type(parameters["puddle_outline_lobes"]) is not int):
+        raise ComparisonError("INVALID_WEATHER_SURFACE")
+
+
+def lighting_condition(metadata: dict) -> dict:
+    """Old fixed daylight differs from controlled day; compare complete render snapshots."""
+    if "lighting" not in metadata:
+        return {"mode": LEGACY_LIGHTING_CONDITION}
+    lighting = metadata["lighting"]
+    try:
+        encoded = json.dumps(lighting, allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise ComparisonError("INVALID_LIGHTING_METADATA") from exc
+    if not isinstance(lighting, dict):
+        raise ComparisonError("INVALID_LIGHTING_METADATA")
+    time, lamps = lighting.get("time_of_day"), lighting.get("streetlights")
+    if not isinstance(time, dict) or not isinstance(lamps, dict):
+        raise ComparisonError("INVALID_LIGHTING_METADATA")
+    validate_time_lighting(time)
+    validate_streetlight_condition(lamps, time)
+    # Preserve additional finite render fields too: ignoring them can create false matches.
+    return json.loads(encoded)
+
+
+def lighting_number(value, minimum=-math.inf, maximum=math.inf) -> bool:
+    return type(value) in (int, float) and math.isfinite(value) and minimum <= value <= maximum
+
+
+def lighting_integer(value, minimum=0, maximum=2**53 - 1) -> bool:
+    return type(value) is int and minimum <= value <= maximum
+
+
+def lighting_vector(value, length) -> bool:
+    return isinstance(value, list) and len(value) == length and all(lighting_number(item) for item in value)
+
+
+def validate_time_lighting(time: dict) -> None:
+    weather = time.get("weather")
+    if (time.get("schema") != "firelane.time-of-day.v1"
+            or not isinstance(time.get("revision"), str) or not time["revision"].strip()
+            or time.get("period") not in ("morning", "day", "evening", "night")
+            or time.get("source_kind") != "SIMULATION" or time.get("is_measured") is not False
+            or time.get("basis") != "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL"
+            or time.get("weather_coupling") != "TIME_BASELINE_THEN_WEATHER"
+            or not lighting_number(time.get("exposure"), 0) or time["exposure"] == 0
+            or time.get("streetlights_enabled") is not (time["period"] in ("evening", "night"))
+            or not isinstance(weather, dict) or weather.get("mode") not in ("clear", "overcast", "rain", "snow", "fog")
+            or not lighting_number(weather.get("strength"), 0, 1)
+            or (weather["mode"] == "clear" and weather["strength"] != 0)):
+        raise ComparisonError("INVALID_LIGHTING_TIME")
+    sun, sky, shadow, atmosphere = (time.get(key) for key in ("sun", "sky", "shadow", "atmosphere"))
+    if not all(isinstance(item, dict) for item in (sun, sky, shadow, atmosphere)):
+        raise ComparisonError("INVALID_LIGHTING_SUN_SHADOW")
+    camera = shadow.get("camera")
+    if (not lighting_number(sun.get("azimuth_deg"), 0, 360)
+            or not lighting_number(sun.get("elevation_deg"), -90, 90)
+            or not lighting_integer(sun.get("color"), 0, 0xFFFFFF)
+            or not lighting_number(sun.get("intensity"), 0)
+            or any(not lighting_integer(sky.get(key), 0, 0xFFFFFF)
+                   for key in ("background_color", "color", "ground_color"))
+            or not lighting_number(sky.get("intensity"), 0)
+            or not lighting_number(sky.get("weather_tint_scale"), 0, 1)
+            or not lighting_integer(atmosphere.get("background_color"), 0, 0xFFFFFF)
+            or "fog_color" not in atmosphere
+            or (atmosphere["fog_color"] is not None and not lighting_integer(atmosphere["fog_color"], 0, 0xFFFFFF))
+            or any(not lighting_number(atmosphere.get(key), 0)
+                   for key in ("fog_density_per_m", "sun_intensity", "sky_intensity", "exposure"))
+            or atmosphere["exposure"] == 0
+            or not lighting_integer(shadow.get("map_size"), 1)
+            or not lighting_number(shadow.get("half_extent_m"), 0) or shadow["half_extent_m"] == 0
+            or not lighting_number(shadow.get("bias"))
+            or any(not lighting_number(shadow.get(key), 0) for key in ("normal_bias", "radius"))
+            or shadow.get("enabled") is not (sun["intensity"] > 0)
+            or not lighting_vector(shadow.get("focus_m"), 2)
+            or not lighting_vector(shadow.get("sun_position_world_m"), 3)
+            or not isinstance(camera, dict)
+            or any(not lighting_number(camera.get(key)) for key in ("left", "right", "bottom", "top", "near", "far"))
+            or camera["left"] >= camera["right"] or camera["bottom"] >= camera["top"]
+            or camera["near"] <= 0 or camera["far"] <= camera["near"]):
+        raise ComparisonError("INVALID_LIGHTING_SUN_SHADOW")
+
+
+def validate_streetlight_condition(lamps: dict, time: dict) -> None:
+    if (lamps.get("schema") != "firelane.gis-streetlights.v1"
+            or not isinstance(lamps.get("revision"), str) or not lamps["revision"].strip()
+            or lamps.get("source_kind") != "GIS_POSITION_WITH_SIMULATED_LIGHTS"
+            or lamps.get("position_status") != "GIS_SOURCE_NO_SNAP" or lamps.get("is_measured") is not False
+            or lamps.get("period") != time["period"] or lamps.get("enabled") is not time["streetlights_enabled"]):
+        raise ComparisonError("INVALID_LIGHTING_STREETLIGHTS")
+    source, frame, params = (lamps.get(key) for key in ("source", "frame", "parameters"))
+    if not all(isinstance(item, dict) for item in (source, frame, params)):
+        raise ComparisonError("INVALID_LIGHTING_STREETLIGHTS")
+    ids = lamps.get("active_ids")
+    if (source.get("path") != "web/data/lightpoles.geojson"
+            or not isinstance(source.get("sha256"), str) or not re.fullmatch(r"[a-f0-9]{64}", source["sha256"])
+            or not lighting_integer(source.get("count"))
+            or frame.get("metric_crs") != "EPSG:5186" or frame.get("units") != "m"
+            or frame.get("ground_axes") != ["east", "north"] or not lighting_vector(frame.get("origin"), 2)
+            or not lighting_integer(lamps.get("rendered_count")) or not lighting_integer(lamps.get("outside_count"))
+            or lamps["rendered_count"] + lamps["outside_count"] != source["count"]
+            or any(not lighting_number(params.get(key), 0) or params[key] == 0 for key in (
+                "height_m", "arm_length_m", "pole_radius_m", "light_intensity_cd", "light_distance_m",
+                "light_angle_rad", "light_decay", "selection_radius_m"))
+            or params["light_angle_rad"] > math.pi / 2 or not lighting_number(params.get("light_penumbra"), 0, 1)
+            or not lighting_integer(params.get("max_active_lights"), 1) or params.get("cast_shadow") is not False
+            or params.get("orientation_basis") != "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"
+            or not isinstance(ids, list) or len(ids) > params["max_active_lights"] or len(ids) > lamps["rendered_count"]
+            or (not lamps["enabled"] and ids)
+            or any(not isinstance(item, str) or not re.fullmatch(r"lightpole-record:(0|[1-9][0-9]*)", item)
+                   or not lighting_integer(int(item.split(":")[1]), 0, source["count"] - 1) for item in ids)
+            or len(set(ids)) != len(ids)):
+        raise ComparisonError("INVALID_LIGHTING_STREETLIGHTS")
 
 
 def load_capture(path: Path) -> dict:
@@ -164,7 +328,7 @@ def load_capture(path: Path) -> dict:
     condition = {"camera": camera, "scene": {key: scene[key] for key in SCENE_KEYS},
                  "placement_snapshot": placements, "image_size": [source["width"], source["height"]],
                  "fault_simulation": fault_condition(metadata, camera=camera),
-                 "weather": weather_condition(metadata)}
+                 "weather": weather_condition(metadata), "lighting": lighting_condition(metadata)}
     result = {"sidecar": str(path), "sidecar_sha256": segmentation.sha256_file(path),
               "image": str(image), "source": source, "conditions": condition, "road_mask": None,
               "appearance_revision": scene.get("appearance_revision")}

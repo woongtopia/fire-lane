@@ -13,7 +13,7 @@ function events(target = {}) {
 
 function fixture() {
   let nextFrame = 1, observer, rejectMode = null;
-  const pending = new Map(), failures = [], applied = [];
+  const pending = new Map(), failures = [], applied = [], layoutEvents = [];
   const win = events({
     requestAnimationFrame(callback) { const id = nextFrame++; pending.set(id, callback); return id; },
     cancelAnimationFrame(id) { pending.delete(id); },
@@ -28,15 +28,17 @@ function fixture() {
   const nodes = new Map(['weather-mode', 'weather-strength', 'weather-strength-value', 'weather-animate']
     .map(id => [id, events({ value: '', textContent: '', checked: false, disabled: true })]));
   const cardBox = { left: 800, top: 300, width: 500, height: 360 };
-  nodes.set('preview-card', { hidden: false, getBoundingClientRect: () => cardBox });
+  nodes.set('preview-card', { hidden: false, getBoundingClientRect() {
+    layoutEvents.push({ type: 'measure', id: 'preview-card' }); return cardBox;
+  } });
   nodes.set('preview-body', events());
   const canvases = ['weather-scene-overlay', 'weather-preview-overlay'].map((id, index) => {
     const context = { clears: 0, strokes: 0, fills: 0, clearRegions: [],
-      clearRect(...rect) { this.clears++; this.clearRegions.push(rect); }, stroke() { this.strokes++; }, fill() { this.fills++; },
+      clearRect(...rect) { this.clears++; this.clearRegions.push(rect); layoutEvents.push({ type: 'clear', id }); }, stroke() { this.strokes++; }, fill() { this.fills++; },
       save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, arc() {},
     };
     const box = { left: index ? 810 : 10, top: index ? 310 : 20, width: index ? 480 : 1200, height: index ? 270 : 800 };
-    const parentElement = { getBoundingClientRect: () => box };
+    const parentElement = { getBoundingClientRect() { layoutEvents.push({ type: 'measure', id }); return box; } };
     const canvas = { hidden: true, width: 0, height: 0, parentElement, getContext: () => context };
     nodes.set(id, canvas);
     return { canvas, context, box };
@@ -45,7 +47,7 @@ function fixture() {
     applyWeather(state) { if (state.mode === rejectMode) throw new Error('장면 적용 실패'); applied.push(state); },
     onFailure: error => failures.push(error),
   });
-  return { ui, doc, nodes, applied, failures, canvases, pending, cardBox,
+  return { ui, doc, nodes, applied, failures, canvases, pending, cardBox, layoutEvents,
     get observer() { return observer; },
     reject(mode) { rejectMode = mode; },
     tick(timestamp) { const callbacks = [...pending.values()]; pending.clear(); for (const callback of callbacks) callback(timestamp); },
@@ -200,4 +202,41 @@ test('투명 CCTV 카드 뒤의 장면 강수를 지우고 정지 상태의 카�
   assert.deepEqual(f.ui.getSnapshot(), before);
   assert.equal(f.pending.size, 0);
   assert.equal(f.applied.length, 1);
+});
+
+test('강수가 없으면 빈 레이어를 반복 측정·초기화하지 않고 다시 강수 표시할 때 현재 크기를 적용한다', () => {
+  const f = fixture();
+  const redraw = () => { f.ui.redraw(); f.nodes.get('preview-body').dispatch('scroll'); f.observer.callback(); };
+  const initial = f.layoutEvents.length;
+  for (let index = 0; index < 10; index++) redraw();
+  assert.equal(f.layoutEvents.length, initial);
+  assert.equal(f.layoutEvents.filter(event => event.type === 'measure').length, 0);
+  f.change('rain'); f.tick(0); f.tick(50);
+  const clears = f.canvases.map(({ context }) => context.clears);
+  f.change('clear');
+  assert.deepEqual(f.canvases.map(({ context }) => context.clears), clears.map(count => count + 1),
+    '비가 끝날 때 두 레이어를 한 번씩 지운다');
+  const cleared = f.layoutEvents.length;
+  f.canvases[0].box.width = 900; f.canvases[1].box.height = 360;
+  redraw(); f.change('fog'); redraw(); f.change('overcast'); redraw();
+  assert.equal(f.layoutEvents.length, cleared);
+  assert.ok(f.canvases.every(({ canvas }) => canvas.hidden));
+  f.change('snow');
+  assert.equal(f.canvases[0].canvas.width, 900);
+  assert.equal(f.canvases[1].canvas.height, 360);
+  assert.ok(f.canvases.every(({ canvas, context }) => !canvas.hidden && context.fills > 0));
+});
+
+test('강수 표시 때 두 레이어와 카드 크기를 먼저 읽고 장면 크기를 재사용한다', () => {
+  const f = fixture();
+  f.layoutEvents.length = 0;
+  f.change('rain');
+  assert.deepEqual(f.layoutEvents.slice(0, 3), [
+    { type: 'measure', id: 'weather-scene-overlay' },
+    { type: 'measure', id: 'weather-preview-overlay' },
+    { type: 'measure', id: 'preview-card' },
+  ]);
+  assert.equal(f.layoutEvents.filter(event => event.type === 'measure').length, 3);
+  assert.equal(f.layoutEvents.findIndex(event => event.type === 'clear'), 3);
+  assert.deepEqual(f.canvases[0].context.clearRegions.at(-1), [790, 280, 500, 360]);
 });

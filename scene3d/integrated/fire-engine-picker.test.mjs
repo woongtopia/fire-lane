@@ -46,7 +46,7 @@ async function fixture(t, {integrated = true, requested = ''} = {}) {
   const context = {
     document, location: dom.window.location, URLSearchParams, integrated, disposed: false,
     $: (id) => document.getElementById(id), profiles, models: [], profile: null, selectedModelId: null,
-    selectedId: null, mode: 'idle', pending: null, rotatePointerId: null,
+    virtualCameraEditor: null, selectedId: null, mode: 'idle', pending: null, rotatePointerId: null,
     DEFAULT_FIRE_ENGINE_MODEL_ID, VEHICLE_CATALOG, isFireEngineProfile, vehicleSourceSummary, formatMillimeters,
     state: createTrialState({site:{bounds,buildings:[],roads:syntheticTrialRoad(bounds)}, profiles}),
     layer: {clearCandidate() {}, add: (record) => placed.push(structuredClone(record))},

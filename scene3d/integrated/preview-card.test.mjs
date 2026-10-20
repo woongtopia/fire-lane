@@ -66,12 +66,82 @@ function dom() {
   }
   const root = new Element("article");
   root.hidden = true;
-  for (const id of ["preview-title", "preview-site", "preview-body", "collapse-preview", "camera-settings",
+  for (const id of ["preview-title", "preview-site", "preview-kicker", "preview-body", "collapse-preview", "camera-settings",
     "trial-position-note", "source-info", "preview-screen", "direction-heading-label", "direction-shortcuts-hint", "preview-resize-handles",
     "preview-resize-left", "preview-resize-top", "preview-resize-corner"]) elements.set(id, new Element("div"));
   elements.get("collapse-preview").disabled = true;
   return { root, elements, documentListeners, get: (id) => elements.get(id) };
 }
+
+function installedSelection() {
+  const input = selection();
+  input.camera = { id: "virtual-cctv-session-105", gctv_number: 105, display_number: 1, session_id: "session",
+    label: "가상 CCTV 1", position: [15, 20], position_status: "USER_PLACED_VIRTUAL",
+    lonlat: null, source_feature_index: null };
+  input.direction = { id: "virtual-cctv-session-105-direction-1", position: [15, 20], heading_deg: 180,
+    label: "사용자 지정", source_road_ids: [], evidence: { heading_basis: "USER_ROTATED" } };
+  input.roadSite = { trial_position: [15, 20], directions: [input.direction],
+    evidence: { position_status: "USER_PLACED_VIRTUAL" } };
+  input.title = "가상 CCTV 1 · 사용자 지정";
+  input.number = 105;
+  input.config = trialSettings(input.direction);
+  input.pose = cameraGeometry(input.config);
+  return input;
+}
+
+test("사용자 설치 CCTV는 같은 광학값과 실제 선택 방향을 표시하고 GIS 등록 출처를 만들지 않는다", () => {
+  const input = installedSelection(), before = structuredClone(input);
+  const details = buildPreviewDetails(input), sources = new Map(details.sourceRows);
+  const original = selection();
+  original.config = input.config;
+  original.pose = input.pose;
+  original.title = input.title;
+  assert.deepEqual(details.settingsRows.slice(1), buildPreviewDetails(original).settingsRows.slice(1));
+  assert.deepEqual(details.settingsRows[0], ["선택한 가상 CCTV 방향", "가상 CCTV 1 · 사용자 지정"]);
+  assert.equal(details.title, "가상 CCTV 1 · 사용자 지정");
+  assert.equal(details.site, "가상 CCTV 1");
+  assert.equal(sources.get("표시명 / 출처"), "가상 CCTV 1 · 사용자 설치");
+  assert.equal(details.settingsRows[1][1], "5.0 m");
+  assert.equal(details.settingsRows[2][1], "180.0°");
+  assert.equal(details.settingsRows[3][1], "20.0° · 기존보다 위로 10°");
+  assert.match(details.settingsRows[4][1], /^60\.0°/);
+  assert.match(details.screenLabel, /사용자가 설치/);
+  assert.equal(details.directionHeading, "사용자 설치 · 1방향");
+  assert.match(details.shortcutHint, /우클릭 드래그/);
+  assert.equal(sources.get("로컬 동, 북 (m)"), "15.000, 20.000");
+  assert.equal(sources.get("촬영 위치 (동, 북 m)"), "15.000, 20.000");
+  assert.match(sources.get("경도, 위도 / 원본 행"), /없음/);
+  assert.equal(sources.get("설치 세션 ID"), "session");
+  assert.equal(sources.has("위치 자료"), false);
+  assert.equal(sources.has("위치 자료 SHA-256"), false);
+  assert.equal(sources.has("지점 ID / 원본 행"), false);
+  assert.doesNotMatch(details.positionNote, /원본 GIS 지점과/);
+  assert.deepEqual(input, before);
+});
+
+test("사용자 설치와 등록 GCTV를 번갈아 선택해도 카드 출처와 회전 안내가 섞이지 않는다", () => {
+  const d = dom(), card = bindIntegratedPreview({ root: d.root });
+  const installed = installedSelection(), registered = selection();
+  for (const input of [installed, registered, installed]) {
+    assert.equal(card.show(input), true);
+    const expected = buildPreviewDetails(input);
+    assert.equal(d.get("preview-title").textContent, input.title);
+    assert.equal(d.get("preview-kicker").textContent, input === installed
+      ? "가상 시점 · 사용자 설치" : "가상 시점 · 설치 위치 미확인");
+    assert.equal(d.get("direction-heading-label").textContent, expected.directionHeading);
+    assert.equal(d.get("direction-shortcuts-hint").textContent, expected.shortcutHint);
+    assert.deepEqual(d.get("source-info").children.map((element) => element.textContent), expected.sourceRows.flat());
+  }
+  card.dispose();
+});
+
+test("가상 CCTV 표시 번호가 없거나 잘못되면 촬영 저장 번호로 대신 표시하지 않는다", () => {
+  for (const displayNumber of [undefined, 0, -1, 1.5, "1", NaN]) {
+    const input = installedSelection();
+    input.camera.display_number = displayNumber;
+    assert.throws(() => buildPreviewDetails(input), /가상 CCTV 표시 번호/);
+  }
+});
 
 for (const directionCount of [2, 6, 12]) test(`확장 GCTV ${directionCount}방향 showSelection의 설정 7개와 출처 24개를 그대로 표시한다`, () => {
   const input = selection(), nodes = new Map();

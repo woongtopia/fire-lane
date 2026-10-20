@@ -73,9 +73,21 @@ test('저장 대기·선택 해제·dispose 중에는 장애 상태를 변경하
 test('잘못된 화면 선택은 기존 선택·장애 상태를 보존한다',()=>{
   const f=fixture();f.ui.selectView(screen(1,1));f.get('fault-offline').click();
   const before=f.simulation.snapshot(),scope=f.get('fault-scope').textContent;
-  for(const selection of [{...screen(1,1),directionId:undefined},{...screen(1,1),directionNumber:0},{...screen(1,1),siteId:''},undefined]) {
+  for(const selection of [{...screen(1,1),directionId:undefined},{...screen(1,1),directionNumber:0},{...screen(1,1),siteId:''},
+    {...screen(1,1),displayName:''},{...screen(1,1),displayName:105},undefined]) {
     assert.throws(()=>f.ui.selectView(selection),TypeError);
     assert.equal(f.get('fault-scope').textContent,scope);assert.deepEqual(f.simulation.snapshot(),before);
   }
   f.get('fault-reset').click();assert.equal(f.simulation.snapshot().length,0);
+});
+
+test('가상 CCTV 장애 안내는 저장 번호 대신 전달받은 표시 이름을 사용한다',()=>{
+  const f=fixture();f.ui.selectView({...screen(105,1),displayName:'가상 CCTV 1'});
+  f.get('fault-offline').click();
+  assert.match(f.get('fault-scope').textContent,/^가상 CCTV 1 화면에만 적용/);
+  assert.doesNotMatch(f.get('fault-scope').textContent,/105/);
+  assert.equal(f.simulation.get('site-105','view-105-1').mode,'camera_offline');
+  f.ui.selectView(screen(1,1));
+  assert.match(f.get('fault-scope').textContent,/^GCTV 1-1/);
+  assert.equal(f.get('fault-warning').hidden,true);
 });

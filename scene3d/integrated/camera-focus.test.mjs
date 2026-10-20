@@ -18,7 +18,9 @@ function fixture(afterSelect = () => {}) {
   const calls = [];
   let onSelect;
   const context = {
-    cameras, roadSites, failed: false, disposed: false,
+    cameras, roadSites, cameraOptions:new Map(), virtualCameraEditor:{
+      select(id){calls.push({kind:'edit',id});afterSelect(context);return true;},
+    }, failed: false, disposed: false,
     $: (id) => ({ id }),
     bindCameraPicker(options) { onSelect = options.onSelect; return {}; },
     selectCamera(id) { calls.push({ kind: "select", id }); afterSelect(context); },
@@ -48,6 +50,28 @@ test("CCTV 방향만 선택하면 미리보기만 바꾸고 관찰 시점은 이
   const f = fixture();
   f.select(false, 1);
   assert.deepEqual(f.calls, [{ kind: "select", id: "synthetic-camera:east" }]);
+  f.assertUnchanged();
+});
+
+test('검색한 가상 CCTV는 편집 선택을 연결하고 기존 관찰 각도를 유지해 설치 위치로 이동한다',()=>{
+  const f=fixture();
+  f.context.cameraOptions.set('synthetic-camera:north',{camera:{position_status:'USER_PLACED_VIRTUAL'}});
+  f.select(true);
+  assert.deepEqual(f.calls,[{kind:'edit',id:'synthetic-camera'},
+    {kind:'focus',position:[12,-18],span:45,options:{preserveAngle:true}}]);
+  f.assertUnchanged();
+});
+
+test('촬영 중 가상 CCTV 선택이 잠기면 검색 선택을 현재 영상으로 복구하고 관찰 화면은 이동하지 않는다',()=>{
+  const f=fixture();
+  f.context.cameraOptions.set('synthetic-camera:north',{camera:{position_status:'USER_PLACED_VIRTUAL'}});
+  f.context.virtualCameraEditor.select=()=>false;
+  f.context.captureUi={siteId:'captured-camera'};
+  f.context.cameraPicker={syncSelection:id=>f.calls.push({kind:'restore',id})};
+  f.context.say=text=>f.calls.push({kind:'message',text});
+  f.select(true);
+  assert.deepEqual(f.calls,[{kind:'restore',id:'captured-camera'},
+    {kind:'message',text:'촬영·저장 작업을 마친 뒤 CCTV를 선택해 주세요.'}]);
   f.assertUnchanged();
 });
 

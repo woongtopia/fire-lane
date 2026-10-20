@@ -71,6 +71,9 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
     constructor() { super("geometry"); this.attributes = {}; }
     setAttribute(name, value) { this.attributes[name] = value; return this; }
     getAttribute(name) { return this.attributes[name]; }
+    getIndex() { return null; }
+    computeVertexNormals() {}
+    computeBoundingSphere() {}
     deleteAttribute(name) { delete this.attributes[name]; }
     setFromPoints(points) {
       return this.setAttribute("position", new Attribute(new Float32Array(points.flatMap((p) => [p.x, p.y, p.z])), 3));
@@ -212,7 +215,9 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
       height_source: { kind: "gis_floors", source_field: "flo", source_value: 2, floors: 2, height_per_floor_m: 3.3 },
       polygons: [[[[2, 3], [12, 3], [12, 12], [2, 12]]]] }],
   };
-  const container = { clientWidth: 800, clientHeight: 600, children: [], appendChild(child) { this.children.push(child); } };
+  const container = Object.assign(new Events(), {
+    clientWidth: 800, clientHeight: 600, children: [], appendChild(child) { this.children.push(child); },
+  });
   return { THREE, OrbitControls, container, site, resources, objects, controlsList, observers, window, document,
     create: (options = {}) => createTrialView({ THREE, OrbitControls, container, site, ...options }) };
 }
@@ -277,23 +282,27 @@ test("통합 화면에만 지면 이동 배율·회전 0.5배·WASD를 연결하
   assert.equal(original.document.events.size, 0);
   assert.equal(plain.domElement.events.has("pointerdown"), false);
   assert.equal(plain.domElement.events.has("wheel"), false);
+  assert.equal(original.container.events.has("wheel"), false);
   plain.focus([20, 0], 2);
   assert.equal(plain.controls.panSpeed, 1, "독립 화면의 근접 이동 감도는 바꾸지 않는다");
   plain.dispose(); assertReleased(original);
   const enabled = original, view = enabled.create({ navigation: true });
-  assert.ok(Number.isFinite(view.controls.panSpeed) && view.controls.panSpeed > 3,
-    "전체 보기의 공중 목표점보다 먼 지면까지의 거리를 반영한다");
+  assert.equal(view.controls.panSpeed, 3, "전체 보기에서도 지면을 목표로 이동한다");
+  assert.equal(view.controls.target.y, 0);
+  assert.equal(view.controls.minDistance, 2);
+  assert.ok(enabled.container.events.has("wheel"));
   assert.equal(view.controls.rotateSpeed, 0.5);
   assert.ok(enabled.window.events.has("keydown"));
   assert.ok(enabled.document.events.has("visibilitychange"));
   view.setMode("top"); view.focus([20, 0]);
   assert.equal(view.controls.panSpeed, 3);
   view.fitAll();
-  assert.ok(view.controls.panSpeed > 3);
+  assert.equal(view.controls.panSpeed, 3);
   assert.equal(view.controls.rotateSpeed, 0.5);
   view.dispose(); assertReleased(enabled);
   assert.equal(enabled.window.events.size, 0);
   assert.equal(enabled.document.events.size, 0);
+  assert.equal(enabled.container.events.size, 0);
 });
 
 test("줌 거리와 높은 관찰 목표점이 바뀌면 change 렌더에서 지면 이동 배율만 즉시 갱신한다", (t) => {
@@ -373,6 +382,69 @@ test("지정 지점 보기로 전체보다 좁은 범위를 맞추고 원자료�
   assert.ok(Math.abs(view.camera.position.x - view.controls.target.x) < 1e-9);
   view.setMode("perspective"); view.fitAll();
   assert.ok(Math.abs(view.camera.position.distanceTo(view.controls.target) - fullDistance) < 1e-9);
+  view.dispose(); assertReleased(f);
+});
+
+// 관찰 카메라의 실제 위치에서 yaw/pitch로 별도 투영한다. 합성 GIS의 시야 포함 검사다.
+function assertFits(view, points, maxHeight) {
+  const target = view.controls.target, camera = view.camera;
+  const dx = camera.position.x - target.x, dy = camera.position.y - target.y, dz = camera.position.z - target.z;
+  const distance = Math.hypot(dx, dy, dz), yaw = Math.atan2(dx, dz), pitch = Math.asin(dy / distance);
+  const half = Math.tan(camera.fov * Math.PI / 360);
+  for (const [east, north] of points) for (const height of [0, maxHeight]) {
+    const x = east - target.x, y = height - target.y, z = -north - target.z;
+    const horizontalDepth = Math.sin(yaw) * x + Math.cos(yaw) * z;
+    const depth = distance - Math.cos(pitch) * horizontalDepth - Math.sin(pitch) * y;
+    assert.ok(depth > 0, "지면과 최고 건물 높이는 카메라 앞에 있다");
+    assert.ok(Math.abs((Math.cos(yaw) * x - Math.sin(yaw) * z) / (depth * half * camera.aspect)) <= 1);
+    assert.ok(Math.abs((Math.cos(pitch) * y - Math.sin(pitch) * horizontalDepth) / (depth * half)) <= 1);
+  }
+}
+
+for (const mode of ["top", "perspective"]) for (const aspect of [800 / 600, 400 / 900]) {
+  test(`통합 ${mode} 보기(${aspect})는 지면까지 확대하면서 건물 높이도 모두 맞추고 CCTV 광학값은 보존한다`, (t) => {
+    const f = fixture(t), beforeSite = structuredClone(f.site);
+    const view = f.create({ navigation: true, gisAppearance: true });
+    const cctvCamera = new f.THREE.PerspectiveCamera(51, 16 / 9, 0.3, 600);
+    cctvCamera.position.set(20, 6, -4);
+    view.scene.add(cctvCamera);
+    const opticalState = () => ({
+      fov: cctvCamera.fov, aspect: cctvCamera.aspect, near: cctvCamera.near, far: cctvCamera.far,
+      position: cctvCamera.position.clone(),
+    });
+    const beforeOptics = opticalState();
+    view.camera.aspect = aspect;
+    view.setMode(mode); view.fitAll();
+    assert.equal(view.controls.target.y, 0, "전체 보기 후에도 도로가 확대 중심이다");
+    const footprint = [...f.site.roads[0].width_display.polygons[0][0], ...f.site.buildings[0].polygons[0][0]];
+    assertFits(view, footprint, 6.6);
+
+    const points = [[20, -10], [30, 0], [70, 10], [80, 20]], beforePoints = structuredClone(points);
+    view.fitPoints(points, { maxHeight: 80 });
+    assert.equal(view.controls.target.y, 0, "지정 구역에서도 높은 공중 목표점으로 돌아가지 않는다");
+    assertFits(view, points, 80);
+    view.focus([50, 5], 0.1, { preserveAngle: true });
+    assert.ok(Math.abs(view.camera.position.distanceTo(view.controls.target) - 2) < 1e-10);
+    assert.ok(view.camera.position.y < 2.01, "도로 근접 확대가 건물 중간 높이에서 멈추지 않는다");
+    assert.equal(view.camera.near, 0.1, "근접 도형을 자르지 않는 관찰 near만 적용한다");
+    assert.deepEqual(opticalState(), beforeOptics);
+    assert.deepEqual(f.site, beforeSite);
+    assert.deepEqual(points, beforePoints);
+    cctvCamera.removeFromParent();
+    view.dispose(); assertReleased(f);
+  });
+}
+
+test("통합 전체·지정 구역이 매우 작아도 관찰 거리는 2m 아래로 내려가지 않는다", (t) => {
+  const f = fixture(t);
+  f.site.buildings = [];
+  f.site.roads = [{ id: "tiny", source_id: "synthetic-tiny-road", points: [[0, 0], [0.001, 0]], selected: true }];
+  const view = f.create({ navigation: true });
+  for (const fit of [() => view.fitAll(), () => view.fitPoints([[0, 0]], { maxHeight: 0 })]) {
+    fit();
+    assert.equal(view.controls.target.y, 0);
+    assert.ok(Math.abs(view.camera.position.distanceTo(view.controls.target) - 2) < 1e-10);
+  }
   view.dispose(); assertReleased(f);
 });
 
@@ -572,6 +644,7 @@ function assertReleased(f) {
   for (const canvas of f.container.children) { assert.equal(canvas.removed, true); assert.equal(canvas.events.size, 0); }
   assert.equal(f.window.events.size, 0);
   assert.equal(f.document.events.size, 0);
+  assert.equal(f.container.events.size, 0);
 }
 
 function photoFixture(t) {
@@ -1098,8 +1171,18 @@ test('날씨는 표시 전환 후 유지되고 맑음·종료 시 재질과 조�
   const resources=f.resources.length;
   view.setWeather({mode:'rain',strength:.8,phase_s:3});
   assert.equal(view.getWeather().mode,'rain');assert.ok(sun.intensity<intensity);assert.ok(material.roughness<roughness);
-  assert.equal(f.resources.length,resources,'날씨 설정은 GPU 자산을 추가하지 않는다');
+  assert.ok(f.resources.length>resources,'도로 날씨는 별도 표시 면을 만들고 원래 GIS 자산은 유지한다');
+  const weatherResources=f.resources.length;
+  view.setWeather({mode:'rain',strength:.8,phase_s:4});
+  assert.equal(f.resources.length,weatherResources,'강수 입자 위상은 도로 도형을 다시 만들지 않는다');
   assert.ok(view.scene.fog.density>0);
+  const applied=view.getWeather(),density=view.scene.fog.density;
+  const BaseGeometry=f.THREE.BufferGeometry;
+  f.THREE.BufferGeometry=class {constructor(){throw new Error('surface allocation failure');}};
+  assert.throws(()=>view.setWeather({mode:'snow',strength:1}),/surface allocation failure/);
+  f.THREE.BufferGeometry=BaseGeometry;
+  assert.equal(view.getWeather(),applied);assert.equal(view.scene.fog.density,density);
+  assert.ok(byRole(f,'weather_road_surface').filter(o=>o.parent).every(o=>o.userData.mode==='rain'));
   const current=view.scene.fog;
   assert.throws(()=>view.setWeather({mode:'storm'}),/날씨/);assert.equal(view.scene.fog,current);
   view.setGisAppearance('data');assert.equal(view.getWeather().mode,'rain');assert.ok(view.scene.fog.density>0);

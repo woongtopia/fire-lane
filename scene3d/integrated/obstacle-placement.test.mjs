@@ -79,7 +79,7 @@ function fixture({site={bounds:[-40,-40,40,40],buildings:[]},existing=false}={})
     createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG,cubeFromGroundDrag,cubeResizeFromGroundDrag,
     isFireEngineProfile,profile:{model_id:'synthetic-car'},
     selectedId:previous?.id??null,selectedModelId:'synthetic-car',mode:'idle',drag:null,pending:null,
-    rotatePointer:null,rotatePointerId:null,failed:false,disposed:false,integrated:true,
+    rotatePointer:null,rotatePointerId:null,virtualCameraEditor:null,failed:false,disposed:false,integrated:true,
     view:{domElement:canvas,controls:{enabled:true},focus(){},rayAt:(x,y)=>({x,y}),
       groundPick:(x,y)=>groundEnabled?{ok:true,point:[x,y]}:{ok:false,reason:'합성 지면 없음'},
       groundPlanePick:(x,y)=>groundEnabled?{ok:true,point:[x,y]}:{ok:false,reason:'합성 지면 없음'},
@@ -194,10 +194,10 @@ test('큐브 이동·삼각형 우클릭 회전은 큐브 후보 치수를 유�
   f.context.commitMove(cube.id,[12,12]);assertIdle(f);
   f.handle(true);
   f.emit('pointerdown',pointer(12,22,{button:2,buttons:2}));
-  f.emit('pointermove',pointer(192,22,{button:2,buttons:2}));
+  f.emit('pointermove',pointer(22,12,{button:2,buttons:2}));
   assert.equal(f.layer.candidate.kind,'cube');assert.equal(f.layer.candidate.side,4);
   assert.equal(f.layer.candidate.heading,90);
-  f.emit('pointerup',pointer(192,22,{button:2,buttons:0}));assertIdle(f);
+  f.emit('pointerup',pointer(22,12,{button:2,buttons:0}));assertIdle(f);
   assert.equal(f.state.get(cube.id).heading_deg,90);
   f.context.deleteSelected();assert.equal(f.state.get(cube.id),null);
   f.context.undoLastEdit();assert.equal(f.state.get(cube.id).heading_deg,90);

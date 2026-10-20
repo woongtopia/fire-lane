@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createCctvDisplay } from "./display.js";
 import { deriveRoadDirections } from "./road-directions.js";
+import { TRIAL_OPTICS } from "./review-data.js";
 
 function harness() {
   const resources = [];
@@ -30,6 +31,7 @@ function harness() {
     clear() { for (const object of [...this.children]) this.remove(object); }
     traverse(callback) { callback(this); for (const child of this.children) child.traverse(callback); }
     lookAt(target) { this.target = target.toArray(); }
+    updateMatrixWorld() {}
   }
   class Geometry {
     constructor() { this.disposals = 0; resources.push(this); }
@@ -59,6 +61,7 @@ function harness() {
       this.cone = new Mesh(new Geometry(), new Material({ color: 0 }));
       this.add(this.line, this.cone);
     }
+    setDirection(direction) { this.direction = direction; }
   }
   class Camera extends Group {
     updateProjectionMatrix() {}
@@ -137,6 +140,252 @@ test("capture selection is an independent trial snapshot and hides only the disp
   assert.equal(display.getSelectedCapture().directionId, f.directions[1].id);
   display.dispose();
   assert.throws(() => display.getSelectedCapture(), /정리된 CCTV/);
+});
+
+function virtualFixture(number = 105, position = [10, 20], heading = 0, displayNumber = Math.max(1, number - 104)) {
+  const id = `user-cctv:session-a:${number}`, directionId = `${id}:1`;
+  const camera = { id, label: `가상 CCTV ${displayNumber}`, position: [...position], lonlat: null,
+    source_feature_index: null, position_status: "USER_PLACED_VIRTUAL", session_id: "session-a", gctv_number: number,
+    display_number: displayNumber };
+  const direction = { id: directionId, position: [...position], heading_deg: heading, label: "사용자 지정",
+    source_road_ids: [], evidence: { heading_basis: "USER_ROTATED" } };
+  const roadSite = { trial_position: [...position], directions: [direction],
+    evidence: { position_status: "USER_PLACED_VIRTUAL" } };
+  return { camera, roadSite, direction };
+}
+
+test("user-installed camera shares optics and capture exclusion without claiming a source GIS coordinate", () => {
+  const h = harness(), original = fixture(), f = virtualFixture();
+  const before = structuredClone(f);
+  const display = h.create([original.camera], original.roadSites);
+  assert.deepEqual(display.addVirtualCamera(f.camera, f.roadSite), { siteId: f.camera.id, directionId: f.direction.id });
+  display.select(f.camera.id, f.direction.id);
+  const capture = display.getSelectedCapture();
+  for (const [key, value] of Object.entries(TRIAL_OPTICS)) assert.equal(capture.config[key], value, key);
+  assert.deepEqual(capture.config.position, [10, 20]);
+  assert.deepEqual(capture.camera.position.toArray(), [10, 5, -20]);
+  assert.deepEqual(capture.installation, { kind: "USER_PLACED_VIRTUAL", session_id: "session-a", number: 105,
+    display_number: 1, display_name: "가상 CCTV 1", position_status: "USER_PLACED_VIRTUAL" });
+  capture.installation.number = 999;
+  capture.installation.display_number = 999;
+  capture.installation.display_name = "가상 CCTV 999";
+  capture.config.position[0] = 999;
+  assert.equal(display.getSelectedCapture().installation.number, 105);
+  assert.equal(display.getSelectedCapture().installation.display_number, 1);
+  assert.equal(display.getSelectedCapture().installation.display_name, "가상 CCTV 1");
+  assert.deepEqual(display.getSelectedCapture().config.position, [10, 20]);
+  assert.equal(h.objects((object) => object.name === `${f.camera.id}:original-gis-position`).length, 0);
+  assert.equal(h.scene.children[0].userData.excludeFromCctvCapture, true);
+  assert.deepEqual(f, before);
+  display.select(original.camera.id, original.directions[0].id);
+  assert.equal(display.getSelectedCapture().installation, undefined);
+  display.dispose();
+  assert.ok(h.resources.every((resource) => resource.disposals === 1));
+});
+
+test("moving and rotating a selected installation updates one icon and the capture camera without rebuilding the GIS scene", () => {
+  const h = harness(), original = fixture(), f = virtualFixture();
+  const display = h.create([original.camera], original.roadSites);
+  display.addVirtualCamera(f.camera, f.roadSite);
+  display.select(f.camera.id, f.direction.id);
+  display.setFrustumVisible(false);
+  const oldCapture = display.getSelectedCapture();
+  const oldMarkers = h.markers(), oldResources = h.resources.length;
+  const changed = virtualFixture(105, [30, -10], 180);
+  display.updateVirtualCamera(changed.camera, changed.roadSite);
+  const capture = display.getSelectedCapture();
+  assert.deepEqual(capture.config.position, [30, -10]);
+  assert.equal(capture.config.heading_deg, 180);
+  assert.deepEqual(capture.camera.position.toArray(), [30, 5, 10]);
+  assert.deepEqual(oldCapture.config.position, [10, 20]);
+  assert.equal(oldCapture.config.heading_deg, 0);
+  assert.deepEqual(h.markers(), oldMarkers);
+  assert.equal(h.resources.length, oldResources, "hidden frustum and existing meshes are reused during dragging");
+  const marker = h.markers().find((object) => object.userData.siteId === f.camera.id);
+  const body = h.bodies().find((object) => object.parent === marker);
+  assert.deepEqual(body.children[0].position.toArray(), [30, 5, 10]);
+  assert.deepEqual(h.poles().find((object) => object.parent === marker).position.toArray(), [30, 2.5, 10]);
+  const arrow = h.arrows().find((object) => object.parent === marker);
+  assert.deepEqual(arrow.position.toArray(), [30, 5, 10]);
+  assert.deepEqual(arrow.direction.toArray(), capture.pose.forward);
+  display.setFrustumVisible(true);
+  assert.ok(h.resources.length > oldResources, "frustum is rebuilt only when requested");
+  display.select(original.camera.id, original.directions[0].id);
+  assert.deepEqual(display.getSelectedCapture().config.position, original.camera.position);
+  display.dispose();
+  assert.ok(h.resources.every((resource) => resource.disposals === 1));
+});
+
+test("invalid updates preserve the previous installation and selected camera", () => {
+  const h = harness(), f = virtualFixture(), display = h.create([], new Map());
+  display.addVirtualCamera(f.camera, f.roadSite);
+  display.select(f.camera.id, f.direction.id);
+  const before = display.getSelectedCapture();
+  const badInputs = [
+    (input) => { input.direction.heading_deg = NaN; },
+    (input) => { input.direction.heading_deg = 360; },
+    (input) => { input.direction.position[0]++; },
+    (input) => { input.roadSite.trial_position[0]++; },
+    (input) => { input.camera.position_status = "GIS_POSITION_UNVERIFIED"; },
+    (input) => { input.camera.session_id = "another-session"; },
+    (input) => { input.camera.gctv_number++; },
+    (input) => { input.camera.display_number++; },
+    (input) => { input.direction.id += ":other"; },
+  ];
+  for (const mutate of badInputs) {
+    const changed = virtualFixture();
+    mutate(changed);
+    assert.throws(() => display.updateVirtualCamera(changed.camera, changed.roadSite));
+    const actual = display.getSelectedCapture();
+    assert.deepEqual(actual.config, before.config);
+    assert.deepEqual(actual.pose, before.pose);
+    assert.deepEqual(actual.installation, before.installation);
+  }
+  display.dispose();
+});
+
+test("virtual display numbers may match registered GCTV numbers but must be positive and unique among installations", () => {
+  const h = harness(), original = fixture(), f = virtualFixture();
+  const display = h.create([original.camera], original.roadSites);
+  // 등록 GCTV 1과 가상 CCTV 1이 공존해도 저장 번호 1과 105는 분리한다.
+  display.addVirtualCamera(f.camera, f.roadSite);
+  display.select(f.camera.id, f.direction.id);
+  const before = display.getSelectedCapture();
+  for (const displayNumber of [undefined, null, 0, -1, 1.5, NaN, Infinity, 1000000, "2"]) {
+    const invalid = virtualFixture(106, [12, 20], 0, displayNumber);
+    // undefined는 함수 기본값을 적용하므로 잘못된 DTO를 직접 만든다.
+    invalid.camera.display_number = displayNumber;
+    assert.throws(() => display.addVirtualCamera(invalid.camera, invalid.roadSite));
+    const changed = virtualFixture();
+    changed.camera.display_number = displayNumber;
+    assert.throws(() => display.updateVirtualCamera(changed.camera, changed.roadSite));
+    assert.deepEqual(display.getSelectedCapture().installation, before.installation);
+  }
+  const duplicate = virtualFixture(106, [12, 20], 0, 1);
+  assert.throws(() => display.addVirtualCamera(duplicate.camera, duplicate.roadSite), /이미 표시/);
+  const second = virtualFixture(106, [12, 20], 0, 2);
+  display.addVirtualCamera(second.camera, second.roadSite);
+  assert.equal(h.markers().length, original.directions.length + 2);
+  assert.equal(display.getSelectedCapture().directionId, before.directionId);
+  display.dispose();
+});
+
+test("adding duplicate sites or directions cannot overwrite registered or installed cameras", () => {
+  const h = harness(), original = fixture(), f = virtualFixture();
+  const display = h.create([original.camera], original.roadSites);
+  display.addVirtualCamera(f.camera, f.roadSite);
+  display.select(original.camera.id, original.directions[0].id);
+  const originalCapture = display.getSelectedCapture();
+  assert.throws(() => display.addVirtualCamera(f.camera, f.roadSite), /이미 표시/);
+  const collision = virtualFixture(106);
+  const sameNumber = virtualFixture(1);
+  assert.throws(() => display.addVirtualCamera(sameNumber.camera, sameNumber.roadSite), /이미 표시/);
+  collision.direction.id = original.directions[0].id;
+  assert.throws(() => display.addVirtualCamera(collision.camera, collision.roadSite), /이미 표시/);
+  collision.direction.id = f.direction.id;
+  assert.throws(() => display.addVirtualCamera(collision.camera, collision.roadSite), /이미 표시/);
+  collision.camera.id = original.camera.id;
+  assert.throws(() => display.addVirtualCamera(collision.camera, collision.roadSite), /등록 GIS/);
+  assert.throws(() => display.updateVirtualCamera(collision.camera, collision.roadSite), /등록 GIS/);
+  assert.throws(() => display.removeVirtualCamera(original.camera.id), /등록 GIS/);
+  assert.deepEqual(display.getSelectedCapture().config, originalCapture.config);
+  assert.equal(h.markers().length, original.directions.length + 1);
+  display.dispose();
+});
+
+test("updating an unselected installation preserves the selected registered camera and its input record", () => {
+  const h = harness(), original = fixture(), f = virtualFixture();
+  const originalInput = structuredClone(original);
+  const display = h.create([original.camera], original.roadSites);
+  display.addVirtualCamera(f.camera, f.roadSite);
+  display.select(original.camera.id, original.directions[2].id);
+  const before = display.getSelectedCapture();
+  const changed = virtualFixture(105, [25, 75], 270);
+  display.updateVirtualCamera(changed.camera, changed.roadSite);
+  assert.equal(display.getSelectedCapture().directionId, before.directionId);
+  assert.deepEqual(display.getSelectedCapture().config, before.config);
+  assert.deepEqual(original, originalInput);
+  display.select(changed.camera.id, changed.direction.id);
+  assert.equal(display.getSelectedCapture().config.heading_deg, 270);
+  assert.deepEqual(display.getSelectedCapture().config.position, [25, 75]);
+  display.dispose();
+});
+
+test("a failed dynamic marker build cleans its partial resources and preserves existing selection", () => {
+  const h = harness(), original = fixture(), f = virtualFixture();
+  const display = h.create([original.camera], original.roadSites);
+  display.select(original.camera.id, original.directions[1].id);
+  const before = display.getSelectedCapture(), resourceCount = h.resources.length, markerCount = h.markers().length;
+  const Arrow = h.THREE.ArrowHelper;
+  h.THREE.ArrowHelper = class { constructor() { throw new Error("marker build failure"); } };
+  assert.throws(() => display.addVirtualCamera(f.camera, f.roadSite), /marker build failure/);
+  assert.equal(h.markers().length, markerCount);
+  assert.deepEqual(display.getSelectedCapture().config, before.config);
+  assert.ok(h.resources.slice(resourceCount).every((resource) => resource.disposals === 1));
+  h.THREE.ArrowHelper = Arrow;
+  display.addVirtualCamera(f.camera, f.roadSite);
+  display.select(f.camera.id, f.direction.id);
+  assert.equal(display.getSelectedCapture().siteId, f.camera.id);
+  display.dispose();
+  assert.ok(h.resources.every((resource) => resource.disposals === 1));
+});
+
+test("removing one installation releases its resources and clears only its own selection", () => {
+  const h = harness(), original = fixture(), a = virtualFixture(), b = virtualFixture(106);
+  const display = h.create([original.camera], original.roadSites);
+  display.addVirtualCamera(a.camera, a.roadSite);
+  display.addVirtualCamera(b.camera, b.roadSite);
+  display.select(b.camera.id, b.direction.id);
+  assert.equal(display.removeVirtualCamera(a.camera.id), true);
+  assert.equal(display.getSelectedCapture().siteId, b.camera.id);
+  assert.equal(display.removeVirtualCamera(a.camera.id), false);
+  assert.throws(() => display.select(a.camera.id, a.direction.id), /없는 CCTV/);
+  assert.equal(display.removeVirtualCamera(b.camera.id), true);
+  assert.throws(() => display.getSelectedCapture(), /먼저 선택/);
+  assert.equal(h.markers().length, original.directions.length);
+  display.select(original.camera.id, original.directions[1].id);
+  display.clearSelection();
+  assert.throws(() => display.getSelectedCapture(), /먼저 선택/);
+  assert.deepEqual(h.bodies().filter((body) => body.visible).map((body) => body.name), [`${original.directions[0].id}:body`]);
+  display.dispose();
+  assert.ok(h.resources.every((resource) => resource.disposals === 1));
+  assert.throws(() => display.addVirtualCamera(a.camera, a.roadSite), /정리된 CCTV/);
+  assert.throws(() => display.updateVirtualCamera(a.camera, a.roadSite), /정리된 CCTV/);
+  assert.throws(() => display.removeVirtualCamera(a.camera.id), /정리된 CCTV/);
+  assert.throws(() => display.clearSelection(), /정리된 CCTV/);
+});
+
+test("installation picking respects actual mesh ownership, hidden ancestors and nearer blockers", () => {
+  const h = harness(), f = virtualFixture(), display = h.create([], new Map());
+  display.addVirtualCamera(f.camera, f.roadSite);
+  const housing = h.bodies()[0].children[0], pole = h.poles()[0];
+  const blocker = new h.THREE.Group(), hidden = new h.THREE.Group();
+  blocker.add(hidden);
+  let hits = [{ object: housing, distance: 10 }];
+  const raycaster = { intersectObjects(objects, recursive) {
+    const belongs = (object) => {
+      for (let node = object; node; node = recursive ? node.parent : null) if (objects.includes(node)) return true;
+      return false;
+    };
+    return hits.filter((hit) => belongs(hit.object));
+  } };
+  assert.deepEqual(display.pickVirtualCamera(raycaster), { id: f.camera.id, distance: 10 });
+  hits.push({ object: hidden, distance: 9 });
+  assert.equal(display.pickVirtualCamera(raycaster, [blocker]), null);
+  blocker.visible = false;
+  assert.deepEqual(display.pickVirtualCamera(raycaster, [blocker]), { id: f.camera.id, distance: 10 });
+  housing.parent.visible = false;
+  assert.equal(display.pickVirtualCamera(raycaster), null);
+  hits.push({ object: pole, distance: 12 });
+  assert.deepEqual(display.pickVirtualCamera(raycaster), { id: f.camera.id, distance: 12 });
+  h.markers()[0].visible = false;
+  assert.equal(display.pickVirtualCamera(raycaster), null);
+  h.markers()[0].visible = true;
+  const foreign = new h.THREE.Group();
+  const spoofed = { intersectObjects: () => [{ object: foreign, distance: 1 }] };
+  assert.equal(display.pickVirtualCamera(spoofed), null);
+  display.dispose();
+  assert.equal(display.pickVirtualCamera(raycaster), null);
 });
 
 test("registered GCTV views retain the GIS coordinates and produce no relocation lines", () => {
