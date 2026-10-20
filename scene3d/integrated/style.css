@@ -63,6 +63,13 @@ main{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:a
 #add-fire-engine[aria-pressed="true"]{background:#9f503a;border-color:#9f503a;color:#fff}
 .object-buttons{display:flex;gap:8px}
 .object-group button[aria-pressed="true"]{background:#42684f;border-color:#42684f;color:#fff}
+.object-dock .time-controls{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;flex-shrink:1;min-width:0;max-width:100%;background:#fbf8ef;border-color:#e5deca}
+.time-controls h3{color:#796848}
+.time-buttons{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.time-controls .time-buttons button{min-width:44px;min-height:44px;padding:10px}
+.time-controls button[aria-pressed="true"]{background:#796848;border-color:#796848;color:#fff}
+.time-controls :disabled{opacity:.5;cursor:default}
+#time-note{grid-column:1/-1;font-size:10px;color:#827457;overflow-wrap:anywhere}
 .object-dock .weather-controls{display:grid;grid-template-columns:auto 74px minmax(130px,1fr);gap:2px 8px;flex-shrink:1;min-width:270px;max-width:100%;background:#f2f7f8;border-color:#d1dfe2}
 .weather-controls h3{color:#486978}
 .weather-controls select{width:74px;padding:7px}

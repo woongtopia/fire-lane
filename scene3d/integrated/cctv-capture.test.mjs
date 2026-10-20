@@ -7,6 +7,8 @@ import { createTrialState } from "../vehicles/playground/state.js";
 import { syntheticTrialRoad } from "../fixtures/trial-road.js";
 import { createCctvFaultSimulation } from "../cctv/fault-simulation.js";
 import { describeWeather } from "../weather/weather.js";
+import { describeTimeOfDay } from "../lighting/time-of-day.js";
+import { STREETLIGHT_PARAMETERS } from "../lighting/streetlights.js";
 
 // 실제 main의 비동기 촬영 제어를 실행한다. GPU·로컬 파일 기록은 별도 검사한다.
 const source = readFileSync(new URL("../vehicles/playground/main.js", import.meta.url), "utf8");
@@ -15,23 +17,28 @@ const end = source.indexOf("  let previewCard=null;", start);
 assert.ok(start >= 0 && end > start);
 
 async function fixture({ readyError = null, renderError = null, saveError = null, deferredFrame = false,
-  folderError = null, deferredFolder = false, deferredAvailability = false, weather = null, virtualEditor = null } = {}) {
+  folderError = null, deferredFolder = false, deferredAvailability = false, weather = null, virtualEditor = null,
+  timeControls = null, lighting = null } = {}) {
   const button = { disabled: true }, folder = { disabled: true }, status = { textContent: "", dataset: {} };
   const saved = [], opened = [], failures = [], frameFaults=[],frameWeather=[];
+  const lightingCameras = [], frameCameras = [], metadataRequests = [];
   let selection = { siteId: "site-14", directionId: "direction-a", settingsStatus: "TRIAL_NOT_FIELD_VERIFIED",
     config: { position: [1, 2], height_m: 5 }, pose: { position: [1, 5, -2] }, camera: { name: "first" } };
   let placements = [{ id: "obstacle-1", center_m: [3, 4], dimensions_m: { length: 2, width: 2, height: 2 } }];
   let resolveFrame, resolveFolder, resolveAvailability, renderCalls = 0;
   const context = {
     $: (id) => ({ "capture-cctv": button, "open-capture-folder": folder, "capture-status": status })[id], failed: false, disposed: false,
-    mode: "idle", drag: null, rotatePointerId: null, weatherControls: null, virtualCameraEditor: virtualEditor, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
+    mode: "idle", drag: null, rotatePointerId: null, weatherControls: null, timeControls,
+    virtualCameraEditor: virtualEditor, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
     listen(target, type, handler) { assert.ok(target === button || target === folder); assert.equal(type, "click"); target.click = handler; },
     cameraOptions: new Map([["direction-a", { number: 14 }], ["direction-b", { number: 15 }]]),
     display: { getSelectedCapture: () => structuredClone(selection) },
     state: { snapshot: () => ({ placements: structuredClone(placements) }) },
     site: { kind: "REAL_GIS_REVIEW", version: 1, frame: { units: "m" }, sources: [], bounds: [-1, -1, 10, 10] },
-    cameraData: { site_sha256: "a".repeat(64) }, view: { renderer: {}, scene: {}, getGisAppearance: () => "realistic", getWeather:()=>weather },
-    buildCaptureMetadata, createCctvFaultSimulation,
+    cameraData: { site_sha256: "a".repeat(64) }, view: { renderer: {}, scene: {}, getGisAppearance: () => "realistic", getWeather:()=>weather,
+      getLightingSnapshot(camera) { lightingCameras.push(camera); return lighting; } },
+    buildCaptureMetadata(request) { metadataRequests.push(request); return buildCaptureMetadata(request); },
+    createCctvFaultSimulation,
     readCaptureAvailability: async (_, options) => {
       assert.equal(options.requireRoadMask, true);
       if(deferredAvailability)return new Promise(resolve=>{resolveAvailability=()=>resolve({directory:'/tmp/captures'});});
@@ -40,6 +47,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
     captureCctvFrame: (options) => {
       frameFaults.push(options.faultSimulation);
       frameWeather.push(options.weather);
+      frameCameras.push(options.camera);
       assert.equal(options.includeRoadMask, true);
       renderCalls++;
       if (renderError) return Promise.reject(renderError);
@@ -66,7 +74,8 @@ async function fixture({ readyError = null, renderError = null, saveError = null
   context.captureUi.number = 14;
   context.captureUi.siteId = "site-14";
   context.captureUi.directionId = "direction-a";
-  return { button, folder, status, saved, opened, failures, frameFaults, frameWeather, changeWeather:value=>{weather=value;}, context, renderCalls: () => renderCalls,
+  return { button, folder, status, saved, opened, failures, frameFaults, frameWeather, lightingCameras, frameCameras, metadataRequests,
+    changeWeather:value=>{weather=value;}, context, renderCalls: () => renderCalls,
     finishAvailability:()=>resolveAvailability(),
     finishFolder: () => resolveFolder(),
     finishFrame: () => resolveFrame(), change() {
@@ -92,6 +101,8 @@ test("capture uses the original camera and placement snapshot while PNG encoding
   assert.equal(f.saved[0].metadata.placement_snapshot.placements[0].id, "obstacle-1");
   assert.equal(await f.saved[0].roadMaskBlob.text(), "mask");
   assert.equal(f.saved[0].metadata.scene.appearance_revision, "weathered-road-v1");
+  assert.equal(Object.hasOwn(f.metadataRequests[0], "lighting"), false, "legacy null lighting is omitted at the metadata boundary");
+  assert.equal(Object.hasOwn(f.saved[0].metadata, "lighting"), false);
   assert.match(f.status.textContent, /저장 완료.*GCTV_14.png/);
   assert.match(f.status.textContent, /GCTV_14_road_mask.png.*촬영 조건 JSON/);
   assert.equal(f.button.disabled, false);
@@ -292,4 +303,71 @@ test('날씨 종류·강도·강수 순간은 촬영 JSON과 RGB에 동일하게
   f.finishFrame();await pending;
   assert.deepEqual(f.saved[0].metadata.weather,rain);
   assert.equal(f.saved[0].metadata.weather.mask_semantics,'GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED');
+});
+
+function nightLighting() {
+  const time = structuredClone(describeTimeOfDay({ period: "night" }));
+  time.weather = { mode: "clear", strength: 0 };
+  time.weather_coupling = "TIME_BASELINE_THEN_WEATHER";
+  time.atmosphere = { background_color: time.sky.background_color, fog_color: null, fog_density_per_m: 0,
+    sun_intensity: time.sun.intensity, sky_intensity: time.sky.intensity, exposure: time.exposure };
+  Object.assign(time.shadow, { enabled: false, focus_m: [10, 20], sun_position_world_m: [10, -20, -30],
+    camera: { left: -70, right: 70, bottom: -70, top: 100, near: 0.5, far: 600 } });
+  return { time_of_day: time, streetlights: {
+    schema: "firelane.gis-streetlights.v1", revision: "gis-lightpoles-v1",
+    source_kind: "GIS_POSITION_WITH_SIMULATED_LIGHTS", position_status: "GIS_SOURCE_NO_SNAP", is_measured: false,
+    period: "night", enabled: true,
+    source: { path: "web/data/lightpoles.geojson", sha256: "a".repeat(64), count: 2 },
+    frame: { metric_crs: "EPSG:5186", origin: [193319, 283487], units: "m", ground_axes: ["east", "north"] },
+    rendered_count: 2, outside_count: 0, active_ids: ["lightpole-record:0"], parameters: { ...STREETLIGHT_PARAMETERS },
+  } };
+}
+
+test("capture locks time controls and snapshots lighting for the same CCTV camera used by RGB before encoding", async () => {
+  const lighting = nightLighting(), expected = structuredClone(lighting), busyChanges = [];
+  let locked = false;
+  const timeControls = { setBusy(value) { locked = value; busyChanges.push(value); } };
+  const f = await fixture({ lighting, timeControls, deferredFrame: true });
+  busyChanges.length = 0;
+  const pending = f.context.capture();
+  assert.equal(locked, true);
+  assert.deepEqual(busyChanges, [true]);
+  assert.equal(f.lightingCameras.length, 1);
+  assert.equal(f.lightingCameras[0], f.frameCameras[0]);
+  assert.equal(f.lightingCameras[0].name, "first");
+  assert.equal(Object.hasOwn(f.metadataRequests[0], "lighting"), true);
+  lighting.time_of_day.shadow.focus_m[0] = 99;
+  lighting.streetlights.active_ids[0] = "lightpole-record:1";
+  f.change();
+  await f.context.capture();
+  assert.equal(f.renderCalls(), 1);
+  assert.deepEqual(busyChanges, [true], "duplicate clicks must keep the time controls locked");
+  f.finishFrame();
+  await pending;
+  assert.deepEqual(f.saved[0].metadata.lighting, expected);
+  assert.equal(f.saved[0].metadata.camera.direction_id, "direction-a");
+  assert.equal(f.saved[0].metadata.validation.ai_analysis, "NOT_RUN");
+  assert.equal(f.saved[0].metadata.validation.passability, null);
+  assert.equal(locked, false);
+  assert.deepEqual(busyChanges, [true, false]);
+});
+
+test("lighting validation, rendering and save failures unlock time controls and remain retryable capture errors", async () => {
+  for (const failure of [{ lighting: {} }, { renderError: new Error("GPU readback") }, { saveError: new Error("disk full") }]) {
+    const busyChanges = [];
+    const f = await fixture({ ...failure, timeControls: { setBusy: (value) => busyChanges.push(value) } });
+    busyChanges.length = 0;
+    await f.context.capture();
+    assert.deepEqual(busyChanges, [true, false]);
+    assert.equal(f.context.captureUi.busy, false);
+    assert.equal(f.button.disabled, false);
+    assert.equal(f.context.disposed, false);
+    assert.deepEqual(f.failures, []);
+    assert.match(f.status.textContent, /촬영 저장 실패/);
+    if (failure.lighting) {
+      assert.equal(f.renderCalls(), 0);
+      assert.equal(f.saved.length, 0);
+      assert.match(f.status.textContent, /촬영 조건 확인/);
+    }
+  }
 });

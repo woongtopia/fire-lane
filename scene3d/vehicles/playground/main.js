@@ -11,6 +11,7 @@ import { buildCaptureMetadata, openCaptureFolder, readCaptureAvailability, saveC
 import { createCctvFaultSimulation } from "../../cctv/fault-simulation.js";
 import { bindCctvFaultControls } from "../../integrated/cctv-fault-controls.js";
 import { bindWeatherControls } from "../../integrated/weather-controls.js";
+import { bindTimeOfDayControls } from "../../integrated/time-controls.js";
 const $ = (id) => document.getElementById(id);
 const integrated = document.body.dataset.screen === 'integrated';
 // 진입 HTML이 달라도 동일한 원본 자산을 읽는다.
@@ -705,6 +706,7 @@ async function initialize() {
       import('../../integrated/camera-picker.js'),import('../../gis/appearance-controls.js'),import('../../integrated/preview-card.js'),
       import('../../integrated/place-picker.js'),import('../../integrated/place-search.js'),readBytes(assetUrl('../../gis/generated/places.json')),
       import('../../integrated/virtual-camera-editor.js'),import('../../cctv/virtual-camera-state.js'),
+      readBytes(assetUrl('../../data/lightpoles.generated.json')),
     ]) : Promise.resolve(null),
   ]));
   if (disposed) return;
@@ -751,6 +753,7 @@ async function initialize() {
   chooseModel(profiles.some((item)=>item.model_id===requestedModelId) ? requestedModelId : $('vehicle-model').value);
   // 통합 화면만 채팅1의 GIS 예시 재질·조명을 사용한다. 개별 차량 시험 화면은 유지한다.
   view=createTrialView({THREE,OrbitControls,container:$('viewport'),site,gisAppearance:integrated,onFailure:fail,
+    timeOfDay:integrated,streetlightData:integrated ? decode(integratedAssets[8]) : null,
     navigation:integrated,canNavigate:()=>mode==='idle' && !drag && rotatePointerId===null && !virtualCameraEditor?.isBusy() && !failed && !disposed});
   if (failed || disposed) { view.dispose(); return; }
   state.setRoads(view.getPlacementRoads());
@@ -759,7 +762,7 @@ async function initialize() {
   display=createCctvDisplay({THREE,scene:view.scene,renderer:view.renderer},{cameras,roadSites,previewElement:$('preview-screen'),previewClipElements});
   display.setFrustumVisible(false);
   const cameraLabels=[];
-  let placePicker=null,weatherControls=null;
+  let placePicker=null,weatherControls=null,timeControls=null;
   view.setAfterRender(()=>{
     if (virtualCameraEditor) virtualCameraEditor.withoutOverlay(()=>display.render());
     else display.render();
@@ -862,6 +865,7 @@ async function initialize() {
     if(folderButton) folderButton.disabled=disabled;
     faultControls?.setBusy(captureUi.busy || captureUi.folderBusy);
     weatherControls?.setBusy(captureUi.busy || captureUi.folderBusy);
+    timeControls?.setBusy(captureUi.busy || captureUi.folderBusy);
     virtualCameraEditor?.setBusy(captureUi.busy || captureUi.folderBusy);
   };
   const captureSelectedFrame=async()=>{
@@ -882,9 +886,11 @@ async function initialize() {
       const fault=faultSimulation.get(selection.siteId,selection.directionId);
       if(!fault.image_available)throw new Error(fault.reason);
       const weather=weatherControls?.getSnapshot() ?? view.getWeather?.();
+      const lighting=view.getLightingSnapshot(selection.camera);
       const metadata=buildCaptureMetadata({selection,gctvNumber:option.number,
         placementSnapshot:state.snapshot(),site,cameraData,appearanceMode:view.getGisAppearance(),
-        appearanceRevision:SURFACE_APPEARANCE_REVISION,roadMask:true,faultSimulation:fault,weather});
+        appearanceRevision:SURFACE_APPEARANCE_REVISION,roadMask:true,faultSimulation:fault,weather,
+        ...(lighting ? {lighting} : {})});
       captureStage='이미지·도로면 마스크 생성';
       const frame=await captureCctvFrame({THREE,renderer:view.renderer,scene:view.scene,camera:selection.camera,
         includeRoadMask:true,faultSimulation:fault,weather});
@@ -980,6 +986,9 @@ async function initialize() {
       onFailure:error=>say(`날씨 변경 실패 · ${error.message}`,'error')});
     cleanups.push(()=>weatherControls.dispose());
     view.setWeather(weatherControls.getSnapshot());
+    timeControls=bindTimeOfDayControls({root:document.body,applyTimeOfDay:period=>view.setTimeOfDay(period),
+      onFailure:error=>say(`시간대 변경 실패 · ${error.message}`,'error')});
+    cleanups.push(()=>timeControls.dispose());
     if (failed || disposed) return;
     placePicker=bindPlaceSearch({form:$('place-search-form'),toggle:$('place-label-toggle'),labelRoot:$('place-labels'),
       index:createPlaceSearchIndex(site,JSON.parse(new TextDecoder().decode(placeBytes))),view,onNavigate:cancel,onFailure:fail});

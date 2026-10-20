@@ -9,6 +9,7 @@ import { VEHICLE_CATALOG } from "../vehicles/catalog.js";
 import { createTrialState } from "../vehicles/playground/state.js";
 import { syntheticTrialRoad } from "../fixtures/trial-road.js";
 import { describeWeather } from "../weather/weather.js";
+import { describeTimeOfDay } from "../lighting/time-of-day.js";
 
 const response = (data, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => data });
 const saved = { filename: "GCTV_14_20261014_153000.png", directory: "/tmp/test-captures", width: 1920, height: 1080 };
@@ -462,4 +463,72 @@ test("rain and snow metadata records overlay order before lens dirt while legacy
   const dry = buildCaptureMetadata({ ...input, weather: { mode: "rain", strength: 0, phase_s: 99 } });
   assert.equal(dry.image.overlays, "NONE");
   assert.equal(dry.weather.phase_s, 0);
+});
+
+function captureLighting(period = "night") {
+  const time = structuredClone(describeTimeOfDay({ period }));
+  time.weather_coupling = "TIME_BASELINE_THEN_WEATHER";
+  time.weather = { mode: "clear", strength: 0 };
+  time.atmosphere = { background_color: time.sky.background_color, fog_color: null, fog_density_per_m: 0,
+    sun_intensity: time.sun.intensity, sky_intensity: time.sky.intensity, exposure: time.exposure };
+  Object.assign(time.shadow, { enabled: time.sun.intensity > 0, focus_m: [10, 20],
+    sun_position_world_m: [10, 200, -20],
+    camera: { left: -70, right: 70, bottom: -70, top: 100, near: 0.5, far: 600 } });
+  return { time_of_day: time, streetlights: {
+    schema: "firelane.gis-streetlights.v1", revision: "gis-lightpoles-v1",
+    source_kind: "GIS_POSITION_WITH_SIMULATED_LIGHTS", position_status: "GIS_SOURCE_NO_SNAP", is_measured: false,
+    period, enabled: time.streetlights_enabled,
+    source: { path: "web/data/lightpoles.geojson", sha256: "a".repeat(64), count: 1143 },
+    frame: { metric_crs: "EPSG:5186", origin: [193319, 283487], units: "m", ground_axes: ["east", "north"] },
+    rendered_count: 1000, outside_count: 143, active_ids: time.streetlights_enabled ? ["lightpole-record:2"] : [],
+    parameters: { height_m: 6, arm_length_m: 0.8, pole_radius_m: 0.07, light_intensity_cd: 900,
+      light_distance_m: 32, light_angle_rad: Math.PI / 3, light_penumbra: 0.8, light_decay: 2,
+      max_active_lights: 8, selection_radius_m: 100, cast_shadow: false,
+      orientation_basis: "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE" },
+  } };
+}
+
+test("lighting capture keeps the exact camera-specific shadow and GIS lamp selection independently of later edits", () => {
+  const input = { selection: {}, gctvNumber: 1, placementSnapshot: {}, site: {}, cameraData: {}, appearanceMode: "realistic" };
+  assert.equal(Object.hasOwn(buildCaptureMetadata(input), "lighting"), false);
+  for (const period of ["morning", "day", "evening", "night"]) {
+    const lighting = captureLighting(period), expected = structuredClone(lighting);
+    const metadata = buildCaptureMetadata({ ...input, lighting, roadMask: true });
+    lighting.time_of_day.shadow.focus_m[0] = 900;
+    lighting.streetlights.active_ids.push("lightpole-record:20");
+    lighting.streetlights.source.sha256 = "b".repeat(64);
+    assert.deepEqual(metadata.lighting, expected);
+    assert.equal(metadata.validation.ai_analysis, "NOT_RUN");
+    assert.equal(metadata.validation.passability, null);
+    assert.equal(metadata.road_mask.real_world_ground_truth, false);
+  }
+});
+
+test("lighting metadata rejects malformed or falsely measured lighting before an image can be saved", () => {
+  const input = { selection: {}, gctvNumber: 1, placementSnapshot: {}, site: {}, cameraData: {}, appearanceMode: "realistic" };
+  for (const corrupt of [
+    (x) => { x.time_of_day.period = "noon"; },
+    (x) => { x.time_of_day.source_kind = "OBSERVED"; },
+    (x) => { x.time_of_day.is_measured = true; },
+    (x) => { x.time_of_day.weather.strength = NaN; },
+    (x) => { x.time_of_day.shadow.focus_m = [1]; },
+    (x) => { x.time_of_day.shadow.focus_m = new Array(2); },
+    (x) => { x.time_of_day.shadow.sun_position_world_m[1] = Infinity; },
+    (x) => { x.time_of_day.shadow.camera.far = 0; },
+    (x) => { x.streetlights.enabled = false; },
+    (x) => { x.streetlights.is_measured = true; },
+    (x) => { x.streetlights.source.sha256 = "missing"; },
+    (x) => { x.streetlights.frame.origin = [1, null]; },
+    (x) => { x.streetlights.active_ids = ["lightpole-record:2", "lightpole-record:2"]; },
+    (x) => { x.streetlights.active_ids = ["lightpole-record:1143"]; },
+    (x) => { x.streetlights.parameters.light_intensity_cd = -1; },
+    (x) => { x.extra = { nested: undefined }; },
+  ]) {
+    const lighting = captureLighting();
+    corrupt(lighting);
+    assert.throws(() => buildCaptureMetadata({ ...input, lighting }), /촬영 .*조건이 유효하지/);
+  }
+  for (const lighting of [null, {}, []]) {
+    assert.throws(() => buildCaptureMetadata({ ...input, lighting }), /촬영 .*조건이 유효하지/);
+  }
 });

@@ -68,6 +68,16 @@
           <h3 id="obstacle-heading"><i aria-hidden="true"></i>장애물·일반차량</h3>
           <div class="object-buttons"><button id="add-general-vehicle" type="button" aria-pressed="false" disabled>일반차량 추가</button><button id="add-obstacle" type="button" aria-pressed="false" aria-describedby="obstacle-help obstacle-size" disabled>장애물 그리기</button></div>
         </section>
+        <section class="object-group time-controls" aria-labelledby="time-heading">
+          <h3 id="time-heading">시간대</h3>
+          <div class="time-buttons" role="group" aria-labelledby="time-heading" aria-describedby="time-note">
+            <button id="time-morning" type="button" value="morning" aria-pressed="false" disabled>아침</button>
+            <button id="time-day" type="button" value="day" aria-pressed="true" disabled>낮</button>
+            <button id="time-evening" type="button" value="evening" aria-pressed="false" disabled>저녁</button>
+            <button id="time-night" type="button" value="night" aria-pressed="false" disabled>밤</button>
+          </div>
+          <span id="time-note">저녁·밤 가로등 점등</span>
+        </section>
         <section class="object-group weather-controls" aria-label="장면과 CCTV 날씨">
           <h3><label for="weather-mode">날씨</label></h3>
           <select id="weather-mode" aria-describedby="weather-note" disabled><option value="clear">맑음</option><option value="overcast">흐림</option><option value="rain">비</option><option value="snow">눈</option><option value="fog">안개</option></select>

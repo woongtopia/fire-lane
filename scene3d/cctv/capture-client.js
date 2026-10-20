@@ -3,6 +3,7 @@ import { CCTV_FRAME_SIZE, ROAD_MASK_CONTRACT } from "./capture-frame.js";
 import { CCTV_FAULT_MODES, describeCctvFault, LENS_OBSCURATION_EFFECT_REVISION,
   LENS_OBSCURATION_REGIONS, LENS_OBSCURATION_OPAQUE_RADIUS } from "./fault-simulation.js";
 import { describeWeather } from "../weather/weather.js";
+import { snapshotCaptureLighting } from "../lighting/capture-contract.js";
 
 const ENDPOINT = "/api/scene3d/captures";
 
@@ -55,7 +56,7 @@ export async function openCaptureFolder({ gctvNumber, fetcher = fetch }) {
 /** await 이전에 호출한다. 이후 선택·배치가 바뀌어도 이미 촬영한 순간의 기록을 유지한다. */
 export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot, site, cameraData,
   appearanceMode, appearanceRevision = null, roadMask = false, capturedAt = new Date().toISOString(),
-  faultSimulation = null, weather = null }) {
+  faultSimulation = null, weather = null, lighting = undefined }) {
   const installation = selection.installation;
   if (installation !== undefined && (installation?.kind !== "USER_PLACED_VIRTUAL"
       || installation.position_status !== "USER_PLACED_VIRTUAL"
@@ -77,6 +78,7 @@ export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot,
   }
   const obscured = fault?.mode === CCTV_FAULT_MODES.LENS_OBSCURED;
   const weatherState = weather === null ? null : describeWeather(weather);
+  const lightingState = lighting === undefined ? null : snapshotCaptureLighting(lighting);
   const overlays = [];
   if (["rain", "snow"].includes(weatherState?.mode) && weatherState.strength > 0) {
     overlays.push(`SIMULATED_${weatherState.mode.toUpperCase()}`);
@@ -87,6 +89,7 @@ export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot,
     captured_at: capturedAt,
     image: { ...CCTV_FRAME_SIZE, mime_type: "image/png", overlays: overlays.join("+") || "NONE" },
     ...(weatherState ? { weather: weatherState } : {}),
+    ...(lightingState ? { lighting: lightingState } : {}),
     ...(fault ? { fault_simulation: { ...fault,
       ...(obscured ? { effect: {
         kind: "LENS_OBSCURATION", revision: LENS_OBSCURATION_EFFECT_REVISION, basis: "ARBITRARY_TEST_PRESET_NOT_MEASURED",

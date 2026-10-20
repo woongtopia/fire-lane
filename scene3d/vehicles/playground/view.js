@@ -8,6 +8,8 @@ import { createViewNavigation } from "./navigation.js";
 import { syncGroundPanSpeed } from "./pan-scale.js";
 import { createSceneWeather, describeWeather } from "../../weather/weather.js";
 import { createRoadSurfaceWeather } from "../../weather/road-surface.js";
+import { createTimeOfDayLighting, describeTimeOfDay } from "../../lighting/time-of-day.js";
+import { createStreetlights } from "../../lighting/streetlights.js";
 
 function disposeTree(root) {
   const resources = new Set();
@@ -24,7 +26,7 @@ function disposeTree(root) {
 }
 
 export function createTrialView({ THREE, OrbitControls, container, site, onRender, onFailure,
-  gisAppearance = false, navigation = false, canNavigate }) {
+  gisAppearance = false, navigation = false, canNavigate, timeOfDay = false, streetlightData = null }) {
   const gis = createGisObjects(THREE, site, { photoReference: gisAppearance });
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xecf1f2);
@@ -56,6 +58,8 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   let renderer, controls, observer, keyboard;
   let appearance = null, clearDaylight = null, appearanceMode = "data";
   let weather = null, roadWeather = null, weatherState = describeWeather();
+  let timeLighting = null, streetlights = null, timePeriod = "day";
+  const originalBeforeRender = scene.onBeforeRender;
   let afterRender = typeof onRender === "function" ? onRender : null;
   let disposed = false, rendering = false, lost = false, mode = "perspective";
   let renderAttempts = 0;
@@ -69,6 +73,47 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
 
   function syncNavigationSpeed() {
     if (navigation && controls && !disposed) syncGroundPanSpeed(camera, controls);
+  }
+
+  function configurePhysicalShadows() {
+    if (!timeLighting) return;
+    // 고정 GIS의 물리 도형만 그림자를 만든다. 표식·선·배치 핸들은 제외한다.
+    gis.group.traverse((object) => {
+      if (!object.isMesh) return;
+      const role = object.userData?.role ?? "";
+      object.receiveShadow = true;
+      object.castShadow = role === "gis_building" || role.includes("roof") || role.includes("roadview");
+    });
+    floor.receiveShadow = true;
+    scene.traverse((object) => {
+      if (object.userData?.role === "gis_presentation_ground") object.receiveShadow = true;
+    });
+  }
+
+  function applyAtmosphere(period, condition) {
+    weather ??= createSceneWeather(THREE, { scene });
+    if (timeLighting) {
+      // 날씨의 이전 기준을 먼저 돌려놓고 새 시간대에 한 번만 배율을 적용한다.
+      weather.restore();
+      timeLighting.set({ period }, { weather: condition });
+    }
+    weather.set(condition);
+    timeLighting?.finishWeather();
+    streetlights?.set({ period });
+  }
+
+  function setTimeOfDay(input) {
+    if (disposed || lost || !timeLighting) throw new Error("시간대 조명이 준비되지 않았습니다.");
+    const next = describeTimeOfDay(typeof input === "string" ? { period: input } : input);
+    try { applyAtmosphere(next.period, weatherState); }
+    catch (error) {
+      try { applyAtmosphere(timePeriod, weatherState); }
+      catch (rollbackError) { throw new AggregateError([error, rollbackError], "시간대 변경과 복구에 실패했습니다."); }
+      throw error;
+    }
+    timePeriod = next.period;
+    render();
+    return next;
   }
 
   function render() {
@@ -102,6 +147,9 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     if (next === appearanceMode) return;
     weather?.restore();
     roadWeather?.restore();
+    const rebuildLighting = Boolean(timeLighting);
+    timeLighting?.dispose();
+    timeLighting = null;
     try {
       if (next === "realistic") {
         const cleanup = configureGisDaylight(THREE, { renderer, scene, sun, bounds: gis.bounds, maxHeight: gis.maxHeight });
@@ -128,7 +176,11 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
       }
       appearanceMode = next;
     } finally {
-      weather?.set(weatherState);
+      if (rebuildLighting) {
+        timeLighting = createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds: gis.bounds, maxHeight: gis.maxHeight });
+        configurePhysicalShadows();
+        applyAtmosphere(timePeriod, weatherState);
+      } else weather?.set(weatherState);
       roadWeather?.set(weatherState);
     }
     render();
@@ -137,16 +189,18 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   function setWeather(input) {
     if (disposed || lost) throw new Error("3D 화면 준비 후 날씨를 바꿀 수 있습니다.");
     const next = describeWeather(input);
-    weather ??= createSceneWeather(THREE, { scene });
-    weather.set(next);
     try {
+      applyAtmosphere(timePeriod, next);
       if (["rain", "snow"].includes(next.mode) && next.strength > 0) {
         roadWeather ??= createRoadSurfaceWeather(THREE, { group: gis.group });
       }
       roadWeather?.set(next);
+      if (timeLighting) gis.group.traverse((object) => {
+        if (object.userData?.weatherSurface) object.receiveShadow = true;
+      });
     } catch (error) {
       // 새 도로 효과 생성 실패 시 조명과 촬영 조건도 이전 상태에 남긴다.
-      try { weather.set(weatherState); } catch (rollbackError) {
+      try { applyAtmosphere(timePeriod, weatherState); } catch (rollbackError) {
         throw new AggregateError([error, rollbackError], "도로 날씨 적용과 이전 날씨 복구에 실패했습니다.");
       }
       throw error;
@@ -307,6 +361,11 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     roadWeather = null;
     attempt(() => weather?.dispose());
     weather = null;
+    scene.onBeforeRender = originalBeforeRender;
+    attempt(() => timeLighting?.dispose());
+    timeLighting = null;
+    attempt(() => streetlights?.dispose());
+    streetlights = null;
     attempt(() => clearDaylight?.());
     clearDaylight = null;
     attempt(() => appearance?.dispose());
@@ -360,6 +419,20 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
       appearance = createGisAppearance(THREE, gis.group);
       setGisAppearance("realistic");
     }
+    if (timeOfDay) {
+      timeLighting = createTimeOfDayLighting(THREE, { scene, renderer, sun, bounds: gis.bounds, maxHeight: gis.maxHeight });
+      streetlights = createStreetlights(THREE, { scene, data: streetlightData, site });
+      configurePhysicalShadows();
+      applyAtmosphere(timePeriod, weatherState);
+      scene.onBeforeRender = function (activeRenderer, activeScene, activeCamera, ...rest) {
+        originalBeforeRender?.call(this, activeRenderer, activeScene, activeCamera, ...rest);
+        // RGB·미리보기에는 각 카메라의 근처 조명을 사용한다. 이진 정답 마스크는 조명을 쓰지 않는다.
+        if (activeRenderer.shadowMap.enabled) {
+          timeLighting?.prepare(activeCamera, activeRenderer);
+          streetlights?.prepare(activeCamera);
+        }
+      };
+    }
     // 이 뷰의 scene 루트는 항등 변환이고 GIS 계층은 편집하지 않는다. 외관 도형까지
     // 만든 뒤 월드 행렬을 한 번 확정한다. 이후 재질/가시성 전환과 촬영은 그대로 허용한다.
     // 차량·장애물·CCTV·카메라·조명은 별도 계층이므로 자동 갱신을 유지한다.
@@ -383,6 +456,9 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     scene, camera, renderer, controls, render, setMode, focus, fitAll, fitPoints, project, groundPick, groundPlanePick, rayAt,
     setGisAppearance, getGisAppearance: () => appearanceMode,
     setWeather, getWeather: () => weatherState,
+    setTimeOfDay, getTimeOfDay: () => timePeriod,
+    getLightingSnapshot: (selectedCamera = camera) => timeLighting
+      ? { time_of_day: timeLighting.snapshot(selectedCamera), streetlights: streetlights.snapshot(selectedCamera) } : null,
     getPlacementRoads(next = appearanceMode) {
       if (!["data", "realistic"].includes(next)) throw new Error("지원하지 않는 표시 방식입니다.");
       return gis.roadDisplay[next];
