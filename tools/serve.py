@@ -40,6 +40,7 @@ import argparse
 import ipaddress
 import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -151,18 +152,23 @@ def worker_python() -> list[str]:
     return ["py", "-3.12"] if os.name == "nt" else [sys.executable]
 
 
-def run_worker(command: list[str], data: bytes = b"", *, timeout: float = WORKER_TIMEOUT_SECONDS,
-               max_output: int = MAX_RESULT_BYTES) -> tuple[int, bytes]:
-    """Bound the lifetime and stdout while never writing input to disk or logs."""
+def _start_worker(command: list[str], *, new_session: bool = False) -> subprocess.Popen:
     try:
-        process = subprocess.Popen(
+        return subprocess.Popen(
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             shell=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            start_new_session=new_session,
             env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "HF_HUB_OFFLINE": "1",
                  "TRANSFORMERS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1"},
         )
     except OSError as exc:
         raise LocalAnalysisError(503, "AI 실행용 Python을 찾지 못했어요. 서버의 Python 설정을 확인해 주세요.") from exc
+
+
+def run_worker(command: list[str], data: bytes = b"", *, timeout: float = WORKER_TIMEOUT_SECONDS,
+               max_output: int = MAX_RESULT_BYTES) -> tuple[int, bytes]:
+    """Bound the lifetime and stdout while never writing input to disk or logs."""
+    process = _start_worker(command)
     output = bytearray()
     exceeded = threading.Event()
 
@@ -209,10 +215,167 @@ def run_worker(command: list[str], data: bytes = b"", *, timeout: float = WORKER
     return returncode, bytes(output)
 
 
+class ReusableSegmentationWorker:
+    """One local child, one exchange at a time; a failed exchange is never retried."""
+
+    def __init__(self, command: list[str]):
+        self.command = command
+        self.process = None
+        self._exchange_lock = threading.Lock()
+        self._state_lock = threading.Lock()
+        self._closed = False
+        self._io_thread = None
+        self._cleanup_failed = False
+
+    def _cleanup_error(self):
+        self._closed = self._cleanup_failed = True
+        return LocalAnalysisError(
+            503, "분석 프로세스를 종료하지 못했어요. 서버를 종료하고 남은 Python 분석 프로세스를 확인해 주세요.",
+        )
+
+    def _stop_locked(self):
+        if self._cleanup_failed:
+            raise self._cleanup_error()
+        process = self.process
+        if process is None:
+            return
+        tree_failed = False
+        if os.name == "posix":
+            # Reusable workers own a separate session. The group can still hold
+            # pipe-owning children after its launcher has already exited.
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass  # The whole worker group has already exited.
+            except OSError as exc:
+                raise self._cleanup_error() from exc
+        if process.poll() is None:
+            if os.name == "nt":
+                # A Windows venv/py launcher can own the actual Python child.
+                # End only this worker's tree before closing its pipes.
+                try:
+                    stopped = subprocess.run(
+                        ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        timeout=5, check=False,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                    )
+                    tree_failed = stopped.returncode != 0 and process.poll() is None
+                except (OSError, subprocess.TimeoutExpired):
+                    tree_failed = True
+            if process.poll() is None:
+                try:
+                    process.kill()
+                except OSError as exc:
+                    if process.poll() is None:
+                        raise self._cleanup_error() from exc
+        try:
+            process.wait(timeout=5)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise self._cleanup_error() from exc
+        # A launcher can exit while a child still holds the pipe. Never close a
+        # buffered pipe from this thread while its reader/writer is still blocked.
+        if self._io_thread is not None:
+            self._io_thread.join(timeout=5)
+            if self._io_thread.is_alive():
+                raise self._cleanup_error()
+        for pipe in (process.stdin, process.stdout):
+            try:
+                pipe.close()
+            except OSError:
+                pass
+        self.process = None
+        self._io_thread = None
+        if tree_failed:
+            raise self._cleanup_error()
+
+    def discard(self):
+        with self._state_lock:
+            self._stop_locked()
+
+    def close(self):
+        # Do not wait for the request lock: close must interrupt a hung analysis.
+        with self._state_lock:
+            self._closed = True
+            self._stop_locked()
+
+    @property
+    def closed(self) -> bool:
+        with self._state_lock:
+            return self._closed
+
+    def request(self, data: bytes, *, timeout: float = WORKER_TIMEOUT_SECONDS,
+                max_output: int = MAX_RESULT_BYTES) -> tuple[int, bytes]:
+        if not 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES:
+            raise LocalAnalysisError(413, "40 MiB 이하의 사진 한 장을 선택해 주세요.")
+        with self._exchange_lock:
+            with self._state_lock:
+                if self._closed:
+                    raise LocalAnalysisError(503, "로컬 AI 서버가 종료됐어요. 서버를 다시 실행해 주세요.")
+                if self.process is not None and self.process.poll() is not None:
+                    self._stop_locked()
+                if self.process is None:
+                    self.process = _start_worker(self.command, new_session=os.name == "posix")
+                process = self.process
+            finished = threading.Event()
+            reply = []
+
+            def exchange():
+                try:
+                    segment_photo.write_frame(process.stdin, data)
+                    reply.append(segment_photo.read_frame(process.stdout, max_output))
+                except (OSError, ValueError):
+                    pass
+                finally:
+                    # If cleanup could not stop this I/O, release pipes when it
+                    # eventually finishes; the failed service cannot respawn.
+                    if self._closed:
+                        for pipe in (process.stdin, process.stdout):
+                            try:
+                                pipe.close()
+                            except OSError:
+                                pass
+                    finished.set()
+
+            thread = threading.Thread(target=exchange, daemon=True)
+            with self._state_lock:
+                if self._closed:
+                    raise LocalAnalysisError(503, "로컬 AI 서버가 종료됐어요. 서버를 다시 실행해 주세요.")
+                self._io_thread = thread
+                thread.start()
+            try:
+                if not finished.wait(timeout):
+                    raise LocalAnalysisError(504, "AI 분석 시간이 초과됐어요. 잠시 후 다시 실행해 주세요.")
+                if not reply or reply[0] is None:
+                    raise ValueError("Missing worker response")
+                envelope = json.loads(reply[0])
+                if (not isinstance(envelope, dict) or type(envelope.get("code")) is not int
+                        or envelope["code"] not in (0, 1, 2)
+                        or not isinstance(envelope.get("payload"), dict)):
+                    raise ValueError("Invalid worker response")
+                code = envelope["code"]
+                output = json.dumps(envelope["payload"], ensure_ascii=True,
+                                    separators=(",", ":"), allow_nan=False).encode("utf-8")
+                if code == 1:
+                    self.discard()
+                return code, output
+            except LocalAnalysisError:
+                self.discard()
+                raise
+            except (ValueError, TypeError) as exc:
+                self.discard()
+                raise LocalAnalysisError(502, "AI 결과를 읽지 못했어요. 다시 실행해 주세요.") from exc
+            finally:
+                thread.join(timeout=5)
+
+
 class LocalSegmentationService:
     def __init__(self, model_dir: Path | None = None):
         self.model_dir = model_directory(model_dir)
         self.worker = worker_python() + ["-B", str(Path(segment_photo.__file__).resolve())]
+        self._analysis_worker = ReusableSegmentationWorker(
+            self.worker + ["--stream-worker", "--model-dir", str(self.model_dir)],
+        )
         self.busy = threading.Lock()
         self._ready_lock = threading.Lock()
         self._ready_key = None
@@ -220,6 +383,8 @@ class LocalSegmentationService:
 
     def check_ready(self) -> tuple[bool, str]:
         with self._ready_lock:
+            if self._analysis_worker.closed:
+                return False, "로컬 AI 작업자가 종료됐거나 정리가 필요해요. 서버를 확인하고 다시 실행해 주세요."
             try:
                 files = [self.model_dir / name for name in
                          ("config.json", "preprocessor_config.json", "model.safetensors")]
@@ -243,19 +408,22 @@ class LocalSegmentationService:
         ready, message = self.check_ready()
         if not ready:
             raise LocalAnalysisError(503, message)
-        code, output = run_worker(
-            self.worker + ["--stdin-worker", "--model-dir", str(self.model_dir)], data,
-        )
+        code, output = self._analysis_worker.request(data)
         if code:
             raise LocalAnalysisError(422 if code == 2 else 500,
                                      "사진 분석에 실패했어요. JPG·PNG·WebP 형식과 사진 크기, 로컬 모델을 확인해 주세요.")
         try:
             payload = json.loads(output)
         except ValueError as exc:
+            self._analysis_worker.discard()
             raise LocalAnalysisError(502, "AI 결과를 읽지 못했어요. 다시 실행해 주세요.") from exc
         if not isinstance(payload, dict) or payload.get("schema") != segment_photo.SCHEMA:
+            self._analysis_worker.discard()
             raise LocalAnalysisError(502, "AI 결과 형식이 올바르지 않아요.")
         return payload
+
+    def close(self):
+        self._analysis_worker.close()
 
 
 def is_loopback(address: str) -> bool:
@@ -453,10 +621,21 @@ class NoCacheHandler(StaticNoCacheHandler):
                 self.server.segmentation.busy.release()
 
 
+class LocalWebServer(ThreadingHTTPServer):
+    def server_close(self):
+        try:
+            # Construction can fail before the service is attached.
+            close = getattr(getattr(self, "segmentation", None), "close", None)
+            if close is not None:
+                close()
+        finally:
+            super().server_close()
+
+
 def make_server(host: str, port: int, *, model_dir: Path | None = None,
                 directory: Path = ROOT) -> ThreadingHTTPServer:
     handler = partial(NoCacheHandler, directory=str(directory))
-    server = ThreadingHTTPServer((host, port), handler)
+    server = LocalWebServer((host, port), handler)
     server.segmentation = LocalSegmentationService(model_dir)
     server.road_widths = RoadWidthService(directory, server.segmentation, run_worker)
     return server

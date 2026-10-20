@@ -146,6 +146,10 @@ uv run python -m firelane.publish_web --apartments-only
 
 사진은 브라우저에서 열고, 분석 버튼을 누를 때 같은 컴퓨터의 `POST /api/local-segmentation`으로 파일 바이트를 보낸다. 서버와 추론 작업자는 메모리에서만 처리하며 외부 전송·사진 파일 저장·DB 등록·원본 수정은 하지 않는다. 결과 JSON은 저장 버튼을 눌렀을 때만 브라우저 다운로드로 저장된다. 이 개발용 로컬 연결은 정식 관측·게시 API가 아니다.
 
+서버를 켠 뒤 첫 분석에서 전용 Python 작업자 하나를 시작하고, 다음 사진에도 같은 작업자를 사용한다. 무거운 라이브러리를 반복해서 읽는 시간을 줄이기 위해서다. 사진·분할 결과·모델 객체를 캐시에 보관하지 않으며 사진마다 모델 파일 검증·모델 로딩·분석을 다시 수행한다. 첫 요청과 서버 재시작·작업자 복구 뒤의 첫 요청에는 라이브러리 로딩 시간이 포함된다. 준비 상태 조회만으로 라이브러리·모델을 미리 읽지는 않는다. 설치 패키지나 분석 코드를 바꿨다면 서버를 재시작한다.
+
+분석 시간 초과·잘못된 응답은 현재 요청을 실패 처리하고 작업자를 종료하며, 다음 요청에서 새로 시작한다. 잘못된 사진 입력은 오류를 반환한 뒤 다음 사진을 받을 수 있다. 서버를 `Ctrl+C`로 종료하면 분석 작업자도 함께 종료한다. 운영체제가 작업자 종료를 허용하지 않는 등 정리에 실패하면 새 작업자를 만들지 않고 오류를 알린다. 이 경우 남은 분석 프로세스를 확인·종료한 뒤 서버를 다시 실행한다.
+
 AI는 도로로 분류된 영역의 연결을 따라 후보를 제안한다. 떨어진 틈이나 작은 장애물 구간을 합치지 않으며, 분기 등으로 연결이 모호하면 추정을 보류한다. 가려진 차도 끝은 복원하지 못하고, 보이는 도로 마스크의 근사 경계를 사용한다. **AI 초안 표는 사용자 확인 전 조건부 결과**이며, 경계·통로 확인 체크를 자동으로 켜지 않는다. 실제 통로가 이어지는지, GIS 구간 폭과 사진 단면이 맞는지, 오분류가 없는지는 원본과 현장에서 확인해야 한다.
 
 기존 편집은 그대로 사용할 수 있다. **AI 경계 초안 만들기** 또는 **직접 네 모서리 지정**으로 A–D를 고치며 순서는 먼쪽 왼끝 → 먼쪽 오른끝 → 가까운 오른끝 → 가까운 왼끝이다. 경계를 확인하면 7개 측정선 중 한 선과 그 통로 후보를 검토한다. 자동 초안의 경계를 그대로 확인한 경우 같은 대표선과 추천 후보를 이어받지만, 장애물 없는 통로라는 확인은 별도로 직접 해야 한다. **비교: 차도 양 끝을 직접 선택**과 **비교: 네 점을 직접 선택**도 유지한다.
@@ -165,9 +169,21 @@ GIS 폭은 구간의 최소 표본 폭이며 사진 단면의 실제 폭과 다�
 
 브라우저의 AI 버튼 대신 터미널에서 직접 실행할 수도 있다. `tools/segment_photo.py`는 원본을 로컬 메모리로 읽고 CPU에서 추론한다. 결과 JSON에는 원본 파일 SHA-256, EXIF 방향 적용 후 크기, 모델 설정, 행 우선 라벨 RLE만 넣으며 사진 바이트·파일명·경로·EXIF는 넣지 않는다. CLI는 원본을 수정·복사·업로드하지 않고 결과의 저장소 내부 출력과 기존 파일 덮어쓰기를 거부한다. 결과 파일도 공개하지 않고 로컬 검토에만 사용한다.
 
-torch·transformers·safetensors·Pillow가 있는 Python 환경과 검증된 모델 파일을 사용한다. 이 PC의 환경은 Python 3.12, torch 2.5.1+cpu, transformers 4.57.3이며 GIS용 `.venv`에는 모델 패키지가 없다. 개발 서버는 Windows에서 기본으로 `py -3.12` 작업자를 따로 실행하므로 GIS 환경에 모델 패키지를 추가하지 않아도 된다.
+torch·transformers·safetensors·Pillow가 있는 Python 환경과 검증된 모델 파일을 사용한다. 2026-10-19 재웅 PC에서 `%LOCALAPPDATA%\FireLane\photo-ai-venv`의 Python 3.12.7, torch 2.5.1+cpu, transformers 4.57.3으로 실제 사진 실행을 확인했다. GIS용 `.venv`와 별도 환경이며 프로젝트의 Python 기준을 변경한 것은 아니다. 개발 서버에는 위 `FIRE_LANE_SEGMENT_PYTHON`을 지정한다. 미지정 시 Windows의 기본 `py -3.12`를 사용하므로 별도 환경과 같은 패키지가 있다고 가정하지 않는다.
 
-기본 모델 폴더는 `%LOCALAPPDATA%\FireLane\models\segformer-b0-cityscapes`다. 이 PC에는 아래에 명시한 고정 버전의 `config.json`, `preprocessor_config.json`, `model.safetensors`가 보관돼 있다. 서버 실행 전에 `FIRE_LANE_SEGFORMER_MODEL` 환경 변수 또는 `tools/serve.py --model-dir "모델 폴더"`로 다른 검증된 경로를 지정할 수 있다. 다른 Python 환경을 사용하려면 `FIRE_LANE_SEGMENT_PYTHON`에 그 환경의 `python.exe` 경로 하나를 지정한다. 서버 실행 시점의 설정을 사용하므로 변경 후 서버를 다시 켠다.
+라이브러리 설치 후에는 전용 환경의 Python 실행 캐시를 한 번 준비한다. 작업자는 `-B`로 실행해 자동 캐시 쓰기를 하지 않으므로, 캐시가 없는 설치에서는 새 작업자가 시작될 때 소스 해석 비용이 발생한다. [Python의 `compileall`](https://docs.python.org/3.12/library/compileall.html)로 설치된 라이브러리의 바이트코드를 미리 만든다. 아래 경로에 전용 환경이 설치된 경우의 명령이며 다른 위치에서는 그 환경의 실행 파일·`site-packages`를 지정한다. 같은 명령을 다시 실행하면 유효한 캐시는 재사용한다.
+
+```powershell
+$flPython = Join-Path $env:LOCALAPPDATA 'FireLane\photo-ai-venv\Scripts\python.exe'
+$flPackages = Join-Path $env:LOCALAPPDATA 'FireLane\photo-ai-venv\Lib\site-packages'
+& $flPython -B -m compileall -q -o 0 --invalidation-mode timestamp -e $flPackages $flPackages
+```
+
+2026-10-19 위 PC에서 캐시를 준비한 뒤 같은 사진의 기존 HTTP 응답은 11.367693초에서 5.183349초로 줄어든 것을 관찰했다. 라이브러리·모델 버전과 분석 결과는 같았으며 사진은 매 요청마다 실제 분석한다. 같은 PC·사진의 단발 비교로 OS 파일 캐시·부하 효과를 분리하지 않았고 전체 GIS 5초 KPI는 미검증이다. 구간별 근거는 [MASTER §19](../docs/MASTER.md#19-영상판정-인터페이스)에 기록했다.
+
+같은 날 작업자 재사용을 적용한 실제 HTTP 시험에서는 첫 요청 4.747860초, 후속 요청 1.548452초, 잘못된 사진을 거절한 뒤 정상 요청 1.526327초를 관찰했다. 세 정상 응답의 분할 결과는 이전과 같았다. 준비된 같은 PC·사진 한 장의 관찰이며 전체 GIS 표시·경로까지의 5초 목표 달성이나 다른 장비의 속도를 보장하지 않는다.
+
+기본 모델 폴더는 `%LOCALAPPDATA%\FireLane\models\segformer-b0-cityscapes`다. 2026-10-19 위 PC에 아래 고정 버전의 `config.json`, `preprocessor_config.json`, `model.safetensors`를 준비하고 기존 CLI의 해시·라벨 검사를 통과했다. 다른 PC의 파일 존재를 보장하는 기록은 아니다. 서버 실행 전에 `FIRE_LANE_SEGFORMER_MODEL` 환경 변수 또는 `tools/serve.py --model-dir "모델 폴더"`로 다른 검증된 경로를 지정할 수 있다. 다른 Python 환경을 사용하려면 `FIRE_LANE_SEGMENT_PYTHON`에 그 환경의 `python.exe` 경로 하나를 지정한다. 서버 실행 시점의 설정을 사용하므로 변경 후 서버를 다시 켠다.
 
 MPO 사진은 첫 번째 주 프레임을 사용하고 EXIF 방향을 적용한다. WebP도 같은 입력 처리를 거치며 결과의 SHA-256은 변환 이미지가 아닌 선택한 원본 파일 바이트를 기준으로 한다.
 
@@ -175,9 +191,10 @@ MPO 사진은 첫 번째 주 프레임을 사용하고 EXIF 방향을 적용한�
 
 ```powershell
 $photoPath = "사진의 절대경로.JPG"
+$flPython = Join-Path $env:LOCALAPPDATA "FireLane\photo-ai-venv\Scripts\python.exe"
 $modelPath = Join-Path $env:LOCALAPPDATA "FireLane\models\segformer-b0-cityscapes"
 $resultPath = Join-Path $env:TEMP ("firelane-segmentation-" + [guid]::NewGuid().ToString("N") + ".json")
-py -3.12 tools/segment_photo.py --photo $photoPath --model-dir $modelPath --output $resultPath
+& $flPython tools/segment_photo.py --photo $photoPath --model-dir $modelPath --output $resultPath
 $resultPath
 ```
 

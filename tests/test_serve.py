@@ -538,7 +538,7 @@ def test_main_uses_separate_scene3d_boundary_and_web_ai_service(
     monkeypatch.setattr(serve, "LocalSegmentationService", fake_service)
     monkeypatch.setattr(serve, "RoadWidthService", fake_width_service)
     monkeypatch.setattr(serve, "Scene3DHTTPServer", lambda *a: FakeServer("scene3d", *a))
-    monkeypatch.setattr(serve, "ThreadingHTTPServer", lambda *a: FakeServer("web", *a))
+    monkeypatch.setattr(serve, "LocalWebServer", lambda *a: FakeServer("web", *a))
     monkeypatch.setattr(serve.sys, "argv", ["serve.py", *args])
     serve.main()
     assert seen == [(expected, address, handler_cls), "closed"]

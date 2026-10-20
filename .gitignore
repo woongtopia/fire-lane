@@ -65,6 +65,15 @@ __pycache__/
 # FireLane 로컬 DB 비밀번호 파일
 /.secrets/
 
+# Terraform 실행 자료. .terraform.lock.hcl은 공유하는 의존성 잠금 파일이다.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+.terraform.tfstate.lock.info
+
 # 일회성 적용 스크립트. 저장소에 남기지 않는다.
 apply.sh
 

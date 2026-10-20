@@ -2,7 +2,7 @@
 
 ★ 2026-10-19. 종전에는 union-find 로 키만 묶고 형상은 원본 좌표를 유지했다.
   같은 노드에 모인 구간의 끝점이 최대 NODE_TOL(0.5m) 만큼 벌어진 채 산출돼
-  3D 노면·지도 선이 교차점에서 틈을 보였다(DECISIONS §293).
+  3D 노면·지도 선이 교차점에서 틈을 보였다(DECISIONS §294).
 """
 from __future__ import annotations
 

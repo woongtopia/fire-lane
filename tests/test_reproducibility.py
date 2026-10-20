@@ -200,6 +200,7 @@ def test_no_fifth_doc():
         "AGENTS.md",                    # 공통 에이전트 실행 안내. 제품 규약 정본이 아니다
         "CLAUDE.md",                    # AGENTS.md를 읽는 Claude Code 연결 파일
         "web/README.md",                # UI 담당용 실행 안내
+        "infra/s3-test/README.md",      # 비공개 시험 S3 설치·실행·정리 안내
         "src/firelane/README.md",       # 대장 작성법 · kind 표
         "data/field/fieldsheet.md",     # 야장. 들고 나가는 종이다
         # 관리카드 전사·제원 출처 참고자료다. 판정 규약 정본이 아니다(DECISIONS §269).
