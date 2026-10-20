@@ -3687,7 +3687,7 @@ GIS `expansion.json`과 CCTV `camera-expansion.json`은 별도 Git 제외 로컬
 
 검수 실행은 기준 HEAD `b675d93`에 이번 미커밋 구현을 적용한 상태이며 소스 해시·조작 결과는 비추적 `.review/2026-10-20-time-lighting/browser-results.json`에 기록한다. 같은 폴더의 화면과 촬영 묶음 `GCTV1_13`~`GCTV1_26`·`GCTV3_1`, `comparison-match.json`·`comparison-mismatch.json`을 근거로 보관한다. 실제 비교에서 `GCTV1_13`/`GCTV1_21`은 `MATCH`, `GCTV1_13`/`GCTV1_16`은 추론 전 `lighting` 불일치로 거부했다. 일치 사례도 고정된 로컬 모델이 없어 AI는 `NOT_RUN`이며 분석 성능을 확인한 것으로 기록하지 않는다.
 
-최종 코드의 추가 브라우저 검사는 시간대·표시 모드 3회 순환 뒤 GPU 도형·텍스처·프로그램 수가 안정적으로 유지되는지, 주입한 적용 오류에서 기존 선택을 보존하는지, 페이지 종료 시 WebGL 캔버스·자원을 정리하는지 확인했다(`lifecycle-results.json`). JS 문법·import 검사는 하위 프로세스 생성 권한 제한을 승인된 읽기 전용 재실행으로 해결한 뒤 85개 모듈·172개 import에서 순환·미해결 0건을 확인했다.
+최종 코드의 추가 브라우저 검사는 시간대·표시 모드 3회 순환 뒤 GPU 도형·텍스처·프로그램 수가 안정적으로 유지되는지, 주입한 적용 오류에서 기존 선택을 보존하는지, 페이지 종료 시 WebGL 캔버스·자원을 정리하는지 확인했다(`lifecycle-results.json`). JS 문법·import 검사는 하위 프로세스 생성 권한 제한을 승인된 읽기 전용 재실행으로 해결한 뒤 당시 `scene3d` 모듈 85개·import 172개에서 순환·미해결 0건을 확인했다.
 
 최종 정리 후 시간대/가로등·UI·촬영·뷰 관련 Node 114건, Python 촬영 비교 174건과 가로등 생성 4건은 통과했다. 넓힌 3D Node 검사 868건 중 867건 통과·1건 실패는 기존 `road-width-review.test.mjs:92`의 `building:1584` 원천 속성과 Git 제외 확장 생성 자료 불일치다. 이전 날씨 작업의 변경 전 재현 근거는 §21-5a와 `.review/2026-10-20-weather-surface/baseline-gis-test.log`에 있으며 이번 조명 변경의 새 실패로 분류하지 않는다. 사용자 Windows PC·실제 일조/조도·AI 성능·이번 변경의 dev 반영·전체 TC-09는 미검증 또는 미완료다. 관련 이슈의 기존 체크 상태를 이 구현만으로 올리지 않는다(DECISIONS §279-6).
 
