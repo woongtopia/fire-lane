@@ -17,7 +17,7 @@ function setup(points,{selected=-1,focused=-1,preview=null,vehicle=false}={}) {
   const before=JSON.stringify(cameraLabels.map(({camera})=>camera));
   const vehicleLabel=makeLabel(),labelNodes=new Map([['vehicle-1',vehicleLabel]]);
   let render,displayRenders=0;
-  const context={cameraLabels,labelNodes,placePicker:null,weatherControls:null,document:{activeElement:cameraLabels[focused]?.el},
+  const context={cameraLabels,labelNodes,placePicker:null,weatherControls:null,virtualCameraEditor:null,document:{activeElement:cameraLabels[focused]?.el},
     display:{render:()=>displayRenders++},state:{snapshot:()=>({placements:vehicle ? [{id:'vehicle-1',center_m:[100,100],dimensions_m:{height:2}}] : []})},
     view:{setAfterRender:fn=>{render=fn;},domElement:{getBoundingClientRect:()=>({left:0,top:0})},
       project:point=>({x:point[0],y:point[1],visible:point[2]!==false})},

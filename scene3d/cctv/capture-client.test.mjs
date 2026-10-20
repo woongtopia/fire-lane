@@ -95,6 +95,47 @@ test("capture metadata is a deep snapshot of the selected camera, trial obstacle
   assert.equal(metadata.validation.ai_analysis, "NOT_RUN");
 });
 
+test("user-installed camera metadata freezes position, rotated heading and session without claiming a GIS source", () => {
+  const selection = { siteId: "virtual-cctv-session-105", directionId: "virtual-cctv-session-105-direction-1",
+    settingsStatus: "TRIAL_NOT_FIELD_VERIFIED", config: { position: [15, 20], height_m: 5, heading_deg: 180, tilt_deg: 20 },
+    pose: { position: [15, 5, -20] }, installation: { kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
+      session_id: "session", number: 105, is_actual: true } };
+  const metadata = buildCaptureMetadata({ selection, gctvNumber: 105, placementSnapshot: {}, site: {}, cameraData: {},
+    appearanceMode: "realistic", roadMask: true });
+  selection.config.position[0] = 30;
+  selection.config.heading_deg = 270;
+  selection.installation.session_id = "changed-after-capture";
+  assert.deepEqual(metadata.camera.installation, { kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
+    session_id: "session", number: 105 });
+  assert.equal(metadata.camera.position_status, "USER_PLACED_VIRTUAL");
+  assert.deepEqual(metadata.camera.config.position, [15, 20]);
+  assert.equal(metadata.camera.config.heading_deg, 180);
+  assert.equal(metadata.camera.config.height_m, 5);
+  assert.equal(metadata.camera.config.tilt_deg, 20);
+  assert.equal(metadata.camera.gctv_number, 105);
+  assert.equal(metadata.camera.site_id, "virtual-cctv-session-105");
+  assert.equal(metadata.source_kind, "simulation");
+  assert.equal(metadata.validation.real_camera_match, "NOT_VERIFIED");
+  assert.equal(metadata.validation.ai_analysis, "NOT_RUN");
+  assert.equal(metadata.validation.passability, null);
+  assert.equal(metadata.road_mask.real_world_ground_truth, false);
+});
+
+test("user-installed capture provenance rejects mismatched folders or missing sessions while legacy metadata stays unchanged", () => {
+  const installation = { kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
+    session_id: "session", number: 105 };
+  const input = { selection: { installation }, gctvNumber: 105, placementSnapshot: {}, site: {}, cameraData: {},
+    appearanceMode: "realistic" };
+  for (const changes of [{ number: 104 }, { number: 1000000 }, { number: 1.5 }, { session_id: "" },
+    { session_id: null }, { kind: "GIS_REGISTERED" }, { position_status: "GIS_POSITION_UNVERIFIED" }]) {
+    assert.throws(() => buildCaptureMetadata({ ...input, selection: { installation: { ...installation, ...changes } } }),
+      /설치 CCTV.*촬영 번호/);
+  }
+  const legacy = buildCaptureMetadata({ ...input, selection: {} });
+  assert.equal(Object.hasOwn(legacy.camera, "installation"), false);
+  assert.equal(Object.hasOwn(legacy.camera, "position_status"), false);
+});
+
 test("capture uploads all three fire engines with their registered dimensions and representative versus upper-limit sources", async () => {
   const profiles = VEHICLE_CATALOG.filter((item) => item.role === "fire_engine")
     .map((item) => JSON.parse(readFileSync(new URL(`../vehicles/generated/${item.profileFile}`, import.meta.url), "utf8")));

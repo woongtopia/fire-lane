@@ -15,7 +15,7 @@ const end = source.indexOf("  let previewCard=null;", start);
 assert.ok(start >= 0 && end > start);
 
 async function fixture({ readyError = null, renderError = null, saveError = null, deferredFrame = false,
-  folderError = null, deferredFolder = false, deferredAvailability = false, weather = null } = {}) {
+  folderError = null, deferredFolder = false, deferredAvailability = false, weather = null, virtualEditor = null } = {}) {
   const button = { disabled: true }, folder = { disabled: true }, status = { textContent: "", dataset: {} };
   const saved = [], opened = [], failures = [], frameFaults=[],frameWeather=[];
   let selection = { siteId: "site-14", directionId: "direction-a", settingsStatus: "TRIAL_NOT_FIELD_VERIFIED",
@@ -24,7 +24,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
   let resolveFrame, resolveFolder, resolveAvailability, renderCalls = 0;
   const context = {
     $: (id) => ({ "capture-cctv": button, "open-capture-folder": folder, "capture-status": status })[id], failed: false, disposed: false,
-    mode: "idle", drag: null, rotatePointerId: null, weatherControls: null, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
+    mode: "idle", drag: null, rotatePointerId: null, weatherControls: null, virtualCameraEditor: virtualEditor, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
     listen(target, type, handler) { assert.ok(target === button || target === folder); assert.equal(type, "click"); target.click = handler; },
     cameraOptions: new Map([["direction-a", { number: 14 }], ["direction-b", { number: 15 }]]),
     display: { getSelectedCapture: () => structuredClone(selection) },
@@ -124,6 +124,57 @@ test("unavailable storage and unfinished edits do not render or upload a mislead
     assert.equal(editing.renderCalls(), 0);
     assert.equal(editing.saved.length, 0);
     assert.match(editing.status.textContent, /배치를 확정하거나 취소/);
+  }
+});
+
+test("unfinished virtual CCTV edits block PNG and upload until the placement is committed or cancelled", async () => {
+  const busyChanges = [];
+  const virtualEditor = { isBusy: () => true, setBusy: (value) => busyChanges.push(value) };
+  const f = await fixture({ virtualEditor });
+  busyChanges.length = 0;
+  await f.context.capture();
+  assert.equal(f.renderCalls(), 0);
+  assert.equal(f.saved.length, 0);
+  assert.equal(f.context.captureUi.busy, false);
+  assert.deepEqual(busyChanges, [], "rejecting capture must not cancel or unlock an active CCTV edit");
+  assert.match(f.status.textContent, /배치를 확정하거나 취소/);
+  assert.equal(f.status.dataset.state, "error");
+});
+
+test("capture locks the virtual CCTV editor during encoding and unlocks it after saving", async () => {
+  const busyChanges = [];
+  let locked = false;
+  const virtualEditor = { isBusy: () => locked, setBusy(value) { locked = value; busyChanges.push(value); } };
+  const f = await fixture({ deferredFrame: true, virtualEditor });
+  busyChanges.length = 0;
+  const pending = f.context.capture();
+  assert.equal(locked, true);
+  assert.deepEqual(busyChanges, [true]);
+  assert.equal(f.renderCalls(), 1);
+  await f.context.capture();
+  assert.equal(f.renderCalls(), 1);
+  assert.deepEqual(busyChanges, [true], "duplicate requests do not release the editor lock");
+  f.finishFrame();
+  await pending;
+  assert.equal(f.saved.length, 1);
+  assert.equal(locked, false);
+  assert.deepEqual(busyChanges, [true, false]);
+});
+
+test("failed capture releases the virtual CCTV editor lock without disposing the editor", async () => {
+  for (const failure of [{ renderError: new Error("GPU readback") }, { saveError: new Error("disk full") }]) {
+    const busyChanges = [];
+    let locked = false;
+    const virtualEditor = { isBusy: () => locked, setBusy(value) { locked = value; busyChanges.push(value); } };
+    const f = await fixture({ ...failure, virtualEditor });
+    busyChanges.length = 0;
+    await f.context.capture();
+    assert.deepEqual(busyChanges, [true, false]);
+    assert.equal(locked, false);
+    assert.equal(f.context.virtualCameraEditor, virtualEditor);
+    assert.equal(f.context.disposed, false);
+    assert.match(f.status.textContent, /촬영 저장 실패/);
+    assert.deepEqual(f.failures, []);
   }
 });
 

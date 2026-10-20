@@ -356,6 +356,24 @@ test('Shift uses the selected site and remains bound when the preview is hidden'
   assert.equal(f.selections.length, afterSwitch);
 });
 
+test('suspending registered-camera shortcuts keeps a user-installed CCTV active until shortcuts are enabled again', (t) => {
+  const f = fixture(t);
+  f.picker.selectSite('site-alpha');
+  assert.equal(f.key('Digit4', f.body).defaultPrevented, true);
+  const remembered = f.chosen(), selectedCount = f.selections.length;
+  f.picker.setDirectionShortcutsEnabled(false);
+  for (const code of ['Digit1', 'Digit2', 'Digit4', 'Numpad3']) {
+    assert.equal(f.key(code, f.body).defaultPrevented, false);
+  }
+  assert.equal(f.selections.length, selectedCount, 'no callback may switch away from the installed CCTV');
+  assert.equal(f.chosen(), remembered, 'registered direction memory stays intact while inactive');
+  f.picker.setDirectionShortcutsEnabled(true);
+  assert.equal(f.key('Digit2', f.body).defaultPrevented, true);
+  assert.equal(f.selections.length, selectedCount + 1);
+  assert.equal(f.selections.at(-1).selection.siteId, 'site-alpha');
+  assert.equal(f.selections.at(-1).selection.directionIndex, 1);
+});
+
 test('typing a search preserves direction nodes and selection while blocking shortcuts in the input', (t) => {
   const f = fixture(t);
   f.picker.selectSite('site-alpha');

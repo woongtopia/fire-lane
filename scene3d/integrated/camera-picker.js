@@ -51,6 +51,7 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
     new Set((roadSites.get(camera.id)?.directions ?? []).map((direction) => direction.id))]));
   const warnings = new Map();
   let disposed = false, composing = false, renderedSite = null, renderedDirection = null, renderedWarning = null;
+  let directionShortcutsEnabled = true;
   const listen = (element, type, handler) => {
     element.addEventListener(type, handler);
     cleanups.push(() => element.removeEventListener(type, handler));
@@ -167,7 +168,7 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
     return true;
   }
   function selectDirection(index) {
-    if (disposed) return false;
+    if (disposed || !directionShortcutsEnabled) return false;
     const selection = state.selectDirection(index);
     if (!selection) return false;
     render(); onSelect(selection, {focusSite: false});
@@ -212,13 +213,14 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
     if (button && directions.contains(button)) selectDirection(Number(button.dataset.directionIndex));
   });
   cleanups.push(bindDirectionShortcuts(keyTarget,
-    () => disposed ? 0 : state.snapshot().directions.length, selectDirection));
+    () => disposed || !directionShortcutsEnabled ? 0 : state.snapshot().directions.length, selectDirection));
   search.disabled = false;
   submit.disabled = false;
   disclosure.open = false;
   render();
   return {
     selectSite,
+    setDirectionShortcutsEnabled(value) { directionShortcutsEnabled = Boolean(value); },
     setDirectionWarning,
     dispose() {
       if (disposed) return;

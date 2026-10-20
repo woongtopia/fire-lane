@@ -37,6 +37,43 @@ export function buildPreviewDetails({ camera, direction, title, number, roadSite
   const directionCount = roadSite.directions.length;
   const shortcutCount = Math.min(directionCount, DIRECTION_SHORTCUT_LIMIT);
   const aspect = aspectLabel(config.aspect_ratio);
+  const settingsRows = [
+    ["선택한 GCTV 방향", title],
+    ["높이 · 지면 위 · 문서 기준", `${fixed(config.height_m, 1)} m`],
+    ["방향 · 북 0°, 시계방향", `${fixed(config.heading_deg, 1)}°`],
+    ["아래로 기울기 · 사용자 조정", `${fixed(config.tilt_deg, 1)}° · 기존보다 위로 10°`],
+    ["수평 / 수직 화각 · 임시", `${fixed(config.horizontal_fov_deg, 1)}° / ${fixed(pose.vertical_fov_deg, 1)}°`],
+    ["화면 비율", aspect],
+    ["시야 표시 끝거리", `${finite(config.preview_depth_m)} m · 광축 기준`],
+  ];
+  if (camera.position_status === "USER_PLACED_VIRTUAL") {
+    return {
+      title, site: camera.label,
+      screenLabel: `${title} · 도로 위에 사용자가 설치한 CCTV 가상 화면`,
+      directionHeading: "사용자 설치 · 1방향",
+      shortcutHint: "초록 삼각형 우클릭 드래그로 회전",
+      positionNote: "사용자 지정 설치 위치 · 현재 표시 도로면 기준. 실제 CCTV 설치 위치나 현장 측량값이 아닙니다.",
+      settingsRows,
+      sourceRows: [
+        ["표시명 / 출처", `GCTV ${number} · 사용자 설치 가상 CCTV`],
+        ["위치 상태", "USER_PLACED_VIRTUAL · 현재 표시 도로면 위에 사용자 지정"],
+        ["로컬 동, 북 (m)", originalPosition],
+        ["촬영 위치 (동, 북 m)", trialPosition],
+        ["경도, 위도 / 원본 행", "없음 · 원본 GIS 등록 CCTV가 아님"],
+        ["방향 구성", "사용자가 지정한 1방향 · 설치 후 회전 가능"],
+        ["가상 지점 ID", camera.id],
+        ["가상 방향 ID", direction.id],
+        ["설치 세션 ID", camera.session_id],
+        ["촬영 설정 근거", "기존 GCTV와 같은 촬영 설정 · 한화비전 XNO-6080RG 촬영설정표 v1.5 및 사용자 조정값"],
+        ["촬영값 상태", "높이는 문서 기준 · 기울기는 사용자 조정 · 화각은 임시값 · 현장 촬영값 미확인"],
+        ["GIS 미터 좌표계", `${data.frame.metric_crs} · x=동, y=높이, z=−북`],
+        ["GIS 원점 (동, 북)", data.frame.origin.join(", ")],
+        ["장면 SHA-256", data.site_sha256],
+        ...(data.camera_expansion ? [["확장 장면 SHA-256", data.camera_expansion.gis_expansion_sha256]] : []),
+        ["장비 표시", "지주·카메라 외형 크기는 위치 확인용 기호"],
+      ],
+    };
+  }
   return {
     title,
     site: camera.label,
@@ -44,15 +81,7 @@ export function buildPreviewDetails({ camera, direction, title, number, roadSite
     directionHeading: `도로 가지별 ${directionCount}방향 · 임시`,
     shortcutHint: `Shift+${shortcutCount === 1 ? "1" : `1~${shortcutCount}`}${directionCount > DIRECTION_SHORTCUT_LIMIT ? " · 전체 방향은 버튼 선택" : ""}`,
     positionNote: `도로 위 임시 위치 · 원본 GIS 지점과 ${fixed(offset, 1)} m 차이. ${reason} 실측 후 필요한 지점의 위치를 조정할 예정입니다.`,
-    settingsRows: [
-      ["선택한 GCTV 방향", title],
-      ["높이 · 지면 위 · 문서 기준", `${fixed(config.height_m, 1)} m`],
-      ["방향 · 북 0°, 시계방향", `${fixed(config.heading_deg, 1)}°`],
-      ["아래로 기울기 · 사용자 조정", `${fixed(config.tilt_deg, 1)}° · 기존보다 위로 10°`],
-      ["수평 / 수직 화각 · 임시", `${fixed(config.horizontal_fov_deg, 1)}° / ${fixed(pose.vertical_fov_deg, 1)}°`],
-      ["화면 비율", aspect],
-      ["시야 표시 끝거리", `${finite(config.preview_depth_m)} m · 광축 기준`],
-    ],
+    settingsRows,
     sourceRows: [
       ["표시명 / 출처", `GCTV ${String(number).padStart(2, "0")} · GIS 자료 출처 CCTV`],
       ["위치 상태", "도로 위 지점은 중앙선만 보정 · 도로 밖은 가까운 큰 도로 우선 · 원본 GIS 좌표 보존 · 현장 미확인"],
@@ -179,6 +208,9 @@ export function bindIntegratedPreview({ root, onRender, layout, ResizeObserverCt
       const settingRows = rows(details.settingsRows, true), sourceRows = rows(details.sourceRows);
       title.textContent = details.title;
       site.textContent = details.site;
+      const kicker = root.querySelector(".preview-kicker");
+      if (kicker) kicker.textContent = selection.camera.position_status === "USER_PLACED_VIRTUAL"
+        ? "가상 시점 · 사용자 설치" : "가상 시점 · 설치 위치 미확인";
       screen.setAttribute("aria-label", details.screenLabel);
       directionHeading.textContent = details.directionHeading;
       shortcutHint.textContent = details.shortcutHint;

@@ -45,6 +45,14 @@
           <p id="camera-outside-results" class="quiet" hidden>선택한 지점은 현재 검색 결과 밖에 있습니다. 시점 선택은 유지됩니다.</p>
         </div>
       </section>
+      <section id="virtual-camera-tools" class="camera-section virtual-camera-tools" aria-label="가상 CCTV 설치와 편집">
+        <div class="section-title"><h2>가상 CCTV 설치</h2><button id="virtual-camera-add" type="button" aria-pressed="false" disabled>+ CCTV 설치</button></div>
+        <label for="virtual-camera-list">설치한 CCTV</label>
+        <select id="virtual-camera-list" disabled><option value="">설치한 CCTV 없음</option></select>
+        <div class="virtual-camera-actions"><button id="virtual-camera-delete" type="button" disabled>삭제</button><button id="virtual-camera-undo" type="button" disabled>CCTV 되돌리기</button><button id="virtual-camera-cancel" type="button" hidden>취소</button></div>
+        <p id="virtual-camera-status" class="quiet" role="status" aria-live="polite">도로 위를 클릭해 설치한 뒤 초록 삼각형을 우클릭한 채 둘레로 끌어 회전하세요.</p>
+        <p class="quiet"><span id="virtual-camera-optics">기존 GCTV 설정을 준비하고 있습니다.</span><br>기존 GCTV와 같은 설정. 본체는 왼쪽으로 끌어 이동하며, 새로고침하면 설치가 초기화됩니다.</p>
+      </section>
       <details class="camera-basis"><summary>가상 시점 안내</summary>
         <p class="quiet">실시간 CCTV 영상이 아닌 3D 가상 시점입니다. 도로 위 지점은 같은 도로의 중앙선만 보정하고, 도로 밖 지점은 가까운 큰 도로를 우선합니다. 원본 GIS 좌표는 보존하며 실제 설치 위치·촬영 방향은 현장 미확인입니다.</p>
       </details>
@@ -115,7 +123,7 @@
             </div>
             <p class="session-note">처음에는 차량 없이 시작합니다. GCTV3 삼거리를 위에서 보여 줍니다. 배치는 새로고침하면 초기화됩니다.</p>
             <p id="obstacle-help" class="quiet">장애물 그리기를 누른 뒤, 도로 위 한 모서리에서 드래그해 정육면체 크기를 정하세요. 전체 외곽이 도로면 안에 있어야 합니다. Esc로 취소합니다.</p>
-            <p class="quiet">선택 객체 앞의 초록 삼각형을 오른쪽 버튼으로 누른 채 가로로 끌면 회전합니다. 객체 본체나 보라색 고리를 눌러 회전하지 않습니다. 빈 곳의 왼쪽 드래그와 WASD는 화면 이동, 빈 곳의 오른쪽 드래그는 시점 회전, 휠은 확대·축소입니다. 확대 상태에서는 마우스와 WASD의 이동 속도가 너무 느려지지 않도록 보정합니다. 화면 회전 배율은 0.5배입니다.</p>
+            <p class="quiet">선택 객체 앞의 초록 삼각형을 오른쪽 버튼으로 누른 채 객체 둘레를 따라 끌면 커서 방향에 맞춰 회전합니다. 뒤쪽으로 끌어 반대 방향까지 돌릴 수 있습니다. 객체 본체나 보라색 고리를 눌러 회전하지 않습니다. 빈 곳의 왼쪽 드래그와 WASD는 화면 이동, 빈 곳의 오른쪽 드래그는 시점 회전, 휠은 확대·축소입니다. 확대 상태에서는 마우스와 WASD의 이동 속도가 너무 느려지지 않도록 보정합니다. 화면 회전 배율은 0.5배입니다.</p>
         <details class="asset-details"><summary>차량 제원 · 근거</summary><section class="asset" aria-label="추가할 차량"><div><strong id="asset-name">차량 준비 중</strong><span id="asset-dimensions"></span><small id="asset-basis"></small><small id="asset-source"></small></div></section></details>
         <details class="basis"><summary>자료 기준과 현재 한계</summary>
         <p>도로·건물·GCTV는 고정되고 시험 차량과 그린 장애물을 편집합니다. 기존 차량 배치 테스트를 재사용하며 공식 편집기·공통 계약을 대체하지 않습니다.</p>

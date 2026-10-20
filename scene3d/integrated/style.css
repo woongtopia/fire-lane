@@ -281,3 +281,10 @@ body[data-top-collapsed="true"][data-sidebar-collapsed="true"] main{grid-templat
 #camera-directions button[data-fault-mode="camera_offline"][aria-pressed="true"],#camera-directions button[data-fault-mode="lens_obscured"][aria-pressed="true"]{background:#a03b2a;color:#fff;border-color:#a03b2a}
 #camera-directions button[data-fault-mode="camera_offline"][aria-pressed="true"] small,#camera-directions button[data-fault-mode="lens_obscured"][aria-pressed="true"] small{color:#fff}
 #camera-results button[data-fault-mode="camera_offline"][aria-pressed="true"],#camera-results button[data-fault-mode="lens_obscured"][aria-pressed="true"],#camera-results button[data-fault-mode="mixed"][aria-pressed="true"]{background:#fbe8df;color:#8b291f;box-shadow:inset 3px 0 #b9392e}
+/* 설치 CCTV도 왼쪽 CCTV 도구에서 관리하며 지도 공간을 더 늘리지 않는다. */
+.virtual-camera-tools select{width:100%;margin:8px 0;min-height:40px}
+.virtual-camera-tools .section-title{gap:8px;flex-wrap:wrap}
+.virtual-camera-tools .section-title button{padding:9px 12px}
+.virtual-camera-actions{display:flex;flex-wrap:wrap;gap:6px}
+.virtual-camera-actions button{min-height:36px;padding:7px 9px}
+.virtual-camera-label{border-color:#218a52;color:#155b36;background:#f1fff5}
