@@ -19,7 +19,7 @@ async function jsonResponse(response) {
   return data;
 }
 
-export async function readCaptureAvailability(fetcher = fetch, { requireRoadMask = false } = {}) {
+export async function readCaptureAvailability(fetcher = fetch, { requireRoadMask = false, requireDirectionNames = false } = {}) {
   const data = await jsonResponse(await fetcher(ENDPOINT, { cache: "no-store", signal: AbortSignal.timeout(10000) }));
   if (!data.available) throw new Error(data.message || "이 서버에서는 촬영 파일을 저장할 수 없습니다.");
   if (data.width !== CCTV_FRAME_SIZE.width || data.height !== CCTV_FRAME_SIZE.height || !data.directory) {
@@ -27,6 +27,9 @@ export async function readCaptureAvailability(fetcher = fetch, { requireRoadMask
   }
   if (requireRoadMask && !matchesMaskContract(data.road_mask)) {
     throw new Error("현재 서버는 도로면 마스크 동시 저장을 지원하지 않습니다. 업데이트한 서버를 종료 후 다시 실행해 주세요.");
+  }
+  if (requireDirectionNames && data.filename_scheme !== "gctv-direction-v1") {
+    throw new Error("현재 서버는 GCTV 방향별 파일명을 지원하지 않습니다. 업데이트한 서버를 종료 후 다시 실행해 주세요.");
   }
   return data;
 }
@@ -54,7 +57,7 @@ export async function openCaptureFolder({ gctvNumber, fetcher = fetch }) {
 }
 
 /** await 이전에 호출한다. 이후 선택·배치가 바뀌어도 이미 촬영한 순간의 기록을 유지한다. */
-export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot, site, cameraData,
+export function buildCaptureMetadata({ selection, gctvNumber, directionNumber, placementSnapshot, site, cameraData,
   appearanceMode, appearanceRevision = null, roadMask = false, capturedAt = new Date().toISOString(),
   faultSimulation = null, weather = null, lighting = undefined }) {
   const installation = selection.installation;
@@ -66,6 +69,11 @@ export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot,
       || installation.display_name !== `가상 CCTV ${installation.display_number}`
       || typeof installation.session_id !== "string" || !installation.session_id.trim())) {
     throw new Error("사용자 설치 CCTV의 출처·설치 세션·촬영 번호·표시 번호가 맞지 않습니다.");
+  }
+  validateDirectionNumber(directionNumber);
+  if (directionNumber !== undefined && !installation
+      && (typeof selection.directionId !== "string" || !selection.directionId.trim())) {
+    throw new Error("GCTV 방향별 촬영에는 선택한 방향 ID가 필요합니다.");
   }
   const fault = faultSimulation === null ? null
     : describeCctvFault(faultSimulation.site_id, faultSimulation.mode, faultSimulation.direction_id);
@@ -101,10 +109,13 @@ export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot,
       basis: "DISPLAYED_SCENE_GEOMETRY", real_world_ground_truth: false } } : {}),
     camera: {
       gctv_number: gctvNumber, site_id: selection.siteId, direction_id: selection.directionId,
+      ...(!installation && directionNumber !== undefined ? {
+        direction_number: directionNumber, display_label: `GCTV ${gctvNumber}-${directionNumber}`,
+      } : {}),
       settings_status: selection.settingsStatus, config: selection.config, pose: selection.pose,
       reference_model: "Hanwha Vision XNO-6080RG", lens_distortion: "NOT_APPLIED_UNCALIBRATED",
       ...(installation ? { position_status: "USER_PLACED_VIRTUAL", display_number: installation.display_number,
-        display_name: installation.display_name, installation: {
+        display_name: installation.display_name, display_label: installation.display_name, installation: {
         kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
         session_id: installation.session_id, number: installation.number,
         display_number: installation.display_number, display_name: installation.display_name,
@@ -125,6 +136,12 @@ export function buildCaptureMetadata({ selection, gctvNumber, placementSnapshot,
         input_reason_code: fault.reason_code, input_reason: fault.reason } : {}),
     },
   });
+}
+
+function validateDirectionNumber(number) {
+  if (number !== undefined && (!Number.isInteger(number) || number < 1 || number > 999999)) {
+    throw new Error("촬영할 GCTV 방향 번호를 확인해 주세요.");
+  }
 }
 
 async function encodedBlob(blob) {
@@ -151,6 +168,12 @@ export async function saveCaptureFrame({ blob, roadMaskBlob, gctvNumber, metadat
   if ((roadMaskBlob !== undefined && roadMaskBlob?.type !== "image/png") || (metadata?.road_mask && !roadMaskBlob)) {
     throw new Error("같은 촬영 시점의 도로면 마스크 PNG가 없어 이미지와 함께 저장하지 않았습니다.");
   }
+  const directionNumber = metadata?.camera?.direction_number;
+  validateDirectionNumber(directionNumber);
+  const directional = directionNumber !== undefined && metadata?.camera?.installation?.kind !== "USER_PLACED_VIRTUAL";
+  if (directional && metadata.camera.gctv_number !== gctvNumber) {
+    throw new Error("촬영 조건과 저장할 GCTV 번호가 맞지 않습니다.");
+  }
   const [image, mask] = await Promise.all([encodedBlob(blob), roadMaskBlob ? encodedBlob(roadMaskBlob) : undefined]);
   const [imageHash, maskTransportHash] = mask ? await Promise.all([sha256(image.bytes), sha256(mask.bytes)]) : [];
   const response = await fetcher(ENDPOINT, {
@@ -163,6 +186,15 @@ export async function saveCaptureFrame({ blob, roadMaskBlob, gctvNumber, metadat
       || typeof result.directory !== "string" || !result.directory
       || result.width !== CCTV_FRAME_SIZE.width || result.height !== CCTV_FRAME_SIZE.height) {
     throw new Error("촬영 저장 완료 응답의 파일 정보가 맞지 않습니다.");
+  }
+  if (directional) {
+    const match = new RegExp(`^GCTV${gctvNumber}-${directionNumber}_([0-9]{4,})\\.png$`).exec(result.filename);
+    const sequence = match && Number(match[1]);
+    if (!Number.isSafeInteger(sequence) || sequence < 1
+        || result.metadata_filename !== result.filename.replace(/\.png$/, ".json")
+        || result.relative_path !== `GCTV${gctvNumber}/${result.filename}`) {
+      throw new Error("촬영 저장 응답의 GCTV 방향·파일명이 맞지 않습니다. 저장 폴더의 PNG·마스크·JSON을 확인해 주세요.");
+    }
   }
   if (mask && (!matchesMaskContract(result.road_mask)
       || result.road_mask.filename !== result.filename.replace(/\.png$/i, "_road_mask.png")

@@ -89,6 +89,118 @@ def test_store_writes_matching_png_and_metadata_without_modifying_payload(tmp_pa
     assert payload == original
 
 
+def direction_payload(payload, direction, **camera):
+    return {
+        **payload,
+        "metadata": {
+            **payload["metadata"],
+            "camera": {
+                **payload["metadata"].get("camera", {}),
+                "gctv_number": payload["gctv_number"], "direction_number": direction,
+                **camera,
+            },
+        },
+    }
+
+
+def test_registered_directions_have_independent_sequences_and_matching_bundles(tmp_path, paired_payload):
+    store = CaptureStore(tmp_path)
+    assert store.info()["filename_scheme"] == "gctv-direction-v1"
+    first = direction_payload(
+        paired_payload, 1, direction_id="gis-3:north", display_label="GCTV 3-1",
+    )
+    original = json.loads(json.dumps(first))
+    results = [store.save(first), store.save(direction_payload(paired_payload, 2)), store.save(first)]
+    assert [result["filename"] for result in results] == [
+        "GCTV3-1_0001.png", "GCTV3-2_0001.png", "GCTV3-1_0002.png",
+    ]
+    for result in results:
+        stem = Path(result["filename"]).stem
+        assert result["relative_path"] == f"GCTV3/{stem}.png"
+        assert result["metadata_filename"] == f"{stem}.json"
+        assert result["road_mask"]["relative_path"] == f"GCTV3/{stem}_road_mask.png"
+        image = tmp_path / result["relative_path"]
+        document = json.loads(image.with_suffix(".json").read_text(encoding="utf-8"))
+        assert document["metadata"]["camera"]["direction_number"] == int(stem.split("-")[1].split("_")[0])
+        assert document["road_mask"] == result["road_mask"]
+        assert document["image_sha256"] == hashlib.sha256(image.read_bytes()).hexdigest()
+    saved = json.loads((tmp_path / results[0]["relative_path"]).with_suffix(".json").read_text(encoding="utf-8"))
+    assert saved["metadata"] == first["metadata"]
+    assert first == original
+
+
+def test_direction_numbering_resumes_without_renaming_legacy_or_other_direction_files(tmp_path, payload):
+    store = CaptureStore(tmp_path)
+    legacy = store.save(payload)
+    folder = tmp_path / "GCTV3"
+    existing = {
+        "GCTV3-1_0007.json": b"orphan metadata",
+        "GCTV3-1_0009.PNG": b"orphan image",
+        "GCTV3-1_0012_ROAD_MASK.PNG": b"orphan mask",
+        "GCTV3-2_0099.png": b"other direction",
+        "GCTV3-1_9999.png.tmp": b"temporary file",
+        "unrelated_99999.png": b"unrelated",
+    }
+    for name, content in existing.items():
+        (folder / name).write_bytes(content)
+    preserved = {path: path.read_bytes() for path in folder.iterdir()}
+    assert CaptureStore(tmp_path).save(direction_payload(payload, 1))["filename"] == "GCTV3-1_0013.png"
+    assert CaptureStore(tmp_path).save(direction_payload(payload, 1))["filename"] == "GCTV3-1_0014.png"
+    assert CaptureStore(tmp_path).save(direction_payload(payload, 2))["filename"] == "GCTV3-2_0100.png"
+    assert CaptureStore(tmp_path).save(payload)["filename"] == "GCTV3_2.png"
+    assert legacy["filename"] == "GCTV3_1.png"
+    for path, content in preserved.items():
+        assert path.read_bytes() == content
+
+
+def test_virtual_camera_preserves_legacy_names_even_with_display_direction(tmp_path, paired_payload):
+    request = direction_payload(
+        {**paired_payload, "gctv_number": 105}, 1,
+        installation={"kind": "USER_PLACED_VIRTUAL", "session_id": "synthetic-installation"},
+        display_name="가상 CCTV 1",
+    )
+    first = CaptureStore(tmp_path).save(request)
+    assert first["relative_path"] == "GCTV105/GCTV105_1.png"
+    assert first["road_mask"]["filename"] == "GCTV105_1_road_mask.png"
+    assert CaptureStore(tmp_path).save(request)["filename"] == "GCTV105_2.png"
+    saved = json.loads((tmp_path / first["relative_path"]).with_suffix(".json").read_text(encoding="utf-8"))
+    assert saved["metadata"]["camera"] == request["metadata"]["camera"]
+
+
+@pytest.mark.parametrize("direction", [None, True, False, 0, -1, 1.5, "2", 1000000, "../other"])
+def test_invalid_supplied_direction_is_rejected_before_creating_storage(tmp_path, payload, direction):
+    request = direction_payload(payload, direction)
+    failure = expect_error(400, lambda: CaptureStore(tmp_path / "images").save(request))
+    assert "방향 번호" in str(failure)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("number", [None, True, 3.0, "3", 4])
+def test_camera_snapshot_cannot_claim_a_different_storage_site(tmp_path, payload, number):
+    request = direction_payload(payload, 1, gctv_number=number)
+    failure = expect_error(400, lambda: CaptureStore(tmp_path / "images").save(request))
+    assert "GCTV 번호" in str(failure)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_direction_and_metadata_snapshot_remain_consistent_during_write(tmp_path, payload, monkeypatch):
+    request = direction_payload(payload, 2, display_label="GCTV 3-2")
+    original = json.loads(json.dumps(request["metadata"]))
+    original_fsync = capture.os.fsync
+
+    def change_after_image_write(fd):
+        request["metadata"]["camera"]["direction_number"] = 3
+        request["metadata"]["camera"]["display_label"] = "GCTV 3-3"
+        request["metadata"]["obstacles"].clear()
+        return original_fsync(fd)
+
+    monkeypatch.setattr(capture.os, "fsync", change_after_image_write)
+    result = CaptureStore(tmp_path).save(request)
+    assert result["filename"] == "GCTV3-2_0001.png"
+    document = json.loads((tmp_path / result["relative_path"]).with_suffix(".json").read_text(encoding="utf-8"))
+    assert document["metadata"] == original
+
+
 def test_mask_storage_normalizes_binary_labels_and_binds_the_pair_to_exact_bytes(
     tmp_path, paired_payload, png_bytes, mask_bytes,
 ):
@@ -158,7 +270,8 @@ def test_numbers_resume_after_restart_and_skip_existing_png_and_json(tmp_path, p
 
 @pytest.mark.parametrize("separate_stores", [False, True])
 @pytest.mark.parametrize("with_mask", [False, True])
-def test_concurrent_requests_never_replace_a_capture(tmp_path, payload, png_bytes, mask_bytes, separate_stores, with_mask):
+@pytest.mark.parametrize("direction", [None, 2])
+def test_concurrent_requests_never_replace_a_capture(tmp_path, payload, png_bytes, mask_bytes, separate_stores, with_mask, direction):
     directory = tmp_path / "captures"
     count = 8
     common = CaptureStore(directory)
@@ -169,11 +282,15 @@ def test_concurrent_requests_never_replace_a_capture(tmp_path, payload, png_byte
     def save(index):
         store = CaptureStore(directory) if separate_stores else common
         barrier.wait(timeout=10)
-        return store.save({**payload, "metadata": {"request_index": index}})
+        request = {**payload, "metadata": {"request_index": index}}
+        if direction is not None:
+            request = direction_payload(request, direction)
+        return store.save(request)
 
     with ThreadPoolExecutor(max_workers=count) as pool:
         results = list(pool.map(save, range(count)))
-    assert {result["filename"] for result in results} == {f"GCTV3_{i}.png" for i in range(1, count + 1)}
+    expected = {f"GCTV3_{i}.png" if direction is None else f"GCTV3-{direction}_{i:04d}.png" for i in range(1, count + 1)}
+    assert {result["filename"] for result in results} == expected
     recorded_indices = set()
     for result in results:
         image = directory / result["relative_path"]
@@ -361,9 +478,12 @@ def test_failed_image_or_metadata_flush_removes_only_the_new_pair(tmp_path, payl
 
 
 @pytest.mark.parametrize("failed_fsync", [1, 2, 3])
+@pytest.mark.parametrize("direction", [None, 2])
 def test_failed_rgb_mask_or_metadata_flush_rolls_back_the_whole_new_bundle(
-    tmp_path, paired_payload, monkeypatch, failed_fsync,
+    tmp_path, paired_payload, monkeypatch, failed_fsync, direction,
 ):
+    if direction is not None:
+        paired_payload = direction_payload(paired_payload, direction)
     store = CaptureStore(tmp_path)
     first = store.save(paired_payload)
     folder = tmp_path / "GCTV3"
@@ -384,8 +504,8 @@ def test_failed_rgb_mask_or_metadata_flush_rolls_back_the_whole_new_bundle(
         failure = expect_error(500, lambda: store.save(paired_payload))
     assert "여유 공간" in str(failure)
     assert {path: path.read_bytes() for path in folder.iterdir()} == preserved
-    assert first["filename"] == "GCTV3_1.png"
-    assert store.save(paired_payload)["filename"] == "GCTV3_2.png"
+    assert first["filename"] == ("GCTV3_1.png" if direction is None else "GCTV3-2_0001.png")
+    assert store.save(paired_payload)["filename"] == ("GCTV3_2.png" if direction is None else "GCTV3-2_0002.png")
 
 
 @pytest.mark.parametrize("filename,mode", [("GCTV3_2_road_mask.png", "xb"), ("GCTV3_2.json", "x")])
@@ -414,7 +534,11 @@ def test_bundle_creation_failure_preserves_preexisting_files_and_removes_only_ow
     assert store.save(paired_payload)["filename"] == "GCTV3_3.png"
 
 
-def test_rollback_failure_is_explicit_and_continues_cleaning_the_other_new_files(tmp_path, paired_payload, monkeypatch):
+@pytest.mark.parametrize("direction", [None, 2])
+def test_rollback_failure_is_explicit_and_continues_cleaning_the_other_new_files(tmp_path, paired_payload, monkeypatch, direction):
+    if direction is not None:
+        paired_payload = direction_payload(paired_payload, direction)
+    residual_name = "GCTV3_2_road_mask.png" if direction is None else "GCTV3-2_0002_road_mask.png"
     store = CaptureStore(tmp_path)
     store.save(paired_payload)
     folder = tmp_path / "GCTV3"
@@ -431,7 +555,7 @@ def test_rollback_failure_is_explicit_and_continues_cleaning_the_other_new_files
         return original_fsync(fd)
 
     def fail_mask_cleanup(path, *args, **kwargs):
-        if path.name == "GCTV3_2_road_mask.png":
+        if path.name == residual_name:
             raise PermissionError(errno.EACCES, "synthetic cleanup lock")
         return original_unlink(path, *args, **kwargs)
 
@@ -440,12 +564,12 @@ def test_rollback_failure_is_explicit_and_continues_cleaning_the_other_new_files
         patch.setattr(Path, "unlink", fail_mask_cleanup)
         failure = expect_error(500, lambda: store.save(paired_payload))
     assert "여유 공간" in str(failure)
-    assert "일부 파일을 정리하지 못했습니다: GCTV3_2_road_mask.png" in str(failure)
+    assert f"일부 파일을 정리하지 못했습니다: {residual_name}" in str(failure)
     assert "완성된 촬영 묶음이 아닙니다" in str(failure)
-    assert {path.name for path in folder.iterdir()} == {path.name for path in preserved} | {"GCTV3_2_road_mask.png"}
+    assert {path.name for path in folder.iterdir()} == {path.name for path in preserved} | {residual_name}
     for path, content in preserved.items():
         assert path.read_bytes() == content
-    assert store.save(paired_payload)["filename"] == "GCTV3_3.png"
+    assert store.save(paired_payload)["filename"] == ("GCTV3_3.png" if direction is None else "GCTV3-2_0003.png")
 
 
 def test_metadata_create_failure_rolls_back_png_and_preserves_existing_files(tmp_path, payload, monkeypatch):

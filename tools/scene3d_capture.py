@@ -23,6 +23,7 @@ MAX_REQUEST_BYTES = 16 * 1024 * 1024
 MAX_PNG_BYTES = 10 * 1024 * 1024
 MAX_OPEN_FOLDER_REQUEST_BYTES = 1024
 RESOLUTION = (1920, 1080)
+FILENAME_SCHEME = "gctv-direction-v1"
 
 
 def _road_mask_contract():
@@ -102,6 +103,26 @@ class CaptureError(ValueError):
         self.status = status
 
 
+def _capture_direction(number, metadata):
+    """Use validated display direction numbers, never a client-supplied path."""
+    if "camera" not in metadata:
+        return None  # Older callers did not supply a camera snapshot.
+    camera = metadata["camera"]
+    if not isinstance(camera, dict):
+        raise CaptureError(400, "촬영 카메라 조건은 JSON 객체여야 합니다.")
+    if "gctv_number" in camera and (
+        type(camera["gctv_number"]) is not int or camera["gctv_number"] != number
+    ):
+        raise CaptureError(400, "촬영 조건의 GCTV 번호와 저장할 지점 번호가 다릅니다.")
+    direction = camera.get("direction_number")
+    if "direction_number" in camera and (type(direction) is not int or not 1 <= direction <= 999999):
+        raise CaptureError(400, "촬영 방향 번호는 1부터 시작하는 정수여야 합니다.")
+    installation = camera.get("installation")
+    if isinstance(installation, dict) and installation.get("kind") == "USER_PLACED_VIRTUAL":
+        return None  # User-installed CCTV retains its separate legacy storage number.
+    return direction
+
+
 class CaptureStore:
     def __init__(self, root: Path | None = None):
         if root is None and os.name == "nt":
@@ -120,6 +141,7 @@ class CaptureStore:
             "directory": str(self.root) if self.root else DEFAULT_WINDOWS_ROOT,
             "width": RESOLUTION[0], "height": RESOLUTION[1],
             "road_mask": _road_mask_contract(),
+            "filename_scheme": FILENAME_SCHEME,
             "message": "촬영할 때 GCTV별 폴더를 만들고 PNG·도로면 마스크·촬영 조건을 함께 저장합니다."
             if self.root else "Windows PC에서 서버를 실행하거나 --capture-dir로 이 서버의 저장 폴더를 지정하세요.",
         }
@@ -141,13 +163,15 @@ class CaptureStore:
             serialized = json.dumps(metadata, ensure_ascii=False, allow_nan=False)
             if len(serialized.encode("utf-8")) > 256 * 1024:
                 raise ValueError("metadata size")
+            metadata = json.loads(serialized)
         except (ValueError, TypeError, RecursionError) as exc:
             raise CaptureError(400, "촬영 조건은 256 KiB 이하의 유효한 JSON 객체여야 합니다.") from exc
         if "road_mask" in metadata and mask is None:
             raise CaptureError(400, "촬영 조건에 도로면 마스크가 있지만 마스크 PNG가 없습니다. 이미지와 마스크를 함께 다시 촬영하세요.")
+        direction = _capture_direction(number, metadata)
         try:
             with self.lock:
-                return self._write(number, data, metadata, mask)
+                return self._write(number, data, metadata, mask, direction)
         except CaptureError:
             raise
         except OSError as exc:
@@ -182,19 +206,22 @@ class CaptureStore:
             raise CaptureError(500, f"GCTV{number} 폴더를 열지 못했습니다. 폴더 접근 권한과 Windows 탐색기를 확인하세요. 저장 위치: {folder}") from exc
         return {"opened": True, "gctv_number": number, "directory": str(folder)}
 
-    def _write(self, number, data, metadata, mask):
+    def _write(self, number, data, metadata, mask, direction=None):
         folder = self._folder(number)
         self.root.mkdir(parents=True, exist_ok=True)
         folder.mkdir(exist_ok=True)
         name = f"GCTV{number}"
-        pattern = re.compile(rf"{name}_([0-9]+)(?:\.(?:png|json)|_road_mask\.png)$", re.IGNORECASE)
+        prefix = f"{name}-{direction}" if direction is not None else name
+        pattern = re.compile(rf"{prefix}_([0-9]+)(?:\.(?:png|json)|_road_mask\.png)$", re.IGNORECASE)
         last = max((int(m[1]) for path in folder.iterdir() if (m := pattern.fullmatch(path.name))), default=0)
         # Exclusive creation also protects two local server processes using the same folder.
         while True:
             last += 1
-            png_path = folder / f"{name}_{last}.png"
+            sequence = f"{last:04d}" if direction is not None else str(last)
+            stem = f"{prefix}_{sequence}"
+            png_path = folder / f"{stem}.png"
             json_path = png_path.with_suffix(".json")
-            mask_path = folder / f"{name}_{last}_road_mask.png"
+            mask_path = folder / f"{stem}_road_mask.png"
             if json_path.exists() or mask_path.exists():
                 continue
             try:
