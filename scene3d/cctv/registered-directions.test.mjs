@@ -234,7 +234,7 @@ const snapshotPaths = {
 const snapshotOptions = { skip: !Object.values(snapshotPaths).every(existsSync)
   && "로컬 GIS/GCTV 확장 자료가 없어 등록 좌표 스냅샷 검사를 건너뜁니다." };
 
-test("local full snapshot preserves all registered positions and the old sixteen-site classification", snapshotOptions, () => {
+test("local full snapshot preserves registered positions and reflects current source-road connectivity", snapshotOptions, () => {
   const bytes = Object.fromEntries(Object.entries(snapshotPaths).map(([key, path]) => [key, readFileSync(path)]));
   const data = Object.fromEntries(Object.entries(bytes).map(([key, value]) => [key, JSON.parse(value)]));
   const site = mergeGisExpansion(data.base, data.expansion, createHash("sha256").update(bytes.base).digest("hex"));
@@ -244,15 +244,16 @@ test("local full snapshot preserves all registered positions and the old sixteen
   const result = deriveRegisteredDirections(cameras, site);
   assert.equal(result.size, 104);
   // 등록 좌표·도로면 분류는 유지하며 도로 안의 방향 목록만 공용 도로 방향 계산에서 받는다.
-  // 같은 도로 유지 정책의 167개 도로 방향 + 기존 도로 밖 45곳의 180개 방위 방향이다.
-  assert.equal([...result.values()].reduce((sum, entry) => sum + entry.directions.length, 0), 347);
-  assert.equal(cameras.slice(0,16).reduce((sum, source) => sum + result.get(source.id).directions.length, 0), 55,
-    "기존 16곳의 등록 좌표 기준 임시 방향은 유지한다");
+  // 최신 GIS 끝점 연결 뒤 191개 도로 방향 + 기존 도로 밖 45곳의 180개 방위 방향이다.
+  assert.equal([...result.values()].reduce((sum, entry) => sum + entry.directions.length, 0), 371);
+  assert.deepEqual(cameras.slice(0,16).map((source) => result.get(source.id).directions.length),
+    [4, 4, 3, 4, 5, 4, 4, 4, 3, 4, 3, 3, 3, 4, 4, 4],
+    "기존 16곳의 등록 좌표는 유지하며 최신 연결 도로로 임시 방향을 계산한다");
   assert.deepEqual(site.roads.filter((r) => r.width_review).map((r) =>
-    [r.seg_id, r.width_review.status, r.width_review.width_m]).sort(),
-  [["DM00935", "USER_MAP_WIDTH_ESTIMATE", 9.75], ["DM00936", "USER_MAP_WIDTH_ESTIMATE", 9.75],
-    ["DM03264", "GIS_WIDTH_CONNECTION_REVIEW", 9.69]]);
-  assert.equal(site.roads.find((road) => road.seg_id === "DM03264").source_id, "DM-193453-283738-367J");
+    [r.source_id, r.width_review.status, r.width_review.width_m]).sort(),
+  [["DM-193450-283667-JFYG", "USER_MAP_WIDTH_ESTIMATE", 9.75],
+    ["DM-193453-283738-367J", "GIS_WIDTH_CONNECTION_REVIEW", 9.69],
+    ["DM-193454-283710-367J", "USER_MAP_WIDTH_ESTIMATE", 9.75]]);
   const fallbackIndices = [51,65,67,68,0,4,5,8,10,12,14,17,18,19,22,26,32,33,37,38,39,42,43,44,
     48,55,57,59,60,64,66,69,72,73,77,80,81,85,86,90,91,94,95,96,103];
   const roadDirections = deriveRoadDirections(cameras.filter((source) => !fallbackIndices.includes(source.source_feature_index)),

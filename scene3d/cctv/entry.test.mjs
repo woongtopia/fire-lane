@@ -101,10 +101,10 @@ test("actual entry loads only GCTV 1–4 scope and renders provenance without ca
   assert.ok(h.requests.every((request) => request.options.cache === "no-store"));
   assert.deepEqual(h.modules.sort(), ["../gis/objects.js", "../view/interim-view.js"]);
   assert.equal(h.context.drawnSite, h.context.site);
-  assert.deepEqual(plain(h.context.site), originalSite, "진입 화면이 기존 GIS 도로·건물 범위를 바꾸면 안 된다");
+  assert.deepEqual(plain(h.context.site), plain(originalSite), "진입 화면이 기존 GIS 도로·건물 범위를 바꾸면 안 된다");
   assert.equal(h.context.site.roads.length, 24);
   assert.equal(h.context.site.buildings.length, 78);
-  assert.deepEqual(plain(h.context.data), originalData);
+  assert.deepEqual(plain(h.context.data), plain(originalData));
   assert.equal(h.context.data.camera_expansion, undefined);
   assert.deepEqual(plain(h.context.cameras.map((camera) => camera.source_feature_index)), [51, 52, 54, 56]);
   const directionCounts = [...h.context.roadSites.values()].map((site) => site.directions.length);
@@ -130,8 +130,8 @@ test("actual entry loads only GCTV 1–4 scope and renders provenance without ca
       for (const field of ["height_m", "heading_deg", "tilt_deg", "horizontal_fov_deg"]) assert.equal(camera[field], null);
     }
   }
-  assert.deepEqual(plain(h.context.data), originalData, "미리보기 선택이 원본 좌표·광학값을 수정하면 안 된다");
-  assert.deepEqual(plain(h.context.site), originalSite);
+  assert.deepEqual(plain(h.context.data), plain(originalData), "미리보기 선택이 원본 좌표·광학값을 수정하면 안 된다");
+  assert.deepEqual(plain(h.context.site), plain(originalSite));
 });
 
 test("raw-byte SHA mismatch rejects the entry before a view or camera display is created", snapshotOptions, async () => {
