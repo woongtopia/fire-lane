@@ -73,12 +73,13 @@ import statistics
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 from console_output import safe_stdout
 
 ROOT = Path(__file__).resolve().parents[1]
+KST = timezone(timedelta(hours=9))   # 결과 폴더 날짜는 사람 기준(KST). CI 는 UTC 라 date.today() 를 안 쓴다(DTZ011)
 CRS_M = 5186
 CRS_W = 4326
 
@@ -583,7 +584,7 @@ def run(segments: Path, out: Path, cands: list[Candidate], gray: str) -> dict:
     summary = summarize(rows, cands)
     spec = vehicle.spec()
     meta = {
-        "date": date.today().isoformat(),
+        "date": datetime.now(KST).date().isoformat(),
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "purpose": "GitHub #242 가중치 비교 — 조정 자료. 독립 평가 자료가 아니다.",
         "segments": str(segments.relative_to(ROOT)) if segments.is_relative_to(ROOT) else str(segments),
@@ -636,7 +637,7 @@ def main(argv=None) -> int:
     ap.add_argument("--gray", choices=GRAY_DEFINITIONS, default="width_missing")
     ap.add_argument("--out", type=Path, default=None)
     a = ap.parse_args(argv)
-    out = a.out or ROOT / "data/interim" / f"route_weight_compare_{date.today():%Y%m%d}" / a.gray
+    out = a.out or ROOT / "data/interim" / f"route_weight_compare_{datetime.now(KST):%Y%m%d}" / a.gray
     cands = make_candidates(a.weights)
     result = run(a.segments, out, cands, a.gray)
     print(result["markdown"])
