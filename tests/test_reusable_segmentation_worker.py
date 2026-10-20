@@ -373,6 +373,43 @@ os._exit(0)
             pass  # Cleanup failure intentionally keeps this service permanently closed.
 
 
+def _posix_process_alive(pid):
+    try:
+        os.kill(pid, 0)
+        if sys.platform == "linux":
+            # Read directly: init can reap a zombie after kill(pid, 0). An
+            # exists() check would turn that disappearance into a live result.
+            state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+            return state != "Z"
+    except (ProcessLookupError, FileNotFoundError):
+        return False
+    return True  # Other POSIX systems do not provide Linux /proc records.
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux /proc reap boundary")
+def test_linux_process_probe_stays_stopped_when_zombie_is_reaped(monkeypatch):
+    states = iter(["S", "Z", None])
+    probes = []
+
+    def kill_probe(pid, sig):
+        assert (pid, sig) == (424242, 0)
+        probes.append(pid)  # Synthetic PID only; no OS signal is sent.
+
+    def read_stat(path, *args, **kwargs):
+        assert path == Path("/proc/424242/stat")
+        state = next(states)
+        if state is None:
+            raise FileNotFoundError("init reaped the zombie after kill(pid, 0)")
+        return f"424242 (synthetic-python) {state} 1 424241 424241"
+
+    monkeypatch.setattr(os, "kill", kill_probe)
+    monkeypatch.setattr(Path, "read_text", read_stat)
+    assert _posix_process_alive(424242)
+    assert not _posix_process_alive(424242)
+    assert not _posix_process_alive(424242)
+    assert len(probes) == 3
+
+
 @pytest.mark.skipif(os.name != "posix", reason="POSIX worker process groups")
 @pytest.mark.parametrize("launcher_exits", [False, True])
 @pytest.mark.parametrize("stop", ["timeout", "close"])
@@ -406,18 +443,6 @@ child.wait()
         except serve.LocalAnalysisError as error:
             failures.append(error)
 
-    def alive(pid):
-        try:
-            os.kill(pid, 0)
-            # Minimal containers may not reap orphans promptly. A zombie has
-            # already exited and released its pipes; it is not a live worker.
-            stat = Path(f"/proc/{pid}/stat")
-            if stat.exists() and stat.read_text().rsplit(")", 1)[1].split()[0] == "Z":
-                return False
-        except (ProcessLookupError, FileNotFoundError):
-            return False
-        return True
-
     thread = threading.Thread(target=request, daemon=True)
     child_pid = None
     try:
@@ -438,9 +463,9 @@ child.wait()
         assert process.poll() is not None
         assert worker.process is None and worker._io_thread is None
         deadline = time.monotonic() + 5
-        while alive(child_pid) and time.monotonic() < deadline:
+        while _posix_process_alive(child_pid) and time.monotonic() < deadline:
             time.sleep(0.01)
-        assert not alive(child_pid), "launcher child survived cleanup"
+        assert not _posix_process_alive(child_pid), "launcher child survived cleanup"
         if stop == "timeout":
             assert failures[0].status == 504 and not worker.closed
             # Use the actual interpreter for the next exchange, not another wrapper.
