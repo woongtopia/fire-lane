@@ -9,6 +9,7 @@ import { VEHICLE_CATALOG } from "../vehicles/catalog.js";
 import { createTrialState } from "../vehicles/playground/state.js";
 import { syntheticTrialRoad } from "../fixtures/trial-road.js";
 import { describeWeather } from "../weather/weather.js";
+import { describeTimeOfDay } from "../lighting/time-of-day.js";
 
 const response = (data, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => data });
 const saved = { filename: "GCTV_14_20261014_153000.png", directory: "/tmp/test-captures", width: 1920, height: 1080 };
@@ -93,6 +94,75 @@ test("capture metadata is a deep snapshot of the selected camera, trial obstacle
   assert.equal(metadata.scene.gis_expansion_sha256, "e".repeat(64));
   assert.equal(metadata.validation.passability, null);
   assert.equal(metadata.validation.ai_analysis, "NOT_RUN");
+});
+
+test("user-installed camera metadata freezes position, rotated heading and session without claiming a GIS source", () => {
+  const selection = { siteId: "virtual-cctv-session-105", directionId: "virtual-cctv-session-105-direction-1",
+    settingsStatus: "TRIAL_NOT_FIELD_VERIFIED", config: { position: [15, 20], height_m: 5, heading_deg: 180, tilt_deg: 20 },
+    pose: { position: [15, 5, -20] }, installation: { kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
+      session_id: "session", number: 105, display_number: 1, display_name: "가상 CCTV 1", is_actual: true } };
+  const metadata = buildCaptureMetadata({ selection, gctvNumber: 105, placementSnapshot: {}, site: {}, cameraData: {},
+    appearanceMode: "realistic", roadMask: true });
+  selection.config.position[0] = 30;
+  selection.config.heading_deg = 270;
+  selection.installation.session_id = "changed-after-capture";
+  selection.installation.display_number = 2;
+  selection.installation.display_name = "가상 CCTV 2";
+  assert.deepEqual(metadata.camera.installation, { kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
+    session_id: "session", number: 105, display_number: 1, display_name: "가상 CCTV 1" });
+  assert.equal(metadata.camera.position_status, "USER_PLACED_VIRTUAL");
+  assert.deepEqual(metadata.camera.config.position, [15, 20]);
+  assert.equal(metadata.camera.config.heading_deg, 180);
+  assert.equal(metadata.camera.config.height_m, 5);
+  assert.equal(metadata.camera.config.tilt_deg, 20);
+  assert.equal(metadata.camera.gctv_number, 105);
+  assert.equal(metadata.camera.display_number, 1);
+  assert.equal(metadata.camera.display_name, "가상 CCTV 1");
+  assert.equal(metadata.camera.site_id, "virtual-cctv-session-105");
+  assert.equal(metadata.source_kind, "simulation");
+  assert.equal(metadata.validation.real_camera_match, "NOT_VERIFIED");
+  assert.equal(metadata.validation.ai_analysis, "NOT_RUN");
+  assert.equal(metadata.validation.passability, null);
+  assert.equal(metadata.road_mask.real_world_ground_truth, false);
+});
+
+test("user-installed capture provenance rejects mismatched folders or missing sessions while legacy metadata stays unchanged", () => {
+  const installation = { kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
+    session_id: "session", number: 105, display_number: 1, display_name: "가상 CCTV 1" };
+  const input = { selection: { installation }, gctvNumber: 105, placementSnapshot: {}, site: {}, cameraData: {},
+    appearanceMode: "realistic" };
+  for (const changes of [{ number: 104 }, { number: 1000000 }, { number: 1.5 }, { session_id: "" },
+    { session_id: null }, { kind: "GIS_REGISTERED" }, { position_status: "GIS_POSITION_UNVERIFIED" },
+    ...[undefined, null, 0, -1, 1.5, NaN, Infinity, 1000000, "1"].map((display_number) => ({ display_number })),
+    { display_name: "GCTV 105" }, { display_name: "가상 CCTV 2" }, { display_name: undefined }]) {
+    assert.throws(() => buildCaptureMetadata({ ...input, selection: { installation: { ...installation, ...changes } } }),
+      /설치 CCTV.*촬영 번호/);
+  }
+  const legacy = buildCaptureMetadata({ ...input, selection: {} });
+  assert.equal(Object.hasOwn(legacy.camera, "installation"), false);
+  assert.equal(Object.hasOwn(legacy.camera, "position_status"), false);
+  assert.equal(Object.hasOwn(legacy.camera, "display_number"), false);
+  assert.equal(Object.hasOwn(legacy.camera, "display_name"), false);
+});
+
+test("virtual CCTV 1 uploads and opens storage 105 without reusing the registered GCTV 1 folder", async () => {
+  const installation = { kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
+    session_id: "session", number: 105, display_number: 1, display_name: "가상 CCTV 1" };
+  const metadata = buildCaptureMetadata({ selection: { installation }, gctvNumber: 105,
+    placementSnapshot: {}, site: {}, cameraData: {}, appearanceMode: "realistic" });
+  await saveCaptureFrame({ blob: new Blob(["test PNG payload"], { type: "image/png" }), gctvNumber: 105,
+    metadata, fetcher: async (_url, options) => {
+      const body = JSON.parse(options.body);
+      assert.equal(body.gctv_number, 105);
+      assert.equal(body.metadata.camera.gctv_number, 105);
+      assert.equal(body.metadata.camera.display_number, 1);
+      assert.equal(body.metadata.camera.display_name, "가상 CCTV 1");
+      return response({ ...saved, filename: "GCTV105_1.png", directory: "/tmp/test-captures/GCTV105" }, 201);
+    } });
+  await openCaptureFolder({ gctvNumber: 105, fetcher: async (_url, options) => {
+    assert.deepEqual(JSON.parse(options.body), { gctv_number: 105 });
+    return response({ opened: true, gctv_number: 105, directory: "/tmp/test-captures/GCTV105" });
+  } });
 });
 
 test("capture uploads all three fire engines with their registered dimensions and representative versus upper-limit sources", async () => {
@@ -393,4 +463,72 @@ test("rain and snow metadata records overlay order before lens dirt while legacy
   const dry = buildCaptureMetadata({ ...input, weather: { mode: "rain", strength: 0, phase_s: 99 } });
   assert.equal(dry.image.overlays, "NONE");
   assert.equal(dry.weather.phase_s, 0);
+});
+
+function captureLighting(period = "night") {
+  const time = structuredClone(describeTimeOfDay({ period }));
+  time.weather_coupling = "TIME_BASELINE_THEN_WEATHER";
+  time.weather = { mode: "clear", strength: 0 };
+  time.atmosphere = { background_color: time.sky.background_color, fog_color: null, fog_density_per_m: 0,
+    sun_intensity: time.sun.intensity, sky_intensity: time.sky.intensity, exposure: time.exposure };
+  Object.assign(time.shadow, { enabled: time.sun.intensity > 0, focus_m: [10, 20],
+    sun_position_world_m: [10, 200, -20],
+    camera: { left: -70, right: 70, bottom: -70, top: 100, near: 0.5, far: 600 } });
+  return { time_of_day: time, streetlights: {
+    schema: "firelane.gis-streetlights.v1", revision: "gis-lightpoles-v1",
+    source_kind: "GIS_POSITION_WITH_SIMULATED_LIGHTS", position_status: "GIS_SOURCE_NO_SNAP", is_measured: false,
+    period, enabled: time.streetlights_enabled,
+    source: { path: "web/data/lightpoles.geojson", sha256: "a".repeat(64), count: 1143 },
+    frame: { metric_crs: "EPSG:5186", origin: [193319, 283487], units: "m", ground_axes: ["east", "north"] },
+    rendered_count: 1000, outside_count: 143, active_ids: time.streetlights_enabled ? ["lightpole-record:2"] : [],
+    parameters: { height_m: 6, arm_length_m: 0.8, pole_radius_m: 0.07, light_intensity_cd: 900,
+      light_distance_m: 32, light_angle_rad: Math.PI / 3, light_penumbra: 0.8, light_decay: 2,
+      max_active_lights: 8, selection_radius_m: 100, cast_shadow: false,
+      orientation_basis: "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE" },
+  } };
+}
+
+test("lighting capture keeps the exact camera-specific shadow and GIS lamp selection independently of later edits", () => {
+  const input = { selection: {}, gctvNumber: 1, placementSnapshot: {}, site: {}, cameraData: {}, appearanceMode: "realistic" };
+  assert.equal(Object.hasOwn(buildCaptureMetadata(input), "lighting"), false);
+  for (const period of ["morning", "day", "evening", "night"]) {
+    const lighting = captureLighting(period), expected = structuredClone(lighting);
+    const metadata = buildCaptureMetadata({ ...input, lighting, roadMask: true });
+    lighting.time_of_day.shadow.focus_m[0] = 900;
+    lighting.streetlights.active_ids.push("lightpole-record:20");
+    lighting.streetlights.source.sha256 = "b".repeat(64);
+    assert.deepEqual(metadata.lighting, expected);
+    assert.equal(metadata.validation.ai_analysis, "NOT_RUN");
+    assert.equal(metadata.validation.passability, null);
+    assert.equal(metadata.road_mask.real_world_ground_truth, false);
+  }
+});
+
+test("lighting metadata rejects malformed or falsely measured lighting before an image can be saved", () => {
+  const input = { selection: {}, gctvNumber: 1, placementSnapshot: {}, site: {}, cameraData: {}, appearanceMode: "realistic" };
+  for (const corrupt of [
+    (x) => { x.time_of_day.period = "noon"; },
+    (x) => { x.time_of_day.source_kind = "OBSERVED"; },
+    (x) => { x.time_of_day.is_measured = true; },
+    (x) => { x.time_of_day.weather.strength = NaN; },
+    (x) => { x.time_of_day.shadow.focus_m = [1]; },
+    (x) => { x.time_of_day.shadow.focus_m = new Array(2); },
+    (x) => { x.time_of_day.shadow.sun_position_world_m[1] = Infinity; },
+    (x) => { x.time_of_day.shadow.camera.far = 0; },
+    (x) => { x.streetlights.enabled = false; },
+    (x) => { x.streetlights.is_measured = true; },
+    (x) => { x.streetlights.source.sha256 = "missing"; },
+    (x) => { x.streetlights.frame.origin = [1, null]; },
+    (x) => { x.streetlights.active_ids = ["lightpole-record:2", "lightpole-record:2"]; },
+    (x) => { x.streetlights.active_ids = ["lightpole-record:1143"]; },
+    (x) => { x.streetlights.parameters.light_intensity_cd = -1; },
+    (x) => { x.extra = { nested: undefined }; },
+  ]) {
+    const lighting = captureLighting();
+    corrupt(lighting);
+    assert.throws(() => buildCaptureMetadata({ ...input, lighting }), /촬영 .*조건이 유효하지/);
+  }
+  for (const lighting of [null, {}, []]) {
+    assert.throws(() => buildCaptureMetadata({ ...input, lighting }), /촬영 .*조건이 유효하지/);
+  }
 });

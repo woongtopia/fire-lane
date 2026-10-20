@@ -13,7 +13,7 @@ import segment_photo as segmentation
 from PIL import Image
 
 
-def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1, fault=None, weather=None) -> Path:
+def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1, fault=None, weather=None, lighting=None) -> Path:
     image = tmp_path / f"{name}.png"
     Image.new("RGB", (2, 2), (70, 75, 80)).save(image)
     image_hash = segmentation.sha256_file(image)
@@ -30,6 +30,8 @@ def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1, fault=None, wea
         doc["metadata"]["fault_simulation"] = fault
     if weather is not None:
         doc["metadata"]["weather"] = weather
+    if lighting is not None:
+        doc["metadata"]["lighting"] = lighting
     if mask:
         truth_path = tmp_path / f"{name}_road_mask.png"
         Image.fromarray(np.array([[1, 1], [0, 0]], dtype=np.uint8)).save(truth_path)
@@ -271,6 +273,30 @@ def weather_state(mode="rain", *, strength=0.6, phase_s=2) -> dict:
             "mask_semantics": "GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED"}
 
 
+def surface_weather_state(mode="rain", *, strength=0.6) -> dict:
+    state = weather_state(mode, strength=strength)
+    state["revision"] = "synthetic-weather-v2"
+    state["surface"] = {
+        "revision": "road-surface-weather-v1", "seed": 82917,
+        "basis": "ARBITRARY_VISUAL_SURFACE_NOT_MEASURED",
+        "snow": {"distribution": "EDGE_INWARD", "strength": strength if mode == "snow" else 0},
+        "puddles": {"distribution": "FIXED_SEEDED_PATCHES", "strength": strength if mode == "rain" else 0},
+        "parameters": {"snow_edge_fraction_min": 0.02, "snow_edge_fraction_gain": 0.44,
+                       "snow_strength_exponent": 1.5, "snow_ragged_min": 0.78, "snow_segment_m": 2,
+                       "snow_noise_wavelength_m": 8,
+                       "visual_elevation_m": 0.078, "puddle_spacing_m": 18,
+                       "puddle_lateral_width_fraction": 0.28, "puddle_long_radius_min_m": 1.1,
+                       "puddle_long_radius_max_m": 2.8, "puddle_cross_width_fraction": 0.38,
+                       "puddle_cross_radius_min_m": 0.45, "puddle_cross_radius_max_m": 1.25,
+                       "puddle_strength_exponent": 0.5, "puddle_outline_vertices": 32,
+                       "puddle_outline_wobble": 0.08, "puddle_outline_lobes": 3,
+                       "puddle_center_alpha": 0.68, "puddle_edge_alpha": 0.08, "puddle_inner_radius_fraction": 0.72},
+        "changes_gis_geometry": False, "models_drainage": False, "models_snow_depth": False,
+        "mask_semantics": "UNDERLYING_GEOMETRIC_ROAD",
+    }
+    return state
+
+
 def test_legacy_absent_weather_and_explicit_clear_are_the_same_input_condition(tmp_path):
     before = capture(tmp_path, "before")
     after = capture(tmp_path, "after", weather=weather_state("clear"))
@@ -293,7 +319,7 @@ def test_matching_weather_preserves_exact_preset_and_phase_without_claiming_infe
 
 
 @pytest.mark.parametrize(("key", "value"), [
-    ("mode", "snow"), ("strength", 0.8), ("phase_s", 2.1), ("revision", "synthetic-weather-v2"),
+    ("mode", "snow"), ("strength", 0.8), ("phase_s", 2.1), ("revision", "synthetic-weather-variant"),
     ("seed", 1234), ("basis", "ANOTHER_VISUAL_PRESET"),
     ("mask_semantics", "ANOTHER_MASK_SEMANTICS"),
 ])
@@ -319,11 +345,77 @@ def test_different_derived_weather_presets_do_not_silently_compare_as_identical(
 
 
 def test_clear_weather_revision_changes_are_not_hidden_by_legacy_compatibility(tmp_path):
-    changed = weather_state("clear")
-    changed["revision"] = "synthetic-weather-v2"
+    changed = surface_weather_state("clear")
     before, after = capture(tmp_path, "before"), capture(tmp_path, "after", weather=changed)
     report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
     assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["weather"]}
+
+
+@pytest.mark.parametrize("mode", ["clear", "rain", "snow", "fog"])
+def test_surface_weather_preserves_complete_reproducible_condition(tmp_path, mode):
+    weather = surface_weather_state(mode)
+    before, after = capture(tmp_path, "before", weather=weather), capture(tmp_path, "after", weather=weather)
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"] == {"status": "MATCH", "different_fields": []}
+    assert report["cases"]["before"]["conditions"]["weather"] == weather
+    assert report["status"] == "NOT_RUN"
+
+
+@pytest.mark.parametrize("mode", ["clear", "rain", "snow"])
+@pytest.mark.parametrize("key", ["seed", "parameters", "revision"])
+def test_changed_surface_settings_stop_comparison_before_model(tmp_path, monkeypatch, mode, key):
+    original, changed = surface_weather_state(mode), surface_weather_state(mode)
+    if key == "parameters":
+        changed["surface"][key]["puddle_spacing_m"] = 12
+    elif key == "seed":
+        changed["surface"][key] += 1
+    else:
+        changed["surface"][key] = "road-surface-weather-v2"
+    before, after = capture(tmp_path, "before", weather=original), capture(tmp_path, "after", weather=changed)
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda *_: pytest.fail("must not check model"))
+    report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["weather"]}
+    assert report["status"] == "NOT_RUN"
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("seed", True), ("seed", -1), ("revision", ""), ("basis", ""),
+    ("models_drainage", True), ("models_snow_depth", True), ("changes_gis_geometry", 0),
+    ("snow", {"distribution": "EDGE_INWARD", "strength": 0.2}),
+    ("puddles", {"distribution": "FIXED_SEEDED_PATCHES", "strength": True}),
+    ("puddles", {"distribution": "RANDOM_EACH_FRAME", "strength": 0.6}),
+    ("parameters", {}), ("mask_semantics", ""),
+])
+def test_invalid_surface_settings_are_rejected(key, value):
+    weather = surface_weather_state()
+    weather["surface"][key] = value
+    with pytest.raises(comparison.ComparisonError, match="INVALID_WEATHER_SURFACE"):
+        comparison.weather_condition({"weather": weather})
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("snow_edge_fraction_gain", 0.8), ("puddle_spacing_m", 0), ("puddle_spacing_m", True),
+    ("puddle_cross_radius_max_m", 0.2), ("puddle_outline_vertices", 2), ("puddle_outline_lobes", 1.5),
+    ("puddle_edge_alpha", 0.9), ("puddle_center_alpha", 1.5), ("snow_noise_wavelength_m", 0),
+    ("puddle_inner_radius_fraction", 1),
+])
+def test_impossible_surface_parameters_are_rejected(key, value):
+    weather = surface_weather_state()
+    weather["surface"]["parameters"][key] = value
+    with pytest.raises(comparison.ComparisonError, match="INVALID_WEATHER_SURFACE"):
+        comparison.weather_condition({"weather": weather})
+
+
+def test_surface_revision_requires_surface_metadata_and_rejects_nested_nonfinite_values():
+    weather = weather_state()
+    weather["revision"] = "synthetic-weather-v2"
+    with pytest.raises(comparison.ComparisonError, match="INVALID_WEATHER_SURFACE"):
+        comparison.weather_condition({"weather": weather})
+    for field in ["parameters", "new_nested_field"]:
+        weather = surface_weather_state()
+        weather["surface"][field] = {"nested": [float("nan")]}
+        with pytest.raises(comparison.ComparisonError, match="INVALID_WEATHER_METADATA"):
+            comparison.weather_condition({"weather": weather})
 
 
 @pytest.mark.parametrize(("key", "value"), [
@@ -465,3 +557,133 @@ def test_cli_records_missing_input_and_refuses_overwrite(tmp_path):
     assert json.loads(original)["reason"] == "JSON_FILE_MISSING_OR_TOO_LARGE"
     assert comparison.main(arguments) == 2
     assert output.read_bytes() == original
+
+
+def lighting_state(period="night") -> dict:
+    """Synthetic render condition fixture, not measured sun or streetlight photometry."""
+    enabled = period in ("evening", "night")
+    return {
+        "time_of_day": {
+            "schema": "firelane.time-of-day.v1", "revision": "illustrative-day-cycle-v1", "period": period,
+            "source_kind": "SIMULATION", "is_measured": False, "basis": "ILLUSTRATIVE_PRESET_NOT_ASTRONOMICAL",
+            "weather_coupling": "TIME_BASELINE_THEN_WEATHER", "weather": {"mode": "clear", "strength": 0},
+            "sun": {"azimuth_deg": 0, "elevation_deg": -18, "color": 0x9CB4DD,
+                    "intensity": 0 if period == "night" else 2},
+            "sky": {"background_color": 0x070D1B, "color": 0x8194BD, "ground_color": 0x34313B,
+                    "intensity": 0.1, "weather_tint_scale": 0.015},
+            "atmosphere": {"background_color": 0x070D1B, "fog_color": None, "fog_density_per_m": 0,
+                           "sun_intensity": 0 if period == "night" else 2, "sky_intensity": 0.1, "exposure": 1},
+            "exposure": 1, "streetlights_enabled": enabled,
+            "shadow": {"map_size": 2048, "half_extent_m": 70, "bias": -0.0002, "normal_bias": 0.025, "radius": 2,
+                       "enabled": period != "night", "focus_m": [10, 20], "sun_position_world_m": [10, 200, -20],
+                       "camera": {"left": -70, "right": 70, "bottom": -70, "top": 100, "near": 0.5, "far": 600}},
+        },
+        "streetlights": {
+            "schema": "firelane.gis-streetlights.v1", "revision": "gis-lightpoles-v1",
+            "source_kind": "GIS_POSITION_WITH_SIMULATED_LIGHTS", "position_status": "GIS_SOURCE_NO_SNAP",
+            "is_measured": False, "period": period, "enabled": enabled,
+            "source": {"path": "web/data/lightpoles.geojson", "sha256": "a" * 64, "count": 1143},
+            "frame": {"metric_crs": "EPSG:5186", "origin": [193319, 283487], "units": "m",
+                      "ground_axes": ["east", "north"]},
+            "rendered_count": 1000, "outside_count": 143, "active_ids": ["lightpole-record:2"] if enabled else [],
+            "parameters": {"height_m": 6, "arm_length_m": 0.8, "pole_radius_m": 0.07, "light_intensity_cd": 900,
+                           "light_distance_m": 32, "light_angle_rad": np.pi / 3, "light_penumbra": 0.8, "light_decay": 2,
+                           "max_active_lights": 8, "selection_radius_m": 100, "cast_shadow": False,
+                           "orientation_basis": "NEAREST_GIS_ROAD_DISPLAY_CENTERLINE"},
+        },
+    }
+
+
+@pytest.mark.parametrize("period", ["morning", "day", "evening", "night"])
+def test_matching_lighting_preserves_camera_shadow_source_and_active_lights_without_claiming_ai(tmp_path, period):
+    lighting = lighting_state(period)
+    before = capture(tmp_path, "before", lighting=lighting)
+    after = capture(tmp_path, "after", lighting=deepcopy(lighting))
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"] == {"status": "MATCH", "different_fields": []}
+    assert report["cases"]["before"]["conditions"]["lighting"] == lighting
+    assert report["status"] == "NOT_RUN"
+    assert report["width_accuracy"] is report["passability"] is None
+
+
+def test_legacy_static_day_does_not_match_new_time_control_day(tmp_path, monkeypatch):
+    assert comparison.lighting_condition({}) == {"mode": "DEFAULT_STATIC_DAY_NO_TIME_CONTROL"}
+    before = capture(tmp_path, "before")
+    after = capture(tmp_path, "after", lighting=lighting_state("day"))
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda *_: pytest.fail("must not check model"))
+    report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 10)
+    assert report["status"] == "NOT_RUN"
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["lighting"]}
+
+
+@pytest.mark.parametrize(("path", "value"), [
+    (("time_of_day", "revision"), "illustrative-day-cycle-v2"),
+    (("time_of_day", "sun", "azimuth_deg"), 10),
+    (("time_of_day", "sun", "elevation_deg"), -12),
+    (("time_of_day", "sky", "intensity"), 0.2),
+    (("time_of_day", "atmosphere", "fog_color"), 0x111111),
+    (("time_of_day", "atmosphere", "fog_density_per_m"), 0.01),
+    (("time_of_day", "shadow", "radius"), 3),
+    (("time_of_day", "shadow", "focus_m"), [10, 21]),
+    (("time_of_day", "shadow", "sun_position_world_m"), [10, 210, -20]),
+    (("time_of_day", "shadow", "camera", "far"), 610),
+    (("streetlights", "source", "sha256"), "b" * 64),
+    (("streetlights", "frame", "origin"), [193320, 283487]),
+    (("streetlights", "active_ids"), ["lightpole-record:3"]),
+    (("streetlights", "parameters", "light_intensity_cd"), 1200),
+    (("streetlights", "parameters", "selection_radius_m"), 120),
+    (("streetlights", "additional_render_parameter"), {"finite": [1, 2]}),
+])
+def test_changed_lighting_stops_before_model_or_worker(tmp_path, monkeypatch, path, value):
+    original, changed = lighting_state(), lighting_state()
+    parent = changed
+    for key in path[:-1]:
+        parent = parent[key]
+    parent[path[-1]] = value
+    before, after = capture(tmp_path, "before", lighting=original), capture(tmp_path, "after", lighting=changed)
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda *_: pytest.fail("must not check model"))
+    monkeypatch.setattr(comparison, "run_worker", lambda *_: pytest.fail("must not run worker"))
+    report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 10)
+    assert report["status"] == "NOT_RUN"
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["lighting"]}
+
+
+def test_changed_period_is_a_different_condition_even_when_both_enable_lamps(tmp_path, monkeypatch):
+    before, after = (capture(tmp_path, period, lighting=lighting_state(period)) for period in ("evening", "night"))
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda *_: pytest.fail("must not check model"))
+    report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["lighting"]}
+
+
+@pytest.mark.parametrize(("path", "value"), [
+    (("time_of_day", "period"), "noon"), (("time_of_day", "period"), []),
+    (("time_of_day", "source_kind"), "MEASURED"), (("time_of_day", "is_measured"), True),
+    (("time_of_day", "streetlights_enabled"), 1), (("time_of_day", "exposure"), 0),
+    (("time_of_day", "weather", "strength"), True), (("time_of_day", "sun", "intensity"), True),
+    (("time_of_day", "atmosphere", "fog_color"), "night"),
+    (("time_of_day", "shadow", "focus_m"), [1]),
+    (("time_of_day", "shadow", "sun_position_world_m"), [1, float("nan"), 2]),
+    (("time_of_day", "shadow", "camera", "far"), 0),
+    (("streetlights", "source", "sha256"), "missing"), (("streetlights", "frame", "origin"), [1, None]),
+    (("streetlights", "is_measured"), True), (("streetlights", "enabled"), False),
+    (("streetlights", "rendered_count"), 999),
+    (("streetlights", "active_ids"), ["lightpole-record:2", "lightpole-record:2"]),
+    (("streetlights", "active_ids"), ["lightpole-record:1143"]), (("streetlights", "active_ids"), [{}]),
+    (("streetlights", "parameters", "light_intensity_cd"), -1),
+    (("streetlights", "parameters", "cast_shadow"), 0),
+    (("streetlights", "extra"), {"nested": [float("inf")]}),
+])
+def test_invalid_lighting_cannot_be_compared_as_a_matching_condition(path, value):
+    lighting = lighting_state()
+    parent = lighting
+    for key in path[:-1]:
+        parent = parent[key]
+    parent[path[-1]] = value
+    with pytest.raises(comparison.ComparisonError, match="INVALID_LIGHTING"):
+        comparison.lighting_condition({"lighting": lighting})
+
+
+@pytest.mark.parametrize("lighting", [None, {}, [], "day", {"time_of_day": {}, "streetlights": {}}])
+def test_explicit_broken_lighting_is_not_treated_as_legacy(lighting):
+    with pytest.raises(comparison.ComparisonError, match="INVALID_LIGHTING"):
+        comparison.lighting_condition({"lighting": lighting})

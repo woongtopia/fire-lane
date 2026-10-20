@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { WEATHER_MODES, describeWeather, createSceneWeather, drawWeatherPrecipitation } from "./weather.js";
+import { SURFACE_PARAMETERS } from "./surface-spec.js";
 
 function fixture() {
   class Color {
@@ -71,6 +72,35 @@ test("weather metadata records visual assumptions and canonicalizes inactive pha
 test("invalid weather values are rejected, including unknown modes and nonfinite numeric input", () => {
   for (const value of [{ mode: "storm" }, { strength: -0.1 }, { strength: 1.1 }, { strength: NaN },
     { strength: "0.5" }, { phase_s: Infinity }, { phase_s: -1 }]) assert.throws(() => describeWeather(value));
+});
+
+test("surface capture settings keep seeded locations and distinguish intensity from physical depth", () => {
+  const rainLow = describeWeather({ mode: "rain", strength: 0.1 });
+  const rainHigh = describeWeather({ mode: "rain", strength: 1 });
+  const snow = describeWeather({ mode: "snow", strength: 0.7 });
+  assert.equal(rainLow.revision, "synthetic-weather-v2");
+  assert.equal(rainLow.surface.seed, rainHigh.surface.seed);
+  assert.equal(rainLow.surface.parameters, SURFACE_PARAMETERS);
+  assert.equal(rainHigh.surface.parameters, rainLow.surface.parameters);
+  assert.equal(rainLow.surface.puddles.strength, 0.1);
+  assert.equal(rainHigh.surface.puddles.strength, 1);
+  assert.equal(rainHigh.surface.snow.strength, 0);
+  assert.equal(snow.surface.snow.strength, 0.7);
+  assert.equal(snow.surface.puddles.strength, 0);
+  assert.equal(snow.surface.mask_semantics, "UNDERLYING_GEOMETRIC_ROAD");
+  for (const state of [rainLow, rainHigh, snow, describeWeather()]) {
+    for (const key of ["changes_gis_geometry", "models_drainage", "models_snow_depth"]) {
+      assert.equal(state.surface[key], false);
+    }
+    for (const object of [state.surface, state.surface.parameters, state.surface.snow, state.surface.puddles]) {
+      assert.ok(Object.isFrozen(object));
+    }
+    assert.deepEqual(JSON.parse(JSON.stringify(state)), state);
+  }
+  assert.throws(() => { snow.surface.parameters.puddle_spacing_m = 1; }, TypeError);
+  const inactive = describeWeather({ mode: "snow", strength: 0, phase_s: 8 });
+  assert.equal(inactive.surface.snow.strength, 0);
+  assert.equal(inactive.surface.puddles.strength, 0);
 });
 
 test("rain modifies shared road materials once and restores scene/material/light references exactly", () => {
