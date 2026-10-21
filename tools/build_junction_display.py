@@ -26,7 +26,7 @@ from shapely.ops import transform, unary_union
 from firelane.paths import JUNCTION_DISPLAY, PROCESSED, ROOT, WEB
 from firelane.publish_web import PREC
 
-# Reviewed against existing road/junction surfaces on 2026-10-21 (DECISIONS 296/297).
+# Reviewed against existing road/junction surfaces on 2026-10-21 (DECISIONS 297/298).
 # Explicit stable IDs prevent applying this treatment to unreviewed null widths.
 REVIEWED_JUNCTIONS = (
     ("abio", "아비오 사거리", "DM-193321-283644-JFYG",

@@ -21,7 +21,7 @@ export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWi
   const routePhotos = photos ? createRoutePhotos({photos,onChange:refreshWidths,getCctvIconUrl,
     onSelectionChange:() => routePhotos.updateSelection(document.querySelector("#od")),
     getNearbyCctvs:() => ({cctvFeatures:S.DATA.cctv?.features,
-      radiusM:CONFIG.markers.find(spec => spec.id === "m-cctv")?.cover?.radius})}) : null;
+      radiusM:CONFIG.markers.find(spec => spec.data === "cctv")?.cover?.radius})}) : null;
   const vehicleWidth = widthDemo ? createVehicleWidthDemo(refreshWidths,
     {photoStore:aiWidths ? roadWidthStore : null,aiEnabled:aiWidths,manualReview}) : null;
   const unsubscribeAI = widthDemo && aiWidths ? roadWidthStore.subscribe(refreshWidths) : null;

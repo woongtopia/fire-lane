@@ -1,6 +1,6 @@
 /* 발표 전용 폭 비교. 사진 AI 모드는 사진별 추정값을 쓰며 ROI 실측 판정이 아니다.
    색 경계: docs/PRD.md FL 04 (0과 0.3m 모두 노랑).
-   비교 폭에서 0.3m를 한 번 차감한다(outputs/04 §3.4, DECISIONS §295).
+   비교 폭에서 0.3m를 한 번 차감한다(outputs/04 §3.4, DECISIONS §296).
    주차 장애물 보정·실측 미러 폭·회전 조건은 여기서 만들어 넣지 않는다. */
 import { S } from "../state.js";
 import { CONFIG } from "../config-access.js";

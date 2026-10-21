@@ -5,7 +5,7 @@ import { captureCctvFrame, CCTV_FRAME_SIZE, flipRgbaRows } from "./capture-frame
 import { describeCctvFault, LENS_OBSCURATION_REGIONS } from "./fault-simulation.js";
 import { describeWeather } from "../weather/weather.js";
 
-function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRoadMask = false, maskAllRoad = false } = {}) {
+function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRoadMask = false, maskAllRoad = false, junctionDisplayVisible = true } = {}) {
   const calls = [], renderers = [], canvases = [], maskMaterials = [], targets = [], images = [], finishBlobs = [];
   const rainLines = [], snowDots = [];
   const selected = { visible: true, userData: { excludeFromCctvCapture: true } };
@@ -17,7 +17,7 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
   const road = mesh("gis_min_width_band"), junction = mesh("gis_road_junction_band", false);
   const paint = mesh("gis_road_marking"), building = mesh("gis_building"), car = mesh("vehicle");
   const ground = mesh("gis_presentation_ground");
-  const unknownJunction = mesh("gis_junction_display_only");
+  const unknownJunction = mesh("gis_junction_display_only", junctionDisplayVisible);
   const snow = mesh("weather_road_snow"), water = mesh("weather_road_puddles", false);
   snow.userData.weatherSurface = water.userData.weatherSurface = true;
   const line = { isLine: true, visible: true, userData: { role: "gis_road_centerline" } };
@@ -104,7 +104,9 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
         assert.equal(junction.visible, false, "the hidden pre/post junction variant must stay hidden");
         assert.equal(paint.material.color, 0xffffff);
         assert.equal(building.material.color, 0x000000);
-        assert.equal(unknownJunction.material.color, 0x000000, "표시 보완면을 확정 도로 마스크로 승격하지 않는다");
+        assert.equal(unknownJunction.visible, false, "display-only junctions must not occlude confirmed road pixels");
+        assert.equal(unknownJunction.material, originalMaterial, "hidden presentation geometry needs no label material");
+        this.maskJunctionVisible = unknownJunction.visible;
         assert.equal(car.material.color, 0x000000);
         assert.equal(car.material.depthWrite, true);
         assert.equal(car.material.transparent, false);
@@ -122,6 +124,8 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
       } else {
         assert.equal(road.material, originalMaterial);
         assert.equal(unknownJunction.material, originalMaterial, "RGB에는 원래 표시 보완면을 보존한다");
+        assert.equal(unknownJunction.visible, junctionDisplayVisible);
+        this.rgbJunctionVisible = unknownJunction.visible;
         assert.equal(snow.visible, true, "road snow must be included in RGB capture");
         assert.equal(water.visible, false, "inactive weather surfaces remain hidden");
         this.rgbCamera = camera;
@@ -392,6 +396,19 @@ test("RGB and visible-road mask use one synchronous camera snapshot, keep occlus
   assert.equal(result.blob.type, "image/png");
   assert.equal(result.roadMaskBlob.type, "image/png");
   assert.ok(h.canvases.every((canvas) => canvas.width === 0 && canvas.height === 0));
+});
+
+test("display-only junctions keep their RGB visibility without labeling or occluding the road mask", async () => {
+  for (const junctionDisplayVisible of [true, false]) {
+    const h = harness({ includeRoadMask: true, deferBlob: true, junctionDisplayVisible });
+    const pending = captureCctvFrame(h.input);
+    const beforeEncoding = h.state();
+    h.finishAllBlobs();
+    await pending;
+    assert.equal(h.renderers[0].rgbJunctionVisible, junctionDisplayVisible);
+    assert.equal(h.renderers[0].maskJunctionVisible, false);
+    assert.deepEqual(beforeEncoding, h.before, "restore the exact display before asynchronous encoding");
+  }
 });
 
 test("failed mask render, readback, invalid color and encoding cannot return a partial capture or change the display", async () => {

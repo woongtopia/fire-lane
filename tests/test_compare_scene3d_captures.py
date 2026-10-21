@@ -13,7 +13,8 @@ import segment_photo as segmentation
 from PIL import Image
 
 
-def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1, fault=None, weather=None, lighting=None) -> Path:
+def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1, fault=None, weather=None, lighting=None,
+            road_value=1) -> Path:
     image = tmp_path / f"{name}.png"
     Image.new("RGB", (2, 2), (70, 75, 80)).save(image)
     image_hash = segmentation.sha256_file(image)
@@ -34,11 +35,12 @@ def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1, fault=None, wea
         doc["metadata"]["lighting"] = lighting
     if mask:
         truth_path = tmp_path / f"{name}_road_mask.png"
-        Image.fromarray(np.array([[1, 1], [0, 0]], dtype=np.uint8)).save(truth_path)
+        Image.fromarray(np.array([[road_value, road_value], [0, 0]], dtype=np.uint8)).save(truth_path)
         doc["road_mask"] = {"filename": truth_path.name, "sha256": segmentation.sha256_file(truth_path),
                             "paired_image_sha256": image_hash, "width": 2, "height": 2,
-                            "encoding": "PNG_UINT8", "label_space": "firelane.visible-road.binary.v1",
-                            "labels": {"nonroad": 0, "road": 1}, "visibility": "VISIBLE_ONLY"}
+                            "encoding": "PNG_UINT8",
+                            "label_space": f"firelane.visible-road.binary.v{1 if road_value == 1 else 2}",
+                            "labels": {"nonroad": 0, "road": road_value}, "visibility": "VISIBLE_ONLY"}
     sidecar = image.with_suffix(".json")
     sidecar.write_text(json.dumps(doc), encoding="utf-8")
     return sidecar
@@ -81,6 +83,58 @@ def test_saved_ground_truth_must_match_rgb_identity_and_binary_encoding(tmp_path
         comparison.load_capture(path)
 
 
+@pytest.mark.parametrize("road_value", [1, 255])
+@pytest.mark.parametrize("all_road", [False, True])
+def test_uniform_masks_use_declared_labels_without_guessing_from_pixels(tmp_path, road_value, all_road):
+    path = capture(tmp_path, "uniform", road_value=road_value)
+    doc = json.loads(path.read_text())
+    mask = tmp_path / doc["road_mask"]["filename"]
+    Image.new("L", (2, 2), road_value if all_road else 0).save(mask)
+    doc["road_mask"]["sha256"] = segmentation.sha256_file(mask)
+    path.write_text(json.dumps(doc))
+    loaded = comparison.load_capture(path)
+    assert loaded["road_mask"]["road_value"] == road_value
+    metrics = comparison.road_metrics(np.zeros((2, 2), dtype=np.uint8), mask,
+                                      road_value=loaded["road_mask"]["road_value"])
+    assert metrics["ground_truth_road_fraction"] == (1 if all_road else 0)
+    assert metrics["iou"] == (1 if all_road else 0)
+
+
+@pytest.mark.parametrize(("label_space", "labels"), [
+    ("firelane.visible-road.binary.v1", {"nonroad": 0, "road": 255}),
+    ("firelane.visible-road.binary.v2", {"nonroad": 0, "road": 1}),
+    ("firelane.visible-road.binary.v3", {"nonroad": 0, "road": 255}),
+    ([], {"nonroad": 0, "road": 1}),
+    ("firelane.visible-road.binary.v1", {"nonroad": False, "road": True}),
+    ("firelane.visible-road.binary.v2", {"nonroad": 0, "road": 255.0}),
+])
+def test_ground_truth_version_and_labels_must_agree(tmp_path, label_space, labels):
+    path = capture(tmp_path, "invalid")
+    doc = json.loads(path.read_text())
+    doc["road_mask"].update(label_space=label_space, labels=labels)
+    path.write_text(json.dumps(doc))
+    with pytest.raises(comparison.ComparisonError, match="UNSUPPORTED_OR_UNPAIRED"):
+        comparison.load_capture(path)
+
+
+@pytest.mark.parametrize(("road_value", "pixels"), [
+    (1, [[0, 1], [0, 255]]),
+    (255, [[0, 255], [0, 1]]),
+    (255, [[0, 255], [0, 128]]),
+])
+def test_ground_truth_mixed_or_intermediate_labels_are_not_thresholded(tmp_path, road_value, pixels):
+    path = capture(tmp_path, "mixed", road_value=road_value)
+    doc = json.loads(path.read_text())
+    mask = tmp_path / doc["road_mask"]["filename"]
+    Image.fromarray(np.array(pixels, dtype=np.uint8)).save(mask)
+    doc["road_mask"]["sha256"] = segmentation.sha256_file(mask)
+    path.write_text(json.dumps(doc))
+    with pytest.raises(comparison.ComparisonError, match="GROUND_TRUTH_MUST_BE_SAME_SIZE"):
+        comparison.load_capture(path)
+    with pytest.raises(comparison.ComparisonError, match="PIXELS_DO_NOT_MATCH"):
+        comparison.road_metrics(np.zeros((2, 2), dtype=np.uint8), mask, road_value=road_value)
+
+
 def test_image_hash_and_sibling_path_are_checked(tmp_path):
     path = capture(tmp_path, "before")
     Image.new("RGB", (2, 2), (0, 0, 0)).save(path.with_suffix(".png"))
@@ -98,6 +152,28 @@ def test_condition_changes_refuse_comparison_before_model_or_worker(tmp_path, mo
     assert report["status"] == "NOT_RUN"
     assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["camera"]}
     assert report["width_accuracy"] is report["passability"] is None
+
+
+@pytest.mark.parametrize("changed", [None, "direction_id", "config", "pose", "scene"])
+def test_camera_display_fields_do_not_change_physical_capture_conditions(tmp_path, changed):
+    before = capture(tmp_path, "before", road_value=1)
+    after = capture(tmp_path, "after", road_value=255)
+    document = json.loads(after.read_text())
+    camera = document["metadata"]["camera"]
+    camera.update(direction_number=1, display_label="GCTV 3-1")
+    if changed == "scene":
+        document["metadata"]["scene"]["base_site_sha256"] = "b" * 64
+    elif changed == "direction_id":
+        camera["direction_id"] = "test-camera:south"
+    elif changed == "config":
+        camera["config"]["fov"] = 80
+    elif changed == "pose":
+        camera["pose"]["x"] = 2
+    after.write_text(json.dumps(document))
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"]["status"] == ("MISMATCH" if changed else "MATCH")
+    assert report["reason"] == ("CAMERA_SCENE_OR_PLACEMENTS_CHANGED" if changed
+                                else "PINNED_LOCAL_MODEL_MISSING_OR_INVALID")
 
 
 def lens_fault() -> dict:
@@ -470,13 +546,20 @@ def fake_worker(command, _timeout):
     return subprocess.CompletedProcess(command, 0, b"ok", b"")
 
 
-def test_comparison_keeps_predictions_and_reports_negative_metric_delta(tmp_path, monkeypatch):
-    before, after = capture(tmp_path, "before"), capture(tmp_path, "after")
+@pytest.mark.parametrize(("before_value", "after_value"), [(1, 1), (1, 255), (255, 1), (255, 255)])
+def test_comparison_keeps_predictions_and_reports_negative_metric_delta(tmp_path, monkeypatch,
+                                                                       before_value, after_value):
+    before = capture(tmp_path, "before", road_value=before_value)
+    after = capture(tmp_path, "after", road_value=after_value)
     monkeypatch.setattr(segmentation, "verify_model_files", lambda _: None)
     monkeypatch.setattr(comparison, "run_worker", fake_worker)
     report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 10)
     assert report["status"] == "COMPLETED"
     assert report["cases"]["before"]["metrics"]["iou"] == 1
+    assert "ground_truth_road_value" not in report["label_mapping"]
+    assert report["label_mapping"]["ground_truth_road_value_path"] == "cases.<case>.road_mask.road_value"
+    assert report["cases"]["before"]["road_mask"]["road_value"] == before_value
+    assert report["cases"]["after"]["road_mask"]["road_value"] == after_value
     assert report["cases"]["after"]["metrics"]["iou"] == pytest.approx(1 / 3)
     assert report["after_minus_before"]["iou"] == pytest.approx(-2 / 3)
     assert Path(report["cases"]["after"]["prediction"]).is_file()

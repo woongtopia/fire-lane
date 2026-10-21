@@ -9,7 +9,7 @@ import { createRoutePhotos } from "./ui/route-photos.js";
 import { getCctvIconUrl } from "./icons/cctv.js";
 
 const nearbyCctvs = () => ({cctvFeatures:S.DATA.cctv?.features,
-  radiusM:CONFIG.markers.find(spec => spec.id === "m-cctv")?.cover?.radius});
+  radiusM:CONFIG.markers.find(spec => spec.data === "cctv")?.cover?.radius});
 const photos = createCctvPhotoSupport({autoFocus:true,focusMode:"location",
   getNearbyRoads:() => ({features:S.DATA.segRaw,radiusM:nearbyCctvs().radiusM})});
 await startMap({
