@@ -440,7 +440,7 @@ docker compose -p fire-lane -f docker-compose.yml -f infra/api/compose.storage.y
 
 2026-10-21 실제 S3 시험에 사용한 API·AI 이미지를 `firelane-api-ai:ec2-trial-20261021-95d94476736d`로 고정했다. PC의 `%TEMP%\firelane-ec2-trial-20261021-95d94476736d`에 코드·설정 110개를 담은 `source.tar.gz`, Docker 내보내기 `image.tar`, 파일 목록·기준 커밋·이미지 정보를 담은 `manifest.json`, 무결성 확인용 `SHA256SUMS`를 보관한다. 이미지 내부와 소스의 해시 비교 171개, 내보낸 이미지의 계층 20개 검증을 통과했다.
 
-이 묶음은 아직 커밋하지 않은 시험 버전이다. 비밀번호·AWS 인증정보·모델·사진/영상·전체 GIS 화면 자료·DB 데이터는 포함하지 않는다. 서버에서는 전송 파일의 해시를 확인하고 이미지를 등록한 뒤 위 태그를 조회해 사용한다. Docker Desktop의 이미지 인덱스 ID와 EC2의 실행 이미지 ID는 다를 수 있으며, 두 지문은 manifest에 구분했다. 현재 Compose 기본 태그 대신 아래 시험 설정의 고정 태그를 선택한다. 모델·서버 설정·DB 초기화 절차와 실제 EC2 시험 결과는 아래를 따른다. 기능 API·worker·전체 GIS 연결과 운영 배포는 미완료다.
+이 묶음은 아직 커밋하지 않은 시험 버전이다. 다음 서버 배포부터는 [MASTER §12-8](docs/MASTER.md#12-8-배포)의 서버 배포 기준(DECISIONS §308)에 따라 커밋 SHA로 올린다. 비밀번호·AWS 인증정보·모델·사진/영상·전체 GIS 화면 자료·DB 데이터는 포함하지 않는다. 서버에서는 전송 파일의 해시를 확인하고 이미지를 등록한 뒤 위 태그를 조회해 사용한다. Docker Desktop의 이미지 인덱스 ID와 EC2의 실행 이미지 ID는 다를 수 있으며, 두 지문은 manifest에 구분했다. 현재 Compose 기본 태그 대신 아래 시험 설정의 고정 태그를 선택한다. 모델·서버 설정·DB 초기화 절차와 실제 EC2 시험 결과는 아래를 따른다. 기능 API·worker·전체 GIS 연결과 운영 배포는 미완료다.
 
 ### EC2 시험 설정과 DB 초기화 순서
 
