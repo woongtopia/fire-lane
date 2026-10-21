@@ -122,24 +122,31 @@ test("반대 고리 방향에서도 같은 면적만 남기고 유한한 닫힌 
 });
 
 const expansionURL = new URL("./generated/expansion.json", import.meta.url);
-test("실제 DM00249의 결측 폭은 보존하고 DM00245/247의 5.08/6.77m 단차를 끝단에서 연결한다", {
+test("같은 원천 도로의 결측 폭은 보존하고 5.08/6.77m 단차를 끝단에서 연결한다", {
   skip: existsSync(expansionURL) ? false : "로컬 GIS 확장 자료 없음",
 }, () => {
   const { roads } = JSON.parse(readFileSync(expansionURL, "utf8")), original = structuredClone(roads);
-  const result = buildRoadJunctionDisplay(roads), source = roads.find((r) => r.seg_id === "DM00249");
-  const missing = result.roads.find((r) => r.seg_id === "DM00249");
+  const result = buildRoadJunctionDisplay(roads), source = roads.find((r) => r.source_id === "DM-193321-283644-JFYG");
+  const missing = result.roads.find((r) => r.source_id === source.source_id);
   assert.equal(missing, source);
   assert.equal(missing.width_display.status, "MISSING_WIDTH");
   assert.equal(missing.width_display.width_m, null);
   assert.deepEqual(missing.width_display.polygons, []);
   assert.equal(missing.junction_display, undefined);
-  const narrow = roads.find((r) => r.seg_id === "DM00247");
-  const joined = result.roads.find((r) => r.seg_id === "DM00247");
+  const narrow = roads.find((r) => r.source_id === "DM-193325-283628-1GLE");
+  const joined = result.roads.find((r) => r.source_id === narrow.source_id);
   assert.equal(joined.width_display.width_m, narrow.width_display.width_m);
   assert.deepEqual(joined.points, narrow.points);
   assert.equal(joined.junction_display.kind, "CONTINUOUS_WIDTH_TRANSITION");
   assert.ok(Math.abs(joined.junction_display.joins[0].joinWidthM - 5.08) < 0.002);
-  assert.ok(joined.width_display.polygons[0][0].some((p) => p[0] === 1.993 && p[1] === 156.255), "북쪽 GCTV4 끝단 보존");
+  const northEnd = narrow.points.at(-1);
+  const northCap = narrow.width_display.polygons[0][0].filter((p) =>
+    Math.hypot(p[0] - northEnd[0], p[1] - northEnd[1]) <= narrow.width_display.width_m / 2 + 0.002);
+  assert.ok(new Set(northCap.map(JSON.stringify)).size >= 2, "원천 폭면의 북쪽 양 끝점이 필요하다");
+  for (const point of northCap) {
+    assert.ok(joined.width_display.polygons[0][0].some((p) => p[0] === point[0] && p[1] === point[1]),
+      "GIS 재생성의 밀리미터 반올림과 관계없이 원천 북쪽 GCTV4 끝단 보존");
+  }
   assert.deepEqual(roads, original);
 });
 
@@ -276,18 +283,22 @@ test("원본 노드와 표시 끝점 색인은 1m 틈 한계·2차원 경계·�
 });
 
 const siteURL = new URL("./generated/site.json", import.meta.url);
-test("실제 전체 1282개 도로의 표시 보정은 전수 탐색과 좌표·근거·순서까지 완전히 같다", {
+test("실제 전체 도로의 표시 보정은 전수 탐색과 좌표·근거·순서까지 완전히 같다", {
   skip: existsSync(siteURL) && existsSync(expansionURL) ? false : "로컬 GIS 전체 장면 자료 없음",
 }, (t) => {
   const siteBytes = readFileSync(siteURL), expansionBytes = readFileSync(expansionURL);
   const scene = mergeGisExpansion(JSON.parse(siteBytes), JSON.parse(expansionBytes), digest(siteBytes));
   const before = structuredClone(scene.roads);
-  assert.equal(scene.roads.length, 1282);
+  const sourceRoads = JSON.parse(readFileSync(new URL("../../data/processed/segments.geojson", import.meta.url)));
+  assert.equal(scene.roads.length, sourceRoads.features.length);
+  assert.deepEqual(new Set(scene.roads.map((road) => road.source_id)),
+    new Set(sourceRoads.features.map((feature) => feature.properties.seg_uid)));
   const indexedStart = performance.now(), actual = buildRoadJunctionDisplay(scene.roads);
   const indexedSeconds = (performance.now() - indexedStart) / 1000;
   const referenceStart = performance.now(), reference = buildFullScanReference(scene.roads);
   const referenceSeconds = (performance.now() - referenceStart) / 1000;
-  assert.equal(actual.adjustments.length, 423);
+  // 최신 원천의 끝점 연결·추가 도로를 반영한 전체 표시 접속부. 아래 전수 탐색과도 대조한다.
+  assert.equal(actual.adjustments.length, 439);
   assert.deepEqual(actual, reference);
   assert.deepEqual(scene.roads, before);
   assert.equal(digest(readFileSync(siteURL)), digest(siteBytes));

@@ -31,7 +31,8 @@ async function fixture({ readyError = null, renderError = null, saveError = null
     mode: "idle", drag: null, rotatePointerId: null, weatherControls: null, timeControls,
     virtualCameraEditor: virtualEditor, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
     listen(target, type, handler) { assert.ok(target === button || target === folder); assert.equal(type, "click"); target.click = handler; },
-    cameraOptions: new Map([["direction-a", { number: 14 }], ["direction-b", { number: 15 }]]),
+    cameraOptions: new Map([["direction-a", { number: 14, directionNumber: 1 }],
+      ["direction-b", { number: 15, directionNumber: 2 }]]),
     display: { getSelectedCapture: () => structuredClone(selection) },
     state: { snapshot: () => ({ placements: structuredClone(placements) }) },
     site: { kind: "REAL_GIS_REVIEW", version: 1, frame: { units: "m" }, sources: [], bounds: [-1, -1, 10, 10] },
@@ -41,6 +42,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
     createCctvFaultSimulation,
     readCaptureAvailability: async (_, options) => {
       assert.equal(options.requireRoadMask, true);
+      assert.equal(options.requireDirectionNames, true);
       if(deferredAvailability)return new Promise(resolve=>{resolveAvailability=()=>resolve({directory:'/tmp/captures'});});
       if (readyError) throw readyError; return { directory: "/tmp/captures" };
     },
@@ -97,6 +99,8 @@ test("capture uses the original camera and placement snapshot while PNG encoding
   assert.equal(f.saved.length, 1);
   assert.equal(f.saved[0].gctvNumber, 14);
   assert.equal(f.saved[0].metadata.camera.direction_id, "direction-a");
+  assert.equal(f.saved[0].metadata.camera.direction_number, 1);
+  assert.equal(f.saved[0].metadata.camera.display_label, "GCTV 14-1");
   assert.deepEqual(f.saved[0].metadata.camera.config.position, [1, 2]);
   assert.equal(f.saved[0].metadata.placement_snapshot.placements[0].id, "obstacle-1");
   assert.equal(await f.saved[0].roadMaskBlob.text(), "mask");
@@ -106,6 +110,23 @@ test("capture uses the original camera and placement snapshot while PNG encoding
   assert.match(f.status.textContent, /저장 완료.*GCTV_14.png/);
   assert.match(f.status.textContent, /GCTV_14_road_mask.png.*촬영 조건 JSON/);
   assert.equal(f.button.disabled, false);
+});
+
+test("switching direction at the same GCTV preserves the first capture identity and uses the next direction on the next capture", async () => {
+  const f = await fixture({ deferredFrame: true });
+  f.context.cameraOptions.set("direction-b", { number: 14, directionNumber: 2 });
+  const first = f.context.capture();
+  f.change();
+  f.finishFrame();
+  await first;
+  const second = f.context.capture();
+  f.finishFrame();
+  await second;
+  assert.deepEqual(f.saved.map(({ metadata }) => [metadata.camera.gctv_number,
+    metadata.camera.direction_number, metadata.camera.direction_id, metadata.camera.display_label]), [
+    [14, 1, "direction-a", "GCTV 14-1"],
+    [14, 2, "direction-b", "GCTV 14-2"],
+  ]);
 });
 
 test("renderer and server save failures remain local to capture and allow retry without disposing editing", async () => {

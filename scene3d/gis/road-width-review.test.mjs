@@ -13,10 +13,12 @@ const siteUrl = new URL("./generated/site.json", import.meta.url);
 const expansionUrl = new URL("./generated/expansion.json", import.meta.url);
 const manifestUrl = new URL("../data/gctv14-road-width-review.json", import.meta.url);
 const localDataAvailable = existsSync(siteUrl) && existsSync(expansionUrl);
-const targetSegments = ["DM00935", "DM00936"];
-const connectionSegment = "DM03264";
+// seg_id는 파이프라인 재생성 때 이동하는 행 번호다. 같은 원천 도로의 최신 표시명을 사용한다.
+const targetSourceIds = ["DM-193450-283667-JFYG", "DM-193454-283710-367J"];
+const targetSegments = targetSourceIds.map((id) => ROAD_WIDTH_REVIEW.roads.find((road) => road.source_id === id).seg_id).sort();
+const connectionSegment = ROAD_WIDTH_REVIEW.roads.find((road) => road.source_id === "DM-193453-283738-367J").seg_id;
 const sourceInputs = [
-  { role: "roads", path: "data/processed/segments.geojson", key: "seg_uid", count: 1282 },
+  { role: "roads", path: "data/processed/segments.geojson", key: "seg_uid" },
   { role: "buildings", path: "web/data/buildings.geojson", key: "BUL_MAN_NO", count: 5738 },
 ];
 const localSourcesAvailable = localDataAvailable
@@ -81,7 +83,7 @@ test("실제 확장 결합은 두 도로만 9.75m로 넓히고 북쪽 연결 도
   assert.equal(northRoad.width_review.evidence.range_m, null);
   assert.equal(northRoad.width_review.evidence.sample_count, null);
   assert.equal(northRoad.width_review.field_verified, false);
-  assert.equal(merged.roads.length, 1282);
+  assert.equal(merged.roads.length, extension.selection.full_source_extents.find((source) => source.role === "roads").feature_count);
   assert.doesNotThrow(() => inspectGisCandidates(merged));
   assert.deepEqual({ base, extension }, before);
   assert.equal(digest(readFileSync(siteUrl)), digest(siteBytes));
@@ -103,7 +105,7 @@ test("전체 GIS 병합은 원천 도로·건물의 ID·속성·출처 해시를
     const raw = JSON.parse(bytes.toString("utf8"));
     const originals = new Map(raw.features.map((feature) => [feature.properties[key], feature.properties]));
     const rows = merged[role], actualIds = new Set(rows.map((item) => item.source_id));
-    assert.equal(raw.features.length, count, `${role} 원천 개수`);
+    if (count !== undefined) assert.equal(raw.features.length, count, `${role} 원천 개수`);
     assert.equal(originals.size, raw.features.length, `${role} 원천 ID 유일성`);
     assert.equal(rows.length, raw.features.length, `${role} 전체 원천 포함`);
     assert.equal(actualIds.size, rows.length, `${role} 병합 source_id 유일성`);
@@ -124,7 +126,7 @@ test("전체 GIS 병합은 원천 도로·건물의 ID·속성·출처 해시를
   }
   const missingWidths = merged.roads.filter((road) => road.source_properties.width_min_m === null);
   assert.equal(missingWidths.length, 22);
-  assert.ok(missingWidths.some((road) => road.seg_id === "DM00249"));
+  assert.ok(missingWidths.some((road) => road.source_id === "DM-193321-283644-JFYG"));
   for (const road of missingWidths) {
     assert.equal(road.width_display.status, "MISSING_WIDTH");
     assert.equal(road.width_display.width_m, null);
@@ -136,8 +138,8 @@ test("전체 GIS 병합은 원천 도로·건물의 ID·속성·출처 해시를
 
 test("남쪽 두 표시 도로와 북쪽 연결 도로의 끝점은 공유하고 북쪽 원래 끝점은 유지한다", () => {
   const { data } = adjustedFixture();
-  const first = data.roads.find((road) => road.seg_id === "DM00935");
-  const second = data.roads.find((road) => road.seg_id === "DM00936");
+  const first = data.roads.find((road) => road.source_id === targetSourceIds[0]);
+  const second = data.roads.find((road) => road.source_id === targetSourceIds[1]);
   const north = data.roads.find((road) => road.seg_id === connectionSegment);
   assert.ok(first && second && north);
   assert.deepEqual(getRoadDisplayPoints(second)[0], getRoadDisplayPoints(first).at(-1));
