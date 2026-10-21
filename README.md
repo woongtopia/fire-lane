@@ -1007,5 +1007,5 @@ Actions에서 **정식 지도 배포**는 `main` 지도, **개발자용 지도 �
 어긋나면 `uv run python tools/doc_fsck.py` 가 운다.
 
 3D 촬영·분석·경로 담당자 간 인계 항목과 시나리오 검증 순서는
-[3D CCTV 분석·경로 연동 협의](docs/3d-cctv-route-integration-handoff.md)에 정리했다.
-공통 공유용 확인 문서이며 기존 설계 정본과 실제 기능의 구현·검증 상태를 구분한다.
+[MASTER §21-7b](docs/MASTER.md#21-7b-3d-cctv-분석경로-연동-인계)에 정리했다.
+담당자 회신과 실제 기능의 구현·검증 상태를 구분한다.
