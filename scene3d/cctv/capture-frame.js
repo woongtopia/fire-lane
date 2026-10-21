@@ -50,10 +50,12 @@ function renderVisibleRoadMask(THREE, renderer, scene, camera, context) {
     };
     scene.traverse((object) => {
       if (object.userData?.weatherSurface === true
-          || ["gis_presentation_ground", "trial_ground_display"].includes(object.userData?.role)) {
+          || ["gis_presentation_ground", "trial_ground_display", "gis_junction_display_only"].includes(object.userData?.role)) {
         // The neutral background plane is not surveyed ground. Black clear already represents it;
         // adding depth writes to its huge triangles can hide distant roads through depth precision.
         // Snow/water are appearance overlays: underlying road labels and physical occluders remain.
+        // A display-only junction has no measured width and supplies neither labels nor occlusion.
+        // Rendering it black would still write depth over confirmed road pixels.
         hidden.set(object, object.visible);
         object.visible = false;
       } else if (object.isMesh && object.material) {

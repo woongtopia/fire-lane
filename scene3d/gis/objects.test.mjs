@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { createGisObjects, inspectGisCandidates } from "./objects.js";
+import { createRoadPlacement } from "../vehicles/playground/road-placement.js";
 
 // 좌표 검증용 합성 입력이다. 실제 GIS 정확도·현장 검증을 대신하지 않는다.
 function candidate() {
@@ -202,6 +203,35 @@ function recordingThree({ failMaterialAt = 0 } = {}) {
       MeshBasicMaterial: Material, LineBasicMaterial: Material, DoubleSide: 2 },
   };
 }
+
+test("교차로 표시 전용 면은 회색 메시만 만들고 폭 면·도색·배치 자료를 늘리지 않는다", () => {
+  const data = candidate();
+  data.roads[0].selected = false;
+  data.roads[0].width_display = { status: "MISSING_WIDTH", width_m: null, polygons: [] };
+  data.roads[0].source_properties = { width_min_m: null, verdict: "unknown", unknown_reason: "width" };
+  data.buildings = []; data.landmarks = [];
+  const before = structuredClone(data);
+  const review = { kind: "JUNCTION_DISPLAY_ONLY", version: 1, sources: [{ path: "fixture", sha256: "a".repeat(64) }],
+    patches: [{ id: "patch", seg_uid: "test-road", label: "합성 교차로", display_only: true, width_status: "UNKNOWN",
+      expected_centerline_5186: [[200000, 500000], [200030, 500000]], metric_geometry: { type: "Polygon",
+        coordinates: [[[200000, 499998], [200030, 499998], [200030, 500002], [200000, 500002], [200000, 499998]]] } }] };
+  const spy = recordingThree();
+  const result = createGisObjects(spy.api, data, { junctionDisplayReview: review });
+  const mesh = result.group.children.find((object) => object.userData.role === "gis_junction_display_only");
+  assert.ok(mesh);
+  assert.equal(mesh.visible, true);
+  assert.equal(mesh.material.color, 0x8b949e);
+  assert.equal(mesh.userData.widthM, null);
+  assert.equal(mesh.userData.widthStatus, "UNKNOWN");
+  assert.equal(mesh.userData.displayOnly, true);
+  assert.equal(result.group.children.some((object) => ["gis_min_width_band", "gis_road_junction_band", "gis_min_width_edge"].includes(object.userData.role)), false);
+  assert.deepEqual(result.group.userData.roadBoundarySegments, []);
+  for (const roads of Object.values(result.roadDisplay)) {
+    assert.equal(roads.length, 1);
+    assert.equal(createRoadPlacement(roads).check([[1, -1], [2, -1], [2, 1], [1, 1]]).ok, false);
+  }
+  assert.deepEqual(data, before);
+});
 
 test("돌출은 원본 다중면·구멍을 보존하고 depth m을 양의 y축으로 옮긴다", () => {
   const data = withBuildingHeight("REGISTERED_HEIGHT", 17.3);

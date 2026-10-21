@@ -97,6 +97,17 @@ def _storage_failure(error: OSError, directory: Path) -> str:
     return f"촬영 파일을 저장하지 못했습니다. {reason} 저장 위치: {directory}. {recovery}"
 
 
+def _path_is_redirected(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    if path.resolve() == path:
+        return False
+    # Windows can retain a \\?\ prefix if a concurrent writer creates a missing
+    # directory during resolve(). Recheck once, requiring the original path;
+    # never strip the prefix or accept a different resolved destination.
+    return os.name != "nt" or path.is_symlink() or path.resolve() != path
+
+
 class CaptureError(ValueError):
     def __init__(self, status: int, message: str):
         super().__init__(message)
@@ -186,10 +197,10 @@ class CaptureStore:
             raise CaptureError(500, _storage_failure(exc, self.root)) from exc
 
     def _folder(self, number):
-        if self.root.is_symlink() or self.root.resolve() != self.root:
+        if _path_is_redirected(self.root):
             raise CaptureError(403, "촬영 저장 폴더가 지정 위치 밖을 가리킵니다.")
         folder = self.root / f"GCTV{number}"
-        if folder.is_symlink() or folder.resolve() != folder:
+        if _path_is_redirected(folder):
             raise CaptureError(403, "GCTV 폴더가 지정 저장 위치 밖을 가리킵니다.")
         return folder
 

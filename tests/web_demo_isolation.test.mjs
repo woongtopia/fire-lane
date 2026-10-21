@@ -24,6 +24,7 @@ test("두 지도는 지도·CCTV 사진을 공유하고 기본 GIS에는 데모 
   assert.ok(basic.length > 20,"실제 지도 의존성을 끝까지 순회한다");
   assert.equal(basic.filter(url => url.includes("/js/demo/")).length,0);
   for(const path of ["js/app.js","js/ui/od.js","js/ui/route.js",
+    "js/ui/route-photos.js","js/ui/cctv-road-coverage.js",
     "js/ui/cctv-photo-support.js","js/ui/cctv-photos.js","js/ui/photo-zoom.js","js/layers/photo-road.js"]){
     assert.ok(basic.includes(new URL(path,web).href));
     assert.ok(demo.includes(new URL(path,web).href));

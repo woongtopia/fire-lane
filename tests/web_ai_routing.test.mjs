@@ -10,9 +10,9 @@ globalThis.CONFIG = vm.runInNewContext(
   readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
 const {S} = await import("../web/js/state.js");
 const {widthEdgePolicy,evaluateWidthOverview} = await import("../web/js/demo/vehicle-width.js");
-const {passLine} = await import("../web/js/ui/vehicle.js");
+const {demoPassLine} = await import("../web/js/demo/vehicle-width.js");
 const routing = await import("../web/js/ui/route.js");
-const vehicleWidth = 2.5, required = passLine(vehicleWidth);
+const vehicleWidth = 2.5, required = demoPassLine(vehicleWidth);
 const sourceHash = "a".repeat(64);
 
 function observation(roadId,width,{photoId="photo-one",reference=5,...extra}={}){
@@ -52,21 +52,65 @@ const evaluate=(observations,extra={})=>widthEdgePolicy(vehicleWidth,{
 const ids=value=>JSON.parse(value.properties.demo_photo_ids);
 
 // 비용은 실제 거리 × 상태 가중치(초록 1·노랑 2)다. 차단은 가중치 없이 제외한다.
-for(const [margin,verdict,denied,cost] of [[-.01,"blocked",true,100],[0,"needs_cv",false,200],[.3,"needs_cv",false,200],[.31,"clear",false,100],[.5,"clear",false,100]]){
+for(const [rawWidth,correctedWidth,margin,verdict,denied,cost] of [
+  [2.79,2.49,-.01,"blocked",true,100],[2.8,2.5,0,"needs_cv",false,200],
+  [3.1,2.8,.3,"needs_cv",false,200],[3.11,2.81,.31,"clear",false,100],
+  [3.3,3,.5,"clear",false,100],
+]){
   test(`AI 사진 폭 여유 ${margin}m의 시연 경계와 원본 미확인 상태를 보존한다`,()=>{
-    const input=observation("alley",required+margin),before=structuredClone(input);
+    const input=observation("alley",rawWidth),before=structuredClone(input);
     const result=evaluate([input]);
     assert.equal(result.denied,denied);
     assert.equal(result.properties.demo_verdict,verdict);
     assert.equal(result.properties.demo_width_source,"photo");
     assert.equal(result.properties.demo_margin_m,margin);
     assert.equal(result.properties.demo_effective_width_m,input.width_m);
-    assert.equal(result.properties.demo_required_width_m,required);
+    assert.equal(result.properties.demo_required_width_m,2.8);
+    assert.equal(result.properties.demo_corrected_width_m,correctedWidth);
+    assert.equal(result.properties.demo_width_deduction_m,.3);
+    assert.equal(result.properties.demo_vehicle_width_m,2.5);
     assert.equal(result.cost,cost);
     assert.deepEqual(ids(result),[input.photo_id]);
     assert.deepEqual(input,before,"사진 근거에 사람 확인이나 통행 판정을 써 넣지 않는다");
   });
 }
+
+test("0.3m 차감은 사진 수·재계산 횟수와 무관하게 한 번만 적용하고 음수도 보존한다",()=>{
+  const photographs=[observation("alley",2.8),observation("alley",3.1,{photoId:"other"})];
+  const store=photoStore([road("alley",photographs)]),original=structuredClone(photographs);
+  const policy=widthEdgePolicy(2.5,{photoStore:store});
+  let input=props();
+  for(let count=0;count<3;count++){
+    const result=policy(input,{meters:100});
+    assert.equal(result.properties.demo_effective_width_m,2.8);
+    assert.equal(result.properties.demo_corrected_width_m,2.5);
+    assert.equal(result.properties.demo_width_deduction_m,.3);
+    assert.equal(result.properties.demo_margin_m,0);
+    assert.equal(result.properties.demo_verdict,"needs_cv");
+    input={...input,...result.properties};
+  }
+  assert.deepEqual(photographs,original);
+  const negative=evaluate([observation("alley",.1)]);
+  assert.equal(negative.properties.demo_effective_width_m,.1);
+  assert.equal(negative.properties.demo_corrected_width_m,-.2);
+  assert.equal(negative.properties.demo_margin_m,-2.7);
+  assert.equal(negative.denied,true);
+});
+
+test("산출하지 못한 폭은 차감 후에도 null이며 기본 GIS의 0.5m 가산을 데모에 더하지 않는다",async()=>{
+  const {passLine}=await import("../web/js/ui/vehicle.js");
+  assert.equal(passLine(2.5),3,"기본 GIS의 기존 통과선은 별도 유지한다");
+  assert.equal(demoPassLine(2.5),2.8);
+  const missing=evaluate([observation("alley",null,{status:"failed",reason:"합성 실패"})]);
+  for(const key of ["demo_effective_width_m","demo_corrected_width_m","demo_width_deduction_m","demo_margin_m"])
+    assert.equal(missing.properties[key],null,key);
+  assert.equal(missing.cost,null);
+  assert.equal(missing.properties.demo_verdict,"unknown");
+  const noVehicle=widthEdgePolicy(null)(props(),{meters:100});
+  assert.equal(noVehicle.properties.demo_vehicle_width_m,null);
+  assert.equal(noVehicle.properties.demo_required_width_m,null);
+  assert.equal(noVehicle.properties.demo_margin_m,null);
+});
 
 test("두 방향 사진 중 하나의 폭 부족이 넓은 사진이나 허용 가정에 가려지지 않는다",()=>{
   const photographs=[observation("alley",required+.8,{photoId:"north"}),
@@ -336,7 +380,7 @@ test("저장된 분석 결과도 같은 폭 조건으로 경로를 계산하고 
   assert.deepEqual(ui.featureIds("compare-vehicle"),["detour"]);
   ui.find("#demo-width-value").value="2";
   ui.find("#demo-width-value").dispatchEvent(new ui.w.Event("input",{bubbles:true}));
-  // 2.8m 사진은 2m 차량(통과선 2.5m)에 여유 0.3m 노랑이다. 노랑 100m×2 보다 초록 141m 우회가 점수가 낮다.
+  // 2.6m 사진은 0.3m 단회 차감 후 2m 차량에 여유 0.3m 노랑이다. 노랑 100m×2 보다 초록 141m 우회가 점수가 낮다.
   assert.deepEqual(ui.featureIds("compare-vehicle"),["detour"]);
   ui.find("#demo-width-value").value="1.5";
   ui.find("#demo-width-value").dispatchEvent(new ui.w.Event("input",{bubbles:true}));
@@ -414,6 +458,12 @@ test("전체 지도와 경로의 열린 정보창은 AI 갱신 후에도 유지�
   let tip=hoverRoad(ui,"demo-overview","demo-overview-line","direct");
   assert.equal(tipValue(tip,"비교 근거 사진 폭"),(required+.8).toFixed(2)+" m");
   assert.equal(tipValue(tip,"사진 방향"),"north");
+  assert.equal(tipValue(tip,"단회 차감"),"0.30 m");
+  assert.equal(tipValue(tip,"차감 후 비교 폭"),"3.30 m");
+  assert.equal(tipValue(tip,"차량 전폭"),"2.500 m");
+  assert.equal(tipValue(tip,"차량 통과선"),"2.800 m");
+  assert.match(ui.find(".demo-width-basis").textContent,/0\.30 m 단회 차감.*2\.800 m/);
+  assert.doesNotMatch(ui.find(".demo-width-basis").textContent,/가산|0\.50/);
   store.publish([road("direct",[observation("direct",required+.6,{photoId:"south"})])]);
   assert.equal(tip.style.display,"block","전체 지도 정보창을 닫지 않는다");
   assert.equal(tipValue(tip,"비교 근거 사진 폭"),(required+.6).toFixed(2)+" m");
@@ -425,6 +475,8 @@ test("전체 지도와 경로의 열린 정보창은 AI 갱신 후에도 유지�
   assert.equal(tip.style.display,"block","거리 기준 경로에 남은 도로의 정보창을 유지한다");
   assert.equal(tipValue(tip,"비교 근거 사진 폭"),(required-.2).toFixed(2)+" m");
   assert.equal(tipValue(tip,"사진 방향"),"updated");
+  assert.equal(tipValue(tip,"차감 후 비교 폭"),"2.30 m");
+  assert.equal(tipValue(tip,"잔여 여유"),"−0.20 m");
   assert.match(tip.textContent,/폭 부족/);
   assert.deepEqual(ui.featureIds("compare-vehicle"),["detour"]);
 });
