@@ -54,7 +54,10 @@ GENERATED = ("data/processed/", "data/golden/", "data/baseline/", "web/data/")
 # 비공개 시연 인계에서 원본 바이트를 보존하는 정확한 파일만 허용한다.
 # 새 파일이나 수정본은 자동으로 예외가 되지 않는다. SHA가 다르면 --fix도 실패한다.
 # Sportage는 외관 개정·법선 수치 안정화의 재생성·치수 검증 후 갱신했다(DECISIONS §282-1·§282-2).
+# EC2 bootstrap.sh는 Terraform user_data(user_data_replace_on_change=true)의 바이트 그대로다.
+# 마지막 개행 하나만 붙여도 다음 apply에서 시험 서버와 디스크가 교체되므로 고정한다.
 PRESERVED_BYTES = {
+    "infra/ec2-ai-test/bootstrap.sh": "606d64a25d98071c61e21440a346bd40d7cf67bed017b8875c109c7c09c8f433",
     "scene3d/data/building_ledger.csv": "8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323",
     "scene3d/gis/generated/site.json": "badcaff586714dc5bbddfeb0dba6eee9b5571146d58b33abbc16b4d1a2831660",
     "scene3d/cctv/generated/cameras.json": "1062cb60808ccebdefeba591f2d9d17a7ace5d1a9ede0a36086ea5676c8316bc",

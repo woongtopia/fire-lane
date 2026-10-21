@@ -75,6 +75,8 @@ class RequestContextMiddleware:
         try:
             await self.app(scope, receive, send_with_request_id)
         except Exception as exc:
+            # 이미 응답을 보낸 뒤의 실패도 원문 없이 요청 기록에 남긴다.
+            audit_fields["reason"] = "internal_error"
             audit.emit("api_error", request_id=request_id, error=type(exc).__name__)
             if "status" in sent:
                 # 이미 보낸 응답은 바꿀 수 없다. ASGI 서버가 오류를 기록하더라도
@@ -84,6 +86,7 @@ class RequestContextMiddleware:
                 request_id,
                 "internal_error",
                 "서버 내부 오류가 발생했습니다. request_id로 문의해 주세요.",
+                scope=scope,
             )
             await response(scope, receive, send_with_request_id)
         finally:

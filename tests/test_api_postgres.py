@@ -51,6 +51,7 @@ from firelane_api.routing import api_router
 from firelane_api.storage import (
     ObjectStat,
     ObjectStorage,
+    count_unresolved,
     execute_idempotent_with_objects,
     new_object_key,
 )
@@ -870,6 +871,27 @@ def test_reconcile_respects_age_and_rows_locked_by_running_requests(pg):
         assert key in store.objects
     assert storage.reconcile("real", older_than=timedelta(microseconds=1), limit=10) == {"discarded": 1}
     assert store.objects == {}
+
+
+def test_count_unresolved_sees_reconcile_candidates_without_changing_them(pg):
+    """운영 명령의 --dry-run은 reconcile과 같은 대상을 세기만 하고 파일·장부를 바꾸지 않는다."""
+    store = MemoryObjectStore()
+    key = insert_leftover(pg, store)
+    def connect():
+        return psycopg.connect(pg[1])
+    assert count_unresolved(connect, "real", older_than=timedelta(hours=1)) == {}
+    assert count_unresolved(connect, "real", older_than=timedelta(microseconds=1)) == {"pending": 1}
+    assert count_unresolved(connect, "simulation", older_than=timedelta(microseconds=1)) == {}
+    assert key in store.objects
+    with psycopg.connect(pg[0]) as admin:
+        assert admin.execute("SELECT state FROM real.storage_object WHERE object_key = %s",
+                             (key,)).fetchone() == ("pending",)
+    storage = object_storage(pg, store)
+    assert storage.reconcile("real", older_than=timedelta(microseconds=1), limit=10) == {"discarded": 1}
+    # 정리 뒤 늦게 끝난 업로드를 다시 보도록 discarded도 대상에 남는다.
+    assert count_unresolved(connect, "real", older_than=timedelta(microseconds=1)) == {"discarded": 1}
+    with pytest.raises(ValueError):
+        count_unresolved(connect, "real", older_than=timedelta(0))
 
 
 def test_reconcile_rechecks_discarded_without_delete_and_advances_limited_batch(pg):

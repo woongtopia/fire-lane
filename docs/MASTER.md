@@ -1832,13 +1832,23 @@ CI 가 데이터를 다시 만들지는 **않는다.** `data/raw` 가 저장소�
 
 **인공지능사관학교 계정의 S3 시험 환경(2026-10-19).** 사용자 로그인 승인 후 `firelane` 프로필의 실제 계정과 S3 버킷 목록(0개)을 확인했다. `infra/s3-aica-test`에서 기존 `infra/s3-test` 코드를 모듈로 재사용하며 계정별 입력·state·plan을 분리한다. `validate`와 공통 구성의 모의 검사 2개를 통과한 뒤 생성 계획을 저장했고, 이어 사용자가 실제 적용을 승인해 8개 생성·0개 변경·0개 삭제를 완료했다. 버킷 1개·버킷 설정 5개·IAM 역할과 권한 정책 각 1개이며 서버·DB 자원은 포함하지 않는다. 실제 조회로 계정·서울 리전, 공개 차단 4개·비공개 정책·ACL 비활성화·AES256·버전 미활성·HTTPS 강제, 지정 사용자 한 명의 역할 신뢰와 네 경로의 제한 권한을 확인했다. 예상 밖의 추가 역할 정책은 없었다. 적용 후 `plan -detailed-exitcode`는 No changes와 종료 코드 0을 반환했다. 기존 계정의 state·tfvars·plan·잠금 파일은 변경하지 않았다. 이어 `firelane-storage` 프로필로 제한 역할을 맡아 네 경로의 합성 파일 저장·조회·삭제, 중복 쓰기·익명 조회·금지 경로와 버킷 정책 조회 거부를 확인했다. Docker 시험까지 마친 마지막 목록 조회는 객체 0개였다. 제한 역할 프로필과 시험용 저장 설정은 보존하며 운영 상한·사진 API·S3 health·보관/복구 검증은 남아 있다. 명령과 검증 한계는 [S3 실행 안내](../infra/s3-test/README.md#인공지능사관학교-계정의-생성-계획)를 따른다.
 
-새 배포를 구현할 때도 자격증명은 로컬 AWS 프로필·배포 IAM 역할로 관리하고 장기 키를 저장소에 넣지 않는다. 원격 배포의 OIDC 신뢰 범위는 main으로 제한하며 저장소 전체 ref에 열지 않는다. EC2를 다시 채택하는 경우에도 저장한 SSH 키 대신 역할과 SSM을 사용한다.
+새 배포를 구현할 때도 자격증명은 로컬 AWS 프로필·배포 IAM 역할로 관리하고 장기 키를 저장소에 넣지 않는다. 원격 배포의 OIDC 신뢰 범위는 main으로 제한하며 저장소 전체 ref에 열지 않는다. EC2 자동 배포에는 저장한 SSH 개인 키 대신 역할과 SSM을 사용한다.
+
+2026-10-20 사용자는 기존 시험 사양 `m7i.xlarge`를 유지하고 SSH 접속을 단계적으로 준비하도록 요청했다. 위 자동 배포용 역할·SSM 방식과 구분해 관리용 SSH 보조 접속을 준비한다(DECISIONS §295). PC의 `%USERPROFILE%\.ssh\firelane_ai_test_ed25519`와 `.pub` 키 한 쌍을 생성하고 개인 키의 읽기 권한을 현재 사용자로 제한했다. 개인 키를 화면·Git에 노출하지 않고 공개 키와의 일치를 확인했다. 이어 사용자가 EC2를 시작하고 SSM에서 30분 뒤 중지(한국시간 11:13:16)를 예약했다. 사용자 실행 결과로 `ec2-user` 공개 키 등록과 폴더 700·파일 600 권한을 확인했다. 기존 `security.tf`에 선택형 TCP 22번 수신 규칙을 추가하고 현재 PC 공인 IPv4 하나만 허용하는 `/32`를 Git 제외 `terraform.tfvars`로 지정했다. 미설정은 SSH 규칙 없이 유지하며 IPv4/IPv6 전체 허용 입력의 거부·fmt·validate를 확인했다. 저장 계획 `ssh-access-20261020.tfplan`의 추가 1·변경 0·삭제 0과 기존 EC2·디스크·IAM의 변경 없음을 JSON으로 대조했다. 이어서 사용자가 저장 계획을 적용해 추가 1·변경 0·삭제 0을 완료했다. 10:52 KST 실제 조회에서 기존 EC2의 실행 중·사양 유지와 해당 보안 그룹의 TCP 22번·관리자 공인 IPv4 `/32` 수신 규칙 1개를 확인했다. 기존 HTTPS 송신 규칙도 유지됐다. 이후 사용자가 PC의 SSH로 접속한 `[ec2-user@ip-172-31-2-53 ~]$` 프롬프트와 `whoami`의 `ec2-user` 응답을 전달해 실제 SSH 로그인 성공을 확인했다. 이는 관리자 접속 확인이며 공통 API·DB·웹의 EC2 배포 완료와 구분한다. 시험 후 사용자가 SSH에서 `sudo shutdown -P now`를 실행했고 10:59 KST 실제 조회에서 같은 인스턴스의 `stopped` 상태와 기존 EBS 연결 정보를 확인했다. SSH 연결 초기화 메시지는 서버 종료에 따른 결과였으며, 다음 로컬 Docker 확인을 위해 EC2를 다시 시작하지 않는다.
+
+**EC2의 S3 역할 인증 연결(2026-10-20, #256의 일부).** `storage_bucket_name`을 명시하면 기존 EC2 역할에 해당 버킷의 `ListBucket`과 실제·가상 photo/manifest 네 경로의 `GetObject`·`PutObject`·`DeleteObject`만 추가한다. PC용 역할·Compose는 유지하고 `storage_config`의 필수 `profile_name`에 명시적인 null을 허용해 기존 SDK 기본 인증 순서를 재사용한다. `infra/api/compose.ec2.yml`은 개인 AWS 파일 없이 S3 설정만 전달하고 IMDSv2를 사용한다. 버킷 미설정은 정책 없음·hop limit 1, 설정하면 hop limit 2이며 IMDSv2 필수는 유지한다. 역할 권한은 EC2 단위이고 다른 컨테이너와의 인증 격리를 제공하지 않는다. 실행법은 [README](../README.md#ec2-api의-s3-역할-연결), 이유와 검사는 DECISIONS §297을 따른다.
+
+처음의 중지 상태 계획은 공인 IP 연결의 `false→true` 차이 때문에 EC2 교체를 포함해 적용하지 않고 해당 계획 파일을 삭제했다. 기존 서버를 시작하고 SSM으로 30분 뒤 종료를 예약한 다음 새 계획의 변경을 JSON으로 검사했다. 기존 역할 정책 1개 추가·같은 EC2의 metadata 옵션 수정 1개·삭제 0개뿐임을 확인해 적용했고, 실행 중 재계획은 `No changes`와 종료 코드 0이었다. 인스턴스 `i-01bf28399aaac18d0`, 볼륨 `vol-069ae4fb375c2ca63`, 기존 네트워크·SSM·SSH는 보존했다. 버킷 선택은 Git 제외 `infra/ec2-ai-test/storage.auto.tfvars.json`에 보존한다.
+
+같은 API Dockerfile·잠금 파일·현재 소스로 EC2에서 시험 이미지를 빌드하고 UID 10001·읽기 전용 파일시스템·1 CPU·256 MiB 제한 컨테이너에서 14:52 KST 실제 파일 처리를 확인했다. 인증 방식은 `iam-role`, 버킷 상태는 ready였고 실제/가상 각 경로의 합성 PNG 68바이트·JSON 37바이트 총 4개가 크기·해시·전체 바이트 조회와 삭제 후 부재 검사에 통과했다. 금지 경로 쓰기는 AccessDenied, 미합의 사진 승인은 기존 409 policy_unresolved였으며 컨테이너 종료 코드 0·OOM 없음·남은 시험 객체 0개였다. 정식 사진 등록·DB 장부·EC2의 HTTP API/DB/웹 통합 시험은 아니다. 시험 컨테이너·이미지 태그·정확히 확인한 서버 임시 폴더를 정리하고 EC2의 stopped와 기존 볼륨 보존을 확인했다. PC의 증거는 운영체제 임시 폴더 `firelane-ec2-role-20261020-ev2u32z2`에 보존했다. 예약 시각 전에 수동 중지했으므로 예약 종료의 실제 실행은 검증하지 않았다.
 
 이미지를 배포하면 커밋 해시 태그로 출처·버전을 식별하고 production 승인 게이트의 검토 책임은 §12-3의 릴리즈 매니저가 맡는다. 최소 권한과 실패 복구 방법도 실제 운영 방식에 맞춰 검증한다. 옛 배포 준비 파일의 존재를 운영 검증으로 대신하지 않는다.
 
 ### 12-8a. 매체 저장
 
-사진·분석 결과의 로컬 저장, 근거 조회·이력 보존, 일반적인 파일 해시·로그·백업·복구는 유지한다. 저장 위치·보관기간·운영 책임과 파일·DB 연결은 PLAN #108에서 정한다. 관측·세션 ID와 도로·구간 매핑은 PLAN #87·#99·#106에서 합의하며 과거 저장키 형식을 확정 계약으로 자동 승계하지 않는다.
+서비스 사진·근거 파일은 비공개 S3에, 메타데이터·분석·검토 이력은 PostgreSQL에 둔다. 사진 보관과 결과·검토 이력 유지 기준은 [PRD §6](PRD.md#6-자료-취급), 저장 설계는 [DB 설계 03 §8](../outputs/03_데이터베이스설계서.md)을 따른다. 공통 저장 구현은 §18-9에서 확인한다. 사진의 기간 만료에 따른 삭제는 아직 구현·적용하지 않았으며 남은 구현·검증과 백업/복구 운영 미정 사항은 PLAN #108에서 확인한다.
+
+관측·세션 ID와 도로·구간 매핑은 PLAN #87·#99·#106에서 합의하며 과거 저장키 형식을 확정 계약으로 자동 승계하지 않는다. 과거 전용 원본 파기·서명 검수 체계의 종료 이력은 DECISIONS §174에서 확인한다.
 
 사진은 저장소에 넣지 않는다. 자료·모델의 출처와 이용·재배포 조건을 확인하며 일반적인 최소 권한·자격증명 보호·데이터 무결성 검사는 유지한다.
 
@@ -2784,7 +2794,7 @@ uv run python -m firelane.datalog impact ngii1k
 
 현재 GIS 파이프라인은 파일과 `sources.yaml`을 사용한다. 새 서비스 저장은 [DB 설계](../outputs/03_데이터베이스설계서.md)의 PostgreSQL 메타데이터·분석·관제 선택·검토 이력과 비공개 S3 사진을 연결한다. 기존 GeoJSON·프로그램 공간 검색을 활용하며 PostGIS를 초기 필수로 추가하지 않는다. 실제 GIS 키·상태·버전 대응은 PLAN #106, 보관·삭제·복구는 #108, 실행 환경은 #112를 따른다.
 
-로컬 실행 기반은 #244에서 만들었다. Compose `db` 프로필(PostgreSQL 18, 127.0.0.1:15432)에 실제·가상 고정 데이터셋 `real`·`simulation`과 Alembic 적용 이력 `firelane_meta` 스키마를 둔다. 구조 변경은 `firelane_migrator`, API 저장은 `firelane_api`, 운영 조회는 `firelane_readonly`가 맡는다(DECISIONS §272). 공통 `api_request`에 더해 #251에서 파일 저장 장부 `storage_object`의 마이그레이션을 구현했으며 기능 테이블 DDL은 미구현이다. 장부 마이그레이션의 임시 시험 DB 적용과 기존 로컬 `firelane` DB 적용은 구분한다. #247의 공통 API 실행·인증·중복 요청 기반은 PR #288로 dev에 통합했고 기능별 API·저장 연결과 배포는 남아 있다(DECISIONS §280). #251의 비공개 파일 저장·보상 처리 기반은 로컬 구현하고 마스킹한 현장 사진 1장의 실제 S3 저장·조회·DB 실패 보상을 확인했으며 사진 API 연결과 나머지 장애 검증은 남아 있다(DECISIONS §287). DB 도구는 pyproject의 `db` 선택 의존성이고, 비밀번호 파일 이름은 `src/firelane/db_config.py`가 정한다.
+로컬 실행 기반은 #244에서 만들었다. Compose `db` 프로필(PostgreSQL 18, 127.0.0.1:15432)에 실제·가상 고정 데이터셋 `real`·`simulation`과 Alembic 적용 이력 `firelane_meta` 스키마를 둔다. 구조 변경은 `firelane_migrator`, API 저장은 `firelane_api`, 운영 조회는 `firelane_readonly`가 맡는다(DECISIONS §272). 공통 `api_request`에 더해 #251에서 파일 저장 장부 `storage_object`의 마이그레이션을 구현했으며 기능 테이블 DDL은 미구현이다. 장부 마이그레이션의 임시 시험 DB 적용과 기존 로컬 `firelane` DB 적용은 구분한다. 2026-10-21 격리 복원으로 확인한 백업 뒤 기존 로컬 DB에도 적용했다(아래 운영 도구 기록). #247의 공통 API 실행·인증·중복 요청 기반은 PR #288로 dev에 통합했고 기능별 API·저장 연결과 배포는 남아 있다(DECISIONS §280). #251의 비공개 파일 저장·보상 처리 기반은 로컬 구현하고 마스킹한 현장 사진 1장의 실제 S3 저장·조회·DB 실패 보상을 확인했으며 사진 API 연결과 나머지 장애 검증은 남아 있다(DECISIONS §287). DB 도구는 pyproject의 `db` 선택 의존성이고, 비밀번호 파일 이름은 `src/firelane/db_config.py`가 정한다.
 
 실행 전에 저장소 루트의 `.secrets/`에 계정별 비밀번호 파일 네 개를 둔다. `postgres_admin_password.txt`(관리자), `postgres_migration_password.txt`(구조 변경), `postgres_api_password.txt`(API 저장), `postgres_readonly_password.txt`(운영 조회)다. 각 파일은 영문·숫자 32자 이상 한 줄이고 UTF-8(BOM 없음)·LF 줄바꿈이며, 네 값은 모두 달라야 한다. 형식이 틀리거나 값이 겹치면 bootstrap이 DB에 접속하기 전에 이유를 출력하고 멈춘다. 파일 내용은 출력하거나 공유하지 않는다. `.secrets/`는 Git과 Docker 빌드 입력에서 제외된다.
 
@@ -2806,7 +2816,7 @@ uv run --no-sync python tools/db_check_privileges.py
 | 요청 추적·오류·입력 검사 | `app.py`, `errors.py`, `validation.py`, `routing.py`. 요청마다 새 번호를 부여하고 실패를 같은 구조로 반환한다. JSON 오류·잘못된 유니코드·null·UTC·유한한 숫자 검사를 재사용해 기능별 해석 차이를 줄인다. |
 | 인증·역할·자료 분리 | `auth.py`. 토큰의 주체·만료·회수·권한을 확인하고 `RequestContext`로 허용 데이터셋을 전달한다. 두 스키마에 접근 가능한 DB 계정만으로 사용자 접근 격리가 끝나지 않기 때문에 필요하다. |
 | 중복 요청 저장 | `idempotency.py`. 같은 요청이 다시 와도 기존 결과를 반환하고, 다른 본문이면 409를 반환한다. 업무 저장과 `api_request` 결과를 한 DB 트랜잭션에서 함께 확정하거나 함께 취소한다. |
-| 준비 상태·감사 사건 | `health.py`, `audit.py`. 준비하지 못한 의존성을 드러내며 실패 기록을 한 줄의 `key=value`로 남긴다. 기본 access log는 끄고 원본 URL·토큰·본문·예외 원문을 감사 로그에 넣지 않는다. |
+| 준비 상태·감사 사건 | `health.py`, `audit.py`. 준비하지 못한 의존성을 드러내며 실패 기록을 한 줄의 `key=value`로 남긴다. 기본 access log는 끄고 원본 URL·토큰·본문·예외 원문을 감사 로그에 넣지 않는다. 2026-10-21 공통 오류 코드, 준비 검사 반환 실패, 모델 검사 원인과 재정리 요청 추적을 보완했다(DECISIONS §300). |
 | 비공개 파일 저장 | `storage.py`, `s3.py`. 서버가 객체 키를 만들고 실제 바이트의 형식·크기·해시와 마스킹 확인 근거를 확인한다. 업로드 전에 `storage_object` 장부에 기록해 S3 저장 뒤 DB 등록이 실패해도 남은 객체를 정리·재처리한다. 파일은 권한·저장 상태를 확인한 API가 직접 전달한다. `testing.py`는 시험 전용 가짜 저장소다. |
 
 기능 담당자는 다음 순서로 연결한다.
@@ -2837,7 +2847,11 @@ uv run --no-sync python tools/db_check_privileges.py
 
 저장 함수가 오류를 잡거나 준비한 파일 일부를 저장하지 않은 채 성공을 반환해도 공통 도구는 DB 확정 전에 거절한다. 사진 행과 `api_request` 성공 기록을 함께 취소하고 기존 장부로 남은 파일을 정리한다. `objects`에 전달한 모든 파일은 같은 저장 함수에서 각각 한 번씩 `writer.put()`으로 저장해야 한다.
 
-운영 값이 없다고 공통 앱의 시작 전체가 막히지는 않는다. `create_app(object_storage=None)`는 실행할 수 있지만 파일 기능은 미설정 오류 503으로 거절한다. 업로드 상한은 `ObjectStorage` 생성, S3 제한시간·전체 시도 횟수는 S3 클라이언트 생성, 경과시간·처리 개수는 `reconcile()` 호출 시 각각 필요하다. 시험값과 합성 자료로 독립 검사를 진행하되 #243의 운영 확정값으로 보고하지 않는다. 현재 로컬 CLI는 `--storage-config` 또는 `FIRELANE_STORAGE_CONFIG`로 유효한 설정을 주면 S3 저장 기반을 선택적으로 연결하며 명령 인자가 우선한다. 둘 다 지정하지 않으면 S3 없이 실행한다. S3 준비 상태 검사는 아직 연결하지 않아 health의 storage 상태는 `unknown`이다.
+운영 값이 없다고 공통 앱의 시작 전체가 막히지는 않는다. `create_app(object_storage=None)`는 실행할 수 있지만 파일 기능은 미설정 오류 503으로 거절한다. 업로드 상한은 `ObjectStorage` 생성, S3 제한시간·전체 시도 횟수는 S3 클라이언트 생성, 경과시간·처리 개수는 `reconcile()` 호출 시 각각 필요하다. 시험값과 합성 자료로 독립 검사를 진행하되 #243의 운영 확정값으로 보고하지 않는다. 현재 로컬 CLI는 `--storage-config` 또는 `FIRELANE_STORAGE_CONFIG`로 유효한 설정을 주면 S3 저장 기반을 선택적으로 연결하며 명령 인자가 우선한다. 둘 다 지정하지 않으면 S3 없이 실행한다. 2026-10-20 CLI에 버킷 접근 확인을 연결했다. 설정이 있으면 기존 S3 클라이언트의 `HeadBucket`으로 기대 버킷 소유자를 확인하고 `storage`에 성공 `ready`·실패 `unavailable`을 반환한다. 설정이 없으면 `unknown`이다. 기존 `s3:ListBucket` 권한과 연결/읽기 제한시간·총 시도 횟수를 사용하고 객체를 변경하지 않는다. 버킷 접근 성공은 객체 쓰기·삭제 권한 전체나 사진 승인 정책의 준비 완료가 아니다. 선택형 모델 준비 검사는 §19에서 연결했으며 미연결 worker와 전체 503은 유지한다(DECISIONS §287).
+
+같은 날 10:23 KST에 기존 PC의 `firelane-storage` 제한 역할·설정 로더와 프로세스 내부 TestClient로 실제 시험 버킷의 HeadBucket과 `storage: ready` 응답을 확인했다. DB/worker/model은 연결하지 않아 `unknown`·전체 503을 확인했으며 파일 저장·삭제, EC2 재시작과 Docker 재배포는 수행하지 않았다. CLI 연결·소유자·403/404·인증/시간 초과 오류·복구 재조회·비밀값 비노출·무인증 시 S3 미호출을 포함한 관련 자동 검사 392개를 통과했다. 실제 IAM 권한을 회수하거나 통신을 끊는 장애 시험은 수행하지 않았으며 실패·복구는 합성 검사다.
+
+같은 날 11:10 KST에는 사용자가 최신 `fire-lane-api` 이미지를 빌드하고 기본 Compose와 `infra/api/compose.storage.yml`로 API·기존 PostgreSQL을 실행했다. 제한 역할의 임시 인증과 30분 조회 전용 시험 토큰을 사용한 호스트의 실제 `GET /api/v1/health`는 HTTP 503, `api/db/storage: ready`, `worker/model: unknown`을 반환했다. 실제 DB 공통 표 조회와 S3 HeadBucket을 Docker API에서 함께 확인한 결과이며, 사진 등록·photo 저장·AI 분석·전체 GIS 5초 달성은 아니다. API의 PC 공개 포트가 `127.0.0.1:8001`인 것도 확인했다. 시험 후 API·DB를 원래 중지 상태로 돌리고 기존 `fire-lane_postgres_data` 볼륨을 보존했다. 추가한 시험 토큰만 제거해 토큰 수 0개를 확인하고 시험용 클라이언트 토큰 파일·S3 임시 인증 파일을 제거했다. 기존 저장 설정과 DB 비밀번호는 보존했고 EC2의 `stopped`도 재확인했다. 임시 인증 파일 제거는 AWS STS 세션이나 IAM 권한 자체의 회수 검증이 아니다. 사용자 응답·정리 대상·결과는 OS 임시 폴더의 `firelane-docker-health-20261020-a573ffb494884d5ba7ee7c1473f9faac.json`에 남겼다.
 
 2026-10-16 [S3 시험용 Terraform](../infra/s3-test/README.md)으로 서울 리전 비공개 버킷과 제한된 시험 역할을 생성했다. 공개 차단·SSE-S3 암호화·HTTPS 강제·버전 미사용 설정, 역할 접속·빈 목록 조회·없는 객체의 404, 익명 목록 조회와 시험 역할의 버킷 정책 조회 거부를 실제 AWS에서 확인했다. 로컬 `firelane-s3-test` 프로필은 기존 `default`에서 시험 역할을 맡는다. 이후 사용자 허용으로 번호판 세 곳을 가린 현장 사진 1장의 실제 저장·해시/전체 바이트 조회·중복 저장 방지·삭제와 DB 제약 위반 후 자동 S3 정리를 별도 임시 DB에서 확인했다(임시 시험 2 passed, 기존 67개는 deselected). 확인한 파일의 해시·주체·데이터셋·검토 근거를 묶어 검사했으며 일반 사진의 승인 정책을 확정한 것은 아니다. 생성한 객체 2개와 임시 DB를 정리하고 버킷이 비었음을 확인했다. 상세 환경·범위는 해당 README에 둔다. 기본 합성 자료 시험과 이번 사진의 일회 허용을 구분하며 운영 버전·보관정책은 #255에서 별도로 정한다. 응답 유실로 버전 ID를 모를 때 이전 버전이 남을 수 있는 한계는 유지한다. #255·#256 전체 완료를 기다릴 필요는 없지만 #251의 실제 파일 검증을 미룬 채 완료 처리하지 않는다. 기존 로컬 DB 적용 전에는 대상·현재 적용 번호·자료 복구 수단을 확인한다. 장부를 보존하기 위해 새 마이그레이션의 자동 downgrade는 차단돼 있다.
 
@@ -2850,6 +2864,21 @@ uv run --no-sync python tools/db_check_privileges.py
 설치·토큰 설정·실행 명령은 [README의 공통 API 안내](../README.md#공통-api-로컬-실행과-확인)를 따른다. 기본 주소는 `127.0.0.1:8001`이며 현재 기능 라우터 목록은 비어 있다. `/api/v1/health`는 인증이 필요하고 DB 계정·공통 표를 실제 조회한다. DB 상태 조회의 SQL은 문장당 기본 5초로 제한해 잠금 중에도 실패를 보고한다. 이는 준비 상태 조회의 제한이며 업무 KPI나 재시도 기간이 아니다. S3·worker·model 연결이 없으면 `unknown`과 503을 반환한다. 실제 배포의 필수 의존성은 확인 후 설정하며 503을 없애기 위해 준비 상태를 임의로 바꾸지 않는다.
 
 `tests/test_api_common.py`, `test_api_auth.py`, `test_api_health.py`, `test_api_idempotency.py`가 공통 동작을 확인한다. `test_api_json_limits.py`와 `test_api_error_locations.py`는 파서 제한과 오류 위치 보존을 검사한다. `test_api_storage.py`는 파일 키·형식·크기·마스킹 관문과 권한 있는 전달을, `test_api_storage_s3.py`는 실제 접속 없이 S3 요청 인자와 오류 분류를 검사한다. `tools/test_api_postgres.py`는 별도 합성 시험 DB에서 실제 마이그레이션 권한을 적용하고 동시 요청·대기 초과·취소·재시작 후 재전송·데이터셋 격리와 파일 장부의 각 단계 장애·정리 실패·재처리를 검사한다. 업무 DB 연결 종료로 잠금이 풀린 뒤 정리가 먼저 끝나고 업로드가 늦게 완료되는 경우도 즉시 보상과 후속 재처리로 확인한다. 가짜 저장소와 Stubber 통과는 실제 S3 버킷·IAM 검증이 아니다. CI에도 별도 PostgreSQL 서비스 검사를 연결한다. `test_api_dependencies.py`는 선택 의존성 누락과 CI의 DB 검사 누락을 확인한다. 이 검증은 기능 API·S3·모델 통합, 현장 검증과 구분한다.
+
+**운영 도구와 실제 확인 — 2026-10-21(#255·#256, 미커밋).** 내일 기능 통합 전에 재웅 담당의 실행·저장·인증 운영 도구를 추가하고 실제 환경에서 확인했다. 기능 API·worker·전체 GIS 연결과 dev 반영은 별도다.
+
+| 도구·변경 | 하는 일과 확인 결과 |
+| --- | --- |
+| `tools/db_backup.py` (DECISIONS §301) | 실행 중인 Compose `db` 컨테이너 안의 `pg_dump`·`pg_dumpall --no-role-passwords`로 백업하고 manifest에 표별 행 수·내용 지문, 구조·소유자·권한, 계정 속성, 마이그레이션 번호를 남긴다. `restore-check`는 같은 이미지의 네트워크 없는 tmpfs 임시 DB에 복원해 대조한 뒤 지운다. 로컬 DB에서 마이그레이션 적용 전(표 3·행 2, 대조 56항목)과 적용 후(표 5·행 2)에 각각 통과했다. 1바이트 변조 백업은 복원 전 거부, 지문을 바꾼 manifest는 해당 표 이름으로 불일치를 보고했다. 원본 DB의 지문은 전 과정 뒤에도 같았다. uv 관리형 Python 3.9.25로도 실제 백업·복원을 통과했다. |
+| 기존 로컬 DB 마이그레이션 | 위 백업을 확인한 뒤 원본 작업폴더의 같은 마이그레이션·`.secrets`로 `afc9f701b31e → f27a539f0009`를 적용했다. 권한 검사 128개 통과, 기존 `api_request` 행(real 0·simulation 1)은 내용 지문까지 같고 바뀐 항목은 마이그레이션 번호와 새 `storage_object` 표 2개뿐이다. |
+| 기존 EC2 DB | 서버 기본 Python 3.9.25로 고정 배포 코드와 분리한 임시 사본을 실행해 백업(표 5·행 1)과 격리 복원 대조를 통과했다. 이어 서버를 재부팅해 Docker·DB 자동 기동(healthy)과 스냅숏 지문이 백업 시점과 같음을 확인했다. DB를 원래 중지 상태로 돌리고 임시 사본을 지운 뒤 서버를 중지했다(가동 약 9분). 백업 1건은 서버의 root 전용 `/opt/firelane/backups-verify-20261021`에 남겼다. |
+| `tools/api_tokens.py` (DECISIONS §302) | 기존 토큰 파일 형식·검증기로 시험 토큰을 발급·목록·폐기한다. 만료시각을 반드시 받고 원문은 새 파일에만 쓴다. 이번 코드의 API를 PC에서 실제 DB에 연결해 무인증 401, simulation 503(api·db ready), real 403, 폐기 뒤 401을 확인했고, 같은 이미지의 Linux 컨테이너에서도 401·503과 정상 종료(코드 0)를 확인했다. 시험 토큰 3개는 임시 토큰 파일에서 모두 폐기하고 원문 파일을 지웠으며 로그에 원문이 없었다. 원본 `.secrets/api_tokens.json`은 바꾸지 않았다(유효 토큰 0개). |
+| `tools/infra_preflight.py`, API 시작 단계 안내 (DECISIONS §303) | 실행 전 점검이 원본 작업폴더 기준으로 유효 토큰 0개와 로컬 DB의 마이그레이션 지연을 찾아 위 적용으로 이어졌다. API는 시작 실패 단계를 이름과 해결 방법으로 알리고 원문·경로를 숨긴다. |
+| 같은 포트 중복 실행 차단 (DECISIONS §304) | Windows 실험에서 SO_REUSEADDR 서버 둘이 같은 `127.0.0.1` 포트에 함께 바인딩됨을 확인했다(#217 R11 원인). 수정 전 `serve.py` 두 번째 실행은 그대로 떴고, 수정 후에는 옛 서버(판 표시 없음)·같은 코드 서버를 구별해 시작하지 않았다. 공통 API도 PC와 Linux 컨테이너에서 기존 API를 식별해 두 번째 실행을 거부했다. 실험 프로세스는 직접 띄운 것만 종료했다. |
+| `tools/storage_reconcile.py` (DECISIONS §306) | 장부에 남은 미확정 파일을 기존 `reconcile()`로 다시 정리하는 운영자 명령이다. 기준 경과시간·개수를 매번 받고 `--dry-run`은 S3 없이 대상 수만 센다. 대상 조건은 `storage.py` 한 곳에 두어 `reconcile()`과 공유한다. 실제 로컬 DB에서 API 계정의 dry-run(real·simulation 각 0건)을 확인했고, 실제 PostgreSQL 회귀에서 세기 결과와 정리 대상의 일치·부분 인덱스 사용을 확인했다. 실제 S3 객체를 대상으로 한 이 명령의 실행은 하지 않았다. |
+| Compose 웹의 3D 보기 (DECISIONS §305) | nginx가 `/scene3d/`와 계약 초안 2개만 읽기 전용으로 제공한다. 실제 nginx에서 3D 화면·생성 자료·계약 초안 200, 다른 계약 파일·상위 경로 우회·`.env` 404, 목록 403, 촬영 저장 안내 JSON 404와 보안 헤더를 확인했다. 헤드리스 Chrome에서 GIS 3D 화면의 WebGL 렌더링을 확인했다. 소프트웨어 렌더러일 수 있어 사용자 PC GPU·통합 화면 확장 파일 연결 확인은 아니다. |
+
+자동 검사는 새 검사 86개(백업 20·토큰 19·점검 12·포트 22·3D 웹 4·재처리 명령 9)와 실제 PostgreSQL 검사 1개를 추가하고 기존 CLI 검사를 새 실행 함수에 맞췄다. 최종 전체 pytest는 2,600 통과·9 실패·95 건너뜀이다. 실패는 변경 없는 `origin/dev` 사본에서도 실패하는 golden 지문 1개·3D 촬영 저장 경로 검사 7개(이 PC의 심볼릭 링크 권한 `WinError 1314`)와, dev 사본에서도 3회 중 2회 실패한 동시 촬영 저장의 간헐 실패(이번 실행 1개)로 이번 변경 전부터 있던 문제다. 그 뒤 `serve.py`의 바인딩 거절 판정을 좁힌 변경은 관련 serve 검사 94개로 다시 확인했다. 실제 PostgreSQL 회귀는 이번 코드로 72개(새 1개 포함) 통과했다. 검증 백업은 로컬 `%LOCALAPPDATA%\FireLane\backups-verify-20261021`에 보존했고 임시 API·nginx·복원 컨테이너는 모두 제거했다. 사진 기간 만료 삭제, 백업 주기·보관기간과 운영 복구 절차, 복원 후 S3 객체 대조는 미구현·미정이다.
 
 아래 SQL과 세 가지 원칙은 이전 PostGIS 확장안의 기록이다. 현재 PostgreSQL의 실행 DDL이나 필수 PostGIS 구성으로 사용하지 않으며, `sources.yaml`을 자동으로 새 DDL로 변환한다는 계약도 확정하지 않았다.
 
@@ -3138,6 +3167,64 @@ JPEG·MPO 주 프레임·PNG·WebP를 지원하고 EXIF 방향을 적용한다. 
 
 이 실행은 Linux 호환성과 단일 사진의 정상·오류·복구·종료 확인이다. 반복 요청도 5초를 넘겼으며 소수 요청의 편차가 있어 안정적인 응답시간·동시 부하·전체 GIS 5초 KPI·실제 EC2 성능을 증명하지 않는다. 다음은 예산 기간·잔액·가동시간·계정의 후보 인스턴스 사용 권한을 확인해 소규모 EC2 시험과 사양 결정을 진행하는 것이다. 기존 API 이미지는 AI 의존성을 포함하지 않으며, `tools/serve.py`의 loopback 개발 API를 그대로 인터넷에 공개하지 않는다. 가연의 정식 사진·분석·작업 연결과 재웅의 실행 환경 준비를 구분한다. 이 비교는 운영 보관·만료 정책 합의나 GitHub #243 종료 근거가 아니며, 제안의 채택·변경 이유는 확정 때 DECISIONS와 연결한다.
 
+**선택형 API·AI 실행환경 구성 — 2026-10-21**
+
+`infra/api/Dockerfile`에 `api-ai` 빌드 대상을 추가했다. 기존 API의 Python 3.11과 `api`·`db` 잠금 의존성을 유지하고, 앞선 Linux 시험의 Python 3.12.15·torch 2.5.1+cpu·transformers 4.57.3을 `/opt/ai-python`에 분리한다. `infra/api/requirements-ai.txt`에 AI 의존성을 고정하고 Node 24·기존 분할/폭 계산 파일을 포함한다. `infra/api/compose.ai.yml`은 해당 이미지를 선택하고 실제 모델 폴더를 읽기 전용으로 연결한다. 모델·사진은 빌드 입력에서 제외하며 새 AI HTTP 서버나 대기열을 만들지 않는다. 기본 API 빌드와 프로젝트 Python 기준은 그대로다(DECISIONS §298).
+
+`tools/check_ai_runtime.py`는 기존 `LocalSegmentationService`와 `estimate_photo_width.mjs`를 호출하고 기존 폭 결과 검증기를 재사용하는 운영 점검 CLI다. 사진·모델을 읽어 분할과 폭 계산기의 실행을 확인한 뒤 작업자를 닫는다. 같은 위치의 환산 기준 폭이 없으면 null을 유지하므로 미터 폭의 `unavailable`과 실행환경 성공을 구분한다. 이 CLI는 사진 등록·DB/S3 저장·정식 판정·기능 API·health를 연결하지 않는다. model health는 아래 후속 단계에서 연결했다. 실제 명령은 [README의 선택형 AI Docker 안내](../README.md#선택형-ai-docker-실행환경-준비)를 따른다.
+
+Windows의 새 검사 27개(점검 CLI 23개·Compose 4개)와 기존 API/CLI/worker 검사 120개를 통과했고, POSIX 전용 5개는 Windows에서 건너뛰었다. 도구 연결 검사 3개·문서 검사 21개도 통과했다. Docker Desktop이 시작 중에 멈춘 상태를 복구한 뒤 일반 API와 선택형 AI 이미지의 실제 빌드를 확인했다. 일반 API에는 AI Python·torch가 없고, AI 이미지에서도 공통 API CLI가 실행된다.
+
+로컬 Linux amd64에서 API Python 3.11.17, AI Python 3.12.15·torch 2.5.1+cpu·transformers 4.57.3, Node 24.22.0을 확인했다. 모델·기존 마스킹 사진(32,465,656바이트)을 읽기 전용으로 연결하고 네트워크 없이 4 CPU·4 GiB 메모리 조건에서 실행했다. 정상 사진→잘못된 사진 거절→정상 사진 재실행→모델 누락 거절 4개 점검을 통과했다. 정상 2회의 분할 결과는 이전 Windows 결과와 시간 필드를 제외하고 정확히 같았고, Node의 `firelane.photo-width.v2` 계약 검증과 매 점검 뒤 자식 프로세스 종료를 확인했다. 시험 컨테이너는 제거됐고 이미지 `firelane-api-ai:local`은 로컬에 남겼다.
+
+사진 위치의 환산 기준 폭이 확인되지 않아 입력을 null로 두었다. 픽셀 병목 비율은 약 0.666405이며 미터 폭·통행 판정은 null, 검토 필요 상태다. 정상 두 번의 점검 함수 경과시간은 9.983초·6.935초로, 파일 읽기·모델 준비 검사·분할·Node 폭 계산·작업자 종료를 포함한다. 각 점검은 작업자를 새로 생성하며 HTTP·DB·S3·GIS 표시를 포함하지 않는다. 정식 통행폭 검증·5초 KPI·새 이미지의 EC2 배포 근거로 사용하지 않는다. 이 결과는 OS 임시 폴더의 `firelane-ai-runtime-probe-20261021.log`에 보존했다.
+
+**공통 API의 모델 준비 상태 연결 — 2026-10-21**
+
+선택형 AI 이미지의 `FIRELANE_MODEL_HEALTH_CHECK` 설정을 공통 CLI에서 읽고 `ModelReadinessProbe`를 health에 연결한다(DECISIONS §299). 별도 AI Python의 `tools/check_model_readiness.py`가 기존 고정 모델 검증과 합성 RGB 32×32 실제 추론을 마치면 model은 `ready`, 실패하면 `unavailable`이다. 일반 API에서 미설정이면 `unknown`이다. 응답은 기존 09 §8 계약을 유지하며 모델 경로·원본 오류를 숨긴다. 최대 30초 검사·결과 30초 캐시·동시 검사 공유를 적용하며 매번 자식 프로세스가 종료된다. 기능 작업자·사진/분석 작업 API·DB/S3 저장 연결을 대신하지 않고 worker는 `unknown`을 유지한다.
+
+관련 Python 검사 184개와 Ruff를 통과했다. 로컬 Docker에서 같은 4 CPU·4 GiB·네트워크 차단 조건으로 실제 `python -m firelane_api` 서버를 켜서 인증 없는 요청 401과 모델 검사 미실행, 검사 미설정 `unknown`, 정상 모델 `ready`, 모델 누락·잘못된 Python·손상된 전처리 설정의 `unavailable`을 확인했다. 최종 이미지의 정상 준비 확인은 HTTP 6.852초, 캐시를 사용한 재조회는 0.005초였다. 매 시험 서버를 SIGTERM으로 종료해 정상 shutdown 로그를 확인했고 모델 검사 프로세스도 남지 않았다. 이 시험에는 DB/S3가 없고 worker도 미연결이므로 전체 HTTP 상태는 503이다. 현장 사진 분석 시간·첫 분석의 모델 상주·5초 KPI·전체 통합을 증명하지 않는다. 일회용 검사와 결과는 OS 임시 폴더의 `firelane-model-health-http-20261021.py`·`.log`에 남긴다.
+
+**S3·모델 준비 검사와 유지보수 로그의 로컬 통합 — 2026-10-21**
+
+기존 S3 버킷 준비 검사·EC2 역할 인증 설정과 위의 AI 실행환경·모델 준비 검사·로그 보완을 같은 분리 작업폴더에 합쳤다. 공통 CLI가 DB·S3·모델 검사를 함께 등록하며, 루트 Compose에 PC용 storage+ai 또는 EC2용 ec2+ai 설정을 합쳤을 때 기존 인증·DB·웹 설정을 보존하는지 검사했다. 원본 작업폴더의 미커밋 변경은 유지했다. 로컬 통합 이미지 `firelane-api-ai:infra-integrated-20261021` 빌드, 관련 코드·구성 검사 320개(신규 임시 PostgreSQL의 실제 회귀 71개 포함), 문서 검사 25개를 통과했다. EC2 Terraform 소스는 기존 초안만 옮겨 fmt를 확인했으며 init·plan·apply나 새 배포는 실행하지 않았다.
+
+외부 연결이 없는 내부 Docker 네트워크에서 신규 임시 PostgreSQL에 기존 계정 준비 함수와 마이그레이션 3개를 적용하고, 실제 API 계정·CLI·모델로 HTTP 요청 9개를 확인했다. 정상 상태는 api/db/storage/model=ready·worker=unknown이며 전체 503이다. 인증 실패 때 준비 검사를 실행하지 않았고, S3 접근 실패/복구·실제 DB SELECT 권한 회수/복구·실제 모델 파일 누락을 구별했다. 모델 검사의 캐시 재사용, 실패와 요청 번호의 연결, 로그의 비밀값 비노출·ASCII 출력, 정상 종료와 자식 프로세스 정리도 확인했다. **STS·S3만 SDK Stubber의 합성 응답이며 실제 AWS 검증은 아니다.** 이 단계의 실제 AWS 인증·S3 접근은 아래 후속 시험에서 확인한다. 기능 API·worker·GIS 및 EC2 통합은 별도다.
+
+시험용 컨테이너·내부 네트워크·tmpfs DB·임시 토큰/설정 파일은 제거했고 기존 컨테이너의 중지 상태는 유지했다. 일회용 재현 코드는 OS 임시 폴더의 `firelane-infra-http-20261021.py`와 `firelane-postgres-regression-20261021.py`에 두었다. 이번 확인은 실행 기반과 장애 복구 범위이며 사진 정확도·통행 판정·전체 GIS 5초 KPI의 검증이 아니다. 커밋·PR·dev 반영은 아직 하지 않았다.
+
+**통합 이미지의 실제 S3 연결·저장·실패 복구 — 2026-10-21**
+
+같은 통합 이미지를 로컬 Docker에서 실행하고 인공지능사관학교 계정의 기존 `firelane-storage` 제한 역할·서울 시험 버킷을 사용했다. 실제 STS 계정/역할과 버킷 소유자·HeadBucket 접근, 버전 관리 미활성·Lifecycle 규칙 없음, 기존 네 사진/manifest 경로만 허용한 IAM 정책을 확인했다. 별도 임시 인증·설정 파일만 읽기 전용으로 연결했고 호스트의 전체 AWS 설정은 전달하지 않았다. 연결 3초·읽기 5초·총 2회·파일 종류별 1,024바이트는 이번 작은 합성 자료의 시험값이며 운영 상한이 아니다. EC2 실행·Terraform 적용·권한 변경·보관기간 자동 삭제는 하지 않았다.
+
+신규 임시 PostgreSQL에 기존 계정 준비 함수와 마이그레이션 3개를 적용했다. 실제 CLI의 무인증 health는 401, 유효한 simulation 조회의 2개 요청은 api/db/storage/model=ready·worker=unknown과 전체 503이었다. 모델 최초 준비 7.590초·캐시 조회 0.031초는 health 관찰값이며 사진 분석이나 GIS 5초 KPI가 아니다. 정상 API 종료·모델 자식 종료·요청 번호 감사 기록을 확인했다.
+
+별도로 같은 이미지의 공통 저장 함수를 호출해 8×6 합성 PNG 77바이트와 JSON을 실제 S3에 저장했다. 사진은 어댑터의 바이트·크기·해시 일치만 확인했고 `prepare_photo`는 미연결 승인 정책 때문에 policy_unresolved를 유지했다. JSON은 기존 시험용 `simulation.test_photo` 참조 표를 재사용해 DB 장부 linked·참조 행, 같은 요청의 응답 재사용과 추가 업로드 0회, 다른 본문의 idempotency_conflict를 확인했다. 실제 S3 저장 후 PostgreSQL NOT NULL 제약 오류를 발생시켜 업무 행·요청 기록 롤백과 discarded/registration_failed 기록·S3 자동 보상 삭제를 **최종 시험 정리 전에** 확인했다. 같은 요청 키의 재시도는 정상 저장됐다. 정식 사진/분석 HTTP API나 photo DDL을 구현·검증한 것이 아니다.
+
+이번 실행의 합성 객체는 PNG 1개·JSON 3개로 총 4개다. 쓰기 전에 별도 호스트 장부에 기록하고 기존 부재·서버 키 형식·simulation 종류·이번 실행 소유권·기대 버킷 소유자를 확인했다. 그 4개만 정리한 뒤 독립적인 HeadObject 재조회로 모두 404임을 확인했다. 임시 컨테이너 2개·전용 네트워크 2개·tmpfs DB·내보낸 인증/설정 파일을 제거했고, 기존 API·웹·DB 컨테이너는 중지 상태를 유지했다. 원본 영상·사진과 기존 S3 자료는 수정하지 않았다. 일회용 코드는 OS 임시 폴더의 `firelane-real-s3-driver-20261021.py`와 `firelane-real-s3-body-20261021.py`, 비밀 없는 실행 장부·결과는 같은 임시 위치의 `firelane-real-s3-state-n1o_7yrh`에 남긴다. 사진의 5일 보관 정책은 유지하며 기간 만료 자동 삭제의 구현·검증은 전체 연결 시험 뒤, 실제 운영 전에 진행한다.
+
+**EC2 시험용 코드·이미지 고정 — 2026-10-21**
+
+위 실제 S3 시험 이미지와 현재 소스를 대조해 원본 입력 91개·설치된 Python 파일 71개·AI 계약 복사본 9개, 총 171개 해시 일치를 확인했다. 같은 이미지를 다시 빌드하지 않고 `firelane-api-ai:ec2-trial-20261021-95d94476736d` 태그로 고정했다. 코드·DB 준비·Compose 설정을 포함한 명시 목록 110개를 `source.tar.gz`에 담고 전부 원본과 재대조했다. `image.tar`는 584,336,384바이트이며 설정 blob·압축 계층 20개의 지문과 압축 해제 내용 지문을 확인했다. 각 파일의 SHA-256과 기준 커밋 `48dc9a80e0911b25247775e28679cb2efb29376e`, 미커밋 시험 상태는 manifest에 기록한다.
+
+일회용 전송 준비 파일은 OS 임시 폴더의 `firelane-ec2-trial-20261021-95d94476736d`에 `manifest.json`·`SHA256SUMS`·`image-source-comparison.json`과 함께 보관한다. Docker Desktop의 이미지 인덱스와 export의 config 지문을 구분했으며 서버에서는 등록한 고정 태그의 실제 ID를 조회한다. 원본 작업폴더와 기존 이미지 태그를 보존했다. 비밀 설정·모델·원본 영상/사진·전체 GIS/3D 화면 자료·DB 데이터·Terraform 상태는 제외했다. 코드·이미지 고정 당시에는 커밋·PR·AWS 전송·EC2 기동을 하지 않았고 서버 설정·모델 연결·DB 초기화와 통합 실행을 다음 단계로 남겼다. 후속 실행은 아래 실제 EC2 시험 기록을 따르며 정식 기능 API·worker·GIS 통합이나 dev 반영 완료를 뜻하지 않는다.
+
+**EC2 실행 설정 준비와 DB 초기화 예행 — 2026-10-21**
+
+기존 EC2+AI Compose 뒤에 `infra/api/compose.trial.yml`을 추가해 명시한 고정 이미지와 `pull_policy: never`만 선택한다. 기존 로컬 기본값·인증·DB·loopback 포트·EC2 역할·모델 연결은 보존한다. 실제 구성 해석으로 나머지 설정 보존과 이미지 값 누락/빈 값 거절 신규 3개를 포함해 관련 검사 19개와 Ruff를 통과했다. 운영 권한·데이터 계약 변경은 없으며 초기화 명령과 서버 비밀 파일 권한은 README의 EC2 시험 설정 절에 둔다.
+
+고정 소스/이미지 묶음을 보존하고 OS 임시 폴더 `firelane-ec2-settings-20261021-95d94476736d`에 추가 Compose·시험 환경값·EC2 역할용 S3 설정·모델 3개를 담은 archive와 manifest/SHA256SUMS를 준비했다. 모델 원본 총 14,904,212바이트의 지문과 파일 배치를 확인했다. S3 연결/읽기/시도 및 1024바이트 상한은 앞선 합성 자료 시험값이며 운영 정책이 아니다. 서버 비밀번호·토큰·AWS 키는 넣지 않으며 최초 기동 때 새 비밀번호와 만료시각을 정한 조회 토큰을 준비한다. 전체 GIS/3D 웹 자료도 이번 묶음에 없다.
+
+로컬 외부망 차단 tmpfs PostgreSQL 18.6에 기존 고정 이미지·소스의 bootstrap→Alembic 3개→권한 점검을 실행했다. 기존 CLI의 127.0.0.1:15432를 유지하려고 관리 컨테이너가 시험 DB의 network namespace를 공유했다. 초기 예행에서 Windows 시험 비밀번호의 CRLF와 격리 loopback의 인증 조건 문제를 수정해 LF·SCRAM으로 맞춘 뒤, 128개 권한 검사와 bootstrap 재실행을 통과했다. S3 설정 형식도 네트워크 없이 검사했으며 실제 AWS 인증 검증으로 보고하지 않는다. 시험 컨테이너와 생성한 비밀번호는 제거했다. 최종 비밀 없는 결과는 OS 임시 폴더 `firelane-ec2-db-setup-check-20261021d`의 result.json에 있다. 이 로컬 예행에서는 EC2의 실제 host network·Compose 설치·서버 비밀 발급·DB 초기화·기동·SSH 터널·전체 기능 연결을 실행하지 않았으며 기존 서버/Terraform/원본 DB를 변경하지 않았다.
+
+**기존 EC2의 API·DB·S3·모델 준비 상태 시험 — 2026-10-21**
+
+기존 EC2 `i-01bf28399aaac18d0`에서 Compose 5.2.0·고정 이미지의 export config 지문·코드 110개·모델 3개의 SHA-256을 확인했다. 체크섬 목록의 CRLF는 README의 Linux 명령으로 읽어 원본을 보존하고 code/model 읽기 권한을 설정했다. 서버 비밀 준비와 기존 bootstrap→Alembic 3개→권한 검사 128개를 통과했다. API·DB의 loopback 포트, API UID 10001·모델과 비밀 파일 3개의 읽기 전용 연결·관리자 비밀번호/PC AWS 키 마운트 없음·EC2 IAM 역할 인증을 확인했다.
+
+실제 HTTP에서 무인증 401, simulation viewer의 real 접근 403, 정상 simulation 503(api/db/storage/model=ready·worker=unknown)을 확인했다. 첫 health 3.594초·재조회 0.047초는 준비 검사 시간이며 사진 분석 성능·GIS 5초 KPI가 아니다. 30초 안의 정상 조회 두 번에 model_check 로그 한 개와 각 응답·감사 로그의 요청 번호 일치를 확인했다. S3는 HeadBucket 접근만 확인했다. API 재시작·DB 컨테이너 force-recreate 뒤 합성 simulation.api_request의 전체 행·생성시각 지문 보존, DB 중단 중 db=unavailable·dependency_check 기록과 재시작 뒤 ready 복구를 확인했다. 최초 복구 시도는 시험 스크립트의 서버 대기 누락으로 실패해 정리했고 성공으로 세지 않는다. 대기 보완 후 재실행했으며 제품 코드는 바꾸지 않았다. 최종 시험 행은 정확히 1개 삭제해 잔여 0개였다.
+
+토큰 폐기 뒤 401·평문 제거, API SIGTERM 종료 코드 143·Application shutdown complete, DB 종료 코드 0·메모리 부족 없음과 SSH 터널 종료를 확인했다. EC2는 stopped·공인 IP 부재이며 암호화된 기존 30 GiB EBS와 DB 볼륨·배포 파일을 보존했다. 다음 재기동은 기존 DB 비밀번호·볼륨을 유지하고 새 만료 토큰을 발급한 뒤 Compose로 API·DB를 시작한다. 근거는 OS 임시 폴더 `firelane-ec2-run-20261021`의 `05-http.json`·`06-recovery.json`·`07-final-state.json`이다. 같은 날 오후의 DB 백업·격리 복원 대조와 재부팅 뒤 DB 보존 확인은 §18-9의 운영 도구 기록을 따른다. 기능 API·worker·전체 GIS/3D·외부 공개·기간 만료 삭제·운영 부하는 미검증이며 커밋·dev 반영도 남아 있다.
+
 **EC2 시험 사전점검 — 2026-10-19, 자원 생성 없음**
 
 인공지능사관학교 계정의 `firelane` 프로필로 STS 계정·사용자를 대조하고 서울 리전의 실제 조건을 읽기 전용으로 확인했다. 사용자에게 예산 사용 기한과 팀 접속 시간대를 물었으며 “없는 것으로 알고 있다”는 답을 받았다. 별도 제한을 안내받지 않았다는 현재 이해로 기록하며 공식 잔액 확인이나 상시 운영 확정으로 취급하지 않는다. AWS Budgets 조회에서 예산·잔액 수치를 확보하지 못했고 지원 크레딧 잔액은 미확인이다.
@@ -3155,7 +3242,32 @@ JPEG·MPO 주 프레임·PNG·WebP를 지원하고 EXIF 방향을 적용한다. 
 
 사전검사는 `sts get-caller-identity`, EC2 `describe-instance-types`·`describe-instance-type-offerings`·`describe-instances`·`describe-vpcs`·`describe-subnets`·`describe-route-tables`·`describe-images`, `service-quotas list-service-quotas`, SSM `get-parameter`, IAM `list-instance-profiles`·`simulate-principal-policy`, `pricing get-products`로 수행했다. 조회와 dry-run·시뮬레이터뿐이며 EC2·EBS·IAM·네트워크·S3를 변경하지 않았다. [dry-run](https://docs.aws.amazon.com/cli/latest/reference/ec2/run-instances.html)은 해당 요청의 권한 검사이고 [IAM 시뮬레이터](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html)는 실제 실행과 결과가 다를 수 있다. 서버 용량 확보·역할 전달·SSM 접속·Docker/AI 성능까지 검증한 것으로 보지 않는다.
 
-다음 작은 작업안은 기존 네트워크를 사용하는 임시 CPU EC2 1대의 Terraform 계획이다. 최대 1시간 시험을 제안하며 모델·마스킹 사진·실행 묶음의 비공개 전달, EC2 역할·SSM 접속, 외부 요청을 받지 않는 보안 그룹, 암호화 디스크 크기, 실패 시 종료·결과 회수·EC2와 시험 디스크 정리 범위를 구체화한 뒤 계획을 검토한다. 기존 S3 시험 역할은 지정 IAM 사용자만 맡도록 되어 있어 EC2 역할로 자동 재사용할 수 없다. 기존 S3 자원은 보존한다. 서버 사용료만 가정 환율 1,500원/USD에서 1시간 약 372원이며 디스크·IP·전송·세금 등은 별도다. 위 사전점검 당시에는 Terraform 작성·plan·apply와 실제 클라우드 측정을 실행하지 않았다. 같은 날 후속 학습에서 로컬 EC2 Terraform 초안을 작성하고 사용자 실행 plan의 6개 생성 계획과 현재 파일의 fmt·validate 통과를 확인했다. EC2 초안은 이번 API·S3·AI 통합 PR에 포함하지 않으며, 실제 apply·설치·접속·자동 중지·클라우드 AI 측정은 미실행이다.
+당시 다음 작은 작업안은 기존 네트워크를 사용하는 임시 CPU EC2 1대의 Terraform 계획이었다. 최대 1시간 시험을 제안하며 모델·마스킹 사진·실행 묶음의 비공개 전달, EC2 역할·SSM 접속, 외부 요청을 받지 않는 보안 그룹, 암호화 디스크 크기, 실패 시 종료·결과 회수·EC2와 시험 디스크 정리 범위를 구체화한 뒤 계획을 검토하기로 했다. 기존 S3 시험 역할은 지정 IAM 사용자만 맡도록 되어 있어 EC2 역할로 자동 재사용할 수 없다. 기존 S3 자원은 보존한다. 서버 사용료만 가정 환율 1,500원/USD에서 1시간 약 372원이며 디스크·IP·전송·세금 등은 별도다. 위 사전점검 당시에는 Terraform 작성·plan·apply와 실제 클라우드 측정을 실행하지 않았다. 같은 날 후속 학습에서 로컬 EC2 Terraform 초안을 작성하고 사용자 실행 plan의 6개 생성 계획과 현재 파일의 fmt·validate 통과를 확인했다. EC2 초안은 당시 API·S3·AI 통합 PR 범위에서 제외했으며, 10월 19일 기록 시점의 실제 apply·설치·접속·자동 중지·클라우드 AI 측정은 미실행이었다.
+
+**EC2 CPU 실제 시험 — 2026-10-20, 현장 사진 1장**
+
+사용자가 로컬 `infra/ec2-ai-test`의 저장된 Terraform 계획을 적용해 EC2·보안 그룹·HTTPS 송신 규칙·IAM 역할·SSM 정책 연결·인스턴스 프로필 6개 자원을 생성했다. 기존 서울 기본 네트워크의 `m7i.xlarge` 1대(4 vCPU·16 GiB), Amazon Linux 2023 x86_64, 암호화된 gp3 30 GiB를 사용했다. 인바운드 규칙 없이 SSM으로 접속했고 Docker 서버 25.0.16의 `hello-world` 실행을 확인했다. 공통 API·DB·웹을 EC2에 배포한 시험은 아니다.
+
+기존 Linux 시험 이미지·고정 모델·마스킹 PNG·시험 코드를 378,395,392바이트 묶음으로 준비했다. 기존 비공개 S3에 AES256 암호화로 전송하고, 사용자 적용 Terraform으로 EC2 역할에 해당 객체 하나의 `s3:GetObject` 권한만 추가했다. 서버 다운로드 후 묶음의 SHA-256 일치를 확인했다. 이미지 등록 뒤 PC의 이미지 인덱스 ID를 EC2 실행 ID로 사용해 `No such image`가 한 번 발생했다. EC2의 실제 이미지 ID가 전송 archive의 Config 해시와 같음을 확인한 뒤, 태그 `firelane-ai-linux-smoke:20261019-e02852de`와 `--pull=never`로 실행했다. 이 오류는 AI 실행 전 발생했으며 아래 측정에 포함하지 않았다.
+
+같은 사진과 모델로 기존 `smoke.py`의 실제 `/api/local-segmentation` 요청을 순차 실행했다. 컨테이너는 2026-10-20 09:56:46~09:56:56 KST에 실행됐고, Python 3.12.15·torch 2.5.1+cpu·transformers 4.57.3을 사용했다. 실행 제한은 앞선 Linux 시험과 같은 CPU 4개·메모리 4 GiB·swap 0, `OMP_NUM_THREADS=4`·`MKL_NUM_THREADS=4`다. 이 환경변수 값은 실제 추론 스레드 수의 측정값이 아니다. `--network none`, 공개 포트 없음, UID 10001, 읽기 전용 입력·루트, 결과 폴더 쓰기와 `/tmp` 임시 메모리 파일시스템으로 실행했다. AWS 인증은 컨테이너에 전달하지 않았다.
+
+| 요청 순서 | HTTP 상태 | 요청 전송 시작~응답 본문 전체 수신 | 응답의 추론 시간 |
+|---|---|---:|---:|
+| 첫 사진 분석 | 200 | 4.536716초 | 0.456218초 |
+| 같은 사진 반복 | 200 | 1.840515초 | 0.401372초 |
+| 사진이 아닌 바이트 | 422 | 0.018824초 | 해당 없음 |
+| 잘못된 입력 이후 같은 사진 | 200 | 1.840975초 | 0.423406초 |
+
+정상 응답 3개 모두 실행시간 필드를 제외한 Windows 기준 결과와 정확히 일치했다. 분할 마스크 786,432픽셀의 차이는 0이고 실제 폭·통행 판정은 null이다. 같은 분석 작업자가 오류 후에도 정상 응답했으며 사진·모델 불변과 검사 실패 0개를 확인했다. 작업자 최고 상주 메모리는 약 766.10 MiB, 컨테이너 cgroup 최고 메모리는 약 748.70 MiB다. 서로 다른 계측값이므로 합산하지 않는다. 메모리 부족 사건은 0이며 컨테이너의 실제 종료 상태는 `exited`, `ExitCode=0`, `OOMKilled=false`였다. 서버·작업자·I/O 스레드가 남지 않았고, 작업자 반환 코드 `-9`는 현재 `close()`가 `process.kill()` 후 기다리는 종료 정리와 일치한다.
+
+HTTP 시간에는 컨테이너 내부 요청 전송과 응답 수신을 포함하고, 사진 파일 읽기·서버 시작·준비 조회·앞선 S3 전달은 제외했다. 사진 1장·동시 요청 1개 조건의 단발 실행이며 사진 정확도·조건부 폭·통행 판정·경로·GIS 표시·공통 API/DB 동시 사용·부하 검증은 수행하지 않았다. 정상 요청이 이번에 5초 이내였다는 사실을 [검증 계획서 §1.3](../outputs/07_검증계획서.md#13-gis-결과-응답시간-5초-계측-방법)의 전체 GIS 5초 달성이나 운영 사양 확정으로 해석하지 않는다.
+
+준비한 코드 기준은 `1b473052`이며 전송 manifest에 파일별 지문과 이전 Linux 시험 대비 `compare_scene3d_captures.py`의 차이를 기록했다. 해당 도구는 이번 사진 분할 호출에 사용하지 않았다. 재현용 묶음·실행 조건·PC로 회수한 `ec2-summary.json`·`ec2-verification.json`은 `%TEMP%\firelane-ec2-transfer-20261020-32e06a4b0796`에 보존했다. 실제 서버 실행은 `python -B /check/smoke.py`이며 입력·읽기 전용 연결·자원 제한은 같은 폴더의 `manifest.json`, 원래 이미지 빌드 자료와 시험 코드는 묶음의 `check/`에 있다. 원본 사진·모델·식별 해시·전체 응답을 Git에 추가하지 않았다.
+
+결과 회수 시점(09:58 KST)에 시험 컨테이너의 종료를 확인했다. 이어 사용자 승인으로 전송용 S3 객체와 임시 읽기 정책을 정리했다. `transfer.tf`의 단일 정책 정의를 제거하고 저장 계획에서 `aws_iam_role_policy.ai_bundle_read`만 삭제되는지 확인한 뒤 적용했다(추가 0·변경 0·삭제 1). PC의 묶음·시험 요약을 보존하고, 버전 미활성 상태와 객체 크기·SHA-256을 대조한 뒤 소유자 계정과 ETag를 고정한 [조건부 삭제](https://docs.aws.amazon.com/cli/latest/reference/s3api/delete-object.html)로 전송 객체 1개만 제거했다. 10:10 KST 재조회에서 정책 `NoSuchEntity`, 객체 `404`, 해당 시험 경로의 객체 0개와 Terraform `No changes`·종료 코드 0을 확인했다. 정책 부재 확인이며 EC2에서 실제 접근 거부 요청을 실행한 것은 아니다. 정리 사건·검증 결과는 앞선 PC 임시 폴더의 `cleanup-events.log`·`cleanup-verification.json`에 보존했다.
+
+10:10 KST 당시 EC2는 `running`이었다. 이어 사용자 승인으로 해당 시험 서버 한 대에 정상 `stop-instances`를 요청했고 10:12 KST에 `stopped`를 확인했다. 같은 조회에서 암호화된 30 GiB EBS가 기존 인스턴스에 연결된 상태로 보존됐음을 확인했다. 서버·디스크 삭제는 수행하지 않았고 기존 버킷·SSM 역할과 PC의 시험 자료·회수 결과도 보존했다. 중지 증빙은 앞선 임시 폴더의 `ec2-stop-verification.json`과 `cleanup-events.log`에 있다. 첫 부팅에 예약한 2026-10-20 10:25:45 KST보다 먼저 수동 중지했으므로 실제 예약 중지와 재시작 후 동작은 미검증이며, 재시작하면 60분 자동 중지가 다시 예약된다고 가정하지 않는다. [AWS 상태별 과금 안내](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html)에 따라 중지 상태의 인스턴스 사용료와 남겨 둔 EBS 저장 비용을 구분한다. 이 기록은 EC2·EBS 자원 삭제, 운영 비용·잔액·가동시간 확정, 정식 사진/분석 API 통합이나 GitHub #243·#256 완료 근거가 아니다.
 
 분할 기반 한 측정선 계산은 `web/js/segmentation-line.js`가 담당한다(DECISIONS §169). 원본 좌표의 측정선이 통과하는 마스크 픽셀 경계로 선을 나누고 도로 라벨 0 구간만 각각 보존한다. 라벨 보간·작은 장애물 제거·분리된 틈 합산·가장 넓은 후보 자동 선택을 하지 않는다. 기존 확인 흐름은 후보 선택·연속 통로 확인·선택 출처의 양수 유한 기준 폭이 모두 있어야 선택 비율을 미터로 환산하며 색상을 생성하지 않는다. 자동 초안은 별도 마스크 연결 조건으로 이 계산 함수를 사용하며 사람의 확인 상태를 변경하지 않는다.
 

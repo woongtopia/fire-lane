@@ -37,6 +37,9 @@ tools/serve.py — web/ 개발 서버. 캐시를 끈다.
 from __future__ import annotations
 
 import argparse
+import errno
+import hashlib
+import http.client
 import ipaddress
 import json
 import os
@@ -100,6 +103,17 @@ SCENE3D_TYPES = {
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
 # 요청 메서드 원문도 사용자 입력이다. 알려진 이름만 진단에 남긴다.
 SCENE3D_LOG_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "CONNECT"})
+
+# 실행 중인 서버의 코드 판을 구별하는 지문(#217 R11). 이 서버와 직접 import하는 로컬 모듈의
+# 바이트로 만든다. 같은 포트에 옛 서버가 남아 있으면 새 실행이 이 값으로 차이를 알려 준다.
+DEV_SERVER_HEADER = "X-FireLane-Dev-Server"
+_CODE_FILES = ("serve.py", "segment_photo.py", "road_width_service.py", "scene3d_capture.py")
+CODE_FINGERPRINT = hashlib.sha256(b"".join(
+    (Path(__file__).resolve().parent / name).read_bytes() for name in _CODE_FILES)).hexdigest()[:12]
+# 바인딩 거절로 볼 오류 번호. Windows는 WSA 번호(10048·10013)를 errno로 돌려준다.
+BIND_REFUSED_ERRNOS = frozenset(
+    code for code in (errno.EADDRINUSE, errno.EACCES, getattr(errno, "WSAEADDRINUSE", None),
+                      getattr(errno, "WSAEACCES", None)) if code is not None)
 
 
 def _scene3d_log_event(event: str, *, command=None, code=None, reason: str | None = None):
@@ -448,6 +462,7 @@ class StaticNoCacheHandler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
         self.send_header("Pragma", "no-cache")
         self.send_header("Expires", "0")
+        self.send_header(DEV_SERVER_HEADER, f"serve.py; code={CODE_FINGERPRINT}")
         super().end_headers()
 
     def send_header(self, keyword, value):
@@ -621,7 +636,60 @@ class NoCacheHandler(StaticNoCacheHandler):
                 self.server.segmentation.busy.release()
 
 
-class LocalWebServer(ThreadingHTTPServer):
+class ExclusivePortServer(ThreadingHTTPServer):
+    """같은 주소에 두 번째 서버가 붙지 않게 한다(#217 R11).
+
+    http.server는 allow_reuse_address가 켜져 있어 Windows에서 SO_REUSEADDR가 같은 주소의
+    두 번째 서버까지 바인딩시킨다. 그러면 요청이 옛 서버로 가 새 코드가 안 바뀐 것처럼 보인다.
+    Windows는 배타적으로 바인딩하고, POSIX는 두 번째 서버를 막는 표준 동작을 그대로 쓴다.
+    """
+
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def find_existing_server(port: int) -> str | None:
+    """127.0.0.1:port에 응답하는 서버의 종류. 없으면 None. 기존 서버는 건드리지 않는다."""
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=1):
+            pass
+    except OSError:
+        return None
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+    try:
+        connection.request("HEAD", "/")
+        header = connection.getresponse().getheader(DEV_SERVER_HEADER) or ""
+    except (OSError, http.client.HTTPException):
+        return "unknown"
+    finally:
+        connection.close()
+    if not header.startswith("serve.py; code="):
+        return "unmarked"
+    return "same_code" if header.endswith(f"code={CODE_FINGERPRINT}") else "other_code"
+
+
+def existing_server_message(port: int, kind: str) -> str:
+    found = {
+        "same_code": f"같은 코드의 FireLane 개발 서버입니다. 새로 켜지 말고 http://127.0.0.1:{port} 를 그대로 쓰세요.",
+        "other_code": "다른 코드 판의 FireLane 개발 서버입니다. 그 서버를 실행한 터미널에서 Ctrl+C로 끈 뒤 다시 실행하세요.",
+        "unmarked": "FireLane 개발 서버 표시가 없습니다(표시 이전의 옛 serve.py이거나 다른 프로그램).",
+        "unknown": "HTTP로 응답하지 않는 프로그램이 이 포트를 쓰고 있습니다.",
+        "bind_refused": "운영체제가 이 포트의 바인딩을 거절했습니다(다른 프로그램 사용 또는 권한).",
+    }[kind]
+    return (
+        f"★ 포트 {port}에 이미 서버가 있어 새 서버를 시작하지 않았습니다. 기존 프로그램은 종료하지 않았습니다.\n"
+        f"  {found}\n"
+        f"  확인: Get-NetTCPConnection -LocalPort {port} -State Listen | Select-Object OwningProcess"
+        f"  → Get-Process -Id <OwningProcess> | Select-Object Id,Path,StartTime\n"
+        f"  다른 포트로 실행: uv run python tools/serve.py <빈 포트>"
+    )
+
+
+class LocalWebServer(ExclusivePortServer):
     def server_close(self):
         try:
             # Construction can fail before the service is attached.
@@ -802,7 +870,7 @@ class Scene3DHandler(StaticNoCacheHandler):
         return super().send_head()
 
 
-class Scene3DHTTPServer(ThreadingHTTPServer):
+class Scene3DHTTPServer(ExclusivePortServer):
     """3D 요청 처리·연결 정리의 최종 오류 경계. 기본 서버의 원문 traceback을 쓰지 않는다."""
 
     def __init__(self, *args, **kwargs):
@@ -871,11 +939,23 @@ def build(args: list[str]):
 def main():
     args = _parse_args(sys.argv[1:])
     address, handler, banner = _build(args)
+    # 옛 서버가 같은 포트에 남아 있으면 새 서버를 겹쳐 띄우지 않는다(#217 R11).
+    existing = find_existing_server(args.port)
+    if existing is not None:
+        print(existing_server_message(args.port, existing), file=sys.stderr)
+        raise SystemExit(1)
     print(banner)
     print("  Ctrl+C 로 종료")
     try:
         server = (Scene3DHTTPServer(address, handler) if args.scene3d
                   else make_server(args.host, args.port, model_dir=args.model_dir))
+    except OSError as exc:
+        # 주소 사용 중·권한 거절만 포트 문제로 안내한다. 다른 파일·실행 오류는 그대로 드러낸다.
+        if exc.errno not in BIND_REFUSED_ERRNOS:
+            raise
+        print(existing_server_message(args.port, "bind_refused"), file=sys.stderr)
+        raise SystemExit(1) from None
+    try:
         if args.scene3d:
             server.capture_store = CaptureStore(args.capture_dir)
         with server:

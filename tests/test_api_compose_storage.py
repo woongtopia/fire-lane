@@ -27,9 +27,12 @@ def configurations(tmp_path_factory, request):
         env["FIRELANE_API_IDEMPOTENCY_WAIT_MS"] = request.param  # 로컬 시험값
     # 호스트 인증 경로가 컨테이너 설정에 스며들면 안 된다.
     env["AWS_SHARED_CREDENTIALS_FILE"] = "/host-private/synthetic-credentials"
+    env["AWS_PROFILE"] = "host-private-profile"
     command = [docker, "compose", "--env-file", str(empty_env), "-f", "docker-compose.yml"]
     configs = []
-    for extra in ([], ["-f", "infra/api/compose.storage.yml"]):
+    for extra in (
+        [], ["-f", "infra/api/compose.storage.yml"], ["-f", "infra/api/compose.ec2.yml"],
+    ):
         result = subprocess.run(
             [*command, *extra, "--profile", "api", "config", "--format", "json"],
             cwd=ROOT, env=env, capture_output=True, encoding="utf-8", timeout=30,
@@ -53,7 +56,7 @@ def test_api_does_not_restart_after_configuration_error(configurations):
 
 
 def test_storage_overlay_preserves_db_and_api_execution_settings(configurations):
-    base, storage = configurations
+    base, storage, _ = configurations
     for service in ("web", "db"):
         assert storage["services"][service] == base["services"][service]
     api = storage["services"]["api"]
@@ -64,7 +67,7 @@ def test_storage_overlay_preserves_db_and_api_execution_settings(configurations)
 
 
 def test_only_api_receives_storage_files_without_host_aws_directory(configurations):
-    _, storage = configurations
+    _, storage, _ = configurations
     api = storage["services"]["api"]
     environment = api["environment"]
     assert environment["FIRELANE_STORAGE_CONFIG"] == "/run/secrets/storage_config"
@@ -89,3 +92,30 @@ def test_only_api_receives_storage_files_without_host_aws_directory(configuratio
         ("aws_storage_credentials", "aws_storage_credentials"),
     ):
         assert Path(storage["secrets"][name]["file"]) == ROOT / ".secrets" / filename
+
+
+def test_ec2_overlay_uses_role_credentials_and_preserves_service_connections(configurations):
+    base, _, ec2 = configurations
+    for service in ("web", "db"):
+        assert ec2["services"][service] == base["services"][service]
+    api = ec2["services"]["api"]
+    for field in ("command", "build", "ports", "depends_on"):
+        assert api[field] == base["services"]["api"][field]
+    assert api["restart"] == "no"
+    environment = api["environment"]
+    assert environment["FIRELANE_STORAGE_CONFIG"] == "/run/secrets/storage_config"
+    assert environment["AWS_SHARED_CREDENTIALS_FILE"] == "/dev/null"
+    assert environment["AWS_CONFIG_FILE"] == "/dev/null"
+    assert environment["BOTO_CONFIG"] == "/dev/null"
+    assert environment["AWS_EC2_METADATA_DISABLED"] == "false"
+    assert environment["AWS_EC2_METADATA_V1_DISABLED"] == "true"
+    assert not {"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_PROFILE"} & environment.keys()
+    assert not api.get("volumes")
+    assert {item["source"] for item in api["secrets"]} == {
+        "postgres_api_password", "api_tokens", "storage_config",
+    }
+    assert "aws_storage_credentials" not in ec2["secrets"]
+    assert Path(ec2["secrets"]["storage_config"]["file"]) == ROOT / ".secrets" / "storage.ec2.json"
+    for name, service in ec2["services"].items():
+        if name != "api":
+            assert "storage_config" not in {item["source"] for item in service.get("secrets", [])}

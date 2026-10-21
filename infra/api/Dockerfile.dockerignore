@@ -1,8 +1,26 @@
-# API 빌드에는 선언·잠금·소스만 전송한다. 사진·AWS state·비밀 파일은 제외한다.
+# API와 선택형 AI 실행 파일만 전송한다. 사진·모델·AWS state·비밀 파일은 제외한다.
 **
 !pyproject.toml
 !uv.lock
 !src/
 !src/**
+!infra/
+!infra/api/
+!infra/api/requirements-ai.txt
+!tools/
+!tools/serve.py
+!tools/segment_photo.py
+!tools/road_width_service.py
+!tools/scene3d_capture.py
+!tools/check_ai_runtime.py
+!tools/check_model_readiness.py
+!tools/estimate_photo_width.mjs
+!web/
+!web/js/
+!web/js/package.json
+!web/js/segmentation-preview.js
+!web/js/segmentation-line.js
+!web/js/road-roi.js
+!web/js/road-minimum.js
 **/__pycache__/
 **/*.pyc

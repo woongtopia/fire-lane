@@ -1,0 +1,19 @@
+# 루트 Compose에 추가하는 AI 실행환경과 모델 준비 확인. 기능 API/worker는 별도다.
+services:
+  api:
+    build:
+      target: api-ai
+    image: firelane-api-ai:local
+    platform: linux/amd64
+    init: true
+    environment:
+      # 현재 CPU 시험에 사용한 값. 서비스 동시 부하의 운영값은 #243에서 확인한다.
+      OMP_NUM_THREADS: "4"
+      MKL_NUM_THREADS: "4"
+    volumes:
+      - type: bind
+        source: ${FIRELANE_AI_MODEL_DIR:?Set the existing local model directory}
+        target: /model
+        read_only: true
+        bind:
+          create_host_path: false

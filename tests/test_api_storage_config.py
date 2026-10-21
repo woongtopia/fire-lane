@@ -49,9 +49,11 @@ def write_settings(tmp_path, value):
     return path
 
 
+@pytest.mark.parametrize("profile_name", ["synthetic-profile", None])
 def test_settings_connect_existing_storage_with_explicit_target_and_limits(
-    settings, tmp_path, monkeypatch,
+    settings, tmp_path, monkeypatch, profile_name,
 ):
+    settings["profile_name"] = profile_name
     client_options = []
     object_requests = []
 
@@ -85,10 +87,12 @@ def test_settings_connect_existing_storage_with_explicit_target_and_limits(
     assert caught.value.status_code == 413
 
 
+@pytest.mark.parametrize("profile_name", ["synthetic-profile", None])
 @pytest.mark.parametrize("masking_status", ["masked", "not_required"])
 def test_storage_connection_does_not_bypass_unresolved_photo_policy(
-    settings, tmp_path, monkeypatch, masking_status,
+    settings, tmp_path, monkeypatch, masking_status, profile_name,
 ):
+    settings["profile_name"] = profile_name
     monkeypatch.setattr(storage_config, "s3_client_from_environment", lambda **_: object())
     storage = storage_config.load_object_storage(write_settings(tmp_path, settings), no_db)
     with pytest.raises(ApiError) as caught:
@@ -111,7 +115,8 @@ def test_all_storage_settings_are_required(settings, tmp_path, missing):
 
 @pytest.mark.parametrize("changes", [
     {"access_key": "synthetic-secret"}, {"expected_account_id": "not-an-account"},
-    {"profile_name": ""}, {"bucket": "not_a_bucket"},
+    {"profile_name": ""}, {"profile_name": 1}, {"profile_name": True},
+    {"bucket": "not_a_bucket"},
     {"connect_timeout_s": 0}, {"connect_timeout_s": True},
     {"connect_timeout_s": float("nan")}, {"connect_timeout_s": float("inf")},
     {"read_timeout_s": float("-inf")}, {"read_timeout_s": "3"},
