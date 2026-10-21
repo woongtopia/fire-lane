@@ -393,13 +393,16 @@ test("local GIS snapshot keeps every outward branch of the grouped junction and 
   assert.equal(first.evidence.mode, "NEAREST_ROAD_PROJECTION");
   assert.ok(first.evidence.source_building_ids.length > 0);
   const fourth = result.get("gis-cctv-site-56");
-  // Display segment numbers change when the GIS is regenerated. These source
-  // IDs and coordinates identify the same two connected northbound roads.
+  // Display numbers and millimeter rounding change when the GIS is regenerated.
+  // Match the same source roads and require their actual shared northbound endpoint.
   const northRoad = site.roads.find((source) => source.source_id === "DM-193314-283654-JFYG");
   const continuation = site.roads.find((source) => source.source_id === "DM-193308-283672-JFYG");
   assert.ok(northRoad && continuation);
-  assert.deepEqual(northRoad.points, [[-2.694, 155.433], [-9.723, 176.854]]);
-  assert.deepEqual(continuation.points, [[-9.723, 176.854], [-14.341, 190.924]]);
+  assert.equal(northRoad.points.length, 2);
+  assert.equal(continuation.points.length, 2);
+  assert.deepEqual(northRoad.points.at(-1), continuation.points[0], "두 원천 도로는 같은 끝점에서 연결된다");
+  assert.ok(northRoad.points[0][1] < northRoad.points.at(-1)[1]
+    && continuation.points[0][1] < continuation.points.at(-1)[1], "기존 두 도로는 모두 북쪽으로 이어진다");
   const north = fourth.directions.find((direction) => direction.source_road_ids[0] === northRoad.id);
   assert.ok(north.source_road_ids.includes(northRoad.id));
   assert.ok(north.source_road_ids.includes(continuation.id));

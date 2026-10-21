@@ -173,7 +173,7 @@ test("미확인 폭은 생략하고 비유한 도형은 거부하며 2mm 미만 
 
 const siteUrl = new URL("./generated/site.json", import.meta.url);
 const expansionUrl = new URL("./generated/expansion.json", import.meta.url);
-test("실제 전체 GIS 1282개 도로에서 결측 폭을 채우지 않고 유한·중복 없는 표시 경계를 생성한다", {
+test("실제 전체 GIS 도로에서 결측 폭을 채우지 않고 유한·중복 없는 표시 경계를 생성한다", {
   skip: existsSync(siteUrl) && existsSync(expansionUrl) ? false : "로컬 장면 생성 자료 없음",
 }, (t) => {
   const bytes = readFileSync(siteUrl), expansion = JSON.parse(readFileSync(expansionUrl, "utf8"));
@@ -181,38 +181,43 @@ test("실제 전체 GIS 1282개 도로에서 결측 폭을 채우지 않고 유�
   const before = JSON.stringify(scene.roads), started = performance.now();
   const result = buildRoadBoundarySegments(scene.roads), elapsed = performance.now() - started;
   const segments = result.flatMap((item) => item.segments);
-  assert.equal(scene.roads.length, 1282);
+  const sourceRoads = JSON.parse(readFileSync(new URL("../../data/processed/segments.geojson", import.meta.url)));
+  assert.deepEqual(new Set(scene.roads.map((item) => item.source_id)),
+    new Set(sourceRoads.features.map((feature) => feature.properties.seg_uid)));
+  assert.equal(scene.roads.length, sourceRoads.features.length);
   assert.equal(result.length, scene.roads.filter((item) => Number.isFinite((item.width_review ?? item.width_display)?.width_m)).length);
   const missingWidths = scene.roads.filter((item) => item.width_display.status === "MISSING_WIDTH");
   assert.equal(missingWidths.length, 22);
-  assert.ok(missingWidths.some((item) => item.seg_id === "DM00249"));
+  assert.ok(missingWidths.some((item) => item.source_id === "DM-193321-283644-JFYG"));
   for (const item of missingWidths) assert.ok(!result.some((boundary) => boundary.id === item.id));
   assert.ok(segments.length > 0);
   assert.ok(segments.flat(2).every(Number.isFinite));
   assert.ok(segments.every((segment) => lengthOf(segment) >= 0.002));
   assert.equal(new Set(segments.map((segment) => segment.map((point) => point.map((n) => Math.round(n / 1e-7)).join(",")).sort().join(";"))).size, segments.length);
-  const reviewRoad = scene.roads.find((item) => item.seg_id === "DM00935");
+  const reviewRoad = scene.roads.find((item) => item.source_id === "DM-193450-283667-JFYG");
   assert.equal(result.find((item) => item.id === reviewRoad.id).widthM, 9.75);
   assert.equal(JSON.stringify(scene.roads), before);
   t.diagnostic(`${scene.roads.length} roads; ${result.length} width-backed boundaries; ${segments.length} segments; ${(elapsed / 1000).toFixed(3)} s`);
 });
 
-test("실제 짧은 중심선 조각의 방향 오차로 생긴 DM00903·DM00807·DM02067 가로선을 제거하고 양측선을 유지한다", {
+test("실제 짧은 중심선 조각의 방향 오차로 생긴 가로선을 원천 ID로 찾아 제거하고 양측선을 유지한다", {
   skip: existsSync(siteUrl) && existsSync(expansionUrl) ? false : "로컬 장면 생성 자료 없음",
 }, () => {
   const bytes = readFileSync(siteUrl), expansion = JSON.parse(readFileSync(expansionUrl, "utf8"));
   const scene = mergeGisExpansion(JSON.parse(bytes.toString("utf8")), expansion, createHash("sha256").update(bytes).digest("hex"));
   const before = structuredClone(scene.roads), display = buildRoadJunctionDisplay(scene.roads);
   const result = buildRoadBoundarySegments(display.roads);
-  // 실제 GIS 면의 끝단이다. DM02067은 마지막 중심선 조각이 6.7mm라 반올림된 방향과 맞지 않는다.
+  // 실제 GIS 면의 끝단이다. 마지막 원천 도로는 끝 중심선 조각이 6.7mm라 반올림된 방향과 맞지 않는다.
   const caps = [
-    ["DM00903", [-328.306,345.793], [-326.223,352.497]],
-    ["DM00807", [-308.425,407.964], [-306.71,413.169]],
-    ["DM02067", [310.5,271.248], [276.176,290.714]],
-    ["DM02067", [322.72,352.676], [350.664,343.333]],
+    ["DM-193007-283833-6Z8Q", [-328.306,345.793], [-326.223,352.497]],
+    ["DM-193032-283892-YM7N", [-308.425,407.964], [-306.71,413.169]],
+    ["DM-193633-283803-LRZT", [310.5,271.248], [276.176,290.714]],
+    ["DM-193633-283803-LRZT", [322.72,352.676], [350.664,343.333]],
   ];
-  for (const [segId, a, b] of caps) {
-    const source = scene.roads.find((item) => item.seg_id === segId);
+  for (const [sourceId, a, b] of caps) {
+    const source = scene.roads.find((item) => item.source_id === sourceId);
+    assert.ok(source, `${sourceId} 원천 도로 보존`);
+    const segId = source.seg_id;
     const entry = result.find((item) => item.id === source.id);
     const dx = b[0] - a[0], dy = b[1] - a[1], length = Math.hypot(dx,dy);
     const along = (p) => ((p[0]-a[0])*dx + (p[1]-a[1])*dy) / length;

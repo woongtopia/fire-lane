@@ -53,11 +53,12 @@ GENERATED = ("data/processed/", "data/golden/", "data/baseline/", "web/data/")
 
 # 비공개 시연 인계에서 원본 바이트를 보존하는 정확한 파일만 허용한다.
 # 새 파일이나 수정본은 자동으로 예외가 되지 않는다. SHA가 다르면 --fix도 실패한다.
+# GIS·CCTV는 2026-10-20 최신 도로 1290개·원천 대응 검증 후 갱신했다(DECISIONS §295).
 # Sportage는 외관 개정·법선 수치 안정화의 재생성·치수 검증 후 갱신했다(DECISIONS §282-1·§282-2).
 PRESERVED_BYTES = {
     "scene3d/data/building_ledger.csv": "8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323",
-    "scene3d/gis/generated/site.json": "badcaff586714dc5bbddfeb0dba6eee9b5571146d58b33abbc16b4d1a2831660",
-    "scene3d/cctv/generated/cameras.json": "1062cb60808ccebdefeba591f2d9d17a7ace5d1a9ede0a36086ea5676c8316bc",
+    "scene3d/gis/generated/site.json": "c45d74045af740d4bf53d7df2eef7d95271598e4c23af1ec9754771f6650c862",
+    "scene3d/cctv/generated/cameras.json": "af99e15419fb2977c276b4c6071247c46d0dfacf246df17f233765c7cbe4123a",
     "scene3d/vehicles/generated/model-info.json": "b0ec79e41a29c86825e95a3cc3f82052461e106edee8efab5222b053e1d185dc",
     "scene3d/vehicles/generated/sportage-2020.glb": "92ed86f01e4085fac7b764f9412fbc2eab44a54ad04dcbe4103396dd3d991fa5",
 }

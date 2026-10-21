@@ -510,6 +510,12 @@ def test_main_uses_separate_scene3d_boundary_and_web_ai_service(
     seen = []
     services = []
     width_services = []
+    prepared = []
+
+    def fake_prepare(repo):
+        assert expected == "scene3d", "Web startup must not prepare 3D expansions"
+        prepared.append(repo)
+        return ()
 
     class FakeServer:
         def __init__(self, kind, bound, handler):
@@ -537,6 +543,7 @@ def test_main_uses_separate_scene3d_boundary_and_web_ai_service(
 
     monkeypatch.setattr(serve, "LocalSegmentationService", fake_service)
     monkeypatch.setattr(serve, "RoadWidthService", fake_width_service)
+    monkeypatch.setattr(serve, "prepare_scene3d", fake_prepare)
     monkeypatch.setattr(serve, "Scene3DHTTPServer", lambda *a: FakeServer("scene3d", *a))
     monkeypatch.setattr(serve, "LocalWebServer", lambda *a: FakeServer("web", *a))
     monkeypatch.setattr(serve.sys, "argv", ["serve.py", *args])
@@ -544,6 +551,7 @@ def test_main_uses_separate_scene3d_boundary_and_web_ai_service(
     assert seen == [(expected, address, handler_cls), "closed"]
     assert services == ([] if expected == "scene3d" else [model_dir])
     assert len(width_services) == (0 if expected == "scene3d" else 1)
+    assert prepared == ([serve.REPO] if expected == "scene3d" else [])
     assert "종료" in capsys.readouterr().out
 
 

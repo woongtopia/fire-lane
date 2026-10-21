@@ -23,6 +23,7 @@ from PIL import Image
 
 SCHEMA = "firelane.synthetic-road-comparison.v1"
 CAPTURE_SCHEMAS = {"firelane.local-cctv-capture.v1", "firelane.local-cctv-capture.v2"}
+ROAD_MASK_VALUES = {"firelane.visible-road.binary.v1": 1, "firelane.visible-road.binary.v2": 255}
 SCENE_KEYS = ("kind", "version", "frame", "bounds", "sources", "appearance_mode",
               "base_site_sha256", "base_cameras_sha256", "gis_expansion_sha256", "scope_sha256")
 LEGACY_WEATHER_REVISION = "synthetic-weather-v1"
@@ -325,7 +326,10 @@ def load_capture(path: Path) -> dict:
             or not isinstance(scene, dict) or any(key not in scene for key in SCENE_KEYS)
             or not isinstance(placements, dict) or not isinstance(placements.get("placements"), list)):
         raise ComparisonError("REPRODUCIBLE_CAMERA_SCENE_AND_PLACEMENTS_REQUIRED")
-    condition = {"camera": camera, "scene": {key: scene[key] for key in SCENE_KEYS},
+    # Screen numbering/names do not change physical camera or scene conditions.
+    comparison_camera = {key: value for key, value in camera.items()
+                         if key not in {"direction_number", "display_label"}}
+    condition = {"camera": comparison_camera, "scene": {key: scene[key] for key in SCENE_KEYS},
                  "placement_snapshot": placements, "image_size": [source["width"], source["height"]],
                  "fault_simulation": fault_condition(metadata, camera=camera),
                  "weather": weather_condition(metadata), "lighting": lighting_condition(metadata)}
@@ -334,10 +338,14 @@ def load_capture(path: Path) -> dict:
               "appearance_revision": scene.get("appearance_revision")}
     mask_info = document.get("road_mask")
     if mask_info is not None:
+        label_space = mask_info.get("label_space") if isinstance(mask_info, dict) else None
+        road_value = ROAD_MASK_VALUES.get(label_space) if isinstance(label_space, str) else None
+        labels = mask_info.get("labels") if isinstance(mask_info, dict) else None
         if (not isinstance(mask_info, dict)
-                or mask_info.get("label_space") != "firelane.visible-road.binary.v1"
+                or road_value is None
                 or mask_info.get("encoding") != "PNG_UINT8"
-                or mask_info.get("labels") != {"nonroad": 0, "road": 1}
+                or not isinstance(labels, dict) or labels != {"nonroad": 0, "road": road_value}
+                or any(type(value) is not int for value in labels.values())
                 or mask_info.get("visibility") != "VISIBLE_ONLY"
                 or mask_info.get("paired_image_sha256") != source["sha256"]):
             raise ComparisonError("UNSUPPORTED_OR_UNPAIRED_GROUND_TRUTH")
@@ -348,9 +356,11 @@ def load_capture(path: Path) -> dict:
             if (opened.format != "PNG" or opened.mode != "L"
                     or opened.size != (source["width"], source["height"])
                     or opened.size != (mask_info.get("width"), mask_info.get("height"))
-                    or any(value not in (0, 1) for value in np.unique(np.asarray(opened)))):
-                raise ComparisonError("GROUND_TRUTH_MUST_BE_SAME_SIZE_UINT8_ZERO_ONE_PNG")
-        result["road_mask"] = {"path": str(mask), "sha256": mask_info["sha256"]}
+                    or any(value not in (0, road_value) for value in np.unique(np.asarray(opened)))):
+                encoding_name = "ZERO_ONE" if road_value == 1 else "ZERO_255"
+                raise ComparisonError(f"GROUND_TRUTH_MUST_BE_SAME_SIZE_UINT8_{encoding_name}_PNG")
+        result["road_mask"] = {"path": str(mask), "sha256": mask_info["sha256"],
+                               "label_space": label_space, "road_value": road_value}
     return result
 
 
@@ -387,11 +397,17 @@ def decode_prediction(payload: dict, source: dict) -> np.ndarray:
     return labels.reshape(size[1], size[0])
 
 
-def road_metrics(prediction: np.ndarray, mask_path: Path) -> dict:
+def road_metrics(prediction: np.ndarray, mask_path: Path, *, road_value: int = 1) -> dict:
+    # Keep legacy direct callers while requiring explicit v2 decoding from its JSON contract.
+    if type(road_value) is not int or road_value not in ROAD_MASK_VALUES.values():
+        raise ComparisonError("UNSUPPORTED_GROUND_TRUTH_ROAD_VALUE")
     with Image.open(mask_path) as truth:
+        if (truth.format != "PNG" or truth.mode != "L"
+                or any(value not in (0, road_value) for value in np.unique(np.asarray(truth)))):
+            raise ComparisonError("GROUND_TRUTH_PIXELS_DO_NOT_MATCH_DECLARED_LABELS")
         # Match the worker's aspect-preserving output, without creating intermediate labels.
         resized = truth.resize((prediction.shape[1], prediction.shape[0]), Image.Resampling.NEAREST)
-        actual = np.asarray(resized) == 1
+        actual = np.asarray(resized) == road_value
     predicted = prediction == 0  # Cityscapes road trainId, distinct from binary truth background=0.
     tp = int(np.count_nonzero(actual & predicted))
     fp = int(np.count_nonzero(~actual & predicted))
@@ -436,7 +452,8 @@ def compare(before: Path, after: Path, model_dir: Path, worker: list[str],
     report = {"schema": SCHEMA, "created_at": datetime.now(UTC).isoformat(), "status": "NOT_RUN",
               "purpose": "SYNTHETIC_VISIBLE_ROAD_SEGMENTATION_REGRESSION",
               "width_accuracy": None, "passability": None, "cases": {},
-              "label_mapping": {"prediction_road_train_id": 0, "ground_truth_road_value": 1,
+              "label_mapping": {"prediction_road_train_id": 0,
+                                "ground_truth_road_value_path": "cases.<case>.road_mask.road_value",
                                 "ground_truth_nonroad_value": 0, "resize": "NEAREST"},
               "model": {"id": segmentation.MODEL_ID, "revision": segmentation.MODEL_REVISION,
                         "weights_sha256": segmentation.WEIGHTS_SHA256},
@@ -502,7 +519,7 @@ def compare(before: Path, after: Path, model_dir: Path, worker: list[str],
                     mask = Path(case["road_mask"]["path"])
                     if segmentation.sha256_file(mask) != case["road_mask"]["sha256"]:
                         raise ComparisonError("GROUND_TRUTH_CHANGED_DURING_INFERENCE")
-                    case["metrics"] = road_metrics(prediction, mask)
+                    case["metrics"] = road_metrics(prediction, mask, road_value=case["road_mask"]["road_value"])
                 else:
                     case["metrics"] = {"status": "NOT_EVALUATED", "reason": "GROUND_TRUTH_NOT_CAPTURED"}
             except subprocess.TimeoutExpired:
