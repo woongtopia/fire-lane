@@ -177,7 +177,7 @@ def _replace_outputs(outputs, paths, hashes):
                 backups[path] = _temporary(path, data)
         _verify_inputs(paths, hashes)
         for path, temporary in staged.items():
-            os.replace(temporary, path)
+            temporary.replace(path)
             replaced.append(path)
     except OSError as replacement_error:
         recovery_errors = []
@@ -190,7 +190,7 @@ def _replace_outputs(outputs, paths, hashes):
             else:
                 backup = backups[path]
                 try:
-                    os.replace(backup, path)
+                    backup.replace(path)
                 except OSError as error:
                     # Keep the original bytes available for manual restoration.
                     retained_backups.add(backup)
