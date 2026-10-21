@@ -2,7 +2,7 @@
 # 정적 지도 서비스는 docker-compose.yml의 web을 사용한다.
 # CV·API의 새 실행 환경은 구현 범위와 함께 정하며 이 이미지에 포함하지 않는다.
 
-FROM python:3.11-slim
+FROM python:3.12-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential gdal-bin libgdal-dev \

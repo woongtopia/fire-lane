@@ -2,7 +2,7 @@
 name = "fire-lane"
 version = "0.1.0"
 description = "소방차 진입곤란 구간 자동 판정 및 우회 경로 탐색 (인공지능사관학교 7기 파이널)"
-requires-python = ">=3.11"
+requires-python = ">=3.12,<3.13"
 
 # 전체 프로젝트 의존성. 팀원은 이 파일 하나만 보면 된다.
 # 스택이 바뀌면 여기만 고치고 devcontainer를 리빌드하면 전원에게 전파된다.
@@ -82,7 +82,7 @@ where = ["src"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
