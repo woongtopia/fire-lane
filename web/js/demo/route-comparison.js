@@ -3,8 +3,9 @@
 import { S } from "../state.js";
 import { roadWidths, roadWidthTooltipHTML } from "./road-widths.js";
 import { PXM } from "../layers/segments.js";
+import { NEARBY_CCTV_ROAD_LAYERS } from "../layers/photo-road.js";
 import { createRouteOverlay } from "./route-overlay.js";
-import { STATUS_WEIGHT, demoVerdictColor, demoVerdictOpacity, widthTooltipHTML } from "./vehicle-width.js";
+import { STATUS_WEIGHT, WIDTH_DEDUCTION_M, demoVerdictColor, demoVerdictOpacity, widthTooltipHTML } from "./vehicle-width.js";
 
 // 대인센터부터 실제 도로망으로 계산한다. 도착은 가게 남쪽의 공통 교차점이다.
 export const DETOUR_DEMO = Object.freeze({
@@ -127,8 +128,8 @@ export function initComparison(){
   map.addLayer({id:"compare-points-label",type:"symbol",source:"compare-points",minzoom:18,
     layout:{"text-field":["get","label"],"text-size":15,"text-anchor":"top","text-offset":[0,0.8],"text-allow-overlap":true},
     paint:{"text-color":"#ffffff","text-halo-color":"#101623","text-halo-width":2.5}});
-  // 뒤늦게 추가한 데모 판정선 위로 사진 도로를 올리고 CCTV·OD 표지는 그 위에 둔다.
-  for(const id of ["cctv-photo-road-halo","cctv-photo-road-line"])
+  // 뒤늦게 추가한 데모 판정선 위로 선택 CCTV의 도로를 올리고 CCTV·OD 표지는 그 위에 둔다.
+  for(const id of ["cctv-photo-road-halo","cctv-photo-road-line",...NEARBY_CCTV_ROAD_LAYERS])
     if(map.getLayer?.(id)) map.moveLayer?.(id);
   // SVG 경로의 아이콘 마스크 안에서도 native 판정선이 마커를 덮지 않게 한다.
   for(const id of ["m-cctv-sign","od-dot","od-pin"])
@@ -220,12 +221,12 @@ export function drawWidthOverview(result,{preserveView=false}={}){
 }
 
 function widthSourceText(v){
-  return v?.aiEnabled ? "AI 사진 폭 반영 · 미등록 도로는 도면 폭 · 보정 전·현장 미검증"
-    : "도면 폭 기준 시연 · 장애물·회전 조건 미반영";
+  return v?.aiEnabled ? `AI 사진 폭 반영 · 미등록 도로는 도면 폭 · 비교 폭 ${WIDTH_DEDUCTION_M}m 단회 차감 · 현장 미검증`
+    : `도면 폭 ${WIDTH_DEDUCTION_M}m 단회 차감 시연 · 장애물·회전 조건 미반영`;
 }
 
 function widthBasisHTML(v){
-  return `${esc(v.label)} · 전폭 ${v.width == null ? "미확인" : v.width.toFixed(3)+" m"} · 통과선 ${v.required == null ? "미확인" : v.required.toFixed(3)+" m"}`;
+  return `${esc(v.label)} · 전폭 ${v.width == null ? "미확인" : v.width.toFixed(3)+" m"} · 원본 폭 통과선 ${v.required == null ? "미확인" : v.required.toFixed(3)+" m"}`;
 }
 
 function accessText(route){

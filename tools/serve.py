@@ -57,6 +57,7 @@ from typing import ClassVar
 from urllib.parse import urlsplit
 
 import segment_photo
+from prepare_scene3d import prepare_scene3d
 from road_width_service import RoadWidthService
 from scene3d_capture import (
     CAPTURE_API,
@@ -973,6 +974,13 @@ def main():
     if existing is not None:
         print(existing_server_message(args.port, existing, mode), file=sys.stderr)
         raise SystemExit(1)
+    if args.scene3d:
+        try:
+            prepared = prepare_scene3d(REPO)
+        except (OSError, ValueError, RuntimeError, ImportError, KeyError, TypeError) as error:
+            raise SystemExit(f"3D 확장 자료 준비 실패. 서버를 시작하지 않았습니다: {error}") from error
+        if prepared:
+            print("3D 확장 자료 갱신: " + ", ".join(prepared))
     print(banner)
     print("  Ctrl+C 로 종료")
     try:

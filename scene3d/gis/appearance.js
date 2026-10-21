@@ -4,6 +4,7 @@ import { createGisRoadMarkings } from "./road-markings.js";
 import { createRoadviewMaterials } from "./roadview-materials.js";
 import { createRoadviewDetails } from "./roadview-details.js";
 import { createRoofDetails } from "./roof-details.js";
+import { JUNCTION_DISPLAY_ROLE } from "./junction-display.js";
 
 export function facadeVariant(id, count) {
   let hash = 2166136261;
@@ -41,7 +42,7 @@ export function createGisAppearance(THREE, group, materialFactory = createSurfac
     group.traverse((object) => {
       const role = object.userData?.role;
       const building = role === "gis_building";
-      const road = ["gis_min_width_band", "gis_road_junction_band"].includes(role);
+      const road = ["gis_min_width_band", "gis_road_junction_band", JUNCTION_DISPLAY_ROLE].includes(role);
       const guide = ["gis_building_outline", "gis_min_width_edge", "gis_road_centerline", "gis_road_vertices"].includes(role);
       if (!building && !road && !guide) return;
       const reference = object.userData.photoReference;

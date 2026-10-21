@@ -4,11 +4,12 @@ import { computeRouteComparison, clearRoute } from "../ui/route.js";
 import { DETOUR_DEMO, initComparison, drawComparison, clearComparison,
   comparisonHTML, frameComparison, drawWidthOverview, frameWidthOverview } from "./route-comparison.js";
 import { S } from "../state.js";
+import { CONFIG } from "../config-access.js";
 import { createVehicleWidthDemo } from "./vehicle-width.js";
 import { roadWidths } from "./road-widths.js";
-import { createRoutePhotos } from "./route-photos.js";
+import { createRoutePhotos } from "../ui/route-photos.js";
 
-export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWidths=false,roadWidthStore=roadWidths,manualReview=null,photos=null}={}){
+export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWidths=false,roadWidthStore=roadWidths,manualReview=null,photos=null,getCctvIconUrl=()=>""}={}){
   let active = false, assumed = false, result = null;
   let stage = widthDemo ? "overview" : "routes";
   let preserveView = false;
@@ -17,7 +18,10 @@ export function createDemoRouteView(context,{autoStart=true,widthDemo=false,aiWi
     preserveView = true;
     try { context.refresh({frame:false}); } finally { preserveView = false; }
   };
-  const routePhotos = photos ? createRoutePhotos({photos,onChange:refreshWidths}) : null;
+  const routePhotos = photos ? createRoutePhotos({photos,onChange:refreshWidths,getCctvIconUrl,
+    onSelectionChange:() => routePhotos.updateSelection(document.querySelector("#od")),
+    getNearbyCctvs:() => ({cctvFeatures:S.DATA.cctv?.features,
+      radiusM:CONFIG.markers.find(spec => spec.data === "cctv")?.cover?.radius})}) : null;
   const vehicleWidth = widthDemo ? createVehicleWidthDemo(refreshWidths,
     {photoStore:aiWidths ? roadWidthStore : null,aiEnabled:aiWidths,manualReview}) : null;
   const unsubscribeAI = widthDemo && aiWidths ? roadWidthStore.subscribe(refreshWidths) : null;

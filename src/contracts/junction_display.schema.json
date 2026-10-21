@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Display-only reviewed junction surface",
+  "description": "Shared GIS/3D presentation data. Never a width, verdict, route, placement or camera-mask input. Consumers require matching stable segment ID, unchanged centerline and missing width. Mismatches are omitted.",
+  "type": "object",
+  "required": ["kind", "version", "metric_crs", "geographic_crs", "patches", "sources"],
+  "properties": {
+    "kind": {"const": "JUNCTION_DISPLAY_ONLY"},
+    "version": {"const": 1},
+    "metric_crs": {"const": "EPSG:5186"},
+    "geographic_crs": {"const": "EPSG:4326"},
+    "review_date": {"type": "string", "format": "date"},
+    "patches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "seg_uid", "display_only", "width_status", "field_verified", "basis", "surface_source", "continuation_uids", "expected_centerline_5186", "expected_centerline_wgs84", "geometry", "metric_geometry"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "label": {"type": "string", "minLength": 1},
+          "seg_uid": {"type": "string", "minLength": 1},
+          "display_only": {"const": true},
+          "width_status": {"const": "UNKNOWN"},
+          "field_verified": {"const": false},
+          "basis": {"enum": ["REVIEWED_END_FACES_CLIPPED_TO_SOURCE_ROAD", "REVIEWED_CONNECTED_CHAIN_SPLIT_AT_SHARED_NODE", "REVIEWED_SOURCE_ALLEY_CLIPPED_AT_ORIGINAL_ENDS"]},
+          "surface_source": {"enum": ["road_surface", "road_rw"]},
+          "source_road_rw_sn": {"type": "string", "minLength": 1},
+          "review_window_5186": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}},
+          "continuation_uids": {"type": "array", "minItems": 2, "maxItems": 2, "uniqueItems": true, "items": {"type": "string"}},
+          "expected_centerline_5186": {"$ref": "#/$defs/line"},
+          "expected_centerline_wgs84": {"$ref": "#/$defs/line"},
+          "geometry": {"$ref": "#/$defs/surface"},
+          "metric_geometry": {"$ref": "#/$defs/surface"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "sources": {
+      "type": "array", "minItems": 1,
+      "items": {"type": "object", "required": ["path", "sha256"], "properties": {
+        "path": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      }, "additionalProperties": false}
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "position": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}},
+    "line": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/position"}},
+    "ring": {"type": "array", "minItems": 4, "items": {"$ref": "#/$defs/position"}},
+    "surface": {"type": "object", "required": ["type", "coordinates"], "properties": {
+      "type": {"const": "Polygon"}, "coordinates": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/ring"}}
+    }, "additionalProperties": false}
+  }
+}

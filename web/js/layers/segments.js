@@ -6,6 +6,7 @@
 import { CONFIG } from "../config-access.js";
 import { S } from "../state.js";
 import { vColor } from "../verdict.js";
+import { addJunctionDisplay, syncJunctionDisplay } from "./junction-display.js";
 
 /* 세그먼트 색상 표현식. MapLibre 네이티브 line 으로 그린다.
    ★ deck.gl interleaved 레이어는 map.setTerrain() 을 켜면 지형 아래로 묻힌다.
@@ -52,6 +53,7 @@ export function restyleSegments(){
   if(!S.map.getLayer("seg-l")) return;
   S.map.setPaintProperty("seg-l","line-opacity", segOpacity());
   S.map.setPaintProperty("seg-l","line-width",   segWidth());
+  syncJunctionDisplay();
 }
 
 /* ★ 여기 있던 `width(f)` 는 삭제했다. 원본 app.js 에 정의만 있고 호출부가
@@ -66,4 +68,5 @@ export function addSegments(seg){
   S.map.addLayer({id:"seg-l",type:"line",source:"seg",
     layout:{"line-cap":"round","line-join":"round","line-sort-key":segSortKey()},
     paint:{"line-color":segColor(),"line-opacity":segOpacity(),"line-width":segWidth()}});
+  addJunctionDisplay(seg);
 }

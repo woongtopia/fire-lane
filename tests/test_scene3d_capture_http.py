@@ -100,6 +100,7 @@ def test_get_storage_info_and_same_origin_post_save_real_files(server, capture_b
     info = json.loads(body)
     assert info["available"] is True
     assert (info["width"], info["height"]) == (1920, 1080)
+    assert info["filename_scheme"] == "gctv-direction-v1"
     assert info["directory"] == str(server.capture_store.root)
     assert not server.capture_store.root.exists()
     assert headers["Content-Type"].startswith("application/json")
@@ -120,10 +121,45 @@ def test_get_storage_info_and_same_origin_post_save_real_files(server, capture_b
     assert second["filename"] == "GCTV3_2.png"
 
 
+def test_http_direction_captures_number_each_view_and_pair_the_saved_files(server, paired_body):
+    filenames = []
+    for direction in [1, 2, 1]:
+        payload = json.loads(paired_body)
+        payload["metadata"]["camera"] = {
+            "gctv_number": 3, "direction_number": direction,
+            "direction_id": f"gis-3:direction-{direction}", "display_label": f"GCTV 3-{direction}",
+        }
+        status, _, response = request(server, "POST", body=json.dumps(payload).encode("utf-8"))
+        assert status == 201
+        result = json.loads(response)
+        filenames.append(result["filename"])
+        image = server.capture_store.root / result["relative_path"]
+        metadata = json.loads(image.with_suffix(".json").read_text(encoding="utf-8"))
+        assert metadata["metadata"]["camera"] == payload["metadata"]["camera"]
+        assert result["metadata_filename"] == image.with_suffix(".json").name
+        assert result["road_mask"]["filename"] == f"{image.stem}_road_mask.png"
+        assert (image.parent / result["road_mask"]["filename"]).is_file()
+    assert filenames == ["GCTV3-1_0001.png", "GCTV3-2_0001.png", "GCTV3-1_0002.png"]
+
+
+@pytest.mark.parametrize("camera", [
+    {"gctv_number": 3, "direction_number": "../other"},
+    {"gctv_number": 3, "direction_number": True},
+    {"gctv_number": 4, "direction_number": 1},
+])
+def test_http_inconsistent_direction_metadata_is_rejected_without_files(server, capture_body, camera):
+    payload = json.loads(capture_body)
+    payload["metadata"]["camera"] = camera
+    status, _, body = request(server, "POST", body=json.dumps(payload).encode("utf-8"))
+    assert status == 400
+    assert json.loads(body)["error"]
+    assert not server.capture_store.root.exists()
+
+
 def test_http_saves_rgb_label_mask_and_sidecar_as_one_numbered_capture(server, paired_body):
     info = json.loads(request(server, "GET")[2])
-    assert info["road_mask"]["label_space"] == "firelane.visible-road.binary.v1"
-    assert info["road_mask"]["labels"] == {"nonroad": 0, "road": 1}
+    assert info["road_mask"]["label_space"] == "firelane.visible-road.binary.v2"
+    assert info["road_mask"]["labels"] == {"nonroad": 0, "road": 255}
     status, headers, response = request(server, "POST", body=paired_body)
     assert status == 201
     assert headers["Content-Type"].startswith("application/json")
@@ -140,7 +176,7 @@ def test_http_saves_rgb_label_mask_and_sidecar_as_one_numbered_capture(server, p
     with Image.open(mask) as labels:
         assert labels.mode == "L" and labels.size == (1920, 1080)
         assert labels.getpixel((799, 500)) == 0
-        assert labels.getpixel((800, 500)) == 1
+        assert labels.getpixel((800, 500)) == 255
     assert sorted(path.name for path in image.parent.iterdir()) == [
         "GCTV3_1.json", "GCTV3_1.png", "GCTV3_1_road_mask.png",
     ]

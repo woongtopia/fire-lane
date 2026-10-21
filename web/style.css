@@ -185,6 +185,30 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
 #od .od-road-note{margin-top:3px;font-size:10px;line-height:1.5;color:var(--dim);overflow-wrap:anywhere}
 #od .od-road-choice.picking .od-road-note{color:var(--text)}
 
+/* 기본 지도와 데모가 공유하는 경로 주변 CCTV 목록. */
+.route-photos{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;font-size:11px;line-height:1.6}
+.route-photos h3{font-size:13px;margin:0 0 6px}
+.route-photos p{margin:6px 0}
+.route-photo-sites{list-style:none;padding:0;margin:8px 0;display:grid;gap:5px}
+.route-photos button{display:grid;gap:3px;width:100%;box-sizing:border-box;text-align:left;padding:8px;font:inherit;color:var(--text);background:var(--panel-up);border:1px solid var(--line);border-radius:7px;cursor:pointer}
+.route-photos button:hover,.route-photos button:focus-visible{border-color:#439bff;outline:2px solid #439bff;outline-offset:1px}
+.route-photos-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.route-photos-heading h3{margin:0}
+.route-photos .route-photos-overview{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto;flex:none;padding:5px 7px;white-space:nowrap;font-size:11px;line-height:1.2}
+.route-photos-overview svg{flex:none}
+.route-photo-sites button.is-selected{border-color:var(--route-cctv-selected);background:color-mix(in srgb,var(--route-cctv-selected) 18%,var(--panel-up))}
+.route-photo-sites button.is-selected:hover,.route-photo-sites button.is-selected:focus-visible{outline-color:var(--route-cctv-selected)}
+.route-photo-sites button.is-selected .route-photo-order{background:var(--route-cctv-selected);border-color:var(--route-cctv-selected)}
+.route-photo-selection{color:var(--text);font-weight:700}
+.route-photo-main{display:flex;align-items:center;gap:8px;min-width:0}
+.route-photo-road-name{flex:1;min-width:0;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.route-photo-order{display:grid;place-items:center;flex:none;min-width:36px;height:36px;box-sizing:border-box;padding:0 4px;border:2px solid #f6c945;border-radius:50%;background:#ffda61;color:#17202b;font-size:22px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.route-photo-camera{width:34px;height:34px;flex:none;object-fit:contain}
+.route-photo-address{font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.route-photo-detail,.route-photo-note{color:var(--dim)}
+.route-photo-detail{font-size:11px}
+.route-photo-note{font-size:10px}
+
 /* 결과 목록. 검색 결과와 119 목록이 같은 자리·같은 모양으로 뜬다.
    ★ 패널을 밀어내지 않고 위에 뜬다. 밀어내면 글자를 칠 때마다 아래
      항목(기준 차량)이 움직인다. */

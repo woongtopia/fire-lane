@@ -892,7 +892,7 @@ async function initialize() {
       if(!fault.image_available)throw new Error(fault.reason);
       const weather=weatherControls?.getSnapshot() ?? view.getWeather?.();
       const lighting=view.getLightingSnapshot(selection.camera);
-      const metadata=buildCaptureMetadata({selection,gctvNumber:option.number,
+      const metadata=buildCaptureMetadata({selection,gctvNumber:option.number,directionNumber:option.directionNumber,
         placementSnapshot:state.snapshot(),site,cameraData,appearanceMode:view.getGisAppearance(),
         appearanceRevision:SURFACE_APPEARANCE_REVISION,roadMask:true,faultSimulation:fault,weather,
         ...(lighting ? {lighting} : {})});
@@ -941,7 +941,7 @@ async function initialize() {
     listen(captureButton,'click',()=>{void captureSelectedFrame();});
     void (async()=>{
       try {
-        const target=await readCaptureAvailability(undefined,{requireRoadMask:true});
+        const target=await readCaptureAvailability(undefined,{requireRoadMask:true,requireDirectionNames:true});
         if(disposed)return;
         captureUi.ready=true;
         captureUi.availabilityMessage=`저장 위치 · ${target.directory}`;captureUi.availabilityState='ready';

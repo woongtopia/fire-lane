@@ -14,9 +14,9 @@ globalThis.CONFIG = vm.runInNewContext(
   readFileSync(new URL("../web/config.js", import.meta.url), "utf8") + "\nCONFIG;");
 const {S} = await import("../web/js/state.js");
 const {widthEdgePolicy, evaluateWidthOverview} = await import("../web/js/demo/vehicle-width.js");
-const {passLine} = await import("../web/js/ui/vehicle.js");
+const {demoPassLine} = await import("../web/js/demo/vehicle-width.js");
 const routing = await import("../web/js/ui/route.js");
-const vehicleWidth = 2.5, required = passLine(vehicleWidth);
+const vehicleWidth = 2.5, required = demoPassLine(vehicleWidth);
 const vehicle = {id:"test-truck", label:"합성 시험 차량", width:vehicleWidth, required};
 const bytes = new Uint8Array([1, 3, 5, 7]);
 const sourceHash = createHash("sha256").update(bytes).digest("hex");
@@ -344,4 +344,23 @@ test("지도 controller는 판단 저장·철회·만료를 화면 이동 없이
   rig.save("passable"); await flush();
   rig.photoStore.publish(structuredClone(rig.photoStore.get(rig.roadId).road)); await flush();
   assert.equal(refreshes.length, refreshCount);
+});
+
+
+test("이전 +0.5m 통과선의 임시 판단은 0.3m 단회 차감 전환과 새로고침 뒤 재사용하지 않는다", async t => {
+  const rig=await setup(t,{width:3.5});
+  assert.equal(rig.compute().vehicle.ok,true);
+  rig.review.setVehicle({...vehicle,required:3});
+  const saved=rig.save("impassable");
+  assert.equal(saved.ok,true);
+  assert.equal(rig.compute().vehicle.ok,false);
+  rig.review.setVehicle(vehicle);
+  assert.equal(rig.review.get(rig.roadId),null);
+  assert.equal(rig.compute().vehicle.ok,true);
+  assert.equal(rig.store.list()[0].vehicleKey,JSON.stringify([vehicle.id,2.5,3]));
+  rig.review.destroy();
+  const reloaded=await setup(t,{width:3.5,storage:rig.storage});
+  assert.equal(reloaded.review.get(reloaded.roadId),null);
+  assert.equal(reloaded.compute().vehicle.ok,true);
+  assert.equal(reloaded.store.list()[0].id,saved.record.id,"과거 기록은 새 정책 값으로 덮지 않는다");
 });

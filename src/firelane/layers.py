@@ -47,6 +47,7 @@ BIND = {
     "field": "FIELD",
     "quarantine": "QUARANTINE",
     "web": "WEB",
+    "junction_display": "JUNCTION_DISPLAY",
     "golden": "GOLDEN",
     "baseline": "BASELINE",
 }

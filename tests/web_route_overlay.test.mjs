@@ -4,6 +4,8 @@ import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import test from "node:test";
 import {createRouteOverlay} from "../web/js/demo/route-overlay.js";
+import {addPhotoRoadHighlight,PHOTO_ROAD_LAYERS,NEARBY_CCTV_ROAD_LAYERS}
+  from "../web/js/layers/photo-road.js";
 const {JSDOM} = createRequire(import.meta.url)("jsdom");
 const COLORS = {baseline:"#dbe6f3",vehicle:"#439bff"};
 const feature = coordinates => ({type:"Feature",properties:{verdict:"needs_cv"},
@@ -17,8 +19,10 @@ function setup(t){
   document.head.appendChild(style);
   const host = document.getElementById("canvas"), events = new Map();
   let project = ([lng,lat]) => ({x:lng*10,y:lat*10}), zoom=17, markers=[];
-  const layers=new Map(), images=new Map();
+  const layers=new Map(), images=new Map(),sources=new Map([["seg",{}]]);
   const map = {getCanvasContainer:() => host, project:c => project(c),
+    getSource:id=>sources.get(id),addSource:(id,source)=>sources.set(id,source),
+    getStyle:()=>({layers:[...layers.values()]}),addLayer:layer=>layers.set(layer.id,layer),
     getLayer:id=>layers.get(id), getLayoutProperty:(id,key)=>layers.get(id)?.layout?.[key],
     getPaintProperty:(id,key)=>layers.get(id)?.paint?.[key], getImage:id=>images.get(id),
     getZoom:()=>zoom,queryRenderedFeatures:({layers:ids})=>markers.filter(f=>ids.includes(f.layer.id)),
@@ -26,7 +30,7 @@ function setup(t){
     off:(event,fn) => {if(events.get(event) === fn) events.delete(event);}};
   const overlay = createRouteOverlay(map), svg = host.querySelector("svg");
   t.after(() => {overlay.destroy(); dom.window.close();});
-  return {overlay,svg,host,events,dom,layers,images,project:value => {project=value;},
+  return {overlay,svg,host,events,dom,layers,images,map,project:value => {project=value;},
     zoom:value=>{zoom=value;},markers:value=>{markers=value;}};
 }
 
@@ -157,4 +161,93 @@ test("선택 CCTV 글로우의 여백 보정도 데모 안내선 마스크가 �
     "약한 글로우에서는 경로를 완전히 끊지 않고 같은 농도로만 가린다");
   assert.equal(ui.images.get("sign-cctv"),base,"선택하지 않은 CCTV 원본은 유지한다");
   assert.ok(!ui.svg.innerHTML.includes("NaN"),"literal 배열을 식으로 오인하지 않는다");
+});
+
+const highlightedRoad=(id,coordinates,type="LineString")=>({layer:{id},properties:{seg_uid:"road-a"},
+  geometry:{type,coordinates}});
+const roadPair=(ids,coordinates)=>ids.map(id=>highlightedRoad(id,coordinates));
+
+test("선택 도로는 실제 강조색·줌 선폭으로 경로 SVG 위에 그리며 CCTV 마스크를 공유한다",t=>{
+  const ui=setup(t);addTestMarkers(ui);addPhotoRoadHighlight(ui.map);ui.zoom(18);
+  const line=[[1,2],[3,4]];
+  const roads=NEARBY_CCTV_ROAD_LAYERS.flatMap(id=>[
+    highlightedRoad(id,line),highlightedRoad(id,[...line].reverse()),
+    highlightedRoad(id,[line,[[5,6],[7,8]],[[9,10],[11,12]]],"MultiLineString"),
+  ]);
+  ui.markers([...roads,marker("m-cctv-sign",[1,2])]);
+  ui.overlay.setRoutes({vehicle:[feature(line)]},COLORS);
+  const group=ui.svg.querySelector("[data-route-road-highlights]"),lines=group.parentElement;
+  assert.equal(lines.lastElementChild,group,"선택 도로가 파란 안내선보다 나중에 그려진다");
+  assert.equal(lines.getAttribute("mask"),`url(#${ui.svg.querySelector("mask").id})`);
+  assert.equal(ui.svg.querySelectorAll('[data-route-marker-mask] use').length,1);
+  assert.equal(group.children.length,2,"타일 중복과 역방향 중복은 같은 도로를 두 번 그리지 않는다");
+  assert.deepEqual([...group.children].map(path=>path.getAttribute("data-road-layer")),NEARBY_CCTV_ROAD_LAYERS);
+  for(const path of group.children){
+    assert.equal(path.getAttribute("d"),"M10.00,20.00 L30.00,40.00 M50.00,60.00 L70.00,80.00 M90.00,100.00 L110.00,120.00");
+    assert.equal(path.getAttribute("stroke-linecap"),"round");
+    assert.equal(path.getAttribute("stroke-linejoin"),"round");
+    assert.equal(path.getAttribute("stroke-opacity"),"1");
+  }
+  assert.deepEqual([...group.children].map(path=>[path.getAttribute("stroke"),path.getAttribute("stroke-width")]),
+    [["#ffffff","14"],["#b45bff","10"]]);
+  const nativeLine=ui.layers.get(NEARBY_CCTV_ROAD_LAYERS[1]);
+  nativeLine.paint["line-color"]="#a76dff";nativeLine.paint["line-opacity"]=.65;
+  ui.zoom(20);ui.events.get("render")();
+  assert.equal(group.lastElementChild.getAttribute("stroke"),"#a76dff","색을 별도 정본으로 복제하지 않는다");
+  assert.equal(group.lastElementChild.getAttribute("stroke-width"),"12");
+  assert.equal(group.lastElementChild.getAttribute("stroke-opacity"),"0.65");
+});
+
+test("선택 도로는 현재 투영·사진 선택 교체를 반영하고 같은 프레임에서는 DOM을 유지한다",t=>{
+  const ui=setup(t);addPhotoRoadHighlight(ui.map);
+  ui.markers(roadPair(NEARBY_CCTV_ROAD_LAYERS,[[1,2],[3,4]]));
+  ui.overlay.setRoutes({vehicle:[feature([[1,2],[3,4]])]},COLORS);
+  const group=ui.svg.querySelector("[data-route-road-highlights]"),first=group.firstElementChild;
+  ui.map.getSource=()=>assert.fail("렌더는 내부 source나 별도 선택 데이터에 접근하지 않는다");
+  ui.events.get("render")();
+  assert.equal(group.firstElementChild,first);
+  ui.project(([x,y])=>({x:x*20+1,y:y*-10+100}));
+  ui.markers(roadPair(PHOTO_ROAD_LAYERS,[[5,6],[7,8]]));
+  ui.events.get("render")();
+  assert.deepEqual([...group.children].map(path=>path.getAttribute("data-road-layer")),PHOTO_ROAD_LAYERS);
+  for(const path of group.children)
+    assert.equal(path.getAttribute("d"),"M101.00,40.00 L141.00,20.00","이전 CCTV 도로를 남기지 않는다");
+  ui.markers(roadPair(PHOTO_ROAD_LAYERS,[[NaN,6],[7,8]]));
+  ui.events.get("render")();
+  assert.equal(group.children.length,0,"투영 불가능한 형상을 화면에 남기지 않는다");
+});
+
+test("지도 강조 숨김·제거·조회 결과 해제는 SVG의 오래된 도로도 지운다",t=>{
+  const ui=setup(t);addPhotoRoadHighlight(ui.map);
+  const roads=roadPair(NEARBY_CCTV_ROAD_LAYERS,[[1,2],[3,4]]);
+  ui.markers(roads);ui.overlay.setRoutes({vehicle:[feature([[1,2],[3,4]])]},COLORS);
+  const group=ui.svg.querySelector("[data-route-road-highlights]");
+  for(const id of NEARBY_CCTV_ROAD_LAYERS) ui.layers.get(id).layout.visibility="none";
+  ui.events.get("render")();
+  assert.equal(group.children.length,0,"항공 정합 검증에서 숨긴 강조를 SVG가 되살리지 않는다");
+  for(const id of NEARBY_CCTV_ROAD_LAYERS) ui.layers.get(id).layout.visibility="visible";
+  ui.events.get("render")();assert.equal(group.children.length,2);
+  ui.layers.delete(NEARBY_CCTV_ROAD_LAYERS[0]);ui.events.get("render")();
+  assert.equal(group.children.length,1);
+  assert.equal(group.firstElementChild.getAttribute("data-road-layer"),NEARBY_CCTV_ROAD_LAYERS[1]);
+  ui.markers([]);ui.events.get("render")();assert.equal(group.children.length,0);
+});
+
+test("재탐색·초기화·지도 제거는 선택 도로 SVG와 렌더 작업도 함께 정리한다",t=>{
+  const ui=setup(t);addPhotoRoadHighlight(ui.map);
+  ui.markers(roadPair(NEARBY_CCTV_ROAD_LAYERS,[[1,2],[3,4]]));
+  ui.overlay.setRoutes({vehicle:[feature([[1,2],[3,4]])]},COLORS);
+  const previous=ui.svg.querySelector("[data-route-road-highlights]");
+  ui.markers(roadPair(PHOTO_ROAD_LAYERS,[[5,6],[7,8]]));
+  ui.overlay.setRoutes({baseline:[feature([[5,6],[7,8]])]},COLORS);
+  assert.equal(previous.isConnected,false);
+  assert.equal(ui.svg.querySelectorAll(`[data-road-layer="${NEARBY_CCTV_ROAD_LAYERS[1]}"]`).length,0);
+  assert.equal(ui.svg.querySelectorAll(`[data-road-layer="${PHOTO_ROAD_LAYERS[1]}"]`).length,1);
+  ui.overlay.clear();ui.events.get("render")();
+  assert.equal(ui.svg.querySelector("[data-route-road-highlights]"),null);
+  assert.equal(ui.svg.style.display,"none");
+  ui.overlay.setRoutes({vehicle:[feature([[5,6],[7,8]])]},COLORS);
+  ui.overlay.destroy();
+  assert.equal(ui.host.querySelector("[data-route-road-highlights]"),null);
+  assert.equal(ui.events.size,0);
 });

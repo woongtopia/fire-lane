@@ -139,7 +139,7 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
         : record ? "이 도로·차량의 임시 판단이 경로에 적용 중입니다." : "저장하면 연결 도로의 예상 경로를 다시 계산합니다.");
       return {enabled:Boolean(bound) && !["unavailable","corrupt","destroyed"].includes(store.status),
         contextKey:JSON.stringify([photo?.url,bound?.roadId,reviewVehicleKey(vehicle),bound?.evidenceVersion]),
-        vehicleLabel:vehicle ? `${vehicle.label} · 전폭 ${vehicle.width ?? "미확인"} m · 통과선 ${vehicle.required ?? "미확인"} m` : "차량 준비 중",
+        vehicleLabel:vehicle ? `${vehicle.label} · 전폭 ${vehicle.width ?? "미확인"} m · 원본 폭 통과선 ${vehicle.required ?? "미확인"} m` : "차량 준비 중",
         message,record};
     },
     save(photo,road,input){

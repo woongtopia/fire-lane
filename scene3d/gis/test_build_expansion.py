@@ -12,11 +12,11 @@ import build_expansion as builder
 from build_scene import local_pair, make_width_display
 from shapely.affinity import translate
 from shapely.geometry import LineString, MultiPolygon, Polygon, box
+from shapely.ops import transform
 
 # Real-data roads are identified by seg_uid: the seg_id row number shifts whenever the road
 # network is regenerated, so it must not be pinned in assertions.
 MISSING_WIDTH_CONTEXT_UID = "DM-193321-283644-JFYG"  # 동계천로 context road, width_min_m None
-PRECISION_PRESERVED_UID = "DM-194272-283897-0OQO"  # 밤실로42번길, mm rounding breaks its band topology
 
 
 class ScopeSelectionTests(unittest.TestCase):
@@ -165,8 +165,8 @@ class RealExpansionTests(unittest.TestCase):
         source_roads = builder.load_features(builder.REPO / builder.INPUTS["roads"], {"LineString"}, "seg_uid")
         source_buildings = builder.load_features(builder.REPO / builder.INPUTS["buildings"], {"Polygon", "MultiPolygon"}, "BUL_MAN_NO")
         self.assertEqual(self.scene["selection"]["selection_mode"], "all_available_gis")
-        self.assertEqual(len(self.scene["roads"]), 1282)
-        self.assertEqual(len(self.scene["buildings"]), 5738)
+        self.assertEqual(len(self.scene["roads"]), len(source_roads))
+        self.assertEqual(len(self.scene["buildings"]), len(source_buildings))
         roads = {road["source_id"]: road for road in self.scene["roads"]}
         buildings = {building["source_id"]: building for building in self.scene["buildings"]}
         self.assertEqual(set(roads), {feature["properties"]["seg_uid"] for _, feature, _ in source_roads})
@@ -199,21 +199,44 @@ class RealExpansionTests(unittest.TestCase):
             self.assertEqual(buildings[props["BUL_MAN_NO"]]["polygons"], builder.distinct_display_polygons(
                 builder.polygon_parts(geometry, self.scene["frame"]["origin"]), "source building"))
 
+    def test_dongmyeong_park_connector_has_sourced_surface_and_shared_junctions(self):
+        connector = next(road for road in self.scene["roads"]
+                         if road["source_id"] == "DM-192946-284089-X335")
+        self.assertEqual(connector["width_display"]["width_m"], 7.2)
+        self.assertEqual(connector["source_properties"]["length_m"], 49.0)
+        self.assertFalse(connector["width_display"]["field_verified"])
+        self.assertTrue(connector["width_display"]["polygons"])
+        # The restored source connects to roads at both ends and at an internal
+        # junction. Do not bridge missing GIS geometry with an invented segment.
+        others = {tuple(point) for road in self.scene["roads"]
+                  if road["source_id"] != connector["source_id"] for point in road["points"]}
+        self.assertIn(tuple(connector["points"][0]), others)
+        self.assertIn(tuple(connector["points"][-1]), others)
+        self.assertTrue(any(tuple(point) in others for point in connector["points"][1:-1]))
+        mansion = next(building for building in self.scene["buildings"]
+                       if building["source_id"] == 4314)
+        self.assertEqual(mansion["name"], "동명파크맨션")
+        mansion_west = min(point[0] for polygon in mansion["polygons"] for point in polygon[0])
+        self.assertLess(max(point[0] for point in connector["points"]), mansion_west)
+
     def test_valid_width_band_precision_is_preserved_only_when_mm_rounding_breaks_topology(self):
-        preserved = [road for road in self.scene["roads"] if road["width_display"].get("coordinate_serialization")]
-        self.assertEqual([road["source_id"] for road in preserved], [PRECISION_PRESERVED_UID])
-        road = preserved[0]
-        source = next(entry for entry in builder.load_features(builder.REPO / builder.INPUTS["roads"], {"LineString"}, "seg_uid")
-                      if entry[1]["properties"]["seg_uid"] == road["source_id"])
-        _, feature, geometry = source
+        # Historical DM-194272-283897-0OQO from 6d3d904: the 2026-10-19 GIS
+        # endpoint update removes this degeneracy. Keep its original coordinates
+        # as a regression fixture, not as a requirement on the current GIS.
+        geometry = transform(builder.FORWARD.transform, LineString([
+            [126.93682501194726, 35.151319504749665],
+            [126.93714194542376, 35.1514403356722],
+            [126.93739199474899, 35.151614736113444],
+            [126.9373960311734, 35.151617550475095],
+            [126.93739603157985, 35.15161755075866],
+        ]))
         origin = self.scene["frame"]["origin"]
-        rounded = make_width_display(feature["properties"], geometry, origin)
+        rounded = make_width_display({"width_min_m": 5.23, "width_src": "ngii1k"}, geometry, origin)
         before = copy.deepcopy(rounded)
         with self.assertRaises(ValueError):
             builder.distinct_display_polygons(rounded["polygons"], "1mm width band")
         serialized = builder.serialize_width_display(rounded, geometry, origin, "precise width band")
         self.assertEqual(rounded, before)
-        self.assertEqual(serialized, road["width_display"])
         self.assertEqual(serialized["width_m"], 5.23)
         self.assertIsNone(serialized["coordinate_serialization"]["rounding_m"])
         raw_band = geometry.buffer(5.23 / 2, cap_style="flat", join_style="bevel")

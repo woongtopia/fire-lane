@@ -9,6 +9,7 @@
 !infra/api/requirements-ai.txt
 !tools/
 !tools/serve.py
+!tools/prepare_scene3d.py
 !tools/segment_photo.py
 !tools/road_width_service.py
 !tools/scene3d_capture.py
