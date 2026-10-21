@@ -8865,7 +8865,7 @@ GitHub #243의 실행 환경 측정에서 Python 실행 캐시를 준비한 뒤�
 
 `docker compose config --quiet`는 비밀 파일이 없어도 통과하고, API는 모든 설정 오류에 같은 한 문장만 보여 줬다. 팀원이 원인을 찾을 수 있도록 두 가지를 둔다. `tools/infra_preflight.py`는 읽기 전용으로 Docker·Compose 조합·비밀 파일 형식·유효 토큰·S3 설정과 임시 인증·대기 상한·모델 파일·포트 사용자·DB 볼륨·마이그레이션 번호를 PASS·WARN·FAIL과 해결 방법으로 보여 준다. 검증 규칙은 기존 `read_password_file`, `TokenRegistry`, `segment_photo.verify_model_files`를 재사용하고, S3 설정은 AWS 접속 없이 같은 모델로 읽도록 `read_storage_settings()`를 분리했다.
 
-API CLI는 실패한 단계(`token_file`·`db_password_file`·`storage_config`·`model_settings`·`app`)와 해결 방법을 보여 준다. 예외 원문·경로·비밀값은 계속 숨기되 `app` 단계는 기능 라우터 규칙 위반을 개발자가 고칠 수 있도록 코드의 고정 문장을 보여 준다. DB 비밀번호 파일은 시작할 때 형식만 확인해 누락을 health의 `db=unavailable`이 아닌 시작 오류로 드러낸다. 실행 중 비밀번호 교체를 위해 연결마다 다시 읽는 기존 동작은 유지한다.
+API CLI는 실패한 단계(`token_file`·`storage_config`·`model_settings`·`app`)와 해결 방법을 보여 준다. 예외 원문·경로·비밀값은 계속 숨기되 `app` 단계는 기능 라우터 규칙 위반을 개발자가 고칠 수 있도록 코드의 고정 문장을 보여 준다. DB 비밀번호 파일은 기존대로 연결할 때마다 읽어 교체를 반영하고, 없거나 틀려도 API는 시작해 401·health를 응답하며 `db=unavailable`과 `dependency_check`로 드러낸다. 처음에는 시작 때 형식을 확인해 멈추게 했으나, 비밀 파일 없이 설치 패키지가 떠야 하는 기존 검사(`tests/test_api_runtime.py`)를 CI가 실패시켜 되돌렸다. 시작 전에 미리 확인하려면 실행 전 점검을 쓴다.
 
 강제자 — `tests/test_infra_preflight.py`가 비밀값 비노출, 누락·CRLF·만료 토큰, Docker 미실행, 모델 경로, S3 null 제한값, 포트 사용자 구분, 볼륨 부재와 저장소 마이그레이션 최신 번호가 하나인지를 확인한다. `tests/test_api_cli.py`가 단계별 안내와 경로·비밀값 비노출을 확인한다.
 

@@ -208,11 +208,8 @@ def test_cli_configures_loopback_without_raw_url_access_log(tmp_path, monkeypatc
 
     monkeypatch.setattr(cli, "PostgresIdempotencyExecutor", configured_executor)
     monkeypatch.setattr(cli, "serve", lambda app, host, port: called.append((app, {"host": host, "port": port})))
-    password = tmp_path / "api-password"
-    password.write_bytes(b"a" * 32 + b"\n")
     assert main([
         "--token-file", str(config), "--port", "8765", "--idempotency-wait-ms", "1234",
-        "--db-password-file", str(password),
     ]) == 0
     app, kwargs = called[0]
     # 기본 주소는 이 PC의 loopback이다. access log 끄기는 test_api_cli의 serve 검사가 확인한다.

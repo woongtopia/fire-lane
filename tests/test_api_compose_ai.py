@@ -94,7 +94,8 @@ def test_ai_and_storage_combination_preserves_authentication_and_connections(ai_
     mount = api["volumes"][0]
     assert mount["target"] == "/model" and mount["type"] == "bind"
     assert mount["read_only"] is True
-    assert mount["bind"]["create_host_path"] is False
+    # 구버전 Compose는 false를 출력에서 뺀다. 긴 문법의 기본값도 false다.
+    assert mount.get("bind", {}).get("create_host_path", False) is False
 
 
 def test_ai_overlay_keeps_the_existing_api_and_database_execution_contract():
@@ -128,7 +129,7 @@ def test_model_is_an_existing_read_only_runtime_mount():
     assert model["type"] == "bind" and model["target"] == "/model"
     assert re.fullmatch(r"\$\{[A-Z_]+:\?[^}]+\}", model["source"]), "모델 경로 미설정은 오류여야 한다"
     assert model["read_only"] is True
-    assert model["bind"]["create_host_path"] is False, "오타 경로를 빈 모델 폴더로 만들지 않는다"
+    assert model.get("bind", {}).get("create_host_path", False) is False, "오타 경로를 빈 모델 폴더로 만들지 않는다"
 
 
 def test_build_allowlist_excludes_credentials_models_and_photo_data():
@@ -141,12 +142,12 @@ def test_build_allowlist_excludes_credentials_models_and_photo_data():
         if path in parents or path in {"src/**", "pyproject.toml", "uv.lock"}:
             continue
         assert not any(char in path for char in "*?["), "코드 외 디렉터리를 통째로 허용하지 않는다"
-        assert (path.startswith("tools/") and Path(path).suffix in {".py", ".mjs"}
-                or path.startswith("web/js/") and Path(path).suffix == ".js"
+        assert ((path.startswith("tools/") and Path(path).suffix in {".py", ".mjs"})
+                or (path.startswith("web/js/") and Path(path).suffix == ".js")
                 or path in {"web/js/package.json", "infra/api/requirements-ai.txt"}), path
     for source in _context_sources():
         assert (source in allowed | {"src"}
-                or source.startswith("src/") and "src/**" in allowed), source
+                or (source.startswith("src/") and "src/**" in allowed)), source
 
 
 def test_packaged_tools_include_their_local_python_and_javascript_dependencies():

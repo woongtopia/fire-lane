@@ -395,15 +395,22 @@ def test_startup_reports_failed_stage_without_paths(tmp_path, monkeypatch, capsy
     assert "stage=token_file" in err and "api_tokens.py list" in err
     assert "SECRET_TOKENS" not in err
 
+
+
+def test_bad_db_password_file_keeps_api_start_and_reports_db_unavailable(tmp_path, monkeypatch, capsys):
+    """DB 비밀번호 파일은 연결할 때 읽는다. 없거나 틀려도 401·health를 낼 수 있게 시작한다."""
     token_file = tmp_path / "tokens.json"
     token_file.write_text('{"tokens": []}', encoding="utf-8")
     password = tmp_path / "SECRET_PASSWORD.txt"
     password.write_bytes(b"short\r\n")
-    with pytest.raises(SystemExit):
-        cli.main(["--token-file", str(token_file), "--idempotency-wait-ms", "1000",
-                  "--db-password-file", str(password)])
-    err = capsys.readouterr().err
-    assert "stage=db_password_file" in err and "SECRET_PASSWORD" not in err and "short" not in err
+    apps = []
+    monkeypatch.setattr(cli, "serve", lambda app, *_: apps.append(app))
+    assert cli.main(["--token-file", str(token_file), "--idempotency-wait-ms", "1000",
+                     "--db-password-file", str(password)]) == 0
+    status, health = apps[0].state.health_service.check()
+    assert status == 503 and health["dependencies"]["db"] == "unavailable"
+    output = capsys.readouterr()
+    assert "SECRET_PASSWORD" not in output.out + output.err and "short" not in output.out + output.err
 
 
 def test_feature_router_mistake_is_named_for_the_developer(tmp_path, monkeypatch, capsys):

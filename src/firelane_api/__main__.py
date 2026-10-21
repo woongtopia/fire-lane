@@ -1,8 +1,9 @@
 """공통 API 실행. 로컬 PC와 Compose의 연결 설정은 README를 따른다.
 
 시작 전 확인(#256):
-    - 설정 오류는 단계 이름(token_file·db_password_file·storage_config 등)과 해결 안내만
-      보여 준다. 예외 원문·비밀번호·토큰·AWS 값은 출력하지 않는다.
+    - 설정 오류는 단계 이름(token_file·storage_config 등)과 해결 안내만 보여 준다. 예외
+      원문·비밀번호·토큰·AWS 값은 출력하지 않는다. DB 비밀번호 파일은 연결할 때 읽으므로
+      없어도 시작하며 health의 db=unavailable과 dependency_check 로그로 드러난다.
     - 같은 포트에 이미 응답하는 서버가 있으면 시작하지 않는다. Windows에서는 와일드카드로 연
       다른 서버 위에 특정 주소 서버가 겹쳐 바인딩될 수 있고, 개발 서버의 SO_REUSEADDR는 같은
       주소의 두 번째 서버까지 허용해 요청이 옛 서버로 갔다(#217 R11). 그래서 127.0.0.1 연결로
@@ -39,8 +40,6 @@ STAGE_HINTS = {
                       "FIRE_LANE_SEGFORMER_MODEL 경로가 모두 필요합니다.",
     "token_file": "토큰 설정 파일(--token-file)이 없거나 형식이 틀립니다. "
                   "`python tools/api_tokens.py list --token-file <파일>`로 확인하세요.",
-    "db_password_file": "API 계정 비밀번호 파일이 없거나 형식(32자 이상 영문·숫자, BOM 없음, LF)이 "
-                        "틀립니다. 기본 위치는 .secrets/postgres_api_password.txt입니다.",
     "storage_config": "S3 설정 JSON의 값과 AWS 로그인·임시 인증·대상 계정을 확인하세요"
                       "(README의 로컬 API의 S3 연결 준비).",
     "app": "공통 앱 구성이 잘못됐습니다. 최근 추가한 기능 라우터가 api_router() 규칙을 따르는지 확인하세요.",
@@ -77,8 +76,6 @@ def local_connection_factory(
 
     root = Path(__file__).resolve().parents[2]
     path = password_path if password_path is not None else password_file(root, API_ROLE)
-    # 시작할 때 파일 형식만 확인한다(값은 버림). 비밀번호 교체를 위해 연결마다 다시 읽는다.
-    read_password_file(path)
 
     def connect():
         password = read_password_file(path)
@@ -218,7 +215,6 @@ def main(argv: list[str] | None = None) -> int:
             ])
         stage = "token_file"
         registry = FileTokenRegistry(args.token_file)
-        stage = "db_password_file"
         factory = local_connection_factory(
             host=args.db_host, port=args.db_port, password_path=args.db_password_file,
         )

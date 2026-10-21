@@ -80,12 +80,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("실제 재처리에는 --storage-config가 필요합니다(먼저 --dry-run으로 대상 수를 확인하세요)")
     older_than = timedelta(minutes=args.older_than_minutes)
     common = {"dataset": args.dataset, "older_than_minutes": args.older_than_minutes}
-    stage = "db_password_file"
+    # 비밀번호 파일은 장부에 연결할 때 읽으므로 그 실패도 ledger 단계로 보고한다.
+    stage = "ledger"
     try:
         factory = local_connection_factory(
             host=args.db_host, port=args.db_port, password_path=args.db_password_file)
         if args.dry_run:
-            stage = "ledger"
             counts = count_unresolved(factory, args.dataset, older_than=older_than)
             emit(outcome="dry_run", **common, total=sum(counts.values()),
                  **{state: counts.get(state, 0) for state in ("pending", "cleanup_failed", "discarded")})
