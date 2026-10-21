@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""공통 저장 장부의 남은 파일 재처리(#251·#255, DECISIONS §287·§306).
+"""공통 저장 장부의 남은 파일 재처리(#251·#255, DECISIONS §287·§312).
 
     uv run --no-sync python tools/storage_reconcile.py --dataset simulation \
         --older-than-minutes 60 --limit 50 --dry-run

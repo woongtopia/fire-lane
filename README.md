@@ -354,7 +354,7 @@ API 실행이 필요하면 위의 토큰·DB·마이그레이션·대기 상한�
 
 CLI에서 별도로 연결할 때는 `--model-health-check` 또는 `FIRELANE_MODEL_HEALTH_CHECK`에 검사 스크립트 경로를 지정하고 `FIRE_LANE_SEGMENT_PYTHON`과 `FIRE_LANE_SEGFORMER_MODEL`도 준비한다. 명령 인자가 환경변수보다 우선하며, 검사 연결을 선택했는데 필수 경로 설정이 비어 있으면 API 시작을 거부한다. `api-ai` 이미지는 이 세 경로와 AI Python의 공통 계약 모듈을 포함한다. PC의 별도 AI Python에는 저장소 패키지를 설치하지 않아도 된다. 검사 스크립트가 저장소의 `src/contracts/model_readiness.py`를 직접 읽는다. 일반 API 이미지·기본 PC 실행은 이 검사를 설정하지 않으면 `model=unknown`을 유지한다.
 
-기능 라우터와 분석 작업자는 아직 연결하지 않았으므로 `worker=unknown`이며 전체 health는 계속 503이다. 이 절은 사진 등록·분석 작업 API·정식 판정·GIS 통합 또는 AWS 배포 완료를 뜻하지 않는다. 현재 구현·실제 실행 여부는 [MASTER §19](docs/MASTER.md#19-영상판정-인터페이스), 실행환경 선택 이유는 DECISIONS §298을 따른다.
+기능 라우터와 분석 작업자는 아직 연결하지 않았으므로 `worker=unknown`이며 전체 health는 계속 503이다. 이 절은 사진 등록·분석 작업 API·정식 판정·GIS 통합 또는 AWS 배포 완료를 뜻하지 않는다. 현재 구현·실제 실행 여부는 [MASTER §19](docs/MASTER.md#19-영상판정-인터페이스), 실행환경 선택 이유는 DECISIONS §304을 따른다.
 
 ### Docker API에 S3 설정 추가
 
@@ -440,7 +440,7 @@ docker compose -p fire-lane -f docker-compose.yml -f infra/api/compose.storage.y
 
 2026-10-21 실제 S3 시험에 사용한 API·AI 이미지를 `firelane-api-ai:ec2-trial-20261021-95d94476736d`로 고정했다. PC의 `%TEMP%\firelane-ec2-trial-20261021-95d94476736d`에 코드·설정 110개를 담은 `source.tar.gz`, Docker 내보내기 `image.tar`, 파일 목록·기준 커밋·이미지 정보를 담은 `manifest.json`, 무결성 확인용 `SHA256SUMS`를 보관한다. 이미지 내부와 소스의 해시 비교 171개, 내보낸 이미지의 계층 20개 검증을 통과했다.
 
-이 묶음은 아직 커밋하지 않은 시험 버전이다. 다음 서버 배포부터는 [MASTER §12-8](docs/MASTER.md#12-8-배포)의 서버 배포 기준(DECISIONS §308)에 따라 커밋 SHA로 올린다. 비밀번호·AWS 인증정보·모델·사진/영상·전체 GIS 화면 자료·DB 데이터는 포함하지 않는다. 서버에서는 전송 파일의 해시를 확인하고 이미지를 등록한 뒤 위 태그를 조회해 사용한다. Docker Desktop의 이미지 인덱스 ID와 EC2의 실행 이미지 ID는 다를 수 있으며, 두 지문은 manifest에 구분했다. 현재 Compose 기본 태그 대신 아래 시험 설정의 고정 태그를 선택한다. 모델·서버 설정·DB 초기화 절차와 실제 EC2 시험 결과는 아래를 따른다. 기능 API·worker·전체 GIS 연결과 운영 배포는 미완료다.
+이 묶음은 아직 커밋하지 않은 시험 버전이다. 다음 서버 배포부터는 [MASTER §12-8](docs/MASTER.md#12-8-배포)의 서버 배포 기준(DECISIONS §314)에 따라 커밋 SHA로 올린다. 비밀번호·AWS 인증정보·모델·사진/영상·전체 GIS 화면 자료·DB 데이터는 포함하지 않는다. 서버에서는 전송 파일의 해시를 확인하고 이미지를 등록한 뒤 위 태그를 조회해 사용한다. Docker Desktop의 이미지 인덱스 ID와 EC2의 실행 이미지 ID는 다를 수 있으며, 두 지문은 manifest에 구분했다. 현재 Compose 기본 태그 대신 아래 시험 설정의 고정 태그를 선택한다. 모델·서버 설정·DB 초기화 절차와 실제 EC2 시험 결과는 아래를 따른다. 기능 API·worker·전체 GIS 연결과 운영 배포는 미완료다.
 
 ### EC2 시험 설정과 DB 초기화 순서
 
@@ -520,7 +520,7 @@ docker compose -f docker-compose.yml -f infra/api/compose.ec2.yml --profile api 
 
 EC2용 파일은 AWS 인증·설정 파일 경로를 `/dev/null`로 두고 IMDSv2로 역할을 읽는다. 버킷을 연결할 때 Terraform이 metadata 응답의 hop limit을 2로 설정한다([AWS 컨테이너 안내](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html#instancedata-data-retrieval-considerations)). 이 권한은 EC2 단위이며 API 컨테이너만의 인증 격리를 뜻하지 않는다. 같은 서버의 호스트·다른 컨테이너도 역할에 접근할 수 있어 버킷과 파일 경로를 제한한다.
 
-현재 AWS provider 6.69.1은 중지 중 회수된 공인 IP를 `associate_public_ip_address=false`로 읽어 기존 `true` 설정과의 차이로 EC2 교체를 계획할 수 있다. 이 계획은 위 `prevent_destroy` 때문에 plan 단계에서 오류로 멈춘다. 교체하지 않고 기존 서버를 시작해 공인 IP 연결을 확인한 뒤 **새 계획**을 만든다. `bootstrap.sh`는 서버의 `user_data` 바이트 그대로라 줄바꿈 하나만 바꿔도 서버 교체가 계획되므로 `tools/encoding_check.py`가 SHA-256으로 고정한다(DECISIONS §307). 변경 범위와 기존 인스턴스·디스크 보존을 확인하며 자세한 원인·실제 적용은 MASTER §12-8과 DECISIONS §297을 따른다.
+현재 AWS provider 6.69.1은 중지 중 회수된 공인 IP를 `associate_public_ip_address=false`로 읽어 기존 `true` 설정과의 차이로 EC2 교체를 계획할 수 있다. 이 계획은 위 `prevent_destroy` 때문에 plan 단계에서 오류로 멈춘다. 교체하지 않고 기존 서버를 시작해 공인 IP 연결을 확인한 뒤 **새 계획**을 만든다. `bootstrap.sh`는 서버의 `user_data` 바이트 그대로라 줄바꿈 하나만 바꿔도 서버 교체가 계획되므로 `tools/encoding_check.py`가 SHA-256으로 고정한다(DECISIONS §313). 변경 범위와 기존 인스턴스·디스크 보존을 확인하며 자세한 원인·실제 적용은 MASTER §12-8과 DECISIONS §303을 따른다.
 
 2026-10-20 기존 EC2의 API 이미지 안에서 개인 인증 파일 없이 `iam-role` 인증과 버킷 접근을 확인했다. 합성 PNG·JSON 4개의 저장·조회·삭제와 금지 경로 거부를 검증했고 실제 사진 승인 관문은 그대로 차단됐다. 시험값은 연결 3초·읽기 5초·총 2회, 파일 종류별 1,024바이트이며 운영 기본값이 아니다. 시험 객체·컨테이너·서버 작업 폴더를 정리한 뒤 EC2를 중지했다. 정식 사진 HTTP API·DB·웹의 EC2 통합 배포 시험은 아니다.
 

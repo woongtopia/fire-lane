@@ -8765,7 +8765,7 @@ GitHub #243의 실행 환경 측정에서 Python 실행 캐시를 준비한 뒤�
 
 강제자 — `tests/test_seg_graph.py`가 합성 세 갈래 0.3m 어긋남의 끝점 일치·중간 꼭짓점 보존·중복 점 제거를 검사한다. 실제 자료 재생성 결과의 끝점 일치는 이 항목의 전수 대조 기록이며 현장 도로 형상의 정확도 검증이 아니다.
 
-## 295. 기존 EC2에 관리용 SSH 보조 접속을 준비한다
+## 301. 기존 EC2에 관리용 SSH 보조 접속을 준비한다
 
 > 2026-10-20
 
@@ -8775,7 +8775,7 @@ GitHub #243의 실행 환경 측정에서 Python 실행 캐시를 준비한 뒤�
 
 강제자 — `infra/ec2-ai-test/variables.tf`의 validation이 단일 IPv4 `/32` 이외의 값을 거부하고 `security.tf`가 TCP 22번과 미설정 시 규칙 생략을 정의한다. 개인 키 보관·저장 계획 대조·실제 접속·중지 확인은 자동 강제자가 없는 수동 확인 절차다.
 
-## 296. 사진은 등록 후 5일 보관하고 결과·검토 이력은 유지한다
+## 302. 사진은 등록 후 5일 보관하고 결과·검토 이력은 유지한다
 
 > 2026-10-20
 
@@ -8785,7 +8785,7 @@ GitHub #243의 실행 환경 측정에서 Python 실행 캐시를 준비한 뒤�
 
 강제자 없음 — 이번에는 정책 문서만 반영했다. 사진 만료를 자동으로 적용하는 구현·검사는 아직 없으며 실제 만료·삭제 처리와 실패/재시도·복구 검증은 PLAN #108과 [GitHub #255](https://github.com/woongtopia/fire-lane/issues/255)의 남은 작업이다. 기존 미커밋 코드는 보존하고 실제 사진·DB·S3 객체는 변경하거나 삭제하지 않았다.
 
-## 297. EC2의 공통 저장은 서버 역할로 S3에 연결한다
+## 303. EC2의 공통 저장은 서버 역할로 S3에 연결한다
 
 > 2026-10-20
 
@@ -8797,7 +8797,7 @@ GitHub #243의 실행 환경 측정에서 Python 실행 캐시를 준비한 뒤�
 
 강제자 — `infra/ec2-ai-test/tests/storage_role.tftest.hcl`의 모의 plan 검사와 `tests/test_api_storage_config.py`·`tests/test_api_storage_credentials.py`·`tests/test_api_compose_storage.py`가 선택형 권한·명시 null·역할 provider·계정 거부·PC 설정 보존을 확인한다. Terraform 모의 검사 7개와 관련 Python 검사 179개가 통과했다. 실제 EC2 컨테이너의 역할 인증·합성 파일 처리·거부·정리·서버 중지는 수동 실행 검사로 구분하며 MASTER §12-8에 근거를 남긴다. 정식 사진 HTTP API·DB·웹 배포나 보관기간 삭제 구현의 완료로 확대하지 않는다.
 
-## 298. API 이미지는 선택형 AI 자식 실행환경을 함께 제공한다
+## 304. API 이미지는 선택형 AI 자식 실행환경을 함께 제공한다
 
 > 2026-10-21
 
@@ -8805,13 +8805,13 @@ GitHub #243의 실행 환경 측정에서 Python 실행 캐시를 준비한 뒤�
 
 `infra/api/Dockerfile`의 `api-ai` 대상에 별도 Python 3.12.15·CPU torch 2.5.1+cpu·transformers 4.57.3과 Node 24를 포함한다. API Python 3.11 경로를 덮지 않고 AI는 `/opt/ai-python`에서 실행한다. 패키지는 `requirements-ai.txt`에 고정하고 실제 모델 세 파일은 읽기 전용으로 연결한다. Docker의 [여러 빌드 단계와 대상 선택](https://docs.docker.com/build/building/multi-stage/)을 사용해 일반 API 빌드는 AI 패키지를 포함하지 않게 한다. CPU·메모리·스레드 시험 조건은 운영 사양 확정과 구분한다.
 
-기존 `ReusableSegmentationWorker`는 같은 실행환경 안의 Python 자식과 표준입출력으로 통신한다. 이 구조를 재사용하면 별도 AI 서버·HTTP 연결·새 대기열 없이 기능 API 연결에 필요한 실행 준비를 할 수 있다. 이 단계의 `compose.ai.yml`은 선택형 이미지와 모델 연결만 맡았고 기능 라우터·판정·작업 저장·health는 변경하지 않았다. 이후 model 준비 상태 연결은 §299을 따른다.
+기존 `ReusableSegmentationWorker`는 같은 실행환경 안의 Python 자식과 표준입출력으로 통신한다. 이 구조를 재사용하면 별도 AI 서버·HTTP 연결·새 대기열 없이 기능 API 연결에 필요한 실행 준비를 할 수 있다. 이 단계의 `compose.ai.yml`은 선택형 이미지와 모델 연결만 맡았고 기능 라우터·판정·작업 저장·health는 변경하지 않았다. 이후 model 준비 상태 연결은 §305을 따른다.
 
 `tools/check_ai_runtime.py`는 기존 분할과 Node 폭 계산·결과 검증을 호출하고 작업자를 종료한다. 환산 기준 폭을 모르면 null로 두며 임의 폭·통행 판정을 생성하지 않는다. 이 검사는 HTTP·DB·S3를 사용하지 않으므로 결과를 전체 서비스 연결 성공으로 보고하지 않는다. Docker 엔진 복구 후 새 AI 이미지와 일반 API 이미지 빌드가 통과했다. 새 AI 이미지에서 실제 마스킹 사진의 분할·폭 계산 호출, 잘못된 사진, 오류 뒤 정상 사진, 없는 모델의 네 경우를 확인했다. 정상 분할 결과는 기존 Windows 기준과 정확히 같았고 모든 자식 프로세스가 종료됐다. 기준 도로 폭은 미확인이므로 미터 폭·통행 판정은 null로 유지했다. 실행 조건과 기록은 MASTER §19에 남긴다.
 
 강제자 — `tests/test_ai_runtime_check.py`는 기존 함수 호출·입력/결과 오류·기준 폭 null·종료 실패를, `tests/test_api_compose_ai.py`는 선택 구성·모델 읽기 전용 연결·기존 API/DB 설정 보존을 확인한다. 새 검사 27개와 기존 API/CLI/worker 검사 120개가 Windows에서 통과했고 POSIX 전용 5개는 건너뛰었다. 로컬 Docker의 실제 실행 검증은 완료했으며, 기능 API·DB·S3를 통한 전체 통합과 EC2 배포 검증은 남아 있다.
 
-## 299. 모델 health는 실제 추론 가능 여부를 확인하고 업무 작업자와 구분한다
+## 305. 모델 health는 실제 추론 가능 여부를 확인하고 업무 작업자와 구분한다
 
 > 2026-10-21
 
@@ -8825,7 +8825,7 @@ GitHub #243의 실행 환경 측정에서 Python 실행 캐시를 준비한 뒤�
 
 **검토 후 보완(2026-10-21).** API는 검사 자식에게 PYTHONPATH를 넘기지 않으므로, 저장소 패키지가 없는 PC의 별도 AI Python에서는 검사 스크립트의 `contracts` import가 실패해 model이 항상 `unavailable`(`probe_response_invalid`)로 보였다. API 쪽에서 경로를 넘기면 Docker에서 Python 3.11 site-packages가 3.12 AI Python에 섞일 수 있어 그 방식은 쓰지 않는다. 스크립트가 패키지를 import하지 못할 때만 저장소의 같은 정본 파일 `src/contracts/model_readiness.py`를 경로로 읽는다. `sys.path`는 바꾸지 않는다(`tests/test_layering.py`). `tests/test_model_readiness.py`가 site-packages·PYTHONPATH를 뺀 인터프리터에서 실제 CLI를 실행해 확인한다.
 
-## 300. 유지보수 로그는 기존 요청 번호와 고정 실패 코드를 연결한다
+## 306. 유지보수 로그는 기존 요청 번호와 고정 실패 코드를 연결한다
 
 > 2026-10-21
 
@@ -8837,9 +8837,9 @@ GitHub #243의 실행 환경 측정에서 Python 실행 캐시를 준비한 뒤�
 
 강제자 — `tests/test_api_common.py`, `tests/test_api_health.py`, `tests/test_api_model_health.py`, `tests/test_model_readiness.py`, `tests/test_api_storage_audit.py`가 오류 구분·요청 번호·비밀값 비노출·실패 후 처리 흐름을 확인한다. 실제 자식 CLI의 모델 누락도 HTTP 감사 기록까지 확인했다. 저장·정리 검사는 DB/S3 대역을 사용했으며 이번 로그 보완에서 실제 DB·S3·EC2를 실행하지 않았다. 이 변경은 #252의 processing_event·클라이언트 KPI 수집이나 전체 통합 완료가 아니다.
 
-**로컬 인프라 문서 통합 준비(2026-10-21, 미커밋).** `origin/dev`의 `48dc9a80`을 기준으로 만든 분리 작업폴더에 원본 `part/infra`의 `1b473052` 대비 미커밋 문서 변경만 합쳤다. 원본 파일은 보존했다. README·PLAN·DECISIONS·API 명세 09의 같은 문단에 S3와 모델 준비 상태 설명이 겹쳐 수동으로 통합했고, 이미 dev에 병합된 #307 실행 보완과 GIS·3D 기록을 유지했다. 결정 번호는 dev의 도로 형상 §294를 유지하고 SSH·사진 보관·EC2 역할을 §295~297, 후속 AI 실행환경·모델 health·로그 보완을 §298~300으로 조정해 출처별 참조를 갱신했다. 사진 5일 정책과 과거 EC2 시험 기록을 보존하되 자동 만료 삭제나 새 구성의 실제 DB/S3·EC2 통합 실행을 완료로 바꾸지 않았다. 로컬 문단 충돌의 해결 기록이며 아직 해결 커밋·PR·원격 충돌 이슈·발생 ID는 없다. PR 준비 때 MASTER §12-4에 따라 원격 등록과 실제 검사 결과를 연결한다. 이어 공통 CLI의 S3와 모델 검사 등록을 함께 유지하고 PC·EC2 Compose 조합을 검증했다. 통합 이미지의 실제 HTTP·임시 DB·모델 및 STS/S3 대역 검사 결과는 MASTER §19의 같은 날짜 로컬 통합 기록을 따른다. 이 후속 확인으로 실제 S3·EC2 배포나 기능 API 통합을 완료 처리하지 않는다.
+**로컬 인프라 문서 통합 준비(2026-10-21, 미커밋).** `origin/dev`의 `48dc9a80`을 기준으로 만든 분리 작업폴더에 원본 `part/infra`의 `1b473052` 대비 미커밋 문서 변경만 합쳤다. 원본 파일은 보존했다. README·PLAN·DECISIONS·API 명세 09의 같은 문단에 S3와 모델 준비 상태 설명이 겹쳐 수동으로 통합했고, 이미 dev에 병합된 #307 실행 보완과 GIS·3D 기록을 유지했다. 결정 번호는 dev의 도로 형상 §294를 유지하고 SSH·사진 보관·EC2 역할을 §295~297, 후속 AI 실행환경·모델 health·로그 보완을 §298~300으로 조정해 출처별 참조를 갱신했다. 같은 날 최신 dev(§295~300)를 반영하면서 이 결정들을 dev 다음 번호로 다시 옮겨 지금은 §301~303·§304~306이다. 사진 5일 정책과 과거 EC2 시험 기록을 보존하되 자동 만료 삭제나 새 구성의 실제 DB/S3·EC2 통합 실행을 완료로 바꾸지 않았다. 로컬 문단 충돌의 해결 기록이며 아직 해결 커밋·PR·원격 충돌 이슈·발생 ID는 없다. PR 준비 때 MASTER §12-4에 따라 원격 등록과 실제 검사 결과를 연결한다. 이어 공통 CLI의 S3와 모델 검사 등록을 함께 유지하고 PC·EC2 Compose 조합을 검증했다. 통합 이미지의 실제 HTTP·임시 DB·모델 및 STS/S3 대역 검사 결과는 MASTER §19의 같은 날짜 로컬 통합 기록을 따른다. 이 후속 확인으로 실제 S3·EC2 배포나 기능 API 통합을 완료 처리하지 않는다.
 
-## 301. DB 백업은 컨테이너 안 pg_dump로 받고 네트워크 없는 임시 DB에 복원해 대조한다
+## 307. DB 백업은 컨테이너 안 pg_dump로 받고 네트워크 없는 임시 DB에 복원해 대조한다
 
 > 2026-10-21
 
@@ -8853,7 +8853,7 @@ GitHub #243의 실행 환경 측정에서 Python 실행 캐시를 준비한 뒤�
 
 **검토 후 보완(2026-10-21).** `docker run`은 컨테이너를 만든 뒤 시작에 실패하거나 시간 초과돼도 실패를 돌려주는데, 처음 구현은 이때 임시 컨테이너를 지우지 않고 `container_removed=true`로 기록했다. 이 이름은 실행마다 새로 만들므로 결과와 관계없이 지우고 이름으로 다시 조회한 결과만 기록한다. 대조가 통과해도 제거를 확인하지 못하면 "임시 DB는 지웠습니다"·종료 코드 0 대신 남은 컨테이너의 확인·삭제 명령과 종료 코드 1을 낸다. `tests/test_db_backup.py`가 시작 실패·시간 초과 뒤 제거, 제거 실패의 `false` 기록과 안내, 대조 통과 뒤 제거 실패의 종료 코드 1을 확인한다.
 
-## 302. 시험 토큰은 기존 토큰 파일 형식으로 발급·폐기하고 만료시각을 반드시 받는다
+## 308. 시험 토큰은 기존 토큰 파일 형식으로 발급·폐기하고 만료시각을 반드시 받는다
 
 > 2026-10-21
 
@@ -8863,7 +8863,7 @@ GitHub #243의 실행 환경 측정에서 Python 실행 캐시를 준비한 뒤�
 
 강제자 — `tests/test_api_tokens.py`가 발급 원문이 실제 인증기를 통과하는지, 만료·역할·데이터셋 검사, 실패 때 파일 불변, 저장소 경로 거부, 폐기 뒤 401, 지문이 다른 원문 파일 보존, 목록의 지문 비노출과 잠금을 확인한다.
 
-## 303. 설정 오류는 실행 전 점검과 시작 단계 이름으로 원인을 알린다
+## 309. 설정 오류는 실행 전 점검과 시작 단계 이름으로 원인을 알린다
 
 > 2026-10-21
 
@@ -8875,7 +8875,7 @@ API CLI는 실패한 단계(`token_file`·`storage_config`·`model_settings`·`a
 
 **검토 후 보완(2026-10-21).** 처음에는 점검의 Compose 프로젝트 이름 기본값을 `fire-lane`으로 고정해, 폴더 이름이 다른 복사본·worktree에서 `docker compose`가 실제로 쓰는 프로젝트가 아니라 다른 폴더의 컨테이너·DB 볼륨을 보고했다. 루트 Compose에 `name:`을 넣으면 폴더 이름이 다른 기존 사용자의 볼륨이 바뀌므로 넣지 않는다. 대신 점검이 같은 파일 조합의 `docker compose config --no-interpolate --format json`에서 `-p` 없는 Compose가 고른 `name`을 받는다. 중간에 만든 직접 해석은 `.env`의 행 끝 주석·`export`·변수 치환을 Compose와 다르게 읽어 다른 프로젝트를 볼 수 있었으므로 쓰지 않는다. `--no-interpolate`라 선택 구성의 필수 변수가 비어 있어도 이름은 얻는다. 이름을 얻지 못하면 WARN으로 알리고 컨테이너·볼륨 확인을 건너뛴다. 고른 이름과 출처는 `compose_project`로 보여 준다. `tests/test_infra_preflight.py`가 Compose가 준 이름의 사용, `--project` 우선, 확인 실패 처리와 실제 Compose의 `.env` 주석·`export`·치환·셸 환경변수 해석(Docker가 없으면 건너뜀)을 확인한다.
 
-## 304. 같은 포트에 응답하는 서버가 있으면 새 서버를 시작하지 않는다
+## 310. 같은 포트에 응답하는 서버가 있으면 새 서버를 시작하지 않는다
 
 > 2026-10-21
 
@@ -8887,7 +8887,7 @@ API CLI는 실패한 단계(`token_file`·`storage_config`·`model_settings`·`a
 
 **검토 후 보완(2026-10-21).** 코드 지문만 비교하면 GIS 웹 모드와 `--scene3d`(둘 다 기본 8000)나 다른 worktree의 서버도 "같은 코드"로 판정해 `/scene3d/`가 404인 서버를 그대로 쓰라고 안내했다. 헤더에 모드와 작업 폴더 지문을 더하고(경로 원문은 보내지 않음) 다른 모드·다른 폴더를 따로 알린다. 모드·폴더 표시가 없는 이전 판은 다른 코드 판으로 본다. `tests/test_serve_port_guard.py`가 실제 3D 처리기의 모드 구분, 다른 폴더 판정과 3D용 실행 안내를 확인한다. 공통 API의 기존 서버 확인은 SSH·TLS처럼 HTTP가 아닌 응답의 `BadStatusLine`(HTTPException)을 잡지 않아 안내 대신 traceback으로 끝났다. `serve.py`처럼 HTTP가 아닌 서비스로 분류해 포트 안내를 낸다. `tests/test_api_cli.py`가 SSH 배너를 보내는 리스너로 확인한다.
 
-## 305. Compose 웹은 3D 보기 화면을 같은 주소로 제공하고 촬영 저장은 맡지 않는다
+## 311. Compose 웹은 3D 보기 화면을 같은 주소로 제공하고 촬영 저장은 맡지 않는다
 
 > 2026-10-21
 
@@ -8897,7 +8897,7 @@ API CLI는 실패한 단계(`token_file`·`storage_config`·`model_settings`·`a
 
 강제자 — `tests/test_api_web_scene3d.py`가 실제 Compose 해석의 읽기 전용 연결과 금지 경로, 계약 목록 일치, 링크·목록 차단과 헤더, 저장 안내 JSON을 확인한다. 실제 nginx 응답과 헤드리스 Chrome의 WebGL 렌더링은 MASTER §18-9에 남기며 사용자 PC GPU 확인과는 구분한다.
 
-## 306. 남은 파일 재처리는 운영자가 값을 정해 실행하고 먼저 대상 수를 센다
+## 312. 남은 파일 재처리는 운영자가 값을 정해 실행하고 먼저 대상 수를 센다
 
 > 2026-10-21
 
@@ -8909,7 +8909,7 @@ API CLI는 실패한 단계(`token_file`·`storage_config`·`model_settings`·`a
 
 **검토 후 보완(2026-10-21).** `compensate()`는 S3 삭제 실패를 예외 대신 `cleanup_failed`로 돌려주므로, 처음 구현은 AWS 인증 만료로 모든 파일이 실패해도 `outcome=completed`·종료 코드 0으로 끝났다. `cleanup_failed`가 한 건이라도 있으면 `outcome=partial`·종료 코드 1과 재실행 안내를 낸다. 처리 중인 요청이 잡은 `deferred`는 실패가 아니므로 종료 코드 0을 유지하고 안내만 한다. `tests/test_storage_reconcile.py`가 확인한다.
 
-## 307. EC2 시작 스크립트는 배포된 바이트 그대로 고정한다
+## 313. EC2 시작 스크립트는 배포된 바이트 그대로 고정한다
 
 > 2026-10-21
 
@@ -8919,7 +8919,7 @@ API CLI는 실패한 단계(`token_file`·`storage_config`·`model_settings`·`a
 
 **검토 후 보완(2026-10-21).** 바이트 고정은 이 파일의 교체만 막는다. provider 6.69.1이 중지 중 공인 IP 차이로 만드는 교체 계획처럼 다른 원인의 교체도 같은 루트 EBS(`delete_on_termination=true`)의 DB 볼륨과 서버 백업을 지운다. 그래서 `aws_instance.ai_test`에 `lifecycle { prevent_destroy = true }`를 두어 교체·삭제 계획을 적용 전 plan 단계에서 멈춘다. 서버를 실제로 폐기할 때만 이 보호를 지우는 변경을 따로 검토한다. Terraform state는 담당자 PC에만 있어 다른 PC의 apply는 서버를 한 벌 더 만든다. 원격 state 도입은 정하지 않았으며 README에 담당자만 실행한다고 적는다. 강제자 — `tests/test_ec2_ai_test.py`가 보호 블록을, 분리 사본의 `terraform validate`와 기존 모의 검사 7개가 구성 유효성을 확인했다. 실제 서버 state에 대한 plan은 실행하지 않았다.
 
-## 308. 서버에는 커밋 기준으로 배포하고 시험 서버는 dev, 발표 서버는 main 태그를 올린다
+## 314. 서버에는 커밋 기준으로 배포하고 시험 서버는 dev, 발표 서버는 main 태그를 올린다
 
 > 2026-10-21
 
@@ -8931,7 +8931,7 @@ API CLI는 실패한 단계(`token_file`·`storage_config`·`model_settings`·`a
 | 이미지·기록 | 그 커밋을 새로 받은 깨끗한 폴더에서 빌드하고 태그에 커밋 SHA 12자리를 넣는다. 배포 일시·SHA·이미지 ID를 서버 기준 폴더의 manifest에 남긴다. |
 | 반영 순서 | 같은 커밋으로 로컬 `docker compose config`와 health를 먼저 확인한다. 서버에서는 `tools/db_backup.py`로 백업하고 `restore-check`로 복원을 확인한 뒤 Alembic 업그레이드, 권한 검사, health 순서로 반영한다. 실패하면 이전 이미지 태그와 백업으로 되돌린다. |
 | 설정 | 시험값과 발표용 값은 서로 다른 설정 파일로 둔다. 발표 서버로 바꿀 때 시험 토큰과 시험 상한을 교체한다. |
-| 접속 | 방화벽은 관리자 회선 IP의 SSH 하나만 연다(§295). 팀원은 각자 PC의 키로 SSH 터널을 연다. 외부 공개(HTTPS)는 정하지 않았다. Terraform은 담당자 PC에서만 실행한다(§307). |
+| 접속 | 방화벽은 관리자 회선 IP의 SSH 하나만 연다(§301). 팀원은 각자 PC의 키로 SSH 터널을 연다. 외부 공개(HTTPS)는 정하지 않았다. Terraform은 담당자 PC에서만 실행한다(§313). |
 | Pages | 정식 화면은 `main`, `/dev/`는 dev 미리보기로 유지한다. `github-pages` 환경의 배포 허용 브랜치는 `main`·`dev`뿐이다. 브랜치가 없는 `gis` 허용이 남아 있어, 그 이름의 브랜치를 만들면 검토 없이 정식 사이트에 배포할 수 있었다. 같은 날 사용자 요청으로 삭제했다. |
 
 강제자 없음 — 운영 권고다. Pages의 main 고정과 `/dev/` 경로는 기존 `tests/test_pages_preservation.py`가 확인한다. 서버 배포 기준과 환경의 허용 브랜치는 자동 검사가 없다. 삭제 뒤 GitHub API로 허용 브랜치가 `dev`·`main` 두 개임을 확인했다.
