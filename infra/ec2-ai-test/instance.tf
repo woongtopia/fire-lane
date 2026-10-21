@@ -44,6 +44,11 @@ resource "aws_instance" "ai_test" {
     aws_iam_role_policy_attachment.ssm,
     aws_vpc_security_group_egress_rule.https,
   ]
+
+  # 교체·삭제는 DB 볼륨과 서버 백업이 있는 루트 EBS도 지운다. 교체 계획은 적용 전에 멈춘다.
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 output "instance_id" {

@@ -218,6 +218,64 @@ def test_restore_failure_still_removes_temp_container(out_dir, fake_dump, capsys
     assert json.loads(result_file.read_text(encoding="ascii"))["reason"] == "restore_failed"
 
 
+@pytest.mark.parametrize("failure", ["exit", "timeout"])
+def test_failed_temp_start_still_removes_the_created_container(out_dir, fake_dump, capsys, failure):
+    """docker run은 컨테이너를 Created로 남긴 채 실패하거나 시간 초과될 수 있다."""
+    directory = make_backup(out_dir, fake_dump)
+    docker = FakeDocker(fail={"run"} if failure == "exit" else None)
+
+    def runner(args, **kwargs):
+        if failure == "timeout" and args[1] == "run":
+            docker.calls.append(list(args))
+            raise subprocess.TimeoutExpired(args, 120)
+        return docker(args, **kwargs)
+
+    with pytest.raises(db_backup.ToolError) as caught:
+        db_backup.restore_check(directory, docker=db_backup.Docker(runner))
+    assert caught.value.stage == "start_temp"
+    assert docker.removed
+    assert [call[1] for call in docker.calls][-2:] == ["rm", "ps"]
+    assert "container_removed=true" in capsys.readouterr().out
+
+
+def test_container_left_behind_is_not_reported_as_removed(out_dir, fake_dump, capsys):
+    directory = make_backup(out_dir, fake_dump)
+    docker = FakeDocker(fail={"run"})
+
+    def runner(args, **kwargs):
+        if args[1] == "rm":
+            docker.calls.append(list(args))
+            return subprocess.CompletedProcess(args, 1, b"", b"synthetic")
+        return docker(args, **kwargs)
+
+    with pytest.raises(db_backup.ToolError):
+        db_backup.restore_check(directory, docker=db_backup.Docker(runner))
+    output = capsys.readouterr()
+    assert "container_removed=false" in output.out
+    assert "docker rm -f firelane-restore-check-" in output.err
+
+
+def test_verified_restore_with_leftover_container_does_not_exit_successfully(
+        out_dir, fake_dump, capsys, monkeypatch):
+    """대조가 통과해도 임시 DB 정리를 확인하지 못하면 '지웠습니다'·종료 코드 0을 내지 않는다."""
+    directory = make_backup(out_dir, fake_dump)
+    docker = FakeDocker(snapshots=[snapshot_bytes()])
+
+    def runner(args, **kwargs):
+        if args[1] == "rm":
+            return subprocess.CompletedProcess(args, 1, b"", b"synthetic")
+        return docker(args, **kwargs)
+
+    real = db_backup.restore_check
+    monkeypatch.setattr(db_backup, "restore_check",
+                        lambda path, image=None: real(path, image, docker=db_backup.Docker(runner)))
+    code = db_backup.main(["restore-check", "--backup-dir", str(directory)])
+    output = capsys.readouterr()
+    assert code == 1
+    assert "outcome=verified" in output.out and "container_removed=false" in output.out
+    assert "임시 DB는 지웠습니다" not in output.err and "실패로 끝냅니다" in output.err
+
+
 @pytest.mark.parametrize("damage", ["size", "hash", "format"])
 def test_damaged_backup_is_not_restored(out_dir, fake_dump, damage):
     directory = make_backup(out_dir, fake_dump)

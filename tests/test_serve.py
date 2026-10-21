@@ -62,7 +62,7 @@ def _status(url: str) -> int:
 def no_existing_dev_server(monkeypatch):
     """main 검사가 이 PC에서 실행 중인 다른 서버(8000 등)에 영향받지 않게 한다.
     같은 포트 감지 자체는 tests/test_serve_port_guard.py가 확인한다."""
-    monkeypatch.setattr(serve, "find_existing_server", lambda port: None)
+    monkeypatch.setattr(serve, "find_existing_server", lambda port, mode: None)
 
 
 @pytest.fixture()

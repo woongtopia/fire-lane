@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import http.server
+import io
 import json
 import os
 import socket
 import threading
+import urllib.error
 from types import SimpleNamespace
 
 import psycopg
@@ -288,6 +291,38 @@ def test_existing_server_on_same_port_blocks_new_api(option):
             cli.bind_listener("127.0.0.1", port)
         assert caught.value.port == port
         assert caught.value.listener in {"unknown_listener", "other_http_server"}
+    finally:
+        old.close()
+
+
+class _RaisingOpener:
+    def __init__(self, error):
+        self.error = error
+
+    def open(self, url, timeout=None):
+        raise self.error
+
+
+class _BrokenBody(io.BytesIO):
+    def read(self, *args):
+        raise http.client.IncompleteRead(b"")
+
+
+@pytest.mark.parametrize("make_error", [
+    # SSH·TLS처럼 HTTP가 아닌 응답의 상태 줄. 실제 소켓으로 재현하면 연결 리셋(OSError)이
+    # 먼저 올 수 있어 수정 전 코드도 통과하므로 예외를 직접 일으킨다.
+    lambda: http.client.BadStatusLine("SSH-2.0-OpenSSH_9.6"),
+    # 오류 응답의 본문을 읽다 끊긴 경우. HTTPError 처리 안의 read도 같은 안내로 끝나야 한다.
+    lambda: urllib.error.HTTPError("http://127.0.0.1/", 400, "Bad Request", None, _BrokenBody()),
+], ids=["bad_status_line", "error_body_cut"])
+def test_non_http_reply_on_port_is_reported_instead_of_traceback(monkeypatch, make_error):
+    old = _listener("default")  # 연결 확인만 통과시키는 대기 소켓
+    monkeypatch.setattr(cli.urllib.request, "build_opener", lambda *handlers: _RaisingOpener(make_error()))
+    try:
+        assert cli.existing_listener(old.getsockname()[1]) == "unknown_listener"
+        with pytest.raises(cli.PortInUseError) as caught:
+            cli.bind_listener("127.0.0.1", old.getsockname()[1])
+        assert caught.value.listener == "unknown_listener"
     finally:
         old.close()
 

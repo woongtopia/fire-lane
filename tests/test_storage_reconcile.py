@@ -57,8 +57,22 @@ def test_run_reuses_storage_reconcile_with_operator_values(factory, monkeypatch,
                                    "--storage-config", str(tmp_path / "storage.json")])
     assert code == 0
     assert calls == {"dataset": "real", "older_than": timedelta(minutes=30), "limit": 10}
+    output = capsys.readouterr()
     assert "outcome=completed dataset=real older_than_minutes=30 limit=10 processed=3 deferred=1 discarded=2" \
-        in capsys.readouterr().out
+        in output.out
+    assert "deferred" in output.err  # 미룬 건은 실패가 아니지만 알려 준다
+
+
+def test_cleanup_failures_are_not_reported_as_success(factory, monkeypatch, tmp_path, capsys):
+    """S3 인증 만료 등으로 정리가 실패하면 compensate는 예외 없이 cleanup_failed를 돌려준다."""
+    storage = SimpleNamespace(reconcile=lambda dataset, *, older_than, limit: {"cleanup_failed": 2, "discarded": 1})
+    monkeypatch.setattr(storage_reconcile, "load_object_storage", lambda path, f: storage)
+    code = storage_reconcile.main(["--dataset", "simulation", "--older-than-minutes", "60", "--limit", "5",
+                                   "--storage-config", str(tmp_path / "storage.json")])
+    assert code == 1
+    output = capsys.readouterr()
+    assert "outcome=partial" in output.out and "cleanup_failed=2" in output.out
+    assert "2건은 S3에서 지우지 못했습니다" in output.err
 
 
 @pytest.mark.parametrize("args", [

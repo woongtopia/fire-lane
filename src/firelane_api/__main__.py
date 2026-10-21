@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import logging
 import os
@@ -99,11 +100,13 @@ def existing_listener(port: int, *, timeout: float = 1.0) -> str | None:
         return None
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
-        with opener.open(f"http://127.0.0.1:{port}{API_PREFIX}/health", timeout=2) as response:
-            status, headers, body = response.status, response.headers, response.read(4096)
-    except urllib.error.HTTPError as error:
-        status, headers, body = error.code, error.headers, error.read(4096)
-    except (OSError, ValueError):
+        try:
+            with opener.open(f"http://127.0.0.1:{port}{API_PREFIX}/health", timeout=2) as response:
+                status, headers, body = response.status, response.headers, response.read(4096)
+        except urllib.error.HTTPError as error:
+            status, headers, body = error.code, error.headers, error.read(4096)
+    # HTTP가 아닌 서비스(SSH·TLS 등)의 응답은 BadStatusLine 같은 HTTPException으로 온다.
+    except (OSError, ValueError, http.client.HTTPException):
         return "unknown_listener"
     if status == 401 and str(headers.get(REQUEST_ID_HEADER, "")).startswith("req-"):
         try:

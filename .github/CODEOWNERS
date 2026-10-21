@@ -106,6 +106,7 @@
 /tests/test_infra_preflight.py @diyon13  # !strict
 /tools/storage_reconcile.py @diyon13  # !strict
 /tests/test_storage_reconcile.py @diyon13  # !strict
+/tests/test_ec2_ai_test.py  @diyon13  # !strict
 /tests/test_db_tools.py     @diyon13  # !strict
 /tests/test_tools_are_wired.py @diyon13  # !strict
 /tools/dev_review_check.cjs @diyon13  # !strict

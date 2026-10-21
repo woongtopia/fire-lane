@@ -7,6 +7,7 @@ accuracy. No photograph, prediction, width, or passability is saved or returned.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import io
 import json
 import os
@@ -15,7 +16,18 @@ from pathlib import Path
 
 import segment_photo
 
-from contracts.model_readiness import MODEL_READINESS_SCHEMA
+try:
+    from contracts.model_readiness import MODEL_READINESS_SCHEMA
+except ImportError:
+    # A separate PC AI Python does not have the repository packages installed; the
+    # api-ai image copies them. Load the same canonical file by path instead of
+    # changing sys.path (tests/test_layering.py forbids that).
+    _spec = importlib.util.spec_from_file_location(
+        "_firelane_model_readiness",
+        Path(__file__).resolve().parents[1] / "src" / "contracts" / "model_readiness.py")
+    _contract = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_contract)
+    MODEL_READINESS_SCHEMA = _contract.MODEL_READINESS_SCHEMA
 
 
 def check_ready(model_dir: Path) -> str:

@@ -502,7 +502,6 @@ def restore_check(directory: Path, image: str | None = None,
         raise ToolError("load", "image_unknown", "--image로 같은 PostgreSQL 이미지를 지정하세요.")
     name = f"firelane-restore-check-{secrets.token_hex(4)}"
     started = time.monotonic()
-    created = False
     result: dict = {
         "backup_id": manifest.get("backup_id"), "checked_at": utc_now(), "temp_container": name,
         "image": image, "network": "none", "storage": "tmpfs",
@@ -519,7 +518,6 @@ def restore_check(directory: Path, image: str | None = None,
             "임시 PostgreSQL을 시작하지 못했습니다. 같은 이미지가 이 PC에 있는지 확인하세요"
             "(--pull never로 내려받지 않습니다).", diagnostics=directory, timeout=120,
         )
-        created = True
         _wait_ready(docker, name)
         roles = roles_for_restore((directory / ROLES_NAME).read_bytes())
         docker.check(
@@ -560,7 +558,9 @@ def restore_check(directory: Path, image: str | None = None,
             result.update(outcome="failed", stage="restore_check", reason=type(exc).__name__)
         raise
     finally:
-        result["container_removed"] = _remove_temp(docker, name) if created else True
+        # docker run은 컨테이너를 만든 뒤 시작에 실패하거나 시간 초과돼도 실패를 돌려준다.
+        # 이 이름은 이번 실행만 쓰므로 결과와 관계없이 지우고 남았는지 다시 조회한다.
+        result["container_removed"] = _remove_temp(docker, name)
         result["elapsed_s"] = round(time.monotonic() - started, 1)
         _write_result(directory, result)
         summary = result.get("summary") or {}
@@ -568,6 +568,9 @@ def restore_check(directory: Path, image: str | None = None,
              stage=result.get("stage"), reason=result.get("reason"), tables=summary.get("table_count"),
              rows=summary.get("row_total"), mismatches=result.get("mismatch_count"),
              container_removed=result["container_removed"])
+        if not result["container_removed"]:
+            say(f"임시 DB 컨테이너 {name}이 지워졌는지 확인하지 못했습니다. "
+                f"docker ps -a --filter label={TEMP_LABEL}로 확인하고 남아 있으면 docker rm -f {name}으로 지우세요.")
     return result
 
 
@@ -633,6 +636,10 @@ def main(argv: list[str] | None = None) -> int:
         say("중단했습니다. 위의 event 줄로 정리 결과를 확인하세요.")
         return 130
     if result["outcome"] == "verified":
+        if not result["container_removed"]:
+            # 대조는 통과했어도 정리를 확인하지 못한 실행을 성공으로 끝내지 않는다.
+            say("복원 대조는 통과했지만 임시 DB 정리를 확인하지 못해 실패로 끝냅니다(위 안내).")
+            return 1
         say("복원 확인 통과: 행 수·내용 지문·구조·권한이 백업 원본과 같습니다. 임시 DB는 지웠습니다.")
         return 0
     if result["outcome"] == "restored_unverified":

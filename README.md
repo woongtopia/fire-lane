@@ -206,7 +206,7 @@ uv run --no-sync python tools/infra_preflight.py --check-db                 # �
 uv run --no-sync python tools/infra_preflight.py --with storage --with ai   # S3·선택형 AI도 쓸 때
 ```
 
-Docker 엔진과 선택한 Compose 파일 조합, `.secrets`의 DB 비밀번호 파일 형식·토큰 파일 검증과 유효 토큰 수, S3 설정 형식과 임시 인증 파일, 대기 상한·AI 모델 경로, API(8001)·웹(8080)·DB(15432) 포트를 누가 쓰는지, 기존 DB 볼륨 존재를 본다. `--check-db`는 조회 전용 계정으로 적용된 마이그레이션 번호와 저장소의 최신 번호를 대조한다. 결과는 `[PASS]`·`[WARN]`·`[FAIL]`과 고치는 방법이며 FAIL이 있으면 종료 코드 1이다. `config --quiet` 통과나 이 점검의 PASS가 인증·S3 접근·실제 실행 성공을 증명하지는 않는다. 포트를 Docker 밖 프로그램이 쓰고 있으면 옛 개발 서버일 수 있으니 확인하고 임의로 종료하지 않는다.
+Docker 엔진과 선택한 Compose 파일 조합, `.secrets`의 DB 비밀번호 파일 형식·토큰 파일 검증과 유효 토큰 수, S3 설정 형식과 임시 인증 파일, 대기 상한·AI 모델 경로, API(8001)·웹(8080)·DB(15432) 포트를 누가 쓰는지, 기존 DB 볼륨 존재를 본다. `--check-db`는 조회 전용 계정으로 적용된 마이그레이션 번호와 저장소의 최신 번호를 대조한다. 컨테이너·볼륨은 `-p` 없는 `docker compose`가 고르는 프로젝트 이름(`COMPOSE_PROJECT_NAME`·`.env`·저장소 폴더 이름을 Compose가 해석한 결과)을 Compose에게 직접 받아 보고 첫 줄 `compose_project`에 표시한다. 다른 이름으로 실행 중이면 `--project`로 지정한다. 결과는 `[PASS]`·`[WARN]`·`[FAIL]`과 고치는 방법이며 FAIL이 있으면 종료 코드 1이다. `config --quiet` 통과나 이 점검의 PASS가 인증·S3 접근·실제 실행 성공을 증명하지는 않는다. 포트를 Docker 밖 프로그램이 쓰고 있으면 옛 개발 서버일 수 있으니 확인하고 임의로 종료하지 않는다.
 
 ### 기능 담당자의 공통 API 연결 순서
 
@@ -253,7 +253,7 @@ uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json --
 
 Docker에서 연결하려면 아래 **Docker API에 S3 설정 추가** 절의 선택형 Compose 파일을 함께 지정한다. 전체 사용자 `.aws` 폴더나 장기 접근 키를 이미지에 넣지 않는다.
 
-업로드 뒤 DB 등록이 끝나지 않아 장부에 남은 파일은 `tools/storage_reconcile.py`로 다시 정리한다. 기준 경과시간·처리 개수는 운영값이 정해지지 않아 매번 지정하며, 먼저 `--dry-run`으로 대상 수를 확인한다. dry-run은 S3에 접속하지 않는다. 업무가 확정된 파일과 처리 중인 요청의 파일은 지우지 않으며 사진 5일 보관의 만료 삭제와는 별개다.
+업로드 뒤 DB 등록이 끝나지 않아 장부에 남은 파일은 `tools/storage_reconcile.py`로 다시 정리한다. 기준 경과시간·처리 개수는 운영값이 정해지지 않아 매번 지정하며, 먼저 `--dry-run`으로 대상 수를 확인한다. dry-run은 S3에 접속하지 않는다. 업무가 확정된 파일과 처리 중인 요청의 파일은 지우지 않으며 사진 5일 보관의 만료 삭제와는 별개다. 실제 실행에서 S3 삭제에 실패한 파일(`cleanup_failed`)이 한 건이라도 있으면 `outcome=partial`과 종료 코드 1로 끝난다. AWS 로그인·S3 권한을 확인한 뒤 같은 명령을 다시 실행한다. 처리 중인 요청이 잡은 파일(`deferred`)은 실패가 아니며 다음 실행에서 다시 본다.
 
 ```powershell
 uv run --no-sync python tools/storage_reconcile.py --dataset simulation --older-than-minutes 60 --limit 50 --dry-run
@@ -311,6 +311,8 @@ uv run --no-sync python tools/db_backup.py backup --project fire-lane --out-dir 
 uv run --no-sync python tools/db_backup.py restore-check --backup-dir <위에서 출력한 백업 폴더>
 ```
 
+`--project`는 DB를 실행한 Compose 프로젝트 이름이다. 저장소 폴더 이름이 `fire-lane`이 아니면 위의 실행 전 점검이 `compose_project` 줄에 보여 주는 이름을 쓴다.
+
 백업 폴더에는 `firelane.dump`(custom 형식), 비밀번호를 뺀 계정 정의 `roles.sql`, `manifest.json`, `SHA256SUMS`가 생긴다. manifest는 백업 전후의 표별 행 수·행 내용 지문, 스키마·표·열·제약·인덱스·소유자·권한, 계정 속성과 마이그레이션 번호를 담는다. 전후가 다르면 백업 중 쓰기가 있었다는 뜻이라 `source_stable=false`로 남기고 복원 대조 기준으로 쓰지 않는다. `restore-check`는 파일 지문을 먼저 확인해 손상·변조된 백업을 복원하지 않고, 임시 DB에 계정 정의→`pg_restore`(한 트랜잭션, 첫 오류에서 중단)를 적용해 같은 항목을 대조한다. 결과는 같은 폴더의 `restore-check-*.json`과 `event=db_restore_check` 줄에 남고 임시 컨테이너는 성공·실패와 관계없이 지운 뒤 남지 않았는지 다시 확인한다. pg_dump·psql 오류 원문은 화면 대신 백업 폴더의 `diagnostics.log`에만 남는다.
 
 EC2처럼 프로젝트 가상환경이 없는 서버는 기본 `python3`(3.9 이상)로 실행한다. 이 도구는 표준 라이브러리와 docker CLI만 쓴다. 코드 폴더 밖의 백업 위치를 root 전용으로 만든 뒤 `sudo env PYTHONPATH=src python3 -B tools/db_backup.py backup --project <서버 Compose 프로젝트> --out-dir <백업 폴더>`처럼 실행한다.
@@ -350,7 +352,7 @@ API 실행이 필요하면 위의 토큰·DB·마이그레이션·대기 상한�
 
 같은 모델을 health 조회마다 다시 읽지 않도록 성공·실패 결과를 검사 완료 후 30초 동안 재사용한다. 따라서 모델 파일이나 실행환경이 바뀌어도 상태 반영이 최대 30초 늦을 수 있다. 첫 요청과 캐시 만료 뒤 요청에서 모델 검사 한 번의 대기 상한은 30초다. 이는 로컬 준비 점검값이며 분석 요청의 5초 KPI가 아니다. 검사가 끝나면 모델을 메모리에 유지하지 않으므로 다음 사진 분석은 별도로 모델을 준비한다. 합성 이미지의 성공은 모델 실행 가능 여부만 뜻하며 사진 정확도나 통행 판정의 증거가 아니다.
 
-CLI에서 별도로 연결할 때는 `--model-health-check` 또는 `FIRELANE_MODEL_HEALTH_CHECK`에 검사 스크립트 경로를 지정하고 `FIRE_LANE_SEGMENT_PYTHON`과 `FIRE_LANE_SEGFORMER_MODEL`도 준비한다. 명령 인자가 환경변수보다 우선하며, 검사 연결을 선택했는데 필수 경로 설정이 비어 있으면 API 시작을 거부한다. `api-ai` 이미지는 이 세 경로와 AI Python의 공통 계약 모듈을 포함한다. 일반 API 이미지·기본 PC 실행은 이 검사를 설정하지 않으면 `model=unknown`을 유지한다.
+CLI에서 별도로 연결할 때는 `--model-health-check` 또는 `FIRELANE_MODEL_HEALTH_CHECK`에 검사 스크립트 경로를 지정하고 `FIRE_LANE_SEGMENT_PYTHON`과 `FIRE_LANE_SEGFORMER_MODEL`도 준비한다. 명령 인자가 환경변수보다 우선하며, 검사 연결을 선택했는데 필수 경로 설정이 비어 있으면 API 시작을 거부한다. `api-ai` 이미지는 이 세 경로와 AI Python의 공통 계약 모듈을 포함한다. PC의 별도 AI Python에는 저장소 패키지를 설치하지 않아도 된다. 검사 스크립트가 저장소의 `src/contracts/model_readiness.py`를 직접 읽는다. 일반 API 이미지·기본 PC 실행은 이 검사를 설정하지 않으면 `model=unknown`을 유지한다.
 
 기능 라우터와 분석 작업자는 아직 연결하지 않았으므로 `worker=unknown`이며 전체 health는 계속 503이다. 이 절은 사진 등록·분석 작업 API·정식 판정·GIS 통합 또는 AWS 배포 완료를 뜻하지 않는다. 현재 구현·실제 실행 여부는 [MASTER §19](docs/MASTER.md#19-영상판정-인터페이스), 실행환경 선택 이유는 DECISIONS §298을 따른다.
 
@@ -502,6 +504,10 @@ API 재시작과 DB 컨테이너 재생성 뒤 합성 행·생성시각 보존, 
 
 ### EC2 API의 S3 역할 연결
 
+`infra/ec2-ai-test`의 Terraform은 인프라 담당(김재웅)만 실행한다. 원격 state 저장소가 없어 현재 서버의 state는 담당자 PC에만 있다. 다른 PC에서 `terraform apply`하면 기존 서버를 관리하지 못하고 같은 이름의 서버·역할·보안그룹이 한 벌 더 생겨 비용이 든다. 위 시험 이미지·설정 묶음도 담당자 PC의 OS 임시 폴더에만 있다. 기능 담당자는 PC의 로컬 Compose로 연결을 확인하고 EC2가 필요하면 담당자에게 요청한다.
+
+`aws_instance`에는 `prevent_destroy`를 두었다. 서버를 교체하면 DB 볼륨과 서버 백업이 있는 루트 디스크(`delete_on_termination=true`)도 지워지므로 교체·삭제 계획은 적용 전 plan 단계에서 오류로 멈춘다. 서버를 실제로 폐기할 때만 이 보호를 지우는 변경을 따로 검토한다. `bootstrap.sh`는 docker·awscli만 설치하므로 새 서버에는 Compose 플러그인을 따로 준비해야 한다.
+
 이 절은 Linux EC2용이다. `infra/ec2-ai-test`의 `storage_bucket_name`에 승인한 기존 버킷 이름을 지정하면 서버 역할에 버킷 상태 확인과 실제·가상 `photo`/`manifest` 네 경로의 저장·조회·삭제 권한을 추가한다. 기본값 `null`은 S3 권한 없이 기존 설정을 유지한다. 이번 계정의 버킷 선택은 Git 제외 `storage.auto.tfvars.json`에 기록했으며 기존 SSH 설정은 보존했다.
 
 EC2 컨테이너는 [서버 역할의 임시 인증정보](https://docs.aws.amazon.com/boto3/latest/guide/credentials.html#iam-roles)를 사용한다. `infra/api/storage.ec2.example.json`을 `.secrets/storage.ec2.json`으로 복사하고 계정·버킷·제한값을 채운다. `profile_name`은 명시적으로 `null`이며, 다른 필수값 누락·미정 제한값은 기존처럼 시작 오류다. PC의 AWS 키 파일을 복사하지 않는다. DB 계정·마이그레이션·API 토큰과 운영값 준비는 기존 실행 절차를 따른다.
@@ -514,7 +520,7 @@ docker compose -f docker-compose.yml -f infra/api/compose.ec2.yml --profile api 
 
 EC2용 파일은 AWS 인증·설정 파일 경로를 `/dev/null`로 두고 IMDSv2로 역할을 읽는다. 버킷을 연결할 때 Terraform이 metadata 응답의 hop limit을 2로 설정한다([AWS 컨테이너 안내](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html#instancedata-data-retrieval-considerations)). 이 권한은 EC2 단위이며 API 컨테이너만의 인증 격리를 뜻하지 않는다. 같은 서버의 호스트·다른 컨테이너도 역할에 접근할 수 있어 버킷과 파일 경로를 제한한다.
 
-현재 AWS provider 6.69.1은 중지 중 회수된 공인 IP를 `associate_public_ip_address=false`로 읽어 기존 `true` 설정과의 차이로 EC2 교체를 계획할 수 있다. 교체 계획은 적용하지 않고 기존 서버를 시작해 공인 IP 연결을 확인한 뒤 **새 계획**을 만든다. `bootstrap.sh`는 서버의 `user_data` 바이트 그대로라 줄바꿈 하나만 바꿔도 서버 교체가 계획되므로 `tools/encoding_check.py`가 SHA-256으로 고정한다(DECISIONS §307). 변경 범위와 기존 인스턴스·디스크 보존을 확인하며 자세한 원인·실제 적용은 MASTER §12-8과 DECISIONS §297을 따른다.
+현재 AWS provider 6.69.1은 중지 중 회수된 공인 IP를 `associate_public_ip_address=false`로 읽어 기존 `true` 설정과의 차이로 EC2 교체를 계획할 수 있다. 이 계획은 위 `prevent_destroy` 때문에 plan 단계에서 오류로 멈춘다. 교체하지 않고 기존 서버를 시작해 공인 IP 연결을 확인한 뒤 **새 계획**을 만든다. `bootstrap.sh`는 서버의 `user_data` 바이트 그대로라 줄바꿈 하나만 바꿔도 서버 교체가 계획되므로 `tools/encoding_check.py`가 SHA-256으로 고정한다(DECISIONS §307). 변경 범위와 기존 인스턴스·디스크 보존을 확인하며 자세한 원인·실제 적용은 MASTER §12-8과 DECISIONS §297을 따른다.
 
 2026-10-20 기존 EC2의 API 이미지 안에서 개인 인증 파일 없이 `iam-role` 인증과 버킷 접근을 확인했다. 합성 PNG·JSON 4개의 저장·조회·삭제와 금지 경로 거부를 검증했고 실제 사진 승인 관문은 그대로 차단됐다. 시험값은 연결 3초·읽기 5초·총 2회, 파일 종류별 1,024바이트이며 운영 기본값이 아니다. 시험 객체·컨테이너·서버 작업 폴더를 정리한 뒤 EC2를 중지했다. 정식 사진 HTTP API·DB·웹의 EC2 통합 배포 시험은 아니다.
 
@@ -768,7 +774,7 @@ uv run --locked python scene3d/gis/build_road_width_review.py --check
 
 시험 보정을 끄려면 정본 JSON의 `enabled`를 `false`로 바꾼 뒤 같은 생성·검사 명령을 실행하고 화면을 새로고침한다. GCTV14 전용 폭·접속 시험 보정만 해제하며 별도의 현실감 접속 표현까지 끄는 기능은 아니다. 원본이 변경되어 ID·선형·폭·해시가 다르면 자동 적용하지 않고 재검토 오류를 낸다. 근거 캡처의 파일명은 정본 `evidence.reference_images`에 기록하며 지도·로드뷰 이미지 자체는 복제하거나 공개하지 않는다.
 
-서버가 이미 8011에서 실행 중이면 중복 실행하지 않는다. 같은 포트에 서버가 있으면 `serve.py`가 새로 시작하지 않고 기존 서버가 같은 코드인지, 다른 코드 판인지, 판 표시가 없는 옛 서버나 다른 프로그램인지 알려 준다(#217 R11). 기존 서버는 종료하지 않으므로 다른 판이면 그 서버를 실행한 터미널에서 `Ctrl+C`로 끈 뒤 다시 실행한다. 각 담당자는 자기 PC에서 서버를 열며 아래 주소는 인터넷 배포 주소가 아니다. HTML 파일을 직접 더블클릭하지 않는다.
+서버가 이미 8011에서 실행 중이면 중복 실행하지 않는다. 같은 포트에 서버가 있으면 `serve.py`가 새로 시작하지 않고 기존 서버가 같은 폴더·모드·코드인지, 다른 모드(GIS 웹과 3D는 둘 다 기본 8000)나 다른 작업 폴더(worktree)의 서버인지, 다른 코드 판인지, 판 표시가 없는 옛 서버나 다른 프로그램인지 알려 준다(#217 R11). 기존 서버는 종료하지 않으므로 다른 판이면 그 서버를 실행한 터미널에서 `Ctrl+C`로 끈 뒤 다시 실행하고, 다른 모드면 다른 빈 포트로 실행한다. 각 담당자는 자기 PC에서 서버를 열며 아래 주소는 인터넷 배포 주소가 아니다. HTML 파일을 직접 더블클릭하지 않는다.
 
 | 화면 | 접속 주소 |
 |---|---|

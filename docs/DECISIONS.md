@@ -8823,6 +8823,8 @@ GitHub #243의 실행 환경 측정에서 Python 실행 캐시를 준비한 뒤�
 
 강제자 — `tests/test_model_readiness.py`는 기존 모델 검증·추론 호출과 오류·정리·안전한 CLI 출력을, `tests/test_api_model_health.py`는 인증·계약·실패·캐시·동시 검사 공유·이전 성공 해제·선택형 설정을 확인한다. 로컬 Docker에서 정상 모델, 모델 누락, 잘못된 Python, 손상된 전처리 설정을 실제 HTTP로 검사했고 API와 검사 자식의 종료를 확인했다. DB·S3는 이 시험에서 연결하지 않았으며 기능 API·정식 작업자·EC2 배포·전체 통합은 별도다. 실제 결과는 MASTER §19에 남긴다.
 
+**검토 후 보완(2026-10-21).** API는 검사 자식에게 PYTHONPATH를 넘기지 않으므로, 저장소 패키지가 없는 PC의 별도 AI Python에서는 검사 스크립트의 `contracts` import가 실패해 model이 항상 `unavailable`(`probe_response_invalid`)로 보였다. API 쪽에서 경로를 넘기면 Docker에서 Python 3.11 site-packages가 3.12 AI Python에 섞일 수 있어 그 방식은 쓰지 않는다. 스크립트가 패키지를 import하지 못할 때만 저장소의 같은 정본 파일 `src/contracts/model_readiness.py`를 경로로 읽는다. `sys.path`는 바꾸지 않는다(`tests/test_layering.py`). `tests/test_model_readiness.py`가 site-packages·PYTHONPATH를 뺀 인터프리터에서 실제 CLI를 실행해 확인한다.
+
 ## 300. 유지보수 로그는 기존 요청 번호와 고정 실패 코드를 연결한다
 
 > 2026-10-21
@@ -8849,6 +8851,8 @@ GitHub #243의 실행 환경 측정에서 Python 실행 캐시를 준비한 뒤�
 
 강제자 — `tests/test_db_backup.py`가 저장소 경로 거부, DB 컨테이너 선택, 부분 파일 정리와 실패 기록, 변경 중 백업의 기준 제외, 계정 정의→복원 순서, 불일치 보고, 실패 때도 임시 컨테이너 제거, 손상 백업 거부와 Python 3.9 문법 범위를 합성 docker 응답으로 확인한다. 실제 로컬 DB·EC2 DB의 백업·격리 복원과 변조 거부, EC2 재부팅 뒤 보존 확인은 MASTER §18-9에 남긴다.
 
+**검토 후 보완(2026-10-21).** `docker run`은 컨테이너를 만든 뒤 시작에 실패하거나 시간 초과돼도 실패를 돌려주는데, 처음 구현은 이때 임시 컨테이너를 지우지 않고 `container_removed=true`로 기록했다. 이 이름은 실행마다 새로 만들므로 결과와 관계없이 지우고 이름으로 다시 조회한 결과만 기록한다. 대조가 통과해도 제거를 확인하지 못하면 "임시 DB는 지웠습니다"·종료 코드 0 대신 남은 컨테이너의 확인·삭제 명령과 종료 코드 1을 낸다. `tests/test_db_backup.py`가 시작 실패·시간 초과 뒤 제거, 제거 실패의 `false` 기록과 안내, 대조 통과 뒤 제거 실패의 종료 코드 1을 확인한다.
+
 ## 302. 시험 토큰은 기존 토큰 파일 형식으로 발급·폐기하고 만료시각을 반드시 받는다
 
 > 2026-10-21
@@ -8869,6 +8873,8 @@ API CLI는 실패한 단계(`token_file`·`storage_config`·`model_settings`·`a
 
 강제자 — `tests/test_infra_preflight.py`가 비밀값 비노출, 누락·CRLF·만료 토큰, Docker 미실행, 모델 경로, S3 null 제한값, 포트 사용자 구분, 볼륨 부재와 저장소 마이그레이션 최신 번호가 하나인지를 확인한다. `tests/test_api_cli.py`가 단계별 안내와 경로·비밀값 비노출을 확인한다.
 
+**검토 후 보완(2026-10-21).** 처음에는 점검의 Compose 프로젝트 이름 기본값을 `fire-lane`으로 고정해, 폴더 이름이 다른 복사본·worktree에서 `docker compose`가 실제로 쓰는 프로젝트가 아니라 다른 폴더의 컨테이너·DB 볼륨을 보고했다. 루트 Compose에 `name:`을 넣으면 폴더 이름이 다른 기존 사용자의 볼륨이 바뀌므로 넣지 않는다. 대신 점검이 같은 파일 조합의 `docker compose config --no-interpolate --format json`에서 `-p` 없는 Compose가 고른 `name`을 받는다. 중간에 만든 직접 해석은 `.env`의 행 끝 주석·`export`·변수 치환을 Compose와 다르게 읽어 다른 프로젝트를 볼 수 있었으므로 쓰지 않는다. `--no-interpolate`라 선택 구성의 필수 변수가 비어 있어도 이름은 얻는다. 이름을 얻지 못하면 WARN으로 알리고 컨테이너·볼륨 확인을 건너뛴다. 고른 이름과 출처는 `compose_project`로 보여 준다. `tests/test_infra_preflight.py`가 Compose가 준 이름의 사용, `--project` 우선, 확인 실패 처리와 실제 Compose의 `.env` 주석·`export`·치환·셸 환경변수 해석(Docker가 없으면 건너뜀)을 확인한다.
+
 ## 304. 같은 포트에 응답하는 서버가 있으면 새 서버를 시작하지 않는다
 
 > 2026-10-21
@@ -8878,6 +8884,8 @@ API CLI는 실패한 단계(`token_file`·`storage_config`·`model_settings`·`a
 `tools/serve.py`는 응답에 코드 지문 헤더(`X-FireLane-Dev-Server`)를 붙이고, 기존 서버가 같은 코드·다른 코드·표시 없음(옛 판이나 다른 프로그램)인지 알려 준 뒤 시작하지 않는다. 공통 API는 인증 없는 health의 401 형식으로 기존 FireLane API를 식별한다. 두 서버 모두 Windows에서는 SO_EXCLUSIVEADDRUSE로 바인딩해 나중의 중복도 막고, POSIX는 두 번째 서버를 막는 표준 SO_REUSEADDR 동작을 유지한다. 공통 API는 확인한 소켓을 uvicorn에 넘긴다. 기존 프로세스를 임의로 종료하지 않고 확인 명령만 안내한다. 클라우드 전환만으로 R11을 해결한 것으로 보지 않는다.
 
 강제자 — `tests/test_serve_port_guard.py`가 수정 전 중복 바인딩(Windows), 두 개발 서버의 거부, 배타 바인딩 뒤 중복 차단, 기존 서버 종류 판별, 시작 거부와 기존 서버 유지, 지문 헤더를 확인한다. `tests/test_api_cli.py`가 공통 API의 같은 동작과 uvicorn에 넘기는 소켓·access log 끄기를 확인한다.
+
+**검토 후 보완(2026-10-21).** 코드 지문만 비교하면 GIS 웹 모드와 `--scene3d`(둘 다 기본 8000)나 다른 worktree의 서버도 "같은 코드"로 판정해 `/scene3d/`가 404인 서버를 그대로 쓰라고 안내했다. 헤더에 모드와 작업 폴더 지문을 더하고(경로 원문은 보내지 않음) 다른 모드·다른 폴더를 따로 알린다. 모드·폴더 표시가 없는 이전 판은 다른 코드 판으로 본다. `tests/test_serve_port_guard.py`가 실제 3D 처리기의 모드 구분, 다른 폴더 판정과 3D용 실행 안내를 확인한다. 공통 API의 기존 서버 확인은 SSH·TLS처럼 HTTP가 아닌 응답의 `BadStatusLine`(HTTPException)을 잡지 않아 안내 대신 traceback으로 끝났다. `serve.py`처럼 HTTP가 아닌 서비스로 분류해 포트 안내를 낸다. `tests/test_api_cli.py`가 SSH 배너를 보내는 리스너로 확인한다.
 
 ## 305. Compose 웹은 3D 보기 화면을 같은 주소로 제공하고 촬영 저장은 맡지 않는다
 
@@ -8899,6 +8907,8 @@ API CLI는 실패한 단계(`token_file`·`storage_config`·`model_settings`·`a
 
 강제자 — `tests/test_storage_reconcile.py`가 필수 운영값, dry-run의 S3 미접속, 기존 reconcile 호출과 결과 출력, DB 실패의 원문 비노출을 확인한다. `tests/test_api_postgres.py`가 실제 PostgreSQL에서 세기 결과가 reconcile 대상과 같고 파일·장부를 바꾸지 않음을, 기존 검사가 리팩터링 뒤에도 부분 인덱스를 쓰는지 확인한다.
 
+**검토 후 보완(2026-10-21).** `compensate()`는 S3 삭제 실패를 예외 대신 `cleanup_failed`로 돌려주므로, 처음 구현은 AWS 인증 만료로 모든 파일이 실패해도 `outcome=completed`·종료 코드 0으로 끝났다. `cleanup_failed`가 한 건이라도 있으면 `outcome=partial`·종료 코드 1과 재실행 안내를 낸다. 처리 중인 요청이 잡은 `deferred`는 실패가 아니므로 종료 코드 0을 유지하고 안내만 한다. `tests/test_storage_reconcile.py`가 확인한다.
+
 ## 307. EC2 시작 스크립트는 배포된 바이트 그대로 고정한다
 
 > 2026-10-21
@@ -8906,3 +8916,5 @@ API CLI는 실패한 단계(`token_file`·`storage_config`·`model_settings`·`a
 `infra/ec2-ai-test/bootstrap.sh`는 Terraform의 `user_data`이며 `user_data_replace_on_change = true`다. 저장소 규칙대로 마지막 개행을 붙이면 내용이 바뀐 것으로 보고 다음 apply에서 기존 시험 서버와 디스크(DB 볼륨 포함)를 교체한다. 커밋하면서 Terraform 상태의 배포 값과 파일 바이트가 같음을 확인했고, 기존 시연 인계 파일과 같은 `tools/encoding_check.py`의 `PRESERVED_BYTES`에 SHA-256으로 고정한다. 개행 규칙의 예외이면서, 누가 바꾸면 커밋 검사가 실패해 서버 교체를 미리 알린다. 시작 스크립트를 실제로 바꿔야 하면 교체 계획과 디스크 보존을 검토한 뒤 지문을 함께 갱신한다.
 
 강제자 — `tests/test_scene3d_preserved_bytes.py`가 고정 목록 전체의 현재 지문 일치와 변경 시 실패·`--fix` 미수정을 확인한다.
+
+**검토 후 보완(2026-10-21).** 바이트 고정은 이 파일의 교체만 막는다. provider 6.69.1이 중지 중 공인 IP 차이로 만드는 교체 계획처럼 다른 원인의 교체도 같은 루트 EBS(`delete_on_termination=true`)의 DB 볼륨과 서버 백업을 지운다. 그래서 `aws_instance.ai_test`에 `lifecycle { prevent_destroy = true }`를 두어 교체·삭제 계획을 적용 전 plan 단계에서 멈춘다. 서버를 실제로 폐기할 때만 이 보호를 지우는 변경을 따로 검토한다. Terraform state는 담당자 PC에만 있어 다른 PC의 apply는 서버를 한 벌 더 만든다. 원격 state 도입은 정하지 않았으며 README에 담당자만 실행한다고 적는다. 강제자 — `tests/test_ec2_ai_test.py`가 보호 블록을, 분리 사본의 `terraform validate`와 기존 모의 검사 7개가 구성 유효성을 확인했다. 실제 서버 state에 대한 plan은 실행하지 않았다.

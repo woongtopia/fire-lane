@@ -27,8 +27,8 @@ def _listener(option: str = "reuseaddr") -> socket.socket:
 
 
 @contextmanager
-def _http_server(handler):
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+def _http_server(handler, server_cls=http.server.ThreadingHTTPServer):
+    server = server_cls(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         yield server.server_address[1]
@@ -107,6 +107,39 @@ def test_find_existing_server_recognises_other_code_and_unmarked():
         assert serve.find_existing_server(port) == "unmarked"
 
 
+def test_find_existing_server_tells_web_and_scene3d_apart():
+    """같은 코드라도 GIS 웹 서버를 3D 서버로 쓰라고 안내하지 않는다(둘 다 기본 8000)."""
+    scene3d = partial(serve.Scene3DHandler, directory=str(serve.REPO))
+    with _http_server(scene3d, serve.Scene3DHTTPServer) as port:
+        assert serve.find_existing_server(port, "scene3d") == "same_code"
+        assert serve.find_existing_server(port, "web") == "other_mode"
+
+
+def test_find_existing_server_reports_another_worktree():
+    class OtherFolder(http.server.BaseHTTPRequestHandler):
+        def do_HEAD(self):
+            self.send_response(200)
+            marker = serve.dev_server_marker("web").replace(serve.FOLDER_FINGERPRINT, "f" * 12)
+            self.send_header(serve.DEV_SERVER_HEADER, marker)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    with _http_server(OtherFolder) as port:
+        assert serve.find_existing_server(port, "web") == "other_folder"
+
+
+def test_main_scene3d_explains_mode_conflict_with_scene3d_command(monkeypatch, capsys):
+    monkeypatch.setattr(serve, "find_existing_server", lambda port, mode: "other_mode")
+    monkeypatch.setattr(serve.sys, "argv", ["serve.py", "--scene3d", "8125"])
+    with pytest.raises(SystemExit) as caught:
+        serve.main()
+    assert caught.value.code == 1
+    err = capsys.readouterr().err
+    assert "다른 모드" in err and "tools/serve.py --scene3d <빈 포트>" in err
+
+
 def test_find_existing_server_reports_non_http_listener():
     old = _listener("default")
     try:
@@ -132,7 +165,7 @@ def test_main_does_not_start_or_stop_when_port_is_taken(monkeypatch, capsys):
 
 
 def test_main_explains_bind_refusal(monkeypatch, capsys):
-    monkeypatch.setattr(serve, "find_existing_server", lambda port: None)
+    monkeypatch.setattr(serve, "find_existing_server", lambda port, mode: None)
 
     def refused(*args, **kwargs):
         raise OSError(errno.EADDRINUSE, "address in use")
@@ -147,7 +180,7 @@ def test_main_explains_bind_refusal(monkeypatch, capsys):
 
 def test_main_does_not_blame_the_port_for_other_errors(monkeypatch, capsys):
     """분석 서비스 준비 중의 파일 오류 등을 포트 문제로 잘못 안내하지 않는다."""
-    monkeypatch.setattr(serve, "find_existing_server", lambda port: None)
+    monkeypatch.setattr(serve, "find_existing_server", lambda port, mode: None)
 
     def missing(*args, **kwargs):
         raise FileNotFoundError(errno.ENOENT, "synthetic missing worker")
@@ -167,7 +200,8 @@ def test_responses_carry_code_fingerprint(tmp_path):
         connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
         connection.request("GET", "/")
         response = connection.getresponse()
-        assert response.getheader(serve.DEV_SERVER_HEADER) == f"serve.py; code={serve.CODE_FINGERPRINT}"
+        assert response.getheader(serve.DEV_SERVER_HEADER) == serve.dev_server_marker("web")
         response.read()
         connection.close()
     assert len(serve.CODE_FINGERPRINT) == 12
+    assert str(serve.REPO) not in serve.dev_server_marker("web")  # 폴더는 지문만 보낸다

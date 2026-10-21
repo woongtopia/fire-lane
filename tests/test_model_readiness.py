@@ -176,6 +176,30 @@ def test_real_cli_missing_model_returns_safe_contract_without_loading_dependenci
     assert result.stderr == ""
 
 
+def test_real_cli_works_in_ai_python_without_repository_packages():
+    """API는 PYTHONPATH 없이 별도 AI Python으로 실행한다. 그 환경에는 contracts가 없다.
+
+    -S·-E·-s로 site-packages·PYTHONPATH·사용자 경로를 빼서 그 환경을 흉내 낸다.
+    """
+    root = Path(__file__).resolve().parents[1]
+    isolated = [sys.executable, "-S", "-E", "-s", "-B"]
+    probe = subprocess.run([*isolated, "-c", "import contracts"], cwd=root,
+                           capture_output=True, check=False, timeout=15)
+    assert probe.returncode != 0, "흉내 낸 AI Python에서 contracts를 불러오면 이 검사가 의미 없다"
+    result = subprocess.run(
+        [*isolated, str(root / "tools" / "check_model_readiness.py"),
+         "--model-dir", str(root / "model-not-present-for-readiness-check")],
+        cwd=root, capture_output=True, text=True, check=False, timeout=15,
+    )
+    assert result.returncode == 1
+    assert json.loads(result.stdout) == {
+        "schema": MODEL_READINESS_SCHEMA,
+        "ready": False,
+        "reason": "model_files_invalid",
+    }
+    assert result.stderr == ""
+
+
 @pytest.mark.parametrize(("attribute", "error"), [
     ("verify_error", ValueError("private model hash")),
     ("image_error", RuntimeError("private image configuration")),

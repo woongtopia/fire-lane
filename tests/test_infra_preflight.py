@@ -1,7 +1,11 @@
-"""tools/infra_preflight.py 검사. 임시 저장소 폴더와 가짜 docker 응답만 쓴다."""
+"""tools/infra_preflight.py 검사. 임시 저장소 폴더와 가짜 docker 응답을 쓴다.
+
+프로젝트 이름 검사 하나만 실제 `docker compose config`로 `.env` 해석을 대조한다(Docker 없으면 건너뜀).
+"""
 from __future__ import annotations
 
 import json
+import shutil
 import socket
 import subprocess
 from pathlib import Path
@@ -32,15 +36,20 @@ def repo(tmp_path, monkeypatch):
     monkeypatch.setattr(infra_preflight, "SECRETS", secrets)
     monkeypatch.setenv("FIRELANE_API_IDEMPOTENCY_WAIT_MS", "1000")
     monkeypatch.delenv("FIRELANE_API_PORT", raising=False)
+    monkeypatch.delenv("COMPOSE_PROJECT_NAME", raising=False)
     return tmp_path
 
 
-def fake_docker(*, engine=True, config_error=b"", publish=None, volume=True):
+def fake_docker(*, engine=True, config_error=b"", publish=None, volume=True, project="fire-lane"):
     publish = publish or {}
 
     def run(args, timeout=30):
         if args[:2] == ["docker", "version"]:
             return subprocess.CompletedProcess(args, 0 if engine else 1, b"29.6.1\n", b"")
+        if "--no-interpolate" in args:  # -p 없는 Compose가 고른 프로젝트 이름
+            found = project is not None
+            return subprocess.CompletedProcess(args, 0 if found else 1,
+                                               json.dumps({"name": project}).encode() if found else b"", b"")
         if "config" in args:
             return subprocess.CompletedProcess(args, 1 if config_error else 0, b"", config_error)
         if args[:2] == ["docker", "ps"] and "--filter" in args and args[3].startswith("publish="):
@@ -144,6 +153,63 @@ def test_ports_distinguish_project_container_from_unknown_program(repo, monkeypa
 def test_missing_volume_warns_that_a_new_empty_db_would_start(repo, free_ports, capsys):
     infra_preflight.main([], run=fake_docker(volume=False))
     assert statuses(capsys)["db_volume"] == "warn"
+
+
+def _recording(run, calls):
+    def wrapped(args, timeout=30):
+        calls.append(list(args))
+        return run(args, timeout=timeout)
+
+    return wrapped
+
+
+def test_default_project_is_the_name_compose_resolves(repo, free_ports, capsys):
+    """fire-lane 고정이면 폴더 이름이 다른 복사본·worktree가 남의 볼륨을 본다."""
+    calls = []
+    infra_preflight.main(["--with", "ai"], run=_recording(fake_docker(project="firelane_copy"), calls))
+    asked = next(call for call in calls if "--no-interpolate" in call)
+    assert "-p" not in asked and "infra/api/compose.ai.yml" in asked  # 같은 파일 조합으로 묻는다
+    config = next(call for call in calls if "--quiet" in call)
+    assert config[config.index("-p") + 1] == "firelane_copy"
+    volume = next(call for call in calls if call[:3] == ["docker", "volume", "inspect"])
+    assert volume[3] == "firelane_copy_postgres_data"
+    assert "'firelane_copy'(docker compose)" in capsys.readouterr().err
+
+
+def test_explicit_project_is_used_without_asking_compose(repo, free_ports, capsys):
+    calls = []
+    infra_preflight.main(["--project", "other"], run=_recording(fake_docker(), calls))
+    assert not any("--no-interpolate" in call for call in calls)
+    assert "'other'(--project)" in capsys.readouterr().err
+
+
+def test_unresolved_project_warns_and_skips_container_checks(repo, free_ports, capsys):
+    calls = []
+    infra_preflight.main([], run=_recording(fake_docker(project=None), calls))
+    result = statuses(capsys)
+    assert result["compose_project"] == "warn"
+    assert "db_volume" not in result and "project_containers" not in result
+    assert not any("-p" in call for call in calls)
+
+
+def test_project_name_follows_real_compose_dotenv_parsing(tmp_path, monkeypatch):
+    """.env의 주석·export·변수 치환은 Compose가 해석한 그대로 쓴다(직접 해석하면 어긋난다)."""
+    if shutil.which("docker") is None or subprocess.run(
+            ["docker", "compose", "version"], capture_output=True, check=False).returncode != 0:
+        pytest.skip("실제 Compose 해석 확인에는 Docker CLI의 compose가 필요합니다.")
+    project = tmp_path / "Some.Clone"
+    project.mkdir()
+    (project / "docker-compose.yml").write_text("services:\n  web:\n    image: nginx:1\n", encoding="utf-8")
+    monkeypatch.setattr(infra_preflight, "ROOT", project)
+    monkeypatch.delenv("COMPOSE_PROJECT_NAME", raising=False)
+    assert infra_preflight.compose_project(infra_preflight._run, []) == "someclone"
+    for dotenv, expected in [("COMPOSE_PROJECT_NAME=fire-lane # local\n", "fire-lane"),
+                             ("export COMPOSE_PROJECT_NAME=exported\n", "exported"),
+                             ("BASE=sub\nCOMPOSE_PROJECT_NAME=${BASE}-x\n", "sub-x")]:
+        (project / ".env").write_text(dotenv, encoding="utf-8")
+        assert infra_preflight.compose_project(infra_preflight._run, []) == expected
+    monkeypatch.setenv("COMPOSE_PROJECT_NAME", "from-shell")
+    assert infra_preflight.compose_project(infra_preflight._run, []) == "from-shell"
 
 
 def test_repository_revisions_find_head_from_migration_chain(repo):

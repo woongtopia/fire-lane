@@ -4,7 +4,11 @@
     uv run --no-sync python tools/infra_preflight.py                    # 기본 API·DB·웹
     uv run --no-sync python tools/infra_preflight.py --with storage     # PC의 S3 연결 포함
     uv run --no-sync python tools/infra_preflight.py --with ai          # 선택형 AI 모델 포함
-    uv run --no-sync python tools/infra_preflight.py --project fire-lane --check-db
+    uv run --no-sync python tools/infra_preflight.py --check-db
+
+Compose 프로젝트 이름은 -p 없는 `docker compose`가 쓸 이름을 Compose에게 직접 묻는다
+(COMPOSE_PROJECT_NAME·`.env`·폴더 이름 규칙을 다시 구현하지 않는다). 다른 이름으로 실행
+중이면 --project로 지정한다.
 
 `docker compose config --quiet`는 비밀 파일이 없어도 통과하고, API는 설정 오류를 시작
 뒤에야 알려 준다. 이 도구는 그 전에 무엇이 빠졌는지와 고치는 방법을 한 번에 보여 준다.
@@ -65,6 +69,34 @@ def _run(args: list[str], timeout: float = 30) -> subprocess.CompletedProcess[by
     return subprocess.run(args, capture_output=True, timeout=timeout, check=False, cwd=ROOT)
 
 
+def compose_files(extras: list[str]) -> list[str]:
+    files = ["-f", "docker-compose.yml"]
+    for extra in extras:
+        files += ["-f", COMPOSE_FILES[extra]]
+    return files
+
+
+def compose_project(run: Callable, extras: list[str]) -> str | None:
+    """-p 없는 docker compose가 쓸 프로젝트 이름. Compose에게 직접 묻고, 모르면 None.
+
+    `.env`의 주석·export·변수 치환과 셸 환경변수 우선순위를 Compose가 해석한 그대로 쓴다.
+    --no-interpolate라 선택 구성의 필수 변수가 비어 있어도 이름은 얻는다. 폴더 이름이 다른
+    복사본·worktree가 남의 프로젝트·DB 볼륨을 보지 않게 한다.
+    """
+    try:
+        result = run(["docker", "compose", *compose_files(extras), "config", "--no-interpolate",
+                      "--format", "json"])
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    try:
+        name = json.loads(result.stdout).get("name")
+    except (ValueError, AttributeError):
+        return None
+    return name if isinstance(name, str) and name else None
+
+
 class Report:
     def __init__(self) -> None:
         self.results: list[tuple[str, str, str]] = []
@@ -88,7 +120,7 @@ class Report:
         return 1 if counts[FAIL] else 0
 
 
-def check_docker(report: Report, run: Callable, project: str, extras: list[str]) -> bool:
+def check_docker(report: Report, run: Callable, project: str | None, extras: list[str]) -> bool:
     try:
         result = run(["docker", "version", "--format", "{{.Server.Version}}"], timeout=20)
     except (OSError, subprocess.TimeoutExpired):
@@ -98,10 +130,8 @@ def check_docker(report: Report, run: Callable, project: str, extras: list[str])
                    "Docker 엔진에 연결하지 못했습니다. Docker Desktop(서버는 docker 서비스)을 시작하세요.")
         return False
     report.add("docker_engine", PASS, "ready", f"Docker 엔진 {result.stdout.decode().strip()}")
-    files = ["-f", "docker-compose.yml"]
-    for extra in extras:
-        files += ["-f", COMPOSE_FILES[extra]]
-    config = run(["docker", "compose", "-p", project, *files, "--profile", "api", "config", "--quiet"])
+    name = ["-p", project] if project else []
+    config = run(["docker", "compose", *name, *compose_files(extras), "--profile", "api", "config", "--quiet"])
     if config.returncode != 0:
         missing = re.search(rb"required variable (\w+)", config.stderr)
         hint = f" 환경변수 {missing.group(1).decode()}를 설정하세요." if missing else ""
@@ -220,7 +250,7 @@ def listening(port: int) -> bool:
         return False
 
 
-def check_ports(report: Report, run: Callable, project: str, docker_ok: bool) -> None:
+def check_ports(report: Report, run: Callable, project: str | None, docker_ok: bool) -> None:
     ports = dict(DEFAULT_PORTS)
     if os.environ.get("FIRELANE_API_PORT", "").strip().isdigit():
         ports["api"] = int(os.environ["FIRELANE_API_PORT"])
@@ -315,19 +345,27 @@ def check_migrations(report: Report) -> None:
 def main(argv: list[str] | None = None, *, run: Callable = _run) -> int:
     safe_stdout()
     parser = argparse.ArgumentParser(description="FireLane 실행 전 점검(읽기 전용)")
-    parser.add_argument("--project", default="fire-lane", help="Compose 프로젝트 이름(기본 fire-lane)")
+    parser.add_argument("--project", help="Compose 프로젝트 이름(기본: -p 없는 docker compose와 같은 이름)")
     parser.add_argument("--with", dest="extras", action="append", default=[],
                         choices=sorted(COMPOSE_FILES), help="함께 쓸 선택 구성")
     parser.add_argument("--check-db", action="store_true", help="조회 전용 계정으로 마이그레이션 상태 확인")
     args = parser.parse_args(argv)
     report = Report()
     now = datetime.now(UTC)
-    docker_ok = check_docker(report, run, args.project, args.extras)
+    project, source = (args.project, "--project") if args.project else (
+        compose_project(run, args.extras), "docker compose")
+    if project:
+        report.add("compose_project", PASS, "selected", f"Compose 프로젝트 '{project}'({source})")
+    else:
+        report.add("compose_project", WARN, "unresolved",
+                   "docker compose로 프로젝트 이름을 확인하지 못해 컨테이너·DB 볼륨 확인을 건너뜁니다. "
+                   "docker CLI와 Compose 파일을 확인하거나 --project로 지정하세요.")
+    docker_ok = check_docker(report, run, project, args.extras)
     check_secrets(report, args.extras, now)
     check_env(report, args.extras)
-    check_ports(report, run, args.project, docker_ok)
-    if docker_ok:
-        check_state(report, run, args.project)
+    check_ports(report, run, project, docker_ok)
+    if docker_ok and project:
+        check_state(report, run, project)
     if args.check_db:
         check_migrations(report)
     return report.summary()

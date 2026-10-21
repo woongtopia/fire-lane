@@ -100,8 +100,18 @@ def main(argv: list[str] | None = None) -> int:
         say(f"재처리를 시작하지 못했거나 중단했습니다({stage}). DB 실행·API 계정 비밀번호 파일·"
             "S3 설정과 AWS 로그인을 확인하세요. 앞서 끝난 파일의 결과는 감사 사건에 남아 있습니다.")
         return 1
-    emit(outcome="completed", **common, limit=args.limit, processed=sum(outcomes.values()),
-         **{key: value for key, value in sorted(outcomes.items())})
+    # compensate()는 S3 정리 실패를 예외 대신 cleanup_failed로 돌려준다. 한 건이라도 있으면
+    # 성공으로 끝내지 않는다. deferred는 처리 중인 요청이 잡은 행이라 다음 실행에서 다시 본다.
+    failed = outcomes.get("cleanup_failed", 0)
+    emit(outcome="partial" if failed else "completed", **common, limit=args.limit,
+         processed=sum(outcomes.values()), **{key: value for key, value in sorted(outcomes.items())})
+    if failed:
+        say(f"{failed}건은 S3에서 지우지 못했습니다(cleanup_failed). AWS 로그인·S3 권한을 확인한 뒤 "
+            "같은 명령을 다시 실행하세요. 다른 파일의 결과는 감사 사건에 남아 있습니다.")
+        return 1
+    if outcomes.get("deferred"):
+        say(f"{outcomes['deferred']}건은 처리 중인 요청이 사용 중이거나 장부에 연결하지 못해 미뤘습니다(deferred). "
+            "다음 실행에서 다시 확인합니다.")
     return 0
 
 
