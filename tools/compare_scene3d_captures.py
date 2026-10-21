@@ -326,7 +326,10 @@ def load_capture(path: Path) -> dict:
             or not isinstance(scene, dict) or any(key not in scene for key in SCENE_KEYS)
             or not isinstance(placements, dict) or not isinstance(placements.get("placements"), list)):
         raise ComparisonError("REPRODUCIBLE_CAMERA_SCENE_AND_PLACEMENTS_REQUIRED")
-    condition = {"camera": camera, "scene": {key: scene[key] for key in SCENE_KEYS},
+    # Screen numbering/names do not change physical camera or scene conditions.
+    comparison_camera = {key: value for key, value in camera.items()
+                         if key not in {"direction_number", "display_label"}}
+    condition = {"camera": comparison_camera, "scene": {key: scene[key] for key in SCENE_KEYS},
                  "placement_snapshot": placements, "image_size": [source["width"], source["height"]],
                  "fault_simulation": fault_condition(metadata, camera=camera),
                  "weather": weather_condition(metadata), "lighting": lighting_condition(metadata)}
@@ -449,7 +452,8 @@ def compare(before: Path, after: Path, model_dir: Path, worker: list[str],
     report = {"schema": SCHEMA, "created_at": datetime.now(UTC).isoformat(), "status": "NOT_RUN",
               "purpose": "SYNTHETIC_VISIBLE_ROAD_SEGMENTATION_REGRESSION",
               "width_accuracy": None, "passability": None, "cases": {},
-              "label_mapping": {"prediction_road_train_id": 0, "ground_truth_road_value": 1,
+              "label_mapping": {"prediction_road_train_id": 0,
+                                "ground_truth_road_value_path": "cases.<case>.road_mask.road_value",
                                 "ground_truth_nonroad_value": 0, "resize": "NEAREST"},
               "model": {"id": segmentation.MODEL_ID, "revision": segmentation.MODEL_REVISION,
                         "weights_sha256": segmentation.WEIGHTS_SHA256},

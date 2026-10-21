@@ -154,6 +154,28 @@ def test_condition_changes_refuse_comparison_before_model_or_worker(tmp_path, mo
     assert report["width_accuracy"] is report["passability"] is None
 
 
+@pytest.mark.parametrize("changed", [None, "direction_id", "config", "pose", "scene"])
+def test_camera_display_fields_do_not_change_physical_capture_conditions(tmp_path, changed):
+    before = capture(tmp_path, "before", road_value=1)
+    after = capture(tmp_path, "after", road_value=255)
+    document = json.loads(after.read_text())
+    camera = document["metadata"]["camera"]
+    camera.update(direction_number=1, display_label="GCTV 3-1")
+    if changed == "scene":
+        document["metadata"]["scene"]["base_site_sha256"] = "b" * 64
+    elif changed == "direction_id":
+        camera["direction_id"] = "test-camera:south"
+    elif changed == "config":
+        camera["config"]["fov"] = 80
+    elif changed == "pose":
+        camera["pose"]["x"] = 2
+    after.write_text(json.dumps(document))
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"]["status"] == ("MISMATCH" if changed else "MATCH")
+    assert report["reason"] == ("CAMERA_SCENE_OR_PLACEMENTS_CHANGED" if changed
+                                else "PINNED_LOCAL_MODEL_MISSING_OR_INVALID")
+
+
 def lens_fault() -> dict:
     """Synthetic preset evidence; this fixture is not a real optical calibration."""
     return {"mode": "lens_obscured", "site_id": "test-camera", "is_mock": True,
@@ -534,6 +556,10 @@ def test_comparison_keeps_predictions_and_reports_negative_metric_delta(tmp_path
     report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 10)
     assert report["status"] == "COMPLETED"
     assert report["cases"]["before"]["metrics"]["iou"] == 1
+    assert "ground_truth_road_value" not in report["label_mapping"]
+    assert report["label_mapping"]["ground_truth_road_value_path"] == "cases.<case>.road_mask.road_value"
+    assert report["cases"]["before"]["road_mask"]["road_value"] == before_value
+    assert report["cases"]["after"]["road_mask"]["road_value"] == after_value
     assert report["cases"]["after"]["metrics"]["iou"] == pytest.approx(1 / 3)
     assert report["after_minus_before"]["iou"] == pytest.approx(-2 / 3)
     assert Path(report["cases"]["after"]["prediction"]).is_file()

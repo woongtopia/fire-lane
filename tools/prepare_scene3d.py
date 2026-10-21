@@ -233,7 +233,7 @@ def prepare_scene3d(repo: Path = REPO) -> tuple[str, ...]:
     _verify_inputs(paths, hashes)
     if outputs:
         _replace_outputs(outputs, paths, hashes)
-    return tuple(str(path.relative_to(repo)) for path in outputs)
+    return tuple(path.relative_to(repo).as_posix() for path in outputs)
 
 
 def main():
