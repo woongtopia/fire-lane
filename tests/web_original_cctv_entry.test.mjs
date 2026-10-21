@@ -1,0 +1,46 @@
+/* 기본 진입점의 실제 연결만 실행한다. 지도·목록 내부 동작은 각 모듈의 회귀 검사에 둔다. */
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+
+test("기본 지도는 방향·기울기를 유지하는 위치 이동과 현재 설치 자료·반경·도로·공통 CCTV 목록을 OD에 연결한다",async()=>{
+  const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8")
+    .replace(/^import .+;\r?$/gm,"");
+  const S={DATA:{}},map={},events=[];
+  const cameraFeatures=[{id:"actual-camera"}],roadFeatures=[{id:"actual-road"}];
+  const segments={type:"FeatureCollection",features:roadFeatures};
+  const context={onChange(){},onSelectionChange(){}};
+  const routeList={summaryHTML:()=>"CCTV 목록"},getCctvIconUrl=()=>"same-map-icon";
+  let supportOptions,routeOptions,attachedMap,roiSegments;
+  const photos={onMarkerClick(){},attachToMap(value){events.push("attach");attachedMap=value;}};
+  await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
+    S,CONFIG:{markers:[{id:"m-cctv",cover:{radius:25}}]},getCctvIconUrl,
+    createCctvPhotoSupport(options){events.push("support");supportOptions=options;return photos;},
+    async startMap(options){
+      events.push("map");S.map=map;S.DATA.cctv={features:cameraFeatures};S.DATA.segRaw=roadFeatures;
+      assert.equal(options.onMarkerClick,photos.onMarkerClick);
+      options.initOD();options.onMapReady({segments});
+    },
+    initOD(options){events.push("od");assert.equal(options.routePhotos(context),routeList);},
+    createRoutePhotos(options){routeOptions=options;return routeList;},
+    initRoiPhoto(value){roiSegments=value;},
+  });
+  assert.equal(supportOptions.autoFocus,true,"기본 지도에서도 CCTV·사진 선택 시 설치 위치로 이동한다");
+  assert.equal(supportOptions.focusMode,"location","기본 지도는 사진 방위 대신 현재 방향·기울기를 유지한다");
+  assert.equal(supportOptions.getNearbyRoads().features,roadFeatures);
+  assert.equal(supportOptions.getNearbyRoads().radiusM,25);
+  assert.equal(routeOptions.photos,photos);
+  assert.equal(routeOptions.getCctvIconUrl,getCctvIconUrl);
+  assert.equal(routeOptions.onChange,context.onChange);
+  assert.equal(routeOptions.onSelectionChange,context.onSelectionChange);
+  assert.equal(routeOptions.getNearbyCctvs().cctvFeatures,cameraFeatures);
+  assert.equal(routeOptions.getNearbyCctvs().radiusM,25);
+  assert.equal(attachedMap,map);
+  assert.equal(roiSegments,segments,"기존 ROI 초기화를 유지한다");
+  assert.deepEqual(events,["support","map","od","attach"]);
+  const nextCameras=[{id:"updated-camera"}],nextRoads=[{id:"updated-road"}];
+  S.DATA.cctv={features:nextCameras};S.DATA.segRaw=nextRoads;
+  assert.equal(routeOptions.getNearbyCctvs().cctvFeatures,nextCameras);
+  assert.equal(supportOptions.getNearbyRoads().features,nextRoads,"사진 없는 CCTV도 최신 도로 자료를 받는다");
+});

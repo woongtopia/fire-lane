@@ -71,6 +71,25 @@ function surfaceFixture() {
   return { bundle, resources, factory: () => bundle };
 }
 
+test("폭 미확정 교차로는 현실감의 아스팔트와 자료 모드 회색만 전환하고 도색을 만들지 않는다", () => {
+  const patch = mesh("gis_junction_display_only", { userData: {
+    role: "gis_junction_display_only", sourceId: "test-missing", displayOnly: true, widthM: null, widthStatus: "UNKNOWN",
+  } });
+  const original = patch.material, originalData = structuredClone(patch.userData);
+  const content = group(patch), surfaces = surfaceFixture();
+  const appearance = createGisAppearance(THREE, content, surfaces.factory);
+  appearance.setMode("realistic");
+  assert.equal(patch.material, surfaces.bundle.road);
+  assert.equal(patch.visible, true);
+  assert.deepEqual(content.children, [patch], "표시 보완은 중앙선·경계 도색을 추가하지 않는다");
+  appearance.setMode("data");
+  assert.equal(patch.material, original);
+  assert.equal(patch.visible, true);
+  assert.deepEqual(patch.userData, originalData);
+  appearance.dispose();
+  assert.equal(patch.material, original);
+});
+
 test("현실감 모드 왕복은 GIS 좌표·높이·출처와 원본 재질을 보존한다", () => {
   // 휴대 가능한 합성 입력이다. 외곽·내부 구멍·높이·출처는 실제 현장 자료가 아니다.
   const site = { buildings: [{

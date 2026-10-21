@@ -1,15 +1,17 @@
 /* 발표 전용 폭 비교. 사진 AI 모드는 사진별 추정값을 쓰며 ROI 실측 판정이 아니다.
    색 경계: docs/PRD.md FL 04 (0과 0.3m 모두 노랑).
-   차량 가산 폭은 기존 CONFIG.vehicleClearance를 passLine()으로 재사용한다.
+   비교 폭에서 0.3m를 한 번 차감한다(outputs/04 §3.4, DECISIONS §295).
    주차 장애물 보정·실측 미러 폭·회전 조건은 여기서 만들어 넣지 않는다. */
 import { S } from "../state.js";
 import { CONFIG } from "../config-access.js";
-import { onVehicleChange, passLine } from "../ui/vehicle.js";
+import { onVehicleChange } from "../ui/vehicle.js";
 import { vColor } from "../verdict.js";
 import { photoWidthObservations } from "./road-widths.js";
 
 // 노랑 상한 정본은 src/firelane/seg/vehicle.py. 이 사본은 tests/test_guards.py가 대조한다.
 export const CAUTION_MARGIN_M = 0.3;
+// 데모 비교 폭의 단회 차감 정본. 노랑 상한과 별개이며 원본 AI·GIS 폭은 보존한다.
+export const WIDTH_DEDUCTION_M = 0.3;
 /* 상태 가중치. 정본은 src/firelane/seg/vehicle.py 의 STATUS_WEIGHT 이며 여기 값은
    그 사본이다(tests/test_guards.py 가 대조). 경로 점수는 실제 거리 × 가중치의 합이고
    표시 거리는 실제 거리다(DECISIONS §263). 빨강(blocked)은 가중치가 아니라 제외다. */
@@ -22,10 +24,13 @@ const labels = {blocked:"폭 부족 / 차단",needs_cv:"폭 여유 주의",clear
 const esc = s => String(s ?? "").replace(/[&<>\"]/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const validWidth = w => Number.isFinite(w) && w >= MIN_WIDTH && w <= MAX_WIDTH;
+// 차감 전 원본 폭에 필요한 통과선. 잔여 여유 계산에서 다시 빼지 않는다.
+export const demoPassLine = width => validWidth(width)
+  ? Math.round((width+WIDTH_DEDUCTION_M)*1e9)/1e9 : null;
 const marginText = n => Number.isFinite(n) ? `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(2)} m` : "—";
 
 export function widthEdgePolicy(width,{photoStore=null,manualReview=null}={}){
-  const required = validWidth(width) ? passLine(width) : null;
+  const required = demoPassLine(width);
   return (p,{meters,blocked=false,opened=false}) => {
     const road = typeof p.width_min_m === "number" && Number.isFinite(p.width_min_m)
       && p.width_min_m > 0 ? p.width_min_m : null;
@@ -34,8 +39,9 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null}={}){
     const limiting = photo?.observations.reduce((a,b) => !a || b.width_m < a.width_m ? b : a,null);
     const usingPhoto = photo && photo.kind !== "unregistered";
     const effective = usingPhoto ? limiting?.width_m ?? null : road;
+    const corrected = effective != null ? Math.round((effective-WIDTH_DEDUCTION_M)*1e9)/1e9 : null;
     // 경계의 부동소수점 오차만 정리한다. 입력 폭의 정밀도를 바꾸지 않는다.
-    const margin = effective != null && required != null ? Math.round((effective-required)*1e9)/1e9 : null;
+    const margin = corrected != null && required != null ? Math.round((corrected-width)*1e9)/1e9 : null;
     let verdict = "unknown", reason = "차량 폭 미확인", denied = false;
     let cost = required != null && road != null ? meters : null;
     if(required != null){
@@ -44,15 +50,15 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null}={}){
         reason = photo.reason + " · 미확인 구간은 예상 경로에서 제외";
         if(margin != null && margin < 0){
           verdict = "blocked"; denied = true; cost = meters;
-          reason = "연결 사진 중 차량 통과선보다 좁은 AI 추정 폭 · 예상 경로 제외";
+          reason = "연결 사진 중 단회 차감 후 폭이 차량 전폭보다 좁음 · 예상 경로 제외";
         } else if(photo.kind === "complete"){
           verdict = margin <= CAUTION_MARGIN_M ? "needs_cv" : "clear"; cost = meters;
-          reason = "연결 사진별 AI 추정 폭 비교 · 보정 전·현장 미검증";
+          reason = `연결 사진별 AI 추정 폭에서 ${WIDTH_DEDUCTION_M}m 단회 차감 · 현장 미검증`;
         }
       }
       else if(blocked){ verdict = "blocked"; reason = "서쪽 골목 차단 가정"; denied = true; }
       else if(road == null) reason = "도로 폭 미확인 · 계산 제외";
-      else if(margin < 0){ verdict = "blocked"; reason = "도면 폭이 차량 통과선보다 좁음"; denied = true; }
+      else if(margin < 0){ verdict = "blocked"; reason = "도면 폭의 단회 차감 후 폭이 차량 전폭보다 좁음"; denied = true; }
       else if(p.verdict === "unknown" && !opened) reason = "CCTV 미확인 · 폭상 여유만 계산";
       else {
         verdict = margin <= CAUTION_MARGIN_M ? "needs_cv" : "clear";
@@ -76,6 +82,9 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null}={}){
       demo_manual_decision:judgment?.decision ?? null,demo_manual_reason:judgment?.reason ?? null,
       demo_manual_id:judgment?.id ?? null,demo_manual_expires_at:judgment?.expiresAt ?? null,
       demo_required_width_m:required,demo_reason:reason,
+      demo_vehicle_width_m:required != null ? width : null,
+      demo_width_deduction_m:effective != null ? WIDTH_DEDUCTION_M : null,
+      demo_corrected_width_m:corrected,
       demo_width_source:usingPhoto ? limiting ? "photo" : "photo_unavailable" : "gis",
       demo_effective_width_m:effective, demo_ai_enabled:Boolean(photoStore),
       demo_photo_id:limiting?.photo_id ?? null, demo_photo_label:limiting?.label ?? null,
@@ -115,7 +124,10 @@ export function widthTooltipHTML(p){
     <div class="vd" style="color:rgb(${vColor(verdict)})">${p.demo_manual_decision ? "원본 폭 비교: " : ""}${labels[verdict]} · 시연</div>
     <dl><dt>도면 도로 폭</dt><dd>${Number.isFinite(p.width_min_m) ? p.width_min_m.toFixed(2)+" m" : "—"}</dd>
     ${p.demo_width_source === "photo" ? `<dt>비교 근거 사진 폭</dt><dd>${p.demo_effective_width_m.toFixed(2)} m</dd><dt>사진 방향</dt><dd>${esc(p.demo_photo_label || "연결 사진")}</dd>` : ""}
-    <dt>차량 통과선</dt><dd>${Number.isFinite(p.demo_required_width_m) ? p.demo_required_width_m.toFixed(3)+" m" : "—"}</dd>
+    <dt>단회 차감</dt><dd>${Number.isFinite(p.demo_width_deduction_m) ? p.demo_width_deduction_m.toFixed(2)+" m" : "—"}</dd>
+    <dt>차감 후 비교 폭</dt><dd>${Number.isFinite(p.demo_corrected_width_m) ? p.demo_corrected_width_m.toFixed(2)+" m" : "—"}</dd>
+    <dt>차량 전폭</dt><dd>${Number.isFinite(p.demo_vehicle_width_m) ? p.demo_vehicle_width_m.toFixed(3)+" m" : "—"}</dd>
+    <dt title="단회 차감 전 원본 비교 폭에 필요한 폭">차량 통과선</dt><dd>${Number.isFinite(p.demo_required_width_m) ? p.demo_required_width_m.toFixed(3)+" m" : "—"}</dd>
     <dt>잔여 여유</dt><dd>${marginText(p.demo_margin_m)}</dd></dl>
     <div class="basis-v">${esc(p.demo_reason)}<br>${p.demo_ai_enabled ? "사진 없는 도로는 도면 폭 · 사진 밖·회전 조건 미검증" : "주차 장애물·회전 조건 미반영"}</div>`;
 }
@@ -144,16 +156,16 @@ export function createVehicleWidthDemo(onChange,{photoStore=null,aiEnabled=false
           <path d="M3 3v5h5M21 12A9 9 0 0 0 5.6 5.6L3 8m18 13v-5h-5M3 12a9 9 0 0 0 15.4 6.4L21 16"/>
         </svg><span>선택 차량 폭으로 복원</span>
       </button>
-      <p class="demo-width-rule">잔여 여유 = 비교 폭 − 통과선<br>빨강 &lt; 0 · 노랑 0~${CAUTION_MARGIN_M} · 초록 &gt; ${CAUTION_MARGIN_M} m<br>${photoStore ? "회색은 미확인 · AI 사진 미확인은 경로 제외" : "회색은 미확인 후보입니다."}<br>경로 가중치 초록 ×${STATUS_WEIGHT.clear} · 노랑 ×${STATUS_WEIGHT.needs_cv} · 회색 ×${STATUS_WEIGHT.unknown} · 표시 거리는 실제 거리</p>
+      <p class="demo-width-rule">잔여 여유 = 원본 비교 폭 − ${WIDTH_DEDUCTION_M}m − 차량 전폭<br>비교 폭에서 ${WIDTH_DEDUCTION_M}m 단회 차감<br>빨강 &lt; 0 · 노랑 0~${CAUTION_MARGIN_M} · 초록 &gt; ${CAUTION_MARGIN_M} m<br>${photoStore ? "회색은 미확인 · AI 사진 미확인은 경로 제외" : "회색은 미확인 후보입니다."}<br>경로 가중치 초록 ×${STATUS_WEIGHT.clear} · 노랑 ×${STATUS_WEIGHT.needs_cv} · 회색 ×${STATUS_WEIGHT.unknown} · 표시 거리는 실제 거리</p>
       <div class="demo-width-counts" aria-live="polite"></div>
-      <p class="demo-width-note">① 전체 도로의 폭 비교색 확인<br>② 선택 경로와 소방차 우회 비교<br>${photoStore ? "AI 사진 폭은 보정 전 추정 · 실시간 통행 보장 아님" : "주차 장애물·회전 조건 미반영 · 실시간 통행 보장 아님"}</p>`;
+      <p class="demo-width-note">① 전체 도로의 폭 비교색 확인<br>② 선택 경로와 소방차 우회 비교<br>${photoStore ? "AI 원본 추정 폭 보존 · 차감 후 비교도 현장 미검증" : "도면 폭의 단회 차감 비교 · 주차 장애물·회전 조건 미반영"}</p>`;
     host.querySelector(".veh-pick")?.after(controls);
   }
   controls?.querySelector("#demo-ai-widths")?.addEventListener("change",event => {
     aiEnabled = event.target.checked; onChange();
   });
   const syncReviewVehicle = () => manualReview?.setVehicle({id:S.vehicle?.id,width,
-    required:validWidth(width) ? passLine(width) : null,label:custom ? "직접 입력 차량" : S.vehicle?.label || "차량"});
+    required:demoPassLine(width),label:custom ? "직접 입력 차량" : S.vehicle?.label || "차량"});
   const policyOptions = () => {
     syncReviewVehicle();
     return {photoStore:aiEnabled ? photoStore : null,manualReview};
@@ -167,7 +179,7 @@ export function createVehicleWidthDemo(onChange,{photoStore=null,aiEnabled=false
     if(validWidth(width)) slider.value = String(width);
     input.setAttribute("aria-invalid",String(!validWidth(width)));
     controls.querySelector(".demo-width-basis").textContent = validWidth(width)
-      ? `${custom ? "직접 입력" : "차종 대표 전폭"} ${width.toFixed(3)} m + 가산 ${ (passLine(width)-width).toFixed(2)} m = 통과선 ${passLine(width).toFixed(3)} m`
+      ? `${custom ? "직접 입력" : "차종 대표 전폭"} ${width.toFixed(3)} m · 비교 폭 ${WIDTH_DEDUCTION_M.toFixed(2)} m 단회 차감 · 원본 폭 통과선 ${demoPassLine(width).toFixed(3)} m`
       : `전폭 ${MIN_WIDTH}~${MAX_WIDTH} m를 입력하세요. 확인되지 않은 제원은 채우지 않습니다.`;
     controls.querySelector(".demo-width-reset").disabled = !validWidth(S.vehicle?.width);
   }
@@ -214,7 +226,7 @@ export function createVehicleWidthDemo(onChange,{photoStore=null,aiEnabled=false
   syncReviewVehicle();
   return {
     options(){ return {edgePolicy:widthEdgePolicy(width,policyOptions())}; },
-    describe(){ return {width,aiEnabled:Boolean(photoStore && aiEnabled),required:validWidth(width) ? passLine(width) : null,
+    describe(){ return {width,aiEnabled:Boolean(photoStore && aiEnabled),required:demoPassLine(width),
       label:custom ? "직접 입력 차량" : S.vehicle?.label || "차량 제원 미확인"}; },
     overview(features){ return {...evaluateWidthOverview(features,width,policyOptions()),widthDemo:this.describe()}; },
     update(result){

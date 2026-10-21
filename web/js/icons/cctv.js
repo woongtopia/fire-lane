@@ -52,6 +52,13 @@ export function makeCctvImage(disc){
   return c;
 }
 
+// 목록에서도 지도와 같은 원본 그림을 사용한다. 경로 갱신마다 다시 굽지 않는다.
+let cctvIconUrl, selectedCctvIconUrl;
+export function getCctvIconUrl({selected=false}={}){
+  return selected ? selectedCctvIconUrl ??= makeCctvSelectedImage().toDataURL("image/png")
+    : cctvIconUrl ??= makeCctvImage().toDataURL("image/png");
+}
+
 /* 선택 표지. 종전의 파란 글로우(여백 96px 의 방사형 halo)는 원판보다 넓어
    주변 건물·도로를 덮고 사진 도로의 보라선과 색이 어긋났다. 이제 글로우 없이
    원판색만 보라로 바꾼다 — sprite 크기가 원본과 같아 offset 보정이 필요 없다. */

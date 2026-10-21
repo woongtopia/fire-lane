@@ -751,6 +751,7 @@ processed    저장소 안. 4개만 커밋하고 나머지는 재생성
 field        실측 원자료. ★ 재생성 불가. raw 와 같은 등급
 _quarantine  대장에 없는 파일. 삭제하지 않고 격리
 web/data     표출용. 커밋한다. 40MB 상한
+scene3d/data/junction-display  GIS와 공유하는 표시 전용 교차부 면의 3D 생성 사본. 커밋한다
 data/baseline  ★ 예외. 원본이 소실돼 재생성 불가가 된 산출물만 봉인
 ```
 
@@ -908,7 +909,7 @@ web/
   index.html              뼈대                      공동
   style.css               색·간격·타이포             @marscoolcat
   config.js               색상표·임계값·마커·카메라   공동
-  js/                     로직·레이어 61개 모듈      이가연 (경로·사람 검토 연계 우지혜)
+  js/                     로직·레이어 63개 모듈      이가연 (경로·사람 검토 연계 우지혜)
   data/                   생성물. 손으로 고치지 않는다
 ```
 

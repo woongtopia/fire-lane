@@ -6,3 +6,6 @@
 !gctv14-road-width-review.generated.js
 !gctv14-road-width-review.geojson
 !lightpoles.generated.json
+# 폭 미확정 교차로 두 곳의 검토된 표시 면만 전달한다.
+!junction-display/
+!junction-display/geometry.generated.js

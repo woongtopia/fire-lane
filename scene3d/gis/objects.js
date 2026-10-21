@@ -10,6 +10,7 @@ import { getRoofReference } from "./roof-reference.js";
 import { getRoadDisplayWidth, getRoadDisplayPoints, hasDisplayWidth, REVIEW_WIDTH_STATUS, CONNECTION_REVIEW_STATUS } from "./road-width-review.js";
 import { buildRoadBoundarySegments } from "./road-boundaries.js";
 import { buildRoadJunctionDisplay } from "./road-junctions.js";
+import { buildJunctionDisplay, JUNCTION_DISPLAY_ROLE } from "./junction-display.js";
 
 const COLORS = Object.freeze({
   context: 0x9aa7af, selected: 0x0098b4, building: 0xe5d8c2,
@@ -197,8 +198,9 @@ function footprintShape(THREE, rings) {
   return shape;
 }
 
-export function createGisObjects(THREE, data, { photoReference = false } = {}) {
+export function createGisObjects(THREE, data, { photoReference = false, junctionDisplayReview } = {}) {
   const inspected = inspectGisCandidates(data);
+  const displayOnlyJunctions = buildJunctionDisplay(data, junctionDisplayReview);
   const photo = photoReference ? getPhotoReference(data) : null;
   const points = [...inspected.points];
   const bounds = [...inspected.bounds];
@@ -219,6 +221,7 @@ export function createGisObjects(THREE, data, { photoReference = false } = {}) {
   // 현실감 모드의 다듬어진 면과 같은 경계. 페인트 두께는 도로 폭에서 빼지 않는다.
   group.userData.roadBoundarySegments = buildRoadBoundarySegments(junctionDisplay.roads);
   group.userData.roadJunctionAdjustments = junctionDisplay.adjustments;
+  group.userData.junctionDisplayOnly = displayOnlyJunctions;
   if (photo) group.userData.roadviewSite = getRoadviewSiteReference();
   // 붙이기 전 실패한 건물 geometry·material도 정리한다. 성공 시에는 기존 content 트리가 소유한다.
   const buildingResources = new Set();
@@ -252,6 +255,20 @@ export function createGisObjects(THREE, data, { photoReference = false } = {}) {
     return object;
   };
   try {
+    for (const patch of displayOnlyJunctions.patches) {
+      for (const rings of patch.polygons) {
+        const geometry = own(new THREE.ShapeGeometry(footprintShape(THREE, rings)));
+        geometry.rotateX(-Math.PI / 2);
+        // 확인된 폭 면보다 낮게 두어 겹친 곳의 원래 도로·마스크를 가리지 않는다.
+        geometry.translate(0, 0.0005, 0);
+        const band = attach(new THREE.Mesh(geometry, own(new THREE.MeshBasicMaterial({
+          color: 0x8b949e, side: THREE.DoubleSide,
+        }))), JUNCTION_DISPLAY_ROLE, patch);
+        Object.assign(band.userData, { displayOnly: true, widthStatus: "UNKNOWN", widthM: null,
+          label: patch.label, editable: false, fixed: true, sources: patch.sources });
+        band.visible = true;
+      }
+    }
     for (const road of data.roads) {
       const width = getRoadDisplayWidth(road);
       const displayPoints = getRoadDisplayPoints(road);

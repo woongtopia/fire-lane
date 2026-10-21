@@ -144,6 +144,9 @@ QUARANTINE = (DATA / "_quarantine") if DATA else (ROOT / "data" / "_quarantine")
 #   `datalog fsck` 가 git 추적 목록과 대조한다.
 PROCESSED = ROOT / "data" / "processed"
 
+# GIS와 같은 표시 자료를 읽는 3D 교차로 전용 생성물 계층.
+JUNCTION_DISPLAY = ROOT / "scene3d" / "data" / "junction-display"
+
 # ★ 2026-08-26. 계층 선언 밖에 있던 둘을 등재했다. `pipeline.py` 가
 #   `ROOT / "data/golden/..."` 를 문자열로 조립하고 `baseline.py` 가
 #   자기 자리를 따로 잡고 있었다 — 계층이 없으면 파일은 아무 데나 떨어진다.

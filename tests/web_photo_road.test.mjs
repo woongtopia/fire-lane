@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
-import {addPhotoRoadHighlight,setPhotoRoadHighlight} from "../web/js/layers/photo-road.js";
+import {addPhotoRoadHighlight,setPhotoRoadHighlight,NEARBY_CCTV_ROAD_LAYERS} from "../web/js/layers/photo-road.js";
 import {APARTMENT_LAYERS,apartmentView} from "../web/js/layers/apartments.js";
 
 const read = path => readFileSync(new URL(`../web/${path}`,import.meta.url),"utf8");
@@ -55,17 +55,20 @@ function setup(){
 
 function assertOrder(ui){
   const index=id=>ui.layers.findIndex(layer=>layer.id===id);
-  assert.ok(index("seg-l")<index(IDS[0]));
-  assert.ok(index("od-route-verdict")<index(IDS[0]));
-  assert.ok(index(IDS[0])<index(IDS[1]),"흰 외곽 위에 보라색 중심선을 그린다");
-  for(const id of ["m-cctv-sign","od-dot","od-pin"])
-    assert.ok(index(IDS[1])<index(id),`${id}를 사진 도로가 덮지 않는다`);
+  for(const pair of [IDS,NEARBY_CCTV_ROAD_LAYERS]){
+    assert.ok(index("seg-l")<index(pair[0]));
+    assert.ok(index("od-route-verdict")<index(pair[0]));
+    assert.ok(index(pair[0])<index(pair[1]),"흰 외곽 위에 보라색 중심선을 그린다");
+    for(const id of ["m-cctv-sign","od-dot","od-pin"])
+      assert.ok(index(pair[1])<index(id),`${id}를 CCTV 도로 강조가 덮지 않는다`);
+  }
 }
 
 test("사진 도로는 기존 지형 추종 seg 소스에 빈 필터로 등록하고 판정선 위·CCTV와 OD 표지 아래에 둔다",()=>{
   const ui=setup(), source=ui.sources.get("seg");
   assert.equal(addPhotoRoadHighlight(ui.map),true);
-  assert.equal(ui.sources.size,1,"새 도로 사본 소스를 만들지 않는다");
+  assert.equal(ui.sources.size,2,"사진 도로는 seg를 재사용하고 근접 구간 전용 소스만 추가한다");
+  assert.deepEqual(ui.sources.get("cctv-nearby-road").data,{type:"FeatureCollection",features:[]});
   assert.equal(ui.sources.get("seg"),source);
   assert.equal(source.data,ui.data);
   assertOrder(ui);
@@ -143,14 +146,15 @@ test("데모 비교 레이어가 나중에 추가돼도 사진 강조 순서와 
   setPhotoRoadHighlight(ui.map,"road-a");
   const source=read("js/demo/route-comparison.js").replace(/^import .+;\r?$/gm,"").replace(/^export /gm,"");
   const {initComparison,clearComparison}=vm.runInNewContext(source+"\n({initComparison,clearComparison});",{
-    S:{map:ui.map},roadWidths:{subscribe:()=>()=>{}},createRouteOverlay:()=>null,
+    S:{map:ui.map},roadWidths:{subscribe:()=>()=>{}},createRouteOverlay:()=>null,NEARBY_CCTV_ROAD_LAYERS,
     demoVerdictColor:()=>"#444444",demoVerdictOpacity:()=>.92,PXM:()=>1,
     document:{getElementById:()=>null,querySelector:()=>null,body:{classList:{remove(){}}}},
   });
   initComparison();
   assertOrder(ui);
   for(const id of ["demo-overview-line","compare-verdicts-line"])
-    assert.ok(ui.layers.findIndex(layer=>layer.id===id)<ui.layers.findIndex(layer=>layer.id===IDS[0]));
+    for(const highlight of [IDS[0],NEARBY_CCTV_ROAD_LAYERS[0]])
+      assert.ok(ui.layers.findIndex(layer=>layer.id===id)<ui.layers.findIndex(layer=>layer.id===highlight));
   clearComparison();
   for(const id of IDS) assert.deepEqual(ui.shownRoads(id),["road-a"],"경로 비교 정리는 사진 도로 선택을 지우지 않는다");
 });

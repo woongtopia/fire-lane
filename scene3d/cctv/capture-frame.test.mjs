@@ -17,10 +17,11 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
   const road = mesh("gis_min_width_band"), junction = mesh("gis_road_junction_band", false);
   const paint = mesh("gis_road_marking"), building = mesh("gis_building"), car = mesh("vehicle");
   const ground = mesh("gis_presentation_ground");
+  const unknownJunction = mesh("gis_junction_display_only");
   const snow = mesh("weather_road_snow"), water = mesh("weather_road_puddles", false);
   snow.userData.weatherSurface = water.userData.weatherSurface = true;
   const line = { isLine: true, visible: true, userData: { role: "gis_road_centerline" } };
-  const physical = [road, junction, paint, building, car, line, ground, snow, water];
+  const physical = [road, junction, paint, building, car, line, ground, snow, water, unknownJunction];
   const scene = { background: "sky", fog: "fog", overrideMaterial: null,
     traverse(fn) { [selected, alreadyHidden, extra, obstacle, ...physical].forEach(fn); } };
   let renderedImage, finishBlob;
@@ -103,6 +104,7 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
         assert.equal(junction.visible, false, "the hidden pre/post junction variant must stay hidden");
         assert.equal(paint.material.color, 0xffffff);
         assert.equal(building.material.color, 0x000000);
+        assert.equal(unknownJunction.material.color, 0x000000, "표시 보완면을 확정 도로 마스크로 승격하지 않는다");
         assert.equal(car.material.color, 0x000000);
         assert.equal(car.material.depthWrite, true);
         assert.equal(car.material.transparent, false);
@@ -119,6 +121,7 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
         step("maskRender");
       } else {
         assert.equal(road.material, originalMaterial);
+        assert.equal(unknownJunction.material, originalMaterial, "RGB에는 원래 표시 보완면을 보존한다");
         assert.equal(snow.visible, true, "road snow must be included in RGB capture");
         assert.equal(water.visible, false, "inactive weather surfaces remain hidden");
         this.rgbCamera = camera;

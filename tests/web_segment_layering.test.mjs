@@ -40,12 +40,22 @@ function evaluate(expression, properties){
 test("동명로 두 골목은 본선 아래에서 그리되 골목 형상·빨강 판정을 보존한다", () => {
   const original = structuredClone(data), sources = new Map(), layers = [];
   const previousMap = S.map;
-  S.map = {addSource:(id, source) => sources.set(id, source), addLayer:layer => layers.push(layer)};
+  const layerOf = id => layers.find(layer => layer.id === id);
+  S.map = {addSource:(id, source) => sources.set(id, source),
+    addLayer:(layer, before) => layers.splice(before ? layers.findIndex(item => item.id === before) : layers.length, 0, layer),
+    getLayer:layerOf, on:() => {},
+    getLayoutProperty:(id, key) => layerOf(id).layout?.[key],
+    setLayoutProperty:(id, key, value) => { (layerOf(id).layout ||= {})[key] = value; },
+    getPaintProperty:(id, key) => layerOf(id).paint?.[key],
+    setPaintProperty:(id, key, value) => { (layerOf(id).paint ||= {})[key] = value; },
+    getFilter:id => layerOf(id).filter,
+    setFilter:(id, filter) => { layerOf(id).filter = filter; }};
   try { addSegments(data); } finally { S.map = previousMap; }
   assert.equal(sources.get("seg").data, data, "표시용으로 골목 형상이나 속성을 바꾸지 않는다");
   assert.deepEqual(data, original);
-  assert.equal(layers.length, 1, "기존 판정·필터·호버가 사용하는 단일 레이어를 유지한다");
-  const layer = layers[0], sort = layer.layout["line-sort-key"];
+  assert.equal(layers.filter(layer => layer.source === "seg").length, 1,
+    "기존 판정·필터·호버가 사용하는 단일 판정 레이어를 유지한다");
+  const layer = layerOf("seg-l"), sort = layer.layout["line-sort-key"];
   assert.equal(layer.id, "seg-l");
   for(const id of SIDES){
     const side = road(id), main = road(MAIN);

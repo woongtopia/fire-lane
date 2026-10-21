@@ -71,6 +71,7 @@ let ROUTE = null;       // ui/route.js 가 낸 마지막 요약
 let ROUTE_CHOICES = null; // 일반 GIS의 빠른·안전 후보. 판정·계산은 route.js가 담당한다.
 let ROUTE_POLICY = "fast";
 let ROUTE_VIEW = null;  // 별도 페이지에서 선택적으로 주입하는 경로 표시 확장
+let ROUTE_PHOTOS = null; // 기본 GIS의 현재 선택 경로 CCTV 조회. 경로 계산과 분리한다.
 let PICK_ERROR = "";    // 도로 지정 중 자료가 없으면 이전 지점을 보존한다
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g,
@@ -297,8 +298,22 @@ function routeHTML(){
     </div>${accessHTML()}`;
 }
 
+const ROUTE_CCTV_BUTTON = ".route-photo-sites button[data-cctv-site-id]";
+
+function focusedRouteCctv(root){
+  const active = document.activeElement;
+  return root?.contains(active) && active?.matches(ROUTE_CCTV_BUTTON) ? active.dataset.cctvSiteId : null;
+}
+
+function restoreRouteCctvFocus(root,siteId){
+  if(!siteId) return;
+  const button = [...root.querySelectorAll(ROUTE_CCTV_BUTTON)].find(button => button.dataset.cctvSiteId === siteId);
+  button?.focus({preventScroll:true});
+}
+
 function render(){
   if(!HOST || !HOST.addEventListener) return;
+  const focusedCctv = focusedRouteCctv(HOST);
   const any = Boolean(OD.from || OD.to);
   const openKey = OPEN, openMode = MODE;
   HOST.innerHTML = `
@@ -311,6 +326,7 @@ function render(){
     </div>
     ${fieldHTML("to")}
     ${routeHTML()}
+    ${ROUTE_PHOTOS ? `<div data-route-cctvs>${ROUTE_PHOTOS.summaryHTML()}</div>` : ""}
     ${ROUTE_VIEW?.viewHTML() || ""}
     <div class="od-foot">
       <span class="od-dist" title="두 지점 사이의 직선거리입니다. 도로를 따라간 거리가 아닙니다">직선 <b>${metersText(straightMeters())}</b></span>
@@ -319,6 +335,7 @@ function render(){
   /* 목록이 열려 있었으면 다시 채운다 — 119 목록은 innerHTML 을 새로 쓴 뒤에도
      떠 있어야 한다(버튼을 누르면 render 가 도는 구조라서). */
   if(openKey && openMode === "sta") fillDrop(openKey, stationRows(), "sta");
+  restoreRouteCctvFocus(HOST,focusedCctv);
 }
 
 /* ── 목록 ────────────────────────────────────────────────────
@@ -405,15 +422,20 @@ function setPoint(key, pt){
 function recompute(){
   ROUTE_CHOICES = null;
   const custom = ROUTE_VIEW?.compute(OD);
-  if(custom){ ROUTE = custom; return; }
-  if(OD.from && OD.to){
-    if(ROUTE_VIEW){ ROUTE = computeRoute(OD.from, OD.to); return; }
-    ROUTE_CHOICES = computeRouteChoices(OD.from, OD.to);
-    ROUTE = ROUTE_CHOICES[ROUTE_POLICY];
-    showRoute(ROUTE);
-    return;
-  }
-  ROUTE = null; clearRoute();
+  if(custom) ROUTE = custom;
+  else if(OD.from && OD.to){
+    if(ROUTE_VIEW) ROUTE = computeRoute(OD.from, OD.to);
+    else {
+      ROUTE_CHOICES = computeRouteChoices(OD.from, OD.to);
+      ROUTE = ROUTE_CHOICES[ROUTE_POLICY];
+      showRoute(ROUTE);
+    }
+  } else { ROUTE = null; clearRoute(); }
+  syncRoutePhotos();
+}
+
+function syncRoutePhotos(){
+  ROUTE_PHOTOS?.setRoute(ROUTE,JSON.stringify([OD.from,OD.to,ROUTE_POLICY]));
 }
 
 function selectRoute(policy){
@@ -423,6 +445,7 @@ function selectRoute(policy){
   ROUTE = result;
   endPick(); closeDrop();
   showRoute(ROUTE);
+  syncRoutePhotos();
   render(); frameBoth();
   // 패널을 다시 그려도 키보드 사용자가 선택 버튼에서 계속 전환할 수 있다.
   HOST.querySelector(`[data-route-policy="${policy}"]`)?.focus({preventScroll:true});
@@ -459,7 +482,7 @@ function flyTo(pt){
 
 /* 두 지점을 다 찍었으면 둘 다 보이게 맞춘다. 한쪽으로 날아가면 경로가
    화면 밖으로 나가 "그려졌는데 안 보이는" 상태가 된다. */
-function frameBoth(){
+function frameBoth({overview=false}={}){
   if(!(OD.from && OD.to && S.map)) return;
   if(ROUTE_VIEW?.frame()) return;
   const coordinates = [OD.from.c, OD.to.c,
@@ -479,8 +502,14 @@ function frameBoth(){
     if(topPanel) padding.top += Math.max(0, panelBox.bottom-mapBox.top);
     else padding.left += Math.max(0, panelBox.right-mapBox.left);
   }
+  if(overview){
+    // 지형 위 출발·도착 핀 전체가 화면 안에 들어오게 아이콘 높이만큼 여유를 둔다.
+    const markerMargin = OD_PIN_H / 2;
+    padding = Object.fromEntries(Object.entries(padding).map(([side,value]) => [side,value+markerMargin]));
+  }
+  // 명시적인 전체 보기는 기울기와 회전을 초기화한다.
   S.map.fitBounds(bounds, { padding, maxZoom:17.6, duration:800,
-    ...(topPanel ? {pitch:0} : {}) });
+    ...(overview ? {pitch:0,bearing:0} : topPanel ? {pitch:0} : {}) });
 }
 
 function swap(){
@@ -493,7 +522,7 @@ function swap(){
 function reset(){
   ROUTE_VIEW?.reset();
   OD.from = OD.to = null; ROUTE = null; ROUTE_CHOICES = null; ROUTE_POLICY = "fast";
-  endPick(); closeDrop(); redraw(); clearRoute(); render();
+  endPick(); closeDrop(); redraw(); clearRoute(); syncRoutePhotos(); render();
 }
 
 function pickRow(key, it){
@@ -553,7 +582,11 @@ function bindPanel(){
     const el = e.target.closest("[data-act]");
     if(!el || el.disabled) return;
     const key = el.dataset.role;
-    if(ROUTE_VIEW?.handleAction(el.dataset.act)) return;
+    if(ROUTE_PHOTOS?.handleAction(el.dataset.act) || ROUTE_VIEW?.handleAction(el.dataset.act)){
+      // 사진창이 열려도 목록에서 시작한 연속 탐색의 초점은 선택한 CCTV에 둔다.
+      if(el.isConnected && el.matches(ROUTE_CCTV_BUTTON)) el.focus({preventScroll:true});
+      return;
+    }
     switch(el.dataset.act){
       case "sta"  : return toggleStations(key);
       case "pick" : return togglePick(key);
@@ -570,6 +603,7 @@ function bindPanel(){
       case "swap" : return swap();
       case "reset": return reset();
       case "route-policy": return selectRoute(el.dataset.routePolicy);
+      case "route-frame": return frameBoth({overview:true});
     }
   });
   /* 줄을 누를 때 입력칸이 먼저 blur 되면 목록이 닫혀 클릭이 허공을 친다.
@@ -589,6 +623,23 @@ function bindPanel(){
   });
 
   HOST.addEventListener("keydown", e => {
+    const cctv = e.target.closest(ROUTE_CCTV_BUTTON);
+    const step = {ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];
+    if(cctv && step && !e.defaultPrevented && !e.isComposing &&
+      !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey &&
+      !e.target.closest("input,textarea,select,[contenteditable]:not([contenteditable=false])")){
+      const buttons = [...cctv.closest(".route-photo-sites").querySelectorAll("button[data-cctv-site-id]:not(:disabled)")];
+      const index = buttons.indexOf(cctv);
+      if(index < 0) return;
+      e.preventDefault(); e.stopPropagation();
+      if(buttons.length > 1){
+        const next = buttons[(index+step+buttons.length)%buttons.length];
+        next.focus({preventScroll:true});
+        next.click();
+        next.scrollIntoView?.({block:"nearest",inline:"nearest"});
+      }
+      return;
+    }
     const inp = e.target.closest(".od-in");
     if(!inp) return;
     const key = inp.dataset.role;
@@ -636,7 +687,7 @@ function readStations(){
   });
 }
 
-export function initOD({routeView=null}={}){
+export function initOD({routeView=null,routePhotos=null}={}){
   HOST = $("#od");
   readStations();
   addLayers();
@@ -647,6 +698,26 @@ export function initOD({routeView=null}={}){
       endPick(); closeDrop(); redraw(); recompute(); render(); frameBoth();
     },
   }) || null;
+  ROUTE_PHOTOS = routePhotos?.({
+    // 사진 자료의 지연 도착은 입력 중인 장소 검색과 경로 계산을 건드리지 않는다.
+    onChange(){
+      const host = HOST?.querySelector("[data-route-cctvs]");
+      if(host){
+        const focusedCctv = focusedRouteCctv(host);
+        host.innerHTML = ROUTE_PHOTOS?.summaryHTML() || "";
+        restoreRouteCctvFocus(host,focusedCctv);
+      }
+    },
+    onSelectionChange(){ ROUTE_PHOTOS?.updateSelection(HOST); },
+  }) || null;
+  if(ROUTE_PHOTOS){
+    const current = ROUTE_PHOTOS;
+    S.map.on("remove",() => {
+      if(ROUTE_PHOTOS === current) ROUTE_PHOTOS = null;
+      current.destroy();
+    });
+    syncRoutePhotos();
+  }
   S.map.on("click", onMapClick);
   document.addEventListener("keydown", e => {
     if(e.key === "Escape" && OD.picking){ endPick(); render(); }

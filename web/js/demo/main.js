@@ -6,13 +6,14 @@ import { S } from "../state.js";
 import { roadWidths, stopRoadWidthsOnPageHide } from "./road-widths.js";
 import { createCctvPhotoSupport } from "../ui/cctv-photo-support.js";
 import { createPhotoReview } from "./photo-review.js";
+import { getCctvIconUrl } from "../icons/cctv.js";
 
 const manualReview = createPhotoReview({photoStore:roadWidths,getFeatures:()=>S.DATA.segRaw || []});
 const photos = createCctvPhotoSupport({review:manualReview});
 
 await startMap({
   apartmentCandidates:false,
-  initOD:() => initOD({routeView:ctx => createDemoRouteView(ctx,{widthDemo:true,aiWidths:true,manualReview,photos})}),
+  initOD:() => initOD({routeView:ctx => createDemoRouteView(ctx,{widthDemo:true,aiWidths:true,manualReview,photos,getCctvIconUrl})}),
   onMarkerClick:photos.onMarkerClick,
 });
 photos.attachToMap(S.map);

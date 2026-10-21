@@ -11,22 +11,26 @@ const manifest = JSON.parse(read("demo-photo-sites.json"));
 const gallery = manifest.groups.flatMap(group=>group.photos.map(photo=>({group,photo})));
 const roadManifest = JSON.parse(read("demo-road-photos.json"));
 const segments = JSON.parse(read("data/segments.geojson")).features;
+const cctvs = JSON.parse(read("data/cctv.geojson"));
+const siteWithoutPhotos = cctvs.features.find(feature =>
+  !manifest.groups.some(group => group.siteId === feature.properties.cctv_site_id));
 const roadByPhoto = new Map(roadManifest.associations.map(link=>[link.photo_url,link.road_id]));
 globalThis.CONFIG = vm.runInNewContext(read("config.js")+"\nCONFIG;");
 const {S} = await import("../web/js/state.js");
 const {bindMarkerPopups} = await import("../web/js/layers/markers.js");
 const {createCctvPhotoSupport} = await import("../web/js/ui/cctv-photo-support.js");
+const {createRoutePhotos} = await import("../web/js/ui/route-photos.js");
 const {setOrthoValidation} = await import("../web/js/ui/ortho-validation.js");
 
 function setup(t,{entry="index",fetcher=async () => ({ok:true,json:async () => manifest}),
-  roadFetcher=async () => ({ok:true,json:async () => roadManifest})}={}){
+  roadFetcher=async () => ({ok:true,json:async () => roadManifest}),supportOptions={}}={}){
   const dom = new JSDOM('<!doctype html><button id="map">지도</button>',{
     url:`https://example.github.io/fire-lane/dev/${entry}.html`,
   });
   const previous = {document:globalThis.document,fetch:globalThis.fetch,
     maplibregl:globalThis.maplibregl,map:S.map,od:S.od,data:S.DATA,orthoValidation:S.orthoValidation,warn:console.warn};
   const requests = [], popups = [], warnings = [], handlers = new Map(), flights = [], markers = [];
-  const stops = [], flightViews = [], motion = {active:null,bearing:45};
+  const stops = [], flightViews = [], motion = {active:null,bearing:45,pitch:35};
   globalThis.document = dom.window.document;
   globalThis.fetch = (url,options) => {
     requests.push({url,options});
@@ -40,21 +44,30 @@ function setup(t,{entry="index",fetcher=async () => ({ok:true,json:async () => m
   const roadLayers=new Map(["cctv-photo-road-halo","cctv-photo-road-line"].map(id=>[id,{
     id,type:"line",source:"seg",filter:["==",["get","seg_uid"],""],layout:{visibility:"visible"},
   }]));
+  const nearbyLayers=new Map(["cctv-nearby-road-halo","cctv-nearby-road-line"].map(id=>[id,{
+    id,type:"line",source:"cctv-nearby-road",layout:{visibility:"visible"},
+  }]));
+  const nearbyChanges=[],nearbySource={data:{type:"FeatureCollection",features:[]},
+    setData(collection){this.data=structuredClone(collection);nearbyChanges.push(this.data);}};
   const filterChanges=[];
   const map = {
-    getLayer:id=>id===sign.id?sign:roadLayers.get(id),
+    getLayer:id=>id===sign.id?sign:roadLayers.get(id)||nearbyLayers.get(id),
+    getSource:id=>id==="cctv-nearby-road" ? nearbySource : undefined,
     setFilter(id,filter){roadLayers.get(id).filter=filter;filterChanges.push({id,filter:structuredClone(filter)});},
     hasImage:id=>["sign-cctv","sign-cctv-selected"].includes(id),
-    getLayoutProperty:(_id,key)=>sign.layout[key],
-    setLayoutProperty:(_id,key,value)=>{sign.layout[key]=value;},
+    getLayoutProperty:(id,key)=>map.getLayer(id)?.layout[key],
+    setLayoutProperty:(id,key,value)=>{map.getLayer(id).layout[key]=value;},
     getContainer:() => dom.window.document.querySelector("#map"),
     getZoom:() => 16,
+    getMinZoom:() => 0,
     getMaxZoom:() => 22,
     getBearing:() => motion.bearing,
+    getPitch:() => motion.pitch,
     flyTo(options){
       flights.push(options);
       motion.active=options;
       if(Object.hasOwn(options,"bearing")) motion.bearing=options.bearing;
+      if(Object.hasOwn(options,"pitch")) motion.pitch=options.pitch;
       flightViews.push({open:document.querySelector("dialog")?.open,
         site:document.querySelector(".cctv-photo-site")?.textContent});
       return this;
@@ -82,8 +95,8 @@ function setup(t,{entry="index",fetcher=async () => ({ok:true,json:async () => m
   S.map = map;
   S.od = {picking:null};
   S.orthoValidation = false;
-  S.DATA = {...previous.data,segRaw:segments};
-  const photos = createCctvPhotoSupport();
+  S.DATA = {...previous.data,segRaw:segments,cctv:cctvs};
+  const photos = createCctvPhotoSupport(supportOptions);
   photos.attachToMap(map);
   bindMarkerPopups({onMarkerClick:photos.onMarkerClick});
   const find = selector => document.querySelector(selector);
@@ -103,7 +116,18 @@ function setup(t,{entry="index",fetcher=async () => ({ok:true,json:async () => m
     S.orthoValidation=previous.orthoValidation;console.warn=previous.warn;
   });
   return {photos,find,fire,remove,map,sign,handlers,requests,popups,warnings,flights,markers,
-    stops,flightViews,motion,roadLayers,filterChanges,w:dom.window};
+    stops,flightViews,motion,roadLayers,filterChanges,nearbySource,nearbyLayers,nearbyChanges,w:dom.window};
+}
+
+// 경로 모듈이 이미 잘라 전달한 부분선의 전달·정리만 검사하는 합성 자료다.
+function coverageFor(siteId=siteWithoutPhotos.properties.cctv_site_id){
+  const [lon,lat]=cctvs.features.find(feature=>feature.properties.cctv_site_id===siteId).geometry.coordinates;
+  return {siteId,collection:{type:"FeatureCollection",features:[{type:"Feature",properties:{seg_uid:"route-piece"},
+    geometry:{type:"LineString",coordinates:[[lon-.00005,lat],[lon+.00005,lat]]}}]}};
+}
+
+function assertNearbyRoad(ui,collection={type:"FeatureCollection",features:[]},message){
+  assert.deepEqual(ui.nearbySource.data,collection,message);
 }
 
 function layout(element,left,top,width,height){
@@ -145,6 +169,464 @@ function assertPhotoRoad(ui,photo){
   assert.equal(status.textContent,`사진 도로 · ${road.properties.road_name}`);
   assert.ok(!status.textContent.includes(roadId),"내부 구간 ID를 사진창에 노출하지 않는다");
 }
+
+function assertCoverageAroundSite(ui,siteId){
+  const source=cctvs.features.find(feature=>feature.properties.cctv_site_id===siteId);
+  const [lon,lat]=source.geometry.coordinates,collection=ui.nearbySource.data;
+  assert.ok(collection.features.length>0,"등록 CCTV 주변의 실제 도로 부분선이 있어야 한다");
+  for(const feature of collection.features){
+    assert.ok(segments.some(road=>road.properties.seg_uid===feature.properties.seg_uid));
+    for(const [x,y] of feature.geometry.coordinates){
+      const distance=Math.hypot((x-lon)*111320*Math.cos(lat*Math.PI/180),(y-lat)*111320);
+      assert.ok(distance<=25.000001,`설치 좌표에서 25m를 벗어난 강조 좌표: ${distance}`);
+    }
+  }
+}
+
+test("위치 이동 모드는 사진·목록·사진 없는 지도 마커를 실제 CCTV로 이동하며 현재 방향과 기울기를 유지한다",async t=>{
+  const ui=setup(t,{supportOptions:{autoFocus:true,focusMode:"location",
+    getNearbyRoads:()=>({features:S.DATA.segRaw,radiusM:25})}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  assert.equal(ui.photos.movesMapOnSelection,true);
+  ui.motion.bearing=137;ui.motion.pitch=42;
+  const [first,second]=manifest.groups;
+  const noPhotoIds=["CCTV-3af3ecf7ca345bc686b8907b7427afbd","CCTV-62d16493b89a59018d15ca4e26ff02f0"];
+  const actions=[
+    ["사진 있는 지도 마커",first.siteId,()=>ui.fire("m-cctv-sign",{cctv_site_id:first.siteId})],
+    ["반대 방향 사진",first.siteId,()=>ui.find('[data-photo-step="1"]').click()],
+    ["목록에서 사진 열기",second.siteId,()=>ui.photos.openSite(second.siteId,{photoUrls:[second.photos[0].url]})],
+    ["목록의 사진 없는 CCTV",noPhotoIds[0],()=>ui.photos.locateSite(noPhotoIds[0])],
+    ["사진 없는 직접 지도 마커",noPhotoIds[1],()=>ui.fire("m-cctv-sign",{cctv_site_id:noPhotoIds[1]})],
+    ["같은 지도 마커 반복",noPhotoIds[1],()=>ui.fire("m-cctv-sign",{cctv_site_id:noPhotoIds[1]})],
+  ];
+  for(const [name,siteId,act] of actions){
+    const count=ui.flights.length;
+    act();
+    const source=cctvs.features.find(feature=>feature.properties.cctv_site_id===siteId),flight=ui.flights.at(-1);
+    assert.equal(ui.flights.length,count+1,`${name}: 설치 위치로 한 번 이동한다`);
+    assert.deepEqual(flight.center,source.geometry.coordinates,`${name}: 실제 설치 좌표를 사용한다`);
+    assert.equal(Object.hasOwn(flight,"bearing"),false,`${name}: 사진 방향으로 회전하지 않는다`);
+    assert.equal(Object.hasOwn(flight,"pitch"),false,`${name}: 기울기를 덮어쓰지 않는다`);
+    assert.equal(ui.map.getBearing(),137);
+    assert.equal(ui.map.getPitch(),42);
+    assert.equal(ui.photos.getSelectedSiteId(),siteId);
+    assert.equal(flight.duration,650);
+    assert.ok(Number.isFinite(flight.zoom));
+    assert.ok(Array.isArray(flight.offset));
+  }
+  assertCoverageAroundSite(ui,noPhotoIds[1]);
+  assert.equal(ui.popups.length,2,"사진 없는 직접 마커의 시설 팝업도 유지한다");
+});
+
+test("위치 이동 모드도 정합 검증 중에는 사진·목록·사진 없는 마커로 카메라를 움직이지 않는다",async t=>{
+  const ui=setup(t,{supportOptions:{autoFocus:true,focusMode:"location",
+    getNearbyRoads:()=>({features:S.DATA.segRaw,radiusM:25})}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  const userMotion={center:[126.9,35.1],bearing:21,pitch:0};
+  ui.motion.active=userMotion;ui.motion.bearing=21;ui.motion.pitch=0;S.orthoValidation=true;
+  const group=manifest.groups[0],noPhotoId="CCTV-3af3ecf7ca345bc686b8907b7427afbd";
+  ui.fire("m-cctv-sign",{cctv_site_id:group.siteId});
+  ui.find('[data-photo-step="1"]').click();
+  ui.fire("m-cctv-sign",{cctv_site_id:noPhotoId});
+  ui.photos.locateSite(noPhotoId);
+  assertCoverageAroundSite(ui,noPhotoId);
+  ui.photos.closeScopedPhotos();
+  assertNearbyRoad(ui);
+  assert.equal(ui.flights.length,0);
+  assert.equal(ui.stops.length,0);
+  assert.equal(ui.motion.active,userMotion);
+  assert.equal(ui.map.getBearing(),21);
+  assert.equal(ui.map.getPitch(),0);
+});
+
+test("기본 데모 모드는 사진의 북·남 방향 회전을 유지하고 사진 없는 직접 마커는 추가 이동하지 않는다",async t=>{
+  const ui=setup(t,{entry:"demo"});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  const group=manifest.groups[0];
+  ui.motion.bearing=137;ui.motion.pitch=42;
+  ui.fire("m-cctv-sign",{cctv_site_id:group.siteId});
+  ui.find('[data-photo-step="1"]').click();
+  assert.deepEqual(ui.flights.map(flight=>flight.bearing),[0,180]);
+  assert.equal(ui.map.getBearing(),180);
+  assert.equal(ui.map.getPitch(),42);
+  const count=ui.flights.length;
+  ui.fire("m-cctv-sign",{cctv_site_id:siteWithoutPhotos.properties.cctv_site_id});
+  assert.equal(ui.flights.length,count);
+  assert.equal(ui.photos.getSelectedSiteId(),siteWithoutPhotos.properties.cctv_site_id);
+});
+
+test("자동 이동 해제 상태는 경로 없이 사진 없는 CCTV 주변을 표시하고 반복·다른 선택에도 카메라를 보존한다",async t=>{
+  const ui=setup(t,{supportOptions:{autoFocus:false,getNearbyRoads:()=>({features:S.DATA.segRaw,radiusM:25})}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  assert.equal(ui.photos.movesMapOnSelection,false);
+  const siteIds=["CCTV-3af3ecf7ca345bc686b8907b7427afbd","CCTV-62d16493b89a59018d15ca4e26ff02f0"];
+  const userMotion={center:[126.9,35.2],zoom:16,pitch:41,bearing:137};
+  ui.motion.active=userMotion;ui.motion.bearing=userMotion.bearing;
+  for(const method of ["jumpTo","easeTo","setCenter","setZoom","setBearing","setPitch"])
+    ui.map[method]=()=>assert.fail(`자동 이동을 끄면 ${method}을 호출하지 않는다`);
+  const changes=[];
+  ui.photos.subscribeSelection(siteId=>changes.push(siteId));
+  let firstCoverage;
+  for(const [index,siteId] of [siteIds[0],siteIds[0],siteIds[1]].entries()){
+    ui.fire("m-cctv-sign",{cctv_site_id:siteId});
+    assert.equal(ui.photos.getSelectedSiteId(),siteId);
+    assertCoverageAroundSite(ui,siteId);
+    assertRoadFilter(ui);
+    if(index===0) firstCoverage=structuredClone(ui.nearbySource.data);
+    if(index===1) assert.deepEqual(ui.nearbySource.data,firstCoverage);
+    if(index===2) assert.notDeepEqual(ui.nearbySource.data,firstCoverage);
+    assert.equal(ui.motion.active,userMotion);
+    assert.equal(ui.motion.bearing,137);
+  }
+  assert.deepEqual(changes,[siteIds[0],null,siteIds[1]],"같은 ID 반복은 선택 알림을 늘리지 않는다");
+  assert.equal(ui.popups.length,3,"사진 없는 시설 팝업은 유지한다");
+  assert.equal(ui.find("dialog").open,false);
+  ui.fire("m-cctv-sign",{cctv_site_id:"missing-installation"});
+  assertNearbyRoad(ui);
+  assert.equal(ui.photos.getSelectedSiteId(),null);
+  assert.equal(ui.motion.active,userMotion);
+  assert.equal(ui.flights.length,0);
+  assert.equal(ui.stops.length,0);
+});
+
+test("자동 이동 없이 사진을 넘겨도 검수 도로를 우선하고 연결 없는 사진은 실제 설치 좌표의 주변 도로를 표시한다",async t=>{
+  const data=structuredClone(manifest),group=data.groups[0],links=structuredClone(roadManifest);
+  group.coordinates=[group.coordinates[0]+.01,group.coordinates[1]+.01];
+  links.associations=links.associations.filter(link=>link.photo_url!==group.photos[1].url);
+  const ui=setup(t,{fetcher:async()=>({ok:true,json:async()=>data}),
+    roadFetcher:async()=>({ok:true,json:async()=>links}),
+    supportOptions:{autoFocus:false,getNearbyRoads:()=>({features:S.DATA.segRaw,radiusM:25})}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  const userMotion={bearing:123,pitch:37};ui.motion.active=userMotion;ui.motion.bearing=123;
+  ui.fire("m-cctv-sign",{cctv_site_id:group.siteId});
+  assertPhotoRoad(ui,group.photos[0]);
+  assertNearbyRoad(ui);
+  ui.find('[data-photo-step="1"]').click();
+  assert.equal(ui.photos.getSelectedSiteId(),group.siteId);
+  assertRoadFilter(ui);
+  assertCoverageAroundSite(ui,group.siteId);
+  assert.equal(ui.find(".cctv-photo-road").dataset.roadStatus,"unavailable");
+  ui.find('[data-photo-step="-1"]').click();
+  assertPhotoRoad(ui,group.photos[0]);
+  assertNearbyRoad(ui);
+  ui.find('[data-photo-step="1"]').click();
+  ui.find('[data-photo-step="1"]').click();
+  assert.equal(ui.photos.getSelectedSiteId(),data.groups[1].siteId);
+  assertPhotoRoad(ui,data.groups[1].photos[0]);
+  ui.find(".cctv-photo-close").click();
+  assert.equal(ui.photos.getSelectedSiteId(),null);
+  assertNearbyRoad(ui);
+  assertRoadFilter(ui);
+  assert.equal(ui.motion.active,userMotion);
+  assert.equal(ui.motion.bearing,123);
+  assert.equal(ui.flights.length,0);
+  assert.equal(ui.stops.length,0);
+});
+
+test("검수 사진 도로 다음에는 일치하는 선택 경로 범위를 우선하고 그 범위가 없을 때만 전체 도로를 쓴다",async t=>{
+  let nearbyQueries=0;
+  const ui=setup(t,{supportOptions:{autoFocus:false,getNearbyRoads:()=>{
+    nearbyQueries++;return {features:S.DATA.segRaw,radiusM:25};
+  }}}),group=manifest.groups[0],coverage=coverageFor(group.siteId);
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.photos.openSite(group.siteId);
+  ui.photos.setNearbyRoadCoverage(coverage);
+  assertPhotoRoad(ui,group.photos[0]);
+  assertNearbyRoad(ui);
+  assert.equal(nearbyQueries,0,"검수된 사진 도로가 있으면 전체 도로 범위를 계산하지 않는다");
+  ui.photos.locateSite(group.siteId);
+  assertCoverageAroundSite(ui,group.siteId);
+  ui.photos.setNearbyRoadCoverage(coverage);
+  assertNearbyRoad(ui,coverage.collection);
+  const queries=nearbyQueries;
+  ui.photos.setNearbyRoadCoverage({siteId:group.siteId,collection:{type:"FeatureCollection",features:[]}});
+  assertNearbyRoad(ui);
+  assert.equal(nearbyQueries,queries,"선택 경로의 빈 범위도 전체 도로로 임의 확대하지 않는다");
+  ui.photos.setNearbyRoadCoverage(coverageFor());
+  assertCoverageAroundSite(ui,group.siteId);
+  assert.ok(nearbyQueries>queries,"다른 CCTV의 경로 범위는 쓰지 않는다");
+  ui.photos.closeScopedPhotos();
+  assertNearbyRoad(ui);
+  assert.equal(ui.stops.length,0);
+});
+
+test("전체 도로 fallback은 설치 자료가 없거나 무효이면 사진 좌표로 대신 계산하지 않는다",async t=>{
+  let queries=0;
+  const ui=setup(t,{roadFetcher:async()=>({ok:true,json:async()=>({...roadManifest,associations:[]})}),
+    supportOptions:{autoFocus:false,getNearbyRoads:()=>{queries++;return {features:segments,radiusM:25};}}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  const group=manifest.groups[0];
+  for(const geometry of [null,{type:"Point",coordinates:[181,91]},
+    {type:"LineString",coordinates:[[126.9,35.1],[126.91,35.11]]}]){
+    S.DATA.cctv={type:"FeatureCollection",features:[{properties:{cctv_site_id:group.siteId},geometry}]};
+    ui.photos.openSite(group.siteId);
+    assert.equal(ui.find("dialog").open,true,"기존 사진 보기는 유지한다");
+    assertNearbyRoad(ui);
+    assertRoadFilter(ui);
+  }
+  assert.equal(queries,0,"카탈로그의 설치 좌표를 실제 시설 좌표로 대체하지 않는다");
+  assert.equal(ui.flights.length,0);
+  assert.equal(ui.stops.length,0);
+});
+
+for(const action of ["invalid","destroy","remove"]){
+  test(`자동 이동 해제 상태의 ${action}은 전체 도로 fallback을 정리하고 사용자의 이동을 중단하지 않는다`,async t=>{
+    const ui=setup(t,{supportOptions:{autoFocus:false,getNearbyRoads:()=>({features:segments,radiusM:25})}});
+    await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+    const siteId="CCTV-3af3ecf7ca345bc686b8907b7427afbd",userMotion={zoom:18,bearing:75};
+    ui.motion.active=userMotion;
+    ui.fire("m-cctv-sign",{cctv_site_id:siteId});
+    assertCoverageAroundSite(ui,siteId);
+    const writes=ui.nearbyChanges.length;
+    if(action==="invalid") ui.photos.locateSite("missing-installation");
+    else if(action==="destroy") ui.photos.destroy();
+    else {
+      ui.map.getLayer=()=>{throw new Error("제거된 스타일 조회 금지");};
+      ui.map.getSource=()=>{throw new Error("제거된 원본 조회 금지");};
+      ui.remove();
+    }
+    assert.equal(ui.photos.getSelectedSiteId(),null);
+    if(action==="remove") assert.equal(ui.nearbyChanges.length,writes);
+    else {
+      assertNearbyRoad(ui);
+      assert.equal(ui.motion.active,userMotion);
+    }
+    assert.equal(ui.flights.length,0);
+    assert.equal(ui.stops.length,0);
+  });
+}
+
+test("실제 경로 목록과 사진 지원을 연결하면 CCTV 클릭부터 근접 부분선·선택 전환·경로 정리까지 함께 동작한다",async t=>{
+  const ui=setup(t),roadId="DM-192311-284149-W4QT";
+  assert.equal(ui.photos.movesMapOnSelection,true,"데모의 기존 자동 이동 기본값은 유지한다");
+  const feature=segments.find(feature=>feature.properties.seg_uid===roadId);
+  const siteIds=["CCTV-3af3ecf7ca345bc686b8907b7427afbd","CCTV-62d16493b89a59018d15ca4e26ff02f0"];
+  assert.ok(feature,"실제 발행 제봉로 구간으로 검사한다");
+  assert.ok(siteIds.every(siteId=>!manifest.groups.some(group=>group.siteId===siteId)));
+  const sourceBefore=JSON.stringify({feature,cctvs});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  const root=ui.w.document.createElement("section");
+  ui.w.document.body.append(root);
+  const view=createRoutePhotos({photos:ui.photos,
+    getNearbyCctvs:()=>({cctvFeatures:S.DATA.cctv.features,radiusM:25}),
+    onSelectionChange:()=>view.updateSelection(root)});
+  // 사진·선택·부분선 계산은 실제 모듈을 통과하고 지도 API만 setup의 스텁을 사용한다.
+  view.setRoute({ok:true,features:[feature]});
+  root.innerHTML=view.summaryHTML();
+  root.addEventListener("click",event=>{
+    const action=event.target.closest("[data-act]")?.dataset.act;
+    if(action) view.handleAction(action);
+  });
+  const buttons=[...root.querySelectorAll("[data-cctv-site-id]")];
+  assert.deepEqual(buttons.map(button=>button.dataset.cctvSiteId),siteIds);
+  const assertSelectedCoverage=siteId=>{
+    const camera=cctvs.features.find(camera=>camera.properties.cctv_site_id===siteId);
+    const [lon,lat]=camera.geometry.coordinates,collection=ui.nearbySource.data;
+    assert.equal(ui.photos.getSelectedSiteId(),siteId);
+    assert.equal(root.querySelector(".is-selected")?.dataset.cctvSiteId,siteId);
+    assert.deepEqual(ui.flights.at(-1).center,camera.geometry.coordinates);
+    assert.ok(collection.features.length>0,"실제 근접 source에 길이가 있는 부분선이 들어간다");
+    for(const piece of collection.features){
+      assert.equal(piece.properties.seg_uid,roadId,"현재 경로에 속한 구간만 강조한다");
+      assert.equal(piece.geometry.type,"LineString");
+      assert.ok(piece.geometry.coordinates.length>=2);
+      assert.notDeepEqual(piece.geometry.coordinates,feature.geometry.coordinates,
+        "제봉로 전체 형상을 그대로 강조하지 않고 선택한 CCTV 반경으로 자른다");
+      for(const [x,y] of piece.geometry.coordinates){
+        const distance=Math.hypot((x-lon)*111320*Math.cos(lat*Math.PI/180),(y-lat)*111320);
+        assert.ok(distance<=25.000001,`강조선 좌표는 선택한 설치 지점의 25m 이내여야 한다: ${distance}`);
+      }
+    }
+    assertRoadFilter(ui);
+    assert.equal(ui.find("dialog").open,false);
+  };
+  try {
+    buttons[0].click();
+    assertSelectedCoverage(siteIds[0]);
+    const firstCoverage=structuredClone(ui.nearbySource.data);
+    buttons[1].click();
+    assertSelectedCoverage(siteIds[1]);
+    assert.notDeepEqual(ui.nearbySource.data,firstCoverage,"두 번째 CCTV로 선택하면 근접 범위도 바뀐다");
+    ui.photos.closeScopedPhotos();
+    assertNearbyRoad(ui);
+    assert.equal(root.querySelector(".is-selected"),null);
+    buttons[0].click();
+    assertSelectedCoverage(siteIds[0]);
+    const next=segments.find(feature=>feature.properties.seg_uid==="DM-193292-283547-YR44");
+    assert.ok(next);
+    view.setRoute({ok:true,features:[next]});
+    assertNearbyRoad(ui);
+    assert.equal(ui.photos.getSelectedSiteId(),null);
+    const flights=ui.flights.length;
+    buttons[0].click();
+    assertNearbyRoad(ui);
+    assert.equal(ui.flights.length,flights,"새 경로에 포함되지 않은 이전 버튼은 이동·강조를 되살리지 않는다");
+    assert.equal(JSON.stringify({feature,cctvs}),sourceBefore);
+  } finally {
+    view.destroy();
+    root.remove();
+  }
+});
+
+test("사진 없는 CCTV 선택에는 전달받은 현재 경로 부분선만 표시하고 선택을 다시 통지하지 않는다",async t=>{
+  const ui=setup(t),coverage=coverageFor(),before=JSON.stringify(coverage),changes=[];
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.photos.subscribeSelection(siteId=>{
+    changes.push(siteId);
+    ui.photos.setNearbyRoadCoverage(siteId===coverage.siteId ? coverage : null);
+  });
+  assert.equal(ui.photos.locateSite(coverage.siteId),true);
+  assertNearbyRoad(ui,coverage.collection);
+  assertRoadFilter(ui);
+  assert.deepEqual(changes,[coverage.siteId]);
+  assert.equal(ui.find("dialog").open,false);
+  const flights=ui.flights.length;
+  ui.photos.setNearbyRoadCoverage(coverage);
+  assertNearbyRoad(ui,coverage.collection);
+  assert.deepEqual(changes,[coverage.siteId],"범위 갱신이 선택 구독을 재귀 호출하지 않는다");
+  assert.equal(ui.flights.length,flights,"범위 갱신만으로 CCTV 위치에 다시 이동하지 않는다");
+  ui.photos.setNearbyRoadCoverage(null);
+  assertNearbyRoad(ui);
+  assert.equal(ui.photos.getSelectedSiteId(),coverage.siteId,"경로 범위를 비워도 시설 선택 자체는 보존한다");
+  assert.equal(JSON.stringify(coverage),before,"전달받은 경로 부분선을 수정하지 않는다");
+});
+
+test("다른 CCTV의 범위와 이전 경로 범위는 선택한 CCTV에 재사용하지 않는다",async t=>{
+  const ui=setup(t),first=coverageFor();
+  const other=cctvs.features.find(feature=>feature.properties.cctv_site_id!==first.siteId &&
+    !manifest.groups.some(group=>group.siteId===feature.properties.cctv_site_id));
+  const second=coverageFor(other.properties.cctv_site_id);
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.photos.locateSite(first.siteId);
+  ui.photos.setNearbyRoadCoverage(first);
+  assertNearbyRoad(ui,first.collection);
+  ui.photos.setNearbyRoadCoverage(second);
+  assertNearbyRoad(ui,undefined,"다른 선택 ID의 범위는 표시하지 않는다");
+  ui.photos.locateSite(second.siteId);
+  assertNearbyRoad(ui,undefined,"선택 변경 전에 전달된 오래된 범위를 재사용하지 않는다");
+  ui.photos.setNearbyRoadCoverage(second);
+  assertNearbyRoad(ui,second.collection);
+  ui.fire("m-cctv-sign",{cctv_site_id:first.siteId});
+  assertNearbyRoad(ui);
+  assertRoadFilter(ui);
+  ui.photos.setNearbyRoadCoverage(first);
+  assertNearbyRoad(ui,first.collection);
+  ui.photos.closeScopedPhotos();
+  assertNearbyRoad(ui,undefined,"지도의 직접 선택도 경로 범위를 비울 수 있다");
+  assert.equal(ui.photos.getSelectedSiteId(),first.siteId);
+});
+
+test("사진 도로 연결을 우선하고 같은 CCTV의 연결 미확인 사진에서만 근접 부분선을 재사용한다",async t=>{
+  const group=manifest.groups[0],coverage=coverageFor(group.siteId),links=structuredClone(roadManifest);
+  links.associations=links.associations.filter(link=>link.photo_url!==group.photos[1].url);
+  const ui=setup(t,{roadFetcher:async()=>({ok:true,json:async()=>links})}),changes=[];
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.photos.subscribeSelection(siteId=>{
+    changes.push(siteId);
+    ui.photos.setNearbyRoadCoverage(siteId===coverage.siteId ? coverage : null);
+  });
+  ui.photos.openSite(group.siteId);
+  assertPhotoRoad(ui,group.photos[0]);
+  assertNearbyRoad(ui);
+  ui.find('[data-photo-step="1"]').click();
+  assertRoadFilter(ui);
+  assertNearbyRoad(ui,coverage.collection);
+  assert.equal(ui.find(".cctv-photo-road").dataset.roadStatus,"unavailable");
+  ui.find('[data-photo-step="-1"]').click();
+  assertPhotoRoad(ui,group.photos[0]);
+  assertNearbyRoad(ui);
+  ui.find('[data-photo-step="1"]').click();
+  assertNearbyRoad(ui,coverage.collection);
+  assert.deepEqual(changes,[group.siteId],"같은 지점의 사진 전환은 새 선택 알림 없이 범위를 갱신한다");
+  ui.find(".cctv-photo-close").click();
+  assertNearbyRoad(ui);
+  assertRoadFilter(ui);
+  ui.photos.openSite(group.siteId,{photoUrls:[group.photos[1].url]});
+  assertNearbyRoad(ui,coverage.collection,"새 선택 구독에서 다시 전달한 범위만 사용한다");
+});
+
+test("늦게 확인된 사진 도로는 근접 부분선을 대체하고 카메라를 다시 이동시키지 않는다",{timeout:5000},async t=>{
+  let resolveRoads;
+  const group=manifest.groups[0],coverage=coverageFor(group.siteId);
+  const ui=setup(t,{roadFetcher:()=>new Promise(resolve=>{resolveRoads=resolve;})});
+  await ui.photos.ready;
+  ui.photos.subscribeSelection(siteId=>ui.photos.setNearbyRoadCoverage(siteId===coverage.siteId ? coverage : null));
+  ui.photos.openSite(group.siteId);
+  assertRoadFilter(ui);
+  assertNearbyRoad(ui,coverage.collection);
+  const flights=ui.flights.length;
+  resolveRoads({ok:true,json:async()=>roadManifest});
+  await ui.photos.roadReady;
+  assertPhotoRoad(ui,group.photos[0]);
+  assertNearbyRoad(ui);
+  assert.equal(ui.flights.length,flights);
+});
+
+for(const fail of [false,true]){
+  test(`사진 없는 CCTV의 근접 부분선은 늦은 사진 도로 자료 ${fail ? "실패" : "도착"} 뒤에도 유지한다`,{timeout:5000},async t=>{
+    let resolveRoads;
+    const ui=setup(t,{roadFetcher:()=>new Promise(resolve=>{resolveRoads=resolve;})}),coverage=coverageFor();
+    await ui.photos.ready;
+    ui.photos.locateSite(coverage.siteId);
+    ui.photos.setNearbyRoadCoverage(coverage);
+    const flights=ui.flights.length;
+    resolveRoads(fail ? {ok:false,status:503} : {ok:true,json:async()=>roadManifest});
+    await ui.photos.roadReady;
+    assertNearbyRoad(ui,coverage.collection);
+    assertRoadFilter(ui);
+    assert.equal(ui.flights.length,flights);
+    assert.equal(ui.warnings.length,Number(fail));
+  });
+}
+
+for(const action of ["close","invalid","destroy","remove"]){
+  test(`${action}: 근접 부분선을 비우고 종료·해제 뒤 이전 범위를 되살리지 않는다`,async t=>{
+    const ui=setup(t),coverage=coverageFor(),changes=[];
+    await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+    ui.photos.subscribeSelection(siteId=>{
+      changes.push(siteId);
+      if(!siteId) ui.photos.setNearbyRoadCoverage(null);
+    });
+    ui.photos.locateSite(coverage.siteId);
+    ui.photos.setNearbyRoadCoverage(coverage);
+    const writes=ui.nearbyChanges.length;
+    if(action==="close") ui.photos.closeScopedPhotos();
+    else if(action==="invalid") assert.equal(ui.photos.locateSite("not-in-source"),false);
+    else if(action==="destroy") ui.photos.destroy();
+    else {
+      ui.map.getLayer=()=>{throw new Error("제거된 스타일 조회 금지");};
+      ui.map.getSource=()=>{throw new Error("제거된 원본 조회 금지");};
+      ui.remove();
+    }
+    assert.equal(ui.photos.getSelectedSiteId(),null);
+    assert.deepEqual(changes,[coverage.siteId,null]);
+    if(action==="remove") assert.equal(ui.nearbyChanges.length,writes);
+    else assertNearbyRoad(ui);
+    if(action==="destroy" || action==="remove"){
+      const after=ui.nearbyChanges.length;
+      ui.photos.setNearbyRoadCoverage(coverage);
+      assert.equal(ui.nearbyChanges.length,after);
+    } else {
+      ui.photos.locateSite(coverage.siteId);
+      assertNearbyRoad(ui,undefined,"해제 전 범위는 선택만 다시 해도 되살아나지 않는다");
+    }
+  });
+}
+
+test("정합 검증에서 근접 부분선의 자료만 갱신하고 숨긴 레이어와 카메라는 유지한다",async t=>{
+  const ui=setup(t),coverage=coverageFor();
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  S.orthoValidation=true;
+  for(const layer of ui.nearbyLayers.values()) layer.layout.visibility="none";
+  ui.photos.locateSite(coverage.siteId);
+  ui.photos.setNearbyRoadCoverage(coverage);
+  assertNearbyRoad(ui,coverage.collection);
+  ui.photos.closeScopedPhotos();
+  assertNearbyRoad(ui);
+  for(const layer of ui.nearbyLayers.values()) assert.equal(layer.layout.visibility,"none");
+  assert.equal(ui.flights.length,0);
+  assert.equal(ui.stops.length,0);
+});
 
 test("사진 연결 카탈로그는 실제 7장·5도로·3지점을 추가 요청 없이 제공한다",async t=>{
   const ui=setup(t);
@@ -226,6 +708,348 @@ test("경로 CCTV 항목은 지정 도로 사진만 열고 경로 해제 때 사
   assert.equal(ui.stops.length,stops+1);
   ui.photos.closeScopedPhotos();
   assert.equal(ui.stops.length,stops+1,"이미 정리한 경로 사진을 다시 정리하지 않는다");
+});
+
+for(const entry of ["index","demo"]){
+  test(`${entry}: 전체 보기의 사진창 닫기는 열린 사진만 정리하고 사진 없는 CCTV 선택은 유지한다`,async t=>{
+    const ui=setup(t,{entry}),changes=[];
+    await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+    ui.photos.subscribeSelection(siteId=>changes.push(siteId));
+    const group=manifest.groups[0];
+    for(const source of ["route","marker"]){
+      if(source==="route") ui.photos.openSite(group.siteId,{photoUrls:group.photos.map(photo=>photo.url),scopeLabel:"추천 경로"});
+      else ui.fire("m-cctv-sign",{cctv_site_id:group.siteId});
+      assert.equal(ui.find("dialog").open,true);
+      assert.equal(ui.photos.getSelectedSiteId(),group.siteId);
+      const stops=ui.stops.length,flights=ui.flights.length;
+      ui.photos.closePhotosForOverview();
+      assert.equal(ui.find("dialog").open,false,`${source}: 전체 경로를 가리던 사진창을 닫는다`);
+      assert.equal(ui.photos.getSelectedSiteId(),null,"기존 onClose로 사진 CCTV 선택도 정리한다");
+      assert.equal(changes.at(-1),null);
+      assert.equal(ui.sign.layout["icon-image"],"sign-cctv");
+      assertRoadFilter(ui);
+      assert.equal(ui.motion.active,null);
+      assert.equal(ui.stops.length,stops+1,"진행 중인 사진 이동을 먼저 멈춘다");
+      assert.equal(ui.flights.length,flights,"닫기만으로 다른 CCTV로 이동하지 않는다");
+      const notifications=changes.length;
+      ui.photos.closePhotosForOverview();
+      assert.equal(ui.stops.length,stops+1);
+      assert.equal(changes.length,notifications,"이미 닫힌 사진의 선택 해제를 반복하지 않는다");
+    }
+    const siteId=siteWithoutPhotos.properties.cctv_site_id;
+    ui.photos.locateSite(siteId);
+    const stops=ui.stops.length,flights=ui.flights.length,notifications=changes.length;
+    const sign=structuredClone(ui.sign.layout["icon-image"]),coverage=structuredClone(ui.nearbySource.data);
+    ui.photos.closePhotosForOverview();
+    assert.equal(ui.photos.getSelectedSiteId(),siteId,"사진 없는 CCTV의 선택과 강조는 유지한다");
+    assert.deepEqual(ui.sign.layout["icon-image"],sign);
+    assertNearbyRoad(ui,coverage);
+    assert.equal(ui.stops.length,stops);
+    assert.equal(ui.flights.length,flights);
+    assert.equal(changes.length,notifications);
+  });
+}
+
+test("경로 목록 선택은 공통 선택 ID를 통지하고 같은 CCTV 사진 전환·반복 해제는 중복 통지하지 않는다",async t=>{
+  const ui=setup(t),changes=[];
+  assert.equal(ui.photos.getSelectedSiteId(),null);
+  const unsubscribe=ui.photos.subscribeSelection(siteId=>{
+    assert.equal(ui.photos.getSelectedSiteId(),siteId,"통지 중에도 새 선택 ID를 읽을 수 있다");
+    changes.push(siteId);
+  });
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  assert.deepEqual(changes,[],"자료 로딩과 구독 등록은 선택 변경이 아니다");
+  const group=manifest.groups[0],photoUrls=group.photos.map(photo=>photo.url);
+  ui.photos.openSite(group.siteId,{photoUrls,scopeLabel:"추천 경로"});
+  assert.deepEqual(changes,[group.siteId]);
+  ui.find('[data-photo-step="1"]').click();
+  ui.find('[data-photo-step="-1"]').click();
+  assert.deepEqual(changes,[group.siteId],"같은 CCTV의 사진만 바뀌면 선택 통지를 반복하지 않는다");
+  ui.photos.closeScopedPhotos();
+  ui.photos.closeScopedPhotos();
+  assert.deepEqual(changes,[group.siteId,null]);
+  const nearbyId=siteWithoutPhotos.properties.cctv_site_id;
+  ui.photos.locateSite(nearbyId);
+  ui.photos.locateSite(nearbyId);
+  assert.deepEqual(changes,[group.siteId,null,nearbyId]);
+  ui.photos.closeScopedPhotos();
+  assert.deepEqual(changes,[group.siteId,null,nearbyId,null]);
+  unsubscribe();
+  unsubscribe();
+  ui.photos.openSite(group.siteId);
+  assert.equal(ui.photos.getSelectedSiteId(),group.siteId);
+  assert.deepEqual(changes,[group.siteId,null,nearbyId,null],"해지한 구독은 다시 호출하지 않는다");
+});
+
+test("지도 마커·다른 CCTV 사진 넘김·사진 닫기가 같은 선택 ID를 갱신한다",async t=>{
+  const ui=setup(t),changes=[];
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.photos.subscribeSelection(siteId=>{
+    assert.equal(ui.photos.getSelectedSiteId(),siteId);
+    changes.push(siteId);
+  });
+  const [first,next]=manifest.groups;
+  ui.fire("m-cctv-sign",{cctv_site_id:first.siteId});
+  ui.fire("m-cctv-sign",{cctv_site_id:first.siteId});
+  assert.deepEqual(changes,[first.siteId],"같은 마커를 다시 눌러도 선택은 그대로다");
+  for(let index=0;index<first.photos.length;index++) ui.find('[data-photo-step="1"]').click();
+  assert.equal(ui.photos.getSelectedSiteId(),next.siteId);
+  assert.deepEqual(changes.filter(siteId=>siteId!==null),[first.siteId,next.siteId]);
+  ui.find(".cctv-photo-close").click();
+  assert.equal(ui.photos.getSelectedSiteId(),null);
+  assert.equal(changes.at(-1),null);
+  const before=changes.length;
+  ui.find(".cctv-photo-close").click();
+  assert.equal(changes.length,before);
+});
+
+test("사진 없는 CCTV 지도 선택은 시설 팝업·지도 위치를 유지하며 경로 선택과 별도로 관리한다",async t=>{
+  const ui=setup(t),changes=[];
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.photos.subscribeSelection(siteId=>{
+    assert.equal(ui.photos.getSelectedSiteId(),siteId);
+    changes.push(siteId);
+  });
+  const siteId=siteWithoutPhotos.properties.cctv_site_id;
+  for(const layer of ["m-cctv-sign","mk-3d"]){
+    // 목록에서 선택한 뒤 같은 지도 마커를 누르면 이제 지도의 직접 선택이다.
+    ui.photos.locateSite(siteId);
+    const flights=ui.flights.length,notifications=changes.length,popups=ui.popups.length;
+    ui.fire(layer,{...siteWithoutPhotos.properties,kind:"m-cctv"});
+    assert.equal(ui.popups.length,popups+1,"사진 지원은 false를 반환해 기존 시설 팝업을 유지한다");
+    assert.equal(ui.photos.getSelectedSiteId(),siteId);
+    assert.deepEqual(ui.sign.layout["icon-image"],
+      ["match",["get","cctv_site_id"],siteId,"sign-cctv-selected","sign-cctv"]);
+    assert.equal(ui.flights.length,flights,"사진 없는 지도 마커는 자동 이동을 추가하지 않는다");
+    assert.equal(changes.length,notifications,"같은 CCTV를 지도에서 다시 선택해도 ID는 바뀌지 않는다");
+    ui.photos.closeScopedPhotos();
+    assert.equal(ui.photos.getSelectedSiteId(),siteId,"경로 변경이 지도의 직접 선택을 해제하지 않는다");
+    assert.equal(changes.length,notifications);
+    // 다시 목록에서 선택한 상태는 경로 해제와 함께 정리한다.
+    ui.photos.locateSite(siteId);
+    assert.equal(ui.flights.length,flights+1);
+    ui.photos.closeScopedPhotos();
+    assert.equal(ui.photos.getSelectedSiteId(),null);
+    assert.equal(changes.at(-1),null);
+  }
+});
+
+test("사진 없는 마커에서 다른 마커·사진 있는 마커·목록으로 바꿔도 선택 ID와 사진창이 일치한다",async t=>{
+  const ui=setup(t),changes=[];
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.photos.subscribeSelection(siteId=>changes.push(siteId));
+  const unpictured=cctvs.features.filter(feature=>
+    !manifest.groups.some(group=>group.siteId===feature.properties.cctv_site_id));
+  const [first,next]=unpictured,group=manifest.groups[0];
+  const firstId=first.properties.cctv_site_id,nextId=next.properties.cctv_site_id;
+  for(const feature of [first,next]){
+    ui.fire("m-cctv-sign",feature.properties);
+    assert.equal(ui.photos.getSelectedSiteId(),feature.properties.cctv_site_id);
+    assert.equal(ui.find("dialog").open,false);
+  }
+  assert.equal(ui.popups.length,2);
+  assert.equal(ui.flights.length,0);
+  ui.fire("m-cctv-sign",{cctv_site_id:group.siteId});
+  assert.equal(ui.photos.getSelectedSiteId(),group.siteId);
+  assert.equal(ui.find("dialog").open,true);
+  assert.equal(ui.flights.length,1);
+  ui.fire("m-cctv-sign",first.properties);
+  assert.equal(ui.photos.getSelectedSiteId(),firstId);
+  assert.equal(ui.find("dialog").open,false,"다른 지점의 이전 사진창을 남기지 않는다");
+  assert.equal(ui.popups.length,3);
+  assert.equal(ui.flights.length,1);
+  ui.photos.closeScopedPhotos();
+  assert.equal(ui.photos.getSelectedSiteId(),firstId);
+  ui.photos.openSite(group.siteId,{photoUrls:group.photos.map(photo=>photo.url),scopeLabel:"추천 경로"});
+  assert.equal(ui.photos.getSelectedSiteId(),group.siteId);
+  assert.equal(ui.find("dialog").open,true);
+  assert.equal(ui.flights.length,2);
+  ui.photos.closeScopedPhotos();
+  assert.equal(ui.photos.getSelectedSiteId(),null);
+  assert.deepEqual(changes.filter(siteId=>siteId!==null),[firstId,nextId,group.siteId,firstId,group.siteId]);
+  S.DATA.cctv={type:"FeatureCollection",features:[{...first,
+    geometry:{type:"Point",coordinates:[181,91]}}]};
+  ui.fire("m-cctv-sign",first.properties);
+  assert.equal(ui.photos.getSelectedSiteId(),null,"무효한 설치 좌표의 마커는 선택하지 않는다");
+  assert.equal(ui.flights.length,2);
+});
+
+test("설치 좌표가 무효인 사진과 시설 선택은 이전 CCTV 선택을 취소한다",async t=>{
+  const data=structuredClone(manifest);
+  data.groups[0].coordinates=null;
+  const ui=setup(t,{fetcher:async()=>({ok:true,json:async()=>data})}),changes=[];
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  S.DATA.cctv={...cctvs,features:cctvs.features.filter(feature=>
+    feature.properties.cctv_site_id!==data.groups[0].siteId)};
+  ui.photos.subscribeSelection(siteId=>changes.push(siteId));
+  ui.photos.openSite(data.groups[1].siteId);
+  ui.photos.openSite(data.groups[0].siteId);
+  assert.equal(ui.photos.getSelectedSiteId(),null,"양쪽 설치 좌표가 없는 사진은 이전 선택을 남기지 않는다");
+  const nearbyId=siteWithoutPhotos.properties.cctv_site_id;
+  ui.photos.locateSite(nearbyId);
+  S.DATA.cctv={type:"FeatureCollection",features:[{properties:{cctv_site_id:nearbyId},
+    geometry:{type:"Point",coordinates:[181,91]}}]};
+  assert.equal(ui.photos.locateSite(nearbyId),false);
+  assert.equal(ui.photos.getSelectedSiteId(),null);
+  assert.deepEqual(changes,[data.groups[1].siteId,null,nearbyId,null]);
+});
+
+for(const action of ["destroy","remove"]){
+  test(`${action}: 마지막 선택 해제는 한 번 통지하고 종료 후 구독과 늦은 자료는 정리한다`,async t=>{
+    let resolveRoads;
+    const ui=setup(t,{roadFetcher:()=>new Promise(resolve=>{resolveRoads=resolve;})}),changes=[];
+    await ui.photos.ready;
+    const group=manifest.groups[0];
+    ui.photos.subscribeSelection(siteId=>{
+      assert.equal(ui.photos.getSelectedSiteId(),siteId);
+      changes.push(siteId);
+    });
+    ui.photos.openSite(group.siteId);
+    if(action==="destroy") ui.photos.destroy(); else ui.remove();
+    assert.deepEqual(changes,[group.siteId,null]);
+    assert.equal(ui.photos.getSelectedSiteId(),null);
+    ui.photos.subscribeSelection(()=>assert.fail("종료 후 구독은 호출하지 않는다"))();
+    ui.photos.destroy();
+    ui.photos.closeScopedPhotos();
+    assert.equal(ui.photos.openSite(group.siteId),false);
+    assert.equal(ui.photos.locateSite(siteWithoutPhotos.properties.cctv_site_id),false);
+    resolveRoads({ok:true,json:async()=>roadManifest});
+    await ui.photos.roadReady;
+    assert.deepEqual(changes,[group.siteId,null]);
+  });
+}
+
+test("낡은 사진 목록의 경로 항목을 열거나 사진을 넘겨도 실제 CCTV 설치 좌표로 이동한다",async t=>{
+  const data=structuredClone(manifest),group=data.groups[0];
+  const source=cctvs.features.find(feature=>feature.properties.cctv_site_id===group.siteId);
+  group.coordinates=[source.geometry.coordinates[0]+.01,source.geometry.coordinates[1]+.01];
+  const before=JSON.stringify(data);
+  const ui=setup(t,{fetcher:async()=>({ok:true,json:async()=>data})});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  assert.equal(ui.photos.openSite(group.siteId,{photoUrls:group.photos.map(photo=>photo.url),
+    scopeLabel:"추천 경로 · 이 CCTV의 연결 사진만"}),true);
+  assert.deepEqual(ui.flights.at(-1).center,source.geometry.coordinates,
+    "경로 항목의 사진 열기는 실제 설치 위치를 사용한다");
+  assert.notDeepEqual(ui.flights.at(-1).center,group.coordinates);
+  ui.find('[data-photo-step="1"]').click();
+  assert.equal(ui.find(".cctv-photo-image").src,new URL(group.photos[1].url,ui.w.location.href).href);
+  ui.find('[data-photo-step="-1"]').click();
+  assert.deepEqual(ui.flights.map(flight=>flight.center),Array(3).fill(source.geometry.coordinates),
+    "앞뒤 사진 전환에도 낡은 카탈로그 위치로 되돌아가지 않는다");
+  assert.deepEqual(ui.flights.map(flight=>flight.bearing),
+    [group.photos[0],group.photos[1],group.photos[0]].map(photo=>photo.viewBearingDeg));
+  assert.deepEqual(ui.sign.layout["icon-image"],
+    ["match",["get","cctv_site_id"],group.siteId,"sign-cctv-selected","sign-cctv"]);
+  assert.equal(JSON.stringify(data),before,"사진 카탈로그 원본은 수정하지 않는다");
+});
+
+test("유효한 실제 시설 좌표가 없으면 사진 목록의 설치 좌표를 유지한다",async t=>{
+  const ui=setup(t);
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  const group=manifest.groups[0];
+  for(const geometry of [null,{type:"Point",coordinates:[181,91]},
+    {type:"LineString",coordinates:[[126.9,35.1],[126.91,35.11]]}]){
+    S.DATA.cctv={type:"FeatureCollection",features:[{properties:{cctv_site_id:group.siteId},geometry}]};
+    assert.equal(ui.photos.openSite(group.siteId),true);
+    assert.deepEqual(ui.flights.at(-1).center,group.coordinates);
+  }
+  S.DATA.cctv=undefined;
+  ui.find('[data-photo-step="1"]').click();
+  assert.deepEqual(ui.flights.at(-1).center,group.coordinates);
+});
+
+test("사진 없는 실제 CCTV도 목록 로딩 전에 설치 위치로 이동하고 늦은 사진 목록은 열지 않는다",async t=>{
+  const ui=setup(t);
+  const siteId=siteWithoutPhotos.properties.cctv_site_id;
+  assert.equal(ui.photos.getCatalog().status,"loading");
+  assert.equal(ui.photos.locateSite(siteId),true);
+  assert.deepEqual(ui.flights.at(-1).center,siteWithoutPhotos.geometry.coordinates);
+  assert.equal(ui.flights.at(-1).zoom,17);
+  assert.equal(Object.hasOwn(ui.flights.at(-1),"bearing"),false,"관측 방향을 임의로 만들지 않는다");
+  assert.equal(ui.find("dialog"),null);
+  assert.deepEqual(ui.sign.layout["icon-image"],
+    ["match",["get","cctv_site_id"],siteId,"sign-cctv-selected","sign-cctv"]);
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  assert.equal(ui.find("dialog").open,false);
+  assert.equal(ui.flights.length,1,"늦은 사진 목록이 새 위치를 다시 이동시키지 않는다");
+  assertRoadFilter(ui);
+  const stops=ui.stops.length;
+  ui.photos.closeScopedPhotos();
+  assert.equal(ui.sign.layout["icon-image"],"sign-cctv");
+  assert.equal(ui.motion.active,null);
+  assert.equal(ui.stops.length,stops+1);
+  ui.photos.closeScopedPhotos();
+  assert.equal(ui.stops.length,stops+1,"사진 없는 위치 선택도 한 번만 정리한다");
+});
+
+test("사진 없는 CCTV로 이동하면 이전 지점 사진창과 도로 강조를 닫고 새 설치 위치를 강조한다",async t=>{
+  const ui=setup(t);
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  const group=manifest.groups[0];
+  ui.photos.openSite(group.siteId);
+  assert.equal(ui.find("dialog").open,true);
+  assertPhotoRoad(ui,group.photos[0]);
+  const siteId=siteWithoutPhotos.properties.cctv_site_id;
+  assert.equal(ui.photos.locateSite(siteId),true);
+  assert.equal(ui.find("dialog").open,false,"다른 CCTV의 사진을 현재 지점 사진처럼 남기지 않는다");
+  assert.deepEqual(ui.flights.at(-1).center,siteWithoutPhotos.geometry.coordinates);
+  assert.deepEqual(ui.sign.layout["icon-image"],
+    ["match",["get","cctv_site_id"],siteId,"sign-cctv-selected","sign-cctv"]);
+  assertRoadFilter(ui);
+  const stops=ui.stops.length;
+  ui.photos.closeScopedPhotos();
+  assert.equal(ui.stops.length,stops+1);
+  assert.equal(ui.sign.layout["icon-image"],"sign-cctv");
+});
+
+test("사진 목록 실패와 무관하게 실제 CCTV로 이동하며 일반 마커 사진 보기는 경로 정리에서 보존한다",async t=>{
+  const ui=setup(t,{roadFetcher:async()=>({ok:false,status:503})});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  assert.equal(ui.photos.getCatalog().status,"error");
+  assert.equal(ui.photos.locateSite(siteWithoutPhotos.properties.cctv_site_id),true);
+  const group=manifest.groups[0];
+  ui.fire("m-cctv-sign",{cctv_site_id:group.siteId});
+  assert.equal(ui.find("dialog").open,true);
+  const stops=ui.stops.length;
+  ui.photos.closeScopedPhotos();
+  assert.equal(ui.find("dialog").open,true);
+  assert.equal(ui.stops.length,stops);
+  assert.deepEqual(ui.flights.at(-1).center,group.coordinates);
+});
+
+test("미등록·잘못된 설치 좌표·종료된 지도는 임의 CCTV 위치로 이동하지 않는다",async t=>{
+  const ui=setup(t);
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  for(const siteId of [null,"","없는 CCTV"]){
+    assert.equal(ui.photos.locateSite(siteId),false);
+  }
+  const invalidId="INVALID-CCTV";
+  for(const geometry of [null,{type:"LineString",coordinates:[[126.9,35.1],[126.91,35.11]]},
+    ...[null,[],[126.9],[126.9,NaN],[181,35],[126,91],["126.9",35],[126.9,35,0]]
+      .map(coordinates=>({type:"Point",coordinates}))]){
+    S.DATA.cctv={type:"FeatureCollection",features:[{properties:{cctv_site_id:invalidId},geometry}]};
+    assert.equal(ui.photos.locateSite(invalidId),false);
+  }
+  assert.equal(ui.flights.length,0);
+  S.DATA.cctv=cctvs;
+  const siteId=siteWithoutPhotos.properties.cctv_site_id;
+  assert.equal(ui.photos.locateSite(siteId),true);
+  ui.remove();
+  assert.equal(ui.photos.locateSite(siteId),false);
+  assert.equal(ui.flights.length,1);
+});
+
+test("정합 검증 중 사진 없는 CCTV 선택과 해제는 지도 카메라를 보존한다",async t=>{
+  const ui=setup(t);
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  S.orthoValidation=true;
+  assert.equal(ui.photos.locateSite(siteWithoutPhotos.properties.cctv_site_id),true);
+  assert.equal(ui.flights.length,0);
+  ui.photos.closeScopedPhotos();
+  assert.equal(ui.stops.length,0);
+  S.orthoValidation=false;
+  assert.equal(ui.photos.locateSite(siteWithoutPhotos.properties.cctv_site_id),true);
+  assert.equal(ui.flights.length,1);
 });
 
 test("경로 사진 이후 일반 마커로 연 사진창은 경로 해제에서 닫지 않는다",async t=>{
@@ -380,7 +1204,7 @@ for(const entry of ["index","demo"]){
     assert.equal(ui.find(".cctv-photo-locate"),null);
     assert.deepEqual(ui.flights[0].center,group.coordinates);
     assert.notDeepEqual(ui.flights[0].center,group.photos[0].captureCoordinates);
-    assert.equal(ui.flights[0].zoom,18);
+    assert.equal(ui.flights[0].zoom,17);
     assert.equal(ui.flights[0].padding,0,"이전 경로 보기의 패딩을 설치지점 이동에 누적하지 않는다");
     assert.equal(ui.find("dialog").open,true);
     assert.deepEqual(ui.flightViews[0],{open:true,site:group.label},"사진창을 연 뒤 현재 지점의 가림 회피 위치를 계산한다");
@@ -405,7 +1229,7 @@ for(const entry of ["index","demo"]){
     ui.map.getZoom=()=>19.5;
     ui.fire("mk-3d",{kind:"m-cctv",cctv_site_id:group.siteId});
     assert.equal(ui.flights.length,4);
-    assert.equal(ui.flights.at(-1).zoom,19.5,"이미 확대된 지도는 축소하지 않는다");
+    assert.equal(ui.flights.at(-1).zoom,17,"과하게 확대된 상태에서도 주변 도로가 보이는 줌으로 돌아온다");
     ui.map.getLayer=()=>{throw new Error("제거된 지도는 스타일을 조회할 수 없다");};
     ui.remove();
     assert.equal(ui.find("dialog"),null,"스타일이 먼저 제거되어도 사진창을 정리한다");
@@ -705,6 +1529,8 @@ test("설치 좌표가 없으면 사진만 열고 촬영 GPS로 대체 이동하
   data.groups[0].coordinates=null;
   const ui=setup(t,{fetcher:async()=>({ok:true,json:async()=>data})});
   await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  S.DATA.cctv={...cctvs,features:cctvs.features.filter(feature=>
+    feature.properties.cctv_site_id!==data.groups[0].siteId)};
   ui.fire("m-cctv-sign",{cctv_site_id:data.groups[0].siteId});
   assert.equal(ui.find("dialog").open,true);
   assert.equal(ui.find(".cctv-photo-locate"),null);
@@ -723,6 +1549,9 @@ for(const entry of ["index","demo"]){
       const ui=setup(t,{entry,fetcher:async()=>({ok:true,json:async()=>data})});
       await Promise.all([ui.photos.ready,ui.photos.roadReady]);
       const first=data.groups[0], next=data.groups[1];
+      S.DATA.cctv={...cctvs,features:cctvs.features.map(feature=>
+        feature.properties.cctv_site_id===first.siteId
+          ? {...feature,geometry:{type:"Point",coordinates}} : feature)};
       assert.ok(first.photos[0].captureCoordinates.every(Number.isFinite),"CCTV 설치 좌표가 잘못되어도 촬영 GPS는 있는 자료로 검사한다");
       ui.fire("m-cctv-sign",{cctv_site_id:first.siteId});
       assert.equal(ui.find(".cctv-photo-locate"),null);
@@ -873,8 +1702,9 @@ for(const [name,change] of [
 }
 
 
-test("짧은 연결 골목은 더 가까이 보여 주되 최대 줌과 사용자의 기존 확대를 지킨다",async t=>{
-  const ui=setup(t);
+for(const focusMode of ["location","photo"]){
+test(`${focusMode}: 도로 길이와 이전 확대에 관계없이 주변을 보여 주고 지도 줌 제한을 지킨다`,async t=>{
+  const ui=setup(t,{supportOptions:{focusMode}});
   await Promise.all([ui.photos.ready,ui.photos.roadReady]);
   const group=manifest.groups[1], selectPhoto=index=>{
     const select=ui.find("select");
@@ -882,16 +1712,24 @@ test("짧은 연결 골목은 더 가까이 보여 주되 최대 줌과 사용�
     select.dispatchEvent(new ui.w.Event("change"));
   };
   ui.fire("m-cctv-sign",{cctv_site_id:group.siteId});
-  assert.equal(ui.flights.at(-1).zoom,18,"긴 백서로 구간은 기존 최소 줌을 유지한다");
+  assert.equal(ui.flights.at(-1).zoom,17,"긴 백서로도 주변 블록을 함께 보여 준다");
   selectPhoto(5);
-  assert.equal(ui.flights.at(-1).zoom,20,"15.5m 진입 골목이 CCTV 아이콘 아래에 묻히지 않게 확대한다");
+  assert.equal(ui.flights.at(-1).zoom,17,"15.5m 진입 골목을 선택해도 과하게 확대하지 않는다");
   assert.deepEqual(ui.flights.at(-1).center,group.coordinates);
-  assert.equal(ui.flights.at(-1).bearing,group.photos[3].viewBearingDeg);
-  ui.map.getMaxZoom=()=>19;
+  if(focusMode === "photo") assert.equal(ui.flights.at(-1).bearing,group.photos[3].viewBearingDeg);
+  else {
+    assert.equal(Object.hasOwn(ui.flights.at(-1),"bearing"),false);
+    assert.equal(Object.hasOwn(ui.flights.at(-1),"pitch"),false);
+  }
+  ui.map.getMaxZoom=()=>16;
   selectPhoto(6);
-  assert.equal(ui.flights.at(-1).zoom,19,"가까이 볼 때도 지도의 최대 줌을 넘지 않는다");
+  assert.equal(ui.flights.at(-1).zoom,16,"지도의 최대 줌이 더 낮으면 그 제한을 따른다");
   ui.map.getMaxZoom=()=>22;
   ui.map.getZoom=()=>21;
   selectPhoto(5);
-  assert.equal(ui.flights.at(-1).zoom,21,"이미 더 확대한 지도는 축소하지 않는다");
+  assert.equal(ui.flights.at(-1).zoom,17,"이전 줌 21을 다음 CCTV에 이어받지 않는다");
+  ui.map.getMinZoom=()=>18;
+  selectPhoto(6);
+  assert.equal(ui.flights.at(-1).zoom,18,"지도의 최소 줌이 더 높으면 그 제한을 따른다");
 });
+}
