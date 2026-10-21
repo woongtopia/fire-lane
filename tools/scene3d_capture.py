@@ -30,8 +30,8 @@ def _road_mask_contract():
     """Storage labels are binary scene truth, not Cityscapes model train IDs."""
     return {
         "width": RESOLUTION[0], "height": RESOLUTION[1],
-        "encoding": "PNG_UINT8", "label_space": "firelane.visible-road.binary.v1",
-        "labels": {"nonroad": 0, "road": 1}, "visibility": "VISIBLE_ONLY",
+        "encoding": "PNG_UINT8", "label_space": "firelane.visible-road.binary.v2",
+        "labels": {"nonroad": 0, "road": 255}, "visibility": "VISIBLE_ONLY",
         "includes": ["ROAD_MARKINGS", "ROAD_SHADOWS"],
         "excludes": ["SIDEWALKS", "VEHICLES", "OBSTACLES", "BUILDINGS", "OCCLUDED_ROAD"],
         "model_mapping": {
@@ -64,8 +64,8 @@ def _decode_png(encoded, *, road_mask=False):
             colors = rgba.getcolors(maxcolors=3)
             if colors is None or any(color not in {(0, 0, 0, 255), (255, 255, 255, 255)} for _, color in colors):
                 raise CaptureError(422, "도로면 마스크는 불투명한 검정(0)·흰색(255) PNG여야 합니다. 색·회색·투명 픽셀은 저장하지 않습니다.")
-            # uint8 L PNG: 0 = nonroad, 1 = visible road. 255 is not a saved label.
-            labels = rgba.convert("L").point([0] * 255 + [1])
+            # Keep visible road white (255) so the saved uint8 mask is also human-readable.
+            labels = rgba.convert("L")
             output = io.BytesIO()
             labels.save(output, format="PNG")
             return output.getvalue(), hashlib.sha256(data).hexdigest()
@@ -168,6 +168,14 @@ class CaptureStore:
             raise CaptureError(400, "촬영 조건은 256 KiB 이하의 유효한 JSON 객체여야 합니다.") from exc
         if "road_mask" in metadata and mask is None:
             raise CaptureError(400, "촬영 조건에 도로면 마스크가 있지만 마스크 PNG가 없습니다. 이미지와 마스크를 함께 다시 촬영하세요.")
+        if "road_mask" in metadata:
+            declared = metadata["road_mask"]
+            contract = _road_mask_contract()
+            if (not isinstance(declared, dict) or any(
+                    key in declared and declared[key] != contract[key]
+                    for key in ("encoding", "label_space", "labels", "visibility")
+            ) or ("labels" in declared and any(type(value) is not int for value in declared["labels"].values()))):
+                raise CaptureError(409, "촬영 화면의 도로면 마스크 형식이 현재 서버와 다릅니다. 브라우저를 새로고침한 뒤 다시 촬영하세요.")
         direction = _capture_direction(number, metadata)
         try:
             with self.lock:

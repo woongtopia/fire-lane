@@ -4,8 +4,8 @@ import { describeWeather, drawWeatherPrecipitation } from "../weather/weather.js
 
 export const CCTV_FRAME_SIZE = Object.freeze({ width: 1920, height: 1080 });
 export const ROAD_MASK_CONTRACT = Object.freeze({
-  encoding: "PNG_UINT8", label_space: "firelane.visible-road.binary.v1",
-  labels: Object.freeze({ nonroad: 0, road: 1 }), visibility: "VISIBLE_ONLY",
+  encoding: "PNG_UINT8", label_space: "firelane.visible-road.binary.v2",
+  labels: Object.freeze({ nonroad: 0, road: 255 }), visibility: "VISIBLE_ONLY",
   includes: Object.freeze(["ROAD_MARKINGS", "ROAD_SHADOWS"]),
   excludes: Object.freeze(["SIDEWALKS", "VEHICLES", "OBSTACLES", "BUILDINGS", "OCCLUDED_ROAD"]),
   model_mapping: Object.freeze({ dataset: "Cityscapes", road_train_id: 0, sidewalk_train_id: 1, sidewalk_included: false }),
@@ -24,7 +24,7 @@ function cleanupCapture(actions, primaryError, label) {
   }
 }
 
-/** Binary transport is black/white; the store writes single-channel label values 0/1. */
+/** Binary transport and single-channel storage both use black (0) / white (255). */
 function renderVisibleRoadMask(THREE, renderer, scene, camera, context) {
   const { width, height } = CCTV_FRAME_SIZE;
   const originals = new Map(), hidden = new Map(), materials = new Map();

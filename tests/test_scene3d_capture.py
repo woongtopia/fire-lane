@@ -201,13 +201,13 @@ def test_direction_and_metadata_snapshot_remain_consistent_during_write(tmp_path
     assert document["metadata"] == original
 
 
-def test_mask_storage_normalizes_binary_labels_and_binds_the_pair_to_exact_bytes(
+def test_mask_storage_keeps_road_white_and_binds_the_pair_to_exact_bytes(
     tmp_path, paired_payload, png_bytes, mask_bytes,
 ):
     store = CaptureStore(tmp_path / "captures")
     original = json.loads(json.dumps(paired_payload))
     info = store.info()
-    assert info["road_mask"]["labels"] == {"nonroad": 0, "road": 1}
+    assert info["road_mask"]["labels"] == {"nonroad": 0, "road": 255}
     assert info["road_mask"]["model_mapping"] == {
         "dataset": "Cityscapes", "road_train_id": 0, "sidewalk_train_id": 1,
         "sidewalk_included": False,
@@ -219,7 +219,7 @@ def test_mask_storage_normalizes_binary_labels_and_binds_the_pair_to_exact_bytes
     assert descriptor["relative_path"] == "GCTV3/GCTV3_1_road_mask.png"
     assert {key: descriptor[key] for key in info["road_mask"]} == info["road_mask"]
     assert descriptor["encoding"] == "PNG_UINT8"
-    assert descriptor["label_space"] == "firelane.visible-road.binary.v1"
+    assert descriptor["label_space"] == "firelane.visible-road.binary.v2"
     assert descriptor["visibility"] == "VISIBLE_ONLY"
     assert descriptor["includes"] == ["ROAD_MARKINGS", "ROAD_SHADOWS"]
     assert descriptor["excludes"] == ["SIDEWALKS", "VEHICLES", "OBSTACLES", "BUILDINGS", "OCCLUDED_ROAD"]
@@ -234,13 +234,62 @@ def test_mask_storage_normalizes_binary_labels_and_binds_the_pair_to_exact_bytes
         assert labels.format == "PNG" and labels.mode == "L"
         assert labels.size == capture.RESOLUTION
         assert labels.getpixel((959, 540)) == 0
-        assert labels.getpixel((960, 540)) == 1
-        assert sorted(labels.getcolors()) == [(1_036_800, 0), (1_036_800, 1)]
+        assert labels.getpixel((960, 540)) == 255
+        assert sorted(labels.getcolors()) == [(1_036_800, 0), (1_036_800, 255)]
     document = json.loads(image.with_suffix(".json").read_text(encoding="utf-8"))
     assert document["schema"] == "firelane.local-cctv-capture.v2"
     assert document["road_mask"] == descriptor
     assert document["metadata"] == paired_payload["metadata"]
     assert paired_payload == original
+
+
+def test_saved_mask_and_capture_metadata_agree_on_white_road(tmp_path, paired_payload):
+    store = CaptureStore(tmp_path)
+    paired_payload["metadata"]["road_mask"] = {
+        **store.info()["road_mask"], "basis": "DISPLAYED_SCENE_GEOMETRY",
+    }
+    result = store.save(paired_payload)
+    document = json.loads((tmp_path / result["relative_path"]).with_suffix(".json").read_text(encoding="utf-8"))
+    for key in ("encoding", "label_space", "labels", "visibility"):
+        assert document["metadata"]["road_mask"][key] == document["road_mask"][key]
+    with Image.open(tmp_path / result["road_mask"]["relative_path"]) as image:
+        assert image.getpixel((960, 540)) == document["road_mask"]["labels"]["road"] == 255
+
+
+@pytest.mark.parametrize("declared", [
+    {"label_space": "firelane.visible-road.binary.v1", "labels": {"nonroad": 0, "road": 1}},
+    {"labels": {"nonroad": 0, "road": 1}},
+    {"labels": {"nonroad": 255, "road": 0}},
+    {"labels": {"nonroad": False, "road": 255}},
+    {"labels": {"nonroad": 0, "road": 255.0}},
+    {"label_space": "unknown"},
+    "invalid",
+])
+def test_stale_or_inconsistent_mask_metadata_is_rejected_before_writing(tmp_path, paired_payload, declared):
+    paired_payload["metadata"]["road_mask"] = declared
+    store = CaptureStore(tmp_path / "captures")
+    failure = expect_error(409, lambda: store.save(paired_payload))
+    assert "새로고침" in str(failure)
+    assert not store.root.exists()
+
+
+def test_new_white_mask_capture_preserves_existing_zero_one_files(tmp_path, paired_payload, png_bytes):
+    folder = tmp_path / "GCTV3"
+    folder.mkdir()
+    (folder / "GCTV3_1.png").write_bytes(png_bytes)
+    legacy_mask = folder / "GCTV3_1_road_mask.png"
+    old = Image.new("L", capture.RESOLUTION, 0)
+    old.paste(1, (960, 0, 1920, 1080))
+    old.save(legacy_mask)
+    legacy_json = {"road_mask": {"label_space": "firelane.visible-road.binary.v1",
+                                "labels": {"nonroad": 0, "road": 1}}}
+    (folder / "GCTV3_1.json").write_text(json.dumps(legacy_json), encoding="utf-8")
+    before = {p.name: p.read_bytes() for p in folder.iterdir()}
+    result = CaptureStore(tmp_path).save(paired_payload)
+    assert result["filename"] == "GCTV3_2.png"
+    assert all((folder / name).read_bytes() == data for name, data in before.items())
+    with Image.open(tmp_path / result["road_mask"]["relative_path"]) as current:
+        assert current.getextrema() == (0, 255)
 
 
 def test_mask_metadata_without_mask_bytes_is_not_saved_as_legacy_capture(tmp_path, payload):
@@ -409,7 +458,7 @@ def test_mask_accepts_all_nonroad_or_all_road_without_inventing_other_pixels(tmp
     Image.new("RGB", capture.RESOLUTION, (value, value, value)).save(stream, format="PNG")
     result = CaptureStore(tmp_path).save({**payload, "road_mask_base64": base64.b64encode(stream.getvalue()).decode("ascii")})
     with Image.open(tmp_path / result["road_mask"]["relative_path"]) as labels:
-        assert labels.getextrema() == (value // 255, value // 255)
+        assert labels.getextrema() == (value, value)
 
 
 @pytest.mark.parametrize("kind", ["null", "number", "oversize"])

@@ -26,7 +26,7 @@ export async function readCaptureAvailability(fetcher = fetch, { requireRoadMask
     throw new Error("촬영 저장 서버의 사진 크기 또는 저장 위치가 맞지 않습니다.");
   }
   if (requireRoadMask && !matchesMaskContract(data.road_mask)) {
-    throw new Error("현재 서버는 도로면 마스크 동시 저장을 지원하지 않습니다. 업데이트한 서버를 종료 후 다시 실행해 주세요.");
+    throw new Error("현재 서버는 흑백(0/255) 도로면 마스크 저장을 지원하지 않습니다. 업데이트한 서버를 종료 후 다시 실행해 주세요.");
   }
   if (requireDirectionNames && data.filename_scheme !== "gctv-direction-v1") {
     throw new Error("현재 서버는 GCTV 방향별 파일명을 지원하지 않습니다. 업데이트한 서버를 종료 후 다시 실행해 주세요.");
@@ -36,7 +36,8 @@ export async function readCaptureAvailability(fetcher = fetch, { requireRoadMask
 
 function matchesMaskContract(mask) {
   return mask?.encoding === ROAD_MASK_CONTRACT.encoding && mask.label_space === ROAD_MASK_CONTRACT.label_space
-    && mask.labels?.nonroad === 0 && mask.labels?.road === 1 && mask.visibility === "VISIBLE_ONLY";
+    && mask.labels?.nonroad === ROAD_MASK_CONTRACT.labels.nonroad
+    && mask.labels?.road === ROAD_MASK_CONTRACT.labels.road && mask.visibility === ROAD_MASK_CONTRACT.visibility;
 }
 
 /** 사용자가 폴더 열기를 요청할 때만 호출한다. 경로는 서버가 GCTV 번호에서 결정한다. */

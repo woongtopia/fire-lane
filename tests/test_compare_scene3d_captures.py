@@ -13,7 +13,8 @@ import segment_photo as segmentation
 from PIL import Image
 
 
-def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1, fault=None, weather=None, lighting=None) -> Path:
+def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1, fault=None, weather=None, lighting=None,
+            road_value=1) -> Path:
     image = tmp_path / f"{name}.png"
     Image.new("RGB", (2, 2), (70, 75, 80)).save(image)
     image_hash = segmentation.sha256_file(image)
@@ -34,11 +35,12 @@ def capture(tmp_path: Path, name: str, *, mask=True, camera_x=1, fault=None, wea
         doc["metadata"]["lighting"] = lighting
     if mask:
         truth_path = tmp_path / f"{name}_road_mask.png"
-        Image.fromarray(np.array([[1, 1], [0, 0]], dtype=np.uint8)).save(truth_path)
+        Image.fromarray(np.array([[road_value, road_value], [0, 0]], dtype=np.uint8)).save(truth_path)
         doc["road_mask"] = {"filename": truth_path.name, "sha256": segmentation.sha256_file(truth_path),
                             "paired_image_sha256": image_hash, "width": 2, "height": 2,
-                            "encoding": "PNG_UINT8", "label_space": "firelane.visible-road.binary.v1",
-                            "labels": {"nonroad": 0, "road": 1}, "visibility": "VISIBLE_ONLY"}
+                            "encoding": "PNG_UINT8",
+                            "label_space": f"firelane.visible-road.binary.v{1 if road_value == 1 else 2}",
+                            "labels": {"nonroad": 0, "road": road_value}, "visibility": "VISIBLE_ONLY"}
     sidecar = image.with_suffix(".json")
     sidecar.write_text(json.dumps(doc), encoding="utf-8")
     return sidecar
@@ -79,6 +81,58 @@ def test_saved_ground_truth_must_match_rgb_identity_and_binary_encoding(tmp_path
     path.write_text(json.dumps(doc))
     with pytest.raises(comparison.ComparisonError, match="ZERO_ONE"):
         comparison.load_capture(path)
+
+
+@pytest.mark.parametrize("road_value", [1, 255])
+@pytest.mark.parametrize("all_road", [False, True])
+def test_uniform_masks_use_declared_labels_without_guessing_from_pixels(tmp_path, road_value, all_road):
+    path = capture(tmp_path, "uniform", road_value=road_value)
+    doc = json.loads(path.read_text())
+    mask = tmp_path / doc["road_mask"]["filename"]
+    Image.new("L", (2, 2), road_value if all_road else 0).save(mask)
+    doc["road_mask"]["sha256"] = segmentation.sha256_file(mask)
+    path.write_text(json.dumps(doc))
+    loaded = comparison.load_capture(path)
+    assert loaded["road_mask"]["road_value"] == road_value
+    metrics = comparison.road_metrics(np.zeros((2, 2), dtype=np.uint8), mask,
+                                      road_value=loaded["road_mask"]["road_value"])
+    assert metrics["ground_truth_road_fraction"] == (1 if all_road else 0)
+    assert metrics["iou"] == (1 if all_road else 0)
+
+
+@pytest.mark.parametrize(("label_space", "labels"), [
+    ("firelane.visible-road.binary.v1", {"nonroad": 0, "road": 255}),
+    ("firelane.visible-road.binary.v2", {"nonroad": 0, "road": 1}),
+    ("firelane.visible-road.binary.v3", {"nonroad": 0, "road": 255}),
+    ([], {"nonroad": 0, "road": 1}),
+    ("firelane.visible-road.binary.v1", {"nonroad": False, "road": True}),
+    ("firelane.visible-road.binary.v2", {"nonroad": 0, "road": 255.0}),
+])
+def test_ground_truth_version_and_labels_must_agree(tmp_path, label_space, labels):
+    path = capture(tmp_path, "invalid")
+    doc = json.loads(path.read_text())
+    doc["road_mask"].update(label_space=label_space, labels=labels)
+    path.write_text(json.dumps(doc))
+    with pytest.raises(comparison.ComparisonError, match="UNSUPPORTED_OR_UNPAIRED"):
+        comparison.load_capture(path)
+
+
+@pytest.mark.parametrize(("road_value", "pixels"), [
+    (1, [[0, 1], [0, 255]]),
+    (255, [[0, 255], [0, 1]]),
+    (255, [[0, 255], [0, 128]]),
+])
+def test_ground_truth_mixed_or_intermediate_labels_are_not_thresholded(tmp_path, road_value, pixels):
+    path = capture(tmp_path, "mixed", road_value=road_value)
+    doc = json.loads(path.read_text())
+    mask = tmp_path / doc["road_mask"]["filename"]
+    Image.fromarray(np.array(pixels, dtype=np.uint8)).save(mask)
+    doc["road_mask"]["sha256"] = segmentation.sha256_file(mask)
+    path.write_text(json.dumps(doc))
+    with pytest.raises(comparison.ComparisonError, match="GROUND_TRUTH_MUST_BE_SAME_SIZE"):
+        comparison.load_capture(path)
+    with pytest.raises(comparison.ComparisonError, match="PIXELS_DO_NOT_MATCH"):
+        comparison.road_metrics(np.zeros((2, 2), dtype=np.uint8), mask, road_value=road_value)
 
 
 def test_image_hash_and_sibling_path_are_checked(tmp_path):
@@ -470,8 +524,11 @@ def fake_worker(command, _timeout):
     return subprocess.CompletedProcess(command, 0, b"ok", b"")
 
 
-def test_comparison_keeps_predictions_and_reports_negative_metric_delta(tmp_path, monkeypatch):
-    before, after = capture(tmp_path, "before"), capture(tmp_path, "after")
+@pytest.mark.parametrize(("before_value", "after_value"), [(1, 1), (1, 255), (255, 1), (255, 255)])
+def test_comparison_keeps_predictions_and_reports_negative_metric_delta(tmp_path, monkeypatch,
+                                                                       before_value, after_value):
+    before = capture(tmp_path, "before", road_value=before_value)
+    after = capture(tmp_path, "after", road_value=after_value)
     monkeypatch.setattr(segmentation, "verify_model_files", lambda _: None)
     monkeypatch.setattr(comparison, "run_worker", fake_worker)
     report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 10)

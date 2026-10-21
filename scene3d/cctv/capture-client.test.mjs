@@ -296,7 +296,15 @@ test("mask availability rejects old servers with restart instructions and distin
   await assert.rejects(readCaptureAvailability(async () => response(target), { requireRoadMask: true }), /서버.*다시 실행/);
   const capable = { ...target, road_mask: ROAD_MASK_CONTRACT };
   assert.deepEqual(await readCaptureAvailability(async () => response(capable), { requireRoadMask: true }), capable);
-  assert.equal(ROAD_MASK_CONTRACT.labels.road, 1);
+  for (const mask of [
+    { ...ROAD_MASK_CONTRACT, label_space: "firelane.visible-road.binary.v1", labels: { nonroad: 0, road: 1 } },
+    { ...ROAD_MASK_CONTRACT, labels: { nonroad: 0, road: 1 } },
+  ]) {
+    await assert.rejects(readCaptureAvailability(async () => response({ ...target, road_mask: mask }),
+      { requireRoadMask: true }), /흑백.*서버.*다시 실행/);
+  }
+  assert.equal(ROAD_MASK_CONTRACT.label_space, "firelane.visible-road.binary.v2");
+  assert.equal(ROAD_MASK_CONTRACT.labels.road, 255);
   assert.equal(ROAD_MASK_CONTRACT.model_mapping.road_train_id, 0);
   assert.equal(ROAD_MASK_CONTRACT.model_mapping.sidewalk_included, false);
 });
@@ -352,6 +360,7 @@ test("paired save posts both exact PNGs and rejects missing, mismatched or misla
     { road_mask: undefined },
     { road_mask: { ...completion.road_mask, filename: "GCTV14_2_road_mask.png" } },
     { road_mask: { ...completion.road_mask, labels: { road: 0, nonroad: 1 } } },
+    { road_mask: { ...completion.road_mask, label_space: "firelane.visible-road.binary.v1", labels: { road: 1, nonroad: 0 } } },
     { road_mask: { ...completion.road_mask, width: 960 } },
     { road_mask: { ...completion.road_mask, paired_image_sha256: "b".repeat(64) } },
     { road_mask: { ...completion.road_mask, transport_sha256: "b".repeat(64) } },
@@ -371,9 +380,9 @@ test("paired metadata records displayed-scene ground truth, exact appearance rev
   assert.equal(metadata.road_mask.basis, "DISPLAYED_SCENE_GEOMETRY");
   assert.equal(metadata.road_mask.real_world_ground_truth, false);
   assert.equal(metadata.road_mask.visibility, "VISIBLE_ONLY");
-  assert.deepEqual(metadata.road_mask.labels, { nonroad: 0, road: 1 });
+  assert.deepEqual(metadata.road_mask.labels, { nonroad: 0, road: 255 });
   metadata.road_mask.labels.road = 99;
-  assert.equal(ROAD_MASK_CONTRACT.labels.road, 1);
+  assert.equal(ROAD_MASK_CONTRACT.labels.road, 255);
 });
 
 test("lens capture metadata snapshots the simulated fault, exact effect and unusable input without inventing an AI verdict", async () => {

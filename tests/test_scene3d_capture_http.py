@@ -158,8 +158,8 @@ def test_http_inconsistent_direction_metadata_is_rejected_without_files(server, 
 
 def test_http_saves_rgb_label_mask_and_sidecar_as_one_numbered_capture(server, paired_body):
     info = json.loads(request(server, "GET")[2])
-    assert info["road_mask"]["label_space"] == "firelane.visible-road.binary.v1"
-    assert info["road_mask"]["labels"] == {"nonroad": 0, "road": 1}
+    assert info["road_mask"]["label_space"] == "firelane.visible-road.binary.v2"
+    assert info["road_mask"]["labels"] == {"nonroad": 0, "road": 255}
     status, headers, response = request(server, "POST", body=paired_body)
     assert status == 201
     assert headers["Content-Type"].startswith("application/json")
@@ -176,7 +176,7 @@ def test_http_saves_rgb_label_mask_and_sidecar_as_one_numbered_capture(server, p
     with Image.open(mask) as labels:
         assert labels.mode == "L" and labels.size == (1920, 1080)
         assert labels.getpixel((799, 500)) == 0
-        assert labels.getpixel((800, 500)) == 1
+        assert labels.getpixel((800, 500)) == 255
     assert sorted(path.name for path in image.parent.iterdir()) == [
         "GCTV3_1.json", "GCTV3_1.png", "GCTV3_1_road_mask.png",
     ]
