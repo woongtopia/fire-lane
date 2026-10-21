@@ -1,5 +1,5 @@
 # 공통 API 실행용. 기존 루트 Dockerfile(GIS ETL)과 역할을 나눈다.
-FROM python:3.11-slim-bookworm
+FROM python:3.12-slim-bookworm
 COPY --from=ghcr.io/astral-sh/uv:0.12.10 /uv /bin/uv
 
 WORKDIR /app

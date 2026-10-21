@@ -404,7 +404,7 @@ CI contract-shared와 `tools/verify.sh`는 앞의 두 검사를 돌리고, 셋�
 
 도로·건물 검토, GCTV 가상 시점, 차량 모델과 독립 조작 시험 화면의 실행 안내다. 위의 합성 편집기와 별도 진입점이며 정식 ScenePackage 연결·현장 검증 완료를 뜻하지 않는다. 현재 구현·출처·임시값은 [MASTER §21](docs/MASTER.md#21-3d-로컬-검토-화면), 남은 연결 작업은 [PLAN의 3D 인계 항목](docs/PLAN.md#1-27-3d-로컬-검토와-공동-편집기-연결)을 따른다.
 
-다른 PC에서는 먼저 위의 Python 개발 환경 준비를 완료한다. Python 3.11 이상과 잠금 파일의 의존성, WebGL 지원 브라우저가 필요하다. JavaScript 검사는 Node.js로 실행하며 이번 확인 환경은 Python 3.12.10·Node.js 24.19.0이다. 이는 프로젝트의 Python 최소 기준 변경이 아니다. Three.js 0.186.0은 기존 앱처럼 CDN에서 읽으므로 인터넷 연결이 필요하다.
+다른 PC에서는 먼저 위의 Python 개발 환경 준비를 완료한다. Python 3.12와 잠금 파일의 의존성, WebGL 지원 브라우저가 필요하다. JavaScript 검사는 Node.js로 실행하며 이번 확인 환경은 Python 3.12.10·Node.js 24.19.0이다. 이는 프로젝트의 Python 최소 기준 변경이 아니다. Three.js 0.186.0은 기존 앱처럼 CDN에서 읽으므로 인터넷 연결이 필요하다.
 
 Git으로 소스·기존 GIS 파생 입력과 시연 자료를 함께 받는다. 사용자 요청으로 건물대장 사본 `scene3d/data/building_ledger.csv`와 아래 생성 파일 4개만 비공개 팀 검토용으로 추적한다. 공개 웹 배포·외부 재배포 허가를 뜻하지 않으며 그 조건은 PLAN #105에 미확인으로 유지한다.
 
