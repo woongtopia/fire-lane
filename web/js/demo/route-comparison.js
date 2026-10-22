@@ -2,7 +2,7 @@
    발표 가정은 요청할 때만 계산기에 전달하며 원본 판정·폭은 바꾸지 않는다. */
 import { S } from "../state.js";
 import { roadWidths, roadWidthTooltipHTML } from "./road-widths.js";
-import { PXM } from "../layers/segments.js";
+import { PXM, syncRoadLabels } from "../layers/segments.js";
 import { NEARBY_CCTV_ROAD_LAYERS } from "../layers/photo-road.js";
 import { createRouteOverlay } from "./route-overlay.js";
 import { STATUS_WEIGHT, WIDTH_DEDUCTION_M, demoVerdictColor, demoVerdictOpacity, widthTooltipHTML } from "./vehicle-width.js";
@@ -145,6 +145,7 @@ export function clearComparison({preserveView=false}={}){
   if(hiddenVerdictLayer){
     const {map,visibility} = hiddenVerdictLayer;
     if(map.getLayer("seg-l")) map.setLayoutProperty("seg-l","visibility",visibility);
+    syncRoadLabels();
     hiddenVerdictLayer = null;
   }
   if(!preserveView) clearWidthTip();
@@ -198,6 +199,7 @@ function hideSourceVerdicts(){
   if(!S.map.getLayer?.("seg-l")) return;
   hiddenVerdictLayer = {map:S.map,visibility:S.map.getLayoutProperty("seg-l","visibility") || "visible"};
   S.map.setLayoutProperty("seg-l","visibility","none");
+  syncRoadLabels();   // 원자료 판정을 숨길 때 그 위 도로명도 같이 숨긴다
 }
 
 function mapKey(){

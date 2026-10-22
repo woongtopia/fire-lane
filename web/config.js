@@ -61,6 +61,22 @@ const CONFIG = {
        하늘색을 다시 보고 싶으면 0.4 정도로 올리면 된다. */
   lightTint: { color:"#cfe0ee", opacity:0 },
 
+  /* 도로명 라벨. CARTO 래스터 타일의 도로명은 판정색 선 아래에 깔려 가려진다.
+     그래서 세그먼트의 road_name 을 판정색 **위**에 symbol 로 다시 띄운다.
+     ★ opacity 0.65 — 판정색이 글자 뒤로 비쳐야 한다(2026-10-22 사용자 지정).
+       1.0 으로 올리면 라벨이 판정색을 가리고, 0.5 아래면 밝은 지면에서 안 읽힌다.
+     ★ 글자색·후광은 테마별이다. theme.js setTheme() 이 함께 바꾼다.
+     ★ 표기는 road_name 이다. seg_label(기초번호 범위)은 구간마다 달라 선 위에
+       반복되면 읽히지 않는다. 기초번호는 툴팁이 담당한다.
+     ★ 자리는 도로 위에 잡되 글줄은 상가명처럼 화면 가로축에 맞춘다(viewport).
+       지도를 돌리거나 기울여도 상가명과 같은 방향으로 따라온다.
+       size 14 — 11 은 기울인 화면에서 안 읽혔다(2026-10-22 사용자 지정). */
+  roadLabel: {
+    opacity: 0.65, fromZoom: 15, size: 14, spacing: 300,
+    colorDark:"#f4f7fb", haloDark:"#0d1118", colorLight:"#1a2230", haloLight:"#ffffff",
+    haloWidth: 1.8,
+  },
+
   /* noCctvColor(갈색)는 제거했다. 화면 색은 verdict 4종이 전부다.
      CCTV 거리 후보 밖과 관측 연결 미확인 구간은 unknown(회색)에 포함한다.
      거리만으로 실제 촬영 가능 여부를 확정하지 않는다. */
@@ -298,18 +314,25 @@ const CONFIG = {
        turnUnknown  true 면 profiles.json 의 회전반경을 안 가져온다
        outrigger    아우트리거 최대 전개너비(m). 전폭과 다른 축이다
        note     추정·없음일 때 그 사유. 화면에 그대로 뜬다
+       vehicles 이 묶음에 속한 차량의 등록번호 목록. 치수는 여기 적지 않고
+                fleetVehicles(관리카드 발행물)에서 vehicle.js 가 찾아
+                **묶음의 최대 등록 전폭**을 전폭으로 쓴다. 목록 길이가 count 와
+                같고 전부 발행물에 있을 때만 적용하며, 아니면 profiles.json
+                대표 제원(규격 상한)으로 떨어진다(DECISIONS §330).
    ──────────────────────────────────────────────────────────── */
   fleet: [
     /* ── 지산119안전센터 — 동명동 관할 ── */
     { id:"pump-js",  label:"펌프차 (중형)",      profile:"pump_medium",     group:"지산119안전센터",
-      count:2, at:"지산", match:"확정", grade:"여유" },
+      count:2, at:"지산", match:"확정", grade:"여유",
+      vehicles:["998더7329","998더7338"] },
     { id:"amb-js",   label:"구급차",           profile:"ambulance_current_example", group:"지산119안전센터",
       count:1, at:"지산", match:"확정", grade:"미판정",
       note:"제원표에 회전반경이 비어 있다" },
 
     /* ── 대인119안전센터 — 관할은 아니나 특수차가 전부 여기 있다 ── */
     { id:"pump-di",  label:"펌프차 (중형)",      profile:"pump_medium",     group:"대인119안전센터",
-      count:2, at:"대인", match:"확정", grade:"여유" },
+      count:2, at:"대인", match:"확정", grade:"여유",
+      vehicles:["998더7382","998더7376"] },
     { id:"tanker",   label:"물탱크차 (대형)",     profile:"tanker_large",    group:"대인119안전센터",
       count:1, at:"대인", match:"확정", grade:"주의" },
     { id:"chem",     label:"화학차",           profile:"chemical_large",  group:"대인119안전센터",
@@ -321,7 +344,7 @@ const CONFIG = {
       note:"광주 규격서(2025-06)에 회전반경 규정이 없다. 차대가 6x4 3축·전장 13m 이하라 제원표의 2축 대표값(11.89m)은 실제보다 작다 — 그래서 안 띄운다" },
     { id:"ladder-a", label:"굴절형 사다리차 27m", profile:"ladder_under_33m",group:"대인119안전센터",
       count:1, at:"대인", match:"추정", grade:"미판정",
-      turnUnknown:true,
+      turnUnknown:true, vehicles:["998더7380"],
       note:"제원표는 길이로 갈리는데 굴절형은 관절 유무로 갈린다. 다른 축이라 회전반경을 가져오지 않는다" },
     { id:"amb-di",   label:"구급차",           profile:"ambulance_current_example", group:"대인119안전센터",
       count:3, at:"대인", match:"확정", grade:"미판정",
@@ -347,10 +370,13 @@ const CONFIG = {
      turn_radius_verified 가 false 면 vehicle.js 가 회전반경을 안 띄운다.
      ★ 숫자를 이 파일에 옮겨 적지 말 것. 대장이 정본이다(DECISIONS 87 ③). */
   vehicleSpec: "./data/vehicle_spec.json",
-  /* 통과선 = 전폭 + 안전여유. 2.5 + 0.5 = 3.0 이 params.py 의 TRUCK 과 맞는다.
-     ★ 정본은 src/firelane/seg/params.py 의 TRUCK(3.0)이다. 여기 값을 바꿔도
-       판정은 안 바뀐다 — 화면에 적히는 통과선만 바뀐다. 어긋나게 두지 말 것. */
-  vehicleClearance: 0.5,
+  /* 관리카드 차량별 등록 제원. publish_web 이 data/field 의 관리카드 CSV 를
+     발행한다. fleet[].vehicles 의 등록번호로 찾아 묶음의 최대 전폭을 쓴다.
+     ★ 숫자를 이 파일에 옮겨 적지 말 것. 사이드미러 포함 여부는 미확인이고
+       미러 보정은 width-policy.js 의 0.3m 단회 차감이 맡는다(DECISIONS §330). */
+  fleetVehicles: "./data/fleet_vehicles.json",
+  /* 화면의 차량 통과선은 road-assessment/width-policy.js의 단회 차감 기준을
+     공유한다. 정적 GIS 발행물의 TRUCK 기준과 별도다. */
   /* 회전·높이 미판정 고지. 화면설계서 FRLN_DISP_02 3번과 같은 문장이다. */
   turnNote: "경로 판정에는 전폭만 반영됩니다. 회전반경·높이는 판정하지 않습니다.",
   /* 출처. 대수는 공공누리 4유형이라 화면 표기가 의무다.

@@ -53,10 +53,24 @@ test("동명로 두 골목은 본선 아래에서 그리되 골목 형상·빨�
   try { addSegments(data); } finally { S.map = previousMap; }
   assert.equal(sources.get("seg").data, data, "표시용으로 골목 형상이나 속성을 바꾸지 않는다");
   assert.deepEqual(data, original);
-  assert.equal(layers.filter(layer => layer.source === "seg").length, 1,
+  assert.equal(layers.filter(layer => layer.source === "seg" && layer.type === "line").length, 1,
     "기존 판정·필터·호버가 사용하는 단일 판정 레이어를 유지한다");
   const layer = layerOf("seg-l"), sort = layer.layout["line-sort-key"];
   assert.equal(layer.id, "seg-l");
+  // 도로명 라벨은 판정색 위에 글자만 띄운다. 판정 레이어·피킹·필터 대상은 늘지 않는다.
+  const label = layerOf("seg-label");
+  assert.equal(label.type, "symbol");
+  assert.equal(label.source, "seg");
+  assert.ok(layers.indexOf(layer) < layers.indexOf(label), "도로명은 판정색 위에 그린다");
+  assert.equal(label.layout["symbol-placement"], "line");
+  assert.equal(label.layout["text-rotation-alignment"], "viewport", "상가명(poi-label)처럼 글줄이 화면 가로축을 따른다");
+  assert.deepEqual(label.layout["text-writing-mode"], ["horizontal"], "세로 도로에서도 세로쓰기로 눕지 않는다");
+  assert.equal(label.layout["text-pitch-alignment"], "viewport");
+  assert.equal(label.layout["text-size"], CONFIG.roadLabel.size);
+  assert.ok(CONFIG.roadLabel.size >= 14, "기울인 화면에서 읽히는 크기");
+  assert.deepEqual(label.layout["text-field"], ["coalesce", ["get", "road_name"], ""]);
+  assert.equal(label.paint["text-opacity"], 0.65, "판정색이 글자 뒤로 비치는 불투명도");
+  assert.equal(label.minzoom, CONFIG.roadLabel.fromZoom);
   for(const id of SIDES){
     const side = road(id), main = road(MAIN);
     assert.equal(side.properties.verdict, "blocked");

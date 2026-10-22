@@ -205,6 +205,8 @@ def test_no_fifth_doc():
         "data/field/fieldsheet.md",     # 야장. 들고 나가는 종이다
         # 관리카드 전사·제원 출처 참고자료다. 판정 규약 정본이 아니다(DECISIONS §269).
         "data/field/fire_vehicle_cards_README.md",
+        # 보유 현황 CSV의 출처·공공누리 4유형 표기 조건·차종 대응 근거다. 판정 규약 정본이 아니다.
+        "data/field/fire_fleet_README.md",
         # ★ 2026-08-27. 규약을 서술하는 문서가 아니라 **양식**이다.
         #   GitHub 이 PR 화면에 자동으로 채워 넣는 폼이고, 내용의 정본은
         #   MASTER §12 다. 강제자는 tools/pr_body_check.py 가 따로 든다.

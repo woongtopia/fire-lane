@@ -54,7 +54,7 @@ export function setOrthoValidation(on){
   session = null;
   S.orthoValidation = false;
   previous.layers.forEach(([id, visibility]) => setLayerVisibility(map, id, visibility));
-  // 아파트 항공사진이 남아 있으면 평면을 유지한다.
+  // 통합 항공 검증을 마치면 기본 지형 설정을 복원한다.
   syncTerrain();
   restyleSegments();
   document.body.classList.remove("ortho-validation");

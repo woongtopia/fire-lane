@@ -558,6 +558,10 @@ body.ortho-validation #od{opacity:.38;pointer-events:none}
 [data-theme="light"] #veh .veh-match.m-guess,
 [data-theme="light"] #veh .veh-match.m-none{border-color:rgba(196,120,0,.45)}
 
+/* 전폭 근거. 관리카드(묶음 최대 등록 전폭)인지 대표 제원(규격 상한)인지가 숫자 옆에 남는다. */
+#veh .veh-basis{font-size:9.5px;line-height:1.4;color:var(--dim);word-break:keep-all}
+#veh .veh-basis.b-card{color:var(--text)}
+
 /* 추정 사유. 왜 이 숫자를 믿으면 안 되는지가 화면에 남아야 한다. */
 #veh .veh-warn{margin-top:6px;padding:5px 7px;border-radius:4px;
   font-size:9.5px;line-height:1.5;color:var(--text);

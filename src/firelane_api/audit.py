@@ -37,6 +37,13 @@ FIELDS = (
     "outcome",
     "reason",
     "error",
+    "query_id",
+    "job_status",
+    "route_status",
+    "reason_code",
+    "policy_version",
+    "weighted_cost",
+    "contains_unconfirmed",
 )
 
 # 값 하나의 최대 길이. 넘으면 잘라 끝에 ~ 를 붙인다.

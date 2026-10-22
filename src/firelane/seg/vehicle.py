@@ -69,6 +69,8 @@ from pathlib import Path
 
 import yaml
 
+from contracts.route_policy import STATUS_WEIGHT
+
 _ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -221,9 +223,8 @@ def can_turn(radius_m: float | None) -> bool:
 # 경로 점수 = Σ(실제 거리 × 상태 가중치). 화면 표시는 실제 거리다.
 # 위험 확률이나 주행시간의 배수가 아니라 거리와 상태를 절충하는 실험
 # 초기값이다 — 거리 기준·다른 후보와 비교한 뒤 최종값을 고정한다(PLAN #89·#98).
-# ★ 정본은 여기 하나다. web/js/demo/vehicle-width.js 의 STATUS_WEIGHT 는
-#   사본이며 tests/test_guards.py 가 두 값을 대조한다.
-STATUS_WEIGHT = {"green": 1.0, "yellow": 2.0, "gray": 5.0}
+# ★ 정본은 contracts/route_policy.py이며 이 모듈에서 계속 가져올 수 있다.
+#   브라우저 사본은 tests/test_guards.py가 이 값과 대조한다.
 # 노랑 상한. 잔여 여유 0~0.3m 는 양끝을 포함해 노랑이다(PRD FL 04·DECISIONS §261).
 # AI 추정 폭의 0.3m 단회 차감과 별개다. 데모 사본은 test_guards.py 가 대조한다.
 CAUTION_MARGIN_M = 0.3
