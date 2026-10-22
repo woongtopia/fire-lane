@@ -133,7 +133,7 @@ export function inspectGisCandidates(data) {
       if (width?.status === "GIS_DERIVED_MIN_WIDTH") {
         if (!Number.isFinite(width.width_m) || width.width_m <= 0
             || width.source_field !== "width_min_m"
-            || !["ngii1k", "ngii", "silpok"].includes(width.source)) fail(`${path}의 폭·출처가 유효하지 않다`);
+            || !["ngii1k", "ngii", "silpok", "field"].includes(width.source)) fail(`${path}의 폭·출처가 유효하지 않다`);
         inspectPolygons(width.polygons, `${path}.polygons`, pushPoint);
       } else if (!["MISSING_WIDTH", "INVALID_WIDTH", "MISSING_SOURCE"].includes(width?.status)
           || width.width_m !== null || !Array.isArray(width.polygons) || width.polygons.length) {

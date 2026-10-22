@@ -130,6 +130,24 @@ class WidthDisplayTests(unittest.TestCase):
         self.assertEqual(band.intersection(LineString([(5, 5), (15, 5)])).length, 4)
         self.assertFalse(band.covers(Point(11.5, -1.5)))  # bevel cuts the outer corner
 
+    def test_field_measurement_preserves_source_width_verification_and_missing_width(self):
+        props = {"seg_uid": "DM-193292-283547-YR44", "width_min_m": 4.47, "width_max_m": 5.71,
+                 "width_src": "field", "width_verified": True, "width_cov": None}
+        original = copy.deepcopy(props)
+        road = builder.make_road({"properties": props}, LineString([(0, 0), (10, 0)]), (0, 0), False)
+        display = road["width_display"]
+        self.assertEqual(display["status"], "GIS_DERIVED_MIN_WIDTH")
+        self.assertEqual(display["width_m"], 4.47)
+        self.assertEqual(display["source"], "field")
+        self.assertIs(display["field_verified"], True)
+        self.assertAlmostEqual(self.geometry(display).area, 44.7)
+        self.assertEqual(road["source_properties"], original)
+        self.assertEqual(props, original)
+        missing = self.display({**props, "width_min_m": None})
+        self.assertEqual(missing["status"], "MISSING_WIDTH")
+        self.assertIsNone(missing["width_m"])
+        self.assertEqual(missing["polygons"], [])
+
     def test_missing_or_invalid_width_never_falls_back_to_maximum(self):
         for value in (None, 0, -1, float("nan"), float("inf"), "4", False):
             with self.subTest(value=value):

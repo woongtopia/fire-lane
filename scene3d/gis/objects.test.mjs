@@ -343,6 +343,23 @@ test("GIS 등폭 모형의 양옆 좌표를 카메라 범위에 포함하고 원
   assert.equal(data.roads[0].width_display.field_verified, false);
 });
 
+test("현장 실측 출처의 4.47m 도로를 생성하고 원본 제원·확인 상태를 보존한다", () => {
+  const data = withWidthBand();
+  data.buildings = []; data.landmarks = [];
+  const road = data.roads[0];
+  road.selected = false;
+  road.source_properties = { width_min_m: 4.47, width_src: "field", width_verified: true, width_cov: null };
+  Object.assign(road.width_display, { width_m: 4.47, source: "field", field_verified: true,
+    polygons: [[[[0, -2.235], [30, -2.235], [30, 2.235], [0, 2.235], [0, -2.235]]]] });
+  const before = structuredClone(data);
+  assert.deepEqual(inspectGisCandidates(data).bounds, [0, -2.235, 30, 2.235]);
+  const { group } = createGisObjects(recordingThree().api, data);
+  const band = group.children.find((object) => object.userData.role === "gis_min_width_band");
+  assert.equal(band.userData.widthM, 4.47);
+  assert.deepEqual(band.geometry.shape.points, before.roads[0].width_display.polygons[0][0]);
+  assert.deepEqual(data, before);
+});
+
 test("도로 중심선의 표시 폭과 실제 양쪽 면 경계를 표시선에 전달하고 원본을 보존한다", () => {
   const data = withWidthBand();
   data.buildings = []; data.landmarks = [];
