@@ -58,7 +58,7 @@ async function setup(t,{aiEnabled=false,connection="online",judgment=null}={}){
 test("차종 선택은 같은 도로의 비교색·통과선과 임시 판단 차량 조건을 함께 바꾼다",async t => {
   const ui = await setup(t);
   const features = [road()], original = structuredClone(features);
-  // 지산 펌프차 2대는 관리카드 최대 등록 전폭 2.41m 이며 통과선은 +0.3m 다(DECISIONS §302).
+  // 지산 펌프차 2대는 관리카드 최대 등록 전폭 2.41m 이며 통과선은 +0.3m 다(DECISIONS §304).
   assert.equal(ui.assessment.describe().width,2.41);
   assert.equal(ui.assessment.describe().required,2.71);
   assert.equal(ui.assessment.describe().widthSource,"card");

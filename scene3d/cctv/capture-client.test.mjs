@@ -60,6 +60,38 @@ test("capture availability accepts only an enabled 1920×1080 target and surface
   await assert.rejects(readCaptureAvailability(async () => response({ message: "접근 거부" }, 403)), /접근 거부/);
 });
 
+test("direction-aware capture refuses an old server until it advertises the filename scheme", async () => {
+  const target = { available: true, directory: "/tmp/test-captures", width: 1920, height: 1080,
+    road_mask: ROAD_MASK_CONTRACT };
+  for (const filename_scheme of [undefined, "gctv-v1", ""]) {
+    await assert.rejects(readCaptureAvailability(async () => response({ ...target, filename_scheme }),
+      { requireRoadMask: true, requireDirectionNames: true }), /GCTV 방향별 파일명.*서버.*다시 실행/);
+  }
+  const capable = { ...target, filename_scheme: "gctv-direction-v1" };
+  assert.deepEqual(await readCaptureAvailability(async () => response(capable),
+    { requireRoadMask: true, requireDirectionNames: true }), capable);
+});
+
+test("registered captures record the UI direction number separately from the stable direction ID and heading", () => {
+  const input = { selection: { siteId: "gis-3", directionId: "gis-3:road-east",
+    config: { heading_deg: 72.948383 } }, gctvNumber: 3, directionNumber: 2,
+    placementSnapshot: {}, site: {}, cameraData: {}, appearanceMode: "realistic" };
+  const metadata = buildCaptureMetadata(input);
+  input.directionNumber = 1;
+  input.selection.directionId = "gis-3:road-north";
+  input.selection.config.heading_deg = 2;
+  assert.equal(metadata.camera.direction_number, 2);
+  assert.equal(metadata.camera.display_label, "GCTV 3-2");
+  assert.equal(metadata.camera.direction_id, "gis-3:road-east");
+  assert.equal(metadata.camera.config.heading_deg, 72.948383);
+  for (const directionNumber of [null, true, 0, -1, 1.5, "2", NaN, Infinity, 1000000]) {
+    assert.throws(() => buildCaptureMetadata({ ...input, directionNumber }), /GCTV 방향 번호/);
+  }
+  assert.throws(() => buildCaptureMetadata({ ...input, selection: {} }), /방향 ID/);
+  const legacy = buildCaptureMetadata({ ...input, directionNumber: undefined });
+  assert.equal(Object.hasOwn(legacy.camera, "direction_number"), false, "old callers do not invent a direction");
+});
+
 test("capture metadata is a deep snapshot of the selected camera, trial obstacles and actual source hashes", () => {
   const input = {
     selection: { siteId: "gis-14", directionId: "gis-14:branch-a", settingsStatus: "TRIAL_NOT_FIELD_VERIFIED",
@@ -101,7 +133,7 @@ test("user-installed camera metadata freezes position, rotated heading and sessi
     settingsStatus: "TRIAL_NOT_FIELD_VERIFIED", config: { position: [15, 20], height_m: 5, heading_deg: 180, tilt_deg: 20 },
     pose: { position: [15, 5, -20] }, installation: { kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
       session_id: "session", number: 105, display_number: 1, display_name: "가상 CCTV 1", is_actual: true } };
-  const metadata = buildCaptureMetadata({ selection, gctvNumber: 105, placementSnapshot: {}, site: {}, cameraData: {},
+  const metadata = buildCaptureMetadata({ selection, gctvNumber: 105, directionNumber: 1, placementSnapshot: {}, site: {}, cameraData: {},
     appearanceMode: "realistic", roadMask: true });
   selection.config.position[0] = 30;
   selection.config.heading_deg = 270;
@@ -118,6 +150,8 @@ test("user-installed camera metadata freezes position, rotated heading and sessi
   assert.equal(metadata.camera.gctv_number, 105);
   assert.equal(metadata.camera.display_number, 1);
   assert.equal(metadata.camera.display_name, "가상 CCTV 1");
+  assert.equal(metadata.camera.display_label, "가상 CCTV 1");
+  assert.equal(Object.hasOwn(metadata.camera, "direction_number"), false, "virtual cameras retain their existing filenames");
   assert.equal(metadata.camera.site_id, "virtual-cctv-session-105");
   assert.equal(metadata.source_kind, "simulation");
   assert.equal(metadata.validation.real_camera_match, "NOT_VERIFIED");
@@ -262,9 +296,44 @@ test("mask availability rejects old servers with restart instructions and distin
   await assert.rejects(readCaptureAvailability(async () => response(target), { requireRoadMask: true }), /서버.*다시 실행/);
   const capable = { ...target, road_mask: ROAD_MASK_CONTRACT };
   assert.deepEqual(await readCaptureAvailability(async () => response(capable), { requireRoadMask: true }), capable);
-  assert.equal(ROAD_MASK_CONTRACT.labels.road, 1);
+  for (const mask of [
+    { ...ROAD_MASK_CONTRACT, label_space: "firelane.visible-road.binary.v1", labels: { nonroad: 0, road: 1 } },
+    { ...ROAD_MASK_CONTRACT, labels: { nonroad: 0, road: 1 } },
+  ]) {
+    await assert.rejects(readCaptureAvailability(async () => response({ ...target, road_mask: mask }),
+      { requireRoadMask: true }), /흑백.*서버.*다시 실행/);
+  }
+  assert.equal(ROAD_MASK_CONTRACT.label_space, "firelane.visible-road.binary.v2");
+  assert.equal(ROAD_MASK_CONTRACT.labels.road, 255);
   assert.equal(ROAD_MASK_CONTRACT.model_mapping.road_train_id, 0);
   assert.equal(ROAD_MASK_CONTRACT.model_mapping.sidewalk_included, false);
+});
+
+test("directional uploads preserve camera metadata and reject wrong-direction or unpaired success responses", async () => {
+  const metadata = { camera: { gctv_number: 14, direction_number: 2,
+    direction_id: "gis-14:east", display_label: "GCTV 14-2" } };
+  const input = { blob: new Blob(["png"], { type: "image/png" }), gctvNumber: 14, metadata };
+  const completion = { ...saved, filename: "GCTV14-2_0001.png",
+    metadata_filename: "GCTV14-2_0001.json", relative_path: "GCTV14/GCTV14-2_0001.png" };
+  assert.deepEqual(await saveCaptureFrame({ ...input, fetcher: async (_url, options) => {
+    assert.deepEqual(JSON.parse(options.body).metadata, metadata);
+    return response(completion, 201);
+  } }), completion);
+  for (const changes of [
+    { filename: "GCTV14-1_0001.png" }, { filename: "GCTV14_1.png" },
+    { filename: "GCTV15-2_0001.png" }, { filename: "GCTV14-2_0000.png" },
+    { filename: "../GCTV14-2_0001.png" }, { filename: "GCTV14-2_1.png" },
+    { metadata_filename: "GCTV14-1_0001.json" }, { metadata_filename: undefined },
+    { relative_path: "GCTV15/GCTV14-2_0001.png" },
+  ]) {
+    await assert.rejects(saveCaptureFrame({ ...input,
+      fetcher: async () => response({ ...completion, ...changes }, 201) }), /GCTV 방향·파일명/);
+  }
+  for (const camera of [{ ...metadata.camera, direction_number: 0 },
+    { ...metadata.camera, gctv_number: 15 }]) {
+    await assert.rejects(saveCaptureFrame({ ...input, metadata: { camera },
+      fetcher: () => assert.fail("invalid identity must not upload") }), /GCTV.*번호/);
+  }
 });
 
 test("paired save posts both exact PNGs and rejects missing, mismatched or mislabeled mask responses", async () => {
@@ -291,6 +360,7 @@ test("paired save posts both exact PNGs and rejects missing, mismatched or misla
     { road_mask: undefined },
     { road_mask: { ...completion.road_mask, filename: "GCTV14_2_road_mask.png" } },
     { road_mask: { ...completion.road_mask, labels: { road: 0, nonroad: 1 } } },
+    { road_mask: { ...completion.road_mask, label_space: "firelane.visible-road.binary.v1", labels: { road: 1, nonroad: 0 } } },
     { road_mask: { ...completion.road_mask, width: 960 } },
     { road_mask: { ...completion.road_mask, paired_image_sha256: "b".repeat(64) } },
     { road_mask: { ...completion.road_mask, transport_sha256: "b".repeat(64) } },
@@ -310,9 +380,9 @@ test("paired metadata records displayed-scene ground truth, exact appearance rev
   assert.equal(metadata.road_mask.basis, "DISPLAYED_SCENE_GEOMETRY");
   assert.equal(metadata.road_mask.real_world_ground_truth, false);
   assert.equal(metadata.road_mask.visibility, "VISIBLE_ONLY");
-  assert.deepEqual(metadata.road_mask.labels, { nonroad: 0, road: 1 });
+  assert.deepEqual(metadata.road_mask.labels, { nonroad: 0, road: 255 });
   metadata.road_mask.labels.road = 99;
-  assert.equal(ROAD_MASK_CONTRACT.labels.road, 1);
+  assert.equal(ROAD_MASK_CONTRACT.labels.road, 255);
 });
 
 test("lens capture metadata snapshots the simulated fault, exact effect and unusable input without inventing an AI verdict", async () => {

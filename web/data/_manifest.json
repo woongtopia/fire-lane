@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-10-22T14:15:53+09:00",
+  "generated_at": "2026-10-22T15:26:12+09:00",
   "note": "publish_web.py 산출물. 손으로 고치지 마라 — 다음 실행에 덮어써진다.",
   "source": {
     "segments.geojson": {
@@ -33,7 +33,7 @@
       "bytes": 45117
     },
     "fleet_vehicles.json": {
-      "sha256": "9aa709a84bf3382d114b265bc8525a14cf15254c1703c232ede2e8820316134f",
+      "sha256": "ee6cd772b1aa7bf10cbffb023371c3ffe98b7c954e430c50fd40842ff5c4a479",
       "bytes": 3634
     },
     "hydrants.geojson": {
@@ -41,7 +41,7 @@
       "bytes": 76964
     },
     "junction-display.generated.js": {
-      "sha256": "b08b66019edd29964bdf2d37eada8b563ba4aea8a23220bf8504f849f5cb7945",
+      "sha256": "0997dfac8fb5b49934b981e72bff1583317340efe2b45a2cc4ef25c889c854f8",
       "bytes": 38534
     },
     "lightpoles.geojson": {

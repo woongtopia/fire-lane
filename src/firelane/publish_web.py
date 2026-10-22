@@ -259,7 +259,7 @@ def publish_fleet_only():
     ★ 2026-10-22. 정본은 data/field 의 관리카드 CSV(사람이 옮겨 적은 등록 제원)
       이고 화면은 web/data 의 발행 사본만 읽는다. 차량 제원이 바뀌어도 발행
       판정·route_vehicle 은 그대로다 — 화면이 선택 차량 폭으로 다시 비교한다
-      (DECISIONS §295 · §302).
+      (DECISIONS §296 · §304).
     """
     from firelane import lineage
     from firelane.pipeline import STEPS, Step, expand
@@ -604,7 +604,7 @@ def main():
     print(f"  차량 제원 대장 발행 · 회전반경 검증 "
           f"{'O' if _spec.get('turn_radius_verified') else 'X'}")
     # ★ 2026-10-22. 관리카드 차량별 등록 제원. 대표 제원(profiles.json)과
-    #   별개의 정본이며 화면이 센터×차종 묶음의 최대 전폭을 계산한다(DECISIONS §302).
+    #   별개의 정본이며 화면이 센터×차종 묶음의 최대 전폭을 계산한다(DECISIONS §304).
     _n_cards = fleet_cards.publish_fleet_vehicles(fleet_cards.CARDS, W / fleet_cards.PUBLISHED_NAME)
     print(f"  관리카드 차량 제원 {_n_cards}대 → {fleet_cards.PUBLISHED_NAME}")
     _missing = sorted(_pub - set(_sch["fields"]))

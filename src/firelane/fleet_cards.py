@@ -115,7 +115,7 @@ def build_payload(cards: list[VehicleCard]) -> dict:
         "_note": ("동부소방서 소방자동차 관리카드의 등록 제원이다. 전폭의 사이드미러 "
                   "포함 여부는 미확인이며 축거·주행 최소회전반경은 카드에 없다. "
                   "화면은 CONFIG.fleet[].vehicles 의 등록번호 묶음에서 최대 전폭을 "
-                  "계산한다 — DECISIONS §302"),
+                  "계산한다 — DECISIONS §304"),
         "vehicles": [asdict(c) for c in cards],
     }
 

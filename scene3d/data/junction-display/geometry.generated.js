@@ -1720,7 +1720,7 @@ export const JUNCTION_DISPLAY = {
     },
     {
       "path": "tools/build_junction_display.py",
-      "sha256": "0e2c1c7b2772b02b1974c4ef64be97a5a109b31e61530a06376c4c66d334d4cd"
+      "sha256": "b0299c6533264918051b64673d0a02fb4453ffc895edef1ef07ccd0387c17920"
     },
     {
       "path": "tools/junction_display_geometry.py",

@@ -230,19 +230,19 @@ function assertRoadPositions(result) {
   return { directionCount: ids.size, counts };
 }
 
-test("실제 통합 진입은 전체 1282도로·5738건물·104 GCTV를 연결하고 차량 0대로 시작한다", expandedLocal, async () => {
+test("실제 통합 진입은 최신 원천 전체 도로·5738건물·104 GCTV를 연결하고 차량 0대로 시작한다", expandedLocal, async () => {
   const input = fixture(paths), fingerprints = Object.fromEntries(Object.entries(input).map(([k, v]) => [k, hash(v)]));
   const { result, calls, nodes, stateCalls } = await runController(input);
   assert.deepEqual(calls.map(([url]) => url).sort(),
     [new URL(paths.gisBytes, mainUrl).href, new URL(paths.extraBytes, mainUrl).href].sort());
   assert.ok(calls.every(([, options]) => options.cache === "no-store"));
-  assert.equal(result.site.roads.length, 1282);
   const sourceRoads = JSON.parse(readFileSync(new URL("../../data/processed/segments.geojson", import.meta.url)));
+  assert.equal(result.site.roads.length, sourceRoads.features.length);
   assert.deepEqual(new Set(result.site.roads.map((road) => road.source_id)),
     new Set(sourceRoads.features.map((feature) => feature.properties.seg_uid)), "최신 도로 원본을 누락·추가 없이 연결한다");
   const missingWidths = result.site.roads.filter((road) => road.source_properties.width_min_m === null);
   assert.equal(missingWidths.length, 22);
-  assert.ok(missingWidths.some((road) => road.seg_id === "DM00249"));
+  assert.ok(missingWidths.some((road) => road.source_id === "DM-193321-283644-JFYG"));
   for (const road of missingWidths) {
     assert.equal(road.width_display.status, "MISSING_WIDTH");
     assert.equal(road.width_display.width_m, null);
@@ -254,8 +254,8 @@ test("실제 통합 진입은 전체 1282도로·5738건물·104 GCTV를 연결�
   assert.equal(result.cameraData.camera_expansion.added_sites, 100);
   assert.equal(result.site.area_expansion.selection.selection_mode, "all_available_gis");
   const { directionCount, counts } = assertRoadPositions(result);
-  assert.equal(directionCount, 280, "현재 전체 GIS에서 선택 도로와 연결된 280개 가지를 누락 없이 연결한다");
-  assert.deepEqual(counts.slice(0, 16), [2, 4, 3, 4, 4, 4, 4, 2, 3, 2, 3, 3, 3, 2, 2, 3]);
+  assert.equal(directionCount, 307, "최신 원천의 끝점 연결·추가 도로에 따른 307개 가지를 누락 없이 연결한다");
+  assert.deepEqual(counts.slice(0, 16), [2, 4, 3, 4, 5, 4, 4, 4, 3, 4, 3, 3, 3, 2, 3, 3]);
   const sourceCameras = JSON.parse(readFileSync(new URL("../../web/data/cctv.geojson", import.meta.url)));
   assert.equal(result.cameras.length, sourceCameras.features.length);
   assert.deepEqual(new Set(result.cameras.map((camera) => camera.source_feature_index)),
@@ -279,18 +279,18 @@ test("실제 통합 진입은 전체 1282도로·5738건물·104 GCTV를 연결�
 test("실제 통합 진입은 기존 지점·선택 도로·78건물과 확장의 높이 보정을 보존한다", expandedLocal, async () => {
   const input = fixture(paths), fingerprints = Object.fromEntries(Object.entries(input).map(([k, v]) => [k, hash(v)]));
   const { result } = await runController(input);
-  assert.equal(result.site.roads.length, 1282);
+  assert.equal(result.site.roads.length, JSON.parse(readFileSync(new URL("../../data/processed/segments.geojson", import.meta.url))).features.length);
   assert.equal(result.site.buildings.length, 5738);
   assert.equal(result.cameras.length, 104);
   const { directionCount, counts } = assertRoadPositions(result);
-  assert.equal(directionCount, 280);
-  assert.deepEqual(counts.slice(0, 16), [2, 4, 3, 4, 4, 4, 4, 2, 3, 2, 3, 3, 3, 2, 2, 3]);
+  assert.equal(directionCount, 307);
+  assert.deepEqual(counts.slice(0, 16), [2, 4, 3, 4, 5, 4, 4, 4, 3, 4, 3, 3, 3, 2, 3, 3]);
   const baseSite = JSON.parse(input.siteBytes), baseData = JSON.parse(input.cameraBytes);
   for (const road of baseSite.roads.filter((road) => road.selected)) {
-    assert.deepEqual(plain(result.site.roads.find((item) => item.id === road.id)), road);
+    assert.deepEqual(plain(result.site.roads.find((item) => item.id === road.id)), plain(road));
   }
   for (const building of baseSite.buildings) {
-    assert.deepEqual(plain(result.site.buildings.find((item) => item.id === building.id)), building);
+    assert.deepEqual(plain(result.site.buildings.find((item) => item.id === building.id)), plain(building));
   }
   const originalCameras = inspectCctvReview(baseData, baseSite, hash(input.siteBytes));
   assert.deepEqual(result.cameras.slice(0, 4), originalCameras);
@@ -372,21 +372,22 @@ test("독립 차량 카드는 공통 도로 위치의 config.position에서 이�
 test("실제 통합의 전체104지점 카드는 공통 위치와 기존 광학·원본 근거 표시를 보존한다", expandedLocal, async () => {
   const { result } = await runController(fixture(paths));
   assert.equal(result.cameras.length, 104);
-  assert.equal(assertPreviewCards(result), 280);
+  assert.equal(assertPreviewCards(result), 307);
 });
 
 test("저장된 확장 자료의 지도 측정 폭 보정과 GIS 폭 유지 접속 보정을 구분하고 원본 중심선·폭을 보존한다", expandedLocal, async () => {
   const input = fixture(paths), { result } = await runController(input);
   const base = JSON.parse(input.siteBytes), expansion = JSON.parse(input.gisBytes);
   const reviewed = result.site.roads.filter((road) => road.width_review);
-  assert.deepEqual(reviewed.map((road) => road.seg_id).sort(), ["DM00935", "DM00936", "DM03264"]);
+  assert.deepEqual(reviewed.map((road) => road.source_id).sort(),
+    ["DM-193450-283667-JFYG", "DM-193453-283738-367J", "DM-193454-283710-367J"]);
   for (const road of reviewed) {
     const original = [...base.roads, ...expansion.roads].find((item) => item.id === road.id);
     assert.deepEqual(road.points, original.points);
     assert.deepEqual(road.width_display, original.width_display);
     assert.deepEqual(road.source_properties, original.source_properties);
     assert.equal(road.width_review.field_verified, false);
-    if (road.seg_id === "DM03264") {
+    if (road.source_id === "DM-193453-283738-367J") {
       assert.equal(road.width_review.status, CONNECTION_REVIEW_STATUS);
       assert.equal(road.width_review.width_m, 9.69);
       assert.equal(road.width_review.width_m, original.width_display.width_m);
@@ -441,8 +442,9 @@ test("독립 차량 화면은 확장 요청 없이 기준 GIS·4 GCTV를 보존�
   const { result, calls } = await runController(input, { integrated: false,
     fetcher: () => assert.fail("독립 시험은 확장 파일에 의존하면 안 된다") });
   assert.equal(calls.length, 0);
-  assert.deepEqual(plain(result.site), JSON.parse(input.siteBytes));
-  assert.deepEqual(plain(result.cameraData), JSON.parse(input.cameraBytes));
+  // VM 객체를 JSON으로 넘기는 양쪽에 같은 정규화를 적용한다(-0은 JSON 직렬화에서 0이 된다).
+  assert.deepEqual(plain(result.site), plain(JSON.parse(input.siteBytes)));
+  assert.deepEqual(plain(result.cameraData), plain(JSON.parse(input.cameraBytes)));
   assert.equal(result.cameras.length, 4);
   const { directionCount, counts } = assertRoadPositions(result);
   assert.equal(directionCount, 13);
