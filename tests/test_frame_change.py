@@ -190,6 +190,24 @@ class CompareFramesTest(unittest.TestCase):
             self.assertEqual((result["status"], result["action"]), ("unchanged", "reuse"))
             self.assertEqual(result["schema"], fc.SCHEMA)
 
+    def test_offscreen_roi_is_not_a_reason_to_reuse(self):
+        # 리뷰 재현: 같은 차량 추가 장면도 ROI가 화면 밖이면 검사 블록 0 → 무변화(재사용)가 아니라 비교 불가.
+        offscreen = [[2000, 2000], [2100, 2000], [2100, 2100], [2000, 2100]]
+        car = capture(add_dark_car(BASE), 30)
+        self.assertEqual(compare(car)["status"], "changed")
+        for current in (car, REF):  # 픽셀까지 같은 프레임도 ROI가 없으면 재사용 근거가 아니다
+            result = compare(current, offscreen)
+            self.assertEqual((result["status"], result["code"], result["action"]),
+                             ("uncertain", "no_comparable_roi", "measure"))
+
+    def test_roi_without_any_checkable_block_is_uncertain(self):
+        # 화면 안이지만 검사 블록 하나를 채우지 못하는 작은 ROI(여유 확장 없음)도 무변화로 보지 않는다.
+        small = [[600, 900], [606, 900], [606, 906], [600, 906]]
+        config = fc.ChangeConfig(roi_margin_ratio=0.0)
+        result = fc.compare_frames(REF, capture(add_dark_car(BASE), 31), small, config)
+        self.assertEqual((result["status"], result["code"]), ("uncertain", "no_comparable_roi"))
+        self.assertEqual(result["metrics"]["roi_blocks"], 0)
+
     def test_moderate_lighting_is_normalized(self):
         self.assertEqual(compare(capture(brightness(BASE, 1.15), 4))["status"], "unchanged")
 

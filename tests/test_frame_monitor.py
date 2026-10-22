@@ -233,6 +233,32 @@ class Plan96StatesTest(unittest.TestCase):
         self.assertTrue(moved["measured"])
         self.assertIn("ROI", moved["published"]["needs_review"])
 
+    def test_roi_review_survives_pending_warning_and_confirmation(self):
+        # 리뷰 재현 순서: 카메라 이동 경고가 확인 중 장시간 경고에 덮이거나 확정 때 지워지면 안 된다.
+        mon, _ = monitor(review_after_seconds=15)
+        for frame, t in ((EMPTY[0], 0), (EMPTY[1], 5), (MOVED, 10), (CAR_A[0], 15),
+                         (CAR_B[0], 20), (CAR_A[1], 25)):
+            record = mon.observe(frame, t)
+        self.assertIn("ROI", record["published"]["needs_review"])
+        self.assertIn("확정되지", record["published"]["needs_review"])
+        done = mon.observe(CAR_A[2], 30)
+        self.assertEqual(done["published"]["status"], "confirmed")
+        self.assertIn("ROI", done["published"]["needs_review"])
+        self.assertNotIn("확정되지", done["published"]["needs_review"])
+        mon.acknowledge_roi_review()
+        self.assertIsNone(mon.published(30)["needs_review"])
+
+    def test_offscreen_fixed_roi_never_reuses(self):
+        measure = FakeMeasure()
+        offscreen = [[2000, 2000], [2100, 2000], [2100, 2100], [2000, 2100]]
+        mon = fm.CameraMonitor("cam-1", measure, offscreen)
+        mon.observe(EMPTY[0], 0)
+        same = mon.observe(EMPTY[1], 5)
+        self.assertEqual((same["comparison"], same["code"]), ("comparison_failed", "no_comparable_roi"))
+        self.assertTrue(same["measured"])
+        self.assertNotEqual(same["outcome"], "reused")
+        self.assertIn("ROI", same["published"]["needs_review"])
+
     def test_broken_frame_is_skipped(self):
         mon, measure = self.confirmed_monitor()
         broken = mon.observe(b"not an image", 10)

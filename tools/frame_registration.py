@@ -210,7 +210,7 @@ def register_background(reference_gray: Any, current_gray: Any,
         ref_u8, maxCorners=config.max_corners, qualityLevel=config.quality_level,
         minDistance=config.min_distance_px, mask=static_ref, blockSize=7,
     )
-    metrics["corners"] = 0 if points is None else int(len(points))
+    metrics["corners"] = 0 if points is None else len(points)
     if points is None or len(points) < config.min_tracked_points:
         return _out(False, "insufficient_features", metrics)
     points = points.astype(np.float32)
@@ -238,7 +238,7 @@ def register_background(reference_gray: Any, current_gray: Any,
     if static_cur is not None:
         tracked &= _point_mask(static_cur, cur_points)
     ref_points, cur_points = ref_points[tracked], cur_points[tracked]
-    metrics["forward_backward_tracks"] = int(len(ref_points))
+    metrics["forward_backward_tracks"] = len(ref_points)
     if len(ref_points) < config.min_tracked_points:
         return _out(False, "tracking_failed", metrics)
 
@@ -331,4 +331,3 @@ def register_background(reference_gray: Any, current_gray: Any,
         return _out(False, "background_mismatch", metrics)
 
     return _out(True, "registered", metrics, matrix, aligned, valid)
-

@@ -42,6 +42,7 @@ REASONS = {
     "size_mismatch": "영상 크기가 달라 다시 측정합니다.",
     "overexposed": "도로 영역이 하얗게 날아가 비교할 수 없어 다시 측정합니다.",
     "insufficient_overlap": "정합 뒤 공통으로 보이는 도로 영역이 부족해 다시 측정합니다.",
+    "no_comparable_roi": "비교할 도로 영역이 화면 안에 없어 비교할 수 없습니다. ROI를 확인하고 다시 측정합니다.",
     "identical": "이전 프레임과 픽셀까지 같습니다(영상 정지 가능성).",
     "invalid": "프레임을 읽지 못해 이번 프레임은 건너뜁니다.",
 }
@@ -251,6 +252,9 @@ def compare_prepared(reference: PreparedFrame, current: PreparedFrame,
     if reference.source_size != current.source_size:
         return _result("uncertain", "size_mismatch",
                        {"reference_size": reference.source_size, "current_size": current.source_size})
+    if roi and not _roi_masks(roi, current, config)[0].any():
+        # 화면 밖 ROI: 비교하지 못한 것을 '변화 없음'(기존 폭 재사용) 근거로 쓰지 않는다.
+        return _result("uncertain", "no_comparable_roi", {"roi_blocks": 0})
     if reference.digest == current.digest:
         return _result("identical", "identical")
 
@@ -369,6 +373,9 @@ def _compare_aligned(reference: PreparedFrame, current: PreparedFrame,
     watch_blocks = watch_cov >= config.block_roi_coverage
     changed_blocks = watch_blocks & (changed_ratio >= config.block_changed_ratio)
     metrics.update(roi_blocks=int(watch_blocks.sum()), changed_blocks=int(changed_blocks.sum()))
+    if not watch_blocks.any():
+        # 검사할 블록이 하나도 없으면 무변화가 아니라 비교 불가다.
+        return _result("uncertain", "no_comparable_roi", metrics)
 
     # 6) 변화 블록이 하나라도 있으면 변화. 위치는 기록·디버그용으로만 남긴다.
     width_px, height_px = current.source_size
@@ -379,8 +386,7 @@ def _compare_aligned(reference: PreparedFrame, current: PreparedFrame,
         x0, x1 = xs.min() * b / current.scale, (xs.max() + 1) * b / current.scale
         y0, y1 = ys.min() * b / current.scale, (ys.max() + 1) * b / current.scale
         regions.append({
-            "bbox": [int(round(x0)), int(round(y0)),
-                     int(min(round(x1), width_px)), int(min(round(y1), height_px))],
+            "bbox": [round(x0), round(y0), min(round(x1), width_px), min(round(y1), height_px)],
             "blocks": len(cells),
             "top_pct": round(float(100 * y0 / height_px), 1),
         })

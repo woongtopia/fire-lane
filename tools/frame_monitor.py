@@ -59,7 +59,7 @@ OUTCOME_LABELS = {
     "skipped": "처리 안 함",
 }
 # 비교 실패 중 '구도가 바뀐 것 같은' 경우 — ROI를 사람이 다시 확인해야 한다
-LAYOUT_CODES = {"camera_moved", "scene_mismatch", "size_mismatch"}
+LAYOUT_CODES = {"camera_moved", "scene_mismatch", "size_mismatch", "no_comparable_roi"}
 
 
 class MeasurementError(Exception):
@@ -116,7 +116,10 @@ class CameraMonitor:
         self.candidate_unchanged = 0
         self.candidate_since: float | None = None  # 확인 중이 시작된 시각(후보가 바뀌어도 유지)
         self.blocked_reason: str | None = None     # 현재값을 낼 수 없는 사유(재분석 실패 등)
-        self.needs_review: str | None = None       # 사람이 봐야 할 사유
+        # 사람이 봐야 할 사유는 두 갈래로 따로 둔다. 일시적인 '확인 중이 길다' 경고가
+        # 사람이 확인해야 하는 ROI 재확인 사유를 덮거나 확정 때 함께 지우지 않게 한다.
+        self.roi_review: str | None = None         # 구도 변경 의심 — acknowledge_roi_review()로만 해제
+        self.pending_review: str | None = None     # 확인 중이 오래 감 — 확정·해제되면 사라짐
         self.fresh_at: float | None = None         # 새 정보를 마지막으로 얻은 시각
         self.last_digest: str | None = None
         self.same_streak = 0
@@ -157,7 +160,7 @@ class CameraMonitor:
 
         if self.candidate is not None and self.candidate_since is not None and \
                 captured_at - self.candidate_since >= self.review_after_seconds:
-            self.needs_review = f"변화가 {self.review_after_seconds:.0f}초 넘게 확정되지 않습니다."
+            self.pending_review = f"변화가 {self.review_after_seconds:.0f}초 넘게 확정되지 않습니다."
         return self._finish(record, captured_at, started)
 
     def missing(self, now: float) -> dict[str, Any]:
@@ -166,6 +169,16 @@ class CameraMonitor:
         record = {"camera_id": self.camera_id, "captured_at": now, "measured": False,
                   "comparison": "no_frame", "code": "no_frame", "outcome": "skipped"}
         return self._finish(record, now, time.perf_counter())
+
+    @property
+    def needs_review(self) -> str | None:
+        """사람이 봐야 할 사유. ROI 재확인이 있으면 함께 보여 준다."""
+        reasons = [r for r in (self.roi_review, self.pending_review) if r]
+        return " / ".join(reasons) if reasons else None
+
+    def acknowledge_roi_review(self) -> None:
+        """사람이 ROI(카메라 구도)를 다시 확인했을 때만 부른다."""
+        self.roi_review = None
 
     # ------------------------------------------------------------ 출력
 
@@ -257,8 +270,7 @@ class CameraMonitor:
         self.candidate = None
         self.candidate_unchanged = 0
         self.candidate_since = None
-        if self.needs_review and self.needs_review.startswith("변화가"):
-            self.needs_review = None
+        self.pending_review = None
 
     def _observe_pending(self, frame: FrameSource, prepared: fc.PreparedFrame,
                          captured_at: float, record: dict[str, Any]) -> None:
@@ -284,6 +296,7 @@ class CameraMonitor:
                 self.candidate = None
                 self.candidate_unchanged = 0
                 self.candidate_since = None
+                self.pending_review = None
                 self.verified_at = captured_at
                 self.fresh_at = captured_at
                 return
@@ -327,7 +340,7 @@ class CameraMonitor:
 
     def _note_layout(self, result: dict[str, Any]) -> None:
         if result["code"] in LAYOUT_CODES:
-            self.needs_review = "구도 변경 의심: ROI를 다시 확인해야 합니다."
+            self.roi_review = "구도 변경 의심: ROI를 다시 확인해야 합니다."
 
     def _finish(self, record: dict[str, Any], now: float, started: float) -> dict[str, Any]:
         record["published"] = self.published(now)
