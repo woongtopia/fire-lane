@@ -97,9 +97,9 @@ test("0.3m 차감은 사진 수·재계산 횟수와 무관하게 한 번만 적
   assert.equal(negative.denied,true);
 });
 
-test("산출하지 못한 폭은 차감 후에도 null이며 기본 GIS의 0.5m 가산을 데모에 더하지 않는다",async()=>{
+test("산출하지 못한 폭은 차감 후에도 null이며 기본 GIS와 데모는 같은 0.3m 단회 차감 통과선을 쓴다",async()=>{
   const {passLine}=await import("../web/js/ui/vehicle.js");
-  assert.equal(passLine(2.5),3,"기본 GIS의 기존 통과선은 별도 유지한다");
+  assert.equal(passLine(2.5),2.8,"기본 GIS도 같은 단회 차감 통과선을 표시한다");
   assert.equal(demoPassLine(2.5),2.8);
   const missing=evaluate([observation("alley",null,{status:"failed",reason:"합성 실패"})]);
   for(const key of ["demo_effective_width_m","demo_corrected_width_m","demo_width_deduction_m","demo_margin_m"])

@@ -1,0 +1,178 @@
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {createRequire} from "node:module";
+import {readFileSync} from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+
+// 합성 사진·도로와 실제 UI/정책/경로 모듈을 연결한다. 모델·현장 정확도 검사가 아니다.
+globalThis.CONFIG = vm.runInNewContext(readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
+const {JSDOM} = createRequire(import.meta.url)("jsdom");
+const {S} = await import("../web/js/state.js");
+const {initVehicleSelect} = await import("../web/js/ui/vehicle.js");
+const {createMapAssessment} = await import("../web/js/ui/map-assessment.js");
+const {bindTooltip} = await import("../web/js/ui/tooltip.js");
+const {initRoute,computeRouteChoices,showRoute} = await import("../web/js/ui/route.js");
+const {createPhotoReview} = await import("../web/js/demo/photo-review.js");
+const {createManualJudgments} = await import("../web/js/demo/manual-judgments.js");
+const point = x => [126.92+x/(111320*Math.cos(35.151*Math.PI/180)),35.151];
+const bytes = new Uint8Array([3,1,4,1,5]);
+const hash = createHash("sha256").update(bytes).digest("hex");
+const photo = {id:"synthetic-photo",url:"./assets/demo/cctv/synthetic.jpg",label:"합성 사진"};
+const flush = () => new Promise(resolve=>setImmediate(resolve));
+const close = (actual,expected) => assert.ok(Math.abs(actual-expected)<.001,`${actual} ~= ${expected}`);
+
+function observation(width){
+  const ratio=width/5;
+  return {road_id:"road",photo_id:photo.id,photo_url:photo.url,label:photo.label,captured_at:"2026-09-23",
+    status:"estimated",width_m:width,reference_width_m:5,ratio,source_sha256:hash,
+    source:{sha256:hash,width:200,height:1000},method:"connected-road-minimum-v1",
+    measurement_kind:"image_roi_minimum",selection_policy:"widest_complete_corridor",
+    mapping_status:"candidate",human_confirmed:false,
+    scan:{mask_y_start:10,mask_y_end:89,rows_checked:80,
+      roi_points:[{x:0,y:100},{x:200,y:100},{x:200,y:900},{x:0,y:900}]},
+    bottleneck:{kind:"row",mask_y:60,mask_y_other:null,
+      reference_line:[{x:0,y:605},{x:200,y:605}],free_line:[{x:0,y:605},{x:200*ratio,y:605}],
+      total_px:200,free_px:200*ratio,ratio},
+    diagnostics:{branch_rows:0,dead_end_runs:0,far_endpoint_count:1,multiple_complete_paths:false}};
+}
+function photoSource(width){
+  let connection="online", current={road_id:"road",status:"ready",observations:[observation(width)]};
+  const listeners=new Set();
+  return {get:id=>({connection,source:"live",road:id==="road" ? current : null,running:false,pollExpired:false}),
+    subscribe(callback){listeners.add(callback);return ()=>listeners.delete(callback);},
+    publish(width,{state="online"}={}){
+      connection=state;
+      current={road_id:"road",status:"ready",observations:width==null ? [{status:"pending"}] : [observation(width)]};
+      for(const callback of [...listeners]) callback();
+    },get listenerCount(){return listeners.size;}};
+}
+function clock(){
+  let now=1000,serial=0; const tasks=new Map();
+  return {now:()=>now,schedule:(callback,delay)=>{tasks.set(++serial,{callback,due:now+delay});return serial;},
+    cancel:id=>tasks.delete(id),advance:duration=>{
+      now+=duration;
+      for(const [id,task] of [...tasks]) if(task.due<=now){tasks.delete(id);task.callback();}
+    }};
+}
+function mapStub(){
+  const sources=new Map(),layers=new Map(),events=new Map(),camera=[]; let writes=0;
+  const key=(type,layer)=>`${type}:${layer||""}`;
+  const map={addSource(id,value){sources.set(id,{data:value.data,setData(data){this.data=data;writes++;}});},
+    getSource:id=>sources.get(id),addLayer:layer=>layers.set(layer.id,layer),getLayer:id=>layers.get(id),
+    setPaintProperty(id,name,value){if(layers.has(id)) (layers.get(id).paint||={})[name]=value;},
+    setFilter(id,filter){if(layers.has(id)) layers.get(id).filter=filter;},
+    on(type,layer,callback){if(typeof layer==="function"){callback=layer;layer="";}
+      const name=key(type,layer); if(!events.has(name)) events.set(name,new Set());events.get(name).add(callback);},
+    off(type,layer,callback){if(typeof layer==="function"){callback=layer;layer="";}events.get(key(type,layer))?.delete(callback);},
+    emit(type,event={},layer=""){for(const callback of [...(events.get(key(type,layer))||[])]) callback(event);},
+    fitBounds:(...args)=>camera.push(args),flyTo:(...args)=>camera.push(args),easeTo:(...args)=>camera.push(args),
+    jumpTo:(...args)=>camera.push(args),getCanvas:()=>({style:{}})};
+  return {map,sources,layers,camera,get writes(){return writes;}};
+}
+
+async function setup(t,{width=4}={}){
+  const dom=new JSDOM('<!doctype html><body><div id="veh"></div><div id="legend"></div><div id="tip"></div></body>',
+    {url:"http://127.0.0.1:8000/index.html"});
+  const savedGlobals=new Map(["document","window","fetch","innerWidth"].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+  const savedState={DATA:S.DATA,map:S.map,vehicle:S.vehicle,off:S.off,roadAssessment:S.roadAssessment};
+  const savedFleet={fleet:CONFIG.fleet,fleetDefault:CONFIG.fleetDefault};
+  CONFIG.fleet=[{id:"wide",label:"합성 중형차",profile:"wide",group:"시험",match:"확정",count:1},
+    {id:"narrow",label:"합성 소형차",profile:"narrow",group:"시험",match:"확정",count:1},
+    {id:"missing",label:"제원 없는 시험차",profile:null,group:"시험",match:"없음",count:1}];
+  CONFIG.fleetDefault="wide";
+  globalThis.document=dom.window.document;globalThis.window=dom.window;globalThis.innerWidth=1200;
+  globalThis.fetch=async url=>({ok:true,json:async()=>String(url).includes("profiles")
+    ? {profiles:[{id:"wide",width:2500},{id:"narrow",width:2000}]} : {turn_radius_verified:false}});
+  const original={type:"Feature",geometry:{type:"LineString",coordinates:[point(0),point(100)]},
+    properties:{seg_uid:"road",road_name:"시험 도로",length_m:100,width_min_m:5,verdict:"clear"}};
+  const rig=mapStub();S.map=rig.map;S.DATA={segRaw:[original]};S.off=new Set();
+  rig.map.addSource("seg",{data:{type:"FeatureCollection",features:[original]}});
+  rig.map.addLayer({id:"seg-l",paint:{}});
+  initRoute({road:{passable:1,cost:100}});
+  await initVehicleSelect();
+  const photos=photoSource(width),time=clock();
+  const store=createManualJudgments({storage:dom.window.sessionStorage,...time});
+  const review=createPhotoReview({store,photoStore:photos,getFeatures:()=>S.DATA.segRaw,
+    fetchImpl:async()=>({ok:true,arrayBuffer:async()=>bytes.buffer}),
+    digest:async data=>createHash("sha256").update(new Uint8Array(data)).digest("hex"),
+    pageUrl:()=>dom.window.location.href});
+  review.setPhotos([{photos:[photo]}]);review.setRoadLinks([{photo_url:photo.url,road_id:"road"}]);
+  let assessment,routes=null,routeUpdates=0;
+  const onRouteChange=()=>{routeUpdates++;
+    routes=computeRouteChoices({c:point(10),roadC:point(10)},{c:point(90),roadC:point(90)},assessment.options());
+    showRoute(routes.safe);};
+  bindTooltip();
+  assessment=createMapAssessment({photoStore:photos,manualReview:review,onRouteChange});
+  assessment.refresh();
+  review.getState(photo,{status:"ready",roadId:"road"});await flush();
+  t.after(()=>{
+    assessment.destroy();review.destroy();dom.window.close();Object.assign(S,savedState);Object.assign(CONFIG,savedFleet);
+    for(const [key,descriptor] of savedGlobals) if(descriptor) Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];
+  });
+  const select=id=>{const select=document.querySelector("#veh select");select.value=id;
+    select.dispatchEvent(new dom.window.Event("change",{bubbles:true}));};
+  return {...rig,assessment,photos,review,store,time,original,select,
+    get routes(){return routes;},get routeUpdates(){return routeUpdates;},
+    current:()=>rig.sources.get("seg").data.features[0].properties,
+    legend:verdict=>Number(document.querySelector(`.lg[data-v="${verdict}"] .ct`).textContent),
+    hover(){rig.map.emit("mousemove",{features:rig.sources.get("seg").data.features,point:{x:50,y:60}},"seg-l");},
+    save:decision=>review.save(photo,{status:"ready",roadId:"road"},
+      {decision,reason:"합성 사진 확인",scope:"사진에 보이는 입구",expiresAt:5000}),
+    revoke:()=>review.revoke(photo,{status:"ready",roadId:"road"})};
+}
+
+test("차종·AI 결과·제원 결측 변경이 지도·범례·실제 경로에 함께 반영되며 원자료와 카메라는 보존한다",async t=>{
+  const ui=await setup(t,{width:2.6}),before=structuredClone(ui.original);
+  assert.equal(ui.current().demo_effective_verdict,"blocked");assert.equal(ui.legend("blocked"),1);
+  assert.equal(ui.routes.safe.ok,false);
+  ui.select("narrow");await flush();
+  assert.equal(ui.current().demo_vehicle_width_m,2);assert.equal(ui.current().demo_effective_verdict,"needs_cv");
+  assert.equal(ui.legend("needs_cv"),1);assert.equal(ui.routes.safe.ok,true);close(ui.routes.safe.cost,160);
+  ui.photos.publish(4);await flush();
+  assert.equal(ui.current().demo_effective_verdict,"clear");assert.equal(ui.legend("clear"),1);
+  close(ui.routes.safe.cost,80);
+  ui.select("missing");await flush();
+  assert.equal(ui.current().demo_vehicle_width_m,null);assert.equal(ui.current().demo_effective_verdict,"unknown");
+  assert.equal(ui.routes.safe.ok,false);assert.equal(ui.legend("unknown"),1);
+  assert.deepEqual(ui.sources.get("od-route").data.features,[]);
+  ui.select("wide");await flush();assert.equal(ui.routes.safe.ok,true);
+  ui.photos.publish(null,{state:"unavailable"});await flush();
+  assert.equal(ui.routes.fast.ok,false);assert.equal(ui.current().demo_effective_verdict,"unknown");
+  const toggle=document.querySelector(".vehicle-assessment-ai input");toggle.checked=false;
+  toggle.dispatchEvent(new window.Event("change"));await flush();
+  assert.equal(ui.routes.safe.ok,true);assert.equal(ui.current().demo_width_source,"gis");
+  assert.deepEqual(ui.original,before);assert.deepEqual(ui.camera,[]);
+});
+
+test("실제 근거에 묶인 사람 허용·불가·철회·만료가 지도색과 경로를 함께 갱신한다",async t=>{
+  const ui=await setup(t,{width:2.6}),before=structuredClone(ui.original);
+  assert.equal(ui.review.getState(photo,{status:"ready",roadId:"road"}).enabled,true);
+  assert.equal(ui.save("passable").ok,true);await flush();
+  assert.equal(ui.current().demo_verdict,"blocked");assert.equal(ui.current().demo_effective_verdict,"unknown");
+  assert.equal(ui.legend("unknown"),1);assert.equal(ui.routes.safe.ok,true);close(ui.routes.safe.cost,400);
+  assert.equal(ui.save("impassable").ok,true);await flush();
+  assert.equal(ui.legend("blocked"),1);assert.equal(ui.routes.safe.ok,false);
+  assert.equal(ui.revoke().ok,true);await flush();
+  assert.equal(ui.current().demo_manual_decision,null);assert.equal(ui.routes.safe.ok,false);
+  assert.equal(ui.save("passable").ok,true);await flush();assert.equal(ui.routes.fast.ok,true);
+  ui.time.advance(4001);await flush();assert.equal(ui.routes.fast.ok,false);
+  assert.equal(ui.current().demo_manual_decision,null);assert.deepEqual(ui.original,before);assert.deepEqual(ui.camera,[]);
+});
+
+test("열린 도로 설명은 AI·차종 최신값으로 갱신하고 지도 제거 후에는 구독과 재계산을 멈춘다",async t=>{
+  const ui=await setup(t,{width:4});ui.hover();
+  const tip=document.querySelector("#tip");
+  assert.match(tip.textContent,/4\.00 m/);assert.match(tip.textContent,/2\.500 m/);
+  ui.photos.publish(2.6);await flush();
+  assert.match(tip.textContent,/2\.60 m/);assert.match(tip.textContent,/폭 부족/);
+  ui.select("narrow");await flush();
+  assert.match(tip.textContent,/2\.000 m/);assert.match(tip.textContent,/폭 여유 주의/);
+  ui.map.emit("remove");
+  const before=ui.routeUpdates,source=structuredClone(ui.sources.get("seg").data);
+  ui.photos.publish(4);ui.select("wide");ui.assessment.refresh();await flush();
+  assert.equal(ui.routeUpdates,before);assert.deepEqual(ui.sources.get("seg").data,source);
+  assert.equal(document.querySelector(".vehicle-assessment"),null);
+  assert.equal(ui.photos.listenerCount,1,"지도 구독은 해제하고 별도 photoReview 구독만 남긴다");
+  assert.deepEqual(ui.camera,[]);
+});

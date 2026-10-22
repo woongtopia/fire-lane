@@ -1,11 +1,11 @@
-/* 항공사진을 표시하는 두 모드는 지형을 끈다. 모드 하나가 종료되어도
-   다른 항공 모드가 남아 있으면 평면을 유지하고 경로 레이어는 건드리지 않는다. */
+/* 항공 정합 검증에서는 공통 정사영상과 아파트 항공사진을 평면에서 표시한다.
+   종료하면 기본 지형 설정으로 복원하며 경로 레이어는 건드리지 않는다. */
 import { CONFIG } from "./config-access.js";
 import { S } from "./state.js";
 
 export function syncTerrain(map = S.map){
   if(!map) return;
-  const enabled = CONFIG.terrain.enabled && !S.orthoValidation && !S.apartmentOrtho;
+  const enabled = CONFIG.terrain.enabled && !S.orthoValidation;
   try {
     map.setTerrain(enabled ? {source:"dem", exaggeration:CONFIG.terrain.exaggeration} : null);
   } catch(error){

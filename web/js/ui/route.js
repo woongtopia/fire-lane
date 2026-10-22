@@ -2,10 +2,11 @@
    ════════════════════════════════════════════════════════════
    ★ 이것은 정식 내비게이션이 아니다. PLAN #1(일방통행·회전제한 그래프
      투입)·#2(차량 제약 비용함수 재구현)은 이가연 담당으로 남아 있다.
-     여기서는 **이미 산출된 통행 조건·판정으로 경로를 계산해 표시**한다.
-     화면이 새로 판정하지 않는다.
+     발행 통행 조건 또는 명시적으로 전달한 폭 평가 정책으로 경로를 계산한다.
+     화면의 폭 비교는 정식 현장 통행 판정을 대신하지 않는다.
 
-   ★ 차량 통행 허용과 기존 단일 경로 비용은 `web/data/route_vehicle.json`이
+   ★ 명시적 edgePolicy가 없는 기존 호출의 차량 통행 허용·단일 경로 비용은
+     `web/data/route_vehicle.json`이
      정본이다(seg/vehicle.py `edge_cost` → processed/route_vehicle.csv →
      publish_web.py). 여기서는 발행된 passable·cost를 그대로 읽는다.
 
@@ -18,13 +19,12 @@
 
      기준 차량은 대장의 **중형펌프차**(전폭 2.5m + 여유 0.5m = 통과선 3.0m,
      `web/data/vehicle_spec.json`)다.
-   ★ 일반 지도의 두 후보는 같은 허용 그래프와 도로 종점을 공유한다.
+   ★ 정책을 전달하지 않은 기존 두 후보는 같은 허용 그래프와 도로 종점을 공유한다.
      빠른 경로는 거리 최단, 안전 경로는 비초록 거리 우선·전체 거리 차순의
      사전식 Dijkstra다. 시간 자료나 새 통행 판정을 만들지 않는다.
-   ★ 패널의 「기준 차량」 선택은 이 통행 조건과 기존 비용에 반영되지 않는다.
-     반영하려면 파이프라인이 차종별로 다시 내야 한다 — 화면이 폭·통행 여부를
-     다시 판정하면 정본이 둘이 된다(설계 원칙 6). 그래서 화면에 기준을
-     적어 둔다. 적지 않은 수치는 뜻을 잃는다(설계 원칙 5).
+   ★ 기존 대장 경로에서 패널의 「기준 차량」 선택은 통행 조건·비용에 반영되지 않는다.
+     선택 차량을 적용하는 기본 GIS는 아래 edgePolicy를 명시적으로 전달하고
+     발행 정본과 별개인 비교값을 사용한다. 화면에는 적용 기준을 함께 적는다.
 
    ★ 반영되지 않은 것도 화면에 적는다 — 일방통행 · 회전제한 · 실시간 통제.
      그래프는 무방향이다. `route_vehicle.json` 자체가 무방향 그래프에서
@@ -41,7 +41,9 @@
      경로를 제안한다. 무관한 옆 도로로 이동시키지 않는다(§148).
    ★ 도로 중간에 임시 노드를 넣고 누적 형상 길이 비율로 정본 길이·비용을
      나눈다. GIS 원본·전체 그래프는 수정하지 않는다.
-   ★ 별도 데모 페이지는 명시적 edgePolicy로 차량 폭 시험을 할 수 있다.
+   ★ 명시적 edgePolicy가 있으면 현재 차량·사진·사람 판단으로 복사본을 평가한다.
+     두 후보 모두 평가된 허용 그래프를 쓰며 빠른 경로는 거리 최소,
+     안전 경로는 평가 비용 합 최소다. 옵션 없는 호출은 위 기존 규칙을 유지한다.
      이 경우의 비용은 vehicle-width-demo로 구분하고, 정본·기본 경로와
      독립인 그래프를 만든다. 기존 비용이나 통행 허용 가정을 자동 상속하지 않는다.
    ════════════════════════════════════════════════════════════ */
@@ -95,8 +97,8 @@ function buildGraph({ distanceOnly = false, scenario = null, edgePolicy = null, 
   const originals = (S.DATA && S.DATA.segRaw) || [];
   const composed = composeApartmentGraph(originals, RV, S.DATA?.apartments, complexIds);
   const routeVehicle = composed.costs;
-  // 별도 페이지가 전달한 시험 정책은 복사본만 평가한다. 기본 지도는
-  // 기존 정본 판정·비용을 그대로 사용하고 시험 속성을 받지 않는다.
+  const originalSet = new Set(originals), originalIds = new Set(originals.map(f => f.properties?.seg_uid));
+  // 명시적 정책은 복사본만 평가한다. 정책 없는 기존 호출은 정본 판정·비용을 쓴다.
   const feats = edgePolicy ? composed.features.map(f => ({ ...f, properties:{ ...f.properties } })) : composed.features;
   const junctionCuts = sharedVertexCuts(feats);
   const pts = [], cells = new Map(), adj = new Map(), edges = [];
@@ -146,7 +148,13 @@ function buildGraph({ distanceOnly = false, scenario = null, edgePolicy = null, 
     if(edgePolicy){
       // blocked/opened는 가정 입력일 뿐이다. 차량별 시험 정책이 폭 부족과
       // 가정의 우선순위를 함께 판단하며 기존 opened 무조건 허용을 상속하지 않는다.
-      const evaluated = edgePolicy({ ...p }, { meters, blocked:scenarioBlocked, opened });
+      // 검증된 아파트 접속에서 새로 분할된 공공도로만 부모 사진·판단을 상속한다.
+      // 원자료에 임의 parent_seg_uid가 있어도 다른 도로의 근거로 바꾸지 않는다.
+      const evidenceRoadId = !originalSet.has(composed.features[fi]) && p.kind !== "apartment_candidate"
+        && typeof p.parent_seg_uid === "string" && originalIds.has(p.parent_seg_uid)
+        ? p.parent_seg_uid : p.seg_uid;
+      const evaluated = edgePolicy({ ...p }, { meters, blocked:scenarioBlocked, opened,
+        ...(evidenceRoadId !== p.seg_uid ? {evidenceRoadId} : {}) });
       denied = evaluated?.denied === true;
       cost = typeof evaluated?.denied === "boolean" ? evaluated.cost : null;
       Object.assign(p, demoProperties(evaluated?.properties));
@@ -606,7 +614,8 @@ function describeRoute(g, from, to, selected){
     const p = f.properties || {};
     meters += p.length_m || 0;
     const fi = edges[i].edge.fi;
-    if(!counted.has(fi) && vd[p.verdict] != null) vd[p.verdict]++;
+    const verdict = effectiveVerdict(p);
+    if(!counted.has(fi) && Object.hasOwn(vd, verdict)) vd[verdict]++;
     counted.add(fi);
     if(p.kind === "apartment_candidate"){
       apartmentMeters += p.length_m || 0;
@@ -627,42 +636,51 @@ function calculateRoute(g, from, to){
 }
 
 const pieceMeters = piece => piece.edge.meters*Math.abs(piece.end-piece.start)/piece.edge.total;
+const effectiveVerdict = properties => properties.demo_effective_verdict ?? properties.demo_verdict ?? properties.verdict;
 
-function describeChoice(result, policy){
+function describeChoice(result, policy, assessmentActive = false){
   const verdictMeters = { clear:0, needs_cv:0, unknown:0, blocked:0 };
   if(result.ok) for(const feature of result.features){
-    const { verdict, length_m } = feature.properties;
+    const { length_m } = feature.properties;
+    const verdict = effectiveVerdict(feature.properties);
     const key = Object.hasOwn(verdictMeters, verdict) ? verdict : "unknown";
     verdictMeters[key] += length_m;
   }
-  return { ...result, policy, costMode:policy === "fast" ? "distance-fast" : "green-first",
-    costFromLedger:false, eligibilityFromLedger:RV != null,
+  return { ...result, policy, costMode:policy === "fast" ? "distance-fast" : assessmentActive ? "assessment-weighted" : "green-first",
+    costFromLedger:false, eligibilityFromLedger:!assessmentActive && RV != null,
+    ...(assessmentActive ? {assessmentActive:true} : {}),
     endpointPolicy:"shared-fast", verdictMeters:result.ok ? verdictMeters : null,
     nonClearMeters:result.ok ? verdictMeters.needs_cv+verdictMeters.unknown+verdictMeters.blocked : null };
 }
 
-/* 빠른 경로는 거리 최소, 안전 경로는 비초록 거리 최소·동률 전체 거리
-   최소다(DECISIONS §206). 통행 판정은 다시 계산하지 않는다.
+/* 기본 호출은 거리 최소와 비초록 거리 우선 후보를 유지한다(DECISIONS §206).
+   명시적 평가 정책이 있으면 같은 평가 그래프에서 거리 최소와 비용 합 최소를 구한다.
    입구 후보는 남은 차단골목 거리→빠른 경로 거리→좌표 순으로 한 번 고르고
    두 후보가 공유한다. 다른 종점까지의 거리를 경로 대안처럼 비교하지 않는다. */
-export function computeRouteChoices(from, to){
+export function computeRouteChoices(from, to, {edgePolicy = null} = {}){
   if(!(from && to)) return { fast:null, safe:null, sameRoute:false };
-  const g = graph(from, to), prepared = prepareRoute(g, from, to);
+  const assessmentActive = typeof edgePolicy === "function";
+  const complexIds = [...new Set([from, to].map(place => place?.complexId).filter(Boolean))].sort();
+  const g = assessmentActive ? buildGraph({edgePolicy, complexIds}) : graph(from, to);
+  const assessment = assessmentActive ? {assessmentActive:true, evaluatedFeatures:g.features} : {};
+  const prepared = prepareRoute(g, from, to);
   const fastMetric = piece => [pieceMeters(piece), 0];
   const safeMetric = piece => {
+    if(assessmentActive) return [piece.cost, 0];
     const meters = pieceMeters(piece);
     return [g.features[piece.edge.fi].properties?.verdict === "clear" ? 0 : meters, meters];
   };
   const fastSelection = prepared.failure ? null : selectRoadRoute(g, ...prepared.candidates, fastMetric);
   if(!fastSelection){
     const failure = prepared.failure || unreachableRoute(g, prepared);
-    return { fast:describeChoice(failure, "fast"), safe:describeChoice(failure, "safe"), sameRoute:false };
+    return { fast:describeChoice(failure, "fast", assessmentActive),
+      safe:describeChoice(failure, "safe", assessmentActive), sameRoute:false, ...assessment };
   }
   const [fromCandidate, toCandidate] = fastSelection.candidates;
   const safeSelection = selectRoadRoute(g, [fromCandidate], [toCandidate], safeMetric);
-  const fast = describeChoice(describeRoute(g, from, to, fastSelection), "fast");
+  const fast = describeChoice(describeRoute(g, from, to, fastSelection), "fast", assessmentActive);
   const safe = describeChoice(safeSelection ? describeRoute(g, from, to, safeSelection)
-    : unreachableRoute(g, prepared), "safe");
+    : unreachableRoute(g, prepared), "safe", assessmentActive);
   // 구간 집합만 같아도 순서·방향·부분 끝점이 다를 수 있으므로 실제 주행 조각을 비교한다.
   const sameRoute = Boolean(safeSelection && fastSelection.edges.length === safeSelection.edges.length &&
     fastSelection.edges.every((piece, i) => {
@@ -670,7 +688,7 @@ export function computeRouteChoices(from, to){
       return piece.edge === other.edge && Math.abs(piece.start-other.start) <= EPS &&
         Math.abs(piece.end-other.end) <= EPS;
     }));
-  return { fast, safe, sameRoute };
+  return { fast, safe, sameRoute, ...assessment };
 }
 
 /* 발표 가정은 명시된 UID에만 적용한다. 잘못된 선택을 조용히 무시하면

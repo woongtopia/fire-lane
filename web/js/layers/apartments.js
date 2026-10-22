@@ -36,7 +36,7 @@ export function addApartmentCandidates(bundle){
     const url = /^[a-f0-9]{64}$/i.test(item.image_sha256 || "")
       ? `${item.url}${item.url.includes("?") ? "&" : "?"}v=${item.image_sha256}` : item.url;
     map.addSource(id, {type:"image", url, coordinates:item.coordinates});
-    map.addLayer({id, type:"raster", source:id, layout:{visibility:"none"},
+    map.addLayer({id, type:"raster", source:id, layout:{visibility:S.orthoValidation ? "visible" : "none"},
       paint:{"raster-opacity":0.95, "raster-fade-duration":0}}, "bld-3d");
   }
   map.addSource("apartments", {type:"geojson", data:collection(segments)});

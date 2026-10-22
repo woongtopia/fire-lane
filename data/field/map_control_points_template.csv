@@ -1,0 +1,1 @@
+date,session_id,obs_id,seg_uid,map_point_id,description,source_layer,source_version,feature_id,crs,map_x,map_y,photo_file,image_x_px,image_y_px,same_ground_plane,used_for_h,holdout_for_qc,notes

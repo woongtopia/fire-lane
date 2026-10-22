@@ -19,7 +19,7 @@ const point = (name, c) => ({ type:"Feature", properties:{ name, addr:"검수용
   geometry:{ type:"Point", coordinates:c } });
 
 async function setup(t,{demo=false,widthDemo=false,autoStart=false,beforeInit=null,vehicleLoad=null,
-  routePhotos=null,demoPhotos=null,url="http://localhost/"}={}){
+  routePhotos=null,demoPhotos=null,routeOptions=() => ({}),url="http://localhost/"}={}){
   const stages = demo ? '<nav class="demo-stage-controls"><button type="button" data-demo-stage="overview">1. 동명동 전체 판정</button><button type="button" data-demo-stage="routes">2. 두 경로 비교</button></nav>' : "";
   const dom = new JSDOM(`<!doctype html><body><div id="map"><div id="canvas"><canvas></canvas></div></div>${stages}<div id="od"></div><div id="veh"></div><div id="tip"></div></body>`, {url});
   const w = dom.window;
@@ -85,7 +85,7 @@ async function setup(t,{demo=false,widthDemo=false,autoStart=false,beforeInit=nu
   const { initOD } = await import(new URL(
     `../web/js/ui/od.js?od-state-test=${++caseId}`, import.meta.url));
   const {createDemoRouteView} = demo ? await import("../web/js/demo/controller.js") : {};
-  initOD({...demo ? {routeView:ctx => createDemoRouteView(ctx,{autoStart,widthDemo,photos:demoPhotos})} : {},routePhotos});
+  const routing = initOD({...demo ? {routeView:ctx => createDemoRouteView(ctx,{autoStart,widthDemo,photos:demoPhotos})} : {},routePhotos,routeOptions});
   let removed=false;
   const remove=()=>{if(!removed){removed=true;events.get("remove")?.();}};
   t.after(() => { remove(); w.close(); });
@@ -99,7 +99,7 @@ async function setup(t,{demo=false,widthDemo=false,autoStart=false,beforeInit=nu
   const mapClick = (c = [126.93, 35.16]) => events.get("click")({
     lngLat:{ lng:c[0], lat:c[1] }, point:{ x:100, y:100 },
   });
-  return { w, find, input, mapClick, sources, frames, layers, jumps, vehicleReady, remove,
+  return { w, find, input, mapClick, sources, frames, layers, jumps, vehicleReady, remove, routing,
     layerEvent:(event,layer,feature) => events.get(`${event}:${layer}`)?.({features:[feature],point:{x:30,y:30}}) };
 }
 
@@ -458,6 +458,105 @@ test("원본 GIS CCTV 목록은 선택한 빠른·안전 경로만 따르고 CCT
   assert.equal(ui.w.document.activeElement,ui.find('[data-route-policy="fast"]'));
   assert.equal(ui.find(".compare-cards"),null);
   assert.equal([...ui.sources.keys()].some(id=>id.startsWith("compare-")),false);
+});
+
+async function assessmentRouteFixture(){
+  await routeChoiceFixture();
+  for(const feature of S.DATA.segRaw){
+    const properties = feature.properties;
+    properties.width_min_m = {"short-yellow":3,"long-green":4,"blocked-red":2}[properties.seg_uid];
+    if(properties.seg_uid === "long-green") properties.length_m = 120;
+  }
+  routeChoiceCctvs();
+}
+
+test("기본 GIS는 차량 폭 갱신 뒤 안전 선택을 유지하며 새 비교색·거리·CCTV를 카메라 이동 없이 표시한다",async t=>{
+  const {widthEdgePolicy} = await import("../web/js/road-assessment/width-policy.js");
+  let width = 2.5;
+  const cctv=routePhotosHarness(),ui=await setup(t,{routePhotos:cctv.factory,
+    routeOptions:() => ({edgePolicy:widthEdgePolicy(width)})});
+  await assessmentRouteFixture();
+  chooseStation(ui.find); chooseShop(ui);
+  ui.find('[data-route-policy="safe"]').click();
+  assert.deepEqual(ui.sources.get("od-route").data.features.map(f=>f.properties.seg_uid),["long-green"]);
+  assert.deepEqual(routeCctvIds(ui),["safe-first","safe-later"]);
+  const places=structuredClone({from:S.od.from,to:S.od.to}),frames=ui.frames.length,jumps=ui.jumps.length;
+  width = 1.995;
+  ui.routing.refresh({frame:false});
+  assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
+  const features = ui.sources.get("od-route").data.features;
+  assert.deepEqual(features.map(f=>f.properties.seg_uid),["short-yellow"]);
+  assert.equal(features[0].properties.verdict,"needs_cv","발행 원자료 색은 보존한다");
+  assert.equal(features[0].properties.demo_effective_verdict,"clear","표시·집계는 현재 차량의 비교색을 쓴다");
+  assert.match(ui.find('[data-route-policy="safe"]').textContent,/80 m[\s\S]*초록길 100%[\s\S]*노랑·회색 0 m/);
+  assert.match(ui.find(".od-rt-top").textContent,/80 m/);
+  assert.match(ui.find(".od-rt-vd").textContent,/폭 여유 있음 1/);
+  assert.doesNotMatch(ui.find(".od-rt-basis").textContent,/사진 AI|사진 근거 미확인/);
+  assert.deepEqual(routeCctvIds(ui),["fast-first","fast-later"]);
+  assert.deepEqual(cctv.calls.at(-1).features,features);
+  assert.equal(ui.frames.length,frames);
+  assert.equal(ui.jumps.length,jumps);
+  assert.deepEqual({from:S.od.from,to:S.od.to},places);
+});
+
+test("기본 GIS는 통행 불가 판단과 철회 refresh에도 빠른 선택을 유지하고 경로·CCTV를 교체한다",async t=>{
+  const {widthEdgePolicy} = await import("../web/js/road-assessment/width-policy.js");
+  let judgment = null;
+  const manualReview = {get:uid => uid === "short-yellow" ? judgment : null};
+  const cctv=routePhotosHarness(),ui=await setup(t,{routePhotos:cctv.factory,
+    routeOptions:() => ({edgePolicy:widthEdgePolicy(2.5,{manualReview})})});
+  await assessmentRouteFixture();
+  chooseStation(ui.find); chooseShop(ui);
+  assert.deepEqual(routeCctvIds(ui),["fast-first","fast-later"]);
+  const frames=ui.frames.length,jumps=ui.jumps.length;
+  judgment = {id:"synthetic-review",decision:"impassable",reason:"합성 사진의 통행 불가 판단",expiresAt:Date.now()+60000};
+  ui.routing.refresh();
+  assert.equal(ui.find('[data-route-policy="fast"]').getAttribute("aria-pressed"),"true");
+  assert.deepEqual(ui.sources.get("od-route").data.features.map(f=>f.properties.seg_uid),["long-green"]);
+  assert.match(ui.find(".od-rt-top").textContent,/120 m/);
+  assert.deepEqual(routeCctvIds(ui),["safe-first","safe-later"]);
+  judgment = null;
+  ui.routing.refresh();
+  assert.equal(ui.find('[data-route-policy="fast"]').getAttribute("aria-pressed"),"true");
+  assert.deepEqual(ui.sources.get("od-route").data.features.map(f=>f.properties.seg_uid),["short-yellow"]);
+  assert.match(ui.find(".od-rt-top").textContent,/80 m/);
+  assert.match(ui.find(".od-rt-vd").textContent,/폭 여유 주의 1/);
+  assert.deepEqual(routeCctvIds(ui),["fast-first","fast-later"]);
+  assert.equal(ui.frames.length,frames);
+  assert.equal(ui.jumps.length,jumps);
+});
+
+test("기본 GIS의 AI 근거 실패는 이전 경로·집계·CCTV를 지우고 복구 시 기존 안전 선택으로 계산한다",async t=>{
+  const {widthEdgePolicy} = await import("../web/js/road-assessment/width-policy.js");
+  let connection = "online";
+  const photoStore = {get:() => ({connection,road:null,running:false,pollExpired:false})};
+  const cctv=routePhotosHarness(),ui=await setup(t,{routePhotos:cctv.factory,
+    routeOptions:() => ({edgePolicy:widthEdgePolicy(2.5,{photoStore})})});
+  await assessmentRouteFixture();
+  chooseStation(ui.find); chooseShop(ui);
+  ui.find('[data-route-policy="safe"]').click();
+  assert.deepEqual(routeCctvIds(ui),["safe-first","safe-later"]);
+  const places=structuredClone({from:S.od.from,to:S.od.to}),frames=ui.frames.length,jumps=ui.jumps.length;
+  connection = "unavailable";
+  ui.routing.refresh();
+  assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
+  assert.equal(ui.find('[data-route-policy="safe"]').disabled,true);
+  assert.deepEqual(ui.sources.get("od-route").data.features,[]);
+  assert.deepEqual(routeCctvIds(ui),[]);
+  assert.equal(ui.find(".od-rt-top"),null);
+  assert.match(ui.find(".od-route.bad").textContent,/경로 없음/);
+  assert.equal(cctv.calls.at(-1).ok,false);
+  connection = "online";
+  ui.routing.refresh();
+  assert.match(ui.find(".od-rt-basis").textContent,/사진 AI·도면 폭/);
+  assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
+  assert.equal(ui.find('[data-route-policy="safe"]').disabled,false);
+  assert.deepEqual(ui.sources.get("od-route").data.features.map(f=>f.properties.seg_uid),["long-green"]);
+  assert.match(ui.find(".od-rt-top").textContent,/120 m/);
+  assert.deepEqual(routeCctvIds(ui),["safe-first","safe-later"]);
+  assert.equal(ui.frames.length,frames);
+  assert.equal(ui.jumps.length,jumps);
+  assert.deepEqual({from:S.od.from,to:S.od.to},places);
 });
 
 for(const demo of [false,true]){
@@ -1480,8 +1579,14 @@ for(const autoStart of [true,false]) test(`폭 데모 ${autoStart ? "자동 시�
     }
   };
   assert.equal(ui.find('.demo-vehicle-width input[type="number"]').value,"2.5");
-  assert.equal(west().width_min_m,3.56,"발행 도면 폭을 바꾸거나 임의로 장애물 폭을 차감하지 않는다");
-  assert.equal(west().demo_margin_m,0.76);
+  // 장동로43번길 서쪽 골목은 2026-10-22 현장 실측 4.47m 가 GIS 3.56m 를 대체했다
+  // (data/field/width_measurements.csv · width_src=field). 화면은 발행 폭을 그대로 쓴다.
+  assert.equal(west().width_min_m,4.47,"발행 폭을 바꾸거나 임의로 장애물 폭을 차감하지 않는다");
+  assert.equal(west().width_src,"field");
+  assert.equal(west().width_verified,true);
+  assert.equal(west().demo_margin_m,1.67);
+  ui.layerEvent("mousemove","compare-verdicts-line",{properties:west()});
+  assert.match(ui.find("#tip").textContent,/실측 도로 폭.*4\.47 m/s,"실측 출처 폭은 도면 폭으로 표시하지 않는다");
   assert.equal(west().demo_verdict,"clear","기본 전폭도 여유가 충분하므로 서쪽 차단 가정이 적용되면 안 된다");
   assertLocalRoute(true);
   assert.equal(ui.find(".compare-demo-note"),null);
@@ -1497,16 +1602,16 @@ for(const autoStart of [true,false]) test(`폭 데모 ${autoStart ? "자동 시�
     for(const c of S.DATA.segRaw.find(f => f.properties.seg_uid === uid).geometry.coordinates)
       assert.ok(c.every((v,i) => v >= detail.bounds[0][i] && v <= detail.bounds[1][i]),"서쪽과 동쪽 골목을 모두 확대 범위에 포함한다");
   const frames = ui.frames.length;
-  // 실제 도로 폭 3.56m에서 단회 차감 0.3m를 적용한 경계. 0·0.3m 여유는 노랑이며 통행 후보다.
+  // 실측 도로 폭 4.47m에서 단회 차감 0.3m를 적용한 경계. 0·0.3m 여유는 노랑이며 통행 후보다.
   // 노랑 상한을 넘는 0.31m와 이전 상한 0.5m의 여유는 초록이다.
   for(const [width,verdict,margin,usesWest] of [
-    [3.4,"blocked",-0.14,false],
-    [3.26,"needs_cv",0,true],
-    [2.96,"needs_cv",0.3,true],
-    [2.95,"clear",0.31,true],
-    [2.76,"clear",0.5,true],
-    [2.5,"clear",0.76,true],
-    [3.4,"blocked",-0.14,false],
+    [4.31,"blocked",-0.14,false],
+    [4.17,"needs_cv",0,true],
+    [3.87,"needs_cv",0.3,true],
+    [3.86,"clear",0.31,true],
+    [3.67,"clear",0.5,true],
+    [2.5,"clear",1.67,true],
+    [4.31,"blocked",-0.14,false],
   ]){
     setDemoWidth(ui,width);
     assert.equal(west().demo_verdict,verdict);
@@ -1530,7 +1635,7 @@ for(const autoStart of [true,false]) test(`폭 데모 ${autoStart ? "자동 시�
     assert.equal(p.demo_verdict,"blocked","동쪽 골목도 통과선보다 좁으면 전체 보기에서 폭 부족으로 표시한다");
     assert.ok(p.demo_margin_m < 0);
   }
-  setDemoWidth(ui,3.4);
+  setDemoWidth(ui,4.31);
   const overviewWest = () => ui.sources.get("demo-overview").data.features.find(f => f.properties.seg_uid === westUid).properties;
   assert.equal(overviewWest().demo_verdict,"blocked");
   setDemoWidth(ui,2.5);
@@ -1552,7 +1657,7 @@ test("실제 골목 내부를 직접 지정하면 폭 차단 시 이전 경로�
   const interior = a.map((value,i) => (value+b[i])/2);
   setManualFrom(ui,interior);
   const original = assertWidthRoute(ui), places = structuredClone({from:S.od.from,to:S.od.to});
-  setDemoWidth(ui,3.4);
+  setDemoWidth(ui,4.31);
   assert.deepEqual(ui.sources.get("compare-vehicle").data.features,[],"직접 지정한 차단 도로를 다른 입구로 바꾸지 않는다");
   assert.equal(ui.find(".compare-card.vehicle strong").textContent,"경로 없음");
   assert.equal(ui.find("#compare-map-key .vehicle strong").textContent,"경로 없음");
@@ -1644,7 +1749,7 @@ test("폭 데모는 원본 전체 도로에서 시작하고 두 단계 전환에
   const hovered = overview().find(f => Number.isFinite(f.properties.demo_margin_m));
   ui.layerEvent("mousemove","demo-overview-line",hovered);
   assert.equal(ui.find("#tip").style.display,"block");
-  assert.match(ui.find("#tip").textContent,/도면 도로 폭.*차량 통과선.*잔여 여유/s);
+  assert.match(ui.find("#tip").textContent,/(도면|실측) 도로 폭.*차량 통과선.*잔여 여유/s);
   assert.match(ui.find("#tip").textContent,/시연/);
   assert.equal(ui.find("#tip .id").textContent,hovered.properties.road_name || "도로명 없음");
   ui.layerEvent("mouseleave","demo-overview-line",hovered);

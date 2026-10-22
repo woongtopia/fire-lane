@@ -1,0 +1,141 @@
+/* 기본 GIS 차량 UI의 실제 선택 이벤트와 공유 폭 평가를 연결해 확인한다.
+   합성 도로를 사용하며 현장 통행이나 사진 AI 정확도 검사가 아니다. */
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {createRequire} from "node:module";
+import test from "node:test";
+import vm from "node:vm";
+
+globalThis.CONFIG = vm.runInNewContext(
+  readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
+const {JSDOM} = createRequire(import.meta.url)("jsdom");
+const {S} = await import("../web/js/state.js");
+const {initVehicleSelect,setVehicle} = await import("../web/js/ui/vehicle.js");
+const {createVehicleAssessment} = await import("../web/js/ui/vehicle-assessment.js");
+const profiles = JSON.parse(readFileSync(new URL("../web/assets/vehicles/profiles.json",import.meta.url),"utf8"));
+const fleet = JSON.parse(readFileSync(new URL("../web/data/fleet_vehicles.json",import.meta.url),"utf8"));
+const road = (width=2.6) => ({type:"Feature",geometry:{type:"LineString",coordinates:[[126.9,35.1],[126.901,35.1]]},
+  properties:{seg_uid:"synthetic-road",road_name:"합성 도로",verdict:"clear",width_min_m:width,length_m:100}});
+
+async function setup(t,{aiEnabled=false,connection="online",judgment=null}={}){
+  const dom = new JSDOM('<!doctype html><body><div id="veh"></div></body>',{url:"http://localhost/"});
+  const globals = new Map(["window","document","fetch"].map(key => [key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+  const previousVehicle = S.vehicle;
+  globalThis.window = dom.window;
+  globalThis.document = dom.window.document;
+  globalThis.fetch = async url => ({ok:true,json:async () => String(url).includes("profiles")
+    ? profiles : String(url).includes("fleet_vehicles") ? fleet : {turn_radius_verified:false}});
+  await initVehicleSelect();
+  setVehicle("pump-js");
+  const vehicles = [];
+  let changes = 0;
+  const photoStore = {get:() => ({connection,source:"snapshot",snapshotCapturedAt:"2026-09-29T04:50:48Z",
+    road:null,running:false,pollExpired:false})};
+  const manualReview = {setVehicle:vehicle => vehicles.push(vehicle),get:() => judgment};
+  const assessment = createVehicleAssessment(() => {changes++;},{photoStore,manualReview,aiEnabled});
+  const find = selector => dom.window.document.querySelector(selector);
+  const select = id => {
+    const element = find("#veh select");
+    element.value = id;
+    element.dispatchEvent(new dom.window.Event("change",{bubbles:true}));
+  };
+  const toggle = checked => {
+    const input = find('.vehicle-assessment input[type="checkbox"]');
+    input.checked = checked;
+    input.dispatchEvent(new dom.window.Event("change",{bubbles:true}));
+  };
+  t.after(() => {
+    assessment.destroy();
+    dom.window.close();
+    S.vehicle = previousVehicle;
+    for(const [key,descriptor] of globals){
+      if(descriptor) Object.defineProperty(globalThis,key,descriptor); else delete globalThis[key];
+    }
+  });
+  return {assessment,find,select,toggle,vehicles,w:dom.window,get changes(){return changes;}};
+}
+
+test("차종 선택은 같은 도로의 비교색·통과선과 임시 판단 차량 조건을 함께 바꾼다",async t => {
+  const ui = await setup(t);
+  const features = [road()], original = structuredClone(features);
+  // 지산 펌프차 2대는 관리카드 최대 등록 전폭 2.41m 이며 통과선은 +0.3m 다(DECISIONS §330).
+  assert.equal(ui.assessment.describe().width,2.41);
+  assert.equal(ui.assessment.describe().required,2.71);
+  assert.equal(ui.assessment.describe().widthSource,"card");
+  assert.equal(ui.assessment.overview(features).evaluatedFeatures[0].properties.demo_effective_verdict,"blocked");
+  ui.select("amb-js");
+  assert.equal(ui.changes,1);
+  assert.equal(ui.assessment.describe().width,1.995);
+  assert.equal(ui.assessment.describe().required,2.295);
+  assert.equal(ui.vehicles.at(-1).id,"amb-js");
+  assert.equal(ui.vehicles.at(-1).required,2.295);
+  const result = ui.assessment.overview(features);
+  assert.equal(result.evaluatedFeatures[0].properties.demo_effective_verdict,"clear");
+  ui.assessment.update(result);
+  assert.match(ui.find(".vehicle-assessment-basis").textContent,/1\.995 m.*2\.295 m.*대표 제원/);
+  assert.match(ui.find('[data-verdict="clear"]').textContent,/1$/);
+  assert.deepEqual(features,original,"파생 비교가 발행 도로를 덮지 않는다");
+});
+
+test("전폭 없는 차종은 이전 차량 결과를 유지하지 않고 비교와 경로 계산을 보류한다",async t => {
+  const ui = await setup(t);
+  ui.select("light");
+  assert.equal(ui.assessment.describe().width,null);
+  assert.equal(ui.assessment.describe().required,null);
+  assert.equal(ui.vehicles.at(-1).required,null);
+  const evaluated = ui.assessment.options().edgePolicy(road(5).properties,{meters:100});
+  assert.equal(evaluated.cost,null);
+  assert.equal(evaluated.properties.demo_effective_verdict,"unknown");
+  ui.assessment.update(ui.assessment.overview([road(5)]));
+  assert.match(ui.find(".vehicle-assessment-basis").textContent,/전폭 미확인.*계산 보류/);
+  assert.match(ui.find('[data-verdict="unknown"]').textContent,/1$/);
+});
+
+test("사진 AI 근거 실패는 제외로 남고 명시적으로 끈 뒤에만 도면 폭 비교로 전환한다",async t => {
+  const ui = await setup(t,{aiEnabled:true,connection:"unavailable"});
+  assert.equal(ui.find('.vehicle-assessment input[type="checkbox"]').checked,true);
+  let result = ui.assessment.overview([road(5)]);
+  assert.equal(result.evaluatedFeatures[0].properties.demo_effective_verdict,"unknown");
+  assert.equal(ui.assessment.options().edgePolicy(road(5).properties,{meters:100}).cost,null);
+  ui.assessment.update(result);
+  assert.match(ui.find(".vehicle-assessment-source").textContent,/연결 실패.*계산 보류/);
+  ui.toggle(false);
+  assert.equal(ui.changes,1);
+  assert.equal(ui.assessment.describe().aiEnabled,false);
+  result = ui.assessment.overview([road(5)]);
+  assert.equal(result.evaluatedFeatures[0].properties.demo_effective_verdict,"clear");
+  ui.assessment.update(result);
+  assert.match(ui.find(".vehicle-assessment-source").textContent,/도면 폭 비교.*AI 반영 끔/);
+});
+
+test("기록 결과 출처와 사람의 임시 판단을 원본 폭 비교와 구분해 표시한다",async t => {
+  const ui = await setup(t,{aiEnabled:true,judgment:{id:"synthetic-judgment",decision:"passable",
+    reason:"합성 사진에서 입구 확인",expiresAt:Date.parse("2027-01-01T00:00:00Z")}});
+  const result = ui.assessment.overview([road()]);
+  const evaluated = result.evaluatedFeatures[0].properties;
+  assert.equal(evaluated.demo_verdict,"blocked");
+  assert.equal(evaluated.demo_effective_verdict,"unknown");
+  assert.equal(ui.assessment.options().edgePolicy(road().properties,{meters:100}).cost,500);
+  ui.assessment.update(result);
+  assert.match(ui.find(".vehicle-assessment-source").textContent,/저장된 AI 분석 결과.*실시간 분석 아님/);
+  assert.match(ui.find(".vehicle-assessment-counts").textContent,/임시 판단 1구간 적용/);
+});
+
+test("차종 UI 재초기화는 비교 패널을 보존하고 종료 후에는 선택·토글 구독을 해제한다",async t => {
+  const ui = await setup(t);
+  const controls = ui.find(".vehicle-assessment");
+  assert.equal(controls.previousElementSibling.id,"veh");
+  await initVehicleSelect();
+  assert.equal(ui.find(".vehicle-assessment"),controls);
+  const toggle = controls.querySelector('input[type="checkbox"]');
+  ui.assessment.destroy();
+  const changes = ui.changes, vehicles = ui.vehicles.length;
+  ui.select("amb-js");
+  toggle.checked = true;
+  toggle.dispatchEvent(new ui.w.Event("change"));
+  assert.equal(ui.changes,changes);
+  assert.equal(ui.vehicles.length,vehicles);
+  assert.equal(ui.find(".vehicle-assessment"),null);
+  ui.assessment.update(ui.assessment.overview([road()]));
+  ui.assessment.destroy();
+});

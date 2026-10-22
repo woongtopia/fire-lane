@@ -497,7 +497,7 @@ def test_current_site_runtime_references_survive_staging(tmp_path: Path):
         html = (output / page).read_text(encoding="utf-8")
         for ref in re.findall(r'(?:href|src)="(\./[^"?#]+)(?:[?#][^"]*)?"', html):
             assert (output / ref).exists(), f"{page}: missing {ref}"
-    for asset in ("roi-photo.css", "cctv-photos.css", "demo-photo-sites.json",
+    for asset in ("roi-photo.css", "vehicle-assessment.css", "cctv-photos.css", "demo-photo-sites.json",
                   "demo-road-photos.json", "demo-road-widths.json"):
         assert (output / asset).read_bytes() == (source / asset).read_bytes()
     photos = json.loads((output / "demo-photo-sites.json").read_text(encoding="utf-8"))
@@ -508,12 +508,14 @@ def test_current_site_runtime_references_survive_staging(tmp_path: Path):
     for association in roads["associations"]:
         assert (output / association["photo_url"]).is_file()
     for module in ("demo/road-widths.js", "road-minimum.js", "segmentation-preview.js",
-                   "ui/cctv-photo-support.js", "ui/cctv-photos.js", "ui/photo-zoom.js"):
+                   "ui/cctv-photo-support.js", "ui/cctv-photos.js", "ui/photo-zoom.js",
+                   "ui/vehicle-assessment.js", "road-assessment/width-policy.js"):
         assert (output / "js" / "abcdef1234567890" / module).is_file()
 
 
 @pytest.mark.parametrize("asset,consumer", [
     ("roi-photo.css", "index.html"),
+    ("vehicle-assessment.css", "index.html"),
     ("cctv-photos.css", "index.html"),
     ("cctv-photos.css", "demo.html"),
     ("demo-photo-sites.json", "js/demo/main.js"),
