@@ -309,7 +309,7 @@ dispatch: { clearWidthScale: 1.6, dimAlpha: 102, pulseMs: 1200 }
 
 ## 모듈 구조
 
-2026-08-21의 지도 모듈 분리 이후 출발·도착과 경로 등을 추가했다. `app.js`는 두 진입점의 초기화 순서만 공유하며 로직을 합치지 않는다. 현재 63개 모듈이며 모듈 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
+2026-08-21의 지도 모듈 분리 이후 출발·도착과 경로 등을 추가했다. `app.js`는 두 진입점의 초기화 순서만 공유하며 로직을 합치지 않는다. 현재 64개 모듈이며 모듈 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
 
 ```
 js/

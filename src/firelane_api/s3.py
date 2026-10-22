@@ -9,6 +9,7 @@
     stat    HeadObject(체크섬 포함)로 존재·크기·SHA-256·형식·버전을 확인한다.
     open    GetObject 스트림. 크기·해시는 호출자가 DB 기록과 대조한다.
     delete  버전 ID를 알면 그 버전을, 모르면 현재 객체를 지운다.
+    check_bucket  HeadBucket으로 버킷 접근만 확인한다. 객체 쓰기·삭제나 사진 승인은 별도다.
 
 AWS 오류는 분류 코드만 담은 StorageUnavailable로 바꾼다. 없는 객체(404)는 None으로 구분한다.
 
@@ -106,6 +107,22 @@ class S3ObjectStore:
         self._client = client
         self._bucket = bucket
         self._expected_bucket_owner = expected_bucket_owner
+
+    def check_bucket(self) -> str:
+        """기존 클라이언트의 인증·시간 제한으로 매번 버킷 접근을 확인한다(09 §8).
+
+        HeadBucket은 s3:ListBucket 권한이 필요하며 객체를 읽거나 바꾸지 않는다.
+        성공은 버킷 접근만 뜻한다. 업로드·삭제 권한과 마스킹 정책은 검증하지 않는다.
+        """
+        target = {"Bucket": self._bucket}
+        if self._expected_bucket_owner is not None:
+            target["ExpectedBucketOwner"] = self._expected_bucket_owner
+        try:
+            self._client.head_bucket(**target)
+        except (ClientError, BotoCoreError) as exc:
+            # 객체의 404와 달리, 버킷 확인의 404도 준비 실패다.
+            raise _unavailable(exc) from None
+        return "ready"
 
     def _target(self, key: str, version_id: str | None) -> dict[str, str]:
         parse_object_key(key)

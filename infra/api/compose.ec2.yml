@@ -1,0 +1,19 @@
+# EC2 역할 인증용. 첫 -f는 루트 docker-compose.yml이어야 한다.
+# AI 실행환경이 필요하면 compose.ai.yml을 추가한다.
+# PC용 compose.storage.yml을 함께 지정하지 않는다.
+services:
+  api:
+    restart: "no"
+    environment:
+      FIRELANE_STORAGE_CONFIG: /run/secrets/storage_config
+      AWS_SHARED_CREDENTIALS_FILE: /dev/null
+      AWS_CONFIG_FILE: /dev/null
+      BOTO_CONFIG: /dev/null
+      AWS_EC2_METADATA_DISABLED: "false"
+      AWS_EC2_METADATA_V1_DISABLED: "true"
+    secrets:
+      - storage_config
+
+secrets:
+  storage_config:
+    file: ./.secrets/storage.ec2.json

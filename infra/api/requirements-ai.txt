@@ -1,0 +1,28 @@
+# Linux CPU 시험(2026-10-19)의 Python 3.12 전용 환경. API의 uv.lock과 분리한다.
+# torch==2.5.1+cpu는 Dockerfile에서 공식 CPU wheel 인덱스로 별도 설치한다.
+# hf-xet은 당시 Linux 실제 설치 목록에 포함된 전이 의존성을 고정한다.
+certifi==2026.10.18
+charset-normalizer==3.5.2
+filelock==3.32.3
+fsspec==2026.7.0
+hf-xet==1.7.0
+huggingface_hub==0.36.2
+idna==3.20
+Jinja2==3.1.6
+MarkupSafe==3.0.3
+mpmath==1.3.0
+networkx==3.6.1
+numpy==2.5.4
+packaging==26.3
+pillow==13.0.0
+PyYAML==6.0.3
+regex==2026.9.29
+requests==2.34.2
+safetensors==0.8.0
+setuptools==78.1.0
+sympy==1.13.1
+tokenizers==0.22.2
+tqdm==4.70.1
+transformers==4.57.3
+typing_extensions==4.16.0
+urllib3==2.8.0
