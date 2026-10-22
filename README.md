@@ -135,7 +135,7 @@ uv run python tools/serve.py        # 캐시 없는 개발 서버
 
 ### 공통 API 로컬 실행과 확인
 
-공통 API는 기능 담당자가 같은 인증·오류·저장 규칙을 재사용하는 기반이다. 현재 제공하는 실제 주소는 `GET /api/v1/health`이며, 사진·분석·경로 라우터는 아직 등록하지 않았다. `tools/serve.py`의 로컬 사진 분석 서버와 별도로 실행한다.
+공통 API는 기능 담당자가 같은 인증·오류·저장 규칙을 재사용하는 기반이다. 현재 제공하는 실제 주소는 `GET /api/v1/health`와 차량별 도로 상태 조회 `GET /api/v1/roads/status?vehicle_profile_id=...`(#250 1단계, 아직 모든 도로가 관측 없음)이며, 사진·분석·경로 라우터는 아직 등록하지 않았다. `tools/serve.py`의 로컬 사진 분석 서버와 별도로 실행한다.
 
 먼저 위 의존성을 설치하고 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)의 기존 DB·계정·마이그레이션을 준비한다. 운영자가 제공한 토큰 설정을 Git에서 제외되는 `.secrets/api_tokens.json`에 UTF-8로 둔다. 최상위 구조는 `{"tokens": [...]}`이고 목록의 각 항목은 다음 값을 가진다.
 
@@ -150,6 +150,22 @@ uv run python tools/serve.py        # 캐시 없는 개발 서버
 
 토큰 발급 방식과 만료기간 정책은 #243에서 확정한다. 프로그램은 만료일을 임의로 정하지 않으며, 토큰 파일을 요청마다 다시 읽어 회수·권한 변경을 적용한다. 읽기 실패 시 이전 설정으로 계속 허용하지 않고 503을 반환한다. 토큰 원문은 저장소·프런트엔드 번들·로그에 넣지 않는다.
 
+시험 토큰은 `tools/api_tokens.py`로 발급·확인·폐기한다. 위 파일 형식과 공통 인증의 검증기를 그대로 쓰며, 만료시각(`--expires-at` UTC 또는 `--valid-minutes`)을 지정하지 않으면 발급하지 않는다. 원문은 화면에 출력하지 않고 `--secret-out`의 새 파일에만 줄바꿈 없이 쓴다. 저장소 안에서는 Git 제외 `.secrets/` 아래만 허용한다. 아래 ID·사용자·시각은 예시다.
+
+```powershell
+New-Item -ItemType Directory -Force .secrets/clients | Out-Null
+uv run --no-sync python tools/api_tokens.py issue --token-file .secrets/api_tokens.json `
+  --token-id gis-viewer-20261022 --actor-id jihye --role viewer --dataset simulation `
+  --expires-at 2026-10-22T09:00:00Z --secret-out .secrets/clients/gis-viewer-20261022.token
+uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_tokens.json
+$token = (Get-Content -LiteralPath .secrets/clients/gis-viewer-20261022.token -Raw).Trim()
+# 사용 후 폐기한다. 지문이 같은 원문 파일만 함께 지운다.
+uv run --no-sync python tools/api_tokens.py revoke --token-file .secrets/api_tokens.json `
+  --token-id gis-viewer-20261022 --secret-file .secrets/clients/gis-viewer-20261022.token
+```
+
+토큰 파일이 아직 없으면 첫 발급에 `--create`를 붙인다. 역할은 `viewer`·`operator`·`reviewer`·`worker`, 데이터셋은 `--dataset`을 반복해 `real`·`simulation` 중에서 고른다. 폐기는 항목을 지우지 않고 `revoked`로 남겨 같은 원문을 다시 쓰지 못하게 한다. 토큰 파일은 임시 파일에 검증한 뒤 교체하고 동시 변경을 잠금 파일로 막는다. PC에서 직접 실행한 API는 다음 요청부터 반영하지만 Docker API는 아래 재생성 명령으로 새 파일을 연결한다. `list`는 지문·원문 없이 상태(active·expired·revoked·disabled)만 보여 준다.
+
 ```powershell
 uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json --idempotency-wait-ms 1000
 ```
@@ -158,7 +174,21 @@ uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json --
 
 기본 주소는 `http://127.0.0.1:8001`이고 `--port`로 포트를 바꿀 수 있다. 이 명령은 같은 PC에서 확인하는 용도다. 토큰이나 대기 제한 설정이 없거나 잘못되면 서버 시작을 거부한다. 요청에는 `Authorization: Bearer <토큰 원문>`과 `X-Dataset-Id: real` 또는 `simulation`이 필요하다. 토큰이 없거나 만료되면 401, 역할·데이터셋 권한이 부족하면 403이다. 오류의 `request_id`는 응답 헤더 `X-Request-Id`와 같아 실패한 요청을 찾는 번호표가 된다.
 
-`health`는 API와 DB를 실제로 확인하고, 아직 연결하지 않은 저장소·작업자·모델을 `unknown`으로 표시한다. 따라서 현재 기본 실행의 HTTP 503은 필수 구성요소가 아직 준비되지 않았다는 정상적인 보고다. 서버 실행 성공이나 health 응답 속도가 전체 기능 완료·5초 KPI 달성을 뜻하지 않는다.
+시작이 거부되면 `API 설정을 확인해 주세요(<단계>)` 뒤에 해결 방법이 나온다. 단계는 `token_file`(토큰 파일), `storage_config`(S3·로컬 폴더 저장 설정, AWS 로그인), `model_settings`(선택형 AI 경로), `app`(기능 라우터 규칙 위반)이다. 경로·비밀번호·토큰·예외 원문은 출력하지 않는다. API 계정 비밀번호 파일은 DB에 연결할 때 읽으므로 없거나 틀려도 API는 시작하고, health의 `db=unavailable`과 `dependency_check` 로그로 드러난다. 미리 확인하려면 아래 실행 전 점검을 쓴다. 같은 포트에 이미 응답하는 서버가 있으면 새 API를 시작하지 않고 그 서버가 FireLane API인지와 확인 명령을 알려 준다. 기존 프로그램은 종료하지 않는다. Windows에서 두 서버가 같은 포트를 함께 잡아 요청이 옛 서버로 가던 문제(#217 R11)를 막으려고 Windows에서는 배타적으로 바인딩한다.
+
+기본 실행의 `health`는 API와 DB를 실제로 확인한다. S3 설정을 주면 버킷 접근을, [선택형 AI 실행환경](#선택형-ai-docker-실행환경-준비)을 연결하면 실제 모델 실행도 검사한다. 연결하지 않은 구성은 `unknown`으로 표시하며 분석 작업자는 아직 연결하지 않아 전체 HTTP 503을 유지한다. 서버 실행 성공이나 health 응답 속도가 전체 기능 완료·5초 KPI 달성을 뜻하지 않는다.
+
+오류를 찾을 때는 응답의 `X-Request-Id`와 같은 `request_id`가 있는 서버 로그부터 확인한다. CLI에서는 실행한 터미널에, Docker에서는 `docker compose --profile api logs --tail 100 api`에 한 줄의 `key=value` 사건이 나온다. HTTP 요청 로그는 요청당 한 줄이며, 관련 검사·정리 사건이 같은 번호로 이어진다.
+
+| 사건(`event`) | 읽을 내용 |
+| --- | --- |
+| `api_request` | `status`는 HTTP 상태, 오류 때 `reason`은 공통 오류 코드다. 같은 409도 `policy_unresolved`와 `storage_unavailable`을 구별한다. |
+| `dependency_check` | 연결한 준비 검사에서 미준비·예외·잘못된 반환값을 기록한다. `reason`은 db/storage/model 등의 대상, `error`는 `probe_unavailable`·`probe_exception` 등의 고정 코드다. |
+| `model_check` | 실제 모델 검사 프로세스 한 번의 결과다. `error`로 `interpreter_missing`·`probe_timeout`·`probe_cleanup_failed`·`model_files_invalid`·`inference_failed` 등을 구별한다. 캐시 재사용은 새 모델 실행으로 기록하지 않는다. |
+| `storage_compensation` | 미확정 파일 정리의 성공·실패다. HTTP 밖 재정리는 장부의 최초 등록 `request_id`로 연결한다. 장부를 읽지 못하면 번호 없이 실패 사유만 남는다. |
+| `storage_reconciliation` | 재정리의 최초 DB 조회 실패나 일부 처리 후 중단이다. 앞서 완료한 파일의 개별 정리 기록도 유지한다. |
+
+토큰·비밀번호·객체 키·모델 경로·예외 원문은 이 진단에 추가하지 않는다. 로그 출력 장치가 실패해도 요청·정리의 기존 처리 결과는 유지한다. 이 로그는 장애 원인을 찾는 기록이며 GIS 표시까지의 KPI 수집 완료를 뜻하지 않는다.
 
 ```powershell
 uv run --no-sync pytest tests -q -k api
@@ -167,9 +197,77 @@ uv run --no-sync python tools/test_api_postgres.py
 
 첫 명령은 API 관련 검사를 실행하며, 별도 시험 DB 연결이 없으면 실제 PostgreSQL 검사는 건너뛴다. 둘째 명령은 실행 중인 기존 로컬 DB와 `.secrets/`의 관리자·API·조회 전용 계정 비밀번호로 `firelane_api_test_<UUID>` 전용 DB를 새로 만들고, 실제 동시 요청·실패 취소·재전송·접근 분리와 파일 저장 장부의 보상 처리를 검사한 뒤 자신이 만든 DB만 제거한다. API·조회 전용 계정으로 각각 접속해 두 데이터셋의 허용·거부 권한과 시험 행의 롤백도 확인한다. 파일 저장소는 시험 전용 가짜 저장소이며 AWS에 접속하지 않는다. 기존 `firelane` DB의 표와 자료는 수정하지 않는다. 합성 시험용 저장 결과이며 실제 사진이나 업무 자료를 처리한 결과가 아니다. 기능 라우터의 연결 방법과 보장 범위는 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)에 둔다.
 
+### 실행 전 점검
+
+API·DB·웹을 켜기 전에 무엇이 빠졌는지 한 번에 확인한다. 아무것도 바꾸지 않으며 비밀번호·토큰·키 값은 출력하지 않는다.
+
+```powershell
+uv run --no-sync python tools/infra_preflight.py --check-db                 # 기본 API·DB·웹
+uv run --no-sync python tools/infra_preflight.py --with storage --with ai   # S3·선택형 AI도 쓸 때
+```
+
+Docker 엔진과 선택한 Compose 파일 조합, `.secrets`의 DB 비밀번호 파일 형식·토큰 파일 검증과 유효 토큰 수, S3 설정 형식과 임시 인증 파일(`--with local-storage`면 로컬 저장 설정과 사진 폴더), 대기 상한·AI 모델 경로(셸 환경에 없으면 Compose처럼 `.env` 값), `--with scene3d-capture`면 3D 촬영 요청을 받을 8011의 `serve.py --scene3d`, API(8001)·웹(8080)·DB(15432) 포트를 누가 쓰는지, 기존 DB 볼륨 존재를 본다. `--check-db`는 조회 전용 계정으로 적용된 마이그레이션 번호와 저장소의 최신 번호를 대조한다. 컨테이너·볼륨은 `-p` 없는 `docker compose`가 고르는 프로젝트 이름(`COMPOSE_PROJECT_NAME`·`.env`·저장소 폴더 이름을 Compose가 해석한 결과)을 Compose에게 직접 받아 보고 첫 줄 `compose_project`에 표시한다. 다른 이름으로 실행 중이면 `--project`로 지정한다. 결과는 `[PASS]`·`[WARN]`·`[FAIL]`과 고치는 방법이며 FAIL이 있으면 종료 코드 1이다. `config --quiet` 통과나 이 점검의 PASS가 인증·S3 접근·실제 실행 성공을 증명하지는 않는다. 포트를 Docker 밖 프로그램이 쓰고 있으면 옛 개발 서버일 수 있으니 확인하고 임의로 종료하지 않는다.
+
+### 기능 담당자의 공통 API 연결 순서
+
+사진·분석(가연), 경로·검토(지혜), 가상 촬영 입력(진욱) 기능을 공통 API에 붙일 때의 실행 순서다. 라우터·저장 규칙의 상세는 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)의 1~6단계를 따른다.
+
+1. 최신 `dev`를 반영하고 `uv sync --locked --all-extras` 뒤 위의 실행 전 점검을 실행한다.
+2. DB를 켜고(`docker compose --profile db up -d --wait db`) 마이그레이션 적용 전에 아래 **DB 백업과 격리 복원 확인**으로 백업한다. 이어 `alembic upgrade head`, 도로·차량 기준 자료를 넣는 `tools/db_load_roads.py`(먼저 `--dry-run`), `tools/db_check_privileges.py`를 실행한다. 넣기는 같은 자료면 바꾸지 않고 다른 자료가 있으면 전체를 취소한다(DECISIONS §315).
+3. `tools/api_tokens.py issue`로 필요한 역할·데이터셋·만료시각의 시험 토큰을 받는다. 공유 채팅에 원문을 붙이지 않는다.
+4. 기능 라우터는 `src/firelane_api/features/` 아래 자기 모듈에서 `api_router(permission=...)`로 만들고 `FEATURE_ROUTERS`에 추가한다. 규칙을 어기면 API 시작이 `app` 단계에서 이유와 함께 멈춘다.
+5. 기능 표는 새 Alembic 마이그레이션으로 만든다. `down_revision`은 현재 최신 번호 하나를 가리키고, 표마다 `firelane_api`·`firelane_readonly`의 권한을 명시한다(자동 기본 권한 없음, DECISIONS §272). 같은 PR에서 `tools/db_check_privileges.py`에 허용·거부 검사를 추가한다. 최신 번호가 둘로 갈라지면 `tests/test_infra_preflight.py`가 실패한다.
+6. `uv run --no-sync pytest tests -q -k api`와 `uv run --no-sync python tools/test_api_postgres.py`로 확인한다. 실패한 요청은 응답의 `X-Request-Id`로 서버 로그의 같은 `request_id`를 찾는다.
+
+### 로컬 시연용 사진 저장(폴더)
+
+S3를 쓰기 전 로컬 시연에서는 사진·실험 manifest를 이 PC의 폴더에 둔다(DECISIONS §318). 장부·실패 보상·파일 전달 규칙은 S3와 같고 AWS 인증은 쓰지 않는다. S3 구성(`compose.storage.yml`)과 함께 쓰지 않는다.
+
+```powershell
+if (-not (Test-Path -LiteralPath .secrets/storage.local.json)) {
+    Copy-Item infra/api/storage.local.example.json .secrets/storage.local.json
+}
+# .secrets/storage.local.json의 max_bytes(사진·manifest 최대 바이트)를 채운다.
+$env:FIRELANE_LOCAL_OBJECTS_DIR = Join-Path $env:LOCALAPPDATA 'FireLane\api-objects'   # 저장소 밖, 미리 만든 폴더
+# 처음 한 번만: 이 폴더가 사진 폴더라는 표시 파일을 만든다. 없으면 API가 시작하지 않는다.
+$marker = Join-Path $env:FIRELANE_LOCAL_OBJECTS_DIR '.firelane-local-objects'
+if (-not (Test-Path -LiteralPath $marker)) { New-Item -ItemType File -Path $marker | Out-Null }
+uv run --no-sync python tools/infra_preflight.py --with local-storage
+docker compose -f docker-compose.yml -f infra/api/compose.local-storage.yml --profile api up -d --build api web
+```
+
+예시의 `root`는 컨테이너 안 위치(`/var/lib/firelane/objects`)이며 Compose가 위 폴더를 그곳에 연결한다. API를 PC에서 직접 실행할 때는 `root`에 그 폴더의 절대 경로를 적은 별도 설정을 `--storage-config`로 준다. 예시는 시험 설정이라 `privacy_review`가 `"trial_accept_all"`이다(DECISIONS §316). health의 storage는 표시 파일이 있고 폴더에 쓸 수 있으면 ready다. Docker Desktop은 `create_host_path: false`여도 없는 경로에 빈 폴더를 만들기 때문에, 경로에 오타가 있으면 표시 파일이 없어 실행 전 점검이 FAIL이고 API도 시작하지 않는다. 로컬 폴더로 확인한 결과는 S3 검증이 아니다.
+
+### 로컬 시연 순서(DB → API → 웹 → 분석 작업자)
+
+DB를 거치는 정식 흐름을 이 PC에서 처음부터 보여 주는 순서다. 위의 토큰과 로컬 저장 설정을 준비했다고 가정한다. 마이그레이션 전에 아래 **DB 백업과 격리 복원 확인**으로 백업한다.
+
+```powershell
+# 1. DB: 켜기 → 최신 구조 → 도로·차량 기준 자료(먼저 --dry-run) → 권한 확인
+docker compose --profile db up -d --wait db
+uv run --no-sync alembic upgrade head
+uv run --no-sync python tools/db_load_roads.py --dry-run
+uv run --no-sync python tools/db_load_roads.py
+uv run --no-sync python tools/db_check_privileges.py
+# 2. API(로컬 폴더 저장) → 3. 웹. 화면과 API는 같은 주소 127.0.0.1:8080에서 만난다.
+$env:FIRELANE_API_IDEMPOTENCY_WAIT_MS = "1000"   # 로컬 시험값
+$env:FIRELANE_LOCAL_OBJECTS_DIR = Join-Path $env:LOCALAPPDATA 'FireLane\api-objects'
+# 3D 촬영 저장을 받을 serve.py는 별도 터미널에서 먼저 켠다: uv run --no-sync python tools/serve.py --scene3d 8011
+uv run --no-sync python tools/infra_preflight.py --check-db --with local-storage --with scene3d-capture
+docker compose -f docker-compose.yml -f infra/api/compose.local-storage.yml --profile api up -d --build api
+docker compose -f docker-compose.yml -f infra/web/compose.local-scene3d-capture.yml up -d web
+# 확인: 토큰은 파일에서 읽어 요청 헤더에만 쓴다(화면·로그에 출력하지 않는다).
+$token = (Get-Content -LiteralPath .secrets/clients/<토큰 ID>.token -Raw).Trim()
+$headers = @{Authorization = "Bearer $token"; 'X-Dataset-Id' = 'real'}
+try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } catch { $_.ErrorDetails.Message }
+(Invoke-RestMethod 'http://127.0.0.1:8080/api/v1/roads/status?vehicle_profile_id=vehicle-midsize-pumper-team-v1&limit=3' -Headers $headers).items
+```
+
+점검은 FAIL 없이 끝나야 한다. health는 api·db·storage가 ready이고 worker·model이 unknown이라 전체 503이다. 도로 상태는 200이며 분석 결과가 아직 없어 두 데이터셋의 1,290구간 모두 `missing`·`review_required`다. 화면은 `http://127.0.0.1:8080/`(GIS)·`/api-check.html`(연결 점검)·`/scene3d/integrated/`(3D)이다. 3D 화면은 같은 주소에서 촬영 저장과 API를 함께 쓰며, 분석 연결의 API 주소 칸에는 `http://127.0.0.1:8080`을 넣는다(진욱의 분석 연결이 dev에 합쳐진 뒤). 4단계인 분석 작업자와 사진·분석 API(가연)는 아직 연결되지 않아 사진 등록은 404다. 그 기능이 dev에 합쳐지면 실행 명령을 이 순서 뒤에 잇고, 도로 상태가 분석 결과를 읽도록 바꾼다(#250 다음 단계).
+
 ### 로컬 API의 S3 연결 준비
 
-`--storage-config` 또는 `FIRELANE_STORAGE_CONFIG` 환경변수로 파일 경로를 주면 기존 공통 저장 서비스를 API에 연결한다. 명령 인자가 환경변수보다 우선하며, 둘 다 없으면 기존 API·DB 실행을 유지한다. 제한 역할의 실제 버킷 접근·로컬 Docker의 합성 파일 처리와 별도 시험 DB의 공통 장부 연결·중복 방지·DB 실패 보상을 확인했다. 정식 사진 API·photo 행 저장/조회·마스킹 정책·S3 준비 상태 연결은 별도다.
+`--storage-config` 또는 `FIRELANE_STORAGE_CONFIG` 환경변수로 파일 경로를 주면 기존 공통 저장 서비스를 API에 연결한다. 명령 인자가 환경변수보다 우선하며, 둘 다 없으면 기존 API·DB 실행을 유지한다. 제한 역할의 실제 버킷 접근·로컬 Docker의 합성 파일 처리와 별도 시험 DB의 공통 장부 연결·중복 방지·DB 실패 보상을 확인했다. S3 설정을 주면 health가 버킷 접근 상태도 조회한다. 정식 사진 API·photo 행 저장/조회·마스킹 정책은 별도다.
 
 `aws login` 프로필을 Python에서도 읽으려면 CRT 인증 의존성이 필요해 API 선택 의존성에 `boto3[crt]`를 사용한다([Boto3 자격증명 안내](https://docs.aws.amazon.com/boto3/latest/guide/credentials.html)). 변경된 잠금 파일로 재설치한다.
 
@@ -184,10 +282,11 @@ if (-not (Test-Path -LiteralPath .secrets/storage.json)) {
 
 | 설정 | 역할 |
 | --- | --- |
-| `profile_name` | 파일 저장용 최소 권한 AWS 프로필. 현재 PC의 `firelane-storage`는 `firelane`에서 시험 역할을 맡도록 구성했다. 다른 PC에서는 아래 S3 안내에 따라 준비한다. |
+| `profile_name` | PC에서는 파일 저장용 최소 권한 AWS 프로필을 명시한다. 현재 PC의 `firelane-storage`는 `firelane`에서 시험 역할을 맡는다. EC2에서는 아래 역할 연결 절에 따라 `null`을 명시한다. 필드 누락은 오류다. |
 | `expected_account_id`, `bucket`, `region` | 사용할 계정·버킷·리전을 고정한다. 시작 시 같은 프로필의 STS 계정을 대조하고 모든 파일 요청에서 버킷 소유자도 확인한다. |
 | `connect_timeout_s`, `read_timeout_s`, `total_attempts` | AWS 연결·읽기 제한시간과 최초 요청을 포함한 총 시도 횟수. STS 계정 확인에도 적용한다. |
 | `max_bytes.photo`, `max_bytes.manifest` | 사진·실험 manifest의 각각 최대 바이트 수. 미정인 #243 운영값을 임의 기본값으로 채우지 않는다. |
+| `privacy_review` | 선택. 생략하거나 `null`이면 사진 저장이 409(마스킹 근거 정책 미정)다. 시험 설정에서만 `"trial_accept_all"`로 real·simulation 사진의 마스킹 확인을 뺀다(DECISIONS §316). 요청의 마스킹 선언은 그대로 기록하고 통과마다 감사 사건을 남긴다. |
 
 인공지능사관학교의 로그인 프로필은 `firelane`이며, 기존 `default`·`firelane-s3-test`와 계정이 다르다. 로그인 후 계정을 확인하고 사용할 비공개 버킷·제한 역할을 준비한 뒤 그 역할 프로필을 설정에 쓴다. 기존 `infra/s3-test`의 state·tfvars·plan에 새 계정 값만 덮어쓰지 않는다. 새 계정의 실행 위치는 `infra/s3-aica-test`이며 [생성과 검사 방법](infra/s3-test/README.md#인공지능사관학교-계정의-생성-계획)을 따른다. 2026-10-19 버킷·제한 역할 생성과 보안 설정 확인 뒤 제한 역할 접속, 네 허용 경로의 합성 파일 저장·조회·삭제와 금지 경로 거부를 확인했다. 같은 역할의 임시 인증으로 Docker API를 시작하고 컨테이너 안에서도 파일 처리를 확인했다. 정식 사진 API의 photo 행 저장/조회 연결과 운영 검증은 남아 있다.
 
@@ -197,9 +296,16 @@ if (-not (Test-Path -LiteralPath .secrets/storage.json)) {
 uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json --idempotency-wait-ms 1000 --storage-config .secrets/storage.json
 ```
 
-설정 누락·잘못된 값·로그인 실패·다른 계정이면 원문 오류를 출력하지 않고 시작을 중단한다. STS 일치는 로그인한 계정을 확인한 것이며 버킷의 저장·조회·삭제 권한까지 확인한 것은 아니다. 따라서 `storage` health는 계속 `unknown`이고 전체 503을 유지한다. 사진 승인 검증기는 아직 연결하지 않아 사진 저장은 `409 policy_unresolved`로 막는다. `/photos`는 가연의 #254에서 연결한다.
+설정 누락·잘못된 값·로그인 실패·다른 계정이면 원문 오류를 출력하지 않고 시작을 중단한다. STS 일치는 로그인한 계정을 확인한 것이며 버킷의 저장·조회·삭제 권한까지 확인한 것은 아니다. `health` 요청마다 같은 S3 클라이언트로 `HeadBucket`을 호출해 버킷 접근을 확인한다. 성공하면 `storage: ready`, 권한 거부·없는 버킷·인증/통신 실패면 `unavailable`, S3 미설정이면 `unknown`이다. 기대 버킷 소유자와 기존 연결/읽기 제한시간·총 시도 횟수를 그대로 적용한다. 현재 시험 역할에 있는 `s3:ListBucket` 권한을 사용하며 파일을 생성·조회·삭제하지 않는다. 버킷 접근 성공은 업로드·삭제 권한 전체나 사진 승인 완료를 증명하지 않는다. 선택형 AI 구성을 사용하면 모델도 확인하며, 작업자는 미연결이므로 전체 503을 유지한다. 사진 승인 검증기는 아직 연결하지 않아 사진 저장은 `409 policy_unresolved`로 막는다. `/photos`는 가연의 #254에서 연결한다.
 
 Docker에서 연결하려면 아래 **Docker API에 S3 설정 추가** 절의 선택형 Compose 파일을 함께 지정한다. 전체 사용자 `.aws` 폴더나 장기 접근 키를 이미지에 넣지 않는다.
+
+업로드 뒤 DB 등록이 끝나지 않아 장부에 남은 파일은 `tools/storage_reconcile.py`로 다시 정리한다. 기준 경과시간·처리 개수는 운영값이 정해지지 않아 매번 지정하며, 먼저 `--dry-run`으로 대상 수를 확인한다. dry-run은 S3에 접속하지 않는다. 업무가 확정된 파일과 처리 중인 요청의 파일은 지우지 않으며 사진 5일 보관의 만료 삭제와는 별개다. 실제 실행에서 S3 삭제에 실패한 파일(`cleanup_failed`)이 한 건이라도 있으면 `outcome=partial`과 종료 코드 1로 끝난다. AWS 로그인·S3 권한을 확인한 뒤 같은 명령을 다시 실행한다. 처리 중인 요청이 잡은 파일(`deferred`)은 실패가 아니며 다음 실행에서 다시 본다.
+
+```powershell
+uv run --no-sync python tools/storage_reconcile.py --dataset simulation --older-than-minutes 60 --limit 50 --dry-run
+uv run --no-sync python tools/storage_reconcile.py --dataset simulation --older-than-minutes 60 --limit 50 --storage-config .secrets/storage.json
+```
 
 ### 공통 API를 로컬 Docker에서 실행
 
@@ -225,7 +331,7 @@ docker compose --profile api logs --tail 30 api
 
 컨테이너 안에서 API는 `0.0.0.0`으로 요청을 받되 PC의 공개 포트는 `127.0.0.1`에만 연결한다. CLI의 기본값은 기존 PC 실행과 같으며 Compose가 `--host`, `--db-host`, `--db-port`, `--db-password-file`을 명시한다. 8001 포트가 이미 사용 중이면 기존 프로그램을 종료하지 말고 확인한 뒤 `$env:FIRELANE_API_PORT = "8002"`처럼 다른 빈 포트를 지정한다.
 
-인증 없이 브라우저로 열면 **401**이 맞다. 유효한 토큰으로 확인하면 현재 `api`·`db`는 `ready`, 나머지는 `unknown`이라 전체 응답은 **503**이다. `ps`의 `Up`은 프로세스 실행 상태이며 전체 준비 완료 표시가 아니다. S3·worker·model을 연결하기 전에는 200을 성공 조건으로 두지 않는다.
+인증 없이 브라우저로 열면 **401**이 맞다. 위의 기본 구성에서 유효한 토큰과 정상 DB로 확인하면 `api`·`db`는 `ready`, 나머지는 `unknown`이라 전체 응답은 **503**이다. 아래 선택형 AI 구성에서는 모델 검사 결과도 표시한다. `ps`의 `Up`은 프로세스 실행 상태이며 전체 준비 완료 표시가 아니다. 필수 구성이 모두 준비되기 전에는 200을 성공 조건으로 두지 않는다.
 
 토큰 파일을 고치거나 회수한 뒤에는 다음 명령으로 최신 파일을 다시 연결한다. Compose secret은 개별 파일 마운트이므로 파일을 교체하는 편집 방식에서도 새 설정이 반영되도록 API를 재생성한다. DB는 재생성하지 않는다. 이 절차는 [Docker의 Compose secrets 파일 제공 방식](https://docs.docker.com/compose/how-tos/use-secrets/)을 따른다.
 
@@ -240,6 +346,62 @@ docker compose --profile api stop api
 ```
 
 2026-10-16 로컬에서 이미지 빌드, 무인증 401·데이터셋 거절 403, 실제 API 계정의 DB 조회, DB 중단 시 `unavailable`과 재시작 후 재접속, API 재생성을 확인했다. 같은 DB 볼륨의 별도 임시 DB에 확정한 합성 행이 재시작 뒤 유지됐고 시험 DB를 제거했다. 토큰 회수·파일 교체 후 재생성·로그의 비밀값 비노출도 확인했다. 기존 `firelane` 업무 행은 수정하지 않았다. 시험 토큰은 회수했고 현재 로컬 토큰 목록은 비어 있으므로 사용할 토큰 설정은 별도로 준비한다. 사진 API·S3·AI·웹 화면 통합, 운영 TLS·클라우드 배포는 미검증이다.
+
+### DB 백업과 격리 복원 확인
+
+`tools/db_backup.py`는 실행 중인 Compose `db` 컨테이너 안의 `pg_dump`로 DB 전체를 백업하고, 같은 PostgreSQL 이미지의 **네트워크 없는 임시 DB**에 복원해 원본과 대조한다. 컨테이너 안의 로컬 소켓 인증을 쓰므로 비밀번호 파일을 읽지 않으며 기존 DB·볼륨에는 쓰지 않는다. 백업에는 서비스 자료가 들어 있어 저장소 안 폴더는 거부한다.
+
+```powershell
+$backupRoot = Join-Path $env:LOCALAPPDATA 'FireLane\backups'
+New-Item -ItemType Directory -Force $backupRoot | Out-Null
+uv run --no-sync python tools/db_backup.py backup --project fire-lane --out-dir $backupRoot
+uv run --no-sync python tools/db_backup.py restore-check --backup-dir <위에서 출력한 백업 폴더>
+```
+
+`--project`는 DB를 실행한 Compose 프로젝트 이름이다. 저장소 폴더 이름이 `fire-lane`이 아니면 위의 실행 전 점검이 `compose_project` 줄에 보여 주는 이름을 쓴다.
+
+백업 폴더에는 `firelane.dump`(custom 형식), 비밀번호를 뺀 계정 정의 `roles.sql`, `manifest.json`, `SHA256SUMS`가 생긴다. manifest는 백업 전후의 표별 행 수·행 내용 지문, 스키마·표·열·제약·인덱스·소유자·권한, 계정 속성과 마이그레이션 번호를 담는다. 전후가 다르면 백업 중 쓰기가 있었다는 뜻이라 `source_stable=false`로 남기고 복원 대조 기준으로 쓰지 않는다. `restore-check`는 파일 지문을 먼저 확인해 손상·변조된 백업을 복원하지 않고, 임시 DB에 계정 정의→`pg_restore`(한 트랜잭션, 첫 오류에서 중단)를 적용해 같은 항목을 대조한다. 결과는 같은 폴더의 `restore-check-*.json`과 `event=db_restore_check` 줄에 남고 임시 컨테이너는 성공·실패와 관계없이 지운 뒤 남지 않았는지 다시 확인한다. pg_dump·psql 오류 원문은 화면 대신 백업 폴더의 `diagnostics.log`에만 남는다.
+
+EC2처럼 프로젝트 가상환경이 없는 서버는 기본 `python3`(3.9 이상)로 실행한다. 이 도구는 표준 라이브러리와 docker CLI만 쓴다. 코드 폴더 밖의 백업 위치를 root 전용으로 만든 뒤 `sudo env PYTHONPATH=src python3 -B tools/db_backup.py backup --project <서버 Compose 프로젝트> --out-dir <백업 폴더>`처럼 실행한다.
+
+백업 주기·보관기간·보관 위치와 운영 DB에 덮어쓰는 실제 복구 절차는 미정이다(PLAN #108). 이 도구는 요청 시 백업과 격리 복원 확인만 하며 오래된 백업을 지우거나 기존 DB를 덮어쓰지 않는다. 사진 파일은 S3에 있으므로 DB 백업에 들어 있지 않고, 복원 후 S3 객체 존재·파기 대상 재노출 확인은 사진 표와 파기 기능이 생긴 뒤 연결한다(#255).
+
+2026-10-21 로컬 DB와 기존 EC2 DB에서 실제 백업·격리 복원 대조를 통과했다. 로컬은 마이그레이션 적용 전후 각각 확인했고, 변조한 백업은 복원 전에 거부되며 지문을 바꾼 manifest는 해당 표 이름으로 불일치가 보고되는 것도 확인했다. 상세 결과는 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)를 따른다.
+
+### 선택형 AI Docker 실행환경 준비
+
+공통 API와 같은 컨테이너에서 기존 AI 자식 프로세스와 Node 폭 계산기를 실행할 수 있도록 `infra/api/Dockerfile`의 `api-ai` 빌드 대상을 추가했다. 기본 API와 AI는 같은 고정 이미지의 Python 3.12.15를 쓰고, AI 패키지(torch 2.5.1+cpu·transformers 4.57.3)는 `/opt/ai-python`에 분리한다. Node 24와 기존 계산 도구를 함께 넣으며, AI 패키지 목록은 `infra/api/requirements-ai.txt`에 고정한다. 일반 API 빌드는 AI 의존성을 포함하지 않는다.
+
+모델은 [기존 사진 분석 환경 안내](web/README.md#로컬-사진-ai-분석)의 검증된 세 파일을 재사용한다. 아래 모델 경로를 실제 폴더로 지정하고 Linux 컨테이너를 사용하는 Docker Desktop에서 실행한다. Compose는 모델을 읽기 전용으로 연결하며 없는 호스트 폴더를 자동 생성하지 않는다. 사진·모델·인증 파일은 이미지에 넣지 않는다.
+
+```powershell
+$env:FIRELANE_AI_MODEL_DIR = Join-Path $env:LOCALAPPDATA 'FireLane\models\segformer-b0-cityscapes'
+docker compose -f docker-compose.yml -f infra/api/compose.ai.yml --profile api build api
+```
+
+빌드 뒤에는 실제 마스킹한 사진 한 장으로 기존 분할→Node 폭 계산→결과 계약→작업자 종료를 확인한다. 다음 `$aiCheckPhoto`를 사용 허용된 사진의 절대 경로로 바꾼다. 이 명령은 API·DB를 켜거나 S3에 파일을 저장하지 않으며 네트워크 없이 실행한다. CPU 4개·메모리 4 GiB와 스레드 환경값은 앞선 한 장 시험의 조건이며 동시 부하의 운영값은 아니다.
+
+```powershell
+$aiCheckPhoto = 'C:\사진\마스킹한사진.png'
+docker run --rm --init --pull=never --network none --read-only `
+  --tmpfs /tmp:rw,nosuid,nodev,size=256m `
+  --cap-drop ALL --security-opt no-new-privileges `
+  --cpus 4 --memory 4g --memory-swap 4g `
+  --env OMP_NUM_THREADS=4 --env MKL_NUM_THREADS=4 `
+  --mount "type=bind,src=$env:FIRELANE_AI_MODEL_DIR,dst=/model,readonly" `
+  --mount "type=bind,src=$aiCheckPhoto,dst=/photo/input.png,readonly" `
+  firelane-api-ai:local python tools/check_ai_runtime.py --photo /photo/input.png
+```
+
+`status=ok`, `check=ai_runtime_only`, `worker_closed=true`는 실행환경 검사 결과다. 같은 사진 위치의 환산 기준 폭을 확인하지 못했다면 `--reference-width-m`을 생략한다. 이때 `width_status=unavailable`, `reference_width_m=null`, `width_m=null`은 미터 폭을 만들지 않은 정상 결과이며 실행환경 실패나 통행 불가 판정이 아니다. 확인한 GIS 기준 폭이 있을 때만 해당 옵션을 추가하며 독립 검증 정답 폭을 환산 입력으로 넣지 않는다.
+
+API 실행이 필요하면 위의 토큰·DB·마이그레이션·대기 상한을 준비한 뒤 같은 두 `-f`로 `up -d --no-build api`를 실행한다. `api-ai` 이미지는 모델 준비 검사를 자동으로 연결한다. 인증된 `/api/v1/health` 요청 때 AI Python에서 고정 모델 파일을 검증하고 메모리의 합성 RGB 32×32 이미지로 기존 추론 함수를 실제 실행한다. 성공하면 `model=ready`, 모델 누락·실행 실패·시간 초과이면 `model=unavailable`이다. 사진이나 결과를 저장하지 않으며 검사 프로세스는 종료한다. 시간 초과면 실행기가 띄운 실제 검사 Python까지 함께 끝낸다.
+
+같은 모델을 health 조회마다 다시 읽지 않도록 성공·실패 결과를 검사 완료 후 30초 동안 재사용한다. 따라서 모델 파일이나 실행환경이 바뀌어도 상태 반영이 최대 30초 늦을 수 있다. 첫 요청과 캐시 만료 뒤 요청에서 모델 검사 한 번의 대기 상한은 30초다. 이는 로컬 준비 점검값이며 분석 요청의 5초 KPI가 아니다. 검사가 끝나면 모델을 메모리에 유지하지 않으므로 다음 사진 분석은 별도로 모델을 준비한다. 합성 이미지의 성공은 모델 실행 가능 여부만 뜻하며 사진 정확도나 통행 판정의 증거가 아니다.
+
+CLI에서 별도로 연결할 때는 `--model-health-check` 또는 `FIRELANE_MODEL_HEALTH_CHECK`에 검사 스크립트 경로를 지정하고 `FIRE_LANE_SEGMENT_PYTHON`과 `FIRE_LANE_SEGFORMER_MODEL`도 준비한다. 명령 인자가 환경변수보다 우선하며, 검사 연결을 선택했는데 필수 경로 설정이 비어 있으면 API 시작을 거부한다. `api-ai` 이미지는 이 세 경로와 AI Python의 공통 계약 모듈을 포함한다. PC의 별도 AI Python에는 저장소 패키지를 설치하지 않아도 된다. 검사 스크립트가 저장소의 `src/contracts/model_readiness.py`를 직접 읽는다. 일반 API 이미지·기본 PC 실행은 이 검사를 설정하지 않으면 `model=unknown`을 유지한다.
+
+기능 라우터와 분석 작업자는 아직 연결하지 않았으므로 `worker=unknown`이며 전체 health는 계속 503이다. 이 절은 사진 등록·분석 작업 API·정식 판정·GIS 통합 또는 AWS 배포 완료를 뜻하지 않는다. 현재 구현·실제 실행 여부는 [MASTER §19](docs/MASTER.md#19-영상판정-인터페이스), 실행환경 선택 이유는 DECISIONS §304을 따른다.
 
 ### Docker API에 S3 설정 추가
 
@@ -276,7 +438,7 @@ try {
 }
 ```
 
-이 파일은 Git 제외 대상인 `.secrets`에 두며, 키 값은 공유하거나 커밋하지 않는다. 파일로 내보낸 인증은 자동 갱신되지 않는다. 만료되면 호스트에서 다시 인증·내보내기한 뒤 같은 두 Compose 파일로 API를 재생성한다. 파일은 읽기 전용으로 연결하고, 컨테이너에는 호스트의 AWS 설정·로그인 캐시를 제공하지 않는다. 클라우드 배포의 IAM 역할 연결은 별도다.
+이 파일은 Git 제외 대상인 `.secrets`에 두며, 키 값은 공유하거나 커밋하지 않는다. 파일로 내보낸 인증은 자동 갱신되지 않는다. 만료되면 호스트에서 다시 인증·내보내기한 뒤 같은 두 Compose 파일로 API를 재생성한다. 파일은 읽기 전용으로 연결하고, 컨테이너에는 호스트의 AWS 설정·로그인 캐시를 제공하지 않는다. EC2의 서버 역할 인증은 아래 절을 따른다.
 
 ```powershell
 $env:FIRELANE_API_IDEMPOTENCY_WAIT_MS = "1000" # 로컬 시험값
@@ -286,7 +448,7 @@ docker compose -f docker-compose.yml -f infra/api/compose.storage.yml --profile 
 docker compose -f docker-compose.yml -f infra/api/compose.storage.yml --profile api up -d --no-deps --force-recreate api
 ```
 
-상대 경로는 [첫 번째 Compose 파일의 폴더 기준](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)이므로 루트 파일을 먼저 지정한다. `config --quiet`는 구성 검사만 하며, 파일의 존재·실제 인증·버킷 권한은 증명하지 않는다. 기본 명령으로 API를 재생성하면 S3 추가 구성이 빠지므로 S3 시험 중에는 두 `-f`를 유지한다. S3 연결 설정을 읽어도 `storage` health는 `unknown`이며 사진 API·마스킹 정책의 미완료 상태도 유지한다.
+상대 경로는 [첫 번째 Compose 파일의 폴더 기준](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)이므로 루트 파일을 먼저 지정한다. `config --quiet`는 구성 검사만 하며, 파일의 존재·실제 인증·버킷 권한은 증명하지 않는다. 기본 명령으로 API를 재생성하면 S3 추가 구성이 빠지므로 S3 시험 중에는 두 `-f`를 유지한다. S3 추가 구성을 사용하면 `storage` health는 실제 버킷 접근 결과를 보고한다. 사진 API·마스킹 정책의 미완료 상태는 유지한다.
 
 시험을 끝낼 때는 API를 멈추고 내보낸 파일을 제거한다. DB 자료와 S3 설정 파일은 유지한다.
 
@@ -299,7 +461,115 @@ Remove-Item -LiteralPath .secrets/aws_storage_credentials
 
 2026-10-19 실제 제한 역할의 임시 인증으로 API 시작과 컨테이너 내부의 43바이트 합성 manifest 저장·크기/해시/내용 조회·삭제를 확인했다. 무인증 health는 401, 시험 토큰을 사용하면 API/DB는 ready이고 storage/worker/model은 unknown인 503이었다. 시험 토큰 설정을 원복하고 API·DB를 원래 중지 상태로 돌렸으며 내보낸 인증 파일은 제거했다. 버킷의 파일은 0개다. 현재 PC의 `.secrets/storage.json`은 이번 시험용으로 사진 69바이트·manifest 43바이트, 연결/읽기 5초/30초·총 2회로 설정했다. 실제 사진이나 운영에 쓸 상한이 아니며 #243 측정 후 별도로 정한다. 사진 HTTP API와 DB 장부를 연결한 파일 시험은 이번 확인에 포함하지 않는다.
 
+2026-10-20 최신 API 이미지를 빌드하고 위 선택형 Compose로 실행한 뒤, 조회 전용 시험 토큰으로 실제 health 요청을 확인했다. API·DB·S3는 `ready`, 미연결 worker/model은 `unknown`이며 전체 HTTP 503이었다. 사진 API·AI 분석 통합을 뜻하지 않는다. 시험 토큰 설정과 클라이언트 토큰 파일·S3 임시 인증 파일을 정리하고 API·DB를 원래 중지 상태로 돌렸으며 기존 DB 볼륨을 보존했다. EC2는 중지 상태를 유지했다.
+
 별도 시험 DB와 실제 S3를 함께 사용하는 공통 저장 검사는 합성 manifest로 **3개 통과**했다. 정상 장부 연결, 같은 요청의 중복 저장 방지, 실제 DB 제약 오류 뒤 S3 자동 삭제·실패 기록·같은 키 재시도를 확인했다. 프로세스 내부 시험 라우터를 사용했으며 정식 사진 API 검증은 아니다. [실행 범위와 기록](infra/s3-test/README.md#공통-db-장부와-실제-s3-통합-시험)을 참고한다.
+
+### 로컬 API에서 S3와 모델 준비 검사를 함께 실행
+
+이 절은 통합 변경이 반영된 저장소 루트에서 실행한다. 앞 절의 기존 DB 계정·마이그레이션·DB 비밀번호·API 토큰, 완성한 `.secrets/storage.json`, 제한 역할에서 내보낸 유효한 `.secrets/aws_storage_credentials`와 실제 모델 세 파일을 먼저 준비한다. 비밀 파일 내용은 출력하지 않는다. 분리 작업폴더에는 원본의 비밀 설정이 자동으로 복사되지 않으므로 코드 통합만으로 실행 준비가 끝난 것은 아니다. S3 설정을 사용하면 시작 시 STS, health 요청 시 실제 버킷 조회가 발생한다.
+
+아래 `-p fire-lane`은 기존 로컬 Compose 프로젝트와 DB 볼륨을 계속 사용하는 이름이다. 다른 PC는 이미 사용 중인 프로젝트 이름을 확인해 맞춘다. 원본 폴더와 분리 작업폴더에서 같은 프로젝트를 동시에 실행하지 않는다. 세 Compose 파일을 모든 명령에 같은 순서로 지정해야 S3와 AI 설정이 함께 유지된다.
+
+```powershell
+$env:FIRELANE_AI_MODEL_DIR = Join-Path $env:LOCALAPPDATA 'FireLane\models\segformer-b0-cityscapes'
+$env:FIRELANE_API_IDEMPOTENCY_WAIT_MS = "1000" # 기존 로컬 시험값. 운영값은 별도 확정
+docker compose -p fire-lane -f docker-compose.yml -f infra/api/compose.storage.yml -f infra/api/compose.ai.yml --profile api config --quiet
+if ($LASTEXITCODE -ne 0) { throw "Compose 설정을 확인하세요." }
+docker compose -p fire-lane -f docker-compose.yml -f infra/api/compose.storage.yml -f infra/api/compose.ai.yml --profile api build api
+if ($LASTEXITCODE -ne 0) { throw "API 이미지 빌드 결과를 확인하세요." }
+docker compose -p fire-lane -f docker-compose.yml -f infra/api/compose.storage.yml -f infra/api/compose.ai.yml --profile api up -d --no-build api
+```
+
+`config --quiet`는 파일 조합만 검사하며 인증·DB·버킷·모델 실행 성공을 증명하지 않는다. 실행 뒤 유효한 조회 토큰과 데이터셋 헤더로 `/api/v1/health`를 확인한다. 네 구성이 준비되면 `api/db/storage/model: ready`, 아직 연결하지 않은 `worker: unknown`, 전체 HTTP 503이 기대 결과다. 실패 원인은 같은 요청 번호의 감사 로그에서 확인한다. 2026-10-21 통합 이미지의 실제 HTTP·임시 PostgreSQL·모델 연결과 실패 후 복구를 확인했다. 이어 기존 제한 역할과 실제 S3를 연결해 합성 파일 저장·조회, DB 장부와 재전송, 실제 DB 제약 오류 뒤 S3 보상 삭제·재시도를 확인했다. 시험 객체 4개와 임시 서버·인증 파일은 정리했다. 사진 등록 API·승인 정책·분석 작업자 연결이나 EC2 통합 배포를 확인한 것은 아니다. 검사 범위는 [MASTER §19](docs/MASTER.md#19-영상판정-인터페이스)에 기록하며, 사진 등록·분석 작업 저장·GIS 표시까지의 통합은 기능 담당자와 이어서 확인한다.
+
+### EC2 시험용 코드·이미지 버전
+
+2026-10-21 실제 S3 시험에 사용한 API·AI 이미지를 `firelane-api-ai:ec2-trial-20261021-95d94476736d`로 고정했다. PC의 `%TEMP%\firelane-ec2-trial-20261021-95d94476736d`에 코드·설정 110개를 담은 `source.tar.gz`, Docker 내보내기 `image.tar`, 파일 목록·기준 커밋·이미지 정보를 담은 `manifest.json`, 무결성 확인용 `SHA256SUMS`를 보관한다. 이미지 내부와 소스의 해시 비교 171개, 내보낸 이미지의 계층 20개 검증을 통과했다.
+
+이 묶음은 아직 커밋하지 않은 시험 버전이다. 다음 서버 배포부터는 [MASTER §12-8](docs/MASTER.md#12-8-배포)의 서버 배포 기준(DECISIONS §314)에 따라 커밋 SHA로 올린다. 비밀번호·AWS 인증정보·모델·사진/영상·전체 GIS 화면 자료·DB 데이터는 포함하지 않는다. 서버에서는 전송 파일의 해시를 확인하고 이미지를 등록한 뒤 위 태그를 조회해 사용한다. Docker Desktop의 이미지 인덱스 ID와 EC2의 실행 이미지 ID는 다를 수 있으며, 두 지문은 manifest에 구분했다. 현재 Compose 기본 태그 대신 아래 시험 설정의 고정 태그를 선택한다. 모델·서버 설정·DB 초기화 절차와 실제 EC2 시험 결과는 아래를 따른다. 기능 API·worker·전체 GIS 연결과 운영 배포는 미완료다.
+
+### EC2 시험 설정과 DB 초기화 순서
+
+이 절은 위 고정 버전의 **API·DB·S3·모델 준비 상태 시험**이다. 기능 API·worker와 전체 GIS/3D 웹 제공은 포함하지 않는다. 서버 실행 전 기존 서비스·15432/8001 포트·`firelane-ec2-trial_postgres_data` 볼륨을 확인한다. 기존 DB가 있으면 비밀번호를 새로 만들거나 볼륨을 초기화하지 않고 기존 설정을 확인한다. 재실행할 때도 Compose 설치·현재 서버 상태·자동 중지 예약을 확인한다. 앞선 부팅의 중지 예약이 유지된다고 가정하지 않는다.
+
+PC의 `%TEMP%\firelane-ec2-settings-20261021-95d94476736d`에 비밀 없는 설정과 모델 전달 파일을 준비했다. 서버 기준 폴더는 `/opt/firelane/ec2-trial-20261021-95d94476736d`이고 고정 소스는 그 안의 `code/`에 둔다. 기존 코드/이미지 묶음을 덮어쓰지 않고 각 묶음의 SHA256SUMS와 manifest를 먼저 확인한다. 체크섬 목록의 Windows CRLF는 원본을 고치지 않고 Linux에서 `sed 's/\r$//' SHA256SUMS | sha256sum -c -`로 읽는다. 압축 해제 뒤에는 관리 사용자와 컨테이너 UID/GID 10001이 code/model의 디렉터리에 접근하고 파일을 읽을 수 있는지 확인한다. 비밀 파일은 아래의 제한된 권한을 따로 적용한다.
+
+| 준비 파일 | 서버에서 둘 위치·역할 |
+| --- | --- |
+| `trial.env` | `code/.env`. 프로젝트 이름, 고정 이미지 태그, 모델 절대 경로, 시험 대기값 1000ms. 비밀값 없음 |
+| `compose.trial.yml` | `code/infra/api/compose.trial.yml`. 기존 EC2+AI 구성의 이미지 선택만 덮고 자동 다운로드를 막음 |
+| `storage.ec2.json` | `code/.secrets/storage.ec2.json`. 기존 계정·서울 버킷, `profile_name:null`의 역할 인증 |
+| `model.tar.gz` | 서버 기준 폴더에서 해제해 `model/`에 고정 모델 파일 3개 배치. 총 14,904,212바이트 |
+
+S3 연결 3초·읽기 5초·총 2회·사진/manifest 각각 1024바이트는 앞선 작은 합성 파일 시험값이다. 실제 사진 업로드 상한이나 운영 설정을 확정한 것이 아니다. 모델 내용·소스·이미지는 앞선 검증본과 같으며 이번에 새로 빌드하지 않는다.
+
+실제 첫 기동 때 서버에서 DB 비밀번호 4개를 새로 만들고, 조회용 `simulation` viewer 토큰에 명시적인 UTC 만료시각을 지정한다. DB 파일 형식은 MASTER §18-9, 토큰 형식은 위 공통 API 안내를 따른다. Windows에서 만들더라도 비밀번호·쉘에서 읽는 `.env`는 UTF-8 BOM 없이 LF로 저장한다. Linux의 비밀 폴더는 `root:10001`·750, 파일은 `root:10001`·640처럼 컨테이너 UID/GID 10001이 읽을 수 있게 제한한다. API에는 기존대로 API 계정 비밀번호·토큰·S3 설정만 연결하며, 관리자/마이그레이션/조회 계정 파일이나 PC AWS 자격증명을 전달하지 않는다. 토큰 원문은 API 설정에 넣지 않고 지문만 저장한다.
+
+아래는 **EC2의 Bash**에서 파일 배치·비밀 설정·이미지 등록을 마친 뒤 `code/`에서 실행할 순서다. 첫 `version`이 실패하면 중단하고 Compose 설치부터 준비한다. `--no-build`는 고정한 이미지를 다시 만들지 않게 한다.
+
+```bash
+set -eu
+sudo docker compose version
+set -a
+. ./.env
+set +a
+sudo docker image inspect "$FIRELANE_API_AI_IMAGE" --format '{{.Id}}'
+dc=(sudo docker compose --env-file .env
+    -f docker-compose.yml -f infra/api/compose.ec2.yml
+    -f infra/api/compose.ai.yml -f infra/api/compose.trial.yml --profile api)
+"${dc[@]}" config --quiet
+"${dc[@]}" up -d --no-build --wait db
+
+# 기존 DB 도구는 127.0.0.1:15432에 접속하므로 Linux 관리 컨테이너만 host network를 쓴다.
+admin_mounts=(
+    --mount "type=bind,src=$PWD/tools,dst=/work/tools,readonly"
+    --mount "type=bind,src=$PWD/migrations,dst=/work/migrations,readonly"
+    --mount "type=bind,src=$PWD/alembic.ini,dst=/work/alembic.ini,readonly")
+for name in postgres_admin_password.txt postgres_migration_password.txt postgres_api_password.txt postgres_readonly_password.txt; do
+    admin_mounts+=(--mount "type=bind,src=$PWD/.secrets/$name,dst=/work/.secrets/$name,readonly")
+done
+sudo docker run --rm --pull=never --network host --read-only --user 10001:10001 \
+    --cap-drop ALL --security-opt no-new-privileges \
+    --tmpfs /tmp:rw,nosuid,nodev,size=64m --workdir /work \
+    "${admin_mounts[@]}" "$FIRELANE_API_AI_IMAGE" sh -eu -c '
+        python -B tools/db_bootstrap.py
+        python -B -m alembic -c alembic.ini upgrade head
+        python -B tools/db_check_privileges.py
+    '
+"${dc[@]}" up -d --no-build api
+"${dc[@]}" ps
+```
+
+세 DB 명령이 모두 통과한 뒤에만 API를 시작한다. API는 EC2 역할로 STS에 접속하며 유효한 토큰의 health 요청은 실제 S3·DB·모델을 확인한다. 정상 준비의 기대값은 `api/db/storage/model=ready`, 미연결 `worker=unknown`, 전체 HTTP 503이다. API·DB의 loopback 포트는 유지하며 외부 확인은 기존 SSH 연결의 터널을 사용한다. 전체 웹 자료가 없는 현재 묶음으로 `web`까지 기동했다고 보고하지 않는다.
+
+2026-10-21 실제 Compose 해석의 신규 검사 3개와 관련 기존 검사 총 19개를 통과했다. 외부 연결·호스트 포트 공개 없는 신규 임시 PostgreSQL에서 고정 이미지의 위 DB 도구·마이그레이션을 실행해 권한 검사 128개와 bootstrap 재실행을 통과했다. 이 로컬 예행은 같은 네트워크 공간의 loopback을 공유하고 SCRAM 인증을 명시해 검사했으며 시험 컨테이너·비밀번호를 정리했다. 그 단계에서는 AWS 전송·EC2 기동·서버 비밀 발급·서버 DB 초기화를 하지 않았다.
+
+이어 같은 날 기존 EC2에서 Compose 5.2.0·고정 이미지·코드 110개·모델 3개의 지문을 확인하고 위 DB 초기화와 권한 검사 128개를 통과했다. API·DB의 loopback 실행과 EC2 역할 인증, 실제 health의 무인증 401·다른 데이터셋 403·정상 simulation 503을 확인했다. 정상 상태는 api/db/storage/model=ready·worker=unknown이다. 30초 안의 정상 조회 두 번에 모델 검사 로그는 한 번만 남았고 응답의 요청 번호와 감사 로그가 일치했다. 첫 조회 3.594초·재조회 0.047초는 준비 상태 검사 시간이며 사진 분석 성능이 아니다. 이번 S3 검사는 HeadBucket 접근까지이며 파일 저장·삭제 검증으로 보고하지 않는다.
+
+API 재시작과 DB 컨테이너 재생성 뒤 합성 행·생성시각 보존, DB 중단 시 실패 로그와 재시작 뒤 복구를 확인했다. 시험 행은 정확히 제거하고 토큰 회수 뒤 401·평문 제거를 확인했다. API·DB와 SSH 터널을 종료한 뒤 EC2 stopped와 암호화된 기존 30 GiB EBS 보존을 확인했다. 다음 실행은 기존 DB 비밀번호·볼륨·배포 파일을 유지하고 새 만료 토큰을 준비해 Compose로 API·DB를 시작한다. 폐기한 토큰은 재사용하지 않는다. 상세 근거는 MASTER §19에 있다. 같은 날 오후 기존 EC2의 DB 백업·격리 복원 대조와 서버 재부팅 뒤 DB 자동 기동·내용 보존을 확인하고 서버를 다시 중지했다([MASTER §18-9](docs/MASTER.md#18-9-db-확장)). 기능 API·worker·전체 GIS·외부 공개 연결은 미검증이다.
+
+### EC2 API의 S3 역할 연결
+
+`infra/ec2-ai-test`의 Terraform은 인프라 담당(김재웅)만 실행한다. 원격 state 저장소가 없어 현재 서버의 state는 담당자 PC에만 있다. 다른 PC에서 `terraform apply`하면 기존 서버를 관리하지 못하고 같은 이름의 서버·역할·보안그룹이 한 벌 더 생겨 비용이 든다. 위 시험 이미지·설정 묶음도 담당자 PC의 OS 임시 폴더에만 있다. 기능 담당자는 PC의 로컬 Compose로 연결을 확인하고 EC2가 필요하면 담당자에게 요청한다.
+
+`aws_instance`에는 `prevent_destroy`를 두었다. 서버를 교체하면 DB 볼륨과 서버 백업이 있는 루트 디스크(`delete_on_termination=true`)도 지워지므로 교체·삭제 계획은 적용 전 plan 단계에서 오류로 멈춘다. 서버를 실제로 폐기할 때만 이 보호를 지우는 변경을 따로 검토한다. `bootstrap.sh`는 docker·awscli만 설치하므로 새 서버에는 Compose 플러그인을 따로 준비해야 한다.
+
+이 절은 Linux EC2용이다. `infra/ec2-ai-test`의 `storage_bucket_name`에 승인한 기존 버킷 이름을 지정하면 서버 역할에 버킷 상태 확인과 실제·가상 `photo`/`manifest` 네 경로의 저장·조회·삭제 권한을 추가한다. 기본값 `null`은 S3 권한 없이 기존 설정을 유지한다. 이번 계정의 버킷 선택은 Git 제외 `storage.auto.tfvars.json`에 기록했으며 기존 SSH 설정은 보존했다.
+
+EC2 컨테이너는 [서버 역할의 임시 인증정보](https://docs.aws.amazon.com/boto3/latest/guide/credentials.html#iam-roles)를 사용한다. `infra/api/storage.ec2.example.json`을 `.secrets/storage.ec2.json`으로 복사하고 계정·버킷·제한값을 채운다. `profile_name`은 명시적으로 `null`이며, 다른 필수값 누락·미정 제한값은 기존처럼 시작 오류다. PC의 AWS 키 파일을 복사하지 않는다. DB 계정·마이그레이션·API 토큰과 운영값 준비는 기존 실행 절차를 따른다.
+
+아래 명령은 구성 검사만 하며 서비스를 시작하지 않는다. S3 역할 연결에는 루트 Compose와 EC2용 파일을 사용하고 PC용 `compose.storage.yml`을 함께 지정하지 않는다. EC2에서 AI도 연결할 때는 서버의 실제 모델 경로를 준비한 뒤 `compose.ai.yml`을 추가하며, 위 고정 시험 버전은 그 뒤에 `compose.trial.yml`을 지정한다. EC2용 구성과 PC용 S3 구성을 혼합하면 인증 파일·IMDS 설정이 충돌하므로 함께 사용하지 않는다. API·DB·S3·모델 준비 상태의 EC2 시험과 기능 API·worker·전체 GIS 연결 검증을 구분한다.
+
+```bash
+docker compose -f docker-compose.yml -f infra/api/compose.ec2.yml --profile api config --quiet
+```
+
+EC2용 파일은 AWS 인증·설정 파일 경로를 `/dev/null`로 두고 IMDSv2로 역할을 읽는다. 버킷을 연결할 때 Terraform이 metadata 응답의 hop limit을 2로 설정한다([AWS 컨테이너 안내](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instancedata-data-retrieval.html#instancedata-data-retrieval-considerations)). 이 권한은 EC2 단위이며 API 컨테이너만의 인증 격리를 뜻하지 않는다. 같은 서버의 호스트·다른 컨테이너도 역할에 접근할 수 있어 버킷과 파일 경로를 제한한다.
+
+현재 AWS provider 6.69.1은 중지 중 회수된 공인 IP를 `associate_public_ip_address=false`로 읽어 기존 `true` 설정과의 차이로 EC2 교체를 계획할 수 있다. 이 계획은 위 `prevent_destroy` 때문에 plan 단계에서 오류로 멈춘다. 교체하지 않고 기존 서버를 시작해 공인 IP 연결을 확인한 뒤 **새 계획**을 만든다. `bootstrap.sh`는 서버의 `user_data` 바이트 그대로라 줄바꿈 하나만 바꿔도 서버 교체가 계획되므로 `tools/encoding_check.py`가 SHA-256으로 고정한다(DECISIONS §313). 변경 범위와 기존 인스턴스·디스크 보존을 확인하며 자세한 원인·실제 적용은 MASTER §12-8과 DECISIONS §303을 따른다.
+
+2026-10-20 기존 EC2의 API 이미지 안에서 개인 인증 파일 없이 `iam-role` 인증과 버킷 접근을 확인했다. 합성 PNG·JSON 4개의 저장·조회·삭제와 금지 경로 거부를 검증했고 실제 사진 승인 관문은 그대로 차단됐다. 시험값은 연결 3초·읽기 5초·총 2회, 파일 종류별 1,024바이트이며 운영 기본값이 아니다. 시험 객체·컨테이너·서버 작업 폴더를 정리한 뒤 EC2를 중지했다. 정식 사진 HTTP API·DB·웹의 EC2 통합 배포 시험은 아니다.
 
 ### 웹 주소에서 공통 API 연결 확인
 
@@ -311,11 +581,13 @@ docker compose --profile api up -d --build api web
 
 기존 GIS는 `http://127.0.0.1:8080/`, 로컬 점검 화면은 `http://127.0.0.1:8080/api-check.html`이다. 웹 서버가 같은 주소의 `/api/v1` 요청을 내부 `api:8001`로 전달하므로 브라우저에서 별도 API 주소나 CORS 허용 설정이 필요하지 않다. 웹도 이 PC의 loopback에만 연다. `docker compose up -d web`으로 웹만 실행할 수 있으며 API가 꺼져 있으면 정적 GIS는 계속 제공하고 API 요청은 502로 실패한다.
 
+같은 웹 주소에서 3D 화면도 볼 수 있다. 예를 들어 `http://127.0.0.1:8080/scene3d/gis/`, `http://127.0.0.1:8080/scene3d/integrated/`다. `tools/serve.py --scene3d`와 같은 범위인 `scene3d/` 폴더와 앱이 읽는 계약 초안 2개만 읽기 전용으로 연결하며 링크 추적·폴더 목록은 막는다. 통합 화면은 위 3D 안내의 확장 파일 두 개가 있어야 열린다. 촬영 파일 저장·폴더 열기는 이 웹에서 제공하지 않고 안내 JSON(404)을 돌려준다. 저장이 필요하면 같은 PC에서 `tools/serve.py --scene3d`를 사용한다. 로컬 시연에서는 선택 구성 `infra/web/compose.local-scene3d-capture.yml`을 더하면 이 웹이 촬영 저장·폴더 열기를 같은 PC의 `tools/serve.py --scene3d 8011`로 넘긴다. 그러면 3D 화면이 같은 주소에서 촬영 저장과 `/api/v1`을 함께 부른다(DECISIONS §320). serve.py가 꺼져 있으면 촬영 요청만 502 안내다. Docker Desktop 전용이라 서버 구성에는 넣지 않는다. 비공개 팀 검토 자료가 포함되므로 loopback 밖으로 공개하지 않는다(PLAN #105). 3D 자료와 촬영 전달은 주소창이 `127.0.0.1:8080`이나 `localhost:8080`일 때만 응답하고, 다른 이름(Host)으로 들어온 요청은 403이다(DNS 리바인딩 방지).
+
 점검 화면에 준비한 조회 토큰과 데이터셋을 선택하고 **연결 확인**을 누른다. 토큰은 이 요청의 Authorization 헤더에만 사용하고 입력칸을 비우며 브라우저 저장소에는 넣지 않는다. 토큰을 비우면 401, 접근 범위 밖 데이터셋은 403, 현재 유효한 조회는 `api=ready`·`db=ready`와 전체 503을 보여 준다. 준비 상태 조회만 연결한 것으로, 사진→분석→경로 전체 성공을 뜻하지 않는다. 시험 종료 후 토큰 설정을 회수하고 `docker compose --profile api up -d --no-deps --force-recreate api`로 API에 반영한다.
 
 `infra/web/default.conf`는 인증·데이터셋 헤더와 API의 JSON·HTTP 상태·요청 번호를 전달한다. API 재생성 뒤 주소가 바뀌어도 Docker DNS를 다시 조회한다([nginx proxy_pass](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass), [Compose 네트워크](https://docs.docker.com/compose/how-tos/networking/)). 로컬에서 API 중단 후 DNS 조회가 오래 기다리는 현상을 확인하여 DNS 조회·TCP 연결 실패의 상한을 각각 5초로 두었다. 이는 로컬 연결 실패 확인용이며 운영 시간값은 #243/#256에서 재검토한다. 웹 요청 로그에는 상태·API 요청 번호만 남기고 URL·쿼리·토큰을 기록하지 않는다. 원문 URI를 포함하는 nginx 오류 로그는 끄고 연결 실패도 상태 로그에 남긴다.
 
-현재 nginx의 기본 본문 크기 제한·요청 버퍼링은 유지한다. 사진 API를 연결할 때 전체 multipart 용량 제한·임시 본문 파일 처리·S3 준비 상태를 함께 구현해야 한다. 기존 `/api/local-segmentation`·`/api/road-widths`는 `tools/serve.py` 전용이며 이 프록시가 대신하지 않는다. 미등록 `/api/v1/photos`는 404다.
+사진 등록(multipart)을 위해 `/api/v1`의 본문 상한을 로컬 시험값 22MB로 두고, 본문을 nginx 임시 파일에 남기지 않고 바로 API로 넘긴다(DECISIONS §319). 로컬 저장 설정(§318)의 상한을 바꾸면 함께 바꾼다. 운영값은 #243에서 정한다. 화면은 `web/js/api-client.js`로 같은 주소의 API를 부른다. 토큰은 화면에서 입력받아 이 탭의 sessionStorage에만 두고, 인증·데이터셋·재전송 키 헤더를 자동으로 붙이며 실패는 공통 오류 형식 그대로 보여 준다. 예: `const {items} = await apiFetch("/roads/status", {query: {vehicle_profile_id: "vehicle-midsize-pumper-team-v1"}});`. 기존 `/api/local-segmentation`·`/api/road-widths`는 `tools/serve.py` 전용이며 이 프록시가 대신하지 않는다. 사진 API는 가연 기능이 연결될 때까지 404다.
 
 2026-10-16 실제 브라우저에서 401·403·503과 `api`·`db`의 ready를 확인하고 기존 GIS 지도를 렌더링했다. 실제 nginx에서는 API 중단 시 정적 웹 유지·502, API 없이 웹 재생성, API 재생성 후 웹 재시작 없는 재접속, 오류 JSON·헤더 보존과 로그 비밀값 비노출을 확인했다. `tests/test_api_web.py`의 합성 응답 검사는 점검 화면의 토큰 미보관·부분 준비·오류 표시를 확인하며 실제 nginx/DB 검사를 대신하지 않는다.
 
@@ -439,11 +711,11 @@ CCTV 지점과 방향을 선택한 뒤 미리보기 창 아래의 `CCTV 화면 �
 
 2026-10-22 재웅 회신의 임시 연결값은 `config_id=cfg-segformer-b0-corridor-v1`, `vehicle_profile_id=vehicle-midsize-pumper-team-v1`이며 화면에서 변경할 수 있다. 실제 config 발급·서버 등록 여부는 가연에게 확인한다. 임시 판정 차량은 **2.5m**, 기존 3D 중형 모형은 **2.31m**로 서로 다르다. 모형 제원은 유지하며 이 차이를 화면과 실험 기록에 남긴다. 차감 0.3m·노랑 상한 0.3m는 서버 분석 설정에 속하고 클라이언트가 재계산하지 않는다.
 
-API 주소 기본값 `/api/v1`은 현재 3D 화면과 같은 주소를 사용한다. 재웅 회신상 API 기본 포트는 8001, Compose 웹은 `http://127.0.0.1:8080`이며 `/api/v1`을 API로 전달한다. 현재 CORS가 없으므로 기존 `serve.py`의 8011 화면에서 8080 API로 직접 연결하면 차단된다. 같은 주소로 3D 자료·로컬 촬영 API·공통 API를 제공하는 실행 안내와 simulation 토큰을 받은 뒤 시험한다. 상대 주소 지원만으로 서버 실행 구성이 준비됐다는 뜻은 아니다.
+API 주소 기본값 `/api/v1`은 현재 3D 화면과 같은 주소를 사용한다. 재웅 회신상 API 기본 포트는 8001, Compose 웹은 `http://127.0.0.1:8080`이며 `/api/v1`을 API로 전달한다. 현재 CORS가 없으므로 기존 `serve.py`의 8011 화면에서 8080 API로 직접 연결하면 차단된다. 최신 dev `a5af037`에 같은 주소로 3D 자료·공통 API를 제공하는 nginx와 선택형 촬영 전달 구성이 추가됐다. 위의 「로컬 시연 순서」대로 Docker Desktop에서 8080 화면과 8011 촬영 서버를 함께 사용한다. 이 선택 구성은 Linux/EC2용이 아니며 simulation 권한 토큰·DB·저장 설정도 필요하다. 3D의 API 주소는 기본 `/api/v1` 또는 `http://127.0.0.1:8080`을 사용할 수 있다.
 
 `사진 등록·분석 요청`은 simulation 데이터셋에 PNG·실험 manifest를 등록하고, 받은 사진 번호로 분석을 요청한 뒤 결과와 현재 도로 상태를 조회한다. 원본 AI 판정과 사람 검토를 반영한 현재 도로 판정은 따로 표시한다. `같은 요청 재시도`는 실행·사진·작업 번호와 본문을 유지하며 만료된 토큰만 교체할 수 있다. `조회 중지`는 서버 작업 취소가 아니다. `분석 기록 저장`은 촬영 조건·요청·결과·ID가 담긴 `.analysis.json`을 브라우저 다운로드 위치에 저장한다. 새 촬영이나 새로고침 전에 필요한 기록을 내려받는다. 토큰은 브라우저 영속 저장소나 촬영/분석 기록에 넣지 않는다. 기존 PNG·마스크·조건 JSON의 로컬 저장은 그대로 유지하고 정답 마스크는 AI 입력으로 보내지 않는다.
 
-현재는 **API 소비 클라이언트와 합성 응답 검사**까지 구현했다. 사진·분석 API는 가연 담당 #254·#258이며 실행 서버·인증·등록 ID가 준비되면 실제 DB/S3/AI와 검증한다. 실험 manifest는 `firelane.scene3d-experiment/2` 로컬 인계안으로 가연과 필드를 맞춰야 한다. 최신 dev의 `outputs/09`는 아직 `measurement_input` 필수 규약이어서 회신의 네 필드 요청으로 명세 동기화가 필요하다. 전체 TC-09·경로 표시·독립 정답 검증과 구분한다([MASTER §21-5d](docs/MASTER.md#21-5d-저장한-3d-사진의-공통-api-연결)).
+현재는 **API 소비 클라이언트와 합성 응답 검사**까지 구현했다. 2026-10-22 확인한 dev `a5af037`의 실제 라우터는 health·roads/status뿐이며 사진 등록·분석 요청/조회·경로 조회는 미등록이다. 사진·분석 API는 가연 담당 #254·#258이며 기능 병합·실행 서버·인증·등록 ID가 준비되면 실제 DB/저장소/AI와 검증한다. 실험 manifest는 `firelane.scene3d-experiment/2` 로컬 인계안으로 가연과 필드를 맞춰야 한다. 최신 dev의 `outputs/09`는 아직 `measurement_input` 필수 규약이어서 회신의 네 필드 요청으로 명세 동기화가 필요하다. 전체 TC-09·경로 표시·독립 정답 검증과 구분한다([MASTER §21-5d](docs/MASTER.md#21-5d-저장한-3d-사진의-공통-api-연결)).
 
 상단 객체 도구의 `시간대`에서 아침·낮·저녁·밤을 선택한다. 기본은 낮이며 태양 방향·그림자와 하늘 밝기를 바꾸고, 저녁·밤에는 GIS 위치의 가로등을 켠다. 날짜·위도로 계산한 실제 태양 위치나 현장 조도를 재현하는 기능은 아니며 같은 조건을 반복하기 위한 네 가지 표현이다. 전체 장면·CCTV 미리보기·저장 RGB에 같은 시간대와 날씨를 적용한다. 저장·폴더 열기 중에는 시간대 조작을 잠그며 적용 실패 시 이전 선택을 유지한다.
 
@@ -455,7 +727,7 @@ API 주소 기본값 `/api/v1`은 현재 3D 화면과 같은 주소를 사용한
 
 비·눈 입자는 최대 20fps의 별도 2D 캔버스로 합성한다. 눈은 도로 가장자리부터 안쪽으로 넓어지는 낮은 둔덕에 불규칙한 덩어리와 회색의 녹은 경계를 표현한다. 비는 도로별 고정 시드 위치의 물웅덩이에 짙게 젖은 테두리와 빗방울 잔물결을 표시하며, 강도를 높일수록 같은 위치의 면적이 커진다. 잔물결은 최대 5fps로 WebGL 화면을 갱신하되 도로 도형·조명을 다시 만들지 않는다. `비·눈 움직임` 해제·저장 중·숨겨진 탭에서는 움직임을 멈춘다. 촬영 직전에는 잔물결과 강수를 같은 위상에 맞춰 PNG와 JSON을 만든다. 날씨를 다시 선택해도 표면 위치는 유지되며 강도는 경과 시간에 따른 누적량이 아니다. 눈·물웅덩이는 현재 표시 도로면 안으로 잘라 그리는 외관 효과로, GIS 폭·형상과 배치 허용 범위는 바꾸지 않는다. 맑음으로 돌아가면 제거되며 장면·CCTV 미리보기·저장 RGB에 함께 반영한다.
 
-촬영 JSON의 `metadata.weather`는 `synthetic-weather-v2`, `surface.revision`은 `road-surface-weather-v2`로 기록한다. 배치 방식·시드·눈 둔덕/녹은 경계/젖은 테두리/잔물결 계수와 `phase_s`를 보존하며 이전 표면 v1과 동일한 촬영 조건으로 합치지 않는다. 눈·물웅덩이는 가정한 표현이며 실제 구덩이·적설 깊이·배수·노면 마찰을 계산하지 않는다. 물 표면의 하늘빛은 표현용 색이며 주변 장면의 실제 반사를 계산하지 않는다. 강수 입자의 건물 뒤 가림·바람 물리·실제 기상 자료 보정도 포함하지 않는다. 도로 마스크는 눈·물 표면 효과를 제외한 기존 도로 기하와 차량·장애물 가림을 기준으로 유지하므로, 눈에 덮인 도로도 도로 라벨로 남는다. 반투명 강수·안개의 시인성 변화 역시 라벨에 반영하지 않는다. 이 한계를 `weather.mask_semantics`와 `weather.surface.mask_semantics`에 기록하며 실제 영상의 독립 정답이나 AI 인식 성능 검증으로 취급하지 않는다. 동일조건 비교 촬영은 움직임을 정지해 효과 위상도 고정한다(DECISIONS §279-4). 기존 2026-10-20 검수에서는 클라우드 Linux Chromium에서 강도 30/100%의 눈·비, 반복 선택·맑음 복귀와 스포티지 가림을 포함한 10회 촬영·마스크·JSON 저장을 확인했다. 2026-10-22 표면 상세 변경의 전후 촬영·잔물결 재생 검사와 한계는 DECISIONS §304에 기록한다. 사용자 Windows PC와 실제 날씨별 AI 성능은 검증하지 않았다. 검사 범위와 기존 GIS 자료 불일치 1건은 [MASTER §21-5a](docs/MASTER.md#21-5a-통합-화면의-객체-도구와-로컬-촬영-저장)를 따른다.
+촬영 JSON의 `metadata.weather`는 `synthetic-weather-v2`, `surface.revision`은 `road-surface-weather-v2`로 기록한다. 배치 방식·시드·눈 둔덕/녹은 경계/젖은 테두리/잔물결 계수와 `phase_s`를 보존하며 이전 표면 v1과 동일한 촬영 조건으로 합치지 않는다. 눈·물웅덩이는 가정한 표현이며 실제 구덩이·적설 깊이·배수·노면 마찰을 계산하지 않는다. 물 표면의 하늘빛은 표현용 색이며 주변 장면의 실제 반사를 계산하지 않는다. 강수 입자의 건물 뒤 가림·바람 물리·실제 기상 자료 보정도 포함하지 않는다. 도로 마스크는 눈·물 표면 효과를 제외한 기존 도로 기하와 차량·장애물 가림을 기준으로 유지하므로, 눈에 덮인 도로도 도로 라벨로 남는다. 반투명 강수·안개의 시인성 변화 역시 라벨에 반영하지 않는다. 이 한계를 `weather.mask_semantics`와 `weather.surface.mask_semantics`에 기록하며 실제 영상의 독립 정답이나 AI 인식 성능 검증으로 취급하지 않는다. 동일조건 비교 촬영은 움직임을 정지해 효과 위상도 고정한다(DECISIONS §279-4). 기존 2026-10-20 검수에서는 클라우드 Linux Chromium에서 강도 30/100%의 눈·비, 반복 선택·맑음 복귀와 스포티지 가림을 포함한 10회 촬영·마스크·JSON 저장을 확인했다. 2026-10-22 표면 상세 변경의 전후 촬영·잔물결 재생 검사와 한계는 DECISIONS §324에 기록한다. 사용자 Windows PC와 실제 날씨별 AI 성능은 검증하지 않았다. 검사 범위와 기존 GIS 자료 불일치 1건은 [MASTER §21-5a](docs/MASTER.md#21-5a-통합-화면의-객체-도구와-로컬-촬영-저장)를 따른다.
 
 미리보기의 `고장`·`오염`·`정상 복구`는 선택한 CCTV 방향 화면에만 적용한다. 예를 들어 GCTV3-1을 고장으로 바꿔도 GCTV3-2는 정상으로 유지하고, 각 화면의 상태를 독립적으로 설정·복구한다. 상태는 메모리에 유지하며 새로고침하면 초기화한다. 고장은 `! CCTV 고장`과 검은 화면·영상 입력 없음 사유를 표시하고 해당 화면의 촬영·저장을 막는다. 오염은 `! 렌즈 오염`과 함께 미리보기·저장 RGB에 같은 임의 무늬를 합성하며 `오염 CCTV 화면 저장`으로 기록할 수 있다. 불투명한 중심 영역은 도로 마스크에서 0으로 제외한다. 사이드바·지도 범례/지점 이름표·검색 결과는 장애 화면을 요약하고 방향 선택·미리보기·촬영 상태는 해당 방향의 `!`와 사유를 표시한다. 저장·폴더 열기 중에는 장애 상태를 바꾸지 못한다.
 
@@ -559,7 +831,7 @@ uv run --locked python scene3d/gis/build_road_width_review.py --check
 
 시험 보정을 끄려면 정본 JSON의 `enabled`를 `false`로 바꾼 뒤 같은 생성·검사 명령을 실행하고 화면을 새로고침한다. GCTV14 전용 폭·접속 시험 보정만 해제하며 별도의 현실감 접속 표현까지 끄는 기능은 아니다. 원본이 변경되어 ID·선형·폭·해시가 다르면 자동 적용하지 않고 재검토 오류를 낸다. 근거 캡처의 파일명은 정본 `evidence.reference_images`에 기록하며 지도·로드뷰 이미지 자체는 복제하거나 공개하지 않는다.
 
-서버가 이미 8011에서 실행 중이면 중복 실행하지 않는다. 각 담당자는 자기 PC에서 서버를 열며 아래 주소는 인터넷 배포 주소가 아니다. HTML 파일을 직접 더블클릭하지 않는다.
+서버가 이미 8011에서 실행 중이면 중복 실행하지 않는다. 같은 포트에 서버가 있으면 `serve.py`가 새로 시작하지 않고 기존 서버가 같은 폴더·모드·코드인지, 다른 모드(GIS 웹과 3D는 둘 다 기본 8000)나 다른 작업 폴더(worktree)의 서버인지, 다른 코드 판인지, 판 표시가 없는 옛 서버나 다른 프로그램인지 알려 준다(#217 R11). 기존 서버는 종료하지 않으므로 다른 판이면 그 서버를 실행한 터미널에서 `Ctrl+C`로 끈 뒤 다시 실행하고, 다른 모드면 다른 빈 포트로 실행한다. 각 담당자는 자기 PC에서 서버를 열며 아래 주소는 인터넷 배포 주소가 아니다. HTML 파일을 직접 더블클릭하지 않는다.
 
 | 화면 | 접속 주소 |
 |---|---|
@@ -919,7 +1191,7 @@ web/
   index.html              뼈대                      공동
   style.css               색·간격·타이포             @marscoolcat
   config.js               색상표·임계값·마커·카메라   공동
-  js/                     로직·레이어 63개 모듈      이가연 (경로·사람 검토 연계 우지혜)
+  js/                     로직·레이어 64개 모듈      이가연 (경로·사람 검토 연계 우지혜)
   data/                   생성물. 손으로 고치지 않는다
 ```
 

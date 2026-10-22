@@ -36,12 +36,23 @@ class HealthService:
         dependencies = {name: "unknown" for name in HEALTH_DEPENDENCIES}
         dependencies["api"] = "ready"
         for name, probe in self.probes.items():
+            error = None
             try:
                 status = probe()
-                dependencies[name] = status if status in DEPENDENCY_STATUSES else "unavailable"
+                if isinstance(status, str) and status in DEPENDENCY_STATUSES:
+                    dependencies[name] = status
+                    if status != "ready":
+                        error = "probe_" + status
+                else:
+                    dependencies[name] = "unavailable"
+                    error = "probe_invalid_result"
             except Exception:
                 dependencies[name] = "unavailable"
-                audit.emit("dependency_check", reason=name, outcome="failed")
+                error = "probe_exception"
+            if error is not None:
+                audit.emit(
+                    "dependency_check", reason=name, outcome=dependencies[name], error=error,
+                )
         missing = any(dependencies[name] != "ready" for name in self.required)
         status = "unavailable" if missing else (
             "ready" if all(value == "ready" for value in dependencies.values()) else "degraded"

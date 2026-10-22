@@ -5,7 +5,9 @@ Windows에서 127.0.0.1:15432로 각 계정의 비밀번호(SCRAM)를 써서 접
 savepoint에서 실행하고 바로 되돌리므로 검사끼리 영향을 주지 않는다. 임시 행 추가만
 남겨 두었다가 끝에 함께 취소한다. 수정·삭제 시험은 그 임시 행에만 하며, 보존 중인
 자료는 개수만 조회한다. real·simulation 두 스키마를 같은 기준으로 확인한다.
-대상 표는 api_request와 파일 저장 장부 storage_object(#251)다.
+대상 표는 api_request와 파일 저장 장부 storage_object(#251), 도로 상태 기준 표 4개
+(road_node·road_segment·vehicle_profile·road_status, #250)다. 기준 표는 두 계정 모두 조회만
+허용하고 추가·수정·삭제는 거부해야 한다. 자료는 표 소유 계정으로 tools/db_load_roads.py가 넣는다.
 
 수정 권한은 열마다 따로 확인한다. 여러 열을 한 문장에서 수정하면 한 열의 권한이
 잘못 들어가도 다른 열의 권한 부족으로 거절되어 놓치기 때문이다.
@@ -154,12 +156,47 @@ def storage_table_checks(role_name: str, schema: str) -> list[tuple]:
     return checks
 
 
+# 도로 상태 기준 표(#250)와 거부 시험 문장. 권한 검사가 제약 검사보다 먼저라 값은 형식만 맞춘다.
+ROAD_TABLE_PROBES = {
+    "road_node": ("INSERT INTO {t} (id) VALUES ('privilege-check')", "label = label"),
+    "road_segment": (
+        "INSERT INTO {t} (id, from_node_id, to_node_id, length_m, direction) "
+        "VALUES ('privilege-check', 'a', 'b', 1, 'both')",
+        "name = name",
+    ),
+    "vehicle_profile": (
+        "INSERT INTO {t} (id, name, width_basis) VALUES ('privilege-check', 'p', 'unknown')",
+        "name = name",
+    ),
+    "road_status": (
+        "INSERT INTO {t} (road_segment_id, vehicle_profile_id, observation_state) "
+        "VALUES ('privilege-check', 'privilege-check', 'missing')",
+        "version = version",
+    ),
+}
+
+
+def road_table_checks(role_name: str, schema: str) -> list[tuple]:
+    """한 스키마의 도로 상태 기준 표 검사 목록. 두 계정 모두 조회만 허용한다."""
+    checks: list[tuple] = []
+    for name, (insert, assignment) in ROAD_TABLE_PROBES.items():
+        table = f"{schema}.{name}"
+        checks += [
+            (f"{schema}.{name}_select", "allow", f"SELECT count(*) FROM {table}", None, False),
+            (f"{schema}.{name}_insert", "deny", insert.format(t=table), None, False),
+            (f"{schema}.{name}_update", "deny", f"UPDATE {table} SET {assignment}", None, False),
+            (f"{schema}.{name}_delete", "deny", f"DELETE FROM {table}", None, False),
+        ]
+    return checks
+
+
 def role_checks(role_name: str) -> list[tuple]:
     """한 계정의 전체 검사 목록. 이 순서대로 실행한다."""
     checks: list[tuple] = []
     for schema in DATA_SCHEMAS:
         checks += table_checks(role_name, schema)
         checks += storage_table_checks(role_name, schema)
+        checks += road_table_checks(role_name, schema)
 
     checks.append((
         "migration_history.select",

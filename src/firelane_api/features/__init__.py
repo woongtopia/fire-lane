@@ -4,8 +4,10 @@
 라우터를 만든 뒤 FEATURE_ROUTERS에 추가한다. app.create_app은 이 목록을 그대로
 포함하며 라우터마다 /api/v1 접두사와 공통 라우트 규칙(ApiRoute)을 확인한다.
 
-현재 등록된 기능 라우터는 없다. 사진·분석은 이가연, 경로·사람 검토는 우지혜의
-담당 영역이며(MASTER §8) 이 공통 기반은 기능 API나 기능 표를 만들지 않는다.
+사진·분석은 이가연, 경로·사람 검토는 우지혜의 담당 영역이다(MASTER §8).
+roads.py(GET /roads/status)는 #250의 1단계로 공통 기반 담당이 도로·차량 기준 표와 함께
+먼저 연결한 조회다(DECISIONS §315). 분석 게시·사람 판단이 상태를 채우는 부분은 각 담당
+이슈(#258·#263)가 소유한다.
 
 IN    없음
 OUT   FEATURE_ROUTERS
@@ -15,4 +17,6 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-FEATURE_ROUTERS: tuple[APIRouter, ...] = ()
+from firelane_api.features import roads
+
+FEATURE_ROUTERS: tuple[APIRouter, ...] = (roads.router,)

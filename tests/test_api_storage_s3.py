@@ -14,7 +14,12 @@ import boto3
 import pytest
 from botocore import UNSIGNED
 from botocore.config import Config
-from botocore.exceptions import EndpointConnectionError, NoCredentialsError
+from botocore.exceptions import (
+    ConnectTimeoutError,
+    EndpointConnectionError,
+    NoCredentialsError,
+    ReadTimeoutError,
+)
 from botocore.response import StreamingBody
 from botocore.stub import Stubber
 
@@ -53,6 +58,48 @@ def unavailable(call) -> StorageUnavailable:
     with pytest.raises(StorageUnavailable) as caught:
         call()
     return caught.value
+
+
+# ── 버킷 준비 조회 ────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("owner", [None, "123456789012"])
+def test_bucket_check_uses_existing_client_and_expected_owner(isolated_aws, monkeypatch, owner):
+    client = boto3.session.Session().client(
+        "s3", region_name="ap-northeast-2", config=Config(signature_version=UNSIGNED),
+    )
+    store = S3ObjectStore(client, BUCKET, expected_bucket_owner=owner)
+    target = {"Bucket": BUCKET}
+    if owner is not None:
+        target["ExpectedBucketOwner"] = owner
+    monkeypatch.setattr(
+        boto3.session, "Session", lambda **_: pytest.fail("Bucket health created another AWS session"),
+    )
+    with Stubber(client) as stubber:
+        stubber.add_response("head_bucket", {}, target)
+        assert store.check_bucket() == "ready"
+        stubber.assert_no_pending_responses()
+
+
+@pytest.mark.parametrize(("code", "status", "reason"), [
+    ("AccessDenied", 403, "access_denied"),
+    ("403", 403, "access_denied"),
+    ("NoSuchBucket", 404, "bucket_unavailable"),
+    ("404", 404, "s3_error"),
+    ("ExpiredToken", 403, "credentials_rejected"),
+])
+def test_bucket_check_failure_is_an_outage_without_raw_detail(stubbed, code, status, reason):
+    store, stubber = stubbed
+    detail = f"synthetic-health-secret: bucket={BUCKET} key={KEY}"
+    stubber.add_client_error(
+        "head_bucket", service_error_code=code, http_status_code=status,
+        service_message=detail, expected_params={"Bucket": BUCKET},
+    )
+    error = unavailable(store.check_bucket)
+    # A missing bucket is unavailable, unlike stat() returning None for a missing object.
+    assert error.reason == reason
+    assert str(error) == reason and detail not in str(error)
+    assert error.__cause__ is None and error.__suppress_context__
 
 
 # ── 쓰기 ───────────────────────────────────────────────────────────────
@@ -183,11 +230,14 @@ class FailingClient:
 
 @pytest.mark.parametrize(("exc", "reason"), [
     (EndpointConnectionError(endpoint_url="https://example.invalid"), "connection_failed"),
+    (ConnectTimeoutError(endpoint_url="https://example.invalid"), "connection_failed"),
+    (ReadTimeoutError(endpoint_url="https://example.invalid"), "connection_failed"),
     (NoCredentialsError(), "credentials_unavailable"),
 ])
 def test_transport_and_credential_failures_are_outages(exc, reason):
     store = S3ObjectStore(FailingClient(exc), BUCKET)
-    for call in (lambda: store.put(KEY, CONTENT, media_type="image/png", sha256=SHA256),
+    for call in (store.check_bucket,
+                 lambda: store.put(KEY, CONTENT, media_type="image/png", sha256=SHA256),
                  lambda: store.stat(KEY), lambda: store.open(KEY), lambda: store.delete(KEY)):
         assert unavailable(call).reason == reason
 
