@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-10-22T15:43:13+09:00",
+  "generated_at": "2026-10-22T16:02:07+09:00",
   "note": "publish_web.py 산출물. 손으로 고치지 마라 — 다음 실행에 덮어써진다.",
   "source": {
     "segments.geojson": {
@@ -33,7 +33,7 @@
       "bytes": 45117
     },
     "fleet_vehicles.json": {
-      "sha256": "199ebd212193a2003011cd4a2d872a0203c7dcdb59379dcdd3a955698c004dc7",
+      "sha256": "69ad8af30a9b601f4deba3ed3641d58aec3fc2c82c4cfde266417a2b8be8d279",
       "bytes": 3634
     },
     "hydrants.geojson": {

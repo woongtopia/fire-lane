@@ -318,7 +318,7 @@ const CONFIG = {
                 fleetVehicles(관리카드 발행물)에서 vehicle.js 가 찾아
                 **묶음의 최대 등록 전폭**을 전폭으로 쓴다. 목록 길이가 count 와
                 같고 전부 발행물에 있을 때만 적용하며, 아니면 profiles.json
-                대표 제원(규격 상한)으로 떨어진다(DECISIONS §325).
+                대표 제원(규격 상한)으로 떨어진다(DECISIONS §330).
    ──────────────────────────────────────────────────────────── */
   fleet: [
     /* ── 지산119안전센터 — 동명동 관할 ── */
@@ -373,7 +373,7 @@ const CONFIG = {
   /* 관리카드 차량별 등록 제원. publish_web 이 data/field 의 관리카드 CSV 를
      발행한다. fleet[].vehicles 의 등록번호로 찾아 묶음의 최대 전폭을 쓴다.
      ★ 숫자를 이 파일에 옮겨 적지 말 것. 사이드미러 포함 여부는 미확인이고
-       미러 보정은 width-policy.js 의 0.3m 단회 차감이 맡는다(DECISIONS §325). */
+       미러 보정은 width-policy.js 의 0.3m 단회 차감이 맡는다(DECISIONS §330). */
   fleetVehicles: "./data/fleet_vehicles.json",
   /* 화면의 차량 통과선은 road-assessment/width-policy.js의 단회 차감 기준을
      공유한다. 정적 GIS 발행물의 TRUCK 기준과 별도다. */

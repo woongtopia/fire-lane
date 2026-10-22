@@ -1,5 +1,6 @@
 /* 눈·물웅덩이의 표시용 면. 실제 도로 삼각형으로 잘라 GIS 폭·통행·마스크 정답은 보존한다. */
 import { ROAD_SURFACE_SEED, SURFACE_PARAMETERS as P } from "./surface-spec.js";
+import { decorateRoadSurfaceMaterial } from "./surface-material.js";
 
 const ROAD_ROLES = new Set(["gis_min_width_band", "gis_road_junction_band"]);
 const EPS = 1e-7, CELL_M = 16;
@@ -59,11 +60,11 @@ function triangleIndex(triangles) {
 export function buildRoadSurfaceGeometry({ triangles, boundaries = [], paths = [] }, { mode, strength, seed = ROAD_SURFACE_SEED }) {
   if (!["clear", "overcast", "rain", "snow", "fog"].includes(mode)
       || !Number.isFinite(strength) || strength < 0 || strength > 1) throw new Error("도로 날씨 강도가 유효하지 않습니다.");
-  const positions = [], colors = [], uv = [], centers = [];
+  const positions = [], colors = [], uv = [], details = [], centers = [];
   const stats = { patches: 0, triangles: 0, roadTriangles: triangles.length };
-  if (!strength || !["rain", "snow"].includes(mode) || !triangles.length) return { positions, colors, uv, centers, stats };
+  if (!strength || !["rain", "snow"].includes(mode) || !triangles.length) return { positions, colors, uv, details, centers, stats };
   const candidates = triangleIndex(triangles);
-  const emit = (polygon, colorAt) => {
+  const emit = (polygon, sampleAt) => {
     let emitted = false;
     const box = boxOf(polygon);
     for (const index of candidates(box)) {
@@ -76,9 +77,11 @@ export function buildRoadSurfaceGeometry({ triangles, boundaries = [], paths = [
         // EN counterclockwise is upward-facing after north becomes -Z.
         if (signedArea < 0) [points[1], points[2]] = [points[2], points[1]];
         for (const point of points) {
-          positions.push(point[0], height, -point[1]);
+          const sample = sampleAt(point);
+          positions.push(point[0], height + (sample.height ?? 0), -point[1]);
           uv.push(point[0] / 1.5, point[1] / 1.5);
-          colors.push(...colorAt(point));
+          colors.push(1, 1, 1, 1);
+          details.push(...sample.detail);
         }
         stats.triangles++; emitted = true;
       }
@@ -101,12 +104,34 @@ export function buildRoadSurfaceGeometry({ triangles, boundaries = [], paths = [
           const noise = hash(key, before, seed) * (1 - blend) + hash(key, before + 1, seed) * blend;
           const radius = width * (P.snow_ragged_min + (1 - P.snow_ragged_min) * noise);
           const center = [a[0] + dx * fraction, a[1] + dn * fraction];
-          return [-1, 1].map((side) => center.map((value, axis) => value + normal[axis] * radius * side));
+          return { center, radius, variation: 0.7 + noise * 0.3, along: length * fraction };
         };
         let previous = node(0);
         for (let i = 1; i <= steps; i++) {
           const next = node(i);
-          if (emit([previous[0], previous[1], next[1], next[0]], () => [1, 1, 1, 1])) stats.patches++;
+          const offset = (n, amount) => n.center.map((value, axis) => value + normal[axis] * n.radius * amount);
+          const sampleAt = (point) => {
+            const along = (point[0] - a[0]) * dx / length + (point[1] - a[1]) * dn / length;
+            const t = Math.max(0, Math.min(1, (along - previous.along) / (next.along - previous.along)));
+            const radius = previous.radius + (next.radius - previous.radius) * t;
+            const across = ((point[0] - a[0]) * normal[0] + (point[1] - a[1]) * normal[1]) / radius;
+            const q = Math.min(1, Math.abs(across));
+            const profile = q < P.snow_bank_ridge_fraction
+              ? 0.72 + 0.28 * q / P.snow_bank_ridge_fraction
+              : Math.max(0, (1 - q) / (1 - P.snow_bank_ridge_fraction));
+            return { height: P.snow_bank_height_m * (0.25 + strength * 0.75) * profile
+              * (previous.variation + (next.variation - previous.variation) * t),
+            detail: [along, across, radius, 0] };
+          };
+          // Two low facets per side give the bank a raised ridge. All triangles stay clipped
+          // to the original road; fine clumps and melted edges are shaded without more mesh.
+          const bands = [-1, -P.snow_bank_ridge_fraction, 0, P.snow_bank_ridge_fraction, 1];
+          let emitted = false;
+          for (let band = 1; band < bands.length; band++) {
+            if (emit([offset(previous, bands[band - 1]), offset(previous, bands[band]),
+              offset(next, bands[band]), offset(next, bands[band - 1])], sampleAt)) emitted = true;
+          }
+          if (emitted) stats.patches++;
           previous = next;
         }
       }
@@ -138,35 +163,30 @@ export function buildRoadSurfaceGeometry({ triangles, boundaries = [], paths = [
           const along = Math.cos(angle) * longRadius * wobble, across = Math.sin(angle) * crossRadius * wobble;
           return center.map((value, axis) => value + tangent[axis] * along + normal[axis] * across);
         });
-        const colorAt = (point) => {
+        const sampleAt = (point) => {
           const delta = [point[0] - center[0], point[1] - center[1]];
           const along = (delta[0] * tangent[0] + delta[1] * tangent[1]) / longRadius;
           const across = (delta[0] * normal[0] + delta[1] * normal[1]) / crossRadius;
-          const angle = Math.atan2(across, along);
-          const outline = 1 + P.puddle_outline_wobble * Math.sin(angle * P.puddle_outline_lobes + phase);
-          const radius = Math.min(1, Math.hypot(along, across) / outline);
-          // A subdued gray reflection cue, with road grain visible through shallow edges.
-          // This is an artistic preset; no reflected building geometry or water depth is inferred.
-          const shade = 0.52 + 0.04 * (1 - radius) + 0.07 * Math.max(0, along);
-          const feather = Math.max(0, radius - P.puddle_inner_radius_fraction) / (1 - P.puddle_inner_radius_fraction);
-          const alpha = P.puddle_center_alpha + (P.puddle_edge_alpha - P.puddle_center_alpha) * feather;
-          return [shade, shade + 0.012, shade + 0.018, alpha];
+          return { detail: [along, across, phase, 0] };
         };
         let emitted = false;
         // The inner region has stable translucency; only the narrow outer ring feathers into
         // asphalt. A single center fan would blur the entire puddle like a light spot.
         const inner = polygon.map((point) => point.map((value, axis) => center[axis]
           + (value - center[axis]) * P.puddle_inner_radius_fraction));
+        const wet = polygon.map((point) => point.map((value, axis) => center[axis]
+          + (value - center[axis]) * P.puddle_wet_outer_scale));
         for (let vertex = 0; vertex < polygon.length; vertex++) {
           const next = (vertex + 1) % polygon.length;
-          if (emit([center, inner[vertex], inner[next]], colorAt)) emitted = true;
-          if (emit([inner[vertex], polygon[vertex], polygon[next], inner[next]], colorAt)) emitted = true;
+          if (emit([center, inner[vertex], inner[next]], sampleAt)) emitted = true;
+          if (emit([inner[vertex], polygon[vertex], polygon[next], inner[next]], sampleAt)) emitted = true;
+          if (emit([polygon[vertex], wet[vertex], wet[next], polygon[next]], sampleAt)) emitted = true;
         }
         if (emitted) { centers.push(center); stats.patches++; }
       }
     }
   }
-  return { positions, colors, uv, centers, stats };
+  return { positions, colors, uv, details, centers, stats };
 }
 
 function readInputs(group) {
@@ -214,6 +234,11 @@ function surfaceTexture(THREE, snow) {
 /** Owns only new meshes/materials. A failed replacement leaves preceding weather intact. */
 export function createRoadSurfaceWeather(THREE, { group }) {
   let active = null, disposed = false;
+  function updatePhase(phase_s = 0) {
+    if (disposed) throw new Error("정리된 도로 날씨입니다.");
+    if (!Number.isFinite(phase_s) || phase_s < 0) throw new Error("도로 잔물결 시간이 유효하지 않습니다.");
+    active?.detailMaterial.updatePhase(phase_s);
+  }
   function release(bundle) {
     if (!bundle) return;
     const errors = [];
@@ -226,10 +251,15 @@ export function createRoadSurfaceWeather(THREE, { group }) {
   return {
     set(weather) {
       if (disposed) throw new Error("정리된 도로 날씨입니다.");
+      const phase_s = weather.phase_s ?? 0;
+      if (!Number.isFinite(phase_s) || phase_s < 0) throw new Error("도로 잔물결 시간이 유효하지 않습니다.");
       const inputs = readInputs(group);
       const key = JSON.stringify([weather.mode, weather.strength, weather.seed ?? ROAD_SURFACE_SEED]);
       if (active?.key === key && active.sources.length === inputs.sources.length
-          && active.sources.every((source, i) => source.every((value, j) => value === inputs.sources[i][j]))) return active.stats;
+          && active.sources.every((source, i) => source.every((value, j) => value === inputs.sources[i][j]))) {
+        updatePhase(phase_s);
+        return active.stats;
+      }
       const geometryData = buildRoadSurfaceGeometry(inputs, weather);
       if (!geometryData.positions.length) {
         const previous = active;
@@ -240,12 +270,13 @@ export function createRoadSurfaceWeather(THREE, { group }) {
         active = null;
         return { ...geometryData.stats, centers: geometryData.centers };
       }
-      let geometry, texture, material, mesh;
+      let geometry, texture, material, mesh, detailMaterial;
       try {
         geometry = new THREE.BufferGeometry();
         geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(geometryData.positions), 3));
         geometry.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(geometryData.uv), 2));
         geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(geometryData.colors), 4));
+        geometry.setAttribute("weatherDetail", new THREE.BufferAttribute(new Float32Array(geometryData.details), 4));
         geometry.computeVertexNormals();
         geometry.computeBoundingSphere();
         const snow = weather.mode === "snow";
@@ -254,9 +285,10 @@ export function createRoadSurfaceWeather(THREE, { group }) {
           bumpScale: snow ? 0.014 : 0.001, color: snow ? 0xe4e8e9 : 0xbcc0c1,
           roughness: snow ? 0.92 : 0.10, metalness: snow ? 0 : 0.02,
           emissive: snow ? 0x000000 : 0x5c6870, emissiveIntensity: snow ? 0 : 0.15,
-          transparent: !snow, depthWrite: snow, opacity: 1,
+          transparent: true, depthWrite: false, opacity: 1,
           vertexColors: true, side: THREE.FrontSide, polygonOffset: true,
           polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+        detailMaterial = decorateRoadSurfaceMaterial(material, { snow, seed: weather.seed ?? ROAD_SURFACE_SEED, phase_s });
         mesh = new THREE.Mesh(geometry, material);
         mesh.name = snow ? "도로 가장자리 적설" : "도로 물웅덩이";
         mesh.userData = { role: "weather_road_surface", weatherSurface: true, mode: weather.mode,
@@ -275,7 +307,7 @@ export function createRoadSurfaceWeather(THREE, { group }) {
         throw error;
       }
       const previous = active;
-      const next = { mesh, geometry, material, texture, key, sources: inputs.sources,
+      const next = { mesh, geometry, material, texture, detailMaterial, key, sources: inputs.sources,
         stats: { ...geometryData.stats, centers: geometryData.centers } };
       try { release(previous); } catch (error) {
         const errors = [error];
@@ -291,6 +323,7 @@ export function createRoadSurfaceWeather(THREE, { group }) {
       active = next;
       return active.stats;
     },
+    updatePhase,
     restore() { const previous = active; active = null; release(previous); },
     dispose() { if (disposed) return; disposed = true; const previous = active; active = null; release(previous); },
   };

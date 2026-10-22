@@ -126,7 +126,7 @@ test("construction remains identifiable when failure cleanup also throws", () =>
 test("road textures contain aggregate and broad weathering without changing their metre scale", () => {
   const bundle = createSurfaceMaterials(recordingThree());
   const { data, width, height } = bundle.road.map.image;
-  assert.equal(SURFACE_APPEARANCE_REVISION, "weathered-road-v1");
+  assert.equal(SURFACE_APPEARANCE_REVISION, "weathered-road-v2-no-centerline");
   assert.equal(width, 256); assert.equal(height, 256);
   const patchAverages = [];
   for (let y = 0; y < height; y += 32) {

@@ -80,7 +80,7 @@ P = PROCESSED
 # Registered manual input is a source, not a missing upstream generation step.
 EXTERNAL_INPUTS = (RAW, FIELD / "apartment_candidate_centerlines.json",
                    FIELD / "width_measurements.csv",
-                   # 관리카드 차량별 등록 제원. 사람이 옮겨 적은 field 자료(DECISIONS §325)
+                   # 관리카드 차량별 등록 제원. 사람이 옮겨 적은 field 자료(DECISIONS §330)
                    FIELD / "fire_vehicle_cards_dongbu_20261006.csv")
 # ★ 2026-09-03. 선언을 실물에 맞췄다. 종전에는 STEPS 가 실제 산출물의
 #   부분집합이었고, 그래서 이 파일 머리말이 약속한 셋(writes 충돌 ·
@@ -158,7 +158,7 @@ STEPS = [
                 P / "ngii1k_light_5186.gpkg", P / "route_vehicle.csv", P / "scope_5186.gpkg",
                 FIELD / "apartment_candidate_centerlines.json",
                 # ★ 관리카드 차량별 등록 제원. 사람이 옮겨 적은 field 자료라
-                #   재생성하지 않고 그대로 web/data 로 낸다(DECISIONS §325).
+                #   재생성하지 않고 그대로 web/data 로 낸다(DECISIONS §330).
                 FIELD / "fire_vehicle_cards_dongbu_20261006.csv", RAW),
          # ★ web/data/_manifest.json 은 publish 가 마지막에 쓰는 계보다.
          #   종전에는 tools/web_manifest.py 를 사람이 따로 돌려야 했고
