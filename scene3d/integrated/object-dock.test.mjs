@@ -66,7 +66,7 @@ for(const [name,source] of [['통합 화면',html],['차량 배치 시험',playg
 
 test('촬영은 접히는 본문 밖에 있고 기본 객체 동작은 접힌 도구 안에 숨지 않는다',()=>{
   const stack=[],parents=new Map();
-  const voidTags=new Set(['meta','link','input','br']);
+  const voidTags=new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
   for(const [,closing,tag,attributes] of html.matchAll(/<(\/?)([a-z][a-z0-9-]*)\b([^>]*)>/g)) {
     if(closing) {
       assert.equal(stack.pop()?.tag,tag,`HTML 닫기 순서: ${tag}`);
@@ -76,7 +76,7 @@ test('촬영은 접히는 본문 밖에 있고 기본 객체 동작은 접힌 �
     if(id) parents.set(id,[...stack]);
     if(!voidTags.has(tag)) stack.push({tag,id});
   }
-  for(const id of ['capture-cctv','open-capture-folder','capture-status']) {
+  for(const id of ['capture-cctv','open-capture-folder','open-analysis','capture-status']) {
     assert.ok(parents.get(id).some((element)=>element.id==='preview-card'));
     assert.ok(!parents.get(id).some((element)=>element.id==='preview-body'));
   }

@@ -18,7 +18,7 @@ assert.ok(start >= 0 && end > start);
 
 async function fixture({ readyError = null, renderError = null, saveError = null, deferredFrame = false,
   folderError = null, deferredFolder = false, deferredAvailability = false, weather = null, virtualEditor = null,
-  timeControls = null, lighting = null } = {}) {
+  timeControls = null, lighting = null, analysisPanel = null } = {}) {
   const button = { disabled: true }, folder = { disabled: true }, status = { textContent: "", dataset: {} };
   const saved = [], opened = [], failures = [], frameFaults=[],frameWeather=[];
   const lightingCameras = [], frameCameras = [], metadataRequests = [];
@@ -29,7 +29,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
   const context = {
     $: (id) => ({ "capture-cctv": button, "open-capture-folder": folder, "capture-status": status })[id], failed: false, disposed: false,
     mode: "idle", drag: null, rotatePointerId: null, weatherControls: null, timeControls,
-    virtualCameraEditor: virtualEditor, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
+    virtualCameraEditor: virtualEditor, analysisPanel, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
     listen(target, type, handler) { assert.ok(target === button || target === folder); assert.equal(type, "click"); target.click = handler; },
     cameraOptions: new Map([["direction-a", { number: 14, directionNumber: 1 }],
       ["direction-b", { number: 15, directionNumber: 2 }]]),
@@ -110,6 +110,35 @@ test("capture uses the original camera and placement snapshot while PNG encoding
   assert.match(f.status.textContent, /저장 완료.*GCTV_14.png/);
   assert.match(f.status.textContent, /GCTV_14_road_mask.png.*촬영 조건 JSON/);
   assert.equal(f.button.disabled, false);
+});
+
+test("analysis receives only successfully saved original PNG and frozen capture conditions", async () => {
+  const received=[];
+  const analysisPanel={setCapture(value){received.push(value);}};
+  const f=await fixture({deferredFrame:true,analysisPanel});
+  const pending=f.context.capture();
+  f.change();
+  assert.equal(received.length,0);
+  f.finishFrame();await pending;
+  assert.equal(received.length,1);
+  assert.equal(received[0].blob,f.saved[0].blob);
+  assert.equal(received[0].metadata,f.saved[0].metadata);
+  assert.equal(received[0].filename,'GCTV_14.png');
+  assert.equal(received[0].metadata.camera.direction_id,'direction-a');
+  assert.equal(received[0].metadata.placement_snapshot.placements.length,1);
+  const failed=await fixture({saveError:new Error('disk full'),analysisPanel});
+  await failed.context.capture();
+  assert.equal(received.length,1,'failed save must not replace the analysis input');
+});
+
+test("analysis panel failure does not misreport a successful file save as capture failure", async () => {
+  const f=await fixture({analysisPanel:{setCapture(){throw new Error('panel failed');}}});
+  await f.context.capture();
+  assert.equal(f.saved.length,1);
+  assert.equal(f.status.dataset.state,'ready');
+  assert.match(f.status.textContent,/저장 완료.*분석 화면 준비 실패/);
+  assert.doesNotMatch(f.status.textContent,/촬영 저장 실패/);
+  assert.equal(f.button.disabled,false);
 });
 
 test("switching direction at the same GCTV preserves the first capture identity and uses the next direction on the next capture", async () => {

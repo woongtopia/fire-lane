@@ -12,12 +12,14 @@ import { createCctvFaultSimulation } from "../../cctv/fault-simulation.js";
 import { bindCctvFaultControls } from "../../integrated/cctv-fault-controls.js";
 import { bindWeatherControls } from "../../integrated/weather-controls.js";
 import { bindTimeOfDayControls } from "../../integrated/time-controls.js";
+import { bindAnalysisPanel } from "../../integrated/analysis-panel.js";
 const $ = (id) => document.getElementById(id);
 const integrated = document.body.dataset.screen === 'integrated';
 // 진입 HTML이 달라도 동일한 원본 자산을 읽는다.
 const assetUrl = (path) => new URL(path, import.meta.url).href;
 let view, layer, state, display;
 let virtualCameraEditor = null, virtualCameraState = null;
+let analysisPanel = null;
 const models = [];
 let site, profile, selectedModelId, selectedId = null, mode = 'idle', drag = null, pending = null;
 let disposed = false, failed = false;
@@ -905,6 +907,8 @@ async function initialize() {
       if(disposed)return;
       captureStatus.textContent=`저장 완료 · ${saved.filename} + ${saved.road_mask.filename} + 촬영 조건 JSON · ${saved.directory}`;
       captureStatus.dataset.state='ready';
+      try { analysisPanel?.setCapture({blob:frame.blob,metadata,filename:saved.filename}); }
+      catch { captureStatus.textContent+=' · 분석 화면 준비 실패: 저장 파일은 보존됐습니다.'; }
     } catch(error) {
       if(!disposed){captureStatus.textContent=`촬영 저장 실패 · ${captureStage} · ${error.message}`;captureStatus.dataset.state='error';}
     } finally {
@@ -987,6 +991,8 @@ async function initialize() {
     const [{bindCameraPicker},{bindAppearanceControls},{bindIntegratedPreview},{bindPlaceSearch},{createPlaceSearchIndex},placeBytes,
       {bindVirtualCameraEditor,virtualCameraView},{createVirtualCameraState}]=integratedAssets;
     if (failed || disposed) return;
+    analysisPanel=bindAnalysisPanel({root:document.body,site});
+    cleanups.push(()=>analysisPanel?.dispose());
     weatherControls=bindWeatherControls({root:document.body,applyWeather:weather=>view.setWeather(weather),
       onFailure:error=>say(`날씨 변경 실패 · ${error.message}`,'error')});
     cleanups.push(()=>weatherControls.dispose());

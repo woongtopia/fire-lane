@@ -1,0 +1,329 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createAnalysisRun, normalizeAnalysisApiBase } from "./analysis-api.js";
+
+const input = () => ({ blob: new Blob(["synthetic-png-request-fixture"], { type: "image/png" }), filename: "GCTV3-1_0001.png",
+  metadata: { road_segment_id: "DM-example", camera_id: null, source_kind: "simulation",
+    captured_at: "2026-10-22T01:00:00Z", masking_status: "not_required", privacy_review_ref: "simulation-test",
+    scenario_id: "scenario-a", scene_version: "scene-a" },
+  manifest: { kind: "scene-experiment", expected_result: { outcome: "blocked", basis: "synthetic test" } },
+  analysis: { config_id: "config-a", vehicle_profile_id: "vehicle-a", measurement_input: {
+    reference_width_m: 3.56, reference_source: "gis", reference_ref: "DM-example:sha256:test",
+    image_width: 1920, image_height: 1080, roi: [[100, 100], [500, 100], [500, 700], [100, 700]],
+  } } });
+const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const makeResult = (overrides = {}) => ({ analysis_result_id: "result-a", status: "succeeded",
+  publication_status: "published", publication_reason_code: null, road_segment_id: "DM-example",
+  vehicle_profile_id: "vehicle-a", config_id: "config-a", raw_free_width_m: 2.2, passage_deduction_m: .3,
+  passage_deduction_state: "applied", free_width_m: 1.9, vehicle_width_m: 2.5, vehicle_width_state: "confirmed",
+  margin_m: -.6, color: "red", road_status_version: 7, reason_code: null, ...overrides });
+const makeRoad = (overrides = {}) => ({ road_segment_id: "DM-example", vehicle_profile_id: "vehicle-a", version: 7,
+  analysis_result_id: "result-a", ai_color: "red", effective_passability: "impassable", manual_judgment: null,
+  ...overrides });
+function harness({ source = input(), token = "private-test-token", handlers = {}, ...options } = {}) {
+  const calls = [], changes = []; let sequence = 0, run;
+  const defaults = {
+    photos: () => response({ photo_id: "photo-a", ...source.metadata, storage_status: "available" }, 201),
+    analysis: () => response({ job_id: "job-a", photo_id: "photo-a", client_run_id: run.snapshot().client_run_id,
+      status: "queued", requested_at: "2026-10-22T01:00:01Z", result: null }, 202),
+    job: () => response({ job_id: "job-a", photo_id: "photo-a", client_run_id: run.snapshot().client_run_id,
+      status: "succeeded", reason_code: null, result: makeResult() }),
+    road: () => response({ items: [makeRoad()], next_cursor: null }),
+  };
+  run = createAnalysisRun({ input: source, apiBase: "https://api.example.test", token,
+    uuid: () => `uuid-${++sequence}`, pollIntervalMs: 0, maxPolls: 3, requestTimeoutMs: 1000,
+    onChange: (value) => changes.push(value),
+    fetcher: async (request, requestOptions) => {
+      const url = new URL(request.url);
+      const kind = url.pathname === "/api/v1/photos" ? "photos" : url.pathname === "/api/v1/analysis-jobs" ? "analysis"
+        : url.pathname.startsWith("/api/v1/analysis-jobs/") ? "job" : "road";
+      calls.push({ kind, request: request.clone(), options: requestOptions });
+      return (handlers[kind] ?? defaults[kind])({ request, requestOptions, run, calls });
+    }, ...options });
+  return { run, calls, changes, defaults };
+}
+
+test("API address accepts HTTPS or this PC and rejects credentials, unsafe paths and redirects", () => {
+  assert.equal(normalizeAnalysisApiBase("https://api.example.test"), "https://api.example.test/api/v1");
+  assert.equal(normalizeAnalysisApiBase("http://127.0.0.1:8080/api/v1/"), "http://127.0.0.1:8080/api/v1");
+  assert.equal(normalizeAnalysisApiBase("/api/v1", "https://app.example.test/scene3d/integrated/"), "https://app.example.test/api/v1");
+  for (const bad of ["", "http://remote.example.test", "file:///tmp", "https://token@api.example.test",
+    "https://api.example.test/other", "https://api.example.test/api/v1?token=a", "https://api.example.test/#token"]) {
+    assert.throws(() => normalizeAnalysisApiBase(bad), /API/);
+  }
+});
+
+test("photo → analysis → polling → road publication preserves simulation contract and red is a successful blocked result", async () => {
+  const { run, calls, changes } = harness();
+  const value = await run.start();
+  assert.deepEqual(calls.map(c => c.kind), ["photos", "analysis", "job", "road"]);
+  assert.equal(value.status, "succeeded"); assert.equal(value.outcome, "blocked"); assert.equal(value.publication_state, "current");
+  assert.equal(value.busy, false); assert.equal(value.photo_id, "photo-a"); assert.equal(value.job_id, "job-a");
+  assert.equal(value.stage, "finished"); assert.equal(value.error, null);
+  assert.ok(changes.some(s => s.status === "registering")); assert.ok(changes.some(s => s.stage === "verifying"));
+  for (const { request, options } of calls) {
+    assert.equal(request.headers.get("Authorization"), "Bearer private-test-token");
+    assert.equal(request.headers.get("X-Dataset-Id"), "simulation");
+    assert.equal(request.redirect, "error"); assert.equal(request.credentials, "omit");
+    assert.equal(request.cache, "no-store"); assert.ok(options.signal instanceof AbortSignal);
+  }
+  const photo = await calls[0].request.formData();
+  assert.deepEqual([...photo.keys()], ["file", "metadata", "experiment_manifest"]);
+  assert.equal(photo.get("file").name, "GCTV3-1_0001.png");
+  assert.equal(JSON.parse(photo.get("metadata")).source_kind, "simulation");
+  assert.equal(JSON.parse(await photo.get("experiment_manifest").text()).expected_result.outcome, "blocked");
+  const job = await calls[1].request.json();
+  assert.deepEqual(Object.keys(job), ["client_run_id", "photo_id", "config_id", "vehicle_profile_id", "measurement_input"]);
+  assert.equal(job.measurement_input.reference_width_m, 3.56);
+  assert.equal(JSON.stringify(job).includes("expected_result"), false);
+  const roadUrl = new URL(calls[3].request.url);
+  assert.equal(roadUrl.searchParams.get("vehicle_profile_id"), "vehicle-a");
+  assert.equal(roadUrl.searchParams.get("road_segment_id"), "DM-example");
+  const n = calls.length; await run.retry(); assert.equal(calls.length, n, "completed run is not resubmitted");
+});
+
+test("lost photo response retries the identical serialized multipart bytes and idempotency key", async () => {
+  let attempts = 0;
+  const { run, calls } = harness({ handlers: { photos: ({ request }) => {
+    if (++attempts === 1) throw new Error("response lost");
+    return response({ photo_id: "photo-a", ...input().metadata, storage_status: "available" }, 201);
+  } } });
+  const first = await run.start();
+  assert.equal(first.status, "error"); assert.equal(first.photo_id, null);
+  const second = await run.retry(); assert.equal(second.status, "succeeded");
+  const photos = calls.filter(c => c.kind === "photos").map(c => c.request);
+  assert.equal(photos.length, 2);
+  assert.equal(photos[0].headers.get("Idempotency-Key"), photos[1].headers.get("Idempotency-Key"));
+  assert.equal(photos[0].headers.get("Content-Type"), photos[1].headers.get("Content-Type"));
+  assert.equal(await photos[0].text(), await photos[1].text());
+});
+
+test("caller mutations cannot change the captured registration body, manifest or analysis settings", async () => {
+  const source = input();
+  source.analysis.expected_result = "must-not-be-analysis-input";
+  source.analysis.measurement_input.expected_width_m = 1.23;
+  const { run, calls } = harness({ source, handlers: {
+    photos: () => response({ photo_id: "photo-a", ...input().metadata, storage_status: "available" }, 201),
+  } });
+  source.metadata.road_segment_id = "changed-road";
+  source.analysis.config_id = "changed-config";
+  source.manifest.expected_result.outcome = "changed-expectation";
+  const first = await run.start();
+  assert.equal(first.status, "succeeded");
+  const photoRequest = calls[0].request;
+  const photoFields = await photoRequest.formData();
+  assert.equal(JSON.parse(photoFields.get("metadata")).road_segment_id, "DM-example");
+  assert.equal(JSON.parse(await photoFields.get("experiment_manifest").text()).expected_result.outcome, "blocked");
+  const analysis = await calls[1].request.json();
+  assert.equal(analysis.config_id, "config-a");
+  assert.equal(Object.hasOwn(analysis, "expected_result"), false);
+  assert.equal(Object.hasOwn(analysis.measurement_input, "expected_width_m"), false);
+});
+
+test("photo response accepts the same capture instant with UTC normalization and rejects a changed timestamp", async () => {
+  for (const [capturedAt, expectedStatus] of [["2026-10-22T01:00:00.000+00:00", "succeeded"],
+    ["2026-10-22T10:00:00+09:00", "succeeded"], ["2026-10-22T01:00:01Z", "error"], [null, "error"]]) {
+    const { run } = harness({ handlers: { photos: () => response({ photo_id: "photo-a", ...input().metadata,
+      captured_at: capturedAt, storage_status: "available" }, 201) } });
+    const result = await run.start(); assert.equal(result.status, expectedStatus);
+    if (expectedStatus === "error") assert.equal(result.error.code, "invalid_response");
+  }
+  const source = input(); source.metadata.captured_at = null;
+  const { run } = harness({source}); assert.equal((await run.start()).status, "succeeded");
+});
+
+test("retry refreshes expired tokens while preserving multipart and JSON bytes, keys and accepted IDs", async () => {
+  let photos = 0, analyses = 0;
+  const unauthorized = () => response({ error: { code: "authentication_required",
+    message: "private-test-token refreshed-token final-token", request_id: "request-a" } }, 401);
+  const { run, calls } = harness({ handlers: {
+    photos: () => ++photos === 1 ? unauthorized()
+      : response({ photo_id: "photo-a", ...input().metadata, storage_status: "available" }, 201),
+    analysis: ({ run }) => ++analyses === 1 ? unauthorized()
+      : response({ job_id: "job-a", photo_id: "photo-a", client_run_id: run.snapshot().client_run_id, status: "queued", result: null }, 202),
+  } });
+  const initial = await run.start();
+  assert.equal(initial.photo_id, null);
+  const midway = await run.retry({ token: "refreshed-token" });
+  assert.equal(midway.photo_id, "photo-a"); assert.equal(midway.job_id, null);
+  assert.equal(JSON.stringify(midway).includes("private-test-token"), false);
+  assert.equal(JSON.stringify(midway).includes("refreshed-token"), false);
+  const final = await run.retry({ token: "final-token" });
+  assert.equal(final.status, "succeeded"); assert.equal(final.client_run_id, initial.client_run_id);
+  for (const [kind, expectedTokens] of [["photos", ["private-test-token", "refreshed-token"]],
+    ["analysis", ["refreshed-token", "final-token"]]]) {
+    const requests = calls.filter(c => c.kind === kind).map(c => c.request);
+    assert.deepEqual(requests.map(r => r.headers.get("Authorization")), expectedTokens.map(t => `Bearer ${t}`));
+    assert.equal(requests[0].headers.get("Idempotency-Key"), requests[1].headers.get("Idempotency-Key"));
+    assert.equal(requests[0].headers.get("Content-Type"), requests[1].headers.get("Content-Type"));
+    assert.equal(await requests[0].text(), await requests[1].text());
+  }
+  run.dispose();
+  for (const token of ["private-test-token", "refreshed-token", "final-token"]) {
+    assert.equal(JSON.stringify(run.snapshot()).includes(token), false);
+  }
+});
+
+test("invalid token refresh does not alter an existing run or send a request", async () => {
+  const { run, calls } = harness({ handlers: { photos: () => { throw new Error("offline"); } } });
+  await run.start(); const before = run.snapshot();
+  assert.throws(() => run.retry({ token: "contains space" }), /토큰/);
+  assert.deepEqual(run.snapshot(), before); assert.equal(calls.length, 1);
+  await run.retry();
+  assert.equal(calls[1].request.headers.get("Authorization"), "Bearer private-test-token");
+});
+
+test("analysis response loss retains photo ID and reuses exact JSON and client_run_id", async () => {
+  let attempts = 0;
+  const { run, calls } = harness({ handlers: { analysis: ({ run }) => {
+    if (++attempts === 1) throw new Error("response lost");
+    return response({ job_id: "job-a", photo_id: "photo-a", client_run_id: run.snapshot().client_run_id, status: "queued", result: null }, 202);
+  } } });
+  const first = await run.start();
+  assert.equal(first.photo_id, "photo-a"); assert.equal(first.job_id, null);
+  const second = await run.retry(); assert.equal(second.publication_state, "current");
+  assert.equal(calls.filter(c => c.kind === "photos").length, 1);
+  const requests = calls.filter(c => c.kind === "analysis").map(c => c.request);
+  assert.equal(requests[0].headers.get("Idempotency-Key"), requests[1].headers.get("Idempotency-Key"));
+  assert.equal(await requests[0].text(), await requests[1].text());
+});
+
+test("server errors preserve code/request ID while token echoes never enter snapshots", async () => {
+  for (const [status, code] of [[401, "authentication_required"], [403, "forbidden"], [409, "idempotency_conflict"],
+    [422, "invalid_input"], [429, "capacity_exceeded"], [503, "dependency_unavailable"]]) {
+    const { run } = harness({ handlers: { photos: () => response({ error: { code,
+      message: "Failure private-test-token Bearer another-secret", request_id: "req-private-test-token" } }, status) } });
+    const value = await run.start();
+    assert.equal(value.outcome, "execution_error"); assert.equal(value.error.code, code);
+    assert.equal(value.error.http_status, status); assert.equal(value.photo_id, null);
+    assert.equal(JSON.stringify(value).includes("private-test-token"), false);
+    assert.equal(JSON.stringify(value).includes("another-secret"), false);
+    run.dispose(); assert.equal(JSON.stringify(run.snapshot()).includes("private-test-token"), false);
+  }
+});
+
+test("mismatched photo, job or result identifiers stop the chain instead of showing another capture", async () => {
+  for (const handlers of [
+    { photos: () => response({ photo_id: "photo-a", ...input().metadata, road_segment_id: "wrong-road", storage_status: "available" }, 201) },
+    { analysis: () => response({ job_id: "job-a", photo_id: "wrong-photo", client_run_id: "wrong-run", status: "queued", result: null }, 202) },
+    { job: ({ run }) => response({ job_id: "other-job", photo_id: "photo-a", client_run_id: run.snapshot().client_run_id, status: "succeeded", result: makeResult() }) },
+    { job: ({ run }) => response({ job_id: "job-a", photo_id: "photo-a", client_run_id: run.snapshot().client_run_id, status: "succeeded", result: makeResult({ vehicle_profile_id: "another-vehicle" }) }) },
+  ]) {
+    const { run, calls } = harness({ handlers }); const value = await run.start();
+    assert.equal(value.status, "error"); assert.equal(value.error.code, "invalid_response");
+    assert.equal(calls.some(c => c.kind === "road"), false);
+  }
+});
+
+test("history-only success preserves the verdict but is never presented as the current road", async () => {
+  const { run, calls } = harness({ handlers: { job: ({ run }) => response({ job_id: "job-a", photo_id: "photo-a",
+    client_run_id: run.snapshot().client_run_id, status: "succeeded", reason_code: null,
+    result: makeResult({ publication_status: "history_only", publication_reason_code: "superseded_input", road_status_version: null }) }) } });
+  const value = await run.start();
+  assert.equal(value.status, "succeeded"); assert.equal(value.outcome, "blocked");
+  assert.equal(value.publication_state, "history_only"); assert.equal(value.reason_code, "superseded_input");
+  assert.equal(calls.filter(c => c.kind === "road").length, 0);
+});
+
+test("publication checks exact result and version, including superseded and missing current records", async () => {
+  for (const [items, expected] of [[[], "unverified"], [[makeRoad({ version: 8, analysis_result_id: "new-result" })], "superseded"],
+    [[makeRoad({ version: 7, analysis_result_id: "wrong-result" })], "unverified"]]) {
+    const { run } = harness({ handlers: { road: () => response({ items, next_cursor: null }) } });
+    const value = await run.start(); assert.equal(value.status, "succeeded"); assert.equal(value.publication_state, expected);
+  }
+});
+
+test("failed analysis and server cancellation are not normal red passability", async () => {
+  for (const status of ["failed", "cancelled"]) {
+    const { run, calls } = harness({ handlers: { job: ({ run }) => response({ job_id: "job-a", photo_id: "photo-a",
+      client_run_id: run.snapshot().client_run_id, status, reason_code: status === "failed" ? "width_unavailable" : "cancelled_by_operator",
+      result: status === "failed" ? { status: "failed", color: null, margin_m: null, reason_code: "width_unavailable" } : null }) } });
+    const value = await run.start(); assert.equal(value.status, status);
+    assert.equal(value.outcome, status === "failed" ? "analysis_unavailable" : "cancelled");
+    assert.equal(value.result?.color ?? null, null); assert.equal(calls.some(c => c.kind === "road"), false);
+  }
+});
+
+test("server execution failures and unspecified failure reasons are distinct from width unavailability", async () => {
+  for (const [reason, result, outcome] of [["internal_error", null, "execution_error"],
+    ["dependency_unavailable", null, "execution_error"], ["unrecognized_reason", null, "analysis_failed"],
+    ["vehicle_data_missing", { status: "failed", color: null, margin_m: null, vehicle_width_state: "unknown" }, "analysis_unavailable"]]) {
+    const { run, calls } = harness({ handlers: { job: ({ run }) => response({ job_id: "job-a", photo_id: "photo-a",
+      client_run_id: run.snapshot().client_run_id, status: "failed", reason_code: reason, result }) } });
+    const value = await run.start();
+    assert.equal(value.outcome, outcome); assert.equal(value.reason_code, reason); assert.equal(value.status, "failed");
+    assert.equal(calls.some(c => c.kind === "road"), false);
+  }
+});
+
+test("nonfinite or missing numeric results never become successful passability", async () => {
+  for (const result of [makeResult({ color: null }), makeResult({ raw_free_width_m: null }), makeResult({ vehicle_width_state: "unknown" }),
+    makeResult({ road_status_version: -1 }), makeResult({ publication_status: "surprise" })]) {
+    const { run } = harness({ handlers: { job: ({ run }) => response({ job_id: "job-a", photo_id: "photo-a",
+      client_run_id: run.snapshot().client_run_id, status: "succeeded", result }) } });
+    const value = await run.start(); assert.equal(value.status, "error"); assert.equal(value.result, null);
+  }
+});
+
+test("poll limit retains job ID and retry resumes GET, without creating another job", async () => {
+  let polls = 0;
+  const { run, calls } = harness({ maxPolls: 2, handlers: { job: ({ run }) => response({ job_id: "job-a", photo_id: "photo-a",
+    client_run_id: run.snapshot().client_run_id, status: ++polls <= 2 ? "running" : "succeeded", reason_code: null,
+    result: polls <= 2 ? null : makeResult() }) } });
+  const value = await run.start(); assert.equal(value.status, "timeout"); assert.equal(value.job_id, "job-a");
+  assert.equal(value.error.code, "poll_timeout");
+  const resumed = await run.retry(); assert.equal(resumed.status, "succeeded");
+  assert.equal(calls.filter(c => c.kind === "photos").length, 1); assert.equal(calls.filter(c => c.kind === "analysis").length, 1);
+});
+
+test("a failed publication GET resumes publication verification without another analysis job", async () => {
+  let count = 0;
+  const { run, calls } = harness({ handlers: { road: () => ++count === 1
+    ? response({ error: { code: "dependency_unavailable", message: "DB unavailable" } }, 503)
+    : response({ items: [makeRoad()], next_cursor: null }) } });
+  const initial = await run.start(); assert.equal(initial.status, "error"); assert.equal(initial.result.color, "red");
+  assert.equal(initial.publication_state, "unverified");
+  const final = await run.retry(); assert.equal(final.publication_state, "current");
+  assert.equal(calls.filter(c => c.kind === "job").length, 1);
+});
+
+test("late replies after stop/dispose cannot advance the run or launch downstream requests", async () => {
+  let resolvePhoto;
+  const { run, calls, changes } = harness({ handlers: { photos: () => new Promise(resolve => { resolvePhoto = resolve; }) } });
+  const pending = run.start(); assert.equal(run.snapshot().busy, true);
+  run.stop(); assert.equal(run.snapshot().status, "stopped");
+  const changeCount = changes.length;
+  resolvePhoto(response({ photo_id: "late-photo", ...input().metadata, storage_status: "available" }, 201));
+  await pending;
+  assert.equal(run.snapshot().photo_id, null); assert.equal(run.snapshot().status, "stopped");
+  assert.equal(calls.length, 1); assert.equal(changes.length, changeCount);
+  run.dispose(); await run.retry(); assert.equal(calls.length, 1);
+});
+
+test("request deadline stops even a transport that ignores AbortSignal; repeated start shares one request", async () => {
+  const { run, calls } = harness({ requestTimeoutMs: 10, handlers: { photos: () => new Promise(() => {}) } });
+  const first = run.start(), second = run.start(); assert.equal(first, second);
+  const result = await first; assert.equal(result.status, "timeout"); assert.equal(result.error.code, "request_timeout");
+  assert.equal(calls.length, 1); run.dispose();
+});
+
+test("server-supplied status_path is ignored; URLs always use encoded IDs on the configured API", async () => {
+  const jobId = "job/a?token=never-follow";
+  const { run, calls } = harness({ handlers: {
+    analysis: ({ run }) => response({ job_id: jobId, photo_id: "photo-a", client_run_id: run.snapshot().client_run_id,
+      status: "queued", result: null, status_path: "https://untrusted.example.test/collect" }, 202),
+    job: ({ run }) => response({ job_id: jobId, photo_id: "photo-a", client_run_id: run.snapshot().client_run_id,
+      status: "failed", reason_code: "width_unavailable", result: null }),
+  } });
+  await run.start();
+  assert.equal(calls[2].request.url, `https://api.example.test/api/v1/analysis-jobs/${encodeURIComponent(jobId)}`);
+});
+
+test("invalid configuration is rejected before transport and subscribers cannot mutate state or duplicate requests", async () => {
+  for (const patch of [{ token: "contains space" }, { maxPolls: 0 }, { requestTimeoutMs: 0 }, { apiBase: "https://user:pass@example.test" }]) {
+    assert.throws(() => harness(patch));
+  }
+  const { run, calls } = harness({ onChange: state => { state.photo_id = "tampered"; throw new Error("UI failed"); } });
+  const final = await run.start(); assert.equal(final.photo_id, "photo-a"); assert.equal(final.status, "succeeded");
+  assert.equal(calls.filter(c => c.kind === "photos").length, 1);
+});
