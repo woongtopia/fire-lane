@@ -9169,4 +9169,6 @@ S3의 공개 차단·암호화·IAM 권한·버전 보존을 대신하지 않으
 | 본문 | serve.py의 촬영 요청 상한(16MiB)보다 조금 큰 17MiB로 두어 넘는 요청은 serve.py가 안내한다. HTTP/1.0으로 넘겨 serve.py가 거부하는 분할 전송을 쓰지 않는다. |
 | 고르지 않은 것 | ②는 같은 주소 원칙(§319)과 어긋나고, nginx가 만든 오류에는 CORS 머리가 없어 브라우저가 원인을 가린다. ③은 nginx의 전달 기능을 serve.py에 다시 구현해야 한다. |
 
-강제자 — `tests/test_api_web_scene3d.py`가 기본 구성의 빈 선택 폴더와 404 유지, 선택 구성이 읽기 전용 파일 하나만 더하는지, 두 주소만 넘기는지, 이 웹 주소의 Origin만 받는지, Host·Origin 바꾸기와 토큰·쿠키 제거, 본문 상한, 꺼진 서버의 안내를 확인한다. `tests/test_infra_preflight.py`가 `--with scene3d-capture`의 8011 serve.py 확인을 검사한다. 실제 nginx·serve.py 응답은 MASTER §18-9에 남긴다.
+**2026-10-22 보완(PR #317 지혜 검토):** serve.py는 다른 Host를 거절하지만 nginx의 `/scene3d/`(§311)는 아무 Host에도 자료를 주고, 촬영 전달은 Origin 없는 GET을 받으면서 Host를 serve.py 주소로 바꿨다. 다른 도메인을 127.0.0.1로 가리키는 DNS 리바인딩이면 접근 제한이 무력해진다. 그래서 `default.conf`의 map이 Host `127.0.0.1:8080`·`localhost:8080`만 이 PC 주소로 보고, `/scene3d/`·계약 초안 2개·촬영 전달은 그 밖의 Host에 403을 준다. 촬영 전달은 Host를 바꾸기 전에 먼저 확인한다. 공개 GIS 화면과 토큰이 필요한 `/api/v1`은 그대로다.
+
+강제자 — `tests/test_api_web_scene3d.py`가 기본 구성의 빈 선택 폴더와 404 유지, 선택 구성이 읽기 전용 파일 하나만 더하는지, 두 주소만 넘기는지, 이 웹 주소의 Host·Origin만 받는지, Host·Origin 바꾸기와 토큰·쿠키 제거, 본문 상한, 꺼진 서버의 안내를 확인한다. `tests/test_infra_preflight.py`가 `--with scene3d-capture`의 8011 serve.py 확인을 검사한다. 실제 nginx·serve.py 응답은 MASTER §18-9에 남긴다.

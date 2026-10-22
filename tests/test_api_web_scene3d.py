@@ -91,6 +91,30 @@ def test_scene3d_location_blocks_listing_and_symlinks_and_keeps_headers():
         assert f'add_header {keyword} "{value}" always;' in block, keyword
 
 
+def _local_host_regex() -> re.Pattern[str]:
+    """default.conf의 map이 허용하는 Host. `~*`는 대소문자를 가리지 않는 정규식이다."""
+    match = re.search(r'map \$http_host \$firelane_local_host \{\s*default 0;\s*"~\*([^"]+)" 1;\s*\}', CONF)
+    assert match, "Host map을 찾지 못했다"
+    return re.compile(match.group(1), re.IGNORECASE)
+
+
+def test_scene3d_paths_answer_only_this_pc_host():
+    # 다른 도메인을 127.0.0.1로 가리켜도(DNS 리바인딩) Host가 달라 3D 자료를 주지 않는다(#317 검토).
+    hosts = _local_host_regex()
+    web = infra_preflight.DEFAULT_PORTS["web"]
+    for host in (f"127.0.0.1:{web}", f"localhost:{web}", f"LOCALHOST:{web}"):
+        assert hosts.search(host), host
+    for host in ("", "127.0.0.1", f"evil.example:{web}", f"127.0.0.1.evil.example:{web}",
+                 f"localhost.evil.example:{web}", f"127.0.0.1:{infra_preflight.SCENE3D_CAPTURE_PORT}",
+                 f"127.0.0.1:{web}0", f"[::1]:{web}"):
+        assert not hosts.search(host), host
+    assert CONF.index("map $http_host") < CONF.index("server {")  # http 단계 정의
+    guard = "if ($firelane_local_host = 0) {\n            return 403;\n        }"
+    for prefix in ("location ^~ /scene3d/", "location ~ ^/src/contracts/"):
+        block = _block(prefix)
+        assert guard in block and block.index(guard) < block.index("root /usr/share/firelane;"), prefix
+
+
 def test_capture_api_is_explicitly_unavailable_with_readable_json():
     block = _block("location ^~ /api/scene3d/")
     body = re.search(r"return 404 '(.*)';", block).group(1)
@@ -143,6 +167,14 @@ def test_capture_forwarding_accepts_only_this_web_origin():
                    "null"):
         assert not origins.search(origin), origin
     assert re.search(r"return 403 '(.*)';", CAPTURE_CONF)
+
+
+def test_capture_forwarding_checks_this_pc_host_before_rewriting_it():
+    # Origin이 없는 GET도 Host가 이 PC 주소가 아니면 serve.py로 넘기지 않는다(#317 검토).
+    guard = CAPTURE_CONF.index("if ($firelane_local_host = 0) {")
+    assert guard < CAPTURE_CONF.index("if ($request_uri") < CAPTURE_CONF.index("proxy_set_header Host")
+    body = re.search(r"if \(\$firelane_local_host = 0\) \{[^}]*return 403 '(.*)';", CAPTURE_CONF).group(1)
+    assert json.loads(body)["error"]["code"] == "forbidden"
 
 
 def test_capture_forwarding_rewrites_host_and_origin_for_serve_py_only():
