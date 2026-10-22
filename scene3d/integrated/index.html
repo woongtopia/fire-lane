@@ -6,6 +6,7 @@
   <title>FireLane · 3D 통합 보기</title>
   <link rel="stylesheet" href="../vehicles/playground/style.css">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./analysis-panel.css">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"}}</script>
 </head>
 <body data-screen="integrated">
@@ -207,7 +208,7 @@
           </details>
         </div>
         <section class="capture-section" aria-label="선택 CCTV 가상 화면 저장">
-          <div class="capture-actions"><button id="capture-cctv" type="button" aria-describedby="capture-status" disabled>CCTV 화면 저장</button><button id="open-capture-folder" type="button" aria-describedby="capture-status" disabled>폴더 열기</button></div>
+          <div class="capture-actions"><button id="capture-cctv" type="button" aria-describedby="capture-status" disabled>CCTV 화면 저장</button><button id="open-capture-folder" type="button" aria-describedby="capture-status" disabled>폴더 열기</button><button id="open-analysis" type="button" disabled>저장 사진 분석</button></div>
           <p id="capture-status" class="quiet" role="status" aria-live="polite" tabindex="0">먼저 GCTV 지점을 선택하세요.</p>
         </section>
       </article>
@@ -215,6 +216,43 @@
       <div class="map-footer"><span>초록 삼각형 우클릭 드래그: 회전 · WASD·빈 곳 왼쪽 드래그: 화면 이동 · 확대 시 이동 속도 보정 · 시점 회전 0.5배</span><span id="facility-count"></span></div>
     </section>
   </main>
+  <dialog id="analysis-dialog" class="analysis-dialog" aria-labelledby="analysis-title">
+    <header><div><h2 id="analysis-title">저장 사진 분석</h2><p id="analysis-capture-label"></p></div><button id="analysis-close" type="button">닫기</button></header>
+    <p class="analysis-help">현재 지도와 별도로 고정한 촬영 사진입니다. ROI는 AI가 제안하고 기준 폭은 서버가 도로 자료에서 확인합니다. 정답 마스크와 기대 결과는 분석 입력으로 보내지 않습니다.</p>
+    <form id="analysis-form">
+      <div class="analysis-grid">
+        <section aria-label="촬영 사진과 시험 조건">
+          <div class="analysis-photo"><img id="analysis-image" alt="분석할 저장 촬영 이미지"></div>
+          <label>분석할 도로 ID<input id="analysis-road" list="analysis-roads" autocomplete="off" required placeholder="도로 ID 또는 목록에서 검색"></label>
+          <datalist id="analysis-roads"></datalist><p id="analysis-road-note" class="analysis-help"></p>
+          <div class="analysis-pair"><label>시나리오 ID<input id="analysis-scenario" required maxlength="200" placeholder="예: scn-detour-01"></label><label>촬영 장면 버전<input id="analysis-scene-version" required maxlength="200"></label></div>
+          <label>사전에 정한 기대 시나리오<select id="analysis-expected" required><option value="">선택하세요</option><option value="normal">정상 통행</option><option value="detour">장애물로 우회</option><option value="blocked">전체 차단</option><option value="analysis_unavailable">분석 불가 시험</option></select></label>
+          <label>독립 기대 통행 폭 · m (선택)<input id="analysis-expected-width" type="number" min="0" step="any" placeholder="별도로 확인한 값만 입력 · 미확인 시 비워 둠" aria-describedby="analysis-width-note"></label>
+          <p id="analysis-width-note" class="analysis-help">장애물 배치·별도 측정에서 얻은 정답입니다. 빈칸은 미확인으로 기록하며 GIS 기준 폭이나 AI 결과로 채우지 않습니다.</p>
+          <label>기대 결과의 근거<textarea id="analysis-basis" rows="3" required maxlength="2000" placeholder="장애물 배치·별도 측정 등 분석 전에 확인한 근거"></textarea></label>
+        </section>
+        <section aria-label="공통 API 접속과 분석 설정">
+          <h3>연동 설정</h3>
+          <p class="analysis-help">담당자가 제공한 값을 입력하세요. 접속 정보가 없으면 전송할 수 없습니다. 자료는 가상 실험용 simulation에 등록됩니다.</p>
+          <label>API 주소<input id="analysis-api-base" type="text" value="/api/v1" autocomplete="off" placeholder="현재 화면과 같은 주소의 /api/v1"></label>
+          <p class="analysis-help">3D 화면과 API를 같은 주소로 여는 실행 구성이 필요합니다. 현재 8011 화면에서 8080 API를 직접 호출하면 교차 출처 제한(CORS)으로 차단됩니다. 실행 안내를 받은 뒤 연결하세요.</p>
+          <label>접속 토큰<input id="analysis-api-token" type="password" required autocomplete="off" spellcheck="false"></label>
+          <p class="analysis-help">토큰은 이 화면을 사용하는 동안에만 보관합니다.</p>
+          <label>분석 설정 ID<input id="analysis-config-id" required autocomplete="off" maxlength="200" placeholder="가연님이 제공하는 config_id"></label>
+          <p class="analysis-help">첫 설정 발급 전 임시 ID입니다. 실제 등록된 값은 가연님에게 확인한 뒤 바꿀 수 있습니다.</p>
+          <label>서버 차량 제원 ID<input id="analysis-vehicle-id" required autocomplete="off" maxlength="200"></label>
+          <p id="analysis-vehicle-note" class="analysis-help"></p>
+          <label>가상 자료 확인 근거<input id="analysis-privacy-ref" value="simulation-test" required maxlength="200"></label>
+          <div class="analysis-actions"><button id="analysis-submit" type="submit" disabled>사진 등록·분석 요청</button><button id="analysis-retry" type="button" disabled>같은 요청 재시도</button><button id="analysis-stop" type="button" disabled>조회 중지</button></div>
+          <p class="analysis-help">전송 후 조건은 고정됩니다. 새 조건은 다시 촬영하세요. 조회 중지는 서버 작업을 취소하지 않습니다.</p>
+          <p id="analysis-status" role="status" aria-live="polite"></p>
+          <p id="analysis-identifiers" class="analysis-record"></p>
+          <p id="analysis-result" class="analysis-record">분석 전</p>
+          <button id="analysis-export" type="button" disabled>분석 기록 저장</button>
+        </section>
+      </div>
+    </form>
+  </dialog>
   <noscript>통합 화면을 사용하려면 JavaScript를 켜 주세요.</noscript>
   <script type="module" src="../vehicles/playground/main.js"></script>
 </body>

@@ -1,7 +1,9 @@
-/* 지형 위 native line은 3D 건물의 깊이에 가려진다. 경로 안내선만 화면에
+/* 지형 위 native line은 3D 건물의 깊이에 가려진다. 경로 안내선과 선택 도로 강조를 화면에
    겹쳐 그리고 map.project()로 지형을 포함한 도로 중심 위치를 따라간다. */
+import { PHOTO_ROAD_LAYERS, NEARBY_CCTV_ROAD_LAYERS } from "../layers/photo-road.js";
 const NS = "http://www.w3.org/2000/svg";
 const FOREGROUND_LAYERS = ["m-cctv-sign","od-dot","od-pin"];
+const ROAD_HIGHLIGHT_LAYERS = [...PHOTO_ROAD_LAYERS,...NEARBY_CCTV_ROAD_LAYERS];
 let overlayNumber = 0;
 
 // 현재 마커의 선언을 그대로 읽는다. 숫자 크기·줌 경계·핀 모양을 복제하지 않는다.
@@ -112,6 +114,58 @@ function createMarkerMask(map,defs,id){
   };
 }
 
+// 선택 상태와 원본 형상을 따로 저장하지 않고, 지도에 현재 표시된 강조선만 안내선 위에 옮긴다.
+function createRoadHighlights(map,lines){
+  const group = document.createElementNS(NS,"g");
+  group.setAttribute("data-route-road-highlights","");
+  lines.appendChild(group);
+  let previous = "";
+  return () => {
+    const layers = ROAD_HIGHLIGHT_LAYERS.filter(id => map.getLayer?.(id)
+      && map.getLayoutProperty?.(id,"visibility") !== "none");
+    const features = layers.length && map.queryRenderedFeatures ? map.queryRenderedFeatures({layers}) : [];
+    const zoom = map.getZoom?.() ?? 0, items = [];
+    for(const id of layers){
+      const styles = new Map();
+      for(const feature of features){
+        if(feature.layer?.id !== id) continue;
+        const geometry = feature.geometry;
+        const coordinates = geometry?.type === "LineString" ? [geometry.coordinates]
+          : geometry?.type === "MultiLineString" ? geometry.coordinates : [];
+        const paint = key => markerValue(map.getPaintProperty?.(id,key),feature.properties || {},zoom);
+        const width = paint("line-width"), opacity = paint("line-opacity") ?? 1, color = paint("line-color");
+        if(!(Number.isFinite(width) && width > 0 && opacity > 0) || typeof color !== "string") continue;
+        const attributes = {fill:"none",stroke:color,"stroke-width":width,"stroke-opacity":opacity,
+          "stroke-linecap":map.getLayoutProperty?.(id,"line-cap") || "butt",
+          "stroke-linejoin":map.getLayoutProperty?.(id,"line-join") || "miter","data-road-layer":id};
+        const key = JSON.stringify(attributes);
+        if(!styles.has(key)) styles.set(key,{attributes,paths:new Map()});
+        const paths = styles.get(key).paths;
+        for(const line of coordinates){
+          if(!Array.isArray(line) || line.length < 2) continue;
+          const points = line.map(c => map.project(c));
+          if(points.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y))) continue;
+          const pairs = points.map(p => `${p.x.toFixed(2)},${p.y.toFixed(2)}`);
+          const forward = pairs.join(" L"), reverse = [...pairs].reverse().join(" L");
+          // 타일 경계의 동일 형상은 방향이 반대여도 한 번만 그리며 서로 다른 조각은 잇지 않는다.
+          const shapeKey = forward < reverse ? forward : reverse;
+          if(!paths.has(shapeKey)) paths.set(shapeKey,`M${forward}`);
+        }
+      }
+      for(const {attributes,paths} of styles.values())
+        if(paths.size) items.push({...attributes,d:[...paths.values()].join(" ")});
+    }
+    const signature = JSON.stringify(items);
+    if(signature === previous) return;
+    previous = signature;
+    group.replaceChildren(...items.map(attributes => {
+      const path = document.createElementNS(NS,"path");
+      for(const [key,value] of Object.entries(attributes)) path.setAttribute(key,String(value));
+      return path;
+    }));
+  };
+}
+
 export function createRouteOverlay(map){
   const host = map.getCanvasContainer?.();
   if(!host || !map.project) return null;
@@ -120,7 +174,7 @@ export function createRouteOverlay(map){
   svg.setAttribute("aria-hidden","true");
   svg.style.display = "none";
   host.appendChild(svg);
-  let routes = {}, strokes = [], updateMask = null;
+  let routes = {}, strokes = [], updateMask = null, updateHighlights = null;
   const maskId = `route-marker-mask-${++overlayNumber}`;
 
   const render = () => {
@@ -137,9 +191,10 @@ export function createRouteOverlay(map){
     for(const {path,kind} of strokes)
       if(path.getAttribute("d") !== paths[kind]) path.setAttribute("d",paths[kind]);
     updateMask?.();
+    updateHighlights?.();
   };
   const clear = () => {
-    routes = {}; strokes = []; updateMask = null;
+    routes = {}; strokes = []; updateMask = null; updateHighlights = null;
     svg.replaceChildren();
     svg.style.display = "none";
   };
@@ -164,6 +219,7 @@ export function createRouteOverlay(map){
       if(dash) path.setAttribute("stroke-dasharray",dash);
       lines.appendChild(path); strokes.push({path,kind});
     }
+    updateHighlights = createRoadHighlights(map,lines);
     svg.style.display = strokes.length ? "block" : "none";
     render();
   };

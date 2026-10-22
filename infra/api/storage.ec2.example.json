@@ -1,0 +1,13 @@
+{
+  "profile_name": null,
+  "expected_account_id": "REPLACE_WITH_12_DIGIT_ACCOUNT_ID",
+  "region": "ap-northeast-2",
+  "bucket": "replace-with-approved-bucket",
+  "connect_timeout_s": null,
+  "read_timeout_s": null,
+  "total_attempts": null,
+  "max_bytes": {
+    "photo": null,
+    "manifest": null
+  }
+}

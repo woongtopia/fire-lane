@@ -14,7 +14,12 @@
 /docs/PLAN.md               @diyon13  # !strict
 /docs/DECISIONS.md          @diyon13  # !strict
 /docs/ROI_PROGRESS.md       @diyon13
+/docs/PRD.md                @diyon13
+/outputs/02_요구사항정의서.md @diyon13
+/outputs/03_데이터베이스설계서.md @diyon13
 /outputs/05_시스템및연동설계서.md @diyon13
+/outputs/06_화면설계서.md @diyon13
+/outputs/08_일정및역할계획서.md @diyon13
 /outputs/09_API명세서.md      @diyon13
 /outputs/README.md           @diyon13
 /src/firelane/seg/graph.py   @marscoolcat @gayeoniii  # !strict
@@ -95,10 +100,21 @@
 /infra/                     @diyon13
 /src/firelane/db_config.py  @diyon13  # !strict
 /src/firelane_api/          @diyon13  # !strict
+/web/js/api-client.js       @diyon13
 /tests/test_api_*.py        @diyon13  # !strict
 /tools/test_api_postgres.py @diyon13  # !strict
 /tools/db_bootstrap.py      @diyon13  # !strict
 /tools/db_check_privileges.py @diyon13  # !strict
+/tools/db_backup.py         @diyon13  # !strict
+/tests/test_db_backup.py    @diyon13  # !strict
+/tools/db_load_roads.py     @diyon13  # !strict
+/tests/test_db_load_roads.py @diyon13  # !strict
+/tools/api_tokens.py        @diyon13  # !strict
+/tools/infra_preflight.py   @diyon13  # !strict
+/tests/test_infra_preflight.py @diyon13  # !strict
+/tools/storage_reconcile.py @diyon13  # !strict
+/tests/test_storage_reconcile.py @diyon13  # !strict
+/tests/test_ec2_ai_test.py  @diyon13  # !strict
 /tests/test_db_tools.py     @diyon13  # !strict
 /tests/test_tools_are_wired.py @diyon13  # !strict
 /tools/dev_review_check.cjs @diyon13  # !strict

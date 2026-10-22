@@ -1,0 +1,327 @@
+"""GIS 도로망과 판정 기준 차량을 PostgreSQL 기준 자료로 넣는다(#250 1단계, DECISIONS §315).
+
+real·simulation 두 스키마에 같은 자료를 넣는다. 넣는 표와 원천은 다음과 같다.
+    road_node        web/data/segments.geojson 끝점을 NODE_TOL 안에서 묶은 대표점
+    road_segment     같은 파일의 1구간 = 1행. ID는 기존 seg_uid를 그대로 쓴다
+    vehicle_profile  web/data/vehicle_spec.json의 판정 기준 차량 1대(팀 임시값, DECISIONS §317)
+    road_status      도로 × 차량마다 한 행. 버전 0, 관측 없음(missing)
+
+노드 ID는 묶음 대표점의 EPSG:5186 좌표를 0.1m 단위 정수로 적은 `RN-<x>-<y>`다.
+서로 다른 묶음이 같은 ID가 되거나 한 구간의 양 끝이 같은 노드가 되면 넣지 않고 멈춘다.
+일방통행 자료가 없어 방향은 모두 both로 넣는다(방향 제한 미반영).
+
+이미 같은 자료가 있으면 아무것도 바꾸지 않는다. 표에 다른 자료가 있으면 덮어쓰지 않고
+전체를 취소한다. 표 소유 계정(firelane_migrator)으로 접속하며 API 계정에는 쓰기 권한을
+주지 않는다. 출력은 한 줄에 한 사건(key=value)이며 비밀번호·DSN은 출력하지 않는다.
+
+    uv run --no-sync python tools/db_load_roads.py --dry-run
+    uv run --no-sync python tools/db_load_roads.py
+
+IN    web/data/segments.geojson, web/data/vehicle_spec.json, web/data/_manifest.json
+OUT   real·simulation의 road_node, road_segment, vehicle_profile, road_status 행
+PARAM --dry-run, --dataset
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+from dataclasses import dataclass
+from pathlib import Path
+
+from console_output import safe_stdout
+
+from firelane.db_config import DATA_SCHEMAS, MIGRATOR_ROLE
+from firelane.seg.params import NODE_TOL
+
+ROOT = Path(__file__).resolve().parents[1]
+SEGMENTS = ROOT / "web" / "data" / "segments.geojson"
+MANIFEST = ROOT / "web" / "data" / "_manifest.json"
+# 판정 기준 차량의 발행 사본. 이름·폭의 정본은 sources.yaml의 vehicle_spec이다.
+VEHICLE_SPEC = ROOT / "web" / "data" / "vehicle_spec.json"
+# 차량별 제원 확인 전 팀 임시 차량(DECISIONS §317). 제원을 확인하면 새 ID로 발행한다(03 §3.4).
+TEAM_VEHICLE_ID = "vehicle-midsize-pumper-team-v1"
+# 원문 폭의 미러 포함 여부를 확인하기 전이다. 사이드미러는 분석의 0.3m 단회 차감이 고려한다.
+TEAM_WIDTH_BASIS = "unknown"
+
+# 노드 ID의 좌표 단위(m). 묶음 반경 NODE_TOL(0.5m)보다 작아 서로 다른 묶음을 구분한다.
+NODE_ID_STEP_M = 0.1
+
+# road_status의 초기 관측 상태(03 §3.19). 분석·판단이 아직 없다.
+INITIAL_OBSERVATION = "missing"
+
+
+class RoadDataError(ValueError):
+    """원천 자료가 기준 자료 규칙을 지키지 않는다. 넣지 않고 멈춘다."""
+
+
+class LoadConflict(RuntimeError):
+    """DB 표에 이번 자료와 다른 행이 있다. 덮어쓰지 않는다."""
+
+
+@dataclass(frozen=True)
+class Network:
+    nodes: list[tuple]  # (id, label, longitude, latitude)
+    segments: list[tuple]  # (id, name, from, to, length_m, direction, geometry, width, source_ref)
+    graph_sha256: str
+
+
+def _finite(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _transformers():
+    from pyproj import Transformer
+
+    return (
+        Transformer.from_crs(4326, 5186, always_xy=True),
+        Transformer.from_crs(5186, 4326, always_xy=True),
+    )
+
+
+def _cluster(points: list[tuple[float, float]], tolerance: float) -> list[int]:
+    """NODE_TOL 안의 점을 이어서 같은 묶음으로 만든다(union-find). 묶음 번호를 돌려준다."""
+    parent = list(range(len(points)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    cells: dict[tuple[int, int], list[int]] = {}
+    for i, (x, y) in enumerate(points):
+        cx, cy = math.floor(x / tolerance), math.floor(y / tolerance)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for j in cells.get((cx + dx, cy + dy), ()):
+                    if math.dist(points[i], points[j]) <= tolerance:
+                        parent[find(i)] = find(j)
+        cells.setdefault((cx, cy), []).append(i)
+    return [find(i) for i in range(len(points))]
+
+
+def node_id(x: float, y: float) -> str:
+    """EPSG:5186 대표점 → `RN-<x>-<y>`(0.1m 단위 정수)."""
+    return f"RN-{round(x / NODE_ID_STEP_M)}-{round(y / NODE_ID_STEP_M)}"
+
+
+def build_network(segments_path: Path = SEGMENTS, manifest_path: Path = MANIFEST) -> Network:
+    """GeoJSON을 검사해 노드·구간 행을 만든다. 규칙을 어기면 RoadDataError."""
+    raw = segments_path.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    published = manifest.get("files", {}).get(segments_path.name, {}).get("sha256")
+    if published != digest:
+        raise RoadDataError("segments.geojson does not match the published manifest sha256")
+
+    features = json.loads(raw.decode("utf-8")).get("features")
+    if not isinstance(features, list) or not features:
+        raise RoadDataError("segments.geojson has no features")
+
+    forward, inverse = _transformers()
+    ends: list[tuple[float, float]] = []
+    rows: list[dict] = []
+    seen: set[str] = set()
+    for index, feature in enumerate(features):
+        props = feature.get("properties") or {}
+        geometry = feature.get("geometry") or {}
+        uid = props.get("seg_uid")
+        if not isinstance(uid, str) or not uid or uid in seen:
+            raise RoadDataError(f"feature {index}: seg_uid is missing or duplicated")
+        seen.add(uid)
+        coords = geometry.get("coordinates")
+        if (
+            geometry.get("type") != "LineString" or not isinstance(coords, list) or len(coords) < 2
+            or not all(isinstance(c, list) and len(c) >= 2 and _finite(c[0]) and _finite(c[1])
+                       for c in coords)
+        ):
+            raise RoadDataError(f"{uid}: geometry must be a LineString with finite coordinates")
+        length = props.get("length_m")
+        if not _finite(length) or length <= 0:
+            raise RoadDataError(f"{uid}: length_m must be a positive finite number")
+        width = props.get("width_min_m")
+        if width is not None and (not _finite(width) or width <= 0):
+            raise RoadDataError(f"{uid}: width_min_m must be null or a positive finite number")
+        name = props.get("road_name")
+        if name is not None and not isinstance(name, str):
+            raise RoadDataError(f"{uid}: road_name must be text or null")
+        for lon, lat in (coords[0][:2], coords[-1][:2]):
+            ends.append(forward.transform(lon, lat))
+        source = f"{segments_path.name} sha256:{digest}"
+        if isinstance(props.get("width_src"), str) and props["width_src"]:
+            source += f"; width_src={props['width_src']}"
+        rows.append({
+            "id": uid, "name": name or None, "length": float(length), "geometry": geometry,
+            "width": None if width is None else float(width), "source": source,
+        })
+
+    groups = _cluster(ends, NODE_TOL)
+    members: dict[int, list[int]] = {}
+    for point, group in enumerate(groups):
+        members.setdefault(group, []).append(point)
+    group_ids: dict[int, str] = {}
+    nodes: list[tuple] = []
+    for group, points in members.items():
+        x = sum(ends[i][0] for i in points) / len(points)
+        y = sum(ends[i][1] for i in points) / len(points)
+        identifier = node_id(x, y)
+        if identifier in group_ids.values():
+            raise RoadDataError(f"{identifier}: two node groups share one ID")
+        group_ids[group] = identifier
+        lon, lat = inverse.transform(x, y)
+        nodes.append((identifier, None, lon, lat))
+
+    segments: list[tuple] = []
+    for index, row in enumerate(rows):
+        start, end = group_ids[groups[2 * index]], group_ids[groups[2 * index + 1]]
+        if start == end:
+            raise RoadDataError(f"{row['id']}: both ends fall on one node")
+        segments.append((row["id"], row["name"], start, end, row["length"], "both",
+                         row["geometry"], row["width"], row["source"]))
+    nodes.sort()
+    segments.sort(key=lambda segment: segment[0])
+    return Network(nodes, segments, digest)
+
+
+def read_vehicles(spec_path: Path = VEHICLE_SPEC, manifest_path: Path = MANIFEST) -> list[tuple]:
+    """판정 기준 차량 1대 → [(id, name, input_width_m, width_basis, source_ref)].
+
+    이름·폭은 발행 사본에서 읽고 발행 manifest의 해시와 대조한다. 숫자를 코드에 다시 적지
+    않는다. 생성 시각은 DB가 정한다.
+    """
+    raw = spec_path.read_bytes()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    published = manifest.get("files", {}).get(spec_path.name, {}).get("sha256")
+    if published != hashlib.sha256(raw).hexdigest():
+        raise RoadDataError("vehicle_spec.json does not match the published manifest sha256")
+    spec = json.loads(raw.decode("utf-8"))
+    name, width = spec.get("kind"), spec.get("width_m")
+    if not isinstance(name, str) or not name:
+        raise RoadDataError("vehicle_spec.json: kind is required")
+    if not _finite(width) or width <= 0:
+        raise RoadDataError("vehicle_spec.json: width_m must be a positive finite number")
+    return [(TEAM_VEHICLE_ID, name, float(width), TEAM_WIDTH_BASIS,
+             "web/data/vehicle_spec.json(정본 sources.yaml vehicle_spec), 팀 임시값(DECISIONS §317)")]
+
+
+# ── DB ───────────────────────────────────────────────────────────
+
+NODE_COLUMNS = ("id", "label", "longitude", "latitude")
+SEGMENT_COLUMNS = ("id", "name", "from_node_id", "to_node_id", "length_m", "direction",
+                   "geometry_json", "reference_width_m", "source_ref")
+VEHICLE_COLUMNS = ("id", "name", "input_width_m", "width_basis", "source_ref")
+
+
+def _fill_table(cursor, schema: str, table: str, columns: tuple[str, ...], rows: list[tuple],
+                *, compare=None) -> tuple[str, int]:
+    """비어 있으면 넣고, 같으면 그대로 두고, 다르면 LoadConflict."""
+    from psycopg import sql
+    from psycopg.types.json import Jsonb
+
+    target = sql.Identifier(schema, table)
+    names = sql.SQL(", ").join(map(sql.Identifier, columns))
+    cursor.execute(sql.SQL("SELECT {} FROM {}").format(names, target))
+    existing = cursor.fetchall()
+    normalize = compare or (lambda row: tuple(row))
+    if existing:
+        if sorted(map(normalize, existing)) != sorted(map(normalize, rows)):
+            raise LoadConflict(f"{schema}.{table} already holds different rows")
+        return "unchanged", len(existing)
+    values = [tuple(Jsonb(v) if isinstance(v, dict) else v for v in row) for row in rows]
+    cursor.executemany(
+        sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
+            target, names, sql.SQL(", ").join(sql.Placeholder() * len(columns))),
+        values,
+    )
+    return "inserted", len(rows)
+
+
+def load(connection, network: Network, vehicles: list[tuple], schemas: tuple[str, ...]) -> list[tuple]:
+    """한 트랜잭션으로 모든 스키마를 채운다. 하나라도 충돌하면 전부 취소된다."""
+    from psycopg import sql
+
+    results = []
+    with connection.transaction():
+        cursor = connection.cursor()
+        for schema in schemas:
+            tables = ("road_node", "road_segment", "vehicle_profile", "road_status")
+            # 동시에 실행한 다른 넣기와 섞이지 않게 표를 잠근다. 조회는 막지 않는다.
+            cursor.execute(sql.SQL("LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE").format(
+                sql.SQL(", ").join(sql.Identifier(schema, t) for t in tables)))
+            results.append((schema, "road_node",
+                            *_fill_table(cursor, schema, "road_node", NODE_COLUMNS, network.nodes)))
+            results.append((schema, "road_segment",
+                            *_fill_table(cursor, schema, "road_segment", SEGMENT_COLUMNS, network.segments)))
+            results.append((schema, "vehicle_profile",
+                            *_fill_table(cursor, schema, "vehicle_profile", VEHICLE_COLUMNS, vehicles,
+                                         compare=tuple)))
+            pairs = [(segment[0], vehicle[0], INITIAL_OBSERVATION)
+                     for segment in network.segments for vehicle in vehicles]
+            # 상태 행은 이후 분석·판단이 버전과 상태를 바꾼다. 도로·차량 쌍만 비교한다.
+            results.append((schema, "road_status", *_fill_table(
+                cursor, schema, "road_status",
+                ("road_segment_id", "vehicle_profile_id", "observation_state"), pairs,
+                compare=lambda row: (row[0], row[1]),
+            )))
+    return results
+
+
+def main(argv: list[str] | None = None) -> int:
+    safe_stdout()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--dry-run", action="store_true", help="자료만 검사하고 DB에 접속하지 않는다")
+    parser.add_argument("--dataset", choices=("all", *DATA_SCHEMAS), default="all")
+    args = parser.parse_args(argv)
+    schemas = DATA_SCHEMAS if args.dataset == "all" else (args.dataset,)
+
+    try:
+        network = build_network()
+        vehicles = read_vehicles()
+    except (RoadDataError, OSError, json.JSONDecodeError) as exc:
+        print(f"event=road_load stage=source outcome=failed error={type(exc).__name__} detail={exc}")
+        return 1
+    print(f"event=road_source nodes={len(network.nodes)} segments={len(network.segments)} "
+          f"vehicles={len(vehicles)} status_rows={len(network.segments) * len(vehicles)} "
+          f"graph_sha256={network.graph_sha256}")
+    if args.dry_run:
+        print("event=road_load outcome=skipped reason=dry_run")
+        return 0
+
+    import psycopg
+
+    from firelane.db_config import local_db_connect_args, password_file, read_password_file
+
+    stage = "password_file"
+    try:
+        password = read_password_file(password_file(ROOT, MIGRATOR_ROLE))
+        stage = "connect"
+        with psycopg.connect(
+            **local_db_connect_args(user=MIGRATOR_ROLE, password=password),
+            options="-c search_path=pg_catalog -c lock_timeout=5000 -c statement_timeout=60000",
+        ) as connection:
+            stage = "validate_target"
+            if connection.execute("SELECT current_database(), current_user").fetchone() != (
+                "firelane", MIGRATOR_ROLE
+            ):
+                print("event=road_load stage=validate_target outcome=failed reason=unexpected_target")
+                return 1
+            connection.commit()
+            stage = "load"
+            for schema, table, outcome, rows in load(connection, network, vehicles, schemas):
+                print(f"event=road_load dataset={schema} table={table} outcome={outcome} rows={rows}")
+    except LoadConflict as exc:
+        print(f"event=road_load stage=load outcome=failed reason=conflict detail={exc}")
+        return 1
+    except (ValueError, psycopg.Error) as exc:
+        sqlstate = getattr(exc, "sqlstate", None) or "unknown"
+        # DB 오류 상세에는 SQL·값이 들어갈 수 있어 종류와 SQLSTATE만 출력한다.
+        print(f"event=road_load stage={stage} outcome=failed error={type(exc).__name__} sqlstate={sqlstate}")
+        return 1
+    print("event=road_load outcome=succeeded")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

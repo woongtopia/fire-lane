@@ -18,10 +18,11 @@ assert.ok(start >= 0 && end > start);
 
 async function fixture({ readyError = null, renderError = null, saveError = null, deferredFrame = false,
   folderError = null, deferredFolder = false, deferredAvailability = false, weather = null, virtualEditor = null,
-  timeControls = null, lighting = null } = {}) {
+  timeControls = null, lighting = null, analysisPanel = null, phaseError = null } = {}) {
   const button = { disabled: true }, folder = { disabled: true }, status = { textContent: "", dataset: {} };
   const saved = [], opened = [], failures = [], frameFaults=[],frameWeather=[];
   const lightingCameras = [], frameCameras = [], metadataRequests = [];
+  const phaseUpdates = [], captureOrder = [];
   let selection = { siteId: "site-14", directionId: "direction-a", settingsStatus: "TRIAL_NOT_FIELD_VERIFIED",
     config: { position: [1, 2], height_m: 5 }, pose: { position: [1, 5, -2] }, camera: { name: "first" } };
   let placements = [{ id: "obstacle-1", center_m: [3, 4], dimensions_m: { length: 2, width: 2, height: 2 } }];
@@ -29,7 +30,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
   const context = {
     $: (id) => ({ "capture-cctv": button, "open-capture-folder": folder, "capture-status": status })[id], failed: false, disposed: false,
     mode: "idle", drag: null, rotatePointerId: null, weatherControls: null, timeControls,
-    virtualCameraEditor: virtualEditor, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
+    virtualCameraEditor: virtualEditor, analysisPanel, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
     listen(target, type, handler) { assert.ok(target === button || target === folder); assert.equal(type, "click"); target.click = handler; },
     cameraOptions: new Map([["direction-a", { number: 14, directionNumber: 1 }],
       ["direction-b", { number: 15, directionNumber: 2 }]]),
@@ -37,8 +38,9 @@ async function fixture({ readyError = null, renderError = null, saveError = null
     state: { snapshot: () => ({ placements: structuredClone(placements) }) },
     site: { kind: "REAL_GIS_REVIEW", version: 1, frame: { units: "m" }, sources: [], bounds: [-1, -1, 10, 10] },
     cameraData: { site_sha256: "a".repeat(64) }, view: { renderer: {}, scene: {}, getGisAppearance: () => "realistic", getWeather:()=>weather,
+      setWeatherPhase(phase,options) { if(phaseError)throw phaseError;phaseUpdates.push({phase,renderFrame:options.renderFrame});captureOrder.push('phase'); },
       getLightingSnapshot(camera) { lightingCameras.push(camera); return lighting; } },
-    buildCaptureMetadata(request) { metadataRequests.push(request); return buildCaptureMetadata(request); },
+    buildCaptureMetadata(request) { captureOrder.push('metadata');metadataRequests.push(request); return buildCaptureMetadata(request); },
     createCctvFaultSimulation,
     readCaptureAvailability: async (_, options) => {
       assert.equal(options.requireRoadMask, true);
@@ -47,6 +49,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
       if (readyError) throw readyError; return { directory: "/tmp/captures" };
     },
     captureCctvFrame: (options) => {
+      captureOrder.push('frame');
       frameFaults.push(options.faultSimulation);
       frameWeather.push(options.weather);
       frameCameras.push(options.camera);
@@ -76,7 +79,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
   context.captureUi.number = 14;
   context.captureUi.siteId = "site-14";
   context.captureUi.directionId = "direction-a";
-  return { button, folder, status, saved, opened, failures, frameFaults, frameWeather, lightingCameras, frameCameras, metadataRequests,
+  return { button, folder, status, saved, opened, failures, frameFaults, frameWeather, lightingCameras, frameCameras, metadataRequests,phaseUpdates,captureOrder,
     changeWeather:value=>{weather=value;}, context, renderCalls: () => renderCalls,
     finishAvailability:()=>resolveAvailability(),
     finishFolder: () => resolveFolder(),
@@ -110,6 +113,35 @@ test("capture uses the original camera and placement snapshot while PNG encoding
   assert.match(f.status.textContent, /저장 완료.*GCTV_14.png/);
   assert.match(f.status.textContent, /GCTV_14_road_mask.png.*촬영 조건 JSON/);
   assert.equal(f.button.disabled, false);
+});
+
+test("analysis receives only successfully saved original PNG and frozen capture conditions", async () => {
+  const received=[];
+  const analysisPanel={setCapture(value){received.push(value);}};
+  const f=await fixture({deferredFrame:true,analysisPanel});
+  const pending=f.context.capture();
+  f.change();
+  assert.equal(received.length,0);
+  f.finishFrame();await pending;
+  assert.equal(received.length,1);
+  assert.equal(received[0].blob,f.saved[0].blob);
+  assert.equal(received[0].metadata,f.saved[0].metadata);
+  assert.equal(received[0].filename,'GCTV_14.png');
+  assert.equal(received[0].metadata.camera.direction_id,'direction-a');
+  assert.equal(received[0].metadata.placement_snapshot.placements.length,1);
+  const failed=await fixture({saveError:new Error('disk full'),analysisPanel});
+  await failed.context.capture();
+  assert.equal(received.length,1,'failed save must not replace the analysis input');
+});
+
+test("analysis panel failure does not misreport a successful file save as capture failure", async () => {
+  const f=await fixture({analysisPanel:{setCapture(){throw new Error('panel failed');}}});
+  await f.context.capture();
+  assert.equal(f.saved.length,1);
+  assert.equal(f.status.dataset.state,'ready');
+  assert.match(f.status.textContent,/저장 완료.*분석 화면 준비 실패/);
+  assert.doesNotMatch(f.status.textContent,/촬영 저장 실패/);
+  assert.equal(f.button.disabled,false);
 });
 
 test("switching direction at the same GCTV preserves the first capture identity and uses the next direction on the next capture", async () => {
@@ -320,10 +352,31 @@ test('날씨 종류·강도·강수 순간은 촬영 JSON과 RGB에 동일하게
   const f=await fixture({deferredFrame:true,weather:rain});
   const pending=f.context.capture();
   assert.deepEqual(f.frameWeather[0],rain);
+  assert.deepEqual(f.phaseUpdates,[{phase:4.25,renderFrame:false}]);
+  assert.deepEqual(f.captureOrder,['phase','metadata','frame']);
   f.changeWeather(describeWeather({mode:'snow',strength:.4,phase_s:1}));
   f.finishFrame();await pending;
   assert.deepEqual(f.saved[0].metadata.weather,rain);
   assert.equal(f.saved[0].metadata.weather.mask_semantics,'GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED');
+});
+
+test('촬영 위상 동기화가 실패하면 어긋난 RGB·JSON을 생성하거나 저장하지 않는다',async()=>{
+  const rain=describeWeather({mode:'rain',strength:.5,phase_s:6.2});
+  const f=await fixture({weather:rain,phaseError:new Error('잔물결 위상 적용 실패')});
+  await f.context.capture();
+  assert.equal(f.renderCalls(),0);assert.equal(f.saved.length,0);assert.equal(f.metadataRequests.length,0);
+  assert.match(f.status.textContent,/잔물결 위상 적용 실패/);assert.equal(f.button.disabled,false);
+});
+
+test('촬영은 대기 상태로 고정한 최신 controls 위상을 낮은 빈도의 도로 렌더 위상에 맞춘다',async()=>{
+  const stale=describeWeather({mode:'rain',strength:.5,phase_s:3.2});
+  const snapshot=describeWeather({mode:'rain',strength:.5,phase_s:3.35});
+  const f=await fixture({weather:stale});let busy=false;
+  f.context.weatherControls={setBusy(value){busy=value;},getSnapshot(){assert.equal(busy,true);return snapshot;}};
+  await f.context.capture();
+  assert.deepEqual(f.phaseUpdates,[{phase:3.35,renderFrame:false}]);
+  assert.equal(f.saved[0].metadata.weather.phase_s,3.35);assert.equal(f.frameWeather[0].phase_s,3.35);
+  assert.equal(busy,false);
 });
 
 function nightLighting() {

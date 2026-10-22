@@ -22,8 +22,10 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import AliasChoices
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import JSONResponse
+from starlette.types import Scope
 
 from contracts.api_v1 import ERROR_STATUS
+from firelane_api import audit
 
 # 요청 번호를 담는 ASGI scope 키. app.RequestContextMiddleware가 채운다.
 REQUEST_ID_SCOPE_KEY = "firelane.request_id"
@@ -83,13 +85,17 @@ def error_response(
     *,
     fields: Mapping[str, object] | None = None,
     headers: Mapping[str, str] | None = None,
+    scope: Scope | None = None,
 ) -> JSONResponse:
-    """공통 오류 응답. 상태 코드는 code로 정한다."""
-    return JSONResponse(
+    """공통 오류 응답. 요청 로그에는 계약에 있는 code만 남긴다."""
+    response = JSONResponse(
         error_body(request_id, code, message, fields),
         status_code=ERROR_STATUS[code],
         headers=dict(headers or {}),
     )
+    if scope is not None:
+        scope.setdefault(audit.AUDIT_SCOPE_KEY, {})["reason"] = code
+    return response
 
 
 def request_id_of(request: Request) -> str:
@@ -126,7 +132,8 @@ def _field_message(error: Mapping[str, Any]) -> str:
 async def _api_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, ApiError)
     return error_response(
-        request_id_of(request), exc.code, exc.message, fields=exc.fields, headers=exc.headers
+        request_id_of(request), exc.code, exc.message, fields=exc.fields, headers=exc.headers,
+        scope=request.scope,
     )
 
 
@@ -141,16 +148,21 @@ async def _validation_error(request: Request, exc: Exception) -> JSONResponse:
                 request_id,
                 "malformed_request",
                 message,
+                scope=request.scope,
             )
         if tuple(error.get("loc", ())) == ("body",) and error.get("type") in {
             "missing", "model_attributes_type", "model_type", "dict_type"
         }:
-            return error_response(request_id, "malformed_request", "JSON 객체 본문이 필요합니다.")
+            return error_response(
+                request_id, "malformed_request", "JSON 객체 본문이 필요합니다.", scope=request.scope,
+            )
     fields: dict[str, str] = {}
     for error in errors:
         location = _safe_location(request, error)
         fields.setdefault(location, _field_message(error))
-    return error_response(request_id, "invalid_input", "입력값을 확인해 주세요.", fields=fields)
+    return error_response(
+        request_id, "invalid_input", "입력값을 확인해 주세요.", fields=fields, scope=request.scope,
+    )
 
 
 def _safe_location(request: Request, error: Mapping[str, Any]) -> str:
@@ -220,7 +232,7 @@ async def _http_error(request: Request, exc: Exception) -> JSONResponse:
     headers = {}
     if exc.status_code == 405 and exc.headers and "Allow" in exc.headers:
         headers["Allow"] = exc.headers["Allow"]
-    return error_response(request_id_of(request), code, message, headers=headers)
+    return error_response(request_id_of(request), code, message, headers=headers, scope=request.scope)
 
 
 def install_error_handlers(app: FastAPI) -> None:

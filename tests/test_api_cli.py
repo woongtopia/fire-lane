@@ -2,7 +2,15 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
+import http.server
+import io
 import json
+import os
+import socket
+import threading
+import urllib.error
+from types import SimpleNamespace
 
 import psycopg
 import pytest
@@ -22,6 +30,7 @@ from firelane_api.storage import StorageUnavailable
 def isolated_storage_environment(monkeypatch):
     """PC의 S3 실행 설정을 검사에 섞지 않는다. 실제 AWS 설정은 읽지 않는다."""
     monkeypatch.delenv("FIRELANE_STORAGE_CONFIG", raising=False)
+    monkeypatch.delenv("FIRELANE_MODEL_HEALTH_CHECK", raising=False)
 
 
 def test_default_connection_keeps_local_api_account_and_authentication(tmp_path, monkeypatch):
@@ -106,7 +115,7 @@ def test_cli_connects_container_settings_to_health_and_request_storage(
     monkeypatch.setattr(
         cli, "load_object_storage", lambda *args: pytest.fail("S3 설정 생략 시 클라이언트 생성"),
     )
-    monkeypatch.setattr(uvicorn, "run", lambda app, **options: server_calls.append((app, options)))
+    monkeypatch.setattr(cli, "serve", lambda app, host, port: server_calls.append((app, {"host": host, "port": port})))
 
     assert cli.main([
         "--token-file", str(config), "--host", "0.0.0.0", "--port", "8765",
@@ -118,7 +127,7 @@ def test_cli_connects_container_settings_to_health_and_request_storage(
     assert probe_calls == [factory]
     assert executor_calls == [(factory, {"claim_timeout_ms": 1234})]
     app, options = server_calls[0]
-    assert options == {"host": "0.0.0.0", "port": 8765, "access_log": False}
+    assert options == {"host": "0.0.0.0", "port": 8765}
     assert app.state.idempotency_executor is executor
     assert app.state.object_storage is None
     status, health = app.state.health_service.check()
@@ -140,7 +149,7 @@ def test_cli_rejects_invalid_addresses_before_server_start(tmp_path, monkeypatch
         cli, "FileTokenRegistry", lambda path: pytest.fail("잘못된 연결 설정으로 인증 설정 읽기"),
     )
     monkeypatch.setattr(
-        uvicorn, "run", lambda *args, **kwargs: pytest.fail("잘못된 설정으로 서버 시작"),
+        cli, "serve", lambda *args, **kwargs: pytest.fail("잘못된 설정으로 서버 시작"),
     )
     with pytest.raises(SystemExit) as result:
         cli.main([
@@ -165,7 +174,13 @@ def test_cli_passes_selected_storage_file_and_existing_db_factory(
             "FIRELANE_STORAGE_CONFIG",
             str(environment_file) if storage_environment == "selected" else storage_environment,
         )
-    storage = object()
+    bucket_checks = []
+
+    def check_bucket():
+        bucket_checks.append(True)
+        return "ready"
+
+    storage = SimpleNamespace(store=SimpleNamespace(check_bucket=check_bucket))
     factory = lambda: pytest.fail("CLI 설정 연결 검사에서 실제 DB 연결")
     storage_calls = []
     server_calls = []
@@ -177,7 +192,7 @@ def test_cli_passes_selected_storage_file_and_existing_db_factory(
     monkeypatch.setattr(cli, "local_connection_factory", lambda **_: factory)
     monkeypatch.setattr(cli, "load_object_storage", load_storage)
     monkeypatch.setattr(cli, "postgres_probe", lambda _: lambda: "ready")
-    monkeypatch.setattr(uvicorn, "run", lambda app, **_: server_calls.append(app))
+    monkeypatch.setattr(cli, "serve", lambda app, *_: server_calls.append(app))
 
     args = ["--token-file", str(token_file), "--idempotency-wait-ms", "1234"]
     if explicit_path:
@@ -186,10 +201,15 @@ def test_cli_passes_selected_storage_file_and_existing_db_factory(
     assert storage_calls == [(storage_file if explicit_path else environment_file, factory)]
     app = server_calls[0]
     assert app.state.object_storage is storage
+    # 설정 주입만으로 ready로 정하지 않고, health 조회 때 같은 저장소를 확인한다.
+    assert bucket_checks == []
     status, health = app.state.health_service.check()
-    # 서비스 주입은 실제 S3 준비 상태 확인을 대신하지 않는다.
+    assert bucket_checks == [True]
     assert status == 503
-    assert health["dependencies"]["storage"] == "unknown"
+    assert health["dependencies"] == {
+        "api": "ready", "db": "ready", "storage": "ready",
+        "worker": "unknown", "model": "unknown",
+    }
 
 
 @pytest.mark.parametrize("exception", [
@@ -214,7 +234,7 @@ def test_cli_storage_failure_prevents_server_start_without_printing_raw_error(
     monkeypatch.setattr(cli, "local_connection_factory", lambda **_: lambda: None)
     monkeypatch.setattr(cli, "load_object_storage", load_storage)
     monkeypatch.setattr(
-        uvicorn, "run", lambda *args, **kwargs: pytest.fail("실패한 S3 설정으로 서버 시작"),
+        cli, "serve", lambda *args, **kwargs: pytest.fail("실패한 S3 설정으로 서버 시작"),
     )
     with pytest.raises(SystemExit) as caught:
         cli.main([
@@ -224,6 +244,7 @@ def test_cli_storage_failure_prevents_server_start_without_printing_raw_error(
     assert caught.value.code == 2
     output = capsys.readouterr()
     assert "API 설정을 확인" in output.err
+    assert "storage_config" in output.err
     assert "synthetic-secret" not in output.out + output.err
 
 
@@ -239,9 +260,206 @@ def test_cli_rejects_whitespace_storage_environment_before_storage_or_server_sta
         cli, "load_object_storage", lambda *args: pytest.fail("공백만 있는 설정 경로로 S3 연결"),
     )
     monkeypatch.setattr(
-        uvicorn, "run", lambda *args, **kwargs: pytest.fail("공백만 있는 설정으로 서버 시작"),
+        cli, "serve", lambda *args, **kwargs: pytest.fail("공백만 있는 설정으로 서버 시작"),
     )
     with pytest.raises(SystemExit) as caught:
         cli.main(["--token-file", str(token_file), "--idempotency-wait-ms", "1234"])
     assert caught.value.code == 2
-    assert "API 설정을 확인" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "API 설정을 확인" in err and "storage_path" in err
+
+
+# --- 시작 단계 안내와 같은 포트 중복 실행 차단(#256, #217 R11) ---------------------
+
+def _listener(option: str) -> socket.socket:
+    """옛 개발 서버처럼 127.0.0.1의 빈 포트에 바로 응답 대기하는 소켓."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if option == "reuseaddr":
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(("127.0.0.1", 0))
+    sock.listen(5)
+    return sock
+
+
+@pytest.mark.parametrize("option", ["reuseaddr", "default"])
+def test_existing_server_on_same_port_blocks_new_api(option):
+    """Windows에서 SO_REUSEADDR 서버 위에 두 번째 서버가 바인딩되던 R11을 재현해 막는다."""
+    old = _listener(option)
+    port = old.getsockname()[1]
+    try:
+        with pytest.raises(cli.PortInUseError) as caught:
+            cli.bind_listener("127.0.0.1", port)
+        assert caught.value.port == port
+        assert caught.value.listener in {"unknown_listener", "other_http_server"}
+    finally:
+        old.close()
+
+
+class _RaisingOpener:
+    def __init__(self, error):
+        self.error = error
+
+    def open(self, url, timeout=None):
+        raise self.error
+
+
+class _BrokenBody(io.BytesIO):
+    def read(self, *args):
+        raise http.client.IncompleteRead(b"")
+
+
+@pytest.mark.parametrize("make_error", [
+    # SSH·TLS처럼 HTTP가 아닌 응답의 상태 줄. 실제 소켓으로 재현하면 연결 리셋(OSError)이
+    # 먼저 올 수 있어 수정 전 코드도 통과하므로 예외를 직접 일으킨다.
+    lambda: http.client.BadStatusLine("SSH-2.0-OpenSSH_9.6"),
+    # 오류 응답의 본문을 읽다 끊긴 경우. HTTPError 처리 안의 read도 같은 안내로 끝나야 한다.
+    lambda: urllib.error.HTTPError("http://127.0.0.1/", 400, "Bad Request", None, _BrokenBody()),
+], ids=["bad_status_line", "error_body_cut"])
+def test_non_http_reply_on_port_is_reported_instead_of_traceback(monkeypatch, make_error):
+    old = _listener("default")  # 연결 확인만 통과시키는 대기 소켓
+    monkeypatch.setattr(cli.urllib.request, "build_opener", lambda *handlers: _RaisingOpener(make_error()))
+    try:
+        assert cli.existing_listener(old.getsockname()[1]) == "unknown_listener"
+        with pytest.raises(cli.PortInUseError) as caught:
+            cli.bind_listener("127.0.0.1", old.getsockname()[1])
+        assert caught.value.listener == "unknown_listener"
+    finally:
+        old.close()
+
+
+def test_free_port_is_bound_exclusively_on_windows():
+    probe = socket.socket()
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    sock = cli.bind_listener("127.0.0.1", port)
+    try:
+        assert sock.getsockname() == ("127.0.0.1", port)
+        if os.name == "nt":
+            assert sock.getsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE) == 1
+            # 배타 바인딩 뒤에는 옛 방식(SO_REUSEADDR)의 두 번째 서버도 같은 주소를 잡지 못한다.
+            second = socket.socket()
+            second.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            with pytest.raises(OSError):
+                second.bind(("127.0.0.1", port))
+            second.close()
+    finally:
+        sock.close()
+
+
+class _Responder(http.server.BaseHTTPRequestHandler):
+    status = 200
+    body = b"{}"
+    request_id = None
+
+    def do_GET(self):
+        self.send_response(self.status)
+        if self.request_id:
+            self.send_header("X-Request-Id", self.request_id)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(self.body)
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.mark.parametrize(("status", "body", "request_id", "expected"), [
+    (401, b'{"error": {"code": "authentication_required"}}', "req-0123", "firelane_api"),
+    (401, b'{"error": {"code": "authentication_required"}}', None, "other_http_server"),
+    (404, b"not found", None, "other_http_server"),
+])
+def test_existing_listener_identifies_common_api_by_unauthenticated_health(
+    status, body, request_id, expected,
+):
+    handler = type("Handler", (_Responder,), {"status": status, "body": body, "request_id": request_id})
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        assert cli.existing_listener(server.server_address[1]) == expected
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_port_conflict_stops_without_touching_existing_server(tmp_path, monkeypatch, capsys):
+    token_file = tmp_path / "tokens.json"
+    token_file.write_text('{"tokens": []}', encoding="utf-8")
+    monkeypatch.setattr(cli, "local_connection_factory", lambda **_: lambda: None)
+    old = _listener("reuseaddr")
+    port = old.getsockname()[1]
+    try:
+        with pytest.raises(SystemExit) as caught:
+            cli.main(["--token-file", str(token_file), "--idempotency-wait-ms", "1000",
+                      "--port", str(port)])
+        assert caught.value.code == 2
+        err = capsys.readouterr().err
+        assert f"event=api_start outcome=failed stage=port reason=port_in_use port={port}" in err
+        assert "종료하지 않았습니다" in err and "Get-NetTCPConnection" in err
+        # 기존 서버는 그대로 연결을 받는다.
+        socket.create_connection(("127.0.0.1", port), timeout=1).close()
+    finally:
+        old.close()
+
+
+def test_serve_passes_checked_socket_and_disables_raw_access_log(monkeypatch):
+    calls = {}
+    sentinel = object()
+    monkeypatch.setattr(cli, "bind_listener", lambda host, port: sentinel)
+
+    class Server:
+        def __init__(self, config):
+            calls["config"] = config
+
+        def run(self, sockets):
+            calls["sockets"] = sockets
+
+    monkeypatch.setattr(uvicorn, "Server", Server)
+    monkeypatch.setattr(uvicorn, "Config", lambda app, **options: options)
+    cli.serve(object(), "0.0.0.0", 8765)
+    assert calls == {"config": {"host": "0.0.0.0", "port": 8765, "access_log": False},
+                     "sockets": [sentinel]}
+
+
+def test_startup_reports_failed_stage_without_paths(tmp_path, monkeypatch, capsys):
+    secret_named = tmp_path / "SECRET_TOKENS.json"
+    with pytest.raises(SystemExit):
+        cli.main(["--token-file", str(secret_named), "--idempotency-wait-ms", "1000"])
+    err = capsys.readouterr().err
+    assert "stage=token_file" in err and "api_tokens.py list" in err
+    assert "SECRET_TOKENS" not in err
+
+
+
+def test_bad_db_password_file_keeps_api_start_and_reports_db_unavailable(tmp_path, monkeypatch, capsys):
+    """DB 비밀번호 파일은 연결할 때 읽는다. 없거나 틀려도 401·health를 낼 수 있게 시작한다."""
+    token_file = tmp_path / "tokens.json"
+    token_file.write_text('{"tokens": []}', encoding="utf-8")
+    password = tmp_path / "SECRET_PASSWORD.txt"
+    password.write_bytes(b"short\r\n")
+    apps = []
+    monkeypatch.setattr(cli, "serve", lambda app, *_: apps.append(app))
+    assert cli.main(["--token-file", str(token_file), "--idempotency-wait-ms", "1000",
+                     "--db-password-file", str(password)]) == 0
+    status, health = apps[0].state.health_service.check()
+    assert status == 503 and health["dependencies"]["db"] == "unavailable"
+    output = capsys.readouterr()
+    assert "SECRET_PASSWORD" not in output.out + output.err and "short" not in output.out + output.err
+
+
+def test_feature_router_mistake_is_named_for_the_developer(tmp_path, monkeypatch, capsys):
+    from fastapi import APIRouter
+
+    token_file = tmp_path / "tokens.json"
+    token_file.write_text('{"tokens": []}', encoding="utf-8")
+    monkeypatch.setattr(cli, "local_connection_factory", lambda **_: lambda: None)
+    real_create_app = cli.create_app
+    monkeypatch.setattr(cli, "create_app", lambda **kwargs: real_create_app(
+        **kwargs, feature_routers=[APIRouter(prefix="/photos")]))
+    monkeypatch.setattr(cli, "serve", lambda *args: pytest.fail("잘못된 라우터로 서버 시작"))
+    with pytest.raises(SystemExit) as caught:
+        cli.main(["--token-file", str(token_file), "--idempotency-wait-ms", "1000"])
+    assert caught.value.code == 2
+    err = capsys.readouterr().err
+    assert "stage=app" in err and "api_router()" in err

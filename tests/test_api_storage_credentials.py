@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import os
 from contextlib import ExitStack
+from datetime import UTC, datetime, timedelta
 
 import boto3
 import pytest
 from botocore.exceptions import ConfigParseError, PartialCredentialsError, ProfileNotFound
 from botocore.httpsession import URLLib3Session
 from botocore.stub import Stubber
+from botocore.utils import InstanceMetadataFetcher
 
 from firelane_api.s3 import s3_client_from_environment
 from firelane_api.storage import StorageUnavailable
@@ -43,10 +45,10 @@ def isolated_credentials(monkeypatch, tmp_path):
     return credentials
 
 
-def build_client():
+def build_client(profile_name=PROFILE):
     # 제한시간/횟수는 합성 시험 조건이며 운영 기본값이 아니다.
     return s3_client_from_environment(
-        profile_name=PROFILE, expected_account_id=ACCOUNT, region="ap-northeast-2",
+        profile_name=profile_name, expected_account_id=ACCOUNT, region="ap-northeast-2",
         connect_timeout_s=2, read_timeout_s=3, total_attempts=1,
     )
 
@@ -78,6 +80,70 @@ def test_temporary_profile_session_token_is_preserved_through_account_check(monk
             assert calls == ["sts", "s3"]
         finally:
             s3.close()
+
+
+@pytest.fixture
+def instance_role_credentials(monkeypatch, isolated_credentials):
+    calls = []
+
+    def retrieve(fetcher):
+        calls.append(fetcher)
+        return {
+            "role_name": "synthetic-instance-role",
+            "access_key": ACCESS_KEY,
+            "secret_key": SECRET_KEY,
+            "token": SESSION_TOKEN,
+            "expiry_time": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
+        }
+
+    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "false")
+    monkeypatch.setattr(InstanceMetadataFetcher, "retrieve_iam_role_credentials", retrieve)
+    return calls
+
+
+@pytest.mark.parametrize("identity_account", [ACCOUNT, "210987654321"])
+def test_instance_role_credentials_check_account_before_s3(
+    monkeypatch, instance_role_credentials, identity_account,
+):
+    original_client = boto3.session.Session.client
+    calls = []
+    with ExitStack() as stack:
+        def client(session, service_name, *args, **kwargs):
+            calls.append(service_name)
+            result = original_client(session, service_name, *args, **kwargs)
+            credentials = result._request_signer._credentials
+            assert credentials.method == "iam-role"
+            frozen = credentials.get_frozen_credentials()
+            assert frozen.access_key == ACCESS_KEY
+            assert frozen.secret_key == SECRET_KEY
+            assert frozen.token == SESSION_TOKEN
+            if service_name == "sts":
+                stubber = Stubber(result)
+                stubber.add_response("get_caller_identity", {
+                    "UserId": "SYNTHETICROLE:synthetic-instance",
+                    "Account": identity_account,
+                    "Arn": (
+                        f"arn:aws:sts::{identity_account}:"
+                        "assumed-role/synthetic-instance-role/synthetic-instance"
+                    ),
+                }, {})
+                stack.enter_context(stubber)
+                stack.callback(stubber.assert_no_pending_responses)
+            return result
+
+        monkeypatch.setattr(boto3.session.Session, "client", client)
+        if identity_account != ACCOUNT:
+            with pytest.raises(StorageUnavailable) as caught:
+                build_client(profile_name=None)
+            assert caught.value.reason == "account_mismatch"
+            assert calls == ["sts"]
+        else:
+            s3 = build_client(profile_name=None)
+            try:
+                assert calls == ["sts", "s3"]
+            finally:
+                s3.close()
+        assert len(instance_role_credentials) == 1
 
 
 @pytest.mark.parametrize("error_code", ["ExpiredToken", "InvalidClientTokenId", "AccessDenied"])

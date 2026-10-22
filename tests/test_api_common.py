@@ -23,6 +23,7 @@ from contracts.api_v1 import API_PREFIX, ERROR_STATUS, OPERATE, REQUEST_ID_HEADE
 from firelane_api import audit
 from firelane_api.app import create_app
 from firelane_api.auth import TokenRegistry
+from firelane_api.errors import ApiError
 from firelane_api.routing import api_router
 from firelane_api.validation import ClientRunId, FiniteFloat, RequestModel, UtcDateTime
 
@@ -400,6 +401,60 @@ def test_each_request_leaves_one_audit_line(client, caplog):
     assert lines[0].startswith("event=api_request ")
     assert f"route={API_PREFIX}/_test/echo" in lines[0]
     assert "method=POST" in lines[0] and "status=200" in lines[0]
+    assert "reason=" not in lines[0]
+
+
+def test_same_status_errors_keep_distinct_safe_codes_in_request_log(caplog):
+    caplog.set_level(logging.INFO, logger=audit.AUDIT_LOGGER)
+    failure_router = api_router(permission=OPERATE)
+    failure = {"code": "policy_unresolved"}
+
+    @failure_router.get("/_test/conflict")
+    def conflict():
+        raise ApiError(
+            failure["code"], "synthetic-secret-message",
+            fields={"synthetic-secret-field": "synthetic-secret-value"},
+        )
+
+    with TestClient(
+        create_app(token_registry=test_registry(), feature_routers=[failure_router]),
+        headers={"Authorization": "Bearer common-test-token", "X-Dataset-Id": "real"},
+    ) as client:
+        for code in ("policy_unresolved", "storage_unavailable"):
+            failure["code"] = code
+            response = client.get(f"{API_PREFIX}/_test/conflict")
+            error = assert_error(response, code)
+            lines = [record.getMessage() for record in caplog.records
+                     if record.name == audit.AUDIT_LOGGER
+                     and f"request_id={error['request_id']}" in record.getMessage()]
+            assert len(lines) == 1
+            assert lines[0].startswith("event=api_request ")
+            assert "status=409" in lines[0] and f"reason={code}" in lines[0]
+    assert "synthetic-secret" not in caplog.text
+
+
+@pytest.mark.parametrize("method, path, kwargs, code", [
+    ("GET", "/nowhere", {}, "not_found"),
+    ("GET", "/_test/echo", {}, "method_not_allowed"),
+    ("POST", "/_test/echo", {"json": {**VALID, "width_m": "synthetic-secret-input"}}, "invalid_input"),
+    ("POST", "/_test/echo", {"content": b"{", "headers": {"Content-Type": "application/json"}},
+     "malformed_request"),
+    ("POST", "/_test/echo", {"json": []}, "malformed_request"),
+    ("POST", "/_test/echo", {"json": VALID, "headers": {"Authorization": "Bearer missing"}},
+     "authentication_required"),
+    ("GET", "/_test/boom", {}, "internal_error"),
+])
+def test_common_failure_paths_add_only_safe_code_to_request_log(client, caplog, method, path, kwargs, code):
+    caplog.set_level(logging.INFO, logger=audit.AUDIT_LOGGER)
+    response = client.request(method, f"{API_PREFIX}{path}", **kwargs)
+    error = assert_error(response, code)
+    lines = [record.getMessage() for record in caplog.records
+             if record.name == audit.AUDIT_LOGGER
+             and record.getMessage().startswith("event=api_request ")
+             and f"request_id={error['request_id']}" in record.getMessage()]
+    assert len(lines) == 1
+    assert f"reason={code}" in lines[0]
+    assert "synthetic-secret" not in caplog.text
 
 
 def test_audit_line_keeps_only_known_keys_in_ascii():
@@ -453,6 +508,10 @@ def test_exception_after_response_start_does_not_leak_through_server_traceback(c
     assert "synthetic-late-secret-credential" not in rendered
     assert "request_id=req-" in rendered
     assert "event=api_error" in rendered
+    request_events = [record.getMessage() for record in caplog.records
+                      if record.getMessage().startswith("event=api_request ")]
+    assert len(request_events) == 1
+    assert "status=200" in request_events[0] and "reason=internal_error" in request_events[0]
 
 
 class _BrokenHandler(logging.Handler):

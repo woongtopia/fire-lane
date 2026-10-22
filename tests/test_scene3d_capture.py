@@ -482,6 +482,88 @@ def test_metadata_omission_is_explicitly_an_empty_object(tmp_path, payload):
     assert metadata["metadata"] == {}
 
 
+@pytest.mark.parametrize("location", ["root", "gctv"])
+def test_windows_capture_rechecks_a_transient_resolved_path_prefix(tmp_path, monkeypatch, payload, png_bytes, location):
+    directory = tmp_path / "captures"
+    store = CaptureStore(directory)
+    target = directory if location == "root" else directory / "GCTV3"
+    original_resolve = Path.resolve
+    resolutions = []
+
+    def resolve(path, *args, **kwargs):
+        if path == target:
+            resolutions.append(path)
+            if len(resolutions) == 1:
+                # Windows can retain this prefix when another writer creates the folder mid-resolve.
+                return Path("\\\\?\\" + str(path))
+        return original_resolve(path, *args, **kwargs)
+
+    monkeypatch.setattr(capture, "os", SimpleNamespace(name="nt", fsync=os.fsync))
+    monkeypatch.setattr(Path, "resolve", resolve)
+    result = store.save(payload)
+    assert len(resolutions) == 2
+    assert (directory / result["relative_path"]).read_bytes() == png_bytes
+    assert {path.name for path in tmp_path.iterdir()} == {"captures"}
+
+
+@pytest.mark.parametrize("location", ["root", "gctv"])
+@pytest.mark.parametrize("mismatch", ["outside", "extended-prefix"])
+def test_windows_capture_rejects_a_persistent_resolved_path_mismatch(tmp_path, monkeypatch, payload, location, mismatch):
+    directory, outside = tmp_path / "captures", tmp_path / "outside"
+    outside.mkdir()
+    existing = outside / "existing.txt"
+    existing.write_bytes(b"preserved")
+    store = CaptureStore(directory)
+    target = directory if location == "root" else directory / "GCTV3"
+    unexpected = outside if mismatch == "outside" else Path("\\\\?\\" + str(target))
+    original_resolve = Path.resolve
+    resolutions = []
+
+    def resolve(path, *args, **kwargs):
+        if path == target:
+            resolutions.append(path)
+            return unexpected
+        return original_resolve(path, *args, **kwargs)
+
+    monkeypatch.setattr(capture, "os", SimpleNamespace(name="nt", fsync=os.fsync))
+    monkeypatch.setattr(Path, "resolve", resolve)
+    expect_error(403, lambda: store.save(payload))
+    assert len(resolutions) == 2
+    assert not directory.exists()
+    assert list(outside.iterdir()) == [existing]
+    assert existing.read_bytes() == b"preserved"
+
+
+@pytest.mark.parametrize("location", ["root", "gctv"])
+@pytest.mark.parametrize("symlink_check", [1, 2])
+def test_windows_capture_rejects_symlinks_on_either_path_check(tmp_path, monkeypatch, payload, location, symlink_check):
+    directory = tmp_path / "captures"
+    store = CaptureStore(directory)
+    target = directory if location == "root" else directory / "GCTV3"
+    original_resolve, original_is_symlink = Path.resolve, Path.is_symlink
+    resolutions, link_checks = [], []
+
+    def resolve(path, *args, **kwargs):
+        if path == target:
+            resolutions.append(path)
+            return Path("\\\\?\\" + str(path))
+        return original_resolve(path, *args, **kwargs)
+
+    def is_symlink(path):
+        if path == target:
+            link_checks.append(path)
+            return len(link_checks) == symlink_check
+        return original_is_symlink(path)
+
+    monkeypatch.setattr(capture, "os", SimpleNamespace(name="nt", fsync=os.fsync))
+    monkeypatch.setattr(Path, "resolve", resolve)
+    monkeypatch.setattr(Path, "is_symlink", is_symlink)
+    expect_error(403, lambda: store.save(payload))
+    assert len(link_checks) == symlink_check
+    assert len(resolutions) == symlink_check - 1
+    assert not directory.exists()
+
+
 def test_a_gctv_symlink_cannot_write_outside_the_capture_directory(tmp_path, payload):
     directory, outside = tmp_path / "captures", tmp_path / "outside"
     directory.mkdir(); outside.mkdir()

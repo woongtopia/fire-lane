@@ -12,7 +12,7 @@ const {S} = await import("../web/js/state.js");
 const {bindMarkerPopups} = await import("../web/js/layers/markers.js");
 const {CONFIG:signConfig} = await import("../web/js/config-access.js");
 const {addSigns,placeSigns,setCctvSignHighlight} = await import("../web/js/layers/signs.js");
-const {CCTV_SELECTED_COLOR} = await import("../web/js/icons/cctv.js");
+const {CCTV_SELECTED_COLOR,makeCctvImage,makeCctvSelectedImage,getCctvIconUrl} = await import("../web/js/icons/cctv.js");
 const manifest = JSON.parse(read("demo-photo-sites.json"));
 
 test("실제 사진 목록은 고유한 CCTV 설치 지점과 파일명에 연결된다",() => {
@@ -115,6 +115,51 @@ test("라이트·다크의 CCTV와 다른 시설 팝업은 도로폭 정보창�
       assert.equal(color(".pop-details dd"),color("#tip dd"));
       assert.equal(color("#other-facility"),color("#tip"));
     } finally { dom.window.close(); }
+  }
+});
+
+test("목록 CCTV 아이콘은 기본·선택 모두 지도와 같은 그림·색상을 쓰고 각각 재사용한다",() => {
+  const previous=globalThis.document,canvases=[];
+  globalThis.document={createElement(tag){
+    assert.equal(tag,"canvas");
+    const canvas={width:0,height:0,commands:[],exports:0};
+    const context=new Proxy({}, {
+      get:(_target,key)=>(...args)=>canvas.commands.push([key,...args]),
+      set(_target,key,value){canvas.commands.push([key,value]);return true;},
+    });
+    canvas.getContext=type=>{assert.equal(type,"2d");return context;};
+    canvas.toDataURL=type=>{
+      assert.equal(type,"image/png"); canvas.exports++;
+      return `data:image/png;base64,${Buffer.from(JSON.stringify(canvas.commands)).toString("base64")}`;
+    };
+    canvases.push(canvas);
+    return canvas;
+  }};
+  try {
+    const urls=[];
+    for(const selected of [false,true]){
+      const mapImage=selected ? makeCctvSelectedImage() : makeCctvImage();
+      const url=getCctvIconUrl({selected}),listImage=canvases.at(-1);
+      urls.push(url);
+      assert.match(url,/^data:image\/png;base64,/);
+      assert.deepEqual([listImage.width,listImage.height],[mapImage.width,mapImage.height]);
+      assert.deepEqual(listImage.commands,mapImage.commands,
+        "목록용 도형이나 색상을 별도로 만들지 않고 지도 painter를 그대로 쓴다");
+      assert.equal(listImage.commands.find(([key])=>key==="fillStyle")[1],
+        selected ? CCTV_SELECTED_COLOR : signConfig.cctvCov.colorDark);
+      assert.equal(getCctvIconUrl({selected}),url);
+      assert.equal(canvases.length,selected ? 4 : 2,"반복 목록 갱신은 추가 Canvas를 만들지 않는다");
+      assert.equal(listImage.exports,1,"동일 PNG를 반복 인코딩하지 않는다");
+    }
+    assert.notEqual(urls[0],urls[1],"선택·해제는 서로 다른 색상의 아이콘을 반환한다");
+    assert.equal(getCctvIconUrl(),urls[0],"옵션 없는 기존 호출은 기본 아이콘을 유지한다");
+    assert.equal(canvases.length,4,"기본·선택 왕복에서도 두 캐시를 유지한다");
+    const withoutColors=canvas=>canvas.commands.filter(([key])=>key!=="fillStyle");
+    assert.deepEqual(withoutColors(canvases[1]),withoutColors(canvases[3]),
+      "선택 색이 바뀌어도 CCTV 형상과 위치는 동일하다");
+  } finally {
+    if(previous===undefined) delete globalThis.document;
+    else globalThis.document=previous;
   }
 });
 

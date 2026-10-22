@@ -1,8 +1,13 @@
 /* 검수한 공개 사진 연결을 기본 GIS와 데모에서 공유한다. 지도 부팅은 기다리지 않는다. */
 import {S} from "../state.js";
 import {createCctvPhotoViewer} from "./cctv-photos.js";
+import {clipRoadsToCctvRadius} from "./cctv-road-coverage.js";
 import {setCctvSignHighlight} from "../layers/signs.js";
-import {setPhotoRoadHighlight} from "../layers/photo-road.js";
+import {setPhotoRoadHighlight,setNearbyCctvRoadHighlight} from "../layers/photo-road.js";
+
+const CCTV_FOCUS_ZOOM = 17;
+const validCoordinates = coordinates => Array.isArray(coordinates) && coordinates.length === 2 &&
+  coordinates.every(Number.isFinite) && Math.abs(coordinates[0]) <= 180 && Math.abs(coordinates[1]) <= 90;
 
 // 사진창을 열어 둔 채 사이드 패널과 겹치지 않는 지도 영역에 설치 지점을 놓는다.
 function visibleMapOffset(map){
@@ -30,13 +35,18 @@ function visibleMapOffset(map){
     (target.top+target.bottom-box.top-box.bottom)/2] : [0,0];
 }
 
-export function createCctvPhotoSupport({review=null}={}){
+export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="photo",getNearbyRoads=null}={}){
   const controller = new AbortController();
   let viewer = null, map = null, destroyed = false;
-  let highlightedSiteId = null, currentPhoto = null;
+  let highlightedSiteId = null, currentPhoto = null, nearbyRoadCoverage = null;
   let roadLinks = null, roadLoadFailed = false;
   let photoGroups = null, photoLoadFailed = false, scopedPhotos = false;
-  const catalogListeners = new Set();
+  const catalogListeners = new Set(), selectionListeners = new Set();
+  function selectSite(siteId){
+    if(highlightedSiteId === siteId) return;
+    highlightedSiteId = siteId;
+    for(const listener of [...selectionListeners]) listener(siteId);
+  }
   const notifyCatalog = () => { if(!destroyed) for(const listener of [...catalogListeners]) listener(); };
   function getCatalog(){
     return {status:photoLoadFailed || roadLoadFailed ? "error" : photoGroups && roadLinks ? "ready" : "loading",
@@ -55,41 +65,71 @@ export function createCctvPhotoSupport({review=null}={}){
 
   function syncPhotoRoad(){
     const road = getPhotoRoad(currentPhoto);
-    setPhotoRoadHighlight(map,road?.status === "ready" ? road.roadId : null);
+    const linked = road?.status === "ready";
+    let nearby = null;
+    if(!linked){
+      if(nearbyRoadCoverage?.siteId === highlightedSiteId) nearby = nearbyRoadCoverage.collection;
+      else if(highlightedSiteId && typeof getNearbyRoads === "function"){
+        const source = S.DATA.cctv?.features?.find(feature =>
+          feature.properties?.cctv_site_id === highlightedSiteId && feature.geometry?.type === "Point" &&
+          validCoordinates(feature.geometry.coordinates));
+        if(source){
+          const roads = getNearbyRoads();
+          nearby = clipRoadsToCctvRadius(roads?.features,source.geometry.coordinates,roads?.radiusM);
+        }
+      }
+    }
+    setPhotoRoadHighlight(map,linked ? road.roadId : null);
+    setNearbyCctvRoadHighlight(map,nearby);
     viewer?.refreshRoadInfo();
+  }
+
+  function setNearbyRoadCoverage(coverage=null){
+    if(destroyed) return;
+    nearbyRoadCoverage = typeof coverage?.siteId === "string" && coverage.siteId &&
+      coverage.collection?.type === "FeatureCollection" && Array.isArray(coverage.collection.features)
+      ? coverage : null;
+    // 경로에서 계산한 부분선만 전달받는다. 선택을 다시 통지하거나 위치를 재계산하지 않는다.
+    syncPhotoRoad();
   }
 
   function clearHighlight(){
     if(highlightedSiteId){
-      // 정합 검증 중 진행하는 이동은 사진 전환이나 닫기로 중단하지 않는다.
-      if(!S.orthoValidation) map?.stop?.();
+      // 자동 이동을 끈 화면과 정합 검증의 사용자 이동은 중단하지 않는다.
+      if(autoFocus && !S.orthoValidation) map?.stop?.();
       setCctvSignHighlight(map);
     }
-    highlightedSiteId = null;
     currentPhoto = null;
+    nearbyRoadCoverage = null;
     setPhotoRoadHighlight(map);
+    setNearbyCctvRoadHighlight(map);
+    selectSite(null);
   }
 
   function focusSite(group,photo){
-    const coordinates = group?.coordinates;
-    if(destroyed || !map || !Array.isArray(coordinates) || coordinates.length !== 2 ||
-      !coordinates.every(Number.isFinite) || Math.abs(coordinates[0]) > 180 || Math.abs(coordinates[1]) > 90){
+    // 지도에 읽은 실제 설치 좌표를 사진 목록보다 우선하고 사진 전환에도 같은 기준을 쓴다.
+    const source = S.DATA.cctv?.features?.find(feature =>
+      feature.properties?.cctv_site_id === group?.siteId && feature.geometry?.type === "Point" &&
+      validCoordinates(feature.geometry.coordinates));
+    const coordinates = source?.geometry.coordinates ?? group?.coordinates;
+    if(destroyed || !map || !validCoordinates(coordinates)){
       clearHighlight();
       return;
     }
     setCctvSignHighlight(map,group.siteId);
-    highlightedSiteId = group.siteId;
+    if(group.siteId !== highlightedSiteId) nearbyRoadCoverage = null;
     currentPhoto = photo;
+    selectSite(group.siteId);
     syncPhotoRoad();
-    // 사진·연결 도로는 갱신하되 정합 검증의 카메라와 숨김 상태를 유지한다.
-    if(S.orthoValidation) return;
+    // 자동 이동 해제·정합 검증 중에는 사진과 연결 도로만 갱신한다.
+    if(!autoFocus || S.orthoValidation) return;
     // 사진의 설명과 도로 방향을 기준으로 정한 지도 관찰 방위(북 0°, 시계 방향).
     const bearing = photo?.viewBearingDeg;
-    const orientation = Number.isFinite(bearing) && bearing >= 0 && bearing < 360 ? {bearing} : {};
-    // 짧은 진입 골목도 CCTV 아이콘 아래에서 구별되도록 가까이 보여 준다.
-    const road = getPhotoRoad(photo);
-    const minimumZoom = Number.isFinite(road?.lengthM) && road.lengthM > 0 && road.lengthM < 40 ? 20 : 18;
-    map.flyTo({...orientation,center:coordinates,zoom:Math.min(map.getMaxZoom(),Math.max(map.getZoom(),minimumZoom)),
+    // 원본의 location 모드는 현재 방향·기울기를 유지한 채 설치 위치로만 이동한다.
+    const orientation = focusMode === "photo" && Number.isFinite(bearing) && bearing >= 0 && bearing < 360 ? {bearing} : {};
+    // 주변 블록과 경로를 함께 보여 주며, 이미 과확대한 상태에서도 같은 배율로 돌아간다.
+    const zoom = Math.min(map.getMaxZoom(),Math.max(map.getMinZoom?.() ?? 0,CCTV_FOCUS_ZOOM));
+    map.flyTo({...orientation,center:coordinates,zoom,
       offset:visibleMapOffset(map),padding:0,duration:650});
   }
 
@@ -152,6 +192,24 @@ export function createCctvPhotoSupport({review=null}={}){
       context.properties?.cctv_site_id !== highlightedSiteId) clearHighlight();
     const opened = viewer?.open(context) ?? false;
     if(opened) scopedPhotos = false;
+    else if(context.spec?.id === "m-cctv"){
+      const siteId = context.properties?.cctv_site_id;
+      const source = S.DATA.cctv?.features?.find(feature =>
+        feature.properties?.cctv_site_id === siteId && feature.geometry?.type === "Point" &&
+        validCoordinates(feature.geometry.coordinates));
+      if(map && source){
+        // 사진 없는 지도 선택도 같은 위치 이동·강조를 사용하고 시설 팝업은 유지한다.
+        viewer?.close();
+        if(focusMode === "location") focusSite({siteId,coordinates:source.geometry.coordinates},null);
+        else {
+          currentPhoto = null;
+          setCctvSignHighlight(map,siteId);
+          selectSite(siteId);
+          syncPhotoRoad();
+        }
+        scopedPhotos = false;
+      } else clearHighlight();
+    }
     return opened;
   }
 
@@ -162,9 +220,35 @@ export function createCctvPhotoSupport({review=null}={}){
     return opened;
   }
 
+  function locateSite(siteId){
+    if(destroyed || !map || typeof siteId !== "string" || !siteId) return false;
+    const feature = S.DATA.cctv?.features?.find(feature => feature.properties?.cctv_site_id === siteId);
+    if(feature?.geometry?.type !== "Point" || !validCoordinates(feature.geometry.coordinates)){
+      clearHighlight();
+      return false;
+    }
+    // 근접 시설 조회는 사진 연결을 뜻하지 않는다. 이전 사진은 닫고 실제 설치 위치를 선택한다.
+    viewer?.close();
+    focusSite({siteId,coordinates:feature.geometry.coordinates},null);
+    scopedPhotos = true;
+    return true;
+  }
+
   function closeScopedPhotos(){
-    if(!scopedPhotos) return;
+    if(!scopedPhotos){
+      nearbyRoadCoverage = null;
+      syncPhotoRoad();
+      return;
+    }
     scopedPhotos = false;
+    viewer?.close();
+    // 사진 없이 CCTV를 선택한 경우에도 경로 해제 시 강조와 자동 이동을 정리한다.
+    if(highlightedSiteId) clearHighlight();
+  }
+
+  function closePhotosForOverview(){
+    if(destroyed) return;
+    // 열린 사진만 닫는다. 사진 없이 고른 CCTV의 선택·도로 강조는 유지한다.
     viewer?.close();
   }
 
@@ -181,11 +265,13 @@ export function createCctvPhotoSupport({review=null}={}){
 
   function onMapRemove(){
     // remove 사건에서는 이미 사라진 스타일에 원본 아이콘을 복원하지 않는다.
-    highlightedSiteId = null;
     currentPhoto = null;
+    nearbyRoadCoverage = null;
     map?.off("load",syncPhotoRoad);
     map?.off("remove",onMapRemove);
     map = null;
+    // 선택 해제 구독자가 범위를 비워도 제거된 지도 스타일에 다시 접근하지 않는다.
+    selectSite(null);
     destroy();
   }
 
@@ -195,6 +281,7 @@ export function createCctvPhotoSupport({review=null}={}){
     controller.abort();
     catalogListeners.clear();
     clearHighlight();
+    selectionListeners.clear();
     viewer?.destroy();
     viewer = null;
     map?.off("remove",onMapRemove);
@@ -202,7 +289,14 @@ export function createCctvPhotoSupport({review=null}={}){
     map = null;
   }
 
-  return {onMarkerClick,attachToMap,destroy,ready,roadReady,getCatalog,openSite,closeScopedPhotos,
+  return {onMarkerClick,attachToMap,destroy,ready,roadReady,getCatalog,openSite,locateSite,closeScopedPhotos,closePhotosForOverview,setNearbyRoadCoverage,
+    movesMapOnSelection:autoFocus,
+    getSelectedSiteId:() => highlightedSiteId,
+    subscribeSelection(listener){
+      if(destroyed) return () => {};
+      selectionListeners.add(listener);
+      return () => selectionListeners.delete(listener);
+    },
     subscribeCatalog(listener){
       if(destroyed) return () => {};
       catalogListeners.add(listener);

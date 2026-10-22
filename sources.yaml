@@ -736,6 +736,17 @@ layers:
     max_mb: 40
     what: 표출용 경량 사본. UI 담당이 raw 없이 작업할 수 있어야 한다
 
+  junction_display:
+    base: repo
+    sub: scene3d/data/junction-display
+    required: false
+    mutable: false
+    committed: true
+    backup: false
+    regenerable: true
+    naming: null
+    what: GIS와 공유하는 교차부 표시 전용 면의 3D 생성 사본. 폭·판정·촬영 마스크 정답과 분리한다
+
 datasets:
   kfs_pumptruck:
     feeds: 미투입 — 차량 제원 정본. 소비자는 코드가 아니라 기획서다(MASTER §3-13)
@@ -983,6 +994,7 @@ datasets:
       columns_error: 'DataSourceError: ''/vsizip//mnt/f/인공_지능_사관학교/파이널_프로젝트_Fire_Lane/fire-lane-data/raw/juso/jus'
   road_rw:
     feeds:
+      - tools/build_junction_display.py
       - src/firelane/guards.py
       - src/firelane/normalize_raw.py
       - src/firelane/pipeline.py
@@ -1085,6 +1097,7 @@ datasets:
 
   ngii1k:
     feeds:
+      - tools/build_junction_display.py
       - src/firelane/guards.py
       - src/firelane/ingest.py
       - src/firelane/inventory.py
@@ -1458,6 +1471,7 @@ datasets:
       columns_error: 'DataSourceError: ''/vsizip//mnt/f/인공_지능_사관학교/파이널_프로젝트_Fire_Lane/fire-lane-data/raw/juso/jus'
   building:
     feeds:
+      - tools/build_junction_display.py
       - src/firelane/guards.py
       - src/firelane/normalize_raw.py
       - src/firelane/pipeline.py
@@ -2503,6 +2517,20 @@ inventory:
 # consumers 가 "이 데이터를 지금 누가 쓰고 있나"다.
 # 이게 없으면 소스 하나를 못 건드린다. datalog.py impact 가 이걸 읽는다.
 outputs:
+  junction_display:
+    produced_by: tools/build_junction_display.py
+    path: web/data/junction-display.generated.js
+    inputs: [segments, ngii1k, ngii1k_xsec, road_rw, building]
+    consumers: [web/js/layers/junction-display.js, scene3d/gis/junction-display.js, tests/test_junction_display.py, tests/web_junction_display.test.mjs, scene3d/gis/junction-display.test.mjs]
+    what: 아비오·퍼블릭마켓 및 추가 검토 14개 구간의 폭 미확정 표시 전용 면. 폭·통행·배치·촬영 마스크 입력이 아님
+    derives:
+    - path: scene3d/data/junction-display/geometry.generated.js
+      what: 같은 생성기가 내는 동일 내용의 3D 표시 자료
+    verified: false
+    note: 공통 계약은 src/contracts/junction_display.schema.json. 입력·생성기 SHA와 검토한 안정 ID·중심선을 보존하며 --check로 두 사본을 검사한다.
+    known_issues:
+    - 검토한 16구간만 적용한다. 기존 도로면과 건물 경계 안에서 끝단 연결·연속 구간 분할·기존 말단 종료를 구분한다. 4구간은 실폭도로 원천을 표시 경계로 사용하며 원래 측정 폭 출처는 변경하지 않는다. 실측 도로폭이나 현장 통행 확인이 아니다.
+    - 원본 중심선이나 폭 상태가 달라지면 표시를 적용하지 않는다. 폭 미확정인 다른 구간에 자동 확대하지 않는다.
   apartment_candidate_source:
     produced_by: 수동 판독 (Codex, 2026-10-16)
     path: data/field/apartment_candidate_centerlines.json
@@ -2584,6 +2612,7 @@ outputs:
     - src/firelane/pipeline.py
     - tools/width_fn.py
     - tools/width_surface_review.py
+    - tools/build_junction_display.py
     what: 구간 단위 통행 판정. verdict 4종 + 폭 + CCTV 가시성
     verified: false
     known_issues:
@@ -2629,7 +2658,7 @@ outputs:
     produced_by: src/firelane/ngii1k.py
     path: data/processed/ngii1k_xsec_5186.gpkg
     inputs: [ngii1k]
-    consumers: [src/firelane/segments.py]
+    consumers: [src/firelane/segments.py, tools/build_junction_display.py]
     what: |
       평면교차점 A0080000. 교차부 실제 형상.
       XSEC_EXCL(노드 반경 5m) 눈대중을 대체한다.

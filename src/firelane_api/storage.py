@@ -12,7 +12,8 @@
             확정되면 linked, 아니면 pending이 남으므로 장부만 보고 정리 대상을 판단한다.
     보상    실패한 요청의 pending 객체는 바로 지우고 discarded로, 지우지 못하면
             cleanup_failed와 이유·시도 횟수를 남긴다. DB에 닿지 않으면 그대로 두고
-            reconcile이 나중에 다시 처리한다.
+            reconcile이 나중에 다시 처리한다. 운영자는 tools/storage_reconcile.py로
+            대상 수를 먼저 세고(count_unresolved) 재처리를 실행한다.
 
 기능 라우터의 사용 순서(사진 등록 예):
 
@@ -338,6 +339,34 @@ def _ledger_table(dataset_id: str) -> sql.Identifier:
     return sql.Identifier(DATASETS[dataset_id], LEDGER_TABLE)
 
 
+# 재처리 대상. 확정 전(pending)·정리 실패(cleanup_failed)와, 정리 뒤 늦게 끝난 업로드를 다시
+# 볼 discarded다. 부분 인덱스 ix_storage_object_unresolved의 조건과 같아야 한다.
+# 경과시간 매개변수는 운영자가 정한다(기본값 없음).
+_UNRESOLVED_CONDITION = sql.SQL(
+    "state IN ('pending', 'cleanup_failed', 'discarded') "
+    "AND updated_at < statement_timestamp() - %s"
+)
+
+
+def _check_older_than(older_than: object) -> None:
+    if not isinstance(older_than, timedelta) or older_than <= timedelta(0):
+        raise ValueError("older_than must be a positive operator-chosen interval")
+
+
+def count_unresolved(
+    connection_factory: Callable[[], psycopg.Connection], dataset_id: str, *, older_than: timedelta,
+) -> dict[str, int]:
+    """reconcile()이 다시 볼 장부 행 수를 상태별로 센다. 파일·장부를 바꾸지 않는다."""
+    _check_older_than(older_than)
+    with connection_factory() as connection, connection.transaction():
+        rows = connection.execute(
+            sql.SQL("SELECT state, count(*) FROM {} WHERE {} GROUP BY state").format(
+                _ledger_table(dataset_id), _UNRESOLVED_CONDITION),
+            (older_than,),
+        ).fetchall()
+    return {state: int(count) for state, count in rows}
+
+
 @dataclass(frozen=True)
 class StoredObject:
     """업무 트랜잭션 안에서 저장·확인을 마친 객체. 기능 표에 키·버전·해시를 저장한다.
@@ -592,18 +621,23 @@ class ObjectStorage:
 
         장부 행을 NOWAIT으로 잠근다. 처리 중인 업무 트랜잭션이 잡고 있으면 판단을 미루고
         (deferred) 지우지 않는다. linked는 업무가 확정된 객체이므로 지우지 않는다.
+        HTTP 밖에서 실행하면 장부의 원래 request_id로 감사 사건을 연결한다.
         """
         dataset_kind, _ = parse_object_key(key)
         if dataset_id not in DATASETS or dataset_kind != DATASETS[dataset_id]:
             raise ValueError("object key does not belong to the dataset")
         table = _ledger_table(dataset_id)
+        request_id = audit.CURRENT_REQUEST_ID.get()
         try:
             with self._ledger() as cursor:
                 cursor.execute(
-                    sql.SQL("""SELECT state, object_version_id FROM {}
+                    sql.SQL("""SELECT state, object_version_id, request_id FROM {}
                         WHERE object_key = %s FOR UPDATE NOWAIT""").format(table), (key,),
                 )
                 row = cursor.fetchone()
+                # 현재 HTTP 요청은 그대로 추적한다. 요청 밖 재정리는 최초 등록 요청에 연결한다.
+                if request_id is None and row is not None:
+                    request_id = row[2]
                 if row is None:
                     outcome, detail = "missing_record", reason
                 elif row[0] == "linked":
@@ -634,7 +668,8 @@ class ObjectStorage:
             outcome, detail = "deferred", "ledger_locked"
         except (psycopg.OperationalError, psycopg.InterfaceError):
             outcome, detail = "deferred", "ledger_unavailable"
-        audit.emit("storage_compensation", dataset=dataset_id, outcome=outcome, reason=detail)
+        audit.emit("storage_compensation", request_id=request_id,
+                   dataset=dataset_id, outcome=outcome, reason=detail)
         return outcome
 
     def reconcile(self, dataset_id: str, *, older_than: timedelta, limit: int) -> dict[str, int]:
@@ -644,22 +679,28 @@ class ObjectStorage:
         한 번 더 보호하지만, 장부 기록과 잠금 사이의 아주 짧은 순간은 이 시간이 보호한다.
         DB 연결이 끊긴 뒤에도 업로드는 끝날 수 있으므로 discarded도 다시 확인한다.
         """
-        if not isinstance(older_than, timedelta) or older_than <= timedelta(0):
-            raise ValueError("older_than must be a positive operator-chosen interval")
+        _check_older_than(older_than)
         if type(limit) is not int or limit < 1:
             raise ValueError("limit must be a positive integer")
-        with self._ledger() as cursor:
-            cursor.execute(
-                sql.SQL("""SELECT object_key FROM {}
-                    WHERE state IN ('pending', 'cleanup_failed', 'discarded')
-                      AND updated_at < statement_timestamp() - %s
-                    ORDER BY updated_at, object_key LIMIT %s""").format(_ledger_table(dataset_id)),
-                (older_than, limit),
+        try:
+            with self._ledger() as cursor:
+                cursor.execute(
+                    sql.SQL("SELECT object_key FROM {} WHERE {} "
+                            "ORDER BY updated_at, object_key LIMIT %s").format(
+                        _ledger_table(dataset_id), _UNRESOLVED_CONDITION),
+                    (older_than, limit),
+                )
+                keys = [row[0] for row in cursor.fetchall()]
+            outcomes = Counter(
+                self.compensate(dataset_id, key, reason="orphan_reconciled") for key in keys
             )
-            keys = [row[0] for row in cursor.fetchall()]
-        outcomes = Counter(
-            self.compensate(dataset_id, key, reason="orphan_reconciled") for key in keys
-        )
+        except Exception as exc:
+            # HTTP 밖에서도 최초 조회·일부 정리 뒤 중단을 남긴다. 앞선 개별 사건은 유지한다.
+            reason = "ledger_unavailable" if isinstance(
+                exc, (psycopg.OperationalError, psycopg.InterfaceError),
+            ) else "reconciliation_failed"
+            audit.emit("storage_reconciliation", dataset=dataset_id, outcome="failed", reason=reason)
+            raise
         return dict(outcomes)
 
     # 권한 있는 파일 전달

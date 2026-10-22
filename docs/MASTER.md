@@ -1145,7 +1145,7 @@ CORS 로 막힌다. 설치할 것은 없다. MapLibre 와 deck.gl 은 CDN 에서
 
 기존 1,260줄 지도 코드는 `web/js/`의 모듈로 분리됐다.
 `app.js`는 기본·데모 진입점이 공유하는 초기화 순서만 담당한다.
-현재 61개 모듈이며 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
+현재 64개 모듈이며 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
 모듈 구조는 `web/README.md` 가 정본이다.
 
 ### 11-3. `config.js` — UI 담당이 조정하는 값
@@ -1765,8 +1765,9 @@ GitHub의 `mergeable=false`만 충돌로 기록하고, `null`은 계산 중이�
 ★ **표는 이 변경의 배포 설정이다. 적용 브랜치를 구분한다.** 저장소 기본
 브랜치는 `dev`이므로 PR #182의 대상도 `dev`다. 개발 Action은 이 PR이 `dev`에
 병합된 뒤 실행할 수 있다. `workflow_run`의 기본 브랜치 SHA를 정식 소스로
-쓰지 않고 `main`을 명시한다. `github-pages` 환경도 기존 `gis`·`main` 허용과
-승인 규칙을 유지하면서 **`dev` 브랜치를 추가로 허용해야 한다.**
+쓰지 않고 `main`을 명시한다. `github-pages` 환경도 `main` 허용과
+승인 규칙을 유지하면서 **`dev` 브랜치를 추가로 허용해야 한다.** 예전
+`gis` 허용은 2026-10-21 삭제했다(DECISIONS §314).
 
 `dev`에만 병합하면 실제 `main`의 기존 세 Pages 워크플로는 바뀌지 않는다.
 그 상태에서 정식 배포가 실행되면 `/dev/`가 사라질 수 있다. 이를 막는
@@ -1824,7 +1825,7 @@ CI 가 데이터를 다시 만들지는 **않는다.** `data/raw` 가 저장소�
 
 **로컬 API 컨테이너 추가(2026-10-16, #256의 일부).** `infra/api/Dockerfile`과 Compose `api` 프로필로 공통 API를 실행한다. API는 내부 `db:5432`에 전용 계정으로 접속하고, PC에서는 127.0.0.1:8001로만 제공한다. 비밀번호·토큰은 두 개의 읽기 전용 secret으로 주입하며 비관리자 사용자로 실행한다. 기존 DB 볼륨·계정·마이그레이션을 재사용한다. CLI 기본 PC 설정은 유지한다. 실제 빌드·인증·데이터셋 거절·DB 중단/재접속·API 재생성·별도 시험 DB의 확정 행 보존을 확인했고 시험 DB와 토큰을 정리했다. S3·worker·model이 미연결이므로 health는 계속 503이다. 실행·토큰 변경 반영은 [README](../README.md#공통-api를-로컬-docker에서-실행)를 따른다. 기능 API·웹 통합·TLS·AWS 배포·#256 전체 완료와 구분한다.
 
-**웹→공통 API 연결(2026-10-16).** `infra/web/default.conf`가 같은 웹 주소의 `/api/v1` 요청을 API로 전달하며 웹은 127.0.0.1:8080에만 연다. `/api-check.html`은 토큰을 저장하지 않는 로컬 점검 화면이다. 실제 브라우저에서 인증 401·권한 403·전체 준비 503과 API/DB ready, 기존 GIS 렌더링을 확인했다. API 중단 시 정적 웹은 유지하고 API 요청은 502로 실패하며, API 없이 웹을 시작하거나 API를 재생성한 뒤에도 다시 연결된다. DNS·TCP 연결 실패 상한은 각각 로컬 확인용 5초이고 운영값은 #243/#256에서 재검토한다. 로그는 상태·API 요청번호만 기록한다. 사진·분석 기능 라우터와 본문 크기 제한·요청 버퍼링·S3/worker/model 연결은 별도다. 실행법은 [README](../README.md#웹-주소에서-공통-api-연결-확인)를 따른다.
+**웹→공통 API 연결(2026-10-16).** `infra/web/default.conf`가 같은 웹 주소의 `/api/v1` 요청을 API로 전달하며 웹은 127.0.0.1:8080에만 연다. `/api-check.html`은 토큰을 저장하지 않는 로컬 점검 화면이다. 실제 브라우저에서 인증 401·권한 403·전체 준비 503과 API/DB ready, 기존 GIS 렌더링을 확인했다. API 중단 시 정적 웹은 유지하고 API 요청은 502로 실패하며, API 없이 웹을 시작하거나 API를 재생성한 뒤에도 다시 연결된다. DNS·TCP 연결 실패 상한은 각각 로컬 확인용 5초이고 운영값은 #243/#256에서 재검토한다. 로그는 상태·API 요청번호만 기록한다. 사진·분석 기능 라우터와 본문 크기 제한·요청 버퍼링·S3/worker/model 연결은 별도다. 실행법은 [README](../README.md#웹-주소에서-공통-api-연결-확인)를 따른다. 2026-10-22 사진 등록에 대비해 `/api/v1` 본문 상한(로컬 시험값 22MB)과 nginx 임시 파일 없는 바로 전달을 추가했고, 화면이 같은 주소의 API를 부르는 공통 도우미 `web/js/api-client.js`를 두었다. 토큰은 화면에서 입력받아 탭의 sessionStorage에만 두며 실패는 공통 오류 형식 그대로 보여 준다(DECISIONS §319). 기존 화면이 이 도우미를 쓰도록 바꾸는 일은 각 화면 담당의 몫이다. 같은 날 3D 화면도 같은 주소에서 촬영 저장과 `/api/v1`을 함께 쓰도록, 로컬 선택 구성 `infra/web/compose.local-scene3d-capture.yml`로 웹이 촬영 저장·폴더 열기를 이 PC의 `tools/serve.py --scene3d 8011`로 넘기게 했다(DECISIONS §320). 실제 nginx와 임시 촬영 폴더의 serve.py로 1920×1080 PNG(본문 약 8.3MB) 저장 201, 다른 출처 403(nginx), 교차 사이트·Origin 없는 요청 403(serve.py), 다른 경로 404, 같은 주소의 `/api/v1` 401, serve.py 중단 시 502 안내와 기본 구성의 404 유지를 확인했다. 진욱의 3D 분석 연결과 실제 브라우저 촬영은 dev 통합 뒤 확인한다.
 
 **로컬 S3 연결 준비(2026-10-19).** CLI의 `--storage-config`가 명시한 프로필·기대 계정·버킷·제한값을 읽고 기존 `ObjectStorage`를 같은 API DB 연결 함수로 주입한다. STS 계정 불일치 시 시작을 거부하고 모든 S3 객체 요청에 기대 버킷 소유자를 전달한다. `boto3[crt]`로 `aws login` 프로필 인증을 준비했다. 이 코드의 설정·SDK 응답 검사는 합성 자료를 사용했다. 이후 실제 AWS 자원 생성 결과는 아래 S3 시험 환경 항목에 기록하며, API를 통한 업로드 시험은 남아 있다. S3 health는 `unknown`, 사진 승인 검증기는 미연결이며 기능 API는 후속이다. 실행 조건과 예시는 [README](../README.md#로컬-api의-s3-연결-준비)를 따른다.
 
@@ -1832,13 +1833,25 @@ CI 가 데이터를 다시 만들지는 **않는다.** `data/raw` 가 저장소�
 
 **인공지능사관학교 계정의 S3 시험 환경(2026-10-19).** 사용자 로그인 승인 후 `firelane` 프로필의 실제 계정과 S3 버킷 목록(0개)을 확인했다. `infra/s3-aica-test`에서 기존 `infra/s3-test` 코드를 모듈로 재사용하며 계정별 입력·state·plan을 분리한다. `validate`와 공통 구성의 모의 검사 2개를 통과한 뒤 생성 계획을 저장했고, 이어 사용자가 실제 적용을 승인해 8개 생성·0개 변경·0개 삭제를 완료했다. 버킷 1개·버킷 설정 5개·IAM 역할과 권한 정책 각 1개이며 서버·DB 자원은 포함하지 않는다. 실제 조회로 계정·서울 리전, 공개 차단 4개·비공개 정책·ACL 비활성화·AES256·버전 미활성·HTTPS 강제, 지정 사용자 한 명의 역할 신뢰와 네 경로의 제한 권한을 확인했다. 예상 밖의 추가 역할 정책은 없었다. 적용 후 `plan -detailed-exitcode`는 No changes와 종료 코드 0을 반환했다. 기존 계정의 state·tfvars·plan·잠금 파일은 변경하지 않았다. 이어 `firelane-storage` 프로필로 제한 역할을 맡아 네 경로의 합성 파일 저장·조회·삭제, 중복 쓰기·익명 조회·금지 경로와 버킷 정책 조회 거부를 확인했다. Docker 시험까지 마친 마지막 목록 조회는 객체 0개였다. 제한 역할 프로필과 시험용 저장 설정은 보존하며 운영 상한·사진 API·S3 health·보관/복구 검증은 남아 있다. 명령과 검증 한계는 [S3 실행 안내](../infra/s3-test/README.md#인공지능사관학교-계정의-생성-계획)를 따른다.
 
-새 배포를 구현할 때도 자격증명은 로컬 AWS 프로필·배포 IAM 역할로 관리하고 장기 키를 저장소에 넣지 않는다. 원격 배포의 OIDC 신뢰 범위는 main으로 제한하며 저장소 전체 ref에 열지 않는다. EC2를 다시 채택하는 경우에도 저장한 SSH 키 대신 역할과 SSM을 사용한다.
+새 배포를 구현할 때도 자격증명은 로컬 AWS 프로필·배포 IAM 역할로 관리하고 장기 키를 저장소에 넣지 않는다. 원격 배포의 OIDC 신뢰 범위는 main으로 제한하며 저장소 전체 ref에 열지 않는다. EC2 자동 배포에는 저장한 SSH 개인 키 대신 역할과 SSM을 사용한다.
+
+2026-10-20 사용자는 기존 시험 사양 `m7i.xlarge`를 유지하고 SSH 접속을 단계적으로 준비하도록 요청했다. 위 자동 배포용 역할·SSM 방식과 구분해 관리용 SSH 보조 접속을 준비한다(DECISIONS §301). PC의 `%USERPROFILE%\.ssh\firelane_ai_test_ed25519`와 `.pub` 키 한 쌍을 생성하고 개인 키의 읽기 권한을 현재 사용자로 제한했다. 개인 키를 화면·Git에 노출하지 않고 공개 키와의 일치를 확인했다. 이어 사용자가 EC2를 시작하고 SSM에서 30분 뒤 중지(한국시간 11:13:16)를 예약했다. 사용자 실행 결과로 `ec2-user` 공개 키 등록과 폴더 700·파일 600 권한을 확인했다. 기존 `security.tf`에 선택형 TCP 22번 수신 규칙을 추가하고 현재 PC 공인 IPv4 하나만 허용하는 `/32`를 Git 제외 `terraform.tfvars`로 지정했다. 미설정은 SSH 규칙 없이 유지하며 IPv4/IPv6 전체 허용 입력의 거부·fmt·validate를 확인했다. 저장 계획 `ssh-access-20261020.tfplan`의 추가 1·변경 0·삭제 0과 기존 EC2·디스크·IAM의 변경 없음을 JSON으로 대조했다. 이어서 사용자가 저장 계획을 적용해 추가 1·변경 0·삭제 0을 완료했다. 10:52 KST 실제 조회에서 기존 EC2의 실행 중·사양 유지와 해당 보안 그룹의 TCP 22번·관리자 공인 IPv4 `/32` 수신 규칙 1개를 확인했다. 기존 HTTPS 송신 규칙도 유지됐다. 이후 사용자가 PC의 SSH로 접속한 `[ec2-user@ip-172-31-2-53 ~]$` 프롬프트와 `whoami`의 `ec2-user` 응답을 전달해 실제 SSH 로그인 성공을 확인했다. 이는 관리자 접속 확인이며 공통 API·DB·웹의 EC2 배포 완료와 구분한다. 시험 후 사용자가 SSH에서 `sudo shutdown -P now`를 실행했고 10:59 KST 실제 조회에서 같은 인스턴스의 `stopped` 상태와 기존 EBS 연결 정보를 확인했다. SSH 연결 초기화 메시지는 서버 종료에 따른 결과였으며, 다음 로컬 Docker 확인을 위해 EC2를 다시 시작하지 않는다.
+
+**EC2의 S3 역할 인증 연결(2026-10-20, #256의 일부).** `storage_bucket_name`을 명시하면 기존 EC2 역할에 해당 버킷의 `ListBucket`과 실제·가상 photo/manifest 네 경로의 `GetObject`·`PutObject`·`DeleteObject`만 추가한다. PC용 역할·Compose는 유지하고 `storage_config`의 필수 `profile_name`에 명시적인 null을 허용해 기존 SDK 기본 인증 순서를 재사용한다. `infra/api/compose.ec2.yml`은 개인 AWS 파일 없이 S3 설정만 전달하고 IMDSv2를 사용한다. 버킷 미설정은 정책 없음·hop limit 1, 설정하면 hop limit 2이며 IMDSv2 필수는 유지한다. 역할 권한은 EC2 단위이고 다른 컨테이너와의 인증 격리를 제공하지 않는다. 실행법은 [README](../README.md#ec2-api의-s3-역할-연결), 이유와 검사는 DECISIONS §303을 따른다.
+
+처음의 중지 상태 계획은 공인 IP 연결의 `false→true` 차이 때문에 EC2 교체를 포함해 적용하지 않고 해당 계획 파일을 삭제했다. 기존 서버를 시작하고 SSM으로 30분 뒤 종료를 예약한 다음 새 계획의 변경을 JSON으로 검사했다. 기존 역할 정책 1개 추가·같은 EC2의 metadata 옵션 수정 1개·삭제 0개뿐임을 확인해 적용했고, 실행 중 재계획은 `No changes`와 종료 코드 0이었다. 인스턴스 `i-01bf28399aaac18d0`, 볼륨 `vol-069ae4fb375c2ca63`, 기존 네트워크·SSM·SSH는 보존했다. 버킷 선택은 Git 제외 `infra/ec2-ai-test/storage.auto.tfvars.json`에 보존한다.
+
+같은 API Dockerfile·잠금 파일·현재 소스로 EC2에서 시험 이미지를 빌드하고 UID 10001·읽기 전용 파일시스템·1 CPU·256 MiB 제한 컨테이너에서 14:52 KST 실제 파일 처리를 확인했다. 인증 방식은 `iam-role`, 버킷 상태는 ready였고 실제/가상 각 경로의 합성 PNG 68바이트·JSON 37바이트 총 4개가 크기·해시·전체 바이트 조회와 삭제 후 부재 검사에 통과했다. 금지 경로 쓰기는 AccessDenied, 미합의 사진 승인은 기존 409 policy_unresolved였으며 컨테이너 종료 코드 0·OOM 없음·남은 시험 객체 0개였다. 정식 사진 등록·DB 장부·EC2의 HTTP API/DB/웹 통합 시험은 아니다. 시험 컨테이너·이미지 태그·정확히 확인한 서버 임시 폴더를 정리하고 EC2의 stopped와 기존 볼륨 보존을 확인했다. PC의 증거는 운영체제 임시 폴더 `firelane-ec2-role-20261020-ev2u32z2`에 보존했다. 예약 시각 전에 수동 중지했으므로 예약 종료의 실제 실행은 검증하지 않았다.
 
 이미지를 배포하면 커밋 해시 태그로 출처·버전을 식별하고 production 승인 게이트의 검토 책임은 §12-3의 릴리즈 매니저가 맡는다. 최소 권한과 실패 복구 방법도 실제 운영 방식에 맞춰 검증한다. 옛 배포 준비 파일의 존재를 운영 검증으로 대신하지 않는다.
 
+**서버 배포 기준(2026-10-21).** 시험 서버에는 `dev`의 커밋을, 발표·심사 서버에는 `main` 릴리즈 태그만 올린다. dev에 없는 파트 작업을 함께 시험할 때는 dev와 합친 임시 커밋의 SHA를 기록하고 시험본으로 표시한다. 작업 폴더의 미커밋 코드는 올리지 않는다. 이미지는 그 커밋을 새로 받은 폴더에서 빌드해 커밋 SHA로 태그한다. DB 변경은 백업·격리 복원 확인 → 마이그레이션 → 권한 검사 → health 순서로 반영하고, 실패하면 이전 태그와 백업으로 되돌린다. 시험값과 발표용 설정은 분리한다. 이유와 세부는 DECISIONS §314을 따르며, 자동 검사가 없는 운영 권고다.
+
 ### 12-8a. 매체 저장
 
-사진·분석 결과의 로컬 저장, 근거 조회·이력 보존, 일반적인 파일 해시·로그·백업·복구는 유지한다. 저장 위치·보관기간·운영 책임과 파일·DB 연결은 PLAN #108에서 정한다. 관측·세션 ID와 도로·구간 매핑은 PLAN #87·#99·#106에서 합의하며 과거 저장키 형식을 확정 계약으로 자동 승계하지 않는다.
+서비스 사진·근거 파일은 비공개 S3에, 메타데이터·분석·검토 이력은 PostgreSQL에 둔다. 사진 보관과 결과·검토 이력 유지 기준은 [PRD §6](PRD.md#6-자료-취급), 저장 설계는 [DB 설계 03 §8](../outputs/03_데이터베이스설계서.md)을 따른다. 공통 저장 구현은 §18-9에서 확인한다. 사진의 기간 만료에 따른 삭제는 아직 구현·적용하지 않았으며 남은 구현·검증과 백업/복구 운영 미정 사항은 PLAN #108에서 확인한다.
+
+관측·세션 ID와 도로·구간 매핑은 PLAN #87·#99·#106에서 합의하며 과거 저장키 형식을 확정 계약으로 자동 승계하지 않는다. 과거 전용 원본 파기·서명 검수 체계의 종료 이력은 DECISIONS §174에서 확인한다.
 
 사진은 저장소에 넣지 않는다. 자료·모델의 출처와 이용·재배포 조건을 확인하며 일반적인 최소 권한·자격증명 보호·데이터 무결성 검사는 유지한다.
 
@@ -1865,6 +1878,8 @@ CI 가 데이터를 다시 만들지는 **않는다.** `data/raw` 가 저장소�
     4  dev → part   각 담당자가 로컬 merge 후 자기 브랜치에 push (§12-8c)
 
 3단계는 dev 대상 PR과 필수 검사를 거친다. 4단계는 각 담당자가 자기 파트에서 `git merge origin/dev` 후 일반 push하며 별도 PR은 필요하지 않다. 삭제·강제 push 방지는 계속 적용된다.
+
+서버(EC2)에 반영하는 릴리즈는 2단계의 태그를 §12-8의 서버 배포 기준(DECISIONS §314)대로 올린다. 태그를 붙인 것만으로 서버 반영이 끝났다고 보지 않는다.
 
 ★ **4단계는 릴리즈 매니저가 대신 하지 않는다.** 파트 브랜치는 그 파트
 통합 담당의 것이고(§12-8c · CODEOWNERS), 남이 올리면 그 파트가 자기
@@ -2358,7 +2373,7 @@ FR·NFR은 요구, TC는 검증 계획의 식별자이며 현재 목록은 outpu
 uv run python -m firelane.datalog fsck
 ```
 
-### 계층이 여덟인 이유
+### 계층별 역할
 
 | 계층 | 왜 있나 |
 |---|---|
@@ -2370,6 +2385,7 @@ uv run python -m firelane.datalog fsck
 | `field` | 실측 원자료. 사람이 만드는 유일한 데이터 |
 | `quarantine` | 대장에 없는 파일. 판단 보류지 폐기가 아니다 |
 | `web` | 표출용. UI 담당이 raw 없이 작업해야 한다 |
+| `junction_display` | 검토한 교차부 표시 면의 3D 사본. 원본 폭·판정 자료와 분리하며 생성기로 재현한다 |
 | `golden` | 판정 불변 증명. 재생성 불가라 저장소 안에 둔다 |
 | `baseline` | 봉인 스냅샷. 실행 간 판정 전이를 대조한다 |
 
@@ -2784,7 +2800,7 @@ uv run python -m firelane.datalog impact ngii1k
 
 현재 GIS 파이프라인은 파일과 `sources.yaml`을 사용한다. 새 서비스 저장은 [DB 설계](../outputs/03_데이터베이스설계서.md)의 PostgreSQL 메타데이터·분석·관제 선택·검토 이력과 비공개 S3 사진을 연결한다. 기존 GeoJSON·프로그램 공간 검색을 활용하며 PostGIS를 초기 필수로 추가하지 않는다. 실제 GIS 키·상태·버전 대응은 PLAN #106, 보관·삭제·복구는 #108, 실행 환경은 #112를 따른다.
 
-로컬 실행 기반은 #244에서 만들었다. Compose `db` 프로필(PostgreSQL 18, 127.0.0.1:15432)에 실제·가상 고정 데이터셋 `real`·`simulation`과 Alembic 적용 이력 `firelane_meta` 스키마를 둔다. 구조 변경은 `firelane_migrator`, API 저장은 `firelane_api`, 운영 조회는 `firelane_readonly`가 맡는다(DECISIONS §272). 공통 `api_request`에 더해 #251에서 파일 저장 장부 `storage_object`의 마이그레이션을 구현했으며 기능 테이블 DDL은 미구현이다. 장부 마이그레이션의 임시 시험 DB 적용과 기존 로컬 `firelane` DB 적용은 구분한다. #247의 공통 API 실행·인증·중복 요청 기반은 PR #288로 dev에 통합했고 기능별 API·저장 연결과 배포는 남아 있다(DECISIONS §280). #251의 비공개 파일 저장·보상 처리 기반은 로컬 구현하고 마스킹한 현장 사진 1장의 실제 S3 저장·조회·DB 실패 보상을 확인했으며 사진 API 연결과 나머지 장애 검증은 남아 있다(DECISIONS §287). DB 도구는 pyproject의 `db` 선택 의존성이고, 비밀번호 파일 이름은 `src/firelane/db_config.py`가 정한다.
+로컬 실행 기반은 #244에서 만들었다. Compose `db` 프로필(PostgreSQL 18, 127.0.0.1:15432)에 실제·가상 고정 데이터셋 `real`·`simulation`과 Alembic 적용 이력 `firelane_meta` 스키마를 둔다. 구조 변경은 `firelane_migrator`, API 저장은 `firelane_api`, 운영 조회는 `firelane_readonly`가 맡는다(DECISIONS §272). 공통 `api_request`에 더해 #251에서 파일 저장 장부 `storage_object`의 마이그레이션을 구현했으며 기능 테이블 DDL은 미구현이다. 장부 마이그레이션의 임시 시험 DB 적용과 기존 로컬 `firelane` DB 적용은 구분한다. 2026-10-21 격리 복원으로 확인한 백업 뒤 기존 로컬 DB에도 적용했다(아래 운영 도구 기록). #247의 공통 API 실행·인증·중복 요청 기반은 PR #288로 dev에 통합했고 기능별 API·저장 연결과 배포는 남아 있다(DECISIONS §280). #251의 비공개 파일 저장·보상 처리 기반은 로컬 구현하고 마스킹한 현장 사진 1장의 실제 S3 저장·조회·DB 실패 보상을 확인했으며 사진 API 연결과 나머지 장애 검증은 남아 있다(DECISIONS §287). DB 도구는 pyproject의 `db` 선택 의존성이고, 비밀번호 파일 이름은 `src/firelane/db_config.py`가 정한다.
 
 실행 전에 저장소 루트의 `.secrets/`에 계정별 비밀번호 파일 네 개를 둔다. `postgres_admin_password.txt`(관리자), `postgres_migration_password.txt`(구조 변경), `postgres_api_password.txt`(API 저장), `postgres_readonly_password.txt`(운영 조회)다. 각 파일은 영문·숫자 32자 이상 한 줄이고 UTF-8(BOM 없음)·LF 줄바꿈이며, 네 값은 모두 달라야 한다. 형식이 틀리거나 값이 겹치면 bootstrap이 DB에 접속하기 전에 이유를 출력하고 멈춘다. 파일 내용은 출력하거나 공유하지 않는다. `.secrets/`는 Git과 Docker 빌드 입력에서 제외된다.
 
@@ -2806,8 +2822,8 @@ uv run --no-sync python tools/db_check_privileges.py
 | 요청 추적·오류·입력 검사 | `app.py`, `errors.py`, `validation.py`, `routing.py`. 요청마다 새 번호를 부여하고 실패를 같은 구조로 반환한다. JSON 오류·잘못된 유니코드·null·UTC·유한한 숫자 검사를 재사용해 기능별 해석 차이를 줄인다. |
 | 인증·역할·자료 분리 | `auth.py`. 토큰의 주체·만료·회수·권한을 확인하고 `RequestContext`로 허용 데이터셋을 전달한다. 두 스키마에 접근 가능한 DB 계정만으로 사용자 접근 격리가 끝나지 않기 때문에 필요하다. |
 | 중복 요청 저장 | `idempotency.py`. 같은 요청이 다시 와도 기존 결과를 반환하고, 다른 본문이면 409를 반환한다. 업무 저장과 `api_request` 결과를 한 DB 트랜잭션에서 함께 확정하거나 함께 취소한다. |
-| 준비 상태·감사 사건 | `health.py`, `audit.py`. 준비하지 못한 의존성을 드러내며 실패 기록을 한 줄의 `key=value`로 남긴다. 기본 access log는 끄고 원본 URL·토큰·본문·예외 원문을 감사 로그에 넣지 않는다. |
-| 비공개 파일 저장 | `storage.py`, `s3.py`. 서버가 객체 키를 만들고 실제 바이트의 형식·크기·해시와 마스킹 확인 근거를 확인한다. 업로드 전에 `storage_object` 장부에 기록해 S3 저장 뒤 DB 등록이 실패해도 남은 객체를 정리·재처리한다. 파일은 권한·저장 상태를 확인한 API가 직접 전달한다. `testing.py`는 시험 전용 가짜 저장소다. |
+| 준비 상태·감사 사건 | `health.py`, `audit.py`. 준비하지 못한 의존성을 드러내며 실패 기록을 한 줄의 `key=value`로 남긴다. 기본 access log는 끄고 원본 URL·토큰·본문·예외 원문을 감사 로그에 넣지 않는다. 2026-10-21 공통 오류 코드, 준비 검사 반환 실패, 모델 검사 원인과 재정리 요청 추적을 보완했다(DECISIONS §306). |
+| 비공개 파일 저장 | `storage.py`, `s3.py`. 서버가 객체 키를 만들고 실제 바이트의 형식·크기·해시와 마스킹 확인 근거를 확인한다. 업로드 전에 `storage_object` 장부에 기록해 S3 저장 뒤 DB 등록이 실패해도 남은 객체를 정리·재처리한다. 파일은 권한·저장 상태를 확인한 API가 직접 전달한다. `local_store.py`는 로컬 시연용 폴더 저장소로 같은 장부·보상·전달 규칙을 쓰며, 경로 오타로 생긴 빈 폴더를 쓰지 않도록 폴더 안 표시 파일 `.firelane-local-objects`가 있어야 시작한다(DECISIONS §318). `testing.py`는 시험 전용 가짜 저장소다. |
 
 기능 담당자는 다음 순서로 연결한다.
 
@@ -2833,11 +2849,15 @@ uv run --no-sync python tools/db_check_privileges.py
 | `writer.put("file")` | 준비한 파일을 저장해 객체 키·버전·해시·크기·형식을 가진 `StoredObject` 반환. 모두 photo 행의 해당 열에 연결하고 파일 저장 실패를 성공으로 처리하지 않는다. |
 | `object_content_response(request, ref)` | 기능 행에서 만든 `StoredObjectRef`로 파일 응답 생성. `storage_status`도 기능 행에서 전달한다. 객체 키·버킷·URL을 사용자 응답에 직접 넣지 않는다. |
 
-합의할 내용은 사진 API의 `python-multipart` 의존성 추가 담당, photo 표의 객체 키·버전·해시·크기·형식·저장 상태 열, evidence 업로드 형식, 마스킹 근거의 관리 주체·조회 방식과 simulation 확인 규칙이다. evidence는 현재 조회만 지원하며 업로드 형식은 미정이다. 비공개 파일 또는 DB를 쓰는 근거 목록 검증기는 아직 연결하지 않았다. 현재 검증기는 컨텍스트·마스킹 상태·근거 ID만 받으므로, 근거가 실제 업로드 파일 또는 자료 묶음과 일치하는지 확인할 주체와 입력도 합의해야 한다. `not_required`와 simulation이라는 선언만으로 확인을 생략하지 않는다.
+합의할 내용은 사진 API의 `python-multipart` 의존성 추가 담당, photo 표의 객체 키·버전·해시·크기·형식·저장 상태 열, evidence 업로드 형식, 마스킹 근거의 관리 주체·조회 방식과 simulation 확인 규칙이다. evidence는 현재 조회만 지원하며 업로드 형식은 미정이다. 비공개 파일 또는 DB를 쓰는 근거 목록 검증기는 아직 연결하지 않았다. 현재 검증기는 컨텍스트·마스킹 상태·근거 ID만 받으므로, 근거가 실제 업로드 파일 또는 자료 묶음과 일치하는지 확인할 주체와 입력도 합의해야 한다. `not_required`와 simulation이라는 선언만으로 확인을 생략하지 않는다. 시험 기간의 예외는 공통 저장 설정의 `privacy_review: "trial_accept_all"`로만 켠다. 켜면 real·simulation 사진의 마스킹 확인을 빼고 통과마다 감사 사건을 남기며, 생략하거나 `null`인 기본값은 409다(DECISIONS §316). 형식·크기·해시 검사는 그대로다.
 
 저장 함수가 오류를 잡거나 준비한 파일 일부를 저장하지 않은 채 성공을 반환해도 공통 도구는 DB 확정 전에 거절한다. 사진 행과 `api_request` 성공 기록을 함께 취소하고 기존 장부로 남은 파일을 정리한다. `objects`에 전달한 모든 파일은 같은 저장 함수에서 각각 한 번씩 `writer.put()`으로 저장해야 한다.
 
-운영 값이 없다고 공통 앱의 시작 전체가 막히지는 않는다. `create_app(object_storage=None)`는 실행할 수 있지만 파일 기능은 미설정 오류 503으로 거절한다. 업로드 상한은 `ObjectStorage` 생성, S3 제한시간·전체 시도 횟수는 S3 클라이언트 생성, 경과시간·처리 개수는 `reconcile()` 호출 시 각각 필요하다. 시험값과 합성 자료로 독립 검사를 진행하되 #243의 운영 확정값으로 보고하지 않는다. 현재 로컬 CLI는 `--storage-config` 또는 `FIRELANE_STORAGE_CONFIG`로 유효한 설정을 주면 S3 저장 기반을 선택적으로 연결하며 명령 인자가 우선한다. 둘 다 지정하지 않으면 S3 없이 실행한다. S3 준비 상태 검사는 아직 연결하지 않아 health의 storage 상태는 `unknown`이다.
+운영 값이 없다고 공통 앱의 시작 전체가 막히지는 않는다. `create_app(object_storage=None)`는 실행할 수 있지만 파일 기능은 미설정 오류 503으로 거절한다. 업로드 상한은 `ObjectStorage` 생성, S3 제한시간·전체 시도 횟수는 S3 클라이언트 생성, 경과시간·처리 개수는 `reconcile()` 호출 시 각각 필요하다. 시험값과 합성 자료로 독립 검사를 진행하되 #243의 운영 확정값으로 보고하지 않는다. 현재 로컬 CLI는 `--storage-config` 또는 `FIRELANE_STORAGE_CONFIG`로 유효한 설정을 주면 S3 저장 기반을 선택적으로 연결하며 명령 인자가 우선한다. 둘 다 지정하지 않으면 S3 없이 실행한다. 2026-10-20 CLI에 버킷 접근 확인을 연결했다. 설정이 있으면 기존 S3 클라이언트의 `HeadBucket`으로 기대 버킷 소유자를 확인하고 `storage`에 성공 `ready`·실패 `unavailable`을 반환한다. 설정이 없으면 `unknown`이다. 기존 `s3:ListBucket` 권한과 연결/읽기 제한시간·총 시도 횟수를 사용하고 객체를 변경하지 않는다. 버킷 접근 성공은 객체 쓰기·삭제 권한 전체나 사진 승인 정책의 준비 완료가 아니다. 선택형 모델 준비 검사는 §19에서 연결했으며 미연결 worker와 전체 503은 유지한다(DECISIONS §287).
+
+같은 날 10:23 KST에 기존 PC의 `firelane-storage` 제한 역할·설정 로더와 프로세스 내부 TestClient로 실제 시험 버킷의 HeadBucket과 `storage: ready` 응답을 확인했다. DB/worker/model은 연결하지 않아 `unknown`·전체 503을 확인했으며 파일 저장·삭제, EC2 재시작과 Docker 재배포는 수행하지 않았다. CLI 연결·소유자·403/404·인증/시간 초과 오류·복구 재조회·비밀값 비노출·무인증 시 S3 미호출을 포함한 관련 자동 검사 392개를 통과했다. 실제 IAM 권한을 회수하거나 통신을 끊는 장애 시험은 수행하지 않았으며 실패·복구는 합성 검사다.
+
+같은 날 11:10 KST에는 사용자가 최신 `fire-lane-api` 이미지를 빌드하고 기본 Compose와 `infra/api/compose.storage.yml`로 API·기존 PostgreSQL을 실행했다. 제한 역할의 임시 인증과 30분 조회 전용 시험 토큰을 사용한 호스트의 실제 `GET /api/v1/health`는 HTTP 503, `api/db/storage: ready`, `worker/model: unknown`을 반환했다. 실제 DB 공통 표 조회와 S3 HeadBucket을 Docker API에서 함께 확인한 결과이며, 사진 등록·photo 저장·AI 분석·전체 GIS 5초 달성은 아니다. API의 PC 공개 포트가 `127.0.0.1:8001`인 것도 확인했다. 시험 후 API·DB를 원래 중지 상태로 돌리고 기존 `fire-lane_postgres_data` 볼륨을 보존했다. 추가한 시험 토큰만 제거해 토큰 수 0개를 확인하고 시험용 클라이언트 토큰 파일·S3 임시 인증 파일을 제거했다. 기존 저장 설정과 DB 비밀번호는 보존했고 EC2의 `stopped`도 재확인했다. 임시 인증 파일 제거는 AWS STS 세션이나 IAM 권한 자체의 회수 검증이 아니다. 사용자 응답·정리 대상·결과는 OS 임시 폴더의 `firelane-docker-health-20261020-a573ffb494884d5ba7ee7c1473f9faac.json`에 남겼다.
 
 2026-10-16 [S3 시험용 Terraform](../infra/s3-test/README.md)으로 서울 리전 비공개 버킷과 제한된 시험 역할을 생성했다. 공개 차단·SSE-S3 암호화·HTTPS 강제·버전 미사용 설정, 역할 접속·빈 목록 조회·없는 객체의 404, 익명 목록 조회와 시험 역할의 버킷 정책 조회 거부를 실제 AWS에서 확인했다. 로컬 `firelane-s3-test` 프로필은 기존 `default`에서 시험 역할을 맡는다. 이후 사용자 허용으로 번호판 세 곳을 가린 현장 사진 1장의 실제 저장·해시/전체 바이트 조회·중복 저장 방지·삭제와 DB 제약 위반 후 자동 S3 정리를 별도 임시 DB에서 확인했다(임시 시험 2 passed, 기존 67개는 deselected). 확인한 파일의 해시·주체·데이터셋·검토 근거를 묶어 검사했으며 일반 사진의 승인 정책을 확정한 것은 아니다. 생성한 객체 2개와 임시 DB를 정리하고 버킷이 비었음을 확인했다. 상세 환경·범위는 해당 README에 둔다. 기본 합성 자료 시험과 이번 사진의 일회 허용을 구분하며 운영 버전·보관정책은 #255에서 별도로 정한다. 응답 유실로 버전 ID를 모를 때 이전 버전이 남을 수 있는 한계는 유지한다. #255·#256 전체 완료를 기다릴 필요는 없지만 #251의 실제 파일 검증을 미룬 채 완료 처리하지 않는다. 기존 로컬 DB 적용 전에는 대상·현재 적용 번호·자료 복구 수단을 확인한다. 장부를 보존하기 위해 새 마이그레이션의 자동 downgrade는 차단돼 있다.
 
@@ -2847,9 +2867,46 @@ uv run --no-sync python tools/db_check_privileges.py
 
 정수 변환 한도나 과도한 중첩으로 JSON 해석이 실패해도 기능 실행 전에 400으로 거절한다. 유한한 숫자 검사의 422와 실제 기능 내부 오류의 500은 유지한다. 오류 위치는 본문 모델과 라우트·의존성에 선언된 경로·쿼리·헤더·쿠키 이름 및 별칭으로 구분한다. 사용자 입력에서 임의 이름을 수집하지 않으며 미등록 키·입력값은 응답이나 감사 로그에 넣지 않는다.
 
-설치·토큰 설정·실행 명령은 [README의 공통 API 안내](../README.md#공통-api-로컬-실행과-확인)를 따른다. 기본 주소는 `127.0.0.1:8001`이며 현재 기능 라우터 목록은 비어 있다. `/api/v1/health`는 인증이 필요하고 DB 계정·공통 표를 실제 조회한다. DB 상태 조회의 SQL은 문장당 기본 5초로 제한해 잠금 중에도 실패를 보고한다. 이는 준비 상태 조회의 제한이며 업무 KPI나 재시도 기간이 아니다. S3·worker·model 연결이 없으면 `unknown`과 503을 반환한다. 실제 배포의 필수 의존성은 확인 후 설정하며 503을 없애기 위해 준비 상태를 임의로 바꾸지 않는다.
+설치·토큰 설정·실행 명령은 [README의 공통 API 안내](../README.md#공통-api-로컬-실행과-확인)를 따른다. 기본 주소는 `127.0.0.1:8001`이며 현재 등록된 기능 라우터는 아래 도로 상태 조회(`GET /api/v1/roads/status`) 하나다. `/api/v1/health`는 인증이 필요하고 DB 계정·공통 표를 실제 조회한다. DB 상태 조회의 SQL은 문장당 기본 5초로 제한해 잠금 중에도 실패를 보고한다. 이는 준비 상태 조회의 제한이며 업무 KPI나 재시도 기간이 아니다. S3·worker·model 연결이 없으면 `unknown`과 503을 반환한다. 실제 배포의 필수 의존성은 확인 후 설정하며 503을 없애기 위해 준비 상태를 임의로 바꾸지 않는다.
 
 `tests/test_api_common.py`, `test_api_auth.py`, `test_api_health.py`, `test_api_idempotency.py`가 공통 동작을 확인한다. `test_api_json_limits.py`와 `test_api_error_locations.py`는 파서 제한과 오류 위치 보존을 검사한다. `test_api_storage.py`는 파일 키·형식·크기·마스킹 관문과 권한 있는 전달을, `test_api_storage_s3.py`는 실제 접속 없이 S3 요청 인자와 오류 분류를 검사한다. `tools/test_api_postgres.py`는 별도 합성 시험 DB에서 실제 마이그레이션 권한을 적용하고 동시 요청·대기 초과·취소·재시작 후 재전송·데이터셋 격리와 파일 장부의 각 단계 장애·정리 실패·재처리를 검사한다. 업무 DB 연결 종료로 잠금이 풀린 뒤 정리가 먼저 끝나고 업로드가 늦게 완료되는 경우도 즉시 보상과 후속 재처리로 확인한다. 가짜 저장소와 Stubber 통과는 실제 S3 버킷·IAM 검증이 아니다. CI에도 별도 PostgreSQL 서비스 검사를 연결한다. `test_api_dependencies.py`는 선택 의존성 누락과 CI의 DB 검사 누락을 확인한다. 이 검증은 기능 API·S3·모델 통합, 현장 검증과 구분한다.
+
+**운영 도구와 실제 확인 — 2026-10-21(#255·#256, 미커밋).** 내일 기능 통합 전에 재웅 담당의 실행·저장·인증 운영 도구를 추가하고 실제 환경에서 확인했다. 기능 API·worker·전체 GIS 연결과 dev 반영은 별도다.
+
+| 도구·변경 | 하는 일과 확인 결과 |
+| --- | --- |
+| `tools/db_backup.py` (DECISIONS §307) | 실행 중인 Compose `db` 컨테이너 안의 `pg_dump`·`pg_dumpall --no-role-passwords`로 백업하고 manifest에 표별 행 수·내용 지문, 구조·소유자·권한, 계정 속성, 마이그레이션 번호를 남긴다. `restore-check`는 같은 이미지의 네트워크 없는 tmpfs 임시 DB에 복원해 대조한 뒤 지운다. 로컬 DB에서 마이그레이션 적용 전(표 3·행 2, 대조 56항목)과 적용 후(표 5·행 2)에 각각 통과했다. 1바이트 변조 백업은 복원 전 거부, 지문을 바꾼 manifest는 해당 표 이름으로 불일치를 보고했다. 원본 DB의 지문은 전 과정 뒤에도 같았다. uv 관리형 Python 3.9.25로도 실제 백업·복원을 통과했다. |
+| 기존 로컬 DB 마이그레이션 | 위 백업을 확인한 뒤 원본 작업폴더의 같은 마이그레이션·`.secrets`로 `afc9f701b31e → f27a539f0009`를 적용했다. 권한 검사 128개 통과, 기존 `api_request` 행(real 0·simulation 1)은 내용 지문까지 같고 바뀐 항목은 마이그레이션 번호와 새 `storage_object` 표 2개뿐이다. |
+| 기존 EC2 DB | 서버 기본 Python 3.9.25로 고정 배포 코드와 분리한 임시 사본을 실행해 백업(표 5·행 1)과 격리 복원 대조를 통과했다. 이어 서버를 재부팅해 Docker·DB 자동 기동(healthy)과 스냅숏 지문이 백업 시점과 같음을 확인했다. DB를 원래 중지 상태로 돌리고 임시 사본을 지운 뒤 서버를 중지했다(가동 약 9분). 백업 1건은 서버의 root 전용 `/opt/firelane/backups-verify-20261021`에 남겼다. |
+| `tools/api_tokens.py` (DECISIONS §308) | 기존 토큰 파일 형식·검증기로 시험 토큰을 발급·목록·폐기한다. 만료시각을 반드시 받고 원문은 새 파일에만 쓴다. 이번 코드의 API를 PC에서 실제 DB에 연결해 무인증 401, simulation 503(api·db ready), real 403, 폐기 뒤 401을 확인했고, 같은 이미지의 Linux 컨테이너에서도 401·503과 정상 종료(코드 0)를 확인했다. 시험 토큰 3개는 임시 토큰 파일에서 모두 폐기하고 원문 파일을 지웠으며 로그에 원문이 없었다. 원본 `.secrets/api_tokens.json`은 바꾸지 않았다(유효 토큰 0개). 2026-10-22 이 PC의 토큰 파일에 팀원 4명(diyon13·gayeoniii·marscoolcat·wlsdnr052475)의 시험 토큰을 발급했다. 역할 reviewer, 데이터셋 real·simulation, 만료 2026-12-11 KST 끝(`15:00Z`)이며 원문은 `.secrets/clients/`에만 있다. |
+| `tools/infra_preflight.py`, API 시작 단계 안내 (DECISIONS §309) | 실행 전 점검이 원본 작업폴더 기준으로 유효 토큰 0개와 로컬 DB의 마이그레이션 지연을 찾아 위 적용으로 이어졌다. API는 시작 실패 단계를 이름과 해결 방법으로 알리고 원문·경로를 숨긴다. |
+| 같은 포트 중복 실행 차단 (DECISIONS §310) | Windows 실험에서 SO_REUSEADDR 서버 둘이 같은 `127.0.0.1` 포트에 함께 바인딩됨을 확인했다(#217 R11 원인). 수정 전 `serve.py` 두 번째 실행은 그대로 떴고, 수정 후에는 옛 서버(판 표시 없음)·같은 코드 서버를 구별해 시작하지 않았다. 공통 API도 PC와 Linux 컨테이너에서 기존 API를 식별해 두 번째 실행을 거부했다. 실험 프로세스는 직접 띄운 것만 종료했다. |
+| `tools/storage_reconcile.py` (DECISIONS §312) | 장부에 남은 미확정 파일을 기존 `reconcile()`로 다시 정리하는 운영자 명령이다. 기준 경과시간·개수를 매번 받고 `--dry-run`은 S3 없이 대상 수만 센다. 대상 조건은 `storage.py` 한 곳에 두어 `reconcile()`과 공유한다. 실제 로컬 DB에서 API 계정의 dry-run(real·simulation 각 0건)을 확인했고, 실제 PostgreSQL 회귀에서 세기 결과와 정리 대상의 일치·부분 인덱스 사용을 확인했다. 실제 S3 객체를 대상으로 한 이 명령의 실행은 하지 않았다. |
+| Compose 웹의 3D 보기 (DECISIONS §311) | nginx가 `/scene3d/`와 계약 초안 2개만 읽기 전용으로 제공한다. 실제 nginx에서 3D 화면·생성 자료·계약 초안 200, 다른 계약 파일·상위 경로 우회·`.env` 404, 목록 403, 촬영 저장 안내 JSON 404와 보안 헤더를 확인했다. 헤드리스 Chrome에서 GIS 3D 화면의 WebGL 렌더링을 확인했다. 소프트웨어 렌더러일 수 있어 사용자 PC GPU·통합 화면 확장 파일 연결 확인은 아니다. |
+
+자동 검사는 새 검사 86개(백업 20·토큰 19·점검 12·포트 22·3D 웹 4·재처리 명령 9)와 실제 PostgreSQL 검사 1개를 추가하고 기존 CLI 검사를 새 실행 함수에 맞췄다. 최종 전체 pytest는 2,600 통과·9 실패·95 건너뜀이다. 실패는 변경 없는 `origin/dev` 사본에서도 실패하는 golden 지문 1개·3D 촬영 저장 경로 검사 7개(이 PC의 심볼릭 링크 권한 `WinError 1314`)와, dev 사본에서도 3회 중 2회 실패한 동시 촬영 저장의 간헐 실패(이번 실행 1개)로 이번 변경 전부터 있던 문제다. 그 뒤 `serve.py`의 바인딩 거절 판정을 좁힌 변경은 관련 serve 검사 94개로 다시 확인했다. 실제 PostgreSQL 회귀는 이번 코드로 72개(새 1개 포함) 통과했다. 검증 백업은 로컬 `%LOCALAPPDATA%\FireLane\backups-verify-20261021`에 보존했고 임시 API·nginx·복원 컨테이너는 모두 제거했다. 사진 기간 만료 삭제, 백업 주기·보관기간과 운영 복구 절차, 복원 후 S3 객체 대조는 미구현·미정이다.
+
+**검토 후 보완 — 2026-10-21(미커밋).** 같은 날 코드 검토와 그 수정본의 재검토에서 팀원이 처음 연결할 때 막히거나 잘못 안내받는 문제를 고쳤다. ① `serve.py`가 GIS 웹과 3D 모드(둘 다 기본 8000)·다른 worktree의 서버를 "같은 코드"로 판정하던 것을 모드·폴더 지문으로 구분했다(DECISIONS §310). ② PC의 별도 AI Python에서 모델 검사가 `contracts` import 실패로 항상 `unavailable`이던 것을 정본 계약 파일을 경로로 읽게 고쳤다(§305). ③ 실행 전 점검이 `fire-lane` 고정 대신 `-p` 없는 Compose가 고르는 프로젝트 이름을 `docker compose config`에서 직접 받는다. 중간의 직접 `.env` 해석은 행 끝 주석·`export`·변수 치환을 다르게 읽어 버렸다(§309). ④ 백업 복원 확인이 임시 컨테이너 시작 실패·시간 초과 뒤에도 지우고 실제 제거 여부만 기록하며, 대조가 통과해도 제거를 확인하지 못하면 종료 코드 1과 삭제 명령을 낸다(§307). ⑤ 재처리에서 S3 삭제 실패가 있으면 `outcome=partial`·종료 코드 1이다(§312). ⑥ EC2 `aws_instance`에 `prevent_destroy`를 두고 Terraform은 담당자만 실행한다고 README에 적었다(§313). ⑦ 공통 API의 기존 서버 확인이 HTTP가 아닌 응답(`BadStatusLine`)과 끊긴 오류 본문에서 traceback 대신 포트 안내로 끝난다(§310).
+
+확인: 실제 프로세스로 웹 모드 `serve.py`가 쓰는 포트에 `--scene3d`를 실행하면 "다른 모드" 안내와 3D용 명령을 보여 주고 종료 코드 1로 멈췄다. 이 PC의 `photo-ai-venv`(저장소 패키지 없음)로 PYTHONPATH 없이 모델 검사를 실행하면 수정 전에는 출력 없이 종료 코드 1, 수정 후에는 고정 모델의 합성 입력 추론까지 마치고 `ready`였다(약 11.5초). 실제 Compose 5.2.0에서 `.env`의 행 끝 주석·`export`·변수 치환·따옴표와 셸 환경변수, 선택 구성의 필수 변수 누락에서도 점검이 Compose가 고른 이름을 그대로 받는 것을 확인했고 이 대조를 회귀 검사로 남겼다(Docker가 없으면 건너뜀). 공통 API의 포트 회귀 검사는 실제 소켓의 연결 리셋으로 수정 전 코드도 통과할 수 있어 예외를 직접 일으키도록 바꿨고, 수정 전 코드에서 5회 모두 실패함을 확인했다. Terraform 1.16.6으로 분리 사본의 `fmt`·`validate`와 기존 모의 검사 7개를 통과했으며 실제 서버 state의 plan은 실행하지 않았다. 전체 pytest는 2,619 통과·10 실패·167 건너뜀이었고, 그 뒤 포트 검사를 결정적으로 바꾼 `tests/test_api_cli.py` 41개를 다시 통과했다. 실패 10개는 수정 전 같은 커밋에서도 실패한 golden 지문 2개(하위 프로세스 출력의 cp949 해석)와 3D 촬영 저장 검사 8개(심볼릭 링크 권한 `WinError 1314`·동시 저장 간헐 실패)다. 백업·재처리 수정은 합성 docker·저장소 응답으로만 확인했고 실제 Docker·S3에서 실패 상황을 재현하지 않았다.
+
+**도로 상태 기준 표와 조회 — 2026-10-22(#250 1단계, DECISIONS §315, 미커밋).** 시스템 연결의 첫 DB 단계로 도로·차량을 DB에 넣고 차량별 현재 도로 상태를 공통 API로 읽게 했다. 분석 게시·사람 판단이 상태를 바꾸는 저장 경로는 아직 없어 모든 도로는 관측 없음(`missing`)이고, 화면(GIS·데모·3D)은 아직 이 API를 부르지 않는다.
+
+| 구성 | 내용 |
+| --- | --- |
+| 마이그레이션 `08cd76afdc45` | `real`·`simulation`에 03 §3.1·§3.2·§3.4·§3.19의 `road_node`·`road_segment`·`vehicle_profile`·`road_status`를 만든다. 실행·조회 계정은 조회만 가능하다. `road_status`의 분석 결과·기준 사진·사람 판단 열은 해당 표가 생길 때 외래키와 함께 추가한다. 상태가 한 번이라도 바뀌었으면(version > 0) 자동 되돌리기를 거절한다. |
+| `tools/db_load_roads.py` | 발행 `web/data/segments.geojson`(manifest sha256 일치 확인)의 1,290구간과 끝점 묶음 1,144노드, 판정 기준 차량 1대(`web/data/vehicle_spec.json`의 중형펌프차 2.5m, 팀 임시값 DECISIONS §317)를 두 스키마에 넣고 도로마다 1,290행의 상태를 만든다. 표 소유 계정(`firelane_migrator`)으로 접속하며, 같은 자료면 바꾸지 않고 다른 자료가 있으면 전체를 취소한다. `--dry-run`은 DB 없이 자료만 검사한다. |
+| `src/firelane_api/reads.py` | 기능 GET이 쓰는 공통 읽기 연결. 요청마다 `firelane_api` 계정의 READ ONLY 트랜잭션에서 인증한 데이터셋 스키마만 읽는다. 저장소 미설정·연결 실패는 빈 목록이 아니라 503이다. |
+| `src/firelane_api/features/roads.py` | 09 §4.1 항목을 모두 반환한다. 지금은 `ai_color`·폭·사람 판단·`has_cctv`가 null, `effective_passability=review_required`, `reason_code=no_observation`이다. 등록되지 않은 차량·도로 ID는 422, 도로 ID 지정은 한 번에 100개까지다. |
+
+```
+uv run --no-sync alembic upgrade head
+uv run --no-sync python tools/db_load_roads.py --dry-run
+uv run --no-sync python tools/db_load_roads.py
+uv run --no-sync python tools/db_check_privileges.py
+```
+
+확인: DB 없는 검사 28개(넣기 규칙·입력 검사·권한·503)와 실제 PostgreSQL 임시 DB 검사(기존 71개 포함 88개 통과: 두 스키마 넣기·재실행 무변경·충돌 시 전체 취소·조회 항목·쪽 나누기·데이터셋 분리·조회 무변경·제약·되돌리기 보호·두 계정 권한). 기존 로컬 `firelane` DB에는 아직 적용하지 않았다.
 
 아래 SQL과 세 가지 원칙은 이전 PostGIS 확장안의 기록이다. 현재 PostgreSQL의 실행 DDL이나 필수 PostGIS 구성으로 사용하지 않으며, `sources.yaml`을 자동으로 새 DDL로 변환한다는 계약도 확정하지 않았다.
 
@@ -3138,6 +3195,64 @@ JPEG·MPO 주 프레임·PNG·WebP를 지원하고 EXIF 방향을 적용한다. 
 
 이 실행은 Linux 호환성과 단일 사진의 정상·오류·복구·종료 확인이다. 반복 요청도 5초를 넘겼으며 소수 요청의 편차가 있어 안정적인 응답시간·동시 부하·전체 GIS 5초 KPI·실제 EC2 성능을 증명하지 않는다. 다음은 예산 기간·잔액·가동시간·계정의 후보 인스턴스 사용 권한을 확인해 소규모 EC2 시험과 사양 결정을 진행하는 것이다. 기존 API 이미지는 AI 의존성을 포함하지 않으며, `tools/serve.py`의 loopback 개발 API를 그대로 인터넷에 공개하지 않는다. 가연의 정식 사진·분석·작업 연결과 재웅의 실행 환경 준비를 구분한다. 이 비교는 운영 보관·만료 정책 합의나 GitHub #243 종료 근거가 아니며, 제안의 채택·변경 이유는 확정 때 DECISIONS와 연결한다.
 
+**선택형 API·AI 실행환경 구성 — 2026-10-21**
+
+`infra/api/Dockerfile`에 `api-ai` 빌드 대상을 추가했다. 기존 API의 Python 3.11과 `api`·`db` 잠금 의존성을 유지하고, 앞선 Linux 시험의 Python 3.12.15·torch 2.5.1+cpu·transformers 4.57.3을 `/opt/ai-python`에 분리한다. `infra/api/requirements-ai.txt`에 AI 의존성을 고정하고 Node 24·기존 분할/폭 계산 파일을 포함한다. `infra/api/compose.ai.yml`은 해당 이미지를 선택하고 실제 모델 폴더를 읽기 전용으로 연결한다. 모델·사진은 빌드 입력에서 제외하며 새 AI HTTP 서버나 대기열을 만들지 않는다. 기본 API 빌드와 프로젝트 Python 기준은 그대로다(DECISIONS §304). 같은 날 dev의 Python 3.12 고정(DECISIONS §300)을 반영한 뒤로는 API 기본 단계도 AI 단계와 같은 고정 Python 3.12.15 이미지를 쓴다.
+
+`tools/check_ai_runtime.py`는 기존 `LocalSegmentationService`와 `estimate_photo_width.mjs`를 호출하고 기존 폭 결과 검증기를 재사용하는 운영 점검 CLI다. 사진·모델을 읽어 분할과 폭 계산기의 실행을 확인한 뒤 작업자를 닫는다. 같은 위치의 환산 기준 폭이 없으면 null을 유지하므로 미터 폭의 `unavailable`과 실행환경 성공을 구분한다. 이 CLI는 사진 등록·DB/S3 저장·정식 판정·기능 API·health를 연결하지 않는다. model health는 아래 후속 단계에서 연결했다. 실제 명령은 [README의 선택형 AI Docker 안내](../README.md#선택형-ai-docker-실행환경-준비)를 따른다.
+
+Windows의 새 검사 27개(점검 CLI 23개·Compose 4개)와 기존 API/CLI/worker 검사 120개를 통과했고, POSIX 전용 5개는 Windows에서 건너뛰었다. 도구 연결 검사 3개·문서 검사 21개도 통과했다. Docker Desktop이 시작 중에 멈춘 상태를 복구한 뒤 일반 API와 선택형 AI 이미지의 실제 빌드를 확인했다. 일반 API에는 AI Python·torch가 없고, AI 이미지에서도 공통 API CLI가 실행된다.
+
+로컬 Linux amd64에서 API Python 3.11.17, AI Python 3.12.15·torch 2.5.1+cpu·transformers 4.57.3, Node 24.22.0을 확인했다. 모델·기존 마스킹 사진(32,465,656바이트)을 읽기 전용으로 연결하고 네트워크 없이 4 CPU·4 GiB 메모리 조건에서 실행했다. 정상 사진→잘못된 사진 거절→정상 사진 재실행→모델 누락 거절 4개 점검을 통과했다. 정상 2회의 분할 결과는 이전 Windows 결과와 시간 필드를 제외하고 정확히 같았고, Node의 `firelane.photo-width.v2` 계약 검증과 매 점검 뒤 자식 프로세스 종료를 확인했다. 시험 컨테이너는 제거됐고 이미지 `firelane-api-ai:local`은 로컬에 남겼다.
+
+사진 위치의 환산 기준 폭이 확인되지 않아 입력을 null로 두었다. 픽셀 병목 비율은 약 0.666405이며 미터 폭·통행 판정은 null, 검토 필요 상태다. 정상 두 번의 점검 함수 경과시간은 9.983초·6.935초로, 파일 읽기·모델 준비 검사·분할·Node 폭 계산·작업자 종료를 포함한다. 각 점검은 작업자를 새로 생성하며 HTTP·DB·S3·GIS 표시를 포함하지 않는다. 정식 통행폭 검증·5초 KPI·새 이미지의 EC2 배포 근거로 사용하지 않는다. 이 결과는 OS 임시 폴더의 `firelane-ai-runtime-probe-20261021.log`에 보존했다.
+
+**공통 API의 모델 준비 상태 연결 — 2026-10-21**
+
+선택형 AI 이미지의 `FIRELANE_MODEL_HEALTH_CHECK` 설정을 공통 CLI에서 읽고 `ModelReadinessProbe`를 health에 연결한다(DECISIONS §305). 별도 AI Python의 `tools/check_model_readiness.py`가 기존 고정 모델 검증과 합성 RGB 32×32 실제 추론을 마치면 model은 `ready`, 실패하면 `unavailable`이다. 일반 API에서 미설정이면 `unknown`이다. 응답은 기존 09 §8 계약을 유지하며 모델 경로·원본 오류를 숨긴다. 최대 30초 검사·결과 30초 캐시·동시 검사 공유를 적용하며 매번 자식 프로세스가 종료된다. 기능 작업자·사진/분석 작업 API·DB/S3 저장 연결을 대신하지 않고 worker는 `unknown`을 유지한다.
+
+관련 Python 검사 184개와 Ruff를 통과했다. 로컬 Docker에서 같은 4 CPU·4 GiB·네트워크 차단 조건으로 실제 `python -m firelane_api` 서버를 켜서 인증 없는 요청 401과 모델 검사 미실행, 검사 미설정 `unknown`, 정상 모델 `ready`, 모델 누락·잘못된 Python·손상된 전처리 설정의 `unavailable`을 확인했다. 최종 이미지의 정상 준비 확인은 HTTP 6.852초, 캐시를 사용한 재조회는 0.005초였다. 매 시험 서버를 SIGTERM으로 종료해 정상 shutdown 로그를 확인했고 모델 검사 프로세스도 남지 않았다. 이 시험에는 DB/S3가 없고 worker도 미연결이므로 전체 HTTP 상태는 503이다. 현장 사진 분석 시간·첫 분석의 모델 상주·5초 KPI·전체 통합을 증명하지 않는다. 일회용 검사와 결과는 OS 임시 폴더의 `firelane-model-health-http-20261021.py`·`.log`에 남긴다.
+
+**S3·모델 준비 검사와 유지보수 로그의 로컬 통합 — 2026-10-21**
+
+기존 S3 버킷 준비 검사·EC2 역할 인증 설정과 위의 AI 실행환경·모델 준비 검사·로그 보완을 같은 분리 작업폴더에 합쳤다. 공통 CLI가 DB·S3·모델 검사를 함께 등록하며, 루트 Compose에 PC용 storage+ai 또는 EC2용 ec2+ai 설정을 합쳤을 때 기존 인증·DB·웹 설정을 보존하는지 검사했다. 원본 작업폴더의 미커밋 변경은 유지했다. 로컬 통합 이미지 `firelane-api-ai:infra-integrated-20261021` 빌드, 관련 코드·구성 검사 320개(신규 임시 PostgreSQL의 실제 회귀 71개 포함), 문서 검사 25개를 통과했다. EC2 Terraform 소스는 기존 초안만 옮겨 fmt를 확인했으며 init·plan·apply나 새 배포는 실행하지 않았다.
+
+외부 연결이 없는 내부 Docker 네트워크에서 신규 임시 PostgreSQL에 기존 계정 준비 함수와 마이그레이션 3개를 적용하고, 실제 API 계정·CLI·모델로 HTTP 요청 9개를 확인했다. 정상 상태는 api/db/storage/model=ready·worker=unknown이며 전체 503이다. 인증 실패 때 준비 검사를 실행하지 않았고, S3 접근 실패/복구·실제 DB SELECT 권한 회수/복구·실제 모델 파일 누락을 구별했다. 모델 검사의 캐시 재사용, 실패와 요청 번호의 연결, 로그의 비밀값 비노출·ASCII 출력, 정상 종료와 자식 프로세스 정리도 확인했다. **STS·S3만 SDK Stubber의 합성 응답이며 실제 AWS 검증은 아니다.** 이 단계의 실제 AWS 인증·S3 접근은 아래 후속 시험에서 확인한다. 기능 API·worker·GIS 및 EC2 통합은 별도다.
+
+시험용 컨테이너·내부 네트워크·tmpfs DB·임시 토큰/설정 파일은 제거했고 기존 컨테이너의 중지 상태는 유지했다. 일회용 재현 코드는 OS 임시 폴더의 `firelane-infra-http-20261021.py`와 `firelane-postgres-regression-20261021.py`에 두었다. 이번 확인은 실행 기반과 장애 복구 범위이며 사진 정확도·통행 판정·전체 GIS 5초 KPI의 검증이 아니다. 커밋·PR·dev 반영은 아직 하지 않았다.
+
+**통합 이미지의 실제 S3 연결·저장·실패 복구 — 2026-10-21**
+
+같은 통합 이미지를 로컬 Docker에서 실행하고 인공지능사관학교 계정의 기존 `firelane-storage` 제한 역할·서울 시험 버킷을 사용했다. 실제 STS 계정/역할과 버킷 소유자·HeadBucket 접근, 버전 관리 미활성·Lifecycle 규칙 없음, 기존 네 사진/manifest 경로만 허용한 IAM 정책을 확인했다. 별도 임시 인증·설정 파일만 읽기 전용으로 연결했고 호스트의 전체 AWS 설정은 전달하지 않았다. 연결 3초·읽기 5초·총 2회·파일 종류별 1,024바이트는 이번 작은 합성 자료의 시험값이며 운영 상한이 아니다. EC2 실행·Terraform 적용·권한 변경·보관기간 자동 삭제는 하지 않았다.
+
+신규 임시 PostgreSQL에 기존 계정 준비 함수와 마이그레이션 3개를 적용했다. 실제 CLI의 무인증 health는 401, 유효한 simulation 조회의 2개 요청은 api/db/storage/model=ready·worker=unknown과 전체 503이었다. 모델 최초 준비 7.590초·캐시 조회 0.031초는 health 관찰값이며 사진 분석이나 GIS 5초 KPI가 아니다. 정상 API 종료·모델 자식 종료·요청 번호 감사 기록을 확인했다.
+
+별도로 같은 이미지의 공통 저장 함수를 호출해 8×6 합성 PNG 77바이트와 JSON을 실제 S3에 저장했다. 사진은 어댑터의 바이트·크기·해시 일치만 확인했고 `prepare_photo`는 미연결 승인 정책 때문에 policy_unresolved를 유지했다. JSON은 기존 시험용 `simulation.test_photo` 참조 표를 재사용해 DB 장부 linked·참조 행, 같은 요청의 응답 재사용과 추가 업로드 0회, 다른 본문의 idempotency_conflict를 확인했다. 실제 S3 저장 후 PostgreSQL NOT NULL 제약 오류를 발생시켜 업무 행·요청 기록 롤백과 discarded/registration_failed 기록·S3 자동 보상 삭제를 **최종 시험 정리 전에** 확인했다. 같은 요청 키의 재시도는 정상 저장됐다. 정식 사진/분석 HTTP API나 photo DDL을 구현·검증한 것이 아니다.
+
+이번 실행의 합성 객체는 PNG 1개·JSON 3개로 총 4개다. 쓰기 전에 별도 호스트 장부에 기록하고 기존 부재·서버 키 형식·simulation 종류·이번 실행 소유권·기대 버킷 소유자를 확인했다. 그 4개만 정리한 뒤 독립적인 HeadObject 재조회로 모두 404임을 확인했다. 임시 컨테이너 2개·전용 네트워크 2개·tmpfs DB·내보낸 인증/설정 파일을 제거했고, 기존 API·웹·DB 컨테이너는 중지 상태를 유지했다. 원본 영상·사진과 기존 S3 자료는 수정하지 않았다. 일회용 코드는 OS 임시 폴더의 `firelane-real-s3-driver-20261021.py`와 `firelane-real-s3-body-20261021.py`, 비밀 없는 실행 장부·결과는 같은 임시 위치의 `firelane-real-s3-state-n1o_7yrh`에 남긴다. 사진의 5일 보관 정책은 유지하며 기간 만료 자동 삭제의 구현·검증은 전체 연결 시험 뒤, 실제 운영 전에 진행한다.
+
+**EC2 시험용 코드·이미지 고정 — 2026-10-21**
+
+위 실제 S3 시험 이미지와 현재 소스를 대조해 원본 입력 91개·설치된 Python 파일 71개·AI 계약 복사본 9개, 총 171개 해시 일치를 확인했다. 같은 이미지를 다시 빌드하지 않고 `firelane-api-ai:ec2-trial-20261021-95d94476736d` 태그로 고정했다. 코드·DB 준비·Compose 설정을 포함한 명시 목록 110개를 `source.tar.gz`에 담고 전부 원본과 재대조했다. `image.tar`는 584,336,384바이트이며 설정 blob·압축 계층 20개의 지문과 압축 해제 내용 지문을 확인했다. 각 파일의 SHA-256과 기준 커밋 `48dc9a80e0911b25247775e28679cb2efb29376e`, 미커밋 시험 상태는 manifest에 기록한다.
+
+일회용 전송 준비 파일은 OS 임시 폴더의 `firelane-ec2-trial-20261021-95d94476736d`에 `manifest.json`·`SHA256SUMS`·`image-source-comparison.json`과 함께 보관한다. Docker Desktop의 이미지 인덱스와 export의 config 지문을 구분했으며 서버에서는 등록한 고정 태그의 실제 ID를 조회한다. 원본 작업폴더와 기존 이미지 태그를 보존했다. 비밀 설정·모델·원본 영상/사진·전체 GIS/3D 화면 자료·DB 데이터·Terraform 상태는 제외했다. 코드·이미지 고정 당시에는 커밋·PR·AWS 전송·EC2 기동을 하지 않았고 서버 설정·모델 연결·DB 초기화와 통합 실행을 다음 단계로 남겼다. 후속 실행은 아래 실제 EC2 시험 기록을 따르며 정식 기능 API·worker·GIS 통합이나 dev 반영 완료를 뜻하지 않는다.
+
+**EC2 실행 설정 준비와 DB 초기화 예행 — 2026-10-21**
+
+기존 EC2+AI Compose 뒤에 `infra/api/compose.trial.yml`을 추가해 명시한 고정 이미지와 `pull_policy: never`만 선택한다. 기존 로컬 기본값·인증·DB·loopback 포트·EC2 역할·모델 연결은 보존한다. 실제 구성 해석으로 나머지 설정 보존과 이미지 값 누락/빈 값 거절 신규 3개를 포함해 관련 검사 19개와 Ruff를 통과했다. 운영 권한·데이터 계약 변경은 없으며 초기화 명령과 서버 비밀 파일 권한은 README의 EC2 시험 설정 절에 둔다.
+
+고정 소스/이미지 묶음을 보존하고 OS 임시 폴더 `firelane-ec2-settings-20261021-95d94476736d`에 추가 Compose·시험 환경값·EC2 역할용 S3 설정·모델 3개를 담은 archive와 manifest/SHA256SUMS를 준비했다. 모델 원본 총 14,904,212바이트의 지문과 파일 배치를 확인했다. S3 연결/읽기/시도 및 1024바이트 상한은 앞선 합성 자료 시험값이며 운영 정책이 아니다. 서버 비밀번호·토큰·AWS 키는 넣지 않으며 최초 기동 때 새 비밀번호와 만료시각을 정한 조회 토큰을 준비한다. 전체 GIS/3D 웹 자료도 이번 묶음에 없다.
+
+로컬 외부망 차단 tmpfs PostgreSQL 18.6에 기존 고정 이미지·소스의 bootstrap→Alembic 3개→권한 점검을 실행했다. 기존 CLI의 127.0.0.1:15432를 유지하려고 관리 컨테이너가 시험 DB의 network namespace를 공유했다. 초기 예행에서 Windows 시험 비밀번호의 CRLF와 격리 loopback의 인증 조건 문제를 수정해 LF·SCRAM으로 맞춘 뒤, 128개 권한 검사와 bootstrap 재실행을 통과했다. S3 설정 형식도 네트워크 없이 검사했으며 실제 AWS 인증 검증으로 보고하지 않는다. 시험 컨테이너와 생성한 비밀번호는 제거했다. 최종 비밀 없는 결과는 OS 임시 폴더 `firelane-ec2-db-setup-check-20261021d`의 result.json에 있다. 이 로컬 예행에서는 EC2의 실제 host network·Compose 설치·서버 비밀 발급·DB 초기화·기동·SSH 터널·전체 기능 연결을 실행하지 않았으며 기존 서버/Terraform/원본 DB를 변경하지 않았다.
+
+**기존 EC2의 API·DB·S3·모델 준비 상태 시험 — 2026-10-21**
+
+기존 EC2 `i-01bf28399aaac18d0`에서 Compose 5.2.0·고정 이미지의 export config 지문·코드 110개·모델 3개의 SHA-256을 확인했다. 체크섬 목록의 CRLF는 README의 Linux 명령으로 읽어 원본을 보존하고 code/model 읽기 권한을 설정했다. 서버 비밀 준비와 기존 bootstrap→Alembic 3개→권한 검사 128개를 통과했다. API·DB의 loopback 포트, API UID 10001·모델과 비밀 파일 3개의 읽기 전용 연결·관리자 비밀번호/PC AWS 키 마운트 없음·EC2 IAM 역할 인증을 확인했다.
+
+실제 HTTP에서 무인증 401, simulation viewer의 real 접근 403, 정상 simulation 503(api/db/storage/model=ready·worker=unknown)을 확인했다. 첫 health 3.594초·재조회 0.047초는 준비 검사 시간이며 사진 분석 성능·GIS 5초 KPI가 아니다. 30초 안의 정상 조회 두 번에 model_check 로그 한 개와 각 응답·감사 로그의 요청 번호 일치를 확인했다. S3는 HeadBucket 접근만 확인했다. API 재시작·DB 컨테이너 force-recreate 뒤 합성 simulation.api_request의 전체 행·생성시각 지문 보존, DB 중단 중 db=unavailable·dependency_check 기록과 재시작 뒤 ready 복구를 확인했다. 최초 복구 시도는 시험 스크립트의 서버 대기 누락으로 실패해 정리했고 성공으로 세지 않는다. 대기 보완 후 재실행했으며 제품 코드는 바꾸지 않았다. 최종 시험 행은 정확히 1개 삭제해 잔여 0개였다.
+
+토큰 폐기 뒤 401·평문 제거, API SIGTERM 종료 코드 143·Application shutdown complete, DB 종료 코드 0·메모리 부족 없음과 SSH 터널 종료를 확인했다. EC2는 stopped·공인 IP 부재이며 암호화된 기존 30 GiB EBS와 DB 볼륨·배포 파일을 보존했다. 다음 재기동은 기존 DB 비밀번호·볼륨을 유지하고 새 만료 토큰을 발급한 뒤 Compose로 API·DB를 시작한다. 근거는 OS 임시 폴더 `firelane-ec2-run-20261021`의 `05-http.json`·`06-recovery.json`·`07-final-state.json`이다. 같은 날 오후의 DB 백업·격리 복원 대조와 재부팅 뒤 DB 보존 확인은 §18-9의 운영 도구 기록을 따른다. 기능 API·worker·전체 GIS/3D·외부 공개·기간 만료 삭제·운영 부하는 미검증이며 커밋·dev 반영도 남아 있다.
+
 **EC2 시험 사전점검 — 2026-10-19, 자원 생성 없음**
 
 인공지능사관학교 계정의 `firelane` 프로필로 STS 계정·사용자를 대조하고 서울 리전의 실제 조건을 읽기 전용으로 확인했다. 사용자에게 예산 사용 기한과 팀 접속 시간대를 물었으며 “없는 것으로 알고 있다”는 답을 받았다. 별도 제한을 안내받지 않았다는 현재 이해로 기록하며 공식 잔액 확인이나 상시 운영 확정으로 취급하지 않는다. AWS Budgets 조회에서 예산·잔액 수치를 확보하지 못했고 지원 크레딧 잔액은 미확인이다.
@@ -3155,7 +3270,32 @@ JPEG·MPO 주 프레임·PNG·WebP를 지원하고 EXIF 방향을 적용한다. 
 
 사전검사는 `sts get-caller-identity`, EC2 `describe-instance-types`·`describe-instance-type-offerings`·`describe-instances`·`describe-vpcs`·`describe-subnets`·`describe-route-tables`·`describe-images`, `service-quotas list-service-quotas`, SSM `get-parameter`, IAM `list-instance-profiles`·`simulate-principal-policy`, `pricing get-products`로 수행했다. 조회와 dry-run·시뮬레이터뿐이며 EC2·EBS·IAM·네트워크·S3를 변경하지 않았다. [dry-run](https://docs.aws.amazon.com/cli/latest/reference/ec2/run-instances.html)은 해당 요청의 권한 검사이고 [IAM 시뮬레이터](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html)는 실제 실행과 결과가 다를 수 있다. 서버 용량 확보·역할 전달·SSM 접속·Docker/AI 성능까지 검증한 것으로 보지 않는다.
 
-다음 작은 작업안은 기존 네트워크를 사용하는 임시 CPU EC2 1대의 Terraform 계획이다. 최대 1시간 시험을 제안하며 모델·마스킹 사진·실행 묶음의 비공개 전달, EC2 역할·SSM 접속, 외부 요청을 받지 않는 보안 그룹, 암호화 디스크 크기, 실패 시 종료·결과 회수·EC2와 시험 디스크 정리 범위를 구체화한 뒤 계획을 검토한다. 기존 S3 시험 역할은 지정 IAM 사용자만 맡도록 되어 있어 EC2 역할로 자동 재사용할 수 없다. 기존 S3 자원은 보존한다. 서버 사용료만 가정 환율 1,500원/USD에서 1시간 약 372원이며 디스크·IP·전송·세금 등은 별도다. 위 사전점검 당시에는 Terraform 작성·plan·apply와 실제 클라우드 측정을 실행하지 않았다. 같은 날 후속 학습에서 로컬 EC2 Terraform 초안을 작성하고 사용자 실행 plan의 6개 생성 계획과 현재 파일의 fmt·validate 통과를 확인했다. EC2 초안은 이번 API·S3·AI 통합 PR에 포함하지 않으며, 실제 apply·설치·접속·자동 중지·클라우드 AI 측정은 미실행이다.
+당시 다음 작은 작업안은 기존 네트워크를 사용하는 임시 CPU EC2 1대의 Terraform 계획이었다. 최대 1시간 시험을 제안하며 모델·마스킹 사진·실행 묶음의 비공개 전달, EC2 역할·SSM 접속, 외부 요청을 받지 않는 보안 그룹, 암호화 디스크 크기, 실패 시 종료·결과 회수·EC2와 시험 디스크 정리 범위를 구체화한 뒤 계획을 검토하기로 했다. 기존 S3 시험 역할은 지정 IAM 사용자만 맡도록 되어 있어 EC2 역할로 자동 재사용할 수 없다. 기존 S3 자원은 보존한다. 서버 사용료만 가정 환율 1,500원/USD에서 1시간 약 372원이며 디스크·IP·전송·세금 등은 별도다. 위 사전점검 당시에는 Terraform 작성·plan·apply와 실제 클라우드 측정을 실행하지 않았다. 같은 날 후속 학습에서 로컬 EC2 Terraform 초안을 작성하고 사용자 실행 plan의 6개 생성 계획과 현재 파일의 fmt·validate 통과를 확인했다. EC2 초안은 당시 API·S3·AI 통합 PR 범위에서 제외했으며, 10월 19일 기록 시점의 실제 apply·설치·접속·자동 중지·클라우드 AI 측정은 미실행이었다.
+
+**EC2 CPU 실제 시험 — 2026-10-20, 현장 사진 1장**
+
+사용자가 로컬 `infra/ec2-ai-test`의 저장된 Terraform 계획을 적용해 EC2·보안 그룹·HTTPS 송신 규칙·IAM 역할·SSM 정책 연결·인스턴스 프로필 6개 자원을 생성했다. 기존 서울 기본 네트워크의 `m7i.xlarge` 1대(4 vCPU·16 GiB), Amazon Linux 2023 x86_64, 암호화된 gp3 30 GiB를 사용했다. 인바운드 규칙 없이 SSM으로 접속했고 Docker 서버 25.0.16의 `hello-world` 실행을 확인했다. 공통 API·DB·웹을 EC2에 배포한 시험은 아니다.
+
+기존 Linux 시험 이미지·고정 모델·마스킹 PNG·시험 코드를 378,395,392바이트 묶음으로 준비했다. 기존 비공개 S3에 AES256 암호화로 전송하고, 사용자 적용 Terraform으로 EC2 역할에 해당 객체 하나의 `s3:GetObject` 권한만 추가했다. 서버 다운로드 후 묶음의 SHA-256 일치를 확인했다. 이미지 등록 뒤 PC의 이미지 인덱스 ID를 EC2 실행 ID로 사용해 `No such image`가 한 번 발생했다. EC2의 실제 이미지 ID가 전송 archive의 Config 해시와 같음을 확인한 뒤, 태그 `firelane-ai-linux-smoke:20261019-e02852de`와 `--pull=never`로 실행했다. 이 오류는 AI 실행 전 발생했으며 아래 측정에 포함하지 않았다.
+
+같은 사진과 모델로 기존 `smoke.py`의 실제 `/api/local-segmentation` 요청을 순차 실행했다. 컨테이너는 2026-10-20 09:56:46~09:56:56 KST에 실행됐고, Python 3.12.15·torch 2.5.1+cpu·transformers 4.57.3을 사용했다. 실행 제한은 앞선 Linux 시험과 같은 CPU 4개·메모리 4 GiB·swap 0, `OMP_NUM_THREADS=4`·`MKL_NUM_THREADS=4`다. 이 환경변수 값은 실제 추론 스레드 수의 측정값이 아니다. `--network none`, 공개 포트 없음, UID 10001, 읽기 전용 입력·루트, 결과 폴더 쓰기와 `/tmp` 임시 메모리 파일시스템으로 실행했다. AWS 인증은 컨테이너에 전달하지 않았다.
+
+| 요청 순서 | HTTP 상태 | 요청 전송 시작~응답 본문 전체 수신 | 응답의 추론 시간 |
+|---|---|---:|---:|
+| 첫 사진 분석 | 200 | 4.536716초 | 0.456218초 |
+| 같은 사진 반복 | 200 | 1.840515초 | 0.401372초 |
+| 사진이 아닌 바이트 | 422 | 0.018824초 | 해당 없음 |
+| 잘못된 입력 이후 같은 사진 | 200 | 1.840975초 | 0.423406초 |
+
+정상 응답 3개 모두 실행시간 필드를 제외한 Windows 기준 결과와 정확히 일치했다. 분할 마스크 786,432픽셀의 차이는 0이고 실제 폭·통행 판정은 null이다. 같은 분석 작업자가 오류 후에도 정상 응답했으며 사진·모델 불변과 검사 실패 0개를 확인했다. 작업자 최고 상주 메모리는 약 766.10 MiB, 컨테이너 cgroup 최고 메모리는 약 748.70 MiB다. 서로 다른 계측값이므로 합산하지 않는다. 메모리 부족 사건은 0이며 컨테이너의 실제 종료 상태는 `exited`, `ExitCode=0`, `OOMKilled=false`였다. 서버·작업자·I/O 스레드가 남지 않았고, 작업자 반환 코드 `-9`는 현재 `close()`가 `process.kill()` 후 기다리는 종료 정리와 일치한다.
+
+HTTP 시간에는 컨테이너 내부 요청 전송과 응답 수신을 포함하고, 사진 파일 읽기·서버 시작·준비 조회·앞선 S3 전달은 제외했다. 사진 1장·동시 요청 1개 조건의 단발 실행이며 사진 정확도·조건부 폭·통행 판정·경로·GIS 표시·공통 API/DB 동시 사용·부하 검증은 수행하지 않았다. 정상 요청이 이번에 5초 이내였다는 사실을 [검증 계획서 §1.3](../outputs/07_검증계획서.md#13-gis-결과-응답시간-5초-계측-방법)의 전체 GIS 5초 달성이나 운영 사양 확정으로 해석하지 않는다.
+
+준비한 코드 기준은 `1b473052`이며 전송 manifest에 파일별 지문과 이전 Linux 시험 대비 `compare_scene3d_captures.py`의 차이를 기록했다. 해당 도구는 이번 사진 분할 호출에 사용하지 않았다. 재현용 묶음·실행 조건·PC로 회수한 `ec2-summary.json`·`ec2-verification.json`은 `%TEMP%\firelane-ec2-transfer-20261020-32e06a4b0796`에 보존했다. 실제 서버 실행은 `python -B /check/smoke.py`이며 입력·읽기 전용 연결·자원 제한은 같은 폴더의 `manifest.json`, 원래 이미지 빌드 자료와 시험 코드는 묶음의 `check/`에 있다. 원본 사진·모델·식별 해시·전체 응답을 Git에 추가하지 않았다.
+
+결과 회수 시점(09:58 KST)에 시험 컨테이너의 종료를 확인했다. 이어 사용자 승인으로 전송용 S3 객체와 임시 읽기 정책을 정리했다. `transfer.tf`의 단일 정책 정의를 제거하고 저장 계획에서 `aws_iam_role_policy.ai_bundle_read`만 삭제되는지 확인한 뒤 적용했다(추가 0·변경 0·삭제 1). PC의 묶음·시험 요약을 보존하고, 버전 미활성 상태와 객체 크기·SHA-256을 대조한 뒤 소유자 계정과 ETag를 고정한 [조건부 삭제](https://docs.aws.amazon.com/cli/latest/reference/s3api/delete-object.html)로 전송 객체 1개만 제거했다. 10:10 KST 재조회에서 정책 `NoSuchEntity`, 객체 `404`, 해당 시험 경로의 객체 0개와 Terraform `No changes`·종료 코드 0을 확인했다. 정책 부재 확인이며 EC2에서 실제 접근 거부 요청을 실행한 것은 아니다. 정리 사건·검증 결과는 앞선 PC 임시 폴더의 `cleanup-events.log`·`cleanup-verification.json`에 보존했다.
+
+10:10 KST 당시 EC2는 `running`이었다. 이어 사용자 승인으로 해당 시험 서버 한 대에 정상 `stop-instances`를 요청했고 10:12 KST에 `stopped`를 확인했다. 같은 조회에서 암호화된 30 GiB EBS가 기존 인스턴스에 연결된 상태로 보존됐음을 확인했다. 서버·디스크 삭제는 수행하지 않았고 기존 버킷·SSM 역할과 PC의 시험 자료·회수 결과도 보존했다. 중지 증빙은 앞선 임시 폴더의 `ec2-stop-verification.json`과 `cleanup-events.log`에 있다. 첫 부팅에 예약한 2026-10-20 10:25:45 KST보다 먼저 수동 중지했으므로 실제 예약 중지와 재시작 후 동작은 미검증이며, 재시작하면 60분 자동 중지가 다시 예약된다고 가정하지 않는다. [AWS 상태별 과금 안내](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html)에 따라 중지 상태의 인스턴스 사용료와 남겨 둔 EBS 저장 비용을 구분한다. 이 기록은 EC2·EBS 자원 삭제, 운영 비용·잔액·가동시간 확정, 정식 사진/분석 API 통합이나 GitHub #243·#256 완료 근거가 아니다.
 
 분할 기반 한 측정선 계산은 `web/js/segmentation-line.js`가 담당한다(DECISIONS §169). 원본 좌표의 측정선이 통과하는 마스크 픽셀 경계로 선을 나누고 도로 라벨 0 구간만 각각 보존한다. 라벨 보간·작은 장애물 제거·분리된 틈 합산·가장 넓은 후보 자동 선택을 하지 않는다. 기존 확인 흐름은 후보 선택·연속 통로 확인·선택 출처의 양수 유한 기준 폭이 모두 있어야 선택 비율을 미터로 환산하며 색상을 생성하지 않는다. 자동 초안은 별도 마스크 연결 조건으로 이 계산 함수를 사용하며 사람의 확인 상태를 변경하지 않는다.
 
@@ -3228,7 +3368,7 @@ GIS가‘GIS가 폭을 주지 않는다’는 호모그래피 설계 원칙을 �
 
 현재 문서의 잔여 여유는 보정된 통행 가능 폭에서 소방차 판정 폭을 뺀 값이다. 사용자 정정으로 빨강은 여유 < 0m, 노랑은 0m ≤ 여유 ≤ 0.3m, 초록은 여유 > 0.3m다. 0m와 0.3m는 모두 노랑이다. 이 새 색상 경계를 기존 GIS의 정적 verdict·TRUCK=3.0·웹 비용에 적용한 것은 아니다.
 
-현재 통행 판정용 폭은 사이드미러 보정을 위해 AI 추정 통행 폭에서 0.3m를 한 번 차감한 값이다. 제원의 미러 포함 여부와 중복 반영을 확인한다. 장애물 대수나 처리 단계마다 반복 차감하지 않으며 이전 주차 0.5m 차감안이나 별도 소방차 0.5m 가산안을 추가 적용하지 않는다. 통행 대상 차량은 출처가 확인된 제원과 미러 포함 범위를 확인한다. 포함 범위가 불명확하면 임의 값으로 채우지 않고 사유와 함께 전달하며 성공 색상을 만들지 않는다. 이 정책을 기존 정적 TRUCK·차량 비용이나 로컬 추정 코드에 적용한 것은 아니다.
+현재 통행 판정용 폭은 사이드미러 보정을 위해 AI 추정 통행 폭에서 0.3m를 한 번 차감한 값이다. 제원의 미러 포함 여부와 중복 반영을 확인한다. 장애물 대수나 처리 단계마다 반복 차감하지 않으며 이전 주차 0.5m 차감안이나 별도 소방차 0.5m 가산안을 추가 적용하지 않는다. 통행 대상 차량은 출처가 확인된 제원과 미러 포함 범위를 확인한다. 포함 범위가 불명확하면 임의 값으로 채우지 않고 사유와 함께 전달하며 성공 색상을 만들지 않는다. 2026-10-21 데모 경로 소비부에 사진 AI·도면 원본 폭에서 0.3m를 한 번 차감하는 비교 산식을 적용했다(§20-5, DECISIONS §296). 원본 추정 코드·정적 TRUCK·발행 차량 비용은 그대로이며, 확인된 실차 제원·미러 포함 범위와 정식 판정 API의 연결은 남아 있다.
 
 기존 소요폭+(편향+k×σ)는 과거 설계다. 통행 대상 차량 자체 폭은 AI로 추정하지 않으며 규격 상한과 실제 제원을 구분한다. 폭 정확도 평가는 0.3m 차감 전 AI 추정값과 같은 위치·배치의 독립 정답을 비교한다. 현실사진은 별도 실측, 가상환경은 장면 기하의 남은 통행 폭을 정답으로 사용하며 상세 집계는 PRD §5.5를 따른다. 0.3m 단회 차감과 노랑 상한 0.3m는 수치가 같아도 역할이 다르며 KPI 허용 오차나 폭 일치율 목표가 아니다. 복수 관측 채택은 여전히 미정이다. 차량별 제원 입력 연결은 PLAN #26, 필드·호출·저장 매핑과 단회 차감 검사는 PLAN #87·#90·#95~#99에서 확인한다.
 
@@ -3374,25 +3514,33 @@ GIS가‘GIS가 폭을 주지 않는다’는 호모그래피 설계 원칙을 �
 
 데모의 `② 선택 경로 비교`는 같은 입력에서 빨강을 포함하는 거리 기준 경로와 선택 차량의 폭 조건으로 빨강을 제외하고 실제 거리에 초록 1·노랑 2·회색 5를 곱한 최소 점수 경로를 함께 표시한다(DECISIONS §273). 데모 전용 `vehicle-width.js`가 아래 사진 AI 또는 도면 폭 조건을 평가하며 가중치 값은 `seg/vehicle.py` STATUS_WEIGHT의 사본이다. 계산은 `route.js::computeRouteComparison()`이 지도 표시와 분리해 수행하고 `web/js/demo/controller.js`·`web/js/demo/route-comparison.js`가 경로·거리·소방차 제외 구간 길이(`baseline.excludedMeters`)·접근 구간을 표시한다. 화면의 일반 내비 방식은 외부 내비 서비스의 결과가 아닌 거리 기준 시뮬레이션이다. 두 도로 종점이 다르면 같은 종점의 우회 거리 차이로 표시하지 않는다.
 
-`대인센터 → 골목 비교`는 대인119안전센터 대표점 `[126.914765, 35.154579]`에서 쭈꾸미잡스 남쪽 교차점 `[126.926339, 35.147476]`까지 전체 경로를 별도 데모 페이지에 표시한다. 도착은 가게 내부가 아닌 장동로·장동로43번길의 공통 도로점이다. 현재 폭 시연에는 서쪽 차단·동쪽 허용 가정을 자동 적용하지 않는다. 2026-10-13 현재 AI 비교를 끈 도면 폭 모드의 기본 전폭 2.5m일 때 거리 기준 경로는 약 1,539.67m, 상태 가중치를 적용한 소방차 경로는 약 1,754.63m다(DECISIONS §273). 폭을 키워 통과선보다 좁아진 도로는 소방차 후보에서 제외하며, 폭을 다시 줄여 통과 조건을 충족하면 후보에 다시 포함해 거리×상태 가중치의 최소 점수 경로를 계산한다. 두 경로는 같은 출발 도로점과 도착점을 사용한다. 센터 대표점과 출발 도로 사이 약 24.11m는 접근 미확인으로 남긴다.
+`대인센터 → 골목 비교`는 대인119안전센터 대표점 `[126.914765, 35.154579]`에서 쭈꾸미잡스 남쪽 교차점 `[126.926339, 35.147476]`까지 전체 경로를 별도 데모 페이지에 표시한다. 도착은 가게 내부가 아닌 장동로·장동로43번길의 공통 도로점이다. 현재 폭 시연에는 서쪽 차단·동쪽 허용 가정을 자동 적용하지 않는다. 2026-10-13 당시 기존 전폭 +0.5m 통과선과 도면 폭 모드의 기본 전폭 2.5m일 때 거리 기준 경로는 약 1,539.67m, 상태 가중치를 적용한 소방차 경로는 약 1,754.63m였다(DECISIONS §273). 이는 2026-10-21의 0.3m 단회 차감 데모를 실행한 결과가 아니다. 폭을 키워 통과선보다 좁아진 도로는 소방차 후보에서 제외하며, 폭을 다시 줄여 통과 조건을 충족하면 후보에 다시 포함해 거리×상태 가중치의 최소 점수 경로를 계산한다. 두 경로는 같은 출발 도로점과 도착점을 사용한다. 센터 대표점과 출발 도로 사이 약 24.11m는 접근 미확인으로 남긴다.
 
-2026-10-12 당시 도면 폭 자료와 가중치 적용 전 계산에서는 같은 대인센터 예시의 전폭 3.2·3.4·5.0m에 소방차 경로가 없고 일반 거리 경로는 유지됐다. 교차부 관통 표본을 제외하면서 DM00249·DM01060의 폭 근거가 없어졌고(DECISIONS §268), 데모는 폭 결측 구간을 제외하기 때문이다. 당시 전폭 2.5·3.06m의 소방차 경로는 약 1,539.67m였다. 2026-10-13 가중치 적용 후 같은 두 전폭의 소방차 경로는 약 1,754.63m이며, 전폭 3.2·3.4·5.0m의 경로 없음과 일반 거리 경로는 유지된다. 경로 없음 상태에서도 출발·도착과 입력 폭을 보존하며 폭을 줄이면 경로를 다시 계산한다. 이 결과는 도면 폭 시연의 계산 결과이며 실제 차량의 통행 불가 판정이나 정식 ROI·회색 경로 정책의 통합 완료가 아니다.
+2026-10-12 당시 도면 폭 자료와 가중치 적용 전 계산에서는 같은 대인센터 예시의 전폭 3.2·3.4·5.0m에 소방차 경로가 없고 일반 거리 경로는 유지됐다. 교차부 관통 표본을 제외하면서 DM00249·DM01060의 폭 근거가 없어졌고(DECISIONS §268), 데모는 폭 결측 구간을 제외하기 때문이다. 당시 전폭 2.5·3.06m의 소방차 경로는 약 1,539.67m였다. 2026-10-13 가중치 적용 후에도 당시 +0.5m 통과선 기준으로 같은 두 전폭의 소방차 경로는 약 1,754.63m였고, 전폭 3.2·3.4·5.0m의 경로 없음과 일반 거리 경로는 유지됐다. 경로 없음 상태에서도 출발·도착과 입력 폭을 보존하며 폭을 줄이면 경로를 다시 계산한다. 이 결과는 도면 폭 시연의 계산 결과이며 실제 차량의 통행 불가 판정이나 정식 ROI·회색 경로 정책의 통합 완료가 아니다.
 
 원자료의 판정값은 유지하며 비교 중에는 지도에서 두 경로가 지나는 부분에만 차량 폭 비교색을 표시하고 밝은 점선·파란 실선을 도로 중앙에 표시한다. 공통 구간은 파란 실선 위 흰 점선으로 구분하고 안내선은 화면 위에 겹쳐 그려 3D 건물에 가려지지 않게 한다(DECISIONS §157). 지도의 CCTV 표지판·출발/도착 핀은 기존 WebGL 표시와 클릭을 유지한다. 아이콘의 실제 알파 영역만 SVG 안내선에서 가려 투명 여백으로 경로가 이어지게 한다. 앞선 화면 canvas 사본 방식의 이력은 DECISIONS §201, 이를 대체한 현재 방식은 DECISIONS §202에 기록한다.
 
 경로 비교 단계에서는 경로 밖의 판정색을 숨기며, 소화전 아이콘은 원래 불투명도를 유지한다. `전체 도로로 돌아가기`는 원자료 판정색 대신 현재 차량 폭의 전체 도로 비교색을 보여 준다. `전체 경로 보기`·`목적지 골목 확대`로 지도에서 전체 출동 경로와 두 골목을 오가며 확인한다. 별도 전체 화면 모드는 사용하지 않는다. `/demo.html`의 첫 화면은 주변 연결 도로를 포함한 전체 폭 시연이며 대인센터 예시의 출발·도착을 준비해 둔다. 기본 페이지의 이전 `?demo=station-detour`·`demo=alley-detour`는 더 이상 데모를 실행하지 않으며 `present` 매개변수도 적용하지 않는다. 출발·도착 변경·단계 왕복·대인센터 예시 재선택에서도 현재 폭 조건만 적용하며 강제 차단 안내와 가정 해제 버튼은 표시하지 않는다. 폭 시연을 사용하지 않는 내부 발표 시나리오와 계산기의 명시적 차단·허용 옵션은 유지한다. 원본 판정·폭·차량 비용 파일은 변경하지 않는다. 실시간 관측·정식 판정 연동과 노랑 선택 우선순위·회색 경로 정책의 정식 연동은 미완료다. 부분 경로·전체 화면의 당시 결정은 DECISIONS §149~150, 경로 아래 색 표시와 단계 전환은 DECISIONS §156·§160, 폭 시연의 강제 가정 제거는 DECISIONS §200에 기록한다.
 
-데모는 차량 선택·전폭 직접 입력·슬라이더·제원 복원 시 현재 단계의 판정색을 즉시 갱신하며, 경로 비교 단계에서는 소방차 경로도 재계산한다(DECISIONS §159~160·§200). 통과선은 입력 전폭에 기존 `CONFIG.vehicleClearance`를 더하며, 비교 폭 대비 잔여 여유가 음수면 빨강, 0~0.3m 포함이면 노랑, 초과면 초록이다. 10/14 차량 비용 함수와 데모의 노랑 상한을 0.3m로 통일했다(DECISIONS §289). 기존 통과선을 정식 AI 폭 단회 차감·확인된 차량 제원과 연결하는 작업은 PLAN #97에 남아 있다. 도면 폭 모드에서는 도면 폭을 빈 통로로 가정한다. 원자료 회색은 폭상 통과선 이상이어도 미확인 후보로 남기며, 알려진 도면 폭이 부족하면 제외한다. 도로 폭 결측은 미확인으로 계산에서 제외한다. 이는 새 ROI 분석 실패 정책의 확정이 아니다. 전체 도로와 경로 비교 단계에 같은 폭 정책을 적용하므로 통과 조건을 충족한 도로는 색과 경로 후보가 함께 바뀐다. 일반 내비 형상·거리는 유지하고 양쪽 경로의 색·제외 거리·노랑/회색 길이·최소 잔여 여유가 같은 평가를 사용한다. 입력 변경은 지도의 현재 카메라를 보존한다. 빈 입력·범위 밖 전폭·미확보 제원은 이전 소방차 경로를 남기지 않고 입력 안내를 표시한다. ▲/▼ 버튼은 누른 방향의 다음 고정 0.5m 눈금으로 이동한다. 2.3m에서 ▲는 2.5m, ▼는 2.0m이며 눈금 위에서는 0.5m씩 이동한다(DECISIONS §204). 슬라이더와 방향키는 고정 0.2m 눈금으로 이동한다. 버튼으로 3.5m를 만든 뒤 증가하면 3.6→3.8→4.0m, 감소하면 3.4m이며 직접 입력값과 원래 제원은 눈금에 맞춰 바꾸지 않는다. 대표 제원이 같은 차종끼리는 결과가 같을 수 있다. 주변 도로를 포함한 원자료 판정 범례는 별도로 접어 표시하며 기본 GIS·발행 데이터·golden은 변경하지 않는다.
+데모는 차량 선택·전폭 직접 입력·슬라이더·제원 복원 시 현재 단계의 판정색을 즉시 갱신하며, 경로 비교 단계에서는 소방차 경로도 재계산한다(DECISIONS §159~160·§200). 2026-10-21 사용자 요청으로 기존 전폭 +0.5m 대신 `잔여 여유 = 원본 비교 폭 − 0.3m − 차량 전폭`을 적용했다(DECISIONS §296). 사진 AI·도면 폭 두 모드 모두 데모의 `WIDTH_DEDUCTION_M`에서 한 번만 차감하며, `demo_effective_width_m`의 원본 폭은 보존하고 차감량·차감 후 폭·차량 전폭을 별도 `demo_*` 필드와 툴팁으로 표시한다. 차감 후 음수를 0으로 바꾸지 않고 폭 결측은 null로 둔다. 화면의 원본 폭 통과선은 입력 전폭 +0.3m이며 차감 후 폭에서 다시 빼지 않는다. 여유가 음수면 빨강, 0~0.3m 포함이면 노랑, 초과면 초록이다. 10/14에 통일한 노랑 상한 0.3m는 단회 차감량과 별개의 기준이다(DECISIONS §289). 데모 산식 적용과 확인된 실차 제원·미러 포함 범위·정식 판정 API 연결은 구분하며, 후자는 PLAN #97에 남아 있다. 도면 폭 모드에서는 도면 폭을 빈 통로로 가정한다. 원자료 회색은 폭상 통과선 이상이어도 미확인 후보로 남기며, 알려진 도면 폭이 부족하면 제외한다. 도로 폭 결측은 미확인으로 계산에서 제외한다. 이는 새 ROI 분석 실패 정책의 확정이 아니다. 전체 도로와 경로 비교 단계에 같은 폭 정책을 적용하므로 통과 조건을 충족한 도로는 색과 경로 후보가 함께 바뀐다. 일반 내비 형상·거리는 유지하고 양쪽 경로의 색·제외 거리·노랑/회색 길이·최소 잔여 여유가 같은 평가를 사용한다. 입력 변경은 지도의 현재 카메라를 보존한다. 빈 입력·범위 밖 전폭·미확보 제원은 이전 소방차 경로를 남기지 않고 입력 안내를 표시한다. ▲/▼ 버튼은 누른 방향의 다음 고정 0.5m 눈금으로 이동한다. 2.3m에서 ▲는 2.5m, ▼는 2.0m이며 눈금 위에서는 0.5m씩 이동한다(DECISIONS §204). 슬라이더와 방향키는 고정 0.2m 눈금으로 이동한다. 버튼으로 3.5m를 만든 뒤 증가하면 3.6→3.8→4.0m, 감소하면 3.4m이며 직접 입력값과 원래 제원은 눈금에 맞춰 바꾸지 않는다. 대표 제원이 같은 차종끼리는 결과가 같을 수 있다. 주변 도로를 포함한 원자료 판정 범례는 별도로 접어 표시하며 기본 GIS·발행 데이터·golden은 변경하지 않는다.
 
-CCTV 사진창은 관제실 사람이 장애물과 촬영 근거를 확인하는 화면이며 사진 표시 자체에는 ROI 수치 폭이 필요하지 않다. 사진별 ROI 최소 추정 폭의 호버 표시(DECISIONS §198·§199)와 아래 별도 AI 폭 비교 흐름을 연결하며 사진의 도착만으로 정식 통행 판정을 내리지 않는다. 기본 GIS와 데모는 같은 공개용 현장 사진 7장을 CCTV 3지점에 연결한다. 같은 지점·제목별 대표 사진 한 장씩을 사용하며 미등록 CCTV는 기존 시설 정보창을 유지한다(DECISIONS §210). 마커를 누르면 해당 CCTV의 첫 사진부터 오른쪽 아래의 작은 비모달 사진창이 열리고 지도를 계속 클릭·드래그할 수 있다. 사진 위 양옆의 큰 원형 화살표와 사진창에 초점이 있을 때의 ←/→는 지점 구분 없이 전체 7장을 넘기며, `사진 선택` 목록은 CCTV 이름과 촬영 방향을 함께 표시한다. 하단 이전/다음 버튼은 제거하고 사진 선택 목록과 장수만 남긴다. 마지막 사진에서 오른쪽 큰 화살표나 →를 누르면 첫 사진으로 돌아가 CCTV 위치·관찰 방향·글로우를 갱신하고 사진 확대·이동을 초기화하며, 첫 사진에서 왼쪽으로 넘기면 그대로 머문다(DECISIONS §218). 사진에 연결된 CCTV의 제목·주소·설치 좌표를 함께 갱신한다. 현재 사진의 `photo_url`을 기존 `demo-road-photos.json`의 `road_id`와 연결해 실제 `seg_uid` 구간 전체를 흰 테두리의 보라색 선으로 강조하고 사진창에 `사진 도로 · 도로명`를 표시한다. 사진 전환·첫 사진 순환에도 갱신하며 같은 도로의 반대 방향 사진은 강조 구간이 같고 지도 방위만 다르다. 닫기·미등록·연결 결측 때 도로 강조를 지우며 연결 목록 로딩이 실패해도 사진과 CCTV 자동 이동은 유지한다. 목록이 늦게 도착하면 현재 사진의 도로만 갱신한다. 사용자가 2026-10-08 팀원과 7사진·5구간의 도로 연결이 모두 맞다고 확인해 사진창의 후보 문구를 제거했다. 연결과 도로 기하는 유지하며 기존 AI 시연 API의 `mapping_status: candidate`는 호환을 위해 유지한다(DECISIONS §220). 이 선은 실측 CCTV 시야·사진에 정확히 보이는 범위·통행 판정이 아니다(DECISIONS §219). 별도 위치 이동 버튼은 제거하고, 사진창을 열거나 어느 조작으로든 사진을 바꿀 때 현재 사진에 연결된 CCTV의 설치 좌표로 즉시 자동 이동하며 기존 아이콘 둘레에 파란색 글로우를 표시한다. 사진별 `viewBearingDeg`(북쪽 0도·시계 방향)에 맞춰 지도도 회전한다. 같은 CCTV의 다른 사진으로 넘겨도 설치 위치는 유지하며 해당 사진의 관찰 방향을 보여 준다. 방위가 없거나 유효하지 않으면 기존 지도 각도를 유지한다. 사용자는 지도를 수동으로 옮길 수 있고 다음 사진 전환 때 다시 해당 CCTV와 사진 방향으로 이동한다(DECISIONS §216·§217). 좁은 화면에서는 높이를 제한한 사진창을 상단 패널 위에 배치해 아래쪽 지도를 확보한다. 사진창 제목 옆의 `i` 버튼으로 정보 패널을 열고 닫으며 주소·CCTV 설치 좌표·별도의 사진 촬영 GPS와 위치 오차·현장 사진임을 구분한다. 설치 좌표가 없거나 유효하지 않으면 이전 강조와 진행 중인 자동 이동을 정리하고 임의 위치로 이동하지 않으며 사진 촬영 GPS로 대체하지 않는다. 같은 symbol 레이어에서 원판 크기를 유지하고 이미지 여백을 `icon-offset`으로 보정해 지도 기울기·줌·지형 변화에서도 기존 아이콘과 정렬한다. CCTV 숨김·항공 정합 검증 중에는 글로우도 기존 아이콘과 함께 숨긴다. 사진창을 유지하며 사진창·사이드바에 가리지 않는 지도 영역에 위치를 보여 준다. 다른 지점의 사진으로 바뀌면 강조를 현재 CCTV로 옮기며, 사진창 닫기·지도 제거 시 강조를 해제하고 진행 중인 자동 이동을 취소한다(DECISIONS §213·§214·§216). 닫기 버튼 또는 Esc로 닫는다(DECISIONS §208). 목록은 `web/demo-photo-sites.json`, 사본은 `web/assets/demo/cctv/`이고 원본은 배포하지 않는다. 목록의 `viewBearingBasis`는 기존 사진 방향 설명과 도로 맥락을 토대로 정한 관찰 방향의 근거이며 실측 CCTV 자세나 EXIF의 정밀 촬영각을 뜻하지 않는다(DECISIONS §217). 이 고정 시연 사진의 저장소 포함은 사용자가 요청한 범위다(DECISIONS §193~194). 사진은 버튼·휠로 100~400% 확대·축소하고 드래그로 이동한다. 사진 전환·다시 열기에서 확대와 이동을 초기화한다(DECISIONS §195). 정식 관제 확인 API·공유 저장·기본 GIS 경로 반영과 일반 매체 업로드 시스템은 미구현이다. 데모의 탭 임시 판단은 아래 설명과 DECISIONS §290의 연결 범위를 따른다. 이는 이번 데모에서 받을 사진의 용도를 정정한 것이며 별도 ROI 폭 산출 기획 전체의 폐기를 뜻하지 않는다(DECISIONS §160).
+CCTV 사진창은 관제실 사람이 장애물과 촬영 근거를 확인하는 화면이며 사진 표시 자체에는 ROI 수치 폭이 필요하지 않다. 사진별 ROI 최소 추정 폭의 호버 표시(DECISIONS §198·§199)와 아래 별도 AI 폭 비교 흐름을 연결하며 사진의 도착만으로 정식 통행 판정을 내리지 않는다. 기본 GIS와 데모는 같은 공개용 현장 사진 7장을 CCTV 3지점에 연결한다. 같은 지점·제목별 대표 사진 한 장씩을 사용하며 미등록 CCTV는 기존 시설 정보창을 유지한다(DECISIONS §210). 마커를 누르면 해당 CCTV의 첫 사진부터 오른쪽 아래의 작은 비모달 사진창이 열리고 지도를 계속 클릭·드래그할 수 있다. 사진 위 양옆의 큰 원형 화살표와 사진창에 초점이 있을 때의 ←/→는 지점 구분 없이 전체 7장을 넘기며, `사진 선택` 목록은 CCTV 이름과 촬영 방향을 함께 표시한다. 하단 이전/다음 버튼은 제거하고 사진 선택 목록과 장수만 남긴다. 마지막 사진에서 오른쪽 큰 화살표나 →를 누르면 첫 사진으로 돌아가 CCTV 위치·관찰 방향·글로우를 갱신하고 사진 확대·이동을 초기화하며, 첫 사진에서 왼쪽으로 넘기면 그대로 머문다(DECISIONS §218). 사진에 연결된 CCTV의 제목·주소·설치 좌표를 함께 갱신한다. 현재 사진의 `photo_url`을 기존 `demo-road-photos.json`의 `road_id`와 연결해 실제 `seg_uid` 구간 전체를 흰 테두리의 보라색 선으로 강조하고 사진창에 `사진 도로 · 도로명`를 표시한다. 사진 전환·첫 사진 순환에도 갱신하며 같은 도로의 반대 방향 사진은 강조 구간이 같고 데모에서만 지도 방위가 달라진다. 닫기·미등록·연결 결측 때 도로 강조를 지우며 연결 목록 로딩이 실패해도 사진 표시와 CCTV 위치 이동은 유지한다. 목록이 늦게 도착하면 현재 사진의 도로만 갱신한다. 사용자가 2026-10-08 팀원과 7사진·5구간의 도로 연결이 모두 맞다고 확인해 사진창의 후보 문구를 제거했다. 연결과 도로 기하는 유지하며 기존 AI 시연 API의 `mapping_status: candidate`는 호환을 위해 유지한다(DECISIONS §220). 이 선은 실측 CCTV 시야·사진에 정확히 보이는 범위·통행 판정이 아니다(DECISIONS §219). 별도 위치 이동 버튼은 제거했다. 원본은 CCTV 선택·사진 전환 시 현재 방향·기울기를 유지한 채 설치 위치로 이동하고 선택 CCTV와 연결 도로를 보라색으로 강조한다. 데모는 사진창을 열거나 어느 조작으로든 사진을 바꿀 때 현재 사진에 연결된 CCTV의 설치 좌표로 즉시 자동 이동한다. 데모는 사진별 `viewBearingDeg`(북쪽 0도·시계 방향)에 맞춰 지도도 회전한다. 같은 CCTV의 다른 사진으로 넘겨도 설치 위치는 유지하며 해당 사진의 관찰 방향을 보여 준다. 방위가 없거나 유효하지 않으면 기존 지도 각도를 유지한다. 데모에서도 사용자는 지도를 수동으로 옮길 수 있고 다음 사진 전환 때 다시 해당 CCTV와 사진 방향으로 이동한다(DECISIONS §216·§217). 좁은 화면에서는 높이를 제한한 사진창을 상단 패널 위에 배치해 아래쪽 지도를 확보한다. 사진창 제목 옆의 `i` 버튼으로 정보 패널을 열고 닫으며 주소·CCTV 설치 좌표·별도의 사진 촬영 GPS와 위치 오차·현장 사진임을 구분한다. 설치 좌표가 없거나 유효하지 않으면 이전 강조와 진행 중인 자동 이동을 정리하고 임의 위치로 이동하지 않으며 사진 촬영 GPS로 대체하지 않는다. 같은 symbol 레이어에서 원판 크기를 유지하고 이미지 여백을 `icon-offset`으로 보정해 지도 기울기·줌·지형 변화에서도 기존 아이콘과 정렬한다. CCTV 숨김·항공 정합 검증 중에는 글로우도 기존 아이콘과 함께 숨긴다. 자동 이동은 사진창을 유지하며 사진창·사이드바에 가리지 않는 지도 영역에 위치를 보여 준다. 다른 지점의 사진으로 바뀌면 강조를 현재 CCTV로 옮기며, 사진창 닫기·지도 제거 시 강조를 해제하며 진행 중인 자동 이동을 취소한다(DECISIONS §213·§214·§216). 닫기 버튼 또는 Esc로 닫는다(DECISIONS §208). 목록은 `web/demo-photo-sites.json`, 사본은 `web/assets/demo/cctv/`이고 원본은 배포하지 않는다. 목록의 `viewBearingBasis`는 기존 사진 방향 설명과 도로 맥락을 토대로 정한 관찰 방향의 근거이며 실측 CCTV 자세나 EXIF의 정밀 촬영각을 뜻하지 않는다(DECISIONS §217). 이 고정 시연 사진의 저장소 포함은 사용자가 요청한 범위다(DECISIONS §193~194). 사진은 버튼·휠로 100~400% 확대·축소하고 드래그로 이동한다. 사진 전환·다시 열기에서 확대와 이동을 초기화한다(DECISIONS §195). 정식 관제 확인 API·공유 저장·수동 통행 판단의 기본 GIS 경로 반영과 일반 매체 업로드 시스템은 미구현이다. 데모의 탭 임시 판단은 아래 설명과 DECISIONS §290의 연결 범위를 따른다. 이는 이번 데모에서 받을 사진의 용도를 정정한 것이며 별도 ROI 폭 산출 기획 전체의 폐기를 뜻하지 않는다(DECISIONS §160).
 
 사진 AI 폭 비교는 데모에서 기본으로 켜지며 `web/demo-road-photos.json`의 사진별 근거를 조회한다. 도로·사진 식별자, 원본 해시, GIS 기준 폭, ROI와 최소 위치가 맞는 추정값만 소비한다. 하나라도 차량 통과선보다 좁으면 그 도로를 제외하고, 모든 사진이 유효·충분할 때만 시연 색을 낸다. 일부 실패·미완료에서 부족한 유효 사진이 없다면 미확인·비용 null로 제외한다. 라이브 API 또는 저장된 분석 결과를 읽은 뒤 등록 사진이 없는 도로는 도면 폭으로 비교한다. 최초 API 404일 때만 `web/demo-road-widths.json`의 기록 결과를 읽으며 저장 시각·기록 모드임을 표시한다(DECISIONS §203). 다른 API 오류나 유효하지 않은 기록 자료는 미확인으로 둔다. AI를 끄면 도면 폭 모드로 돌아간다. 결과 갱신 시 현재 차량 폭·화면 위치·열린 도로 설명을 함께 갱신한다. 비교 근거는 복사한 도형의 `demo_*` 속성에만 남기며 정식 통행 판정이나 도로 전체 실측 최소 폭을 만들지 않는다. 독립 실측·주차 보정·정식 실패 정책은 미완료다. 같은 개발 폴더의 실행 환경과 정적 서버와의 차이는 `web/README.md`를 따른다.
 
 새 내비는 Android·Capacitor 구성으로 GIS에 저장된 동일 선택 ID·도로 순서·형상·거리·예상시간·버전을 표시하는 계획이다. 실제 앱·빌드·접속과 서버 인터페이스는 미구현이며 정적 배치 파일이 요청형 API를 대신하지 않는다. 시작·화면 복귀·재접속 동기화는 새 검증 범위다. GPS 안내·실시간 재탐색을 임의로 초기 범위에 추가하지 않는다.
 
-2026-10-19 데모 추천 경로에 도로→사진→CCTV 조회를 연결했다(DECISIONS §220). `web/js/demo/route-photos.js`가 계산 결과의 `vehicle.features[].properties.seg_uid`와 기존 두 사진 목록을 결합한다. CCTV는 지점별 한 번, 사진은 현재 경로 도로별로 제한하며 기존 사진창·위치 이동·도로 강조를 재사용한다. 출발·도착/경로 변경 시 목록 교체와 이전 경로 사진창 닫기, 경로 없음·입력 해제·전체 도로 보기 시 비우기를 수행한다. 늦은 자료는 현재 경로만 갱신한다. 미연결 도로의 `연결된 사진 없음`과 자료 로딩 오류를 구분하고 사진 미연결에서 CCTV 부재·통행 가능을 추론하지 않는다. 지도 마커의 전체 7장 보기는 유지하며 검사와 재현 명령은 web/README.md를 따른다. 이 연결은 정식 API·실제 CCTV 수신·현장 통행 검증의 완료가 아니다.
+2026-10-19 데모 추천 경로에 도로→사진→CCTV 조회를 연결했다(DECISIONS §220). `web/js/ui/route-photos.js`가 계산 결과의 `vehicle.features[].properties.seg_uid`와 기존 두 사진 목록을 결합한다. CCTV는 지점별 한 번, 사진은 현재 경로 도로별로 제한하며 기존 사진창·위치 이동·도로 강조를 재사용한다. 출발·도착/경로 변경 시 목록 교체와 이전 경로 사진창 닫기, 경로 없음·입력 해제·전체 도로 보기 시 비우기를 수행한다. 늦은 자료는 현재 경로만 갱신한다. 미연결 도로의 `연결된 사진 없음`과 자료 로딩 오류를 구분하고 사진 미연결에서 CCTV 부재·통행 가능을 추론하지 않는다. 지도 마커의 전체 7장 보기는 유지하며 검사와 재현 명령은 web/README.md를 따른다. 이 연결은 정식 API·실제 CCTV 수신·현장 통행 검증의 완료가 아니다.
 
-2026-10-14 사용자 요청으로 데모 사진창의 통행 가능/불가·사유·확인 범위·명시 만료 시각 입력과 탭 임시 저장을 연결했다(DECISIONS §290). 사진 바이트 SHA·도로/분석 근거·차량 ID/폭/통과선이 일치하는 활성 판단만 적용한다. 불가는 제외, 가능은 폭 여유 미산출로 기존 회색 가중치 5의 후보에 포함하는 시연 정책이며 원본 AI 결과를 보존한다. 저장·철회·만료·근거 변경은 현재 예상 경로를 지도 이동 없이 재계산한다. 같은 탭 새로고침은 근거 재검증 뒤 복원하고 탭 세션 종료 시 기록이 사라진다. DB·인증·공유 저장·정식 운영 정책·기본 GIS 연결은 PLAN #111의 남은 작업이다.
+2026-10-21 데모 경로 목록에 사진이 없는 실제 주변 CCTV도 표시한다. 사진 유무와 관계없이 기존 지도 설정 `m-cctv.cover.radius`(25m) 안의 실제 설치 지점만 현재 경로 중심선에서 찾고 같은 지점은 한 번만 나열한다. 사진은 후보 확정 뒤 현재 경로와 연결된 것만 덧붙이므로 로딩 전후 목록과 순서가 바뀌지 않는다. 사진 연결만 있는 반경 밖 지점이나 설치 좌표가 없는 지점은 제외한다. 가까운 경로 도로 하나를 대표로 표시하고 설치 좌표의 도로 투영점까지 누적 진행 거리로 정렬해 출발→목적지 순서의 큰 원형 번호를 CCTV마다 하나씩 붙인다. 같은 도로의 여러 CCTV·역방향·반복 구간도 진행 순서를 반영한다. 도로명은 `제봉로 222번길`처럼 표시하고 실제 `소재지도로명주소`를 별도로 제공하며 지도와 동일한 CCTV 그림을 사용한다. 클릭하면 실제 설치 좌표로 이동·강조하며 사진 연결이 없으면 이전 사진창을 닫는다. 선택한 CCTV의 사진 연결 도로가 없으면 현재 경로에서 설치 지점 주변 25m 안에 들어오는 부분선만 같은 보라색과 흰 테두리로 강조한다. 선분과 반경 교차점에서 잘라 도로 전체나 떨어진 부분선 사이를 연결하지 않는다. 실제 촬영 범위는 미확인이라고 표시하며 사진 연결 도로 강조를 우선한다. CCTV 전환·닫기·지도 종료 때 이전 부분선을 비우고 항공 정합 검증 중에는 숨김을 유지한다. 선택한 CCTV는 지도와 목록의 번호·아이콘·테두리에서 같은 보라색으로 표시한다. 선택 변경은 경로 재계산·목록 재생성 없이 반영하고 경로 변경·해제 시 정리한다. 미연결 도로의 별도 펼침·이동 목록은 제거하고 사진 없는 항목도 `사진 없음`으로 포함하는 CCTV 목록 하나를 제공한다. 사진 자료 로딩 오류에서도 주변 시설 조회는 유지하며 근접 관계를 확인된 사진 연결·촬영 범위·통행 판정으로 바꾸지 않는다(DECISIONS §220).
+
+2026-10-21 후속 요청으로 원본 GIS에도 같은 경로 CCTV 목록을 연결했다. 목록·반경 절단은 `web/js/ui/route-photos.js`와 `web/js/ui/cctv-road-coverage.js`, 목록 스타일은 공통 `web/style.css`로 옮겨 데모와 공유한다. 원본은 현재 선택한 빠른·안전 경로의 실제 부분 형상만 사용하며 정책 전환·도로 지정·맞바꾸기·해제에 맞춰 목록을 갱신한다. 사진 도착은 CCTV 목록 영역만, 선택은 번호·아이콘·테두리만 갱신해 장소 검색·포커스·경로 계산을 유지한다. 원본의 CCTV 선택·사진 전환은 현재 방향·기울기를 유지한 채 설치 위치로 이동한다. 사진 없는 직접 마커도 같은 이동을 적용하며 닫기는 진행 중인 자동 이동을 정리한다. 사진 연결 도로를 우선 강조하고, 사진 연결이 없으면 선택 경로의 25m 근접 부분선을, 경로 조회에 포함되지 않은 직접 마커 선택은 설치 지점 주변 전체 도로의 25m 부분선을 표시한다. 실측 시야·화각 확정은 아니며 데모의 기존 자동 이동은 유지한다(DECISIONS §220).
+
+2026-10-14 사용자 요청으로 데모 사진창의 통행 가능/불가·사유·확인 범위·명시 만료 시각 입력과 탭 임시 저장을 연결했다(DECISIONS §290). 사진 바이트 SHA·도로/분석 근거·차량 ID/폭/통과선이 일치하는 활성 판단만 적용한다. 기존 +0.5m 통과선에서 저장한 판단은 새 +0.3m 통과선과 조건이 달라 재사용하지 않으며 기록을 일괄 삭제하지 않는다. 불가는 제외, 가능은 폭 여유 미산출로 기존 회색 가중치 5의 후보에 포함하는 시연 정책이며 원본 AI 결과를 보존한다. 저장·철회·만료·근거 변경은 현재 예상 경로를 지도 이동 없이 재계산한다. 같은 탭 새로고침은 근거 재검증 뒤 복원하고 탭 세션 종료 시 기록이 사라진다. DB·인증·공유 저장·정식 운영 정책·기본 GIS 연결은 PLAN #111의 남은 작업이다.
+
+2026-10-21 추가 요청으로 CCTV 선택·사진 전환의 과확대를 줄였다. 지도 최소·최대 범위 안에서 줌 17로 이동하며 원본은 방향·기울기를 유지한다. `추천 경로의 CCTV` 제목 오른쪽에 아이콘과 `전체 경로` 버튼을 제공한다. 열린 사진창을 닫고 원본은 현재 선택 경로와 출발·도착, 데모는 기존 비교 경로 전체를 정북 방향의 2D 화면으로 다시 맞춘다. 사진창 닫기의 기존 강조 해제는 적용하며 경로 계산 결과는 유지한다. 기존 줌 18/20 기준을 대체한 이유와 검증은 DECISIONS §220에 기록한다.
+
+2026-10-21 CCTV 목록에 방향키 순환 탐색을 추가했다. 공통 `od.js`에서 목록 버튼의 →·↓는 다음, ←·↑는 이전 CCTV를 선택하며 양끝을 순환한다. 기존 클릭 처리를 재사용해 지도·강조·연결 사진을 함께 갱신하고, 사진창이 열려도 목록 초점을 유지한다. 현재 목록 순서를 사용하며 비동기 재표시 뒤 같은 CCTV의 초점을 복원한다. 검색·사진창·차량 선택의 키보드 조작과 경로 계산은 유지한다(DECISIONS §220).
 
 ## 21. 3D 로컬 검토 화면
 
@@ -3447,6 +3595,10 @@ CCTV 사진창은 관제실 사람이 장애물과 촬영 근거를 확인하는
 
 폭의 결측·0·음수·비유한 값·숫자가 아닌 값이나 출처 오류는 빈 폴리곤과 사유로 남긴다. 인접 폭이나 최대폭으로 대체하지 않는다. 지원 출처는 `ngii1k`·`ngii`·`silpok`이다. `width_max_m`은 존재할 때 유한 양수이고 최소폭 이상인지 일관성만 확인하며, 최대폭 결측은 유효한 최소폭 표시를 막지 않는다. 상태는 `GIS_DERIVED_MIN_WIDTH`·`MISSING_WIDTH`·`INVALID_WIDTH`·`MISSING_SOURCE`이고 성공은 실측 경계 확인이 아니다. `field_verified`는 원래 Boolean 또는 null을 보존하며 bounds는 표시한 폭 면도 포함한다.
 
+2026-10-21 아비오 사거리(`DM-193321-283644-JFYG`, 현재 DM00250·8.13m)·퍼블릭마켓 삼거리(`DM-193233-283909-6Z8Q`, 현재 DM02049·16.55m)와 추가 검토한 14개, 총 16구간은 위 `MISSING_WIDTH`와 빈 원본 폭 면을 유지한 채 별도 연결면을 표시한다. `tools/build_junction_display.py`의 명시 안정 ID 목록만 대상이다. 일반 접속 12개는 양쪽 유효 도로 끝단 사이 볼록껍질을 기존 도로면으로 자른다. 서로 이어진 DM00252·DM00254는 원천 도로면을 바깥 끝단에서 자른 뒤 공유 노드의 이등분선으로 나눠 중복 면적 없이 잇는다. DM02680·DM02926은 검토 창 안의 원천 골목 면을 기존 끝점의 수직 단면에서 종료하며 다른 도로까지 늘리지 않는다. 모든 면에서 건물을 제외하고 원래 중심선 전체 포함과 기존 면 접속을 검사한다. 수치지도 도로면에 누락이 있는 DM01575·DM01878·DM02680·DM02926은 기존 실폭도로를 표시 경계로만 사용한다. 원래 폭의 대표 소스를 교체하거나 폭을 재산출하지 않는다.
+
+`src/contracts/junction_display.schema.json` 계약의 같은 자료를 `web/data/junction-display.generated.js`와 `scene3d/data/junction-display/geometry.generated.js`로 내며 `--check`로 입력·생성기·기하 보조 모듈 해시와 두 사본을 대조한다. 각 면의 생성 근거·표시 경계 출처와 말단의 원천 ID·검토 창을 기록한다. 안정 ID·원본 중심선·폭 결측 상태가 맞는 대상에만 적용한다. GIS는 회색 면과 점선 외곽을 기존 도로 필터·숨김과 동기화하고, 3D는 자료 보기에서 회색·현실감 보기에서 아스팔트 재질의 별도 메시로 표시한다. 원본 폭·판정·중심선·경로·배치와 촬영 도로 마스크의 정답은 변경하지 않는다. 실측 폭·현장 통행 확정이 아니며 다른 미확정 구간에는 자동 적용하지 않는다(DECISIONS §297·§298·PLAN #113).
+
 통합 화면의 확장 구역에 있는 GCTV 14 주변 DM00937·DM00938(이전 DM00935·DM00936)은 2026-09-30의 도로 폭·위치 보정 시험안이다. 개별 GIS·GCTV·독립 차량 시험의 GCTV 1~4 구역에는 포함하지 않는다. 사용자가 지도에서 측정했다고 전달한 9.5~10m의 중간값 9.75m를 표시 폭으로 쓰며 평균·구간 최소폭·현장 실측 통행 폭으로 취급하지 않는다. 서쪽 경계를 기준으로 동쪽 공원 쪽을 넓히고 표시 중앙선만 각각 3.990m·3.775m 동쪽으로 옮긴다. 직선부 기준이며 굴곡의 bevel 근사는 서쪽 경계에 최대 약 0.167m 차이를 남긴다. 원본 `road.points`·`width_display`·`source_properties`와 GIS·생성 JSON은 보존하고 `road.width_review`에 `USER_MAP_WIDTH_ESTIMATE`, 근거·정본 해시·보정 면·표시 선을 추가한다. `getRoadDisplayWidth()`·`getRoadDisplayPoints()`는 화면용 면·선을 선택하고 `hasDisplayWidth()`는 원본/시험 표시 폭 상태를 구별한다. 이 표시 보정은 원본 카메라 등록 좌표·정식 GIS·경로·통행 판정을 변경하지 않는다. 현재 GCTV의 가상 위치·조준은 표시 선·면, 도로 연결은 원본 끝점을 사용하며 §21-4를 따른다.
 
 대상은 푸른길공원 서쪽 남북 도로이며 로드뷰 미니맵의 동명로14번길 T교차로와 아우르·주차장4 블록을 대조했다. GCTV14는 `gis-cctv-site-65`, 등록주소는 동계천로 172-1이며 등록좌표 자체가 현장 설치 위치의 증거는 아니다. 사용자는 네이버 지도 거리 도구로 3곳에서 측정했다고 전달했지만 개별 측정값과 양끝 좌표는 제공하지 않았다. 두 구간에 일정한 폭을 적용하는 것은 사진·지도 대응에 따른 시험이다. 동쪽 이동량 `(새 폭 − 기존 폭) / 2`는 서쪽 경계를 유지하는 표시 구성값이며 실제 지리적 위치 오차의 측정값이 아니다.
@@ -3475,7 +3627,7 @@ GIS 담당의 후속 확인은 측정 3곳의 양끝 좌표·실제 연석과 �
 
 접속 처리는 `DISPLAY_ONLY` 사본의 `width_display.polygons`와 `junction_display`만 추가·교체하고 원본 도로의 `width_m`·`points`·출처·`width_review`·생성 파일은 보존한다. `objects.js`는 보정 면을 별도 `gis_road_junction_band`로 붙이고 원래 면에 `junctionReplaced`를 표시한다. `appearance.js`는 현실감 모드에서만 보정 면을 보이며 자료 색상 모드에서는 접속 보정 전 면을 복원한다. 기존 GCTV14 `width_review` 표시 정책까지 취소한다는 뜻은 아니다. `group.userData.roadJunctionAdjustments`에는 종류·원본 폭·이웃·끝단 연결 근거를 남긴다. 통합 화면과 같은 장면을 렌더링하는 GCTV 미리보기도 이 공용 표현을 사용한다.
 
-현실감 보기의 도로 표시선은 `gis/road-boundaries.js`·`road-markings.js`가 맡는다. 접속 보정 후 표시 면에서 노출된 양측 경계를 구하고, 페인트 중심을 0.20m 안쪽으로 옮겨 두께 0.18m의 순백색(`0xffffff`) 선을 그린다. 매우 좁은 띠는 이동량을 표시 폭의 1/4로 제한한다. 교차로 내부 겹침·맞닿은 이음선·중복 경계와 도로 끝의 횡단 절단선을 제외한다. mm 길이 중심선 조각의 반올림 때문에 끝선 방향을 잘못 판단하던 경우는 실제 면의 끝점을 가로지르는 단면도 확인한다. 안쪽으로 이동한 뒤 이웃 차도에 들어가는 부분은 페인트만 다시 절단한다. 노란 단일 중앙선은 유효 표시 폭이 6m 이상일 때 표시 중심선을 따라 두께 0.18m로 그린다. 정확히 6m는 포함하고 그 미만·미확인/무효 폭은 제외한다. 이 기준은 보존된 표시 폭 필드에 적용하며, 접속부의 국소 단면을 다시 측정한 최소 폭 기준이 아니다. 실제 차선·연석 조사나 법적 설치 기준이 아닌 화면 표현이다. DECISIONS §242의 7m·12cm는 과거 이력이며 현재 기준은 §244을 따른다.
+현실감 보기의 도로 표시선은 `gis/road-boundaries.js`·`road-markings.js`가 맡는다. 접속 보정 후 표시 면에서 노출된 양측 경계를 구하고, 페인트 중심을 0.20m 안쪽으로 옮겨 두께 0.18m의 마모된 회백색 선을 그린다. 매우 좁은 띠는 이동량을 표시 폭의 1/4로 제한한다. 교차로 내부 겹침·맞닿은 이음선·중복 경계와 도로 끝의 횡단 절단선을 제외한다. mm 길이 중심선 조각의 반올림 때문에 끝선 방향을 잘못 판단하던 경우는 실제 면의 끝점을 가로지르는 단면도 확인한다. 안쪽으로 이동한 뒤 이웃 차도에 들어가는 부분은 페인트만 다시 절단한다. 2026-10-22 사용자 요청으로 노란 중앙선 도색 생성을 제거했다. 자료 확인용 `gis_road_centerline`과 원본 도로 좌표는 CCTV 방향·물웅덩이 배치에도 사용하므로 보존한다. 자료 색상 보기의 원본 선형 표시와 도로 폭·판정·배치 경계는 바꾸지 않는다. 촬영 JSON의 `appearance_revision`은 `weathered-road-v2-no-centerline`으로 구분한다. 실제 차선·연석 조사나 법적 설치 기준이 아닌 화면 표현이다. DECISIONS §242·§244의 중앙선 생성 기준은 과거 이력이며 현재 제거 결정은 §323을 따른다.
 
 `objects.js`는 도로별 `id`·`sourceId`·`widthM`·`widthStatus`와 로컬 `[east,north]` 구간 복사본을 `group.userData.roadBoundarySegments`에 둔다. `segments`는 현재 표시 면의 정확한 노출 경계이고 `paintSegments`는 안쪽 이동·이웃 면 재절단 후 페인트 중심이다. 개수와 끝점이 달라질 수 있으므로 일대일 대응이나 실측 경계로 해석하지 않으며, 페인트 두께·이동량을 원본 도로 폭에서 빼지 않는다. 원본 좌표가 보존됐다는 말과 현실감 면의 표시 경계가 달라졌다는 말을 구분한다. §21-6b의 객체 배치 제한은 이 선 구간이 아닌 현재 표시 도로면의 합집합을 사용한다. 표시 기하를 실제 연석 경계·실측 통행 폭·공식 통행 판정의 근거로 승격하지 않는다. 원본 GIS·경로 그래프·카메라 등록 좌표는 바꾸지 않으며, 현재 GCTV 임시 배치도 이 경계가 아닌 원본 도로 선형을 참고한다.
 
@@ -3630,7 +3782,7 @@ GIS `expansion.json`과 CCTV `camera-expansion.json`은 별도 Git 제외 로컬
 
 2026-10-19 통합·독립 차량 시험의 최초 객체 회전 조작은 선택한 객체 앞의 초록색 삼각형을 오른쪽 버튼으로 누른 채 가로로 끌어 시작하도록 바꿨다. 고리는 보라색을 유지하며 고리·삼각형의 왼쪽 드래그로는 객체를 회전하지 않는다. 객체 본체의 우클릭은 객체와 화면의 회전을 모두 시작하지 않고, 빈 곳 우클릭은 기존 화면 회전을 유지한다. 당시 수평 2 CSS px당 1° 조작을 사용했고, 후속 회전 수정에서는 객체 둘레를 끄는 지면 방위각 변화로 바꿨다. 기존 1°/Shift 15° 맞춤·겹침/도로 검사·Undo·취소는 재사용한다. 각도 입력·Q/E와 독립 차량 화면의 회전 버튼은 유지하며 통합 화면의 90° 회전·가까이 보기 버튼은 제거된 상태를 유지한다. 기본 합성 편집기의 기존 고리 조작은 바꾸지 않는다(DECISIONS §279-2).
 
-촬영은 같은 동기 장면·복제 카메라로 RGB와 보이는 도로면 마스크를 렌더한 뒤 두 PNG를 인코딩한다. 도로 밴드·현실 표시용 교차부·차선 역할만 도로로 쓰고 현재 가시성과 건물·차량·장애물의 깊이 가림을 유지한다. 조명·그림자·색상 보정·안티앨리어싱은 마스크 라벨에 적용하지 않는다. 2026-10-21 사용자 요청으로 새 촬영의 저장 규약을 `firelane.visible-road.binary.v2`로 바꾸고, 서버가 전송 흑백 PNG를 검증해 단일 채널 uint8의 `0=nonroad,255=road`로 저장한다. 도로가 일반 이미지 뷰어에서도 흰색으로 보이며 JSON의 `road_mask.labels`도 같은 값을 기록한다. 2026-10-19 도입한 v1의 `0=nonroad,1=road` 파일은 그대로 보존한다. 두 규약 모두 Cityscapes의 `road=0,sidewalk=1`과 구분하며 보도·가려진 도로를 제외한다. 파일 이름·촬영 조건·도로 영역의 의미는 바뀌지 않고 표현 지면은 도로가 아니다. 실제 도로 경계·폭·현장 정답·통행 여부를 보장하지 않는다(DECISIONS §279-1).
+촬영은 같은 동기 장면·복제 카메라로 RGB와 보이는 도로면 마스크를 렌더한 뒤 두 PNG를 인코딩한다. 도로 밴드·현실 표시용 교차부·차선 역할만 도로로 쓰고 현재 가시성과 건물·차량·장애물의 깊이 가림을 유지한다. 폭 미확정 구간의 표시 전용 연결면(`gis_junction_display_only`)은 RGB에만 남기고 마스크 렌더 동안 숨긴다. 도로 라벨뿐 아니라 깊이 가림에서도 제외하며 렌더 실패 때도 기존 표시 상태를 복원한다. 조명·그림자·색상 보정·안티앨리어싱은 마스크 라벨에 적용하지 않는다. 2026-10-21 사용자 요청으로 새 촬영의 저장 규약을 `firelane.visible-road.binary.v2`로 바꾸고, 서버가 전송 흑백 PNG를 검증해 단일 채널 uint8의 `0=nonroad,255=road`로 저장한다. 도로가 일반 이미지 뷰어에서도 흰색으로 보이며 JSON의 `road_mask.labels`도 같은 값을 기록한다. 2026-10-19 도입한 v1의 `0=nonroad,1=road` 파일은 그대로 보존한다. 두 규약 모두 Cityscapes의 `road=0,sidewalk=1`과 구분하며 보도·가려진 도로를 제외한다. 파일 이름·촬영 조건·도로 영역의 의미는 바뀌지 않고 표현 지면은 도로가 아니다. 실제 도로 경계·폭·현장 정답·통행 여부를 보장하지 않는다(DECISIONS §279-1).
 
 저장 묶음은 `GCTVn_i.png`, `GCTVn_i_road_mask.png`, `GCTVn_i.json`이다. `firelane.local-cctv-capture.v2`의 `road_mask`에는 파일명·해상도·저장 해시·전송 해시·대응 이미지 해시·라벨 의미를 남긴다. 구형 PNG/JSON v1 입력은 보존한다. 새 묶음은 저장 중 예외에 새 파일만 정리하고 기존 파일은 덮어쓰지 않는다. 강제 종료·정전의 다중 파일 원자성을 보장하지 않으며 남은 단독 마스크도 번호 계산에 포함한다. 미리보기는 촬영 조건 확인·이미지/마스크 생성·파일 저장 중 실패한 단계와 사유를 표시하고 재시도를 허용한다. 구버전 서버의 마스크 미지원도 성공으로 표시하지 않는다.
 
@@ -3657,17 +3809,21 @@ GIS `expansion.json`과 CCTV `camera-expansion.json`은 별도 Git 제외 로컬
 
 2026-10-19 후속 요청으로 통합 상단에 맑음·흐림·비·눈·안개의 날씨 선택, 강도 10~100%, `비·눈 움직임`을 연결한다. 기본은 맑음이며 UI의 다음 적용 강도 선택은 50%다. 장면 전체와 선택 GCTV에 같은 설정을 적용하고 새로고침하면 기본 상태로 초기화하며 저장·폴더 열기 중에는 조작을 막는다. 맑음으로 복귀하면 기존 조명·안개·도로 재질을 복원하고 날씨 조작은 도로 폭·형상·객체 배치·차량 제원·방향별 CCTV 장애 상태를 바꾸지 않는다. 안개·조명과 비의 젖은 도로 표현은 장면에 적용하고 비·눈은 공용 결정적 Canvas 2D 강수 효과를 별도로 합성한다.
 
-강수 애니메이션은 최대 20fps의 독립 캔버스 갱신으로 처리하며 강수 변화 때문에 WebGL 장면을 매 프레임 다시 그리지 않는다. `비·눈 움직임`을 끄면 현재 프레임을 유지하고 숨겨진 탭에서는 루프를 중단한다. 2026-10-20 후속 요청으로 `scene3d/weather/road-surface.js`에서 도로 가장자리부터 안쪽으로 넓어지는 적설 표현과 도로별 고정 시드 위치의 물웅덩이를 추가한다. 낮은 강도는 좁은 가장자리 눈·작은 물웅덩이, 높은 강도는 넓은 눈·큰 물웅덩이에 대응한다. 위치·외곽 패턴은 반복 선택해도 동일하며 강도 변경은 같은 패턴의 범위를 바꾼다. 현재 표시 도로의 삼각형으로 표면 효과를 잘라 도로 밖·도로 구멍에 그리지 않으며, 합친 표시 도형을 설정·표시 모드 변경 시 갱신한다. 강수 애니메이션 위상만 바뀔 때 도로 도형을 다시 만들지 않는다. 맑음 복귀·종료 시 표시 자원을 정리하며 원래 도로·차선·좌표·폭·배치 판정은 보존한다.
+강수 입자는 최대 20fps의 독립 캔버스로 갱신한다. 2026-10-22 후속 변경은 비의 도로 잔물결만 최대 5fps로 WebGL 화면을 갱신하며 눈 입자만으로는 WebGL을 다시 그리지 않는다. `비·눈 움직임`을 끄거나 촬영·폴더 열기 중이면 현재 프레임을 유지하고 숨겨진 탭에서는 루프를 중단한다. `view.setWeatherPhase()`는 표면 재질의 공유 uniform과 촬영 위상만 바꾸며 도로 도형·조명을 재생성하지 않는다. 메인·촬영 renderer가 같은 위상을 사용하고 촬영 직전에 강수 스냅샷과 동기화한다. 동기화 실패 시 촬영·저장을 진행하지 않는다.
 
-눈·물웅덩이는 실제 지면 굴착이나 시간에 따른 적설·배수를 계산한 결과가 아니다. 표시용 높이는 겹침을 피하기 위한 값이며 실제 눈·물의 깊이를 뜻하지 않는다. 물 표면의 하늘빛은 표현용 색이고 주변 장면의 실제 반사를 계산한 결과가 아니다. 강수의 건물 뒤 가림·바람 물리·노면 마찰·실제 기상 자료 보정은 포함하지 않는다. 강도는 실험 표현값으로 mm/h·적설량·실제 가시거리와 대응하지 않는다. `scene3d/weather/surface-spec.js`가 공유하는 고정 계수와 시드를 렌더링과 촬영 조건에서 함께 사용한다.
+`scene3d/weather/road-surface.js`는 도로 가장자리부터 안쪽으로 넓어지는 낮은 눈 둔덕과 도로별 고정 시드 위치의 물웅덩이를 만든다. `surface-material.js`는 눈 덩어리·녹은 경계와 젖은 테두리·빗방울 잔물결을 표현한다. 낮은 강도는 좁고 낮은 눈·작은 물웅덩이, 높은 강도는 넓고 높은 눈·큰 물웅덩이에 대응한다. 위치·외곽 패턴은 반복 선택해도 동일하며 강도 변경은 같은 패턴의 범위를 바꾼다. 현재 표시 도로의 삼각형으로 표면 효과를 잘라 도로 밖·도로 구멍에 그리지 않으며, 합친 표시 도형을 설정·표시 모드 변경 시 갱신한다. 맑음 복귀·종료 시 표시 자원을 정리하며 원래 도로·차선·좌표·폭·배치 판정은 보존한다.
 
-공용 `scene3d/weather/weather.js`의 `describeWeather()`는 `firelane.virtual-weather.v1` 스냅샷을 만들고 `createSceneWeather()`는 원래 조명·안개·도로 재질의 적용·복원을 소유한다. 촬영 JSON의 `metadata.weather`에는 `mode`·`strength`·`phase_s`·고정 시드 `seed=82917`·`revision=synthetic-weather-v2`·`preset`과 `source_kind=SIMULATION`·`is_mock=true`·`is_measured=false`를 기록해 같은 촬영 순간의 RGB와 연결한다. `preset`은 안개 밀도·배경 색·광원 배율·도로 색/거칠기·강수 수와 투명도를 담으며 실제 기상 자료가 아닌 `ARBITRARY_VISUAL_PRESET_NOT_MEASURED`다. 추가 `surface`에는 `road-surface-weather-v1`, 눈의 `EDGE_INWARD`·물웅덩이의 `FIXED_SEEDED_PATCHES`, 각각의 활성 강도·시드·공유 표현 계수, 비실측 근거와 GIS/배수/실제 눈 깊이를 모델링하지 않는다는 구분을 기록한다. 맑음은 강도·위상을 0으로 정규화하고 흐림·안개의 위상도 0이며 비·눈만 강수 재생 시간을 사용한다.
+눈·물웅덩이는 실제 지면 굴착이나 시간에 따른 적설·배수를 계산한 결과가 아니다. 표시용 높이는 겹침 방지와 낮은 둔덕 외형을 위한 값이며 실제 눈·물의 깊이를 뜻하지 않는다. 물 표면의 하늘빛은 표현용 색이고 주변 장면의 실제 반사를 계산한 결과가 아니다. 강수의 건물 뒤 가림·바람 물리·노면 마찰·실제 기상 자료 보정은 포함하지 않는다. 강도는 실험 표현값으로 mm/h·적설량·실제 가시거리와 대응하지 않는다. `scene3d/weather/surface-spec.js`가 공유하는 고정 계수와 시드를 렌더링과 촬영 조건에서 함께 사용한다.
+
+공용 `scene3d/weather/weather.js`의 `describeWeather()`는 `firelane.virtual-weather.v1` 스냅샷을 만들고 `createSceneWeather()`는 원래 조명·안개·도로 재질의 적용·복원을 소유한다. 촬영 JSON의 `metadata.weather`에는 `mode`·`strength`·`phase_s`·고정 시드 `seed=82917`·`revision=synthetic-weather-v2`·`preset`과 `source_kind=SIMULATION`·`is_mock=true`·`is_measured=false`를 기록해 같은 촬영 순간의 RGB와 연결한다. `preset`은 안개 밀도·배경 색·광원 배율·도로 색/거칠기·강수 수와 투명도를 담으며 실제 기상 자료가 아닌 `ARBITRARY_VISUAL_PRESET_NOT_MEASURED`다. 추가 `surface`에는 `road-surface-weather-v2`, 눈의 `EDGE_INWARD`·`LOW_VISUAL_BANKS_WITH_MELTED_EDGES`, 물웅덩이의 `FIXED_SEEDED_PATCHES`·`WET_RIM_AND_SEEDED_RAIN_RIPPLES`, 각각의 활성 강도·시드·공유 표현 계수, 비실측 근거와 GIS/배수/실제 눈 깊이를 모델링하지 않는다는 구분을 기록한다. 잔물결은 `animation=WEATHER_PHASE_S`로 강수와 같은 위상을 사용한다. 비교 도구는 v2 상세 계수의 누락·잘못된 값을 거부하고 구형 표면 v1 촬영은 그대로 읽되 v2와 동일조건으로 합치지 않는다. 맑음은 강도·위상을 0으로 정규화하고 흐림·안개의 위상도 0이며 비·눈만 강수 재생 시간을 사용한다.
 
 도로면 마스크 촬영 때 `weatherSurface` 표시 도형을 숨겨 원래 도로 기하와 물체 가림을 유지한다. 눈·물웅덩이에 덮인 도로는 도로 라벨로 남으며 차량·장애물·건물에 가린 도로와 불투명 렌즈 오염은 기존대로 제외한다. 반투명 강수·안개 시인성도 라벨에 반영하지 않는다. 이 한계를 `weather.mask_semantics=GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED`와 `weather.surface.mask_semantics=UNDERLYING_GEOMETRIC_ROAD`에 명시하며 날씨로 가려진 도로를 포함한 마스크를 실제 영상의 독립 정답으로 승격하지 않는다.
 
 동일조건 비교는 날씨 설정·강도·강수 위상·효과 버전·프리셋·눈/물웅덩이 표현 계수 차이를 추론 전에 거부한다. 날씨 항목이 없는 구형 촬영은 구형 `synthetic-weather-v1` 맑음으로 정규화하고 새 v2 맑음과 자동으로 합치지 않는다. 움직임을 정지해 같은 효과 위상을 유지한 촬영을 재질 개선 비교에 사용한다. 2026-10-20 클라우드 Linux의 Chromium 154.0.8037.57·SwiftShader에서 강도별 표면 변화·반복 위치·맑음 복원·표시 모드 전환과 실제 로컬 저장 API를 검수했다. 사용자 PC·실제 기상 재현·날씨별 AI 성능·실차 주행 검증은 별도다. 소방차 경로 자동 주행·연속 충돌/회전 궤적은 이번에 구현하지 않으며 기존 GIS 경로 결과를 3D로 전달할 좌표·차량 조건 계약과 구분한다. 2026-10-19 후속 dev 검수로 이슈 253 항목 5의 병합·TC-09 치수 사례·촬영 JSON 대조와 증거 게시를 확인했다. 전체 TC-09와 이슈 종료는 별개이며 최신 체크 현황은 §21-7a를 따른다. 당시 보류 결정은 DECISIONS §279-4에 보존한다.
 
-이번 날씨 검수는 기준 HEAD `96bfe76`에 후속 날씨 변경을 적용한 실행이며, 최종 검사 코드의 해시는 클라우드 로컬 증거 `.review/2026-10-20-weather-surface/browser-results.json`에 기록했다. 1920×1080 촬영 10건(`GCTV1_20`~`GCTV1_29`)에서 빈 도로의 맑음·눈 30/100%·비 30/100%·비 30% 반복·맑음 복귀와 스포티지 1대의 맑음·비·눈을 저장했다. 빈 도로 7장의 도로 마스크 해시는 같고 차량 배치 3장끼리도 같으나 두 집합은 달라 차량 가림 보존을 확인했다. 라벨은 0/1이며 반복 비 RGB와 맑음 복귀 RGB는 각각 이전 동일 조건 파일과 바이트가 같았다. 저장 JSON은 촬영 순간의 정규화된 날씨와 일치하고 장면 입력도 보존됐으며 브라우저 오류는 0건이다. 관련 Node 확대 검사 846건 중 845건 통과·1건 실패는 `building:1584`의 원천 속성과 기존 생성 자료 불일치로, 변경 전 `96bfe76`에서도 같은 자료로 재현됐다. 마지막 표현 조정 후 관련 검사 98건과 Python 비교 검사 124건은 통과했다. 근거 로그는 같은 비추적 폴더의 `node-tests.log`·`baseline-gis-test.log`·`final-focused-tests.log`·`python-tests.log`다. 실제 촬영 비교도 동일 비 조건(`GCTV1_23`/`25`)은 `MATCH`, 다른 강도(`23`/`24`)는 추론 전 `weather` 불일치로 거부했다. 고정 모델이 없어 AI 실행은 `NOT_RUN`이며 실제 기상·Windows PC·dev/전체 TC-09 검증을 대신하지 않는다.
+2026-10-22의 눈·물웅덩이 상세 표현과 전후 브라우저 검수·성능 관찰·미검증 범위는 DECISIONS §324를 따른다. 다음은 이전 표면 v1의 검수 이력이다.
+
+2026-10-20 날씨 검수는 기준 HEAD `96bfe76`에 후속 날씨 변경을 적용한 실행이며, 최종 검사 코드의 해시는 클라우드 로컬 증거 `.review/2026-10-20-weather-surface/browser-results.json`에 기록했다. 1920×1080 촬영 10건(`GCTV1_20`~`GCTV1_29`)에서 빈 도로의 맑음·눈 30/100%·비 30/100%·비 30% 반복·맑음 복귀와 스포티지 1대의 맑음·비·눈을 저장했다. 빈 도로 7장의 도로 마스크 해시는 같고 차량 배치 3장끼리도 같으나 두 집합은 달라 차량 가림 보존을 확인했다. 라벨은 0/1이며 반복 비 RGB와 맑음 복귀 RGB는 각각 이전 동일 조건 파일과 바이트가 같았다. 저장 JSON은 촬영 순간의 정규화된 날씨와 일치하고 장면 입력도 보존됐으며 브라우저 오류는 0건이다. 관련 Node 확대 검사 846건 중 845건 통과·1건 실패는 `building:1584`의 원천 속성과 기존 생성 자료 불일치로, 변경 전 `96bfe76`에서도 같은 자료로 재현됐다. 마지막 표현 조정 후 관련 검사 98건과 Python 비교 검사 124건은 통과했다. 근거 로그는 같은 비추적 폴더의 `node-tests.log`·`baseline-gis-test.log`·`final-focused-tests.log`·`python-tests.log`다. 실제 촬영 비교도 동일 비 조건(`GCTV1_23`/`25`)은 `MATCH`, 다른 강도(`23`/`24`)는 추론 전 `weather` 불일치로 거부했다. 고정 모델이 없어 AI 실행은 `NOT_RUN`이며 실제 기상·Windows PC·dev/전체 TC-09 검증을 대신하지 않는다.
 
 ### 21-5b. 통합 화면의 GIS 명칭 표시와 장소 검색
 
@@ -3698,6 +3854,22 @@ GIS `expansion.json`과 CCTV `camera-expansion.json`은 별도 Git 제외 로컬
 최종 코드의 추가 브라우저 검사는 시간대·표시 모드 3회 순환 뒤 GPU 도형·텍스처·프로그램 수가 안정적으로 유지되는지, 주입한 적용 오류에서 기존 선택을 보존하는지, 페이지 종료 시 WebGL 캔버스·자원을 정리하는지 확인했다(`lifecycle-results.json`). JS 문법·import 검사는 하위 프로세스 생성 권한 제한을 승인된 읽기 전용 재실행으로 해결한 뒤 당시 `scene3d` 모듈 85개·import 172개에서 순환·미해결 0건을 확인했다.
 
 최종 정리 후 시간대/가로등·UI·촬영·뷰 관련 Node 114건, Python 촬영 비교 174건과 가로등 생성 4건은 통과했다. 넓힌 3D Node 검사 868건 중 867건 통과·1건 실패는 기존 `road-width-review.test.mjs:92`의 `building:1584` 원천 속성과 Git 제외 확장 생성 자료 불일치다. 이전 날씨 작업의 변경 전 재현 근거는 §21-5a와 `.review/2026-10-20-weather-surface/baseline-gis-test.log`에 있으며 이번 조명 변경의 새 실패로 분류하지 않는다. 사용자 Windows PC·실제 일조/조도·AI 성능·이번 변경의 dev 반영·전체 TC-09는 미검증 또는 미완료다. 관련 이슈의 기존 체크 상태를 이 구현만으로 올리지 않는다(DECISIONS §279-6).
+
+### 21-5d. 저장한 3D 사진의 공통 API 연결
+
+2026-10-22 #261의 클라이언트 단위를 구현한 뒤 같은 날 재웅의 연결 회신을 반영했다. 저장 성공한 마지막 RGB PNG를 `POST /photos` → `POST /analysis-jobs` → 작업 조회 → `GET /roads/status`로 연결한다. 촬영 뒤 장면을 바꿔도 PNG·카메라·날씨·시간대·배치는 촬영 시점 스냅샷을 사용한다. 서버 기능 라우터·기존 로컬 촬영 저장은 바꾸지 않는다. `outputs/09` §3.3의 기존 measurement_input 필수 규약은 이번 회신과 다르므로 정식 명세 동기화가 남아 있다. 사진 등록·공통 인증·응답 규약은 기존 명세를 따른다.
+
+**분석 요청은 네 필드만 전송한다:** client_run_id, photo_id, config_id, vehicle_profile_id. ROI는 AI가 제안하고 기준 폭은 서버가 도로 자료에서 가져온다는 회신에 따라 수동 ROI 입력과 클라이언트 측 기준폭 조건을 제거했다. 구형 입력에 measurement_input·ROI·정답을 추가해도 전송 allowlist에서 제외한다. 사진 등록에는 선택 도로의 실제 seg_uid를 사용하며 camera_id는 서버 ID 대응 전까지 null이다. 도로 원천 경로·SHA-256·원본 속성은 실험 기록으로만 보존한다. null 폭과 표시 전용 16곳의 unknown/width 상태를 채우거나 통행 가능으로 바꾸지 않는다. 기준폭 결측의 분석 불가·실패는 서버 결과로 확인한다.
+
+통합 `저장 사진 분석`은 사진·도로·시나리오·장면 버전·사전 기대 결과와 연결 설정을 받는다. 임시 기본값은 config_id=`cfg-segformer-b0-corridor-v1`, vehicle_profile_id=`vehicle-midsize-pumper-team-v1`이며 편집 가능하다. config는 가연이 첫 설정(단회 차감 0.3m·노랑 상한 0.3m)을 발급하면 교체한다. 팀 임시 차량의 판정 폭 2.5m와 기존 중형 모형 2.31m는 서로 다른 조건으로 표시한다. 모형 치수는 변경하지 않고 이 임시 ID를 선택했을 때만 manifest.vehicle_width_context에 차이를 기록한다. 다른 ID의 폭은 임의로 가정하지 않는다.
+
+multipart에는 PNG file, metadata JSON 문자열, experiment_manifest JSON 파일을 보낸다. manifest는 `firelane.scene3d-experiment/2`·LOCAL_CLIENT_MANIFEST·PENDING_GAYEON_AGREEMENT다. 기존 capture의 카메라·배치·촬영 조건·장면 지문은 보존하며 expected_result에 scenario(normal/detour/blocked/analysis_unavailable), expected_free_width_m, basis와 분석 전 선언을 담는다. 기대 폭은 별도로 확인한 0 이상 유한값 또는 미확인 null이며 GIS 폭/AI 결과로 자동 생성하지 않는다. 기대 시나리오는 정식 통행 판정이나 경로 추천 결과와 구분한다. 기대값 입력만으로 독립 정답 검증이나 #257 전체 완료를 주장하지 않는다. 정답 마스크·manifest는 worker 분석 입력에 포함되지 않아야 하며 실제 서버 저장/권한 검수는 남아 있다.
+
+API 주소의 빈칸 또는 `/api/v1`은 현재 페이지와 같은 origin으로 해석한다. 재웅 회신상 API 포트는 8001, Compose 웹 8080은 /api/v1 프록시이며 CORS 설정은 없다. 8011의 기존 3D 화면에서 8080으로 직접 호출할 수 없다. dev `a5af037`에 같은 origin으로 3D 자료·공통 /api/v1을 제공하는 nginx와 선택형 `/api/scene3d` 촬영 저장·설정·폴더 전달 구성이 추가됐다(DECISIONS §320, README의 로컬 시연 순서). Docker Desktop의 `host.docker.internal:8011`을 사용하는 구성으로 Linux/EC2에서 자동 연결되는 것은 아니다. 구성 추가와 실제 DB·저장소·AI 연결 성공을 구분한다. simulation 토큰은 별도 인계 후 화면에 입력하며 코드·파일·브라우저 영속 저장소에 보관하지 않는다.
+
+재시도는 multipart boundary까지 동일한 본문·재전송 키·client_run_id와 이미 받은 photo_id/job_id를 유지한다. 토큰만 교체할 수 있고 새 촬영·중지·종료 뒤 늦은 응답은 현재 화면을 바꾸지 않는다. 조회 중지는 서버 취소가 아니다. 정상 red·분석 불가·실행 오류·미분류 실패를 구분하고 사유를 보존한다. history_only와 현재 도로 반영을 나누고, published 결과도 analysis_result_id·version을 대조한다. 도로 조회 실패 때 받은 AI 결과를 유지하며 사람 검토를 반영한 현재 도로 판정도 따로 표시한다. `.analysis.json`에는 입력·manifest·ID·결과를 보존하며 새 촬영/새로고침 전에 필요한 기록을 내려받는다.
+
+입력·HTTP 합성 응답·DOM·촬영 회귀로 클라이언트를 확인한다. 2026-10-22 최신 dev `a5af037` 반영 후 등록된 API는 health·roads/status뿐이며 사진 등록·분석 요청/조회·경로 조회는 미등록이다. 도로 상태는 DB의 초기 missing/review_required를 읽는 단계로 분석 결과 갱신은 남아 있다. `vehicle-midsize-pumper-team-v1`은 DB 적재 도구의 실제 ID로 확인했으나 config 발행 코드는 없고, 이번 클라우드에는 DB·simulation 토큰·저장 설정·모델도 준비되지 않았다. 실제 API 실행·config 발급·manifest 필드 합의·API 명세 동기화가 남아 있으며 점검 근거는 DECISIONS §325를 따른다. 이전 EPERM 제약은 작업 중 환경 권한 갱신 뒤 해소되어 Linux Chromium 154·SwiftShader에서 실제 촬영 저장과 분석 화면·모바일 배치를 확인했다. 공통 API는 예시 응답을 사용했으므로 실제 DB/S3/AI·nginx 배포·Windows PC·전체 TC-09·경로 3D 표시·소방차 이동 완료와 구분한다. 재현 근거는 DECISIONS §322를 따른다.
 
 ### 21-6. 차량 모델과 독립 조작 시험
 
