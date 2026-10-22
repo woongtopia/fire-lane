@@ -6,6 +6,7 @@
 .analysis-dialog { box-sizing:border-box; width:min(1120px,96vw); max-height:92dvh; padding:22px; border:1px solid #bdcfc7; border-radius:12px; color:#203a35; background:#fffefa; overflow:auto; }
 .analysis-dialog::backdrop { background:rgb(18 35 30 / 55%); }
 .analysis-dialog > header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+.analysis-dialog > header > button { flex-shrink:0; white-space:nowrap; }
 .analysis-dialog h2 { margin:0 0 8px; font-size:21px; }
 .analysis-dialog h3 { margin:0 0 12px; font-size:16px; }
 .analysis-dialog p { overflow-wrap:anywhere; }
@@ -21,12 +22,7 @@
 .analysis-dialog input:disabled, .analysis-dialog select:disabled, .analysis-dialog textarea:disabled { color:#576b61; background:#f1f3ef; }
 .analysis-photo { position:relative; aspect-ratio:16/9; background:#e7ece7; }
 .analysis-photo img { display:block; width:100%; height:100%; object-fit:contain; }
-#analysis-roi { position:absolute; inset:0; width:100%; height:100%; cursor:crosshair; touch-action:manipulation; }
-#analysis-roi[aria-disabled="true"] { cursor:default; }
-.analysis-roi-shape { stroke:#ffcb32; stroke-width:5; fill:rgb(255 203 50 / 12%); }
-#analysis-roi circle { fill:#ffcb32; stroke:#483a08; stroke-width:2; }
-.analysis-roi-tools, .analysis-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; }
-#analysis-roi-count { font-size:12px; }
+.analysis-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; }
 .analysis-pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 #analysis-submit { background:#2c6453; color:white; }
 #analysis-status { line-height:1.6; font-size:13px; }

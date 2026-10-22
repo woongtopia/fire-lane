@@ -1,5 +1,5 @@
 /* 저장한 촬영 한 건의 등록·분석 접점. 장면 편집과 API 실패를 분리한다. */
-import { buildAnalysisInput, imagePointFromClient, listAnalysisRoads } from '../cctv/analysis-input.js';
+import { ANALYSIS_TRIAL_DEFAULTS, buildAnalysisInput, listAnalysisRoads } from '../cctv/analysis-input.js';
 import { createAnalysisRun } from '../cctv/analysis-api.js';
 
 const labels = { ready:'분석 조건을 지정하세요.', registering:'사진 등록 중', requesting:'분석 요청 중',
@@ -19,11 +19,11 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
   const node = id => root.querySelector(`#${id}`);
   const dialog = node('analysis-dialog'), opener = node('open-analysis');
   if (!dialog || !opener) return null;
-  const form = node('analysis-form'), image = node('analysis-image'), overlay = node('analysis-roi');
+  const form = node('analysis-form'), image = node('analysis-image');
   const fields = ['api-base','api-token','config-id','vehicle-id','privacy-ref','road','scenario','scene-version',
-    'expected','basis','roi-input'];
+    'expected','expected-width','basis'];
   const roads = listAnalysisRoads(site), byId = new Map(roads.map(r => [r.analysis_id, r]));
-  let capture = null, points = [], run = null, state = null, input = null, imageUrl = null, disposed = false;
+  let capture = null, run = null, state = null, input = null, imageUrl = null, disposed = false;
   let generation = 0, imageReady = false;
   const listeners = [];
   function listen(target, type, handler) {
@@ -39,38 +39,24 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     // 같은 요청의 재시도는 입력을 고정한다. 별도 조건은 새 촬영으로 분리한다.
     for (const name of fields) node(`analysis-${name}`).disabled = Boolean(run);
     node('analysis-api-token').disabled = Boolean(state?.busy);
-    for (const id of ['analysis-roi-clear','analysis-roi-undo']) node(id).disabled = Boolean(run) || !capture;
     node('analysis-submit').disabled = !capture || !imageReady || Boolean(run);
     node('analysis-retry').disabled = !run || Boolean(state?.busy) || ['succeeded','failed','cancelled'].includes(state?.status);
     node('analysis-stop').disabled = !state?.busy;
     node('analysis-export').disabled = !input || !state;
-    overlay.setAttribute('aria-disabled', String(Boolean(run) || !capture || !imageReady));
-  }
-  function renderRoi() {
-    overlay.replaceChildren();
-    if (points.length) {
-      const shape = doc.createElementNS('http://www.w3.org/2000/svg', points.length >= 3 ? 'polygon' : 'polyline');
-      shape.setAttribute('points', points.map(p => p.join(',')).join(' '));
-      shape.setAttribute('class', 'analysis-roi-shape');
-      overlay.append(shape);
-      for (const [x,y] of points) {
-        const circle = doc.createElementNS('http://www.w3.org/2000/svg','circle');
-        circle.setAttribute('cx',x); circle.setAttribute('cy',y); circle.setAttribute('r','8');
-        overlay.append(circle);
-      }
-    }
-    node('analysis-roi-count').textContent = `${points.length}점 · 원본 1920×1080 픽셀`;
-  }
-  function updateRoi(next) {
-    points = next;
-    node('analysis-roi-input').value = JSON.stringify(points);
-    renderRoi();
   }
   function roadNote() {
     const road = byId.get(value('road'));
     node('analysis-road-note').textContent = road
-      ? `${road.analysis_label} · ${road.analysis_available ? `GIS 기준 폭 ${road.analysis_width_m} m` : road.analysis_reason}`
-      : '촬영 사진의 ROI에 해당하는 도로 ID를 선택하세요. 카메라 설치 도로와 다를 수 있습니다.';
+      ? `${road.analysis_label} · ${!road.analysis_available ? road.analysis_reason
+        : typeof road.analysis_width_m === 'number' && Number.isFinite(road.analysis_width_m)
+          ? `장면 GIS 폭 ${road.analysis_width_m} m (참고) · 분석 기준 폭은 서버에서 확인`
+          : '장면 GIS 폭 미확정 · 분석 기준 폭은 서버에서 확인'}`
+      : '촬영 사진에서 분석할 도로 ID를 선택하세요. 카메라 설치 도로와 다를 수 있습니다.';
+  }
+  function vehicleNote() {
+    node('analysis-vehicle-note').textContent=value('vehicle-id')===ANALYSIS_TRIAL_DEFAULTS.vehicleProfileId
+      ? `팀 임시 판정 차량 폭 ${ANALYSIS_TRIAL_DEFAULTS.decisionWidthM} m · 3D 중형 모형 폭 ${ANALYSIS_TRIAL_DEFAULTS.sceneModelWidthM} m. 서로 다른 시험 조건이며 모형 치수는 유지합니다.`
+      : '선택한 ID의 판정 제원은 서버에서 확인합니다. 3D 모형의 치수와 자동으로 같아지지 않습니다.';
   }
   function showState(next) {
     state = next;
@@ -117,34 +103,21 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     lock();
   });
   listen(image,'error',()=>{imageReady=false;note('저장한 촬영 이미지 미리보기를 읽지 못했습니다.',true);lock();});
-  listen(overlay,'click',event=>{
-    if (run || !capture || !imageReady || disposed) return;
-    const point = imagePointFromClient({clientX:event.clientX,clientY:event.clientY,rect:image.getBoundingClientRect()});
-    if (point && points.length < 64) updateRoi([...points,point]);
-  });
-  listen(node('analysis-roi-undo'),'click',()=>{if(!run)updateRoi(points.slice(0,-1));});
-  listen(node('analysis-roi-clear'),'click',()=>{if(!run)updateRoi([]);});
-  listen(node('analysis-roi-input'),'change',()=>{
-    if (run) return;
-    try {
-      const next = JSON.parse(value('roi-input'));
-      if (!Array.isArray(next) || next.length > 64 || next.some(p=>!Array.isArray(p) || p.length!==2
-          || p.some(v=>!Number.isFinite(v)) || p[0]<0 || p[0]>1919 || p[1]<0 || p[1]>1079)) throw new Error();
-      points = next; renderRoi();
-    } catch { note('ROI 좌표를 [[x,y], ...] 형식과 원본 이미지 범위로 입력하세요.',true); }
-  });
   listen(node('analysis-road'),'input',roadNote);
+  listen(node('analysis-vehicle-id'),'input',vehicleNote);
   listen(form,'submit',event=>{
     event.preventDefault();
     if (run || disposed || !capture || !imageReady) return;
     try {
-      if (!value('api-base') || !value('api-token')) throw new Error('API 주소와 토큰을 입력하세요. 담당자가 제공한 접속 정보를 사용합니다.');
+      if (!value('api-token')) throw new Error('API 토큰을 입력하세요. 담당자가 제공한 simulation 권한 토큰을 사용합니다.');
+      if (node('analysis-expected-width').validity?.badInput) throw new Error('기대 통행 폭은 0 이상인 숫자로 입력하거나 비워 두세요.');
       const next = buildAnalysisInput({capture,road:byId.get(value('road')),scenarioId:value('scenario'),
         sceneVersion:value('scene-version'),expectedOutcome:value('expected'),expectedBasis:value('basis'),
-        roi:JSON.parse(value('roi-input')),configId:value('config-id'),vehicleProfileId:value('vehicle-id'),
+        expectedFreeWidthM:value('expected-width')==='' ? null : Number(value('expected-width')),
+        configId:value('config-id'),vehicleProfileId:value('vehicle-id'),
         privacyReviewRef:value('privacy-ref')});
       const current = generation;
-      const nextRun = createRun({input:next,apiBase:value('api-base'),token:value('api-token'),onChange:snapshot=>{
+      const nextRun = createRun({input:next,apiBase:value('api-base') || '/api/v1',token:value('api-token'),onChange:snapshot=>{
         if (!disposed && current===generation) showState(snapshot);
       }});
       input = next; run = nextRun;
@@ -170,7 +143,9 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     doc.body.append(link); link.click(); link.remove();
     setTimeout(()=>objectUrls.revokeObjectURL(url),1000);
   });
-  lock();
+  if(!value('config-id'))node('analysis-config-id').value=ANALYSIS_TRIAL_DEFAULTS.configId;
+  if(!value('vehicle-id'))node('analysis-vehicle-id').value=ANALYSIS_TRIAL_DEFAULTS.vehicleProfileId;
+  vehicleNote();lock();
   return {
     open,
     setCapture(next) {
@@ -183,9 +158,10 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
       node('analysis-capture-label').textContent=`${camera.display_label ?? camera.display_name ?? `GCTV ${camera.gctv_number}`} · ${capture.filename} · ${capture.metadata.captured_at}`;
       node('analysis-scene-version').value=`capture-${capture.metadata.captured_at.replace(/[^0-9]/g,'')}`;
       node('analysis-expected').value=''; node('analysis-basis').value=''; node('analysis-road').value='';
+      node('analysis-expected-width').value='';
       node('analysis-identifiers').textContent=''; node('analysis-result').textContent='분석 전';
-      opener.disabled=false; updateRoi([]); roadNote(); lock();
-      note('저장한 사진을 고정했습니다. 도로·ROI와 기대 결과를 지정한 뒤 등록·분석을 요청하세요.');
+      opener.disabled=false; roadNote(); lock();
+      note('저장한 사진을 고정했습니다. 도로와 기대 결과를 지정한 뒤 등록·분석을 요청하세요. ROI와 기준 폭은 서버에서 준비합니다.');
     },
     dispose() {
       if(disposed)return;

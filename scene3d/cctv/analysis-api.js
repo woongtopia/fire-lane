@@ -1,4 +1,6 @@
 /* 3D 클라이언트의 정식 사진·분석 연결. HTTP 규약: outputs/09_API명세서 §1·3·4.1.
+   분석 요청은 2026-10-22 인프라 인계의 4필드 규약을 우선한다. 기존 명세의 measurement_input은
+   보내지 않으며 정식 명세 동기화는 대기 중이다. ROI·기준 폭·정답을 분석 요청에 추가하지 않는다.
    촬영 입력은 실행 시작 때 고정하고 재전송은 같은 본문·키를 사용한다.
    토큰은 이 클로저 안에서만 사용하며 파일·브라우저 저장소에 기록하지 않는다. */
 
@@ -28,11 +30,11 @@ function validateToken(token) {
   }
 }
 
-/** 주소 입력은 서버 원점 또는 /api/v1까지 받는다. 응답이 지정한 URL은 따라가지 않는다. */
-export function normalizeAnalysisApiBase(value, pageUrl = globalThis.location?.href) {
-  if (typeof value !== "string" || !value.trim()) throw new Error("분석 API 서버 주소를 입력해 주세요.");
+/** 빈 주소와 /api/v1은 현재 페이지 원점이다. 다른 서버는 명시하며 응답의 URL은 따라가지 않는다. */
+export function normalizeAnalysisApiBase(value = "", pageUrl = globalThis.location?.href) {
+  if (typeof value !== "string") throw new Error("분석 API 서버 주소를 확인해 주세요.");
   let url;
-  try { url = new URL(value.trim(), pageUrl); }
+  try { url = new URL(value.trim() || "/api/v1", pageUrl); }
   catch { throw new Error("분석 API 서버 주소를 확인해 주세요."); }
   const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   if ((url.protocol !== "https:" && !(url.protocol === "http:" && local)) || url.username || url.password
@@ -52,13 +54,12 @@ function fixedInput(input) {
       || !(m.camera_id === null || ID(m.camera_id)) || !ID(m.scenario_id) || !ID(m.scene_version)
       || !["masked", "not_required"].includes(m.masking_status) || !ID(m.privacy_review_ref)
       || !(m.captured_at === null || (typeof m.captured_at === "string" && Number.isFinite(Date.parse(m.captured_at))))
-      || !OBJECT(manifest) || !OBJECT(a) || !ID(a.config_id) || !ID(a.vehicle_profile_id)
-      || !OBJECT(a.measurement_input)) throw new Error("사진 등록·분석에 필요한 촬영 조건을 확인해 주세요.");
+      || !OBJECT(manifest) || !OBJECT(a) || !ID(a.config_id) || !ID(a.vehicle_profile_id)) {
+    throw new Error("사진 등록·분석에 필요한 촬영 조건을 확인해 주세요.");
+  }
   const result = structuredClone({ metadata: pick(m, ["road_segment_id", "camera_id", "source_kind", "captured_at",
     "masking_status", "privacy_review_ref", "scenario_id", "scene_version"]), manifest,
-  analysis: { config_id: a.config_id, vehicle_profile_id: a.vehicle_profile_id,
-    measurement_input: pick(a.measurement_input, ["reference_width_m", "reference_source", "reference_ref",
-      "image_width", "image_height", "roi"]) } });
+  analysis: pick(a, ["config_id", "vehicle_profile_id"]) });
   return { ...result, blob: input.blob, filename: input.filename };
 }
 

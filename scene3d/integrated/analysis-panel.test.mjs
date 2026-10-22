@@ -6,7 +6,6 @@ import { bindAnalysisPanel } from './analysis-panel.js';
 // DOM/control regression tests. Browser rendering, actual PNG decoding and server/DB execution are separate.
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 const HASH = 'a'.repeat(64), ROAD = 'DM-analysis-fixture';
-const ROI = [[200, 200], [1400, 200], [1400, 900], [200, 900]];
 const makeRoad = (id = ROAD, width = 4.3) => ({ id:`${id}:part:0`, source_id:id,
   source_id_field:'seg_uid', source_path:'data/processed/segments.geojson', seg_id:'DMTEST', name:'합성 검사 도로',
   source_properties:{seg_uid:id,width_min_m:width,verdict:'unknown',unknown_reason:width === null ? 'width' : 'cctv'} });
@@ -24,6 +23,7 @@ function makeCapture(name = 'GCTV3-1_0001.png') {
 
 class Element {
   value=''; textContent=''; disabled=false; open=false; dataset={}; children=[]; attrs={}; handlers=new Map();
+  validity={valid:true,badInput:false};
   constructor(id, doc) { this.id=id; this.ownerDocument=doc; }
   addEventListener(type, callback) {
     if(!this.handlers.has(type))this.handlers.set(type,new Set());
@@ -51,6 +51,11 @@ function fixture({roads=[makeRoad(),makeRoad('DM-unknown',null)]}={}) {
     createElementNS(_namespace,tag){return this.createElement(tag);}};
   doc.body=new Element('body',doc);
   const nodes=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(match=>[match[1],new Element(match[1],doc)]));
+  // Preserve actual markup defaults instead of copying the connection defaults into the fixture.
+  for(const match of html.matchAll(/<input\b([^>]*)>/g)){
+    const id=match[1].match(/\bid="([^"]+)"/)?.[1],value=match[1].match(/\bvalue="([^"]*)"/)?.[1];
+    if(id&&value!==undefined)nodes.get(id).value=value;
+  }
   const root={ownerDocument:doc,querySelector(selector){return nodes.get(selector.slice(1))??null;}};
   const runs=[],urls=new Map(),revoked=[];
   const objectUrls={createObjectURL(blob){const url=`blob:fixture-${urls.size+1}`;urls.set(url,blob);return url;},
@@ -75,10 +80,9 @@ function fixture({roads=[makeRoad(),makeRoad('DM-unknown',null)]}={}) {
     ui.setCapture(capture);get('image').naturalWidth=1920;get('image').naturalHeight=1080;get('image').dispatch('load');return capture;
   };
   const valid=()=>{
-    for(const [id,value] of Object.entries({'api-base':'https://example.test','api-token':'secret-test-token',
-      'config-id':'cfg-shared','vehicle-id':'fire-engine-medium-pump-v1','privacy-ref':'simulation-test',
-      road:ROAD,scenario:'scn-detour-01',expected:'impassable',basis:'독립 배치 근거',
-      'roi-input':JSON.stringify(ROI)}))fill(id,value);
+    for(const [id,value] of Object.entries({'api-token':'secret-test-token','privacy-ref':'simulation-test',
+      road:ROAD,scenario:'scn-detour-01',expected:'blocked',basis:'독립 배치 근거',
+      'expected-width':'1.75'}))fill(id,value);
   };
   const submit=()=>get('form').dispatch('submit');
   return {ui,doc,nodes,get,fill,load,valid,submit,runs,urls,revoked};
@@ -102,38 +106,88 @@ test('analysis waits for a captured image; original capture stays fixed across l
   assert.equal(input.manifest.capture.camera.config.heading_deg,30);
   assert.equal(input.manifest.capture.placement_snapshot.placements[0].center_m[0],3);
   assert.equal(input.metadata.road_segment_id,ROAD);
-  assert.equal(input.analysis.measurement_input.reference_width_m,4.3);
-  assert.equal(input.analysis.measurement_input.reference_ref,`${ROAD}:sha256:${HASH}`);
-  assert.deepEqual(input.analysis.measurement_input.roi,ROI);
-  assert.equal(input.manifest.expected_result.outcome,'impassable');
+  assert.equal(input.manifest.road.source_properties.width_min_m,4.3);
+  assert.equal(input.manifest.road.source_sha256,HASH);
+  assert.deepEqual(input.analysis,{config_id:'cfg-segformer-b0-corridor-v1',vehicle_profile_id:'vehicle-midsize-pumper-team-v1'});
+  assert.equal(input.manifest.expected_result.scenario,'blocked');
+  assert.equal(input.manifest.expected_result.expected_free_width_m,1.75);
   assert.equal(Object.hasOwn(input.analysis,'expected_result'),false);
   f.ui.dispose();
 });
 
-test('ROI click positions map resized preview coordinates to original pixels and ignore outside clicks',()=>{
-  const f=fixture();f.load();
-  f.get('image').rect={left:20,top:40,width:480,height:270};
-  const click=(x,y)=>f.get('roi').dispatch('click',{clientX:x,clientY:y});
-  click(20,40);click(260,175);click(500,310);click(10,35);
-  assert.deepEqual(JSON.parse(f.get('roi-input').value),[[0,0],[960,540],[1919,1079]]);
-  assert.match(f.get('roi-count').textContent,/3점/);
-  f.get('roi-undo').click();assert.equal(JSON.parse(f.get('roi-input').value).length,2);
-  f.get('roi-clear').click();assert.deepEqual(JSON.parse(f.get('roi-input').value),[]);
-  assert.equal(f.get('roi').children.length,0);
+test('same-origin API and editable trial defaults work without manual ROI or an expected width',()=>{
+  const f=fixture();f.load();f.valid();
+  assert.equal(f.get('api-base').value,'/api/v1');
+  assert.equal(f.get('config-id').value,'cfg-segformer-b0-corridor-v1');
+  assert.equal(f.get('vehicle-id').value,'vehicle-midsize-pumper-team-v1');
+  assert.equal(f.get('config-id').disabled,false);assert.equal(f.get('vehicle-id').disabled,false);
+  assert.match(f.get('vehicle-note').textContent,/2\.5 m/);assert.match(f.get('vehicle-note').textContent,/2\.31 m/);
+  assert.equal([...f.nodes.keys()].some(id=>id.startsWith('analysis-roi')),false);
+  const select=html.match(/<select id="analysis-expected"[^>]*>([\s\S]*?)<\/select>/)?.[1]??'';
+  assert.deepEqual([...select.matchAll(/<option value="([^"]+)"/g)].map(match=>match[1]),
+    ['normal','detour','blocked','analysis_unavailable']);
+  f.fill('api-base','');f.fill('expected-width','');f.submit();
+  assert.equal(f.runs.length,1);assert.equal(f.runs[0].options.apiBase,'/api/v1');
+  const {input}=f.runs[0].options;
+  assert.equal(input.manifest.expected_result.expected_free_width_m,null);
+  assert.equal(Object.hasOwn(input.analysis,'measurement_input'),false);
+  assert.equal(Object.hasOwn(input.manifest.analysis_request,'measurement_input'),false);
+  assert.equal(input.manifest.vehicle_width_context.decision_width_m,2.5);
+  assert.equal(input.manifest.vehicle_width_context.scene_model_width_m,2.31);
+  assert.equal(input.manifest.vehicle_width_context.scene_model_modified,false);
   f.ui.dispose();
 });
 
-test('null width and invalid ROI refuse submission without creating or locking a run',()=>{
-  const f=fixture();f.load();f.valid();f.fill('road','DM-unknown');f.get('road').dispatch('input');
-  assert.match(f.get('road-note').textContent,/미확정/);f.submit();
-  assert.equal(f.runs.length,0);assert.match(f.get('status').textContent,/미확정/);
-  assert.equal(f.get('road').disabled,false);f.fill('road',ROAD);
-  for(const value of ['not-json','[[0,0],[100,100]]','[[0,0],[1920,0],[100,100]]',
-    '[[0,0],[100,100],[0,100],[100,0]]']){
-    f.fill('roi-input',value);f.get('roi-input').dispatch('change');f.submit();
+test('explicit API and supplied configuration remain editable while a token is required',()=>{
+  const f=fixture();f.load();f.valid();f.fill('api-token','');f.submit();
+  assert.equal(f.runs.length,0);assert.match(f.get('status').textContent,/토큰/);
+  f.fill('api-base','https://example.test/api/v1');f.fill('api-token','secret-test-token');
+  f.fill('config-id','cfg-published');f.fill('vehicle-id','vehicle-published');f.get('vehicle-id').dispatch('input');
+  assert.match(f.get('vehicle-note').textContent,/서버에서 확인/);
+  assert.doesNotMatch(f.get('vehicle-note').textContent,/2\.5 m|2\.31 m/);
+  f.submit();assert.equal(f.runs.length,1);
+  assert.equal(f.runs[0].options.apiBase,'https://example.test/api/v1');
+  assert.deepEqual(f.runs[0].options.input.analysis,{config_id:'cfg-published',vehicle_profile_id:'vehicle-published'});
+  assert.equal(Object.hasOwn(f.runs[0].options.input.manifest,'vehicle_width_context'),false);
+  f.ui.dispose();
+});
+
+test('unknown road identity is rejected but a known road with null GIS width can be registered',()=>{
+  const f=fixture();f.load();f.valid();f.fill('road','not-a-scene-road');f.submit();
+  assert.equal(f.runs.length,0);assert.match(f.get('status').textContent,/도로/);
+  assert.equal(f.get('road').disabled,false);
+  f.fill('road','DM-unknown');f.get('road').dispatch('input');
+  assert.match(f.get('road-note').textContent,/미확정/);assert.match(f.get('road-note').textContent,/서버에서 확인/);
+  f.submit();assert.equal(f.runs.length,1);
+  const {input}=f.runs[0].options;
+  assert.equal(input.metadata.road_segment_id,'DM-unknown');
+  assert.equal(input.manifest.road.source_properties.width_min_m,null);
+  assert.equal(input.manifest.road.source_properties.verdict,'unknown');
+  assert.equal(input.manifest.road.source_properties.unknown_reason,'width');
+  assert.equal(Object.hasOwn(input.analysis,'measurement_input'),false);
+  f.ui.dispose();
+});
+
+test('invalid independent expected widths do not start or lock a run; zero is a valid expectation',()=>{
+  const f=fixture();f.load();f.valid();
+  for(const value of ['-1','not-a-number','NaN','Infinity']){
+    f.fill('expected-width',value);f.submit();
     assert.equal(f.runs.length,0,value);assert.equal(f.get('status').dataset.state,'error');
+    assert.equal(f.get('expected-width').disabled,false);
   }
-  f.valid();f.submit();assert.equal(f.runs.length,1);
+  f.fill('expected-width','0');f.submit();assert.equal(f.runs.length,1);
+  assert.equal(f.runs[0].options.input.manifest.expected_result.expected_free_width_m,0);
+  f.ui.dispose();
+});
+
+test('browser numeric bad input cannot silently become an unspecified expected width',()=>{
+  const f=fixture();f.load();f.valid();f.fill('expected-width','');
+  f.get('expected-width').validity={valid:false,badInput:true};f.submit();
+  assert.equal(f.runs.length,0);assert.equal(f.get('status').dataset.state,'error');
+  assert.equal(f.get('expected-width').disabled,false);
+  f.get('expected-width').validity={valid:true,badInput:false};f.submit();
+  assert.equal(f.runs.length,1);
+  assert.equal(f.runs[0].options.input.manifest.expected_result.expected_free_width_m,null);
   f.ui.dispose();
 });
 
@@ -149,13 +203,15 @@ test('wrong decoded image size and image load errors keep analysis disabled',()=
   f.ui.dispose();
 });
 
-test('duplicate submissions and ROI edits cannot mutate a pending request; stop/retry reuse it with refreshed token',()=>{
+test('duplicate submissions cannot mutate a pending request; stop/retry reuse it with refreshed token',()=>{
   const f=fixture();f.load();f.valid();f.submit();f.submit();
   assert.equal(f.runs.length,1);const run=f.runs[0];assert.equal(run.starts,1);
   assert.equal(f.get('submit').disabled,true);assert.equal(f.get('api-token').disabled,true);
   assert.equal(f.get('road').disabled,true);assert.equal(f.get('stop').disabled,false);
-  const roi=f.get('roi-input').value;f.get('roi').dispatch('click',{clientX:500,clientY:500});
-  f.get('roi-clear').click();assert.equal(f.get('roi-input').value,roi);
+  assert.equal(f.get('expected-width').disabled,true);assert.equal(f.get('expected').disabled,true);
+  f.fill('expected-width','99');f.fill('expected','normal');f.submit();
+  assert.equal(run.options.input.manifest.expected_result.expected_free_width_m,1.75);
+  assert.equal(run.options.input.manifest.expected_result.scenario,'blocked');
   f.get('stop').click();assert.equal(run.stops,1);assert.equal(f.get('api-token').disabled,false);
   assert.equal(f.get('retry').disabled,false);assert.equal(f.get('road').disabled,true);
   f.fill('api-token','refreshed-token');f.get('retry').click();
@@ -170,7 +226,7 @@ test('new capture disposes the old run, resets expectations and ignores old resp
   const previousImage=f.get('image').src;f.load(makeCapture('GCTV4-2_0001.png'));
   assert.equal(old.disposed,1);assert.ok(f.revoked.includes(previousImage));
   assert.equal(f.get('expected').value,'');assert.equal(f.get('basis').value,'');
-  assert.equal(f.get('roi-input').value,'[]');assert.equal(f.get('identifiers').textContent,'');
+  assert.equal(f.get('expected-width').value,'');assert.equal(f.get('identifiers').textContent,'');
   const text=f.get('status').textContent;
   old.emit({status:'succeeded',result:{status:'succeeded',color:'green'},busy:false});
   assert.equal(f.get('status').textContent,text);assert.equal(f.get('result').textContent,'분석 전');
@@ -252,7 +308,7 @@ test('AI analysis, effective road passability and manual review are displayed in
 
 test('export preserves input and request IDs without credentials; disposal removes listeners and resources',async t=>{
   t.mock.timers.enable({apis:['setTimeout']});
-  const f=fixture();f.load();f.valid();f.submit();const run=f.runs[0];
+  const f=fixture();f.load();f.valid();f.fill('api-base','https://example.test/api/v1');f.submit();const run=f.runs[0];
   run.emit({photo_id:'photo-1',job_id:'job-1',status:'stopped',busy:false});
   f.get('export').click();assert.equal(f.doc.downloads.length,1);
   const download=f.doc.downloads[0],encoded=await f.urls.get(download.href).text(),record=JSON.parse(encoded);
@@ -260,8 +316,11 @@ test('export preserves input and request IDs without credentials; disposal remov
   assert.equal(record.run.photo_id,'photo-1');assert.equal(record.run.job_id,'job-1');
   assert.equal(record.run.client_run_id,'run-1');assert.equal(record.dataset_id,'simulation');
   assert.equal(record.registration_metadata.road_segment_id,ROAD);
-  assert.deepEqual(record.analysis_input.measurement_input.roi,ROI);
-  assert.equal(record.experiment_manifest.expected_result.outcome,'impassable');
+  assert.deepEqual(record.analysis_input,{config_id:'cfg-segformer-b0-corridor-v1',vehicle_profile_id:'vehicle-midsize-pumper-team-v1'});
+  assert.equal(record.experiment_manifest.expected_result.scenario,'blocked');
+  assert.equal(record.experiment_manifest.expected_result.expected_free_width_m,1.75);
+  assert.equal(Object.hasOwn(record.experiment_manifest.analysis_request,'measurement_input'),false);
+  assert.equal(encoded.includes('"roi"'),false);
   assert.equal(encoded.includes('secret-test-token'),false);assert.equal(encoded.includes('example.test'),false);
   const imageUrl=f.get('image').src;f.ui.open();f.ui.dispose();f.ui.dispose();
   assert.equal(run.disposed,1);assert.equal(f.get('api-token').value,'');assert.equal(f.get('dialog').open,false);

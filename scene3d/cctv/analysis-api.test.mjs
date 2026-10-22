@@ -7,10 +7,7 @@ const input = () => ({ blob: new Blob(["synthetic-png-request-fixture"], { type:
     captured_at: "2026-10-22T01:00:00Z", masking_status: "not_required", privacy_review_ref: "simulation-test",
     scenario_id: "scenario-a", scene_version: "scene-a" },
   manifest: { kind: "scene-experiment", expected_result: { outcome: "blocked", basis: "synthetic test" } },
-  analysis: { config_id: "config-a", vehicle_profile_id: "vehicle-a", measurement_input: {
-    reference_width_m: 3.56, reference_source: "gis", reference_ref: "DM-example:sha256:test",
-    image_width: 1920, image_height: 1080, roi: [[100, 100], [500, 100], [500, 700], [100, 700]],
-  } } });
+  analysis: { config_id: "config-a", vehicle_profile_id: "vehicle-a" } });
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const makeResult = (overrides = {}) => ({ analysis_result_id: "result-a", status: "succeeded",
   publication_status: "published", publication_reason_code: null, road_segment_id: "DM-example",
@@ -53,6 +50,29 @@ test("API address accepts HTTPS or this PC and rejects credentials, unsafe paths
   }
 });
 
+test("blank and /api/v1 API addresses resolve to the same secure or loopback page origin", async () => {
+  for (const address of [undefined, "", "  ", "/api/v1"]) {
+    assert.equal(normalizeAnalysisApiBase(address, "https://app.example.test/scene3d/integrated/?view=3#camera"),
+      "https://app.example.test/api/v1");
+    assert.equal(normalizeAnalysisApiBase(address, "http://localhost:8011/scene3d/integrated/"),
+      "http://localhost:8011/api/v1");
+    assert.throws(() => normalizeAnalysisApiBase(address, "http://remote.example.test/scene3d/integrated/"), /API/);
+    assert.throws(() => normalizeAnalysisApiBase(address, "file:///tmp/index.html"), /API/);
+  }
+  assert.throws(() => normalizeAnalysisApiBase(null, "https://app.example.test"), /API/);
+  const previousLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
+  Object.defineProperty(globalThis, "location", { configurable: true, value: { href: "http://127.0.0.1:8011/scene3d/integrated/" } });
+  try {
+    const { run, calls } = harness({ apiBase: "" });
+    assert.equal((await run.start()).status, "succeeded");
+    assert.ok(calls.every(call => new URL(call.request.url).origin === "http://127.0.0.1:8011"));
+    assert.equal(calls[0].request.url, "http://127.0.0.1:8011/api/v1/photos");
+  } finally {
+    if (previousLocation) Object.defineProperty(globalThis, "location", previousLocation);
+    else delete globalThis.location;
+  }
+});
+
 test("photo → analysis → polling → road publication preserves simulation contract and red is a successful blocked result", async () => {
   const { run, calls, changes } = harness();
   const value = await run.start();
@@ -73,8 +93,7 @@ test("photo → analysis → polling → road publication preserves simulation c
   assert.equal(JSON.parse(photo.get("metadata")).source_kind, "simulation");
   assert.equal(JSON.parse(await photo.get("experiment_manifest").text()).expected_result.outcome, "blocked");
   const job = await calls[1].request.json();
-  assert.deepEqual(Object.keys(job), ["client_run_id", "photo_id", "config_id", "vehicle_profile_id", "measurement_input"]);
-  assert.equal(job.measurement_input.reference_width_m, 3.56);
+  assert.deepEqual(job, { client_run_id: value.client_run_id, photo_id: "photo-a", config_id: "config-a", vehicle_profile_id: "vehicle-a" });
   assert.equal(JSON.stringify(job).includes("expected_result"), false);
   const roadUrl = new URL(calls[3].request.url);
   assert.equal(roadUrl.searchParams.get("vehicle_profile_id"), "vehicle-a");
@@ -101,7 +120,14 @@ test("lost photo response retries the identical serialized multipart bytes and i
 test("caller mutations cannot change the captured registration body, manifest or analysis settings", async () => {
   const source = input();
   source.analysis.expected_result = "must-not-be-analysis-input";
-  source.analysis.measurement_input.expected_width_m = 1.23;
+  source.analysis.measurement_input = { reference_width_m: 3.56, reference_source: "gis", reference_ref: "road-source",
+    image_width: 1920, image_height: 1080, roi: [[0, 0], [100, 0], [100, 100]], expected_width_m: 1.23 };
+  source.analysis.roi = [[0, 0], [100, 0], [100, 100]];
+  source.analysis.reference_width_m = 3.56;
+  source.analysis.ground_truth = "must-not-be-analysis-input";
+  source.analysis.road_mask = "must-not-be-analysis-input";
+  source.analysis.client_run_id = "caller-controlled-run";
+  source.analysis.photo_id = "caller-controlled-photo";
   const { run, calls } = harness({ source, handlers: {
     photos: () => response({ photo_id: "photo-a", ...input().metadata, storage_status: "available" }, 201),
   } });
@@ -115,9 +141,10 @@ test("caller mutations cannot change the captured registration body, manifest or
   assert.equal(JSON.parse(photoFields.get("metadata")).road_segment_id, "DM-example");
   assert.equal(JSON.parse(await photoFields.get("experiment_manifest").text()).expected_result.outcome, "blocked");
   const analysis = await calls[1].request.json();
-  assert.equal(analysis.config_id, "config-a");
-  assert.equal(Object.hasOwn(analysis, "expected_result"), false);
-  assert.equal(Object.hasOwn(analysis.measurement_input, "expected_width_m"), false);
+  assert.deepEqual(analysis, { client_run_id: first.client_run_id, photo_id: "photo-a", config_id: "config-a", vehicle_profile_id: "vehicle-a" });
+  for (const key of ["measurement_input", "roi", "reference_width_m", "expected_result", "ground_truth", "road_mask"]) {
+    assert.equal(Object.hasOwn(analysis, key), false);
+  }
 });
 
 test("photo response accepts the same capture instant with UTC normalization and rejects a changed timestamp", async () => {

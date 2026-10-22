@@ -3714,17 +3714,19 @@ GIS `expansion.json`과 CCTV `camera-expansion.json`은 별도 Git 제외 로컬
 
 ### 21-5d. 저장한 3D 사진의 공통 API 연결
 
-2026-10-22 #261의 클라이언트 단위를 구현했다. `outputs/09_API명세서.md` §1·3.2~3.4·4.1에 맞춰 저장 성공한 마지막 RGB PNG를 `POST /photos` → `POST /analysis-jobs` → 작업 조회 → `GET /roads/status`로 연결한다. 서버 기능 라우터를 새로 만들지 않는다. 연결 설정과 수동 ROI는 통합 화면의 `저장 사진 분석` 대화상자에 두며 기존 촬영 저장과 실패 처리를 분리한다. 촬영 뒤 장면을 바꿔도 PNG·카메라·날씨·시간대·배치 조건은 촬영 순간의 스냅샷을 사용한다.
+2026-10-22 #261의 클라이언트 단위를 구현한 뒤 같은 날 재웅의 연결 회신을 반영했다. 저장 성공한 마지막 RGB PNG를 `POST /photos` → `POST /analysis-jobs` → 작업 조회 → `GET /roads/status`로 연결한다. 촬영 뒤 장면을 바꿔도 PNG·카메라·날씨·시간대·배치는 촬영 시점 스냅샷을 사용한다. 서버 기능 라우터·기존 로컬 촬영 저장은 바꾸지 않는다. `outputs/09` §3.3의 기존 measurement_input 필수 규약은 이번 회신과 다르므로 정식 명세 동기화가 남아 있다. 사진 등록·공통 인증·응답 규약은 기존 명세를 따른다.
 
-`analysis-input.js`는 장면 원천 `seg_uid`를 도로 ID로 사용하고, 원본 `width_min_m`이 유한한 양수일 때만 GIS 기준폭을 전달한다. 표시용 폭·미확정 폭을 대신 쓰지 않는다. `reference_ref`는 선택한 도로 ID와 촬영 조건의 실제 도로 원천 SHA-256을 조합한다. 카메라 설치 도로와 영상 ROI 도로가 다를 수 있으므로 도로는 직접 지정한다. 원본 1920×1080 픽셀의 3점 이상 단순 다각형만 허용하며, 사진 미리보기 클릭은 원본 픽셀로 환산한다. 서버 camera ID 대응이 없으므로 `camera_id=null`이고 촬영 카메라 전체 기록은 manifest에 보존한다.
+**분석 요청은 네 필드만 전송한다:** client_run_id, photo_id, config_id, vehicle_profile_id. ROI는 AI가 제안하고 기준 폭은 서버가 도로 자료에서 가져온다는 회신에 따라 수동 ROI 입력과 클라이언트 측 기준폭 조건을 제거했다. 구형 입력에 measurement_input·ROI·정답을 추가해도 전송 allowlist에서 제외한다. 사진 등록에는 선택 도로의 실제 seg_uid를 사용하며 camera_id는 서버 ID 대응 전까지 null이다. 도로 원천 경로·SHA-256·원본 속성은 실험 기록으로만 보존한다. null 폭과 표시 전용 16곳의 unknown/width 상태를 채우거나 통행 가능으로 바꾸지 않는다. 기준폭 결측의 분석 불가·실패는 서버 결과로 확인한다.
 
-multipart에는 `file`, JSON 문자열 `metadata`, JSON 파일 `experiment_manifest`를 넣는다. manifest는 `firelane.scene3d-experiment/1`·`LOCAL_CLIENT_MANIFEST`로 명시한 로컬 인계 형식이며 서버 확정 스키마가 아니다. 시나리오·장면 버전·촬영/도로 출처·요청 조건·사용자가 분석 전에 정한 기대 결과와 근거를 보존한다. 기준폭은 환산 근거이며 독립 정답으로 재사용하지 않는다. 기대 결과를 입력하는 기능은 독립 정답의 타당성 검증이나 #257 전체 완료를 뜻하지 않는다. 도로 정답 마스크와 기대 결과는 `measurement_input`에 넣지 않는다.
+통합 `저장 사진 분석`은 사진·도로·시나리오·장면 버전·사전 기대 결과와 연결 설정을 받는다. 임시 기본값은 config_id=`cfg-segformer-b0-corridor-v1`, vehicle_profile_id=`vehicle-midsize-pumper-team-v1`이며 편집 가능하다. config는 가연이 첫 설정(단회 차감 0.3m·노랑 상한 0.3m)을 발급하면 교체한다. 팀 임시 차량의 판정 폭 2.5m와 기존 중형 모형 2.31m는 서로 다른 조건으로 표시한다. 모형 치수는 변경하지 않고 이 임시 ID를 선택했을 때만 manifest.vehicle_width_context에 차이를 기록한다. 다른 ID의 폭은 임의로 가정하지 않는다.
 
-`analysis-api.js`는 simulation 헤더·Bearer 인증·서로 다른 두 POST 재전송 키를 사용한다. 재시도는 multipart boundary까지 같은 본문과 client_run_id를 유지하고 성공한 등록/요청을 반복하지 않는다. 토큰 갱신은 가능하되 입력·서버 주소는 실행 동안 고정한다. 중지·새 촬영·화면 종료 뒤 늦게 도착한 응답은 새 화면을 바꾸지 않는다. 조회 중지는 서버 취소가 아니며 새 촬영은 이전 클라이언트 조회만 정리한다. API 응답의 사진·도로·차량·설정·작업 ID를 대조하며 다른 서버로의 리다이렉트를 따라가지 않는다.
+multipart에는 PNG file, metadata JSON 문자열, experiment_manifest JSON 파일을 보낸다. manifest는 `firelane.scene3d-experiment/2`·LOCAL_CLIENT_MANIFEST·PENDING_GAYEON_AGREEMENT다. 기존 capture의 카메라·배치·촬영 조건·장면 지문은 보존하며 expected_result에 scenario(normal/detour/blocked/analysis_unavailable), expected_free_width_m, basis와 분석 전 선언을 담는다. 기대 폭은 별도로 확인한 0 이상 유한값 또는 미확인 null이며 GIS 폭/AI 결과로 자동 생성하지 않는다. 기대 시나리오는 정식 통행 판정이나 경로 추천 결과와 구분한다. 기대값 입력만으로 독립 정답 검증이나 #257 전체 완료를 주장하지 않는다. 정답 마스크·manifest는 worker 분석 입력에 포함되지 않아야 하며 실제 서버 저장/권한 검수는 남아 있다.
 
-정상 red 판정, 명시된 폭/제원 미산출, 실행 오류, 미분류 분석 실패를 구분하고 사유를 보존한다. 분석 성공과 현재 도로 상태 게시는 따로 표시한다. `history_only`는 현재 반영 성공으로 표시하지 않으며, published 결과도 도로 상태의 analysis_result_id·version을 대조한다. 현재 도로의 effective_passability와 사람 검토는 원본 AI 색상과 따로 표시한다. 후속 도로 조회 실패 때도 이미 얻은 AI 결과는 보존한다. `.analysis.json` 다운로드는 입력·manifest·ID·결과를 보존하며 토큰·접속 자격정보를 기록하지 않는다. 마지막 촬영과 진행 상태는 메모리에만 있으므로 새 촬영/새로고침 전에 필요한 기록을 내보낸다.
+API 주소의 빈칸 또는 `/api/v1`은 현재 페이지와 같은 origin으로 해석한다. 재웅 회신상 API 포트는 8001, Compose 웹 8080은 /api/v1 프록시이며 CORS 설정은 없다. 8011의 기존 3D 화면에서 8080으로 직접 호출할 수 없다. 같은 origin으로 3D 자료와 /api/scene3d 촬영 저장·설정·폴더 기능, 공통 /api/v1을 제공하는 구성은 인프라 담당 안내를 기다린다. 상대 주소 변경은 nginx 설정·실제 연결 성공을 뜻하지 않는다. simulation 토큰은 별도 인계 후 화면에 입력하며 코드·파일·브라우저 영속 저장소에 보관하지 않는다.
 
-검증은 입력 검증, 합성 HTTP 응답과 실제 Request/FormData 직렬화, DOM 제어, 기존 촬영·UI 회귀로 한정한다. 실제 API 주소·토큰·config_id·등록 차량 ID는 아직 제공되지 않았다. 확인한 dev `b48ee42`는 기능 라우터 미등록 상태이며, 서버 측 scenario/scene 등록·manifest 수용 형식·CORS도 연결 시 확인해야 한다. 현재 클라우드의 소켓 EPERM으로 실제 브라우저 검수는 미실행이다. 실제 DB/S3/AI·사용자 Windows PC·전체 TC-09·추천 경로 3D 표시와 소방차 이동은 이번 구현에 포함하지 않는다(DECISIONS §301).
+재시도는 multipart boundary까지 동일한 본문·재전송 키·client_run_id와 이미 받은 photo_id/job_id를 유지한다. 토큰만 교체할 수 있고 새 촬영·중지·종료 뒤 늦은 응답은 현재 화면을 바꾸지 않는다. 조회 중지는 서버 취소가 아니다. 정상 red·분석 불가·실행 오류·미분류 실패를 구분하고 사유를 보존한다. history_only와 현재 도로 반영을 나누고, published 결과도 analysis_result_id·version을 대조한다. 도로 조회 실패 때 받은 AI 결과를 유지하며 사람 검토를 반영한 현재 도로 판정도 따로 표시한다. `.analysis.json`에는 입력·manifest·ID·결과를 보존하며 새 촬영/새로고침 전에 필요한 기록을 내려받는다.
+
+입력·HTTP 합성 응답·DOM·촬영 회귀로 클라이언트를 확인한다. dev `b48ee42`는 기능 라우터 미등록 상태이며 회신상 #254·#258의 목표는 10/23 오전 전이다. 실제 API 실행·등록 ID·토큰·같은 주소 실행·manifest 필드 합의·API 명세 동기화가 남아 있다. 이전 EPERM 제약은 작업 중 환경 권한 갱신 뒤 해소되어 Linux Chromium 154·SwiftShader에서 실제 촬영 저장과 분석 화면·모바일 배치를 확인했다. 공통 API는 예시 응답을 사용했으므로 실제 DB/S3/AI·nginx 배포·Windows PC·전체 TC-09·경로 3D 표시·소방차 이동 완료와 구분한다. 재현 근거는 DECISIONS §302를 따른다.
 
 ### 21-6. 차량 모델과 독립 조작 시험
 
