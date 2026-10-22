@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from datetime import UTC, datetime
 
 import pytest
+from botocore.exceptions import ClientError
 from fastapi.testclient import TestClient
 
 from contracts.api_v1 import HEALTH_DEPENDENCIES
@@ -13,6 +15,7 @@ from firelane_api.__main__ import main
 from firelane_api.app import create_app
 from firelane_api.auth import TokenRegistry
 from firelane_api.health import HealthService, postgres_probe
+from firelane_api.s3 import S3ObjectStore
 
 
 def registry_config(role="viewer"):
@@ -72,6 +75,7 @@ def test_probe_exception_and_invalid_state_do_not_leak_secret(caplog):
     def fail():
         raise OSError("password=SECRET_PATH_TOKEN")
 
+    caplog.set_level(logging.INFO, logger="firelane_api.audit")
     service = HealthService({"db": fail, "storage": lambda: "SECRET_PATH_TOKEN"})
     with client_for(service) as client:
         response = client.get("/api/v1/health")
@@ -79,6 +83,29 @@ def test_probe_exception_and_invalid_state_do_not_leak_secret(caplog):
     assert response.json()["dependencies"]["db"] == "unavailable"
     assert response.json()["dependencies"]["storage"] == "unavailable"
     assert "SECRET_PATH_TOKEN" not in response.text + caplog.text
+    events = [record.message for record in caplog.records if record.message.startswith("event=dependency_check ")]
+    assert len(events) == 2
+    assert "reason=db error=probe_exception" in events[0]
+    assert "reason=storage error=probe_invalid_result" in events[1]
+    assert all(f"request_id={response.headers['X-Request-Id']}" in event for event in events)
+
+
+@pytest.mark.parametrize(("state", "error"), [
+    ("unavailable", "probe_unavailable"),
+    ("unknown", "probe_unknown"),
+    ([], "probe_invalid_result"),
+])
+def test_returned_nonready_state_leaves_one_safe_dependency_event(caplog, state, error):
+    caplog.set_level(logging.INFO, logger="firelane_api.audit")
+    service = HealthService({"db": lambda: state})
+    with client_for(service) as client:
+        response = client.get("/api/v1/health")
+    assert response.status_code == 503
+    events = [record.message for record in caplog.records if record.message.startswith("event=dependency_check ")]
+    assert len(events) == 1
+    assert "reason=db" in events[0]
+    assert f"error={error}" in events[0]
+    assert f"request_id={response.headers['X-Request-Id']}" in events[0]
 
 
 def test_health_rechecks_after_dependency_recovers():
@@ -90,11 +117,57 @@ def test_health_rechecks_after_dependency_recovers():
         assert client.get("/api/v1/health").status_code == 200
 
 
+def test_storage_health_rechecks_s3_after_failure_without_claiming_model_ready(caplog):
+    bucket = "firelane-health-synthetic"
+    owner = "123456789012"
+    state = {"available": False}
+    calls = []
+    detail = f"synthetic-health-secret: bucket={bucket}"
+
+    class Client:
+        def head_bucket(self, **target):
+            calls.append(target)
+            if not state["available"]:
+                raise ClientError({
+                    "Error": {"Code": "403", "Message": detail},
+                    "ResponseMetadata": {"HTTPStatusCode": 403},
+                }, "HeadBucket")
+            return {}
+
+    store = S3ObjectStore(Client(), bucket, expected_bucket_owner=owner)
+    service = HealthService({"db": lambda: "ready", "storage": store.check_bucket})
+    with client_for(service) as client:
+        failed = client.get("/api/v1/health")
+        state["available"] = True
+        recovered = client.get("/api/v1/health")
+
+    assert failed.status_code == recovered.status_code == 503
+    assert failed.json()["dependencies"]["storage"] == "unavailable"
+    assert recovered.json()["dependencies"] == {
+        "api": "ready", "db": "ready", "storage": "ready",
+        "worker": "unknown", "model": "unknown",
+    }
+    assert recovered.json()["status"] == "unavailable"
+    assert calls == [{"Bucket": bucket, "ExpectedBucketOwner": owner}] * 2
+    for secret in (bucket, detail):
+        assert secret not in failed.text + recovered.text + caplog.text
+
+
 def test_health_requires_user_read_permission():
-    with client_for(role="worker") as client:
+    calls = []
+
+    class Client:
+        def head_bucket(self, **target):
+            calls.append(target)
+            return {}
+
+    store = S3ObjectStore(Client(), "firelane-health-synthetic")
+    service = HealthService({"storage": store.check_bucket})
+    with client_for(service, role="worker") as client:
         assert client.get("/api/v1/health").status_code == 403
         client.headers.pop("Authorization")
         assert client.get("/api/v1/health").status_code == 401
+    assert calls == []
 
 
 def test_unknown_dependency_or_missing_api_requirement_is_config_error():
@@ -121,8 +194,6 @@ def test_cli_refuses_missing_or_invalid_token_file(tmp_path, capsys):
 
 
 def test_cli_configures_loopback_without_raw_url_access_log(tmp_path, monkeypatch):
-    import uvicorn
-
     from firelane_api import __main__ as cli
 
     config = tmp_path / "test-tokens.json"
@@ -136,12 +207,13 @@ def test_cli_configures_loopback_without_raw_url_access_log(tmp_path, monkeypatc
         return original_executor(factory, **kwargs)
 
     monkeypatch.setattr(cli, "PostgresIdempotencyExecutor", configured_executor)
-    monkeypatch.setattr(uvicorn, "run", lambda app, **kwargs: called.append((app, kwargs)))
+    monkeypatch.setattr(cli, "serve", lambda app, host, port: called.append((app, {"host": host, "port": port})))
     assert main([
         "--token-file", str(config), "--port", "8765", "--idempotency-wait-ms", "1234",
     ]) == 0
     app, kwargs = called[0]
-    assert kwargs == {"host": "127.0.0.1", "port": 8765, "access_log": False}
+    # 기본 주소는 이 PC의 loopback이다. access log 끄기는 test_api_cli의 serve 검사가 확인한다.
+    assert kwargs == {"host": "127.0.0.1", "port": 8765}
     assert app.state.token_registry is not None
     assert executor_calls == [{"claim_timeout_ms": 1234}]
 
@@ -151,11 +223,11 @@ def test_cli_configures_loopback_without_raw_url_access_log(tmp_path, monkeypatc
     ["--idempotency-wait-ms", "2147483648"], ["--idempotency-wait-ms", "1.5"],
 ])
 def test_cli_requires_explicit_valid_idempotency_wait(tmp_path, monkeypatch, wait_args):
-    import uvicorn
+    from firelane_api import __main__ as cli
 
     config = tmp_path / "test-tokens.json"
     config.write_text(json.dumps(registry_config()), encoding="utf-8")
-    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: pytest.fail("잘못된 설정으로 서버 시작"))
+    monkeypatch.setattr(cli, "serve", lambda *args, **kwargs: pytest.fail("잘못된 설정으로 서버 시작"))
     with pytest.raises(SystemExit) as result:
         main(["--token-file", str(config), *wait_args])
     assert result.value.code == 2

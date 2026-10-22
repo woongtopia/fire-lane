@@ -75,6 +75,8 @@ class RequestContextMiddleware:
         try:
             await self.app(scope, receive, send_with_request_id)
         except Exception as exc:
+            # 이미 응답을 보낸 뒤의 실패도 원문 없이 요청 기록에 남긴다.
+            audit_fields["reason"] = "internal_error"
             audit.emit("api_error", request_id=request_id, error=type(exc).__name__)
             if "status" in sent:
                 # 이미 보낸 응답은 바꿀 수 없다. ASGI 서버가 오류를 기록하더라도
@@ -84,6 +86,7 @@ class RequestContextMiddleware:
                 request_id,
                 "internal_error",
                 "서버 내부 오류가 발생했습니다. request_id로 문의해 주세요.",
+                scope=scope,
             )
             await response(scope, receive, send_with_request_id)
         finally:
@@ -129,6 +132,7 @@ def create_app(
     token_registry=None,
     health_service: HealthService | None = None,
     idempotency_executor=None,
+    read_executor=None,
     worker_photo_authorizer=None,
     object_storage=None,
     navigation_service=None,
@@ -137,6 +141,7 @@ def create_app(
     """인증 설정 없이 앱을 만들지 않는다. 시험도 명시적인 시험 토큰을 사용한다.
 
     object_storage(storage.ObjectStorage)가 없으면 파일 저장·조회는 503으로 닫힌다.
+    read_executor(reads.PostgresReadExecutor)가 없으면 기능 조회는 503으로 닫힌다.
     """
     if token_registry is None or not callable(getattr(token_registry, "authenticate", None)):
         raise ValueError("token_registry must be configured before starting the API")
@@ -154,6 +159,7 @@ def create_app(
     app.state.worker_photo_authorizer = worker_photo_authorizer
     app.state.health_service = health_service or HealthService()
     app.state.idempotency_executor = idempotency_executor
+    app.state.read_executor = read_executor
     app.state.object_storage = object_storage
     app.state.navigation_service = navigation_service
     app.add_middleware(RequestContextMiddleware)

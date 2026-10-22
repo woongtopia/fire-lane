@@ -2767,7 +2767,7 @@ outputs:
       전체 폭으로 반영한 것이며 GIS 표본(n_sample·width_cov)은 그대로 남긴다
     - 열 seg_uid · road_name · measured_width_m · reported_on · measured_on · method · reported_by · note.
       reported_on · reported_by 가 비면 segments 가 멈춘다. 키가 산출 구간에 없어도 멈춘다
-    - 폭만 바꾼다. 판정은 같은 verdict 규칙이 바뀐 폭으로 다시 돈다(DECISIONS §303)
+    - 폭만 바꾼다. 판정은 같은 verdict 규칙이 바뀐 폭으로 다시 돈다(DECISIONS §324)
 
   fire_vehicle_cards:
     produced_by: 수동 전사 (동부소방서 소방자동차 관리카드 PDF 7대, 2026-10-06 정리)
@@ -2780,7 +2780,7 @@ outputs:
     known_issues:
     - ★ 2026-10-22 등재. 해석과 한계는 data/field/fire_vehicle_cards_README.md 가 든다.
       전폭의 사이드미러 포함 여부는 카드로 확인되지 않았다(mirror_included=unknown).
-      미러 보정은 폭 정책의 0.3m 단회 차감이 맡는다(DECISIONS §263 · §304)
+      미러 보정은 폭 정책의 0.3m 단회 차감이 맡는다(DECISIONS §263 · §325)
     - 열 plate · station · unit · fleet_type · card_type · callsign · length_mm · width_mm ·
       height_mm · registered_on · card_ref · mirror_included · note. 축거·주행 최소회전반경은
       카드에 없어 열도 없다. 보유 현황(2026-05-14)과 카드(2026-10-06)는 기준일이 다르다

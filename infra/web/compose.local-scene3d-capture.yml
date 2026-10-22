@@ -1,0 +1,10 @@
+# 로컬 시연 선택 구성: Compose 웹(127.0.0.1:8080)에서 연 3D 화면의 촬영 저장·폴더 열기를
+# 이 PC의 tools/serve.py --scene3d 8011로 넘긴다(DECISIONS §320). 3D 화면은 같은 주소에서
+# 촬영 저장과 /api/v1을 함께 부른다. Docker Desktop의 host.docker.internal을 쓰므로
+# 서버(EC2) 구성에는 넣지 않는다. serve.py는 별도 터미널에서 먼저 실행한다.
+#
+#   docker compose -f docker-compose.yml -f infra/web/compose.local-scene3d-capture.yml up -d web
+services:
+  web:
+    volumes:
+      - ./infra/web/scene3d-capture.local.conf:/etc/nginx/firelane.d/scene3d-capture.conf:ro

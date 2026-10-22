@@ -37,6 +37,10 @@ services:
       - ./web:/usr/share/nginx/html:ro
       - ./infra/web/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./infra/web/api-check.html:/opt/firelane/api-check.html:ro
+      # 3D 보기 화면. serve.py --scene3d와 같은 범위(scene3d + 계약 초안 2개)만 읽기 전용으로 둔다.
+      - ./scene3d:/usr/share/firelane/scene3d:ro
+      - ./src/contracts/scene_package_draft.json:/usr/share/firelane/src/contracts/scene_package_draft.json:ro
+      - ./src/contracts/placement_policy_draft.json:/usr/share/firelane/src/contracts/placement_policy_draft.json:ro
     healthcheck:
       # nginx의 IPv4 listener와 맞추고 localhost의 ::1 해석을 피한다.
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]

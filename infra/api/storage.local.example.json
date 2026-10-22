@@ -1,0 +1,9 @@
+{
+  "backend": "local",
+  "root": "/var/lib/firelane/objects",
+  "max_bytes": {
+    "photo": null,
+    "manifest": null
+  },
+  "privacy_review": "trial_accept_all"
+}

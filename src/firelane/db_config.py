@@ -1,7 +1,16 @@
-"""PostgreSQL 공통 설정과 비밀번호 파일 읽기."""
+"""PostgreSQL 공통 설정과 비밀번호 파일 읽기.
+
+EC2 서버의 기본 python3(3.9)로 실행하는 운영 도구(tools/db_backup.py)도 이 파일을
+읽으므로 표준 라이브러리만 쓰고 주석 평가를 미룬다.
+"""
+
+from __future__ import annotations
 
 import re
 from pathlib import Path
+
+# 서비스 기록용 DB 이름(docker-compose.yml의 POSTGRES_DB)
+DATABASE = "firelane"
 
 # 실제·시뮬레이션 데이터를 담을 고정 스키마
 DATA_SCHEMAS = ("real", "simulation")
@@ -60,7 +69,7 @@ def local_db_connect_args(*, user: str, password: str) -> dict[str, str | int]:
     return {
         "host": "127.0.0.1",
         "port": 15432,
-        "dbname": "firelane",
+        "dbname": DATABASE,
         "user": user,
         "password": password,
         "connect_timeout": 5,

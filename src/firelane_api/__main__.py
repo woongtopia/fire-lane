@@ -1,19 +1,68 @@
-"""공통 API 실행. 로컬 PC와 Compose의 연결 설정은 README를 따른다."""
+"""공통 API 실행. 로컬 PC와 Compose의 연결 설정은 README를 따른다.
+
+시작 전 확인(#256):
+    - 설정 오류는 단계 이름(token_file·storage_config 등)과 해결 안내만 보여 준다. 예외
+      원문·비밀번호·토큰·AWS 값은 출력하지 않는다. DB 비밀번호 파일은 연결할 때 읽으므로
+      없어도 시작하며 health의 db=unavailable과 dependency_check 로그로 드러난다.
+    - 같은 포트에 이미 응답하는 서버가 있으면 시작하지 않는다. Windows에서는 와일드카드로 연
+      다른 서버 위에 특정 주소 서버가 겹쳐 바인딩될 수 있고, 개발 서버의 SO_REUSEADDR는 같은
+      주소의 두 번째 서버까지 허용해 요청이 옛 서버로 갔다(#217 R11). 그래서 127.0.0.1 연결로
+      기존 서버를 먼저 찾고, Windows에서는 배타적으로 바인딩한 소켓을 uvicorn에 넘긴다.
+      기존 프로그램은 종료하지 않고 확인 방법만 안내한다.
+"""
 from __future__ import annotations
 
 import argparse
+import http.client
+import json
 import logging
 import os
+import socket
+import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from botocore.exceptions import BotoCoreError
 
+from contracts.api_v1 import API_PREFIX, REQUEST_ID_HEADER
 from firelane_api.app import create_app
 from firelane_api.auth import FileTokenRegistry
 from firelane_api.health import HealthService, postgres_probe
 from firelane_api.idempotency import PostgresIdempotencyExecutor
+from firelane_api.model_health import ModelReadinessProbe
+from firelane_api.reads import PostgresReadExecutor
 from firelane_api.storage import StorageUnavailable
 from firelane_api.storage_config import load_object_storage
+
+# 시작 단계별 해결 안내. 예외 원문 대신 이 문장만 보여 준다.
+STAGE_HINTS = {
+    "storage_path": "S3 설정 경로(--storage-config 또는 FIRELANE_STORAGE_CONFIG)가 비어 있습니다.",
+    "model_settings": "선택형 AI 검사에는 검사 스크립트·FIRE_LANE_SEGMENT_PYTHON·"
+                      "FIRE_LANE_SEGFORMER_MODEL 경로가 모두 필요합니다.",
+    "token_file": "토큰 설정 파일(--token-file)이 없거나 형식이 틀립니다. "
+                  "`python tools/api_tokens.py list --token-file <파일>`로 확인하세요.",
+    "storage_config": "S3 설정 JSON의 값과 AWS 로그인·임시 인증·대상 계정을 확인하세요"
+                      "(README의 로컬 API의 S3 연결 준비). 로컬 폴더 설정이면 root가 이미 있는 "
+                      "절대 경로 폴더이고 표시 파일 .firelane-local-objects가 있는지 확인하세요"
+                      "(README의 로컬 시연용 사진 저장).",
+    "app": "공통 앱 구성이 잘못됐습니다. 최근 추가한 기능 라우터가 api_router() 규칙을 따르는지 확인하세요.",
+}
+
+# 기존 서버 확인 결과별 안내
+LISTENER_HINTS = {
+    "firelane_api": "FireLane 공통 API가 이미 이 포트에서 응답합니다(Docker 컨테이너 또는 다른 터미널).",
+    "other_http_server": "다른 HTTP 서버가 응답합니다. 구버전 FireLane 개발 서버나 다른 프로그램일 수 있습니다.",
+    "unknown_listener": "HTTP 응답이 없는 프로그램이 이 포트를 쓰고 있습니다.",
+    "bind_refused": "운영체제가 이 포트의 바인딩을 거절했습니다(다른 프로그램 사용 또는 권한).",
+}
+
+
+class PortInUseError(Exception):
+    def __init__(self, port: int, listener: str) -> None:
+        super().__init__(listener)
+        self.port = port
+        self.listener = listener
 
 
 def local_connection_factory(
@@ -41,6 +90,85 @@ def local_connection_factory(
     return connect
 
 
+def existing_listener(port: int, *, timeout: float = 1.0) -> str | None:
+    """127.0.0.1:port에 응답하는 서버가 있으면 종류를, 없으면 None을 돌려준다.
+
+    인증 없는 health 요청 하나만 보낸다. 공통 API는 401 authentication_required와
+    서버 발급 요청 번호(req-...)로 답하므로 다른 서버와 구별된다. 프록시를 거치지 않는다.
+    """
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=timeout):
+            pass
+    except OSError:
+        return None
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        try:
+            with opener.open(f"http://127.0.0.1:{port}{API_PREFIX}/health", timeout=2) as response:
+                status, headers, body = response.status, response.headers, response.read(4096)
+        except urllib.error.HTTPError as error:
+            status, headers, body = error.code, error.headers, error.read(4096)
+    # HTTP가 아닌 서비스(SSH·TLS 등)의 응답은 BadStatusLine 같은 HTTPException으로 온다.
+    except (OSError, ValueError, http.client.HTTPException):
+        return "unknown_listener"
+    if status == 401 and str(headers.get(REQUEST_ID_HEADER, "")).startswith("req-"):
+        try:
+            code = json.loads(body)["error"]["code"]
+        except (ValueError, KeyError, TypeError):
+            code = None
+        if code == "authentication_required":
+            return "firelane_api"
+    return "other_http_server"
+
+
+def bind_listener(host: str, port: int) -> socket.socket:
+    """기존 서버가 없을 때만 바인딩한다. Windows는 이후의 중복 바인딩도 막는다."""
+    listener = existing_listener(port)
+    if listener is not None:
+        raise PortInUseError(port, listener)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        if os.name == "nt":
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            # POSIX의 SO_REUSEADDR는 대기 중인 옛 연결만 허용하고 두 번째 서버는 막는다.
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind((host, port))
+        sock.listen(2048)
+    except OSError:
+        sock.close()
+        raise PortInUseError(port, "bind_refused") from None
+    return sock
+
+
+def serve(app, host: str, port: int) -> None:
+    """확인한 소켓으로 uvicorn을 실행한다. 기본 access log는 원본 URL/query를 남겨 끈다."""
+    import uvicorn
+
+    sock = bind_listener(host, port)
+    config = uvicorn.Config(app, host=host, port=port, access_log=False)
+    uvicorn.Server(config).run(sockets=[sock])
+
+
+def _startup_failure(parser: argparse.ArgumentParser, stage: str, detail: str | None = None) -> None:
+    print(f"event=api_start outcome=failed stage={stage}", file=sys.stderr)
+    extra = f" 원인: {detail}" if detail else ""
+    parser.exit(2, f"API 설정을 확인해 주세요({stage}). {STAGE_HINTS[stage]}{extra}\n")
+
+
+def _port_failure(parser: argparse.ArgumentParser, exc: PortInUseError) -> None:
+    print(f"event=api_start outcome=failed stage=port reason=port_in_use port={exc.port} "
+          f"listener={exc.listener}", file=sys.stderr)
+    parser.exit(2, (
+        f"포트 {exc.port}을(를) 이미 사용 중이라 API를 시작하지 않았습니다. 기존 프로그램은 종료하지 않았습니다.\n"
+        f"확인 결과: {LISTENER_HINTS[exc.listener]}\n"
+        f"- 실행 중인 서버를 그대로 쓰거나, 새로 띄우려면 --port로 빈 포트를 지정하세요.\n"
+        f"- Windows 확인: Get-NetTCPConnection -LocalPort {exc.port} -State Listen | "
+        f"Select-Object LocalAddress,OwningProcess  → Get-Process -Id <OwningProcess>\n"
+        f"- Linux 확인: ss -ltnp 'sport = :{exc.port}'   Docker 확인: docker ps --filter publish={exc.port}\n"
+    ))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="FireLane 공통 API (기본: 로컬 PC 전용)")
     parser.add_argument("--token-file", required=True, type=Path, help="운영자가 준비한 토큰 해시 설정")
@@ -48,6 +176,11 @@ def main(argv: list[str] | None = None) -> int:
         "--storage-config", type=Path,
         default=os.environ.get("FIRELANE_STORAGE_CONFIG") or None,
         help="S3 연결 JSON. FIRELANE_STORAGE_CONFIG보다 우선; 둘 다 없으면 API/DB만 실행",
+    )
+    parser.add_argument(
+        "--model-health-check",
+        default=os.environ.get("FIRELANE_MODEL_HEALTH_CHECK") or None,
+        help="선택형 모델 준비 검사 스크립트. AI Python·모델 환경변수와 함께 사용",
     )
     parser.add_argument(
         "--host", choices=("127.0.0.1", "0.0.0.0"), default="127.0.0.1",
@@ -71,29 +204,51 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("db-port must be between 1 and 65535")
     if not args.db_host.strip():
         parser.error("db-host must not be empty")
+    stage = "storage_path"
     try:
         if args.storage_config is not None and not str(args.storage_config).strip():
             raise ValueError("S3 configuration path must not be blank")
+        stage = "model_settings"
+        probes = {}
+        if args.model_health_check is not None:
+            python_path = os.environ.get("FIRE_LANE_SEGMENT_PYTHON", "")
+            model_dir = os.environ.get("FIRE_LANE_SEGFORMER_MODEL", "")
+            if not all(value.strip() for value in
+                       (str(args.model_health_check), python_path, model_dir)):
+                raise ValueError("model check requires Python, script and model paths")
+            probes["model"] = ModelReadinessProbe([
+                python_path, "-B", str(args.model_health_check), "--model-dir", model_dir,
+            ])
+        stage = "token_file"
         registry = FileTokenRegistry(args.token_file)
         factory = local_connection_factory(
             host=args.db_host, port=args.db_port, password_path=args.db_password_file,
         )
+        stage = "storage_config"
         storage = load_object_storage(args.storage_config, factory) if args.storage_config else None
+        stage = "app"
+        probes["db"] = postgres_probe(factory)
+        if storage is not None:
+            probes["storage"] = storage.store.check_bucket
         app = create_app(
             token_registry=registry,
-            health_service=HealthService({"db": postgres_probe(factory)}),
+            health_service=HealthService(probes),
             idempotency_executor=PostgresIdempotencyExecutor(
                 factory, claim_timeout_ms=args.idempotency_wait_ms,
             ),
+            read_executor=PostgresReadExecutor(factory),
             object_storage=storage,
         )
-    except (ValueError, OSError, BotoCoreError, StorageUnavailable):
-        parser.exit(2, "API 설정을 확인해 주세요. 토큰·DB·S3 설정과 AWS 프로필 로그인/대상 계정을 확인하세요.\n")
+    except ValueError as exc:
+        # 앱 구성 오류는 코드의 고정 문장(라우터 규칙 등)이라 비밀값 없이 그대로 보여 준다.
+        _startup_failure(parser, stage, str(exc) if stage == "app" else None)
+    except (OSError, BotoCoreError, StorageUnavailable):
+        _startup_failure(parser, stage)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    import uvicorn
-
-    # 기본 access log는 원본 URL/query를 기록하므로 공통 감사 사건만 사용한다.
-    uvicorn.run(app, host=args.host, port=args.port, access_log=False)
+    try:
+        serve(app, args.host, args.port)
+    except PortInUseError as exc:
+        _port_failure(parser, exc)
     return 0
 
 
