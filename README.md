@@ -184,7 +184,7 @@ uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json --
 | --- | --- |
 | `api_request` | `status`는 HTTP 상태, 오류 때 `reason`은 공통 오류 코드다. 같은 409도 `policy_unresolved`와 `storage_unavailable`을 구별한다. |
 | `dependency_check` | 연결한 준비 검사에서 미준비·예외·잘못된 반환값을 기록한다. `reason`은 db/storage/model 등의 대상, `error`는 `probe_unavailable`·`probe_exception` 등의 고정 코드다. |
-| `model_check` | 실제 모델 검사 프로세스 한 번의 결과다. `error`로 `interpreter_missing`·`probe_timeout`·`model_files_invalid`·`inference_failed` 등을 구별한다. 캐시 재사용은 새 모델 실행으로 기록하지 않는다. |
+| `model_check` | 실제 모델 검사 프로세스 한 번의 결과다. `error`로 `interpreter_missing`·`probe_timeout`·`probe_cleanup_failed`·`model_files_invalid`·`inference_failed` 등을 구별한다. 캐시 재사용은 새 모델 실행으로 기록하지 않는다. |
 | `storage_compensation` | 미확정 파일 정리의 성공·실패다. HTTP 밖 재정리는 장부의 최초 등록 `request_id`로 연결한다. 장부를 읽지 못하면 번호 없이 실패 사유만 남는다. |
 | `storage_reconciliation` | 재정리의 최초 DB 조회 실패나 일부 처리 후 중단이다. 앞서 완료한 파일의 개별 정리 기록도 유지한다. |
 
@@ -206,7 +206,7 @@ uv run --no-sync python tools/infra_preflight.py --check-db                 # �
 uv run --no-sync python tools/infra_preflight.py --with storage --with ai   # S3·선택형 AI도 쓸 때
 ```
 
-Docker 엔진과 선택한 Compose 파일 조합, `.secrets`의 DB 비밀번호 파일 형식·토큰 파일 검증과 유효 토큰 수, S3 설정 형식과 임시 인증 파일(`--with local-storage`면 로컬 저장 설정과 사진 폴더), 대기 상한·AI 모델 경로, `--with scene3d-capture`면 3D 촬영 요청을 받을 8011의 `serve.py --scene3d`, API(8001)·웹(8080)·DB(15432) 포트를 누가 쓰는지, 기존 DB 볼륨 존재를 본다. `--check-db`는 조회 전용 계정으로 적용된 마이그레이션 번호와 저장소의 최신 번호를 대조한다. 컨테이너·볼륨은 `-p` 없는 `docker compose`가 고르는 프로젝트 이름(`COMPOSE_PROJECT_NAME`·`.env`·저장소 폴더 이름을 Compose가 해석한 결과)을 Compose에게 직접 받아 보고 첫 줄 `compose_project`에 표시한다. 다른 이름으로 실행 중이면 `--project`로 지정한다. 결과는 `[PASS]`·`[WARN]`·`[FAIL]`과 고치는 방법이며 FAIL이 있으면 종료 코드 1이다. `config --quiet` 통과나 이 점검의 PASS가 인증·S3 접근·실제 실행 성공을 증명하지는 않는다. 포트를 Docker 밖 프로그램이 쓰고 있으면 옛 개발 서버일 수 있으니 확인하고 임의로 종료하지 않는다.
+Docker 엔진과 선택한 Compose 파일 조합, `.secrets`의 DB 비밀번호 파일 형식·토큰 파일 검증과 유효 토큰 수, S3 설정 형식과 임시 인증 파일(`--with local-storage`면 로컬 저장 설정과 사진 폴더), 대기 상한·AI 모델 경로(셸 환경에 없으면 Compose처럼 `.env` 값), `--with scene3d-capture`면 3D 촬영 요청을 받을 8011의 `serve.py --scene3d`, API(8001)·웹(8080)·DB(15432) 포트를 누가 쓰는지, 기존 DB 볼륨 존재를 본다. `--check-db`는 조회 전용 계정으로 적용된 마이그레이션 번호와 저장소의 최신 번호를 대조한다. 컨테이너·볼륨은 `-p` 없는 `docker compose`가 고르는 프로젝트 이름(`COMPOSE_PROJECT_NAME`·`.env`·저장소 폴더 이름을 Compose가 해석한 결과)을 Compose에게 직접 받아 보고 첫 줄 `compose_project`에 표시한다. 다른 이름으로 실행 중이면 `--project`로 지정한다. 결과는 `[PASS]`·`[WARN]`·`[FAIL]`과 고치는 방법이며 FAIL이 있으면 종료 코드 1이다. `config --quiet` 통과나 이 점검의 PASS가 인증·S3 접근·실제 실행 성공을 증명하지는 않는다. 포트를 Docker 밖 프로그램이 쓰고 있으면 옛 개발 서버일 수 있으니 확인하고 임의로 종료하지 않는다.
 
 ### 기능 담당자의 공통 API 연결 순서
 
@@ -395,7 +395,7 @@ docker run --rm --init --pull=never --network none --read-only `
 
 `status=ok`, `check=ai_runtime_only`, `worker_closed=true`는 실행환경 검사 결과다. 같은 사진 위치의 환산 기준 폭을 확인하지 못했다면 `--reference-width-m`을 생략한다. 이때 `width_status=unavailable`, `reference_width_m=null`, `width_m=null`은 미터 폭을 만들지 않은 정상 결과이며 실행환경 실패나 통행 불가 판정이 아니다. 확인한 GIS 기준 폭이 있을 때만 해당 옵션을 추가하며 독립 검증 정답 폭을 환산 입력으로 넣지 않는다.
 
-API 실행이 필요하면 위의 토큰·DB·마이그레이션·대기 상한을 준비한 뒤 같은 두 `-f`로 `up -d --no-build api`를 실행한다. `api-ai` 이미지는 모델 준비 검사를 자동으로 연결한다. 인증된 `/api/v1/health` 요청 때 AI Python에서 고정 모델 파일을 검증하고 메모리의 합성 RGB 32×32 이미지로 기존 추론 함수를 실제 실행한다. 성공하면 `model=ready`, 모델 누락·실행 실패·시간 초과이면 `model=unavailable`이다. 사진이나 결과를 저장하지 않으며 검사 프로세스는 종료한다.
+API 실행이 필요하면 위의 토큰·DB·마이그레이션·대기 상한을 준비한 뒤 같은 두 `-f`로 `up -d --no-build api`를 실행한다. `api-ai` 이미지는 모델 준비 검사를 자동으로 연결한다. 인증된 `/api/v1/health` 요청 때 AI Python에서 고정 모델 파일을 검증하고 메모리의 합성 RGB 32×32 이미지로 기존 추론 함수를 실제 실행한다. 성공하면 `model=ready`, 모델 누락·실행 실패·시간 초과이면 `model=unavailable`이다. 사진이나 결과를 저장하지 않으며 검사 프로세스는 종료한다. 시간 초과면 실행기가 띄운 실제 검사 Python까지 함께 끝낸다.
 
 같은 모델을 health 조회마다 다시 읽지 않도록 성공·실패 결과를 검사 완료 후 30초 동안 재사용한다. 따라서 모델 파일이나 실행환경이 바뀌어도 상태 반영이 최대 30초 늦을 수 있다. 첫 요청과 캐시 만료 뒤 요청에서 모델 검사 한 번의 대기 상한은 30초다. 이는 로컬 준비 점검값이며 분석 요청의 5초 KPI가 아니다. 검사가 끝나면 모델을 메모리에 유지하지 않으므로 다음 사진 분석은 별도로 모델을 준비한다. 합성 이미지의 성공은 모델 실행 가능 여부만 뜻하며 사진 정확도나 통행 판정의 증거가 아니다.
 

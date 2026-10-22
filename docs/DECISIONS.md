@@ -8952,6 +8952,8 @@ CI의 3.12 결과는 PR에서 확인한다. 팀원은 `uv sync --all-extras`로 
 
 검사는 인증된 health 요청에서 실행하며 자식 프로세스의 대기 상한은 30초다. 동시 health 요청은 한 번의 검사를 공유하고 성공·실패 결과를 최대 30초 재사용한다. 모델 로딩의 반복 비용을 줄이는 로컬 점검값이며 분석 요청 기한이나 GIS 5초 KPI가 아니다. 캐시 중 환경 변경은 최대 30초 늦게 반영될 수 있다. 검사 프로세스는 매번 종료되므로 실제 분석 작업자의 모델 상주나 첫 요청 준비시간 제거를 보장하지 않는다. 작업 접수·실행·저장은 아직 연결되지 않았으므로 `health.worker`는 `unknown`으로 유지한다.
 
+**2026-10-22 보완(PR #317 진욱 검토):** `subprocess.run(timeout)`은 직접 띄운 프로세스만 끝내서, Windows 별도 AI venv·py 실행기처럼 실제 검사 Python을 자식으로 띄우면 시간 초과 뒤에도 자식이 stdout을 쥔 채 남았다. 이 PC에서 같은 구성을 재현하니 제한 2초에 8.1초 뒤에야 돌아왔다. 그래서 검사를 `tools/serve.py`의 작업자 종료와 같은 방식(POSIX는 따로 만든 세션 묶음을 `killpg`, Windows는 `taskkill /T`)으로 끝내고, 정리 대기도 5초 상한을 둔다. 정리하지 못하면 `probe_cleanup_failed`로 남긴다.
+
 강제자 — `tests/test_model_readiness.py`는 기존 모델 검증·추론 호출과 오류·정리·안전한 CLI 출력을, `tests/test_api_model_health.py`는 인증·계약·실패·캐시·동시 검사 공유·이전 성공 해제·선택형 설정을 확인한다. 로컬 Docker에서 정상 모델, 모델 누락, 잘못된 Python, 손상된 전처리 설정을 실제 HTTP로 검사했고 API와 검사 자식의 종료를 확인했다. DB·S3는 이 시험에서 연결하지 않았으며 기능 API·정식 작업자·EC2 배포·전체 통합은 별도다. 실제 결과는 MASTER §19에 남긴다.
 
 **검토 후 보완(2026-10-21).** API는 검사 자식에게 PYTHONPATH를 넘기지 않으므로, 저장소 패키지가 없는 PC의 별도 AI Python에서는 검사 스크립트의 `contracts` import가 실패해 model이 항상 `unavailable`(`probe_response_invalid`)로 보였다. API 쪽에서 경로를 넘기면 Docker에서 Python 3.11 site-packages가 3.12 AI Python에 섞일 수 있어 그 방식은 쓰지 않는다. 스크립트가 패키지를 import하지 못할 때만 저장소의 같은 정본 파일 `src/contracts/model_readiness.py`를 경로로 읽는다. `sys.path`는 바꾸지 않는다(`tests/test_layering.py`). `tests/test_model_readiness.py`가 site-packages·PYTHONPATH를 뺀 인터프리터에서 실제 CLI를 실행해 확인한다.
@@ -9005,6 +9007,8 @@ API CLI는 실패한 단계(`token_file`·`storage_config`·`model_settings`·`a
 강제자 — `tests/test_infra_preflight.py`가 비밀값 비노출, 누락·CRLF·만료 토큰, Docker 미실행, 모델 경로, S3 null 제한값, 포트 사용자 구분, 볼륨 부재와 저장소 마이그레이션 최신 번호가 하나인지를 확인한다. `tests/test_api_cli.py`가 단계별 안내와 경로·비밀값 비노출을 확인한다.
 
 **검토 후 보완(2026-10-21).** 처음에는 점검의 Compose 프로젝트 이름 기본값을 `fire-lane`으로 고정해, 폴더 이름이 다른 복사본·worktree에서 `docker compose`가 실제로 쓰는 프로젝트가 아니라 다른 폴더의 컨테이너·DB 볼륨을 보고했다. 루트 Compose에 `name:`을 넣으면 폴더 이름이 다른 기존 사용자의 볼륨이 바뀌므로 넣지 않는다. 대신 점검이 같은 파일 조합의 `docker compose config --no-interpolate --format json`에서 `-p` 없는 Compose가 고른 `name`을 받는다. 중간에 만든 직접 해석은 `.env`의 행 끝 주석·`export`·변수 치환을 Compose와 다르게 읽어 다른 프로젝트를 볼 수 있었으므로 쓰지 않는다. `--no-interpolate`라 선택 구성의 필수 변수가 비어 있어도 이름은 얻는다. 이름을 얻지 못하면 WARN으로 알리고 컨테이너·볼륨 확인을 건너뛴다. 고른 이름과 출처는 `compose_project`로 보여 준다. `tests/test_infra_preflight.py`가 Compose가 준 이름의 사용, `--project` 우선, 확인 실패 처리와 실제 Compose의 `.env` 주석·`export`·치환·셸 환경변수 해석(Docker가 없으면 건너뜀)을 확인한다.
+
+**검토 후 보완(2026-10-22, PR #317 진욱 검토).** 대기 상한·사진 폴더·모델 경로·API 포트를 셸 환경에서만 읽어, 같은 값을 Compose `.env`에 적으면 Compose는 정상 적용하는데 점검은 FAIL이었다. 이름과 같은 이유로 직접 해석하지 않고, Compose 조합 해석이 통과하면 `docker compose config --environment`로 Compose가 보간에 쓰는 값(셸 환경이 `.env`보다 먼저)을 받아 검사한다. 출력의 다른 환경변수는 버리고 표시하지 않는다. 해석에 실패하거나 이 옵션이 없는 옛 Compose면 셸 환경을 본다.
 
 ## 310. 같은 포트에 응답하는 서버가 있으면 새 서버를 시작하지 않는다
 

@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import signal
 import subprocess
 import threading
 from collections.abc import Sequence
@@ -14,6 +16,60 @@ from time import monotonic
 
 from contracts.model_readiness import MODEL_READINESS_FAILURE_REASONS, MODEL_READINESS_SCHEMA
 from firelane_api import audit
+
+# 시간 초과 뒤 검사 프로세스 묶음을 끝내고 회수하기를 기다리는 상한(로컬 점검값, tools/serve.py와 같다).
+CLEANUP_SECONDS = 5.0
+
+
+class ProbeCleanupFailed(subprocess.SubprocessError):
+    """시간 초과 뒤 검사 프로세스 묶음을 정리 상한 안에 끝내지 못했다."""
+
+
+def _stop_tree(process: subprocess.Popen) -> None:
+    """실행기와 그 자식(실제 검사 Python)까지 끝낸다. tools/serve.py의 작업자 종료와 같은 방식이다."""
+    if os.name == "posix":
+        try:
+            os.killpg(process.pid, signal.SIGKILL)  # 따로 만든 세션의 묶음 전체
+        except OSError:
+            pass  # 이미 끝났다. 남은 직접 프로세스는 아래 kill()이 끝낸다.
+    elif process.poll() is None:
+        # Windows venv·py 실행기는 실제 Python을 자식으로 둔다. 이 검사의 트리만 끝낸다.
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(process.pid), "/T", "/F"], stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=CLEANUP_SECONDS,
+                check=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    if process.poll() is None:
+        try:
+            process.kill()
+        except OSError:
+            pass
+
+
+def run_probe(command: Sequence[str], *, timeout: float) -> subprocess.CompletedProcess:
+    """검사 CLI를 실행한다. 시간 초과면 실행기와 실제 검사 자식을 함께 끝내고 TimeoutExpired를 낸다.
+
+    subprocess.run(timeout)은 직접 띄운 프로세스만 끝내므로, 실제 Python을 자식으로 띄우는 실행기에서는
+    자식이 stdout을 쥔 채 남아 health 응답이 늦어질 수 있었다(#317 검토). 정리 대기도 상한을 둔다.
+    """
+    process = subprocess.Popen(
+        list(command), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        shell=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        start_new_session=os.name == "posix",
+    )
+    try:
+        stdout, _ = process.communicate(timeout=timeout)
+    except BaseException:
+        _stop_tree(process)
+        try:
+            process.communicate(timeout=CLEANUP_SECONDS)  # 파이프를 닫고 회수한다
+        except subprocess.TimeoutExpired:
+            raise ProbeCleanupFailed("model check processes did not stop") from None
+        raise
+    return subprocess.CompletedProcess(process.args, process.returncode, stdout=stdout)
 
 
 class ModelReadinessProbe:
@@ -49,10 +105,7 @@ class ModelReadinessProbe:
             status = "unavailable"
             error = None
             try:
-                result = subprocess.run(
-                    self.command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                    stderr=subprocess.DEVNULL, timeout=self.timeout_seconds, check=False,
-                )
+                result = run_probe(self.command, timeout=self.timeout_seconds)
                 # 이 전용 검사 CLI는 짧은 고정 JSON만 반환한다.
                 error = "probe_response_invalid"
                 if result.returncode not in (0, 1):
@@ -72,6 +125,8 @@ class ModelReadinessProbe:
                 error = "interpreter_missing"
             except subprocess.TimeoutExpired:
                 error = "probe_timeout"
+            except ProbeCleanupFailed:
+                error = "probe_cleanup_failed"
             except OSError:
                 error = "probe_start_failed"
             except ValueError:

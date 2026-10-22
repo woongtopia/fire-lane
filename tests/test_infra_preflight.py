@@ -42,12 +42,18 @@ def repo(tmp_path, monkeypatch):
     return tmp_path
 
 
-def fake_docker(*, engine=True, config_error=b"", publish=None, volume=True, project="fire-lane"):
+def fake_docker(*, engine=True, config_error=b"", publish=None, volume=True, project="fire-lane",
+                environment=None):
     publish = publish or {}
 
     def run(args, timeout=30):
         if args[:2] == ["docker", "version"]:
             return subprocess.CompletedProcess(args, 0 if engine else 1, b"29.6.1\n", b"")
+        if "--environment" in args:  # Compose가 보간에 쓰는 값. 기본은 모름 → 셸 환경으로 본다.
+            if environment is None:
+                return subprocess.CompletedProcess(args, 1, b"", b"unknown flag: --environment")
+            lines = "".join(f"{key}={value}\n" for key, value in environment.items())
+            return subprocess.CompletedProcess(args, 0, lines.encode(), b"")
         if "--no-interpolate" in args:  # -p 없는 Compose가 고른 프로젝트 이름
             found = project is not None
             return subprocess.CompletedProcess(args, 0 if found else 1,
@@ -266,6 +272,27 @@ def test_local_storage_option_names_missing_config_and_folder(repo, free_ports, 
     result = statuses(capsys)
     assert result["secret_local_storage_config"] == "fail"
     assert result["env_local_objects_dir"] == "fail"
+
+
+def test_values_only_in_compose_dotenv_are_checked_like_compose(
+    repo, free_ports, capsys, monkeypatch, tmp_path_factory,
+):
+    # 진욱 검토(#317): 셸에 내보내지 않고 Compose `.env`에만 적어도 Compose는 그 값을 쓴다.
+    folder = tmp_path_factory.mktemp("objects")
+    (folder / MARKER_NAME).touch()
+    (repo / ".secrets" / "storage.local.json").write_text(json.dumps(LOCAL_STORAGE), encoding="utf-8")
+    monkeypatch.delenv("FIRELANE_LOCAL_OBJECTS_DIR", raising=False)
+    monkeypatch.delenv("FIRELANE_API_IDEMPOTENCY_WAIT_MS", raising=False)
+    compose = {"FIRELANE_LOCAL_OBJECTS_DIR": str(folder), "FIRELANE_API_IDEMPOTENCY_WAIT_MS": "1500",
+               "SYNTHETIC_OTHER_VALUE": "synthetic-private-value"}
+    assert infra_preflight.main(["--with", "local-storage"], run=fake_docker(environment=compose)) == 0
+    captured = capsys.readouterr()
+    result = {fields["name"]: fields["status"] for fields in (
+        dict(part.split("=", 1) for part in line.split()[1:])
+        for line in captured.out.splitlines() if line.startswith("event=preflight_check"))}
+    assert result["env_local_objects_dir"] == "pass" and result["env_idempotency_wait"] == "pass"
+    for private in (str(folder), "synthetic-private-value"):
+        assert private not in captured.out + captured.err
 
 
 def test_unmarked_photo_folder_is_refused(repo, free_ports, capsys, monkeypatch, tmp_path_factory):

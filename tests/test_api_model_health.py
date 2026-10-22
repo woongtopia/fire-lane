@@ -4,11 +4,16 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
+import signal
 import subprocess
 import sys
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Event
+from time import monotonic
 from types import SimpleNamespace
 
 import pytest
@@ -50,20 +55,114 @@ def token_config():
 def test_probe_runs_without_shell_or_child_stdin_and_with_a_timeout(monkeypatch):
     calls = []
 
-    def run(command, **options):
-        calls.append((command, options))
-        return process_result()
+    class Process:
+        args, returncode, pid = COMMAND, 0, 424242  # 합성 값. 실제 프로세스를 만들지 않는다.
 
-    monkeypatch.setattr(model_health.subprocess, "run", run)
+        def __init__(self, command, **options):
+            calls.append((command, options))
+
+        def communicate(self, timeout=None):
+            calls.append(("communicate", timeout))
+            return READY, None
+
+    monkeypatch.setattr(model_health.subprocess, "Popen", Process)
     assert ModelReadinessProbe(COMMAND, timeout_seconds=7.0)() == "ready"
-    command, options = calls[0]
+    (command, options), waited = calls
     assert list(command) == COMMAND
     assert options["stdin"] == subprocess.DEVNULL
     assert options["stdout"] == subprocess.PIPE
     assert options["stderr"] == subprocess.DEVNULL
-    assert options["timeout"] == 7.0
-    assert options["check"] is False
     assert not options.get("shell", False)
+    # POSIX는 실행기와 자식을 한 묶음으로 끝내도록 따로 세션을 만든다(#317 검토).
+    assert options["start_new_session"] is (os.name == "posix")
+    assert waited == ("communicate", 7.0)
+
+
+def _watch_child(pid_file: Path):
+    """합성 실행기가 남긴 검사 자식을 붙잡는다. Windows는 핸들로 PID 재사용을 피한다."""
+    deadline = monotonic() + 10
+    while not (pid_file.exists() and pid_file.read_text(encoding="ascii")):
+        assert monotonic() < deadline, "합성 실행기가 자식 PID를 남기지 않았다"
+        time.sleep(0.01)
+    pid = int(pid_file.read_text(encoding="ascii"))
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+        kernel.WaitForSingleObject.restype = wintypes.DWORD
+        kernel.TerminateProcess.argtypes = (wintypes.HANDLE, wintypes.UINT)
+        handle = kernel.OpenProcess(0x00100001, False, pid)  # SYNCHRONIZE | TERMINATE
+        assert handle, "검사 자식이 시간 초과 전에 끝났다"
+
+        def stopped(seconds):
+            return kernel.WaitForSingleObject(handle, int(seconds * 1000)) == 0
+
+        def kill():
+            kernel.TerminateProcess(handle, 1)
+        return stopped, kill
+
+    def alive():
+        try:
+            os.kill(pid, 0)
+            if sys.platform == "linux":  # 회수 전 좀비는 끝난 것으로 본다
+                return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
+        except (ProcessLookupError, FileNotFoundError):
+            return False
+        return True
+
+    def stopped(seconds):
+        end = monotonic() + seconds
+        while alive():
+            if monotonic() > end:
+                return False
+            time.sleep(0.05)
+        return True
+
+    def kill():
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+    return stopped, kill
+
+
+def test_launcher_timeout_stops_the_actual_check_child_within_the_limit(tmp_path, caplog):
+    # 진욱 검토(#317): Windows venv·py 실행기처럼 실제 검사 Python을 자식으로 띄우는 실행기.
+    pid_file = tmp_path / "synthetic-check-child.pid"
+    launcher = tmp_path / "synthetic-launcher.py"
+    launcher.write_text(
+        "import subprocess, sys\n"
+        "from pathlib import Path\n"
+        "child = subprocess.Popen([sys._base_executable, '-B', '-c', 'import time; time.sleep(60)'])\n"
+        "Path(sys.argv[1]).write_text(str(child.pid), encoding='ascii')\n"
+        "child.wait()\n",
+        encoding="utf-8",
+    )
+    probe = ModelReadinessProbe([sys.executable, "-B", str(launcher), str(pid_file)], timeout_seconds=2.0)
+    caplog.set_level(logging.INFO, logger="firelane_api.audit")
+    outcome = {}
+
+    def check():
+        started = monotonic()
+        outcome["status"] = probe()
+        outcome["elapsed"] = monotonic() - started
+
+    thread = threading.Thread(target=check)
+    thread.start()
+    stopped, kill = _watch_child(pid_file)
+    try:
+        thread.join(timeout=20)
+        assert not thread.is_alive(), "시간 초과 뒤 health가 응답하지 않았다"
+        assert outcome["status"] == "unavailable"
+        assert outcome["elapsed"] < 2.0 + model_health.CLEANUP_SECONDS
+        assert "error=probe_timeout" in caplog.text
+        assert stopped(5), "시간 초과 뒤 실제 검사 자식이 남았다"
+    finally:
+        kill()  # 실패해도 합성 자식을 남기지 않는다
 
 
 @pytest.mark.parametrize("stdout", [
@@ -79,13 +178,13 @@ def test_probe_runs_without_shell_or_child_stdin_and_with_a_timeout(monkeypatch)
     b'{"schema":"firelane.model-readiness.v1","ready":false,"reason":["private"]}',
 ])
 def test_probe_rejects_incomplete_or_unexpected_protocol_output(monkeypatch, stdout):
-    monkeypatch.setattr(model_health.subprocess, "run", lambda *_, **__: process_result(stdout))
+    monkeypatch.setattr(model_health, "run_probe", lambda *_, **__: process_result(stdout))
     assert ModelReadinessProbe(COMMAND)() == "unavailable"
 
 
 def test_successful_json_cannot_override_process_failure(monkeypatch):
     monkeypatch.setattr(
-        model_health.subprocess, "run", lambda *_, **__: process_result(returncode=1),
+        model_health, "run_probe", lambda *_, **__: process_result(returncode=1),
     )
     assert ModelReadinessProbe(COMMAND)() == "unavailable"
 
@@ -99,7 +198,7 @@ def test_child_failure_is_unavailable_without_private_error_output(monkeypatch, 
     def run(*_, **__):
         raise failure
 
-    monkeypatch.setattr(model_health.subprocess, "run", run)
+    monkeypatch.setattr(model_health, "run_probe", run)
     assert ModelReadinessProbe(COMMAND)() == "unavailable"
     captured = capsys.readouterr()
     assert "private" not in captured.out + captured.err + caplog.text
@@ -109,13 +208,14 @@ def test_child_failure_is_unavailable_without_private_error_output(monkeypatch, 
     (FileNotFoundError("secret-interpreter-path"), "interpreter_missing"),
     (PermissionError("secret-interpreter-path"), "probe_start_failed"),
     (subprocess.TimeoutExpired(COMMAND, 30, output=b"secret-output"), "probe_timeout"),
+    (model_health.ProbeCleanupFailed("secret-cleanup"), "probe_cleanup_failed"),
     (subprocess.SubprocessError("secret-process-error"), "probe_process_failed"),
 ])
 def test_model_failure_logs_safe_diagnosis_with_request_id(monkeypatch, caplog, failure, error):
     def run(*_, **__):
         raise failure
 
-    monkeypatch.setattr(model_health.subprocess, "run", run)
+    monkeypatch.setattr(model_health, "run_probe", run)
     caplog.set_level(logging.INFO, logger="firelane_api.audit")
     app = create_app(
         token_registry=TokenRegistry.from_config(token_config()),
@@ -150,7 +250,7 @@ def test_child_diagnosis_is_allowlisted_and_checked_against_exit_status(
 ):
     caplog.set_level(logging.INFO, logger="firelane_api.audit")
     monkeypatch.setattr(
-        model_health.subprocess, "run", lambda *_, **__: process_result(stdout, returncode),
+        model_health, "run_probe", lambda *_, **__: process_result(stdout, returncode),
     )
     assert ModelReadinessProbe(COMMAND)() == "unavailable"
     assert f"error={error}" in caplog.text
@@ -164,7 +264,7 @@ def test_cached_model_failure_records_each_health_failure_without_rerunning_mode
         calls.append(None)
         raise FileNotFoundError("secret-interpreter")
 
-    monkeypatch.setattr(model_health.subprocess, "run", run)
+    monkeypatch.setattr(model_health, "run_probe", run)
     caplog.set_level(logging.INFO, logger="firelane_api.audit")
     service = HealthService({"model": ModelReadinessProbe(COMMAND)})
     assert service.check()[0] == 503
@@ -210,7 +310,7 @@ def test_cache_expires_for_both_success_and_failure(monkeypatch, initial):
         return process_result(returncode=0 if initial == "ready" else 1)
 
     monkeypatch.setattr(model_health, "monotonic", lambda: now[0])
-    monkeypatch.setattr(model_health.subprocess, "run", run)
+    monkeypatch.setattr(model_health, "run_probe", run)
     probe = ModelReadinessProbe(COMMAND)
     assert probe() == initial
     now[0] = 129.0
@@ -225,7 +325,7 @@ def test_previous_success_is_replaced_by_failure_after_cache_expiry(monkeypatch)
     now = [100.0]
     results = iter([process_result(), process_result(returncode=1)])
     monkeypatch.setattr(model_health, "monotonic", lambda: now[0])
-    monkeypatch.setattr(model_health.subprocess, "run", lambda *_, **__: next(results))
+    monkeypatch.setattr(model_health, "run_probe", lambda *_, **__: next(results))
     probe = ModelReadinessProbe(COMMAND)
     assert probe() == "ready"
     now[0] = 131.0
@@ -245,7 +345,7 @@ def test_concurrent_health_requests_share_one_model_check(monkeypatch):
         assert release.wait(5), "test did not release the model probe"
         return process_result()
 
-    monkeypatch.setattr(model_health.subprocess, "run", run)
+    monkeypatch.setattr(model_health, "run_probe", run)
     probe = ModelReadinessProbe(COMMAND)
 
     def concurrent_call():
@@ -272,7 +372,7 @@ def test_authenticated_health_reports_model_readiness_and_keeps_worker_unknown(m
         calls.append(None)
         return process_result()
 
-    monkeypatch.setattr(model_health.subprocess, "run", run)
+    monkeypatch.setattr(model_health, "run_probe", run)
     service = HealthService({
         "db": lambda: "ready", "storage": lambda: "ready",
         "model": ModelReadinessProbe(COMMAND),
@@ -328,7 +428,7 @@ def test_cli_connects_storage_and_model_together_without_hiding_dependency_failu
         checked.append("model")
         return process_result(returncode=-9 if failed == "model" else 0)
 
-    monkeypatch.setattr(model_health.subprocess, "run", run)
+    monkeypatch.setattr(model_health, "run_probe", run)
     assert cli.main([*args, "--storage-config", str(tmp_path / "synthetic-storage.json")]) == 0
     assert apps[0].state.object_storage is storage
     with TestClient(apps[0]) as client:

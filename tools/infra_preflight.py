@@ -105,6 +105,37 @@ def compose_project(run: Callable, extras: list[str]) -> str | None:
     return name if isinstance(name, str) and name else None
 
 
+# 점검이 보는 Compose 보간 값. Compose는 셸 환경을 `.env`보다 먼저 쓴다.
+COMPOSE_VARIABLES = ("FIRELANE_API_IDEMPOTENCY_WAIT_MS", "FIRELANE_LOCAL_OBJECTS_DIR",
+                     "FIRELANE_AI_MODEL_DIR", "FIRELANE_API_PORT")
+
+
+def compose_environment(run: Callable, project: str | None, extras: list[str]) -> dict[str, str] | None:
+    """Compose가 보간에 실제로 쓰는 값(셸 환경 + `.env`). 해석하지 못하면 None(셸 환경으로 본다).
+
+    셸에 내보내지 않고 `.env`에만 적은 값도 Compose는 적용하므로 같은 값을 검사한다(#317 검토).
+    출력에는 다른 환경변수도 섞여 있어 필요한 이름만 남기고 화면·로그에 내보내지 않는다.
+    """
+    name = ["-p", project] if project else []
+    try:
+        result = run(["docker", "compose", *name, *compose_files(extras), "--profile", "api",
+                      "config", "--environment"])
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    values = {}
+    for line in result.stdout.decode("utf-8", "replace").splitlines():
+        key, separator, value = line.partition("=")
+        if separator and key in COMPOSE_VARIABLES:
+            values[key] = value
+    return values
+
+
+def setting(environment: dict[str, str] | None, name: str) -> str:
+    return os.environ.get(name, "") if environment is None else environment.get(name, "")
+
+
 class Report:
     def __init__(self) -> None:
         self.results: list[tuple[str, str, str]] = []
@@ -245,8 +276,8 @@ def check_local_storage(report: Report) -> None:
                f"로컬 저장 설정 형식 확인(컨테이너 폴더 {settings.root}, {trial})")
 
 
-def check_env(report: Report, extras: list[str]) -> None:
-    wait = os.environ.get("FIRELANE_API_IDEMPOTENCY_WAIT_MS", "")
+def check_env(report: Report, extras: list[str], environment: dict[str, str] | None = None) -> None:
+    wait = setting(environment, "FIRELANE_API_IDEMPOTENCY_WAIT_MS")
     if not wait.strip():
         report.add("env_idempotency_wait", WARN, "unset",
                    "FIRELANE_API_IDEMPOTENCY_WAIT_MS가 없어 Docker API는 시작 시 멈춥니다. "
@@ -256,11 +287,11 @@ def check_env(report: Report, extras: list[str]) -> None:
     else:
         report.add("env_idempotency_wait", PASS, "set", f"대기 상한 {int(wait)}ms(로컬 시험값)")
     if "ai" in extras:
-        check_model(report, os.environ.get("FIRELANE_AI_MODEL_DIR", ""))
+        check_model(report, setting(environment, "FIRELANE_AI_MODEL_DIR"))
     if "local-storage" in extras:
         from firelane_api.local_store import MARKER_NAME
 
-        folder = os.environ.get("FIRELANE_LOCAL_OBJECTS_DIR", "")
+        folder = setting(environment, "FIRELANE_LOCAL_OBJECTS_DIR")
         if not folder.strip() or not Path(folder).is_absolute() or not Path(folder).is_dir():
             report.add("env_local_objects_dir", FAIL, "missing",
                        "FIRELANE_LOCAL_OBJECTS_DIR에 저장소 밖의 이미 있는 절대 경로 폴더를 지정하세요.")
@@ -298,10 +329,12 @@ def listening(port: int) -> bool:
         return False
 
 
-def check_ports(report: Report, run: Callable, project: str | None, docker_ok: bool) -> None:
+def check_ports(report: Report, run: Callable, project: str | None, docker_ok: bool,
+                environment: dict[str, str] | None = None) -> None:
     ports = dict(DEFAULT_PORTS)
-    if os.environ.get("FIRELANE_API_PORT", "").strip().isdigit():
-        ports["api"] = int(os.environ["FIRELANE_API_PORT"])
+    api_port = setting(environment, "FIRELANE_API_PORT").strip()
+    if api_port.isdigit():
+        ports["api"] = int(api_port)
     for service, port in ports.items():
         if not listening(port):
             report.add(f"port_{service}", PASS, "free", f"127.0.0.1:{port} 비어 있음")
@@ -433,9 +466,10 @@ def main(argv: list[str] | None = None, *, run: Callable = _run) -> int:
                    "docker compose로 프로젝트 이름을 확인하지 못해 컨테이너·DB 볼륨 확인을 건너뜁니다. "
                    "docker CLI와 Compose 파일을 확인하거나 --project로 지정하세요.")
     docker_ok = check_docker(report, run, project, args.extras)
+    environment = compose_environment(run, project, args.extras) if docker_ok else None
     check_secrets(report, args.extras, now)
-    check_env(report, args.extras)
-    check_ports(report, run, project, docker_ok)
+    check_env(report, args.extras, environment)
+    check_ports(report, run, project, docker_ok, environment)
     if "scene3d-capture" in args.extras:
         check_scene3d_capture(report)
     if docker_ok and project:
