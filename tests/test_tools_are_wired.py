@@ -66,6 +66,8 @@ EXEMPT = {
     "baseline": "봉인. 사람이 시점을 정한다",
     "scan_data": "데이터 레이크 구조 점검. raw 필요",
     "serve": "개발 서버",
+    "compare_frame_sequence": "프레임 변화 실험 재검사. 사용자 실측 프레임·영역 JSON이 입력이고 새 결과 폴더를 쓴다(PLAN #96 시제품)",
+    "render_frame_comparison": "위 실험 결과 폴더로 보고서 HTML을 다시 만든다. 사용자 결과 폴더가 있어야 한다(PLAN #96 시제품)",
     "tidy": "로컬 찌꺼기. verify 가 관측만 부른다",
     "triage": "대장 밖 파일을 내용으로 판정. Downloads·landing 을 본다",
     "db_check_privileges": "로컬 PostgreSQL 과 .secrets 비밀번호가 필요하다. CI 에 DB 가 없어 마이그레이션 적용 뒤 사람이 부른다",
