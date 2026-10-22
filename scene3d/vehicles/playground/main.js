@@ -893,6 +893,8 @@ async function initialize() {
       const fault=faultSimulation.get(selection.siteId,selection.directionId);
       if(!fault.image_available)throw new Error(fault.reason);
       const weather=weatherControls?.getSnapshot() ?? view.getWeather?.();
+      // 5fps 잔물결과 20fps 강수의 마지막 위상을 촬영 스냅샷에 맞춘다.
+      if(weather)view.setWeatherPhase?.(weather.phase_s,{renderFrame:false});
       const lighting=view.getLightingSnapshot(selection.camera);
       const metadata=buildCaptureMetadata({selection,gctvNumber:option.number,directionNumber:option.directionNumber,
         placementSnapshot:state.snapshot(),site,cameraData,appearanceMode:view.getGisAppearance(),
@@ -994,6 +996,7 @@ async function initialize() {
     analysisPanel=bindAnalysisPanel({root:document.body,site});
     cleanups.push(()=>analysisPanel?.dispose());
     weatherControls=bindWeatherControls({root:document.body,applyWeather:weather=>view.setWeather(weather),
+      applyPhase:phase=>view.setWeatherPhase(phase),
       onFailure:error=>say(`날씨 변경 실패 · ${error.message}`,'error')});
     cleanups.push(()=>weatherControls.dispose());
     view.setWeather(weatherControls.getSnapshot());

@@ -210,6 +210,16 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     render();
   }
 
+  function setWeatherPhase(phase_s, { renderFrame = true } = {}) {
+    if (disposed || lost) throw new Error("3D 화면 준비 후 날씨를 바꿀 수 있습니다.");
+    const next = describeWeather({ ...weatherState, phase_s });
+    if (!["rain", "snow"].includes(next.mode) || next.strength === 0) return;
+    // 강수 프레임은 도로 전체 순회·조명 재적용 없이 공유 shader 위상만 바꾼다.
+    roadWeather?.updatePhase(next.phase_s);
+    weatherState = next;
+    if (renderFrame) render();
+  }
+
   function orient(distance, offset = mode === "top" ? new THREE.Vector3(0, 1, 0.00001).normalize() : oblique) {
     camera.up.set(0, 1, 0);
     camera.position.copy(controls.target).addScaledVector(offset, distance);
@@ -459,7 +469,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   return {
     scene, camera, renderer, controls, render, setMode, focus, fitAll, fitPoints, project, groundPick, groundPlanePick, rayAt,
     setGisAppearance, getGisAppearance: () => appearanceMode,
-    setWeather, getWeather: () => weatherState,
+    setWeather, setWeatherPhase, getWeather: () => weatherState,
     setTimeOfDay, getTimeOfDay: () => timePeriod,
     getLightingSnapshot: (selectedCamera = camera) => timeLighting
       ? { time_of_day: timeLighting.snapshot(selectedCamera), streetlights: streetlights.snapshot(selectedCamera) } : null,

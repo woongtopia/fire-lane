@@ -1163,6 +1163,25 @@ test('날씨는 표시 전환 후 유지되고 맑음·종료 시 재질과 조�
   view.setWeather({mode:'rain',strength:.8,phase_s:4});
   assert.equal(f.resources.length,weatherResources,'강수 입자 위상은 도로 도형을 다시 만들지 않는다');
   assert.ok(view.scene.fog.density>0);
+  const surface=byRole(f,'weather_road_surface').find(o=>o.parent);
+  const shader=()=>({uniforms:{},vertexShader:'#include <common>\n#include <begin_vertex>',
+    fragmentShader:'#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>'});
+  const displayShader=shader(),captureShader=shader();
+  surface.material.onBeforeCompile(displayShader);surface.material.onBeforeCompile(captureShader);
+  assert.equal(displayShader.uniforms.weatherSurfacePhase,captureShader.uniforms.weatherSurfacePhase);
+  const phaseFog=view.scene.fog,phaseSun=sun.intensity,phaseGeometry=surface.geometry;
+  const rendered=view.renderer.renderCount;
+  view.setWeatherPhase(4.15,{renderFrame:false});
+  assert.equal(view.getWeather().phase_s,4.15);assert.equal(view.renderer.renderCount,rendered);
+  assert.equal(captureShader.uniforms.weatherSurfacePhase.value,4.15,'촬영 renderer도 같은 위상을 사용한다');
+  view.setWeatherPhase(4.2);
+  assert.equal(view.renderer.renderCount,rendered+1);
+  assert.equal(displayShader.uniforms.weatherSurfacePhase.value,4.2);
+  assert.equal(f.resources.length,weatherResources);assert.equal(surface.geometry,phaseGeometry);
+  assert.equal(view.scene.fog,phaseFog);assert.equal(sun.intensity,phaseSun,'위상 변경은 조명을 재적용하지 않는다');
+  for(const phase of [-1,NaN,Infinity,'4'])assert.throws(()=>view.setWeatherPhase(phase));
+  assert.equal(view.getWeather().phase_s,4.2);
+  assert.equal(displayShader.uniforms.weatherSurfacePhase.value,4.2);
   const applied=view.getWeather(),density=view.scene.fog.density;
   const BaseGeometry=f.THREE.BufferGeometry;
   f.THREE.BufferGeometry=class {constructor(){throw new Error('surface allocation failure');}};
@@ -1174,6 +1193,8 @@ test('날씨는 표시 전환 후 유지되고 맑음·종료 시 재질과 조�
   assert.throws(()=>view.setWeather({mode:'storm'}),/날씨/);assert.equal(view.scene.fog,current);
   view.setGisAppearance('data');assert.equal(view.getWeather().mode,'rain');assert.ok(view.scene.fog.density>0);
   view.setWeather({mode:'clear'});assert.equal(view.scene.background.value,0xecf1f2);
+  const clearRenders=view.renderer.renderCount;view.setWeatherPhase(12);
+  assert.equal(view.getWeather().phase_s,0);assert.equal(view.renderer.renderCount,clearRenders);
   assert.equal(sun.intensity,2.7);assert.equal(view.scene.fog,undefined);
   view.setGisAppearance('realistic');
   assert.equal(sun.intensity,intensity);assert.equal(road.material,material);
@@ -1183,4 +1204,5 @@ test('날씨는 표시 전환 후 유지되고 맑음·종료 시 재질과 조�
   assert.deepEqual(road.geometry.getAttribute('position').array,coordinates);assert.deepEqual(f.site,before);
   view.setWeather({mode:'snow',strength:.7});view.dispose();view.dispose();assertReleased(f);
   assert.throws(()=>view.setWeather({mode:'clear'}),/3D 화면 준비/);
+  assert.throws(()=>view.setWeatherPhase(0),/3D 화면 준비/);
 });
