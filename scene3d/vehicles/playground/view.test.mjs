@@ -784,32 +784,31 @@ test("opt-in 외형 왕복은 원본·바닥·조명을 복구하고 종료 시 
   assertReleased(f);
 });
 
-test("유효 표시 폭 6m부터 중앙선을 만들고 18cm 흰 선의 안쪽 배치와 전환 수명주기를 유지한다", (t) => {
+test("폭과 무관하게 중앙선 도색을 생략하고 18cm 경계선의 안쪽 배치와 전환 수명주기를 유지한다", (t) => {
   const f = fixture(t);
   const cases = [
-    { id: "under-threshold", width: 5.999, center: false },
-    { id: "at-threshold", width: 6, center: true },
-    { id: "above-threshold", width: 6.001, center: true },
-    { id: "very-narrow", width: 0.6, center: false },
-    { id: "missing-width", width: null, center: false },
+    { id: "under-threshold", width: 5.999 },
+    { id: "at-threshold", width: 6 },
+    { id: "above-threshold", width: 6.001 },
+    { id: "very-narrow", width: 0.6 },
+    { id: "missing-width", width: null },
     { id: "map-widened", width: 4, displayWidth: 9.75, displayOffset: 3,
-      reviewStatus: "USER_MAP_WIDTH_ESTIMATE", center: true },
+      reviewStatus: "USER_MAP_WIDTH_ESTIMATE" },
     { id: "map-narrowed", width: 8, displayWidth: 5.5, displayOffset: 3,
-      reviewStatus: "USER_MAP_WIDTH_ESTIMATE", center: false },
+      reviewStatus: "USER_MAP_WIDTH_ESTIMATE" },
     { id: "connection", width: 9.69, displayOffset: 3,
-      reviewStatus: "GIS_WIDTH_CONNECTION_REVIEW", center: true },
+      reviewStatus: "GIS_WIDTH_CONNECTION_REVIEW" },
   ].map((entry, index) => ({ ...entry, north: index * 30 }));
   f.site.roads = cases.map(markingRoad);
   f.site.bounds = [0, -10, 1000, 230];
   const before = structuredClone(f.site), view = f.create({ gisAppearance: true });
   const centers = byRole(f, "gis_road_marking"), edges = byRole(f, "gis_road_edge_marking");
-  assert.deepEqual(centers.map((mesh) => mesh.userData.id), cases.filter((entry) => entry.center).map((entry) => entry.id));
+  assert.deepEqual(centers, [], "넓은 도로·표시 폭 보정에도 노란 중앙선을 생성하지 않는다");
   assert.deepEqual(edges.map((mesh) => mesh.userData.id), cases.filter((entry) => entry.width !== null).map((entry) => entry.id));
   for (const entry of cases) {
-    const center = centers.find((mesh) => mesh.userData.id === entry.id);
     const edge = edges.find((mesh) => mesh.userData.id === entry.id);
     if (entry.width === null) {
-      assert.equal(center, undefined); assert.equal(edge, undefined, "폭 없는 도로에 선을 임의 생성하지 않는다");
+      assert.equal(edge, undefined, "폭 없는 도로에 선을 임의 생성하지 않는다");
       continue;
     }
     const displayWidth = entry.displayWidth ?? entry.width, displayNorth = entry.north + (entry.displayOffset ?? 0);
@@ -834,18 +833,6 @@ test("유효 표시 폭 6m부터 중앙선을 만들고 18cm 흰 선의 안쪽 �
       const fromMiddle = Math.abs(boundary.getZ(i) + displayNorth);
       assert.ok(Math.abs(Math.abs(fromMiddle - (displayWidth / 2 - inset)) - 0.09) < 2e-5,
         `${entry.id}: 흰 선 폭은 18cm이며 현재 표시 면 경계의 안쪽 페인트 중심을 따른다`);
-    }
-    if (center) {
-      assert.equal(center.material.name, "generic-worn-yellow-road-paint");
-      assert.ok(center.material.map);
-      assert.equal(center.userData.widthM, displayWidth);
-      assert.equal(center.userData.widthStatus, edge.userData.widthStatus);
-      const position = center.geometry.getAttribute("position");
-      assert.equal(position.count, 6);
-      for (let i = 0; i < position.count; i++) {
-        assert.ok(Math.abs(Math.abs(position.getZ(i) + displayNorth) - 0.09) < 2e-5,
-          `${entry.id}: 중앙선도 현재 표시 중심선을 따른다`);
-      }
     }
   }
   const markings = [...centers, ...edges].map((object) => ({ object, geometry: object.geometry,
@@ -1176,6 +1163,25 @@ test('날씨는 표시 전환 후 유지되고 맑음·종료 시 재질과 조�
   view.setWeather({mode:'rain',strength:.8,phase_s:4});
   assert.equal(f.resources.length,weatherResources,'강수 입자 위상은 도로 도형을 다시 만들지 않는다');
   assert.ok(view.scene.fog.density>0);
+  const surface=byRole(f,'weather_road_surface').find(o=>o.parent);
+  const shader=()=>({uniforms:{},vertexShader:'#include <common>\n#include <begin_vertex>',
+    fragmentShader:'#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>'});
+  const displayShader=shader(),captureShader=shader();
+  surface.material.onBeforeCompile(displayShader);surface.material.onBeforeCompile(captureShader);
+  assert.equal(displayShader.uniforms.weatherSurfacePhase,captureShader.uniforms.weatherSurfacePhase);
+  const phaseFog=view.scene.fog,phaseSun=sun.intensity,phaseGeometry=surface.geometry;
+  const rendered=view.renderer.renderCount;
+  view.setWeatherPhase(4.15,{renderFrame:false});
+  assert.equal(view.getWeather().phase_s,4.15);assert.equal(view.renderer.renderCount,rendered);
+  assert.equal(captureShader.uniforms.weatherSurfacePhase.value,4.15,'촬영 renderer도 같은 위상을 사용한다');
+  view.setWeatherPhase(4.2);
+  assert.equal(view.renderer.renderCount,rendered+1);
+  assert.equal(displayShader.uniforms.weatherSurfacePhase.value,4.2);
+  assert.equal(f.resources.length,weatherResources);assert.equal(surface.geometry,phaseGeometry);
+  assert.equal(view.scene.fog,phaseFog);assert.equal(sun.intensity,phaseSun,'위상 변경은 조명을 재적용하지 않는다');
+  for(const phase of [-1,NaN,Infinity,'4'])assert.throws(()=>view.setWeatherPhase(phase));
+  assert.equal(view.getWeather().phase_s,4.2);
+  assert.equal(displayShader.uniforms.weatherSurfacePhase.value,4.2);
   const applied=view.getWeather(),density=view.scene.fog.density;
   const BaseGeometry=f.THREE.BufferGeometry;
   f.THREE.BufferGeometry=class {constructor(){throw new Error('surface allocation failure');}};
@@ -1187,6 +1193,8 @@ test('날씨는 표시 전환 후 유지되고 맑음·종료 시 재질과 조�
   assert.throws(()=>view.setWeather({mode:'storm'}),/날씨/);assert.equal(view.scene.fog,current);
   view.setGisAppearance('data');assert.equal(view.getWeather().mode,'rain');assert.ok(view.scene.fog.density>0);
   view.setWeather({mode:'clear'});assert.equal(view.scene.background.value,0xecf1f2);
+  const clearRenders=view.renderer.renderCount;view.setWeatherPhase(12);
+  assert.equal(view.getWeather().phase_s,0);assert.equal(view.renderer.renderCount,clearRenders);
   assert.equal(sun.intensity,2.7);assert.equal(view.scene.fog,undefined);
   view.setGisAppearance('realistic');
   assert.equal(sun.intensity,intensity);assert.equal(road.material,material);
@@ -1196,4 +1204,5 @@ test('날씨는 표시 전환 후 유지되고 맑음·종료 시 재질과 조�
   assert.deepEqual(road.geometry.getAttribute('position').array,coordinates);assert.deepEqual(f.site,before);
   view.setWeather({mode:'snow',strength:.7});view.dispose();view.dispose();assertReleased(f);
   assert.throws(()=>view.setWeather({mode:'clear'}),/3D 화면 준비/);
+  assert.throws(()=>view.setWeatherPhase(0),/3D 화면 준비/);
 });

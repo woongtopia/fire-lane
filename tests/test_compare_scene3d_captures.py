@@ -446,7 +446,7 @@ def test_changed_surface_settings_stop_comparison_before_model(tmp_path, monkeyp
     elif key == "seed":
         changed["surface"][key] += 1
     else:
-        changed["surface"][key] = "road-surface-weather-v2"
+        changed["surface"][key] = "road-surface-weather-variant"
     before, after = capture(tmp_path, "before", weather=original), capture(tmp_path, "after", weather=changed)
     monkeypatch.setattr(segmentation, "verify_model_files", lambda *_: pytest.fail("must not check model"))
     report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 10)
@@ -492,6 +492,54 @@ def test_surface_revision_requires_surface_metadata_and_rejects_nested_nonfinite
         weather["surface"][field] = {"nested": [float("nan")]}
         with pytest.raises(comparison.ComparisonError, match="INVALID_WEATHER_METADATA"):
             comparison.weather_condition({"weather": weather})
+
+
+def detail_surface_weather_state(mode="rain") -> dict:
+    weather = surface_weather_state(mode)
+    weather["surface"]["revision"] = "road-surface-weather-v2"
+    weather["surface"]["parameters"].update(
+        snow_bank_height_m=0.11, snow_bank_ridge_fraction=0.38, snow_melt_start_fraction=0.68,
+        snow_edge_noise_scale_per_m=3.8, snow_edge_feather_fraction=0.14,
+        puddle_wet_outer_scale=1.22, puddle_wet_alpha=0.38, ripple_cell_m=0.85,
+        ripple_period_s=1.45, ripple_ring_width_fraction=0.025, ripple_height_m=0.004,
+        ripple_brightness=0.085,
+    )
+    return weather
+
+
+@pytest.mark.parametrize("mode", ["rain", "snow", "clear"])
+def test_surface_detail_preserves_full_snapshot_and_rejects_different_parameters(tmp_path, monkeypatch, mode):
+    weather = detail_surface_weather_state(mode)
+    assert comparison.weather_condition({"weather": weather}) == weather
+    changed = deepcopy(weather)
+    changed["surface"]["parameters"]["ripple_period_s"] = 2
+    before = capture(tmp_path, "before", weather=weather)
+    after = capture(tmp_path, "after", weather=changed)
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda *_: pytest.fail("must not run model"))
+    report = comparison.compare(before, after, tmp_path, ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["weather"]}
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("snow_bank_height_m", -0.1), ("snow_bank_ridge_fraction", 0.9),
+    ("snow_edge_feather_fraction", 1), ("puddle_wet_outer_scale", 1),
+    ("puddle_wet_alpha", True), ("ripple_cell_m", 0), ("ripple_period_s", -1),
+    ("ripple_ring_width_fraction", 1), ("ripple_height_m", "0.004"),
+    ("ripple_brightness", None),
+])
+def test_invalid_surface_detail_parameters_are_rejected(key, value):
+    weather = detail_surface_weather_state()
+    weather["surface"]["parameters"][key] = value
+    with pytest.raises(comparison.ComparisonError, match="INVALID_WEATHER_SURFACE"):
+        comparison.weather_condition({"weather": weather})
+
+
+def test_surface_detail_revision_requires_its_parameters_but_old_captures_remain_valid():
+    weather = surface_weather_state()
+    assert comparison.weather_condition({"weather": weather}) == weather
+    weather["surface"]["revision"] = "road-surface-weather-v2"
+    with pytest.raises(comparison.ComparisonError, match="INVALID_WEATHER_SURFACE"):
+        comparison.weather_condition({"weather": weather})
 
 
 @pytest.mark.parametrize(("key", "value"), [

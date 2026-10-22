@@ -123,7 +123,7 @@ function describe(data) {
   $("width-quality").textContent = singleSamples.map((r) => `${r.seg_id || r.id}의 ${r.width_display.width_m.toFixed(2)}m 폭은 표본 1개로 산출됐습니다.`).join(" ")
     + " 값을 그대로 표시했으며, 현장 도로 모양과 차이가 날 수 있습니다.";
   $("width-note").textContent = "중심선 양쪽에 표시 폭의 절반씩 적용합니다. 폭은 GIS 단면 표본의 최솟값이며 현장 실측값으로 확인된 것은 아닙니다."
-    + " 흰색 양쪽 선은 표시 도로 경계 안쪽에 그리며, 노란 중앙선은 표시 폭 6m 이상에서만 보입니다."
+    + " 회백색 양쪽 선은 표시 도로 경계 안쪽에 그리며, 노란 중앙선 도색은 표시하지 않습니다."
     + (reviewed.length ? " GCTV14 주변 DM00935·DM00936은 사용자 지도 측정 9.5~10m의 중간값 9.75m를 서쪽 경계 유지·동쪽 확장 방식으로 시험 표시하고, 두 표시선의 끝을 연결합니다. 북쪽 DM03263은 GIS 폭 9.69m와 북쪽 끝을 유지한 채 완만하게 잇습니다. 원본 GIS 폭·중심선은 보존합니다." : "")
     + (widthLabels.length + shownContext.length < data.roads.length ? " 폭이 미확인인 구간은 중심선으로 남깁니다." : "");
   list("source-list", (data.sources || []).map((s) => `${s.file_name || s.path} · SHA-256 ${s.sha256}`));

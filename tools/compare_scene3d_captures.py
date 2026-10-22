@@ -195,6 +195,19 @@ def validate_weather_surface(surface: dict, mode: str, strength: float) -> None:
             or type(parameters["puddle_outline_vertices"]) is not int or parameters["puddle_outline_vertices"] < 3
             or type(parameters["puddle_outline_lobes"]) is not int):
         raise ComparisonError("INVALID_WEATHER_SURFACE")
+    if surface["revision"] == "road-surface-weather-v2":
+        detail_keys = ("snow_bank_height_m", "snow_bank_ridge_fraction", "snow_melt_start_fraction",
+                       "snow_edge_noise_scale_per_m", "snow_edge_feather_fraction", "puddle_wet_outer_scale",
+                       "puddle_wet_alpha", "ripple_cell_m", "ripple_period_s", "ripple_ring_width_fraction",
+                       "ripple_height_m", "ripple_brightness")
+        fractions = ("snow_bank_ridge_fraction", "snow_melt_start_fraction", "snow_edge_feather_fraction",
+                     "puddle_wet_alpha", "ripple_ring_width_fraction", "ripple_brightness")
+        if (any(type(parameters.get(key)) not in (int, float)
+                or not math.isfinite(parameters[key]) or parameters[key] <= 0 for key in detail_keys)
+                or any(parameters[key] >= 1 for key in fractions)
+                or parameters["snow_bank_ridge_fraction"] >= parameters["snow_melt_start_fraction"]
+                or parameters["puddle_wet_outer_scale"] <= 1):
+            raise ComparisonError("INVALID_WEATHER_SURFACE")
 
 
 def lighting_condition(metadata: dict) -> dict:

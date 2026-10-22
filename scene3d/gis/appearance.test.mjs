@@ -135,9 +135,8 @@ test("현실감 모드 왕복은 GIS 좌표·높이·출처와 원본 재질을 
   const appearance = createGisAppearance(THREE, scene, surfaces.factory);
   const marking = scene.children.find((object) => object.userData.role === "gis_road_marking");
   const edgeMarking = scene.children.find((object) => object.userData.role === "gis_road_edge_marking");
-  assert.ok(marking);
+  assert.equal(marking, undefined, "중앙선 도색은 폭과 관계없이 생성하지 않는다");
   assert.ok(edgeMarking);
-  assert.equal(marking.visible, false);
   assert.equal(edgeMarking.visible, false);
   objects.forEach((object, i) => assert.strictEqual(object.material, snapshots[i].material));
   assert.strictEqual(building.geometry.attributes.uv, snapshots[0].uv);
@@ -150,13 +149,11 @@ test("현실감 모드 왕복은 GIS 좌표·높이·출처와 원본 재질을 
   assert.equal(building.receiveShadow, false);
   assert.equal(road.receiveShadow, false);
   assert.equal(centerline.visible, false);
-  assert.equal(marking.visible, true);
   assert.equal(edgeMarking.visible, true);
-  assert.equal(marking.castShadow, false);
-  assert.equal(marking.receiveShadow, true);
+  assert.equal(edgeMarking.castShadow, false);
+  assert.equal(edgeMarking.receiveShadow, true);
   assert.strictEqual(landmark.material, snapshots[4].material);
   appearance.setMode("data");
-  assert.equal(marking.visible, false);
   assert.equal(edgeMarking.visible, false);
   objects.forEach((object, i) => {
     const saved = snapshots[i];
@@ -166,13 +163,10 @@ test("현실감 모드 왕복은 GIS 좌표·높이·출처와 원본 재질을 
     assert.equal(object.receiveShadow, saved.receiveShadow);
   });
   appearance.setMode("realistic");
-  assert.equal(marking.visible, true);
+  assert.equal(scene.children.some((object) => object.userData.role === "gis_road_marking"), false);
   assert.equal(edgeMarking.visible, true);
   appearance.dispose();
-  assert.equal(scene.children.includes(marking), false);
   assert.equal(scene.children.includes(edgeMarking), false);
-  assert.equal(marking.geometry.disposals, 1);
-  assert.equal(marking.material.disposals, 1);
   assert.equal(edgeMarking.geometry.disposals, 1);
   assert.equal(edgeMarking.material.disposals, 1);
   objects.forEach((object, i) => {
