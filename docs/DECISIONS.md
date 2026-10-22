@@ -9217,6 +9217,8 @@ API 주소는 기본 `/api/v1`로 현재 화면 원점을 사용한다. 회신�
 
 검증 — 표시선·외형·공유 뷰·재질·날씨 표면·촬영의 Node 6파일 95개와 전체 scene3d JS 그래프(91모듈·179참조), 문서 수치 검사가 통과했다. Linux Chromium 154.0.8037.57·SwiftShader의 GCTV 2-1에서 기존 `80ff0bf`와 수정 소스를 같은 카메라·GIS 출처로 실행했다. 각 버전에서 맑음→비 50%→눈 50%→맑음의 PNG·마스크·JSON 4묶음씩, 총 8묶음을 실제 저장하고 13항목을 확인했다. 노란 도색 메시 556개는 0개로 줄고 경계 1,268개·원천 중심선 1,290개는 같았다. 맑음 영상에서 34,978픽셀이 달라졌으며 8장의 1920×1080 도로 마스크 해시는 같고 라벨은 0/255였다. 물웅덩이·눈 표면 기하와 맑음 복귀 영상은 보존됐고 촬영 JSON의 표현 버전 구분·실행 오류 0건을 확인했다. 증거·재현 스크립트는 커밋 제외 경로 `.review/2026-10-22-no-centerline/`, 원본 촬영은 `/tmp/firelane-no-centerline-captures/`에 있다. 검수용 서버·브라우저는 종료했다. Windows PC·실제 AI 영향·전체 TC-09는 이번 검증에 포함하지 않는다. doc_fsck의 기존 proposal.docx 표지 날짜·web/README 직접 호출 2건은 그대로 남아 있다.
 
+강제자 — `scene3d/gis/road-markings.test.mjs`·`appearance.test.mjs`·`surface-materials.test.mjs`는 중앙선 제거, 원본 기하·양쪽 경계 보존과 표현 버전을 검사한다. 위 브라우저 시각 검수와 실제 AI 영향은 자동 검사가 대신하지 않는다.
+
 ## 324. 눈 가장자리와 물웅덩이의 상세 표현을 추가한다
 
 > 2026-10-22 · 사용자 선택 1번·4번 · PLAN #100의 장면 표현
@@ -9233,6 +9235,8 @@ API 주소는 기본 `/api/v1`로 현재 화면 원점을 사용한다. 회신�
 
 50% 표면의 전체 도형 수는 눈 280,347→507,778삼각형(1.81배), 비 340,920→549,682삼각형(1.61배)으로 늘었다. 해당 소프트웨어 렌더러의 반복 설정 변경 관찰 시간은 눈 약 1.36~1.79초, 비 약 1.31~1.32초였다. 새 브라우저의 첫 비 설정은 초기 컴파일·공유 부하를 포함해 8.377초도 관찰했으므로 성능 합격이나 사용자 PC 측정값으로 보고하지 않는다. 증거·재현 스크립트는 커밋 제외 경로 `.review/2026-10-22-weather-detail/`, 원본 촬영은 `/tmp/firelane-weather-detail-captures/`에 있다. 최종 소스 해시는 `final-source-hashes.json`에 기록했고 검수 서버·브라우저는 종료했다. Windows PC·실제 기상 재현·AI 인식 개선·전체 TC-09·dev 통합은 검증하지 않았다. 이번 작업은 3D_TEST에서만 반영한다.
 
+강제자 — `scene3d/weather/road-surface.test.mjs`·`weather.test.mjs`, `scene3d/integrated/weather-controls.test.mjs`, `scene3d/vehicles/playground/view.test.mjs`, `tests/test_compare_scene3d_captures.py`는 표면 표현·위상·정리·촬영 조건과 버전 불일치를 검사한다. 실제 적설·기상 재현은 검사 범위 밖이다.
+
 ## 325. 최신 dev의 로컬 API 기반을 3D_TEST에 반영하고 연결 준비 상태를 확인한다
 
 > 2026-10-22 · 사용자 요청 · #261 연결 준비 점검
@@ -9246,3 +9250,5 @@ API 주소는 기본 `/api/v1`로 현재 화면 원점을 사용한다. 회신�
 클라우드의 읽기 전용 infra_preflight는 PASS 6·WARN 5·FAIL 6·SKIP 1이었다. Docker는 준비됐으나 DB 비밀번호·API 토큰·로컬 저장 설정·사진 폴더 환경변수가 없고 DB/웹/API/촬영 서버가 실행되지 않았다. DB 마이그레이션 조회는 조회 전용 비밀번호가 없어 건너뛰었다. 프로젝트 API·DB 의존성만 잠금 파일 기준으로 설치했고 DB·모델·토큰·컨테이너는 준비 완료로 처리하지 않는다. 설정을 채워도 기능 라우터/분석 작업자가 dev에 들어오기 전에는 촬영→등록→분석을 끝까지 실행할 수 없다.
 
 검증 — 3D 분석 입력·HTTP·화면·촬영과 공통 웹 API 클라이언트의 Node 80개, 도로 API·nginx 3D 연결 구성·촬영 서버와 포트 보호의 Python 125개가 통과했다. Windows 전용 SO_REUSEADDR 사례 1개는 Linux에서 건너뛰었다. 클라이언트 검사는 합성 응답, API 검사는 TestClient이며 실제 DB·AI·Docker Desktop 브라우저·Windows PC·전체 TC-09와 구분한다. 문서 수치 검사는 통과했고 doc_fsck의 기존 proposal.docx 표지 날짜·web/README 직접 호출 2건은 남아 있다. 실행 준비 점검·회귀 로그·8개 API 응답 근거는 커밋 제외 경로 `.review/2026-10-22-dev-api-check/`에 보존한다.
+
+강제자 없음 — 이 절은 담당자 회신과 해당 실행 환경의 준비 상태를 기록한 운영 점검이다. 실제 DB·토큰·모델·API 연결 성공은 해당 실행 근거로 확인하며 코드 회귀 검사를 대신하는 기록이 아니다.
