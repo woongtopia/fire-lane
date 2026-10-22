@@ -25,6 +25,13 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
     copy(p) { return this.set(p.value); }
     clone() { return new Color(this.value); }
   }
+  // 수명주기 테스트에서는 모두 가시 범위로 둔다. 실제 절두체 수학은 브라우저에서 대조한다.
+  class Matrix4 { multiplyMatrices() { return this; } }
+  class Box3 { constructor(min, max) { Object.assign(this, { min, max }); } }
+  class Frustum {
+    setFromProjectionMatrix() { return this; }
+    intersectsBox() { return true; }
+  }
   class Object3D {
     constructor() {
       Object.assign(this, { children: [], userData: {}, position: new Vector3(), rotation: {},
@@ -68,7 +75,7 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
     getZ(i) { return this.array[i * this.itemSize + 2]; }
   }
   class BufferGeometry extends Resource {
-    constructor() { super("geometry"); this.attributes = {}; }
+    constructor() { super("geometry"); this.attributes = {}; this.groups = []; }
     setAttribute(name, value) { this.attributes[name] = value; return this; }
     getAttribute(name) { return this.attributes[name]; }
     getIndex() { return null; }
@@ -173,6 +180,7 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
       if (this.renderCount === failRenderAt) throw new Error("render failure");
       scene.updateMatrixWorld();
       if (!camera.parent) camera.updateMatrixWorld();
+      scene.onBeforeRender?.(this, scene, camera);
     }
     forceContextLoss() { this.contextLost = true; }
   }
@@ -197,7 +205,7 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
     disconnect() { this.disconnections++; }
   };
   t.after(() => { globalThis.ResizeObserver = originalObserver; });
-  const THREE = { Vector3, Color, Object3D, Group: Object3D, Scene: Object3D, PerspectiveCamera,
+  const THREE = { Vector3, Color, Matrix4, Box3, Frustum, Object3D, Group: Object3D, Scene: Object3D, PerspectiveCamera,
     BufferGeometry, BufferAttribute: Attribute, Shape, Path: Shape, ShapeGeometry, ExtrudeGeometry,
     EdgesGeometry: BufferGeometry, PlaneGeometry, Mesh, Line, LineLoop: Line, LineSegments: Line, Points: Line,
     MeshStandardMaterial: Material, MeshBasicMaterial: Material, LineBasicMaterial: Material, PointsMaterial: Material,
@@ -1167,15 +1175,23 @@ test('날씨는 표시 전환 후 유지되고 맑음·종료 시 재질과 조�
   const shader=()=>({uniforms:{},vertexShader:'#include <common>\n#include <begin_vertex>',
     fragmentShader:'#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>'});
   const displayShader=shader(),captureShader=shader();
-  surface.material.onBeforeCompile(displayShader);surface.material.onBeforeCompile(captureShader);
+  surface.material[0].onBeforeCompile(displayShader);surface.material[0].onBeforeCompile(captureShader);
+  assert.equal(surface.geometry.groups.reduce((sum,group)=>sum+group.count,0),
+    surface.geometry.getAttribute('position').count,'장면 훅이 렌더마다 가시 날씨 범위를 준비한다');
   assert.equal(displayShader.uniforms.weatherSurfacePhase,captureShader.uniforms.weatherSurfacePhase);
   const phaseFog=view.scene.fog,phaseSun=sun.intensity,phaseGeometry=surface.geometry;
   const rendered=view.renderer.renderCount;
+  const frameKinds=[];
+  view.setAfterRender(frame=>frameKinds.push(frame.weatherPhaseOnly));
   view.setWeatherPhase(4.15,{renderFrame:false});
   assert.equal(view.getWeather().phase_s,4.15);assert.equal(view.renderer.renderCount,rendered);
+  assert.deepEqual(frameKinds,[]);
   assert.equal(captureShader.uniforms.weatherSurfacePhase.value,4.15,'촬영 renderer도 같은 위상을 사용한다');
   view.setWeatherPhase(4.2);
   assert.equal(view.renderer.renderCount,rendered+1);
+  assert.deepEqual(frameKinds,[true],'위상 렌더도 CCTV 후속 렌더를 호출하고 배치 생략을 알린다');
+  view.render();
+  assert.deepEqual(frameKinds,[true,false],'일반 렌더에서는 카메라·이름표를 다시 배치한다');
   assert.equal(displayShader.uniforms.weatherSurfacePhase.value,4.2);
   assert.equal(f.resources.length,weatherResources);assert.equal(surface.geometry,phaseGeometry);
   assert.equal(view.scene.fog,phaseFog);assert.equal(sun.intensity,phaseSun,'위상 변경은 조명을 재적용하지 않는다');

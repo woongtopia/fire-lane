@@ -117,7 +117,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     return next;
   }
 
-  function render() {
+  function render(options) {
     if (disposed || lost || rendering || !renderer) return;
     rendering = true;
     renderAttempts += 1;
@@ -134,7 +134,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
       }
       // WebGLRenderer가 scene·독립 camera의 행렬을 갱신한다. 같은 트리를 먼저 강제 갱신하지 않는다.
       renderer.render(scene, camera);
-      afterRender?.();
+      afterRender?.({ weatherPhaseOnly: options?.weatherPhaseOnly === true });
     } catch (error) {
       if (onFailure) reportFailure(error);
       else throw error;
@@ -217,7 +217,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     // 강수 프레임은 도로 전체 순회·조명 재적용 없이 공유 shader 위상만 바꾼다.
     roadWeather?.updatePhase(next.phase_s);
     weatherState = next;
-    if (renderFrame) render();
+    if (renderFrame) render({ weatherPhaseOnly: true });
   }
 
   function orient(distance, offset = mode === "top" ? new THREE.Vector3(0, 1, 0.00001).normalize() : oblique) {
@@ -438,15 +438,17 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
       streetlights = createStreetlights(THREE, { scene, data: streetlightData, site });
       configurePhysicalShadows();
       applyAtmosphere(timePeriod, weatherState);
-      scene.onBeforeRender = function (activeRenderer, activeScene, activeCamera, ...rest) {
-        originalBeforeRender?.call(this, activeRenderer, activeScene, activeCamera, ...rest);
-        // RGB·미리보기에는 각 카메라의 근처 조명을 사용한다. 이진 정답 마스크는 조명을 쓰지 않는다.
-        if (activeRenderer.shadowMap.enabled) {
-          timeLighting?.prepare(activeCamera, activeRenderer);
-          streetlights?.prepare(activeCamera);
-        }
-      };
     }
+    scene.onBeforeRender = function (activeRenderer, activeScene, activeCamera, ...rest) {
+      originalBeforeRender?.call(this, activeRenderer, activeScene, activeCamera, ...rest);
+      // Three의 행렬 갱신 뒤, render list 생성 전에 현재 카메라 밖의 날씨 표면을 제외한다.
+      roadWeather?.prepare(activeCamera);
+      // RGB·미리보기에는 각 카메라의 근처 조명을 사용한다. 이진 정답 마스크는 조명을 쓰지 않는다.
+      if (activeRenderer.shadowMap.enabled) {
+        timeLighting?.prepare(activeCamera, activeRenderer);
+        streetlights?.prepare(activeCamera);
+      }
+    };
     // 이 뷰의 scene 루트는 항등 변환이고 GIS 계층은 편집하지 않는다. 외관 도형까지
     // 만든 뒤 월드 행렬을 한 번 확정한다. 이후 재질/가시성 전환과 촬영은 그대로 허용한다.
     // 차량·장애물·CCTV·카메라·조명은 별도 계층이므로 자동 갱신을 유지한다.
