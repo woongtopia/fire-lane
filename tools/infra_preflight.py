@@ -258,6 +258,8 @@ def check_env(report: Report, extras: list[str]) -> None:
     if "ai" in extras:
         check_model(report, os.environ.get("FIRELANE_AI_MODEL_DIR", ""))
     if "local-storage" in extras:
+        from firelane_api.local_store import MARKER_NAME
+
         folder = os.environ.get("FIRELANE_LOCAL_OBJECTS_DIR", "")
         if not folder.strip() or not Path(folder).is_absolute() or not Path(folder).is_dir():
             report.add("env_local_objects_dir", FAIL, "missing",
@@ -265,6 +267,10 @@ def check_env(report: Report, extras: list[str]) -> None:
         elif ROOT == Path(folder).resolve() or ROOT in Path(folder).resolve().parents:
             report.add("env_local_objects_dir", FAIL, "inside_repository",
                        "사진 폴더가 저장소 안에 있습니다. 사진을 커밋하지 않도록 저장소 밖 폴더를 쓰세요.")
+        elif not (Path(folder) / MARKER_NAME).is_file():
+            report.add("env_local_objects_dir", FAIL, "unmarked",
+                       "사진 폴더에 표시 파일 .firelane-local-objects가 없습니다. 경로 오타가 아닌지 확인하고, "
+                       "의도한 폴더면 README '로컬 시연용 사진 저장(폴더)'의 명령으로 한 번 만드세요.")
         else:
             report.add("env_local_objects_dir", PASS, "set", "로컬 사진 폴더 있음(경로는 출력하지 않음)")
 

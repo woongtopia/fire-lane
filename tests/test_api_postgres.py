@@ -48,7 +48,7 @@ from firelane_api.idempotency import (
     canonical_json,
     execute_idempotent,
 )
-from firelane_api.local_store import LocalObjectStore
+from firelane_api.local_store import MARKER_NAME, LocalObjectStore
 from firelane_api.reads import PostgresReadExecutor
 from firelane_api.routing import api_router
 from firelane_api.storage import (
@@ -682,6 +682,7 @@ def test_db_failure_after_upload_removes_object_then_same_key_retry_succeeds(pg)
 
 def test_local_folder_store_runs_the_same_ledger_flow(pg, tmp_path):
     """로컬 시연용 폴더 저장소(DECISIONS §318)도 같은 장부·확인·실패 보상 흐름을 탄다."""
+    (tmp_path / MARKER_NAME).touch()  # 설정할 때 한 번 만드는 표시 파일
     store = LocalObjectStore(tmp_path)
     failed = post_photo(photo_app(pg, store, save=fail_after_upload))
     assert failed.status_code == 500

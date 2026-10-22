@@ -16,7 +16,7 @@ from PIL import Image
 from firelane_api import storage_config
 from firelane_api.auth import Principal, RequestContext
 from firelane_api.errors import ApiError
-from firelane_api.local_store import LocalObjectStore
+from firelane_api.local_store import MARKER_NAME, LocalObjectStore
 from firelane_api.storage import READ_CHUNK_BYTES, StorageUnavailable
 
 KEY = "real/photo/" + "a" * 32
@@ -33,8 +33,15 @@ def put(store, key=KEY, content=None, media_type="image/png"):
     return store.put(key, content, media_type=media_type, sha256=hashlib.sha256(content).hexdigest())
 
 
+def marked(folder):
+    """설정할 때 한 번 만드는 표시 파일을 둔 사진 폴더."""
+    folder.mkdir(exist_ok=True)
+    (folder / MARKER_NAME).touch()
+    return folder
+
+
 def test_round_trip_places_the_file_at_the_server_key(tmp_path):
-    store = LocalObjectStore(tmp_path)
+    store = LocalObjectStore(marked(tmp_path))
     content = png()
     assert put(store, content=content) is None  # 버전 관리 없음
     assert (tmp_path / "real" / "photo" / ("a" * 32)).read_bytes() == content
@@ -49,7 +56,7 @@ def test_round_trip_places_the_file_at_the_server_key(tmp_path):
 
 
 def test_large_file_is_measured_and_streamed_in_chunks(tmp_path):
-    store = LocalObjectStore(tmp_path)
+    store = LocalObjectStore(marked(tmp_path))
     noise = bytes(range(256)) * (READ_CHUNK_BYTES // 128)
     content = png(size=(4, 4)) + noise  # PNG 표식 뒤에 큰 꼬리
     put(store, content=content)
@@ -60,7 +67,7 @@ def test_large_file_is_measured_and_streamed_in_chunks(tmp_path):
 
 
 def test_closing_without_reading_releases_the_file(tmp_path):
-    store = LocalObjectStore(tmp_path)
+    store = LocalObjectStore(marked(tmp_path))
     put(store)
     store.open(KEY).close()
     store.delete(KEY)  # Windows에서도 열린 핸들이 남아 있으면 지워지지 않는다
@@ -68,7 +75,7 @@ def test_closing_without_reading_releases_the_file(tmp_path):
 
 
 def test_existing_key_is_never_overwritten(tmp_path):
-    store = LocalObjectStore(tmp_path)
+    store = LocalObjectStore(marked(tmp_path))
     put(store)
     with pytest.raises(StorageUnavailable) as caught:
         put(store, content=png((9, 9, 9)))
@@ -77,7 +84,7 @@ def test_existing_key_is_never_overwritten(tmp_path):
 
 
 def test_checksum_mismatch_writes_nothing(tmp_path):
-    store = LocalObjectStore(tmp_path)
+    store = LocalObjectStore(marked(tmp_path))
     with pytest.raises(StorageUnavailable) as caught:
         store.put(KEY, png(), media_type="image/png", sha256="0" * 64)
     assert caught.value.reason == "checksum_mismatch"
@@ -89,14 +96,14 @@ def test_checksum_mismatch_writes_nothing(tmp_path):
     "/real/photo/" + "a" * 32, "real\\photo\\" + "a" * 32, "real/photo/" + "A" * 32,
 ])
 def test_only_server_issued_keys_map_to_files(tmp_path, key):
-    store = LocalObjectStore(tmp_path)
+    store = LocalObjectStore(marked(tmp_path))
     with pytest.raises(ValueError):
         put(store, key=key)
-    assert list(tmp_path.iterdir()) == []
+    assert [path.name for path in tmp_path.iterdir()] == [MARKER_NAME]
 
 
 def test_specific_versions_do_not_exist_without_versioning(tmp_path):
-    store = LocalObjectStore(tmp_path)
+    store = LocalObjectStore(marked(tmp_path))
     put(store)
     assert store.stat(KEY, version_id="v1") is None
     assert store.open(KEY, version_id="v1") is None
@@ -105,7 +112,7 @@ def test_specific_versions_do_not_exist_without_versioning(tmp_path):
 
 
 def test_media_type_comes_from_the_stored_bytes(tmp_path):
-    store = LocalObjectStore(tmp_path)
+    store = LocalObjectStore(marked(tmp_path))
     manifest = "simulation/manifest/" + "b" * 32
     store.put(manifest, b"{}", media_type="application/json", sha256=hashlib.sha256(b"{}").hexdigest())
     assert store.stat(manifest).media_type == "application/json"
@@ -116,11 +123,13 @@ def test_media_type_comes_from_the_stored_bytes(tmp_path):
     assert store.stat(fake).media_type is None
 
 
-def test_readiness_needs_a_writable_folder(tmp_path):
-    folder = tmp_path / "objects"
-    folder.mkdir()
+def test_readiness_needs_the_marked_writable_folder(tmp_path):
+    folder = marked(tmp_path / "objects")
     store = LocalObjectStore(folder)
     assert store.check_bucket() == "ready"
+    (folder / MARKER_NAME).unlink()
+    with pytest.raises(StorageUnavailable):
+        store.check_bucket()
     folder.rmdir()
     with pytest.raises(StorageUnavailable):
         store.check_bucket()
@@ -130,6 +139,15 @@ def test_readiness_needs_a_writable_folder(tmp_path):
 def test_root_must_be_an_existing_absolute_folder(tmp_path, root):
     with pytest.raises(ValueError):
         LocalObjectStore(root if root else tmp_path / "missing")
+
+
+def test_folder_without_the_marker_is_refused(tmp_path):
+    # 경로 오타로 Docker Desktop이 새로 만든 빈 폴더와 같은 상태다(#317 검토).
+    with pytest.raises(ValueError, match="marker"):
+        LocalObjectStore(tmp_path)
+    (tmp_path / MARKER_NAME).mkdir()  # 같은 이름의 폴더는 표시 파일이 아니다
+    with pytest.raises(ValueError, match="marker"):
+        LocalObjectStore(tmp_path)
 
 
 # ── 로컬 저장 설정 ─────────────────────────────────────────────────────
@@ -158,7 +176,7 @@ def operator(dataset="real"):
 def test_local_settings_connect_the_folder_store_without_aws(tmp_path, monkeypatch):
     monkeypatch.setattr(storage_config, "s3_client_from_environment",
                         lambda **_: pytest.fail("로컬 설정으로 AWS 클라이언트 생성"))
-    (tmp_path / "objects").mkdir()
+    marked(tmp_path / "objects")
     storage = storage_config.load_object_storage(write_settings(tmp_path), no_db)
     assert isinstance(storage.store, LocalObjectStore)
     assert storage.store.check_bucket() == "ready"
@@ -166,7 +184,7 @@ def test_local_settings_connect_the_folder_store_without_aws(tmp_path, monkeypat
 
 
 def test_local_photos_follow_the_same_privacy_switch(tmp_path):
-    (tmp_path / "objects").mkdir()
+    marked(tmp_path / "objects")
     closed = storage_config.load_object_storage(write_settings(tmp_path), no_db)
     with pytest.raises(ApiError) as caught:
         closed.prepare_photo(operator(), png(), masking_status="masked", privacy_review_ref="r")
@@ -193,6 +211,12 @@ def test_incomplete_local_settings_fail_without_detail(tmp_path, changes):
 
 
 def test_missing_folder_stops_startup(tmp_path):
+    with pytest.raises(ValueError):
+        storage_config.load_object_storage(write_settings(tmp_path), no_db)
+
+
+def test_unmarked_folder_stops_startup(tmp_path):
+    (tmp_path / "objects").mkdir()  # 폴더는 있지만 표시 파일이 없다
     with pytest.raises(ValueError):
         storage_config.load_object_storage(write_settings(tmp_path), no_db)
 

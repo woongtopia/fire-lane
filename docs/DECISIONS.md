@@ -9136,7 +9136,9 @@ API CLI는 실패한 단계(`token_file`·`storage_config`·`model_settings`·`a
 
 S3의 공개 차단·암호화·IAM 권한·버전 보존을 대신하지 않으므로, 로컬 폴더로 확인한 결과를 S3 검증으로 보고하지 않는다. 사진 파일은 저장소 밖 폴더에 남고 커밋하지 않는다. 사진 보관 기간(PRD §6)과 실제 자동 삭제는 기존 계획(PLAN #108)을 따른다.
 
-강제자 — `tests/test_api_local_store.py`가 키 위치·덮어쓰기 금지·해시 불일치·잘못된 키·버전·폴더 확인과 로컬 설정의 필수 값·마스킹 설정을 확인한다. `tests/test_api_postgres.py`가 실제 PostgreSQL 장부와 함께 저장·실패 보상을, `tests/test_api_compose_storage.py`가 Compose 연결을, `tests/test_infra_preflight.py`가 실행 전 점검의 `--with local-storage`를 확인한다.
+**2026-10-22 보완(PR #317 가연 검토):** 폴더 경로에 오타가 있으면 Compose가 새 빈 폴더를 만들어 사진이 엉뚱한 곳에 저장될 수 있다는 지적을 받았다. 이 PC에서 확인하니 Docker Desktop은 `bind.create_host_path: false`여도 없는 경로에 빈 폴더를 만들었다. 그래서 Compose 구성에 `create_host_path: false`를 적고, 폴더 안에 설정할 때 한 번 만드는 표시 파일 `.firelane-local-objects`가 있어야 API가 시작하고 health의 storage가 ready가 되게 했다. 실행 전 점검도 표시 파일이 없으면 FAIL이다.
+
+강제자 — `tests/test_api_local_store.py`가 키 위치·덮어쓰기 금지·해시 불일치·잘못된 키·버전·폴더와 표시 파일 확인과 로컬 설정의 필수 값·마스킹 설정을 확인한다. `tests/test_api_postgres.py`가 실제 PostgreSQL 장부와 함께 저장·실패 보상을, `tests/test_api_compose_storage.py`가 Compose 연결을, `tests/test_infra_preflight.py`가 실행 전 점검의 `--with local-storage`를 확인한다.
 
 ## 319. 화면은 공통 도우미로 같은 주소의 API를 부르고 토큰은 탭 안에만 둔다
 

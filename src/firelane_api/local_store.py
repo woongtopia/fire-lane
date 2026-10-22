@@ -6,7 +6,8 @@ storage.ObjectStore 계약(put·stat·open·delete)을 그대로 따른다. 장�
 검증으로 보고하지 않는다.
 
     위치   <root>/<서버 발급 키>. 키 형식(real/photo/<32자리 16진수>)만 받으므로 사용자
-           파일명·경로가 위치에 들어가지 않는다. root는 저장소 밖의 이미 있는 절대 경로다.
+           파일명·경로가 위치에 들어가지 않는다. root는 저장소 밖의 이미 있는 절대 경로이고,
+           설정할 때 한 번 만든 표시 파일(MARKER_NAME)이 있어야 한다.
     쓰기   같은 키의 파일이 있으면 덮어쓰지 않는다. 받은 해시를 먼저 확인하고, 쓰다가 실패한
            조각은 지운다. 지우지 못한 조각은 장부의 pending과 기존 재처리 도구가 다시 본다.
     형식   저장한 바이트로 다시 판별한다(사진 JPEG·PNG·WebP, manifest JSON).
@@ -35,6 +36,10 @@ from firelane_api.storage import (
 # 객체 종류별로 저장한 바이트에서 형식을 정하는 방법. 근거(evidence)는 업로드를 받지 않는다.
 _MANIFEST_MEDIA_TYPE = "application/json"
 
+# 의도한 사진 폴더라는 표시. Docker Desktop은 bind.create_host_path: false여도 없는 경로에
+# 빈 폴더를 만들어(2026-10-22 확인) 폴더가 있다는 것만으로는 경로 오타를 알 수 없다.
+MARKER_NAME = ".firelane-local-objects"
+
 
 def _measure(handle: BinaryIO, kind: str) -> ObjectStat:
     """처음부터 끝까지 나눠 읽어 크기·SHA-256·형식을 구한다."""
@@ -62,6 +67,8 @@ class LocalObjectStore:
             raise ValueError("local storage root must be an absolute path")
         if not path.is_dir():
             raise ValueError("local storage root must be an existing folder")
+        if not (path / MARKER_NAME).is_file():
+            raise ValueError(f"local storage root must contain the {MARKER_NAME} marker file")
         self.root = path
 
     def _path(self, key: str) -> tuple[Path, str]:
@@ -69,8 +76,9 @@ class LocalObjectStore:
         return self.root.joinpath(*key.split("/")), kind
 
     def check_bucket(self) -> str:
-        """health.storage 확인. S3의 버킷 확인과 같은 자리에서 폴더 쓰기 가능 여부를 본다."""
-        if not self.root.is_dir() or not os.access(self.root, os.W_OK):
+        """health.storage 확인. S3의 버킷 확인과 같은 자리에서 표시 파일과 쓰기 가능 여부를 본다."""
+        if (not self.root.is_dir() or not (self.root / MARKER_NAME).is_file()
+                or not os.access(self.root, os.W_OK)):
             raise StorageUnavailable("local_root_unavailable")
         return "ready"
 

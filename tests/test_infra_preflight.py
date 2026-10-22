@@ -13,6 +13,8 @@ from pathlib import Path
 import infra_preflight
 import pytest
 
+from firelane_api.local_store import MARKER_NAME
+
 
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
@@ -244,6 +246,7 @@ def test_local_storage_option_checks_config_and_folder_without_aws(
 ):
     # 로컬 시연용 사진 저장(DECISIONS §318). 크기 1은 이 시험의 조건이다.
     folder = tmp_path_factory.mktemp("objects")
+    (folder / MARKER_NAME).touch()
     (repo / ".secrets" / "storage.local.json").write_text(json.dumps(LOCAL_STORAGE), encoding="utf-8")
     monkeypatch.setenv("FIRELANE_LOCAL_OBJECTS_DIR", str(folder))
     infra_preflight.main(["--with", "local-storage"], run=fake_docker())
@@ -263,6 +266,17 @@ def test_local_storage_option_names_missing_config_and_folder(repo, free_ports, 
     result = statuses(capsys)
     assert result["secret_local_storage_config"] == "fail"
     assert result["env_local_objects_dir"] == "fail"
+
+
+def test_unmarked_photo_folder_is_refused(repo, free_ports, capsys, monkeypatch, tmp_path_factory):
+    # 경로 오타로 Docker Desktop이 새로 만든 빈 폴더와 같은 상태다(#317 검토).
+    folder = tmp_path_factory.mktemp("typo")
+    (repo / ".secrets" / "storage.local.json").write_text(json.dumps(LOCAL_STORAGE), encoding="utf-8")
+    monkeypatch.setenv("FIRELANE_LOCAL_OBJECTS_DIR", str(folder))
+    assert infra_preflight.main(["--with", "local-storage"], run=fake_docker()) == 1
+    out = capsys.readouterr().out
+    assert "name=env_local_objects_dir status=fail reason=unmarked" in out
+    assert str(folder) not in out
 
 
 def test_local_photo_folder_inside_the_repository_is_refused(repo, free_ports, capsys, monkeypatch):

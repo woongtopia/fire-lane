@@ -157,6 +157,9 @@ def test_local_storage_overlay_mounts_the_folder_without_aws(tmp_path):
     [mount] = api["volumes"]
     assert (mount["type"], mount["target"]) == ("bind", "/var/lib/firelane/objects")
     assert Path(mount["source"]) == objects and not mount.get("read_only")
+    # 오타 경로를 새 폴더로 만들지 않게 적는다. Docker Desktop은 그래도 만들 수 있어
+    # 표시 파일 확인이 따로 막는다(DECISIONS §318).
+    assert mount.get("bind", {}).get("create_host_path", False) is False
     for name in ("web", "db"):
         assert "local_storage_config" not in {item["source"] for item in
                                               config["services"][name].get("secrets", [])}

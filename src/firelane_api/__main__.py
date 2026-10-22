@@ -44,7 +44,8 @@ STAGE_HINTS = {
                   "`python tools/api_tokens.py list --token-file <파일>`로 확인하세요.",
     "storage_config": "S3 설정 JSON의 값과 AWS 로그인·임시 인증·대상 계정을 확인하세요"
                       "(README의 로컬 API의 S3 연결 준비). 로컬 폴더 설정이면 root가 이미 있는 "
-                      "절대 경로 폴더인지 확인하세요.",
+                      "절대 경로 폴더이고 표시 파일 .firelane-local-objects가 있는지 확인하세요"
+                      "(README의 로컬 시연용 사진 저장).",
     "app": "공통 앱 구성이 잘못됐습니다. 최근 추가한 기능 라우터가 api_router() 규칙을 따르는지 확인하세요.",
 }
 

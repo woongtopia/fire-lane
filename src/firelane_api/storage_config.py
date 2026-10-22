@@ -129,7 +129,7 @@ def load_object_storage(path: Path, connection_factory: Callable) -> ObjectStora
     settings = read_storage_settings(path)
     verifier = privacy_verifier(settings.privacy_review)
     if isinstance(settings, _LocalStorageSettings):
-        # 폴더가 없으면 ValueError로 시작을 멈춘다(CLI의 storage_config 단계).
+        # 폴더나 표시 파일이 없으면 ValueError로 시작을 멈춘다(CLI의 storage_config 단계).
         return ObjectStorage(
             store=LocalObjectStore(settings.root), connection_factory=connection_factory,
             max_bytes=settings.max_bytes, privacy_verifier=verifier,

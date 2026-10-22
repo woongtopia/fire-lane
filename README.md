@@ -229,11 +229,14 @@ if (-not (Test-Path -LiteralPath .secrets/storage.local.json)) {
 }
 # .secrets/storage.local.json의 max_bytes(사진·manifest 최대 바이트)를 채운다.
 $env:FIRELANE_LOCAL_OBJECTS_DIR = Join-Path $env:LOCALAPPDATA 'FireLane\api-objects'   # 저장소 밖, 미리 만든 폴더
+# 처음 한 번만: 이 폴더가 사진 폴더라는 표시 파일을 만든다. 없으면 API가 시작하지 않는다.
+$marker = Join-Path $env:FIRELANE_LOCAL_OBJECTS_DIR '.firelane-local-objects'
+if (-not (Test-Path -LiteralPath $marker)) { New-Item -ItemType File -Path $marker | Out-Null }
 uv run --no-sync python tools/infra_preflight.py --with local-storage
 docker compose -f docker-compose.yml -f infra/api/compose.local-storage.yml --profile api up -d --build api web
 ```
 
-예시의 `root`는 컨테이너 안 위치(`/var/lib/firelane/objects`)이며 Compose가 위 폴더를 그곳에 연결한다. API를 PC에서 직접 실행할 때는 `root`에 그 폴더의 절대 경로를 적은 별도 설정을 `--storage-config`로 준다. 예시는 시험 설정이라 `privacy_review`가 `"trial_accept_all"`이다(DECISIONS §316). health의 storage는 폴더에 쓸 수 있으면 ready다. 로컬 폴더로 확인한 결과는 S3 검증이 아니다.
+예시의 `root`는 컨테이너 안 위치(`/var/lib/firelane/objects`)이며 Compose가 위 폴더를 그곳에 연결한다. API를 PC에서 직접 실행할 때는 `root`에 그 폴더의 절대 경로를 적은 별도 설정을 `--storage-config`로 준다. 예시는 시험 설정이라 `privacy_review`가 `"trial_accept_all"`이다(DECISIONS §316). health의 storage는 표시 파일이 있고 폴더에 쓸 수 있으면 ready다. Docker Desktop은 `create_host_path: false`여도 없는 경로에 빈 폴더를 만들기 때문에, 경로에 오타가 있으면 표시 파일이 없어 실행 전 점검이 FAIL이고 API도 시작하지 않는다. 로컬 폴더로 확인한 결과는 S3 검증이 아니다.
 
 ### 로컬 시연 순서(DB → API → 웹 → 분석 작업자)
 
