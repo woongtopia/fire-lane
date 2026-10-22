@@ -89,7 +89,9 @@ def test_unpublished_file_is_refused(tmp_path):
 def test_node_id_collision_stops_the_load(tmp_path, monkeypatch):
     import db_load_roads
 
-    monkeypatch.setattr(db_load_roads, "NODE_ID_STEP_M", 1000.0)
+    # 1,000m 칸이면 기준점 y(283,500m)가 반올림 경계(283.5)에 걸려 좌표 변환의
+    # 끝자리 오차에 따라 운영체제마다 결과가 갈린다. 경계에서 먼 10km 칸을 쓴다.
+    monkeypatch.setattr(db_load_roads, "NODE_ID_STEP_M", 10_000.0)
     with pytest.raises(RoadDataError, match="share one ID"):
         build_network(*write_source(tmp_path, [segment("A", (0, 0), (10, 0))]))
 
