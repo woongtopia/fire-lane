@@ -1145,7 +1145,7 @@ CORS 로 막힌다. 설치할 것은 없다. MapLibre 와 deck.gl 은 CDN 에서
 
 기존 1,260줄 지도 코드는 `web/js/`의 모듈로 분리됐다.
 `app.js`는 기본·데모 진입점이 공유하는 초기화 순서만 담당한다.
-현재 63개 모듈이며 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
+현재 64개 모듈이며 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
 모듈 구조는 `web/README.md` 가 정본이다.
 
 ### 11-3. `config.js` — UI 담당이 조정하는 값
@@ -1825,7 +1825,7 @@ CI 가 데이터를 다시 만들지는 **않는다.** `data/raw` 가 저장소�
 
 **로컬 API 컨테이너 추가(2026-10-16, #256의 일부).** `infra/api/Dockerfile`과 Compose `api` 프로필로 공통 API를 실행한다. API는 내부 `db:5432`에 전용 계정으로 접속하고, PC에서는 127.0.0.1:8001로만 제공한다. 비밀번호·토큰은 두 개의 읽기 전용 secret으로 주입하며 비관리자 사용자로 실행한다. 기존 DB 볼륨·계정·마이그레이션을 재사용한다. CLI 기본 PC 설정은 유지한다. 실제 빌드·인증·데이터셋 거절·DB 중단/재접속·API 재생성·별도 시험 DB의 확정 행 보존을 확인했고 시험 DB와 토큰을 정리했다. S3·worker·model이 미연결이므로 health는 계속 503이다. 실행·토큰 변경 반영은 [README](../README.md#공통-api를-로컬-docker에서-실행)를 따른다. 기능 API·웹 통합·TLS·AWS 배포·#256 전체 완료와 구분한다.
 
-**웹→공통 API 연결(2026-10-16).** `infra/web/default.conf`가 같은 웹 주소의 `/api/v1` 요청을 API로 전달하며 웹은 127.0.0.1:8080에만 연다. `/api-check.html`은 토큰을 저장하지 않는 로컬 점검 화면이다. 실제 브라우저에서 인증 401·권한 403·전체 준비 503과 API/DB ready, 기존 GIS 렌더링을 확인했다. API 중단 시 정적 웹은 유지하고 API 요청은 502로 실패하며, API 없이 웹을 시작하거나 API를 재생성한 뒤에도 다시 연결된다. DNS·TCP 연결 실패 상한은 각각 로컬 확인용 5초이고 운영값은 #243/#256에서 재검토한다. 로그는 상태·API 요청번호만 기록한다. 사진·분석 기능 라우터와 본문 크기 제한·요청 버퍼링·S3/worker/model 연결은 별도다. 실행법은 [README](../README.md#웹-주소에서-공통-api-연결-확인)를 따른다.
+**웹→공통 API 연결(2026-10-16).** `infra/web/default.conf`가 같은 웹 주소의 `/api/v1` 요청을 API로 전달하며 웹은 127.0.0.1:8080에만 연다. `/api-check.html`은 토큰을 저장하지 않는 로컬 점검 화면이다. 실제 브라우저에서 인증 401·권한 403·전체 준비 503과 API/DB ready, 기존 GIS 렌더링을 확인했다. API 중단 시 정적 웹은 유지하고 API 요청은 502로 실패하며, API 없이 웹을 시작하거나 API를 재생성한 뒤에도 다시 연결된다. DNS·TCP 연결 실패 상한은 각각 로컬 확인용 5초이고 운영값은 #243/#256에서 재검토한다. 로그는 상태·API 요청번호만 기록한다. 사진·분석 기능 라우터와 본문 크기 제한·요청 버퍼링·S3/worker/model 연결은 별도다. 실행법은 [README](../README.md#웹-주소에서-공통-api-연결-확인)를 따른다. 2026-10-22 사진 등록에 대비해 `/api/v1` 본문 상한(로컬 시험값 22MB)과 nginx 임시 파일 없는 바로 전달을 추가했고, 화면이 같은 주소의 API를 부르는 공통 도우미 `web/js/api-client.js`를 두었다. 토큰은 화면에서 입력받아 탭의 sessionStorage에만 두며 실패는 공통 오류 형식 그대로 보여 준다(DECISIONS §319). 기존 화면이 이 도우미를 쓰도록 바꾸는 일은 각 화면 담당의 몫이다. 같은 날 3D 화면도 같은 주소에서 촬영 저장과 `/api/v1`을 함께 쓰도록, 로컬 선택 구성 `infra/web/compose.local-scene3d-capture.yml`로 웹이 촬영 저장·폴더 열기를 이 PC의 `tools/serve.py --scene3d 8011`로 넘기게 했다(DECISIONS §320). 실제 nginx와 임시 촬영 폴더의 serve.py로 1920×1080 PNG(본문 약 8.3MB) 저장 201, 다른 출처 403(nginx), 교차 사이트·Origin 없는 요청 403(serve.py), 다른 경로 404, 같은 주소의 `/api/v1` 401, serve.py 중단 시 502 안내와 기본 구성의 404 유지를 확인했다. 진욱의 3D 분석 연결과 실제 브라우저 촬영은 dev 통합 뒤 확인한다.
 
 **로컬 S3 연결 준비(2026-10-19).** CLI의 `--storage-config`가 명시한 프로필·기대 계정·버킷·제한값을 읽고 기존 `ObjectStorage`를 같은 API DB 연결 함수로 주입한다. STS 계정 불일치 시 시작을 거부하고 모든 S3 객체 요청에 기대 버킷 소유자를 전달한다. `boto3[crt]`로 `aws login` 프로필 인증을 준비했다. 이 코드의 설정·SDK 응답 검사는 합성 자료를 사용했다. 이후 실제 AWS 자원 생성 결과는 아래 S3 시험 환경 항목에 기록하며, API를 통한 업로드 시험은 남아 있다. S3 health는 `unknown`, 사진 승인 검증기는 미연결이며 기능 API는 후속이다. 실행 조건과 예시는 [README](../README.md#로컬-api의-s3-연결-준비)를 따른다.
 
@@ -2823,7 +2823,7 @@ uv run --no-sync python tools/db_check_privileges.py
 | 인증·역할·자료 분리 | `auth.py`. 토큰의 주체·만료·회수·권한을 확인하고 `RequestContext`로 허용 데이터셋을 전달한다. 두 스키마에 접근 가능한 DB 계정만으로 사용자 접근 격리가 끝나지 않기 때문에 필요하다. |
 | 중복 요청 저장 | `idempotency.py`. 같은 요청이 다시 와도 기존 결과를 반환하고, 다른 본문이면 409를 반환한다. 업무 저장과 `api_request` 결과를 한 DB 트랜잭션에서 함께 확정하거나 함께 취소한다. |
 | 준비 상태·감사 사건 | `health.py`, `audit.py`. 준비하지 못한 의존성을 드러내며 실패 기록을 한 줄의 `key=value`로 남긴다. 기본 access log는 끄고 원본 URL·토큰·본문·예외 원문을 감사 로그에 넣지 않는다. 2026-10-21 공통 오류 코드, 준비 검사 반환 실패, 모델 검사 원인과 재정리 요청 추적을 보완했다(DECISIONS §306). |
-| 비공개 파일 저장 | `storage.py`, `s3.py`. 서버가 객체 키를 만들고 실제 바이트의 형식·크기·해시와 마스킹 확인 근거를 확인한다. 업로드 전에 `storage_object` 장부에 기록해 S3 저장 뒤 DB 등록이 실패해도 남은 객체를 정리·재처리한다. 파일은 권한·저장 상태를 확인한 API가 직접 전달한다. `testing.py`는 시험 전용 가짜 저장소다. |
+| 비공개 파일 저장 | `storage.py`, `s3.py`. 서버가 객체 키를 만들고 실제 바이트의 형식·크기·해시와 마스킹 확인 근거를 확인한다. 업로드 전에 `storage_object` 장부에 기록해 S3 저장 뒤 DB 등록이 실패해도 남은 객체를 정리·재처리한다. 파일은 권한·저장 상태를 확인한 API가 직접 전달한다. `local_store.py`는 로컬 시연용 폴더 저장소로 같은 장부·보상·전달 규칙을 쓴다(DECISIONS §318). `testing.py`는 시험 전용 가짜 저장소다. |
 
 기능 담당자는 다음 순서로 연결한다.
 
@@ -2849,7 +2849,7 @@ uv run --no-sync python tools/db_check_privileges.py
 | `writer.put("file")` | 준비한 파일을 저장해 객체 키·버전·해시·크기·형식을 가진 `StoredObject` 반환. 모두 photo 행의 해당 열에 연결하고 파일 저장 실패를 성공으로 처리하지 않는다. |
 | `object_content_response(request, ref)` | 기능 행에서 만든 `StoredObjectRef`로 파일 응답 생성. `storage_status`도 기능 행에서 전달한다. 객체 키·버킷·URL을 사용자 응답에 직접 넣지 않는다. |
 
-합의할 내용은 사진 API의 `python-multipart` 의존성 추가 담당, photo 표의 객체 키·버전·해시·크기·형식·저장 상태 열, evidence 업로드 형식, 마스킹 근거의 관리 주체·조회 방식과 simulation 확인 규칙이다. evidence는 현재 조회만 지원하며 업로드 형식은 미정이다. 비공개 파일 또는 DB를 쓰는 근거 목록 검증기는 아직 연결하지 않았다. 현재 검증기는 컨텍스트·마스킹 상태·근거 ID만 받으므로, 근거가 실제 업로드 파일 또는 자료 묶음과 일치하는지 확인할 주체와 입력도 합의해야 한다. `not_required`와 simulation이라는 선언만으로 확인을 생략하지 않는다.
+합의할 내용은 사진 API의 `python-multipart` 의존성 추가 담당, photo 표의 객체 키·버전·해시·크기·형식·저장 상태 열, evidence 업로드 형식, 마스킹 근거의 관리 주체·조회 방식과 simulation 확인 규칙이다. evidence는 현재 조회만 지원하며 업로드 형식은 미정이다. 비공개 파일 또는 DB를 쓰는 근거 목록 검증기는 아직 연결하지 않았다. 현재 검증기는 컨텍스트·마스킹 상태·근거 ID만 받으므로, 근거가 실제 업로드 파일 또는 자료 묶음과 일치하는지 확인할 주체와 입력도 합의해야 한다. `not_required`와 simulation이라는 선언만으로 확인을 생략하지 않는다. 시험 기간의 예외는 공통 저장 설정의 `privacy_review: "trial_accept_all"`로만 켠다. 켜면 real·simulation 사진의 마스킹 확인을 빼고 통과마다 감사 사건을 남기며, 생략하거나 `null`인 기본값은 409다(DECISIONS §316). 형식·크기·해시 검사는 그대로다.
 
 저장 함수가 오류를 잡거나 준비한 파일 일부를 저장하지 않은 채 성공을 반환해도 공통 도구는 DB 확정 전에 거절한다. 사진 행과 `api_request` 성공 기록을 함께 취소하고 기존 장부로 남은 파일을 정리한다. `objects`에 전달한 모든 파일은 같은 저장 함수에서 각각 한 번씩 `writer.put()`으로 저장해야 한다.
 
@@ -2867,7 +2867,7 @@ uv run --no-sync python tools/db_check_privileges.py
 
 정수 변환 한도나 과도한 중첩으로 JSON 해석이 실패해도 기능 실행 전에 400으로 거절한다. 유한한 숫자 검사의 422와 실제 기능 내부 오류의 500은 유지한다. 오류 위치는 본문 모델과 라우트·의존성에 선언된 경로·쿼리·헤더·쿠키 이름 및 별칭으로 구분한다. 사용자 입력에서 임의 이름을 수집하지 않으며 미등록 키·입력값은 응답이나 감사 로그에 넣지 않는다.
 
-설치·토큰 설정·실행 명령은 [README의 공통 API 안내](../README.md#공통-api-로컬-실행과-확인)를 따른다. 기본 주소는 `127.0.0.1:8001`이며 현재 기능 라우터 목록은 비어 있다. `/api/v1/health`는 인증이 필요하고 DB 계정·공통 표를 실제 조회한다. DB 상태 조회의 SQL은 문장당 기본 5초로 제한해 잠금 중에도 실패를 보고한다. 이는 준비 상태 조회의 제한이며 업무 KPI나 재시도 기간이 아니다. S3·worker·model 연결이 없으면 `unknown`과 503을 반환한다. 실제 배포의 필수 의존성은 확인 후 설정하며 503을 없애기 위해 준비 상태를 임의로 바꾸지 않는다.
+설치·토큰 설정·실행 명령은 [README의 공통 API 안내](../README.md#공통-api-로컬-실행과-확인)를 따른다. 기본 주소는 `127.0.0.1:8001`이며 현재 등록된 기능 라우터는 아래 도로 상태 조회(`GET /api/v1/roads/status`) 하나다. `/api/v1/health`는 인증이 필요하고 DB 계정·공통 표를 실제 조회한다. DB 상태 조회의 SQL은 문장당 기본 5초로 제한해 잠금 중에도 실패를 보고한다. 이는 준비 상태 조회의 제한이며 업무 KPI나 재시도 기간이 아니다. S3·worker·model 연결이 없으면 `unknown`과 503을 반환한다. 실제 배포의 필수 의존성은 확인 후 설정하며 503을 없애기 위해 준비 상태를 임의로 바꾸지 않는다.
 
 `tests/test_api_common.py`, `test_api_auth.py`, `test_api_health.py`, `test_api_idempotency.py`가 공통 동작을 확인한다. `test_api_json_limits.py`와 `test_api_error_locations.py`는 파서 제한과 오류 위치 보존을 검사한다. `test_api_storage.py`는 파일 키·형식·크기·마스킹 관문과 권한 있는 전달을, `test_api_storage_s3.py`는 실제 접속 없이 S3 요청 인자와 오류 분류를 검사한다. `tools/test_api_postgres.py`는 별도 합성 시험 DB에서 실제 마이그레이션 권한을 적용하고 동시 요청·대기 초과·취소·재시작 후 재전송·데이터셋 격리와 파일 장부의 각 단계 장애·정리 실패·재처리를 검사한다. 업무 DB 연결 종료로 잠금이 풀린 뒤 정리가 먼저 끝나고 업로드가 늦게 완료되는 경우도 즉시 보상과 후속 재처리로 확인한다. 가짜 저장소와 Stubber 통과는 실제 S3 버킷·IAM 검증이 아니다. CI에도 별도 PostgreSQL 서비스 검사를 연결한다. `test_api_dependencies.py`는 선택 의존성 누락과 CI의 DB 검사 누락을 확인한다. 이 검증은 기능 API·S3·모델 통합, 현장 검증과 구분한다.
 
@@ -2878,7 +2878,7 @@ uv run --no-sync python tools/db_check_privileges.py
 | `tools/db_backup.py` (DECISIONS §307) | 실행 중인 Compose `db` 컨테이너 안의 `pg_dump`·`pg_dumpall --no-role-passwords`로 백업하고 manifest에 표별 행 수·내용 지문, 구조·소유자·권한, 계정 속성, 마이그레이션 번호를 남긴다. `restore-check`는 같은 이미지의 네트워크 없는 tmpfs 임시 DB에 복원해 대조한 뒤 지운다. 로컬 DB에서 마이그레이션 적용 전(표 3·행 2, 대조 56항목)과 적용 후(표 5·행 2)에 각각 통과했다. 1바이트 변조 백업은 복원 전 거부, 지문을 바꾼 manifest는 해당 표 이름으로 불일치를 보고했다. 원본 DB의 지문은 전 과정 뒤에도 같았다. uv 관리형 Python 3.9.25로도 실제 백업·복원을 통과했다. |
 | 기존 로컬 DB 마이그레이션 | 위 백업을 확인한 뒤 원본 작업폴더의 같은 마이그레이션·`.secrets`로 `afc9f701b31e → f27a539f0009`를 적용했다. 권한 검사 128개 통과, 기존 `api_request` 행(real 0·simulation 1)은 내용 지문까지 같고 바뀐 항목은 마이그레이션 번호와 새 `storage_object` 표 2개뿐이다. |
 | 기존 EC2 DB | 서버 기본 Python 3.9.25로 고정 배포 코드와 분리한 임시 사본을 실행해 백업(표 5·행 1)과 격리 복원 대조를 통과했다. 이어 서버를 재부팅해 Docker·DB 자동 기동(healthy)과 스냅숏 지문이 백업 시점과 같음을 확인했다. DB를 원래 중지 상태로 돌리고 임시 사본을 지운 뒤 서버를 중지했다(가동 약 9분). 백업 1건은 서버의 root 전용 `/opt/firelane/backups-verify-20261021`에 남겼다. |
-| `tools/api_tokens.py` (DECISIONS §308) | 기존 토큰 파일 형식·검증기로 시험 토큰을 발급·목록·폐기한다. 만료시각을 반드시 받고 원문은 새 파일에만 쓴다. 이번 코드의 API를 PC에서 실제 DB에 연결해 무인증 401, simulation 503(api·db ready), real 403, 폐기 뒤 401을 확인했고, 같은 이미지의 Linux 컨테이너에서도 401·503과 정상 종료(코드 0)를 확인했다. 시험 토큰 3개는 임시 토큰 파일에서 모두 폐기하고 원문 파일을 지웠으며 로그에 원문이 없었다. 원본 `.secrets/api_tokens.json`은 바꾸지 않았다(유효 토큰 0개). |
+| `tools/api_tokens.py` (DECISIONS §308) | 기존 토큰 파일 형식·검증기로 시험 토큰을 발급·목록·폐기한다. 만료시각을 반드시 받고 원문은 새 파일에만 쓴다. 이번 코드의 API를 PC에서 실제 DB에 연결해 무인증 401, simulation 503(api·db ready), real 403, 폐기 뒤 401을 확인했고, 같은 이미지의 Linux 컨테이너에서도 401·503과 정상 종료(코드 0)를 확인했다. 시험 토큰 3개는 임시 토큰 파일에서 모두 폐기하고 원문 파일을 지웠으며 로그에 원문이 없었다. 원본 `.secrets/api_tokens.json`은 바꾸지 않았다(유효 토큰 0개). 2026-10-22 이 PC의 토큰 파일에 팀원 4명(diyon13·gayeoniii·marscoolcat·wlsdnr052475)의 시험 토큰을 발급했다. 역할 reviewer, 데이터셋 real·simulation, 만료 2026-12-11 KST 끝(`15:00Z`)이며 원문은 `.secrets/clients/`에만 있다. |
 | `tools/infra_preflight.py`, API 시작 단계 안내 (DECISIONS §309) | 실행 전 점검이 원본 작업폴더 기준으로 유효 토큰 0개와 로컬 DB의 마이그레이션 지연을 찾아 위 적용으로 이어졌다. API는 시작 실패 단계를 이름과 해결 방법으로 알리고 원문·경로를 숨긴다. |
 | 같은 포트 중복 실행 차단 (DECISIONS §310) | Windows 실험에서 SO_REUSEADDR 서버 둘이 같은 `127.0.0.1` 포트에 함께 바인딩됨을 확인했다(#217 R11 원인). 수정 전 `serve.py` 두 번째 실행은 그대로 떴고, 수정 후에는 옛 서버(판 표시 없음)·같은 코드 서버를 구별해 시작하지 않았다. 공통 API도 PC와 Linux 컨테이너에서 기존 API를 식별해 두 번째 실행을 거부했다. 실험 프로세스는 직접 띄운 것만 종료했다. |
 | `tools/storage_reconcile.py` (DECISIONS §312) | 장부에 남은 미확정 파일을 기존 `reconcile()`로 다시 정리하는 운영자 명령이다. 기준 경과시간·개수를 매번 받고 `--dry-run`은 S3 없이 대상 수만 센다. 대상 조건은 `storage.py` 한 곳에 두어 `reconcile()`과 공유한다. 실제 로컬 DB에서 API 계정의 dry-run(real·simulation 각 0건)을 확인했고, 실제 PostgreSQL 회귀에서 세기 결과와 정리 대상의 일치·부분 인덱스 사용을 확인했다. 실제 S3 객체를 대상으로 한 이 명령의 실행은 하지 않았다. |
@@ -2889,6 +2889,24 @@ uv run --no-sync python tools/db_check_privileges.py
 **검토 후 보완 — 2026-10-21(미커밋).** 같은 날 코드 검토와 그 수정본의 재검토에서 팀원이 처음 연결할 때 막히거나 잘못 안내받는 문제를 고쳤다. ① `serve.py`가 GIS 웹과 3D 모드(둘 다 기본 8000)·다른 worktree의 서버를 "같은 코드"로 판정하던 것을 모드·폴더 지문으로 구분했다(DECISIONS §310). ② PC의 별도 AI Python에서 모델 검사가 `contracts` import 실패로 항상 `unavailable`이던 것을 정본 계약 파일을 경로로 읽게 고쳤다(§305). ③ 실행 전 점검이 `fire-lane` 고정 대신 `-p` 없는 Compose가 고르는 프로젝트 이름을 `docker compose config`에서 직접 받는다. 중간의 직접 `.env` 해석은 행 끝 주석·`export`·변수 치환을 다르게 읽어 버렸다(§309). ④ 백업 복원 확인이 임시 컨테이너 시작 실패·시간 초과 뒤에도 지우고 실제 제거 여부만 기록하며, 대조가 통과해도 제거를 확인하지 못하면 종료 코드 1과 삭제 명령을 낸다(§307). ⑤ 재처리에서 S3 삭제 실패가 있으면 `outcome=partial`·종료 코드 1이다(§312). ⑥ EC2 `aws_instance`에 `prevent_destroy`를 두고 Terraform은 담당자만 실행한다고 README에 적었다(§313). ⑦ 공통 API의 기존 서버 확인이 HTTP가 아닌 응답(`BadStatusLine`)과 끊긴 오류 본문에서 traceback 대신 포트 안내로 끝난다(§310).
 
 확인: 실제 프로세스로 웹 모드 `serve.py`가 쓰는 포트에 `--scene3d`를 실행하면 "다른 모드" 안내와 3D용 명령을 보여 주고 종료 코드 1로 멈췄다. 이 PC의 `photo-ai-venv`(저장소 패키지 없음)로 PYTHONPATH 없이 모델 검사를 실행하면 수정 전에는 출력 없이 종료 코드 1, 수정 후에는 고정 모델의 합성 입력 추론까지 마치고 `ready`였다(약 11.5초). 실제 Compose 5.2.0에서 `.env`의 행 끝 주석·`export`·변수 치환·따옴표와 셸 환경변수, 선택 구성의 필수 변수 누락에서도 점검이 Compose가 고른 이름을 그대로 받는 것을 확인했고 이 대조를 회귀 검사로 남겼다(Docker가 없으면 건너뜀). 공통 API의 포트 회귀 검사는 실제 소켓의 연결 리셋으로 수정 전 코드도 통과할 수 있어 예외를 직접 일으키도록 바꿨고, 수정 전 코드에서 5회 모두 실패함을 확인했다. Terraform 1.16.6으로 분리 사본의 `fmt`·`validate`와 기존 모의 검사 7개를 통과했으며 실제 서버 state의 plan은 실행하지 않았다. 전체 pytest는 2,619 통과·10 실패·167 건너뜀이었고, 그 뒤 포트 검사를 결정적으로 바꾼 `tests/test_api_cli.py` 41개를 다시 통과했다. 실패 10개는 수정 전 같은 커밋에서도 실패한 golden 지문 2개(하위 프로세스 출력의 cp949 해석)와 3D 촬영 저장 검사 8개(심볼릭 링크 권한 `WinError 1314`·동시 저장 간헐 실패)다. 백업·재처리 수정은 합성 docker·저장소 응답으로만 확인했고 실제 Docker·S3에서 실패 상황을 재현하지 않았다.
+
+**도로 상태 기준 표와 조회 — 2026-10-22(#250 1단계, DECISIONS §315, 미커밋).** 시스템 연결의 첫 DB 단계로 도로·차량을 DB에 넣고 차량별 현재 도로 상태를 공통 API로 읽게 했다. 분석 게시·사람 판단이 상태를 바꾸는 저장 경로는 아직 없어 모든 도로는 관측 없음(`missing`)이고, 화면(GIS·데모·3D)은 아직 이 API를 부르지 않는다.
+
+| 구성 | 내용 |
+| --- | --- |
+| 마이그레이션 `08cd76afdc45` | `real`·`simulation`에 03 §3.1·§3.2·§3.4·§3.19의 `road_node`·`road_segment`·`vehicle_profile`·`road_status`를 만든다. 실행·조회 계정은 조회만 가능하다. `road_status`의 분석 결과·기준 사진·사람 판단 열은 해당 표가 생길 때 외래키와 함께 추가한다. 상태가 한 번이라도 바뀌었으면(version > 0) 자동 되돌리기를 거절한다. |
+| `tools/db_load_roads.py` | 발행 `web/data/segments.geojson`(manifest sha256 일치 확인)의 1,290구간과 끝점 묶음 1,144노드, 판정 기준 차량 1대(`web/data/vehicle_spec.json`의 중형펌프차 2.5m, 팀 임시값 DECISIONS §317)를 두 스키마에 넣고 도로마다 1,290행의 상태를 만든다. 표 소유 계정(`firelane_migrator`)으로 접속하며, 같은 자료면 바꾸지 않고 다른 자료가 있으면 전체를 취소한다. `--dry-run`은 DB 없이 자료만 검사한다. |
+| `src/firelane_api/reads.py` | 기능 GET이 쓰는 공통 읽기 연결. 요청마다 `firelane_api` 계정의 READ ONLY 트랜잭션에서 인증한 데이터셋 스키마만 읽는다. 저장소 미설정·연결 실패는 빈 목록이 아니라 503이다. |
+| `src/firelane_api/features/roads.py` | 09 §4.1 항목을 모두 반환한다. 지금은 `ai_color`·폭·사람 판단·`has_cctv`가 null, `effective_passability=review_required`, `reason_code=no_observation`이다. 등록되지 않은 차량·도로 ID는 422, 도로 ID 지정은 한 번에 100개까지다. |
+
+```
+uv run --no-sync alembic upgrade head
+uv run --no-sync python tools/db_load_roads.py --dry-run
+uv run --no-sync python tools/db_load_roads.py
+uv run --no-sync python tools/db_check_privileges.py
+```
+
+확인: DB 없는 검사 28개(넣기 규칙·입력 검사·권한·503)와 실제 PostgreSQL 임시 DB 검사(기존 71개 포함 88개 통과: 두 스키마 넣기·재실행 무변경·충돌 시 전체 취소·조회 항목·쪽 나누기·데이터셋 분리·조회 무변경·제약·되돌리기 보호·두 계정 권한). 기존 로컬 `firelane` DB에는 아직 적용하지 않았다.
 
 아래 SQL과 세 가지 원칙은 이전 PostGIS 확장안의 기록이다. 현재 PostgreSQL의 실행 DDL이나 필수 PostGIS 구성으로 사용하지 않으며, `sources.yaml`을 자동으로 새 DDL로 변환한다는 계약도 확정하지 않았다.
 

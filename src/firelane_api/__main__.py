@@ -31,6 +31,7 @@ from firelane_api.auth import FileTokenRegistry
 from firelane_api.health import HealthService, postgres_probe
 from firelane_api.idempotency import PostgresIdempotencyExecutor
 from firelane_api.model_health import ModelReadinessProbe
+from firelane_api.reads import PostgresReadExecutor
 from firelane_api.storage import StorageUnavailable
 from firelane_api.storage_config import load_object_storage
 
@@ -42,7 +43,8 @@ STAGE_HINTS = {
     "token_file": "토큰 설정 파일(--token-file)이 없거나 형식이 틀립니다. "
                   "`python tools/api_tokens.py list --token-file <파일>`로 확인하세요.",
     "storage_config": "S3 설정 JSON의 값과 AWS 로그인·임시 인증·대상 계정을 확인하세요"
-                      "(README의 로컬 API의 S3 연결 준비).",
+                      "(README의 로컬 API의 S3 연결 준비). 로컬 폴더 설정이면 root가 이미 있는 "
+                      "절대 경로 폴더인지 확인하세요.",
     "app": "공통 앱 구성이 잘못됐습니다. 최근 추가한 기능 라우터가 api_router() 규칙을 따르는지 확인하세요.",
 }
 
@@ -233,6 +235,7 @@ def main(argv: list[str] | None = None) -> int:
             idempotency_executor=PostgresIdempotencyExecutor(
                 factory, claim_timeout_ms=args.idempotency_wait_ms,
             ),
+            read_executor=PostgresReadExecutor(factory),
             object_storage=storage,
         )
     except ValueError as exc:

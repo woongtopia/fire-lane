@@ -233,3 +233,78 @@ def test_repository_keeps_a_single_migration_head():
     assert infra_preflight.ROOT == root
     known, heads = infra_preflight.repository_revisions()
     assert known and len(heads) == 1, f"Alembic head가 {sorted(heads)}로 갈라졌다. down_revision을 정리하세요."
+
+
+LOCAL_STORAGE = {"backend": "local", "root": "/var/lib/firelane/objects",
+                 "max_bytes": {"photo": 1, "manifest": 1}, "privacy_review": "trial_accept_all"}
+
+
+def test_local_storage_option_checks_config_and_folder_without_aws(
+    repo, free_ports, capsys, monkeypatch, tmp_path_factory,
+):
+    # 로컬 시연용 사진 저장(DECISIONS §318). 크기 1은 이 시험의 조건이다.
+    folder = tmp_path_factory.mktemp("objects")
+    (repo / ".secrets" / "storage.local.json").write_text(json.dumps(LOCAL_STORAGE), encoding="utf-8")
+    monkeypatch.setenv("FIRELANE_LOCAL_OBJECTS_DIR", str(folder))
+    infra_preflight.main(["--with", "local-storage"], run=fake_docker())
+    out = capsys.readouterr().out
+    result = {fields["name"]: fields["status"] for fields in (
+        dict(part.split("=", 1) for part in line.split()[1:])
+        for line in out.splitlines() if line.startswith("event=preflight_check"))}
+    assert result["secret_local_storage_config"] == "pass"
+    assert result["env_local_objects_dir"] == "pass"
+    assert "secret_aws_credentials" not in result
+    assert str(folder) not in out  # 경로는 출력하지 않는다
+
+
+def test_local_storage_option_names_missing_config_and_folder(repo, free_ports, capsys, monkeypatch):
+    monkeypatch.delenv("FIRELANE_LOCAL_OBJECTS_DIR", raising=False)
+    assert infra_preflight.main(["--with", "local-storage"], run=fake_docker()) == 1
+    result = statuses(capsys)
+    assert result["secret_local_storage_config"] == "fail"
+    assert result["env_local_objects_dir"] == "fail"
+
+
+def test_local_photo_folder_inside_the_repository_is_refused(repo, free_ports, capsys, monkeypatch):
+    inside = repo / "objects"
+    inside.mkdir()
+    (repo / ".secrets" / "storage.local.json").write_text(json.dumps(LOCAL_STORAGE), encoding="utf-8")
+    monkeypatch.setenv("FIRELANE_LOCAL_OBJECTS_DIR", str(inside))
+    infra_preflight.main(["--with", "local-storage"], run=fake_docker())
+    assert statuses(capsys)["env_local_objects_dir"] == "fail"
+
+
+def test_local_config_in_the_s3_file_is_named(repo, free_ports, capsys):
+    (repo / ".secrets" / "storage.json").write_text(json.dumps(LOCAL_STORAGE), encoding="utf-8")
+    infra_preflight.main(["--with", "storage"], run=fake_docker())
+    assert statuses(capsys)["secret_storage_config"] == "fail"
+
+
+@pytest.mark.parametrize(("kind", "expected", "code"), [
+    ("same_code", "pass", 0),
+    (None, "warn", 0),          # 아직 안 켰다. 웹은 쓰고 촬영 저장만 502다.
+    ("other_code", "warn", 0),
+    ("other_folder", "warn", 0),
+    ("other_mode", "fail", 1),  # 촬영 요청이 3D 모드가 아닌 서버로 간다
+    ("unmarked", "fail", 1),
+    ("unknown", "fail", 1),
+])
+def test_scene3d_capture_option_checks_the_serve_py_that_receives_captures(
+    repo, free_ports, capsys, monkeypatch, kind, expected, code,
+):
+    import serve
+
+    calls = []
+    monkeypatch.setattr(serve, "find_existing_server", lambda port, mode: calls.append((port, mode)) or kind)
+    assert infra_preflight.main(["--with", "scene3d-capture"], run=fake_docker()) == code
+    assert statuses(capsys)["scene3d_capture_server"] == expected
+    assert calls == [(infra_preflight.SCENE3D_CAPTURE_PORT, "scene3d")]
+
+
+def test_scene3d_capture_server_is_not_checked_without_the_option(repo, free_ports, capsys, monkeypatch):
+    import serve
+
+    monkeypatch.setattr(serve, "find_existing_server", lambda *_: pytest.fail("선택하지 않은 3D 촬영 서버 확인"))
+    infra_preflight.main([], run=fake_docker())
+    assert "scene3d_capture_server" not in statuses(capsys)
+    assert infra_preflight.COMPOSE_FILES["scene3d-capture"] == "infra/web/compose.local-scene3d-capture.yml"

@@ -119,3 +119,49 @@ def test_ec2_overlay_uses_role_credentials_and_preserves_service_connections(con
     for name, service in ec2["services"].items():
         if name != "api":
             assert "storage_config" not in {item["source"] for item in service.get("secrets", [])}
+
+
+def local_storage_config(tmp_path, objects_dir):
+    docker = shutil.which("docker")
+    if docker is None:
+        pytest.skip("Compose 구성 검사에는 Docker CLI가 필요합니다.")
+    empty_env = tmp_path / "empty.env"
+    empty_env.write_text("", encoding="utf-8")
+    env = {key: value for key, value in os.environ.items() if not key.startswith((
+        "COMPOSE_", "FIRELANE_", "FIRE_LANE_", "AWS_",
+    ))}
+    env["FIRELANE_API_IDEMPOTENCY_WAIT_MS"] = "1000"  # 로컬 시험값
+    if objects_dir is not None:
+        env["FIRELANE_LOCAL_OBJECTS_DIR"] = str(objects_dir)
+    return subprocess.run(
+        [docker, "compose", "--env-file", str(empty_env), "-f", "docker-compose.yml",
+         "-f", "infra/api/compose.local-storage.yml", "--profile", "api", "config", "--format", "json"],
+        cwd=ROOT, env=env, capture_output=True, encoding="utf-8", timeout=30, check=False,
+    )
+
+
+def test_local_storage_overlay_mounts_the_folder_without_aws(tmp_path):
+    # 로컬 시연용 사진 저장(DECISIONS §318). 폴더 하나와 설정 파일만 API에 준다.
+    objects = tmp_path / "objects"
+    objects.mkdir()
+    result = local_storage_config(tmp_path, objects)
+    assert result.returncode == 0, "Docker Compose 구성 해석 실패"
+    config = json.loads(result.stdout)
+    api = config["services"]["api"]
+    assert api["environment"]["FIRELANE_STORAGE_CONFIG"] == "/run/secrets/local_storage_config"
+    assert not any(key.startswith("AWS_") for key in api["environment"])
+    assert {item["source"] for item in api["secrets"]} == {
+        "postgres_api_password", "api_tokens", "local_storage_config",
+    }
+    assert Path(config["secrets"]["local_storage_config"]["file"]) == ROOT / ".secrets" / "storage.local.json"
+    [mount] = api["volumes"]
+    assert (mount["type"], mount["target"]) == ("bind", "/var/lib/firelane/objects")
+    assert Path(mount["source"]) == objects and not mount.get("read_only")
+    for name in ("web", "db"):
+        assert "local_storage_config" not in {item["source"] for item in
+                                              config["services"][name].get("secrets", [])}
+
+
+def test_local_storage_overlay_requires_the_folder_variable(tmp_path):
+    result = local_storage_config(tmp_path, None)
+    assert result.returncode != 0 and "FIRELANE_LOCAL_OBJECTS_DIR" in result.stderr

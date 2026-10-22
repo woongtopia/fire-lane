@@ -3,7 +3,9 @@
 
     uv run --no-sync python tools/infra_preflight.py                    # 기본 API·DB·웹
     uv run --no-sync python tools/infra_preflight.py --with storage     # PC의 S3 연결 포함
+    uv run --no-sync python tools/infra_preflight.py --with local-storage   # 로컬 시연용 사진 폴더
     uv run --no-sync python tools/infra_preflight.py --with ai          # 선택형 AI 모델 포함
+    uv run --no-sync python tools/infra_preflight.py --with scene3d-capture  # 웹의 3D 촬영 저장 전달
     uv run --no-sync python tools/infra_preflight.py --check-db
 
 Compose 프로젝트 이름은 -p 없는 `docker compose`가 쓸 이름을 Compose에게 직접 묻는다
@@ -14,19 +16,21 @@ Compose 프로젝트 이름은 -p 없는 `docker compose`가 쓸 이름을 Compo
 뒤에야 알려 준다. 이 도구는 그 전에 무엇이 빠졌는지와 고치는 방법을 한 번에 보여 준다.
 
     docker      Docker 엔진 응답, 선택한 Compose 파일 조합의 해석
-    secrets     DB 비밀번호 파일 형식, 토큰 파일 검증과 유효 토큰 수, S3 설정 형식·임시 인증 파일
-    env         대기 상한(FIRELANE_API_IDEMPOTENCY_WAIT_MS)·AI 모델 경로
+    secrets     DB 비밀번호 파일 형식, 토큰 파일 검증과 유효 토큰 수, S3·로컬 저장 설정 형식·임시 인증 파일
+    env         대기 상한(FIRELANE_API_IDEMPOTENCY_WAIT_MS)·AI 모델 경로·로컬 사진 폴더
     ports       API·웹·DB 포트를 누가 쓰는지(같은 프로젝트 컨테이너/다른 프로그램, #217 R11)
+    scene3d     (--with scene3d-capture) 촬영 요청을 받을 serve.py --scene3d 8011 실행 여부
     state       프로젝트 컨테이너 상태, 기존 DB 볼륨 존재
     db          (--check-db) 조회 전용 계정으로 적용된 마이그레이션과 저장소 최신 번호 대조
 
 비밀번호·토큰·키 값과 경로의 내용은 출력하지 않는다. 기존 검증 함수(db_config,
-TokenRegistry, storage_config, segment_photo)를 재사용하며 별도 규칙을 만들지 않는다.
+TokenRegistry, storage_config, segment_photo, serve)를 재사용하며 별도 규칙을 만들지 않는다.
 stdout은 한 줄 key=value 사건, stderr는 사람이 읽는 안내다. FAIL이 있으면 1을 반환한다.
 
 IN    .secrets/, Docker, 환경변수, (--check-db) 로컬 PostgreSQL
 OUT   점검 결과(stdout 사건·stderr 안내)
-PARAM DEFAULT_PORTS(API·웹·DB의 로컬 기본 포트, docker-compose.yml과 같음)
+PARAM DEFAULT_PORTS(API·웹·DB의 로컬 기본 포트, docker-compose.yml과 같음),
+      SCENE3D_CAPTURE_PORT(3D 촬영 저장 전달 포트, infra/web/scene3d-capture.local.conf와 같음)
 """
 from __future__ import annotations
 
@@ -58,10 +62,14 @@ ROOT = Path(__file__).resolve().parents[1]
 SECRETS = ROOT / ".secrets"
 COMPOSE_FILES = {
     "storage": "infra/api/compose.storage.yml",
+    "local-storage": "infra/api/compose.local-storage.yml",
     "ai": "infra/api/compose.ai.yml",
+    "scene3d-capture": "infra/web/compose.local-scene3d-capture.yml",
 }
 # docker-compose.yml의 로컬 기본 공개 포트. API는 FIRELANE_API_PORT로 바꿀 수 있다.
 DEFAULT_PORTS = {"api": 8001, "web": 8080, "db": 15432}
+# infra/web/scene3d-capture.local.conf가 3D 촬영 요청을 넘기는 serve.py --scene3d 포트.
+SCENE3D_CAPTURE_PORT = 8011
 PASS, WARN, FAIL, SKIP = "pass", "warn", "fail", "skip"
 
 
@@ -160,6 +168,8 @@ def check_secrets(report: Report, extras: list[str], now: datetime) -> None:
     check_tokens(report, SECRETS / "api_tokens.json", now)
     if "storage" in extras:
         check_storage(report)
+    if "local-storage" in extras:
+        check_local_storage(report)
 
 
 def check_tokens(report: Report, path: Path, now: datetime) -> None:
@@ -195,7 +205,11 @@ def check_storage(report: Report) -> None:
                    ".secrets/storage.json이 없거나 값이 비어 있습니다(제한값 null 포함). "
                    "README의 로컬 API의 S3 연결 준비 표대로 채우세요.")
     else:
-        if settings.profile_name is None:
+        if getattr(settings, "backend", None) == "local":
+            report.add("secret_storage_config", FAIL, "local_config_in_s3_file",
+                       ".secrets/storage.json은 S3 설정 자리입니다. 로컬 폴더 설정은 "
+                       ".secrets/storage.local.json에 두고 --with local-storage로 실행하세요.")
+        elif settings.profile_name is None:
             report.add("secret_storage_config", FAIL, "ec2_profile_on_pc",
                        "PC용 S3 설정에 profile_name이 null입니다. PC는 제한 역할 프로필 이름을 씁니다.")
         else:
@@ -213,6 +227,24 @@ def check_storage(report: Report) -> None:
                    f"임시 인증 파일 있음(만든 지 {age_h:.1f}시간). 만료됐으면 다시 내보내세요.")
 
 
+def check_local_storage(report: Report) -> None:
+    """로컬 시연용 사진 저장 설정(DECISIONS §318). AWS 인증 파일은 보지 않는다."""
+    from firelane_api.storage_config import read_storage_settings
+
+    try:
+        settings = read_storage_settings(SECRETS / "storage.local.json")
+    except ValueError:
+        settings = None
+    if getattr(settings, "backend", None) != "local":
+        report.add("secret_local_storage_config", FAIL, "missing_or_invalid",
+                   ".secrets/storage.local.json이 없거나 값이 비어 있습니다(제한값 null 포함). "
+                   "infra/api/storage.local.example.json을 복사해 크기 상한을 채우세요.")
+        return
+    trial = "시험 기간 마스킹 예외 켬(DECISIONS §316)" if settings.privacy_review else "사진 저장은 409"
+    report.add("secret_local_storage_config", PASS, "format_ok",
+               f"로컬 저장 설정 형식 확인(컨테이너 폴더 {settings.root}, {trial})")
+
+
 def check_env(report: Report, extras: list[str]) -> None:
     wait = os.environ.get("FIRELANE_API_IDEMPOTENCY_WAIT_MS", "")
     if not wait.strip():
@@ -225,6 +257,16 @@ def check_env(report: Report, extras: list[str]) -> None:
         report.add("env_idempotency_wait", PASS, "set", f"대기 상한 {int(wait)}ms(로컬 시험값)")
     if "ai" in extras:
         check_model(report, os.environ.get("FIRELANE_AI_MODEL_DIR", ""))
+    if "local-storage" in extras:
+        folder = os.environ.get("FIRELANE_LOCAL_OBJECTS_DIR", "")
+        if not folder.strip() or not Path(folder).is_absolute() or not Path(folder).is_dir():
+            report.add("env_local_objects_dir", FAIL, "missing",
+                       "FIRELANE_LOCAL_OBJECTS_DIR에 저장소 밖의 이미 있는 절대 경로 폴더를 지정하세요.")
+        elif ROOT == Path(folder).resolve() or ROOT in Path(folder).resolve().parents:
+            report.add("env_local_objects_dir", FAIL, "inside_repository",
+                       "사진 폴더가 저장소 안에 있습니다. 사진을 커밋하지 않도록 저장소 밖 폴더를 쓰세요.")
+        else:
+            report.add("env_local_objects_dir", PASS, "set", "로컬 사진 폴더 있음(경로는 출력하지 않음)")
 
 
 def check_model(report: Report, model_dir: str) -> None:
@@ -274,6 +316,30 @@ def check_ports(report: Report, run: Callable, project: str | None, docker_ok: b
             report.add(f"port_{service}", WARN, "used_by_other_program",
                        f"127.0.0.1:{port}을 Docker 밖의 프로그램이 사용 중입니다(옛 개발 서버일 수 있음, #217 R11). "
                        f"Get-NetTCPConnection -LocalPort {port} -State Listen으로 확인하고 임의로 종료하지 마세요.")
+
+
+def check_scene3d_capture(report: Report) -> None:
+    """3D 촬영 요청을 넘겨받을 serve.py --scene3d가 이 PC에서 실행 중인가(DECISIONS §320)."""
+    import serve
+
+    port = SCENE3D_CAPTURE_PORT
+    kind = serve.find_existing_server(port, "scene3d")
+    start = f"uv run --no-sync python tools/serve.py --scene3d {port}"
+    if kind == "same_code":
+        report.add("scene3d_capture_server", PASS, "running",
+                   f"127.0.0.1:{port}에서 이 폴더의 serve.py --scene3d 실행 중")
+    elif kind is None:
+        report.add("scene3d_capture_server", WARN, "not_running",
+                   f"127.0.0.1:{port}에 serve.py --scene3d가 없어 3D 촬영 저장만 502가 됩니다. "
+                   f"별도 터미널에서 {start}를 실행하세요.")
+    elif kind in {"other_code", "other_folder"}:
+        report.add("scene3d_capture_server", WARN, kind,
+                   f"127.0.0.1:{port}의 serve.py --scene3d가 다른 코드·폴더입니다. 그 서버를 Ctrl+C로 끈 뒤 "
+                   f"이 폴더에서 {start}를 실행하세요.")
+    else:
+        report.add("scene3d_capture_server", FAIL, kind,
+                   f"127.0.0.1:{port}을 serve.py --scene3d가 아닌 프로그램이 사용 중이라 3D 촬영 요청이 그쪽으로 "
+                   f"갑니다. 임의로 종료하지 말고 용도를 확인하세요(Get-NetTCPConnection -LocalPort {port} -State Listen).")
 
 
 def check_state(report: Report, run: Callable, project: str) -> None:
@@ -364,6 +430,8 @@ def main(argv: list[str] | None = None, *, run: Callable = _run) -> int:
     check_secrets(report, args.extras, now)
     check_env(report, args.extras)
     check_ports(report, run, project, docker_ok)
+    if "scene3d-capture" in args.extras:
+        check_scene3d_capture(report)
     if docker_ok and project:
         check_state(report, run, project)
     if args.check_db:

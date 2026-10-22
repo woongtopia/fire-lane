@@ -245,6 +245,8 @@ measurement_input은 `reference_width_m`(유한한 양수), `reference_source`(g
 
 manual_judgment는 없으면 null, 있으면 judgment_id·decision·status·reason·created_at·based_on_analysis_result_id를 포함한다. ai_color는 원본 분석 색상이고 effective_passability는 유효한 사람 판단을 반영한 passable/impassable/review_required다. 사용자 화면에는 AI 근거와 사람이 바꾼 판단을 함께 표시한다.
 
+등록되지 않은 vehicle_profile_id·road_segment_id는 422 invalid_input이며 오류 위치는 `query.<이름>`이다. road_segment_id는 한 번에 100개까지, 비어 있거나 중복된 값은 422다. 목록은 road_segment_id 순서이고 next_cursor는 그대로 다시 보내는 불투명 값이다. 2026-10-22 1단계 구현은 분석·판단 표가 없어 모든 항목이 observation_state=missing, effective_passability=review_required, reason_code=no_observation이며 has_cctv는 카메라 표 전까지 null이다(DECISIONS §315).
+
 새 분석 게시 시 사람 판단을 자동으로 유지하지 않고 needs_review로 전환하는 방식을 초기 상세 설계안으로 둔다. 재검토 전 적용 방식·시간 만료·추가 승인 정책은 팀 확인 항목이다. 현재 판정 조건이 미정이거나 자료가 부족하면 review_required이며 임의의 초록을 만들지 않는다.
 
 ### 4.2 POST /control-sessions

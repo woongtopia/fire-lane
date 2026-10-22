@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import traceback
 from datetime import UTC, datetime, timedelta
 
@@ -170,3 +171,74 @@ def test_invalid_input_values_are_not_in_displayed_exception(settings, tmp_path)
         storage_config.load_object_storage(write_settings(tmp_path, settings), no_db)
     assert str(caught.value) == "S3 connection settings are invalid"
     assert secret not in "".join(traceback.format_exception(caught.value))
+
+
+# ── 시험 기간 마스킹 예외(DECISIONS §316) ──────────────────────────────
+
+
+def png_bytes(color=(1, 2, 3)) -> bytes:
+    import io
+
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (8, 6), color).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def dataset_context(dataset):
+    return RequestContext(Principal(
+        actor_id="synthetic-operator", role="operator", datasets=frozenset({"real", "simulation"}),
+        expires_at=datetime.now(UTC) + timedelta(hours=1), token_id="synthetic-token",
+    ), dataset)
+
+
+@pytest.mark.parametrize("dataset", ["real", "simulation"])
+def test_trial_setting_accepts_every_photo_and_records_it(settings, tmp_path, monkeypatch, caplog,
+                                                          dataset):
+    settings["max_bytes"] = {"photo": 4096, "manifest": 2}
+    settings["privacy_review"] = "trial_accept_all"
+    monkeypatch.setattr(storage_config, "s3_client_from_environment", lambda **_: object())
+    storage = storage_config.load_object_storage(write_settings(tmp_path, settings), no_db)
+    with caplog.at_level(logging.INFO, logger="firelane_api.audit"):
+        for content, status in ((png_bytes(), "masked"), (png_bytes((9, 9, 9)), "not_required")):
+            prepared = storage.prepare_photo(dataset_context(dataset), content, masking_status=status,
+                                             privacy_review_ref="any-review-ref")
+            assert prepared.size_bytes == len(content)
+    events = [record.getMessage() for record in caplog.records
+              if "event=privacy_review" in record.getMessage()]
+    assert len(events) == 2
+    assert all("outcome=trial_accepted" in line and f"dataset={dataset}" in line for line in events)
+
+
+def test_trial_setting_still_checks_declarations_and_file_content(settings, tmp_path, monkeypatch):
+    settings["max_bytes"] = {"photo": 4096, "manifest": 2}
+    settings["privacy_review"] = "trial_accept_all"
+    monkeypatch.setattr(storage_config, "s3_client_from_environment", lambda **_: object())
+    storage = storage_config.load_object_storage(write_settings(tmp_path, settings), no_db)
+    for status, ref, code in (("unknown", "r", "invalid_input"), ("masked", "", "invalid_input")):
+        with pytest.raises(ApiError) as caught:
+            storage.prepare_photo(operator_context(), png_bytes(), masking_status=status,
+                                  privacy_review_ref=ref)
+        assert caught.value.code == code
+    with pytest.raises(ApiError) as caught:
+        storage.prepare_photo(operator_context(), b"not an image", masking_status="masked",
+                              privacy_review_ref="r")
+    assert caught.value.code == "unsupported_media_type"
+
+
+@pytest.mark.parametrize("value", ["accept_everything", True, "", "TRIAL_ACCEPT_ALL"])
+def test_unknown_privacy_review_values_fail_before_client_creation(settings, tmp_path, value):
+    settings["privacy_review"] = value
+    with pytest.raises(ValueError, match=r"^S3 connection settings are invalid$"):
+        storage_config.load_object_storage(write_settings(tmp_path, settings), no_db)
+
+
+def test_explicit_null_keeps_photos_closed(settings, tmp_path, monkeypatch):
+    settings["privacy_review"] = None
+    monkeypatch.setattr(storage_config, "s3_client_from_environment", lambda **_: object())
+    storage = storage_config.load_object_storage(write_settings(tmp_path, settings), no_db)
+    with pytest.raises(ApiError) as caught:
+        storage.prepare_photo(operator_context(), png_bytes(), masking_status="masked",
+                              privacy_review_ref="r")
+    assert (caught.value.code, caught.value.status_code) == ("policy_unresolved", 409)

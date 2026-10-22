@@ -1,4 +1,5 @@
-"""실제 PostgreSQL에서 중복 요청·복구와 파일 저장 장부·보상 처리를 검사한다.
+"""실제 PostgreSQL에서 중복 요청·복구와 파일 저장 장부·보상 처리, 도로 상태 기준 표와
+GET /roads/status(#250 1단계)를 검사한다.
 
 합성 자료만 사용하는 별도 DB 전용이다. 파일 저장소는 시험 전용 MemoryObjectStore이며
 실제 S3 권한·암호화 검증이 아니다.
@@ -47,6 +48,8 @@ from firelane_api.idempotency import (
     canonical_json,
     execute_idempotent,
 )
+from firelane_api.local_store import LocalObjectStore
+from firelane_api.reads import PostgresReadExecutor
 from firelane_api.routing import api_router
 from firelane_api.storage import (
     ObjectStat,
@@ -61,6 +64,8 @@ from firelane_api.validation import RequestModel
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS = ("real", "simulation", "firelane_meta")
 OPERATION = "POST /api/v1/test-resources"
+ROAD_MIGRATION = "08cd76afdc45_create_road_status_base_tables.py"
+ROAD_TABLES = ("road_status", "road_segment", "road_node", "vehicle_profile")
 
 
 @dataclass(frozen=True)
@@ -109,7 +114,8 @@ def pg_database():
                     with Operations.context(MigrationContext.configure(connection)):
                         for name in ("eb65b28d537d_create_api_request_tables.py",
                                      "afc9f701b31e_grant_runtime_role_privileges.py",
-                                     "f27a539f0009_create_storage_object_tables.py"):
+                                     "f27a539f0009_create_storage_object_tables.py",
+                                     ROAD_MIGRATION):
                             runpy.run_path(str(ROOT / "migrations" / "versions" / name))["upgrade"]()
             finally:
                 engine.dispose()
@@ -137,6 +143,9 @@ def pg(pg_database):
         for schema in ("real", "simulation"):
             for table in ("api_request", "test_resource", "test_photo", "storage_object"):
                 admin.execute(sql.SQL("TRUNCATE TABLE {}").format(sql.Identifier(schema, table)))
+            # 외래키로 묶인 도로 기준 표는 한 문장으로 함께 비운다.
+            admin.execute(sql.SQL("TRUNCATE TABLE {}").format(
+                sql.SQL(", ").join(sql.Identifier(schema, table) for table in ROAD_TABLES)))
     return pg_database
 
 
@@ -671,6 +680,23 @@ def test_db_failure_after_upload_removes_object_then_same_key_retry_succeeds(pg)
     assert len(store.objects) == 1
 
 
+def test_local_folder_store_runs_the_same_ledger_flow(pg, tmp_path):
+    """로컬 시연용 폴더 저장소(DECISIONS §318)도 같은 장부·확인·실패 보상 흐름을 탄다."""
+    store = LocalObjectStore(tmp_path)
+    failed = post_photo(photo_app(pg, store, save=fail_after_upload))
+    assert failed.status_code == 500
+    [(_, _, state, reason, attempts, *_)] = ledger_rows(pg)
+    assert (state, reason, attempts) == ("discarded", "registration_failed", 1)
+    assert not (tmp_path / "real" / "photo").exists() or not any((tmp_path / "real" / "photo").iterdir())
+
+    stored = post_photo(photo_app(pg, store))
+    assert stored.status_code == 201
+    [_, (key, kind, state, _, _, version, *_)] = ledger_rows(pg)
+    assert (kind, state, version) == ("photo", "linked", None)
+    assert (tmp_path / key).read_bytes() == png() and key not in stored.text
+    assert photo_rows(pg)[0][1:] == (key, hashlib.sha256(png()).hexdigest())
+
+
 class MismatchedStore(MemoryObjectStore):
     """업로드 뒤 확인한 해시가 다른 저장소(전송 중 손상·잘못된 저장)."""
 
@@ -1078,6 +1104,7 @@ def test_privilege_tool_checks_match_migrated_grants_and_leave_no_probes(pg, sch
         PROBE_KEY,
         PROBE_WHERE,
         STORAGE_PROBE_SUFFIX,
+        road_table_checks,
         run_check,
         storage_table_checks,
         table_checks,
@@ -1086,7 +1113,8 @@ def test_privilege_tool_checks_match_migrated_grants_and_leave_no_probes(pg, sch
     dsn = pg.api_dsn if role == API_ROLE else pg.readonly_dsn
     with psycopg.connect(dsn, autocommit=True) as connection:
         with connection.transaction(force_rollback=True):
-            checks = table_checks(role, schema) + storage_table_checks(role, schema)
+            checks = (table_checks(role, schema) + storage_table_checks(role, schema)
+                      + road_table_checks(role, schema))
             for name, expect, statement, params, keep in checks:
                 result, rows = run_check(connection, statement, params, keep)
                 ok = (result, rows) == ("ok", 1) if expect == "allow" else result == DENIED
@@ -1118,3 +1146,223 @@ def test_ledger_constraints_reject_inconsistent_rows(pg, key, kind, state, reaso
                 size_bytes, sha256, state, reason_code, created_by, request_id, created_at, updated_at)
                 VALUES (%s, %s, 'image/png', 1, %s, %s, %s, 'a', 'r', now(), now())""",
                           (key, kind, "b" * 64, state, reason))
+
+
+# ── 도로 상태 기준 표와 GET /roads/status(#250 1단계, DECISIONS §315) ──────────
+
+ROAD_TOKEN = "synthetic-road-token"
+ROAD_HEADERS = {"Authorization": f"Bearer {ROAD_TOKEN}", "X-Dataset-Id": "real"}
+TEAM_VEHICLE = "vehicle-midsize-pumper-team-v1"
+STATUS_KEYS = {
+    "road_segment_id", "vehicle_profile_id", "version", "observation_state", "has_cctv",
+    "captured_at", "updated_at", "analysis_result_id", "ai_color", "raw_free_width_m",
+    "free_width_m", "manual_judgment", "effective_passability", "reason_code",
+}
+
+
+@pytest.fixture(scope="module")
+def road_source():
+    """실제 발행 GIS와 3D 소방차 프로필. 파일 읽기·좌표 변환은 모듈에서 한 번만 한다."""
+    from db_load_roads import build_network, read_vehicles  # tools/
+
+    return build_network(), read_vehicles()
+
+
+def load_roads(pg, road_source, schemas=("real", "simulation"), vehicles=None):
+    from db_load_roads import load  # tools/
+
+    network, profiles = road_source
+    with psycopg.connect(pg.admin_dsn) as admin:
+        return load(admin, network, vehicles or profiles, schemas)
+
+
+def road_counts(pg, schema="real"):
+    with psycopg.connect(pg.admin_dsn) as admin:
+        return {table: admin.execute(sql.SQL("SELECT count(*) FROM {}").format(
+            sql.Identifier(schema, table))).fetchone()[0] for table in ROAD_TABLES}
+
+
+def road_client(pg, *, role="viewer", datasets=("real", "simulation")):
+    registry = TokenRegistry.from_config({"tokens": [{
+        "token_id": ROAD_TOKEN, "actor_id": "viewer-a", "role": role,
+        "token_sha256": hashlib.sha256(ROAD_TOKEN.encode()).hexdigest(),
+        "datasets": list(datasets),
+        "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
+    }]})
+    reader = PostgresReadExecutor(lambda: psycopg.connect(pg.api_dsn))
+    return TestClient(create_app(token_registry=registry, read_executor=reader))
+
+
+def get_status(client, headers=None, **params):
+    return client.get("/api/v1/roads/status", params=params, headers=headers or ROAD_HEADERS)
+
+
+def test_road_loader_fills_both_datasets_and_rerun_changes_nothing(pg, road_source):
+    network, vehicles = road_source
+    first = load_roads(pg, road_source)
+    assert {(schema, table, outcome) for schema, table, outcome, _ in first} == {
+        (schema, table, "inserted") for schema in ("real", "simulation")
+        for table in ("road_node", "road_segment", "vehicle_profile", "road_status")}
+    expected = {"road_node": len(network.nodes), "road_segment": len(network.segments),
+                "vehicle_profile": 1, "road_status": len(network.segments)}
+    assert road_counts(pg) == road_counts(pg, "simulation") == expected
+    assert expected["road_segment"] == 1290
+
+    again = load_roads(pg, road_source)
+    assert {outcome for _, _, outcome, _ in again} == {"unchanged"}
+    with psycopg.connect(pg.admin_dsn) as admin:
+        assert admin.execute(
+            "SELECT id, input_width_m, width_basis FROM real.vehicle_profile ORDER BY id"
+        ).fetchall() == [(v[0], v[2], "unknown") for v in vehicles]
+        assert admin.execute("""SELECT count(*) FROM real.road_segment
+            WHERE direction <> 'both' OR from_node_id = to_node_id""").fetchone() == (0,)
+        assert admin.execute("""SELECT count(*) FROM real.road_status
+            WHERE version <> 0 OR latest_input_sequence <> 0 OR observation_state <> 'missing'""").fetchone() == (0,)
+
+
+def test_road_loader_refuses_different_rows_and_rolls_back_every_dataset(pg, road_source):
+    from db_load_roads import LoadConflict  # tools/
+
+    _, vehicles = road_source
+    renamed = [(vehicles[0][0], "다른 이름", *vehicles[0][2:]), *vehicles[1:]]
+    load_roads(pg, road_source, schemas=("simulation",), vehicles=renamed)
+    with pytest.raises(LoadConflict):
+        load_roads(pg, road_source)
+    # real을 먼저 채웠더라도 simulation 충돌로 같은 트랜잭션 전체가 취소된다.
+    assert set(road_counts(pg).values()) == {0}
+    with psycopg.connect(pg.admin_dsn) as admin:
+        assert admin.execute("SELECT name FROM simulation.vehicle_profile WHERE id = %s",
+                             (vehicles[0][0],)).fetchone() == ("다른 이름",)
+
+
+def test_road_status_returns_spec_fields_and_pages_by_road_id(pg, road_source):
+    load_roads(pg, road_source, schemas=("real",))
+    client = road_client(pg)
+    first = get_status(client, vehicle_profile_id=TEAM_VEHICLE, limit=2)
+    assert first.status_code == 200
+    body = first.json()
+    assert len(body["items"]) == 2 and body["next_cursor"]
+    item = body["items"][0]
+    assert set(item) == STATUS_KEYS
+    assert item | {"road_segment_id": None, "updated_at": None} == {
+        "road_segment_id": None, "vehicle_profile_id": TEAM_VEHICLE, "version": 0,
+        "observation_state": "missing", "has_cctv": None, "captured_at": None, "updated_at": None,
+        "analysis_result_id": None, "ai_color": None, "raw_free_width_m": None, "free_width_m": None,
+        "manual_judgment": None, "effective_passability": "review_required",
+        "reason_code": "no_observation",
+    }
+    assert item["updated_at"].endswith("Z")
+
+    seen, cursor = [], None
+    while True:
+        page = get_status(client, vehicle_profile_id=TEAM_VEHICLE, limit=100,
+                          **({"cursor": cursor} if cursor else {})).json()
+        seen += [row["road_segment_id"] for row in page["items"]]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+    network, _ = road_source
+    assert seen == sorted(segment[0] for segment in network.segments)
+    assert seen[:2] == [row["road_segment_id"] for row in body["items"]]
+
+
+def test_road_status_filters_known_roads_and_rejects_unknown_ids(pg, road_source):
+    load_roads(pg, road_source, schemas=("real",))
+    network, _ = road_source
+    roads = [network.segments[5][0], network.segments[0][0]]
+    client = road_client(pg)
+    response = get_status(client, vehicle_profile_id=TEAM_VEHICLE, road_segment_id=roads)
+    assert response.status_code == 200
+    assert [row["road_segment_id"] for row in response.json()["items"]] == sorted(roads)
+    unknown_road = get_status(client, vehicle_profile_id=TEAM_VEHICLE, road_segment_id=[roads[0], "DM-NOPE"])
+    assert unknown_road.status_code == 422
+    assert "query.road_segment_id" in unknown_road.json()["error"]["fields"]
+    unknown_vehicle = get_status(client, vehicle_profile_id="no-such-truck")
+    assert unknown_vehicle.status_code == 422
+    assert unknown_vehicle.json()["error"]["fields"] == {"query.vehicle_profile_id": "등록되지 않은 차량입니다."}
+
+
+def test_road_status_reads_only_the_authorized_dataset(pg, road_source):
+    load_roads(pg, road_source, schemas=("real",))
+    simulation = {**ROAD_HEADERS, "X-Dataset-Id": "simulation"}
+    # 가상 데이터셋에는 아직 자료가 없다. 실제 데이터셋의 차량을 가져다 보여 주지 않는다.
+    assert get_status(road_client(pg), simulation, vehicle_profile_id=TEAM_VEHICLE).status_code == 422
+    denied = get_status(road_client(pg, datasets=("real",)), simulation, vehicle_profile_id=TEAM_VEHICLE)
+    assert denied.status_code == 403
+    assert get_status(road_client(pg, role="worker"), vehicle_profile_id=TEAM_VEHICLE).status_code == 403
+
+
+def test_road_status_read_creates_and_changes_no_rows(pg, road_source):
+    load_roads(pg, road_source, schemas=("real",))
+
+    def snapshot():
+        with psycopg.connect(pg.admin_dsn) as admin:
+            return (road_counts(pg), admin.execute(
+                "SELECT max(version), max(updated_at) FROM real.road_status").fetchone())
+
+    before = snapshot()
+    assert get_status(road_client(pg), vehicle_profile_id=TEAM_VEHICLE, limit=100).status_code == 200
+    assert snapshot() == before
+
+
+@pytest.mark.parametrize("statement", [
+    "INSERT INTO real.road_node (id, latitude) VALUES ('n9', 91)",
+    "INSERT INTO real.road_segment (id, from_node_id, to_node_id, length_m, direction) "
+    "VALUES ('s9', 'n1', 'n1', 1, 'both')",
+    "INSERT INTO real.road_segment (id, from_node_id, to_node_id, length_m, direction) "
+    "VALUES ('s9', 'n1', 'n2', 'NaN', 'both')",
+    "INSERT INTO real.road_segment (id, from_node_id, to_node_id, length_m, direction) "
+    "VALUES ('s9', 'n1', 'n2', 1, 'reverse')",
+    "INSERT INTO real.road_segment (id, from_node_id, to_node_id, length_m, direction, reference_width_m) "
+    "VALUES ('s9', 'n1', 'n2', 1, 'both', 0)",
+    "INSERT INTO real.vehicle_profile (id, name, width_basis) VALUES ('v9', 'x', 'guess')",
+    "INSERT INTO real.vehicle_profile (id, name, width_basis, input_width_m) "
+    "VALUES ('v9', 'x', 'unknown', 'Infinity')",
+    "INSERT INTO real.road_status (road_segment_id, vehicle_profile_id, observation_state) "
+    "VALUES ('s1', 'v1', 'green')",
+    "INSERT INTO real.road_status (road_segment_id, vehicle_profile_id, observation_state, version) "
+    "VALUES ('s1', 'v1', 'missing', -1)",
+])
+def test_road_constraints_reject_invalid_rows(pg, statement):
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("INSERT INTO real.road_node (id) VALUES ('n1'), ('n2')")
+        admin.execute("""INSERT INTO real.road_segment (id, from_node_id, to_node_id, length_m, direction)
+            VALUES ('s1', 'n1', 'n2', 1, 'both')""")
+        admin.execute("INSERT INTO real.vehicle_profile (id, name, width_basis) VALUES ('v1', 'x', 'unknown')")
+        with pytest.raises(psycopg.errors.CheckViolation):
+            admin.execute(statement)
+
+
+def test_road_migration_downgrade_keeps_changed_status_then_recreates(pg, road_source):
+    """상태가 바뀐 기록이 있으면 지우지 않는다. 기준 자료뿐이면 지우고 다시 만들 수 있다."""
+    from alembic.util import CommandError
+
+    module = runpy.run_path(str(ROOT / "migrations" / "versions" / ROAD_MIGRATION))
+    load_roads(pg, road_source, schemas=("real",))
+
+    def run(step):
+        engine = sa.create_engine("postgresql+psycopg://", creator=lambda: psycopg.connect(pg.admin_dsn))
+        try:
+            with engine.begin() as connection, Operations.context(MigrationContext.configure(connection)):
+                module[step]()
+        finally:
+            engine.dispose()
+
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("UPDATE real.road_status SET version = 1 WHERE road_segment_id = "
+                      "(SELECT min(road_segment_id) FROM real.road_status)")
+    with pytest.raises(CommandError):
+        run("downgrade")
+    assert road_counts(pg)["road_status"] > 0
+
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("UPDATE real.road_status SET version = 0")
+    run("downgrade")
+    with psycopg.connect(pg.admin_dsn) as admin:
+        assert admin.execute(
+            "SELECT to_regclass('real.road_status'), to_regclass('simulation.road_node')"
+        ).fetchone() == (None, None)
+    run("upgrade")
+    assert set(road_counts(pg).values()) == {0}
+    with psycopg.connect(pg.api_dsn) as api:
+        assert api.execute("SELECT count(*) FROM simulation.road_status").fetchone() == (0,)
