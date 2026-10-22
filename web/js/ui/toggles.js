@@ -13,8 +13,7 @@ import { restyleSegments } from "../layers/segments.js";
 import { setOrthoValidation } from "./ortho-validation.js";
 import { setTheme, syncOrthoView } from "./theme.js";
 import { initVehicleSelect } from "./vehicle.js";
-import { APARTMENT_LAYERS, apartmentImageryLayers } from "../layers/apartments.js";
-import { syncTerrain } from "../terrain.js";
+import { apartmentImageryLayers } from "../layers/apartments.js";
 
 let orthoMaskAutoHidden = false;
 
@@ -92,13 +91,6 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
   tg.classList.toggle("on", on);
   if(t==="buildings")
     setLayersVisible(["bld-3d", "building-place-dot", "building-place-label"], on);
-  if(t==="apartments") setLayersVisible(APARTMENT_LAYERS, on);
-  if(t==="apartment-ortho"){
-    S.apartmentOrtho = on;
-    setLayersVisible(apartmentImageryLayers(S.DATA.apartments), on);
-    syncTerrain();
-    if(on) map.easeTo({pitch:0, bearing:0, duration:550});
-  }
   /* 하위 원 토글(m-light-cov 등)은 m- 로 시작하지만 마커가 아니다.
      CONFIG 에 정확히 등록된 id 만 부모 마커로 처리해야 markerOff가 오염되지 않는다. */
   const spec = CONFIG.markers.find(m => m.id === t);
@@ -137,6 +129,7 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
   }
   if(t==="ortho"){
     S.map.setLayoutProperty("ortho","visibility",on?"visible":"none");
+    setLayersVisible(apartmentImageryLayers(S.DATA.apartments), on);
     /* 스코프 마스크가 영상을 검게 덮지 않게 하고, 빈 타일에는
        기존 배경이 남도록 한다. */
     syncOrthoView(on);

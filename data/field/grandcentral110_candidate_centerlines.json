@@ -1,0 +1,262 @@
+{
+  "schema_version": "firelane.apartment-candidate.v1",
+  "id": "grandcentral110-20261016",
+  "title": "그랜드센트럴 110동 내부 통로 후보",
+  "author": "Codex — 항공영상 수동 판독 (현장 조사자 아님)",
+  "created_at": "2026-10-16T10:14:00+09:00",
+  "crs": "EPSG:5186",
+  "method": "항공영상 위에서 지상 포장면을 육안 판독하고 주소 전자지도 건물 바닥 폴리곤을 대조한 수동 중심선. SAM 마스크의 자동 중심선이 아님.",
+  "verification_status": "unverified",
+  "field_verified": false,
+  "target": {
+    "building_id": "33680",
+    "name": "그랜드센트럴",
+    "dong": "110동"
+  },
+  "references": {
+    "ortho": {
+      "dataset": "ortho",
+      "raw_path": "ngii/ngii_ortho_jngj-donggu_20251231_gj037.tif",
+      "sha256": "afe2cbb4bcd151538b77617bf9ac1022639a61e79525227f09b0aaca0ed2bf8b",
+      "sheet": "037",
+      "window": [
+        5495,
+        7913,
+        1040,
+        960
+      ],
+      "transform_5186": [
+        0.25,
+        0.0,
+        192212.12120497986,
+        0.0,
+        -0.25,
+        284585.2264033243
+      ],
+      "gsd_m": 0.25,
+      "alignment_verified": false,
+      "capture_year": 2025,
+      "capture_date": null
+    },
+    "building": {
+      "dataset": "building",
+      "repo_path": "data/processed/building_5186.gpkg",
+      "sha256": "83958d2d3e7a666657f21452b90643ece3b3738fdcca0f627feff68f410ab152"
+    }
+  },
+  "notes": [
+    "좌표는 기존 도엽 격자 역산에 따르며 미터 단위 지상 정합 미검증",
+    "폭과 차량 통행 여부는 모든 구간 미확인; 정본 차량 경로에 투입하지 않는 검토용 후보",
+    "출입구·접근 지점도 영상 판독 후보이며 관리사무소 도면·현장 확인 없음",
+    "110동 남측까지 가려진 연결은 그리지 않음"
+  ],
+  "segments": [
+    {
+      "source_id": "entrance",
+      "label": "북동측 출입구 후보 진입부",
+      "observed_surface": "visible",
+      "coordinates_5186": [
+        [
+          192361.371205,
+          284570.226403
+        ],
+        [
+          192353.371205,
+          284561.976403
+        ],
+        [
+          192346.121205,
+          284553.976403
+        ],
+        [
+          192341.121205,
+          284547.976403
+        ],
+        [
+          192334.121205,
+          284540.976403
+        ]
+      ],
+      "digitized_pixels": [
+        [
+          597,
+          60
+        ],
+        [
+          565,
+          93
+        ],
+        [
+          536,
+          125
+        ],
+        [
+          516,
+          149
+        ],
+        [
+          488,
+          177
+        ]
+      ],
+      "reasons": [
+        "외부 도로와 연결된 포장면을 영상에서 판독함",
+        "차단기·진입 통제와 차량 진입 허용 여부 미확인"
+      ],
+      "width_m": null,
+      "vehicle_access": null,
+      "field_verified": false,
+      "verification_status": "unverified"
+    },
+    {
+      "source_id": "diagonal",
+      "label": "105동 남서측 내부 통로 후보",
+      "observed_surface": "partly_obscured",
+      "coordinates_5186": [
+        [
+          192334.121205,
+          284540.976403
+        ],
+        [
+          192338.371205,
+          284532.476403
+        ],
+        [
+          192344.871205,
+          284525.976403
+        ],
+        [
+          192349.621205,
+          284521.226403
+        ],
+        [
+          192359.621205,
+          284510.226403
+        ],
+        [
+          192369.871205,
+          284498.476403
+        ]
+      ],
+      "digitized_pixels": [
+        [
+          488,
+          177
+        ],
+        [
+          505,
+          211
+        ],
+        [
+          531,
+          237
+        ],
+        [
+          550,
+          256
+        ],
+        [
+          590,
+          300
+        ],
+        [
+          631,
+          347
+        ]
+      ],
+      "reasons": [
+        "그늘과 조경 때문에 통로 가장자리 및 연결 일부 불명확",
+        "보행로·차량 통로 구분, 단차·볼라드·지하 구조물 하중 미확인"
+      ],
+      "width_m": null,
+      "vehicle_access": null,
+      "field_verified": false,
+      "verification_status": "unverified"
+    },
+    {
+      "source_id": "approach",
+      "label": "110동 북동측 접근 연결 후보",
+      "observed_surface": "partly_obscured",
+      "coordinates_5186": [
+        [
+          192369.871205,
+          284498.476403
+        ],
+        [
+          192366.121205,
+          284495.226403
+        ],
+        [
+          192363.371205,
+          284490.226403
+        ]
+      ],
+      "digitized_pixels": [
+        [
+          631,
+          347
+        ],
+        [
+          616,
+          360
+        ],
+        [
+          605,
+          380
+        ]
+      ],
+      "reasons": [
+        "110동 바닥 폴리곤 밖 북동측 포장공간을 접근 후보로 지정",
+        "현관·소방차 전용구역 위치 및 차량 회차 가능 여부 미확인"
+      ],
+      "width_m": null,
+      "vehicle_access": null,
+      "field_verified": false,
+      "verification_status": "unverified"
+    }
+  ],
+  "points": [
+    {
+      "id": "gate-ne",
+      "role": "gate_candidate",
+      "label": "북동측 출입구 후보",
+      "coordinate_5186": [
+        192361.371205,
+        284570.226403
+      ],
+      "digitized_pixel": [
+        597,
+        60
+      ],
+      "reasons": [
+        "104·105동 사이 공공도로 연결부",
+        "차량 진입구인지, 통제시설이 있는지 현장 미확인"
+      ],
+      "width_m": null,
+      "vehicle_access": null,
+      "field_verified": false,
+      "verification_status": "unverified"
+    },
+    {
+      "id": "approach-110-ne",
+      "role": "approach_candidate",
+      "label": "110동 북동측 접근 후보",
+      "coordinate_5186": [
+        192363.371205,
+        284490.226403
+      ],
+      "digitized_pixel": [
+        605,
+        380
+      ],
+      "reasons": [
+        "110동 바닥 폴리곤 밖 포장공간",
+        "현관이나 소방차 전용구역으로 확인된 지점 아님"
+      ],
+      "width_m": null,
+      "vehicle_access": null,
+      "field_verified": false,
+      "verification_status": "unverified"
+    }
+  ]
+}

@@ -44,6 +44,7 @@ from shapely.geometry import LineString, Point
 from shapely.ops import nearest_points, unary_union
 from shapely.strtree import STRtree
 
+from firelane.field_width import FIELD_WIDTH_SRC, load_field_widths, override_width_result
 from firelane.paths import PROCESSED
 
 # ── 파라미터 · 순수 함수 ──────────────────────────────────────
@@ -72,7 +73,7 @@ from firelane.seg.params import (
 from firelane.seg.roadname import RoadNameIndex
 from firelane.seg.scope import display_scope, judgment_scope
 from firelane.seg.width import WidthEngine
-from firelane.segkey import attach_seg_uid, save_uid_map, uid_retention
+from firelane.segkey import attach_seg_uid, make_seg_uid, save_uid_map, uid_retention
 
 OUT = PROCESSED
 CRS_M, CRS_W = "EPSG:5186", "EPSG:4326"
@@ -713,6 +714,11 @@ def main():
         print("  병합 후 최장 단위:",
               " ".join(f"{l:.0f}m({n})" for l, n, _ in _ml))
 
+    # ★ 2026-10-22. 현장 실측 폭. 키는 attach_seg_uid 와 같은 make_seg_uid 로
+    #   미리 계산해 폭이 판정에 들어가기 전에 바꾼다. 반영되지 않은 키는
+    #   아래에서 멈춘다 — 실측값이 미아가 되면 다음 사람은 모른다.
+    field_widths = load_field_widths()
+    _field_applied: set[str] = set()
     rec = {}
     for i, (uid, u) in enumerate(sorted(units.items())):
         g, (a, b) = u["geom"], u["ends"]
@@ -731,6 +737,11 @@ def main():
         #   `sid`(DM00001)를 쓴다. 그것이 `rec` 의 키이자 `g.seg_id` 다.
         _SAMPLES[sid] = wrows
         _road_nm, _road_side, _road_bt = _rnx.match(g)
+        _field_key = make_seg_uid(g, _road_nm)
+        if _field_key in field_widths:
+            W[uid] = override_width_result(W[uid], field_widths[_field_key])
+            wmin, wmax, fb, wsrc, wdis, wfail, (wcov, wnt, wrows, wneff) = W[uid]
+            _field_applied.add(_field_key)
         classification = classify_width_result(g, W[uid], _road_nm, _road_bt, cctv_assessor)
         v, reason = classification["verdict"], classification["unknown_reason"]
         d_cctv, cv_ok = classification["cctv_dist_m"], classification["cv_feasible"]
@@ -738,7 +749,8 @@ def main():
         rec[sid] = dict(seg_id=sid, width_min_m=wmin, width_max_m=wmax,
                         verdict=v, unknown_reason=reason,
                         cctv_dist_m=d_cctv, cv_feasible=bool(cv_ok),
-                        width_verified=False, midpoint_fallback=fb, inherited=False,
+                        width_verified=(wsrc == FIELD_WIDTH_SRC),
+                        midpoint_fallback=fb, inherited=False,
                         width_src=wsrc,
                         width_disagree_m=wdis,
                         width_fail=wfail,          # ★ 진단용. 저장 전 drop
@@ -777,6 +789,13 @@ def main():
                         n_try=wnt,
                         width_cov=(wcov.get(wsrc) if wsrc else None),
                         length_m=round(g.length, 1), _n=(a, b), geometry=g)
+
+    _field_missing = sorted(set(field_widths) - _field_applied)
+    if _field_missing:
+        sys.exit("★ 실측 폭의 seg_uid 가 이번 산출 구간에 없다: " + ", ".join(_field_missing)
+                 + " · data/field/width_measurements.csv 의 키와 노딩·도로명 매칭을 확인하라")
+    if field_widths:
+        print(f"  실측 폭 반영 {len(_field_applied)}구간 (width_src=field · width_verified=true)")
 
     bynode = {}
     for sid, r in rec.items():

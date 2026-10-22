@@ -7,8 +7,8 @@
 <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.1.0/dist/maplibre-gl.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
 <link href="./style.css?v=BUILD" rel="stylesheet">
-<link href="./roi-photo.css?v=BUILD" rel="stylesheet">
 <link href="./cctv-photos.css?v=BUILD" rel="stylesheet">
+<link href="./vehicle-assessment.css?v=BUILD" rel="stylesheet">
 </head>
 <body>
 <div id="map"></div>
@@ -43,11 +43,6 @@
     <div class="row dispatch" data-t="dispatch" role="button" aria-label="출동 모드 켜기/끄기" title="출동 모드 켜기/끄기"><span>출동</span><i class="tg"></i></div>
   </div>
 
-  <a class="roi-photo-entry" href="./?roi-photo=1">
-    <strong>사진 AI 분석</strong>
-    <span>새 AI 분석은 로컬 서버 전용 · 저장 결과 확인</span>
-  </a>
-
   <!-- 출발지 · 도착지. 관제사가 "어디에서 어디로" 를 먼저 고정하는 자리다.
        ★ 2026-09-15. 패널 위쪽의 단순 검색창(#search)을 없앴다(사용자 결정).
          신고 지점 찾기는 이 두 칸이 직접 받는다 — 입구가 둘이면
@@ -62,29 +57,19 @@
   <!-- 기준 차량. 화면설계서 FRLN_DISP_02 의 관제 화면판이다.
        ★ 설계 원칙 5 — 기준 차량을 항상 밝힌다. 기준을 안 밝힌 수치는 뜻을
          잃는다. 그래서 접는 메뉴가 아니라 패널 상단에 상시 노출한다.
-       ★ 설계 원칙 6 — 차종을 바꿔도 지도 색은 안 바뀐다. 선택이 바꾸는 것은
-         통과선과 여유 표기뿐이다. 내용은 js/ui/vehicle.js 가 채운다. -->
+       차종 선택은 js/ui/vehicle.js가, 폭·AI·사람 판단 반영은
+         js/ui/map-assessment.js가 담당한다. 원자료 판정은 보존한다. -->
   <h2>기준 차량</h2>
   <div id="veh"></div>
 
-  <h2>진입 판정</h2>
+  <h2>선택 차량의 폭 비교</h2>
   <div id="legend"></div>
-  <!-- 이 색이 무엇에 근거하는지. 판정은 파이프라인이 미리 구운 결과이고
-       실시간이 아니다. "실시간"이라고 쓰면 심사에서 "그 데이터가 어디서
-       오느냐"는 질문에 무너지고, 관제사가 실황으로 오해하면 더 위험하다.
-       ★ 2026-09-15 에 제목 아래 주의 상자에서 이 자리로 옮겼다. 자리는
-         내려도 문장은 남긴다 — verdict.js 가 "라벨에서 '도면상'을 뺀 대신
-         이 단서를 화면이 계속 진다"고 적고 있다.
-       ★ 기준일 표기는 뺐다(2026-08-19). 손으로 적으면 재산출 때마다 잊고
-         옛 날짜만 남는다. segments 에 기준일 필드가 생기면 읽어서 자동으로
-         채우게 하고, 그때 이 줄에 다시 넣을 것. -->
-  <div class="note basis-line" role="status">도면 기반 1차 분류 · 전 구간 현장
-    미검증 · CCTV 실시간 연동 전</div>
+  <!-- 선택 차량의 비교값과 원자료 발행 판정을 구분한다. -->
+  <div class="note basis-line" role="status">선택 차량 기준 폭 비교 · 유효한 임시 판단 반영<br>
+    전 구간 현장 미검증 · CCTV 실시간 연동 전</div>
 
   <h2>레이어</h2>
   <div class="row" data-t="buildings"><span>건물 3D</span><i class="tg on"></i></div>
-  <div class="row" data-t="apartments"><span>아파트 통로 후보 · 폭·통행 미확인</span><i class="tg on"></i></div>
-  <div class="row" data-t="apartment-ortho"><span>아파트 항공사진 · 위치 정합 미검증</span><i class="tg"></i></div>
   <!-- 마커 토글은 CONFIG.markers 로 app.js 가 생성한다.
        실제 가로등 폴 레이어도 m-light 의 linkedLayers 로 묶어
        가로등 토글 하나에서 함께 제어한다. -->
@@ -101,7 +86,7 @@
     실물 치수(소화전 0.9m)로는 화면에서 보이지 않습니다.
     CCTV 아이콘은 항상 표시하고 출동 모드에서는 소화전도 표시합니다.</div>
 
-  <h2>산출</h2>
+  <h2>원자료 산출</h2>
   <div class="stat"><span>세그먼트</span><b id="s-seg">–</b></div>
   <div class="stat"><span>건물</span><b id="s-bld">–</b></div>
   <div class="stat"><span>소화전(동명동/전체)</span><b id="s-hyd">–</b></div>

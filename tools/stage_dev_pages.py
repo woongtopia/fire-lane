@@ -23,6 +23,7 @@ MARKER = "<body>"
 # present in the checkout are copied; a missing referenced asset stops staging.
 PHOTO_ASSETS = {
     "roi-photo.css": ("index.html",),
+    "vehicle-assessment.css": ("index.html",),
     "cctv-photos.css": ("index.html", "demo.html"),
     "demo-photo-sites.json": ("js/demo/main.js", "js/ui/cctv-photo-support.js"),
     "demo-road-photos.json": (

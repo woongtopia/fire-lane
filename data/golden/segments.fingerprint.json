@@ -16,8 +16,9 @@
    "width": 20
   },
   "width_src": {
+   "field": 1,
    "ngii": 1,
-   "ngii1k": 1156,
+   "ngii1k": 1155,
    "silpok": 111
   },
   "length_total_m": 58470.3
@@ -5497,9 +5498,9 @@
   },
   "DM-193292-283547-YR44": {
    "verdict": "needs_cv",
-   "width_min_m": 3.56,
+   "width_min_m": 4.47,
    "width_max_m": 5.71,
-   "width_src": "ngii1k",
+   "width_src": "field",
    "unknown_reason": null,
    "length_m": 176.0,
    "route_usage": 0

@@ -146,13 +146,13 @@ step "3D 문법·순환·import" node tools/js_graph_check.mjs scene3d
 if [ -d node_modules/jsdom ]; then
     step "JS 부팅 스모크" node tools/web_boot_check.mjs
     step "데모 부팅" node tools/web_boot_check.mjs --demo
-    step "사진 AI 분석 부팅" node tools/web_boot_check.mjs --roi-photo
+    step "옛 사진 분석 주소의 GIS 부팅" node tools/web_boot_check.mjs --roi-photo
 elif command -v npm >/dev/null 2>&1; then
     printf '%s── JS 부팅 스모크%s\n%s   jsdom 설치 중...%s\n' "$C" "$Z" "$D" "$Z"
     if npm install --no-save jsdom >/dev/null 2>&1; then
         step "JS 부팅 스모크" node tools/web_boot_check.mjs
         step "데모 부팅" node tools/web_boot_check.mjs --demo
-        step "사진 AI 분석 부팅" node tools/web_boot_check.mjs --roi-photo
+        step "옛 사진 분석 주소의 GIS 부팅" node tools/web_boot_check.mjs --roi-photo
     else
         note "JS 부팅 스모크" "jsdom 설치 실패 — npm install --no-save jsdom"
     fi
@@ -161,7 +161,7 @@ else
 fi
 
 # CI와 같은 실제 경로·패널·Windows 도구 회귀를 실행한다.
-step "출발·도착 경로 및 패널 회귀" node --test tests/web_route.test.mjs tests/web_route_connection.test.mjs tests/web_route_junctions.test.mjs tests/web_route_photos.test.mjs tests/web_od_state.test.mjs tests/web_apartment_candidates.test.mjs tests/web_building_places.test.mjs tests/web_places.test.mjs tests/web_route_choices.test.mjs tests/web_route_layering.test.mjs tests/web_segment_layering.test.mjs tests/web_route_overlay.test.mjs tests/web_demo_isolation.test.mjs tests/web_tools.test.mjs tests/web_toggles.test.mjs tests/web_cctv_photos.test.mjs tests/web_cctv_photo_support.test.mjs tests/web_photo_road.test.mjs tests/web_photo_zoom.test.mjs tests/web_marker_photos.test.mjs tests/web_ai_routing.test.mjs
+step "출발·도착 경로 및 패널 회귀" node --test tests/web_route.test.mjs tests/web_route_connection.test.mjs tests/web_route_junctions.test.mjs tests/web_route_photos.test.mjs tests/web_od_state.test.mjs tests/web_apartment_candidates.test.mjs tests/web_building_places.test.mjs tests/web_places.test.mjs tests/web_route_choices.test.mjs tests/web_route_layering.test.mjs tests/web_segment_layering.test.mjs tests/web_route_overlay.test.mjs tests/web_demo_isolation.test.mjs tests/web_tools.test.mjs tests/web_toggles.test.mjs tests/web_cctv_photos.test.mjs tests/web_cctv_photo_support.test.mjs tests/web_photo_road.test.mjs tests/web_photo_zoom.test.mjs tests/web_marker_photos.test.mjs tests/web_ai_routing.test.mjs tests/web_fleet_vehicles.test.mjs
 
 step "사진 통행 판단 임시 저장·경로 회귀" node --test tests/web_manual_judgments.test.mjs tests/web_photo_review.test.mjs tests/web_photo_judgment_ui.test.mjs tests/web_manual_review_routing.test.mjs
 

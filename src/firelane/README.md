@@ -47,21 +47,37 @@ uv run fire-lane --only publish
     encoding: cp949 | utf-8
     x_col: 경도                  # csv 계열만
     y_col: 위도
-    schema: {컬럼명: 뜻}         # 편입 후 inventory.py 가 채운다
+    schema: {columns: [컬럼명]}  # 실물의 컬럼 또는 layers 구조
     contract: {rows: 5002}       # 같음. 건수·컬럼 계약
     feeds_why: 왜 이것을 먹이나   # feeds 가 비어 있으면 사유를 여기 적는다
     note: 믿으면 안 되는 것
 ```
 
-★ **`url` · `license` · `retrieved` 를 적지 않는다.** URL 은 자주 깨지고
-`provider + scope` 면 다시 찾는다. 메타 항목의 정본은 **`sources.yaml`
-머리말**이며 거기 다섯이 전부다 — `provider` `updated` `acquired`
-`scope` `crs`.
+원천 항목 검사의 정본은 `ledger.py`의 `check_entry()`다. 공통 필드는
+`what` · `scope` · `updated` · `kind` · `schema` · `feeds`이며,
+`raw_only`는 ingest가 구조를 읽지 않으므로 `schema`를 요구하지 않는다.
+실물 조회에는 `stem` 또는 `stems`와 파일 확장자가 필요하고 `files`는 예외다.
+텍스트 형식에는 `encoding`, ingest가 공간 형식으로 읽는 입력에는
+`crs_native`가 필요하다. 표·문서에 검사 통과용 좌표계를 넣지 않는다.
+`raw_only`인 정사영상·DEM처럼 별도 공간 처리를 하는 자료의 좌표계와
+`note`의 명시·추정 근거는 보존한다.
+
+`provider` · `acquired` · `license`는 2026-08-30 대장 개편에서 제거된 필드이고,
+`vintage` 대신 `updated`, `crs` 대신 `crs_native`를 사용한다. 제거된 필드를
+검사 통과용으로 복원하지 않는다. 출처·취득 근거·이용 조건은 기존 `note`와
+취득 기록에서 확인하며, 대장 검사 통과는 이용 허가나 정확도 검증을 뜻하지 않는다.
 
 ★ 이 예시는 2026-09-01 에 실물 41개와 맞췄다. 그전까지 `desc` `file`
 `crs` `url` `license` `retrieved` 를 들고 있었는데 **실제로 그 여섯을 쓰는
 항목이 0건**이었고, 그 예시를 보고 대장 초안을 쓰면 어긋났다.
 `tests/test_doc_fsck.py::test_ledger_schema_doc_matches_reality` 가 지킨다.
+
+`uv run python -m firelane.datalog check`는 같은 원천 스키마 검사를 사용하고,
+산출물의 `inputs` 참조·필수 설명·`consumers` 키·선언 파일 존재도 검사한다.
+`consumers: []`는 아직 소비자가 없다는 뜻으로 허용한다. `verified: false`는
+미검증 경고로 유지하며, 이 명령은 자료나 산출물을 생성·수정하지 않는다.
+
+위 예시는 재취득하는 원천 데이터용이다. `data/field/`의 수동 판독·조사 기록·수집 서식은 기존 `sources.yaml`의 `outputs`, 관련 자료의 `note`, `layers.field.caveats`에서 용도와 검증 상태를 기록한다. 입력 계보가 확인된 산출물은 `outputs`에 연결하되, 작성자·입력이 미확인인 빈 서식에 가짜 계보를 붙이지 않는다. 헤더만 있는 서식은 측정 자료가 아니며, 과거 조사 기록은 현재 제원·판정의 정본으로 간주하지 않는다.
 
 ### `kind` — 정본은 `ingest.py` 의 `build()` 다
 

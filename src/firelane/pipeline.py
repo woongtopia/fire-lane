@@ -78,7 +78,10 @@ def matches(path: Path, decl: Path) -> bool:
 
 P = PROCESSED
 # Registered manual input is a source, not a missing upstream generation step.
-EXTERNAL_INPUTS = (RAW, FIELD / "apartment_candidate_centerlines.json")
+EXTERNAL_INPUTS = (RAW, FIELD / "apartment_candidate_centerlines.json",
+                   FIELD / "width_measurements.csv",
+                   # 관리카드 차량별 등록 제원. 사람이 옮겨 적은 field 자료(DECISIONS §302)
+                   FIELD / "fire_vehicle_cards_dongbu_20261006.csv")
 # ★ 2026-09-03. 선언을 실물에 맞췄다. 종전에는 STEPS 가 실제 산출물의
 #   부분집합이었고, 그래서 이 파일 머리말이 약속한 셋(writes 충돌 ·
 #   하류 무효화 · 후진 의존)이 **볼 것이 없어 전부 조용했다.**
@@ -106,7 +109,9 @@ STEPS = [
                 P / "node_link_5186.gpkg", P / "cctv_5186.gpkg",
                 P / "streetlight_5186.gpkg", P / "road_intrvl.geojson",
                 P / "fire_station.geojson",
-                P / "_manifest.json"),
+                P / "_manifest.json",
+                # 현장 실측 폭. 바뀌면 segments 부터 다시 돈다(field_width.py).
+                FIELD / "width_measurements.csv"),
          # ★ route_vehicle.csv 가 여기 없어서 publish 가 stale 로 안 잡혔고,
          #   커밋된 web/data/route_vehicle.json 이 이틀 낡은 채 전 게이트를
          #   통과했다(PLAN #70 · DECISIONS §39).
@@ -151,7 +156,10 @@ STEPS = [
                 P / "cctv.geojson", P / "poi_store.geojson",
                 P / "corridor_5186.gpkg", P / "building_5186.gpkg",
                 P / "ngii1k_light_5186.gpkg", P / "route_vehicle.csv", P / "scope_5186.gpkg",
-                FIELD / "apartment_candidate_centerlines.json", RAW),
+                FIELD / "apartment_candidate_centerlines.json",
+                # ★ 관리카드 차량별 등록 제원. 사람이 옮겨 적은 field 자료라
+                #   재생성하지 않고 그대로 web/data 로 낸다(DECISIONS §302).
+                FIELD / "fire_vehicle_cards_dongbu_20261006.csv", RAW),
          # ★ web/data/_manifest.json 은 publish 가 마지막에 쓰는 계보다.
          #   종전에는 tools/web_manifest.py 를 사람이 따로 돌려야 했고
          #   아무도 안 돌렸다(2026-08-22 CI 가 처음 잡음).
@@ -163,6 +171,7 @@ STEPS = [
                  WEB / "cctv.geojson", WEB / "poi.geojson",
                  WEB / "streetlights.geojson", WEB / "lightpoles.geojson",
                  WEB / "vehicle_spec.json", WEB / "route_vehicle.json",
+                 WEB / "fleet_vehicles.json",
                  WEB / "apartment_candidates.json", WEB / "apartment_ortho"),
          # ★ view.json 은 terrain·ortho 가 구운 범위를 넣어둔 것을 읽어
          #   보존하고 다시 쓴다. writes 가 아니라 mutates 다.

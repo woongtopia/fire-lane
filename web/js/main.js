@@ -1,21 +1,37 @@
 /* 기본 GIS 진입점. 발표 화면은 demo/main.js에서 별도로 시작한다. */
 import { startMap } from "./app.js";
-import { initRoiPhoto } from "./ui/roi-photo.js";
 import { createCctvPhotoSupport } from "./ui/cctv-photo-support.js";
 import { S } from "./state.js";
 import { CONFIG } from "./config-access.js";
 import { initOD } from "./ui/od.js";
 import { createRoutePhotos } from "./ui/route-photos.js";
 import { getCctvIconUrl } from "./icons/cctv.js";
+import { roadWidths, stopRoadWidthsOnPageHide } from "./demo/road-widths.js";
+import { createPhotoReview } from "./demo/photo-review.js";
+import { createMapAssessment } from "./ui/map-assessment.js";
 
 const nearbyCctvs = () => ({cctvFeatures:S.DATA.cctv?.features,
-  radiusM:CONFIG.markers.find(spec => spec.id === "m-cctv")?.cover?.radius});
-const photos = createCctvPhotoSupport({autoFocus:true,focusMode:"location",
+  radiusM:CONFIG.markers.find(spec => spec.data === "cctv")?.cover?.radius});
+const manualReview = createPhotoReview({photoStore:roadWidths,getFeatures:() => S.DATA.segRaw || []});
+const photos = createCctvPhotoSupport({autoFocus:true,focusMode:"location",review:manualReview,
   getNearbyRoads:() => ({features:S.DATA.segRaw,radiusM:nearbyCctvs().radiusM})});
+let assessment = null, routing = null;
 await startMap({
-  initOD:() => initOD({routePhotos:context => createRoutePhotos({...context,photos,
-    getNearbyCctvs:nearbyCctvs,getCctvIconUrl})}),
-  onMapReady: data => initRoiPhoto(data.segments),
+  initOD:() => { routing = initOD({routeOptions:() => assessment?.options() || {},
+    routePhotos:context => createRoutePhotos({...context,photos,
+      getNearbyCctvs:nearbyCctvs,getCctvIconUrl})}); },
+  onMapReady:() => {
+    assessment = createMapAssessment({photoStore:roadWidths,manualReview,
+      onRouteChange:() => routing?.refresh({frame:false})});
+    assessment.refresh();
+  },
   onMarkerClick:photos.onMarkerClick,
 });
 photos.attachToMap(S.map);
+window.addEventListener("pagehide", stopRoadWidthsOnPageHide);
+S.map.on("remove", () => {
+  roadWidths.stop();
+  manualReview.destroy();
+  window.removeEventListener("pagehide", stopRoadWidthsOnPageHide);
+});
+void roadWidths.start();

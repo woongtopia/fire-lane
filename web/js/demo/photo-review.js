@@ -1,5 +1,5 @@
 /* 임시 시연 판단을 사진 근거·차량 조건·현재 도로 상태에 묶는다.
-   원본 AI 결과와 기본 GIS는 수정하지 않으며 DB/인증 기록을 대신하지 않는다. */
+   원본 AI 결과와 발행 GIS 데이터는 수정하지 않으며 DB/인증 기록을 대신하지 않는다. */
 import {createManualJudgments} from "./manual-judgments.js";
 
 export function reviewVehicleKey(vehicle){

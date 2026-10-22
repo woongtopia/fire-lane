@@ -25,7 +25,7 @@
 
 **배포 설계** 공통 API·PostgreSQL·GIS와 3D 웹 화면을 클라우드에서 제공하고, 사진은 비공개 S3에 저장한다. 3D 화면의 렌더링은 접속한 브라우저에서 수행한다. AI 실행 위치와 서버 사양은 처리시간·메모리·비용을 확인한 뒤 정하며 팀 PC로 고정하지 않는다. Terraform은 AWS 자원, Docker Compose는 프로그램 실행 구성을 관리하는 설계다. 이 구성과 [공통 API 명세](outputs/09_API명세서.md)는 구현할 목표이며 현재 운영 중인 배포 구성이 아니다. [목표 아키텍처](outputs/system-architecture.png)와 [20개 테이블 ERD](outputs/ERD.png)에서 현재 구현과 구분해 확인한다.
 
-**현재 구현** GIS·차량비용 Dijkstra 배치와 웹 출발·도착 지정·단일 경로 표시를 유지한다. 사용자 지시로 예전 CV·관측 API와 전용 계약·실행 설정을 현재 트리에서 제거했다(DECISIONS §145). [로컬 사진 분석 화면](web/README.md#로컬-사진-ai-분석)에서 사진을 선택하고 AI 분석 버튼을 누르면 로컬 SegFormer 분할·도로 경계·7개 측정선·연결 마스크 후보와 조건부 GIS 폭 초안을 함께 만든다(DECISIONS §172). 미확인 초안과 사람이 경계·통로를 확인한 기존 두 점·네 점 비교 흐름을 구분하며, 실측 기준은 선택 비교용이다. 차량 제원·GIS 가정 추정은 접힌 별도 참고 실험이다. 실제 같은 통로의 검증·도로 전체의 물리적 최소 폭·보정·통행 판정·정식 관측 저장과 전체 서비스 통합은 남아 있다. 웹 경로·도로명 호버·Windows JS 검사 수정은 PR #187로 dev `97140a7`에 통합됐다. 요구사항은 [PRD](docs/PRD.md), 실제 상태는 [MASTER](docs/MASTER.md), 미정과 실행 순서는 [PLAN](docs/PLAN.md)을 본다.
+**현재 구현** GIS·차량비용 Dijkstra 배치와 웹 출발·도착 지정·단일 경로 표시를 유지한다. 사용자 지시로 예전 CV·관측 API와 전용 계약·실행 설정을 현재 트리에서 제거했다(DECISIONS §145). 2026-10-22에는 기본 GIS의 「사진 AI 분석」 버튼과 사진 선택·분할 비교·측정·결과 확인 전용 화면 연결을 제거했다(DECISIONS §299). 등록 현장 사진 뷰어와 사진 AI 결과의 폭·색상·경로 반영은 유지한다. 기존 7개 측정선·수동 비교 UI 모듈과 SegFormer·폭 계산·CLI·로컬 API는 보존하며 [로컬 분석 안내](web/README.md#로컬-사진-ai-분석)를 따른다. 실제 같은 통로의 검증·도로 전체의 물리적 최소 폭·보정·통행 판정·정식 관측 저장과 전체 서비스 통합은 남아 있다. 웹 경로·도로명 호버·Windows JS 검사 수정은 PR #187로 dev `97140a7`에 통합됐다. 요구사항은 [PRD](docs/PRD.md), 실제 상태는 [MASTER](docs/MASTER.md), 미정과 실행 순서는 [PLAN](docs/PLAN.md)을 본다.
 
 **공통 API 기반** [#247](https://github.com/woongtopia/fire-lane/issues/247)의 `src/firelane_api/`에 요청 번호·공통 오류·인증·자료 접근 분리·PostgreSQL 중복 요청 처리·준비 상태 조회를 구현하고 PR #288로 dev에 통합했다. 기능 담당자의 사진·분석·경로 API 연결과 배포는 남아 있다. 아래 공통 API 실행 안내와 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)를 따른다.
 
@@ -135,7 +135,7 @@ uv run python tools/serve.py        # 캐시 없는 개발 서버
 
 ### 공통 API 로컬 실행과 확인
 
-공통 API는 기능 담당자가 같은 인증·오류·저장 규칙을 재사용하는 기반이다. 현재 제공하는 실제 주소는 `GET /api/v1/health`이며, 사진·분석·경로 라우터는 아직 등록하지 않았다. `tools/serve.py`의 로컬 사진 분석 서버와 별도로 실행한다.
+공통 API는 기능 담당자가 같은 인증·오류·저장 규칙을 재사용하는 기반이다. `GET /api/v1/health`와 catalog·관제 세션·경로 라우터를 등록했다. 경로 기능은 아래 준비 단계이며 실제 도로/저장 어댑터가 연결되지 않으면 503이다. 사진·분석 라우터는 아직 등록하지 않았다. `tools/serve.py`의 로컬 사진 분석 서버와 별도로 실행한다.
 
 먼저 위 의존성을 설치하고 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)의 기존 DB·계정·마이그레이션을 준비한다. 운영자가 제공한 토큰 설정을 Git에서 제외되는 `.secrets/api_tokens.json`에 UTF-8로 둔다. 최상위 구조는 `{"tokens": [...]}`이고 목록의 각 항목은 다음 값을 가진다.
 
@@ -166,6 +166,66 @@ uv run --no-sync python tools/test_api_postgres.py
 ```
 
 첫 명령은 API 관련 검사를 실행하며, 별도 시험 DB 연결이 없으면 실제 PostgreSQL 검사는 건너뛴다. 둘째 명령은 실행 중인 기존 로컬 DB와 `.secrets/`의 관리자·API·조회 전용 계정 비밀번호로 `firelane_api_test_<UUID>` 전용 DB를 새로 만들고, 실제 동시 요청·실패 취소·재전송·접근 분리와 파일 저장 장부의 보상 처리를 검사한 뒤 자신이 만든 DB만 제거한다. API·조회 전용 계정으로 각각 접속해 두 데이터셋의 허용·거부 권한과 시험 행의 롤백도 확인한다. 파일 저장소는 시험 전용 가짜 저장소이며 AWS에 접속하지 않는다. 기존 `firelane` DB의 표와 자료는 수정하지 않는다. 합성 시험용 저장 결과이며 실제 사진이나 업무 자료를 처리한 결과가 아니다. 기능 라우터의 연결 방법과 보장 범위는 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)에 둔다.
+
+### Catalog·경로 API 준비 (팀장 DB 브랜치 인계 전)
+
+`src/firelane_api/features/navigation.py`의 네 주소와 `navigation_service.py`의 서비스,
+`navigation_engine.py`의 Python 단일 경로 계산을 준비했다. `contracts/navigation.py`는
+자료 공급자와 저장소 사이의 계약이다. **실제 PostgreSQL 기능 표·S3 스냅샷 저장·작업 실행·GIS
+화면 연결은 아직 없다.** 기본 CLI는 이 기능에 `navigation_service`를 주입하지 않으므로
+정상 인증 뒤에도 503 `dependency_unavailable`을 반환한다. 합성 시험 자료를 운영에서 사용하지 않는다.
+
+| 순서 | 호출 | 연결 후 응답 |
+| --- | --- | --- |
+| 1 | `GET /api/v1/catalog` | 같은 도로망 버전·허가된 도로 자료 URL·임시 차량 한 종류·실제 등록 분석 설정 |
+| 2 | `POST /api/v1/control-sessions`, 본문 `{}` | 201, `session_id`·선택 버전 0 |
+| 3 | `POST /api/v1/route-queries` | 202, `query_id`·`queued`·`status_path` |
+| 4 | `GET /api/v1/route-queries/{query_id}` | 대기 또는 계산 결과. 최대 한 후보/정상 도달 불가/계산 실패 구분 |
+
+모든 호출은 `Authorization: Bearer <토큰>`, `X-Dataset-Id: simulation`을 사용한다.
+POST마다 `Idempotency-Key`를 주고, 같은 요청 재전송 때 같은 키·본문을 유지한다.
+아래 ID는 2026-10-22 팀장 인계 예시다. 실제 적재 후 catalog·도로 상태와 맞는지 먼저 확인한다.
+`session_id`는 2번 응답으로, 도로 버전은 최신 `GET /roads/status` 값으로 교체한다.
+
+```json
+{
+  "control_session_id": "<session_id>",
+  "origin_node_id": "RN-1933039-2834503",
+  "destination_node_id": "RN-1933199-2834880",
+  "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+  "analysis_job_id": null,
+  "expected_road_versions": [{"road_segment_id": "DM-193315-283468-1GLE", "version": 0}]
+}
+```
+
+임시 차량은 팀 인계값 2.5m이고 `width_basis=temporary_team_demo`로 구분한다.
+실차 제원·미러 포함 범위가 확인된 것으로 승격하지 않는다. 기준 도로폭과 분석 통행폭은
+분리하며 `null`을 0m나 기준폭으로 채우지 않는다. 회색은 가중치 5의 미확인 후보이고
+`available`은 경로 존재를 뜻한다. 통행 가능 확정은 아니다.
+
+팀장 브랜치가 올라오면 다음 순서로 연결한다.
+
+1. 제공된 적재 명령으로 RN/seg_uid·1,290구간/1,144노드·차량·도로 상태와 도로망 버전을 확인한다.
+   RN ID를 새로 계산하지 않는다. RN 이름의 EPSG:5186 정수값을 경위도로 해석하지 않고,
+   `road_node.longitude/latitude`와 GeoJSON 좌표계·형상 버전도 대조한다.
+2. `NavigationDataSource`를 실제 DB에 연결한다. 같은 트랜잭션에서 모든 도로 상태와 버전을 고정한다.
+   `observation_state=missing`은 `analysis_state=no_observation`, 색/폭 null,
+   `review_required`로 전달한다. 분석 설정 ID·도로 URL·그래프 버전은 실제 게시값만 쓴다.
+   과거 AI 색이 남은 미확정 상태, 사람 판단의 만료/범위/버전 대응도 검증한다.
+3. `NavigationRepository`를 실제 control_session/route_query/candidate/segment 표와 연결한다.
+   POST는 공통 `ScopedTransaction`에서 중복 요청 기록과 함께 저장한다. 전체 스냅샷 S3 근거,
+   순서 있는 구간 FK, 실행 claim 소유권·실패/재시작 복구·변경된 후보의 stale 처리를 연결한다.
+4. `create_app(navigation_service=NavigationService(source, repository), ...)`로 주입하고,
+   저장된 대기 작업을 `service.process_query(context, query_id)`에 전달하는 서버 실행기를 연결한다.
+   GET은 계산을 실행하지 않는다. 원래 분석/client_run/기한은 그대로 유지한다.
+5. 실제 DB에서 접수→계산→조회·재전송·409 충돌·자료 격리·분석 게시 후 경로 변경·모두 차단을
+   확인한 뒤 GIS 화면을 연결한다. 기존 화면·16곳의 폭 미확정/표시 자료는 이 준비에서 변경하지 않는다.
+
+준비 코드의 독립 검사(실제 DB/실제 도로 검증과 구분):
+
+```powershell
+uv run --no-sync pytest -q tests/test_api_navigation.py tests/test_api_navigation_service.py tests/test_route_api_engine.py
+```
 
 ### 로컬 API의 S3 연결 준비
 
@@ -909,7 +969,7 @@ web/
   index.html              뼈대                      공동
   style.css               색·간격·타이포             @marscoolcat
   config.js               색상표·임계값·마커·카메라   공동
-  js/                     로직·레이어 63개 모듈      이가연 (경로·사람 검토 연계 우지혜)
+  js/                     로직·레이어 66개 모듈      이가연 (경로·사람 검토 연계 우지혜)
   data/                   생성물. 손으로 고치지 않는다
 ```
 

@@ -215,8 +215,10 @@ def cmd_impact(key: str) -> None:
 # ──────────────────────────────────────────────────────────────
 def cmd_check() -> None:
     """
-    대장 정합성. 셋 다 '조용히 틀어지는' 종류라 자동 검사가 필요하다.
+    현행 원천 스키마와 산출물 계보·필수 메타·파일 존재를 검사한다.
     """
+    from firelane import ledger
+
     src = load_sources()
     ds = src.get("datasets", {}) or {}
     out = src.get("outputs", {}) or {}
@@ -229,12 +231,12 @@ def cmd_check() -> None:
             if i not in known:
                 print(f"  ! {k}.inputs 의 '{i}' 가 대장에 없다"); bad += 1
 
-    # 2. 필수 필드 누락
-    need_ds = ["what", "crs_native", "license", "vintage"]
+    # 2. 원천 스키마는 ledger 한 곳에서 검사한다. 폐기한 필드 목록을
+    # 여기 따로 유지하면 정상 자료를 거부하고 실제 누락은 놓친다.
     for k, v in ds.items():
-        for f in need_ds:
-            if not v.get(f):
-                print(f"  ! datasets.{k} 에 {f} 없음"); bad += 1
+        for issue in ledger.check_entry(k, v):
+            print(f"  {'!' if issue.level == ledger.FAIL else '·'} {issue}")
+            bad += issue.level == ledger.FAIL
     for k, v in out.items():
         for f in ["produced_by", "inputs", "consumers", "what"]:
             # consumers 는 빈 리스트가 정상일 수 있다(아직 아무도 안 쓰는 산출물).

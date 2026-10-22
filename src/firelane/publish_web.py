@@ -5,13 +5,15 @@ publish_web.py — data/processed 산출물을 web/data 경량 사본으로 내�
     python -m firelane.publish_web --cctv-only   CCTV 지점·캐시 버전·웹 지문만 갱신
     python -m firelane.publish_web --buildings-only   건물 이름·주소·대표점·캐시 버전·웹 지문만 갱신
     python -m firelane.publish_web --apartments-only  아파트 후보 통로·동별 접근점만 발행
+    python -m firelane.publish_web --fleet-only       관리카드 차량 제원·캐시 버전·웹 지문만 발행
 
 IN    processed/*.geojson · processed/segments.schema.json ·
       processed/route_vehicle.csv · processed/corridor_5186.gpkg ·
       processed/building_5186.gpkg · processed/ngii1k_light_5186.gpkg ·
       sources.yaml road_link에 등록된 도로명 원천 ZIP ·
-      data/field/apartment_candidate_centerlines.json
-OUT   web/data/  — 아래 열여섯. ★ 중괄호 축약을 쓰지 않는다. 선언은
+      data/field/apartment_candidate_centerlines.json ·
+      data/field/fire_vehicle_cards_dongbu_20261006.csv
+OUT   web/data/  — 아래 열일곱. ★ 중괄호 축약을 쓰지 않는다. 선언은
       기계가 대조하는 것이고(tests/test_declaration_reality.py) 축약하면
       그 대조가 이름을 못 찾는다.
         segments.geojson      boundary.geojson
@@ -19,7 +21,8 @@ OUT   web/data/  — 아래 열여섯. ★ 중괄호 축약을 쓰지 않는다.
         hydrants.geojson      stations.geojson     cctv.geojson
         poi.geojson           streetlights.geojson lightpoles.geojson
         segments.schema.json  vehicle_spec.json    route_vehicle.json
-        _manifest.json        apartment_candidates.json  apartment_ortho/*.jpg
+        fleet_vehicles.json   _manifest.json       apartment_candidates.json
+        apartment_ortho/*.jpg
       ★ web/data/view.json 은 terrain·ortho 가 넣어둔 타일 범위를 읽어
         보존하고 다시 쓴다 — writes 가 아니라 **mutates** 다
       ★ markers.geojson 은 **내지 않는다.** 286줄이 남은 것을 지운다 —
@@ -40,7 +43,7 @@ import geopandas as gpd
 import pandas as pd
 
 from contracts.cctv import cctv_site_id
-from firelane import webmanifest
+from firelane import fleet_cards, webmanifest
 from firelane.paths import PROCESSED, ROOT
 
 OUT = PROCESSED
@@ -248,6 +251,32 @@ def publish_vehicle_routes(source_path, target_path):
     target_path.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")),
                            encoding="utf-8")
     return len(result)
+
+
+def publish_fleet_only():
+    """관리카드 차량 제원·웹 지문만 갱신한다. 도로·판정·golden 은 건드리지 않는다.
+
+    ★ 2026-10-22. 정본은 data/field 의 관리카드 CSV(사람이 옮겨 적은 등록 제원)
+      이고 화면은 web/data 의 발행 사본만 읽는다. 차량 제원이 바뀌어도 발행
+      판정·route_vehicle 은 그대로다 — 화면이 선택 차량 폭으로 다시 비교한다
+      (DECISIONS §295 · §302).
+    """
+    from firelane import lineage
+    from firelane.pipeline import STEPS, Step, expand
+
+    if webmanifest.check():
+        raise RuntimeError("기존 웹 계보가 불일치합니다. 원인을 확인한 뒤 발행하세요")
+    step = Step("publish-fleet", "publish_web", "관리카드 차량 제원 한정 발행",
+                W / fleet_cards.PUBLISHED_NAME,
+                reads=(fleet_cards.CARDS,),
+                writes=(W / fleet_cards.PUBLISHED_NAME, W / "_manifest.json"),
+                mutates=(W / "view.json",))
+    lineage.verify(P, ROOT, step, expand, [*STEPS, step])
+    n = fleet_cards.publish_fleet_vehicles(fleet_cards.CARDS, W / fleet_cards.PUBLISHED_NAME)
+    refresh_web_build()
+    webmanifest.write()
+    lineage.record(P, ROOT, step, expand)
+    print(f"관리카드 차량 {n}대 제원 발행 완료")
 
 
 def publish_cctv_only():
@@ -574,6 +603,10 @@ def main():
         ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"  차량 제원 대장 발행 · 회전반경 검증 "
           f"{'O' if _spec.get('turn_radius_verified') else 'X'}")
+    # ★ 2026-10-22. 관리카드 차량별 등록 제원. 대표 제원(profiles.json)과
+    #   별개의 정본이며 화면이 센터×차종 묶음의 최대 전폭을 계산한다(DECISIONS §302).
+    _n_cards = fleet_cards.publish_fleet_vehicles(fleet_cards.CARDS, W / fleet_cards.PUBLISHED_NAME)
+    print(f"  관리카드 차량 제원 {_n_cards}대 → {fleet_cards.PUBLISHED_NAME}")
     _missing = sorted(_pub - set(_sch["fields"]))
     print(f"  스키마 {len(_sch['fields'])}필드 · processed 전용 {len(_dropped)} 제외"
           + (f"  ★ 서술 없는 필드 {_missing}" if _missing else ""))
@@ -637,9 +670,12 @@ if __name__ == "__main__":
     only.add_argument("--cctv-only", action="store_true", help="CCTV 지점·캐시 버전·웹 지문만 발행")
     only.add_argument("--buildings-only", action="store_true", help="건물 이름·주소·대표점·캐시 버전·웹 지문만 발행")
     only.add_argument("--apartments-only", action="store_true", help="아파트 후보 통로·동별 접근점만 발행")
+    only.add_argument("--fleet-only", action="store_true", help="관리카드 차량 제원·캐시 버전·웹 지문만 발행")
     args = parser.parse_args()
     if args.cctv_only:
         publish_cctv_only()
+    elif args.fleet_only:
+        publish_fleet_only()
     elif args.buildings_only:
         publish_buildings_only()
     elif args.apartments_only:
