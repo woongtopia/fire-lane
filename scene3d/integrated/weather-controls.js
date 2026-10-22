@@ -1,13 +1,17 @@
-/* 날씨 조작과 화면 공간의 비·눈. WebGL 장면은 설정 변경 때만 갱신한다. */
+/* 강수는 20fps, 비 잔물결의 WebGL 위상은 최대 5fps로 별도 갱신한다. */
 import { describeWeather, drawWeatherPrecipitation } from '../weather/weather.js';
 
 const FRAME_INTERVAL_MS = 50;
+const SURFACE_FRAME_INTERVAL_MS = 200;
 const isPrecipitation = state => state.mode === 'rain' || state.mode === 'snow';
 
-export function bindWeatherControls({ root, applyWeather, onFailure }) {
+export function bindWeatherControls({ root, applyWeather, applyPhase, onFailure }) {
   const doc = root?.ownerDocument, win = doc?.defaultView;
   if (!doc || !win || typeof applyWeather !== 'function') {
     throw new TypeError('날씨 조작 화면과 장면 적용 함수가 필요합니다.');
+  }
+  if (applyPhase !== undefined && typeof applyPhase !== 'function') {
+    throw new TypeError('도로 잔물결 위상 적용 함수가 필요합니다.');
   }
   const get = id => {
     const element = root.querySelector(`#${id}`);
@@ -25,6 +29,7 @@ export function bindWeatherControls({ root, applyWeather, onFailure }) {
   let state = describeWeather({ mode: 'clear', strength: 0.5, phase_s: 0 });
   let preferredStrength = 0.5;
   let animated = true, busy = false, disposed = false, frame = null, lastFrameAt = null;
+  let lastSurfaceAt = null;
   let overlaysCleared = false;
   const cleanups = [];
 
@@ -84,6 +89,7 @@ export function bindWeatherControls({ root, applyWeather, onFailure }) {
     if (frame !== null) win.cancelAnimationFrame(frame);
     frame = null;
     lastFrameAt = null;
+    lastSurfaceAt = null;
   }
 
   function shouldAnimate() {
@@ -92,13 +98,22 @@ export function bindWeatherControls({ root, applyWeather, onFailure }) {
 
   function tick(timestamp) {
     frame = null;
-    if (!shouldAnimate()) { lastFrameAt = null; return; }
+    if (!shouldAnimate()) { lastFrameAt = null; lastSurfaceAt = null; return; }
     if (lastFrameAt === null) lastFrameAt = timestamp;
+    if (lastSurfaceAt === null) lastSurfaceAt = timestamp;
     const elapsed = timestamp - lastFrameAt;
     if (elapsed >= FRAME_INTERVAL_MS) {
-      state = describeWeather({ ...state, phase_s: state.phase_s + elapsed / 1000 });
-      lastFrameAt = timestamp;
-      try { draw(); } catch (error) { stopAnimation(); animated = false; syncControls(); report(error); return; }
+      try {
+        const next = describeWeather({ ...state, phase_s: state.phase_s + elapsed / 1000 });
+        if (next.mode === 'rain' && applyPhase && timestamp - lastSurfaceAt >= SURFACE_FRAME_INTERVAL_MS) {
+          // 위상만 바꾸며 조명·도로 기하는 재생성하지 않는다. 실패한 위상은 기록하지 않는다.
+          applyPhase(next.phase_s);
+          lastSurfaceAt = timestamp;
+        }
+        state = next;
+        lastFrameAt = timestamp;
+        draw();
+      } catch (error) { stopAnimation(); animated = false; syncControls(); report(error); return; }
     }
     frame = win.requestAnimationFrame(tick);
   }
@@ -120,6 +135,7 @@ export function bindWeatherControls({ root, applyWeather, onFailure }) {
       if (proposed.mode !== state.mode || proposed.strength !== state.strength) {
         applyWeather(proposed);
         state = proposed;
+        lastSurfaceAt = null;
       }
       preferredStrength = amount;
     } catch (error) {
@@ -135,7 +151,21 @@ export function bindWeatherControls({ root, applyWeather, onFailure }) {
 
   function onAnimationChange() {
     if (disposed) return;
-    if (!busy && isPrecipitation(state)) animated = animate.checked;
+    if (!busy && isPrecipitation(state)) {
+      const next = animate.checked;
+      if (animated && !next && state.mode === 'rain') {
+        // 사용자가 멈춘 순간의 20fps 강수·촬영 위상에 5fps 잔물결도 맞춘다.
+        try { applyPhase?.(state.phase_s); }
+        catch (error) {
+          animated = false;
+          syncControls();
+          syncAnimation();
+          report(error);
+          return;
+        }
+      }
+      animated = next;
+    }
     syncControls();
     syncAnimation();
   }

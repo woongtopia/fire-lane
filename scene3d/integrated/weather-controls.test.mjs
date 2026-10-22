@@ -12,8 +12,8 @@ function events(target = {}) {
 }
 
 function fixture() {
-  let nextFrame = 1, observer, rejectMode = null;
-  const pending = new Map(), failures = [], applied = [], layoutEvents = [];
+  let nextFrame = 1, observer, rejectMode = null, rejectPhase = false;
+  const pending = new Map(), failures = [], applied = [], phases = [], layoutEvents = [];
   const win = events({
     requestAnimationFrame(callback) { const id = nextFrame++; pending.set(id, callback); return id; },
     cancelAnimationFrame(id) { pending.delete(id); },
@@ -45,11 +45,13 @@ function fixture() {
   });
   const ui = bindWeatherControls({ root: { ownerDocument: doc, querySelector: selector => nodes.get(selector.slice(1)) },
     applyWeather(state) { if (state.mode === rejectMode) throw new Error('장면 적용 실패'); applied.push(state); },
+    applyPhase(phase) { if (rejectPhase) throw new Error('잔물결 위상 실패'); phases.push(phase); },
     onFailure: error => failures.push(error),
   });
-  return { ui, doc, nodes, applied, failures, canvases, pending, cardBox, layoutEvents,
+  return { ui, doc, nodes, applied, phases, failures, canvases, pending, cardBox, layoutEvents,
     get observer() { return observer; },
     reject(mode) { rejectMode = mode; },
+    rejectPhase(value = true) { rejectPhase = value; },
     tick(timestamp) { const callbacks = [...pending.values()]; pending.clear(); for (const callback of callbacks) callback(timestamp); },
     change(mode) { nodes.get('weather-mode').value = mode; nodes.get('weather-mode').dispatch('change'); },
     strength(amount) { nodes.get('weather-strength').value = String(amount); nodes.get('weather-strength').dispatch('input'); nodes.get('weather-strength').dispatch('change'); },
@@ -79,7 +81,7 @@ test('맑음은 애니메이션 없이 시작하고 비·눈은 선택한 기본
   assert.equal(f.applied.length, 1, '같은 설정은 WebGL 장면을 다시 적용하지 않는다');
 });
 
-test('강수 표시만 최대 20fps로 갱신하고 촬영 스냅샷을 이후 프레임과 독립적으로 보존한다', () => {
+test('강수 표시를 최대 20fps로 갱신하고 촬영 스냅샷을 이후 프레임과 독립적으로 보존한다', () => {
   const f = fixture(); f.change('rain');
   const saved = f.ui.getSnapshot();
   const initialDraws = f.canvases.map(({ context }) => context.clears);
@@ -91,8 +93,56 @@ test('강수 표시만 최대 20fps로 갱신하고 촬영 스냅샷을 이후 �
   assert.equal(saved.phase_s, 0);
   assert.throws(() => { saved.mode = 'snow'; }, TypeError);
   assert.deepEqual(f.canvases.map(({ context }) => context.clears), initialDraws.map((count, index) => count + (index ? 1 : 2)));
-  assert.equal(f.applied.length, 1, '강수 애니메이션은 WebGL 장면을 매번 렌더링하지 않는다');
+  assert.equal(f.applied.length, 1, '강수 애니메이션은 날씨 설정·조명을 매번 다시 적용하지 않는다');
+  assert.equal(f.phases.length, 0, '첫 50ms에는 5fps 잔물결 갱신을 하지 않는다');
   assert.equal(f.pending.size, 1);
+});
+
+test('비 잔물결만 최대 5fps로 적용하고 정지·저장·숨김·종료 뒤에는 재생하지 않는다', () => {
+  const f = fixture();f.change('rain');
+  for (const time of [0, 50, 100, 150, 199]) f.tick(time);
+  assert.equal(f.phases.length, 0);
+  f.tick(200);assert.equal(f.phases.length, 1);assert.equal(f.phases[0], f.ui.getSnapshot().phase_s);
+  for (const time of [250, 300, 350]) f.tick(time);
+  assert.equal(f.phases.length, 1);
+  f.tick(400);assert.equal(f.phases.length, 2);
+  f.tick(1000);assert.equal(f.phases.length, 3, '느린 프레임 뒤에 밀린 렌더를 몰아서 실행하지 않는다');
+  const pause = () => { const count=f.phases.length; f.tick(5000);assert.equal(f.phases.length,count); };
+  f.animate(false);pause();assert.equal(f.phases.length,4,'수동 정지는 마지막 촬영 위상을 한 번 맞춘다');
+  f.animate(true);f.ui.setBusy(true);pause();
+  f.ui.setBusy(false);f.doc.hidden=true;f.doc.dispatch('visibilitychange');pause();
+  f.doc.hidden=false;f.doc.dispatch('visibilitychange');f.tick(6000);f.tick(6200);
+  assert.equal(f.phases.length, 5);
+  f.change('snow');f.tick(6400);f.tick(6600);assert.equal(f.phases.length, 5, '눈 입자는 WebGL 잔물결을 갱신하지 않는다');
+  f.change('rain');f.ui.dispose();pause();
+});
+
+test('잔물결 적용 실패는 촬영 위상을 확정하지 않고 재생을 멈춰 사유를 남긴다', () => {
+  const f=fixture();f.change('rain');f.tick(0);f.tick(150);
+  const previous=f.ui.getSnapshot();f.rejectPhase();f.tick(200);
+  assert.deepEqual(f.ui.getSnapshot(),previous);
+  assert.equal(f.phases.length,0);assert.equal(f.pending.size,0);
+  assert.equal(f.nodes.get('weather-animate').checked,false);
+  assert.match(f.failures[0].message,/잔물결 위상/);
+  f.rejectPhase(false);f.animate(true);f.tick(1000);f.tick(1200);
+  assert.equal(f.phases.length,1);
+});
+
+test('수동 정지는 마지막 잔물결과 강수·촬영 위상을 맞추고 동기화 실패도 재생을 멈춘다', () => {
+  const f=fixture();f.change('rain');
+  for(const time of [0,50,100,150,200,250,300,350])f.tick(time);
+  const snapshot=f.ui.getSnapshot();
+  assert.equal(f.phases.length,1);assert.equal(f.phases[0],0.2);
+  assert.ok(snapshot.phase_s>f.phases[0]);
+  f.animate(false);
+  assert.equal(f.phases.at(-1),snapshot.phase_s);
+  assert.deepEqual(f.ui.getSnapshot(),snapshot);assert.equal(f.pending.size,0);
+  f.animate(false);assert.equal(f.phases.length,2,'이미 멈춘 상태에서는 중복 적용하지 않는다');
+  f.animate(true);f.tick(1000);f.tick(1050);const beforeFailure=f.ui.getSnapshot();
+  f.rejectPhase();f.animate(false);
+  assert.deepEqual(f.ui.getSnapshot(),beforeFailure);
+  assert.equal(f.pending.size,0);assert.equal(f.nodes.get('weather-animate').checked,false);
+  assert.equal(f.phases.length,2);assert.match(f.failures.at(-1).message,/잔물결 위상/);
 });
 
 test('강도 드래그 중에는 숫자만 표시하고 놓을 때 장면을 한 번 적용한다', () => {

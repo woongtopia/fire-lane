@@ -79,6 +79,9 @@ test("surface capture settings keep seeded locations and distinguish intensity f
   const rainHigh = describeWeather({ mode: "rain", strength: 1 });
   const snow = describeWeather({ mode: "snow", strength: 0.7 });
   assert.equal(rainLow.revision, "synthetic-weather-v2");
+  assert.equal(rainLow.surface.revision, "road-surface-weather-v2");
+  assert.equal(rainLow.surface.puddles.animation, "WEATHER_PHASE_S");
+  assert.equal(snow.surface.snow.appearance, "LOW_VISUAL_BANKS_WITH_MELTED_EDGES");
   assert.equal(rainLow.surface.seed, rainHigh.surface.seed);
   assert.equal(rainLow.surface.parameters, SURFACE_PARAMETERS);
   assert.equal(rainHigh.surface.parameters, rainLow.surface.parameters);

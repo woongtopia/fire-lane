@@ -47,13 +47,29 @@ test("puddles keep seeded positions and grow at higher intensity rather than rer
   assert.notDeepEqual(buildRoadSurfaceGeometry(input, { ...weather("rain", 1), seed: 19 }).centers, high.centers);
   assert.ok(points(high).every(([x, y]) => x >= -2 - 1e-6 && x <= 2 + 1e-6 && y >= -1e-6 && y <= 40 + 1e-6));
   assert.equal(high.colors.length, high.positions.length / 3 * 4);
-  const alpha = high.colors.filter((_, i) => i % 4 === 3);
-  assert.ok(Math.min(...alpha) < 0.1 && Math.max(...alpha) > 0.6, "soft edges and translucent centers retain underlying road texture");
-  assert.ok(P.puddle_inner_radius_fraction > 0 && P.puddle_inner_radius_fraction < 1);
-  assert.ok(alpha.every((value) => value >= P.puddle_edge_alpha - 1e-6 && value <= P.puddle_center_alpha + 1e-6));
-  assert.ok(points(high).some((point, i) => Math.abs(alpha[i] - P.puddle_center_alpha) < 1e-6
-    && high.centers.every((center) => Math.hypot(point[0] - center[0], point[1] - center[1]) > 0.1)),
-  "flat inner alpha extends beyond the center vertex; only the outer ring feathers");
+  assert.equal(high.details.length, high.positions.length / 3 * 4);
+  const radii = Array.from({ length: high.details.length / 4 }, (_, i) => {
+    const [x, y, phase] = high.details.slice(i * 4, i * 4 + 3);
+    return Math.hypot(x, y) / (1 + P.puddle_outline_wobble * Math.sin(Math.atan2(y, x) * P.puddle_outline_lobes + phase));
+  });
+  assert.ok(radii.some((radius) => radius > 1.05), "damp asphalt rim surrounds the original water outline");
+  assert.ok(radii.some((radius) => radius < P.puddle_inner_radius_fraction), "water interior is retained");
+  assert.ok(radii.every((radius) => radius <= P.puddle_wet_outer_scale + 0.015), "wet rim is bounded");
+});
+
+test("snow banks have bounded visual relief and continuous coordinates for irregular melted edges", () => {
+  const result = buildRoadSurfaceGeometry(road(), weather("snow", 0.5));
+  const heights = result.positions.filter((_, i) => i % 3 === 1);
+  assert.ok(Math.max(...heights) - Math.min(...heights) > 0.025, "snow is raised above its thin melted boundary");
+  assert.ok(heights.every((value) => value >= 0.005 + P.visual_elevation_m - 1e-7
+    && value <= 0.005 + P.visual_elevation_m + P.snow_bank_height_m));
+  assert.equal(result.details.length, result.positions.length / 3 * 4);
+  const across = result.details.filter((_, i) => i % 4 === 1);
+  assert.ok(across.some((value) => Math.abs(value) > 0.95));
+  assert.ok(across.some((value) => Math.abs(Math.abs(value) - P.snow_bank_ridge_fraction) < 1e-7));
+  assert.ok(result.details.every(Number.isFinite));
+  // The visual bank remains one merged mesh, rather than a separate object per snow lump.
+  assert.ok(result.stats.triangles < 500);
 });
 
 test("triangles preserve holes and disconnected roads even when a surface patch covers them", () => {
@@ -166,6 +182,16 @@ test("unchanged weather and particle phase reuse the merged geometry", () => {
   const first = controller.set(weather("snow", 0.5)), count = f.resources.length;
   assert.equal(controller.set({ ...weather("snow", 0.5), phase_s: 45 }), first);
   assert.equal(f.resources.length, count);
+  const material = f.group.children.at(-1).material;
+  const shader = { uniforms: {}, vertexShader: "#include <common>\n#include <begin_vertex>",
+    fragmentShader: "#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>" };
+  material.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.weatherSurfacePhase.value, 45);
+  controller.updatePhase(3.25);
+  assert.equal(shader.uniforms.weatherSurfacePhase.value, 3.25);
+  assert.equal(f.resources.length, count);
+  for (const invalid of [-1, Infinity, NaN, "4"]) assert.throws(() => controller.updatePhase(invalid));
+  assert.equal(shader.uniforms.weatherSurfacePhase.value, 3.25, "bad phase leaves existing detail untouched");
   controller.dispose();
 });
 
@@ -191,6 +217,20 @@ test("indexed GIS roads and existing EN centerlines produce clipped rain patches
   assert.equal(f.group.children.at(-1).material.transparent, true);
   assert.equal(f.group.children.at(-1).material.depthWrite, false);
   assert.equal(f.group.children.at(-1).material.emissiveIntensity, 0.15);
+  const overlay = f.group.children.at(-1), count = f.resources.length;
+  assert.equal(overlay.geometry.getAttribute("weatherDetail").itemSize, 4);
+  const compile = () => {
+    const shader = { uniforms: {}, vertexShader: "#include <common>\n#include <begin_vertex>",
+      fragmentShader: "#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>" };
+    overlay.material.onBeforeCompile(shader);
+    return shader;
+  };
+  const mainShader = compile(), captureShader = compile();
+  controller.updatePhase(2.5);
+  assert.equal(mainShader.uniforms.weatherSurfacePhase, captureShader.uniforms.weatherSurfacePhase,
+    "main and isolated capture renderer share the same frozen ripple phase");
+  assert.equal(captureShader.uniforms.weatherSurfacePhase.value, 2.5);
+  assert.equal(f.resources.length, count, "ripple motion allocates neither geometry nor textures");
   controller.dispose();
   assert.equal(pathGeometry.disposals, 0);
 });
