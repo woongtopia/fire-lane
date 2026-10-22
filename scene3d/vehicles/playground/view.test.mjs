@@ -784,32 +784,31 @@ test("opt-in 외형 왕복은 원본·바닥·조명을 복구하고 종료 시 
   assertReleased(f);
 });
 
-test("유효 표시 폭 6m부터 중앙선을 만들고 18cm 흰 선의 안쪽 배치와 전환 수명주기를 유지한다", (t) => {
+test("폭과 무관하게 중앙선 도색을 생략하고 18cm 경계선의 안쪽 배치와 전환 수명주기를 유지한다", (t) => {
   const f = fixture(t);
   const cases = [
-    { id: "under-threshold", width: 5.999, center: false },
-    { id: "at-threshold", width: 6, center: true },
-    { id: "above-threshold", width: 6.001, center: true },
-    { id: "very-narrow", width: 0.6, center: false },
-    { id: "missing-width", width: null, center: false },
+    { id: "under-threshold", width: 5.999 },
+    { id: "at-threshold", width: 6 },
+    { id: "above-threshold", width: 6.001 },
+    { id: "very-narrow", width: 0.6 },
+    { id: "missing-width", width: null },
     { id: "map-widened", width: 4, displayWidth: 9.75, displayOffset: 3,
-      reviewStatus: "USER_MAP_WIDTH_ESTIMATE", center: true },
+      reviewStatus: "USER_MAP_WIDTH_ESTIMATE" },
     { id: "map-narrowed", width: 8, displayWidth: 5.5, displayOffset: 3,
-      reviewStatus: "USER_MAP_WIDTH_ESTIMATE", center: false },
+      reviewStatus: "USER_MAP_WIDTH_ESTIMATE" },
     { id: "connection", width: 9.69, displayOffset: 3,
-      reviewStatus: "GIS_WIDTH_CONNECTION_REVIEW", center: true },
+      reviewStatus: "GIS_WIDTH_CONNECTION_REVIEW" },
   ].map((entry, index) => ({ ...entry, north: index * 30 }));
   f.site.roads = cases.map(markingRoad);
   f.site.bounds = [0, -10, 1000, 230];
   const before = structuredClone(f.site), view = f.create({ gisAppearance: true });
   const centers = byRole(f, "gis_road_marking"), edges = byRole(f, "gis_road_edge_marking");
-  assert.deepEqual(centers.map((mesh) => mesh.userData.id), cases.filter((entry) => entry.center).map((entry) => entry.id));
+  assert.deepEqual(centers, [], "넓은 도로·표시 폭 보정에도 노란 중앙선을 생성하지 않는다");
   assert.deepEqual(edges.map((mesh) => mesh.userData.id), cases.filter((entry) => entry.width !== null).map((entry) => entry.id));
   for (const entry of cases) {
-    const center = centers.find((mesh) => mesh.userData.id === entry.id);
     const edge = edges.find((mesh) => mesh.userData.id === entry.id);
     if (entry.width === null) {
-      assert.equal(center, undefined); assert.equal(edge, undefined, "폭 없는 도로에 선을 임의 생성하지 않는다");
+      assert.equal(edge, undefined, "폭 없는 도로에 선을 임의 생성하지 않는다");
       continue;
     }
     const displayWidth = entry.displayWidth ?? entry.width, displayNorth = entry.north + (entry.displayOffset ?? 0);
@@ -834,18 +833,6 @@ test("유효 표시 폭 6m부터 중앙선을 만들고 18cm 흰 선의 안쪽 �
       const fromMiddle = Math.abs(boundary.getZ(i) + displayNorth);
       assert.ok(Math.abs(Math.abs(fromMiddle - (displayWidth / 2 - inset)) - 0.09) < 2e-5,
         `${entry.id}: 흰 선 폭은 18cm이며 현재 표시 면 경계의 안쪽 페인트 중심을 따른다`);
-    }
-    if (center) {
-      assert.equal(center.material.name, "generic-worn-yellow-road-paint");
-      assert.ok(center.material.map);
-      assert.equal(center.userData.widthM, displayWidth);
-      assert.equal(center.userData.widthStatus, edge.userData.widthStatus);
-      const position = center.geometry.getAttribute("position");
-      assert.equal(position.count, 6);
-      for (let i = 0; i < position.count; i++) {
-        assert.ok(Math.abs(Math.abs(position.getZ(i) + displayNorth) - 0.09) < 2e-5,
-          `${entry.id}: 중앙선도 현재 표시 중심선을 따른다`);
-      }
     }
   }
   const markings = [...centers, ...edges].map((object) => ({ object, geometry: object.geometry,

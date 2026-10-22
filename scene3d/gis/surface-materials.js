@@ -4,7 +4,7 @@
 
 const WALL_WIDTH_M = 2.7;
 const WALL_HEIGHT_M = 3.3;
-export const SURFACE_APPEARANCE_REVISION = "weathered-road-v1";
+export const SURFACE_APPEARANCE_REVISION = "weathered-road-v2-no-centerline";
 const WALL_PALETTES = [
   { name: "cream-render", base: [206, 199, 180], frame: [178, 176, 165] },
   { name: "muted-brick", base: [153, 112, 91], frame: [174, 165, 147], brick: true },
