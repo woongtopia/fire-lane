@@ -247,6 +247,16 @@ def cmd_check() -> None:
                 elif not v["consumers"]:
                     print(f"  · outputs.{k} 는 아직 소비자가 없다")
                 continue
+            # inputs 는 외부 수동 원천(저장소 밖 PDF 등에서 사람이 옮겨 적은 자료)이면
+            # 비어 있을 수 있다. 그때는 external_source 에 그 원천을 적어야 한다.
+            # 키가 없거나 external_source 없이 비어 있으면 누락이다.
+            if f == "inputs" and "inputs" in v and not v["inputs"]:
+                ext = v.get("external_source")
+                if isinstance(ext, str) and ext.strip():
+                    print(f"  · outputs.{k} 는 외부 수동 원천({ext.strip()})이라 inputs 가 비어 있다")
+                else:
+                    print(f"  ! outputs.{k} 에 inputs 없음 (외부 수동 원천이면 external_source 를 적는다)"); bad += 1
+                continue
             if not v.get(f):
                 print(f"  ! outputs.{k} 에 {f} 없음"); bad += 1
 

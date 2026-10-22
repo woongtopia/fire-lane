@@ -74,7 +74,7 @@ uv run fire-lane --only publish
 
 `uv run python -m firelane.datalog check`는 같은 원천 스키마 검사를 사용하고,
 산출물의 `inputs` 참조·필수 설명·`consumers` 키·선언 파일 존재도 검사한다.
-`consumers: []`는 아직 소비자가 없다는 뜻으로 허용한다. `verified: false`는
+`consumers: []`는 아직 소비자가 없다는 뜻으로 허용한다. `inputs: []`는 저장소 밖 원천(관리카드 PDF 등)에서 사람이 옮겨 적은 산출물에만 허용하며, 그때는 `external_source`에 그 원천을 적어야 한다(없으면 누락으로 실패). `verified: false`는
 미검증 경고로 유지하며, 이 명령은 자료나 산출물을 생성·수정하지 않는다.
 
 위 예시는 재취득하는 원천 데이터용이다. `data/field/`의 수동 판독·조사 기록·수집 서식은 기존 `sources.yaml`의 `outputs`, 관련 자료의 `note`, `layers.field.caveats`에서 용도와 검증 상태를 기록한다. 입력 계보가 확인된 산출물은 `outputs`에 연결하되, 작성자·입력이 미확인인 빈 서식에 가짜 계보를 붙이지 않는다. 헤더만 있는 서식은 측정 자료가 아니며, 과거 조사 기록은 현재 제원·판정의 정본으로 간주하지 않는다.

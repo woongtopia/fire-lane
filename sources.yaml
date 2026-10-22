@@ -2772,7 +2772,8 @@ outputs:
   fire_vehicle_cards:
     produced_by: 수동 전사 (동부소방서 소방자동차 관리카드 PDF 7대, 2026-10-06 정리)
     path: data/field/fire_vehicle_cards_dongbu_20261006.csv
-    inputs: []
+    inputs: []                    # 대장 안 원천이 없다. 아래 external_source 가 그 자리다
+    external_source: 동부소방서 소방자동차 관리카드 PDF 7대(2026-10-06 정리, 저장소 밖). 사람이 옮겨 적었고 파이프라인이 재생성하지 못한다
     stable_key: plate
     consumers: [src/firelane/fleet_cards.py, src/firelane/publish_web.py, src/firelane/pipeline.py, web/js/ui/vehicle.js, tests/test_fleet_cards.py]
     what: 차량(등록번호)별 관리카드 외형 제원. publish_web 이 web/data/fleet_vehicles.json 으로 내고 화면이 센터×차종 묶음의 최대 등록 전폭을 계산한다

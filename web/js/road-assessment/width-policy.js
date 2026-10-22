@@ -114,4 +114,3 @@ export function widthTooltipHTML(p){
     <dt>잔여 여유</dt><dd>${marginText(p.demo_margin_m)}</dd></dl>
     <div class="basis-v">${esc(p.demo_reason)}<br>${p.demo_ai_enabled ? "사진 없는 도로는 도면 폭 · 사진 밖·회전 조건 미검증" : "주차 장애물·회전 조건 미반영"}</div>`;
 }
-

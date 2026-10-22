@@ -178,6 +178,30 @@ def test_empty_consumers_is_explicit_but_absent_consumers_is_an_error(ledger, ca
     assert "outputs.result 에 consumers 키 없음" in output
 
 
+def test_empty_inputs_need_an_explicit_external_source(ledger, capsys):
+    """사람이 저장소 밖 원천에서 옮겨 적은 산출물은 inputs 가 비지만, 그 원천을 적어야 한다."""
+    ledger["outputs"]["result"]["inputs"] = []
+    code, output = run_check(ledger, capsys)
+    assert code == 1
+    assert "outputs.result 에 inputs 없음" in output
+    assert "external_source" in output
+
+    ledger["outputs"]["result"]["external_source"] = "관리카드 PDF (저장소 밖)"
+    code, output = run_check(ledger, capsys)
+    assert code == 0
+    assert "외부 수동 원천(관리카드 PDF (저장소 밖))이라 inputs 가 비어 있다" in output
+
+    ledger["outputs"]["result"]["external_source"] = "   "
+    code, output = run_check(ledger, capsys)
+    assert code == 1
+    assert "outputs.result 에 inputs 없음" in output
+
+    del ledger["outputs"]["result"]["inputs"]
+    code, output = run_check(ledger, capsys)
+    assert code == 1, "external_source 가 있어도 inputs 키 자체는 있어야 한다"
+    assert "outputs.result 에 inputs 없음" in output
+
+
 def test_output_inputs_can_reference_sources_and_declared_outputs(ledger, capsys):
     ledger["outputs"]["derived"] = {
         **ledger["outputs"]["result"], "inputs": ["source", "result"], "path": "derived.csv",
