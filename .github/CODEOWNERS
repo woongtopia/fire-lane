@@ -33,10 +33,12 @@
 /web/demo.css            @marscoolcat @gayeoniii
 /web/roi-photo.css       @marscoolcat @gayeoniii
 /web/cctv-photos.css     @marscoolcat @gayeoniii
+/web/vehicle-assessment.css @marscoolcat @gayeoniii
 /web/demo-photo-sites.json @marscoolcat @gayeoniii
 /web/demo-road-photos.json @marscoolcat @gayeoniii
 /web/demo-road-widths.json @marscoolcat @gayeoniii
 /web/js/demo/            @marscoolcat @gayeoniii
+/web/js/road-assessment/ @marscoolcat @gayeoniii
 /web/js/segmentation-preview.js @marscoolcat @gayeoniii
 /web/js/segmentation-line.js @marscoolcat @gayeoniii
 /web/js/road-roi.js       @marscoolcat @gayeoniii

@@ -1,8 +1,9 @@
 {
   "crs": "EPSG:4326",
-  "sha256": "5b4dbdfddc5ee1a651ff10598c877861f9a65d5e8517f1a0c71e2dfb37f42486",
+  "sha256": "8af69c13874f241a5799b13e84672431e5b61b972671702269c472ca1368ca1e",
   "count": 1290,
   "width_verified": false,
+  "width_verified_count": 1,
   "centerline_additions": [
     {
       "addition_id": "dongmyeong-park-northwest-connection",
@@ -256,12 +257,12 @@
       "approval_basis": "2026-10-19 사용자 추가 검수 요청·NGII 중심선/도로면·정사영상 대조; 현장 검증 아님"
     }
   ],
-  "note": "width_* 는 D-25 레이저 실측 전 미검증 값. verdict 문자열만 참조하고 임계값을 하드코딩하지 말 것.",
+  "note": "width_* 는 width_src=field(현장 실측, data/field/width_measurements.csv) 구간을 빼면 미검증 GIS 값. verdict 문자열만 참조하고 임계값을 하드코딩하지 말 것.",
   "fields": {
     "seg_uid": "str, 실행 간 유지되는 키. {지역}-{중점X}-{중점Y}-{도로명해시}. 실측·관측점·영상판정·DB PK 는 전부 이 키를 쓴다",
     "seg_id": "str, 실행 내 표시용 일련번호. ★불변이 아니다. 노딩 규칙이 바뀌면 번호가 전부 밀린다. 외부 참조 금지",
     "width_min_m": "float|null 노면폭(하한). 트랜섹트 최솟값",
-    "width_src": "null|ngii|silpok 채택된 폭 소스 (결정 63/64)",
+    "width_src": "null|ngii1k|ngii|silpok|field 채택된 폭 소스 (결정 63/64). field 는 현장 실측 대체(width_verified=true)",
     "width_disagree_m": "float|null 두 폭 소스의 차이. 실측 우선순위",
     "road_name": "str|null 도로명. 겹침길이 최대 매칭",
     "seg_label": "str|null 구간 라벨. 도로명 + 도로명주소법 기초번호 (예: 필문대로205번길 11-17). road_intrvl 이 정본이고 기초구간을 못 찾으면 도로명만, 도로명도 없으면 null. ★ 화면 표기는 이것을 쓴다 — seg_no 는 정렬 순번이라 노딩이 바뀌면 밀리고 seg_uid 는 사람이 읽을 정보가 없다",
@@ -272,7 +273,7 @@
     "light_count": "int|null 반경 50m 가로등 수. 지번 단위 집계라 근사다",
     "width_max_m": "float|null 담~담(상한). building 트랜섹트. 대로는 null(건물이 40m 밖)",
     "verdict": "clear|needs_cv|blocked|unknown",
-    "width_verified": "bool",
+    "width_verified": "bool 현장 실측 폭으로 대체된 구간. width_src=field 와 동치",
     "midpoint_fallback": "bool 교차로 제외로 샘플 0 → 중점 측정",
     "inherited": "bool 사용하지 않는다. 항상 false",
     "n_sample": "int 정규표본 수(교차로 제외 후). verdict 가 이것을 본다",

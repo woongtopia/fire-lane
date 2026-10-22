@@ -45,8 +45,8 @@ function setup(t,page="index.html"){
   });
   // 이 검사는 차량 제원 fetch와 독립적이다.
   document.getElementById("veh").remove();
-  S.dispatchMode = false; S.orthoValidation = false; S.apartmentOrtho = false; S.lightTheme = false; S.markerOff = new Set();
-  const layers = new Map(), events = new Map(), sources = new Map(), terrainChanges = [];
+  S.dispatchMode = false; S.orthoValidation = false; S.lightTheme = false; S.markerOff = new Set();
+  const layers = new Map(), events = new Map(), sources = new Map(), terrainChanges = [], cameraChanges = [];
   S.DATA = {streetlights:{type:"FeatureCollection",features:[{type:"Feature",
     properties:{pos_accuracy_m:12},geometry:{type:"Point",coordinates:[126.92,35.15]}}]}};
   const ids = ["seg-l","mk-3d","hyd-pulse","hyd-pulse2","bg","base","base-tint","bnd-l","ortho",
@@ -64,7 +64,7 @@ function setup(t,page="index.html"){
     on:(event,callback) => events.set(event,callback),
     fire:(event,data) => events.get(event)?.(data),
     getCenter:() => ({lng:126.92,lat:35.15}), getZoom:() => 16,
-    getPitch:() => 30, getBearing:() => 0, easeTo(){},
+    getPitch:() => 30, getBearing:() => -18, easeTo:value => cameraChanges.push(value),
     setTerrain:value => terrainChanges.push(value),
   };
   addMask(maskData);
@@ -75,49 +75,64 @@ function setup(t,page="index.html"){
     dom.window.close();
     assert.deepEqual(eventErrors,[],"토글 이벤트 중 브라우저 오류가 없어야 한다");
   });
-  return {layers,sources,terrainChanges,click:key => document.querySelector(`.row[data-t="${key}"]`).click(),
+  return {layers,sources,terrainChanges,cameraChanges,click:key => document.querySelector(`.row[data-t="${key}"]`).click(),
     visible:id => layers.get(id).layout?.visibility || "visible"};
 }
 
-test("아파트 후보와 항공사진을 따로 켜며 항공 검증 왕복이 숨긴 후보를 복원하지 않는다",t=>{
+for(const activeBeforeLayers of [false,true]){
+test(`항공 검증 하나로 모든 아파트 영상을 전환하고 통로 후보는 유지한다 · 레이어 추가 전 검증 ${activeBeforeLayers ? "켜짐" : "꺼짐"}`,t=>{
   const ui=setup(t);
+  assert.equal(document.querySelector('[data-t="apartments"]'),null);
+  assert.equal(document.querySelector('[data-t="apartment-ortho"]'),null);
   S.DATA.apartments={segments:{type:"FeatureCollection",features:[{type:"Feature",
     properties:{seg_uid:"apt-1",kind:"apartment_candidate",status:"candidate",routing_eligible:true,
       width_m:null,vehicle_access:"unknown",verdict:"unknown",complex_id:"samsung",route_cost:50},
     geometry:{type:"LineString",coordinates:[[126.92,35.15],[126.921,35.15]]}}]},
-    imagery:[{id:"samsung",url:"./data/apartment_ortho/samsung.jpg",
-      coordinates:[[126.92,35.16],[126.93,35.16],[126.93,35.15],[126.92,35.15]]}]};
+    imagery:["samsung","grandcentral"].map(id=>({id,url:`./data/apartment_ortho/${id}.jpg`,
+      coordinates:[[126.92,35.16],[126.93,35.16],[126.93,35.15],[126.92,35.15]]}))};
+  const before=structuredClone(S.DATA.apartments);
+  ui.layers.set("od-route-l",{id:"od-route-l",layout:{visibility:"visible"},paint:{}});
+  ui.layers.set("od-pin",{id:"od-pin",layout:{visibility:"visible"},paint:{}});
+  if(activeBeforeLayers) ui.click("ortho");
   addApartmentCandidates(S.DATA.apartments);
   assert.deepEqual(Object.keys(ui.sources.get("apartment-ortho-samsung")).sort(),["coordinates","type","url"],
     "MapLibre image source는 attribution 등 미지원 속성을 받지 않는다");
-  assert.equal(ui.visible("apartment-ortho-samsung"),"none");
-  ui.click("apartment-ortho"); assert.equal(ui.visible("apartment-ortho-samsung"),"visible");
-  assert.equal(ui.terrainChanges.at(-1),null,"아파트 항공사진은 지형을 꺼 이미지 잘림을 막는다");
-  ui.click("apartments");
-  APARTMENT_LAYERS.forEach(id=>assert.equal(ui.visible(id),"none"));
-  ui.click("ortho"); ui.click("ortho");
-  assert.equal(ui.terrainChanges.at(-1),null,"전체 항공 검증을 꺼도 아파트 항공사진이 남으면 평면이다");
-  APARTMENT_LAYERS.forEach(id=>assert.equal(ui.visible(id),"none"));
-  assert.equal(ui.visible("apartment-ortho-samsung"),"visible");
-  ui.click("apartments");
+  const images=["ortho","apartment-ortho-samsung","apartment-ortho-grandcentral"];
+  for(const id of images.slice(1)) assert.equal(ui.visible(id),activeBeforeLayers ? "visible" : "none");
   APARTMENT_LAYERS.forEach(id=>assert.equal(ui.visible(id),"visible"));
-  ui.click("apartment-ortho"); assert.equal(ui.visible("apartment-ortho-samsung"),"none");
-  assert.deepEqual(ui.terrainChanges.at(-1),{source:"dem",exaggeration:CONFIG.terrain.exaggeration});
-});
-
-test("아파트 사진 토글은 경로를 유지하고 두 항공 모드가 모두 종료될 때 지형을 복원한다",t=>{
-  const ui=setup(t);
-  ui.layers.set("od-route-l",{id:"od-route-l",layout:{visibility:"visible"},paint:{}});
-  ui.layers.set("od-pin",{id:"od-pin",layout:{visibility:"visible"},paint:{}});
-  ui.click("apartment-ortho");
-  assert.equal(ui.terrainChanges.at(-1),null);
-  assert.equal(ui.visible("od-route-l"),"visible"); assert.equal(ui.visible("od-pin"),"visible");
-  ui.click("ortho"); ui.click("apartment-ortho");
-  assert.equal(ui.terrainChanges.at(-1),null,"전체 항공 검증 중에는 아파트 사진을 꺼도 평면이다");
+  if(!activeBeforeLayers) ui.click("ortho");
+  images.forEach(id=>assert.equal(ui.visible(id),"visible"));
+  APARTMENT_LAYERS.forEach(id=>assert.equal(ui.visible(id),"visible","검증 중에도 통로 후보를 표시한다"));
+  assert.equal(ui.terrainChanges.at(-1),null,"항공사진은 지형을 꺼 이미지 잘림을 막는다");
+  assert.deepEqual(ui.cameraChanges.at(-1),{pitch:0,bearing:0,zoom:18,duration:550});
+  assert.equal(ui.visible("od-route-l"),"none"); assert.equal(ui.visible("od-pin"),"none");
   ui.click("ortho");
+  images.forEach(id=>assert.equal(ui.visible(id),"none"));
+  APARTMENT_LAYERS.forEach(id=>assert.equal(ui.visible(id),"visible","항공사진을 꺼도 통로 후보는 유지한다"));
   assert.deepEqual(ui.terrainChanges.at(-1),{source:"dem",exaggeration:CONFIG.terrain.exaggeration});
+  assert.deepEqual(ui.cameraChanges.at(-1),{center:[126.92,35.15],zoom:16,pitch:30,bearing:-18,duration:550});
   assert.equal(ui.visible("od-route-l"),"visible"); assert.equal(ui.visible("od-pin"),"visible");
+  assert.deepEqual(S.DATA.apartments,before,"통로 후보·폭 미확인 상태와 영상 좌표는 변경하지 않는다");
 });
+}
+
+for(const page of ["index.html","demo.html"]){
+test(`${page}: 아파트 자료나 영상 레이어가 없어도 항공 검증과 지형 복원이 동작한다`,t=>{
+  const ui=setup(t,page);
+  for(const bundle of [undefined,{imagery:[{id:"missing",url:"./data/apartment_ortho/missing.jpg",
+    coordinates:[[126.92,35.16],[126.93,35.16],[126.93,35.15],[126.92,35.15]]}]}]){
+    S.DATA.apartments=bundle;
+    ui.click("ortho");
+    assert.equal(ui.visible("ortho"),"visible");
+    assert.equal(ui.terrainChanges.at(-1),null);
+    assert.equal(S.orthoValidation,true);
+    ui.click("ortho");
+    assert.equal(ui.visible("ortho"),"none");
+    assert.deepEqual(ui.terrainChanges.at(-1),{source:"dem",exaggeration:CONFIG.terrain.exaggeration});
+    assert.equal(S.orthoValidation,false);
+  }
+});
+}
 
 test("아파트 항공사진 출처는 ImageSource 대신 지도 출처 컨트롤에 안전한 텍스트로 전달한다",t=>{
   const previous=globalThis.maplibregl, previousMap=S.map;

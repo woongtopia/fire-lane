@@ -1753,26 +1753,26 @@ def test_edge_cost_uses_inclusive_caution_margin(monkeypatch, need, margin, expe
 
 
 def test_demo_status_weights_copy_the_vehicle_ledger_values():
-    """데모 폭 정책의 상태 가중치·노랑 상한이 `seg/vehicle.py` 의 정본과 같은가.
+    """공유 폭 정책의 상태 가중치·노랑 상한이 `seg/vehicle.py` 의 정본과 같은가.
 
     ★ 2026-10-13. 초록 1·노랑 2·회색 5(DECISIONS §263)를 Python 대장 비용과
       데모 경로 비용 두 곳에 적용했다. 한쪽만 고치면 발행 대장 경로와
-      데모 경로가 다른 정책으로 갈린다. NODE_TOL 사본과 같은 규칙이다.
+      웹 경로가 다른 정책으로 갈린다. 기본 GIS와 데모는 공유 모듈을 쓴다.
     """
     import re
 
     from firelane.seg import vehicle as V
 
-    src = (ROOT / "web/js/demo/vehicle-width.js").read_text(encoding="utf-8")
+    src = (ROOT / "web/js/road-assessment/width-policy.js").read_text(encoding="utf-8")
     m = re.search(r"STATUS_WEIGHT\s*=\s*Object\.freeze\(\{([^}]*)\}\)", src)
-    assert m, "vehicle-width.js 에 STATUS_WEIGHT 가 없다"
+    assert m, "width-policy.js 에 STATUS_WEIGHT 가 없다"
     got = {k: float(v) for k, v in re.findall(r"(\w+)\s*:\s*([\d.]+)", m.group(1))}
     want = {"clear": V.STATUS_WEIGHT["green"], "needs_cv": V.STATUS_WEIGHT["yellow"],
             "unknown": V.STATUS_WEIGHT["gray"]}
-    assert got == want, f"데모 가중치 {got} 가 정본 {want} 과 다르다"
+    assert got == want, f"공유 폭 정책 가중치 {got} 가 정본 {want} 과 다르다"
     margin = re.search(r"CAUTION_MARGIN_M\s*=\s*([\d.]+)\s*;", src)
-    assert margin, "vehicle-width.js 에 CAUTION_MARGIN_M 이 없다"
-    assert float(margin.group(1)) == V.CAUTION_MARGIN_M, "데모 노랑 상한이 정본과 다르다"
+    assert margin, "width-policy.js 에 CAUTION_MARGIN_M 이 없다"
+    assert float(margin.group(1)) == V.CAUTION_MARGIN_M, "공유 폭 정책 노랑 상한이 정본과 다르다"
 
 
 def test_turn_block_requires_a_verified_radius(monkeypatch):

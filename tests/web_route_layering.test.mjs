@@ -7,7 +7,7 @@ globalThis.CONFIG = vm.runInNewContext(
   readFileSync(new URL("../web/config.js", import.meta.url), "utf8") + "\nCONFIG;");
 const {S} = await import("../web/js/state.js");
 const {initRoute} = await import("../web/js/ui/route.js");
-const {segColor} = await import("../web/js/layers/segments.js");
+const {segColor, ROAD_LABEL_LAYER, roadLabelPaint} = await import("../web/js/layers/segments.js");
 const {addPhotoRoadHighlight} = await import("../web/js/layers/photo-road.js");
 
 test("공통 지도는 판정색 위·시설과 출발도착 핀 아래에 파란 채움·흰 외곽·흰 진행 화살표를 그린다", async () => {
@@ -118,7 +118,7 @@ test("라이트·다크 전환은 선택 경로의 판정색 띠도 원래 도�
   const previousMap = S.map, previousTheme = S.lightTheme;
   const paint = new Map();
   S.map = {
-    getLayer:id => ["seg-l", "od-route-verdict"].includes(id),
+    getLayer:id => ["seg-l", "od-route-verdict", "seg-label"].includes(id),
     setPaintProperty:(id, key, value) => paint.set(`${id}:${key}`, value),
   };
   const document = { documentElement:{ dataset:{} }, getElementById:() => null,
@@ -126,7 +126,7 @@ test("라이트·다크 전환은 선택 경로의 판정색 띠도 원래 도�
   const source = readFileSync(new URL("../web/js/ui/theme.js", import.meta.url), "utf8")
     .replace(/^import .+;\r?$/gm, "").replace(/export function /g, "function ");
   const setTheme = vm.runInNewContext(source + "\nsetTheme;", {
-    S, CONFIG, document, segColor, USE_VWORLD:true,
+    S, CONFIG, document, segColor, ROAD_LABEL_LAYER, roadLabelPaint, USE_VWORLD:true,
   });
   try {
     let lightColor;
@@ -136,6 +136,9 @@ test("라이트·다크 전환은 선택 경로의 판정색 띠도 원래 도�
         "배경 밝기 조절과 선택 경로의 판정색 갱신을 함께 유지한다");
       assert.deepEqual(paint.get("od-route-verdict:line-color"), segColor());
       assert.deepEqual(paint.get("od-route-verdict:line-color"), paint.get("seg-l:line-color"));
+      // 도로명 라벨은 지면 밝기에 맞춰 글자색만 바꾸고 판정색이 비치는 불투명도는 유지한다.
+      assert.equal(paint.get("seg-label:text-color"), mode === "light" ? CONFIG.roadLabel.colorLight : CONFIG.roadLabel.colorDark);
+      assert.equal(paint.get("seg-label:text-opacity"), CONFIG.roadLabel.opacity);
       if(mode === "light") lightColor = paint.get("od-route-verdict:line-color");
       else assert.notDeepEqual(paint.get("od-route-verdict:line-color"), lightColor);
     }

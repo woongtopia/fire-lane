@@ -31,6 +31,24 @@
 import { S } from "../state.js";
 import { $ } from "../dom.js";
 import { VERDICT, REASON, vColor } from "../verdict.js";
+import { widthTooltipHTML } from "../road-assessment/width-policy.js";
+import { roadWidthTooltipHTML } from "../demo/road-widths.js";
+
+let activeAssessmentTip = null;
+const assessmentHTML = (properties,store) => widthTooltipHTML(properties)
+  + (properties.demo_ai_enabled ? roadWidthTooltipHTML(properties.seg_uid,store) : "");
+
+export function refreshAssessmentTooltip(features,store){
+  if(!activeAssessmentTip) return;
+  const {tip,roadId,map} = activeAssessmentTip;
+  const feature = features.find(item => item.properties?.seg_uid === roadId);
+  if(map !== S.map || !feature){
+    tip.style.display = "none";
+    activeAssessmentTip = null;
+    return;
+  }
+  tip.innerHTML = assessmentHTML(feature.properties,store);
+}
 
 /* ── 통과 여유 줄 ────────────────────────────────────────────
    기여: @marscoolcat · 2026-09-01
@@ -89,6 +107,7 @@ function basisRow(){
 
 export function bindTooltip(){
   const tip = $("#tip");
+  activeAssessmentTip = null;
   S.map.on("mousemove","seg-l", e => {
     const p = e.features[0].properties;
     const v = VERDICT[p.verdict] || VERDICT.unknown;
@@ -96,7 +115,8 @@ export function bindTooltip(){
     /* 도로명의 224번길 등은 유지하고 GIS가 붙인 번호 범위는 숨긴다. */
     const name = p.road_name || "도로명 없음";
     const isNfa = p.nfa_designated==="true" || p.nfa_designated===true;
-    tip.innerHTML =
+    activeAssessmentTip = p.demo_verdict ? {tip,roadId:p.seg_uid,map:S.map} : null;
+    tip.innerHTML = p.demo_verdict ? assessmentHTML(p) :
       `<div class="id">${name}</div>
        <div class="vd" style="color:rgb(${vColor(p.verdict in VERDICT ? p.verdict : "unknown")})">${v.nm}</div>
        ${p.unknown_reason?`<div class="rsn">${REASON[p.unknown_reason]||""}</div>`:""}
@@ -108,5 +128,5 @@ export function bindTooltip(){
     tip.style.left = Math.min(e.point.x+14, innerWidth-210)+"px";
     tip.style.top  = (e.point.y+14)+"px";
   });
-  S.map.on("mouseleave","seg-l", () => { tip.style.display="none"; });
+  S.map.on("mouseleave","seg-l", () => { tip.style.display="none"; activeAssessmentTip = null; });
 }

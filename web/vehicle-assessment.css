@@ -1,0 +1,15 @@
+/* 기본 GIS의 차량 폭 비교 패널. 기존 밝은/어두운 테마 변수를 공유한다. */
+.vehicle-assessment{margin:10px 0;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--panel-up);color:var(--text)}
+.vehicle-assessment-title{display:block;font-size:12px;line-height:1.5}
+.vehicle-assessment-ai{display:flex;align-items:flex-start;gap:7px;margin:9px 0;font-size:12px;line-height:1.5;cursor:pointer}
+.vehicle-assessment-ai input{flex:none;margin:3px 0 0;accent-color:#439bff}
+.vehicle-assessment-ai input:focus-visible{outline:2px solid #439bff;outline-offset:3px}
+.vehicle-assessment-basis,.vehicle-assessment-source{margin:7px 0;font-size:11px;line-height:1.6;overflow-wrap:anywhere}
+.vehicle-assessment-source,.vehicle-assessment-rule,.vehicle-assessment-review,.vehicle-assessment-note{color:var(--dim)}
+.vehicle-assessment-rule{margin-top:8px;font-size:10px;line-height:1.6}
+.vehicle-assessment-rule summary{cursor:pointer;color:var(--text)}
+.vehicle-assessment-rule p{margin:6px 0}
+.vehicle-assessment-counts{margin-top:10px;padding-top:9px;border-top:1px solid var(--line);font-size:10px;line-height:1.5}
+.vehicle-assessment-counts>div{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;margin-top:6px}
+.vehicle-assessment-counts i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.vehicle-assessment-review,.vehicle-assessment-note{font-size:10px;line-height:1.6;margin:9px 0 0}

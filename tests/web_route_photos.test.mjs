@@ -748,6 +748,28 @@ test("실제 데모는 도로 주변 설치 자료를 전달하고 사진 없는
   assert.deepEqual(ui.photos.located,[site.siteId],"해제된 경로의 버튼으로 다시 이동하지 않는다");
 });
 
+test("경로 CCTV 목록은 마커 레이어 이름과 무관하게 데이터 선언의 변경된 반경을 따른다",async t=>{
+  const ui=await setupController(t);
+  const {CONFIG}=await import("../web/js/config-access.js");
+  const spec=CONFIG.markers.find(marker=>marker.data==="cctv");
+  const original={id:spec.id,radius:spec.cover.radius};
+  t.after(()=>{spec.id=original.id;spec.cover.radius=original.radius;});
+  spec.id="review-camera-layer";
+  const counts=[];
+  // 실제 설치 자료에서 작은 반경과 넓은 반경을 비교한다. 제품의 25m 정본은 바꾸지 않는다.
+  for(const radiusM of [1,100]){
+    spec.cover.radius=radiusM;
+    const evidence=collectRoutePhotos(ui.route(),catalog,{cctvFeatures:cameras,radiusM});
+    const html=ui.view.summaryHTML();
+    assert.deepEqual(photoButtons(html),evidence.sites.map(site=>`route-photo:${site.siteId}`),
+      "레이어 id가 바뀌어도 해당 데이터 스펙의 반경으로 CCTV를 찾는다");
+    assert.match(fragment(html).textContent,new RegExp(`${radiusM}m 이내`));
+    counts.push(evidence.sites.length);
+  }
+  assert.ok(counts[1]>counts[0],"반경 변경이 실제 목록을 바꾸는 자료로 검사한다");
+  assert.deepEqual(ui.fits,[],"CCTV 조회 설정 변경으로 지도를 움직이지 않는다");
+});
+
 test("실제 데모 계산은 소방차 경로만 연결하고 경로 변경·입력 해제·지도 종료와 함께 갱신한다",async t=>{
   const ui=await setupController(t);
   const vehicle=ui.route().features.map(feature=>feature.properties.seg_uid);

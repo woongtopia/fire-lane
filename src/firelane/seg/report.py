@@ -230,15 +230,23 @@ def write_schema(g, geojson_path, schema_path, *, centerline_additions=None):
     if centerline_additions is None:
         previous = json.loads(schema_path.read_text(encoding="utf-8")) if schema_path.exists() else {}
         centerline_additions = previous.get("centerline_additions", [])
+    # 전건 실측 완료 여부. 구간별 반영은 width_verified_count 로 센다.
+    # 합성 프레임(검사)에는 열이 없을 수 있다 — 그때는 0건이다.
+    _verified = (g["width_verified"].fillna(False).astype(bool)
+                 if "width_verified" in g.columns else None)
+    _n_verified = int(_verified.sum()) if _verified is not None else 0
     schema_path.write_text(json.dumps({
-        "crs": CRS_W, "sha256": h, "count": len(g), "width_verified": False,
+        "crs": CRS_W, "sha256": h, "count": len(g),
+        "width_verified": bool(len(g)) and _n_verified == len(g),
+        "width_verified_count": _n_verified,
         "centerline_additions": centerline_additions,
-        "note": "width_* 는 D-25 레이저 실측 전 미검증 값. verdict 문자열만 참조하고 임계값을 하드코딩하지 말 것.",
+        "note": "width_* 는 width_src=field(현장 실측, data/field/width_measurements.csv) 구간을 빼면 "
+                "미검증 GIS 값. verdict 문자열만 참조하고 임계값을 하드코딩하지 말 것.",
         "fields": {
             "seg_uid": "str, 실행 간 유지되는 키. {지역}-{중점X}-{중점Y}-{도로명해시}. 실측·관측점·영상판정·DB PK 는 전부 이 키를 쓴다",
             "seg_id": "str, 실행 내 표시용 일련번호. ★불변이 아니다. 노딩 규칙이 바뀌면 번호가 전부 밀린다. 외부 참조 금지",
             "width_min_m": "float|null 노면폭(하한). 트랜섹트 최솟값",
-            "width_src": "null|ngii|silpok 채택된 폭 소스 (결정 63/64)",
+            "width_src": "null|ngii1k|ngii|silpok|field 채택된 폭 소스 (결정 63/64). field 는 현장 실측 대체(width_verified=true)",
             "width_disagree_m": "float|null 두 폭 소스의 차이. 실측 우선순위",
             "road_name": "str|null 도로명. 겹침길이 최대 매칭",
             # ★ 2026-08-23 추가. seg_label 은 2026-08-21 에 만들고 08-22 에
@@ -257,7 +265,7 @@ def write_schema(g, geojson_path, schema_path, *, centerline_additions=None):
             "light_count": "int|null 반경 50m 가로등 수. 지번 단위 집계라 근사다",
             "width_max_m": "float|null 담~담(상한). building 트랜섹트. 대로는 null(건물이 40m 밖)",
             "verdict": "clear|needs_cv|blocked|unknown",
-            "width_verified": "bool",
+            "width_verified": "bool 현장 실측 폭으로 대체된 구간. width_src=field 와 동치",
             "midpoint_fallback": "bool 교차로 제외로 샘플 0 → 중점 측정",
             "inherited": "bool 사용하지 않는다. 항상 false",
             "merged_n": "★ processed 전용(web 미발행) int 이 산출단위가 묶은 그래프 엣지 수. 1 이면 병합 없음",
