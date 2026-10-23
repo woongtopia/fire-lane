@@ -13,6 +13,7 @@
 !tools/prepare_scene3d.py
 !tools/segment_photo.py
 !tools/road_width_service.py
+!tools/dacup_photo.py
 !tools/scene3d_capture.py
 !tools/check_ai_runtime.py
 !tools/check_model_readiness.py

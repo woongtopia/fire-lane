@@ -13,11 +13,14 @@ test("기본 지도는 방향·기울기를 유지하는 위치 이동과 현재
   const context={onChange(){},onSelectionChange(){}};
   const routeList={summaryHTML:()=>"CCTV 목록"},getCctvIconUrl=()=>"same-map-icon";
   let supportOptions,routeOptions,attachedMap;
-  const photos={onMarkerClick(){},attachToMap(value){events.push("attach");attachedMap=value;}};
+  const openedSites=[],evidenceButton={disabled:true,addEventListener(type,handler){this[type]=handler;}};
+  const photos={onMarkerClick(){},attachToMap(value){events.push("attach");attachedMap=value;},ready:Promise.resolve(),
+    getCatalog:()=>({groups:[{siteId:"camera-a",photos:[{url:"./test.jpg"}]}]}),openSite:id=>openedSites.push(id)};
   await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
     S,CONFIG:{markers:[{id:"m-cctv",data:"hydrants",cover:{radius:10}},
       {id:"camera-sites",data:"cctv",cover:{radius:37}}]},getCctvIconUrl,
     window:{addEventListener(){},removeEventListener(){}},
+    document:{getElementById:id=>id==="photo-analysis" ? evidenceButton : null},
     roadWidths:{start(){},stop(){},refreshShared(){sharedRefreshes.push(true);}},stopRoadWidthsOnPageHide(){},
     cctvPhotoAccess:sharedApi,
     createPhotoReview(options){assert.equal(options.fetchImpl,sharedApi.fetchEvidence);return {destroy(){}};},
@@ -33,6 +36,7 @@ test("기본 지도는 방향·기울기를 유지하는 위치 이동과 현재
     initRoiPhoto(){assert.fail("기본 GIS에서 제거한 사진 분석 화면을 초기화하면 안 된다");},
   });
   assert.equal(supportOptions.autoFocus,true,"기본 지도에서도 CCTV·사진 선택 시 설치 위치로 이동한다");
+  assert.equal(supportOptions.analysis,true,"사진 등록·판단과 함께 dev의 분석 근거 보기를 유지한다");
   assert.equal(supportOptions.sharedApi,sharedApi);
   supportOptions.onAnalysisChange();assert.equal(sharedRefreshes.length,1);
   assert.equal(supportOptions.focusMode,"location","기본 지도는 사진 방위 대신 현재 방향·기울기를 유지한다");
@@ -47,6 +51,8 @@ test("기본 지도는 방향·기울기를 유지하는 위치 이동과 현재
   assert.equal(routeOptions.getNearbyCctvs().radiusM,37);
   assert.equal(attachedMap,map);
   assert.deepEqual(events,["support","map","od","attach"]);
+  assert.equal(evidenceButton.disabled,false);
+  evidenceButton.click();assert.deepEqual(openedSites,["camera-a"]);
   const nextCameras=[{id:"updated-camera"}],nextRoads=[{id:"updated-road"}];
   S.DATA.cctv={features:nextCameras};S.DATA.segRaw=nextRoads;
   assert.equal(routeOptions.getNearbyCctvs().cctvFeatures,nextCameras);

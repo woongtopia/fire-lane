@@ -35,7 +35,7 @@ function visibleMapOffset(map){
     (target.top+target.bottom-box.top-box.bottom)/2] : [0,0];
 }
 
-export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="photo",getNearbyRoads=null,getCctvIconUrl=()=>"",sharedApi=null,onAnalysisChange=()=>{}}={}){
+export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="photo",getNearbyRoads=null,getCctvIconUrl=()=>"",sharedApi=null,onAnalysisChange=()=>{},analysis=false}={}){
   const controller = new AbortController();
   let viewer = null, map = null, destroyed = false;
   let highlightedSiteId = null, currentPhoto = null, nearbyRoadCoverage = null;
@@ -243,7 +243,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   function ensureViewer(){
     if(viewer || destroyed)return;
     viewer=createCctvPhotoViewer({groups:photoGroups || [],selectedIconUrl:getCctvIconUrl({selected:true}),
-      getPhotoRoad,review,management,onPhotoChange:focusSite,onClose:clearHighlight});
+      getPhotoRoad,review,management,analysis,onPhotoChange:focusSite,onClose:clearHighlight});
     viewer.init();
   }
   const unsubscribeAnalysis=sharedApi?.subscribeAnalysis(({photo,analysis})=>{

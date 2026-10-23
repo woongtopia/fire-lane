@@ -43,7 +43,7 @@ COPY --from=width-node /usr/local/bin/node /usr/local/bin/node
 COPY src/contracts /opt/ai-python/lib/python3.12/site-packages/contracts
 # AI Python의 공유 라이브러리 경로를 추가한다. API 기본 단계와 같은 고정 이미지라 libpython3.12가 같다.
 RUN echo /opt/ai-python/lib > /etc/ld.so.conf.d/firelane-ai.conf && ldconfig
-COPY tools/serve.py tools/prepare_scene3d.py tools/segment_photo.py tools/road_width_service.py tools/scene3d_capture.py tools/check_ai_runtime.py ./tools/
+COPY tools/serve.py tools/prepare_scene3d.py tools/segment_photo.py tools/road_width_service.py tools/dacup_photo.py tools/scene3d_capture.py tools/check_ai_runtime.py ./tools/
 COPY tools/photo_api_proxy.py ./tools/
 COPY tools/check_model_readiness.py tools/analyze_registered_photo.py ./tools/
 COPY tools/estimate_photo_width.mjs ./tools/

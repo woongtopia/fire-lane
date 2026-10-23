@@ -140,15 +140,61 @@ def _js():
                       for p in sorted((WEBDIR / "js").rglob("*.js")))
 
 
-def test_web_dom_refs_exist():
-    """app.js 가 참조하는 DOM id 가 index.html 에 전부 있어야 한다."""
+def _page_dom_missing(webdir, page):
+    """각 HTML이 불러오는 상대 JS 모듈 그래프의 DOM 참조를 검사한다."""
     import re
-    html, js = _read("index.html"), _js()
-    ids = set(re.findall(r'id="([^"]+)"', html))
-    used = (set(re.findall(r'\$\("#([^"]+)"\)', js))
-            | set(re.findall(r'getElementById\("([^"]+)"\)', js)))
-    missing = used - ids
-    assert not missing, f"index.html 에 없는 id 를 web/js 가 참조한다: {sorted(missing)}"
+    from urllib.parse import urlsplit
+
+    html = (webdir / page).read_text(encoding="utf-8")
+    ids = set(re.findall(r"id=[\"']([^\"']+)[\"']", html))
+    visited, used = set(), set()
+
+    def visit(path):
+        path = path.resolve()
+        if path in visited:
+            return
+        visited.add(path)
+        code = path.read_text(encoding="utf-8")
+        used.update(re.findall(r"\$\([\"']#([^\"']+)[\"']\)", code))
+        used.update(re.findall(r"getElementById\([\"']([^\"']+)[\"']\)", code))
+        imports = r"\b(?:from\s*|import\s*(?:\(\s*)?)[\"'](\.[^\"']+)[\"']"
+        for specifier in re.findall(imports, code):
+            visit(path.parent / urlsplit(specifier).path)
+
+    for source in re.findall(r"<script\b[^>]*\bsrc=[\"']([^\"']+)[\"']", html):
+        url = urlsplit(source)
+        if not url.scheme and not url.netloc:
+            visit(webdir / url.path.lstrip("/"))
+    assert visited, f"{page}: 검사할 스크립트가 없다"
+    return used - ids
+
+
+@pytest.mark.parametrize("page", ["index.html"])
+def test_web_dom_refs_exist(page):
+    missing = _page_dom_missing(WEBDIR, page)
+    assert not missing, f"{page}에 없는 DOM id: {sorted(missing)}"
+
+
+def test_page_dom_graph_keeps_pages_separate_and_checks_shared_imports(tmp_path):
+    files = {
+        "index.html": '<div id="shared"></div><script src="./main.js?v=BUILD"></script>',
+        "demo.html": '<div id="shared"></div><div id="demo"></div><script src="./demo.js"></script>',
+        "main.js": 'import "./shared.js";',
+        "demo.js": 'import "./shared.js"; document.getElementById("demo");',
+        "shared.js": 'import "./main.js"; document.getElementById("shared");',
+    }
+    for name, content in files.items():
+        (tmp_path / name).write_text(content, encoding="utf-8", newline="\n")
+    assert not _page_dom_missing(tmp_path, "index.html")
+    assert not _page_dom_missing(tmp_path, "demo.html")
+    (tmp_path / "demo.html").write_text(files["demo.html"].replace('id="demo"', 'id="other"'),
+                                      encoding="utf-8", newline="\n")
+    assert _page_dom_missing(tmp_path, "demo.html") == {"demo"}
+    assert not _page_dom_missing(tmp_path, "index.html")
+    (tmp_path / "shared.js").write_text('document.getElementById("missing-shared");',
+                                      encoding="utf-8", newline="\n")
+    assert _page_dom_missing(tmp_path, "index.html") == {"missing-shared"}
+    assert _page_dom_missing(tmp_path, "demo.html") == {"demo", "missing-shared"}
 
 
 def test_web_toggle_targets_handled():
@@ -322,6 +368,9 @@ def test_web_uses_stable_segment_key():
         "ui/route.js",              # route_vehicle.json과 구간·경로 결과 조인
         "ui/roi-photo.js",          # 사진·선택 도형 조인; 화면에는 도로명·길이 표시
         "ui/cctv-photo-support.js", # 사진 연결 구간과 도로 원자료 조인; 도로명·길이 표시
+        "ui/cctv-photo-editor.js",  # 사진 등록의 도로 선택 값 조인; 선택 문구는 도로명만 표시
+        "ui/cctv-photo-local.js",   # 로컬 사진의 도로 기준 폭·버전 검증; 내부 키 표출 없음
+        "ui/route-review.js",       # 노랑 구간과 근거 사진 조인; 화면은 도로명 표시
         "layers/photo-road.js",    # 사진에 연결된 도로를 안정 키 필터로 강조
         "layers/junction-display.js",  # 검토한 교차부 표시 면을 원본 결측 구간에 조인
         "ui/route-photos.js",       # 경로 UID로 사진 조인·중복 제거; 화면은 도로 순서·이름과 CCTV명
@@ -366,6 +415,9 @@ def test_web_uses_stable_segment_key():
     ("ui/route.js", True),
     ("ui/roi-photo.js", True),
     ("ui/cctv-photo-support.js", True),
+    ("ui/cctv-photo-editor.js", True),
+    ("ui/cctv-photo-local.js", True),
+    ("ui/route-review.js", True),
     ("layers/photo-road.js", True),
     ("layers/junction-display.js", True),
     ("ui/route-photos.js", True),
@@ -375,6 +427,9 @@ def test_web_uses_stable_segment_key():
     ("other/route.js", False),
     ("other/roi-photo.js", False),
     ("other/cctv-photo-support.js", False),
+    ("other/cctv-photo-editor.js", False),
+    ("other/cctv-photo-local.js", False),
+    ("other/route-review.js", False),
     ("other/photo-road.js", False),
     ("other/junction-display.js", False),
     ("other/route-photos.js", False),

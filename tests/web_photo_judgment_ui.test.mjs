@@ -16,7 +16,7 @@ function deferred(){
   return {promise,resolve,reject};
 }
 
-function setup(t,{withReview=true,management=null}={}){
+function setup(t,{withReview=true,management=null,analysis=false}={}){
   const dom = new JSDOM("<!doctype html><body></body>",{url:"https://example.test/demo.html"});
   const previousDocument = globalThis.document;
   globalThis.document = dom.window.document;
@@ -34,7 +34,7 @@ function setup(t,{withReview=true,management=null}={}){
     revoke(photo,target){revocations.push({photo,road:target});state.record=null;emit();return {ok:true};},
     subscribe(listener){listeners.add(listener);return () => listeners.delete(listener);},
   };
-  const viewer = createCctvPhotoViewer({groups,getPhotoRoad:()=>road,review:withReview ? review : null,management});
+  const viewer = createCctvPhotoViewer({groups,getPhotoRoad:()=>road,review:withReview ? review : null,management,analysis});
   viewer.open(point);
   const find = selector => document.querySelector(selector);
   const imageEvent = type => find(".cctv-photo-image").dispatchEvent(new dom.window.Event(type));
@@ -63,6 +63,28 @@ test("판단 adapter가 없는 사진창에는 판단 UI를 추가하지 않는�
   for(const name of ["review","review-toggle","review-controls","review-reset","review-summary"])
     assert.equal(ui.find(`.cctv-photo-${name}`),null);
   assert.equal(ui.find(".cctv-photo-navigation select").options.length,2);
+});
+
+test("분석 보기 실패는 같은 원본으로 돌아가며 사진 등록·즉시 판단을 함께 유지한다",async t => {
+  const originalFetch=globalThis.fetch,requests=[];
+  globalThis.fetch=async url=>{requests.push(url);return {ok:false,status:503};};
+  t.after(()=>{globalThis.fetch=originalFetch;});
+  const ui=setup(t,{analysis:true,management:{onSave:()=>({ok:true}),getRoads:()=>[]}});
+  assert.ok(ui.find(".cctv-photo-dialog").classList.contains("has-analysis"));
+  assert.equal(ui.find(".cctv-photo-image").src,"https://example.test/north.jpg");
+  assert.ok(ui.find('[data-photo-manage="add"]'));
+  assert.deepEqual([...document.querySelectorAll("[data-evidence]")].map(button=>button.dataset.evidence),
+    ["original","segformer","dacup","measurement"]);
+  ui.find('[data-evidence="dacup"]').click();await flush();
+  assert.deepEqual(requests,["/api/road-widths"]);
+  assert.match(ui.find(".photo-evidence-caption").textContent,/분석 표시 불가/);
+  assert.equal(ui.find(".cctv-photo-image").src,"https://example.test/north.jpg","문자열 원본 URL을 그대로 복원한다");
+  ui.imageEvent("load");ui.choose("passable");await flush();
+  assert.equal(ui.saves[0].photo.url,"./north.jpg");
+  ui.find('[data-evidence="original"]').click();ui.imageEvent("load");
+  assert.equal(ui.selected(),"passable");
+  ui.find(".cctv-photo-review-reset").click();await flush();
+  assert.equal(ui.selected(),null);
 });
 
 test("골목 설명 바로 아래에 라디오와 초기화 아이콘만 두고 별도 입력창·저장 버튼을 없앤다",t => {

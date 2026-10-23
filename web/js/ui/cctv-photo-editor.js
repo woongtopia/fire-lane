@@ -74,7 +74,7 @@ export function createCctvPhotoEditor({host,onSave,getRoads=()=>[],resolvePhotoS
     for(const feature of features || []){
       const p=feature?.properties, id=p?.seg_uid;
       if(typeof id === "string" && id.trim() && !roads.has(id))
-        roads.set(id,p.seg_label || p.road_name || id);
+        roads.set(id,p.road_name || "도로명 미제공");
     }
     return roads;
   }

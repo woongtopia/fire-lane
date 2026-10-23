@@ -167,6 +167,8 @@ step "CCTV 사진 저장·로컬 분석 연결 회귀" node --test tests/web_cct
 
 step "사진 통행 판단 임시 저장·경로 회귀" node --test tests/web_manual_judgments.test.mjs tests/web_photo_review.test.mjs tests/web_photo_judgment_ui.test.mjs tests/web_manual_review_routing.test.mjs tests/web_route_review.test.mjs
 
+step "DaCUP 마스크·사진 분석 근거 회귀" node --test tests/dacup_mask.test.mjs tests/web_photo_evidence.test.mjs
+
 # CI와 같은 사진 AI·ROI·참고 폭 회귀를 실행한다.
 step "사진 AI·ROI·참고 폭 회귀" node --test tests/web_road_roi.test.mjs tests/web_road_roi_ui.test.mjs tests/web_roi_photo.test.mjs tests/web_segmentation_line.test.mjs tests/web_segmentation_line_ui.test.mjs tests/web_segmentation_preview.test.mjs tests/web_segmentation_preview_ui.test.mjs tests/web_vehicle_width.test.mjs tests/web_vehicle_width_ui.test.mjs tests/road_minimum.test.mjs tests/width_pipeline.test.mjs tests/web_road_widths.test.mjs
 step "현장 관측 입력·저장 회귀" node --test tests/parking_observation_view.test.mjs

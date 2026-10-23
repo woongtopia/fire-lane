@@ -22,6 +22,18 @@ function setup(t,onSave=async()=>({ok:true}),options={}){
   return {editor,find,input,file,choose,fill,submit,saves,created,revoked,w};
 }
 
+test("도로 선택은 내부 조인 키·구간 번호를 표시하지 않고 도로명을 사용한다",t=>{
+  const ui=setup(t,async()=>({ok:true}),{getRoads:()=>[
+    {properties:{seg_uid:"internal-road-a",seg_label:"구간번호 17",road_name:"장동로"}},
+    {properties:{seg_uid:"internal-road-b",seg_label:"구간번호 18",road_name:null}},
+  ]});
+  ui.editor.open({group});
+  const options=[...ui.input("roadId").options].filter(option=>option.value);
+  assert.deepEqual(options.map(option=>[option.value,option.textContent]),[
+    ["internal-road-a","장동로"],["internal-road-b","도로명 미제공"],
+  ]);
+});
+
 test("새 사진은 파일·설명·연결 도로·가림 확인의 필드 오류를 보이고 날짜 미상을 허용한다",async t=>{
   const ui=setup(t);assert.equal(ui.editor.open({group}),true);ui.submit();
   for(const name of ["file","label","roadId","maskingStatus","privacyReviewRef"])

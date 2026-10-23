@@ -1,4 +1,5 @@
 /* 기본 GIS·데모의 현장 사진. 공개용 가림 처리 사본을 같은 origin에서 표시한다. */
+import {renderPhotoEvidence} from "./photo-evidence.js";
 import {createPhotoZoom} from "./photo-zoom.js";
 import {createCctvPhotoEditor} from "./cctv-photo-editor.js";
 
@@ -21,7 +22,7 @@ function inPhotoScope(photo,allowed){
   return !allowed || [...allowed].some(url=>matchesPhotoUrl(photo,url));
 }
 
-export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad=()=>null,review=null,management=null,onPhotoChange=()=>{},onClose=()=>{}}={}){
+export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad=()=>null,review=null,management=null,analysis=false,onPhotoChange=()=>{},onClose=()=>{}}={}){
   let bySite = new Map(groups.filter(group => group?.siteId)
     .map(group => [group.siteId, group]));
   let allPhotos = [...bySite.values()].flatMap(group =>
@@ -31,6 +32,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
   let photoIndex = -1, currentImage = null, previousFocus = null;
   let fallback = false, destroyed = false;
   let zoom = null, dismissPointer = null;
+  let analysisMode = "original";
   let currentRoad = null, imageReady = false, reviewContext = null, unsubscribeReview = null;
   let editor=null,allowedUrls=null,sourceRequest=null,releaseSource=null;
 
@@ -115,7 +117,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     const noteId = `cctv-photo-note-${viewerNumber}`;
     const infoId = `cctv-photo-info-${viewerNumber}`;
     dialog = document.createElement("dialog");
-    dialog.className = "cctv-photo-dialog";
+    dialog.className = "cctv-photo-dialog" + (analysis ? " has-analysis" : "");
     dialog.setAttribute("aria-labelledby", titleId);
     dialog.setAttribute("aria-modal", "false");
     dialog.tabIndex = -1;
@@ -156,6 +158,13 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
         <p class="cctv-photo-scope" hidden></p>
         ${management ? '<p class="cctv-photo-management-status" role="status" aria-live="polite"></p>' : ""}
       </header>
+      ${analysis ? `<div class="photo-evidence-controls" role="group" aria-label="사진 분석 보기">
+        <button type="button" data-evidence="original" aria-pressed="true">원본</button>
+        <button type="button" data-evidence="segformer" aria-pressed="false">SegFormer</button>
+        <button type="button" data-evidence="dacup" aria-pressed="false">DaCUP</button>
+        <button type="button" data-evidence="measurement" aria-pressed="false">측정선</button>
+        <p class="photo-evidence-caption" role="status" aria-live="polite"></p>
+      </div>` : ""}
       <div class="cctv-photo-body">
         ${management ? `<div class="cctv-photo-management">
           <button type="button" class="cctv-photo-manage-button" data-photo-manage="add" aria-label="사진 등록" title="사진 등록">
@@ -246,6 +255,13 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
         } finally {if(refs?.analyze)refs.analyze.disabled=false;}
       });
     }
+    refs.evidenceCaption = find(".photo-evidence-caption");
+    for(const button of dialog.querySelectorAll("[data-evidence]")) button.addEventListener("click", () => {
+      analysisMode = button.dataset.evidence;
+      for(const choice of dialog.querySelectorAll("[data-evidence]"))
+        choice.setAttribute("aria-pressed",String(choice === button));
+      renderPhoto();
+    });
     renderNavigation();
     zoom = createPhotoZoom({stage:refs.stage,
       zoomIn:find('[data-photo-zoom="in"]'), zoomOut:find('[data-photo-zoom="out"]'),
@@ -508,7 +524,21 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     });
     refs.stage.prepend(image);
     zoom.setImage(image);
-    image.src = source;
+    if(!analysis || analysisMode === "original") {
+      if(refs.evidenceCaption) refs.evidenceCaption.textContent = "공개용 가림 처리 원본 · 분석 보기를 선택하면 실제 계산 근거를 표시합니다.";
+      image.src = source;
+    } else {
+      refs.evidenceCaption.textContent = "사진 분석 근거를 확인하는 중입니다…";
+      renderPhotoEvidence(photo.url,source,analysisMode).then(result => {
+        if(destroyed || currentImage !== image) return;
+        refs.evidenceCaption.textContent = result.caption;
+        image.src = result.url;
+      }).catch(error => {
+        if(destroyed || currentImage !== image) return;
+        refs.evidenceCaption.textContent = `분석 표시 불가: ${error.message} · 원본을 표시합니다. 분석 완료 후 보기를 다시 선택하세요.`;
+        image.src = source;
+      });
+    }
   }
 
   function open({spec,properties}={},{photoUrls=null,scopeLabel=""}={}){

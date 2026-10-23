@@ -1780,6 +1780,22 @@ function fillSharedEditor(ui,{photo=true}={}){
   ui.find(".cctv-photo-editor-form").dispatchEvent(new ui.w.Event("submit",{bubbles:true,cancelable:true}));
 }
 
+test("사진 저장 지원이 먼저 만든 viewer에도 분석 보기를 연결하고 Blob 원본을 유지한다",async t=>{
+  const stored=sharedPhoto(),rig=sharedStub({list:async()=>[stored]});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api,analysis:true}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.photos.openSite(stored.siteId);await sharedTick();
+  ui.photos.openSite(stored.siteId,{photoUrls:[stored.url]});await sharedTick();
+  assert.ok(ui.find("dialog").classList.contains("has-analysis"));
+  assert.ok(ui.find('[data-photo-manage="add"]'));
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:shared-a");
+  ui.find('[data-evidence="measurement"]').click();await sharedTick();
+  assert.match(ui.find(".photo-evidence-caption").textContent,/분석 표시 불가/);
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:shared-a","등록 분석 근거가 없는 공유 사진은 원본을 유지한다");
+  ui.find('[data-evidence="original"]').click();await sharedTick();
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:shared-a");
+});
+
 test("사진 없는 실제 CCTV에도 등록 버튼을 제공하며 연결 입력 없이 저장 사진을 조회한다",async t=>{
   const rig=sharedStub(),ui=setup(t,{supportOptions:{sharedApi:rig.api}});
   await Promise.all([ui.photos.ready,ui.photos.roadReady]);
