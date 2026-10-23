@@ -4,6 +4,8 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -17,7 +19,7 @@ from firelane_api.analysis_runtime import WidthEstimate
 from firelane_api.app import create_app
 from firelane_api.auth import TokenRegistry, resolve_context
 from firelane_api.features import analysis_jobs, photos
-from firelane_api.idempotency import PostgresIdempotencyExecutor
+from firelane_api.idempotency import PostgresIdempotencyExecutor, ScopedTransaction
 from firelane_api.photo_analysis_service import (
     CONFIG_ID,
     VEHICLE_ID,
@@ -180,7 +182,7 @@ class QueueTransaction:
         self.calls = []
         self.rows = iter([
             (ROAD_ID, "available", "simulation"), (0.3, 0.3), (2.5,),
-            (0, 0), None, (0,), (NOW,), None,
+            None, (0, 0), None, (0,), (NOW,), None,
         ])
         self.context = None
 
@@ -269,7 +271,7 @@ def test_four_field_job_request_and_queued_to_terminal_api_shape(
         "requested_at": "2026-10-23T01:02:03Z", "result": None,
         "status_path": f"/api/v1/analysis-jobs/{job_id}",
     }
-    assert len(queued.calls) == 8
+    assert len(queued.calls) == 9
     assert queued.calls[-1][1][0] == 1  # latest input sequence advanced once
     assert dispatched == [("simulation", job_id)]
 
@@ -314,7 +316,7 @@ def test_four_field_job_request_and_queued_to_terminal_api_shape(
         "measurement_input": {"reference_width_m": 3.56},
     }, headers=HEADERS)
     assert invalid.status_code == 422
-    assert len(queued.calls) == 8
+    assert len(queued.calls) == 9
 
 
 @pytest.mark.parametrize(("estimate", "expected_status", "expected_color"), [
@@ -403,3 +405,85 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
 
     assert actual_analyzer_inputs == [(image_bytes(), 6.2, None)]
     assert len(stored.objects) == 2  # PNG and separate manifest; no result object fabricated
+
+
+def test_cross_road_admission_never_exceeds_dataset_limit(pg, monkeypatch):
+    """Two real API transactions compete for the last slot; no AI is executed.
+
+    Hold the first COUNT for the other request to reach COUNT too. Without the
+    dataset lock both read three and the assertions fail (202, 202; five jobs).
+    With the lock the first barrier times out, commits, and the waiter reads four.
+    The barrier changes scheduling only; SQL, roles and idempotency remain real.
+    """
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("INSERT INTO simulation.road_node (id) VALUES ('a'), ('b')")
+        admin.execute("""INSERT INTO simulation.vehicle_profile
+            (id, name, input_width_m, width_basis)
+            VALUES (%s, 'Synthetic pumper', 2.5, 'mirror_included')""", (VEHICLE_ID,))
+        for road in ('seed', 'first', 'second'):
+            admin.execute("""INSERT INTO simulation.road_segment
+                (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
+                VALUES (%s, 'a', 'b', 10, 'both', 6.2)""", (road,))
+            admin.execute("""INSERT INTO simulation.road_status
+                (road_segment_id, vehicle_profile_id, observation_state)
+                VALUES (%s, %s, 'missing')""", (road, VEHICLE_ID))
+    factory = lambda: psycopg.connect(pg.api_dsn)  # noqa: E731
+    storage = ObjectStorage(
+        store=MemoryObjectStore(), connection_factory=factory,
+        max_bytes={'photo': 65536, 'manifest': 65536},
+        privacy_verifier=lambda *_args: True,
+    )
+    service = PhotoAnalysisService(factory, storage)
+    monkeypatch.setattr(service, 'run_job', lambda *_args: None)
+    api = client(idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
+                 object_storage=storage, photo_analysis_service=service)
+    with api:
+        photo_ids = {}
+        for road in ('seed', 'first', 'second'):
+            data = upload(info=metadata() | {'road_segment_id': road})
+            data['headers'] = HEADERS | {'Idempotency-Key': 'photo-' + road}
+            response = api.post('/api/v1/photos', **data)
+            assert response.status_code == 201, response.text
+            photo_ids[road] = response.json()['photo_id']
+
+        def submit(road, key):
+            return api.post('/api/v1/analysis-jobs',
+                            headers=HEADERS | {'Idempotency-Key': key}, json={
+                                'client_run_id': key, 'photo_id': photo_ids[road],
+                                'config_id': CONFIG_ID, 'vehicle_profile_id': VEHICLE_ID,
+                            })
+
+        for i in range(3):
+            response = submit('seed', f'seed-{i}')
+            assert response.status_code == 202, response.text
+        barrier = threading.Barrier(2)
+        execute = ScopedTransaction.execute
+
+        def synchronized_count(tx, query, params=()):
+            cursor = execute(tx, query, params)
+            if 'SELECT count(*)' in query.as_string() and 'analysis_job' in query.as_string():
+                try:
+                    barrier.wait(timeout=2)
+                except threading.BrokenBarrierError:
+                    pass
+            return cursor
+
+        with monkeypatch.context() as scheduling:
+            scheduling.setattr(ScopedTransaction, 'execute', synchronized_count)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                futures = [pool.submit(submit, road, 'concurrent-' + road)
+                           for road in ('first', 'second')]
+                responses = [future.result(timeout=15) for future in futures]
+        assert sorted(r.status_code for r in responses) == [202, 429]
+        rejected = next(r for r in responses if r.status_code == 429)
+        assert rejected.json()['error']['code'] == 'capacity_exceeded'
+        winner = ('first', 'second')[next(i for i, r in enumerate(responses) if r.status_code == 202)]
+        replay = submit(winner, 'concurrent-' + winner)
+        assert replay.status_code == 202
+        assert replay.json() == next(r.json() for r in responses if r.status_code == 202)
+    with psycopg.connect(pg.admin_dsn) as admin:
+        assert admin.execute("""SELECT count(*) FROM simulation.analysis_job
+            WHERE status IN ('queued', 'running')""").fetchone() == (4,)
+        rows = admin.execute("""SELECT latest_input_sequence FROM simulation.road_status
+            WHERE road_segment_id IN ('first', 'second') ORDER BY latest_input_sequence""").fetchall()
+        assert rows == [(0,), (1,)]

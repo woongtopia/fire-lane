@@ -111,6 +111,11 @@ class PhotoAnalysisService:
             tx.table("vehicle_profile")), (vehicle_profile_id,)).fetchone()
         if config != (0.3, 0.3) or vehicle != (2.5,):
             raise ApiError("policy_unresolved", "분석 설정 또는 차량 판정 폭을 확인할 수 없습니다.")
+        # Serialize admission across roads in this dataset until commit/rollback.
+        # The count is a separate READ COMMITTED statement after acquiring the lock,
+        # so a waiter sees the preceding admission before checking the shared limit.
+        tx.execute(sql.SQL("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"),
+                   (f"firelane:photo-analysis-admission:{tx.context.dataset_id}",))
         state = tx.execute(sql.SQL("""SELECT version, latest_input_sequence FROM {}
             WHERE road_segment_id = %s AND vehicle_profile_id = %s FOR UPDATE""").format(
             tx.table("road_status")), (road_id, vehicle_profile_id)).fetchone()
