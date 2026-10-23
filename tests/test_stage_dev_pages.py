@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from stage_dev_pages import DIRECTORIES, FILES, stage
+from stage_dev_pages import DIRECTORIES, FILES, module_specifiers, stage
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -183,6 +183,58 @@ def test_stage_changes_the_entire_module_graph_path_per_commit(tmp_path: Path):
         assert (output / "js" / revision / "data.js").is_file()
         assert (output / "js" / revision / "ui" / "theme.js").is_file()
         assert not (output / "js" / "data.js").exists()
+
+
+def _staged_imports_resolve(output: Path, revision: str) -> list[str]:
+    """Relative imports of the staged modules whose target is missing on the site."""
+    missing = []
+    for module in sorted((output / "js" / revision).rglob("*.js")):
+        for spec in module_specifiers(module.read_text(encoding="utf-8")):
+            if not (module.parent / spec).resolve().is_file():
+                missing.append(f"{module.relative_to(output).as_posix()} -> {spec}")
+    return missing
+
+
+def test_stage_copies_modules_imported_from_outside_js(tmp_path: Path):
+    """js/<revision>/ is one level deeper, so ../../data/x.js must exist at js/data/x.js."""
+    source = _source(tmp_path)
+    (source / "js" / "layers").mkdir()
+    (source / "js" / "layers" / "display.js").write_text(
+        'import { DISPLAY } from "../../data/display.generated.js";\nexport { DISPLAY };\n',
+        encoding="utf-8",
+    )
+    (source / "data" / "display.generated.js").write_text(
+        "export const DISPLAY = [];\n", encoding="utf-8"
+    )
+    revision = "c" * 40
+    output = tmp_path / "site"
+    stage(source, output, revision, datetime(2026, 10, 23, 2, 0, tzinfo=UTC))
+
+    assert (output / "js" / "data" / "display.generated.js").read_bytes() == (
+        source / "data" / "display.generated.js"
+    ).read_bytes()
+    assert (output / "data" / "display.generated.js").is_file()
+    assert _staged_imports_resolve(output, revision) == []
+
+
+@pytest.mark.parametrize("spec,message", [
+    ("../../data/missing.js", "module import target is missing"),
+    ("../../../outside.js", "module import leaves the map source"),
+])
+def test_stage_rejects_imports_that_would_break_the_site(tmp_path: Path, spec: str, message: str):
+    source = _source(tmp_path)
+    (source / "js" / "layers").mkdir()
+    (source / "js" / "layers" / "display.js").write_text(
+        f'import "{spec}";\n', encoding="utf-8"
+    )
+    (tmp_path / "outside.js").write_text("export {};\n", encoding="utf-8")
+    output = tmp_path / "site"
+    output.mkdir()
+    sentinel = output / "keep.txt"
+    sentinel.write_text("previous deployment", encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        stage(source, output, "abcdef1", datetime.now(UTC))
+    assert sentinel.read_text(encoding="utf-8") == "previous deployment"
 
 
 def test_stage_keeps_production_bytes_and_isolates_the_dev_map(tmp_path: Path):
@@ -511,6 +563,8 @@ def test_current_site_runtime_references_survive_staging(tmp_path: Path):
                    "ui/cctv-photo-support.js", "ui/cctv-photos.js", "ui/photo-zoom.js",
                    "ui/vehicle-assessment.js", "road-assessment/width-policy.js"):
         assert (output / "js" / "abcdef1234567890" / module).is_file()
+    # One failed static import stops the whole map, so every staged import must resolve.
+    assert _staged_imports_resolve(output, "abcdef1234567890") == []
 
 
 @pytest.mark.parametrize("asset,consumer", [

@@ -9482,3 +9482,17 @@ DB의 도로 기준 자료는 10/22 오후의 발행 파일로 넣었다. 같은
 2026-10-22 로컬 DB를 백업·복원 대조 뒤 권한 마이그레이션을 적용하고(권한 검사 416개 통과) 속성 고치기로 두 데이터셋의 기준 폭 1구간·출처 1,290행을 고쳤다. 이어 일반 넣기가 모든 표를 `unchanged`로 보고했다. 시험용 경로 1건을 계산 도중 멈춘 상태로 바꾸고 API를 재시작하자 재시도 1회로 같은 결과(1,890.9m·33구간)가 저장됐다.
 
 강제자 — `tests/test_api_postgres.py`가 임시 PostgreSQL에서 속성 고치기의 미리보기 무변경·확정·재실행 0행·상태 행 보존, 끝점 이동·구간 삭제·차량 변경·분석 표가 있으면 멈추고 바꾸지 않음을, 복구의 60초 지난 running 재시도·오래 대기한 queued 계산·방금 집어 든 running 보존·2회 재시도 뒤 `calculation_interrupted`·시작 때 모든 running 회수와 감사 사건의 `retry_count`를 확인한다. `tests/test_api_navigation_db.py`가 한 조회·데이터셋 실패가 나머지 복구를 막지 않음과 시작 회수가 모든 데이터셋에서 끝난 뒤에 `start()`가 돌아옴을, `tests/test_db_load_roads.py`가 `--apply`·`--dry-run`과의 잘못된 조합 거부를, `tools/db_check_privileges.py`가 `retry_count` 수정 허용을 확인한다. 구조 변경 처리와 분석 결과 재검토는 검사하지 않는다(아직 없다).
+
+## 338. dev 검수 배포는 `js/` 밖을 import하는 모듈의 대상도 `js/` 아래에 복사한다
+
+> 2026-10-23
+
+10/23 dev 검수 배포(591ea5ad)에서 지도가 시작하지 못했다. `web/js/layers/junction-display.js`가 `../../data/junction-display.generated.js`를 import하는데(10/21 1b6c3291), `tools/stage_dev_pages.py`는 커밋마다 모듈 URL이 바뀌도록 `web/js/`를 `dev/js/<커밋>/`에 복사하므로 사이트에서는 그 경로가 `dev/js/data/…`로 풀려 404가 났다. `data/`는 `dev/data/`에 그대로 있었다. `js/` 밖을 import하는 모듈은 이때 처음 생겨 전에는 드러나지 않았다.
+
+| 항목 | 정한 것 | 이유 |
+| --- | --- | --- |
+| 복사 | `js/` 안 모든 `.js`의 상대 import·export·`import()`를 읽어 `js/` 밖을 가리키는 대상을 `dev/js/<web 기준 상대경로>`에도 복사한다 | 소스의 상대 경로를 바꾸지 않고(로컬·정식 배포는 그대로 동작) 배포 구조만 맞춘다 |
+| 중단 | 대상 파일이 없거나 `web/` 밖을 가리키면 기존 출력을 지우기 전에 멈춘다 | 정적 import 하나가 실패하면 지도 전체가 시작하지 않는다. 깨진 배포보다 중단이 낫다 |
+| 범위 | 주석 안의 import는 제외한다. 문자열이 아닌 동적 `import(변수)`는 읽지 않는다 | 실제 쓰는 형태만 다룬다 |
+
+강제자 — `tests/test_stage_dev_pages.py`가 합성 소스로 `js/data/` 복사와 원본 동일성, 대상 누락·`web/` 밖 import 시 중단과 기존 출력 보존을, 실제 `web/`을 스테이징한 뒤 `js/<커밋>/` 아래 모든 상대 import가 사이트 안에서 풀리는지 확인한다. 실제 Pages 반영은 dev 병합 뒤 `개발자용 지도 배포` 실행으로 확인한다.
