@@ -327,7 +327,7 @@ class ReusableSegmentationWorker:
             return self._closed
 
     def request(self, data: bytes, *, timeout: float = WORKER_TIMEOUT_SECONDS,
-                max_output: int = MAX_RESULT_BYTES, env: dict[str, str] | None = None) -> tuple[int, bytes]:
+                max_output: int = MAX_RESULT_BYTES) -> tuple[int, bytes]:
         if not 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES:
             raise LocalAnalysisError(413, "40 MiB 이하의 사진 한 장을 선택해 주세요.")
         with self._exchange_lock:
