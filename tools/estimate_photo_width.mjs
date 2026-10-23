@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* DOM-free adapter around the existing reviewed photo calculations.
-   stdin: {preview, reference_width_m}; stdout: one firelane.photo-width.v2 record.
+   stdin: {preview, reference_width_m, fixed_roi?}; stdout: one firelane.photo-width.v2 record.
    It returns the minimum of a complete corridor inside the image ROI. */
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
@@ -22,7 +22,7 @@ export function estimatePhotoWidth(input){
     schema:PHOTO_WIDTH_SCHEMA,
     source:{...decoded.source},
     reference_width_m:referenceWidth,
-    ...estimateRoadMinimum(decoded,referenceWidth),
+    ...estimateRoadMinimum(decoded,referenceWidth,{roiPoints:input.fixed_roi ?? null}),
   };
 }
 

@@ -4,12 +4,19 @@
 The Pages site is assembled from ``main``.  This tool receives a separate
 checkout of ``dev``, copies only the map runtime into ``web/dev/``, adds a
 conspicuous review banner, and records the exact reviewed commit.
+
+JavaScript is staged one level deeper (``js/<commit>/``) so every module URL
+changes per commit.  A relative import that leaves ``js/`` (for example
+``../../data/x.js``) therefore resolves to ``js/<path>`` on the site; those
+targets are copied there as well.  A missing target or an import that leaves
+the map source stops staging instead of deploying a map that cannot start.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
@@ -30,7 +37,46 @@ PHOTO_ASSETS = {
         "js/demo/main.js", "js/demo/road-widths.js", "js/ui/cctv-photo-support.js"
     ),
     "demo-road-widths.json": ("js/demo/road-widths.js",),
+    "cctv-analysis-regions.json": ("js/ui/cctv-analysis.js",),
 }
+# Relative specifiers of static import/export and string-literal import().
+IMPORT_SPECIFIER = re.compile(
+    r"""\b(?:import|export)\b[^'";]*?\bfrom\s*["']([^"']+)["']"""
+    r"""|\bimport\s*\(\s*["']([^"']+)["']\s*\)"""
+    r"""|\bimport\s*["']([^"']+)["']"""
+)
+_BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+_LINE_COMMENT = re.compile(r"(?m)^\s*//.*$")
+
+
+def module_specifiers(text: str) -> list[str]:
+    """Relative module specifiers in one JavaScript file, comments removed."""
+    code = _LINE_COMMENT.sub("", _BLOCK_COMMENT.sub("", text))
+    specifiers = (next(group for group in match.groups() if group)
+                  for match in IMPORT_SPECIFIER.finditer(code))
+    return [spec.split("?", 1)[0].split("#", 1)[0] for spec in specifiers
+            if spec.startswith(("./", "../"))]
+
+
+def _imports_outside_js(source: Path) -> dict[str, Path]:
+    """Module files imported from ``js/`` but stored elsewhere in the source.
+
+    Keys are paths relative to the source; the staged copy goes to ``js/<key>``.
+    """
+    js_root = source / "js"
+    targets: dict[str, Path] = {}
+    for module in sorted(js_root.rglob("*.js")):
+        for spec in module_specifiers(module.read_text(encoding="utf-8")):
+            target = (module.parent / spec).resolve()
+            if target == js_root or js_root in target.parents:
+                continue
+            label = f"{module.relative_to(source).as_posix()} -> {spec}"
+            if source not in target.parents:
+                raise ValueError(f"module import leaves the map source: {label}")
+            if not target.is_file():
+                raise ValueError(f"module import target is missing: {label}")
+            targets[target.relative_to(source).as_posix()] = target
+    return targets
 
 
 def _parse_time(value: str | None) -> datetime:
@@ -97,6 +143,7 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
             raise ValueError(f"required photo asset is missing: {asset}")
         if (source / asset).is_file():
             files += (asset,)
+    outside_imports = _imports_outside_js(source)
 
     if output.exists():
         shutil.rmtree(output)
@@ -115,6 +162,11 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
             raise ValueError(f"required map directory is missing: {src}")
         destination = output / name / revision if name == "js" else output / name
         shutil.copytree(src, destination)
+    # From js/<revision>/, an import that leaves js/ lands on js/<path>.
+    for relative, target in outside_imports.items():
+        destination = output / "js" / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(target, destination)
 
     stamp = deployed_at.strftime("%Y-%m-%d %H:%M UTC")
     banner = f"""{MARKER}
@@ -153,6 +205,8 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
             raise ValueError(f"web/{page} has no versioned JavaScript module entry")
         html = html.replace(MARKER, banner, 1)
         html = html.replace(module_entry, f"./js/{revision}/{entry}", 1)
+        # Stylesheets stored beside modules move with the versioned js tree.
+        html = html.replace('href="./js/', f'href="./js/{revision}/')
         html = html.replace("?v=BUILD", f"?v={revision}")
         page_path.write_text(html, encoding="utf-8")
 
