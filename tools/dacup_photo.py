@@ -30,7 +30,8 @@ def signature():
 def analyze(data, preview, run_worker):
     root = runtime_root()
     python = os.environ.get("FIRE_LANE_DACUP_PYTHON", str(root / ".venv/Scripts/python.exe"))
-    code, output = run_worker([python, "-B", str(Path(__file__).resolve())], data, timeout=180, max_output=16*1024*1024)
+    code, output = run_worker([python, "-B", str(Path(__file__).resolve())], data, timeout=180, max_output=16*1024*1024,
+                              env={"PYTHONPATH": str(root / "DaCUP/code")})
     if code:
         raise ValueError("DaCUP inference failed")
     result = json.loads(output)
@@ -63,7 +64,6 @@ def infer(data):
             raise ValueError("Unexpected configured checkpoint")
     if (root / "DaCUP/code/checkpoints/checkpoint-best.pth").exists():
         raise ValueError("Unexpected checkpoint override")
-    sys.path.insert(0, str(root / "DaCUP/code"))
     from ReconAnom import ReconAnom
     torch.set_num_threads(8)
     model = ReconAnom(exp_dir=str(root / "DaCUP"))

@@ -318,7 +318,7 @@ dispatch: { clearWidthScale: 1.6, dimAlpha: 102, pulseMs: 1200 }
 
 ## 모듈 구조
 
-2026-08-21의 지도 모듈 분리 이후 출발·도착과 경로 등을 추가했다. `app.js`는 두 진입점의 초기화 순서만 공유하며 로직을 합치지 않는다. 현재 67개 모듈이며 모듈 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
+2026-08-21의 지도 모듈 분리 이후 출발·도착과 경로 등을 추가했다. `app.js`는 두 진입점의 초기화 순서만 공유하며 로직을 합치지 않는다. 현재 68개 모듈이며 모듈 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
 
 ```
 js/
@@ -372,3 +372,5 @@ const b={{{;` → 종료코드 0). 그래서 `js_graph_check` 가 `--input-type=
 공개 Pages의 `?roi-photo=1`도 기본 지도를 표시한다. 별도 사진 분석 화면은 열리지 않으며 등록 현장 사진과 기록된 분석 결과의 도로 폭·색상·경로 반영은 유지한다. 새 SegFormer 추론은 모델을 준비한 로컬 서버에서만 가능하다.
 개발 배포는 `tools/stage_dev_pages.py`가 `cctv-photos.css`, `demo-photo-sites.json` 등 등록 사진 표시 자산을 함께 복사한다. 화면에서 참조하는 자산이 원본에서 빠지면 배포 준비가 실패한다. 기존 개발 자산의 보관·복사는 GIS에서 전용 분석 화면을 불러온다는 뜻이 아니다.
 `demo-road-photos.json`은 로컬 Python 서버의 사진 등록 자료로 정적 Pages에서 실행할 API를 대신하지 않는다.
+
+DaCUP 외부 코드 경로는 추론 자식 프로세스의 `PYTHONPATH`로만 전달한다. 부모 서버의 환경과 Python 검색 경로는 변경하지 않는다. API 이미지에는 어댑터 코드만 포함하며 DaCUP 가중치·외부 실행환경은 별도 준비가 필요하다.
