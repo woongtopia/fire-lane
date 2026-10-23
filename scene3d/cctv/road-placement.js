@@ -1,6 +1,5 @@
 /* 표시 도로에 둔 가상 GCTV 위치. 원본 좌표·도로 폭·실제 설치값은 바꾸지 않는다. */
 import { pointInClosedPolygon } from "../core/geometry.js";
-import { buildRoadJunctionDisplay } from "../gis/road-junctions.js";
 import { getRoadDisplayPoints, getRoadDisplayWidth, hasDisplayWidth } from "../gis/road-width-review.js";
 
 // 사용자의 '가까운 큰 도로'를 위한 임시 화면 선택값. 현장 설치·통행 기준이 아니다.
@@ -89,7 +88,7 @@ function reviewParameters(options) {
   return policy;
 }
 
-/** 현실감 도로 접속 면은 한 번 준비한다. 반환 함수는 등록 좌표를 읽고 별도 가상 위치를 만든다. */
+/** GIS 원본 도로면은 한 번 준비한다. 반환 함수는 등록 좌표를 읽고 별도 가상 위치를 만든다. */
 export function createRoadPlacement(roads, options = {}) {
   const policy = reviewParameters(options);
   if (!Array.isArray(roads) || !roads.length) fail("표시 도로 목록이 없습니다.");
@@ -101,14 +100,13 @@ export function createRoadPlacement(roads, options = {}) {
     projectPointToLine(points?.[0], points);
     copyPolygons(getRoadDisplayWidth(road)?.polygons);
   }
-  const prepared = buildRoadJunctionDisplay(roads).roads.map((road) => {
+  const prepared = roads.map((road) => {
     const width = getRoadDisplayWidth(road);
     const validWidth = hasDisplayWidth(width) && Number.isFinite(width.width_m) && width.width_m > 0;
     const polygons = validWidth ? copyPolygons(width.polygons) : [];
     return { id: road.id, points: getRoadDisplayPoints(road).map((point) => point.slice()), polygons,
       width_m: validWidth ? width.width_m : null, width_status: width?.status ?? "MISSING_WIDTH",
-      surface_known: validWidth && polygons.length > 0,
-      junction_adjustment: road.junction_display?.kind ?? null };
+      surface_known: validWidth && polygons.length > 0 };
   }).sort(idOrder);
   const widerFirst = (a, b) => (b.width_m ?? -Infinity) - (a.width_m ?? -Infinity)
     || a.edge_distance_m - b.edge_distance_m || a.distance_m - b.distance_m || idOrder(a, b);
@@ -157,7 +155,7 @@ export function createRoadPlacement(roads, options = {}) {
     }).map((candidate) => ({ road_id: candidate.id, width_m: candidate.width_m, width_status: candidate.width_status,
       surface_status: candidate.surface_known ? "KNOWN_DISPLAY_SURFACE" : "UNKNOWN_WIDTH_OR_SURFACE",
       edge_distance_m: candidate.edge_distance_m, centerline_distance_m: candidate.distance_m,
-      contains_position: candidate.inside, junction_adjustment: candidate.junction_adjustment }));
+      contains_position: candidate.inside }));
     return { road_id: selected.id, point: selected.point.slice(), edge_index: selected.edge_index,
       distance_m: selected.distance_m, reason,
       evidence: { placement_mode: mode, road_membership: membership,

@@ -4,7 +4,6 @@ import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { buildRoadBoundarySegments } from "./road-boundaries.js";
 import { mergeGisExpansion } from "./expansion.js";
-import { buildRoadJunctionDisplay } from "./road-junctions.js";
 
 const rectangle = (left, bottom, right, top) => [[left, bottom], [right, bottom], [right, top], [left, top], [left, bottom]];
 const road = (id, box = [0, -3, 20, 3], points = [[0, 0], [20, 0]], width = 6) => ({
@@ -131,14 +130,14 @@ test("구멍을 지나는 다른 도로면은 실제 면과 만나는 부분만 
   assert.equal(result[0].segments.length, 6);
 });
 
-test("표시 보정 면과 중심선을 사용하며 원본 및 반환 좌표의 참조를 공유하지 않는다", () => {
+test("레거시 표시 보정을 무시하고 GIS 경계 및 독립 반환 좌표를 보존한다", () => {
   const original = road("review");
   original.width_review = { status: "USER_MAP_WIDTH_ESTIMATE", width_m: 10,
     polygons: [[rectangle(0, 2, 20, 12)]], display_points: [[0, 7], [20, 7]] };
   const before = structuredClone(original), result = buildRoadBoundarySegments([original]);
-  assert.equal(result[0].widthM, 10);
-  assert.equal(result[0].widthStatus, "USER_MAP_WIDTH_ESTIMATE");
-  assert.deepEqual(result[0].segments.map((segment) => segment[0][1]).sort((a, b) => a - b), [2, 12]);
+  assert.equal(result[0].widthM, 6);
+  assert.equal(result[0].widthStatus, "GIS_DERIVED_MIN_WIDTH");
+  assert.deepEqual(result[0].segments.map((segment) => segment[0][1]).sort((a, b) => a - b), [-3, 3]);
   result[0].segments[0][0][0] = 999;
   assert.deepEqual(original, before);
 });
@@ -185,7 +184,7 @@ test("실제 전체 GIS 도로에서 결측 폭을 채우지 않고 유한·중�
   assert.deepEqual(new Set(scene.roads.map((item) => item.source_id)),
     new Set(sourceRoads.features.map((feature) => feature.properties.seg_uid)));
   assert.equal(scene.roads.length, sourceRoads.features.length);
-  assert.equal(result.length, scene.roads.filter((item) => Number.isFinite((item.width_review ?? item.width_display)?.width_m)).length);
+  assert.equal(result.length, scene.roads.filter((item) => Number.isFinite(item.width_display?.width_m)).length);
   const missingWidths = scene.roads.filter((item) => item.width_display.status === "MISSING_WIDTH");
   assert.equal(missingWidths.length, 22);
   assert.ok(missingWidths.some((item) => item.source_id === "DM-193321-283644-JFYG"));
@@ -195,7 +194,8 @@ test("실제 전체 GIS 도로에서 결측 폭을 채우지 않고 유한·중�
   assert.ok(segments.every((segment) => lengthOf(segment) >= 0.002));
   assert.equal(new Set(segments.map((segment) => segment.map((point) => point.map((n) => Math.round(n / 1e-7)).join(",")).sort().join(";"))).size, segments.length);
   const reviewRoad = scene.roads.find((item) => item.source_id === "DM-193450-283667-JFYG");
-  assert.equal(result.find((item) => item.id === reviewRoad.id).widthM, 9.75);
+  assert.equal(reviewRoad.width_display.width_m, 1.77);
+  assert.equal(result.find((item) => item.id === reviewRoad.id).widthM, reviewRoad.width_display.width_m);
   assert.equal(JSON.stringify(scene.roads), before);
   t.diagnostic(`${scene.roads.length} roads; ${result.length} width-backed boundaries; ${segments.length} segments; ${(elapsed / 1000).toFixed(3)} s`);
 });
@@ -205,8 +205,8 @@ test("실제 짧은 중심선 조각의 방향 오차로 생긴 가로선을 원
 }, () => {
   const bytes = readFileSync(siteUrl), expansion = JSON.parse(readFileSync(expansionUrl, "utf8"));
   const scene = mergeGisExpansion(JSON.parse(bytes.toString("utf8")), expansion, createHash("sha256").update(bytes).digest("hex"));
-  const before = structuredClone(scene.roads), display = buildRoadJunctionDisplay(scene.roads);
-  const result = buildRoadBoundarySegments(display.roads);
+  const before = structuredClone(scene.roads);
+  const result = buildRoadBoundarySegments(scene.roads);
   // 실제 GIS 면의 끝단이다. 마지막 원천 도로는 끝 중심선 조각이 6.7mm라 반올림된 방향과 맞지 않는다.
   const caps = [
     ["DM-193007-283833-6Z8Q", [-328.306,345.793], [-326.223,352.497]],

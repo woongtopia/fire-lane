@@ -3,7 +3,7 @@ import { ROAD_SURFACE_SEED, SURFACE_PARAMETERS as P } from "./surface-spec.js";
 import { decorateRoadSurfaceMaterial } from "./surface-material.js";
 import { createSurfaceCulling } from "./surface-culling.js";
 
-const ROAD_ROLES = new Set(["gis_min_width_band", "gis_road_junction_band"]);
+const ROAD_ROLES = new Set(["gis_min_width_band"]);
 const EPS = 1e-7, CELL_M = 16;
 const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 const boxOf = (points) => points.reduce((box, p) => [Math.min(box[0], p[0]), Math.min(box[1], p[1]),

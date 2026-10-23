@@ -225,16 +225,12 @@ test("사진 참고 건물은 현실감에서 교체하고 자료 모드에서�
   });
 });
 
-test("다듬은 도로 면은 현실감에서만 교체하며 왕복·정리 후 원본 폭·좌표·재질을 복원한다", () => {
+test("도로 면은 자료·현실감 모두 GIS 원본 폭·좌표를 유지하고 정리 후 재질을 복원한다", () => {
   const original = mesh("gis_min_width_band", { userData: {
-    role: "gis_min_width_band", sourceId: "synthetic-junction", widthM: 50, junctionReplaced: true,
+    role: "gis_min_width_band", sourceId: "synthetic-junction", widthM: 50,
   }, geometry: geometry([[0, 0.005, 25], [8, 0.005, 25], [8, 0.005, -25]]) });
-  const replacement = mesh("gis_road_junction_band", { visible: false, userData: {
-    role: "gis_road_junction_band", sourceId: "synthetic-junction", widthM: 50, realisticOnly: true,
-    junctionAdjustment: { id: "junction", sourceWidthM: 50 },
-  }, geometry: geometry([[0, 0.005, 6.5], [8, 0.005, 6.5], [8, 0.005, -6.5]]) });
   const hiddenContext = mesh("gis_min_width_band", { visible: false });
-  const objects = [original, replacement, hiddenContext];
+  const objects = [original, hiddenContext];
   const saved = objects.map((object) => ({
     material: object.material, visible: object.visible, metadata: structuredClone(object.userData),
     geometry: object.geometry, position: object.geometry.attributes.position,
@@ -244,15 +240,15 @@ test("다듬은 도로 면은 현실감에서만 교체하며 왕복·정리 후
   const surfaces = surfaceFixture();
   const appearance = createGisAppearance(THREE, group(...objects), surfaces.factory);
   assert.equal(original.visible, true);
-  assert.equal(replacement.visible, false);
   for (let cycle = 0; cycle < 2; cycle++) {
     appearance.setMode("realistic");
-    assert.equal(original.visible, false);
-    assert.equal(replacement.visible, true);
+    assert.equal(original.visible, true);
     assert.equal(hiddenContext.visible, false);
-    assert.strictEqual(replacement.material, surfaces.bundle.road);
-    assert.equal(replacement.castShadow, false);
-    assert.equal(replacement.receiveShadow, false);
+    assert.strictEqual(original.material, surfaces.bundle.road);
+    assert.equal(original.castShadow, false);
+    assert.equal(original.receiveShadow, false);
+    assert.deepEqual([...original.geometry.attributes.position.array], saved[0].coordinates);
+    assert.deepEqual(original.userData, saved[0].metadata);
     appearance.setMode("data");
     objects.forEach((object, i) => {
       assert.equal(object.visible, saved[i].visible);

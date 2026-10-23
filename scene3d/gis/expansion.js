@@ -1,7 +1,6 @@
 /* 확장 도로·건물을 기존 GIS 기준점에 합친다. 원본 장면과 GCTV 해시는 바꾸지 않는다. */
 import { inspectGisCandidates } from "./objects.js";
 import { applyBuildingAdjustments } from "./building-adjustments.js";
-import { applyRoadWidthReview } from "./road-width-review.js";
 
 const HASH = /^[a-f0-9]{64}$/;
 const REQUIRED_SOURCES = ["roads", "buildings", "poi"];
@@ -109,8 +108,8 @@ export function mergeGisExpansion(base, extension, baseHash) {
   const expansionGeometry = inspectGisCandidates({ ...extension, kind: "REAL_GIS_REVIEW", landmarks: [] });
   const selectedSources = new Set(base.roads.filter((road) => road.selected).map((road) => key(road.source_id)));
   const retainedRoads = base.roads.filter((road) => road.selected || !extraRoads.sources.has(key(road.source_id)));
-  const roads = applyRoadWidthReview([...retainedRoads, ...extension.roads.filter((road) => !selectedSources.has(key(road.source_id)))
-    .map((road) => ({ ...road, selected: false }))], base.frame);
+  const roads = [...retainedRoads, ...extension.roads.filter((road) => !selectedSources.has(key(road.source_id)))
+    .map((road) => ({ ...road, selected: false }))];
   const addedBuildings = extension.buildings.filter((building) => !baseBuildings.sources.has(key(building.source_id)));
   const buildings = applyBuildingAdjustments(
     [...base.buildings, ...addedBuildings.map((building) => ({ ...building, areaExpansion: true }))],
@@ -136,8 +135,6 @@ export function mergeGisExpansion(base, extension, baseHash) {
   const displayed = inspectGisCandidates(merged);
   merged.bounds = [Math.min(merged.bounds[0], displayed.bounds[0]), Math.min(merged.bounds[1], displayed.bounds[1]),
     Math.max(merged.bounds[2], displayed.bounds[2]), Math.max(merged.bounds[3], displayed.bounds[3])];
-  const reviewedRoads = roads.filter((road) => road.width_review);
-  if (reviewedRoads.length) merged.warnings.push(`도로 표시 시험 보정: ${reviewedRoads.map((road) => `${road.seg_id} ${road.width_review.width_m}m (${road.width_review.geometry_adjustment ? "접속부 보정·GIS 폭 유지" : "지도 측정 폭 보정"})`).join(" · ")}. 넓힌 두 구간을 잇고 북쪽 도로를 완만하게 연결합니다. 원본 GIS는 보존하며 현장 실측값이 아닙니다. scene3d/data/GCTV14_도로폭_보정안.md 참조.`);
   return merged;
 }
 
