@@ -16,6 +16,9 @@ class FakeWidths:
     def snapshot(self):
         return {"schema": "firelane.road-widths.v2", "running": False, "roads": []}
 
+    def evidence(self, photo_id):
+        return {"schema": "firelane.photo-evidence.v1"} if photo_id == "registered" else None
+
     def start(self):
         self.starts += 1
         return {**self.snapshot(), "running": True}
@@ -86,3 +89,16 @@ def test_unregistered_routes_are_not_executed(width_server):
     status, _, _ = request(width_server, path=serve.WIDTH_API_PATH + "/other")
     assert status == 404
     assert width_server.road_widths.starts == 0
+
+
+def test_evidence_is_local_read_only_and_registered(width_server):
+    path = serve.WIDTH_API_PATH + "/evidence/registered"
+    code, headers, body = request(width_server, "GET", body=None, path=path)
+    assert code == 200 and body["schema"] == "firelane.photo-evidence.v1"
+    assert headers["Cache-Control"].startswith("no-store")
+    assert width_server.road_widths.starts == 0
+    code, _, _ = request(width_server, "GET", body=None, path=path + "-unknown")
+    assert code == 404
+    code, _, _ = request(width_server, "GET", body=None, path=path,
+                         headers={"Origin": "https://other.example"})
+    assert code == 403

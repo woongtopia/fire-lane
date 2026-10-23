@@ -35,7 +35,7 @@ function visibleMapOffset(map){
     (target.top+target.bottom-box.top-box.bottom)/2] : [0,0];
 }
 
-export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="photo",getNearbyRoads=null}={}){
+export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="photo",getNearbyRoads=null,analysis=false}={}){
   const controller = new AbortController();
   let viewer = null, map = null, destroyed = false;
   let highlightedSiteId = null, currentPhoto = null, nearbyRoadCoverage = null;
@@ -145,7 +145,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
         throw new Error("사진 목록 형식이 올바르지 않습니다.");
       if(destroyed) return;
       review?.setPhotos?.(groups);
-      viewer = createCctvPhotoViewer({groups,getPhotoRoad,review,onPhotoChange:focusSite,onClose:clearHighlight});
+      viewer = createCctvPhotoViewer({groups,getPhotoRoad,review,analysis,onPhotoChange:focusSite,onClose:clearHighlight});
       viewer.init();
       photoGroups = groups;
     } catch(error) {
