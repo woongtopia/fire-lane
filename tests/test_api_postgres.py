@@ -1504,10 +1504,11 @@ def test_route_query_refuses_unbacked_state_analysis_link_and_missing_snapshot(p
     assert [row[1] for row in route_rows(pg)] == ["failed"]
 
 
-def test_route_query_with_another_operators_session_key_is_409(pg, road_source):
-    """공통 재전송 기록은 주체별이라 다른 운영자의 같은 세션·키는 DB UNIQUE까지 온다(PR #325 리뷰).
+def test_route_query_session_key_reuses_same_body_and_rejects_other_body(pg, road_source):
+    """공통 재전송 기록은 주체별이라 다른 운영자의 같은 세션·키는 경로 저장소까지 온다(PR #325 리뷰).
 
-    500 대신 409이며 조회·근거 파일을 더 만들지 않는다. 같은 내용 재사용은 아직 정하지 않았다.
+    같은 내용이면 기존 조회를 돌려주고 다른 내용이면 409다(09 §4.3·03 §3.10). 어느 쪽도 조회·근거
+    파일을 더 만들지 않는다. 두 운영자의 동시 접수는 시험하지 않는다(DECISIONS §336).
     """
     load_roads(pg, road_source, schemas=("real",))
     expires = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
@@ -1529,9 +1530,16 @@ def test_route_query_with_another_operators_session_key_is_409(pg, road_source):
                 "vehicle_profile_id": TEAM_VEHICLE, "analysis_job_id": None, "expected_road_versions": []}
         first = client.post("/api/v1/route-queries", json=body, headers=headers("operator-a", "route-1"))
         assert first.status_code == 202, first.text
-        other = client.post("/api/v1/route-queries", json=body, headers=headers("operator-b", "route-1"))
+        query_id = first.json()["query_id"]
+        same = client.post("/api/v1/route-queries", json=body, headers=headers("operator-b", "route-1"))
+        assert (same.status_code, same.json()["query_id"], same.json()["status_path"]) == (
+            202, query_id, f"/api/v1/route-queries/{query_id}")
+        seen = client.get(f"/api/v1/route-queries/{query_id}", headers=headers("operator-b", "read-1"))
+        assert (seen.status_code, seen.json()["job_status"]) == (200, "completed")
+        other = client.post("/api/v1/route-queries", headers=headers("operator-b", "route-1"),
+                            json={**body, "origin_node_id": road[3], "destination_node_id": road[2]})
         assert (other.status_code, other.json()["error"]["code"]) == (409, "idempotency_conflict")
-    assert [row[0] for row in route_rows(pg)] == [first.json()["query_id"]]
+    assert [row[0] for row in route_rows(pg)] == [query_id]
     assert [row[1] for row in ledger_rows(pg)] == ["evidence"]
 
 

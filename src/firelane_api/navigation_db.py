@@ -77,8 +77,8 @@ def _unavailable(message: str = "도로·경로 저장소 연결을 확인해 �
     return ApiError("dependency_unavailable", message)
 
 
-def _session_key_conflict() -> ApiError:
-    return ApiError("idempotency_conflict", "이 관제 세션에서 이미 쓴 재전송 키입니다. 새 키로 요청해 주세요.")
+def _session_key_conflict(message: str = "같은 세션·재전송 키로 다른 내용을 보낼 수 없습니다.") -> ApiError:
+    return ApiError("idempotency_conflict", message)
 
 
 def _utc(value: datetime) -> str:
@@ -244,17 +244,21 @@ class PostgresNavigationRepository:
         return tx.execute(sql.SQL("SELECT 1 FROM {} WHERE id = %s").format(
             tx.table("control_session")), (session_id,)).fetchone() is not None
 
-    def enqueue(self, tx: ScopedTransaction, query: QueuedRouteQuery) -> None:
+    def enqueue(self, tx: ScopedTransaction, query: QueuedRouteQuery) -> str | None:
         if query.analysis_link is not None:
             # 분석 연결 열은 analysis_job 표와 함께 추가한다(마이그레이션 1196c86d82e2).
             raise RuntimeError("analysis-linked route queries need the analysis tables")
         command = query.command
         # 공통 재전송 기록은 요청 주체별이라(09 §1) 다른 운영자가 같은 세션·키를 쓰면 여기까지
-        # 온다. 03 §3.10의 UNIQUE(세션, 키)이므로 500 대신 409로 알리고 근거 파일도 만들지 않는다.
-        # 같은 내용이면 기존 조회를 돌려줄지(09 §4.2)는 아직 정하지 않았다(DECISIONS §336).
-        if tx.execute(sql.SQL("SELECT 1 FROM {} WHERE control_session_id = %s AND request_key = %s").format(
-                tx.table("route_query")), (command.control_session_id, query.request_key)).fetchone():
-            raise _session_key_conflict()
+        # 온다. 같은 내용(지문)이면 기존 조회 ID를 돌려주고 다른 내용이면 409다(09 §4.3·03 §3.10).
+        # 어느 쪽이든 새 근거 파일은 만들지 않는다.
+        existing = tx.execute(sql.SQL(
+            "SELECT id, request_fingerprint FROM {} WHERE control_session_id = %s AND request_key = %s").format(
+            tx.table("route_query")), (command.control_session_id, query.request_key)).fetchone()
+        if existing is not None:
+            if existing[1] != query.request_fingerprint:
+                raise _session_key_conflict()
+            return existing[0]
         stored = self._storage.store_generated(tx, tx.context, encode_snapshot(query))
         try:
             tx.execute(sql.SQL(
@@ -268,10 +272,14 @@ class PostgresNavigationRepository:
                  command.destination_node_id, command.vehicle_profile_id, query.created_by,
                  query.requested_at))
         except psycopg.errors.UniqueViolation as exc:
-            # 두 운영자가 동시에 접수해 위 확인을 함께 지난 경우. 다른 제약 위반은 그대로 둔다.
+            # 두 운영자가 동시에 접수해 위 확인을 함께 지난 경우. 이 접수만 409로 끝나고, 같은 키로
+            # 다시 보내면 위 확인에서 기존 조회를 받는다(동시 시험은 두지 않음, DECISIONS §336).
+            # 다른 제약 위반은 그대로 둔다.
             if exc.diag.constraint_name != "uq_route_query_session_key":
                 raise
-            raise _session_key_conflict() from None
+            raise _session_key_conflict(
+                "같은 세션·재전송 키의 다른 접수와 동시에 처리됐습니다. 같은 키로 다시 보내 주세요.") from None
+        return None
 
     def get_query(self, context: RequestContext, query_id: str) -> StoredRouteQuery | None:
         def action(tx: ScopedTransaction) -> StoredRouteQuery | None:

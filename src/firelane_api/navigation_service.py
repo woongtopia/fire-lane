@@ -109,7 +109,8 @@ class NavigationRepository(Protocol):
 
     def session_exists(self, tx: ScopedTransaction, session_id: str) -> bool: ...
 
-    def enqueue(self, tx: ScopedTransaction, query: QueuedRouteQuery) -> None: ...
+    def enqueue(self, tx: ScopedTransaction, query: QueuedRouteQuery) -> str | None:
+        """접수를 저장한다. 같은 세션·키에 같은 내용의 조회가 이미 있으면 그 ID를 돌려준다(09 §4.3)."""
 
     def get_query(self, context: RequestContext, query_id: str) -> StoredRouteQuery | None: ...
 
@@ -241,9 +242,10 @@ class NavigationService:
             hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest(),
         )
         _utc(query.requested_at)
-        self.repository.enqueue(tx, query)
-        response = {"query_id": query.query_id, "job_status": "queued", "route_status": None,
-                    "candidates": [], "status_path": f"/api/v1/route-queries/{query.query_id}"}
+        # 같은 세션·키의 같은 내용이면 저장소가 기존 조회 ID를 돌려준다(09 §4.3·03 §3.10).
+        query_id = self.repository.enqueue(tx, query) or query.query_id
+        response = {"query_id": query_id, "job_status": "queued", "route_status": None,
+                    "candidates": [], "status_path": f"/api/v1/route-queries/{query_id}"}
         if link is not None:
             response.update(analysis_job_id=link.analysis_job_id, client_run_id=link.client_run_id)
         return response
