@@ -9550,3 +9550,21 @@ DB의 도로 기준 자료는 10/22 오후의 발행 파일로 넣었다. 같은
 문서 확인 — 참조·문체 검사 8개는 통과했고 2개는 기존 DECISIONS §339·§340의 날짜 형식과 §338의 강제자 누락으로 실패했다. 이번 §341의 날짜 형식은 수정 후 검사 대상 오류에서 빠졌다. doc_fsck는 기존 proposal.docx 표지 날짜와 web/README.md의 단계 직접 호출 안내 두 항목으로 실패했다. 이번 문서 변경의 공백 검사는 통과했다. 기존 미커밋 기록과 범위 밖 문서는 검사 통과만을 목적으로 수정하지 않았다.
 
 강제자 없음 — 최종 흐름·학생 프로젝트 범위·담당 배정은 사용자 결정과 운영 권고로 기록하며 전체 연결을 확인하는 새 자동 검사는 아직 없다. 기존 문서 참조·문체 검사와 코드 회귀는 문서 구조와 현재 부분 구현만 확인하고 목표 기능 완료를 증명하지 않는다.
+
+## 342. contract·충돌 기록의 파트 push 트리거를 걷고 PR 한 번만 검사한다
+
+> 2026-10-23
+
+2026-10-23 사용자가 워크플로 9개가 많은지, 팀이 들은 대로 Actions 분이 소진돼 저장소를 공개로 바꿔야 CI가 도는지 확인을 요청했다. 저장소 `woongtopia/fire-lane`은 비공개이고 조직은 GitHub Free 요금제다. 공식 문서 기준 Free for organizations의 비공개 저장소 포함 분은 월 2,000분, 공개 저장소의 표준 호스티드 러너는 무료이며 포함 분은 매월 초 0으로 돌아간다. 실제 사용량 수치는 조회하지 못했다. 저장된 Git 자격증명으로 API를 부르는 방법은 도구의 자격증명 사용 안전 검사가 막았고, 조직 Billing 화면과 Actions 탭의 미시작 사유 확인은 사용자에게 남긴다. 소진은 팀 보고이며 이 기록이 수치로 확정하지 않는다.
+
+워크플로 파일 수는 원인이 아니다. 9개 중 Pages 배포 4개는 10월에 커밋이 없는 `main` 전용이고, `dev-review-signal`은 수 초짜리, `vehicle-models`는 part/3d의 특정 경로만 본다. 분을 쓰는 것은 `contract`(PostgreSQL 서비스·pytest·Node 회귀가 든 `contract-shared`와 `contract-strict`)·`pr-conflict`·`dev-review` 셋이다. `contract`와 `pr-conflict`는 push 트리거가 `part/**`·`feat/**`를 보고 pull_request 트리거도 같은 브랜치의 PR을 봤다. MASTER §12 흐름대로 dev 대상 PR을 열어 두고 파트에 push하면 push와 synchronize가 같은 커밋을 두 번 검사해 workflow run 5개·잡 7개가 돌았다. `contract`에는 `concurrency`가 없어 연달아 push해도 이전 실행이 끝까지 돌았다. 최근 7일 파트 브랜치 4개의 first-parent 커밋은 약 90개, dev 병합은 하루 3~5건이다. 잡 하나를 8분으로 잡으면 push 한 번이 25~30분이고 하루 15번이면 2,000분이 닷새 안에 끝난다. 잡 실행 시간은 측정하지 못한 추정이다.
+
+공개 전환은 택하지 않는다. MASTER §18-3a는 juso 전자지도를 심사 승인 자료로 보고 공개 저장소에 올리지 않는다고 정했고, scene3d 인계 파일은 비공개 저장소의 팀 검토용으로만 추적한다(§180). PLAN #105의 공개 이용 조건은 미확인이다. 결제 수단 등록과 소액 지출 한도는 사용자 판단으로 남긴다.
+
+바꾼 것은 셋이다. `contract`의 push 트리거를 `main`·`dev`로 줄이고 pull_request 트리거는 `main`·`dev`·`part/**`·`feat/**`를 유지한다. `contract`에 워크플로 수준 `concurrency`를 두어 그룹을 워크플로·이벤트·ref로 나누고 `cancel-in-progress`는 pull_request에만 적용한다. `main`·`dev` push는 `dev-pages`가 성공 기록을 읽으므로 취소하지 않는다. `pr-conflict`의 push도 PR base가 움직이는 `main`·`dev`만 본다. 파트 push는 열린 PR의 synchronize가 같은 확인을 돌린다. 검사 내용·필수 검사 이름·`edited` 재실행·PR 본문 검사는 바꾸지 않았다(AGENTS §7의 검사 비활성화 금지).
+
+잃는 것도 적는다. PR이 없는 파트 브랜치의 push는 contract 결과를 받지 못하므로 Draft PR을 일찍 연다. PR의 base가 파트 브랜치일 때 base 이동으로 생긴 충돌은 다음 PR 이벤트나 `workflow_dispatch`에서 기록한다. `tools/ship.py`의 CI 트리거 판정은 push 패턴에 없어도 `part/*`·`feat/*`가 pull_request 트리거에 있고 base `dev`가 있으면 통과로 바꿨다. MASTER §12-1·§12-7의 표·본문과 `web/workflow.html`을 같이 갱신했다.
+
+검증 — 이 PC에는 uv·pytest·PyYAML이 없어 pytest는 실행하지 못했다. 시스템 Python 3.14로 새 검사와 기존 `test_ci_watches_the_working_branch`의 정규식 판정을 같은 코드로 재현해 contract push `{main, dev}`·pull_request 네 패턴·concurrency 조건·pr-conflict push `{main, dev}`·잡 이름 둘을 확인했고, `ship.py`의 판정이 main·dev는 push, part/*·feat/*는 PR, 그 밖은 미감시로 나오는 것을 확인했다. `tools/render_workflow.py`로 `web/workflow.html`을 재생성해 `--check` 일치, `commit_policy.py --tracked` 통과, 변경 파일의 UTF-8·LF 보존을 확인했다. 문서 문체·번호·날짜·강제자 검사는 pytest 대체 실행으로 확인한다. `test_pr_conflict_workflow`·`test_pages_preservation`·`test_stage_dev_pages`의 YAML 기반 검사와 전체 pytest는 PR의 CI에서 확인한다. 실제 분 사용량 감소는 다음 결제 주기의 Billing 화면에서 확인한다. 커밋·푸시·원격 설정 변경은 하지 않았다.
+
+강제자 — `tests/test_guards.py::test_ci_checks_one_push_once`(push·PR 패턴·concurrency 조건) · `tests/test_pr_conflict_workflow.py::test_conflicts_are_detected_when_normal_pr_ci_cannot_run`(충돌 기록 push 범위) · `tests/test_workflow_html_sync.py::test_generated_matches_master`(MASTER §12 ↔ workflow.html). Actions 분 사용량 자체를 재는 자동 검사는 없다.

@@ -1473,7 +1473,7 @@ diff 가 쌓인다. 하루짜리 셋이면 매일 착지한다.
 
 각 팀은 표의 담당자 한 명이며 부모 팀이 없다. 팀에 다른 계정을 추가하면 push 허용 대상도 늘어나므로 `tools/ruleset_check.py`가 룰셋과 팀 멤버를 함께 확인한다. 네 사람의 기존 관리자 역할은 변경하지 않았다. 일반 push에는 이 제한이 적용되지만 관리자가 설정 자체를 변경할 수 있는 권한까지 없앤 것은 아니다.
 
-파트 push의 `contract-shared`·`contract-strict`는 계속 실행해 실패를 알린다. 두 검사는 파트의 필수 통과 조건이 아니므로 미완성 작업도 자기 브랜치에 올릴 수 있다. 실패를 숨기는 `continue-on-error`는 추가하지 않는다. `part → dev`는 PR과 공통·엄격·지정 승인 세 검사 통과가 필수이며 최신 base에 대한 검사 조건을 유지한다. 지정 승인 검사의 담당자 판단은 §12-6b를 따른다. `main`은 기존 PR·다른 사람 승인 1명·두 검사 조건을 유지한다. `CODEOWNERS`는 파일별 리뷰 대상이며 브랜치 push 허용 명단을 대신하지 않는다.
+파트 브랜치의 `contract-shared`·`contract-strict`는 dev 대상 PR(Draft 포함)에서 실행해 실패를 알린다. 2026-10-23부터 파트 push 자체는 contract를 실행하지 않는다(§12-7·DECISIONS §342). 두 검사는 파트의 필수 통과 조건이 아니므로 미완성 작업도 자기 브랜치에 올릴 수 있다. 실패를 숨기는 `continue-on-error`는 추가하지 않는다. `part → dev`는 PR과 공통·엄격·지정 승인 세 검사 통과가 필수이며 최신 base에 대한 검사 조건을 유지한다. 지정 승인 검사의 담당자 판단은 §12-6b를 따른다. `main`은 기존 PR·다른 사람 승인 1명·두 검사 조건을 유지한다. `CODEOWNERS`는 파일별 리뷰 대상이며 브랜치 push 허용 명단을 대신하지 않는다.
 
 **룰셋 밖에 저장소 설정이 있다.** 룰셋만 적어두면 이 층이 안 보인다 —
 2026-09-02 에 여기서 사고가 났다(`DECISIONS §101`).
@@ -1739,9 +1739,9 @@ PR 충돌 이슈에는 §12-4의 별도 절차를 적용한다. 자동 이슈와
 
 | 워크플로 | 시점 | 하는 일 |
 |---|---|---|
-| `contract` | `main` · `dev` · `part/**` · `feat/**` 로 push · PR | 계약·위생·문서 검사. 파트는 결과 알림, dev/main은 필수 검사 실패 시 병합 차단 |
+| `contract` | `main` · `dev` 로 push · `main` · `dev` · `part/**` · `feat/**` 대상 PR | 계약·위생·문서 검사. 파트 작업은 dev 대상 PR(Draft 포함)에서 결과 알림, dev/main은 필수 검사 실패 시 병합 차단. 같은 PR의 이전 실행은 새 push가 취소한다 |
 | `Dev designated review` (`dev-review.yml`) · `Dev review signal` (`dev-review-signal.yml`) | dev 대상 PR 변경·리뷰 신호·수동 확인 | 현재 커밋의 조건부 담당자 승인을 확인하며 dev의 필수 상태를 갱신 |
-| `PR 충돌 기록` (`pr-conflict.yml`) | PR 생성·수정·재개·종료, 관련 브랜치 push, 수동 확인 | 충돌 이슈 자동 등록·재사용, 발생과 해결 기록 보존 |
+| `PR 충돌 기록` (`pr-conflict.yml`) | PR 생성·수정·재개·종료, `main` · `dev` push, 수동 확인 | 충돌 이슈 자동 등록·재사용, 발생과 해결 기록 보존 |
 | `정식 지도 배포` (`pages.yml`) | `main` 의 `web/**` 변경 · `main`에서 수동 실행 | 정식 `web/` + 검증된 `web/dev/` **전체** 배포 |
 | `개발자용 지도 배포` (`dev-pages.yml`) | `dev` push의 `contract` 성공 · `dev`에서 수동 실행 | 별도 체크아웃한 `main`의 정식 페이지 + 검증된 dev 지도를 `/dev/`에 넣어 **전체** 배포 |
 | `협업 방침 배포` (`docs.yml`) | `main` 의 `docs/MASTER.md` · `render_workflow.py` 변경 | 재생성 후 dev를 포함한 `web/` **전체** 배포 |
@@ -1802,13 +1802,21 @@ GitHub의 `mergeable=false`만 충돌로 기록하고, `null`은 계산 중이�
 없으면 PR 본문을 고쳐도 `pr_body_check` 가 다시 돌지 않아, 실패 메시지의
 "본문을 편집하면 검사가 다시 돈다" 는 안내가 거짓이 된다.
 
-★ **검사 범위가 배포 범위를 덮어야 한다.** `contract` 의 브랜치 목록에서
-`part/**` 를 빼면 검사를 비껴간 코드가 `dev` 까지 올라온다.
+★ **검사 범위가 통합 경로를 덮어야 한다.** `dev` 로 올라가는 코드는 전부 PR 을
+거치므로 `contract` 의 `pull_request` 트리거가 `part/**` · `feat/**` 를 본다.
+2026-10-23까지는 push 트리거도 같은 브랜치를 봐서, PR 이 열린 파트에 push 한 번
+하면 같은 커밋을 push 와 synchronize 로 두 번 검사했다. 조직의 Actions 월 2,000분이
+그렇게 소진됐다는 팀 보고가 2026-10-23 에 있었고 수치는 조직 Billing 화면에서 확인한다.
+push 트리거는 `main` · `dev` 만 남기고 워크플로
+`concurrency` 로 같은 PR 의 이전 실행을 취소한다. `main` · `dev` push 는 취소하지
+않는다 — `dev` push 의 성공 기록이 개발 지도 배포 조건이다. 파트 브랜치의 검사
+결과는 Draft PR 을 열어 받는다. 충돌 기록의 push 도 PR base 가 움직이는 `main` · `dev`
+만 본다(DECISIONS §342).
 
 ★ 정식 루트의 소스는 `main` 단독이다. `dev`는 트렁크이고 `main`은
 정식 배포 스냅샷이다. `/dev/`는 별도 검수 경로이며, `contract` push 실행에
 성공한 정확한 커밋만 배포하고 붉은 개발·검수 배너와 커밋을 표시한다.
-강제자 — `tests/test_guards.py` 의 트리거 대조 · `tests/test_stage_dev_pages.py`
+강제자 — `tests/test_guards.py` 의 트리거 대조(`test_ci_watches_the_working_branch` · `test_ci_checks_one_push_once`) · `tests/test_pr_conflict_workflow.py` · `tests/test_stage_dev_pages.py`
 
 CI 가 데이터를 다시 만들지는 **않는다.** `data/raw` 가 저장소에 없기 때문이다.
 파이프라인은 매체를 가진 기계에서만 돈다(§14-7).
