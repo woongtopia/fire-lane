@@ -132,3 +132,14 @@
 /web/js/demo/route-overlay.js @marscoolcat
 /web/js/demo/route-comparison.js @marscoolcat
 /tests/web_route*.test.mjs   @marscoolcat  # !strict
+
+# 2026-10-24 파트 연결 한 장(CONNECT)과 인프라 CI·문서 구조 검사·개발 지도 배포 도구는 재웅 담당(DECISIONS §344·§345).
+# CCTV 분석 UI 자료는 UI 담당(가연·지혜). 포괄 * 규칙만으로 새 경로의 승인 범위를 판단하지 않는다.
+/docs/CONNECT.md            @diyon13
+/tests/test_guards.py       @diyon13  # !strict
+/tests/test_pr_conflict_workflow.py @diyon13  # !strict
+/tests/test_reproducibility.py @diyon13  # !strict
+/tests/test_stage_dev_pages.py @diyon13  # !strict
+/tools/ship.py              @diyon13  # !strict
+/tools/stage_dev_pages.py   @diyon13  # !strict
+/web/cctv-analysis-regions.json @marscoolcat @gayeoniii
