@@ -9,6 +9,7 @@ import os
 import threading
 from pathlib import Path
 
+import dacup_photo
 import segment_photo
 
 SCHEMA = "firelane.road-widths.v2"
@@ -149,10 +150,11 @@ def file_stamp(path):
 class RoadWidthService:
     """Analyze explicitly registered local assets, caching results in RAM."""
 
-    def __init__(self, directory, segmentation, run_worker):
+    def __init__(self, directory, segmentation, run_worker, obstacle_analyzer=None):
         self.directory = Path(directory).resolve()
         self.segmentation = segmentation
         self.run_worker = run_worker
+        self.obstacle_analyzer = obstacle_analyzer or dacup_photo.analyze
         self.node = os.environ.get("FIRE_LANE_NODE", "node")
         self.algorithm_paths = tuple(REPOSITORY_ROOT / path for path in (
             "tools/estimate_photo_width.mjs", "web/js/road-minimum.js",
@@ -220,7 +222,7 @@ class RoadWidthService:
                 path = Path(model_dir) / name
                 stamps.append(file_stamp(path) if path.exists() else (str(path), None, None))
         stamps.extend(file_stamp(path) for path in self.algorithm_paths)
-        return (MINIMUM_METHOD, key, tuple(stamps)), self._catalog
+        return (MINIMUM_METHOD, dacup_photo.PIPELINE, key, tuple(stamps), tuple(dacup_photo.signature())), self._catalog
 
     def _refresh(self):
         try:
@@ -247,7 +249,7 @@ class RoadWidthService:
                 "road_id": item["road_id"], "road_name": item["road_name"],
                 "observations": [],
             })
-            road["observations"].append({k: v for k, v in item.items() if k != "path"})
+            road["observations"].append({k: v for k, v in item.items() if k not in {"path", "_evidence"}})
         for road in roads.values():
             states = {item["status"] for item in road["observations"]}
             road["status"] = ("analyzing" if "analyzing" in states else
@@ -263,6 +265,19 @@ class RoadWidthService:
         with self._lock:
             self._refresh()
             return self._snapshot()
+
+    def evidence(self, photo_id):
+        """Read exact masks used for one registered result, never trigger inference."""
+        with self._lock:
+            self._refresh()
+            item = self._items.get(photo_id)
+            if item is None:
+                return None
+            return copy.deepcopy({
+                "schema": "firelane.photo-evidence.v1",
+                "observation": {k: v for k, v in item.items() if k not in {"path", "_evidence"}},
+                **item.get("_evidence", {}),
+            })
 
     def start(self):
         with self._lock:
@@ -295,7 +310,8 @@ class RoadWidthService:
             preview = self.segmentation.analyze(data)
             if preview.get("source", {}).get("sha256") != digest:
                 raise ValueError("Photo mismatch")
-            request = json.dumps({"preview": preview, "reference_width_m": reference},
+            obstacles = self.obstacle_analyzer(data, preview, self.run_worker)
+            request = json.dumps({"preview": preview, "obstacles": obstacles, "reference_width_m": reference},
                                  ensure_ascii=True, allow_nan=False).encode("utf-8")
             code, output = self.run_worker(
                 [self.node, str(REPOSITORY_ROOT / "tools" / "estimate_photo_width.mjs")],
@@ -313,6 +329,9 @@ class RoadWidthService:
                     "measurement_kind", "selection_policy", "scan", "bottleneck", "diagnostics",
                 )},
                 "source_sha256": digest, "human_confirmed": False,
+                "analysis_pipeline": dacup_photo.PIPELINE,
+                "models": ["SegFormer", "DaCUP"],
+                "_evidence": {"preview": preview, "obstacles": obstacles},
             }
         finally:
             self.segmentation.busy.release()

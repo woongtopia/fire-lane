@@ -17,7 +17,7 @@ const nearbyCctvs = () => ({cctvFeatures:S.DATA.cctv?.features,
   radiusM:CONFIG.markers.find(spec => spec.data === "cctv")?.cover?.radius});
 const photoStore = createUploadedPhotoStore({baseStore:roadWidths});
 const manualReview = createPhotoReview({photoStore,getFeatures:() => S.DATA.segRaw || []});
-const photos = createCctvPhotoSupport({autoFocus:true,focusMode:"location",review:manualReview,
+const photos = createCctvPhotoSupport({analysis:true,autoFocus:true,focusMode:"location",review:manualReview,
   getNearbyRoads:() => ({features:S.DATA.segRaw,radiusM:nearbyCctvs().radiusM})});
 const analysisRouting = createCctvAnalysisRouting(photos,photoStore);
 let assessment = null, routing = null, cctvAnalysis = null, analysisMap = null;
@@ -51,6 +51,16 @@ await startMap({
   },
 });
 photos.attachToMap(S.map);
+const evidenceButton=document.getElementById("photo-analysis");
+void photos.ready.then(()=>{
+  if(!evidenceButton) return;
+  evidenceButton.disabled=!photos.getCatalog().groups.some(group=>group.photos?.length);
+  evidenceButton.addEventListener("click",()=>{
+    const first=photos.getCatalog().groups.find(group=>group.photos?.length);
+    if(first) photos.openSite(first.siteId);
+  });
+});
+
 const stopPhotosOnPageHide = event => stopRoadWidthsOnPageHide(event,photoStore);
 window.addEventListener("pagehide", stopPhotosOnPageHide);
 S.map.on("remove", () => {

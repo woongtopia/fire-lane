@@ -106,6 +106,29 @@ CCTV 선택·사진 전환 때는 주변 블록도 함께 보이도록 줌 17로
 
 코드·목록·가림 처리 사진·`demo-road-widths.json` 기록 결과를 함께 커밋하면 GitHub Pages에서도 폴더 선택 없이 표시된다. 상대 주소를 사용하므로 저장소 및 `/dev/` 하위 배포에서도 동작한다. `tools/stage_dev_pages.py`는 사진 CSS·목록·기록 결과도 함께 복사하며, 화면에서 참조하는 파일이 빠졌으면 배포 준비를 중단한다. 실제 배포에는 해당 배포 브랜치 반영이 별도로 필요하다.
 
+## SegFormer + DaCUP 데모 연동 (2026-10-23)
+
+등록 사진의 라이브 분석은 `SegFormer B0 + DaCUP w/o-inpaint`만 사용한다. GeoCalib·UniDepth·Metric3D·MoGe·Grounding DINO·YOLO는 이 실행 경로에서 불러오지 않는다. 과거 실험과 기록 파일은 보존한다.
+
+`tools/dacup_photo.py`는 별도 DaCUP 환경에서 동일 원본을 읽고 고정 체크포인트 해시/사진 해시/격자를 확인한다. 이상점수 > 0.5인 픽셀을 통로에서 제외한다. SegFormer 의미분류와 기준 ROI는 변경하지 않는다. GIS 폭 × 이미지 단면 비율의 조건부 추정이며 지면 원근 보정이나 타이어 접지점 측정은 아니다. DaCUP 실패 시 미터 폭은 null로 실패 처리하며 SegFormer 단독 결과로 대체하지 않는다.
+
+설정: `FIRE_LANE_DACUP_RUNTIME`은 `DaCUP/`·`weights/`·`.venv/`를 포함한 폴더(기본 개발 폴더 옆 `dacup-trial`), `FIRE_LANE_DACUP_PYTHON`은 해당 Python 실행 파일이다. 기존 `parameters.yaml`의 w/o-inpaint 아키텍처 및 체크포인트 경로가 검증된 가중치를 가리켜야 한다. 자동 설치/다운로드/설정 덮어쓰기는 하지 않는다. SegFormer 실행기는 `FIRE_LANE_SEGMENT_PYTHON`, Node는 `FIRE_LANE_NODE`로 지정할 수 있다.
+
+결과는 `analysis_pipeline=segformer-dacup-image-minimum-v1`, `models=[SegFormer,DaCUP]`를 포함한다. 기존 roadWidths 상태 구독 → 차량 폭 비교 → 경로 재계산 → CCTV 사진의 통행 판단 연결을 재사용한다. 분석 내용이 바뀌면 이전 사람 판단의 근거 버전도 달라져 재검토 대상이 된다. 사람 판단은 기존 탭 세션 저장이며 공통 DB 저장이 아니다.
+
+현재 기본 데모는 과거 SegFormer 단독 `demo-road-widths.json`으로 자동 대체하지 않는다. 정적 호스팅/API 부재에서는 미연결로 표시하며 사진 열기와 도면 폭 모드는 유지한다. 아래의 과거 기록 결과 fallback 설명은 선택적으로 snapshotUrl을 지정한 도구에만 적용된다.
+
+### 사진별 분할과 측정선 확인
+
+데모 상단 **사진별 분석 보기** 또는 사진이 등록된 CCTV 마커를 눌러 사진창을 연다. 아래 **사진 선택**과 양옆 화살표로 사진을 바꾸고 **원본 / SegFormer / DaCUP / 측정선**을 선택한다. 이 보기는 데모에서만 활성화한다.
+
+- SegFormer: 계산에 사용한 B0 의미분류 마스크를 원본 위에 표시한다.
+- DaCUP: 같은 계산의 score>0.5 장애물 의심 영역을 빨강으로 표시한다.
+- 측정선: 노랑 점선은 분석 ROI, 하늘색은 GIS 기준 전체 폭, 초록 A–B는 실제 폭 환산에 사용한 남은 통로다. 인접 두 행의 겹침이 최소값이면 주황 점선으로 인접 행을 표시한다. GIS 기준 폭·픽셀 비율·산출식·원본 기준 A/B 좌표를 함께 보여준다.
+- 미산출 사진은 원본과 이유를 표시하며 측정선을 만들지 않는다. 분석 대기/실패 시 완료 후 보기를 다시 선택한다. 화면상의 선은 지면 원근 보정이나 타이어 접지 검증을 뜻하지 않는다.
+
+로컬 `GET /api/road-widths/evidence/{photo_id}`는 등록된 사진의 계산 당시 마스크와 폭 근거를 메모리에서 읽는다(`src/contracts/photo_evidence.schema.json`). 일반 상태 폴링에는 마스크를 넣지 않는다. 조회만으로 재추론하지 않고 원본·등록·모델 변경 시 기존 근거를 무효화한다. 브라우저는 원본 SHA256·크기·마스크 격자와 측정선 비율을 검증한 뒤 표시한다. 확대·이동 시 이미지와 근거가 함께 움직인다. 원본·과거 실험 결과·폭 계산 알고리즘은 변경하지 않는다.
+
 ## 등록 사진의 이미지 추정 통행 폭
 
 Windows 개발 폴더에서 서버를 켜 두고 `http://127.0.0.1:8000/demo.html`을 연다.
@@ -316,7 +339,7 @@ dispatch: { clearWidthScale: 1.6, dimAlpha: 102, pulseMs: 1200 }
 
 ## 모듈 구조
 
-2026-08-21의 지도 모듈 분리 이후 출발·도착과 경로 등을 추가했다. `app.js`는 두 진입점의 초기화 순서만 공유하며 로직을 합치지 않는다. 현재 67개 모듈이며 모듈 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
+2026-08-21의 지도 모듈 분리 이후 출발·도착과 경로 등을 추가했다. `app.js`는 두 진입점의 초기화 순서만 공유하며 로직을 합치지 않는다. 현재 71개 모듈이며 모듈 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
 
 ```
 js/
@@ -370,3 +393,7 @@ const b={{{;` → 종료코드 0). 그래서 `js_graph_check` 가 `--input-type=
 공개 Pages의 `?roi-photo=1`도 기본 지도를 표시한다. 별도 사진 분석 화면은 열리지 않으며 등록 현장 사진과 기록된 분석 결과의 도로 폭·색상·경로 반영은 유지한다. 새 SegFormer 추론은 모델을 준비한 로컬 서버에서만 가능하다.
 개발 배포는 `tools/stage_dev_pages.py`가 `cctv-photos.css`, `demo-photo-sites.json` 등 등록 사진 표시 자산을 함께 복사한다. 화면에서 참조하는 자산이 원본에서 빠지면 배포 준비가 실패한다. 기존 개발 자산의 보관·복사는 GIS에서 전용 분석 화면을 불러온다는 뜻이 아니다.
 `demo-road-photos.json`은 로컬 Python 서버의 사진 등록 자료로 정적 Pages에서 실행할 API를 대신하지 않는다.
+
+DaCUP 외부 코드 경로는 추론 자식 프로세스의 `PYTHONPATH`로만 전달한다. 부모 서버의 환경과 Python 검색 경로는 변경하지 않는다. API 이미지에는 어댑터 코드만 포함하며 DaCUP 가중치·외부 실행환경은 별도 준비가 필요하다.
+
+2026-10-23 기본 `index.html`도 사진 분석 보기를 활성화한다. 상단 「사진별 분석 보기」 또는 CCTV·경로 사진을 열면 원본 / SegFormer / DaCUP / 측정선을 전환한다. 기존 사진 폭 비교·경로 재계산·사람 검토 연결을 공유한다. 로컬 근거 API가 없는 정적 배포에서는 원본을 볼 수 있고 분석 보기에는 미연결 안내를 표시한다.

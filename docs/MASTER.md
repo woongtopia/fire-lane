@@ -1147,7 +1147,7 @@ CORS 로 막힌다. 설치할 것은 없다. MapLibre 와 deck.gl 은 CDN 에서
 
 기존 1,260줄 지도 코드는 `web/js/`의 모듈로 분리됐다.
 `app.js`는 기본·데모 진입점이 공유하는 초기화 순서만 담당한다.
-현재 67개 모듈이며 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
+현재 71개 모듈이며 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
 모듈 구조는 `web/README.md` 가 정본이다.
 
 ### 11-3. `config.js` — UI 담당이 조정하는 값

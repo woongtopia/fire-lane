@@ -165,6 +165,19 @@ test("no-road, clipped evidence and damaged masks cannot manufacture a minimum",
   }
 });
 
+test("DaCUP blocks false-road pixels without shrinking reference ROI or changing labels",()=>{
+  const decoded=road(),before=decoded.labels.slice(),initial=estimateRoadMinimum(decoded,6);
+  decoded.obstacles=new Uint8Array(decoded.labels.length);
+  const y=middle(decoded); decoded.obstacles.fill(1,y*80+10,y*80+40);
+  const result=estimateRoadMinimum(decoded,6);
+  estimated(result);near(result.width_m,3);
+  assert.deepEqual(result.scan,initial.scan);
+  assert.deepEqual(decoded.labels,before);
+  decoded.obstacles.fill(1,y*80+10,y*80+70);
+  const blocked=estimateRoadMinimum(decoded,6);
+  assert.equal(blocked.status,"unavailable");assert.equal(blocked.width_m,null);
+});
+
 const fixedRoi=()=>[{x:100,y:100},{x:700,y:100},{x:700,y:700},{x:100,y:700}];
 test("a user-selected fixed ROI preserves the measurement section when visible road boundaries move",()=>{
   const roi=fixedRoi(),narrowed=paint(mask(),20,5,70,75),before=structuredClone(roi);

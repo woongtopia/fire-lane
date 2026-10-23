@@ -55,7 +55,7 @@ export function estimateRoadMinimum(decoded,referenceWidth=null,{roiPoints=null}
         parents:[],paths:0,cost:0,bottleneck:null,previous:null,viable:false});
     };
     for(let x=Math.floor(left);x<Math.ceil(right);x++){
-      if(labels[y*width+x]===0){if(start===null) start=Math.max(left,x);}
+      if(labels[y*width+x]===0 && !decoded.obstacles?.[y*width+x]){if(start===null) start=Math.max(left,x);}
       else if(start!==null){add(Math.min(x,right));start=null;}
     }
     if(start!==null) add(right);
