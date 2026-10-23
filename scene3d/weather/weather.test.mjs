@@ -22,7 +22,7 @@ function fixture() {
   const sky = { isHemisphereLight: true, intensity: 1.25, color: new Color(0xe9f1ff), groundColor: new Color(0xb5a994) };
   const objects = [sun, sky,
     { isMesh: true, userData: { role: "gis_min_width_band" }, material },
-    { isMesh: true, userData: { role: "gis_road_junction_band" }, material: [material] },
+    { isMesh: true, userData: { role: "gis_min_width_band" }, material: [material] },
     { isMesh: true, userData: { role: "gis_building" }, material: buildingMaterial },
   ];
   const scene = { background: new Color(0xe6edf1), fog: { original: true }, traverse: (visit) => objects.forEach(visit) };

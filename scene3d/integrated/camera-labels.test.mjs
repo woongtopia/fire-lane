@@ -4,7 +4,7 @@ import {runInNewContext} from 'node:vm';
 import test from 'node:test';
 
 const source=readFileSync(new URL('../vehicles/playground/main.js',import.meta.url),'utf8');
-const start=source.indexOf('  view.setAfterRender(()=>{');
+const start=source.indexOf('  view.setAfterRender(');
 const end=source.indexOf('  cleanups.push(bindPreviewLayout(',start);
 assert.ok(start>=0 && end>start,'공용 컨트롤러의 실제 이름표 배치 함수를 검사한다');
 
@@ -23,18 +23,36 @@ function setup(points,{selected=-1,focused=-1,faults=[],preview=null,vehicle=fal
   const vehicleLabel=makeLabel('vehicle-1'),labelNodes=new Map(vehicle ? [['vehicle-1',vehicleLabel]] : []);
   const toolbarRect={left:0,right:400,top:0,bottom:40},statusRect={left:0,right:400,top:400,bottom:430};
   const measureBlocker=(id,rect)=>({getBoundingClientRect(){layoutEvents.push({type:'measure',id});return rect;}});
-  let render,displayRenders=0;
+  let render,displayRenders=0,weatherDraws=0;
   const context={cameraLabels,labelNodes,placePicker:places ? {render:layout=>placeLayouts.push(layout)} : null,
-    weatherControls:null,virtualCameraEditor:null,document:{activeElement:cameraLabels[focused]?.el,querySelector:()=>measureBlocker('toolbar',toolbarRect)},
+    weatherControls:{redraw:()=>weatherDraws++},virtualCameraEditor:null,document:{activeElement:cameraLabels[focused]?.el,querySelector:()=>measureBlocker('toolbar',toolbarRect)},
     display:{render:()=>displayRenders++},state:{snapshot:()=>({placements:vehicle ? [{id:'vehicle-1',center_m:[100,100],dimensions_m:{height:2}}] : []})},
     view:{setAfterRender:fn=>{render=fn;},domElement:{getBoundingClientRect:()=>({left:0,top:0})},
       project:point=>({x:point[0],y:point[1],visible:point[2]!==false})},
     $:id=>id==='status' ? measureBlocker(id,statusRect) : {hidden:!preview,getBoundingClientRect:()=>preview}};
   runInNewContext(source.slice(start,end),context);
   return {cameraLabels,vehicleLabel,render,layoutEvents,placeLayouts,visible:()=>cameraLabels.map(({el})=>!el.hidden),
+    counters:()=>({displayRenders,weatherDraws}),
     assertUnchanged(){assert.equal(JSON.stringify(cameraLabels.map(({camera})=>camera)),before);
       assert.ok(displayRenders>0,'3D 카메라 표식·미리보기 렌더는 계속 실행한다');}};
 }
+
+test('잔물결 프레임은 CCTV만 갱신하고 다음 카메라 이동은 이름표·강수 배치를 복구한다',()=>{
+  const scene=setup([[100,100],[105,105]],{vehicle:true,places:true});
+  scene.render();
+  assert.deepEqual(scene.visible(),[true,false]);
+  const events=scene.layoutEvents.length,layouts=scene.placeLayouts.length;
+  scene.cameraLabels[1].camera.position=[300,100];
+  scene.render({weatherPhaseOnly:true});
+  assert.deepEqual(scene.counters(),{displayRenders:2,weatherDraws:1});
+  assert.equal(scene.layoutEvents.length,events);
+  assert.equal(scene.placeLayouts.length,layouts);
+  assert.deepEqual(scene.visible(),[true,false]);
+  scene.render();
+  assert.deepEqual(scene.counters(),{displayRenders:3,weatherDraws:2});
+  assert.equal(scene.placeLayouts.length,layouts+1);
+  assert.deepEqual(scene.visible(),[true,true]);
+});
 
 test('겹치는 비선택 이름표만 정리하고 등록 지점·3D 표시 데이터는 유지한다',()=>{
   const scene=setup([[100,100],[105,105],[300,100]]);

@@ -1,5 +1,5 @@
 /* 화면에 표시한 도로면 전체에 객체가 포함되는지 검사한다.
-   원본 도로와 현실감 접속 보정 중 어떤 면을 쓸지는 호출자가 결정한다.
+   모든 표시 방식에서 같은 GIS 원본 도로면을 사용한다.
    Number 좌표 자체를 정확하게 다루며 폭 추정·거리 허용오차·추가 버퍼는 없다. */
 import { integerPoints } from "../../core/numeric-interval.js";
 import { exactConvexInsidePolygon } from "../../core/exact-polygon.js";

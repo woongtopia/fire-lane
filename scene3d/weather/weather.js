@@ -8,7 +8,7 @@ export const WEATHER_REVISION = "synthetic-weather-v2";
 const MODES = new Set(Object.values(WEATHER_MODES));
 const SEED = 82917;
 const ROAD_ROLES = new Set([
-  "gis_min_width_band", "gis_road_junction_band", "gis_road_marking", "gis_road_edge_marking",
+  "gis_min_width_band", "gis_road_marking", "gis_road_edge_marking",
 ]);
 
 /** Canonical capture condition. Clear/static modes do not retain an irrelevant animation phase. */

@@ -445,7 +445,7 @@ test("local full snapshot preserves sixteen numbers and connects every source re
       assert.ok(Math.abs(geometry.forward[1] + Math.sin(20 * Math.PI / 180)) < 1e-12);
     }
   }
-  assert.equal(ids.size, 307, "the current source-network endpoint connections retain all 307 derived branches");
+  assert.equal(ids.size, 305, "the original GIS surfaces and endpoint connections retain all 305 derived branches");
   assert.ok(movedDirections > 0, "registered positions must not silently replace virtual road placements");
   assert.ok(modes.has("NEAREST_ROAD_PROJECTION"), "real snapshot must exercise road projection");
   assert.ok(modes.has("NEAREST_JUNCTION"), "real snapshot must exercise junction placement");

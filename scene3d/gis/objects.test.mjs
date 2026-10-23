@@ -343,6 +343,23 @@ test("GIS 등폭 모형의 양옆 좌표를 카메라 범위에 포함하고 원
   assert.equal(data.roads[0].width_display.field_verified, false);
 });
 
+test("현장 실측 출처의 4.47m 도로를 생성하고 원본 제원·확인 상태를 보존한다", () => {
+  const data = withWidthBand();
+  data.buildings = []; data.landmarks = [];
+  const road = data.roads[0];
+  road.selected = false;
+  road.source_properties = { width_min_m: 4.47, width_src: "field", width_verified: true, width_cov: null };
+  Object.assign(road.width_display, { width_m: 4.47, source: "field", field_verified: true,
+    polygons: [[[[0, -2.235], [30, -2.235], [30, 2.235], [0, 2.235], [0, -2.235]]]] });
+  const before = structuredClone(data);
+  assert.deepEqual(inspectGisCandidates(data).bounds, [0, -2.235, 30, 2.235]);
+  const { group } = createGisObjects(recordingThree().api, data);
+  const band = group.children.find((object) => object.userData.role === "gis_min_width_band");
+  assert.equal(band.userData.widthM, 4.47);
+  assert.deepEqual(band.geometry.shape.points, before.roads[0].width_display.polygons[0][0]);
+  assert.deepEqual(data, before);
+});
+
 test("도로 중심선의 표시 폭과 실제 양쪽 면 경계를 표시선에 전달하고 원본을 보존한다", () => {
   const data = withWidthBand();
   data.buildings = []; data.landmarks = [];
@@ -370,7 +387,7 @@ test("도로 중심선의 표시 폭과 실제 양쪽 면 경계를 표시선에
   assert.deepEqual(data, before);
 });
 
-test("짧고 과도하게 넓은 접속부만 별도 표시 면으로 다듬고 원본 폭·도형은 보존한다", () => {
+test("짧고 넓은 접속부도 GIS 원본 폭·도형 그대로 렌더링하고 배치에 사용한다", () => {
   const data = candidate();
   data.buildings = []; data.landmarks = [];
   const road = (id, start, end, width) => ({
@@ -382,46 +399,53 @@ test("짧고 과도하게 넓은 접속부만 별도 표시 면으로 다듬고 
         [start, width / 2], [start, -width / 2]]]],
     },
   });
-  // 실제 도로를 바꾸는 실측 값이 아니라 접속부 표시 동작을 검사하는 합성 입력이다.
+  // 현장 정확도 대신 GIS 입력과 렌더링·배치 면의 동일성을 검사하는 합성 입력이다.
   data.roads = [road("west", -30, 0, 13), road("junction", 0, 8, 50), road("east", 8, 38, 13)];
   const before = structuredClone(data);
   const { group } = createGisObjects(recordingThree().api, data);
   const originals = group.children.filter((object) => object.userData.role === "gis_min_width_band");
-  const corrected = group.children.filter((object) => object.userData.role === "gis_road_junction_band");
   assert.equal(originals.length, 3);
-  assert.equal(corrected.length, 1);
+  assert.equal(group.children.some((object) => object.userData.role === "gis_road_junction_band"), false);
+  assert.equal(group.userData.roadJunctionAdjustments, undefined);
   const original = originals.find((object) => object.userData.id === "junction");
   assert.deepEqual(original.geometry.shape.points, before.roads[1].width_display.polygons[0][0]);
   assert.equal(original.userData.widthM, 50);
-  assert.equal(original.userData.junctionReplaced, true);
-  for (const other of originals.filter((object) => object !== original)) {
-    assert.equal(other.userData.junctionReplaced, undefined);
-    assert.equal(other.userData.widthM, 13);
+  for (const band of originals) {
+    const source = before.roads.find((road) => road.id === band.userData.id);
+    assert.notEqual(band.visible, false, "GIS 원본 면을 숨기지 않는다");
+    assert.equal(band.userData.junctionReplaced, undefined);
+    assert.equal(band.userData.widthM, source.width_display.width_m);
+    assert.equal(band.userData.widthStatus, "GIS_DERIVED_MIN_WIDTH");
+    assert.deepEqual(band.geometry.shape.points, source.width_display.polygons[0][0]);
   }
-  const replacement = corrected[0];
-  assert.equal(replacement.userData.id, "junction");
-  assert.equal(replacement.userData.sourceId, "source-junction");
-  assert.equal(replacement.visible, false);
-  assert.equal(replacement.userData.realisticOnly, true);
-  assert.equal(replacement.userData.widthM, 50);
-  assert.equal(replacement.userData.widthStatus, "GIS_DERIVED_MIN_WIDTH");
-  assert.equal(group.userData.roadJunctionAdjustments.length, 1);
-  assert.deepEqual(replacement.userData.junctionAdjustment, group.userData.roadJunctionAdjustments[0]);
-  assert.notStrictEqual(replacement.geometry, original.geometry);
-  assert.ok(replacement.geometry.shape.points.every(([, north]) => Math.abs(north) <= 6.5 + 1e-8));
   const boundaries = group.userData.roadBoundarySegments;
-  assert.ok(boundaries.length > 0);
-  assert.ok(boundaries.flatMap((boundary) => boundary.segments).flat().every(([, north]) => Math.abs(north) <= 6.5 + 1e-8));
+  const junctionBoundary = boundaries.find((boundary) => boundary.id === "junction");
+  assert.equal(junctionBoundary.widthM, 50);
+  assert.ok(junctionBoundary.segments.flat().some(([, north]) => Math.abs(north) === 25));
+  const placement = createRoadPlacement(data.roads);
+  assert.equal(placement.check([[2, 15], [6, 15], [6, 20], [2, 20]]).ok, true,
+    "이전에 잘려 나갔던 원본 접속부 면에도 배치할 수 있다");
+  assert.equal(placement.check([[2, 24], [6, 24], [6, 26], [2, 26]]).ok, false);
   const center = group.children.find((object) => object.userData.role === "gis_road_centerline"
     && object.userData.id === "junction");
   assert.equal(center.userData.widthM, 50);
   assert.deepEqual(center.geometry.points.map(({ x, z }) => [x, z === 0 ? 0 : -z]), before.roads[1].points);
   assert.deepEqual(data, before);
-  // 표시 객체를 변경해도 원본 자료와 자료 모드용 원형에 역으로 쓰이지 않는다.
-  replacement.geometry.shape.points[0][1] = 1000;
+  // 표시 객체·경계선을 변경해도 GIS 입력에 역으로 쓰이지 않는다.
+  original.geometry.shape.points[0][1] = 1000;
   boundaries.find((boundary) => boundary.segments.length).segments[0][0][1] = 1000;
-  assert.deepEqual(original.geometry.shape.points, before.roads[1].width_display.polygons[0][0]);
   assert.deepEqual(data, before);
+});
+
+test("수동 width_review가 남은 장면은 GIS 원본과 혼합해 표시하지 않고 로딩 전에 거부한다", () => {
+  for (const review of [null, {}, { status: "USER_MAP_WIDTH_ESTIMATE", width_m: 9.75 }]) {
+    const data = withWidthBand();
+    data.roads[0].width_review = review;
+    const before = structuredClone(data);
+    const noThree = new Proxy({}, { get() { assert.fail("제거된 수동 보정 입력으로 Three를 호출했다"); } });
+    assert.throws(() => createGisObjects(noThree, data), /제거된 수동/);
+    assert.deepEqual(data, before);
+  }
 });
 
 test("주변 도로에도 같은 미터 폭 검증과 카메라 범위를 적용한다", () => {

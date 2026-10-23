@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createTrialView } from "./view.js";
-import { buildRoadJunctionDisplay } from "../../gis/road-junctions.js";
 
 // GIS 모듈의 자원/속성 대역과 같은 경계만 기록한다. 실제 삼각분할·GPU 화질은 검증하지 않는다.
 function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
@@ -24,6 +23,13 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
     set(value) { this.value = value; return this; }
     copy(p) { return this.set(p.value); }
     clone() { return new Color(this.value); }
+  }
+  // 수명주기 테스트에서는 모두 가시 범위로 둔다. 실제 절두체 수학은 브라우저에서 대조한다.
+  class Matrix4 { multiplyMatrices() { return this; } }
+  class Box3 { constructor(min, max) { Object.assign(this, { min, max }); } }
+  class Frustum {
+    setFromProjectionMatrix() { return this; }
+    intersectsBox() { return true; }
   }
   class Object3D {
     constructor() {
@@ -68,7 +74,7 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
     getZ(i) { return this.array[i * this.itemSize + 2]; }
   }
   class BufferGeometry extends Resource {
-    constructor() { super("geometry"); this.attributes = {}; }
+    constructor() { super("geometry"); this.attributes = {}; this.groups = []; }
     setAttribute(name, value) { this.attributes[name] = value; return this; }
     getAttribute(name) { return this.attributes[name]; }
     getIndex() { return null; }
@@ -173,6 +179,7 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
       if (this.renderCount === failRenderAt) throw new Error("render failure");
       scene.updateMatrixWorld();
       if (!camera.parent) camera.updateMatrixWorld();
+      scene.onBeforeRender?.(this, scene, camera);
     }
     forceContextLoss() { this.contextLost = true; }
   }
@@ -197,7 +204,7 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
     disconnect() { this.disconnections++; }
   };
   t.after(() => { globalThis.ResizeObserver = originalObserver; });
-  const THREE = { Vector3, Color, Object3D, Group: Object3D, Scene: Object3D, PerspectiveCamera,
+  const THREE = { Vector3, Color, Matrix4, Box3, Frustum, Object3D, Group: Object3D, Scene: Object3D, PerspectiveCamera,
     BufferGeometry, BufferAttribute: Attribute, Shape, Path: Shape, ShapeGeometry, ExtrudeGeometry,
     EdgesGeometry: BufferGeometry, PlaneGeometry, Mesh, Line, LineLoop: Line, LineSegments: Line, Points: Line,
     MeshStandardMaterial: Material, MeshBasicMaterial: Material, LineBasicMaterial: Material, PointsMaterial: Material,
@@ -261,14 +268,13 @@ for (const gisAppearance of [false, true]) {
   });
 }
 
-test("배치 도로는 각 표시 모드에서 그린 면과 같고 전환해도 원자료는 보존한다", (t) => {
+test("배치 도로는 자료·현실감 모드 모두 원본 GIS 도로를 사용한다", (t) => {
   const f = fixture(t), before = structuredClone(f.site), view = f.create({ gisAppearance: true });
   assert.equal(view.getGisAppearance(), "realistic");
-  assert.deepEqual(view.getPlacementRoads(), buildRoadJunctionDisplay(f.site.roads).roads);
-  const realistic = view.getPlacementRoads();
+  assert.equal(view.getPlacementRoads(), f.site.roads);
   view.setGisAppearance("data");
   assert.equal(view.getPlacementRoads(), f.site.roads);
-  assert.equal(view.getPlacementRoads("realistic"), realistic, "그리기에서 준비한 동일 도로를 재사용한다");
+  assert.equal(view.getPlacementRoads("realistic"), f.site.roads);
   assert.throws(() => view.getPlacementRoads("unknown"));
   assert.deepEqual(f.site, before);
   view.dispose(); assertReleased(f);
@@ -607,8 +613,8 @@ for (const gisAppearance of [false, true]) {
   });
 }
 
-// 서로 떨어진 합성 직선 도로다. 보정 폭·표시 중심선 소비만 검사하며 실제 도로를 재생성하지 않는다.
-function markingRoad({ id, north, width, reviewStatus, displayWidth = width, displayOffset = 0 }) {
+// 서로 떨어진 합성 직선 도로다. GIS 폭·중심선 소비만 검사하며 실제 도로를 재생성하지 않는다.
+function markingRoad({ id, north, width }) {
   const polygons = (n, w) => [[[[0, n - w / 2], [1000, n - w / 2],
     [1000, n + w / 2], [0, n + w / 2]]]];
   const road = {
@@ -617,22 +623,6 @@ function markingRoad({ id, north, width, reviewStatus, displayWidth = width, dis
       : { status: "GIS_DERIVED_MIN_WIDTH", width_m: width, source_field: "width_min_m", source: "ngii1k",
         polygons: polygons(north, width) },
   };
-  if (reviewStatus) {
-    const connection = reviewStatus === "GIS_WIDTH_CONNECTION_REVIEW";
-    road.width_review = {
-      status: reviewStatus, width_m: displayWidth, field_verified: false,
-      width_basis: connection ? "GIS_MIN_WIDTH_RETAINED" : "USER_MAP_RANGE_MIDPOINT",
-      source: connection ? "ngii1k" : "user_naver_map_distance",
-      source_field: connection ? "width_min_m" : "proposed_width_m",
-      review_id: `synthetic-${id}-review`, source_manifest_sha256: "a".repeat(64),
-      evidence: { method: connection ? "USER_REQUESTED_CONNECTION" : "USER_NAVER_MAP_DISTANCE",
-        range_m: connection ? null : [displayWidth, displayWidth], sample_count: connection ? null : 1 },
-      expansion_side: connection ? null : "symmetric",
-      ...(connection ? { geometry_adjustment: { kind: "smooth_connection" } } : {}),
-      display_points: [[0, north + displayOffset], [1000, north + displayOffset]],
-      polygons: polygons(north + displayOffset, displayWidth),
-    };
-  }
   return road;
 }
 
@@ -792,18 +782,15 @@ test("폭과 무관하게 중앙선 도색을 생략하고 18cm 경계선의 안
     { id: "above-threshold", width: 6.001 },
     { id: "very-narrow", width: 0.6 },
     { id: "missing-width", width: null },
-    { id: "map-widened", width: 4, displayWidth: 9.75, displayOffset: 3,
-      reviewStatus: "USER_MAP_WIDTH_ESTIMATE" },
-    { id: "map-narrowed", width: 8, displayWidth: 5.5, displayOffset: 3,
-      reviewStatus: "USER_MAP_WIDTH_ESTIMATE" },
-    { id: "connection", width: 9.69, displayOffset: 3,
-      reviewStatus: "GIS_WIDTH_CONNECTION_REVIEW" },
+    { id: "narrow-source", width: 1.77 },
+    { id: "other-narrow-source", width: 2.20 },
+    { id: "wide-source", width: 9.69 },
   ].map((entry, index) => ({ ...entry, north: index * 30 }));
   f.site.roads = cases.map(markingRoad);
   f.site.bounds = [0, -10, 1000, 230];
   const before = structuredClone(f.site), view = f.create({ gisAppearance: true });
   const centers = byRole(f, "gis_road_marking"), edges = byRole(f, "gis_road_edge_marking");
-  assert.deepEqual(centers, [], "넓은 도로·표시 폭 보정에도 노란 중앙선을 생성하지 않는다");
+  assert.deepEqual(centers, [], "넓은 GIS 도로에도 노란 중앙선을 생성하지 않는다");
   assert.deepEqual(edges.map((mesh) => mesh.userData.id), cases.filter((entry) => entry.width !== null).map((entry) => entry.id));
   for (const entry of cases) {
     const edge = edges.find((mesh) => mesh.userData.id === entry.id);
@@ -811,9 +798,9 @@ test("폭과 무관하게 중앙선 도색을 생략하고 18cm 경계선의 안
       assert.equal(edge, undefined, "폭 없는 도로에 선을 임의 생성하지 않는다");
       continue;
     }
-    const displayWidth = entry.displayWidth ?? entry.width, displayNorth = entry.north + (entry.displayOffset ?? 0);
+    const displayWidth = entry.width, displayNorth = entry.north;
     assert.equal(edge.userData.widthM, displayWidth);
-    assert.equal(edge.userData.widthStatus, entry.reviewStatus ?? "GIS_DERIVED_MIN_WIDTH");
+    assert.equal(edge.userData.widthStatus, "GIS_DERIVED_MIN_WIDTH");
     assert.equal(edge.material.name, "generic-worn-white-road-paint");
     assert.ok(edge.material.map, "백색선에 마모 텍스처를 연결한다");
     const boundaryData = byRole(f, "fixed_gis_context")[0].userData.roadBoundarySegments
@@ -856,20 +843,20 @@ test("폭과 무관하게 중앙선 도색을 생략하고 18cm 경계선의 안
       assert.deepEqual(geometry.getAttribute("position").array, position, "전환·관찰로 표시선을 다시 만들거나 이동하지 않는다");
     }
   }
-  assert.deepEqual(f.site, before, "폭·중심선·표시 보정 입력은 불변이다");
+  assert.deepEqual(f.site, before, "원본 GIS 폭·중심선 입력은 불변이다");
   view.dispose(); view.dispose();
   for (const { object } of markings) assert.equal(object.parent, null);
   assertReleased(f);
 });
 
-// 모듈의 기하 검사를 복제하지 않고 공유 뷰가 보정면·페인트·자료 복원을 함께 소비하는지 확인한다.
+// 공유 뷰의 렌더링·페인트·배치가 모두 GIS 입력을 사용하며 시점 전환에도 면을 바꾸지 않는다.
 for (const sample of [
-  { name: "짧은 과대 접속부", kind: "SHORT_WIDE_CONNECTOR_TRIM", id: "connector", width: 40,
-    roads: [["left", -30, 0, 12], ["connector", 0, 8, 40], ["right", 8, 38, 14]], endHalfWidth: 6 },
-  { name: "맞닿은 연속 도로", kind: "CONTINUOUS_WIDTH_TRANSITION", id: "wide", width: 8,
-    roads: [["narrow", -30, 0, 4], ["wide", 0, 60, 8]], endHalfWidth: 2 },
+  { name: "짧은 과대 접속부", id: "connector", width: 40,
+    roads: [["left", -30, 0, 12], ["connector", 0, 8, 40], ["right", 8, 38, 14]] },
+  { name: "맞닿은 연속 도로", id: "wide", width: 8,
+    roads: [["narrow", -30, 0, 4], ["wide", 0, 60, 8]] },
 ]) {
-  test(`${sample.name} 보정면과 페인트를 공유 뷰에 연결하고 자료 모드에서 원본을 복원한다`, (t) => {
+  test(`${sample.name}를 임의로 다듬지 않고 모든 표시 모드에서 원본 GIS 면을 유지한다`, (t) => {
     const f = fixture(t);
     f.site.roads = sample.roads.map(([id, from, to, width]) => ({
       id, source_id: `synthetic-${id}`, selected: false, points: [[from, 0], [to, 0]],
@@ -881,31 +868,30 @@ for (const sample of [
     f.site.bounds = [-30, -20, 60, 20];
     const before = structuredClone(f.site), view = f.create({ gisAppearance: true });
     const group = byRole(f, "fixed_gis_context")[0];
-    const original = byRole(f, "gis_min_width_band").find((mesh) => mesh.userData.id === sample.id);
-    const replacement = byRole(f, "gis_road_junction_band").find((mesh) => mesh.userData.id === sample.id);
-    assert.equal(group.userData.roadJunctionAdjustments.length, 1);
-    assert.equal(replacement.userData.junctionAdjustment.kind, sample.kind);
-    assert.equal(replacement.userData.junctionAdjustment, group.userData.roadJunctionAdjustments[0]);
-    assert.equal(replacement.userData.widthM, sample.width, "표시 면이 좁아져도 원본 GIS 폭은 유지한다");
-    assert.equal(original.userData.junctionReplaced, true);
-    assert.equal(original.visible, false);
-    assert.equal(replacement.visible, true);
-    assert.equal(replacement.userData.fixed, true);
-    assert.equal(replacement.userData.editable, false);
-    const sourcePositions = original.geometry.getAttribute("position");
-    const displayPositions = replacement.geometry.getAttribute("position");
-    assert.notDeepEqual(displayPositions.array, sourcePositions.array, "별도의 표시 보정 면을 실제로 생성한다");
-    const sourceEnds = [], displayEnds = [];
-    for (const [positions, ends] of [[sourcePositions, sourceEnds], [displayPositions, displayEnds]]) {
-      for (let i = 0; i < positions.count; i++) {
-        if (Math.abs(positions.getX(i)) < 1e-6) ends.push(Math.abs(positions.getZ(i)));
-      }
+    const originals = byRole(f, "gis_min_width_band");
+    const original = originals.find((mesh) => mesh.userData.id === sample.id);
+    assert.equal(group.userData.roadJunctionAdjustments, undefined);
+    assert.deepEqual(byRole(f, "gis_road_junction_band"), []);
+    assert.equal(originals.length, sample.roads.length);
+    assert.equal(view.getPlacementRoads(), f.site.roads);
+    for (const band of originals) {
+      const source = before.roads.find((road) => road.id === band.userData.id);
+      assert.equal(band.userData.widthM, source.width_display.width_m);
+      assert.equal(band.userData.junctionReplaced, undefined);
+      assert.equal(band.visible, true);
+      assert.equal(band.userData.fixed, true);
+      assert.equal(band.userData.editable, false);
+      const positions = band.geometry.getAttribute("position");
+      const points = Array.from({ length: positions.count }, (_, index) =>
+        [positions.getX(index), -positions.getZ(index)]);
+      assert.deepEqual(points, source.width_display.polygons[0][0], "그린 면의 모든 좌표가 원본 GIS 면과 같다");
     }
-    assert.ok(sourceEnds.length > 0 && sourceEnds.every((halfWidth) => halfWidth === sample.width / 2));
-    assert.ok(displayEnds.length > 0 && displayEnds.every((halfWidth) => halfWidth === sample.endHalfWidth));
     const boundary = group.userData.roadBoundarySegments.find((entry) => entry.id === sample.id);
+    assert.equal(boundary.widthM, sample.width);
     assert.ok(boundary.segments.length > 0 && boundary.paintSegments.length > 0);
-    assert.notDeepEqual(boundary.paintSegments, boundary.segments, "정확한 경계와 안쪽 페인트를 구별한다");
+    assert.notDeepEqual(boundary.paintSegments, boundary.segments, "정확한 GIS 경계와 안쪽 페인트를 구별한다");
+    assert.ok(boundary.segments.flat().some(([, north]) => Math.abs(north) === sample.width / 2),
+      "접속부 원폭을 좁히지 않는다");
     assert.ok(boundary.segments.every(([a, b]) => Math.abs(a[0] - b[0]) > 1e-8),
       "접속부 가로 cap 선을 도로 경계선에 넣지 않는다");
     const edge = byRole(f, "gis_road_edge_marking").find((mesh) => mesh.userData.id === sample.id);
@@ -916,36 +902,36 @@ for (const sample of [
       for (const [expected, first, second] of [[a, start, start + 1], [b, start + 2, start + 4]]) {
         assert.ok(Math.abs((paint.getX(first) + paint.getX(second)) / 2 - expected[0]) < 1e-5);
         assert.ok(Math.abs(-(paint.getZ(first) + paint.getZ(second)) / 2 - expected[1]) < 1e-5,
-          "표시선 Mesh는 보정면의 paintSegments를 사용한다");
+          "표시선 Mesh는 원본 GIS 면의 paintSegments를 사용한다");
         assert.ok(Math.abs(Math.hypot(paint.getX(first) - paint.getX(second),
           paint.getZ(first) - paint.getZ(second)) - 0.18) < 1e-5);
       }
     }
-    const unchanged = [original, replacement, edge].map((object) => ({ object,
+    const unchanged = [...originals, edge].map((object) => ({ object,
       geometry: object.geometry, material: object.material,
       positions: object.geometry.getAttribute("position").array.slice() }));
     for (let i = 0; i < 2; i++) {
       view.setGisAppearance("data");
-      assert.equal(original.visible, true);
+      assert.ok(originals.every((band) => band.visible));
       assert.equal(original.material, original.originalMaterial);
-      assert.equal(replacement.visible, false);
       assert.equal(edge.visible, false);
+      assert.equal(view.getPlacementRoads(), f.site.roads);
       view.setMode("top"); view.focus([0, 0], 20);
-      assert.equal(replacement.visible, false, "관찰 시점 변경이 자료 모드에 보정면을 드러내지 않는다");
+      assert.ok(originals.every((band) => band.visible));
       view.setGisAppearance("realistic"); view.fitAll();
-      assert.equal(original.visible, false);
-      assert.equal(replacement.visible, true);
+      assert.ok(originals.every((band) => band.visible));
       assert.equal(edge.visible, true);
-      assert.deepEqual(byRole(f, "gis_road_junction_band"), [replacement], "보정면을 중복 생성하지 않는다");
+      assert.equal(view.getPlacementRoads(), f.site.roads);
+      assert.deepEqual(byRole(f, "gis_road_junction_band"), []);
       for (const { object, geometry, material, positions } of unchanged) {
         assert.equal(object.geometry, geometry);
-        assert.equal(object.material, material, "모드 왕복은 보정면·페인트 재질을 재사용한다");
+        assert.equal(object.material, material, "모드 왕복은 원본 도로·페인트 재질을 재사용한다");
         assert.equal(geometry.disposals, 0);
         assert.equal(material.disposals, 0);
         assert.deepEqual(geometry.getAttribute("position").array, positions);
       }
     }
-    assert.deepEqual(f.site, before, "자료 모드 복원과 표시 전환은 원본 폭·점·출처를 바꾸지 않는다");
+    assert.deepEqual(f.site, before, "표시·배치 모드와 시점 전환은 원본 폭·점·출처를 바꾸지 않는다");
     view.dispose(); view.dispose();
     assert.equal(edge.parent, null);
     assertReleased(f);
@@ -1167,15 +1153,23 @@ test('날씨는 표시 전환 후 유지되고 맑음·종료 시 재질과 조�
   const shader=()=>({uniforms:{},vertexShader:'#include <common>\n#include <begin_vertex>',
     fragmentShader:'#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>'});
   const displayShader=shader(),captureShader=shader();
-  surface.material.onBeforeCompile(displayShader);surface.material.onBeforeCompile(captureShader);
+  surface.material[0].onBeforeCompile(displayShader);surface.material[0].onBeforeCompile(captureShader);
+  assert.equal(surface.geometry.groups.reduce((sum,group)=>sum+group.count,0),
+    surface.geometry.getAttribute('position').count,'장면 훅이 렌더마다 가시 날씨 범위를 준비한다');
   assert.equal(displayShader.uniforms.weatherSurfacePhase,captureShader.uniforms.weatherSurfacePhase);
   const phaseFog=view.scene.fog,phaseSun=sun.intensity,phaseGeometry=surface.geometry;
   const rendered=view.renderer.renderCount;
+  const frameKinds=[];
+  view.setAfterRender(frame=>frameKinds.push(frame.weatherPhaseOnly));
   view.setWeatherPhase(4.15,{renderFrame:false});
   assert.equal(view.getWeather().phase_s,4.15);assert.equal(view.renderer.renderCount,rendered);
+  assert.deepEqual(frameKinds,[]);
   assert.equal(captureShader.uniforms.weatherSurfacePhase.value,4.15,'촬영 renderer도 같은 위상을 사용한다');
   view.setWeatherPhase(4.2);
   assert.equal(view.renderer.renderCount,rendered+1);
+  assert.deepEqual(frameKinds,[true],'위상 렌더도 CCTV 후속 렌더를 호출하고 배치 생략을 알린다');
+  view.render();
+  assert.deepEqual(frameKinds,[true,false],'일반 렌더에서는 카메라·이름표를 다시 배치한다');
   assert.equal(displayShader.uniforms.weatherSurfacePhase.value,4.2);
   assert.equal(f.resources.length,weatherResources);assert.equal(surface.geometry,phaseGeometry);
   assert.equal(view.scene.fog,phaseFog);assert.equal(sun.intensity,phaseSun,'위상 변경은 조명을 재적용하지 않는다');

@@ -10,7 +10,7 @@ export const ROAD_MASK_CONTRACT = Object.freeze({
   excludes: Object.freeze(["SIDEWALKS", "VEHICLES", "OBSTACLES", "BUILDINGS", "OCCLUDED_ROAD"]),
   model_mapping: Object.freeze({ dataset: "Cityscapes", road_train_id: 0, sidewalk_train_id: 1, sidewalk_included: false }),
 });
-const ROAD_ROLES = new Set(["gis_min_width_band", "gis_road_junction_band", "gis_road_marking", "gis_road_edge_marking"]);
+const ROAD_ROLES = new Set(["gis_min_width_band", "gis_road_marking", "gis_road_edge_marking"]);
 
 function cleanupCapture(actions, primaryError, label) {
   const failures = [];
