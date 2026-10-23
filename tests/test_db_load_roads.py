@@ -137,7 +137,8 @@ def test_dry_run_reports_counts_without_connecting(capsys):
 
 @pytest.mark.parametrize("argv", [["--apply"], ["--update-attributes", "--dry-run"]])
 def test_attribute_update_flags_are_not_mixed_with_other_modes(argv, capsys):
-    """--apply는 속성 고치기에만, 속성 고치기는 DB 미리보기라 --dry-run과 함께 쓰지 않는다(§333)."""
+    """--apply는 속성 고치기에만, 속성 고치기는 DB 미리보기라 --dry-run과 함께 쓰지 않는다(§337)."""
     with pytest.raises(SystemExit) as stop:
         main(argv)
     assert stop.value.code == 2
+

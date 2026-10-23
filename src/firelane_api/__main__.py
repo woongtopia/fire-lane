@@ -154,6 +154,7 @@ def serve(app, host: str, port: int) -> None:
 
     sock = bind_listener(host, port)
     # 포트를 확보한 뒤에만 멈춘 경로 계산을 되살린다. 같은 포트의 다른 서버와 겹치지 않는다.
+    # start()는 회수를 마친 뒤 돌아오므로 그 전에는 요청을 처리하지 않는다.
     recovery = getattr(getattr(app, "state", None), "route_recovery", None)
     if recovery is not None:
         recovery.start()

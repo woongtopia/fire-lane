@@ -9433,6 +9433,7 @@ GIS 최초 로딩의 자동 분석 요청은 202로 접수됐으나 AI 반영을
 근거는 커밋 제외 `.review/2026-10-23-gis-restore/`의 `after-browser-results.json`·`after-gctv14-scene.png`·`after-gis-obstacle-place.png`·`after-capture/`·`before-after-summary.json`·`after-tested-js.json`과 `.review/2026-10-23-gis-road-restore/`의 자동 검사 로그·`cctv-before-after.json`이다. 사용자 Windows PC, 전체 TC-09, API·AI·경로 통합은 이번 검수에 포함하지 않는다. 승인된 3D_TEST 커밋·푸시만 수행하며 dev 병합·PR·이슈 갱신은 하지 않는다.
 
 강제자 — `scene3d/gis/road-width-review.test.mjs`·`objects.test.mjs`·`road-boundaries.test.mjs`와 `scene3d/cctv/registered-directions.test.mjs`는 GIS 원천 면·폐기 보정 거부·공유 연결부 보존·CCTV 방향을 검사한다. 실제 현장 폭 정확도와 Windows 시각 검수는 자동 검사가 대신하지 않는다.
+
 ## 336. 경로 API를 로컬 DB와 근거 파일 저장소에 연결한다
 
 > 2026-10-22
@@ -9447,7 +9448,8 @@ GIS 최초 로딩의 자동 분석 요청은 202로 접수됐으나 AI 반영을
 | 스냅샷 보관 | 접수 트랜잭션 안에서 도로 상태 전체를 JSON 근거(`evidence`) 파일로 공통 비공개 저장소에 두고 `route_query.state_snapshot_key`가 장부를 가리킨다(외래키). 계산은 그 파일만 읽고, 읽지 못하면 현재 상태로 다시 계산하지 않고 `failed`·`snapshot_unavailable`이다 | 03 §3.10의 S3 근거 키. 사용자 선택. 로컬 시연은 §318의 폴더 저장소, 서버는 S3다 |
 | 근거 파일 저장 | `ObjectStorage.store_generated`가 업로드와 같은 장부 순서(pending → 저장·확인 → linked)를 쓴다. 서버가 만든 파일이라 재전송 지문에는 넣지 않는다. 접수가 취소되면 pending이 남아 기존 재처리 도구가 정리한다 | 사진 저장과 같은 실패 보상 규칙을 재사용한다 |
 | 계산 실행 | 202 응답을 보낸 뒤 같은 API 프로세스가 계산한다(Starlette 응답 뒤 작업). `claim`이 queued 한 건만 running으로 바꿔 재전송으로 다시 불려도 한 번만 계산한다 | 별도 작업자 없이 로컬 시연에서 돌게 한다. 서버가 계산 중 멈추면 queued·running에 남는다. 복구는 §337 |
-| 도로망 버전 | 넣기 도구가 `road_segment.source_ref`에 남긴 발행 `segments.geojson`의 SHA-256(`segments-sha256:<64자리>`). 여러 판이 섞이면 503 | 같은 버전의 도로망으로 노드를 고르고 계산하게 한다 |
+| 도로망 버전 | 넣기 도구가 `road_segment.source_ref`에 남긴 발행 `segments.geojson`의 SHA-256(`segments-sha256:<64자리>`). 여러 판이 섞이면 503. 접수 근거 파일과 `/road-graph`는 버전을 도로 행과 같은 SELECT에서 정한다 | 같은 버전의 도로망으로 노드를 고르고 계산하게 한다. 버전을 따로 읽으면 READ COMMITTED에서 그 사이 끝난 속성 고치기(§337)가 옛 버전과 새 길이·폭을 한 파일에 섞는다(10/23 지혜 리뷰). 노드·상태는 속성 고치기가 바꾸지 않는다 |
+| 같은 세션·키 | 다른 운영자가 같은 세션·재전송 키로 같은 내용(지문)을 보내면 기존 조회를 돌려주고, 다른 내용이면 409 `idempotency_conflict`다. 어느 쪽도 조회·근거 파일을 새로 만들지 않는다. 두 운영자가 동시에 접수해 앞선 확인을 함께 지나면 늦은 쪽만 409이고, 같은 키로 다시 보내면 기존 조회를 받는다 | 공통 재전송 기록(09 §1)은 요청 주체별이라 이 경우 DB의 UNIQUE(세션, 키)(03 §3.10)까지 와서 500이었다(10/23 지혜 리뷰). 09 §1은 공통 기록이고 09 §4.3·03 §3.10은 그 위의 세션 단위 규칙이라 함께 지킨다(10/23 지혜 재검토). 동시 접수 시험은 학생 프로젝트 범위에서 두지 않는다(사용자 선택) |
 | 도로망 자료 | `GET /api/v1/road-graph`(viewer)가 DB의 구간·노드를 GeoJSON으로 준다. catalog의 `road_data_url`이 이 주소다 | 노드 ID(RN-...)는 넣기 도구가 만들어 발행 파일에는 없다. 09 §3.1의 "같은 서버의 허가된 GeoJSON 자원" |
 | 차량 | `vehicle_profile` 행을 그대로 쓴다. 서비스 검사는 `width_basis`를 03 §3.4의 허용 값(`body`·`mirror_included`·`unknown`)으로 받는다 | §326의 검사는 DB 제약에 없는 `temporary_team_demo`만 받아 §317의 차량(unknown)이 503이었다. 계약 `TEMPORARY_VEHICLE`의 같은 값은 공동 소유라 바꾸지 않았다(#250 남은 조건) |
 | 분석 연결 | `analysis_job_id`를 보내면 404 `not_found` | 분석 작업 표(03 §3.17)가 아직 없다 |
@@ -9456,7 +9458,9 @@ GIS 최초 로딩의 자동 분석 요청은 202로 접수됐으나 AI 반영을
 
 DB의 도로 기준 자료는 10/22 오후의 발행 파일로 넣었다. 같은 날 #321이 현장 실측 폭으로 `segments.geojson`을 바꿔 지금 DB의 도로망 버전은 이전 판이다. 넣기 도구는 다른 자료를 덮어쓰지 않으므로 기준 자료를 바꾸는 절차는 따로 정해야 한다(§337에서 속성 고치기로 반영).
 
-강제자 — `tests/test_api_postgres.py`가 임시 PostgreSQL에 실제 마이그레이션과 도로 넣기를 한 뒤 catalog(도로망 버전·차량·설정 없음)·`/road-graph`(구간·노드 수)·세션·경로 접수·재전송·계산·조회와 근거 파일의 장부 linked·내용 복원, 분석 연결 404, 근거 파일을 읽지 못하면 `snapshot_unavailable`, 근거 없는 관측 상태 503을 확인한다. 도로 표 되돌리기 시험은 경로 표를 함께 내리고 올린다. `tests/test_api_navigation_db.py`가 도로망 버전 판별·관측 없음 해석·근거 파일 왕복과 다른 조회 거부를, `tests/test_api_navigation_service.py`가 DB 차량 폭 기준을 확인한다. `tools/db_check_privileges.py`가 네 표의 허용·거부를 실제 계정으로 확인한다(로컬 416개 통과). 재시작 복구·후보 stale 표시·선택 저장·화면 연결은 검사하지 않는다.
+강제자 — `tests/test_api_postgres.py`가 임시 PostgreSQL에 실제 마이그레이션과 도로 넣기를 한 뒤 catalog(도로망 버전·차량·설정 없음)·`/road-graph`(구간·노드 수)·세션·경로 접수·재전송·계산·조회와 근거 파일의 장부 linked·내용 복원, 분석 연결 404, 근거 파일을 읽지 못하면 `snapshot_unavailable`, 근거 없는 관측 상태 503을 확인한다. 도로 표 되돌리기 시험은 경로 표를 함께 내리고 올린다. 다른 운영자의 같은 세션·키가 같은 내용이면 기존 조회(202·같은 `query_id`·그 운영자도 조회 가능), 다른 내용이면 409이고 조회·근거 파일이 늘지 않음도 확인한다. `tests/test_api_navigation_db.py`가 도로망 버전 판별·버전과 도로 속성을 같은 행에서 정함·관측 없음 해석·근거 파일 왕복과 다른 조회 거부를, `tests/test_api_navigation_service.py`가 DB 차량 폭 기준을 확인한다. 두 운영자가 동시에 같은 세션·키로 접수해 앞선 확인을 함께 지나는 경우(UNIQUE 위반을 409로 바꿈)는 검사하지 않는다. `tools/db_check_privileges.py`가 네 표의 허용·거부를 실제 계정으로 확인한다(로컬 416개 통과). 재시작 복구·후보 stale 표시·선택 저장·화면 연결은 검사하지 않는다.
+
+번호 — 처음 커밋(`eb49c308`)에서는 §332·§333이었다. 3D 작업(#324)이 같은 번호로 dev에 먼저 병합되어 MASTER §12-4에 따라 이 기록과 다음 기록을 §336·§337로 옮겼다. 옮길 때 내용은 바꾸지 않았고, 10/23 지혜 리뷰(PR #325) 반영은 두 표의 해당 행과 강제자에 적었다.
 
 ## 337. 도로 자료 새 판은 속성만 고치고, 멈춘 경로 계산은 시작 때와 60초마다 되살린다
 
@@ -9469,7 +9473,7 @@ DB의 도로 기준 자료는 10/22 오후의 발행 파일로 넣었다. 같은
 | 속성 고치기 | `tools/db_load_roads.py --update-attributes`(미리보기) → `--apply`(확정). 노드 행·차량 행과 구간의 ID·양 끝·방향·형상이 모두 같을 때만 구간의 이름·길이·기준 폭·출처를 고친다. `road_status`는 건드리지 않는다 | 기존 ID를 유지하고(#250) 과거 경로는 접수 때의 근거 파일로 재현한다(03 §5 스냅샷). 기준 폭은 관측 상태가 아니다 |
 | 구조 변경 | 구간 추가·삭제·끝점 이동은 고치지 않고 멈춘다(`structure_changed`). 차량 행이 다르면 멈춘다(새 차량 ID로 발행, 03 §3.4) | 다른 표가 도로·노드를 가리킨다. 방법(비활성 표시 등)은 실제로 필요할 때 정한다 |
 | 분석 결과가 있을 때 | `analysis_result` 표가 있으면 기준 폭을 바꾸지 않고 멈춘다 | 옛 기준 폭으로 낸 분석의 재검토 규칙이 아직 없다 |
-| 멈춘 계산 A | API가 포트를 확보한 뒤 한 번, 모든 running을 끊긴 계산으로 보고 모든 queued와 함께 다시 계산한다 | 이 프로세스가 아직 아무것도 계산하지 않았다. API가 여럿이어도 `claim_token` 확인으로 같은 결과를 두 번 저장하지 않는다 |
+| 멈춘 계산 A | API가 포트를 확보한 뒤 요청을 받기 전에 한 번, 모든 running을 끊긴 계산으로 회수한다. 다시 계산은 모든 queued와 함께 요청을 받으면서 뒤에서 한다 | 회수를 마칠 때까지 요청을 처리하지 않으므로 그때의 running은 모두 이전 프로세스의 것이다. 처음에는 회수를 기다리지 않아 그 사이 접수된 정상 계산까지 재시도로 셌다(10/23 지혜 리뷰). API가 여럿이면 다른 API의 진행 중 계산도 회수할 수 있으나 `claim_token` 확인으로 같은 결과를 두 번 저장하지 않는다(로컬 시연은 하나) |
 | 멈춘 계산 B | 60초마다 60초보다 오래된 running·queued를 되살린다. 멈춘 계산은 60~120초 안에 다시 계산된다 | 서버는 살아 있고 계산만 멈춘 경우. 로컬에서 접수부터 결과까지 1초 안이었다. 60초는 명세에 없는 시험값이다 |
 | 재시도 | running을 되살릴 때 `retry_count`를 1 올려 `retrying`으로 둔다. 이미 2회면 `failed`·`calculation_interrupted`. 다시 계산은 접수 때의 근거 파일로 한다 | 03 §3.10(재시도 최대 2회). 접수 뒤의 현재 상태로 다시 고정하지 않는다 |
 | KPI | 되살린 계산도 5초 기한은 최초 요청 기준이다. 복구는 KPI 성공이 아니다 | 03 §3.10·§5 |
@@ -9477,4 +9481,4 @@ DB의 도로 기준 자료는 10/22 오후의 발행 파일로 넣었다. 같은
 
 2026-10-22 로컬 DB를 백업·복원 대조 뒤 권한 마이그레이션을 적용하고(권한 검사 416개 통과) 속성 고치기로 두 데이터셋의 기준 폭 1구간·출처 1,290행을 고쳤다. 이어 일반 넣기가 모든 표를 `unchanged`로 보고했다. 시험용 경로 1건을 계산 도중 멈춘 상태로 바꾸고 API를 재시작하자 재시도 1회로 같은 결과(1,890.9m·33구간)가 저장됐다.
 
-강제자 — `tests/test_api_postgres.py`가 임시 PostgreSQL에서 속성 고치기의 미리보기 무변경·확정·재실행 0행·상태 행 보존, 끝점 이동·구간 삭제·차량 변경·분석 표가 있으면 멈추고 바꾸지 않음을, 복구의 60초 지난 running 재시도·오래 대기한 queued 계산·방금 집어 든 running 보존·2회 재시도 뒤 `calculation_interrupted`·시작 때 모든 running 회수와 감사 사건의 `retry_count`를 확인한다. `tests/test_api_navigation_db.py`가 한 조회·데이터셋 실패가 나머지 복구를 막지 않음을, `tests/test_db_load_roads.py`가 `--apply`·`--dry-run`과의 잘못된 조합 거부를, `tools/db_check_privileges.py`가 `retry_count` 수정 허용을 확인한다. 구조 변경 처리와 분석 결과 재검토는 검사하지 않는다(아직 없다).
+강제자 — `tests/test_api_postgres.py`가 임시 PostgreSQL에서 속성 고치기의 미리보기 무변경·확정·재실행 0행·상태 행 보존, 끝점 이동·구간 삭제·차량 변경·분석 표가 있으면 멈추고 바꾸지 않음을, 복구의 60초 지난 running 재시도·오래 대기한 queued 계산·방금 집어 든 running 보존·2회 재시도 뒤 `calculation_interrupted`·시작 때 모든 running 회수와 감사 사건의 `retry_count`를 확인한다. `tests/test_api_navigation_db.py`가 한 조회·데이터셋 실패가 나머지 복구를 막지 않음과 시작 회수가 모든 데이터셋에서 끝난 뒤에 `start()`가 돌아옴을, `tests/test_db_load_roads.py`가 `--apply`·`--dry-run`과의 잘못된 조합 거부를, `tools/db_check_privileges.py`가 `retry_count` 수정 허용을 확인한다. 구조 변경 처리와 분석 결과 재검토는 검사하지 않는다(아직 없다).

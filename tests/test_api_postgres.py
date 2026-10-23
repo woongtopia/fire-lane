@@ -1359,7 +1359,7 @@ def test_road_migration_downgrade_keeps_changed_status_and_photo_dependencies(pg
     from alembic.util import CommandError
 
     module = runpy.run_path(str(ROOT / "migrations" / "versions" / ROAD_MIGRATION))
-    # 경로 표(§332)가 도로 표를 가리키므로 함께 내리고 함께 올린다. 경로 기록은 없다.
+    # 경로 표(§336)가 도로 표를 가리키므로 함께 내리고 함께 올린다. 경로 기록은 없다.
     route = runpy.run_path(str(ROOT / "migrations" / "versions" / ROUTE_MIGRATION))
     retry = runpy.run_path(str(ROOT / "migrations" / "versions" / RETRY_MIGRATION))
     load_roads(pg, road_source, schemas=("real",))
@@ -1400,17 +1400,17 @@ def test_road_migration_downgrade_keeps_changed_status_and_photo_dependencies(pg
         assert api.execute("SELECT count(*) FROM simulation.road_status").fetchone() == (0,)
 
 
-# ── 경로 API의 DB·근거 파일 연결(DECISIONS §332) ─────────────────────────
+# ── 경로 API의 DB·근거 파일 연결(DECISIONS §336) ─────────────────────────
 
 ROUTE_HEADERS = {"Authorization": "Bearer synthetic-http-token", "X-Dataset-Id": "real"}
 
 
-def route_app(pg, store):
+def route_app(pg, store, registry=None):
     factory = lambda: psycopg.connect(pg.api_dsn)  # noqa: E731
     storage = object_storage(pg, store)
     service = NavigationService(PostgresNavigationSource(factory),
                                 PostgresNavigationRepository(factory, storage))
-    return create_app(token_registry=operator_registry(), idempotency_executor=executor(pg),
+    return create_app(token_registry=registry or operator_registry(), idempotency_executor=executor(pg),
                       read_executor=PostgresReadExecutor(factory), object_storage=storage,
                       navigation_service=service)
 
@@ -1520,7 +1520,46 @@ def test_route_query_refuses_unbacked_state_analysis_link_and_missing_snapshot(p
     assert [row[1] for row in route_rows(pg)] == ["failed"]
 
 
-# ── 도로 속성 고치기(DECISIONS §333) ──────────────────────────────────
+def test_route_query_session_key_reuses_same_body_and_rejects_other_body(pg, road_source):
+    """공통 재전송 기록은 주체별이라 다른 운영자의 같은 세션·키는 경로 저장소까지 온다(PR #325 리뷰).
+
+    같은 내용이면 기존 조회를 돌려주고 다른 내용이면 409다(09 §4.3·03 §3.10). 어느 쪽도 조회·근거
+    파일을 더 만들지 않는다. 두 운영자의 동시 접수는 시험하지 않는다(DECISIONS §336).
+    """
+    load_roads(pg, road_source, schemas=("real",))
+    expires = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    registry = TokenRegistry.from_config({"tokens": [{
+        "token_id": f"synthetic-{actor}", "actor_id": actor, "role": "operator",
+        "token_sha256": hashlib.sha256(f"synthetic-{actor}".encode()).hexdigest(),
+        "datasets": ["real"], "expires_at": expires,
+    } for actor in ("operator-a", "operator-b")]})
+    store = MemoryObjectStore()
+    road = road_source[0].segments[0]
+    with TestClient(route_app(pg, store, registry)) as client:
+        def headers(actor, key):
+            return {"Authorization": f"Bearer synthetic-{actor}", "X-Dataset-Id": "real",
+                    "Idempotency-Key": key}
+
+        session_id = client.post("/api/v1/control-sessions", json={},
+                                 headers=headers("operator-a", "session-1")).json()["session_id"]
+        body = {"control_session_id": session_id, "origin_node_id": road[2], "destination_node_id": road[3],
+                "vehicle_profile_id": TEAM_VEHICLE, "analysis_job_id": None, "expected_road_versions": []}
+        first = client.post("/api/v1/route-queries", json=body, headers=headers("operator-a", "route-1"))
+        assert first.status_code == 202, first.text
+        query_id = first.json()["query_id"]
+        same = client.post("/api/v1/route-queries", json=body, headers=headers("operator-b", "route-1"))
+        assert (same.status_code, same.json()["query_id"], same.json()["status_path"]) == (
+            202, query_id, f"/api/v1/route-queries/{query_id}")
+        seen = client.get(f"/api/v1/route-queries/{query_id}", headers=headers("operator-b", "read-1"))
+        assert (seen.status_code, seen.json()["job_status"]) == (200, "completed")
+        other = client.post("/api/v1/route-queries", headers=headers("operator-b", "route-1"),
+                            json={**body, "origin_node_id": road[3], "destination_node_id": road[2]})
+        assert (other.status_code, other.json()["error"]["code"]) == (409, "idempotency_conflict")
+    assert [row[0] for row in route_rows(pg)] == [query_id]
+    assert [row[1] for row in ledger_rows(pg)] == ["evidence"]
+
+
+# ── 도로 속성 고치기(DECISIONS §337) ──────────────────────────────────
 
 def segment_widths(pg, schema="real"):
     with psycopg.connect(pg.admin_dsn) as admin:
@@ -1607,7 +1646,7 @@ def test_update_attributes_refuses_structure_vehicle_and_dependent_results(pg, r
     assert segment_widths(pg) == before
 
 
-# ── 멈춘 경로 계산 복구(DECISIONS §333) ───────────────────────────────
+# ── 멈춘 경로 계산 복구(DECISIONS §337) ───────────────────────────────
 
 class AcceptOnlyService:
     """접수만 하고 계산을 시작하지 않는 서비스(접수 확정 직후 서버가 꺼진 상황)."""

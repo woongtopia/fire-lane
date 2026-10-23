@@ -1,6 +1,6 @@
 """Catalog·관제 세션·단일 경로 API의 HTTP 연결 (09 §1·§3.1·§4).
 
-저장/도로 공급자는 앱 생성 시 명시적으로 연결한다(navigation_db, DECISIONS §332).
+저장/도로 공급자는 앱 생성 시 명시적으로 연결한다(navigation_db, DECISIONS §336).
 미설정 환경은 503이며 가짜 도로·메모리 저장소로 성공을 대신하지 않는다. 접수와 계산은
 분리되어 queued 응답을 보낸 뒤 같은 프로세스가 계산하고, GET은 저장된 결과만 읽는다.
 """
@@ -104,7 +104,7 @@ def create_session(request: Request, body: CreateSessionIn) -> JSONResponse:
 
 
 def _process_after_response(service: Any, context: RequestContext, query_id: str) -> None:
-    """접수 확정·응답 뒤 같은 프로세스에서 계산한다(DECISIONS §332).
+    """접수 확정·응답 뒤 같은 프로세스에서 계산한다(DECISIONS §336).
 
     claim이 queued 한 건만 running으로 바꾸므로 재전송으로 다시 불려도 한 번만 계산한다.
     실패는 응답을 바꾸지 못하므로 감사 사건으로 남긴다. 서버가 계산 중 멈추면

@@ -15,7 +15,7 @@ real·simulation 두 스키마에 같은 자료를 넣는다. 넣는 표와 원�
 주지 않는다. 출력은 한 줄에 한 사건(key=value)이며 비밀번호·DSN은 출력하지 않는다.
 
 발행 파일의 새 판이 같은 도로망(구간·노드 ID, 양 끝, 방향, 형상이 같음)이고 이름·길이·
-기준 폭·출처만 바뀌었으면 --update-attributes로 그 열만 고친다(DECISIONS §333). 먼저 그대로
+기준 폭·출처만 바뀌었으면 --update-attributes로 그 열만 고친다(DECISIONS §337). 먼저 그대로
 실행해 바뀌는 행 수를 보고(미리보기, 바꾸지 않음), 백업 뒤 --apply로 확정한다. 구조가 바뀌었거나
 분석 결과 표가 있으면 바꾸지 않고 멈춘다.
 
@@ -275,7 +275,7 @@ def load(connection, network: Network, vehicles: list[tuple], schemas: tuple[str
     return results
 
 
-# 속성 고치기(DECISIONS §333)에서 같아야 하는 구간 열과 바꿀 수 있는 열.
+# 속성 고치기(DECISIONS §337)에서 같아야 하는 구간 열과 바꿀 수 있는 열.
 STRUCTURE_COLUMNS = ("from_node_id", "to_node_id", "direction", "geometry_json")
 ATTRIBUTE_COLUMNS = ("name", "length_m", "reference_width_m", "source_ref")
 # 분석 결과가 기준 폭에 기대는 표. 실제 결과가 있으면 재검토 규칙 없이 기준 폭을 바꾸지 않는다.
