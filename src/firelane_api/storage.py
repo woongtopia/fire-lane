@@ -85,6 +85,9 @@ UPLOAD_MEDIA_TYPES = {
     "manifest": ("application/json",),
 }
 
+# 서버가 만든 근거 파일(경로 계산에 고정한 도로 상태 스냅샷 등)의 형식. 업로드는 받지 않는다.
+GENERATED_MEDIA_TYPE = "application/json"
+
 # 업로드를 나눠 읽는 단위. 메모리 사용을 제한하는 내부 값이며 업로드 정책이 아니다.
 READ_CHUNK_BYTES = 1024 * 1024
 
@@ -599,6 +602,63 @@ class ObjectStorage:
             self._compensate_all(context, writers, "registration_failed")
             raise
         return result
+
+    # 서버가 만든 근거 파일(경로 스냅샷 등)
+
+    def store_generated(
+        self, tx: ScopedTransaction, context: RequestContext, content: bytes, *,
+        media_type: str = GENERATED_MEDIA_TYPE,
+    ) -> StoredObject:
+        """업무 트랜잭션 안에서 서버가 만든 근거(evidence) 파일을 업로드와 같은 장부 순서로 저장한다.
+
+        사용자가 올린 파일이 아니므로 재전송 지문에 넣지 않는다. 같은 요청의 재전송은 기존 응답을
+        재사용하므로 다시 만들지 않는다. 이 함수가 돌아온 뒤 업무 트랜잭션이 취소되면 장부에
+        pending이 남고, 기존 재처리 도구(tools/storage_reconcile.py)가 정리한다.
+        """
+        if not isinstance(content, bytes) or not content:
+            raise ValueError("generated evidence must be non-empty bytes")
+        if media_type != GENERATED_MEDIA_TYPE:
+            raise ValueError("generated evidence must be JSON")
+        request_id = audit.CURRENT_REQUEST_ID.get()
+        if request_id is None:
+            raise RuntimeError("Generated evidence must belong to an HTTP request.")
+        prepared = PreparedObject(
+            "evidence", media_type, len(content), hashlib.sha256(content).hexdigest(), content,
+        )
+        return ObjectWriter(self, tx, context, request_id, {"evidence": prepared}).put("evidence")
+
+    def read_linked(self, dataset_id: str, key: str) -> bytes:
+        """장부에서 확정(linked)된 근거 파일을 읽고 크기·해시를 장부와 대조한다(내부 작업용).
+
+        사용자에게 파일을 전달하는 경로가 아니다. 확인하지 못하면 StorageUnavailable(분류 코드).
+        """
+        dataset_kind, kind = parse_object_key(key)
+        if dataset_id not in DATASETS or dataset_kind != DATASETS[dataset_id] or kind != "evidence":
+            raise ValueError("object key does not belong to the dataset's evidence")
+        try:
+            with self._ledger() as cursor:
+                cursor.execute(
+                    sql.SQL("""SELECT state, object_version_id, media_type, size_bytes, sha256
+                        FROM {} WHERE object_key = %s""").format(_ledger_table(dataset_id)), (key,),
+                )
+                row = cursor.fetchone()
+        except (psycopg.OperationalError, psycopg.InterfaceError):
+            raise StorageUnavailable("ledger_unavailable") from None
+        if row is None or row[0] != "linked":
+            raise StorageUnavailable("evidence_not_linked")
+        _, version_id, media_type, size_bytes, sha256 = row
+        opened = self.store.open(key, version_id=version_id)
+        if opened is None:
+            raise StorageUnavailable("object_missing")
+        try:
+            if (opened.stat.size_bytes, opened.stat.media_type) != (size_bytes, media_type):
+                raise StorageUnavailable("object_mismatch")
+            content = b"".join(opened.chunks)
+        finally:
+            opened.close()
+        if len(content) != size_bytes or hashlib.sha256(content).hexdigest() != sha256:
+            raise StorageUnavailable("object_mismatch")
+        return content
 
     def _compensate_all(
         self, context: RequestContext, writers: list[ObjectWriter], reason: str,

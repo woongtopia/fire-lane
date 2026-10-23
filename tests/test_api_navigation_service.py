@@ -36,6 +36,8 @@ NOW = datetime(2026, 10, 22, 1, 0, tzinfo=UTC)
 ROAD = "test-road-a"
 ORIGIN = "test-node-a"
 DESTINATION = "test-node-b"
+# DB의 팀 임시 차량 행(§317)과 같은 폭 기준. 계약의 시험용 기준값은 DB 제약(03 §3.4)에 없다.
+VEHICLE = replace(TEMPORARY_VEHICLE, width_basis="unknown")
 
 
 def context(dataset_id="simulation"):
@@ -62,7 +64,7 @@ class FakeSource:
         self.graph = snapshot()
         self.catalog_value = CatalogSnapshot(
             "simulation", "simulation", self.graph.road_graph_version,
-            "/api/v1/test-road-data", (TEMPORARY_VEHICLE,), (),
+            "/api/v1/test-road-data", (VEHICLE,), (),
         )
         self.analysis_value = AnalysisLink("analysis-job-test", "client-run-test",
                                            NOW - timedelta(seconds=7), NOW - timedelta(seconds=2))
@@ -164,15 +166,16 @@ def test_catalog_has_only_named_temporary_vehicle_and_no_fabricated_analysis_con
     vehicle = result["vehicle_profiles"][0]
     assert vehicle["id"] == TEMPORARY_VEHICLE_ID
     assert vehicle["input_width_m"] == 2.5
-    assert vehicle["width_basis"] == "temporary_team_demo"
-    assert vehicle["source_ref"] == TEMPORARY_VEHICLE.source_ref
+    assert vehicle["width_basis"] == "unknown"
+    assert vehicle["source_ref"] == VEHICLE.source_ref
 
 
 @pytest.mark.parametrize("change", [
     {"dataset_id": "real"}, {"dataset_kind": "real"}, {"road_graph_version": ""},
-    {"vehicle_profiles": ()}, {"vehicle_profiles": (TEMPORARY_VEHICLE, TEMPORARY_VEHICLE)},
-    {"vehicle_profiles": (replace(TEMPORARY_VEHICLE, input_width_m=3.0),)},
-    {"vehicle_profiles": (replace(TEMPORARY_VEHICLE, width_basis="verified"),)},
+    {"vehicle_profiles": ()}, {"vehicle_profiles": (VEHICLE, VEHICLE)},
+    {"vehicle_profiles": (replace(VEHICLE, input_width_m=3.0),)},
+    {"vehicle_profiles": (replace(VEHICLE, width_basis="verified"),)},
+    {"vehicle_profiles": (TEMPORARY_VEHICLE,)},
     {"road_data_url": "https://unverified.example/roads.json"},
 ])
 def test_invalid_catalog_is_dependency_failure_not_success(setup, change):

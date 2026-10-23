@@ -213,7 +213,7 @@ Docker 엔진과 선택한 Compose 파일 조합, `.secrets`의 DB 비밀번호 
 사진·분석(가연), 경로·검토(지혜), 가상 촬영 입력(진욱) 기능을 공통 API에 붙일 때의 실행 순서다. 라우터·저장 규칙의 상세는 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)의 1~6단계를 따른다.
 
 1. 최신 `dev`를 반영하고 `uv sync --locked --all-extras` 뒤 위의 실행 전 점검을 실행한다.
-2. DB를 켜고(`docker compose --profile db up -d --wait db`) 마이그레이션 적용 전에 아래 **DB 백업과 격리 복원 확인**으로 백업한다. 이어 `alembic upgrade head`, 도로·차량 기준 자료를 넣는 `tools/db_load_roads.py`(먼저 `--dry-run`), `tools/db_check_privileges.py`를 실행한다. 넣기는 같은 자료면 바꾸지 않고 다른 자료가 있으면 전체를 취소한다(DECISIONS §315).
+2. DB를 켜고(`docker compose --profile db up -d --wait db`) 마이그레이션 적용 전에 아래 **DB 백업과 격리 복원 확인**으로 백업한다. 이어 `alembic upgrade head`, 도로·차량 기준 자료를 넣는 `tools/db_load_roads.py`(먼저 `--dry-run`), `tools/db_check_privileges.py`를 실행한다. 넣기는 같은 자료면 바꾸지 않고 다른 자료가 있으면 전체를 취소한다(DECISIONS §315). 새 발행 파일이 같은 도로망에서 이름·길이·기준 폭·출처만 바뀌었으면 `tools/db_load_roads.py --update-attributes`로 미리보고 백업 뒤 `--apply`로 그 열만 고친다. 구조가 바뀌면 멈춘다(DECISIONS §337).
 3. `tools/api_tokens.py issue`로 필요한 역할·데이터셋·만료시각의 시험 토큰을 받는다. 공유 채팅에 원문을 붙이지 않는다.
 4. 기능 라우터는 `src/firelane_api/features/` 아래 자기 모듈에서 `api_router(permission=...)`로 만들고 `FEATURE_ROUTERS`에 추가한다. 규칙을 어기면 API 시작이 `app` 단계에서 이유와 함께 멈춘다.
 5. 기능 표는 새 Alembic 마이그레이션으로 만든다. `down_revision`은 현재 최신 번호 하나를 가리키고, 표마다 `firelane_api`·`firelane_readonly`의 권한을 명시한다(자동 기본 권한 없음, DECISIONS §272). 같은 PR에서 `tools/db_check_privileges.py`에 허용·거부 검사를 추가한다. 최신 번호가 둘로 갈라지면 `tests/test_infra_preflight.py`가 실패한다.
@@ -263,7 +263,7 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 (Invoke-RestMethod 'http://127.0.0.1:8080/api/v1/roads/status?vehicle_profile_id=vehicle-midsize-pumper-team-v1&limit=3' -Headers $headers).items
 ```
 
-점검은 FAIL 없이 끝나야 한다. health는 api·db·storage가 ready이고 worker·model이 unknown이라 전체 503이다. 도로 상태는 200이며 분석 결과가 아직 없어 두 데이터셋의 1,290구간 모두 `missing`·`review_required`다. 화면은 `http://127.0.0.1:8080/`(GIS)·`/api-check.html`(연결 점검)·`/scene3d/integrated/`(3D)이다. 3D 화면은 같은 주소에서 촬영 저장과 API를 함께 쓰며, 분석 연결의 API 주소 칸에는 `http://127.0.0.1:8080`을 넣는다(진욱의 분석 연결이 dev에 합쳐진 뒤). 4단계인 분석 작업자와 사진·분석 API(가연)는 아직 연결되지 않아 사진 등록은 404다. 그 기능이 dev에 합쳐지면 실행 명령을 이 순서 뒤에 잇고, 도로 상태가 분석 결과를 읽도록 바꾼다(#250 다음 단계).
+점검은 FAIL 없이 끝나야 한다. health는 api·db·storage가 ready이고 worker·model이 unknown이라 전체 503이다. 도로 상태는 200이며 분석 결과가 아직 없어 두 데이터셋의 1,290구간 모두 `missing`·`review_required`다. 화면은 `http://127.0.0.1:8080/`(GIS)·`/api-check.html`(연결 점검)·`/scene3d/integrated/`(3D)이다. 3D 화면은 같은 주소에서 촬영 저장과 API를 함께 쓰며, 분석 연결의 API 주소 칸에는 `http://127.0.0.1:8080`을 넣는다(진욱의 분석 연결이 dev에 합쳐진 뒤). 경로 API도 같은 주소에서 쓴다. `GET /api/v1/catalog`의 `road_data_url`(`/api/v1/road-graph`)에서 노드 ID를 고르고 `POST /api/v1/control-sessions` → `POST /api/v1/route-queries`(202) → `GET /api/v1/route-queries/<query_id>`로 결과를 본다. API에 파일 저장소 설정이 있어야 연결되며, 분석 결과가 없어 모든 구간이 회색으로 계산된다(DECISIONS §336). 계산 도중 API가 멈추면 다음 시작 때와 60초마다 다시 계산한다(재시도 최대 2회, DECISIONS §337). 4단계인 분석 작업자와 사진·분석 API(가연)는 아직 연결되지 않아 사진 등록은 404다. 그 기능이 dev에 합쳐지면 실행 명령을 이 순서 뒤에 잇고, 도로 상태가 분석 결과를 읽도록 바꾼다(#250 다음 단계).
 
 ### Catalog·경로 API 준비 (팀장 DB 브랜치 인계 전)
 

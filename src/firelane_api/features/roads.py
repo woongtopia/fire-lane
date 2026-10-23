@@ -1,4 +1,5 @@
 """GET /api/v1/roads/status — 차량별 현재 도로 상태 조회(09 §4.1, #250 1단계, DECISIONS §315).
+GET /api/v1/road-graph — catalog가 가리키는 도로망 GeoJSON(09 §3.1, DECISIONS §336).
 
 지금은 분석 결과·사람 판단 표가 없어 모든 도로가 관측 없음(missing)이다. 응답은 명세의
 항목을 모두 담되 아직 만들 수 없는 값은 null이고, 통합 판단은 review_required다.
@@ -26,6 +27,7 @@ from starlette.requests import Request
 from contracts.api_v1 import READ
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
+from firelane_api.navigation_db import version_from_source_refs
 from firelane_api.reads import read_scoped
 from firelane_api.routing import api_router
 
@@ -130,5 +132,41 @@ def road_status(
             "items": [status_item(*row) for row in page],
             "next_cursor": encode_cursor(page[-1][0]) if len(rows) > limit else None,
         }
+
+    return read_scoped(request, action)
+
+
+@router.get("/road-graph")
+def road_graph(request: Request) -> dict[str, Any]:
+    """catalog의 road_data_url(09 §3.1): 경로 요청에 쓸 노드·도로 ID와 형상을 담은 GeoJSON.
+
+    DB에 넣은 도로망을 그대로 돌려준다. 노드 ID(RN-...)는 넣기 도구가 만들었으므로 발행
+    segments.geojson에는 없고 이 응답에서만 얻는다(DECISIONS §315·§336).
+    """
+    def action(tx: ScopedTransaction) -> dict[str, Any]:
+        rows = tx.execute(sql.SQL(
+            """SELECT id, name, from_node_id, to_node_id, length_m, direction, reference_width_m,
+                geometry_json, source_ref FROM {} ORDER BY id""").format(
+            tx.table("road_segment"))).fetchall()
+        # 버전과 속성을 같은 문장의 행에서 정한다(navigation_db.version_from_source_refs).
+        version = version_from_source_refs(row[8] for row in rows)
+        segments = [{
+            "type": "Feature",
+            "geometry": row[7],
+            "properties": {
+                "kind": "road_segment", "road_segment_id": row[0], "name": row[1],
+                "from_node_id": row[2], "to_node_id": row[3], "length_m": row[4],
+                "direction": row[5], "reference_width_m": row[6],
+            },
+        } for row in rows]
+        nodes = [{
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [row[1], row[2]]},
+            "properties": {"kind": "road_node", "road_node_id": row[0]},
+        } for row in tx.execute(sql.SQL(
+            "SELECT id, longitude, latitude FROM {} ORDER BY id").format(
+            tx.table("road_node"))).fetchall()]
+        return {"type": "FeatureCollection", "road_graph_version": version,
+                "features": segments + nodes}
 
     return read_scoped(request, action)

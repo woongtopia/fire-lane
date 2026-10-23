@@ -133,3 +133,12 @@ def test_dry_run_reports_counts_without_connecting(capsys):
     out = capsys.readouterr().out
     assert "event=road_source nodes=1144 segments=1290 vehicles=1 status_rows=1290" in out
     assert "outcome=skipped reason=dry_run" in out
+
+
+@pytest.mark.parametrize("argv", [["--apply"], ["--update-attributes", "--dry-run"]])
+def test_attribute_update_flags_are_not_mixed_with_other_modes(argv, capsys):
+    """--apply는 속성 고치기에만, 속성 고치기는 DB 미리보기라 --dry-run과 함께 쓰지 않는다(§337)."""
+    with pytest.raises(SystemExit) as stop:
+        main(argv)
+    assert stop.value.code == 2
+

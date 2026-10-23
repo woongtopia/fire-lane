@@ -1,20 +1,22 @@
 """Catalog·관제 세션·단일 경로 API의 HTTP 연결 (09 §1·§3.1·§4).
 
-저장/도로 공급자는 앱 생성 시 명시적으로 연결한다. 미설정 환경은 503이며
-가짜 도로·메모리 저장소로 성공을 대신하지 않는다. 접수와 계산은 분리되어
-queued 응답 뒤의 작업 실행/복구는 NavigationService의 저장소 계약을 따른다.
+저장/도로 공급자는 앱 생성 시 명시적으로 연결한다(navigation_db, DECISIONS §336).
+미설정 환경은 503이며 가짜 도로·메모리 저장소로 성공을 대신하지 않는다. 접수와 계산은
+분리되어 queued 응답을 보낸 뒤 같은 프로세스가 계산하고, GET은 저장된 결과만 읽는다.
 """
 from __future__ import annotations
 
 from typing import Annotated, Any, Self
 
 from pydantic import Field, StrictInt, StrictStr, field_validator, model_validator
+from starlette.background import BackgroundTask
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from contracts.api_v1 import OPERATE, READ
 from contracts.navigation import ExpectedRoadVersion, RouteCommand
-from firelane_api.auth import resolve_context
+from firelane_api import audit
+from firelane_api.auth import RequestContext, resolve_context
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import (
     ScopedTransaction,
@@ -101,6 +103,20 @@ def create_session(request: Request, body: CreateSessionIn) -> JSONResponse:
     return JSONResponse(result.body, status_code=result.status_code)
 
 
+def _process_after_response(service: Any, context: RequestContext, query_id: str) -> None:
+    """접수 확정·응답 뒤 같은 프로세스에서 계산한다(DECISIONS §336).
+
+    claim이 queued 한 건만 running으로 바꾸므로 재전송으로 다시 불려도 한 번만 계산한다.
+    실패는 응답을 바꾸지 못하므로 감사 사건으로 남긴다. 서버가 계산 중 멈추면
+    navigation_db.RouteRecovery가 서버 시작 때와 60초마다 다시 계산한다.
+    """
+    try:
+        service.process_query(context, query_id)
+    except Exception as exc:
+        audit.emit("route_calculation", query_id=query_id, dataset=context.dataset_id,
+                   outcome="failed", error=type(exc).__name__)
+
+
 @write_router.post("/route-queries", status_code=202)
 def create_route_query(request: Request, body: RouteQueryIn) -> JSONResponse:
     service = _service(request)
@@ -110,7 +126,9 @@ def create_route_query(request: Request, body: RouteQueryIn) -> JSONResponse:
         return StoredResponse(202, result, resource_id=result["query_id"])
 
     result = execute_idempotent(request, payload=body.model_dump(mode="json"), action=save)
-    return JSONResponse(result.body, status_code=result.status_code)
+    task = BackgroundTask(_process_after_response, service, resolve_context(request),
+                          result.body["query_id"])
+    return JSONResponse(result.body, status_code=result.status_code, background=task)
 
 
 @read_router.get("/route-queries/{query_id}")

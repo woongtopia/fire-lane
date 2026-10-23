@@ -10,7 +10,7 @@ storage.ObjectStore 계약(put·stat·open·delete)을 그대로 따른다. 장�
            설정할 때 한 번 만든 표시 파일(MARKER_NAME)이 있어야 한다.
     쓰기   같은 키의 파일이 있으면 덮어쓰지 않는다. 받은 해시를 먼저 확인하고, 쓰다가 실패한
            조각은 지운다. 지우지 못한 조각은 장부의 pending과 기존 재처리 도구가 다시 본다.
-    형식   저장한 바이트로 다시 판별한다(사진 JPEG·PNG·WebP, manifest JSON).
+    형식   저장한 바이트로 다시 판별한다(사진 JPEG·PNG·WebP, manifest·서버 근거 JSON).
     버전   관리하지 않는다. version_id를 주면 그 판은 없는 것으로 본다.
 
 IN    서버 발급 객체 키, 검사를 마친 바이트
@@ -33,7 +33,8 @@ from firelane_api.storage import (
     sniff_image_type,
 )
 
-# 객체 종류별로 저장한 바이트에서 형식을 정하는 방법. 근거(evidence)는 업로드를 받지 않는다.
+# 객체 종류별로 저장한 바이트에서 형식을 정하는 방법. 근거(evidence)는 업로드를 받지 않고
+# 서버가 만든 JSON만 있다.
 _MANIFEST_MEDIA_TYPE = "application/json"
 
 # 의도한 사진 폴더라는 표시. Docker Desktop은 bind.create_host_path: false여도 없는 경로에
@@ -54,7 +55,8 @@ def _measure(handle: BinaryIO, kind: str) -> ObjectStat:
     if kind == "photo":
         media_type = sniff_image_type(head)
     else:
-        media_type = _MANIFEST_MEDIA_TYPE if kind == "manifest" else None
+        # 근거(evidence)는 서버가 만든 JSON만 저장한다(storage.GENERATED_MEDIA_TYPE).
+        media_type = _MANIFEST_MEDIA_TYPE
     return ObjectStat(size, digest.hexdigest(), media_type, None)
 
 

@@ -14,12 +14,19 @@ real·simulation 두 스키마에 같은 자료를 넣는다. 넣는 표와 원�
 전체를 취소한다. 표 소유 계정(firelane_migrator)으로 접속하며 API 계정에는 쓰기 권한을
 주지 않는다. 출력은 한 줄에 한 사건(key=value)이며 비밀번호·DSN은 출력하지 않는다.
 
+발행 파일의 새 판이 같은 도로망(구간·노드 ID, 양 끝, 방향, 형상이 같음)이고 이름·길이·
+기준 폭·출처만 바뀌었으면 --update-attributes로 그 열만 고친다(DECISIONS §337). 먼저 그대로
+실행해 바뀌는 행 수를 보고(미리보기, 바꾸지 않음), 백업 뒤 --apply로 확정한다. 구조가 바뀌었거나
+분석 결과 표가 있으면 바꾸지 않고 멈춘다.
+
     uv run --no-sync python tools/db_load_roads.py --dry-run
     uv run --no-sync python tools/db_load_roads.py
+    uv run --no-sync python tools/db_load_roads.py --update-attributes
+    uv run --no-sync python tools/db_load_roads.py --update-attributes --apply
 
 IN    web/data/segments.geojson, web/data/vehicle_spec.json, web/data/_manifest.json
 OUT   real·simulation의 road_node, road_segment, vehicle_profile, road_status 행
-PARAM --dry-run, --dataset
+PARAM --dry-run, --dataset, --update-attributes, --apply
 """
 from __future__ import annotations
 
@@ -268,12 +275,89 @@ def load(connection, network: Network, vehicles: list[tuple], schemas: tuple[str
     return results
 
 
+# 속성 고치기(DECISIONS §337)에서 같아야 하는 구간 열과 바꿀 수 있는 열.
+STRUCTURE_COLUMNS = ("from_node_id", "to_node_id", "direction", "geometry_json")
+ATTRIBUTE_COLUMNS = ("name", "length_m", "reference_width_m", "source_ref")
+# 분석 결과가 기준 폭에 기대는 표. 있으면 재검토 규칙 없이 기준 폭을 바꾸지 않는다.
+WIDTH_DEPENDENT_TABLES = ("analysis_result",)
+
+
+class StructureChanged(LoadConflict):
+    """도로·노드의 ID·연결·형상이 바뀌었다. 속성 고치기로 처리하지 않는다."""
+
+
+def update_attributes(connection, network: Network, vehicles: list[tuple], schemas: tuple[str, ...],
+                      *, apply: bool) -> list[dict]:
+    """같은 도로망에서 구간의 속성(이름·길이·기준 폭·출처)만 고친다. apply가 아니면 미리보기다.
+
+    노드·차량 행과 구간의 ID·양 끝·방향·형상이 모두 같아야 한다. 하나라도 다르면 구조 변경이므로
+    아무것도 바꾸지 않고 StructureChanged다. road_status는 건드리지 않는다(관측 상태가 아니다).
+    과거 경로는 접수 때 남긴 근거 파일로 재현하므로 덮어쓰지 않는다(03 §5 스냅샷).
+    """
+    from psycopg import sql
+
+    names = ("id", *STRUCTURE_COLUMNS, *ATTRIBUTE_COLUMNS)
+    width = len(STRUCTURE_COLUMNS)
+    incoming = {s[0]: (s[2], s[3], s[5], s[6], s[1], s[4], s[7], s[8]) for s in network.segments}
+    results = []
+    with connection.transaction(force_rollback=not apply):
+        cursor = connection.cursor()
+        for schema in schemas:
+            tables = ("road_node", "road_segment", "vehicle_profile", "road_status")
+            cursor.execute(sql.SQL("LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE").format(
+                sql.SQL(", ").join(sql.Identifier(schema, t) for t in tables)))
+            for table in WIDTH_DEPENDENT_TABLES:
+                if cursor.execute("SELECT to_regclass(%s)", (f"{schema}.{table}",)).fetchone()[0]:
+                    raise LoadConflict(f"{schema}.{table} exists; decide how results follow a new width")
+            cursor.execute(sql.SQL("SELECT {} FROM {}").format(
+                sql.SQL(", ").join(map(sql.Identifier, NODE_COLUMNS)), sql.Identifier(schema, "road_node")))
+            if sorted(map(tuple, cursor.fetchall())) != sorted(network.nodes):
+                raise StructureChanged(f"{schema}.road_node differs")
+            cursor.execute(sql.SQL("SELECT {} FROM {}").format(
+                sql.SQL(", ").join(map(sql.Identifier, VEHICLE_COLUMNS)),
+                sql.Identifier(schema, "vehicle_profile")))
+            if sorted(map(tuple, cursor.fetchall())) != sorted(vehicles):
+                # 차량 조건이 바뀌면 새 차량 ID로 발행한다(03 §3.4).
+                raise LoadConflict(f"{schema}.vehicle_profile differs; publish a new vehicle id")
+            cursor.execute(sql.SQL("SELECT {} FROM {}").format(
+                sql.SQL(", ").join(map(sql.Identifier, names)), sql.Identifier(schema, "road_segment")))
+            current = {row[0]: tuple(row[1:]) for row in cursor.fetchall()}
+            added, removed = incoming.keys() - current.keys(), current.keys() - incoming.keys()
+            moved = [i for i in incoming.keys() & current.keys()
+                     if current[i][:width] != incoming[i][:width]]
+            if added or removed or moved:
+                raise StructureChanged(f"{schema}.road_segment added={len(added)} "
+                                       f"removed={len(removed)} moved={len(moved)}")
+            changed = {column: 0 for column in ATTRIBUTE_COLUMNS}
+            rows = 0
+            for segment_id in sorted(incoming):
+                before, after = current[segment_id][width:], incoming[segment_id][width:]
+                if before == after:
+                    continue
+                rows += 1
+                for column, old, new in zip(ATTRIBUTE_COLUMNS, before, after, strict=True):
+                    changed[column] += old != new
+                cursor.execute(sql.SQL("UPDATE {} SET {} WHERE id = %s").format(
+                    sql.Identifier(schema, "road_segment"),
+                    sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(c))
+                                       for c in ATTRIBUTE_COLUMNS)), (*after, segment_id))
+            results.append({"dataset": schema, "rows": rows, **changed})
+    return results
+
+
 def main(argv: list[str] | None = None) -> int:
     safe_stdout()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true", help="자료만 검사하고 DB에 접속하지 않는다")
     parser.add_argument("--dataset", choices=("all", *DATA_SCHEMAS), default="all")
+    parser.add_argument("--update-attributes", action="store_true",
+                        help="같은 도로망의 구간 속성만 고친다. --apply 없이는 미리보기(바꾸지 않음)")
+    parser.add_argument("--apply", action="store_true", help="--update-attributes의 변경을 확정한다")
     args = parser.parse_args(argv)
+    if args.apply and not args.update_attributes:
+        parser.error("--apply is only used with --update-attributes")
+    if args.dry_run and args.update_attributes:
+        parser.error("--update-attributes previews against the DB; use it without --dry-run")
     schemas = DATA_SCHEMAS if args.dataset == "all" else (args.dataset,)
 
     try:
@@ -308,11 +392,23 @@ def main(argv: list[str] | None = None) -> int:
                 print("event=road_load stage=validate_target outcome=failed reason=unexpected_target")
                 return 1
             connection.commit()
+            if args.update_attributes:
+                stage = "update"
+                outcome = "updated" if args.apply else "previewed"
+                for result in update_attributes(connection, network, vehicles, schemas, apply=args.apply):
+                    counts = " ".join(f"{key}={value}" for key, value in result.items() if key != "dataset")
+                    print(f"event=road_update dataset={result['dataset']} outcome={outcome} {counts}")
+                if not args.apply:
+                    print("event=road_update outcome=not_applied reason=preview hint=--apply")
+                return 0
             stage = "load"
             for schema, table, outcome, rows in load(connection, network, vehicles, schemas):
                 print(f"event=road_load dataset={schema} table={table} outcome={outcome} rows={rows}")
+    except StructureChanged as exc:
+        print(f"event=road_update stage=update outcome=failed reason=structure_changed detail={exc}")
+        return 1
     except LoadConflict as exc:
-        print(f"event=road_load stage=load outcome=failed reason=conflict detail={exc}")
+        print(f"event=road_load stage={stage} outcome=failed reason=conflict detail={exc}")
         return 1
     except (ValueError, psycopg.Error) as exc:
         sqlstate = getattr(exc, "sqlstate", None) or "unknown"
