@@ -269,6 +269,75 @@ def route_table_checks(role_name: str, schema: str) -> list[tuple]:
     return checks
 
 
+# 사진 등록·버전 이력·자동 추정 초안의 권한. migration과 독립적으로 기대치를 적는다.
+PHOTO_COLUMNS = (
+    "version", "road_segment_id", "camera_id", "source_kind", "label", "captured_at",
+    "captured_date", "received_at", "updated_at", "created_by", "updated_by", "object_key",
+    "object_version_id", "media_type", "size_bytes", "sha256", "image_width", "image_height",
+    "image_orientation", "reference_width_m", "masking_status", "privacy_review_ref",
+    "storage_status", "retention_until", "source_photo_ref",
+)
+PHOTO_JOB_COLUMNS = (
+    "id", "photo_id", "photo_version", "source_sha256", "reference_width_m", "client_run_id",
+    "status", "attempts", "claim_token", "created_at", "updated_at", "started_at", "finished_at",
+    "reason", "reason_code", "result_json", "created_by",
+)
+PHOTO_UPDATABLE_COLUMNS = {
+    "photo": set(PHOTO_COLUMNS) - {"received_at", "created_by", "source_photo_ref"},
+    "photo_revision": set(),
+    "photo_analysis_job": {"status", "attempts", "claim_token", "updated_at", "started_at",
+                           "finished_at", "reason", "reason_code", "result_json"},
+}
+
+
+def photo_table_checks(role_name: str, schema: str) -> list[tuple]:
+    """사진 이력은 추가·조회만, 현재 사진과 초안 작업은 지정한 열만 수정할 수 있다."""
+    is_api = role_name == API_ROLE
+    columns = ", ".join(PHOTO_COLUMNS)
+    insert_photo = (
+        f"INSERT INTO {schema}.photo (id, version, road_segment_id, source_kind, label, "
+        "received_at, updated_at, created_by, updated_by, object_key, media_type, size_bytes, "
+        "sha256, image_width, image_height, image_orientation, masking_status, privacy_review_ref, "
+        "storage_status, retention_until) SELECT 'privilege-check', 1, r.id, 'field_photo', '', "
+        "now(), now(), 'privilege-check', 'privilege-check', %s, 'image/png', 1, repeat('0',64), "
+        "1, 1, 1, 'not_required', 'synthetic-privilege-check', 'available', now()+interval '5 days' "
+        f"FROM (SELECT id FROM {schema}.road_segment ORDER BY id LIMIT 1) r"
+    )
+    probes = {
+        "photo": (insert_photo, (f"{schema}/{STORAGE_PROBE_SUFFIX}",), ("id", *PHOTO_COLUMNS)),
+        "photo_revision": (
+            f"INSERT INTO {schema}.photo_revision (photo_id, {columns}) "
+            f"SELECT id, {columns} FROM {schema}.photo WHERE id = %s",
+            ("privilege-check",), ("photo_id", *PHOTO_COLUMNS),
+        ),
+        "photo_analysis_job": (
+            f"INSERT INTO {schema}.photo_analysis_job (id, photo_id, photo_version, source_sha256, "
+            "client_run_id, status, reason, created_by) SELECT 'privilege-check', photo_id, version, "
+            "sha256, 'privilege-check', 'queued', 'privilege-check', 'privilege-check' "
+            f"FROM {schema}.photo_revision WHERE photo_id = %s",
+            ("privilege-check",), PHOTO_JOB_COLUMNS,
+        ),
+    }
+    checks = []
+    for name, (insert, params, names) in probes.items():
+        table = f"{schema}.{name}"
+        key = "photo_id" if name == "photo_revision" else "id"
+        where = f" WHERE {key} = %s"
+        checks += [
+            (f"{schema}.{name}_select", "allow", f"SELECT count(*) FROM {table}", None, False),
+            (f"{schema}.{name}_insert", "allow" if is_api else "deny", insert, params, is_api),
+        ]
+        for column in names:
+            allowed = is_api and column in PHOTO_UPDATABLE_COLUMNS[name]
+            checks.append((
+                f"{schema}.{name}_update_{column}", "allow" if allowed else "deny",
+                f"UPDATE {table} SET {column} = {column}" + where, ("privilege-check",), False,
+            ))
+        checks.append((f"{schema}.{name}_delete", "deny", f"DELETE FROM {table}" + where,
+                       ("privilege-check",), False))
+    return checks
+
+
 def role_checks(role_name: str) -> list[tuple]:
     """한 계정의 전체 검사 목록. 이 순서대로 실행한다."""
     checks: list[tuple] = []
@@ -277,6 +346,7 @@ def role_checks(role_name: str) -> list[tuple]:
         checks += storage_table_checks(role_name, schema)
         checks += road_table_checks(role_name, schema)
         checks += route_table_checks(role_name, schema)
+        checks += photo_table_checks(role_name, schema)
 
     checks.append((
         "migration_history.select",

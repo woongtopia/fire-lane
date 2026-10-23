@@ -31,6 +31,7 @@ def isolated_storage_environment(monkeypatch):
     """PC의 S3 실행 설정을 검사에 섞지 않는다. 실제 AWS 설정은 읽지 않는다."""
     monkeypatch.delenv("FIRELANE_STORAGE_CONFIG", raising=False)
     monkeypatch.delenv("FIRELANE_MODEL_HEALTH_CHECK", raising=False)
+    monkeypatch.delenv("FIRELANE_PHOTO_CAMERA_CATALOG", raising=False)
 
 
 def test_default_connection_keeps_local_api_account_and_authentication(tmp_path, monkeypatch):
@@ -463,3 +464,51 @@ def test_feature_router_mistake_is_named_for_the_developer(tmp_path, monkeypatch
     assert caught.value.code == 2
     err = capsys.readouterr().err
     assert "stage=app" in err and "api_router()" in err
+
+
+@pytest.mark.parametrize("source", ["argument", "environment", "web-root"])
+def test_wheel_api_receives_camera_ids_from_selected_catalog(tmp_path, monkeypatch, source):
+    # Deliberately use a site-packages layout with no adjacent development web/.
+    monkeypatch.setattr(cli, "__file__", str(tmp_path / "venv/lib/python3.12/site-packages/firelane_api/__main__.py"))
+    token_file = tmp_path / "tokens.json"
+    token_file.write_text('{"tokens": []}', encoding="utf-8")
+    web = tmp_path / "published-web"
+    (web / "data").mkdir(parents=True)
+    (web / "index.html").write_text("<!doctype html><title>Test GIS</title>", encoding="utf-8")
+    catalog = web / "data/cctv.geojson"
+    catalog.write_text(json.dumps({"type": "FeatureCollection", "features": [
+        {"type": "Feature", "properties": {"cctv_site_id": "stable-test-camera"}},
+    ]}), encoding="utf-8")
+    apps = []
+    monkeypatch.setattr(cli, "serve", lambda app, *_: apps.append(app))
+    monkeypatch.setattr(cli, "local_connection_factory", lambda **_: lambda: None)
+    arguments = ["--token-file", str(token_file), "--idempotency-wait-ms", "1000"]
+    if source == "argument":
+        monkeypatch.setenv("FIRELANE_PHOTO_CAMERA_CATALOG", "invalid-ignored-default")
+        arguments += ["--photo-camera-catalog", str(catalog)]
+    elif source == "environment":
+        monkeypatch.setenv("FIRELANE_PHOTO_CAMERA_CATALOG", str(catalog))
+    else:
+        arguments += ["--web-root", str(web)]
+    assert cli.main(arguments) == 0
+    assert apps[0].state.photo_camera_ids == frozenset({"stable-test-camera"})
+    if source == "web-root":
+        assert apps[0].state.photo_source_catalog == web.resolve() / "demo-photo-sites.json"
+
+
+@pytest.mark.parametrize("content", [None, "{}", '{"features":[null]}',
+                                    '{"features":[{"properties":{"cctv_site_id":[]}}]}'])
+def test_bad_camera_catalog_stops_cleanly_without_exposing_path(tmp_path, monkeypatch, capsys, content):
+    token_file = tmp_path / "tokens.json"
+    token_file.write_text('{"tokens": []}', encoding="utf-8")
+    catalog = tmp_path / "PRIVATE_CAMERA_CATALOG.json"
+    if content is not None:
+        catalog.write_text(content, encoding="utf-8")
+    monkeypatch.setattr(cli, "serve", lambda *_: pytest.fail("Invalid catalog must not start the API"))
+    with pytest.raises(SystemExit) as caught:
+        cli.main(["--token-file", str(token_file), "--idempotency-wait-ms", "1000",
+                  "--photo-camera-catalog", str(catalog)])
+    assert caught.value.code == 2
+    message = capsys.readouterr().err
+    assert "stage=photo_camera_catalog" in message
+    assert "PRIVATE_CAMERA_CATALOG" not in message

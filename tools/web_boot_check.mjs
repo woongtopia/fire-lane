@@ -19,16 +19,13 @@
      화면은 사람이 봐야 한다:  cd web && python -m http.server 8000
 
    실행:  node tools/web_boot_check.mjs          (기본 GIS · jsdom 필요)
-          node tools/web_boot_check.mjs --demo   (발표 비교 페이지)
           node tools/web_boot_check.mjs --roi-photo (옛 사진 분석 주소에서도 기본 GIS 유지)
    ════════════════════════════════════════════════════════════ */
 import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const DEMO = process.argv.includes("--demo");
-const LEGACY_PHOTO_URL = !DEMO && process.argv.includes("--roi-photo");
-const entry = DEMO ? {html:"demo.html",module:"js/demo/main.js"}
-  : {html:"index.html",module:"js/main.js"};
+const LEGACY_PHOTO_URL = process.argv.includes("--roi-photo");
+const entry = {html:"index.html",module:"js/main.js"};
 
 import { JSDOM } from "jsdom";
 import { readFileSync } from "node:fs";
@@ -122,9 +119,7 @@ console.log("addControl:", calls.addControl);
 const MUST_LAYERS = ["seg-l","seg-label","bld-3d","bnd-l","mask-l",
                      "hyd-pulse","hyd-pulse2","mk-3d","poi-dot","poi-label",
                      "od-pin","od-dot","od-route-l"];
-const DEMO_LAYERS = ["demo-overview-line","compare-verdicts-line","compare-baseline-line","compare-vehicle-line",
-                     "compare-access-line","compare-points-dot","compare-points-label"];
-const expectedLayers = DEMO ? [...MUST_LAYERS,...DEMO_LAYERS] : MUST_LAYERS;
+const expectedLayers = MUST_LAYERS;
 const missing = expectedLayers.filter(l => !calls.addLayer.includes(l));
 if (missing.length) {
   console.error("\n★ 레이어 누락:", missing.join(" "));
@@ -142,36 +137,11 @@ if (globalThis.__maps.length !== 1 || document.querySelector("#minimap,#poi-lege
   console.error("\n★ 제거한 지도 보조 UI 또는 추가 지도 인스턴스가 생성됐다");
   process.exit(1);
 }
-if (DEMO) {
-  const key = document.querySelector("#compare-map-key");
-  const overviewButton = document.querySelector('[data-demo-stage="overview"]');
-  const expectedCount = JSON.parse(readFileSync(ROOT+"/web/data/segments.geojson","utf8"))
-    .features.length;
-  if(!overviewButton || overviewButton.getAttribute("aria-pressed") !== "true" ||
-      !key?.textContent.includes("전체 도로") ||
-      !key?.textContent.includes(`${expectedCount}개 구간`) || document.querySelector(".compare-card")){
-    console.error("\n★ 데모 시작 시 주변 연결 도로를 포함한 전체 폭 판정 단계가 표시되지 않았다");
-    process.exit(1);
-  }
-  document.querySelector('[data-demo-stage="routes"]').click();
-  const demoSelectors = ["[data-act='demo']","[data-act='compare']",
-    ".compare-card.baseline",".compare-card.vehicle","#demo-ai-widths:checked",".demo-ai-status"];
-  const missingUI = demoSelectors.filter(selector => !document.querySelector(selector));
-  if (missingUI.length || !key || key.hidden || !key.textContent.includes("일반 내비 방식") ||
-      !key.textContent.includes("AI 반영 예상 경로")) {
-    console.error("\n★ 데모 경로 비교 UI가 표시되지 않았다", missingUI.join(" "));
-    process.exit(1);
-  }
-  if(document.querySelector(".compare-demo-note,[data-act='demo-off']")){
-    console.error("\n★ 차량 폭 데모에 고정 차단 가정이 적용됐다");
-    process.exit(1);
-  }
-} else {
-  const leaked = calls.addLayer.filter(id => DEMO_LAYERS.includes(id) || id.startsWith("compare-") || id.startsWith("mcompare-"));
-  if (leaked.length || document.querySelector("#compare-map-key,.mini-detail-title,[data-act=demo],[data-act=compare]")) {
-    console.error("\n★ 기본 GIS에 데모 전용 레이어·UI가 섞였다", leaked.join(" "));
-    process.exit(1);
-  }
+/* 발표 비교 페이지(demo.html)는 제거했다. 기본 GIS에 그 잔재가 섞이지 않는지만 본다. */
+const leaked = calls.addLayer.filter(id => id.startsWith("demo-") || id.startsWith("compare-") || id.startsWith("mcompare-"));
+if (leaked.length || document.querySelector("#compare-map-key,.mini-detail-title,[data-act=demo],[data-act=compare]")) {
+  console.error("\n★ 기본 GIS에 제거한 데모 전용 레이어·UI가 섞였다", leaked.join(" "));
+  process.exit(1);
 }
 if (document.querySelector('#roi-photo-panel,.roi-photo-entry,link[href*="roi-photo.css"]') ||
     document.body.classList.contains("roi-photo-mode") ||
@@ -180,4 +150,4 @@ if (document.querySelector('#roi-photo-panel,.roi-photo-entry,link[href*="roi-ph
   console.error("\n★ GIS에 제거한 사진 분석 메뉴·화면·후보 레이어가 생성됐다");
   process.exit(1);
 }
-console.log(`\nOK  ${DEMO ? "데모" : LEGACY_PHOTO_URL ? "기본 GIS (옛 사진 분석 주소)" : "기본 GIS"} 부팅 · 필수 레이어 ${expectedLayers.length}개 전부 생성`);
+console.log(`\nOK  ${LEGACY_PHOTO_URL ? "기본 GIS (옛 사진 분석 주소)" : "기본 GIS"} 부팅 · 필수 레이어 ${expectedLayers.length}개 전부 생성`);

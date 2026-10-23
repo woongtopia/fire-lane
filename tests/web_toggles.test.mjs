@@ -1,4 +1,4 @@
-/* 실제 두 페이지의 토글 이벤트를 실행한다. WebGL 렌더러만 대체한다. */
+/* 실제 페이지의 토글 이벤트를 실행한다. WebGL 렌더러만 대체한다. */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
@@ -116,7 +116,7 @@ test(`항공 검증 하나로 모든 아파트 영상을 전환하고 통로 후
 });
 }
 
-for(const page of ["index.html","demo.html"]){
+for(const page of ["index.html"]){
 test(`${page}: 아파트 자료나 영상 레이어가 없어도 항공 검증과 지형 복원이 동작한다`,t=>{
   const ui=setup(t,page);
   for(const bundle of [undefined,{imagery:[{id:"missing",url:"./data/apartment_ortho/missing.jpg",
@@ -150,7 +150,7 @@ test("아파트 항공사진 출처는 ImageSource 대신 지도 출처 컨트�
   assert.equal(options.attributionControl,undefined,"이미지 없는 데모의 기존 출처 컨트롤 설정을 유지한다");
 });
 
-for(const page of ["index.html","demo.html"]){
+for(const page of ["index.html"]){
   test(`${page}: 일반 CCTV → 출동 CCTV·소화전 → 일반 CCTV, 기존 출동 강조와 범위 원 유지`,t => {
     const ui=setup(t,page), before=structuredClone(ui.layers.get("mk-3d"));
     const dispatchEvents=[];
@@ -200,7 +200,7 @@ test("개별 CCTV·소화전 숨김은 모드 왕복으로 풀리지 않고 다�
   assert.equal(ui.visible("m-hyd-sign"),"none","일반 모드에서 소화전을 켜도 표지판은 숨김");
 });
 
-for(const page of ["index.html","demo.html"]){
+for(const page of ["index.html"]){
   test(`${page}: 가로등 오차 원 자료는 보존하고 토글·출동·마커 재표시로 켜지지 않는다`,t => {
     const ui=setup(t,page);
     const data=JSON.stringify(S.DATA.streetlights), coverage=JSON.stringify(ui.sources.get("m-light-cov"));
@@ -344,7 +344,7 @@ test("지형은 지도 스타일 로드 시 기본 굴곡값으로 적용한다"
   assert.deepEqual(terrainChanges,[{source:"dem",exaggeration:CONFIG.terrain.exaggeration}]);
 });
 
-for(const page of ["index.html","demo.html"]){
+for(const page of ["index.html"]){
   test(`${page}: 굴곡 토글 없이 항공 정합 검증을 왕복해도 기본 지형을 복원한다`,t => {
     const ui=setup(t,page);
     assert.equal(document.querySelector('[data-t="terrain"]'),null);
@@ -356,7 +356,7 @@ for(const page of ["index.html","demo.html"]){
   });
 }
 
-for(const page of ["index.html","demo.html"]){
+for(const page of ["index.html"]){
   test(`${page}: 가리개는 기존 외곽만 생성하고 토글이 내부 지도·건물을 바꾸지 않는다`,t => {
     const original=structuredClone(maskData), ui=setup(t,page);
     assert.equal(ui.sources.has("mask-soft"),false,"지도 내부 밝기 면을 만들지 않는다");

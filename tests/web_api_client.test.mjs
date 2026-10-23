@@ -72,6 +72,17 @@ test("GET은 인증·데이터셋 헤더를 붙이고 재전송 키는 붙이지
   assert.equal(init.credentials, "omit");
 });
 
+test("명시한 서버 인증 호출은 브라우저 토큰 없이 같은 출처에서 요청하며 실패를 보존한다", async () => {
+  const {calls, fetchImpl} = fakeFetch(json(201, {photo_id:"p"}), json(401, {error:{code:"authentication_required",message:"서버 인증 필요"}}));
+  await apiFetch("/photos", {method:"POST",body:{},serverSession:true,storage:signedIn("simulation"),fetchImpl});
+  assert.equal(calls[0].init.headers.Authorization,undefined);
+  assert.equal(calls[0].init.headers["X-Dataset-Id"],undefined);
+  assert.equal(calls[0].init.credentials,"same-origin");
+  assert.ok(calls[0].init.headers["Idempotency-Key"]);
+  await assert.rejects(apiFetch("/photos", {serverSession:true,storage:memoryStorage(),fetchImpl}),
+    error=>error.status===401 && error.code==="authentication_required");
+});
+
 test("POST·PUT은 재전송 키를 자동으로 붙이고, 넘긴 키는 그대로 다시 쓴다", async () => {
   const {calls, fetchImpl} = fakeFetch(json(202, {job_id: "j"}), json(202, {job_id: "j"}), json(200, {}));
   const storage = signedIn();
@@ -94,6 +105,23 @@ test("사진처럼 FormData를 보내면 multipart 경계는 브라우저에 맡
   await apiFetch("/photos", {method: "POST", body: form, storage: signedIn(), fetchImpl});
   assert.equal(calls[0].init.body, form);
   assert.equal(calls[0].init.headers["Content-Type"], undefined);
+});
+
+test("비공개 사진도 인증·자료 범위를 유지하고 이미지 Blob만 반환한다", async () => {
+  const {calls, fetchImpl} = fakeFetch(new Response(new Uint8Array([1, 2, 3]), {
+    status: 200, headers: {"Content-Type": "image/jpeg", "Cache-Control": "private, no-store"},
+  }), new Response("<html>로그인</html>", {headers: {"Content-Type": "text/html"}}),
+  json(403, {error: {code: "permission_denied", message: "조회 권한 없음"}}));
+  const options = {storage: signedIn(), fetchImpl, responseType: "blob"};
+  const blob = await apiFetch("/photos/p/content", options);
+  assert.equal(blob.type, "image/jpeg");
+  assert.deepEqual([...new Uint8Array(await blob.arrayBuffer())], [1, 2, 3]);
+  assert.equal(calls[0].init.headers.Authorization, `Bearer ${TOKEN}`);
+  assert.equal(calls[0].init.headers["X-Dataset-Id"], "real");
+  assert.equal(calls[0].init.cache, "no-store");
+  assert.equal(calls[0].init.credentials, "omit");
+  await assert.rejects(apiFetch("/photos/p/content", options), error => error.code === "unexpected_response");
+  await assert.rejects(apiFetch("/photos/p/content", options), error => error.status === 403);
 });
 
 test("공통 오류 형식을 그대로 담아 던지고 빈 결과로 바꾸지 않는다", async () => {

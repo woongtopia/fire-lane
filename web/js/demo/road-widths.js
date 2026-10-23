@@ -1,4 +1,6 @@
 /* 백엔드의 사진별 폭 결과만 읽는다. 모델·마스크와 경로 판정은 이 모듈에서 다루지 않는다. */
+import {createSharedPhotoWidths} from "./shared-photo-widths.js";
+import {cctvPhotoAccess} from "../ui/cctv-photo-access.js";
 const SCHEMA = "firelane.road-widths.v2";
 const API = "/api/road-widths";
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g,
@@ -122,7 +124,10 @@ export function createRoadWidths({
   };
 }
 
-export const roadWidths = createRoadWidths({idlePollMs:15000,snapshotUrl:"./demo-road-widths.json"});
+export const roadWidths = createSharedPhotoWidths({
+  base:createRoadWidths({idlePollMs:15000,snapshotUrl:"./demo-road-widths.json"}),
+  request:cctvPhotoAccess.readWidths,
+});
 
 export function stopRoadWidthsOnPageHide(event, store = roadWidths){
   // bfcache 복원에서는 같은 모듈·구독이 재사용된다.

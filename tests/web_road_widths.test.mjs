@@ -1,10 +1,8 @@
 /* API 결과와 실제 경로 팝업 연결을 검사한다. 폭은 합성 계약 표본이다. */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {createRequire} from "node:module";
 import test from "node:test";
-import vm from "node:vm";
-import {createRoadWidths, roadWidthTooltipHTML, roadWidths, stopRoadWidthsOnPageHide} from "../web/js/demo/road-widths.js";
+import {createRoadWidths, roadWidthTooltipHTML, stopRoadWidthsOnPageHide} from "../web/js/demo/road-widths.js";
 
 const snapshot = (roads = [], running = false) => ({schema:"firelane.road-widths.v2", running, roads});
 const observation = (extra = {}) => {
@@ -136,60 +134,6 @@ test("사진명·사유의 HTML은 실행되지 않으며 촬영일을 만들어
   assert.doesNotMatch(html,/<img|<script/);
   assert.match(html,/&lt;img/); assert.match(html,/&lt;script/); assert.match(html,/촬영일 미확인/);
 });
-
-test("실제 hover는 결과만 덧붙이고 열린 동안 갱신하며 떠난 뒤 다시 열지 않는다", async t => {
-  const {JSDOM}=createRequire(import.meta.url)("jsdom");
-  const dom=new JSDOM('<!doctype html><body><div id="tip"></div></body>');
-  globalThis.document=dom.window.document; globalThis.innerWidth=1200; globalThis.innerHeight=800;
-  globalThis.CONFIG=vm.runInNewContext(readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
-  globalThis.location={origin:"http://localhost:8000"};
-  const {S}=await import("../web/js/state.js");
-  const {initComparison,clearComparison}=await import("../web/js/demo/route-comparison.js");
-  const events=new Map(), sources=new Map();
-  let mapBounds={left:0,top:0};
-  S.map={on:(event,layer,callback) => events.set(callback ? `${event}:${layer}` : event,callback || layer),
-    off:event => events.delete(event),addSource:(id,value) => sources.set(id,{...value,setData(data){this.data=data;}}),
-    addLayer(){},getLayer:() => null,getSource:id => sources.get(id),setLayoutProperty(){},
-    getContainer:() => ({getBoundingClientRect:() => mapBounds})};
-  const oldGet=roadWidths.get,oldSubscribe=roadWidths.subscribe;
-  const internalRoadId="DM-193292-283547-YR44";
-  let update,unsubscriptions=0,current=observation({status:"analyzing",width_m:null});
-  roadWidths.get=roadId => {
-    assert.equal(roadId,internalRoadId);
-    return {connection:"online",road:road({road_id:internalRoadId,observations:[current]})};
-  };
-  roadWidths.subscribe=callback => {update=callback;return () => {unsubscriptions++;};};
-  t.after(() => {roadWidths.get=oldGet;roadWidths.subscribe=oldSubscribe;dom.window.close();});
-  initComparison();
-  const properties={seg_uid:internalRoadId,road_name:"장동로43번길",width_min_m:3.56,demo_verdict:"blocked",
-    demo_required_width_m:3,demo_margin_m:0.56,demo_reason:"서쪽 차단 가정"};
-  const before=JSON.stringify(properties),tip=document.getElementById("tip");
-  Object.defineProperty(tip,"offsetWidth",{get:() => 310});
-  Object.defineProperty(tip,"offsetHeight",{get:() => current.width_m === 2.73 ? 350 : 280});
-  const event={features:[{properties}],point:{x:1100,y:790}};
-  events.get("mousemove:compare-verdicts-line")(event);
-  assert.match(tip.textContent,/도면 도로 폭.*3\.56 m.*차량 통과선.*잔여 여유/s);
-  assert.match(tip.textContent,/최소 통행 폭\(추정\).*분석 중/s);
-  assert.equal(tip.style.left,"882px"); assert.equal(tip.style.top,"512px");
-  current=observation();update();assert.match(tip.textContent,/2\.68 m/);
-  assert.match(tip.textContent,/장동로43번길/);
-  assert.equal(tip.textContent.includes(internalRoadId),false);
-  assert.equal(tip.innerHTML.includes(internalRoadId),false);
-  assert.equal(JSON.stringify(properties),before);
-  events.get("mouseleave:compare-verdicts-line")();const previous=tip.innerHTML;
-  current=observation({width_m:2.73});update();assert.equal(tip.style.display,"none");assert.equal(tip.innerHTML,previous);
-  events.get("mousemove:demo-overview-line")(event);assert.match(tip.textContent,/2\.73 m/);assert.equal(tip.style.top,"442px");
-  // 모바일 레이아웃: 지도는 위쪽 패널 아래에 있지만 팝업은 body 직속이다.
-  globalThis.innerWidth=760;globalThis.innerHeight=900;
-  mapBounds={left:20,top:415.46875};
-  events.get("mousemove:compare-verdicts-line")({...event,point:{x:30,y:10}});
-  assert.equal(tip.style.left,"64px");assert.ok(Math.abs(parseFloat(tip.style.top)-439.46875)<0.001);
-  events.get("mousemove:compare-verdicts-line")({...event,point:{x:700,y:450}});
-  assert.equal(tip.style.left,"442px");assert.equal(tip.style.top,"542px");
-  clearComparison();update();assert.equal(tip.style.display,"none");
-  events.get("remove")();assert.equal(unsubscriptions,1);
-});
-
 
 test("새 진입의 실패 결과는 한 번 재시도하고 polling 중 실패에는 자동 반복하지 않는다", async () => {
   const timer=clock(), methods=[];

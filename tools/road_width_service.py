@@ -146,6 +146,39 @@ def file_stamp(path):
     return (str(path), stat.st_mtime_ns, stat.st_size)
 
 
+def analyze_photo_bytes(data, reference, segmentation, run_worker, *, node=None):
+    """Use the existing segmentation/ROI algorithm for immutable registered bytes.
+
+    Both the local demo and the DB-backed worker call this function. The complete
+    photo-width.v2 evidence is returned before any vehicle-specific deduction.
+    """
+    if not isinstance(data, bytes) or not 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES:
+        raise ValueError("Invalid image size")
+    if reference is not None and not positive_number(reference):
+        raise ValueError("Invalid reference width")
+    digest = hashlib.sha256(data).hexdigest()
+    if not segmentation.busy.acquire(timeout=120):
+        raise ValueError("Analysis busy")
+    try:
+        preview = segmentation.analyze(data)
+        if preview.get("source", {}).get("sha256") != digest:
+            raise ValueError("Photo mismatch")
+        request = json.dumps({"preview": preview, "reference_width_m": reference},
+                             ensure_ascii=True, allow_nan=False).encode("utf-8")
+        code, output = run_worker(
+            [node or os.environ.get("FIRE_LANE_NODE", "node"),
+             str(REPOSITORY_ROOT / "tools" / "estimate_photo_width.mjs")],
+            request, timeout=30, max_output=65536,
+        )
+        if code:
+            raise ValueError("Width worker failed")
+        result = json.loads(output)
+        validate_minimum_result(result, preview, reference)
+        return result
+    finally:
+        segmentation.busy.release()
+
+
 class RoadWidthService:
     """Analyze explicitly registered local assets, caching results in RAM."""
 
@@ -286,36 +319,18 @@ class RoadWidthService:
                     "reason": "유효한 GIS 기준 폭이 없어 미터 폭을 산출하지 않았습니다."}
         with item["path"].open("rb") as handle:
             data = handle.read(segment_photo.MAX_PHOTO_BYTES + 1)
-        if not 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES:
-            raise ValueError("Invalid image size")
         digest = hashlib.sha256(data).hexdigest()
-        if not self.segmentation.busy.acquire(timeout=120):
-            raise ValueError("Analysis busy")
-        try:
-            preview = self.segmentation.analyze(data)
-            if preview.get("source", {}).get("sha256") != digest:
-                raise ValueError("Photo mismatch")
-            request = json.dumps({"preview": preview, "reference_width_m": reference},
-                                 ensure_ascii=True, allow_nan=False).encode("utf-8")
-            code, output = self.run_worker(
-                [self.node, str(REPOSITORY_ROOT / "tools" / "estimate_photo_width.mjs")],
-                request, timeout=30, max_output=65536,
-            )
-            if code:
-                raise ValueError("Width worker failed")
-            result = json.loads(output)
-            validate_minimum_result(result, preview, reference)
-            if segment_photo.sha256_file(item["path"]) != digest:
-                raise ValueError("Photo changed")
-            return {
-                **{key: result[key] for key in (
-                    "status", "width_m", "ratio", "reason", "source", "method",
-                    "measurement_kind", "selection_policy", "scan", "bottleneck", "diagnostics",
-                )},
-                "source_sha256": digest, "human_confirmed": False,
-            }
-        finally:
-            self.segmentation.busy.release()
+        result = analyze_photo_bytes(data, reference, self.segmentation,
+                                     self.run_worker, node=self.node)
+        if segment_photo.sha256_file(item["path"]) != digest:
+            raise ValueError("Photo changed")
+        return {
+            **{key: result[key] for key in (
+                "status", "width_m", "ratio", "reason", "source", "method",
+                "measurement_kind", "selection_policy", "scan", "bottleneck", "diagnostics",
+            )},
+            "source_sha256": digest, "human_confirmed": False,
+        }
 
     def _analyze_pending(self):
         while True:

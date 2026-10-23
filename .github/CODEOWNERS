@@ -29,8 +29,6 @@
 /src/contracts/             @marscoolcat @gayeoniii @diyon13 @wlsdnr052475  # !strict
 /web/style.css           @marscoolcat
 /web/index.html          @marscoolcat @gayeoniii
-/web/demo.html           @marscoolcat @gayeoniii
-/web/demo.css            @marscoolcat @gayeoniii
 /web/roi-photo.css       @marscoolcat @gayeoniii
 /web/cctv-photos.css     @marscoolcat @gayeoniii
 /web/vehicle-assessment.css @marscoolcat @gayeoniii
@@ -129,6 +127,4 @@
 # 내비 내부 구현과 해당 테스트. 공통 그래프·차량·계약 경계의 공동 소유는 유지한다.
 /web/js/ui/route.js          @marscoolcat
 /web/js/route-junctions.js    @marscoolcat
-/web/js/demo/route-overlay.js @marscoolcat
-/web/js/demo/route-comparison.js @marscoolcat
 /tests/web_route*.test.mjs   @marscoolcat  # !strict

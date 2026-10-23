@@ -29,7 +29,7 @@
 
 **공통 API 기반** [#247](https://github.com/woongtopia/fire-lane/issues/247)의 `src/firelane_api/`에 요청 번호·공통 오류·인증·자료 접근 분리·PostgreSQL 중복 요청 처리·준비 상태 조회를 구현하고 PR #288로 dev에 통합했다. 기능 담당자의 사진·분석·경로 API 연결과 배포는 남아 있다. 아래 공통 API 실행 안내와 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)를 따른다.
 
-**MVP 발표 화면** `/demo.html`은 주변 연결 도로를 포함한 동명동 전체 도로의 차량 전폭 비교와 일반·소방차 경로 비교를 제공한다. 등록한 가림 처리 사진 7장·5도로의 AI 추정 폭을 기본으로 비교하며, 사진별 근거를 검증해 색상과 예상 경로를 갱신한다(DECISIONS §202). 하나라도 폭이 부족하면 제외하고 일부 산출 불가·실패는 미확인으로 제외한다. AI 비교를 끄면 도면 폭을 사용하며, 차량 폭을 줄여 통과 조건을 충족한 도로는 최단 경로 후보로 복귀한다. 도로 호버에는 사진별 **최소 통행 폭(추정)**과 사진 내 최소 위치·분석 범위를 표시한다(DECISIONS §199). `road-minimum.js`가 사진 분석 영역의 모든 마스크 행과 인접 행 교집합을 검사해, 끝까지 이어지는 후보 중 병목이 가장 넓은 통로의 최소 폭을 계산한다. 정적 배포에서는 최초 API 404일 때 저장된 분석 결과를 읽고 기록 시각을 표시한다(DECISIONS §203). 사진 영역 안의 미확인 추정이며 도로 전체 최소 폭·실차 통행 검증과 구분한다. 기본 GIS 판정·발행 데이터·golden은 유지한다. 실행 방법은 [웹 안내](web/README.md#데모-도로의-이미지-추정-통행-폭)를 따른다.
+**발표 화면 제거** 2026-10-23 사용자 요청으로 `/demo.html`과 전용 비교 화면을 제거했다(DECISIONS §342). 전체 도로의 차량 전폭 비교, 사진 AI 추정 폭 반영, 도로 호버의 **최소 통행 폭(추정)**(DECISIONS §199), `road-minimum.js`의 최소 폭 계산, 정적 배포의 저장 결과 읽기(DECISIONS §203)는 기본 GIS `/index.html`에서 제공한다. 사진 영역 안의 미확인 추정이며 도로 전체 최소 폭·실차 통행 검증과 구분한다. 기본 GIS 판정·발행 데이터·golden은 유지한다. 실행 방법은 [웹 안내](web/README.md)를 따른다.
 
 **아파트 동별 접근 안내** 삼성아파트 1~5동과 그랜드센트럴아파트 101~119동을 검색해 단지 내부 접근 후보까지 경로를 확인할 수 있다. 항공사진·건물 바닥 자료로 작성한 통로 후보 116구간은 폭·차량 통행 여부를 미확인으로 유지하며, 선택한 단지의 경로에만 포함한다. 접근점은 실제 건물 출입문이 아니다. 원천 등록·재발행과 확인 범위는 [웹 안내](web/README.md#아파트-동별-접근-안내), DECISIONS §292·PLAN #115를 따른다. 현재 로컬 구현이며 dev 통합·공개 배포·현장 검증은 별도다.
 
@@ -135,7 +135,7 @@ uv run python tools/serve.py        # 캐시 없는 개발 서버
 
 ### 공통 API 로컬 실행과 확인
 
-공통 API는 기능 담당자가 같은 인증·오류·저장 규칙을 재사용하는 기반이다. 현재 제공하는 실제 주소는 `GET /api/v1/health`와 차량별 도로 상태 조회 `GET /api/v1/roads/status?vehicle_profile_id=...`(#250 1단계, 아직 모든 도로가 관측 없음)이며, catalog·관제 세션·경로 라우터도 등록했다. 경로 기능은 아래 준비 단계이며 실제 도로/저장 어댑터가 연결되지 않으면 503이다. 사진·분석 라우터는 아직 등록하지 않았다. `tools/serve.py`의 로컬 사진 분석 서버와 별도로 실행한다.
+공통 API는 같은 인증·오류·저장 규칙을 재사용한다. PR #325의 catalog·관제 세션·경로 기능은 PostgreSQL과 근거 파일 저장소에 연결됐다. CCTV 사진 등록·조회·수정과 자동 폭 추정 작업도 공통 API에서 제공한다. 사진·분석 이력은 DB, 이미지 바이트는 설정한 비공개 저장소에 둔다. 자동 폭 추정은 미확정 초안이며 정식 `/analysis-jobs`·`analysis_result`·`road_status` 게시와는 별개다. `tools/serve.py`의 고정 시연 사진 메모리 분석 서버도 유지한다.
 
 먼저 위 의존성을 설치하고 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)의 기존 DB·계정·마이그레이션을 준비한다. 운영자가 제공한 토큰 설정을 Git에서 제외되는 `.secrets/api_tokens.json`에 UTF-8로 둔다. 최상위 구조는 `{"tokens": [...]}`이고 목록의 각 항목은 다음 값을 가진다.
 
@@ -263,15 +263,15 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 (Invoke-RestMethod 'http://127.0.0.1:8080/api/v1/roads/status?vehicle_profile_id=vehicle-midsize-pumper-team-v1&limit=3' -Headers $headers).items
 ```
 
-점검은 FAIL 없이 끝나야 한다. health는 api·db·storage가 ready이고 worker·model이 unknown이라 전체 503이다. 도로 상태는 200이며 분석 결과가 아직 없어 두 데이터셋의 1,290구간 모두 `missing`·`review_required`다. 화면은 `http://127.0.0.1:8080/`(GIS)·`/api-check.html`(연결 점검)·`/scene3d/integrated/`(3D)이다. 3D 화면은 같은 주소에서 촬영 저장과 API를 함께 쓰며, 분석 연결의 API 주소 칸에는 `http://127.0.0.1:8080`을 넣는다(진욱의 분석 연결이 dev에 합쳐진 뒤). 경로 API도 같은 주소에서 쓴다. `GET /api/v1/catalog`의 `road_data_url`(`/api/v1/road-graph`)에서 노드 ID를 고르고 `POST /api/v1/control-sessions` → `POST /api/v1/route-queries`(202) → `GET /api/v1/route-queries/<query_id>`로 결과를 본다. API에 파일 저장소 설정이 있어야 연결되며, 분석 결과가 없어 모든 구간이 회색으로 계산된다(DECISIONS §336). 계산 도중 API가 멈추면 다음 시작 때와 60초마다 다시 계산한다(재시도 최대 2회, DECISIONS §337). 4단계인 분석 작업자와 사진·분석 API(가연)는 아직 연결되지 않아 사진 등록은 404다. 그 기능이 dev에 합쳐지면 실행 명령을 이 순서 뒤에 잇고, 도로 상태가 분석 결과를 읽도록 바꾼다(#250 다음 단계).
+점검은 FAIL 없이 끝나야 한다. health는 api·db·storage가 ready이고 worker·model이 unknown이라 전체 503이다. 도로 상태는 200이며 분석 결과가 아직 없어 두 데이터셋의 1,290구간 모두 `missing`·`review_required`다. 화면은 `http://127.0.0.1:8080/`(GIS)·`/api-check.html`(연결 점검)·`/scene3d/integrated/`(3D)이다. 3D 화면은 같은 주소에서 촬영 저장과 API를 함께 쓰며, 분석 연결의 API 주소 칸에는 `http://127.0.0.1:8080`을 넣는다(진욱의 분석 연결이 dev에 합쳐진 뒤). 경로 API도 같은 주소에서 쓴다. `GET /api/v1/catalog`의 `road_data_url`(`/api/v1/road-graph`)에서 노드 ID를 고르고 `POST /api/v1/control-sessions` → `POST /api/v1/route-queries`(202) → `GET /api/v1/route-queries/<query_id>`로 결과를 본다. API에 파일 저장소 설정이 있어야 연결되며, 분석 결과가 없어 모든 구간이 회색으로 계산된다(DECISIONS §336). 계산 도중 API가 멈추면 다음 시작 때와 60초마다 다시 계산한다(재시도 최대 2회, DECISIONS §337). 현재 작업 트리에는 아래 CCTV 사진 CRUD와 자동 폭 초안 작업을 연결했다. AI 환경이 없는 기본 이미지에서는 사진 저장만 가능하며, 자동 분석은 AI 이미지 또는 PC 모델 실행환경이 필요하다. 정식 분석 작업자·도로 상태 게시와 3D simulation 사진 등록은 후속이다.
 
-### Catalog·경로 API 준비 (팀장 DB 브랜치 인계 전)
+### Catalog·경로 API의 DB 연결
 
-`src/firelane_api/features/navigation.py`의 네 주소와 `navigation_service.py`의 서비스,
-`navigation_engine.py`의 Python 단일 경로 계산을 준비했다. `contracts/navigation.py`는
-자료 공급자와 저장소 사이의 계약이다. **실제 PostgreSQL 기능 표·S3 스냅샷 저장·작업 실행·GIS
-화면 연결은 아직 없다.** 기본 CLI는 이 기능에 `navigation_service`를 주입하지 않으므로
-정상 인증 뒤에도 503 `dependency_unavailable`을 반환한다. 합성 시험 자료를 운영에서 사용하지 않는다.
+`src/firelane_api/navigation_db.py`가 PR #325의 실제 PostgreSQL 표와 파일 저장소를
+`contracts/navigation.py` 계약으로 연결한다. CLI에 `--storage-config`를 주면 서비스를
+주입하며, 저장소가 없으면 근거 스냅샷을 보존할 수 없어 503이다. 접수 뒤 계산하고
+시작 때와 60초마다 중단 작업을 복구한다(DECISIONS §336·§337). 기본 GIS의 빠른·안전
+경로는 기존 브라우저 계산을 유지하며, 정식 관제 세션 선택 저장과는 아직 연결하지 않았다.
 
 | 순서 | 호출 | 연결 후 응답 |
 | --- | --- | --- |
@@ -296,34 +296,94 @@ POST마다 `Idempotency-Key`를 주고, 같은 요청 재전송 때 같은 키·
 }
 ```
 
-임시 차량은 팀 인계값 2.5m이고 `width_basis=temporary_team_demo`로 구분한다.
+DB 임시 차량은 팀 인계값 2.5m이고 `width_basis=unknown`이다.
 실차 제원·미러 포함 범위가 확인된 것으로 승격하지 않는다. 기준 도로폭과 분석 통행폭은
 분리하며 `null`을 0m나 기준폭으로 채우지 않는다. 회색은 가중치 5의 미확인 후보이고
 `available`은 경로 존재를 뜻한다. 통행 가능 확정은 아니다.
 
-팀장 브랜치가 올라오면 다음 순서로 연결한다.
+`tools/db_load_roads.py`로 RN/seg_uid·1,290구간/1,144노드·차량·도로 상태를 적재한다.
+`observation_state=missing`은 폭·색을 채우지 않은 미확인 상태다. 현재 사진 폭 초안은
+정식 경로 API에 성공 분석으로 보내지 않는다. `/analysis-jobs`와 공식 게시, 후보 stale,
+선택 저장·GIS의 정식 관제 연결은 후속이다. 같은 DB·저장소를 쓰는 서버와 인증된 웹을
+팀원이 함께 사용해야 공유되며, 로컬 loopback 서버를 켠 것만으로 팀원 접속이 열리지는 않는다.
 
-1. 제공된 적재 명령으로 RN/seg_uid·1,290구간/1,144노드·차량·도로 상태와 도로망 버전을 확인한다.
-   RN ID를 새로 계산하지 않는다. RN 이름의 EPSG:5186 정수값을 경위도로 해석하지 않고,
-   `road_node.longitude/latitude`와 GeoJSON 좌표계·형상 버전도 대조한다.
-2. `NavigationDataSource`를 실제 DB에 연결한다. 같은 트랜잭션에서 모든 도로 상태와 버전을 고정한다.
-   `observation_state=missing`은 `analysis_state=no_observation`, 색/폭 null,
-   `review_required`로 전달한다. 분석 설정 ID·도로 URL·그래프 버전은 실제 게시값만 쓴다.
-   과거 AI 색이 남은 미확정 상태, 사람 판단의 만료/범위/버전 대응도 검증한다.
-3. `NavigationRepository`를 실제 control_session/route_query/candidate/segment 표와 연결한다.
-   POST는 공통 `ScopedTransaction`에서 중복 요청 기록과 함께 저장한다. 전체 스냅샷 S3 근거,
-   순서 있는 구간 FK, 실행 claim 소유권·실패/재시작 복구·변경된 후보의 stale 처리를 연결한다.
-4. `create_app(navigation_service=NavigationService(source, repository), ...)`로 주입하고,
-   저장된 대기 작업을 `service.process_query(context, query_id)`에 전달하는 서버 실행기를 연결한다.
-   GET은 계산을 실행하지 않는다. 원래 분석/client_run/기한은 그대로 유지한다.
-5. 실제 DB에서 접수→계산→조회·재전송·409 충돌·자료 격리·분석 게시 후 경로 변경·모두 차단을
-   확인한 뒤 GIS 화면을 연결한다. 기존 화면·16곳의 폭 미확정/표시 자료는 이 준비에서 변경하지 않는다.
-
-준비 코드의 독립 검사(실제 DB/실제 도로 검증과 구분):
+관련 검사(별도 PostgreSQL 검사는 임시 DB에서 실행):
 
 ```powershell
 uv run --no-sync pytest -q tests/test_api_navigation.py tests/test_api_navigation_service.py tests/test_route_api_engine.py
+uv run --no-sync python tools/test_api_postgres.py
 ```
+
+### CCTV 사진 추가·수정과 자동 AI 분석
+
+기본은 DB·AWS 없이 현재 PC에서 실행하는 사진 등록·수정과 AI 분석이다. 모델과 전용 Python을 준비한 뒤
+아래처럼 지도와 기존 로컬 분할 API를 함께 연다. 설치 경로가 다르면 실제 경로로 바꾼다.
+
+```powershell
+$flPython = Join-Path $env:LOCALAPPDATA 'FireLane\photo-ai-venv\Scripts\python.exe'
+$env:FIRE_LANE_SEGMENT_PYTHON = $flPython
+$env:FIRE_LANE_SEGFORMER_MODEL = Join-Path $env:LOCALAPPDATA 'FireLane\models\segformer-b0-cityscapes'
+# Node.js가 PATH에 없으면 FIRE_LANE_NODE에 실제 실행 파일 경로를 지정한다.
+& $flPython .\tools\serve.py 8000 --host 127.0.0.1
+# http://127.0.0.1:8000/
+```
+
+CCTV 창에서 사진 왼쪽의 카메라 아이콘 **사진 등록**을 사용한다(사진 수정 버튼은 2026-10-23 제거).
+촬영일을 모르면 비워 두고 연결 도로를 선택한다.
+`/api/photo-mode`가 기본 `local`을 선언하면 사진 Blob·메타데이터·버전·분석 결과를 브라우저의 IndexedDB에
+저장한다. 같은 PC·브라우저 프로필·origin에서 새로고침과 서버 재시작 뒤에도 읽을 수 있지만 사이트 데이터를
+지우면 사라진다. 호스트 이름이나 포트를 바꾸면 별도 저장 공간이므로 같은 주소를 사용한다. 사진 보관과
+통행 가능/불가의 `sessionStorage` 임시 판단은 다른 기록이며 팀원 PC와 자동 공유하지 않는다.
+
+저장 뒤 `/api/local-segmentation`의 원본 분할 결과를 기존 디코더·ROI 최소폭 계산기로 처리한다. 현재 GIS
+구간의 `width_min_m`과 사진 버전·SHA·크기를 검증하고 도로 폭 비교·예상 경로를 갱신한다. 배포 사진을
+수정하면 원본 참조에 해당하는 한 장만 브라우저 사진으로 대체하며 공개 파일과 다른 사진 근거는 유지한다.
+분석 실패에도 저장한 사진은 남고, 이전 성공값으로 실패나 재분석 필요 상태를 감추지 않는다. 상세한 저장
+범위·복원 조건은 [웹 안내](web/README.md#사진-등록수정과-로컬-저장)를 따른다.
+
+**기존 공통 DB 연결은 선택 실행으로 보존한다.** 공통 API를 사용하는 경우에만 최신 마이그레이션
+`6b7d9f30c2a1`과 도로 자료, 위 토큰·로컬 저장소 설정을 준비한다.
+기존 DB를 올릴 때는 먼저 백업한다. 공통 API 사진 UI는 `real` 데이터셋의 operator/reviewer
+토큰으로 등록·수정한다. viewer는 조회만 가능하다. 촬영일을 모르면 비워 두고,
+가림 처리 상태와 검토 근거를 입력한다. 날짜만 있는 사진에 임의 촬영 시각을 만들지 않는다.
+
+```powershell
+$env:FIRE_LANE_SEGMENT_PYTHON = Join-Path $env:LOCALAPPDATA 'FireLane\photo-ai-venv\Scripts\python.exe'
+$env:FIRE_LANE_SEGFORMER_MODEL = Join-Path $env:LOCALAPPDATA 'FireLane\models\segformer-b0-cityscapes'
+# Node.js가 PATH에 없으면 FIRE_LANE_NODE에 실제 실행 파일 경로를 지정한다.
+uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json `
+  --storage-config .secrets/storage.photo-local.json --idempotency-wait-ms 1000 --web-root web
+```
+
+`storage.photo-local.json`은 위 로컬 폴더 설정을 PC의 실제 절대 경로로 만든 파일이다.
+사진 크기는 설정의 `max_bytes.photo`, 픽셀 수는 `--photo-max-pixels`(기본 2천만)로 제한한다.
+사진 화면은 아래 로컬 웹 서버로 연다. 서버가 기존 운영자 토큰 파일을 읽어 같은 PC의
+사진 API로 연결하므로 브라우저에 토큰을 입력하지 않는다. `--photo-api-token-file`을 지정한 서버는
+`/api/photo-mode`에 `shared`를 선언하며 실패했다고 브라우저 저장으로 자동 전환하지 않는다.
+
+```powershell
+uv run --no-sync python tools/serve.py 8010 --host 127.0.0.1 `
+  --photo-api-token-file .secrets/clients/gis-photo-local.token --photo-api-port 8001 --photo-api-dataset real
+```
+
+`http://127.0.0.1:8010/`에서 CCTV를 누르고 사진 왼쪽의 카메라 아이콘 **사진 등록**을
+선택한다. 사진·설명·촬영일은 서버에 저장한다. 기존 배포 사진의 수정 버튼은 화면에서 뺐다.
+원본 대응값 `source_photo_ref`를 보존해 새로고침 뒤에도 DB 사진이 원본 한 장을 대체한다.
+사진창의 가능/불가 선택은 별도 입력창 없이 현재 탭에 즉시 저장되며 초기화할 수 있다.
+이 임시 판단의 다중 사용자 DB 저장은 사진 파일·정보의 DB 저장과 별개인 후속 작업이다.
+
+공통 API는 저장 201/200을 확인한 다음 AI 작업을 접수한다. AI 환경이 준비되지 않으면 사진 저장은
+유지하고 분석 실패·재시도 안내를 표시한다. 파일 교체와 설명 수정도 버전을 올리며,
+다른 사용자가 먼저 수정하면 409로 알려 준다. 사진 교체 전 결과는 새 버전에 적용하지 않는다.
+분석에는 DB의 해당 도로 기준 폭을 고정한다(장동로43번길 4.47m). 작업과 결과는 재시작 뒤에도
+남고, GIS는 `/photo-road-widths`의 현재 사진 결과를 받아 기존 폭 비교·예상 경로를 갱신한다.
+초안 분석 실패나 미완료를 이전 성공값으로 대신하지 않는다. 정식 통행 판정·자동 개인정보
+가림 처리·보관 기한 뒤 실제 파일 파기는 미구현이다. 5일 기한 기록과 만료 자료 조회 제한은
+실제 파기와 구분한다. API/표 계약은 09 §3과 03의 사진 확장 절을 따른다.
+
+2026-10-23 사용자 설명에 따르면 기존 EC2 시험서버의 팀원 접속은 다음 주 예정이다. 오늘의 로컬 사진 기능에
+그 서버나 DB·AWS 연결을 요구하지 않는다. IndexedDB 사진의 서버 이관·팀원 동기화·팀 공유 배포는
+아직 연결하지 않았으며, 기존 공통 DB 구현을 보존한 사실이 팀 공용 서비스 완료를 뜻하지 않는다(DECISIONS §340).
 
 ### 로컬 API의 S3 연결 준비
 

@@ -7,7 +7,7 @@ const esc = value => String(value ?? "").replace(/[&<>"']/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 // 원자료 이름은 보존하고 화면에서만 '제봉로 222번길'처럼 읽기 쉽게 띄운다.
-const displayRoadName = name => String(name || "도로명 미제공").replace(/([로길])(?=\d+번길)/g,"$1 ");
+export const displayRoadName = name => String(name || "도로명 미제공").replace(/([로길])(?=\d+번길)/g,"$1 ");
 const validCoordinate = c => Array.isArray(c) && c.length === 2 && c.every(Number.isFinite)
   && Math.abs(c[0]) <= 180 && Math.abs(c[1]) <= 90;
 

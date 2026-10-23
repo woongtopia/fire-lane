@@ -21,8 +21,8 @@
      확인되지 않았으며 미러 보정은 width-policy.js 의 0.3m 단회 차감이 맡는다.
 
    ★ 차종 선택은 제원과 통과선을 표시하고 변경을 구독자에게 알린다.
-     기본 GIS는 map-assessment.js, 발표 화면은 demo/controller.js가
-     같은 폭 정책으로 표시 복사본과 경로를 갱신한다. 원자료 verdict는 보존한다.
+     기본 GIS의 map-assessment.js가 폭 정책으로 표시 복사본과 경로를
+     갱신한다(발표 화면은 제거했다). 원자료 verdict는 보존한다.
      통과선은 width-policy.js의 전폭 + 단회 차감량이다.
 
    ★ 설계 원칙 5 — "기준 차량을 항상 밝힌다. 기준을 안 밝힌 수치는 뜻을

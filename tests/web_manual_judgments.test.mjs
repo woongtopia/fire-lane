@@ -111,13 +111,99 @@ test("records that expired while the page was closed are invalidated on load", (
   reloaded.destroy();
 });
 
+test("explicit session judgments have no invented expiry and survive reload only in the same storage", () => {
+  const {store, storage, time} = fixture();
+  const saved = store.save(input({validity:"session", expiresAt:null}));
+  assert.equal(saved.ok, true);
+  assert.equal(saved.record.validity, "session");
+  assert.equal(saved.record.expiresAt, null);
+  assert.equal(time.tasks.size, 0, "세션 판단에 시각 만료 타이머를 만들지 않는다");
+  time.advance(365 * 24 * 60 * 60 * 1000);
+  assert.equal(store.get(query()).id, saved.record.id);
+  store.destroy();
+  const reloaded = createManualJudgments({storage, ...time});
+  assert.equal(reloaded.get(query()).id, saved.record.id);
+  assert.equal(time.tasks.size, 0);
+  reloaded.destroy();
+  const newSession = createManualJudgments({storage:memoryStorage(), ...time});
+  assert.equal(newSession.get(query()), null, "새 탭 세션에는 이전 저장소 기록이 없다");
+  newSession.destroy();
+});
+
+test("session and deadline decisions replace each other without weakening deadline expiry", () => {
+  const {store, time} = fixture();
+  store.save(input({expiresAt:2000}));
+  assert.equal(time.tasks.size, 1);
+  store.save(input({validity:"session", expiresAt:null}));
+  assert.equal(time.tasks.size, 0, "같은 대상의 명시 기한을 세션 판단으로 대체하면 기존 타이머를 취소한다");
+  store.save(input({roadId:"other-road", expiresAt:2000}));
+  assert.equal(time.tasks.size, 1);
+  time.advance(1000);
+  assert.equal(store.get(query()).validity, "session");
+  assert.equal(store.get(query({roadId:"other-road"})), null);
+  store.save(input({expiresAt:3000}));
+  assert.equal(store.get(query()).validity, "deadline", "기존 save는 명시 기한 동작을 유지한다");
+  time.advance(1000);
+  assert.equal(store.get(query()), null);
+  assert.equal(store.list()[0].reviewReason, "expired");
+  store.destroy();
+});
+
+test("session decisions retain revocation, evidence invalidation and failure-before-apply behavior", () => {
+  const {store, storage, time} = fixture();
+  const saved = store.save(input({validity:"session", expiresAt:null}));
+  const setItem = storage.setItem;
+  storage.setItem = () => { throw new Error("quota exceeded"); };
+  assert.equal(store.save(input({validity:"session", expiresAt:null, decision:"passable"})).ok, false);
+  assert.equal(store.revoke(query()).ok, false);
+  assert.equal(store.get(query()).id, saved.record.id);
+  storage.setItem = setItem;
+  assert.equal(store.get(query({evidenceVersion:"changed"})), null);
+  assert.equal(store.list()[0].reviewReason, "evidence_changed");
+  store.destroy();
+  const reloaded = createManualJudgments({storage, ...time});
+  assert.equal(reloaded.get(query()), null, "근거를 되돌려도 이전 세션 판단을 살리지 않는다");
+  assert.equal(reloaded.save(input({validity:"session", expiresAt:null})).ok, true);
+  assert.equal(reloaded.revoke(query()).ok, true);
+  assert.equal(reloaded.get(query()), null);
+  reloaded.destroy();
+});
+
+test("v1 records restore only as validated deadlines and become v2 on the next write", () => {
+  const {store, storage, time} = fixture();
+  const saved = store.save(input()).record;
+  const {validity:ignored, ...legacy} = saved;
+  assert.equal(ignored, "deadline");
+  store.destroy();
+  storage.setItem(MANUAL_JUDGMENTS_STORAGE_KEY, JSON.stringify({schemaVersion:1, records:[legacy]}));
+  const reloaded = createManualJudgments({storage, ...time});
+  assert.equal(reloaded.status, "ready");
+  assert.deepEqual(reloaded.get(query()), saved);
+  assert.equal(reloaded.save(input({roadId:"session-road", validity:"session", expiresAt:null})).ok, true);
+  const upgraded = JSON.parse(storage.getItem(MANUAL_JUDGMENTS_STORAGE_KEY));
+  assert.equal(upgraded.schemaVersion, 2);
+  assert.equal(upgraded.records[0].validity, "deadline");
+  assert.equal(upgraded.records[0].expiresAt, legacy.expiresAt);
+  reloaded.destroy();
+  for (const expiresAt of [null, undefined, "5000"]) {
+    storage.setItem(MANUAL_JUDGMENTS_STORAGE_KEY,
+      JSON.stringify({schemaVersion:1, records:[{...legacy, expiresAt}]}));
+    const corrupt = createManualJudgments({storage, ...time});
+    assert.equal(corrupt.status, "corrupt", "잘못된 v1 기한을 세션 판단으로 바꾸지 않는다");
+    assert.equal(corrupt.get(query()), null);
+    corrupt.destroy();
+  }
+});
+
 test("invalid fields and nonfuture or coerced expiry values never replace an applied judgment", () => {
   const {store} = fixture();
   const initial = store.save(input()).record;
   assert.equal(store.save({}).ok, false);
   const cases = [null, {decision:"unknown"}, {decision:true}, {reason:" \n "}, {scope:""}, {photoUrl:null},
     {vehicleKey:2}, {roadId:false}, {evidenceVersion:{}}, {expiresAt:1000}, {expiresAt:999},
-    {expiresAt:"5000"}, {expiresAt:Infinity}, {expiresAt:NaN}, {expiresAt:null}];
+    {expiresAt:"5000"}, {expiresAt:Infinity}, {expiresAt:NaN}, {expiresAt:null},
+    {validity:"unknown"}, {validity:null}, {validity:"session", expiresAt:5000},
+    {validity:"session", expiresAt:undefined}];
   for (const invalid of cases) {
     assert.equal(store.save(invalid === null ? null : input(invalid)).ok, false, JSON.stringify(invalid));
     assert.equal(store.get(query()).id, initial.id);
@@ -232,6 +318,8 @@ test("malformed, old-schema, wrongly typed or ambiguous stored records are never
   for (const raw of ["not JSON", "null", "[]", JSON.stringify({...valid, schemaVersion:0}),
     JSON.stringify({...valid, records:{}}), bad({expiresAt:"5000"}), bad({status:"made_up"}),
     bad({actor:"authenticated-admin"}), bad({reason:" "}), bad({reviewReason:"expired"}),
+    bad({validity:undefined}), bad({validity:"unknown"}), bad({validity:"session"}),
+    bad({validity:"session", expiresAt:null, status:"needs_review", reviewReason:"expired"}),
     bad({status:"revoked", revokedAt:null}), bad({unexpected:true}),
     JSON.stringify({...valid, records:[valid.records[0], {...valid.records[0], id:"other-id"}]})]) {
     storage.setItem(MANUAL_JUDGMENTS_STORAGE_KEY, raw);

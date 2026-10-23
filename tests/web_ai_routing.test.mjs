@@ -1,16 +1,16 @@
-/* 합성 사진 근거를 실제 데모 정책·경로 계산·UI에 연결한다.
+/* 합성 사진 근거와 발행된 저장 결과를 실제 정책·경로 계산·UI에 연결한다.
    모델 정확도나 현장 통행 검증을 대신하지 않는다. */
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {createRequire} from "node:module";
 import test from "node:test";
 import vm from "node:vm";
 
 globalThis.CONFIG = vm.runInNewContext(
   readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
 const {S} = await import("../web/js/state.js");
-const {widthEdgePolicy,evaluateWidthOverview} = await import("../web/js/demo/vehicle-width.js");
-const {demoPassLine} = await import("../web/js/demo/vehicle-width.js");
+const {widthEdgePolicy,evaluateWidthOverview} = await import("../web/js/road-assessment/width-policy.js");
+const {demoPassLine} = await import("../web/js/road-assessment/width-policy.js");
+const {createRoadWidths,photoWidthObservations} = await import("../web/js/demo/road-widths.js");
 const routing = await import("../web/js/ui/route.js");
 const vehicleWidth = 2.5, required = demoPassLine(vehicleWidth);
 const sourceHash = "a".repeat(64);
@@ -97,7 +97,7 @@ test("0.3m 차감은 사진 수·재계산 횟수와 무관하게 한 번만 적
   assert.equal(negative.denied,true);
 });
 
-test("산출하지 못한 폭은 차감 후에도 null이며 기본 GIS와 데모는 같은 0.3m 단회 차감 통과선을 쓴다",async()=>{
+test("산출하지 못한 폭은 차감 후에도 null이며 기본 GIS는 0.3m 단회 차감 통과선을 쓴다",async()=>{
   const {passLine}=await import("../web/js/ui/vehicle.js");
   assert.equal(passLine(2.5),2.8,"기본 GIS도 같은 단회 차감 통과선을 표시한다");
   assert.equal(demoPassLine(2.5),2.8);
@@ -281,6 +281,72 @@ function simpleMap(){
   return {map,sources,layers,frames};
 }
 
+async function publishedPhotoFixture(t){
+  const readJSON=path=>JSON.parse(readFileSync(new URL(path,import.meta.url),"utf8"));
+  const snapshot=readJSON("../web/demo-road-widths.json");
+  const features=readJSON("../web/data/segments.geojson").features;
+  const costs=readJSON("../web/data/route_vehicle.json");
+  const snapshotUrl="./demo-road-widths.json";
+  // 정적 배포의 API 404 → 저장 결과 로딩도 실제 store 검증을 통과시킨다.
+  const store=createRoadWidths({snapshotUrl,fetchImpl:async url=>url===snapshotUrl
+    ? {ok:true,json:async()=>snapshot} : {ok:false,status:404}});
+  t.after(()=>store.stop());
+  await store.start();
+  assert.equal(store.get("").source,"snapshot");
+  assert.equal(store.get("").connection,"online");
+  return {snapshot,features,costs,store};
+}
+
+test("발행된 사진 기준 폭은 현재 도로 폭과 일치하고 산출 실패를 성공 근거로 바꾸지 않는다",async t=>{
+  const {snapshot,features,store}=await publishedPhotoFixture(t);
+  const byId=new Map(features.map(feature=>[feature.properties.seg_uid,feature.properties]));
+  for(const item of snapshot.roads){
+    const properties=byId.get(item.road_id);
+    assert.ok(properties,`${item.road_id}의 현재 도로가 있어야 한다`);
+    for(const photo of item.observations)
+      assert.equal(photo.reference_width_m,properties.width_min_m,
+        `${photo.photo_id}의 분석 기준 폭이 현재 도로 폭과 다르면 재분석해야 한다`);
+    const result=photoWidthObservations(item.road_id,properties.width_min_m,store);
+    const estimated=item.observations.filter(photo=>photo.status==="estimated");
+    assert.equal(result.observations.length,estimated.length,`${item.road_id}: ${result.reason}`);
+    assert.equal(result.kind,estimated.length===item.observations.length ? "complete" : "incomplete");
+  }
+  const photos=snapshot.roads.flatMap(item=>item.observations);
+  for(const id of ["photo-4754","photo-4757"]){
+    const photo=photos.find(item=>item.photo_id===id);
+    assert.equal(photo?.status,"unavailable",`${id}의 기존 미산출 결과를 보존한다`);
+    assert.equal(photo.width_m,null);
+    assert.ok(photo.reason);
+  }
+  const targetId="DM-193292-283547-YR44",target=byId.get(targetId);
+  assert.equal(target.width_min_m,4.47);
+  const result=photoWidthObservations(targetId,target.width_min_m,store);
+  assert.equal(result.kind,"complete",result.reason);
+  assert.deepEqual(result.observations.map(photo=>photo.photo_id).sort(),["photo-4777","photo-4780"]);
+});
+
+test("현재 저장 사진을 켠 대인119 → 쭈꾸미잡스 자동 종점 경로가 두 차량 전폭에서 이어진다",async t=>{
+  const {features,costs,store}=await publishedPhotoFixture(t);
+  S.DATA={segRaw:features};S.map=simpleMap().map;routing.initRoute(costs);
+  const from={c:[126.914765,35.154579]},to={c:[126.926254,35.147614]};
+  for(const width of [2.41,2.5]){
+    const result=routing.computeRouteChoices(from,to,{edgePolicy:widthEdgePolicy(width,{photoStore:store})});
+    for(const name of ["fast","safe"]){
+      const route=result[name];
+      assert.equal(route.ok,true,`${width}m ${name}: ${route.code} ${route.reason}`);
+      assert.ok(route.meters>0);
+      assert.equal(route.access[1].selection,"nearest","직접 지정이나 입구 이동 없이 자동 도착점을 쓴다");
+      const arrival=route.features.at(-1).properties;
+      assert.equal(arrival.seg_uid,"DM-193292-283547-YR44");
+      assert.equal(arrival.demo_width_source,"photo");
+      assert.equal(arrival.demo_ai_complete,true);
+      assert.equal(arrival.demo_photo_count,2);
+      assert.equal(arrival.demo_manual_decision,null,"사람의 통행 허용 없이 사진 정책으로 연결한다");
+      assert.ok(arrival.demo_margin_m>=0);
+    }
+  }
+});
+
 test("실제 경로 계산은 AI 폭 부족 직선을 우회하며 거리 기준 경로와 기본 GIS 경로는 유지한다",()=>{
   const {features,costs,from,to}=graphFixture(),before=structuredClone({features,costs});
   S.map=simpleMap().map;routing.initRoute(costs);
@@ -307,187 +373,4 @@ test("AI 연결 실패로 차량 경로를 산출하지 못해도 거리 기준 
   assert.equal(result.vehicle.ok,false);
   assert.deepEqual(result.vehicle.features,[]);
   assert.equal(result.baseline.excludedMeters,0,"미확인을 폭 부족 거리로 집계하지 않는다");
-});
-async function setupController(t,{store=photoStore(),aiWidths=true,autoStart=false,demoEndpoints=false}={}){
-  const {JSDOM}=createRequire(import.meta.url)("jsdom");
-  const dom=new JSDOM('<!doctype html><body><div id="map"></div><div id="veh"><div class="veh-pick"></div></div><div id="tip"></div><div id="controls"></div><nav class="demo-stage-controls"><button data-demo-stage="overview">전체 도로</button><button data-demo-stage="routes">경로 비교</button></nav></body>',{url:"http://127.0.0.1:8000/demo.html"});
-  const previous={document:globalThis.document,location:globalThis.location};
-  globalThis.document=dom.window.document;globalThis.location=dom.window.location;
-  const rig=simpleMap();S.map=rig.map;S.VIEW={};
-  S.vehicle={id:"test-truck",label:"합성 시험 차량",width:vehicleWidth};
-  let fixture=graphFixture();
-  const {DETOUR_DEMO}=await import("../web/js/demo/route-comparison.js");
-  if(demoEndpoints){
-    const start=DETOUR_DEMO.from.c,end=DETOUR_DEMO.to.c;
-    const first=[start[0]+(end[0]-start[0])/3,start[1]+(end[1]-start[1])/3+.002];
-    const second=[start[0]+(end[0]-start[0])*2/3,start[1]+(end[1]-start[1])*2/3+.002];
-    const uid=DETOUR_DEMO.blockedUids[0],opened=DETOUR_DEMO.openedUids;
-    fixture={features:[line(uid,[start,end],100),line(opened[0],[start,first],70),
-      line(opened[1],[first,second],70),line(opened[2],[second,end],70)],
-      costs:{[uid]:{passable:1,cost:100},...Object.fromEntries(opened.map(id=>[id,{passable:1,cost:70}]))},
-      from:{c:start,roadC:start},to:{c:end,roadC:end}};
-    S.DATA={segRaw:fixture.features};
-  }
-  routing.initRoute(fixture.costs);
-  let places={from:fixture.from,to:fixture.to},view,lastRoute;
-  const refreshes=[];
-  const context={
-    refresh(options){
-      refreshes.push(options);lastRoute=view.compute(places);
-      dom.window.document.querySelector("#controls").innerHTML=view.controlsHTML();
-    },
-    setPoints(from,to){places={from,to};context.refresh();},
-  };
-  const {createDemoRouteView}=await import("../web/js/demo/controller.js");
-  view=createDemoRouteView(context,{widthDemo:true,aiWidths,roadWidthStore:store,autoStart});
-  view.start();
-  dom.window.document.querySelector("#controls").innerHTML=view.controlsHTML();
-  t.after(()=>{
-    rig.map.fire("remove");dom.window.close();
-    globalThis.document=previous.document;globalThis.location=previous.location;
-  });
-  return {...rig,...fixture,view,store,refreshes,w:dom.window,
-    find:selector=>dom.window.document.querySelector(selector),
-    route:()=>lastRoute,
-    featureIds:source=>(rig.sources.get(source)?.data?.features||[]).map(f=>f.properties.seg_uid)};
-}
-
-test("AI 체크는 처음부터 켜지고 사진 갱신이 화면 이동 없이 현재 경로를 다시 계산한다",async t=>{
-  const store=photoStore([road("direct",[observation("direct",required-.2)])]);
-  const ui=await setupController(t,{store});
-  assert.equal(ui.find("#demo-ai-widths")?.checked,true);
-  const overview=ui.sources.get("demo-overview").data.features;
-  assert.equal(overview.find(f=>f.properties.seg_uid==="direct").properties.demo_width_source,"photo");
-  ui.view.handleAction("routes");
-  assert.deepEqual(ui.featureIds("compare-vehicle"),["detour"]);
-  assert.deepEqual(ui.featureIds("compare-baseline"),["direct"]);
-  const framesBefore=ui.frames.length;
-  store.publish([road("direct",[observation("direct",required+.8)])]);
-  assert.deepEqual(ui.refreshes.at(-1),{frame:false});
-  assert.deepEqual(ui.featureIds("compare-vehicle"),["direct"]);
-  assert.equal(ui.frames.length,framesBefore);
-  store.publish([], {connection:"unavailable"});
-  assert.deepEqual(ui.featureIds("compare-vehicle"),[]);
-  assert.deepEqual(ui.featureIds("compare-baseline"),["direct"]);
-});
-
-test("저장된 분석 결과도 같은 폭 조건으로 경로를 계산하고 저장 시각과 출처를 표시한다",async t=>{
-  const live=photoStore([road("direct",[observation("direct",required-.2)])]);
-  const store={...live,get:uid=>({...live.get(uid),source:"snapshot",snapshotCapturedAt:"2026-09-29T04:50:48Z"})};
-  const ui=await setupController(t,{store});
-  assert.match(ui.find(".demo-ai-status").textContent,/저장된 AI 분석 결과.*2026.*실시간 분석 아님/);
-  ui.view.handleAction("routes");
-  assert.deepEqual(ui.featureIds("compare-vehicle"),["detour"]);
-  ui.find("#demo-width-value").value="2";
-  ui.find("#demo-width-value").dispatchEvent(new ui.w.Event("input",{bubbles:true}));
-  // 2.6m 사진은 0.3m 단회 차감 후 2m 차량에 여유 0.3m 노랑이다. 노랑 100m×2 보다 초록 141m 우회가 점수가 낮다.
-  assert.deepEqual(ui.featureIds("compare-vehicle"),["detour"]);
-  ui.find("#demo-width-value").value="1.5";
-  ui.find("#demo-width-value").dispatchEvent(new ui.w.Event("input",{bubbles:true}));
-  assert.deepEqual(ui.featureIds("compare-vehicle"),["direct"],"여유가 0.3m 를 넘어 초록이 되면 직선이 복귀한다");
-  assert.match(ui.find(".demo-ai-status").textContent,/저장된 AI 분석 결과/);
-});
-
-test("AI 선택 해제는 GIS 비교로 바꾸고 다시 켜면 같은 사진 근거를 적용한다",async t=>{
-  const store=photoStore([road("direct",[observation("direct",required-.2)])]);
-  const ui=await setupController(t,{store});
-  ui.view.handleAction("routes");
-  assert.deepEqual(ui.featureIds("compare-vehicle"),["detour"]);
-  ui.find("#demo-ai-widths").click();
-  assert.equal(ui.find("#demo-ai-widths").checked,false);
-  assert.deepEqual(ui.featureIds("compare-vehicle"),["direct"]);
-  assert.equal(ui.sources.get("compare-vehicle").data.features[0].properties.demo_width_source,"gis");
-  ui.find("#demo-ai-widths").click();
-  assert.deepEqual(ui.featureIds("compare-vehicle"),["detour"]);
-});
-
-test("새 AI 모드의 기본 출발·도착 시연에는 고정 서쪽 차단 가정이 남지 않는다",async t=>{
-  const ui=await setupController(t,{autoStart:true,demoEndpoints:true});
-  ui.view.handleAction("routes");
-  const direct=ui.features[0].properties.seg_uid;
-  assert.deepEqual(ui.featureIds("compare-vehicle"),[direct]);
-  ui.find("#demo-ai-widths").click();
-  assert.deepEqual(ui.featureIds("compare-vehicle"),[direct],"AI를 꺼도 GIS만 비교하고 옛 차단 가정을 되살리지 않는다");
-  assert.doesNotMatch(ui.view.controlsHTML(),/서쪽 차단/);
-});
-
-test("AI 연결을 사용하지 않는 폭 데모는 GIS로 비교하고 예시 재선택에도 고정 차단을 넣지 않는다",async t=>{
-  const {DETOUR_DEMO}=await import("../web/js/demo/route-comparison.js");
-  const direct=DETOUR_DEMO.blockedUids[0];
-  const store=photoStore([road(direct,[observation(direct,required-.2)])]);
-  const ui=await setupController(t,{store,aiWidths:false,autoStart:true,demoEndpoints:true});
-  assert.equal(ui.find("#demo-ai-widths"),null);
-  assert.equal(store.listenerCount,0,"AI를 연결하지 않은 폭 시연은 사진 상태를 구독하지 않는다");
-  for(const action of ["routes","demo"]){
-    ui.view.handleAction(action);
-    assert.deepEqual(ui.featureIds("compare-vehicle"),[direct],"GIS 폭이 충분하면 서쪽 최단 경로를 유지한다");
-    assert.deepEqual(ui.featureIds("compare-baseline"),[direct]);
-    const p=ui.sources.get("compare-baseline").data.features[0].properties;
-    assert.equal(p.demo_verdict,"clear","사용하지 않는 AI 사진의 폭 부족도 적용하지 않는다");
-    assert.equal(p.demo_width_source,"gis");
-    assert.equal(p.demo_ai_enabled,false);
-    assert.doesNotMatch(ui.view.controlsHTML(),/서쪽 차단|CCTV 판정 가정|demo-off/);
-    assert.ok(ui.sources.get("compare-points").data.features.every(f=>!/통행 불가 가정/.test(f.properties.label)));
-  }
-});
-
-test("지도 해제 후 사진 알림은 폐기한 데모를 다시 그리지 않는다",async t=>{
-  const store=photoStore();
-  const ui=await setupController(t,{store});
-  assert.ok(store.listenerCount>0);
-  ui.map.fire("remove");
-  assert.equal(store.listenerCount,0);
-  const refreshCount=ui.refreshes.length;
-  store.publish([road("direct",[observation("direct",required-.2)])]);
-  assert.equal(ui.refreshes.length,refreshCount);
-});
-function hoverRoad(ui,source,layer,uid){
-  const feature=ui.sources.get(source).data.features.find(f=>f.properties.seg_uid===uid);
-  assert.ok(feature,`${source}에 ${uid}가 표시돼 있어야 한다`);
-  ui.map.fire(`mousemove:${layer}`,{features:[feature],point:{x:30,y:30}});
-  const tip=ui.find("#tip");
-  assert.equal(tip.style.display,"block");
-  return tip;
-}
-const tipValue=(tip,label)=>[...tip.querySelectorAll("dt")]
-  .find(term=>term.textContent===label)?.nextElementSibling?.textContent;
-
-test("전체 지도와 경로의 열린 정보창은 AI 갱신 후에도 유지되고 새 사진 폭·근거를 표시한다",async t=>{
-  const store=photoStore([road("direct",[observation("direct",required+.8,{photoId:"north"})])]);
-  const ui=await setupController(t,{store});
-  let tip=hoverRoad(ui,"demo-overview","demo-overview-line","direct");
-  assert.equal(tipValue(tip,"비교 근거 사진 폭"),(required+.8).toFixed(2)+" m");
-  assert.equal(tipValue(tip,"사진 방향"),"north");
-  assert.equal(tipValue(tip,"단회 차감"),"0.30 m");
-  assert.equal(tipValue(tip,"차감 후 비교 폭"),"3.30 m");
-  assert.equal(tipValue(tip,"차량 전폭"),"2.500 m");
-  assert.equal(tipValue(tip,"차량 통과선"),"2.800 m");
-  assert.match(ui.find(".demo-width-basis").textContent,/0\.30 m 단회 차감.*2\.800 m/);
-  assert.doesNotMatch(ui.find(".demo-width-basis").textContent,/가산|0\.50/);
-  store.publish([road("direct",[observation("direct",required+.6,{photoId:"south"})])]);
-  assert.equal(tip.style.display,"block","전체 지도 정보창을 닫지 않는다");
-  assert.equal(tipValue(tip,"비교 근거 사진 폭"),(required+.6).toFixed(2)+" m");
-  assert.equal(tipValue(tip,"사진 방향"),"south");
-
-  ui.view.handleAction("routes");
-  tip=hoverRoad(ui,"compare-verdicts","compare-verdicts-line","direct");
-  store.publish([road("direct",[observation("direct",required-.2,{photoId:"updated"})])]);
-  assert.equal(tip.style.display,"block","거리 기준 경로에 남은 도로의 정보창을 유지한다");
-  assert.equal(tipValue(tip,"비교 근거 사진 폭"),(required-.2).toFixed(2)+" m");
-  assert.equal(tipValue(tip,"사진 방향"),"updated");
-  assert.equal(tipValue(tip,"차감 후 비교 폭"),"2.30 m");
-  assert.equal(tipValue(tip,"잔여 여유"),"−0.20 m");
-  assert.match(tip.textContent,/폭 부족/);
-  assert.deepEqual(ui.featureIds("compare-vehicle"),["detour"]);
-});
-
-test("AI 갱신으로 두 표시 경로에서 사라진 도로의 열린 정보창은 닫는다",async t=>{
-  const store=photoStore([road("direct",[observation("direct",required-.2)])]);
-  const ui=await setupController(t,{store});
-  ui.view.handleAction("routes");
-  const tip=hoverRoad(ui,"compare-verdicts","compare-verdicts-line","detour");
-  store.publish([road("direct",[observation("direct",required+.8)])]);
-  assert.deepEqual(ui.featureIds("compare-baseline"),["direct"]);
-  assert.deepEqual(ui.featureIds("compare-vehicle"),["direct"]);
-  assert.equal(tip.style.display,"none");
 });

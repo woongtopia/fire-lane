@@ -47,20 +47,6 @@ def _source(root: Path) -> Path:
     return web
 
 
-def _add_demo(web: Path) -> None:
-    (web / "demo.html").write_text(
-        '<!doctype html><link href="./style.css?v=BUILD" rel="stylesheet">'
-        '<link href="./demo.css?v=BUILD" rel="stylesheet">'
-        '<body><script src="./config.js?v=BUILD"></script>'
-        '<script type="module" src="./js/demo/main.js?v=BUILD"></script></body>',
-        encoding="utf-8",
-    )
-    (web / "demo.css").write_text("/* separate demo */", encoding="utf-8")
-    demo = web / "js" / "demo"
-    demo.mkdir()
-    (demo / "main.js").write_text('import "../data.js";\n', encoding="utf-8")
-
-
 def test_stage_copies_only_map_runtime_and_adds_review_identity(tmp_path: Path):
     source = _source(tmp_path)
     output = tmp_path / "site"
@@ -100,53 +86,21 @@ def test_stage_copies_only_map_runtime_and_adds_review_identity(tmp_path: Path):
     }
 
 
-def test_stage_versions_both_entries_and_keeps_demo_styles_separate(tmp_path: Path):
+def test_stage_does_not_modify_the_source_entry(tmp_path: Path):
     source = _source(tmp_path)
-    _add_demo(source)
-    before = {name: (source / name).read_bytes() for name in ("index.html", "demo.html")}
+    before = (source / "index.html").read_bytes()
     deployed = datetime(2026, 9, 22, 1, 2, 3, tzinfo=UTC)
 
     for revision in ("a" * 40, "b" * 40):
         output = tmp_path / f"site-{revision[0]}"
         stage(source, output, revision, deployed)
         index = (output / "index.html").read_text(encoding="utf-8")
-        demo = (output / "demo.html").read_text(encoding="utf-8")
         assert f"./js/{revision}/main.js" in index
-        assert "demo.css" not in index
-        assert f"./js/{revision}/demo/main.js" in demo
-        assert f"./demo.css?v={revision}" in demo
-        assert "?v=BUILD" not in demo
-        assert "개발·검수용" in demo
-        assert "2026-09-22 01:02 UTC" in demo
-        assert (output / "demo.css").read_bytes() == (source / "demo.css").read_bytes()
-        assert (output / "js" / revision / "demo" / "main.js").is_file()
+        assert "?v=BUILD" not in index
+        assert "2026-09-22 01:02 UTC" in index
         assert (output / "js" / revision / "data.js").is_file()
-        assert not (output / "js" / "demo").exists()
 
-    assert {name: (source / name).read_bytes() for name in before} == before
-
-
-@pytest.mark.parametrize("missing", ["demo.html", "demo.css"])
-def test_stage_rejects_an_incomplete_demo_set(tmp_path: Path, missing: str):
-    source = _source(tmp_path)
-    _add_demo(source)
-    (source / missing).unlink()
-    with pytest.raises(ValueError, match=f"incomplete demo file set: {missing}"):
-        stage(source, tmp_path / "site", "abcdef1", datetime.now(UTC))
-
-
-def test_stage_requires_the_demo_entry_to_be_versioned(tmp_path: Path):
-    source = _source(tmp_path)
-    _add_demo(source)
-    demo_path = source / "demo.html"
-    demo_path.write_text(
-        demo_path.read_text(encoding="utf-8").replace(
-            "./js/demo/main.js?v=BUILD", "./js/demo/main.js"
-        ),
-        encoding="utf-8",
-    )
-    with pytest.raises(ValueError, match=r"web/demo\.html has no versioned JavaScript module entry"):
-        stage(source, tmp_path / "site", "abcdef1", datetime.now(UTC))
+    assert (source / "index.html").read_bytes() == before
 
 
 def test_stage_refuses_to_replace_the_source(tmp_path: Path):
@@ -193,7 +147,6 @@ def test_stage_keeps_production_bytes_and_isolates_the_dev_map(tmp_path: Path):
     source_root.mkdir()
     production = _source(production_root)
     source = _source(source_root)
-    _add_demo(source)
     (production / "config.js").write_text("window.CHANNEL = 'main';", encoding="utf-8")
     (source / "config.js").write_text("window.CHANNEL = 'dev';", encoding="utf-8")
     (production / "data" / "view.json").write_text(
@@ -227,8 +180,6 @@ def test_stage_keeps_production_bytes_and_isolates_the_dev_map(tmp_path: Path):
     ).read_bytes()
     assert "개발·검수용" not in (production / "index.html").read_text(encoding="utf-8")
     assert "개발·검수용" in (output / "index.html").read_text(encoding="utf-8")
-    assert "개발·검수용" in (output / "demo.html").read_text(encoding="utf-8")
-    assert not (production / "demo.html").exists()
     assert not (output / "old.txt").exists()
     assert not (output / "proposal.html").exists()
     assert not (output / "proposal.docx").exists()
@@ -493,10 +444,9 @@ def test_current_site_runtime_references_survive_staging(tmp_path: Path):
     source = ROOT / "web"
     output = tmp_path / "dev"
     stage(source, output, "abcdef1234567890", datetime.now(UTC))
-    for page in ("index.html", "demo.html"):
-        html = (output / page).read_text(encoding="utf-8")
-        for ref in re.findall(r'(?:href|src)="(\./[^"?#]+)(?:[?#][^"]*)?"', html):
-            assert (output / ref).exists(), f"{page}: missing {ref}"
+    html = (output / "index.html").read_text(encoding="utf-8")
+    for ref in re.findall(r'(?:href|src)="(\./[^"?#]+)(?:[?#][^"]*)?"', html):
+        assert (output / ref).exists(), f"index.html: missing {ref}"
     for asset in ("roi-photo.css", "vehicle-assessment.css", "cctv-photos.css", "demo-photo-sites.json",
                   "demo-road-photos.json", "demo-road-widths.json"):
         assert (output / asset).read_bytes() == (source / asset).read_bytes()
@@ -517,16 +467,13 @@ def test_current_site_runtime_references_survive_staging(tmp_path: Path):
     ("roi-photo.css", "index.html"),
     ("vehicle-assessment.css", "index.html"),
     ("cctv-photos.css", "index.html"),
-    ("cctv-photos.css", "demo.html"),
-    ("demo-photo-sites.json", "js/demo/main.js"),
     ("demo-photo-sites.json", "js/ui/cctv-photo-support.js"),
-    ("demo-road-photos.json", "js/demo/main.js"),
+    ("demo-road-photos.json", "js/demo/road-widths.js"),
     ("demo-road-photos.json", "js/ui/cctv-photo-support.js"),
     ("demo-road-widths.json", "js/demo/road-widths.js"),
 ])
 def test_stage_rejects_referenced_photo_asset_missing_from_source(tmp_path, asset, consumer):
     source = _source(tmp_path)
-    _add_demo(source)
     path = source / consumer
     path.parent.mkdir(parents=True, exist_ok=True)
     reference = f'\n<link href="./{asset}" rel="stylesheet">' if asset.endswith(".css") else (

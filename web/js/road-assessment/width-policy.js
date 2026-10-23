@@ -75,6 +75,7 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null}={}){
       demo_effective_verdict:effectiveVerdict,demo_effective_weight:effectiveWeight,
       demo_manual_decision:judgment?.decision ?? null,demo_manual_reason:judgment?.reason ?? null,
       demo_manual_id:judgment?.id ?? null,demo_manual_expires_at:judgment?.expiresAt ?? null,
+      demo_manual_validity:judgment?.validity ?? "deadline",
       demo_required_width_m:required,demo_reason:reason,
       demo_vehicle_width_m:required != null ? width : null,
       demo_width_deduction_m:effective != null ? WIDTH_DEDUCTION_M : null,
@@ -103,7 +104,7 @@ export function evaluateWidthOverview(features,width,options){
 export function widthTooltipHTML(p){
   const verdict = p.demo_verdict || "unknown";
   return `<div class="id">${esc(p.road_name || "도로명 없음")}</div>
-    ${p.demo_manual_decision ? `<div class="basis-v"><b>사람 판단: ${p.demo_manual_decision === "passable" ? "통행 가능 · 후보 포함(회색 가중치)" : "통행 불가 · 경로 제외"}</b><br>${esc(p.demo_manual_reason)}<br>종료: ${esc(new Date(p.demo_manual_expires_at).toLocaleString("ko-KR"))} · 이 탭의 시연</div>` : ""}
+    ${p.demo_manual_decision ? `<div class="basis-v"><b>사람 판단: ${p.demo_manual_decision === "passable" ? "통행 가능 · 후보 포함(회색 가중치)" : "통행 불가 · 경로 제외"}</b><br>${esc(p.demo_manual_reason)}<br>${p.demo_manual_validity === "session" ? "이 탭에서 유지 · 초기화 또는 근거 변경 시 해제" : `종료: ${esc(new Date(p.demo_manual_expires_at).toLocaleString("ko-KR"))} · 이 탭의 시연`}</div>` : ""}
     <div class="vd" style="color:rgb(${vColor(verdict)})">${p.demo_manual_decision ? "원본 폭 비교: " : ""}${labels[verdict]} · 시연</div>
     <dl><dt>${p.width_src === "field" ? "실측 도로 폭" : "도면 도로 폭"}</dt><dd>${Number.isFinite(p.width_min_m) ? p.width_min_m.toFixed(2)+" m" : "—"}</dd>
     ${p.demo_width_source === "photo" ? `<dt>비교 근거 사진 폭</dt><dd>${p.demo_effective_width_m.toFixed(2)} m</dd><dt>사진 방향</dt><dd>${esc(p.demo_photo_label || "연결 사진")}</dd>` : ""}

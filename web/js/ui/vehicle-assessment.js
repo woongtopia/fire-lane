@@ -35,7 +35,7 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
         <p>안전 경로 가중치: 초록 ×${STATUS_WEIGHT.clear} · 노랑 ×${STATUS_WEIGHT.needs_cv} · 회색 ×${STATUS_WEIGHT.unknown}<br>
         표시 거리는 실제 도로 길이입니다.</p></details>
       <div class="vehicle-assessment-counts" aria-live="polite"></div>
-      <p class="vehicle-assessment-review">CCTV 사진의 ‘통행 판단’에서 이 탭에 임시 저장하고 경로에 반영할 수 있습니다. 기한·사진 근거·차량 조건이 바뀌면 적용을 해제합니다.</p>
+      <p class="vehicle-assessment-review">CCTV 사진에서 통행 가능/불가를 선택하면 이 탭에 바로 저장하고 경로에 반영합니다. 초기화하거나 사진 근거·차량 조건이 바뀌면 적용을 해제합니다.</p>
       <p class="vehicle-assessment-note">사진 AI 원본 추정 폭은 보존합니다. 사진 밖의 도로·회전 조건·현장 통행은 미검증입니다.</p>`;
     // 차종 제원 로드가 #veh 내부를 다시 그려도 비교 패널을 보존한다.
     host.after(controls);

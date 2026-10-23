@@ -21,6 +21,7 @@ const {bindMarkerPopups} = await import("../web/js/layers/markers.js");
 const {createCctvPhotoSupport} = await import("../web/js/ui/cctv-photo-support.js");
 const {createRoutePhotos} = await import("../web/js/ui/route-photos.js");
 const {setOrthoValidation} = await import("../web/js/ui/ortho-validation.js");
+const {readSession,saveSession} = await import("../web/js/api-client.js");
 
 function setup(t,{entry="index",fetcher=async () => ({ok:true,json:async () => manifest}),
   roadFetcher=async () => ({ok:true,json:async () => roadManifest}),supportOptions={}}={}){
@@ -1096,6 +1097,26 @@ test("사진 지원 종료 뒤 늦은 목록·새 구독은 카탈로그 통지�
 });
 
 for(const entry of ["index","demo"]){
+  test(`${entry}: 사진창은 지도의 선택 CCTV 아이콘을 받아 현재 지점 설명과 함께 표시한다`,async t=>{
+    const iconRequests=[],selectedIconUrl="./assets/cctv-selected-fixture.png";
+    const ui=setup(t,{entry,supportOptions:{getCctvIconUrl(options){
+      iconRequests.push(options);return selectedIconUrl;
+    }}});
+    await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+    assert.deepEqual(iconRequests,[{selected:true}],"지도와 같은 선택 상태 아이콘을 요청한다");
+    for(const group of manifest.groups){
+      ui.fire("m-cctv-sign",{cctv_site_id:group.siteId});
+      const icon=ui.find("img.cctv-photo-camera");
+      assert.ok(icon,"사진창 헤더에 선택된 CCTV 아이콘이 있다");
+      assert.equal(icon.src,new URL(selectedIconUrl,ui.w.location.href).href);
+      assert.equal(icon.alt,"선택된 CCTV");
+      assert.equal(icon.hidden,false);
+      assert.equal(ui.find(".cctv-photo-site").textContent,group.label);
+    }
+    ui.find(".cctv-photo-info-toggle").click();
+    assert.equal(ui.find(".cctv-photo-info").hidden,false,"아이콘이 표시돼도 정보 버튼을 사용할 수 있다");
+  });
+
   test(`${entry}: CCTV 표지판·3D 마커는 같은 공개 사진을 열고 미등록 시설 정보는 유지한다`,async t => {
     const ui=setup(t,{entry});
     await Promise.all([ui.photos.ready,ui.photos.roadReady]);
@@ -1733,3 +1754,162 @@ test(`${focusMode}: 도로 길이와 이전 확대에 관계없이 주변을 보
   assert.equal(ui.flights.at(-1).zoom,18,"지도의 최소 줌이 더 높으면 그 제한을 따른다");
 });
 }
+
+const sharedTick=()=>new Promise(resolve=>setImmediate(resolve));
+const sharedDeferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
+const sharedPhoto=(siteId=manifest.groups[0].siteId,extra={})=>({photoId:"shared-a",version:1,siteId,shared:true,
+  url:"/api/v1/photos/shared-a/content",roadId:segments[0].properties.seg_uid,label:"공유 사진",capturedAt:"2026-10-23",
+  maskingStatus:"masked",privacyReviewRef:"가림 확인",...extra});
+function sharedStub(overrides={}){
+  const calls={list:[],save:[],source:[],released:[],reset:0,destroy:0},listeners=new Set();
+  const api={storage:()=>document.defaultView.sessionStorage,session:()=>readSession(document.defaultView.sessionStorage),
+    async list(siteId){calls.list.push(siteId);return [];},
+    async save(input){calls.save.push(input);return {ok:true,photo:sharedPhoto(input.siteId),message:"공유 저장 완료"};},
+    async loadSource(photo){calls.source.push(photo);return {url:`blob:${photo.photoId}`,release:()=>calls.released.push(photo.photoId)};},
+    async analyze(){return {status:"queued"};},reset(){calls.reset++;},destroy(){calls.destroy++;},
+    subscribeAnalysis(listener){listeners.add(listener);return()=>listeners.delete(listener);},...overrides};
+  return {api,calls,emit:value=>{for(const listener of listeners)listener(value);}};
+}
+function sharedLogin(ui){saveSession({token:"test-ui-token",dataset:"real"},ui.w.sessionStorage);}
+function fillSharedEditor(ui,{photo=true}={}){
+  const input=name=>ui.find(`.cctv-photo-editor [name="${name}"]`);
+  input("label").value="새 현장 사진";input("roadId").value=segments[0].properties.seg_uid;
+  input("maskingStatus").value="masked";input("privacyReviewRef").value="얼굴·번호 가림 확인";
+  if(photo){Object.defineProperty(input("file"),"files",{configurable:true,value:[new ui.w.File(["image"],"road.jpg",{type:"image/jpeg"})]});
+    input("file").dispatchEvent(new ui.w.Event("change"));}
+  ui.find(".cctv-photo-editor-form").dispatchEvent(new ui.w.Event("submit",{bubbles:true,cancelable:true}));
+}
+
+test("사진 없는 실제 CCTV에도 등록 버튼을 제공하며 연결 입력 없이 저장 사진을 조회한다",async t=>{
+  const rig=sharedStub(),ui=setup(t,{supportOptions:{sharedApi:rig.api}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.fire("m-cctv-sign",siteWithoutPhotos.properties);
+  assert.equal(ui.find("dialog").open,true);assert.equal(ui.popups.length,0);
+  assert.equal(ui.photos.getSelectedSiteId(),siteWithoutPhotos.properties.cctv_site_id);
+  assert.equal(ui.find('[data-photo-manage="connect"]'),null);assert.equal(rig.calls.list.length,1);
+  ui.find('[data-photo-manage="add"]').click();
+  assert.equal(ui.find(".cctv-photo-editor").hidden,false);
+  assert.equal(ui.find(".cctv-photo-editor-title").textContent,"사진 등록");
+  ui.fire("m-cctv-sign",{cctv_site_id:"unknown-camera"});
+  assert.equal(ui.photos.getCatalog().groups.some(group=>group.siteId==="unknown-camera"),false);
+});
+
+test("서버 인증 연결은 사진창에 토큰 입력을 만들지 않고 브라우저 저장소를 변경하지 않는다",async t=>{
+  const events=[],rig=sharedStub(),ui=setup(t,{supportOptions:{sharedApi:rig.api,onAnalysisChange:event=>events.push(event)}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.fire("m-cctv-sign",siteWithoutPhotos.properties);await sharedTick();
+  assert.equal(ui.find(".api-token-form"),null);assert.equal(readSession(ui.w.sessionStorage),null);
+  assert.equal(ui.w.localStorage.length,0);assert.deepEqual(rig.calls.list,[siteWithoutPhotos.properties.cctv_site_id]);
+  assert.equal(rig.calls.reset,0);assert.deepEqual(events,[]);
+});
+
+test("DB에 저장된 배포 사진 수정본은 새 카탈로그에서 원본을 대체하며 저장 ID를 유지한다",async t=>{
+  const group=manifest.groups[0],original=group.photos[0];
+  const stored=sharedPhoto(group.siteId,{sourcePhotoRef:original.url.replace(/^\.\//,""),version:3,label:"수정한 설명"});
+  const rig=sharedStub({list:async()=>[stored]}),ui=setup(t,{supportOptions:{sharedApi:rig.api}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);ui.fire("m-cctv-sign",{cctv_site_id:group.siteId});await sharedTick();
+  const photos=ui.photos.getCatalog().groups.find(item=>item.siteId===group.siteId).photos;
+  assert.equal(photos.length,group.photos.length);assert.equal(photos[0].photoId,stored.photoId);
+  assert.equal(photos[0].viewBearingDeg,original.viewBearingDeg,"기존 촬영 방향을 보존한다");
+  assert.equal(photos.filter(photo=>photo.url===original.url).length,0);
+  ui.photos.openSite(group.siteId);
+  assert.equal(ui.find('[data-photo-manage="edit"]'),null,"화면에는 사진 수정 버튼이 없다(2026-10-23 제거)");
+  assert.equal(rig.calls.save.length,0);
+});
+
+test("경로에서 선택한 배포 사진이 DB 수정본으로 바뀌어도 같은 원본 한 장만 유지한다",async t=>{
+  const group=manifest.groups[0],original=group.photos[0],gate=sharedDeferred();
+  const stored=sharedPhoto(group.siteId,{sourcePhotoRef:original.url.replace(/^\.\//,""),version:2});
+  const rig=sharedStub({list:()=>gate.promise}),ui=setup(t,{supportOptions:{sharedApi:rig.api}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.photos.openSite(group.siteId,{photoUrls:[original.url],scopeLabel:"현재 경로"});
+  gate.resolve([stored,sharedPhoto(group.siteId,{photoId:"other",url:"/api/v1/photos/other/content"})]);await sharedTick();
+  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 1");
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:shared-a");
+  assert.equal(ui.find(".cctv-photo-scope").textContent,"현재 경로");
+});
+
+test("공유 사진 조회는 배포 사진을 보존하고 인증 발급 이미지·도로를 연결하며 닫을 때 해제한다",async t=>{
+  const site=siteWithoutPhotos.properties.cctv_site_id,photo=sharedPhoto(site),rig=sharedStub({list:async()=>[photo]});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});await Promise.all([ui.photos.ready,ui.photos.roadReady]);sharedLogin(ui);
+  ui.fire("m-cctv-sign",siteWithoutPhotos.properties);const flights=ui.flights.length;await sharedTick();
+  assert.equal(ui.flights.length,flights,"비동기 목록은 지도를 다시 움직이지 않는다");
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:shared-a");assertRoadFilter(ui,photo.roadId);
+  assert.equal(ui.photos.getCatalog().groups.find(group=>group.siteId===manifest.groups[0].siteId).photos.length,manifest.groups[0].photos.length);
+  assert.equal(ui.find('[data-photo-manage="add"]').getAttribute("aria-label"),"사진 등록");
+  assert.equal(ui.find('[data-photo-manage="edit"]'),null);
+  ui.find(".cctv-photo-close").click();assert.deepEqual(rig.calls.released,["shared-a"]);
+});
+
+test("공유 저장과 분석 사건은 경로 갱신에 전달하고 대기 목록이 새 저장 버전을 덮지 않는다",async t=>{
+  const list=sharedDeferred(),site=siteWithoutPhotos.properties.cctv_site_id,events=[];
+  const rig=sharedStub({list:()=>list.promise,save:async()=>({ok:true,photo:sharedPhoto(site,{version:2}),message:"공유 저장 완료"})});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api,onAnalysisChange:event=>events.push(event)}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);sharedLogin(ui);ui.fire("m-cctv-sign",siteWithoutPhotos.properties);
+  ui.find('[data-photo-manage="add"]').click();fillSharedEditor(ui);await sharedTick();
+  assert.equal(events[0].type,"saved");assert.match(ui.find(".cctv-photo-editor-feedback").textContent,/공유 저장 완료/);
+  list.resolve([sharedPhoto(site)]);await sharedTick();
+  assert.equal(ui.photos.getCatalog().groups.find(group=>group.siteId===site).photos[0].version,2);
+  rig.emit({photo:sharedPhoto(site,{version:2}),analysis:{status:"failed"}});
+  assert.equal(events.at(-1).analysis.status,"failed");
+  assert.match(ui.find(".cctv-photo-management-status").textContent,/사진은 저장되어 있습니다/);
+});
+
+test("다른 CCTV로 이동한 뒤 저장·목록·이미지 응답은 선택 지점과 새 편집을 바꾸지 않는다",async t=>{
+  const list=sharedDeferred(),save=sharedDeferred(),image=sharedDeferred(),first=siteWithoutPhotos.properties.cctv_site_id;
+  const rig=sharedStub({list:site=>site===first ? list.promise : Promise.resolve([]),save:()=>save.promise,loadSource:()=>image.promise});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});await Promise.all([ui.photos.ready,ui.photos.roadReady]);sharedLogin(ui);
+  ui.fire("m-cctv-sign",siteWithoutPhotos.properties);ui.find('[data-photo-manage="add"]').click();fillSharedEditor(ui);
+  const next=manifest.groups[0];ui.fire("m-cctv-sign",{cctv_site_id:next.siteId});ui.find('[data-photo-manage="add"]').click();
+  ui.find('.cctv-photo-editor [name="label"]').value="다음 지점 편집 중";
+  save.resolve({ok:true,photo:sharedPhoto(first),message:"이전 지점 저장"});list.resolve([]);await sharedTick();
+  assert.equal(ui.photos.getSelectedSiteId(),next.siteId);assert.equal(ui.find('.cctv-photo-editor [name="label"]').value,"다음 지점 편집 중");
+  assert.equal(ui.find(".cctv-photo-editor-feedback").textContent,"");
+  ui.fire("m-cctv-sign",siteWithoutPhotos.properties);await sharedTick();
+  ui.fire("m-cctv-sign",{cctv_site_id:next.siteId});let released=0;
+  image.resolve({url:"blob:late-image",release:()=>released++});await sharedTick();
+  assert.equal(released,1);assert.notEqual(ui.find(".cctv-photo-image").src,"blob:late-image");
+});
+
+test("공유 API 없음과 저장 충돌은 성공으로 표시하지 않고 사용자가 수정할 입력을 유지한다",async t=>{
+  const site=manifest.groups[0].siteId,photo=sharedPhoto(site),rig=sharedStub({list:async()=>{throw Object.assign(new Error("없음"),{status:404});},
+    save:async()=>{throw Object.assign(new Error("충돌"),{status:409});}});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});await Promise.all([ui.photos.ready,ui.photos.roadReady]);sharedLogin(ui);
+  ui.fire("m-cctv-sign",{cctv_site_id:site});await sharedTick();assert.match(ui.find(".cctv-photo-management-status").textContent,/API.*HTTP 404/);
+  ui.find('[data-photo-manage="add"]').click();assert.equal(ui.find(".cctv-photo-editor-title").textContent,"사진 등록");
+  fillSharedEditor(ui);await sharedTick();
+  assert.match(ui.find(".cctv-photo-editor-feedback").textContent,/다른 사용자가 사진을 수정/);
+  assert.equal(ui.find(".cctv-photo-editor fieldset").disabled,false);
+  assert.equal(ui.photos.getCatalog().groups.find(group=>group.siteId===site).photos.some(item=>item.photoId===photo.photoId),false);
+});
+
+test("경로 범위에서 공유 목록이 늦게 도착해도 지정한 사진 밖으로 갤러리를 확장하지 않는다",async t=>{
+  const group=manifest.groups[0],gate=sharedDeferred(),rig=sharedStub({list:()=>gate.promise});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});await Promise.all([ui.photos.ready,ui.photos.roadReady]);sharedLogin(ui);
+  ui.photos.openSite(group.siteId,{photoUrls:[group.photos[0].url],scopeLabel:"현재 경로"});
+  gate.resolve([sharedPhoto(group.siteId)]);await sharedTick();
+  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 1");
+  assert.equal(ui.find(".cctv-photo-image").src,new URL(group.photos[0].url,ui.w.location.href).href);
+  assert.equal(ui.find(".cctv-photo-scope").textContent,"현재 경로");
+});
+
+test("공유 관리 초기화가 공개 사진·도로 자료의 로딩 완료를 앞당기지 않는다",async t=>{
+  const gate=sharedDeferred(),rig=sharedStub(),ui=setup(t,{fetcher:()=>gate.promise,supportOptions:{sharedApi:rig.api}});
+  await ui.photos.roadReady;assert.equal(ui.photos.getCatalog().status,"loading");
+  ui.fire("m-cctv-sign",siteWithoutPhotos.properties);assert.equal(ui.photos.getCatalog().status,"loading");
+  gate.resolve({ok:true,json:async()=>manifest});await ui.photos.ready;
+  assert.equal(ui.photos.getCatalog().status,"ready");
+});
+
+test("경로 목록의 사진 없는 CCTV도 관리창을 열고 다른 도로의 기존 사진을 섞지 않는다",async t=>{
+  const rig=sharedStub({list:async site=>[sharedPhoto(site)]}),ui=setup(t,{supportOptions:{sharedApi:rig.api}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);sharedLogin(ui);
+  for(const siteId of [siteWithoutPhotos.properties.cctv_site_id,manifest.groups[0].siteId]){
+    assert.equal(ui.photos.locateSite(siteId),true);await sharedTick();
+    assert.equal(ui.find("dialog").open,true);assert.equal(ui.photos.getSelectedSiteId(),siteId);
+    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 0장");assert.equal(ui.find(".cctv-photo-image"),null);
+    assert.equal(ui.find(".cctv-photo-scope").textContent,"추천 경로 · 연결 사진 없음");
+    ui.find('[data-photo-manage="add"]').click();assert.equal(ui.find(".cctv-photo-editor").hidden,false);
+    ui.photos.closeScopedPhotos();assert.equal(ui.find("dialog").open,false);assert.equal(ui.photos.getSelectedSiteId(),null);
+  }
+});

@@ -16,7 +16,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ("index.html", "style.css", "config.js")
-DEMO_FILES = ("demo.html", "demo.css")
 DIRECTORIES = ("js", "data", "assets")
 MARKER = "<body>"
 # Keep older snapshots without photo screens supported. Known runtime assets
@@ -24,11 +23,9 @@ MARKER = "<body>"
 PHOTO_ASSETS = {
     "roi-photo.css": ("index.html",),
     "vehicle-assessment.css": ("index.html",),
-    "cctv-photos.css": ("index.html", "demo.html"),
-    "demo-photo-sites.json": ("js/demo/main.js", "js/ui/cctv-photo-support.js"),
-    "demo-road-photos.json": (
-        "js/demo/main.js", "js/demo/road-widths.js", "js/ui/cctv-photo-support.js"
-    ),
+    "cctv-photos.css": ("index.html",),
+    "demo-photo-sites.json": ("js/ui/cctv-photo-support.js",),
+    "demo-road-photos.json": ("js/demo/road-widths.js", "js/ui/cctv-photo-support.js"),
     "demo-road-widths.json": ("js/demo/road-widths.js",),
 }
 
@@ -78,14 +75,6 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
     short = revision[:8]
     files = FILES
     page_entries = {"index.html": "main.js"}
-    # Earlier dev snapshots have no standalone demo. Copy it only as a complete
-    # optional set so the HTML cannot deploy without its own stylesheet.
-    if any((source / name).exists() for name in DEMO_FILES):
-        missing = [name for name in DEMO_FILES if not (source / name).is_file()]
-        if missing:
-            raise ValueError(f"incomplete demo file set: {', '.join(missing)}")
-        files += DEMO_FILES
-        page_entries["demo.html"] = "demo/main.js"
 
     for asset, consumers in PHOTO_ASSETS.items():
         referenced = any(

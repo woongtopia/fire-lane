@@ -32,7 +32,7 @@
 import { S } from "../state.js";
 import { $ } from "../dom.js";
 import { searchPlaces } from "./places.js";
-import { computeRoute, computeRouteChoices, showRoute, clearRoute, projectRoadPoint } from "./route.js";
+import { computeRouteChoices, showRoute, clearRoute, projectRoadPoint } from "./route.js";
 import { makeOdPinImage, OD_PIN_W, OD_PIN_H } from "../icons/odpin.js";
 import { apartmentPlaces } from "../apartment-candidates.js";
 
@@ -70,7 +70,7 @@ let OPEN = null;        // 목록을 펼친 칸
 let ROUTE = null;       // ui/route.js 가 낸 마지막 요약
 let ROUTE_CHOICES = null; // 일반 GIS의 빠른·안전 후보. 판정·계산은 route.js가 담당한다.
 let ROUTE_POLICY = "fast";
-let ROUTE_VIEW = null;  // 별도 페이지에서 선택적으로 주입하는 경로 표시 확장
+let ROUTE_REVIEW = null; // 현재 선택 경로의 노랑 구간 CCTV 사진 모아보기·판단 창. 경로 계산과 분리한다.
 let ROUTE_PHOTOS = null; // 기본 GIS의 현재 선택 경로 CCTV 조회. 경로 계산과 분리한다.
 let ROUTE_OPTIONS = () => ({}); // 현재 차량·사진·유효 판단의 평가 함수.
 let PICK_ERROR = "";    // 도로 지정 중 자료가 없으면 이전 지점을 보존한다
@@ -255,8 +255,6 @@ function routeChoicesHTML(){
 }
 
 function routeHTML(){
-  const summary = ROUTE_VIEW?.summaryHTML();
-  if(summary) return summary;
   if(!(OD.from && OD.to)) return "";
   if(!ROUTE) return "";
   if(!ROUTE.ok)
@@ -326,7 +324,6 @@ function render(){
   const any = Boolean(OD.from || OD.to);
   const openKey = OPEN, openMode = MODE;
   HOST.innerHTML = `
-    ${ROUTE_VIEW?.controlsHTML() || ""}
     ${fieldHTML("from")}
     <div class="od-mid">
       <button type="button" class="od-swap" data-act="swap"
@@ -335,8 +332,8 @@ function render(){
     </div>
     ${fieldHTML("to")}
     ${routeHTML()}
+    ${ROUTE_REVIEW ? `<div data-route-review>${ROUTE_REVIEW.buttonHTML()}</div>` : ""}
     ${ROUTE_PHOTOS ? `<div data-route-cctvs>${ROUTE_PHOTOS.summaryHTML()}</div>` : ""}
-    ${ROUTE_VIEW?.viewHTML() || ""}
     <div class="od-foot">
       <span class="od-dist" title="두 지점 사이의 직선거리입니다. 도로를 따라간 거리가 아닙니다">직선 <b>${metersText(straightMeters())}</b></span>
       <button type="button" data-act="reset"${any ? "" : " disabled"}>비우기</button>
@@ -430,21 +427,18 @@ function setPoint(key, pt){
    옛 경로가 남으면 "지금 이 두 점의 경로" 로 읽힌다. */
 function recompute(){
   ROUTE_CHOICES = null;
-  const custom = ROUTE_VIEW?.compute(OD);
-  if(custom) ROUTE = custom;
-  else if(OD.from && OD.to){
-    if(ROUTE_VIEW) ROUTE = computeRoute(OD.from, OD.to);
-    else {
-      ROUTE_CHOICES = computeRouteChoices(OD.from, OD.to, ROUTE_OPTIONS());
-      ROUTE = ROUTE_CHOICES[ROUTE_POLICY];
-      showRoute(ROUTE);
-    }
+  if(OD.from && OD.to){
+    ROUTE_CHOICES = computeRouteChoices(OD.from, OD.to, ROUTE_OPTIONS());
+    ROUTE = ROUTE_CHOICES[ROUTE_POLICY];
+    showRoute(ROUTE);
   } else { ROUTE = null; clearRoute(); }
   syncRoutePhotos();
 }
 
 function syncRoutePhotos(){
   ROUTE_PHOTOS?.setRoute(ROUTE,JSON.stringify([OD.from,OD.to,ROUTE_POLICY]));
+  // 빠른·안전 전환은 같은 출발·도착이므로 판단한 구간 카드를 유지한 채 상태만 갱신한다.
+  ROUTE_REVIEW?.setRoute(ROUTE,JSON.stringify([OD.from,OD.to]));
 }
 
 function selectRoute(policy){
@@ -493,7 +487,6 @@ function flyTo(pt){
    화면 밖으로 나가 "그려졌는데 안 보이는" 상태가 된다. */
 function frameBoth({overview=false}={}){
   if(!(OD.from && OD.to && S.map)) return;
-  if(ROUTE_VIEW?.frame()) return;
   const coordinates = [OD.from.c, OD.to.c,
     ...(ROUTE?.access || []).map(a => a.roadCoordinate),
     ...(ROUTE?.features || []).flatMap(f => f.geometry.coordinates)];
@@ -529,7 +522,6 @@ function swap(){
 }
 
 function reset(){
-  ROUTE_VIEW?.reset();
   OD.from = OD.to = null; ROUTE = null; ROUTE_CHOICES = null; ROUTE_POLICY = "fast";
   endPick(); closeDrop(); redraw(); clearRoute(); syncRoutePhotos(); render();
 }
@@ -591,7 +583,7 @@ function bindPanel(){
     const el = e.target.closest("[data-act]");
     if(!el || el.disabled) return;
     const key = el.dataset.role;
-    if(ROUTE_PHOTOS?.handleAction(el.dataset.act) || ROUTE_VIEW?.handleAction(el.dataset.act)){
+    if(ROUTE_PHOTOS?.handleAction(el.dataset.act) || ROUTE_REVIEW?.handleAction(el.dataset.act)){
       // 사진창이 열려도 목록에서 시작한 연속 탐색의 초점은 선택한 CCTV에 둔다.
       if(el.isConnected && el.matches(ROUTE_CCTV_BUTTON)) el.focus({preventScroll:true});
       return;
@@ -696,7 +688,7 @@ function readStations(){
   });
 }
 
-export function initOD({routeView=null,routePhotos=null,routeOptions=() => ({})}={}){
+export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({})}={}){
   HOST = $("#od");
   ROUTE_OPTIONS = routeOptions;
   const refresh = ({frame=false}={}) => {
@@ -718,13 +710,20 @@ export function initOD({routeView=null,routePhotos=null,routeOptions=() => ({})}
   };
   readStations();
   addLayers();
-  ROUTE_VIEW = routeView?.({
-    refresh({frame=true}={}){ recompute(); render(); if(frame) frameBoth(); },
-    setPoints(from,to){
-      OD.from = from; OD.to = to;
-      endPick(); closeDrop(); redraw(); recompute(); render(); frameBoth();
+  ROUTE_REVIEW = routeReview?.({
+    // 노랑 구간 수가 바뀌면 패널 버튼만 갱신한다. 입력 중인 검색어·경로 계산은 건드리지 않는다.
+    onChange(){
+      const host = HOST?.querySelector("[data-route-review]");
+      if(host) host.innerHTML = ROUTE_REVIEW?.buttonHTML() || "";
     },
   }) || null;
+  if(ROUTE_REVIEW){
+    const current = ROUTE_REVIEW;
+    S.map.on("remove",() => {
+      if(ROUTE_REVIEW === current) ROUTE_REVIEW = null;
+      current.destroy();
+    });
+  }
   ROUTE_PHOTOS = routePhotos?.({
     // 사진 자료의 지연 도착은 입력 중인 장소 검색과 경로 계산을 건드리지 않는다.
     onChange(){
@@ -752,6 +751,5 @@ export function initOD({routeView=null,routePhotos=null,routeOptions=() => ({})}
   if(!HOST || !HOST.addEventListener) return {refresh};   // 패널이 없어도 지도는 뜬다
   bindPanel();
   render();
-  ROUTE_VIEW?.start();
   return {refresh};
 }
