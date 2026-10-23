@@ -3,19 +3,20 @@
 #
 # 규칙
 #   * 여기 없는 파일은 파이프라인에 들어오지 않는다.
-#   * crs 는 실제 확인값이다. .prj를 믿지 말고 probe.py crs 로 검증한 값을 적는다.
+#   * crs_native 는 확인한 원본 좌표계다. 선언·추정 근거는 note 에 구분한다.
 #   * data/raw/ 안의 파일은 절대 수정·리네임하지 않는다.
-#   * 확보일(acquired)을 비워두지 않는다. 발표에서 출처 질문이 반드시 나온다.
+#   * 출처·취득 근거는 기존 설명·취득 기록으로 확인한다. 없는 날짜를 만들지 않는다.
 #
 # 2026-08-17 전량 재확보. 원본은 외장 SSD fire-lane-data/ (landing) 에 있고
 # acquire 로 raw 에 편입한다. 대장에 없는 파일은 _quarantine 으로 격리한다.
 #
-# 메타 항목 (URL 은 적지 않는다. 자주 깨지고 provider+scope 면 다시 찾는다)
-#   provider  어느 사이트에서 받았나
-#   updated   데이터 갱신일 (다운로드일 아님)
-#   acquired  우리가 받은 날
-#   scope     공간 범위 + 건수
-#   crs       좌표계. ★ "명시"와 "추정"을 구분해서 적을 것
+# 항목 스키마 정본: src/firelane/ledger.py check_entry (datalog check 도 재사용)
+#   공통: what · scope · updated · kind · schema · feeds (raw_only 는 schema 제외)
+#   조회: stem / stems 와 확장자. files 는 예외
+#   텍스트: encoding. ingest 공간 형식: crs_native
+#   updated 는 자료 갱신일이며 다운로드일이 아니다.
+#   provider · acquired · license 는 2026-08-30 제거됐다. vintage 도 요구하지 않는다.
+#   raw_only 의 기존 공간 자료 CRS·근거는 보존한다. 표·문서에 가짜 CRS를 넣지 않는다.
 #
 # contract  는 편입 후 inventory.py 가 생성한다. MASTER §18-3b
 # ============================================================
@@ -679,10 +680,35 @@ layers:
     backup: true
     regenerable: false
     naming: null
-    what: 실측 원자료. 사람이 만드는 유일한 데이터
+    what: 실측 원자료·수동 판독/조사 기록·수집 서식. 측정값과 미검증 참고자료를 구분한다
     caveats:
       - 8월 20일 오전 10시의 그 골목은 다시 안 온다. raw 등급으로 보호한다
       - 저장소 안이 정본이다. clone 만으로 보여야 한다 (2026-08-23 정정)
+      - >-
+        아래 수집 양식 5개는 2026-10-22 등록 시 헤더만 있고 관측값은 0행이다.
+        작성자·생성 시각·자동 생성 절차는 확인되지 않았으며 현재 파이프라인과 연결되지 않았다.
+        실측 결과나 검증 완료 자료로 세지 않는다. 계보 입력을 꾸미지 않고 양식 자체를 보존한다.
+      - >-
+        data/field/field_measurements_template.csv — 관측점·세션·측정 반복값·현장 조건·사진·영상의 수집 양식.
+        실제 폭·촬영·작업자 기록은 아직 없다.
+      - >-
+        data/field/aruco_board_registry_template.csv — 보드·마커 ID, 모서리 좌표·크기·방향 기록 양식.
+        보드 제작·교정 또는 현재 ArUco 방식 채택을 뜻하지 않는다.
+      - >-
+        data/field/map_control_points_template.csv — 지도 기준점·사진 픽셀 대응 및 보정/검증 분리 표기 양식.
+        좌표 정합이나 독립 검증 결과는 아직 없다.
+      - >-
+        data/field/media_manifest_template.csv — 원본·정규 이름, 촬영 시각·해시·사본 위치·공개 상태 기록 양식.
+        실제 매체 등록·백업·개인정보 검수가 끝났다는 근거가 아니다.
+      - >-
+        data/field/ref_points_template.csv — 기준점 거리·방향·로컬 좌표·사진 픽셀 대응 기록 양식.
+        실제 기준점 실측이나 호모그래피 결과는 아직 없다.
+      - >-
+        data/field/track_c_blind_fieldlist.csv — 트랙 C 관측점 식별자·진행 순서·위치·도로명 15행 목록.
+        2026-10-22 obs_points의 트랙 C 15행·9열과 순서까지 일치함을 대조했지만,
+        작성자·생성 시각·생성 방향은 미확인이다. 내용 일치를 생성 계보로 확정하지 않는다.
+        현재 자동 소비자와 재생성 명령은 없고 실측값·판정 결과도 없다.
+        독립 검증을 위한 봉인 목록으로 보존하며 등록을 튜닝 자료 편입이나 검증 완료로 해석하지 않는다.
 
   quarantine:
     base: data
@@ -940,6 +966,7 @@ datasets:
     #   `raw_only` 로 적어 후자까지 선언해 버렸다. 소비자가 없는 것과
     #   형식이 정규화 불가인 것을 구분한다.
     kind: csv_table
+    encoding: cp949
     updated: '2026-08-12'
     used_for: |
       ★ 2026-08-23 등재. normalize_raw 가 `내역서.csv` 를 raw 로 옮기는
@@ -948,6 +975,9 @@ datasets:
       "언제 쓸지" 를 적고 raw_only 로 둔다.
       node_link 는 507배 오염 전력이 있는 소스다(PLAN §1-16). 판이 바뀌면
       이 내역서로 무엇이 늘었는지 먼저 본다.
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['구분', '노선명', '노드(건)', '링크(건)', '링크연장(km)']
+      encoding_seen: 'cp949'
 
   # ── 도로 그래프 뼈대 ─────────────────────────────────────
   # ★ road_link / road_rw 는 juso_road_geom(291MB, 6월) 을 보고 있으나
@@ -1969,6 +1999,7 @@ datasets:
     #   거짓이었다. gjfire_district_dongbu · node_link_changelog 와 같은 형태로
     #   셋 다 "소비자가 없다" 를 "정규화 안 한다" 로 적어버린 것이다.
     kind: csv_table
+    encoding: utf-8
     updated: '2026-05-14'
     used_for: |
       부서 8 × 차종 20 행렬. 세로합 34 가 원문 「계」 행과 일치한다.
@@ -1988,6 +2019,15 @@ datasets:
         (station,unit,vehicle_type,count) 는 파생이다.
       ★ 종전에 data/field 에 긴 형태만 있었다. field 는 재취득 불가한
         실측 자리인데 이것은 재취득 가능하다. 계층이 틀렸었다.
+      ★ data/field/fire_fleet_README.md 는 2026-09-01 이후의 과거 조사·해석을
+        담은 참고 문서다. 현재 차량 제원·판정의 정본이 아니며 그 문서의
+        turn_radius_verified: true 설명은 현재 vehicle_spec의 false와 다르다.
+        오래된 파일 위치·제원 추정·실험값을 현행 확인값으로 승계하지 않는다.
+        data/field/fire_vehicle_cards_README.md 에도 이 차이를 명시한다.
+        2026-10-22 대장 연결은 원문 보존을 위한 등록이며 원 출처를 재검증한 것이 아니다.
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['부서', '계', '펌프차(중형)', '물탱크차(대형)', '화학차', '조연차', '직진형사다리차(53m)', '굴절형사다리차(27m)', '지휘차', '구조차', '구조버스', '구급차', '생활안전차', '소방안전교육차', '순찰차', '행정차', '화물차', '화재조사차', '트레일러', '장비운반차', '진단차']
+      encoding_seen: 'utf-8'
 
   gjfire_district_dongbu:
     feeds: 미투입 — CONFIG.fleetGroups 묶음 근거
@@ -2002,12 +2042,16 @@ datasets:
     #   실제로는 읽어서 CP949 → UTF-8 로 옮기고 있었다. **선언이 거짓이었다.**
     #   note 가 "편입 시 UTF-8 로 옮긴다" 고 적은 것이 사실이고 kind 만 틀렸다.
     kind: csv_table
+    encoding: utf-8
     updated: '2025-07-31'
     used_for: |
       지산119안전센터 = 밤실로30번길 16 (4.99㎢) · 동명동 등 4개 법정동 ·
       인구 22,443. 동명동은 대인이 아니라 지산 관할이다.
       DECISIONS 85 의 근거이며 차량 목록을 센터로 가른 이유다.
     note: 원본이 CP949 다. 편입 시 UTF-8 로 옮기고 수치는 고치지 않는다
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['구 분', '위 치', '관 할 구 역', '인구', '1인당담당인구', '데이터기준일자']
+      encoding_seen: 'utf-8'
 
   # ══ 2026-09-03 반입. 소방청 소방안전 빅데이터 플랫폼 ══════════
   # ★ 전부 **동구/동명동 필터 파생본**만 저장소에 둔다. 원본 전국분은
@@ -2039,6 +2083,9 @@ datasets:
         lat > 0 조건이 필수다.
       ★ 좌표는 신고자 위치(휴대폰)이지 반드시 현장이 아니다.
     contract: {encoding: utf-8-sig}
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['DCLR_RCPT_NO', 'DCLR_DT', 'DCLR_YMD', 'DCLR_TM', 'DCLR_YR', 'DCLR_MM', 'DCLR_DAY', 'DCLR_HR', 'DCLR_MN', 'DCLR_DOW', 'SEASN_NM', 'QTR_NO', 'CTPV_NM', 'SGG_NM', 'EMD_NM', 'CTY_FRMVL_SE_NM', 'EMD_SE_NM', 'RCPT_END_DT', 'RCPT_END_YMD', 'RCPT_END_TM', 'OTR_CTPV_DCLR_YN', 'DCLR_PSTN_LOT', 'DCLR_PSTN_LAT', 'DSPT_DRTV_DT', 'GRNDS_ARVL_DT', 'HSPTL_ARVL_DT', 'CBK_DT', 'SITTN_END_DT', 'FRSTN_NM', 'CNTR_NM', 'CLMTY_CTPV_NM', 'CLMTY_SGG_NM', 'CLMTY_EMD_NM', 'LOT', 'LAT']
+      encoding_seen: 'utf-8-sig'
 
   nfa_rescue:
     feeds: 미투입 — 구조 출동 검증축. 119 신고접수와 같은 급이다
@@ -2059,6 +2106,9 @@ datasets:
     encoding: utf-8-sig
     crs_native: 4326
     contract: {encoding: utf-8-sig}
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['CLMTY_RSCU_RPTP_NO', 'ACDNT_CS_NM', 'PRCS_RSLT_SE_NM', 'DCLR_YMD', 'DCLR_TM', 'DCLR_YR', 'SEASN_NM', 'DCLR_MM', 'DCLR_DAY', 'DCLR_HR', 'DCLR_MN', 'DCLR_DOW', 'DSPT_YMD', 'DSPT_TM', 'DSPT_YR', 'DSPT_MM', 'DSPT_DAY', 'DSPT_HR', 'DSPT_MN', 'GRNDS_ARVL_YMD', 'GRNDS_ARVL_TM', 'GRNDS_ARVL_YR', 'GRNDS_ARVL_MM', 'GRNDS_ARVL_DAY', 'GRNDS_ARVL_HR', 'GRNDS_ARVL_MN', 'RSCU_CMPTN_YMD', 'RSCU_CMPTN_TM', 'RSCU_CMPTN_YR', 'RSCU_CMPTN_MM', 'RSCU_CMPTN_DAY', 'RSCU_CMPTN_HR', 'RSCU_CMPTN_MN', 'CBK_YMD', 'CBK_TM', 'CBK_YR', 'CBK_MM', 'CBK_DAY', 'CBK_HR', 'CBK_MN', 'CTPV_NM', 'SGG_NM', 'EMD_NM', 'CTY_FRMVL_SE_NM', 'EMD_SE_NM', 'DCLR_PSTN_LOT', 'DCLR_PSTN_LAT', 'FRSTN_GRNDS_DSTNC', 'ACDNT_PLC_DTL_NM', 'FRSTN_NM', 'CNTR_NM']
+      encoding_seen: 'utf-8-sig'
 
   nfa_fire_incident:
     feeds: 미투입 — 거리↔소요시간 회귀로 cost 모델을 검증한다
@@ -2105,6 +2155,9 @@ datasets:
           읍면동 열이 없다. SGG_NM 까지가 한계라 scope 가 jngj-donggu 다.
           같은 플랫폼의 구조 현황에는 EMD_NM 이 있다 — 표마다 다르다
     contract: {encoding: utf-8-sig}
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['WRINV_NO', 'FIRE_TYPE_NM', 'BLDG_SRTFRM_NM', 'BLDG_STRCTR_NM', 'BLDG_SRTRF_NM', 'BLDG_RSCU_DNGCT', 'GRND_NOFL', 'UDGD_NOFL', 'BLDG_GFA', 'BTTM_AREA', 'BLDG_STTS_NM', 'SPFPTG_NM', 'SMTPR_LCLSF_NM', 'SMTPR_SCLSF_NM', 'DTH_CNT', 'INJPSN_CNT', 'HNL_DAM_CNT', 'PRPT_DAM_AMT', 'DOW_NM', 'FRSTN_NM', 'CNTR_NM', 'RCPT_DT', 'DSPT_DT', 'GRNDS_ARVL_DT', 'BGNN_POTFR_DT', 'PRFECT_POTFR_DT', 'CBK_DT', 'DSPT_REQ_HR', 'FIRE_SUPESN_HR', 'CTPV_NM', 'SGG_NM', 'FRSTN_GRNDS_DSTNC', 'CNTR_GRNDS_DSTNC', 'LFDAU_GRNDS_DSTNC', 'IGTN_HTSRC_NM', 'IGTN_HTSRC_SCLSF_NM', 'IGTN_DMNT_LCLSF_NM', 'IGTN_DMNT_SCLSF_NM', 'FRST_IGOBJ_LCLSF_NM', 'FRST_IGOBJ_SCLSF_NM', 'IGTN_ISTR_LCLSF_NM', 'IGTN_ISTR_SCLSF_NM', 'CMBS_EXPOBJ_LCLSF_NM', 'CMBS_EXPOBJ_SCLSF_NM', 'FCLT_PLC_LCLSF_NM', 'FCLT_PLC_MCLSF_NM', 'FCLT_PLC_SCLSF_NM', 'IGTN_FLR_NM', 'SO_AREA', 'FIRE_INSRNC_OBLG_TRGT_YN', 'ARSON_MNG_TRGT_YN', 'MUB_YN', 'VHCL_PLC_NM', 'VHCL_IGTN_PSTN_NM', 'FND_FIRE_SE_NM', 'FND_IGTN_PSTN_NM', 'HR_UNIT_ARTMP', 'HR_UNIT_WSPD_INFO', 'WNDRCT_BRNG', 'HR_UNIT_HUM']
+      encoding_seen: 'utf-8-sig'
 
   nfa_vehicle_spec_2024:
     feeds: 미투입 — vehicle_spec 의 상한 대비 실차 대표값 대조축
@@ -2227,6 +2280,9 @@ datasets:
         note: |
           좌표 열이 없다. ADDR 문자열로만 위치를 안다.
           건물 위치는 buildings.geojson 이 갖고 있으므로 주소로 잇는다.
+    schema:                       # AUTO — ledger_schema.py 가 쓴다
+      columns: ['BDST_SN', 'FRSTN_NM', 'CNTR_NM', 'TRGTOBJ_NM', 'REG_YMD', 'CTPV_NM', 'SGG_NM', 'EMD_NM', 'ADDR', 'BLDG_NM', 'FIRE_INSRNC_JOIN_YMD', 'FIRE_INSRNC_MTRY_YMD', 'FIRE_INSRNC_CO_NM', 'USE_APRV_YMD', 'PBNST_YN', 'CLTPTY_YN', 'ARSON_MNG_TRGT_YN', 'ISF_CHCK_TRGT_YN', 'ISF_CHCK_TRGT_TYPE_NM', 'LGZ_FIRE_WKTRGT_YN', 'FRFGH_FCLT_CPCST_CMCRT_YMD', 'USE_YN', 'FRFGH_MFBIZ_YN']
+      encoding_seen: 'utf-8-sig'
 
   nfa_spec_chem_gj:
     feeds: 미투입 — 화학차 치수 상한. CONFIG.fleet 의 chem 이 "추정" 이다
@@ -2542,6 +2598,17 @@ outputs:
     - 작성자·기준일·기준 영상과 건물 자료 해시·도면 정합 상태를 원천 JSON에 보존한다.
     - 폭과 차량 통행·현관·소방차 전용구역·현재 현장 상태 미확인. 삼성 스캔 정합은 미확정이며 항공사진 판독을 사용한다.
     - 사용자 제공 스캔의 재배포 조건 미확인. 원본 이미지는 공개 웹 자산에 포함하지 않는다.
+  grandcentral110_candidate_reference:
+    produced_by: 원문 기록의 수동 판독 (Codex, 2026-10-16; 현장 조사자 아님)
+    path: data/field/grandcentral110_candidate_centerlines.json
+    inputs: [ortho, building]
+    consumers: []
+    what: 그랜드센트럴 110동의 항공영상 수동 판독 통로 3구간·접근점 검토 기록. 실측 자료 아님
+    verified: false
+    note: 원문에 도엽·창·변환·입력 해시·작성 시각을 보존한다. 현재 apartment_candidate_source와 별도인 로컬 참고 기록이며 실행 파이프라인에 연결되지 않았다.
+    known_issues:
+    - 원문의 verification_status=unverified와 field_verified=false를 유지한다. 지상 위치·폭·차량 통행·출입구는 미확인이다.
+    - 현재 통합 후보에 자동 편입하거나 정본 경로 입력으로 사용하지 않는다. 원본 영상의 재배포 조건 확인을 대신하지 않는다.
   apartment_candidates:
     produced_by: src/firelane/apartments.py (publish_web 호출)
     path: web/data/apartment_candidates.json
@@ -2559,6 +2626,7 @@ outputs:
   segments_schema:
     produced_by: src/firelane/segments.py
     path: data/processed/segments.schema.json
+    what: 도로 구간의 컬럼·판정 규칙·산출 매개변수와 최종 GeoJSON 해시를 기록한 스키마
     inputs: [segments]
     consumers:
     - src/firelane/publish_web.py
@@ -2579,6 +2647,7 @@ outputs:
   scope:
     produced_by: src/firelane/segments.py
     path: data/processed/scope_5186.gpkg
+    what: 동명동·접근 회랑·안전센터 주변을 합친 EPSG:5186 표출 영역. 정사영상 범위와 웹 마스크 생성에 쓴다
     inputs: [boundary_emd, fire_station]
     consumers:
     - src/firelane/ortho.py
@@ -2596,7 +2665,7 @@ outputs:
   segments:
     produced_by: src/firelane/segments.py
     path: data/processed/segments.geojson
-    inputs: [ngii1k, ngii1k_center, ngii1k_walk, ngii_road, road_rw, road_link, building, building_entrance, boundary_emd, cctv, fire_station, node_link, turn_restriction]
+    inputs: [ngii1k, ngii1k_center, ngii1k_walk, ngii_road, road_rw, road_link, building, building_entrance, boundary_emd, cctv, fire_station, node_link, turn_restriction, field_width_measurements]
     stable_key: seg_uid
     consumers:
     - src/firelane/apartments.py
@@ -2684,10 +2753,47 @@ outputs:
     - ★ 2026-09-01 등재. 그전까지 대장 밖에서 자랐다. field 는 regenerable
       false 라 대장에 없으면 백업 대상 목록에서도 빠진다
 
+  field_width_measurements:
+    produced_by: 현장 실측 (사람)
+    path: data/field/width_measurements.csv
+    inputs: [segments]
+    stable_key: seg_uid
+    consumers: [src/firelane/field_width.py, src/firelane/segments.py, src/firelane/pipeline.py]
+    what: 구간별 현장 실측 폭. segments 가 읽어 해당 seg_uid 의 width_min_m 을 대체하고 width_src=field · width_verified=true 로 표시한다
+    verified: false
+    known_issues:
+    - ★ 2026-10-22 등재. 첫 행은 장동로43번길 DM-193292-283547-YR44 4.47m 사용자 보고값이다.
+      측정 위치·장비·반복·측정일이 없어 독립 검증 자료로 세지 않는다. 1회 보고값을 구간
+      전체 폭으로 반영한 것이며 GIS 표본(n_sample·width_cov)은 그대로 남긴다
+    - 열 seg_uid · road_name · measured_width_m · reported_on · measured_on · method · reported_by · note.
+      reported_on · reported_by 가 비면 segments 가 멈춘다. 키가 산출 구간에 없어도 멈춘다
+    - 폭만 바꾼다. 판정은 같은 verdict 규칙이 바뀐 폭으로 다시 돈다(DECISIONS §329)
+
+  fire_vehicle_cards:
+    produced_by: 수동 전사 (동부소방서 소방자동차 관리카드 PDF 7대, 2026-10-06 정리)
+    path: data/field/fire_vehicle_cards_dongbu_20261006.csv
+    inputs: []                    # 대장 안 원천이 없다. 아래 external_source 가 그 자리다
+    external_source: 동부소방서 소방자동차 관리카드 PDF 7대(2026-10-06 정리, 저장소 밖). 사람이 옮겨 적었고 파이프라인이 재생성하지 못한다
+    stable_key: plate
+    consumers: [src/firelane/fleet_cards.py, src/firelane/publish_web.py, src/firelane/pipeline.py, web/js/ui/vehicle.js, tests/test_fleet_cards.py]
+    what: 차량(등록번호)별 관리카드 외형 제원. publish_web 이 web/data/fleet_vehicles.json 으로 내고 화면이 센터×차종 묶음의 최대 등록 전폭을 계산한다
+    verified: false
+    known_issues:
+    - ★ 2026-10-22 등재. 해석과 한계는 data/field/fire_vehicle_cards_README.md 가 든다.
+      전폭의 사이드미러 포함 여부는 카드로 확인되지 않았다(mirror_included=unknown).
+      미러 보정은 폭 정책의 0.3m 단회 차감이 맡는다(DECISIONS §263 · §330)
+    - 열 plate · station · unit · fleet_type · card_type · callsign · length_mm · width_mm ·
+      height_mm · registered_on · card_ref · mirror_included · note. 축거·주행 최소회전반경은
+      카드에 없어 열도 없다. 보유 현황(2026-05-14)과 카드(2026-10-06)는 기준일이 다르다
+    - 펌프차 6대·굴절사다리차 1대만 있다. 물탱크·화학·53m 사다리·구조·구급은 카드가 없어
+      화면이 profiles.json 대표 제원(규격 상한)으로 떨어진다. 실측값이 아니며 판정 정본
+      vehicle_spec 은 바꾸지 않는다
+
   ngi_width_check:
     produced_by: src/firelane/seg/width.py (수동 추출)
     path: data/field/ngi_width_05_check.csv
     inputs: [ngii1k]
+    consumers: [docs/DECISIONS.md]
     what: 폭 0.5m 로 나온 51행 대조표. 광주 동구 전체에서 뽑았다
     verified: false
     known_issues:

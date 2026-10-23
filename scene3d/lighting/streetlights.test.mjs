@@ -57,10 +57,10 @@ test("nearest pool is bounded and deterministic on ties; distant rows do not cre
   assert.deepEqual(selectStreetlightPoles(data.poles, null), []);
 });
 
-test("arm direction uses reviewed centerlines without relocating GIS pole positions", () => {
+test("arm direction ignores legacy overrides and uses GIS centerlines without relocating poles", () => {
   const pole = { point: [2, 4] }, before = structuredClone(pole);
   assert.deepEqual(streetlightArmDirection(pole, [{ points: [[0, 0], [10, 0]],
-    width_review: { display_points: [[0, 8], [10, 8]] } }]), [0, 1]);
+    width_review: { display_points: [[0, 8], [10, 8]] } }]), [0, -1]);
   assert.deepEqual(streetlightArmDirection(pole, [{ points: [[0, 0], [10, 0]] }]), [0, -1]);
   assert.deepEqual(streetlightArmDirection(pole, []), [0, 1]);
   assert.deepEqual(pole, before);

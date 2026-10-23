@@ -1,8 +1,9 @@
 /* 눈·물웅덩이의 표시용 면. 실제 도로 삼각형으로 잘라 GIS 폭·통행·마스크 정답은 보존한다. */
 import { ROAD_SURFACE_SEED, SURFACE_PARAMETERS as P } from "./surface-spec.js";
 import { decorateRoadSurfaceMaterial } from "./surface-material.js";
+import { createSurfaceCulling } from "./surface-culling.js";
 
-const ROAD_ROLES = new Set(["gis_min_width_band", "gis_road_junction_band"]);
+const ROAD_ROLES = new Set(["gis_min_width_band"]);
 const EPS = 1e-7, CELL_M = 16;
 const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 const boxOf = (points) => points.reduce((box, p) => [Math.min(box[0], p[0]), Math.min(box[1], p[1]),
@@ -170,17 +171,14 @@ export function buildRoadSurfaceGeometry({ triangles, boundaries = [], paths = [
           return { detail: [along, across, phase, 0] };
         };
         let emitted = false;
-        // The inner region has stable translucency; only the narrow outer ring feathers into
-        // asphalt. A single center fan would blur the entire puddle like a light spot.
-        const inner = polygon.map((point) => point.map((value, axis) => center[axis]
-          + (value - center[axis]) * P.puddle_inner_radius_fraction));
+        // Water/rim opacity is now evaluated per fragment from affine local coordinates,
+        // so subdividing its interior into rings adds no detail. Keep the same seeded
+        // outer outline and road clipping with one fan, including the damp asphalt rim.
         const wet = polygon.map((point) => point.map((value, axis) => center[axis]
           + (value - center[axis]) * P.puddle_wet_outer_scale));
         for (let vertex = 0; vertex < polygon.length; vertex++) {
           const next = (vertex + 1) % polygon.length;
-          if (emit([center, inner[vertex], inner[next]], sampleAt)) emitted = true;
-          if (emit([inner[vertex], polygon[vertex], polygon[next], inner[next]], sampleAt)) emitted = true;
-          if (emit([polygon[vertex], wet[vertex], wet[next], polygon[next]], sampleAt)) emitted = true;
+          if (emit([center, wet[vertex], wet[next]], sampleAt)) emitted = true;
         }
         if (emitted) { centers.push(center); stats.patches++; }
       }
@@ -270,7 +268,7 @@ export function createRoadSurfaceWeather(THREE, { group }) {
         active = null;
         return { ...geometryData.stats, centers: geometryData.centers };
       }
-      let geometry, texture, material, mesh, detailMaterial;
+      let geometry, texture, material, mesh, detailMaterial, culling;
       try {
         geometry = new THREE.BufferGeometry();
         geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(geometryData.positions), 3));
@@ -297,6 +295,7 @@ export function createRoadSurfaceWeather(THREE, { group }) {
         mesh.castShadow = false; mesh.receiveShadow = true;
         group.add(mesh);
         mesh.updateMatrixWorld(true);
+        culling = createSurfaceCulling(THREE, { mesh });
       } catch (error) {
         const errors = [error];
         for (const cleanup of [() => mesh?.removeFromParent(), () => geometry?.dispose(),
@@ -307,7 +306,7 @@ export function createRoadSurfaceWeather(THREE, { group }) {
         throw error;
       }
       const previous = active;
-      const next = { mesh, geometry, material, texture, detailMaterial, key, sources: inputs.sources,
+      const next = { mesh, geometry, material, texture, detailMaterial, culling, key, sources: inputs.sources,
         stats: { ...geometryData.stats, centers: geometryData.centers } };
       try { release(previous); } catch (error) {
         const errors = [error];
@@ -324,6 +323,7 @@ export function createRoadSurfaceWeather(THREE, { group }) {
       return active.stats;
     },
     updatePhase,
+    prepare(camera) { return active?.culling.update(camera); },
     restore() { const previous = active; active = null; release(previous); },
     dispose() { if (disposed) return; disposed = true; const previous = active; active = null; release(previous); },
   };

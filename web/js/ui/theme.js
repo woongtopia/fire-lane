@@ -9,7 +9,7 @@ import { CONFIG } from "../config-access.js";
 import { S } from "../state.js";
 import { vColor } from "../verdict.js";
 import { CARTO, USE_VWORLD } from "../basemap.js";
-import { segColor } from "../layers/segments.js";
+import { ROAD_LABEL_LAYER, roadLabelPaint, segColor } from "../layers/segments.js";
 
 export function syncCctv(light){
   /* 3D 마커 — 파트의 c(다크) / cl(라이트) 를 갈아끼운다. */
@@ -70,6 +70,9 @@ export function setTheme(mode){
   /* 도로와 선택 경로의 판정색을 같은 색표로 갱신한다. */
   for(const id of ["seg-l", "od-route-verdict"])
     if(S.map.getLayer(id)) S.map.setPaintProperty(id,"line-color", segColor());
+  /* 도로명 라벨의 글자색·후광은 지면 밝기를 따른다. 불투명도는 그대로다. */
+  if(S.map.getLayer(ROAD_LABEL_LAYER))
+    for(const [k, v] of Object.entries(roadLabelPaint())) S.map.setPaintProperty(ROAD_LABEL_LAYER, k, v);
   syncCctv(light);
   if(S.map.getLayer("base-tint"))
     S.map.setPaintProperty("base-tint","background-opacity", light ? CONFIG.lightTint.opacity : 0);

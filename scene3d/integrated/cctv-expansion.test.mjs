@@ -7,7 +7,7 @@ import { loadExpandedCctvReview } from "../cctv/expansion-review.js";
 import { inspectCctvReview, trialSettings } from "../cctv/review-data.js";
 import { deriveRoadDirections } from "../cctv/road-directions.js";
 import { pointInClosedPolygon } from "../core/geometry.js";
-import { REVIEW_WIDTH_STATUS, CONNECTION_REVIEW_STATUS, getRoadDisplayPoints } from "../gis/road-width-review.js";
+import { getRoadDisplayWidth, getRoadDisplayPoints } from "../gis/road-width-review.js";
 import { cameraGeometry } from "../cctv/camera-math.js";
 import { createTrialState } from "../vehicles/playground/state.js";
 import { VEHICLE_CATALOG } from "../vehicles/catalog.js";
@@ -254,8 +254,8 @@ test("실제 통합 진입은 최신 원천 전체 도로·5738건물·104 GCTV�
   assert.equal(result.cameraData.camera_expansion.added_sites, 100);
   assert.equal(result.site.area_expansion.selection.selection_mode, "all_available_gis");
   const { directionCount, counts } = assertRoadPositions(result);
-  assert.equal(directionCount, 307, "최신 원천의 끝점 연결·추가 도로에 따른 307개 가지를 누락 없이 연결한다");
-  assert.deepEqual(counts.slice(0, 16), [2, 4, 3, 4, 5, 4, 4, 4, 3, 4, 3, 3, 3, 2, 3, 3]);
+  assert.equal(directionCount, 305, "최신 원천의 끝점 연결·추가 도로에 따른 305개 가지를 누락 없이 연결한다");
+  assert.deepEqual(counts.slice(0, 16), [2, 4, 3, 4, 5, 4, 4, 4, 3, 4, 3, 3, 3, 2, 2, 3]);
   const sourceCameras = JSON.parse(readFileSync(new URL("../../web/data/cctv.geojson", import.meta.url)));
   assert.equal(result.cameras.length, sourceCameras.features.length);
   assert.deepEqual(new Set(result.cameras.map((camera) => camera.source_feature_index)),
@@ -283,8 +283,8 @@ test("실제 통합 진입은 기존 지점·선택 도로·78건물과 확장�
   assert.equal(result.site.buildings.length, 5738);
   assert.equal(result.cameras.length, 104);
   const { directionCount, counts } = assertRoadPositions(result);
-  assert.equal(directionCount, 307);
-  assert.deepEqual(counts.slice(0, 16), [2, 4, 3, 4, 5, 4, 4, 4, 3, 4, 3, 3, 3, 2, 3, 3]);
+  assert.equal(directionCount, 305);
+  assert.deepEqual(counts.slice(0, 16), [2, 4, 3, 4, 5, 4, 4, 4, 3, 4, 3, 3, 3, 2, 2, 3]);
   const baseSite = JSON.parse(input.siteBytes), baseData = JSON.parse(input.cameraBytes);
   for (const road of baseSite.roads.filter((road) => road.selected)) {
     assert.deepEqual(plain(result.site.roads.find((item) => item.id === road.id)), plain(road));
@@ -372,43 +372,38 @@ test("독립 차량 카드는 공통 도로 위치의 config.position에서 이�
 test("실제 통합의 전체104지점 카드는 공통 위치와 기존 광학·원본 근거 표시를 보존한다", expandedLocal, async () => {
   const { result } = await runController(fixture(paths));
   assert.equal(result.cameras.length, 104);
-  assert.equal(assertPreviewCards(result), 307);
+  assert.equal(assertPreviewCards(result), 305);
 });
 
-test("저장된 확장 자료의 지도 측정 폭 보정과 GIS 폭 유지 접속 보정을 구분하고 원본 중심선·폭을 보존한다", expandedLocal, async () => {
+test("저장된 확장 도로는 GIS 원본 선·폭을 그대로 쓰고 GCTV 등록 자료와 원본 도로 기준 가상 위치를 보존한다", expandedLocal, async () => {
   const input = fixture(paths), { result } = await runController(input);
   const base = JSON.parse(input.siteBytes), expansion = JSON.parse(input.gisBytes);
-  const reviewed = result.site.roads.filter((road) => road.width_review);
-  assert.deepEqual(reviewed.map((road) => road.source_id).sort(),
-    ["DM-193450-283667-JFYG", "DM-193453-283738-367J", "DM-193454-283710-367J"]);
-  for (const road of reviewed) {
-    const original = [...base.roads, ...expansion.roads].find((item) => item.id === road.id);
+  const originals = new Map([...expansion.roads, ...base.roads.filter((road) => road.selected)].map((road) => [road.id, road]));
+  assert.equal(result.site.roads.length, 1290);
+  for (const road of result.site.roads) {
+    const original = originals.get(road.id);
     assert.deepEqual(road.points, original.points);
     assert.deepEqual(road.width_display, original.width_display);
     assert.deepEqual(road.source_properties, original.source_properties);
-    assert.equal(road.width_review.field_verified, false);
-    if (road.source_id === "DM-193453-283738-367J") {
-      assert.equal(road.width_review.status, CONNECTION_REVIEW_STATUS);
-      assert.equal(road.width_review.width_m, 9.69);
-      assert.equal(road.width_review.width_m, original.width_display.width_m);
-      assert.equal(road.width_review.width_basis, "GIS_MIN_WIDTH_RETAINED");
-      assert.equal(road.width_review.source, original.width_display.source);
-      assert.equal(road.width_review.source_field, original.width_display.source_field);
-      assert.equal(road.width_review.evidence.method, "USER_REQUESTED_CONNECTION");
-      assert.equal(road.width_review.evidence.range_m, null);
-      assert.equal(road.width_review.evidence.sample_count, null);
-      assert.equal(road.width_review.geometry_adjustment.kind, "smooth_connection");
-      assert.notDeepEqual(road.width_review.display_points, road.points);
-    } else {
-      assert.equal(road.width_review.status, REVIEW_WIDTH_STATUS);
-      assert.equal(road.width_review.width_m, 9.75);
-      assert.equal(road.width_review.evidence.method, "USER_NAVER_MAP_DISTANCE");
-      assert.deepEqual(road.width_review.evidence.range_m, [9.5, 10]);
-      assert.equal(road.width_review.evidence.sample_count, 3);
-      assert.match(road.width_review.evidence.note, /평균이나 현장 실측값이 아니다/);
-    }
-    assert.match(road.width_review.source_manifest_sha256, /^[a-f0-9]{64}$/);
+    assert.equal(road.width_review, undefined);
+    assert.equal(road.junction_display, undefined);
+    assert.equal(getRoadDisplayPoints(road), road.points);
+    assert.equal(getRoadDisplayWidth(road), road.width_display);
   }
+  for (const [id, width] of [["DM-193450-283667-JFYG", 1.77], ["DM-193454-283710-367J", 2.20], ["DM-193453-283738-367J", 9.69]]) {
+    assert.equal(getRoadDisplayWidth(result.site.roads.find((road) => road.source_id === id)).width_m, width);
+  }
+  // 임시 촬영 위치도 원본 면으로 다시 선택한다. 옛 확폭/접속면의 307방향을 고정하지 않는다.
+  for (const [id, roadId, count] of [
+    ["gis-cctv-site-65", "DM-193450-283667-JFYG", 2],
+    ["gis-cctv-site-67", "DM-193490-283697-O8MY", 2],
+    ["gis-cctv-site-43", "DM-193104-284046-ZM8E", 1],
+  ]) {
+    const placed = result.roadSites.get(id);
+    assert.equal(placed.evidence.anchor_road_id, roadId, `${id} 원본 GIS 면의 선택 도로`);
+    assert.equal(placed.directions.length, count);
+  }
+  assert.deepEqual(result.roadSites.get("gis-cctv-site-65").trial_position, [132.165, 187.121]);
   const camerasById = new Map(result.cameras.map((camera) => [camera.id, camera]));
   const originalsById = new Map([...JSON.parse(input.cameraBytes).cameras, ...JSON.parse(input.extraBytes).cameras]
     .map((camera) => [camera.id, camera]));
@@ -420,7 +415,7 @@ test("저장된 확장 자료의 지도 측정 폭 보정과 GIS 폭 유지 접�
     assert.deepEqual(camera, originalsById.get(id), "GCTV 13·14의 실제 등록 좌표·속성·광학값을 보존한다");
     assert.ok(onPolyline(roadSite.trial_position, displayed));
     assert.ok(Math.abs(roadSite.evidence.source_to_trial_m - distanceFromPolyline(camera.position, displayed)) < 1e-7,
-      "도로 보정 여부와 관계없이 선택 도로의 가장 가까운 표시 중심점에 둔다");
+      "선택한 원본 GIS 도로의 가장 가까운 중심점에 둔다");
     for (const direction of roadSite.directions) {
       assert.deepEqual(direction.position, roadSite.trial_position, "GCTV 13·14의 방향별 입구로 추가 이동하지 않는다");
       assert.ok(direction.source_road_ids.some((roadId) =>

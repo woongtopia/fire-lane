@@ -1,0 +1,1 @@
+board_id,marker_id,required,rotation_deg,top_left_x_m,top_left_y_m,top_right_x_m,top_right_y_m,bottom_right_x_m,bottom_right_y_m,bottom_left_x_m,bottom_left_y_m,measured_marker_length_mm,notes

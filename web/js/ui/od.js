@@ -72,6 +72,7 @@ let ROUTE_CHOICES = null; // 일반 GIS의 빠른·안전 후보. 판정·계산
 let ROUTE_POLICY = "fast";
 let ROUTE_VIEW = null;  // 별도 페이지에서 선택적으로 주입하는 경로 표시 확장
 let ROUTE_PHOTOS = null; // 기본 GIS의 현재 선택 경로 CCTV 조회. 경로 계산과 분리한다.
+let ROUTE_OPTIONS = () => ({}); // 현재 차량·사진·유효 판단의 평가 함수.
 let PICK_ERROR = "";    // 도로 지정 중 자료가 없으면 이전 지점을 보존한다
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g,
@@ -263,6 +264,7 @@ function routeHTML(){
         <b>도로상 경로 없음</b><span>${esc(ROUTE.reason)}</span></div>${accessHTML()}`;
 
   const v = ROUTE.verdicts;
+  const aiActive = ROUTE_CHOICES?.evaluatedFeatures?.some(f => f.properties.demo_ai_enabled);
   const entrances = ROUTE.access?.filter(a => a.selection === "entrance") || [];
   const title = entrances.some(a => a.role === "to") ? "골목 입구까지 경로"
     : entrances.length ? "골목 입구부터 경로" : "도로상 경로";
@@ -276,14 +278,21 @@ function routeHTML(){
       <div class="od-rt-eta">${ROUTE_CHOICES ? "도로 구간 · 거리 기준 · 소요시간 미산출"
         : `도로 구간 ${minutesText(ROUTE.meters)}`}</div>
       <div class="od-rt-vd">
-        ${chip("v-clear","통행 가능",v.clear)}
-        ${chip("v-needs","판정 보류",v.needs_cv)}
-        ${chip("v-unknown",ROUTE.apartmentSegCount ? "미확인" : "영상판정 불가",v.unknown)}
+        ${chip("v-clear",ROUTE.assessmentActive ? "폭 여유 있음" : "통행 가능",v.clear)}
+        ${chip("v-needs",ROUTE.assessmentActive ? "폭 여유 주의" : "판정 보류",v.needs_cv)}
+        ${chip("v-unknown",ROUTE.assessmentActive || ROUTE.apartmentSegCount ? "미확인" : "영상판정 불가",v.unknown)}
       </div>
       ${ROUTE.apartmentSegCount ? `<div class="od-access-warning" role="status"><b>아파트 내부 통로 후보 포함</b>
         <span>${metersText(ROUTE.apartmentMeters)} · 폭·차량 통행 미확인</span>
         <span>도면·항공사진의 통로 연결로 동 접근 지점까지 안내합니다.</span></div>` : ""}
-      <div class="od-rt-basis">${ROUTE_CHOICES ? `빠른: ${ROUTE.apartmentSegCount ? "외부 허용 도로와 내부 통로 후보의" : "허용 도로의"} 최단거리.<br>
+      <div class="od-rt-basis">${ROUTE.assessmentActive ? `선택 차량: ${esc(S.vehicle?.label || "제원 미확인")} · 전폭 ${S.vehicle?.width ?? "미확인"} m<br>
+        빠른: 현재 조건으로 허용된 도로의 최단거리.<br>
+        안전: 거리 × 상태 가중치의 합이 가장 낮은 경로.<br>
+        ${aiActive ? "사진 AI·도면 폭과 유효한 사람 판단 반영 · 빨강과 사진 근거 미확인 제외."
+          : "도면 폭과 유효한 사람 판단 반영 · 빨강 제외."}<br>
+        ${v.unknown ? "미확인 구간 포함 · 현장 확인이 필요합니다.<br>" : ""}
+        거리·폭 비교이며 회전·실시간 통제·실차 통행은 미검증입니다.`
+        : ROUTE_CHOICES ? `빠른: ${ROUTE.apartmentSegCount ? "외부 허용 도로와 내부 통로 후보의" : "허용 도로의"} 최단거리.<br>
         안전: 노랑·회색 거리 최소, 같으면 전체 거리 최소.<br>
         ${ROUTE.eligibilityFromLedger
           ? `${ROUTE.apartmentSegCount ? "외부 도로: " : ""}중형펌프차(통과선 3.0 m) 통과 조건 · 빨강 제외`
@@ -426,7 +435,7 @@ function recompute(){
   else if(OD.from && OD.to){
     if(ROUTE_VIEW) ROUTE = computeRoute(OD.from, OD.to);
     else {
-      ROUTE_CHOICES = computeRouteChoices(OD.from, OD.to);
+      ROUTE_CHOICES = computeRouteChoices(OD.from, OD.to, ROUTE_OPTIONS());
       ROUTE = ROUTE_CHOICES[ROUTE_POLICY];
       showRoute(ROUTE);
     }
@@ -687,8 +696,26 @@ function readStations(){
   });
 }
 
-export function initOD({routeView=null,routePhotos=null}={}){
+export function initOD({routeView=null,routePhotos=null,routeOptions=() => ({})}={}){
   HOST = $("#od");
+  ROUTE_OPTIONS = routeOptions;
+  const refresh = ({frame=false}={}) => {
+    // 사진 조회·만료 갱신은 사용자가 입력 중인 검색어와 초점을 지우지 않는다.
+    const input = HOST?.contains(document.activeElement) && document.activeElement.matches?.(".od-in")
+      ? document.activeElement : null;
+    const editing = input ? {role:input.dataset.role,value:input.value,
+      start:input.selectionStart,end:input.selectionEnd,mode:MODE} : null;
+    recompute(); render();
+    if(editing){
+      const next = HOST.querySelector(`.od-in[data-role="${editing.role}"]`);
+      if(next){
+        next.value = editing.value; next.focus();
+        next.setSelectionRange(editing.start,editing.end);
+        if(editing.mode === "search") fillDrop(editing.role,searchPlaces(editing.value,8),"search","일치하는 곳이 없습니다");
+      }
+    }
+    if(frame) frameBoth();
+  };
   readStations();
   addLayers();
   ROUTE_VIEW = routeView?.({
@@ -722,8 +749,9 @@ export function initOD({routeView=null,routePhotos=null}={}){
   document.addEventListener("keydown", e => {
     if(e.key === "Escape" && OD.picking){ endPick(); render(); }
   });
-  if(!HOST || !HOST.addEventListener) return;   // 패널이 없어도 지도는 뜬다
+  if(!HOST || !HOST.addEventListener) return {refresh};   // 패널이 없어도 지도는 뜬다
   bindPanel();
   render();
   ROUTE_VIEW?.start();
+  return {refresh};
 }

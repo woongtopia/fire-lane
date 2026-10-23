@@ -37,7 +37,7 @@ ACCEPTED_CRS = {
     "EPSG:4326", "urn:ogc:def:crs:EPSG::4326",
     "urn:ogc:def:crs:OGC:1.3:CRS84", "OGC:CRS84",
 }
-WIDTH_SOURCES = {"ngii1k", "ngii", "silpok"}
+WIDTH_SOURCES = {"ngii1k", "ngii", "silpok", "field"}
 
 
 def sha256(path: Path) -> str:

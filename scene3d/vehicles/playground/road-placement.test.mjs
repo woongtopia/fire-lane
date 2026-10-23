@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createRoadPlacement } from "./road-placement.js";
 import { vehicleFootprint } from "../../core/placement.js";
-import { buildRoadJunctionDisplay } from "../../gis/road-junctions.js";
 
 // 면 포함의 합성 반례다. 실제 도로 폭·통행 가능성이나 화면 픽셀 정확도를 검증하지 않는다.
 const rect = (left, bottom, right, top) => [[left, bottom], [right, bottom], [right, top], [left, top]];
@@ -118,19 +117,21 @@ test("차량의 전체 회전 외곽을 검사하며 길이와 폭을 중심점�
   assert.equal(placement.check(vehicleFootprint([0, 0], 45, { length: 2, width: 2, height: 2 })).ok, true);
 });
 
-test("width_review를 우선하며 caller가 넘긴 원본면과 실제 접속 보정면을 재계산하지 않는다", () => {
+test("이전 수동 보정값을 무시하고 GIS 원본면을 좁히거나 연결하지 않는다", () => {
   const reviewed = { ...road("reviewed", [[rect(-10, -10, 10, 10)]]),
-    width_review: { status: "USER_MAP_WIDTH_ESTIMATE", width_m: 2, polygons: [[rect(-10, -1, 10, 1)]] } };
-  outside(check([reviewed], rect(-1, 2, 1, 3)));
+    width_review: { status: "USER_MAP_WIDTH_ESTIMATE", width_m: 2, polygons: [[rect(-20, -1, 20, 1)]] } };
+  const before = structuredClone(reviewed);
+  assert.equal(check([reviewed], rect(-1, 2, 1, 3)).ok, true, "수동으로 좁혔던 부분도 원본 GIS 면이면 허용한다");
   assert.equal(check([reviewed], rect(-1, -1, 1, 1)).ok, true);
+  outside(check([reviewed], rect(12, -1, 14, 1)));
+  assert.deepEqual(reviewed, before);
   const lineRoad = (id, from, to, width) => ({ ...road(id, [[rect(from, -width / 2, to, width / 2)]], width),
     points: [[from, 0], [to, 0]] });
   const raw = [lineRoad("left", -30, 0, 12), lineRoad("connector", 0, 8, 40), lineRoad("right", 8, 38, 14)];
-  const realistic = buildRoadJunctionDisplay(raw);
-  assert.ok(realistic.adjustments.length > 0);
-  const trimmedPart = rect(2, 12, 6, 14);
-  assert.equal(check(raw, trimmedPart).ok, true);
-  outside(check(realistic.roads, trimmedPart));
+  const original = structuredClone(raw);
+  assert.equal(check(raw, rect(2, 12, 6, 14)).ok, true, "짧고 넓은 원본 도로를 임의로 잘라내지 않는다");
+  outside(check(raw, rect(2, 19, 6, 21)));
+  assert.deepEqual(raw, original);
 });
 
 test("폭이나 면이 미확인인 중심선으로 도로를 만들어 허용하지 않는다", () => {

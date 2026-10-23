@@ -20,13 +20,13 @@
 
    실행:  node tools/web_boot_check.mjs          (기본 GIS · jsdom 필요)
           node tools/web_boot_check.mjs --demo   (발표 비교 페이지)
-          node tools/web_boot_check.mjs --roi-photo (사진 AI 분석 진입)
+          node tools/web_boot_check.mjs --roi-photo (옛 사진 분석 주소에서도 기본 GIS 유지)
    ════════════════════════════════════════════════════════════ */
 import { resolve, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DEMO = process.argv.includes("--demo");
-const ROI = !DEMO && process.argv.includes("--roi-photo");
+const LEGACY_PHOTO_URL = !DEMO && process.argv.includes("--roi-photo");
 const entry = DEMO ? {html:"demo.html",module:"js/demo/main.js"}
   : {html:"index.html",module:"js/main.js"};
 
@@ -35,7 +35,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const dom = new JSDOM(readFileSync(ROOT + "/web/" + entry.html, "utf8"),
-                      { runScripts: "outside-only", url: "http://localhost:8000/" + entry.html + (ROI ? "?roi-photo=1" : "") });
+                      { runScripts: "outside-only", url: "http://localhost:8000/" + entry.html + (LEGACY_PHOTO_URL ? "?roi-photo=1&road=DM-193327-283490-U9HZ" : "") });
 const w = dom.window;
 
 /* config.js 를 실행한다.
@@ -119,7 +119,7 @@ console.log("addControl:", calls.addControl);
    그 핀 레이어도 같이 사라졌다(사용자 결정). 대신 그 자리를 이어받은
    출발·도착 핀과 경로선을 넣는다. 목록을 줄이기만 하면 검사가 약해지므로
    **없앤 만큼 새로 생긴 것을 적는다.** */
-const MUST_LAYERS = ["seg-l","bld-3d","bnd-l","mask-l",
+const MUST_LAYERS = ["seg-l","seg-label","bld-3d","bnd-l","mask-l",
                      "hyd-pulse","hyd-pulse2","mk-3d","poi-dot","poi-label",
                      "od-pin","od-dot","od-route-l"];
 const DEMO_LAYERS = ["demo-overview-line","compare-verdicts-line","compare-baseline-line","compare-vehicle-line",
@@ -173,9 +173,11 @@ if (DEMO) {
     process.exit(1);
   }
 }
-const photoPanel = document.querySelector("#roi-photo-panel");
-if (ROI ? !photoPanel?.querySelector("#roi-photo-file") || !photoPanel?.querySelector("#roi-seg-run") : photoPanel) {
-  console.error("\n★ 사진 분석 패널의 진입/분리 상태가 맞지 않는다");
+if (document.querySelector('#roi-photo-panel,.roi-photo-entry,link[href*="roi-photo.css"]') ||
+    document.body.classList.contains("roi-photo-mode") ||
+    calls.addSource.includes("roi-photo-candidate") ||
+    calls.addLayer.some(id => id.startsWith("roi-photo-"))) {
+  console.error("\n★ GIS에 제거한 사진 분석 메뉴·화면·후보 레이어가 생성됐다");
   process.exit(1);
 }
-console.log(`\nOK  ${DEMO ? "데모" : ROI ? "사진 AI 분석" : "기본 GIS"} 부팅 · 필수 레이어 ${expectedLayers.length}개 전부 생성`);
+console.log(`\nOK  ${DEMO ? "데모" : LEGACY_PHOTO_URL ? "기본 GIS (옛 사진 분석 주소)" : "기본 GIS"} 부팅 · 필수 레이어 ${expectedLayers.length}개 전부 생성`);

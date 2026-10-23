@@ -22,7 +22,6 @@ export const S = {
   /* 항공영상 정합 검증 중에는 판정선을 얇게 그린다.
      카메라·레이어 복원값은 ui/ortho-validation.js 내부에만 둔다. */
   orthoValidation: false,
-  apartmentOrtho: false, // 아파트 항공사진 표시 중에도 지형은 평면으로 유지
 
   /* 마커 데이터. 레이어 갱신 시 재사용한다. */
   DATA: {},

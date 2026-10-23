@@ -5,24 +5,25 @@
    화면설계서 FRLN_DISP_02 의 관제 화면판이다. 출동 화면이 아직 없으므로
    기준 차량만 먼저 고를 수 있게 한다.
 
-   ★ 두 갈래를 합쳐서 보여준다.
+   ★ 세 갈래를 합쳐서 보여준다.
        무엇이 있는가   CONFIG.fleet — 동부소방서 보유 대장(동명동 관할)
-       얼마나 큰가     web/assets/vehicles/profiles.json — 제원 정본
+       얼마나 큰가     web/assets/vehicles/profiles.json — 차종 대표 제원
+       실차는 얼마나   web/data/fleet_vehicles.json — 관리카드 차량별 등록 제원
      대수는 대장이, 치수는 제원표가 정본이다. 한쪽에 둘을 같이 적으면
      실측으로 제원이 바뀔 때 대수까지 흔들린다.
 
-   ★ 이 모듈은 지도를 다시 칠하지 않는다.
-     설계 원칙 6 — "차종을 바꿔도 지도 색은 바뀌지 않는다. 색은 데이터의
-     verdict 문자열이 정한다. 화면이 재판정하면 스키마 위반."
-     그래서 여기에는 restyleSegments() 호출이 없다. 없는 게 맞다.
-     실수로 넣지 말 것 — 넣는 순간 3.0m 골목이 구급차를 고르면 초록이 되고,
-     그건 파이프라인이 낸 판정과 다른 색이다.
+   ★ 전폭의 우선순위(2026-10-22, DECISIONS §330). 묶음(CONFIG.fleet 항목)이
+     vehicles 로 등록번호를 들고 그 차량이 전부 관리카드 발행물에 있으면
+     **묶음의 최대 등록 전폭**을 쓴다. 출동 시 그 묶음의 어느 호차가 나갈지
+     사전에 모르므로 묶음 안 최대가 그 선택의 기준이다. 하나라도 없거나
+     목록 길이가 보유 대수와 다르면 대표 제원(규격 상한)으로 떨어지고,
+     그 사실을 근거 줄에 적는다. 전폭의 사이드미러 포함 여부는 카드로
+     확인되지 않았으며 미러 보정은 width-policy.js 의 0.3m 단회 차감이 맡는다.
 
-   ★ 그러면 선택은 무엇을 바꾸나. 통과선과 여유 표기다.
-       통과선 = 차량 전폭 + CONFIG.vehicleClearance
-       여유   = 유효폭 − 통과선
-     지금은 S.vehicle 에 실어 두기만 한다. 툴팁의 여유 줄(marginRow)이
-     들어오면 그 값을 읽는다.
+   ★ 차종 선택은 제원과 통과선을 표시하고 변경을 구독자에게 알린다.
+     기본 GIS는 map-assessment.js, 발표 화면은 demo/controller.js가
+     같은 폭 정책으로 표시 복사본과 경로를 갱신한다. 원자료 verdict는 보존한다.
+     통과선은 width-policy.js의 전폭 + 단회 차감량이다.
 
    ★ 설계 원칙 5 — "기준 차량을 항상 밝힌다. 기준을 안 밝힌 수치는 뜻을
      잃는다." 그래서 선택 결과를 접었다 펴는 곳에 숨기지 않고 패널에
@@ -47,6 +48,9 @@ import { S } from "../state.js";
 
 /* profiles.json 은 mm 단위다(파일 머리의 "units":"mm"). 화면은 m 로 쓴다. */
 const mm2m = v => (v == null ? null : v / 1000);
+/* 근거 줄은 발행물의 문자열(등록번호 등)을 그대로 싣는다. innerHTML 에 넣으므로 escape 한다. */
+const escHtml = s => String(s ?? "").replace(/[&<>"]/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
 /* 등급 색. 판정 4색과 겹치지 않게 고른다 —
    차량 등급은 구간 판정이 아니므로 같은 색을 쓰면 오독된다. */
@@ -54,6 +58,8 @@ const GRADE_CLASS = { "여유":"g-ok", "주의":"g-warn", "미판정":"g-none" }
 const MATCH_CLASS = { "확정":"m-fix", "추정":"m-guess", "없음":"m-none" };
 
 let PROFILES = null;   // id → profile. fetch 실패 시 null 로 남는다
+let CARDS = null;      // 등록번호 → 관리카드. fetch 실패 시 null 로 남는다
+let CARDS_META = null; // 발행물 머리(basisDate 등). 근거 줄에 쓴다
 
 /* 대장(sources.yaml)의 vehicle_spec. publish_web 이 web/data 로 발행한다.
    ★ 여기 있는 것은 값이 아니라 **값의 성격**이다 — turn_radius_verified 가
@@ -82,18 +88,43 @@ const turnTrusted = () => SPEC?.turn_radius_verified === true;
 let HOST = null;
 const vehicleListeners = new Set();
 
-// 별도 화면은 선택 변경을 구독한다. 기본 GIS의 판정·비용은 변경하지 않는다.
+// 지도 화면이 선택 변경을 구독한다. 제원 표시와 판정 갱신의 책임은 분리한다.
 export function onVehicleChange(listener){
   vehicleListeners.add(listener);
   return () => vehicleListeners.delete(listener);
 }
 
-export const passLine = width =>
-  width == null ? null : width + (CONFIG.vehicleClearance ?? 0.5);
+export { demoPassLine as passLine } from "../road-assessment/width-policy.js";
+import { demoPassLine as passLine } from "../road-assessment/width-policy.js";
 
 function profileOf(entry){
   if (!PROFILES || !entry.profile) return null;
   return PROFILES[entry.profile] || null;
+}
+
+/* 전폭과 그 근거. 값과 출처를 한 번에 돌려줘서 화면·판정이 같은 근거를 쓴다.
+   source — "card"(관리카드 묶음 최대) · "profile"(대표 제원) · null(미확인) */
+export function widthInfo(entry){
+  const pr = profileOf(entry);
+  const plates = Array.isArray(entry.vehicles) ? entry.vehicles : [];
+  const fallback = (why) => pr
+    ? { width: mm2m(pr.width), source: "profile",
+        basis: `대표 제원 ${pr.label}${why ? " · " + why : ""} · 실차 미확인` }
+    : { width: null, source: null, basis: `전폭 미확인${why ? " · " + why : ""}` };
+  if (!plates.length) return fallback("");
+  if (!CARDS) return fallback("관리카드 발행물 없음");
+  const found = plates.map(p => CARDS[p] || null);
+  const missing = plates.filter((p, i) => !found[i]);
+  if (missing.length) return fallback(`관리카드 없음 ${missing.join("·")}`);
+  if (plates.length !== entry.count)
+    return fallback(`관리카드 ${plates.length}대 / 보유 ${entry.count}대`);
+  const widest = found.reduce((a, b) => (b.width_mm > a.width_mm ? b : a));
+  const when = CARDS_META?.basisDate ? ` · ${CARDS_META.basisDate} 정리` : "";
+  return {
+    width: mm2m(widest.width_mm), source: "card",
+    basis: `관리카드 ${found.length}대 최대 등록 전폭 (${found.map(c => c.plate).join("·")})`
+         + `${when} · 미러 포함 여부 미확인`,
+  };
 }
 
 /* 회전반경. entry.turnUnknown 이면 제원표 값이 있어도 안 가져온다.
@@ -113,8 +144,8 @@ export const turnOf = entry => {
 };
 
 function rowsFor(entry){
-  const pr = profileOf(entry);
-  const w  = pr ? mm2m(pr.width) : null;
+  const wi = widthInfo(entry);
+  const w  = wi.width;
   const t  = turnOf(entry);
   const pl = passLine(w);
   const dash = "—";
@@ -128,6 +159,8 @@ function rowsFor(entry){
       <dt>보유</dt><dd>${entry.count}대 · ${entry.at}</dd>
       <dt>전폭</dt><dd>${w == null ? dash : w.toFixed(3) + " m"}</dd>
       <dt>통과선</dt><dd>${pl == null ? dash : pl.toFixed(2) + " m"}</dd>
+      <dt title="전폭이 어디서 왔는가. 관리카드면 묶음 안 최대 등록 전폭이고, 대표 제원이면 차종 규격 상한이다">전폭 근거</dt>
+      <dd class="veh-basis ${wi.source === "card" ? "b-card" : "b-profile"}">${escHtml(wi.basis)}</dd>
       ${out}
       <dt>최소회전반경</dt><dd>${t == null ? dash : t.toFixed(2) + " m"}
         ${t == null && !turnTrusted()
@@ -154,15 +187,18 @@ export function setVehicle(id){
   const e = list.find(x => x.id === id) || list[0];
   if (!e) return;
 
-  const pr = profileOf(e);
+  const wi = widthInfo(e);
   /* 툴팁의 여유 줄이 읽을 값. 제원이 없으면 width 를 null 로 둔다 —
      0 이나 2.5 로 채우면 모르는 것이 아는 것처럼 계산에 들어간다. */
   S.vehicle = {
     id: e.id, label: e.label,
-    width: pr ? mm2m(pr.width) : null,
+    width: wi.width,
+    widthSource: wi.source,
+    widthBasis: wi.basis,
+    vehicles: Array.isArray(e.vehicles) ? [...e.vehicles] : [],
     turn : turnOf(e),
     outrigger: e.outrigger ?? null,
-    passLine: passLine(pr ? mm2m(pr.width) : null),
+    passLine: passLine(wi.width),
     match: e.match, grade: e.grade,
   };
 
@@ -216,9 +252,10 @@ export async function initVehicleSelect(){
   /* ★ 둘을 나란히 받는다. 하나가 실패해도 나머지는 붙는다 —
      제원표가 없으면 치수가 비고, 대장이 없으면 회전반경이 빈다.
      둘 다 없어도 대수와 배치는 뜬다. */
-  const [profRes, specRes] = await Promise.allSettled([
+  const [profRes, specRes, cardRes] = await Promise.allSettled([
     fetch(CONFIG.vehicleProfiles || "./assets/vehicles/profiles.json"),
     fetch(CONFIG.vehicleSpec || "./data/vehicle_spec.json"),
+    fetch(CONFIG.fleetVehicles || "./data/fleet_vehicles.json"),
   ]);
 
   try {
@@ -238,6 +275,23 @@ export async function initVehicleSelect(){
     /* 못 받으면 turnTrusted() 가 false 라 회전반경이 전부 빈칸이 된다.
        모르는 것을 아는 것처럼 띄우는 것보다 낫다. */
     console.warn("차량 제원 대장(vehicle_spec.json) 로드 실패 — 회전반경을 띄우지 않는다", err);
+  }
+
+  try {
+    if (cardRes.status !== "fulfilled" || !cardRes.value.ok)
+      throw new Error(String(cardRes.reason || cardRes.value?.status));
+    const j = await cardRes.value.json();
+    const list = Array.isArray(j?.vehicles) ? j.vehicles : [];
+    /* ★ 등록번호·양수 전폭이 있는 행만 받는다. 깨진 행을 0 으로 받으면
+       묶음 최대가 틀린 쪽으로 기운다. */
+    CARDS = Object.fromEntries(list
+      .filter(c => c && typeof c.plate === "string" && Number.isFinite(c.width_mm) && c.width_mm > 0)
+      .map(c => [c.plate, c]));
+    CARDS_META = { basisDate: typeof j?.basisDate === "string" ? j.basisDate : null };
+  } catch (err) {
+    /* 못 받으면 widthInfo() 가 대표 제원으로 떨어지고 근거 줄에 그 사실이 남는다. */
+    CARDS = null; CARDS_META = null;
+    console.warn("관리카드 차량 제원(fleet_vehicles.json) 로드 실패 — 대표 제원으로 표시한다", err);
   }
 
   /* 제원·대장이 붙었으니 현재 선택을 다시 그린다. */

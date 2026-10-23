@@ -135,6 +135,7 @@ def create_app(
     read_executor=None,
     worker_photo_authorizer=None,
     object_storage=None,
+    navigation_service=None,
     feature_routers: Sequence[APIRouter] = FEATURE_ROUTERS,
 ) -> FastAPI:
     """인증 설정 없이 앱을 만들지 않는다. 시험도 명시적인 시험 토큰을 사용한다.
@@ -160,6 +161,7 @@ def create_app(
     app.state.idempotency_executor = idempotency_executor
     app.state.read_executor = read_executor
     app.state.object_storage = object_storage
+    app.state.navigation_service = navigation_service
     app.add_middleware(RequestContextMiddleware)
     app.include_router(health_router())
     for router in feature_routers:

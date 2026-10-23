@@ -58,78 +58,85 @@ test("a point on the road surface retains its original off-center position and r
   assert.ok(entry.directions.every((d) => d.source_road_ids.includes("north-south")));
 });
 
-test("사용자 보정 표시 면을 판정에 쓰되 원본 좌표·선형과 미확인 폭 출처를 보존한다", () => {
-  const source = camera("review-inside", [7.5, 20]), site = scene();
-  assertCardinals(deriveRegisteredDirections([source], site).get(source.id), source);
+test("레거시 확장 폭은 등록 CCTV의 GIS 도로 소속·방향·근거를 바꾸지 않는다", () => {
+  const sources = [camera("legacy-only", [7.5, 20]), camera("gis-inside", [1, 20])], site = scene();
   site.roads[0].width_review = {
     status: "USER_MAP_WIDTH_ESTIMATE", width_m: 9.75, field_verified: false,
     review_id: "synthetic-width-review", source_manifest_sha256: "a".repeat(64),
     polygons: [[ring(-2, 0, 7.75, 80)]], display_points: [[2.875, 0], [2.875, 80]],
   };
-  const before = JSON.stringify({ site, source });
-  frozen(site); frozen(source);
-  const entry = deriveRegisteredDirections([source], site).get(source.id);
-  assertRegistered(entry, source);
+  const before = JSON.stringify({ site, sources });
+  frozen(site); frozen(sources);
+  const result = deriveRegisteredDirections(sources, site);
+  assertCardinals(result.get(sources[0].id), sources[0]);
+  const entry = result.get(sources[1].id);
+  assertRegistered(entry, sources[1]);
   assert.equal(entry.evidence.road_membership, "INSIDE_GIS_ROAD_SURFACE");
   assert.deepEqual(entry.directions.map((d) => d.heading_deg), [0, 180]);
   assert.deepEqual(entry.evidence.matched_road_surfaces, [{
-    road_id: "north-south", width_status: "USER_MAP_WIDTH_ESTIMATE", width_m: 9.75,
-    field_verified: false, review_id: "synthetic-width-review", source_manifest_sha256: "a".repeat(64),
+    road_id: "north-south", width_status: "GIS_DERIVED_MIN_WIDTH", width_m: 4,
   }]);
-  assert.match(entry.evidence.road_classification_note, /사용자 지도 추정 폭/);
-  assert.match(entry.evidence.road_classification_note, /통행 가능 폭 판정이 아닙니다/);
+  assert.match(entry.evidence.road_classification_note, /GIS 최소 폭/);
+  assert.doesNotMatch(entry.evidence.road_classification_note, /사용자 지도 추정 폭|접속부 보정/);
   entry.evidence.matched_road_surfaces[0].width_m = 100;
-  assert.equal(JSON.stringify({ site, source }), before);
+  assert.equal(JSON.stringify({ site, sources }), before);
 });
 
-test("GIS 폭 유지 연결 보정도 표시 면을 쓰고 지도 측정 폭과 다른 근거를 남긴다", () => {
-  const source = camera("connection-inside", [3, 20]), site = scene();
-  assertCardinals(deriveRegisteredDirections([source], site).get(source.id), source);
+test("레거시 연결 보정은 원본 밖 CCTV를 도로 위로 옮기거나 원본 도로면을 제외하지 않는다", () => {
+  const sources = [camera("legacy-connection", [3, 20]), camera("gis-center", [0, 20])], site = scene();
   site.roads[0].width_review = {
     status: "GIS_WIDTH_CONNECTION_REVIEW", width_m: 4, field_verified: false,
     width_basis: "GIS_MIN_WIDTH_RETAINED", evidence: { method: "USER_REQUESTED_CONNECTION" },
     review_id: "synthetic-connection", source_manifest_sha256: "b".repeat(64),
     polygons: [[ring(1, 0, 5, 80)]], display_points: [[3, 0], [3, 80]],
   };
-  const before = JSON.stringify({ site, source });
-  frozen(site); frozen(source);
-  const entry = deriveRegisteredDirections([source], site).get(source.id);
-  assertRegistered(entry, source);
+  const before = JSON.stringify({ site, sources });
+  frozen(site); frozen(sources);
+  const result = deriveRegisteredDirections(sources, site);
+  assertCardinals(result.get(sources[0].id), sources[0]);
+  const entry = result.get(sources[1].id);
+  assertRegistered(entry, sources[1]);
   assert.equal(entry.evidence.road_membership, "INSIDE_GIS_ROAD_SURFACE");
   assert.deepEqual(entry.directions.map((d) => d.heading_deg), [0, 180]);
-  assert.deepEqual(entry.evidence.matched_road_surfaces, [{ road_id: "north-south",
-    width_status: "GIS_WIDTH_CONNECTION_REVIEW", width_m: 4, field_verified: false,
-    review_id: "synthetic-connection", source_manifest_sha256: "b".repeat(64),
-    width_basis: "GIS_MIN_WIDTH_RETAINED", geometry_method: "USER_REQUESTED_CONNECTION" }]);
-  assert.match(entry.evidence.road_classification_note, /GIS 폭을 유지한 접속부/);
-  assert.doesNotMatch(entry.evidence.road_classification_note, /GIS 최소 폭과 사용자 지도 추정 폭/);
-  assert.equal(JSON.stringify({ site, source }), before);
+  assert.deepEqual(entry.evidence.matched_road_surfaces, [{
+    road_id: "north-south", width_status: "GIS_DERIVED_MIN_WIDTH", width_m: 4,
+  }]);
+  assert.equal(JSON.stringify({ site, sources }), before);
 });
 
-test("보정 면은 원래 면과 합치지 않으며 보정 외곽·구멍 경계를 동일하게 처리한다", () => {
+test("레거시 축소 면과 구멍으로 GIS 도로면을 잘라내지 않는다", () => {
   const site = scene();
   site.roads[0].width_review = { status: "USER_MAP_WIDTH_ESTIMATE", width_m: 2,
     polygons: [[ring(-1, 0, 1, 80), ring(-0.5, 19, 0.5, 21)]] };
-  const sources = [camera("removed-area", [1.5, 20]), camera("review-boundary", [1, 20]),
-    camera("review-hole", [0, 20]), camera("review-hole-boundary", [0.5, 20])];
+  const sources = [camera("legacy-removed-area", [1.5, 20]), camera("legacy-boundary", [1, 20]),
+    camera("legacy-hole", [0, 20]), camera("legacy-hole-boundary", [0.5, 20])];
   const result = deriveRegisteredDirections(sources, site);
-  assertRegistered(result.get("review-boundary"), sources[1]);
-  assert.equal(result.get("review-boundary").evidence.road_membership, "INSIDE_GIS_ROAD_SURFACE");
-  for (const source of [sources[0], sources[2], sources[3]]) assertCardinals(result.get(source.id), source);
+  for (const source of sources) {
+    const entry = result.get(source.id);
+    assertRegistered(entry, source);
+    assert.equal(entry.evidence.road_membership, "INSIDE_GIS_ROAD_SURFACE");
+    assert.deepEqual(entry.evidence.matched_road_surfaces, [{
+      road_id: "north-south", width_status: "GIS_DERIVED_MIN_WIDTH", width_m: 4,
+    }]);
+  }
 });
 
-test("잘못된 보정 도형·폭은 오류이고 미지원 표시 상태는 원래 면으로 조용히 대체하지 않는다", () => {
-  const source = camera("invalid-review", [0, 20]), site = scene();
-  for (const width of [
-    { status: "USER_MAP_WIDTH_ESTIMATE", width_m: 9.75, polygons: [] },
-    { status: "USER_MAP_WIDTH_ESTIMATE", width_m: NaN, polygons: [[ring(-2, 0, 2, 80)]] },
-    { status: "USER_MAP_WIDTH_ESTIMATE", width_m: 0, polygons: [[ring(-2, 0, 2, 80)]] },
-  ]) {
-    site.roads[0].width_review = width;
-    assert.throws(() => deriveRegisteredDirections([source], site), TypeError);
-  }
-  site.roads[0].width_review = { status: "UNSUPPORTED_REVIEW", width_m: 9.75, polygons: [[ring(-2, 0, 2, 80)]] };
+test("GIS 결측 폭을 레거시 추정 폭으로 채우지 않으며 무효 레거시 보정은 GIS 판정을 방해하지 않는다", () => {
+  const source = camera("missing-width", [0, 20]), site = scene();
+  site.roads[0].width_display = { status: "MISSING_WIDTH", width_m: null, polygons: [] };
+  site.roads[0].width_review = { status: "USER_MAP_WIDTH_ESTIMATE", width_m: 9.75,
+    polygons: [[ring(-2, 0, 2, 80)]] };
   assertCardinals(deriveRegisteredDirections([source], site).get(source.id), source);
+  site.roads[0].width_display = road().width_display;
+  for (const invalid of [
+    { status: "USER_MAP_WIDTH_ESTIMATE", width_m: NaN, polygons: [] },
+    { status: "USER_MAP_WIDTH_ESTIMATE", width_m: 0, polygons: [[ring(-2, 0, 2, 80)]] },
+    { status: "UNSUPPORTED_REVIEW", width_m: 9.75, polygons: [] },
+  ]) {
+    site.roads[0].width_review = invalid;
+    assert.equal(deriveRegisteredDirections([source], site).get(source.id).evidence.road_membership,
+      "INSIDE_GIS_ROAD_SURFACE");
+  }
 });
 
 test("points just outside and far from a road both get cardinal views without distance thresholds", () => {
@@ -249,11 +256,13 @@ test("local full snapshot preserves registered positions and reflects current so
   assert.deepEqual(cameras.slice(0,16).map((source) => result.get(source.id).directions.length),
     [4, 4, 3, 4, 5, 4, 4, 4, 3, 4, 3, 3, 3, 4, 4, 4],
     "기존 16곳의 등록 좌표는 유지하며 최신 연결 도로로 임시 방향을 계산한다");
-  assert.deepEqual(site.roads.filter((r) => r.width_review).map((r) =>
-    [r.source_id, r.width_review.status, r.width_review.width_m]).sort(),
-  [["DM-193450-283667-JFYG", "USER_MAP_WIDTH_ESTIMATE", 9.75],
-    ["DM-193453-283738-367J", "GIS_WIDTH_CONNECTION_REVIEW", 9.69],
-    ["DM-193454-283710-367J", "USER_MAP_WIDTH_ESTIMATE", 9.75]]);
+  assert.ok(site.roads.every((item) => !Object.hasOwn(item, "width_review")), "장면은 임의 보정 자료를 주입하지 않는다");
+  for (const [sourceId, width] of [["DM-193450-283667-JFYG", 1.77],
+    ["DM-193453-283738-367J", 9.69], ["DM-193454-283710-367J", 2.2]]) {
+    const source = site.roads.find((item) => item.source_id === sourceId);
+    assert.equal(source.width_display.status, "GIS_DERIVED_MIN_WIDTH");
+    assert.equal(source.width_display.width_m, width);
+  }
   const fallbackIndices = [51,65,67,68,0,4,5,8,10,12,14,17,18,19,22,26,32,33,37,38,39,42,43,44,
     48,55,57,59,60,64,66,69,72,73,77,80,81,85,86,90,91,94,95,96,103];
   const roadDirections = deriveRoadDirections(cameras.filter((source) => !fallbackIndices.includes(source.source_feature_index)),

@@ -329,6 +329,8 @@ def test_web_uses_stable_segment_key():
         "ui/route-photos.js",       # 경로 UID로 사진 조인·중복 제거; 화면은 도로 순서·이름과 CCTV명
         "demo/photo-review.js",     # 임시 판단의 도로 근거 검증·복원에 사용; 화면은 도로명 표시
         "demo/vehicle-width.js",    # 도로별 사진 폭 근거를 차량 폭 정책에 연결
+        "road-assessment/width-policy.js",  # 두 지도의 공유 폭 정책에서 사진·판단을 도로와 조인
+        "ui/tooltip.js",            # 열린 도로 설명을 최신 평가와 조인; 화면에는 도로명만 표시
     }
     SHOWS = ("innerHTML", "textContent", "`", "text-field", "setHTML")
 
@@ -373,6 +375,8 @@ def test_web_uses_stable_segment_key():
     ("demo/route-comparison.js", True),
     ("ui/route-photos.js", True),
     ("demo/vehicle-width.js", True),
+    ("road-assessment/width-policy.js", True),
+    ("other/width-policy.js", False),
     ("other/route.js", False),
     ("other/roi-photo.js", False),
     ("other/cctv-photo-support.js", False),
@@ -714,7 +718,8 @@ def test_segment_fields_are_internally_consistent(seg):
         # 폐기된 필드는 항상 거짓이다
         chk(p.get("inherited") in (False, "false", None),
             "inherited 가 참이다 — 상속은 08-12 에 폐기했다", p)
-        chk(p.get("width_verified") in (False, "false", None),
-            "width_verified 가 참이다 — D-25 실측 전이다", p)
+        # 실측 반영 구간만 참이다. 소스 표기 없이 검증 표시만 붙지 않는다
+        chk((p.get("width_verified") is True) == (p.get("width_src") == "field"),
+            f"width_verified={p.get('width_verified')} 인데 width_src={p.get('width_src')!r}", p)
 
     assert not bad, (f"필드 간 모순 {len(bad)}건\n  " + "\n  ".join(bad[:15]))

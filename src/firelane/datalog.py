@@ -215,8 +215,10 @@ def cmd_impact(key: str) -> None:
 # ──────────────────────────────────────────────────────────────
 def cmd_check() -> None:
     """
-    대장 정합성. 셋 다 '조용히 틀어지는' 종류라 자동 검사가 필요하다.
+    현행 원천 스키마와 산출물 계보·필수 메타·파일 존재를 검사한다.
     """
+    from firelane import ledger
+
     src = load_sources()
     ds = src.get("datasets", {}) or {}
     out = src.get("outputs", {}) or {}
@@ -229,12 +231,12 @@ def cmd_check() -> None:
             if i not in known:
                 print(f"  ! {k}.inputs 의 '{i}' 가 대장에 없다"); bad += 1
 
-    # 2. 필수 필드 누락
-    need_ds = ["what", "crs_native", "license", "vintage"]
+    # 2. 원천 스키마는 ledger 한 곳에서 검사한다. 폐기한 필드 목록을
+    # 여기 따로 유지하면 정상 자료를 거부하고 실제 누락은 놓친다.
     for k, v in ds.items():
-        for f in need_ds:
-            if not v.get(f):
-                print(f"  ! datasets.{k} 에 {f} 없음"); bad += 1
+        for issue in ledger.check_entry(k, v):
+            print(f"  {'!' if issue.level == ledger.FAIL else '·'} {issue}")
+            bad += issue.level == ledger.FAIL
     for k, v in out.items():
         for f in ["produced_by", "inputs", "consumers", "what"]:
             # consumers 는 빈 리스트가 정상일 수 있다(아직 아무도 안 쓰는 산출물).
@@ -244,6 +246,16 @@ def cmd_check() -> None:
                     print(f"  ! outputs.{k} 에 consumers 키 없음"); bad += 1
                 elif not v["consumers"]:
                     print(f"  · outputs.{k} 는 아직 소비자가 없다")
+                continue
+            # inputs 는 외부 수동 원천(저장소 밖 PDF 등에서 사람이 옮겨 적은 자료)이면
+            # 비어 있을 수 있다. 그때는 external_source 에 그 원천을 적어야 한다.
+            # 키가 없거나 external_source 없이 비어 있으면 누락이다.
+            if f == "inputs" and "inputs" in v and not v["inputs"]:
+                ext = v.get("external_source")
+                if isinstance(ext, str) and ext.strip():
+                    print(f"  · outputs.{k} 는 외부 수동 원천({ext.strip()})이라 inputs 가 비어 있다")
+                else:
+                    print(f"  ! outputs.{k} 에 inputs 없음 (외부 수동 원천이면 external_source 를 적는다)"); bad += 1
                 continue
             if not v.get(f):
                 print(f"  ! outputs.{k} 에 {f} 없음"); bad += 1
