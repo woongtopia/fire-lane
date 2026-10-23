@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Registered photo calculation evidence",
+  "description": "Local GET /api/road-widths/evidence/{photo_id}. Read-only memory result; no inference. Unknown ID returns404. Source hash and mask grid must match observation and source photo. Pending/failed entries omit masks.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "observation"
+  ],
+  "properties": {
+    "schema": {
+      "const": "firelane.photo-evidence.v1"
+    },
+    "observation": {
+      "type": "object",
+      "required": [
+        "photo_id",
+        "photo_url",
+        "status",
+        "width_m"
+      ],
+      "properties": {
+        "photo_id": {
+          "type": "string"
+        },
+        "photo_url": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "analyzing",
+            "estimated",
+            "unavailable",
+            "failed"
+          ]
+        },
+        "width_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "preview": {
+      "$ref": "segmentation_preview.schema.json"
+    },
+    "obstacles": {
+      "$ref": "obstacle_mask.schema.json"
+    }
+  },
+  "dependentRequired": {
+    "preview": [
+      "obstacles"
+    ],
+    "obstacles": [
+      "preview"
+    ]
+  }
+}

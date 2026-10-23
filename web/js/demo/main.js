@@ -9,7 +9,7 @@ import { createPhotoReview } from "./photo-review.js";
 import { getCctvIconUrl } from "../icons/cctv.js";
 
 const manualReview = createPhotoReview({photoStore:roadWidths,getFeatures:()=>S.DATA.segRaw || []});
-const photos = createCctvPhotoSupport({review:manualReview});
+const photos = createCctvPhotoSupport({review:manualReview,analysis:true});
 
 await startMap({
   apartmentCandidates:false,
@@ -17,6 +17,15 @@ await startMap({
   onMarkerClick:photos.onMarkerClick,
 });
 photos.attachToMap(S.map);
+const evidenceButton=document.getElementById("demo-photo-analysis");
+void photos.ready.then(()=>{
+  if(!evidenceButton) return;
+  evidenceButton.disabled=!photos.getCatalog().groups.some(group=>group.photos?.length);
+  evidenceButton.addEventListener("click",()=>{
+    const first=photos.getCatalog().groups.find(group=>group.photos?.length);
+    if(first) photos.openSite(first.siteId);
+  });
+});
 window.addEventListener("pagehide", stopRoadWidthsOnPageHide);
 S.map.on("remove", () => {
   roadWidths.stop();

@@ -92,7 +92,7 @@ def project(tmp_path, count=1, width=6):
                                            "width_min_m": 8}, "geometry": None},
     ]})
     segmentation, runner = FakeSegmentation(), FakeNode()
-    return root, road_width_service.RoadWidthService(root, segmentation, runner), segmentation, runner
+    return root, road_width_service.RoadWidthService(root, segmentation, runner, obstacle_analyzer=lambda data, preview, run: {"synthetic": True}), segmentation, runner
 
 
 def complete(service):
@@ -487,3 +487,39 @@ def test_roi_row_bounds_include_exact_centres_and_exclude_outside_centres(
     road_width_service.validate_minimum_result(result, preview, 6)
     result["bottleneck"].update(kind="row_overlap", mask_y_other=2)
     road_width_service.validate_minimum_result(result, preview, 6)
+
+
+def test_dacup_failure_cannot_publish_segformer_only_width(tmp_path):
+    _, service, _, runner = project(tmp_path)
+    def fail(*args):
+        raise ValueError("missing DaCUP")
+    service.obstacle_analyzer = fail
+    result = observation(complete(service))
+    assert result["status"] == "failed"
+    assert result["width_m"] is None
+    assert runner.calls == []
+
+
+def test_combined_profile_and_obstacles_reach_width_consumer(tmp_path):
+    _, service, _, runner = project(tmp_path)
+    result = observation(complete(service))
+    assert runner.calls[0][1]["obstacles"] == {"synthetic": True}
+    assert result["models"] == ["SegFormer", "DaCUP"]
+    assert result["analysis_pipeline"] == "segformer-dacup-image-minimum-v1"
+
+
+def test_evidence_is_exact_private_copy_and_invalidated_with_photo(tmp_path):
+    root, service, _, runner = project(tmp_path)
+    result = observation(complete(service))
+    photo_id = result["photo_id"]
+    detail = service.evidence(photo_id)
+    assert detail["preview"] == runner.calls[0][1]["preview"]
+    assert detail["obstacles"] == runner.calls[0][1]["obstacles"]
+    assert detail["observation"]["bottleneck"] == result["bottleneck"]
+    assert "_evidence" not in result and "path" not in detail["observation"]
+    detail["preview"]["mask"]["runs"].clear()
+    assert service.evidence(photo_id)["preview"]["mask"]["runs"]
+    assert service.evidence("../../private") is None
+    (root / "assets/demo/cctv/photo-0.jpg").write_bytes(b"changed photo")
+    assert "preview" not in service.evidence(photo_id)
+    assert service.evidence(photo_id)["observation"]["status"] == "pending"

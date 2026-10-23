@@ -1,0 +1,91 @@
+/* Display only the masks and coordinates from the registered width calculation. */
+import {decodeSegmentationPreview,CITYSCAPES_CLASSES} from "../segmentation-preview.js";
+import {minimumEvidence} from "../demo/road-widths.js";
+
+export function decodeEvidence(payload,photoUrl,hash){
+  const o=payload?.observation;
+  if(payload?.schema!=="firelane.photo-evidence.v1" || o?.photo_url!==photoUrl)
+    throw new Error("사진과 분석 결과가 일치하지 않습니다.");
+  if(!payload.preview || !payload.obstacles) throw new Error(o.reason || "분석 대기 중입니다.");
+  const d=decodeSegmentationPreview(payload.preview), a=payload.obstacles;
+  if(d.source.sha256!==hash || o.source_sha256!==hash || a.source?.sha256!==hash
+    || a.source.width!==d.source.width || a.source.height!==d.source.height
+    || a.model!=="DaCUP-woinpaint" || a.threshold!==.5
+    || a.schema!=="firelane.obstacle-mask.v1"
+    || a.mask?.width!==d.width || a.mask.height!==d.height)
+    throw new Error("사진 해시 또는 마스크 좌표가 달라 표시를 중단했습니다.");
+  const blocked=new Uint8Array(d.width*d.height);
+  if(!Array.isArray(a.mask.runs) || !a.mask.runs.length || a.mask.runs.length>blocked.length)
+    throw new Error("장애물 마스크가 잘못되었습니다.");
+  let offset=0;
+  for(const run of a.mask.runs){
+    if(!Array.isArray(run) || run.length!==2 || ![0,1].includes(run[0])
+      || !Number.isSafeInteger(run[1]) || run[1]<=0 || offset+run[1]>blocked.length)
+      throw new Error("장애물 마스크가 잘못되었습니다.");
+    blocked.fill(run[0],offset,offset+run[1]); offset+=run[1];
+  }
+  if(offset!==blocked.length) throw new Error("장애물 마스크가 불완전합니다.");
+  if(o.status==="estimated" && !minimumEvidence(o)) throw new Error("측정선 근거가 유효하지 않습니다.");
+  return {decoded:d,blocked,observation:o};
+}
+
+export async function renderPhotoEvidence(photoUrl,sourceUrl,mode){
+  const options={cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(20000)};
+  const list=await fetch("/api/road-widths",options);
+  if(!list.ok) throw new Error("로컬 분석 서버에 연결할 수 없습니다.");
+  const state=await list.json();
+  const item=state.roads?.flatMap(r=>r.observations || []).find(o=>o.photo_url===photoUrl);
+  if(!item) throw new Error("등록된 분석 사진이 아닙니다.");
+  const [response,original]=await Promise.all([
+    fetch(`/api/road-widths/evidence/${encodeURIComponent(item.photo_id)}`,options),fetch(sourceUrl,options)]);
+  if(!response.ok || !original.ok) throw new Error("사진 분석 근거를 불러오지 못했습니다.");
+  const bytes=await original.arrayBuffer();
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
+  const {decoded:d,blocked,observation:o}=decodeEvidence(await response.json(),photoUrl,hash);
+  const bitmap=await createImageBitmap(new Blob([bytes]));
+  try {
+    if(bitmap.width!==d.source.width || bitmap.height!==d.source.height) throw new Error("원본 사진 방향·크기가 다릅니다.");
+    const canvas=document.createElement("canvas");
+    canvas.width=d.width; canvas.height=d.height;
+    const ctx=canvas.getContext("2d"); ctx.drawImage(bitmap,0,0,d.width,d.height);
+    let caption;
+    if(mode==="segformer" || mode==="dacup"){
+      const overlay=document.createElement("canvas"); overlay.width=d.width; overlay.height=d.height;
+      const oc=overlay.getContext("2d"), pixels=oc.createImageData(d.width,d.height);
+      for(let i=0;i<blocked.length;i++){
+        const color=mode==="segformer" ? CITYSCAPES_CLASSES[d.labels[i]].color : [255,50,100];
+        pixels.data.set([...color,mode==="segformer" ? 130 : blocked[i] ? 180 : 0],i*4);
+      }
+      oc.putImageData(pixels,0,0); ctx.drawImage(overlay,0,0);
+      const present=CITYSCAPES_CLASSES.filter(c=>d.counts[c.id]>0);
+      caption=mode==="segformer" ? "SegFormer B0 의미분류 · 원본 위 51% 색상 표시. 범례: 보라=차도, 분홍=보도, 파랑=차량, 회색=건물·벽. 분류: "+present.map(c=>c.label).join("·")
+        : "DaCUP · 빨강=장애물 의심 영역(score > 0.5). 해당 픽셀은 통로에서 제외합니다. 타이어·차종 분류가 아닙니다.";
+    } else if(mode==="measurement"){
+      if(o.status!=="estimated") caption=`미산출: ${o.reason} · 측정선을 만들지 않았습니다.`;
+      else {
+        const sx=d.width/d.source.width, sy=d.height/d.source.height;
+        const point=p=>[p.x*sx,p.y*sy];
+        const line=(points,color,width,dash=[])=>{
+          ctx.beginPath(); ctx.strokeStyle=color; ctx.lineWidth=width; ctx.setLineDash(dash);
+          points.forEach((p,i)=>ctx[i ? "lineTo":"moveTo"](...point(p))); ctx.stroke(); ctx.setLineDash([]);
+        };
+        const roi=o.scan.roi_points; line([...roi,roi[0]],"#ffd43b",2,[7,5]);
+        const b=o.bottleneck;
+        line(b.reference_line,"#00ddff",7); line(b.free_line,"#63ff69",4);
+        ctx.font="bold 18px sans-serif"; ctx.lineWidth=4;
+        b.free_line.forEach((p,i)=>{
+          const [x,y]=point(p); ctx.fillStyle="#63ff69"; ctx.beginPath(); ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();
+          const label=i ? "B":"A", tx=Math.min(canvas.width-20,Math.max(4,x+8)),ty=Math.max(22,y-12);
+          ctx.strokeStyle="#102030";ctx.strokeText(label,tx,ty);ctx.fillStyle="#fff";ctx.fillText(label,tx,ty);
+        });
+        if(b.kind==="row_overlap"){
+          const y=(b.mask_y_other+.5)*d.source.height/d.height;
+          line(b.reference_line.map(p=>({x:p.x,y})),"#ffb74d",2,[3,4]);
+        }
+        const pos=p=>`(${p.x.toFixed(1)}, ${p.y.toFixed(1)})`;
+        caption=`노랑 점선=분석 범위 · 하늘색=기준 전체 폭 · 초록 A–B=남은 통로\nGIS ${o.reference_width_m.toFixed(2)}m × (${b.free_px.toFixed(1)} / ${b.total_px.toFixed(1)}px) = ${o.width_m.toFixed(3)}m\nA ${pos(b.free_line[0])} → B ${pos(b.free_line[1])} · 원본 좌표\n${b.kind==="row_overlap" ? "인접 두 행의 겹치는 통로가 병목입니다(주황 점선=인접 행). " : ""}이미지 ROI 비율 추정이며 실제 타이어 접지·지면 원근 보정선은 아닙니다.`;
+      }
+    } else throw new Error("지원하지 않는 보기입니다.");
+    return {url:canvas.toDataURL("image/png"),caption};
+  } finally {bitmap.close();}
+}
