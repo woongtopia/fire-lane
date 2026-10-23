@@ -561,11 +561,17 @@ class NoCacheHandler(StaticNoCacheHandler):
             raise LocalAnalysisError(403, "이 로컬 GIS 화면에서 실행한 분석 요청만 허용합니다.")
 
     def do_GET(self):
-        if self.path not in {API_PATH + "/status", WIDTH_API_PATH}:
+        evidence_prefix = WIDTH_API_PATH + "/evidence/"
+        if self.path not in {API_PATH + "/status", WIDTH_API_PATH} and not self.path.startswith(evidence_prefix):
             super().do_GET()
             return
         try:
             self.check_local_request(require_origin=False)
+            if self.path.startswith(evidence_prefix):
+                result = self.server.road_widths.evidence(self.path[len(evidence_prefix):])
+                self.json_response(200 if result is not None else 404,
+                                   result if result is not None else {"error": "등록된 사진이 아닙니다."})
+                return
             if self.path == WIDTH_API_PATH:
                 self.json_response(200, self.server.road_widths.snapshot())
                 return

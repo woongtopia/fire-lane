@@ -164,3 +164,17 @@ test("no-road, clipped evidence and damaged masks cannot manufacture a minimum",
     assert.equal(result.scan,null);assert.equal(result.bottleneck,null);
   }
 });
+
+
+test("DaCUP blocks false-road pixels without shrinking reference ROI or changing labels",()=>{
+  const decoded=road(),before=decoded.labels.slice(),initial=estimateRoadMinimum(decoded,6);
+  decoded.obstacles=new Uint8Array(decoded.labels.length);
+  const y=middle(decoded); decoded.obstacles.fill(1,y*80+10,y*80+40);
+  const result=estimateRoadMinimum(decoded,6);
+  estimated(result);near(result.width_m,3);
+  assert.deepEqual(result.scan,initial.scan);
+  assert.deepEqual(decoded.labels,before);
+  decoded.obstacles.fill(1,y*80+10,y*80+70);
+  const blocked=estimateRoadMinimum(decoded,6);
+  assert.equal(blocked.status,"unavailable");assert.equal(blocked.width_m,null);
+});
