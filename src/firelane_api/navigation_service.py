@@ -1,6 +1,7 @@
-"""팀장 도로 DB 인계 전의 catalog/경로 서비스와 저장소 연결 경계.
+"""catalog/경로 서비스와 저장소 연결 경계.
 
-HTTP·계산은 독립 검사할 수 있다. 실제 DataSource/Repository는 아직 등록하지 않는다.
+HTTP·계산은 독립 검사할 수 있다. 실제 DataSource/Repository는 navigation_db가 구현하고
+API 시작 때 저장소(DB·근거 파일)가 있으면 연결한다(DECISIONS §332).
 운영에서 메모리 자료나 정적 GIS 폭으로 대체하지 않으며 미연결은 503이다.
 쓰기 구현은 전달받은 ScopedTransaction을 써서 api_request와 함께 확정해야 한다.
 """
@@ -30,6 +31,9 @@ from firelane_api.auth import RequestContext
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction, canonical_json, validate_idempotency_key
 from firelane_api.navigation_engine import calculate_route, validate_snapshot
+
+# 03 §3.4 vehicle_profile.width_basis의 허용 값. DB 행(§317 팀 임시 차량은 unknown)을 그대로 받는다.
+VEHICLE_WIDTH_BASES = ("body", "mirror_included", "unknown")
 
 
 @dataclass(frozen=True)
@@ -159,7 +163,7 @@ class NavigationService:
         if (
             vehicle.id != TEMPORARY_VEHICLE_ID
             or vehicle.input_width_m != TEMPORARY_VEHICLE_WIDTH_M
-            or vehicle.width_basis != "temporary_team_demo"
+            or vehicle.width_basis not in VEHICLE_WIDTH_BASES
             or not vehicle.name or not vehicle.source_ref
         ):
             raise _unavailable()

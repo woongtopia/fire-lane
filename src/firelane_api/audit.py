@@ -44,6 +44,7 @@ FIELDS = (
     "policy_version",
     "weighted_cost",
     "contains_unconfirmed",
+    "retry_count",
 )
 
 # 값 하나의 최대 길이. 넘으면 잘라 끝에 ~ 를 붙인다.

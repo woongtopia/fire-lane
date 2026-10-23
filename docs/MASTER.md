@@ -2898,6 +2898,34 @@ uv run --no-sync python tools/db_check_privileges.py
 
 확인: DB 없는 검사 28개(넣기 규칙·입력 검사·권한·503)와 실제 PostgreSQL 임시 DB 검사(기존 71개 포함 88개 통과: 두 스키마 넣기·재실행 무변경·충돌 시 전체 취소·조회 항목·쪽 나누기·데이터셋 분리·조회 무변경·제약·되돌리기 보호·두 계정 권한). 기존 로컬 `firelane` DB에는 아직 적용하지 않았다.
 
+
+**경로 API의 DB 연결 — 2026-10-22(DECISIONS §332, 미커밋).** 지혜의 catalog·관제 세션·경로 접수·조회(§326)를 로컬 DB와 근거 파일 저장소에 연결했다. API 시작 때 파일 저장소 설정이 있을 때만 연결하며 없으면 503이다. 분석·사람 판단이 아직 없어 모든 구간이 회색(미확인, 가중치 5)으로 계산되고 화면은 아직 이 API를 부르지 않는다.
+
+| 구성 | 내용 |
+| --- | --- |
+| 마이그레이션 `1196c86d82e2` | 03 §3.9~§3.12의 `control_session`·`route_query`·`route_candidate`·`route_segment`. 분석·판단을 가리키는 열은 그 표와 함께 추가한다. 실행 계정은 조회·추가와 `route_query`의 계산 결과 열 수정만, 삭제는 없다. 경로 기록이 있으면 되돌리기를 거절한다. |
+| `src/firelane_api/navigation_db.py` | DB에서 도로망·차량·현재 상태를 읽어 스냅샷을 고정하고(`has_cctv=false`, 관측 없음은 `no_observation`·`review_required`), 접수 때 스냅샷을 JSON 근거 파일로 저장한다. 계산은 202 응답 뒤 같은 프로세스가 근거 파일만 읽어 하고 결과·후보·구간을 저장한다. |
+| `GET /api/v1/road-graph` | catalog의 `road_data_url`. DB의 구간·노드 GeoJSON(노드 ID RN-... 포함)과 도로망 버전. |
+| `src/firelane_api/storage.py` | 서버가 만든 근거 파일을 업로드와 같은 장부 순서로 저장(`store_generated`)·확인해 읽기(`read_linked`). |
+
+```
+uv run --no-sync python tools/db_backup.py backup --project fire-lane --out-dir <백업 폴더>
+uv run --no-sync alembic upgrade head
+uv run --no-sync python tools/db_check_privileges.py
+```
+
+확인: 실제 PostgreSQL 임시 DB 검사 91개 통과(경로 흐름·근거 파일·실패 2개 추가), 로컬 DB 백업·복원 대조 뒤 적용·권한 검사 416개 통과, 웹 주소(127.0.0.1:8080)에서 catalog·도로망·세션·경로 접수(202)·완료 결과(available, 36구간)·없는 노드 422·다른 데이터셋 404. 후보 stale·선택 저장·화면 연결은 남았다.
+
+**도로 속성 고치기와 멈춘 경로 계산 복구 — 2026-10-22(DECISIONS §333, 미커밋).** 발행 파일의 새 판이 같은 도로망이고 이름·길이·기준 폭·출처만 바뀌었으면 `tools/db_load_roads.py --update-attributes`로 미리보고 백업 뒤 `--apply`로 그 열만 고친다. 구조가 바뀌었거나 차량 행이 다르거나 분석 결과 표가 있으면 멈춘다. API는 포트를 확보한 뒤 한 번 모든 running·queued 경로 조회를, 그 뒤 60초마다 60초보다 오래된 것을 접수 때의 근거 파일로 다시 계산한다(`navigation_db.RouteRecovery`, 재시도 최대 2회 뒤 `calculation_interrupted`). 실행 계정은 마이그레이션 `0d7afd4c24c8`로 `route_query.retry_count`도 고친다.
+
+```
+uv run --no-sync python tools/db_load_roads.py --update-attributes          # 미리보기, 바꾸지 않음
+uv run --no-sync python tools/db_backup.py backup --project fire-lane --out-dir <백업 폴더>
+uv run --no-sync python tools/db_load_roads.py --update-attributes --apply
+```
+
+확인: 임시 PostgreSQL 검사 97개 통과(속성 고치기 5개·복구 1개 추가), 로컬 DB 백업·복원 대조 뒤 권한 검사 416개 통과, 속성 고치기로 두 데이터셋의 기준 폭 1구간·출처 1,290행을 고친 뒤 일반 넣기가 모두 unchanged, 시험용 경로를 멈춘 상태로 바꾸고 API 재시작 뒤 재시도 1회로 같은 결과 저장.
+
 아래 SQL과 세 가지 원칙은 이전 PostGIS 확장안의 기록이다. 현재 PostgreSQL의 실행 DDL이나 필수 PostGIS 구성으로 사용하지 않으며, `sources.yaml`을 자동으로 새 DDL로 변환한다는 계약도 확정하지 않았다.
 
 ```sql

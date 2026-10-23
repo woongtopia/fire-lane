@@ -31,6 +31,12 @@ from firelane_api.auth import FileTokenRegistry
 from firelane_api.health import HealthService, postgres_probe
 from firelane_api.idempotency import PostgresIdempotencyExecutor
 from firelane_api.model_health import ModelReadinessProbe
+from firelane_api.navigation_db import (
+    PostgresNavigationRepository,
+    PostgresNavigationSource,
+    RouteRecovery,
+)
+from firelane_api.navigation_service import NavigationService
 from firelane_api.reads import PostgresReadExecutor
 from firelane_api.storage import StorageUnavailable
 from firelane_api.storage_config import load_object_storage
@@ -146,6 +152,10 @@ def serve(app, host: str, port: int) -> None:
     import uvicorn
 
     sock = bind_listener(host, port)
+    # 포트를 확보한 뒤에만 멈춘 경로 계산을 되살린다. 같은 포트의 다른 서버와 겹치지 않는다.
+    recovery = getattr(getattr(app, "state", None), "route_recovery", None)
+    if recovery is not None:
+        recovery.start()
     config = uvicorn.Config(app, host=host, port=port, access_log=False)
     uvicorn.Server(config).run(sockets=[sock])
 
@@ -228,8 +238,13 @@ def main(argv: list[str] | None = None) -> int:
         storage = load_object_storage(args.storage_config, factory) if args.storage_config else None
         stage = "app"
         probes["db"] = postgres_probe(factory)
+        navigation = recovery = None
         if storage is not None:
             probes["storage"] = storage.store.check_bucket
+            # 경로 조회는 고정한 도로 상태를 근거 파일로 남기므로 파일 저장소가 있을 때만 연결한다.
+            routes = PostgresNavigationRepository(factory, storage)
+            navigation = NavigationService(PostgresNavigationSource(factory), routes)
+            recovery = RouteRecovery(navigation, routes)
         app = create_app(
             token_registry=registry,
             health_service=HealthService(probes),
@@ -238,7 +253,9 @@ def main(argv: list[str] | None = None) -> int:
             ),
             read_executor=PostgresReadExecutor(factory),
             object_storage=storage,
+            navigation_service=navigation,
         )
+        app.state.route_recovery = recovery
     except ValueError as exc:
         # 앱 구성 오류는 코드의 고정 문장(라우터 규칙 등)이라 비밀값 없이 그대로 보여 준다.
         _startup_failure(parser, stage, str(exc) if stage == "app" else None)
