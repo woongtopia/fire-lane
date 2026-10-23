@@ -2,7 +2,7 @@
 
 설계 기준: 2026년 10월 11일 · 신규 공통 서버 v1 HTTP 규약 · 공통 기반 구현, 기능별 연결 미완료 · 설계 변경 근거: DECISIONS §263
 
-사진 등록부터 AI 분석, GIS 경로 추천, 사람의 검토와 선택 이력까지 연결하는 HTTP 규약이다. 기능 주담당은 자기 영역의 API·저장 로직과 파트 간 연결을 구현한다. 재웅은 PM·일정 관리·인프라·배포를 맡고 공통 실행·인증·DB/S3 환경을 제공하며 전체 기능 통합을 전담하지 않는다. 공통 서버는 `GET /api/v1/health`를 제공하며 2026-10-22 catalog·관제 세션·경로 라우터를 등록하고 같은 날 DB·근거 파일 저장소에 연결했다(DECISIONS §332). 파일 저장소 설정이 없는 실행에서는 이 기능들이 503이며 사진·분석 라우터와 실제 통합은 미완료다. 기존 기반과 남은 연결은 10절과 [MASTER §18-9](../docs/MASTER.md#18-9-db-확장)에서 확인한다. 이 명세가 HTTP 규약의 정본이며 [DB 설계](03_데이터베이스설계서.md)와 [시스템 설계](05_시스템및연동설계서.md)를 함께 적용한다.
+사진 등록부터 AI 분석, GIS 경로 추천, 사람의 검토와 선택 이력까지 연결하는 HTTP 규약이다. 기능 주담당은 자기 영역의 API·저장 로직과 파트 간 연결을 구현한다. 재웅은 PM·일정 관리·인프라·배포를 맡고 공통 실행·인증·DB/S3 환경을 제공하며 전체 기능 통합을 전담하지 않는다. 공통 서버는 `GET /api/v1/health`를 제공하며 2026-10-22 catalog·관제 세션·경로 라우터를 등록하고 같은 날 DB·근거 파일 저장소에 연결했다(DECISIONS §336). 2026-10-23 작업 브랜치에는 3D 저장 사진용 사진 등록·분석 접수·작업 조회 라우터와 도로 상태 게시를 연결했다. 별도 저장소·모델 설정과 실제 3D 브라우저 전송 검증은 남아 있다. 기존 기반과 남은 연결은 10절과 [MASTER §18-9](../docs/MASTER.md#18-9-db-확장)에서 확인한다. 이 명세가 HTTP 규약의 정본이며 [DB 설계](03_데이터베이스설계서.md)와 [시스템 설계](05_시스템및연동설계서.md)를 함께 적용한다.
 
 ## 1. 공통 규약
 
@@ -96,26 +96,26 @@
 
 ### 3.1 GET /catalog
 
-200 응답에 `dataset_id`, `dataset_kind`(real 또는 simulation), `road_graph_version`, `road_data_url`(같은 서버의 허가된 GeoJSON 자원), `vehicle_profiles`, `analysis_configs`를 제공한다. 각 차량에는 id·name·input_width_m·width_basis·source_ref, 설정에는 id·algorithm_version·passage_deduction_m·yellow_upper_m을 포함한다. 입력용 노드/도로 ID는 같은 버전의 GeoJSON에서 선택한다. 현재 구현의 `road_data_url`은 `/api/v1/road-graph`(viewer)이며 DB에 넣은 구간·노드와 `road_graph_version`을 준다(DECISIONS §332). 미확인 차량 제원은 null이며 새 분석의 판정 성공에 사용할 수 없다. 사진별 측정 ROI·기준 폭은 작업 입력으로 전달한다.
+200 응답에 `dataset_id`, `dataset_kind`(real 또는 simulation), `road_graph_version`, `road_data_url`(같은 서버의 허가된 GeoJSON 자원), `vehicle_profiles`, `analysis_configs`를 제공한다. 각 차량에는 id·name·input_width_m·width_basis·source_ref, 설정에는 id·algorithm_version·passage_deduction_m·yellow_upper_m을 포함한다. 입력용 노드/도로 ID는 같은 버전의 GeoJSON에서 선택한다. 현재 구현의 `road_data_url`은 `/api/v1/road-graph`(viewer)이며 DB에 넣은 구간·노드와 `road_graph_version`을 준다(DECISIONS §336). 미확인 차량 제원은 null이며 새 분석의 판정 성공에 사용할 수 없다. 현재 3D 저장 사진 분석의 기준 폭은 등록된 `road_segment.reference_width_m`에서 읽고 ROI는 서버의 기존 AI가 자동으로 정한다.
 
 2026-10-08 신규 설정은 passage_deduction_m=0.3과 yellow_upper_m=0.3을 각각 제공한다. 두 값은 차량 사이드미러를 고려한 단회 차감과 GIS 노랑 상한이라는 별도 항목이다. 제원의 미러 포함 범위와 함께 확인해 사이드미러를 중복 반영하지 않는다. 변경은 새 config_id로 발행하며 기존 설정·결과·경로 근거를 소급 변경하지 않는다. 아래 cfg-001은 이 신규 기준을 설명하는 예시 ID다.
 
 ### 3.2 POST /photos
 
-목표 입력은 CCTV에서 추출한 단일 프레임이며 이번 현실 실험은 field_photo로 등록한 현장 촬영 사진으로 대체한다. 실제 CCTV 연속 영상 수신은 이번 API의 필수 입력이 아니다. multipart/form-data의 file(사진 한 장), metadata(JSON 문자열)는 필수다. JPEG/PNG/WebP의 실제 내용·크기·방향을 검사한다. 최대 바이트/해상도는 운영 설정이며 미정 상태로 무제한 업로드하지 않는다. 가상 자료는 experiment_manifest(JSON 파일)를 추가한다.
+현재 연결된 3D 저장 사진은 `simulation` 데이터셋에 `multipart/form-data`의 `file`(PNG), `metadata`(JSON 문자열), `experiment_manifest`(JSON 파일) 세 필드로 등록한다. 세 필드 모두 필수다. 파일의 실제 PNG 내용과 설정된 크기 상한을 검사하며, manifest는 JSON 객체 형식을 확인해 사진과 별도 객체로 저장한다. 실제 CCTV 연속 영상 수신과 `field_photo`·`saved_video_frame` 등록은 이 3D 최소 API 범위 밖이다.
 
 | metadata 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
 | road_segment_id | string | 예 | 적재된 도로 ID |
-| camera_id | string 또는 null | 예 | 촬영 시점/가상 카메라. 없으면 null |
-| source_kind | string | 예 | field_photo / saved_video_frame / simulation |
-| captured_at | string 또는 null | 예 | 촬영 시각 |
-| masking_status | string | 예 | masked / not_required |
+| camera_id | null | 예 | 현재 3D 등록은 null |
+| source_kind | string | 예 | 현재 3D 등록은 simulation |
+| captured_at | UTC string 또는 null | 예 | 촬영 시각 |
+| masking_status | string | 예 | 현재 3D 등록은 not_required |
 | privacy_review_ref | string | 예 | 사전 마스킹·비식별 검토의 확인 근거 |
-| scenario_id | string | 조건부 | simulation이면 필수 |
-| scene_version | string | 조건부 | simulation이면 필수 |
+| scenario_id | string | 예 | 시나리오 ID |
+| scene_version | string | 예 | 장면 버전 |
 
-experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건·기대 결과의 근거를 담는다. 서버는 검증 후 별도 S3 키를 발급한다. 정답 근거는 작업자가 사진 분석 입력으로 다운로드하는 항목에서 제외한다.
+experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건·기대 결과의 근거를 담는다. 서버는 JSON 객체 여부만 검사해 별도 저장 키를 발급하며, 분석 실행은 이 manifest나 기대 결과를 입력으로 읽지 않는다.
 
 metadata 예시:
 
@@ -123,10 +123,12 @@ metadata 예시:
 {
   "road_segment_id": "road-001",
   "camera_id": null,
-  "source_kind": "field_photo",
-  "captured_at": "2026-10-08T01:00:00Z",
-  "masking_status": "masked",
-  "privacy_review_ref": "review-source-001"
+  "source_kind": "simulation",
+  "captured_at": "2026-10-23T01:00:00Z",
+  "masking_status": "not_required",
+  "privacy_review_ref": "simulation-reviewed-001",
+  "scenario_id": "scene-001",
+  "scene_version": "capture-001"
 }
 ```
 
@@ -137,18 +139,18 @@ metadata 예시:
   "photo_id": "photo-001",
   "road_segment_id": "road-001",
   "camera_id": null,
-  "source_kind": "field_photo",
-  "captured_at": "2026-10-08T01:00:00Z",
-  "received_at": "2026-10-08T01:01:00Z",
-  "masking_status": "masked",
+  "source_kind": "simulation",
+  "captured_at": "2026-10-23T01:00:00Z",
+  "received_at": "2026-10-23T01:01:00Z",
+  "masking_status": "not_required",
   "storage_status": "available",
   "content_path": "/api/v1/photos/photo-001/content"
 }
 ```
 
-API는 source_kind와 등록한 데이터셋 종류의 일치, simulation의 scenario/scene 대응을 검증한다. 실제 데이터셋에 simulation 자료를 등록하면 422다. 마스킹 확인→S3 객체 저장/존재 확인→DB 등록 뒤에만 201을 반환한다. 중간 실패는 5xx와 재전송 키로 복구하고, 남은 객체는 삭제/정리 기록을 남긴다. 파일 이름·사용자 제공 경로·외부 URL로 서버 파일이나 S3 객체를 임의로 지정할 수 없다.
+현재 API는 `simulation` 데이터셋과 위 8개 metadata 필드만 받는다. 다른 데이터셋·값·추가 필드는 422다. 마스킹 근거 확인과 객체 저장·존재 확인, DB 등록 뒤에만 201을 반환한다. 근거 검증기가 없으면 409 `policy_unresolved`다. 중간 실패는 재전송 키로 복구하고 남은 객체는 삭제/정리 기록을 남긴다. 파일 이름·사용자 제공 경로·외부 URL로 서버 파일이나 객체를 임의로 지정할 수 없다.
 
-`GET /photos/{photo_id}`는 위 메타데이터에 scenario_id·scene_version(해당 없으면 null)을 포함해 200을 반환한다. `GET .../content`는 image/jpeg 등 실제 Content-Type, `Cache-Control: private, no-store`로 파일을 전달한다. 파기 확인은 410, 파기 진행/실패 상태는 409 storage_unavailable로 반환하며 새 분석도 금지한다. 브라우저·분석 PC에 생긴 복사본까지 삭제된 것으로 주장하지 않는다.
+응답의 `content_path`는 등록 사진을 가리키는 서버 경로 문자열이다. `GET /photos/{photo_id}`와 `GET .../content`는 후속 조회 API이며 현재 3D 최소 범위에는 포함되지 않는다. 사진 저장 상태가 `available`이 아니면 새 분석을 금지한다. 브라우저·분석 PC에 생긴 복사본까지 삭제된 것으로 주장하지 않는다.
 
 ### 3.3 POST /analysis-jobs
 
@@ -156,26 +158,17 @@ API는 source_kind와 등록한 데이터셋 종류의 일치, simulation의 sce
 | --- | --- | --- | --- |
 | client_run_id | string | 예 | GIS가 최초 전송 전에 생성한 실행 ID. 재시도/재전송에 유지 |
 | photo_id | string | 예 | available 사진 |
-| config_id | string | 예 | 불변 분석 설정 버전 |
-| vehicle_profile_id | string | 예 | 적용 차량 제원 버전 |
-| measurement_input | object | 예 | 해당 사진의 ROI/측정선·환산 기준 폭과 출처 |
+| config_id | string | 예 | 현재 `cfg-segformer-b0-corridor-v1` |
+| vehicle_profile_id | string | 예 | 현재 `vehicle-midsize-pumper-team-v1` |
 
-measurement_input은 `reference_width_m`(유한한 양수), `reference_source`(gis/measured), `reference_ref`(근거 식별자), `roi`(원본 방향 적용 픽셀 좌표의 다각형), `image_width`·`image_height`(양의 정수)를 필수로 받는다. 다각형은 배열 `[[x,y], ...]`, 3점 이상이며 영상 범위 안에 있어야 한다. 기존 ROI/폭 계약과 어댑터가 같은 방향·좌표·기준 폭을 검증한다. 독립 검증용 실측 통행폭은 이 입력에 넣지 않는다.
+현재 3D 요청 본문은 위 네 필드만 받는다. `measurement_input`·ROI·기준 폭·실험 정답을 보내면 422다. 서버는 등록된 사진의 `road_segment.reference_width_m`을 기준 폭으로 사용하고 기존 AI 실행에서 ROI를 자동으로 정한다. 사진과 별도 저장한 `experiment_manifest`는 분석 입력으로 전달하지 않는다.
 
 ```json
 {
   "client_run_id": "run-001",
   "photo_id": "photo-001",
-  "config_id": "cfg-001",
-  "vehicle_profile_id": "vehicle-001",
-  "measurement_input": {
-    "reference_width_m": 4.3,
-    "reference_source": "gis",
-    "reference_ref": "road-001:graph-version-001",
-    "image_width": 1280,
-    "image_height": 720,
-    "roi": [[320, 300], [900, 300], [1100, 700], [120, 700]]
-  }
+  "config_id": "cfg-segformer-b0-corridor-v1",
+  "vehicle_profile_id": "vehicle-midsize-pumper-team-v1"
 }
 ```
 
@@ -193,7 +186,7 @@ measurement_input은 `reference_width_m`(유한한 양수), `reference_source`(g
 }
 ```
 
-서버는 사진·도로·차량·설정·픽셀 범위를 확인하고 모델/작업자 준비 상태를 검사한다. 준비되지 않았으면 503으로 반환한다. 대기열을 무제한 누적하지 않고 한도 초과는 429다. 같은 재전송은 새 작업을 만들지 않는다. 같은 주체·데이터셋·client_run_id로 다른 내용을 제출하면 409이며, 기존 작업과 같은 내용이면 기존 작업을 반환한다. 접수 때 도로·차량별 input_sequence와 publish_base_version을 저장하고 동일 실행의 재시도에 유지한다.
+서버는 사진의 사용 가능 상태·도로·차량·설정·대기 한도를 확인하고 202로 작업을 접수한다. 실제 AI 실행은 접수 뒤 서버에서 진행하며 모델·폭 산출 실패는 작업 조회의 `status=failed`와 `reason_code`로 알린다. 대기 한도 초과는 429다. 같은 재전송은 새 작업을 만들지 않는다. 같은 주체·데이터셋·client_run_id로 다른 내용을 제출하면 409이며, 기존 작업과 같은 내용이면 기존 작업을 반환한다. 접수 때 도로·차량별 input_sequence와 publish_base_version을 저장하고 동일 실행의 재시도에 유지한다.
 
 ### 3.4 GET /analysis-jobs/{job_id}
 
@@ -217,8 +210,8 @@ measurement_input은 `reference_width_m`(유한한 양수), `reference_source`(g
     "publication_status": "published",
     "publication_reason_code": null,
     "road_segment_id": "road-001",
-    "vehicle_profile_id": "vehicle-001",
-    "config_id": "cfg-001",
+    "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+    "config_id": "cfg-segformer-b0-corridor-v1",
     "raw_free_width_m": 3.1,
     "passage_deduction_m": 0.3,
     "passage_deduction_state": "applied",
@@ -233,7 +226,7 @@ measurement_input은 `reference_width_m`(유한한 양수), `reference_source`(g
 }
 ```
 
-성공 색상은 차감 전후 폭·확인된 제원·여유가 모두 유효할 때만 제공한다. 신규 설정의 색상은 margin_m < 0이면 red, 0 ≤ margin_m ≤ 0.3이면 yellow, margin_m > 0.3이면 green이다. 경계 예시 −0.01·0·0.3·0.31m는 각각 red·yellow·yellow·green이며 위 응답의 0.3m도 yellow다. 0.3m는 차량 사이드미러를 고려해 사진 대표 AI 통행폭에서 단 한 번 차감하며 제원의 미러 포함 범위와 중복되지 않게 확인한다. 제원 미확인/폭 미산출이면 status=failed, reason_code를 제공하고 result가 있더라도 판정의 color·margin_m은 null이다. 부분 산출한 raw_free_width_m은 근거로 보존할 수 있다. 기존 조건부 ROI 폭만으로 도로 전체 통행을 확인한 것으로 응답하지 않는다.
+현재 설정의 성공 판정은 AI가 산출한 `width_m`을 `raw_free_width_m`으로 두고, 여기서 0.3m를 한 번 차감한 `free_width_m`, 다시 확인된 차량 폭 2.5m를 뺀 `margin_m`을 사용한다. 각 폭은 1e-9m 단위로 반올림한다. margin_m < 0이면 red, 0 ≤ margin_m ≤ 0.3이면 yellow, margin_m > 0.3이면 green이다. 경계 예시 −0.01·0·0.3·0.31m는 각각 red·yellow·yellow·green이며 위 응답의 0.3m도 yellow다. 폭을 산출하지 못하면 작업 `status=failed`, `reason_code=width_unavailable`이고 결과의 `color`·`margin_m`은 null이다. 기존 조건부 ROI 폭만으로 도로 전체 통행을 확인한 것으로 응답하지 않는다.
 
 계산 성공과 현재 도로 상태 게시는 다르다. 결과 저장 시 input_sequence가 최신 접수 순서와 같고 현재 road_status.version이 publish_base_version과 같을 때만 게시한다. 더 새 입력이 있거나 기준이 바뀌었으면 publication_status=history_only, publication_reason_code=superseded_input 또는 status_version_changed, road_status_version=null로 반환하며 원본 결과 이력만 보존한다. 오래된 작업의 완료로 기준 사진·사람 판단·경로를 되돌리지 않는다. 작업 소유/시도 검사는 이 서로 다른 사진 간 게시 순서 검사와 함께 적용한다.
 
@@ -245,7 +238,7 @@ measurement_input은 `reference_width_m`(유한한 양수), `reference_source`(g
 
 manual_judgment는 없으면 null, 있으면 judgment_id·decision·status·reason·created_at·based_on_analysis_result_id를 포함한다. ai_color는 원본 분석 색상이고 effective_passability는 유효한 사람 판단을 반영한 passable/impassable/review_required다. 사용자 화면에는 AI 근거와 사람이 바꾼 판단을 함께 표시한다.
 
-등록되지 않은 vehicle_profile_id·road_segment_id는 422 invalid_input이며 오류 위치는 `query.<이름>`이다. road_segment_id는 한 번에 100개까지, 비어 있거나 중복된 값은 422다. 목록은 road_segment_id 순서이고 next_cursor는 그대로 다시 보내는 불투명 값이다. 2026-10-22 1단계 구현은 분석·판단 표가 없어 모든 항목이 observation_state=missing, effective_passability=review_required, reason_code=no_observation이며 has_cctv는 카메라 표 전까지 null이다(DECISIONS §315).
+등록되지 않은 vehicle_profile_id·road_segment_id는 422 invalid_input이며 오류 위치는 `query.<이름>`이다. road_segment_id는 한 번에 100개까지, 비어 있거나 중복된 값은 422다. 목록은 road_segment_id 순서이고 next_cursor는 그대로 다시 보내는 불투명 값이다. 현재 구현은 성공 결과를 게시할 때 `road_status.analysis_result_id`를 연결하고 `observation_state=current`, `version+1`로 저장한다. 조회는 그 결과의 색상·차감 전후 폭과 사진의 촬영 시각을 돌려준다. 게시 결과가 없는 항목은 `observation_state=missing`, `effective_passability=review_required`, `reason_code=no_observation`이며, 카메라·사람 판단 표가 없어 `has_cctv`·`manual_judgment`는 null이다(DECISIONS §315).
 
 새 분석 게시 시 사람 판단을 자동으로 유지하지 않고 needs_review로 전환하는 방식을 초기 상세 설계안으로 둔다. 재검토 전 적용 방식·시간 만료·추가 승인 정책은 팀 확인 항목이다. 현재 판정 조건이 미정이거나 자료가 부족하면 review_required이며 임의의 초록을 만들지 않는다.
 
@@ -431,21 +424,21 @@ GIS는 요청 전 실행 기록을 만들고 이벤트 전송이 실패하면 �
 
 S3 설정의 `profile_name` 필드는 필수이며 PC는 제한 역할 프로필 이름, EC2는 명시적인 null로 SDK 기본 인증 순서를 사용한다. EC2용 Compose는 개인 인증 파일 없이 서버 역할을 사용하며 계정 일치·기대 버킷 소유자 검사와 기존 사진 승인 관문을 유지한다. 실제 EC2 API 이미지의 역할 인증·합성 파일 처리는 확인했으나 정식 사진 HTTP API·DB·웹 통합 배포는 아니다. 구성과 실행 범위는 [README](../README.md#ec2-api의-s3-역할-연결)를 따른다.
 
-현재 선택형 AI 실행환경은 고정 모델 파일 검증과 합성 RGB 32×32 이미지의 실제 추론을 별도 프로세스에서 실행해 `model`을 확인한다. 검사를 연결하지 않으면 unknown, 성공하면 ready, 모델 누락·실행 실패·시간 초과이면 unavailable이다. 경로·해시·예외 원문은 공개 응답에 넣지 않는다. 성공·실패 결과는 검사 완료 뒤 30초 동안 재사용하므로 환경 변경의 반영이 최대 30초 늦을 수 있다. 모델 검사 한 번의 대기 상한도 30초이며 두 값은 로컬 준비 점검값으로 분석 요청의 5초 KPI와 구분한다. 검사 프로세스는 종료하므로 모델을 다음 분석까지 메모리에 유지하지 않는다. 이 검사는 정확도·통행 판정이나 작업 접수 가능 여부를 확인한 것이 아니다. 분석 작업자는 아직 연결하지 않아 worker는 unknown이고 전체 상태는 503을 유지한다. 설정 방법은 [README의 선택형 AI 실행환경](../README.md#선택형-ai-docker-실행환경-준비)을 따른다.
+현재 선택형 AI 실행환경은 고정 모델 파일 검증과 합성 RGB 32×32 이미지의 실제 추론을 별도 프로세스에서 실행해 `model`을 확인한다. 검사를 연결하지 않으면 unknown, 성공하면 ready, 모델 누락·실행 실패·시간 초과이면 unavailable이다. 경로·해시·예외 원문은 공개 응답에 넣지 않는다. 성공·실패 결과는 검사 완료 뒤 30초 동안 재사용하므로 환경 변경의 반영이 최대 30초 늦을 수 있다. 모델 검사 한 번의 대기 상한도 30초이며 두 값은 로컬 준비 점검값으로 분석 요청의 5초 KPI와 구분한다. 검사 프로세스는 종료하므로 모델을 다음 분석까지 메모리에 유지하지 않는다. 이 검사는 정확도·통행 판정이나 작업 접수 가능 여부를 확인한 것이 아니다. 현재 사진 분석은 접수 뒤 같은 API 서버에서 실행하며 별도 작업자의 health 상태는 아직 unknown이고 전체 상태는 503일 수 있다. 설정 방법은 [README의 선택형 AI 실행환경](../README.md#선택형-ai-docker-실행환경-준비)을 따른다.
 
 ## 9. 내부 작업과 운영 규약
 
 준비 검사 실패의 운영 로그는 HTTP 응답과 분리한다. `dependency_check`는 연결된 검사에서 반환한 미준비 상태·예외·잘못된 반환값을 기록하고, `model_check`는 실제 검사 프로세스의 파일 검증·추론·시간 초과 등의 고정 원인 코드만 남긴다. 같은 `request_id`로 추적하며 공개 health 필드와 상태값은 §8을 유지한다. 모델 검사 캐시를 읽는 요청을 새 모델 실행으로 집계하지 않는다.
 
-AI 위치를 바꿔도 공개 API는 유지한다. 같은 서버면 내부 함수/프로세스 연결, 다른 장비면 다음 내부 HTTPS 규약을 사용할 수 있다. 인터넷 공개 GIS 토큰으로 호출하지 못하도록 worker 권한과 네트워크 범위를 제한한다.
+현재 3D 최소 API는 202 접수 뒤 같은 API 서버의 백그라운드 작업이 사진 객체를 읽고 분석을 실행한다. DB 작업 임대와 시도 번호로 중복 실행·재시도를 조정하며 별도 내부 HTTP 작업자 경로는 등록하지 않았다. AI 실행 위치를 분리할 때도 공개 API는 유지한다. 다른 장비에서 실행하는 아래 내부 HTTPS 경로는 후속 설계이며 인터넷 공개 GIS 토큰으로 호출하지 못하도록 worker 권한과 네트워크 범위를 제한한다.
 
 | 내부 작업 | 요청·반환과 규칙 |
 | --- | --- |
-| POST /internal/analysis-jobs/claim | worker_id를 서버 인증에서 확인하고 대기 작업 하나를 확보한다. 작업 없으면 204, 있으면 200과 job_id·attempt_no·claim_token·lease_until·photo/config/vehicle/measurement_input. 행 잠금과 중복 확보 방지는 DB 트랜잭션으로 처리한다. |
+| POST /internal/analysis-jobs/claim | 후속 분리형 작업자용. worker_id를 서버 인증에서 확인하고 대기 작업 하나를 확보한다. 작업 없으면 204, 있으면 200과 job_id·attempt_no·claim_token·lease_until·photo/config/vehicle 정보를 준다. 행 잠금과 중복 확보 방지는 DB 트랜잭션으로 처리한다. |
 | POST /internal/analysis-jobs/{id}/heartbeat | claim_token·attempt_no를 검증해 임대를 연장한다. 종료/취소/다른 작업자 소유면 409다. lease 기간은 운영 설정이다. |
 | POST /internal/analysis-jobs/{id}/result | claim_token·attempt_no·status·reason_code·측정 근거와 원본 결과를 제출한다. 서버가 사진/설정/차량·폭 단위·0.3m 단회 차감·색상 관계를 검증한다. 현재 작업 소유일 때만 결과 이력을 저장한다. 도로 상태 게시에는 추가로 최신 input_sequence·publish_base_version을 검증하며 불일치는 history_only와 미게시 사유를 남긴다. 같은 완료 재전송은 동일 결과, 다른 결과는 409다. |
 
-worker는 자신이 확보한 작업의 `/photos/{id}/content`만 읽는다. 실험 정답 manifest·사용자 검토 결과는 사진 분석 입력에 포함하지 않는다. 내부 작업 실패는 processing_event에 남기고 현재 구현의 모델/폭 계약을 검증해 연결한다. 임대가 끝난 작업자의 결과가 최신 상태를 덮어쓰지 못하게 한다.
+현재 서버 작업은 등록 사진 객체만 읽고 실험 정답 manifest·사용자 검토 결과를 분석 입력에 포함하지 않는다. 접수 뒤 실패는 작업의 `reason_code`와 감사 사건에 남긴다. 임대가 끝난 실행의 결과는 현재 상태를 덮어쓰지 못하게 한다. 후속 분리형 작업자는 자신이 확보한 작업의 사진만 읽도록 제한한다.
 
 보관기간 설정·S3 삭제·DB 백업/복구·Terraform 적용은 운영 작업이며 일반 사용자 API로 노출하지 않는다. 삭제 대상 사진/근거를 먼저 조회 불가로 표시하고 진행 작업과 조정한 뒤 실제 객체/버전 삭제 결과를 기록한다. 실패·일부 삭제도 남긴다. 사진 보관과 결과·검토 이력 유지는 [PRD §6](../docs/PRD.md#6-자료-취급)을 따른다. 결과·검토 이력은 이번 사진 자동 삭제 대상에서 제외하며 별도 보관기간이나 자동 삭제 기능을 추가하지 않는다. 사진의 기간 만료에 따른 삭제는 구현·적용 전이며 백업 주기·보관기간과 추가 삭제 범위는 임의 값으로 설정하지 않는다.
 
@@ -462,7 +455,7 @@ worker는 자신이 확보한 작업의 `/photos/{id}/content`만 읽는다. 실
 
 ## 11. 구현 전 확인과 수용 검사
 
-2026-10-22 준비 범위: §3.1·§4.2~4.4의 HTTP 처리와 저장소 독립 경로 계산은 구현했다. 같은 날 DB 표·근거 파일 저장·접수 뒤 계산을 연결해 로컬 DB에서 접수부터 결과 조회까지 확인했다(DECISIONS §332). 카메라 표가 없어 경로 구간의 has_cctv는 false이고 분석 작업 연결은 404다. `vehicle-midsize-pumper-team-v1`(임시 2.5m) 한 종류를 사용하고 미등록 분석 설정은 만들지 않는다. 인증·중복 요청·입력·미확정·버전 충돌·경로 결과는 합성 시험으로, DB 표·근거 파일·접수 뒤 계산은 임시 PostgreSQL 시험과 로컬 DB로 확인했다. 멈춘 계산은 API 시작 때와 60초마다 다시 계산한다(재시도 최대 2회, DECISIONS §333). 실제 S3 근거 저장·GIS 표시 연결은 검증 전이다. 아래 수용 검사 전체 완료를 뜻하지 않는다.
+2026-10-22 준비 범위: §3.1·§4.2~4.4의 HTTP 처리와 저장소 독립 경로 계산은 구현했다. 같은 날 DB 표·근거 파일 저장·접수 뒤 계산을 연결해 로컬 DB에서 접수부터 결과 조회까지 확인했다(DECISIONS §336). 카메라 표가 없어 경로 구간의 has_cctv는 false이고 분석 작업 연결은 404다. `vehicle-midsize-pumper-team-v1`(임시 2.5m) 한 종류를 사용하고 미등록 분석 설정은 만들지 않는다. 인증·중복 요청·입력·미확정·버전 충돌·경로 결과는 합성 시험으로, DB 표·근거 파일·접수 뒤 계산은 임시 PostgreSQL 시험과 로컬 DB로 확인했다. 멈춘 계산은 API 시작 때와 60초마다 다시 계산한다(재시도 최대 2회, DECISIONS §337). 실제 S3 근거 저장·GIS 표시 연결은 검증 전이다. 아래 수용 검사 전체 완료를 뜻하지 않는다.
 
 | 구분 | 확인/검사 |
 | --- | --- |

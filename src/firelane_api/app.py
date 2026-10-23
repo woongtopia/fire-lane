@@ -135,6 +135,7 @@ def create_app(
     read_executor=None,
     worker_photo_authorizer=None,
     object_storage=None,
+    photo_analysis_service=None,
     navigation_service=None,
     feature_routers: Sequence[APIRouter] = FEATURE_ROUTERS,
 ) -> FastAPI:
@@ -161,6 +162,7 @@ def create_app(
     app.state.idempotency_executor = idempotency_executor
     app.state.read_executor = read_executor
     app.state.object_storage = object_storage
+    app.state.photo_analysis_service = photo_analysis_service
     app.state.navigation_service = navigation_service
     app.add_middleware(RequestContextMiddleware)
     app.include_router(health_router())

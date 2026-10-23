@@ -1,0 +1,401 @@
+"""Persist and run the saved-photo analysis requested by the 3D client.
+
+The request transaction only queues a job. A background task claims that durable
+row, loads the stored photo, runs the existing automatic ROI pipeline and then
+publishes only if this is still the newest input for the road and vehicle.
+"""
+from __future__ import annotations
+
+import hashlib
+import math
+import secrets
+import threading
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+from typing import Any
+
+import psycopg
+from psycopg import sql
+from psycopg.pq import TransactionStatus
+
+from firelane.db_config import API_ROLE
+from firelane_api import audit
+from firelane_api.analysis_runtime import AnalysisRuntimeError, WidthEstimate, analyze_photo
+from firelane_api.auth import RequestContext
+from firelane_api.errors import ApiError
+from firelane_api.idempotency import ScopedTransaction
+from firelane_api.storage import ObjectStorage, StorageUnavailable
+
+CONFIG_ID = "cfg-segformer-b0-corridor-v1"
+VEHICLE_ID = "vehicle-midsize-pumper-team-v1"
+MAX_OUTSTANDING_JOBS = 4
+MAX_ATTEMPTS = 3
+LEASE_SECONDS = 45
+HEARTBEAT_SECONDS = 10
+_METER = Decimal("0.000000001")
+
+
+@dataclass(frozen=True)
+class _Claim:
+    photo_ref: tuple
+    reference_width_m: float | None
+    attempt_no: int
+    worker_id: str
+    token: str
+
+    @property
+    def token_hash(self) -> str:
+        return hashlib.sha256(self.token.encode("ascii")).hexdigest()
+
+
+def _utc(value: datetime) -> str:
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def classify_width(raw: float, deduction: float, vehicle: float, yellow_upper: float) -> dict[str, Any]:
+    """Apply the persisted policy after rounding meter values to 1e-9."""
+    values = (raw, deduction, vehicle, yellow_upper)
+    if any(type(value) not in (int, float) or not math.isfinite(value) for value in values):
+        raise ValueError("width policy needs finite numbers")
+    if raw < 0 or deduction < 0 or vehicle <= 0 or yellow_upper < 0:
+        raise ValueError("width policy has invalid values")
+    raw_d = Decimal(str(raw)).quantize(_METER, rounding=ROUND_HALF_UP)
+    deduction_d = Decimal(str(deduction)).quantize(_METER, rounding=ROUND_HALF_UP)
+    vehicle_d = Decimal(str(vehicle)).quantize(_METER, rounding=ROUND_HALF_UP)
+    upper_d = Decimal(str(yellow_upper)).quantize(_METER, rounding=ROUND_HALF_UP)
+    free_d = (raw_d - deduction_d).quantize(_METER, rounding=ROUND_HALF_UP)
+    margin_d = (free_d - vehicle_d).quantize(_METER, rounding=ROUND_HALF_UP)
+    color = "red" if margin_d < 0 else "yellow" if margin_d <= upper_d else "green"
+    return {
+        "raw_free_width_m": float(raw_d), "free_width_m": float(free_d),
+        "vehicle_width_m": float(vehicle_d), "margin_m": float(margin_d), "color": color,
+    }
+
+
+class PhotoAnalysisService:
+    def __init__(
+        self,
+        connection_factory: Callable[[], psycopg.Connection],
+        storage: ObjectStorage,
+        *,
+        analyzer: Callable[..., WidthEstimate] = analyze_photo,
+        model_dir: Path | None = None,
+    ) -> None:
+        self._connection_factory = connection_factory
+        self._storage = storage
+        self._analyzer = analyzer
+        self._model_dir = model_dir
+
+    def enqueue(self, tx: ScopedTransaction, *, client_run_id: str, photo_id: str,
+                config_id: str, vehicle_profile_id: str) -> dict[str, Any]:
+        if config_id != CONFIG_ID or vehicle_profile_id != VEHICLE_ID:
+            raise ApiError("invalid_input", "등록된 분석 설정과 차량을 선택해 주세요.")
+        photo = tx.execute(sql.SQL("""SELECT p.road_segment_id, p.storage_status,
+            p.source_kind FROM {} p WHERE p.id = %s""").format(tx.table("photo")),
+            (photo_id,)).fetchone()
+        if photo is None:
+            raise ApiError("not_found", "사진을 찾을 수 없습니다.")
+        road_id, storage_status, source_kind = photo
+        if storage_status != "available":
+            raise ApiError("storage_unavailable", "사용할 수 없는 사진입니다.")
+        if source_kind != "simulation" or tx.context.dataset_id != "simulation":
+            raise ApiError("invalid_input", "가상 장면 사진이 필요합니다.")
+        config = tx.execute(sql.SQL("""SELECT passage_deduction_m, yellow_upper_m
+            FROM {} WHERE id = %s""").format(tx.table("analysis_config")),
+            (config_id,)).fetchone()
+        vehicle = tx.execute(sql.SQL("SELECT input_width_m FROM {} WHERE id = %s").format(
+            tx.table("vehicle_profile")), (vehicle_profile_id,)).fetchone()
+        if config != (0.3, 0.3) or vehicle != (2.5,):
+            raise ApiError("policy_unresolved", "분석 설정 또는 차량 판정 폭을 확인할 수 없습니다.")
+        state = tx.execute(sql.SQL("""SELECT version, latest_input_sequence FROM {}
+            WHERE road_segment_id = %s AND vehicle_profile_id = %s FOR UPDATE""").format(
+            tx.table("road_status")), (road_id, vehicle_profile_id)).fetchone()
+        if state is None:
+            raise ApiError("invalid_input", "도로와 차량의 상태를 찾을 수 없습니다.")
+        existing = tx.execute(sql.SQL("""SELECT id, photo_id, config_id, vehicle_profile_id,
+            requested_at FROM {} WHERE requested_by = %s AND client_run_id = %s""").format(
+            tx.table("analysis_job")), (tx.context.actor_id, client_run_id)).fetchone()
+        if existing is not None:
+            job_id, prior_photo, prior_config, prior_vehicle, requested_at = existing
+            if (prior_photo, prior_config, prior_vehicle) != (photo_id, config_id, vehicle_profile_id):
+                raise ApiError("idempotency_conflict", "같은 실행 ID에 다른 분석 입력을 사용할 수 없습니다.")
+            return self._queued_response(job_id, client_run_id, photo_id, requested_at)
+        count = tx.execute(sql.SQL("""SELECT count(*) FROM {} WHERE status IN
+            ('queued', 'running')""").format(tx.table("analysis_job"))).fetchone()[0]
+        if count >= MAX_OUTSTANDING_JOBS:
+            raise ApiError("capacity_exceeded", "분석 대기 작업이 가득 찼습니다.")
+        job_id = f"job-{uuid.uuid4().hex}"
+        sequence = state[1] + 1
+        row = tx.execute(sql.SQL("""INSERT INTO {} (id, client_run_id, requested_by,
+            photo_id, road_segment_id, config_id, vehicle_profile_id, input_sequence,
+            publish_base_version, status) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'queued')
+            RETURNING requested_at""").format(tx.table("analysis_job")),
+            (job_id, client_run_id, tx.context.actor_id, photo_id, road_id,
+             config_id, vehicle_profile_id, sequence, state[0])).fetchone()
+        tx.execute(sql.SQL("""UPDATE {} SET latest_input_sequence = %s
+            WHERE road_segment_id = %s AND vehicle_profile_id = %s""").format(
+            tx.table("road_status")), (sequence, road_id, vehicle_profile_id))
+        return self._queued_response(job_id, client_run_id, photo_id, row[0])
+
+    @staticmethod
+    def _queued_response(job_id: str, run_id: str, photo_id: str, requested_at: datetime) -> dict:
+        return {
+            "job_id": job_id, "client_run_id": run_id, "photo_id": photo_id,
+            "status": "queued", "requested_at": _utc(requested_at), "result": None,
+            "status_path": f"/api/v1/analysis-jobs/{job_id}",
+        }
+
+    def get_job(self, tx: ScopedTransaction, job_id: str) -> dict[str, Any]:
+        row = tx.execute(sql.SQL("""SELECT j.id, j.client_run_id, j.photo_id, j.road_segment_id,
+            j.config_id, j.vehicle_profile_id, j.status, j.requested_at, j.started_at,
+            j.finished_at, j.reason_code, r.id, r.status, r.publication_status,
+            r.publication_reason_code, r.raw_free_width_m, r.free_width_m,
+            r.vehicle_width_m, r.margin_m, r.color, r.passage_deduction_state,
+            r.vehicle_width_state, r.reason_code, r.road_status_version,
+            c.passage_deduction_m, j.attempt_no,
+            (j.lease_until IS NULL OR j.lease_until <= clock_timestamp()) AS lease_expired
+            FROM {} j JOIN {} c ON c.id = j.config_id
+            LEFT JOIN {} r ON r.analysis_job_id = j.id WHERE j.id = %s""").format(
+            tx.table("analysis_job"), tx.table("analysis_config"),
+            tx.table("analysis_result")), (job_id,)).fetchone()
+        if row is None:
+            raise ApiError("not_found", "분석 작업을 찾을 수 없습니다.")
+        (actual_id, run_id, photo_id, road_id, config_id, vehicle_id, status,
+         requested_at, started_at, finished_at, reason_code, result_id, result_status,
+         publication_status, publication_reason, raw, free, vehicle_width, margin, color,
+         deduction_state, vehicle_state, result_reason, status_version, deduction,
+         attempt_no, lease_expired) = row
+        result = None
+        if result_id is not None:
+            result = {
+                "analysis_result_id": result_id, "status": result_status,
+                "publication_status": publication_status,
+                "publication_reason_code": publication_reason,
+                "road_segment_id": road_id, "vehicle_profile_id": vehicle_id,
+                "config_id": config_id, "raw_free_width_m": raw,
+                "passage_deduction_m": deduction,
+                "passage_deduction_state": deduction_state, "free_width_m": free,
+                "vehicle_width_m": vehicle_width, "vehicle_width_state": vehicle_state,
+                "margin_m": margin, "color": color,
+                "road_status_version": status_version, "reason_code": result_reason,
+            }
+        return {
+            "job_id": actual_id, "client_run_id": run_id, "photo_id": photo_id,
+            "status": status, "requested_at": _utc(requested_at),
+            "started_at": _utc(started_at) if started_at else None,
+            "finished_at": _utc(finished_at) if finished_at else None,
+            "reason_code": reason_code, "result": result,
+            "_retryable": status == "queued" or (status == "running" and lease_expired),
+        }
+
+    def _write(self, context: RequestContext, action: Callable[[ScopedTransaction], Any]) -> Any:
+        with self._connection_factory() as connection:
+            if connection.info.transaction_status != TransactionStatus.IDLE:
+                raise RuntimeError("Analysis needs a fresh database connection")
+            with connection.transaction():
+                cursor = connection.cursor()
+                cursor.execute("SELECT current_user")
+                if cursor.fetchone() != (API_ROLE,):
+                    raise RuntimeError("Analysis needs the API database role")
+                return action(ScopedTransaction(connection, context))
+
+    def _claim(self, context: RequestContext, job_id: str) -> _Claim | None:
+        token = secrets.token_urlsafe(32)
+        worker_id = f"analysis-worker-{uuid.uuid4().hex}"
+        token_hash = hashlib.sha256(token.encode("ascii")).hexdigest()
+
+        def action(tx: ScopedTransaction) -> _Claim | None:
+            row = tx.execute(sql.SQL("""SELECT photo_id, road_segment_id, status,
+                attempt_no, (lease_until IS NULL OR lease_until <= clock_timestamp())
+                FROM {} WHERE id=%s FOR UPDATE""").format(tx.table("analysis_job")),
+                (job_id,)).fetchone()
+            if row is None:
+                return None
+            photo_id, road_id, status, attempt_no, lease_expired = row
+            if status == "queued":
+                next_attempt = attempt_no
+            elif status == "running" and lease_expired:
+                if attempt_no >= MAX_ATTEMPTS:
+                    tx.execute(sql.SQL("""UPDATE {} SET status='failed', reason_code='internal_error',
+                        finished_at=clock_timestamp(), lease_until=NULL, worker_id=NULL,
+                        claim_token_hash=NULL WHERE id=%s""").format(tx.table("analysis_job")),
+                        (job_id,))
+                    return None
+                next_attempt = attempt_no + 1
+            else:
+                return None
+            tx.execute(sql.SQL("""UPDATE {} SET status='running', attempt_no=%s,
+                started_at=clock_timestamp(), finished_at=NULL, reason_code=NULL,
+                worker_id=%s, claim_token_hash=%s,
+                lease_until=clock_timestamp() + (%s * INTERVAL '1 second')
+                WHERE id=%s""").format(tx.table("analysis_job")),
+                (next_attempt, worker_id, token_hash, LEASE_SECONDS, job_id))
+            photo = tx.execute(sql.SQL("""SELECT object_key, object_version_id,
+                media_type, size_bytes, sha256, storage_status FROM {} WHERE id=%s""").format(
+                tx.table("photo")), (photo_id,)).fetchone()
+            width = tx.execute(sql.SQL("SELECT reference_width_m FROM {} WHERE id=%s").format(
+                tx.table("road_segment")), (road_id,)).fetchone()
+            if photo is None or width is None:
+                raise RuntimeError("An accepted job lost its input")
+            return _Claim(photo, width[0], next_attempt, worker_id, token)
+
+        return self._write(context, action)
+
+    def _renew(self, context: RequestContext, job_id: str, claim: _Claim) -> bool:
+        def action(tx: ScopedTransaction) -> bool:
+            updated = tx.execute(sql.SQL("""UPDATE {} SET
+                lease_until=clock_timestamp() + (%s * INTERVAL '1 second')
+                WHERE id=%s AND status='running' AND attempt_no=%s AND worker_id=%s
+                AND claim_token_hash=%s AND lease_until > clock_timestamp()""").format(
+                tx.table("analysis_job")),
+                (LEASE_SECONDS, job_id, claim.attempt_no, claim.worker_id, claim.token_hash))
+            return updated.rowcount == 1
+
+        return self._write(context, action)
+
+    def _keep_lease(self, context: RequestContext, job_id: str, claim: _Claim,
+                    stop: threading.Event) -> None:
+        while not stop.wait(HEARTBEAT_SECONDS):
+            try:
+                if not self._renew(context, job_id, claim):
+                    return
+            except Exception:
+                audit.emit("analysis_job", dataset=context.dataset_id, outcome="failed",
+                           reason="heartbeat_unavailable")
+                return
+
+    def _read_photo(self, claimed: _Claim) -> bytes:
+        key, version, media_type, size, digest, status = claimed.photo_ref
+        if status != "available":
+            raise StorageUnavailable("photo_unavailable")
+        opened = self._storage.store.open(key, version_id=version)
+        if opened is None:
+            raise StorageUnavailable("photo_missing")
+        try:
+            if (opened.stat.media_type, opened.stat.size_bytes, opened.stat.sha256) != (
+                media_type, size, digest,
+            ):
+                raise StorageUnavailable("photo_mismatch")
+            data = b"".join(opened.chunks)
+            if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+                raise StorageUnavailable("photo_mismatch")
+            return data
+        finally:
+            opened.close()
+
+    def _finish(self, context: RequestContext, job_id: str, claim: _Claim, *,
+                estimate: WidthEstimate | None, failure: str | None) -> bool:
+        def action(tx: ScopedTransaction) -> bool:
+            job = tx.execute(sql.SQL("""SELECT road_segment_id, vehicle_profile_id,
+                photo_id, config_id, input_sequence, publish_base_version, status,
+                attempt_no, worker_id, claim_token_hash,
+                lease_until > clock_timestamp()
+                FROM {} WHERE id=%s FOR UPDATE""").format(tx.table("analysis_job")),
+                (job_id,)).fetchone()
+            if (job is None or job[6] != "running" or job[7] != claim.attempt_no
+                    or job[8] != claim.worker_id or job[9] != claim.token_hash
+                    or job[10] is not True):
+                return False
+            road_id, vehicle_id, photo_id, config_id, sequence, base_version = job[:6]
+            config = tx.execute(sql.SQL("""SELECT passage_deduction_m, yellow_upper_m
+                FROM {} WHERE id=%s""").format(tx.table("analysis_config")),
+                (config_id,)).fetchone()
+            vehicle = tx.execute(sql.SQL("SELECT input_width_m FROM {} WHERE id=%s").format(
+                tx.table("vehicle_profile")), (vehicle_id,)).fetchone()
+            state = tx.execute(sql.SQL("""SELECT version, latest_input_sequence FROM {}
+                WHERE road_segment_id=%s AND vehicle_profile_id=%s FOR UPDATE""").format(
+                tx.table("road_status")), (road_id, vehicle_id)).fetchone()
+            if config is None or vehicle is None or state is None:
+                raise RuntimeError("An accepted job lost its policy")
+            succeeded = failure is None and estimate is not None and estimate.status == "estimated"
+            values = classify_width(estimate.width_m, config[0], vehicle[0], config[1]) if succeeded else None
+            published = succeeded and state == (base_version, sequence)
+            publication = "published" if published else "history_only"
+            publication_reason = None if published else (
+                "superseded_input" if succeeded and state[1] != sequence else
+                "status_version_changed" if succeeded else "analysis_failed"
+            )
+            reason = None if succeeded else (failure or "width_unavailable")
+            status_version = state[0] + 1 if published else None
+            result_id = f"analysis-{uuid.uuid4().hex}"
+            tx.execute(sql.SQL("""INSERT INTO {} (id, analysis_job_id, photo_id,
+                config_id, vehicle_profile_id, status, publication_status,
+                publication_reason_code, raw_free_width_m, free_width_m,
+                vehicle_width_m, margin_m, color, passage_deduction_state,
+                vehicle_width_state, reason_code, finished_at, road_status_version)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
+                    clock_timestamp(),%s)""").format(tx.table("analysis_result")),
+                (result_id, job_id, photo_id, config_id, vehicle_id,
+                 "succeeded" if succeeded else "failed", publication, publication_reason,
+                 values["raw_free_width_m"] if values else None,
+                 values["free_width_m"] if values else None,
+                 values["vehicle_width_m"] if values else None,
+                 values["margin_m"] if values else None,
+                 values["color"] if values else None,
+                 "applied" if succeeded else "unresolved",
+                 "confirmed" if succeeded else "unresolved", reason, status_version))
+            if published:
+                tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id=%s,
+                    observation_state='current', version=%s,
+                    updated_at=clock_timestamp() WHERE road_segment_id=%s
+                    AND vehicle_profile_id=%s""").format(tx.table("road_status")),
+                    (result_id, status_version, road_id, vehicle_id))
+            tx.execute(sql.SQL("""UPDATE {} SET status=%s, reason_code=%s,
+                finished_at=clock_timestamp(), lease_until=NULL, worker_id=NULL,
+                claim_token_hash=NULL WHERE id=%s""").format(tx.table("analysis_job")),
+                ("succeeded" if succeeded else "failed", reason, job_id))
+            return True
+        return self._write(context, action)
+
+    def run_job(self, context: RequestContext, job_id: str) -> None:
+        """Run after the 202 response; a later worker can reclaim an expired lease."""
+        claim = None
+        stop = None
+        heartbeat = None
+        try:
+            claim = self._claim(context, job_id)
+            if claim is None:
+                return
+            stop = threading.Event()
+            heartbeat = threading.Thread(
+                target=self._keep_lease, args=(context, job_id, claim, stop), daemon=True,
+            )
+            heartbeat.start()
+            data = self._read_photo(claim)
+            estimate = self._analyzer(data, claim.reference_width_m, model_dir=self._model_dir)
+            if self._finish(context, job_id, claim, estimate=estimate, failure=None):
+                audit.emit("analysis_job", dataset=context.dataset_id, outcome=estimate.status)
+            else:
+                audit.emit("analysis_job", dataset=context.dataset_id, outcome="ignored",
+                           reason="stale_attempt")
+        except AnalysisRuntimeError as exc:
+            self._finish_safely(context, job_id, claim, exc.reason_code)
+        except StorageUnavailable:
+            self._finish_safely(context, job_id, claim, "storage_unavailable")
+        except Exception:
+            self._finish_safely(context, job_id, claim, "internal_error")
+        finally:
+            if stop is not None:
+                stop.set()
+            if heartbeat is not None:
+                heartbeat.join(timeout=1)
+
+    def _finish_safely(self, context: RequestContext, job_id: str,
+                       claim: _Claim | None, reason: str) -> None:
+        if claim is None:
+            audit.emit("analysis_job", dataset=context.dataset_id, outcome="failed",
+                       reason="claim_unavailable")
+            return
+        try:
+            completed = self._finish(context, job_id, claim, estimate=None, failure=reason)
+        except Exception:
+            audit.emit("analysis_job", dataset=context.dataset_id, outcome="failed",
+                       reason="persistence_unavailable")
+            return
+        audit.emit("analysis_job", dataset=context.dataset_id,
+                   outcome="failed" if completed else "ignored",
+                   reason=reason if completed else "stale_attempt")

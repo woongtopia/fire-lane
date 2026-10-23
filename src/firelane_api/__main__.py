@@ -37,6 +37,7 @@ from firelane_api.navigation_db import (
     RouteRecovery,
 )
 from firelane_api.navigation_service import NavigationService
+from firelane_api.photo_analysis_service import PhotoAnalysisService
 from firelane_api.reads import PostgresReadExecutor
 from firelane_api.storage import StorageUnavailable
 from firelane_api.storage_config import load_object_storage
@@ -254,6 +255,13 @@ def main(argv: list[str] | None = None) -> int:
             read_executor=PostgresReadExecutor(factory),
             object_storage=storage,
             navigation_service=navigation,
+            photo_analysis_service=(
+                PhotoAnalysisService(
+                    factory, storage,
+                    model_dir=Path(os.environ["FIRE_LANE_SEGFORMER_MODEL"])
+                    if os.environ.get("FIRE_LANE_SEGFORMER_MODEL") else None,
+                ) if storage is not None else None
+            ),
         )
         app.state.route_recovery = recovery
     except ValueError as exc:

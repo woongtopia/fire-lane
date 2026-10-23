@@ -76,6 +76,8 @@ ROAD_TABLES = ("road_status", "road_segment", "road_node", "vehicle_profile")
 ROUTE_MIGRATION = "1196c86d82e2_create_route_query_tables.py"
 RETRY_MIGRATION = "0d7afd4c24c8_grant_route_retry_count.py"
 ROUTE_TABLES = ("route_segment", "route_candidate", "route_query", "control_session")
+PHOTO_MIGRATION = "bd57c264917a_create_photo_analysis_tables.py"
+PHOTO_TABLES = ("analysis_result", "analysis_job", "photo")
 
 
 @dataclass(frozen=True)
@@ -125,7 +127,8 @@ def pg_database():
                         for name in ("eb65b28d537d_create_api_request_tables.py",
                                      "afc9f701b31e_grant_runtime_role_privileges.py",
                                      "f27a539f0009_create_storage_object_tables.py",
-                                     ROAD_MIGRATION, ROUTE_MIGRATION, RETRY_MIGRATION):
+                                     ROAD_MIGRATION, ROUTE_MIGRATION, RETRY_MIGRATION,
+                                     PHOTO_MIGRATION):
                             runpy.run_path(str(ROOT / "migrations" / "versions" / name))["upgrade"]()
             finally:
                 engine.dispose()
@@ -153,10 +156,10 @@ def pg(pg_database):
         for schema in ("real", "simulation"):
             for table in ("api_request", "test_resource", "test_photo"):
                 admin.execute(sql.SQL("TRUNCATE TABLE {}").format(sql.Identifier(schema, table)))
-            # 외래키로 묶인 경로·도로 기준 표와 경로 스냅샷이 가리키는 장부는 한 문장으로 함께 비운다.
+            # 외래키로 묶인 분석·경로·도로 표와 객체 장부는 한 문장으로 함께 비운다.
             admin.execute(sql.SQL("TRUNCATE TABLE {}").format(sql.SQL(", ").join(
                 sql.Identifier(schema, table)
-                for table in (*ROUTE_TABLES, *ROAD_TABLES, "storage_object"))))
+                for table in (*PHOTO_TABLES, *ROUTE_TABLES, *ROAD_TABLES, "storage_object"))))
     return pg_database
 
 
@@ -1116,6 +1119,7 @@ def test_privilege_tool_checks_match_migrated_grants_and_leave_no_probes(pg, sch
         PROBE_KEY,
         PROBE_WHERE,
         STORAGE_PROBE_SUFFIX,
+        analysis_table_checks,
         road_table_checks,
         run_check,
         storage_table_checks,
@@ -1126,10 +1130,15 @@ def test_privilege_tool_checks_match_migrated_grants_and_leave_no_probes(pg, sch
     with psycopg.connect(dsn, autocommit=True) as connection:
         with connection.transaction(force_rollback=True):
             checks = (table_checks(role, schema) + storage_table_checks(role, schema)
-                      + road_table_checks(role, schema))
+                      + road_table_checks(role, schema) + analysis_table_checks(role, schema))
             for name, expect, statement, params, keep in checks:
                 result, rows = run_check(connection, statement, params, keep)
-                ok = (result, rows) == ("ok", 1) if expect == "allow" else result == DENIED
+                if expect == "allow":
+                    ok = (result, rows) == ("ok", 1)
+                elif expect == "allow_empty":
+                    ok = (result, rows) == ("ok", 0)
+                else:
+                    ok = result == DENIED
                 assert ok, f"{role} {name}: expected {expect}, got {result}"
         assert connection.execute(
             sql.SQL("SELECT count(*) FROM {}" + PROBE_WHERE).format(sql.Identifier(schema, "api_request")),
@@ -1345,8 +1354,8 @@ def test_road_constraints_reject_invalid_rows(pg, statement):
             admin.execute(statement)
 
 
-def test_road_migration_downgrade_keeps_changed_status_then_recreates(pg, road_source):
-    """상태가 바뀐 기록이 있으면 지우지 않는다. 기준 자료뿐이면 지우고 다시 만들 수 있다."""
+def test_road_migration_downgrade_keeps_changed_status_and_photo_dependencies(pg, road_source):
+    """변경 이력과 후속 사진 표가 있는 DB에서는 과거 도로 표를 단독 제거하지 않는다."""
     from alembic.util import CommandError
 
     module = runpy.run_path(str(ROOT / "migrations" / "versions" / ROAD_MIGRATION))
@@ -1378,13 +1387,15 @@ def test_road_migration_downgrade_keeps_changed_status_then_recreates(pg, road_s
 
     with psycopg.connect(pg.admin_dsn) as admin:
         admin.execute("UPDATE real.road_status SET version = 0")
-    run("downgrade")
+    with pytest.raises(sa.exc.InternalError):
+        run("downgrade")
     with psycopg.connect(pg.admin_dsn) as admin:
         assert admin.execute(
-            "SELECT to_regclass('real.road_status'), to_regclass('simulation.road_node')"
-        ).fetchone() == (None, None)
-    run("upgrade")
-    assert set(road_counts(pg).values()) == {0}
+            "SELECT to_regclass('real.road_status') IS NOT NULL, "
+            "to_regclass('simulation.road_node') IS NOT NULL, "
+            "to_regclass('real.analysis_result') IS NOT NULL"
+        ).fetchone() == (True, True, True)
+    assert road_counts(pg)["road_status"] > 0
     with psycopg.connect(pg.api_dsn) as api:
         assert api.execute("SELECT count(*) FROM simulation.road_status").fetchone() == (0,)
 
@@ -1430,7 +1441,12 @@ def test_route_query_runs_on_db_and_keeps_snapshot_evidence(pg, road_source):
         assert catalog["road_data_url"] == "/api/v1/road-graph"
         assert catalog["road_graph_version"] == f"segments-sha256:{road_source[0].graph_sha256}"
         assert [v["width_basis"] for v in catalog["vehicle_profiles"]] == ["unknown"]
-        assert catalog["analysis_configs"] == []
+        assert catalog["analysis_configs"] == [{
+            "id": "cfg-segformer-b0-corridor-v1",
+            "algorithm_version": "segformer-b0-corridor-v1",
+            "passage_deduction_m": 0.3,
+            "yellow_upper_m": 0.3,
+        }]
 
         graph = client.get(catalog["road_data_url"], headers=ROUTE_HEADERS).json()
         assert graph["road_graph_version"] == catalog["road_graph_version"]
@@ -1567,12 +1583,27 @@ def test_update_attributes_refuses_structure_vehicle_and_dependent_results(pg, r
     expected = StructureChanged if change in ("moved_end", "removed") else LoadConflict
     with psycopg.connect(pg.admin_dsn, autocommit=True) as admin:
         if change == "analysis_table":
-            admin.execute("CREATE TABLE real.analysis_result (id text)")
-        try:
-            with pytest.raises(expected):
-                update_attributes(admin, edition, vehicles, ("real",), apply=True)
-        finally:
-            admin.execute("DROP TABLE IF EXISTS real.analysis_result")
+            road_id, vehicle_id = network.segments[0][0], vehicles[0][0]
+            admin.execute("""INSERT INTO real.photo
+                (id, road_segment_id, source_kind, object_key, media_type, size_bytes,
+                 sha256, masking_status, privacy_review_ref, storage_status)
+                VALUES ('width-photo', %s, 'field_photo', 'real/photo/width-test',
+                        'image/png', 1, repeat('a', 64), 'masked', 'review', 'available')""",
+                (road_id,))
+            admin.execute("""INSERT INTO real.analysis_job
+                (id, client_run_id, requested_by, photo_id, road_segment_id, config_id,
+                 vehicle_profile_id, input_sequence, publish_base_version, status)
+                VALUES ('width-job', 'width-run', 'actor', 'width-photo', %s,
+                        'cfg-segformer-b0-corridor-v1', %s, 1, 0, 'failed')""",
+                (road_id, vehicle_id))
+            admin.execute("""INSERT INTO real.analysis_result
+                (id, analysis_job_id, photo_id, config_id, vehicle_profile_id, status,
+                 publication_status, passage_deduction_state, vehicle_width_state)
+                VALUES ('width-result', 'width-job', 'width-photo',
+                        'cfg-segformer-b0-corridor-v1', %s, 'failed', 'history_only',
+                        'unresolved', 'unresolved')""", (vehicle_id,))
+        with pytest.raises(expected):
+            update_attributes(admin, edition, vehicles, ("real",), apply=True)
     assert segment_widths(pg) == before
 
 
@@ -1639,3 +1670,79 @@ def test_route_recovery_resumes_stalled_queries_and_stops_after_two_retries(pg, 
     assert rows()[fresh] == ("completed", "available", None, 1, None)
     with psycopg.connect(pg.admin_dsn) as admin:
         assert admin.execute("SELECT count(*) FROM real.route_candidate").fetchone() == (3,)
+
+
+def test_photo_analysis_migration_links_published_result_and_limits_writes(pg):
+    """새 표·설정 발급·결과 FK·경계 판정·열 단위 실행 권한을 DB에서 확인한다."""
+    engine = sa.create_engine("postgresql+psycopg://", creator=lambda: psycopg.connect(pg.admin_dsn))
+    try:
+        with engine.connect() as connection:
+            transaction = connection.begin()
+            try:
+                for schema in ("real", "simulation"):
+                    config = connection.exec_driver_sql(
+                        f"SELECT passage_deduction_m, yellow_upper_m "
+                        f"FROM {schema}.analysis_config "
+                        "WHERE id = 'cfg-segformer-b0-corridor-v1'"
+                    ).one()
+                    assert config == (0.3, 0.3)
+                    privileges = connection.exec_driver_sql(
+                        "SELECT "
+                        f"has_table_privilege('firelane_api', '{schema}.photo', 'INSERT'), "
+                        f"has_column_privilege('firelane_api', '{schema}.road_status', "
+                        "'analysis_result_id', 'UPDATE'), "
+                        f"has_column_privilege('firelane_api', '{schema}.road_status', "
+                        "'road_segment_id', 'UPDATE'), "
+                        f"has_column_privilege('firelane_readonly', '{schema}.road_status', "
+                        "'version', 'UPDATE')"
+                    ).one()
+                    assert privileges == (True, True, False, False)
+
+                connection.exec_driver_sql("INSERT INTO real.road_node (id) VALUES ('n1'), ('n2')")
+                connection.exec_driver_sql("""INSERT INTO real.road_segment
+                    (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
+                    VALUES ('s1', 'n1', 'n2', 4, 'both', 4)""")
+                connection.exec_driver_sql("""INSERT INTO real.vehicle_profile
+                    (id, name, input_width_m, width_basis)
+                    VALUES ('v1', 'team', 2.5, 'unknown')""")
+                connection.exec_driver_sql("""INSERT INTO real.road_status
+                    (road_segment_id, vehicle_profile_id, observation_state)
+                    VALUES ('s1', 'v1', 'missing')""")
+                connection.exec_driver_sql("""INSERT INTO real.photo
+                    (id, road_segment_id, source_kind, object_key, media_type, size_bytes,
+                     sha256, masking_status, privacy_review_ref, scenario_id, scene_version,
+                     experiment_manifest_key, storage_status)
+                    VALUES ('p1', 's1', 'simulation', 'real/photo/test', 'image/png', 1,
+                            repeat('a', 64), 'not_required', 'review-1', 'scenario-1',
+                            'scene-1', 'real/manifest/test', 'available')""")
+                connection.exec_driver_sql("""INSERT INTO real.analysis_job
+                    (id, client_run_id, requested_by, photo_id, road_segment_id, config_id,
+                     vehicle_profile_id, input_sequence, publish_base_version, status)
+                    VALUES ('j1', 'run-1', 'actor-1', 'p1', 's1',
+                            'cfg-segformer-b0-corridor-v1', 'v1', 1, 0, 'succeeded')""")
+                connection.exec_driver_sql("""INSERT INTO real.analysis_result
+                    (id, analysis_job_id, photo_id, config_id, vehicle_profile_id, status,
+                     publication_status, raw_free_width_m, free_width_m, vehicle_width_m,
+                     margin_m, color, passage_deduction_state, vehicle_width_state,
+                     road_status_version)
+                    VALUES ('r1', 'j1', 'p1', 'cfg-segformer-b0-corridor-v1', 'v1',
+                            'succeeded', 'published', 3.1, 2.8, 2.5, 0.3, 'yellow',
+                            'applied', 'confirmed', 1)""")
+                connection.exec_driver_sql("""UPDATE real.road_status
+                    SET analysis_result_id = 'r1', observation_state = 'current', version = 1
+                    WHERE road_segment_id = 's1' AND vehicle_profile_id = 'v1'""")
+                assert connection.exec_driver_sql(
+                    "SELECT analysis_result_id, version FROM real.road_status"
+                ).one() == ("r1", 1)
+                nested = connection.begin_nested()
+                try:
+                    with pytest.raises(sa.exc.IntegrityError):
+                        connection.exec_driver_sql(
+                            "UPDATE real.analysis_result SET color = 'green' WHERE id = 'r1'"
+                        )
+                finally:
+                    nested.rollback()
+            finally:
+                transaction.rollback()
+    finally:
+        engine.dispose()

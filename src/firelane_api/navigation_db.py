@@ -1,19 +1,19 @@
-"""경로 API의 PostgreSQL·비공개 저장소 연결(DECISIONS §332, 09 §3.1·§4.2~§4.4, 03 §3.9~§3.12).
+"""경로 API의 PostgreSQL·비공개 저장소 연결(DECISIONS §336, 09 §3.1·§4.2~§4.4, 03 §3.9~§3.12).
 
 navigation_service의 공급자 계약(NavigationDataSource·NavigationRepository)을 실제 표로 구현한다.
 
     도로망     road_node·road_segment를 그대로 읽는다. 버전은 넣기 도구가 source_ref에 남긴 발행
                segments.geojson의 SHA-256이다(tools/db_load_roads.py). 여러 판이 섞여 있으면 503.
-    상태       road_status를 한 문장으로 읽어 고정한다. 분석·판단 표가 아직 없어 missing만
-               해석한다(no_observation·review_required). 다른 상태는 근거 표가 없으므로 503.
+    상태       road_status·analysis_result·photo를 한 문장으로 읽어 고정한다. missing과
+               게시된 성공 분석의 current를 해석하고 근거 없는 상태는 503.
     CCTV       카메라 표(03 §3.3)가 없어 등록된 실제 CCTV가 없다 → has_cctv=false(03 §3.3 규칙).
                GET /roads/status의 null(§315)과 다르며, 카메라 표가 생기면 거기서 읽는다.
     스냅샷     접수 트랜잭션 안에서 JSON 근거 파일로 비공개 저장소에 두고 route_query.
                state_snapshot_key가 장부를 가리킨다. 계산은 그 파일만 읽으므로 접수 뒤 상태가
                바뀌어도 접수 시점의 상태로 계산한다.
-    분석 연결  analysis_job 표가 없어 analysis_job_id를 보내면 404다.
+    분석 연결  경로 조회의 선택적 analysis_job_id 연결은 아직 없어 보내면 404다.
     복구       서버가 켜질 때 한 번, 그 뒤 60초마다 멈춘 계산(running 60초 초과)과 남은 대기를
-               다시 계산한다. 재시도는 최대 2회, 넘으면 failed·calculation_interrupted(§333).
+               다시 계산한다. 재시도는 최대 2회, 넘으면 failed·calculation_interrupted(§337).
     차량       vehicle_profile 행을 그대로 쓴다(§317, width_basis=unknown).
 
 IN    인증 컨텍스트, 같은 요청의 트랜잭션(ScopedTransaction), 접수한 조회
@@ -23,6 +23,7 @@ PARAM ROAD_DATA_PATH, SNAPSHOT_KIND, ROUTE_MAX_RETRIES, RECOVERY_STALE_AFTER, RE
 from __future__ import annotations
 
 import json
+import math
 import re
 import secrets
 import threading
@@ -39,6 +40,7 @@ from psycopg.rows import tuple_row
 
 from contracts.api_v1 import DATASETS
 from contracts.navigation import (
+    AnalysisConfig,
     AnalysisLink,
     CatalogSnapshot,
     ExpectedRoadVersion,
@@ -95,15 +97,37 @@ def graph_version(tx: ScopedTransaction) -> str:
 
 
 def _state(road_segment_id: str, vehicle_profile_id: str, version: int,
-           observation_state: str) -> RoadState:
-    if observation_state != "missing":
-        # 지금 구조에는 이 상태를 뒷받침할 분석·판단 행이 없다(features/roads.py와 같은 판단).
-        raise _unavailable("분석·판단 근거가 연결되지 않은 도로 상태가 있습니다.")
-    return RoadState(
-        road_segment_id=road_segment_id, vehicle_profile_id=vehicle_profile_id, version=version,
-        analysis_state="no_observation", has_cctv=False, ai_color=None, analysis_result_id=None,
-        effective_passability="review_required",
-    )
+           observation_state: str, analysis_result_id: str | None = None,
+           result_status: str | None = None, publication_status: str | None = None,
+           ai_color: str | None = None, raw_free_width_m: float | None = None,
+           free_width_m: float | None = None, result_vehicle_profile_id: str | None = None,
+           photo_road_segment_id: str | None = None,
+           result_road_status_version: int | None = None) -> RoadState:
+    if observation_state == "missing" and analysis_result_id is None:
+        return RoadState(
+            road_segment_id=road_segment_id, vehicle_profile_id=vehicle_profile_id, version=version,
+            analysis_state="no_observation", has_cctv=False, ai_color=None, analysis_result_id=None,
+            effective_passability="review_required",
+        )
+    if observation_state == "current" and (
+        analysis_result_id and result_status == "succeeded"
+        and publication_status == "published" and ai_color in {"red", "yellow", "green"}
+        and type(raw_free_width_m) in (int, float) and math.isfinite(raw_free_width_m)
+        and raw_free_width_m >= 0
+        and type(free_width_m) in (int, float) and math.isfinite(free_width_m)
+        and result_vehicle_profile_id == vehicle_profile_id
+        and photo_road_segment_id == road_segment_id
+        and result_road_status_version == version
+    ):
+        return RoadState(
+            road_segment_id=road_segment_id, vehicle_profile_id=vehicle_profile_id, version=version,
+            analysis_state="succeeded", has_cctv=False, ai_color=ai_color,
+            analysis_result_id=analysis_result_id,
+            effective_passability="impassable" if ai_color == "red" else "passable",
+            raw_free_width_m=raw_free_width_m, free_width_m=free_width_m,
+        )
+    # 검토 대기·사람 판단은 해당 표와 정책이 연결된 뒤 해석한다.
+    raise _unavailable("분석·판단 근거가 연결되지 않은 도로 상태가 있습니다.")
 
 
 # ── 스냅샷 근거 파일 ───────────────────────────────────────────────
@@ -165,9 +189,11 @@ class PostgresNavigationSource:
             vehicles = tuple(VehicleProfile(*row) for row in tx.execute(sql.SQL(
                 "SELECT id, name, input_width_m, width_basis, source_ref FROM {} ORDER BY id").format(
                 tx.table("vehicle_profile"))).fetchall())
-            # 분석 설정 표(03 §3.5)가 아직 없어 설정을 만들어 내지 않는다(09 §11).
+            configs = tuple(AnalysisConfig(*row) for row in tx.execute(sql.SQL(
+                "SELECT id, algorithm_version, passage_deduction_m, yellow_upper_m "
+                "FROM {} ORDER BY id").format(tx.table("analysis_config"))).fetchall())
             return CatalogSnapshot(context.dataset_id, DATASETS[context.dataset_id], version,
-                                   ROAD_DATA_PATH, vehicles, ())
+                                   ROAD_DATA_PATH, vehicles, configs)
 
         return self._reads.read(context, action)
 
@@ -180,15 +206,22 @@ class PostgresNavigationSource:
             FROM {} ORDER BY id""").format(tx.table("road_segment"))).fetchall())
         # 한 문장으로 읽어 모든 도로의 상태를 같은 시점으로 고정한다.
         rows = tx.execute(sql.SQL(
-            """SELECT road_segment_id, vehicle_profile_id, version, observation_state
-            FROM {} WHERE vehicle_profile_id = %s ORDER BY road_segment_id""").format(
-            tx.table("road_status")), (vehicle_profile_id,)).fetchall()
+            """SELECT s.road_segment_id, s.vehicle_profile_id, s.version,
+                s.observation_state, s.analysis_result_id, a.status, a.publication_status,
+                a.color, a.raw_free_width_m, a.free_width_m, a.vehicle_profile_id,
+                p.road_segment_id, a.road_status_version
+            FROM {} AS s
+            LEFT JOIN {} AS a ON a.id = s.analysis_result_id
+            LEFT JOIN {} AS p ON p.id = a.photo_id
+            WHERE s.vehicle_profile_id = %s ORDER BY s.road_segment_id""").format(
+            tx.table("road_status"), tx.table("analysis_result"), tx.table("photo")),
+            (vehicle_profile_id,)).fetchall()
         states = tuple(_state(*row) for row in rows)
         return GraphSnapshot(tx.context.dataset_id, version, vehicle_profile_id, nodes, edges, states)
 
     def analysis_link(self, tx: ScopedTransaction, analysis_job_id: str,
                       vehicle_profile_id: str) -> AnalysisLink:
-        # 분석 작업 표(03 §3.17)가 생기기 전에는 연결할 작업이 없다.
+        # 선택적 분석 작업 연결은 아직 구현되지 않았다.
         raise ApiError("not_found", "분석 작업을 찾을 수 없습니다.")
 
 
@@ -230,8 +263,8 @@ class PostgresNavigationRepository:
 
     def enqueue(self, tx: ScopedTransaction, query: QueuedRouteQuery) -> None:
         if query.analysis_link is not None:
-            # 분석 연결 열은 analysis_job 표와 함께 추가한다(마이그레이션 1196c86d82e2).
-            raise RuntimeError("analysis-linked route queries need the analysis tables")
+            # 선택적 analysis_job_id 연결과 경로 조회 저장은 후속 범위다.
+            raise RuntimeError("analysis-linked route queries are not implemented")
         stored = self._storage.store_generated(tx, tx.context, encode_snapshot(query))
         command = query.command
         tx.execute(sql.SQL(
@@ -267,12 +300,13 @@ class PostgresNavigationRepository:
             steps: tuple[RouteStep, ...] = ()
             if candidate is not None:
                 steps = tuple(RouteStep(
-                    sequence_no=r[0], road_segment_id=r[1], direction=r[2], analysis_result_id=None,
+                    sequence_no=r[0], road_segment_id=r[1], direction=r[2], analysis_result_id=r[8],
                     road_status_version=r[3], snapshot_color=r[4], analysis_state=r[5],
                     has_cctv=r[6], manual_judgment_id=None, effective_passability=r[7],
                 ) for r in tx.execute(sql.SQL(
                     """SELECT sequence_no, road_segment_id, direction, road_status_version,
-                        snapshot_color, analysis_state, has_cctv, effective_passability
+                        snapshot_color, analysis_state, has_cctv, effective_passability,
+                        analysis_result_id
                     FROM {} WHERE route_candidate_id = %s ORDER BY sequence_no""").format(
                     tx.table("route_segment")), (candidate[0],)).fetchall())
             calculation = None
@@ -292,7 +326,7 @@ class PostgresNavigationRepository:
         return self._reads.read(context, action)
 
     def recover(self, context: RequestContext, *, stale_after: timedelta) -> list[str]:
-        """멈춘 계산을 되살리고 다시 계산할 조회 ID를 돌려준다(DECISIONS §333).
+        """멈춘 계산을 되살리고 다시 계산할 조회 ID를 돌려준다(DECISIONS §337).
 
         stale_after보다 오래 running인 조회는 재시도 수를 올려 retrying으로 돌린다. 이미
         ROUTE_MAX_RETRIES번 재시도했으면 failed·calculation_interrupted로 끝낸다. 늦게 깨어난
@@ -377,15 +411,15 @@ class PostgresNavigationRepository:
                 tx.execute(sql.SQL(
                     """INSERT INTO {} (route_candidate_id, sequence_no, road_segment_id, direction,
                         snapshot_color, has_cctv, road_status_version, effective_passability,
-                        analysis_state)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""").format(tx.table("route_segment")),
+                        analysis_state, analysis_result_id)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""").format(tx.table("route_segment")),
                     (route_candidate_id, step.sequence_no, step.road_segment_id, step.direction,
                      step.snapshot_color, step.has_cctv, step.road_status_version,
-                     step.effective_passability, step.analysis_state))
+                     step.effective_passability, step.analysis_state, step.analysis_result_id))
         return True
 
 
-# ── 멈춘 계산 복구(DECISIONS §333) ────────────────────────────────
+# ── 멈춘 계산 복구(DECISIONS §337) ────────────────────────────────
 
 # 03 §3.10 retry_count CHECK(0~2): 최초 실행 뒤 추가 재시도 최대 2회.
 ROUTE_MAX_RETRIES = 2

@@ -278,7 +278,7 @@ def load(connection, network: Network, vehicles: list[tuple], schemas: tuple[str
 # 속성 고치기(DECISIONS §333)에서 같아야 하는 구간 열과 바꿀 수 있는 열.
 STRUCTURE_COLUMNS = ("from_node_id", "to_node_id", "direction", "geometry_json")
 ATTRIBUTE_COLUMNS = ("name", "length_m", "reference_width_m", "source_ref")
-# 분석 결과가 기준 폭에 기대는 표. 있으면 재검토 규칙 없이 기준 폭을 바꾸지 않는다.
+# 분석 결과가 기준 폭에 기대는 표. 실제 결과가 있으면 재검토 규칙 없이 기준 폭을 바꾸지 않는다.
 WIDTH_DEPENDENT_TABLES = ("analysis_result",)
 
 
@@ -303,12 +303,19 @@ def update_attributes(connection, network: Network, vehicles: list[tuple], schem
     with connection.transaction(force_rollback=not apply):
         cursor = connection.cursor()
         for schema in schemas:
+            # 결과 표가 생겼다는 사실만으로 초기 기준 자료 수정을 막지 않는다. 먼저 표를
+            # 잠가 이 검사와 폭 갱신 사이에 새 결과가 게시되는 경합을 막는다.
+            for table in WIDTH_DEPENDENT_TABLES:
+                if cursor.execute("SELECT to_regclass(%s)", (f"{schema}.{table}",)).fetchone()[0]:
+                    cursor.execute(sql.SQL("LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE").format(
+                        sql.Identifier(schema, table)))
+                    if cursor.execute(sql.SQL("SELECT 1 FROM {} LIMIT 1").format(
+                            sql.Identifier(schema, table))).fetchone():
+                        raise LoadConflict(
+                            f"{schema}.{table} has results; decide how they follow a new width")
             tables = ("road_node", "road_segment", "vehicle_profile", "road_status")
             cursor.execute(sql.SQL("LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE").format(
                 sql.SQL(", ").join(sql.Identifier(schema, t) for t in tables)))
-            for table in WIDTH_DEPENDENT_TABLES:
-                if cursor.execute("SELECT to_regclass(%s)", (f"{schema}.{table}",)).fetchone()[0]:
-                    raise LoadConflict(f"{schema}.{table} exists; decide how results follow a new width")
             cursor.execute(sql.SQL("SELECT {} FROM {}").format(
                 sql.SQL(", ").join(map(sql.Identifier, NODE_COLUMNS)), sql.Identifier(schema, "road_node")))
             if sorted(map(tuple, cursor.fetchall())) != sorted(network.nodes):

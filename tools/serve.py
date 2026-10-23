@@ -426,11 +426,11 @@ class LocalSegmentationService:
             self._ready_key, self._ready_at = key, time.monotonic()
             return True, "이 컴퓨터의 SegFormer로 분석할 준비가 됐어요."
 
-    def analyze(self, data: bytes) -> dict:
+    def analyze(self, data: bytes, *, timeout: float = WORKER_TIMEOUT_SECONDS) -> dict:
         ready, message = self.check_ready()
         if not ready:
             raise LocalAnalysisError(503, message)
-        code, output = self._analysis_worker.request(data)
+        code, output = self._analysis_worker.request(data, timeout=timeout)
         if code:
             raise LocalAnalysisError(422 if code == 2 else 500,
                                      "사진 분석에 실패했어요. JPG·PNG·WebP 형식과 사진 크기, 로컬 모델을 확인해 주세요.")
