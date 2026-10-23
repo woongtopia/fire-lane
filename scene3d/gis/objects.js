@@ -7,9 +7,8 @@ import { groundToWorldXYZ } from "../view/ground-frame.js";
 import { getPhotoReference } from "./photo-reference.js";
 import { getRoadviewBuildingReference, getRoadviewSiteReference } from "./roadview-reference.js";
 import { getRoofReference } from "./roof-reference.js";
-import { getRoadDisplayWidth, getRoadDisplayPoints, hasDisplayWidth, REVIEW_WIDTH_STATUS, CONNECTION_REVIEW_STATUS } from "./road-width-review.js";
+import { getRoadDisplayWidth, getRoadDisplayPoints, hasDisplayWidth } from "./road-width-review.js";
 import { buildRoadBoundarySegments } from "./road-boundaries.js";
-import { buildRoadJunctionDisplay } from "./road-junctions.js";
 import { buildJunctionDisplay, JUNCTION_DISPLAY_ROLE } from "./junction-display.js";
 
 const COLORS = Object.freeze({
@@ -133,7 +132,7 @@ export function inspectGisCandidates(data) {
       if (width?.status === "GIS_DERIVED_MIN_WIDTH") {
         if (!Number.isFinite(width.width_m) || width.width_m <= 0
             || width.source_field !== "width_min_m"
-            || !["ngii1k", "ngii", "silpok"].includes(width.source)) fail(`${path}의 폭·출처가 유효하지 않다`);
+            || !["ngii1k", "ngii", "silpok", "field"].includes(width.source)) fail(`${path}의 폭·출처가 유효하지 않다`);
         inspectPolygons(width.polygons, `${path}.polygons`, pushPoint);
       } else if (!["MISSING_WIDTH", "INVALID_WIDTH", "MISSING_SOURCE"].includes(width?.status)
           || width.width_m !== null || !Array.isArray(width.polygons) || width.polygons.length) {
@@ -141,30 +140,7 @@ export function inspectGisCandidates(data) {
       }
     }
     if (road.width_review !== undefined) {
-      const review = road.width_review, range = review?.evidence?.range_m;
-      if (![REVIEW_WIDTH_STATUS, CONNECTION_REVIEW_STATUS].includes(review?.status) || review.field_verified !== false
-          || !Number.isFinite(review.width_m) || review.width_m <= 0
-          || !/^[a-f0-9]{64}$/.test(review.source_manifest_sha256)) {
-        fail(`roads[${i}].width_review의 표시 보정 근거가 유효하지 않다`);
-      }
-      if (review.status === CONNECTION_REVIEW_STATUS) {
-        if (review.width_basis !== "GIS_MIN_WIDTH_RETAINED" || width?.status !== "GIS_DERIVED_MIN_WIDTH"
-            || review.width_m !== width.width_m || review.source !== width.source || review.source_field !== width.source_field
-            || review.evidence?.method !== "USER_REQUESTED_CONNECTION" || range !== null
-            || review.evidence?.sample_count !== null || review.geometry_adjustment?.kind !== "smooth_connection") {
-          fail(`roads[${i}].width_review의 접속부 보정·GIS 폭 유지 근거가 유효하지 않다`);
-        }
-      } else if (review.width_basis !== "USER_MAP_RANGE_MIDPOINT" || review.source !== "user_naver_map_distance"
-          || review.source_field !== "proposed_width_m" || review.evidence?.method !== "USER_NAVER_MAP_DISTANCE"
-          || !Array.isArray(range) || range.length !== 2 || !range.every(Number.isFinite)
-          || range[0] <= 0 || range[0] > review.width_m || range[1] < review.width_m
-          || !Number.isSafeInteger(review.evidence.sample_count) || review.evidence.sample_count <= 0
-          || !["east_preserve_west", "symmetric"].includes(review.expansion_side)) {
-        fail(`roads[${i}].width_review의 지도 측정 보정 근거가 유효하지 않다`);
-      }
-      itemsAt(review.display_points, `roads[${i}].width_review.display_points`, 2);
-      review.display_points.forEach((p, j) => pushPoint(p, `roads[${i}].width_review.display_points[${j}]`));
-      inspectPolygons(review.polygons, `roads[${i}].width_review.polygons`, pushPoint);
+      fail(`roads[${i}].width_review는 제거된 수동 보정이다. GIS 원본 도로 자료를 사용해야 한다`);
     }
   }
   for (const [i, building] of data.buildings.entries()) {
@@ -215,12 +191,8 @@ export function createGisObjects(THREE, data, { photoReference = false, junction
   }
   const group = new THREE.Group();
   group.name = "실제 GIS 후보 검토";
-  const junctionDisplay = buildRoadJunctionDisplay(data.roads);
-  const junctionRoads = new Map(junctionDisplay.roads.map((road) => [road.id, road]));
-  const junctionChanges = new Map(junctionDisplay.adjustments.map((change) => [change.id, change]));
-  // 현실감 모드의 다듬어진 면과 같은 경계. 페인트 두께는 도로 폭에서 빼지 않는다.
-  group.userData.roadBoundarySegments = buildRoadBoundarySegments(junctionDisplay.roads);
-  group.userData.roadJunctionAdjustments = junctionDisplay.adjustments;
+  // 두 표시 방식 모두 GIS 원본 면과 경계를 사용한다. 페인트 두께는 도로 폭에서 빼지 않는다.
+  group.userData.roadBoundarySegments = buildRoadBoundarySegments(data.roads);
   group.userData.junctionDisplayOnly = displayOnlyJunctions;
   if (photo) group.userData.roadviewSite = getRoadviewSiteReference();
   // 붙이기 전 실패한 건물 geometry·material도 정리한다. 성공 시에는 기존 content 트리가 소유한다.
@@ -283,28 +255,12 @@ export function createGisObjects(THREE, data, { photoReference = false, junction
           band.userData.widthM = width.width_m;
           band.userData.widthSource = width.source;
           band.userData.widthStatus = width.status;
-          band.userData.widthReviewId = width.review_id ?? null;
-          if (junctionChanges.has(road.id)) band.userData.junctionReplaced = true;
           for (const ring of rings) {
             attach(new THREE.LineLoop(geometryOf(ring, road.selected ? 0.008 : 0.002),
               new THREE.LineBasicMaterial({ color: road.selected ? COLORS.roadEdge : COLORS.contextEdge })), "gis_min_width_edge", road);
           }
         }
-        if (junctionChanges.has(road.id)) {
-          const displayWidth = getRoadDisplayWidth(junctionRoads.get(road.id));
-          for (const rings of displayWidth.polygons) {
-            const geometry = own(new THREE.ShapeGeometry(footprintShape(THREE, rings)));
-            geometry.rotateX(-Math.PI / 2);
-            geometry.translate(0, road.selected ? 0.005 : 0.001, 0);
-            const band = attach(new THREE.Mesh(geometry, own(new THREE.MeshBasicMaterial({
-              color: road.selected ? COLORS.roadBand : COLORS.contextBand, side: THREE.DoubleSide,
-            }))), "gis_road_junction_band", road);
-            band.visible = false;
-            Object.assign(band.userData, { realisticOnly: true, widthM: width.width_m,
-              widthSource: width.source, widthStatus: width.status,
-              junctionAdjustment: junctionChanges.get(road.id) });
-          }
-        }
+
       }
       const centerline = attach(new THREE.Line(geometryOf(displayPoints, 0.06), new THREE.LineBasicMaterial({
         color: road.selected ? COLORS.selected : COLORS.context,
@@ -368,7 +324,7 @@ export function createGisObjects(THREE, data, { photoReference = false, junction
       })), "gis_landmark_point", landmark);
     }
     return { group, points, bounds, maxHeight,
-      roadDisplay: { data: data.roads, realistic: junctionDisplay.roads } };
+      roadDisplay: { data: data.roads, realistic: data.roads } };
   } catch (error) {
     group.traverse((object) => {
       if (object.geometry) buildingResources.add(object.geometry);

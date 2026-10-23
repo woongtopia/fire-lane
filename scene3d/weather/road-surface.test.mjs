@@ -19,6 +19,7 @@ const area = ({ positions }) => {
 };
 const points = ({ positions }) => Array.from({ length: positions.length / 3 }, (_, i) => [positions[i * 3], -positions[i * 3 + 2]]);
 const weather = (mode, strength) => ({ mode, strength, seed: 82917 });
+const materialOf = (mesh) => Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
 
 test("snow starts at exposed sides and monotonically grows inward without changing inputs", () => {
   const input = road(), before = JSON.stringify(input);
@@ -55,6 +56,52 @@ test("puddles keep seeded positions and grow at higher intensity rather than rer
   assert.ok(radii.some((radius) => radius > 1.05), "damp asphalt rim surrounds the original water outline");
   assert.ok(radii.some((radius) => radius < P.puddle_inner_radius_fraction), "water interior is retained");
   assert.ok(radii.every((radius) => radius <= P.puddle_wet_outer_scale + 0.015), "wet rim is bounded");
+});
+
+test("simplified puddles preserve the seeded footprint, road gap and fragment coordinates", () => {
+  const input = { triangles: [...rectangle(-2, 0, -0.2, 10), ...rectangle(0.2, 0, 2, 10)],
+    paths: [{ id: "rain-regression", widthM: 4, points: [[0, 0], [0, 10]] }] };
+  // Measurements from the previous three-ring geometry, including a clipped road edge
+  // and a gap through the puddle. Vertex counts may change; coverage/shading must not.
+  const previousAreas = [[0.1, 1.2188296198063426], [0.5, 5.133719491537881], [1, 10.256700078336424]];
+  for (const [strength, expectedArea] of previousAreas) {
+    const result = buildRoadSurfaceGeometry(input, weather("rain", strength));
+    assert.deepEqual(result.centers, [[0.7264713642746211, 4.376891434378923]]);
+    assert.ok(Math.abs(area(result) - expectedArea) < 1e-6, "clipped wet footprint is unchanged");
+    assert.ok(result.stats.triangles < 100, "interior rings must not add redundant triangles");
+    for (let i = 0; i < result.positions.length; i += 9) {
+      const xs = [result.positions[i], result.positions[i + 3], result.positions[i + 6]];
+      assert.ok(xs.every((x) => x <= -0.2 + 1e-6) || xs.every((x) => x >= 0.2 - 1e-6), "no triangle bridges the gap");
+      assert.ok(xs.every((x) => Math.abs(x) <= 2 + 1e-6), "wet rim stays inside the road");
+    }
+  }
+
+  // These points cross both the water interior and wet rim. Interpolate the data as
+  // the GPU does, so this detects an altered profile even with different topology.
+  const result = buildRoadSurfaceGeometry(input, weather("rain", 1));
+  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const detailAt = (point) => {
+    for (let i = 0; i < result.positions.length; i += 9) {
+      const [a, b, c] = [0, 3, 6].map((offset) => [result.positions[i + offset], -result.positions[i + offset + 2]]);
+      const denominator = cross(a, b, c);
+      const weights = [cross(point, b, c), cross(a, point, c), cross(a, b, point)].map((value) => value / denominator);
+      if (weights.some((value) => value < -1e-9)) continue;
+      return [0, 1, 2, 3].map((axis) => weights.reduce((sum, weight, vertex) =>
+        sum + weight * result.details[i / 3 * 4 + vertex * 4 + axis], 0));
+    }
+    return null;
+  };
+  for (const [point, expected] of [
+    [[-0.5, 4], [-0.15657486603455759, 1.1283348316720878, 1.841485537629906, 0]],
+    [[-0.5, 5], [0.25886271559309715, 1.1283348316720878, 1.841485537629906, 0]],
+    [[0.3, 4], [-0.15657486603455759, 0.3923471097968688, 1.8414855376299057, 0]],
+    [[0.7, 5], [0.25886271559309715, 0.02435324885925936, 1.8414855376299057, 0]],
+    [[0.3, 6], [0.6743002972207519, 0.3923471097968688, 1.841485537629906, 0]],
+  ]) {
+    const actual = detailAt(point);
+    assert.ok(actual, `previously covered point ${point} is still wet`);
+    assert.ok(actual.every((value, axis) => Math.abs(value - expected[axis]) < 1e-12), "fragment inputs are unchanged");
+  }
 });
 
 test("snow banks have bounded visual relief and continuous coordinates for irregular melted edges", () => {
@@ -115,7 +162,7 @@ function fixture() {
     getZ(i) { return this.array[i * this.itemSize + 2]; }
   }
   class BufferGeometry extends Resource {
-    constructor() { super(); this.attributes = {}; }
+    constructor() { super(); this.attributes = {}; this.groups = []; }
     setAttribute(name, attribute) { this.attributes[name] = attribute; }
     getAttribute(name) { return this.attributes[name]; }
     getIndex() { return null; }
@@ -126,8 +173,25 @@ function fixture() {
   class MeshStandardMaterial extends Resource {
     constructor(properties) { if (failures.material) throw new Error("material failure"); super(); Object.assign(this, properties); }
   }
+  // Range selection has separate tests; actual camera projection is checked in the browser.
+  // These lifecycle tests keep every range visible.
+  class Vector3 {
+    constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
+  }
+  class Box3 {
+    constructor(min, max) { Object.assign(this, { min, max }); }
+  }
+  class Matrix4 {
+    multiplyMatrices() { return this; }
+  }
+  class Frustum {
+    setFromProjectionMatrix() { return this; }
+    intersectsBox() { return true; }
+  }
   class Mesh {
-    constructor(geometry, material) { this.geometry = geometry; this.material = material; this.userData = {}; this.visible = true; }
+    constructor(geometry, material) {
+      this.geometry = geometry; this.material = material; this.userData = {}; this.visible = true; this.matrixWorld = new Matrix4();
+    }
     removeFromParent() { if (this.parent) this.parent.children = this.parent.children.filter((child) => child !== this); this.parent = null; }
     updateMatrixWorld() { this.matrixUpdated = true; }
   }
@@ -137,7 +201,8 @@ function fixture() {
   roadMesh.userData = { role: "gis_min_width_band" };
   const group = { children: [roadMesh], userData: { roadBoundarySegments: input.boundaries },
     traverse(visit) { this.children.forEach(visit); }, add(mesh) { this.children.push(mesh); mesh.parent = this; } };
-  return { THREE: { BufferAttribute, BufferGeometry, DataTexture, MeshStandardMaterial, Mesh }, group, roadMesh, resources, failures };
+  return { THREE: { BufferAttribute, BufferGeometry, DataTexture, MeshStandardMaterial, Mesh, Vector3, Box3, Matrix4, Frustum },
+    group, roadMesh, resources, failures };
 }
 
 test("one merged surface owns new resources and hides on clear, preserving original GIS", () => {
@@ -150,8 +215,8 @@ test("one merged surface owns new resources and hides on clear, preserving origi
   controller.restore();
   assert.deepEqual(f.group.children, [f.roadMesh]);
   assert.equal(overlay.geometry.disposals, 1);
-  assert.equal(overlay.material.disposals, 1);
-  assert.equal(overlay.material.map.disposals, 1);
+  assert.equal(materialOf(overlay).disposals, 1);
+  assert.equal(materialOf(overlay).map.disposals, 1);
   assert.equal(original.disposals, 0);
   controller.set(weather("snow", 1));
   controller.set(weather("clear", 0));
@@ -182,7 +247,7 @@ test("unchanged weather and particle phase reuse the merged geometry", () => {
   const first = controller.set(weather("snow", 0.5)), count = f.resources.length;
   assert.equal(controller.set({ ...weather("snow", 0.5), phase_s: 45 }), first);
   assert.equal(f.resources.length, count);
-  const material = f.group.children.at(-1).material;
+  const material = materialOf(f.group.children.at(-1));
   const shader = { uniforms: {}, vertexShader: "#include <common>\n#include <begin_vertex>",
     fragmentShader: "#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>" };
   material.onBeforeCompile(shader);
@@ -214,15 +279,15 @@ test("indexed GIS roads and existing EN centerlines produce clipped rain patches
   assert.ok(result.centers.every(([east, north]) => Math.abs(east) < 2 && north > 0 && north < 40));
   assert.equal(f.group.children.at(-1).userData.mode, "rain");
   assert.equal(f.group.children.at(-1).geometry.getAttribute("color").itemSize, 4);
-  assert.equal(f.group.children.at(-1).material.transparent, true);
-  assert.equal(f.group.children.at(-1).material.depthWrite, false);
-  assert.equal(f.group.children.at(-1).material.emissiveIntensity, 0.15);
+  assert.equal(materialOf(f.group.children.at(-1)).transparent, true);
+  assert.equal(materialOf(f.group.children.at(-1)).depthWrite, false);
+  assert.equal(materialOf(f.group.children.at(-1)).emissiveIntensity, 0.15);
   const overlay = f.group.children.at(-1), count = f.resources.length;
   assert.equal(overlay.geometry.getAttribute("weatherDetail").itemSize, 4);
   const compile = () => {
     const shader = { uniforms: {}, vertexShader: "#include <common>\n#include <begin_vertex>",
       fragmentShader: "#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>" };
-    overlay.material.onBeforeCompile(shader);
+    materialOf(overlay).onBeforeCompile(shader);
     return shader;
   };
   const mainShader = compile(), captureShader = compile();
@@ -243,8 +308,8 @@ test("cleanup attempts every resource and failed replacement reattaches previous
   assert.throws(() => controller.set(weather("snow", 1)), /정리/);
   assert.equal(f.group.children.length, 2);
   assert.equal(f.group.children[1], original);
-  assert.equal(original.material.disposals, 1);
-  assert.equal(original.material.map.disposals, 1);
+  assert.equal(materialOf(original).disposals, 1);
+  assert.equal(materialOf(original).map.disposals, 1);
   original.geometry.dispose = disposeGeometry;
   controller.dispose();
 });

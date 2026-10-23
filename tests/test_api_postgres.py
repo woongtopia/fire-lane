@@ -1350,7 +1350,7 @@ def test_road_migration_downgrade_keeps_changed_status_then_recreates(pg, road_s
     from alembic.util import CommandError
 
     module = runpy.run_path(str(ROOT / "migrations" / "versions" / ROAD_MIGRATION))
-    # 경로 표(§332)가 도로 표를 가리키므로 함께 내리고 함께 올린다. 경로 기록은 없다.
+    # 경로 표(§336)가 도로 표를 가리키므로 함께 내리고 함께 올린다. 경로 기록은 없다.
     route = runpy.run_path(str(ROOT / "migrations" / "versions" / ROUTE_MIGRATION))
     retry = runpy.run_path(str(ROOT / "migrations" / "versions" / RETRY_MIGRATION))
     load_roads(pg, road_source, schemas=("real",))
@@ -1389,7 +1389,7 @@ def test_road_migration_downgrade_keeps_changed_status_then_recreates(pg, road_s
         assert api.execute("SELECT count(*) FROM simulation.road_status").fetchone() == (0,)
 
 
-# ── 경로 API의 DB·근거 파일 연결(DECISIONS §332) ─────────────────────────
+# ── 경로 API의 DB·근거 파일 연결(DECISIONS §336) ─────────────────────────
 
 ROUTE_HEADERS = {"Authorization": "Bearer synthetic-http-token", "X-Dataset-Id": "real"}
 
@@ -1504,7 +1504,7 @@ def test_route_query_refuses_unbacked_state_analysis_link_and_missing_snapshot(p
     assert [row[1] for row in route_rows(pg)] == ["failed"]
 
 
-# ── 도로 속성 고치기(DECISIONS §333) ──────────────────────────────────
+# ── 도로 속성 고치기(DECISIONS §337) ──────────────────────────────────
 
 def segment_widths(pg, schema="real"):
     with psycopg.connect(pg.admin_dsn) as admin:
@@ -1576,7 +1576,7 @@ def test_update_attributes_refuses_structure_vehicle_and_dependent_results(pg, r
     assert segment_widths(pg) == before
 
 
-# ── 멈춘 경로 계산 복구(DECISIONS §333) ───────────────────────────────
+# ── 멈춘 경로 계산 복구(DECISIONS §337) ───────────────────────────────
 
 class AcceptOnlyService:
     """접수만 하고 계산을 시작하지 않는 서비스(접수 확정 직후 서버가 꺼진 상황)."""

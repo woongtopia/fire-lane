@@ -3,7 +3,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRoadPlacement, projectPointToLine, ROAD_PLACEMENT_REVIEW_PARAMETERS } from "./road-placement.js";
 import { pointInClosedPolygon } from "../core/geometry.js";
-import { buildRoadJunctionDisplay } from "../gis/road-junctions.js";
 
 const rectangle = (left, bottom, right, top) => [[left, bottom], [right, bottom], [right, top], [left, top], [left, bottom]];
 const vertical = (id, east, width, bottom = 0, top = 80) => ({
@@ -20,7 +19,6 @@ const freezeDeep = (value) => {
   }
   return value;
 };
-const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-10, `${actual}와 ${expected}`);
 
 test("중앙선 위 좌표는 엄밀한 선분 포함으로 원래 값을 복사하고 중복 꼭짓점을 건너뛴다", () => {
   const position = freezeDeep([4, 3]);
@@ -194,26 +192,27 @@ test("폭이 있더라도 표시 면이 없으면 도로 포함을 발명하지 
   assert.equal(result.evidence.candidates[0].surface_status, "UNKNOWN_WIDTH_OR_SURFACE");
 });
 
-test("원본과 다른 표시 중앙선·표시 면을 사용하고 결과를 수정해도 원본과 다음 결과는 보존한다", () => {
+test("레거시 표시 보정을 무시하고 GIS 위치·폭 및 독립 반환값을 보존한다", () => {
   const source = vertical("reviewed", 0, 2);
   source.width_review = { status: "USER_MAP_WIDTH_ESTIMATE", width_m: 8,
     display_points: [[4, 0], [4, 20], [4, 80]], polygons: [[rectangle(0, 0, 8, 80)]] };
   const roads = freezeDeep([source]), before = JSON.stringify(roads), place = createRoadPlacement(roads);
   const result = place([5, 30]);
-  assert.deepEqual(result.point, [4, 30]);
-  assert.equal(result.edge_index, 1);
-  assert.equal(result.evidence.width_m, 8);
-  assert.equal(result.evidence.placement_mode, "SAME_ROAD_CENTERLINE");
+  assert.deepEqual(result.point, [0, 30]);
+  assert.equal(result.edge_index, 0);
+  assert.equal(result.evidence.width_m, 2);
+  assert.equal(result.evidence.placement_mode, "NEARBY_WIDER_ROAD");
+  assert.equal(result.evidence.road_membership, "OFF_ROAD");
   result.point[0] = 999;
   result.evidence.candidates[0].width_m = 999;
   result.evidence.review_parameters.nearby_margin_m = 999;
-  assert.deepEqual(place([5, 30]).point, [4, 30]);
-  assert.equal(place([5, 30]).evidence.width_m, 8);
+  assert.deepEqual(place([5, 30]).point, [0, 30]);
+  assert.equal(place([5, 30]).evidence.width_m, 2);
   assert.equal(place([5, 30]).evidence.review_parameters.nearby_margin_m, 5);
   assert.equal(JSON.stringify(roads), before);
 });
 
-test("현실감 접속부에서 잘려나간 과대 면을 도로 위라고 취급하지 않는다", () => {
+test("넓고 짧은 GIS 접속부도 임의로 잘라내지 않고 원본 도로면과 폭을 보존한다", () => {
   const horizontal = (id, from, to, width) => ({ id, points: [[from, 0], [to, 0]],
     width_display: { status: "GIS_DERIVED_MIN_WIDTH", width_m: width,
       polygons: [[rectangle(from, -width / 2, to, width / 2)]] } });
@@ -221,14 +220,14 @@ test("현실감 접속부에서 잘려나간 과대 면을 도로 위라고 취�
     horizontal("right", 8, 38, 14)]);
   const before = JSON.stringify(roads), position = [4, 15];
   assert.ok(pointInClosedPolygon(position, roads[1].width_display.polygons[0][0]));
-  const rendered = buildRoadJunctionDisplay(roads).roads.find((road) => road.id === "connector");
-  assert.ok(!pointInClosedPolygon(position, rendered.width_display.polygons[0][0]));
   const result = createRoadPlacement(roads)(position);
   assert.equal(result.road_id, "connector");
-  assert.equal(result.evidence.road_membership, "OFF_ROAD");
-  assert.equal(result.evidence.placement_mode, "NEARBY_WIDER_ROAD");
-  close(result.evidence.edge_distance_m, 8.5 / Math.hypot(1, 1 / 8));
-  assert.equal(result.evidence.candidates[0].junction_adjustment, "SHORT_WIDE_CONNECTOR_TRIM");
+  assert.equal(result.evidence.road_membership, "ON_ROAD");
+  assert.equal(result.evidence.placement_mode, "SAME_ROAD_CENTERLINE");
+  assert.equal(result.evidence.edge_distance_m, 0);
+  assert.equal(result.evidence.width_m, 40);
+  assert.deepEqual(result.point, [4, 0]);
+  assert.ok(result.evidence.candidates.every((candidate) => !Object.hasOwn(candidate, "junction_adjustment")));
   assert.equal(JSON.stringify(roads), before);
 });
 

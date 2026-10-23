@@ -4,7 +4,7 @@ Revision ID: 1196c86d82e2
 Revises: 08cd76afdc45
 Create Date: 2026-10-22 18:00:00.000000
 
-경로 API(09 §4.2~§4.4)를 DB에 연결하는 표 4개다(DECISIONS §332). 열과 제약은 03 §3.9~§3.12를
+경로 API(09 §4.2~§4.4)를 DB에 연결하는 표 4개다(DECISIONS §336). 열과 제약은 03 §3.9~§3.12를
 따른다. 분석 작업·분석 결과·사람 판단을 가리키는 열(route_query의 analysis_request_id·
 client_run_id·analysis_requested_at·deadline_at, route_segment의 analysis_result_id·
 manual_judgment_id)은 그 표가 생길 때 외래키와 함께 추가한다(§315와 같은 이유). 그때까지

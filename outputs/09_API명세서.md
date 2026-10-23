@@ -2,7 +2,7 @@
 
 설계 기준: 2026년 10월 11일 · 신규 공통 서버 v1 HTTP 규약 · 공통 기반 구현, 기능별 연결 미완료 · 설계 변경 근거: DECISIONS §263
 
-사진 등록부터 AI 분석, GIS 경로 추천, 사람의 검토와 선택 이력까지 연결하는 HTTP 규약이다. 기능 주담당은 자기 영역의 API·저장 로직과 파트 간 연결을 구현한다. 재웅은 PM·일정 관리·인프라·배포를 맡고 공통 실행·인증·DB/S3 환경을 제공하며 전체 기능 통합을 전담하지 않는다. 공통 서버는 `GET /api/v1/health`를 제공하며 2026-10-22 catalog·관제 세션·경로 라우터를 등록하고 같은 날 DB·근거 파일 저장소에 연결했다(DECISIONS §332). 파일 저장소 설정이 없는 실행에서는 이 기능들이 503이며 사진·분석 라우터와 실제 통합은 미완료다. 기존 기반과 남은 연결은 10절과 [MASTER §18-9](../docs/MASTER.md#18-9-db-확장)에서 확인한다. 이 명세가 HTTP 규약의 정본이며 [DB 설계](03_데이터베이스설계서.md)와 [시스템 설계](05_시스템및연동설계서.md)를 함께 적용한다.
+사진 등록부터 AI 분석, GIS 경로 추천, 사람의 검토와 선택 이력까지 연결하는 HTTP 규약이다. 기능 주담당은 자기 영역의 API·저장 로직과 파트 간 연결을 구현한다. 재웅은 PM·일정 관리·인프라·배포를 맡고 공통 실행·인증·DB/S3 환경을 제공하며 전체 기능 통합을 전담하지 않는다. 공통 서버는 `GET /api/v1/health`를 제공하며 2026-10-22 catalog·관제 세션·경로 라우터를 등록하고 같은 날 DB·근거 파일 저장소에 연결했다(DECISIONS §336). 파일 저장소 설정이 없는 실행에서는 이 기능들이 503이며 사진·분석 라우터와 실제 통합은 미완료다. 기존 기반과 남은 연결은 10절과 [MASTER §18-9](../docs/MASTER.md#18-9-db-확장)에서 확인한다. 이 명세가 HTTP 규약의 정본이며 [DB 설계](03_데이터베이스설계서.md)와 [시스템 설계](05_시스템및연동설계서.md)를 함께 적용한다.
 
 ## 1. 공통 규약
 
@@ -96,7 +96,7 @@
 
 ### 3.1 GET /catalog
 
-200 응답에 `dataset_id`, `dataset_kind`(real 또는 simulation), `road_graph_version`, `road_data_url`(같은 서버의 허가된 GeoJSON 자원), `vehicle_profiles`, `analysis_configs`를 제공한다. 각 차량에는 id·name·input_width_m·width_basis·source_ref, 설정에는 id·algorithm_version·passage_deduction_m·yellow_upper_m을 포함한다. 입력용 노드/도로 ID는 같은 버전의 GeoJSON에서 선택한다. 현재 구현의 `road_data_url`은 `/api/v1/road-graph`(viewer)이며 DB에 넣은 구간·노드와 `road_graph_version`을 준다(DECISIONS §332). 미확인 차량 제원은 null이며 새 분석의 판정 성공에 사용할 수 없다. 사진별 측정 ROI·기준 폭은 작업 입력으로 전달한다.
+200 응답에 `dataset_id`, `dataset_kind`(real 또는 simulation), `road_graph_version`, `road_data_url`(같은 서버의 허가된 GeoJSON 자원), `vehicle_profiles`, `analysis_configs`를 제공한다. 각 차량에는 id·name·input_width_m·width_basis·source_ref, 설정에는 id·algorithm_version·passage_deduction_m·yellow_upper_m을 포함한다. 입력용 노드/도로 ID는 같은 버전의 GeoJSON에서 선택한다. 현재 구현의 `road_data_url`은 `/api/v1/road-graph`(viewer)이며 DB에 넣은 구간·노드와 `road_graph_version`을 준다(DECISIONS §336). 미확인 차량 제원은 null이며 새 분석의 판정 성공에 사용할 수 없다. 사진별 측정 ROI·기준 폭은 작업 입력으로 전달한다.
 
 2026-10-08 신규 설정은 passage_deduction_m=0.3과 yellow_upper_m=0.3을 각각 제공한다. 두 값은 차량 사이드미러를 고려한 단회 차감과 GIS 노랑 상한이라는 별도 항목이다. 제원의 미러 포함 범위와 함께 확인해 사이드미러를 중복 반영하지 않는다. 변경은 새 config_id로 발행하며 기존 설정·결과·경로 근거를 소급 변경하지 않는다. 아래 cfg-001은 이 신규 기준을 설명하는 예시 ID다.
 
@@ -462,7 +462,7 @@ worker는 자신이 확보한 작업의 `/photos/{id}/content`만 읽는다. 실
 
 ## 11. 구현 전 확인과 수용 검사
 
-2026-10-22 준비 범위: §3.1·§4.2~4.4의 HTTP 처리와 저장소 독립 경로 계산은 구현했다. 같은 날 DB 표·근거 파일 저장·접수 뒤 계산을 연결해 로컬 DB에서 접수부터 결과 조회까지 확인했다(DECISIONS §332). 카메라 표가 없어 경로 구간의 has_cctv는 false이고 분석 작업 연결은 404다. `vehicle-midsize-pumper-team-v1`(임시 2.5m) 한 종류를 사용하고 미등록 분석 설정은 만들지 않는다. 인증·중복 요청·입력·미확정·버전 충돌·경로 결과는 합성 시험으로, DB 표·근거 파일·접수 뒤 계산은 임시 PostgreSQL 시험과 로컬 DB로 확인했다. 멈춘 계산은 API 시작 때와 60초마다 다시 계산한다(재시도 최대 2회, DECISIONS §333). 실제 S3 근거 저장·GIS 표시 연결은 검증 전이다. 아래 수용 검사 전체 완료를 뜻하지 않는다.
+2026-10-22 준비 범위: §3.1·§4.2~4.4의 HTTP 처리와 저장소 독립 경로 계산은 구현했다. 같은 날 DB 표·근거 파일 저장·접수 뒤 계산을 연결해 로컬 DB에서 접수부터 결과 조회까지 확인했다(DECISIONS §336). 카메라 표가 없어 경로 구간의 has_cctv는 false이고 분석 작업 연결은 404다. `vehicle-midsize-pumper-team-v1`(임시 2.5m) 한 종류를 사용하고 미등록 분석 설정은 만들지 않는다. 인증·중복 요청·입력·미확정·버전 충돌·경로 결과는 합성 시험으로, DB 표·근거 파일·접수 뒤 계산은 임시 PostgreSQL 시험과 로컬 DB로 확인했다. 멈춘 계산은 API 시작 때와 60초마다 다시 계산한다(재시도 최대 2회, DECISIONS §337). 실제 S3 근거 저장·GIS 표시 연결은 검증 전이다. 아래 수용 검사 전체 완료를 뜻하지 않는다.
 
 | 구분 | 확인/검사 |
 | --- | --- |

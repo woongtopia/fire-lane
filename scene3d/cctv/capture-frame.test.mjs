@@ -14,14 +14,14 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
   const obstacle = { visible: true, userData: { role: "obstruction" } };
   const originalMaterial = { side: 2, visible: true, transparent: true, opacity: 0.7, map: { texture: true } };
   const mesh = (role, visible = true) => ({ isMesh: true, visible, userData: { role }, material: originalMaterial });
-  const road = mesh("gis_min_width_band"), junction = mesh("gis_road_junction_band", false);
+  const road = mesh("gis_min_width_band"), hiddenRoad = mesh("gis_min_width_band", false);
   const paint = mesh("gis_road_marking"), building = mesh("gis_building"), car = mesh("vehicle");
   const ground = mesh("gis_presentation_ground");
   const unknownJunction = mesh("gis_junction_display_only", junctionDisplayVisible);
   const snow = mesh("weather_road_snow"), water = mesh("weather_road_puddles", false);
   snow.userData.weatherSurface = water.userData.weatherSurface = true;
   const line = { isLine: true, visible: true, userData: { role: "gis_road_centerline" } };
-  const physical = [road, junction, paint, building, car, line, ground, snow, water, unknownJunction];
+  const physical = [road, hiddenRoad, paint, building, car, line, ground, snow, water, unknownJunction];
   const scene = { background: "sky", fog: "fog", overrideMaterial: null,
     traverse(fn) { [selected, alreadyHidden, extra, obstacle, ...physical].forEach(fn); } };
   let renderedImage, finishBlob;
@@ -101,7 +101,7 @@ function harness({ failAt = null, deferBlob = false, tagsOnly = false, includeRo
       assert.equal(obstacle.visible, true);
       if (this.target) {
         assert.equal(road.material.color, 0xffffff);
-        assert.equal(junction.visible, false, "the hidden pre/post junction variant must stay hidden");
+        assert.equal(hiddenRoad.visible, false, "hidden GIS road surfaces must stay hidden in the mask");
         assert.equal(paint.material.color, 0xffffff);
         assert.equal(building.material.color, 0x000000);
         assert.equal(unknownJunction.visible, false, "display-only junctions must not occlude confirmed road pixels");

@@ -40,7 +40,7 @@
     {
       "role": "roads",
       "path": "data/processed/segments.geojson",
-      "sha256": "5b4dbdfddc5ee1a651ff10598c877861f9a65d5e8517f1a0c71e2dfb37f42486",
+      "sha256": "8af69c13874f241a5799b13e84672431e5b61b972671702269c472ca1368ca1e",
       "feature_count": 1290
     },
     {

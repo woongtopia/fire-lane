@@ -1,6 +1,6 @@
 /* 등록 좌표를 옮기지 않고 임시 관찰 방향만 구성한다. 실제 촬영 방위·가림을 확정하지 않는다. */
 import { pointInClosedPolygon } from "../core/geometry.js";
-import { getRoadDisplayWidth, hasDisplayWidth, REVIEW_WIDTH_STATUS, CONNECTION_REVIEW_STATUS } from "../gis/road-width-review.js";
+import { getRoadDisplayWidth, hasDisplayWidth } from "../gis/road-width-review.js";
 import { deriveRoadDirections } from "./road-directions.js";
 
 const CARDINALS = Object.freeze([
@@ -10,8 +10,6 @@ const CARDINALS = Object.freeze([
   { key: "west", label: "서쪽", heading: 270 },
 ]);
 const CLASSIFICATION_NOTE = "GIS 최소 폭으로 만든 도로 표시 면적 기준입니다. 실제 도로·연석 경계 판정이 아니며, 유효한 폭 도형이 없는 도로는 표시 면적에 포함하지 않습니다.";
-const REVIEW_CLASSIFICATION_NOTE = "GIS 최소 폭과 사용자 지도 추정 폭으로 만든 표시 면적 기준입니다. 사용자 보정 도로는 보정 표시 면을 사용하며, 현장 실측·실제 연석 경계·통행 가능 폭 판정이 아닙니다. 유효한 폭 도형이 없는 도로는 포함하지 않습니다.";
-const CONNECTION_CLASSIFICATION_NOTE = "GIS 폭을 유지한 접속부는 연결 형상만 시험 보정한 표시 면을 사용합니다. 해당 폭은 사용자 지도 측정 폭이나 현장 실측값으로 바꾸지 않습니다.";
 const fail = (message) => { throw new TypeError(`GCTV 등록 위치 방향 오류: ${message}`); };
 const finitePoint = (point) => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite);
 const validId = (id) => typeof id === "string" && Boolean(id.trim());
@@ -77,23 +75,11 @@ export function deriveRegisteredDirections(cameras, site) {
   // 방향 선택용으로 도로 기하만 전달한다. 기존 가림 회피·이동 위치와 clearance는 사용하지 않는다.
   const roadDirections = onRoad.length ? deriveRoadDirections(onRoad, { ...site, buildings: [] }) : new Map();
   const result = new Map();
-  const classificationNote = [surfaces.some((surface) => surface.width.status === REVIEW_WIDTH_STATUS)
-    ? REVIEW_CLASSIFICATION_NOTE : CLASSIFICATION_NOTE,
-  ...(surfaces.some((surface) => surface.width.status === CONNECTION_REVIEW_STATUS)
-    ? [CONNECTION_CLASSIFICATION_NOTE] : [])].join(" ");
   for (const camera of cameras) {
     const matchedRoadIds = memberships.get(camera.id);
     const matchedRoadSurfaces = matchedRoadIds.map((id) => {
       const { width } = surfaces.find((surface) => surface.id === id);
-      return { road_id: id, width_status: width.status, width_m: width.width_m,
-        ...([REVIEW_WIDTH_STATUS, CONNECTION_REVIEW_STATUS].includes(width.status) ? {
-          field_verified: false, review_id: width.review_id ?? null,
-          source_manifest_sha256: width.source_manifest_sha256 ?? null,
-        } : {}),
-        ...(width.status === CONNECTION_REVIEW_STATUS ? {
-          width_basis: width.width_basis ?? null, geometry_method: width.evidence?.method ?? null,
-        } : {}),
-      };
+      return { road_id: id, width_status: width.status, width_m: width.width_m };
     });
     const insideRoad = matchedRoadIds.length > 0;
     const positionReason = insideRoad
@@ -124,7 +110,7 @@ export function deriveRegisteredDirections(cameras, site) {
         source_building_ids: buildings.filter((building) => coveredBy(camera.position, building.polygons))
           .map((building) => building.id).sort((a, b) => a.localeCompare(b)),
         source_to_trial_m: 0, position_status: "GIS_POSITION_UNVERIFIED",
-        heading_status: "TEMPORARY_NOT_FIELD_CONFIRMED", road_classification_note: classificationNote,
+        heading_status: "TEMPORARY_NOT_FIELD_CONFIRMED", road_classification_note: CLASSIFICATION_NOTE,
       },
     });
   }

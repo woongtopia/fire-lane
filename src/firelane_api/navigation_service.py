@@ -1,7 +1,7 @@
 """catalog/경로 서비스와 저장소 연결 경계.
 
 HTTP·계산은 독립 검사할 수 있다. 실제 DataSource/Repository는 navigation_db가 구현하고
-API 시작 때 저장소(DB·근거 파일)가 있으면 연결한다(DECISIONS §332).
+API 시작 때 저장소(DB·근거 파일)가 있으면 연결한다(DECISIONS §336).
 운영에서 메모리 자료나 정적 GIS 폭으로 대체하지 않으며 미연결은 503이다.
 쓰기 구현은 전달받은 ScopedTransaction을 써서 api_request와 함께 확정해야 한다.
 """

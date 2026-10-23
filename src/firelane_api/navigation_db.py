@@ -1,4 +1,4 @@
-"""경로 API의 PostgreSQL·비공개 저장소 연결(DECISIONS §332, 09 §3.1·§4.2~§4.4, 03 §3.9~§3.12).
+"""경로 API의 PostgreSQL·비공개 저장소 연결(DECISIONS §336, 09 §3.1·§4.2~§4.4, 03 §3.9~§3.12).
 
 navigation_service의 공급자 계약(NavigationDataSource·NavigationRepository)을 실제 표로 구현한다.
 
@@ -13,7 +13,7 @@ navigation_service의 공급자 계약(NavigationDataSource·NavigationRepositor
                바뀌어도 접수 시점의 상태로 계산한다.
     분석 연결  analysis_job 표가 없어 analysis_job_id를 보내면 404다.
     복구       서버가 켜질 때 한 번, 그 뒤 60초마다 멈춘 계산(running 60초 초과)과 남은 대기를
-               다시 계산한다. 재시도는 최대 2회, 넘으면 failed·calculation_interrupted(§333).
+               다시 계산한다. 재시도는 최대 2회, 넘으면 failed·calculation_interrupted(§337).
     차량       vehicle_profile 행을 그대로 쓴다(§317, width_basis=unknown).
 
 IN    인증 컨텍스트, 같은 요청의 트랜잭션(ScopedTransaction), 접수한 조회
@@ -292,7 +292,7 @@ class PostgresNavigationRepository:
         return self._reads.read(context, action)
 
     def recover(self, context: RequestContext, *, stale_after: timedelta) -> list[str]:
-        """멈춘 계산을 되살리고 다시 계산할 조회 ID를 돌려준다(DECISIONS §333).
+        """멈춘 계산을 되살리고 다시 계산할 조회 ID를 돌려준다(DECISIONS §337).
 
         stale_after보다 오래 running인 조회는 재시도 수를 올려 retrying으로 돌린다. 이미
         ROUTE_MAX_RETRIES번 재시도했으면 failed·calculation_interrupted로 끝낸다. 늦게 깨어난
@@ -385,7 +385,7 @@ class PostgresNavigationRepository:
         return True
 
 
-# ── 멈춘 계산 복구(DECISIONS §333) ────────────────────────────────
+# ── 멈춘 계산 복구(DECISIONS §337) ────────────────────────────────
 
 # 03 §3.10 retry_count CHECK(0~2): 최초 실행 뒤 추가 재시도 최대 2회.
 ROUTE_MAX_RETRIES = 2

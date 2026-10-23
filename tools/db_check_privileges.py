@@ -7,7 +7,7 @@ savepoint에서 실행하고 바로 되돌리므로 검사끼리 영향을 주�
 자료는 개수만 조회한다. real·simulation 두 스키마를 같은 기준으로 확인한다.
 대상 표는 api_request와 파일 저장 장부 storage_object(#251), 도로 상태 기준 표 4개
 (road_node·road_segment·vehicle_profile·road_status, #250), 경로 표 4개(control_session·
-route_query·route_candidate·route_segment, DECISIONS §332)다. 기준 표는 두 계정 모두 조회만
+route_query·route_candidate·route_segment, DECISIONS §336)다. 기준 표는 두 계정 모두 조회만
 허용하고 추가·수정·삭제는 거부해야 한다. 자료는 표 소유 계정으로 tools/db_load_roads.py가 넣는다.
 경로 표는 실행 계정만 추가할 수 있고 수정은 route_query의 계산 결과 열만, 삭제는 누구도 못 한다.
 경로 표의 추가 시험은 넣어 둔 도로·차량 행을 가리키므로 도로 넣기 뒤에 실행한다.
@@ -193,7 +193,7 @@ def road_table_checks(role_name: str, schema: str) -> list[tuple]:
     return checks
 
 
-# 경로 표(DECISIONS §332)의 임시 행. 외래키를 지키려고 이미 넣은 도로·차량 행 하나를 쓴다.
+# 경로 표(DECISIONS §336)의 임시 행. 외래키를 지키려고 이미 넣은 도로·차량 행 하나를 쓴다.
 ROUTE_PROBE_ID = "privilege-check"
 ROUTE_TABLE_PROBES = {
     "control_session": (
@@ -228,7 +228,7 @@ ROUTE_TABLE_PROBES = {
          "has_cctv", "road_status_version", "effective_passability", "analysis_state"),
     ),
 }
-# 실행 계정이 수정할 수 있는 열(계산 결과 확정·멈춘 계산 재시도, §332·§333). 나머지 열과 삭제는 거부한다.
+# 실행 계정이 수정할 수 있는 열(계산 결과 확정·멈춘 계산 재시도, §336·§337). 나머지 열과 삭제는 거부한다.
 ROUTE_UPDATABLE_COLUMNS = {
     "route_query": ("job_status", "route_status", "reason_code", "claim_token", "claimed_at",
                     "retry_count"),

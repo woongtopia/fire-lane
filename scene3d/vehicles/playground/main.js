@@ -765,9 +765,11 @@ async function initialize() {
   display.setFrustumVisible(false);
   const cameraLabels=[];
   let placePicker=null,weatherControls=null,timeControls=null;
-  view.setAfterRender(()=>{
+  view.setAfterRender(({weatherPhaseOnly=false}={})=>{
     if (virtualCameraEditor) virtualCameraEditor.withoutOverlay(()=>display.render());
     else display.render();
+    // 잔물결만 바뀔 때 카메라·객체·HTML 배치는 그대로다. 강수 2D는 tick에서 한 번 그린다.
+    if (weatherPhaseOnly) return;
     const canvasRect=view.domElement.getBoundingClientRect();
     const previewRect=$('preview-card').hidden ? null : $('preview-card').getBoundingClientRect();
     const placeLabel=(el,point,height)=>{

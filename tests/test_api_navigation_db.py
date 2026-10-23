@@ -1,4 +1,4 @@
-"""경로 API DB 연결(navigation_db)의 DB 없이 확인할 수 있는 규칙(DECISIONS §332).
+"""경로 API DB 연결(navigation_db)의 DB 없이 확인할 수 있는 규칙(DECISIONS §336).
 
 실제 표·트랜잭션·근거 파일 흐름은 tests/test_api_postgres.py가 임시 PostgreSQL에서 검사한다.
 """

@@ -1,5 +1,5 @@
 """GET /api/v1/roads/status — 차량별 현재 도로 상태 조회(09 §4.1, #250 1단계, DECISIONS §315).
-GET /api/v1/road-graph — catalog가 가리키는 도로망 GeoJSON(09 §3.1, DECISIONS §332).
+GET /api/v1/road-graph — catalog가 가리키는 도로망 GeoJSON(09 §3.1, DECISIONS §336).
 
 지금은 분석 결과·사람 판단 표가 없어 모든 도로가 관측 없음(missing)이다. 응답은 명세의
 항목을 모두 담되 아직 만들 수 없는 값은 null이고, 통합 판단은 review_required다.
@@ -141,7 +141,7 @@ def road_graph(request: Request) -> dict[str, Any]:
     """catalog의 road_data_url(09 §3.1): 경로 요청에 쓸 노드·도로 ID와 형상을 담은 GeoJSON.
 
     DB에 넣은 도로망을 그대로 돌려준다. 노드 ID(RN-...)는 넣기 도구가 만들었으므로 발행
-    segments.geojson에는 없고 이 응답에서만 얻는다(DECISIONS §315·§332).
+    segments.geojson에는 없고 이 응답에서만 얻는다(DECISIONS §315·§336).
     """
     def action(tx: ScopedTransaction) -> dict[str, Any]:
         version = graph_version(tx)
