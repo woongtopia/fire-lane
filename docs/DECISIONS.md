@@ -9374,6 +9374,7 @@ API 주소는 기본 `/api/v1`로 현재 화면 원점을 사용한다. 회신�
 
 근거와 재현 코드는 커밋 제외 `.review/2026-10-22-lag/`의 `before-results.json`·`after-results.json`·`comparison.json`·`interaction-comparison.json`·`profile.py`·`interactions.py`·`node-regression.log`·`js-graph.log`, 원본 촬영은 `/tmp/firelane-lag-captures/`에 보관한다. 사용자 승인 범위에 따라 3D_TEST에 커밋·푸시하며 PR과 dev 병합은 하지 않는다.
 
+강제자 — `scene3d/weather/surface-culling.test.mjs`·`road-surface.test.mjs`·`scene3d/vehicles/playground/view.test.mjs`는 카메라별 가시 범위, 표면 경계·자원 정리와 위상 전용 갱신을 검사한다. 실제 GPU 촬영 결과와 사용자 PC 성능은 자동 검사가 대신하지 않는다.
 
 ## 333. 프레임 변화 감지가 병합된 최신 dev를 3D_TEST에 반영한다
 
@@ -9388,6 +9389,8 @@ API 주소는 기본 `/api/v1`로 현재 화면 원점을 사용한다. 회신�
 원본 GIS의 도로 ID 1,290개와 선형은 같으나 `DM-193292-283547-YR44`의 width_min_m이 3.56→4.47m, 출처가 ngii1k→field, width_verified가 false→true로 바뀌었다. 현재 로컬 `scene3d/gis/generated/site.json`은 이전 도로 출처 해시 `5b4dbdf…`이고 최신 processed 입력은 `8af69c13…`이므로 장면 파생 자료와 버전 대조·재생성은 후속 작업으로 남긴다. 이 pull에서 장면 재생성·현장 검증을 완료한 것으로 보지 않는다.
 
 catalog·관제 세션·경로 API 라우터는 추가됐지만 실행 진입부의 navigation_service는 아직 연결되지 않아 기본 실행은 503이다. 사진 등록·분석 API도 아직 미등록이다. 이번 검사는 실제 DB·AI·사진→분석→경로 전체 연결·사용자 Windows PC 검증을 뜻하지 않는다.
+
+강제자 없음 — 이 절은 dev 반영과 당시 충돌 해결·실행 결과를 기록한 운영 이력이다. 실제 해결 내용은 병합 커밋과 검토 근거로 확인하며 자동 검사만으로 증명하지 않는다.
 
 ## 334. 실측 폭 출처를 3D에 반영하고 독립 실행을 확인한다
 
@@ -9409,6 +9412,8 @@ GIS 최초 로딩의 자동 분석 요청은 202로 접수됐으나 AI 반영을
 
 근거는 커밋 제외 `.review/2026-10-22-system-smoke/`의 `refresh-semantic-review.json`, `scene3d-results.json`, `scene3d-objects-capture.png`, `scene3d-analysis-ready-no-server.png`, `capture-files/`, `gis-results.json`·`gis-index-route.png`·`gis-demo-route.png`, 로컬 분석 상태 응답, `infra-preflight.log`·`runtime-readiness.json`과 검사 로그다. 사용자 승인 범위에 따라 수정은 3D_TEST에만 커밋·푸시하며 PR·dev 병합·이슈 갱신은 하지 않는다.
 
+강제자 — `scene3d/gis/test_build_scene.py`·`scene3d/gis/objects.test.mjs`는 field 출처와 폭·속성 보존을, `tests/test_prepare_scene3d.py`·`tests/test_scene3d_preserved_bytes.py`는 준비 입력 대응과 보존 바이트를 검사한다. 실제 브라우저·API·DB·모델 연결은 별도 실행 근거로 확인한다.
+
 ## 335. 3D 전용 도로 보정을 제거하고 GIS 원본 도로망을 사용한다
 
 > 2026-10-23 · 사용자 임의 도로 데이터 제거·GIS 동일 기준 요청
@@ -9426,3 +9431,5 @@ GIS 최초 로딩의 자동 분석 요청은 202로 접수됐으나 AI 반영을
 실제 브라우저는 클라우드 Linux Chromium 154.0.8037.57·SwiftShader, 1440×1000 화면이다. 위 커밋에 변경을 적용한 상태에서 8항목을 검수했다. 두 표시 방식 모두 1,290개 배치 도로가 원본 선·폭 면과 같고 3D 전용 접속 메시 0개·공유 미확정 메시 16개를 확인했다. 옛 확폭 영역 두 지점은 `OUTSIDE_ROAD`, 원본 도로 두 지점은 0.5m 상자 배치 허용이었다. 실제 마우스 드래그로 도로 이탈 거부·원본 도로 생성·Undo를 확인했다. GCTV14-1의 1920×1080 PNG·0/255 마스크·조건 JSON이 실제 로컬 촬영 API에서 201로 저장됐고 브라우저·콘솔 오류는 없었다. 보정 제거로 GCTV14 임시 위치는 `[136.151,186.936]`에서 `[132.165,187.121]`, 북쪽 방위는 약 3.051°에서 3.536°로 바뀌었다. 높이 5m·하향 20°·수평 화각 60°는 같다. 전후 이미지는 동일 카메라 시점의 픽셀 비교 자료가 아니다.
 
 근거는 커밋 제외 `.review/2026-10-23-gis-restore/`의 `after-browser-results.json`·`after-gctv14-scene.png`·`after-gis-obstacle-place.png`·`after-capture/`·`before-after-summary.json`·`after-tested-js.json`과 `.review/2026-10-23-gis-road-restore/`의 자동 검사 로그·`cctv-before-after.json`이다. 사용자 Windows PC, 전체 TC-09, API·AI·경로 통합은 이번 검수에 포함하지 않는다. 승인된 3D_TEST 커밋·푸시만 수행하며 dev 병합·PR·이슈 갱신은 하지 않는다.
+
+강제자 — `scene3d/gis/road-width-review.test.mjs`·`objects.test.mjs`·`road-boundaries.test.mjs`와 `scene3d/cctv/registered-directions.test.mjs`는 GIS 원천 면·폐기 보정 거부·공유 연결부 보존·CCTV 방향을 검사한다. 실제 현장 폭 정확도와 Windows 시각 검수는 자동 검사가 대신하지 않는다.

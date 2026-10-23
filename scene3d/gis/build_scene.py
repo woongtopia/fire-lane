@@ -6,7 +6,6 @@ import argparse
 import hashlib
 import json
 import math
-import os
 import sys
 import time
 from pathlib import Path
@@ -347,7 +346,7 @@ def main():
     output.parent.mkdir(parents=True, exist_ok=True)
     temp = output.with_suffix(".tmp")
     temp.write_text(json.dumps(scene, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
-    os.replace(temp, output)
+    temp.replace(output)
     print(f"event=gis_extract status=complete selected_roads={len(SELECTED_IDS)} roads={len(scene['roads'])} buildings={len(scene['buildings'])} total_s={scene['timings']['total_s']} output=scene3d/gis/generated/site.json")
 
 
