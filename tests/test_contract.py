@@ -140,15 +140,61 @@ def _js():
                       for p in sorted((WEBDIR / "js").rglob("*.js")))
 
 
-def test_web_dom_refs_exist():
-    """app.js 가 참조하는 DOM id 가 index.html 에 전부 있어야 한다."""
+def _page_dom_missing(webdir, page):
+    """각 HTML이 불러오는 상대 JS 모듈 그래프의 DOM 참조를 검사한다."""
     import re
-    html, js = _read("index.html"), _js()
-    ids = set(re.findall(r'id="([^"]+)"', html))
-    used = (set(re.findall(r'\$\("#([^"]+)"\)', js))
-            | set(re.findall(r'getElementById\("([^"]+)"\)', js)))
-    missing = used - ids
-    assert not missing, f"index.html 에 없는 id 를 web/js 가 참조한다: {sorted(missing)}"
+    from urllib.parse import urlsplit
+
+    html = (webdir / page).read_text(encoding="utf-8")
+    ids = set(re.findall(r"id=[\"']([^\"']+)[\"']", html))
+    visited, used = set(), set()
+
+    def visit(path):
+        path = path.resolve()
+        if path in visited:
+            return
+        visited.add(path)
+        code = path.read_text(encoding="utf-8")
+        used.update(re.findall(r"\$\([\"']#([^\"']+)[\"']\)", code))
+        used.update(re.findall(r"getElementById\([\"']([^\"']+)[\"']\)", code))
+        imports = r"\b(?:from\s*|import\s*(?:\(\s*)?)[\"'](\.[^\"']+)[\"']"
+        for specifier in re.findall(imports, code):
+            visit(path.parent / urlsplit(specifier).path)
+
+    for source in re.findall(r"<script\b[^>]*\bsrc=[\"']([^\"']+)[\"']", html):
+        url = urlsplit(source)
+        if not url.scheme and not url.netloc:
+            visit(webdir / url.path.lstrip("/"))
+    assert visited, f"{page}: 검사할 스크립트가 없다"
+    return used - ids
+
+
+@pytest.mark.parametrize("page", ["index.html", "demo.html"])
+def test_web_dom_refs_exist(page):
+    missing = _page_dom_missing(WEBDIR, page)
+    assert not missing, f"{page}에 없는 DOM id: {sorted(missing)}"
+
+
+def test_page_dom_graph_keeps_pages_separate_and_checks_shared_imports(tmp_path):
+    files = {
+        "index.html": '<div id="shared"></div><script src="./main.js?v=BUILD"></script>',
+        "demo.html": '<div id="shared"></div><div id="demo"></div><script src="./demo.js"></script>',
+        "main.js": 'import "./shared.js";',
+        "demo.js": 'import "./shared.js"; document.getElementById("demo");',
+        "shared.js": 'import "./main.js"; document.getElementById("shared");',
+    }
+    for name, content in files.items():
+        (tmp_path / name).write_text(content, encoding="utf-8", newline="\n")
+    assert not _page_dom_missing(tmp_path, "index.html")
+    assert not _page_dom_missing(tmp_path, "demo.html")
+    (tmp_path / "demo.html").write_text(files["demo.html"].replace('id="demo"', 'id="other"'),
+                                      encoding="utf-8", newline="\n")
+    assert _page_dom_missing(tmp_path, "demo.html") == {"demo"}
+    assert not _page_dom_missing(tmp_path, "index.html")
+    (tmp_path / "shared.js").write_text('document.getElementById("missing-shared");',
+                                      encoding="utf-8", newline="\n")
+    assert _page_dom_missing(tmp_path, "index.html") == {"missing-shared"}
+    assert _page_dom_missing(tmp_path, "demo.html") == {"demo", "missing-shared"}
 
 
 def test_web_toggle_targets_handled():

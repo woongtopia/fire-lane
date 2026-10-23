@@ -122,7 +122,7 @@ export function createRoadWidths({
   };
 }
 
-export const roadWidths = createRoadWidths({idlePollMs:15000,snapshotUrl:"./demo-road-widths.json"});
+export const roadWidths = createRoadWidths({idlePollMs:15000});
 
 export function stopRoadWidthsOnPageHide(event, store = roadWidths){
   // bfcache 복원에서는 같은 모듈·구독이 재사용된다.
@@ -130,7 +130,7 @@ export function stopRoadWidthsOnPageHide(event, store = roadWidths){
 }
 
 // 대표선 v1을 최소값으로 바꿔 표시하지 않는다. 위치 근거까지 갖춘 새 결과만 쓴다.
-function minimumEvidence(observation){
+export function minimumEvidence(observation){
   const {source, scan, bottleneck, diagnostics, reference_width_m:reference, width_m:width, ratio} = observation;
   if(observation.method !== "connected-road-minimum-v1"
     || observation.measurement_kind !== "image_roi_minimum"
@@ -221,7 +221,8 @@ function observationHTML(observation, pollExpired){
   else if(status === "analyzing") value = pollExpired ? "분석 지연 · 새로고침 필요" : "분석 중…";
   else if(status === "failed") value = "분석 실패";
   const date = typeof capturedAt === "string" ? capturedAt.match(/^\d{4}-\d{2}-\d{2}/)?.[0] : null;
-  const basis = `${date ? `${date} 촬영` : "촬영일 미확인"} · 사진 분석 영역 안 · 미확인`;
+  const pipeline = observation.analysis_pipeline === "segformer-dacup-image-minimum-v1" ? "SegFormer + DaCUP · " : "";
+  const basis = `${pipeline}${date ? `${date} 촬영` : "촬영일 미확인"} · 사진 분석 영역 안 · 미확인`;
   const mapping = observation.mapping_status === "candidate" ? " · 도로 연결 후보" : "";
   const reason = status !== "estimated" && observation.reason ? `<br>${escapeHTML(observation.reason)}` : "";
   const position = evidence ? `<br>최소 위치: 위에서 ${evidence.position}%<br>분석 범위: 사진 위 ${evidence.start}~${evidence.end}%` : "";

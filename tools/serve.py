@@ -174,13 +174,13 @@ def worker_python() -> list[str]:
     return ["py", "-3.12"] if os.name == "nt" else [sys.executable]
 
 
-def _start_worker(command: list[str], *, new_session: bool = False) -> subprocess.Popen:
+def _start_worker(command: list[str], *, new_session: bool = False, env: dict[str, str] | None = None) -> subprocess.Popen:
     try:
         return subprocess.Popen(
             command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             shell=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             start_new_session=new_session,
-            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "HF_HUB_OFFLINE": "1",
+            env={**os.environ, **(env or {}), "PYTHONDONTWRITEBYTECODE": "1", "HF_HUB_OFFLINE": "1",
                  "TRANSFORMERS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1"},
         )
     except OSError as exc:
@@ -188,9 +188,9 @@ def _start_worker(command: list[str], *, new_session: bool = False) -> subproces
 
 
 def run_worker(command: list[str], data: bytes = b"", *, timeout: float = WORKER_TIMEOUT_SECONDS,
-               max_output: int = MAX_RESULT_BYTES) -> tuple[int, bytes]:
+               max_output: int = MAX_RESULT_BYTES, env: dict[str, str] | None = None) -> tuple[int, bytes]:
     """Bound the lifetime and stdout while never writing input to disk or logs."""
-    process = _start_worker(command)
+    process = _start_worker(command, env=env) if env is not None else _start_worker(command)
     output = bytearray()
     exceeded = threading.Event()
 
@@ -561,11 +561,17 @@ class NoCacheHandler(StaticNoCacheHandler):
             raise LocalAnalysisError(403, "이 로컬 GIS 화면에서 실행한 분석 요청만 허용합니다.")
 
     def do_GET(self):
-        if self.path not in {API_PATH + "/status", WIDTH_API_PATH}:
+        evidence_prefix = WIDTH_API_PATH + "/evidence/"
+        if self.path not in {API_PATH + "/status", WIDTH_API_PATH} and not self.path.startswith(evidence_prefix):
             super().do_GET()
             return
         try:
             self.check_local_request(require_origin=False)
+            if self.path.startswith(evidence_prefix):
+                result = self.server.road_widths.evidence(self.path[len(evidence_prefix):])
+                self.json_response(200 if result is not None else 404,
+                                   result if result is not None else {"error": "등록된 사진이 아닙니다."})
+                return
             if self.path == WIDTH_API_PATH:
                 self.json_response(200, self.server.road_widths.snapshot())
                 return
