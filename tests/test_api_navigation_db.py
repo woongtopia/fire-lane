@@ -1,0 +1,149 @@
+"""경로 API DB 연결(navigation_db)의 DB 없이 확인할 수 있는 규칙(DECISIONS §332).
+
+실제 표·트랜잭션·근거 파일 흐름은 tests/test_api_postgres.py가 임시 PostgreSQL에서 검사한다.
+"""
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+import pytest
+
+from contracts.navigation import (
+    TEMPORARY_VEHICLE_ID,
+    ExpectedRoadVersion,
+    GraphSnapshot,
+    RoadEdge,
+    RoadState,
+    RouteCommand,
+)
+from firelane_api.errors import ApiError
+from firelane_api.navigation_db import (
+    PostgresNavigationSource,
+    _state,
+    decode_snapshot,
+    encode_snapshot,
+    graph_version,
+)
+from firelane_api.navigation_service import QueuedRouteQuery
+
+DIGEST = "a" * 64
+
+
+class RowsTx:
+    """graph_version이 보내는 한 문장에 정해 둔 행을 돌려주는 시험용 트랜잭션."""
+
+    def __init__(self, rows):
+        self.rows = rows
+
+    def table(self, name):
+        from psycopg import sql
+        return sql.Identifier("real", name)
+
+    def execute(self, query, params=None):
+        rows = self.rows
+
+        class Cursor:
+            def fetchall(self):
+                return rows
+
+        return Cursor()
+
+
+def test_graph_version_is_the_single_published_segments_digest():
+    tx = RowsTx([(f"segments.geojson sha256:{DIGEST}",),
+                 (f"segments.geojson sha256:{DIGEST}; width_src=ngii1k",)])
+    assert graph_version(tx) == f"segments-sha256:{DIGEST}"
+
+
+@pytest.mark.parametrize("rows", [
+    [],
+    [(None,)],
+    [("hand-entered",)],
+    [(f"segments.geojson sha256:{DIGEST}",), (f"segments.geojson sha256:{'b' * 64}",)],
+])
+def test_graph_version_refuses_missing_or_mixed_road_data(rows):
+    with pytest.raises(ApiError) as error:
+        graph_version(RowsTx(rows))
+    assert error.value.code == "dependency_unavailable"
+
+
+def test_missing_observation_is_unconfirmed_without_cctv_registration():
+    state = _state("road-1", TEMPORARY_VEHICLE_ID, 3, "missing")
+    assert (state.analysis_state, state.has_cctv, state.ai_color, state.effective_passability,
+            state.version) == ("no_observation", False, None, "review_required", 3)
+
+
+@pytest.mark.parametrize("observation", ["current", "review_required"])
+def test_states_without_analysis_tables_are_not_interpreted(observation):
+    with pytest.raises(ApiError) as error:
+        _state("road-1", TEMPORARY_VEHICLE_ID, 1, observation)
+    assert error.value.code == "dependency_unavailable"
+
+
+def test_analysis_link_is_not_found_until_analysis_jobs_exist():
+    with pytest.raises(ApiError) as error:
+        PostgresNavigationSource(lambda: None).analysis_link(None, "job-1", TEMPORARY_VEHICLE_ID)
+    assert (error.value.code, error.value.status_code) == ("not_found", 404)
+
+
+def queued():
+    snapshot = GraphSnapshot(
+        "real", f"segments-sha256:{DIGEST}", TEMPORARY_VEHICLE_ID, frozenset({"n1", "n2"}),
+        (RoadEdge("road-1", "n1", "n2", 12.5, reference_width_m=3.2),),
+        (RoadState("road-1", TEMPORARY_VEHICLE_ID, 0, "no_observation", False, None, None,
+                   "review_required"),),
+    )
+    command = RouteCommand("session-1", "n1", "n2", TEMPORARY_VEHICLE_ID, None,
+                           (ExpectedRoadVersion("road-1", 0),))
+    return QueuedRouteQuery("query-1", "real", "operator-a", command, snapshot, None,
+                            datetime(2026, 10, 22, 9, 0, tzinfo=UTC), "key-1", "f" * 64)
+
+
+def test_snapshot_evidence_round_trips_and_is_byte_stable():
+    query = queued()
+    content = encode_snapshot(query)
+    assert content == encode_snapshot(query)
+    snapshot, command = decode_snapshot(content, query_id="query-1", dataset_id="real")
+    assert (snapshot, command) == (query.snapshot, query.command)
+
+
+@pytest.mark.parametrize("query_id, dataset_id", [("query-2", "real"), ("query-1", "simulation")])
+def test_snapshot_evidence_of_another_query_or_dataset_is_rejected(query_id, dataset_id):
+    with pytest.raises(ValueError):
+        decode_snapshot(encode_snapshot(queued()), query_id=query_id, dataset_id=dataset_id)
+
+
+class FlakyRepository:
+    """real은 조회 하나가 계산 중 실패, simulation은 저장소 장애인 상황."""
+
+    def __init__(self):
+        self.calls = []
+
+    def recover(self, context, *, stale_after):
+        self.calls.append((context.dataset_id, stale_after))
+        if context.dataset_id == "simulation":
+            raise ConnectionError("synthetic outage")
+        return ["query-bad", "query-good"]
+
+
+class RecordingService:
+    def __init__(self):
+        self.processed = []
+
+    def process_query(self, context, query_id):
+        if query_id == "query-bad":
+            raise RuntimeError("synthetic calculation crash")
+        self.processed.append((context.dataset_id, context.principal.role, query_id))
+        return True
+
+
+def test_recovery_sweep_keeps_going_past_failed_queries_and_datasets():
+    from datetime import timedelta
+
+    from firelane_api.navigation_db import RouteRecovery
+
+    repository, service = FlakyRepository(), RecordingService()
+    resumed = RouteRecovery(service, repository).sweep(timedelta(seconds=60))
+    assert resumed == {"real": 2}
+    assert service.processed == [("real", "worker", "query-good")]
+    assert {call[0] for call in repository.calls} == {"real", "simulation"}

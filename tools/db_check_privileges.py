@@ -6,8 +6,11 @@ savepoint에서 실행하고 바로 되돌리므로 검사끼리 영향을 주�
 남겨 두었다가 끝에 함께 취소한다. 수정·삭제 시험은 그 임시 행에만 하며, 보존 중인
 자료는 개수만 조회한다. real·simulation 두 스키마를 같은 기준으로 확인한다.
 대상 표는 api_request와 파일 저장 장부 storage_object(#251), 도로 상태 기준 표 4개
-(road_node·road_segment·vehicle_profile·road_status, #250)다. 기준 표는 두 계정 모두 조회만
+(road_node·road_segment·vehicle_profile·road_status, #250), 경로 표 4개(control_session·
+route_query·route_candidate·route_segment, DECISIONS §332)다. 기준 표는 두 계정 모두 조회만
 허용하고 추가·수정·삭제는 거부해야 한다. 자료는 표 소유 계정으로 tools/db_load_roads.py가 넣는다.
+경로 표는 실행 계정만 추가할 수 있고 수정은 route_query의 계산 결과 열만, 삭제는 누구도 못 한다.
+경로 표의 추가 시험은 넣어 둔 도로·차량 행을 가리키므로 도로 넣기 뒤에 실행한다.
 
 수정 권한은 열마다 따로 확인한다. 여러 열을 한 문장에서 수정하면 한 열의 권한이
 잘못 들어가도 다른 열의 권한 부족으로 거절되어 놓치기 때문이다.
@@ -190,6 +193,82 @@ def road_table_checks(role_name: str, schema: str) -> list[tuple]:
     return checks
 
 
+# 경로 표(DECISIONS §332)의 임시 행. 외래키를 지키려고 이미 넣은 도로·차량 행 하나를 쓴다.
+ROUTE_PROBE_ID = "privilege-check"
+ROUTE_TABLE_PROBES = {
+    "control_session": (
+        "INSERT INTO {t} (id, created_by, created_at) VALUES (%s, 'privilege-check', now())",
+        ("id", "created_by", "selection_version", "selection_status", "created_at"),
+    ),
+    "route_query": (
+        "INSERT INTO {t} (id, control_session_id, request_key, request_fingerprint,"
+        " road_graph_version, origin_node_id, destination_node_id, vehicle_profile_id, job_status,"
+        " requested_by, requested_at) SELECT %s, %s, 'privilege-check', 'privilege-check',"
+        " 'privilege-check', n.id, n.id, v.id, 'queued', 'privilege-check', now()"
+        " FROM (SELECT id FROM {s}.road_node ORDER BY id LIMIT 1) n,"
+        " (SELECT id FROM {s}.vehicle_profile ORDER BY id LIMIT 1) v",
+        ("id", "control_session_id", "request_key", "request_fingerprint", "state_snapshot_key",
+         "road_graph_version", "route_status", "origin_node_id", "destination_node_id",
+         "vehicle_profile_id", "job_status", "requested_by", "requested_at", "gis_displayed_at",
+         "retry_count", "elapsed_ms", "reason_code", "claim_token", "claimed_at"),
+    ),
+    "route_candidate": (
+        "INSERT INTO {t} (id, query_id, route_type, status, guidance_end_node_id, distance_m,"
+        " created_at) SELECT %s, %s, 'fast', 'ready', n.id, 1, now()"
+        " FROM (SELECT id FROM {s}.road_node ORDER BY id LIMIT 1) n",
+        ("id", "query_id", "route_type", "status", "guidance_end_node_id", "distance_m",
+         "duration_s", "time_basis", "policy_version", "created_at"),
+    ),
+    "route_segment": (
+        "INSERT INTO {t} (route_candidate_id, sequence_no, road_segment_id, direction, has_cctv,"
+        " road_status_version, effective_passability, analysis_state)"
+        " SELECT %s, 1, r.id, 'forward', false, 0, 'review_required', 'no_observation'"
+        " FROM (SELECT id FROM {s}.road_segment ORDER BY id LIMIT 1) r",
+        ("route_candidate_id", "sequence_no", "road_segment_id", "direction", "snapshot_color",
+         "has_cctv", "road_status_version", "effective_passability", "analysis_state"),
+    ),
+}
+# 실행 계정이 수정할 수 있는 열(계산 결과 확정·멈춘 계산 재시도, §332·§333). 나머지 열과 삭제는 거부한다.
+ROUTE_UPDATABLE_COLUMNS = {
+    "route_query": ("job_status", "route_status", "reason_code", "claim_token", "claimed_at",
+                    "retry_count"),
+}
+
+
+def route_table_checks(role_name: str, schema: str) -> list[tuple]:
+    """한 스키마의 경로 표 검사 목록. 실행 계정은 추가·조회와 정해진 열 수정만 한다.
+
+    임시 행은 표 순서대로 남겨(keep) 다음 표의 외래키가 가리킨다. 도로·차량 행이 없으면
+    추가 검사가 rows=0으로 실패하므로 도로 넣기 뒤에 실행한다.
+    """
+    is_api = role_name == API_ROLE
+    checks: list[tuple] = []
+    probe_params = {
+        "control_session": (ROUTE_PROBE_ID,),
+        "route_query": (ROUTE_PROBE_ID, ROUTE_PROBE_ID),
+        "route_candidate": (ROUTE_PROBE_ID, ROUTE_PROBE_ID),
+        "route_segment": (ROUTE_PROBE_ID,),
+    }
+    for name, (insert, columns) in ROUTE_TABLE_PROBES.items():
+        table = f"{schema}.{name}"
+        key_column = "route_candidate_id" if name == "route_segment" else "id"
+        where = f" WHERE {key_column} = %s"
+        checks += [
+            (f"{schema}.{name}_select", "allow", f"SELECT count(*) FROM {table}", None, False),
+            (f"{schema}.{name}_insert", "allow" if is_api else "deny",
+             insert.format(t=table, s=schema), probe_params[name], is_api),
+        ]
+        for column in columns:
+            allowed = is_api and column in ROUTE_UPDATABLE_COLUMNS.get(name, ())
+            checks.append((
+                f"{schema}.{name}_update_{column}", "allow" if allowed else "deny",
+                f"UPDATE {table} SET {column} = {column}" + where, (ROUTE_PROBE_ID,), False,
+            ))
+        checks.append((f"{schema}.{name}_delete", "deny", f"DELETE FROM {table}" + where,
+                       (ROUTE_PROBE_ID,), False))
+    return checks
+
+
 def role_checks(role_name: str) -> list[tuple]:
     """한 계정의 전체 검사 목록. 이 순서대로 실행한다."""
     checks: list[tuple] = []
@@ -197,6 +276,7 @@ def role_checks(role_name: str) -> list[tuple]:
         checks += table_checks(role_name, schema)
         checks += storage_table_checks(role_name, schema)
         checks += road_table_checks(role_name, schema)
+        checks += route_table_checks(role_name, schema)
 
     checks.append((
         "migration_history.select",
@@ -283,6 +363,13 @@ def check_role(role_name: str, password: str) -> tuple[int, int]:
                 ).fetchone()[0]
                 ok = leftover == 0
                 report(role_name, f"{schema}.storage_probe_rolled_back", "absent", ok,
+                       f"rows={leftover}")
+                passed, failed = (passed + 1, failed) if ok else (passed, failed + 1)
+                leftover = connection.execute(
+                    f"SELECT count(*) FROM {schema}.control_session WHERE id = %s", (ROUTE_PROBE_ID,)
+                ).fetchone()[0]
+                ok = leftover == 0
+                report(role_name, f"{schema}.route_probe_rolled_back", "absent", ok,
                        f"rows={leftover}")
                 passed, failed = (passed + 1, failed) if ok else (passed, failed + 1)
 
