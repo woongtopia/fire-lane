@@ -27,7 +27,7 @@ from starlette.requests import Request
 from contracts.api_v1 import READ
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
-from firelane_api.navigation_db import graph_version
+from firelane_api.navigation_db import version_from_source_refs
 from firelane_api.reads import read_scoped
 from firelane_api.routing import api_router
 
@@ -144,7 +144,12 @@ def road_graph(request: Request) -> dict[str, Any]:
     segments.geojson에는 없고 이 응답에서만 얻는다(DECISIONS §315·§336).
     """
     def action(tx: ScopedTransaction) -> dict[str, Any]:
-        version = graph_version(tx)
+        rows = tx.execute(sql.SQL(
+            """SELECT id, name, from_node_id, to_node_id, length_m, direction, reference_width_m,
+                geometry_json, source_ref FROM {} ORDER BY id""").format(
+            tx.table("road_segment"))).fetchall()
+        # 버전과 속성을 같은 문장의 행에서 정한다(navigation_db.version_from_source_refs).
+        version = version_from_source_refs(row[8] for row in rows)
         segments = [{
             "type": "Feature",
             "geometry": row[7],
@@ -153,9 +158,7 @@ def road_graph(request: Request) -> dict[str, Any]:
                 "from_node_id": row[2], "to_node_id": row[3], "length_m": row[4],
                 "direction": row[5], "reference_width_m": row[6],
             },
-        } for row in tx.execute(sql.SQL(
-            """SELECT id, name, from_node_id, to_node_id, length_m, direction, reference_width_m,
-                geometry_json FROM {} ORDER BY id""").format(tx.table("road_segment"))).fetchall()]
+        } for row in rows]
         nodes = [{
             "type": "Feature",
             "geometry": {"type": "Point", "coordinates": [row[1], row[2]]},

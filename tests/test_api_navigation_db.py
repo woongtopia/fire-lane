@@ -67,6 +67,47 @@ def test_graph_version_refuses_missing_or_mixed_road_data(rows):
     assert error.value.code == "dependency_unavailable"
 
 
+class EditionChangedTx:
+    """버전만 따로 읽으면 옛 판, 도로 행에는 이미 새 판이 보이는 시험용 트랜잭션.
+
+    접수 중 두 SELECT 사이에 --update-attributes가 끝난 상황이다(PR #325 리뷰).
+    """
+
+    def __init__(self, old, new):
+        from types import SimpleNamespace
+        self.context = SimpleNamespace(dataset_id="real")
+        self.old, self.new = old, new
+
+    def table(self, name):
+        from psycopg import sql
+        return sql.Identifier("real", name)
+
+    def execute(self, query, params=None):
+        text = query.as_string(None)
+        if "DISTINCT source_ref" in text:
+            rows = [(f"segments.geojson sha256:{self.old}",)]
+        elif "road_status" in text:
+            rows = [("road-1", TEMPORARY_VEHICLE_ID, 0, "missing")]
+        elif "road_node" in text:
+            rows = [("n1",), ("n2",)]
+        else:
+            rows = [("road-1", "n1", "n2", 12.5, "both", 4.47, f"segments.geojson sha256:{self.new}")]
+
+        class Cursor:
+            def fetchall(self):
+                return rows
+
+        return Cursor()
+
+
+def test_snapshot_version_comes_from_the_same_rows_as_road_attributes():
+    new = "b" * 64
+    snapshot = PostgresNavigationSource(lambda: None).snapshot(
+        EditionChangedTx(DIGEST, new), TEMPORARY_VEHICLE_ID)
+    assert snapshot.road_graph_version == f"segments-sha256:{new}"
+    assert [edge.reference_width_m for edge in snapshot.edges] == [4.47]
+
+
 def test_missing_observation_is_unconfirmed_without_cctv_registration():
     state = _state("road-1", TEMPORARY_VEHICLE_ID, 3, "missing")
     assert (state.analysis_state, state.has_cctv, state.ai_color, state.effective_passability,
@@ -147,3 +188,46 @@ def test_recovery_sweep_keeps_going_past_failed_queries_and_datasets():
     assert resumed == {"real": 2}
     assert service.processed == [("real", "worker", "query-good")]
     assert {call[0] for call in repository.calls} == {"real", "simulation"}
+
+
+def test_recovery_start_reclaims_every_dataset_before_serving_requests():
+    """시작 회수를 끝낸 뒤에 돌아온다. 다시 계산이 길어져도 다른 데이터셋 회수를 미루지 않는다.
+
+    회수 전에 요청을 받으면 그 사이 접수된 정상 계산까지 끊긴 것으로 보던 문제(PR #325 리뷰).
+    """
+    import threading
+    from datetime import timedelta
+
+    from firelane_api.navigation_db import RouteRecovery
+
+    release = threading.Event()
+
+    class Repository:
+        def __init__(self):
+            self.calls = []
+
+        def recover(self, context, *, stale_after):
+            # 회수가 start()를 부른 스레드(요청 처리 전)에서 일어났는지 함께 남긴다.
+            self.calls.append((context.dataset_id, stale_after, threading.current_thread() is caller))
+            return [f"{context.dataset_id}-stalled"]
+
+    class SlowService:
+        def __init__(self):
+            self.processed = []
+
+        def process_query(self, context, query_id):
+            release.wait(5)
+            self.processed.append(query_id)
+
+    caller = threading.current_thread()
+    repository, service = Repository(), SlowService()
+    recovery = RouteRecovery(service, repository, interval_s=60)
+    thread = recovery.start()
+    try:
+        assert repository.calls == [("real", timedelta(0), True), ("simulation", timedelta(0), True)]
+        assert service.processed == []
+    finally:
+        release.set()
+        recovery.stop()
+        thread.join(5)
+    assert service.processed == ["real-stalled", "simulation-stalled"]

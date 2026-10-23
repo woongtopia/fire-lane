@@ -26,7 +26,7 @@ import json
 import re
 import secrets
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
@@ -77,21 +77,34 @@ def _unavailable(message: str = "도로·경로 저장소 연결을 확인해 �
     return ApiError("dependency_unavailable", message)
 
 
+def _session_key_conflict() -> ApiError:
+    return ApiError("idempotency_conflict", "이 관제 세션에서 이미 쓴 재전송 키입니다. 새 키로 요청해 주세요.")
+
+
 def _utc(value: datetime) -> str:
     return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
-def graph_version(tx: ScopedTransaction) -> str:
-    """이 데이터셋에 넣은 도로망의 버전. 발행 파일 한 판에서 온 자료가 아니면 503."""
-    rows = tx.execute(sql.SQL("SELECT DISTINCT source_ref FROM {}").format(
-        tx.table("road_segment"))).fetchall()
+def version_from_source_refs(source_refs: Iterable[str | None]) -> str:
+    """도로 행들의 source_ref로 도로망 버전을 정한다. 발행 파일 한 판에서 온 자료가 아니면 503.
+
+    버전과 길이·폭을 함께 쓰는 곳은 같은 SELECT의 행으로 버전을 정한다. 문장을 나누면
+    READ COMMITTED에서 그 사이에 끝난 --update-attributes가 옛 버전과 새 속성을 섞는다.
+    """
     digests = set()
-    for (source_ref,) in rows:
+    for source_ref in source_refs:
         match = _SOURCE_DIGEST.match(source_ref or "")
         digests.add(match[1] if match else None)
     if len(digests) != 1 or None in digests:
         raise _unavailable("도로망 자료가 없거나 여러 판이 섞여 있습니다.")
     return f"segments-sha256:{digests.pop()}"
+
+
+def graph_version(tx: ScopedTransaction) -> str:
+    """이 데이터셋에 넣은 도로망의 버전(catalog처럼 버전만 필요한 곳)."""
+    rows = tx.execute(sql.SQL("SELECT DISTINCT source_ref FROM {}").format(
+        tx.table("road_segment"))).fetchall()
+    return version_from_source_refs(row[0] for row in rows)
 
 
 def _state(road_segment_id: str, vehicle_profile_id: str, version: int,
@@ -172,12 +185,15 @@ class PostgresNavigationSource:
         return self._reads.read(context, action)
 
     def snapshot(self, tx: ScopedTransaction, vehicle_profile_id: str) -> GraphSnapshot:
-        version = graph_version(tx)
+        # 버전은 도로 행과 같은 문장에서 정한다(version_from_source_refs). 노드·상태는 속성
+        # 고치기가 바꾸지 않고 구조 변경은 넣기 도구가 멈추므로 따로 읽어도 판이 섞이지 않는다.
+        segments = tx.execute(sql.SQL(
+            """SELECT id, from_node_id, to_node_id, length_m, direction, reference_width_m, source_ref
+            FROM {} ORDER BY id""").format(tx.table("road_segment"))).fetchall()
+        version = version_from_source_refs(row[6] for row in segments)
+        edges = tuple(RoadEdge(*row[:6]) for row in segments)
         nodes = frozenset(row[0] for row in tx.execute(
             sql.SQL("SELECT id FROM {}").format(tx.table("road_node"))).fetchall())
-        edges = tuple(RoadEdge(*row) for row in tx.execute(sql.SQL(
-            """SELECT id, from_node_id, to_node_id, length_m, direction, reference_width_m
-            FROM {} ORDER BY id""").format(tx.table("road_segment"))).fetchall())
         # 한 문장으로 읽어 모든 도로의 상태를 같은 시점으로 고정한다.
         rows = tx.execute(sql.SQL(
             """SELECT road_segment_id, vehicle_profile_id, version, observation_state
@@ -232,18 +248,30 @@ class PostgresNavigationRepository:
         if query.analysis_link is not None:
             # 분석 연결 열은 analysis_job 표와 함께 추가한다(마이그레이션 1196c86d82e2).
             raise RuntimeError("analysis-linked route queries need the analysis tables")
-        stored = self._storage.store_generated(tx, tx.context, encode_snapshot(query))
         command = query.command
-        tx.execute(sql.SQL(
-            """INSERT INTO {} (id, control_session_id, request_key, request_fingerprint,
-                state_snapshot_key, road_graph_version, origin_node_id, destination_node_id,
-                vehicle_profile_id, job_status, requested_by, requested_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'queued', %s, %s)""").format(
-            tx.table("route_query")),
-            (query.query_id, command.control_session_id, query.request_key, query.request_fingerprint,
-             stored.object_key, query.snapshot.road_graph_version, command.origin_node_id,
-             command.destination_node_id, command.vehicle_profile_id, query.created_by,
-             query.requested_at))
+        # 공통 재전송 기록은 요청 주체별이라(09 §1) 다른 운영자가 같은 세션·키를 쓰면 여기까지
+        # 온다. 03 §3.10의 UNIQUE(세션, 키)이므로 500 대신 409로 알리고 근거 파일도 만들지 않는다.
+        # 같은 내용이면 기존 조회를 돌려줄지(09 §4.2)는 아직 정하지 않았다(DECISIONS §336).
+        if tx.execute(sql.SQL("SELECT 1 FROM {} WHERE control_session_id = %s AND request_key = %s").format(
+                tx.table("route_query")), (command.control_session_id, query.request_key)).fetchone():
+            raise _session_key_conflict()
+        stored = self._storage.store_generated(tx, tx.context, encode_snapshot(query))
+        try:
+            tx.execute(sql.SQL(
+                """INSERT INTO {} (id, control_session_id, request_key, request_fingerprint,
+                    state_snapshot_key, road_graph_version, origin_node_id, destination_node_id,
+                    vehicle_profile_id, job_status, requested_by, requested_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'queued', %s, %s)""").format(
+                tx.table("route_query")),
+                (query.query_id, command.control_session_id, query.request_key, query.request_fingerprint,
+                 stored.object_key, query.snapshot.road_graph_version, command.origin_node_id,
+                 command.destination_node_id, command.vehicle_profile_id, query.created_by,
+                 query.requested_at))
+        except psycopg.errors.UniqueViolation as exc:
+            # 두 운영자가 동시에 접수해 위 확인을 함께 지난 경우. 다른 제약 위반은 그대로 둔다.
+            if exc.diag.constraint_name != "uq_route_query_session_key":
+                raise
+            raise _session_key_conflict() from None
 
     def get_query(self, context: RequestContext, query_id: str) -> StoredRouteQuery | None:
         def action(tx: ScopedTransaction) -> StoredRouteQuery | None:
@@ -407,9 +435,9 @@ def recovery_context(dataset_id: str) -> RequestContext:
 class RouteRecovery:
     """서버가 켜질 때 한 번(모든 running·queued) 그리고 일정 간격으로 멈춘 계산을 되살린다.
 
-    서버가 켜질 때는 이 프로세스가 아직 아무것도 계산하지 않았으므로 running을 모두 끊긴
-    것으로 본다. API를 여러 개 띄워도 claim_token 확인으로 같은 결과를 두 번 저장하지 않는다.
-    다시 계산해도 5초 기한은 최초 요청 기준이다(03 §3.10). 복구는 KPI 성공이 아니다.
+    서버가 켜질 때의 회수는 요청을 받기 전에 끝내므로(start) 그때의 running은 모두 이전
+    프로세스의 끊긴 계산이다. API를 여러 개 띄워도 claim_token 확인으로 같은 결과를 두 번
+    저장하지 않는다. 다시 계산해도 5초 기한은 최초 요청 기준이다(03 §3.10). 복구는 KPI 성공이 아니다.
     """
 
     def __init__(self, service: Any, repository: PostgresNavigationRepository, *,
@@ -421,29 +449,42 @@ class RouteRecovery:
         self._interval_s = interval_s
         self._stop = threading.Event()
 
-    def sweep(self, stale_after: timedelta) -> dict[str, int]:
-        """데이터셋마다 되살리고 다시 계산한다. 한 데이터셋·조회의 실패가 나머지를 막지 않는다."""
-        resumed: dict[str, int] = {}
+    def reclaim(self, stale_after: timedelta) -> dict[str, list[str]]:
+        """데이터셋마다 멈춘 계산을 되살리고 다시 계산할 조회 ID를 모은다. 실패한 데이터셋은 건너뛴다."""
+        pending: dict[str, list[str]] = {}
         for dataset_id in DATASETS:
-            context = recovery_context(dataset_id)
             try:
-                pending = self._repository.recover(context, stale_after=stale_after)
+                pending[dataset_id] = self._repository.recover(
+                    recovery_context(dataset_id), stale_after=stale_after)
             except Exception as exc:
                 audit.emit("route_recovery", dataset=dataset_id, outcome="failed",
                            error=type(exc).__name__)
-                continue
-            for query_id in pending:
+        return pending
+
+    def process(self, pending: dict[str, list[str]]) -> dict[str, int]:
+        """모은 조회를 다시 계산한다. 한 조회의 실패가 나머지를 막지 않는다."""
+        for dataset_id, query_ids in pending.items():
+            context = recovery_context(dataset_id)
+            for query_id in query_ids:
                 try:
                     self._service.process_query(context, query_id)
                 except Exception as exc:
                     audit.emit("route_recovery", query_id=query_id, dataset=dataset_id,
                                outcome="failed", error=type(exc).__name__)
-            resumed[dataset_id] = len(pending)
-        return resumed
+        return {dataset_id: len(query_ids) for dataset_id, query_ids in pending.items()}
+
+    def sweep(self, stale_after: timedelta) -> dict[str, int]:
+        """되살리고 다시 계산한다. 한 데이터셋·조회의 실패가 나머지를 막지 않는다."""
+        return self.process(self.reclaim(stale_after))
 
     def start(self) -> threading.Thread:
+        # 시작 회수는 요청을 받기 전에 여기서 끝낸다(serve가 포트를 확보한 뒤, uvicorn 전).
+        # 요청을 받은 뒤 회수하면 그 사이 새로 접수된 정상 계산까지 끊긴 것으로 보고 재시도
+        # 수를 올린다. 다시 계산은 시간이 걸리므로 뒤에서 한다.
+        initial = self.reclaim(timedelta(0))
+
         def run() -> None:
-            self.sweep(timedelta(0))
+            self.process(initial)
             while not self._stop.wait(self._interval_s):
                 self.sweep(self._stale_after)
 

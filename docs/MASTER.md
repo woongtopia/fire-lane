@@ -2916,7 +2916,7 @@ uv run --no-sync python tools/db_check_privileges.py
 
 확인: 실제 PostgreSQL 임시 DB 검사 91개 통과(경로 흐름·근거 파일·실패 2개 추가), 로컬 DB 백업·복원 대조 뒤 적용·권한 검사 416개 통과, 웹 주소(127.0.0.1:8080)에서 catalog·도로망·세션·경로 접수(202)·완료 결과(available, 36구간)·없는 노드 422·다른 데이터셋 404. 후보 stale·선택 저장·화면 연결은 남았다.
 
-**도로 속성 고치기와 멈춘 경로 계산 복구 — 2026-10-22(DECISIONS §337, PR #325).** 발행 파일의 새 판이 같은 도로망이고 이름·길이·기준 폭·출처만 바뀌었으면 `tools/db_load_roads.py --update-attributes`로 미리보고 백업 뒤 `--apply`로 그 열만 고친다. 구조가 바뀌었거나 차량 행이 다르거나 분석 결과 표가 있으면 멈춘다. API는 포트를 확보한 뒤 한 번 모든 running·queued 경로 조회를, 그 뒤 60초마다 60초보다 오래된 것을 접수 때의 근거 파일로 다시 계산한다(`navigation_db.RouteRecovery`, 재시도 최대 2회 뒤 `calculation_interrupted`). 실행 계정은 마이그레이션 `0d7afd4c24c8`로 `route_query.retry_count`도 고친다.
+**도로 속성 고치기와 멈춘 경로 계산 복구 — 2026-10-22(DECISIONS §337, PR #325).** 발행 파일의 새 판이 같은 도로망이고 이름·길이·기준 폭·출처만 바뀌었으면 `tools/db_load_roads.py --update-attributes`로 미리보고 백업 뒤 `--apply`로 그 열만 고친다. 구조가 바뀌었거나 차량 행이 다르거나 분석 결과 표가 있으면 멈춘다. API는 포트를 확보하고 요청을 받기 전에 모든 running을 회수한 뒤 그 조회와 모든 queued를, 그 뒤 60초마다 60초보다 오래된 것을 접수 때의 근거 파일로 다시 계산한다(`navigation_db.RouteRecovery`, 재시도 최대 2회 뒤 `calculation_interrupted`). 실행 계정은 마이그레이션 `0d7afd4c24c8`로 `route_query.retry_count`도 고친다.
 
 ```
 uv run --no-sync python tools/db_load_roads.py --update-attributes          # 미리보기, 바꾸지 않음
@@ -3377,6 +3377,8 @@ GIS에서 연결을 제거한 개발용 사진 패널의 계산 모듈 `web/js/r
 GIS가‘GIS가 폭을 주지 않는다’는 호모그래피 설계 원칙을 새 ROI에 그대로 강제하지 않는다. 결측 폭을 임의 값으로 채우지 않는 요구는 유지한다.
 
 ### 19-1b. 측정과 판정의 책임
+
+2026-10-23 로컬 영상 연결 시연을 `tools/serve_video_mvp.py`·`web/video-mvp.html`에 추가했다. 선택 CCTV·도로·영상 시점마다 실제 SegFormer와 기존 관제 최소폭·폭 비교·웹 경로 계산을 호출하며, 영상 프레임 비교용 고정 ROI를 선택적으로 전달한다. 원본은 보존하고 프레임은 OS 임시 폴더에 둔다. 다른 CCTV·도로로 지정한 연결 시험과 실제 현장 관측 검증을 구분한다. 실행·관찰값·제약은 [웹 README](../web/README.md#휴대폰-영상의-실제-ai경로-연결-시연), 이유는 DECISIONS §338이다. 정식 공통 API·DB 저장·카메라별 설정 영속화 완료를 뜻하지 않는다.
 
 이가연이 ROI 측정과 차량별 폭 조건 판정을 맡고 우지혜가 경로에서 소비한다. 과거 API 담당 배정을 새 판정 알고리즘 책임으로 승계하지 않는다. 두 역할을 한 담당자가 맡아도 측정 결과와 차량·정책별 판정을 다른 자료로 관리하는 방향이다.
 
