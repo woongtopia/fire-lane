@@ -1,0 +1,138 @@
+"""Run the existing SegFormer and automatic ROI width pipeline for one saved photo.
+
+This adapter takes the photo bytes and GIS reference width supplied by the feature
+API. It does not read a 3D experiment manifest or decide vehicle passability.
+The optional AI image contains the tools and model; the plain API image can still
+import this module without loading either one.
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib
+import inspect
+import json
+import os
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+
+
+def _resolve_tools_dir() -> Path:
+    """Find sibling workers in both the editable tree and the installed AI image."""
+    candidates = []
+    health_check = os.environ.get("FIRELANE_MODEL_HEALTH_CHECK")
+    if health_check:
+        configured = Path(health_check)
+        if configured.is_absolute():
+            candidates.append(configured.parent)
+    candidates.extend((Path(__file__).resolve().parents[2] / "tools", Path.cwd() / "tools"))
+    required = ("serve.py", "segment_photo.py", "road_width_service.py",
+                "estimate_photo_width.mjs")
+    for candidate in candidates:
+        if all((candidate / name).is_file() for name in required):
+            return candidate.resolve()
+    return candidates[0]
+
+
+TOOLS_DIR = _resolve_tools_dir()
+WIDTH_TOOL = TOOLS_DIR / "estimate_photo_width.mjs"
+SEGMENTATION_TIMEOUT_SECONDS = 75
+WIDTH_TIMEOUT_SECONDS = 20
+
+
+@dataclass(frozen=True)
+class WidthEstimate:
+    status: Literal["estimated", "unavailable"]
+    width_m: float | None
+    ratio: float | None
+    reason: str
+
+
+class AnalysisRuntimeError(RuntimeError):
+    """A fixed, client safe execution reason; never include a photo or model path."""
+
+    def __init__(self, reason_code: Literal["dependency_unavailable", "internal_error"]):
+        super().__init__(reason_code)
+        self.reason_code = reason_code
+
+
+def _load_pipeline():
+    """Load tools lazily so the ordinary API image remains importable."""
+    if not WIDTH_TOOL.is_file():
+        raise AnalysisRuntimeError("dependency_unavailable")
+    tools_path = str(TOOLS_DIR)
+    if tools_path not in sys.path:
+        sys.path.insert(0, tools_path)
+    try:
+        segment_photo = importlib.import_module("segment_photo")
+        road_width_service = importlib.import_module("road_width_service")
+        serve = importlib.import_module("serve")
+    except Exception:
+        raise AnalysisRuntimeError("dependency_unavailable") from None
+    return segment_photo, road_width_service, serve
+
+
+def analyze_photo(
+    data: bytes, reference_width_m: float | None, *, model_dir: Path | None = None,
+) -> WidthEstimate:
+    """Return an estimated ROI width or a genuine width-unavailable result.
+
+    A segmentation or Node failure raises AnalysisRuntimeError instead of being
+    mistaken for an ROI measurement failure. The SegFormer worker is always
+    closed, including after invalid evidence or a failed width process.
+    """
+    segment_photo, road_width_service, serve = _load_pipeline()
+    if not isinstance(data, bytes) or not 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES:
+        raise AnalysisRuntimeError("internal_error")
+    if reference_width_m is not None and not road_width_service.positive_number(reference_width_m):
+        return WidthEstimate("unavailable", None, None, "invalid_reference_width")
+
+    try:
+        service = serve.LocalSegmentationService(model_dir=model_dir)
+    except Exception:
+        raise AnalysisRuntimeError("dependency_unavailable") from None
+    try:
+        try:
+            # dev의 tools/serve.py(진욱 공동 소유)에는 analyze의 timeout 인자가 없다. 그 인자는 가연의
+            # 후속 PR로 들어오고, 그 전에는 serve의 기본 한도(WORKER_TIMEOUT_SECONDS)로 묶인다.
+            if "timeout" in inspect.signature(service.analyze).parameters:
+                preview = service.analyze(data, timeout=SEGMENTATION_TIMEOUT_SECONDS)
+            else:
+                preview = service.analyze(data)
+            if preview.get("source", {}).get("sha256") != hashlib.sha256(data).hexdigest():
+                raise AnalysisRuntimeError("internal_error")
+            request = json.dumps(
+                {"preview": preview, "reference_width_m": reference_width_m},
+                ensure_ascii=True, allow_nan=False,
+            ).encode("utf-8")
+            code, encoded = serve.run_worker(
+                [os.environ.get("FIRE_LANE_NODE", "node"), str(WIDTH_TOOL)],
+                request, timeout=WIDTH_TIMEOUT_SECONDS, max_output=65536,
+            )
+            if code:
+                raise AnalysisRuntimeError("internal_error")
+            result = json.loads(encoded)
+            road_width_service.validate_minimum_result(result, preview, reference_width_m)
+            estimate = WidthEstimate(
+                result["status"], result["width_m"], result["ratio"], result["reason"],
+            )
+            json.dumps(estimate.__dict__, allow_nan=False)
+            return estimate
+        except serve.LocalAnalysisError as exc:
+            raise AnalysisRuntimeError(
+                "dependency_unavailable" if exc.status == 503 else "internal_error",
+            ) from None
+        except OSError:
+            raise AnalysisRuntimeError("dependency_unavailable") from None
+        except AnalysisRuntimeError:
+            raise
+        except Exception:
+            raise AnalysisRuntimeError("internal_error") from None
+    finally:
+        pending_error = sys.exception()
+        try:
+            service.close()
+        except Exception:
+            if pending_error is None:
+                raise AnalysisRuntimeError("dependency_unavailable") from None

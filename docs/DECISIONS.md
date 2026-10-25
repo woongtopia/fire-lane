@@ -9638,3 +9638,19 @@ PLAN은 §1 앞에 이 조정을 적고 #96·#99·#108과 자료 확인 항목 #
 검증 — CODEOWNERS 변경은 `tests/test_ownership.py` 전 함수를 pytest 대역으로 직접 호출해 통과했고 새 경로 5개의 담당·매치 패턴을 `owned_paths.resolve_paths`로 확인했다. 문서 분리본은 `tests/test_doc_style.py` 6개·`tests/test_reproducibility.py` 문서 검사 3개를 같은 방식으로 호출하고 문서의 경로 표기가 분리본 트리에 있는지 대조했다. pytest 전체와 refcheck·doc_fsck·docnum_check는 두 PR의 CI에서 확인한다.
 
 강제자 — `tools/dev_review_check.cjs`(변경 파일별 외부 담당자 승인)와 `tests/test_ownership.py`(CODEOWNERS 구조). 문서가 UI 코드보다 먼저 들어간 상태를 추적하는 자동 검사는 없으며 PR #338 병합으로 해소한다.
+
+## 346. 사진 등록·분석 API를 09 명세대로 하나로 합치고, 3D 사진에 GIS CCTV ID를 필수로 둔다
+
+> 2026-10-25
+
+2026-10-25. 화요일(10/27) 오전 "3D 가상 CCTV 사진이 GIS에 자동으로 들어와 분석되고 경로가 바뀐다"를 확인하려고 dev에 #328·#335·#338을 로컬로 미리 합쳐 본 결과, #328(가연)과 #335(지혜)가 같은 사진 API 서버를 서로 다르게 만들었음을 확인했다. #328은 `POST /photos`(simulation만, camera_id null, 실험 manifest)·`POST/GET /analysis-jobs`·`GET /roads/status` 게시였고, #335는 `POST/PUT/GET /photos`(real만, camera_id 문자열, 버전·보관기간)·`POST /photos/{id}/analyze`·`GET /photo-road-widths`였다. 둘 다 같은 부모 마이그레이션(0d7afd4c24c8)에서 `photo` 표를 만들어 Alembic head가 둘이 됐고, 3D 클라이언트는 #328 주소를, GIS 화면은 #335 주소를 불러 둘 다 병합해도 3D 사진이 GIS에 닿지 않았다. 사용자(재웅, 공통 API·DB 담당)가 뼈대를 먼저 맞추고 두 사람이 월요일에 자기 쪽을 그 위에 올리기로 정했다.
+
+기준은 사용자가 쓴 09 API 명세다. 사진 등록·조회·수정은 09 §3.2의 주소를 따르고 구현은 #335의 `features/photos.py`·`photo_repository.py`를 바탕으로 했다. 여기에 #328의 3D 입력을 더해 `source_kind`에 simulation을 허용하고, simulation은 `camera_id`(GIS `cctv_site_id`)·`scenario_id`·`scene_version`·`experiment_manifest` 파일을 필수로 받으며 PNG만 허용한다. 데이터셋은 source_kind와 일치해야 한다(simulation ↔ `X-Dataset-Id: simulation`, 현장 사진 ↔ real). 분석은 09 §3.3·§3.4·§4.1의 `POST/GET /analysis-jobs`와 `GET /roads/status` 게시(#328 `photo_analysis_service.py`)로 통일했다. #335의 `/photos/{id}/analyze`·`/photo-analysis-jobs`·`/photo-road-widths`와 `photo_analysis_job` 표는 명세에 없는 주소라 넣지 않았다. 마이그레이션은 `c3d4e5f6a7b8` 하나로 합쳐 `photo`·`photo_revision`(#335 열 + 3D 열 셋)과 `analysis_config`·`analysis_job`·`analysis_result`(#328)를 만들고, #328의 `bd57c264917a`와 #335의 `4e91a6b7c201`·`6b7d9f30c2a1`은 쓰지 않는다.
+
+`camera_id`를 3D 사진에 필수로 둔 이유는 GIS의 사진 조회가 CCTV ID로 묶기 때문이다. #328의 3D 클라이언트는 `camera_id: null`로 보내고 3D 카메라 자료에는 GIS ID가 없어, 서버를 합쳐도 3D 사진이 GIS 사진 창에 붙지 않았다. 시험 구간 CCTV의 GCTV 번호↔`cctv_site_id` 표를 만들고 3D 요청에 넣는 일은 진욱이 월요일에 한다(#342). GIS 화면의 분석 요청·도로색 조회를 `/analysis-jobs`·`/roads/status`로 바꾸는 일은 지혜가, #328의 접수 한도 동시성 수정은 가연이 같은 날 한다.
+
+바꾸지 않은 것과 뺀 것도 적는다. #335의 `photo` 표가 `storage_object(object_key)`를 외래키로 참조하던 것은 넣지 않고 `photo.object_key` 고유 제약으로 바꿨다. #328의 분석 테스트가 사진 행을 직접 넣는 데다 객체 장부 일치는 `tools/storage_reconcile.py`가 이미 대조하기 때문이다. #328이 가짜 DB 질의 순서로 등록 구현을 검사하던 테스트 둘은 통합 구현과 맞지 않아 사유를 적고 건너뛰게 두었고(가연 재작성), 사진 등록은 #335의 `tests/test_api_photos.py`·`test_api_photos_postgres.py`가 검사한다. 3D 클라이언트(`scene3d/`)와 개발 서버(`tools/serve.py`)의 변경은 이 뼈대 PR에 넣지 않았다. 담당자 승인이 필요한 경로라 각자의 PR에서 올린다.
+
+검증 — 이 PC에는 uv·pytest·PostgreSQL이 없어 `py_compile`로 구문만 확인했고, 문서 문체·절 번호 검사는 pytest 대역으로 호출해 통과했다. 마이그레이션 적용, `tests/test_api_photos*.py`·`test_api_photo_analysis*.py`·`test_api_postgres.py`, 권한 검사 도구와 실제 API 실행은 사용자 PC(uv·Docker)와 PR CI에서 확인한다. 끝까지 한 번 도는 확인은 #342의 완료 조건이다.
+
+강제자 — `tests/test_api_photos.py`·`tests/test_api_photos_postgres.py`(등록·조회·수정·데이터셋 분리·권한), `tests/test_api_photo_analysis.py`·`tests/test_api_photo_analysis_recovery.py`(분석 작업·게시), `tests/test_api_postgres.py`(마이그레이션 적용·권한). 3D 클라이언트가 camera_id를 보내는지는 서버가 422로 거절하는 것으로 드러나며 별도 검사는 진욱 PR에서 둔다.
