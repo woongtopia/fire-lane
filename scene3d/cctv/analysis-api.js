@@ -51,8 +51,8 @@ function fixedInput(input) {
   }
   const { metadata: m, analysis: a, manifest } = input;
   if (!OBJECT(m) || m.source_kind !== "simulation" || !ID(m.road_segment_id)
-      || m.camera_id !== null || !ID(m.scenario_id) || !ID(m.scene_version)
-      || m.masking_status !== "not_required" || !ID(m.privacy_review_ref)
+      || !(m.camera_id === null || ID(m.camera_id)) || !ID(m.scenario_id) || !ID(m.scene_version)
+      || !["masked", "not_required"].includes(m.masking_status) || !ID(m.privacy_review_ref)
       || !(m.captured_at === null || (typeof m.captured_at === "string" && Number.isFinite(Date.parse(m.captured_at))))
       || !OBJECT(manifest) || !OBJECT(a) || !ID(a.config_id) || !ID(a.vehicle_profile_id)) {
     throw new Error("사진 등록·분석에 필요한 촬영 조건을 확인해 주세요.");

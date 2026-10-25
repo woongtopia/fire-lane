@@ -76,7 +76,7 @@ ROAD_TABLES = ("road_status", "road_segment", "road_node", "vehicle_profile")
 ROUTE_MIGRATION = "1196c86d82e2_create_route_query_tables.py"
 RETRY_MIGRATION = "0d7afd4c24c8_grant_route_retry_count.py"
 ROUTE_TABLES = ("route_segment", "route_candidate", "route_query", "control_session")
-PHOTO_MIGRATION = "bd57c264917a_create_photo_analysis_tables.py"
+PHOTO_MIGRATION = "c3d4e5f6a7b8_create_photo_and_analysis_tables.py"
 PHOTO_TABLES = ("analysis_result", "analysis_job", "photo")
 
 
@@ -1624,10 +1624,13 @@ def test_update_attributes_refuses_structure_vehicle_and_dependent_results(pg, r
         if change == "analysis_table":
             road_id, vehicle_id = network.segments[0][0], vehicles[0][0]
             admin.execute("""INSERT INTO real.photo
-                (id, road_segment_id, source_kind, object_key, media_type, size_bytes,
-                 sha256, masking_status, privacy_review_ref, storage_status)
-                VALUES ('width-photo', %s, 'field_photo', 'real/photo/width-test',
-                        'image/png', 1, repeat('a', 64), 'masked', 'review', 'available')""",
+                (id, version, road_segment_id, source_kind, label, received_at, updated_at,
+                 created_by, updated_by, object_key, media_type, size_bytes, sha256,
+                 image_width, image_height, image_orientation, masking_status,
+                 privacy_review_ref, storage_status, retention_until)
+                VALUES ('width-photo', 1, %s, 'field_photo', '', now(), now(), 'test', 'test',
+                        'real/photo/width-test', 'image/png', 1, repeat('a', 64), 1, 1, 1,
+                        'masked', 'review', 'available', now() + interval '5 days')""",
                 (road_id,))
             admin.execute("""INSERT INTO real.analysis_job
                 (id, client_run_id, requested_by, photo_id, road_segment_id, config_id,
@@ -1748,12 +1751,15 @@ def test_photo_analysis_migration_links_published_result_and_limits_writes(pg):
                     (road_segment_id, vehicle_profile_id, observation_state)
                     VALUES ('s1', 'v1', 'missing')""")
                 connection.exec_driver_sql("""INSERT INTO real.photo
-                    (id, road_segment_id, source_kind, object_key, media_type, size_bytes,
-                     sha256, masking_status, privacy_review_ref, scenario_id, scene_version,
-                     experiment_manifest_key, storage_status)
-                    VALUES ('p1', 's1', 'simulation', 'real/photo/test', 'image/png', 1,
-                            repeat('a', 64), 'not_required', 'review-1', 'scenario-1',
-                            'scene-1', 'real/manifest/test', 'available')""")
+                    (id, version, road_segment_id, camera_id, source_kind, label, received_at,
+                     updated_at, created_by, updated_by, object_key, media_type, size_bytes,
+                     sha256, image_width, image_height, image_orientation, masking_status,
+                     privacy_review_ref, scenario_id, scene_version, experiment_manifest_key,
+                     storage_status, retention_until)
+                    VALUES ('p1', 1, 's1', 'CCTV-test', 'simulation', '', now(), now(), 'test',
+                            'test', 'real/photo/test', 'image/png', 1, repeat('a', 64), 1, 1, 1,
+                            'not_required', 'review-1', 'scenario-1', 'scene-1',
+                            'real/manifest/test', 'available', now() + interval '5 days')""")
                 connection.exec_driver_sql("""INSERT INTO real.analysis_job
                     (id, client_run_id, requested_by, photo_id, road_segment_id, config_id,
                      vehicle_profile_id, input_sequence, publish_base_version, status)

@@ -101,14 +101,6 @@ test("photo → analysis → polling → road publication preserves simulation c
   const n = calls.length; await run.retry(); assert.equal(calls.length, n, "completed run is not resubmitted");
 });
 
-test("saved 3D upload rejects camera and masking values the photo API cannot accept", () => {
-  for (const metadata of [{ camera_id: "cam-1" }, { masking_status: "masked" }]) {
-    const source = input();
-    Object.assign(source.metadata, metadata);
-    assert.throws(() => harness({ source }), /촬영 조건/);
-  }
-});
-
 test("lost photo response retries the identical serialized multipart bytes and idempotency key", async () => {
   let attempts = 0;
   const { run, calls } = harness({ handlers: { photos: ({ request }) => {

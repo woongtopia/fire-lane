@@ -41,13 +41,15 @@ def _publish_one_simulation_result(pg) -> None:
             (road_segment_id, vehicle_profile_id, observation_state)
             VALUES ('road-current', %s, 'missing')""", (support.TEAM_VEHICLE,))
         admin.execute("""INSERT INTO simulation.photo
-            (id, road_segment_id, source_kind, object_key, media_type, size_bytes,
-             sha256, masking_status, privacy_review_ref, scenario_id, scene_version,
-             experiment_manifest_key, storage_status)
-            VALUES ('photo-current', 'road-current', 'simulation',
-                    'simulation/photo/synthetic-current', 'image/png', 1, repeat('b', 64),
-                    'not_required', 'synthetic-review', 'scenario-test', 'scene-test',
-                    'simulation/manifest/synthetic-current', 'available')""")
+            (id, version, road_segment_id, camera_id, source_kind, label, received_at, updated_at,
+             created_by, updated_by, object_key, media_type, size_bytes, sha256,
+             image_width, image_height, image_orientation, masking_status, privacy_review_ref,
+             scenario_id, scene_version, experiment_manifest_key, storage_status, retention_until)
+            VALUES ('photo-current', 1, 'road-current', 'CCTV-synthetic', 'simulation', '', now(),
+                    now(), 'test', 'test', 'simulation/photo/synthetic-current', 'image/png', 1,
+                    repeat('b', 64), 1, 1, 1, 'not_required', 'synthetic-review', 'scenario-test',
+                    'scene-test', 'simulation/manifest/synthetic-current', 'available',
+                    now() + interval '5 days')""")
         admin.execute("""INSERT INTO simulation.analysis_job
             (id, client_run_id, requested_by, photo_id, road_segment_id, config_id,
              vehicle_profile_id, input_sequence, publish_base_version, status)

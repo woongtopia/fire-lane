@@ -7,12 +7,10 @@ savepoint에서 실행하고 바로 되돌리므로 검사끼리 영향을 주�
 자료는 개수만 조회한다. real·simulation 두 스키마를 같은 기준으로 확인한다.
 대상 표는 api_request와 파일 저장 장부 storage_object(#251), 도로 상태 기준 표 4개
 (road_node·road_segment·vehicle_profile·road_status, #250), 경로 표 4개(control_session·
-route_query·route_candidate·route_segment, DECISIONS §336)와 사진 분석 표다.
-도로 기하와 차량 기준 표는 두 계정 모두 조회만 허용한다. 자료는 표 소유 계정으로
-tools/db_load_roads.py가 넣는다. road_status는 API 계정의 분석 접수·게시 열만 수정할 수 있다.
+route_query·route_candidate·route_segment, DECISIONS §336)다. 기준 표는 두 계정 모두 조회만
+허용하고 추가·수정·삭제는 거부해야 한다. 자료는 표 소유 계정으로 tools/db_load_roads.py가 넣는다.
 경로 표는 실행 계정만 추가할 수 있고 수정은 route_query의 계산 결과 열만, 삭제는 누구도 못 한다.
 경로 표의 추가 시험은 넣어 둔 도로·차량 행을 가리키므로 도로 넣기 뒤에 실행한다.
-사진 분석 표의 권한 시험은 WHERE false로 실제 행을 바꾸지 않는다.
 
 수정 권한은 열마다 따로 확인한다. 여러 열을 한 문장에서 수정하면 한 열의 권한이
 잘못 들어가도 다른 열의 권한 부족으로 거절되어 놓치기 때문이다.
@@ -180,32 +178,9 @@ ROAD_TABLE_PROBES = {
     ),
 }
 
-# 분석 접수와 성공 게시에 필요한 열만 API가 고칠 수 있다.
-ROAD_STATUS_COLUMNS = (
-    "road_segment_id", "vehicle_profile_id", "version", "latest_input_sequence",
-    "observation_state", "updated_at", "analysis_result_id",
-)
-ROAD_STATUS_UPDATABLE_COLUMNS = (
-    "version", "latest_input_sequence", "observation_state", "updated_at",
-    "analysis_result_id",
-)
-
-ANALYSIS_TABLES = ("photo", "analysis_config", "analysis_job", "analysis_result")
-ANALYSIS_INSERTABLE_TABLES = ("photo", "analysis_job", "analysis_result")
-ANALYSIS_JOB_COLUMNS = (
-    "id", "client_run_id", "requested_by", "photo_id", "road_segment_id", "config_id",
-    "vehicle_profile_id", "input_sequence", "publish_base_version", "status",
-    "requested_at", "started_at", "finished_at", "reason_code", "attempt_no",
-    "worker_id", "lease_until", "claim_token_hash",
-)
-ANALYSIS_JOB_UPDATABLE_COLUMNS = (
-    "status", "started_at", "finished_at", "reason_code", "attempt_no",
-    "worker_id", "lease_until", "claim_token_hash",
-)
-
 
 def road_table_checks(role_name: str, schema: str) -> list[tuple]:
-    """도로 기준 표는 조회 전용, road_status는 API의 결과 열만 수정 가능."""
+    """도로 기준 표는 조회 전용, road_status는 API의 결과 열만 수정 가능(#328)."""
     checks: list[tuple] = []
     for name, (insert, assignment) in ROAD_TABLE_PROBES.items():
         table = f"{schema}.{name}"
@@ -229,7 +204,7 @@ def road_table_checks(role_name: str, schema: str) -> list[tuple]:
 
 
 def analysis_table_checks(role_name: str, schema: str) -> list[tuple]:
-    """새 기능 표의 INSERT와 열 단위 UPDATE를 빈 결과 집합으로 검증한다."""
+    """분석 설정·작업·결과 표(#328)의 INSERT와 열 단위 UPDATE를 빈 결과 집합으로 검증한다."""
     checks: list[tuple] = []
     is_api = role_name == API_ROLE
     for name in ANALYSIS_TABLES:
@@ -340,6 +315,83 @@ def route_table_checks(role_name: str, schema: str) -> list[tuple]:
     return checks
 
 
+# 사진 등록·버전 이력·자동 추정 초안의 권한. migration과 독립적으로 기대치를 적는다.
+PHOTO_COLUMNS = (
+    "version", "road_segment_id", "camera_id", "source_kind", "label", "captured_at",
+    "captured_date", "received_at", "updated_at", "created_by", "updated_by", "object_key",
+    "object_version_id", "media_type", "size_bytes", "sha256", "image_width", "image_height",
+    "image_orientation", "reference_width_m", "masking_status", "privacy_review_ref",
+    "storage_status", "retention_until", "source_photo_ref",
+    "scenario_id", "scene_version", "experiment_manifest_key",
+)
+PHOTO_UPDATABLE_COLUMNS = {
+    "photo": set(PHOTO_COLUMNS) - {"received_at", "created_by", "source_photo_ref"},
+    "photo_revision": set(),
+}
+# 분석 접수와 성공 게시에 필요한 열만 API가 고칠 수 있다(#328).
+ROAD_STATUS_COLUMNS = (
+    "road_segment_id", "vehicle_profile_id", "version", "latest_input_sequence",
+    "observation_state", "updated_at", "analysis_result_id",
+)
+ROAD_STATUS_UPDATABLE_COLUMNS = (
+    "version", "latest_input_sequence", "observation_state", "updated_at",
+    "analysis_result_id",
+)
+ANALYSIS_TABLES = ("analysis_config", "analysis_job", "analysis_result")
+ANALYSIS_INSERTABLE_TABLES = ("analysis_job", "analysis_result")
+ANALYSIS_JOB_COLUMNS = (
+    "id", "client_run_id", "requested_by", "photo_id", "road_segment_id", "config_id",
+    "vehicle_profile_id", "input_sequence", "publish_base_version", "status",
+    "requested_at", "started_at", "finished_at", "reason_code", "attempt_no",
+    "worker_id", "lease_until", "claim_token_hash",
+)
+ANALYSIS_JOB_UPDATABLE_COLUMNS = (
+    "status", "started_at", "finished_at", "reason_code", "attempt_no",
+    "worker_id", "lease_until", "claim_token_hash",
+)
+
+
+def photo_table_checks(role_name: str, schema: str) -> list[tuple]:
+    """사진 이력은 추가·조회만, 현재 사진과 초안 작업은 지정한 열만 수정할 수 있다."""
+    is_api = role_name == API_ROLE
+    columns = ", ".join(PHOTO_COLUMNS)
+    insert_photo = (
+        f"INSERT INTO {schema}.photo (id, version, road_segment_id, source_kind, label, "
+        "received_at, updated_at, created_by, updated_by, object_key, media_type, size_bytes, "
+        "sha256, image_width, image_height, image_orientation, masking_status, privacy_review_ref, "
+        "storage_status, retention_until) SELECT 'privilege-check', 1, r.id, 'field_photo', '', "
+        "now(), now(), 'privilege-check', 'privilege-check', %s, 'image/png', 1, repeat('0',64), "
+        "1, 1, 1, 'not_required', 'synthetic-privilege-check', 'available', now()+interval '5 days' "
+        f"FROM (SELECT id FROM {schema}.road_segment ORDER BY id LIMIT 1) r"
+    )
+    probes = {
+        "photo": (insert_photo, (f"{schema}/{STORAGE_PROBE_SUFFIX}",), ("id", *PHOTO_COLUMNS)),
+        "photo_revision": (
+            f"INSERT INTO {schema}.photo_revision (photo_id, {columns}) "
+            f"SELECT id, {columns} FROM {schema}.photo WHERE id = %s",
+            ("privilege-check",), ("photo_id", *PHOTO_COLUMNS),
+        ),
+    }
+    checks = []
+    for name, (insert, params, names) in probes.items():
+        table = f"{schema}.{name}"
+        key = "photo_id" if name == "photo_revision" else "id"
+        where = f" WHERE {key} = %s"
+        checks += [
+            (f"{schema}.{name}_select", "allow", f"SELECT count(*) FROM {table}", None, False),
+            (f"{schema}.{name}_insert", "allow" if is_api else "deny", insert, params, is_api),
+        ]
+        for column in names:
+            allowed = is_api and column in PHOTO_UPDATABLE_COLUMNS[name]
+            checks.append((
+                f"{schema}.{name}_update_{column}", "allow" if allowed else "deny",
+                f"UPDATE {table} SET {column} = {column}" + where, ("privilege-check",), False,
+            ))
+        checks.append((f"{schema}.{name}_delete", "deny", f"DELETE FROM {table}" + where,
+                       ("privilege-check",), False))
+    return checks
+
+
 def role_checks(role_name: str) -> list[tuple]:
     """한 계정의 전체 검사 목록. 이 순서대로 실행한다."""
     checks: list[tuple] = []
@@ -348,6 +400,7 @@ def role_checks(role_name: str) -> list[tuple]:
         checks += storage_table_checks(role_name, schema)
         checks += road_table_checks(role_name, schema)
         checks += route_table_checks(role_name, schema)
+        checks += photo_table_checks(role_name, schema)
         checks += analysis_table_checks(role_name, schema)
 
     checks.append((

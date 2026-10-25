@@ -40,6 +40,7 @@ HEADERS = {
 }
 NOW = datetime(2026, 10, 23, 1, 2, 3, tzinfo=UTC)
 PHOTO_ID = "photo-synthetic"
+CAMERA_ID = "CCTV-synthetic"
 RUN_ID = "3d-run-synthetic"
 ROAD_ID = "DM-synthetic"
 
@@ -51,6 +52,7 @@ def client(**dependencies) -> TestClient:
         "datasets": ["simulation", "real"],
         "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
     }]})
+    dependencies.setdefault("photo_camera_ids", frozenset({CAMERA_ID}))
     return TestClient(create_app(token_registry=registry, **dependencies))
 
 
@@ -62,7 +64,7 @@ def image_bytes(fmt: str = "PNG") -> bytes:
 
 def metadata() -> dict:
     return {
-        "road_segment_id": ROAD_ID, "camera_id": None, "source_kind": "simulation",
+        "road_segment_id": ROAD_ID, "camera_id": CAMERA_ID, "source_kind": "simulation",
         "captured_at": "2026-10-23T01:00:00Z", "masking_status": "not_required",
         "privacy_review_ref": "synthetic-reviewed", "scenario_id": "scene-test",
         "scene_version": "capture-v1",
@@ -120,6 +122,7 @@ def object_storage(verified=None):
     )
 
 
+@pytest.mark.skip(reason="사진 등록 구현을 #335 기반 photos.py로 통합했다(DECISIONS §346). 등록 경로는 tests/test_api_photos.py·test_api_photos_postgres.py가 검사하며, #328의 가짜 DB 질의 순서에 맞춘 이 검사는 가연이 통합 구현 기준으로 다시 쓴다.")
 def test_photo_route_validates_upload_and_passes_both_objects_to_common_storage(monkeypatch):
     verified, recorded = [], {}
     tx = PhotoTransaction()
@@ -170,6 +173,7 @@ def test_photo_route_validates_upload_and_passes_both_objects_to_common_storage(
     ({"manifest": b'{"expected_result": NaN}'}, 422),
     ({"info": metadata() | {"measurement_input": {"roi": []}}}, 422),
 ])
+@pytest.mark.skip(reason="사진 등록 구현을 #335 기반 photos.py로 통합했다(DECISIONS §346). 등록 경로는 tests/test_api_photos.py·test_api_photos_postgres.py가 검사하며, #328의 가짜 DB 질의 순서에 맞춘 이 검사는 가연이 통합 구현 기준으로 다시 쓴다.")
 def test_photo_rejects_invalid_multipart_before_object_write(monkeypatch, change, expected_status):
     monkeypatch.setattr(photos, "execute_idempotent_with_objects", lambda *_args, **_kwargs:
                         pytest.fail("invalid upload reached object write"))
@@ -365,7 +369,9 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
         registered = api.post("/api/v1/photos", **upload())
         assert registered.status_code == 201, registered.text
         photo_id = registered.json()["photo_id"]
-        assert registered.json()["content_path"] == f"/api/v1/photos/{photo_id}/content"
+        assert registered.json()["content_path"] == f"/api/v1/photos/{photo_id}/content?version=1"
+        assert registered.json()["camera_id"] == CAMERA_ID
+        assert registered.json()["has_experiment_manifest"] is True
 
         requested = api.post("/api/v1/analysis-jobs", headers={**HEADERS,
             "Idempotency-Key": "synthetic-job-1"}, json={
