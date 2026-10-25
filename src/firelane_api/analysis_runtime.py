@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib
+import inspect
 import json
 import os
 import sys
@@ -93,7 +94,12 @@ def analyze_photo(
         raise AnalysisRuntimeError("dependency_unavailable") from None
     try:
         try:
-            preview = service.analyze(data, timeout=SEGMENTATION_TIMEOUT_SECONDS)
+            # dev의 tools/serve.py(진욱 공동 소유)에는 analyze의 timeout 인자가 없다. 그 인자는 가연의
+            # 후속 PR로 들어오고, 그 전에는 serve의 기본 한도(WORKER_TIMEOUT_SECONDS)로 묶인다.
+            if "timeout" in inspect.signature(service.analyze).parameters:
+                preview = service.analyze(data, timeout=SEGMENTATION_TIMEOUT_SECONDS)
+            else:
+                preview = service.analyze(data)
             if preview.get("source", {}).get("sha256") != hashlib.sha256(data).hexdigest():
                 raise AnalysisRuntimeError("internal_error")
             request = json.dumps(
