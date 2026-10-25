@@ -7,10 +7,12 @@ savepoint에서 실행하고 바로 되돌리므로 검사끼리 영향을 주�
 자료는 개수만 조회한다. real·simulation 두 스키마를 같은 기준으로 확인한다.
 대상 표는 api_request와 파일 저장 장부 storage_object(#251), 도로 상태 기준 표 4개
 (road_node·road_segment·vehicle_profile·road_status, #250), 경로 표 4개(control_session·
-route_query·route_candidate·route_segment, DECISIONS §336)다. 기준 표는 두 계정 모두 조회만
-허용하고 추가·수정·삭제는 거부해야 한다. 자료는 표 소유 계정으로 tools/db_load_roads.py가 넣는다.
+route_query·route_candidate·route_segment, DECISIONS §336)와 사진 분석 표다.
+도로 기하와 차량 기준 표는 두 계정 모두 조회만 허용한다. 자료는 표 소유 계정으로
+tools/db_load_roads.py가 넣는다. road_status는 API 계정의 분석 접수·게시 열만 수정할 수 있다.
 경로 표는 실행 계정만 추가할 수 있고 수정은 route_query의 계산 결과 열만, 삭제는 누구도 못 한다.
 경로 표의 추가 시험은 넣어 둔 도로·차량 행을 가리키므로 도로 넣기 뒤에 실행한다.
+사진 분석 표의 권한 시험은 WHERE false로 실제 행을 바꾸지 않는다.
 
 수정 권한은 열마다 따로 확인한다. 여러 열을 한 문장에서 수정하면 한 열의 권한이
 잘못 들어가도 다른 열의 권한 부족으로 거절되어 놓치기 때문이다.
@@ -178,18 +180,86 @@ ROAD_TABLE_PROBES = {
     ),
 }
 
+# 분석 접수와 성공 게시에 필요한 열만 API가 고칠 수 있다.
+ROAD_STATUS_COLUMNS = (
+    "road_segment_id", "vehicle_profile_id", "version", "latest_input_sequence",
+    "observation_state", "updated_at", "analysis_result_id",
+)
+ROAD_STATUS_UPDATABLE_COLUMNS = (
+    "version", "latest_input_sequence", "observation_state", "updated_at",
+    "analysis_result_id",
+)
+
+ANALYSIS_TABLES = ("photo", "analysis_config", "analysis_job", "analysis_result")
+ANALYSIS_INSERTABLE_TABLES = ("photo", "analysis_job", "analysis_result")
+ANALYSIS_JOB_COLUMNS = (
+    "id", "client_run_id", "requested_by", "photo_id", "road_segment_id", "config_id",
+    "vehicle_profile_id", "input_sequence", "publish_base_version", "status",
+    "requested_at", "started_at", "finished_at", "reason_code", "attempt_no",
+    "worker_id", "lease_until", "claim_token_hash",
+)
+ANALYSIS_JOB_UPDATABLE_COLUMNS = (
+    "status", "started_at", "finished_at", "reason_code", "attempt_no",
+    "worker_id", "lease_until", "claim_token_hash",
+)
+
 
 def road_table_checks(role_name: str, schema: str) -> list[tuple]:
-    """한 스키마의 도로 상태 기준 표 검사 목록. 두 계정 모두 조회만 허용한다."""
+    """도로 기준 표는 조회 전용, road_status는 API의 결과 열만 수정 가능."""
     checks: list[tuple] = []
     for name, (insert, assignment) in ROAD_TABLE_PROBES.items():
         table = f"{schema}.{name}"
         checks += [
             (f"{schema}.{name}_select", "allow", f"SELECT count(*) FROM {table}", None, False),
             (f"{schema}.{name}_insert", "deny", insert.format(t=table), None, False),
-            (f"{schema}.{name}_update", "deny", f"UPDATE {table} SET {assignment}", None, False),
             (f"{schema}.{name}_delete", "deny", f"DELETE FROM {table}", None, False),
         ]
+        if name != "road_status":
+            checks.append((f"{schema}.{name}_update", "deny",
+                           f"UPDATE {table} SET {assignment}", None, False))
+    for column in ROAD_STATUS_COLUMNS:
+        allowed = role_name == API_ROLE and column in ROAD_STATUS_UPDATABLE_COLUMNS
+        checks.append((
+            f"{schema}.road_status_update_{column}",
+            "allow_empty" if allowed else "deny",
+            f"UPDATE {schema}.road_status SET {column} = {column} WHERE false",
+            None, False,
+        ))
+    return checks
+
+
+def analysis_table_checks(role_name: str, schema: str) -> list[tuple]:
+    """새 기능 표의 INSERT와 열 단위 UPDATE를 빈 결과 집합으로 검증한다."""
+    checks: list[tuple] = []
+    is_api = role_name == API_ROLE
+    for name in ANALYSIS_TABLES:
+        table = f"{schema}.{name}"
+        checks.append((f"{schema}.{name}_select", "allow",
+                       f"SELECT count(*) FROM {table}", None, False))
+        if name == "analysis_config":
+            checks.append((f"{schema}.analysis_config_seed", "allow",
+                           f"SELECT 1 FROM {table} WHERE id = 'cfg-segformer-b0-corridor-v1'",
+                           None, False))
+        checks.append((
+            f"{schema}.{name}_insert",
+            "allow_empty" if is_api and name in ANALYSIS_INSERTABLE_TABLES else "deny",
+            f"INSERT INTO {table} (id) SELECT 'privilege-check' WHERE false",
+            None, False,
+        ))
+        if name == "analysis_job":
+            for column in ANALYSIS_JOB_COLUMNS:
+                allowed = is_api and column in ANALYSIS_JOB_UPDATABLE_COLUMNS
+                checks.append((
+                    f"{schema}.analysis_job_update_{column}",
+                    "allow_empty" if allowed else "deny",
+                    f"UPDATE {table} SET {column} = {column} WHERE false",
+                    None, False,
+                ))
+        else:
+            checks.append((f"{schema}.{name}_update", "deny",
+                           f"UPDATE {table} SET id = id WHERE false", None, False))
+        checks.append((f"{schema}.{name}_delete", "deny",
+                       f"DELETE FROM {table} WHERE false", None, False))
     return checks
 
 
@@ -225,7 +295,8 @@ ROUTE_TABLE_PROBES = {
         " SELECT %s, 1, r.id, 'forward', false, 0, 'review_required', 'no_observation'"
         " FROM (SELECT id FROM {s}.road_segment ORDER BY id LIMIT 1) r",
         ("route_candidate_id", "sequence_no", "road_segment_id", "direction", "snapshot_color",
-         "has_cctv", "road_status_version", "effective_passability", "analysis_state"),
+         "has_cctv", "road_status_version", "effective_passability", "analysis_state",
+         "analysis_result_id"),
     ),
 }
 # 실행 계정이 수정할 수 있는 열(계산 결과 확정·멈춘 계산 재시도, §336·§337). 나머지 열과 삭제는 거부한다.
@@ -277,6 +348,7 @@ def role_checks(role_name: str) -> list[tuple]:
         checks += storage_table_checks(role_name, schema)
         checks += road_table_checks(role_name, schema)
         checks += route_table_checks(role_name, schema)
+        checks += analysis_table_checks(role_name, schema)
 
     checks.append((
         "migration_history.select",
@@ -342,6 +414,8 @@ def check_role(role_name: str, password: str) -> tuple[int, int]:
                     result, rows = run_check(connection, statement, params, keep)
                     if expect == "allow":
                         ok = result == "ok" and rows == 1
+                    elif expect == "allow_empty":
+                        ok = result == "ok" and rows == 0
                     else:
                         ok = result == DENIED
                     shown = f"ok rows={rows}" if result == "ok" else result

@@ -77,10 +77,60 @@ def test_cursor_round_trip():
     assert roads.decode_cursor(roads.encode_cursor(value)) == value
 
 
-def test_status_item_refuses_states_without_their_evidence_tables():
+def test_status_item_keeps_missing_roads_unconfirmed():
     now = datetime.now(UTC)
     item = roads.status_item("s", "v", 0, "missing", now)
     assert item["effective_passability"] == "review_required" and item["ai_color"] is None
-    for state in ("current", "review_required"):
-        with pytest.raises(RuntimeError):
-            roads.status_item("s", "v", 1, state, now)
+    assert item["analysis_result_id"] is None and item["reason_code"] == "no_observation"
+    with pytest.raises(RuntimeError):
+        roads.status_item("s", "v", 0, "missing", now, analysis_result_id="result-a")
+
+
+@pytest.mark.parametrize(("color", "passability"), [
+    ("green", "passable"), ("yellow", "passable"), ("red", "impassable"),
+])
+def test_status_item_serializes_published_current_analysis(color, passability):
+    now = datetime.now(UTC)
+    captured = now - timedelta(minutes=3)
+    item = roads.status_item(
+        "road-a", "vehicle-a", 8, "current", now,
+        analysis_result_id="result-a", result_status="succeeded",
+        publication_status="published", ai_color=color,
+        raw_free_width_m=2.6, free_width_m=2.3, captured_at=captured,
+        result_vehicle_profile_id="vehicle-a", photo_road_segment_id="road-a",
+    )
+    assert item == {
+        "road_segment_id": "road-a", "vehicle_profile_id": "vehicle-a", "version": 8,
+        "observation_state": "current", "has_cctv": None,
+        "captured_at": captured.isoformat().replace("+00:00", "Z"),
+        "updated_at": now.isoformat().replace("+00:00", "Z"),
+        "analysis_result_id": "result-a", "ai_color": color,
+        "raw_free_width_m": 2.6, "free_width_m": 2.3,
+        "manual_judgment": None, "effective_passability": passability,
+        "reason_code": None,
+    }
+
+
+@pytest.mark.parametrize("override", [
+    {"analysis_result_id": None}, {"result_status": "failed"},
+    {"publication_status": "history_only"}, {"ai_color": None},
+    {"raw_free_width_m": float("nan")}, {"free_width_m": float("inf")},
+    {"result_vehicle_profile_id": "other-vehicle"},
+    {"photo_road_segment_id": "other-road"},
+])
+def test_status_item_refuses_current_without_matching_published_evidence(override):
+    now = datetime.now(UTC)
+    evidence = {
+        "analysis_result_id": "result-a", "result_status": "succeeded",
+        "publication_status": "published", "ai_color": "yellow",
+        "raw_free_width_m": 2.6, "free_width_m": 2.3,
+        "result_vehicle_profile_id": "vehicle-a", "photo_road_segment_id": "road-a",
+    }
+    with pytest.raises(RuntimeError):
+        roads.status_item("road-a", "vehicle-a", 1, "current", now, **(evidence | override))
+
+
+def test_status_item_refuses_unimplemented_review_state():
+    now = datetime.now(UTC)
+    with pytest.raises(RuntimeError):
+        roads.status_item("road-a", "vehicle-a", 1, "review_required", now)

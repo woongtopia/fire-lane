@@ -207,3 +207,20 @@ def test_model_and_python_configuration_are_not_shell_commands(tmp_path, monkeyp
     assert service.worker[0] == "C:/a path/python.exe"
     assert service.worker[1] == "-B"
     assert service.model_dir == (tmp_path / "model").resolve()
+
+
+def test_local_service_accepts_api_timeout_and_keeps_legacy_default(monkeypatch):
+    service = serve.LocalSegmentationService()
+    calls = []
+
+    class Worker:
+        def request(self, data, *, timeout):
+            calls.append((data, timeout))
+            return 0, json.dumps({"schema": segment_photo.SCHEMA}).encode()
+
+    monkeypatch.setattr(service, "check_ready", lambda: (True, "ready"))
+    service._analysis_worker = Worker()
+
+    assert service.analyze(b"photo", timeout=75)["schema"] == segment_photo.SCHEMA
+    assert service.analyze(b"photo")["schema"] == segment_photo.SCHEMA
+    assert calls == [(b"photo", 75), (b"photo", serve.WORKER_TIMEOUT_SECONDS)]

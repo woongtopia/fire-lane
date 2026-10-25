@@ -1,10 +1,8 @@
 """GET /api/v1/roads/status — 차량별 현재 도로 상태 조회(09 §4.1, #250 1단계, DECISIONS §315).
 GET /api/v1/road-graph — catalog가 가리키는 도로망 GeoJSON(09 §3.1, DECISIONS §336).
 
-지금은 분석 결과·사람 판단 표가 없어 모든 도로가 관측 없음(missing)이다. 응답은 명세의
-항목을 모두 담되 아직 만들 수 없는 값은 null이고, 통합 판단은 review_required다.
-임의의 초록·통행 가능을 만들지 않는다. has_cctv는 카메라 표가 생기기 전까지 null이다.
-분석 게시(#258)·사람 판단(#263)이 생기면 그 표를 읽어 같은 항목을 채운다.
+분석 결과가 게시된 도로는 그 결과와 사진을 조회해 현재 AI 상태를 보여 준다. 미관측
+도로는 review_required를 유지한다. 사람 판단 표와 카메라 표는 아직 없어 관련 값은 null이다.
 
 차량 ID와 도로 ID는 등록된 값만 받는다(없으면 422 invalid_input). 목록은 도로 ID 순서이며
 cursor는 마지막 도로 ID를 담은 불투명 문자열이다. 조회는 행을 만들거나 바꾸지 않는다.
@@ -17,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import math
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -64,26 +63,41 @@ def _utc(value: datetime) -> str:
 
 
 def status_item(road_segment_id: str, vehicle_profile_id: str, version: int,
-                observation_state: str, updated_at: datetime) -> dict[str, Any]:
-    """한 도로·차량 행을 명세 항목으로 만든다. 분석·판단 표가 생기기 전에는 missing만 해석한다."""
-    if observation_state != "missing":
-        # 지금 구조에는 이 상태를 뒷받침할 분석·판단 행이 없다. 근거 없는 값을 내보내지 않는다.
-        raise RuntimeError("observation state requires analysis tables that do not exist yet")
+                observation_state: str, updated_at: datetime,
+                analysis_result_id: str | None = None, result_status: str | None = None,
+                publication_status: str | None = None, ai_color: str | None = None,
+                raw_free_width_m: float | None = None, free_width_m: float | None = None,
+                captured_at: datetime | None = None,
+                result_vehicle_profile_id: str | None = None,
+                photo_road_segment_id: str | None = None) -> dict[str, Any]:
+    """현재본은 게시된 성공 결과만 해석하고, 근거가 어긋나면 통행 판정을 만들지 않는다."""
+    if observation_state == "current":
+        if (not analysis_result_id or result_status != "succeeded"
+                or publication_status != "published" or ai_color not in {"red", "yellow", "green"}
+                or raw_free_width_m is None or not math.isfinite(raw_free_width_m)
+                or free_width_m is None or not math.isfinite(free_width_m)
+                or result_vehicle_profile_id != vehicle_profile_id
+                or photo_road_segment_id != road_segment_id):
+            raise RuntimeError("current road status requires its published analysis result")
+    elif observation_state != "missing" or analysis_result_id is not None:
+        # 사람 판단과 검토 대기 상태는 해당 표·정책이 연결될 때 해석한다.
+        raise RuntimeError("road status cannot be interpreted without its evidence")
     return {
         "road_segment_id": road_segment_id,
         "vehicle_profile_id": vehicle_profile_id,
         "version": version,
         "observation_state": observation_state,
         "has_cctv": None,
-        "captured_at": None,
+        "captured_at": _utc(captured_at) if captured_at is not None else None,
         "updated_at": _utc(updated_at),
-        "analysis_result_id": None,
-        "ai_color": None,
-        "raw_free_width_m": None,
-        "free_width_m": None,
+        "analysis_result_id": analysis_result_id,
+        "ai_color": ai_color,
+        "raw_free_width_m": raw_free_width_m,
+        "free_width_m": free_width_m,
         "manual_judgment": None,
-        "effective_passability": "review_required",
-        "reason_code": "no_observation",
+        "effective_passability": ("impassable" if ai_color == "red" else "passable")
+            if observation_state == "current" else "review_required",
+        "reason_code": None if observation_state == "current" else "no_observation",
     }
 
 
@@ -113,18 +127,26 @@ def road_status(
             missing = [road for road in roads if road not in known]
             if missing:
                 raise _invalid("road_segment_id", f"등록되지 않은 도로 {len(missing)}개: {', '.join(missing[:5])}")
-        conditions = [sql.SQL("vehicle_profile_id = %s")]
+        conditions = [sql.SQL("s.vehicle_profile_id = %s")]
         params: list[Any] = [vehicle_profile_id]
         if roads:
-            conditions.append(sql.SQL("road_segment_id = ANY(%s)"))
+            conditions.append(sql.SQL("s.road_segment_id = ANY(%s)"))
             params.append(roads)
         if after is not None:
-            conditions.append(sql.SQL("road_segment_id > %s"))
+            conditions.append(sql.SQL("s.road_segment_id > %s"))
             params.append(after)
         rows = tx.execute(
-            sql.SQL("""SELECT road_segment_id, vehicle_profile_id, version, observation_state, updated_at
-                FROM {} WHERE {} ORDER BY road_segment_id LIMIT %s""").format(
-                tx.table("road_status"), sql.SQL(" AND ").join(conditions)),
+            sql.SQL("""SELECT s.road_segment_id, s.vehicle_profile_id, s.version,
+                    s.observation_state, s.updated_at, s.analysis_result_id,
+                    a.status, a.publication_status, a.color, a.raw_free_width_m,
+                    a.free_width_m, p.captured_at, a.vehicle_profile_id,
+                    p.road_segment_id
+                FROM {} AS s
+                LEFT JOIN {} AS a ON a.id = s.analysis_result_id
+                LEFT JOIN {} AS p ON p.id = a.photo_id
+                WHERE {} ORDER BY s.road_segment_id LIMIT %s""").format(
+                tx.table("road_status"), tx.table("analysis_result"), tx.table("photo"),
+                sql.SQL(" AND ").join(conditions)),
             (*params, limit + 1),
         ).fetchall()
         page = rows[:limit]
