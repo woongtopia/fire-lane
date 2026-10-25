@@ -198,6 +198,8 @@ export function createCctvAnalysis({container,photos,photoStore,getFeatures,getC
     controls();
   }
 
+  // 전역 Option 생성자는 부팅 검사(tools/web_boot_check.mjs)에 없다. document로 만든다.
+  const makeOption=(text,value)=>Object.assign(document.createElement("option"),{text,value});
   function updateRoads(){
     const catalog=photos.getCatalog?.(),group=catalog?.groups?.find(group=>group.siteId===cameraId);
     roadCandidates=cctvRoadCandidates({cameraId,catalog,features:getFeatures?.() || [],
@@ -206,11 +208,11 @@ export function createCctvAnalysis({container,photos,photoStore,getFeatures,getC
     if(roadId && !choices.some(road=>road.id===roadId)){
       const selected=roads.find(road=>road.id===roadId);if(selected) choices.push(selected);
     }
-    const placeholder=new Option(roadCandidates.kind==="loading"?"연결 도로 확인 중…":"지도에서 강조된 도로 중 선택", "");
+    const placeholder=makeOption(roadCandidates.kind==="loading"?"연결 도로 확인 중…":"지도에서 강조된 도로 중 선택", "");
     placeholder.disabled=true;nodes.road.replaceChildren(placeholder);
     for(const [index,road] of choices.entries()){
       const label=`${road.name}${choices.filter(candidate=>candidate.name===road.name).length>1?` · 후보 ${index+1}`:""}${road.referenceWidth?` · GIS 폭 ${road.referenceWidth.toFixed(2)}m`:" · 폭 미확인"}`;
-      nodes.road.add(new Option(label,road.id));
+      nodes.road.add(makeOption(label,road.id));
     }
     nodes.road.value=roadId || "";
     nodes.road.hidden=choices.length<=1;
@@ -247,7 +249,7 @@ export function createCctvAnalysis({container,photos,photoStore,getFeatures,getC
     if(id!==roadId){resetPhoto();roadId=id;nodes.file.value="";photoStore.setSelection(selection());}
     roadReason=reason;
     if(![...nodes.road.options].some(option=>option.value===id)){
-      const road=roads.find(road=>road.id===id);nodes.road.add(new Option(road.name,id));
+      const road=roads.find(road=>road.id===id);nodes.road.add(makeOption(road.name,id));
     }
     nodes.road.value=id;publishRoadSelection();controls();
     status("지도에 표시된 도로와 촬영 방향을 확인한 뒤 사진을 열어 주세요.");

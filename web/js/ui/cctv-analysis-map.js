@@ -10,7 +10,8 @@ const emptyFilter = () => ["==",["get","seg_uid"],""];
 export function createCctvAnalysisMap({map,getFeatures,isOdPicking=()=>false,
   onRoadPick=()=>false,onPickCancel=()=>{},keyTarget=globalThis.document}={}){
   let picking=false,destroyed=false,previousCursor="";
-  const before=map.getStyle().layers.find(layer=>["m-cctv-sign","od-dot","od-pin"].includes(layer.id))?.id;
+  // photo-road.js와 같은 선택적 호출. 부팅 검사의 가짜 map처럼 getStyle이 없으면 맨 위에 올린다.
+  const before=map.getStyle?.()?.layers?.find(layer=>["m-cctv-sign","od-dot","od-pin"].includes(layer.id))?.id;
   const gap=segWidth();
   // A gap leaves the original red/yellow/green road centre visible.
   for(const [index,id] of CCTV_ANALYSIS_ROAD_LAYERS.entries()){
