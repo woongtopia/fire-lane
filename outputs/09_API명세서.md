@@ -100,57 +100,50 @@
 
 2026-10-08 신규 설정은 passage_deduction_m=0.3과 yellow_upper_m=0.3을 각각 제공한다. 두 값은 차량 사이드미러를 고려한 단회 차감과 GIS 노랑 상한이라는 별도 항목이다. 제원의 미러 포함 범위와 함께 확인해 사이드미러를 중복 반영하지 않는다. 변경은 새 config_id로 발행하며 기존 설정·결과·경로 근거를 소급 변경하지 않는다. 아래 cfg-001은 이 신규 기준을 설명하는 예시 ID다.
 
-### 3.2 POST /photos
+### 3.2 POST /photos — 사진 등록 (현장 사진과 3D 가상 장면 사진)
 
-현재 연결된 3D 저장 사진은 `simulation` 데이터셋에 `multipart/form-data`의 `file`(PNG), `metadata`(JSON 문자열), `experiment_manifest`(JSON 파일) 세 필드로 등록한다. 세 필드 모두 필수다. 파일의 실제 PNG 내용과 설정된 크기 상한을 검사하며, manifest는 JSON 객체 형식을 확인해 사진과 별도 객체로 저장한다. 실제 CCTV 연속 영상 수신과 `field_photo`·`saved_video_frame` 등록은 이 3D 최소 API 범위 밖이다.
+2026-10-25 통합(DECISIONS §346). 현장 사진·저장 영상 프레임은 `X-Dataset-Id: real`에, 3D 가상 장면 사진은 `X-Dataset-Id: simulation`에 등록한다. 요청은 `multipart/form-data`이며 `file`(JPEG·PNG·WebP, 3D는 PNG만)과 `metadata`(JSON 문자열)가 필수고, 3D 사진은 `experiment_manifest`(JSON 파일)를 함께 보낸다. 현장 사진에 manifest를 보내면 422다.
 
 | metadata 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
-| road_segment_id | string | 예 | 적재된 도로 ID |
-| camera_id | null | 예 | 현재 3D 등록은 null |
-| source_kind | string | 예 | 현재 3D 등록은 simulation |
-| captured_at | UTC string 또는 null | 예 | 촬영 시각 |
-| masking_status | string | 예 | 현재 3D 등록은 not_required |
+| road_segment_id | string | 예 | 같은 데이터셋의 road_segment ID(기존 seg_uid) |
+| camera_id | string 또는 null | 3D는 예 | `web/data/cctv.geojson`의 cctv_site_id. GIS 사진 조회가 이 값으로 묶으므로 3D 사진은 반드시 보낸다. 현장 사진은 생략 가능 |
+| source_kind | string | 아니요 | field_photo(기본) / saved_video_frame / simulation. 데이터셋과 일치해야 한다 |
+| label | string | 아니요 | 설명, 최대 2,000자. 생략하면 빈 문자열 |
+| captured_at | UTC string 또는 null | 아니요 | 촬영 시각 |
+| captured_date | YYYY-MM-DD 또는 null | 아니요 | 날짜만 알 때. captured_at과 날짜가 같아야 한다 |
+| masking_status | string | 예 | masked / not_required. 3D 사진은 not_required |
 | privacy_review_ref | string | 예 | 사전 마스킹·비식별 검토의 확인 근거 |
-| scenario_id | string | 예 | 시나리오 ID |
-| scene_version | string | 예 | 장면 버전 |
+| source_photo_ref | string 또는 null | 아니요 | 기존 배포 사진 수정의 원본 참조(현장 사진만). 최초 등록 뒤 불변 |
+| scenario_id | string | 3D는 예 | 3D 시나리오 ID. 현장 사진에는 넣지 않는다 |
+| scene_version | string | 3D는 예 | 3D 장면 버전. 현장 사진에는 넣지 않는다 |
 
-experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건·기대 결과의 근거를 담는다. 서버는 JSON 객체 여부만 검사해 별도 저장 키를 발급하며, 분석 실행은 이 manifest나 기대 결과를 입력으로 읽지 않는다.
+experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건·기대 결과의 근거를 담는다. 서버는 JSON 객체 여부만 검사해 별도 객체로 저장하고, 분석(§3.3)은 manifest의 기대값을 읽지 않는다. 기대값은 평가 때 결과와 대조하는 자료다.
 
-metadata 예시:
+3D 사진 metadata 예시:
 
 ```json
 {
-  "road_segment_id": "road-001",
-  "camera_id": null,
+  "road_segment_id": "DM-192892-283592-W4QT",
+  "camera_id": "CCTV-46d1bd3bd3915152b3c79e1ca8087a76",
   "source_kind": "simulation",
-  "captured_at": "2026-10-23T01:00:00Z",
+  "captured_at": "2026-10-27T00:10:00Z",
   "masking_status": "not_required",
   "privacy_review_ref": "simulation-reviewed-001",
-  "scenario_id": "scene-001",
-  "scene_version": "capture-001"
+  "scenario_id": "scene-blocked-01",
+  "scene_version": "capture-20261027001000"
 }
 ```
 
-201 응답:
+201 응답은 §3.2a의 사진 항목과 같다. `content_path`는 `/api/v1/photos/{photo_id}/content?version=1`이고 `has_experiment_manifest`는 3D 사진이면 true다. 마스킹 근거 확인 → 비공개 객체 저장·존재 확인 → PostgreSQL `photo`·`photo_revision` 등록 뒤에만 201을 반환하며, 재전송 키가 같은 요청은 기존 결과를 돌려준다. 도로 ID가 없으면 422, 데이터셋이 source_kind와 다르면 422, CCTV 대장에 없는 camera_id는 422다.
 
-```json
-{
-  "photo_id": "photo-001",
-  "road_segment_id": "road-001",
-  "camera_id": null,
-  "source_kind": "simulation",
-  "captured_at": "2026-10-23T01:00:00Z",
-  "received_at": "2026-10-23T01:01:00Z",
-  "masking_status": "not_required",
-  "storage_status": "available",
-  "content_path": "/api/v1/photos/photo-001/content"
-}
-```
+### 3.2a 사진 조회·수정과 버전
 
-현재 API는 `simulation` 데이터셋과 위 8개 metadata 필드만 받는다. 다른 데이터셋·값·추가 필드는 422다. 마스킹 근거 확인과 객체 저장·존재 확인, DB 등록 뒤에만 201을 반환한다. 근거 검증기가 없으면 409 `policy_unresolved`다. 중간 실패는 재전송 키로 복구하고 남은 객체는 삭제/정리 기록을 남긴다. 파일 이름·사용자 제공 경로·외부 URL로 서버 파일이나 객체를 임의로 지정할 수 없다.
+`GET /photos?camera_id=...&limit=50&cursor=...`는 현재 사진을 photo_id 순서의 `{items, next_cursor}`로 반환한다. camera_id를 생략하면 권한 있는 데이터셋 전체다. GIS 화면은 CCTV를 눌렀을 때 이 조회로 그 CCTV의 사진을 가져온다.
 
-응답의 `content_path`는 등록 사진을 가리키는 서버 경로 문자열이다. `GET /photos/{photo_id}`와 `GET .../content`는 후속 조회 API이며 현재 3D 최소 범위에는 포함되지 않는다. 사진 저장 상태가 `available`이 아니면 새 분석을 금지한다. 브라우저·분석 PC에 생긴 복사본까지 삭제된 것으로 주장하지 않는다.
+`GET /photos/{photo_id}`는 현재 사진 항목을, `GET /photos/{photo_id}/content?version=N`은 파일을 돌려준다. version이 현재와 다르면 409(version_conflict)다. 사진 항목은 photo_id·version·road_segment_id·camera_id·source_kind·label·captured_at·captured_date·received_at·updated_at·media_type·size_bytes·sha256·image_width·image_height·image_orientation·reference_width_m·masking_status·privacy_review_ref·storage_status·retention_until·source_photo_ref·scenario_id·scene_version·has_experiment_manifest·content_path를 담는다. 객체 키와 작성 주체는 내보내지 않는다.
+
+`PUT /photos/{photo_id}`는 multipart metadata에 §3.2 필드와 필수 양의 정수 `expected_version`을 받고 파일은 선택이다. 현재 version과 다르면 409다. 파일을 바꾸면 새 객체 키로 저장하고 이전 파일·revision은 덮어쓰지 않으며, 설명·촬영일만 바꿔도 새 revision을 남긴다. source_kind와 3D 사진의 scenario_id·scene_version·manifest는 바꿀 수 없다. 파일 등록·교체 시점부터 5일 뒤를 retention_until에 기록하고 메타데이터만 수정하면 기한을 연장하지 않는다(PRD §6). 기간 만료의 자동 파기는 아직 구현 전이다.
 
 ### 3.3 POST /analysis-jobs
 

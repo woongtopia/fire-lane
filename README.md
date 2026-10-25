@@ -135,7 +135,7 @@ uv run python tools/serve.py        # 캐시 없는 개발 서버
 
 ### 공통 API 로컬 실행과 확인
 
-공통 API는 기능 담당자가 같은 인증·오류·저장 규칙을 재사용하는 기반이다. 현재 제공하는 실제 주소는 `GET /api/v1/health`, 차량별 도로 상태 조회 `GET /api/v1/roads/status?vehicle_profile_id=...`, catalog·관제 세션·경로 라우터와 사진 등록 `POST /api/v1/photos`, 분석 접수 `POST /api/v1/analysis-jobs`, 작업 조회 `GET /api/v1/analysis-jobs/{job_id}`다. 사진 분석에는 최신 DB 마이그레이션·사진 저장 설정과 `api-ai` 이미지의 SegFormer 모델 연결이 필요하다. 경로 기능은 아래 준비 단계이며 실제 도로/저장 어댑터가 연결되지 않으면 503이다. 3D 촬영과 로컬 사진 AI 데모용 `tools/serve.py`는 공통 API와 별도로 실행한다.
+공통 API는 기능 담당자가 같은 인증·오류·저장 규칙을 재사용하는 기반이다. 현재 제공하는 실제 주소는 `GET /api/v1/health`, 차량별 도로 상태 조회 `GET /api/v1/roads/status?vehicle_profile_id=...`, catalog·관제 세션·경로 라우터와 사진 등록·조회·수정 `POST/GET/PUT /api/v1/photos`(현장 사진은 real, 3D 가상 장면 사진은 simulation 데이터셋), 분석 접수 `POST /api/v1/analysis-jobs`, 작업 조회 `GET /api/v1/analysis-jobs/{job_id}`다. 사진 분석에는 최신 DB 마이그레이션·사진 저장 설정과 `api-ai` 이미지의 SegFormer 모델 연결이 필요하다. 경로 기능은 아래 준비 단계이며 실제 도로/저장 어댑터가 연결되지 않으면 503이다. 3D 촬영과 로컬 사진 AI 데모용 `tools/serve.py`는 공통 API와 별도로 실행한다.
 
 먼저 위 의존성을 설치하고 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)의 기존 DB·계정·마이그레이션을 준비한다. 운영자가 제공한 토큰 설정을 Git에서 제외되는 `.secrets/api_tokens.json`에 UTF-8로 둔다. 최상위 구조는 `{"tokens": [...]}`이고 목록의 각 항목은 다음 값을 가진다.
 

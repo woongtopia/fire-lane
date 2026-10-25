@@ -30,7 +30,8 @@ from tests.test_api_postgres import (
     pg_database,  # noqa: F401 — 공유 fixture는 이 모듈 범위에서 독립 DB 스키마를 만든다.
 )
 
-PHOTO_TABLES = ("photo_analysis_job", "photo_revision", "photo")
+# 통합 마이그레이션(DECISIONS §346)의 사진·분석 표. FK 순서대로 비운다.
+PHOTO_TABLES = ("analysis_result", "analysis_job", "photo_revision", "photo")
 PHOTO_MIGRATIONS = ("c3d4e5f6a7b8_create_photo_and_analysis_tables.py",)
 
 
