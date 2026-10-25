@@ -9541,7 +9541,7 @@ DB의 도로 기준 자료는 10/22 오후의 발행 파일로 넣었다. 같은
 
 현재 `tools/serve.py`의 같은 출처 로컬 AI 실행 범위이며 사진·분석 결과의 DB·S3 저장, 정식 사진/분석 API·공통 경로 저장 API 연결, main 배포는 수행하지 않았다. 저장 기능은 이가연·우지혜, 공통 DB 적용·운영은 김재웅의 역할을 유지한다. 원격 이슈·PR·커밋·푸시·병합·배포도 이번 요청으로 수행하지 않았다. 실행 안내는 `web/README.md`의 기존 GIS 연결 절을 따른다.
 
-강제자 — `tests/web_uploaded_photo_store.test.mjs`·`tests/web_cctv_analysis.test.mjs`(첨부 사진 저장소 대체와 분석 UI의 Node 검사). 실제 모델 추론과 정식 사진·분석 API 저장은 검사 밖이다.
+강제자 — UI 코드와 함께 들어오는 Node 검사 web_uploaded_photo_store·web_cctv_analysis(첨부 사진 저장소 대체와 분석 UI). 2026-10-24 문서·CI를 먼저 dev에 넣고 UI 코드는 별도 PR로 분리했으므로(§345) 그 PR 병합 전까지 이 검사는 dev에 없다. 실제 모델 추론과 정식 사진·분석 API 저장은 검사 밖이다.
 
 ## 340. CCTV 선택에서 연결 도로를 자동 표시하고 지도에서 바꾼다
 
@@ -9555,7 +9555,7 @@ DB의 도로 기준 자료는 10/22 오후의 발행 파일로 넣었다. 같은
 
 검증 — 새 UI·지도 선택과 기존 CCTV 사진·경로 목록·OD·지도 평가·강조·진입 분리 관련 Node 236개가 모두 통과했고 JavaScript 그래프 70모듈·194참조의 순환·미해결 import는 0이다. 실제 Chrome에서 장동로43번길 서쪽 골목 CCTV 마커 클릭만으로 도로 자동 선택·사진 입력 활성·외곽선 필터를 확인했다. 수동 도로 선택·영역 숫자 입력 없이 실제 AI 사진 두 장은 빨강 602.550m·10구간 우회에서 초록 192.492m·3구간으로 바뀌었고 대상 도로 제외/포함·경로 기하 변경을 확인했다. 사전 지정한 OD와 차량 2.41m는 유지했다. 등록 복수·미등록·후보 없음의 실제 지도 선택, Esc와 다른 CCTV 전환 취소도 확인했다. JavaScript·지도 스타일 오류·외부 POST는 0건이다. 증거는 OS 임시 폴더의 `index-auto-road-result.json`·`index-road-choices-result.json`과 전후 화면에 남겼다. 같은 사진·수동 영역을 사용한 로컬 연결 검증이며 현장 정확도·DB 저장·배포 완료로 확대하지 않는다. 커밋·푸시·원격 게시·배포는 수행하지 않았다.
 
-강제자 — `tests/web_cctv_analysis_map.test.mjs`·`tests/web_cctv_analysis.test.mjs`(연결 도로 자동 선택·지도 선택·외곽선 Node 검사). 미등록 CCTV의 실제 촬영 방향·도로 대응 검증은 검사 밖이다.
+강제자 — UI 코드와 함께 들어오는 Node 검사 web_cctv_analysis_map·web_cctv_analysis(연결 도로 자동 선택·지도 선택·외곽선). UI PR 병합 전까지 dev에 없다(§345). 미등록 CCTV의 실제 촬영 방향·도로 대응 검증은 검사 밖이다.
 
 ## 341. 최종 관제 화면은 신고 후 GCTV 사진 분석과 사람 판단 재계산으로 고정한다
 
@@ -9622,3 +9622,19 @@ PLAN은 §1 앞에 이 조정을 적고 #96·#99·#108과 자료 확인 항목 #
 검증 — 문서 변경만 수행했고 코드·테스트·설정은 바꾸지 않았다. CONNECT의 주소·포트·역할·ID 형식·라우트 목록은 `docker-compose.yml`·`infra/web/default.conf`·`src/contracts/api_v1.py`·`src/firelane_api/features/*.py`·`web/data/segments.geojson`·`web/data/cctv.geojson`·`scene3d/cctv/analysis-input.js`에서 읽어 대조했다. 커밋·푸시·이슈 게시는 수행하지 않았다.
 
 강제자 없음 — 사유: 기본값으로 진행했는지와 PR의 가정 표 유무를 확인하는 자동 검사는 없다. `docs/CONNECT.md`의 존재는 `tests/test_reproducibility.py`의 docs 허용 목록에 2026-10-24 추가해 정본 네 문서·ROI_PROGRESS와 같은 자리에서 관리한다. CONNECT.md의 값이 실물과 맞는지도 `tools/refcheck.py`·`doc_fsck.py`의 현재 범위 밖이며, 그 검사에 넣을지는 문서 분할 작업과 함께 검토한다.
+
+## 345. 문서·CI와 UI 코드를 나눠 dev에 넣고, 인프라 검사 파일의 담당을 재웅으로 명시한다
+
+> 2026-10-24
+
+2026-10-24. part/infra에는 10월 23일 하루 동안 CCTV 첨부 사진 분석 UI(27개 파일, 가연·지혜 소유 경로), CI 트리거 정리(§342), 범위 축소 문서와 CONNECT(§343·§344)가 한 브랜치에 쌓였고 그대로 올린 PR #338은 승인 검사가 가연·지혜·진욱 세 사람의 승인을 요구했다. 사용자는 문서·CI는 승인 대기 없이 먼저 dev에 넣고 UI 코드는 담당자 승인을 받아 나중에 넣기로 정했다. 승인 검사는 PR의 변경 파일마다 CODEOWNERS의 외부 담당자를 더하므로, 재웅 단독 소유 파일만 담은 PR은 승인자가 없다.
+
+둘로 나눴다. 첫째, `.github/CODEOWNERS`에 `docs/CONNECT.md`와 UI PR에서 들어올 web/cctv-analysis-regions.json의 명시 담당을 두고 인프라가 만들고 유지하는 `tests/test_guards.py`·`tests/test_pr_conflict_workflow.py`·`tests/test_reproducibility.py`·`tests/test_stage_dev_pages.py`·`tools/ship.py`·`tools/stage_dev_pages.py`를 재웅 단독 담당으로 옮겼다. 승인 검사가 CODEOWNERS를 base(dev)에서 읽으므로 이 변경을 먼저 병합한다. 둘째, dev에서 새 브랜치를 내고 part/infra의 문서(AGENTS·README·PRD·PLAN·MASTER·DECISIONS·CONNECT·outputs 5개)와 CI(workflow 2개·test_guards·test_pr_conflict_workflow·ship.py·workflow.html)·`tests/test_reproducibility.py`만 가져왔다. UI 코드와 그 테스트, `web/README.md`, `tools/estimate_photo_width.mjs`, `tools/stage_dev_pages.py`는 PR #338에 남겨 가연·지혜 승인 뒤 넣는다.
+
+문서만 먼저 넣으면서 둘을 손봤다. README·MASTER의 web/js 모듈 수는 UI 파일 3개가 빠진 dev 실물에 맞춰 68로 두었고 UI PR이 71로 올린다. §339·§340의 강제자 줄은 아직 dev에 없는 테스트 파일을 경로 표기로 가리키지 않도록 이름만 적었다. §338~§341은 UI 코드보다 먼저 dev에 들어가는 결정 기록이며 그 코드의 존재를 뜻하지 않는다.
+
+기각한 것은 승인 검사가 빨간 채로 관리자 권한으로 병합하는 방법이다. §283에서 정한 담당자 승인 정책을 스스로 깨는 것이라 택하지 않았다. 가연·지혜 승인을 받아 #338을 그대로 넣는 방법은 사용자가 승인 대기를 피하려 해 택하지 않았다.
+
+검증 — CODEOWNERS 변경은 `tests/test_ownership.py` 전 함수를 pytest 대역으로 직접 호출해 통과했고 새 경로 5개의 담당·매치 패턴을 `owned_paths.resolve_paths`로 확인했다. 문서 분리본은 `tests/test_doc_style.py` 6개·`tests/test_reproducibility.py` 문서 검사 3개를 같은 방식으로 호출하고 문서의 경로 표기가 분리본 트리에 있는지 대조했다. pytest 전체와 refcheck·doc_fsck·docnum_check는 두 PR의 CI에서 확인한다.
+
+강제자 — `tools/dev_review_check.cjs`(변경 파일별 외부 담당자 승인)와 `tests/test_ownership.py`(CODEOWNERS 구조). 문서가 UI 코드보다 먼저 들어간 상태를 추적하는 자동 검사는 없으며 PR #338 병합으로 해소한다.
