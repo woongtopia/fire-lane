@@ -77,7 +77,8 @@ ROUTE_MIGRATION = "1196c86d82e2_create_route_query_tables.py"
 RETRY_MIGRATION = "0d7afd4c24c8_grant_route_retry_count.py"
 ROUTE_TABLES = ("route_segment", "route_candidate", "route_query", "control_session")
 PHOTO_MIGRATION = "c3d4e5f6a7b8_create_photo_and_analysis_tables.py"
-PHOTO_TABLES = ("analysis_result", "analysis_job", "photo")
+# photo_revision이 photo를 참조하므로 한 TRUNCATE 문장에 함께 둔다(DECISIONS §346).
+PHOTO_TABLES = ("analysis_result", "analysis_job", "photo_revision", "photo")
 
 
 @dataclass(frozen=True)

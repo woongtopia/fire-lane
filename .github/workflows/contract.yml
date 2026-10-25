@@ -265,7 +265,7 @@ jobs:
           FIRELANE_API_TEST_ADMIN_DSN: postgresql://firelane_admin:synthetic-ci-admin-only@127.0.0.1:5432/firelane_api_test_ci
           FIRELANE_API_TEST_API_DSN: postgresql://firelane_api:synthetic-ci-api-only@127.0.0.1:5432/firelane_api_test_ci
           FIRELANE_API_TEST_READONLY_DSN: postgresql://firelane_readonly:synthetic-ci-readonly-only@127.0.0.1:5432/firelane_api_test_ci
-        run: uv run pytest tests/test_api_postgres.py tests/test_api_photo_analysis.py tests/test_api_navigation_photo_db.py -q
+        run: uv run pytest tests/test_api_postgres.py tests/test_api_photos_postgres.py tests/test_api_photo_analysis.py tests/test_api_navigation_photo_db.py -q
 
   # ── CODEOWNERS의 !strict 경로. 소유자 수와는 별개다 ──────────
   contract-strict:
