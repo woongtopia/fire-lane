@@ -212,6 +212,9 @@ def test_no_fifth_doc():
         #   GitHub 이 PR 화면에 자동으로 채워 넣는 폼이고, 내용의 정본은
         #   MASTER §12 다. 강제자는 tools/pr_body_check.py 가 따로 든다.
         ".github/pull_request_template.md",
+        # 2026-10-25 사용자 결정: 실험 기록 agent. 규약 정본이 아니라 Claude Code가 호출하는
+        #   실행 절차다. 기록 형식의 정본은 이슈 #350·07 §5이고 이 파일은 그 절차를 옮긴 것이다.
+        ".claude/agents/experiment-recorder.md",
     }
     # ★ 백업·캐시는 저장소 내용이 아니다. `.gitignore` 가 이미 빼는 것들이고
     #   여기서도 같은 선을 긋는다 — 안 그러면 배포 스크립트가 만든
