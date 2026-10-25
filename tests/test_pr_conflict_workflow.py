@@ -20,7 +20,11 @@ def test_conflicts_are_detected_when_normal_pr_ci_cannot_run():
     events = doc["on"]
     assert {"opened", "synchronize", "reopened", "edited", "closed"} <= set(
         events["pull_request_target"]["types"])
-    assert {"main", "dev", "part/**"} <= set(events["push"]["branches"])
+    # push는 PR base가 움직이는 main·dev만 본다. 파트 push는 열린 PR의
+    # synchronize가 같은 확인을 돌리므로 중복이었다(DECISIONS §342).
+    assert set(events["push"]["branches"]) == {"main", "dev"}
+    assert {"main", "dev", "part/**", "feat/**"} <= set(
+        events["pull_request_target"]["branches"])
     assert "workflow_dispatch" in events
 
 

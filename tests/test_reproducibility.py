@@ -178,7 +178,8 @@ def test_no_fifth_doc():
     # 2026-09-22 사용자 요청: ROI_PROGRESS는 개발 이어쓰기 기록이다.
     # 제품·계약 정본 네 문서는 그대로 두고 이 기록 파일만 별도로 허용한다.
     canonical = {"MASTER.md", "PLAN.md", "DECISIONS.md", "PRD.md"}
-    allowed = canonical | {"ROI_PROGRESS.md"}
+    # 2026-10-24 사용자 결정: CONNECT는 파트 연결 주소·ID·기본값 한 장이다(DECISIONS §344).
+    allowed = canonical | {"ROI_PROGRESS.md", "CONNECT.md"}
     extra = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs").rglob("*.md")
                    if p.name not in allowed or p.parent != ROOT / "docs")
     assert not extra, (
