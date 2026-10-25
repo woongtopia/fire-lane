@@ -369,6 +369,8 @@ def test_web_uses_stable_segment_key():
         "ui/roi-photo.js",          # 사진·선택 도형 조인; 화면에는 도로명·길이 표시
         "ui/cctv-photo-support.js", # 사진 연결 구간과 도로 원자료 조인; 도로명·길이 표시
         "layers/photo-road.js",    # 사진에 연결된 도로를 안정 키 필터로 강조
+        "ui/cctv-analysis-map.js",  # CCTV 분석 대상 도로를 같은 안정 키 필터로 강조·클릭 연결; 화면 문자열 없음 (DECISIONS §338)
+        "ui/cctv-analysis.js",      # CCTV 사진의 연결 도로 후보·사진 조인에 안정 키 사용; 화면에는 도로명·GIS 폭 표시 (DECISIONS §338)
         "layers/junction-display.js",  # 검토한 교차부 표시 면을 원본 결측 구간에 조인
         "demo/controller.js",       # 시연 목적지 확대 범위의 구간 선택
         "demo/route-comparison.js", # 호버 구간 갱신과 사진 분석 결과 조회
