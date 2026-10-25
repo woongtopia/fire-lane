@@ -1,0 +1,495 @@
+"""Three saved-photo API routes with synthetic uploads and no database or AI model."""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+from psycopg import sql
+
+from firelane_api.analysis_runtime import WidthEstimate
+from firelane_api.app import create_app
+from firelane_api.auth import TokenRegistry, resolve_context
+from firelane_api.features import analysis_jobs, photos
+from firelane_api.idempotency import PostgresIdempotencyExecutor, ScopedTransaction
+from firelane_api.photo_analysis_service import (
+    CONFIG_ID,
+    VEHICLE_ID,
+    PhotoAnalysisService,
+    classify_width,
+)
+from firelane_api.reads import PostgresReadExecutor
+from firelane_api.storage import ObjectStorage
+from firelane_api.testing import MemoryObjectStore
+
+pytest_plugins = ("tests.test_api_postgres",)
+
+TOKEN = "synthetic-photo-analysis-token"
+HEADERS = {
+    "Authorization": f"Bearer {TOKEN}",
+    "X-Dataset-Id": "simulation",
+    "Idempotency-Key": "synthetic-request-1",
+}
+NOW = datetime(2026, 10, 23, 1, 2, 3, tzinfo=UTC)
+PHOTO_ID = "photo-synthetic"
+CAMERA_ID = "CCTV-synthetic"
+RUN_ID = "3d-run-synthetic"
+ROAD_ID = "DM-synthetic"
+
+
+def client(**dependencies) -> TestClient:
+    registry = TokenRegistry.from_config({"tokens": [{
+        "token_id": TOKEN, "actor_id": "synthetic-operator", "role": "operator",
+        "token_sha256": hashlib.sha256(TOKEN.encode()).hexdigest(),
+        "datasets": ["simulation", "real"],
+        "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
+    }]})
+    dependencies.setdefault("photo_camera_ids", frozenset({CAMERA_ID}))
+    return TestClient(create_app(token_registry=registry, **dependencies))
+
+
+def image_bytes(fmt: str = "PNG") -> bytes:
+    output = io.BytesIO()
+    Image.new("RGB", (8, 6), (20, 40, 60)).save(output, format=fmt)
+    return output.getvalue()
+
+
+def metadata() -> dict:
+    return {
+        "road_segment_id": ROAD_ID, "camera_id": CAMERA_ID, "source_kind": "simulation",
+        "captured_at": "2026-10-23T01:00:00Z", "masking_status": "not_required",
+        "privacy_review_ref": "synthetic-reviewed", "scenario_id": "scene-test",
+        "scene_version": "capture-v1",
+    }
+
+
+def upload(*, photo: bytes | None = None, manifest: bytes = b'{"expected_result":{"color":"red"}}',
+           info: dict | None = None) -> dict:
+    return {
+        "data": {"metadata": json.dumps(metadata() if info is None else info)},
+        "files": {
+            "file": ("capture.png", image_bytes() if photo is None else photo, "image/png"),
+            "experiment_manifest": ("experiment_manifest.json", manifest, "application/json"),
+        },
+        "headers": HEADERS,
+    }
+
+
+class Cursor:
+    def __init__(self, row):
+        self.row = row
+
+    def fetchone(self):
+        return self.row
+
+
+class PhotoTransaction:
+    def __init__(self):
+        self.calls = []
+
+    @staticmethod
+    def table(name):
+        return sql.Identifier("simulation", name)
+
+    def execute(self, query, params):
+        rendered = query.as_string()
+        self.calls.append((rendered, params))
+        if 'SELECT 1 FROM "simulation"."road_segment"' in rendered:
+            return Cursor((1,))
+        if 'INSERT INTO "simulation"."photo"' in rendered:
+            return Cursor((NOW,))
+        raise AssertionError(f"unexpected photo query: {rendered}")
+
+
+def object_storage(verified=None):
+    def verify(context, status, ref):
+        if verified is not None:
+            verified.append((context.dataset_id, status, ref))
+        return status == "not_required" and ref == "synthetic-reviewed"
+
+    return ObjectStorage(
+        store=MemoryObjectStore(), connection_factory=lambda: None,
+        max_bytes={"photo": 64 * 1024, "manifest": 64 * 1024},
+        privacy_verifier=verify,
+    )
+
+
+@pytest.mark.skip(reason="사진 등록 구현을 #335 기반 photos.py로 통합했다(DECISIONS §346). 등록 경로는 tests/test_api_photos.py·test_api_photos_postgres.py가 검사하며, #328의 가짜 DB 질의 순서에 맞춘 이 검사는 가연이 통합 구현 기준으로 다시 쓴다.")
+def test_photo_route_validates_upload_and_passes_both_objects_to_common_storage(monkeypatch):
+    verified, recorded = [], {}
+    tx = PhotoTransaction()
+
+    def save(_request, *, payload, objects, action):
+        recorded.update(payload=payload, objects=objects)
+
+        class Writer:
+            def put(self, name):
+                recorded.setdefault("stored", []).append(name)
+                prepared = objects[name]
+                return SimpleNamespace(
+                    object_key=f"simulation/{prepared.kind}/" + "a" * 32,
+                    object_version_id=None, media_type=prepared.media_type,
+                    size_bytes=prepared.size_bytes, sha256=prepared.sha256,
+                )
+
+        return action(tx, Writer())
+
+    monkeypatch.setattr(photos, "execute_idempotent_with_objects", save)
+    response = client(object_storage=object_storage(verified)).post("/api/v1/photos", **upload())
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert set(body) == {
+        "photo_id", "road_segment_id", "camera_id", "source_kind", "captured_at",
+        "received_at", "masking_status", "storage_status", "content_path",
+    }
+    assert {key: body[key] for key in ("road_segment_id", "camera_id", "source_kind",
+                                        "captured_at", "masking_status")} == {
+        key: metadata()[key] for key in ("road_segment_id", "camera_id", "source_kind",
+                                     "captured_at", "masking_status")
+    }
+    assert body["storage_status"] == "available"
+    assert body["content_path"] == f'/api/v1/photos/{body["photo_id"]}/content'
+    assert body["received_at"] == "2026-10-23T01:02:03Z"
+    assert verified == [("simulation", "not_required", "synthetic-reviewed")]
+    assert recorded["payload"]["road_segment_id"] == ROAD_ID
+    assert recorded["objects"]["file"].media_type == "image/png"
+    assert recorded["objects"]["experiment_manifest"].kind == "manifest"
+    assert recorded["stored"] == ["file", "experiment_manifest"]
+    assert "expected_result" not in recorded["payload"]
+    assert len(tx.calls) == 2
+
+
+@pytest.mark.parametrize(("change", "expected_status"), [
+    ({"photo": image_bytes("JPEG")}, 415),
+    ({"manifest": b'{"expected_result": NaN}'}, 422),
+    ({"info": metadata() | {"measurement_input": {"roi": []}}}, 422),
+])
+@pytest.mark.skip(reason="사진 등록 구현을 #335 기반 photos.py로 통합했다(DECISIONS §346). 등록 경로는 tests/test_api_photos.py·test_api_photos_postgres.py가 검사하며, #328의 가짜 DB 질의 순서에 맞춘 이 검사는 가연이 통합 구현 기준으로 다시 쓴다.")
+def test_photo_rejects_invalid_multipart_before_object_write(monkeypatch, change, expected_status):
+    monkeypatch.setattr(photos, "execute_idempotent_with_objects", lambda *_args, **_kwargs:
+                        pytest.fail("invalid upload reached object write"))
+    response = client(object_storage=object_storage()).post("/api/v1/photos", **upload(**change))
+    assert response.status_code == expected_status
+
+
+class QueueTransaction:
+    def __init__(self):
+        self.calls = []
+        self.rows = iter([
+            (ROAD_ID, "available", "simulation"), (0.3, 0.3), (2.5,),
+            None, (0, 0), None, (0,), (NOW,), None,
+        ])
+        self.context = None
+
+    @staticmethod
+    def table(name):
+        return sql.Identifier("simulation", name)
+
+    def execute(self, query, params=()):
+        self.calls.append((query.as_string(), params))
+        return Cursor(next(self.rows))
+
+
+class JobTransaction:
+    def __init__(self):
+        self.row = None
+        self.job_id = None
+
+    @staticmethod
+    def table(name):
+        return sql.Identifier("simulation", name)
+
+    def execute(self, query, params):
+        assert 'FROM "simulation"."analysis_job"' in query.as_string()
+        assert params == (self.job_id,)
+        return Cursor(self.row)
+
+
+def job_row(job_id, status, *, width=None):
+    values = classify_width(width, 0.3, 2.5, 0.3) if width is not None else None
+    done = status in {"succeeded", "failed"}
+    return (
+        job_id, RUN_ID, PHOTO_ID, ROAD_ID, CONFIG_ID, VEHICLE_ID, status,
+        NOW, NOW if status != "queued" else None, NOW if done else None,
+        "width_unavailable" if status == "failed" else None,
+        "result-synthetic" if done else None,
+        status if done else None,
+        "published" if status == "succeeded" else "history_only" if done else None,
+        None if status == "succeeded" else "analysis_failed" if done else None,
+        values["raw_free_width_m"] if values else None,
+        values["free_width_m"] if values else None,
+        values["vehicle_width_m"] if values else None,
+        values["margin_m"] if values else None,
+        values["color"] if values else None,
+        "applied" if values else "unresolved" if done else None,
+        "confirmed" if values else "unresolved" if done else None,
+        "width_unavailable" if status == "failed" else None,
+        1 if status == "succeeded" else None,
+        0.3,
+        1, True if status == "queued" else False,
+    )
+
+
+@pytest.mark.parametrize(("final_status", "width"), [
+    ("succeeded", 3.1), ("failed", None),
+])
+def test_four_field_job_request_and_queued_to_terminal_api_shape(
+    monkeypatch, final_status, width,
+):
+    queued = QueueTransaction()
+    read = JobTransaction()
+    dispatched = []
+    service = PhotoAnalysisService(lambda: None, object_storage())
+    monkeypatch.setattr(service, "run_job", lambda context, job_id:
+                        dispatched.append((context.dataset_id, job_id)))
+
+    def save(request, *, payload, action):
+        queued.context = resolve_context(request)
+        assert set(payload) == {"client_run_id", "photo_id", "config_id", "vehicle_profile_id"}
+        return action(queued)
+
+    monkeypatch.setattr(analysis_jobs, "execute_idempotent", save)
+    monkeypatch.setattr(analysis_jobs, "read_scoped", lambda _request, action: action(read))
+    api = client(photo_analysis_service=service)
+    request_body = {
+        "client_run_id": RUN_ID, "photo_id": PHOTO_ID,
+        "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID,
+    }
+    accepted = api.post("/api/v1/analysis-jobs", json=request_body, headers=HEADERS)
+    assert accepted.status_code == 202, accepted.text
+    job_id = accepted.json()["job_id"]
+    read.job_id = job_id
+    assert job_id.startswith("job-")
+    assert accepted.json() == {
+        "job_id": job_id, "client_run_id": RUN_ID,
+        "photo_id": PHOTO_ID, "status": "queued",
+        "requested_at": "2026-10-23T01:02:03Z", "result": None,
+        "status_path": f"/api/v1/analysis-jobs/{job_id}",
+    }
+    assert len(queued.calls) == 9
+    assert queued.calls[-1][1][0] == 1  # latest input sequence advanced once
+    assert dispatched == [("simulation", job_id)]
+
+    # GET uses the same job ID; a queued row has no premature result.
+    read.row = job_row(job_id, "queued")
+    pending = api.get(f"/api/v1/analysis-jobs/{job_id}", headers=HEADERS)
+    assert pending.status_code == 200
+    assert pending.json()["status"] == "queued" and pending.json()["result"] is None
+
+    read.row = job_row(job_id, final_status, width=width)
+    completed = api.get(f"/api/v1/analysis-jobs/{job_id}", headers=HEADERS)
+    assert completed.status_code == 200, completed.text
+    body = completed.json()
+    assert body["job_id"] == job_id and body["client_run_id"] == RUN_ID
+    assert body["photo_id"] == PHOTO_ID and body["status"] == final_status
+    assert body["requested_at"] == "2026-10-23T01:02:03Z"
+    result = body["result"]
+    assert result["analysis_result_id"] == "result-synthetic"
+    assert (result["road_segment_id"], result["config_id"],
+            result["vehicle_profile_id"]) == (ROAD_ID, CONFIG_ID, VEHICLE_ID)
+    if final_status == "succeeded":
+        assert body["reason_code"] is None
+        assert result | {"analysis_result_id": None, "road_segment_id": None,
+                         "config_id": None, "vehicle_profile_id": None} == {
+            "analysis_result_id": None, "status": "succeeded",
+            "publication_status": "published", "publication_reason_code": None,
+            "road_segment_id": None, "vehicle_profile_id": None, "config_id": None,
+            "raw_free_width_m": 3.1, "passage_deduction_m": 0.3,
+            "passage_deduction_state": "applied", "free_width_m": 2.8,
+            "vehicle_width_m": 2.5, "vehicle_width_state": "confirmed",
+            "margin_m": 0.3, "color": "yellow", "road_status_version": 1,
+            "reason_code": None,
+        }
+    else:
+        assert body["reason_code"] == "width_unavailable"
+        assert result["status"] == "failed" and result["reason_code"] == "width_unavailable"
+        assert result["color"] is None and result["margin_m"] is None
+        assert result["road_status_version"] is None
+    assert len(dispatched) == 2  # queued GET may re-kick, terminal GET cannot
+
+    invalid = api.post("/api/v1/analysis-jobs", json=request_body | {
+        "measurement_input": {"reference_width_m": 3.56},
+    }, headers=HEADERS)
+    assert invalid.status_code == 422
+    assert len(queued.calls) == 9
+
+
+@pytest.mark.parametrize(("estimate", "expected_status", "expected_color"), [
+    (WidthEstimate("estimated", 3.1, 0.5, "synthetic corridor"), "succeeded", "yellow"),
+    (WidthEstimate("unavailable", None, None, "synthetic missing width"), "failed", None),
+])
+def test_saved_photo_to_published_road_with_disposable_postgres(
+    pg, estimate, expected_status, expected_color,
+):
+    """Use the guarded disposable DB fixture; the analyzer and object store are synthetic."""
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("""INSERT INTO simulation.road_node (id) VALUES
+            ('synthetic-node-a'), ('synthetic-node-b')""")
+        admin.execute("""INSERT INTO simulation.road_segment
+            (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
+            VALUES (%s, 'synthetic-node-a', 'synthetic-node-b', 10.0, 'both', 6.2)""",
+            (ROAD_ID,))
+        admin.execute("""INSERT INTO simulation.vehicle_profile
+            (id, name, input_width_m, width_basis)
+            VALUES (%s, 'Synthetic pumper', 2.5, 'mirror_included')""", (VEHICLE_ID,))
+        admin.execute("""INSERT INTO simulation.road_status
+            (road_segment_id, vehicle_profile_id, observation_state)
+            VALUES (%s, %s, 'missing')""", (ROAD_ID, VEHICLE_ID))
+
+    factory = lambda: psycopg.connect(pg.api_dsn)  # noqa: E731
+    stored = MemoryObjectStore()
+    storage = ObjectStorage(
+        store=stored, connection_factory=factory,
+        max_bytes={"photo": 64 * 1024, "manifest": 64 * 1024},
+        privacy_verifier=lambda _context, status, ref:
+            status == "not_required" and ref == "synthetic-reviewed",
+    )
+    actual_analyzer_inputs = []
+
+    def analyze(data, reference_width_m, *, model_dir=None):
+        actual_analyzer_inputs.append((data, reference_width_m, model_dir))
+        return estimate
+
+    service = PhotoAnalysisService(factory, storage, analyzer=analyze)
+    api = client(
+        idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
+        read_executor=PostgresReadExecutor(factory), object_storage=storage,
+        photo_analysis_service=service,
+    )
+    with api:
+        registered = api.post("/api/v1/photos", **upload())
+        assert registered.status_code == 201, registered.text
+        photo_id = registered.json()["photo_id"]
+        assert registered.json()["content_path"] == f"/api/v1/photos/{photo_id}/content?version=1"
+        assert registered.json()["camera_id"] == CAMERA_ID
+        assert registered.json()["has_experiment_manifest"] is True
+
+        requested = api.post("/api/v1/analysis-jobs", headers={**HEADERS,
+            "Idempotency-Key": "synthetic-job-1"}, json={
+                "client_run_id": RUN_ID, "photo_id": photo_id,
+                "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID,
+            })
+        assert requested.status_code == 202, requested.text
+        assert requested.json()["status"] == "queued"
+        job_id = requested.json()["job_id"]
+        completed = api.get(f"/api/v1/analysis-jobs/{job_id}", headers=HEADERS)
+        assert completed.status_code == 200, completed.text
+        body = completed.json()
+        assert body["status"] == expected_status
+        assert body["photo_id"] == photo_id and body["client_run_id"] == RUN_ID
+
+        road = api.get("/api/v1/roads/status", headers=HEADERS,
+                       params={"vehicle_profile_id": VEHICLE_ID,
+                               "road_segment_id": ROAD_ID})
+        assert road.status_code == 200, road.text
+        [state] = road.json()["items"]
+        assert state["road_segment_id"] == ROAD_ID
+        if expected_status == "succeeded":
+            result = body["result"]
+            assert result["publication_status"] == "published"
+            assert result["raw_free_width_m"] == 3.1
+            assert (result["free_width_m"], result["margin_m"], result["color"]) == (
+                2.8, 0.3, expected_color)
+            assert result["road_status_version"] == state["version"] == 1
+            assert state["analysis_result_id"] == result["analysis_result_id"]
+            assert (state["observation_state"], state["ai_color"],
+                    state["effective_passability"]) == ("current", expected_color, "passable")
+        else:
+            assert body["reason_code"] == "width_unavailable"
+            assert body["result"]["color"] is None and body["result"]["margin_m"] is None
+            assert (state["observation_state"], state["version"],
+                    state["analysis_result_id"]) == ("missing", 0, None)
+
+    assert actual_analyzer_inputs == [(image_bytes(), 6.2, None)]
+    assert len(stored.objects) == 2  # PNG and separate manifest; no result object fabricated
+
+
+def test_cross_road_admission_never_exceeds_dataset_limit(pg, monkeypatch):
+    """Two real API transactions compete for the last slot; no AI is executed.
+
+    Hold the first COUNT for the other request to reach COUNT too. Without the
+    dataset lock both read three and the assertions fail (202, 202; five jobs).
+    With the lock the first barrier times out, commits, and the waiter reads four.
+    The barrier changes scheduling only; SQL, roles and idempotency remain real.
+    """
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("INSERT INTO simulation.road_node (id) VALUES ('a'), ('b')")
+        admin.execute("""INSERT INTO simulation.vehicle_profile
+            (id, name, input_width_m, width_basis)
+            VALUES (%s, 'Synthetic pumper', 2.5, 'mirror_included')""", (VEHICLE_ID,))
+        for road in ('seed', 'first', 'second'):
+            admin.execute("""INSERT INTO simulation.road_segment
+                (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
+                VALUES (%s, 'a', 'b', 10, 'both', 6.2)""", (road,))
+            admin.execute("""INSERT INTO simulation.road_status
+                (road_segment_id, vehicle_profile_id, observation_state)
+                VALUES (%s, %s, 'missing')""", (road, VEHICLE_ID))
+    factory = lambda: psycopg.connect(pg.api_dsn)  # noqa: E731
+    storage = ObjectStorage(
+        store=MemoryObjectStore(), connection_factory=factory,
+        max_bytes={'photo': 65536, 'manifest': 65536},
+        privacy_verifier=lambda *_args: True,
+    )
+    service = PhotoAnalysisService(factory, storage)
+    monkeypatch.setattr(service, 'run_job', lambda *_args: None)
+    api = client(idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
+                 object_storage=storage, photo_analysis_service=service)
+    with api:
+        photo_ids = {}
+        for road in ('seed', 'first', 'second'):
+            data = upload(info=metadata() | {'road_segment_id': road})
+            data['headers'] = HEADERS | {'Idempotency-Key': 'photo-' + road}
+            response = api.post('/api/v1/photos', **data)
+            assert response.status_code == 201, response.text
+            photo_ids[road] = response.json()['photo_id']
+
+        def submit(road, key):
+            return api.post('/api/v1/analysis-jobs',
+                            headers=HEADERS | {'Idempotency-Key': key}, json={
+                                'client_run_id': key, 'photo_id': photo_ids[road],
+                                'config_id': CONFIG_ID, 'vehicle_profile_id': VEHICLE_ID,
+                            })
+
+        for i in range(3):
+            response = submit('seed', f'seed-{i}')
+            assert response.status_code == 202, response.text
+        barrier = threading.Barrier(2)
+        execute = ScopedTransaction.execute
+
+        def synchronized_count(tx, query, params=()):
+            cursor = execute(tx, query, params)
+            if 'SELECT count(*)' in query.as_string() and 'analysis_job' in query.as_string():
+                try:
+                    barrier.wait(timeout=2)
+                except threading.BrokenBarrierError:
+                    pass
+            return cursor
+
+        with monkeypatch.context() as scheduling:
+            scheduling.setattr(ScopedTransaction, 'execute', synchronized_count)
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                futures = [pool.submit(submit, road, 'concurrent-' + road)
+                           for road in ('first', 'second')]
+                responses = [future.result(timeout=15) for future in futures]
+        assert sorted(r.status_code for r in responses) == [202, 429]
+        rejected = next(r for r in responses if r.status_code == 429)
+        assert rejected.json()['error']['code'] == 'capacity_exceeded'
+        winner = ('first', 'second')[next(i for i, r in enumerate(responses) if r.status_code == 202)]
+        replay = submit(winner, 'concurrent-' + winner)
+        assert replay.status_code == 202
+        assert replay.json() == next(r.json() for r in responses if r.status_code == 202)
+    with psycopg.connect(pg.admin_dsn) as admin:
+        assert admin.execute("""SELECT count(*) FROM simulation.analysis_job
+            WHERE status IN ('queued', 'running')""").fetchone() == (4,)
+        rows = admin.execute("""SELECT latest_input_sequence FROM simulation.road_status
+            WHERE road_segment_id IN ('first', 'second') ORDER BY latest_input_sequence""").fetchall()
+        assert rows == [(0,), (1,)]

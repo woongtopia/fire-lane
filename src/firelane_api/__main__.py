@@ -28,6 +28,7 @@ from botocore.exceptions import BotoCoreError
 from contracts.api_v1 import API_PREFIX, REQUEST_ID_HEADER
 from firelane_api.app import create_app
 from firelane_api.auth import FileTokenRegistry
+from firelane_api.features.photos import load_camera_ids
 from firelane_api.health import HealthService, postgres_probe
 from firelane_api.idempotency import PostgresIdempotencyExecutor
 from firelane_api.model_health import ModelReadinessProbe
@@ -37,6 +38,7 @@ from firelane_api.navigation_db import (
     RouteRecovery,
 )
 from firelane_api.navigation_service import NavigationService
+from firelane_api.photo_analysis_service import PhotoAnalysisService
 from firelane_api.reads import PostgresReadExecutor
 from firelane_api.storage import StorageUnavailable
 from firelane_api.storage_config import load_object_storage
@@ -52,6 +54,8 @@ STAGE_HINTS = {
                       "(README의 로컬 API의 S3 연결 준비). 로컬 폴더 설정이면 root가 이미 있는 "
                       "절대 경로 폴더이고 표시 파일 .firelane-local-objects가 있는지 확인하세요"
                       "(README의 로컬 시연용 사진 저장).",
+    "photo_camera_catalog": "CCTV 대장(--photo-camera-catalog 또는 FIRELANE_PHOTO_CAMERA_CATALOG)의 "
+                            "파일 경로와 안정 ID 목록을 확인하세요.",
     "app": "공통 앱 구성이 잘못됐습니다. 최근 추가한 기능 라우터가 api_router() 규칙을 따르는지 확인하세요.",
 }
 
@@ -198,6 +202,13 @@ def main(argv: list[str] | None = None) -> int:
         help="Compose 안에서는 0.0.0.0. PC의 공개 포트는 Compose에서 loopback으로 제한",
     )
     parser.add_argument("--port", type=int, default=8001)
+    parser.add_argument("--web-root", type=Path,
+                        help="선택형 GIS 정적 파일 폴더. API와 같은 주소로 로컬 통합 실행")
+    parser.add_argument("--photo-max-pixels", type=int, default=20_000_000,
+                        help="사진 입력 픽셀 상한(로컬 기본 2천만 픽셀)")
+    parser.add_argument("--photo-camera-catalog", type=Path,
+                        default=os.environ.get("FIRELANE_PHOTO_CAMERA_CATALOG") or None,
+                        help="등록 가능한 CCTV 대장 GeoJSON. 생략하면 web-root/data/cctv.geojson 또는 개발 저장소 대장")
     parser.add_argument("--db-host", default="127.0.0.1", help="Compose에서는 db")
     parser.add_argument("--db-port", type=int, default=15432, help="Compose에서는 5432")
     parser.add_argument(
@@ -211,10 +222,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
+    if not 1 <= args.photo_max_pixels <= 100_000_000:
+        parser.error("photo-max-pixels must be between 1 and 100000000")
     if not 1 <= args.db_port <= 65535:
         parser.error("db-port must be between 1 and 65535")
     if not args.db_host.strip():
         parser.error("db-host must not be empty")
+    if args.web_root is not None and not (args.web_root / "index.html").is_file():
+        parser.error("web-root must contain index.html")
     stage = "storage_path"
     try:
         if args.storage_config is not None and not str(args.storage_config).strip():
@@ -237,15 +252,26 @@ def main(argv: list[str] | None = None) -> int:
         )
         stage = "storage_config"
         storage = load_object_storage(args.storage_config, factory) if args.storage_config else None
+        stage = "photo_camera_catalog"
+        camera_catalog = args.photo_camera_catalog
+        if camera_catalog is None and args.web_root is not None:
+            camera_catalog = args.web_root / "data/cctv.geojson"
+        camera_ids = load_camera_ids(camera_catalog) if camera_catalog is not None else None
         stage = "app"
         probes["db"] = postgres_probe(factory)
-        navigation = recovery = None
+        navigation = recovery = photo_analysis = None
         if storage is not None:
             probes["storage"] = storage.store.check_bucket
             # 경로 조회는 고정한 도로 상태를 근거 파일로 남기므로 파일 저장소가 있을 때만 연결한다.
             routes = PostgresNavigationRepository(factory, storage)
             navigation = NavigationService(PostgresNavigationSource(factory), routes)
             recovery = RouteRecovery(navigation, routes)
+            # 09 §3.3 분석 작업(#328). 모델 폴더가 없으면 접수는 받되 실행은 준비 안 됨으로 남는다.
+            photo_analysis = PhotoAnalysisService(
+                factory, storage,
+                model_dir=Path(os.environ["FIRE_LANE_SEGFORMER_MODEL"])
+                if os.environ.get("FIRE_LANE_SEGFORMER_MODEL") else None,
+            )
         app = create_app(
             token_registry=registry,
             health_service=HealthService(probes),
@@ -255,8 +281,16 @@ def main(argv: list[str] | None = None) -> int:
             read_executor=PostgresReadExecutor(factory),
             object_storage=storage,
             navigation_service=navigation,
+            photo_analysis_service=photo_analysis,
+            photo_max_pixels=args.photo_max_pixels,
+            photo_camera_ids=camera_ids,
         )
         app.state.route_recovery = recovery
+        if args.web_root is not None:
+            # 배포 사진의 최초 원본 연결은 실제로 제공하는 웹 대장으로 검증한다.
+            app.state.photo_source_catalog = args.web_root.resolve() / "demo-photo-sites.json"
+            from starlette.staticfiles import StaticFiles
+            app.mount("/", StaticFiles(directory=args.web_root.resolve(), html=True), name="gis")
     except ValueError as exc:
         # 앱 구성 오류는 코드의 고정 문장(라우터 규칙 등)이라 비밀값 없이 그대로 보여 준다.
         _startup_failure(parser, stage, str(exc) if stage == "app" else None)

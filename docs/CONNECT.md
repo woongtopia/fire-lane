@@ -69,13 +69,13 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | `GET /road-graph` | 있음 | 지혜 | 경로 계산 |
 | `POST /control-sessions` → 201 | 있음 | 지혜 | 화면(신고 시작) |
 | `POST /route-queries` → 202 · `GET /route-queries/{id}` | 있음. 저장소 독립 경로 계산까지 로컬 DB에서 확인(DECISIONS §336) | 지혜 | 화면 |
-| `POST /photos` · `GET /photos/{id}` · `GET /photos/{id}/content` | 명세만. 코드 없음 | 가연(#254, 서버 폴더 저장은 #317 기반) | 3D(`scene3d/cctv/analysis-api.js`가 이미 호출), 화면 |
-| `POST /analysis-jobs` · `GET /analysis-jobs/{id}` | 명세만. 코드 없음 | 가연(#258, 동기 1건 처리로 축소) | 3D(이미 호출), 화면 |
+| `POST /photos` · `GET /photos?camera_id=` · `GET /photos/{id}` · `GET /photos/{id}/content` · `PUT /photos/{id}` | 있음(뼈대 PR, DECISIONS §346). #335 구현 기반에 3D simulation 입력을 더함. **3D 사진은 camera_id(GIS cctv_site_id)·scenario_id·scene_version·experiment_manifest 필수**, 데이터셋은 source_kind와 일치 | 재웅(뼈대) · 가연(분석 쪽) · 지혜(조회 쪽) | 3D(등록), 화면(CCTV별 조회) |
+| `POST /analysis-jobs` · `GET /analysis-jobs/{id}` | 있음(뼈대 PR, #328 구현). 결과는 `GET /roads/status`에 게시. #335의 `/photos/{id}/analyze`·`/photo-road-widths`는 쓰지 않는다 | 가연(접수 한도 동시성 수정 1건) | 3D(이미 호출), 화면(지혜가 `/analysis-jobs`·`/roads/status`로 바꿈) |
 | `PUT /control-sessions/{id}/selection` | 명세만. 발표까지 범위 밖(#262 종료) | 없음 | 없음 |
 | `POST /roads/{id}/manual-judgments` | 명세만. 발표까지는 가능/불가·사유 기록만(#263 축소) | 지혜 | 화면 |
 | `POST /client-events` | 명세만. 발표까지 범위 밖(#264 종료) | 없음 | 없음 |
 
-3D 클라이언트는 서버보다 앞서 있다. `POST /photos`·`POST /analysis-jobs`·`GET /analysis-jobs/{id}`·`GET /roads/status`를 이미 부르므로, 가연이 앞의 셋을 제공하면 바로 이어진다. 화면 쪽은 `web/js/api-client.js`가 준비돼 있으나 아직 어느 화면 모듈도 부르지 않는다. 현재 기본 GIS의 사진 분석은 `tools/serve.py`의 로컬 개발 경로를 쓴다.
+서버 뼈대(DECISIONS §346)가 들어오면 남는 연결은 둘이다. 3D 클라이언트(`scene3d/cctv/analysis-input.js`·`analysis-api.js`)는 `camera_id: null` 대신 시험 구간 CCTV의 GIS `cctv_site_id`를 보내야 하고(진욱, GCTV 번호↔ID 표), GIS 화면(#335의 cctv-photo-api.js·route-review.js, UI PR과 함께 들어옴)은 분석 요청을 `POST /analysis-jobs`로, 도로색을 `GET /roads/status`로 읽어야 한다(지혜). 현재 기본 GIS의 사진 분석은 `tools/serve.py`의 로컬 개발 경로를 쓴다.
 
 `GET /roads/status` 응답 한 항목의 형태는 다음과 같다. 분석 결과가 들어오면 `ai_color`·`raw_free_width_m`·`free_width_m`·`analysis_result_id`가 채워진다.
 
@@ -124,7 +124,7 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | 토큰 역할 | 화면 호출은 `operator`, 관제자 판단 화면은 `reviewer` |
 | 재전송 키 | 요청마다 새 UUID, 재시도는 같은 키 |
 | 사진 저장 | 서버 폴더(`FIRELANE_LOCAL_OBJECTS_DIR`). S3는 발표 뒤 |
-| 분석 처리 | 요청 1건을 동기로 처리. 큐·lease·시도 번호 없음 |
+| 분석 처리 | `POST /analysis-jobs` 1건씩 접수, 결과는 `GET /roads/status`. 데이터셋당 대기 작업 4개 한도 |
 | 상대 API가 아직 없을 때 | 09의 요청·응답 형식 그대로 `web/data/` 또는 `scene3d/` 아래 예시 JSON을 두고 그 파일로 화면을 먼저 만든다. 실제 주소로 바꾸는 한 줄만 남긴다 |
 | 사람 판단 | 가능/불가 + 사유 + 작성자 + 시각. 이번 신고에만 유효. 철회·만료는 발표 뒤 |
 | 경로 개수 | 2개(원래·우회). 필요하면 1개로 줄인다 |

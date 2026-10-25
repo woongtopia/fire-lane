@@ -375,6 +375,20 @@ photo-4754는 가까운 쪽 출발 통로가 불명확하고 photo-4757은 잘�
 
 **배포 상태:** 코드와 생성 산출물 검증까지 완료. 공개 사이트는 아직 기존137025bf로 CSS404이며, 사용자가 PR 생성·CI 통과 후 병합·배포까지 승인했다. 원격 CI와 실제 배포 검증은 이어서 확인하며 이 시점에는 미완료다.
 
+### 6-18. 2026-10-23 · 저장한 3D 사진의 공통 API 연결
+
+**기준·구현:** 최신 원격 dev와 재웅 경로 PR #325의 Alembic revision `0d7afd4c24c8`을 분리된 개발 worktree에 반영했다. `POST /api/v1/photos`, `POST /api/v1/analysis-jobs`, `GET /api/v1/analysis-jobs/{job_id}`를 추가했다. 사진과 manifest는 공통 객체 저장·멱등 처리로 기록하고, 분석은 기존 SegFormer 자동 ROI 및 GIS 기준 폭을 사용한다. 결과에는 0.3m 단회 차감과 2.5m 차량 폭의 여유·색상을 1e-9m 단위로 계산해 저장한다. 성공한 최신 결과만 road_status에 게시하고 버전을 올린다. 분석 근거가 게시된 도로도 catalog와 경로 스냅샷·조회에서 읽을 수 있게 연결했다. 새 migration은 두 데이터셋의 표·외래키·필요한 API UPDATE 권한을 추가한다.
+
+**검증·남은 일:** API 관련 Python 검사 865통과·101건너뜀, 일회용 PostgreSQL의 DB·사진·경로 통합 검사 107통과, 3D 클라이언트 Node 검사 37통과를 확인했다. PostgreSQL 검사는 합성 사진·합성 분석기와 시험용 객체 저장소를 사용하고 전용 DB를 제거했다. AI Docker의 경로·의존성 연결과 시간 상한은 코드·단위 검사로 확인했으나 실제 모델과 저장 PNG를 넣은 추론 시간·사진 폭 정확도는 이번에 측정하지 않았다. 기존 개발 체크아웃의 미커밋 변경은 보존했으며 이번 worktree는 커밋·push·배포하지 않았다.
+
+**같은 날 실제 모델·브라우저 추가 검증:** 사용자 요청으로 기존 `C:\Users\aica_\AppData\Local\FireLane\models\segformer-b0-cityscapes`를 찾아 고정 가중치 SHA-256 `1ed65f56d8c76fc7e11988ed5b7b4302e1c78706ea86583a54c1c9e07133c1d5`와 일치를 확인했다. 앞선 모델 미설정 판단은 실제 모델 부재가 아닌 Windows 경로 접근 차이였다. 현재 worktree의 api-ai 이미지를 새로 빌드하고 CPU 4개·메모리 4GiB, PostgreSQL 18.6, 실제 게시 GIS 1,290구간을 넣은 격리 simulation DB로 시험했다. 8080 통합 3D의 GCTV 1-1에서 새 1920×1080 PNG를 촬영하고 UI의 사진 등록·분석 요청을 직접 실행했다. 업로드부터 분석 완료 및 현재 도로 상태 반영을 13.642초 시점에 화면에서 확인했다(정밀 종료 시간이 아닌 관찰 상한). DB의 접수→완료는 8.181518초다. 동일 PNG를 네트워크 없는 별도 Docker의 `check_ai_runtime.py`로 검사한 실행 시간은 컨테이너 시작 포함 6.018초, status=ok·width_status=estimated였다. 이번 단일 장면에서 120초 이내 완료를 확인했으며 동시 부하·다른 장면의 시간 보장은 아니다.
+
+**실제 결과·해석:** 도로 `DM-193292-283547-YR44`의 DB 기준 폭 4.47m, raw=2.632369704m, free=2.332369704m, margin=-0.167630296m, red가 저장됐다. job=succeeded, publication_status=published, road_status.observation_state=current·version=1 및 analysis_result_id 연결을 DB와 화면 양쪽에서 확인했다. 장애물 추가 없는 낮·맑음 장면의 사전 기대는 정상 통행이었으나 분석 판정은 통행 불가였다. 독립 정답 폭은 입력하지 않았으며, 이 결과는 처리 흐름·시간 검증 통과와 별개로 합성 장면의 분할·ROI·기준 단면 대응 정확도 검증이 남는다는 뜻이다. 증거 PNG·DB JSON·단독 추론 JSON은 OS TEMP의 `firelane-photo-e2e-20261023`에 보관했다. 이번 추가 검증에서 제품 코드는 변경하지 않았고 커밋·push·배포도 하지 않았다.
+
+**PR #328 충돌 후속:** dev의 #325 병합본 `591ea5a`를 merge했다. 선행 이력 중복으로 발생한 17개 파일 충돌은 기존 선행 적용본을 비교 기준으로 풀고, dev의 도로 버전·속성 동일 조회, 시작 전 복구, 같은 세션·키의 동일 본문 재사용/다른 본문 409를 보존했다. 사진 분석 게시·경로 근거 연결도 유지했다. 관련 Python 111통과·3건너뜀, 도로 조회 27통과, 격리 PostgreSQL 99통과 및 사진 게시→경로 연결 1통과, Ruff·문서 번호 검사를 확인했다. 실제 모델 시간 측정은 앞선 커밋의 기록이며 이번 병합 후 다시 측정하지 않았다. PR 본문의 영향 담당자에서 작성자 본인을 제외하고 충돌 이슈 #329·발생 ID C-2466e948d4d4357f 및 실제 해결 기록을 갱신한다. 원격 지정 승인은 담당자의 최신 커밋 리뷰가 필요하다.
+
+**PR #328 동시 접수 리뷰 수정:** 데이터셋 전체 최대 4개 제한을 도로별 행 잠금만으로 보호하던 경합을 수정했다. enqueue는 데이터셋 이름으로 구분한 PostgreSQL 트랜잭션 advisory lock을 도로 잠금 전에 잡고, 별도 READ COMMITTED COUNT와 작업 INSERT를 같은 트랜잭션에서 끝낸다. 서로 다른 도로의 접수도 직렬화되며 commit/rollback에서 잠금이 해제된다. 실제 API 역할·마이그레이션·PostgresIdempotencyExecutor를 사용하는 테스트에서 기존 3개 + 동시 2개를 검증했다. COUNT 뒤 배리어는 SQL 값을 조작하지 않고 실행 순서만 맞춘다. 잠금을 제거한 대조 실행은 202/202로 실패했고 수정본은 202/429·최종 4개 및 거절된 도로 sequence 무변경·성공 요청 재전송 재사용을 통과했다. PostgreSQL 통합 109통과·건너뜀 없음, 관련 DB 없는 검사 34통과·3건너뜀(이 3건은 DB 통합에서 실행), Ruff·diff 검사 통과. 새 회귀가 CI에서 생략되지 않도록 공통 PostgreSQL 단계에 사진·경로 연결 테스트를 포함했다. 모델·브라우저·S3·메모리 부족 검증은 이번 수정에서 수행하지 않았다.
+
 ### 6-43. 2026-10-23 · SegFormer + DaCUP 로컬 데모 연결
 
 사용자 요청으로 기존 실험 파일을 보존하고 등록 사진 폭 분석에 DaCUP w/o-inpaint를 추가했다. 서비스 SegFormer B0는 유지하며 GeoCalib/UniDepthV2/Metric3Dv2/MoGe/Grounding DINO/YOLO는 이 경로에서 호출하지 않는다. tools/dacup_photo.py는 기존 C:/dev/dacup-trial 런타임과 고정 SHA256 가중치를 사용한다. 원본 해시·방향 반영 크기·분할 격자를 일치시킨 이진 장애물 마스크를 새 obstacle_mask.schema.json 계약으로 전달한다. DaCUP score>.5 영역은 통로에서 제외하고 원래 SegFormer 도로 ROI/분모는 유지한다. 실패 시 SegFormer 단독 폭으로 대체하지 않는다.
