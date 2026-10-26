@@ -169,7 +169,7 @@ def _page_dom_missing(webdir, page):
     return used - ids
 
 
-@pytest.mark.parametrize("page", ["index.html", "demo.html"])
+@pytest.mark.parametrize("page", ["index.html"])
 def test_web_dom_refs_exist(page):
     missing = _page_dom_missing(WEBDIR, page)
     assert not missing, f"{page}에 없는 DOM id: {sorted(missing)}"
@@ -368,13 +368,13 @@ def test_web_uses_stable_segment_key():
         "ui/route.js",              # route_vehicle.json과 구간·경로 결과 조인
         "ui/roi-photo.js",          # 사진·선택 도형 조인; 화면에는 도로명·길이 표시
         "ui/cctv-photo-support.js", # 사진 연결 구간과 도로 원자료 조인; 도로명·길이 표시
+        "ui/cctv-photo-editor.js",  # 사진 등록의 도로 선택 값 조인; 선택 문구는 도로명만 표시
+        "ui/cctv-photo-local.js",   # 로컬 사진의 도로 기준 폭·버전 검증; 내부 키 표출 없음
+        "ui/route-review.js",       # 노랑 구간과 근거 사진 조인; 화면은 도로명 표시
         "layers/photo-road.js",    # 사진에 연결된 도로를 안정 키 필터로 강조
         "layers/junction-display.js",  # 검토한 교차부 표시 면을 원본 결측 구간에 조인
-        "demo/controller.js",       # 시연 목적지 확대 범위의 구간 선택
-        "demo/route-comparison.js", # 호버 구간 갱신과 사진 분석 결과 조회
         "ui/route-photos.js",       # 경로 UID로 사진 조인·중복 제거; 화면은 도로 순서·이름과 CCTV명
         "demo/photo-review.js",     # 임시 판단의 도로 근거 검증·복원에 사용; 화면은 도로명 표시
-        "demo/vehicle-width.js",    # 도로별 사진 폭 근거를 차량 폭 정책에 연결
         "road-assessment/width-policy.js",  # 두 지도의 공유 폭 정책에서 사진·판단을 도로와 조인
         "ui/tooltip.js",            # 열린 도로 설명을 최신 평가와 조인; 화면에는 도로명만 표시
     }
@@ -415,23 +415,25 @@ def test_web_uses_stable_segment_key():
     ("ui/route.js", True),
     ("ui/roi-photo.js", True),
     ("ui/cctv-photo-support.js", True),
+    ("ui/cctv-photo-editor.js", True),
+    ("ui/cctv-photo-local.js", True),
+    ("ui/route-review.js", True),
     ("layers/photo-road.js", True),
     ("layers/junction-display.js", True),
-    ("demo/controller.js", True),
-    ("demo/route-comparison.js", True),
     ("ui/route-photos.js", True),
-    ("demo/vehicle-width.js", True),
+    ("demo/photo-review.js", True),
     ("road-assessment/width-policy.js", True),
     ("other/width-policy.js", False),
     ("other/route.js", False),
     ("other/roi-photo.js", False),
     ("other/cctv-photo-support.js", False),
+    ("other/cctv-photo-editor.js", False),
+    ("other/cctv-photo-local.js", False),
+    ("other/route-review.js", False),
     ("other/photo-road.js", False),
     ("other/junction-display.js", False),
-    ("other/controller.js", False),
-    ("other/route-comparison.js", False),
     ("other/route-photos.js", False),
-    ("other/vehicle-width.js", False),
+    ("other/photo-review.js", False),
 ])
 def test_segment_key_guard_rejects_display_and_unregistered_paths(tmp_path, monkeypatch,
                                                                 relative, display):

@@ -140,25 +140,6 @@ test("항공 정합 검증 중 사진 변경은 강조를 다시 켜지 않고 �
   }
 });
 
-test("데모 비교 레이어가 나중에 추가돼도 사진 강조 순서와 선택은 유지한다",()=>{
-  const ui=setup();
-  addPhotoRoadHighlight(ui.map);
-  setPhotoRoadHighlight(ui.map,"road-a");
-  const source=read("js/demo/route-comparison.js").replace(/^import .+;\r?$/gm,"").replace(/^export /gm,"");
-  const {initComparison,clearComparison}=vm.runInNewContext(source+"\n({initComparison,clearComparison});",{
-    S:{map:ui.map},roadWidths:{subscribe:()=>()=>{}},createRouteOverlay:()=>null,NEARBY_CCTV_ROAD_LAYERS,
-    demoVerdictColor:()=>"#444444",demoVerdictOpacity:()=>.92,PXM:()=>1,
-    document:{getElementById:()=>null,querySelector:()=>null,body:{classList:{remove(){}}}},
-  });
-  initComparison();
-  assertOrder(ui);
-  for(const id of ["demo-overview-line","compare-verdicts-line"])
-    for(const highlight of [IDS[0],NEARBY_CCTV_ROAD_LAYERS[0]])
-      assert.ok(ui.layers.findIndex(layer=>layer.id===id)<ui.layers.findIndex(layer=>layer.id===highlight));
-  clearComparison();
-  for(const id of IDS) assert.deepEqual(ui.shownRoads(id),["road-a"],"경로 비교 정리는 사진 도로 선택을 지우지 않는다");
-});
-
 test("공통 지도는 기존 레이어와 OD 초기화 뒤·onMapReady 전에 사진 강조를 등록한다",async()=>{
   const ui=setup(), order=[], noop=()=>{};
   const empty={type:"FeatureCollection",features:[]};

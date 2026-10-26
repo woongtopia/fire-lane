@@ -377,9 +377,9 @@
           "captured_at": "2026-09-23",
           "site_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
           "mapping_status": "candidate",
-          "reference_width_m": 3.56,
+          "reference_width_m": 4.47,
           "status": "estimated",
-          "width_m": 2.278229909611918,
+          "width_m": 2.8605864314509195,
           "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
           "human_confirmed": false,
           "ratio": 0.6399522218011006,
@@ -459,9 +459,9 @@
           "captured_at": "2026-09-23",
           "site_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
           "mapping_status": "candidate",
-          "reference_width_m": 3.56,
+          "reference_width_m": 4.47,
           "status": "estimated",
-          "width_m": 2.7358984865279847,
+          "width_m": 3.43524332437643,
           "reason": "분기 중 병목이 가장 넓은 완주 통로 후보의 최소 폭입니다. 인접 행 겹침을 포함하며 분기·경계·GIS 단면과 실차 통행은 확인 전입니다.",
           "human_confirmed": false,
           "ratio": 0.7685108108224676,
@@ -538,6 +538,6 @@
   ],
   "snapshot": {
     "kind": "recorded_demo",
-    "captured_at": "2026-09-29T04:50:48Z"
+    "captured_at": "2026-10-23T00:41:14Z"
   }
 }

@@ -145,13 +145,11 @@ step "3D 문법·순환·import" node tools/js_graph_check.mjs scene3d
 # ── 7. JS 부팅 (jsdom 필요) ──────────────────────────────────
 if [ -d node_modules/jsdom ]; then
     step "JS 부팅 스모크" node tools/web_boot_check.mjs
-    step "데모 부팅" node tools/web_boot_check.mjs --demo
     step "옛 사진 분석 주소의 GIS 부팅" node tools/web_boot_check.mjs --roi-photo
 elif command -v npm >/dev/null 2>&1; then
     printf '%s── JS 부팅 스모크%s\n%s   jsdom 설치 중...%s\n' "$C" "$Z" "$D" "$Z"
     if npm install --no-save jsdom >/dev/null 2>&1; then
         step "JS 부팅 스모크" node tools/web_boot_check.mjs
-        step "데모 부팅" node tools/web_boot_check.mjs --demo
         step "옛 사진 분석 주소의 GIS 부팅" node tools/web_boot_check.mjs --roi-photo
     else
         note "JS 부팅 스모크" "jsdom 설치 실패 — npm install --no-save jsdom"
@@ -161,11 +159,15 @@ else
 fi
 
 # CI와 같은 실제 경로·패널·Windows 도구 회귀를 실행한다.
-step "출발·도착 경로 및 패널 회귀" node --test tests/web_route.test.mjs tests/web_route_connection.test.mjs tests/web_route_junctions.test.mjs tests/web_route_photos.test.mjs tests/web_od_state.test.mjs tests/web_apartment_candidates.test.mjs tests/web_building_places.test.mjs tests/web_places.test.mjs tests/web_route_choices.test.mjs tests/web_route_layering.test.mjs tests/web_segment_layering.test.mjs tests/web_route_overlay.test.mjs tests/web_demo_isolation.test.mjs tests/web_tools.test.mjs tests/web_toggles.test.mjs tests/web_cctv_photos.test.mjs tests/web_cctv_photo_support.test.mjs tests/web_photo_road.test.mjs tests/web_photo_zoom.test.mjs tests/web_marker_photos.test.mjs tests/web_ai_routing.test.mjs tests/web_fleet_vehicles.test.mjs
+step "출발·도착 경로 및 패널 회귀" node --test tests/web_route.test.mjs tests/web_route_connection.test.mjs tests/web_route_junctions.test.mjs tests/web_route_photos.test.mjs tests/web_od_state.test.mjs tests/web_apartment_candidates.test.mjs tests/web_building_places.test.mjs tests/web_places.test.mjs tests/web_route_choices.test.mjs tests/web_route_layering.test.mjs tests/web_segment_layering.test.mjs tests/web_tools.test.mjs tests/web_toggles.test.mjs tests/web_cctv_photos.test.mjs tests/web_cctv_photo_support.test.mjs tests/web_photo_road.test.mjs tests/web_photo_zoom.test.mjs tests/web_marker_photos.test.mjs tests/web_ai_routing.test.mjs tests/web_fleet_vehicles.test.mjs
 
 step "공통 API 호출 도우미 회귀" node --test tests/web_api_client.test.mjs
 
-step "사진 통행 판단 임시 저장·경로 회귀" node --test tests/web_manual_judgments.test.mjs tests/web_photo_review.test.mjs tests/web_photo_judgment_ui.test.mjs tests/web_manual_review_routing.test.mjs
+step "CCTV 사진 저장·로컬 분석 연결 회귀" node --test tests/web_cctv_photo_api.test.mjs tests/web_cctv_photo_local.test.mjs tests/web_cctv_photo_access.test.mjs tests/web_cctv_photo_editor.test.mjs tests/web_shared_photo_widths.test.mjs tests/web_original_cctv_entry.test.mjs tests/web_vehicle_assessment.test.mjs
+
+step "사진 통행 판단 임시 저장·경로 회귀" node --test tests/web_manual_judgments.test.mjs tests/web_photo_review.test.mjs tests/web_photo_judgment_ui.test.mjs tests/web_manual_review_routing.test.mjs tests/web_route_review.test.mjs
+
+step "DaCUP 마스크·사진 분석 근거 회귀" node --test tests/dacup_mask.test.mjs tests/web_photo_evidence.test.mjs
 
 # CI와 같은 사진 AI·ROI·참고 폭 회귀를 실행한다.
 step "사진 AI·ROI·참고 폭 회귀" node --test tests/web_road_roi.test.mjs tests/web_road_roi_ui.test.mjs tests/web_roi_photo.test.mjs tests/web_segmentation_line.test.mjs tests/web_segmentation_line_ui.test.mjs tests/web_segmentation_preview.test.mjs tests/web_segmentation_preview_ui.test.mjs tests/web_vehicle_width.test.mjs tests/web_vehicle_width_ui.test.mjs tests/road_minimum.test.mjs tests/width_pipeline.test.mjs tests/web_road_widths.test.mjs

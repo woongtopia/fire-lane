@@ -1,6 +1,7 @@
 /* 기본 GIS·데모의 현장 사진. 공개용 가림 처리 사본을 같은 origin에서 표시한다. */
 import {renderPhotoEvidence} from "./photo-evidence.js";
 import {createPhotoZoom} from "./photo-zoom.js";
+import {createCctvPhotoEditor} from "./cctv-photo-editor.js";
 
 let viewerNumber = 0;
 
@@ -12,10 +13,19 @@ function coordinateText(coordinates){
   return `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
 }
 
-export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=null,analysis=false,onPhotoChange=()=>{},onClose=()=>{}}={}){
-  const bySite = new Map(groups.filter(group => group?.siteId)
+function matchesPhotoUrl(photo,url){
+  return photo.url === url || Boolean(photo.sourcePhotoRef &&
+    photo.sourcePhotoRef === url.replace(/^\.\//,""));
+}
+
+function inPhotoScope(photo,allowed){
+  return !allowed || [...allowed].some(url=>matchesPhotoUrl(photo,url));
+}
+
+export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad=()=>null,review=null,management=null,analysis=false,onPhotoChange=()=>{},onClose=()=>{}}={}){
+  let bySite = new Map(groups.filter(group => group?.siteId)
     .map(group => [group.siteId, group]));
-  const allPhotos = [...bySite.values()].flatMap(group =>
+  let allPhotos = [...bySite.values()].flatMap(group =>
     (group.photos || []).map(photo => ({group,photo})));
   let gallery = allPhotos;
   let dialog = null, refs = null, currentGroup = null;
@@ -24,11 +34,19 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
   let zoom = null, dismissPointer = null;
   let analysisMode = "original";
   let currentRoad = null, imageReady = false, reviewContext = null, unsubscribeReview = null;
+  let editor=null,allowedUrls=null,sourceRequest=null,releaseSource=null;
+
+  function clearImageSource(){
+    sourceRequest=null;releaseSource?.();releaseSource=null;
+  }
+  let reviewPending = null;
 
   function finishClose(){
     if(!dialog || dialog.open) return;
     const closedGroup = currentGroup;
     currentGroup = null;
+    reviewPending = null;
+    editor?.hide();clearImageSource();
     renderRoadInfo(null);
     refs.scope.textContent = "";
     refs.scope.hidden = true;
@@ -86,7 +104,7 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
       event.preventDefault(); event.stopPropagation(); close();
     } else if(dialog.contains(event.target) && (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
               !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
-              !event.isComposing && !event.target?.closest?.("input,textarea,[contenteditable=true],.cctv-photo-review")){
+              !event.isComposing && !event.target?.closest?.("input,textarea,[contenteditable=true],.cctv-photo-review-controls,.cctv-photo-review,.cctv-photo-editor,.cctv-photo-connection")){
       // select에도 같은 규칙을 적용해 기본 키 조작으로 두 번 넘어가지 않게 한다.
       event.preventDefault(); event.stopPropagation();
       stepPhoto(event.key === "ArrowRight" ? 1 : -1);
@@ -98,7 +116,6 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
     const titleId = `cctv-photo-title-${++viewerNumber}`;
     const noteId = `cctv-photo-note-${viewerNumber}`;
     const infoId = `cctv-photo-info-${viewerNumber}`;
-    const reviewId = `cctv-photo-review-${viewerNumber}`;
     dialog = document.createElement("dialog");
     dialog.className = "cctv-photo-dialog" + (analysis ? " has-analysis" : "");
     dialog.setAttribute("aria-labelledby", titleId);
@@ -107,8 +124,10 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
     // 속성·사진 설명은 아래에서 textContent로만 넣는다.
     dialog.innerHTML = `
       <header class="cctv-photo-header">
+        <div class="cctv-photo-toolbar">
         <div class="cctv-photo-heading">
-          <div class="cctv-photo-title-row"><h2 id="${titleId}">현장 촬영 사진</h2>
+          <div class="cctv-photo-title-row"><h2 id="${titleId}"${selectedIconUrl ? ' class="cctv-photo-sr-only"' : ""}>현장 촬영 사진</h2>
+            <img class="cctv-photo-camera" alt="선택된 CCTV" width="36" height="36" hidden>
             <button type="button" class="cctv-photo-info-toggle" aria-label="정보 보기" title="정보 보기" aria-expanded="false" aria-controls="${infoId}">
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/>
@@ -116,12 +135,28 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
                 <path d="M12 11.5v5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
               </svg>
             </button>
-            ${review ? `<button type="button" class="cctv-photo-review-toggle" aria-expanded="false" aria-controls="${reviewId}">통행 판단</button>` : ""}
           </div>
-          <p class="cctv-photo-site"></p>
-          <p class="cctv-photo-road" role="status" aria-live="polite" hidden></p>
-          <p class="cctv-photo-scope" hidden></p></div>
+        </div>
         <button type="button" class="cctv-photo-close" aria-label="사진 닫기" title="사진 닫기 (Esc)">✕</button>
+        </div>
+        <p class="cctv-photo-site"></p>
+        ${review ? `<div class="cctv-photo-review-controls">
+          <fieldset class="cctv-photo-review-decisions" disabled>
+            <legend class="cctv-photo-sr-only">사진을 보고 통행 가능 여부 판단</legend>
+            <label class="cctv-photo-decision-passable"><input type="radio" name="decision-${viewerNumber}" value="passable">
+              <svg class="cctv-photo-decision-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="3.2"/></svg>
+              통행 가능</label>
+            <label class="cctv-photo-decision-impassable"><input type="radio" name="decision-${viewerNumber}" value="impassable">
+              <svg class="cctv-photo-decision-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>
+              통행 불가</label>
+          </fieldset>
+          <button type="button" class="cctv-photo-review-reset" aria-label="결정 초기화" title="결정 초기화 (현재 도로·차량)" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10a8 8 0 1 1 1.7 7M4 4v6h6"/></svg>
+          </button>
+        </div>
+        <p class="cctv-photo-review-summary" role="status" aria-live="polite"></p>` : ""}
+        <p class="cctv-photo-scope" hidden></p>
+        ${management ? '<p class="cctv-photo-management-status" role="status" aria-live="polite"></p>' : ""}
       </header>
       ${analysis ? `<div class="photo-evidence-controls" role="group" aria-label="사진 분석 보기">
         <button type="button" data-evidence="original" aria-pressed="true">원본</button>
@@ -131,6 +166,13 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
         <p class="photo-evidence-caption" role="status" aria-live="polite"></p>
       </div>` : ""}
       <div class="cctv-photo-body">
+        ${management ? `<div class="cctv-photo-management">
+          <button type="button" class="cctv-photo-manage-button" data-photo-manage="add" aria-label="사진 등록" title="사진 등록">
+            <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M7 2v8M3 6h8" fill="none" stroke="currentColor" stroke-width="3"/><path fill="currentColor" fill-rule="evenodd" d="M13 7h8l3 4h3a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V14h7V9Zm4 6a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z"/></svg>
+            <span class="cctv-photo-sr-only">사진 등록</span>
+          </button>
+          <button type="button" data-photo-manage="analyze" hidden>AI 다시 분석</button>
+        </div>` : ""}
         <div class="cctv-photo-stage">
           <button type="button" class="cctv-photo-arrow cctv-photo-arrow-previous" data-photo-step="-1" aria-label="이전 사진" title="이전 사진 (←)">
             <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="43" stroke-width="3.5"/><path d="M57 25L34 48l23 23" stroke-width="6"/></svg>
@@ -149,6 +191,7 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
         <aside class="cctv-photo-info" id="${infoId}" aria-label="사진 정보" hidden>
           <h3>사진 정보</h3>
           <p class="cctv-photo-eyebrow">공개용 가림 처리 사진</p>
+          <p class="cctv-photo-road" role="status" aria-live="polite" hidden></p>
           <dl class="cctv-photo-details">
             <div><dt>촬영 방향</dt><dd class="cctv-photo-direction"></dd></div>
             <div><dt>촬영 시각</dt><dd class="cctv-photo-captured"></dd></div>
@@ -164,30 +207,6 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
           <p class="cctv-photo-note">지도 강조는 사진에 연결된 도로 구간이며 실제 CCTV 시야 범위가 아닙니다.</p>
           <p class="cctv-photo-note">휠로 확대·축소 · 확대 후 드래그로 이동 · ← / → 키로 사진 넘기기</p>
         </aside>
-        ${review ? `<aside class="cctv-photo-review" id="${reviewId}" aria-label="사진 통행 판단" hidden>
-          <h3>사진 통행 판단</h3>
-          <p class="cctv-photo-review-vehicle"></p>
-          <p class="cctv-photo-review-help">이 탭에서만 저장 · 새로고침 유지 · 탭을 닫으면 삭제</p>
-          <p class="cctv-photo-review-help">연결 도로에 적용하는 경로 시연입니다. 사진 밖의 통행을 보장하지 않습니다.</p>
-          <p class="cctv-photo-review-state" role="status" aria-live="polite"></p>
-          <p class="cctv-photo-review-record"></p>
-          <form class="cctv-photo-review-form">
-            <fieldset>
-              <legend>사진을 보고 직접 판단</legend>
-              <div class="cctv-photo-review-decisions">
-                <label><input type="radio" name="decision" value="passable" required> 통행 가능</label>
-                <label><input type="radio" name="decision" value="impassable" required> 통행 불가</label>
-              </div>
-              <label>판단 사유<textarea name="reason" rows="2" maxlength="500" required></textarea></label>
-              <label>확인한 범위<input name="scope" maxlength="300" placeholder="예: 입구부터 사진 속 전봇대까지" required></label>
-              <p class="cctv-photo-review-help">사진에서 확인한 범위만 적어 주세요. 골목 전체를 확인한 것으로 취급하지 않습니다.</p>
-              <label>적용 종료 시각<input type="datetime-local" name="expiresAt" required></label>
-              <button type="submit">임시 저장·경로 반영</button>
-            </fieldset>
-          </form>
-          <button type="button" class="cctv-photo-review-revoke">현재 도로·차량 판단 철회</button>
-          <p class="cctv-photo-review-feedback" role="status" aria-live="polite"></p>
-        </aside>` : ""}
       </div>
       <footer class="cctv-photo-footer">
         <div class="cctv-photo-navigation" aria-label="현장 사진 선택">
@@ -196,19 +215,46 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
         <span class="cctv-photo-count"></span>
       </footer>`;
     const find = selector => dialog.querySelector(selector);
+    if(selectedIconUrl){
+      dialog.classList.add("has-camera");
+      const camera = find(".cctv-photo-camera");
+      camera.src = selectedIconUrl;
+      camera.hidden = false;
+    }
     refs = {site:find(".cctv-photo-site"), road:find(".cctv-photo-road"), scope:find(".cctv-photo-scope"),
       info:find(".cctv-photo-info"), infoToggle:find(".cctv-photo-info-toggle"),
       stage:find(".cctv-photo-stage"), message:find(".cctv-photo-message"),
-      navigation:find(".cctv-photo-navigation"), select:find("select"),
+      navigation:find(".cctv-photo-navigation"), select:find(".cctv-photo-navigation select"),
       arrows:[...dialog.querySelectorAll("[data-photo-step]")],
       count:find(".cctv-photo-count"), direction:find(".cctv-photo-direction"),
       captured:find(".cctv-photo-captured"), siteAddress:find(".cctv-photo-site-address"),
       siteLocation:find(".cctv-photo-site-location"), captureLocation:find(".cctv-photo-capture-location"),
       captureBasis:find(".cctv-photo-capture-basis"),
-      review:find(".cctv-photo-review"), reviewToggle:find(".cctv-photo-review-toggle"),
-      reviewVehicle:find(".cctv-photo-review-vehicle"), reviewState:find(".cctv-photo-review-state"),
-      reviewRecord:find(".cctv-photo-review-record"), reviewForm:find(".cctv-photo-review-form"),
-      reviewRevoke:find(".cctv-photo-review-revoke"), reviewFeedback:find(".cctv-photo-review-feedback")};
+      reviewReset:find(".cctv-photo-review-reset"),
+      reviewDecisions:find(".cctv-photo-review-decisions"), reviewSummary:find(".cctv-photo-review-summary"),
+      managementStatus:find(".cctv-photo-management-status"),
+      analyze:find('[data-photo-manage="analyze"]')};
+    if(management){
+      dialog.classList.add("has-management");
+      const editorHost=document.createElement("div");editorHost.className="cctv-photo-editor-host";
+      find(".cctv-photo-body").append(editorHost);
+      editor=createCctvPhotoEditor({host:editorHost,onSave:management.onSave,
+        getRoads:management.getRoads,resolvePhotoSource:management.resolvePhotoSource,
+        getStorageNotice:management.getStorageNotice});
+      // 사진 수정 버튼은 2026-10-23 사용자 요청으로 뺐다. 편집창의 수정 모드는 화면에서 열지 않는다.
+      find('[data-photo-manage="add"]').addEventListener("click",()=>{
+        if(!currentGroup)return;
+        showInfo(false);
+        editor.open({group:currentGroup,photo:null,roadId:null});
+      });
+      refs.analyze.addEventListener("click",async()=>{
+        const photo=gallery[photoIndex]?.photo;if(!photo?.shared || refs.analyze.disabled)return;
+        refs.analyze.disabled=true;
+        try {await management.analyze?.(photo);} catch(error){
+          if(gallery[photoIndex]?.photo===photo)setManagementStatus(error.message);
+        } finally {if(refs?.analyze)refs.analyze.disabled=false;}
+      });
+    }
     refs.evidenceCaption = find(".photo-evidence-caption");
     for(const button of dialog.querySelectorAll("[data-evidence]")) button.addEventListener("click", () => {
       analysisMode = button.dataset.evidence;
@@ -222,9 +268,8 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
       reset:find('[data-photo-zoom="reset"]'), status:find(".cctv-photo-zoom-value")});
     refs.infoToggle.addEventListener("click", () => showInfo(refs.info.hidden));
     if(review){
-      refs.reviewToggle.addEventListener("click", () => showReview(refs.review.hidden));
-      refs.reviewForm.addEventListener("submit",saveReview);
-      refs.reviewRevoke.addEventListener("click",revokeReview);
+      refs.reviewDecisions.addEventListener("change",saveDecision);
+      refs.reviewReset.addEventListener("click",resetReview);
       unsubscribeReview = review.subscribe?.(() => {
         if(!destroyed && dialog?.open) renderReview();
       });
@@ -257,7 +302,7 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
   }
 
   function showInfo(visible){
-    if(visible) showReview(false);
+    if(visible) editor?.hide();
     refs.info.hidden = !visible;
     dialog.classList.toggle("has-info",visible);
     refs.infoToggle.setAttribute("aria-expanded",String(visible));
@@ -266,76 +311,83 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
     refs.infoToggle.title = label;
   }
 
-  function showReview(visible){
-    if(!refs.review) return;
-    if(visible) showInfo(false);
-    refs.review.hidden = !visible;
-    refs.reviewToggle.setAttribute("aria-expanded",String(visible));
-  }
-
   function renderReview(){
-    if(!refs?.review) return null;
+    if(!refs?.reviewSummary) return null;
     const photo = currentGroup && gallery[photoIndex]?.photo;
     let state;
     try {state = review.getState(photo,currentRoad);} catch {
-      state = {enabled:false,message:"임시 저장 상태를 확인하지 못했습니다."};
+      state = {enabled:false,message:"판단 저장 상태를 확인하지 못했습니다."};
     }
     state ||= {enabled:false};
     const context = JSON.stringify([photo?.url,currentRoad?.roadId,state.contextKey ?? state.vehicleLabel]);
     if(reviewContext !== context){
-      refs.reviewForm.reset();
-      refs.reviewFeedback.textContent = "";
+      reviewPending = null;
       reviewContext = context;
     }
     const canSave = Boolean(photo && imageReady && currentRoad?.status === "ready" && state.enabled);
-    refs.reviewForm.querySelector("fieldset").disabled = !canSave;
-    refs.reviewVehicle.textContent = `대상 차량 · ${state.vehicleLabel || "차량 미선택"}`;
-    refs.reviewState.textContent = !photo ? "판단할 사진이 없습니다." : !imageReady
-      ? "사진을 불러온 뒤 판단할 수 있습니다." : currentRoad?.status !== "ready"
-      ? "연결 도로가 확인된 사진만 판단할 수 있습니다." : state.message || "";
+    const pending = reviewPending?.context === context ? reviewPending : null;
     const record = state.record;
-    refs.reviewRecord.textContent = record
-      ? `현재 판단 · ${record.decision === "impassable" ? "통행 불가" : "통행 가능"}\n사유: ${record.reason}\n확인 범위: ${record.scope}\n적용 종료: ${new Date(record.expiresAt).toLocaleString("ko-KR")}`
-      : "현재 도로·차량에 저장된 판단이 없습니다.";
-    refs.reviewRevoke.disabled = !record || currentRoad?.status !== "ready" || !state.enabled;
+    const savedDecision = record && photo && record.photoUrl === photo.url ? record.decision : "";
+    for(const radio of refs.reviewDecisions.querySelectorAll("input"))
+      radio.checked = radio.value === (pending?.decision ?? savedDecision);
+    refs.reviewDecisions.disabled = !canSave || Boolean(pending);
+    refs.reviewReset.disabled = Boolean(pending) || !record || currentRoad?.status !== "ready" || !state.enabled;
+    refs.reviewSummary.textContent = pending ? pending.kind === "reset" ? "결정 초기화 중…" : "판단 저장 중…"
+      : !photo ? "판단할 사진이 없습니다."
+      : !imageReady ? "사진을 불러온 뒤 판단할 수 있습니다."
+      : currentRoad?.status !== "ready" ? "연결 도로가 확인된 사진만 판단할 수 있습니다."
+      : !canSave ? state.message || "판단 저장을 준비하는 중입니다."
+      : savedDecision ? `저장됨 · ${savedDecision === "impassable" ? "통행 불가" : "통행 가능"} · 이 탭`
+      : record ? "이 도로·차량에 다른 사진을 근거로 저장된 판단이 있습니다."
+      : "선택하면 바로 저장됩니다 · 이 탭에서 유지";
     return {...state,canSave};
   }
 
-  function saveReview(event){
-    event.preventDefault();
-    const draftContext = reviewContext, state = renderReview();
+  function finishReview(request,result,success,failure){
+    if(destroyed || !dialog?.open || reviewPending !== request) return;
+    renderReview();
+    if(reviewPending !== request || reviewContext !== request.context) return;
+    reviewPending = null;
+    renderReview();
+    refs.reviewSummary.textContent = result?.ok ? success : result?.error || failure;
+  }
+
+  async function saveDecision(event){
+    const decision = event.target.value, draftContext = reviewContext;
+    if(!["passable","impassable"].includes(decision) || reviewPending) return;
+    const state = renderReview();
     if(draftContext !== reviewContext){
-      refs.reviewFeedback.textContent = "판단 대상이 바뀌어 입력을 비웠습니다. 사진과 차량을 다시 확인해 주세요.";
+      refs.reviewSummary.textContent = "판단 대상이 바뀌었습니다. 사진과 차량을 다시 확인해 주세요.";
       return;
     }
     if(!state?.canSave) return;
-    const form = refs.reviewForm;
-    if(!form.reportValidity()) return;
-    const fields = form.elements;
-    const values = {decision:fields.namedItem("decision").value,
-      reason:fields.namedItem("reason").value.trim(),scope:fields.namedItem("scope").value.trim(),
-      expiresAt:new Date(fields.namedItem("expiresAt").value).getTime()};
-    if(!values.reason || !values.scope || !Number.isFinite(values.expiresAt) || values.expiresAt <= Date.now()){
-      refs.reviewFeedback.textContent = "판단 사유·확인한 범위와 미래의 적용 종료 시각을 입력해 주세요.";
-      return;
-    }
-    let result;
-    try {result = review.save(gallery[photoIndex].photo,currentRoad,values);} catch {
-      result = {ok:false,error:"판단을 임시 저장하지 못했습니다."};
-    }
+    const request = {context:reviewContext,kind:"save",decision};
+    reviewPending = request;
+    const photo = gallery[photoIndex].photo, road = currentRoad;
     renderReview();
-    refs.reviewFeedback.textContent = result?.ok ? "판단을 임시 저장하고 경로에 반영했습니다." : result?.error || "판단을 임시 저장하지 못했습니다.";
+    let result;
+    try {result = await review.saveDecision(photo,road,decision);} catch {
+      result = {ok:false,error:"판단을 저장하지 못했습니다. 다시 선택해 주세요."};
+    }
+    finishReview(request,result,`저장됨 · ${decision === "impassable" ? "통행 불가" : "통행 가능"} · 이 탭`,
+      "판단을 저장하지 못했습니다. 다시 선택해 주세요.");
   }
 
-  function revokeReview(){
-    const draftContext = reviewContext, state = renderReview();
-    if(draftContext !== reviewContext || !state?.record || refs.reviewRevoke.disabled) return;
-    let result;
-    try {result = review.revoke(gallery[photoIndex].photo,currentRoad);} catch {
-      result = {ok:false,error:"판단을 철회하지 못했습니다."};
-    }
+  async function resetReview(){
+    const draftContext = reviewContext;
+    if(reviewPending) return;
+    const state = renderReview();
+    // 상태 통지를 놓쳐도 다른 사진·도로·차량의 저장 기록을 지우지 않는다.
+    if(draftContext !== reviewContext || !state?.record || refs.reviewReset.disabled) return;
+    const request = {context:reviewContext,kind:"reset"};
+    reviewPending = request;
+    const photo = gallery[photoIndex].photo, road = currentRoad;
     renderReview();
-    refs.reviewFeedback.textContent = result?.ok ? "현재 도로·차량의 판단을 철회했습니다." : result?.error || "판단을 철회하지 못했습니다.";
+    let result;
+    try {result = await review.revoke(photo,road);} catch {
+      result = {ok:false,error:"결정을 초기화하지 못했습니다. 다시 시도해 주세요."};
+    }
+    finishReview(request,result,"현재 도로·차량의 결정을 초기화했습니다.","결정을 초기화하지 못했습니다.");
   }
 
   function showMessage(message){
@@ -375,6 +427,7 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
     if(!dialog?.open || !currentGroup || photoIndex < 0 || !Number.isInteger(index) ||
       index < 0 || index >= gallery.length || index === photoIndex) return;
     photoIndex = index;
+    editor?.hide();
     setCurrentGroup(gallery[index].group);
     renderPhoto();
     notifyPhotoChange();
@@ -390,8 +443,8 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
 
   function notifyPhotoChange(){
     // 열린 사진창의 실제 크기를 기준으로 지도에서 가리지 않는 위치를 계산한다.
-    if(!destroyed && dialog?.open && currentGroup && gallery[photoIndex])
-      onPhotoChange(currentGroup,gallery[photoIndex].photo);
+    if(!destroyed && dialog?.open && currentGroup && (gallery[photoIndex] || management))
+      onPhotoChange(currentGroup,gallery[photoIndex]?.photo ?? null);
   }
 
   function renderPhoto(){
@@ -400,7 +453,9 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
     zoom.setImage(null);
     currentImage?.remove();
     currentImage = null;
+    clearImageSource();
     const photo = gallery[photoIndex]?.photo;
+    if(management)refs.analyze.hidden=!photo?.shared;
     renderRoadInfo(photo);
     refs.select.value = String(photoIndex);
     refs.navigation.hidden = !photo || gallery.length < 2;
@@ -423,6 +478,16 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
       showMessage("이 지점에 연결된 현장 사진이 없습니다.");
       return;
     }
+    if(photo.shared && management?.resolvePhotoSource){
+      showMessage("공유 사진을 불러오는 중입니다.");
+      const request={};sourceRequest=request;
+      Promise.resolve().then(()=>management.resolvePhotoSource(photo)).then(source=>{
+        if(destroyed || sourceRequest!==request || !dialog?.open){source?.release?.();return;}
+        if(!source?.url?.startsWith("blob:")){source?.release?.();throw new Error("공유 사진 주소를 확인할 수 없습니다.");}
+        releaseSource=source.release;displayImage(photo,source.url);
+      }).catch(error=>{if(!destroyed && sourceRequest===request)showMessage(error.message || "공유 사진을 불러오지 못했습니다.");});
+      return;
+    }
     const page = document.defaultView.location;
     let source;
     try { source = new URL(photo.url, page.href); } catch { /* 아래에서 연결 누락을 안내한다. */ }
@@ -431,6 +496,10 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
       return;
     }
     showMessage("사진을 불러오는 중입니다.");
+    displayImage(photo,source.href);
+  }
+
+  function displayImage(photo,source){
     const image = document.createElement("img");
     currentImage = image;
     image.className = "cctv-photo-image";
@@ -457,31 +526,35 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
     zoom.setImage(image);
     if(!analysis || analysisMode === "original") {
       if(refs.evidenceCaption) refs.evidenceCaption.textContent = "공개용 가림 처리 원본 · 분석 보기를 선택하면 실제 계산 근거를 표시합니다.";
-      image.src = source.href;
+      image.src = source;
     } else {
       refs.evidenceCaption.textContent = "사진 분석 근거를 확인하는 중입니다…";
-      renderPhotoEvidence(photo.url,source.href,analysisMode).then(result => {
+      renderPhotoEvidence(photo.url,source,analysisMode).then(result => {
         if(destroyed || currentImage !== image) return;
         refs.evidenceCaption.textContent = result.caption;
         image.src = result.url;
       }).catch(error => {
         if(destroyed || currentImage !== image) return;
         refs.evidenceCaption.textContent = `분석 표시 불가: ${error.message} · 원본을 표시합니다. 분석 완료 후 보기를 다시 선택하세요.`;
-        image.src = source.href;
+        image.src = source;
       });
     }
   }
 
-  function open({spec,properties}={},{photoUrls=null,scopeLabel=""}={}){
+  function open({spec,properties}={},{photoUrls=null,preferredPhotoUrl=null,scopeLabel=""}={}){
     const group = spec?.id === "m-cctv" && bySite.get(properties?.cctv_site_id);
     if(!group || destroyed) return false;
     if(photoUrls !== null && !Array.isArray(photoUrls)) return false;
     const allowed = photoUrls === null ? null : new Set(photoUrls);
-    const nextGallery = allowed ? allPhotos.filter(entry => allowed.has(entry.photo.url)) : allPhotos;
-    const nextIndex = nextGallery.findIndex(entry => entry.group === group);
+    const nextGallery = allowed ? allPhotos.filter(entry => inPhotoScope(entry.photo,allowed)) : allPhotos;
+    let nextIndex = typeof preferredPhotoUrl !== "string" ? -1 : nextGallery.findIndex(entry =>
+      entry.group === group && matchesPhotoUrl(entry.photo,preferredPhotoUrl));
+    if(nextIndex < 0) nextIndex = nextGallery.findIndex(entry => entry.group === group);
     // 경로에 사진이 없으면 같은 CCTV의 다른 도로 사진으로 대신하지 않는다.
-    if(allowed && nextIndex < 0) return false;
+    if(allowed && nextIndex < 0 && !management) return false;
     init();
+    editor?.hide();
+    allowedUrls=allowed;
     gallery = nextGallery;
     photoIndex = nextIndex;
     renderNavigation();
@@ -489,7 +562,6 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
     refs.scope.hidden = !refs.scope.textContent;
     setCurrentGroup(group);
     showInfo(false);
-    showReview(false);
     renderPhoto();
     if(!dialog.open){
       previousFocus = document.activeElement;
@@ -510,6 +582,7 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
   function destroy(){
     close();
     zoom?.destroy();
+    editor?.destroy();clearImageSource();
     unsubscribeReview?.();
     unsubscribeReview = null;
     document.removeEventListener("keydown", onKeyDown);
@@ -519,5 +592,31 @@ export function createCctvPhotoViewer({groups=[],getPhotoRoad=()=>null,review=nu
     destroyed = true;
   }
 
-  return {init, open, close, refreshRoadInfo, destroy};
+  function setManagementStatus(message){
+    if(refs?.managementStatus)refs.managementStatus.textContent=message || "";
+  }
+
+  function updateGroups(next,{preferredPhotoId=null,siteId=null}={}){
+    const current=gallery[photoIndex]?.photo, currentSite=currentGroup?.siteId;
+    bySite=new Map(next.filter(group=>group?.siteId).map(group=>[group.siteId,group]));
+    allPhotos=[...bySite.values()].flatMap(group=>(group.photos || []).map(photo=>({group,photo})));
+    if(!dialog?.open || !currentSite)return;
+    const group=bySite.get(currentSite);
+    if(!group){close();return;}
+    // 저장을 마친 현재 지점의 사진만 기존 범위에 추가한다. 다른 지점의 갱신은 범위를 넓히지 않는다.
+    if(management && allowedUrls && preferredPhotoId && siteId===currentSite){
+      const saved=group.photos?.find(photo=>photo.photoId===preferredPhotoId);
+      if(saved?.url)allowedUrls.add(saved.url);
+    }
+    gallery=allowedUrls ? allPhotos.filter(entry=>inPhotoScope(entry.photo,allowedUrls)) : allPhotos;
+    photoIndex=gallery.findIndex(entry=>entry.group.siteId===currentSite &&
+      (preferredPhotoId && siteId===currentSite ? entry.photo.photoId===preferredPhotoId
+        : current?.photoId ? entry.photo.photoId===current.photoId : current && matchesPhotoUrl(entry.photo,current.url)));
+    if(photoIndex<0)photoIndex=gallery.findIndex(entry=>entry.group.siteId===currentSite);
+    if(allowedUrls && photoIndex<0 && !management){close();return;}
+    setCurrentGroup(group);renderNavigation();renderPhoto();
+  }
+
+  return {init, open, close, refreshRoadInfo, destroy,updateGroups,setManagementStatus,
+    getSelection:()=>({group:currentGroup,photo:currentGroup ? gallery[photoIndex]?.photo ?? null : null})};
 }

@@ -74,6 +74,59 @@ test("사진 바이트 SHA 확인이 끝난 뒤 저장하며 도로·AI 원본�
   assert.deepEqual({features:ui.features,state:ui.state,groups:ui.groups,links:ui.associations},before);
 });
 
+test("가능·불가 선택은 추가 입력 없이 실제 선택 사실과 기존 근거를 세션 판단으로 저장한다",async t=>{
+  const ui=setup(t),before=structuredClone({features:ui.features,state:ui.state,groups:ui.groups,links:ui.associations});
+  assert.equal(ui.review.saveDecision(ui.photos[0],roadInfo,"passable").ok,false,"사진 SHA 준비 전에는 즉시 선택도 적용하지 않는다");
+  await ui.ready();
+  for(const decision of ["passable","impassable"]){
+    const saved=ui.review.saveDecision(ui.photos[0],roadInfo,decision);
+    assert.equal(saved.ok,true);
+    assert.equal(saved.record.decision,decision);
+    assert.equal(saved.record.validity,"session");
+    assert.equal(saved.record.expiresAt,null,"임의의 적용 종료 시각을 만들지 않는다");
+    assert.equal(saved.record.photoUrl,ui.photos[0].url);
+    assert.equal(saved.record.vehicleKey,reviewVehicleKey(vehicle));
+    assert.match(saved.record.evidenceVersion,new RegExp(hash));
+    assert.match(saved.record.reason,/사용자가 사진 화면에서.*선택함/);
+    assert.match(saved.record.scope,/별도 관측 범위 입력 없음/);
+    assert.match(saved.record.scope,/사진 밖의 현장 확인을 뜻하지 않음/);
+    assert.equal(ui.review.get("alley").id,saved.record.id);
+  }
+  assert.deepEqual({features:ui.features,state:ui.state,groups:ui.groups,links:ui.associations},before);
+  assert.deepEqual(ui.store.list().map(record=>record.status),["active","superseded"]);
+  for(const decision of [null,"unknown",true]) assert.equal(ui.review.saveDecision(ui.photos[0],roadInfo,decision).ok,false);
+  assert.equal(ui.store.list().length,2);
+});
+
+test("세션 선택의 새로고침 복원은 사진 SHA를 다시 확인하며 사진·분석 변경 때 해제한다",async t=>{
+  const first=setup(t);await first.ready();
+  const saved=first.review.saveDecision(first.photos[0],roadInfo,"passable");
+  assert.equal(saved.ok,true);first.review.destroy();
+  const pending=deferred(),second=setup(t,{storage:first.storage,digest:()=>pending.promise});
+  assert.equal(second.review.get("alley"),null);
+  pending.resolve(hash);await flush();
+  assert.equal(second.review.get("alley").id,saved.record.id);
+  second.state.road.observations[1].width_m=2.1;second.publish();await flush();
+  assert.equal(second.review.get("alley"),null);
+  assert.equal(second.store.list()[0].reviewReason,"evidence_changed");
+  second.state.road.observations[1].width_m=3.5;second.publish();await flush();
+  assert.equal(second.review.get("alley"),null);
+});
+
+test("세션 선택도 다른 차량·도로로 새지 않고 저장 실패 때 기존 판단을 보존한다",async t=>{
+  const ui=setup(t);await ui.ready();
+  const saved=ui.review.saveDecision(ui.photos[0],roadInfo,"passable");
+  assert.equal(saved.ok,true);
+  assert.equal(ui.review.saveDecision(ui.photos[0],{status:"ready",roadId:"unlinked"},"impassable").ok,false);
+  ui.review.setVehicle({...vehicle,id:"other-truck"});
+  assert.equal(ui.review.get("alley"),null);
+  ui.review.setVehicle({...vehicle});
+  ui.storage.setItem=()=>{throw new Error("quota exceeded");};
+  assert.equal(ui.review.saveDecision(ui.photos[0],roadInfo,"impassable").ok,false);
+  assert.equal(ui.review.get("alley").id,saved.record.id);
+  assert.equal(ui.store.list().length,1);
+});
+
 test("사진 HTTP·SHA 오류와 외부 origin 사진은 판단 저장을 허용하지 않는다",async t=>{
   for(const options of [{fetcher:async()=>({ok:false})},{digest:async()=>"bad hash"},
     {digest:async()=>{throw new Error("digest unavailable");}}]){

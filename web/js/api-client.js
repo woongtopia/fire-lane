@@ -19,6 +19,10 @@
 export const API_PREFIX = "/api/v1";
 export const DATASETS = ["real", "simulation"];
 export const SESSION_KEY = "firelane.api.session";
+// CONNECT §3·§6의 첫 통합 실행 기본값. 실제 제원은 /catalog 응답을 확인한다.
+export const ANALYSIS_DEFAULTS = Object.freeze({
+  vehicleProfileId:"vehicle-midsize-pumper-team-v1",configId:"cfg-segformer-b0-corridor-v1",
+});
 const WRITE_METHODS = new Set(["POST", "PUT"]);
 
 export class ApiError extends Error {
@@ -95,13 +99,16 @@ async function failure(response) {
 }
 
 export async function apiFetch(path, options = {}) {
-  const {method = "GET", query, body, idempotencyKey, signal, storage, fetchImpl} = options;
-  const session = readSession(storage);
-  if (!session) throw new ApiError({status: 0, code: "authentication_required",
+  const {method = "GET", query, body, idempotencyKey, signal, storage, fetchImpl,
+    responseType = "json", serverSession = false} = options;
+  if (!["json", "blob"].includes(responseType)) throw new TypeError("Unsupported API response type");
+  // 명시한 사진 호출만 같은 출처의 서버 인증을 사용한다. 비밀은 서버에 둔다.
+  const session = serverSession ? null : readSession(storage);
+  if (!session && !serverSession) throw new ApiError({status: 0, code: "authentication_required",
     message: "토큰과 데이터셋을 먼저 입력하세요."});
   const verb = method.toUpperCase();
-  const headers = {"Authorization": `Bearer ${session.token}`, "X-Dataset-Id": session.dataset,
-    "Accept": "application/json"};
+  const headers = {"Accept": responseType === "blob" ? "image/jpeg, image/png, image/webp" : "application/json",
+    ...(session ? {"Authorization": `Bearer ${session.token}`, "X-Dataset-Id": session.dataset} : {})};
   if (WRITE_METHODS.has(verb)) headers["Idempotency-Key"] = idempotencyKey ?? newIdempotencyKey();
   let payload;
   if (body instanceof FormData) payload = body;  // 사진 등록: 브라우저가 multipart 경계를 정한다
@@ -113,7 +120,7 @@ export async function apiFetch(path, options = {}) {
   let response;
   try {
     response = await (fetchImpl ?? globalThis.fetch)(target,
-      {method: verb, headers, body: payload, signal, credentials: "omit", cache: "no-store"});
+      {method: verb, headers, body: payload, signal, credentials: serverSession ? "same-origin" : "omit", cache: "no-store"});
   } catch (error) {
     if (error?.name === "AbortError") throw error;
     throw new ApiError({status: 0, code: "network_error",
@@ -121,6 +128,13 @@ export async function apiFetch(path, options = {}) {
   }
   if (!response.ok) throw await failure(response);
   if (response.status === 204) return null;
+  if (responseType === "blob") {
+    const mediaType = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+    if (!["image/jpeg", "image/png", "image/webp"].includes(mediaType))
+      throw new ApiError({status: response.status, code: "unexpected_response",
+        message: "사진 응답의 파일 형식이 올바르지 않습니다.", requestId: response.headers.get("X-Request-Id")});
+    return response.blob();
+  }
   try {
     return await response.json();
   } catch {

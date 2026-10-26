@@ -1,4 +1,6 @@
 /* 백엔드의 사진별 폭 결과만 읽는다. 모델·마스크와 경로 판정은 이 모듈에서 다루지 않는다. */
+import {createSharedPhotoWidths} from "./shared-photo-widths.js";
+import {cctvPhotoAccess} from "../ui/cctv-photo-access.js";
 const SCHEMA = "firelane.road-widths.v2";
 const API = "/api/road-widths";
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g,
@@ -122,7 +124,10 @@ export function createRoadWidths({
   };
 }
 
-export const roadWidths = createRoadWidths({idlePollMs:15000});
+export const roadWidths = createSharedPhotoWidths({
+  base:createRoadWidths({idlePollMs:15000}),
+  request:cctvPhotoAccess.readWidths,
+});
 
 export function stopRoadWidthsOnPageHide(event, store = roadWidths){
   // bfcache 복원에서는 같은 모듈·구독이 재사용된다.
@@ -231,9 +236,16 @@ function observationHTML(observation, pollExpired){
 }
 
 export function roadWidthTooltipHTML(roadId, store = roadWidths){
-  const {connection, road, pollExpired} = store.get(roadId);
+  const {connection, road, pollExpired,source,dataset,statusVehicle} = store.get(roadId);
   let content;
-  if(connection === "idle" || connection === "connecting") content = "분석 서버 확인 중…";
+  if(source==="shared" && connection==="online"){
+    const status=road?.road_status;
+    content=status?.observation_state==="current"
+      ? `차감 전 ${status.raw_free_width_m.toFixed(2)} m · 차감 후 ${status.free_width_m.toFixed(2)} m<br>`
+        + `${escapeHTML(statusVehicle?.name)} · ${dataset==="simulation" ? "가상 사진" : "현장 사진"} · 공통 API 게시 결과`
+      : "서버의 현재 관측 없음 · 미확인";
+  }
+  else if(connection === "idle" || connection === "connecting") content = "분석 서버 확인 중…";
   else if(connection !== "online") content = "서버 미연결 · 통행 폭 미확인";
   else if(!road) content = "연결 사진 없음 · 미분석";
   else {
