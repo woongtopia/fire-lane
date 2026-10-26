@@ -78,6 +78,7 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | `PUT /control-sessions/{id}/selection` | 명세만. 발표까지 범위 밖(#262 종료) | 없음 | 없음 |
 | `POST /roads/{id}/manual-judgments` | 명세만. 발표까지는 탭 임시 판단·선택 사유 기록(#344), 서버 판단 저장은 후속 | 지혜 | 화면 |
 | `POST /client-events` | 명세만. 발표까지 범위 밖(#264 종료) | 없음 | 없음 |
+| `POST /api/scene3d/capture-requests` → 201 · `GET …?status=pending` · `PATCH …/{id}` | 있음(`tools/serve.py --scene3d`, #347 재웅 몫, 메모리 저장). GIS가 `{camera_id, road_segment_id, requested_by, client_run_id}`를 넣으면 3D가 목록을 보고 찍은 뒤 `{status:"done", photo_path}`로 보고. 30초 안에 보고가 없으면 `expired`. 공통 API(/api/v1)가 아니라 이 PC의 serve.py 주소이며 로컬 선택 구성의 nginx가 8080에서 8011로 넘긴다 | 재웅 | 지혜(넣기), 진욱(보기·완료) |
 
 서버 뼈대가 dev에 반영된 뒤(DECISIONS §346, #352) 남은 클라이언트 연결은 둘이다. 3D 클라이언트(`scene3d/cctv/analysis-input.js`·`analysis-api.js`)는 `camera_id: null` 대신 시험 구간 CCTV의 GIS `cctv_site_id`를 보내야 하고(진욱, GCTV 번호↔ID 표), GIS 화면(#335의 cctv-photo-api.js·route-review.js, UI PR과 함께 들어옴)은 분석 요청을 `POST /analysis-jobs`로, 도로색을 `GET /roads/status`로 읽어야 한다(지혜). 현재 기본 GIS의 사진 분석은 `tools/serve.py`의 로컬 개발 경로를 쓴다.
 
