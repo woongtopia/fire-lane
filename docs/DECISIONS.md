@@ -9654,3 +9654,17 @@ PLAN은 §1 앞에 이 조정을 적고 #96·#99·#108과 자료 확인 항목 #
 검증 — 이 PC에는 uv·pytest·PostgreSQL이 없어 `py_compile`로 구문만 확인했고, 문서 문체·절 번호 검사는 pytest 대역으로 호출해 통과했다. 마이그레이션 적용, `tests/test_api_photos*.py`·`test_api_photo_analysis*.py`·`test_api_postgres.py`, 권한 검사 도구와 실제 API 실행은 사용자 PC(uv·Docker)와 PR CI에서 확인한다. 끝까지 한 번 도는 확인은 #342의 완료 조건이다.
 
 강제자 — `tests/test_api_photos.py`·`tests/test_api_photos_postgres.py`(등록·조회·수정·데이터셋 분리·권한), `tests/test_api_photo_analysis.py`·`tests/test_api_photo_analysis_recovery.py`(분석 작업·게시), `tests/test_api_postgres.py`(마이그레이션 적용·권한). 3D 클라이언트가 camera_id를 보내는지는 서버가 422로 거절하는 것으로 드러나며 별도 검사는 진욱 PR에서 둔다.
+
+## 347. CCTV 위치 대장을 API 이미지에 넣어 3D 사진 등록의 camera_id 검사를 Compose·EC2에서 같게 한다
+
+> 2026-10-26
+
+2026-10-26. 오후 통합 실행(#342) 전에 사용자(재웅)가 서버 쪽 흐름만 먼저 돌려 보았다. 로컬 Compose의 API에 3D용 simulation 사진을 `POST /photos`로 보내자 503 `dependency_unavailable`("CCTV 위치 대장을 읽을 수 없습니다")이 났다. §346에서 3D 사진의 `camera_id`를 GIS `cctv_site_id`로 필수로 두면서 `features/photos.py`가 `web/data/cctv.geojson`을 대조하는데, `infra/api/Dockerfile`은 `web/js`의 계산 파일만 복사하고 `Dockerfile.dockerignore`는 `web/data/`를 통째로 제외해 이미지 안에 대장이 없었다. 시작 인자 `--photo-camera-catalog`도 Compose가 넘기지 않아 코드의 저장소 경로 대체값(`/app/web/data/cctv.geojson`)으로 떨어졌다. 10/25 리허설은 dev 소스로 직접 실행해 이 차이가 드러나지 않았다.
+
+대장을 이미지에 복사하는 쪽으로 정했다. `infra/api/Dockerfile`에 `COPY web/data/cctv.geojson ./web/data/cctv.geojson`을 더하고 `Dockerfile.dockerignore` 허용 목록에 `web/data/`와 그 파일 하나만 열었다. `docker-compose.yml`의 api 명령에 `--photo-camera-catalog /app/web/data/cctv.geojson`을 명시해 파일이 없으면 API가 시작 단계에서 멈추게 했다. 대장은 공공데이터 CCTV 위치 104개이며 사진·모델·비밀 파일이 아니므로 §313의 빌드 허용 목록 원칙과 어긋나지 않는다.
+
+기각한 것은 Compose volumes로 `./web/data/cctv.geojson`을 읽기 전용 연결하는 방법이다. 먼저 그렇게 고쳐 등록은 201이 됐지만, `tests/test_api_compose_storage.py`가 api의 volumes를 저장 폴더 하나로 못 박고 있어 7건이 깨졌고, EC2 배포는 이미지만 쓰므로 거기서는 같은 503이 다시 났을 것이다. 저장소에 있는 파일을 실행 환경마다 다른 방법으로 넣는 것보다 이미지에 한 번 넣는 쪽이 설명하기 쉽다. 요청 시점에 저장소 경로로 대체하는 코드 동작은 그대로 두었다. 개발 소스 실행에서는 그 경로가 맞기 때문이다.
+
+검증 — 새 이미지로 API를 다시 올린 뒤 데모 현장 사진 `photo-4780.jpg`를 PNG로 바꿔 simulation 데이터셋에 `camera_id=CCTV-1198976540e158cf8d32e5a83a5ca80e`·`road_segment_id=DM-193292-283547-YR44`로 등록(201) → `POST /analysis-jobs`(202) → 5초 뒤 `succeeded`, 결과 `raw_free_width_m 3.435`·차감 후 `3.135`·`margin 0.635`·`green`·`published` → `GET /roads/status` version 1·`observation_state current`·`effective_passability passable`, `GET /photos?camera_id=`에 사진이 보이고 `GET /photos/{id}/content`가 image/png 200을 돌려줬다. 이 사진은 3D 촬영이 아니라 현장 사진을 PNG로 바꾼 서버 흐름 점검용이며 manifest에 그렇게 적었다. 실측·가상 결과로 집계하지 않는다. 같은 자리의 `photo-4757.jpg`는 서버 자동 ROI가 "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족"하다며 `width_unavailable`로 실패했고, 작업 상태와 `analysis_result`에 그 사유가 남는 것을 확인했다. compose·preflight·AI 허용 목록 테스트 51개 통과.
+
+강제자 — `tests/test_api_compose_ai.py::test_build_allowlist_excludes_credentials_models_and_photo_data`(허용 목록에 이 파일만 추가됐는지)와 `tests/test_api_compose_storage.py`(api volumes가 저장 폴더 하나뿐인지). 이미지 안에 대장이 실제로 들어갔는지는 API 시작 인자가 파일을 열면서 확인하며, 별도 자동 검사는 없다.

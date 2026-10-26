@@ -43,6 +43,8 @@ COPY tools/serve.py tools/prepare_scene3d.py tools/segment_photo.py tools/road_w
 COPY tools/check_model_readiness.py ./tools/
 COPY tools/estimate_photo_width.mjs ./tools/
 COPY web/js/package.json web/js/segmentation-preview.js web/js/segmentation-line.js web/js/road-roi.js web/js/road-minimum.js ./web/js/
+# 사진 등록의 camera_id(GIS cctv_site_id) 검사용 CCTV 대장. compose가 --photo-camera-catalog로 이 경로를 넘긴다(DECISIONS §347).
+COPY web/data/cctv.geojson ./web/data/cctv.geojson
 ENV FIRE_LANE_SEGMENT_PYTHON=/opt/ai-python/bin/python3.12 \
     FIRE_LANE_SEGFORMER_MODEL=/model \
     FIRELANE_MODEL_HEALTH_CHECK=/app/tools/check_model_readiness.py \
