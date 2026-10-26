@@ -73,6 +73,16 @@ test("저장 실패를 성공으로 보고하거나 분석을 시작하지 않�
   assert.equal(rig.store.values.size,0);assert.equal(rig.calls.length,0);assert.equal(rig.events.length,0);
 });
 
+test("전체 로컬 사진 조회는 재개방 뒤 모든 CCTV를 복원하고 지점 조회는 범위를 유지한다",async t=>{
+  const rig=fixture(t),first=await rig.api.save(input()),second=await rig.api.save(input({siteId:"camera-b"}));
+  rig.api.destroy();
+  const restored=fixture(t,{store:rig.store}),photos=await restored.api.listAll();
+  assert.deepEqual(photos.map(photo=>photo.photoId).sort(),[first.photo.photoId,second.photo.photoId].sort());
+  assert.ok(photos.every(photo=>photo.local && photo.shared && photo.analysis.status==="succeeded"));
+  assert.deepEqual((await restored.api.list("camera-a")).map(photo=>photo.photoId),[first.photo.photoId]);
+  assert.deepEqual(await restored.api.list(),[],"지점 미지정 조회가 다른 CCTV 사진을 반환하지 않는다");
+});
+
 test("분석 실패에도 원본을 보존하고 같은 사진 버전으로 재시도한다",async t=>{
   let attempts=0;
   const rig=fixture(t,{fetchImpl:async(url,options)=>{

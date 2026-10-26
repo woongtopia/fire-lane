@@ -42,7 +42,8 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   let roadLinks = null, roadLoadFailed = false;
   let photoGroups = null, photoLoadFailed = false, scopedPhotos = false;
   let basePhotoGroups=[],baseRoadLinks=null,basePhotosLoaded=false,sharedGeneration=0;
-  let sharedDataset=sharedApi?.connection ? null : "real",sharedCatalogReady=false,sharedCatalogStatus=null,refreshingShared=false;
+  let sharedDataset=sharedApi?.connection ? null : "real",sharedCatalogReady=false;
+  let sharedCatalogStatus=sharedApi?.connection ? "loading" : null,refreshingShared=false;
   const sharedPhotos=new Map(),extraSites=new Map(),sharedLoads=new Map(),loadedSites=new Set();
   const sharedRevisions=new Map();
   const catalogListeners = new Set(), selectionListeners = new Set();
@@ -228,26 +229,26 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
       const settings=await sharedApi.connection();
       if(destroyed || epoch!==sharedGeneration)return;
       sharedDataset=settings.dataset;
-      if(settings.mode==="shared"){
-        const revisions=new Map(sharedRevisions);
-        const photos=await sharedApi.listAll();
-        if(destroyed || epoch!==sharedGeneration)return;
-        const nextPhotos=new Map();
-        for(const photo of photos || []){
-          const group=siteGroup(photo.siteId);
-          if(!group)continue;
-          if(!nextPhotos.has(photo.siteId))nextPhotos.set(photo.siteId,[]);
-          nextPhotos.get(photo.siteId).push(photo);loadedSites.add(photo.siteId);
-        }
-        for(const [site,revision] of sharedRevisions)if(revisions.get(site)!==revision){
-          const merged=new Map((nextPhotos.get(site) || []).map(photo=>[photo.photoId,photo]));
-          for(const photo of sharedPhotos.get(site) || [])if((merged.get(photo.photoId)?.version || 0)<photo.version)merged.set(photo.photoId,photo);
-          nextPhotos.set(site,[...merged.values()]);
-        }
-        sharedPhotos.clear();for(const [site,photos] of nextPhotos)sharedPhotos.set(site,photos);
-        sharedCatalogReady=true;sharedCatalogStatus="ready";
+      const revisions=new Map(sharedRevisions);
+      const photos=await sharedApi.listAll();
+      if(destroyed || epoch!==sharedGeneration)return;
+      if(!Array.isArray(photos))throw new Error("사진 목록 형식을 확인할 수 없습니다.");
+      const nextPhotos=new Map();
+      for(const photo of photos){
+        const group=siteGroup(photo.siteId);
+        if(!group)continue;
+        if(!nextPhotos.has(photo.siteId))nextPhotos.set(photo.siteId,[]);
+        nextPhotos.get(photo.siteId).push(photo);loadedSites.add(photo.siteId);
       }
-      else sharedCatalogStatus=null;
+      for(const [site,revision] of sharedRevisions)if(revisions.get(site)!==revision){
+        const merged=new Map((nextPhotos.get(site) || []).map(photo=>[photo.photoId,photo]));
+        for(const photo of sharedPhotos.get(site) || [])if((merged.get(photo.photoId)?.version || 0)<photo.version)merged.set(photo.photoId,photo);
+        nextPhotos.set(site,[...merged.values()]);
+      }
+      sharedPhotos.clear();for(const [site,photos] of nextPhotos)sharedPhotos.set(site,photos);
+      // 로컬 사진은 공개 사진·도로 연결과 합치므로 그 자료의 로딩/실패 상태도 유지한다.
+      sharedCatalogReady=settings.mode==="shared";
+      sharedCatalogStatus=sharedCatalogReady ? "ready" : null;
       rebuildShared();
     } catch(error){
       if(!destroyed && epoch===sharedGeneration && error.name!=="AbortError"){

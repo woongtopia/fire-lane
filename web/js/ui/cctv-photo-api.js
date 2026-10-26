@@ -30,8 +30,10 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
     || (analysis?.result?.road_segment_id && photo.roadId && analysis.result.road_segment_id!==photo.roadId)
     ? {...analysis,status:"stale",is_current:false,result:null} : analysis;
   function normalize(item){
-    if(!item || typeof item.photo_id !== "string" || !item.photo_id || typeof item.camera_id !== "string"
-      || !item.camera_id || typeof item.road_segment_id !== "string" || !Number.isSafeInteger(item.version) || item.version<1)
+    const unlinked=item?.camera_id===null && ["field_photo","saved_video_frame"].includes(item.source_kind);
+    if(!item || typeof item.photo_id !== "string" || !item.photo_id
+      || (!unlinked && (typeof item.camera_id !== "string" || !item.camera_id))
+      || typeof item.road_segment_id !== "string" || !item.road_segment_id || !Number.isSafeInteger(item.version) || item.version<1)
       throw new Error("공유 사진 응답 형식을 확인할 수 없습니다.");
     const scope=dataset ?? readSession(sessionStorage())?.dataset;
     if(scope && (item.source_kind==="simulation")!==(scope==="simulation"))
@@ -53,6 +55,8 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
       for(const item of response.items){
         const photo=normalize(item);
         if(siteId && photo.siteId!==siteId) throw new Error("다른 CCTV의 사진이 응답에 포함되어 있습니다.");
+        // 현장 사진의 CCTV 연결은 선택이다(09 §3.2). 정상 미연결 사진만 CCTV 카탈로그에서 제외한다.
+        if(photo.siteId===null)continue;
         result.set(photo.photoId,photo);
       }
       cursor=response.next_cursor ?? null;

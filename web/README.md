@@ -71,7 +71,9 @@ CCTV 사진창에서 사진 왼쪽의 카메라 아이콘 **사진 등록**으�
 로컬 사진은 같은 PC·브라우저 프로필·주소(origin)에서만 다시 읽는다. 새로고침이나 개발 서버 재시작 뒤에도
 남지만 사이트 데이터 삭제·브라우저 저장 공간 정리에는 사라질 수 있다. `localhost`와 `127.0.0.1`, 서로 다른
 포트는 다른 저장 공간이므로 같은 주소를 계속 사용한다. 사진 등록을 브라우저 임시 파일 선택만으로 끝내거나
-공통 DB 저장 성공으로 표시하지 않는다. 통행 가능/불가의 탭 세션 판단은 위 `sessionStorage` 기록으로 별개다.
+공통 DB 저장 성공으로 표시하지 않는다. 초기 저장소 조회가 끝나면 CCTV를 클릭하기 전에도 저장 사진과 도로 연결을
+경로 검토 목록에 복원한다. 저장소 조회 실패는 사진 없음으로 숨기지 않는다. 통행 가능/불가의 탭 세션 판단은 위
+`sessionStorage` 기록으로 별개다.
 
 저장 뒤 사진 바이트를 같은 PC의 `/api/local-segmentation`에 보내고 기존 `decodeSegmentationPreview`·
 `estimateRoadMinimum`으로 차감 전 폭을 계산한다. 연결 GIS 구간의 현재 `width_min_m`을 기준으로 사용하며
@@ -94,7 +96,9 @@ uv run --no-sync python tools/serve.py 8010 --host 127.0.0.1 --photo-api-token-f
 ```
 
 `/api/photo-mode`는 `mode:shared`와 `dataset`을 반환한다. 토큰은 서버에만 남으며 고정된 loopback
-API만 중계하고 외부 호스트·교차 출처 요청은 거절한다. `GET /photos`로 CCTV 사진을 읽고,
+API만 중계하고 외부 호스트·교차 출처 요청은 거절한다. `GET /photos`로 CCTV 사진을 읽는다.
+현장 사진의 `camera_id: null`은 명세가 허용한 미연결 사진이므로 CCTV 목록에서 제외하고 나머지 사진과 다음 페이지를
+계속 읽는다. 형식 오류·데이터셋 불일치·CCTV가 없는 simulation 사진은 오류로 표시한다.
 `POST /analysis-jobs` → `GET /analysis-jobs/{id}`로 분석을 접수·조회한다. GIS는
 `GET /roads/status`의 도로별 게시 색상·차감 전후 폭을 사용하며 서버 차감값을 다시 보정하지 않는다.
 공유 모드에서는 catalog의 시연 기준 차량을 선택해 이름·전폭을 확인한다. 다른 차량 선택은 서버 프로필·전폭 불일치 시 계산을 보류하며, 미관측 도로는 회색 가중치 후보로 유지한다.

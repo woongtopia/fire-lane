@@ -39,7 +39,7 @@ export function createCctvPhotoAccess({
     try{return await resolving;}finally{resolving=null;}
   }
   const result={};
-  for(const name of ["list","save","analyze","loadSource","fetchEvidence"]){
+  for(const name of ["list","listAll","save","analyze","loadSource","fetchEvidence"]){
     result[name]=async(...args)=>{const {api}=await driver();return api[name](...args);};
   }
   return {...result,
@@ -47,7 +47,6 @@ export function createCctvPhotoAccess({
       const {mode,serverSession,dataset}=await driver();
       return {mode,serverSession,dataset:mode==="local" ? "real" : serverSession ? dataset : readSession()?.dataset ?? null};
     },
-    async listAll(){const {mode,api}=await driver();return mode==="shared" ? api.listAll() : null;},
     async readWidths(path,options){
       options?.signal?.throwIfAborted();
       const {mode,api,serverSession}=await driver();

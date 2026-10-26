@@ -22,6 +22,9 @@ const {createCctvPhotoSupport} = await import("../web/js/ui/cctv-photo-support.j
 const {createRoutePhotos} = await import("../web/js/ui/route-photos.js");
 const {setOrthoValidation} = await import("../web/js/ui/ortho-validation.js");
 const {readSession,saveSession} = await import("../web/js/api-client.js");
+const {createLocalCctvPhotoApi} = await import("../web/js/ui/cctv-photo-local.js");
+const {createCctvPhotoAccess} = await import("../web/js/ui/cctv-photo-access.js");
+const {createRouteReview} = await import("../web/js/ui/route-review.js");
 
 function setup(t,{entry="index",fetcher=async () => ({ok:true,json:async () => manifest}),
   roadFetcher=async () => ({ok:true,json:async () => roadManifest}),supportOptions={}}={}){
@@ -1948,3 +1951,78 @@ test("simulation 사진 조회 실패는 연결 사진 없음 대신 카탈로�
   await ui.photos.refreshSharedPhotos();assert.equal(ui.photos.getCatalog().status,"error");
   assert.equal(ui.photos.getCatalog().groups.flatMap(group=>group.photos).length,0);
 });
+
+// 합성 사진과 메모리 저장소로 새 페이지의 실제 로컬 API→접속 어댑터→카탈로그→경로 창을 확인한다.
+// IndexedDB 브라우저 동작이나 실제 AI 정확도를 검사하는 자료는 아니다.
+function localRestoreFixture(t,{loadError=null}={}){
+  const rows=new Map();
+  const store={
+    async list(){if(loadError)throw loadError;return [...rows.values()].map(row=>structuredClone(row));},
+    async update(id,change){const row=change(structuredClone(rows.get(id) ?? null));rows.set(id,structuredClone(row));return structuredClone(row);},
+  };
+  const createLocal=()=>createLocalCctvPhotoApi({store,getRoads:()=>segments,inspect:async()=>({width:800,height:800}),
+    fetchImpl:async()=>Response.json({error:"합성 검사: 분석 서버 없음"},{status:503}),
+    urlApi:()=>({createObjectURL:()=>"blob:restored-photo",revokeObjectURL(){}})});
+  const writer=createLocal();t.after(()=>writer.destroy());
+  const access=createCctvPhotoAccess({fetchImpl:async()=>Response.json({mode:"local"}),createLocal});
+  t.after(()=>access.destroy());
+  return {writer,access,store};
+}
+
+test("로컬 사진 보관함을 다시 열면 CCTV 클릭 전 경로 창에 저장 사진과 원본 교체본을 복원한다",async t=>{
+  const {writer,access,store}=localRestoreFixture(t),group=manifest.groups[0],original=group.photos[0];
+  const roadId=roadByPhoto.get(original.url),site=siteWithoutPhotos.properties.cctv_site_id;
+  const input={roadId,label:"복원할 사진",capturedAt:"2026-10-23",file:new File(["synthetic photo"],"photo.jpg",{type:"image/jpeg"})};
+  const added=await writer.save({...input,siteId:site});
+  const replaced=await writer.save({...input,siteId:group.siteId,sourcePhotoRef:original.url.replace(/^\.\//,"")});
+  assert.equal(added.ok,true);assert.equal(replaced.ok,true);writer.destroy();
+  const gate=sharedDeferred(),read=store.list;t.after(()=>gate.resolve());
+  store.list=async()=>{await gate.promise;return read();};
+  let route;t.after(()=>route?.destroy());
+  const ui=setup(t,{supportOptions:{sharedApi:access}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  assert.equal(ui.photos.getCatalog().status,"loading","공개 사진만 읽은 시점에는 복원이 완료되지 않았다");
+  const restoring=ui.photos.refreshSharedPhotos();await sharedTick();
+  assert.equal(ui.photos.getCatalog().status,"loading","보관함 읽기가 끝날 때까지 사진 없음으로 표시하지 않는다");
+  gate.resolve();await restoring;
+  const catalog=ui.photos.getCatalog(),photos=catalog.groups.flatMap(item=>item.photos);
+  assert.equal(catalog.status,"ready");assert.equal(photos.length,gallery.length+1);
+  assert.ok(photos.some(photo=>photo.photoId===added.photo.photoId));
+  assert.ok(photos.some(photo=>photo.photoId===replaced.photo.photoId));
+  assert.equal(photos.some(photo=>photo.url===original.url),false,"배포 원본은 해당 로컬 교체본 한 장으로 바뀐다");
+  assert.equal(catalog.roadLinks.get(added.photo.url),roadId);
+  assert.equal(catalog.roadLinks.get(replaced.photo.url),roadId);
+  assert.equal((await access.readWidths("/catalog")).roads.flatMap(road=>road.observations).length,2);
+  route=createRouteReview({photos:ui.photos,resolvePhotoSource:ui.photos.resolvePhotoSource,
+    review:{getState:()=>({enabled:false,message:"합성 경로 검사"}),subscribe:()=>()=>{}}});
+  const feature=segments.find(item=>item.properties.seg_uid===roadId);
+  route.setRoute({ok:true,features:[{...feature,properties:{...feature.properties,demo_verdict:"needs_cv"}}]},"restored-route");
+  assert.equal(route.roads()[0].photoCount,gallery.filter(({photo})=>roadByPhoto.get(photo.url)===roadId).length+1);
+  assert.equal(ui.photos.getSelectedSiteId(),null);assert.equal(ui.flights.length,0,"복원을 위해 CCTV를 선택하거나 지도를 이동하지 않는다");
+});
+
+test("로컬 보관함 복원 실패는 경로 카탈로그를 사진 없음으로 완료하지 않는다",async t=>{
+  const {access}=localRestoreFixture(t,{loadError:new Error("브라우저 사진 저장소 읽기 실패")});
+  const ui=setup(t,{supportOptions:{sharedApi:access}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  await ui.photos.refreshSharedPhotos();
+  assert.equal(ui.photos.getCatalog().status,"error");
+  await ui.photos.refreshSharedPhotos({reset:false});
+  assert.equal(ui.photos.getCatalog().status,"error","후속 폭 조회 알림도 복원 실패를 지우지 않는다");
+});
+
+for(const mode of ["local","shared"]){
+test(`${mode} 전체 사진 조회 중 저장한 새 버전은 늦은 목록으로 덮지 않는다`,async t=>{
+  const gate=sharedDeferred(),site=siteWithoutPhotos.properties.cctv_site_id;
+  const rig=sharedStub({connection:async()=>({mode,dataset:"real"}),listAll:()=>gate.promise,
+    save:async()=>({ok:true,photo:sharedPhoto(site,{version:2}),message:"저장 완료"})});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  const restoring=ui.photos.refreshSharedPhotos();await sharedTick();
+  ui.fire("m-cctv-sign",siteWithoutPhotos.properties);await sharedTick();
+  ui.find('[data-photo-manage="add"]').click();fillSharedEditor(ui);await sharedTick();
+  gate.resolve([sharedPhoto(site)]);await restoring;
+  const restored=ui.photos.getCatalog().groups.find(group=>group.siteId===site).photos;
+  assert.equal(restored.length,1);assert.equal(restored[0].version,2);
+});
+}

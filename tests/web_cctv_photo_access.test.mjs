@@ -4,7 +4,7 @@ import {createCctvPhotoAccess} from "../web/js/ui/cctv-photo-access.js";
 
 function fakeApi(){
   let listener;
-  return {list:async()=>["photo"],save:async()=>({ok:true}),snapshot:()=>({roads:[],running:false}),
+  return {list:async()=>["photo"],listAll:async()=>["photo","other-photo"],save:async()=>({ok:true}),snapshot:()=>({roads:[],running:false}),
     subscribeAnalysis(fn){listener=fn;return()=>{};},emit:event=>listener(event),reset(){},destroy(){}};
 }
 test("로컬 개발 서버에서는 공통 DB API 없이 사진 저장·폭 조회·분석 알림을 연결한다",async t=>{
@@ -14,6 +14,7 @@ test("로컬 개발 서버에서는 공통 DB API 없이 사진 저장·폭 조�
   t.after(()=>access.destroy());access.subscribeAnalysis(event=>events.push(event));
   const [photos,saved]=await Promise.all([access.list("camera"),access.save({})]);
   assert.deepEqual(photos,["photo"]);assert.equal(saved.ok,true);assert.equal(modeRequests,1);
+  assert.deepEqual(await access.listAll(),["photo","other-photo"]);
   assert.equal((await access.readWidths()).photo_storage,"browser");
   local.emit({analysis:{status:"failed"}});assert.equal(events.length,1);
   assert.match(await access.storageNotice(),/다른 PC와 공유되지/);
@@ -32,6 +33,8 @@ test("저장 실패나 모드 조회 실패를 다른 저장소의 성공으로 
   const access=createCctvPhotoAccess({fetchImpl:async()=>Response.json({mode:"local"}),createLocal:()=>local,
     createShared:()=>assert.fail("서버로 자동 업로드")});
   t.after(()=>access.destroy());await assert.rejects(access.save({}),/저장 공간 부족/);
+  local.listAll=async()=>{throw new Error("보관함 읽기 실패");};
+  await assert.rejects(access.listAll(),/보관함 읽기 실패/);
   const failed=createCctvPhotoAccess({fetchImpl:async()=>new Response(null,{status:503}),
     createLocal:()=>assert.fail("오류시 로컬 생성"),createShared:()=>assert.fail("오류시 공유 생성")});
   t.after(()=>failed.destroy());await assert.rejects(failed.list("camera"),/저장 방식/);

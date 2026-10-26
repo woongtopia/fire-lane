@@ -9826,4 +9826,6 @@ PR #325의 최신 dev를 기존 작업 브랜치에 fast-forward하고, 먼저 �
 
 리뷰에서 확인한 두 UI 오류도 수정했다. 노랑 구간의 크게 보기는 클릭한 사진을 처음 표시하며, 사진 없는 CCTV에서 등록한 사진은 현재 범위에 추가해 바로 선택한다. 다른 CCTV·기존 범위 밖 사진을 무조건 추가하지 않는다. 기존 dev 결정 번호를 유지하기 위해 nav의 옛 §338~343은 §350~355로 옮겼고 날짜·당시 근거를 보존했다.
 
+후속 리뷰에서 전체 사진 응답에 합법적인 `camera_id: null` 현장 사진이 있으면 정상 CCTV 사진까지 실패하고, 로컬 저장소를 다시 열어도 CCTV를 클릭하기 전에는 경로 검토 목록에 사진이 빠지는 문제를 확인했다. 미연결 현장 사진은 응답 검증 후 CCTV 목록에서 제외하며 simulation·잘못된 응답의 오류는 유지한다. 로컬 어댑터에도 전체 사진 조회를 연결해 초기 복원 완료 뒤 사진·도로 연결을 경로 목록에 반영한다. 저장소 오류를 빈 목록 성공으로 바꾸거나 기존 사진을 새 관측으로 표시하지 않는다. `tests/web_cctv_photo_api.test.mjs`의 혼합·페이지 조회와 `tests/web_cctv_photo_support.test.mjs`의 실제 로컬 저장·재개방·경로 검토 연결 회귀로 확인한다.
+
 강제자 — `tests/web_route_review.test.mjs`·`tests/web_cctv_photos.test.mjs`의 실제 뷰어 연결 회귀, `tests/web_cctv_photo_api.test.mjs`·`tests/web_shared_photo_widths.test.mjs`의 공통 API·상태 변환 회귀, `tests/test_photo_api_proxy.py`의 허용 경로·인증 격리 검사다. 합성 회귀는 실제 모델·3D 사진·DB·GIS 전체 실행이나 현장 정확도 검증을 대신하지 않는다.
