@@ -1,4 +1,4 @@
-"""Three saved-photo API routes with synthetic uploads and no database or AI model."""
+"""Saved-photo APIs with synthetic uploads, guarded PostgreSQL tests, and no AI model."""
 from __future__ import annotations
 
 import hashlib
@@ -18,7 +18,7 @@ from psycopg import sql
 from firelane_api.analysis_runtime import WidthEstimate
 from firelane_api.app import create_app
 from firelane_api.auth import TokenRegistry, resolve_context
-from firelane_api.features import analysis_jobs, photos
+from firelane_api.features import analysis_jobs
 from firelane_api.idempotency import PostgresIdempotencyExecutor, ScopedTransaction
 from firelane_api.photo_analysis_service import (
     CONFIG_ID,
@@ -91,24 +91,6 @@ class Cursor:
         return self.row
 
 
-class PhotoTransaction:
-    def __init__(self):
-        self.calls = []
-
-    @staticmethod
-    def table(name):
-        return sql.Identifier("simulation", name)
-
-    def execute(self, query, params):
-        rendered = query.as_string()
-        self.calls.append((rendered, params))
-        if 'SELECT 1 FROM "simulation"."road_segment"' in rendered:
-            return Cursor((1,))
-        if 'INSERT INTO "simulation"."photo"' in rendered:
-            return Cursor((NOW,))
-        raise AssertionError(f"unexpected photo query: {rendered}")
-
-
 def object_storage(verified=None):
     def verify(context, status, ref):
         if verified is not None:
@@ -122,50 +104,101 @@ def object_storage(verified=None):
     )
 
 
-@pytest.mark.skip(reason="사진 등록 구현을 #335 기반 photos.py로 통합했다(DECISIONS §346). 등록 경로는 tests/test_api_photos.py·test_api_photos_postgres.py가 검사하며, #328의 가짜 DB 질의 순서에 맞춘 이 검사는 가연이 통합 구현 기준으로 다시 쓴다.")
-def test_photo_route_validates_upload_and_passes_both_objects_to_common_storage(monkeypatch):
-    verified, recorded = [], {}
-    tx = PhotoTransaction()
+@pytest.fixture
+def photo_registration_db(pg):
+    """Use real transactions in the disposable DB; only object bytes are in memory."""
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("INSERT INTO simulation.road_node (id) VALUES ('photo-a'), ('photo-b')")
+        admin.execute("""INSERT INTO simulation.road_segment
+            (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
+            VALUES (%s, 'photo-a', 'photo-b', 10, 'both', 6.2)""", (ROAD_ID,))
+    factory = lambda: psycopg.connect(pg.api_dsn)  # noqa: E731
+    store = MemoryObjectStore(versioned=True)
+    verified = []
 
-    def save(_request, *, payload, objects, action):
-        recorded.update(payload=payload, objects=objects)
+    def verify(context, status, ref):
+        verified.append((context.dataset_id, status, ref))
+        return status == "not_required" and ref == "synthetic-reviewed"
 
-        class Writer:
-            def put(self, name):
-                recorded.setdefault("stored", []).append(name)
-                prepared = objects[name]
-                return SimpleNamespace(
-                    object_key=f"simulation/{prepared.kind}/" + "a" * 32,
-                    object_version_id=None, media_type=prepared.media_type,
-                    size_bytes=prepared.size_bytes, sha256=prepared.sha256,
-                )
+    storage = ObjectStorage(
+        store=store, connection_factory=factory,
+        max_bytes={"photo": 64 * 1024, "manifest": 64 * 1024}, privacy_verifier=verify,
+    )
+    with client(
+        object_storage=storage,
+        idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
+        read_executor=PostgresReadExecutor(factory),
+    ) as api:
+        yield api, store, verified
 
-        return action(tx, Writer())
 
-    monkeypatch.setattr(photos, "execute_idempotent_with_objects", save)
-    response = client(object_storage=object_storage(verified)).post("/api/v1/photos", **upload())
-
+def test_photo_route_validates_upload_and_passes_both_objects_to_common_storage(
+    pg, photo_registration_db,
+):
+    api, store, verified = photo_registration_db
+    info = metadata() | {"label": "통합 사진 등록 검사", "captured_date": "2026-10-23"}
+    manifest = b'{"expected_result":{"color":"red"}}'
+    response = api.post("/api/v1/photos", **upload(info=info, manifest=manifest))
     assert response.status_code == 201, response.text
     body = response.json()
-    assert set(body) == {
-        "photo_id", "road_segment_id", "camera_id", "source_kind", "captured_at",
-        "received_at", "masking_status", "storage_status", "content_path",
-    }
-    assert {key: body[key] for key in ("road_segment_id", "camera_id", "source_kind",
-                                        "captured_at", "masking_status")} == {
-        key: metadata()[key] for key in ("road_segment_id", "camera_id", "source_kind",
-                                     "captured_at", "masking_status")
-    }
-    assert body["storage_status"] == "available"
-    assert body["content_path"] == f'/api/v1/photos/{body["photo_id"]}/content'
-    assert body["received_at"] == "2026-10-23T01:02:03Z"
+    assert body["photo_id"].startswith("photo-")
+    for key, value in info.items():
+        assert body[key] == value
+    assert body["version"] == 1
+    assert body["reference_width_m"] == 6.2
+    assert (body["image_width"], body["image_height"], body["image_orientation"]) == (8, 6, 1)
+    assert body["media_type"] == "image/png"
+    assert body["size_bytes"] == len(image_bytes())
+    assert body["sha256"] == hashlib.sha256(image_bytes()).hexdigest()
+    assert body["storage_status"] == "available" and body["has_experiment_manifest"] is True
+    assert body["source_photo_ref"] is None
+    assert body["content_path"] == f'/api/v1/photos/{body["photo_id"]}/content?version=1'
+    received = datetime.fromisoformat(body["received_at"])
+    assert datetime.fromisoformat(body["updated_at"]) == received
+    assert datetime.fromisoformat(body["retention_until"]) - received == timedelta(days=5)
+    assert not {"object_key", "object_version_id", "experiment_manifest_key",
+                "created_by", "updated_by", "expected_result"} & body.keys()
     assert verified == [("simulation", "not_required", "synthetic-reviewed")]
-    assert recorded["payload"]["road_segment_id"] == ROAD_ID
-    assert recorded["objects"]["file"].media_type == "image/png"
-    assert recorded["objects"]["experiment_manifest"].kind == "manifest"
-    assert recorded["stored"] == ["file", "experiment_manifest"]
-    assert "expected_result" not in recorded["payload"]
-    assert len(tx.calls) == 2
+
+    # The current row and initial revision preserve the integrated photo columns.
+    with psycopg.connect(pg.readonly_dsn) as connection:
+        columns = "version, label, captured_date, image_width, image_height, reference_width_m, " \
+                  "scenario_id, scene_version, object_key, object_version_id, experiment_manifest_key"
+        current = connection.execute(
+            "SELECT " + columns + " FROM simulation.photo WHERE id=%s", (body["photo_id"],),
+        ).fetchone()
+        revision = connection.execute(
+            "SELECT " + columns + " FROM simulation.photo_revision WHERE photo_id=%s",
+            (body["photo_id"],),
+        ).fetchone()
+        assert current == revision
+        assert current[:2] == (1, info["label"])
+        assert current[2].isoformat() == info["captured_date"]
+        assert current[3:8] == (8, 6, 6.2, info["scenario_id"], info["scene_version"])
+        assert connection.execute("SELECT count(*) FROM simulation.storage_object").fetchone() == (2,)
+    image_key, image_version, manifest_key = current[8:]
+    assert store.objects[image_key].content == image_bytes()
+    assert store.objects[image_key].version_id == image_version
+    assert json.loads(store.objects[manifest_key].content) == json.loads(manifest)
+    assert len(store.objects) == 2
+
+    fetched = api.get(f'/api/v1/photos/{body["photo_id"]}', headers=HEADERS)
+    assert fetched.status_code == 200 and fetched.json() == body
+    content = api.get(body["content_path"], headers=HEADERS)
+    assert content.status_code == 200 and content.content == image_bytes()
+    hidden = api.get(f'/api/v1/photos/{body["photo_id"]}',
+                     headers={**HEADERS, "X-Dataset-Id": "real"})
+    assert hidden.status_code == 404
+
+    replay = api.post("/api/v1/photos", **upload(info=info, manifest=manifest))
+    assert replay.status_code == 201 and replay.json() == body
+    assert len(store.objects) == 2
+    assert len([call for call in store.calls if call[0] == "put"]) == 2
+    with psycopg.connect(pg.readonly_dsn) as connection:
+        assert connection.execute("SELECT count(*) FROM simulation.photo").fetchone() == (1,)
+        assert connection.execute("SELECT count(*) FROM simulation.photo_revision").fetchone() == (1,)
+        assert connection.execute("SELECT count(*) FROM simulation.storage_object").fetchone() == (2,)
+        assert connection.execute("SELECT count(*) FROM simulation.analysis_job").fetchone() == (0,)
 
 
 @pytest.mark.parametrize(("change", "expected_status"), [
@@ -173,12 +206,20 @@ def test_photo_route_validates_upload_and_passes_both_objects_to_common_storage(
     ({"manifest": b'{"expected_result": NaN}'}, 422),
     ({"info": metadata() | {"measurement_input": {"roi": []}}}, 422),
 ])
-@pytest.mark.skip(reason="사진 등록 구현을 #335 기반 photos.py로 통합했다(DECISIONS §346). 등록 경로는 tests/test_api_photos.py·test_api_photos_postgres.py가 검사하며, #328의 가짜 DB 질의 순서에 맞춘 이 검사는 가연이 통합 구현 기준으로 다시 쓴다.")
-def test_photo_rejects_invalid_multipart_before_object_write(monkeypatch, change, expected_status):
-    monkeypatch.setattr(photos, "execute_idempotent_with_objects", lambda *_args, **_kwargs:
-                        pytest.fail("invalid upload reached object write"))
-    response = client(object_storage=object_storage()).post("/api/v1/photos", **upload(**change))
-    assert response.status_code == expected_status
+def test_photo_rejects_invalid_multipart_before_object_write(
+    pg, photo_registration_db, change, expected_status,
+):
+    api, store, _verified = photo_registration_db
+    response = api.post("/api/v1/photos", **upload(**change))
+    assert response.status_code == expected_status, response.text
+    assert not store.objects
+    assert not store.calls
+    with psycopg.connect(pg.readonly_dsn) as connection:
+        for table in ("photo", "photo_revision", "storage_object", "analysis_job", "analysis_result"):
+            count = connection.execute(sql.SQL("SELECT count(*) FROM {}").format(
+                sql.Identifier("simulation", table),
+            )).fetchone()
+            assert count == (0,), table
 
 
 class QueueTransaction:
