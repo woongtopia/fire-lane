@@ -55,7 +55,7 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | 차량 `vehicle_profile_id` | `vehicle-midsize-pumper-team-v1` | 시연용 임시 차량 1대. 두 번째 차량(좁은 차)은 §6 기본값 참고 |
 | 분석 설정 `config_id` | `cfg-segformer-b0-corridor-v1` | 3D 클라이언트 기본값(`scene3d/cctv/analysis-input.js`). 0.3m 차감·노랑 상한 0.3m는 이 설정에 묶인다 |
 | GIS CCTV 지점 `cctv_site_id` | `CCTV-46d1bd3bd3915152b3c79e1ca8087a76` (`CCTV-` + 32자리) | `web/data/cctv.geojson` 104개, 동구 90개 |
-| 3D 카메라 | GCTV 번호 `gctv_number`, 가상 카메라 표시명 `가상 CCTV n` | `scene3d/cctv/display.js`. GIS `cctv_site_id`와의 대응표는 미정(§5 연결 2) |
+| 3D 카메라 | 등록 GCTV `gis-cctv-site-<n>`, 가상 카메라 표시명 `가상 CCTV n` | `scene3d/cctv/generated/cameras.json`. `<n>`과 `source_feature_index`는 `web/data/cctv.geojson`의 feature 순번이고 그 feature의 `cctv_site_id`가 GIS ID다. 표를 손으로 만들지 않는다(§5 시험 구간) |
 | 실행 추적 `client_run_id` | 화면이 만드는 UUID | 09 §7.1. 사진 등록부터 경로 표시까지 같은 값을 유지 |
 | 재전송 키 `Idempotency-Key` | 화면이 만드는 UUID, 요청마다 하나 | 09 §1 |
 
@@ -110,6 +110,19 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | 4 | 관제자 "가능" → 초록·가중치 1 → 재계산 | 지혜 | 가연(최종 상태 의미 확인) | 가능 입력 뒤 지도색이 초록, 경로가 다시 계산되고 AI 원본 값은 그대로다 |
 
 실행 순서는 README의 로컬 시연 순서(DB → API → 웹 → 분석 작업자)를 따른다. 토큰·로컬 저장 폴더·`serve.py --scene3d 8011`을 먼저 준비한다.
+
+### 5.1 시험 구간 (2026-10-26 재웅 초안, #346에서 확정)
+
+출발은 동부소방서(`web/data/stations.geojson`, 가장 가까운 도로 노드 `RN-1922625-2842561`), 도착 후보는 백서로224번길 안쪽 `RN-1933350-2834914`(CCTV 56·51·54 구간을 모두 지남)와 장동로43번길 `RN-1933245-2836114`다. 차량은 `vehicle-midsize-pumper-team-v1` 하나이며 두 번째 차량은 §6 기본 이름으로 제원이 오면 재웅이 `vehicle_profile`에 넣는다. 3D 가상 카메라 4대는 GIS CCTV 자리를 그대로 옮긴 것이라(0~7m) 같은 지점으로 본다.
+
+| 3D 카메라 | GIS `cctv_site_id` | 위치 | 연결 도로 (기준 폭) | 현장 사진 | 역할 |
+| --- | --- | --- | --- | --- | --- |
+| gis-cctv-site-56 (GCTV 4) | `CCTV-3e3901698cac531b95efc23c717fac6a` | 동계천로 162, 동계천로·백서로 교차 | `DM-193325-283628-1GLE` 백서로 159-239 (6.77m) | 1장 | **첫 실행용**. 동명동행 경로가 모두 지나고 막으면 우회 +62~309m |
+| gis-cctv-site-51 (GCTV 1) | `CCTV-1198976540e158cf8d32e5a83a5ca80e` | 장동로43번길 10 | `DM-193292-283547-YR44` 장동로43번길 (4.47m) · 옆 `DM-193322-283550-1GLE` 백서로 1-237 | 2장 | 두 번째. 백서로 1-237은 막으면 우회 +62m |
+| gis-cctv-site-54 (GCTV 3) | `CCTV-50e3d34ace375d9198ef46fd5d1ef3b8` | 백서로224번길 2 | `DM-193327-283490-U9HZ` 백서로224번길 (4.29m) · 옆 `DM-193315-283468-1GLE` 백서로 1-223 (5.21m) | 4장 | 빨강 사례. 224번길은 막다른 길이라 "모두 막힘" 배치용 |
+| gis-cctv-site-52 (GCTV 2) | `CCTV-5ac5e90a6ad75c6796d78b57cc90fda2` | 백서로 219 | `DM-193289-283427-1GLE` 백서로 45-219 (12.8m) | 없음 | 경로 밖 CCTV. 사진만 표시 사례 |
+
+GCTV 번호는 cameras.json 순서 기준 표시 번호이며 3D 화면의 주소 표시로 확인한다. 현장 사진별 자동 ROI 폭과 우회로 계산 근거는 [#346 본문](https://github.com/woongtopia/fire-lane/issues/346)에 있고, 서버 흐름 1회 실행 결과는 [#342 댓글](https://github.com/woongtopia/fire-lane/issues/342)과 DECISIONS §347에 있다.
 
 ## 6. 막혔을 때 쓰는 기본값
 
