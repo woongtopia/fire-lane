@@ -1,8 +1,8 @@
-/* 3D 촬영 스냅샷 → 공통 API 입력. POST 형식은 2026-10-22 인프라 인계를 따른다.
-   outputs/09 §3.3은 아직 measurement_input을 요구하므로 정식 명세 동기화가 남아 있다.
+/* 3D 촬영 스냅샷 → 공통 API 입력. POST 형식은 outputs/09 §3.2·3.3을 따른다.
    experiment_manifest의 내부 형식은 가연 담당자의 합의가 남은 3D 로컬 인계 형식이다.
    기준 폭 조회·ROI 제안은 서버가 담당하며 클라이언트는 측정 입력을 만들지 않는다. */
 import { CCTV_FRAME_SIZE } from "./capture-frame.js";
+import { getCaptureRegistrationError } from "./camera-registration.js";
 
 export const EXPECTED_ANALYSIS_OUTCOMES = Object.freeze([
   "normal", "detour", "blocked", "analysis_unavailable",
@@ -85,6 +85,8 @@ function captureSnapshot(capture) {
   if (!object(source.camera) || !object(source.scene) || !object(source.placement_snapshot)) {
     fail("촬영 시점의 카메라·장면·배치 기록이 필요합니다.");
   }
+  const registrationError = getCaptureRegistrationError(source.camera);
+  if (registrationError) fail(registrationError);
   if (source.fault_simulation?.image_available === false || source.fault_simulation?.mode === "camera_offline") {
     fail("CCTV 고장으로 촬영 영상이 없어 분석을 요청할 수 없습니다.");
   }
@@ -121,7 +123,7 @@ export function buildAnalysisInput({ capture, road, scenarioId, sceneVersion, ex
     fail("기대 가용 폭은 미입력 또는 0 이상인 유한한 숫자로 지정해 주세요.");
   }
   const metadata = {
-    road_segment_id: roadId, camera_id: null, source_kind: "simulation",
+    road_segment_id: roadId, camera_id: snapshot.metadata.camera.cctv_site_id, source_kind: "simulation",
     captured_at: snapshot.metadata.captured_at, masking_status: "not_required",
     privacy_review_ref: text(privacyReviewRef, "가상 자료 확인 근거"),
     scenario_id: text(scenarioId, "시나리오 ID"), scene_version: text(sceneVersion, "장면 버전"),
