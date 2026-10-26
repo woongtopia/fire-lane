@@ -24,5 +24,8 @@
 !web/js/segmentation-line.js
 !web/js/road-roi.js
 !web/js/road-minimum.js
+# 사진 등록의 camera_id 검사용 CCTV 위치 대장(공공데이터). 사진·모델은 여전히 제외한다(DECISIONS §347).
+!web/data/
+!web/data/cctv.geojson
 **/__pycache__/
 **/*.pyc
