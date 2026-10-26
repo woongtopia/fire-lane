@@ -134,6 +134,28 @@ test("analysis receives only successfully saved original PNG and frozen capture 
   assert.equal(received.length,1,'failed save must not replace the analysis input');
 });
 
+test("GCTV4 stable GIS identity is snapshotted before async encoding and survives a switch to another camera", async () => {
+  const received=[],f=await fixture({deferredFrame:true,analysisPanel:{setCapture(value){received.push(value);}}});
+  const data=JSON.parse(readFileSync(new URL('../cctv/generated/cameras.json',import.meta.url),'utf8'));
+  const camera=data.cameras[3], original=structuredClone(f.context.display.getSelectedCapture());
+  let selection={...original,siteId:camera.id};
+  f.context.cameraData=data;
+  f.context.display.getSelectedCapture=()=>structuredClone(selection);
+  f.context.cameraOptions.set('direction-a',{number:4,directionNumber:3});
+  f.context.captureUi.siteId=camera.id;
+  const pending=f.context.capture();
+  selection={...selection,siteId:data.cameras[0].id,directionId:'direction-b'};
+  camera.source_properties.cctv_site_id=data.cameras[0].source_properties.cctv_site_id;
+  f.finishFrame();await pending;
+  assert.equal(f.saved.length,1);assert.equal(received.length,1);
+  const metadata=received[0].metadata;
+  assert.equal(metadata.camera.gctv_number,4);assert.equal(metadata.camera.direction_number,3);
+  assert.equal(metadata.camera.site_id,'gis-cctv-site-56');
+  assert.equal(metadata.camera.cctv_site_id,'CCTV-3e3901698cac531b95efc23c717fac6a');
+  assert.equal(metadata.camera.source_feature_index,56);assert.equal(metadata.camera.registration_reason,null);
+  assert.equal(f.saved[0].metadata,metadata);
+});
+
 test("analysis panel failure does not misreport a successful file save as capture failure", async () => {
   const f=await fixture({analysisPanel:{setCapture(){throw new Error('panel failed');}}});
   await f.context.capture();

@@ -12,7 +12,7 @@
 | 공통 API 직접 호출(로컬) | `http://127.0.0.1:8001` | Compose `api`. `python -m firelane_api`로 직접 띄워도 같은 포트 |
 | PostgreSQL(로컬) | `127.0.0.1:15432` | Compose `db`. 계정·권한은 [API 실행 안내](../infra/api/README.md#공통-api를-로컬-docker에서-실행) |
 | 로컬 사진 분석·3D 촬영 저장 | `http://127.0.0.1:8000` 기본, 시연은 `--scene3d 8011` | `tools/serve.py`. `/api/local-segmentation`·`/api/road-widths`는 같은 PC용 개발 경로이며 공통 API가 아니다. 촬영 저장은 nginx `/api/scene3d/`가 여기로 넘긴다 |
-| EC2 시험 서버(HTTPS) | `https://<재웅이 전달한 이름>/api/v1` | 2026-10-26부터 학교·집에서 SSH 터널 없이 쓴다. 헤더는 §2와 같다(`Authorization: Bearer <본인 토큰>`, `X-Dataset-Id`). 주소·공인 IP·SSH 키는 저장소·채팅에 붙이지 않는다. 발급·갱신은 [API 안내의 HTTPS 절](../infra/api/README.md#팀원-https-api-주소ec2), 결정은 DECISIONS §351 |
+| EC2 시험 서버(HTTPS) | `https://<재웅이 전달한 이름>/api/v1` | 2026-10-26부터 학교·집에서 SSH 터널 없이 쓴다. 헤더는 §2와 같다(`Authorization: Bearer <본인 토큰>`, `X-Dataset-Id`). 주소·공인 IP·SSH 키는 저장소·채팅에 붙이지 않는다. 발급·갱신은 [API 안내의 HTTPS 절](../infra/api/README.md#팀원-https-api-주소ec2), 결정은 DECISIONS §352 |
 
 공통 API 경로 접두사는 `/api/v1`이다. 화면 코드는 `web/js/api-client.js`의 `apiFetch("/roads/status", {query})`처럼 접두사 없이 부른다.
 
@@ -80,7 +80,9 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | `POST /client-events` | 명세만. 발표까지 범위 밖(#264 종료) | 없음 | 없음 |
 | `POST /api/scene3d/capture-requests` → 201 · `GET …?status=pending` · `PATCH …/{id}` | 있음(`tools/serve.py --scene3d`, #347 재웅 몫, 메모리 저장). GIS가 `{camera_id, road_segment_id, requested_by, client_run_id}`를 넣으면 3D가 목록을 보고 찍은 뒤 `{status:"done", photo_path}`로 보고. 30초 안에 보고가 없으면 `expired`. 공통 API(/api/v1)가 아니라 이 PC의 serve.py 주소이며 로컬 선택 구성의 nginx가 8080에서 8011로 넘긴다 | 재웅 | 지혜(넣기), 진욱(보기·완료) |
 
-서버 뼈대가 dev에 반영된 뒤(DECISIONS §346, #352) 남은 클라이언트 연결은 둘이다. 3D 클라이언트(`scene3d/cctv/analysis-input.js`·`analysis-api.js`)는 `camera_id: null` 대신 시험 구간 CCTV의 GIS `cctv_site_id`를 보내야 하고(진욱, GCTV 번호↔ID 표), GIS 화면(#335의 cctv-photo-api.js·route-review.js, UI PR과 함께 들어옴)은 분석 요청을 `POST /analysis-jobs`로, 도로색을 `GET /roads/status`로 읽어야 한다(지혜). 현재 기본 GIS의 사진 분석은 `tools/serve.py`의 로컬 개발 경로를 쓴다.
+2026-10-26 3D_TEST의 3D 클라이언트는 촬영 시 카메라 자료의 `source_properties.cctv_site_id`를 조건 JSON의 `camera.cctv_site_id`에 고정하고, 사진 등록의 `metadata.camera_id`로 전달한다(DECISIONS §349). `source_feature_index`와 내부 지점 ID의 대응·GIS ID 형식·중복도 검사하며 GCTV 표시 번호로 ID를 만들어내지 않는다. 촬영 후 다른 등록 GCTV를 선택해도 촬영 사진의 ID를 유지한다. GIS ID가 없는 사용자 설치 CCTV는 로컬 촬영을 유지하되 `등록 GCTV만 공통 API로 보낼 수 있음`을 표시하고 공통 등록을 막는다. GIS ID가 기록되지 않은 이전 촬영분은 다시 촬영해야 한다.
+
+서버 구현의 dev 반영(DECISIONS §346·§347, #352·#357)과 3D 클라이언트 수정만으로 #342의 전체 연결을 완료로 보지 않는다. GIS 화면(#335의 cctv-photo-api.js·route-review.js)은 분석 요청을 `POST /analysis-jobs`로, 도로색을 `GET /roads/status`로 읽고 같은 `simulation` 데이터셋의 CCTV 사진을 조회해야 한다(지혜). 현재 기본 GIS의 사진 분석은 `tools/serve.py`의 로컬 개발 경로를 쓴다. 실제 공통 API에 3D 사진을 등록해 GIS에서 조회하는 검증은 팀 실행 환경에서 함께 확인한다.
 
 `GET /roads/status` 응답 한 항목의 형태는 다음과 같다. 분석 결과가 들어오면 `ai_color`·`raw_free_width_m`·`free_width_m`·`analysis_result_id`가 채워진다.
 

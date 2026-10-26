@@ -9688,7 +9688,23 @@ PLAN은 §1 앞에 이 조정을 적고 #96·#99·#108과 자료 확인 항목 #
 
 강제자 — `tests/test_stage_dev_pages.py`가 합성 소스로 두 커밋의 배포에서 고친 import가 실제 대상으로 풀리고 URL이 커밋마다 다름, import가 아닌 같은 문자열은 그대로임, `data/` 밖 대상의 복사, `js/data/` 복사본이 없음, 대상 누락·`web/` 밖 import 시 중단과 기존 출력 보존을, 실제 `web/`을 스테이징한 뒤 `js/<커밋>/` 아래 모든 상대 import가 사이트 안에서 풀리는지 확인한다. 실제 Pages 반영은 dev 병합 뒤 `개발자용 지도 배포` 실행으로 확인한다.
 
-## 349. 저장소 첫 화면을 줄이고 실행 안내를 파트별 문서로 옮긴다
+## 349. 등록 GCTV의 GIS CCTV ID를 촬영 순간 고정해 공통 사진 등록에 전달한다
+
+> 2026-10-26
+
+#342·#346의 3D 담당 연결을 먼저 구현하라는 사용자 요청에 따라, 깨끗한 3D_TEST `73efb8d`를 최신 dev `7eea550`으로 충돌 없이 fast-forward했다. #352·#357의 사진·분석 API는 들어왔지만 기존 3D 등록 요청은 camera_id=null이어서 simulation 사진을 422로 거부하는 상태였다. §346의 “3D 카메라 자료에는 GIS ID가 없다”는 당시 설명을 바로잡는다. 실제 생성 자료의 source_properties.cctv_site_id에 GIS ID가 이미 보존돼 있었고, 이를 등록 요청에 전달하는 부분이 빠져 있었다. 마무리 시 dev에 추가된 `09793ad`의 배포 import 수정도 fast-forward로 반영했고 공유 결정 번호는 §348을 보존해 이 기록을 §349로 두었다. 생산 3D 파일은 이 추가 반영으로 바뀌지 않았다.
+
+카메라 표시 번호를 수기로 GIS ID에 붙이지 않고 생성 자료의 source_properties.cctv_site_id를 사용한다. 촬영 순간 내부 지점 ID·source_feature_index 대응과 GIS ID 형식·중복을 검사해 조건 JSON의 camera.cctv_site_id·source_feature_index·registration_reason에 고정한다. 사진 등록 metadata.camera_id와 experiment_manifest.capture의 카메라 정보는 같은 스냅샷을 쓴다. 등록 GCTV를 나중에 바꿔 선택해도 이미 찍은 사진의 ID를 새 지점으로 바꾸지 않는다. GCTV4-3은 CCTV-3e3901698cac531b95efc23c717fac6a·source_feature_index 56이며 시험 도로는 DM-193325-283628-1GLE다. 등록 104곳을 원본 GIS 대장과 전수 대조했다.
+
+GIS ID가 없는 USER_PLACED_VIRTUAL은 “등록 GCTV만 공통 API로 보낼 수 있음”을 표시해 분석창 열기·제출·재시도를 막고 로컬 PNG·마스크·JSON 저장을 유지한다. 가상 지점을 선택한 동안 이전 등록 사진이 남아 있어도 등록을 시작하지 않는다. 유효한 ID가 없는 이전 촬영분은 현재 선택으로 보충하지 않고 다시 촬영하도록 한다. local capture가 성공해도 공통 API 등록 자격이 없을 수 있으며 이 이유는 촬영 JSON에 남는다. 도로 ID·폭·판정 숫자·분석 네 필드·정답 마스크의 분석 입력 제외 정책은 유지한다.
+
+검증 — 관련 Node 테스트 25개 파일 355건, 서버 사진 입력 테스트 27건이 통과했고 실패·건너뜀은 없었다. Node 테스트는 파일별 프로세스로 실행했다. 실제 브라우저 촬영 요청의 metadata·PNG·manifest·분석 네 필드를 서버 검증 함수에 넣은 11항목도 통과했다. 이 서버 검사는 실제 POST 201·DB 저장·AI 실행을 뜻하지 않는다. Linux Chromium 154·SwiftShader에서 GCTV4-3 정상·일반차량 1대와 가상 CCTV의 로컬 촬영, 예시 API 응답을 이용한 원본 PNG·ID·manifest 전송을 구분해 검사했다. 최초 선택 변경 과잉 차단은 수정했으며 최초 실패 기록을 보존했다. 재실행은 튜닝용 진단으로 구분하고 정확도·통행 판정·KPI 표본에 넣지 않는다.
+
+기록은 data/field/experiments/index.csv의 EXP-20261026-01~03과 각 원자료 폴더에 둔다. JSON·사진 목록·검수 결과는 Git에 남기고 원본 PNG·화면 캡처는 같은 폴더에 로컬 보존한다. 세 번째 검수는 마지막 생산 코드 고정 후 9/9 항목을 통과했고, 실제 촬영 3세트·브라우저 오류 0건·검사 전후 JS 92개 해시 일치와 추가 dev 반영 후 해시 일치를 확인했다. 문서 숫자·JS 그래프·문체 7건은 통과했고, doc_fsck의 기존 기획서 표지 날짜·web README 명령 2건과 refcheck의 원천 data/raw 부재·기존 경고 18건은 이번 범위에서 고치지 않았다. 두 번째 검수 행이 실행 시작 뒤 작성된 사실은 해당 inputs.md·CSV에 남겨 독립 평가로 보지 않는다. 이번 클라우드는 API 실행 서버·토큰·DB·AI 모델이 준비되지 않아 실제 3D 사진 등록→분석→GIS 조회·도로 갱신은 미검증이다. Windows PC·전체 TC-09도 이번 검사의 범위가 아니다. 사용자 지시에 따라 3D_TEST에만 커밋·푸시하며 dev 병합·PR·이슈 갱신은 하지 않는다.
+
+강제자 — scene3d/cctv/camera-registration.test.mjs(104개 원본 대응·누락·중복·가상 위장), analysis-input.test.mjs·analysis-api.test.mjs(촬영 ID의 manifest·multipart 전달 및 null 거부), scene3d/integrated/cctv-capture.test.mjs(촬영 대기 중 선택 변경), analysis-panel.test.mjs(등록 선택 변경·가상/미등록 차단·로컬 촬영 유지). 브라우저 진단은 수동 실행 기록이며 실제 공통 API·GIS 전체 흐름의 자동 보증은 없다.
+
+## 350. 저장소 첫 화면을 줄이고 실행 안내를 파트별 문서로 옮긴다
 
 > 2026-10-26
 
@@ -9700,7 +9716,7 @@ API·DB·Docker·EC2의 상세 실행법은 `infra/api/README.md`, 3D 편집·�
 
 강제자 — `tests/test_reproducibility.py`(허용 문서·상세 구조), `tests/test_declaration_sync.py`(자동화 도구·글롭), `tests/test_doc_style.py`·`tests/test_docref.py`(문체·절), `tools/docnum_check.py`·`tests/test_docnum_check.py`(정본 수치), `tools/doc_fsck.py`·`tests/test_doc_fsck.py`(경로·명령·링크). API·3D 명령 자체의 실행, 데이터 재생성, 배포·현장 검증은 이번 문서 이관의 검증 범위가 아니다.
 
-## 350. 첨부 사진의 폭 계산에도 두 모델의 같은 원본 결과를 결합한다
+## 351. 첨부 사진의 폭 계산에도 두 모델의 같은 원본 결과를 결합한다
 
 > 2026-10-26
 
@@ -9716,7 +9732,7 @@ PR #338 리뷰에서 첨부 사진이 SegFormer 단독 분할로 폭을 계산�
 
 같은 리뷰에서 HTTP 응답을 읽은 직후 잠금 해제를 검사하면 서버의 finally 실행보다 앞설 수 있음을 확인했다. `tests/test_local_segmentation_api.py`의 요청별 완료 이벤트로 서버 처리 종료 뒤 잠금 상태를 검사한다. 서버의 잠금 범위·응답 순서는 유지하며 sleep이나 재시도로 실패를 숨기지 않는다.
 
-## 351. 팀원은 HTTPS 주소와 개인 토큰으로 공통 API를 쓰고, 재웅이 AWS·배포를 관리한다
+## 352. 팀원은 HTTPS 주소와 개인 토큰으로 공통 API를 쓰고, 재웅이 AWS·배포를 관리한다
 
 > 2026-10-26
 

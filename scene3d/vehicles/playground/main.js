@@ -973,6 +973,7 @@ async function initialize() {
     }
     captureUi.selected=Boolean(selected);captureUi.number=selected?.number??null;
     captureUi.siteId=selected?.camera.id??null;captureUi.directionId=selected?.direction.id??null;syncCaptureButton();
+    analysisPanel?.setSelection(selected?.camera??null);
     $('preview-card').hidden=!selected;
     if (selected) {
       const {config,pose}=display.select(selected.camera.id,selected.direction.id);

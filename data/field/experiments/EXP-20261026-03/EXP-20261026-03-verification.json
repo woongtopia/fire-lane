@@ -1,0 +1,268 @@
+{
+  "scope": "3D registered CCTV identity binding; actual cloud rendering/local saving; synthetic common API transport; no live DB/AI/GIS or Windows verification",
+  "execution_base_commit": "7eea550b81f5c9bf1d2bcc1636adf81103ac2267",
+  "final_precommit_base": "09793ad0ee31e385a9e396f46f78426a483d30cb",
+  "dev_update": "09793ad changes only deployment staging tools/tests and shared docs; all 92 tested 3D JS hashes match after fast-forward",
+  "node": {
+    "test_files": 25,
+    "passed": 355,
+    "failed": 0,
+    "skipped": 0,
+    "files": [
+      {
+        "file": "scene3d/cctv/analysis-api.test.mjs",
+        "exit": 0,
+        "tests": 23,
+        "pass": 23,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/analysis-api.test.log"
+      },
+      {
+        "file": "scene3d/cctv/analysis-input.test.mjs",
+        "exit": 0,
+        "tests": 14,
+        "pass": 14,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/analysis-input.test.log"
+      },
+      {
+        "file": "scene3d/cctv/camera-math.test.mjs",
+        "exit": 0,
+        "tests": 13,
+        "pass": 13,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/camera-math.test.log"
+      },
+      {
+        "file": "scene3d/cctv/camera-registration.test.mjs",
+        "exit": 0,
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/camera-registration.test.log"
+      },
+      {
+        "file": "scene3d/cctv/camera-search.test.mjs",
+        "exit": 0,
+        "tests": 14,
+        "pass": 14,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/camera-search.test.log"
+      },
+      {
+        "file": "scene3d/cctv/capture-client.test.mjs",
+        "exit": 0,
+        "tests": 27,
+        "pass": 27,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/capture-client.test.log"
+      },
+      {
+        "file": "scene3d/cctv/capture-frame.test.mjs",
+        "exit": 0,
+        "tests": 17,
+        "pass": 17,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/capture-frame.test.log"
+      },
+      {
+        "file": "scene3d/cctv/direction-selection.test.mjs",
+        "exit": 0,
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/direction-selection.test.log"
+      },
+      {
+        "file": "scene3d/cctv/direction-shortcuts.test.mjs",
+        "exit": 0,
+        "tests": 13,
+        "pass": 13,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/direction-shortcuts.test.log"
+      },
+      {
+        "file": "scene3d/cctv/display-road-directions.test.mjs",
+        "exit": 0,
+        "tests": 8,
+        "pass": 8,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/display-road-directions.test.log"
+      },
+      {
+        "file": "scene3d/cctv/display.test.mjs",
+        "exit": 0,
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/display.test.log"
+      },
+      {
+        "file": "scene3d/cctv/entry.test.mjs",
+        "exit": 0,
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/entry.test.log"
+      },
+      {
+        "file": "scene3d/cctv/expansion-review.test.mjs",
+        "exit": 0,
+        "tests": 13,
+        "pass": 13,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/expansion-review.test.log"
+      },
+      {
+        "file": "scene3d/cctv/fault-simulation.test.mjs",
+        "exit": 0,
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/fault-simulation.test.log"
+      },
+      {
+        "file": "scene3d/cctv/preview-layout.test.mjs",
+        "exit": 0,
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/preview-layout.test.log"
+      },
+      {
+        "file": "scene3d/cctv/preview-resize.test.mjs",
+        "exit": 0,
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/preview-resize.test.log"
+      },
+      {
+        "file": "scene3d/cctv/registered-directions.test.mjs",
+        "exit": 0,
+        "tests": 14,
+        "pass": 14,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/registered-directions.test.log"
+      },
+      {
+        "file": "scene3d/cctv/registered-display.test.mjs",
+        "exit": 0,
+        "tests": 16,
+        "pass": 16,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/registered-display.test.log"
+      },
+      {
+        "file": "scene3d/cctv/review-data.test.mjs",
+        "exit": 0,
+        "tests": 10,
+        "pass": 10,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/review-data.test.log"
+      },
+      {
+        "file": "scene3d/cctv/road-directions.test.mjs",
+        "exit": 0,
+        "tests": 24,
+        "pass": 24,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/road-directions.test.log"
+      },
+      {
+        "file": "scene3d/cctv/road-placement.test.mjs",
+        "exit": 0,
+        "tests": 17,
+        "pass": 17,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/road-placement.test.log"
+      },
+      {
+        "file": "scene3d/cctv/view-extension.test.mjs",
+        "exit": 0,
+        "tests": 15,
+        "pass": 15,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/view-extension.test.log"
+      },
+      {
+        "file": "scene3d/cctv/virtual-camera-state.test.mjs",
+        "exit": 0,
+        "tests": 13,
+        "pass": 13,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/virtual-camera-state.test.log"
+      },
+      {
+        "file": "scene3d/integrated/analysis-panel.test.mjs",
+        "exit": 0,
+        "tests": 16,
+        "pass": 16,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/analysis-panel.test.log"
+      },
+      {
+        "file": "scene3d/integrated/cctv-capture.test.mjs",
+        "exit": 0,
+        "tests": 23,
+        "pass": 23,
+        "fail": 0,
+        "skipped": 0,
+        "log": ".review/2026-10-26-cctv-id/cctv-capture.test.log"
+      }
+    ]
+  },
+  "server_photo_tests": {
+    "command": "uv run --no-sync pytest -q tests/test_api_photos.py",
+    "passed": 27,
+    "failed": 0,
+    "live_db": false
+  },
+  "server_actual_browser_input_parsers": {
+    "passed": 11,
+    "evidence": "../EXP-20261026-02/EXP-20261026-02-server-input-check.json",
+    "live_api": false
+  },
+  "browser": {
+    "passed": 9,
+    "failed": 0,
+    "actual_capture_sets": 3,
+    "synthetic_api_calls": 4,
+    "console_errors": 0,
+    "runtime_errors": 0,
+    "tested_js_hashes_match_current": true
+  },
+  "documents": {
+    "doc_style_tests_passed": 7,
+    "docnum_check": "passed",
+    "js_graph_check": "passed: 68 web modules, 186 imports, no cycle/unresolved imports",
+    "doc_fsck": "2 existing findings: proposal.docx cover date; web/README.md direct publish command",
+    "refcheck": "required data/raw absent; 18 existing generated/historical path warnings"
+  },
+  "runtime": "No running common API, tokens, DB/storage configuration, or AI model; no 201 persistence or actual analysis completion claimed",
+  "raw_png": "Local evidence only; photo-list includes size and SHA256; not committed"
+}

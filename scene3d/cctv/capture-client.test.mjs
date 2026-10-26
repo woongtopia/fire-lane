@@ -143,6 +143,9 @@ test("user-installed camera metadata freezes position, rotated heading and sessi
   assert.deepEqual(metadata.camera.installation, { kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
     session_id: "session", number: 105, display_number: 1, display_name: "가상 CCTV 1" });
   assert.equal(metadata.camera.position_status, "USER_PLACED_VIRTUAL");
+  assert.equal(metadata.camera.cctv_site_id, null);
+  assert.equal(metadata.camera.source_feature_index, null);
+  assert.equal(metadata.camera.registration_reason, "등록 GCTV만 공통 API로 보낼 수 있음");
   assert.deepEqual(metadata.camera.config.position, [15, 20]);
   assert.equal(metadata.camera.config.heading_deg, 180);
   assert.equal(metadata.camera.config.height_m, 5);

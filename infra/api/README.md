@@ -527,7 +527,7 @@ EC2용 파일은 AWS 인증·설정 파일 경로를 `/dev/null`로 두고 IMDSv
 
 ## 팀원 HTTPS API 주소(EC2)
 
-2026-10-26 팀원이 학교·집에서 SSH 터널 없이 공통 API를 쓰도록 EC2 앞에 HTTPS 문을 달았다(DECISIONS §351). 팀원은 HTTPS 주소와 본인 토큰(`trial-<GitHub 아이디>`)만 쓰고, AWS 로그인·IAM 사용자·SSM·SSH는 필요 없다. 주소·공인 IP는 저장소와 채팅에 적지 않고 재웅이 팀원에게 직접 전한다. 구조는 `팀원 PC → HTTPS 443 → edge(nginx) → api:8001 → db`이며 edge는 `/api/v1`만 넘기고 웹 화면·3D 자료는 내주지 않는다.
+2026-10-26 팀원이 학교·집에서 SSH 터널 없이 공통 API를 쓰도록 EC2 앞에 HTTPS 문을 달았다(DECISIONS §352). 팀원은 HTTPS 주소와 본인 토큰(`trial-<GitHub 아이디>`)만 쓰고, AWS 로그인·IAM 사용자·SSM·SSH는 필요 없다. 주소·공인 IP는 저장소와 채팅에 적지 않고 재웅이 팀원에게 직접 전한다. 구조는 `팀원 PC → HTTPS 443 → edge(nginx) → api:8001 → db`이며 edge는 `/api/v1`만 넘기고 웹 화면·3D 자료는 내주지 않는다.
 
 - 고정 공인 IP(EIP)와 보안그룹 443·80 수신 규칙은 `infra/ec2-ai-test/public_api.tf`가 만든다. 22번 SSH·IAM 역할·EC2·디스크는 그대로다. 임시 이름은 `<EIP를 대시로 쓴 값>.sslip.io`이며 도메인을 산 뒤에는 A 레코드를 추가하고 아래 발급을 새 이름으로 다시 한다.
 - 서버는 기존 Compose 구성 뒤에 `infra/api/compose.ec2-https.yml`을 더한다. `edge`(nginx, 443·80)와 `certbot`(발급·갱신, 평소 멈춤)이 추가되고 설정은 `infra/web/api-public.conf.template`이다. 서버 `.env`에 `FIRELANE_PUBLIC_HOST=<이름>` 한 줄을 둔다.
@@ -572,6 +572,6 @@ docker compose --profile api up -d --build api web
 
 `infra/web/default.conf`는 인증·데이터셋 헤더와 API의 JSON·HTTP 상태·요청 번호를 전달한다. API 재생성 뒤 주소가 바뀌어도 Docker DNS를 다시 조회한다([nginx proxy_pass](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass), [Compose 네트워크](https://docs.docker.com/compose/how-tos/networking/)). 로컬에서 API 중단 후 DNS 조회가 오래 기다리는 현상을 확인하여 DNS 조회·TCP 연결 실패의 상한을 각각 5초로 두었다. 이는 로컬 연결 실패 확인용이며 운영 시간값은 #243/#256에서 재검토한다. 웹 요청 로그에는 상태·API 요청 번호만 남기고 URL·쿼리·토큰을 기록하지 않는다. 원문 URI를 포함하는 nginx 오류 로그는 끄고 연결 실패도 상태 로그에 남긴다.
 
-사진 등록(multipart)을 위해 `/api/v1`의 본문 상한을 로컬 시험값 22MB로 두고, 본문을 nginx 임시 파일에 남기지 않고 바로 API로 넘긴다(DECISIONS §319). 로컬 저장 설정(§318)의 상한을 바꾸면 함께 바꾼다. 운영값은 #243에서 정한다. 화면은 `web/js/api-client.js`로 같은 주소의 API를 부른다. 토큰은 화면에서 입력받아 이 탭의 sessionStorage에만 두고, 인증·데이터셋·재전송 키 헤더를 자동으로 붙이며 실패는 공통 오류 형식 그대로 보여 준다. 예: `const {items} = await apiFetch("/roads/status", {query: {vehicle_profile_id: "vehicle-midsize-pumper-team-v1"}});`. 기존 `/api/local-segmentation`·`/api/road-widths`는 `tools/serve.py` 전용이며 이 프록시가 대신하지 않는다. 사진 API는 가연 기능이 연결될 때까지 404다.
+사진 등록(multipart)을 위해 `/api/v1`의 본문 상한을 로컬 시험값 22MB로 두고, 본문을 nginx 임시 파일에 남기지 않고 바로 API로 넘긴다(DECISIONS §319). 로컬 저장 설정(§318)의 상한을 바꾸면 함께 바꾼다. 운영값은 #243에서 정한다. 화면은 `web/js/api-client.js`로 같은 주소의 API를 부른다. 토큰은 화면에서 입력받아 이 탭의 sessionStorage에만 두고, 인증·데이터셋·재전송 키 헤더를 자동으로 붙이며 실패는 공통 오류 형식 그대로 보여 준다. 예: `const {items} = await apiFetch("/roads/status", {query: {vehicle_profile_id: "vehicle-midsize-pumper-team-v1"}});`. 기존 `/api/local-segmentation`·`/api/road-widths`는 `tools/serve.py` 전용이며 이 프록시가 대신하지 않는다. 사진 등록·조회와 분석 작업 API는 dev에 반영됐다(DECISIONS §346·§347). 실제 실행에는 simulation 권한 토큰·DB·저장소·AI 모델 설정이 필요하다.
 
 2026-10-16 실제 브라우저에서 401·403·503과 `api`·`db`의 ready를 확인하고 기존 GIS 지도를 렌더링했다. 실제 nginx에서는 API 중단 시 정적 웹 유지·502, API 없이 웹 재생성, API 재생성 후 웹 재시작 없는 재접속, 오류 JSON·헤더 보존과 로그 비밀값 비노출을 확인했다. `tests/test_api_web.py`의 합성 응답 검사는 점검 화면의 토큰 미보관·부분 준비·오류 표시를 확인하며 실제 nginx/DB 검사를 대신하지 않는다.

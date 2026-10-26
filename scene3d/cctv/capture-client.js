@@ -4,6 +4,7 @@ import { CCTV_FAULT_MODES, describeCctvFault, LENS_OBSCURATION_EFFECT_REVISION,
   LENS_OBSCURATION_REGIONS, LENS_OBSCURATION_OPAQUE_RADIUS } from "./fault-simulation.js";
 import { describeWeather } from "../weather/weather.js";
 import { snapshotCaptureLighting } from "../lighting/capture-contract.js";
+import { captureCameraRegistration } from "./camera-registration.js";
 
 const ENDPOINT = "/api/scene3d/captures";
 
@@ -110,6 +111,7 @@ export function buildCaptureMetadata({ selection, gctvNumber, directionNumber, p
       basis: "DISPLAYED_SCENE_GEOMETRY", real_world_ground_truth: false } } : {}),
     camera: {
       gctv_number: gctvNumber, site_id: selection.siteId, direction_id: selection.directionId,
+      ...captureCameraRegistration(selection, cameraData),
       ...(!installation && directionNumber !== undefined ? {
         direction_number: directionNumber, display_label: `GCTV ${gctvNumber}-${directionNumber}`,
       } : {}),

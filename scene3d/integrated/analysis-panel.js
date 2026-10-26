@@ -1,6 +1,7 @@
 /* 저장한 촬영 한 건의 등록·분석 접점. 장면 편집과 API 실패를 분리한다. */
 import { ANALYSIS_TRIAL_DEFAULTS, buildAnalysisInput, listAnalysisRoads } from '../cctv/analysis-input.js';
 import { createAnalysisRun } from '../cctv/analysis-api.js';
+import { getCaptureRegistrationError } from '../cctv/camera-registration.js';
 
 const labels = { ready:'분석 조건을 지정하세요.', registering:'사진 등록 중', requesting:'분석 요청 중',
   queued:'분석 대기', running:'분석 중', succeeded:'분석 완료', failed:'분석 실패',
@@ -25,6 +26,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
   const roads = listAnalysisRoads(site), byId = new Map(roads.map(r => [r.analysis_id, r]));
   let capture = null, run = null, state = null, input = null, imageUrl = null, disposed = false;
   let generation = 0, imageReady = false;
+  let selectedCamera;
   const listeners = [];
   function listen(target, type, handler) {
     target.addEventListener(type, handler);
@@ -35,12 +37,25 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     node('analysis-status').textContent = text;
     node('analysis-status').dataset.state = error ? 'error' : 'ready';
   }
+  function registrationError() {
+    if (selectedCamera === null) return '등록 GCTV를 선택한 뒤 촬영하세요.';
+    if (selectedCamera) {
+      const error = getCaptureRegistrationError(selectedCamera);
+      if (error) return error;
+    }
+    return capture ? getCaptureRegistrationError(capture.metadata.camera) : null;
+  }
   function lock() {
+    const blocked = registrationError();
+    opener.disabled = !capture || Boolean(blocked);
+    opener.title = blocked ?? '';
+    const availability = node('analysis-availability');
+    if (availability) { availability.textContent = blocked ?? ''; availability.hidden = !blocked; }
     // 같은 요청의 재시도는 입력을 고정한다. 별도 조건은 새 촬영으로 분리한다.
     for (const name of fields) node(`analysis-${name}`).disabled = Boolean(run);
     node('analysis-api-token').disabled = Boolean(state?.busy);
-    node('analysis-submit').disabled = !capture || !imageReady || Boolean(run);
-    node('analysis-retry').disabled = !run || Boolean(state?.busy) || ['succeeded','failed','cancelled'].includes(state?.status);
+    node('analysis-submit').disabled = !capture || !imageReady || Boolean(run) || Boolean(blocked);
+    node('analysis-retry').disabled = !run || Boolean(blocked) || Boolean(state?.busy) || ['succeeded','failed','cancelled'].includes(state?.status);
     node('analysis-stop').disabled = !state?.busy;
     node('analysis-export').disabled = !input || !state;
   }
@@ -85,7 +100,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     lock();
   }
   function open() {
-    if (!capture || disposed) return;
+    if (!capture || disposed || registrationError()) return;
     if (!dialog.open) dialog.showModal();
   }
   const options = roads.map(road => {
@@ -109,6 +124,8 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     event.preventDefault();
     if (run || disposed || !capture || !imageReady) return;
     try {
+      const blocked = registrationError();
+      if (blocked) throw new Error(blocked);
       if (!value('api-token')) throw new Error('API 토큰을 입력하세요. 담당자가 제공한 simulation 권한 토큰을 사용합니다.');
       if (node('analysis-expected-width').validity?.badInput) throw new Error('기대 통행 폭은 0 이상인 숫자로 입력하거나 비워 두세요.');
       const next = buildAnalysisInput({capture,road:byId.get(value('road')),scenarioId:value('scenario'),
@@ -126,7 +143,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     } catch (error) { note(error.message || '분석 입력을 확인하세요.',true); }
   });
   listen(node('analysis-retry'),'click',async()=>{
-    if(!run || state?.busy)return;
+    if(!run || state?.busy || registrationError())return;
     const current=generation;
     try { await run.retry({token:value('api-token')}); }
     catch(error) { if(!disposed && current===generation)note(error.message || '재시도 입력을 확인하세요.',true); }
@@ -148,6 +165,14 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
   vehicleNote();lock();
   return {
     open,
+    setSelection(camera) {
+      if (disposed) return;
+      selectedCamera = camera ? {site_id:camera.id, source_feature_index:camera.source_feature_index,
+        cctv_site_id:camera.source_properties?.cctv_site_id, position_status:camera.position_status,
+        installation:camera.installation ? structuredClone(camera.installation) : undefined} : null;
+      lock();
+      if (registrationError() && dialog.open) dialog.close();
+    },
     setCapture(next) {
       if (disposed) return;
       generation++; run?.dispose(); run=null; state=null; input=null;
@@ -160,8 +185,9 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
       node('analysis-expected').value=''; node('analysis-basis').value=''; node('analysis-road').value='';
       node('analysis-expected-width').value='';
       node('analysis-identifiers').textContent=''; node('analysis-result').textContent='분석 전';
-      opener.disabled=false; roadNote(); lock();
-      note('저장한 사진을 고정했습니다. 도로와 기대 결과를 지정한 뒤 등록·분석을 요청하세요. ROI와 기준 폭은 서버에서 준비합니다.');
+      roadNote(); lock();
+      const blocked = registrationError();
+      note(blocked ?? '저장한 사진을 고정했습니다. 도로와 기대 결과를 지정한 뒤 등록·분석을 요청하세요. ROI와 기준 폭은 서버에서 준비합니다.',Boolean(blocked));
     },
     dispose() {
       if(disposed)return;
