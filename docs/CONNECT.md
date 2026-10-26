@@ -41,10 +41,12 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 
 | 담당 | 역할 | 데이터셋 | 토큰 ID |
 | --- | --- | --- | --- |
-| 지혜 | reviewer | real·simulation | `(채움)` |
-| 가연 | operator | real·simulation | `(채움)` |
-| 가연 분석 작업자 | worker | real·simulation | `(채움)` |
-| 진욱 | operator | simulation | `(채움)` |
+| 지혜 | reviewer | real·simulation | `trial-marscoolcat` |
+| 가연 | reviewer | real·simulation | `trial-gayeoniii` |
+| 가연 분석 작업자 | worker | real·simulation | `trial-gayeoniii-worker` |
+| 진욱 | reviewer | real·simulation | `trial-wlsdnr052475` |
+
+10/22 발급 trial 토큰은 모두 reviewer·real·simulation이며 reviewer는 operator 권한을 포함한다.
 
 ## 3. ID 체계
 
@@ -61,21 +63,23 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 
 ## 4. 공통 API 현황
 
-| 주소 | 코드 상태(2026-10-23) | 제공 | 호출 |
+2026-10-26 확인: 문서·CI PR #341(514da8f)와 사진 API 통합 PR #352(994a830)는 dev에 병합됐다. #328의 분석 작업도 #352를 통해 반영됐다. 남은 GIS·3D 연결과 첫 전체 실행은 [이슈 #342](https://github.com/woongtopia/fire-lane/issues/342)에서 확인하며 서버 병합을 전체 실행 성공으로 보지 않는다.
+
+| 주소 | 코드 상태(2026-10-26) | 제공 | 호출 |
 | --- | --- | --- | --- |
 | `GET /health` | 있음. worker·model이 `unknown`이면 전체 503 | 재웅 | 전원(실행 확인) |
 | `GET /catalog` | 있음(`src/firelane_api/features/navigation.py`) | 지혜·재웅 | 가연·진욱(도로·차량·설정 목록) |
-| `GET /roads/status?vehicle_profile_id=…` | 있음(`src/firelane_api/features/roads.py`). 분석 표가 없어 지금은 `observation_state: missing`만 반환 | 지혜(조회) · 가연(분석 결과 게시) | 화면·3D |
+| `GET /roads/status?vehicle_profile_id=…` | 있음(`src/firelane_api/features/roads.py`). #352의 게시된 분석 결과·사진을 조회하며 미관측 도로는 `observation_state: missing`으로 반환 | 지혜(조회) · 가연(분석 결과 게시) | 화면·3D |
 | `GET /road-graph` | 있음 | 지혜 | 경로 계산 |
 | `POST /control-sessions` → 201 | 있음 | 지혜 | 화면(신고 시작) |
 | `POST /route-queries` → 202 · `GET /route-queries/{id}` | 있음. 저장소 독립 경로 계산까지 로컬 DB에서 확인(DECISIONS §336) | 지혜 | 화면 |
-| `POST /photos` · `GET /photos?camera_id=` · `GET /photos/{id}` · `GET /photos/{id}/content` · `PUT /photos/{id}` | 있음(뼈대 PR, DECISIONS §346). #335 구현 기반에 3D simulation 입력을 더함. **3D 사진은 camera_id(GIS cctv_site_id)·scenario_id·scene_version·experiment_manifest 필수**, 데이터셋은 source_kind와 일치 | 재웅(뼈대) · 가연(분석 쪽) · 지혜(조회 쪽) | 3D(등록), 화면(CCTV별 조회) |
-| `POST /analysis-jobs` · `GET /analysis-jobs/{id}` | 있음(뼈대 PR, #328 구현). 결과는 `GET /roads/status`에 게시. #335의 `/photos/{id}/analyze`·`/photo-road-widths`는 쓰지 않는다 | 가연(접수 한도 동시성 수정 1건) | 3D(이미 호출), 화면(지혜가 `/analysis-jobs`·`/roads/status`로 바꿈) |
+| `POST /photos` · `GET /photos?camera_id=` · `GET /photos/{id}` · `GET /photos/{id}/content` · `PUT /photos/{id}` | dev 반영(#352, DECISIONS §346). #335 구현 기반에 3D simulation 입력을 더함. **3D 사진은 camera_id(GIS cctv_site_id)·scenario_id·scene_version·experiment_manifest 필수**, 데이터셋은 source_kind와 일치 | 재웅(뼈대) · 가연(분석 쪽) · 지혜(조회 쪽) | 3D(등록), 화면(CCTV별 조회) |
+| `POST /analysis-jobs` · `GET /analysis-jobs/{id}` | dev 반영(#352에 #328 구현 통합). 결과는 `GET /roads/status`에 게시. #335의 `/photos/{id}/analyze`·`/photo-road-widths`는 쓰지 않는다 | 가연(통합 분석·건너뛴 등록 검사 확인) | 3D(이미 호출), 화면(지혜가 `/analysis-jobs`·`/roads/status`로 바꿈) |
 | `PUT /control-sessions/{id}/selection` | 명세만. 발표까지 범위 밖(#262 종료) | 없음 | 없음 |
-| `POST /roads/{id}/manual-judgments` | 명세만. 발표까지는 가능/불가·사유 기록만(#263 축소) | 지혜 | 화면 |
+| `POST /roads/{id}/manual-judgments` | 명세만. 발표까지는 탭 임시 판단·선택 사유 기록(#344), 서버 판단 저장은 후속 | 지혜 | 화면 |
 | `POST /client-events` | 명세만. 발표까지 범위 밖(#264 종료) | 없음 | 없음 |
 
-서버 뼈대(DECISIONS §346)가 들어오면 남는 연결은 둘이다. 3D 클라이언트(`scene3d/cctv/analysis-input.js`·`analysis-api.js`)는 `camera_id: null` 대신 시험 구간 CCTV의 GIS `cctv_site_id`를 보내야 하고(진욱, GCTV 번호↔ID 표), GIS 화면(#335의 cctv-photo-api.js·route-review.js, UI PR과 함께 들어옴)은 분석 요청을 `POST /analysis-jobs`로, 도로색을 `GET /roads/status`로 읽어야 한다(지혜). 현재 기본 GIS의 사진 분석은 `tools/serve.py`의 로컬 개발 경로를 쓴다.
+서버 뼈대가 dev에 반영된 뒤(DECISIONS §346, #352) 남은 클라이언트 연결은 둘이다. 3D 클라이언트(`scene3d/cctv/analysis-input.js`·`analysis-api.js`)는 `camera_id: null` 대신 시험 구간 CCTV의 GIS `cctv_site_id`를 보내야 하고(진욱, GCTV 번호↔ID 표), GIS 화면(#335의 cctv-photo-api.js·route-review.js, UI PR과 함께 들어옴)은 분석 요청을 `POST /analysis-jobs`로, 도로색을 `GET /roads/status`로 읽어야 한다(지혜). 현재 기본 GIS의 사진 분석은 `tools/serve.py`의 로컬 개발 경로를 쓴다.
 
 `GET /roads/status` 응답 한 항목의 형태는 다음과 같다. 분석 결과가 들어오면 `ai_color`·`raw_free_width_m`·`free_width_m`·`analysis_result_id`가 채워진다.
 
@@ -100,11 +104,11 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 
 ## 5. 연결 네 개와 주인
 
-끄는 쪽이 주인이다. 제공하는 쪽은 예시 요청·응답 한 쌍과 ID 목록만 책임진다. 선행 작업이 끝나지 않았어도 §6 기본값과 09의 응답 형식으로 시작한다.
+끄는 쪽이 주인이다. 제공하는 쪽은 예시 요청·응답 한 쌍과 ID 목록만 책임진다. 선행 작업이 끝나지 않았어도 §6 기본값과 09의 응답 형식으로 시작한다. 첫 연결은 #342의 기존 3D 촬영·등록·분석 버튼을 사용하고, 신고 시 즉시 촬영 요청은 선택 이슈 #347로 구분한다. 시험 구간·CCTV 대응표·사진 세트는 #346에서 고정하며 표의 아직 비어 있는 값을 완료로 간주하지 않는다.
 
 | 번호 | 연결 | 주인 | 제공 | 끝났다고 보는 기준 |
 | --- | --- | --- | --- | --- |
-| 1 | 신고 시작 → 정적 노랑 구간의 CCTV 목록 → 촬영 요청 | 지혜 | 진욱(촬영 요청 받는 방법) | 출발·도착·차량을 넣으면 검토 대상 CCTV 목록이 뜨고 요청이 3D에 도착한다 |
+| 1 | 신고 시작 → 시험 구간의 검토 대상 CCTV 목록 | 지혜 | 진욱(촬영·등록 방법) | #342 첫 연결은 기존 3D 버튼으로 촬영·등록·분석한다. GIS 요청이 3D에 도착해 새로 촬영하는 동작은 선택 이슈 #347에서 확인한다 |
 | 2 | 3D GCTV ↔ GIS `cctv_site_id` ↔ `road_segment_id` 대응표와 사진 전달 | 진욱 | 지혜(시험 구간 CCTV 목록) | 시험 구간 CCTV마다 번호·촬영 방향·도로 ID가 표에 있고, 찍은 사진이 `POST /photos`로 들어간다 |
 | 3 | 사진·판정 → 신고별 검토 목록과 팝업 | 가연 | 지혜(팝업·목록 자리) | 이번 신고 사진만 팝업에 뜨고 제외된 도로의 사진도 열린다 |
 | 4 | 관제자 "가능" → 초록·가중치 1 → 재계산 | 지혜 | 가연(최종 상태 의미 확인) | 가능 입력 뒤 지도색이 초록, 경로가 다시 계산되고 AI 원본 값은 그대로다 |
@@ -126,7 +130,7 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | 사진 저장 | 서버 폴더(`FIRELANE_LOCAL_OBJECTS_DIR`). S3는 발표 뒤 |
 | 분석 처리 | `POST /analysis-jobs` 1건씩 접수, 결과는 `GET /roads/status`. 데이터셋당 대기 작업 4개 한도 |
 | 상대 API가 아직 없을 때 | 09의 요청·응답 형식 그대로 `web/data/` 또는 `scene3d/` 아래 예시 JSON을 두고 그 파일로 화면을 먼저 만든다. 실제 주소로 바꾸는 한 줄만 남긴다 |
-| 사람 판단 | 가능/불가 + 사유 + 작성자 + 시각. 이번 신고에만 유효. 철회·만료는 발표 뒤 |
+| 사람 판단 | 가능/불가 + 선택 사유(비우면 관제자 확인) + 작성자 + 시각. #344의 탭 임시 저장이며 이번 신고에만 유효. 서버 저장·철회·만료·대체는 발표 뒤 |
 | 경로 개수 | 2개(원래·우회). 필요하면 1개로 줄인다 |
 | 응답을 기다리는 시간 | 분석 요청 뒤 조회는 2초 간격, 최대 60초. 넘으면 실패 사유를 화면에 적는다 |
 
