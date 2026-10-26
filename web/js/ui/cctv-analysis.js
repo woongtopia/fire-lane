@@ -318,7 +318,7 @@ export function createCctvAnalysis({container,photos,photoStore,getFeatures,getC
     const reused=useExplicitRoi?roiFromPercent(fields.map(input=>input.value),image):null;
     if(reused && reused.status!=="ready"){status(reused.reason);return;}
     const stamp=++version;busy=true;decoded=null;latest=null;nodes.mask.hidden=true;controls();
-    status("실제 로컬 SegFormer로 사진을 분석하고 있습니다…");
+    status("로컬 SegFormer·DaCUP으로 도로와 장애물을 분석하고 있습니다…");
     try {
       let result=await photoStore.analyze(file,{sourceSize:{width:image.width,height:image.height},
         roiPoints:reused?.status==="ready"?reused.points:null});

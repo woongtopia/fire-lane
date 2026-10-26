@@ -1,10 +1,10 @@
 /* 이 탭에서 첨부한 사진만 실제 로컬 AI로 분석해 기존 도로 평가에 전달한다.
    DB·S3에 저장하지 않으며 사용자 출발·도착과 차량을 변경하지 않는다. */
-import {decodeSegmentationPreview} from "../segmentation-preview.js";
+import {decodeSegmentationPreview,decodeObstacles} from "../segmentation-preview.js";
 import {estimateRoadMinimum} from "../road-minimum.js";
 
-// Existing local segmentation transport limits (tools/serve.py, ui/roi-segmentation.js).
-const MAX_PHOTO_BYTES = 40*1024*1024, MAX_RESULT_BYTES = 16*1024*1024;
+// One photo, two bounded model outputs. The preview-only endpoint stays separate.
+const MAX_PHOTO_BYTES = 40*1024*1024, MAX_RESULT_BYTES = 32*1024*1024;
 const id = value => typeof value === "string" && value.trim().length > 0;
 const positive = value => typeof value === "number" && Number.isFinite(value) && value > 0;
 const validSize = value => value && Number.isSafeInteger(value.width) && value.width > 0
@@ -17,7 +17,7 @@ const digest = async bytes => [...new Uint8Array(await crypto.subtle.digest("SHA
   .map(value=>value.toString(16).padStart(2,"0")).join("");
 
 export function createUploadedPhotoStore({baseStore,fetchImpl=(...args)=>fetch(...args),
-  hash=digest,imageSize=photoSize,requestTimeoutMs=120000,
+  hash=digest,imageSize=photoSize,requestTimeoutMs=390000,
   schedule=setTimeout,cancelTimer=clearTimeout}={}){
   if(!baseStore?.get || !baseStore?.subscribe) throw new Error("기존 사진 저장소가 필요합니다.");
   const overrides = new Map(),listeners = new Set();
@@ -123,17 +123,25 @@ export function createUploadedPhotoStore({baseStore,fetchImpl=(...args)=>fetch(.
         checkSize(size);
         if(!current(version)) return {ok:false,stale:true,reason:"첨부 대상이 바뀌었습니다."};
         if(controller.signal.aborted) throw new Error("사진 분석 요청을 취소했습니다.");
-        const response = await fetchImpl("/api/local-segmentation",{method:"POST",
+        const response = await fetchImpl("/api/local-photo-analysis",{method:"POST",
           headers:{"Content-Type":"application/octet-stream"},body:file,signal:controller.signal,
           credentials:"same-origin",mode:"same-origin",redirect:"error",cache:"no-store"});
         if(Number(response.headers?.get("content-length")) > MAX_RESULT_BYTES)
           throw new Error("AI 응답이 허용 크기를 넘었습니다.");
         const text = await response.text();
         if(text.length > MAX_RESULT_BYTES) throw new Error("AI 응답이 허용 크기를 넘었습니다.");
-        if(!response.ok) throw new Error(`로컬 AI 분석에 실패했습니다 (HTTP ${response.status}).`);
-        const preview = JSON.parse(text),decoded = decodeSegmentationPreview(preview);
+        if(!response.ok){
+          let reason="";
+          try {
+            const failure=JSON.parse(text);
+            if(typeof failure?.error === "string") reason=failure.error.slice(0,300);
+          } catch { /* A proxy may return a non-JSON error page. */ }
+          throw new Error(`로컬 AI 분석에 실패했습니다 (HTTP ${response.status}).${reason ? " "+reason : ""}`);
+        }
+        const result = JSON.parse(text),preview = result?.preview,decoded = decodeSegmentationPreview(preview);
         if(decoded.source.sha256 !== photoHash) throw new Error("첨부 사진과 다른 AI 분석 응답입니다.");
         checkSize(size,decoded.source);
+        decoded.obstacles = decodeObstacles(result.obstacles,decoded);
         if(!current(version)) return {ok:false,stale:true,reason:"첨부 대상이 바뀌었습니다."};
         if(controller.signal.aborted) throw new Error("사진 분석 요청을 취소했습니다.");
         cached = {selection:target,hash:photoHash,preview,decoded};
