@@ -143,3 +143,6 @@
 /tools/ship.py              @diyon13  # !strict
 /tools/stage_dev_pages.py   @diyon13  # !strict
 /web/cctv-analysis-regions.json @marscoolcat @gayeoniii
+
+# 2026-10-26 AI 도구 작업 지침(.claude/)은 실험 기록 절차를 담으므로 재웅 담당(DECISIONS §346 뒤 실험 기록 agent).
+/.claude/                   @diyon13
