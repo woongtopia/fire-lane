@@ -225,11 +225,37 @@ def test_no_fifth_doc():
         q.relative_to(ROOT).as_posix() for q in ROOT.rglob("*.md")
         if not any(part in skip_dir or part.startswith("_backup_")
                    for part in q.parts)
-        and q.relative_to(ROOT).as_posix() not in ok)
+        and q.relative_to(ROOT).as_posix() not in ok
+        # 이슈 #350의 experiment-recorder가 요구하는 실험 입력 기록이다.
+        # 실험 폴더의 다른 문서나 하위 폴더까지 허용하지 않는다.
+        and not re.fullmatch(
+            r"data/field/experiments/EXP-[0-9]{8}-[0-9]{2}/inputs\.md",
+            q.relative_to(ROOT).as_posix(),
+        ))
     assert not stray, (
         f"정본 목록 밖에서 자란 문서: {stray}\n"
         "  PRD · MASTER · PLAN · DECISIONS 중 적절한 정본으로 통합하라.\n"
         "  실행 안내라면 README 로 올린다.")
+
+
+@pytest.mark.parametrize("path, allowed", [
+    ("data/field/experiments/EXP-20261026-01/inputs.md", True),
+    ("data/field/experiments/report.md", False),
+    ("data/field/experiments/EXP-20261026-01/notes.md", False),
+    ("data/field/experiments/EXP-20261026-01/nested/inputs.md", False),
+    ("data/field/experiments/EXP-20261026-1/inputs.md", False),
+    ("data/other/EXP-20261026-01/inputs.md", False),
+])
+def test_experiment_inputs_do_not_allow_extra_documents(tmp_path, monkeypatch, path, allowed):
+    monkeypatch.setitem(globals(), "ROOT", tmp_path)
+    document = tmp_path / path
+    document.parent.mkdir(parents=True)
+    document.write_text("실험 입력 기록\n", encoding="utf-8")
+    if allowed:
+        test_no_fifth_doc()
+    else:
+        with pytest.raises(AssertionError, match="정본 목록 밖"):
+            test_no_fifth_doc()
 
 
 def test_readme_structure_lists_real_files():

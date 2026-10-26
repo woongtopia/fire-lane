@@ -29,7 +29,7 @@
 
 **공통 API 기반** [#247](https://github.com/woongtopia/fire-lane/issues/247)의 `src/firelane_api/`에 요청 번호·공통 오류·인증·자료 접근 분리·PostgreSQL 중복 요청 처리·준비 상태 조회를 구현하고 PR #288로 dev에 통합했다. 기능 담당자의 사진·분석·경로 API 연결과 배포는 남아 있다. 아래 공통 API 실행 안내와 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)를 따른다.
 
-**발표 화면 제거** 2026-10-23 사용자 요청으로 `/demo.html`과 전용 비교 화면을 제거했다(DECISIONS §353). 전체 도로의 차량 전폭 비교, 사진 AI 추정 폭 반영, 도로 호버의 **최소 통행 폭(추정)**(DECISIONS §199), `road-minimum.js`의 최소 폭 계산과 원본·SegFormer·DaCUP·측정선 보기는 기본 GIS `/index.html`에서 제공한다. 등록 사진 라이브 분석은 SegFormer + DaCUP을 사용하며 API 부재·실패에서 과거 단일 모델 저장본으로 자동 대체하지 않는다. DECISIONS §203의 저장 파일은 과거 결과 검토용으로 보존한다. 사진 영역 안의 미확인 추정이며 도로 전체 최소 폭·실차 통행 검증과 구분한다. 기본 GIS 판정·발행 데이터·golden은 유지한다. 실행 방법은 [웹 안내](web/README.md)를 따른다.
+**발표 화면 제거** 2026-10-23 사용자 요청으로 `/demo.html`과 전용 비교 화면을 제거했다(DECISIONS §354). 전체 도로의 차량 전폭 비교, 사진 AI 추정 폭 반영, 도로 호버의 **최소 통행 폭(추정)**(DECISIONS §199), `road-minimum.js`의 최소 폭 계산과 원본·SegFormer·DaCUP·측정선 보기는 기본 GIS `/index.html`에서 제공한다. 등록 사진 라이브 분석은 SegFormer + DaCUP을 사용하며 API 부재·실패에서 과거 단일 모델 저장본으로 자동 대체하지 않는다. DECISIONS §203의 저장 파일은 과거 결과 검토용으로 보존한다. 사진 영역 안의 미확인 추정이며 도로 전체 최소 폭·실차 통행 검증과 구분한다. 기본 GIS 판정·발행 데이터·golden은 유지한다. 실행 방법은 [웹 안내](web/README.md)를 따른다.
 
 **아파트 동별 접근 안내** 삼성아파트 1~5동과 그랜드센트럴아파트 101~119동을 검색해 단지 내부 접근 후보까지 경로를 확인할 수 있다. 항공사진·건물 바닥 자료로 작성한 통로 후보 116구간은 폭·차량 통행 여부를 미확인으로 유지하며, 선택한 단지의 경로에만 포함한다. 접근점은 실제 건물 출입문이 아니다. 원천 등록·재발행과 확인 범위는 [웹 안내](web/README.md#아파트-동별-접근-안내), DECISIONS §292·PLAN #115를 따른다. 현재 로컬 구현이며 dev 통합·공개 배포·현장 검증은 별도다.
 
@@ -669,7 +669,7 @@ docker compose --profile api up -d --build api web
 
 `infra/web/default.conf`는 인증·데이터셋 헤더와 API의 JSON·HTTP 상태·요청 번호를 전달한다. API 재생성 뒤 주소가 바뀌어도 Docker DNS를 다시 조회한다([nginx proxy_pass](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass), [Compose 네트워크](https://docs.docker.com/compose/how-tos/networking/)). 로컬에서 API 중단 후 DNS 조회가 오래 기다리는 현상을 확인하여 DNS 조회·TCP 연결 실패의 상한을 각각 5초로 두었다. 이는 로컬 연결 실패 확인용이며 운영 시간값은 #243/#256에서 재검토한다. 웹 요청 로그에는 상태·API 요청 번호만 남기고 URL·쿼리·토큰을 기록하지 않는다. 원문 URI를 포함하는 nginx 오류 로그는 끄고 연결 실패도 상태 로그에 남긴다.
 
-사진 등록(multipart)을 위해 `/api/v1`의 본문 상한을 로컬 시험값 22MB로 두고, 본문을 nginx 임시 파일에 남기지 않고 바로 API로 넘긴다(DECISIONS §319). 로컬 저장 설정(§318)의 상한을 바꾸면 함께 바꾼다. 운영값은 #243에서 정한다. 화면은 `web/js/api-client.js`로 같은 주소의 API를 부른다. 토큰은 화면에서 입력받아 이 탭의 sessionStorage에만 두고, 인증·데이터셋·재전송 키 헤더를 자동으로 붙이며 실패는 공통 오류 형식 그대로 보여 준다. 예: `const {items} = await apiFetch("/roads/status", {query: {vehicle_profile_id: "vehicle-midsize-pumper-team-v1"}});`. 기존 `/api/local-segmentation`·`/api/road-widths`는 `tools/serve.py` 전용이며 이 프록시가 대신하지 않는다. 사진 API는 가연 기능이 연결될 때까지 404다.
+사진 등록(multipart)을 위해 `/api/v1`의 본문 상한을 로컬 시험값 22MB로 두고, 본문을 nginx 임시 파일에 남기지 않고 바로 API로 넘긴다(DECISIONS §319). 로컬 저장 설정(§318)의 상한을 바꾸면 함께 바꾼다. 운영값은 #243에서 정한다. 화면은 `web/js/api-client.js`로 같은 주소의 API를 부른다. 토큰은 화면에서 입력받아 이 탭의 sessionStorage에만 두고, 인증·데이터셋·재전송 키 헤더를 자동으로 붙이며 실패는 공통 오류 형식 그대로 보여 준다. 예: `const {items} = await apiFetch("/roads/status", {query: {vehicle_profile_id: "vehicle-midsize-pumper-team-v1"}});`. 기존 `/api/local-segmentation`·`/api/road-widths`는 `tools/serve.py` 전용이며 이 프록시가 대신하지 않는다. 사진 등록·조회와 분석 작업 API는 dev에 반영됐다(DECISIONS §346·§347). 실제 실행에는 simulation 권한 토큰·DB·저장소·AI 모델 설정이 필요하다.
 
 2026-10-16 실제 브라우저에서 401·403·503과 `api`·`db`의 ready를 확인하고 기존 GIS 지도를 렌더링했다. 실제 nginx에서는 API 중단 시 정적 웹 유지·502, API 없이 웹 재생성, API 재생성 후 웹 재시작 없는 재접속, 오류 JSON·헤더 보존과 로그 비밀값 비노출을 확인했다. `tests/test_api_web.py`의 합성 응답 검사는 점검 화면의 토큰 미보관·부분 준비·오류 표시를 확인하며 실제 nginx/DB 검사를 대신하지 않는다.
 
@@ -791,7 +791,7 @@ uv run --locked python tools/serve.py --scene3d 8011
 
 CCTV 지점과 방향을 선택한 뒤 미리보기 창 아래의 `CCTV 화면 저장`을 누르면 현재 배치와 가상 시점으로 **1920×1080 PNG**를 저장한다. 저장 버튼과 상태는 미리보기를 접어도 표시한다. 사진에는 화면 버튼·이름표·선택 고리·배치 미리보기를 넣지 않고, 같은 이름의 JSON에 촬영 조건·장면 출처·객체 배치와 가상 자료 상태를 기록한다. Windows 기본 저장 위치는 **현재 서버 실행 계정의 `%USERPROFILE%\Virtual_Environment_Image`**다. 예를 들어 계정 폴더가 `C:\Users\aica_`면 `C:\Users\aica_\Virtual_Environment_Image`에 저장한다. 등록 GCTV는 화면의 방향 번호에 따라 `GCTV3\GCTV3-1_0001.png`·`GCTV3-1_0001.json`·`GCTV3-1_0001_road_mask.png`로 함께 저장한다. 같은 방향의 다음 촬영은 `GCTV3-1_0002`, 다른 방향의 첫 촬영은 `GCTV3-2_0001`이다. 서버를 재시작해도 해당 방향의 PNG·JSON·마스크 중 가장 큰 순번 다음을 쓰며 기존 `GCTV3_1` 파일은 변경하지 않는다. 가상 CCTV는 기존 저장용 번호와 파일명(예: `GCTV105\GCTV105_1.png`)을 유지한다. 방향별 파일명을 지원하지 않는 이전 서버에 연결하면 재시작 안내를 표시하고 저장을 막는다.
 
-저장 성공 후 같은 미리보기 창의 **`저장 사진 분석`**에서 마지막 촬영 PNG를 고정해 공통 API에 보낼 수 있다. 사진의 도로 ID·시나리오·장면 버전과 분석 전 기대 시나리오(정상/우회/전체 차단/분석 불가 시험)·근거를 지정한다. 별도로 확인한 기대 통행 폭은 선택 입력이며 빈칸은 null로 기록한다. GIS 기준 폭이나 AI 결과로 정답을 자동 채우지 않는다. ROI는 AI가 제안하고 기준 폭은 서버가 도로 자료에서 가져오므로 수동 ROI·`measurement_input`을 요구하거나 전송하지 않는다. 장면의 미확정 폭은 그대로 보존하고 서버의 미산출/실패를 확인한다.
+저장 성공 후 같은 미리보기 창의 **`저장 사진 분석`**에서 마지막 촬영 PNG를 고정해 공통 API에 보낼 수 있다. 등록 GCTV의 GIS CCTV ID는 촬영 조건의 `camera.cctv_site_id`에 기록하고 사진 등록의 `metadata.camera_id`로 전달한다. 촬영 후 다른 등록 GCTV를 선택해도 원래 사진의 ID를 유지한다. 사용자 설치 가상 CCTV는 로컬 저장을 유지하지만 `등록 GCTV만 공통 API로 보낼 수 있음`을 표시하고 서버 등록을 막는다. ID가 없는 이전 촬영분은 다시 촬영해야 한다. 사진의 도로 ID·시나리오·장면 버전과 분석 전 기대 시나리오(정상/우회/전체 차단/분석 불가 시험)·근거를 지정한다. 별도로 확인한 기대 통행 폭은 선택 입력이며 빈칸은 null로 기록한다. GIS 기준 폭이나 AI 결과로 정답을 자동 채우지 않는다. ROI는 AI가 제안하고 기준 폭은 서버가 도로 자료에서 가져오므로 수동 ROI·`measurement_input`을 요구하거나 전송하지 않는다. 장면의 미확정 폭은 그대로 보존하고 서버의 미산출/실패를 확인한다.
 
 2026-10-22 재웅 회신의 임시 연결값은 `config_id=cfg-segformer-b0-corridor-v1`, `vehicle_profile_id=vehicle-midsize-pumper-team-v1`이며 화면에서 변경할 수 있다. 실제 config 발급·서버 등록 여부는 가연에게 확인한다. 임시 판정 차량은 **2.5m**, 기존 3D 중형 모형은 **2.31m**로 서로 다르다. 모형 제원은 유지하며 이 차이를 화면과 실험 기록에 남긴다. 차감 0.3m·노랑 상한 0.3m는 서버 분석 설정에 속하고 클라이언트가 재계산하지 않는다.
 
@@ -800,6 +800,8 @@ API 주소 기본값 `/api/v1`은 현재 3D 화면과 같은 주소를 사용한
 `사진 등록·분석 요청`은 simulation 데이터셋에 PNG·실험 manifest를 등록하고, 받은 사진 번호로 분석을 요청한 뒤 결과와 현재 도로 상태를 조회한다. 원본 AI 판정과 사람 검토를 반영한 현재 도로 판정은 따로 표시한다. `같은 요청 재시도`는 실행·사진·작업 번호와 본문을 유지하며 만료된 토큰만 교체할 수 있다. `조회 중지`는 서버 작업 취소가 아니다. `분석 기록 저장`은 촬영 조건·요청·결과·ID가 담긴 `.analysis.json`을 브라우저 다운로드 위치에 저장한다. 새 촬영이나 새로고침 전에 필요한 기록을 내려받는다. 토큰은 브라우저 영속 저장소나 촬영/분석 기록에 넣지 않는다. 기존 PNG·마스크·조건 JSON의 로컬 저장은 그대로 유지하고 정답 마스크는 AI 입력으로 보내지 않는다.
 
 현재 작업 브랜치는 3D의 **API 소비 클라이언트**와 공통 API의 사진 등록 `POST /api/v1/photos`, 네 필드 분석 접수 `POST /api/v1/analysis-jobs`, 작업 조회 `GET /api/v1/analysis-jobs/{job_id}`를 연결했다. 결과가 게시되면 `GET /api/v1/roads/status`에서 현재 결과 ID·버전·폭·색상을 조회한다. 2026-10-23 전용 임시 PostgreSQL과 합성 PNG·저장소·분석기로 마이그레이션·권한·등록→접수→결과·도로 상태 조회를 검사했다. 이는 실제 SegFormer 추론이나 3D 브라우저에서 공통 API로 전송한 검증이 아니다. 2026-10-22 클라우드 브라우저에서는 3D 촬영 PNG·마스크·JSON 두 세트의 로컬 저장까지만 확인했다(DECISIONS §334). 실험 manifest는 `firelane.scene3d-experiment/2` 로컬 인계안이며 서버는 JSON 객체로 별도 저장하고 분석 입력으로 읽지 않는다. 전체 TC-09·경로 표시·독립 정답 검증과 구분한다([MASTER §21-5d](docs/MASTER.md#21-5d-저장한-3d-사진의-공통-api-연결)).
+
+2026-10-26 GIS CCTV ID 연결은 등록 104곳 전수 대조와 관련 Node 355건·서버 사진 입력 27건으로 확인했다. 클라우드 Chromium에서 GCTV4-3 정상·일반차량 1대와 가상 CCTV 촬영 3세트, 등록 ID 전송·가상 등록 차단 등 9개 항목을 통과했다. 공통 API 응답은 예시를 사용했으며 실제 DB·AI·GIS 연결과 Windows 실행은 미검증이다. 실패와 재검수 기록은 `data/field/experiments/index.csv`, 구현 근거는 DECISIONS §349에 남긴다.
 
 상단 객체 도구의 `시간대`에서 아침·낮·저녁·밤을 선택한다. 기본은 낮이며 태양 방향·그림자와 하늘 밝기를 바꾸고, 저녁·밤에는 GIS 위치의 가로등을 켠다. 날짜·위도로 계산한 실제 태양 위치나 현장 조도를 재현하는 기능은 아니며 같은 조건을 반복하기 위한 네 가지 표현이다. 전체 장면·CCTV 미리보기·저장 RGB에 같은 시간대와 날씨를 적용한다. 저장·폴더 열기 중에는 시간대 조작을 잠그며 적용 실패 시 이전 선택을 유지한다.
 

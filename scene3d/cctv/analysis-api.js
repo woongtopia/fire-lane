@@ -1,8 +1,8 @@
 /* 3D 클라이언트의 정식 사진·분석 연결. HTTP 규약: outputs/09_API명세서 §1·3·4.1.
-   분석 요청은 2026-10-22 인프라 인계의 4필드 규약을 우선한다. 기존 명세의 measurement_input은
-   보내지 않으며 정식 명세 동기화는 대기 중이다. ROI·기준 폭·정답을 분석 요청에 추가하지 않는다.
+   분석 요청은 config·vehicle·photo·client_run 네 필드다. ROI·기준 폭·정답을 분석 요청에 추가하지 않는다.
    촬영 입력은 실행 시작 때 고정하고 재전송은 같은 본문·키를 사용한다.
    토큰은 이 클로저 안에서만 사용하며 파일·브라우저 저장소에 기록하지 않는다. */
+import { isGisCctvId } from "./camera-registration.js";
 
 const ID = (value) => typeof value === "string" && value.trim().length > 0 && value.length <= 512;
 const OBJECT = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -51,7 +51,7 @@ function fixedInput(input) {
   }
   const { metadata: m, analysis: a, manifest } = input;
   if (!OBJECT(m) || m.source_kind !== "simulation" || !ID(m.road_segment_id)
-      || !(m.camera_id === null || ID(m.camera_id)) || !ID(m.scenario_id) || !ID(m.scene_version)
+      || !isGisCctvId(m.camera_id) || !ID(m.scenario_id) || !ID(m.scene_version)
       || !["masked", "not_required"].includes(m.masking_status) || !ID(m.privacy_review_ref)
       || !(m.captured_at === null || (typeof m.captured_at === "string" && Number.isFinite(Date.parse(m.captured_at))))
       || !OBJECT(manifest) || !OBJECT(a) || !ID(a.config_id) || !ID(a.vehicle_profile_id)) {
