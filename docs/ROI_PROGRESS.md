@@ -460,3 +460,10 @@ C:/Users/aica_/Virtual_Environment_Image/GCTV4/GCTV4-3_0001.png 및 _0002.png와
 사용자 요청으로 codex/local-demo-20261026에서 오늘 변경만 검토·분리 커밋했다. CCTV 이미지 수정은 원본55635b72의 작성자·메시지를 유지한2d55645, 현장 사진 접수·실패 상세 저장/명세/회귀 검사는75043b2, skip 두 등록 검사 교체는33e82fb다. 위 각 실행 기록의 미커밋 표기는 당시 상태이며 이 후속 커밋으로 갱신한다. 검토에서 성공 응답 예시의 reason_message 누락을 보완했고, 오늘 편집한 파일의 CRLF를 훅의 LF 규칙으로 정리했다.
 
 이번 확인: Compose 관련18통과, 문서 문체·절 번호8통과, 각 커밋의 정책·인코딩·Python 문법·Ruff 훅 통과. 기능/테스트 로직은 앞서 실제 임시 PostgreSQL에서45통과0skip한 내용 그대로여서 DB·AI 검사는 반복하지 않았다. 원래 C:/dev/fire-lane의 미커밋 변경·stash, 기존 시험/시연DB와 비밀 파일은 보존했다. origin/dev는 fetch로 확인했지만 후속7커밋 병합과 push·PR·배포는 수행하지 않았다.
+
+
+### 2026-10-26 · 후속 dev 병합 및 충돌 해결
+
+사용자 요청으로 시연 브랜치의41b7074에 origin/dev4f4a53d의 후속7커밋을 merge했다. 오늘 네 커밋의 이력을 유지했다. 실제 충돌은 docs/DECISIONS.md 한 파일이며, 공통 기반9d74297 뒤 양쪽에 들어간 동일 CCTV §347과 시연 브랜치 끝의 현장 사진/상세 실패 설명 추가가 겹친 것이다. dev의 §347 전체를 유지하고 그 뒤 로컬 보완 설명도 그대로 보존해 충돌 표시만 제거했다. DB/API 명세는 자동 병합됐으며 dev의 발표 범위 정리와 reason_message 설명·예시가 함께 남았음을 확인했다. 코드·마이그레이션·분석 테스트와 CCTV 빌드 설정은 병합 전과 동일하다.
+
+검사 명령: uv run --no-sync pytest tests/test_api_compose_ai.py tests/test_api_compose_storage.py tests/test_doc_style.py tests/test_docnum_check.py tests/test_docref.py tests/test_reproducibility.py -q. 결과107passed·52skipped(난수 미사용 파일의 기존 조건부 skip), 실패0. git diff --cached --check 통과, 미해결 충돌0. DB/AI는 코드와 입력 변경이 없어 반복하지 않았다. 원래 개발 폴더·기존 DB·비밀 파일은 변경하지 않았다. 이번은 로컬 병합이며 push·PR 작성·원격 충돌 이슈 등록·배포는 하지 않았다. 향후 PR 작성 시 충돌 있음과 이 기록·병합 커밋을 연결해야 한다.
