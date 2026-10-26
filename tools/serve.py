@@ -49,12 +49,14 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import ClassVar
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import segment_photo
 from prepare_scene3d import prepare_scene3d
@@ -68,6 +70,16 @@ from scene3d_capture import (
     CaptureError,
     CaptureStore,
 )
+
+# #347 재웅 몫: GIS가 넣고 3D 화면이 몇 초마다 보는 즉시 촬영 요청 목록. 촬영 저장(CAPTURE_API)과
+# 같은 /api/scene3d/ 접두어를 쓰며 프로세스 메모리에만 둔다. DB·파일 저장과 3D가 닫혀 있을 때의
+# 알림은 후속이다. GIS는 30초 안에 사진이 없으면 미수신으로 넘어간다(이슈 #347 본문).
+CAPTURE_REQUEST_API = CAPTURE_API.rsplit("/", 1)[0] + "/capture-requests"
+CAPTURE_REQUEST_TTL_SECONDS = 30
+CAPTURE_REQUEST_STATUSES = ("pending", "done", "expired")
+CAPTURE_REQUEST_FIELDS = ("camera_id", "road_segment_id", "requested_by", "client_run_id")
+MAX_CAPTURE_REQUEST_BYTES = 4 * 1024
+MAX_CAPTURE_REQUESTS = 500
 
 REPO = Path(__file__).resolve().parents[1]
 ROOT = REPO / "web"
@@ -750,6 +762,111 @@ def _inside(target: Path) -> bool:
     return target in CONTRACT_FILES
 
 
+def _utc_text(moment: datetime) -> str:
+    return moment.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+class CaptureRequestQueue:
+    """GIS가 넣고 3D 화면이 보는 즉시 촬영 요청 목록(#347). 프로세스 메모리에만 둔다.
+
+    pending → done(3D가 찍어 저장하고 보고) 또는 expired(TTL 안에 보고가 없음). 만료는 읽을 때
+    단조 시계로 판정하므로 PC 시계를 바꿔도 요청이 되살아나지 않는다. 서버를 다시 켜면 비워진다.
+    같은 client_run_id는 한 번만 받는다(GIS 재전송은 첫 요청을 돌려준다).
+    """
+
+    def __init__(self, *, ttl_seconds: int = CAPTURE_REQUEST_TTL_SECONDS, clock=time.monotonic,
+                 limit: int = MAX_CAPTURE_REQUESTS):
+        self.ttl_seconds = ttl_seconds
+        self._clock = clock
+        self._limit = limit
+        self._lock = threading.Lock()
+        self._items: dict[str, dict] = {}       # request_id → 기록(등록 순서 유지)
+        self._deadlines: dict[str, float] = {}  # request_id → 단조 시계 만료 시점
+        self._by_run: dict[str, str] = {}       # client_run_id → request_id
+
+    @staticmethod
+    def _text(payload: dict, key: str, *, limit: int = 200) -> str:
+        value = payload.get(key)
+        if type(value) is not str or not value.strip() or len(value) > limit or not value.isprintable():
+            raise CaptureError(400, f"{key}는 {limit}자 이하의 빈칸 아닌 한 줄 문자열이어야 합니다.")
+        return value
+
+    def _refresh(self, request_id: str) -> dict:
+        item = self._items[request_id]
+        if item["status"] == "pending" and self._clock() >= self._deadlines[request_id]:
+            item["status"] = "expired"
+        return item
+
+    def _make_room(self):
+        if len(self._items) < self._limit:
+            return
+        for request_id in list(self._items):
+            if self._refresh(request_id)["status"] == "pending":
+                continue
+            removed = self._items.pop(request_id)
+            self._deadlines.pop(request_id, None)
+            self._by_run.pop(removed["client_run_id"], None)
+            if len(self._items) < self._limit:
+                return
+        raise CaptureError(503, f"대기 중인 촬영 요청이 {self._limit}개를 넘었습니다. 3D 화면이 요청을 처리하는지 확인하세요.")
+
+    def create(self, payload) -> tuple[int, dict]:
+        """GIS의 요청을 넣는다. (201, 새 기록) 또는 같은 client_run_id면 (200, 기존 기록)."""
+        if not isinstance(payload, dict) or set(payload) != set(CAPTURE_REQUEST_FIELDS):
+            raise CaptureError(400, "camera_id·road_segment_id·requested_by·client_run_id 네 값만 전달해 주세요.")
+        fields = {key: self._text(payload, key) for key in CAPTURE_REQUEST_FIELDS}
+        with self._lock:
+            existing_id = self._by_run.get(fields["client_run_id"])
+            if existing_id is not None:
+                existing = self._refresh(existing_id)
+                if any(existing[key] != fields[key] for key in CAPTURE_REQUEST_FIELDS):
+                    raise CaptureError(409, "같은 client_run_id로 다른 내용의 촬영 요청이 이미 있습니다. 새 실행 ID를 쓰세요.")
+                return 200, dict(existing)
+            self._make_room()
+            now = datetime.now(UTC)
+            record = {
+                "request_id": f"capreq-{uuid.uuid4().hex}", **fields, "status": "pending",
+                "requested_at": _utc_text(now),
+                "expires_at": _utc_text(now + timedelta(seconds=self.ttl_seconds)),
+                "done_at": None, "photo_path": None,
+            }
+            self._items[record["request_id"]] = record
+            self._deadlines[record["request_id"]] = self._clock() + self.ttl_seconds
+            self._by_run[fields["client_run_id"]] = record["request_id"]
+            return 201, dict(record)
+
+    def list(self, status: str | None = None) -> dict:
+        """3D 화면이 보는 목록. status 없이 부르면 전부, 있으면 그 상태만."""
+        if status is not None and status not in CAPTURE_REQUEST_STATUSES:
+            raise CaptureError(400, "status는 pending·done·expired 중 하나입니다.")
+        with self._lock:
+            items = [dict(self._refresh(request_id)) for request_id in self._items]
+        if status is not None:
+            items = [item for item in items if item["status"] == status]
+        return {"items": items, "ttl_seconds": self.ttl_seconds, "server_time": _utc_text(datetime.now(UTC))}
+
+    def complete(self, request_id: str, payload) -> dict:
+        """3D가 찍어 저장한 뒤 보고한다. 만료·다른 사진으로 완료된 요청은 409."""
+        if (not isinstance(payload, dict) or set(payload) != {"status", "photo_path"}
+                or payload.get("status") != "done"):
+            raise CaptureError(400, 'status "done"과 photo_path만 전달해 주세요.')
+        photo_path = self._text(payload, "photo_path", limit=1024)
+        with self._lock:
+            if request_id not in self._items:
+                raise CaptureError(404, "없는 촬영 요청입니다.")
+            item = self._refresh(request_id)
+            if item["status"] == "done":
+                if item["photo_path"] == photo_path:
+                    return dict(item)
+                raise CaptureError(409, "이미 다른 사진으로 완료된 촬영 요청입니다.")
+            if item["status"] == "expired":
+                raise CaptureError(409, f"{self.ttl_seconds}초가 지나 만료된 촬영 요청입니다. GIS는 미수신으로 넘어갔습니다.")
+            item["status"] = "done"
+            item["photo_path"] = photo_path
+            item["done_at"] = _utc_text(datetime.now(UTC))
+            return dict(item)
+
+
 class Scene3DHandler(StaticNoCacheHandler):
     """3D 편집 골격용. `scene3d/` 와 CONTRACT_FILES 의 계약 초안만 내준다."""
 
@@ -767,6 +884,32 @@ class Scene3DHandler(StaticNoCacheHandler):
 
     def json_response(self, status, payload):
         NoCacheHandler.json_response(self, status, payload)
+        # 거절한 PATCH(촬영 완료 보고)도 POST처럼 늦게 오는 본문을 비운 뒤 연결을 닫는다.
+        if self.command == "PATCH" and status >= 400:
+            self._drain_rejected_post = True
+
+    def _read_json_body(self, *, maximum, too_large_message):
+        """Content-Length가 분명한 JSON 본문만 읽는다. 촬영 저장·폴더 열기·촬영 요청 목록이 같이 쓴다."""
+        if self.headers.get("Transfer-Encoding"):
+            raise CaptureError(400, "분할 전송은 지원하지 않습니다.")
+        lengths = self.headers.get_all("Content-Length", [])
+        if (len(lengths) != 1 or len(lengths[0]) > 10
+                or not lengths[0].isascii() or not lengths[0].isdigit()):
+            raise CaptureError(411, "촬영 요청 크기를 확인할 수 없습니다.")
+        length = int(lengths[0])
+        if not 0 < length <= maximum:
+            raise CaptureError(413, too_large_message)
+        types = self.headers.get_all("Content-Type", [])
+        if len(types) != 1 or types[0].split(";", 1)[0].strip().lower() != "application/json":
+            raise CaptureError(415, "JSON 촬영 요청이 필요합니다.")
+        self.connection.settimeout(30)
+        body = self.rfile.read(length)
+        if len(body) != length:
+            raise CaptureError(400, "촬영 요청을 모두 읽지 못했습니다.")
+        try:
+            return json.loads(body)
+        except (ValueError, UnicodeError, RecursionError) as exc:
+            raise CaptureError(400, "촬영 요청 JSON을 확인해 주세요.") from exc
 
     def check_capture_request(self, *, require_origin):
         try:
@@ -775,6 +918,9 @@ class Scene3DHandler(StaticNoCacheHandler):
             raise CaptureError(403, "이 PC의 3D 화면에서 실행한 촬영 요청만 허용합니다.") from exc
 
     def do_GET(self):
+        if self.path == CAPTURE_REQUEST_API or self.path.startswith(CAPTURE_REQUEST_API + "?"):
+            self._list_capture_requests()
+            return
         if self.path != CAPTURE_API:
             super().do_GET()
             return
@@ -785,33 +931,18 @@ class Scene3DHandler(StaticNoCacheHandler):
             self.json_response(exc.status, {"error": str(exc)})
 
     def do_POST(self):
+        if self.path == CAPTURE_REQUEST_API:
+            self._create_capture_request()
+            return
         if self.path not in {CAPTURE_API, OPEN_FOLDER_API}:
             self.send_error(501, "Unsupported method ('POST')")
             return
         opening_folder = self.path == OPEN_FOLDER_API
         try:
             self.check_capture_request(require_origin=True)
-            if self.headers.get("Transfer-Encoding"):
-                raise CaptureError(400, "분할 전송은 지원하지 않습니다.")
-            lengths = self.headers.get_all("Content-Length", [])
-            if (len(lengths) != 1 or len(lengths[0]) > 10
-                    or not lengths[0].isascii() or not lengths[0].isdigit()):
-                raise CaptureError(411, "촬영 요청 크기를 확인할 수 없습니다.")
-            length = int(lengths[0])
-            maximum = MAX_OPEN_FOLDER_REQUEST_BYTES if opening_folder else MAX_REQUEST_BYTES
-            if not 0 < length <= maximum:
-                raise CaptureError(413, "폴더 열기 요청은 1 KiB 이하여야 합니다." if opening_folder else "촬영 요청은 16 MiB 이하여야 합니다.")
-            types = self.headers.get_all("Content-Type", [])
-            if len(types) != 1 or types[0].split(";", 1)[0].strip().lower() != "application/json":
-                raise CaptureError(415, "JSON 촬영 요청이 필요합니다.")
-            self.connection.settimeout(30)
-            body = self.rfile.read(length)
-            if len(body) != length:
-                raise CaptureError(400, "촬영 요청을 모두 읽지 못했습니다.")
-            try:
-                payload = json.loads(body)
-            except (ValueError, UnicodeError, RecursionError) as exc:
-                raise CaptureError(400, "촬영 요청 JSON을 확인해 주세요.") from exc
+            payload = self._read_json_body(
+                maximum=MAX_OPEN_FOLDER_REQUEST_BYTES if opening_folder else MAX_REQUEST_BYTES,
+                too_large_message="폴더 열기 요청은 1 KiB 이하여야 합니다." if opening_folder else "촬영 요청은 16 MiB 이하여야 합니다.")
             if opening_folder:
                 self.json_response(200, self.server.capture_store.open_folder(payload))
             else:
@@ -822,6 +953,50 @@ class Scene3DHandler(StaticNoCacheHandler):
             self.json_response(exc.status, {"error": str(exc)})
         except Exception:
             self.json_response(500, {"error": "폴더를 열지 못했습니다. 서버를 확인해 주세요." if opening_folder else "촬영 저장에 실패했습니다. 서버를 확인해 주세요."})
+
+    # #347 촬영 요청 목록. 출처 검사는 촬영 저장과 같다(이 PC의 3D 화면, nginx가 넘긴 GIS 요청).
+
+    def _list_capture_requests(self):
+        try:
+            self.check_capture_request(require_origin=False)
+            query = parse_qs(self.path.partition("?")[2], keep_blank_values=True)
+            if set(query) - {"status"} or len(query.get("status", [])) > 1:
+                raise CaptureError(400, "조회 조건은 status 하나만 지정할 수 있습니다.")
+            status = query.get("status", [None])[0]
+            self.json_response(200, self.server.capture_requests.list(status))
+        except CaptureError as exc:
+            self.json_response(exc.status, {"error": str(exc)})
+
+    def _create_capture_request(self):
+        try:
+            self.check_capture_request(require_origin=True)
+            payload = self._read_json_body(maximum=MAX_CAPTURE_REQUEST_BYTES,
+                                           too_large_message="촬영 요청 등록은 4 KiB 이하여야 합니다.")
+            status, record = self.server.capture_requests.create(payload)
+            self.json_response(status, record)
+        except TimeoutError:
+            self.json_response(408, {"error": "촬영 요청 등록 시간이 초과됐습니다."})
+        except CaptureError as exc:
+            self.json_response(exc.status, {"error": str(exc)})
+        except Exception:
+            self.json_response(500, {"error": "촬영 요청을 등록하지 못했습니다. 서버를 확인해 주세요."})
+
+    def do_PATCH(self):
+        prefix = CAPTURE_REQUEST_API + "/"
+        if not self.path.startswith(prefix) or "?" in self.path:
+            self.send_error(501, "Unsupported method ('PATCH')")
+            return
+        try:
+            self.check_capture_request(require_origin=True)
+            payload = self._read_json_body(maximum=MAX_CAPTURE_REQUEST_BYTES,
+                                           too_large_message="촬영 완료 보고는 4 KiB 이하여야 합니다.")
+            self.json_response(200, self.server.capture_requests.complete(self.path[len(prefix):], payload))
+        except TimeoutError:
+            self.json_response(408, {"error": "촬영 완료 보고 시간이 초과됐습니다."})
+        except CaptureError as exc:
+            self.json_response(exc.status, {"error": str(exc)})
+        except Exception:
+            self.json_response(500, {"error": "촬영 완료 보고를 저장하지 못했습니다. 서버를 확인해 주세요."})
 
     def _log_event(self, event: str, *, code=None, reason: str | None = None):
         _scene3d_log_event(event, command=getattr(self, "command", None), code=code, reason=reason)
@@ -910,6 +1085,7 @@ class Scene3DHTTPServer(ExclusivePortServer):
 
     def __init__(self, *args, **kwargs):
         self.capture_store = CaptureStore()
+        self.capture_requests = CaptureRequestQueue()
         super().__init__(*args, **kwargs)
 
     def handle_error(self, request, client_address):
