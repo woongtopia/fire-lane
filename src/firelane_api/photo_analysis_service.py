@@ -102,8 +102,10 @@ class PhotoAnalysisService:
         road_id, storage_status, source_kind = photo
         if storage_status != "available":
             raise ApiError("storage_unavailable", "사용할 수 없는 사진입니다.")
-        if source_kind != "simulation" or tx.context.dataset_id != "simulation":
-            raise ApiError("invalid_input", "가상 장면 사진이 필요합니다.")
+        expected_dataset = {"field_photo": "real", "saved_video_frame": "real",
+                            "simulation": "simulation"}.get(source_kind)
+        if expected_dataset is None or tx.context.dataset_id != expected_dataset:
+            raise ApiError("invalid_input", "사진 출처와 데이터셋이 일치해야 합니다.")
         config = tx.execute(sql.SQL("""SELECT passage_deduction_m, yellow_upper_m
             FROM {} WHERE id = %s""").format(tx.table("analysis_config")),
             (config_id,)).fetchone()
@@ -161,7 +163,7 @@ class PhotoAnalysisService:
             r.publication_reason_code, r.raw_free_width_m, r.free_width_m,
             r.vehicle_width_m, r.margin_m, r.color, r.passage_deduction_state,
             r.vehicle_width_state, r.reason_code, r.road_status_version,
-            c.passage_deduction_m, j.attempt_no,
+            c.passage_deduction_m, r.reason_message, j.attempt_no,
             (j.lease_until IS NULL OR j.lease_until <= clock_timestamp()) AS lease_expired
             FROM {} j JOIN {} c ON c.id = j.config_id
             LEFT JOIN {} r ON r.analysis_job_id = j.id WHERE j.id = %s""").format(
@@ -173,7 +175,7 @@ class PhotoAnalysisService:
          requested_at, started_at, finished_at, reason_code, result_id, result_status,
          publication_status, publication_reason, raw, free, vehicle_width, margin, color,
          deduction_state, vehicle_state, result_reason, status_version, deduction,
-         attempt_no, lease_expired) = row
+         reason_message, attempt_no, lease_expired) = row
         result = None
         if result_id is not None:
             result = {
@@ -187,13 +189,14 @@ class PhotoAnalysisService:
                 "vehicle_width_m": vehicle_width, "vehicle_width_state": vehicle_state,
                 "margin_m": margin, "color": color,
                 "road_status_version": status_version, "reason_code": result_reason,
+                "reason_message": reason_message,
             }
         return {
             "job_id": actual_id, "client_run_id": run_id, "photo_id": photo_id,
             "status": status, "requested_at": _utc(requested_at),
             "started_at": _utc(started_at) if started_at else None,
             "finished_at": _utc(finished_at) if finished_at else None,
-            "reason_code": reason_code, "result": result,
+            "reason_code": reason_code, "reason_message": reason_message, "result": result,
             "_retryable": status == "queued" or (status == "running" and lease_expired),
         }
 
@@ -325,14 +328,17 @@ class PhotoAnalysisService:
                 "status_version_changed" if succeeded else "analysis_failed"
             )
             reason = None if succeeded else (failure or "width_unavailable")
+            # Only trusted ROI explanations, never exception text or storage/model paths.
+            reason_message = (estimate.reason if failure is None and estimate is not None
+                              and estimate.status == "unavailable" else None)
             status_version = state[0] + 1 if published else None
             result_id = f"analysis-{uuid.uuid4().hex}"
             tx.execute(sql.SQL("""INSERT INTO {} (id, analysis_job_id, photo_id,
                 config_id, vehicle_profile_id, status, publication_status,
                 publication_reason_code, raw_free_width_m, free_width_m,
                 vehicle_width_m, margin_m, color, passage_deduction_state,
-                vehicle_width_state, reason_code, finished_at, road_status_version)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
+                vehicle_width_state, reason_code, reason_message, finished_at, road_status_version)
+                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
                     clock_timestamp(),%s)""").format(tx.table("analysis_result")),
                 (result_id, job_id, photo_id, config_id, vehicle_id,
                  "succeeded" if succeeded else "failed", publication, publication_reason,
@@ -342,7 +348,7 @@ class PhotoAnalysisService:
                  values["margin_m"] if values else None,
                  values["color"] if values else None,
                  "applied" if succeeded else "unresolved",
-                 "confirmed" if succeeded else "unresolved", reason, status_version))
+                 "confirmed" if succeeded else "unresolved", reason, reason_message, status_version))
             if published:
                 tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id=%s,
                     observation_state='current', version=%s,

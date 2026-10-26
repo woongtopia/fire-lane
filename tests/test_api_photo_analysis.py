@@ -235,6 +235,7 @@ def job_row(job_id, status, *, width=None):
         "width_unavailable" if status == "failed" else None,
         1 if status == "succeeded" else None,
         0.3,
+        "synthetic missing width" if status == "failed" else None,
         1, True if status == "queued" else False,
     )
 
@@ -307,11 +308,12 @@ def test_four_field_job_request_and_queued_to_terminal_api_shape(
             "passage_deduction_state": "applied", "free_width_m": 2.8,
             "vehicle_width_m": 2.5, "vehicle_width_state": "confirmed",
             "margin_m": 0.3, "color": "yellow", "road_status_version": 1,
-            "reason_code": None,
+            "reason_code": None, "reason_message": None,
         }
     else:
         assert body["reason_code"] == "width_unavailable"
         assert result["status"] == "failed" and result["reason_code"] == "width_unavailable"
+        assert body["reason_message"] == result["reason_message"] == "synthetic missing width"
         assert result["color"] is None and result["margin_m"] is None
         assert result["road_status_version"] is None
     assert len(dispatched) == 2  # queued GET may re-kick, terminal GET cannot
@@ -323,25 +325,28 @@ def test_four_field_job_request_and_queued_to_terminal_api_shape(
     assert len(queued.calls) == 9
 
 
+@pytest.mark.parametrize("source_kind", ["simulation", "field_photo", "saved_video_frame"])
 @pytest.mark.parametrize(("estimate", "expected_status", "expected_color"), [
     (WidthEstimate("estimated", 3.1, 0.5, "synthetic corridor"), "succeeded", "yellow"),
     (WidthEstimate("unavailable", None, None, "synthetic missing width"), "failed", None),
 ])
 def test_saved_photo_to_published_road_with_disposable_postgres(
-    pg, estimate, expected_status, expected_color,
+    pg, estimate, expected_status, expected_color, source_kind,
 ):
     """Use the guarded disposable DB fixture; the analyzer and object store are synthetic."""
+    schema = "simulation" if source_kind == "simulation" else "real"
+    headers = {**HEADERS, "X-Dataset-Id": schema}
     with psycopg.connect(pg.admin_dsn) as admin:
-        admin.execute("""INSERT INTO simulation.road_node (id) VALUES
+        admin.execute(f"""INSERT INTO {schema}.road_node (id) VALUES
             ('synthetic-node-a'), ('synthetic-node-b')""")
-        admin.execute("""INSERT INTO simulation.road_segment
+        admin.execute(f"""INSERT INTO {schema}.road_segment
             (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
             VALUES (%s, 'synthetic-node-a', 'synthetic-node-b', 10.0, 'both', 6.2)""",
             (ROAD_ID,))
-        admin.execute("""INSERT INTO simulation.vehicle_profile
+        admin.execute(f"""INSERT INTO {schema}.vehicle_profile
             (id, name, input_width_m, width_basis)
             VALUES (%s, 'Synthetic pumper', 2.5, 'mirror_included')""", (VEHICLE_ID,))
-        admin.execute("""INSERT INTO simulation.road_status
+        admin.execute(f"""INSERT INTO {schema}.road_status
             (road_segment_id, vehicle_profile_id, observation_state)
             VALUES (%s, %s, 'missing')""", (ROAD_ID, VEHICLE_ID))
 
@@ -366,14 +371,23 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
         photo_analysis_service=service,
     )
     with api:
-        registered = api.post("/api/v1/photos", **upload())
+        args = upload()
+        args["headers"] = headers
+        if source_kind != "simulation":
+            info = metadata()
+            info["source_kind"] = source_kind
+            info.pop("scenario_id")
+            info.pop("scene_version")
+            args["data"]["metadata"] = json.dumps(info)
+            args["files"].pop("experiment_manifest")
+        registered = api.post("/api/v1/photos", **args)
         assert registered.status_code == 201, registered.text
         photo_id = registered.json()["photo_id"]
         assert registered.json()["content_path"] == f"/api/v1/photos/{photo_id}/content?version=1"
         assert registered.json()["camera_id"] == CAMERA_ID
-        assert registered.json()["has_experiment_manifest"] is True
+        assert registered.json()["has_experiment_manifest"] is (source_kind == "simulation")
 
-        requested = api.post("/api/v1/analysis-jobs", headers={**HEADERS,
+        requested = api.post("/api/v1/analysis-jobs", headers={**headers,
             "Idempotency-Key": "synthetic-job-1"}, json={
                 "client_run_id": RUN_ID, "photo_id": photo_id,
                 "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID,
@@ -381,13 +395,13 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
         assert requested.status_code == 202, requested.text
         assert requested.json()["status"] == "queued"
         job_id = requested.json()["job_id"]
-        completed = api.get(f"/api/v1/analysis-jobs/{job_id}", headers=HEADERS)
+        completed = api.get(f"/api/v1/analysis-jobs/{job_id}", headers=headers)
         assert completed.status_code == 200, completed.text
         body = completed.json()
         assert body["status"] == expected_status
         assert body["photo_id"] == photo_id and body["client_run_id"] == RUN_ID
 
-        road = api.get("/api/v1/roads/status", headers=HEADERS,
+        road = api.get("/api/v1/roads/status", headers=headers,
                        params={"vehicle_profile_id": VEHICLE_ID,
                                "road_segment_id": ROAD_ID})
         assert road.status_code == 200, road.text
@@ -405,12 +419,18 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
                     state["effective_passability"]) == ("current", expected_color, "passable")
         else:
             assert body["reason_code"] == "width_unavailable"
+            assert body["reason_message"] == body["result"]["reason_message"] == estimate.reason
+            with psycopg.connect(pg.readonly_dsn) as connection:
+                saved = connection.execute(sql.SQL(
+                    "SELECT reason_code, reason_message FROM {} WHERE analysis_job_id=%s"
+                ).format(sql.Identifier(schema, "analysis_result")), (job_id,)).fetchone()
+            assert saved == ("width_unavailable", estimate.reason)
             assert body["result"]["color"] is None and body["result"]["margin_m"] is None
             assert (state["observation_state"], state["version"],
                     state["analysis_result_id"]) == ("missing", 0, None)
 
     assert actual_analyzer_inputs == [(image_bytes(), 6.2, None)]
-    assert len(stored.objects) == 2  # PNG and separate manifest; no result object fabricated
+    assert len(stored.objects) == (2 if source_kind == "simulation" else 1)  # PNG and separate manifest; no result object fabricated
 
 
 def test_cross_road_admission_never_exceeds_dataset_limit(pg, monkeypatch):
@@ -493,3 +513,20 @@ def test_cross_road_admission_never_exceeds_dataset_limit(pg, monkeypatch):
         rows = admin.execute("""SELECT latest_input_sequence FROM simulation.road_status
             WHERE road_segment_id IN ('first', 'second') ORDER BY latest_input_sequence""").fetchall()
         assert rows == [(0,), (1,)]
+
+
+@pytest.mark.parametrize(("source_kind", "dataset"), [
+    ("field_photo", "simulation"), ("saved_video_frame", "simulation"),
+    ("simulation", "real"), ("unknown", "real"),
+])
+def test_analysis_rejects_photo_dataset_mismatch(source_kind, dataset):
+    from firelane_api.errors import ApiError
+
+    tx = QueueTransaction()
+    tx.context = SimpleNamespace(dataset_id=dataset)
+    tx.rows = iter([(ROAD_ID, "available", source_kind)])
+    service = PhotoAnalysisService(lambda: None, object_storage())
+    with pytest.raises(ApiError):
+        service.enqueue(tx, client_run_id=RUN_ID, photo_id=PHOTO_ID,
+                        config_id=CONFIG_ID, vehicle_profile_id=VEHICLE_ID)
+    assert len(tx.calls) == 1  # No admission or job write before the source check.
