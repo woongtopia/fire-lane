@@ -160,7 +160,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 | config_id | string | 예 | 현재 `cfg-segformer-b0-corridor-v1` |
 | vehicle_profile_id | string | 예 | 현재 `vehicle-midsize-pumper-team-v1` |
 
-현재 3D 요청 본문은 위 네 필드만 받는다. `measurement_input`·ROI·기준 폭·실험 정답을 보내면 422다. 서버는 등록된 사진의 `road_segment.reference_width_m`을 기준 폭으로 사용하고 기존 AI 실행에서 ROI를 자동으로 정한다. 사진과 별도 저장한 `experiment_manifest`는 분석 입력으로 전달하지 않는다.
+현장 사진(field_photo)·저장 영상 프레임(saved_video_frame)은 real, 가상 사진(simulation)은 simulation 데이터셋에서 접수한다. 요청 본문은 위 네 필드만 받는다. `measurement_input`·ROI·기준 폭·실험 정답을 보내면 422다. 서버는 등록된 사진의 `road_segment.reference_width_m`을 기준 폭으로 사용하고 기존 AI 실행에서 ROI를 자동으로 정한다. 사진과 별도 저장한 `experiment_manifest`는 분석 입력으로 전달하지 않는다.
 
 ```json
 {
@@ -189,7 +189,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 ### 3.4 GET /analysis-jobs/{job_id}
 
-200 응답의 필수 필드는 job_id·client_run_id·photo_id·status·requested_at·started_at·finished_at·reason_code·result다. 시작/완료 전 시각, 정상 진행의 reason_code, 결과 준비 전 result는 null이다. 작업 status는 queued/running/succeeded/failed/cancelled다.
+200 응답의 필수 필드는 job_id·client_run_id·photo_id·status·requested_at·started_at·finished_at·reason_code·reason_message·result다. 시작/완료 전 시각, 정상 진행의 reason_code, 결과 준비 전 result는 null이다. 작업 status는 queued/running/succeeded/failed/cancelled다.
 
 성공 예시의 수치는 계약 설명용이며 실측 결과나 달성 성능을 뜻하지 않는다.
 
@@ -203,6 +203,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
   "started_at": "2026-10-08T01:02:00.100Z",
   "finished_at": "2026-10-08T01:02:02.900Z",
   "reason_code": null,
+  "reason_message": null,
   "result": {
     "analysis_result_id": "analysis-001",
     "status": "succeeded",
@@ -220,7 +221,8 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
     "margin_m": 0.3,
     "color": "yellow",
     "road_status_version": 4,
-    "reason_code": null
+    "reason_code": null,
+    "reason_message": null
   }
 }
 ```
@@ -473,3 +475,6 @@ S3 설정의 `profile_name` 필드는 필수이며 PC는 제한 역할 프로필
 | KPI | 202와 완료 구분·같은 GIS 시계·5초 초과/미계측 보존·실제/가상 별도 집계 |
 
 운영 미정은 AI 실행 위치·서버 사양/비용, 실제 차량 제원·ID 대응, 폭·경로 KPI 표본 수·반복 횟수·평가 사례 목록과 의도적 회색 시험의 KPI 집계 세부 기준, 관측 TTL/대표 결과, 초기 1·2·5와 비교할 가중치 조합·최종 선정 기준·동점 처리·우회 한도·시간 자료, 사람 판단 유지/승인 정책, 토큰/백업 보관기간이다. 이미 합의한 사진 보관·결과 이력 유지·초기 가중치·회색 후순위·KPI 성공 정의와 미정인 세부 조건을 구분한다. 해당 사례의 필수 정책이 없는 상황만 policy_unresolved로 드러내고 성공 데이터를 임의로 만들지 않는다.
+
+
+2026-10-26 로컬 구현 보완: 작업 조회의 `reason_message`와 `result.reason_message`는 `analysis_result.reason_message`에 보존한 ROI 상세 실패 설명이다. 정상·대기·기존 결과 및 상세 설명이 없는 실행환경 오류는 null이다. 예외 원문·서버 경로는 넣지 않는다. `reason_code`는 기존 기계 분류를 유지한다. 실패 결과는 `publication_status=history_only`이며 도로 상태를 덮어쓰지 않는다. 화면은 작업 실패의 상세 문구를 우선 표시하고 null이면 reason_code별 문구를 사용한다. 도로 전체를 회색으로 덮는 정책 변경은 포함하지 않는다. DB 추가 마이그레이션 d4e5f6a7b8c9를 API 재시작 전에 적용한다.

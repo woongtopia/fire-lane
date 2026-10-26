@@ -9669,6 +9669,11 @@ PLAN은 §1 앞에 이 조정을 적고 #96·#99·#108과 자료 확인 항목 #
 
 강제자 — `tests/test_api_compose_ai.py::test_build_allowlist_excludes_credentials_models_and_photo_data`(허용 목록에 이 파일만 추가됐는지)와 `tests/test_api_compose_storage.py`(api volumes가 저장 폴더 하나뿐인지). 이미지 안에 대장이 실제로 들어갔는지는 API 시작 인자가 파일을 열면서 확인하며, 별도 자동 검사는 없다.
 
+
+### 2026-10-26 로컬 보완 — 현장 사진 분석과 상세 실패 설명
+
+사용자 요청으로 field_photo·saved_video_frame은 real에서, simulation은 simulation에서 같은 분석 API로 접수한다. 기존 사진·도로 기준 폭 및 데이터셋 격리를 유지한다. 기계 분류 reason_code를 상세 문구로 바꾸지 않고 analysis_result.reason_message nullable TEXT를 추가해 ROI가 반환한 설명만 보존한다. GET 작업 조회는 reason_message와 result.reason_message로 같은 저장값을 제공한다. 일반 예외·경로는 공개하지 않으며 과거 결과의 설명은 추정해 채우지 않는다. 추가 마이그레이션 d4e5f6a7b8c9는 기존 행을 보존하고 사유 열만 추가한다. 실패 결과의 history_only와 도로 마지막 성공 상태 보존 정책은 유지한다. 원격 병합·배포 없이 시연 worktree에서 검증한다.
+
 ## 348. dev 검수 배포는 `js/` 밖을 import하는 모듈을 실제 위치·커밋별 URL로 연결한다
 
 > 2026-10-23
