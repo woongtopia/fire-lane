@@ -241,6 +241,11 @@ def test_repository_keeps_a_single_migration_head():
     assert infra_preflight.ROOT == root
     known, heads = infra_preflight.repository_revisions()
     assert known and len(heads) == 1, f"Alembic head가 {sorted(heads)}로 갈라졌다. down_revision을 정리하세요."
+    from alembic.script import ScriptDirectory
+
+    scripts = ScriptDirectory(str(root / "migrations"))
+    assert known == {item.revision for item in scripts.walk_revisions()}
+    assert heads == set(scripts.get_heads())
 
 
 LOCAL_STORAGE = {"backend": "local", "root": "/var/lib/firelane/objects",

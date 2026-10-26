@@ -157,6 +157,8 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 
 화면은 `http://127.0.0.1:8080/`(GIS)·`/api-check.html`(연결 점검)·`/scene3d/integrated/`(3D)이며, 3D 분석 연결 주소는 `http://127.0.0.1:8080`이다. 경로 API는 `GET /api/v1/catalog`의 `road_data_url`에서 노드 ID를 고르고 `POST /api/v1/control-sessions` → `POST /api/v1/route-queries`(202) → `GET /api/v1/route-queries/<query_id>`로 결과를 본다(DECISIONS §336·§337). 실제 3D 촬영의 분석 시간과 현장 통행 정확도는 별도로 확인한다.
 
+2026-10-26 로컬 사진 분석 보완: 현장 사진·저장 영상 프레임도 real 데이터셋에서 POST /analysis-jobs로 접수한다. 실패 상세 설명은 GET /analysis-jobs/{id}의 reason_message 및 result.reason_message로 조회한다. 기존 DB 백업·복원 확인 후 alembic upgrade head(d4e5f6a7b8c9)를 적용하고 API를 재빌드한다. 기존 결과의 상세 설명은 소급 추정하지 않아 null이다.
+
 ## Catalog·경로 API 준비 (팀장 DB 브랜치 인계 전)
 
 `src/firelane_api/features/navigation.py`의 네 주소와 `navigation_service.py`의 서비스,
@@ -525,7 +527,7 @@ EC2용 파일은 AWS 인증·설정 파일 경로를 `/dev/null`로 두고 IMDSv
 
 ## 팀원 HTTPS API 주소(EC2)
 
-2026-10-26 팀원이 학교·집에서 SSH 터널 없이 공통 API를 쓰도록 EC2 앞에 HTTPS 문을 달았다(DECISIONS §350). 팀원은 HTTPS 주소와 본인 토큰(`trial-<GitHub 아이디>`)만 쓰고, AWS 로그인·IAM 사용자·SSM·SSH는 필요 없다. 주소·공인 IP는 저장소와 채팅에 적지 않고 재웅이 팀원에게 직접 전한다. 구조는 `팀원 PC → HTTPS 443 → edge(nginx) → api:8001 → db`이며 edge는 `/api/v1`만 넘기고 웹 화면·3D 자료는 내주지 않는다.
+2026-10-26 팀원이 학교·집에서 SSH 터널 없이 공통 API를 쓰도록 EC2 앞에 HTTPS 문을 달았다(DECISIONS §351). 팀원은 HTTPS 주소와 본인 토큰(`trial-<GitHub 아이디>`)만 쓰고, AWS 로그인·IAM 사용자·SSM·SSH는 필요 없다. 주소·공인 IP는 저장소와 채팅에 적지 않고 재웅이 팀원에게 직접 전한다. 구조는 `팀원 PC → HTTPS 443 → edge(nginx) → api:8001 → db`이며 edge는 `/api/v1`만 넘기고 웹 화면·3D 자료는 내주지 않는다.
 
 - 고정 공인 IP(EIP)와 보안그룹 443·80 수신 규칙은 `infra/ec2-ai-test/public_api.tf`가 만든다. 22번 SSH·IAM 역할·EC2·디스크는 그대로다. 임시 이름은 `<EIP를 대시로 쓴 값>.sslip.io`이며 도메인을 산 뒤에는 A 레코드를 추가하고 아래 발급을 새 이름으로 다시 한다.
 - 서버는 기존 Compose 구성 뒤에 `infra/api/compose.ec2-https.yml`을 더한다. `edge`(nginx, 443·80)와 `certbot`(발급·갱신, 평소 멈춤)이 추가되고 설정은 `infra/web/api-public.conf.template`이다. 서버 `.env`에 `FIRELANE_PUBLIC_HOST=<이름>` 한 줄을 둔다.

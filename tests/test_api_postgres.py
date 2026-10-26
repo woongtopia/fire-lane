@@ -129,7 +129,7 @@ def pg_database():
                                      "afc9f701b31e_grant_runtime_role_privileges.py",
                                      "f27a539f0009_create_storage_object_tables.py",
                                      ROAD_MIGRATION, ROUTE_MIGRATION, RETRY_MIGRATION,
-                                     PHOTO_MIGRATION):
+                                     PHOTO_MIGRATION, "d4e5f6a7b8c9_add_analysis_reason_message.py"):
                             runpy.run_path(str(ROOT / "migrations" / "versions" / name))["upgrade"]()
             finally:
                 engine.dispose()
