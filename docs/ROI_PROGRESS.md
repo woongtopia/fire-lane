@@ -467,3 +467,8 @@ C:/Users/aica_/Virtual_Environment_Image/GCTV4/GCTV4-3_0001.png 및 _0002.png와
 사용자 요청으로 시연 브랜치의41b7074에 origin/dev4f4a53d의 후속7커밋을 merge했다. 오늘 네 커밋의 이력을 유지했다. 실제 충돌은 docs/DECISIONS.md 한 파일이며, 공통 기반9d74297 뒤 양쪽에 들어간 동일 CCTV §347과 시연 브랜치 끝의 현장 사진/상세 실패 설명 추가가 겹친 것이다. dev의 §347 전체를 유지하고 그 뒤 로컬 보완 설명도 그대로 보존해 충돌 표시만 제거했다. DB/API 명세는 자동 병합됐으며 dev의 발표 범위 정리와 reason_message 설명·예시가 함께 남았음을 확인했다. 코드·마이그레이션·분석 테스트와 CCTV 빌드 설정은 병합 전과 동일하다.
 
 검사 명령: uv run --no-sync pytest tests/test_api_compose_ai.py tests/test_api_compose_storage.py tests/test_doc_style.py tests/test_docnum_check.py tests/test_docref.py tests/test_reproducibility.py -q. 결과107passed·52skipped(난수 미사용 파일의 기존 조건부 skip), 실패0. git diff --cached --check 통과, 미해결 충돌0. DB/AI는 코드와 입력 변경이 없어 반복하지 않았다. 원래 개발 폴더·기존 DB·비밀 파일은 변경하지 않았다. 이번은 로컬 병합이며 push·PR 작성·원격 충돌 이슈 등록·배포는 하지 않았다. 향후 PR 작성 시 충돌 있음과 이 기록·병합 커밋을 연결해야 한다.
+
+
+### 2026-10-26 · PR #357 사전 점검 마이그레이션 인식 수정
+
+재웅의74255a8 리뷰에서 새 migration 선언의 타입 주석 누락으로 infra_preflight가 d4e5f6a7b8c9를 인식하지 못함을 확인했다. revision: str·down_revision: str | None 형식으로 맞췄으며 migration SQL/번호/부모는 그대로다. 기존 단일 head 회귀에 Alembic ScriptDirectory의 전체 revision·head와 사전 점검 목록의 일치 검사를 추가했다. 수정 전 새 번호 누락으로1실패 재현, 수정 후 test_infra_preflight.py30통과. 시연DB 읽기 전용 check_migrations도 PASS/at_head(d4e5f6a7b8c9) 확인. DB 재적용·데이터 변경 없음. 초기 수동 확인 스크립트는 없는 Report.items 참조로 실패했으며 results를 사용해 재확인했다. Draft와 미병합 상태를 유지하고 최신 커밋 재승인은 별도로 필요하다.
