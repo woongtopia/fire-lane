@@ -9668,3 +9668,16 @@ PLAN은 §1 앞에 이 조정을 적고 #96·#99·#108과 자료 확인 항목 #
 검증 — 새 이미지로 API를 다시 올린 뒤 데모 현장 사진 `photo-4780.jpg`를 PNG로 바꿔 simulation 데이터셋에 `camera_id=CCTV-1198976540e158cf8d32e5a83a5ca80e`·`road_segment_id=DM-193292-283547-YR44`로 등록(201) → `POST /analysis-jobs`(202) → 5초 뒤 `succeeded`, 결과 `raw_free_width_m 3.435`·차감 후 `3.135`·`margin 0.635`·`green`·`published` → `GET /roads/status` version 1·`observation_state current`·`effective_passability passable`, `GET /photos?camera_id=`에 사진이 보이고 `GET /photos/{id}/content`가 image/png 200을 돌려줬다. 이 사진은 3D 촬영이 아니라 현장 사진을 PNG로 바꾼 서버 흐름 점검용이며 manifest에 그렇게 적었다. 실측·가상 결과로 집계하지 않는다. 같은 자리의 `photo-4757.jpg`는 서버 자동 ROI가 "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족"하다며 `width_unavailable`로 실패했고, 작업 상태와 `analysis_result`에 그 사유가 남는 것을 확인했다. compose·preflight·AI 허용 목록 테스트 51개 통과.
 
 강제자 — `tests/test_api_compose_ai.py::test_build_allowlist_excludes_credentials_models_and_photo_data`(허용 목록에 이 파일만 추가됐는지)와 `tests/test_api_compose_storage.py`(api volumes가 저장 폴더 하나뿐인지). 이미지 안에 대장이 실제로 들어갔는지는 API 시작 인자가 파일을 열면서 확인하며, 별도 자동 검사는 없다.
+
+
+## 348. 저장소 첫 화면을 줄이고 실행 안내를 파트별 문서로 옮긴다
+
+> 2026-10-26
+
+사용자가 1,344줄의 루트 README는 처음부터 읽기 어렵다고 지적하고, 소개·시작 안내로 줄이되 필요한 내용·링크·문서 검사를 함께 보존하도록 요청했다. 루트는 프로젝트 목적, 화면 주소, 현재 개발 상태, 기존 GIS 빠른 시작, 목적별 문서 링크와 팀·기여를 안내한다. 길이 목표와 배치 방식은 운영 권고이며 줄 수를 강제하는 검사는 두지 않는다.
+
+API·DB·Docker·EC2의 상세 실행법은 `infra/api/README.md`, 3D 편집·촬영·자료 재생성은 `scene3d/README.md`로 옮겼다. 기존 명령·입력·권한·실패 처리·검증 한계를 보존하고 모든 명령의 실행 위치는 저장소 루트로 유지한다. 원천 처리·획득 안내는 `src/firelane/README.md`, 상세 파일 구조와 공통 설치·검사·도구 목록은 MASTER §5-4·§14에 둔다. 제품 요구·현재 판정 수치·변경 이유는 기존 PRD·MASTER·PLAN·DECISIONS로 연결하며 다른 정본을 만들지 않는다. 기존 기여 이력과 배포 화면 주소도 유지한다.
+
+루트 README에 상세 숫자·모듈·도구 이름을 반복하도록 요구하던 검사는 해당 내용을 관리하는 MASTER를 대조하도록 바꿨다. 새 실행 안내 두 개는 문서 허용 목록·문체·절 참조·경로·명령·낡은 수치 검사에 포함한다. `tools/doc_fsck.py`는 루트·API·3D·데이터 안내의 상대 링크와 그 안내로 들어오는 링크의 실제 파일·제목 앵커도 검사한다. 과거 기록과 원격 URL의 접근성은 이 로컬 링크 검사 범위에 포함하지 않는다. 구조·글롭 검사의 파일 목록은 한 번만 순회하고, 경로 실패 회귀 검사는 공유 MASTER 대신 임시 폴더를 사용한다.
+
+강제자 — `tests/test_reproducibility.py`(허용 문서·상세 구조), `tests/test_declaration_sync.py`(자동화 도구·글롭), `tests/test_doc_style.py`·`tests/test_docref.py`(문체·절), `tools/docnum_check.py`·`tests/test_docnum_check.py`(정본 수치), `tools/doc_fsck.py`·`tests/test_doc_fsck.py`(경로·명령·링크). API·3D 명령 자체의 실행, 데이터 재생성, 배포·현장 검증은 이번 문서 이관의 검증 범위가 아니다.
