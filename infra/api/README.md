@@ -531,8 +531,16 @@ EC2용 파일은 AWS 인증·설정 파일 경로를 `/dev/null`로 두고 IMDSv
 - 서버는 기존 Compose 구성 뒤에 `infra/api/compose.ec2-https.yml`을 더한다. `edge`(nginx, 443·80)와 `certbot`(발급·갱신, 평소 멈춤)이 추가되고 설정은 `infra/web/api-public.conf.template`이다. 서버 `.env`에 `FIRELANE_PUBLIC_HOST=<이름>` 한 줄을 둔다.
 - 인증서는 Let's Encrypt(90일)다. 첫 발급은 edge를 띄우기 전에 certbot이 80번을 직접 듣는 standalone 방식, 갱신은 edge가 넘겨 주는 webroot 방식이다. 자동 갱신은 두지 않았으므로 만료 전에 아래 갱신 명령을 한 번 실행한다(발급일 2026-10-26, 만료 2027-01-24).
 
+아래는 EC2의 Bash에서 실행한다. 관리자가 작성한 서버 `.env`를 현재 셸에도 읽어 Compose와 certbot에 같은 도메인을 전달한다. `--env-file`만으로는 호스트 셸의 변수가 설정되지 않는다.
+
 ```bash
+set -eu
 cd /opt/firelane/ec2-trial-20261026-55635b72/code
+unset FIRELANE_PUBLIC_HOST
+set -a
+. ./.env
+set +a
+: "${FIRELANE_PUBLIC_HOST:?서버 .env에 도메인을 설정해 주세요}"
 dc=(sudo docker compose --env-file .env -f docker-compose.yml -f infra/api/compose.ec2.yml
     -f infra/api/compose.ai.yml -f infra/api/compose.trial.yml -f infra/api/compose.ec2-https.yml --profile api)
 "${dc[@]}" config --quiet
