@@ -1,0 +1,34 @@
+{
+  "status": "PASS",
+  "scope": "Production server metadata/camera/upload/job-request parsers on actual browser request data. Browser API responses were fixtures. No live API, PostgreSQL persistence, real AI inference, or GIS display claim.",
+  "checks": {
+    "actual_browser_metadata_matches_saved_evidence": true,
+    "photo_metadata_server_schema": true,
+    "registered_camera_catalog": true,
+    "source_feature_56_matches_camera": true,
+    "simulation_dataset": true,
+    "manifest_scene_scenario_road_camera_match": true,
+    "manifest_upload_server_format": true,
+    "actual_render_png_server_format": true,
+    "null_simulation_camera_rejected": true,
+    "virtual_unregistered_camera_rejected": true,
+    "analysis_job_exact_four_field_server_schema": true
+  },
+  "metadata": {
+    "road_segment_id": "DM-193325-283628-1GLE",
+    "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+    "source_kind": "simulation",
+    "captured_at": "2026-10-26T04:56:24.518Z",
+    "masking_status": "not_required",
+    "privacy_review_ref": "simulation-test",
+    "scenario_id": "browser-cctv-id-normal",
+    "scene_version": "capture-20261026045624518"
+  },
+  "manifest_media_type": "application/json",
+  "png": {
+    "media_type": "image/png",
+    "bytes": 2874964,
+    "sha256": "91c2fbc0e0271773e7cd715ba32e6e286c0404e67a68fef0707333228e39b87c"
+  },
+  "note": "Upload size cap used only for this parser fixture; actual server storage policy remains unconfigured."
+}

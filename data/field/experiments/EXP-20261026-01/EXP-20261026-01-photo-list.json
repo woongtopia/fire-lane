@@ -1,0 +1,77 @@
+[
+  {
+    "name": "normal",
+    "original": "GCTV4-3_0001.png",
+    "png": "EXP-20261026-01-normal.png",
+    "bytes": 2874964,
+    "sha256": "91c2fbc0e0271773e7cd715ba32e6e286c0404e67a68fef0707333228e39b87c",
+    "camera": {
+      "gctv_number": 4,
+      "site_id": "gis-cctv-site-56",
+      "direction_id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+      "cctv_site_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "source_feature_index": 56,
+      "registration_reason": null,
+      "direction_number": 3,
+      "display_label": "GCTV 4-3",
+      "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+      "config": {
+        "height_m": 5,
+        "tilt_deg": 20,
+        "horizontal_fov_deg": 60,
+        "aspect_ratio": 1.7777777777777777,
+        "preview_depth_m": 180,
+        "position": [
+          5.277167153875186,
+          151.871783318073
+        ],
+        "heading_deg": 181.31508143258267
+      },
+      "pose": {
+        "position": [
+          5.277167153875186,
+          5,
+          -151.871783318073
+        ],
+        "forward": [
+          -0.021566402044220306,
+          -0.3420201433256687,
+          0.9394451084881735
+        ],
+        "right": [
+          -0.9997366029143361,
+          0,
+          -0.02295048568773832
+        ],
+        "up": [
+          -0.00784952840431397,
+          0.9396926207859084,
+          0.3419300562166784
+        ],
+        "vertical_fov_deg": 35.98339777135764,
+        "near": 0.1,
+        "far": 180,
+        "ground_polygon": [
+          [
+            -76.32105229607215,
+            11.11846930271355
+          ],
+          [
+            80.33041488884882,
+            7.522294825245865
+          ],
+          [
+            9.58948129557492,
+            145.36948123905688
+          ],
+          [
+            0.6710124501378552,
+            145.57421835781105
+          ]
+        ]
+      },
+      "reference_model": "Hanwha Vision XNO-6080RG",
+      "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+    }
+  }
+]

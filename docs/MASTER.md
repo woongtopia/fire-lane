@@ -3875,9 +3875,11 @@ GIS `expansion.json`과 CCTV `camera-expansion.json`은 별도 Git 제외 로컬
 
 ### 21-5d. 저장한 3D 사진의 공통 API 연결
 
-2026-10-22 #261의 클라이언트 단위를 구현한 뒤 같은 날 재웅의 연결 회신을 반영했다. 저장 성공한 마지막 RGB PNG를 `POST /photos` → `POST /analysis-jobs` → 작업 조회 → `GET /roads/status`로 연결한다. 촬영 뒤 장면을 바꿔도 PNG·카메라·날씨·시간대·배치는 촬영 시점 스냅샷을 사용한다. 서버 기능 라우터·기존 로컬 촬영 저장은 바꾸지 않는다. `outputs/09` §3.3의 기존 measurement_input 필수 규약은 이번 회신과 다르므로 정식 명세 동기화가 남아 있다. 사진 등록·공통 인증·응답 규약은 기존 명세를 따른다.
+2026-10-22 #261의 클라이언트 단위를 구현한 뒤 같은 날 재웅의 연결 회신을 반영했다. 저장 성공한 마지막 RGB PNG를 `POST /photos` → `POST /analysis-jobs` → 작업 조회 → `GET /roads/status`로 연결한다. 촬영 뒤 장면을 바꿔도 PNG·카메라·날씨·시간대·배치는 촬영 시점 스냅샷을 사용한다. 서버 기능 라우터·기존 로컬 촬영 저장은 바꾸지 않는다. 현재 `outputs/09` §3.2·§3.3의 사진 등록·네 필드 분석 요청과 공통 인증·응답 규약을 따른다.
 
-**분석 요청은 네 필드만 전송한다:** client_run_id, photo_id, config_id, vehicle_profile_id. ROI는 AI가 제안하고 기준 폭은 서버가 도로 자료에서 가져온다는 회신에 따라 수동 ROI 입력과 클라이언트 측 기준폭 조건을 제거했다. 구형 입력에 measurement_input·ROI·정답을 추가해도 전송 allowlist에서 제외한다. 사진 등록에는 선택 도로의 실제 seg_uid를 사용하며 camera_id는 서버 ID 대응 전까지 null이다. 도로 원천 경로·SHA-256·원본 속성은 실험 기록으로만 보존한다. null 폭과 표시 전용 16곳의 unknown/width 상태를 채우거나 통행 가능으로 바꾸지 않는다. 기준폭 결측의 분석 불가·실패는 서버 결과로 확인한다.
+**분석 요청은 네 필드만 전송한다:** client_run_id, photo_id, config_id, vehicle_profile_id. ROI는 AI가 제안하고 기준 폭은 서버가 도로 자료에서 가져온다는 회신에 따라 수동 ROI 입력과 클라이언트 측 기준폭 조건을 제거했다. 구형 입력에 measurement_input·ROI·정답을 추가해도 전송 allowlist에서 제외한다. 사진 등록에는 선택 도로의 실제 seg_uid와 촬영 순간 고정한 GIS CCTV ID를 사용한다. 등록 GCTV의 `source_properties.cctv_site_id`·`source_feature_index`를 조건 JSON의 `camera`에 기록하고 `metadata.camera_id`로 전달한다. 내부 지점 ID·원천 순번의 불일치, GIS ID 누락·형식 오류·중복은 공통 등록을 거부하며 표시 번호로 ID를 추정하지 않는다. 도로 원천 경로·SHA-256·원본 속성은 실험 기록으로만 보존한다. null 폭과 표시 전용 16곳의 unknown/width 상태를 채우거나 통행 가능으로 바꾸지 않는다. 기준폭 결측의 분석 불가·실패는 서버 결과로 확인한다.
+
+GIS에 등록되지 않은 `USER_PLACED_VIRTUAL`은 `등록 GCTV만 공통 API로 보낼 수 있음`을 표시하고 분석창 열기·신규 등록·재시도를 차단한다. 로컬 PNG·마스크·조건 JSON 저장은 유지한다. 유효한 GIS ID가 없는 과거 촬영분도 공통 등록 전 다시 촬영한다. 다른 등록 GCTV로 선택을 바꿔도 분석 대상은 마지막 촬영 스냅샷이며 새 선택의 ID로 사진을 바꾸어 등록하지 않는다(DECISIONS §349).
 
 통합 `저장 사진 분석`은 사진·도로·시나리오·장면 버전·사전 기대 결과와 연결 설정을 받는다. 임시 기본값은 config_id=`cfg-segformer-b0-corridor-v1`, vehicle_profile_id=`vehicle-midsize-pumper-team-v1`이며 편집 가능하다. config는 가연이 첫 설정(단회 차감 0.3m·노랑 상한 0.3m)을 발급하면 교체한다. 팀 임시 차량의 판정 폭 2.5m와 기존 중형 모형 2.31m는 서로 다른 조건으로 표시한다. 모형 치수는 변경하지 않고 이 임시 ID를 선택했을 때만 manifest.vehicle_width_context에 차이를 기록한다. 다른 ID의 폭은 임의로 가정하지 않는다.
 
@@ -3887,7 +3889,9 @@ API 주소의 빈칸 또는 `/api/v1`은 현재 페이지와 같은 origin으로
 
 재시도는 multipart boundary까지 동일한 본문·재전송 키·client_run_id와 이미 받은 photo_id/job_id를 유지한다. 토큰만 교체할 수 있고 새 촬영·중지·종료 뒤 늦은 응답은 현재 화면을 바꾸지 않는다. 조회 중지는 서버 취소가 아니다. 정상 red·분석 불가·실행 오류·미분류 실패를 구분하고 사유를 보존한다. history_only와 현재 도로 반영을 나누고, published 결과도 analysis_result_id·version을 대조한다. 도로 조회 실패 때 받은 AI 결과를 유지하며 사람 검토를 반영한 현재 도로 판정도 따로 표시한다. `.analysis.json`에는 입력·manifest·ID·결과를 보존하며 새 촬영/새로고침 전에 필요한 기록을 내려받는다.
 
-입력·HTTP 합성 응답·DOM·촬영 회귀로 클라이언트를 확인한다. 2026-10-22 최신 dev `a5af037` 반영 후 등록된 API는 health·roads/status뿐이며 사진 등록·분석 요청/조회·경로 조회는 미등록이다. 도로 상태는 DB의 초기 missing/review_required를 읽는 단계로 분석 결과 갱신은 남아 있다. `vehicle-midsize-pumper-team-v1`은 DB 적재 도구의 실제 ID로 확인했으나 config 발행 코드는 없고, 이번 클라우드에는 DB·simulation 토큰·저장 설정·모델도 준비되지 않았다. 실제 API 실행·config 발급·manifest 필드 합의·API 명세 동기화가 남아 있으며 점검 근거는 DECISIONS §325를 따른다. 이전 EPERM 제약은 작업 중 환경 권한 갱신 뒤 해소되어 Linux Chromium 154·SwiftShader에서 실제 촬영 저장과 분석 화면·모바일 배치를 확인했다. 공통 API는 예시 응답을 사용했으므로 실제 DB/S3/AI·nginx 배포·Windows PC·전체 TC-09·경로 3D 표시·소방차 이동 완료와 구분한다. 재현 근거는 DECISIONS §322를 따른다.
+초기 2026-10-22 `a5af037` 점검 당시에는 사진 등록·분석 API가 미등록이었다(DECISIONS §325). 이후 #352·#357을 포함한 dev `7eea550`에 사진 등록·분석·결과 게시 서버가 반영됐고, 2026-10-26 3D_TEST에 해당 커밋을 충돌 없이 반영한 뒤 GIS CCTV ID 연결을 수정했다. 서버 코드가 없던 과거 상태와 현재 클라우드 실행 자원이 없는 상태를 구분한다. 이번 클라우드에는 공통 API 실행 서버·토큰·DB 및 AI 모델이 준비되지 않았다.
+
+입력·합성 HTTP 응답·DOM·촬영 회귀와 실제 브라우저 촬영으로 3D 클라이언트를 확인한다. 공통 API의 합성 응답 검사는 실제 DB/S3/AI·GIS 사진 조회와 도로 갱신·Windows PC·전체 TC-09 완료를 뜻하지 않는다. 최신 진단 기록과 코드 검증 범위는 DECISIONS §349 및 `data/field/experiments/index.csv`를 따른다.
 
 ### 21-6. 차량 모델과 독립 조작 시험
 

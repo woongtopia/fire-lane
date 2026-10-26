@@ -79,7 +79,9 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | `POST /roads/{id}/manual-judgments` | 명세만. 발표까지는 탭 임시 판단·선택 사유 기록(#344), 서버 판단 저장은 후속 | 지혜 | 화면 |
 | `POST /client-events` | 명세만. 발표까지 범위 밖(#264 종료) | 없음 | 없음 |
 
-서버 뼈대가 dev에 반영된 뒤(DECISIONS §346, #352) 남은 클라이언트 연결은 둘이다. 3D 클라이언트(`scene3d/cctv/analysis-input.js`·`analysis-api.js`)는 `camera_id: null` 대신 시험 구간 CCTV의 GIS `cctv_site_id`를 보내야 하고(진욱, GCTV 번호↔ID 표), GIS 화면(#335의 cctv-photo-api.js·route-review.js, UI PR과 함께 들어옴)은 분석 요청을 `POST /analysis-jobs`로, 도로색을 `GET /roads/status`로 읽어야 한다(지혜). 현재 기본 GIS의 사진 분석은 `tools/serve.py`의 로컬 개발 경로를 쓴다.
+2026-10-26 3D_TEST의 3D 클라이언트는 촬영 시 카메라 자료의 `source_properties.cctv_site_id`를 조건 JSON의 `camera.cctv_site_id`에 고정하고, 사진 등록의 `metadata.camera_id`로 전달한다(DECISIONS §349). `source_feature_index`와 내부 지점 ID의 대응·GIS ID 형식·중복도 검사하며 GCTV 표시 번호로 ID를 만들어내지 않는다. 촬영 후 다른 등록 GCTV를 선택해도 촬영 사진의 ID를 유지한다. GIS ID가 없는 사용자 설치 CCTV는 로컬 촬영을 유지하되 `등록 GCTV만 공통 API로 보낼 수 있음`을 표시하고 공통 등록을 막는다. GIS ID가 기록되지 않은 이전 촬영분은 다시 촬영해야 한다.
+
+서버 구현의 dev 반영(DECISIONS §346·§347, #352·#357)과 3D 클라이언트 수정만으로 #342의 전체 연결을 완료로 보지 않는다. GIS 화면(#335의 cctv-photo-api.js·route-review.js)은 분석 요청을 `POST /analysis-jobs`로, 도로색을 `GET /roads/status`로 읽고 같은 `simulation` 데이터셋의 CCTV 사진을 조회해야 한다(지혜). 현재 기본 GIS의 사진 분석은 `tools/serve.py`의 로컬 개발 경로를 쓴다. 실제 공통 API에 3D 사진을 등록해 GIS에서 조회하는 검증은 팀 실행 환경에서 함께 확인한다.
 
 `GET /roads/status` 응답 한 항목의 형태는 다음과 같다. 분석 결과가 들어오면 `ai_color`·`raw_free_width_m`·`free_width_m`·`analysis_result_id`가 채워진다.
 

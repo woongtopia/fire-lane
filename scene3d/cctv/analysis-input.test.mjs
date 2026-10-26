@@ -5,13 +5,14 @@ import { ANALYSIS_TRIAL_DEFAULTS, EXPECTED_ANALYSIS_OUTCOMES, buildAnalysisInput
 
 const HASH = "a".repeat(64);
 const ROAD = "DM-synthetic-road";
+const CAMERA_ID = "CCTV-" + "1".repeat(32);
 function fixture() {
   // Synthetic transport payload. Actual PNG encoding belongs to capture-frame tests/server validation.
   return {
     capture: { blob: new Blob(["synthetic image input"], { type: "image/png" }), filename: "GCTV3-1_0001.png",
       metadata: { kind: "VIRTUAL_CCTV_CAPTURE", version: 2, source_kind: "simulation", value_status: "TEST",
         captured_at: "2026-10-22T01:02:03.000Z", image: { width: 1920, height: 1080, mime_type: "image/png" },
-        camera: { site_id: "gctv3", direction_id: "gctv3:east", config: { height_m: 5, heading_deg: 45 } },
+        camera: { site_id: "gis-cctv-site-54", source_feature_index:54, cctv_site_id:CAMERA_ID, direction_id: "gctv3:east", config: { height_m: 5, heading_deg: 45 } },
         scene: { kind: "GIS_SCENE", frame: { units: "m", origin: [2, 3] },
           sources: [{ role: "roads", path: "data/processed/segments.geojson", sha256: HASH }] },
         placement_snapshot: { placements: [{ id: "cube1", center_m: [3, 4], dimensions_m: { width: 2, height: 2, length: 2 } }] },
@@ -30,7 +31,7 @@ function fixture() {
 test("capture and expected truth stay in manifest; analysis contains only configuration IDs", () => {
   const input = fixture();
   const result = buildAnalysisInput(input);
-  assert.deepEqual(result.metadata, { road_segment_id: ROAD, camera_id: null, source_kind: "simulation",
+  assert.deepEqual(result.metadata, { road_segment_id: ROAD, camera_id: CAMERA_ID, source_kind: "simulation",
     captured_at: input.capture.metadata.captured_at, masking_status: "not_required", privacy_review_ref: "simulation-test",
     scenario_id: "scn-local-01", scene_version: "scene-01" });
   assert.deepEqual(result.analysis, { config_id: "cfg-shared", vehicle_profile_id: "server-fire-engine" });
@@ -60,10 +61,13 @@ test("request is a frozen snapshot even when road, expectations or original capt
   const result = buildAnalysisInput(input);
   assert.equal(JSON.stringify(input.capture.metadata), before);
   input.capture.metadata.camera.config.heading_deg = 180;
+  input.capture.metadata.camera.cctv_site_id = "CCTV-" + "2".repeat(32);
   input.capture.metadata.placement_snapshot.placements[0].center_m[0] = 99;
   input.road.source_properties.width_min_m = 12;
   input.expectedFreeWidthM = 9;
   assert.equal(result.manifest.capture.camera.config.heading_deg, 45);
+  assert.equal(result.metadata.camera_id, CAMERA_ID);
+  assert.equal(result.manifest.capture.camera.cctv_site_id, CAMERA_ID);
   assert.equal(result.manifest.capture.placement_snapshot.placements[0].center_m[0], 3);
   assert.equal(result.manifest.road.source_properties.width_min_m, 4.3);
   assert.equal(result.manifest.expected_result.expected_free_width_m, 1.8);
@@ -71,6 +75,26 @@ test("request is a frozen snapshot even when road, expectations or original capt
   assert.throws(() => { result.manifest.expected_result.scenario = "normal"; }, TypeError);
   assert.throws(() => { result.analysis.config_id = "another"; }, TypeError);
   assert.throws(() => { result.manifest.road.source_properties.width_min_m = 9; }, TypeError);
+});
+
+test("only a registered captured GIS CCTV can become photo metadata; virtual and missing or mismatched source bindings fail", () => {
+  for (const change of [
+    camera => { delete camera.cctv_site_id; },
+    camera => { camera.cctv_site_id = null; },
+    camera => { camera.cctv_site_id = "GCTV3"; },
+    camera => { camera.source_feature_index = 55; },
+    camera => { camera.source_feature_index = "54"; },
+    camera => { camera.registration_reason = "source mismatch"; },
+  ]) {
+    const value = fixture(); change(value.capture.metadata.camera);
+    assert.throws(() => buildAnalysisInput(value), /GIS CCTV ID/);
+  }
+  for (const virtualMarker of [
+    {position_status:"USER_PLACED_VIRTUAL"}, {installation:{kind:"USER_PLACED_VIRTUAL"}},
+  ]) {
+    const value = fixture(); Object.assign(value.capture.metadata.camera, virtualMarker);
+    assert.throws(() => buildAnalysisInput(value), /등록 GCTV만 공통 API로 보낼 수 있음/);
+  }
 });
 
 test("null GIS width allows registration while preserving unknown evidence without filling width", () => {

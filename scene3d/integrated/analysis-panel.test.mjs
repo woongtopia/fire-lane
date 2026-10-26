@@ -6,6 +6,9 @@ import { bindAnalysisPanel } from './analysis-panel.js';
 // DOM/control regression tests. Browser rendering, actual PNG decoding and server/DB execution are separate.
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 const HASH = 'a'.repeat(64), ROAD = 'DM-analysis-fixture';
+const CAMERA_ID = 'CCTV-'+'1'.repeat(32);
+const makeRegistered = (index=54) => ({id:`gis-cctv-site-${index}`,source_feature_index:index,
+  source_properties:{cctv_site_id:index===54?CAMERA_ID:'CCTV-'+'2'.repeat(32)},position_status:'GIS_POSITION_UNVERIFIED'});
 const makeRoad = (id = ROAD, width = 4.3) => ({ id:`${id}:part:0`, source_id:id,
   source_id_field:'seg_uid', source_path:'data/processed/segments.geojson', seg_id:'DMTEST', name:'합성 검사 도로',
   source_properties:{seg_uid:id,width_min_m:width,verdict:'unknown',unknown_reason:width === null ? 'width' : 'cctv'} });
@@ -13,7 +16,7 @@ function makeCapture(name = 'GCTV3-1_0001.png') {
   return {filename:name, blob:new Blob(['synthetic PNG transport fixture'],{type:'image/png'}), metadata:{
     kind:'VIRTUAL_CCTV_CAPTURE', version:2, source_kind:'simulation', captured_at:'2026-10-22T01:02:03.000Z',
     image:{width:1920,height:1080,mime_type:'image/png'},
-    camera:{gctv_number:3,site_id:'site-3',direction_id:'direction-3-1',display_label:'GCTV 3-1',
+    camera:{gctv_number:3,site_id:'gis-cctv-site-54',source_feature_index:54,cctv_site_id:CAMERA_ID,direction_id:'direction-3-1',display_label:'GCTV 3-1',
       config:{height_m:5,heading_deg:30}},
     scene:{sources:[{role:'roads',path:'data/processed/segments.geojson',sha256:HASH}]},
     placement_snapshot:{placements:[{id:'box-1',center_m:[3,4],dimensions_m:{length:2,width:2,height:2}}]},
@@ -94,6 +97,7 @@ test('analysis waits for a captured image; original capture stays fixed across l
   f.get('open-analysis').click();assert.equal(f.get('dialog').open,false);
   const capture=f.load();f.valid();const label=f.get('capture-label').textContent,imageUrl=f.get('image').src;
   capture.metadata.camera.config.heading_deg=180;
+  capture.metadata.camera.cctv_site_id='CCTV-'+'2'.repeat(32);
   capture.metadata.placement_snapshot.placements[0].center_m[0]=100;
   capture.metadata.captured_at='2026-10-22T02:00:00.000Z';
   f.ui.open();assert.equal(f.get('dialog').open,true);
@@ -106,12 +110,53 @@ test('analysis waits for a captured image; original capture stays fixed across l
   assert.equal(input.manifest.capture.camera.config.heading_deg,30);
   assert.equal(input.manifest.capture.placement_snapshot.placements[0].center_m[0],3);
   assert.equal(input.metadata.road_segment_id,ROAD);
+  assert.equal(input.metadata.camera_id,CAMERA_ID);
   assert.equal(input.manifest.road.source_properties.width_min_m,4.3);
   assert.equal(input.manifest.road.source_sha256,HASH);
   assert.deepEqual(input.analysis,{config_id:'cfg-segformer-b0-corridor-v1',vehicle_profile_id:'vehicle-midsize-pumper-team-v1'});
   assert.equal(input.manifest.expected_result.scenario,'blocked');
   assert.equal(input.manifest.expected_result.expected_free_width_m,1.75);
   assert.equal(Object.hasOwn(input.analysis,'expected_result'),false);
+  f.ui.dispose();
+});
+
+test('virtual selection immediately blocks a prior registered capture and local virtual captures stay unregistrable',()=>{
+  const f=fixture(), registered=makeRegistered();
+  const virtual={id:'virtual-cctv-1',position_status:'USER_PLACED_VIRTUAL'};
+  f.ui.setSelection(registered);f.load();f.valid();f.ui.open();
+  assert.equal(f.get('dialog').open,true);assert.equal(f.get('submit').disabled,false);
+  f.ui.setSelection(virtual);
+  assert.equal(f.get('dialog').open,false);assert.equal(f.get('open-analysis').disabled,true);
+  assert.equal(f.get('submit').disabled,true);assert.equal(f.get('availability').hidden,false);
+  assert.equal(f.get('availability').textContent,'등록 GCTV만 공통 API로 보낼 수 있음');
+  f.ui.open();f.submit();assert.equal(f.runs.length,0);assert.equal(f.get('dialog').open,false);
+  const local=makeCapture('VCCTV1_0001.png');
+  Object.assign(local.metadata.camera,{site_id:virtual.id,position_status:'USER_PLACED_VIRTUAL',
+    cctv_site_id:null,source_feature_index:null});
+  f.load(local);f.valid();f.submit();assert.equal(f.runs.length,0);
+  assert.equal(f.get('submit').disabled,true);assert.equal(f.get('open-analysis').disabled,true);
+  f.ui.setSelection(registered);f.submit();assert.equal(f.runs.length,0,'virtual photo is not reassigned to the new selection');
+  f.load();f.valid();assert.equal(f.get('availability').hidden,true);
+  assert.equal(f.get('open-analysis').disabled,false);f.submit();assert.equal(f.runs.length,1);
+  assert.equal(f.runs[0].options.input.metadata.camera_id,CAMERA_ID);
+  f.ui.dispose();
+});
+
+test('unmapped captures block registration; changing registered GCTV retains captured ID and virtual selection blocks retries',()=>{
+  const f=fixture(), registered=makeRegistered();
+  f.ui.setSelection(registered);
+  const missing=makeCapture();delete missing.metadata.camera.cctv_site_id;
+  f.load(missing);f.valid();f.submit();assert.equal(f.runs.length,0);
+  assert.equal(f.get('open-analysis').disabled,true);assert.match(f.get('availability').textContent,/GIS CCTV ID/);
+  f.load();f.valid();f.ui.setSelection({id:'unregistered-camera'});f.submit();
+  assert.equal(f.runs.length,0);assert.match(f.get('availability').textContent,/GIS CCTV ID/);
+  f.ui.setSelection(makeRegistered(56));f.submit();
+  assert.equal(f.runs.length,1);
+  assert.equal(f.runs[0].options.input.metadata.camera_id,CAMERA_ID,'registered selection does not rebind the captured photo');
+  const run=f.runs[0];f.get('stop').click();assert.equal(f.get('retry').disabled,false);
+  f.ui.setSelection({id:'virtual-cctv-1',installation:{kind:'USER_PLACED_VIRTUAL'}});
+  assert.equal(f.get('retry').disabled,true);f.get('retry').click();assert.deepEqual(run.retries,[]);
+  f.ui.setSelection(null);assert.equal(f.get('open-analysis').disabled,true);
   f.ui.dispose();
 });
 

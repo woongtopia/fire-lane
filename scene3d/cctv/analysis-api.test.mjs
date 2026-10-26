@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAnalysisRun, normalizeAnalysisApiBase } from "./analysis-api.js";
 
+const CAMERA_ID = "CCTV-" + "1".repeat(32);
 const input = () => ({ blob: new Blob(["synthetic-png-request-fixture"], { type: "image/png" }), filename: "GCTV3-1_0001.png",
-  metadata: { road_segment_id: "DM-example", camera_id: null, source_kind: "simulation",
+  metadata: { road_segment_id: "DM-example", camera_id: CAMERA_ID, source_kind: "simulation",
     captured_at: "2026-10-22T01:00:00Z", masking_status: "not_required", privacy_review_ref: "simulation-test",
     scenario_id: "scenario-a", scene_version: "scene-a" },
   manifest: { kind: "scene-experiment", expected_result: { outcome: "blocked", basis: "synthetic test" } },
@@ -91,6 +92,7 @@ test("photo → analysis → polling → road publication preserves simulation c
   assert.deepEqual([...photo.keys()], ["file", "metadata", "experiment_manifest"]);
   assert.equal(photo.get("file").name, "GCTV3-1_0001.png");
   assert.equal(JSON.parse(photo.get("metadata")).source_kind, "simulation");
+  assert.equal(JSON.parse(photo.get("metadata")).camera_id, CAMERA_ID);
   assert.equal(JSON.parse(await photo.get("experiment_manifest").text()).expected_result.outcome, "blocked");
   const job = await calls[1].request.json();
   assert.deepEqual(job, { client_run_id: value.client_run_id, photo_id: "photo-a", config_id: "config-a", vehicle_profile_id: "vehicle-a" });
@@ -132,6 +134,7 @@ test("caller mutations cannot change the captured registration body, manifest or
     photos: () => response({ photo_id: "photo-a", ...input().metadata, storage_status: "available" }, 201),
   } });
   source.metadata.road_segment_id = "changed-road";
+  source.metadata.camera_id = "CCTV-" + "2".repeat(32);
   source.analysis.config_id = "changed-config";
   source.manifest.expected_result.outcome = "changed-expectation";
   const first = await run.start();
@@ -139,6 +142,7 @@ test("caller mutations cannot change the captured registration body, manifest or
   const photoRequest = calls[0].request;
   const photoFields = await photoRequest.formData();
   assert.equal(JSON.parse(photoFields.get("metadata")).road_segment_id, "DM-example");
+  assert.equal(JSON.parse(photoFields.get("metadata")).camera_id, CAMERA_ID);
   assert.equal(JSON.parse(await photoFields.get("experiment_manifest").text()).expected_result.outcome, "blocked");
   const analysis = await calls[1].request.json();
   assert.deepEqual(analysis, { client_run_id: first.client_run_id, photo_id: "photo-a", config_id: "config-a", vehicle_profile_id: "vehicle-a" });
@@ -232,6 +236,7 @@ test("server errors preserve code/request ID while token echoes never enter snap
 test("mismatched photo, job or result identifiers stop the chain instead of showing another capture", async () => {
   for (const handlers of [
     { photos: () => response({ photo_id: "photo-a", ...input().metadata, road_segment_id: "wrong-road", storage_status: "available" }, 201) },
+    { photos: () => response({ photo_id: "photo-a", ...input().metadata, camera_id: "CCTV-"+"2".repeat(32), storage_status: "available" }, 201) },
     { analysis: () => response({ job_id: "job-a", photo_id: "wrong-photo", client_run_id: "wrong-run", status: "queued", result: null }, 202) },
     { job: ({ run }) => response({ job_id: "other-job", photo_id: "photo-a", client_run_id: run.snapshot().client_run_id, status: "succeeded", result: makeResult() }) },
     { job: ({ run }) => response({ job_id: "job-a", photo_id: "photo-a", client_run_id: run.snapshot().client_run_id, status: "succeeded", result: makeResult({ vehicle_profile_id: "another-vehicle" }) }) },
@@ -239,6 +244,15 @@ test("mismatched photo, job or result identifiers stop the chain instead of show
     const { run, calls } = harness({ handlers }); const value = await run.start();
     assert.equal(value.status, "error"); assert.equal(value.error.code, "invalid_response");
     assert.equal(calls.some(c => c.kind === "road"), false);
+  }
+});
+
+test("photo transport rejects null, display numbers and malformed camera IDs before network requests", () => {
+  for (const id of [null, undefined, "", "GCTV4", "gis-cctv-site-56", 56, ` ${CAMERA_ID}`, CAMERA_ID.slice(0,-1)]) {
+    const source = input(); source.metadata.camera_id = id;
+    let calls = 0;
+    assert.throws(() => harness({source,fetcher:async()=>{calls++;throw new Error("unexpected network");}}), /촬영 조건/);
+    assert.equal(calls,0);
   }
 });
 
