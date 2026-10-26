@@ -451,10 +451,11 @@ S3 설정의 `profile_name` 필드는 필수이며 PC는 제한 역할 프로필
 | --- | --- | --- |
 | GET /api/local-segmentation/status | 로컬 모델 준비 확인 | 선택형 모델 health는 §8처럼 실제 추론 검사로 연결했다. 분석 작업자 연결은 별도다. |
 | POST /api/local-segmentation | 같은 PC에서 선택 사진 바이트를 메모리 분석 | 사진 등록/보관·권한·작업/결과 저장 어댑터 추가 |
+| POST /api/local-photo-analysis | 같은 사진 바이트를 SegFormer·DaCUP으로 분석해 `{preview, obstacles}` 반환. 어느 모델이든 실패하면 결합 성공 응답 없음 | 첨부 사진의 로컬 폭 계산용. 정식 사진 등록·분석 작업·결과 저장과 구분 |
 | GET /api/road-widths | 등록 사진 폭 분석 상태/결과 조회 | 도로 ID·차량·원본 근거를 새 상태 모델로 검증해 연결 |
 | POST /api/road-widths/analyze | 등록한 미완료/실패 사진 분석 실행 | 입력 범위를 유지하며 신규 작업 관리 규약 구현 |
 
-위 네 경로는 `tools/serve.py`의 loopback 개발용이다. 별도의 `src/firelane_api/`에는 FastAPI 실행·공통 인증·오류·PostgreSQL 중복 요청·비공개 파일 저장 기반과 health를 구현했다. 기능 담당자는 [MASTER §18-9](../docs/MASTER.md#18-9-db-확장)의 공통 기반을 재사용해 사진·분석·도로 상태와 GIS를 연결한다. 사람 검토·선택 버전의 서버 저장·KPI 자동 기록은 후속 범위다. 기능별 API·저장 연결, 배포와 전체 통합 검증은 남아 있다. 기존 `firelane.photo-width.v2`·분할·ScenePackage 계약을 문서 이름으로 바꾸거나 곧바로 공인 통행 판정으로 취급하지 않는다.
+위 경로는 `tools/serve.py`의 loopback 개발용이다. 첨부 분석도 기존 업로드의 같은 주소·입력 크기·동시 실행·시간 제한을 따르며 사진 해시·원본 크기·격자가 일치하는 두 마스크만 폭 계산에 사용한다. 별도의 `src/firelane_api/`에는 FastAPI 실행·공통 인증·오류·PostgreSQL 중복 요청·비공개 파일 저장 기반과 health를 구현했다. 기능 담당자는 [MASTER §18-9](../docs/MASTER.md#18-9-db-확장)의 공통 기반을 재사용해 사진·분석·도로 상태와 GIS를 연결한다. 사람 검토·선택 버전의 서버 저장·KPI 자동 기록은 후속 범위다. 기능별 API·저장 연결, 배포와 전체 통합 검증은 남아 있다. 기존 `firelane.photo-width.v2`·분할·ScenePackage 계약을 문서 이름으로 바꾸거나 곧바로 공인 통행 판정으로 취급하지 않는다.
 
 ## 11. 구현 전 확인과 수용 검사
 

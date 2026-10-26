@@ -8,7 +8,9 @@ import sys
 import threading
 import time
 from contextlib import contextmanager
+from functools import partial
 
+import dacup_photo
 import pytest
 import segment_photo
 import serve
@@ -30,8 +32,20 @@ class FakeService:
 
 @contextmanager
 def running_server(tmp_path, host="127.0.0.1"):
+    class CompletionHandler(serve.NoCacheHandler):
+        def do_POST(self):
+            try:
+                super().do_POST()
+            finally:
+                # Reading a response does not mean do_POST's cleanup finished.
+                completed = self.server.completed_requests.get(self.client_address)
+                if completed is not None:
+                    completed.set()
+
     (tmp_path / "index.html").write_text("GIS test", encoding="utf-8")
     with serve.make_server(host, 0, directory=tmp_path) as server:
+        server.RequestHandlerClass = partial(CompletionHandler, directory=str(tmp_path))
+        server.completed_requests = {}
         server.segmentation = FakeService()
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -48,12 +62,23 @@ def request(server, method="POST", path=serve.API_PATH, body=b"private image byt
     selected_headers.update(headers or {})
     selected_headers = {key: value for key, value in selected_headers.items() if value is not None}
     connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+    request_address = None
     try:
+        connection.connect()
+        completed = threading.Event() if method == "POST" else None
+        if completed is not None:
+            request_address = connection.sock.getsockname()
+            server.completed_requests[request_address] = completed
         connection.request(method, path, body=body, headers=selected_headers)
         response = connection.getresponse()
-        return response.status, dict(response.getheaders()), response.read()
+        result = response.status, dict(response.getheaders()), response.read()
+        if completed is not None:
+            assert completed.wait(timeout=5), "POST handler did not finish after its response"
+        return result
     finally:
         connection.close()
+        if request_address is not None:
+            server.completed_requests.pop(request_address, None)
 
 
 def test_raw_body_returns_same_schema_hash_and_never_writes_photo(tmp_path):
@@ -70,14 +95,118 @@ def test_raw_body_returns_same_schema_hash_and_never_writes_photo(tmp_path):
         assert sorted(path.name for path in tmp_path.iterdir()) == ["index.html"]
 
 
+def obstacle_result(data):
+    return {"schema": "firelane.obstacle-mask.v1",
+            "source": {"sha256": hashlib.sha256(data).hexdigest(), "width": 2, "height": 2},
+            "model": "DaCUP-woinpaint", "threshold": dacup_photo.THRESHOLD,
+            "weights": dacup_photo.HASHES,
+            "mask": {"width": 2, "height": 2, "runs": [[0, 1], [1, 1], [0, 2]]}}
+
+
+def test_combined_analysis_reuses_same_bytes_and_holds_lock_until_obstacles_finish(tmp_path, monkeypatch):
+    data = b"private image bytes"
+    obstacles = obstacle_result(data)
+    with running_server(tmp_path) as server:
+        def obstacle_worker(_command, received, **options):
+            assert received == data and server.segmentation.received == [data]
+            assert options["timeout"] == 180 and options["max_output"] == serve.MAX_RESULT_BYTES
+            # Single-model and combined requests share one admission lock.
+            assert request(server)[0] == 409
+            assert request(server, path=serve.PHOTO_ANALYSIS_API_PATH)[0] == 409
+            return 0, json.dumps(obstacles).encode()
+
+        monkeypatch.setattr(serve, "run_worker", obstacle_worker)
+        status, headers, body = request(server, path=serve.PHOTO_ANALYSIS_API_PATH, body=data)
+        assert status == 200
+        payload = json.loads(body)
+        assert payload["obstacles"] == obstacles
+        assert payload["preview"]["source"] == obstacles["source"]
+        assert payload["preview"]["schema"] == segment_photo.SCHEMA
+        assert headers["Cache-Control"].startswith("no-store")
+        assert "Access-Control-Allow-Origin" not in headers
+        assert sorted(path.name for path in tmp_path.iterdir()) == ["index.html"]
+        # The existing single-model preview endpoint remains available.
+        assert request(server)[0] == 200
+
+
+@pytest.mark.parametrize("mismatch", ["hash", "size", "grid", "model", "weights"])
+def test_combined_analysis_rejects_obstacles_from_another_source_or_model(tmp_path, monkeypatch, mismatch):
+    result = obstacle_result(b"private image bytes")
+    if mismatch == "hash":
+        result["source"]["sha256"] = "b" * 64
+    elif mismatch == "size":
+        result["source"]["width"] = 3
+    elif mismatch == "grid":
+        result["mask"]["width"] = 3
+    elif mismatch == "model":
+        result["model"] = "different-model"
+    else:
+        result["weights"] = {}
+    monkeypatch.setattr(serve, "run_worker", lambda *_args, **_kw: (0, json.dumps(result).encode()))
+    with running_server(tmp_path) as server:
+        status, _, body = request(server, path=serve.PHOTO_ANALYSIS_API_PATH)
+        assert status == 502
+        assert set(json.loads(body)) == {"error"}
+        assert "DaCUP" in json.loads(body)["error"]
+        assert not server.segmentation.busy.locked()
+
+
+@pytest.mark.parametrize("failure", ["inference", "missing", "timeout"])
+def test_combined_analysis_does_not_return_segformer_on_obstacle_failure(tmp_path, monkeypatch, failure):
+    def fail(*_args, **_kw):
+        if failure == "inference":
+            return 2, b""
+        if failure == "missing":
+            raise serve.LocalAnalysisError(503, "AI 실행용 Python을 찾지 못했어요.")
+        raise serve.LocalAnalysisError(504, "AI 분석 시간이 초과됐어요.")
+
+    monkeypatch.setattr(serve, "run_worker", fail)
+    with running_server(tmp_path) as server:
+        status, _, body = request(server, path=serve.PHOTO_ANALYSIS_API_PATH)
+        assert status == {"inference": 502, "missing": 503, "timeout": 504}[failure]
+        assert set(json.loads(body)) == {"error"}
+        assert "DaCUP" in json.loads(body)["error"]
+        assert server.segmentation.received == [b"private image bytes"]
+        assert not server.segmentation.busy.locked()
+
+
+def test_combined_analysis_does_not_start_obstacles_after_segmentation_failure(tmp_path, monkeypatch):
+    def unexpected(*_args, **_kw):
+        pytest.fail("DaCUP must not run without a valid SegFormer result")
+
+    monkeypatch.setattr(serve, "run_worker", unexpected)
+    with running_server(tmp_path) as server:
+        def fail(_data):
+            raise serve.LocalAnalysisError(503, "SegFormer 모델이 없습니다.")
+
+        server.segmentation.analyze = fail
+        status, _, body = request(server, path=serve.PHOTO_ANALYSIS_API_PATH)
+        assert status == 503 and "error" in json.loads(body)
+        assert not server.segmentation.busy.locked()
+
+
+def test_combined_analysis_rejects_segmentation_for_another_photo_before_dacup(tmp_path, monkeypatch):
+    def unexpected(*_args, **_kw):
+        pytest.fail("DaCUP must not run on a preview for another photo")
+
+    monkeypatch.setattr(serve, "run_worker", unexpected)
+    with running_server(tmp_path) as server:
+        analyze = server.segmentation.analyze
+        server.segmentation.analyze = lambda _data: analyze(b"another photo")
+        status, _, body = request(server, path=serve.PHOTO_ANALYSIS_API_PATH)
+        assert status == 502 and set(json.loads(body)) == {"error"}
+        assert not server.segmentation.busy.locked()
+
+
+@pytest.mark.parametrize("path", [serve.API_PATH, serve.PHOTO_ANALYSIS_API_PATH])
 @pytest.mark.parametrize("headers", [
     {"Origin": "http://attacker.example"}, {"Origin": "null"}, {"Origin": None},
     {"Host": "attacker.example:8000"}, {"Host": "127.0.0.1:1"},
     {"Sec-Fetch-Site": "cross-site"},
 ])
-def test_cross_origin_rebinding_or_missing_origin_cannot_start_worker(tmp_path, headers):
+def test_cross_origin_rebinding_or_missing_origin_cannot_start_worker(tmp_path, headers, path):
     with running_server(tmp_path) as server:
-        status, _, body = request(server, headers=headers)
+        status, _, body = request(server, headers=headers, path=path)
         assert status == 403 and "error" in json.loads(body)
         assert not server.segmentation.received
 
@@ -90,6 +219,7 @@ def test_non_loopback_binding_disables_api_but_preserves_static_files(tmp_path):
         assert "Last-Modified" not in headers
 
 
+@pytest.mark.parametrize("path", [serve.API_PATH, serve.PHOTO_ANALYSIS_API_PATH])
 @pytest.mark.parametrize(("headers", "body", "expected"), [
     ({"Content-Length": str(segment_photo.MAX_PHOTO_BYTES + 1)}, b"", 413),
     ({"Content-Length": "0"}, b"", 413),
@@ -97,9 +227,9 @@ def test_non_loopback_binding_disables_api_but_preserves_static_files(tmp_path):
     ({"Content-Type": "application/json"}, b'{"path":"private.jpg"}', 415),
     ({"Transfer-Encoding": "chunked"}, b"0\r\n\r\n", 400),
 ])
-def test_invalid_body_contract_is_rejected_before_analysis(tmp_path, headers, body, expected):
+def test_invalid_body_contract_is_rejected_before_analysis(tmp_path, headers, body, expected, path):
     with running_server(tmp_path) as server:
-        status, _, response = request(server, headers=headers, body=body)
+        status, _, response = request(server, headers=headers, body=body, path=path)
         assert status == expected and "error" in json.loads(response)
         assert not server.segmentation.received
 
@@ -126,6 +256,38 @@ def test_analysis_error_releases_busy_lock_and_does_not_expose_traceback(tmp_pat
         assert json.loads(body) == {"error": "사진을 확인해 주세요."}
         assert server.segmentation.busy.acquire(blocking=False)
         server.segmentation.busy.release()
+
+
+def test_response_read_waits_for_handler_cleanup_without_releasing_lock_early(tmp_path, monkeypatch):
+    completion_wait_started = threading.Event()
+    original_response = serve.NoCacheHandler.json_response
+
+    def response_before_cleanup(handler, status, payload):
+        completed = handler.server.completed_requests[handler.client_address]
+        original_wait = completed.wait
+
+        def observed_wait(timeout=None):
+            completion_wait_started.set()
+            return original_wait(timeout)
+
+        completed.wait = observed_wait
+        original_response(handler, status, payload)
+        # Keep the server before its finally block until the client has read
+        # the full response and explicitly started waiting for request cleanup.
+        assert handler.server.segmentation.busy.locked()
+        assert completion_wait_started.wait(timeout=5)
+
+    monkeypatch.setattr(serve.NoCacheHandler, "json_response", response_before_cleanup)
+    with running_server(tmp_path) as server:
+        def fail(_data):
+            raise serve.LocalAnalysisError(422, "사진을 확인해 주세요.")
+
+        server.segmentation.analyze = fail
+        status, _, body = request(server)
+        assert status == 422 and json.loads(body) == {"error": "사진을 확인해 주세요."}
+        assert completion_wait_started.is_set()
+        assert not server.segmentation.busy.locked()
+        assert not server.completed_requests
 
 
 def test_status_exposes_availability_without_model_path_and_static_still_works(tmp_path):

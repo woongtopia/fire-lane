@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {createRequire} from "node:module";
 import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
 import vm from "node:vm";
+import {createUploadedPhotoStore} from "../web/js/road-assessment/uploaded-photo-store.js";
+import {CITYSCAPES_CLASSES} from "../web/js/segmentation-preview.js";
 
 globalThis.CONFIG=vm.runInNewContext(readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
 const {JSDOM}=createRequire(import.meta.url)("jsdom");
 const {createCctvAnalysis,createCctvAnalysisRouting,roiFromPercent,roiToPercent,analysisRoads,cctvRoadCandidates,registeredPhotoRegion}=await import("../web/js/ui/cctv-analysis.js");
+const {photoWidthObservations}=await import("../web/js/demo/road-widths.js");
+const {widthEdgePolicy}=await import("../web/js/road-assessment/width-policy.js");
 const source={width:200,height:1000};
 const points=[{x:20,y:100},{x:180,y:100},{x:190,y:900},{x:10,y:900}];
 const hash="a".repeat(64);
@@ -50,11 +55,12 @@ function result(width=4){
     decoded:{source:{...source,sha256:hash},width:2,height:2,labels:new Uint8Array([0,0,0,0])}};
 }
 
-function setup(t,{analyzeResult=result(),regions=null,catalog=null,cctvFeatures=[]}={}){
+function setup(t,{analyzeResult=result(),regions=null,catalog=null,cctvFeatures=[],
+  sourceSize=source,injectedStore=null,roadWidth=5}={}){
   const dom=new JSDOM('<!doctype html><section id="cctv-analysis"></section>',{url:"http://127.0.0.1:8072/index.html"});
   const originals=new Map(["document","window","Option","Image","URL"].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
   Object.assign(globalThis,{document:dom.window.document,window:dom.window,Option:dom.window.Option,
-    Image:class{naturalWidth=source.width;naturalHeight=source.height;async decode(){}},
+    Image:class{naturalWidth=sourceSize.width;naturalHeight=sourceSize.height;async decode(){}},
     URL:{createObjectURL:()=>"blob:synthetic-photo",revokeObjectURL(){}}});
   dom.window.HTMLCanvasElement.prototype.getContext=()=>({
     createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}});
@@ -67,17 +73,17 @@ function setup(t,{analyzeResult=result(),regions=null,catalog=null,cctvFeatures=
     subscribeCatalog(callback){catalogListener=callback;return ()=>{catalogListener=null;};},
     select(id){selected=id;selectionListener?.(id);},openSite(){},
     updateCatalog(catalog){currentCatalog=catalog;catalogListener?.();}};
-  const store={cancel(){calls.cancel++;},clear(id){calls.clear.push(id);},
+  const store=injectedStore || {cancel(){calls.cancel++;},clear(id){calls.clear.push(id);},
     setSelection(value){calls.selection.push(value);},
     async analyze(file,options){calls.analyze.push({file,options});return await analyzeResult;},
     async recalculate(options){calls.recalculate.push(options);return result(3);}};
   const panel=createCctvAnalysis({container:document.querySelector("section"),photos,photoStore:store,
-    getFeatures:()=>[feature("road"),feature("road-b")],getCctvs:()=>cctvFeatures,loadRegions:async()=>regions,
+    getFeatures:()=>[feature("road",roadWidth),feature("road-b",roadWidth)],getCctvs:()=>cctvFeatures,loadRegions:async()=>regions,
     getCandidateRadius:()=>25,onRoadSelection:value=>calls.roadSelection.push(value),onPickRoad:active=>calls.picking.push(active)});
   const el=id=>document.querySelector(`#ca-${id}`),change=node=>node.dispatchEvent(new dom.window.Event("change"));
   const selectRoad=id=>{el("road").value=id;change(el("road"));};
-  const chooseFile=async name=>{
-    const file={name,type:"image/png"};Object.defineProperty(el("file"),"files",{configurable:true,value:[file]});
+  const chooseFile=async (name,file={name,type:"image/png"})=>{
+    Object.defineProperty(el("file"),"files",{configurable:true,value:[file]});
     change(el("file"));await tick();return file;
   };
   t.after(()=>{
@@ -145,6 +151,61 @@ test("실제 분할 성공도 폭 미산출이면 성공 폭으로 표시하지 
   rig.el("analyze").click();await tick();
   assert.equal(rig.el("result").dataset.status,"unavailable");assert.match(rig.el("result").textContent,/폭 미산출/);
   assert.equal(rig.el("roi-apply").disabled,false);assert.match(rig.el("status").textContent,/미확인/);
+});
+
+test("큰 사진의 한 행 ROI는 실제 저장소·지도·UI에서 미산출이고 두 행으로 넓히면 재추론 없이 복구한다",async t=>{
+  // Synthetic model masks reproduce the review's accepted image/mask sizes.
+  // This exercises the real UI -> store -> minimum -> GIS/route path, not model accuracy.
+  const sourceSize={width:7680,height:4320},width=1024,height=576;
+  const photo=new Blob([new Uint8Array([1,2,3])],{type:"image/png"});
+  const digest=async bytes=>createHash("sha256").update(new Uint8Array(bytes)).digest("hex");
+  const original={...sourceSize,sha256:await digest(await photo.arrayBuffer())};
+  const preview={schema:"firelane.segmentation-preview.v1",source:original,
+    width_m:null,passability:null,inference_seconds:0,
+    labels:CITYSCAPES_CLASSES.map(item=>item.name),mask:{width,height,runs:[[0,width*height]]},
+    model:{id:"nvidia/segformer-b0-finetuned-cityscapes-1024-1024",
+      revision:"a8df754056355c08d3d8c9c4f5b5988e4bd2f676",
+      weights_sha256:"1ed65f56d8c76fc7e11988ed5b7b4302e1c78706ea86583a54c1c9e07133c1d5",
+      input_width:512,input_height:512,device:"cpu",weights_provenance:"synthetic test"}};
+  const obstacles={schema:"firelane.obstacle-mask.v1",source:original,
+    model:"DaCUP-woinpaint",threshold:.5,mask:{width,height,runs:[[0,width*height]]}};
+  let requests=0;
+  const store=createUploadedPhotoStore({hash:digest,imageSize:async()=>sourceSize,
+    baseStore:{get:()=>({connection:"online",road:null}),subscribe:()=>()=>{}},
+    fetchImpl:async()=>{requests++;return {ok:true,status:200,text:async()=>JSON.stringify({preview,obstacles})};}});
+  const rig=setup(t,{sourceSize,injectedStore:store,roadWidth:4});t.after(()=>store.stop());
+  rig.selectRoad("road");await rig.chooseFile("synthetic-8k.png",photo);
+  const setRoi=bottom=>{
+    const values=roiToPercent([{x:100,y:80},{x:900,y:80},{x:900,y:bottom},{x:100,y:bottom}],sourceSize);
+    for(const [i,key] of ["far-left","far-right","far-y","near-left","near-right","near-y"].entries()){
+      const input=rig.el(`roi-${key}`);input.value=values[i];
+      input.dispatchEvent(new rig.dom.window.Event("input"));
+    }
+    assert.equal(roiFromPercent(values,sourceSize).status,"ready");
+  };
+  const policy=()=>widthEdgePolicy(2.5,{photoStore:store})(
+    {seg_uid:"road",width_min_m:4,verdict:"clear"},{meters:100});
+  const unavailable=()=>{
+    const observation=store.get("road").road.observations[0];
+    assert.equal(observation.status,"unavailable");assert.equal(observation.width_m,null);
+    assert.equal(observation.bottleneck,null);assert.equal(observation.scan,null);
+    assert.equal(photoWidthObservations("road",4,store).observations.length,0);
+    assert.equal(policy().cost,null);assert.equal(policy().properties.demo_verdict,"unknown");
+    assert.equal(rig.el("result").dataset.status,"unavailable");
+    assert.match(rig.el("result").textContent,/폭 미산출/);
+    assert.match(rig.el("status").textContent,/미확인/);
+    assert.doesNotMatch(rig.el("status").textContent,/반영했습니다/);
+  };
+  setRoi(91);rig.el("analyze").click();await tick();unavailable();
+  assert.equal(rig.el("roi-apply").disabled,false);
+  setRoi(94);rig.el("roi-apply").click();await tick();
+  assert.equal(store.get("road").road.observations[0].scan.rows_checked,2);
+  assert.equal(photoWidthObservations("road",4,store).kind,"complete");
+  assert.equal(policy().cost,100);assert.equal(policy().properties.demo_verdict,"clear");
+  assert.equal(rig.el("result").dataset.status,"estimated");
+  assert.match(rig.el("result").textContent,/4\.000 m/);
+  setRoi(91);rig.el("roi-apply").click();await tick();unavailable();
+  assert.equal(requests,1,"ROI 수정은 두 모델의 같은 결과를 재사용한다");
 });
 
 test("사진 네 점 클릭은 먼·가까운 단면을 각각 수평으로 맞춘다",async t=>{

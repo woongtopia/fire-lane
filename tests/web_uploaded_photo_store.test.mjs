@@ -1,4 +1,4 @@
-/* Synthetic bytes and SegFormer contracts verify attachment lineage and existing
+/* Synthetic bytes and SegFormer/DaCUP contracts verify attachment lineage and existing
    width/route policy integration, not model accuracy or real photo clearance. */
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
@@ -32,7 +32,19 @@ async function preview(photo,{obstacle=false,source=size}={}){
       weights_sha256:"1ed65f56d8c76fc7e11988ed5b7b4302e1c78706ea86583a54c1c9e07133c1d5",
       input_width:512,input_height:512,device:"cpu",weights_provenance:"synthetic test"}};
 }
-const response=value=>({ok:true,status:200,text:async()=>JSON.stringify(value)});
+function obstacles(raw,{blocked=false}={}){
+  const {width,height}=raw.mask, pixels=new Uint8Array(width*height);
+  if(blocked) for(let y=18;y<20;y++) pixels.fill(1,y*width+10,y*width+23);
+  const runs=[];
+  for(const pixel of pixels){
+    if(runs.at(-1)?.[0]===pixel) runs.at(-1)[1]++;
+    else runs.push([pixel,1]);
+  }
+  return {schema:"firelane.obstacle-mask.v1",source:{...raw.source},
+    model:"DaCUP-woinpaint",threshold:.5,mask:{width,height,runs}};
+}
+const response=(preview,mask=obstacles(preview))=>({ok:true,status:200,
+  text:async()=>JSON.stringify({preview,obstacles:mask})});
 function base(){
   const listeners=new Set(),value={connection:"online",running:false,pollExpired:false,source:"snapshot",road:null};
   return {get:()=>value,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},
@@ -47,7 +59,7 @@ const evaluate=store=>widthEdgePolicy(2.5,{photoStore:store})(
   {seg_uid:"road-a",width_min_m:4,verdict:"clear"},{meters:100});
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
-test("attachment bytes use same-origin real segmentation and replace only the attached road",async()=>{
+test("attachment bytes use same-origin combined analysis and replace only the attached road",async()=>{
   const photo=file(1),raw=await preview(photo),calls=[];
   const {store,original}=rig(async(url,options)=>{calls.push({url,options});return response(raw);});
   let notices=0;store.subscribe(()=>notices++);await store.start();
@@ -56,12 +68,66 @@ test("attachment bytes use same-origin real segmentation and replace only the at
   assert.equal(result.ok,true);assert.equal(result.analysis.status,"estimated");
   assert.equal(result.analysis.width_m,4);assert.equal(result.observation.source_sha256,raw.source.sha256);
   assert.deepEqual(result.preview,raw);assert.equal(result.decoded.source.width,400);
-  assert.equal(calls[0].url,"/api/local-segmentation");assert.equal(calls[0].options.body,photo);
+  assert.equal(calls[0].url,"/api/local-photo-analysis");assert.equal(calls[0].options.body,photo);
   assert.equal(calls[0].options.headers["Content-Type"],"application/octet-stream");
   assert.equal(calls[0].options.mode,"same-origin");assert.equal(calls[0].options.redirect,"error");
   assert.equal(evaluate(store).properties.demo_verdict,"clear");
   assert.equal(store.get("other-road"),original.get("other-road"));
   original.publish();assert.ok(notices>=3);store.stop();assert.equal(original.stopped,true);
+});
+
+test("DaCUP excludes false-road pixels from attached width, route policy and cached ROI recalculation",async()=>{
+  const photo=file(1),raw=await preview(photo),mask=obstacles(raw,{blocked:true});let calls=0;
+  const {store}=rig(async()=>{calls++;return response(raw,mask);});
+  // SegFormer alone calls the whole corridor road; it contains no vehicle label.
+  assert.equal(raw.mask.runs.some(([label])=>label===13),false);
+  const without=estimatePhotoWidth({preview:raw,reference_width_m:4,fixed_roi:roi});
+  assert.equal(without.width_m,4);
+  const result=await store.analyze(photo,{roiPoints:roi,sourceSize:size});
+  assert.equal(result.ok,true);assert.equal(result.analysis.status,"estimated");
+  assert.ok(Math.abs(result.analysis.width_m-1.4)<1e-9);
+  assert.deepEqual(result.analysis.scan,without.scan);
+  assert.equal(result.decoded.labels[18*40+10],0);
+  assert.equal(result.decoded.obstacles[18*40+10],1);
+  assert.equal(evaluate(store).denied,true);
+  assert.equal(evaluate(store).properties.demo_verdict,"blocked");
+  assert.deepEqual(result.analysis,estimatePhotoWidth({preview:raw,obstacles:mask,reference_width_m:4,fixed_roi:roi}));
+  const recalculated=await store.recalculate({roiPoints:roi,sourceSize:size});
+  assert.deepEqual(recalculated.analysis,result.analysis);assert.equal(calls,1);
+  assert.equal(evaluate(store).denied,true);store.stop();
+});
+
+test("missing or mismatched DaCUP evidence clears prior success instead of applying SegFormer alone",async()=>{
+  const photo=file(1),raw=await preview(photo);
+  const invalid=[null,{},
+    {...obstacles(raw),source:{...raw.source,sha256:"b".repeat(64)}},
+    {...obstacles(raw),source:{...raw.source,width:401}},
+    {...obstacles(raw),mask:{width:20,height:80,runs:[[0,1600]]}},
+    {...obstacles(raw),mask:{...raw.mask,runs:[[0,1599]]}}];
+  for(const mask of invalid){
+    let value=response(raw);const {store}=rig(async()=>value);
+    await store.analyze(photo,{roiPoints:roi,sourceSize:size});assert.equal(evaluate(store).cost,100);
+    value=response(raw,mask);
+    const result=await store.analyze(photo,{roiPoints:roi,sourceSize:size});
+    assert.equal(result.ok,false);assert.match(result.reason,/DaCUP/);
+    assert.equal(store.get("road-a").road.status,"failed");
+    assert.equal(store.get("road-a").road.observations[0].width_m,null);
+    assert.equal(evaluate(store).properties.demo_verdict,"unknown");
+    assert.equal(evaluate(store).cost,null);
+    assert.equal((await store.recalculate({roiPoints:roi})).ok,false);store.stop();
+  }
+});
+
+test("DaCUP unavailable response never falls back to the preview-only endpoint or old width",async()=>{
+  const photo=file(1),raw=await preview(photo),urls=[];let value=response(raw);
+  const {store}=rig(async url=>{urls.push(url);return value;});
+  await store.analyze(photo,{roiPoints:roi,sourceSize:size});assert.equal(evaluate(store).cost,100);
+  value={ok:false,status:503,text:async()=>JSON.stringify({error:"DaCUP unavailable"})};
+  const result=await store.analyze(photo,{roiPoints:roi,sourceSize:size});
+  assert.equal(result.ok,false);assert.match(result.reason,/503.*DaCUP unavailable/);
+  assert.deepEqual(urls,["/api/local-photo-analysis","/api/local-photo-analysis"]);
+  assert.equal(evaluate(store).cost,null);assert.equal(evaluate(store).properties.demo_verdict,"unknown");
+  assert.equal((await store.recalculate({roiPoints:roi})).ok,false);store.stop();
 });
 
 test("a newer narrow photo replaces the previous observation rather than merging old photographs",async()=>{
