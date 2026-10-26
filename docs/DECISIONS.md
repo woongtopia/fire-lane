@@ -9673,3 +9673,17 @@ PLAN은 §1 앞에 이 조정을 적고 #96·#99·#108과 자료 확인 항목 #
 ### 2026-10-26 로컬 보완 — 현장 사진 분석과 상세 실패 설명
 
 사용자 요청으로 field_photo·saved_video_frame은 real에서, simulation은 simulation에서 같은 분석 API로 접수한다. 기존 사진·도로 기준 폭 및 데이터셋 격리를 유지한다. 기계 분류 reason_code를 상세 문구로 바꾸지 않고 analysis_result.reason_message nullable TEXT를 추가해 ROI가 반환한 설명만 보존한다. GET 작업 조회는 reason_message와 result.reason_message로 같은 저장값을 제공한다. 일반 예외·경로는 공개하지 않으며 과거 결과의 설명은 추정해 채우지 않는다. 추가 마이그레이션 d4e5f6a7b8c9는 기존 행을 보존하고 사유 열만 추가한다. 실패 결과의 history_only와 도로 마지막 성공 상태 보존 정책은 유지한다. 원격 병합·배포 없이 시연 worktree에서 검증한다.
+
+## 348. dev 검수 배포는 `js/` 밖을 import하는 모듈을 실제 위치·커밋별 URL로 연결한다
+
+> 2026-10-23
+
+10/23 dev 검수 배포(591ea5ad)에서 지도가 시작하지 못했다. `web/js/layers/junction-display.js`가 `../../data/junction-display.generated.js`를 import하는데(10/21 1b6c3291), `tools/stage_dev_pages.py`는 커밋마다 모듈 URL이 바뀌도록 `web/js/`를 `dev/js/<커밋>/`에 복사하므로 사이트에서는 그 경로가 `dev/js/data/…`로 풀려 404가 났다. `data/`는 `dev/data/`에 그대로 있었다. `js/` 밖을 import하는 모듈은 이때 처음 생겨 전에는 드러나지 않았다.
+
+| 항목 | 정한 것 | 이유 |
+| --- | --- | --- |
+| 연결 | `js/` 안 모든 `.js`의 상대 import·export·`import()`를 읽어 `js/` 밖을 가리키는 import를 찾는다. 배포 복사본의 그 import만 대상의 실제 배포 위치(`../../../data/…`)로 고치고 `?v=<커밋>`을 붙인다. 대상이 `data/`·`assets/` 밖이면 같은 상대 경로로 복사한다 | 소스는 바꾸지 않아 로컬·정식 배포는 그대로 동작한다. 처음 커밋(7885760f)은 대상을 `dev/js/<상대경로>`에 복사했는데, 그 URL은 커밋이 바뀌어도 같아 자료를 갱신해 재배포하면 캐시된 옛 자료가 새 JS와 섞일 수 있었다(10/23 진욱 리뷰). `js/<커밋>/`이 보장하는 모듈별 캐시 갱신을 이 대상에도 준다 |
+| 중단 | 대상 파일이 없거나 `web/` 밖을 가리키면 기존 출력을 지우기 전에 멈춘다 | 정적 import 하나가 실패하면 지도 전체가 시작하지 않는다. 깨진 배포보다 중단이 낫다 |
+| 범위 | 주석 안의 import는 제외한다. 문자열이 아닌 동적 `import(변수)`는 읽지 않는다 | 실제 쓰는 형태만 다룬다 |
+
+강제자 — `tests/test_stage_dev_pages.py`가 합성 소스로 두 커밋의 배포에서 고친 import가 실제 대상으로 풀리고 URL이 커밋마다 다름, import가 아닌 같은 문자열은 그대로임, `data/` 밖 대상의 복사, `js/data/` 복사본이 없음, 대상 누락·`web/` 밖 import 시 중단과 기존 출력 보존을, 실제 `web/`을 스테이징한 뒤 `js/<커밋>/` 아래 모든 상대 import가 사이트 안에서 풀리는지 확인한다. 실제 Pages 반영은 dev 병합 뒤 `개발자용 지도 배포` 실행으로 확인한다.
