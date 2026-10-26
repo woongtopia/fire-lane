@@ -63,7 +63,8 @@ export function estimateRoadMinimum(decoded,referenceWidth=null,{roiPoints=null}
   }
   result.scan={mask_y_start:first,mask_y_end:last,rows_checked:rows.length,
     roi_points:roi.points.map(p=>({...p}))};
-  if(!rows.length) return {...result,reason:"영역 안에 검사할 분할 행이 없습니다."};
+  if(rows.length<2) return {...result,scan:null,
+    reason:"분할 마스크에서 두 행 이상을 검사할 수 있도록 도로 영역을 세로로 넓혀 주세요."};
   const at=(x,y)=>({x:x/width*source.width,y:(y+.5)/height*source.height});
   const bottleneck=(row,start,end,other=null)=>{
     const reference_line=[at(row.left,row.y),at(row.right,row.y)];

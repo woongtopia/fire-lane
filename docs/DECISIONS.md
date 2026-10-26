@@ -9693,3 +9693,7 @@ PR #338 리뷰에서 첨부 사진이 SegFormer 단독 분할로 폭을 계산�
 함께 실패한 문서 동기화 검사는 MASTER §12의 기존 변경이 생성 HTML에 빠진 것이므로 `tools/render_workflow.py`로 재생성한다. 검사 기대값을 완화하거나 생성 HTML을 손으로 수정하지 않는다.
 
 강제자 — `tests/test_local_segmentation_api.py`(결합 응답·실패·입력 경계), `tests/web_uploaded_photo_store.test.mjs`(장애물 제외의 폭·경로 전달, 실패·불일치, ROI 재계산), `tests/dacup_mask.test.mjs`(공유 마스크 해석), `tests/test_workflow_html_sync.py`(MASTER와 생성 HTML 일치). 합성 회귀 검사는 실제 모델 정확도·현장 통행성·처리시간 KPI 검증을 대신하지 않는다.
+
+2026-10-26 후속 리뷰 — 원본 7680×4320·마스크 1024×576에서 수동 ROI의 세로 80~91px가 검사 행 하나로 줄어드는 경우를 확인했다. 계산기는 성공 폭을 냈지만 GIS 소비자는 두 행 이상의 근거만 수용해 화면과 경로가 달랐다. 계산기도 두 행 미만은 미산출로 반환하며, 화면은 세로 범위 수정과 미확인을 안내한다. `tests/web_cctv_analysis.test.mjs`는 실제 UI·첨부 저장소·폭 계산·경로 소비를 연결해 한 행의 미산출, 두 행으로 넓힌 뒤 복구, 다시 줄였을 때 이전 성공 폭 제거를 검사한다.
+
+같은 리뷰에서 HTTP 응답을 읽은 직후 잠금 해제를 검사하면 서버의 finally 실행보다 앞설 수 있음을 확인했다. `tests/test_local_segmentation_api.py`의 요청별 완료 이벤트로 서버 처리 종료 뒤 잠금 상태를 검사한다. 서버의 잠금 범위·응답 순서는 유지하며 sleep이나 재시도로 실패를 숨기지 않는다.

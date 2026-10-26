@@ -8,6 +8,7 @@ import sys
 import threading
 import time
 from contextlib import contextmanager
+from functools import partial
 
 import dacup_photo
 import pytest
@@ -31,8 +32,20 @@ class FakeService:
 
 @contextmanager
 def running_server(tmp_path, host="127.0.0.1"):
+    class CompletionHandler(serve.NoCacheHandler):
+        def do_POST(self):
+            try:
+                super().do_POST()
+            finally:
+                # Reading a response does not mean do_POST's cleanup finished.
+                completed = self.server.completed_requests.get(self.client_address)
+                if completed is not None:
+                    completed.set()
+
     (tmp_path / "index.html").write_text("GIS test", encoding="utf-8")
     with serve.make_server(host, 0, directory=tmp_path) as server:
+        server.RequestHandlerClass = partial(CompletionHandler, directory=str(tmp_path))
+        server.completed_requests = {}
         server.segmentation = FakeService()
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -49,12 +62,23 @@ def request(server, method="POST", path=serve.API_PATH, body=b"private image byt
     selected_headers.update(headers or {})
     selected_headers = {key: value for key, value in selected_headers.items() if value is not None}
     connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+    request_address = None
     try:
+        connection.connect()
+        completed = threading.Event() if method == "POST" else None
+        if completed is not None:
+            request_address = connection.sock.getsockname()
+            server.completed_requests[request_address] = completed
         connection.request(method, path, body=body, headers=selected_headers)
         response = connection.getresponse()
-        return response.status, dict(response.getheaders()), response.read()
+        result = response.status, dict(response.getheaders()), response.read()
+        if completed is not None:
+            assert completed.wait(timeout=5), "POST handler did not finish after its response"
+        return result
     finally:
         connection.close()
+        if request_address is not None:
+            server.completed_requests.pop(request_address, None)
 
 
 def test_raw_body_returns_same_schema_hash_and_never_writes_photo(tmp_path):
@@ -232,6 +256,38 @@ def test_analysis_error_releases_busy_lock_and_does_not_expose_traceback(tmp_pat
         assert json.loads(body) == {"error": "사진을 확인해 주세요."}
         assert server.segmentation.busy.acquire(blocking=False)
         server.segmentation.busy.release()
+
+
+def test_response_read_waits_for_handler_cleanup_without_releasing_lock_early(tmp_path, monkeypatch):
+    completion_wait_started = threading.Event()
+    original_response = serve.NoCacheHandler.json_response
+
+    def response_before_cleanup(handler, status, payload):
+        completed = handler.server.completed_requests[handler.client_address]
+        original_wait = completed.wait
+
+        def observed_wait(timeout=None):
+            completion_wait_started.set()
+            return original_wait(timeout)
+
+        completed.wait = observed_wait
+        original_response(handler, status, payload)
+        # Keep the server before its finally block until the client has read
+        # the full response and explicitly started waiting for request cleanup.
+        assert handler.server.segmentation.busy.locked()
+        assert completion_wait_started.wait(timeout=5)
+
+    monkeypatch.setattr(serve.NoCacheHandler, "json_response", response_before_cleanup)
+    with running_server(tmp_path) as server:
+        def fail(_data):
+            raise serve.LocalAnalysisError(422, "사진을 확인해 주세요.")
+
+        server.segmentation.analyze = fail
+        status, _, body = request(server)
+        assert status == 422 and json.loads(body) == {"error": "사진을 확인해 주세요."}
+        assert completion_wait_started.is_set()
+        assert not server.segmentation.busy.locked()
+        assert not server.completed_requests
 
 
 def test_status_exposes_availability_without_model_path_and_static_still_works(tmp_path):
