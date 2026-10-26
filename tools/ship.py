@@ -131,15 +131,21 @@ def check_git(R: Report) -> None:
     #   브랜치가 목록에 있을 이유가 없다")는 2-브랜치 시절 것이다. 08-27
     #   4단 전환으로 작업 브랜치 자체가 `feat/**` 로 push 트리거에 들어왔고,
     #   그때 이 판정을 안 고쳤다. 판정 본체는 branch_covered() 로 뺐다.
+    # ★ 2026-10-23. 파트·feat 의 push 트리거를 걷었다(DECISIONS §342) —
+    #   같은 커밋을 push 와 PR 로 두 번 검사해 Actions 분을 두 배로 썼다.
+    #   작업 브랜치는 dev 대상 PR(Draft 포함)의 pull_request 트리거로 본다.
     push_b, pr_b = ci_branches("push"), ci_branches("pull_request")
     if not pr_b:
         R.bad("CI 트리거", "contract.yml 에 pull_request 트리거가 없다")
     elif branch_covered(br, push_b):
         R.ok("CI 트리거", f"push 로 {br} 를 본다")
+    elif "dev" in pr_b and branch_covered(br, pr_b & WORK_BRANCHES):
+        R.ok("CI 트리거", f"dev 대상 PR 에서 {br} 를 본다 — Draft PR 을 열어 둔다")
     else:
         R.bad("CI 트리거",
-              f"{br} 는 push 트리거({', '.join(sorted(push_b))}) 밖이다 — "
-              "밀어도 CI 가 안 돈다. feat/* 로 개명하라")
+              f"{br} 는 push 트리거({', '.join(sorted(push_b))}) 도 "
+              f"PR 트리거({', '.join(sorted(pr_b & WORK_BRANCHES))}) 도 아니다 — "
+              "밀어도 CI 가 안 돈다. part/* 또는 feat/* 로 개명하라")
 
 
 
@@ -148,6 +154,8 @@ def check_git(R: Report) -> None:
 #   검사할 수 없었고, 그래서 **어떤 브랜치 이름을 넣어도 초록불을 내는
 #   상태로 오래 갔다.** 강제자는 tests/test_workflow_html_sync.py 가 든다.
 CI_YML = ROOT / ".github/workflows/contract.yml"
+# 작업 브랜치 패턴. push 가 아니라 dev 대상 PR 의 pull_request 트리거로 검사한다.
+WORK_BRANCHES = {"part/**", "feat/**"}
 
 
 def ci_branches(kind: str, text: str | None = None) -> set[str]:
@@ -172,8 +180,10 @@ def branch_covered(name: str, pats: set[str]) -> bool:
       떴고, 그 사이 wip 브랜치에 F 계열 버그 셋이 앉아 있었다.
       `gis` 트렁크는 08-27 에 폐기됐는데 후보 1순위로 남아 있었다.
 
-    판정을 하나로 좁힌다 — **push 트리거에 걸리는가.** 운영방침상 작업
+    판정을 하나로 좁힌다 — **넘긴 트리거 패턴에 걸리는가.** 운영방침상 작업
     브랜치는 feat/* 또는 part/* 다. 그 밖의 이름은 밀어도 CI 가 안 돈다.
+    2026-10-23부터 작업 브랜치는 push 가 아니라 dev 대상 PR 의 pull_request
+    패턴으로 본다(DECISIONS §342). 호출 쪽이 어느 패턴을 넘길지 정한다.
     """
     return any(fnmatch.fnmatch(name, p.replace("**", "*")) for p in pats)
 

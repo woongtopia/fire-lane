@@ -1,5 +1,7 @@
 # 충돌 중에는 pull_request CI가 실행되지 않으므로 별도로 기록한다.
 # 쓰기 토큰으로 PR의 코드를 실행하지 않는다. 도구는 기본 브랜치에서만 받는다.
+# push는 PR의 base가 움직이는 main·dev만 본다. 파트 push는 열린 PR의
+# synchronize가 같은 확인을 돌려 중복이었다(2026-10-23, DECISIONS §342).
 name: PR 충돌 기록
 
 on:
@@ -7,7 +9,7 @@ on:
     branches: [main, dev, 'part/**', 'feat/**']
     types: [opened, synchronize, reopened, edited, closed]
   push:
-    branches: [main, dev, 'part/**', 'feat/**']
+    branches: [main, dev]
   workflow_dispatch:
     inputs:
       pr_number:

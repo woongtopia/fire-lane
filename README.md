@@ -25,7 +25,7 @@
 
 **배포 설계** 공통 API·PostgreSQL·GIS와 3D 웹 화면을 클라우드에서 제공하고, 사진은 비공개 S3에 저장한다. 3D 화면의 렌더링은 접속한 브라우저에서 수행한다. AI 실행 위치와 서버 사양은 처리시간·메모리·비용을 확인한 뒤 정하며 팀 PC로 고정하지 않는다. Terraform은 AWS 자원, Docker Compose는 프로그램 실행 구성을 관리하는 설계다. 이 구성과 [공통 API 명세](outputs/09_API명세서.md)는 구현할 목표이며 현재 운영 중인 배포 구성이 아니다. [목표 아키텍처](outputs/system-architecture.png)와 [20개 테이블 ERD](outputs/ERD.png)에서 현재 구현과 구분해 확인한다.
 
-**현재 구현** GIS·차량비용 Dijkstra 배치와 웹 출발·도착 지정·단일 경로 표시를 유지한다. 사용자 지시로 예전 CV·관측 API와 전용 계약·실행 설정을 현재 트리에서 제거했다(DECISIONS §145). 2026-10-22에는 기본 GIS의 「사진 AI 분석」 버튼과 사진 선택·분할 비교·측정·결과 확인 전용 화면 연결을 제거했다(DECISIONS §327). 등록 현장 사진 뷰어와 사진 AI 결과의 폭·색상·경로 반영은 유지한다. 기존 7개 측정선·수동 비교 UI 모듈과 SegFormer·폭 계산·CLI·로컬 API는 보존하며 [로컬 분석 안내](web/README.md#로컬-사진-ai-분석)를 따른다. 실제 같은 통로의 검증·도로 전체의 물리적 최소 폭·보정·통행 판정·정식 관측 저장과 전체 서비스 통합은 남아 있다. 웹 경로·도로명 호버·Windows JS 검사 수정은 PR #187로 dev `97140a7`에 통합됐다. 요구사항은 [PRD](docs/PRD.md), 실제 상태는 [MASTER](docs/MASTER.md), 미정과 실행 순서는 [PLAN](docs/PLAN.md)을 본다.
+**현재 구현** GIS·차량비용 Dijkstra 배치와 웹 출발·도착 지정·단일 경로 표시를 유지한다. 사용자 지시로 예전 CV·관측 API와 전용 계약·실행 설정을 현재 트리에서 제거했다(DECISIONS §145). 2026-10-22에는 기본 GIS의 「사진 AI 분석」 전용 화면 연결을 제거했고(DECISIONS §327), 2026-10-23 후속 요청으로 기존 `index.html` 사이드바에 CCTV 첨부 사진→실제 로컬 AI→도로색·현재 경로 갱신을 연결했다(DECISIONS §339). 출발·도착·차량은 유지하고 첨부 결과는 현재 탭 메모리에서 사용한다. DB·S3 저장과 정식 API 연결은 남아 있다. 등록 현장 사진 뷰어·기존 분석 코어는 보존하며 [기본 GIS 첨부 사진 실행 안내](web/README.md#기존-gis의-사진-ai경로-연결-범위)를 따른다. 실제 같은 통로의 검증·도로 전체의 물리적 최소 폭·보정·통행 판정·정식 관측 저장과 전체 서비스 통합은 남아 있다. 웹 경로·도로명 호버·Windows JS 검사 수정은 PR #187로 dev `97140a7`에 통합됐다. 요구사항은 [PRD](docs/PRD.md), 실제 상태는 [MASTER](docs/MASTER.md), 미정과 실행 순서는 [PLAN](docs/PLAN.md)을 본다.
 
 **공통 API 기반** [#247](https://github.com/woongtopia/fire-lane/issues/247)의 `src/firelane_api/`에 요청 번호·공통 오류·인증·자료 접근 분리·PostgreSQL 중복 요청 처리·준비 상태 조회를 구현하고 PR #288로 dev에 통합했다. 기능 담당자의 사진·분석·경로 API 연결과 배포는 남아 있다. 아래 공통 API 실행 안내와 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)를 따른다.
 
@@ -135,7 +135,7 @@ uv run python tools/serve.py        # 캐시 없는 개발 서버
 
 ### 공통 API 로컬 실행과 확인
 
-공통 API는 기능 담당자가 같은 인증·오류·저장 규칙을 재사용하는 기반이다. 현재 제공하는 실제 주소는 `GET /api/v1/health`와 차량별 도로 상태 조회 `GET /api/v1/roads/status?vehicle_profile_id=...`(#250 1단계, 아직 모든 도로가 관측 없음)이며, catalog·관제 세션·경로 라우터도 등록했다. 경로 기능은 아래 준비 단계이며 실제 도로/저장 어댑터가 연결되지 않으면 503이다. 사진·분석 라우터는 아직 등록하지 않았다. `tools/serve.py`의 로컬 사진 분석 서버와 별도로 실행한다.
+공통 API는 기능 담당자가 같은 인증·오류·저장 규칙을 재사용하는 기반이다. 현재 제공하는 실제 주소는 `GET /api/v1/health`, 차량별 도로 상태 조회 `GET /api/v1/roads/status?vehicle_profile_id=...`, catalog·관제 세션·경로 라우터와 사진 등록·조회·수정 `POST/GET/PUT /api/v1/photos`(현장 사진은 real, 3D 가상 장면 사진은 simulation 데이터셋), 분석 접수 `POST /api/v1/analysis-jobs`, 작업 조회 `GET /api/v1/analysis-jobs/{job_id}`다. 사진 분석에는 최신 DB 마이그레이션·사진 저장 설정과 `api-ai` 이미지의 SegFormer 모델 연결이 필요하다. 경로 기능은 아래 준비 단계이며 실제 도로/저장 어댑터가 연결되지 않으면 503이다. 3D 촬영과 로컬 사진 AI 데모용 `tools/serve.py`는 공통 API와 별도로 실행한다.
 
 먼저 위 의존성을 설치하고 [MASTER §18-9](docs/MASTER.md#18-9-db-확장)의 기존 DB·계정·마이그레이션을 준비한다. 운영자가 제공한 토큰 설정을 Git에서 제외되는 `.secrets/api_tokens.json`에 UTF-8로 둔다. 최상위 구조는 `{"tokens": [...]}`이고 목록의 각 항목은 다음 값을 가진다.
 
@@ -252,9 +252,10 @@ uv run --no-sync python tools/db_check_privileges.py
 # 2. API(로컬 폴더 저장) → 3. 웹. 화면과 API는 같은 주소 127.0.0.1:8080에서 만난다.
 $env:FIRELANE_API_IDEMPOTENCY_WAIT_MS = "1000"   # 로컬 시험값
 $env:FIRELANE_LOCAL_OBJECTS_DIR = Join-Path $env:LOCALAPPDATA 'FireLane\api-objects'
+$env:FIRELANE_AI_MODEL_DIR = Join-Path $env:LOCALAPPDATA 'FireLane\models\segformer-b0-cityscapes'
 # 3D 촬영 저장을 받을 serve.py는 별도 터미널에서 먼저 켠다: uv run --no-sync python tools/serve.py --scene3d 8011
-uv run --no-sync python tools/infra_preflight.py --check-db --with local-storage --with scene3d-capture
-docker compose -f docker-compose.yml -f infra/api/compose.local-storage.yml --profile api up -d --build api
+uv run --no-sync python tools/infra_preflight.py --check-db --with local-storage --with scene3d-capture --with ai
+docker compose -f docker-compose.yml -f infra/api/compose.local-storage.yml -f infra/api/compose.ai.yml --profile api up -d --build api
 docker compose -f docker-compose.yml -f infra/web/compose.local-scene3d-capture.yml up -d web
 # 확인: 토큰은 파일에서 읽어 요청 헤더에만 쓴다(화면·로그에 출력하지 않는다).
 $token = (Get-Content -LiteralPath .secrets/clients/<토큰 ID>.token -Raw).Trim()
@@ -263,7 +264,9 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 (Invoke-RestMethod 'http://127.0.0.1:8080/api/v1/roads/status?vehicle_profile_id=vehicle-midsize-pumper-team-v1&limit=3' -Headers $headers).items
 ```
 
-점검은 FAIL 없이 끝나야 한다. health는 api·db·storage가 ready이고 worker·model이 unknown이라 전체 503이다. 도로 상태는 200이며 분석 결과가 아직 없어 두 데이터셋의 1,290구간 모두 `missing`·`review_required`다. 화면은 `http://127.0.0.1:8080/`(GIS)·`/api-check.html`(연결 점검)·`/scene3d/integrated/`(3D)이다. 3D 화면은 같은 주소에서 촬영 저장과 API를 함께 쓰며, 분석 연결의 API 주소 칸에는 `http://127.0.0.1:8080`을 넣는다(진욱의 분석 연결이 dev에 합쳐진 뒤). 경로 API도 같은 주소에서 쓴다. `GET /api/v1/catalog`의 `road_data_url`(`/api/v1/road-graph`)에서 노드 ID를 고르고 `POST /api/v1/control-sessions` → `POST /api/v1/route-queries`(202) → `GET /api/v1/route-queries/<query_id>`로 결과를 본다. API에 파일 저장소 설정이 있어야 연결되며, 분석 결과가 없어 모든 구간이 회색으로 계산된다(DECISIONS §336). 계산 도중 API가 멈추면 다음 시작 때와 60초마다 다시 계산한다(재시도 최대 2회, DECISIONS §337). 4단계인 분석 작업자와 사진·분석 API(가연)는 아직 연결되지 않아 사진 등록은 404다. 그 기능이 dev에 합쳐지면 실행 명령을 이 순서 뒤에 잇고, 도로 상태가 분석 결과를 읽도록 바꾼다(#250 다음 단계).
+점검은 FAIL 없이 끝나야 한다. 사진 등록에는 로컬 저장 설정의 `privacy_review: "trial_accept_all"` 시험 정책과 최신 DB 마이그레이션·도로 적재가 필요하다. 이 작업 브랜치의 3D 분석은 PNG·manifest 등록 → 4필드 분석 작업 접수 → 상태 조회 → 성공 결과의 도로 상태 게시까지 연결한다. 실제 추론은 위 `api-ai` 이미지의 SegFormer·Node 실행 환경을 사용하며, 기본 `api` 이미지에는 AI 실행 도구가 없다. 3D의 기본 약 120초 조회에 맞춰 API 분석은 AI 준비 자식 프로세스 15초, SegFormer 요청 75초, Node 폭 계산 20초의 대기 상한을 적용한다. 시간 초과는 성공 폭으로 간주하지 않고 작업 실패로 저장한다. `GET /api/v1/health`의 worker 항목은 별도 작업자 미연결 상태를 계속 표시할 수 있다.
+
+화면은 `http://127.0.0.1:8080/`(GIS)·`/api-check.html`(연결 점검)·`/scene3d/integrated/`(3D)이며, 3D 분석 연결 주소는 `http://127.0.0.1:8080`이다. 경로 API는 `GET /api/v1/catalog`의 `road_data_url`에서 노드 ID를 고르고 `POST /api/v1/control-sessions` → `POST /api/v1/route-queries`(202) → `GET /api/v1/route-queries/<query_id>`로 결과를 본다(DECISIONS §336·§337). 실제 3D 촬영의 분석 시간과 현장 통행 정확도는 별도로 확인한다.
 
 ### Catalog·경로 API 준비 (팀장 DB 브랜치 인계 전)
 
@@ -356,7 +359,7 @@ if (-not (Test-Path -LiteralPath .secrets/storage.json)) {
 uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json --idempotency-wait-ms 1000 --storage-config .secrets/storage.json
 ```
 
-설정 누락·잘못된 값·로그인 실패·다른 계정이면 원문 오류를 출력하지 않고 시작을 중단한다. STS 일치는 로그인한 계정을 확인한 것이며 버킷의 저장·조회·삭제 권한까지 확인한 것은 아니다. `health` 요청마다 같은 S3 클라이언트로 `HeadBucket`을 호출해 버킷 접근을 확인한다. 성공하면 `storage: ready`, 권한 거부·없는 버킷·인증/통신 실패면 `unavailable`, S3 미설정이면 `unknown`이다. 기대 버킷 소유자와 기존 연결/읽기 제한시간·총 시도 횟수를 그대로 적용한다. 현재 시험 역할에 있는 `s3:ListBucket` 권한을 사용하며 파일을 생성·조회·삭제하지 않는다. 버킷 접근 성공은 업로드·삭제 권한 전체나 사진 승인 완료를 증명하지 않는다. 선택형 AI 구성을 사용하면 모델도 확인하며, 작업자는 미연결이므로 전체 503을 유지한다. 사진 승인 검증기는 아직 연결하지 않아 사진 저장은 `409 policy_unresolved`로 막는다. `/photos`는 가연의 #254에서 연결한다.
+설정 누락·잘못된 값·로그인 실패·다른 계정이면 원문 오류를 출력하지 않고 시작을 중단한다. STS 일치는 로그인한 계정을 확인한 것이며 버킷의 저장·조회·삭제 권한까지 확인한 것은 아니다. `health` 요청마다 같은 S3 클라이언트로 `HeadBucket`을 호출해 버킷 접근을 확인한다. 성공하면 `storage: ready`, 권한 거부·없는 버킷·인증/통신 실패면 `unavailable`, S3 미설정이면 `unknown`이다. 기대 버킷 소유자와 기존 연결/읽기 제한시간·총 시도 횟수를 그대로 적용한다. 현재 시험 역할에 있는 `s3:ListBucket` 권한을 사용하며 파일을 생성·조회·삭제하지 않는다. 버킷 접근 성공은 업로드·삭제 권한 전체나 사진 승인 완료를 증명하지 않는다. 선택형 AI 구성을 사용하면 모델도 확인하며, 별도 작업자는 미연결이므로 전체 health는 503일 수 있다. 사진 저장은 `POST /api/v1/photos`로 연결했으며 `privacy_review` 설정을 생략하면 `409 policy_unresolved`로 막는다. 시험 설정의 `"trial_accept_all"`은 모든 사진의 근거 확인을 임시 통과시키고 감사 사건을 남긴다.
 
 Docker에서 연결하려면 아래 **Docker API에 S3 설정 추가** 절의 선택형 Compose 파일을 함께 지정한다. 전체 사용자 `.aws` 폴더나 장기 접근 키를 이미지에 넣지 않는다.
 
@@ -461,7 +464,7 @@ API 실행이 필요하면 위의 토큰·DB·마이그레이션·대기 상한�
 
 CLI에서 별도로 연결할 때는 `--model-health-check` 또는 `FIRELANE_MODEL_HEALTH_CHECK`에 검사 스크립트 경로를 지정하고 `FIRE_LANE_SEGMENT_PYTHON`과 `FIRE_LANE_SEGFORMER_MODEL`도 준비한다. 명령 인자가 환경변수보다 우선하며, 검사 연결을 선택했는데 필수 경로 설정이 비어 있으면 API 시작을 거부한다. `api-ai` 이미지는 이 세 경로와 AI Python의 공통 계약 모듈을 포함한다. PC의 별도 AI Python에는 저장소 패키지를 설치하지 않아도 된다. 검사 스크립트가 저장소의 `src/contracts/model_readiness.py`를 직접 읽는다. 일반 API 이미지·기본 PC 실행은 이 검사를 설정하지 않으면 `model=unknown`을 유지한다.
 
-기능 라우터와 분석 작업자는 아직 연결하지 않았으므로 `worker=unknown`이며 전체 health는 계속 503이다. 이 절은 사진 등록·분석 작업 API·정식 판정·GIS 통합 또는 AWS 배포 완료를 뜻하지 않는다. 현재 구현·실제 실행 여부는 [MASTER §19](docs/MASTER.md#19-영상판정-인터페이스), 실행환경 선택 이유는 DECISIONS §304을 따른다.
+사진 등록·분석 작업 라우터는 연결했지만 health의 `worker=unknown`은 별도 작업자 준비 상태를 나타내므로 전체 health는 계속 503일 수 있다. 이 절의 이미지·모델 점검만으로 실제 사진 분석·GIS 표시의 통합 실행이나 AWS 배포 완료를 증명하지 않는다. 현재 구현·실제 실행 여부는 [MASTER §19](docs/MASTER.md#19-영상판정-인터페이스), 실행환경 선택 이유는 DECISIONS §304을 따른다.
 
 ### Docker API에 S3 설정 추가
 
@@ -777,7 +780,7 @@ API 주소 기본값 `/api/v1`은 현재 3D 화면과 같은 주소를 사용한
 
 `사진 등록·분석 요청`은 simulation 데이터셋에 PNG·실험 manifest를 등록하고, 받은 사진 번호로 분석을 요청한 뒤 결과와 현재 도로 상태를 조회한다. 원본 AI 판정과 사람 검토를 반영한 현재 도로 판정은 따로 표시한다. `같은 요청 재시도`는 실행·사진·작업 번호와 본문을 유지하며 만료된 토큰만 교체할 수 있다. `조회 중지`는 서버 작업 취소가 아니다. `분석 기록 저장`은 촬영 조건·요청·결과·ID가 담긴 `.analysis.json`을 브라우저 다운로드 위치에 저장한다. 새 촬영이나 새로고침 전에 필요한 기록을 내려받는다. 토큰은 브라우저 영속 저장소나 촬영/분석 기록에 넣지 않는다. 기존 PNG·마스크·조건 JSON의 로컬 저장은 그대로 유지하고 정답 마스크는 AI 입력으로 보내지 않는다.
 
-현재는 **API 소비 클라이언트와 합성 응답 검사**까지 구현했다. 2026-10-22 최신 dev `18250c4`에는 catalog·관제 세션·경로 라우터도 추가됐지만 실행 진입부의 경로 서비스가 연결되지 않아 기본 실행은 503이며 사진 등록·분석 요청/조회 라우터는 미등록이다. 사진·분석 API는 가연 담당 #254·#258이며 기능 병합·실행 서버·인증·등록 ID가 준비되면 실제 DB/저장소/AI와 검증한다. 같은 날 클라우드 브라우저에서 3D 촬영 PNG·마스크·JSON 두 세트의 실제 저장을 확인했지만 공통 API 전송·AI 분석은 실행하지 않았다(DECISIONS §334). 실험 manifest는 `firelane.scene3d-experiment/2` 로컬 인계안으로 가연과 필드를 맞춰야 한다. 최신 dev의 `outputs/09`는 아직 `measurement_input` 필수 규약이어서 회신의 네 필드 요청으로 명세 동기화가 필요하다. 전체 TC-09·경로 표시·독립 정답 검증과 구분한다([MASTER §21-5d](docs/MASTER.md#21-5d-저장한-3d-사진의-공통-api-연결)).
+현재 작업 브랜치는 3D의 **API 소비 클라이언트**와 공통 API의 사진 등록 `POST /api/v1/photos`, 네 필드 분석 접수 `POST /api/v1/analysis-jobs`, 작업 조회 `GET /api/v1/analysis-jobs/{job_id}`를 연결했다. 결과가 게시되면 `GET /api/v1/roads/status`에서 현재 결과 ID·버전·폭·색상을 조회한다. 2026-10-23 전용 임시 PostgreSQL과 합성 PNG·저장소·분석기로 마이그레이션·권한·등록→접수→결과·도로 상태 조회를 검사했다. 이는 실제 SegFormer 추론이나 3D 브라우저에서 공통 API로 전송한 검증이 아니다. 2026-10-22 클라우드 브라우저에서는 3D 촬영 PNG·마스크·JSON 두 세트의 로컬 저장까지만 확인했다(DECISIONS §334). 실험 manifest는 `firelane.scene3d-experiment/2` 로컬 인계안이며 서버는 JSON 객체로 별도 저장하고 분석 입력으로 읽지 않는다. 전체 TC-09·경로 표시·독립 정답 검증과 구분한다([MASTER §21-5d](docs/MASTER.md#21-5d-저장한-3d-사진의-공통-api-연결)).
 
 상단 객체 도구의 `시간대`에서 아침·낮·저녁·밤을 선택한다. 기본은 낮이며 태양 방향·그림자와 하늘 밝기를 바꾸고, 저녁·밤에는 GIS 위치의 가로등을 켠다. 날짜·위도로 계산한 실제 태양 위치나 현장 조도를 재현하는 기능은 아니며 같은 조건을 반복하기 위한 네 가지 표현이다. 전체 장면·CCTV 미리보기·저장 RGB에 같은 시간대와 날씨를 적용한다. 저장·폴더 열기 중에는 시간대 조작을 잠그며 적용 실패 시 이전 선택을 유지한다.
 

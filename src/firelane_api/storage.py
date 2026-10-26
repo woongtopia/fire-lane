@@ -627,14 +627,15 @@ class ObjectStorage:
         )
         return ObjectWriter(self, tx, context, request_id, {"evidence": prepared}).put("evidence")
 
-    def read_linked(self, dataset_id: str, key: str) -> bytes:
+    def read_linked(self, dataset_id: str, key: str, *, expected_kind: str = "evidence") -> bytes:
         """장부에서 확정(linked)된 근거 파일을 읽고 크기·해시를 장부와 대조한다(내부 작업용).
 
         사용자에게 파일을 전달하는 경로가 아니다. 확인하지 못하면 StorageUnavailable(분류 코드).
         """
         dataset_kind, kind = parse_object_key(key)
-        if dataset_id not in DATASETS or dataset_kind != DATASETS[dataset_id] or kind != "evidence":
-            raise ValueError("object key does not belong to the dataset's evidence")
+        if (expected_kind not in {"evidence", "photo"} or dataset_id not in DATASETS
+                or dataset_kind != DATASETS[dataset_id] or kind != expected_kind):
+            raise ValueError("object key does not belong to the dataset and expected kind")
         try:
             with self._ledger() as cursor:
                 cursor.execute(

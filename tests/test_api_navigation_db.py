@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import math
 from datetime import UTC, datetime
 
 import pytest
@@ -115,13 +116,57 @@ def test_missing_observation_is_unconfirmed_without_cctv_registration():
 
 
 @pytest.mark.parametrize("observation", ["current", "review_required"])
-def test_states_without_analysis_tables_are_not_interpreted(observation):
+def test_states_without_published_evidence_are_not_interpreted(observation):
     with pytest.raises(ApiError) as error:
         _state("road-1", TEMPORARY_VEHICLE_ID, 1, observation)
     assert error.value.code == "dependency_unavailable"
 
 
-def test_analysis_link_is_not_found_until_analysis_jobs_exist():
+CURRENT_EVIDENCE = {
+    "analysis_result_id": "result-1",
+    "result_status": "succeeded",
+    "publication_status": "published",
+    "ai_color": "green",
+    "raw_free_width_m": 3.2,
+    "free_width_m": 2.9,
+    "result_vehicle_profile_id": TEMPORARY_VEHICLE_ID,
+    "photo_road_segment_id": "road-1",
+    "result_road_status_version": 1,
+}
+
+
+@pytest.mark.parametrize("color, passability", [
+    ("green", "passable"), ("yellow", "passable"), ("red", "impassable"),
+])
+def test_published_current_analysis_keeps_color_widths_and_result_id(color, passability):
+    state = _state("road-1", TEMPORARY_VEHICLE_ID, 1, "current",
+                   **(CURRENT_EVIDENCE | {"ai_color": color}))
+    assert (state.analysis_state, state.ai_color, state.effective_passability,
+            state.analysis_result_id, state.raw_free_width_m, state.free_width_m,
+            state.has_cctv) == ("succeeded", color, passability, "result-1", 3.2, 2.9, False)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("analysis_result_id", None), ("result_status", "failed"),
+    ("publication_status", "history_only"), ("ai_color", None),
+    ("raw_free_width_m", math.nan), ("raw_free_width_m", math.inf),
+    ("raw_free_width_m", -0.1), ("free_width_m", -math.inf),
+    ("result_vehicle_profile_id", "another-vehicle"),
+    ("photo_road_segment_id", "another-road"), ("result_road_status_version", 2),
+])
+def test_current_analysis_rejects_missing_or_mismatched_evidence(field, value):
+    with pytest.raises(ApiError) as error:
+        _state("road-1", TEMPORARY_VEHICLE_ID, 1, "current", **(CURRENT_EVIDENCE | {field: value}))
+    assert error.value.code == "dependency_unavailable"
+
+
+def test_missing_observation_rejects_a_linked_result():
+    with pytest.raises(ApiError) as error:
+        _state("road-1", TEMPORARY_VEHICLE_ID, 1, "missing", analysis_result_id="result-1")
+    assert error.value.code == "dependency_unavailable"
+
+
+def test_analysis_link_remains_not_found_after_analysis_jobs_exist():
     with pytest.raises(ApiError) as error:
         PostgresNavigationSource(lambda: None).analysis_link(None, "job-1", TEMPORARY_VEHICLE_ID)
     assert (error.value.code, error.value.status_code) == ("not_found", 404)
