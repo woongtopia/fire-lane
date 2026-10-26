@@ -137,14 +137,15 @@ def test_build_allowlist_excludes_credentials_models_and_photo_data():
              if line.strip() and not line.lstrip().startswith("#")]
     assert rules[0] == "**", "빌드 입력은 기본 거부한 뒤 필요한 코드만 허용한다"
     allowed = {rule[1:] for rule in rules if rule.startswith("!")}
-    parents = {"src/", "infra/", "infra/api/", "tools/", "web/", "web/js/"}
+    parents = {"src/", "infra/", "infra/api/", "tools/", "web/", "web/js/", "web/data/"}
     for path in allowed:
         if path in parents or path in {"src/**", "pyproject.toml", "uv.lock"}:
             continue
         assert not any(char in path for char in "*?["), "코드 외 디렉터리를 통째로 허용하지 않는다"
         assert ((path.startswith("tools/") and Path(path).suffix in {".py", ".mjs"})
                 or (path.startswith("web/js/") and Path(path).suffix == ".js")
-                or path in {"web/js/package.json", "infra/api/requirements-ai.txt"}), path
+                or path in {"web/js/package.json", "infra/api/requirements-ai.txt",
+                            "web/data/cctv.geojson"}), path  # CCTV 위치 대장(DECISIONS §347)
     for source in _context_sources():
         assert (source in allowed | {"src"}
                 or (source.startswith("src/") and "src/**" in allowed)), source
