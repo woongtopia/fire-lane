@@ -582,7 +582,7 @@ def test_current_site_runtime_references_survive_staging(tmp_path: Path):
         for ref in re.findall(r'(?:href|src)="(\./[^"?#]+)(?:[?#][^"]*)?"', html):
             assert (output / ref).exists(), f"{page}: missing {ref}"
     for asset in ("roi-photo.css", "vehicle-assessment.css", "cctv-photos.css", "demo-photo-sites.json",
-                  "demo-road-photos.json", "demo-road-widths.json", "cctv-analysis-regions.json"):
+                  "demo-road-photos.json", "demo-road-widths.json"):
         assert (output / asset).read_bytes() == (source / asset).read_bytes()
     photos = json.loads((output / "demo-photo-sites.json").read_text(encoding="utf-8"))
     for group in photos["groups"]:
@@ -609,7 +609,6 @@ def test_current_site_runtime_references_survive_staging(tmp_path: Path):
     ("demo-road-photos.json", "js/demo/main.js"),
     ("demo-road-photos.json", "js/ui/cctv-photo-support.js"),
     ("demo-road-widths.json", "js/demo/road-widths.js"),
-    ("cctv-analysis-regions.json", "js/ui/cctv-analysis.js"),
 ])
 def test_stage_rejects_referenced_photo_asset_missing_from_source(tmp_path, asset, consumer):
     source = _source(tmp_path)

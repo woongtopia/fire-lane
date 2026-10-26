@@ -39,7 +39,6 @@ PHOTO_ASSETS = {
         "js/demo/main.js", "js/demo/road-widths.js", "js/ui/cctv-photo-support.js"
     ),
     "demo-road-widths.json": ("js/demo/road-widths.js",),
-    "cctv-analysis-regions.json": ("js/ui/cctv-analysis.js",),
 }
 # Relative specifiers of static import/export and string-literal import().
 IMPORT_SPECIFIER = re.compile(
@@ -235,8 +234,6 @@ def stage(source: Path, output: Path, commit: str, deployed_at: datetime) -> Non
             raise ValueError(f"web/{page} has no versioned JavaScript module entry")
         html = html.replace(MARKER, banner, 1)
         html = html.replace(module_entry, f"./js/{revision}/{entry}", 1)
-        # Stylesheets stored beside modules move with the versioned js tree.
-        html = html.replace('href="./js/', f'href="./js/{revision}/')
         html = html.replace("?v=BUILD", f"?v={revision}")
         page_path.write_text(html, encoding="utf-8")
 

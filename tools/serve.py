@@ -58,7 +58,6 @@ from pathlib import Path
 from typing import ClassVar
 from urllib.parse import parse_qs, urlsplit
 
-import dacup_photo
 import segment_photo
 from prepare_scene3d import prepare_scene3d
 from road_width_service import RoadWidthService
@@ -156,7 +155,6 @@ def _scene3d_log_event(event: str, *, command=None, code=None, reason: str | Non
 
 
 API_PATH = "/api/local-segmentation"
-PHOTO_ANALYSIS_API_PATH = "/api/local-photo-analysis"
 WIDTH_API_PATH = "/api/road-widths"
 MAX_RESULT_BYTES = 16 * 1024 * 1024
 WORKER_TIMEOUT_SECONDS = 180
@@ -527,7 +525,7 @@ class NoCacheHandler(StaticNoCacheHandler):
 
     def log_message(self, fmt, *args):
         # API requests never log input names, bytes, metadata, paths or worker stderr.
-        if self.path.startswith((API_PATH, PHOTO_ANALYSIS_API_PATH, WIDTH_API_PATH)):
+        if self.path.startswith((API_PATH, WIDTH_API_PATH)):
             return
         super().log_message(fmt, *args)
 
@@ -630,7 +628,7 @@ class NoCacheHandler(StaticNoCacheHandler):
         if self.path == WIDTH_API_PATH + "/analyze":
             self.start_road_widths()
             return
-        if self.path not in {API_PATH, PHOTO_ANALYSIS_API_PATH}:
+        if self.path != API_PATH:
             self.json_response(404, {"error": "지원하지 않는 분석 주소입니다."})
             return
         acquired = False
@@ -654,21 +652,7 @@ class NoCacheHandler(StaticNoCacheHandler):
             data = self.rfile.read(length)
             if len(data) != length:
                 raise LocalAnalysisError(400, "사진을 모두 읽지 못했어요. 다시 실행해 주세요.")
-            preview = self.server.segmentation.analyze(data)
-            if self.path == PHOTO_ANALYSIS_API_PATH:
-                # The same lock protects both models. Never return a successful
-                # SegFormer-only result when obstacle analysis is unavailable.
-                if preview.get("source", {}).get("sha256") != hashlib.sha256(data).hexdigest():
-                    raise LocalAnalysisError(502, "첨부 사진과 AI 분석 결과가 일치하지 않아요.")
-                try:
-                    obstacles = dacup_photo.analyze(data, preview, run_worker)
-                except LocalAnalysisError as exc:
-                    raise LocalAnalysisError(exc.status, "DaCUP 장애물 분석에 실패했어요. " + str(exc)) from exc
-                except Exception as exc:
-                    raise LocalAnalysisError(502, "DaCUP 장애물 분석 결과를 확인할 수 없어요. 모델과 실행 환경을 확인해 주세요.") from exc
-                self.json_response(200, {"preview": preview, "obstacles": obstacles})
-            else:
-                self.json_response(200, preview)
+            self.json_response(200, self.server.segmentation.analyze(data))
         except TimeoutError:
             self.json_response(408, {"error": "사진을 읽는 시간이 초과됐어요. 다시 선택해 주세요."})
         except LocalAnalysisError as exc:

@@ -97,28 +97,6 @@ export function decodeSegmentationPreview(raw){
   };
 }
 
-// Bind DaCUP pixels to the already verified SegFormer photo and mask grid.
-// Shared by the browser attachment flow and the Node photo-width adapter.
-export function decodeObstacles(raw,decoded){
-  if(raw?.schema !== "firelane.obstacle-mask.v1" || raw.model !== "DaCUP-woinpaint"
-    || raw.threshold !== .5 || raw.source?.sha256 !== decoded.source.sha256
-    || raw.source.width !== decoded.source.width || raw.source.height !== decoded.source.height
-    || raw.mask?.width !== decoded.width || raw.mask.height !== decoded.height)
-    throw new Error("DaCUP 장애물 결과의 사진·크기·격자가 분할 결과와 다릅니다.");
-  const size=decoded.width*decoded.height, mask=new Uint8Array(size);
-  if(!Array.isArray(raw.mask.runs) || !raw.mask.runs.length || raw.mask.runs.length>size)
-    throw new Error("DaCUP 장애물 픽셀 목록이 올바르지 않습니다.");
-  let offset=0;
-  for(const run of raw.mask.runs){
-    if(!Array.isArray(run) || run.length!==2 || ![0,1].includes(run[0])
-      || !Number.isSafeInteger(run[1]) || run[1]<=0 || offset+run[1]>size)
-      throw new Error("DaCUP 장애물 픽셀 길이·값이 올바르지 않습니다.");
-    mask.fill(run[0],offset,offset+run[1]); offset+=run[1];
-  }
-  if(offset!==size) throw new Error("DaCUP 장애물 픽셀 수가 지정된 크기와 다릅니다.");
-  return mask;
-}
-
 export function makeSegmentationRgba(decoded){
   if(!record(decoded) || !validMaskSize(decoded.width,decoded.height) ||
      !(decoded.labels instanceof Uint8Array) ||

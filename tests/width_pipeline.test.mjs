@@ -63,19 +63,6 @@ test("backend adapter returns the complete-corridor minimum without DOM or mask 
   assert.equal(result.source.width,400);
 });
 
-test("fixed ROI with fewer than two mask rows returns unavailable without invalid scan evidence",()=>{
-  for(const bottom of [84,91]){
-    const request=input();
-    request.fixed_roi=[{x:100,y:80},{x:300,y:80},{x:300,y:bottom},{x:100,y:bottom}];
-    const response=runCli(JSON.stringify(request));
-    assert.equal(response.status,0,response.stderr);
-    const result=JSON.parse(response.stdout);assertDraftContract(result);
-    assert.equal(result.status,"unavailable");assert.equal(result.width_m,null);
-    assert.equal(result.ratio,null);assert.equal(result.scan,null);assert.equal(result.bottleneck,null);
-    assert.match(result.reason,/두 행/);
-  }
-});
-
 test("pipeline uses the dense corridor minimum instead of the previous centre row",()=>{
   const pixels=paint(paint(road(),4,18,12,22,13),4,25,20,26,13);
   const request=input(pixels),result=estimatePhotoWidth(request);

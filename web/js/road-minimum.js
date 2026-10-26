@@ -3,7 +3,6 @@
    Adjacent rows must overlap; their intersection is another bottleneck.
    These are image-space draft constraints, never vehicle clearance proof. */
 import {proposeRoadRoi} from "./road-roi.js";
-import {inspectMaskLine} from "./segmentation-line.js";
 
 export const ROAD_MINIMUM_METHOD = "connected-road-minimum-v1";
 export const ROAD_MINIMUM_POLICY = "widest_complete_corridor";
@@ -11,25 +10,8 @@ const positive = value => typeof value === "number" && Number.isFinite(value) &&
 const emptyDiagnostics = () => ({branch_rows:0,dead_end_runs:0,far_endpoint_count:0,
   multiple_complete_paths:false});
 
-function fixedRoadRoi(decoded,points){
-  const invalid=reason=>({status:"invalid",reason,points:[]});
-  if(inspectMaskLine(decoded,[]).status!=="incomplete")
-    return invalid("고정 ROI를 적용할 원본 크기와 도로 분할 마스크를 확인할 수 없습니다.");
-  if(!Array.isArray(points)||points.length!==4)
-    return invalid("고정 ROI는 먼 왼쪽·먼 오른쪽·가까운 오른쪽·가까운 왼쪽 네 점이어야 합니다.");
-  if(points.some(point=>!point||typeof point!=="object"||Array.isArray(point)
-    ||!Number.isFinite(point.x)||!Number.isFinite(point.y)
-    ||point.x<0||point.x>decoded.source.width||point.y<0||point.y>decoded.source.height))
-    return invalid("고정 ROI의 네 점은 원본 사진 범위 안의 유한한 좌표여야 합니다.");
-  const [tl,tr,br,bl]=points;
-  if(tl.y!==tr.y||bl.y!==br.y||tl.y>=bl.y||tl.x>=tr.x||bl.x>=br.x)
-    return invalid("고정 ROI는 위·아래 단면이 수평이고, 위쪽이 아래쪽보다 높으며 각 왼끝이 오른끝보다 왼쪽이어야 합니다.");
-  return {status:"ready",reason:"사용자가 지정한 ROI입니다. 실제 도로 경계와 GIS 기준 폭의 단면은 확인 전입니다.",
-    points:points.map(({x,y})=>({x,y}))};
-}
-
-export function estimateRoadMinimum(decoded,referenceWidth=null,{roiPoints=null}={}){
-  const roi=roiPoints===null?proposeRoadRoi(decoded):fixedRoadRoi(decoded,roiPoints);
+export function estimateRoadMinimum(decoded,referenceWidth=null){
+  const roi=proposeRoadRoi(decoded);
   const result={status:"unavailable",width_m:null,ratio:null,reason:roi.reason,
     method:ROAD_MINIMUM_METHOD,measurement_kind:"image_roi_minimum",
     selection_policy:ROAD_MINIMUM_POLICY,scan:null,bottleneck:null,
@@ -63,8 +45,7 @@ export function estimateRoadMinimum(decoded,referenceWidth=null,{roiPoints=null}
   }
   result.scan={mask_y_start:first,mask_y_end:last,rows_checked:rows.length,
     roi_points:roi.points.map(p=>({...p}))};
-  if(rows.length<2) return {...result,scan:null,
-    reason:"분할 마스크에서 두 행 이상을 검사할 수 있도록 도로 영역을 세로로 넓혀 주세요."};
+  if(!rows.length) return {...result,reason:"영역 안에 검사할 분할 행이 없습니다."};
   const at=(x,y)=>({x:x/width*source.width,y:(y+.5)/height*source.height});
   const bottleneck=(row,start,end,other=null)=>{
     const reference_line=[at(row.left,row.y),at(row.right,row.y)];

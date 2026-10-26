@@ -165,6 +165,7 @@ test("no-road, clipped evidence and damaged masks cannot manufacture a minimum",
   }
 });
 
+
 test("DaCUP blocks false-road pixels without shrinking reference ROI or changing labels",()=>{
   const decoded=road(),before=decoded.labels.slice(),initial=estimateRoadMinimum(decoded,6);
   decoded.obstacles=new Uint8Array(decoded.labels.length);
@@ -176,31 +177,4 @@ test("DaCUP blocks false-road pixels without shrinking reference ROI or changing
   decoded.obstacles.fill(1,y*80+10,y*80+70);
   const blocked=estimateRoadMinimum(decoded,6);
   assert.equal(blocked.status,"unavailable");assert.equal(blocked.width_m,null);
-});
-
-const fixedRoi=()=>[{x:100,y:100},{x:700,y:100},{x:700,y:700},{x:100,y:700}];
-test("a user-selected fixed ROI preserves the measurement section when visible road boundaries move",()=>{
-  const roi=fixedRoi(),narrowed=paint(mask(),20,5,70,75),before=structuredClone(roi);
-  const clear=estimateRoadMinimum(road(),6,{roiPoints:roi});
-  const narrow=estimateRoadMinimum(narrowed,6,{roiPoints:roi});
-  estimated(clear);estimated(narrow);near(clear.width_m,6);near(narrow.width_m,5);
-  assert.deepEqual(clear.scan,narrow.scan);assert.deepEqual(narrow.scan.roi_points,roi);
-  assert.deepEqual(roi,before);
-  assert.deepEqual(estimateRoadMinimum(road(),6),estimateRoadMinimum(road(),6,{roiPoints:null}));
-});
-
-test("invalid user ROI and an obstructed central entrance remain unavailable",()=>{
-  const invalid=[[],[null,...fixedRoi().slice(1)],
-    [{x:NaN,y:100},...fixedRoi().slice(1)],
-    [{x:-1,y:100},...fixedRoi().slice(1)],
-    [{x:100,y:100},{x:700,y:101},...fixedRoi().slice(2)],
-    [{x:100,y:700},{x:700,y:700},{x:700,y:100},{x:100,y:100}],
-    [...fixedRoi().slice(0,2),{x:100,y:700},{x:700,y:700}]];
-  for(const roiPoints of invalid){
-    const result=estimateRoadMinimum(road(),6,{roiPoints});
-    assert.equal(result.status,"unavailable");assert.equal(result.width_m,null);
-    assert.equal(result.scan,null);assert.match(result.reason,/고정 ROI/);
-  }
-  const blocked=estimateRoadMinimum(paint(road(),30,65,50,75,13),6,{roiPoints:fixedRoi()});
-  assert.equal(blocked.status,"unavailable");assert.match(blocked.reason,/출발 통로가 불명확/);
 });
