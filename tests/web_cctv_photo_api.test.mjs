@@ -17,7 +17,7 @@ function fixture(t,request){
   const calls=[],timers=[],revoked=[],analysis=[];
   const values=new Map(),storage={getItem:key=>values.get(key) ?? null,setItem:(key,value)=>values.set(key,value)};
   saveSession({token:"test-token",dataset:"real"},storage);
-  const api=createCctvPhotoApi({storage,request:async(path,options)=>{calls.push({path,...options});return request(path,options);},
+  const api=createCctvPhotoApi({storage,request:async(path,options)=>{calls.push({path,...options});if(path==="/photos/photo-a" && !options.method)return record({version:2});return request(path,options);},
     schedule:fn=>{timers.push(fn);return timers.length;},cancel(){},
     urlApi:()=>({createObjectURL:()=>"blob:verified-source",revokeObjectURL:url=>revoked.push(url)})});
   api.subscribeAnalysis(value=>analysis.push(value));
@@ -36,7 +36,7 @@ test("사진 생성은 multipart 메타데이터의 날짜·가림 근거를 보
   assert.equal(save.body.get("file"),draft.file);
   assert.deepEqual(JSON.parse(save.body.get("metadata")),{camera_id:"camera-a",road_segment_id:"road-a",label:"북쪽",
     captured_at:null,captured_date:"2026-10-23",source_kind:"field_photo",masking_status:"masked",privacy_review_ref:"가림 확인"});
-  assert.equal(analyze.path,"/photos/photo-a/analyze");assert.equal(analyze.body.expected_version,1);
+  assert.equal(analyze.path,"/analysis-jobs");assert.equal(analyze.body.photo_id,"photo-a");assert.equal(analyze.body.config_id,"cfg-segformer-b0-corridor-v1");assert.equal(analyze.body.vehicle_profile_id,"vehicle-midsize-pumper-team-v1");assert.equal(analyze.body.expected_version,undefined);
   assert.ok(analyze.body.client_run_id);assert.ok(analyze.idempotencyKey);
   assert.equal(rig.analysis[0].analysis.status,"queued");assert.equal(rig.timers.length,1);
 });
@@ -61,7 +61,7 @@ test("메타데이터 수정은 파일 없이 버전을 보내며 409를 성공�
 
 test("저장 중 같은 입력은 한 번 전송하고 통신 실패 재시도에는 같은 멱등 키를 쓴다",async t=>{
   const gate=deferred();let attempt=0;
-  const rig=fixture(t,async path=>path.endsWith("/analyze") ? {status:"succeeded",result:{status:"estimated"}}
+  const rig=fixture(t,async path=>path==="/analysis-jobs" ? {status:"succeeded",result:{status:"estimated"}}
     : ++attempt===1 ? gate.promise : record());
   const draft=input();const a=rig.api.save(draft),b=rig.api.save(draft);
   assert.equal(rig.calls.length,1);gate.reject(new Error("연결 끊김"));
@@ -88,10 +88,10 @@ test("사진 저장 후 분석 요청 실패는 사진 성공을 보존하고 �
 
 test("분석 폴링은 현재 작업의 원본 결과를 통지하고 완료 후 멈춘다",async t=>{
   const result={schema:"firelane.photo-width.v2",status:"estimated",width_m:3.2};
-  const rig=fixture(t,async path=>path.endsWith("/analyze") ? {status:"queued",job_id:"job-a"} : {status:"succeeded",result,is_current:true});
-  await rig.api.analyze({photoId:"photo-a",version:1});
+  const rig=fixture(t,async path=>path==="/analysis-jobs" ? {status:"queued",job_id:"job-a"} : {status:"succeeded",result,is_current:true});
+  await rig.api.analyze({photoId:"photo-a",version:2});
   await rig.timers[0]();
-  assert.equal(rig.calls[1].path,"/photo-analysis-jobs/job-a");
+  assert.equal(rig.calls[1].path,"/analysis-jobs/job-a");
   assert.equal(rig.analysis.at(-1).analysis.result,result);assert.equal(rig.timers.length,1);
 });
 
@@ -154,7 +154,7 @@ test("배포 사진 가져오기는 같은 출처 원본을 새 multipart 사진
 
 test("다른 버전 분석을 요청한 뒤 도착한 이전 버전의 완료 응답은 통지하지 않는다",async t=>{
   const gate=deferred();let polls=0;
-  const rig=fixture(t,async path=>path.endsWith("/analyze") ? {status:"queued",job_id:"job-a"} : ++polls===1 ? gate.promise : {status:"succeeded"});
+  const rig=fixture(t,async path=>path==="/analysis-jobs" ? {status:"queued",job_id:"job-a"} : ++polls===1 ? gate.promise : {status:"succeeded"});
   const photo={photoId:"photo-a",version:1};await rig.api.analyze(photo);
   const waiting=rig.timers[0]();await rig.api.analyze({...photo,version:2});
   gate.resolve({status:"succeeded",version:1});await waiting;
@@ -166,10 +166,10 @@ test("저장 뒤 분석 상태 통지가 공통 폭 저장소의 현재 사진 �
   let observation={photo_id:"photo-a",photo_version:2,road_id:"road-a",status:"pending",width_m:null};
   const store=createSharedPhotoWidths({base:{get:()=>null,subscribe:()=>()=>{},start:async()=>{},stop(){}},
     session:()=>({token:"test",dataset:"real"}),schedule:()=>1,cancel(){},
-    request:async()=>({schema:"firelane.road-widths.v2",running:observation.status==="pending",
+    request:async()=>({schema:"firelane.road-widths.v2",photo_storage:"browser",running:observation.status==="pending",
       roads:[{road_id:"road-a",status:observation.status,observations:[observation]}]})});
   const rig=fixture(t,async path=>path==="/photos" ? record({version:2})
-    : path.endsWith("/analyze") ? {status:"queued",job_id:"job-a",version:2} : {status:"succeeded",version:2,is_current:true,result:{status:"estimated",width_m:3.1}});
+    : path==="/analysis-jobs" ? {status:"queued",job_id:"job-a",version:2} : {status:"succeeded",version:2,is_current:true,result:{status:"estimated",width_m:3.1}});
   const refreshes=[];rig.api.subscribeAnalysis(()=>refreshes.push(store.refreshShared()));
   t.after(()=>store.stop());await store.start();
   await rig.api.save(input());await Promise.all(refreshes);
@@ -184,10 +184,10 @@ test("저장 뒤 분석 상태 통지가 공통 폭 저장소의 현재 사진 �
 
 for(const reply of [{version:1,is_current:false},{version:2,is_current:true}])
 test(`접수 작업 결과의 버전 ${reply.version}·현재 여부 ${reply.is_current}는 v1 사진에 성공으로 적용하지 않는다`,async t=>{
-  const rig=fixture(t,async path=>path.endsWith("/analyze") ? {status:"queued",job_id:"accepted-job",version:1}
+  const rig=fixture(t,async path=>path==="/analysis-jobs" ? {status:"queued",job_id:"accepted-job",version:1}
     : {status:"succeeded",photo_id:"photo-a",result:{width_m:9},...reply});
   await rig.api.analyze({photoId:"photo-a",version:1});await rig.timers[0]();
-  assert.equal(rig.calls[1].path,"/photo-analysis-jobs/accepted-job");
+  assert.equal(rig.calls[1].path,"/analysis-jobs/accepted-job");
   assert.equal(rig.analysis.at(-1).analysis.status,"stale");assert.equal(rig.analysis.at(-1).analysis.result,null);
   assert.equal(rig.timers.length,1,"낡은 작업은 추가 폴링하지 않는다");
 });

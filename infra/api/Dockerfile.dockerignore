@@ -17,17 +17,16 @@
 !tools/scene3d_capture.py
 !tools/check_ai_runtime.py
 !tools/check_model_readiness.py
-!tools/analyze_registered_photo.py
 !tools/estimate_photo_width.mjs
 !web/
-!web/data/
-!web/data/cctv.geojson
-!web/demo-photo-sites.json
 !web/js/
 !web/js/package.json
 !web/js/segmentation-preview.js
 !web/js/segmentation-line.js
 !web/js/road-roi.js
 !web/js/road-minimum.js
+# 사진 등록의 camera_id 검사용 CCTV 위치 대장(공공데이터). 사진·모델은 여전히 제외한다(DECISIONS §347).
+!web/data/
+!web/data/cctv.geojson
 **/__pycache__/
 **/*.pyc

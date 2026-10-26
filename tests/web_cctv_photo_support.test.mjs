@@ -1929,3 +1929,22 @@ test("경로 목록의 사진 없는 CCTV도 관리창을 열고 다른 도로�
     ui.photos.closeScopedPhotos();assert.equal(ui.find("dialog").open,false);assert.equal(ui.photos.getSelectedSiteId(),null);
   }
 });
+
+test("simulation 전체 사진은 CCTV 클릭 전에 연결되고 실제 사진·도로 연결과 섞이지 않는다",async t=>{
+  let stored=[sharedPhoto(siteWithoutPhotos.properties.cctv_site_id,{sourceKind:"simulation",dataset:"simulation"})];
+  const rig=sharedStub({connection:async()=>({mode:"shared",dataset:"simulation"}),listAll:async()=>stored});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  await ui.photos.refreshSharedPhotos();
+  let catalog=ui.photos.getCatalog();assert.equal(catalog.status,"ready");
+  assert.deepEqual(catalog.groups.flatMap(group=>group.photos).map(photo=>photo.photoId),["shared-a"]);
+  assert.equal(catalog.roadLinks.size,1);
+  stored=[...stored,sharedPhoto(manifest.groups[0].siteId,{photoId:"second",url:"/api/v1/photos/second/content",dataset:"simulation"})];
+  await ui.photos.refreshSharedPhotos({reset:false});catalog=ui.photos.getCatalog();
+  assert.equal(catalog.groups.flatMap(group=>group.photos).length,2,"후속 3D 사진도 새로 조회한다");
+});
+test("simulation 사진 조회 실패는 연결 사진 없음 대신 카탈로그 오류를 유지한다",async t=>{
+  const rig=sharedStub({connection:async()=>({mode:"shared",dataset:"simulation"}),listAll:async()=>{throw new Error("offline");}});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  await ui.photos.refreshSharedPhotos();assert.equal(ui.photos.getCatalog().status,"error");
+  assert.equal(ui.photos.getCatalog().groups.flatMap(group=>group.photos).length,0);
+});

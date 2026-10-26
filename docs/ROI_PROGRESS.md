@@ -375,6 +375,20 @@ photo-4754는 가까운 쪽 출발 통로가 불명확하고 photo-4757은 잘�
 
 **배포 상태:** 코드와 생성 산출물 검증까지 완료. 공개 사이트는 아직 기존137025bf로 CSS404이며, 사용자가 PR 생성·CI 통과 후 병합·배포까지 승인했다. 원격 CI와 실제 배포 검증은 이어서 확인하며 이 시점에는 미완료다.
 
+### 6-18. 2026-10-23 · 저장한 3D 사진의 공통 API 연결
+
+**기준·구현:** 최신 원격 dev와 재웅 경로 PR #325의 Alembic revision `0d7afd4c24c8`을 분리된 개발 worktree에 반영했다. `POST /api/v1/photos`, `POST /api/v1/analysis-jobs`, `GET /api/v1/analysis-jobs/{job_id}`를 추가했다. 사진과 manifest는 공통 객체 저장·멱등 처리로 기록하고, 분석은 기존 SegFormer 자동 ROI 및 GIS 기준 폭을 사용한다. 결과에는 0.3m 단회 차감과 2.5m 차량 폭의 여유·색상을 1e-9m 단위로 계산해 저장한다. 성공한 최신 결과만 road_status에 게시하고 버전을 올린다. 분석 근거가 게시된 도로도 catalog와 경로 스냅샷·조회에서 읽을 수 있게 연결했다. 새 migration은 두 데이터셋의 표·외래키·필요한 API UPDATE 권한을 추가한다.
+
+**검증·남은 일:** API 관련 Python 검사 865통과·101건너뜀, 일회용 PostgreSQL의 DB·사진·경로 통합 검사 107통과, 3D 클라이언트 Node 검사 37통과를 확인했다. PostgreSQL 검사는 합성 사진·합성 분석기와 시험용 객체 저장소를 사용하고 전용 DB를 제거했다. AI Docker의 경로·의존성 연결과 시간 상한은 코드·단위 검사로 확인했으나 실제 모델과 저장 PNG를 넣은 추론 시간·사진 폭 정확도는 이번에 측정하지 않았다. 기존 개발 체크아웃의 미커밋 변경은 보존했으며 이번 worktree는 커밋·push·배포하지 않았다.
+
+**같은 날 실제 모델·브라우저 추가 검증:** 사용자 요청으로 기존 `C:\Users\aica_\AppData\Local\FireLane\models\segformer-b0-cityscapes`를 찾아 고정 가중치 SHA-256 `1ed65f56d8c76fc7e11988ed5b7b4302e1c78706ea86583a54c1c9e07133c1d5`와 일치를 확인했다. 앞선 모델 미설정 판단은 실제 모델 부재가 아닌 Windows 경로 접근 차이였다. 현재 worktree의 api-ai 이미지를 새로 빌드하고 CPU 4개·메모리 4GiB, PostgreSQL 18.6, 실제 게시 GIS 1,290구간을 넣은 격리 simulation DB로 시험했다. 8080 통합 3D의 GCTV 1-1에서 새 1920×1080 PNG를 촬영하고 UI의 사진 등록·분석 요청을 직접 실행했다. 업로드부터 분석 완료 및 현재 도로 상태 반영을 13.642초 시점에 화면에서 확인했다(정밀 종료 시간이 아닌 관찰 상한). DB의 접수→완료는 8.181518초다. 동일 PNG를 네트워크 없는 별도 Docker의 `check_ai_runtime.py`로 검사한 실행 시간은 컨테이너 시작 포함 6.018초, status=ok·width_status=estimated였다. 이번 단일 장면에서 120초 이내 완료를 확인했으며 동시 부하·다른 장면의 시간 보장은 아니다.
+
+**실제 결과·해석:** 도로 `DM-193292-283547-YR44`의 DB 기준 폭 4.47m, raw=2.632369704m, free=2.332369704m, margin=-0.167630296m, red가 저장됐다. job=succeeded, publication_status=published, road_status.observation_state=current·version=1 및 analysis_result_id 연결을 DB와 화면 양쪽에서 확인했다. 장애물 추가 없는 낮·맑음 장면의 사전 기대는 정상 통행이었으나 분석 판정은 통행 불가였다. 독립 정답 폭은 입력하지 않았으며, 이 결과는 처리 흐름·시간 검증 통과와 별개로 합성 장면의 분할·ROI·기준 단면 대응 정확도 검증이 남는다는 뜻이다. 증거 PNG·DB JSON·단독 추론 JSON은 OS TEMP의 `firelane-photo-e2e-20261023`에 보관했다. 이번 추가 검증에서 제품 코드는 변경하지 않았고 커밋·push·배포도 하지 않았다.
+
+**PR #328 충돌 후속:** dev의 #325 병합본 `591ea5a`를 merge했다. 선행 이력 중복으로 발생한 17개 파일 충돌은 기존 선행 적용본을 비교 기준으로 풀고, dev의 도로 버전·속성 동일 조회, 시작 전 복구, 같은 세션·키의 동일 본문 재사용/다른 본문 409를 보존했다. 사진 분석 게시·경로 근거 연결도 유지했다. 관련 Python 111통과·3건너뜀, 도로 조회 27통과, 격리 PostgreSQL 99통과 및 사진 게시→경로 연결 1통과, Ruff·문서 번호 검사를 확인했다. 실제 모델 시간 측정은 앞선 커밋의 기록이며 이번 병합 후 다시 측정하지 않았다. PR 본문의 영향 담당자에서 작성자 본인을 제외하고 충돌 이슈 #329·발생 ID C-2466e948d4d4357f 및 실제 해결 기록을 갱신한다. 원격 지정 승인은 담당자의 최신 커밋 리뷰가 필요하다.
+
+**PR #328 동시 접수 리뷰 수정:** 데이터셋 전체 최대 4개 제한을 도로별 행 잠금만으로 보호하던 경합을 수정했다. enqueue는 데이터셋 이름으로 구분한 PostgreSQL 트랜잭션 advisory lock을 도로 잠금 전에 잡고, 별도 READ COMMITTED COUNT와 작업 INSERT를 같은 트랜잭션에서 끝낸다. 서로 다른 도로의 접수도 직렬화되며 commit/rollback에서 잠금이 해제된다. 실제 API 역할·마이그레이션·PostgresIdempotencyExecutor를 사용하는 테스트에서 기존 3개 + 동시 2개를 검증했다. COUNT 뒤 배리어는 SQL 값을 조작하지 않고 실행 순서만 맞춘다. 잠금을 제거한 대조 실행은 202/202로 실패했고 수정본은 202/429·최종 4개 및 거절된 도로 sequence 무변경·성공 요청 재전송 재사용을 통과했다. PostgreSQL 통합 109통과·건너뜀 없음, 관련 DB 없는 검사 34통과·3건너뜀(이 3건은 DB 통합에서 실행), Ruff·diff 검사 통과. 새 회귀가 CI에서 생략되지 않도록 공통 PostgreSQL 단계에 사진·경로 연결 테스트를 포함했다. 모델·브라우저·S3·메모리 부족 검증은 이번 수정에서 수행하지 않았다.
+
 ### 6-43. 2026-10-23 · SegFormer + DaCUP 로컬 데모 연결
 
 사용자 요청으로 기존 실험 파일을 보존하고 등록 사진 폭 분석에 DaCUP w/o-inpaint를 추가했다. 서비스 SegFormer B0는 유지하며 GeoCalib/UniDepthV2/Metric3Dv2/MoGe/Grounding DINO/YOLO는 이 경로에서 호출하지 않는다. tools/dacup_photo.py는 기존 C:/dev/dacup-trial 런타임과 고정 SHA256 가중치를 사용한다. 원본 해시·방향 반영 크기·분할 격자를 일치시킨 이진 장애물 마스크를 새 obstacle_mask.schema.json 계약으로 전달한다. DaCUP score>.5 영역은 통로에서 제외하고 원래 SegFormer 도로 ROI/분모는 유지한다. 실패 시 SegFormer 단독 폭으로 대체하지 않는다.
@@ -394,3 +408,67 @@ road_width_service → estimate_photo_width → road-minimum → 기존 demo roa
 RoadWidthService가 계산 당시 preview/obstacles를 메모리에 보존하고 일반 상태 응답에서는 제외한다. 새 로컬 GET /api/road-widths/evidence/{photo_id}는 등록 ID만 조회하며 추론을 시작하지 않는다. 기존 loopback/동일출처 검사와 no-store를 적용한다. photo_evidence.schema.json 계약, 사진 해시·크기·격자·RLE 및 측정선 비율 검증을 추가했다. 원본/모델/등록 변경 시 근거 무효화, 응답 복사, 다른 사진/손상 마스크/변조 좌표 거부를 검사했다. 빠른 사진·보기 전환은 현재 이미지 객체와 일치하는 응답만 적용한다.
 
 검사: Python83개, JS177개 통과, 변경 Python Ruff 통과. 최신591ea5a 위에서 서버 재시작·실제7장 재추론 완료(6산출/1경계부족/실패0), 이전 계산값 유지. 브라우저에서 원본·두 마스크·측정선·미산출 사진 전환을 육안 확인했다. 장동로4777의4.47m×247.243618/447.513204=2.469601m 및 양끝 원본좌표를 표시한 상태로 데모를 열어두었다. 화면은 맥락 폴더 실측자료/분석결과/데모_사진별분할_측정선_20261023.png. 원본·이전 실험·폭 알고리즘·stash 보존, 커밋/푸시/배포 없음.
+
+
+### 2026-10-26 · GCTV 4 가상 사진 자동 ROI 확인
+
+시연 worktree C:/dev/fire-lane-demo-20261026의 dev 9d74297 + CCTV 수정55635b72(미커밋), firelane-api-ai:local에서 사용자 요청한 2장 검사. GCTV4-3 남쪽 백서로(동계천로162), 맑음·낮·기본 촬영설정 고정. 메타데이터 비교상 촬영시각과 placement_snapshot만 변경됐다. 빈 장면0개, 차량 장면은 sportage-2020-simplified-v1 1대(동5.255021822/북141.871784058m, 방향1.315081433도).
+
+C:/Users/aica_/Virtual_Environment_Image/GCTV4/GCTV4-3_0001.png 및 _0002.png와 각 촬영조건 JSON·road_mask PNG 보존. docker cp 후 /opt/ai-python/bin/python tools/check_ai_runtime.py --photo /tmp/<파일명>.png --reference-width-m 6.77을 각각 실행했다. 원본 PNG만 분석 입력하며 저장된 도로 마스크는 입력하지 않았다. 두 실행 exit0/status=ok/width_status=estimated/worker_closed=true. 빈 골목 width_m=4.968247279663592, 차량1대=3.0119187110948373. 각 .roi-check.json에 원문 결과 저장. review_required=true, passability=null. 자동 ROI 산출 성공이며 실측 정확도·차량 통행 가능 검증이 아니다. DB 사진등록/분석작업 생성 및 #342 댓글 게시 미실행. 기존 작업·시험DB·모델·카메라 설정 변경 없음.
+
+
+### 2026-10-26 · photo-4754·4757 실패 사유 API/DB 확인
+
+사용자 요청으로 새 시연 환경(real 데이터셋, local-demo-20261026 operator)에 web/assets/demo/cctv의 두 원본 JPEG를 등록했다. 기존 demo-road-photos.json·demo-photo-sites.json의 도로/CCTV/촬영일을 사용하고 새 DB ID와 기존 파일 이름을 구분했다. 로컬 trial_accept_all 정책으로 검사했으며 개인정보 검토 완료를 뜻하지 않는다. 원본 개발 폴더·이전 시험 DB·서비스 코드는 수정하지 않았다.
+
+- photo-4754 → photo-c3ae58adb35e4303ad1b5e7c53fc1b94, GIS4.29m.
+- photo-4757 → photo-74156edd9d9a460894975523a4e211a3, GIS5.08m.
+- 둘 다 POST /photos 201, POST /analysis-jobs 422 invalid_input / “가상 장면 사진이 필요합니다.”. photo_analysis_service.py:105에서 simulation만 허용한다. 조회 전용 DB 검사로 각 photo_id의 real.analysis_job·real.analysis_result 모두0건 확인. job_id가 없어 GET /analysis-jobs/{id} 실패 결과 조회는 수행할 수 없었다.
+- 기존 AI 컨테이너 check_ai_runtime.py에 각각 원본 JPEG/GIS 폭을 입력한 별도 검사는 둘 다 status=ok, width_status=unavailable, width_m=null. 4754 사유: “가까운 쪽 출발 통로가 불명확해 전체 영역의 최소 폭을 산출하지 않았습니다.” 4757 사유: “사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.” CLI 결과는 API/DB 저장 결과가 아니다.
+- 두 도로의 실제 GET /roads/status: observation_state=missing, ai_color=null, effective_passability=review_required, reason_code=no_observation, analysis_result_id=null, version=0.
+
+지혜 UI 인계: 접수 오류는 error.code/error.message, 접수된 작업은 status/reason_code/result 및 result.status/result.reason_code/result.color/result.free_width_m/result.publication_status/result.publication_reason_code를 구분한다. 현재 get_job 응답 계약에는 reason/message 상세 필드가 없다. _finish는 WidthEstimate.reason을 사용하지 않고 unavailable을 width_unavailable로 저장하므로 상세 설명이 손실된다(코드 확인, 이 두 사진의 DB 결과 저장 실증 아님). roads/status는 실패 작업을 게시하지 않고 마지막 성공 상태를 유지한다. 새 도로는 위 missing/null/no_observation으로 회색 처리할 수 있으나 도로 응답만으로 분석 실패 상세는 알 수 없다.
+
+결론: 실패 사유 저장 검증 미통과. 현장 사진의 분석 접수 허용과 상세 실패 사유 보존·응답 보완 후 재검증 필요. 증거: C:/Users/aica_/AppData/Local/Packages/OpenAI.Codex_2p2nqsd0c76g0/LocalCache/Local/FireLane/checks-20261026/failure-check.json. #342 댓글은 사용자가 직접 게시하며 이번에도 게시하지 않았다.
+
+
+### 2026-10-26 · 현장 사진 분석 접수·상세 실패 사유 수정 및 재검증
+
+사용자 명시 요청으로 시연 worktree만 수정했다. 최신 origin/dev4f4a53d를 fetch해 관련 분석 서비스 변경 없음 확인; 기존 staged CCTV 수정과 원래 개발 폴더·시험DB는 보존했고 광범위 문서 병합은 하지 않았다. real의 field_photo/saved_video_frame, simulation의 simulation 접수를 허용하되 잘못된 데이터셋 조합은 거절한다. analysis_result.reason_message nullable TEXT를 추가하는 마이그레이션 d4e5f6a7b8c9를 만들었다. 정상/예외의 상세는 null, ROI unavailable의 안전한 설명만 저장하며 최상위 reason_message와 result.reason_message는 동일 DB값이다. reason_code=width_unavailable 분류와 실패 history_only 정책은 유지한다.
+
+새 시연DB의31표7461행 백업 firelane-db-backup-20261026T024349Z-780c59 및 격리 복원 대조 통과 후 마이그레이션 적용. API 재빌드/재시작 후 catalog200 확인. 기존 등록 사진을 재사용해 두 요청 모두202, GET작업200, status=failed/result.status=failed, reason_code/result.reason_code=width_unavailable, publication_status=history_only, publication_reason_code=analysis_failed, color/폭/null 확인.
+
+- photo-4754: job-10b07af432004ca1a54472bdc7018243 / analysis-8836dc9d2d104ce790ae8589838758bb. GIS4.29m. “가까운 쪽 출발 통로가 불명확해 전체 영역의 최소 폭을 산출하지 않았습니다.”
+- photo-4757: job-a275ba5d634545a4bf4b0cc513bd4664 / analysis-30fc9ebafb5f4826af22553861539f46. GIS5.08m. “사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.”
+
+각 API 최상위/result.reason_message와 조회전용 DB analysis_result.reason_message의 문자열 일치 assert 통과. real.analysis_job의 failed/width_unavailable 및 result행 실제 생성 확인. 두 도로는 missing/version0/analysis_result_id null 유지. 증거는 기존 failure-check.json을 보존한 같은 checks-20261026/failure-check-after.json이다. 이 검증은 실패사유 전달 검사이며 폭 정확도 개선이 아니다.
+
+회귀검사: 실제 임시 PostgreSQL에서 분석/복구/런타임37통과4기존skip, 별도 추가 데이터셋 혼용 거절4통과. DB없는 전체 관련 검사34통과11skip(7DB검사 포함), 변경 Python Ruff 및 git diff --check 통과. API/DB명세·README 갱신. 원격 커밋·push·배포·#342댓글 없음. 지혜 전달: 상세문구 reason_message ?? result?.reason_message, 분류 reason_code ?? result?.reason_code, 실패카드 status=failed이면 회색/폭미산출; result.color=null은 초록이나 폭0으로 해석하지 않는다. 도로 마지막 성공결과는 실패 작업과 별개로 유지된다.
+
+
+### 2026-10-26 · 사진 등록 skip 두 검사 통합 구현 기준 재작성
+
+사용자 요청으로 tests/test_api_photo_analysis.py의 명시적 skip 두 함수를 실제 임시 PostgreSQL 검사로 교체했다(정상1 + 오류입력 매개변수3 = 4사례). 예전 SQL 질의 순서를 흉내 낸 PhotoTransaction을 제거하고 공통 PostgresIdempotencyExecutor·PostgresReadExecutor·ObjectStorage와 현재 사진 등록/조회 API를 사용한다. 기존 분석·실패사유 회귀 검사와 staged/미커밋 변경은 보존했다. 원래 개발 폴더·이전 시험 DB·시연DB/기존 사진은 변경하지 않았다.
+
+정상 등록은 #335 통합 열(label·captured_date·치수·기준폭·보존기한·3D필드), photo/photo_revision 동일 저장, version=1 콘텐츠 조회 URL, 객체 키 비공개, PNG/manifest 두 객체의 실제 내용과 장부2행, 다른 데이터셋404, 동일 멱등키 재전송 시 사진/버전/객체 중복 없음, 등록만으로 분석 작업 생성 안 됨을 검사한다. 오류 검사는 simulation JPEG415, NaN manifest422, 금지 measurement_input422와 사진·버전·장부·작업·결과0행 및 객체 쓰기0회를 검사한다. 객체 저장은 기존 MemoryObjectStore 시험 대역이며 S3/실제 AI 추론 검증으로 해석하지 않는다.
+
+검사: tools/test_api_postgres.py의 기존 임시DB 생성·정리 절차를 재사용하되 대상 모음을 test_api_photo_analysis.py·test_api_photo_analysis_recovery.py·test_api_analysis_runtime.py로 지정해 실제 DB37+이전 추가혼용4+이번등록4=45passed, 0skipped. 전용 DB 정리 성공. 변경 파일 Ruff와 git diff --check 통과. 기존 fire-lane-api-1/db-1/web-1 실행 유지 확인. 커밋·push·#342댓글 게시 없음.
+
+
+### 2026-10-26 · 로컬 변경 검토 및 작업별 커밋
+
+사용자 요청으로 codex/local-demo-20261026에서 오늘 변경만 검토·분리 커밋했다. CCTV 이미지 수정은 원본55635b72의 작성자·메시지를 유지한2d55645, 현장 사진 접수·실패 상세 저장/명세/회귀 검사는75043b2, skip 두 등록 검사 교체는33e82fb다. 위 각 실행 기록의 미커밋 표기는 당시 상태이며 이 후속 커밋으로 갱신한다. 검토에서 성공 응답 예시의 reason_message 누락을 보완했고, 오늘 편집한 파일의 CRLF를 훅의 LF 규칙으로 정리했다.
+
+이번 확인: Compose 관련18통과, 문서 문체·절 번호8통과, 각 커밋의 정책·인코딩·Python 문법·Ruff 훅 통과. 기능/테스트 로직은 앞서 실제 임시 PostgreSQL에서45통과0skip한 내용 그대로여서 DB·AI 검사는 반복하지 않았다. 원래 C:/dev/fire-lane의 미커밋 변경·stash, 기존 시험/시연DB와 비밀 파일은 보존했다. origin/dev는 fetch로 확인했지만 후속7커밋 병합과 push·PR·배포는 수행하지 않았다.
+
+
+### 2026-10-26 · 후속 dev 병합 및 충돌 해결
+
+사용자 요청으로 시연 브랜치의41b7074에 origin/dev4f4a53d의 후속7커밋을 merge했다. 오늘 네 커밋의 이력을 유지했다. 실제 충돌은 docs/DECISIONS.md 한 파일이며, 공통 기반9d74297 뒤 양쪽에 들어간 동일 CCTV §347과 시연 브랜치 끝의 현장 사진/상세 실패 설명 추가가 겹친 것이다. dev의 §347 전체를 유지하고 그 뒤 로컬 보완 설명도 그대로 보존해 충돌 표시만 제거했다. DB/API 명세는 자동 병합됐으며 dev의 발표 범위 정리와 reason_message 설명·예시가 함께 남았음을 확인했다. 코드·마이그레이션·분석 테스트와 CCTV 빌드 설정은 병합 전과 동일하다.
+
+검사 명령: uv run --no-sync pytest tests/test_api_compose_ai.py tests/test_api_compose_storage.py tests/test_doc_style.py tests/test_docnum_check.py tests/test_docref.py tests/test_reproducibility.py -q. 결과107passed·52skipped(난수 미사용 파일의 기존 조건부 skip), 실패0. git diff --cached --check 통과, 미해결 충돌0. DB/AI는 코드와 입력 변경이 없어 반복하지 않았다. 원래 개발 폴더·기존 DB·비밀 파일은 변경하지 않았다. 이번은 로컬 병합이며 push·PR 작성·원격 충돌 이슈 등록·배포는 하지 않았다. 향후 PR 작성 시 충돌 있음과 이 기록·병합 커밋을 연결해야 한다.
+
+
+### 2026-10-26 · PR #357 사전 점검 마이그레이션 인식 수정
+
+재웅의74255a8 리뷰에서 새 migration 선언의 타입 주석 누락으로 infra_preflight가 d4e5f6a7b8c9를 인식하지 못함을 확인했다. revision: str·down_revision: str | None 형식으로 맞췄으며 migration SQL/번호/부모는 그대로다. 기존 단일 head 회귀에 Alembic ScriptDirectory의 전체 revision·head와 사전 점검 목록의 일치 검사를 추가했다. 수정 전 새 번호 누락으로1실패 재현, 수정 후 test_infra_preflight.py30통과. 시연DB 읽기 전용 check_migrations도 PASS/at_head(d4e5f6a7b8c9) 확인. DB 재적용·데이터 변경 없음. 초기 수동 확인 스크립트는 없는 Report.items 참조로 실패했으며 results를 사용해 재확인했다. Draft와 미병합 상태를 유지하고 최신 커밋 재승인은 별도로 필요하다.

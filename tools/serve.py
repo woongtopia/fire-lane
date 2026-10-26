@@ -658,7 +658,10 @@ class NoCacheHandler(StaticNoCacheHandler):
             self.check_local_request(require_origin=False)
             if self.path == PHOTO_MODE_PATH:
                 mode = "shared" if getattr(self.server, "photo_api", None) is not None else "local"
-                self.json_response(200, {"mode": mode})
+                payload = {"mode": mode}
+                if mode == "shared":
+                    payload["dataset"] = self.server.photo_api.dataset
+                self.json_response(200, payload)
                 return
             if self.path.startswith(evidence_prefix):
                 result = self.server.road_widths.evidence(self.path[len(evidence_prefix):])

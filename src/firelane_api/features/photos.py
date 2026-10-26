@@ -1,7 +1,9 @@
 """인증된 사진 등록·조회·수정. 원본은 비공개 객체, 각 버전은 PostgreSQL에 보존한다.
 
-촬영 시각을 모르면 null, 날짜만 알면 captured_date에만 기록한다. simulation 원본 등록은
-실험 manifest 연결이 구현될 때까지 명시적으로 거부한다. 자동 AI는 별도 초안 API이다.
+촬영 시각을 모르면 null, 날짜만 알면 captured_date에만 기록한다. 현장 사진·저장 영상 프레임은
+real 데이터셋에, 3D 가상 장면 사진(simulation)은 simulation 데이터셋에 등록하며 3D 사진은
+GIS CCTV ID(camera_id)·시나리오·장면 버전·실험 manifest를 함께 받는다(09 §3.2, DECISIONS §346).
+분석은 09 §3.3의 analysis-jobs가 맡는다.
 """
 from __future__ import annotations
 
@@ -59,19 +61,35 @@ LIMIT_MAX = 100
 class PhotoMetadata(RequestModel):
     road_segment_id: Identifier
     camera_id: Identifier | None = None
-    source_kind: Literal["field_photo", "saved_video_frame"] = "field_photo"
+    source_kind: Literal["field_photo", "saved_video_frame", "simulation"] = "field_photo"
     label: Annotated[StrictStr, Field(max_length=2000)] = ""
     captured_at: UtcDateTime | None = None
     captured_date: date | None = None
     masking_status: Literal["masked", "not_required"]
     privacy_review_ref: Identifier
     source_photo_ref: Annotated[StrictStr, Field(max_length=255)] | None = None
+    # 3D 가상 장면 사진(simulation)만 쓴다. 현장 사진에는 넣지 않는다.
+    scenario_id: Identifier | None = None
+    scene_version: Identifier | None = None
 
     @model_validator(mode="after")
     def matching_capture_date(self):
         if (self.captured_at is not None and self.captured_date is not None
                 and self.captured_at.date() != self.captured_date):
             raise ValueError("capture date and UTC timestamp must match")
+        return self
+
+    @model_validator(mode="after")
+    def simulation_fields(self):
+        is_simulation = self.source_kind == "simulation"
+        if is_simulation and (self.scenario_id is None or self.scene_version is None):
+            raise ValueError("simulation photos need scenario_id and scene_version")
+        if is_simulation and self.camera_id is None:
+            raise ValueError("simulation photos need the GIS camera_id")
+        if not is_simulation and (self.scenario_id is not None or self.scene_version is not None):
+            raise ValueError("scenario_id and scene_version apply to simulation photos only")
+        if is_simulation and self.source_photo_ref is not None:
+            raise ValueError("simulation photos do not reference published photos")
         return self
 
 
@@ -88,9 +106,6 @@ def parse_metadata(raw: str, *, update: bool = False) -> PhotoMetadata:
         raise ApiError("malformed_request", "metadata에 유효한 JSON 객체가 필요합니다.") from None
     if not isinstance(value, dict):
         raise ApiError("malformed_request", "metadata에 JSON 객체가 필요합니다.")
-    if value.get("source_kind") == "simulation":
-        raise ApiError("invalid_input", "시뮬레이션 사진의 실험 manifest 등록은 아직 지원하지 않습니다.",
-                       fields={"metadata.source_kind": "현장 사진·저장 영상 프레임만 등록할 수 있습니다."})
     # 날짜만 기록할 때 숫자 timestamp나 datetime을 date로 조용히 변환하지 않는다.
     captured_date = value.get("captured_date")
     if captured_date is not None:
@@ -134,11 +149,15 @@ def _validate_camera(request: Request, camera_id: str | None) -> None:
                        fields={"metadata.camera_id": "CCTV 대장에 없는 ID입니다."})
 
 
-def _validate_dataset(request: Request) -> None:
-    # 09 §3.2: source_kind와 데이터셋 종류가 일치해야 한다. 이 버전은 현장 자료만 받는다.
-    if resolve_context(request).schema_name != "real":
-        raise ApiError("invalid_input", "현장 사진은 실제 데이터셋에 등록해야 합니다.",
-                       fields={"X-Dataset-Id": "시뮬레이션 사진 등록은 아직 지원하지 않습니다."})
+def _validate_dataset(request: Request, metadata: PhotoMetadata) -> None:
+    # 09 §3.2: source_kind와 데이터셋 종류가 일치해야 한다.
+    expected = "simulation" if metadata.source_kind == "simulation" else "real"
+    if resolve_context(request).schema_name != expected:
+        if expected == "real":
+            raise ApiError("invalid_input", "현장 사진은 실제 데이터셋에 등록해야 합니다.",
+                           fields={"X-Dataset-Id": "field_photo·saved_video_frame은 real입니다."})
+        raise ApiError("invalid_input", "가상 장면 사진은 simulation 데이터셋에 등록해 주세요.",
+                       fields={"X-Dataset-Id": "simulation 사진은 simulation입니다."})
 
 
 def _validate_source_ref(request: Request, metadata: PhotoMetadata) -> None:
@@ -211,14 +230,27 @@ def _prepare(request: Request, file: UploadFile, metadata: PhotoMetadata) -> Pre
 
 
 @write_router.post("/photos")
-def create_photo(request: Request, file: Annotated[UploadFile, File()], metadata: Annotated[str, Form()]):
+def create_photo(request: Request, file: Annotated[UploadFile, File()], metadata: Annotated[str, Form()],
+                 experiment_manifest: Annotated[UploadFile | None, File()] = None):
     body = parse_metadata(metadata)
-    _validate_dataset(request)
+    _validate_dataset(request, body)
     _validate_camera(request, body.camera_id)
     _validate_source_ref(request, body)
     prepared = _prepare(request, file, body)
     dimensions = _dimensions(request, prepared)
     context = resolve_context(request)
+    manifest = None
+    if body.source_kind == "simulation":
+        # 3D 저장 사진은 PNG와 실험 manifest(장면 버전·배치·카메라 조건·기대 결과)가 함께 온다.
+        if experiment_manifest is None:
+            raise ApiError("invalid_input", "가상 장면 사진에는 experiment_manifest 파일이 필요합니다.",
+                           fields={"experiment_manifest": "JSON 파일을 함께 올려 주세요."})
+        if prepared.media_type != "image/png":
+            raise ApiError("unsupported_media_type", "3D 저장 사진은 PNG여야 합니다.")
+        manifest = get_object_storage(request).prepare_manifest(context, experiment_manifest.file)
+    elif experiment_manifest is not None:
+        raise ApiError("invalid_input", "실험 manifest는 가상 장면 사진에만 붙입니다.",
+                       fields={"experiment_manifest": "현장 사진에는 보내지 않습니다."})
 
     def save(tx: ScopedTransaction, writer: ObjectWriter) -> StoredResponse:
         if body.source_photo_ref is not None:
@@ -234,12 +266,17 @@ def create_photo(request: Request, file: Annotated[UploadFile, File()], metadata
         row = {**body.model_dump(), **_file_values(writer.put("file"), dimensions, now),
                "id": f"photo-{uuid.uuid4().hex}", "version": 1, "reference_width_m": width,
                "received_at": now, "updated_at": now,
-               "created_by": context.actor_id, "updated_by": context.actor_id}
+               "created_by": context.actor_id, "updated_by": context.actor_id,
+               "experiment_manifest_key": writer.put("experiment_manifest").object_key
+               if manifest is not None else None}
         insert_photo(tx, row)
         return StoredResponse(201, public_photo(row), row["id"])
 
+    objects = {"file": prepared}
+    if manifest is not None:
+        objects["experiment_manifest"] = manifest
     result = execute_idempotent_with_objects(request, payload=body.model_dump(mode="json"),
-                                             objects={"file": prepared}, action=save)
+                                             objects=objects, action=save)
     return JSONResponse(result.body, status_code=result.status_code)
 
 
@@ -248,7 +285,7 @@ def replace_photo(request: Request, photo_id: str, metadata: Annotated[str, Form
                   file: Annotated[UploadFile | None, File()] = None):
     body = parse_metadata(metadata, update=True)
     assert isinstance(body, PhotoUpdateMetadata)
-    _validate_dataset(request)
+    _validate_dataset(request, body)
     _validate_camera(request, body.camera_id)
     _validate_source_ref(request, body)
     prepared = _prepare(request, file, body) if file is not None else None
@@ -269,7 +306,15 @@ def replace_photo(request: Request, photo_id: str, metadata: Annotated[str, Form
             raise ApiError("invalid_input", "비식별 확인 정보를 바꾸려면 사진 파일을 함께 올려 주세요.")
         width = _road_width(tx, body.road_segment_id)
         now = datetime.now(UTC)
-        row = {**previous, **body.model_dump(exclude={"expected_version", "source_photo_ref"}),
+        updates = body.model_dump(exclude={"expected_version", "source_photo_ref"})
+        if previous["source_kind"] != body.source_kind:
+            raise ApiError("invalid_input", "사진의 출처 종류(source_kind)는 바꿀 수 없습니다.")
+        if body.source_kind == "simulation":
+            # 3D 사진의 시나리오·장면 버전·manifest는 등록 때 고정한다.
+            for name in ("scenario_id", "scene_version"):
+                if updates[name] != previous[name]:
+                    raise ApiError("invalid_input", "3D 사진의 시나리오·장면 버전은 바꿀 수 없습니다.")
+        row = {**previous, **updates,
                "version": previous["version"] + 1, "updated_at": now,
                "updated_by": context.actor_id, "reference_width_m": width}
         if writer is not None:

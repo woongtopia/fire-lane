@@ -353,6 +353,7 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
       const entry = entries.get(big.dataset.reviewRoad);
       const item = entry?.photos.find(p => p.photo.url === big.dataset.reviewOpen);
       if(item) photos.openSite(item.group.siteId,{photoUrls:entry.photos.map(p => p.photo.url),
+        preferredPhotoUrl:item.photo.url,
         scopeLabel:`추천 경로 노랑 구간 · ${displayRoadName(entry.label)} 연결 사진`});
       return;
     }

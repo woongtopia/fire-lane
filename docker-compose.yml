@@ -96,6 +96,9 @@ services:
       - --idempotency-wait-ms
       # 미설정이면 API 시작 시 오류. web/db만 실행하는 명령은 유지한다.
       - "${FIRELANE_API_IDEMPOTENCY_WAIT_MS:-}"
+      # 3D 사진의 camera_id를 대조할 CCTV 대장. infra/api/Dockerfile이 이미지에 복사한다(DECISIONS §347).
+      - --photo-camera-catalog
+      - /app/web/data/cctv.geojson
     secrets:
       - postgres_api_password
       - api_tokens

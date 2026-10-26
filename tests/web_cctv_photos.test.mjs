@@ -15,7 +15,7 @@ const groups = [{siteId:siteA,label:"합성 골목 입구",address:"검수용 �
   {filename:"south.jpg",label:"남쪽",capturedAt:null,url:"./assets/demo/cctv/south.jpg"},
 ]},{siteId:siteB,label:"합성 빈 지점",photos:[]}];
 
-function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=false,selectedIconUrl,getPhotoRoad,onPhotoChange,onClose}={}){
+function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=false,selectedIconUrl,getPhotoRoad,onPhotoChange,onClose,management}={}){
   const dom = new JSDOM('<!doctype html><body><button id="map-focus">지도</button><button id="map-other">다른 지도 도구</button></body>',{url});
   globalThis.document = dom.window.document;
   dom.window.HTMLDialogElement.prototype.showModal = () => assert.fail("사진창은 지도를 막는 모달로 열지 않는다");
@@ -28,7 +28,7 @@ function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=fa
   const viewer = createCctvPhotoViewer({groups:records,selectedIconUrl,getPhotoRoad,onPhotoChange:onPhotoChange && ((group,photo) => {
     assert.equal(document.querySelector("dialog").open,true,"사진 변경 통지는 팝업이 열린 뒤 전달해 지도 배치에 크기를 사용할 수 있다");
     onPhotoChange(group,photo);
-  }),onClose});
+  }),onClose,management});
   viewer.init();
   const find = selector => document.querySelector(selector);
   const open = (id=siteA,spec="m-cctv") => viewer.open({spec:{id:spec},properties:{cctv_site_id:id}});
@@ -155,6 +155,55 @@ test("빈 경로 사진 범위·다른 CCTV 사진은 fallback하지 않고 닫�
   assert.deepEqual(closed,[group.siteId]);
   ui.viewer.close();
   assert.deepEqual(closed,[group.siteId],"중복 닫기는 지점 해제를 중복 통지하지 않는다");
+});
+
+test("빈 경로 CCTV에 저장한 사진을 바로 표시하고 다른 지점과 범위 밖 사진은 섞지 않는다",t=>{
+  const ui=setup(t,{management:{onSave:async()=>({ok:true})}});
+  const context={spec:{id:"m-cctv"},properties:{cctv_site_id:siteB}};
+  assert.equal(ui.viewer.open(context,{photoUrls:[],scopeLabel:"추천 경로 · 연결 사진 없음"}),true);
+  assert.equal(ui.find(".cctv-photo-image"),null);
+  const added={photoId:"saved-b",url:"./saved-b.jpg",label:"새 남쪽"};
+  const other={photoId:"saved-a",url:"./saved-a.jpg",label:"다른 지점"};
+  const refreshed=[{...groups[0],photos:[...groups[0].photos,other]},
+    {...groups[1],photos:[{photoId:"unrelated-b",url:"./unrelated-b.jpg",label:"다른 도로"},added]}];
+  ui.viewer.updateGroups(refreshed,{preferredPhotoId:other.photoId,siteId:siteA});
+  assert.equal(ui.find(".cctv-photo-image"),null,"다른 지점의 저장은 빈 범위를 넓히지 않는다");
+  ui.viewer.updateGroups(refreshed,{preferredPhotoId:added.photoId,siteId:siteB});
+  assert.equal(ui.viewer.getSelection().photo.photoId,added.photoId);
+  assert.equal(ui.find(".cctv-photo-image").src,"http://localhost:8000/saved-b.jpg");
+  assert.equal(ui.find(".cctv-photo-navigation select").options.length,1,"저장한 사진만 추가하고 기존의 다른 도로 사진은 제외한다");
+  ui.viewer.updateGroups(refreshed);
+  assert.equal(ui.viewer.getSelection().photo.photoId,added.photoId,"후속 목록 조회에도 새 사진을 유지한다");
+  ui.find('[data-photo-step="1"]').click();
+  assert.equal(ui.viewer.getSelection().photo.photoId,added.photoId,"다른 CCTV 사진으로 넘어가지 않는다");
+  ui.viewer.open(context,{photoUrls:[]});
+  assert.equal(ui.find(".cctv-photo-image"),null,"다른 빈 경로를 열면 이전 저장 사진 범위를 재사용하지 않는다");
+});
+
+test("범위를 지정한 사진창에 저장하면 원래 사진과 새 사진만 유지한다",t=>{
+  const ui=setup(t,{management:{onSave:async()=>({ok:true})}});
+  const context={spec:{id:"m-cctv"},properties:{cctv_site_id:siteA}};
+  ui.viewer.open(context,{photoUrls:[groups[0].photos[0].url]});
+  const added={photoId:"saved-a",url:"./saved-a.jpg",label:"새 동쪽"};
+  ui.viewer.updateGroups([{...groups[0],photos:[...groups[0].photos,added]},groups[1]],
+    {preferredPhotoId:added.photoId,siteId:siteA});
+  assert.equal(ui.find(".cctv-photo-navigation select").options.length,2);
+  assert.equal(ui.viewer.getSelection().photo.photoId,added.photoId);
+  ui.find('[data-photo-step="1"]').click();
+  assert.equal(ui.viewer.getSelection().photo.url,groups[0].photos[0].url);
+  ui.find('[data-photo-step="1"]').click();
+  assert.equal(ui.viewer.getSelection().photo.photoId,added.photoId,"원래 제외된 남쪽 사진은 계속 제외한다");
+});
+
+test("초기 선택 사진은 지정 CCTV와 허용된 범위 안에서만 고른다",t=>{
+  const records=[groups[0],{...groups[1],photos:[{url:"./other-site.jpg",label:"타 지점"}]}];
+  const ui=setup(t,{records});
+  const context={spec:{id:"m-cctv"},properties:{cctv_site_id:siteA}};
+  const photoUrls=[groups[0].photos[0].url,"./other-site.jpg"];
+  for(const preferredPhotoUrl of [groups[0].photos[1].url,"./other-site.jpg"]){
+    assert.equal(ui.viewer.open(context,{photoUrls,preferredPhotoUrl}),true);
+    assert.equal(ui.viewer.getSelection().photo.url,groups[0].photos[0].url);
+  }
 });
 
 test("등록된 CCTV만 열고 사이트 ID·파일 선택 UI를 표시하지 않는다",t => {

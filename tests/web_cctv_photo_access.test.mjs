@@ -48,3 +48,15 @@ test("모드 조회의 시간 제한은 헤더뿐 아니라 지연되는 본문�
   await assert.rejects(pending,{name:"AbortError"});
   assert.deepEqual(await access.list("camera"),["photo"]);
 });
+
+test("공유 프록시 dataset과 직접 API의 탭 토큰 인증을 구분한다",async t=>{
+  const seen=[],requests=[];
+  for(const proxy of [true,false]){
+    const access=createCctvPhotoAccess({fetchImpl:async()=>proxy ? Response.json({mode:"shared",dataset:"simulation"}) : new Response(null,{status:404}),
+      createShared:options=>{seen.push(options);return {...fakeApi(),listAll:async()=>[]};},
+      request:async(path,options)=>{requests.push(options);return {};}});
+    t.after(()=>access.destroy());await access.readWidths("/roads/status",{serverSession:true});
+    assert.equal(requests.at(-1).serverSession,proxy);assert.equal(seen.at(-1).serverSession,proxy);
+    assert.equal(seen.at(-1).dataset,proxy ? "simulation" : null);
+  }
+});

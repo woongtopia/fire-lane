@@ -15,6 +15,8 @@
 /docs/DECISIONS.md          @diyon13  # !strict
 /docs/ROI_PROGRESS.md       @diyon13
 /docs/PRD.md                @diyon13
+# 2026-10-26 전달 문서(outputs/)는 범위 정리·현황 갱신을 재웅이 맡으므로 폴더 전체를 재웅 담당으로 명시한다(개별 파일 줄은 유지).
+/outputs/                   @diyon13
 /outputs/02_요구사항정의서.md @diyon13
 /outputs/03_데이터베이스설계서.md @diyon13
 /outputs/05_시스템및연동설계서.md @diyon13
@@ -128,3 +130,17 @@
 /web/js/ui/route.js          @marscoolcat
 /web/js/route-junctions.js    @marscoolcat
 /tests/web_route*.test.mjs   @marscoolcat  # !strict
+
+# 2026-10-24 파트 연결 한 장(CONNECT)과 인프라 CI·문서 구조 검사·개발 지도 배포 도구는 재웅 담당(DECISIONS §344·§345).
+# CCTV 분석 UI 자료는 UI 담당(가연·지혜). 포괄 * 규칙만으로 새 경로의 승인 범위를 판단하지 않는다.
+/docs/CONNECT.md            @diyon13
+/tests/test_guards.py       @diyon13  # !strict
+/tests/test_pr_conflict_workflow.py @diyon13  # !strict
+/tests/test_reproducibility.py @diyon13  # !strict
+/tests/test_stage_dev_pages.py @diyon13  # !strict
+/tools/ship.py              @diyon13  # !strict
+/tools/stage_dev_pages.py   @diyon13  # !strict
+/web/cctv-analysis-regions.json @marscoolcat @gayeoniii
+
+# 2026-10-26 AI 도구 작업 지침(.claude/)은 실험 기록 절차를 담으므로 재웅 담당(DECISIONS §346 뒤 실험 기록 agent).
+/.claude/                   @diyon13

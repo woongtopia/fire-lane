@@ -541,13 +541,15 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     }
   }
 
-  function open({spec,properties}={},{photoUrls=null,scopeLabel=""}={}){
+  function open({spec,properties}={},{photoUrls=null,preferredPhotoUrl=null,scopeLabel=""}={}){
     const group = spec?.id === "m-cctv" && bySite.get(properties?.cctv_site_id);
     if(!group || destroyed) return false;
     if(photoUrls !== null && !Array.isArray(photoUrls)) return false;
     const allowed = photoUrls === null ? null : new Set(photoUrls);
     const nextGallery = allowed ? allPhotos.filter(entry => inPhotoScope(entry.photo,allowed)) : allPhotos;
-    const nextIndex = nextGallery.findIndex(entry => entry.group === group);
+    let nextIndex = typeof preferredPhotoUrl !== "string" ? -1 : nextGallery.findIndex(entry =>
+      entry.group === group && matchesPhotoUrl(entry.photo,preferredPhotoUrl));
+    if(nextIndex < 0) nextIndex = nextGallery.findIndex(entry => entry.group === group);
     // 경로에 사진이 없으면 같은 CCTV의 다른 도로 사진으로 대신하지 않는다.
     if(allowed && nextIndex < 0 && !management) return false;
     init();
@@ -601,6 +603,11 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     if(!dialog?.open || !currentSite)return;
     const group=bySite.get(currentSite);
     if(!group){close();return;}
+    // 저장을 마친 현재 지점의 사진만 기존 범위에 추가한다. 다른 지점의 갱신은 범위를 넓히지 않는다.
+    if(management && allowedUrls && preferredPhotoId && siteId===currentSite){
+      const saved=group.photos?.find(photo=>photo.photoId===preferredPhotoId);
+      if(saved?.url)allowedUrls.add(saved.url);
+    }
     gallery=allowedUrls ? allPhotos.filter(entry=>inPhotoScope(entry.photo,allowedUrls)) : allPhotos;
     photoIndex=gallery.findIndex(entry=>entry.group.siteId===currentSite &&
       (preferredPhotoId && siteId===currentSite ? entry.photo.photoId===preferredPhotoId

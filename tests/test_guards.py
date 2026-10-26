@@ -2370,3 +2370,47 @@ def test_repo_files_are_written_with_an_explicit_newline():
         f"저장소 파일을 개행 명시 없이 쓴다. {len(bad)}곳\n" + "\n".join(bad)
         + '\n\n  `newline=""` 을 붙인다. Windows 에서 조용히 CRLF 가 되고\n'
           "  CI(리눅스)는 그것을 재현하지 못한다.")
+
+
+def test_ci_checks_one_push_once():
+    """파트 push 한 번에 contract 가 두 번 돌지 않는가.
+
+    ★ 2026-10-23. contract 의 push 트리거가 `part/**`·`feat/**` 를 보고
+      pull_request 트리거도 같은 브랜치의 PR 을 봤다. MASTER §12 흐름대로
+      dev 대상 PR 을 열어 두고 파트에 push 하면 **같은 커밋을 push 와
+      synchronize 로 두 번** 검사했고(무거운 잡 넷), 조직의 Actions 월
+      2,000분이 소진됐다는 보고가 있었다(DECISIONS §342).
+
+      검사를 끄는 것이 아니다. dev 로 올라가는 코드는 전부 PR 을 거치므로
+      pull_request 한 번이 검사 범위를 덮는다. push 는 PR 이 없는 main·dev
+      만 본다 — dev push 의 성공 기록은 dev-pages 가 읽는다.
+
+    ★ 연달아 push 하면 이전 PR 실행은 취소한다. main·dev push 는 취소하지
+      않는다 — 성공 기록이 배포 조건이라 빠진 커밋이 생기면 안 된다.
+    """
+    import re
+
+    def trigger(txt, kind):
+        body = "\n".join(x for x in txt.splitlines()
+                         if not x.lstrip().startswith("#"))
+        m = re.search(rf"{kind}:\s*\n\s*branches:\s*\[([^\]]+)\]", body)
+        assert m, f"{kind} 트리거의 branches 를 못 찾았다"
+        return {b.strip().strip("\"'") for b in m.group(1).split(",")}
+
+    ci = (ROOT / ".github/workflows/contract.yml").read_text(encoding="utf-8")
+    assert trigger(ci, "push") == {"main", "dev"}, (
+        "contract 의 push 트리거는 main·dev 만 본다. 파트·feat 는 PR 에서 검사한다.")
+    assert {"main", "dev", "part/**", "feat/**"} <= trigger(ci, "pull_request"), (
+        "pull_request 트리거가 파트·feat 를 안 보면 검사 없이 dev 에 올라간다.")
+
+    m = re.search(r"^concurrency:\n((?:[ \t]+.*\n?)+)", ci, re.M)
+    assert m, "contract.yml 에 워크플로 수준 concurrency 가 없다"
+    block = m.group(1)
+    assert "github.ref" in block, (
+        "concurrency group 이 ref 별이어야 같은 PR 의 실행만 취소한다")
+    assert "github.event_name == 'pull_request'" in block, (
+        "cancel-in-progress 는 pull_request 에만 — main·dev push 는 취소하지 않는다")
+
+    conflict = (ROOT / ".github/workflows/pr-conflict.yml").read_text(encoding="utf-8")
+    assert trigger(conflict, "push") == {"main", "dev"}, (
+        "충돌 기록의 push 는 PR base 가 움직이는 main·dev 만 본다.")

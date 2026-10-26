@@ -38,7 +38,7 @@ from firelane_api.navigation_db import (
     RouteRecovery,
 )
 from firelane_api.navigation_service import NavigationService
-from firelane_api.photo_analysis import PhotoAnalysisService, ProcessPhotoWidthEngine
+from firelane_api.photo_analysis_service import PhotoAnalysisService
 from firelane_api.reads import PostgresReadExecutor
 from firelane_api.storage import StorageUnavailable
 from firelane_api.storage_config import load_object_storage
@@ -161,15 +161,8 @@ def serve(app, host: str, port: int) -> None:
     recovery = getattr(getattr(app, "state", None), "route_recovery", None)
     if recovery is not None:
         recovery.start()
-    photo_analysis = getattr(getattr(app, "state", None), "photo_analysis_service", None)
-    if photo_analysis is not None:
-        photo_analysis.start()
     config = uvicorn.Config(app, host=host, port=port, access_log=False)
-    try:
-        uvicorn.Server(config).run(sockets=[sock])
-    finally:
-        if photo_analysis is not None:
-            photo_analysis.close()
+    uvicorn.Server(config).run(sockets=[sock])
 
 
 def _startup_failure(parser: argparse.ArgumentParser, stage: str, detail: str | None = None) -> None:
@@ -273,7 +266,12 @@ def main(argv: list[str] | None = None) -> int:
             routes = PostgresNavigationRepository(factory, storage)
             navigation = NavigationService(PostgresNavigationSource(factory), routes)
             recovery = RouteRecovery(navigation, routes)
-            photo_analysis = PhotoAnalysisService(factory, storage, engine=ProcessPhotoWidthEngine())
+            # 09 §3.3 분석 작업(#328). 모델 폴더가 없으면 접수는 받되 실행은 준비 안 됨으로 남는다.
+            photo_analysis = PhotoAnalysisService(
+                factory, storage,
+                model_dir=Path(os.environ["FIRE_LANE_SEGFORMER_MODEL"])
+                if os.environ.get("FIRE_LANE_SEGFORMER_MODEL") else None,
+            )
         app = create_app(
             token_registry=registry,
             health_service=HealthService(probes),

@@ -19,10 +19,11 @@ _ID = r"[A-Za-z0-9_-]{1,128}"
 _ROUTES = (
     (re.compile(r"/api/v1/photos"), frozenset({"GET", "POST"})),
     (re.compile(rf"/api/v1/photos/{_ID}"), frozenset({"GET", "PUT"})),
-    (re.compile(rf"/api/v1/photos/{_ID}/(?:content|analysis)"), frozenset({"GET"})),
-    (re.compile(rf"/api/v1/photos/{_ID}/analyze"), frozenset({"POST"})),
-    (re.compile(rf"/api/v1/photo-analysis-jobs/{_ID}"), frozenset({"GET"})),
-    (re.compile(r"/api/v1/photo-road-widths"), frozenset({"GET"})),
+    (re.compile(rf"/api/v1/photos/{_ID}/content"), frozenset({"GET"})),
+    (re.compile(r"/api/v1/analysis-jobs"), frozenset({"POST"})),
+    (re.compile(rf"/api/v1/analysis-jobs/{_ID}"), frozenset({"GET"})),
+    (re.compile(r"/api/v1/roads/status"), frozenset({"GET"})),
+    (re.compile(r"/api/v1/catalog"), frozenset({"GET"})),
 )
 _RESPONSE_TYPES = frozenset({"application/json", "image/jpeg", "image/png", "image/webp"})
 

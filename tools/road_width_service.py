@@ -151,7 +151,7 @@ def analyze_photo_bytes(data, reference, segmentation, run_worker, *, node=None,
                         obstacle_analyzer=None):
     """Use the existing segmentation/ROI algorithm for immutable registered bytes.
 
-    Both the local demo and the DB-backed worker call this function. The complete
+    The registered local photo service calls this function. The complete
     photo-width.v2 evidence is returned before any vehicle-specific deduction.
     Registered assets require their configured obstacle analyzer; its failures
     propagate instead of falling back to segmentation-only measurements.

@@ -5,6 +5,7 @@ import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import test from "node:test";
 import vm from "node:vm";
+import {createCctvPhotoViewer} from "../web/js/ui/cctv-photos.js";
 
 // 폭 판정 라벨 정본(width-policy.js)이 CONFIG를 읽으므로 실제 설정 파일을 먼저 올린다.
 globalThis.CONFIG = vm.runInNewContext(
@@ -219,7 +220,34 @@ test("Esc는 창 안에 초점이 있을 때만 닫고 크게 보기는 기존 �
   ui.popup.open();
   ui.click(ui.card("road-a").querySelector('[data-review-open="./a-south.jpg"]'));
   assert.deepEqual(ui.support.opened,[{siteId:"site-a",photoUrls:["./a-north.jpg","./a-south.jpg"],
+    preferredPhotoUrl:"./a-south.jpg",
     scopeLabel:"추천 경로 노랑 구간 · road-a번길 연결 사진"}]);
+});
+
+test("남쪽 사진의 크게 보기는 실제 사진창의 남쪽 사진과 판단 근거를 선택한다",async t=>{
+  let viewer;
+  t.after(()=>viewer?.destroy());
+  const ui=setup(t);
+  viewer=createCctvPhotoViewer({groups,review:ui.review,
+    getPhotoRoad:photo=>({status:"ready",roadId:roadLinks.get(photo.url),label:"합성 도로"})});
+  ui.support.openSite=(siteId,options)=>viewer.open(
+    {spec:{id:"m-cctv"},properties:{cctv_site_id:siteId}},options);
+  ui.popup.setRoute(result(feature("road-a","needs_cv")),"od-1");
+  ui.click(ui.card("road-a").querySelector('[data-review-open="./a-south.jpg"]'));
+  assert.equal(viewer.getSelection().photo.url,"./a-south.jpg");
+  const photoDialog=ui.find(".cctv-photo-dialog");
+  const image=photoDialog.querySelector(".cctv-photo-image");
+  assert.equal(image.src,"https://example.test/a-south.jpg");
+  assert.equal(photoDialog.querySelector(".cctv-photo-direction").textContent,"남쪽");
+  assert.equal(photoDialog.querySelector("select").options.length,2,"다른 도로의 B 지점은 범위에 넣지 않는다");
+  image.dispatchEvent(new ui.window.Event("load"));
+  const decision=photoDialog.querySelector('input[value="impassable"]');
+  decision.checked=true;
+  decision.dispatchEvent(new ui.window.Event("change",{bubbles:true}));
+  await flush();
+  assert.deepEqual(ui.review.saves,[{photoUrl:"./a-south.jpg",roadId:"road-a",status:"ready",decision:"impassable"}]);
+  photoDialog.querySelector('[data-photo-step="1"]').click();
+  assert.equal(viewer.getSelection().photo.url,"./a-north.jpg","다음 사진도 원래 도로 범위 안에서 순환한다");
 });
 
 test("사진 자료가 늦게 오면 현재 목록에 사진을 붙이고 공유 사진은 blob 원본으로 표시한다",async t => {

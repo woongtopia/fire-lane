@@ -4,8 +4,10 @@
 #
 # 브랜치 운영과 원격 적용 상태의 정본은 MASTER §12다.
 # nav·roi·3d·infra는 각 담당자만 자기 파트에 직접 push한다.
-# 직접 push 허용과 CI 실행 여부는 별개이므로
-# part/** 트리거는 네 파트 모두에 유지한다.
+# push 트리거는 main·dev만 본다. part/**·feat/** 는 dev 대상 PR(Draft 포함)의
+# pull_request 트리거에서 검사한다. 2026-10-23까지는 push와 PR 양쪽에 걸려
+# PR이 열린 파트 push 한 번에 같은 커밋을 두 번 검사했고, 조직의 Actions
+# 월 2,000분을 두 배 속도로 썼다(DECISIONS §342). 검사를 끄는 것이 아니라 중복을 뺀다.
 #
 # contract-shared: 전 경로의 공통 검사.
 # contract-strict: CODEOWNERS의 # !strict 태그가 붙은 경로의 엄격 검사.
@@ -23,9 +25,15 @@ permissions:
   pull-requests: write
   issues: read
 
+# ★ 같은 PR에 연달아 push하면 이전 실행을 취소한다. main·dev push는
+#   dev-pages가 성공 기록을 읽으므로 취소하지 않고 순서대로 돈다.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 on:
   push:
-    branches: [main, dev, 'part/**', 'feat/**']
+    branches: [main, dev]
   pull_request:
     branches: [main, dev, 'part/**', 'feat/**']
     # ★ edited 가 없으면 본문을 고쳐도 검사가 다시 돌지 않는다.
@@ -186,7 +194,7 @@ jobs:
         run: node --test tests/web_api_client.test.mjs
 
       - name: CCTV 사진 저장·로컬 분석 연결 회귀
-        run: node --test tests/web_cctv_photo_api.test.mjs tests/web_cctv_photo_local.test.mjs tests/web_cctv_photo_access.test.mjs tests/web_cctv_photo_editor.test.mjs tests/web_shared_photo_widths.test.mjs tests/web_original_cctv_entry.test.mjs
+        run: node --test tests/web_cctv_photo_api.test.mjs tests/web_cctv_photo_local.test.mjs tests/web_cctv_photo_access.test.mjs tests/web_cctv_photo_editor.test.mjs tests/web_shared_photo_widths.test.mjs tests/web_original_cctv_entry.test.mjs tests/web_vehicle_assessment.test.mjs
 
       - name: 사진 통행 판단 임시 저장·경로 회귀
         run: node --test tests/web_manual_judgments.test.mjs tests/web_photo_review.test.mjs tests/web_photo_judgment_ui.test.mjs tests/web_manual_review_routing.test.mjs tests/web_route_review.test.mjs
@@ -262,7 +270,7 @@ jobs:
           FIRELANE_API_TEST_ADMIN_DSN: postgresql://firelane_admin:synthetic-ci-admin-only@127.0.0.1:5432/firelane_api_test_ci
           FIRELANE_API_TEST_API_DSN: postgresql://firelane_api:synthetic-ci-api-only@127.0.0.1:5432/firelane_api_test_ci
           FIRELANE_API_TEST_READONLY_DSN: postgresql://firelane_readonly:synthetic-ci-readonly-only@127.0.0.1:5432/firelane_api_test_ci
-        run: uv run pytest tests/test_api_postgres.py -q
+        run: uv run pytest tests/test_api_postgres.py tests/test_api_photos_postgres.py tests/test_api_photo_analysis.py tests/test_api_navigation_photo_db.py -q
 
   # ── CODEOWNERS의 !strict 경로. 소유자 수와는 별개다 ──────────
   contract-strict:

@@ -17,6 +17,7 @@ PHOTO_COLUMNS = (
     "object_version_id", "media_type", "size_bytes", "sha256", "image_width", "image_height",
     "image_orientation", "reference_width_m", "masking_status", "privacy_review_ref",
     "storage_status", "retention_until", "source_photo_ref",
+    "scenario_id", "scene_version", "experiment_manifest_key",
 )
 
 
@@ -77,7 +78,7 @@ def photo_ref(row: dict[str, Any]) -> StoredObjectRef:
 
 
 def public_photo(row: dict[str, Any]) -> dict[str, Any]:
-    hidden = {"object_key", "object_version_id", "created_by", "updated_by"}
+    hidden = {"object_key", "object_version_id", "created_by", "updated_by", "experiment_manifest_key"}
     result = {name: row[name] for name in PHOTO_COLUMNS if name not in hidden}
     for name, value in result.items():
         if isinstance(value, datetime):
@@ -85,5 +86,6 @@ def public_photo(row: dict[str, Any]) -> dict[str, Any]:
         elif isinstance(value, date):
             result[name] = value.isoformat()
     result["photo_id"] = row["id"]
+    result["has_experiment_manifest"] = row["experiment_manifest_key"] is not None
     result["content_path"] = f"/api/v1/photos/{row['id']}/content?version={row['version']}"
     return result

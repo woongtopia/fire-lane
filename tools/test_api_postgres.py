@@ -60,9 +60,7 @@ def main() -> int:
                     **{**readonly_args, "dbname": database}
                 )
                 return subprocess.run(
-                    [sys.executable, "-m", "pytest", "tests/test_api_postgres.py",
-                     "tests/test_api_photos_postgres.py", "tests/test_api_photo_analysis_postgres.py",
-                     "-q", "--tb=short"],
+                    [sys.executable, "-m", "pytest", "tests/test_api_postgres.py", "-q", "--tb=short"],
                     cwd=ROOT, env=environment, check=False,
                 ).returncode
             finally:

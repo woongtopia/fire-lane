@@ -11,13 +11,14 @@ import { roadWidths, stopRoadWidthsOnPageHide } from "./demo/road-widths.js";
 import { createPhotoReview } from "./demo/photo-review.js";
 import { createMapAssessment } from "./ui/map-assessment.js";
 import { cctvPhotoAccess } from "./ui/cctv-photo-access.js";
+import { mountTokenForm } from "./api-client.js";
 
 const nearbyCctvs = () => ({cctvFeatures:S.DATA.cctv?.features,
   radiusM:CONFIG.markers.find(spec => spec.data === "cctv")?.cover?.radius});
 const sharedPhotoApi = cctvPhotoAccess;
 const manualReview = createPhotoReview({photoStore:roadWidths,getFeatures:() => S.DATA.segRaw || [],fetchImpl:sharedPhotoApi.fetchEvidence});
 const photos = createCctvPhotoSupport({analysis:true,autoFocus:true,focusMode:"location",review:manualReview,getCctvIconUrl,
-  sharedApi:sharedPhotoApi,onAnalysisChange:()=>void roadWidths.refreshShared(),
+  sharedApi:sharedPhotoApi,onAnalysisChange:event=>{roadWidths.noteAnalysis?.(event);void roadWidths.refreshShared();},
   getNearbyRoads:() => ({features:S.DATA.segRaw,radiusM:nearbyCctvs().radiusM})});
 let assessment = null, routing = null;
 await startMap({
@@ -35,6 +36,20 @@ await startMap({
   onMarkerClick:photos.onMarkerClick,
 });
 photos.attachToMap(S.map);
+const unsubscribeSharedPhotos=roadWidths.subscribe?.(()=>void photos.refreshSharedPhotos?.({reset:false}));
+if(sharedPhotoApi.connection)void sharedPhotoApi.connection().then(settings=>{
+  if(settings.mode==="shared" && !settings.serverSession){
+    const host=document.getElementById("veh");
+    if(host){
+      const connection=document.createElement("section");connection.setAttribute("aria-label","공통 사진 API 연결");
+      host.after(connection);
+      mountTokenForm(connection,{onChange:()=>{
+        sharedPhotoApi.reset();void photos.refreshSharedPhotos();void roadWidths.refreshShared({reset:true});
+      }});
+    }
+  }
+  return photos.ready.then(()=>photos.refreshSharedPhotos());
+}).catch(()=>{}); // 사진창·폭 상태가 연결 실패를 표시하며 지도 부팅은 계속한다.
 const evidenceButton=document.getElementById("photo-analysis");
 void photos.ready.then(()=>{
   if(!evidenceButton) return;
@@ -47,6 +62,7 @@ void photos.ready.then(()=>{
 
 window.addEventListener("pagehide", stopRoadWidthsOnPageHide);
 S.map.on("remove", () => {
+  unsubscribeSharedPhotos?.();
   roadWidths.stop();
   manualReview.destroy();
   window.removeEventListener("pagehide", stopRoadWidthsOnPageHide);

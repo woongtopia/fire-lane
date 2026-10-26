@@ -95,8 +95,8 @@ def request(server, method="GET", path="/api/v1/photos", *, body=None, headers=N
     ("GET", "/api/v1/photos?camera_id=CCTV-synthetic&cursor=page%2B2"),
     ("POST", "/api/v1/photos"), ("GET", "/api/v1/photos/photo-1"),
     ("PUT", "/api/v1/photos/photo-1"), ("GET", "/api/v1/photos/photo-1/content?version=2"),
-    ("POST", "/api/v1/photos/photo-1/analyze"), ("GET", "/api/v1/photos/photo-1/analysis"),
-    ("GET", "/api/v1/photo-analysis-jobs/job-1"), ("GET", "/api/v1/photo-road-widths"),
+    ("POST", "/api/v1/analysis-jobs"), ("GET", "/api/v1/analysis-jobs/job-1"),
+    ("GET", "/api/v1/roads/status?vehicle_profile_id=vehicle-test"), ("GET", "/api/v1/catalog"),
 ])
 def test_allowed_routes_use_only_server_credentials(bridge, backend, method, path):
     status, headers, body = request(bridge, method, path, headers={
@@ -140,6 +140,8 @@ def test_local_request_boundary_precedes_upstream(bridge, backend, method, heade
 
 
 @pytest.mark.parametrize("path", [
+    "/api/v1/photos/photo-1/analyze", "/api/v1/photos/photo-1/analysis",
+    "/api/v1/photo-analysis-jobs/job-1", "/api/v1/photo-road-widths",
     "/api/v1/tokens", "/api/v1/photos/../tokens", "/api/v1/photos/%2e%2e/tokens",
     "/api/v1/%70hotos", "/api/v1/photos/%252e%252e", "/api/v1/photos//content",
     "/api/v1/photos/photo-1/", "/api/v1/photos/photo-1%2fcontent",
@@ -156,7 +158,7 @@ def test_noncanonical_or_unlisted_targets_are_never_forwarded(bridge, backend, p
 @pytest.mark.parametrize(("method", "path"), [
     ("DELETE", "/api/v1/photos/photo-1"), ("PATCH", "/api/v1/photos/photo-1"),
     ("OPTIONS", "/api/v1/photos"), ("HEAD", "/api/v1/photos"),
-    ("PUT", "/api/v1/photos"), ("POST", "/api/v1/photo-road-widths"),
+    ("PUT", "/api/v1/photos"), ("POST", "/api/v1/roads/status"),
 ])
 def test_method_allowlist_is_enforced(bridge, backend, method, path):
     assert request(bridge, method, path)[0] == 405
@@ -230,9 +232,11 @@ def test_upstream_timeout_is_bounded(bridge, backend):
     assert status == 504 and json.loads(body)["error"]["code"] == "upstream_timeout"
 
 
-def test_photo_mode_reports_shared_configuration_without_upstream_request(bridge, backend):
+@pytest.mark.parametrize("dataset", ["real", "simulation"])
+def test_photo_mode_reports_shared_configuration_without_upstream_request(bridge, backend, dataset):
+    bridge.photo_api.dataset = dataset
     status, headers, body = request(bridge, path=serve.PHOTO_MODE_PATH)
-    assert status == 200 and json.loads(body) == {"mode": "shared"}
+    assert status == 200 and json.loads(body) == {"mode": "shared", "dataset": dataset}
     assert headers["Cache-Control"].startswith("no-store")
     assert "Access-Control-Allow-Origin" not in headers
     assert not backend.requests

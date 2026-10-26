@@ -2,16 +2,11 @@
 from __future__ import annotations
 
 import json
-import runpy
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
-from pathlib import Path
 
 import psycopg
 import pytest
-import sqlalchemy as sa
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from fastapi.testclient import TestClient
 from psycopg import sql
 
@@ -30,21 +25,13 @@ from tests.test_api_postgres import (
     pg_database,  # noqa: F401 — 공유 fixture는 이 모듈 범위에서 독립 DB 스키마를 만든다.
 )
 
-PHOTO_TABLES = ("photo_analysis_job", "photo_revision", "photo")
-PHOTO_MIGRATIONS = ("4e91a6b7c201_create_photo_tables.py", "6b7d9f30c2a1_photo_source_reference.py")
+# 통합 마이그레이션(DECISIONS §346)의 사진·분석 표. 공유 fixture(pg_database)가 이미 적용하므로
+# 여기서 다시 올리지 않고, FK 순서대로 비우기만 한다.
+PHOTO_TABLES = ("analysis_result", "analysis_job", "photo_revision", "photo")
 
 
 @pytest.fixture(scope="module")
 def photo_database(pg_database):  # noqa: F811
-    engine = sa.create_engine("postgresql+psycopg://",
-                              creator=lambda: psycopg.connect(pg_database.admin_dsn))
-    try:
-        with engine.begin() as connection, Operations.context(MigrationContext.configure(connection)):
-            for name in PHOTO_MIGRATIONS:
-                path = Path(__file__).resolve().parents[1] / "migrations/versions" / name
-                runpy.run_path(str(path))["upgrade"]()
-    finally:
-        engine.dispose()
     return pg_database
 
 

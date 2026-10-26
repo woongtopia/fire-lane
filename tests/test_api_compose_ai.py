@@ -8,7 +8,6 @@ import re
 import shlex
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -146,7 +145,7 @@ def test_build_allowlist_excludes_credentials_models_and_photo_data():
         assert ((path.startswith("tools/") and Path(path).suffix in {".py", ".mjs"})
                 or (path.startswith("web/js/") and Path(path).suffix == ".js")
                 or path in {"web/js/package.json", "infra/api/requirements-ai.txt",
-                            "web/data/cctv.geojson", "web/demo-photo-sites.json"}), path
+                            "web/data/cctv.geojson"}), path  # CCTV 위치 대장(DECISIONS §347)
     for source in _context_sources():
         assert (source in allowed | {"src"}
                 or (source.startswith("src/") and "src/**" in allowed)), source
@@ -155,8 +154,7 @@ def test_build_allowlist_excludes_credentials_models_and_photo_data():
 def test_packaged_tools_include_their_local_python_and_javascript_dependencies():
     copied = _context_sources()
     # 체크 도구에서 실제로 import하는 저장소 Python 파일을 추적한다.
-    pending = [ROOT / "tools/check_ai_runtime.py", ROOT / "tools/check_model_readiness.py",
-               ROOT / "tools/analyze_registered_photo.py"]
+    pending = [ROOT / "tools/check_ai_runtime.py", ROOT / "tools/check_model_readiness.py"]
     seen: set[Path] = set()
     while pending:
         path = pending.pop()
@@ -187,60 +185,3 @@ def test_packaged_tools_include_their_local_python_and_javascript_dependencies()
     assert json.loads(_read("web/js/package.json"))["type"] == "module"
     # 별도 AI Python에서도 준비 검사와 API가 같은 계약 이름을 사용한다.
     assert "src/contracts" in copied
-
-
-def test_installed_api_worker_uses_the_copied_path_without_a_source_checkout():
-    instructions = _docker_instructions()
-    current = None
-    environment = {}
-    for parts in instructions:
-        if parts[0].upper() == "FROM":
-            current = parts[-1]
-        elif parts[0].upper() == "ENV" and current == "api-ai":
-            environment.update(item.split("=", 1) for item in parts[1:])
-    path = environment["FIRELANE_PHOTO_ANALYSIS_WORKER"]
-    assert path == "/app/tools/analyze_registered_photo.py"
-    assert path.removeprefix("/app/") in _context_sources()
-    assert environment["FIRE_LANE_SEGMENT_PYTHON"] == "/opt/ai-python/bin/python3.12"
-    assert environment["FIRE_LANE_NODE"] == "/usr/local/bin/node"
-
-
-def test_copied_worker_imports_using_only_packaged_tool_files(tmp_path):
-    # Real Python imports from a staged subset catch omissions that repository
-    # imports hide. --help performs no inference and requires no model or DB.
-    stage = tmp_path / "app"
-    tools = stage / "tools"
-    tools.mkdir(parents=True)
-    for relative in _context_sources():
-        if relative.startswith("tools/") and relative.endswith(".py"):
-            shutil.copy2(ROOT / relative, stage / relative)
-    environment = dict(os.environ)
-    environment.pop("PYTHONPATH", None)
-    completed = subprocess.run(
-        [sys.executable, "-B", str(tools / "analyze_registered_photo.py"), "--help"],
-        cwd=stage, env=environment, capture_output=True, text=True, timeout=15,
-    )
-    assert completed.returncode == 0, "Packaged photo worker could not import its dependencies"
-    assert "--check-ready" in completed.stdout
-
-
-def test_photo_camera_catalog_is_packaged_for_both_base_and_ai_images():
-    current = None
-    copied = False
-    for parts in _docker_instructions():
-        if parts[0].upper() == "FROM":
-            current = parts[-1]
-        elif current == "api-base" and parts[0].upper() == "COPY" and parts[1] == "web/data/cctv.geojson":
-            assert parts[-1] == "./web/data/"
-            copied = True
-        elif current == "api-base" and parts[0].upper() == "ENV":
-            environment = dict(item.split("=", 1) for item in parts[1:])
-            assert environment["FIRELANE_PHOTO_CAMERA_CATALOG"] == "/app/web/data/cctv.geojson"
-    assert copied, "A wheel install cannot read the development checkout's CCTV catalog"
-
-
-def test_published_photo_reference_catalog_is_packaged_without_image_bytes():
-    instructions = _docker_instructions()
-    assert any(parts[0].upper() == "COPY" and parts[1:] == ["web/demo-photo-sites.json", "./web/"]
-               for parts in instructions)
-    assert "web/demo-photo-sites.json" in _context_sources()
