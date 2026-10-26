@@ -556,6 +556,22 @@ dc=(sudo docker compose --env-file .env -f docker-compose.yml -f infra/api/compo
 
 확인은 PC에서 한다. 토큰은 파일에서 읽어 헤더에만 쓴다. 기대값은 토큰 있는 `roads/status` 200, 토큰 없는 요청 401, `health` 503(`worker=unknown`, 나머지 ready), `https://<이름>/`·`/scene3d/` 404, `http://` 요청 301. 2026-10-26 재웅 PC에서 이 값을 모두 확인했고 인증서는 Let's Encrypt·TLS 1.3이었다. 팀원의 다른 네트워크 확인과 브라우저용 CORS 출처 설정은 아직이다. 사진 승인 정책·크기 상한·API 이미지는 이 작업에서 바꾸지 않았다.
 
+## 팀원 PC에서 EC2 API로 화면 연결(web 프록시 덧판)
+
+2026-10-26 팀원이 자기 PC의 GIS·3D 화면으로 EC2의 공통 API를 쓰도록 Compose 웹의 선택 구성을 더했다(DECISIONS §354). 화면 코드는 같은 주소의 `/api/v1`만 부르고 API·edge에는 CORS가 없으므로, 이 PC의 웹(127.0.0.1:8080)이 `/api/v1/` 요청을 재웅이 전한 HTTPS 주소로 대신 넘긴다. `api`·`db` 컨테이너와 토큰 파일·DB 비밀번호는 이 PC에 필요 없고, 토큰은 기존처럼 화면에 입력해 탭에만 둔다. 3D 촬영 저장은 기존 선택 구성(`compose.local-scene3d-capture.yml`)과 `tools/serve.py --scene3d 8011`을 그대로 함께 쓴다. 로컬 `api` 컨테이너와는 함께 쓰지 않는다(`/api/v1`이 모두 EC2로 간다).
+
+```powershell
+# .env에 한 줄을 둔다(공인 IP·이름은 저장소·채팅에 적지 않는다): FIRELANE_PUBLIC_HOST=<재웅이 전한 이름>
+$dc = @('compose', '-f', 'docker-compose.yml', '-f', 'infra/web/compose.remote-api.yml', '-f', 'infra/web/compose.local-scene3d-capture.yml')
+docker @dc config --quiet   # 이름이 비어 있으면 여기서 멈춘다
+docker @dc up -d web        # api·db는 띄우지 않는다
+docker @dc logs web         # 설정·인증서 묶음 오류가 있으면 nginx가 시작하지 않고 여기에 남는다
+```
+
+화면은 `http://127.0.0.1:8080/`(GIS)·`/scene3d/integrated/`(3D)·`/api-check.html`(점검)이며 3D의 분석 연결 주소는 기본 `/api/v1` 그대로다. 기대값은 EC2 edge를 직접 부를 때와 같다. 토큰 없는 `/api/v1/health` 401, 본인 토큰의 `roads/status` 200, `health` 503(`worker=unknown`, 나머지 ready). 전달 규칙은 `infra/web/remote-api.conf`가 맡고, 이름은 `infra/web/00-remote-api-host.conf.template`이 nginx 시작 때 `.env` 값으로 채운다. 서버 인증서는 nginx 이미지의 공개 CA 묶음과 SNI 이름으로 검증한다(sslip.io 임시 이름도 Let's Encrypt 인증서라 통과한다). 이름이 틀리거나 EC2가 꺼져 있으면 웹은 뜨고 API 요청만 502다. 2026-10-26 작성 시점에는 `tests/test_web_compose_remote_api.py`의 구성 검사만 두었고, 실제 EC2로의 브라우저 요청은 재웅 PC에서 확인한 뒤 이 절에 결과를 적는다.
+
+**EC2에서 사진 저장을 서버 폴더로 쓰기(2026-10-26, 적용 전).** EC2의 저장 설정은 10/21 S3 시험값(사진·manifest 1,024바이트, `privacy_review` 없음)이라 `POST /photos`가 409(승인 정책 없음)·413(상한 초과)으로 막힌다. 시연 범위(DECISIONS §343)대로 서버 폴더 저장으로 바꿀 때는 위 HTTPS 절의 Compose 조합에서 `compose.ec2.yml` 뒤에 `infra/api/compose.local-storage.yml`을 더한다(뒤 파일이 `FIRELANE_STORAGE_CONFIG`를 덮는다). 서버에 저장소 밖 폴더(예: `/opt/firelane/objects`)와 표시 파일 `.firelane-local-objects`를 `10001:10001` 소유로 만들고, `storage.local.example.json`을 `.secrets/storage.local.json`으로 복사해 `max_bytes`를 로컬 시연값(사진 20MiB·manifest 1MiB)으로 채운 뒤 `root:10001`·640으로 두며, 서버 `.env`에 `FIRELANE_LOCAL_OBJECTS_DIR=/opt/firelane/objects`를 적는다. `config --quiet` 뒤 `up -d --no-build --no-deps --force-recreate api`로 API만 다시 만들고 `health`의 `storage=ready`를 확인한다. 이 조합은 아직 EC2에서 실행하지 않았으며 적용 결과는 여기에 적는다.
+
 ## 웹 주소에서 공통 API 연결 확인
 
 위의 토큰·DB·대기 상한을 준비한 뒤 API와 웹을 함께 실행한다. 아래는 기본 API·DB 확인 명령이다. S3 시험 중이면 이 절의 Compose 명령에도 `-f docker-compose.yml -f infra/api/compose.storage.yml`을 함께 지정한다.
