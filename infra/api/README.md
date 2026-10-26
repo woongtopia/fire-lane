@@ -523,6 +523,29 @@ EC2용 파일은 AWS 인증·설정 파일 경로를 `/dev/null`로 두고 IMDSv
 
 2026-10-20 기존 EC2의 API 이미지 안에서 개인 인증 파일 없이 `iam-role` 인증과 버킷 접근을 확인했다. 합성 PNG·JSON 4개의 저장·조회·삭제와 금지 경로 거부를 검증했고 실제 사진 승인 관문은 그대로 차단됐다. 시험값은 연결 3초·읽기 5초·총 2회, 파일 종류별 1,024바이트이며 운영 기본값이 아니다. 시험 객체·컨테이너·서버 작업 폴더를 정리한 뒤 EC2를 중지했다. 정식 사진 HTTP API·DB·웹의 EC2 통합 배포 시험은 아니다.
 
+## 팀원 HTTPS API 주소(EC2)
+
+2026-10-26 팀원이 학교·집에서 SSH 터널 없이 공통 API를 쓰도록 EC2 앞에 HTTPS 문을 달았다(DECISIONS §349). 팀원은 HTTPS 주소와 본인 토큰(`trial-<GitHub 아이디>`)만 쓰고, AWS 로그인·IAM 사용자·SSM·SSH는 필요 없다. 주소·공인 IP는 저장소와 채팅에 적지 않고 재웅이 팀원에게 직접 전한다. 구조는 `팀원 PC → HTTPS 443 → edge(nginx) → api:8001 → db`이며 edge는 `/api/v1`만 넘기고 웹 화면·3D 자료는 내주지 않는다.
+
+- 고정 공인 IP(EIP)와 보안그룹 443·80 수신 규칙은 `infra/ec2-ai-test/public_api.tf`가 만든다. 22번 SSH·IAM 역할·EC2·디스크는 그대로다. 임시 이름은 `<EIP를 대시로 쓴 값>.sslip.io`이며 도메인을 산 뒤에는 A 레코드를 추가하고 아래 발급을 새 이름으로 다시 한다.
+- 서버는 기존 Compose 구성 뒤에 `infra/api/compose.ec2-https.yml`을 더한다. `edge`(nginx, 443·80)와 `certbot`(발급·갱신, 평소 멈춤)이 추가되고 설정은 `infra/web/api-public.conf.template`이다. 서버 `.env`에 `FIRELANE_PUBLIC_HOST=<이름>` 한 줄을 둔다.
+- 인증서는 Let's Encrypt(90일)다. 첫 발급은 edge를 띄우기 전에 certbot이 80번을 직접 듣는 standalone 방식, 갱신은 edge가 넘겨 주는 webroot 방식이다. 자동 갱신은 두지 않았으므로 만료 전에 아래 갱신 명령을 한 번 실행한다(발급일 2026-10-26, 만료 2027-01-24).
+
+```bash
+cd /opt/firelane/ec2-trial-20261026-55635b72/code
+dc=(sudo docker compose --env-file .env -f docker-compose.yml -f infra/api/compose.ec2.yml
+    -f infra/api/compose.ai.yml -f infra/api/compose.trial.yml -f infra/api/compose.ec2-https.yml --profile api)
+"${dc[@]}" config --quiet
+# 첫 발급(edge가 아직 없을 때만): certbot이 80번을 직접 듣는다.
+"${dc[@]}" --profile certbot run --rm -p 80:80 certbot certonly --standalone -d "$FIRELANE_PUBLIC_HOST"     --agree-tos --register-unsafely-without-email --non-interactive --no-eff-email
+"${dc[@]}" up -d --no-build --no-deps edge
+# 갱신(만료 30일 전부터): edge가 /.well-known/acme-challenge/를 넘겨 준다. 갱신 뒤 nginx를 다시 읽는다.
+"${dc[@]}" --profile certbot run --rm certbot renew --webroot -w /var/www/certbot
+"${dc[@]}" exec edge nginx -s reload
+```
+
+확인은 PC에서 한다. 토큰은 파일에서 읽어 헤더에만 쓴다. 기대값은 토큰 있는 `roads/status` 200, 토큰 없는 요청 401, `health` 503(`worker=unknown`, 나머지 ready), `https://<이름>/`·`/scene3d/` 404, `http://` 요청 301. 2026-10-26 재웅 PC에서 이 값을 모두 확인했고 인증서는 Let's Encrypt·TLS 1.3이었다. 팀원의 다른 네트워크 확인과 브라우저용 CORS 출처 설정은 아직이다. 사진 승인 정책·크기 상한·API 이미지는 이 작업에서 바꾸지 않았다.
+
 ## 웹 주소에서 공통 API 연결 확인
 
 위의 토큰·DB·대기 상한을 준비한 뒤 API와 웹을 함께 실행한다. 아래는 기본 API·DB 확인 명령이다. S3 시험 중이면 이 절의 Compose 명령에도 `-f docker-compose.yml -f infra/api/compose.storage.yml`을 함께 지정한다.

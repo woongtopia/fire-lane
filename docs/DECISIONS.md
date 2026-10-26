@@ -9681,3 +9681,17 @@ API·DB·Docker·EC2의 상세 실행법은 `infra/api/README.md`, 3D 편집·�
 루트 README에 상세 숫자·모듈·도구 이름을 반복하도록 요구하던 검사는 해당 내용을 관리하는 MASTER를 대조하도록 바꿨다. 새 실행 안내 두 개는 문서 허용 목록·문체·절 참조·경로·명령·낡은 수치 검사에 포함한다. `tools/doc_fsck.py`는 루트·API·3D·데이터 안내의 상대 링크와 그 안내로 들어오는 링크의 실제 파일·제목 앵커도 검사한다. 과거 기록과 원격 URL의 접근성은 이 로컬 링크 검사 범위에 포함하지 않는다. 구조·글롭 검사의 파일 목록은 한 번만 순회하고, 경로 실패 회귀 검사는 공유 MASTER 대신 임시 폴더를 사용한다.
 
 강제자 — `tests/test_reproducibility.py`(허용 문서·상세 구조), `tests/test_declaration_sync.py`(자동화 도구·글롭), `tests/test_doc_style.py`·`tests/test_docref.py`(문체·절), `tools/docnum_check.py`·`tests/test_docnum_check.py`(정본 수치), `tools/doc_fsck.py`·`tests/test_doc_fsck.py`(경로·명령·링크). API·3D 명령 자체의 실행, 데이터 재생성, 배포·현장 검증은 이번 문서 이관의 검증 범위가 아니다.
+
+## 349. 팀원은 HTTPS 주소와 개인 토큰으로 공통 API를 쓰고, 재웅이 AWS·배포를 관리한다
+
+> 2026-10-26
+
+팀원이 학교와 각자의 집에서 같은 API로 개발하고 싶어 했다. 10/22에 정한 방식(§314, 관리자 SSH 하나와 팀원별 SSH 터널)은 팀원마다 키·터널을 준비해야 하고 네트워크가 바뀔 때마다 끊겼다. 사용자(재웅)는 "팀원은 HTTPS API 주소와 개인 토큰으로 개발하고, 재웅이 AWS·배포를 관리한다"로 정했다. API만 쓰는 팀원에게 IAM 사용자·SSM·SSH를 요구하지 않는다. 기존 서버 IAM 역할·관리자 SSH·Terraform은 재웅의 배포·점검 수단으로 유지한다. PLAN #112가 발표 뒤로 두었던 TLS 가운데 이 공유만 작은 추가 범위로 당겼고 운영 구조 재설계는 아니다.
+
+구조는 `팀원 PC → HTTPS 443 → edge(nginx) → api:8001 → db`다. Terraform `infra/ec2-ai-test/public_api.tf`가 고정 공인 IP(EIP)와 보안그룹 443·80 수신(0.0.0.0/0)을 더했다(생성 4·변경 0·삭제 0, EC2·디스크·22번 규칙은 그대로). 서버는 기존 구성 뒤에 `infra/api/compose.ec2-https.yml`을 더해 `edge`(nginx:alpine, `infra/web/api-public.conf.template`)와 `certbot`을 둔다. edge는 `/api/v1`만 넘기고 나머지는 404라 웹 화면·3D 자료·촬영 전달은 공개되지 않는다. api·db의 8001·15432는 loopback 그대로다. 인증은 기존 API 토큰이 맡는다.
+
+주소는 도메인을 11월 이후에 사기로 해 임시 이름 `<EIP 대시 표기>.sslip.io`를 쓴다. 인증서는 Let's Encrypt이며 첫 발급은 standalone, 갱신은 webroot다. 자동 갱신 장치는 두지 않고 README에 갱신 명령과 만료일(2027-01-24)을 적었다. EIP는 켜 둔 동안 추가 비용이 없고 서버를 꺼 둘 때 월 약 3.6달러가 들며, 프로젝트가 끝나면 Terraform으로 해제한다. 공인 IP·호스트명·SSH 키는 저장소·채팅에 적지 않고 재웅이 팀원에게 직접 전한다.
+
+검증(2026-10-26 재웅 PC) — 인증서 Let's Encrypt·TLS 1.3·이름 일치, 재웅 토큰 `roads/status` 200(1건), 토큰 없음 401, `health` 503(worker unknown·나머지 ready), `/`·`/scene3d/`·`/api-check.html` 404, `http://` 301. 바깥에서 22(관리자 IP)·80·443만 열리고 8001·15432는 닫힌 것을 포트 검사로 확인했다. 팀원의 다른 네트워크 확인과 브라우저용 CORS 출처는 아직이다. 사진 승인 정책·1,024바이트 상한·API 이미지(55635b72)는 바꾸지 않았다.
+
+강제자 — `tests/test_api_compose_https.py`(edge가 80·443만 열고 api·db는 loopback, 마운트는 템플릿·인증서 볼륨뿐, 템플릿이 `/api/v1`만 넘기고 그 밖은 404), `tests/test_ec2_ai_test.py`(EC2 교체 보호 유지). 보안그룹 규칙·인증서 만료·갱신 실행은 자동 검사가 없는 운영 권고다.
