@@ -158,7 +158,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 | client_run_id | string | 예 | GIS가 최초 전송 전에 생성한 실행 ID. 재시도/재전송에 유지 |
 | photo_id | string | 예 | available 사진 |
 | config_id | string | 예 | 현재 `cfg-segformer-b0-corridor-v1` |
-| vehicle_profile_id | string | 예 | 현재 `vehicle-midsize-pumper-team-v1` |
+| vehicle_profile_id | string | 예 | 현재 `vehicle-midsize-pumper-team-v1`(2.5m) 또는 `vehicle-narrow-pumper-team-v1`(1.9m, DECISIONS §368). DB 폭이 등록 폭과 다르면 409 policy_unresolved |
 
 현장 사진(field_photo)·저장 영상 프레임(saved_video_frame)은 real, 가상 사진(simulation)은 simulation 데이터셋에서 접수한다. 요청 본문은 위 네 필드만 받는다. `measurement_input`·ROI·기준 폭·실험 정답을 보내면 422다. 서버는 등록된 사진의 `road_segment.reference_width_m`을 기준 폭으로 사용하고 기존 AI 실행에서 ROI를 자동으로 정한다. 사진과 별도 저장한 `experiment_manifest`는 분석 입력으로 전달하지 않는다.
 
@@ -462,7 +462,7 @@ S3 설정의 `profile_name` 필드는 필수이며 PC는 제한 역할 프로필
 
 아래 표는 정식 운영까지의 수용 검사 목록이다. 발표까지는 계약·권한·같은 사진/차량의 상태·AI 원본 보존·수동 KPI를 실제 연결에서 확인한다. S3 부분 실패·고아 객체 정리, 정식 판단/선택 버전 경합·취소/대체, 파기·복구·자동 계측 검수는 후속이며 이 표 전체 통과를 발표 완료 조건으로 삼지 않는다. 이미 구현된 보호·기존 회귀 검사는 보존한다. 아래 2026-10-22 기록 이후 사진·분석 API는 PR #352로 통합됐으므로 당시 분석 연결 404를 현재 서버 전체 상태로 해석하지 않는다.
 
-2026-10-22 준비 범위: §3.1·§4.2~4.4의 HTTP 처리와 저장소 독립 경로 계산은 구현했다. 같은 날 DB 표·근거 파일 저장·접수 뒤 계산을 연결해 로컬 DB에서 접수부터 결과 조회까지 확인했다(DECISIONS §336). 카메라 표가 없어 경로 구간의 has_cctv는 false이고 분석 작업 연결은 404다. `vehicle-midsize-pumper-team-v1`(임시 2.5m) 한 종류를 사용하고 미등록 분석 설정은 만들지 않는다. 인증·중복 요청·입력·미확정·버전 충돌·경로 결과는 합성 시험으로, DB 표·근거 파일·접수 뒤 계산은 임시 PostgreSQL 시험과 로컬 DB로 확인했다. 멈춘 계산은 API 시작 때와 60초마다 다시 계산한다(재시도 최대 2회, DECISIONS §337). 실제 S3 근거 저장·GIS 표시 연결은 검증 전이다. 아래 수용 검사 전체 완료를 뜻하지 않는다.
+2026-10-22 준비 범위: §3.1·§4.2~4.4의 HTTP 처리와 저장소 독립 경로 계산은 구현했다. 같은 날 DB 표·근거 파일 저장·접수 뒤 계산을 연결해 로컬 DB에서 접수부터 결과 조회까지 확인했다(DECISIONS §336). 카메라 표가 없어 경로 구간의 has_cctv는 false이고 분석 작업 연결은 404다. `vehicle-midsize-pumper-team-v1`(임시 2.5m) 한 종류를 사용하고 미등록 분석 설정은 만들지 않는다. 2026-10-28 경로 성공률 KPI를 위해 `vehicle-narrow-pumper-team-v1`(경형 1.9m 규격 상한)을 더해 catalog·경로 접수가 두 차량을 받도록 로컬 커밋했다(DECISIONS §368). 서버 DB 반영 전에는 catalog에 중형만 나온다. 인증·중복 요청·입력·미확정·버전 충돌·경로 결과는 합성 시험으로, DB 표·근거 파일·접수 뒤 계산은 임시 PostgreSQL 시험과 로컬 DB로 확인했다. 멈춘 계산은 API 시작 때와 60초마다 다시 계산한다(재시도 최대 2회, DECISIONS §337). 실제 S3 근거 저장·GIS 표시 연결은 검증 전이다. 아래 수용 검사 전체 완료를 뜻하지 않는다.
 
 | 구분 | 확인/검사 |
 | --- | --- |

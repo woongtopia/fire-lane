@@ -235,11 +235,17 @@ vehicle_spec:
 # ★ 전부 **상한("이하")** 이다. 실측 제원이 아니다.
 # ★ 축거 · 최소회전반경은 7개 문서 **전부 0건**이다. 그래서 여기에도 없다.
 #   근거 없이 채우지 않는다(§16-2). D-30 인터뷰가 유일한 경로다.
+#
+# ★ 2026-10-28 예외 하나. 공통 API DB 의 경로 성공률 KPI 두 번째 차량
+#   `vehicle-narrow-pumper-team-v1` 은 `pump_light` 의 전폭(상한)을 판정 폭으로
+#   쓴다(tools/db_load_roads.py, DECISIONS §368). API 결과는 행마다 차량 ID 를
+#   들고 있어 어느 차의 결과인지 섞이지 않는다. GIS 정적 판정은 계속
+#   `vehicle_spec` 한 대다.
 vehicle_profiles:
   what: 차종별 전장·전폭·전고 — 표출·비교용. 판정은 vehicle_spec 이 한다
   default: pump_medium        # vehicle_spec 이 이것과 같은 값이어야 한다
   unit: m ("이하" 상한값)
-  feeds: 미투입 — web 차종 선택 UI · D-30 질문지
+  feeds: 미투입 — web 차종 선택 UI · D-30 질문지. 예외로 pump_light 는 tools/db_load_roads.py 가 API DB 경형 차량 폭으로 읽는다(DECISIONS §368)
   source: |
     소방청 「소방장비 기본규격」 7종. 고시 2025-12-24 (본문 부칙 2025-12-29).
     스코프 전국 단일 — 지역·소방서별로 다르지 않다.

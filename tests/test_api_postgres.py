@@ -1175,6 +1175,7 @@ def test_ledger_constraints_reject_inconsistent_rows(pg, key, kind, state, reaso
 ROAD_TOKEN = "synthetic-road-token"
 ROAD_HEADERS = {"Authorization": f"Bearer {ROAD_TOKEN}", "X-Dataset-Id": "real"}
 TEAM_VEHICLE = "vehicle-midsize-pumper-team-v1"
+NARROW_VEHICLE = "vehicle-narrow-pumper-team-v1"
 STATUS_KEYS = {
     "road_segment_id", "vehicle_profile_id", "version", "observation_state", "has_cctv",
     "captured_at", "updated_at", "analysis_result_id", "ai_color", "raw_free_width_m",
@@ -1226,9 +1227,9 @@ def test_road_loader_fills_both_datasets_and_rerun_changes_nothing(pg, road_sour
         (schema, table, "inserted") for schema in ("real", "simulation")
         for table in ("road_node", "road_segment", "vehicle_profile", "road_status")}
     expected = {"road_node": len(network.nodes), "road_segment": len(network.segments),
-                "vehicle_profile": 1, "road_status": len(network.segments)}
+                "vehicle_profile": 2, "road_status": 2 * len(network.segments)}
     assert road_counts(pg) == road_counts(pg, "simulation") == expected
-    assert expected["road_segment"] == 1290
+    assert expected["road_segment"] == 1290 and len(vehicles) == 2
 
     again = load_roads(pg, road_source)
     assert {outcome for _, _, outcome, _ in again} == {"unchanged"}
@@ -1255,6 +1256,37 @@ def test_road_loader_refuses_different_rows_and_rolls_back_every_dataset(pg, roa
     with psycopg.connect(pg.admin_dsn) as admin:
         assert admin.execute("SELECT name FROM simulation.vehicle_profile WHERE id = %s",
                              (vehicles[0][0],)).fetchone() == ("다른 이름",)
+
+
+def test_road_loader_adds_a_new_vehicle_without_touching_loaded_rows(pg, road_source):
+    """중형만 넣은 DB(EC2의 현재 상태)에 경형을 더한다(DECISIONS §368)."""
+    from db_load_roads import LoadConflict  # tools/
+
+    network, vehicles = road_source
+    midsize, narrow = vehicles
+    load_roads(pg, road_source, vehicles=[midsize])
+    with psycopg.connect(pg.admin_dsn) as admin:
+        # 분석이 바꾼 중형 상태 행이 그대로 남는지 본다.
+        admin.execute("""UPDATE real.road_status SET latest_input_sequence = 5
+            WHERE road_segment_id = %s AND vehicle_profile_id = %s""", (network.segments[0][0], midsize[0]))
+    added = load_roads(pg, road_source)
+    assert {(table, outcome, rows) for _, table, outcome, rows in added} == {
+        ("road_node", "unchanged", len(network.nodes)), ("road_segment", "unchanged", len(network.segments)),
+        ("vehicle_profile", "added", 1), ("road_status", "added", len(network.segments))}
+    with psycopg.connect(pg.admin_dsn) as admin:
+        assert admin.execute("""SELECT id, name, input_width_m, width_basis, source_ref
+            FROM real.vehicle_profile ORDER BY id""").fetchall() == vehicles
+        assert admin.execute("""SELECT vehicle_profile_id, count(*), max(latest_input_sequence)
+            FROM real.road_status GROUP BY vehicle_profile_id ORDER BY 1""").fetchall() == [
+            (midsize[0], len(network.segments), 5), (narrow[0], len(network.segments), 0)]
+    assert {outcome for _, _, outcome, _ in load_roads(pg, road_source)} == {"unchanged"}
+
+    # 이미 넣은 차량의 빠진 상태 행은 새 차량 추가로 채우지 않는다. 다른 자료이므로 전체를 취소한다.
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("DELETE FROM simulation.road_status WHERE road_segment_id = %s AND vehicle_profile_id = %s",
+                      (network.segments[0][0], midsize[0]))
+    with pytest.raises(LoadConflict):
+        load_roads(pg, road_source)
 
 
 def test_road_status_returns_spec_fields_and_pages_by_road_id(pg, road_source):
@@ -1441,7 +1473,8 @@ def test_route_query_runs_on_db_and_keeps_snapshot_evidence(pg, road_source):
         catalog = catalog.json()
         assert catalog["road_data_url"] == "/api/v1/road-graph"
         assert catalog["road_graph_version"] == f"segments-sha256:{road_source[0].graph_sha256}"
-        assert [v["width_basis"] for v in catalog["vehicle_profiles"]] == ["unknown"]
+        assert [(v["id"], v["input_width_m"], v["width_basis"]) for v in catalog["vehicle_profiles"]] == [
+            (TEAM_VEHICLE, 2.5, "unknown"), (NARROW_VEHICLE, 1.9, "unknown")]
         assert catalog["analysis_configs"] == [{
             "id": "cfg-segformer-b0-corridor-v1",
             "algorithm_version": "segformer-b0-corridor-v1",
@@ -1490,6 +1523,29 @@ def test_route_query_runs_on_db_and_keeps_snapshot_evidence(pg, road_source):
     opened.close()
     assert len(snapshot.states) == len(road_source[0].segments)
     assert command.origin_node_id == road["from_node_id"]
+
+
+def test_narrow_vehicle_route_reads_only_its_own_road_states(pg, road_source):
+    """경로 성공률 KPI의 두 번째 차량(DECISIONS §368)도 같은 DB 흐름으로 계산한다."""
+    load_roads(pg, road_source, schemas=("real",))
+    store = MemoryObjectStore()
+    road = road_source[0].segments[0]
+    with TestClient(route_app(pg, store)) as client:
+        session = client.post("/api/v1/control-sessions", json={},
+                              headers={**ROUTE_HEADERS, "Idempotency-Key": "session-narrow"})
+        accepted = post_route(client, session.json()["session_id"], road[2], road[3], "route-narrow",
+                              vehicle_profile_id=NARROW_VEHICLE)
+        assert accepted.status_code == 202, accepted.text
+        query_id = accepted.json()["query_id"]
+        result = client.get(f"/api/v1/route-queries/{query_id}", headers=ROUTE_HEADERS).json()
+    assert (result["job_status"], result["route_status"]) == ("completed", "available")
+    [(_, _, _, _, key, _)] = route_rows(pg)
+    opened = store.open(key)
+    snapshot, command = decode_snapshot(b"".join(opened.chunks), query_id=query_id, dataset_id="real")
+    opened.close()
+    assert command.vehicle_profile_id == snapshot.vehicle_profile_id == NARROW_VEHICLE
+    assert {state.vehicle_profile_id for state in snapshot.states} == {NARROW_VEHICLE}
+    assert len(snapshot.states) == len(road_source[0].segments)
 
 
 def test_route_query_refuses_unbacked_state_analysis_link_and_missing_snapshot(pg, road_source):

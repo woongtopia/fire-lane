@@ -15,6 +15,8 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from psycopg import sql
 
+from contracts.navigation import NARROW_VEHICLE_ID
+from contracts.navigation import TEMPORARY_VEHICLE_ID as VEHICLE_ID
 from firelane_api.analysis_runtime import WidthEstimate
 from firelane_api.app import create_app
 from firelane_api.auth import TokenRegistry, resolve_context
@@ -22,7 +24,6 @@ from firelane_api.features import analysis_jobs
 from firelane_api.idempotency import PostgresIdempotencyExecutor, ScopedTransaction
 from firelane_api.photo_analysis_service import (
     CONFIG_ID,
-    VEHICLE_ID,
     PhotoAnalysisService,
     classify_width,
 )
@@ -571,3 +572,33 @@ def test_analysis_rejects_photo_dataset_mismatch(source_kind, dataset):
         service.enqueue(tx, client_run_id=RUN_ID, photo_id=PHOTO_ID,
                         config_id=CONFIG_ID, vehicle_profile_id=VEHICLE_ID)
     assert len(tx.calls) == 1  # No admission or job write before the source check.
+
+
+@pytest.mark.parametrize(("vehicle_id", "db_width", "error"), [
+    (NARROW_VEHICLE_ID, 1.9, None),
+    # A DB width that differs from the registered team value stops before any write (DECISIONS §368).
+    (NARROW_VEHICLE_ID, 2.5, "policy_unresolved"),
+    (VEHICLE_ID, 1.9, "policy_unresolved"),
+    ("vehicle-unregistered", 1.9, "invalid_input"),
+])
+def test_analysis_admits_each_team_vehicle_only_with_its_registered_width(vehicle_id, db_width, error):
+    from firelane_api.errors import ApiError
+
+    tx = QueueTransaction()
+    tx.context = SimpleNamespace(dataset_id="simulation", actor_id="synthetic-operator")
+    tx.rows = iter([(ROAD_ID, "available", "simulation"), (0.3, 0.3), (db_width,),
+                    None, (0, 0), None, (0,), (NOW,), None])
+    service = PhotoAnalysisService(lambda: None, object_storage())
+
+    def enqueue():
+        return service.enqueue(tx, client_run_id=RUN_ID, photo_id=PHOTO_ID,
+                               config_id=CONFIG_ID, vehicle_profile_id=vehicle_id)
+
+    if error is None:
+        assert enqueue()["status"] == "queued"
+        assert tx.calls[-1][1] == (1, ROAD_ID, vehicle_id)  # this vehicle's road status
+        return
+    with pytest.raises(ApiError) as raised:
+        enqueue()
+    assert raised.value.code == error
+    assert not any("INSERT" in query for query, _ in tx.calls)

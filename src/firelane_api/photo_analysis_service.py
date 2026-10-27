@@ -22,6 +22,7 @@ import psycopg
 from psycopg import sql
 from psycopg.pq import TransactionStatus
 
+from contracts.navigation import TEAM_VEHICLE_WIDTHS_M
 from firelane.db_config import API_ROLE
 from firelane_api import audit
 from firelane_api.analysis_runtime import AnalysisRuntimeError, WidthEstimate, analyze_photo
@@ -31,7 +32,6 @@ from firelane_api.idempotency import ScopedTransaction
 from firelane_api.storage import ObjectStorage, StorageUnavailable
 
 CONFIG_ID = "cfg-segformer-b0-corridor-v1"
-VEHICLE_ID = "vehicle-midsize-pumper-team-v1"
 MAX_OUTSTANDING_JOBS = 4
 MAX_ATTEMPTS = 3
 LEASE_SECONDS = 45
@@ -92,7 +92,7 @@ class PhotoAnalysisService:
 
     def enqueue(self, tx: ScopedTransaction, *, client_run_id: str, photo_id: str,
                 config_id: str, vehicle_profile_id: str) -> dict[str, Any]:
-        if config_id != CONFIG_ID or vehicle_profile_id != VEHICLE_ID:
+        if config_id != CONFIG_ID or vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M:
             raise ApiError("invalid_input", "등록된 분석 설정과 차량을 선택해 주세요.")
         photo = tx.execute(sql.SQL("""SELECT p.road_segment_id, p.storage_status,
             p.source_kind FROM {} p WHERE p.id = %s""").format(tx.table("photo")),
@@ -111,7 +111,7 @@ class PhotoAnalysisService:
             (config_id,)).fetchone()
         vehicle = tx.execute(sql.SQL("SELECT input_width_m FROM {} WHERE id = %s").format(
             tx.table("vehicle_profile")), (vehicle_profile_id,)).fetchone()
-        if config != (0.3, 0.3) or vehicle != (2.5,):
+        if config != (0.3, 0.3) or vehicle != (TEAM_VEHICLE_WIDTHS_M[vehicle_profile_id],):
             raise ApiError("policy_unresolved", "분석 설정 또는 차량 판정 폭을 확인할 수 없습니다.")
         # Serialize admission across roads in this dataset until commit/rollback.
         # The count is a separate READ COMMITTED statement after acquiring the lock,

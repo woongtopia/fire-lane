@@ -102,7 +102,7 @@ Docker 엔진과 선택한 Compose 파일 조합, `.secrets`의 DB 비밀번호 
 사진·분석(가연), 경로·검토(지혜), 가상 촬영 입력(진욱) 기능을 공통 API에 붙일 때의 실행 순서다. 라우터·저장 규칙의 상세는 [MASTER §18-9](../../docs/MASTER.md#18-9-db-확장)의 1~6단계를 따른다.
 
 1. 최신 `dev`를 반영하고 `uv sync --locked --all-extras` 뒤 위의 실행 전 점검을 실행한다.
-2. DB를 켜고(`docker compose --profile db up -d --wait db`) 마이그레이션 적용 전에 아래 **DB 백업과 격리 복원 확인**으로 백업한다. 이어 `alembic upgrade head`, 도로·차량 기준 자료를 넣는 `tools/db_load_roads.py`(먼저 `--dry-run`), `tools/db_check_privileges.py`를 실행한다. 넣기는 같은 자료면 바꾸지 않고 다른 자료가 있으면 전체를 취소한다(DECISIONS §315). 새 발행 파일이 같은 도로망에서 이름·길이·기준 폭·출처만 바뀌었으면 `tools/db_load_roads.py --update-attributes`로 미리보고 백업 뒤 `--apply`로 그 열만 고친다. 구조가 바뀌면 멈춘다(DECISIONS §337).
+2. DB를 켜고(`docker compose --profile db up -d --wait db`) 마이그레이션 적용 전에 아래 **DB 백업과 격리 복원 확인**으로 백업한다. 이어 `alembic upgrade head`, 도로·차량 기준 자료를 넣는 `tools/db_load_roads.py`(먼저 `--dry-run`), `tools/db_check_privileges.py`를 실행한다. 넣기는 같은 자료면 바꾸지 않고 다른 자료가 있으면 전체를 취소한다(DECISIONS §315). 새 차량 ID만 늘었으면(경형 `vehicle-narrow-pumper-team-v1`) 기존 행은 두고 그 차량 행과 도로 상태 행만 더한다(`outcome=added`, DECISIONS §368). 옛 API는 차량 2대인 catalog를 503으로 거부하므로 이 넣기는 API를 새 커밋으로 바꾼 뒤 실행한다. 새 발행 파일이 같은 도로망에서 이름·길이·기준 폭·출처만 바뀌었으면 `tools/db_load_roads.py --update-attributes`로 미리보고 백업 뒤 `--apply`로 그 열만 고친다. 구조가 바뀌면 멈춘다(DECISIONS §337).
 3. `tools/api_tokens.py issue`로 필요한 역할·데이터셋·만료시각의 시험 토큰을 받는다. 공유 채팅에 원문을 붙이지 않는다.
 4. 기능 라우터는 `src/firelane_api/features/` 아래 자기 모듈에서 `api_router(permission=...)`로 만들고 `FEATURE_ROUTERS`에 추가한다. 규칙을 어기면 API 시작이 `app` 단계에서 이유와 함께 멈춘다.
 5. 기능 표는 새 Alembic 마이그레이션으로 만든다. `down_revision`은 현재 최신 번호 하나를 가리키고, 표마다 `firelane_api`·`firelane_readonly`의 권한을 명시한다(자동 기본 권한 없음, DECISIONS §272). 같은 PR에서 `tools/db_check_privileges.py`에 허용·거부 검사를 추가한다. 최신 번호가 둘로 갈라지면 `tests/test_infra_preflight.py`가 실패한다.
@@ -190,7 +190,8 @@ POST마다 `Idempotency-Key`를 주고, 같은 요청 재전송 때 같은 키·
 }
 ```
 
-DB 임시 차량은 팀 인계값 2.5m이고 `width_basis=unknown`이다.
+DB 임시 차량은 중형 2.5m(팀 인계값, DECISIONS §317)와 경형 1.9m(KFS 규격 상한, DECISIONS §368)
+두 대이고 모두 `width_basis=unknown`이다.
 실차 제원·미러 포함 범위가 확인된 것으로 승격하지 않는다. 기준 도로폭과 분석 통행폭은
 분리하며 `null`을 0m나 기준폭으로 채우지 않는다. 회색은 가중치 5의 미확인 후보이고
 `available`은 경로 존재를 뜻한다. 통행 가능 확정은 아니다.

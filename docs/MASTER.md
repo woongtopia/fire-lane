@@ -3085,7 +3085,7 @@ GIS 개발 서버는 기존 토큰 파일을 서버에 보관하고 고정 loopb
 | 구성 | 내용 |
 | --- | --- |
 | 마이그레이션 `08cd76afdc45` | `real`·`simulation`에 03 §3.1·§3.2·§3.4·§3.19의 `road_node`·`road_segment`·`vehicle_profile`·`road_status`를 만든다. 실행·조회 계정은 조회만 가능하다. `road_status`의 분석 결과·기준 사진·사람 판단 열은 해당 표가 생길 때 외래키와 함께 추가한다. 상태가 한 번이라도 바뀌었으면(version > 0) 자동 되돌리기를 거절한다. |
-| `tools/db_load_roads.py` | 발행 `web/data/segments.geojson`(manifest sha256 일치 확인)의 1,290구간과 끝점 묶음 1,144노드, 판정 기준 차량 1대(`web/data/vehicle_spec.json`의 중형펌프차 2.5m, 팀 임시값 DECISIONS §317)를 두 스키마에 넣고 도로마다 1,290행의 상태를 만든다. 표 소유 계정(`firelane_migrator`)으로 접속하며, 같은 자료면 바꾸지 않고 다른 자료가 있으면 전체를 취소한다. `--dry-run`은 DB 없이 자료만 검사한다. |
+| `tools/db_load_roads.py` | 발행 `web/data/segments.geojson`(manifest sha256 일치 확인)의 1,290구간과 끝점 묶음 1,144노드, 팀 임시 차량 2대(중형 2.5m는 `web/data/vehicle_spec.json`, DECISIONS §317. 경형 1.9m는 `sources.yaml`의 `vehicle_profiles.items.pump_light` 규격 상한, DECISIONS §368)를 두 스키마에 넣고 도로×차량마다 2,580행의 상태를 만든다. 표 소유 계정(`firelane_migrator`)으로 접속하며, 같은 자료면 바꾸지 않고 다른 자료가 있으면 전체를 취소한다. 새 차량 ID만 늘었으면 기존 행은 두고 그 차량 행과 상태 행만 더한다(`outcome=added`). `--dry-run`은 DB 없이 자료만 검사한다. |
 | `src/firelane_api/reads.py` | 기능 GET이 쓰는 공통 읽기 연결. 요청마다 `firelane_api` 계정의 READ ONLY 트랜잭션에서 인증한 데이터셋 스키마만 읽는다. 저장소 미설정·연결 실패는 빈 목록이 아니라 503이다. |
 | `src/firelane_api/features/roads.py` | 09 §4.1 항목을 모두 반환한다. 지금은 `ai_color`·폭·사람 판단·`has_cctv`가 null, `effective_passability=review_required`, `reason_code=no_observation`이다. 등록되지 않은 차량·도로 ID는 422, 도로 ID 지정은 한 번에 100개까지다. |
 
@@ -3125,6 +3125,10 @@ uv run --no-sync python tools/db_load_roads.py --update-attributes --apply
 ```
 
 확인: 임시 PostgreSQL 검사 97개 통과(속성 고치기 5개·복구 1개 추가), 로컬 DB 백업·복원 대조 뒤 권한 검사 416개 통과, 속성 고치기로 두 데이터셋의 기준 폭 1구간·출처 1,290행을 고친 뒤 일반 넣기가 모두 unchanged, 시험용 경로를 멈춘 상태로 바꾸고 API 재시작 뒤 재시도 1회로 같은 결과 저장.
+
+**경로 성공률 KPI의 두 번째 차량 — 2026-10-28(DECISIONS §368, 로컬 커밋).** 경형 펌프차 `vehicle-narrow-pumper-team-v1`(1.9m, KFS 규격 상한·실측 아님·`width_basis=unknown`)을 위 넣기 도구로 더한다. 새 마이그레이션은 없다. 등록 차량과 판정 폭은 `src/contracts/navigation.py`의 `TEAM_VEHICLE_WIDTHS_M` 한 곳에 두고 catalog·경로 접수·사진 분석 접수가 쓴다. catalog는 경형을 넣기 전의 중형 1대 DB도 받는다. 옛 API는 차량 2대 catalog를 503으로 거부하므로 서버에는 새 API를 먼저 올리고 백업 뒤 넣기 도구를 실행한다. 차감 0.3m·노랑 상한 0.3m·가중치는 바꾸지 않았다.
+
+확인: 작성 PC에서 DB 없는 넣기 검사 28개 통과(경형 8개 추가). API·임시 PostgreSQL 검사는 이 PC에 psycopg·FastAPI·PostgreSQL이 없어 실행하지 못했다(CI에서 확인). 로컬·EC2 DB 적용은 하지 않았다.
 
 아래 SQL과 세 가지 원칙은 이전 PostGIS 확장안의 기록이다. 현재 PostgreSQL의 실행 DDL이나 필수 PostGIS 구성으로 사용하지 않으며, `sources.yaml`을 자동으로 새 DDL로 변환한다는 계약도 확정하지 않았다.
 

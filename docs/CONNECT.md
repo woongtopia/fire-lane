@@ -54,7 +54,7 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | --- | --- | --- |
 | 데이터셋 `X-Dataset-Id` | `real`(현장 사진) · `simulation`(3D 가상 사진) | `src/contracts/api_v1.py` DATASETS. 3D 클라이언트는 `simulation` 고정 |
 | 도로 `road_segment_id` | `DM-192892-283592-W4QT` (기존 `seg_uid` 그대로) | `web/data/segments.geojson`, DB `road_segment.id`(`tools/db_load_roads.py`) |
-| 차량 `vehicle_profile_id` | `vehicle-midsize-pumper-team-v1` | 시연용 임시 차량 1대. 두 번째 차량(좁은 차)은 §6 기본값 참고 |
+| 차량 `vehicle_profile_id` | `vehicle-midsize-pumper-team-v1`(중형 2.5m) · `vehicle-narrow-pumper-team-v1`(경형 1.9m) | 경로 성공률 KPI의 팀 임시 차량 2종. `src/contracts/navigation.py` `TEAM_VEHICLE_WIDTHS_M`, DB 행은 `tools/db_load_roads.py`(DECISIONS §317·§368). 서버 반영 여부는 §5.1 차량 표 |
 | 분석 설정 `config_id` | `cfg-segformer-b0-corridor-v1` | 3D 클라이언트 기본값(`scene3d/cctv/analysis-input.js`). 0.3m 차감·노랑 상한 0.3m는 이 설정에 묶인다 |
 | GIS CCTV 지점 `cctv_site_id` | `CCTV-46d1bd3bd3915152b3c79e1ca8087a76` (`CCTV-` + 32자리) | `web/data/cctv.geojson` 104개, 동구 90개 |
 | 3D 카메라 | 등록 GCTV `gis-cctv-site-<n>`, 가상 카메라 표시명 `가상 CCTV n` | `scene3d/cctv/generated/cameras.json`. `<n>`과 `source_feature_index`는 `web/data/cctv.geojson`의 feature 순번이고 그 feature의 `cctv_site_id`가 GIS ID다. 표를 손으로 만들지 않는다(§5 시험 구간) |
@@ -134,7 +134,7 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 | 차량 ID | 입력 전폭·근거 | 현재 범위 |
 | --- | --- | --- |
 | `vehicle-midsize-pumper-team-v1` | 2.50m. `web/data/vehicle_spec.json`·`src/contracts/navigation.py`, DECISIONS §317의 팀 임시값 | 기존 API 기준. 특정 실차 제원·미러 포함 범위 미확인. 3D 중형 모형의 2.31m와 다름 |
-| `vehicle-narrow-pumper-team-v1` | **제안 1.90m**. [가연의 출처·제안 댓글](https://github.com/woongtopia/fire-lane/issues/346#issuecomment-6407875707); 기존 `sources.yaml`의 `vehicle_profiles.items.pump_light`와 3D 경형 모형도 1.90m 상한 사용 | 규격 상한을 쓴 비교용 임시값. 실측·미러 범위·최신 원문 대조 미완료. DB 등록은 미확인/인계 대기이고 분석·경로 서비스의 기존 2.50m 제한도 보완 필요. 현재 실행 가능한 두 번째 차량으로 보고하지 않음 |
+| `vehicle-narrow-pumper-team-v1` | **1.90m**. 소방청 KFS-1-0073-2025-00 §3.3 경형 "전폭 1.9m 이하"의 규격 상한. 넣기 도구가 `sources.yaml`의 `vehicle_profiles.items.pump_light`에서 읽는다(3D 경형 모형과 같은 값). 보조 출처는 [가연의 출처 댓글](https://github.com/woongtopia/fire-lane/issues/346#issuecomment-6407875707)(한국소방산업기술원 「제원(제6조)」 1,900mm 이하). DECISIONS §368 | 동부소방서 차량 실측이 아니며 미러 포함 범위 미확인(`width_basis=unknown`). 2026-10-28 넣기 도구·catalog·경로 접수·사진 분석 접수가 이 ID를 받도록 로컬 커밋했다. **EC2 DB 반영은 아직**이며 재웅이 새 API를 올린 뒤 넣기 도구로 더한다. 반영 전에는 서버에서 이 차량으로 분석·경로를 실행할 수 없다 |
 
 **CCTV와 실제 보유 사진 대응**
 
@@ -162,7 +162,7 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 
 실제 3D 시험의 **배치별·차량별 기대 조건 초안**은 아래와 같다. 장애물 치수·독립 남은 폭을 받기 전에는 차량별 색이나 성공을 확정하지 않는다. 두 차량 모두 같은 출발·도착 A와 같은 배치 사진을 사용하며, 관제 가능/불가 변경은 원본 AI 결과와 별도 사례로 기록한다.
 
-| 배치 후보 | 2.50m 차량의 기대 조건 | 제안 1.90m 차량의 기대 조건 | 확정에 필요한 입력 |
+| 배치 후보 | 2.50m 차량의 기대 조건 | 1.90m 차량의 기대 조건 | 확정에 필요한 입력 |
 | --- | --- | --- | --- |
 | 정상 | 독립 정답상 원래 경로가 허용되면 해당 정책의 연결 경로 표시 | 같은 조건. 단순히 좁은 차량이라고 초록을 가정하지 않음 | 원래 경로 관련 구간의 독립 폭·기대 색 |
 | 56 차단·우회 | 56 도로가 불가이고 우회 구간이 허용되면 56을 제외한 A 경로 | 독립 정답상 56도 불가라면 우회. 좁은 차량만 허용되는 배치는 별도 기대값으로 고정 | 56 및 장동로43번길 우회 구간의 장애물·남은 폭, 각 차량 판정 |
@@ -170,7 +170,7 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 
 **다음 입력과 재현 절차**
 
-- 지혜·가연·재웅: 위 A 선택과 차량 제안을 #346의 공통 시험 세트에 반영하고 두 번째 차량의 API 지원 결과를 확인한다. 가연은 현장 **평소/주차됨 두 상태 세트**의 실제 파일·촬영 시각·같은 도로 대응을 제공한다. 현재 7장은 방향·구도가 달라 두 상태 세트로 확정할 수 없다.
+- 지혜·가연·재웅: 위 A 선택과 차량 2종을 #346의 공통 시험 세트에 반영한다. 두 번째 차량은 재웅이 서버에 반영한 뒤 `GET /catalog`의 `vehicle_profiles`에 두 ID가 나오는지 확인한다. 같은 사진이라도 차량마다 `POST /analysis-jobs`를 따로 접수해야 그 차량의 도로 상태가 바뀐다. 가연은 현장 **평소/주차됨 두 상태 세트**의 실제 파일·촬영 시각·같은 도로 대응을 제공한다. 현재 7장은 방향·구도가 달라 두 상태 세트로 확정할 수 없다.
 - 진욱: 정상/56차단/54종단차단 각각의 장면 버전·객체 치수/배치·촬영 PNG·조건 JSON·AI와 독립적인 남은 폭을 제공한다. 지혜는 그 값으로 위 차량별 기대 조건을 실행 전에 확정한다.
 - 사진 교체는 해당 데이터셋(`real`/`simulation`)과 CCTV·도로 연결을 유지해 공통 사진 API로 등록/갱신한 뒤 `POST /analysis-jobs`로 새 분석하고, `GET /roads/status`와 새 사진/분석 ID를 확인한다. 파일명이나 과거 결과를 바꾸는 것만으로 새 분석 성공을 만들지 않는다.
 - 두 PC에서 같은 커밋·그래프 해시·차량/설정·사진 해시·CCTV/도로·기대값을 맞춘 후 별도 실행 ID로 기록한다. 도로 순서·최종 색·실패 사유가 같은지 비교한다. 이번 정적 진단·모델 파일 존재 확인은 이 재현 검사를 대신하지 않는다.
@@ -184,7 +184,7 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 | 주소 | `http://127.0.0.1:8080`의 `/api/v1` |
 | EC2 API를 쓸 때 | `web`만 띄우고 `infra/web/compose.remote-api.yml`을 더한다. `.env`의 `FIRELANE_PUBLIC_HOST`는 재웅이 전한 이름. 로컬 `api`와 함께 쓰지 않는다 |
 | 데이터셋 | 3D·가상 사진은 `simulation`, 현장 사진은 `real` |
-| 차량 | `vehicle-midsize-pumper-team-v1`. 두 번째 차량이 필요하면 `vehicle-narrow-pumper-team-v1`로 이름을 정하고 제원 출처는 가연·지혜가 적는다 |
+| 차량 | 기본은 `vehicle-midsize-pumper-team-v1`(2.5m). 경로 성공률 KPI의 두 번째 차량은 `vehicle-narrow-pumper-team-v1`(1.9m, DECISIONS §368). 다른 차량을 더하려면 새 ID와 제원 출처를 정하고 재웅이 넣는다 |
 | 분석 설정 | `cfg-segformer-b0-corridor-v1` |
 | 토큰 역할 | 화면 호출은 `operator`, 관제자 판단 화면은 `reviewer` |
 | 재전송 키 | 요청마다 새 UUID, 재시도는 같은 키 |

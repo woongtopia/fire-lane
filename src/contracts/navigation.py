@@ -14,6 +14,16 @@ from typing import Literal
 
 TEMPORARY_VEHICLE_ID = "vehicle-midsize-pumper-team-v1"
 TEMPORARY_VEHICLE_WIDTH_M = 2.5
+# 경로 성공률 KPI의 두 번째 차량(2026-10-28 사용자 결정, DECISIONS §368). 폭은 sources.yaml
+# vehicle_profiles.items.pump_light(KFS-1-0073-2025-00 경형 전폭 "1.9 이하")의 규격 상한이며
+# 실측·미러 포함 범위는 미확인이다. DB 행은 tools/db_load_roads.py가 같은 대장에서 넣는다.
+NARROW_VEHICLE_ID = "vehicle-narrow-pumper-team-v1"
+NARROW_VEHICLE_WIDTH_M = 1.9
+# API가 받는 차량과 DB 행이 가져야 할 판정 폭. DB 폭이 다르면 서비스는 진행하지 않는다.
+TEAM_VEHICLE_WIDTHS_M = {
+    TEMPORARY_VEHICLE_ID: TEMPORARY_VEHICLE_WIDTH_M,
+    NARROW_VEHICLE_ID: NARROW_VEHICLE_WIDTH_M,
+}
 
 
 @dataclass(frozen=True)
