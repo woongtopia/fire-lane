@@ -1,6 +1,7 @@
 /* 사진 판단 시연 전용. 이 탭의 sessionStorage에만 저장하며 서버 인증·공유 기록이 아니다.
    deadline은 사용자가 명시한 만료 시각(ms), session은 이 탭의 세션 수명이다. */
 export const MANUAL_JUDGMENTS_STORAGE_KEY = "firelane.demo.manual-judgments.v1";
+export const DEFAULT_MANUAL_REASON = "관제자 확인";
 const SCHEMA_VERSION = 2;
 const ACTOR = "local-session";
 const MAX_TIMEOUT = 2147483647;
@@ -150,8 +151,10 @@ export function createManualJudgments({storage, now = Date.now,
     save(input) {
       if (destroyed) return {ok:false, error:"종료된 임시 판단 저장소입니다."};
       const time = now();
+      if (isObject(input) && (input.reason === undefined || typeof input.reason === "string"))
+        input = {...input, reason:input.reason?.trim() || DEFAULT_MANUAL_REASON};
       if (!isObject(input) || !requiredText.every(key => isText(input[key])) || !isDecision(input.decision))
-        return {ok:false, error:"도로·차량·사진 근거·판단·사유·확인 범위를 모두 입력해 주세요."};
+        return {ok:false, error:"도로·차량·사진 근거·판단·확인 범위를 확인해 주세요."};
       const validity = input.validity === undefined ? "deadline" : input.validity;
       if (validity === "session" ? input.expiresAt !== null
         : validity !== "deadline" || !isTime(input.expiresAt) || input.expiresAt <= time)

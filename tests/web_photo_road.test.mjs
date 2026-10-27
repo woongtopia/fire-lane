@@ -42,6 +42,7 @@ function setup(){
     setLayoutProperty(id,key,value){changes.push([id,key]);this.getLayer(id).layout[key]=value;},
     setPaintProperty(id,key,value){changes.push([id,key]);this.getLayer(id).paint[key]=value;},
     on(event,layer,handler){events.set(event,handler || layer);return this;}, off(){return this;},
+    once(event,handler){events.set(event,handler);return this;},
     getCenter:()=>({lng:126.92,lat:35.15}), getZoom:()=>18, getPitch:()=>45, getBearing:()=>90,
     setTerrain(){}, easeTo(){},
   };
@@ -150,12 +151,12 @@ test("공통 지도는 기존 레이어와 OD 초기화 뒤·onMapReady 전에 �
     addSegments:noop,addCoverage:noop,initRoute:noop,addMarkers:noop,bindMarkerPopups:noop,
     addSigns:noop,placeSigns:noop,syncCctv:noop,bindTooltip:noop,addPoles:noop,bindPolePopups:noop,
     addPoi:noop,initDefaultOD:()=>order.push("od"),buildVerdictLegend:noop,renderStats:noop,
-    buildToggleRows:noop,bindToggles:noop,
+    buildToggleRows:noop,bindToggles:noop,initClock:()=>null,
     addPhotoRoadHighlight:map=>{order.push("photo-road");addPhotoRoadHighlight(map);},
   };
   const source=read("js/app.js").replace(/^import .+;\r?$/gm,"").replace(/^export /gm,"");
   const startMap=vm.runInNewContext(source+"\nstartMap;",context);
   await startMap({onMapReady:()=>{order.push("ready");assert.ok(ui.map.getLayer(IDS[1]));}});
-  ui.events.get("load")();
+  ui.events.get("style.load")();
   assert.deepEqual(order,["od","photo-road","ready"]);
 });

@@ -87,7 +87,7 @@ test("가능·불가 선택은 추가 입력 없이 실제 선택 사실과 기�
     assert.equal(saved.record.photoUrl,ui.photos[0].url);
     assert.equal(saved.record.vehicleKey,reviewVehicleKey(vehicle));
     assert.match(saved.record.evidenceVersion,new RegExp(hash));
-    assert.match(saved.record.reason,/사용자가 사진 화면에서.*선택함/);
+    assert.equal(saved.record.reason,"관제자 확인");
     assert.match(saved.record.scope,/별도 관측 범위 입력 없음/);
     assert.match(saved.record.scope,/사진 밖의 현장 확인을 뜻하지 않음/);
     assert.equal(ui.review.get("alley").id,saved.record.id);
@@ -96,6 +96,17 @@ test("가능·불가 선택은 추가 입력 없이 실제 선택 사실과 기�
   assert.deepEqual(ui.store.list().map(record=>record.status),["active","superseded"]);
   for(const decision of [null,"unknown",true]) assert.equal(ui.review.saveDecision(ui.photos[0],roadInfo,decision).ok,false);
   assert.equal(ui.store.list().length,2);
+});
+
+test("빈 사유 기본값과 선택·상세 사유를 같은 사진 판단에 보존한다",async t=>{
+  const ui=setup(t);await ui.ready();
+  for(const [reason,expected] of [[undefined,"관제자 확인"],[" \n ","관제자 확인"],
+    ["주차 차량","주차 차량"],["공사","공사"],["기타","기타"],["  입구 주차 이동 확인  ","입구 주차 이동 확인"]]){
+    const result=ui.review.saveDecision(ui.photos[0],roadInfo,"passable",reason);
+    assert.equal(result.ok,true);assert.equal(result.record.reason,expected);
+    assert.equal(ui.review.get("alley").reason,expected);
+  }
+  assert.equal(ui.review.saveDecision(ui.photos[0],roadInfo,"passable",{}).ok,false);
 });
 
 test("세션 선택의 새로고침 복원은 사진 SHA를 다시 확인하며 사진·분석 변경 때 해제한다",async t=>{

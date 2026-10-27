@@ -199,7 +199,7 @@ test("invalid fields and nonfuture or coerced expiry values never replace an app
   const {store} = fixture();
   const initial = store.save(input()).record;
   assert.equal(store.save({}).ok, false);
-  const cases = [null, {decision:"unknown"}, {decision:true}, {reason:" \n "}, {scope:""}, {photoUrl:null},
+  const cases = [null, {decision:"unknown"}, {decision:true}, {reason:null}, {scope:""}, {photoUrl:null},
     {vehicleKey:2}, {roadId:false}, {evidenceVersion:{}}, {expiresAt:1000}, {expiresAt:999},
     {expiresAt:"5000"}, {expiresAt:Infinity}, {expiresAt:NaN}, {expiresAt:null},
     {validity:"unknown"}, {validity:null}, {validity:"session", expiresAt:5000},
@@ -210,6 +210,18 @@ test("invalid fields and nonfuture or coerced expiry values never replace an app
   }
   assert.equal(store.list().length, 1);
   store.destroy();
+});
+
+test("optional reasons normalize before persistence while restored records still require a reason",()=>{
+  const {store,storage}=fixture();
+  for(const reason of [undefined,""," \n "]){
+    const result=store.save(input({reason}));
+    assert.equal(result.ok,true);assert.equal(result.record.reason,"관제자 확인");
+  }
+  const reloaded=createManualJudgments({storage,now:()=>1000,schedule:()=>1,cancel:()=>{}});
+  assert.equal(reloaded.status,"ready");
+  assert.equal(reloaded.get(query()).reason,"관제자 확인");
+  reloaded.destroy();store.destroy();
 });
 
 test("failed saves and revocations preserve the previous applied decision", () => {

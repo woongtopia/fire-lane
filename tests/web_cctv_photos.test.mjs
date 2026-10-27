@@ -15,7 +15,7 @@ const groups = [{siteId:siteA,label:"합성 골목 입구",address:"검수용 �
   {filename:"south.jpg",label:"남쪽",capturedAt:null,url:"./assets/demo/cctv/south.jpg"},
 ]},{siteId:siteB,label:"합성 빈 지점",photos:[]}];
 
-function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=false,selectedIconUrl,getPhotoRoad,onPhotoChange,onClose,management}={}){
+function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=false,selectedIconUrl,getPhotoRoad,onPhotoChange,onClose,management,analysis=false}={}){
   const dom = new JSDOM('<!doctype html><body><button id="map-focus">지도</button><button id="map-other">다른 지도 도구</button></body>',{url});
   globalThis.document = dom.window.document;
   dom.window.HTMLDialogElement.prototype.showModal = () => assert.fail("사진창은 지도를 막는 모달로 열지 않는다");
@@ -28,7 +28,7 @@ function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=fa
   const viewer = createCctvPhotoViewer({groups:records,selectedIconUrl,getPhotoRoad,onPhotoChange:onPhotoChange && ((group,photo) => {
     assert.equal(document.querySelector("dialog").open,true,"사진 변경 통지는 팝업이 열린 뒤 전달해 지도 배치에 크기를 사용할 수 있다");
     onPhotoChange(group,photo);
-  }),onClose,management});
+  }),onClose,management,analysis});
   viewer.init();
   const find = selector => document.querySelector(selector);
   const open = (id=siteA,spec="m-cctv") => viewer.open({spec:{id:spec},properties:{cctv_site_id:id}});
@@ -193,6 +193,217 @@ test("범위를 지정한 사진창에 저장하면 원래 사진과 새 사진�
   assert.equal(ui.viewer.getSelection().photo.url,groups[0].photos[0].url);
   ui.find('[data-photo-step="1"]').click();
   assert.equal(ui.viewer.getSelection().photo.photoId,added.photoId,"원래 제외된 남쪽 사진은 계속 제외한다");
+});
+
+const flushPhotoSource = async () => {for(let i=0;i<6;i++)await Promise.resolve();};
+function sharedPhotoRecords(){
+  return [{...groups[0],photos:[{...groups[0].photos[0],photoId:"shared-north",version:1,
+    url:"/api/photos/shared-north/content?version=1",shared:true,dataset:"simulation"}]}];
+}
+
+test("같은 공유 사진 목록을 반복 조회하거나 새 사진이 추가돼도 현재 사진·확대를 유지한다",async t=>{
+  const records=sharedPhotoRecords();
+  let loads=0,releases=0;
+  const ui=setup(t,{records,management:{onSave:async()=>({ok:true}),resolvePhotoSource:async()=>{
+    loads++;return {url:`blob:http://localhost:8000/shared-${loads}`,release(){releases++;}};
+  }}});
+  ui.open();await flushPhotoSource();
+  const image=ui.find(".cctv-photo-image");
+  Object.defineProperties(image,{naturalWidth:{value:1200},naturalHeight:{value:1600}});
+  ui.find(".cctv-photo-stage").getBoundingClientRect=()=>({left:0,top:0,width:800,height:600});
+  ui.imageEvent("load");ui.find('[data-photo-zoom="in"]').click();
+  ui.find(".cctv-photo-info-toggle").click();
+  for(let i=0;i<3;i++){
+    ui.viewer.updateGroups(structuredClone(records));await flushPhotoSource();
+    assert.equal(ui.find(".cctv-photo-image"),image,"동일 목록 조회는 기존 이미지 요소를 보존한다");
+    assert.equal(image.hidden,false);
+    assert.equal(ui.find(".cctv-photo-message").hidden,true);
+    assert.equal(ui.find(".cctv-photo-zoom-value").textContent,"125%");
+    assert.equal(ui.find(".cctv-photo-info").hidden,false);
+  }
+  const next=structuredClone(records);
+  next[0].photos.unshift({...next[0].photos[0],photoId:"new-photo",url:"/api/photos/new-photo/content"});
+  ui.viewer.updateGroups(next);await flushPhotoSource();
+  assert.equal(ui.viewer.getSelection().photo.photoId,"shared-north","새 사진이 먼저 와도 현재 선택은 유지한다");
+  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 2");
+  assert.equal(ui.find(".cctv-photo-image"),image);
+  assert.equal(ui.find(".cctv-photo-zoom-value").textContent,"125%");
+  assert.equal(loads,1,"표시 중인 원본은 한 번만 요청한다");
+  assert.equal(releases,0,"사용 중인 blob을 해제하지 않는다");
+});
+
+test("사진 설명과 촬영 시각만 바뀌면 정보와 대체 문구를 갱신하고 이미지는 유지한다",async t=>{
+  const records=sharedPhotoRecords();
+  let loads=0;
+  const ui=setup(t,{records,management:{onSave:async()=>({ok:true}),resolvePhotoSource:async()=>{
+    loads++;return {url:"blob:http://localhost:8000/shared-north"};
+  }}});
+  ui.open();await flushPhotoSource();ui.imageEvent("load");
+  const image=ui.find(".cctv-photo-image"),next=structuredClone(records);
+  next[0].label="변경된 지점 설명";
+  next[0].photos[0].label="변경된 북동쪽";
+  next[0].photos[0].capturedAt="2026-10-27 15:30";
+  ui.viewer.updateGroups(next);await flushPhotoSource();
+  assert.equal(ui.find(".cctv-photo-image"),image);
+  assert.equal(loads,1);
+  assert.equal(image.hidden,false);
+  assert.equal(ui.find(".cctv-photo-site").textContent,"변경된 지점 설명");
+  assert.equal(ui.find(".cctv-photo-direction").textContent,"변경된 북동쪽");
+  assert.equal(ui.find(".cctv-photo-captured").textContent,"2026-10-27 15:30");
+  assert.match(image.alt,/변경된 지점 설명.*변경된 북동쪽/);
+});
+
+for(const [field,value] of [["version",2],["url","/api/photos/replaced/content"],["photoId","replacement"],["dataset","real"]]){
+  test(`공유 사진 ${field}가 달라지면 새 원본을 불러오고 이전 원본을 해제한다`,async t=>{
+    const records=sharedPhotoRecords();
+    let loads=0,releases=0;
+    const ui=setup(t,{records,management:{onSave:async()=>({ok:true}),resolvePhotoSource:async()=>{
+      loads++;return {url:`blob:http://localhost:8000/revision-${loads}`,release(){releases++;}};
+    }}});
+    ui.open();await flushPhotoSource();ui.imageEvent("load");
+    const oldImage=ui.find(".cctv-photo-image"),next=structuredClone(records);
+    next[0].photos[0][field]=value;
+    ui.viewer.updateGroups(next);await flushPhotoSource();
+    const image=ui.find(".cctv-photo-image");
+    assert.notEqual(image,oldImage);
+    assert.equal(oldImage.isConnected,false);
+    assert.equal(loads,2);
+    assert.equal(releases,1);
+    assert.equal(image.src,"blob:http://localhost:8000/revision-2");
+    ui.imageEvent("load");assert.equal(image.hidden,false);
+  });
+}
+
+test("공유 사진 원본을 기다리는 동안 같은 목록이 와도 중복 요청 없이 완료 사진을 표시한다",async t=>{
+  const records=sharedPhotoRecords();
+  let loads=0,finish;
+  const pending=new Promise(resolve=>{finish=resolve;});
+  const ui=setup(t,{records,management:{onSave:async()=>({ok:true}),resolvePhotoSource:()=>{loads++;return pending;}}});
+  ui.open();await flushPhotoSource();
+  for(let i=0;i<3;i++){ui.viewer.updateGroups(structuredClone(records));await flushPhotoSource();}
+  assert.equal(loads,1);
+  finish({url:"blob:http://localhost:8000/pending-photo"});await flushPhotoSource();
+  const image=ui.find(".cctv-photo-image");
+  assert.equal(image.src,"blob:http://localhost:8000/pending-photo");
+  ui.viewer.updateGroups(structuredClone(records));await flushPhotoSource();
+  assert.equal(ui.find(".cctv-photo-image"),image,"브라우저의 이미지 load 대기 중에도 교체하지 않는다");
+  ui.imageEvent("load");
+  assert.equal(image.hidden,false);
+  assert.equal(ui.find(".cctv-photo-message").hidden,true);
+  assert.equal(loads,1);
+});
+
+for(const failure of ["source","image"]){
+  test(`공유 사진 ${failure} 실패 뒤 같은 목록 갱신으로 다시 불러올 수 있다`,async t=>{
+    const records=sharedPhotoRecords();
+    let loads=0;
+    const ui=setup(t,{records,management:{onSave:async()=>({ok:true}),resolvePhotoSource:async()=>{
+      loads++;
+      if(failure==="source" && loads===1)throw new Error("원본 조회 실패");
+      return {url:`blob:http://localhost:8000/retry-${loads}`};
+    }}});
+    ui.open();await flushPhotoSource();
+    if(failure==="image")ui.imageEvent("error");
+    assert.equal(ui.find(".cctv-photo-message").hidden,false);
+    ui.viewer.updateGroups(structuredClone(records));await flushPhotoSource();
+    assert.equal(loads,2,"실패를 동일 사진 캐시로 간주하지 않고 재시도한다");
+    assert.equal(ui.find(".cctv-photo-image").src,"blob:http://localhost:8000/retry-2");
+    ui.imageEvent("load");
+    assert.equal(ui.find(".cctv-photo-image").hidden,false);
+    assert.equal(ui.find(".cctv-photo-message").hidden,true);
+  });
+}
+
+test("공개 사진도 같은 주소의 목록 갱신에서는 기존 이미지와 표시 상태를 유지한다",t=>{
+  const ui=setup(t);ui.open();ui.imageEvent("load");
+  const image=ui.find(".cctv-photo-image");
+  for(let i=0;i<3;i++)ui.viewer.updateGroups(structuredClone(groups));
+  assert.equal(ui.find(".cctv-photo-image"),image);
+  assert.equal(image.hidden,false);
+  assert.equal(ui.find(".cctv-photo-message").hidden,true);
+});
+
+test("공유 사진을 닫고 다시 열면 해제한 blob 대신 새 원본을 사용한다",async t=>{
+  const records=sharedPhotoRecords(),released=[];
+  let loads=0;
+  const ui=setup(t,{records,management:{onSave:async()=>({ok:true}),resolvePhotoSource:async()=>{
+    const id=++loads;return {url:`blob:http://localhost:8000/open-${id}`,release(){released.push(id);}};
+  }}});
+  ui.open();await flushPhotoSource();ui.imageEvent("load");
+  const first=ui.find(".cctv-photo-image");
+  ui.viewer.close();
+  assert.deepEqual(released,[1]);
+  ui.viewer.updateGroups(structuredClone(records));await flushPhotoSource();
+  assert.equal(loads,1,"닫힌 창의 목록 갱신은 사진을 불러오지 않는다");
+  ui.open();await flushPhotoSource();
+  assert.equal(loads,2);
+  assert.notEqual(ui.find(".cctv-photo-image"),first);
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:http://localhost:8000/open-2");
+  assert.deepEqual(released,[1]);
+});
+
+test("새 사진 버전으로 바뀐 뒤 도착한 이전 원본은 해제하고 최신 사진을 유지한다",async t=>{
+  const records=sharedPhotoRecords(),requests=[],released=[];
+  const ui=setup(t,{records,management:{onSave:async()=>({ok:true}),resolvePhotoSource:photo=>
+    new Promise(resolve=>requests.push({version:photo.version,resolve}))}});
+  ui.open();await flushPhotoSource();
+  const next=structuredClone(records);next[0].photos[0].version=2;
+  ui.viewer.updateGroups(next);await flushPhotoSource();
+  assert.deepEqual(requests.map(request=>request.version),[1,2]);
+  requests[1].resolve({url:"blob:http://localhost:8000/current",release(){released.push(2);}});
+  await flushPhotoSource();ui.imageEvent("load");
+  const image=ui.find(".cctv-photo-image");
+  requests[0].resolve({url:"blob:http://localhost:8000/outdated",release(){released.push(1);}});
+  await flushPhotoSource();
+  assert.equal(ui.find(".cctv-photo-image"),image);
+  assert.equal(image.src,"blob:http://localhost:8000/current");
+  assert.equal(image.hidden,false);
+  assert.deepEqual(released,[1]);
+  ui.viewer.close();assert.deepEqual(released,[1,2]);
+});
+
+test("닫힌 사진창의 늦은 원본 응답은 표시하지 않고 해제한다",async t=>{
+  const records=sharedPhotoRecords();
+  let finish,released=0;
+  const ui=setup(t,{records,management:{onSave:async()=>({ok:true}),resolvePhotoSource:()=>
+    new Promise(resolve=>{finish=resolve;})}});
+  ui.open();await flushPhotoSource();ui.viewer.close();
+  finish({url:"blob:http://localhost:8000/closed",release(){released++;}});await flushPhotoSource();
+  assert.equal(ui.find("dialog").open,false);
+  assert.equal(ui.find(".cctv-photo-image"),null);
+  assert.equal(released,1);
+});
+
+test("분석 보기의 같은 목록은 진행 중 근거 조회를 유지하고 분석 결과가 바뀔 때만 다시 조회한다",async t=>{
+  const records=sharedPhotoRecords(),evidence=[];
+  records[0].photos[0].analysis={status:"running"};
+  t.mock.method(globalThis,"fetch",url=>{
+    assert.equal(url,"/api/road-widths");
+    return new Promise(resolve=>evidence.push(resolve));
+  });
+  let loads=0;
+  const ui=setup(t,{records,analysis:true,management:{onSave:async()=>({ok:true}),resolvePhotoSource:async()=>
+    ({url:`blob:http://localhost:8000/analysis-${++loads}`})}});
+  ui.open();await flushPhotoSource();ui.imageEvent("load");
+  ui.find('[data-evidence="segformer"]').click();await flushPhotoSource();
+  const pendingImage=ui.find(".cctv-photo-image");
+  for(let i=0;i<3;i++){ui.viewer.updateGroups(structuredClone(records));await flushPhotoSource();}
+  assert.equal(ui.find(".cctv-photo-image"),pendingImage);
+  assert.equal(loads,2,"원본 보기와 분석 보기에 각각 한 번만 요청한다");
+  assert.equal(evidence.length,1,"주기 갱신으로 분석 근거 조회를 중복하지 않는다");
+  const next=structuredClone(records);next[0].photos[0].analysis={status:"succeeded"};
+  ui.viewer.updateGroups(next);await flushPhotoSource();
+  const updatedImage=ui.find(".cctv-photo-image");
+  assert.notEqual(updatedImage,pendingImage);
+  assert.equal(evidence.length,2,"새 분석 결과는 다시 조회한다");
+  evidence[1]({ok:false});await flushPhotoSource();
+  assert.equal(updatedImage.src,"blob:http://localhost:8000/analysis-3","근거 조회 실패는 최신 원본으로 돌아간다");
+  evidence[0]({ok:false});await flushPhotoSource();
+  assert.equal(ui.find(".cctv-photo-image"),updatedImage,"이전 분석 응답이 현재 이미지를 덮지 않는다");
+  assert.equal(updatedImage.src,"blob:http://localhost:8000/analysis-3");
+  ui.find('[data-evidence="original"]').click();await flushPhotoSource();
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:http://localhost:8000/analysis-4");
+  assert.equal(evidence.length,2,"원본 보기로 돌아가면 분석 근거를 조회하지 않는다");
 });
 
 test("초기 선택 사진은 지정 CCTV와 허용된 범위 안에서만 고른다",t=>{

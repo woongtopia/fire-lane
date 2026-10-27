@@ -14,6 +14,7 @@ test("공통 지도는 판정색 위·시설과 출발도착 핀 아래에 파�
   const layers = [], callbacks = new Map(), images = new Map();
   const map = {
     on(event, callback){ callbacks.set(event, callback); },
+    once(event, callback){ callbacks.set(event, callback); },
     addSource(){},
     getSource:id => id === "seg" ? {} : undefined,
     getStyle:() => ({layers}),
@@ -49,7 +50,7 @@ test("공통 지도는 판정색 위·시설과 출발도착 핀 아래에 파�
     bindMarkerPopups:noop, placeSigns:noop, syncCctv:noop, bindTooltip:noop,
     bindPolePopups:noop, buildVerdictLegend:noop,
     renderStats:noop, buildToggleRows:noop,
-    bindToggles:noop,
+    bindToggles:noop, initClock:() => null,
   };
   // 부트스트랩 호출 순서는 실제 코드를 실행하고, 데이터 로딩·지도 주변 기능만 대체한다.
   const source = readFileSync(new URL("../web/js/app.js", import.meta.url), "utf8")
@@ -57,7 +58,7 @@ test("공통 지도는 판정색 위·시설과 출발도착 핀 아래에 파�
     .replace("export async function startMap", "async function startMap");
   const startMap = vm.runInNewContext(source + "\nstartMap;", context);
   await startMap();
-  callbacks.get("load")();
+  callbacks.get("style.load")();
 
   const index = id => layers.findIndex(layer => layer.id === id);
   assert.ok(index("seg-l") < index("od-route-verdict"), "선택 경로의 판정색 띠가 원래 도로 판정 위에 표시된다");

@@ -115,7 +115,7 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
       controls.querySelector(".vehicle-assessment-counts").innerHTML = result
         ? `<b>${esc(result.scopeLabel || "전체 도로")} ${total}구간</b><div>${Object.entries(WIDTH_VERDICT_LABELS).map(([key,label]) =>
           `<span data-verdict="${key}"><i style="background:rgb(${vColor(key)})"></i>${label} ${counts[key] || 0}</span>`).join("")}</div>` +
-          (manualCount ? `<p>사람의 임시 판단 ${manualCount}구간 적용 · 가능 판단은 폭 여유 미확인으로 회색 ×${STATUS_WEIGHT.unknown} 후보에 포함</p>` : "")
+          (manualCount ? `<p>사람의 임시 판단 ${manualCount}구간 적용 · 통행 가능은 관제자 확인으로 초록 ×${STATUS_WEIGHT.clear} · AI 원본 폭은 보존</p>` : "")
         : "도로 자료를 불러오면 선택 차량의 폭 조건을 비교합니다.";
     },
     destroy(){

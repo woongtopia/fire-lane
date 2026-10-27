@@ -71,7 +71,7 @@ function mapStub(){
   return {map,sources,layers,camera,get writes(){return writes;}};
 }
 
-async function setup(t,{width=4}={}){
+async function setup(t,{width=4,photoStore=null,wideWidth=2500}={}){
   const dom=new JSDOM('<!doctype html><body><div id="veh"></div><div id="legend"></div><div id="tip"></div></body>',
     {url:"http://127.0.0.1:8000/index.html"});
   const savedGlobals=new Map(["document","window","fetch","innerWidth"].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
@@ -83,7 +83,7 @@ async function setup(t,{width=4}={}){
   CONFIG.fleetDefault="wide";
   globalThis.document=dom.window.document;globalThis.window=dom.window;globalThis.innerWidth=1200;
   globalThis.fetch=async url=>({ok:true,json:async()=>String(url).includes("profiles")
-    ? {profiles:[{id:"wide",width:2500},{id:"narrow",width:2000}]} : {turn_radius_verified:false}});
+    ? {profiles:[{id:"wide",width:wideWidth},{id:"narrow",width:2000}]} : {turn_radius_verified:false}});
   const original={type:"Feature",geometry:{type:"LineString",coordinates:[point(0),point(100)]},
     properties:{seg_uid:"road",road_name:"시험 도로",length_m:100,width_min_m:5,verdict:"clear"}};
   const rig=mapStub();S.map=rig.map;S.DATA={segRaw:[original]};S.off=new Set();
@@ -91,7 +91,7 @@ async function setup(t,{width=4}={}){
   rig.map.addLayer({id:"seg-l",paint:{}});
   initRoute({road:{passable:1,cost:100}});
   await initVehicleSelect();
-  const photos=photoSource(width),time=clock();
+  const photos=photoStore || photoSource(width),time=clock();
   const store=createManualJudgments({storage:dom.window.sessionStorage,...time});
   const review=createPhotoReview({store,photoStore:photos,getFeatures:()=>S.DATA.segRaw,
     fetchImpl:async()=>({ok:true,arrayBuffer:async()=>bytes.buffer}),
@@ -145,12 +145,49 @@ test("차종·AI 결과·제원 결측 변경이 지도·범례·실제 경로�
   assert.deepEqual(ui.original,before);assert.deepEqual(ui.camera,[]);
 });
 
+test("경로 설명용 차량은 공유 API 평가 차량을 따르고 일반 차량으로 전환하면 함께 갱신된다",async t=>{
+  const profile={id:"vehicle-midsize-pumper-team-v1",name:"합성 API 기준 차량",input_width_m:2.5};
+  const photos=photoSource(4);
+  photos.get=id=>({connection:"online",source:"shared",dataset:"simulation",statusVehicle:profile,
+    running:false,pollExpired:false,road:id==="road" ? {road_status:{observation_state:"current",
+      ai_color:"green",raw_free_width_m:4,free_width_m:3.7,version:1,analysis_result_id:"synthetic-analysis"},
+      observations:[]} : null});
+  const ui=await setup(t,{photoStore:photos,wideWidth:2410});
+  const shared=ui.assessment.options();
+  assert.equal(S.vehicle.width,2.41);
+  assert.equal(shared.vehicle.label,profile.name);
+  assert.equal(shared.vehicle.width,2.5);
+  assert.equal(shared.edgePolicy(ui.original.properties,{meters:100}).properties.demo_vehicle_width_m,shared.vehicle.width);
+  assert.equal(ui.current().demo_vehicle_width_m,shared.vehicle.width);
+  assert.equal(ui.routes.safe.ok,true);
+
+  const serverToggle=document.querySelector(".vehicle-assessment-server input");serverToggle.checked=false;
+  serverToggle.dispatchEvent(new window.Event("change"));await flush();
+  const local=ui.assessment.options();
+  assert.equal(local.vehicle.label,S.vehicle.label);
+  assert.equal(local.vehicle.width,2.41);
+  assert.equal(local.edgePolicy(ui.original.properties,{meters:100}).properties.demo_vehicle_width_m,local.vehicle.width);
+  assert.equal(ui.routes.safe.ok,false,"다른 차량에 공통 API의 판정을 재사용하지 않는다");
+
+  const aiToggle=document.querySelector(".vehicle-assessment-ai input");aiToggle.checked=false;
+  aiToggle.dispatchEvent(new window.Event("change"));await flush();
+  ui.select("narrow");await flush();
+  const narrow=ui.assessment.options();
+  assert.equal(narrow.vehicle.label,"합성 소형차");
+  assert.equal(narrow.vehicle.width,2);
+  assert.equal(narrow.edgePolicy(ui.original.properties,{meters:100}).properties.demo_vehicle_width_m,narrow.vehicle.width);
+  assert.equal(ui.current().demo_vehicle_width_m,narrow.vehicle.width);
+  assert.equal(ui.routes.safe.ok,true);
+  assert.equal(shared.vehicle.width,2.5,"이전 계산의 차량 설명은 선택 변경으로 바뀌지 않는다");
+  assert.deepEqual(ui.camera,[]);
+});
+
 test("실제 근거에 묶인 사람 허용·불가·철회·만료가 지도색과 경로를 함께 갱신한다",async t=>{
   const ui=await setup(t,{width:2.6}),before=structuredClone(ui.original);
   assert.equal(ui.review.getState(photo,{status:"ready",roadId:"road"}).enabled,true);
   assert.equal(ui.save("passable").ok,true);await flush();
-  assert.equal(ui.current().demo_verdict,"blocked");assert.equal(ui.current().demo_effective_verdict,"unknown");
-  assert.equal(ui.legend("unknown"),1);assert.equal(ui.routes.safe.ok,true);close(ui.routes.safe.cost,400);
+  assert.equal(ui.current().demo_verdict,"blocked");assert.equal(ui.current().demo_effective_verdict,"clear");
+  assert.equal(ui.legend("clear"),1);assert.equal(ui.routes.safe.ok,true);close(ui.routes.safe.cost,80);
   assert.equal(ui.save("impassable").ok,true);await flush();
   assert.equal(ui.legend("blocked"),1);assert.equal(ui.routes.safe.ok,false);
   assert.equal(ui.revoke().ok,true);await flush();
