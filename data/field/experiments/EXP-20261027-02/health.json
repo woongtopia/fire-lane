@@ -1,0 +1,11 @@
+{
+  "status": "ready",
+  "checked_at": "2026-10-27T02:20:18.562821Z",
+  "dependencies": {
+    "api": "ready",
+    "db": "ready",
+    "storage": "ready",
+    "worker": "ready",
+    "model": "ready"
+  }
+}

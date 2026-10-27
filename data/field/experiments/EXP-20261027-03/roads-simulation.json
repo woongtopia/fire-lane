@@ -1,0 +1,53 @@
+{
+  "items": [
+    {
+      "road_segment_id": "DM-193315-283468-1GLE",
+      "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+      "version": 0,
+      "observation_state": "missing",
+      "has_cctv": null,
+      "captured_at": null,
+      "updated_at": "2026-10-26T01:42:38.363576Z",
+      "analysis_result_id": null,
+      "ai_color": null,
+      "raw_free_width_m": null,
+      "free_width_m": null,
+      "manual_judgment": null,
+      "effective_passability": "review_required",
+      "reason_code": "no_observation"
+    },
+    {
+      "road_segment_id": "DM-193322-283550-1GLE",
+      "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+      "version": 0,
+      "observation_state": "missing",
+      "has_cctv": null,
+      "captured_at": null,
+      "updated_at": "2026-10-26T01:42:38.363576Z",
+      "analysis_result_id": null,
+      "ai_color": null,
+      "raw_free_width_m": null,
+      "free_width_m": null,
+      "manual_judgment": null,
+      "effective_passability": "review_required",
+      "reason_code": "no_observation"
+    },
+    {
+      "road_segment_id": "DM-193325-283628-1GLE",
+      "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+      "version": 4,
+      "observation_state": "current",
+      "has_cctv": null,
+      "captured_at": "2026-10-26T02:19:02.317Z",
+      "updated_at": "2026-10-27T02:32:48.791872Z",
+      "analysis_result_id": "analysis-3f3483c727f14a6fb292e678d5256eeb",
+      "ai_color": "green",
+      "raw_free_width_m": 4.96824728,
+      "free_width_m": 4.66824728,
+      "manual_judgment": null,
+      "effective_passability": "passable",
+      "reason_code": null
+    }
+  ],
+  "next_cursor": null
+}

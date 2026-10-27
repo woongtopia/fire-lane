@@ -472,3 +472,12 @@ C:/Users/aica_/Virtual_Environment_Image/GCTV4/GCTV4-3_0001.png 및 _0002.png와
 ### 2026-10-26 · PR #357 사전 점검 마이그레이션 인식 수정
 
 재웅의74255a8 리뷰에서 새 migration 선언의 타입 주석 누락으로 infra_preflight가 d4e5f6a7b8c9를 인식하지 못함을 확인했다. revision: str·down_revision: str | None 형식으로 맞췄으며 migration SQL/번호/부모는 그대로다. 기존 단일 head 회귀에 Alembic ScriptDirectory의 전체 revision·head와 사전 점검 목록의 일치 검사를 추가했다. 수정 전 새 번호 누락으로1실패 재현, 수정 후 test_infra_preflight.py30통과. 시연DB 읽기 전용 check_migrations도 PASS/at_head(d4e5f6a7b8c9) 확인. DB 재적용·데이터 변경 없음. 초기 수동 확인 스크립트는 없는 Report.items 참조로 실패했으며 results를 사용해 재확인했다. Draft와 미병합 상태를 유지하고 최신 커밋 재승인은 별도로 필요하다.
+
+
+### 2026-10-27 · #343 실제 API·GIS 검증과 UI 연결 수정
+
+최신 dev f15f096에서 별도 작업 폴더로 검증했다. 비동기 공유 사진 목록이 도착해도 분석 진입 버튼이 비활성인 문제와 API의 구체적인 분석 실패 사유가 화면에서 누락되는 문제를 회귀 검사로 재현하고 수정했다. 목록 구독으로 버튼을 갱신하고 실패 사유를 기존 textContent 표시 경로에 전달한다. 판정 숫자·모델·경로 알고리즘 변경은 없다.
+
+실제 모델의 3D 정상/차량 사진은 초록/노랑, 현장4763은 빨강, 현장4757은 폭 산출 불가·회색과 상세 사유를 확인했다. 단회 차감은 모두0.3m다. 안전 경로는 재분석 중1.45km39구간에서1.43km34구간으로 갱신되고 완료 후 복귀했다. 입력·수치·API 응답·화면·범위 제한은 [EXP-20261027-03](../data/field/experiments/EXP-20261027-03/inputs.md)에 기록했다. 수정 전 실패도 EXP-20261027-02로 보존했다.
+
+관련 Node275개와 import 그래프 검사가 통과했다. 이슈의 web_cctv_analysis 파일은 최신 dev에 없어 실제 공유 사진 API·UI·폭 검사로 대응했다. dev 통합과 재웅의 최신 커밋 지정 승인은 별도이며, 이 기록만으로 #343을 종료하지 않는다.

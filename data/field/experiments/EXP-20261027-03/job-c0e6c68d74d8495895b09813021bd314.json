@@ -1,0 +1,31 @@
+{
+  "job_id": "job-c0e6c68d74d8495895b09813021bd314",
+  "client_run_id": "web-71451663-a49b-4b4c-af0e-a9afb685424e",
+  "photo_id": "photo-ba088fc9c20e47b08802b76a85095931",
+  "status": "succeeded",
+  "requested_at": "2026-10-27T02:28:33.916513Z",
+  "started_at": "2026-10-27T02:28:33.941969Z",
+  "finished_at": "2026-10-27T02:28:40.984422Z",
+  "reason_code": null,
+  "reason_message": null,
+  "result": {
+    "analysis_result_id": "analysis-b3257722df6b479192242df9f0d547d8",
+    "status": "succeeded",
+    "publication_status": "published",
+    "publication_reason_code": null,
+    "road_segment_id": "DM-193325-283628-1GLE",
+    "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+    "config_id": "cfg-segformer-b0-corridor-v1",
+    "raw_free_width_m": 3.011918711,
+    "passage_deduction_m": 0.3,
+    "passage_deduction_state": "applied",
+    "free_width_m": 2.711918711,
+    "vehicle_width_m": 2.5,
+    "vehicle_width_state": "confirmed",
+    "margin_m": 0.211918711,
+    "color": "yellow",
+    "road_status_version": 2,
+    "reason_code": null,
+    "reason_message": null
+  }
+}
