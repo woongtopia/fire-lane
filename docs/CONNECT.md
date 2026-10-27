@@ -2,7 +2,7 @@
 
 파트를 서로 연결할 때 필요한 주소·ID·토큰 위치·호출 순서·기본값을 한 곳에 둔다. 사람과 AI 도구가 연결 작업 전에 이 파일을 먼저 읽는다. 값이 비어 있거나 미정이면 §6의 기본값으로 진행하고 PR 본문에 가정 표를 적는다(AGENTS.md §4, DECISIONS §344). 토큰 원문·비밀번호·EC2 접속 키는 이 파일에 적지 않는다.
 
-2026-10-23 작성. 정본 관계: HTTP 계약은 [09 API 명세서](../outputs/09_API명세서.md), 실행 명령은 [README](../README.md#기능-담당자의-공통-api-연결-순서), 최종 화면 흐름은 [PRD §2.3](PRD.md#final-control-screen), 남은 연결 도식은 [06 §2.1](../outputs/06_화면설계서.md#21-최종-관제-화면의-기본-흐름)이다. 이 파일은 그 문서들의 값을 모아 둔 것이며 값이 다르면 정본을 따르고 이 파일을 고친다.
+2026-10-23 작성. 정본 관계: HTTP 계약은 [09 API 명세서](../outputs/09_API명세서.md), 실행 명령은 [API 실행 안내](../infra/api/README.md#기능-담당자의-공통-api-연결-순서), 최종 화면 흐름은 [PRD §2.3](PRD.md#final-control-screen), 남은 연결 도식은 [06 §2.1](../outputs/06_화면설계서.md#21-최종-관제-화면의-기본-흐름)이다. 이 파일은 그 문서들의 값을 모아 둔 것이며 값이 다르면 정본을 따르고 이 파일을 고친다.
 
 ## 1. 주소
 
@@ -10,9 +10,9 @@
 | --- | --- | --- |
 | 화면과 공통 API(로컬) | `http://127.0.0.1:8080` | Compose `web`. 화면과 `/api/v1`이 같은 주소에서 만난다. nginx가 `/api/v1`을 `api`로 넘긴다 |
 | 공통 API 직접 호출(로컬) | `http://127.0.0.1:8001` | Compose `api`. `python -m firelane_api`로 직접 띄워도 같은 포트 |
-| PostgreSQL(로컬) | `127.0.0.1:15432` | Compose `db`. 계정·권한은 README의 DB 절 |
+| PostgreSQL(로컬) | `127.0.0.1:15432` | Compose `db`. 계정·권한은 [API 실행 안내](../infra/api/README.md#공통-api를-로컬-docker에서-실행) |
 | 로컬 사진 분석·3D 촬영 저장 | `http://127.0.0.1:8000` 기본, 시연은 `--scene3d 8011` | `tools/serve.py`. `/api/local-segmentation`·`/api/road-widths`는 같은 PC용 개발 경로이며 공통 API가 아니다. 촬영 저장은 nginx `/api/scene3d/`가 여기로 넘긴다 |
-| EC2 시험 서버 | `(재웅이 채움)` | 공통 API·DB·S3·AI 작업자. 접속 범위는 팀 PC 주소로 제한. SSH 키·주소는 채팅에 붙이지 않는다 |
+| EC2 시험 서버(HTTPS) | `https://<재웅이 전달한 이름>/api/v1` | 2026-10-26부터 학교·집에서 SSH 터널 없이 쓴다. 헤더는 §2와 같다(`Authorization: Bearer <본인 토큰>`, `X-Dataset-Id`). 주소·공인 IP·SSH 키는 저장소·채팅에 붙이지 않는다. 발급·갱신은 [API 안내의 HTTPS 절](../infra/api/README.md#팀원-https-api-주소ec2), 결정은 DECISIONS §364. GIS·3D 화면은 각자 PC의 Compose 웹을 `infra/web/compose.remote-api.yml`로 띄워 `http://127.0.0.1:8080`에서 쓰고, 그 웹이 `/api/v1`을 이 주소로 넘긴다([덧판 절](../infra/api/README.md#팀원-pc에서-ec2-api로-화면-연결web-프록시-덧판), DECISIONS §366) |
 
 공통 API 경로 접두사는 `/api/v1`이다. 화면 코드는 `web/js/api-client.js`의 `apiFetch("/roads/status", {query})`처럼 접두사 없이 부른다.
 
@@ -78,6 +78,7 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | `PUT /control-sessions/{id}/selection` | 명세만. 발표까지 범위 밖(#262 종료) | 없음 | 없음 |
 | `POST /roads/{id}/manual-judgments` | 명세만. 발표까지는 탭 임시 판단·선택 사유 기록(#344), 서버 판단 저장은 후속 | 지혜 | 화면 |
 | `POST /client-events` | 명세만. 발표까지 범위 밖(#264 종료) | 없음 | 없음 |
+| `POST /api/scene3d/capture-requests` → 201 · `GET …?status=pending` · `PATCH …/{id}` | 있음(`tools/serve.py --scene3d`, #347 재웅 몫, 메모리 저장). GIS가 `{camera_id, road_segment_id, requested_by, client_run_id}`를 넣으면 3D가 목록을 보고 찍은 뒤 `{status:"done", photo_path}`로 보고. 30초 안에 보고가 없으면 `expired`. 공통 API(/api/v1)가 아니라 이 PC의 serve.py 주소이며 로컬 선택 구성의 nginx가 8080에서 8011로 넘긴다 | 재웅 | 지혜(넣기), 진욱(보기·완료) |
 
 2026-10-26 3D_TEST의 3D 클라이언트는 촬영 시 카메라 자료의 `source_properties.cctv_site_id`를 조건 JSON의 `camera.cctv_site_id`에 고정하고, 사진 등록의 `metadata.camera_id`로 전달한다(DECISIONS §349). `source_feature_index`와 내부 지점 ID의 대응·GIS ID 형식·중복도 검사하며 GCTV 표시 번호로 ID를 만들어내지 않는다. 촬영 후 다른 등록 GCTV를 선택해도 촬영 사진의 ID를 유지한다. GIS ID가 없는 사용자 설치 CCTV는 로컬 촬영을 유지하되 `등록 GCTV만 공통 API로 보낼 수 있음`을 표시하고 공통 등록을 막는다. GIS ID가 기록되지 않은 이전 촬영분은 다시 촬영해야 한다.
 
@@ -115,7 +116,7 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 | 3 | 사진·판정 → 신고별 검토 목록과 팝업 | 가연 | 지혜(팝업·목록 자리) | 이번 신고 사진만 팝업에 뜨고 제외된 도로의 사진도 열린다 |
 | 4 | 관제자 "가능" → 초록·가중치 1 → 재계산 | 지혜 | 가연(최종 상태 의미 확인) | 가능 입력 뒤 지도색이 초록, 경로가 다시 계산되고 AI 원본 값은 그대로다 |
 
-실행 순서는 README의 로컬 시연 순서(DB → API → 웹 → 분석 작업자)를 따른다. 토큰·로컬 저장 폴더·`serve.py --scene3d 8011`을 먼저 준비한다.
+실행 순서는 [API 안내의 로컬 시연 순서](../infra/api/README.md#로컬-시연-순서db--api--웹--분석-작업자)를 따른다. 토큰·로컬 저장 폴더·`serve.py --scene3d 8011`을 먼저 준비한다.
 
 ### 5.1 시험 구간 (#346의 후보와 확인한 입력)
 
@@ -181,6 +182,7 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 | 항목 | 기본값 |
 | --- | --- |
 | 주소 | `http://127.0.0.1:8080`의 `/api/v1` |
+| EC2 API를 쓸 때 | `web`만 띄우고 `infra/web/compose.remote-api.yml`을 더한다. `.env`의 `FIRELANE_PUBLIC_HOST`는 재웅이 전한 이름. 로컬 `api`와 함께 쓰지 않는다 |
 | 데이터셋 | 3D·가상 사진은 `simulation`, 현장 사진은 `real` |
 | 차량 | `vehicle-midsize-pumper-team-v1`. 두 번째 차량이 필요하면 `vehicle-narrow-pumper-team-v1`로 이름을 정하고 제원 출처는 가연·지혜가 적는다 |
 | 분석 설정 | `cfg-segformer-b0-corridor-v1` |
@@ -212,4 +214,4 @@ docs/CONNECT.md를 먼저 읽어라. 내 파트는 <파트 이름>이고 담당�
 
 ## 8. 이 파일을 고치는 규칙
 
-값이 바뀌면 바꾼 사람이 같은 PR에서 이 파일을 고친다. 토큰 ID·EC2 주소처럼 재웅만 아는 값은 재웅이 채운다. 비밀 값은 끝까지 넣지 않는다. 이 파일의 길이는 한 화면에서 읽을 수 있게 유지하고, 절차 설명이 길어지면 README로 보낸다.
+값이 바뀌면 바꾼 사람이 같은 PR에서 이 파일을 고친다. 토큰 ID·EC2 주소처럼 재웅만 아는 값은 재웅이 채운다. 비밀 값은 끝까지 넣지 않는다. 이 파일의 길이는 한 화면에서 읽을 수 있게 유지하고, 절차 설명은 [API 실행 안내](../infra/api/README.md)에 둔다.

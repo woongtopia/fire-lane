@@ -146,14 +146,22 @@ def test_capture_overlay_adds_only_the_read_only_forwarding_file(web_service, ca
     assert capture_web_service["ports"] == web_service["ports"]
 
 
-def test_capture_forwarding_passes_only_the_two_serve_py_paths():
-    # 기본 구성의 `^~ /api/scene3d/`보다 긴 접두어라야 촬영 요청이 이 location으로 온다.
-    assert "location ^~ /api/scene3d/captures {" in CAPTURE_CONF
+def test_capture_forwarding_passes_only_the_serve_py_paths():
+    # 기본 구성의 `^~ /api/scene3d/`보다 긴 접두어라야 촬영 저장·촬영 요청 목록이 이 location으로 온다.
+    # 접두어 `capture`는 captures(저장)와 capture-requests(#347 요청 목록)를 함께 받는다.
+    assert "location ^~ /api/scene3d/capture {" in CAPTURE_CONF
+    assert serve.CAPTURE_REQUEST_API.startswith("/api/scene3d/capture")
     paths = _capture_regex("request_uri")
-    for path in (scene3d_capture.CAPTURE_API, scene3d_capture.OPEN_FOLDER_API):
+    request_id = "capreq-" + "0123456789abcdef" * 2
+    for path in (scene3d_capture.CAPTURE_API, scene3d_capture.OPEN_FOLDER_API, serve.CAPTURE_REQUEST_API,
+                 f"{serve.CAPTURE_REQUEST_API}?status=pending", f"{serve.CAPTURE_REQUEST_API}?status=done",
+                 f"{serve.CAPTURE_REQUEST_API}?status=expired", f"{serve.CAPTURE_REQUEST_API}/{request_id}"):
         assert paths.search(path), path
     for path in ("/api/scene3d/captures/", "/api/scene3d/captures?x=1", "/api/scene3d/captures/other",
-                 "/api/scene3d/capturesX", "/api/scene3d/captures/open-folder/x", "/api/scene3d//captures"):
+                 "/api/scene3d/capturesX", "/api/scene3d/captures/open-folder/x", "/api/scene3d//captures",
+                 "/api/scene3d/capture", "/api/scene3d/capture-requests/", "/api/scene3d/capture-requests?status=all",
+                 "/api/scene3d/capture-requests?status=pending&x=1", "/api/scene3d/capture-requests/other",
+                 f"/api/scene3d/capture-requests/{request_id}?status=pending", "/api/scene3d/capture-requestsX"):
         assert not paths.search(path), path
 
 

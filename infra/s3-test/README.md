@@ -75,7 +75,7 @@ aws sts get-caller-identity --profile firelane-s3-test
 공통 저장 코드의 `s3_client_from_environment()`에는 리전과 시험용 제한시간·시도 횟수를
 명시하고 `S3ObjectStore`에는 Terraform의 버킷 출력을 전달한다.
 로컬 API CLI에는 `--storage-config` 연결 옵션을 추가했다. 계정·프로필·버킷·제한값을
-명시하는 방법은 [루트 README](../../README.md#로컬-api의-s3-연결-준비)를 따른다.
+명시하는 방법은 [API 실행 안내](../api/README.md#로컬-api의-s3-연결-준비)를 따른다.
 이 디렉터리의 기존 state·tfvars·plan은 이전 시험 계정의 것이다. 인공지능사관학교
 계정으로 바꾸려면 별도 실행 위치와 state를 준비하며 기존 파일에 프로필만 덮어쓰지 않는다.
 버킷 생성이나 CLI 설정만으로 `/photos`·마스킹 정책·S3 health가 완성되지는 않는다.

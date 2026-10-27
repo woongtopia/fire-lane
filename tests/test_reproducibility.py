@@ -202,6 +202,8 @@ def test_no_fifth_doc():
         "CLAUDE.md",                    # AGENTS.md를 읽는 Claude Code 연결 파일
         "web/README.md",                # UI 담당용 실행 안내
         "infra/s3-test/README.md",      # 비공개 시험 S3 설치·실행·정리 안내
+        "infra/api/README.md",          # 공통 API·DB·Docker·EC2 실행 안내
+        "scene3d/README.md",            # 3D 편집·시연·촬영 실행 안내
         "src/firelane/README.md",       # 대장 작성법 · kind 표
         "data/field/fieldsheet.md",     # 야장. 들고 나가는 종이다
         # 관리카드 전사·제원 출처 참고자료다. 판정 규약 정본이 아니다(DECISIONS §269).
@@ -258,37 +260,48 @@ def test_experiment_inputs_do_not_allow_extra_documents(tmp_path, monkeypatch, p
             test_no_fifth_doc()
 
 
+def _master_structure_code() -> str:
+    """MASTER §5-4와 알파벳 하위 절에 나눈 구조 블록을 모두 읽는다."""
+    text = (ROOT / "docs/MASTER.md").read_text(encoding="utf-8")
+    section = re.search(
+        r"^### 5-4\. 저장소 구조\s*\n(.*?)(?=^### 5-5\. |^## 6\. |\Z)",
+        text, re.M | re.S)
+    assert section, "MASTER §5-4 구조 절을 찾을 수 없다"
+    blocks = re.findall(r"```[^\n]*\n(.*?)```", section.group(1), re.S)
+    assert blocks, "MASTER §5-4 구조 블록을 찾을 수 없다"
+    return "\n".join(blocks)
+
+
 def test_readme_structure_lists_real_files():
     """
-    ★ README 의 구조 목록이 실재하는 파일을 가리켜야 한다.
+    ★ MASTER 의 구조 목록이 실재하는 파일을 가리켜야 한다.
 
     2026-08-18 리팩으로 `seg/` 6모듈이 생기고 `tools/*_2026*.py` 8개가
     사라졌는데 README 는 옛 구조를 그대로 적고 있었다. 다음 사람이
     1,168줄짜리 `segments.py` 를 찾다가 429줄을 보고 "뭐가 사라졌지" 한다.
     """
-    rd = (ROOT / "README.md").read_text(encoding="utf-8")
-    block = re.search(r"## 구조\s*\n+```(.*?)```", rd, re.S)
-    assert block, "README 구조 블록을 찾을 수 없다"
+    structure = _master_structure_code()
 
     missing = []
-    for line in block.group(1).splitlines():
+    names = {p.name for p in ROOT.rglob("*.py")
+             if p.is_file() and "__pycache__" not in p.parts}
+    for line in structure.splitlines():
         name = line.strip().split()[0] if line.strip() else ""
         if not name.endswith(".py"):
             continue
         if "*" in name:                      # 글롭 표기는 건너뛴다
             continue
-        hits = list(ROOT.rglob(name.split("/")[-1]))
-        if not any("__pycache__" not in str(h) for h in hits):
+        if name.split("/")[-1] not in names:
             missing.append(name)
-    assert not missing, f"README 에 적혔는데 없는 파일: {missing}"
+    assert not missing, f"MASTER §5-4에 적혔는데 없는 파일: {missing}"
 
 
 def test_readme_lists_the_seg_modules():
-    """`seg/` 는 이제 계산의 본체다. README 구조에서 빠지면 안 된다."""
-    rd = (ROOT / "README.md").read_text(encoding="utf-8")
+    """`seg/` 계산 모듈은 상세 구조를 옮긴 MASTER에서도 빠지면 안 된다."""
+    structure = _master_structure_code()
     for mod in ("params.py", "graph.py", "width.py", "geom.py",
                 "roadname.py", "report.py"):
-        assert mod in rd, f"README 구조에 seg/{mod} 가 없다"
+        assert mod in structure, f"MASTER §5-4 구조에 seg/{mod} 가 없다"
 
 
 def test_open_questions_live_in_plan_not_master():
