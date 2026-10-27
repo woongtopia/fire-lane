@@ -104,6 +104,50 @@ test("공유 목록은 CCTV별 페이지를 읽고 다른 CCTV 응답을 거절�
   await assert.rejects(wrong.api.list("camera-a"),/다른 CCTV/);
 });
 
+test("전체 목록은 미연결 현장 사진만 제외하고 정상 CCTV 사진을 보존한다",async t=>{
+  const rig=fixture(t,async()=>({items:[record({photo_id:"linked-a"}),
+    record({photo_id:"unlinked-field",camera_id:null}),
+    record({photo_id:"unlinked-frame",camera_id:null,source_kind:"saved_video_frame"}),
+    record({photo_id:"linked-b",camera_id:"camera-b"})],next_cursor:null}));
+  const photos=await rig.api.listAll();
+  assert.deepEqual(photos.map(photo=>[photo.photoId,photo.siteId]),[["linked-a","camera-a"],["linked-b","camera-b"]]);
+  assert.equal(rig.calls[0].query.camera_id,undefined);
+});
+
+test("미연결 사진뿐인 페이지도 다음 커서를 따라 정상 사진까지 읽는다",async t=>{
+  const rig=fixture(t,async(path,options)=>options.query.cursor
+    ? {items:[record({photo_id:"linked-next"})],next_cursor:null}
+    : {items:[record({photo_id:"unlinked-first",camera_id:null})],next_cursor:"next-page"});
+  const photos=await rig.api.listAll();
+  assert.deepEqual(photos.map(photo=>photo.photoId),["linked-next"]);
+  assert.equal(rig.calls.length,2);assert.equal(rig.calls[1].query.cursor,"next-page");
+  const empty=fixture(t,async()=>({items:[record({camera_id:null})],next_cursor:null}));
+  assert.deepEqual(await empty.api.listAll(),[]);
+});
+
+test("미연결 사진 제외가 잘못된 ID·버전·출처 형식의 오류를 숨기지 않는다",async t=>{
+  const invalid=[{camera_id:""},{camera_id:0},{camera_id:undefined},{camera_id:{}},
+    {camera_id:null,photo_id:""},{camera_id:null,photo_id:3},
+    {camera_id:null,road_segment_id:""},{camera_id:null,road_segment_id:null},
+    {camera_id:null,version:0},{camera_id:null,version:"1"},
+    {camera_id:null,source_kind:"simulation"},{camera_id:null,source_kind:"unsupported"}];
+  for(const fields of invalid){
+    const rig=fixture(t,async()=>({items:[record(),record({photo_id:"invalid",...fields})],next_cursor:null}));
+    await assert.rejects(rig.api.listAll(),/공유 사진 응답 형식/,JSON.stringify(fields));
+  }
+});
+
+test("전체 목록의 데이터셋 경계와 개별 CCTV 조회의 미연결 응답 거절을 유지한다",async t=>{
+  const real=fixture(t,async()=>({items:[record({source_kind:"simulation"})],next_cursor:null}));
+  await assert.rejects(real.api.listAll(),/다른 데이터셋/);
+  const simulation=createCctvPhotoApi({dataset:"simulation",request:async()=>({items:[record({camera_id:null})],next_cursor:null})});
+  t.after(()=>simulation.destroy());await assert.rejects(simulation.listAll(),/다른 데이터셋/);
+  const invalidSimulation=createCctvPhotoApi({dataset:"simulation",request:async()=>({items:[record({camera_id:null,source_kind:"simulation"})],next_cursor:null})});
+  t.after(()=>invalidSimulation.destroy());await assert.rejects(invalidSimulation.listAll(),/공유 사진 응답 형식/);
+  const scoped=fixture(t,async()=>({items:[record({camera_id:null})],next_cursor:null}));
+  await assert.rejects(scoped.api.list("camera-a"),/다른 CCTV/);
+});
+
 test("이미지 fetch는 서버 인증 연결을 쓰고 브라우저 토큰을 보내지 않으며 발급 URL을 해제한다",async t=>{
   const values=new Map(),storage={getItem:key=>values.get(key) ?? null,setItem:(key,value)=>values.set(key,value)};
   saveSession({token:"private-token",dataset:"real"},storage);

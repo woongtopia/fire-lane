@@ -113,12 +113,13 @@ export function createLocalCctvPhotoApi({getRoads=()=>[],fetchImpl=(...args)=>fe
     if(!row || row.version!==version)throw conflict();
     return row;
   }
-  async function list(siteId){
+  async function listAll(){
     const epoch=generation;await ready;active(epoch);
     const values=await store.list();active(epoch);
     rows.clear();for(const row of values)rows.set(row.photoId,row);
-    return values.filter(row=>row.siteId===siteId).map(photo);
+    return values.map(photo);
   }
+  async function list(siteId){return (await listAll()).filter(photo=>photo.siteId===siteId);}
   function metadata(input){
     if(typeof input.siteId!=="string" || !input.siteId.trim() || !roadFor(input.roadId))throw new Error("CCTV와 연결 도로를 확인해 주세요.");
     if(typeof input.label!=="string" || input.label.length>2000)throw new Error("사진 설명은 2,000자 이하여야 합니다.");
@@ -303,7 +304,7 @@ export function createLocalCctvPhotoApi({getRoads=()=>[],fetchImpl=(...args)=>fe
     generation++;controller.abort();controller=new AbortController();runs.clear();saves.clear();
     for(const url of urls)urlTools().revokeObjectURL(url);urls.clear();
   }
-  return {ready,list,save,analyze,loadSource,fetchEvidence,snapshot,reset,
+  return {ready,list,listAll,save,analyze,loadSource,fetchEvidence,snapshot,reset,
     subscribeAnalysis(listener){listeners.add(listener);return ()=>listeners.delete(listener);},
     destroy(){if(destroyed)return;destroyed=true;reset();listeners.clear();store.close?.();}};
 }
