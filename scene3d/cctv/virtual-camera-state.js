@@ -55,7 +55,7 @@ export function createVirtualCameraState({ roads, firstNumber, sessionId, bounds
     inputError("장면 범위가 유효하지 않습니다.");
   }
   const sceneBounds = bounds?.slice(), buildingExteriors = copyBuildingExteriors(buildings);
-  const records = new Map(), history = createHistory();
+  let records = new Map(), history = createHistory();
   let roadPlacement = createRoadPlacement(roads), nextNumber = firstNumber, nextDisplayNumber = 1, applying = false;
   const busy = () => failure("VIEW_UPDATE_IN_PROGRESS", "CCTV 화면 갱신을 마친 뒤 다시 조작해 주세요.");
   const unknown = () => failure("UNKNOWN_VIRTUAL_CAMERA", "현재 설치한 가상 CCTV를 선택해 주세요.");
@@ -90,7 +90,9 @@ export function createVirtualCameraState({ roads, firstNumber, sessionId, bounds
     if (!validHeading(heading)) return failure("INVALID_HEADING", "방향은 0° 이상 360° 미만의 유한한 값이어야 합니다.");
     const result = check(position);
     if (!result.ok) return result;
-    if (nextNumber > 999999) return failure("CAMERA_NUMBER_EXHAUSTED", "이 세션에서 사용할 CCTV 번호를 모두 사용했습니다.");
+    if (nextNumber > 999999 || nextDisplayNumber > 999999) {
+      return failure("CAMERA_NUMBER_EXHAUSTED", "이 세션에서 사용할 CCTV 번호를 모두 사용했습니다.");
+    }
     // 저장 번호는 기존 GCTV와 분리하고, 화면에서 보이는 가상 CCTV 번호만 1부터 시작한다.
     const record = immutableRecord({ id: `virtual-cctv-${sessionId}-${nextNumber}`, number: nextNumber,
       display_number: nextDisplayNumber,
@@ -157,6 +159,49 @@ export function createVirtualCameraState({ roads, firstNumber, sessionId, bounds
     return { ok: true, records: target.map(copy), kind: entry.kind, record: copy(entry.before), changed: true };
   }
 
+  // 위치를 먼저 모두 검사하고 ID·설치 세션을 보존한 후보만 만든다.
+  // 호출자는 화면 복원 후 commit한다. 준비 실패/취소는 현재 배치와 Undo에 영향을 주지 않는다.
+  function prepareRestore(values, { roads: restoredRoads } = {}) {
+    if (applying) return busy();
+    if (!Array.isArray(values)) return failure("INVALID_RESTORE_CAMERAS", "저장된 가상 CCTV 목록이 올바르지 않습니다.");
+    let checker;
+    try { checker = restoredRoads === undefined ? roadPlacement : createRoadPlacement(restoredRoads); }
+    catch { return failure("INVALID_RESTORE_ROADS", "저장 장면의 CCTV 설치 도로면을 확인할 수 없습니다."); }
+    const candidates = new Map(), numbers = new Set(), displayNumbers = new Set();
+    let restoredNextNumber = nextNumber, restoredNextDisplayNumber = nextDisplayNumber;
+    for (const input of values) {
+      if (!input || typeof input.session_id !== "string" || !input.session_id.trim()
+          || input.session_id.trim() !== input.session_id || input.session_id.length > 128
+          || !Number.isInteger(input.number) || input.number < firstNumber || input.number > 999999
+          || !Number.isInteger(input.display_number) || input.display_number < 1 || input.display_number > 999999
+          || input.id !== `virtual-cctv-${input.session_id}-${input.number}`
+          || candidates.has(input.id) || numbers.has(input.number) || displayNumbers.has(input.display_number)) {
+        return failure("INVALID_RESTORE_CAMERA", "저장된 가상 CCTV의 ID·번호·설치 세션이 올바르지 않거나 중복되었습니다.");
+      }
+      if (!validHeading(input.heading_deg)) return failure("INVALID_HEADING", "저장된 CCTV 방향이 올바르지 않습니다.");
+      const result = check(input.position, checker);
+      if (!result.ok) return { ...result, record_id: input.id };
+      const record = immutableRecord({ id: input.id, number: input.number, display_number: input.display_number,
+        session_id: input.session_id, position: input.position, heading_deg: input.heading_deg });
+      candidates.set(record.id, record);
+      numbers.add(record.number);
+      displayNumbers.add(record.display_number);
+      restoredNextNumber = Math.max(restoredNextNumber, record.number + 1);
+      restoredNextDisplayNumber = Math.max(restoredNextDisplayNumber, record.display_number + 1);
+    }
+    const restoredHistory = createHistory();
+    let committed = false;
+    return { ok: true, records: [...candidates.values()].map(copy), commit() {
+      if (committed) return;
+      records = candidates;
+      history = restoredHistory;
+      roadPlacement = checker;
+      nextNumber = restoredNextNumber;
+      nextDisplayNumber = restoredNextDisplayNumber;
+      committed = true;
+    } };
+  }
+
   return {
     list: () => [...records.values()].map(copy),
     get: (id) => copy(records.get(id)),
@@ -164,7 +209,7 @@ export function createVirtualCameraState({ roads, firstNumber, sessionId, bounds
     add,
     move: (id, position, apply = () => {}) => edit(id, position, records.get(id)?.heading_deg, EDIT_KIND.MOVE, apply),
     rotate: (id, heading, apply = () => {}) => edit(id, records.get(id)?.position, heading, EDIT_KIND.ROTATE, apply),
-    remove, undo,
+    remove, undo, prepareRestore,
     canUndo: () => history.peek() !== null,
     historyInfo: () => history.info(),
     setRoads(nextRoads) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bindWeatherControls } from './weather-controls.js';
+import { bindWeatherControls, validateWeatherSessionState } from './weather-controls.js';
 
 function events(target = {}) {
   const handlers = new Map();
@@ -79,6 +79,56 @@ test('맑음은 애니메이션 없이 시작하고 비·눈은 선택한 기본
   }
   f.change('rain');
   assert.equal(f.applied.length, 1, '같은 설정은 WebGL 장면을 다시 적용하지 않는다');
+});
+
+test('시나리오 날씨 복원은 강수 위상·선택 강도·정지 상태를 화면과 촬영에 함께 적용한다', () => {
+  const source = fixture();
+  source.change('rain'); source.strength(80); source.tick(0); source.tick(350); source.animate(false);
+  const saved = JSON.parse(JSON.stringify(source.ui.getSessionState()));
+  const restored = fixture();
+  restored.ui.restoreSessionState(saved);
+  assert.deepEqual(restored.ui.getSessionState(), saved);
+  assert.deepEqual(restored.applied.at(-1), saved.weather);
+  assert.equal(restored.nodes.get('weather-mode').value, 'rain');
+  assert.equal(restored.nodes.get('weather-strength-value').textContent, '80%');
+  assert.equal(restored.nodes.get('weather-animate').checked, false);
+  assert.equal(restored.pending.size, 0);
+  restored.tick(1000);
+  assert.equal(restored.ui.getSnapshot().phase_s, saved.weather.phase_s);
+  restored.change('clear');
+  const clear = restored.ui.getSessionState();
+  assert.equal(clear.weather.strength, 0);
+  assert.equal(clear.preferredStrength, 0.8);
+  const clearRestored = fixture();
+  clearRestored.ui.restoreSessionState(clear);
+  clearRestored.change('snow');
+  assert.equal(clearRestored.ui.getSnapshot().strength, 0.8, '맑음에서도 다음 날씨용 강도를 보존한다');
+  source.ui.dispose(); restored.ui.dispose(); clearRestored.ui.dispose();
+});
+
+test('시나리오 날씨의 잘못된 값·적용 실패는 이전 촬영 조건과 조작 상태를 보존한다', () => {
+  const f = fixture(); f.change('snow'); f.strength(30);
+  const before = f.ui.getSessionState(), calls = f.applied.length;
+  for (const invalid of [null, {}, { ...before, animated: 'false' }, { ...before, preferredStrength: 0 },
+    { ...before, weather: { ...before.weather, phase_s: -1 } },
+    { ...before, weather: { ...before.weather, mode: 'clear' } },
+    { ...before, preferredStrength: 0.7 }]) {
+    assert.throws(() => validateWeatherSessionState(invalid));
+    assert.throws(() => f.ui.restoreSessionState(invalid));
+    assert.deepEqual(f.ui.getSessionState(), before);
+    assert.equal(f.applied.length, calls);
+  }
+  const next = fixture(); next.change('rain'); next.animate(false);
+  f.reject('rain');
+  assert.throws(() => f.ui.restoreSessionState(next.ui.getSessionState()), /장면 적용 실패/);
+  assert.deepEqual(f.ui.getSessionState(), before);
+  assert.equal(f.nodes.get('weather-mode').value, 'snow');
+  assert.equal(f.nodes.get('weather-strength-value').textContent, '30%');
+  assert.equal(f.pending.size, 1);
+  f.ui.setBusy(true);
+  assert.throws(() => f.ui.restoreSessionState(before), /마친 뒤/);
+  f.ui.dispose(); next.ui.dispose();
+  assert.throws(() => f.ui.restoreSessionState(before), /마친 뒤/);
 });
 
 test('강수 표시를 최대 20fps로 갱신하고 촬영 스냅샷을 이후 프레임과 독립적으로 보존한다', () => {
