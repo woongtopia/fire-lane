@@ -160,7 +160,7 @@ test('통합 화면의 상대 링크와 스타일·실행 모듈은 기존 파�
 
 test('통합 시작 화면은 차량 0대이며 초기 표시 단계에서 차량을 자동 추가하지 않는다',()=>{
   assert.match(html, /id="summary-vehicles">0대</);
-  assert.match(html, /처음에는 차량 없이 시작합니다/);
+  assert.match(html, /같은 브라우저에서 자동 복원/);
   const source=readFileSync(new URL(moduleSources(html)[0],entry),'utf8');
   // 이벤트 연결 이후 초기 화면을 표시하는 단계의 자동 배치 재도입을 막는다.
   const start=source.lastIndexOf('  bindPointer();');

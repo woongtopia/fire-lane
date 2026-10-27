@@ -5,6 +5,22 @@ const FRAME_INTERVAL_MS = 50;
 const SURFACE_FRAME_INTERVAL_MS = 200;
 const isPrecipitation = state => state.mode === 'rain' || state.mode === 'snow';
 
+/** Scenario files contain only user-controlled conditions; derived rendering values are rebuilt. */
+export function validateWeatherSessionState(value) {
+  const input = value?.weather;
+  if (!input || typeof input.mode !== 'string' || !Number.isFinite(input.strength)
+      || !Number.isFinite(input.phase_s) || typeof value.animated !== 'boolean'
+      || !Number.isFinite(value.preferredStrength) || value.preferredStrength < 0.1 || value.preferredStrength > 1) {
+    throw new TypeError('저장된 날씨·강도·재생 설정이 올바르지 않습니다.');
+  }
+  const weather = describeWeather(input);
+  if (weather.strength !== input.strength || weather.phase_s !== input.phase_s
+      || (weather.mode !== 'clear' && weather.strength !== value.preferredStrength)) {
+    throw new RangeError('저장된 날씨와 강도·재생 시간이 일치하지 않습니다.');
+  }
+  return { weather, preferredStrength: value.preferredStrength, animated: value.animated };
+}
+
 export function bindWeatherControls({ root, applyWeather, applyPhase, onFailure }) {
   const doc = root?.ownerDocument, win = doc?.defaultView;
   if (!doc || !win || typeof applyWeather !== 'function') {
@@ -28,7 +44,7 @@ export function bindWeatherControls({ root, applyWeather, applyPhase, onFailure 
   });
   let state = describeWeather({ mode: 'clear', strength: 0.5, phase_s: 0 });
   let preferredStrength = 0.5;
-  let animated = true, busy = false, disposed = false, frame = null, lastFrameAt = null;
+  let animated = true, busy = false, applying = false, disposed = false, frame = null, lastFrameAt = null;
   let lastSurfaceAt = null;
   let overlaysCleared = false;
   const cleanups = [];
@@ -43,9 +59,9 @@ export function bindWeatherControls({ root, applyWeather, applyPhase, onFailure 
     strength.value = String(Math.round(preferredStrength * 100));
     strengthValue.textContent = `${Math.round(preferredStrength * 100)}%`;
     animate.checked = animated;
-    mode.disabled = busy;
-    strength.disabled = busy || state.mode === 'clear';
-    animate.disabled = busy || !isPrecipitation(state);
+    mode.disabled = busy || applying;
+    strength.disabled = busy || applying || state.mode === 'clear';
+    animate.disabled = busy || applying || !isPrecipitation(state);
   }
 
   function draw() {
@@ -93,7 +109,7 @@ export function bindWeatherControls({ root, applyWeather, applyPhase, onFailure 
   }
 
   function shouldAnimate() {
-    return !disposed && !busy && !doc.hidden && animated && isPrecipitation(state);
+    return !disposed && !busy && !applying && !doc.hidden && animated && isPrecipitation(state);
   }
 
   function tick(timestamp) {
@@ -125,7 +141,7 @@ export function bindWeatherControls({ root, applyWeather, applyPhase, onFailure 
 
   function changeWeather() {
     if (disposed) return;
-    if (busy) { syncControls(); return; }
+    if (busy || applying) { syncControls(); return; }
     try {
       const amount = Number(strength.value) / 100;
       if (!Number.isFinite(amount) || amount < 0.1 || amount > 1) {
@@ -151,7 +167,7 @@ export function bindWeatherControls({ root, applyWeather, applyPhase, onFailure 
 
   function onAnimationChange() {
     if (disposed) return;
-    if (!busy && isPrecipitation(state)) {
+    if (!busy && !applying && isPrecipitation(state)) {
       const next = animate.checked;
       if (animated && !next && state.mode === 'rain') {
         // 사용자가 멈춘 순간의 20fps 강수·촬영 위상에 5fps 잔물결도 맞춘다.
@@ -172,7 +188,7 @@ export function bindWeatherControls({ root, applyWeather, applyPhase, onFailure 
 
   function previewStrength() {
     if (disposed) return;
-    if (busy) { syncControls(); return; }
+    if (busy || applying) { syncControls(); return; }
     const value = Number(strength.value);
     if (Number.isFinite(value) && value >= 10 && value <= 100) {
       strengthValue.textContent = `${Math.round(value)}%`;
@@ -206,6 +222,37 @@ export function bindWeatherControls({ root, applyWeather, applyPhase, onFailure 
 
   return {
     getSnapshot() { return describeWeather(state); },
+    getSessionState() { return { weather: describeWeather(state), preferredStrength, animated }; },
+    restoreSessionState(value) {
+      const next = validateWeatherSessionState(value);
+      if (disposed || busy || applying) throw new Error('날씨 조작을 마친 뒤 시나리오를 불러와 주세요.');
+      const previous = { state, preferredStrength, animated };
+      let applied = false;
+      applying = true;
+      stopAnimation();
+      syncControls();
+      try {
+        applyWeather(next.weather);
+        applied = true;
+        state = next.weather;
+        preferredStrength = next.preferredStrength;
+        animated = next.animated;
+        draw();
+      } catch (error) {
+        state = previous.state;
+        preferredStrength = previous.preferredStrength;
+        animated = previous.animated;
+        if (applied) {
+          try { applyWeather(state); draw(); }
+          catch (rollbackError) { throw new AggregateError([error, rollbackError], '날씨 복원과 이전 화면 복구에 실패했습니다.'); }
+        }
+        throw error;
+      } finally {
+        applying = false;
+        syncControls();
+        syncAnimation();
+      }
+    },
     redraw,
     setBusy(value) {
       if (typeof value !== 'boolean') throw new TypeError('날씨 조작 대기 상태가 필요합니다.');

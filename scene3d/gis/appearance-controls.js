@@ -12,6 +12,7 @@ export function bindAppearanceControls({ button, note, legend, getView }) {
   const toggle = () => {
     const view = getView();
     if (!view) return;
+    realistic = view.getGisAppearance() === "realistic";
     try { view.setGisAppearance(realistic ? "data" : "realistic"); }
     finally {
       // 재질 전환 뒤 GPU 렌더만 실패해도 버튼은 실제 적용된 모드와 일치한다.

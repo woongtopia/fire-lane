@@ -37,7 +37,7 @@ export function bindCctvFaultControls({ root, simulation, onChange, onFailure })
     badge.hidden=!fault?.warning;badge.textContent=fault?.warning?`! ${label}`:'';
     warning.hidden=!fault?.warning;warning.dataset.faultMode=fault?.mode??'normal';
     reason.textContent=fault?.warning?`${fault.reason} 도로 인식: 미실행 · 통행 상태: 미판정.`:'';
-    scope.textContent=selected?`${selected.displayName ?? `GCTV ${selected.number}-${selected.directionNumber}`} 화면에만 적용 · 새로고침하면 초기화`:'';
+    scope.textContent=selected?`${selected.displayName ?? `GCTV ${selected.number}-${selected.directionNumber}`} 화면에만 적용 · 시나리오와 함께 저장`:'';
     offline.hidden=!isOffline;lens.hidden=!isDirty;
     // SVGElement의 hidden 속성은 HTMLElement처럼 자동 반영되지 않는다.
     if(isDirty)lens.removeAttribute('hidden');else lens.setAttribute('hidden','');

@@ -8,11 +8,12 @@ import { cubeFromGroundDrag } from "./obstacle-drag.js";
 import { cubeResizeFromGroundDrag } from "./obstacle-resize-drag.js";
 import { captureCctvFrame } from "../../cctv/capture-frame.js";
 import { buildCaptureMetadata, openCaptureFolder, readCaptureAvailability, saveCaptureFrame } from "../../cctv/capture-client.js";
-import { createCctvFaultSimulation } from "../../cctv/fault-simulation.js";
+import { createCctvFaultSimulation, describeCctvFault } from "../../cctv/fault-simulation.js";
 import { bindCctvFaultControls } from "../../integrated/cctv-fault-controls.js";
-import { bindWeatherControls } from "../../integrated/weather-controls.js";
-import { bindTimeOfDayControls } from "../../integrated/time-controls.js";
+import { bindWeatherControls, validateWeatherSessionState } from "../../integrated/weather-controls.js";
+import { bindTimeOfDayControls, validateTimePeriod } from "../../integrated/time-controls.js";
 import { bindAnalysisPanel } from "../../integrated/analysis-panel.js";
+import { bindScenarioSession } from "../../integrated/scenario-session.js";
 const $ = (id) => document.getElementById(id);
 const integrated = document.body.dataset.screen === 'integrated';
 // 진입 HTML이 달라도 동일한 원본 자산을 읽는다.
@@ -20,6 +21,7 @@ const assetUrl = (path) => new URL(path, import.meta.url).href;
 let view, layer, state, display;
 let virtualCameraEditor = null, virtualCameraState = null;
 let analysisPanel = null;
+let scenarioSession = null;
 const models = [];
 let site, profile, selectedModelId, selectedId = null, mode = 'idle', drag = null, pending = null;
 let disposed = false, failed = false;
@@ -764,7 +766,7 @@ async function initialize() {
   display=createCctvDisplay({THREE,scene:view.scene,renderer:view.renderer},{cameras,roadSites,previewElement:$('preview-screen'),previewClipElements});
   display.setFrustumVisible(false);
   const cameraLabels=[];
-  let placePicker=null,weatherControls=null,timeControls=null;
+  let placePicker=null,weatherControls=null,timeControls=null,startScenarioSession=null;
   view.setAfterRender(({weatherPhaseOnly=false}={})=>{
     if (virtualCameraEditor) virtualCameraEditor.withoutOverlay(()=>display.render());
     else display.render();
@@ -947,7 +949,10 @@ async function initialize() {
   if(folderButton && captureStatus)listen(folderButton,'click',()=>{void openSelectedFolder();});
   if(captureButton && captureStatus) {
     listen(captureButton,'click',()=>{void captureSelectedFrame();});
-    void (async()=>{
+  }
+  // 장면 복원 중의 동기 렌더 시간이 촬영 준비 HTTP 제한 시간을 소모하지 않게 한다.
+  const checkCaptureAvailability=async()=>{
+    if(!captureButton || !captureStatus || disposed)return;
       try {
         const target=await readCaptureAvailability(undefined,{requireRoadMask:true,requireDirectionNames:true});
         if(disposed)return;
@@ -956,8 +961,7 @@ async function initialize() {
       } catch(error) {
         if(!disposed){captureUi.availabilityMessage=error.message;captureUi.availabilityState='error';}
       } finally {if(!disposed){syncCaptureButton();showSelectedInputStatus();}}
-    })();
-  }
+  };
   let previewCard=null;
   const selectCamera=(key,{keepVirtualEditor=false}={})=>{
     if (failed || disposed) return;
@@ -969,7 +973,7 @@ async function initialize() {
     if (integrated) {
       $('camera-directions').hidden=Boolean(isVirtual);
       cameraPicker?.setDirectionShortcutsEnabled(!isVirtual);
-      cameraPicker?.syncSelection(selected?.camera.id??null);
+      cameraPicker?.syncSelection(selected?.camera.id??null, selected?.direction.id??null);
     }
     captureUi.selected=Boolean(selected);captureUi.number=selected?.number??null;
     captureUi.siteId=selected?.camera.id??null;captureUi.directionId=selected?.direction.id??null;syncCaptureButton();
@@ -1156,6 +1160,109 @@ async function initialize() {
         showSelectedInputStatus();syncCaptureButton();view.render();
       }});
     cleanups.push(()=>faultControls.dispose());
+    // 자료가 다른 장면에 오래된 좌표·제원을 조용히 적용하지 않는다.
+    const fingerprintBytes=new TextEncoder().encode(JSON.stringify({site,cameraData,profiles}));
+    const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',fingerprintBytes)),
+      byte=>byte.toString(16).padStart(2,'0')).join('');
+    const getSceneState=()=>({
+      placements:state.snapshot().placements,virtual_cameras:virtualCameraState.list(),
+      environment:{weather:weatherControls.getSessionState(),period:timeControls.getPeriod(),appearance:view.getGisAppearance()},
+      view:view.getViewState(),faults:faultSimulation.snapshot().map(({site_id,direction_id,mode})=>({site_id,direction_id,mode})),
+      selection:{direction_id:captureUi.directionId,object_id:selectedId},
+      panels:{sidebar_collapsed:document.body.dataset.sidebarCollapsed==='true',
+        top_collapsed:document.body.dataset.topCollapsed==='true',
+        preview_collapsed:$('collapse-preview').getAttribute('aria-expanded')==='false',
+        objects_open:$('vehicles').closest('details').open},
+    });
+    const restoreSceneState=(next)=>{
+      const environment=next.environment;
+      if(!['data','realistic'].includes(environment.appearance))throw new Error('저장된 도로 표시 방식이 올바르지 않습니다.');
+      validateWeatherSessionState(environment.weather);validateTimePeriod(environment.period);view.validateViewState(next.view);
+      for(const key of ['sidebar_collapsed','top_collapsed','preview_collapsed','objects_open']) {
+        if(typeof next.panels[key]!=='boolean')throw new Error('저장된 화면 배치 설정이 올바르지 않습니다.');
+      }
+      const roads=view.getPlacementRoads(environment.appearance);
+      const objects=state.prepareRestore(next.placements,{roads});
+      if(!objects.ok)throw new Error(objects.reason);
+      const cameraRecords=virtualCameraState.prepareRestore(next.virtual_cameras,{roads});
+      if(!cameraRecords.ok)throw new Error(cameraRecords.reason);
+      const directions=new Map([...cameraOptions].filter(([,entry])=>entry.camera.position_status!=='USER_PLACED_VIRTUAL')
+        .map(([id,entry])=>[id,entry.camera.id]));
+      for(const record of cameraRecords.records) {
+        const entry=virtualCameraView(record);directions.set(entry.roadSite.directions[0].id,record.id);
+      }
+      if(next.selection.direction_id!==null && !directions.has(next.selection.direction_id))throw new Error('저장된 CCTV 방향이 없습니다.');
+      if(next.selection.object_id!==null && !objects.records.some(record=>record.id===next.selection.object_id))throw new Error('저장된 선택 객체가 없습니다.');
+      const faultKeys=new Set();
+      for(const fault of next.faults) {
+        if(!fault || directions.get(fault.direction_id)!==fault.site_id || faultKeys.has(fault.direction_id))throw new Error('저장된 CCTV 장애 설정이 올바르지 않습니다.');
+        describeCctvFault(fault.site_id,fault.mode,fault.direction_id);faultKeys.add(fault.direction_id);
+      }
+      const before=getSceneState(),previousLayer=layer,previousRemovedFaults=new Map(removedCameraFaults);
+      const previousGroup=view.scene.getObjectByName('vehicle-playground-owned-layer');
+      // 새 객체를 먼저 준비한다. 준비 실패 시 기존 객체·Undo는 건드리지 않는다.
+      const nextLayer=createVehicleLayer({THREE,scene:view.scene,models});
+      const nextGroup=view.scene.children.find(node=>node.name==='vehicle-playground-owned-layer' && node!==previousGroup);
+      nextGroup.visible=false;
+      try { for(const record of objects.records)nextLayer.add(record); }
+      catch(error){nextLayer.dispose();throw error;}
+      const applyConditions=value=>{
+        view.setGisAppearance(value.environment.appearance);
+        $('appearance-toggle').setAttribute('aria-pressed',String(value.environment.appearance==='realistic'));
+        $('appearance-toggle').textContent=value.environment.appearance==='realistic'?'자료 색상 보기':'현실감 보기';
+        $('appearance-note').textContent=value.environment.appearance==='realistic'
+          ?'사진 참고 외관 · 치수 추정 · 현장 미확인':'자료 색상 · 청록: 대장 높이 / 베이지: 추정 높이';
+        $('data-color-legend').hidden=value.environment.appearance!=='data';
+        weatherControls.restoreSessionState(value.environment.weather);timeControls.restorePeriod(value.environment.period);
+        for(const fault of faultSimulation.snapshot())faultSimulation.clear(fault.site_id,fault.direction_id);
+        for(const fault of value.faults)faultSimulation.set(fault.site_id,fault.direction_id,fault.mode);
+        for(const [directionId,option] of cameraOptions) {
+          cameraPicker.setDirectionWarning(option.camera.id,directionId,faultSimulation.get(option.camera.id,directionId));
+        }
+        for(const {camera} of cameraLabels)refreshCameraFaultLabel(camera.id);
+        for(const [key,id] of [['sidebar_collapsed','toggle-sidebar'],['top_collapsed','toggle-top-panels']]) {
+          if(($(id).getAttribute('aria-expanded')==='false')!==value.panels[key])$(id).click();
+        }
+        $('vehicles').closest('details').open=value.panels.objects_open;
+        selectCamera(value.selection.direction_id??'');
+        if(($('collapse-preview').getAttribute('aria-expanded')==='false')!==value.panels.preview_collapsed)$('collapse-preview').click();
+        view.restoreViewState(value.view);
+        $('perspective').setAttribute('aria-pressed',String(value.view.mode==='perspective'));
+        $('top').setAttribute('aria-pressed',String(value.view.mode==='top'));
+      };
+      cancel();virtualCameraEditor.deselect();
+      try {
+        syncInstalledCameras(cameraRecords.records);
+        applyConditions(next);
+      } catch(error) {
+        nextLayer.dispose();
+        syncInstalledCameras(before.virtual_cameras);applyConditions(before);
+        removedCameraFaults.clear();for(const [id,fault] of previousRemovedFaults)removedCameraFaults.set(id,fault);
+        const oldCamera=cameraOptions.get(before.selection.direction_id);
+        if(oldCamera?.camera.position_status==='USER_PLACED_VIRTUAL' && before.selection.object_id===null)virtualCameraEditor.select(oldCamera.camera.id);
+        if(before.selection.object_id)select(before.selection.object_id);
+        throw error;
+      }
+      // 모든 외부값·장면 적용을 확인한 뒤 상태와 렌더 레이어를 함께 교체한다.
+      objects.commit();cameraRecords.commit();
+      try {
+        layer=nextLayer;nextGroup.visible=true;view.scene.remove(previousGroup);
+        previousLayer.dispose();removedCameraFaults.clear();
+        selectedId=next.selection.object_id;
+        layer.select(selectedId);virtualCameraEditor.deselect();
+        const selectedCamera=cameraOptions.get(next.selection.direction_id);
+        if(selectedCamera?.camera.position_status==='USER_PLACED_VIRTUAL' && selectedId===null)virtualCameraEditor.select(selectedCamera.camera.id);
+        sync();syncCaptureButton();showSelectedInputStatus();view.render();
+      } catch(error) { error.sceneApplied=true;throw error; }
+    };
+    startScenarioSession=()=>{
+      scenarioSession=bindScenarioSession({root:document.body,fingerprint,getState:getSceneState,restoreState:restoreSceneState,
+        canUse:()=>!failed && !disposed && mode==='idle' && !drag && rotatePointerId===null && !virtualCameraEditor.isBusy()
+          && !captureUi.busy && !captureUi.folderBusy,onStatus:say});
+      const schedule=()=>scenarioSession.schedule();
+      view.controls.addEventListener('change',schedule);
+      cleanups.push(()=>{view.controls.removeEventListener('change',schedule);scenarioSession.dispose();});
+    };
   }
   for(const id of ['vehicle-model','fire-engine-model']) listen($(id),'change',()=>{
     cancel();chooseModel($(id).value);
@@ -1240,11 +1347,13 @@ async function initialize() {
     view.focus(initialSite.trial_position,180);
     if (failed || disposed) return;
     say('통합 화면 준비 완료 · 소방차·일반 차량·장애물을 추가해 시험 배치하세요.','trial');
+    startScenarioSession?.();
   } else {
     say('준비 완료 · 차량을 추가해 이동·삭제를 시험해 보세요. 실제 통행 판정은 수행하지 않습니다.','trial');
   }
+  void checkCaptureAvailability();
 }
 
-window.addEventListener('pagehide',cleanup);
+window.addEventListener('pagehide',()=>{scenarioSession?.flush();cleanup();});
 window.addEventListener('pageshow',(e)=>{if(e.persisted)location.reload();});
 initialize().catch(fail);

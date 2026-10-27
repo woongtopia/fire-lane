@@ -23,10 +23,14 @@ export function createCameraPickerState(cameras, roadSites, {pageSize = 20} = {}
       directions: current ? roadSites.get(current.siteId).directions : [],
     };
   }
-  function syncSelection(id) {
+  function syncSelection(id, directionId = null) {
     if (id === null) { hasSelection = false; return null; }
     if (!byId.has(id)) return null;
-    const current = selection.selectSite(id);
+    let current = selection.selectSite(id);
+    if (current && directionId !== null) {
+      const index = roadSites.get(id).directions.findIndex(direction => direction.id === directionId);
+      if (index >= 0) current = selection.selectDirection(index);
+    }
     if (current) hasSelection = true;
     return current;
   }
@@ -169,6 +173,8 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
       throw new TypeError('지점·방향이 일치하는 CCTV 화면 장애 상태와 사유가 필요합니다.');
     }
     const siteWarnings = new Map(warnings.get(siteId));
+    if (mode === CCTV_FAULT_MODES.NORMAL && !siteWarnings.has(directionId)) return true;
+    if (siteWarnings.get(directionId)?.mode === mode && siteWarnings.get(directionId)?.reason === faultState.reason) return true;
     if (mode === CCTV_FAULT_MODES.NORMAL) siteWarnings.delete(directionId);
     else siteWarnings.set(directionId, Object.freeze({mode, reason: faultState.reason}));
     if (siteWarnings.size) warnings.set(siteId, siteWarnings);
@@ -256,9 +262,9 @@ export function bindCameraPicker({root, directionRoot, cameras, roadSites, keyTa
       }
       render(); return true;
     },
-    syncSelection(siteId) {
+    syncSelection(siteId, directionId = null) {
       if (disposed) return false;
-      const selected = state.syncSelection(siteId);
+      const selected = state.syncSelection(siteId, directionId);
       render(); return siteId === null || Boolean(selected);
     },
     setDirectionShortcutsEnabled(value) { directionShortcutsEnabled = Boolean(value); },

@@ -16,7 +16,7 @@ function makeCapture(name = 'GCTV3-1_0001.png') {
   return {filename:name, blob:new Blob(['synthetic PNG transport fixture'],{type:'image/png'}), metadata:{
     kind:'VIRTUAL_CCTV_CAPTURE', version:2, source_kind:'simulation', captured_at:'2026-10-22T01:02:03.000Z',
     image:{width:1920,height:1080,mime_type:'image/png'},
-    camera:{gctv_number:3,site_id:'gis-cctv-site-54',source_feature_index:54,cctv_site_id:CAMERA_ID,direction_id:'direction-3-1',display_label:'GCTV 3-1',
+    camera:{gctv_number:3,site_id:'gis-cctv-site-54',source_feature_index:54,cctv_site_id:CAMERA_ID,direction_id:`gis-cctv-site-54:${ROAD}:north`,display_label:'GCTV 3-1',
       config:{height_m:5,heading_deg:30}},
     scene:{sources:[{role:'roads',path:'data/processed/segments.geojson',sha256:HASH}]},
     placement_snapshot:{placements:[{id:'box-1',center_m:[3,4],dimensions_m:{length:2,width:2,height:2}}]},
@@ -84,7 +84,7 @@ function fixture({roads=[makeRoad(),makeRoad('DM-unknown',null)]}={}) {
   };
   const valid=()=>{
     for(const [id,value] of Object.entries({'api-token':'secret-test-token','privacy-ref':'simulation-test',
-      road:ROAD,scenario:'scn-detour-01',expected:'blocked',basis:'독립 배치 근거',
+      scenario:'scn-detour-01',expected:'blocked',basis:'독립 배치 근거',
       'expected-width':'1.75'}))fill(id,value);
   };
   const submit=()=>get('form').dispatch('submit');
@@ -197,11 +197,43 @@ test('explicit API and supplied configuration remain editable while a token is r
   f.ui.dispose();
 });
 
-test('unknown road identity is rejected but a known road with null GIS width can be registered',()=>{
-  const f=fixture();f.load();f.valid();f.fill('road','not-a-scene-road');f.submit();
+test('capture direction fixes the road field across image load and later selection; a new capture replaces it',()=>{
+  const roadId='DM-193325-283628-1GLE';
+  const f=fixture({roads:[makeRoad(roadId),makeRoad()]});
+  const capture=makeCapture('GCTV4-3_0001.png');
+  Object.assign(capture.metadata.camera,{gctv_number:4,site_id:'gis-cctv-site-56',source_feature_index:56,
+    direction_id:`gis-cctv-site-56:${roadId}:south`,display_label:'GCTV 4-3'});
+  f.ui.setSelection(makeRegistered(56));f.load(capture);f.valid();
+  assert.equal(f.get('road').value,roadId);assert.equal(f.get('road').readOnly,true);
+  assert.match(f.get('road-note').textContent,new RegExp(roadId));
+  f.ui.setSelection(makeRegistered());
+  assert.equal(f.get('road').value,roadId,'changing the view does not rebind the captured photo');
+  f.submit();assert.equal(f.runs[0].options.input.metadata.road_segment_id,roadId);
+  f.load();assert.equal(f.get('road').value,ROAD);assert.equal(f.get('road').readOnly,true);
+  f.ui.dispose();
+});
+
+test('missing or unmatched capture direction clears a prior road and blocks registration',()=>{
+  const f=fixture();
+  for(const directionId of [undefined,null,42,'','direction-3-1','gis-cctv-site-54:not-a-scene-road:north']) {
+    f.load();assert.equal(f.get('road').value,ROAD);
+    const capture=makeCapture();capture.metadata.camera.direction_id=directionId;
+    f.load(capture);f.valid();
+    assert.equal(f.get('road').value,'');assert.equal(f.get('road').readOnly,true);
+    assert.equal(f.get('submit').disabled,true);
+    assert.match(f.get('status').textContent,/촬영 방향의 도로를 장면 자료에서 찾지 못했습니다/);
+    f.submit();assert.equal(f.runs.length,0);
+    f.fill('road',ROAD);f.submit();assert.equal(f.runs.length,0,'manual values cannot replace missing direction data');
+  }
+  f.ui.dispose();
+});
+
+test('manual road reassignment is rejected but a captured road with null GIS width can be registered',()=>{
+  const f=fixture();f.load();f.valid();f.fill('road','DM-unknown');f.submit();
   assert.equal(f.runs.length,0);assert.match(f.get('status').textContent,/도로/);
-  assert.equal(f.get('road').disabled,false);
-  f.fill('road','DM-unknown');f.get('road').dispatch('input');
+  assert.equal(f.get('road').readOnly,true);
+  const capture=makeCapture();capture.metadata.camera.direction_id='gis-cctv-site-54:DM-unknown:north';
+  f.load(capture);f.valid();
   assert.match(f.get('road-note').textContent,/미확정/);assert.match(f.get('road-note').textContent,/서버에서 확인/);
   f.submit();assert.equal(f.runs.length,1);
   const {input}=f.runs[0].options;
