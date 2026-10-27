@@ -233,7 +233,7 @@
       <div class="analysis-grid">
         <section aria-label="촬영 사진과 시험 조건">
           <div class="analysis-photo"><img id="analysis-image" alt="분석할 저장 촬영 이미지"></div>
-          <label>분석할 도로 ID<input id="analysis-road" list="analysis-roads" autocomplete="off" required placeholder="도로 ID 또는 목록에서 검색"></label>
+          <label>분석할 도로 ID<input id="analysis-road" list="analysis-roads" autocomplete="off" readonly required placeholder="촬영 방향에서 자동 지정"></label>
           <datalist id="analysis-roads"></datalist><p id="analysis-road-note" class="analysis-help"></p>
           <div class="analysis-pair"><label>시나리오 ID<input id="analysis-scenario" required maxlength="200" placeholder="예: scn-detour-01"></label><label>촬영 장면 버전<input id="analysis-scene-version" required maxlength="200"></label></div>
           <label>사전에 정한 기대 시나리오<select id="analysis-expected" required><option value="">선택하세요</option><option value="normal">정상 통행</option><option value="detour">장애물로 우회</option><option value="blocked">전체 차단</option><option value="analysis_unavailable">분석 불가 시험</option></select></label>

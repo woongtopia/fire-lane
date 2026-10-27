@@ -9704,6 +9704,8 @@ GIS ID가 없는 USER_PLACED_VIRTUAL은 “등록 GCTV만 공통 API로 보낼 �
 
 강제자 — scene3d/cctv/camera-registration.test.mjs(104개 원본 대응·누락·중복·가상 위장), analysis-input.test.mjs·analysis-api.test.mjs(촬영 ID의 manifest·multipart 전달 및 null 거부), scene3d/integrated/cctv-capture.test.mjs(촬영 대기 중 선택 변경), analysis-panel.test.mjs(등록 선택 변경·가상/미등록 차단·로컬 촬영 유지). 브라우저 진단은 수동 실행 기록이며 실제 공통 API·GIS 전체 흐름의 자동 보증은 없다.
 
+2026-10-27 인프라 후속 요청으로 분석 도로 ID도 촬영 순간의 `camera.direction_id`에서 읽어 고정한다. 촬영 방향이 이미 도로를 식별하므로 사람의 목록 선택으로 사진과 다른 도로를 연결하지 않게 한다. 읽기 전용 칸에 ID·도로명을 표시하고 미대응은 사유와 함께 등록을 막는다. 새 촬영에서만 자동 지정 값을 교체하며 가상 CCTV 제한과 미확정 폭을 유지한다. `analysis-panel.test.mjs`에서 잠금·재촬영·누락/미대응 차단·null 폭 보존을 검사한다.
+
 ## 350. CCTV 사진을 공통 DB에 저장하고 버전별 자동 폭 초안을 연결한다
 
 > 2026-10-23 · 기존 수정 보존·PR #325 반영 후 CCTV 사진 추가/수정·DB·AI 연결 요청

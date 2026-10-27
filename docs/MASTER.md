@@ -3887,9 +3887,11 @@ GIS `expansion.json`과 CCTV `camera-expansion.json`은 별도 Git 제외 로컬
 
 ### 21-5d. 저장한 3D 사진의 공통 API 연결
 
+2026-10-27 인프라 요청(#342·#346)에 따라 분석 도로는 촬영 스냅샷의 `camera.direction_id`(카메라:도로 ID:방위)에서 자동 지정하고 읽기 전용으로 표시한다. 현재 화면의 선택만 바꿔서는 지난 사진의 도로를 바꾸지 않는다. ID가 없거나 `listAnalysisRoads`에 대응하지 않으면 이전 값을 지우고 등록 버튼과 submit을 모두 차단하며 사유를 표시한다. 가상 CCTV 등록 제한과 null 폭은 유지한다. GCTV4-3 남쪽은 `DM-193325-283628-1GLE`(백서로 159-239)에 연결된다.
+
 2026-10-22 #261의 클라이언트 단위를 구현한 뒤 같은 날 재웅의 연결 회신을 반영했다. 저장 성공한 마지막 RGB PNG를 `POST /photos` → `POST /analysis-jobs` → 작업 조회 → `GET /roads/status`로 연결한다. 촬영 뒤 장면을 바꿔도 PNG·카메라·날씨·시간대·배치는 촬영 시점 스냅샷을 사용한다. 서버 기능 라우터·기존 로컬 촬영 저장은 바꾸지 않는다. 현재 `outputs/09` §3.2·§3.3의 사진 등록·네 필드 분석 요청과 공통 인증·응답 규약을 따른다.
 
-**분석 요청은 네 필드만 전송한다:** client_run_id, photo_id, config_id, vehicle_profile_id. ROI는 AI가 제안하고 기준 폭은 서버가 도로 자료에서 가져온다는 회신에 따라 수동 ROI 입력과 클라이언트 측 기준폭 조건을 제거했다. 구형 입력에 measurement_input·ROI·정답을 추가해도 전송 allowlist에서 제외한다. 사진 등록에는 선택 도로의 실제 seg_uid와 촬영 순간 고정한 GIS CCTV ID를 사용한다. 등록 GCTV의 `source_properties.cctv_site_id`·`source_feature_index`를 조건 JSON의 `camera`에 기록하고 `metadata.camera_id`로 전달한다. 내부 지점 ID·원천 순번의 불일치, GIS ID 누락·형식 오류·중복은 공통 등록을 거부하며 표시 번호로 ID를 추정하지 않는다. 도로 원천 경로·SHA-256·원본 속성은 실험 기록으로만 보존한다. null 폭과 표시 전용 16곳의 unknown/width 상태를 채우거나 통행 가능으로 바꾸지 않는다. 기준폭 결측의 분석 불가·실패는 서버 결과로 확인한다.
+**분석 요청은 네 필드만 전송한다:** client_run_id, photo_id, config_id, vehicle_profile_id. ROI는 AI가 제안하고 기준 폭은 서버가 도로 자료에서 가져온다는 회신에 따라 수동 ROI 입력과 클라이언트 측 기준폭 조건을 제거했다. 구형 입력에 measurement_input·ROI·정답을 추가해도 전송 allowlist에서 제외한다. 사진 등록에는 촬영 방향으로 자동 지정한 도로의 실제 seg_uid와 촬영 순간 고정한 GIS CCTV ID를 사용한다. 등록 GCTV의 `source_properties.cctv_site_id`·`source_feature_index`를 조건 JSON의 `camera`에 기록하고 `metadata.camera_id`로 전달한다. 내부 지점 ID·원천 순번의 불일치, GIS ID 누락·형식 오류·중복은 공통 등록을 거부하며 표시 번호로 ID를 추정하지 않는다. 도로 원천 경로·SHA-256·원본 속성은 실험 기록으로만 보존한다. null 폭과 표시 전용 16곳의 unknown/width 상태를 채우거나 통행 가능으로 바꾸지 않는다. 기준폭 결측의 분석 불가·실패는 서버 결과로 확인한다.
 
 GIS에 등록되지 않은 `USER_PLACED_VIRTUAL`은 `등록 GCTV만 공통 API로 보낼 수 있음`을 표시하고 분석창 열기·신규 등록·재시도를 차단한다. 로컬 PNG·마스크·조건 JSON 저장은 유지한다. 유효한 GIS ID가 없는 과거 촬영분도 공통 등록 전 다시 촬영한다. 다른 등록 GCTV로 선택을 바꿔도 분석 대상은 마지막 촬영 스냅샷이며 새 선택의 ID로 사진을 바꾸어 등록하지 않는다(DECISIONS §349).
 
