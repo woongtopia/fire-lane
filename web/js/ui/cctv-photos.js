@@ -37,9 +37,10 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
   let analysisMode = "original";
   let currentRoad = null, imageReady = false, reviewContext = null, unsubscribeReview = null;
   let editor=null,allowedUrls=null,sourceRequest=null,releaseSource=null;
+  let renderedPhotoKey=null;
 
   function clearImageSource(){
-    sourceRequest=null;releaseSource?.();releaseSource=null;
+    sourceRequest=null;releaseSource?.();releaseSource=null;renderedPhotoKey=null;
   }
   let reviewPending = null;
 
@@ -480,14 +481,27 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       onPhotoChange(currentGroup,gallery[photoIndex]?.photo ?? null);
   }
 
-  function renderPhoto(){
-    dismissPointer = null;
-    imageReady = false;
-    zoom.setImage(null);
-    currentImage?.remove();
-    currentImage = null;
-    clearImageSource();
+  function photoAlt(photo){
+    return `${currentGroup.label || "CCTV 지점"} · ${photo.label || `사진 ${photoIndex + 1}`} 현장 촬영 사진`;
+  }
+
+  function renderPhoto({preserveImage=false}={}){
     const photo = gallery[photoIndex]?.photo;
+    const key=photo ? JSON.stringify([currentGroup.siteId,photo.dataset,Boolean(photo.shared),Boolean(photo.local),
+      photo.photoId,photo.version,photo.url,analysisMode,
+      analysis && analysisMode!=="original" ? photo.analysis : null]) : null;
+    // 주기 조회는 같은 원본·버전의 이미지와 진행 중 요청, 확대 위치를 유지한다.
+    // 설명·도로 정보는 아래에서 갱신하고 직접 사진/분석 보기를 선택하면 다시 그린다.
+    const keepImage=preserveImage && key!==null && key===renderedPhotoKey;
+    if(!keepImage){
+      dismissPointer = null;
+      imageReady = false;
+      zoom.setImage(null);
+      currentImage?.remove();
+      currentImage = null;
+      clearImageSource();
+      renderedPhotoKey=key;
+    }
     if(management)refs.analyze.hidden=!photo?.shared;
     renderRoadInfo(photo);
     refs.select.value = String(photoIndex);
@@ -507,6 +521,10 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     const captureBasis = capturePosition === "좌표 미제공" ? "현장 촬영" : `현장 촬영 · GPS 추정${accuracyText}`;
     refs.captureLocation.textContent = capturePosition;
     refs.captureBasis.textContent = captureBasis;
+    if(keepImage){
+      if(currentImage)currentImage.alt=photoAlt(photo);
+      return;
+    }
     if(!photo){
       showMessage("이 지점에 연결된 현장 사진이 없습니다.");
       return;
@@ -518,13 +536,16 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
         if(destroyed || sourceRequest!==request || !dialog?.open){source?.release?.();return;}
         if(!source?.url?.startsWith("blob:")){source?.release?.();throw new Error("공유 사진 주소를 확인할 수 없습니다.");}
         releaseSource=source.release;displayImage(photo,source.url);
-      }).catch(error=>{if(!destroyed && sourceRequest===request)showMessage(error.message || "공유 사진을 불러오지 못했습니다.");});
+      }).catch(error=>{if(!destroyed && sourceRequest===request){
+        renderedPhotoKey=null;showMessage(error.message || "공유 사진을 불러오지 못했습니다.");
+      }});
       return;
     }
     const page = document.defaultView.location;
     let source;
     try { source = new URL(photo.url, page.href); } catch { /* 아래에서 연결 누락을 안내한다. */ }
     if(!photo.url || !source || source.origin !== page.origin || !["http:","https:"].includes(source.protocol)){
+      renderedPhotoKey=null;
       showMessage("사진을 불러오지 못했습니다.");
       return;
     }
@@ -537,7 +558,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     currentImage = image;
     image.className = "cctv-photo-image";
     image.draggable = false;
-    image.alt = `${currentGroup.label || "CCTV 지점"} · ${photo.label || `사진 ${photoIndex + 1}`} 현장 촬영 사진`;
+    image.alt = photoAlt(gallery[photoIndex]?.photo || photo);
     image.decoding = "async";
     image.hidden = true;
     image.addEventListener("load", () => {
@@ -551,6 +572,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       if(currentImage !== image) return;
       image.hidden = true;
       imageReady = false;
+      renderedPhotoKey=null;
       image.removeAttribute("src");
       showMessage("사진을 불러오지 못했습니다.");
       renderReview();
@@ -647,7 +669,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
         : current?.photoId ? entry.photo.photoId===current.photoId : current && matchesPhotoUrl(entry.photo,current.url)));
     if(photoIndex<0)photoIndex=gallery.findIndex(entry=>entry.group.siteId===currentSite);
     if(allowedUrls && photoIndex<0 && !management){close();return;}
-    setCurrentGroup(group);renderNavigation();renderPhoto();
+    setCurrentGroup(group);renderNavigation();renderPhoto({preserveImage:true});
   }
 
   return {init, open, close, refreshRoadInfo, destroy,updateGroups,setManagementStatus,
