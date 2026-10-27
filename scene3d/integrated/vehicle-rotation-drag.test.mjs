@@ -101,6 +101,7 @@ function fixture({heading=0,site={bounds:[-40,-40,40,40],buildings:[]},neighbor=
     createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG,
     selectedId:added.record.id,selectedModelId:'synthetic-car',mode:'idle',drag:null,pending:null,
     rotatePointer:null,rotatePointerId:null,virtualCameraEditor:null,failed:false,disposed:false,integrated:true,
+    buildToolbar:null,virtualEditState:{selectedId:null,mode:'idle'},
     view:{
       domElement:canvas,controls:{enabled:true},render(){
         renderCount++;
@@ -141,6 +142,26 @@ function assertIdle(f) {
   assert.equal(f.get('viewport').dataset.rotating,'false');assert.equal(f.captures.size,0);
   assert.deepEqual(f.failures,[]);
 }
+
+test('통합 화면 Escape는 회전 중 미확정 조작만 취소하고 두 번째 입력에 선택만 해제한다',()=>{
+  const f=fixture(),before=f.state.snapshot(),history=f.state.undoInfo();
+  f.emit('pointerdown',pointer(0));
+  f.emit('pointermove',pointer(75));
+  assert.equal(f.context.mode,'rotate');
+  f.key('Escape');
+  assertIdle(f);
+  assert.equal(f.context.selectedId,f.id,'회전 취소 시 선택은 유지한다');
+  assert.deepEqual(f.state.snapshot(),before);
+  assert.deepEqual(f.state.undoInfo(),history);
+  f.key('Escape');
+  assertIdle(f);
+  assert.equal(f.context.selectedId,null);
+  assert.equal(f.get('selection').hidden,true);
+  assert.equal(f.layer.handle,null);
+  assert.equal(f.get('undo').disabled,false,'선택 해제 후에도 기존 추가 이력을 되돌릴 수 있다');
+  assert.deepEqual(f.state.snapshot(),before);
+  assert.deepEqual(f.state.undoInfo(),history);
+});
 
 test('실제 삼각형 우클릭 드래그는 잡은 방위에서 1°로 미리보기하고 한 번 확정·Undo한다',()=>{
   const f=fixture({heading:25}),before=f.state.snapshot(),history=f.state.undoInfo();

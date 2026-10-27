@@ -115,10 +115,11 @@ test('JSON·형식·버전·자료 지문·크기·필수 목록/설정이 잘�
   assert.throws(() => readScenario({}, FINGERPRINT), /2MB/);
 });
 
-test('날씨 옆 저장 버튼은 JSON 다운로드와 자동 저장을 실행하고 비밀 입력은 읽지 않는다', async t => {
+test('시나리오 도구의 저장 버튼은 JSON 다운로드와 자동 저장을 실행하고 비밀 입력은 읽지 않는다', async t => {
   const f = fixture(t);
   const group = f.doc.querySelector('.scenario-controls');
-  assert.ok(group.previousElementSibling.classList.contains('weather-controls'));
+  assert.equal(group.closest('section.build-panel')?.id, 'tool-scenario-panel');
+  assert.equal(f.doc.querySelector('#tool-scenario').previousElementSibling?.id, 'tool-environment');
   f.doc.querySelector('#analysis-api-token').value = 'synthetic-do-not-save-token';
   f.click('scenario-save');
   assert.equal(f.downloads.length, 1);
@@ -354,4 +355,25 @@ test('초기화 복원 자체가 거부되면 기존 장면과 자동 저장본�
   assert.equal(f.writes.length, 0);
   assert.equal(f.status.dataset.state, 'error');
   assert.match(f.status.textContent, /초기화.*실패/);
+});
+
+test('canvas 우클릭 회전이 포인터 전파를 중단해도 확정된 방향을 자동 저장한다', t => {
+  const f = fixture(t);
+  const canvas = f.doc.createElement('canvas');
+  f.doc.querySelector('#viewport').append(canvas);
+  canvas.addEventListener('pointerup', event => {
+    event.stopImmediatePropagation();
+    const next = f.state;
+    next.placements[0].heading_deg = 90;
+    f.setState(next);
+  }, { capture: true });
+  canvas.dispatchEvent(new f.win.Event('pointerup', { bubbles: true }));
+  assert.equal(f.writes.length, 0, '캡처 단계에서 미확정 상태를 즉시 저장하지 않는다');
+  f.advance(350);
+  const stored = JSON.parse(f.storage.get(SCENARIO_STORAGE_KEY));
+  assert.equal(stored.placements[0].heading_deg, 90);
+  f.ui.dispose();
+  canvas.dispatchEvent(new f.win.Event('pointerup', { bubbles: true }));
+  f.advance(350);
+  assert.equal(f.writes.length, 1, 'dispose 시 capture 단계 구독도 해제한다');
 });

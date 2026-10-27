@@ -14,6 +14,7 @@ import { bindWeatherControls, validateWeatherSessionState } from "../../integrat
 import { bindTimeOfDayControls, validateTimePeriod } from "../../integrated/time-controls.js";
 import { bindAnalysisPanel } from "../../integrated/analysis-panel.js";
 import { bindScenarioSession } from "../../integrated/scenario-session.js";
+import { bindBuildToolbar } from "../../integrated/build-toolbar.js";
 const $ = (id) => document.getElementById(id);
 const integrated = document.body.dataset.screen === 'integrated';
 // 진입 HTML이 달라도 동일한 원본 자산을 읽는다.
@@ -22,6 +23,8 @@ let view, layer, state, display;
 let virtualCameraEditor = null, virtualCameraState = null;
 let analysisPanel = null;
 let scenarioSession = null;
+let buildToolbar = null;
+let virtualEditState = { selectedId: null, mode: 'idle' };
 const models = [];
 let site, profile, selectedModelId, selectedId = null, mode = 'idle', drag = null, pending = null;
 let disposed = false, failed = false;
@@ -204,6 +207,18 @@ function syncUndo() {
   $('undo-note').textContent = busy ? '진행 중인 배치를 마치거나 취소한 뒤 되돌릴 수 있습니다.'
     : info?.next ? `마지막 ${editNames[info.next.kind]} 되돌리기 · 남은 ${info.count}건`
       : '되돌릴 작업이 없습니다.';
+  syncBuildToolbar();
+}
+
+function syncBuildToolbar() {
+  buildToolbar?.updateEditing({ objectId: selectedId, mode: mode === 'idle' && drag ? 'move' : mode,
+    virtualId: virtualEditState.selectedId, virtualMode: virtualEditState.mode });
+}
+
+function deselectObjects() {
+  cancel();
+  virtualCameraEditor?.deselect();
+  select(null);
 }
 
 function select(id) {
@@ -236,8 +251,8 @@ function sync() {
     li.append(button); return li;
   }));
   const record = selectedId ? state.get(selectedId) : null;
-  // 삭제 후 선택 차량이 없어도 되돌리기는 접근할 수 있어야 한다.
-  $('selection').hidden = !record && !($('undo') && state.undoInfo().count);
+  // 통합 화면의 Undo는 선택 패널 밖에 두어 삭제 후에도 접근한다.
+  $('selection').hidden = integrated ? !record : !record && !($('undo') && state.undoInfo().count);
   $('position').hidden = !record;
   for (const id of ['focus','move','delete']) if($(id)) $(id).disabled = !record;
   document.querySelectorAll('[data-nudge]').forEach((button)=>{button.disabled=!record;});
@@ -878,6 +893,7 @@ async function initialize() {
     weatherControls?.setBusy(captureUi.busy || captureUi.folderBusy);
     timeControls?.setBusy(captureUi.busy || captureUi.folderBusy);
     virtualCameraEditor?.setBusy(captureUi.busy || captureUi.folderBusy);
+    buildToolbar?.setLocked(captureUi.busy || captureUi.folderBusy);
   };
   const captureSelectedFrame=async()=>{
     if(!captureUi.ready || captureUi.busy || captureUi.folderBusy || !captureUi.selected || failed || disposed)return;
@@ -1149,10 +1165,15 @@ async function initialize() {
       headingForPoint:point=>poseForPoint(point).heading,
       canInteract:()=>!failed && !disposed && mode==='idle' && !drag && rotatePointerId===null && !captureUi.busy && !captureUi.folderBusy,
       onBegin:()=>{cancel();select(null);},onChange:syncInstalledCameras,
+      onEditStateChange:next=>{virtualEditState=next;syncBuildToolbar();},
       onSelect:record=>selectCamera(record?virtualCameraView(record).roadSite.directions[0].id:'',{keepVirtualEditor:true}),
       onStatus:(text,kind)=>say(text,kind),onFailure:fail});
     $('virtual-camera-optics').textContent=`높이 ${TRIAL_OPTICS.height_m}m · 하향 ${TRIAL_OPTICS.tilt_deg}° · 수평 화각 ${TRIAL_OPTICS.horizontal_fov_deg}°`;
     cleanups.push(()=>{virtualCameraEditor.dispose();for(const {el} of cameraLabels)el.remove();});
+    buildToolbar=bindBuildToolbar({root:document.body,onCancel:cancel,onDeselect:deselectObjects,
+      getEnvironment:()=>({period:timeControls.getPeriod(),weather:weatherControls.getSnapshot()})});
+    cleanups.push(()=>buildToolbar.dispose());
+    syncBuildToolbar();
     faultControls=bindCctvFaultControls({root:document.body,simulation:faultSimulation,onFailure:fail,
       onChange:(siteId,directionId,fault)=>{
         cameraPicker.setDirectionWarning(siteId,directionId,fault);
@@ -1214,6 +1235,7 @@ async function initialize() {
           ?'사진 참고 외관 · 치수 추정 · 현장 미확인':'자료 색상 · 청록: 대장 높이 / 베이지: 추정 높이';
         $('data-color-legend').hidden=value.environment.appearance!=='data';
         weatherControls.restoreSessionState(value.environment.weather);timeControls.restorePeriod(value.environment.period);
+        buildToolbar.refreshEnvironment();
         for(const fault of faultSimulation.snapshot())faultSimulation.clear(fault.site_id,fault.direction_id);
         for(const fault of value.faults)faultSimulation.set(fault.site_id,fault.direction_id,fault.mode);
         for(const [directionId,option] of cameraOptions) {
@@ -1241,6 +1263,7 @@ async function initialize() {
         const oldCamera=cameraOptions.get(before.selection.direction_id);
         if(oldCamera?.camera.position_status==='USER_PLACED_VIRTUAL' && before.selection.object_id===null)virtualCameraEditor.select(oldCamera.camera.id);
         if(before.selection.object_id)select(before.selection.object_id);
+        $('vehicles').closest('details').open=before.panels.objects_open;
         throw error;
       }
       // 모든 외부값·장면 적용을 확인한 뒤 상태와 렌더 레이어를 함께 교체한다.
@@ -1253,6 +1276,8 @@ async function initialize() {
         const selectedCamera=cameraOptions.get(next.selection.direction_id);
         if(selectedCamera?.camera.position_status==='USER_PLACED_VIRTUAL' && selectedId===null)virtualCameraEditor.select(selectedCamera.camera.id);
         sync();syncCaptureButton();showSelectedInputStatus();view.render();
+        // 선택 복원이 문맥 도구를 갱신하며 목록을 접을 수 있으므로 저장값을 마지막에 적용한다.
+        $('vehicles').closest('details').open=next.panels.objects_open;
       } catch(error) { error.sceneApplied=true;throw error; }
     };
     startScenarioSession=()=>{
@@ -1272,11 +1297,12 @@ async function initialize() {
   for(const [id,selectId] of [['add-fire-engine','fire-engine-model'],['add-general-vehicle','vehicle-model']]) {
     if($(id))listen($(id),'click',()=>{
       cancel();chooseModel($(selectId).value);
+      if(integrated)deselectObjects();
       setMode('add');say(`${profile.short_name || profile.name} 전체가 들어갈 도로 위를 클릭하세요.`,'trial');
     });
   }
   if($('add-obstacle'))listen($('add-obstacle'),'click',()=>{
-    cancel();setMode('obstacle');say('도로 위에서 끌어 정육면체 장애물의 크기를 정하세요.','trial');
+    cancel();if(integrated)deselectObjects();setMode('obstacle');say('도로 위에서 끌어 정육면체 장애물의 크기를 정하세요.','trial');
   });
   listen($('quick-add'),'click',()=>{
     cancel();
@@ -1323,7 +1349,19 @@ async function initialize() {
     if(failed || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey)return;
     if(integrated && ($('preview-card').classList.contains('is-resizing') || e.target.closest?.('.preview-resize-handle')))return;
     if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||e.target.isContentEditable)return;
-    if(e.key==='Escape'){e.preventDefault();cancel();say('조작을 취소하고 기존 배치를 유지했습니다.');return;}
+    if(e.key==='Escape'){
+      e.preventDefault();
+      if(mode!=='idle' || drag || rotatePointerId!==null || virtualCameraEditor?.isBusy()) {
+        cancel();say('조작을 취소하고 기존 배치를 유지했습니다.');
+      } else if(buildToolbar?.close({focusButton:true})) {
+        say('도구 메뉴를 닫았습니다.');
+      } else if(integrated && (selectedId || virtualCameraEditor?.selectedId())) {
+        deselectObjects();say('객체 선택을 해제했습니다.');
+      } else {
+        cancel();say('조작을 취소하고 기존 배치를 유지했습니다.');
+      }
+      return;
+    }
     if(drag?.kind==='resize')return;
     if(!selectedId)return;
     if(rotatePointerId!==null)return;

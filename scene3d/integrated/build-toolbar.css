@@ -1,0 +1,145 @@
+/* 통합 화면의 작업별 도구. 편집·촬영 제어의 기존 ID와 동작은 유지한다. */
+body[data-screen="integrated"]{--page-header-height:72px}
+.header{height:var(--page-header-height);flex-wrap:nowrap;align-content:normal;padding-block:7px}
+.header-tools{order:0;flex:0 1 468px;margin-left:18px;display:flex}
+.header .place-search-form{flex:1;width:100%;max-width:468px}
+.object-dock{position:relative;padding:8px 14px;z-index:6}
+.build-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-width:0}
+.build-categories,.build-secondary,.build-history{display:flex;align-items:center;gap:6px;min-width:0}
+.build-categories{flex-wrap:wrap}
+.build-category{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;padding:7px 12px;min-width:100px!important;border-color:#c7d8ca;background:#f5f9f1;line-height:1.25;text-align:left}
+.build-category strong{font-size:13px}
+.build-category small{font-size:10px;color:#6c8373;white-space:nowrap}
+.build-category[aria-expanded="true"]{background:#2b6050;color:#fff;border-color:#2b6050}
+.build-category[aria-expanded="true"] small{color:#e2eee6}
+.build-category:disabled{opacity:.5;cursor:wait}
+.build-secondary{margin-left:auto}
+.build-history{padding-left:10px;border-left:1px solid #dce5d9;flex-wrap:wrap}
+.build-history button{font-size:11px;padding:8px 10px;background:#fffefa}
+.build-history button:disabled{opacity:.45;cursor:default}
+#tool-panel-close{font-size:11px;padding:8px 10px}
+.build-panel{margin-top:8px;padding:12px;background:#f3f7f0;border:1px solid #d5e2d4;border-radius:8px;max-height:230px;overflow:auto;overscroll-behavior:contain}
+.build-panel[hidden],#placement-guide[hidden],.context-tools[hidden]{display:none}
+.build-panel .object-create-row{gap:10px;align-items:stretch}
+.build-panel .object-group{flex-shrink:1;max-width:100%;min-width:0}
+.build-panel .object-buttons{flex-wrap:wrap}
+.camera-create-group{display:grid;grid-template-columns:auto auto;gap:5px 8px}
+.camera-create-group .quiet{grid-column:1/-1;margin:0;font-size:10px}
+.environment-options{display:flex;align-items:stretch;flex-wrap:wrap;gap:10px}
+.build-panel .weather-controls{display:grid;grid-template-columns:auto 80px minmax(150px,1fr);gap:5px 10px;flex:0 1 410px;background:#f2f7f8;border-color:#d1dfe2}
+.build-panel .weather-controls select{width:80px;min-height:44px}
+.build-panel .weather-strength{min-width:0}
+.build-panel .weather-strength input{flex:1;width:80px}
+.build-panel .weather-animation{grid-column:1/3;min-height:30px}
+.build-panel #weather-note{white-space:normal;line-height:1.6;align-self:center}
+.build-panel .time-controls{flex:0 1 auto;display:grid;grid-template-columns:auto minmax(0,1fr)}
+.build-panel .scenario-controls{display:block;max-width:100%;width:auto}
+.build-panel .scenario-controls>div{flex-wrap:wrap}
+.build-panel .scenario-controls button{font-size:12px;min-height:44px;padding:9px 14px}
+.build-panel #scenario-status{max-height:54px;white-space:normal;line-height:1.6;font-size:11px;margin-top:7px}
+.build-secondary>.dock-disclosure{position:relative;width:auto;min-width:0;grid-column:auto;grid-row:auto}
+.build-secondary>.dock-disclosure>summary{font-size:11px;padding:12px 10px}
+.build-secondary>.dock-disclosure>.dock-panel{position:absolute;z-index:7;right:0;top:calc(100% + 6px);width:300px;max-width:calc(100vw - 32px);max-height:min(380px,50dvh);padding:12px;border:1px solid #cad9c9;border-radius:8px;background:#fffefa;box-shadow:0 6px 20px #244b5a24}
+.build-secondary .fleet[open],.build-secondary .object-more[open]{width:auto}
+.build-secondary .fleet label{display:block;font-size:11px;margin:12px 0 5px}
+#virtual-camera-list{width:100%;min-height:44px}
+#placement-guide{margin-top:8px;padding:8px 12px;border:1px solid #d9d6b7;border-radius:7px;background:#fffdee}
+#placement-guide .mode-panel{margin:0;display:flex;align-items:center;justify-content:space-between}
+#placement-guide p{margin:0}
+#placement-guide #obstacle-size:not(:empty){margin-top:4px}
+.context-tools{margin:8px 0 0;padding:10px 12px;border:1px solid #c0d6c6;border-radius:8px;background:#f5faf4;max-height:min(220px,30dvh);overflow:auto;overscroll-behavior:contain}
+.selection-heading{gap:4px 12px;align-items:center;margin-bottom:8px}
+.selection-heading #selection-dimensions{margin:0;font-size:11px}
+.selection-controls{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px}
+.selection .actions{display:flex;flex-wrap:wrap}
+.selection .actions button{flex:0 1 auto}
+.selection .selection-details{flex:0 0 auto;min-width:130px}
+.selection .selection-details[open]{flex-basis:100%}
+.selection #obstacle-resize-tools{flex-basis:100%}
+.selection .danger{margin-left:8px}
+#virtual-camera-context .virtual-camera-tools{margin:0;padding:0;border:0}
+#virtual-camera-context .section-title{gap:8px;flex-wrap:wrap;margin-bottom:6px}
+#virtual-camera-context .section-title h2{font-size:12px}
+#virtual-camera-context .virtual-camera-actions button{min-height:44px;padding:9px 12px}
+#virtual-camera-context p{margin-top:5px;font-size:11px;line-height:1.6}
+#virtual-camera-context .quiet:last-child{font-size:10px}
+.view-settings{position:relative;border:1px solid #cfdbd1;border-radius:9px;background:#fffefa;box-shadow:0 2px 6px #203b3215}
+.view-settings>summary{min-height:52px;display:flex;align-items:center;padding:10px 14px;cursor:pointer;font-size:12px;font-weight:600;color:#4d6d59;list-style:none}
+.view-settings>summary::after{content:"▾";margin-left:8px}
+.view-settings[open]>summary::after{content:"▴"}
+.view-settings>summary::-webkit-details-marker{display:none}
+.view-settings-body{position:absolute;left:0;top:calc(100% + 6px);width:290px;max-width:calc(100vw - 40px);padding:10px;background:#fffefa;border:1px solid #cad9c9;border-radius:8px;box-shadow:0 6px 20px #244b5a24}
+.view-settings-body .view-buttons{box-shadow:none;justify-content:space-between}
+.view-settings-body .appearance-controls{margin-top:9px;flex-wrap:wrap;gap:5px}
+.view-settings-body #appearance-note{max-width:none;background:none}
+.toolbar{z-index:5}
+.toolbar .legend{margin-left:auto}
+.build-toolbar :focus-visible,.build-panel :focus-visible,.context-tools :focus-visible,.view-settings>summary:focus-visible{outline:2px solid #2b6050;outline-offset:2px}
+@media(max-width:1200px){
+  .header-tools{margin-left:8px}
+  .header .part-links{gap:8px;font-size:10px}
+  .build-secondary{margin-left:0}
+  .build-history{margin-left:auto}
+}
+@media(min-width:701px) and (max-width:1000px){
+  body[data-screen="integrated"]{--page-header-height:108px}
+  .header{flex-wrap:wrap;align-content:center;gap:4px 14px}
+  .header-tools{order:1;flex:1 1 100%;margin-left:0}
+  .header .place-search-form{max-width:550px}
+  .header .brand small{display:inline}
+  .header .part-links{margin-left:auto}
+}
+@media(max-width:850px){
+  .build-history{padding-left:0;border-left:0;margin-left:0}
+  .build-panel .fire-engine-group{display:grid;grid-template-columns:minmax(0,1fr);flex-basis:100%}
+  .build-panel .fire-engine-controls{flex-wrap:wrap}
+  .build-panel #fire-engine-model{width:170px}
+  .build-panel .obstacle-group{display:block}
+  .build-panel .obstacle-group h3{margin-bottom:6px}
+  .build-panel .weather-controls{grid-template-columns:auto minmax(0,1fr);flex-basis:100%}
+  .build-panel .weather-strength,.build-panel #weather-note{grid-column:1/-1}
+  .build-panel .weather-strength input{flex:0 1 160px}
+  .build-secondary>.dock-disclosure>.dock-panel{right:0;width:270px}
+  .view-settings-body{left:auto;right:0}
+}
+@media(max-width:700px){
+  .header{height:auto;min-height:52px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;padding:10px 12px}
+  .header .brand{grid-column:1;grid-row:1}
+  .header .part-links{grid-column:2;grid-row:1;font-size:9px}
+  .header-tools{grid-column:1/-1;display:flex;max-width:100%;margin:0}
+  .object-dock{padding:8px 12px}
+  .build-toolbar{gap:6px}
+  .build-categories{width:100%;gap:6px;flex-wrap:nowrap}
+  .build-category{flex:1;min-width:0!important;padding:7px 8px}
+  .build-category small{font-size:9px}
+  .build-secondary{flex:1}
+  .build-secondary>.dock-disclosure>.dock-panel{left:0;right:auto;max-width:calc(100vw - 32px);width:255px}
+  .build-secondary>.object-more>.dock-panel{left:auto;right:0}
+  .build-secondary .dock-disclosure>summary{padding:12px 8px}
+  .build-history{width:100%;padding-top:2px}
+  .build-history button{flex:1;max-width:160px}
+  .build-panel{padding:10px;max-height:240px}
+  .build-panel .object-group{width:100%;flex-basis:100%}
+  .context-tools{max-height:230px;padding:8px}
+  .selection .primary-actions button{flex:0 1 auto}
+  .toolbar .legend{margin-left:0}
+}
+
+/* 작업 패널을 펼치거나 선택해도 지도 높이·포인터의 지면 좌표는 바뀌지 않는다. */
+.build-panel{position:absolute;left:14px;right:14px;top:calc(100% + 6px);margin:0;box-shadow:0 6px 20px #244b5a24}
+.context-tools{position:absolute;left:14px;top:calc(100% + 76px);width:470px;max-width:calc(100% - 28px);margin:0;box-shadow:0 6px 20px #244b5a24}
+#placement-guide{position:absolute;left:14px;right:14px;top:calc(100% + 6px);margin:0;box-shadow:0 4px 14px #244b5a1a}
+.object-dock[data-active-tool]:not([data-active-tool=""]) .context-tools,
+.object-dock[data-active-tool]:not([data-active-tool=""]) #placement-guide{display:none}
+.object-dock[data-disclosure-open="true"] .context-tools{display:none}
+@media(max-width:700px){
+  .build-panel{left:12px;right:12px}
+  .context-tools{left:12px;max-width:calc(100% - 24px)}
+  #placement-guide{left:12px;right:12px}
+}
+/* 닫기 버튼 노출 때문에 도구 행이 줄바꿈되지 않게 패널 안쪽 모서리에 둔다. */
+#tool-panel-close{position:absolute;right:24px;top:calc(100% + 16px);z-index:8;background:#fffefa}
+.build-panel{padding-right:152px}
+@media(max-width:700px){.build-panel{padding-right:10px;padding-top:62px}#tool-panel-close{right:22px}}
+
+.selection .context-hint{font-size:11px;color:#4d6d59;line-height:1.5;margin:0 0 8px}

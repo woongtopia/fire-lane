@@ -77,6 +77,7 @@ function fixture(htmlPath='./index.html') {
   const context={
     state,layer,document,$:id=>nodes.get(id)??null,window:element('WINDOW'),labelNodes:new Map(),readAngleInput,rotateKey,ROTATE_STEP_DEG,
     selectedId:added.record.id,mode:'idle',drag:null,rotatePointerId:null,virtualCameraEditor:null,failed:false,disposed:false,
+    buildToolbar:null,virtualEditState:{selectedId:null,mode:'idle'},
     integrated:htmlPath==='./index.html',
     view:{render(){renderCount++;},focus(){}},
     listen:(target,name,handler)=>target.addEventListener(name,handler),

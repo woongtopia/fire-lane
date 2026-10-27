@@ -44,7 +44,10 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
   let disposed = false, loading = false, restoring = false, timer = null, storageBlocked = false;
   let lastContent = null;
   const cleanups = [];
-  const listen = (target, type, handler) => { target.addEventListener(type, handler); cleanups.push(() => target.removeEventListener(type, handler)); };
+  const listen = (target, type, handler, options) => {
+    target.addEventListener(type, handler, options);
+    cleanups.push(() => target.removeEventListener(type, handler, options));
+  };
   function report(message, error = false) {
     status.textContent = message; status.title = message;
     status.dataset.state = error ? 'error' : 'ready';
@@ -144,7 +147,9 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
     input.click();
   });
   listen(input, 'change', importFile);
-  for (const event of ['pointerup', 'keyup', 'change', 'click', 'toggle']) listen(root, event, schedule);
+  // 우클릭 회전의 canvas 제어기가 전파를 중단해도 확정 뒤 저장 예약은 남긴다.
+  listen(root, 'pointerup', schedule, { capture: true });
+  for (const event of ['keyup', 'change', 'click', 'toggle']) listen(root, event, schedule);
   listen(doc, 'visibilitychange', () => { if (doc.hidden) flush(); });
   save.disabled = load.disabled = reset.disabled = false;
   try {

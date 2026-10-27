@@ -18,7 +18,8 @@ assert.ok(start >= 0 && end > start);
 
 async function fixture({ readyError = null, renderError = null, saveError = null, deferredFrame = false,
   folderError = null, deferredFolder = false, deferredAvailability = false, weather = null, virtualEditor = null,
-  timeControls = null, lighting = null, analysisPanel = null, phaseError = null, initializeAvailability = true } = {}) {
+  timeControls = null, lighting = null, analysisPanel = null, phaseError = null, initializeAvailability = true,
+  buildToolbar = null } = {}) {
   const button = { disabled: true }, folder = { disabled: true }, status = { textContent: "", dataset: {} };
   const saved = [], opened = [], failures = [], frameFaults=[],frameWeather=[];
   const lightingCameras = [], frameCameras = [], metadataRequests = [];
@@ -30,6 +31,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
   const context = {
     $: (id) => ({ "capture-cctv": button, "open-capture-folder": folder, "capture-status": status })[id], failed: false, disposed: false,
     mode: "idle", drag: null, rotatePointerId: null, weatherControls: null, timeControls,
+    buildToolbar,
     virtualCameraEditor: virtualEditor, analysisPanel, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
     listen(target, type, handler) { assert.ok(target === button || target === folder); assert.equal(type, "click"); target.click = handler; },
     cameraOptions: new Map([["direction-a", { number: 14, directionNumber: 1 }],
@@ -103,6 +105,28 @@ test("촬영 준비는 장면 복원 뒤 명시적으로 시작하고 준비 전
   assert.equal(f.button.disabled, false);
   await f.context.capture();
   assert.equal(f.saved.length, 1);
+});
+
+for(const saveError of [null,new Error('합성 저장 실패')]) {
+  test(`촬영 중 장면 분류 도구를 잠그고 저장 ${saveError?'실패':'성공'} 후 해제한다`,async()=>{
+    const locks=[],f=await fixture({deferredFrame:true,saveError,buildToolbar:{setLocked:value=>locks.push(value)}});
+    const pending=f.context.capture();
+    assert.equal(locks.at(-1),true);
+    f.finishFrame();await pending;
+    assert.equal(locks.at(-1),false);
+    assert.equal(f.saved.length,1);
+    assert.equal(f.status.dataset.state,saveError?'error':'ready');
+    assert.match(f.status.textContent,saveError?/촬영 저장 실패/:/저장 완료/);
+  });
+}
+
+test('폴더 열기 응답을 기다릴 때도 장면 분류 도구를 잠그고 완료 후 해제한다',async()=>{
+  const locks=[],f=await fixture({deferredFolder:true,buildToolbar:{setLocked:value=>locks.push(value)}});
+  const pending=f.context.openFolder();
+  assert.equal(locks.at(-1),true);
+  f.finishFolder();await pending;
+  assert.equal(locks.at(-1),false);
+  assert.equal(f.opened.length,1);
 });
 
 test("capture uses the original camera and placement snapshot while PNG encoding is pending and ignores duplicate clicks", async () => {
