@@ -13,6 +13,8 @@
 7. 기존 컨테이너 안에서 운영 `HealthService`·DB·S3·모델 probe를 재사용한다. API·DB·저장·모델은 ready여야 하며 기존 worker=unknown은 별도로 유지한다. API와 세 HTTPS 화면의 무인증 401, nginx 설정을 확인한다. 자동 검사에 쓸 원문 토큰·웹 비밀번호를 복사하지 않는다. 사용자 로그인 후 실제 화면·WebGL·사진 분석은 별도 검수다.
 8. 교체나 검증이 실패하면 이전 이미지·화면으로 복구하고 실행을 실패로 남긴다. 복구도 실패하면 `rollback_failed_manual_recovery_required`로 알린다. 기존 DB 구조를 자동 변경하지 않으므로 코드 복구와 DB 복원을 혼동하지 않는다.
 
+복구 전에 SSM이 종료되지 않도록 전송·빌드·확인·교체·복구의 대기를 함께 제한한다. 구성별 최악 대기 합은 1,380초이고 SSM은 1,500초다. 상태 확인은 전체 60초 제한을 공유하며 최대 3회, 빌드는 최대 600초다. 시간 합과 SSM·Actions 상한의 여유는 회귀 검사에서 함께 대조한다.
+
 ## 최초 연결
 
 `infra/dev-deploy`의 Terraform은 기존 인스턴스·버킷을 입력받아 GitHub OIDC와 배포 IAM만 관리하는 별도 state다. 기존 `infra/ec2-ai-test`의 EC2·네트워크 state를 옮기지 않는다. `terraform.tfvars.example`을 참고해 Git 제외 설정을 만들고 계획이 IAM/OIDC 추가만 포함하는지 확인한 뒤 적용한다. state·실제 계정 연결값은 Git에 넣지 않는다. 기존 OIDC가 있으면 `oidc_provider_arn`으로 재사용한다.
@@ -52,6 +54,8 @@ GitHub Actions는 매번 정확한 커밋의 서버 배포 도구를 전달하�
 새 EC2·S3 버킷·ECR·CodeBuild·CodePipeline은 만들지 않는다. EC2의 SSM Run Command와 IAM/OIDC 자체는 추가 이용료가 없다([AWS SSM](https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command.html), [AWS IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html)). 기존 EC2·디스크·S3 사용량은 기존 요금 기준이며 임시 객체의 요청·보관 비용은 발생할 수 있다. 전송 객체와 서버의 전송 임시 폴더는 완료·실패 후 정리한다. S3 버전 관리가 켜지면 삭제 뒤 버전 보관 비용을 별도 확인한다.
 
 이 저장소는 비공개이므로 GitHub Actions는 계정의 무료 할당량을 사용하고 초과하면 GitHub 비용이 발생할 수 있다([공식 안내](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). 기존 contract를 재사용하고 중복 검사·주기적 polling workflow를 추가하지 않는다. UV 캐시와 기존 EC2 Docker 캐시를 사용하며 API 입력이 같으면 재빌드하지 않는다.
+
+2026-10-27 조회에서 조직의 기존 Actions 과금 예산은 월 10달러이며 `prevent_further_usage=true`였다. 이 상한은 변경하지 않았다. 한도에 도달하면 Actions 검사·배포가 중단될 수 있으며 EC2는 마지막 성공 버전을 유지한다. 실제 사용료는 GitHub Billing에서 확인한다.
 
 과거 릴리스·Docker 이미지 자동 삭제는 승인 검토에서 거부되어 구현하지 않았다. 보관량이 계속 늘 수 있으므로 담당자가 확인하며, 빌드 전 기본 6GiB 미만이면 중단한다. 디스크를 자동 확장하거나 새 서버를 만들지 않는다. 삭제·보관 정책을 추가하려면 대상·보존 범위를 따로 검토한다.
 

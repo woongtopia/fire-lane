@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import tarfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -106,11 +107,13 @@ def installation(tmp_path, monkeypatch):
 class Runner:
     def __init__(self, fail_new=False, fail_rollback=False):
         self.calls = []
+        self.timeouts = []
         self.fail_new = fail_new
         self.fail_rollback = fail_rollback
 
     def __call__(self, args, *, cwd=None, env=None, timeout=120):
         self.calls.append((args, cwd, dict(env or {})))
+        self.timeouts.append(timeout)
         if args[:2] == ["docker", "ps"]:
             return b"existing-db-container\n"
         if "up" in args and ((NEW in str(cwd) and self.fail_new)
@@ -277,7 +280,7 @@ def test_post_switch_service_failure_restores_previous_release(installation):
 
     def checker(config):
         checks.append(config)
-        if 2 <= len(checks) <= 9:
+        if 2 <= len(checks) <= 1 + deployer.SERVICE_CHECK_ATTEMPTS:
             raise deployer.DeployError("new_service_failed")
 
     before = installed.state_file.read_bytes()
@@ -286,7 +289,7 @@ def test_post_switch_service_failure_restores_previous_release(installation):
     switches = [call for call in runner.calls if "up" in call[0]]
     assert len(switches) == 2
     assert switches[-1][1] == installed.previous
-    assert len(checks) == 10
+    assert len(checks) == deployer.SERVICE_CHECK_ATTEMPTS + 2
     assert installed.state_file.read_bytes() == before
 
 
@@ -321,10 +324,12 @@ def service_checks(monkeypatch):
     config = {"project": "existing-project", "public_host": "team.example.invalid"}
     requests = []
     commands = []
+    timeouts = []
     dependencies = {"api": "ready", "db": "ready", "storage": "ready", "model": "ready", "worker": "unknown"}
 
     def runner(args, **kwargs):
         commands.append(args)
+        timeouts.append(kwargs.get("timeout"))
         if args[:2] == ["docker", "ps"]:
             return (b"api-container\n" if args[-1].endswith("=api") else b"edge-container\n")
         if args[:3] == ["docker", "exec", "api-container"]:
@@ -333,6 +338,7 @@ def service_checks(monkeypatch):
         return b""
 
     def urlopen(request, timeout):
+        assert 0 < timeout <= deployer.SERVICE_HTTP_SECONDS
         requests.append(request)
         assert not request.header_items(), "No credentials may be forwarded by deployment checks"
         body = {"error": {"code": "authentication_required"}} if request.full_url.endswith("/health") else {}
@@ -341,7 +347,7 @@ def service_checks(monkeypatch):
 
     monkeypatch.setattr(deployer.urllib.request, "urlopen", urlopen)
     return SimpleNamespace(config=config, requests=requests, commands=commands, runner=runner,
-                           dependencies=dependencies)
+                           dependencies=dependencies, timeouts=timeouts)
 
 
 def test_no_secret_health_reuses_production_probes_and_checks_auth(service_checks):
@@ -360,6 +366,8 @@ def test_no_secret_health_reuses_production_probes_and_checks_auth(service_check
     assert "load_object_storage" in probe_command[-1]
     assert "FIRELANE_STORAGE_CONFIG" in probe_command[-1]
     assert ["docker", "exec", "edge-container", "nginx", "-t"] in checks.commands
+    assert checks.timeouts == [deployer.SERVICE_COMMAND_SECONDS, deployer.SERVICE_COMMAND_SECONDS,
+                               deployer.SERVICE_PROBE_SECONDS, deployer.SERVICE_COMMAND_SECONDS]
 
 
 @pytest.mark.parametrize("dependency", ["api", "db", "storage", "model"])
@@ -400,6 +408,59 @@ def test_nginx_configuration_failure_is_not_reported_as_success(service_checks):
     assert not checks.requests
 
 
+def test_service_checks_share_one_deadline_instead_of_full_timeout_per_call(service_checks, monkeypatch):
+    checks = service_checks
+    clock = [0]
+    monkeypatch.setattr(deployer.time, "monotonic", lambda: clock[0])
+
+    def runner(args, **kwargs):
+        timeout = kwargs["timeout"]
+        if args[:2] == ["docker", "ps"]:
+            assert timeout == deployer.SERVICE_COMMAND_SECONDS
+            clock[0] += timeout
+        elif "-c" in args:
+            assert timeout == deployer.SERVICE_PROBE_SECONDS
+            clock[0] += timeout - 1
+        else:
+            assert timeout == 1
+            clock[0] += 1
+        return checks.runner(args, **kwargs)
+
+    with pytest.raises(deployer.DeployError, match="service_check_deadline_exceeded"):
+        deployer.verify_service(checks.config, runner=runner)
+    assert clock[0] == deployer.SERVICE_CHECK_SECONDS
+    assert not checks.requests
+
+
+def test_transfer_build_check_and_rollback_budget_fits_remote_and_workflow_timeouts():
+    root = Path(__file__).resolve().parents[1]
+    dispatcher = (root / "tools/dispatch_ec2_deploy.py").read_text(encoding="utf-8")
+    workflow = (root / ".github/workflows/ec2-dev.yml").read_text(encoding="utf-8")
+    remote_seconds = int(re.search(r'"executionTimeout":\s*\["(\d+)"\]', dispatcher)[1])
+    poll_seconds = int(re.search(r"POLL_SECONDS = (\d+)", dispatcher)[1])
+    workflow_seconds = int(re.search(r"timeout-minutes: (\d+)", workflow)[1]) * 60
+    retry_checks = (deployer.SERVICE_CHECK_ATTEMPTS * deployer.SERVICE_CHECK_SECONDS
+                    + (deployer.SERVICE_CHECK_ATTEMPTS - 1) * deployer.SERVICE_RETRY_SECONDS)
+    worst_case = (fetcher.CONTAINER_LOOKUP_SECONDS + len(fetcher.FILES) * fetcher.OBJECT_TRANSFER_SECONDS
+                  + deployer.CONTAINER_LOOKUP_SECONDS + deployer.COMPOSE_CONFIG_SECONDS
+                  + deployer.IMAGE_BUILD_SECONDS + deployer.SERVICE_CHECK_SECONDS
+                  + 2 * deployer.COMPOSE_SWITCH_SECONDS + 2 * retry_checks)
+    assert worst_case + 100 <= remote_seconds, "SSM must leave time for rollback plus file I/O reserve"
+    assert remote_seconds + 60 <= poll_seconds, "Dispatcher must not cancel while SSM can still roll back"
+    assert poll_seconds + 300 <= workflow_seconds, "Workflow needs runner setup/upload/cleanup reserve"
+
+
+def test_real_deploy_command_timeouts_match_the_rollback_budget(installation):
+    installed = installation
+    package = write_package(installed.tmp / "package", {**sources(), "src/api.py": b"# changed API\n"})
+    runner = Runner(fail_new=True)
+    with pytest.raises(deployer.DeployError, match="synthetic_compose_failed"):
+        deployer.deploy(package, NEW, installed.config, runner=runner, checker=lambda _: None)
+    assert runner.timeouts == [deployer.CONTAINER_LOOKUP_SECONDS, deployer.COMPOSE_CONFIG_SECONDS,
+                               deployer.IMAGE_BUILD_SECONDS, deployer.COMPOSE_SWITCH_SECONDS,
+                               deployer.COMPOSE_SWITCH_SECONDS]
+
+
 @pytest.mark.parametrize("field,value", [("project", "other project;exit"), ("public_host", "user:password@host"),
                                          ("public_host", "host/path"), ("public_host", "host:443")])
 def test_service_verification_refuses_unsafe_project_or_host(service_checks, field, value):
@@ -435,9 +496,11 @@ def test_fetch_refuses_untrusted_bucket_or_keys_before_docker(transfer, monkeypa
 def test_fetch_uses_only_unique_configured_project_and_expected_bucket_owner(transfer, monkeypatch):
     stage, config = transfer
     calls = []
+    timeouts = []
 
     def run(args, **kwargs):
         calls.append(args)
+        timeouts.append(kwargs["timeout"])
         if args[:2] == ["docker", "ps"]:
             return SimpleNamespace(stdout=b"api-container\n", returncode=0)
         kwargs["stdout"].write(b"downloaded bytes")
@@ -448,6 +511,7 @@ def test_fetch_uses_only_unique_configured_project_and_expected_bucket_owner(tra
     assert "label=com.docker.compose.project=existing-project" in calls[0]
     assert "label=com.docker.compose.service=api" in calls[0]
     assert len(calls) == 5
+    assert timeouts == [fetcher.CONTAINER_LOOKUP_SECONDS, *([fetcher.OBJECT_TRANSFER_SECONDS] * 4)]
     for args in calls[1:]:
         assert args[:3] == ["docker", "exec", "api-container"]
         assert "ExpectedBucketOwner" in args[5]

@@ -30,6 +30,18 @@ AI_SHARED_JS = (
     "web/js/road-roi.js", "web/js/road-minimum.js",
 )
 DEFAULT_MIN_FREE_BYTES = 6 * 1024 ** 3
+# Fit transfer, worst-case build, verification, and rollback inside SSM's
+# executionTimeout. Regression tests compare this budget with the dispatcher.
+CONTAINER_LOOKUP_SECONDS = 10
+COMPOSE_CONFIG_SECONDS = 20
+IMAGE_BUILD_SECONDS = 600
+COMPOSE_SWITCH_SECONDS = 60
+SERVICE_CHECK_SECONDS = 60
+SERVICE_PROBE_SECONDS = 40
+SERVICE_COMMAND_SECONDS = 10
+SERVICE_HTTP_SECONDS = 5
+SERVICE_CHECK_ATTEMPTS = 3
+SERVICE_RETRY_SECONDS = 5
 
 
 class DeployError(ValueError):
@@ -132,6 +144,14 @@ def verify_service(config, runner=None):
     Public 401s prove authentication is preserved, not authenticated page content.
     """
     runner = run_command if runner is None else runner
+    deadline = time.monotonic() + SERVICE_CHECK_SECONDS
+
+    def remaining(limit):
+        seconds = deadline - time.monotonic()
+        if seconds <= 0:
+            raise DeployError("service_check_deadline_exceeded")
+        return min(limit, seconds)
+
     project = config["project"]
     host = config["public_host"]
     label = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
@@ -141,7 +161,8 @@ def verify_service(config, runner=None):
     containers = {}
     for service in ("api", "edge"):
         result = runner(["docker", "ps", "-q", "--filter", f"label=com.docker.compose.project={project}",
-                         "--filter", f"label=com.docker.compose.service={service}"])
+                         "--filter", f"label=com.docker.compose.service={service}"],
+                        timeout=remaining(SERVICE_COMMAND_SECONDS))
         ids = result.decode("ascii").split()
         if len(ids) != 1:
             raise DeployError("verification_service_not_unique")
@@ -164,17 +185,19 @@ def verify_service(config, runner=None):
         "'storage':storage.store.check_bucket,'model':model}).check();"
         "print(json.dumps(health['dependencies'],sort_keys=True))"
     )
-    dependencies = json.loads(runner(["docker", "exec", containers["api"], "python", "-c", probe], timeout=90))
+    dependencies = json.loads(runner(["docker", "exec", containers["api"], "python", "-c", probe],
+                                     timeout=remaining(SERVICE_PROBE_SECONDS)))
     if any(dependencies.get(name) != "ready" for name in ("api", "db", "storage", "model")):
         raise DeployError("required_dependencies_not_ready")
     # worker=unknown is the existing deployment's documented state, not ready.
-    runner(["docker", "exec", containers["edge"], "nginx", "-t"])
+    runner(["docker", "exec", containers["edge"], "nginx", "-t"],
+           timeout=remaining(SERVICE_COMMAND_SECONDS))
     urls = ["http://127.0.0.1:8001/api/v1/health", *("https://" + host + path for path in
                                                               ("/", "/scene3d/integrated/", "/api-check.html"))]
     for index, url in enumerate(urls):
         request = urllib.request.Request(url)
         try:
-            response = urllib.request.urlopen(request, timeout=12)
+            response = urllib.request.urlopen(request, timeout=remaining(SERVICE_HTTP_SECONDS))
         except urllib.error.HTTPError as error:
             response = error
         with response:
@@ -182,9 +205,10 @@ def verify_service(config, runner=None):
                 raise DeployError("authentication_boundary_changed")
             if index == 0 and json.load(response).get("error", {}).get("code") != "authentication_required":
                 raise DeployError("unexpected_api_auth_response")
+        remaining(SERVICE_CHECK_SECONDS)
 
 
-def wait_for_service(config, checker=verify_service, attempts=8):
+def wait_for_service(config, checker=verify_service, attempts=SERVICE_CHECK_ATTEMPTS):
     for attempt in range(attempts):
         try:
             checker(config)
@@ -192,7 +216,7 @@ def wait_for_service(config, checker=verify_service, attempts=8):
         except (DeployError, OSError, ValueError, urllib.error.URLError):
             if attempt + 1 == attempts:
                 raise DeployError("service_verification_failed") from None
-            time.sleep(5)
+            time.sleep(SERVICE_RETRY_SECONDS)
 
 
 def deploy(package, commit, config, *, runner=run_command, checker=verify_service):
@@ -241,7 +265,7 @@ def deploy(package, commit, config, *, runner=run_command, checker=verify_servic
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,62}", project):
         raise DeployError("invalid_project")
 
-    def compose(directory, *args, timeout=120):
+    def compose(directory, *args, timeout=COMPOSE_SWITCH_SECONDS):
         command = ["docker", "compose", "--project-name", project, "--env-file", config["env_file"]]
         for file in COMPOSE_FILES:
             command.extend(["-f", str(directory / file)])
@@ -250,10 +274,10 @@ def deploy(package, commit, config, *, runner=run_command, checker=verify_servic
 
     # Confirm we target the existing project, never implicitly start a new DB.
     containers = runner(["docker", "ps", "-q", "--filter", f"label=com.docker.compose.project={project}",
-                         "--filter", "label=com.docker.compose.service=db"])
+                         "--filter", "label=com.docker.compose.service=db"], timeout=CONTAINER_LOOKUP_SECONDS)
     if not containers.strip():
         raise DeployError("existing_database_not_running")
-    compose(release, "config", "--quiet")
+    compose(release, "config", "--quiet", timeout=COMPOSE_CONFIG_SECONDS)
     new_image = state["image"]
     if image_fingerprint(release) != image_fingerprint(previous):
         minimum = config.get("min_free_bytes", DEFAULT_MIN_FREE_BYTES)
@@ -263,7 +287,7 @@ def deploy(package, commit, config, *, runner=run_command, checker=verify_servic
             raise DeployError("insufficient_build_disk_space")
         new_image = "firelane-api-ai:" + commit
         environment["FIRELANE_API_AI_IMAGE"] = new_image
-        compose(release, "build", "api", timeout=800)
+        compose(release, "build", "api", timeout=IMAGE_BUILD_SECONDS)
     else:
         environment["FIRELANE_API_AI_IMAGE"] = new_image
     wait_for_service(config, checker, attempts=1)

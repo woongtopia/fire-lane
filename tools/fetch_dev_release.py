@@ -15,6 +15,8 @@ from pathlib import Path
 
 FILES = ("source.tar.gz", "manifest.json", "SHA256SUMS", "deploy_ec2_release.py")
 STAGING_ROOT = Path("/var/tmp")
+CONTAINER_LOOKUP_SECONDS = 10
+OBJECT_TRANSFER_SECONDS = 45
 
 
 def _private_directory(path):
@@ -35,7 +37,7 @@ def fetch(bucket, prefix, output, config):
     result = subprocess.run(["docker", "ps", "-q", "--filter",
                              "label=com.docker.compose.project=" + config["project"],
                              "--filter", "label=com.docker.compose.service=api"],
-                            capture_output=True, check=True, timeout=20)
+                            capture_output=True, check=True, timeout=CONTAINER_LOOKUP_SECONDS)
     containers = result.stdout.decode().split()
     if len(containers) != 1:
         raise ValueError("existing_api_not_unique")
@@ -45,7 +47,7 @@ def fetch(bucket, prefix, output, config):
         with (output / name).open("xb") as handle:
             result = subprocess.run(["docker", "exec", containers[0], "python", "-c", program,
                                      bucket, prefix + "/" + name, config["account_id"]],
-                                    stdout=handle, stderr=subprocess.PIPE, check=False, timeout=120)
+                                    stdout=handle, stderr=subprocess.PIPE, check=False, timeout=OBJECT_TRANSFER_SECONDS)
             if result.returncode:
                 raise ValueError("transfer_failed")
         (output / name).chmod(0o600)
