@@ -3,7 +3,6 @@
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
-import {createRequire} from "node:module";
 import test from "node:test";
 import vm from "node:vm";
 import {createManualJudgments} from "../web/js/demo/manual-judgments.js";
@@ -13,8 +12,8 @@ import {createRoadWidths} from "../web/js/demo/road-widths.js";
 globalThis.CONFIG = vm.runInNewContext(
   readFileSync(new URL("../web/config.js", import.meta.url), "utf8") + "\nCONFIG;");
 const {S} = await import("../web/js/state.js");
-const {widthEdgePolicy, evaluateWidthOverview} = await import("../web/js/demo/vehicle-width.js");
-const {demoPassLine} = await import("../web/js/demo/vehicle-width.js");
+const {widthEdgePolicy, evaluateWidthOverview, widthTooltipHTML, widthOriginalText} = await import("../web/js/road-assessment/width-policy.js");
+const {demoPassLine} = await import("../web/js/road-assessment/width-policy.js");
 const routing = await import("../web/js/ui/route.js");
 const vehicleWidth = 2.5, required = demoPassLine(vehicleWidth);
 const vehicle = {id:"test-truck", label:"합성 시험 차량", width:vehicleWidth, required};
@@ -109,6 +108,8 @@ async function setup(t, {detour = false, width = required - 0.2,
   const store = createManualJudgments({storage, ...time});
   const photoStore = providedPhotos || photosFor(roadId, width);
   const review = createPhotoReview({store, photoStore, getFeatures:() => features,
+    describeOriginal:(_id,currentVehicle,feature)=>widthOriginalText(widthEdgePolicy(currentVehicle?.width,{photoStore})
+      (feature.properties,{meters:100}).properties),
     pageUrl:() => "http://127.0.0.1:8000/demo.html",
     fetchImpl:async () => ({ok:true, arrayBuffer:async () => bytes.buffer}),
     digest:async data => createHash("sha256").update(new Uint8Array(data)).digest("hex")});
@@ -129,7 +130,7 @@ async function setup(t, {detour = false, width = required - 0.2,
   return {...rig, roadId, features, costs, storage, photoStore, store, review, time, compute, save, revoke, options, edgePolicy};
 }
 
-test("유일 통로의 사람 허용은 회색 후보로 복귀하고 철회하면 차단으로 돌아간다", async t => {
+test("유일 통로의 사람 허용은 초록 가중치 1로 복귀하고 철회하면 차단으로 돌아간다", async t => {
   const rig = await setup(t);
   const before = structuredClone({features:rig.features, costs:rig.costs, source:rig.photoStore.get(rig.roadId)});
   const original = rig.compute();
@@ -142,13 +143,13 @@ test("유일 통로의 사람 허용은 회색 후보로 복귀하고 철회하�
   assert.equal(allowed.vehicle.ok, true);
   assert.deepEqual(featureIds(allowed.vehicle), [rig.roadId]);
   closeTo(allowed.vehicle.meters, 100);
-  closeTo(allowed.vehicle.cost, 500);
+  closeTo(allowed.vehicle.cost, 100);
   assert.equal(allowed.vehicle.costFromLedger, false);
   const p = allowed.vehicle.features[0].properties;
   assert.equal(p.demo_verdict, "blocked");
   assert.equal(p.demo_weight, null);
-  assert.equal(p.demo_effective_verdict, "unknown");
-  assert.equal(p.demo_effective_weight, 5);
+  assert.equal(p.demo_effective_verdict, "clear");
+  assert.equal(p.demo_effective_weight, 1);
   assert.equal(p.demo_manual_id, saved.record.id);
   assert.equal(p.demo_manual_reason, saved.record.reason);
   assert.equal(p.demo_width_source, "photo");
@@ -156,10 +157,10 @@ test("유일 통로의 사람 허용은 회색 후보로 복귀하고 철회하�
   assert.equal(p.demo_effective_width_m, required - 0.2);
   assert.equal(p.width_min_m, 5);
   assert.equal(p.verdict, "clear");
-  assert.deepEqual(allowed.displayVerdicts, {blocked:0, needs_cv:0, clear:0, unknown:1});
+  assert.deepEqual(allowed.displayVerdicts, {blocked:0, needs_cv:0, clear:1, unknown:0});
   assert.equal(allowed.baseline.excludedMeters, 0);
   assert.deepEqual(evaluateWidthOverview(rig.features, vehicleWidth, rig.options).displayVerdicts,
-    {blocked:0, needs_cv:0, clear:0, unknown:1});
+    {blocked:0, needs_cv:0, clear:1, unknown:0});
   assert.deepEqual({features:rig.features, costs:rig.costs, source:rig.photoStore.get(rig.roadId)}, before);
   assert.equal(rig.revoke().ok, true);
   const revoked = rig.compute();
@@ -167,6 +168,27 @@ test("유일 통로의 사람 허용은 회색 후보로 복귀하고 철회하�
   assert.equal(revoked.displayVerdicts.blocked, 1);
   closeTo(revoked.baseline.excludedMeters, 100);
   assert.equal(rig.store.list()[0].status, "revoked");
+});
+
+test("라디오 즉시 저장의 탭 유효범위는 경로에 전달하고 툴팁에 1970년 종료일을 만들지 않는다", async t => {
+  const rig=await setup(t);
+  const saved=rig.review.saveDecision(photo,roadContext(rig.roadId),"passable");
+  assert.equal(saved.ok,true);
+  assert.equal(saved.record.validity,"session");
+  assert.equal(saved.record.expiresAt,null);
+  const result=rig.compute();
+  assert.equal(result.vehicle.ok,true);
+  const properties=result.vehicle.features[0].properties;
+  assert.equal(properties.demo_manual_validity,"session");
+  assert.equal(properties.demo_manual_expires_at,null);
+  assert.match(rig.review.getState(photo,roadContext(rig.roadId)).originalText,/AI 원본: 빨강/);
+  const tooltip=widthTooltipHTML(properties);
+  assert.match(tooltip,/이 탭에서 유지/);
+  assert.match(tooltip,/통행 가능 · 관제자 확인/);
+  assert.match(tooltip,/AI 원본: 빨강/);
+  assert.equal(saved.record.reason,"관제자 확인");
+  assert.match(tooltip,/초기화 또는 근거 변경 시 해제/);
+  assert.doesNotMatch(tooltip,/1970|종료:/);
 });
 
 test("통행 불가 판단은 우회로를 선택하고 거리 기준 경로와 원본 AI·GIS 값은 유지한다", async t => {
@@ -196,22 +218,22 @@ test("통행 불가 판단은 우회로를 선택하고 거리 기준 경로와 
   assert.deepEqual(featureIds(routing.computeRouteComparison(endpoint(0), endpoint(100)).vehicle), [rig.roadId]);
   assert.equal(rig.save("passable").ok, true);
   const allowed = rig.compute();
-  assert.deepEqual(featureIds(allowed.vehicle), ["detour"], "허용된 직선 ×5보다 초록 우회 비용이 낮다");
-  assert.equal(allowed.displayVerdicts.unknown, 1);
+  assert.deepEqual(featureIds(allowed.vehicle), [rig.roadId], "관제 확인한 직선 ×1이 초록 우회보다 짧다");
+  assert.equal(allowed.displayVerdicts.clear, 1);
   assert.equal(allowed.baseline.excludedMeters, 0);
   assert.deepEqual(rig.store.list().map(record => record.status), ["active", "superseded"]);
   rig.revoke();
   assert.deepEqual(featureIds(rig.compute().vehicle), [rig.roadId]);
 });
 
-test("부분 도로를 허용한 경로는 실제 부분 길이 ×5이고 판단을 바꾸면 부분 제외 길이도 갱신한다", async t => {
+test("부분 도로를 허용한 경로는 실제 부분 길이 ×1이고 판단을 바꾸면 부분 제외 길이도 갱신한다", async t => {
   const rig = await setup(t);
   const from = endpoint(10), to = endpoint(80);
   rig.save("passable");
   const allowed = rig.compute(from, to);
   assert.equal(allowed.vehicle.ok, true);
   closeTo(allowed.vehicle.meters, 70);
-  closeTo(allowed.vehicle.cost, 350);
+  closeTo(allowed.vehicle.cost, 70);
   closeTo(allowed.vehicle.features[0].properties.length_m, 70);
   closeTo(allowed.baseline.cost, 70);
   assert.equal(rig.features[0].properties.length_m, 100);
@@ -294,58 +316,6 @@ test("AI 조회 장애와 무효화 저장 실패 뒤 연결 복구·새로고�
   assert.equal(reloaded.compute().vehicle.ok, false);
   assert.equal(reloaded.compute().displayVerdicts.blocked, 1);
 });
-
-test("지도 controller는 판단 저장·철회·만료를 화면 이동 없이 반영하고 해제 후 다시 그리지 않는다", async t => {
-  const {JSDOM} = createRequire(import.meta.url)("jsdom");
-  const dom = new JSDOM('<!doctype html><body><div id="map"></div><div id="veh"><div class="veh-pick"></div></div><div id="tip"></div><nav class="demo-stage-controls"><button data-demo-stage="overview">전체 도로</button><button data-demo-stage="routes">경로 비교</button></nav></body>',
-    {url:"http://127.0.0.1:8000/demo.html"});
-  const previous = {document:globalThis.document, location:globalThis.location};
-  globalThis.document = dom.window.document; globalThis.location = dom.window.location;
-  const rig = await setup(t);
-  S.vehicle = {...vehicle};
-  let view, result;
-  const refreshes = [];
-  const context = {refresh(options) {
-    refreshes.push(options);
-    result = view.compute({from:endpoint(0), to:endpoint(100)});
-  }};
-  const {createDemoRouteView} = await import("../web/js/demo/controller.js");
-  view = createDemoRouteView(context, {widthDemo:true, aiWidths:true, roadWidthStore:rig.photoStore,
-    manualReview:rig.review, autoStart:false});
-  t.after(() => {
-    rig.map.fire("remove");
-    dom.window.close();
-    globalThis.document = previous.document; globalThis.location = previous.location;
-  });
-  view.start();
-  view.handleAction("routes");
-  await flush();
-  assert.equal(result.ok, false);
-  const framesBefore = rig.frames.length;
-  const changed = async action => {
-    const count = refreshes.length;
-    action(); await flush();
-    assert.equal(refreshes.length, count + 1);
-    assert.deepEqual(refreshes.at(-1), {frame:false});
-    assert.equal(rig.frames.length, framesBefore);
-  };
-  await changed(() => rig.save("passable"));
-  assert.equal(result.ok, true);
-  assert.deepEqual(featureIds(result), [rig.roadId]);
-  assert.match(dom.window.document.querySelector(".demo-width-counts").textContent, /사람의 임시 판단 1구간 적용/);
-  await changed(() => rig.revoke());
-  assert.equal(result.ok, false);
-  await changed(() => rig.save("passable", {expiresAt:2000}));
-  assert.equal(result.ok, true);
-  await changed(() => rig.time.advance(1000));
-  assert.equal(result.ok, false);
-  rig.map.fire("remove");
-  const refreshCount = refreshes.length;
-  rig.save("passable"); await flush();
-  rig.photoStore.publish(structuredClone(rig.photoStore.get(rig.roadId).road)); await flush();
-  assert.equal(refreshes.length, refreshCount);
-});
-
 
 test("이전 +0.5m 통과선의 임시 판단은 0.3m 단회 차감 전환과 새로고침 뒤 재사용하지 않는다", async t => {
   const rig=await setup(t,{width:3.5});

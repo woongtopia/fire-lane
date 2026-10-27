@@ -1,14 +1,16 @@
 /* 사진 판단 시연 전용. 이 탭의 sessionStorage에만 저장하며 서버 인증·공유 기록이 아니다.
-   expiresAt은 사용자가 명시한 만료 시각(ms)이다. 운영 기본 유효기간을 정하지 않는다. */
+   deadline은 사용자가 명시한 만료 시각(ms), session은 이 탭의 세션 수명이다. */
 export const MANUAL_JUDGMENTS_STORAGE_KEY = "firelane.demo.manual-judgments.v1";
-const SCHEMA_VERSION = 1;
+export const DEFAULT_MANUAL_REASON = "관제자 확인";
+const SCHEMA_VERSION = 2;
 const ACTOR = "local-session";
 const MAX_TIMEOUT = 2147483647;
 const statuses = new Set(["active", "revoked", "superseded", "needs_review"]);
 const reviewReasons = new Set(["expired", "evidence_changed"]);
 const requiredText = ["roadId", "vehicleKey", "evidenceVersion", "photoUrl", "reason", "scope"];
-const recordKeys = ["id", ...requiredText, "decision", "expiresAt", "actor", "createdAt",
+const legacyRecordKeys = ["id", ...requiredText, "decision", "expiresAt", "actor", "createdAt",
   "updatedAt", "status", "reviewReason", "revokedAt"];
+const recordKeys = [...legacyRecordKeys, "validity"];
 const isText = value => typeof value === "string" && value.trim().length > 0;
 const isTime = value => Number.isSafeInteger(value) && value >= 0;
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -16,13 +18,19 @@ const isDecision = value => value === "passable" || value === "impassable";
 const sameTarget = (record, roadId, vehicleKey) => record.roadId === roadId && record.vehicleKey === vehicleKey;
 const copy = record => ({...record});
 
-function validRecord(record) {
-  if (!isObject(record) || Object.keys(record).length !== recordKeys.length
-    || !recordKeys.every(key => Object.hasOwn(record, key))) return false;
+function validRecord(record, legacy = false) {
+  const keys = legacy ? legacyRecordKeys : recordKeys;
+  if (!isObject(record) || Object.keys(record).length !== keys.length
+    || !keys.every(key => Object.hasOwn(record, key))) return false;
   if (!isText(record.id) || !requiredText.every(key => isText(record[key]) && record[key] === record[key].trim())
     || !isDecision(record.decision) || record.actor !== ACTOR || !statuses.has(record.status)
-    || !isTime(record.createdAt) || !isTime(record.updatedAt) || !isTime(record.expiresAt)
-    || record.updatedAt < record.createdAt || record.expiresAt <= record.createdAt) return false;
+    || !isTime(record.createdAt) || !isTime(record.updatedAt)
+    || record.updatedAt < record.createdAt) return false;
+  const validity = legacy ? "deadline" : record.validity;
+  if (validity === "session") {
+    if (record.expiresAt !== null || record.reviewReason === "expired") return false;
+  } else if (validity !== "deadline" || !isTime(record.expiresAt)
+    || record.expiresAt <= record.createdAt) return false;
   if (record.status === "needs_review") {
     if (!reviewReasons.has(record.reviewReason)) return false;
   } else if (record.reviewReason !== null) return false;
@@ -33,10 +41,13 @@ function validRecord(record) {
 
 function parseRecords(raw) {
   const value = JSON.parse(raw);
-  if (!isObject(value) || value.schemaVersion !== SCHEMA_VERSION || !Array.isArray(value.records)
-    || Object.keys(value).length !== 2 || !value.records.every(validRecord)) throw new Error("invalid schema");
+  if (!isObject(value) || ![1, SCHEMA_VERSION].includes(value.schemaVersion) || !Array.isArray(value.records)
+    || Object.keys(value).length !== 2
+    || !value.records.every(record => validRecord(record, value.schemaVersion === 1))) throw new Error("invalid schema");
+  // v1의 누락·null 기한을 세션 판단으로 승격하지 않는다. 기존 기한을 먼저 엄격히 검사한다.
+  const records = value.records.map(record => value.schemaVersion === 1 ? {...record, validity:"deadline"} : record);
   const ids = new Set(), latest = new Map();
-  for (const record of value.records) {
+  for (const record of records) {
     if (ids.has(record.id)) throw new Error("duplicate id");
     ids.add(record.id);
     const key = JSON.stringify([record.roadId, record.vehicleKey]);
@@ -44,7 +55,7 @@ function parseRecords(raw) {
     if (latest.get(key)?.status === "active") throw new Error("multiple current records");
     latest.set(key, record);
   }
-  return value.records;
+  return records;
 }
 
 export function createManualJudgments({storage, now = Date.now,
@@ -94,7 +105,7 @@ export function createManualJudgments({storage, now = Date.now,
   function armTimer() {
     if (timer !== null) { cancel(timer); timer = null; }
     if (destroyed) return;
-    const active = records.filter(record => record.status === "active");
+    const active = records.filter(record => record.status === "active" && record.validity === "deadline");
     if (!active.length) return;
     const nextExpiry = Math.min(...active.map(record => record.expiresAt));
     timer = schedule(() => { timer = null; expire(); armTimer(); },
@@ -116,7 +127,7 @@ export function createManualJudgments({storage, now = Date.now,
     notify({type, ...(result.ok ? {} : {error:result.error})});
   }
   function expire(time = now()) {
-    invalidate(record => record.expiresAt <= time, "expired", "expire", time);
+    invalidate(record => record.validity === "deadline" && record.expiresAt <= time, "expired", "expire", time);
   }
 
   try {
@@ -140,14 +151,18 @@ export function createManualJudgments({storage, now = Date.now,
     save(input) {
       if (destroyed) return {ok:false, error:"종료된 임시 판단 저장소입니다."};
       const time = now();
+      if (isObject(input) && (input.reason === undefined || typeof input.reason === "string"))
+        input = {...input, reason:input.reason?.trim() || DEFAULT_MANUAL_REASON};
       if (!isObject(input) || !requiredText.every(key => isText(input[key])) || !isDecision(input.decision))
-        return {ok:false, error:"도로·차량·사진 근거·판단·사유·확인 범위를 모두 입력해 주세요."};
-      if (!isTime(input.expiresAt) || input.expiresAt <= time)
+        return {ok:false, error:"도로·차량·사진 근거·판단·확인 범위를 확인해 주세요."};
+      const validity = input.validity === undefined ? "deadline" : input.validity;
+      if (validity === "session" ? input.expiresAt !== null
+        : validity !== "deadline" || !isTime(input.expiresAt) || input.expiresAt <= time)
         return {ok:false, error:"판단 만료 시각은 현재보다 미래여야 합니다."};
       expire(time);
       const fields = Object.fromEntries(requiredText.map(key => [key, input[key].trim()]));
       const record = {id:`${ACTOR}-${time}-${records.length + 1}`, ...fields,
-        decision:input.decision, expiresAt:input.expiresAt, actor:ACTOR, createdAt:time, updatedAt:time,
+        decision:input.decision, validity, expiresAt:input.expiresAt, actor:ACTOR, createdAt:time, updatedAt:time,
         status:"active", reviewReason:null, revokedAt:null};
       const next = records.map(old => old.status === "active" && sameTarget(old, record.roadId, record.vehicleKey)
         ? {...old, status:"superseded", updatedAt:Math.max(time, old.createdAt)} : old);

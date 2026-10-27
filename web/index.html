@@ -14,12 +14,17 @@
 <div id="map"></div>
 <div id="tip"></div>
 <div id="ortho-mode-badge" role="status">정합 검증 · 정북 2D</div>
+<!-- 지도 우상단 시계. 현재 시간과 「발생 시간」(도착지를 넣은 시각). js/ui/clock.js 가 채운다.
+     예상 도착은 두지 않는다 — 주행속도 자료가 없어 소요시간을 계산하지 않는다(od.js 의 「소요시간 미산출」). -->
+<div id="hud-clock" role="status" aria-label="현재 시간과 발생 시간"></div>
 
 
 <aside id="panel">
-  <h1>Fire-Lane</h1>
-  <div class="sub">전남광주통합특별시 동구 동명동</div>
-  <a class="page-switch" href="./demo.html">데모 페이지로 이동 <span aria-hidden="true">→</span></a>
+  <!-- 로고는 패널을 스크롤해도 위에 고정한다(.brand · style.css). 2026-10-27 사용자 요청. -->
+  <div class="brand">
+    <h1>Fire-Lane</h1>
+    <div class="sub">전남광주통합특별시 동구 동명동</div>
+  </div>
   <button type="button" id="photo-analysis" class="page-switch" disabled>사진별 분석 보기</button>
   <!-- 출동 모드. 갈 수 있는 길만 남기고 나머지를 죽인다. @marscoolcat
        ★ 2026-09-15 에 제목 바로 아래로 올렸다. 종전에 이 자리에 있던

@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createCctvPhotoAccess} from "../web/js/ui/cctv-photo-access.js";
+
+function fakeApi(){
+  let listener;
+  return {list:async()=>["photo"],listAll:async()=>["photo","other-photo"],save:async()=>({ok:true}),snapshot:()=>({roads:[],running:false}),
+    subscribeAnalysis(fn){listener=fn;return()=>{};},emit:event=>listener(event),reset(){},destroy(){}};
+}
+test("로컬 개발 서버에서는 공통 DB API 없이 사진 저장·폭 조회·분석 알림을 연결한다",async t=>{
+  const local=fakeApi(),events=[];let modeRequests=0;
+  const access=createCctvPhotoAccess({fetchImpl:async()=>{modeRequests++;return Response.json({mode:"local"});},
+    createLocal:()=>local,createShared:()=>assert.fail("공통 DB API 호출"),request:()=>assert.fail("DB 폭 조회")});
+  t.after(()=>access.destroy());access.subscribeAnalysis(event=>events.push(event));
+  const [photos,saved]=await Promise.all([access.list("camera"),access.save({})]);
+  assert.deepEqual(photos,["photo"]);assert.equal(saved.ok,true);assert.equal(modeRequests,1);
+  assert.deepEqual(await access.listAll(),["photo","other-photo"]);
+  assert.equal((await access.readWidths()).photo_storage,"browser");
+  local.emit({analysis:{status:"failed"}});assert.equal(events.length,1);
+  assert.match(await access.storageNotice(),/다른 PC와 공유되지/);
+});
+test("명시적 공유 모드와 모드 조회가 없는 공통 API는 기존 DB 어댑터를 사용한다",async t=>{
+  for(const response of [()=>Response.json({mode:"shared"}),()=>new Response(null,{status:404})]){
+    const access=createCctvPhotoAccess({fetchImpl:async()=>response(),createLocal:()=>assert.fail("로컬로 우회"),
+      createShared:fakeApi,request:async path=>({path})});
+    t.after(()=>access.destroy());
+    assert.deepEqual(await access.list("camera"),["photo"]);
+    assert.deepEqual(await access.readWidths("/photo-road-widths"),{path:"/photo-road-widths"});
+  }
+});
+test("저장 실패나 모드 조회 실패를 다른 저장소의 성공으로 숨기지 않는다",async t=>{
+  const local=fakeApi();local.save=async()=>{throw new Error("저장 공간 부족");};
+  const access=createCctvPhotoAccess({fetchImpl:async()=>Response.json({mode:"local"}),createLocal:()=>local,
+    createShared:()=>assert.fail("서버로 자동 업로드")});
+  t.after(()=>access.destroy());await assert.rejects(access.save({}),/저장 공간 부족/);
+  local.listAll=async()=>{throw new Error("보관함 읽기 실패");};
+  await assert.rejects(access.listAll(),/보관함 읽기 실패/);
+  const failed=createCctvPhotoAccess({fetchImpl:async()=>new Response(null,{status:503}),
+    createLocal:()=>assert.fail("오류시 로컬 생성"),createShared:()=>assert.fail("오류시 공유 생성")});
+  t.after(()=>failed.destroy());await assert.rejects(failed.list("camera"),/저장 방식/);
+});
+
+test("모드 조회의 시간 제한은 헤더뿐 아니라 지연되는 본문도 취소하고 재시도할 수 있다",async t=>{
+  let expire,fetchCount=0;
+  const access=createCctvPhotoAccess({schedule:fn=>{expire=fn;return 1;},cancel(){},
+    fetchImpl:async(path,{signal})=>++fetchCount===1 ? {ok:true,status:200,json:()=>new Promise((resolve,reject)=>{
+      signal.addEventListener("abort",()=>reject(new DOMException("timeout","AbortError")),{once:true});
+    })} : Response.json({mode:"local"}),createLocal:fakeApi});
+  t.after(()=>access.destroy());
+  const pending=access.list("camera");await new Promise(resolve=>setImmediate(resolve));expire();
+  await assert.rejects(pending,{name:"AbortError"});
+  assert.deepEqual(await access.list("camera"),["photo"]);
+});
+
+test("공유 프록시 dataset과 직접 API의 탭 토큰 인증을 구분한다",async t=>{
+  const seen=[],requests=[];
+  for(const proxy of [true,false]){
+    const access=createCctvPhotoAccess({fetchImpl:async()=>proxy ? Response.json({mode:"shared",dataset:"simulation"}) : new Response(null,{status:404}),
+      createShared:options=>{seen.push(options);return {...fakeApi(),listAll:async()=>[]};},
+      request:async(path,options)=>{requests.push(options);return {};}});
+    t.after(()=>access.destroy());await access.readWidths("/roads/status",{serverSession:true});
+    assert.equal(requests.at(-1).serverSession,proxy);assert.equal(seen.at(-1).serverSession,proxy);
+    assert.equal(seen.at(-1).dataset,proxy ? "simulation" : null);
+  }
+});

@@ -232,7 +232,6 @@ def test_infra_and_scene3d_ownership_preserve_contract_review():
                  "tools/dev_review_check.cjs", "tests/dev_review_check.test.cjs"):
         assert owners_of(path) == {"@diyon13"}, path
         assert is_strict(path), path
-    for path in ("web/js/ui/route.js", "web/js/demo/route-overlay.js",
-                 "web/js/demo/route-comparison.js", "tests/web_route.test.mjs"):
+    for path in ("web/js/ui/route.js", "tests/web_route.test.mjs"):
         assert owners_of(path) == {"@marscoolcat"}, path
     assert is_strict("tests/web_route.test.mjs")

@@ -25,7 +25,7 @@ export function createMapAssessment({photoStore,manualReview,onRouteChange=() =>
 
   function options(){
     const {edgePolicy} = vehicle.options();
-    return {edgePolicy:(properties,context) => {
+    return {vehicle:vehicle.describe(),edgePolicy:(properties,context) => {
       const evaluated = edgePolicy(properties,context);
       // 기존 아파트 내부선은 폭·실차 통행을 확인하지 않은 접근 후보다.
       // 일반 도로의 폭 결측과 구분하고, 원래 미확인 후보 표시·연결만 유지한다.

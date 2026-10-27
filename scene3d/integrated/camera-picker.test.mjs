@@ -31,6 +31,16 @@ function create(input = fixture()) {
 const ids = (snapshot) => snapshot.entries.map((entry) => entry.cameraId);
 const numbers = (snapshot) => snapshot.entries.map((entry) => entry.number);
 
+test("시나리오 복원은 지점과 저장한 방향을 함께 선택하며 다른 지점 방문 뒤에도 기억한다", () => {
+  const { cameras, roadSites, state } = create();
+  const site = cameras[0].id, direction = roadSites.get(site).directions[2].id;
+  state.syncSelection(site, direction);
+  assert.equal(state.snapshot().selection.direction.id, direction);
+  state.selectSite(cameras[1].id);
+  state.selectSite(site);
+  assert.equal(state.snapshot().selection.direction.id, direction);
+});
+
 test("500 synthetic sites have 25 pages of 20 without missing or duplicate IDs", () => {
   const { cameras, state } = create();
   const first = state.snapshot();

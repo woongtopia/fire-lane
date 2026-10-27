@@ -1,4 +1,4 @@
-"""팀원 PC의 Compose 웹이 /api/v1/를 EC2 HTTPS API로 넘기는 덧판(compose.remote-api.yml) 검사(DECISIONS §354).
+"""팀원 PC의 Compose 웹이 /api/v1/를 EC2 HTTPS API로 넘기는 덧판(compose.remote-api.yml) 검사(DECISIONS §366).
 
 Docker 실행·네트워크 접속은 하지 않는다. 실제 EC2 응답·브라우저 확인은 infra/api/README의 덧판 절에 기록한 수동 시험이 맡는다.
 """

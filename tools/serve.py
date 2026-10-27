@@ -59,6 +59,16 @@ from typing import ClassVar
 from urllib.parse import parse_qs, urlsplit
 
 import segment_photo
+from photo_api_proxy import (
+    DEFAULT_TIMEOUT_SECONDS,
+    PhotoApiProxy,
+    PhotoApiProxyError,
+    is_photo_api_target,
+    validate_target,
+)
+from photo_api_proxy import (
+    MAX_REQUEST_BYTES as MAX_PHOTO_API_REQUEST_BYTES,
+)
 from prepare_scene3d import prepare_scene3d
 from road_width_service import RoadWidthService
 from scene3d_capture import (
@@ -122,7 +132,7 @@ SCENE3D_LOG_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"
 # 코드가 같아도 웹/3D 모드나 작업 폴더(worktree)가 다르면 다른 화면을 내주므로 둘도 함께
 # 표시한다. 폴더는 사용자 이름이 든 경로 대신 지문만 보낸다.
 DEV_SERVER_HEADER = "X-FireLane-Dev-Server"
-_CODE_FILES = ("serve.py", "segment_photo.py", "road_width_service.py", "scene3d_capture.py")
+_CODE_FILES = ("serve.py", "segment_photo.py", "road_width_service.py", "scene3d_capture.py", "photo_api_proxy.py")
 CODE_FINGERPRINT = hashlib.sha256(b"".join(
     (Path(__file__).resolve().parent / name).read_bytes() for name in _CODE_FILES)).hexdigest()[:12]
 FOLDER_FINGERPRINT = hashlib.sha256(os.path.normcase(str(REPO)).encode("utf-8")).hexdigest()[:12]
@@ -156,6 +166,7 @@ def _scene3d_log_event(event: str, *, command=None, code=None, reason: str | Non
 
 API_PATH = "/api/local-segmentation"
 WIDTH_API_PATH = "/api/road-widths"
+PHOTO_MODE_PATH = "/api/photo-mode"
 MAX_RESULT_BYTES = 16 * 1024 * 1024
 WORKER_TIMEOUT_SECONDS = 180
 REJECT_DRAIN_MAX_BYTES = 64 * 1024
@@ -525,7 +536,7 @@ class NoCacheHandler(StaticNoCacheHandler):
 
     def log_message(self, fmt, *args):
         # API requests never log input names, bytes, metadata, paths or worker stderr.
-        if self.path.startswith((API_PATH, WIDTH_API_PATH)):
+        if self.path.startswith((API_PATH, WIDTH_API_PATH, PHOTO_MODE_PATH)) or is_photo_api_target(self.path):
             return
         super().log_message(fmt, *args)
 
@@ -572,13 +583,98 @@ class NoCacheHandler(StaticNoCacheHandler):
                 or self.headers.get("Sec-Fetch-Site", "same-origin") not in {"same-origin", "none"}):
             raise LocalAnalysisError(403, "이 로컬 GIS 화면에서 실행한 분석 요청만 허용합니다.")
 
+    def photo_api_response(self, status: int, content_type: str, data: bytes):
+        self._drain_rejected_post = self.command in {"POST", "PUT"} and status >= 400
+        self.close_connection = True
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        if self.command != "HEAD":
+            try:
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+    def proxy_photo_api(self):
+        try:
+            self.check_local_request(require_origin=self.command in {"POST", "PUT"})
+            sites = self.headers.get_all("Sec-Fetch-Site", [])
+            if len(sites) > 1 or (sites and sites[0] not in {"same-origin", "none"}):
+                raise PhotoApiProxyError(403, "forbidden", "이 로컬 GIS 화면에서 요청해 주세요.")
+            validate_target(self.command, self.path)
+            proxy = getattr(self.server, "photo_api", None)
+            if proxy is None:
+                raise PhotoApiProxyError(503, "photo_api_not_configured", "서버의 사진 API 연결이 설정되지 않았습니다.")
+            if self.headers.get_all("Transfer-Encoding", []):
+                raise PhotoApiProxyError(400, "invalid_request", "분할 전송은 지원하지 않습니다.")
+            lengths = self.headers.get_all("Content-Length", [])
+            has_body = self.command in {"POST", "PUT"}
+            if not lengths and not has_body:
+                length = 0
+            elif (len(lengths) != 1 or len(lengths[0]) > 10
+                  or not lengths[0].isascii() or not lengths[0].isdigit()):
+                raise PhotoApiProxyError(411, "length_required", "사진 API 요청 크기를 확인할 수 없습니다.")
+            else:
+                length = int(lengths[0])
+            if length > MAX_PHOTO_API_REQUEST_BYTES:
+                raise PhotoApiProxyError(413, "payload_too_large", "사진 API 요청은 21 MiB 이하여야 합니다.")
+            if not has_body and length:
+                raise PhotoApiProxyError(400, "invalid_request", "조회 요청에는 본문을 보낼 수 없습니다.")
+            if has_body:
+                types = self.headers.get_all("Content-Type", [])
+                if (len(types) != 1 or types[0].split(";", 1)[0].strip().lower()
+                        not in {"application/json", "multipart/form-data"}):
+                    raise PhotoApiProxyError(415, "unsupported_media_type", "JSON 또는 사진 폼 요청이 필요합니다.")
+            deadline = time.monotonic() + DEFAULT_TIMEOUT_SECONDS
+            data = bytearray()
+            while len(data) < length:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError()
+                self.connection.settimeout(remaining)
+                chunk = self.rfile.read1(min(65536, length - len(data)))
+                if not chunk:
+                    break
+                data.extend(chunk)
+            if len(data) != length:
+                raise PhotoApiProxyError(400, "invalid_request", "사진 API 요청을 모두 읽지 못했습니다.")
+            status, content_type, result = proxy.forward(self.command, self.path, self.headers, bytes(data))
+            self.photo_api_response(status, content_type, result)
+        except LocalAnalysisError:
+            self.photo_api_error(PhotoApiProxyError(403, "forbidden", "이 PC의 로컬 GIS 주소에서 요청해 주세요."))
+        except PhotoApiProxyError as error:
+            self.photo_api_error(error)
+        except TimeoutError:
+            self.photo_api_error(PhotoApiProxyError(408, "request_timeout", "사진 API 요청 시간이 초과됐습니다."))
+        except OSError:
+            self.photo_api_error(PhotoApiProxyError(400, "invalid_request", "사진 API 요청을 읽지 못했습니다."))
+
+    def photo_api_error(self, error: PhotoApiProxyError):
+        data = json.dumps(error.payload(), ensure_ascii=True, separators=(",", ":")).encode("utf-8")
+        self.photo_api_response(error.status, "application/json; charset=utf-8", data)
+
     def do_GET(self):
+        if is_photo_api_target(self.path):
+            self.proxy_photo_api()
+            return
         evidence_prefix = WIDTH_API_PATH + "/evidence/"
-        if self.path not in {API_PATH + "/status", WIDTH_API_PATH} and not self.path.startswith(evidence_prefix):
+        if (self.path not in {API_PATH + "/status", WIDTH_API_PATH, PHOTO_MODE_PATH}
+                and not self.path.startswith(evidence_prefix)):
             super().do_GET()
             return
         try:
             self.check_local_request(require_origin=False)
+            if self.path == PHOTO_MODE_PATH:
+                mode = "shared" if getattr(self.server, "photo_api", None) is not None else "local"
+                payload = {"mode": mode}
+                if mode == "shared":
+                    payload["dataset"] = self.server.photo_api.dataset
+                self.json_response(200, payload)
+                return
             if self.path.startswith(evidence_prefix):
                 result = self.server.road_widths.evidence(self.path[len(evidence_prefix):])
                 self.json_response(200 if result is not None else 404,
@@ -625,6 +721,9 @@ class NoCacheHandler(StaticNoCacheHandler):
             self.json_response(exc.status, {"error": str(exc)})
 
     def do_POST(self):
+        if is_photo_api_target(self.path):
+            self.proxy_photo_api()
+            return
         if self.path == WIDTH_API_PATH + "/analyze":
             self.start_road_widths()
             return
@@ -662,6 +761,24 @@ class NoCacheHandler(StaticNoCacheHandler):
         finally:
             if acquired:
                 self.server.segmentation.busy.release()
+
+    def do_HEAD(self):
+        if is_photo_api_target(self.path):
+            self.proxy_photo_api()
+        else:
+            super().do_HEAD()
+
+    def do_PUT(self):
+        if is_photo_api_target(self.path):
+            self.proxy_photo_api()
+        else:
+            self.send_error(404, "Not found")
+
+    do_PATCH = do_PUT
+    do_DELETE = do_PUT
+    do_OPTIONS = do_PUT
+    do_TRACE = do_PUT
+    do_CONNECT = do_PUT
 
 
 class ExclusivePortServer(ThreadingHTTPServer):
@@ -747,11 +864,14 @@ class LocalWebServer(ExclusivePortServer):
 
 
 def make_server(host: str, port: int, *, model_dir: Path | None = None,
-                directory: Path = ROOT) -> ThreadingHTTPServer:
+                directory: Path = ROOT, photo_api: PhotoApiProxy | None = None) -> ThreadingHTTPServer:
+    if photo_api is not None and not is_loopback(host):
+        raise PhotoApiProxyError(503, "photo_api_configuration", "사진 API 연결은 루프백 서버에서만 사용할 수 있습니다.")
     handler = partial(NoCacheHandler, directory=str(directory))
     server = LocalWebServer((host, port), handler)
     server.segmentation = LocalSegmentationService(model_dir)
     server.road_widths = RoadWidthService(directory, server.segmentation, run_worker)
+    server.photo_api = photo_api
     return server
 
 
@@ -1111,9 +1231,22 @@ def _parse_args(args: list[str]) -> argparse.Namespace:
     parser.add_argument("--host", default="127.0.0.1", help="web bind address (AI requires loopback)")
     parser.add_argument("--model-dir", type=Path, help="web mode pinned local SegFormer model directory")
     parser.add_argument("--scene3d", action="store_true", help="serve only scene3d and its contract files")
+    parser.add_argument("--photo-api-token-file", type=Path, help="web-only server-side photo API bearer token file")
+    parser.add_argument("--photo-api-port", type=int, default=8001, help="photo API loopback port (default: 8001)")
+    parser.add_argument("--photo-api-dataset", choices=("real", "simulation"), default="real",
+                        help="server-selected photo dataset (default: real)")
     parser.add_argument("--capture-dir", type=Path,
                         help=f"scene3d image folder outside repository (Windows default: {DEFAULT_WINDOWS_ROOT.replace('%', '%%')})")
     parsed = parser.parse_args(args)
+    if not 1 <= parsed.photo_api_port <= 65535:
+        parser.error("--photo-api-port must be between 1 and 65535")
+    if parsed.photo_api_token_file is not None:
+        if parsed.scene3d or not is_loopback(parsed.host):
+            parser.error("--photo-api-token-file requires loopback web mode")
+        if parsed.photo_api_port == parsed.port:
+            parser.error("photo API upstream and web server ports must differ")
+    elif parsed.photo_api_port != 8001 or parsed.photo_api_dataset != "real":
+        parser.error("photo API options require --photo-api-token-file")
     if parsed.scene3d and parsed.host != "127.0.0.1":
         parser.error("--scene3d only supports --host 127.0.0.1")
     if parsed.scene3d and parsed.model_dir is not None:
@@ -1166,8 +1299,13 @@ def main():
     print(banner)
     print("  Ctrl+C 로 종료")
     try:
+        photo_options = {}
+        if args.photo_api_token_file is not None:
+            photo_options["photo_api"] = PhotoApiProxy(args.photo_api_token_file, args.photo_api_port, args.photo_api_dataset)
         server = (Scene3DHTTPServer(address, handler) if args.scene3d
-                  else make_server(args.host, args.port, model_dir=args.model_dir))
+                  else make_server(args.host, args.port, model_dir=args.model_dir, **photo_options))
+    except PhotoApiProxyError as error:
+        raise SystemExit(str(error)) from None
     except OSError as exc:
         # 주소 사용 중·권한 거절만 포트 문제로 안내한다. 다른 파일·실행 오류는 그대로 드러낸다.
         if exc.errno not in BIND_REFUSED_ERRNOS:

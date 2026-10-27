@@ -16,6 +16,19 @@ function controlsFixture() {
     click() { listeners.get("click")?.(); } };
 }
 
+test("시나리오에서 표시 모드를 복원한 뒤에도 다음 버튼은 현재 모드의 반대로 전환한다", () => {
+  const controls = controlsFixture();
+  let mode = "realistic";
+  const unbind = bindAppearanceControls({ ...controls, getView: () => ({
+    getGisAppearance: () => mode, setGisAppearance: next => { mode = next; },
+  }) });
+  mode = "data";
+  controls.click();
+  assert.equal(mode, "realistic");
+  assert.equal(controls.attributes.get("aria-pressed"), "true");
+  unbind();
+});
+
 test("표시 버튼은 자료/현실감 전환과 범례를 동기화하고 해제 뒤 요청하지 않는다", () => {
   const controls = controlsFixture();
   let mode = "realistic", view = null;

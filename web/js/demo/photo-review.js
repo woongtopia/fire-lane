@@ -9,6 +9,7 @@ export function reviewVehicleKey(vehicle){
 }
 
 export function createPhotoReview({store=createManualJudgments(),photoStore,getFeatures,
+  describeOriginal=()=>"AI 원본: 확인할 결과 없음",
   fetchImpl=(...args)=>fetch(...args),digest=async bytes=>{
     const hash = await crypto.subtle.digest("SHA-256",bytes);
     return [...new Uint8Array(hash)].map(byte=>byte.toString(16).padStart(2,"0")).join("");
@@ -104,6 +105,12 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
     notify();
   }
 
+  function save(photo,road,input){
+    const bound = road?.status === "ready" && context(photo?.url,road.roadId);
+    if(!bound) return {ok:false,error:"사진·도로·차량 근거를 먼저 확인하세요."};
+    return store.save({...input,...bound,photoUrl:photo.url});
+  }
+
   return {
     setPhotos(groups){
       photosReady = true;
@@ -131,6 +138,7 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
       const bound = roadId && photo ? context(photo.url,roadId) : null;
       const record = roadId ? currentRecord(roadId) : null;
       const previous = records.find(item=>item.roadId === roadId && item.vehicleKey === reviewVehicleKey(vehicle));
+      const feature = roadId && getFeatures()?.find(item=>item.properties?.seg_uid === roadId);
       const message = store.error || (!reviewVehicleKey(vehicle) ? "차량과 전폭을 먼저 확인하세요."
         : !roadId ? "사진과 도로 연결을 확인해야 판단할 수 있습니다."
         : evidence.get(photo?.url)?.status === "error" ? "사진 근거를 확인하지 못했습니다. 새로고침 후 다시 시도하세요."
@@ -140,12 +148,16 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
       return {enabled:Boolean(bound) && !["unavailable","corrupt","destroyed"].includes(store.status),
         contextKey:JSON.stringify([photo?.url,bound?.roadId,reviewVehicleKey(vehicle),bound?.evidenceVersion]),
         vehicleLabel:vehicle ? `${vehicle.label} · 전폭 ${vehicle.width ?? "미확인"} m · 원본 폭 통과선 ${vehicle.required ?? "미확인"} m` : "차량 준비 중",
+        originalText:describeOriginal(roadId,vehicle,feature),
         message,record};
     },
-    save(photo,road,input){
-      const bound = road?.status === "ready" && context(photo?.url,road.roadId);
-      if(!bound) return {ok:false,error:"사진·도로·차량 근거를 먼저 확인하세요."};
-      return store.save({...input,...bound,photoUrl:photo.url});
+    save,
+    saveDecision(photo,road,decision,reason=""){
+      if(!["passable","impassable"].includes(decision))
+        return {ok:false,error:"통행 가능 또는 통행 불가를 선택하세요."};
+      return save(photo,road,{decision,validity:"session",expiresAt:null,
+        reason,
+        scope:"별도 관측 범위 입력 없음. 선택 사진의 연결 도로·차량에 대한 탭 세션 판단이며 사진 밖의 현장 확인을 뜻하지 않음."});
     },
     revoke(_photo,road){
       return store.revoke({roadId:road?.roadId,vehicleKey:reviewVehicleKey(vehicle)});

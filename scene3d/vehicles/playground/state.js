@@ -2,7 +2,8 @@
    site.bounds는 화면 범위일 뿐이다. 현재 표시 도로 면 안에 객체 외곽 전체가 있어야 하며 건물 외곽과 차량의
    모델별 치수의 직사각형이 닿아도 시험 배치를 거부한다. 건물 안쪽 구멍은 출입·높이가
    확인되지 않아 이 시험에서 사용하지 않는다. 분리된 MultiPolygon 면은 따로 검사한다.
-   입력 자료와 기존 GIS 객체를 수정하지 않으며 상태는 메모리에만 두고 새로고침 시 버린다. */
+   입력 자료와 기존 GIS 객체를 수정하지 않으며 상태는 메모리에 둔다. 영속 저장은 호출자가
+   snapshot/prepareRestore로 연결하고 외부 기록도 현재 배치 조건을 다시 검사한다. */
 import { vehicleFootprint } from "../../core/placement.js";
 import { convexInsidePolygon, normalizeDeg, polygonsMeet } from "../../core/geometry.js";
 import { polygonProblem } from "../../core/scene-package.js";
@@ -88,8 +89,8 @@ export function createTrialState({ site, profile, profiles, roads = site?.roads 
     });
   });
 
-  const records = new Map();
-  const history = createHistory();
+  let records = new Map();
+  let history = createHistory();
   let roadPlacement = createRoadPlacement(roads);
   let nextId = 1;
   let applying = false;
@@ -109,7 +110,8 @@ export function createTrialState({ site, profile, profiles, roads = site?.roads 
     return checkFootprint(center_m, heading_deg, dims, excludeId);
   }
 
-  function checkFootprint(center_m, heading_deg, dims, excludeId = null) {
+  function checkFootprint(center_m, heading_deg, dims, excludeId = null,
+    checker = roadPlacement, placements = records.values()) {
     if (!finitePoint(center_m) || !Number.isFinite(heading_deg)) {
       return failure("INVALID_POSITION", "동·북 좌표와 방향을 유한한 숫자로 지정해 주세요.");
     }
@@ -123,9 +125,9 @@ export function createTrialState({ site, profile, profiles, roads = site?.roads 
     if (buildingExteriors.some((exterior) => polygonsMeet(footprint, exterior))) {
       return failure("OVERLAP_BUILDING", "건물 외곽과 겹치거나 닿습니다. 건물의 구멍·안뜰도 이번 시험에서는 배치하지 않습니다.");
     }
-    const roadResult = roadPlacement.check(footprint);
+    const roadResult = checker.check(footprint);
     if (!roadResult.ok) return roadResult;
-    for (const record of records.values()) {
+    for (const record of placements) {
       if (record.id === excludeId) continue;
       if (polygonsMeet(footprint, vehicleFootprint(record.center_m, record.heading_deg, record.dimensions_m))) {
         return record.source_kind === "OBSTACLE_TRIAL"
@@ -176,6 +178,74 @@ export function createTrialState({ site, profile, profiles, roads = site?.roads 
     return { ok: true };
   }
 
+  // 파일의 외부 레코드를 기존 배치·이력과 분리해 검사한다. 화면 적용이 성공한 뒤에만
+  // commit한다. 불러온 배치는 새 편집의 기준이며 이후 이동·회전·삭제는 기존 Undo를 쓴다.
+  function prepareRestore(values, { roads: restoredRoads } = {}) {
+    if (applying) return busy();
+    if (!Array.isArray(values)) return failure("INVALID_RESTORE_RECORDS", "저장된 객체 목록이 올바르지 않습니다.");
+    let checker;
+    try { checker = restoredRoads === undefined ? roadPlacement : createRoadPlacement(restoredRoads); }
+    catch { return failure("INVALID_RESTORE_ROADS", "저장 장면의 도로면을 확인할 수 없습니다."); }
+    const candidates = new Map();
+    let restoredNextId = nextId;
+    for (const input of values) {
+      const obstacle = input?.source_kind === "OBSTACLE_TRIAL";
+      const idMatch = typeof input?.id === "string"
+        ? input.id.match(obstacle ? /^trial-obstacle-([1-9]\d*)$/ : /^trial-vehicle-([1-9]\d*)$/) : null;
+      const number = idMatch ? Number(idMatch[1]) : NaN;
+      if (!idMatch || !Number.isSafeInteger(number) || number >= Number.MAX_SAFE_INTEGER || candidates.has(input.id)
+          || (!obstacle && input.source_kind !== "VEHICLE_TRIAL")
+          || typeof input.label !== "string" || !input.label.trim() || input.label.length > 256
+          || input.value_status !== "TEST") {
+        return failure("INVALID_RESTORE_RECORD", "저장된 객체의 ID·이름·종류가 올바르지 않거나 중복되었습니다.");
+      }
+      if (!finitePoint(input.center_m) || !Number.isFinite(input.heading_deg)
+          || input.heading_deg < 0 || input.heading_deg >= 360) {
+        return failure("INVALID_POSITION", "저장된 객체의 좌표·방향이 올바르지 않습니다.");
+      }
+      const dims = input.dimensions_m;
+      if (!dims || ![dims.length, dims.width, dims.height].every(value => Number.isFinite(value) && value > 0)) {
+        return failure("INVALID_RESTORE_SIZE", "저장된 객체 치수는 양수 미터 값이어야 합니다.");
+      }
+      let metadata;
+      if (obstacle) {
+        if (input.shape !== "cube" || input.object_role !== "obstruction"
+            || dims.length !== dims.width || dims.width !== dims.height) {
+          return failure("INVALID_OBSTACLE_SIZE", "저장된 장애물은 세 변이 같은 정육면체여야 합니다.");
+        }
+        metadata = { shape: "cube", object_role: "obstruction" };
+      } else {
+        const model = models.get(input.model_id);
+        if (!model) return failure("UNKNOWN_VEHICLE_MODEL", "저장된 차량 모델이 현재 장면에 없습니다.");
+        if (input.size_basis !== model.sizeBasis || input.object_role !== model.objectRole
+            || Object.keys(model.dims).some(key => dims[key] !== model.dims[key])) {
+          return failure("VEHICLE_DIMENSIONS_MISMATCH", "저장된 차량의 치수·역할이 현재 차종의 고정 제원과 다릅니다.");
+        }
+        metadata = { ...(model.id === undefined ? {} : { model_id: model.id }),
+          size_basis: model.sizeBasis, object_role: model.objectRole,
+          ...(model.source === undefined ? {} : { model_source: model.source }) };
+      }
+      const result = checkFootprint(input.center_m, input.heading_deg, dims, null, checker, candidates.values());
+      if (!result.ok) return { ...result, record_id: input.id };
+      const record = immutableRecord({ id: input.id, label: input.label,
+        center_m: input.center_m, heading_deg: input.heading_deg,
+        dimensions_m: { length: dims.length, width: dims.width, height: dims.height },
+        source_kind: input.source_kind, value_status: "TEST", ...metadata });
+      candidates.set(record.id, record);
+      restoredNextId = Math.max(restoredNextId, number + 1);
+    }
+    const restoredHistory = createHistory();
+    let committed = false;
+    return { ok: true, records: [...candidates.values()].map(copyRecord), commit() {
+      if (committed) return;
+      records = candidates;
+      history = restoredHistory;
+      roadPlacement = checker;
+      nextId = restoredNextId;
+      committed = true;
+    } };
+  }
+
   // 화면 적용이 실패하면 저장하지 않는다. apply는 동기 함수이며 전달된 복사본으로만 작업한다.
   function applyView(apply, record) {
     try {
@@ -191,6 +261,9 @@ export function createTrialState({ site, profile, profiles, roads = site?.roads 
 
   function add(center_m, heading_deg, apply = () => {}, modelId = defaultModelId) {
     if (applying) return busy();
+    if (!Number.isSafeInteger(nextId) || nextId >= Number.MAX_SAFE_INTEGER) {
+      return failure("OBJECT_ID_EXHAUSTED", "이 장면에서 사용할 객체 번호를 모두 사용했습니다.");
+    }
     const result = check(center_m, heading_deg, null, modelId);
     if (!result.ok) return result;
     const model = models.get(modelId);
@@ -214,6 +287,9 @@ export function createTrialState({ site, profile, profiles, roads = site?.roads 
   /** 드래그로 정한 한 변을 세 축에 같이 적용하는 시험 정육면체. 실물 제원이 아니다. */
   function addObstacle(center_m, side_m, apply = () => {}) {
     if (applying) return busy();
+    if (!Number.isSafeInteger(nextId) || nextId >= Number.MAX_SAFE_INTEGER) {
+      return failure("OBJECT_ID_EXHAUSTED", "이 장면에서 사용할 객체 번호를 모두 사용했습니다.");
+    }
     const result = checkObstacle(center_m, side_m);
     if (!result.ok) return result;
     const record = immutableRecord({
@@ -331,7 +407,7 @@ export function createTrialState({ site, profile, profiles, roads = site?.roads 
       area_basis: "DISPLAY_ROAD_SURFACE", road_check: "DISPLAY_ROAD_UNION_CONTAINMENT", bounds: [...trialBounds],
     }),
     check, add, checkObstacle, addObstacle, checkObstacleResize, resizeObstacle,
-    move, rotate, remove, undo, setRoads, undoInfo: () => history.info(),
+    move, rotate, remove, undo, setRoads, prepareRestore, undoInfo: () => history.info(),
     get: (id) => copyRecord(records.get(id)),
   };
 }

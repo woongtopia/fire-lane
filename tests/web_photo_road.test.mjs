@@ -42,6 +42,7 @@ function setup(){
     setLayoutProperty(id,key,value){changes.push([id,key]);this.getLayer(id).layout[key]=value;},
     setPaintProperty(id,key,value){changes.push([id,key]);this.getLayer(id).paint[key]=value;},
     on(event,layer,handler){events.set(event,handler || layer);return this;}, off(){return this;},
+    once(event,handler){events.set(event,handler);return this;},
     getCenter:()=>({lng:126.92,lat:35.15}), getZoom:()=>18, getPitch:()=>45, getBearing:()=>90,
     setTerrain(){}, easeTo(){},
   };
@@ -140,25 +141,6 @@ test("항공 정합 검증 중 사진 변경은 강조를 다시 켜지 않고 �
   }
 });
 
-test("데모 비교 레이어가 나중에 추가돼도 사진 강조 순서와 선택은 유지한다",()=>{
-  const ui=setup();
-  addPhotoRoadHighlight(ui.map);
-  setPhotoRoadHighlight(ui.map,"road-a");
-  const source=read("js/demo/route-comparison.js").replace(/^import .+;\r?$/gm,"").replace(/^export /gm,"");
-  const {initComparison,clearComparison}=vm.runInNewContext(source+"\n({initComparison,clearComparison});",{
-    S:{map:ui.map},roadWidths:{subscribe:()=>()=>{}},createRouteOverlay:()=>null,NEARBY_CCTV_ROAD_LAYERS,
-    demoVerdictColor:()=>"#444444",demoVerdictOpacity:()=>.92,PXM:()=>1,
-    document:{getElementById:()=>null,querySelector:()=>null,body:{classList:{remove(){}}}},
-  });
-  initComparison();
-  assertOrder(ui);
-  for(const id of ["demo-overview-line","compare-verdicts-line"])
-    for(const highlight of [IDS[0],NEARBY_CCTV_ROAD_LAYERS[0]])
-      assert.ok(ui.layers.findIndex(layer=>layer.id===id)<ui.layers.findIndex(layer=>layer.id===highlight));
-  clearComparison();
-  for(const id of IDS) assert.deepEqual(ui.shownRoads(id),["road-a"],"경로 비교 정리는 사진 도로 선택을 지우지 않는다");
-});
-
 test("공통 지도는 기존 레이어와 OD 초기화 뒤·onMapReady 전에 사진 강조를 등록한다",async()=>{
   const ui=setup(), order=[], noop=()=>{};
   const empty={type:"FeatureCollection",features:[]};
@@ -169,12 +151,12 @@ test("공통 지도는 기존 레이어와 OD 초기화 뒤·onMapReady 전에 �
     addSegments:noop,addCoverage:noop,initRoute:noop,addMarkers:noop,bindMarkerPopups:noop,
     addSigns:noop,placeSigns:noop,syncCctv:noop,bindTooltip:noop,addPoles:noop,bindPolePopups:noop,
     addPoi:noop,initDefaultOD:()=>order.push("od"),buildVerdictLegend:noop,renderStats:noop,
-    buildToggleRows:noop,bindToggles:noop,
+    buildToggleRows:noop,bindToggles:noop,initClock:()=>null,
     addPhotoRoadHighlight:map=>{order.push("photo-road");addPhotoRoadHighlight(map);},
   };
   const source=read("js/app.js").replace(/^import .+;\r?$/gm,"").replace(/^export /gm,"");
   const startMap=vm.runInNewContext(source+"\nstartMap;",context);
   await startMap({onMapReady:()=>{order.push("ready");assert.ok(ui.map.getLayer(IDS[1]));}});
-  ui.events.get("load")();
+  ui.events.get("style.load")();
   assert.deepEqual(order,["od","photo-road","ready"]);
 });

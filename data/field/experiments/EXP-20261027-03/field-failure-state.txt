@@ -1,0 +1,198 @@
+Browser tab: 2, Title: "Fire-Lane · 동명동 소방차 진입 판정", URL: "http://127.0.0.1:8013/".
+1 AXWebArea Fire-Lane · 동명동 소방차 진입 판정, URL: 127.0.0.1:8013/
+	2 container
+		3 container map
+			4 container Map
+			5 container
+				6 button Zoom in
+				7 button Zoom out
+				8 button Reset bearing to north
+				9 text 공간정보 오픈플랫폼(브이월드) | 국토지리정보원 2025 정사영상
+		10 text 정합 검증 · 정북 2D
+		11 container panel
+			12 heading Fire-Lane, Value: 1
+				13 text Fire-Lane
+			14 text 전남광주통합특별시 동구 동명동
+			15 button 사진별 분석 보기, ID: photo-analysis
+			16 button 화면 테마
+				17 text 다크
+			18 button 출동 모드 켜기/끄기
+			19 heading 출발지 · 도착지, Value: 2
+				20 text 출발지 · 도착지
+			21 container od
+				255 container
+					256 text 출발
+					257 text field (settable)
+					258 button 119, Help: 출발지를 119안전센터·소방서에서 고릅니다
+					259 button 출발지를 지도에서 클릭해 지정
+				260 button (disabled) Description: 출발지와 도착지 맞바꾸기, Help: 출발지와 도착지를 맞바꿉니다
+				261 container
+					262 text 도착
+					263 text field (settable)
+					264 button 119, Help: 도착지를 119안전센터·소방서에서 고릅니다
+					265 button 도착지를 지도에서 클릭해 지정
+				266 container 두 지점 사이의 직선거리입니다. 도로를 따라간 거리가 아닙니다
+					267 text 직선  —
+				268 button (disabled) 비우기
+			36 heading 기준 차량, Value: 2
+				37 text 기준 차량
+			38 container veh
+				39 pop up button (collapsed, settable) Description: 기준 차량 선택, Value: 펌프차 (중형) · 2대, Secondary Actions: Expand
+					40 menu
+						41 container 지산119안전센터
+							42 (selected) 펌프차 (중형) · 2대
+							43 구급차 · 1대
+						44 container 대인119안전센터
+							45 펌프차 (중형) · 2대
+							46 물탱크차 (대형) · 1대
+							47 화학차 · 1대
+							48 직진형 사다리차 53m · 1대
+							49 굴절형 사다리차 27m · 1대
+							50 구급차 · 3대
+							51 조연차 · 1대
+						52 container 본서 119구조대
+							53 구조차 · 2대
+				54 text 펌프차 (중형)
+				55 text 확정
+				56 definition list
+					57 container 보유
+						58 text 보유
+					59 text 2대 · 지산
+					60 container 전폭
+						61 text 전폭
+					62 text 2.410 m
+					63 container 통과선
+						64 text 통과선
+					65 text 2.71 m
+					66 container 전폭 근거, Help: 전폭이 어디서 왔는가. 관리카드면 묶음 안 최대 등록 전폭이고, 대표 제원이면 차종 규격 상한이다
+						67 text 전폭 근거
+					68 text 관리카드 2대 최대 등록 전폭 (998더7329·998더7338) · 2026-10-06 정리 · 미러 포함 여부 미확인
+					69 container 최소회전반경
+						70 text 최소회전반경
+					71 container
+						72 text —
+						73 text 실측 전
+				74 text 경로 판정에는 전폭만 반영됩니다. 회전반경·높이는 판정하지 않습니다.
+				75 text 보유 대수 — 동부소방서 소방차량현황 (2026-05-14) · 관할 — 동부소방서 관할구역 현황 (2025-07-31) · 광주광역시 소방안전본부
+			76 container 선택 차량의 도로 폭 비교
+				77 text 선택 차량의 도로 폭 비교
+				78 checkbox (settable, integer) Description: 사진 AI 추정 폭 반영, Value: 1
+				79 checkbox (settable, integer) Description: 공통 API의 시연 기준 차량 사용, Value: 1
+				269 text 중형펌프차 · 전폭 2.500 m · 원본 폭 통과선 2.800 m · 공통 API 등록 제원 · 팀 시연 기준
+				270 text 공통 API 현장 분석 · 중형펌프차. AI 사진 결과 1구간 · 사진 미확인 1289구간. 서버 미관측·차량 전폭 불일치는 미확인입니다.
+				82 button (collapsed) 비교 기준, Secondary Actions: Expand
+					83 text 비교 기준
+				84 container
+					271 text 전체 도로 · 주변 연결 도로 포함 1290구간 폭 부족 / 차단 1 폭 여유 주의 0 폭 여유 있음 0 미확인 1289
+				86 text CCTV 사진에서 통행 가능/불가를 선택하면 이 탭에 바로 저장하고 경로에 반영합니다. 초기화하거나 사진 근거·차량 조건이 바뀌면 적용을 해제합니다.
+				87 text 사진 AI 원본 추정 폭은 보존합니다. 사진 밖의 도로·회전 조건·현장 통행은 미검증입니다.
+			88 heading 선택 차량의 폭 비교, Value: 2
+				89 text 선택 차량의 폭 비교
+			254 container legend
+				272 container 폭 부족 / 차단
+					273 text 폭 부족 / 차단 1
+				274 container 폭 여유 주의
+					275 text 폭 여유 주의 0
+				276 container 폭 여유 있음
+					277 text 폭 여유 있음 0
+				278 container 미확인
+					279 text 미확인 1289
+			99 container
+				100 text 선택 차량 기준 폭 비교 · 유효한 임시 판단 반영
+				101 text 전 구간 현장 미검증 · CCTV 실시간 연동 전
+			102 heading 레이어, Value: 2
+				103 text 레이어
+			104 container
+				105 text 건물 3D
+			106 container mk-toggles
+				107 container
+					108 text 가로등
+				109 container
+					110 text 119안전센터
+				111 container
+					112 text 소방서
+				113 container
+					114 text 소화전
+				115 container
+					116 text CCTV
+				117 container
+					118 text └ 유효범위 25m 원
+			119 container
+				120 text 항공영상 정합 검증 (25cm)
+			121 container
+				122 text 스코프 밖 가리기
+			123 heading 시설, Value: 2
+				124 text 시설
+			125 text 119안전센터(소방차) · 소방서(119) · 소화전
+			126 text CCTV 지주 + 하우징 가로등 지주 + 등기구
+			127 text 마커는 실제 형상 비율로 세웠고 크기는 2~3배 과장했습니다. 실물 치수(소화전 0.9m)로는 화면에서 보이지 않습니다. CCTV 아이콘은 항상 표시하고 출동 모드에서는 소화전도 표시합니다.
+			128 heading 원자료 산출, Value: 2
+				129 text 원자료 산출
+			130 text 세그먼트
+			131 text 1290
+			132 text 건물
+			133 text 5,738
+			134 text 소화전(동명동/전체)
+			135 text 78 / 153
+			136 text 상가(지상 1층)
+			137 text 2,079
+			138 text CCTV 지점/카메라
+			139 text 104 / 312
+			140 text 영상판정 가능
+			141 text 453 / 1290 (35%)
+		167 container 현장 촬영 사진
+			168 container
+				169 heading 현장 촬영 사진, Value: 2, ID: cctv-photo-title-1
+					170 text 현장 촬영 사진
+				171 image 선택된 CCTV
+				172 button (collapsed) Description: 정보 보기, Secondary Actions: Expand
+				173 button Description: 사진 닫기, Help: 사진 닫기 (Esc)
+				280 text 백서로224번길 접점 · 동쪽 골목
+				175 container 사진을 보고 통행 가능 여부 판단
+					176 text 사진을 보고 통행 가능 여부 판단
+					177 container
+						178 radio button (disabled, settable, integer) Description: 통행 가능, Value: 0
+						179 text 통행 가능
+					180 container
+						181 radio button (disabled, settable, integer) Description: 통행 불가, Value: 0
+						182 text 통행 불가
+				183 button (disabled) Description: 결정 초기화, Help: 결정 초기화 (현재 도로·차량)
+				281 text 사진 근거를 확인하는 중입니다. AI 분석 실패 · 사진은 저장되어 있습니다 · 사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.
+			185 container 사진 분석 보기
+				186 checkbox 원본, Value: 1
+				187 checkbox SegFormer, Value: 0
+				188 checkbox DaCUP, Value: 0
+				189 checkbox 측정선, Value: 0
+				282 text 공개용 가림 처리 원본 · 분석 보기를 선택하면 실제 계산 근거를 표시합니다.
+			191 container
+				192 button 사진 등록
+				236 button AI 다시 분석
+				283 image 백서로224번길 접점 · 동쪽 골목 · ISSUE343 photo-4757 현장 촬영 사진
+				194 button Description: 이전 사진, Help: 이전 사진 (←)
+				195 button Description: 다음 사진, Help: 다음 사진 (→)
+				196 container 사진 확대·축소
+					197 button (disabled) 사진 축소
+					198 container 사진 확대 비율
+						284 text 100%
+					200 button 사진 확대
+					201 button (disabled) Description: 사진 화면에 맞춤, Help: 확대와 이동 초기화
+			202 container
+				203 container 현장 사진 선택
+					204 container
+						205 text 사진 선택
+						206 pop up button (collapsed, settable) Description: 사진 선택, Value: 사진 8 · 백서로224번길 접점 · 동쪽 골목 · ISSUE343 photo-4757, Secondary Actions: Expand
+							207 menu
+								285 사진 1 · 장동로43번길 · 서쪽 골목 · 동계천로 방향
+								286 사진 2 · 장동로43번길 · 서쪽 골목 · 동계천로 반대 방향
+								287 사진 3 · 백서로224번길 접점 · 동쪽 골목 · 백서로 북쪽 · 구도 조정
+								288 사진 4 · 백서로224번길 접점 · 동쪽 골목 · 백서로 남쪽 방향
+								289 사진 5 · 백서로224번길 접점 · 동쪽 골목 · 백서로 북쪽 방향
+								290 사진 6 · 백서로224번길 접점 · 동쪽 골목 · 인접 백서로224번길 갈림길 방향
+								291 사진 7 · 백서로224번길 접점 · 동쪽 골목 · ISSUE343 photo-4763
+								292 (selected) 사진 8 · 백서로224번길 접점 · 동쪽 골목 · ISSUE343 photo-4757
+								293 사진 9 · 백서로224번길 접점 · 동쪽 골목 · photo-4757 local failure-persistence check
+								294 사진 10 · 백서로224번길 접점 · 동쪽 골목 · photo-4754 local failure-persistence check
+								295 사진 11 · 동계천로·백서로 교차로 · 백서로 방향
+				296 text 사진 8 / 11
+
+The focused UI element is 1 AXWebArea Fire-Lane · 동명동 소방차 진입 판정, URL: 127.0.0.1:8013/

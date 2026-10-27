@@ -306,6 +306,8 @@ def _raw_request(base_url: str, requestline: str, *, host: str | None = None) ->
     ("GET", serve.WIDTH_API_PATH, 404),
     ("HEAD", serve.WIDTH_API_PATH, 404),
     ("POST", serve.WIDTH_API_PATH + "/analyze", 501),
+    ("GET", serve.PHOTO_MODE_PATH, 404),
+    ("HEAD", serve.PHOTO_MODE_PATH, 404),
 ])
 def test_scene3d_does_not_inherit_or_expose_the_web_ai_endpoint(base_url, monkeypatch, method, path, status):
     def unexpected(_handler):
