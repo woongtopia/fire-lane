@@ -62,6 +62,7 @@ const OD = { from:null, to:null, picking:null, pickMode:null };
 S.od = OD;
 
 let HOST = null;        // #od. 안쪽 요소는 전부 여기서 찾는다
+let INITIALIZED = false; // 기본 출발지는 첫 진입에만 넣고 사용자 변경·비우기를 보존한다.
 let STATIONS = [];      // stations.geojson 에서 뽑은 소방서·안전센터
 let ROWS = [];          // 지금 펼친 목록의 내용
 let MODE = null;        // "search" | "sta"
@@ -533,8 +534,7 @@ function pickRow(key, it){
     src:it.sta != null ? "station" : "search", sta:it.sta,
     ...(it.complexId ? {roadC:it.roadC, complexId:it.complexId,
       apartmentId:it.apartmentId, roadSelection:it.roadSelection} : {}) });
-  /* 둘 다 있으면 경로 전체가 보이게 맞추고, 하나뿐이면 그 지점으로 간다. */
-  if(OD.from && OD.to) frameBoth(); else flyTo(OD[key]);
+  // 장소 검색·119 목록 선택은 핀과 경로만 갱신하고 사용자가 보고 있던 시야를 유지한다.
 }
 
 /* 클릭 지점에 상가 점이 실제로 걸렸을 때만 상호를 가져온다. */
@@ -683,7 +683,7 @@ function readStations(){
     /* 대장 이름은 "동부소방서_광주-지산-119 안전센터" 처럼 본서를 앞에
        달고 온다. 288px 패널에서는 뒷부분만으로 구분된다. */
     const full = p["소방서 및 안전센터명"] || "119안전센터";
-    return { name:full.split("_").pop(), addr:p["주소"] || "",
+    return { name:full.split("_").pop(), fullName:full, kind:p.kind, addr:p["주소"] || "",
              c:f.geometry.coordinates };
   });
 }
@@ -709,7 +709,16 @@ export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({}
     if(frame) frameBoth();
   };
   readStations();
+  if(!INITIALIZED && !OD.from){
+    const index=STATIONS.findIndex(station=>station.kind==="station" && station.fullName==="동부소방서");
+    if(index>=0){
+      const station=STATIONS[index];
+      OD.from={name:station.name,sub:station.addr,c:station.c,src:"station",sta:index};
+    }
+  }
+  INITIALIZED=true;
   addLayers();
+  redraw();
   ROUTE_REVIEW = routeReview?.({
     // 노랑 구간 수가 바뀌면 패널 버튼만 갱신한다. 입력 중인 검색어·경로 계산은 건드리지 않는다.
     onChange(){

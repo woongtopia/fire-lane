@@ -20,6 +20,8 @@ const {S} = await import("../web/js/state.js");
 const {bindMarkerPopups} = await import("../web/js/layers/markers.js");
 const {createCctvPhotoSupport} = await import("../web/js/ui/cctv-photo-support.js");
 const {createRoutePhotos} = await import("../web/js/ui/route-photos.js");
+const {createPhotoReview} = await import("../web/js/demo/photo-review.js");
+const {createManualJudgments} = await import("../web/js/demo/manual-judgments.js");
 const {setOrthoValidation} = await import("../web/js/ui/ortho-validation.js");
 const {readSession,saveSession} = await import("../web/js/api-client.js");
 
@@ -1907,6 +1909,51 @@ test("경로 범위에서 공유 목록이 늦게 도착해도 지정한 사진 
   assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 1");
   assert.equal(ui.find(".cctv-photo-image").src,new URL(group.photos[0].url,ui.w.location.href).href);
   assert.equal(ui.find(".cctv-photo-scope").textContent,"현재 경로");
+});
+
+test("동일한 사진 목록 재조회는 불가 판단과 열린 우회 경로 사진을 유지하고 실제 사진 변경은 해제한다",async t=>{
+  const group=manifest.groups.find(item=>new Set(item.photos.map(photo=>roadByPhoto.get(photo.url))).size>1);
+  const photo=group.photos[0],roadId=roadByPhoto.get(photo.url);
+  const other=group.photos.find(item=>roadByPhoto.get(item.url)!==roadId);
+  const road=segments.find(item=>item.properties.seg_uid===roadId);
+  const detour=segments.find(item=>item.properties.seg_uid===roadByPhoto.get(other.url));
+  const stored=new Map(),store=createManualJudgments({storage:{getItem:key=>stored.get(key)??null,
+    setItem:(key,value)=>stored.set(key,value)}});
+  let hashes=0,shared=[];
+  const review=createPhotoReview({store,getFeatures:()=>segments,
+    pageUrl:()=>"https://example.github.io/fire-lane/dev/index.html",
+    fetchImpl:async()=>({ok:true,arrayBuffer:async()=>new Uint8Array([1,2,3]).buffer}),
+    digest:async()=>{hashes++;return "a".repeat(64);}});
+  t.after(()=>review.destroy());
+  review.setVehicle({id:"test-truck",label:"합성 시험 차량",width:2.41,required:2.91});
+  const rig=sharedStub({connection:async()=>({mode:"shared",dataset:"real"}),listAll:async()=>shared});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api,review}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);await ui.photos.refreshSharedPhotos();
+  const roadInfo={status:"ready",roadId};
+  review.getState(photo,roadInfo);await sharedTick();
+  assert.equal(review.saveDecision(photo,roadInfo,"impassable").ok,true);await sharedTick();
+  const routePhotos=createRoutePhotos({photos:ui.photos,getNearbyCctvs:()=>({cctvFeatures:cctvs.features,radiusM:25})});
+  // 경로 소비자가 판단 보류도 즉시 반영하는 앱과 같은 구독 순서다.
+  const applied=[];
+  const syncRoute=()=>{
+    const decision=review.get(roadId)?.decision ?? null;applied.push(decision);
+    routePhotos.setRoute({ok:true,features:decision==="impassable" ? [detour] : [road]},"같은 출발·도착");
+  };
+  const unsubscribe=review.subscribe(syncRoute);
+  t.after(()=>{unsubscribe();routePhotos.destroy();});syncRoute();
+  assert.equal(routePhotos.handleAction(`route-photo:${group.siteId}`),true);
+  await sharedTick();
+  assert.equal(ui.find("dialog").open,true,"새 CCTV 조회의 동일 목록이 우회 경로 사진을 닫지 않는다");
+  assert.ok(applied.every(decision=>decision==="impassable"),"확인된 불가를 잠시 해제하지 않는다");
+  const verified=hashes;
+  await ui.photos.refreshSharedPhotos({reset:false});await sharedTick();
+  assert.equal(hashes,verified,"동일 목록의 주기 조회는 이미 확인한 사진 바이트를 비우지 않는다");
+  assert.equal(ui.find("dialog").open,true);
+  shared=[sharedPhoto(group.siteId,{sourcePhotoRef:photo.url.replace(/^\.\//,""),roadId,version:2})];
+  await ui.photos.refreshSharedPhotos({reset:false});await sharedTick();
+  assert.equal(review.get(roadId),null,"실제 사진·버전 변경은 이전 판단을 적용하지 않는다");
+  assert.equal(store.list()[0].status,"needs_review");
+  assert.equal(ui.find("dialog").open,false,"실제로 바뀐 경로의 이전 범위 사진은 닫는다");
 });
 
 test("공유 관리 초기화가 공개 사진·도로 자료의 로딩 완료를 앞당기지 않는다",async t=>{

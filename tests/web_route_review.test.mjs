@@ -49,13 +49,14 @@ function reviewStub(){
     holdSave(){pendingSave = {};pendingSave.promise = new Promise((resolve,reject) => Object.assign(pendingSave,{resolve,reject}));return pendingSave;},
     getState(photo,road){
       return {enabled,contextKey:`${road?.roadId}:${photo?.url}`,vehicleLabel:"합성 차량 · 전폭 2.5 m",
+        originalText:"AI 원본: 노랑 · 폭 여유 주의",
         message:enabled ? "선택하면 바로 저장됩니다" : "사진 근거를 확인하는 중입니다.",
         record:records.get(road?.roadId) ?? null};
     },
-    saveDecision(photo,road,decision){
+    saveDecision(photo,road,decision,reason=""){
       saves.push({photoUrl:photo.url,roadId:road.roadId,status:road.status,decision});
       if(pendingSave){const hold = pendingSave;pendingSave = null;return hold.promise;}
-      records.set(road.roadId,{decision,photoUrl:photo.url,status:"active"});emit();
+      records.set(road.roadId,{decision,photoUrl:photo.url,status:"active",reason:reason.trim() || "관제자 확인"});emit();
       return {ok:true};
     },
     revoke(photo,road){revocations.push({photoUrl:photo.url,roadId:road.roadId});records.delete(road.roadId);emit();return {ok:true};},
@@ -142,7 +143,7 @@ test("통행 불가를 고르면 선택한 근거 사진·도로로 저장하고
   assert.equal(ui.card("road-a").querySelector(".route-review-reset").disabled,true);
 });
 
-test("통행 가능 판단은 회색 후보 안내를 보여 주고 저장 중에는 같은 도로의 조작을 막는다",async t => {
+test("통행 가능 판단은 초록 관제자 확인 안내를 보여 주고 저장 중에는 같은 도로의 조작을 막는다",async t => {
   const ui = setup(t);
   ui.popup.setRoute(result(feature("road-a","needs_cv")),"od-1");
   const hold = ui.review.holdSave();
@@ -160,9 +161,35 @@ test("통행 가능 판단은 회색 후보 안내를 보여 주고 저장 중�
   assert.equal(ui.card("road-a").querySelector("input:checked"),null,"실패하면 선택을 적용하지 않는다");
   ui.choose("road-a","passable");
   await flush();
-  ui.popup.setRoute(result(feature("road-a","unknown",{demo_manual_decision:"passable"})),"od-1");
-  assert.match(ui.card("road-a").querySelector(".route-review-road-state").textContent,/가능 판단으로 회색 후보/);
+  ui.popup.setRoute(result(feature("road-a","clear",{demo_manual_decision:"passable"})),"od-1");
+  assert.match(ui.card("road-a").querySelector(".route-review-road-state").textContent,/통행 가능 · 관제자 확인 · 초록/);
   assert.equal(ui.card("road-a").querySelector('input[value="passable"]').checked,true);
+});
+
+test("경로 사진의 사유 초안을 통지 중 보존하고 다른 사진에 판단을 자동 복사하지 않는다",async t=>{
+  const ui=setup(t);ui.popup.setRoute(result(feature("road-a","needs_cv")),"od-1");
+  const card=ui.card("road-a"),input=card.querySelector('[name="reason"]');
+  ui.choose("road-a","passable");await flush();
+  assert.equal(ui.review.records.get("road-a").reason,"관제자 확인");
+  assert.match(card.querySelector(".cctv-photo-review-original").textContent,/AI 원본: 노랑/);
+  input.value="공사 종료 사진 확인";
+  input.dispatchEvent(new ui.window.Event("input",{bubbles:true}));
+  ui.review.enabled=true;
+  assert.equal(input.value,"공사 종료 사진 확인","저장소 통지가 편집 중인 사유를 덮지 않는다");
+  input.dispatchEvent(new ui.window.Event("change",{bubbles:true}));await flush();
+  assert.equal(ui.review.saves.length,1,"blur는 이전 판단을 다시 저장하지 않는다");
+  card.querySelector('input[value="impassable"]').click();await flush();
+  assert.equal(ui.review.records.get("road-a").decision,"impassable");
+  assert.equal(ui.review.records.get("road-a").reason,"공사 종료 사진 확인");
+  card.querySelector('[data-review-reason="주차 차량"]').click();await flush();
+  assert.equal(ui.review.records.get("road-a").reason,"주차 차량");
+  input.value="";input.dispatchEvent(new ui.window.Event("input",{bubbles:true}));
+  card.querySelector('input[value="impassable"]').click();await flush();
+  assert.equal(ui.review.records.get("road-a").reason,"관제자 확인");
+  ui.click(card.querySelector('[data-review-pick="./a-south.jpg"]'));
+  assert.equal(input.value,"");assert.equal(card.querySelector('input:checked'),null);
+  card.querySelector('input[value="impassable"]').click();await flush();
+  assert.equal(ui.review.records.get("road-a").photoUrl,"./a-south.jpg","새 사진에서 같은 판단도 명시적으로 저장할 수 있다");
 });
 
 test("근거 준비 전에는 저장을 막고 저장소 통지로 다시 연다",async t => {

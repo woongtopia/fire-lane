@@ -14,6 +14,12 @@ export const STATUS_WEIGHT = Object.freeze({clear:1, needs_cv:2, unknown:5});
 export const MIN_WIDTH = 0.5, MAX_WIDTH = 6; // 입력 가능한 시연 범위이며 차량 제원이 아니다.
 export const WIDTH_VERDICT_LABELS = {blocked:"폭 부족 / 차단",needs_cv:"폭 여유 주의",clear:"폭 여유 있음",unknown:"미확인"};
 const labels = WIDTH_VERDICT_LABELS;
+const verdictColors = {blocked:"빨강",needs_cv:"노랑",clear:"초록",unknown:"회색"};
+export function widthOriginalText(p){
+  const verdict = p?.demo_verdict || "unknown";
+  const source = p?.demo_ai_enabled && p.demo_width_source !== "gis" ? "AI 원본" : "도면 원본";
+  return `${source}: ${verdictColors[verdict]} · ${labels[verdict]}`;
+}
 const esc = s => String(s ?? "").replace(/[&<>\"]/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const validWidth = w => Number.isFinite(w) && w >= MIN_WIDTH && w <= MAX_WIDTH;
@@ -82,10 +88,10 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
     const weight = denied || cost == null ? null : STATUS_WEIGHT[verdict];
     if(weight != null) cost = meters*weight;
     const judgment = required != null ? manualReview?.get(evidenceRoadId) : null;
-    // 사람의 가능 판단은 여유폭을 산출하지 않는다. 시연에서는 기존 회색 비용을
-    // 사용해 후보로만 복귀시키고, AI 폭·원본 비교색·사유는 그대로 남긴다.
-    const effectiveVerdict = judgment ? judgment.decision === "impassable" ? "blocked" : "unknown" : verdict;
-    const effectiveWeight = judgment ? judgment.decision === "passable" ? STATUS_WEIGHT.unknown : null : weight;
+    // #344: 관제자가 사진으로 확인한 가능 판단은 초록의 기존 비용을 사용한다.
+    // 사람이 여유폭을 산출한 것은 아니므로 AI 폭·원본 비교색·사유는 그대로 남긴다.
+    const effectiveVerdict = judgment ? judgment.decision === "impassable" ? "blocked" : "clear" : verdict;
+    const effectiveWeight = judgment ? judgment.decision === "passable" ? STATUS_WEIGHT.clear : null : weight;
     if(judgment){
       denied = judgment.decision === "impassable";
       cost = denied ? null : meters*effectiveWeight;
@@ -125,8 +131,8 @@ export function evaluateWidthOverview(features,width,options){
 export function widthTooltipHTML(p){
   const verdict = p.demo_verdict || "unknown";
   return `<div class="id">${esc(p.road_name || "도로명 없음")}</div>
-    ${p.demo_manual_decision ? `<div class="basis-v"><b>사람 판단: ${p.demo_manual_decision === "passable" ? "통행 가능 · 후보 포함(회색 가중치)" : "통행 불가 · 경로 제외"}</b><br>${esc(p.demo_manual_reason)}<br>${p.demo_manual_validity === "session" ? "이 탭에서 유지 · 초기화 또는 근거 변경 시 해제" : `종료: ${esc(new Date(p.demo_manual_expires_at).toLocaleString("ko-KR"))} · 이 탭의 시연`}</div>` : ""}
-    <div class="vd" style="color:rgb(${vColor(verdict)})">${p.demo_manual_decision ? "원본 폭 비교: " : ""}${labels[verdict]} · 시연</div>
+    ${p.demo_manual_decision ? `<div class="basis-v"><b>사람 판단: ${p.demo_manual_decision === "passable" ? "통행 가능 · 관제자 확인" : "통행 불가 · 경로 제외"}</b><br>${esc(p.demo_manual_reason)}<br>${p.demo_manual_validity === "session" ? "이 탭에서 유지 · 초기화 또는 근거 변경 시 해제" : `종료: ${esc(new Date(p.demo_manual_expires_at).toLocaleString("ko-KR"))} · 이 탭의 시연`}</div>` : ""}
+    <div class="vd" style="color:rgb(${vColor(verdict)})">${esc(widthOriginalText(p))} · 시연</div>
     <dl><dt>${p.width_src === "field" ? "실측 도로 폭" : "도면 도로 폭"}</dt><dd>${Number.isFinite(p.width_min_m) ? p.width_min_m.toFixed(2)+" m" : "—"}</dd>
     ${["photo","shared"].includes(p.demo_width_source) ? `<dt>비교 근거 사진 폭</dt><dd>${p.demo_effective_width_m.toFixed(2)} m</dd><dt>사진 방향</dt><dd>${esc(p.demo_photo_label || "연결 사진")}</dd>` : ""}
     <dt>단회 차감</dt><dd>${Number.isFinite(p.demo_width_deduction_m) ? p.demo_width_deduction_m.toFixed(2)+" m" : "—"}</dd>

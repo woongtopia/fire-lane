@@ -149,8 +149,8 @@ test("실제 근거에 묶인 사람 허용·불가·철회·만료가 지도색
   const ui=await setup(t,{width:2.6}),before=structuredClone(ui.original);
   assert.equal(ui.review.getState(photo,{status:"ready",roadId:"road"}).enabled,true);
   assert.equal(ui.save("passable").ok,true);await flush();
-  assert.equal(ui.current().demo_verdict,"blocked");assert.equal(ui.current().demo_effective_verdict,"unknown");
-  assert.equal(ui.legend("unknown"),1);assert.equal(ui.routes.safe.ok,true);close(ui.routes.safe.cost,400);
+  assert.equal(ui.current().demo_verdict,"blocked");assert.equal(ui.current().demo_effective_verdict,"clear");
+  assert.equal(ui.legend("clear"),1);assert.equal(ui.routes.safe.ok,true);close(ui.routes.safe.cost,80);
   assert.equal(ui.save("impassable").ok,true);await flush();
   assert.equal(ui.legend("blocked"),1);assert.equal(ui.routes.safe.ok,false);
   assert.equal(ui.revoke().ok,true);await flush();

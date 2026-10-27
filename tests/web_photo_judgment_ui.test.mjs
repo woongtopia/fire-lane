@@ -22,13 +22,14 @@ function setup(t,{withReview=true,management=null,analysis=false}={}){
   globalThis.document = dom.window.document;
   const state = {enabled:true,contextKey:"truck-a:2.5",vehicleLabel:"합성 중형 소방차",record:null};
   let road = {status:"ready",roadId:"road-a",label:"합성 도로"};
-  const listeners = new Set(), saves = [], revocations = [];
+  const listeners = new Set(), saves = [], revocations = [], reasons = [];
   const emit = () => {for(const listener of listeners) listener();};
   const review = {
     getState:() => state,
-    saveDecision(photo,target,decision){
+    saveDecision(photo,target,decision,reason=""){
       saves.push({photo,road:target,decision});
-      state.record = {decision,photoUrl:photo.url,status:"active"}; emit();
+      reasons.push(reason);
+      state.record = {decision,photoUrl:photo.url,status:"active",reason:reason.trim() || "관제자 확인"}; emit();
       return {ok:true};
     },
     revoke(photo,target){revocations.push({photo,road:target});state.record=null;emit();return {ok:true};},
@@ -54,7 +55,7 @@ function setup(t,{withReview=true,management=null,analysis=false}={}){
     return pending;
   };
   t.after(() => {viewer.destroy();dom.window.close();globalThis.document=previousDocument;});
-  return {viewer,find,imageEvent,choose,selected,summary,pendingSave,state,emit,saves,revocations,listeners,review,
+  return {viewer,find,imageEvent,choose,selected,summary,pendingSave,state,emit,saves,reasons,revocations,listeners,review,
     setRoad(value){road=value;viewer.refreshRoadInfo();},window:dom.window};
 }
 
@@ -87,7 +88,7 @@ test("분석 보기 실패는 같은 원본으로 돌아가며 사진 등록·�
   assert.equal(ui.selected(),null);
 });
 
-test("골목 설명 바로 아래에 라디오와 초기화 아이콘만 두고 별도 입력창·저장 버튼을 없앤다",t => {
+test("골목 설명 아래 즉시 판단과 선택 사유를 두고 별도 저장 버튼을 만들지 않는다",t => {
   const ui=setup(t),controls=ui.find(".cctv-photo-review-controls");
   const decisions=ui.find(".cctv-photo-review-decisions"),reset=ui.find(".cctv-photo-review-reset");
   assert.equal(controls.previousElementSibling,ui.find(".cctv-photo-site"));
@@ -99,7 +100,8 @@ test("골목 설명 바로 아래에 라디오와 초기화 아이콘만 두고 
   assert.equal(reset.disabled,true,"저장된 판단이 없으면 초기화하지 않는다");
   for(const name of ["review","review-form","review-toggle","review-feedback","review-close"])
     assert.equal(ui.find(`.cctv-photo-${name}`),null);
-  assert.equal(ui.find('[name="reason"],[name="scope"],[name="expiresAt"]'),null);
+  assert.equal(ui.find('[name="scope"],[name="expiresAt"]'),null);
+  assert.equal(ui.find('[name="reason"]').required,false);
   for(const decision of ["passable","impassable"]){
     const radio=ui.find(`[type="radio"][value="${decision}"]`);
     assert.equal(radio.closest(".cctv-photo-review-decisions"),decisions);
@@ -111,6 +113,35 @@ test("골목 설명 바로 아래에 라디오와 초기화 아이콘만 두고 
     assert.equal(mark.getAttribute("aria-hidden"),"true");
     assert.ok(mark.querySelector(decision==="passable" ? "circle" : "path"),`${decision}은 ${decision==="passable" ? "O" : "X"} 모양`);
   }
+});
+
+test("선택 사유·상세 입력은 원본 색을 보존하고 같은 판단을 다시 눌러 수정할 수 있다",async t=>{
+  const ui=setup(t);
+  ui.state.originalText="AI 원본: 빨강 · 폭 부족 / 차단";
+  ui.imageEvent("load");
+  const choices=[...document.querySelectorAll("[data-review-reason]")];
+  assert.deepEqual(choices.map(button=>button.textContent),["주차 차량","공사","기타"]);
+  choices[0].click();await flush();
+  assert.equal(ui.saves.length,0,"사유 선택만으로 가능 판단을 만들지 않는다");
+  ui.find('input[value="passable"]').click();await flush();
+  assert.equal(ui.state.record.reason,"주차 차량");
+  assert.match(ui.summary(),/통행 가능 · 관제자 확인.*주차 차량/);
+  assert.match(ui.find(".cctv-photo-review-original").textContent,/AI 원본: 빨강/);
+  const input=ui.find('[name="reason"]');
+  input.value="공사 종료 확인";
+  input.dispatchEvent(new ui.window.Event("change",{bubbles:true}));await flush();
+  assert.equal(ui.saves.length,1,"상세 입력 blur로 이전 판단을 자동 저장하지 않는다");
+  ui.find('input[value="impassable"]').click();await flush();
+  assert.equal(ui.state.record.decision,"impassable","사유 편집 직후 반대 판단 클릭을 놓치지 않는다");
+  assert.equal(ui.state.record.reason,"공사 종료 확인");
+  input.value="  ";
+  ui.find('input[value="impassable"]').click();await flush();
+  assert.equal(ui.state.record.reason,"관제자 확인","같은 라디오 재클릭으로 빈 사유 기본값도 저장한다");
+  choices[1].click();await flush();
+  assert.equal(ui.state.record.reason,"공사","사유 버튼은 기존 판단의 사유를 바로 갱신한다");
+  ui.find('[data-photo-step="1"]').click();
+  assert.equal(input.value,"","다른 사진에 이전 사유 초안을 복사하지 않는다");
+  assert.equal(ui.selected(),null);
 });
 
 test("사진 등록은 사진 왼쪽의 이름 있는 아이콘 버튼으로 열고 수정·공유 연결·가져오기 버튼을 만들지 않는다",t => {

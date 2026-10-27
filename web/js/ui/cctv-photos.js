@@ -2,6 +2,8 @@
 import {renderPhotoEvidence} from "./photo-evidence.js";
 import {createPhotoZoom} from "./photo-zoom.js";
 import {createCctvPhotoEditor} from "./cctv-photo-editor.js";
+import {REVIEW_REASON_HTML} from "./review-reason.js";
+import {DEFAULT_MANUAL_REASON} from "../demo/manual-judgments.js";
 
 let viewerNumber = 0;
 
@@ -154,6 +156,8 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10a8 8 0 1 1 1.7 7M4 4v6h6"/></svg>
           </button>
         </div>
+        ${REVIEW_REASON_HTML}
+        <p class="cctv-photo-review-original"></p>
         <p class="cctv-photo-review-summary" role="status" aria-live="polite"></p>` : ""}
         <p class="cctv-photo-scope" hidden></p>
         ${management ? '<p class="cctv-photo-management-status" role="status" aria-live="polite"></p>' : ""}
@@ -232,6 +236,9 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       captureBasis:find(".cctv-photo-capture-basis"),
       reviewReset:find(".cctv-photo-review-reset"),
       reviewDecisions:find(".cctv-photo-review-decisions"), reviewSummary:find(".cctv-photo-review-summary"),
+      reviewOriginal:find(".cctv-photo-review-original"),
+      reviewReason:find(".cctv-photo-review-reason"),
+      reasonText:find(".cctv-photo-reason-text"),
       managementStatus:find(".cctv-photo-management-status"),
       analyze:find('[data-photo-manage="analyze"]')};
     if(management){
@@ -268,7 +275,22 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       reset:find('[data-photo-zoom="reset"]'), status:find(".cctv-photo-zoom-value")});
     refs.infoToggle.addEventListener("click", () => showInfo(refs.info.hidden));
     if(review){
-      refs.reviewDecisions.addEventListener("change",saveDecision);
+      refs.reviewDecisions.addEventListener("change",event=>saveDecision(event.target.value));
+      refs.reviewDecisions.addEventListener("click",event=>{
+        const radio=event.target.closest('input[type="radio"]');
+        if(!radio || refs.reviewDecisions.disabled)return;
+        const photo=gallery[photoIndex]?.photo;
+        let state;
+        try {state=review.getState(photo,currentRoad);} catch {return;}
+        if(state?.record?.photoUrl === photo?.url && state.record?.decision === radio.value &&
+          state.record.reason !== (refs.reasonText.value.trim() || DEFAULT_MANUAL_REASON))void saveDecision(radio.value);
+      });
+      refs.reviewReason.addEventListener("click",event=>{
+        const button=event.target.closest("[data-review-reason]");
+        if(!button || refs.reviewReason.disabled)return;
+        refs.reasonText.value=button.dataset.reviewReason;
+        saveChangedReason();
+      });
       refs.reviewReset.addEventListener("click",resetReview);
       unsubscribeReview = review.subscribe?.(() => {
         if(!destroyed && dialog?.open) renderReview();
@@ -323,6 +345,8 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     if(reviewContext !== context){
       reviewPending = null;
       reviewContext = context;
+      refs.reasonText.value = state.record && photo && state.record.photoUrl === photo.url && state.record.reason !== DEFAULT_MANUAL_REASON
+        ? state.record.reason || "" : "";
     }
     const canSave = Boolean(photo && imageReady && currentRoad?.status === "ready" && state.enabled);
     const pending = reviewPending?.context === context ? reviewPending : null;
@@ -331,13 +355,15 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     for(const radio of refs.reviewDecisions.querySelectorAll("input"))
       radio.checked = radio.value === (pending?.decision ?? savedDecision);
     refs.reviewDecisions.disabled = !canSave || Boolean(pending);
+    refs.reviewReason.disabled = !canSave || Boolean(pending);
+    refs.reviewOriginal.textContent = photo ? state.originalText || "AI 원본: 확인할 결과 없음" : "";
     refs.reviewReset.disabled = Boolean(pending) || !record || currentRoad?.status !== "ready" || !state.enabled;
     refs.reviewSummary.textContent = pending ? pending.kind === "reset" ? "결정 초기화 중…" : "판단 저장 중…"
       : !photo ? "판단할 사진이 없습니다."
       : !imageReady ? "사진을 불러온 뒤 판단할 수 있습니다."
       : currentRoad?.status !== "ready" ? "연결 도로가 확인된 사진만 판단할 수 있습니다."
       : !canSave ? state.message || "판단 저장을 준비하는 중입니다."
-      : savedDecision ? `저장됨 · ${savedDecision === "impassable" ? "통행 불가" : "통행 가능"} · 이 탭`
+      : savedDecision ? `저장됨 · ${savedDecision === "impassable" ? "통행 불가 · 경로 제외" : "통행 가능 · 관제자 확인"} · 사유: ${record.reason || DEFAULT_MANUAL_REASON} · 이 탭`
       : record ? "이 도로·차량에 다른 사진을 근거로 저장된 판단이 있습니다."
       : "선택하면 바로 저장됩니다 · 이 탭에서 유지";
     return {...state,canSave};
@@ -352,8 +378,14 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     refs.reviewSummary.textContent = result?.ok ? success : result?.error || failure;
   }
 
-  async function saveDecision(event){
-    const decision = event.target.value, draftContext = reviewContext;
+  function saveChangedReason(){
+    if(refs.reviewReason.disabled)return;
+    const state=renderReview(),photo=gallery[photoIndex]?.photo;
+    if(state?.record?.photoUrl === photo?.url)void saveDecision(state.record.decision);
+  }
+
+  async function saveDecision(decision){
+    const draftContext = reviewContext;
     if(!["passable","impassable"].includes(decision) || reviewPending) return;
     const state = renderReview();
     if(draftContext !== reviewContext){
@@ -361,15 +393,16 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       return;
     }
     if(!state?.canSave) return;
+    const reason=refs.reasonText.value;
     const request = {context:reviewContext,kind:"save",decision};
     reviewPending = request;
     const photo = gallery[photoIndex].photo, road = currentRoad;
     renderReview();
     let result;
-    try {result = await review.saveDecision(photo,road,decision);} catch {
+    try {result = await review.saveDecision(photo,road,decision,reason);} catch {
       result = {ok:false,error:"판단을 저장하지 못했습니다. 다시 선택해 주세요."};
     }
-    finishReview(request,result,`저장됨 · ${decision === "impassable" ? "통행 불가" : "통행 가능"} · 이 탭`,
+    finishReview(request,result,`저장됨 · ${decision === "impassable" ? "통행 불가 · 경로 제외" : "통행 가능 · 관제자 확인"} · 사유: ${result?.record?.reason || reason.trim() || DEFAULT_MANUAL_REASON} · 이 탭`,
       "판단을 저장하지 못했습니다. 다시 선택해 주세요.");
   }
 

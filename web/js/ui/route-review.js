@@ -4,6 +4,8 @@
    manualReview 통지로 이어지며, 이 창은 od.js가 넘기는 재계산 결과를 받아 상태만 갱신한다. */
 import {displayRoadName} from "./route-photos.js";
 import {WIDTH_VERDICT_LABELS} from "../road-assessment/width-policy.js";
+import {DEFAULT_MANUAL_REASON} from "../demo/manual-judgments.js";
+import {REVIEW_REASON_HTML} from "./review-reason.js";
 
 let reviewNumber = 0;
 // 한 화면에 보여 줄 구간(CCTV 화면) 수. 더 많으면 이전·다음으로 넘긴다.
@@ -136,13 +138,16 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
           <span class="route-review-page-status" role="status" aria-live="polite"></span>
           <button type="button" class="route-review-page" data-review-page="1">다음 ${ROADS_PER_PAGE}개 →</button>
         </nav>
-        <p>현장 촬영 사진이며 실시간 CCTV 영상이 아닙니다. 가능/불가를 고르면 이 탭의 임시 판단으로 저장되고 예상 경로를 바로 다시 계산합니다. 불가는 경로에서 제외하고, 가능은 폭 여유를 만들지 않아 회색 후보로 포함합니다.</p></footer>`;
+        <p>현장 촬영 사진이며 실시간 CCTV 영상이 아닙니다. 가능/불가를 고르면 이 탭의 임시 판단으로 저장되고 예상 경로를 바로 다시 계산합니다. 불가는 경로에서 제외하고, 가능은 초록·가중치 1로 반영합니다. AI 원본 폭·색은 보존합니다.</p></footer>`;
     refs = {lead:dialog.querySelector(".route-review-lead"),roads:dialog.querySelector(".route-review-roads"),
       pager:dialog.querySelector(".route-review-pager"),
       pageStatus:dialog.querySelector(".route-review-page-status")};
     dialog.querySelector(".route-review-close").addEventListener("click",() => close({byUser:true}));
     dialog.addEventListener("click",onClick);
     dialog.addEventListener("change",onChangeDecision);
+    dialog.addEventListener("input",event=>{
+      if(event.target.classList.contains("cctv-photo-reason-text"))changeReason(event.target,{save:false});
+    });
     dialog.addEventListener("cancel",event => { event.preventDefault(); close({byUser:true}); });
     document.addEventListener("keydown",onKeyDown);
     document.body.append(dialog);
@@ -242,6 +247,8 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 10a8 8 0 1 1 1.7 7M4 4v6h6"/></svg>
         </button>
       </div>
+      ${REVIEW_REASON_HTML}
+      <p class="cctv-photo-review-original"></p>
       <p class="route-review-summary" role="status" aria-live="polite"></p>
     </li>`;
   }
@@ -309,8 +316,16 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
       const {selected,state,record} = stateOf(entry);
       const pending = entry.pending;
       const canSave = Boolean(selected && state.enabled && !pending);
+      const reasonContext=JSON.stringify([selected?.photo.url,state.contextKey ?? state.vehicleLabel]);
+      if(entry.reasonContext !== reasonContext){
+        entry.reasonContext=reasonContext;
+        entry.reason=record && selected && record.photoUrl === selected.photo.url && record.reason !== DEFAULT_MANUAL_REASON ? record.reason || "" : "";
+      }
+      item.querySelector(".cctv-photo-review-reason").disabled=!canSave;
+      item.querySelector(".cctv-photo-reason-text").value=entry.reason;
+      item.querySelector(".cctv-photo-review-original").textContent=state.originalText || "AI 원본: 확인할 결과 없음";
       const fieldset = item.querySelector(".cctv-photo-review-decisions");
-      const checked = pending?.decision ?? record?.decision ?? "";
+      const checked = pending?.decision ?? (record?.photoUrl === selected?.photo.url ? record?.decision : "") ?? "";
       for(const radio of fieldset.querySelectorAll("input")) radio.checked = radio.value === checked;
       fieldset.disabled = !canSave;
       item.querySelector(".route-review-reset").disabled = Boolean(pending) || !record || !state.enabled;
@@ -323,12 +338,12 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
       const verdictLabel = WIDTH_VERDICT_LABELS[entry.verdict] || entry.verdict;
       item.querySelector(".route-review-road-state").textContent = !entry.inRoute
         ? "현재 추천 경로에서 제외됨" + (record?.decision === "impassable" ? " · 통행 불가 판단 적용" : "")
-        : record?.decision === "passable" ? "현재 추천 경로에 포함 · 가능 판단으로 회색 후보"
+        : record?.decision === "passable" ? "현재 추천 경로에 포함 · 통행 가능 · 관제자 확인 · 초록"
         : `현재 추천 경로에 포함 · ${verdictLabel}`;
       item.querySelector(".route-review-summary").textContent = pending
         ? pending.kind === "reset" ? "결정 초기화 중…" : "판단 저장 중…"
         : !entry.photos.length ? "연결된 사진이 없어 판단할 수 없습니다."
-        : record ? `저장됨 · ${decisionLabel(record.decision)} · 근거 ${labelOf(entry,record.photoUrl)} · 이 탭`
+        : record ? `저장됨 · ${decisionLabel(record.decision)} · 근거 ${labelOf(entry,record.photoUrl)} · 관제자 확인 · 사유: ${record.reason || DEFAULT_MANUAL_REASON} · 이 탭`
         : !state.enabled ? state.message || "판단 저장을 준비하는 중입니다."
         : "선택하면 바로 저장되고 예상 경로를 다시 계산합니다.";
     }
@@ -342,6 +357,23 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
   // ── 조작 ────────────────────────────────────────────────────
 
   function onClick(event){
+    const radio=event.target.closest('.cctv-photo-review-decisions input[type="radio"]');
+    if(radio && !radio.closest("fieldset").disabled){
+      const entry=entries.get(radio.closest("[data-review-road]")?.dataset.reviewRoad);
+      if(entry){
+        const {selected,record}=stateOf(entry);
+        if(record?.photoUrl === selected?.photo.url && record?.decision === radio.value &&
+          record.reason !== (entry.reason?.trim() || DEFAULT_MANUAL_REASON))void saveDecision(entry,radio.value);
+      }
+      return;
+    }
+    const reason=event.target.closest("[data-review-reason]");
+    if(reason){
+      const item=reason.closest(".route-review-road"),input=item.querySelector(".cctv-photo-reason-text");
+      if(reason.closest("fieldset").disabled)return;
+      input.value=reason.dataset.reviewReason;
+      changeReason(input);return;
+    }
     const pick = event.target.closest("[data-review-pick]");
     if(pick){
       const entry = entries.get(pick.dataset.reviewRoad);
@@ -365,9 +397,18 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
 
   function onChangeDecision(event){
     const radio = event.target;
+    if(radio?.classList.contains("cctv-photo-reason-text")){changeReason(radio,{save:false});return;}
     if(radio?.type !== "radio" || !["passable","impassable"].includes(radio.value)) return;
     const entry = entries.get(radio.closest("[data-review-road]")?.dataset.reviewRoad);
     if(entry) void saveDecision(entry,radio.value);
+  }
+
+  function changeReason(input,{save=true}={}){
+    const entry=entries.get(input.closest(".route-review-road")?.dataset.roadId);
+    if(!entry || input.closest("fieldset").disabled)return;
+    entry.reason=input.value;
+    const {selected,record}=stateOf(entry);
+    if(save && record?.photoUrl === selected?.photo.url)void saveDecision(entry,record.decision);
   }
 
   async function saveDecision(entry,decision){
@@ -378,7 +419,7 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
     entry.pending = request;
     syncStates();
     let result;
-    try { result = await review.saveDecision(selected.photo,road,decision); }
+    try { result = await review.saveDecision(selected.photo,road,decision,entry.reason); }
     catch { result = {ok:false,error:"판단을 저장하지 못했습니다. 다시 선택해 주세요."}; }
     finish(entry,request,result,"판단을 저장하지 못했습니다. 다시 선택해 주세요.");
   }
