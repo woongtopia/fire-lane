@@ -7,13 +7,27 @@ import {readFileSync} from "node:fs";
 import vm from "node:vm";
 globalThis.CONFIG=vm.runInNewContext(readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
 const {widthEdgePolicy}=await import("../web/js/road-assessment/width-policy.js");
-const {roadWidthTooltipHTML}=await import("../web/js/demo/road-widths.js");
+const {createRoadWidths,roadWidthTooltipHTML}=await import("../web/js/demo/road-widths.js");
 const vehicle={id:ANALYSIS_DEFAULTS.vehicleProfileId,name:"중형 시험차",input_width_m:2.5};
 const catalog=(dataset="real")=>({dataset_id:dataset,vehicle_profiles:[vehicle]});
 const status=(extra={})=>({road_segment_id:"r1",vehicle_profile_id:vehicle.id,version:2,
   observation_state:"current",analysis_result_id:"result-1",ai_color:"yellow",raw_free_width_m:3.1,
   free_width_m:2.8,effective_passability:"passable",...extra});
 const page=(items,extra={})=>({items,next_cursor:null,...extra});
+function pollingClock(){
+  let serial=0;
+  const timers=new Map();
+  return {timers,
+    schedule(callback,delay){const id=++serial;timers.set(id,{callback,delay});return id;},
+    cancel(id){timers.delete(id);},
+    async tick(){
+      assert.equal(timers.size,1,"진행 요청이 끝나면 다음 조회 예약 하나만 남는다");
+      const [id,timer]=timers.entries().next().value;
+      assert.equal(timer.delay,15000);timers.delete(id);timer.callback();
+      await new Promise(resolve=>setImmediate(resolve));
+    },
+  };
+}
 function fixture(t,request){
   let login={token:"synthetic",dataset:"real"};
   const baseValue={connection:"online",source:"snapshot",road:{road_id:"r1",observations:[{photo_id:"old"}]}};
@@ -62,6 +76,95 @@ test("최초 서버 404만 정적 배포로 취급하고 연결 뒤 실패는 �
   t.after(()=>store.stop());await store.start();assert.equal(store.get("r1"),baseValue);
   offline=false;await store.refreshShared();assert.equal(store.get("r1").source,"shared");
   offline=true;await store.refreshShared();assert.equal(store.get("r1").connection,"unavailable");
+});
+
+test("공유·로컬 조회가 모두 404면 자동 요청을 멈추고 명시 재조회로 복구한다",async t=>{
+  const timer=pollingClock(),calls=[];let missing=true;
+  const base=createRoadWidths({...timer,idlePollMs:15000,fetchImpl:async url=>{
+    calls.push(url);return {ok:false,status:404};
+  }});
+  const store=createSharedPhotoWidths({...timer,base,request:async path=>{
+    calls.push(`/api/v1${path}`);
+    if(missing)throw Object.assign(new Error(),{status:404});
+    return path==="/catalog" ? catalog("simulation") : page([status()]);
+  }});
+  t.after(()=>store.stop());await store.start();
+  assert.deepEqual(calls,["/api/v1/catalog","/api/road-widths"]);
+  assert.equal(store.get("r1").connection,"unavailable");assert.equal(timer.timers.size,0);
+  await store.start();assert.equal(calls.length,2);
+  missing=false;await store.refreshShared({reset:true});
+  assert.equal(store.get("r1").source,"shared");assert.equal(store.get("r1").connection,"online");
+  await timer.tick();assert.equal(calls.length,6);
+  missing=true;await timer.tick();
+  assert.equal(store.get("r1").connection,"unavailable");assert.equal(timer.timers.size,0);
+  assert.equal(calls.filter(path=>path==="/api/road-widths").length,1);
+});
+
+test("catalog 확인 뒤 도로 상태 404는 로컬 사진으로 대체하지 않는다",async t=>{
+  for(const missingInitially of [false,true]){
+    const timer=pollingClock();let starts=0,missing=missingInitially;
+    const store=createSharedPhotoWidths({...timer,
+      base:{get:()=>({connection:"online",source:"snapshot",road:{road_id:"r1"}}),subscribe:()=>()=>{},start:async()=>{starts++;},stop(){}},
+      request:async path=>{
+        if(path==="/catalog" && !missing)return catalog("simulation");
+        throw Object.assign(new Error(),{status:404});
+      }});
+    t.after(()=>store.stop());await store.start();
+    if(missingInitially){missing=false;await store.refreshShared();}
+    assert.equal(starts,missingInitially ? 1 : 0);
+    assert.equal(store.get("r1").connection,"unavailable");
+    assert.notEqual(store.get("r1").source,"snapshot");assert.equal(timer.timers.size,0);
+  }
+});
+
+test("공유 조회의 503·통신 단절은 저빈도로 복구하고 토큰 변경 뒤 404 중단도 해제한다",async t=>{
+  const timer=pollingClock();let login={token:"first",dataset:"real"},failure=503;
+  const store=createSharedPhotoWidths({...timer,serverSession:false,session:()=>login,
+    base:{get:()=>({road:null}),subscribe:()=>()=>{},start:async()=>assert.fail("공통 서버 실패의 로컬 대체 금지"),stop(){}},
+    request:async path=>{
+      if(failure)throw Object.assign(new Error("unavailable"),{status:failure});
+      return path==="/catalog" ? catalog(login.dataset) : page([status()]);
+    }});
+  t.after(()=>store.stop());await store.start();assert.equal(store.get("r1").connection,"unavailable");
+  failure="network";await timer.tick();assert.equal(store.get("r1").connection,"unavailable");
+  failure=null;await timer.tick();assert.equal(store.get("r1").connection,"online");
+  failure=404;await timer.tick();assert.equal(timer.timers.size,0);
+  login={token:"second",dataset:"simulation"};failure=null;
+  await store.refreshShared({reset:true});
+  assert.equal(store.get("r1").dataset,"simulation");assert.equal(store.get("r1").connection,"online");
+  await timer.tick();
+});
+
+test("이전 404의 늦은 로컬 조회 완료는 명시 재연결 성공을 덮지 않는다",async t=>{
+  const timer=pollingClock();let missing=true,finishBase;
+  const store=createSharedPhotoWidths({...timer,
+    base:{get:()=>({connection:"unavailable",road:null}),subscribe:()=>()=>{},
+      start:()=>new Promise(resolve=>{finishBase=resolve;}),stop(){}},
+    request:async path=>{
+      if(missing)throw Object.assign(new Error(),{status:404});
+      return path==="/catalog" ? catalog("simulation") : page([status()]);
+    }});
+  t.after(()=>store.stop());const first=store.start();
+  await new Promise(resolve=>setImmediate(resolve));
+  missing=false;await store.refreshShared({reset:true});
+  assert.equal(store.get("r1").connection,"online");
+  finishBase();await first;
+  assert.equal(store.get("r1").connection,"online");assert.equal(store.get("r1").source,"shared");
+  assert.equal(timer.timers.size,1);
+});
+
+test("인증 재설정 후 404도 이미 확인한 공통 서버를 과거 사진으로 대체하지 않는다",async t=>{
+  const timer=pollingClock();let missing=false,starts=0;
+  const store=createSharedPhotoWidths({...timer,
+    base:{get:()=>({connection:"online",source:"snapshot",road:{road_id:"r1"}}),subscribe:()=>()=>{},start:async()=>{starts++;},stop(){}},
+    request:async path=>{
+      if(missing)throw Object.assign(new Error(),{status:404});
+      return path==="/catalog" ? catalog("simulation") : page([status()]);
+    }});
+  t.after(()=>store.stop());await store.start();
+  missing=true;await store.refreshShared({reset:true});
+  assert.equal(starts,0);assert.equal(store.get("r1").connection,"unavailable");
+  assert.notEqual(store.get("r1").source,"snapshot");assert.equal(timer.timers.size,0);
 });
 test("로컬 첨부는 다른 원본을 보존하고 수정한 원본만 대체한다",async t=>{
   const baseRoad={road_id:"r1",observations:[{photo_id:"old-a",photo_url:"./assets/a.jpg",status:"estimated"},{photo_id:"old-b",photo_url:"./assets/b.jpg",status:"failed"}]};
