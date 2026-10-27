@@ -63,6 +63,15 @@ def test_workflow_only_uses_successful_dev_push_contracts_and_temporary_credenti
     credentials = next(step for step in steps
                        if step.get("uses", "").startswith("aws-actions/configure-aws-credentials@"))
     package = next(step for step in steps if "package_ec2_team.py" in step.get("run", ""))
+    uv = [step for step in steps if step.get("uses", "").startswith("astral-sh/setup-uv@")]
+    assert len(uv) == 1
+    assert steps.index(uv[0]) < steps.index(gate)
+    assert uv[0]["with"]["cache-dependency-glob"] == "uv.lock"
+    # Gate/dispatch are stdlib only; project dependencies install only for packaging.
+    dispatcher_steps = [step for step in steps if "dispatch_ec2_deploy.py" in step.get("run", "")]
+    assert len(dispatcher_steps) == 2
+    for step in dispatcher_steps:
+        assert step["run"].startswith("uv run --no-project --python 3.12 python ")
     assert steps.index(gate) < steps.index(package) < steps.index(credentials)
     assert credentials["with"]["role-to-assume"] == "${{ vars.AWS_DEPLOY_ROLE_ARN }}"
     assert "aws-access-key-id" not in credentials["with"]

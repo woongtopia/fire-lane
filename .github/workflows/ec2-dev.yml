@@ -43,20 +43,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
       - name: 현재 dev의 성공한 검사 확인
         id: verified
-        run: python tools/dispatch_ec2_deploy.py resolve
+        run: uv run --no-project --python 3.12 python tools/dispatch_ec2_deploy.py resolve
       - uses: actions/checkout@v4
         if: steps.verified.outputs.ready == 'true'
         with:
           ref: ${{ steps.verified.outputs.sha }}
           path: .deploy-source
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v3
-        if: steps.verified.outputs.ready == 'true'
-        with:
-          enable-cache: true
-          cache-dependency-glob: ".deploy-source/uv.lock"
       - name: 확정한 커밋의 실행 파일만 준비
         if: steps.verified.outputs.ready == 'true'
         env:
@@ -79,7 +78,7 @@ jobs:
         env:
           DEPLOY_SHA: ${{ steps.verified.outputs.sha }}
         run: >-
-          python tools/dispatch_ec2_deploy.py deploy
+          uv run --no-project --python 3.12 python tools/dispatch_ec2_deploy.py deploy
           --commit "$DEPLOY_SHA"
           --package-dir "$RUNNER_TEMP/ec2-dev-package"
           --script .deploy-source/tools/deploy_ec2_release.py
