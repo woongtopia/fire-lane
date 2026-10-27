@@ -19,6 +19,7 @@ export function createRoadWidths({
 } = {}){
   let roads = new Map(), connection = "idle", running = false, pollExpired = false;
   let started = false, stopped = false, timer = null, controller = null, began = 0;
+  let endpointMissing = false;
   let source = "live", snapshotCapturedAt = null;
   const listeners = new Set();
   const notify = () => listeners.forEach(listener => listener());
@@ -63,7 +64,11 @@ export function createRoadWidths({
         signal:controller.signal,
         ...(method === "POST" ? {headers:{"Content-Type":"application/json"}, body:"{}"} : {}),
       });
-      if(!response.ok) throw Object.assign(new Error(`Road-width API HTTP ${response.status}`), {status:response.status});
+      if(!response.ok){
+        // 조회 경로가 없는 배포에서는 자동 재시도를 멈춘다. 분석 POST·기록 파일 실패와 구분한다.
+        if(!recorded && method === "GET" && response.status === 404) endpointMissing = true;
+        throw Object.assign(new Error(`Road-width API HTTP ${response.status}`), {status:response.status});
+      }
       const result = await response.json();
       if(!stopped) accept(result,recorded);
     } finally {
@@ -78,7 +83,7 @@ export function createRoadWidths({
     notify();
   }
   function next(){
-    if(stopped || source === "snapshot") return;
+    if(stopped || endpointMissing || source === "snapshot") return;
     if(running && !pollExpired && now() - began >= maxPollMs){
       pollExpired = true;
       notify();
