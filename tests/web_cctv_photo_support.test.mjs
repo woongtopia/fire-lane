@@ -2026,3 +2026,21 @@ test(`${mode} 전체 사진 조회 중 저장한 새 버전은 늦은 목록으�
   assert.equal(restored.length,1);assert.equal(restored[0].version,2);
 });
 }
+
+
+test("공유 분석 실패의 구체적 사유를 안전한 텍스트로 표시한다",async t=>{
+  const photo=sharedPhoto(siteWithoutPhotos.properties.cctv_site_id),rig=sharedStub({list:async()=>[photo]});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);sharedLogin(ui);
+  ui.fire("m-cctv-sign",siteWithoutPhotos.properties);await sharedTick();
+  const reason="도로 경계 단서가 부족합니다. <img src=x onerror=alert(1)>";
+  rig.emit({photo,analysis:{status:"failed",reason_message:reason,result:{reason_message:reason}}});
+  const status=ui.find(".cctv-photo-management-status");
+  assert.ok(status.textContent.includes(reason));
+  assert.equal(status.querySelector("img"),null);
+  rig.emit({photo,analysis:{status:"failed",result:{reason_message:"전체 도로 영역을 지정해 주세요."}}});
+  assert.match(status.textContent,/전체 도로 영역을 지정해 주세요/);
+  rig.emit({photo,analysis:{status:"failed",is_current:false,reason_message:reason}});
+  assert.match(status.textContent,/이전 분석은 적용하지 않습니다/);
+  assert.ok(!status.textContent.includes(reason));
+});
