@@ -1,0 +1,31 @@
+{
+  "job_id": "job-f8f31afddb9b41119547557d9569166c",
+  "client_run_id": "web-08fd9653-c43c-4853-a2a4-0df48fc08049",
+  "photo_id": "photo-2f47af86b94049a5928107f41af16915",
+  "status": "failed",
+  "requested_at": "2026-10-27T02:26:02.544035Z",
+  "started_at": "2026-10-27T02:26:02.606429Z",
+  "finished_at": "2026-10-27T02:26:10.845416Z",
+  "reason_code": "width_unavailable",
+  "reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요.",
+  "result": {
+    "analysis_result_id": "analysis-0cf4c03b55354ff2869fe3e97d66ca45",
+    "status": "failed",
+    "publication_status": "history_only",
+    "publication_reason_code": "analysis_failed",
+    "road_segment_id": "DM-193322-283550-1GLE",
+    "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+    "config_id": "cfg-segformer-b0-corridor-v1",
+    "raw_free_width_m": null,
+    "passage_deduction_m": 0.3,
+    "passage_deduction_state": "unresolved",
+    "free_width_m": null,
+    "vehicle_width_m": null,
+    "vehicle_width_state": "unresolved",
+    "margin_m": null,
+    "color": null,
+    "road_status_version": null,
+    "reason_code": "width_unavailable",
+    "reason_message": "사진 가장자리에서 잘리지 않은 도로 경계 단서가 부족합니다. 전체 도로 영역을 직접 지정해 주세요."
+  }
+}

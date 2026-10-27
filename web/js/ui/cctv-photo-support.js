@@ -306,8 +306,10 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
       ? "분석 완료 · 이전 입력의 결과로 현재 도로에는 게시되지 않았습니다"
       : ["estimated","succeeded"].includes(analysis.result?.status) ? "AI 분석 완료" : "AI 폭 산출 불가",
       failed:"AI 분석 실패 · 사진은 저장되어 있습니다",poll_failed:"분석 결과 확인 실패",poll_timeout:"분석 결과 확인 지연",not_requested:"AI 분석 미요청"};
+    const reason=analysis.reason_message || analysis.result?.reason_message;
+    const detail=analysis.status==="failed" && typeof reason==="string" && reason.trim() ? ` · ${reason.trim()}` : "";
     managementMessage(analysis.is_current===false ? "사진이 변경되어 이전 분석은 적용하지 않습니다. 최신 사진을 새로고침해 주세요."
-      : labels[analysis.status] || analysis.message || "AI 분석 상태 확인 중",photo.siteId);
+      : (labels[analysis.status] || analysis.message || "AI 분석 상태 확인 중")+detail,photo.siteId);
     onAnalysisChange({photo,analysis,requestSequence});
   });
   if(sharedApi)ensureViewer();

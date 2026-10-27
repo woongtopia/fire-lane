@@ -58,15 +58,16 @@ if(sharedPhotoApi.connection)void sharedPhotoApi.connection().then(settings=>{
   return photos.ready.then(()=>photos.refreshSharedPhotos());
 }).catch(()=>{}); // 사진창·폭 상태가 연결 실패를 표시하며 지도 부팅은 계속한다.
 const evidenceButton=document.getElementById("photo-analysis");
-const syncEvidenceButton=()=>{
+const updateEvidenceButton=()=>{
   if(evidenceButton)evidenceButton.disabled=!photos.getCatalog().groups.some(group=>group.photos?.length);
 };
 const openEvidence=()=>{
   const first=photos.getCatalog().groups.find(group=>group.photos?.length);
   if(first) photos.openSite(first.siteId);
 };
-const unsubscribeEvidenceButton=photos.subscribeCatalog(syncEvidenceButton);
-syncEvidenceButton();
+const unsubscribeEvidenceButton=photos.subscribeCatalog(updateEvidenceButton);
+updateEvidenceButton();
+void photos.ready.then(updateEvidenceButton);
 evidenceButton?.addEventListener("click",openEvidence);
 
 window.addEventListener("pagehide", stopRoadWidthsOnPageHide);
