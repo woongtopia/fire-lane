@@ -3130,6 +3130,8 @@ uv run --no-sync python tools/db_load_roads.py --update-attributes --apply
 
 확인: 작성 PC에서 DB 없는 넣기 검사 28개 통과(경형 8개 추가). API·임시 PostgreSQL 검사는 이 PC에 psycopg·FastAPI·PostgreSQL이 없어 실행하지 못했다(CI에서 확인). 로컬·EC2 DB 적용은 하지 않았다.
 
+**사진 분석 한 번으로 팀 차량 모두 기록 — 2026-10-28(DECISIONS §369, 로컬 커밋).** `POST /analysis-jobs` 한 번이 모델을 한 번 돌려 요청 차량과 그 도로에 상태 행이 있는 다른 등록 팀 차량을 같은 폭으로 판정하고 차량마다 결과·`road_status`를 기록한다. 요청·응답 형식과 대기 한도(작업 4개)는 그대로다. 마이그레이션 `e5f6a7b8c9d0`이 함께 판정할 차량의 접수 순번·기준 버전 표 `analysis_job_vehicle`을 만들고 결과 유일성을 작업·차량별로 바꾼다. 게시·늦은 결과 거부는 차량마다 자기 상태 행으로 따로 검사하고, 접수·완료 모두 상태 행을 차량 ID 순서로 잠근다. `tools/db_check_privileges.py`에 새 표 검사를 더했다. 확인: ruff·문서 검사 통과. API·임시 PostgreSQL 검사(두 차량 동시 게시·늦은 결과·권한)는 이 PC에서 실행하지 못했다(CI에서 확인).
+
 아래 SQL과 세 가지 원칙은 이전 PostGIS 확장안의 기록이다. 현재 PostgreSQL의 실행 DDL이나 필수 PostGIS 구성으로 사용하지 않으며, `sources.yaml`을 자동으로 새 DDL로 변환한다는 계약도 확정하지 않았다.
 
 ```sql

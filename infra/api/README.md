@@ -159,6 +159,8 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 
 2026-10-26 로컬 사진 분석 보완: 현장 사진·저장 영상 프레임도 real 데이터셋에서 POST /analysis-jobs로 접수한다. 실패 상세 설명은 GET /analysis-jobs/{id}의 reason_message 및 result.reason_message로 조회한다. 기존 DB 백업·복원 확인 후 alembic upgrade head(d4e5f6a7b8c9)를 적용하고 API를 재빌드한다. 기존 결과의 상세 설명은 소급 추정하지 않아 null이다.
 
+2026-10-28 사진 분석의 차량 2종 기록(DECISIONS §369): `POST /analysis-jobs` 한 번이 등록 팀 차량(중형·경형) 모두의 결과와 도로 상태를 기록한다. 기존 DB 백업·복원 확인 후 alembic upgrade head(e5f6a7b8c9d0)와 `tools/db_check_privileges.py`를 실행하고 API를 재빌드한다. 경형 차량 넣기(§368)는 그 뒤에 한다.
+
 ## Catalog·경로 API의 DB 연결
 
 `src/firelane_api/navigation_db.py`가 PR #325의 실제 PostgreSQL 표와 파일 저장소를

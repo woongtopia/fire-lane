@@ -78,7 +78,7 @@ RETRY_MIGRATION = "0d7afd4c24c8_grant_route_retry_count.py"
 ROUTE_TABLES = ("route_segment", "route_candidate", "route_query", "control_session")
 PHOTO_MIGRATION = "c3d4e5f6a7b8_create_photo_and_analysis_tables.py"
 # photo_revision이 photo를 참조하므로 한 TRUNCATE 문장에 함께 둔다(DECISIONS §346).
-PHOTO_TABLES = ("analysis_result", "analysis_job", "photo_revision", "photo")
+PHOTO_TABLES = ("analysis_job_vehicle", "analysis_result", "analysis_job", "photo_revision", "photo")
 
 
 @dataclass(frozen=True)
@@ -129,7 +129,8 @@ def pg_database():
                                      "afc9f701b31e_grant_runtime_role_privileges.py",
                                      "f27a539f0009_create_storage_object_tables.py",
                                      ROAD_MIGRATION, ROUTE_MIGRATION, RETRY_MIGRATION,
-                                     PHOTO_MIGRATION, "d4e5f6a7b8c9_add_analysis_reason_message.py"):
+                                     PHOTO_MIGRATION, "d4e5f6a7b8c9_add_analysis_reason_message.py",
+                                     "e5f6a7b8c9d0_add_analysis_job_vehicles.py"):
                             runpy.run_path(str(ROOT / "migrations" / "versions" / name))["upgrade"]()
             finally:
                 engine.dispose()

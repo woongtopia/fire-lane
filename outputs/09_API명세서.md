@@ -187,6 +187,8 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 서버는 사진의 사용 가능 상태·도로·차량·설정·대기 한도를 확인하고 202로 작업을 접수한다. 실제 AI 실행은 접수 뒤 서버에서 진행하며 모델·폭 산출 실패는 작업 조회의 `status=failed`와 `reason_code`로 알린다. 대기 한도 초과는 429다. 같은 재전송은 새 작업을 만들지 않는다. 같은 주체·데이터셋·client_run_id로 다른 내용을 제출하면 409이며, 기존 작업과 같은 내용이면 기존 작업을 반환한다. 접수 때 도로·차량별 input_sequence와 publish_base_version을 저장하고 동일 실행의 재시도에 유지한다.
 
+2026-10-28부터(DECISIONS §369) 작업 하나가 모델을 한 번 돌려 요청 차량과, 그 도로에 상태 행이 있는 다른 등록 팀 차량을 모두 판정한다. 요청 본문과 202 응답은 그대로이며 차량은 하나만 보낸다. 접수 때 차량마다 자기 input_sequence·publish_base_version을 받고, 대기 한도는 작업 수로 센다. 등록 차량 중 하나라도 DB 폭이 등록값과 다르면 409 policy_unresolved다.
+
 ### 3.4 GET /analysis-jobs/{job_id}
 
 200 응답의 필수 필드는 job_id·client_run_id·photo_id·status·requested_at·started_at·finished_at·reason_code·reason_message·result다. 시작/완료 전 시각, 정상 진행의 reason_code, 결과 준비 전 result는 null이다. 작업 status는 queued/running/succeeded/failed/cancelled다.
@@ -229,7 +231,9 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 현재 설정의 성공 판정은 AI가 산출한 `width_m`을 `raw_free_width_m`으로 두고, 여기서 0.3m를 한 번 차감한 `free_width_m`, 다시 확인된 차량 폭 2.5m를 뺀 `margin_m`을 사용한다. 각 폭은 1e-9m 단위로 반올림한다. margin_m < 0이면 red, 0 ≤ margin_m ≤ 0.3이면 yellow, margin_m > 0.3이면 green이다. 경계 예시 −0.01·0·0.3·0.31m는 각각 red·yellow·yellow·green이며 위 응답의 0.3m도 yellow다. 폭을 산출하지 못하면 작업 `status=failed`, `reason_code=width_unavailable`이고 결과의 `color`·`margin_m`은 null이다. 기존 조건부 ROI 폭만으로 도로 전체 통행을 확인한 것으로 응답하지 않는다.
 
-계산 성공과 현재 도로 상태 게시는 다르다. 결과 저장 시 input_sequence가 최신 접수 순서와 같고 현재 road_status.version이 publish_base_version과 같을 때만 게시한다. 더 새 입력이 있거나 기준이 바뀌었으면 publication_status=history_only, publication_reason_code=superseded_input 또는 status_version_changed, road_status_version=null로 반환하며 원본 결과 이력만 보존한다. 오래된 작업의 완료로 기준 사진·사람 판단·경로를 되돌리지 않는다. 작업 소유/시도 검사는 이 서로 다른 사진 간 게시 순서 검사와 함께 적용한다.
+위 식의 차량 폭은 결과의 `vehicle_profile_id` 차량 폭이다(중형 2.5m·경형 1.9m). 같은 작업이 함께 판정한 다른 차량의 결과는 `result`에 넣지 않고 `GET /roads/status?vehicle_profile_id=...`로 조회한다. 같은 폭에서 차감 전 폭이 2.2m 이상 2.8m 미만이면 경형은 yellow·green, 중형은 red다.
+
+계산 성공과 현재 도로 상태 게시는 다르다. 결과 저장 시 input_sequence가 최신 접수 순서와 같고 현재 road_status.version이 publish_base_version과 같을 때만 게시한다. 이 검사는 함께 판정한 차량마다 자기 road_status 행으로 따로 한다. 더 새 입력이 있거나 기준이 바뀌었으면 publication_status=history_only, publication_reason_code=superseded_input 또는 status_version_changed, road_status_version=null로 반환하며 원본 결과 이력만 보존한다. 오래된 작업의 완료로 기준 사진·사람 판단·경로를 되돌리지 않는다. 작업 소유/시도 검사는 이 서로 다른 사진 간 게시 순서 검사와 함께 적용한다.
 
 ## 4. 현재 도로 상태와 경로 추천
 
@@ -239,7 +243,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 manual_judgment는 없으면 null, 있으면 judgment_id·decision·status·reason·created_at·based_on_analysis_result_id를 포함한다. ai_color는 원본 분석 색상이고 effective_passability는 유효한 사람 판단을 반영한 passable/impassable/review_required다. 사용자 화면에는 AI 근거와 사람이 바꾼 판단을 함께 표시한다.
 
-등록되지 않은 vehicle_profile_id·road_segment_id는 422 invalid_input이며 오류 위치는 `query.<이름>`이다. road_segment_id는 한 번에 100개까지, 비어 있거나 중복된 값은 422다. 목록은 road_segment_id 순서이고 next_cursor는 그대로 다시 보내는 불투명 값이다. 현재 구현은 성공 결과를 게시할 때 `road_status.analysis_result_id`를 연결하고 `observation_state=current`, `version+1`로 저장한다. 조회는 그 결과의 색상·차감 전후 폭과 사진의 촬영 시각을 돌려준다. 게시 결과가 없는 항목은 `observation_state=missing`, `effective_passability=review_required`, `reason_code=no_observation`이며, 카메라·사람 판단 표가 없어 `has_cctv`·`manual_judgment`는 null이다(DECISIONS §315).
+등록되지 않은 vehicle_profile_id·road_segment_id는 422 invalid_input이며 오류 위치는 `query.<이름>`이다. road_segment_id는 한 번에 100개까지, 비어 있거나 중복된 값은 422다. 목록은 road_segment_id 순서이고 next_cursor는 그대로 다시 보내는 불투명 값이다. 현재 구현은 성공 결과를 게시할 때 `road_status.analysis_result_id`를 연결하고 `observation_state=current`, `version+1`로 저장한다. 사진 분석 한 번이 등록 팀 차량마다 이 행을 따로 갱신한다(DECISIONS §369). 조회는 그 결과의 색상·차감 전후 폭과 사진의 촬영 시각을 돌려준다. 게시 결과가 없는 항목은 `observation_state=missing`, `effective_passability=review_required`, `reason_code=no_observation`이며, 카메라·사람 판단 표가 없어 `has_cctv`·`manual_judgment`는 null이다(DECISIONS §315).
 
 새 분석 게시 시 사람 판단을 자동으로 유지하지 않고 needs_review로 전환하는 방식을 초기 상세 설계안으로 둔다. 재검토 전 적용 방식·시간 만료·추가 승인 정책은 팀 확인 항목이다. 현재 판정 조건이 미정이거나 자료가 부족하면 review_required이며 임의의 초록을 만들지 않는다.
 
@@ -478,3 +482,5 @@ S3 설정의 `profile_name` 필드는 필수이며 PC는 제한 역할 프로필
 
 
 2026-10-26 로컬 구현 보완: 작업 조회의 `reason_message`와 `result.reason_message`는 `analysis_result.reason_message`에 보존한 ROI 상세 실패 설명이다. 정상·대기·기존 결과 및 상세 설명이 없는 실행환경 오류는 null이다. 예외 원문·서버 경로는 넣지 않는다. `reason_code`는 기존 기계 분류를 유지한다. 실패 결과는 `publication_status=history_only`이며 도로 상태를 덮어쓰지 않는다. 화면은 작업 실패의 상세 문구를 우선 표시하고 null이면 reason_code별 문구를 사용한다. 도로 전체를 회색으로 덮는 정책 변경은 포함하지 않는다. DB 추가 마이그레이션 d4e5f6a7b8c9를 API 재시작 전에 적용한다.
+
+2026-10-28 로컬 구현(DECISIONS §369): 사진 분석 한 번이 등록 팀 차량(중형·경형) 모두의 결과와 도로 상태를 기록한다. 요청·응답 형식은 그대로다. DB 추가 마이그레이션 e5f6a7b8c9d0(`analysis_job_vehicle` 표, 결과 유일성 작업·차량별)을 API 재시작 전에 적용한다. 작성 PC에서 API·임시 PostgreSQL 검사는 실행하지 못했다.
