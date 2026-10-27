@@ -98,6 +98,28 @@
 
 목록은 기능별 구현 단위다. 발표까지 catalog→사진→분석→도로 상태→GIS 경로 표시와 탭 임시 사람 판단을 연결한다. 선택·사람 판단 서버 API와 자동 표시 기록·운영 검사는 발표 뒤 범위다.
 
+<a id="simulation-scenario-contract"></a>
+
+### 2.1 시나리오·가상 CCTV 연결 — 구현 예정
+
+2026-10-28 사용자 확인과 [#370](https://github.com/woongtopia/fire-lane/issues/370)의 범위를 문서화한다. 전체 흐름·담당·촬영 대상은 [CONNECT §5.2](../docs/CONNECT.md#simulation-scenario-flow)를 따른다. 아래는 구현할 최소 연결이며 현재 제공되는 HTTP API 목록에 추가된 것은 아니다.
+
+**현행:** 등록 GCTV 사진·분석 API는 있고, `scenario_id`는 사진 메타데이터다. 사용자 설치 CCTV는 §3.2의 GIS 대장 검사에서 거부된다. 서버 시나리오 등록·조회·삭제, 가상 CCTV 등록·조회, 시나리오별 사진·도로 상태 조회는 아직 없다. 로컬 장면 JSON 저장·복원으로 이 서버 연결이 완료되지는 않는다.
+
+| 연결할 기능 | 최소 입력·응답과 동작 |
+| --- | --- |
+| 시나리오 등록·목록 | 3D가 새 저장마다 겹치지 않는 ID와 자동 이름을 만들고 서버에 등록한다. 덮어쓰기는 없다. 파일 불러오기는 기존 ID를 유지하고 서버에 없으면 등록한다. 서버는 ID 형식·중복을 검사한다. |
+| 가상 CCTV 등록·조회 | simulation 시나리오에만 속한다. 3D가 설치 시 ID·위경도를 만들며 이동하면 새 CCTV로 취급한다. 목록은 위치·방향·연결 도로·화면 이름을 전달한다. 표시 이름 `가상 CCTV n`과 ID를 구분한다. |
+| 사진 등록·분석 | 기존 사진·분석 API를 재사용하되 `camera_id`가 해당 시나리오에 등록된 가상 CCTV ID도 받도록 확장한다. 시나리오·장면 버전·카메라·분석 도로·배치 및 카메라 조건·독립 정답 근거를 연결한다. 분석 도로가 연결되지 않은 사진을 임의 도로에 게시하지 않는다. |
+| 시나리오별 조회 | 선택 시나리오의 사진·가상 CCTV·선택 차량의 도로 상태를 돌려준다. 다른 시나리오나 real 결과를 섞지 않는다. GIS의 탭 임시 판단도 데이터셋·시나리오로 구분하며 판단 서버 저장은 추가하지 않는다. |
+| 시나리오 삭제 | 3D 확인창 후 해당 simulation 시나리오의 가상 CCTV·사진·파일·분석 결과를 실제 삭제한다. simulation 도로 상태는 남은 최신 분석으로 복구하고 바뀐 도로 목록을 응답해 GIS가 갱신한다. 삭제 기록을 남기며 실패·일부 삭제를 완료로 표시하지 않는다. real은 이 삭제 대상이 아니다. |
+
+사진은 차례로 등록·분석 요청한다. 기존 데이터셋당 분석 대기 한도 4개와 §1의 재전송 규약을 재사용한다. 같은 요청의 재시도는 같은 `Idempotency-Key`를 쓰고, 대기 한도 거절 뒤 기다렸다 재전송한다. 진행·실패 사진을 구분하고 일부 실패를 시나리오 전체 성공으로 표시하지 않는다.
+
+API 경로·정확한 요청/응답 필드·ID 형식·오류 코드·재전송 간격과 예시 JSON은 11/2~11/3 연결 초안에서 정한다. 아직 확정한 HTTP 계약처럼 새 주소나 필드를 만들어 쓰지 않는다. 미정 값은 CONNECT §6에 따라 가정을 적고 기존 공통 규약을 적용한다.
+
+발표·KPI의 경로는 GIS 안전 경로(초록 1·노랑 2·회색 5, 빨강 제외)로 계산한다. §4.3~4.4의 서버 경로 API는 유지하되 이번 시연·KPI에는 쓰지 않는다. 아래 §9의 보관기간 만료 파기·결과 보존은 별도 운영 정책이며, 이 절의 사용자 확인에 따른 시나리오 전체 삭제와 구분한다.
+
 ## 3. 사진과 분석
 
 ### 3.1 GET /catalog
@@ -113,7 +135,7 @@
 | metadata 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
 | road_segment_id | string | 예 | 같은 데이터셋의 road_segment ID(기존 seg_uid) |
-| camera_id | string 또는 null | 3D는 예 | `web/data/cctv.geojson`의 cctv_site_id. GIS 사진 조회가 이 값으로 묶으므로 3D 사진은 반드시 보낸다. 현장 사진은 생략 가능 |
+| camera_id | string 또는 null | 3D는 예 | 현행은 `web/data/cctv.geojson`의 cctv_site_id. 3D 사진은 필수, 현장 사진은 생략 가능. 가상 CCTV ID 허용은 §2.1의 구현 예정 범위 |
 | source_kind | string | 아니요 | field_photo(기본) / saved_video_frame / simulation. 데이터셋과 일치해야 한다 |
 | label | string | 아니요 | 설명, 최대 2,000자. 생략하면 빈 문자열 |
 | captured_at | UTC string 또는 null | 아니요 | 촬영 시각 |
@@ -145,7 +167,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 ### 3.2a 사진 조회·수정과 버전
 
-`GET /photos?camera_id=...&limit=50&cursor=...`는 현재 사진을 photo_id 순서의 `{items, next_cursor}`로 반환한다. camera_id를 생략하면 권한 있는 데이터셋 전체다. GIS 화면은 CCTV를 눌렀을 때 이 조회로 그 CCTV의 사진을 가져온다.
+`GET /photos?camera_id=...&limit=50&cursor=...`는 현재 사진을 photo_id 순서의 `{items, next_cursor}`로 반환한다. 현재 시나리오 조회 조건은 없으며 §2.1에서 연결한다. camera_id를 생략하면 권한 있는 데이터셋 전체다. GIS 화면은 CCTV를 눌렀을 때 이 조회로 그 CCTV의 사진을 가져온다.
 
 `GET /photos/{photo_id}`는 현재 사진 항목을, `GET /photos/{photo_id}/content?version=N`은 파일을 돌려준다. version이 현재와 다르면 409(version_conflict)다. 사진 항목은 photo_id·version·road_segment_id·camera_id·source_kind·label·captured_at·captured_date·received_at·updated_at·media_type·size_bytes·sha256·image_width·image_height·image_orientation·reference_width_m·masking_status·privacy_review_ref·storage_status·retention_until·source_photo_ref·scenario_id·scene_version·has_experiment_manifest·content_path를 담는다. 객체 키와 작성 주체는 내보내지 않는다.
 
@@ -239,7 +261,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 ### 4.1 GET /roads/status
 
-필수 쿼리 vehicle_profile_id, 선택 road_segment_id(반복 허용), limit/cursor를 받는다. 응답의 각 항목은 road_segment_id·vehicle_profile_id·version·observation_state·has_cctv·captured_at·updated_at·analysis_result_id·ai_color·raw_free_width_m·free_width_m·manual_judgment·effective_passability·reason_code를 포함한다. 미산출 값은 null이다.
+필수 쿼리 vehicle_profile_id, 선택 road_segment_id(반복 허용), limit/cursor를 받는다. 현재는 시나리오별 조회가 아니며 해당 확장은 §2.1의 구현 예정 범위다. 응답의 각 항목은 road_segment_id·vehicle_profile_id·version·observation_state·has_cctv·captured_at·updated_at·analysis_result_id·ai_color·raw_free_width_m·free_width_m·manual_judgment·effective_passability·reason_code를 포함한다. 미산출 값은 null이다.
 
 manual_judgment는 없으면 null, 있으면 judgment_id·decision·status·reason·created_at·based_on_analysis_result_id를 포함한다. ai_color는 원본 분석 색상이고 effective_passability는 유효한 사람 판단을 반영한 passable/impassable/review_required다. 사용자 화면에는 AI 근거와 사람이 바꾼 판단을 함께 표시한다.
 
@@ -374,7 +396,7 @@ GIS 화면의 경로 선택은 발표 범위이며, 이 절의 선택 서버 저
 
 ## 7. GIS 표시 기록과 KPI
 
-발표까지의 KPI는 #350과 07 검증계획서에 따라 수동 측정·실험 기록으로 남긴다. 아래 client-events·단조시계·재전송 자동 수집은 발표 뒤 설계이며 5초 목표·실패 기록·실제/가상 구분은 유지한다.
+발표까지의 KPI는 #350과 07 검증계획서에 따라 수동 측정·실험 기록으로 남긴다. simulation 저장의 처리시간은 첫 사진 전송부터 GIS의 마지막 결과·안전 경로 표시까지이며 사진별 시간도 함께 기록한다. 저장 결과 재조회는 새 KPI 실행으로 세지 않는다. 아래 client-events·단조시계·재전송 자동 수집은 발표 뒤 설계이며 현재 측정 구간·경로 18회 기준은 PRD §5.5와 CONNECT §5.2를 따른다.
 
 ### 7.1 POST /client-events
 
@@ -423,7 +445,7 @@ GIS는 요청 전 실행 기록을 만들고 이벤트 전송이 실패하면 �
 
 5초 이내는 elapsed_ms <=5000이며 5초 초과·실패·미계측을 별도 기록한다. 모델 최초 로딩과 사진 사전 준비는 측정 조건으로 남기고 요청 이후 작업 대기·S3 다운로드·AI·경로·통신·폴링·GIS 표시·추가 재시도 최대 2회를 모두 포함한다. 202만 받고 타이머를 멈추지 않는다. 결과 표시가 5초를 넘겨 끝나도 실제 시간을 기록한다.
 
-통행폭 KPI는 차감 전 raw_free_width_m과 독립 정답으로 사진별 `100 − abs(AI 폭 − 정답 폭) / 정답 폭 × 100`을 계산한 뒤 유효 표본의 산술평균을 낸다. 가상환경과 현실사진의 평균 목표는 각각 95% 이상이며 표본·평균을 합산하지 않는다. 현실사진은 별도 실측 남은 통행 폭, 가상환경은 같은 위치·장애물 배치의 장면 기하에서 AI와 독립적으로 구한 남은 통행 폭을 정답으로 사용한다. 환산용 차도 기준 폭을 정답으로 재사용하지 않는다. 각 평가의 전체·유효·미산출 수와 사유를 보존하며 정답 0·음수·누락과 AI 실패를 임의 수치로 채우지 않는다. 30cm는 GIS 노랑의 잔여 여유 상한으로 측정 허용오차가 아니며 통행 판정용 단회 차감 0.3m와도 별개다. 경로 성공률은 3D 가상환경에서 측정하며 목표는 95% 이상이다. 독립 정답과 고정한 차량·경로 정책으로 기대 결과를 사전에 작성한다. 조건에 맞는 정상·우회 경로를 제시하거나 모든 경로 차단 시 경로 없음을 표시하면 성공이다. 통행 불가 구간 추천·가능한 경로 누락·예상하지 못한 분석 실패나 결과 누락은 실패다. 성공률은 `성공 시나리오 수 / 전체 평가 시나리오 수 × 100`으로 계산한다. 의도적 회색 시험의 KPI 집계 세부 기준·표본 수·반복 횟수는 추가 확정하며 가중치 조정용 자료와 최종 평가 자료를 구분한다. API의 성공 응답·displayed를 KPI 성공으로 대체하지 않는다. 정답을 직접 넣은 경로 시험과 이미지부터 처리한 통합 시험도 구분한다. 사전학습된 기존 모델을 사용하며 추가 학습은 하지 않는다.
+통행폭 KPI는 차감 전 raw_free_width_m과 독립 정답으로 사진별 `100 − abs(AI 폭 − 정답 폭) / 정답 폭 × 100`을 계산한 뒤 유효 표본의 산술평균을 낸다. 가상환경과 현실사진의 평균 목표는 각각 95% 이상이며 표본·평균을 합산하지 않는다. 현실사진은 별도 실측 남은 통행 폭, 가상환경은 같은 위치·장애물 배치의 장면 기하에서 AI와 독립적으로 구한 남은 통행 폭을 정답으로 사용한다. 환산용 차도 기준 폭을 정답으로 재사용하지 않는다. 각 평가의 전체·유효·미산출 수와 사유를 보존하며 정답 0·음수·누락과 AI 실패를 임의 수치로 채우지 않는다. 30cm는 GIS 노랑의 잔여 여유 상한으로 측정 허용오차가 아니며 통행 판정용 단회 차감 0.3m와도 별개다. 경로 성공률은 3D 가상환경에서 측정하며 목표는 95% 이상이다. 독립 정답과 고정한 차량·경로 정책으로 기대 결과를 사전에 작성한다. 조건에 맞는 정상·우회 경로를 제시하거나 모든 경로 차단 시 경로 없음을 표시하면 성공이다. 통행 불가 구간 추천·가능한 경로 누락·예상하지 못한 분석 실패나 결과 누락은 실패다. 성공률은 `성공 실행 수 / 전체 평가 실행 수(18) × 100`으로 계산한다. 현재 경로 평가는 정상·한 골목 차단·모두 차단의 배치 3종 × 차량 2종 × 출발·도착 3쌍으로 18회이며, GIS 안전 경로와 같은 정책의 기대 경로·비용을 대조한다(PRD §5.5). 가중치 조정용 자료와 최종 평가 자료를 구분한다. API의 성공 응답·displayed를 KPI 성공으로 대체하지 않는다. 정답을 직접 넣은 경로 시험과 이미지부터 처리한 통합 시험도 구분한다. 사전학습된 기존 모델을 사용하며 추가 학습은 하지 않는다.
 
 ## 8. 준비 상태
 
