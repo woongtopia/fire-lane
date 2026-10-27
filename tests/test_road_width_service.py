@@ -186,6 +186,24 @@ def test_success_preserves_sha_reference_and_draft_identity_through_the_worker(t
     segmentation.busy.release()
 
 
+def test_uploaded_photo_byte_adapter_preserves_segmentation_only_contract(monkeypatch):
+    """The optional DB photo worker must not acquire a registered-asset DaCUP dependency."""
+    def unexpected_obstacle_analysis(*args):
+        raise AssertionError("Uploaded-photo worker unexpectedly requested DaCUP")
+
+    monkeypatch.setattr(road_width_service.dacup_photo, "analyze", unexpected_obstacle_analysis)
+    segmentation, runner = FakeSegmentation(), FakeNode()
+    data = b"synthetic uploaded photo"
+    result = road_width_service.analyze_photo_bytes(data, 6, segmentation, runner)
+    assert result["schema"] == "firelane.photo-width.v2"
+    assert result["source"]["sha256"] == hashlib.sha256(data).hexdigest()
+    assert result["width_m"] == 3 and result["passability"] is None
+    assert "obstacles" not in runner.calls[0][1]
+    assert "_evidence" not in result and "analysis_pipeline" not in result
+    assert segmentation.busy.acquire(blocking=False)
+    segmentation.busy.release()
+
+
 def test_segmentation_for_a_different_photo_is_rejected_before_width_worker(tmp_path):
     _, service, segmentation, runner = project(tmp_path)
     segmentation.hook = lambda preview: preview["source"].update(sha256="0" * 64)

@@ -1,0 +1,263 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {createCctvPhotoApi} from "../web/js/ui/cctv-photo-api.js";
+import {apiFetch,saveSession,ApiError} from "../web/js/api-client.js";
+import {createSharedPhotoWidths} from "../web/js/demo/shared-photo-widths.js";
+import {createPhotoReview} from "../web/js/demo/photo-review.js";
+import {createManualJudgments} from "../web/js/demo/manual-judgments.js";
+
+const record=(extra={})=>({photo_id:"photo-a",camera_id:"camera-a",road_segment_id:"road-a",version:1,
+  label:"북쪽",captured_at:null,captured_date:"2026-10-23",source_kind:"field_photo",
+  masking_status:"masked",privacy_review_ref:"가림 확인",...extra});
+const input=(extra={})=>({siteId:"camera-a",photoId:null,expectedVersion:null,label:"북쪽",capturedAt:"2026-10-23",
+  roadId:"road-a",sourceKind:"field_photo",maskingStatus:"masked",privacyReviewRef:"가림 확인",
+  file:new File(["image"],"photo.jpg",{type:"image/jpeg"}),...extra});
+const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
+function fixture(t,request){
+  const calls=[],timers=[],revoked=[],analysis=[];
+  const values=new Map(),storage={getItem:key=>values.get(key) ?? null,setItem:(key,value)=>values.set(key,value)};
+  saveSession({token:"test-token",dataset:"real"},storage);
+  const api=createCctvPhotoApi({storage,request:async(path,options)=>{calls.push({path,...options});if(path==="/photos/photo-a" && !options.method)return record({version:2});return request(path,options);},
+    schedule:fn=>{timers.push(fn);return timers.length;},cancel(){},
+    urlApi:()=>({createObjectURL:()=>"blob:verified-source",revokeObjectURL:url=>revoked.push(url)})});
+  api.subscribeAnalysis(value=>analysis.push(value));
+  t.after(()=>api.destroy());
+  return {api,calls,timers,revoked,analysis,storage};
+}
+
+test("사진 생성은 multipart 메타데이터의 날짜·가림 근거를 보존하고 저장 뒤 분석을 요청한다",async t=>{
+  const rig=fixture(t,async path=>path==="/photos" ? record() : {status:"queued",job_id:"job-a"});
+  const draft=input(),result=await rig.api.save(draft);
+  assert.equal(result.ok,true);assert.equal(result.photo.photoId,"photo-a");
+  assert.equal(result.photo.capturedAt,"2026-10-23");
+  assert.equal(result.photo.url,"/api/v1/photos/photo-a/content?version=1");
+  const [save,analyze]=rig.calls;
+  assert.equal(save.method,"POST");assert.ok(save.body instanceof FormData);
+  assert.equal(save.body.get("file"),draft.file);
+  assert.deepEqual(JSON.parse(save.body.get("metadata")),{camera_id:"camera-a",road_segment_id:"road-a",label:"북쪽",
+    captured_at:null,captured_date:"2026-10-23",source_kind:"field_photo",masking_status:"masked",privacy_review_ref:"가림 확인"});
+  assert.equal(analyze.path,"/analysis-jobs");assert.equal(analyze.body.photo_id,"photo-a");assert.equal(analyze.body.config_id,"cfg-segformer-b0-corridor-v1");assert.equal(analyze.body.vehicle_profile_id,"vehicle-midsize-pumper-team-v1");assert.equal(analyze.body.expected_version,undefined);
+  assert.ok(analyze.body.client_run_id);assert.ok(analyze.idempotencyKey);
+  assert.equal(rig.analysis[0].analysis.status,"queued");assert.equal(rig.timers.length,1);
+});
+
+test("기존 사진 수정은 최초 배포 원본 연결을 저장 요청과 응답에서 유지한다",async t=>{
+  const sourcePhotoRef="assets/demo/cctv/photo-4777.jpg";
+  const rig=fixture(t,async path=>path==="/photos" ? record({source_photo_ref:sourcePhotoRef}) : {status:"succeeded"});
+  const result=await rig.api.save(input({sourcePhotoRef}));
+  assert.equal(JSON.parse(rig.calls[0].body.get("metadata")).source_photo_ref,sourcePhotoRef);
+  assert.equal(result.photo.sourcePhotoRef,sourcePhotoRef);
+  assert.equal(rig.calls[0].serverSession,true);
+});
+
+test("메타데이터 수정은 파일 없이 버전을 보내며 409를 성공이나 신규 등록으로 바꾸지 않는다",async t=>{
+  const conflict=new ApiError({status:409,code:"version_conflict",message:"최신 버전 필요"});
+  const rig=fixture(t,async()=>{throw conflict;});
+  await assert.rejects(rig.api.save(input({photoId:"photo-a",expectedVersion:3,file:null})),error=>error===conflict);
+  assert.equal(rig.calls.length,1);assert.equal(rig.calls[0].path,"/photos/photo-a");
+  assert.equal(rig.calls[0].method,"PUT");assert.equal(rig.calls[0].body.has("file"),false);
+  assert.equal(JSON.parse(rig.calls[0].body.get("metadata")).expected_version,3);
+});
+
+test("저장 중 같은 입력은 한 번 전송하고 통신 실패 재시도에는 같은 멱등 키를 쓴다",async t=>{
+  const gate=deferred();let attempt=0;
+  const rig=fixture(t,async path=>path==="/analysis-jobs" ? {status:"succeeded",result:{status:"estimated"}}
+    : ++attempt===1 ? gate.promise : record());
+  const draft=input();const a=rig.api.save(draft),b=rig.api.save(draft);
+  assert.equal(rig.calls.length,1);gate.reject(new Error("연결 끊김"));
+  await assert.rejects(a);await assert.rejects(b);
+  await rig.api.save(draft);
+  assert.equal(rig.calls[0].idempotencyKey,rig.calls[1].idempotencyKey);
+});
+
+test("사진 저장 후 분석 요청 실패는 사진 성공을 보존하고 재시도에서 사진을 중복 등록하지 않는다",async t=>{
+  let analyses=0;
+  const rig=fixture(t,async path=>{
+    if(path==="/photos")return record();
+    if(++analyses===1)throw new Error("분석 서버 미연결");
+    return {status:"queued",job_id:"job-a"};
+  });
+  const result=await rig.api.save(input());
+  assert.equal(result.ok,true);assert.equal(result.photo.version,1);
+  assert.match(result.message,/사진은 저장.*분석 요청.*실패/);
+  await result.retryAnalysis();
+  assert.equal(rig.calls.filter(call=>call.path==="/photos").length,1);
+  assert.equal(rig.calls[1].idempotencyKey,rig.calls[2].idempotencyKey);
+  assert.equal(rig.calls[1].body.client_run_id,rig.calls[2].body.client_run_id);
+});
+
+test("분석 폴링은 현재 작업의 원본 결과를 통지하고 완료 후 멈춘다",async t=>{
+  const result={schema:"firelane.photo-width.v2",status:"estimated",width_m:3.2};
+  const rig=fixture(t,async path=>path==="/analysis-jobs" ? {status:"queued",job_id:"job-a"} : {status:"succeeded",result,is_current:true});
+  await rig.api.analyze({photoId:"photo-a",version:2});
+  await rig.timers[0]();
+  assert.equal(rig.calls[1].path,"/analysis-jobs/job-a");
+  assert.equal(rig.analysis.at(-1).analysis.result,result);assert.equal(rig.timers.length,1);
+});
+
+test("공유 목록은 CCTV별 페이지를 읽고 다른 CCTV 응답을 거절한다",async t=>{
+  const rig=fixture(t,async(path,options)=>options.query.cursor
+    ? {items:[record({photo_id:"photo-b"})],next_cursor:null} : {items:[record()],next_cursor:"page-b"});
+  assert.equal((await rig.api.list("camera-a")).length,2);
+  assert.equal(rig.calls[1].query.camera_id,"camera-a");assert.equal(rig.calls[1].query.cursor,"page-b");
+  const wrong=fixture(t,async()=>({items:[record({camera_id:"camera-other"})],next_cursor:null}));
+  await assert.rejects(wrong.api.list("camera-a"),/다른 CCTV/);
+});
+
+test("전체 목록은 미연결 현장 사진만 제외하고 정상 CCTV 사진을 보존한다",async t=>{
+  const rig=fixture(t,async()=>({items:[record({photo_id:"linked-a"}),
+    record({photo_id:"unlinked-field",camera_id:null}),
+    record({photo_id:"unlinked-frame",camera_id:null,source_kind:"saved_video_frame"}),
+    record({photo_id:"linked-b",camera_id:"camera-b"})],next_cursor:null}));
+  const photos=await rig.api.listAll();
+  assert.deepEqual(photos.map(photo=>[photo.photoId,photo.siteId]),[["linked-a","camera-a"],["linked-b","camera-b"]]);
+  assert.equal(rig.calls[0].query.camera_id,undefined);
+});
+
+test("미연결 사진뿐인 페이지도 다음 커서를 따라 정상 사진까지 읽는다",async t=>{
+  const rig=fixture(t,async(path,options)=>options.query.cursor
+    ? {items:[record({photo_id:"linked-next"})],next_cursor:null}
+    : {items:[record({photo_id:"unlinked-first",camera_id:null})],next_cursor:"next-page"});
+  const photos=await rig.api.listAll();
+  assert.deepEqual(photos.map(photo=>photo.photoId),["linked-next"]);
+  assert.equal(rig.calls.length,2);assert.equal(rig.calls[1].query.cursor,"next-page");
+  const empty=fixture(t,async()=>({items:[record({camera_id:null})],next_cursor:null}));
+  assert.deepEqual(await empty.api.listAll(),[]);
+});
+
+test("미연결 사진 제외가 잘못된 ID·버전·출처 형식의 오류를 숨기지 않는다",async t=>{
+  const invalid=[{camera_id:""},{camera_id:0},{camera_id:undefined},{camera_id:{}},
+    {camera_id:null,photo_id:""},{camera_id:null,photo_id:3},
+    {camera_id:null,road_segment_id:""},{camera_id:null,road_segment_id:null},
+    {camera_id:null,version:0},{camera_id:null,version:"1"},
+    {camera_id:null,source_kind:"simulation"},{camera_id:null,source_kind:"unsupported"}];
+  for(const fields of invalid){
+    const rig=fixture(t,async()=>({items:[record(),record({photo_id:"invalid",...fields})],next_cursor:null}));
+    await assert.rejects(rig.api.listAll(),/공유 사진 응답 형식/,JSON.stringify(fields));
+  }
+});
+
+test("전체 목록의 데이터셋 경계와 개별 CCTV 조회의 미연결 응답 거절을 유지한다",async t=>{
+  const real=fixture(t,async()=>({items:[record({source_kind:"simulation"})],next_cursor:null}));
+  await assert.rejects(real.api.listAll(),/다른 데이터셋/);
+  const simulation=createCctvPhotoApi({dataset:"simulation",request:async()=>({items:[record({camera_id:null})],next_cursor:null})});
+  t.after(()=>simulation.destroy());await assert.rejects(simulation.listAll(),/다른 데이터셋/);
+  const invalidSimulation=createCctvPhotoApi({dataset:"simulation",request:async()=>({items:[record({camera_id:null,source_kind:"simulation"})],next_cursor:null})});
+  t.after(()=>invalidSimulation.destroy());await assert.rejects(invalidSimulation.listAll(),/공유 사진 응답 형식/);
+  const scoped=fixture(t,async()=>({items:[record({camera_id:null})],next_cursor:null}));
+  await assert.rejects(scoped.api.list("camera-a"),/다른 CCTV/);
+});
+
+test("이미지 fetch는 서버 인증 연결을 쓰고 브라우저 토큰을 보내지 않으며 발급 URL을 해제한다",async t=>{
+  const values=new Map(),storage={getItem:key=>values.get(key) ?? null,setItem:(key,value)=>values.set(key,value)};
+  saveSession({token:"private-token",dataset:"real"},storage);
+  const requests=[],revoked=[];
+  const api=createCctvPhotoApi({storage,request:(path,options)=>apiFetch(path,{...options,fetchImpl:async(url,init)=>{
+    requests.push({url,init});return new Response(new Blob(["image"],{type:"image/png"}));}}),
+    urlApi:()=>({createObjectURL:()=>"blob:authorized",revokeObjectURL:value=>revoked.push(value)})});
+  t.after(()=>api.destroy());
+  const source=await api.loadSource({shared:true,photoId:"photo-a",version:4});
+  assert.equal(requests[0].url,"/api/v1/photos/photo-a/content?version=4");
+  assert.equal(requests[0].init.headers.Authorization,undefined);
+  assert.equal(requests[0].init.headers["X-Dataset-Id"],undefined);
+  assert.equal(requests[0].init.credentials,"same-origin");
+  assert.equal(source.url,"blob:authorized");source.release();source.release();
+  assert.deepEqual(revoked,["blob:authorized"]);
+});
+
+test("연결 초기화 뒤 늦게 도착한 이미지·목록과 제거 후 요청은 사용하지 않는다",async t=>{
+  const gate=deferred(),rig=fixture(t,()=>gate.promise);
+  const loading=rig.api.loadSource({shared:true,photoId:"photo-a",version:1});
+  rig.api.reset();gate.resolve(new Blob(["image"],{type:"image/jpeg"}));
+  await assert.rejects(loading,{name:"AbortError"});assert.deepEqual(rig.revoked,[]);
+  rig.api.destroy();await assert.rejects(rig.api.list("camera-a"),{name:"AbortError"});
+});
+
+test("이미지 버전 충돌은 새 원본으로 대체하지 않고 생성 URL 없이 오류를 반환한다",async t=>{
+  const conflict=new ApiError({status:409,code:"version_conflict",message:"사진이 교체됐습니다."});
+  const rig=fixture(t,async()=>{throw conflict;});
+  await assert.rejects(rig.api.loadSource({shared:true,photoId:"photo-a",version:2}),error=>error===conflict);
+  assert.deepEqual(rig.calls[0].query,{version:2});assert.equal(rig.revoked.length,0);
+  await assert.rejects(rig.api.loadSource({shared:true,photoId:"photo-a"}),/버전/);assert.equal(rig.calls.length,1);
+});
+
+test("배포 사진 가져오기는 같은 출처 원본을 새 multipart 사진으로 등록하며 외부 주소를 거절한다",async t=>{
+  const previous=globalThis.location;globalThis.location={href:"https://example.test/dev/index.html"};
+  const requests=[],calls=[];
+  const api=createCctvPhotoApi({request:async(path,options)=>{calls.push({path,...options});return path==="/photos" ? record() : {status:"succeeded"};},
+    fetchImpl:async(url,options)=>{requests.push({url,options});return new Response(new Blob(["image"],{type:"image/jpeg"}));}});
+  t.after(()=>{api.destroy();globalThis.location=previous;});
+  const result=await api.save(input({file:null,sourcePhotoUrl:"./photos/registered.jpg"}));
+  assert.equal(result.ok,true);assert.equal(requests[0].url,"https://example.test/dev/photos/registered.jpg");
+  assert.equal(requests[0].options.credentials,"omit");assert.equal(calls[0].method,"POST");
+  assert.equal(calls[0].body.get("file").name,"registered.jpg");
+  assert.equal(JSON.parse(calls[0].body.get("metadata")).expected_version,undefined);
+  await assert.rejects(api.save(input({file:null,sourcePhotoUrl:"https://other.test/photo.jpg"})),/같은 사이트/);
+  assert.equal(requests.length,1);assert.equal(calls.length,2);
+});
+
+test("다른 버전 분석을 요청한 뒤 도착한 이전 버전의 완료 응답은 통지하지 않는다",async t=>{
+  const gate=deferred();let polls=0;
+  const rig=fixture(t,async path=>path==="/analysis-jobs" ? {status:"queued",job_id:"job-a"} : ++polls===1 ? gate.promise : {status:"succeeded"});
+  const photo={photoId:"photo-a",version:1};await rig.api.analyze(photo);
+  const waiting=rig.timers[0]();await rig.api.analyze({...photo,version:2});
+  gate.resolve({status:"succeeded",version:1});await waiting;
+  assert.equal(rig.analysis.some(event=>event.analysis.status==="succeeded"),false);
+  await rig.timers[1]();assert.equal(rig.analysis.at(-1).photo.version,2);
+});
+
+test("저장 뒤 분석 상태 통지가 공통 폭 저장소의 현재 사진 결과를 갱신한다",async t=>{
+  let observation={photo_id:"photo-a",photo_version:2,road_id:"road-a",status:"pending",width_m:null};
+  const store=createSharedPhotoWidths({base:{get:()=>null,subscribe:()=>()=>{},start:async()=>{},stop(){}},
+    session:()=>({token:"test",dataset:"real"}),schedule:()=>1,cancel(){},
+    request:async()=>({schema:"firelane.road-widths.v2",photo_storage:"browser",running:observation.status==="pending",
+      roads:[{road_id:"road-a",status:observation.status,observations:[observation]}]})});
+  const rig=fixture(t,async path=>path==="/photos" ? record({version:2})
+    : path==="/analysis-jobs" ? {status:"queued",job_id:"job-a",version:2} : {status:"succeeded",version:2,is_current:true,result:{status:"estimated",width_m:3.1}});
+  const refreshes=[];rig.api.subscribeAnalysis(()=>refreshes.push(store.refreshShared()));
+  t.after(()=>store.stop());await store.start();
+  await rig.api.save(input());await Promise.all(refreshes);
+  assert.equal(store.get("road-a").road.observations[0].photo_version,2);
+  assert.equal(store.get("road-a").road.observations[0].status,"pending");
+  observation={...observation,status:"estimated",width_m:3.1};
+  await rig.timers[0]();await Promise.all(refreshes);
+  assert.equal(store.get("road-a").source,"live");assert.equal(store.get("road-a").running,false);
+  assert.equal(store.get("road-a").road.observations[0].photo_id,"photo-a");
+  assert.equal(store.get("road-a").road.observations[0].width_m,3.1);
+});
+
+for(const reply of [{version:1,is_current:false},{version:2,is_current:true}])
+test(`접수 작업 결과의 버전 ${reply.version}·현재 여부 ${reply.is_current}는 v1 사진에 성공으로 적용하지 않는다`,async t=>{
+  const rig=fixture(t,async path=>path==="/analysis-jobs" ? {status:"queued",job_id:"accepted-job",version:1}
+    : {status:"succeeded",photo_id:"photo-a",result:{width_m:9},...reply});
+  await rig.api.analyze({photoId:"photo-a",version:1});await rig.timers[0]();
+  assert.equal(rig.calls[1].path,"/analysis-jobs/accepted-job");
+  assert.equal(rig.analysis.at(-1).analysis.status,"stale");assert.equal(rig.analysis.at(-1).analysis.result,null);
+  assert.equal(rig.timers.length,1,"낡은 작업은 추가 폴링하지 않는다");
+});
+
+test("공유 사진 수동 판단은 인증한 동일 버전 바이트를 해시하고 정적 사진 fetch도 유지한다",async t=>{
+  const calls=[],staticCalls=[],pageUrl=()=>"https://example.test/dev/index.html";
+  const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+  const api=createCctvPhotoApi({pageUrl,storage,request:async(path,options)=>{
+    calls.push({path,...options});if(options.query.version===2)throw new ApiError({status:409,code:"version_conflict",message:"사진 교체"});
+    return new Blob(["image"],{type:"image/jpeg"});},fetchImpl:async(url,options)=>{
+    staticCalls.push({url,options});return new Response("static image");}});
+  const photo={shared:true,photoId:"photo-a",version:1,url:"/api/v1/photos/photo-a/content?version=1"};
+  const features=[{properties:{seg_uid:"road-a"},geometry:{type:"LineString",coordinates:[[0,0],[1,1]]}}];
+  const store=createManualJudgments({storage,schedule:()=>1,cancel(){}}),bytes=[],digested=deferred();
+  const review=createPhotoReview({store,getFeatures:()=>features,pageUrl,fetchImpl:api.fetchEvidence,
+    photoStore:{get:()=>({connection:"online",source:"live",road:null}),subscribe:()=>()=>{}},
+    digest:async value=>{bytes.push(new TextDecoder().decode(value));digested.resolve();return "a".repeat(64);}});
+  t.after(()=>{review.destroy();api.destroy();});
+  review.setVehicle({id:"truck",label:"차량",width:2.5,required:2.8});
+  const road={status:"ready",roadId:"road-a"};
+  const select=photo=>{review.setPhotos([{photos:[photo]}]);review.setRoadLinks([{photo_url:photo.url,road_id:"road-a"}]);review.getState(photo,road);};
+  select(photo);await digested.promise;await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(review.getState(photo,road).enabled,true);assert.deepEqual(bytes,["image"]);
+  assert.equal(calls[0].path,"/photos/photo-a/content");assert.deepEqual(calls[0].query,{version:1});assert.equal(calls[0].responseType,"blob");
+  const conflict={...photo,version:2,url:"/api/v1/photos/photo-a/content?version=2"};select(conflict);await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(review.getState(conflict,road).enabled,false);assert.match(review.getState(conflict,road).message,/사진 근거를 확인하지 못/);
+  await api.fetchEvidence("https://example.test/dev/old.jpg",{cache:"no-store"});assert.equal(staticCalls.length,1);
+  await assert.rejects(api.fetchEvidence("/api/v1/photos/photo-a/content"),/버전/);
+});

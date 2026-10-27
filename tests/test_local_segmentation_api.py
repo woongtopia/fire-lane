@@ -109,6 +109,7 @@ def test_cross_origin_rebinding_or_missing_origin_cannot_start_worker(tmp_path, 
 def test_non_loopback_binding_disables_api_but_preserves_static_files(tmp_path):
     with running_server(tmp_path, "0.0.0.0") as server:
         assert request(server)[0] == 403
+        assert request(server, "GET", serve.PHOTO_MODE_PATH, body=None)[0] == 403
         status, headers, body = request(server, "GET", "/", body=None)
         assert status == 200 and body == b"GIS test"
         assert "Last-Modified" not in headers
@@ -191,6 +192,32 @@ def test_status_exposes_availability_without_model_path_and_static_still_works(t
         assert status == 200 and json.loads(body) == {"available": True, "message": "준비 완료"}
         assert request(server, "GET", "/", body=None)[0] == 200
         assert request(server, path="/api/other")[0] == 404
+
+
+def test_photo_mode_defaults_to_local_without_checking_or_starting_model(tmp_path):
+    with running_server(tmp_path) as server:
+        def unexpected():
+            pytest.fail("photo mode must not check model readiness")
+
+        server.segmentation.check_ready = unexpected
+        status, headers, body = request(server, "GET", serve.PHOTO_MODE_PATH, body=None,
+                                        headers={"Origin": None})
+        assert status == 200 and json.loads(body) == {"mode": "local"}
+        assert headers["Cache-Control"].startswith("no-store")
+        assert "Access-Control-Allow-Origin" not in headers
+        assert not server.segmentation.received
+        assert sorted(path.name for path in tmp_path.iterdir()) == ["index.html"]
+
+
+@pytest.mark.parametrize("headers", [
+    {"Origin": "http://attacker.example"}, {"Origin": "null"},
+    {"Host": "attacker.example:8000"}, {"Host": "127.0.0.1:1"},
+    {"Sec-Fetch-Site": "cross-site"},
+])
+def test_photo_mode_rejects_foreign_origin_or_host(tmp_path, headers):
+    with running_server(tmp_path) as server:
+        status, _, body = request(server, "GET", serve.PHOTO_MODE_PATH, body=None, headers=headers)
+        assert status == 403 and "mode" not in json.loads(body)
 
 
 @pytest.mark.parametrize(("path", "headers", "expected"), [

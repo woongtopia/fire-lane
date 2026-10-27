@@ -26,6 +26,7 @@ export function bindVirtualCameraEditor({ THREE, view, display, state, root, key
   const addButton = get('virtual-camera-add'), list = get('virtual-camera-list');
   const deleteButton = get('virtual-camera-delete'), undoButton = get('virtual-camera-undo');
   const cancelButton = get('virtual-camera-cancel'), status = get('virtual-camera-status');
+  const idleMessage = status.textContent;
   const group = new THREE.Group();
   group.name = 'virtual-camera-edit-handles';
   group.userData.excludeFromCctvCapture = true;
@@ -124,6 +125,7 @@ export function bindVirtualCameraEditor({ THREE, view, display, state, root, key
   }
   function deselect() {
     cancel(); selected = null;
+    status.textContent = idleMessage; status.dataset.state = 'trial';
     showHandle(null); renderUi(); view.render();
   }
   const replaceRecord = record => onChange(state.list().map(item => item.id === record.id ? record : item));

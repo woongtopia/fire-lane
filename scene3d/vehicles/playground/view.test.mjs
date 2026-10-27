@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createTrialView } from "./view.js";
+import { createTrialView, validateViewState } from "./view.js";
 
 // GIS 모듈의 자원/속성 대역과 같은 경계만 기록한다. 실제 삼각분할·GPU 화질은 검증하지 않는다.
 function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
@@ -278,6 +278,42 @@ test("배치 도로는 자료·현실감 모드 모두 원본 GIS 도로를 사�
   assert.throws(() => view.getPlacementRoads("unknown"));
   assert.deepEqual(f.site, before);
   view.dispose(); assertReleased(f);
+});
+
+test("저장된 화면 위치·각도·확대와 모드를 재배향 없이 복원한다", (t) => {
+  const f = fixture(t), view = f.create({ navigation: true });
+  view.setMode('top');
+  view.controls.target.set(31, 0, -27);
+  view.camera.position.set(44, 18, -19); // 위에서 시작한 뒤 사용자가 직접 돌리고 옮긴 시점
+  view.controls.update();
+  const saved = JSON.parse(JSON.stringify(view.getViewState()));
+  view.setMode('perspective'); view.focus([100, 0], 60);
+  view.restoreViewState(saved);
+  assert.deepEqual(view.getViewState(), saved);
+  const independent = view.getViewState(); independent.position[0] = -200;
+  assert.equal(view.getViewState().position[0], 44);
+  assert.deepEqual(view.validateViewState(saved), saved);
+  view.focus([50, 50], 30); // 복원된 top 모드도 내부에 반영됐는지 확인
+  assert.ok(Math.abs(view.camera.position.x - view.controls.target.x) < 1e-6);
+  view.dispose(); assertReleased(f);
+});
+
+test("시나리오의 잘못된 카메라 정보는 적용 전에 거부하고 현재 화면을 보존한다", (t) => {
+  const f = fixture(t), view = f.create({ navigation: true });
+  const saved = view.getViewState(), count = view.renderer.renderCount;
+  for (const invalid of [null, {}, { ...saved, mode: 'side' },
+    { ...saved, position: [NaN, 1, 2] }, { ...saved, position: new Array(3) },
+    { ...saved, target: [...saved.position] }, { ...saved, up: [0, 0, 0] },
+    { ...saved, up: [0, 0, 1] }, { ...saved, position: [saved.target[0], saved.target[1] - 20, saved.target[2]] },
+    { ...saved, position: [saved.target[0], saved.target[1] + 1, saved.target[2]] },
+    { ...saved, position: [saved.target[0], saved.target[1] + view.controls.maxDistance * 2, saved.target[2]] }]) {
+    assert.throws(() => view.restoreViewState(invalid));
+    assert.deepEqual(view.getViewState(), saved);
+    assert.equal(view.renderer.renderCount, count);
+  }
+  assert.throws(() => validateViewState({ ...saved, position: [Infinity, 0, 0] }));
+  view.dispose(); assertReleased(f);
+  assert.throws(() => view.restoreViewState(saved), /준비 후/);
 });
 
 test("통합 화면에만 지면 이동 배율·회전 0.5배·WASD를 연결하고 종료하면 입력 구독을 정리한다", (t) => {

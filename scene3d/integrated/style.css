@@ -2,7 +2,13 @@
 body[data-screen="integrated"]{--page-header-height:62px}
 .header{height:var(--page-header-height);gap:14px}
 .brand,.test-badge{flex-shrink:0;white-space:nowrap}
-.header-tools{display:flex;align-items:center;gap:16px;flex:0 1 824px;min-width:0;margin-left:24px}
+.header-tools{display:flex;align-items:center;gap:12px;flex:0 1 1030px;min-width:0;margin-left:24px}
+.scenario-controls{flex:0 0 184px;min-width:0;align-self:center}
+.scenario-controls>div{display:flex;gap:6px}
+.scenario-controls button{min-height:40px;padding:8px 10px;white-space:nowrap;font-size:11px}
+#scenario-save{background:#2b6050;color:#fff;border-color:#2b6050}
+#scenario-status{display:block;font-size:10px;line-height:14px;max-height:14px;overflow:auto;white-space:nowrap;scrollbar-width:none;color:#61766b}
+#scenario-status[data-state="error"]{color:#a14e30}
 .place-search-form{display:grid;grid-template-columns:auto minmax(110px,1fr) auto auto;grid-template-rows:44px 12px;align-items:center;column-gap:6px;flex:0 1 468px;width:468px;min-width:0;max-width:468px;margin:0}
 .place-search-form>label{font-size:11px;font-weight:650;color:#365b49;white-space:nowrap}
 .place-search-form input{width:100%;min-width:0;min-height:44px;border:1px solid #b6cbbd;border-radius:6px;background:#fff;padding:9px;font:inherit;font-size:12px;color:#304e40}
@@ -20,6 +26,10 @@ body[data-screen="integrated"]{--page-header-height:62px}
 main{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:auto minmax(340px,1fr);grid-template-areas:"cameras objects" "cameras scene";height:calc(100dvh - var(--page-header-height));min-height:0}
 .sidebar{grid-area:cameras;min-height:0;padding:24px 20px;overflow:auto}
 .sidebar h1{font-size:27px}
+.scene-reset-section{margin-top:22px;padding-top:18px;border-top:1px solid #d8e2d6}
+#scenario-reset{width:100%;min-height:44px;background:#fff7f3;border:1px solid #d9aa96;color:#944c31;font-weight:600}
+#scenario-reset:hover:not(:disabled){background:#fae9df}
+#scenario-reset:disabled{opacity:.5;cursor:default}
 .sidebar .intro{font-size:12px;line-height:1.8;margin:10px 0}
 .eyebrow{font-size:10px}
 .camera-total{margin:16px 0;font-size:12px;font-weight:600;color:#486d59;font-variant-numeric:tabular-nums}
@@ -159,10 +169,16 @@ main{display:grid;grid-template-columns:300px minmax(0,1fr);grid-template-rows:a
 .status{max-width:min(650px,calc(100% - 28px));left:14px;bottom:40px;font-size:11px;padding:8px 11px}
 .map-footer{font-size:10px;padding:8px 14px}
 /* 좁은 데스크톱에서는 검색과 날씨를 제목 아래 한 줄로 옮긴다. */
-@media(min-width:701px) and (max-width:1350px){
+@media(min-width:701px) and (max-width:1600px){
   body[data-screen="integrated"]{--page-header-height:112px}
   .header{flex-wrap:wrap;align-content:center;gap:6px 14px;padding-block:6px}
   .header-tools{order:1;flex:1 1 100%;margin-left:0}
+}
+@media(min-width:701px) and (max-width:850px){
+  body[data-screen="integrated"]{--page-header-height:176px}
+  .header-tools{display:grid;grid-template-columns:minmax(0,1fr) 184px;gap:8px 12px}
+  .header-tools .place-search-form{grid-column:1/-1;width:100%;max-width:none}
+  .header .weather-controls{width:340px;max-width:100%}
 }
 @media(max-width:1200px){.header>.test-badge{display:none}.header{padding-inline:16px;column-gap:12px}.part-links{gap:10px}}
 @media(max-width:850px) and (min-width:701px){.header .brand small{display:none}.header .brand{font-size:15px;gap:6px}.header .part-links{gap:7px;font-size:9px}.place-search-form{grid-template-columns:auto minmax(88px,1fr) auto auto;column-gap:4px}.place-search-form>label{font-size:10px}.place-search-form button{padding-inline:7px;font-size:10px}.place-search-form input{padding-inline:7px;font-size:11px}}

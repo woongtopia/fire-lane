@@ -147,6 +147,49 @@ def file_stamp(path):
     return (str(path), stat.st_mtime_ns, stat.st_size)
 
 
+def analyze_photo_bytes(data, reference, segmentation, run_worker, *, node=None,
+                        obstacle_analyzer=None):
+    """Use the existing segmentation/ROI algorithm for immutable registered bytes.
+
+    The registered local photo service calls this function. The complete
+    photo-width.v2 evidence is returned before any vehicle-specific deduction.
+    Registered assets require their configured obstacle analyzer; its failures
+    propagate instead of falling back to segmentation-only measurements.
+    """
+    if not isinstance(data, bytes) or not 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES:
+        raise ValueError("Invalid image size")
+    if reference is not None and not positive_number(reference):
+        raise ValueError("Invalid reference width")
+    digest = hashlib.sha256(data).hexdigest()
+    if not segmentation.busy.acquire(timeout=120):
+        raise ValueError("Analysis busy")
+    try:
+        preview = segmentation.analyze(data)
+        if preview.get("source", {}).get("sha256") != digest:
+            raise ValueError("Photo mismatch")
+        payload = {"preview": preview, "reference_width_m": reference}
+        if obstacle_analyzer is not None:
+            payload["obstacles"] = obstacle_analyzer(data, preview, run_worker)
+        request = json.dumps(payload,
+                             ensure_ascii=True, allow_nan=False).encode("utf-8")
+        code, output = run_worker(
+            [node or os.environ.get("FIRE_LANE_NODE", "node"),
+             str(REPOSITORY_ROOT / "tools" / "estimate_photo_width.mjs")],
+            request, timeout=30, max_output=65536,
+        )
+        if code:
+            raise ValueError("Width worker failed")
+        result = json.loads(output)
+        validate_minimum_result(result, preview, reference)
+        if obstacle_analyzer is not None:
+            result.update(analysis_pipeline=dacup_photo.PIPELINE,
+                          models=["SegFormer", "DaCUP"],
+                          _evidence={"preview": preview, "obstacles": payload["obstacles"]})
+        return result
+    finally:
+        segmentation.busy.release()
+
+
 class RoadWidthService:
     """Analyze explicitly registered local assets, caching results in RAM."""
 
@@ -301,40 +344,21 @@ class RoadWidthService:
                     "reason": "유효한 GIS 기준 폭이 없어 미터 폭을 산출하지 않았습니다."}
         with item["path"].open("rb") as handle:
             data = handle.read(segment_photo.MAX_PHOTO_BYTES + 1)
-        if not 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES:
-            raise ValueError("Invalid image size")
         digest = hashlib.sha256(data).hexdigest()
-        if not self.segmentation.busy.acquire(timeout=120):
-            raise ValueError("Analysis busy")
-        try:
-            preview = self.segmentation.analyze(data)
-            if preview.get("source", {}).get("sha256") != digest:
-                raise ValueError("Photo mismatch")
-            obstacles = self.obstacle_analyzer(data, preview, self.run_worker)
-            request = json.dumps({"preview": preview, "obstacles": obstacles, "reference_width_m": reference},
-                                 ensure_ascii=True, allow_nan=False).encode("utf-8")
-            code, output = self.run_worker(
-                [self.node, str(REPOSITORY_ROOT / "tools" / "estimate_photo_width.mjs")],
-                request, timeout=30, max_output=65536,
-            )
-            if code:
-                raise ValueError("Width worker failed")
-            result = json.loads(output)
-            validate_minimum_result(result, preview, reference)
-            if segment_photo.sha256_file(item["path"]) != digest:
-                raise ValueError("Photo changed")
-            return {
-                **{key: result[key] for key in (
-                    "status", "width_m", "ratio", "reason", "source", "method",
-                    "measurement_kind", "selection_policy", "scan", "bottleneck", "diagnostics",
-                )},
-                "source_sha256": digest, "human_confirmed": False,
-                "analysis_pipeline": dacup_photo.PIPELINE,
-                "models": ["SegFormer", "DaCUP"],
-                "_evidence": {"preview": preview, "obstacles": obstacles},
-            }
-        finally:
-            self.segmentation.busy.release()
+        result = analyze_photo_bytes(data, reference, self.segmentation,
+                                     self.run_worker, node=self.node,
+                                     obstacle_analyzer=self.obstacle_analyzer)
+        if segment_photo.sha256_file(item["path"]) != digest:
+            raise ValueError("Photo changed")
+        return {
+            **{key: result[key] for key in (
+                "status", "width_m", "ratio", "reason", "source", "method",
+                "measurement_kind", "selection_policy", "scan", "bottleneck", "diagnostics",
+            )},
+            "source_sha256": digest, "human_confirmed": False,
+            "analysis_pipeline": result["analysis_pipeline"],
+            "models": result["models"], "_evidence": result["_evidence"],
+        }
 
     def _analyze_pending(self):
         while True:

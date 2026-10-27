@@ -1,0 +1,302 @@
+Browser tab: 1, Title: "Fire-Lane · 동명동 소방차 진입 판정", URL: "http://127.0.0.1:8012/".
+0 AXWebArea Fire-Lane · 동명동 소방차 진입 판정, URL: 127.0.0.1:8012/
+	1 container
+		2 container map
+			3 container Map
+			4 container
+				5 button Zoom in
+				6 button Zoom out
+				7 button Reset bearing to north
+				8 text 공간정보 오픈플랫폼(브이월드) | 국토지리정보원 2025 정사영상
+		9 text 정합 검증 · 정북 2D
+		10 container panel
+			11 heading Fire-Lane, Value: 1
+				12 text Fire-Lane
+			13 text 전남광주통합특별시 동구 동명동
+			14 button 사진별 분석 보기, ID: photo-analysis
+			15 button 화면 테마
+				16 text 다크
+			17 button 출동 모드 켜기/끄기
+			18 heading 출발지 · 도착지, Value: 2
+				19 text 출발지 · 도착지
+			20 container od
+				623 container
+					624 text 출발
+					625 text field (settable) 광주-지산-119 안전센터
+					626 button 119, Help: 출발지를 119안전센터·소방서에서 고릅니다
+					627 button 출발지를 지도에서 클릭해 지정
+					628 button ×, Help: 출발지 지우기
+					629 text 광주광역시 동구 밤실로30번길 16(지산동)
+					630 checkbox 출발 도로 수정, Value: 0
+					631 text 도로 연결 후보 · 자동 · 밤실로30번길
+				632 button Description: 출발지와 도착지 맞바꾸기, Help: 출발지와 도착지를 맞바꿉니다
+				633 container
+					634 text 도착
+					635 text field (settable) 백서로
+					636 button 119, Help: 도착지를 119안전센터·소방서에서 고릅니다
+					637 button 도착지를 지도에서 클릭해 지정
+					638 button ×, Help: 도착지 지우기
+					639 text 14구간
+					640 checkbox 도착 도로 수정, Value: 0
+					641 text 도로 연결 후보 · 자동 · 백서로
+				642 container 경로 선택
+					643 checkbox 빠른 경로 1.43 km 초록길 0% 노랑·회색 1.43 km 선택해 안내 전환, Value: 0
+						644 text 빠른 경로
+						645 text 1.43 km
+						646 text 초록길 0%
+						647 text 노랑·회색 1.43 km
+						648 text 선택해 안내 전환
+					649 checkbox 안전 경로 1.43 km 초록길 0% 노랑·회색 1.43 km 선택됨, Value: 1
+						650 text 안전 경로
+						651 text 1.43 km
+						652 text 초록길 0%
+						653 text 노랑·회색 1.43 km
+						654 text 선택됨
+				655 text 두 기준의 경로가 같습니다.
+				656 text 도로상 경로 1.43 km
+				657 text 34구간
+				658 text 도로 구간 · 거리 기준 · 소요시간 미산출
+				659 text 미확인 34
+				660 container
+					661 text 선택 차량: 펌프차 (중형) · 전폭 2.41 m
+					662 text 빠른: 현재 조건으로 허용된 도로의 최단거리.
+					663 text 안전: 거리 × 상태 가중치의 합이 가장 낮은 경로.
+					664 text 사진 AI·도면 폭과 유효한 사람 판단 반영 · 빨강과 사진 근거 미확인 제외.
+					665 text 미확인 구간 포함 · 현장 확인이 필요합니다.
+					666 text 거리·폭 비교이며 회전·실시간 통제·실차 통행은 미검증입니다.
+				667 container
+					668 text 시설 접근 미확인 출발 13 m · 도착 6 m — 장소와 도로 지점 사이 주황 점선은 두 점의 위치 차이이며 주행 경로가 아닙니다. 접근 구간은 거리·시간에서 제외합니다.
+				669 checkbox 노랑 구간 CCTV 판단 폭 여유 주의 1구간 · 사진 연결 1구간, Value: 1
+					670 text 노랑 구간 CCTV 판단
+					671 text 폭 여유 주의 1구간 · 사진 연결 1구간
+				672 container 추천 경로의 CCTV
+					673 heading 추천 경로의 CCTV, Value: 3
+						674 text 추천 경로의 CCTV
+					675 button 전체 경로 보기
+					676 text 출발 → 목적지 순서 · 6개 CCTV
+					677 content list
+						678 checkbox 1번째 CCTV 밤실로 30번길 설치 주소 · 주소 미제공 사진 없음, Help: CCTV 지점 위치로 이동, Value: 0
+							679 container 1번째 CCTV
+								680 text 1
+							681 text 밤실로 30번길
+							682 text 설치 주소 · 주소 미제공
+							683 text 사진 없음
+						684 checkbox 2번째 CCTV 밤실로 설치 주소 · 동구 밤실로 20 사진 없음, Help: 동구 밤실로 20 위치로 이동, Value: 0
+							685 container 2번째 CCTV
+								686 text 2
+							687 text 밤실로
+							688 text 설치 주소 · 동구 밤실로 20
+							689 text 사진 없음
+						690 checkbox 3번째 CCTV 준법로 설치 주소 · 동구 준법로 7-12 사진 없음, Help: 동구 준법로 7-12 위치로 이동, Value: 0
+							691 container 3번째 CCTV
+								692 text 3
+							693 text 준법로
+							694 text 설치 주소 · 동구 준법로 7-12
+							695 text 사진 없음
+						696 checkbox 4번째 CCTV 지산로 57번길 설치 주소 · 동구 지산로57번길 12 사진 없음, Help: 동구 지산로57번길 12 위치로 이동, Value: 0
+							697 container 4번째 CCTV
+								698 text 4
+							699 text 지산로 57번길
+							700 text 설치 주소 · 동구 지산로57번길 12
+							701 text 사진 없음
+						702 checkbox 5번째 CCTV 동명로 98번길 설치 주소 · 동구 동명로98번길 17 사진 없음, Help: 동구 동명로98번길 17 위치로 이동, Value: 0
+							703 container 5번째 CCTV
+								704 text 5
+							705 text 동명로 98번길
+							706 text 설치 주소 · 동구 동명로98번길 17
+							707 text 사진 없음
+						708 checkbox 6번째 CCTV 백서로 설치 주소 · 동구 백서로 219 사진 없음, Help: 동구 백서로 219 위치로 이동, Value: 0
+							709 container 6번째 CCTV
+								710 text 6
+							711 text 백서로
+							712 text 설치 주소 · 동구 백서로 219
+							713 text 사진 없음
+					714 text 경로에서 25m 이내인 CCTV를 사진 유무와 관계없이 표시합니다. 항목을 누르면 실제 CCTV 설치 위치로 이동합니다. 보라색은 사진에 연결된 도로 또는 CCTV 주변 25m 이내의 경로 구간입니다. 실제 촬영 범위는 미확인이며 현장 사진은 실시간 영상이 아닙니다.
+				715 container 두 지점 사이의 직선거리입니다. 도로를 따라간 거리가 아닙니다
+					716 text 직선  1.13 km
+				717 button 비우기
+			39 heading 기준 차량, Value: 2
+				40 text 기준 차량
+			41 container veh
+				42 pop up button (collapsed, settable) Description: 기준 차량 선택, Value: 펌프차 (중형) · 2대, Secondary Actions: Expand
+					43 menu
+						44 container 지산119안전센터
+							45 (selected) 펌프차 (중형) · 2대
+							46 구급차 · 1대
+						47 container 대인119안전센터
+							48 펌프차 (중형) · 2대
+							49 물탱크차 (대형) · 1대
+							50 화학차 · 1대
+							51 직진형 사다리차 53m · 1대
+							52 굴절형 사다리차 27m · 1대
+							53 구급차 · 3대
+							54 조연차 · 1대
+						55 container 본서 119구조대
+							56 구조차 · 2대
+				57 text 펌프차 (중형)
+				58 text 확정
+				59 definition list
+					60 container 보유
+						61 text 보유
+					62 text 2대 · 지산
+					63 container 전폭
+						64 text 전폭
+					65 text 2.410 m
+					66 container 통과선
+						67 text 통과선
+					68 text 2.71 m
+					69 container 전폭 근거, Help: 전폭이 어디서 왔는가. 관리카드면 묶음 안 최대 등록 전폭이고, 대표 제원이면 차종 규격 상한이다
+						70 text 전폭 근거
+					71 text 관리카드 2대 최대 등록 전폭 (998더7329·998더7338) · 2026-10-06 정리 · 미러 포함 여부 미확인
+					72 container 최소회전반경
+						73 text 최소회전반경
+					74 container
+						75 text —
+						76 text 실측 전
+				77 text 경로 판정에는 전폭만 반영됩니다. 회전반경·높이는 판정하지 않습니다.
+				78 text 보유 대수 — 동부소방서 소방차량현황 (2026-05-14) · 관할 — 동부소방서 관할구역 현황 (2025-07-31) · 광주광역시 소방안전본부
+			79 container 선택 차량의 도로 폭 비교
+				80 text 선택 차량의 도로 폭 비교
+				81 checkbox (settable, integer) Description: 사진 AI 추정 폭 반영, Value: 1
+				82 checkbox (settable, integer) Description: 공통 API의 시연 기준 차량 사용, Value: 1
+				718 text 중형펌프차 · 전폭 2.500 m · 원본 폭 통과선 2.800 m · 공통 API 등록 제원 · 팀 시연 기준
+				719 text 공통 API 가상 분석 · 중형펌프차. AI 사진 결과 0구간 · 사진 미확인 1290구간. 서버 미관측·차량 전폭 불일치는 미확인입니다.
+				85 button (collapsed) 비교 기준, Secondary Actions: Expand
+					86 text 비교 기준
+				87 container
+					720 text 전체 도로 · 주변 연결 도로 포함 1290구간 폭 부족 / 차단 0 폭 여유 주의 0 폭 여유 있음 0 미확인 1290
+				89 text CCTV 사진에서 통행 가능/불가를 선택하면 이 탭에 바로 저장하고 경로에 반영합니다. 초기화하거나 사진 근거·차량 조건이 바뀌면 적용을 해제합니다.
+				90 text 사진 AI 원본 추정 폭은 보존합니다. 사진 밖의 도로·회전 조건·현장 통행은 미검증입니다.
+			91 heading 선택 차량의 폭 비교, Value: 2
+				92 text 선택 차량의 폭 비교
+			93 container legend
+				721 container 폭 부족 / 차단
+					722 text 폭 부족 / 차단 0
+				723 container 폭 여유 주의
+					724 text 폭 여유 주의 0
+				725 container 폭 여유 있음
+					726 text 폭 여유 있음 0
+				727 container 미확인
+					728 text 미확인 1290
+			102 container
+				103 text 선택 차량 기준 폭 비교 · 유효한 임시 판단 반영
+				104 text 전 구간 현장 미검증 · CCTV 실시간 연동 전
+			105 heading 레이어, Value: 2
+				106 text 레이어
+			107 container
+				108 text 건물 3D
+			109 container mk-toggles
+				110 container
+					111 text 가로등
+				112 container
+					113 text 119안전센터
+				114 container
+					115 text 소방서
+				116 container
+					117 text 소화전
+				118 container
+					119 text CCTV
+				120 container
+					121 text └ 유효범위 25m 원
+			122 container
+				123 text 항공영상 정합 검증 (25cm)
+			124 container
+				125 text 스코프 밖 가리기
+			126 heading 시설, Value: 2
+				127 text 시설
+			128 text 119안전센터(소방차) · 소방서(119) · 소화전
+			129 text CCTV 지주 + 하우징 가로등 지주 + 등기구
+			130 text 마커는 실제 형상 비율로 세웠고 크기는 2~3배 과장했습니다. 실물 치수(소화전 0.9m)로는 화면에서 보이지 않습니다. CCTV 아이콘은 항상 표시하고 출동 모드에서는 소화전도 표시합니다.
+			131 heading 원자료 산출, Value: 2
+				132 text 원자료 산출
+			133 text 세그먼트
+			134 text 1290
+			135 text 건물
+			136 text 5,738
+			137 text 소화전(동명동/전체)
+			138 text 78 / 153
+			139 text 상가(지상 1층)
+			140 text 2,079
+			141 text CCTV 지점/카메라
+			142 text 104 / 312
+			143 text 영상판정 가능
+			144 text 453 / 1290 (35%)
+		581 container 현장 촬영 사진
+			582 container
+				583 heading 현장 촬영 사진, Value: 2, ID: cctv-photo-title-1
+					584 text 현장 촬영 사진
+				585 image 선택된 CCTV
+				586 button (collapsed) Description: 정보 보기, Secondary Actions: Expand
+				587 button Description: 사진 닫기, Help: 사진 닫기 (Esc)
+				729 text 동계천로·백서로 교차로
+				589 container 사진을 보고 통행 가능 여부 판단
+					590 text 사진을 보고 통행 가능 여부 판단
+					591 container
+						592 radio button (settable, integer) Description: 통행 가능, Value: 0
+						593 text 통행 가능
+					594 container
+						595 radio button (settable, integer) Description: 통행 불가, Value: 0
+						596 text 통행 불가
+				597 button (disabled) Description: 결정 초기화, Help: 결정 초기화 (현재 도로·차량)
+				730 text 선택하면 바로 저장됩니다 · 이 탭에서 유지 AI 분석 중
+			599 container 사진 분석 보기
+				600 checkbox 원본, Value: 1
+				601 checkbox SegFormer, Value: 0
+				602 checkbox DaCUP, Value: 0
+				603 checkbox 측정선, Value: 0
+				731 text 공개용 가림 처리 원본 · 분석 보기를 선택하면 실제 계산 근거를 표시합니다.
+			605 container
+				606 button 사진 등록
+				607 button AI 다시 분석
+				732 image 동계천로·백서로 교차로 · ISSUE343 GCTV4-3_0001 현장 촬영 사진
+				609 button (disabled) Description: 이전 사진, Help: 이전 사진 (←)
+				610 button Description: 다음 사진, Help: 다음 사진 (→)
+				611 container 사진 확대·축소
+					612 button (disabled) 사진 축소
+					613 container 사진 확대 비율
+						733 text 100%
+					615 button 사진 확대
+					616 button (disabled) Description: 사진 화면에 맞춤, Help: 확대와 이동 초기화
+			617 container
+				618 container 현장 사진 선택
+					619 container
+						620 text 사진 선택
+						621 pop up button (collapsed, settable) Description: 사진 선택, Value: 사진 1 · 동계천로·백서로 교차로 · ISSUE343 GCTV4-3_0001, Secondary Actions: Expand
+							622 menu
+								734 (selected) 사진 1 · 동계천로·백서로 교차로 · ISSUE343 GCTV4-3_0001
+								735 사진 2 · 동계천로·백서로 교차로 · ISSUE343 GCTV4-3_0002
+				736 text 사진 1 / 2
+		430 container 노랑 구간 CCTV 판단
+			431 container
+				432 heading 노랑 구간 CCTV 판단, Value: 2, ID: route-review-title-1
+					433 text 노랑 구간 CCTV 판단
+				434 button Description: 창 닫기, Help: 창 닫기 (Esc)
+				737 text 선택 경로의 폭 여유 주의 구간 1개 · 사진 연결 1개 · 출발 → 목적지 순서
+			436 content list
+				738 container
+					739 container 1번째 노랑 구간
+						740 text 1
+					741 text 백서로 잔여 여유 +0.21 m · 비교 폭 미확인 현재 추천 경로에서 제외됨
+					742 checkbox 동계천로·백서로 교차로 · ISSUE343 GCTV4-3_0001 현장 촬영 사진, Help: 이 사진을 판단 근거로 선택, Value: 1
+						743 image 동계천로·백서로 교차로 · ISSUE343 GCTV4-3_0001 현장 촬영 사진
+					744 container
+						745 text 동계천로·백서로 교차로 · ISSUE343 GCTV4-3_0001
+						746 button 크게 보기
+					747 checkbox 동계천로·백서로 교차로 · ISSUE343 GCTV4-3_0002 현장 촬영 사진, Help: 이 사진을 판단 근거로 선택, Value: 0
+						748 image 동계천로·백서로 교차로 · ISSUE343 GCTV4-3_0002 현장 촬영 사진
+					749 container
+						750 text 동계천로·백서로 교차로 · ISSUE343 GCTV4-3_0002
+						751 button 크게 보기
+					752 container 백서로 통행 가능 여부 판단
+						753 text 백서로 통행 가능 여부 판단
+						754 container
+							755 radio button (settable, integer) Description: 통행 가능, Value: 0
+							756 text 통행 가능
+						757 container
+							758 radio button (settable, integer) Description: 통행 불가, Value: 0
+							759 text 통행 불가
+					760 button (disabled) Description: 결정 초기화, Help: 결정 초기화 (이 도로·현재 차량)
+					761 text 선택하면 바로 저장되고 예상 경로를 다시 계산합니다.
+			461 text 현장 촬영 사진이며 실시간 CCTV 영상이 아닙니다. 가능/불가를 고르면 이 탭의 임시 판단으로 저장되고 예상 경로를 바로 다시 계산합니다. 불가는 경로에서 제외하고, 가능은 폭 여유를 만들지 않아 회색 후보로 포함합니다.
+
+The focused UI element is 0 AXWebArea Fire-Lane · 동명동 소방차 진입 판정, URL: 127.0.0.1:8012/

@@ -14,7 +14,7 @@ GIS 화면만 확인하려면 [빠른 시작](../../README.md#빠른-시작)을 
 | 할 일 | 읽을 절 |
 |---|---|
 | API를 처음 준비하고 오류 확인 | [공통 API 로컬 실행과 확인](#공통-api-로컬-실행과-확인) · [실행 전 점검](#실행-전-점검) |
-| 기능을 공통 API에 연결 | [기능 담당자의 연결 순서](#기능-담당자의-공통-api-연결-순서) · [Catalog·경로 API 준비](#catalog경로-api-준비-팀장-db-브랜치-인계-전) |
+| 기능을 공통 API에 연결 | [기능 담당자의 연결 순서](#기능-담당자의-공통-api-연결-순서) · [Catalog·경로 API의 DB 연결](#catalog경로-api의-db-연결) |
 | 서버 폴더에 사진을 저장하며 로컬 시연 | [폴더 저장](#로컬-시연용-사진-저장폴더) · [DB → API → 웹 → 분석 작업자](#로컬-시연-순서db--api--웹--분석-작업자) |
 | Docker·AI 환경 준비 | [API Docker](#공통-api를-로컬-docker에서-실행) · [선택형 AI Docker](#선택형-ai-docker-실행환경-준비) |
 | DB 변경 전 백업·격리 복원 확인 | [DB 백업과 격리 복원 확인](#db-백업과-격리-복원-확인) |
@@ -24,7 +24,7 @@ GIS 화면만 확인하려면 [빠른 시작](../../README.md#빠른-시작)을 
 
 ## 공통 API 로컬 실행과 확인
 
-공통 API는 기능 담당자가 같은 인증·오류·저장 규칙을 재사용하는 기반이다. 현재 제공하는 실제 주소는 `GET /api/v1/health`, 차량별 도로 상태 조회 `GET /api/v1/roads/status?vehicle_profile_id=...`, catalog·관제 세션·경로 라우터와 사진 등록·조회·수정 `POST/GET/PUT /api/v1/photos`(현장 사진은 real, 3D 가상 장면 사진은 simulation 데이터셋), 분석 접수 `POST /api/v1/analysis-jobs`, 작업 조회 `GET /api/v1/analysis-jobs/{job_id}`다. 사진 분석에는 최신 DB 마이그레이션·사진 저장 설정과 `api-ai` 이미지의 SegFormer 모델 연결이 필요하다. 경로 기능은 아래 준비 단계이며 실제 도로/저장 어댑터가 연결되지 않으면 503이다. 3D 촬영과 로컬 사진 AI 데모용 `tools/serve.py`는 공통 API와 별도로 실행한다.
+공통 API는 기능 담당자가 같은 인증·오류·저장 규칙을 재사용하는 기반이다. 현재 제공하는 실제 주소는 `GET /api/v1/health`, 차량별 도로 상태 조회 `GET /api/v1/roads/status?vehicle_profile_id=...`, catalog·관제 세션·경로 라우터와 사진 등록·조회·수정 `POST/GET/PUT /api/v1/photos`(현장 사진은 real, 3D 가상 장면 사진은 simulation 데이터셋), 분석 접수 `POST /api/v1/analysis-jobs`, 작업 조회 `GET /api/v1/analysis-jobs/{job_id}`다. 사진 분석에는 최신 DB 마이그레이션·사진 저장 설정과 `api-ai` 이미지의 SegFormer 모델 연결이 필요하다. 경로 기능은 실제 DB·파일 저장소 어댑터를 사용하며 `--storage-config`가 없으면 근거 스냅샷을 보존할 수 없어 503이다. 3D 촬영과 로컬 사진 AI 데모용 `tools/serve.py`는 공통 API와 별도로 실행한다.
 
 먼저 [개발 환경 설치](../../docs/MASTER.md#14-1-받자마자-한-번)를 마치고 [MASTER §18-9](../../docs/MASTER.md#18-9-db-확장)의 기존 DB·계정·마이그레이션을 준비한다. 운영자가 제공한 토큰 설정을 Git에서 제외되는 `.secrets/api_tokens.json`에 UTF-8로 둔다. 최상위 구조는 `{"tokens": [...]}`이고 목록의 각 항목은 다음 값을 가진다.
 
@@ -159,13 +159,13 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 
 2026-10-26 로컬 사진 분석 보완: 현장 사진·저장 영상 프레임도 real 데이터셋에서 POST /analysis-jobs로 접수한다. 실패 상세 설명은 GET /analysis-jobs/{id}의 reason_message 및 result.reason_message로 조회한다. 기존 DB 백업·복원 확인 후 alembic upgrade head(d4e5f6a7b8c9)를 적용하고 API를 재빌드한다. 기존 결과의 상세 설명은 소급 추정하지 않아 null이다.
 
-## Catalog·경로 API 준비 (팀장 DB 브랜치 인계 전)
+## Catalog·경로 API의 DB 연결
 
-`src/firelane_api/features/navigation.py`의 네 주소와 `navigation_service.py`의 서비스,
-`navigation_engine.py`의 Python 단일 경로 계산을 준비했다. `contracts/navigation.py`는
-자료 공급자와 저장소 사이의 계약이다. **실제 PostgreSQL 기능 표·S3 스냅샷 저장·작업 실행·GIS
-화면 연결은 아직 없다.** 기본 CLI는 이 기능에 `navigation_service`를 주입하지 않으므로
-정상 인증 뒤에도 503 `dependency_unavailable`을 반환한다. 합성 시험 자료를 운영에서 사용하지 않는다.
+`src/firelane_api/navigation_db.py`가 PR #325의 실제 PostgreSQL 표와 파일 저장소를
+`contracts/navigation.py` 계약으로 연결한다. CLI에 `--storage-config`를 주면 서비스를
+주입하며, 저장소가 없으면 근거 스냅샷을 보존할 수 없어 503이다. 접수 뒤 계산하고
+시작 때와 60초마다 중단 작업을 복구한다(DECISIONS §336·§337). 기본 GIS의 빠른·안전
+경로는 기존 브라우저 계산을 유지하며, 정식 관제 세션 선택 저장과는 아직 연결하지 않았다.
 
 | 순서 | 호출 | 연결 후 응답 |
 | --- | --- | --- |
@@ -190,34 +190,53 @@ POST마다 `Idempotency-Key`를 주고, 같은 요청 재전송 때 같은 키·
 }
 ```
 
-임시 차량은 팀 인계값 2.5m이고 `width_basis=temporary_team_demo`로 구분한다.
+DB 임시 차량은 팀 인계값 2.5m이고 `width_basis=unknown`이다.
 실차 제원·미러 포함 범위가 확인된 것으로 승격하지 않는다. 기준 도로폭과 분석 통행폭은
 분리하며 `null`을 0m나 기준폭으로 채우지 않는다. 회색은 가중치 5의 미확인 후보이고
 `available`은 경로 존재를 뜻한다. 통행 가능 확정은 아니다.
 
-팀장 브랜치가 올라오면 다음 순서로 연결한다.
+`tools/db_load_roads.py`로 RN/seg_uid·1,290구간/1,144노드·차량·도로 상태를 적재한다.
+`observation_state=missing`은 폭·색을 채우지 않은 미확인 상태다. 공통 사진 분석은
+`/analysis-jobs`에서 접수하고 게시한 도로 상태를 경로 API가 읽는다. 후보 stale,
+선택 저장·GIS의 정식 관제 연결은 후속이다. 같은 DB·저장소를 쓰는 서버와 인증된 웹을
+팀원이 함께 사용해야 공유되며, 로컬 loopback 서버를 켠 것만으로 팀원 접속이 열리지는 않는다.
 
-1. 제공된 적재 명령으로 RN/seg_uid·1,290구간/1,144노드·차량·도로 상태와 도로망 버전을 확인한다.
-   RN ID를 새로 계산하지 않는다. RN 이름의 EPSG:5186 정수값을 경위도로 해석하지 않고,
-   `road_node.longitude/latitude`와 GeoJSON 좌표계·형상 버전도 대조한다.
-2. `NavigationDataSource`를 실제 DB에 연결한다. 같은 트랜잭션에서 모든 도로 상태와 버전을 고정한다.
-   `observation_state=missing`은 `analysis_state=no_observation`, 색/폭 null,
-   `review_required`로 전달한다. 분석 설정 ID·도로 URL·그래프 버전은 실제 게시값만 쓴다.
-   과거 AI 색이 남은 미확정 상태, 사람 판단의 만료/범위/버전 대응도 검증한다.
-3. `NavigationRepository`를 실제 control_session/route_query/candidate/segment 표와 연결한다.
-   POST는 공통 `ScopedTransaction`에서 중복 요청 기록과 함께 저장한다. 전체 스냅샷 S3 근거,
-   순서 있는 구간 FK, 실행 claim 소유권·실패/재시작 복구·변경된 후보의 stale 처리를 연결한다.
-4. `create_app(navigation_service=NavigationService(source, repository), ...)`로 주입하고,
-   저장된 대기 작업을 `service.process_query(context, query_id)`에 전달하는 서버 실행기를 연결한다.
-   GET은 계산을 실행하지 않는다. 원래 분석/client_run/기한은 그대로 유지한다.
-5. 실제 DB에서 접수→계산→조회·재전송·409 충돌·자료 격리·분석 게시 후 경로 변경·모두 차단을
-   확인한 뒤 GIS 화면을 연결한다. 기존 화면·16곳의 폭 미확정/표시 자료는 이 준비에서 변경하지 않는다.
-
-준비 코드의 독립 검사(실제 DB/실제 도로 검증과 구분):
+관련 검사(별도 PostgreSQL 검사는 임시 DB에서 실행):
 
 ```powershell
 uv run --no-sync pytest -q tests/test_api_navigation.py tests/test_api_navigation_service.py tests/test_route_api_engine.py
+uv run --no-sync python tools/test_api_postgres.py
 ```
+
+## CCTV 사진 추가·수정과 자동 AI 분석
+
+같은 PC에서 사진을 시험할 때는 `tools/serve.py`를 모델이 준비된 Python으로 실행한다.
+`/api/photo-mode`가 `local`이면 사진·메타데이터·분석 결과는 같은 브라우저·주소의 IndexedDB에
+보관한다. 사진창의 **사진 등록**으로 저장하며 수정 버튼은 노출하지 않는다. 분석은 기존
+`/api/local-segmentation`과 ROI 최소폭 계산을 사용한다. 사진 저장·분석 실패 사유와 원본은
+유지하고, 버전·SHA·현재 도로 기준 폭이 다른 과거 결과는 적용하지 않는다.
+설정·실행은 [웹 안내](../../web/README.md#사진-등록과-로컬-저장)를 따른다.
+
+공통 API 연결은 [CONNECT §1~6](../../docs/CONNECT.md)을 따른다. 최신 DB 마이그레이션과
+도로 자료·API·모델·서버 폴더를 준비한 뒤 기존 발급 토큰 파일로 로컬 GIS를 연결한다.
+이 명령은 3D 사진을 읽는 `simulation` 예시이며 현장 사진은 `real`을 사용한다.
+
+```powershell
+uv run --no-sync python tools/serve.py 8010 --host 127.0.0.1 `
+  --photo-api-token-file .secrets/clients/trial-marscoolcat.token --photo-api-port 8001 --photo-api-dataset simulation
+# http://127.0.0.1:8010/
+```
+
+개발 서버의 `/api/photo-mode`는 `shared`와 설정한 데이터셋을 알린다. 토큰은 서버에만
+남고 같은 PC의 고정 API 주소만 중계한다. 공유 연결 실패를 브라우저 저장 성공으로 대체하지 않는다.
+`GET /photos`의 CCTV별 사진을 가져오며 simulation에는 정적 현장 사진을 섞지 않는다.
+가상 사진 등록은 3D 화면의 기존 등록 기능을 사용하고 GIS의 현장 사진 등록은 real에서 제공한다.
+
+분석은 `POST /analysis-jobs`로 접수하고 `GET /analysis-jobs/{id}`를 조회한다. 도로색과
+폭은 `GET /roads/status`의 게시값을 사용한다. 차량·설정 기본값은 CONNECT를 따르며 서버
+catalog의 시연 기준 차량 선택을 제공하고, 다른 GIS 차량을 선택하면 서버 차량 ID·전폭이 맞을 때만 적용한다. 서버의 차감 후 폭에
+0.3m를 다시 빼지 않는다. 사진은 분석 실패에도 유지하며 실패 사유·시간 초과를 표시한다.
+로컬 저장의 서버 이관·팀원 동기화, 사람 판단의 DB 저장·자동 파기와 실제 3D→GIS 전체 검수는 별도다.
 
 ## 로컬 API의 S3 연결 준비
 
@@ -527,7 +546,7 @@ EC2용 파일은 AWS 인증·설정 파일 경로를 `/dev/null`로 두고 IMDSv
 
 ## 팀원 HTTPS API 주소(EC2)
 
-2026-10-26 팀원이 학교·집에서 SSH 터널 없이 공통 API를 쓰도록 EC2 앞에 HTTPS 문을 달았다(DECISIONS §352). 팀원은 HTTPS 주소와 본인 토큰(`trial-<GitHub 아이디>`)만 쓰고, AWS 로그인·IAM 사용자·SSM·SSH는 필요 없다. 주소·공인 IP는 저장소와 채팅에 적지 않고 재웅이 팀원에게 직접 전한다. 구조는 `팀원 PC → HTTPS 443 → edge(nginx) → api:8001 → db`이며 edge는 `/api/v1`만 넘기고 웹 화면·3D 자료는 내주지 않는다.
+2026-10-26 팀원이 학교·집에서 SSH 터널 없이 공통 API를 쓰도록 EC2 앞에 HTTPS 문을 달았다(DECISIONS §364). 팀원은 HTTPS 주소와 본인 토큰(`trial-<GitHub 아이디>`)만 쓰고, AWS 로그인·IAM 사용자·SSM·SSH는 필요 없다. 주소·공인 IP는 저장소와 채팅에 적지 않고 재웅이 팀원에게 직접 전한다. 구조는 `팀원 PC → HTTPS 443 → edge(nginx) → api:8001 → db`이며 edge는 `/api/v1`만 넘기고 웹 화면·3D 자료는 내주지 않는다.
 
 - 고정 공인 IP(EIP)와 보안그룹 443·80 수신 규칙은 `infra/ec2-ai-test/public_api.tf`가 만든다. 22번 SSH·IAM 역할·EC2·디스크는 그대로다. 임시 이름은 `<EIP를 대시로 쓴 값>.sslip.io`이며 도메인을 산 뒤에는 A 레코드를 추가하고 아래 발급을 새 이름으로 다시 한다.
 - 서버는 기존 Compose 구성 뒤에 `infra/api/compose.ec2-https.yml`을 더한다. `edge`(nginx, 443·80)와 `certbot`(발급·갱신, 평소 멈춤)이 추가되고 설정은 `infra/web/api-public.conf.template`이다. 서버 `.env`에 `FIRELANE_PUBLIC_HOST=<이름>` 한 줄을 둔다.

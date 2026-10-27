@@ -12,7 +12,7 @@
 | 공통 API 직접 호출(로컬) | `http://127.0.0.1:8001` | Compose `api`. `python -m firelane_api`로 직접 띄워도 같은 포트 |
 | PostgreSQL(로컬) | `127.0.0.1:15432` | Compose `db`. 계정·권한은 [API 실행 안내](../infra/api/README.md#공통-api를-로컬-docker에서-실행) |
 | 로컬 사진 분석·3D 촬영 저장 | `http://127.0.0.1:8000` 기본, 시연은 `--scene3d 8011` | `tools/serve.py`. `/api/local-segmentation`·`/api/road-widths`는 같은 PC용 개발 경로이며 공통 API가 아니다. 촬영 저장은 nginx `/api/scene3d/`가 여기로 넘긴다 |
-| EC2 시험 서버(HTTPS) | `https://<재웅이 전달한 이름>/api/v1` | 2026-10-26부터 학교·집에서 SSH 터널 없이 쓴다. 헤더는 §2와 같다(`Authorization: Bearer <본인 토큰>`, `X-Dataset-Id`). 주소·공인 IP·SSH 키는 저장소·채팅에 붙이지 않는다. 발급·갱신은 [API 안내의 HTTPS 절](../infra/api/README.md#팀원-https-api-주소ec2), 결정은 DECISIONS §352 |
+| EC2 시험 서버(HTTPS) | `https://<재웅이 전달한 이름>/api/v1` | 2026-10-26부터 학교·집에서 SSH 터널 없이 쓴다. 헤더는 §2와 같다(`Authorization: Bearer <본인 토큰>`, `X-Dataset-Id`). 주소·공인 IP·SSH 키는 저장소·채팅에 붙이지 않는다. 발급·갱신은 [API 안내의 HTTPS 절](../infra/api/README.md#팀원-https-api-주소ec2), 결정은 DECISIONS §364 |
 
 공통 API 경로 접두사는 `/api/v1`이다. 화면 코드는 `web/js/api-client.js`의 `apiFetch("/roads/status", {query})`처럼 접두사 없이 부른다.
 
@@ -74,7 +74,7 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | `POST /control-sessions` → 201 | 있음 | 지혜 | 화면(신고 시작) |
 | `POST /route-queries` → 202 · `GET /route-queries/{id}` | 있음. 저장소 독립 경로 계산까지 로컬 DB에서 확인(DECISIONS §336) | 지혜 | 화면 |
 | `POST /photos` · `GET /photos?camera_id=` · `GET /photos/{id}` · `GET /photos/{id}/content` · `PUT /photos/{id}` | dev 반영(#352, DECISIONS §346). #335 구현 기반에 3D simulation 입력을 더함. **3D 사진은 camera_id(GIS cctv_site_id)·scenario_id·scene_version·experiment_manifest 필수**, 데이터셋은 source_kind와 일치 | 재웅(뼈대) · 가연(분석 쪽) · 지혜(조회 쪽) | 3D(등록), 화면(CCTV별 조회) |
-| `POST /analysis-jobs` · `GET /analysis-jobs/{id}` | dev 반영(#352에 #328 구현 통합). 결과는 `GET /roads/status`에 게시. #335의 `/photos/{id}/analyze`·`/photo-road-widths`는 쓰지 않는다 | 가연(통합 분석·건너뛴 등록 검사 확인) | 3D(이미 호출), 화면(지혜가 `/analysis-jobs`·`/roads/status`로 바꿈) |
+| `POST /analysis-jobs` · `GET /analysis-jobs/{id}` | dev 반영(#352에 #328 구현 통합). 결과는 `GET /roads/status`에 게시. #335의 `/photos/{id}/analyze`·`/photo-road-widths`는 쓰지 않는다 | 가연(통합 분석·건너뛴 등록 검사 확인) | 3D(이미 호출), 화면(PR #335의 공통 API 연결) |
 | `PUT /control-sessions/{id}/selection` | 명세만. 발표까지 범위 밖(#262 종료) | 없음 | 없음 |
 | `POST /roads/{id}/manual-judgments` | 명세만. 발표까지는 탭 임시 판단·선택 사유 기록(#344), 서버 판단 저장은 후속 | 지혜 | 화면 |
 | `POST /client-events` | 명세만. 발표까지 범위 밖(#264 종료) | 없음 | 없음 |
@@ -82,7 +82,7 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 
 2026-10-26 3D_TEST의 3D 클라이언트는 촬영 시 카메라 자료의 `source_properties.cctv_site_id`를 조건 JSON의 `camera.cctv_site_id`에 고정하고, 사진 등록의 `metadata.camera_id`로 전달한다(DECISIONS §349). `source_feature_index`와 내부 지점 ID의 대응·GIS ID 형식·중복도 검사하며 GCTV 표시 번호로 ID를 만들어내지 않는다. 촬영 후 다른 등록 GCTV를 선택해도 촬영 사진의 ID를 유지한다. GIS ID가 없는 사용자 설치 CCTV는 로컬 촬영을 유지하되 `등록 GCTV만 공통 API로 보낼 수 있음`을 표시하고 공통 등록을 막는다. GIS ID가 기록되지 않은 이전 촬영분은 다시 촬영해야 한다.
 
-서버 구현의 dev 반영(DECISIONS §346·§347, #352·#357)과 3D 클라이언트 수정만으로 #342의 전체 연결을 완료로 보지 않는다. GIS 화면(#335의 cctv-photo-api.js·route-review.js)은 분석 요청을 `POST /analysis-jobs`로, 도로색을 `GET /roads/status`로 읽고 같은 `simulation` 데이터셋의 CCTV 사진을 조회해야 한다(지혜). 현재 기본 GIS의 사진 분석은 `tools/serve.py`의 로컬 개발 경로를 쓴다. 실제 공통 API에 3D 사진을 등록해 GIS에서 조회하는 검증은 팀 실행 환경에서 함께 확인한다.
+GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/status`를 사용하고 같은 simulation 데이터셋의 CCTV 사진을 조회하도록 연결했다. 기본 로컬 모드는 개발 분석 경로를 유지하며 공유 실패의 자동 대체로 쓰지 않는다. catalog의 시연 기준 차량을 선택하고 같은 데이터셋의 사진·도로 상태를 확인한다. 서버·3D 클라이언트의 dev 반영과 GIS 구현만으로 실제 3D→GIS 전체 실행을 완료로 보지 않으며 #342에서 팀 실행 환경과 함께 검증한다.
 
 `GET /roads/status` 응답 한 항목의 형태는 다음과 같다. 분석 결과가 들어오면 `ai_color`·`raw_free_width_m`·`free_width_m`·`analysis_result_id`가 채워진다.
 
@@ -118,18 +118,62 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 
 실행 순서는 [API 안내의 로컬 시연 순서](../infra/api/README.md#로컬-시연-순서db--api--웹--분석-작업자)를 따른다. 토큰·로컬 저장 폴더·`serve.py --scene3d 8011`을 먼저 준비한다.
 
-### 5.1 시험 구간 (2026-10-26 재웅 초안, #346에서 확정)
+### 5.1 시험 구간 (#346의 후보와 확인한 입력)
 
-출발은 동부소방서(`web/data/stations.geojson`, 가장 가까운 도로 노드 `RN-1922625-2842561`), 도착 후보는 백서로224번길 안쪽 `RN-1933350-2834914`(CCTV 56·51·54 구간을 모두 지남)와 장동로43번길 `RN-1933245-2836114`다. 차량은 `vehicle-midsize-pumper-team-v1` 하나이며 두 번째 차량은 §6 기본 이름으로 제원이 오면 재웅이 `vehicle_profile`에 넣는다. 3D 가상 카메라 4대는 GIS CCTV 자리를 그대로 옮긴 것이라(0~7m) 같은 지점으로 본다.
+2026-10-26 재웅 초안을 현행 도로망으로 점검했다. 이번 지혜 파트 작업의 첫 시험 입력은 **동부소방서 → 도착 A**로 선택한다. 정상·우회·경로 없음을 같은 도착지에서 확인할 수 있기 때문이다. 팀 공통 시험 세트 반영·두 번째 차량·3D 배치 확정과 두 PC 재현은 [#346](https://github.com/woongtopia/fire-lane/issues/346)의 남은 완료 조건이다. 연기된 #342 첫 통합 실행은 지혜·진욱 복귀 다음 날 09:00이며 날짜는 미정이다([일정 댓글](https://github.com/woongtopia/fire-lane/issues/342#issuecomment-6406279870)).
 
-| 3D 카메라 | GIS `cctv_site_id` | 위치 | 연결 도로 (기준 폭) | 현장 사진 | 역할 |
-| --- | --- | --- | --- | --- | --- |
-| gis-cctv-site-56 (GCTV 4) | `CCTV-3e3901698cac531b95efc23c717fac6a` | 동계천로 162, 동계천로·백서로 교차 | `DM-193325-283628-1GLE` 백서로 159-239 (6.77m) | 1장 | **첫 실행용**. 동명동행 경로가 모두 지나고 막으면 우회 +62~309m |
-| gis-cctv-site-51 (GCTV 1) | `CCTV-1198976540e158cf8d32e5a83a5ca80e` | 장동로43번길 10 | `DM-193292-283547-YR44` 장동로43번길 (4.47m) · 옆 `DM-193322-283550-1GLE` 백서로 1-237 | 2장 | 두 번째. 백서로 1-237은 막으면 우회 +62m |
-| gis-cctv-site-54 (GCTV 3) | `CCTV-50e3d34ace375d9198ef46fd5d1ef3b8` | 백서로224번길 2 | `DM-193327-283490-U9HZ` 백서로224번길 (4.29m) · 옆 `DM-193315-283468-1GLE` 백서로 1-223 (5.21m) | 4장 | 빨강 사례. 224번길은 막다른 길이라 "모두 막힘" 배치용 |
-| gis-cctv-site-52 (GCTV 2) | `CCTV-5ac5e90a6ad75c6796d78b57cc90fda2` | 백서로 219 | `DM-193289-283427-1GLE` 백서로 45-219 (12.8m) | 없음 | 경로 밖 CCTV. 사진만 표시 사례 |
+| 항목 | 고정해서 전달할 후보 값 | 의미 |
+| --- | --- | --- |
+| 출발 시설 | 동부소방서, 경도 126.914765·위도 35.154579 | `web/data/stations.geojson`의 시설 위치. 기본 GIS 첫 진입 시 출발지에 자동 지정 |
+| 출발 도로 노드 | `RN-1922625-2842561`, 126.915081·35.154657 | 시설과 도로 접점은 다르며 접근 구간의 실제 통행은 미검증 |
+| **도착 A 선택** | `RN-1933350-2834914`, 126.926858·35.147772 | 백서로224번길 안쪽. 마지막 `DM-193327-283490-U9HZ`를 막으면 경로 없음 |
+| 도착 B 보조 후보 | `RN-1933245-2836114`, 126.926741·35.148853 | 장동로43번길 앞. 첫 CCTV56 차단의 우회 비교용 |
 
-GCTV 번호는 cameras.json 순서 기준 표시 번호이며 3D 화면의 주소 표시로 확인한다. 현장 사진별 자동 ROI 폭과 우회로 계산 근거는 [#346 본문](https://github.com/woongtopia/fire-lane/issues/346)에 있고, 서버 흐름 1회 실행 결과는 [#342 댓글](https://github.com/woongtopia/fire-lane/issues/342)과 DECISIONS §347에 있다.
+**차량 입력과 준비 상태**
+
+| 차량 ID | 입력 전폭·근거 | 현재 범위 |
+| --- | --- | --- |
+| `vehicle-midsize-pumper-team-v1` | 2.50m. `web/data/vehicle_spec.json`·`src/contracts/navigation.py`, DECISIONS §317의 팀 임시값 | 기존 API 기준. 특정 실차 제원·미러 포함 범위 미확인. 3D 중형 모형의 2.31m와 다름 |
+| `vehicle-narrow-pumper-team-v1` | **제안 1.90m**. [가연의 출처·제안 댓글](https://github.com/woongtopia/fire-lane/issues/346#issuecomment-6407875707); 기존 `sources.yaml`의 `vehicle_profiles.items.pump_light`와 3D 경형 모형도 1.90m 상한 사용 | 규격 상한을 쓴 비교용 임시값. 실측·미러 범위·최신 원문 대조 미완료. DB 등록은 미확인/인계 대기이고 분석·경로 서비스의 기존 2.50m 제한도 보완 필요. 현재 실행 가능한 두 번째 차량으로 보고하지 않음 |
+
+**CCTV와 실제 보유 사진 대응**
+
+`scene3d/cctv/generated/cameras.json`의 첫 네 지점은 아래 GCTV 번호이며 GIS ID·경위도가 `web/data/cctv.geojson`의 해당 feature와 일치한다. 표시 번호 대신 GIS ID로 등록한다. 사진 7장은 `web/assets/demo/cctv/`에 실제 존재하며 `web/demo-photo-sites.json`·`web/demo-road-photos.json`의 연결을 아래처럼 읽는다. 모두 2026-09-23 현장 스마트폰 사진으로 실제 CCTV 영상·실측 시야가 아니다.
+
+| 3D 카메라 | GIS `cctv_site_id` | 위치 | 사진 → 연결 도로 | 시험 역할 |
+| --- | --- | --- | --- | --- |
+| `gis-cctv-site-56` · GCTV 4 | `CCTV-3e3901698cac531b95efc23c717fac6a` | 동계천로 162 | `photo-4774.jpg` → `DM-193325-283628-1GLE` 백서로(기준 폭 6.77m), 남쪽 방향 | **첫 실행용**. A 원래 경로에 포함되며 이 도로 차단 시 우회 가능 |
+| `gis-cctv-site-51` · GCTV 1 | `CCTV-1198976540e158cf8d32e5a83a5ca80e` | 장동로43번길 10 | `photo-4777.jpg`·`photo-4780.jpg` → `DM-193292-283547-YR44`(4.47m), 북쪽·남쪽 방향 | A 우회 경로의 장동로43번길 근거. 원래 경로가 지점 옆 백서로를 지난다는 사실과 사진의 연결 도로를 구분 |
+| `gis-cctv-site-54` · GCTV 3 | `CCTV-50e3d34ace375d9198ef46fd5d1ef3b8` | 백서로224번길 2 | `photo-4754.jpg` → `DM-193327-283490-U9HZ`(4.29m), 동쪽. `photo-4757.jpg`·`photo-4760.jpg` → `DM-193322-283550-1GLE`, 북쪽. `photo-4763.jpg` → `DM-193315-283468-1GLE`(5.21m), 남쪽 | A 종단 차단/우회 근거. 같은 CCTV의 네 사진을 모두 224번길 사진으로 취급하지 않음 |
+| `gis-cctv-site-52` · GCTV 2 | `CCTV-5ac5e90a6ad75c6796d78b57cc90fda2` | 백서로 219 | 등록 현장 사진 없음. 주변 `DM-193289-283427-1GLE`(12.8m)은 사진 검수 연결이 아님 | A 정적 경로 밖 보조 지점. #345 사진 표시 시험에는 실제 가상 촬영이 먼저 필요 |
+
+현장 사진의 북/남/동 표시는 사진 설명에 따른 화면용 방위이며 실측 카메라 자세가 아니다. 3D는 촬영 JSON의 방향 ID·각도·도로를 확인한다. 이전 GCTV4-3 정상·일반차량 촬영 기록([EXP-20261026-03](../data/field/experiments/EXP-20261026-03/inputs.md))은 ID 전달 검수이며 PNG는 해당 실행 PC에 보관돼 있다. 그 기록을 아래 세 배치의 사진·기하 정답으로 대신하지 않는다.
+
+**경로 후보의 정적 확인 — 실제 통행 판정이나 KPI 결과가 아님**
+
+[EXP-20261026-04 입력](../data/field/experiments/EXP-20261026-04/inputs.md)에 기대 조건을 먼저 기록하고 기존 `tools/db_load_roads.py`의 도로망과 `firelane_api/navigation_engine.py`를 사용했다. 1,290구간·1,144노드에서 모든 미관측 도로를 폭 null·회색으로 유지하고 지정 도로만 시험용 불가로 입력했다. 아래 거리는 이 조건의 관찰값이며 사진 분석 뒤의 차량별 거리·색을 보장하지 않는다. [결과 JSON](../data/field/experiments/EXP-20261026-04/EXP-20261026-04-results.json)에 전체 도로 순서·방향·코드 및 자료 해시를 보관했다.
+
+| 후보·배치 | 실행 전 기대 조건 | 정적 확인 결과 |
+| --- | --- | --- |
+| A · 정상 | 출발→CCTV56 백서로→`DM-193322-283550-1GLE`→224번길 종단으로 연결 | 1,536.3m, 미확인 포함 |
+| A · CCTV56 한 구간 차단 | `DM-193325-283628-1GLE` 제외, 장동로43번길→장동로→백서로 남쪽→같은 224번길 종단으로 우회 | 1,598.4m, +62.1m, 미확인 포함 |
+| A · 종단 차단 | `DM-193327-283490-U9HZ` 차단 시 같은 도착 노드로 연결 불가 | `completed` + `unreachable` + `no_passable_route`. 계산 오류와 구분 |
+| B · 정상/56 차단 | 원래 경로 연결, 56 차단 뒤 해당 도로를 피하는 더 긴 경로 | 1,397.2m / 1,706.5m(+309.3m), 미확인 포함 |
+
+실제 3D 시험의 **배치별·차량별 기대 조건 초안**은 아래와 같다. 장애물 치수·독립 남은 폭을 받기 전에는 차량별 색이나 성공을 확정하지 않는다. 두 차량 모두 같은 출발·도착 A와 같은 배치 사진을 사용하며, 관제 가능/불가 변경은 원본 AI 결과와 별도 사례로 기록한다.
+
+| 배치 후보 | 2.50m 차량의 기대 조건 | 제안 1.90m 차량의 기대 조건 | 확정에 필요한 입력 |
+| --- | --- | --- | --- |
+| 정상 | 독립 정답상 원래 경로가 허용되면 해당 정책의 연결 경로 표시 | 같은 조건. 단순히 좁은 차량이라고 초록을 가정하지 않음 | 원래 경로 관련 구간의 독립 폭·기대 색 |
+| 56 차단·우회 | 56 도로가 불가이고 우회 구간이 허용되면 56을 제외한 A 경로 | 독립 정답상 56도 불가라면 우회. 좁은 차량만 허용되는 배치는 별도 기대값으로 고정 | 56 및 장동로43번길 우회 구간의 장애물·남은 폭, 각 차량 판정 |
+| 54 종단 차단 | 224번길 종단이 불가이면 경로 없음 | 종단이 이 차량에도 불가일 때 경로 없음 | 종단의 독립 남은 폭·촬영 방향. 두 차량 모두 막히는 배치인지 확인 |
+
+**다음 입력과 재현 절차**
+
+- 지혜·가연·재웅: 위 A 선택과 차량 제안을 #346의 공통 시험 세트에 반영하고 두 번째 차량의 API 지원 결과를 확인한다. 가연은 현장 **평소/주차됨 두 상태 세트**의 실제 파일·촬영 시각·같은 도로 대응을 제공한다. 현재 7장은 방향·구도가 달라 두 상태 세트로 확정할 수 없다.
+- 진욱: 정상/56차단/54종단차단 각각의 장면 버전·객체 치수/배치·촬영 PNG·조건 JSON·AI와 독립적인 남은 폭을 제공한다. 지혜는 그 값으로 위 차량별 기대 조건을 실행 전에 확정한다.
+- 사진 교체는 해당 데이터셋(`real`/`simulation`)과 CCTV·도로 연결을 유지해 공통 사진 API로 등록/갱신한 뒤 `POST /analysis-jobs`로 새 분석하고, `GET /roads/status`와 새 사진/분석 ID를 확인한다. 파일명이나 과거 결과를 바꾸는 것만으로 새 분석 성공을 만들지 않는다.
+- 두 PC에서 같은 커밋·그래프 해시·차량/설정·사진 해시·CCTV/도로·기대값을 맞춘 후 별도 실행 ID로 기록한다. 도로 순서·최종 색·실패 사유가 같은지 비교한다. 이번 정적 진단·모델 파일 존재 확인은 이 재현 검사를 대신하지 않는다.
 
 ## 6. 막혔을 때 쓰는 기본값
 

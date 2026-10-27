@@ -1,0 +1,133 @@
+Browser tab: 1, Title: "Fire-Lane · 동명동 소방차 진입 판정", URL: "http://127.0.0.1:8012/".
+The following is a diff from the previous accessibility tree with ~ and + representing changed and added elements, respectively. Removed elements are summarized by ID range.
+Removed element IDs: 303-429, 435, 460
++				462 container
++					463 text 출발
++					464 text field (settable) 광주-지산-119 안전센터
++					465 button 119, Help: 출발지를 119안전센터·소방서에서 고릅니다
++					466 button 출발지를 지도에서 클릭해 지정
++					467 button ×, Help: 출발지 지우기
++					468 text 광주광역시 동구 밤실로30번길 16(지산동)
++					469 checkbox 출발 도로 수정, Value: 0
++					470 text 도로 연결 후보 · 자동 · 밤실로30번길
++				471 button Description: 출발지와 도착지 맞바꾸기, Help: 출발지와 도착지를 맞바꿉니다
++				472 container
++					473 text 도착
++					474 text field (settable) 백서로
++					475 button 119, Help: 도착지를 119안전센터·소방서에서 고릅니다
++					476 button 도착지를 지도에서 클릭해 지정
++					477 button ×, Help: 도착지 지우기
++					478 text 14구간
++					479 checkbox 도착 도로 수정, Value: 0
++					480 text 도로 연결 후보 · 자동 · 백서로
++				481 container 경로 선택
++					482 checkbox 빠른 경로 1.43 km 초록길 0% 노랑·회색 1.43 km 선택해 안내 전환, Value: 0
++						483 text 빠른 경로
++						484 text 1.43 km
++						485 text 초록길 0%
++						486 text 노랑·회색 1.43 km
++						487 text 선택해 안내 전환
++					488 checkbox 안전 경로 1.45 km 초록길 0% 노랑·회색 1.45 km 선택됨, Value: 1
++						489 text 안전 경로
++						490 text 1.45 km
++						491 text 초록길 0%
++						492 text 노랑·회색 1.45 km
++						493 text 선택됨
++				494 text 도로상 경로 1.45 km
++				495 text 39구간
++				496 text 도로 구간 · 거리 기준 · 소요시간 미산출
++				497 text 폭 여유 주의 1
++				498 text 미확인 38
++				499 container
++					500 text 선택 차량: 펌프차 (중형) · 전폭 2.41 m
++					501 text 빠른: 현재 조건으로 허용된 도로의 최단거리.
++					502 text 안전: 거리 × 상태 가중치의 합이 가장 낮은 경로.
++					503 text 사진 AI·도면 폭과 유효한 사람 판단 반영 · 빨강과 사진 근거 미확인 제외.
++					504 text 미확인 구간 포함 · 현장 확인이 필요합니다.
++					505 text 거리·폭 비교이며 회전·실시간 통제·실차 통행은 미검증입니다.
++				506 container
++					507 text 시설 접근 미확인 출발 13 m · 도착 6 m — 장소와 도로 지점 사이 주황 점선은 두 점의 위치 차이이며 주행 경로가 아닙니다. 접근 구간은 거리·시간에서 제외합니다.
++				508 checkbox 노랑 구간 CCTV 판단 폭 여유 주의 1구간 · 사진 연결 1구간, Value: 1
++					509 text 노랑 구간 CCTV 판단
++					510 text 폭 여유 주의 1구간 · 사진 연결 1구간
++				511 container 추천 경로의 CCTV
++					512 heading 추천 경로의 CCTV, Value: 3
++						513 text 추천 경로의 CCTV
++					514 button 전체 경로 보기
++					515 text 출발 → 목적지 순서 · 8개 CCTV
++					516 content list
++						517 checkbox 1번째 CCTV 밤실로 30번길 설치 주소 · 주소 미제공 사진 없음, Help: CCTV 지점 위치로 이동, Value: 0
++							518 container 1번째 CCTV
++								519 text 1
++							520 text 밤실로 30번길
++							521 text 설치 주소 · 주소 미제공
++							522 text 사진 없음
++						523 checkbox 2번째 CCTV 밤실로 설치 주소 · 동구 밤실로 20 사진 없음, Help: 동구 밤실로 20 위치로 이동, Value: 0
++							524 container 2번째 CCTV
++								525 text 2
++							526 text 밤실로
++							527 text 설치 주소 · 동구 밤실로 20
++							528 text 사진 없음
++						529 checkbox 3번째 CCTV 준법로 설치 주소 · 동구 준법로 7-12 사진 없음, Help: 동구 준법로 7-12 위치로 이동, Value: 0
++							530 container 3번째 CCTV
++								531 text 3
++							532 text 준법로
++							533 text 설치 주소 · 동구 준법로 7-12
++							534 text 사진 없음
++						535 checkbox 4번째 CCTV 필문대로 241번길 설치 주소 · 동구 동명로98번길 17 사진 없음, Help: 동구 동명로98번길 17 위치로 이동, Value: 0
++							536 container 4번째 CCTV
++								537 text 4
++							538 text 필문대로 241번길
++							539 text 설치 주소 · 동구 동명로98번길 17
++							540 text 사진 없음
++						541 checkbox 5번째 CCTV 동계천로 설치 주소 · 동구 동계천로 170 사진 없음, Help: 동구 동계천로 170 위치로 이동, Value: 0
++							542 container 5번째 CCTV
++								543 text 5
++							544 text 동계천로
++							545 text 설치 주소 · 동구 동계천로 170
++							546 text 사진 없음
++						547 checkbox 6번째 CCTV 백서로 설치 주소 · 동구 동계천로 162 선택됨 · 사진 2장, Help: 동구 동계천로 162 위치로 이동 · 연결 사진 보기, Value: 1
++							548 container 6번째 CCTV
++								549 text 6
++							550 text 백서로
++							551 text 설치 주소 · 동구 동계천로 162
++							552 text 선택됨 ·
++							553 text 사진 2장
++						554 checkbox 7번째 CCTV 백서로 설치 주소 · 동구 백서로224번길 2 사진 없음, Help: 동구 백서로224번길 2 위치로 이동, Value: 0
++							555 container 7번째 CCTV
++								556 text 7
++							557 text 백서로
++							558 text 설치 주소 · 동구 백서로224번길 2
++							559 text 사진 없음
++						560 checkbox 8번째 CCTV 백서로 설치 주소 · 동구 백서로 219 사진 없음, Help: 동구 백서로 219 위치로 이동, Value: 0
++							561 container 8번째 CCTV
++								562 text 8
++							563 text 백서로
++							564 text 설치 주소 · 동구 백서로 219
++							565 text 사진 없음
++					566 text 경로에서 25m 이내인 CCTV를 사진 유무와 관계없이 표시합니다. 항목을 누르면 실제 CCTV 설치 위치로 이동합니다. 보라색은 사진에 연결된 도로 또는 CCTV 주변 25m 이내의 경로 구간입니다. 실제 촬영 범위는 미확인이며 현장 사진은 실시간 영상이 아닙니다.
++				567 container 두 지점 사이의 직선거리입니다. 도로를 따라간 거리가 아닙니다
++					568 text 직선  1.13 km
++				569 button 비우기
++				570 text 중형펌프차 · 전폭 2.500 m · 원본 폭 통과선 2.800 m · 공통 API 등록 제원 · 팀 시연 기준
++				571 text 공통 API 가상 분석 · 중형펌프차. AI 사진 결과 1구간 · 사진 미확인 1289구간. 서버 미관측·차량 전폭 불일치는 미확인입니다.
++					572 text 전체 도로 · 주변 연결 도로 포함 1290구간 폭 부족 / 차단 0 폭 여유 주의 1 폭 여유 있음 0 미확인 1289
++				573 container 폭 부족 / 차단
++					574 text 폭 부족 / 차단 0
++				575 container 폭 여유 주의
++					576 text 폭 여유 주의 1
++				577 container 폭 여유 있음
++					578 text 폭 여유 있음 0
++				579 container 미확인
++					580 text 미확인 1289
++				581 text 동계천로·백서로 교차로
++				582 text 선택하면 바로 저장됩니다 · 이 탭에서 유지 AI 분석 완료
++				583 text 공개용 가림 처리 원본 · 분석 보기를 선택하면 실제 계산 근거를 표시합니다.
++				584 image 동계천로·백서로 교차로 · ISSUE343 GCTV4-3_0002 현장 촬영 사진
++						585 text 100%
++								586 사진 1 · 동계천로·백서로 교차로 · ISSUE343 GCTV4-3_0001
++								587 (selected) 사진 2 · 동계천로·백서로 교차로 · ISSUE343 GCTV4-3_0002
++				588 text 사진 2 / 2
++				589 text 선택 경로의 폭 여유 주의 구간 1개 · 사진 연결 1개 · 출발 → 목적지 순서
++					590 text 선택하면 바로 저장되고 예상 경로를 다시 계산합니다.
+The focused UI element is 434 button Description: 창 닫기, Help: 창 닫기 (Esc)

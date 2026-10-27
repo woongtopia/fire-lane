@@ -1,0 +1,23 @@
+{
+  "dataset_id": "simulation",
+  "dataset_kind": "simulation",
+  "road_graph_version": "segments-sha256:1d4c0a7b61261b76f0339f082cbd758811c76da09d50aa6429445a69375a43e3",
+  "road_data_url": "/api/v1/road-graph",
+  "vehicle_profiles": [
+    {
+      "id": "vehicle-midsize-pumper-team-v1",
+      "name": "중형펌프차",
+      "input_width_m": 2.5,
+      "width_basis": "unknown",
+      "source_ref": "web/data/vehicle_spec.json(정본 sources.yaml vehicle_spec), 팀 임시값(DECISIONS §317)"
+    }
+  ],
+  "analysis_configs": [
+    {
+      "id": "cfg-segformer-b0-corridor-v1",
+      "algorithm_version": "segformer-b0-corridor-v1",
+      "passage_deduction_m": 0.3,
+      "yellow_upper_m": 0.3
+    }
+  ]
+}

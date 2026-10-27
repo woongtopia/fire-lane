@@ -17,7 +17,7 @@ const fleet = JSON.parse(readFileSync(new URL("../web/data/fleet_vehicles.json",
 const road = (width=2.6) => ({type:"Feature",geometry:{type:"LineString",coordinates:[[126.9,35.1],[126.901,35.1]]},
   properties:{seg_uid:"synthetic-road",road_name:"합성 도로",verdict:"clear",width_min_m:width,length_m:100}});
 
-async function setup(t,{aiEnabled=false,connection="online",judgment=null}={}){
+async function setup(t,{aiEnabled=false,connection="online",judgment=null,photoState=null}={}){
   const dom = new JSDOM('<!doctype html><body><div id="veh"></div></body>',{url:"http://localhost/"});
   const globals = new Map(["window","document","fetch"].map(key => [key,Object.getOwnPropertyDescriptor(globalThis,key)]));
   const previousVehicle = S.vehicle;
@@ -29,7 +29,7 @@ async function setup(t,{aiEnabled=false,connection="online",judgment=null}={}){
   setVehicle("pump-js");
   const vehicles = [];
   let changes = 0;
-  const photoStore = {get:() => ({connection,source:"snapshot",snapshotCapturedAt:"2026-09-29T04:50:48Z",
+  const photoStore = {get:() => photoState || ({connection,source:"snapshot",snapshotCapturedAt:"2026-09-29T04:50:48Z",
     road:null,running:false,pollExpired:false})};
   const manualReview = {setVehicle:vehicle => vehicles.push(vehicle),get:() => judgment};
   const assessment = createVehicleAssessment(() => {changes++;},{photoStore,manualReview,aiEnabled});
@@ -114,8 +114,8 @@ test("기록 결과 출처와 사람의 임시 판단을 원본 폭 비교와 �
   const result = ui.assessment.overview([road()]);
   const evaluated = result.evaluatedFeatures[0].properties;
   assert.equal(evaluated.demo_verdict,"blocked");
-  assert.equal(evaluated.demo_effective_verdict,"unknown");
-  assert.equal(ui.assessment.options().edgePolicy(road().properties,{meters:100}).cost,500);
+  assert.equal(evaluated.demo_effective_verdict,"clear");
+  assert.equal(ui.assessment.options().edgePolicy(road().properties,{meters:100}).cost,100);
   ui.assessment.update(result);
   assert.match(ui.find(".vehicle-assessment-source").textContent,/저장된 AI 분석 결과.*실시간 분석 아님/);
   assert.match(ui.find(".vehicle-assessment-counts").textContent,/임시 판단 1구간 적용/);
@@ -138,4 +138,18 @@ test("차종 UI 재초기화는 비교 패널을 보존하고 종료 후에는 �
   assert.equal(ui.find(".vehicle-assessment"),null);
   ui.assessment.update(ui.assessment.overview([road()]));
   ui.assessment.destroy();
+});
+
+test("공통 API 차량은 catalog 이름·전폭으로 명시 선택하고 GIS 차량 전환에 그 색을 재사용하지 않는다",async t=>{
+  const profile={id:"vehicle-midsize-pumper-team-v1",name:"중형 펌프차 (팀 시연 임시값)",input_width_m:2.5};
+  const ui=await setup(t,{aiEnabled:true,photoState:{connection:"online",source:"shared",dataset:"simulation",statusVehicle:profile,
+    road:{road_status:{observation_state:"current",ai_color:"yellow",raw_free_width_m:3.1,free_width_m:2.8,version:1,analysis_result_id:"new"}}}});
+  assert.equal(S.vehicle.width,2.41);assert.equal(ui.assessment.describe().width,2.5);
+  assert.equal(ui.find(".vehicle-assessment-server").hidden,false);
+  assert.match(ui.find(".vehicle-assessment-basis").textContent,/팀 시연.*2\.500 m/);
+  const first=ui.assessment.overview([road(4)]);
+  assert.equal(first.evaluatedFeatures[0].properties.demo_verdict,"needs_cv");
+  assert.equal(ui.vehicles.at(-1).id,profile.id);
+  ui.select("amb-js");assert.equal(ui.find(".vehicle-assessment-server input").checked,false);
+  assert.equal(ui.assessment.overview([road(4)]).evaluatedFeatures[0].properties.demo_verdict,"unknown");
 });

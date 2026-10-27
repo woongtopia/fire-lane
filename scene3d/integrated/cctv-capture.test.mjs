@@ -18,7 +18,7 @@ assert.ok(start >= 0 && end > start);
 
 async function fixture({ readyError = null, renderError = null, saveError = null, deferredFrame = false,
   folderError = null, deferredFolder = false, deferredAvailability = false, weather = null, virtualEditor = null,
-  timeControls = null, lighting = null, analysisPanel = null, phaseError = null } = {}) {
+  timeControls = null, lighting = null, analysisPanel = null, phaseError = null, initializeAvailability = true } = {}) {
   const button = { disabled: true }, folder = { disabled: true }, status = { textContent: "", dataset: {} };
   const saved = [], opened = [], failures = [], frameFaults=[],frameWeather=[];
   const lightingCameras = [], frameCameras = [], metadataRequests = [];
@@ -26,7 +26,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
   let selection = { siteId: "site-14", directionId: "direction-a", settingsStatus: "TRIAL_NOT_FIELD_VERIFIED",
     config: { position: [1, 2], height_m: 5 }, pose: { position: [1, 5, -2] }, camera: { name: "first" } };
   let placements = [{ id: "obstacle-1", center_m: [3, 4], dimensions_m: { length: 2, width: 2, height: 2 } }];
-  let resolveFrame, resolveFolder, resolveAvailability, renderCalls = 0;
+  let resolveFrame, resolveFolder, resolveAvailability, renderCalls = 0, availabilityCalls = 0;
   const context = {
     $: (id) => ({ "capture-cctv": button, "open-capture-folder": folder, "capture-status": status })[id], failed: false, disposed: false,
     mode: "idle", drag: null, rotatePointerId: null, weatherControls: null, timeControls,
@@ -43,6 +43,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
     buildCaptureMetadata(request) { captureOrder.push('metadata');metadataRequests.push(request); return buildCaptureMetadata(request); },
     createCctvFaultSimulation,
     readCaptureAvailability: async (_, options) => {
+      availabilityCalls++;
       assert.equal(options.requireRoadMask, true);
       assert.equal(options.requireDirectionNames, true);
       if(deferredAvailability)return new Promise(resolve=>{resolveAvailability=()=>resolve({directory:'/tmp/captures'});});
@@ -73,14 +74,16 @@ async function fixture({ readyError = null, renderError = null, saveError = null
     },
     fail(error) { failures.push(error); },
   };
-  runInNewContext(source.slice(start, end) + "\nthis.captureUi=captureUi;this.capture=captureSelectedFrame;this.openFolder=openSelectedFolder;this.faults=faultSimulation;this.syncCapture=syncCaptureButton;this.showInput=showSelectedInputStatus;", context);
+  runInNewContext(source.slice(start, end) + "\nthis.captureUi=captureUi;this.capture=captureSelectedFrame;this.openFolder=openSelectedFolder;this.faults=faultSimulation;this.syncCapture=syncCaptureButton;this.showInput=showSelectedInputStatus;this.checkAvailability=checkCaptureAvailability;", context);
+  // 실제 앱은 장면 초기화·자동 복원 뒤 준비 요청을 시작한다.
+  if (initializeAvailability) void context.checkAvailability();
   await new Promise((resolve) => setImmediate(resolve));
   context.captureUi.selected = true;
   context.captureUi.number = 14;
   context.captureUi.siteId = "site-14";
   context.captureUi.directionId = "direction-a";
   return { button, folder, status, saved, opened, failures, frameFaults, frameWeather, lightingCameras, frameCameras, metadataRequests,phaseUpdates,captureOrder,
-    changeWeather:value=>{weather=value;}, context, renderCalls: () => renderCalls,
+    changeWeather:value=>{weather=value;}, context, renderCalls: () => renderCalls, availabilityCalls:()=>availabilityCalls,
     finishAvailability:()=>resolveAvailability(),
     finishFolder: () => resolveFolder(),
     finishFrame: () => resolveFrame(), change() {
@@ -88,6 +91,19 @@ async function fixture({ readyError = null, renderError = null, saveError = null
       placements = [];
     } };
 }
+
+test("촬영 준비는 장면 복원 뒤 명시적으로 시작하고 준비 전에는 저장하지 않는다", async () => {
+  const f = await fixture({ initializeAvailability: false });
+  assert.equal(f.availabilityCalls(), 0);
+  assert.equal(f.button.disabled, true);
+  await f.context.capture();
+  assert.equal(f.saved.length, 0);
+  await f.context.checkAvailability();
+  assert.equal(f.availabilityCalls(), 1);
+  assert.equal(f.button.disabled, false);
+  await f.context.capture();
+  assert.equal(f.saved.length, 1);
+});
 
 test("capture uses the original camera and placement snapshot while PNG encoding is pending and ignores duplicate clicks", async () => {
   const f = await fixture({ deferredFrame: true });
