@@ -114,8 +114,8 @@ test("기록 결과 출처와 사람의 임시 판단을 원본 폭 비교와 �
   const result = ui.assessment.overview([road()]);
   const evaluated = result.evaluatedFeatures[0].properties;
   assert.equal(evaluated.demo_verdict,"blocked");
-  assert.equal(evaluated.demo_effective_verdict,"unknown");
-  assert.equal(ui.assessment.options().edgePolicy(road().properties,{meters:100}).cost,500);
+  assert.equal(evaluated.demo_effective_verdict,"clear");
+  assert.equal(ui.assessment.options().edgePolicy(road().properties,{meters:100}).cost,100);
   ui.assessment.update(result);
   assert.match(ui.find(".vehicle-assessment-source").textContent,/저장된 AI 분석 결과.*실시간 분석 아님/);
   assert.match(ui.find(".vehicle-assessment-counts").textContent,/임시 판단 1구간 적용/);

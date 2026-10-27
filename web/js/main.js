@@ -12,11 +12,18 @@ import { createPhotoReview } from "./demo/photo-review.js";
 import { createMapAssessment } from "./ui/map-assessment.js";
 import { cctvPhotoAccess } from "./ui/cctv-photo-access.js";
 import { mountTokenForm } from "./api-client.js";
+import { widthEdgePolicy, widthOriginalText } from "./road-assessment/width-policy.js";
 
 const nearbyCctvs = () => ({cctvFeatures:S.DATA.cctv?.features,
   radiusM:CONFIG.markers.find(spec => spec.data === "cctv")?.cover?.radius});
 const sharedPhotoApi = cctvPhotoAccess;
-const manualReview = createPhotoReview({photoStore:roadWidths,getFeatures:() => S.DATA.segRaw || [],fetchImpl:sharedPhotoApi.fetchEvidence});
+const manualReview = createPhotoReview({photoStore:roadWidths,getFeatures:() => S.DATA.segRaw || [],fetchImpl:sharedPhotoApi.fetchEvidence,
+  describeOriginal:(_roadId,vehicle,feature)=>{
+    if(!feature)return "AI 원본: 확인할 결과 없음";
+    const original=widthEdgePolicy(vehicle?.width,{photoStore:roadWidths,vehicleProfileId:vehicle?.id})
+      (feature.properties,{meters:feature.properties.length_m ?? 0}).properties;
+    return widthOriginalText(original);
+  }});
 const photos = createCctvPhotoSupport({analysis:true,autoFocus:true,focusMode:"location",review:manualReview,getCctvIconUrl,
   sharedApi:sharedPhotoApi,onAnalysisChange:event=>{roadWidths.noteAnalysis?.(event);void roadWidths.refreshShared();},
   getNearbyRoads:() => ({features:S.DATA.segRaw,radiusM:nearbyCctvs().radiusM})});
@@ -54,17 +61,20 @@ const evidenceButton=document.getElementById("photo-analysis");
 const updateEvidenceButton=()=>{
   if(evidenceButton)evidenceButton.disabled=!photos.getCatalog().groups.some(group=>group.photos?.length);
 };
-const unsubscribeEvidenceButton=photos.subscribeCatalog(updateEvidenceButton);
-void photos.ready.then(updateEvidenceButton);
-evidenceButton?.addEventListener("click",()=>{
+const openEvidence=()=>{
   const first=photos.getCatalog().groups.find(group=>group.photos?.length);
-  if(first)photos.openSite(first.siteId);
-});
+  if(first) photos.openSite(first.siteId);
+};
+const unsubscribeEvidenceButton=photos.subscribeCatalog(updateEvidenceButton);
+updateEvidenceButton();
+void photos.ready.then(updateEvidenceButton);
+evidenceButton?.addEventListener("click",openEvidence);
 
 window.addEventListener("pagehide", stopRoadWidthsOnPageHide);
 S.map.on("remove", () => {
   unsubscribeSharedPhotos?.();
   unsubscribeEvidenceButton();
+  evidenceButton?.removeEventListener("click",openEvidence);
   roadWidths.stop();
   manualReview.destroy();
   window.removeEventListener("pagehide", stopRoadWidthsOnPageHide);

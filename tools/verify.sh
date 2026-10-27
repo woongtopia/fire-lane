@@ -159,7 +159,7 @@ else
 fi
 
 # CI와 같은 실제 경로·패널·Windows 도구 회귀를 실행한다.
-step "출발·도착 경로 및 패널 회귀" node --test tests/web_route.test.mjs tests/web_route_connection.test.mjs tests/web_route_junctions.test.mjs tests/web_route_photos.test.mjs tests/web_od_state.test.mjs tests/web_apartment_candidates.test.mjs tests/web_building_places.test.mjs tests/web_places.test.mjs tests/web_route_choices.test.mjs tests/web_route_layering.test.mjs tests/web_segment_layering.test.mjs tests/web_tools.test.mjs tests/web_toggles.test.mjs tests/web_cctv_photos.test.mjs tests/web_cctv_photo_support.test.mjs tests/web_photo_road.test.mjs tests/web_photo_zoom.test.mjs tests/web_marker_photos.test.mjs tests/web_ai_routing.test.mjs tests/web_fleet_vehicles.test.mjs
+step "출발·도착 경로 및 패널 회귀" node --test tests/web_route.test.mjs tests/web_route_connection.test.mjs tests/web_route_junctions.test.mjs tests/web_route_photos.test.mjs tests/web_od_state.test.mjs tests/web_apartment_candidates.test.mjs tests/web_building_places.test.mjs tests/web_places.test.mjs tests/web_route_choices.test.mjs tests/web_route_layering.test.mjs tests/web_map_startup.test.mjs tests/web_segment_layering.test.mjs tests/web_tools.test.mjs tests/web_toggles.test.mjs tests/web_cctv_photos.test.mjs tests/web_cctv_photo_support.test.mjs tests/web_photo_road.test.mjs tests/web_photo_zoom.test.mjs tests/web_marker_photos.test.mjs tests/web_ai_routing.test.mjs tests/web_fleet_vehicles.test.mjs
 
 step "공통 API 호출 도우미 회귀" node --test tests/web_api_client.test.mjs
 

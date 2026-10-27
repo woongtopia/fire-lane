@@ -34,7 +34,7 @@ async function setup(t,{beforeInit=null,routePhotos=null,routeOptions=() => ({})
       return noop;
     },
   });
-  const sources = new Map(), events = new Map(), frames = [], layers = new Map(), jumps = [];
+  const sources = new Map(), events = new Map(), frames = [], layers = new Map(), jumps = [], flights = [];
   S.map = {
     getCanvasContainer:() => w.document.getElementById("canvas"),
     project:([lng,lat]) => ({x:(lng-126.91)*10000,y:(35.16-lat)*10000}),
@@ -53,7 +53,7 @@ async function setup(t,{beforeInit=null,routePhotos=null,routeOptions=() => ({})
     },
     getCenter:() => [126.92, 35.15], getPitch:() => 12, getBearing:() => 8,
     jumpTo:camera => jumps.push(camera), resize:noop,
-    getZoom:() => 17, flyTo:noop, fitBounds:(bounds, options) => frames.push({ bounds, options }),
+    getZoom:() => 17, flyTo:options => flights.push(options), fitBounds:(bounds, options) => frames.push({ bounds, options }),
     on:(event, layerOrCallback, callback) => events.set(callback ? `${event}:${layerOrCallback}` : event, callback || layerOrCallback),
     fire:(event) => events.get(event)?.(),
     off:(event, cb) => {if(events.get(event) === cb) events.delete(event);},
@@ -83,7 +83,8 @@ async function setup(t,{beforeInit=null,routePhotos=null,routeOptions=() => ({})
   const mapClick = (c = [126.93, 35.16]) => events.get("click")({
     lngLat:{ lng:c[0], lat:c[1] }, point:{ x:100, y:100 },
   });
-  return { w, find, input, mapClick, sources, frames, layers, jumps, remove, routing,
+  return { w, find, input, mapClick, sources, frames, layers, jumps, flights, remove, routing,
+    reinitialize:()=>initOD({routePhotos,routeOptions}),
     layerEvent:(event,layer,feature) => events.get(`${event}:${layer}`)?.({features:[feature],point:{x:30,y:30}}) };
 }
 
@@ -201,6 +202,46 @@ function chooseShop({ find, input }, role = "to", query = "동명"){
   input(role, query);
   find(`.od-field.${role} .od-row`).click();
 }
+
+test("최초 출발지는 실제 본서 동부소방서이며 검색 변경과 명시적 비우기는 재초기화해도 보존한다",async t=>{
+  const stations=JSON.parse(readFileSync(new URL("../web/data/stations.geojson",import.meta.url),"utf8"));
+  const headquarters=stations.features.find(feature=>feature.properties.kind==="station"
+    && feature.properties["소방서 및 안전센터명"]==="동부소방서");
+  const ui=await setup(t,{beforeInit:()=>{S.DATA.sta=stations;}});
+  assert.equal(S.od.from.name,"동부소방서");
+  assert.equal(S.od.from.src,"station");
+  assert.deepEqual(S.od.from.c,headquarters.geometry.coordinates);
+  assert.equal(S.od.from.sub,headquarters.properties["주소"]);
+  assert.equal(S.od.to,null);
+  assert.equal(ui.find('.od-in[data-role="from"]').value,"동부소방서");
+  assert.deepEqual(ui.sources.get("od").data.features[0].geometry.coordinates,headquarters.geometry.coordinates);
+  assert.equal(ui.frames.length+ui.flights.length+ui.jumps.length,0,"기본 출발지 지정은 지도 시야를 움직이지 않는다");
+  chooseShop(ui,"from","커피");
+  const selected=structuredClone(S.od.from);ui.reinitialize();
+  assert.deepEqual(S.od.from,selected,"기존 사용자 출발지를 동부소방서로 덮지 않는다");
+  ui.find('[data-act="clear"][data-role="from"]').click();ui.reinitialize();
+  assert.equal(S.od.from,null,"처음의 기본값을 사용자가 비운 뒤 자동 복원하지 않는다");
+});
+
+test("출발·도착 검색과119·지도 지정은 선택과 경로만 갱신하고 카메라 시야를 보존한다",async t=>{
+  const ui=await setup(t);await roadFixture();
+  const camera=()=>({center:S.map.getCenter(),zoom:S.map.getZoom(),bearing:S.map.getBearing(),pitch:S.map.getPitch()});
+  const before=camera();
+  for(const role of ["from","to"]){
+    chooseShop(ui,role,role==="from" ? "커피" : "동명");
+    assert.equal(S.od[role].src,"search");
+    chooseStation(ui.find,role);assert.equal(S.od[role].src,"station");
+    const input=ui.input(role,"동명");
+    input.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+    assert.equal(S.od[role].name,"동명펍");
+    ui.find(`[data-act="pick"][data-role="${role}"]`).click();ui.mapClick([126.92,35.15]);
+    assert.equal(S.od[role].src,"map");
+  }
+  assert.deepEqual(camera(),before);
+  assert.equal(ui.frames.length+ui.flights.length+ui.jumps.length,0,"선택 이벤트는 flyTo·fitBounds·jumpTo를 호출하지 않는다");
+  assert.equal(ui.sources.get("od").data.features.length,2,"양끝 핀은 갱신한다");
+  assert.ok(ui.find(".od-route"),"경로 결과는 계속 표시한다");
+});
 
 test("긴 아파트 검색 이름은 동 번호를 따로 표시하고 선택한 동의 원이름·접근점을 유지한다", async t => {
   const prefix = "그랜드센트럴아파트";
@@ -354,6 +395,46 @@ async function assessmentRouteFixture(){
   routeChoiceCctvs();
 }
 
+test("공유 API 경로 설명은 계산 차량을 표시하고 후보 전환·재계산·일반 차량 복귀를 따른다",async t=>{
+  const {createMapAssessment} = await import("../web/js/ui/map-assessment.js");
+  const previousVehicle = S.vehicle;
+  t.after(()=>{S.vehicle=previousVehicle;});
+  S.vehicle={id:"gis-pumper",label:"GIS 중형펌프차",width:2.41};
+  const profile={id:"vehicle-midsize-pumper-team-v1",name:"서버 중형펌프차",input_width_m:2.5};
+  const photoStore={subscribe:()=>()=>{},get:()=>({source:"shared",connection:"online",
+    dataset:"simulation",statusVehicle:profile,road:{road_status:{observation_state:"current",
+      ai_color:"green",raw_free_width_m:4.3,free_width_m:4,version:1,analysis_result_id:"synthetic-analysis"}}})};
+  let assessment,optionReads=0;
+  const ui=await setup(t,{routeOptions:()=>{optionReads++;return assessment?.options() || {};}});
+  const legend=ui.w.document.createElement("div");legend.id="legend";
+  ui.w.document.body.append(legend);
+  await assessmentRouteFixture();
+  assessment=createMapAssessment({photoStore,onRouteChange:()=>ui.routing.refresh()});
+  t.after(()=>assessment.destroy());
+  chooseStation(ui.find);chooseShop(ui);
+  const basis=()=>ui.find(".od-rt-basis").textContent;
+  const routeWidth=()=>ui.sources.get("od-route").data.features[0].properties.demo_vehicle_width_m;
+  assert.match(basis(),/선택 차량: 서버 중형펌프차 · 전폭 2\.5 m/);
+  assert.doesNotMatch(basis(),/GIS 중형펌프차|2\.41/);
+  assert.equal(routeWidth(),2.5);assert.equal(S.vehicle.width,2.41);
+  const reads=optionReads;
+  profile.name="갱신된 서버 차량";profile.input_width_m=2.6;
+  ui.find('[data-route-policy="safe"]').click();
+  assert.equal(optionReads,reads,"후보 전환은 계산에 사용한 차량 설명을 유지한다");
+  assert.match(basis(),/서버 중형펌프차 · 전폭 2\.5 m/);
+  assert.equal(routeWidth(),2.5);
+  ui.routing.refresh();
+  assert.match(basis(),/갱신된 서버 차량 · 전폭 2\.6 m/);
+  assert.equal(routeWidth(),2.6);
+  const ai=ui.find(".vehicle-assessment-ai input");ai.checked=false;
+  ai.dispatchEvent(new ui.w.Event("change"));
+  assert.match(basis(),/GIS 중형펌프차 · 전폭 2\.41 m/);
+  assert.equal(routeWidth(),2.41);
+  assert.doesNotMatch(basis(),/서버 차량|서버 중형펌프차/);
+  ui.find('[data-act="clear"][data-role="to"]').click();
+  assert.equal(ui.find(".od-rt-basis"),null);
+});
+
 test("기본 GIS는 차량 폭 갱신 뒤 안전 선택을 유지하며 새 비교색·거리·CCTV를 카메라 이동 없이 표시한다",async t=>{
   const {widthEdgePolicy} = await import("../web/js/road-assessment/width-policy.js");
   let width = 2.5;
@@ -375,6 +456,7 @@ test("기본 GIS는 차량 폭 갱신 뒤 안전 선택을 유지하며 새 비�
   assert.match(ui.find('[data-route-policy="safe"]').textContent,/80 m[\s\S]*초록길 100%[\s\S]*노랑·회색 0 m/);
   assert.match(ui.find(".od-rt-top").textContent,/80 m/);
   assert.match(ui.find(".od-rt-vd").textContent,/폭 여유 있음 1/);
+  assert.match(ui.find(".od-rt-basis").textContent,/선택 차량: 제원 미확인 · 전폭 미확인 m/);
   assert.doesNotMatch(ui.find(".od-rt-basis").textContent,/사진 AI|사진 근거 미확인/);
   assert.deepEqual(routeCctvIds(ui),["fast-first","fast-later"]);
   assert.deepEqual(cctv.calls.at(-1).features,features);
@@ -927,6 +1009,8 @@ test("진입 제한 골목의 연결 입구까지 자동 경로를 표시하며 
   assert.equal(S.od.to.roadC, undefined);
   assert.deepEqual(ui.sources.get("od").data.features[1].geometry.coordinates, S.od.to.c);
   // 자동 입구는 원래 시설 두 점보다 남쪽이다. 시설과 도로 지점을 모두 화면에 넣는다.
+  assert.equal(ui.frames.length,0,"장소 선택만으로 연결 입구를 향해 지도를 옮기지 않는다");
+  ui.routing.refresh({frame:true});
   assert.deepEqual(ui.frames.at(-1).bounds, [[126.92, 35.14996], [126.9208, 35.1501]]);
 });
 
@@ -1115,7 +1199,7 @@ for(const action of ["clear", "reset"]){
   });
 }
 
-test("좁은 창은 위쪽 패널을 제외한 지도 영역에 시설과 도로 지점을 맞춘다", async t => {
+test("명시적으로 요청한 지도 맞춤은 좁은 창의 위쪽 패널을 제외하고 시설과 도로 지점을 표시한다", async t => {
   const ui = await setup(t);
   await roadFixture();
   const panel = document.createElement("aside");
@@ -1125,10 +1209,13 @@ test("좁은 창은 위쪽 패널을 제외한 지도 영역에 시설과 도로
   S.map.getContainer = () => ({ getBoundingClientRect:() => ({ width:500, height:900, top:0, bottom:900, left:0, right:500 }) });
   chooseStation(ui.find);
   chooseShop(ui);
+  assert.equal(ui.frames.length,0,"좁은 창에서도 장소 선택은 지도 시야를 보존한다");
+  ui.routing.refresh({frame:true});
   assert.deepEqual(ui.frames.at(-1).options.padding, {top:424, bottom:24, left:24, right:24});
   assert.equal(ui.frames.at(-1).options.pitch, 0, "좁은 지도 영역은 기울기 없이 양끝을 보여준다");
   S.map.getContainer = () => ({ getBoundingClientRect:() => ({ width:500, height:500, top:400, bottom:900, left:0, right:500 }) });
   chooseShop(ui);
+  ui.routing.refresh({frame:true});
   assert.deepEqual(ui.frames.at(-1).options.padding, {top:24, bottom:24, left:24, right:24},
     "지도가 패널 아래로 분리되면 패널 높이를 두 번 더하지 않는다");
 });
@@ -1204,4 +1291,45 @@ test("미확인 상태와 폭 누락을 구분하고 CCTV 허용 가정도 폭 �
   const noVehicle = widthEdgePolicy(null)({width_min_m:4,verdict:"clear"},{meters:100});
   assert.equal(noVehicle.cost,null);
   assert.equal(noVehicle.properties.demo_verdict,"unknown");
+});
+
+test("도착(신고 지점)을 넣으면 발생 시간을 남기고, 같은 곳 재선택은 유지, 다른 곳·비우기는 바꾼다", async t => {
+  const ui = await setup(t);
+  assert.equal(S.od.incidentAt, null, "도착지가 없으면 발생 시간도 없다");
+  const before = Date.now();
+  chooseShop(ui, "to", "동명");
+  assert.ok(S.od.incidentAt >= before && S.od.incidentAt <= Date.now(), "도착지를 넣은 시각을 남긴다");
+  // 과거에 넣은 사건처럼 꾸며 두고 같은 곳을 다시 고르면 처음 시각을 지킨다.
+  S.od.incidentAt = 1000;
+  chooseShop(ui, "to", "동명");
+  assert.equal(S.od.incidentAt, 1000, "같은 장소 재선택은 새 사건이 아니다");
+  chooseShop(ui, "to", "커피");
+  assert.ok(S.od.incidentAt >= before, "다른 장소는 새 사건으로 본다");
+  S.od.incidentAt = 1000;
+  chooseStation(ui.find, "from");
+  assert.equal(S.od.incidentAt, 1000, "출발지 변경은 발생 시간을 건드리지 않는다");
+  ui.find('[data-act="swap"]').click();
+  assert.equal(S.od.to.src, "station");
+  assert.ok(S.od.incidentAt !== 1000 && S.od.incidentAt >= before, "맞바꾸기로 도착지가 바뀌면 시각도 바뀐다");
+  ui.find('[data-act="clear"][data-role="to"]').click();
+  assert.equal(S.od.to, null);
+  assert.equal(S.od.incidentAt, null, "도착지를 비우면 시각도 비운다");
+  chooseShop(ui, "to", "동명");
+  assert.ok(S.od.incidentAt != null);
+  ui.find('[data-act="reset"]').click();
+  assert.equal(S.od.incidentAt, null, "전체 비우기도 시각을 지운다");
+});
+
+test("시계에서 직접 넣은 사건 시각은 도착지를 바꿔도 유지하고 비우면 지운다", async t => {
+  const ui = await setup(t);
+  chooseShop(ui, "to", "동명");
+  S.od.incidentAt = 1000; S.od.incidentManual = true;
+  chooseShop(ui, "to", "커피");
+  assert.equal(S.od.incidentAt, 1000, "직접 입력한 시각은 다른 장소를 골라도 유지한다");
+  assert.equal(S.od.incidentManual, true);
+  ui.find('[data-act="clear"][data-role="to"]').click();
+  assert.equal(S.od.incidentAt, null);
+  assert.equal(S.od.incidentManual, false, "도착지를 비우면 직접 입력 표시도 지운다");
+  chooseShop(ui, "to", "동명");
+  assert.notEqual(S.od.incidentAt, 1000, "비운 뒤 다시 넣으면 자동 시각이다");
 });

@@ -38,6 +38,7 @@ import { buildVerdictLegend } from "./ui/legend.js";
 import { renderStats } from "./ui/stats.js";
 import { syncCctv } from "./ui/theme.js";
 import { buildToggleRows, bindToggles } from "./ui/toggles.js";
+import { initClock } from "./ui/clock.js";
 
 /* 기본 GIS와 데모가 공유하는 지도 초기화. 화면별 확장만 인자로 받는다. */
 export async function startMap({initOD=initDefaultOD, onMapReady=()=>{}, onMarkerClick, apartmentCandidates=true}={}){
@@ -55,7 +56,9 @@ export async function startMap({initOD=initDefaultOD, onMapReady=()=>{}, onMarke
   S.DATA.apartments = apartments;
   S.SEG = D.segments;
 
-  map.on("load", () => {
+  /* 업무 레이어는 스타일이 준비되면 한 번 추가한다. 외부 배경 타일의
+     지연·실패로 map의 전체 load가 오지 않아도 CCTV·도로·UI는 사용할 수 있다. */
+  map.once("style.load", () => {
     addMask(apartments?.mask || D.mask);
     addHydrantPulse(D.hyd);
     addBoundary(D.boundary);
@@ -96,4 +99,7 @@ export async function startMap({initOD=initDefaultOD, onMapReady=()=>{}, onMarke
 
   buildToggleRows();                  // ← bindToggles 보다 먼저
   bindToggles();
+  /* 지도 우상단 시계(현재 시간·사건 입력). 지도가 없어도 그린다. */
+  const clock = initClock();
+  if(clock) map.on("remove", () => clock.stop());
 }

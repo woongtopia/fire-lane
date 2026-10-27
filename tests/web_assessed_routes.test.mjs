@@ -132,20 +132,20 @@ test("AI 서버·연결 사진 미완료는 이전 발행 비용이나 도면 �
   }
 });
 
-test("사람 판단의 최종 판정·회색 비용을 집계하고 철회 뒤 원본 폭 부족을 다시 적용한다", async () => {
+test("사람 판단의 최종 초록·가중치 1 비용을 집계하고 철회 뒤 원본 폭 부족을 다시 적용한다", async () => {
   const router = await setup([line("road",[point(0),point(100)],100,2,"blocked")],
     {road:{passable:0,cost:null}});
   let judgment = {decision:"passable",reason:"사진 확인",id:"review-1"};
   const options = {edgePolicy:widthEdgePolicy(2.5,{manualReview:{get:()=>judgment}})};
   const from = place(point(10)), to = place(point(90));
   const result = router.computeRouteChoices(from,to,options);
-  assert.equal(result.fast.ok,true); close(result.fast.cost,80); close(result.safe.cost,400);
+  assert.equal(result.fast.ok,true); close(result.fast.cost,80); close(result.safe.cost,80);
   for(const route of [result.fast,result.safe]){
-    assert.deepEqual(route.verdicts,{clear:0,needs_cv:0,unknown:1,blocked:0});
-    close(route.verdictMeters.unknown,80);
+    assert.deepEqual(route.verdicts,{clear:1,needs_cv:0,unknown:0,blocked:0});
+    close(route.verdictMeters.clear,80);
     assert.equal(route.features[0].properties.verdict,"blocked");
     assert.equal(route.features[0].properties.demo_verdict,"blocked");
-    assert.equal(route.features[0].properties.demo_effective_verdict,"unknown");
+    assert.equal(route.features[0].properties.demo_effective_verdict,"clear");
   }
   judgment = {decision:"impassable",reason:"장애물 확인",id:"review-2"};
   assert.equal(router.computeRouteChoices(from,to,options).safe.code,"blocked_endpoint");
@@ -184,7 +184,7 @@ test("아파트 접속용 공공도로 분할은 부모의 AI 미완료와 사�
   let result = router.computeRouteChoices(place(point(0)),target,options);
   assert.equal(result.fast.ok,false);assert.equal(result.safe.ok,false);
   assert.equal(result.fast.code,"missing_cost");
-  assert.deepEqual(requested,["public","public"],"split ID를 사진 미등록으로 처리하지 않는다");
+  assert.deepEqual([...new Set(requested)],["public"],"조회 횟수와 무관하게 분할 ID 대신 부모의 사진 근거만 조회한다");
   const split = result.evaluatedFeatures.find(f=>f.properties.seg_uid === "split-1");
   assert.equal(split.properties.demo_width_source,"photo_unavailable");
   assert.equal(split.properties.demo_effective_verdict,"unknown");
@@ -197,7 +197,7 @@ test("아파트 접속용 공공도로 분할은 부모의 AI 미완료와 사�
   judgment = {decision:"passable",reason:"공공도로 사진 확인",id:"review-2"};
   result = router.computeRouteChoices(place(point(0)),target,options);
   assert.deepEqual(ids(result.safe),["split-1","internal"]);
-  close(result.safe.cost,450);close(result.safe.verdictMeters.unknown,90);
+  close(result.safe.cost,250);close(result.safe.verdictMeters.unknown,40);close(result.safe.verdictMeters.clear,50);
   assert.equal(result.safe.features[0].properties.parent_seg_uid,"public");
   assert.equal(result.safe.features[0].properties.demo_manual_decision,"passable");
   judgment = null;

@@ -44,6 +44,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   let basePhotoGroups=[],baseRoadLinks=null,basePhotosLoaded=false,sharedGeneration=0;
   let sharedDataset=sharedApi?.connection ? null : "real",sharedCatalogReady=false;
   let sharedCatalogStatus=sharedApi?.connection ? "loading" : null,refreshingShared=false;
+  let reviewPhotosKey=null,reviewLinksKey=null;
   const sharedPhotos=new Map(),extraSites=new Map(),sharedLoads=new Map(),loadedSites=new Set();
   const sharedRevisions=new Map();
   const catalogListeners = new Set(), selectionListeners = new Set();
@@ -153,7 +154,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
       address:feature.properties.소재지도로명주소 || "",coordinates:feature.geometry.coordinates,photos:[]};
   }
 
-  function rebuildShared(options={}){
+  function rebuildShared({recheckEvidence=false,...options}={}){
     if(destroyed)return;
     const groups=new Map(basePhotoGroups.map(group=>[group.siteId,{...group,photos:sharedDataset==="real" ? [...group.photos] : []}]));
     for(const [siteId,group] of extraSites)if(!groups.has(siteId))groups.set(siteId,{...group,photos:[]});
@@ -174,8 +175,17 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     photoGroups=[...groups.values()];
     roadLinks=new Map(sharedDataset==="real" ? baseRoadLinks || [] : []);
     for(const photos of sharedPhotos.values())for(const photo of photos)roadLinks.set(photo.url,photo.roadId);
-    review?.setPhotos?.(photoGroups);
-    review?.setRoadLinks?.([...roadLinks].filter(([,id])=>id).map(([photo_url,road_id])=>({photo_url,road_id,mapping_status:"candidate"})));
+    // 같은 목록의 주기 조회로 SHA 검증을 비우면 저장된 불가 판단이 잠시
+    // 빠지고 경로가 왕복한다. 실제 내용 변경과 명시적인 초기화만 다시 검증한다.
+    const photosKey=JSON.stringify(photoGroups.flatMap(group=>group.photos));
+    const linksKey=JSON.stringify([...roadLinks]);
+    if(recheckEvidence || photosKey!==reviewPhotosKey){
+      reviewPhotosKey=photosKey;review?.setPhotos?.(photoGroups);
+    }
+    if(recheckEvidence || linksKey!==reviewLinksKey){
+      reviewLinksKey=linksKey;
+      review?.setRoadLinks?.([...roadLinks].filter(([,id])=>id).map(([photo_url,road_id])=>({photo_url,road_id,mapping_status:"candidate"})));
+    }
     viewer?.updateGroups(photoGroups,options);
     currentPhoto=viewer?.getSelection().photo ?? null;
     syncPhotoRoad();notifyCatalog();
@@ -222,7 +232,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     const epoch=reset ? ++sharedGeneration : sharedGeneration;
     if(reset){
       sharedPhotos.clear();loadedSites.clear();sharedLoads.clear();sharedRevisions.clear();
-      sharedCatalogReady=false;sharedCatalogStatus="loading";sharedDataset=null;viewer?.close();rebuildShared();
+      sharedCatalogReady=false;sharedCatalogStatus="loading";sharedDataset=null;viewer?.close();rebuildShared({recheckEvidence:true});
     }
     refreshingShared=true;
     try {
@@ -346,8 +356,8 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
           ? null : link.road_id);
       }
       baseRoadLinks=new Map(roadLinks);
-      review?.setRoadLinks?.(data.associations);
       if(sharedApi)rebuildShared();
+      else review?.setRoadLinks?.(data.associations);
     } catch(error) {
       if(destroyed) return;
       roadLoadFailed = true;
