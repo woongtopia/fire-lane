@@ -62,6 +62,7 @@ function setup(t,page="index.html"){
     setPaintProperty:(id,key,value) => {layers.get(id).paint[key]=value;},
     setFilter:(id,value) => {layers.get(id).filter=value;},
     on:(event,callback) => events.set(event,callback),
+    once:(event,callback) => events.set(event,callback),
     fire:(event,data) => events.get(event)?.(data),
     getCenter:() => ({lng:126.92,lat:35.15}), getZoom:() => 16,
     getPitch:() => 30, getBearing:() => -18, easeTo:value => cameraChanges.push(value),
@@ -70,7 +71,7 @@ function setup(t,page="index.html"){
   addMask(maskData);
   // 건물의 실제 paint 설정을 확인하며 이 검사에서는 형상 렌더링을 하지 않는다.
   addBuildings({type:"FeatureCollection",features:[]});
-  addCoverage(); buildToggleRows(); bindToggles(); events.get("load")();
+  addCoverage(); buildToggleRows(); bindToggles(); events.get("style.load")();
   t.after(() => {
     dom.window.close();
     assert.deepEqual(eventErrors,[],"토글 이벤트 중 브라우저 오류가 없어야 한다");

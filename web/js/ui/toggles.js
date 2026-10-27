@@ -80,10 +80,10 @@ export function bindToggles(){
   initVehicleSelect();
 
   /* 표지판 초기 상태(일반 = CCTV, 출동 = CCTV + 소화전).
-     ★ main.js 의 map.on("load") 가 먼저 등록돼 있으므로 addSigns() 다음에
+     ★ app.js 의 style.load 초기화가 먼저 등록돼 있으므로 addSigns() 다음에
        실행된다. 등록 순서가 곧 실행 순서다. 이 줄을 위로 옮기면 아직 없는
        레이어를 건드려 아무 일도 안 일어난다. */
-  map.on("load", syncFacilitySigns);
+  map.once("style.load", syncFacilitySigns);
 /* 토글 */
 document.querySelectorAll(".row").forEach(r => r.onclick = () => {
   const t = r.dataset.t, tg = r.querySelector(".tg");

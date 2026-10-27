@@ -35,6 +35,7 @@ import { searchPlaces } from "./places.js";
 import { computeRouteChoices, showRoute, clearRoute, projectRoadPoint } from "./route.js";
 import { makeOdPinImage, OD_PIN_W, OD_PIN_H } from "../icons/odpin.js";
 import { apartmentPlaces } from "../apartment-candidates.js";
+import { refreshClock } from "./clock.js";
 
 /* 색. 출발은 **흰 면에 파란 글자**, 도착은 **파란 면에 흰 글자**다.
    ★ 2026-09-15 ①. 빨강을 버렸다. 붉은 핀은 소화전 마커(빨강 104개)
@@ -58,7 +59,11 @@ const EMPTY = { type:"FeatureCollection", features:[] };
 
 /* c는 원래 장소, roadC는 사용자가 별도로 지정한 도로 지점이다.
    picking의 역할은 기존 지도 이벤트에서도 읽으므로 문자열로 유지한다. */
-const OD = { from:null, to:null, picking:null, pickMode:null };
+const OD = { from:null, to:null, picking:null, pickMode:null,
+  /* 도착(신고 지점)을 입력한 시각(ms). 지도 우상단 시계(ui/clock.js)가 「발생 시간」으로
+     보여 준다. 실제 신고 접수 기관 연동이 아니라 이 화면에 도착지를 넣은 시각이다.
+     incidentManual 은 시계에서 직접 고친 시각이라는 표시다 — 도착지를 바꿔도 덮지 않는다. */
+  incidentAt:null, incidentManual:false };
 S.od = OD;
 
 let HOST = null;        // #od. 안쪽 요소는 전부 여기서 찾는다
@@ -263,6 +268,7 @@ function routeHTML(){
         <b>도로상 경로 없음</b><span>${esc(ROUTE.reason)}</span></div>${accessHTML()}`;
 
   const v = ROUTE.verdicts;
+  const vehicle = ROUTE_CHOICES?.vehicle;
   const aiActive = ROUTE_CHOICES?.evaluatedFeatures?.some(f => f.properties.demo_ai_enabled);
   const entrances = ROUTE.access?.filter(a => a.selection === "entrance") || [];
   const title = entrances.some(a => a.role === "to") ? "골목 입구까지 경로"
@@ -284,7 +290,7 @@ function routeHTML(){
       ${ROUTE.apartmentSegCount ? `<div class="od-access-warning" role="status"><b>아파트 내부 통로 후보 포함</b>
         <span>${metersText(ROUTE.apartmentMeters)} · 폭·차량 통행 미확인</span>
         <span>도면·항공사진의 통로 연결로 동 접근 지점까지 안내합니다.</span></div>` : ""}
-      <div class="od-rt-basis">${ROUTE.assessmentActive ? `선택 차량: ${esc(S.vehicle?.label || "제원 미확인")} · 전폭 ${S.vehicle?.width ?? "미확인"} m<br>
+      <div class="od-rt-basis">${ROUTE.assessmentActive ? `선택 차량: ${esc(vehicle?.label || "제원 미확인")} · 전폭 ${vehicle?.width ?? "미확인"} m<br>
         빠른: 현재 조건으로 허용된 도로의 최단거리.<br>
         안전: 거리 × 상태 가중치의 합이 가장 낮은 경로.<br>
         ${aiActive ? "사진 AI·도면 폭과 유효한 사람 판단 반영 · 빨강과 사진 근거 미확인 제외."
@@ -414,8 +420,25 @@ function toggleStations(key){
 /* ── 지정 ────────────────────────────────────────────────────
    지정·해제·맞바꾸기가 전부 이 함수를 지난다. 지도·경로·패널을 각각
    갱신하는 경로를 여러 개 두면 한쪽만 갱신된 상태가 생긴다. */
+/* 같은 장소를 다시 고르거나 도로 지점만 정정하면 입력 시각을 유지한다.
+   다른 장소로 바꾸면 새 사건으로 본다. 비우면 시각도 비운다.
+   시계에서 직접 넣은 시각(manual)은 도착지가 있는 한 그대로 둔다. */
+function incidentAtFor(prev, next, current, manual = false){
+  if(!next) return null;
+  if(manual && current != null) return current;
+  const same = prev && prev.name === next.name &&
+    prev.c?.[0] === next.c?.[0] && prev.c?.[1] === next.c?.[1];
+  return same && current != null ? current : Date.now();
+}
+function noteIncident(prev, next){
+  OD.incidentAt = incidentAtFor(prev, next, OD.incidentAt, OD.incidentManual);
+  if(OD.incidentAt == null) OD.incidentManual = false;
+}
+
 function setPoint(key, pt){
+  if(key === "to") noteIncident(OD.to, pt);
   OD[key] = pt;
+  refreshClock();
   /* 선택이 바뀌면 어느 칸이든 대기를 끝내 이전 모드의 클릭을 남기지 않는다. */
   if(OD.picking) endPick();
   closeDrop();
@@ -429,7 +452,10 @@ function setPoint(key, pt){
 function recompute(){
   ROUTE_CHOICES = null;
   if(OD.from && OD.to){
-    ROUTE_CHOICES = computeRouteChoices(OD.from, OD.to, ROUTE_OPTIONS());
+    const options = ROUTE_OPTIONS();
+    // 경로를 계산한 차량 설명을 보관해 후보 전환 때도 같은 기준을 표시한다.
+    ROUTE_CHOICES = {...computeRouteChoices(OD.from, OD.to, options),
+      vehicle:options.vehicle ? {...options.vehicle} : null};
     ROUTE = ROUTE_CHOICES[ROUTE_POLICY];
     showRoute(ROUTE);
   } else { ROUTE = null; clearRoute(); }
@@ -517,13 +543,16 @@ function frameBoth({overview=false}={}){
 
 function swap(){
   const from = OD.to, to = OD.from;
+  noteIncident(OD.to, to);
   OD.from = from; OD.to = to;
+  refreshClock();
   endPick(); closeDrop();
   redraw(); recompute(); render();
 }
 
 function reset(){
-  OD.from = OD.to = null; ROUTE = null; ROUTE_CHOICES = null; ROUTE_POLICY = "fast";
+  OD.from = OD.to = null; OD.incidentAt = null; OD.incidentManual = false; ROUTE = null; ROUTE_CHOICES = null; ROUTE_POLICY = "fast";
+  refreshClock();
   endPick(); closeDrop(); redraw(); clearRoute(); syncRoutePhotos(); render();
 }
 

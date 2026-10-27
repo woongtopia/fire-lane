@@ -58,18 +58,22 @@ if(sharedPhotoApi.connection)void sharedPhotoApi.connection().then(settings=>{
   return photos.ready.then(()=>photos.refreshSharedPhotos());
 }).catch(()=>{}); // 사진창·폭 상태가 연결 실패를 표시하며 지도 부팅은 계속한다.
 const evidenceButton=document.getElementById("photo-analysis");
-void photos.ready.then(()=>{
-  if(!evidenceButton) return;
-  evidenceButton.disabled=!photos.getCatalog().groups.some(group=>group.photos?.length);
-  evidenceButton.addEventListener("click",()=>{
-    const first=photos.getCatalog().groups.find(group=>group.photos?.length);
-    if(first) photos.openSite(first.siteId);
-  });
-});
+const syncEvidenceButton=()=>{
+  if(evidenceButton)evidenceButton.disabled=!photos.getCatalog().groups.some(group=>group.photos?.length);
+};
+const openEvidence=()=>{
+  const first=photos.getCatalog().groups.find(group=>group.photos?.length);
+  if(first) photos.openSite(first.siteId);
+};
+const unsubscribeEvidenceButton=photos.subscribeCatalog(syncEvidenceButton);
+syncEvidenceButton();
+evidenceButton?.addEventListener("click",openEvidence);
 
 window.addEventListener("pagehide", stopRoadWidthsOnPageHide);
 S.map.on("remove", () => {
   unsubscribeSharedPhotos?.();
+  unsubscribeEvidenceButton();
+  evidenceButton?.removeEventListener("click",openEvidence);
   roadWidths.stop();
   manualReview.destroy();
   window.removeEventListener("pagehide", stopRoadWidthsOnPageHide);

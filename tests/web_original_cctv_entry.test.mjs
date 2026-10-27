@@ -15,7 +15,8 @@ test("기본 지도는 방향·기울기를 유지하는 위치 이동과 현재
   let supportOptions,routeOptions,attachedMap;
   const openedSites=[],evidenceButton={disabled:true,addEventListener(type,handler){this[type]=handler;}};
   const photos={onMarkerClick(){},attachToMap(value){events.push("attach");attachedMap=value;},ready:Promise.resolve(),
-    getCatalog:()=>({groups:[{siteId:"camera-a",photos:[{url:"./test.jpg"}]}]}),openSite:id=>openedSites.push(id)};
+    getCatalog:()=>({groups:[{siteId:"camera-a",photos:[{url:"./test.jpg"}]}]}),openSite:id=>openedSites.push(id),
+    subscribeCatalog:()=>()=>{}};
   await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
     S,CONFIG:{markers:[{id:"m-cctv",data:"hydrants",cover:{radius:10}},
       {id:"camera-sites",data:"cctv",cover:{radius:37}}]},getCctvIconUrl,
@@ -57,4 +58,47 @@ test("기본 지도는 방향·기울기를 유지하는 위치 이동과 현재
   S.DATA.cctv={features:nextCameras};S.DATA.segRaw=nextRoads;
   assert.equal(routeOptions.getNearbyCctvs().cctvFeatures,nextCameras);
   assert.equal(supportOptions.getNearbyRoads().features,nextRoads,"사진 없는 CCTV도 최신 도로 자료를 받는다");
+});
+
+for(const mode of ["shared","local"])test(`${mode} 사진 목록이 늦게 도착하거나 비워지면 상단 사진 버튼을 갱신하고 지도 제거 시 구독을 해제한다`,async()=>{
+  const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8")
+    .replace(/^import .+;\r?$/gm,"");
+  const listeners=new Set(),mapEvents=new Map(),buttonEvents=new Map(),openedSites=[];
+  const map={on:(type,handler)=>mapEvents.set(type,handler)},S={DATA:{},map};
+  const evidenceButton={disabled:true,
+    addEventListener:(type,handler)=>buttonEvents.set(type,handler),
+    removeEventListener:(type,handler)=>{if(buttonEvents.get(type)===handler)buttonEvents.delete(type);}};
+  let groups=[],resolveReady,resolveList,refreshes=0;
+  const ready=new Promise(resolve=>{resolveReady=resolve;}),list=new Promise(resolve=>{resolveList=resolve;});
+  const replaceGroups=next=>{groups=next;for(const listener of [...listeners])listener();};
+  const photos={ready,onMarkerClick(){},attachToMap(){},getCatalog:()=>({groups}),
+    openSite:siteId=>openedSites.push(siteId),
+    subscribeCatalog(listener){listeners.add(listener);return()=>listeners.delete(listener);},
+    async refreshSharedPhotos(){refreshes++;replaceGroups(await list);}};
+  await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
+    S,CONFIG:{markers:[]},getCctvIconUrl:()=>"",
+    window:{addEventListener(){},removeEventListener(){}},
+    document:{getElementById:id=>id==="photo-analysis" ? evidenceButton : null},
+    roadWidths:{start(){},stop(){}},stopRoadWidthsOnPageHide(){},
+    cctvPhotoAccess:{connection:async()=>({mode,serverSession:true,dataset:mode==="shared" ? "simulation" : "real"})},
+    createPhotoReview:()=>({destroy(){}}),createCctvPhotoSupport:()=>photos,startMap:async()=>{},
+  });
+  assert.equal(evidenceButton.disabled,true,"목록을 기다리는 동안 사진 버튼을 비활성화한다");
+  resolveReady();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(refreshes,1,"정적 목록 준비 뒤 저장된 사진 목록을 요청한다");
+  resolveList([{siteId:"camera-a",photos:[{url:"./first.jpg"}]}]);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(evidenceButton.disabled,false,"나중에 받은 사진 1건으로 버튼이 활성화된다");
+  replaceGroups([{siteId:"camera-a",photos:[]},{siteId:"camera-b",photos:[{url:"./latest.jpg"}]}]);
+  buttonEvents.get("click")();
+  assert.deepEqual(openedSites,["camera-b"],"클릭 시 초기 사진 대신 최신 목록의 첫 사진을 연다");
+  replaceGroups([{siteId:"camera-b",photos:[]}]);
+  assert.equal(evidenceButton.disabled,true,"사진이 모두 없어지면 다시 비활성화한다");
+  replaceGroups([{siteId:"camera-c",photos:[{url:"./restored.jpg"}]}]);
+  assert.equal(evidenceButton.disabled,false,"사진 재등록 뒤에도 버튼을 갱신한다");
+  mapEvents.get("remove")();
+  assert.equal(listeners.size,0,"지도 제거 시 카탈로그 구독을 해제한다");
+  assert.equal(buttonEvents.has("click"),false,"지도 제거 시 사진 버튼의 클릭 처리도 해제한다");
+  replaceGroups([]);
+  assert.equal(evidenceButton.disabled,false,"제거한 지도의 버튼은 이후 목록 알림에 반응하지 않는다");
 });
