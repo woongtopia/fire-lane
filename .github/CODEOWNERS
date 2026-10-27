@@ -144,3 +144,16 @@
 
 # 2026-10-26 AI 도구 작업 지침(.claude/)은 실험 기록 절차를 담으므로 재웅 담당(DECISIONS §346 뒤 실험 기록 agent).
 /.claude/                   @diyon13
+
+# 기존 EC2의 dev 자동 배포와 배포 회귀는 인프라 담당이다.
+/tools/package_ec2_team.py @diyon13 # !strict
+/tools/dispatch_ec2_deploy.py @diyon13 # !strict
+/tools/deploy_ec2_release.py @diyon13 # !strict
+/tools/fetch_dev_release.py @diyon13 # !strict
+/tests/test_package_ec2_team.py @diyon13 # !strict
+/tests/test_api_compose_https.py @diyon13 # !strict
+/tests/test_ec2_team_site.py @diyon13 # !strict
+/tests/test_ec2_dev_workflow.py @diyon13 # !strict
+/tests/test_deploy_ec2_release.py @diyon13 # !strict
+/tests/test_dev_deploy_iam.py @diyon13 # !strict
+/tests/test_reproducibility.py @diyon13 # !strict
