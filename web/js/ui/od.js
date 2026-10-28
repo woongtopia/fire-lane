@@ -97,24 +97,9 @@ function straightMeters(){
 const metersText = m => m == null ? "—"
   : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km`;
 
-/* ── 예상 시간 ───────────────────────────────────────────────
-   ★ 이 값은 **가정**이다. 저장소에 소방차 주행 속도의 근거가 없다.
-     소방청 「2025 골든타임 확보 종합대책」은 폭·구간장 기준이고 속도를
-     정하지 않는다(seg/params.py 주석). 그래서 화면에도 '가정' 이라고
-     적는다 — 근거 없는 숫자를 근거 있는 숫자처럼 보이게 하지 않는다.
-   ★ 대조할 자료는 있다. `nfa_dispatch_119` 의 출동지령(DSPT_DRTV_DT)과
-     현장도착(GRNDS_ARVL_DT) 차이가 실제 도달 소요다(PLAN #77). 아직
-     파이프라인에 들어오지 않았고, 들어오면 이 상수를 그 분포로 바꾼다.
-   ★ 경로 비용(cost)으로 환산하지 않고 **거리**로 환산한다. cost 의
-     ×2.5(폭 모름)는 "느리다" 가 아니라 "모르는 길은 피한다" 는 선호라서
-     시간으로 읽으면 뜻이 달라진다. 좁은 구간의 서행은 화면의 판정 구성
-     (판정 보류 · 영상판정 불가 개수)이 대신 말한다. */
-const ASSUMED_KMH = 30;
-const minutesText = m => {
-  if(m == null) return "—";
-  const min = m / (ASSUMED_KMH * 1000 / 60);
-  return min < 1 ? "1분 미만" : `약 ${Math.round(min)}분`;
-};
+/* 예상 시간(가정 30 km/h 환산)은 2026-10-28 화면에서 뺐다(DECISIONS §365). 근거 없는 속도
+   가정을 화면에 두지 않는다. 실제 도달 소요는 nfa_dispatch_119 의 출동지령·현장도착 차이가
+   들어오면 그때 다시 정한다(PLAN #77). */
 
 /* ── 지도 표시 ───────────────────────────────────────────────
    말풍선(icons/odpin.js) + 꼭지 아래의 작은 점. 점은 정확한 자리를 남긴다 —
@@ -177,6 +162,13 @@ function fieldHTML(key){
   const roadPicking = OD.picking === key && OD.pickMode === "road";
   const access = ROUTE?.access?.find(a => a.role === key);
   const staOn = OPEN === key && MODE === "sta";
+  /* 도로 지점 상태(자동 후보·직접 지정·골목 입구·동 접근점). 버튼 아래 설명 줄은
+     2026-10-28 사용자 요청으로 뺐고 도로 수정 버튼의 title 로만 남긴다(DECISIONS §365). */
+  const roadState = !p ? ""
+    : `${p.roadSelection === "apartment" ? "동 접근 지점 후보 · 폭·차량 통행 미확인"
+        : p.roadC ? "직접 지정한 도로"
+        : access?.selection === "entrance" ? "연결된 골목 입구 · 자동" : "도로 연결 후보 · 자동"}${
+        access?.roadName ? " · " + access.roadName : ""}`;
   return `
     <div class="od-field ${key}${picking ? " picking" : ""}" data-role="${key}">
       <div class="od-box">
@@ -193,44 +185,23 @@ function fieldHTML(key){
                  title="${r.title} 지우기">×</button>` : ""}
       </div>
       <div class="od-drop" data-role="${key}"></div>
-      ${p ? `<div class="od-sub">${esc(p.sub)}</div>` : ""}
       ${p ? `<div class="od-road-choice${roadPicking ? " picking" : ""}">
         <div class="od-road-actions">
           <button type="button" data-act="pick-road" data-role="${key}"
-                  aria-pressed="${roadPicking}">${roadPicking ? "도로 지정 취소" : r.tag + " 도로 수정"}</button>
+                  aria-pressed="${roadPicking}" title="${esc(roadState)}">${roadPicking ? "도로 지정 취소" : r.tag + " 도로 수정"}</button>
           ${p.roadC && p.roadSelection !== "apartment" ? `<button type="button" data-act="reset-road" data-role="${key}">${p.complexId ? "동 접근점으로" : "자동 후보로"}</button>` : ""}
         </div>
-        <div class="od-road-note">${roadPicking
-          ? esc(PICK_ERROR || "차량 출입구와 연결되는 도로를 지도에서 클릭하세요. Esc로 취소합니다.")
-          : `${p.roadSelection === "apartment" ? "동 접근 지점 후보 · 폭·차량 통행 미확인" : p.roadC ? "직접 지정한 도로" : access?.selection === "entrance" ? "연결된 골목 입구 · 자동" : "도로 연결 후보 · 자동"}${access?.roadName ? " · " + esc(access.roadName) : ""}`}</div>
+        ${roadPicking ? `<div class="od-road-note">${esc(PICK_ERROR || "차량 출입구와 연결되는 도로를 지도에서 클릭하세요. Esc로 취소합니다.")}</div>` : ""}
       </div>` : ""}
     </div>`;
 }
 
 /* ── 경로 요약 ───────────────────────────────────────────────
-   ★ 무엇을 기준으로 낸 값인지 같이 적는다. 기준을 안 밝힌 수치는 뜻을
-     잃는다(설계 원칙 5). 특히 이 경로는 **중형펌프차 고정**이고 패널의
-     기준 차량 선택과 무관하다 — 그 사실을 화면이 말해야 한다. */
-function accessHTML(){
-  const access = ROUTE?.access || [];
-  const unverified = access.filter(a => a.unverified);
-  if(!unverified.length) return "";
-  const entrances = unverified.filter(a => a.selection === "entrance");
-  const gaps = unverified.filter(a => a.selection !== "entrance");
-  return `<div class="od-access-warning" role="status">
-      <b>시설 접근 미확인</b>
-      ${gaps.length ? `<span>${gaps.map(a => `${ROLE[a.role].tag} ${metersText(a.distance)}`).join(" · ")} — 장소와 도로 지점 사이</span>` : ""}
-      ${entrances.map(a => `<div class="od-access-entry">
-        <span><strong>${ROLE[a.role].tag} ${esc(a.blockedRoadName)} 진입 제한</strong><br>
-          ${a.role === "from" ? "연결된 골목 입구에서 차량 경로가 시작합니다." : "연결된 골목 입구까지만 차량 경로입니다."}</span>
-        <span>입구부터 대상 도로 지점까지 ${metersText(a.remainingRoadMeters)}는 차량 경로·시간에서 제외합니다.</span>
-        <span>도로와 시설 위치 차이 ${metersText(a.gapDistance)}는 접근 미확인입니다.</span>
-      </div>`).join("")}
-      <span>${entrances.length
-        ? "주황 점선은 차량 경로에서 제외한 구간이며, 통행 가능한 접근로로 확인한 것은 아닙니다."
-        : "주황 점선은 두 점의 위치 차이이며 주행 경로가 아닙니다. 접근 구간은 거리·시간에서 제외합니다."}</span>
-    </div>`;
-}
+   ★ 2026-10-28 사용자 요청으로 카드에는 제목 줄(경로 종류·거리·구간 수)만 남겼다
+     (DECISIONS §365). 예상 시간·판정별 구간 수·아파트 통로 경고·선택 차량 줄과
+     「시설 접근 미확인」 블록(출발·도착과 도로 지점 거리, 골목 진입 제한 설명)은
+     화면에서 뺐다. 접근선·제외 거리의 계산(ROUTE.access)과 지도 표시는 그대로이며
+     설명 본문은 web/README.md 의 경로 절을 본다. */
 
 const ROUTE_LABEL = { fast:"빠른 경로", safe:"안전 경로" };
 const routeColorStyle = policy => {
@@ -265,51 +236,17 @@ function routeHTML(){
   if(!ROUTE) return "";
   if(!ROUTE.ok)
     return `${routeChoicesHTML()}<div class="od-route bad">
-        <b>도로상 경로 없음</b><span>${esc(ROUTE.reason)}</span></div>${accessHTML()}`;
+        <b>도로상 경로 없음</b><span>${esc(ROUTE.reason)}</span></div>`;
 
-  const v = ROUTE.verdicts;
-  const vehicle = ROUTE_CHOICES?.vehicle;
-  const aiActive = ROUTE_CHOICES?.evaluatedFeatures?.some(f => f.properties.demo_ai_enabled);
   const entrances = ROUTE.access?.filter(a => a.selection === "entrance") || [];
   const title = entrances.some(a => a.role === "to") ? "골목 입구까지 경로"
     : entrances.length ? "골목 입구부터 경로" : "도로상 경로";
-  const chip = (cls, label, n) => n
-    ? `<em class="${cls}">${label} ${n}</em>` : "";
   return `
     ${routeChoicesHTML()}
     <div class="od-route${ROUTE_CHOICES ? " od-route-choice-summary" : ""}"${ROUTE_CHOICES ? ` style="${routeColorStyle(ROUTE_POLICY)}"` : ""}>
       <div class="od-rt-top"><b>${title} ${metersText(ROUTE.meters)}</b>
         <span>${ROUTE.segCount}구간</span></div>
-      <div class="od-rt-eta">${ROUTE_CHOICES ? "도로 구간 · 거리 기준 · 소요시간 미산출"
-        : `도로 구간 ${minutesText(ROUTE.meters)}`}</div>
-      <div class="od-rt-vd">
-        ${chip("v-clear",ROUTE.assessmentActive ? "폭 여유 있음" : "통행 가능",v.clear)}
-        ${chip("v-needs",ROUTE.assessmentActive ? "폭 여유 주의" : "판정 보류",v.needs_cv)}
-        ${chip("v-unknown",ROUTE.assessmentActive || ROUTE.apartmentSegCount ? "미확인" : "영상판정 불가",v.unknown)}
-      </div>
-      ${ROUTE.apartmentSegCount ? `<div class="od-access-warning" role="status"><b>아파트 내부 통로 후보 포함</b>
-        <span>${metersText(ROUTE.apartmentMeters)} · 폭·차량 통행 미확인</span>
-        <span>도면·항공사진의 통로 연결로 동 접근 지점까지 안내합니다.</span></div>` : ""}
-      <div class="od-rt-basis">${ROUTE.assessmentActive ? `선택 차량: ${esc(vehicle?.label || "제원 미확인")} · 전폭 ${vehicle?.width ?? "미확인"} m<br>
-        빠른: 현재 조건으로 허용된 도로의 최단거리.<br>
-        안전: 거리 × 상태 가중치의 합이 가장 낮은 경로.<br>
-        ${aiActive ? "사진 AI·도면 폭과 유효한 사람 판단 반영 · 빨강과 사진 근거 미확인 제외."
-          : "도면 폭과 유효한 사람 판단 반영 · 빨강 제외."}<br>
-        ${v.unknown ? "미확인 구간 포함 · 현장 확인이 필요합니다.<br>" : ""}
-        거리·폭 비교이며 회전·실시간 통제·실차 통행은 미검증입니다.`
-        : ROUTE_CHOICES ? `빠른: ${ROUTE.apartmentSegCount ? "외부 허용 도로와 내부 통로 후보의" : "허용 도로의"} 최단거리.<br>
-        안전: 노랑·회색 거리 최소, 같으면 전체 거리 최소.<br>
-        ${ROUTE.eligibilityFromLedger
-          ? `${ROUTE.apartmentSegCount ? "외부 도로: " : ""}중형펌프차(통과선 3.0 m) 통과 조건 · 빨강 제외`
-          : "차량 통과 조건 자료 없음 · 판정색 기준 · 빨강 제외"}<br>
-        주행속도 자료가 없어 시간을 계산하지 않습니다.<br>
-        일방통행 · 회전제한 · 실시간 통제 미반영. 실제 안전을 보증하지 않습니다.`
-        : `${ROUTE.costFromLedger
-          ? "중형펌프차(통과선 3.0 m) 비용 기준 · 통행 불가 제외"
-          : "차량 비용 미적용 — 거리 기준 · 통행 불가 제외"}<br>
-        일방통행 · 회전제한 · 실시간 통제는 반영되지 않습니다(PLAN #1 · #2).<br>
-        시간은 <b>가정 평균 ${ASSUMED_KMH} km/h</b> 환산값입니다 — 실측 대조 전.`}</div>
-    </div>${accessHTML()}`;
+    </div>`;
 }
 
 const ROUTE_CCTV_BUTTON = ".route-photo-sites button[data-cctv-site-id]";

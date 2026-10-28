@@ -65,3 +65,12 @@ test("1분 단위 값은 눈금이 없으므로 손잡이에 숫자를 보인다
   dial.setValue(30);
   assert.equal(dial.el.querySelector(".dial-knob-text"), null);
 });
+
+test("취소·확인은 시:분 표시와 다이얼보다 위에 둔다(2026-10-27 사용자 요청)", () => {
+  const { el } = createTimeDial({ hours:14, minutes:50 });
+  const order = [...el.children].map(c => c.className);
+  assert.deepEqual(order, ["time-dial-actions", "time-dial-head", "time-dial-face"]);
+  const actions = el.querySelector(".time-dial-actions");
+  assert.deepEqual([...actions.querySelectorAll("button")].map(b => b.textContent), ["취소", "확인"]);
+  assert.equal(el.querySelector(".time-dial-foot"), null, "옛 아래쪽 버튼 줄은 없다");
+});
