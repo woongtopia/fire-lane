@@ -1656,7 +1656,7 @@ def test_update_attributes_previews_then_changes_only_segment_attributes(pg, roa
     assert segment_widths(pg, "simulation") == before
     with psycopg.connect(pg.admin_dsn) as admin:
         assert admin.execute("SELECT count(*), max(version) FROM real.road_status").fetchone() == (
-            len(network.segments), 0)
+            len(vehicles) * len(network.segments), 0)
         again = update_attributes(admin, edition, vehicles, ("real",), apply=True)
     assert again[0]["rows"] == 0
 
@@ -1675,7 +1675,8 @@ def test_update_attributes_refuses_structure_vehicle_and_dependent_results(pg, r
     else:
         edition = network
     if change == "vehicle":
-        vehicles = [(*vehicles[0][:2], 2.6, *vehicles[0][3:])]
+        # 차량 수는 그대로 두고 첫 차량의 폭만 바꾼다. 행 수 차이로 거절되면 폭 변경을 검사하지 못한다.
+        vehicles = [(*vehicles[0][:2], 2.6, *vehicles[0][3:]), *vehicles[1:]]
     before = segment_widths(pg)
     expected = StructureChanged if change in ("moved_end", "removed") else LoadConflict
     with psycopg.connect(pg.admin_dsn, autocommit=True) as admin:
