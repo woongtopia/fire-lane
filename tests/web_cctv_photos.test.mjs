@@ -376,6 +376,7 @@ test("닫힌 사진창의 늦은 원본 응답은 표시하지 않고 해제한�
 
 test("분석 보기의 같은 목록은 진행 중 근거 조회를 유지하고 분석 결과가 바뀔 때만 다시 조회한다",async t=>{
   const records=sharedPhotoRecords(),evidence=[];
+  records[0].photos[0].dataset="simulation";
   records[0].photos[0].analysis={status:"running"};
   t.mock.method(globalThis,"fetch",url=>{
     assert.equal(url,"/api/road-widths");
@@ -405,6 +406,74 @@ test("분석 보기의 같은 목록은 진행 중 근거 조회를 유지하고
   assert.equal(ui.find(".cctv-photo-image").src,"blob:http://localhost:8000/analysis-4");
   assert.equal(evidence.length,2,"원본 보기로 돌아가면 분석 근거를 조회하지 않는다");
 });
+
+for(const dataset of [undefined,"real"]){
+test(`${dataset ?? "기본 현장"} 사진은 분석 탭 없이 원본을 표시하고 숨긴 탭으로 분석을 요청하지 않는다`,t=>{
+  const records=structuredClone(groups);
+  records[0].photos[0].dataset=dataset;
+  t.mock.method(globalThis,"fetch",()=>assert.fail("real 사진에서 분석 그림을 요청하면 안 된다"));
+  const ui=setup(t,{records,analysis:true});
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true,"사진을 열기 전부터 관제 사진창 크기를 정한다");
+  ui.open();
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true,"분석 탭을 숨겨도 관제 사진창 크기는 유지한다");
+  const image=ui.find(".cctv-photo-image");
+  assert.equal(image.src,"http://localhost:8000/assets/demo/cctv/north.jpg");
+  assert.equal(ui.find("dialog").classList.contains("has-analysis"),false);
+  assert.equal(ui.find(".photo-evidence-controls").hidden,true,"빈 분석 보기 줄도 숨긴다");
+  assert.equal(ui.find(".photo-evidence-caption").hidden,true);
+  for(const button of document.querySelectorAll("[data-evidence]")){
+    assert.equal(button.hidden,true);button.click();
+  }
+  assert.equal(ui.find(".cctv-photo-image"),image,"숨긴 탭 클릭은 원본을 다시 불러오지도 않는다");
+});
+}
+
+test("simulation 분석 중 real로 바뀌면 원본으로 돌아가고 늦은 분석 응답을 무시한다",async t=>{
+  const records=sharedPhotoRecords(),evidence=[];
+  records[0].photos[0].dataset="simulation";
+  t.mock.method(globalThis,"fetch",()=>new Promise(resolve=>evidence.push(resolve)));
+  const ui=setup(t,{records,analysis:true,management:{onSave:async()=>({ok:true}),resolvePhotoSource:async()=>
+    ({url:"blob:http://localhost:8000/dataset-photo"})}});
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true);
+  ui.open();await flushPhotoSource();
+  for(const button of document.querySelectorAll("[data-evidence]"))assert.equal(button.hidden,false);
+  ui.find('[data-evidence="measurement"]').click();await flushPhotoSource();
+  assert.equal(evidence.length,1);
+  const real=structuredClone(records);real[0].photos[0].dataset="real";
+  ui.viewer.updateGroups(real);await flushPhotoSource();
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true,"real 갱신으로 사진창을 축소하지 않는다");
+  const image=ui.find(".cctv-photo-image");
+  assert.equal(image.src,"blob:http://localhost:8000/dataset-photo");
+  assert.equal(ui.find("dialog").classList.contains("has-analysis"),false);
+  assert.equal(ui.find(".photo-evidence-caption").hidden,true);
+  assert.equal(ui.find('[data-photo-manage="analyze"]').hidden,false);
+  assert.equal(ui.find(".photo-evidence-controls").hidden,false,"공유 사진의 다시 분석은 유지한다");
+  evidence[0]({ok:false});await flushPhotoSource();
+  assert.equal(ui.find(".cctv-photo-image"),image);
+  assert.equal(image.src,"blob:http://localhost:8000/dataset-photo");
+  assert.equal(ui.find(".photo-evidence-caption").textContent,"");
+  ui.viewer.updateGroups(records);await flushPhotoSource();
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true,"simulation 복귀도 같은 사진창 크기를 유지한다");
+  assert.equal(ui.find("dialog").classList.contains("has-analysis"),true);
+  assert.equal(ui.find('[data-evidence="measurement"]').hidden,false);
+  assert.equal(ui.find('[data-evidence="original"]').getAttribute("aria-pressed"),"true");
+  assert.equal(evidence.length,1,"simulation으로 돌아와도 원본부터 표시한다");
+});
+
+for(const dataset of [undefined,"real","simulation"]){
+test(`${dataset ?? "기본 현장"} 사진 전용 뷰어는 관제 사진창 크기를 적용하지 않는다`,t=>{
+  const records=structuredClone(groups);
+  records[0].photos[0].dataset=dataset;
+  const ui=setup(t,{records});
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),false);
+  ui.open();
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),false);
+  assert.equal(ui.find("dialog").classList.contains("has-analysis"),false);
+  assert.equal(ui.find(".photo-evidence-controls"),null);
+  ui.viewer.updateGroups(records);
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),false,"사진 목록 갱신도 기존 사진 전용 크기를 보존한다");
+});
+}
 
 test("초기 선택 사진은 지정 CCTV와 허용된 범위 안에서만 고른다",t=>{
   const records=[groups[0],{...groups[1],photos:[{url:"./other-site.jpg",label:"타 지점"}]}];

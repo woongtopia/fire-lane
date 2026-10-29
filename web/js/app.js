@@ -35,7 +35,6 @@ import { bindTooltip } from "./ui/tooltip.js";
 import { initOD as initDefaultOD } from "./ui/od.js";
 import { initRoute } from "./ui/route.js";
 import { buildVerdictLegend } from "./ui/legend.js";
-import { renderStats } from "./ui/stats.js";
 import { syncCctv } from "./ui/theme.js";
 import { buildToggleRows, bindToggles } from "./ui/toggles.js";
 import { initClock } from "./ui/clock.js";
@@ -90,8 +89,6 @@ export async function startMap({initOD=initDefaultOD, onMapReady=()=>{}, onMarke
     initOD();
 
     buildVerdictLegend(D.segments);
-    renderStats({seg:D.segments, bld:D.buildings, hyd:D.hyd,
-                 cctv:D.cctv, poi:D.poi});
 
     addPhotoRoadHighlight(map);
     onMapReady(D);
