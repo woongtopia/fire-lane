@@ -9955,3 +9955,22 @@ CCTV 사진은 일정 주기(예: 15초)로 들어온다. 다음 사진이 오�
 API 요청·응답 형식과 DB 표는 바꾸지 않았다(`publication_reason_code`에 값 하나 추가). 감사 사건은 `outcome=reused reason=same_frame`이다. 기본 GIS 사진창(`web/js/ui/cctv-photo-support.js`)은 이 결과를 '이전 입력의 결과' 대신 '직전과 같은 사진이라 AI를 다시 실행하지 않고 이전 결과를 유지했습니다'로 표시한다(자동 검사 없음). 변화·비교 불가·실패를 분석 흐름에 연결하는 나머지 PLAN #96 범위와 `part/frame-change`의 `frame_monitor.py` 연결은 후속이다.
 
 강제자 — `tests/test_api_photo_analysis.py::test_resent_identical_photo_reuses_previous_result_without_ai`가 임시 PostgreSQL에서 같은 바이트 재등록 시 AI 1회·`same_frame`·도로 버전 유지, 같은 사진 ID 재분석과 다른 사진의 정상 게시를 검사한다. `tests/test_api_photo_analysis_recovery.py`가 재사용 조건(실패·진행 중·다른 바이트·같은 사진 ID 제외)을 검사한다.
+
+## 367. 기준 사진과 비교해 무변화는 재사용하고, 변화·비교 불가는 다시 재며, 변화 뒤 실패는 도로 값을 비운다
+
+> 2026-10-29 · 사용자 요청 · 사진 분석(이가연) · PLAN #96 일부 · §366 후속
+
+§366은 바이트가 같은 재전송만 막았다. 바이트가 다른 새 사진은 화면이 그대로여도 매번 AI를 실행했고, 측정이 실패하면 이전 성공값이 도로 현재 상태로 그대로 남았다. PLAN #96·§5-5는 "무변화는 기존 기준 유지, 변화 후 성공일 때만 교체, 변화 후 실패에서 과거 성공값을 현재 통과값으로 쓰지 않음"을 요구한다. 이 판별 도구(`tools/frame_change.py`)는 이미 dev에 있었으나 분석 흐름에 연결되지 않았다.
+
+분석 작업을 확보할 때 같은 도로·차량·설정·CCTV(camera_id)의 **마지막 성공 사진**을 기준으로 찾는다. `same_frame`·`frame_unchanged` 재사용 결과는 기준이 되지 않는다. 기준이 있으면 AI 전에 `analysis_runtime.compare_frames`가 `frame_change.compare_frames`로 두 사진을 비교한다.
+
+| 비교 결과 | 처리 | 도로 현재 상태 |
+|---|---|---|
+| 무변화·픽셀 동일 | AI 미실행, 기준 결과 폭 재사용, `publication_reason_code=frame_unchanged` | 도로가 같은 값을 보이면 유지(history_only). 비워져 있거나 다른 값이면 기준 값을 다시 게시 |
+| 변화 | AI로 다시 측정 | 성공하면 평소처럼 게시하고 새 기준이 된다 |
+| 비교 불가(화면 이동·밝기 급변·흑백 전환·크기 불일치·읽기 실패·도구 없음) | 무변화로 넘기지 않고 AI로 다시 측정 | 위와 같다 |
+| 변화·비교 불가 뒤 측정 실패 | 결과는 failed·history_only | 최신 입력이면 `observation_state=missing`, 결과 ID 비움, 버전 +1 → `review_required`·`no_observation` |
+
+기준이 없는 첫 사진, camera_id가 없는 사진, 이미 분석을 요청한 사진의 재분석('AI 다시 분석')은 비교 없이 평소처럼 측정한다. 이 경로의 실패는 기존처럼 도로 값을 바꾸지 않는다. 비교 ROI는 서버에 저장된 값이 없어 전체 화면을 비교한다. 따라서 하늘·간판 변화도 '변화'로 보고 다시 잴 수 있다. 이는 안전한 쪽 오류다. `frame_monitor.py`의 후보 확인(confirm_frames)·주기 재측정·정지 판정(stale_after_seconds)은 팀 결정이 남아 연결하지 않았다. 감사 사건에 `comparison` 키를 추가했다(`outcome=reused reason=frame_unchanged comparison=unchanged` 등). API 요청·응답 형식·DB 표는 바꾸지 않았다. 기본 GIS 사진창은 `frame_unchanged`를 "도로 화면에 변화가 없어 AI를 다시 실행하지 않고 기준 사진의 결과를 사용했습니다"로 표시한다(자동 검사 없음).
+
+강제자 — `tests/test_api_photo_analysis.py::test_frame_comparison_reuses_unchanged_and_clears_failed_change`가 임시 PostgreSQL에서 무변화 재사용·변화 뒤 실패 시 missing·기준 장면 복귀 시 재게시·비교 불가와 비교 오류의 재측정·기준 교체 순서를 검사한다. `tests/test_api_photo_analysis_recovery.py::test_runtime_frame_comparison_never_reuses_what_it_cannot_compare`가 실제 `frame_change`로 같은 장면만 재사용하는지 검사한다.

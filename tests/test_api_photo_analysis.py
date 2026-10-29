@@ -649,3 +649,104 @@ def test_resent_identical_photo_reuses_previous_result_without_ai(pg):
         changed = run(register(other.getvalue(), "frame-3"), "run-4")
         assert len(analyzed) == 3 and changed["publication_status"] == "published"
         assert road()["version"] == 3
+
+
+def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg):
+    """기준 사진 대비 무변화는 AI 없이 재사용, 변화 뒤 실패는 과거 값을 현재 상태로 남기지 않는다."""
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("INSERT INTO simulation.road_node (id) VALUES ('cmp-a'), ('cmp-b')")
+        admin.execute("""INSERT INTO simulation.road_segment
+            (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
+            VALUES (%s, 'cmp-a', 'cmp-b', 10, 'both', 6.2)""", (ROAD_ID,))
+        admin.execute("""INSERT INTO simulation.vehicle_profile
+            (id, name, input_width_m, width_basis)
+            VALUES (%s, 'Synthetic pumper', 2.5, 'mirror_included')""", (VEHICLE_ID,))
+        admin.execute("""INSERT INTO simulation.road_status
+            (road_segment_id, vehicle_profile_id, observation_state)
+            VALUES (%s, %s, 'missing')""", (ROAD_ID, VEHICLE_ID))
+    factory = lambda: psycopg.connect(pg.api_dsn)  # noqa: E731
+    storage = ObjectStorage(
+        store=MemoryObjectStore(), connection_factory=factory,
+        max_bytes={"photo": 64 * 1024, "manifest": 64 * 1024},
+        privacy_verifier=lambda _context, status, ref:
+            status == "not_required" and ref == "synthetic-reviewed",
+    )
+    frames = {}
+    for name, shade in zip("ABCDEF", (10, 50, 90, 130, 170, 210), strict=True):
+        output = io.BytesIO()
+        Image.new("RGB", (8, 6), (shade, 40, 60)).save(output, format="PNG")
+        frames[name] = output.getvalue()
+    name_of = {data: name for name, data in frames.items()}
+    estimates = iter([
+        WidthEstimate("estimated", 3.1, 0.5, "synthetic"),           # A 첫 사진
+        WidthEstimate("unavailable", None, None, "synthetic missing"),  # C 변화 뒤 실패
+        WidthEstimate("estimated", 3.5, 0.5, "synthetic"),           # E 비교 불가 → 재측정
+        WidthEstimate("estimated", 3.6, 0.5, "synthetic"),           # F 비교 오류 → 재측정
+    ])
+    analyzed, compared = [], []
+
+    def analyze(data, reference_width_m, *, model_dir=None):
+        analyzed.append(name_of[data])
+        return next(estimates)
+
+    outcomes = {"B": {"action": "reuse", "code": "unchanged"},
+                "C": {"action": "measure", "code": "changed"},
+                "D": {"action": "reuse", "code": "unchanged"},
+                "E": {"action": "measure", "code": "camera_moved"}}
+
+    def compare(reference, current):
+        compared.append((name_of[reference], name_of[current]))
+        if name_of[current] == "F":
+            raise RuntimeError("synthetic comparison failure")
+        return outcomes[name_of[current]]
+
+    api = client(
+        idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
+        read_executor=PostgresReadExecutor(factory), object_storage=storage,
+        photo_analysis_service=PhotoAnalysisService(factory, storage, analyzer=analyze,
+                                                    comparer=compare),
+    )
+
+    def run(name):
+        args = upload(photo=frames[name])
+        args["headers"] = {**HEADERS, "Idempotency-Key": f"photo-{name}"}
+        registered = api.post("/api/v1/photos", **args)
+        assert registered.status_code == 201, registered.text
+        requested = api.post("/api/v1/analysis-jobs", headers={**HEADERS, "Idempotency-Key": f"job-{name}"},
+                             json={"client_run_id": f"run-{name}", "photo_id": registered.json()["photo_id"],
+                                   "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+        assert requested.status_code == 202, requested.text
+        return api.get(f"/api/v1/analysis-jobs/{requested.json()['job_id']}", headers=HEADERS).json()
+
+    def road():
+        return api.get("/api/v1/roads/status", headers=HEADERS, params={
+            "vehicle_profile_id": VEHICLE_ID, "road_segment_id": ROAD_ID}).json()["items"][0]
+
+    with api:
+        first = run("A")["result"]
+        assert first["publication_status"] == "published" and road()["version"] == 1
+
+        unchanged = run("B")["result"]  # 무변화: AI 없이 기준 값 유지, 도로는 그대로
+        assert (unchanged["publication_status"], unchanged["publication_reason_code"]) == (
+            "history_only", "frame_unchanged")
+        assert unchanged["raw_free_width_m"] == 3.1 and road()["version"] == 1
+
+        failed = run("C")  # 변화 뒤 측정 실패: 과거 성공값을 현재 통과값으로 남기지 않는다
+        assert failed["status"] == "failed" and failed["result"]["publication_status"] == "history_only"
+        cleared = road()
+        assert (cleared["observation_state"], cleared["analysis_result_id"], cleared["ai_color"],
+                cleared["version"]) == ("missing", None, None, 2)
+
+        restored = run("D")["result"]  # 기준 장면으로 돌아오면 기준 값을 다시 게시한다
+        assert restored["publication_status"] == "published" and restored["raw_free_width_m"] == 3.1
+        assert (road()["observation_state"], road()["version"]) == ("current", 3)
+
+        moved = run("E")["result"]  # 비교 불가는 무변화로 넘기지 않고 다시 잰다
+        assert moved["publication_status"] == "published" and moved["raw_free_width_m"] == 3.5
+
+        retried = run("F")["result"]  # 비교 중 오류도 다시 잰다
+        assert retried["raw_free_width_m"] == 3.6 and road()["version"] == 5
+
+    assert analyzed == ["A", "C", "E", "F"]
+    # 무변화 재사용과 실패는 기준을 바꾸지 않고, 변화 뒤 성공(E)만 새 기준이 된다.
+    assert compared == [("A", "B"), ("A", "C"), ("A", "D"), ("A", "E"), ("E", "F")]

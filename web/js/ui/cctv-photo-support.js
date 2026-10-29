@@ -304,6 +304,8 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     if(destroyed)return;
     const labels={queued:"AI 분석 대기",running:"AI 분석 중",succeeded:analysis.result?.publication_reason_code==="same_frame"
       ? "직전과 같은 사진이라 AI를 다시 실행하지 않고 이전 결과를 유지했습니다"
+      : analysis.result?.publication_reason_code==="frame_unchanged"
+      ? "도로 화면에 변화가 없어 AI를 다시 실행하지 않고 기준 사진의 결과를 사용했습니다"
       : analysis.result?.publication_status==="history_only"
       ? "분석 완료 · 이전 입력의 결과로 현재 도로에는 게시되지 않았습니다"
       : ["estimated","succeeded"].includes(analysis.result?.status) ? "AI 분석 완료" : "AI 폭 산출 불가",
