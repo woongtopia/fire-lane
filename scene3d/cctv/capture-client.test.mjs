@@ -10,6 +10,7 @@ import { createTrialState } from "../vehicles/playground/state.js";
 import { syntheticTrialRoad } from "../fixtures/trial-road.js";
 import { describeWeather } from "../weather/weather.js";
 import { describeTimeOfDay } from "../lighting/time-of-day.js";
+import { ROAD_SIDE_WALL_SPEC } from "../gis/roadside-walls.js";
 
 const response = (data, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => data });
 const saved = { filename: "GCTV_14_20261014_153000.png", directory: "/tmp/test-captures", width: 1920, height: 1080 };
@@ -94,6 +95,7 @@ test("registered captures record the UI direction number separately from the sta
 
 test("capture metadata is a deep snapshot of the selected camera, trial obstacles and actual source hashes", () => {
   const input = {
+    roadsideWalls: structuredClone(ROAD_SIDE_WALL_SPEC),
     selection: { siteId: "gis-14", directionId: "gis-14:branch-a", settingsStatus: "TRIAL_NOT_FIELD_VERIFIED",
       config: { position: [2, 3], height_m: 5, tilt_deg: 20, horizontal_fov_deg: 60 },
       pose: { position: [2, 5, -3], forward: [1, 0, 0] } },
@@ -112,6 +114,7 @@ test("capture metadata is a deep snapshot of the selected camera, trial obstacle
   input.selection.pose.position[0] = 999;
   input.placementSnapshot.placements[0].dimensions_m.length = 999;
   input.site.sources[0].sha256 = "changed";
+  input.roadsideWalls.height_m = 2;
   assert.equal(metadata.source_kind, "simulation");
   assert.equal(metadata.camera.gctv_number, 14);
   assert.equal(metadata.camera.direction_id, "gis-14:branch-a");
@@ -124,6 +127,7 @@ test("capture metadata is a deep snapshot of the selected camera, trial obstacle
   assert.equal(metadata.placement_snapshot.road_check, "DISPLAY_ROAD_UNION_CONTAINMENT");
   assert.equal(metadata.scene.sources[0].sha256, "a".repeat(64));
   assert.equal(metadata.scene.gis_expansion_sha256, "e".repeat(64));
+  assert.deepEqual(metadata.scene.roadside_walls, ROAD_SIDE_WALL_SPEC);
   assert.equal(metadata.validation.passability, null);
   assert.equal(metadata.validation.ai_analysis, "NOT_RUN");
 });

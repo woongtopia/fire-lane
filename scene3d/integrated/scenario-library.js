@@ -132,7 +132,7 @@ export function bindScenarioLibrary({ root, client, fingerprint, getDocument, ge
     button.disabled = !compatible;
     button.addEventListener('click', () => { void restore(item, button); });
     info.append(title, date, details, button);
-    if (!compatible) { const warning = doc.createElement('p'); warning.className = 'scenario-library-warning'; warning.textContent = '도로·카메라·차량 자료 버전이 달라 불러올 수 없습니다.'; info.append(warning); }
+    if (!compatible) { const warning = doc.createElement('p'); warning.className = 'scenario-library-warning'; warning.textContent = '도로·카메라·차량·고정 환경 자료 버전이 달라 불러올 수 없습니다.'; info.append(warning); }
     node.append(image, info); list.append(node);
     return { image, item };
   }

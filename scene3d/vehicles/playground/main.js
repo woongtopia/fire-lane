@@ -784,6 +784,7 @@ async function initialize() {
   chooseModel(profiles.some((item)=>item.model_id===requestedModelId) ? requestedModelId : $('vehicle-model').value);
   // 통합 화면만 채팅1의 GIS 예시 재질·조명을 사용한다. 개별 차량 시험 화면은 유지한다.
   view=createTrialView({THREE,OrbitControls,container:$('viewport'),site,gisAppearance:integrated,onFailure:fail,
+    roadsideWalls:integrated,
     timeOfDay:integrated,streetlightData:integrated ? decode(integratedAssets[8]) : null,
     navigation:integrated,canNavigate:()=>!sceneCaptureBusy && !scenarioBusy && mode==='idle' && !drag && rotatePointerId===null && !virtualCameraEditor?.isBusy() && !failed && !disposed});
   if (failed || disposed) { view.dispose(); return; }
@@ -937,6 +938,7 @@ async function initialize() {
       const metadata=buildCaptureMetadata({selection,gctvNumber:option.number,directionNumber:option.directionNumber,
         placementSnapshot:state.snapshot(),site,cameraData,appearanceMode:view.getGisAppearance(),
         appearanceRevision:SURFACE_APPEARANCE_REVISION,roadMask:true,faultSimulation:fault,weather,
+        roadsideWalls:view.getRoadsideWalls?.() ?? null,
         ...(lighting ? {lighting} : {})});
       captureStage='이미지·도로면 마스크 생성';
       const frame=await captureCctvFrame({THREE,renderer:view.renderer,scene:view.scene,camera:selection.camera,
@@ -1224,7 +1226,8 @@ async function initialize() {
       }});
     cleanups.push(()=>faultControls.dispose());
     // 자료가 다른 장면에 오래된 좌표·제원을 조용히 적용하지 않는다.
-    const fingerprintBytes=new TextEncoder().encode(JSON.stringify({site,cameraData,profiles}));
+    const fingerprintBytes=new TextEncoder().encode(JSON.stringify({site,cameraData,profiles,
+      roadsideWalls:view.getRoadsideWalls()}));
     const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',fingerprintBytes)),
       byte=>byte.toString(16).padStart(2,'0')).join('');
     const getSceneState=()=>({
