@@ -21,7 +21,7 @@
 <path d="M 1229.0 598 V 622" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
 <text x="1243.0" y="616" font-size="17" font-weight="600" style="fill:#758996">N</text>
 <path d="M 1229.0 974 V 998" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
-<text x="1243.0" y="992" font-size="17" font-weight="600" style="fill:#758996">0..1</text>
+<text x="1243.0" y="992" font-size="17" font-weight="600" style="fill:#758996">0..N</text>
 <path d="M 1229.0 1350 V 1374" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
 <text x="1243.0" y="1368" font-size="17" font-weight="600" style="fill:#758996">N</text>
 <path d="M 1594 1046 H 1634 V 670 H 1674" fill="none" stroke="#9aabb8" stroke-width="2.5" marker-end="url(#arrow)"/>
@@ -108,7 +108,7 @@
 <rect x="864" y="998" width="730" height="352" rx="14" fill="#fff" stroke="#d2dde5" stroke-width="1.5"/>
 <path d="M 878 998 H 1580 Q 1594 998 1594 1012 V 1068 H 864 V 1012 Q 864 998 878 998" fill="#385aa6"/>
 <text x="884" y="1043" font-size="30" font-weight="700" style="fill:#fff">analysis_result</text>
-<text x="884" y="1098" font-size="22" font-weight="400" style="fill:#526b7c">AI 원본 보존 · 작업별 결과 최대 1개</text>
+<text x="884" y="1098" font-size="22" font-weight="400" style="fill:#526b7c">AI 원본 보존 · 작업·차량별 결과 최대 1개</text>
 <text x="884" y="1133" font-size="24" font-weight="400" class="field">PK    id</text>
 <text x="884" y="1160" font-size="24" font-weight="400" class="field">FK    analysis_job_id → analysis_job</text>
 <text x="884" y="1187" font-size="24" font-weight="400" class="field">FK    photo_id → photo</text>

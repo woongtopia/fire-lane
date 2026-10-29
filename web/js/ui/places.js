@@ -17,7 +17,7 @@
      data.js 가 캐시하므로 네트워크를 다시 타지 않는다.
    ════════════════════════════════════════════════════════════ */
 import { S } from "../state.js";
-import { buildingPlaces } from "../building-places.js";
+import { buildingPlaces, buildingAddressKey, buildingsByAddress, tenantFloorLabel } from "../building-places.js";
 import { apartmentPlaces } from "../apartment-candidates.js";
 
 /* ★ 처음 부를 때 만든다. 부팅 시점에 만들면 화면이 뜨기 전에
@@ -30,15 +30,33 @@ function buildIndex(){
     const idx = [], seen = new Set();
     const push = (kind, name, addr, lnglat, aliases = [], identity = "", extra = {}) => {
       if(!name) return;
-      const k = identity ? "건물|" + identity : kind + "|" + name + "|" + addr;
+      const k = identity ? kind + "|" + identity : kind + "|" + name + "|" + addr;
       if(seen.has(k)) return;
       seen.add(k);
       idx.push({kind, name, addr: addr || "", c: lnglat, ...extra,
                 key: [name, ...aliases, addr||""].join(" ").toLowerCase().replace(/\s+/g,"")});
     };
-    /* 상가 — 상호와 주소 둘 다 검색어에 들어간다 */
-    (DATA.poiRaw||[]).forEach(f =>
-      push("상가", f.properties.name, f.properties.addr, f.geometry.coordinates));
+    /* 전체 층 입주업체를 검색한다. 보충 자료가 없으면 기존 상가 검색을 유지한다.
+       1층 외 업체만 단일 건물의 실제 발행 대표점에 연결한다. 기존 1층 상가 좌표는 보존한다. */
+    const byAddress = buildingsByAddress(DATA.bldRaw || []);
+    const stores = DATA.tenantRaw ?? DATA.poiRaw ?? [];
+    stores.forEach(f => {
+      const p = f.properties || {};
+      const matches = byAddress.get(buildingAddressKey(p.addr)) || [];
+      const floor = Number.isInteger(p.floor) && p.floor !== 0 ? p.floor : null;
+      const nonGroundFloor = floor !== null && floor !== 1;
+      const building = nonGroundFloor && matches.length === 1 && matches[0].hasRepresentativePoint ? matches[0] : null;
+      const coordinates = building ? building.c : f.geometry?.coordinates;
+      if(f.geometry?.type !== "Point" || !Array.isArray(coordinates) || coordinates.length < 2 ||
+        !Number.isFinite(coordinates[0]) || !Number.isFinite(coordinates[1]) ||
+        Math.abs(coordinates[0]) > 180 || Math.abs(coordinates[1]) > 90) return;
+      const detail = [p.addr, tenantFloorLabel(floor), p.sub].filter(Boolean).join(" · ");
+      push("상가", p.name, p.addr, coordinates, [],
+        p.store_id ? `store:${p.store_id}` : "", {
+          floor, detail, sourceDate:p.source_date || "", locateOnSelect:nonGroundFloor,
+          locationBasis:building ? "건물 대표점 · 출입구 미확인" : "업체 등록 위치 · 출입구·건물동 미확인",
+        });
+    });
     const apartments = apartmentPlaces(DATA.apartments);
     apartments.forEach(place =>
       push(place.kind, place.name, place.addr, place.c, place.names,
@@ -50,7 +68,8 @@ function buildIndex(){
     const mappedBuildings = new Set(apartments.map(place => place.buildingId).filter(Boolean));
     buildingPlaces((DATA.bldRaw || []).filter(f => !mappedBuildings.has(String(f.properties?.BUL_MAN_NO)))).forEach(place =>
       push(place.kind, place.name, place.addr, place.c,
-        [...place.names, ...(["원룸", "원룸 후보"].includes(place.kind) ? ["원룸"] : [])], place.id));
+        [...place.names, place.roomInfo?.lot_address || "", place.nameInfo?.lot_address || "",
+          ...(["원룸", "원룸 후보"].includes(place.kind) ? ["원룸"] : [])], place.id));
     /* 도로명 — 같은 이름의 세그먼트를 모아 길이 가중 중심점을 잡는다.
        단순 평균을 쓰면 짧은 파편이 많은 쪽으로 중심이 끌려간다. */
     const roads = {};

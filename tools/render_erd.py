@@ -40,7 +40,7 @@ GROUPS = [
     ("02", "분석과 독립 폭 평가", "추정값·판정값·정답을 구분", [
         ("analysis_config", ["id", "algorithm_version", "passage_deduction_m", "yellow_upper_m"], "불변 설정 버전 · 차감과 노랑 기준은 별개"),
         ("analysis_job", ["id", "photo_id", "config_id", "vehicle_profile_id", "client_run_id", "input_sequence", "publish_base_version", "status"], "비동기 작업 · 중복 수령과 역순 게시 제어"),
-        ("analysis_result", ["id", "analysis_job_id", "photo_id", "config_id", "vehicle_profile_id", "raw_free_width_m", "free_width_m", "publication_status"], "AI 원본 보존 · 작업별 결과 최대 1개"),
+        ("analysis_result", ["id", "analysis_job_id", "photo_id", "config_id", "vehicle_profile_id", "raw_free_width_m", "free_width_m", "publication_status"], "AI 원본 보존 · 작업·차량별 결과 최대 1개"),
         ("analysis_measurement", ["analysis_result_id", "line_no", ("road_px", "free_px"), "reference_width_m", "raw_free_width_m"], "측정선별 환산 근거 · 복합 PK"),
         ("validation_sample", ["id", "photo_id", "analysis_result_id", "measured_free_width_m", "measurement_ref", "method", "dataset_role"], "가상·현실 독립 정답 · 각각 평균 95% 이상"),
     ]),
@@ -68,7 +68,7 @@ EDGES = [
     ("camera", "photo", "N?"),
     ("photo", "analysis_job", "N"),
     ("analysis_config", "analysis_job", "N"),
-    ("analysis_job", "analysis_result", "0..1"),
+    ("analysis_job", "analysis_result", "0..N"),
     ("analysis_result", "analysis_measurement", "N"),
     ("analysis_result", "road_status", "N?"),
     ("manual_judgment", "road_status", "N?"),

@@ -229,13 +229,9 @@ def main() -> int:
 
     # ── 1. PRESENT ────────────────────────────────────────────
     RULES = [
-        ("README.md", c["n"], "세그먼트 수"),
-        ("README.md", c["clear"], "clear"),
-        ("README.md", c["needs_cv"], "needs_cv"),
-        ("README.md", c["blocked"], "blocked"),
-        ("README.md", c["unknown"], "unknown"),
-        ("README.md", c["in_emd"], "동명동 구간"),
+        # README는 시작 안내다. 상세 수치의 필수 표기는 MASTER에서 검사한다.
         ("docs/MASTER.md", c["n"], "세그먼트 수"),
+        ("docs/MASTER.md", c["in_emd"], "동명동 구간"),
         ("docs/MASTER.md", c["clear"], "clear"),
         ("docs/MASTER.md", c["needs_cv"], "needs_cv"),
         ("docs/MASTER.md", c["blocked"], "blocked"),
@@ -260,12 +256,6 @@ def main() -> int:
         ("docs/MASTER.md", c.get("ds", 0), "대장 datasets 종수"),
         ("docs/MASTER.md", c.get("retired", 0), "대장 retired 종수"),
         ("docs/MASTER.md", c.get("migrated", 0), "norm 이관 종수"),
-        # ★ 2026-09-02. README 가 빠져 있었다. 저장소를 clone 한 사람이
-        #   **처음 보는 파일**인데 `대장 36종`(실물 43)이 살아 있었다.
-        #   README 도 `\`datasets\` N종` 서식으로 맞췄으므로 같은 문맥
-        #   패턴이 그대로 걸린다.
-        ("README.md", c.get("ds", 0), "대장 datasets 종수"),
-        ("README.md", c.get("retired", 0), "대장 retired 종수"),
     ]
     # ★ 2026-09-02. 종전에는 **정답이 파일 어딘가에 있나**만 봤다.
     #   그래서 라벨 옆에 오답이 붙어 있어도 통과했다 — MASTER 가
@@ -320,7 +310,8 @@ def main() -> int:
     pats = {label: re.compile(r"(?<![\d,.])(" + "|".join(map(re.escape, old))
                               + r")(?![\d,.]|\s*[%％]|\s*[mM]\b|\s*분\b|\s*초\b)")
             for label, old in RETIRED.items()}
-    for rel in ("README.md", "docs/MASTER.md", "docs/PLAN.md"):
+    for rel in ("README.md", "docs/MASTER.md", "docs/PLAN.md",
+                "infra/api/README.md", "scene3d/README.md", "src/firelane/README.md"):
         for no, ln in live_lines(rel, read(rel)):
             for label, pat in pats.items():
                 if label in CONTEXT and not any(w in ln for w in CONTEXT[label]):

@@ -197,10 +197,9 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
    (2026-09-15 에 위쪽 단순 검색창을 없앴다).
    ★ 칸 하나가 곧 검색창이다. 태그가 칸 안에 들어가 있어 비어 있을 때도
      무엇을 찾는 자리인지 읽힌다.
-   ★ 색은 출발 흰색 · 도착 파랑이고 지도 말풍선(icons/odpin.js)과 같은
-     값이다. 패널 태그와 지도 핀이 다른 색이면 둘이 같은 것이라는 게
-     안 읽힌다. */
-#od{--od-from-fill:#ffffff;--od-to-fill:#3d8dff;
+   ★ 패널은 어두운 회색과 체크박스 파랑 한 쌍으로 통일한다.
+     출발은 어두운 면, 도착은 파란 면으로 구분한다(2026-10-29 사용자 요청). */
+#od{--od-from-fill:#1e2634;--od-to-fill:#439bff;
   display:flex;flex-direction:column;gap:7px}
 
 #od .od-field{position:relative}
@@ -208,18 +207,15 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
   border-radius:7px;background:rgba(255,255,255,.13);border:1px solid var(--line);
   transition:border-color .15s,background .15s}
 [data-theme="light"] #od .od-box{background:#ffffff}
-#od .od-field.from .od-box:focus-within{border-color:#1f6feb}
-#od .od-field.to .od-box:focus-within{border-color:#3d8dff}
+#od .od-box:focus-within{border-color:var(--od-to-fill)}
 /* 지도 지정 대기. 지금 클릭이 어느 칸으로 가는지 화면에 남아 있어야 한다 */
-#od .od-field.picking.from .od-box{border-color:#1f6feb;background:rgba(31,111,235,.16)}
-#od .od-field.picking.to .od-box{border-color:#3d8dff;background:rgba(61,141,255,.16)}
-/* 태그는 지도 핀과 같은 배색이다 — 출발은 흰 면에 파란 글자, 도착은
-   파란 면에 흰 글자. 패널과 지도가 다른 배색이면 둘이 같은 것이라는 게
-   안 읽힌다(도착을 빨강에서 뒤집은 이유는 js/ui/od.js 의 ROLE 주석). */
+#od .od-field.picking .od-box{border-color:var(--od-to-fill);
+  background:color-mix(in srgb,var(--od-to-fill) 16%,transparent)}
+/* 출발·도착은 회색과 파랑을 반대로 쓰고, 출발 배경만 회색을 조금 밝힌다. */
 #od .od-tag{font-style:normal;flex:none;font-size:9.5px;font-weight:700;
   padding:3px 5px;border-radius:4px;letter-spacing:.02em;border:1px solid transparent}
-#od .od-tag.from{background:var(--od-from-fill);color:#1f6feb;border-color:#1f6feb}
-#od .od-tag.to{background:var(--od-to-fill);color:#fff}
+#od .od-tag.from{background:color-mix(in srgb,var(--od-from-fill) 90%,white);color:var(--od-to-fill);border-color:var(--od-to-fill)}
+#od .od-tag.to{background:var(--od-to-fill);color:var(--od-from-fill);border-color:var(--od-from-fill)}
 #od .od-in{flex:1;min-width:0;height:100%;border:none;outline:none;background:none;
   color:var(--text);font-size:12px;
   font-family:Pretendard,-apple-system,system-ui,sans-serif}
@@ -239,9 +235,7 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
 #od .od-sta-btn:hover{color:#ffffff;background:#e2221c;border-color:#e2221c}
 #od .od-sta-btn.on{color:#ffffff;background:#e2221c;border-color:#e2221c}
 [data-theme="light"] #od .od-sta-btn{color:#c81a15;border-color:rgba(200,26,21,.45)}
-#od .od-field.picking .od-map{color:#fff}
-#od .od-field.picking.from .od-map{background:#1f6feb}
-#od .od-field.picking.to .od-map{background:#3d8dff}
+#od .od-field.picking .od-map{color:var(--od-from-fill);background:var(--od-to-fill)}
 /* 지정된 지점의 주소·좌표. 이름은 입력칸이 들고 있으므로 여기는 근거만 */
 #od .od-road-choice{margin:5px 0 0 8px}
 #od .od-road-actions{display:flex;flex-wrap:wrap;gap:5px}
@@ -357,16 +351,15 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
      길어지는데, 이 버튼은 보조 동작이라 자리를 더 먹으면 안 된다. */
 #od .od-mid{display:flex;justify-content:center;margin:-6px 0;position:relative;z-index:2}
 #od .od-swap{display:flex;align-items:center;justify-content:center;
-  width:32px;height:32px;flex:none;padding:0;border-radius:50%;color:var(--text);
-  background:linear-gradient(150deg,
-    color-mix(in srgb,var(--panel-up) 55%,#5ac0ff),color-mix(in srgb,var(--panel-up) 88%,#3d8dff));
-  border:1px solid #5ac0ff;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 2px 5px rgba(0,0,0,.22);
-  cursor:pointer;transition:filter .15s,box-shadow .15s}
+  width:32px;height:32px;flex:none;padding:0;border-radius:50%;color:#ffffff;
+  background:transparent;border:0;box-shadow:none;
+  cursor:pointer;transition:opacity .15s}
 #od .od-swap svg{width:18px;height:18px}
-#od .od-swap:hover:not(:disabled){filter:brightness(1.08);
-  box-shadow:0 0 0 2px rgba(90,192,255,.14),0 3px 7px rgba(0,0,0,.25)}
-#od .od-swap:focus-visible{outline:2px solid #5ac0ff;outline-offset:3px}
+/* 24 단위 SVG를 18px로 표시하므로 양쪽 화살표를 화면 기준 1px씩 벌린다. */
+#od .od-swap svg path:first-child{stroke:var(--od-to-fill);transform:translateX(calc(-1px * 24 / 18))}
+#od .od-swap svg path:last-child{transform:translateX(calc(1px * 24 / 18))}
+#od .od-swap:hover:not(:disabled){opacity:.8}
+#od .od-swap:focus-visible{outline:2px solid var(--od-to-fill);outline-offset:3px}
 #od .od-swap:disabled{opacity:.45;cursor:default}
 
 #od .od-foot{display:flex;align-items:center;justify-content:space-between;
@@ -617,6 +610,20 @@ html.panel-collapsed .panel-collapse-toggle svg{transform:rotate(180deg)}
 #od .route-review-button[aria-pressed="true"]{outline:2px solid #439bff;outline-offset:1px}
 #od .route-review-button:hover,#od .route-review-button:focus-visible{outline:2px solid #439bff;outline-offset:1px}
 .route-review-dialog{position:fixed;inset:104px 18px auto auto;z-index:29;box-sizing:border-box;width:min(600px,calc(100vw - var(--panel-space,var(--panel-w,288px)) - 40px));max-width:none;max-height:min(calc(100dvh - 122px),780px);padding:12px;margin:0;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);box-shadow:0 12px 40px #0005;overflow:hidden;font:inherit}
+.capture-panel{margin:12px 0;padding:10px;border:1px solid var(--line);border-radius:10px;font-size:12px;line-height:1.5}
+.capture-panel [hidden]{display:none!important}
+.capture-panel summary{font-weight:700;cursor:pointer}
+.capture-panel p{margin:8px 0;overflow-wrap:anywhere}
+.capture-panel label{display:grid;gap:4px;margin:8px 0}
+.capture-panel select,.capture-panel input,.capture-panel button{box-sizing:border-box;max-width:100%;font:inherit;color:var(--text);background:var(--panel-up);border:1px solid var(--line);border-radius:6px;padding:6px}
+.capture-panel input,.capture-panel select{width:100%}
+.capture-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.capture-panel button{cursor:pointer;text-align:left;overflow-wrap:anywhere}
+.capture-panel button:disabled{opacity:.55;cursor:default}
+.capture-panel [data-capture="notice"]{color:var(--dim)}
+.capture-panel ul{display:grid;gap:8px;padding:0;list-style:none;max-height:260px;overflow:auto}
+.capture-panel li{display:grid;gap:3px}
+.capture-panel small{color:var(--dim);overflow-wrap:anywhere}
 .route-review-dialog:not([open]){display:none}
 .route-review-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px}
 .route-review-dialog [hidden]{display:none!important}

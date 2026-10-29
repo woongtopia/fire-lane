@@ -12,12 +12,13 @@ const {JSDOM} = createRequire(import.meta.url)("jsdom");
 const {S} = await import("../web/js/state.js");
 const {initVehicleSelect,setVehicle} = await import("../web/js/ui/vehicle.js");
 const {createVehicleAssessment} = await import("../web/js/ui/vehicle-assessment.js");
+const {createSharedPhotoWidths} = await import("../web/js/demo/shared-photo-widths.js");
 const profiles = JSON.parse(readFileSync(new URL("../web/assets/vehicles/profiles.json",import.meta.url),"utf8"));
 const fleet = JSON.parse(readFileSync(new URL("../web/data/fleet_vehicles.json",import.meta.url),"utf8"));
 const road = (width=2.6) => ({type:"Feature",geometry:{type:"LineString",coordinates:[[126.9,35.1],[126.901,35.1]]},
   properties:{seg_uid:"synthetic-road",road_name:"합성 도로",verdict:"clear",width_min_m:width,length_m:100}});
 
-async function setup(t,{aiEnabled=false,connection="online",judgment=null,photoState=null}={}){
+async function setup(t,{aiEnabled=false,connection="online",judgment=null,photoState=null,photoStore=null}={}){
   const dom = new JSDOM('<!doctype html><body><div id="veh"></div></body>',{url:"http://localhost/"});
   const globals = new Map(["window","document","fetch"].map(key => [key,Object.getOwnPropertyDescriptor(globalThis,key)]));
   const previousVehicle = S.vehicle;
@@ -29,7 +30,7 @@ async function setup(t,{aiEnabled=false,connection="online",judgment=null,photoS
   setVehicle("pump-js");
   const vehicles = [];
   let changes = 0;
-  const photoStore = {get:() => photoState || ({connection,source:"snapshot",snapshotCapturedAt:"2026-09-29T04:50:48Z",
+  photoStore ??= {get:() => photoState || ({connection,source:"snapshot",snapshotCapturedAt:"2026-09-29T04:50:48Z",
     road:null,running:false,pollExpired:false})};
   const manualReview = {setVehicle:vehicle => vehicles.push(vehicle),get:() => judgment};
   const assessment = createVehicleAssessment(() => {changes++;},{photoStore,manualReview,aiEnabled});
@@ -52,7 +53,7 @@ async function setup(t,{aiEnabled=false,connection="online",judgment=null,photoS
       if(descriptor) Object.defineProperty(globalThis,key,descriptor); else delete globalThis[key];
     }
   });
-  return {assessment,find,select,toggle,vehicles,w:dom.window,get changes(){return changes;}};
+  return {assessment,find,select,toggle,vehicles,photoStore,w:dom.window,get changes(){return changes;}};
 }
 
 test("차종 선택은 같은 도로의 비교색·통과선과 임시 판단 차량 조건을 함께 바꾼다",async t => {

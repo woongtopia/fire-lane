@@ -196,6 +196,74 @@ test("같은 사진 동시 분석은 한 요청으로 합치고 서로 다른 �
   const [photo]=await rig.api.list("camera-a"),a=rig.api.analyze(photo),b=rig.api.analyze(photo);assert.equal(a,b);await a;
 });
 
+test("로컬 분석 중단은 실행·대기 작업과 타이머를 취소하고 사진·Blob을 보존하며 즉시 다시 분석할 수 있다",{timeout:5000},async t=>{
+  const entered=deferred(),release=deferred(),queued=deferred(),timers=new Map(),requests=[];
+  let hold=false,timerId=0;
+  const rig=fixture(t,{schedule:fn=>{timers.set(++timerId,fn);return timerId;},cancel:id=>timers.delete(id),
+    fetchImpl:async(url,options)=>{
+      requests.push(options);
+      if(hold){entered.resolve();await release.promise;}
+      return Response.json(await preview(options.body));
+    }});
+  const first=await rig.api.save(input()),second=await rig.api.save(input({siteId:"camera-b"}));
+  const source=await rig.api.loadSource(first.photo);rig.events.length=0;requests.length=0;
+  rig.api.subscribeAnalysis(event=>{if(event.photo.photoId===second.photo.photoId && event.analysis.status==="queued")queued.resolve();});
+  hold=true;const active=rig.api.analyze(first.photo),activeRejected=assert.rejects(active,{name:"AbortError"});
+  await entered.promise;
+  const waiting=rig.api.analyze(second.photo),waitingRejected=assert.rejects(waiting,{name:"AbortError"});
+  await queued.promise;rig.api.cancelAnalyses();await Promise.all([activeRejected,waitingRejected]);
+  assert.equal(requests[0].signal.aborted,true);assert.equal(timers.size,0);
+  assert.deepEqual(rig.revoked,[]);assert.equal((await rig.api.listAll()).length,2);
+  assert.equal(await(await rig.api.fetchEvidence(first.photo.url)).text(),"synthetic photo");
+  assert.equal((await rig.api.snapshot()).running,false);
+  const priorEvents=rig.events.length;
+  hold=false;await rig.api.analyze(first.photo);
+  assert.deepEqual(rig.events.slice(priorEvents).map(event=>event.analysis.status),["queued","running","succeeded"]);
+  assert.equal(requests.length,2,"취소한 두 번째 사진은 뒤늦게 AI 요청을 시작하지 않는다");
+  const latest=rig.store.values.get(first.photo.photoId).analysis.runId,count=rig.events.length;
+  release.resolve();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(rig.events.length,count,"이전 응답은 완료·실패 알림을 추가하지 않는다");
+  assert.equal(rig.store.values.get(first.photo.photoId).analysis.runId,latest);
+  source.release();assert.deepEqual(rig.revoked,[source.url]);
+});
+
+test("외부 신호로 로컬 분석 하나를 취소하면 다음 사진은 이전 응답을 기다리지 않고 분석한다",{timeout:5000},async t=>{
+  const entered=deferred(),release=deferred(),signal=new AbortController(),requests=[];let holdNext=false;
+  const rig=fixture(t,{fetchImpl:async(url,options)=>{
+    requests.push(options);
+    if(holdNext){holdNext=false;entered.resolve();await release.promise;}
+    return Response.json(await preview(options.body));
+  }});
+  const first=await rig.api.save(input()),second=await rig.api.save(input({siteId:"camera-b"}));
+  requests.length=0;rig.events.length=0;holdNext=true;
+  const active=rig.api.analyze(first.photo,{signal:signal.signal}),rejected=assert.rejects(active,{name:"AbortError"});
+  await entered.promise;const next=rig.api.analyze(second.photo);
+  signal.abort();await rejected;await next;
+  assert.equal(requests[0].signal.aborted,true);assert.equal(requests[1].signal.aborted,false);
+  assert.equal(rig.events.at(-1).photo.photoId,second.photo.photoId);
+  assert.equal(rig.events.at(-1).analysis.status,"succeeded");
+  const count=rig.events.length;release.resolve();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(rig.events.length,count);
+  const calls=requests.length;
+  await assert.rejects(rig.api.analyze(first.photo,{signal:signal.signal}),{name:"AbortError"});
+  assert.equal(requests.length,calls);
+});
+
+test("로컬 분석 응답 본문을 읽는 중 취소해도 완료 결과를 저장하거나 알리지 않는다",{timeout:5000},async t=>{
+  const entered=deferred(),body=deferred();let blockBody=false;
+  const rig=fixture(t,{fetchImpl:async(url,options)=>{
+    if(!blockBody)return Response.json(await preview(options.body));
+    return {ok:true,headers:new Headers(),text:()=>{entered.resolve();return body.promise;}};
+  }});
+  const saved=await rig.api.save(input());rig.events.length=0;blockBody=true;
+  const pending=rig.api.analyze(saved.photo),rejected=assert.rejects(pending,{name:"AbortError"});
+  await entered.promise;rig.api.cancelAnalyses();await rejected;
+  const count=rig.events.length;
+  body.resolve(JSON.stringify(await preview(input().file)));await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(rig.events.length,count);assert.equal((await observation(rig.api)).status,"failed");
+  assert.equal(rig.store.values.size,1);
+});
+
 test("초기화하면 발급한 Blob URL을 해제하고 종료 후 작업을 거절한다",async t=>{
   const rig=fixture(t),saved=await rig.api.save(input()),source=await rig.api.loadSource(saved.photo);
   rig.api.reset();assert.deepEqual(rig.revoked,[source.url]);source.release();assert.equal(rig.revoked.length,1);

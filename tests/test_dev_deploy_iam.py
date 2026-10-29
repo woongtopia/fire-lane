@@ -29,7 +29,8 @@ def test_oidc_trust_accepts_only_this_repository_dev_ref():
         'resource "aws_iam_role_policy"', 1
     )[0]
     assert '"token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"' in trust
-    assert '"token.actions.githubusercontent.com:sub" = "repo:woongtopia/fire-lane:ref:refs/heads/dev"' in trust
+    assert '"token.actions.githubusercontent.com:sub" = "repo:woongtopia@311095118/fire-lane@1317423769:ref:refs/heads/dev"' in trust
+    assert "repo:woongtopia/fire-lane:" not in trust
     assert "StringEquals" in trust
     assert "StringLike" not in trust
     assert 'Action = "sts:AssumeRoleWithWebIdentity"' in trust

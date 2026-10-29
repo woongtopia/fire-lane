@@ -18,11 +18,12 @@ export function createRoadWidths({
   pollMs = 1000, maxPollMs = 600000, requestTimeoutMs = 15000, idlePollMs = 0, snapshotUrl = null,
 } = {}){
   let roads = new Map(), connection = "idle", running = false, pollExpired = false;
-  let started = false, stopped = false, timer = null, controller = null, began = 0;
+  let started = false, stopped = false, paused = false, timer = null, timeoutTimer = null, controller = null, began = 0, generation = 0;
   let endpointMissing = false;
   let source = "live", snapshotCapturedAt = null;
   const listeners = new Set();
   const notify = () => listeners.forEach(listener => listener());
+  const current = revision => !stopped && !paused && revision === generation;
   function accept(value, recorded = false){
     if(value?.schema !== SCHEMA || value.error || !Array.isArray(value.roads) || typeof value.running !== "boolean")
       throw new Error("Invalid road-width response");
@@ -55,75 +56,102 @@ export function createRoadWidths({
     connection = "online";
     notify();
   }
-  async function request(method = "GET", recorded = false){
-    controller = new AbortController();
-    const timeout = schedule(() => controller?.abort(), requestTimeoutMs);
+  async function request(method = "GET", recorded = false, revision = generation){
+    if(!current(revision)) return;
+    const requestController = new AbortController();
+    controller = requestController;
+    const timeout = schedule(() => requestController.abort(), requestTimeoutMs);
+    timeoutTimer = timeout;
     try {
       const response = await fetchImpl(recorded ? snapshotUrl : method === "POST" ? `${API}/analyze` : API, {
         method, credentials:"same-origin", mode:"same-origin", cache:"no-store",
-        signal:controller.signal,
+        signal:requestController.signal,
         ...(method === "POST" ? {headers:{"Content-Type":"application/json"}, body:"{}"} : {}),
       });
+      if(!current(revision)) return;
       if(!response.ok){
         // 조회 경로가 없는 배포에서는 자동 재시도를 멈춘다. 분석 POST·기록 파일 실패와 구분한다.
         if(!recorded && method === "GET" && response.status === 404) endpointMissing = true;
         throw Object.assign(new Error(`Road-width API HTTP ${response.status}`), {status:response.status});
       }
       const result = await response.json();
-      if(!stopped) accept(result,recorded);
+      if(!current(revision)) return;
+      requestController.signal.throwIfAborted();
+      accept(result,recorded);
     } finally {
       cancel(timeout);
-      controller = null;
+      if(controller === requestController){controller = null;timeoutTimer = null;}
     }
   }
-  function unavailable(){
-    if(stopped) return;
+  function unavailable(revision = generation){
+    if(!current(revision)) return;
     connection = "unavailable";
     running = false;
     notify();
   }
-  function next(){
-    if(stopped || endpointMissing || source === "snapshot") return;
+  function next(revision = generation){
+    if(!current(revision) || endpointMissing || source === "snapshot") return;
     if(running && !pollExpired && now() - began >= maxPollMs){
       pollExpired = true;
       notify();
     }
+    if(!current(revision))return;
     // 경로에 쓰는 store는 분석 완료 뒤에도 상태만 재조회한다. 재추론하지 않는다.
     const delay = running && !pollExpired
       ? Math.min(pollMs, maxPollMs - (now() - began)) : idlePollMs;
     if(!(delay > 0)) return;
     timer = schedule(async () => {
+      if(!current(revision)) return;
       timer = null;
-      try { await request(); } catch { unavailable(); }
-      next();
+      try { await request("GET",false,revision); } catch { unavailable(revision); }
+      next(revision);
     }, delay);
+  }
+  function pause(){
+    if(stopped)return;
+    paused = true;generation++;
+    cancel(timer);timer = null;cancel(timeoutTimer);timeoutTimer = null;
+    controller?.abort();controller = null;
+  }
+  async function start(){
+    if(started || stopped || paused) return;
+    started = true;
+    const revision = ++generation;
+    began = now();
+    connection = "connecting";
+    notify();
+    try {
+      try { await request("GET",false,revision); } catch(error) {
+        // API가 없는 정적 배포에서만 명시된 저장 결과를 읽는다. 서버 장애는 숨기지 않는다.
+        if(!current(revision) || error.status !== 404 || !snapshotUrl) throw error;
+        await request("GET",true,revision);
+      }
+      if(!current(revision) || source === "snapshot") return;
+      const needsAnalysis = [...roads.values()].some(road => ["pending", "failed"].includes(road.status)
+        || road.observations?.some(observation => ["pending", "failed"].includes(observation.status)));
+      if(!running && needsAnalysis) await request("POST",false,revision);
+      next(revision);
+    } catch { unavailable(revision); next(revision); }
   }
   return {
     get(roadId){ return {connection, running, pollExpired, source, snapshotCapturedAt, road:roads.get(roadId) ?? null}; },
     subscribe(listener){ listeners.add(listener); return () => listeners.delete(listener); },
-    async start(){
-      if(started || stopped) return;
-      started = true;
-      began = now();
-      connection = "connecting";
-      notify();
-      try {
-        try { await request(); } catch(error) {
-          // API가 없는 정적 배포에서만 명시된 저장 결과를 읽는다. 서버 장애는 숨기지 않는다.
-          if(stopped || error.status !== 404 || !snapshotUrl) throw error;
-          await request("GET",true);
-        }
-        if(stopped || source === "snapshot") return;
-        const needsAnalysis = [...roads.values()].some(road => ["pending", "failed"].includes(road.status)
-          || road.observations?.some(observation => ["pending", "failed"].includes(observation.status)));
-        if(!running && needsAnalysis) await request("POST");
-        next();
-      } catch { unavailable(); next(); }
+    start,pause,
+    async resume(){
+      if(stopped || (!paused && started))return;
+      paused = false;
+      if(!started)return start();
+      const revision = ++generation;
+      if(source === "snapshot")return;
+      endpointMissing = false;
+      began = now();pollExpired = false;
+      // 재개는 조회만 한다. 중단한 초기 분석 POST를 자동으로 다시 보내지 않는다.
+      try {await request("GET",false,revision);} catch {unavailable(revision);}
+      next(revision);
     },
     stop(){
+      pause();
       stopped = true;
-      cancel(timer);
-      controller?.abort();
       listeners.clear();
     },
   };

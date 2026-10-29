@@ -60,7 +60,7 @@ class Transaction:
             return Cursor(PHOTO)
         if 'SELECT reference_width_m' in rendered:
             return Cursor((6.2,))
-        if "SELECT pj.status, pp.id, pp.sha256" in rendered:
+        if "SELECT pj.status, pp.id, CASE" in rendered:
             return Cursor(None)
         if rendered.startswith('UPDATE "simulation"."analysis_job"'):
             return Cursor(rowcount=1)
