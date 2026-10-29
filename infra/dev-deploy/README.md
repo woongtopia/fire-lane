@@ -1,0 +1,82 @@
+# 기존 EC2의 dev 자동 배포
+
+`dev` push의 `contract`가 성공하면 `.github/workflows/ec2-dev.yml`이 그 커밋을 기존 팀 시험 EC2에 배포한다. `main` 발표 배포와 GitHub Pages는 기존 절차를 유지한다. 구현·원격 설정·dev 반영·실제 첫 배포는 [이슈 #365](https://github.com/woongtopia/fire-lane/issues/365)의 근거로 구분한다. 현재 변경에는 기존 EC2 팀 화면의 HTTPS·인증 구성과 커밋 패키저를 재사용하기 위한 선행 파일, dev에 없던 3D 공통 API 촬영 분기가 포함된다. 최신 dev의 시나리오 저장·복원을 보존하며 3D 담당의 지정 승인을 거쳐 반영한다.
+
+## 흐름과 보호 조건
+
+1. 같은 저장소·`dev` push·`contract.yml` 성공 기록을 확인한다. 수동 실행도 현재 dev의 성공한 검사만 선택한다.
+2. 현재 dev와 SHA가 달라진 오래된 실행은 건너뛴다. 배포 중 실행은 취소하지 않고 직렬 처리한다. 새 커밋이 생긴 뒤 다음 성공 이벤트가 최신 버전을 배포한다.
+3. `package_ec2_team.py`가 커밋 파일과 3D 생성 자료를 검증한다. 저장소 안의 건축물 대장 경로는 저장소 상대 경로로 기록하여 같은 커밋의 재패키징 결과를 같게 유지한다. 실패 후 재시도에서도 남아 있는 릴리스와 파일 바이트가 같아야 한다. `.env`·`.secrets`·모델·DB·Terraform·원천 대장은 묶지 않는다.
+4. GitHub OIDC로 기존 계정의 임시 권한을 받고 기존 비공개 S3 `deploy/dev/<sha>/<run-attempt>/`에 암호화한 파일만 잠시 둔다. EC2는 자신의 기존 역할로 받는다. 계정·버킷 소유자를 확인하며 장기 AWS 키·GitHub 토큰을 서버에 전달하지 않는다.
+5. 기존 Compose 프로젝트의 `api`·`edge`만 `--no-deps --no-build`로 교체한다. API 이미지 입력이 바뀌면 먼저 해당 SHA 이미지로 빌드한다. DB·인증서 볼륨, 모델, 기존 `.env`·`.secrets`는 보존한다.
+6. 마이그레이션 파일·`alembic.ini`가 달라지면 **서비스 교체 전에 중단**한다. `MASTER §12-8`의 백업·격리 복원 대조·수동 마이그레이션·권한 검사 후 기준 상태를 갱신하고 다시 실행한다. 무인 DB 변경은 지원하지 않는다.
+7. 기존 컨테이너 안에서 운영 `HealthService`·DB·S3·모델 probe를 재사용한다. API·DB·저장·모델은 ready여야 하며 기존 worker=unknown은 별도로 유지한다. API와 세 HTTPS 화면의 무인증 401, nginx 설정을 확인한다. 자동 검사에 쓸 원문 토큰·웹 비밀번호를 복사하지 않는다. 사용자 로그인 후 실제 화면·WebGL·사진 분석은 별도 검수다.
+8. 교체나 검증이 실패하면 이전 이미지·화면으로 복구하고 실행을 실패로 남긴다. 시간 초과·중단 시 독립 실행한 CLI와 하위 Compose 프로세스 묶음을 먼저 종료하고 회수한다. 정리가 5초 안에 끝나지 않으면 `command_cleanup_failed_manual_recovery_required`로 중단하여 복구 명령이 기존 작업과 겹치지 않게 한다. 복구 자체도 실패하면 `rollback_failed_manual_recovery_required`로 알린다. 기존 DB 구조를 자동 변경하지 않으므로 코드 복구와 DB 복원을 혼동하지 않는다.
+
+복구 전에 SSM이 종료되지 않도록 전송·빌드·확인·교체·복구의 대기를 함께 제한한다. 프로세스 정리 여유 60초를 포함한 구성별 최악 대기 합은 1,440초이고 SSM은 1,560초다. 상태 확인은 전체 60초 제한을 공유하며 최대 3회, 빌드는 최대 600초다. 시간 합과 SSM·Actions 상한의 여유는 회귀 검사에서 함께 대조한다.
+
+## 최초 연결
+
+`infra/dev-deploy`의 Terraform은 기존 인스턴스·버킷을 입력받아 GitHub OIDC와 배포 IAM만 관리하는 별도 state다. 기존 `infra/ec2-ai-test`의 EC2·네트워크 state를 옮기지 않는다. `terraform.tfvars.example`을 참고해 Git 제외 설정을 만들고 계획이 IAM/OIDC 추가만 포함하는지 확인한 뒤 적용한다. state·실제 계정 연결값은 Git에 넣지 않는다. 기존 OIDC가 있으면 `oidc_provider_arn`으로 재사용한다.
+
+출력 `github_repository_variables`의 여섯 값을 저장소 Actions Variables에 설정한다. 이 값은 대상·역할 식별자이며 비밀키가 아니다. workflow에 environment를 추가하면 OIDC subject가 바뀌므로 현재 dev ref 전용 신뢰 정책도 함께 검토해야 한다.
+
+서버에는 root 전용 `/etc/firelane/dev-deploy.json`과 `/etc/firelane/dev-deploy-state.json`, `tools/fetch_dev_release.py`의 고정 사본 `/usr/local/lib/firelane/fetch_dev_release.py`를 설치한다. 설정에는 실제 기존 경로를 넣는다.
+
+```json
+{
+  "account_id": "<기존 계정 ID>",
+  "bucket": "<기존 비공개 버킷>",
+  "project": "<현재 Compose 프로젝트>",
+  "release_root": "/opt/firelane/releases",
+  "state_file": "/etc/firelane/dev-deploy-state.json",
+  "env_file": "/opt/firelane/releases/<현재 SHA>/code/.env",
+  "secrets_dir": "/opt/firelane/releases/<현재 SHA>/code/.secrets",
+  "public_host": "<기존 HTTPS 호스트>",
+  "min_free_bytes": 6442450944
+}
+```
+
+최초 state는 Docker로 확인한 실제 현재 릴리스·이미지를 기록한다. 경로는 release_root 안이어야 하고 원본 `.env`·`.secrets`가 든 기준 릴리스는 계속 보존한다.
+
+```json
+{
+  "commit": "<현재 전체 커밋 SHA>",
+  "release": "/opt/firelane/releases/<현재 SHA>/code",
+  "image": "firelane-api-ai:<현재 전체 커밋 SHA>"
+}
+```
+
+GitHub Actions는 매번 정확한 커밋의 서버 배포 도구를 전달하고 해시를 확인한다. 고정 fetch helper의 변경은 인프라 담당이 같은 경로에 별도 설치한다. 실제 첫 성공 전에는 자동 배포가 완료됐다고 기록하지 않는다.
+
+## 비용과 보관
+
+새 EC2·S3 버킷·ECR·CodeBuild·CodePipeline은 만들지 않는다. EC2의 SSM Run Command와 IAM/OIDC 자체는 추가 이용료가 없다([AWS SSM](https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command.html), [AWS IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html)). 기존 EC2·디스크·S3 사용량은 기존 요금 기준이며 임시 객체의 요청·보관 비용은 발생할 수 있다. 전송 객체와 서버의 전송 임시 폴더는 완료·실패 후 정리한다. S3 버전 관리가 켜지면 삭제 뒤 버전 보관 비용을 별도 확인한다.
+
+이 저장소는 비공개이므로 GitHub Actions는 계정의 무료 할당량을 사용하고 초과하면 GitHub 비용이 발생할 수 있다([공식 안내](https://docs.github.com/en/billing/concepts/product-billing/github-actions)). 기존 contract를 재사용하고 중복 검사·주기적 polling workflow를 추가하지 않는다. UV 캐시와 기존 EC2 Docker 캐시를 사용하며 API 입력이 같으면 재빌드하지 않는다.
+
+2026-10-27 조회에서 조직의 기존 Actions 과금 예산은 월 10달러이며 `prevent_further_usage=true`였다. 이 상한은 변경하지 않았다. 한도에 도달하면 Actions 검사·배포가 중단될 수 있으며 EC2는 마지막 성공 버전을 유지한다. 실제 사용료는 GitHub Billing에서 확인한다.
+
+과거 릴리스·Docker 이미지 자동 삭제는 승인 검토에서 거부되어 구현하지 않았다. 보관량이 계속 늘 수 있으므로 담당자가 확인하며, 빌드 전 기본 6GiB 미만이면 중단한다. 디스크를 자동 확장하거나 새 서버를 만들지 않는다. 삭제·보관 정책을 추가하려면 대상·보존 범위를 따로 검토한다.
+
+## 중지와 실패 확인
+
+```powershell
+gh workflow disable ec2-dev.yml --repo woongtopia/fire-lane
+# 다시 켠 뒤 현재 dev의 성공한 검사로만 재시도
+gh workflow enable ec2-dev.yml --repo woongtopia/fire-lane
+gh workflow run ec2-dev.yml --ref dev --repo woongtopia/fire-lane
+```
+
+중지는 다음 배포를 막는다. 이미 진행 중인 서비스 교체를 강제로 취소하지 않는다. Actions 실행 로그에서 게이트·배포 결과를 보고, 상세 단계는 해당 EC2의 비공개 SSM 명령 결과와 `/etc/firelane/dev-deploy-state.json`의 `commit`·`release`·`image`·`previous`를 확인한다. 배포 로그에 `.env`·Compose 확장 설정·토큰·서명 URL을 출력하지 않는다. 현재 API가 정상인지를 먼저 확인하고, 수동 복구가 필요하면 state의 이전 릴리스·이미지와 동일한 Compose 프로젝트·기존 env 파일로 api·edge만 재생성한다. `docker compose down -v`나 새로운 project name을 사용하지 않는다.
+
+## 로컬 확인
+
+```powershell
+uv run pytest tests/test_ec2_dev_workflow.py tests/test_deploy_ec2_release.py tests/test_dev_deploy_iam.py tests/test_package_ec2_team.py tests/test_ec2_team_site.py tests/test_api_compose_https.py -q
+node --test scene3d/cctv/capture-mode.test.mjs scene3d/integrated/cctv-capture.test.mjs scene3d/integrated/scenario-session.test.mjs
+```
+
+Linux에서는 `test_child_process_stops_before_rollback`이 실제 부모·자식 프로세스를 띄워 시간 초과·중단 뒤 복구 전후에 자식의 지연 작업이 실행되지 않는지 확인한다. Windows에서는 해당 POSIX 검사가 건너뛰어진다. 패키징 검사는 실제 GIS 생성기를 거쳐 같은 커밋의 두 패키지 바이트를 비교하고 첫 모의 배포 실패 뒤 재시도가 성공하는지 확인한다.
+
+모의 실패·복구 검사는 실제 AWS 장애 복구를 대신하지 않는다. 실제 배포 SHA·Actions 실행·인증된 조회 근거는 이슈와 PR에 남긴다.

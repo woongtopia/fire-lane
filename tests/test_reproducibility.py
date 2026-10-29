@@ -204,6 +204,7 @@ def test_no_fifth_doc():
         "infra/s3-test/README.md",      # 비공개 시험 S3 설치·실행·정리 안내
         "infra/api/README.md",          # 공통 API·DB·Docker·EC2 실행 안내
         "scene3d/README.md",            # 3D 편집·시연·촬영 실행 안내
+        "infra/dev-deploy/README.md",   # 기존 EC2 자동 배포 설치·실행·중지 안내
         "src/firelane/README.md",       # 대장 작성법 · kind 표
         "data/field/fieldsheet.md",     # 야장. 들고 나가는 종이다
         # 관리카드 전사·제원 출처 참고자료다. 판정 규약 정본이 아니다(DECISIONS §269).
