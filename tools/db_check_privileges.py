@@ -204,11 +204,12 @@ def road_table_checks(role_name: str, schema: str) -> list[tuple]:
 
 
 def analysis_table_checks(role_name: str, schema: str) -> list[tuple]:
-    """분석 설정·작업·결과 표(#328)의 INSERT와 열 단위 UPDATE를 빈 결과 집합으로 검증한다."""
+    """분석 설정·작업·결과·함께 판정 차량 표(#328·§373)의 INSERT와 열 단위 UPDATE를 빈 결과 집합으로 검증한다."""
     checks: list[tuple] = []
     is_api = role_name == API_ROLE
     for name in ANALYSIS_TABLES:
         table = f"{schema}.{name}"
+        key = ANALYSIS_PROBE_COLUMNS.get(name, "id")
         checks.append((f"{schema}.{name}_select", "allow",
                        f"SELECT count(*) FROM {table}", None, False))
         if name == "analysis_config":
@@ -218,7 +219,7 @@ def analysis_table_checks(role_name: str, schema: str) -> list[tuple]:
         checks.append((
             f"{schema}.{name}_insert",
             "allow_empty" if is_api and name in ANALYSIS_INSERTABLE_TABLES else "deny",
-            f"INSERT INTO {table} (id) SELECT 'privilege-check' WHERE false",
+            f"INSERT INTO {table} ({key}) SELECT 'privilege-check' WHERE false",
             None, False,
         ))
         if name == "analysis_job":
@@ -232,7 +233,7 @@ def analysis_table_checks(role_name: str, schema: str) -> list[tuple]:
                 ))
         else:
             checks.append((f"{schema}.{name}_update", "deny",
-                           f"UPDATE {table} SET id = id WHERE false", None, False))
+                           f"UPDATE {table} SET {key} = {key} WHERE false", None, False))
         checks.append((f"{schema}.{name}_delete", "deny",
                        f"DELETE FROM {table} WHERE false", None, False))
     return checks
@@ -337,8 +338,11 @@ ROAD_STATUS_UPDATABLE_COLUMNS = (
     "version", "latest_input_sequence", "observation_state", "updated_at",
     "analysis_result_id",
 )
-ANALYSIS_TABLES = ("analysis_config", "analysis_job", "analysis_result")
-ANALYSIS_INSERTABLE_TABLES = ("analysis_job", "analysis_result")
+# analysis_job_vehicle은 한 작업이 함께 판정하는 차량(DECISIONS §373). 추가·조회만 한다.
+ANALYSIS_TABLES = ("analysis_config", "analysis_job", "analysis_result", "analysis_job_vehicle")
+ANALYSIS_INSERTABLE_TABLES = ("analysis_job", "analysis_result", "analysis_job_vehicle")
+# 표마다 INSERT·UPDATE 검사에 쓰는 열. 기본은 id다.
+ANALYSIS_PROBE_COLUMNS = {"analysis_job_vehicle": "analysis_job_id"}
 ANALYSIS_JOB_COLUMNS = (
     "id", "client_run_id", "requested_by", "photo_id", "road_segment_id", "config_id",
     "vehicle_profile_id", "input_sequence", "publish_base_version", "status",
