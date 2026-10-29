@@ -15,6 +15,8 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from psycopg import sql
 
+from contracts.navigation import NARROW_VEHICLE_ID, TEAM_VEHICLE_WIDTHS_M
+from contracts.navigation import TEMPORARY_VEHICLE_ID as VEHICLE_ID
 from firelane_api.analysis_runtime import WidthEstimate
 from firelane_api.app import create_app
 from firelane_api.auth import TokenRegistry, resolve_context
@@ -22,7 +24,6 @@ from firelane_api.features import analysis_jobs
 from firelane_api.idempotency import PostgresIdempotencyExecutor, ScopedTransaction
 from firelane_api.photo_analysis_service import (
     CONFIG_ID,
-    VEHICLE_ID,
     PhotoAnalysisService,
     classify_width,
 )
@@ -88,6 +89,9 @@ class Cursor:
         self.row = row
 
     def fetchone(self):
+        return self.row
+
+    def fetchall(self):
         return self.row
 
 
@@ -225,9 +229,11 @@ def test_photo_rejects_invalid_multipart_before_object_write(
 class QueueTransaction:
     def __init__(self):
         self.calls = []
+        # photo, config, admission lock, team vehicle status rows, run-id replay, queue count,
+        # job insert, status sequence update (one vehicle loaded for this road).
         self.rows = iter([
-            (ROAD_ID, "available", "simulation"), (0.3, 0.3), (2.5,),
-            None, (0, 0), None, (0,), (NOW,), None,
+            (ROAD_ID, "available", "simulation"), (0.3, 0.3),
+            None, [(VEHICLE_ID, 0, 0, 2.5)], None, (0,), (NOW,), None,
         ])
         self.context = None
 
@@ -317,7 +323,7 @@ def test_four_field_job_request_and_queued_to_terminal_api_shape(
         "requested_at": "2026-10-23T01:02:03Z", "result": None,
         "status_path": f"/api/v1/analysis-jobs/{job_id}",
     }
-    assert len(queued.calls) == 9
+    assert len(queued.calls) == 8
     assert queued.calls[-1][1][0] == 1  # latest input sequence advanced once
     assert dispatched == [("simulation", job_id)]
 
@@ -363,7 +369,7 @@ def test_four_field_job_request_and_queued_to_terminal_api_shape(
         "measurement_input": {"reference_width_m": 3.56},
     }, headers=HEADERS)
     assert invalid.status_code == 422
-    assert len(queued.calls) == 9
+    assert len(queued.calls) == 8
 
 
 @pytest.mark.parametrize("source_kind", ["simulation", "field_photo", "saved_video_frame"])
@@ -556,6 +562,137 @@ def test_cross_road_admission_never_exceeds_dataset_limit(pg, monkeypatch):
         assert rows == [(0,), (1,)]
 
 
+def two_vehicle_api(pg, analyze):
+    """Synthetic simulation road with both team vehicles loaded (DECISIONS §372·§373)."""
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("INSERT INTO simulation.road_node (id) VALUES ('team-a'), ('team-b')")
+        admin.execute("""INSERT INTO simulation.road_segment
+            (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
+            VALUES (%s, 'team-a', 'team-b', 10, 'both', 6.2)""", (ROAD_ID,))
+        for vehicle, width in TEAM_VEHICLE_WIDTHS_M.items():
+            admin.execute("""INSERT INTO simulation.vehicle_profile
+                (id, name, input_width_m, width_basis) VALUES (%s, 'Synthetic pumper', %s, 'unknown')""",
+                (vehicle, width))
+            admin.execute("""INSERT INTO simulation.road_status
+                (road_segment_id, vehicle_profile_id, observation_state)
+                VALUES (%s, %s, 'missing')""", (ROAD_ID, vehicle))
+    factory = lambda: psycopg.connect(pg.api_dsn)  # noqa: E731
+    storage = ObjectStorage(
+        store=MemoryObjectStore(), connection_factory=factory,
+        max_bytes={"photo": 64 * 1024, "manifest": 64 * 1024},
+        privacy_verifier=lambda *_args: True,
+    )
+    service = PhotoAnalysisService(factory, storage, analyzer=analyze)
+    api = client(idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
+                 read_executor=PostgresReadExecutor(factory), object_storage=storage,
+                 photo_analysis_service=service)
+    return service, api
+
+
+def team_states(api):
+    states = {}
+    for vehicle in TEAM_VEHICLE_WIDTHS_M:
+        response = api.get("/api/v1/roads/status", headers=HEADERS, params={
+            "vehicle_profile_id": vehicle, "road_segment_id": ROAD_ID})
+        assert response.status_code == 200, response.text
+        [states[vehicle]] = response.json()["items"]
+    return states
+
+
+@pytest.mark.parametrize(("raw", "midsize", "narrow"), [
+    (2.2, "red", "yellow"), (2.6, "red", "green"), (2.8, "yellow", "green"),
+])
+def test_one_analysis_publishes_every_team_vehicle_from_one_model_run(pg, raw, midsize, narrow):
+    """The 3D client still sends one vehicle; the other team vehicle is judged from the same run."""
+    runs = []
+
+    def analyze(data, reference_width_m, *, model_dir=None):
+        runs.append(reference_width_m)
+        return WidthEstimate("estimated", raw, 0.5, "synthetic corridor")
+
+    _, api = two_vehicle_api(pg, analyze)
+    with api:
+        registered = api.post("/api/v1/photos", **upload())
+        assert registered.status_code == 201, registered.text
+        body = {"client_run_id": RUN_ID, "photo_id": registered.json()["photo_id"],
+                "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID}
+        requested = api.post("/api/v1/analysis-jobs", json=body,
+                             headers=HEADERS | {"Idempotency-Key": "team-job-1"})
+        assert requested.status_code == 202, requested.text
+        job_id = requested.json()["job_id"]
+        job = api.get(f"/api/v1/analysis-jobs/{job_id}", headers=HEADERS).json()
+        states = team_states(api)
+        # Same run ID with a new request key replays the job without another sequence.
+        replay = api.post("/api/v1/analysis-jobs", json=body,
+                          headers=HEADERS | {"Idempotency-Key": "team-job-2"})
+        assert (replay.status_code, replay.json()["job_id"]) == (202, job_id)
+
+    assert runs == [6.2]  # the model ran once for both vehicles
+    result = job["result"]
+    assert (job["status"], result["vehicle_profile_id"], result["color"]) == (
+        "succeeded", VEHICLE_ID, midsize)
+    assert {vehicle: state["ai_color"] for vehicle, state in states.items()} == {
+        VEHICLE_ID: midsize, NARROW_VEHICLE_ID: narrow}
+    assert all((state["observation_state"], state["version"], state["raw_free_width_m"])
+               == ("current", 1, raw) for state in states.values())
+    assert states[VEHICLE_ID]["analysis_result_id"] == result["analysis_result_id"]
+    assert states[NARROW_VEHICLE_ID]["analysis_result_id"] != result["analysis_result_id"]
+    assert states[VEHICLE_ID]["effective_passability"] == (
+        "impassable" if midsize == "red" else "passable")
+    assert states[NARROW_VEHICLE_ID]["effective_passability"] == "passable"
+    with psycopg.connect(pg.admin_dsn) as admin:
+        assert admin.execute("SELECT count(*) FROM simulation.analysis_job").fetchone() == (1,)
+        assert admin.execute("""SELECT vehicle_profile_id, publication_status, vehicle_width_m
+            FROM simulation.analysis_result WHERE analysis_job_id = %s
+            ORDER BY vehicle_profile_id""", (job_id,)).fetchall() == [
+            (VEHICLE_ID, "published", 2.5), (NARROW_VEHICLE_ID, "published", 1.9)]
+        assert admin.execute("""SELECT vehicle_profile_id, latest_input_sequence
+            FROM simulation.road_status ORDER BY vehicle_profile_id""").fetchall() == [
+            (VEHICLE_ID, 1), (NARROW_VEHICLE_ID, 1)]
+
+
+def test_late_job_cannot_overwrite_a_newer_result_for_any_team_vehicle(pg, monkeypatch):
+    """A newer input published first; the older job keeps history only for each vehicle row."""
+    widths = iter([3.5, 2.6])  # the newer job runs first
+
+    def analyze(data, reference_width_m, *, model_dir=None):
+        return WidthEstimate("estimated", next(widths), 0.5, "synthetic corridor")
+
+    service, api = two_vehicle_api(pg, analyze)
+    with api:
+        registered = api.post("/api/v1/photos", **upload())
+        photo_id = registered.json()["photo_id"]
+        job_ids = []
+        with monkeypatch.context() as queued_only:
+            queued_only.setattr(service, "run_job", lambda *_args: None)  # keep both jobs queued
+            for run, vehicle in (("run-old", NARROW_VEHICLE_ID), ("run-new", VEHICLE_ID)):
+                response = api.post("/api/v1/analysis-jobs",
+                                    headers=HEADERS | {"Idempotency-Key": run},
+                                    json={"client_run_id": run, "photo_id": photo_id,
+                                          "config_id": CONFIG_ID, "vehicle_profile_id": vehicle})
+                assert response.status_code == 202, response.text
+                job_ids.append(response.json()["job_id"])
+        old_job, new_job = job_ids
+        # GET re-kicks a queued job. The newer input runs first, then the older one finishes late.
+        for job_id in (new_job, old_job):
+            assert api.get(f"/api/v1/analysis-jobs/{job_id}", headers=HEADERS).status_code == 200
+        states = team_states(api)
+
+    with psycopg.connect(pg.admin_dsn) as admin:
+        rows = admin.execute("""SELECT analysis_job_id, vehicle_profile_id, id,
+            publication_status, publication_reason_code FROM simulation.analysis_result
+            ORDER BY analysis_job_id, vehicle_profile_id""").fetchall()
+        sequences = admin.execute("""SELECT vehicle_profile_id, latest_input_sequence, version
+            FROM simulation.road_status ORDER BY vehicle_profile_id""").fetchall()
+    results = {(job, vehicle): (result_id, status, reason) for job, vehicle, result_id, status, reason in rows}
+    for vehicle in TEAM_VEHICLE_WIDTHS_M:
+        assert results[(new_job, vehicle)][1:] == ("published", None)
+        assert results[(old_job, vehicle)][1:] == ("history_only", "superseded_input")
+        assert states[vehicle]["analysis_result_id"] == results[(new_job, vehicle)][0]
+        assert (states[vehicle]["ai_color"], states[vehicle]["raw_free_width_m"]) == ("green", 3.5)
+    assert sequences == [(VEHICLE_ID, 2, 1), (NARROW_VEHICLE_ID, 2, 1)]
+
+
 @pytest.mark.parametrize(("source_kind", "dataset"), [
     ("field_photo", "simulation"), ("saved_video_frame", "simulation"),
     ("simulation", "real"), ("unknown", "real"),
@@ -571,3 +708,68 @@ def test_analysis_rejects_photo_dataset_mismatch(source_kind, dataset):
         service.enqueue(tx, client_run_id=RUN_ID, photo_id=PHOTO_ID,
                         config_id=CONFIG_ID, vehicle_profile_id=VEHICLE_ID)
     assert len(tx.calls) == 1  # No admission or job write before the source check.
+
+
+# Team vehicle status rows for the road: (vehicle, version, latest_input_sequence, DB width).
+MIDSIZE_STATE = (VEHICLE_ID, 3, 4, 2.5)
+NARROW_STATE = (NARROW_VEHICLE_ID, 0, 0, 1.9)
+
+
+@pytest.mark.parametrize(("vehicle_id", "states", "error"), [
+    (NARROW_VEHICLE_ID, [MIDSIZE_STATE, NARROW_STATE], None),
+    (VEHICLE_ID, [MIDSIZE_STATE, NARROW_STATE], None),
+    (VEHICLE_ID, [MIDSIZE_STATE], None),  # the light pumper is not loaded yet
+    # A DB width that differs from the registered team value stops before any write (§372·§373).
+    (NARROW_VEHICLE_ID, [MIDSIZE_STATE, (NARROW_VEHICLE_ID, 0, 0, 2.5)], "policy_unresolved"),
+    (VEHICLE_ID, [MIDSIZE_STATE, (NARROW_VEHICLE_ID, 0, 0, 2.0)], "policy_unresolved"),
+    (NARROW_VEHICLE_ID, [MIDSIZE_STATE], "invalid_input"),
+    ("vehicle-unregistered", [MIDSIZE_STATE, NARROW_STATE], "invalid_input"),
+])
+def test_one_job_takes_its_own_sequence_for_every_loaded_team_vehicle(vehicle_id, states, error):
+    """One request queues one job; each team vehicle row gets its own input sequence (§373)."""
+    from firelane_api.errors import ApiError
+
+    tx = QueueTransaction()
+    tx.context = SimpleNamespace(dataset_id="simulation", actor_id="synthetic-operator")
+    tx.rows = iter([(ROAD_ID, "available", "simulation"), (0.3, 0.3), None, states,
+                    None, (0,), (NOW,), *[None] * (2 * len(states))])
+    service = PhotoAnalysisService(lambda: None, object_storage())
+
+    def enqueue():
+        return service.enqueue(tx, client_run_id=RUN_ID, photo_id=PHOTO_ID,
+                               config_id=CONFIG_ID, vehicle_profile_id=vehicle_id)
+
+    def writes(kind):
+        return [params for query, params in tx.calls if query.startswith(kind)]
+
+    if error is not None:
+        with pytest.raises(ApiError) as raised:
+            enqueue()
+        assert raised.value.code == error
+        assert writes("INSERT") == writes("UPDATE") == []
+        return
+    job_id = enqueue()["job_id"]
+    assert tx.calls[3][1] == (ROAD_ID, sorted(TEAM_VEHICLE_WIDTHS_M))
+    expected = {vehicle: (latest + 1, version) for vehicle, version, latest, _ in states}
+    [job, *extras] = writes("INSERT")
+    assert job[6:] == (vehicle_id, *expected[vehicle_id])
+    assert sorted(extras) == sorted((job_id, vehicle, *sequence_base)
+                                    for vehicle, sequence_base in expected.items()
+                                    if vehicle != vehicle_id)
+    assert sorted(writes("UPDATE")) == sorted((sequence, ROAD_ID, vehicle)
+                                              for vehicle, (sequence, _) in expected.items())
+    assert "COLLATE \"C\"" in tx.calls[3][0] and "FOR UPDATE OF s" in tx.calls[3][0]
+
+
+@pytest.mark.parametrize(("raw", "midsize", "narrow"), [
+    (2.19, "red", "red"),
+    (2.2, "red", "yellow"),       # light pumper margin 0.0
+    (2.6, "red", "green"),
+    (2.799999999, "red", "green"),
+    (2.8, "yellow", "green"),     # midsize margin 0.0
+])
+def test_same_width_judges_each_team_vehicle_with_its_own_width(raw, midsize, narrow):
+    """Between 2.2m and 2.8m before deduction only the 1.9m light pumper can pass."""
+    colors = {vehicle: classify_width(raw, 0.3, width, 0.3)["color"]
+              for vehicle, width in TEAM_VEHICLE_WIDTHS_M.items()}
+    assert colors == {VEHICLE_ID: midsize, NARROW_VEHICLE_ID: narrow}

@@ -43,6 +43,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = [ROOT / "README.md", ROOT / "docs/MASTER.md",
         ROOT / "docs/PLAN.md", ROOT / "docs/DECISIONS.md",
         ROOT / "src/firelane/README.md", ROOT / "web/README.md",
+        ROOT / "infra/api/README.md", ROOT / "scene3d/README.md",
         ROOT / ".github/pull_request_template.md"]
 NUMBERED_DOCS = [ROOT / "docs/MASTER.md", ROOT / "docs/PLAN.md",
                  ROOT / "docs/DECISIONS.md"]
