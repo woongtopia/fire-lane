@@ -1,0 +1,151 @@
+/* GIS 촬영 연결 설정과 현재 요청의 근거 목록. 서버가 없는 동안 예시 JSON을 명시적으로 선택한다. */
+import {apiFetch,readSession,ANALYSIS_DEFAULTS} from "../api-client.js";
+import {createDestinationCapture,DEFAULT_EXECUTOR_TAB_ID} from "./destination-capture.js";
+import {createCaptureResults} from "./capture-results.js";
+import {createCaptureExample} from "./capture-example.js";
+
+export function createCapturePanel({host,photos,roadWidths,access,getCctvs,distance,getVehicleProfileId,
+  setDestination,fetchImpl=(...args)=>fetch(...args),request=apiFetch,session=readSession,
+  loadExample=async()=>{const response=await fetchImpl("./data/capture-request-example.json");
+    if(!response.ok)throw new Error("촬영 예시 JSON을 불러오지 못했습니다.");return response.json();}}){
+  if(!host)return null;
+  const section=host.ownerDocument.createElement("section");section.className="capture-panel";
+  section.setAttribute("aria-label","도착지 촬영");
+  section.innerHTML=`<details><summary>도착지 촬영 · 연결 설정</summary>
+    <p>도착지 150m 안의 CCTV · 15초 시험 간격 · 진행 중인 회차는 기다립니다.</p>
+    <label>연결<select data-capture="mode"><option value="server">공통 서버</option><option value="example">예시 JSON</option></select></label>
+    <label>시나리오<input data-capture="scenario" placeholder="3D에서 사용할 시나리오 ID" autocomplete="off"></label>
+    <label>촬영 탭<input data-capture="executor" value="${DEFAULT_EXECUTOR_TAB_ID}" autocomplete="off"></label>
+    <label>분석 설정<select data-capture="config" aria-label="촬영 분석 설정"></select></label>
+    <div class="capture-actions"><button type="button" data-capture="start">연결·시작</button><button type="button" data-capture="stop">끝내기</button></div>
+    <div class="capture-actions" data-capture="example-actions" hidden><button type="button" data-capture="location">예시 도착지 선택</button><button type="button" data-capture="obstacle">예시 장애물 추가</button></div>
+    </details><p data-capture="notice"></p><p data-capture="status" role="status" aria-live="polite"></p>
+    <button type="button" data-capture="retry" hidden>같은 요청 다시 확인</button>
+    <ul data-capture="items" aria-label="이번 촬영의 방향별 사진"></ul>`;
+  host.after(section);
+  const find=name=>section.querySelector(`[data-capture="${name}"]`),mode=find("mode"),scenario=find("scenario"),executor=find("executor"),config=find("config");
+  let controller=null,results=null,example=null,catalog=null,connection=null,destination=null,enabled=true,suspended=false,destroyed=false,epoch=0;
+  let entries=[],obstacle=false,serverScenario="",configuring=Promise.resolve();
+  function showEntries(next){
+    entries=next;find("items").replaceChildren(...entries.map(({item,photo,error})=>{
+      const li=section.ownerDocument.createElement("li"),button=section.ownerDocument.createElement("button");
+      button.type="button";button.disabled=!photo;
+      button.textContent=`${photo?.label || item.camera_id} · ${item.direction_id}`;
+      button.addEventListener("click",()=>{
+        const sameSite=entries.filter(entry=>entry.photo?.siteId===photo?.siteId).map(entry=>entry.photo.url);
+        if(photo)photos.openSite(photo.siteId,{photoUrls:sameSite,preferredPhotoUrl:photo.url,scopeLabel:"이번 촬영 요청의 사진"});
+      });
+      const detail=section.ownerDocument.createElement("small");
+      const label={pending:photo ? "사진 수신 · 분석 대기" : "촬영 대기",succeeded:"분석 완료",reused:"이전 분석 재사용",failed:"실패"}[item.analysis_status];
+      detail.textContent=[label,item.captured_at ? `촬영 ${item.captured_at}` : "사진 미수신",
+        item.scene_version ? `장면 ${item.scene_version}` : null,
+        item.analysis_status==="reused" ? `분석 원본 ${item.analysis_photo_id}` : null,
+        error || item.reason_message].filter(Boolean).join(" · ");
+      li.append(button,detail);return li;
+    }));
+  }
+  const currentVehicle=()=>{
+    const value=getVehicleProfileId?.() ?? (getVehicleProfileId ? null : roadWidths.getVehicleSelection?.().id);
+    return catalog?.vehicle_profiles?.some(vehicle=>vehicle.id===value) ? value : null;
+  };
+  function update(){
+    if(!controller || destroyed)return Promise.resolve();
+    return controller.update({enabled:enabled && !suspended,mode:connection?.mode,dataset:connection?.dataset,
+      scenarioId:scenario.value.trim(),executorTabId:executor.value.trim(),destination,
+      vehicleProfileId:currentVehicle(),configId:config.value});
+  }
+  async function configure(){
+    const revision=++epoch;
+    const leavingExample=Boolean(example);
+    controller?.destroy();controller=null;results?.clear();results=null;
+    showEntries([]);find("retry").hidden=true;
+    find("status").textContent="촬영 연결을 확인하고 있습니다.";
+    find("example-actions").hidden=mode.value!=="example";
+    const isExample=mode.value==="example";
+    find("notice").textContent=isExample ? "예시 JSON 모드 · 실제 촬영·AI 분석·통행 판정이 아닙니다. 끝내기를 누르면 반복을 멈춥니다."
+      : "simulation 전용 · real은 등록된 현장 사진을 사용합니다. 촬영 탭 ID 전달 방식은 팀 합의 전입니다.";
+    try {
+      let read;
+      if(isExample){
+        const data=await loadExample();if(destroyed || revision!==epoch)return;
+        example=createCaptureExample(data,{fetchImpl});connection={mode:"shared",dataset:"simulation",serverSession:true};
+        scenario.value=data.scenario_id;executor.value=DEFAULT_EXECUTOR_TAB_ID;obstacle=false;
+        find("obstacle").textContent="예시 장애물 추가";read=example.request;
+      } else {
+        example=null;
+        const settings=await access.connection();if(destroyed || revision!==epoch)return;
+        connection=settings;
+        if(connection.mode!=="shared" || connection.dataset!=="simulation"){
+          catalog=null;config.replaceChildren();find("status").textContent="real 모드는 등록 사진을 사용하므로 촬영 요청을 보내지 않습니다.";
+          if(leavingExample){void photos.refreshSharedPhotos?.();await roadWidths.refreshShared?.({reset:true,once:true});}
+          return;
+        }
+        // 탭 토큰 변경 뒤 이전 요청의 취소가 새 데이터셋으로 향하지 않게 이 연결의 인증을 고정한다.
+        const identity=connection.serverSession ? null : session();
+        const storage={getItem:()=>JSON.stringify(identity)};
+        const serverSession=connection.serverSession;
+        read=(path,options={})=>request(path,{...options,serverSession,storage});
+      }
+      const loadedCatalog=await read("/catalog",{signal:AbortSignal.timeout(15000)});
+      if(destroyed || revision!==epoch)return;
+      catalog=loadedCatalog;
+      if(catalog?.dataset_id!=="simulation" || !Array.isArray(catalog.vehicle_profiles) || !Array.isArray(catalog.analysis_configs))
+        throw new Error("simulation 차량·분석 설정 목록을 확인할 수 없습니다.");
+      const selected=config.value;
+      config.replaceChildren(...catalog.analysis_configs.map(value=>{
+        const option=section.ownerDocument.createElement("option");option.value=value.id;option.textContent=value.id;return option;
+      }));
+      config.value=catalog.analysis_configs.some(value=>value.id===selected) ? selected
+        : catalog.analysis_configs.some(value=>value.id===ANALYSIS_DEFAULTS.configId) ? ANALYSIS_DEFAULTS.configId : config.options[0]?.value || "";
+      results=createCaptureResults({photos,roadWidths,request:read,onItems:showEntries});
+      controller=createDestinationCapture({request:read,getCctvs,distance,
+        onContext:context=>{if(revision===epoch){
+          access.cancelAnalyses?.();if(context)roadWidths.pauseShared?.({clearPending:true});
+          if(!context && isExample)results.beginRound(null);else results.begin(context);
+        }},
+        onRound:(round,scope)=>revision===epoch ? results.apply(round,scope) : undefined,
+        onState:state=>{
+          if(revision!==epoch || destroyed)return;
+          if(state.contextId && (state.status==="submitting" || state.requestId))results.beginRound(state.requestId);
+          find("status").textContent=`${state.message}${state.cameraIds.length ? ` · 대상 CCTV ${state.cameraIds.length}곳` : ""}${state.cancellationError ? ` · 이전 요청 취소 확인 실패: ${state.cancellationError}` : ""}`;
+          find("retry").hidden=state.status!=="error";
+        }});
+      await update();
+    } catch(error){
+      if(!destroyed && revision===epoch){find("status").textContent=error.message;find("retry").hidden=false;}
+    }
+  }
+  const connect=()=>{configuring=configure();return configuring;};
+  mode.addEventListener("change",()=>{
+    if(mode.value==="example")serverScenario=scenario.value;
+    else scenario.value=serverScenario;
+    enabled=true;void connect();
+  });
+  for(const field of [scenario,executor,config])field.addEventListener("change",()=>void update());
+  find("start").addEventListener("click",()=>{enabled=true;void connect();});
+  find("stop").addEventListener("click",()=>{
+    enabled=false;controller?.stop();roadWidths.pauseShared?.({clearPending:true});access.cancelAnalyses?.();
+    if(mode.value!=="example"){void photos.refreshSharedPhotos?.();void roadWidths.refreshShared?.({once:true});}
+  });
+  find("retry").addEventListener("click",()=>void (controller ? controller.retry() : connect()));
+  find("location").addEventListener("click",async()=>{
+    await configuring;if(!example || destroyed)return;
+    const point={name:"촬영 연결 예시 지점",c:[example.data.destination.lon,example.data.destination.lat],src:"capture-example"};
+    setDestination(point);
+  });
+  find("obstacle").addEventListener("click",()=>{
+    if(!example)return;obstacle=!obstacle;example.setObstacle(obstacle);
+    find("obstacle").textContent=obstacle ? "예시 장애물 제거" : "예시 장애물 추가";
+    find("status").textContent="예시 배치를 바꿨습니다. 다음 15초 회차에서 사진·분석 결과를 확인합니다.";
+  });
+  void connect();
+  return {element:section,
+    updateDestination(point){destination=point?.c ? {lon:point.c[0],lat:point.c[1]} : null;return update();},
+    refreshVehicle:update,
+    ownsRoadPolling:()=>mode.value==="example" || Boolean(controller?.getState()?.contextId),
+    refreshConnection(){if(mode.value==="server")return connect();},
+    loadSource:photo=>example?.loadSource(photo),
+    pause(){suspended=true;controller?.stop();},resume(){suspended=false;return update();},
+    destroy(){destroyed=true;epoch++;controller?.destroy();results?.clear();section.remove();},
+    getState:()=>controller?.getState() ?? null};
+}

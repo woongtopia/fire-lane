@@ -27,7 +27,7 @@ from tests.test_api_postgres import (
 
 # 통합 마이그레이션(DECISIONS §346)의 사진·분석 표. 공유 fixture(pg_database)가 이미 적용하므로
 # 여기서 다시 올리지 않고, FK 순서대로 비우기만 한다.
-PHOTO_TABLES = ("analysis_result", "analysis_job", "photo_revision", "photo")
+PHOTO_TABLES = ("analysis_job_vehicle", "analysis_result", "analysis_job", "photo_revision", "photo")
 
 
 @pytest.fixture(scope="module")

@@ -14,7 +14,7 @@ navigation_service의 공급자 계약(NavigationDataSource·NavigationRepositor
     분석 연결  경로 조회의 선택적 analysis_job_id 연결은 아직 없어 보내면 404다.
     복구       서버가 켜질 때 한 번, 그 뒤 60초마다 멈춘 계산(running 60초 초과)과 남은 대기를
                다시 계산한다. 재시도는 최대 2회, 넘으면 failed·calculation_interrupted(§337).
-    차량       vehicle_profile 행을 그대로 쓴다(§317, width_basis=unknown).
+    차량       vehicle_profile 행을 그대로 쓴다(중형 §317·경형 §372, width_basis=unknown).
 
 IN    인증 컨텍스트, 같은 요청의 트랜잭션(ScopedTransaction), 접수한 조회
 OUT   CatalogSnapshot·GraphSnapshot, route_query·route_candidate·route_segment 행, 근거 파일

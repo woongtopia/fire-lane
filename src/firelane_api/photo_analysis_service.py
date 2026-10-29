@@ -3,10 +3,13 @@
 The request transaction only queues a job. A background task claims that durable
 row, loads the stored photo, runs the existing automatic ROI pipeline and then
 publishes only if this is still the newest input for the road and vehicle.
+One run judges the requested vehicle and every other registered team vehicle loaded
+for the road with the same width estimate; each vehicle row keeps its own sequence.
+
 
 같은 CCTV의 직전 접수 사진과 바이트(sha256)가 같은 새 사진은 다시 분석하지 않는다.
 다음 사진이 전달되지 않아 직전 사진이 다시 들어온 경우로 보고, 직전 성공 결과의 폭을
-재사용해 history_only·same_frame으로 기록한다. 도로 현재 상태는 바꾸지 않는다.
+재사용한다. 최신 입력이면 새 사진의 결과를 게시해 GIS의 대기 상태도 완료한다.
 같은 사진 ID의 재분석 요청(사진창 'AI 다시 분석')은 의도한 재실행이라 그대로 분석한다.
 
 바이트가 다르면 같은 CCTV의 마지막 성공 사진(기준)과 화면을 비교한다(tools/frame_change.py).
@@ -33,6 +36,7 @@ import psycopg
 from psycopg import sql
 from psycopg.pq import TransactionStatus
 
+from contracts.navigation import TEAM_VEHICLE_WIDTHS_M
 from firelane.db_config import API_ROLE
 from firelane_api import audit
 from firelane_api.analysis_runtime import (
@@ -47,7 +51,6 @@ from firelane_api.idempotency import ScopedTransaction
 from firelane_api.storage import ObjectStorage, StorageUnavailable
 
 CONFIG_ID = "cfg-segformer-b0-corridor-v1"
-VEHICLE_ID = "vehicle-midsize-pumper-team-v1"
 MAX_OUTSTANDING_JOBS = 4
 MAX_ATTEMPTS = 3
 LEASE_SECONDS = 45
@@ -130,7 +133,7 @@ class PhotoAnalysisService:
 
     def enqueue(self, tx: ScopedTransaction, *, client_run_id: str, photo_id: str,
                 config_id: str, vehicle_profile_id: str) -> dict[str, Any]:
-        if config_id != CONFIG_ID or vehicle_profile_id != VEHICLE_ID:
+        if config_id != CONFIG_ID or vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M:
             raise ApiError("invalid_input", "등록된 분석 설정과 차량을 선택해 주세요.")
         photo = tx.execute(sql.SQL("""SELECT p.road_segment_id, p.storage_status,
             p.source_kind FROM {} p WHERE p.id = %s""").format(tx.table("photo")),
@@ -147,20 +150,25 @@ class PhotoAnalysisService:
         config = tx.execute(sql.SQL("""SELECT passage_deduction_m, yellow_upper_m
             FROM {} WHERE id = %s""").format(tx.table("analysis_config")),
             (config_id,)).fetchone()
-        vehicle = tx.execute(sql.SQL("SELECT input_width_m FROM {} WHERE id = %s").format(
-            tx.table("vehicle_profile")), (vehicle_profile_id,)).fetchone()
-        if config != (0.3, 0.3) or vehicle != (2.5,):
+        if config != (0.3, 0.3):
             raise ApiError("policy_unresolved", "분석 설정 또는 차량 판정 폭을 확인할 수 없습니다.")
         # Serialize admission across roads in this dataset until commit/rollback.
         # The count is a separate READ COMMITTED statement after acquiring the lock,
         # so a waiter sees the preceding admission before checking the shared limit.
         tx.execute(sql.SQL("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"),
                    (f"firelane:photo-analysis-admission:{tx.context.dataset_id}",))
-        state = tx.execute(sql.SQL("""SELECT version, latest_input_sequence FROM {}
-            WHERE road_segment_id = %s AND vehicle_profile_id = %s FOR UPDATE""").format(
-            tx.table("road_status")), (road_id, vehicle_profile_id)).fetchone()
-        if state is None:
+        # One run judges every registered team vehicle loaded for this road (DECISIONS §373).
+        # Lock their status rows in vehicle-id order; _finish locks them in the same order.
+        states = tx.execute(sql.SQL("""SELECT s.vehicle_profile_id, s.version,
+            s.latest_input_sequence, v.input_width_m FROM {} s JOIN {} v
+            ON v.id = s.vehicle_profile_id WHERE s.road_segment_id = %s
+            AND s.vehicle_profile_id = ANY(%s) ORDER BY s.vehicle_profile_id COLLATE "C"
+            FOR UPDATE OF s""").format(tx.table("road_status"), tx.table("vehicle_profile")),
+            (road_id, sorted(TEAM_VEHICLE_WIDTHS_M))).fetchall()
+        if vehicle_profile_id not in {row[0] for row in states}:
             raise ApiError("invalid_input", "도로와 차량의 상태를 찾을 수 없습니다.")
+        if any(width != TEAM_VEHICLE_WIDTHS_M[vehicle] for vehicle, _, _, width in states):
+            raise ApiError("policy_unresolved", "분석 설정 또는 차량 판정 폭을 확인할 수 없습니다.")
         existing = tx.execute(sql.SQL("""SELECT id, photo_id, config_id, vehicle_profile_id,
             requested_at FROM {} WHERE requested_by = %s AND client_run_id = %s""").format(
             tx.table("analysis_job")), (tx.context.actor_id, client_run_id)).fetchone()
@@ -174,16 +182,24 @@ class PhotoAnalysisService:
         if count >= MAX_OUTSTANDING_JOBS:
             raise ApiError("capacity_exceeded", "분석 대기 작업이 가득 찼습니다.")
         job_id = f"job-{uuid.uuid4().hex}"
-        sequence = state[1] + 1
+        # Each vehicle keeps its own input sequence and publish base version.
+        inputs = {vehicle: (latest + 1, version) for vehicle, version, latest, _ in states}
+        sequence, base_version = inputs[vehicle_profile_id]
         row = tx.execute(sql.SQL("""INSERT INTO {} (id, client_run_id, requested_by,
             photo_id, road_segment_id, config_id, vehicle_profile_id, input_sequence,
             publish_base_version, status) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'queued')
             RETURNING requested_at""").format(tx.table("analysis_job")),
             (job_id, client_run_id, tx.context.actor_id, photo_id, road_id,
-             config_id, vehicle_profile_id, sequence, state[0])).fetchone()
-        tx.execute(sql.SQL("""UPDATE {} SET latest_input_sequence = %s
-            WHERE road_segment_id = %s AND vehicle_profile_id = %s""").format(
-            tx.table("road_status")), (sequence, road_id, vehicle_profile_id))
+             config_id, vehicle_profile_id, sequence, base_version)).fetchone()
+        for vehicle, (other_sequence, other_base) in inputs.items():
+            if vehicle != vehicle_profile_id:
+                tx.execute(sql.SQL("""INSERT INTO {} (analysis_job_id, vehicle_profile_id,
+                    input_sequence, publish_base_version) VALUES (%s,%s,%s,%s)""").format(
+                    tx.table("analysis_job_vehicle")), (job_id, vehicle, other_sequence, other_base))
+        for vehicle, (vehicle_sequence, _) in inputs.items():
+            tx.execute(sql.SQL("""UPDATE {} SET latest_input_sequence = %s
+                WHERE road_segment_id = %s AND vehicle_profile_id = %s""").format(
+                tx.table("road_status")), (vehicle_sequence, road_id, vehicle))
         return self._queued_response(job_id, client_run_id, photo_id, row[0])
 
     @staticmethod
@@ -204,7 +220,9 @@ class PhotoAnalysisService:
             c.passage_deduction_m, r.reason_message, j.attempt_no,
             (j.lease_until IS NULL OR j.lease_until <= clock_timestamp()) AS lease_expired
             FROM {} j JOIN {} c ON c.id = j.config_id
-            LEFT JOIN {} r ON r.analysis_job_id = j.id WHERE j.id = %s""").format(
+            LEFT JOIN {} r ON r.analysis_job_id = j.id
+                AND r.vehicle_profile_id = j.vehicle_profile_id
+            WHERE j.id = %s""").format(
             tx.table("analysis_job"), tx.table("analysis_config"),
             tx.table("analysis_result")), (job_id,)).fetchone()
         if row is None:
@@ -288,7 +306,9 @@ class PhotoAnalysisService:
             if photo is None or width is None:
                 raise RuntimeError("An accepted job lost its input")
             # 같은 도로·차량·설정에서 이 작업 바로 앞에 접수된 같은 CCTV 사진의 작업 하나.
-            previous = tx.execute(sql.SQL("""SELECT pj.status, pp.id, pp.sha256, pr.id,
+            previous = tx.execute(sql.SQL("""SELECT pj.status, pp.id, CASE WHEN pp.version = 1 AND p.version = 1
+                    AND pp.road_segment_id = pj.road_segment_id
+                    AND pp.reference_width_m = %s THEN pp.sha256 END, pr.id,
                 pr.status, pr.raw_free_width_m
                 FROM {job} j JOIN {photo} p ON p.id = j.photo_id
                 JOIN {job} pj ON pj.road_segment_id = j.road_segment_id
@@ -296,9 +316,10 @@ class PhotoAnalysisService:
                     AND pj.config_id = j.config_id AND pj.input_sequence < j.input_sequence
                 JOIN {photo} pp ON pp.id = pj.photo_id AND pp.camera_id = p.camera_id
                 LEFT JOIN {result} pr ON pr.analysis_job_id = pj.id
+                    AND pr.vehicle_profile_id = j.vehicle_profile_id
                 WHERE j.id = %s ORDER BY pj.input_sequence DESC LIMIT 1""").format(
                 job=tx.table("analysis_job"), photo=tx.table("photo"),
-                result=tx.table("analysis_result")), (job_id,)).fetchone()
+                result=tx.table("analysis_result")), (width[0], job_id)).fetchone()
             # 같은 CCTV의 마지막 성공 사진(재사용 결과는 기준이 아니다).
             # 이미 분석을 요청한 사진의 재분석('AI 다시 분석')은 비교 없이 다시 측정한다.
             base = tx.execute(sql.SQL("""SELECT pp.object_key, pp.object_version_id,
@@ -310,8 +331,11 @@ class PhotoAnalysisService:
                     AND pj.config_id = j.config_id AND pj.input_sequence < j.input_sequence
                     AND pj.status = 'succeeded'
                 JOIN {photo} pp ON pp.id = pj.photo_id AND pp.camera_id = p.camera_id
-                    AND pp.id <> p.id
+                    AND pp.id <> p.id AND pp.version = 1 AND p.version = 1
+                    AND pp.road_segment_id = pj.road_segment_id
+                    AND pp.reference_width_m = %s
                 JOIN {result} pr ON pr.analysis_job_id = pj.id AND pr.status = 'succeeded'
+                    AND pr.vehicle_profile_id = j.vehicle_profile_id
                     AND pr.publication_reason_code IS DISTINCT FROM 'same_frame'
                     AND pr.publication_reason_code IS DISTINCT FROM 'frame_unchanged'
                     AND pr.raw_free_width_m IS NOT NULL
@@ -319,7 +343,7 @@ class PhotoAnalysisService:
                     WHERE oj.photo_id = j.photo_id AND oj.id <> j.id)
                 ORDER BY pj.input_sequence DESC LIMIT 1""").format(
                 job=tx.table("analysis_job"), photo=tx.table("photo"),
-                result=tx.table("analysis_result")), (job_id,)).fetchone()
+                result=tx.table("analysis_result")), (width[0], job_id)).fetchone()
             baseline = (tuple(base[:6]), base[6], base[7]) if base is not None else None
             return _Claim(photo, width[0], next_attempt, worker_id, token,
                           same_frame_reuse(photo_id, photo[4], previous), baseline)
@@ -393,75 +417,74 @@ class PhotoAnalysisService:
             config = tx.execute(sql.SQL("""SELECT passage_deduction_m, yellow_upper_m
                 FROM {} WHERE id=%s""").format(tx.table("analysis_config")),
                 (config_id,)).fetchone()
-            vehicle = tx.execute(sql.SQL("SELECT input_width_m FROM {} WHERE id=%s").format(
-                tx.table("vehicle_profile")), (vehicle_id,)).fetchone()
-            state = tx.execute(sql.SQL("""SELECT version, latest_input_sequence FROM {}
-                WHERE road_segment_id=%s AND vehicle_profile_id=%s FOR UPDATE""").format(
-                tx.table("road_status")), (road_id, vehicle_id)).fetchone()
-            if config is None or vehicle is None or state is None:
+            if config is None:
                 raise RuntimeError("An accepted job lost its policy")
-            latest = state == (base_version, sequence)
-            succeeded = reuse is not None or (
-                failure is None and estimate is not None and estimate.status == "estimated")
-            raw = reuse[1] if reuse is not None else estimate.width_m if succeeded else None
-            values = classify_width(raw, config[0], vehicle[0], config[1]) if succeeded else None
-            if reuse is None:
-                published = succeeded and latest
-            elif reuse[2] == "frame_unchanged" and latest:
-                # 무변화 화면은 새 관측이 아니다. 도로가 기준 값을 이미 보이면 이력만 남기고,
-                # 변화 뒤 실패로 비워졌다면 같은 장면의 기준 값을 다시 게시한다.
-                shown = tx.execute(sql.SQL("""SELECT r.raw_free_width_m FROM {} s
-                    JOIN {} r ON r.id = s.analysis_result_id
-                    WHERE s.road_segment_id=%s AND s.vehicle_profile_id=%s
-                    AND s.observation_state='current'""").format(
-                    tx.table("road_status"), tx.table("analysis_result")),
-                    (road_id, vehicle_id)).fetchone()
-                published = shown is None or shown[0] != values["raw_free_width_m"]
-            else:
-                # 같은 사진 재전송은 새 관측이 아니므로 현재 도로 상태를 바꾸지 않는다.
-                published = False
-            clear = clear_on_failure and not succeeded and latest
-            publication = "published" if published else "history_only"
-            # 재사용 결과는 게시해도 사유를 남긴다(AI를 실행하지 않았다는 표시이자 기준 제외 조건).
-            publication_reason = reuse[2] if reuse is not None else None if published else (
-                "superseded_input" if succeeded and state[1] != sequence else
-                "status_version_changed" if succeeded else "analysis_failed"
-            )
+            # The requested vehicle plus the team vehicles accepted with it (DECISIONS §373).
+            # Jobs accepted before that change have no extra rows and judge one vehicle.
+            inputs = {vehicle_id: (sequence, base_version)} | {
+                row[0]: (row[1], row[2]) for row in tx.execute(sql.SQL("""SELECT
+                    vehicle_profile_id, input_sequence, publish_base_version FROM {}
+                    WHERE analysis_job_id=%s""").format(tx.table("analysis_job_vehicle")),
+                    (job_id,)).fetchall()}
+            reused = reuse
+            succeeded = reused is not None or (failure is None and estimate is not None
+                                                and estimate.status == "estimated")
+            raw = reused[1] if reused is not None else estimate.width_m if succeeded else None
             reason = None if succeeded else (failure or "width_unavailable")
             # Only trusted ROI explanations, never exception text or storage/model paths.
             reason_message = (estimate.reason if failure is None and estimate is not None
                               and estimate.status == "unavailable" else None)
-            status_version = state[0] + 1 if published else None
-            result_id = f"analysis-{uuid.uuid4().hex}"
-            tx.execute(sql.SQL("""INSERT INTO {} (id, analysis_job_id, photo_id,
-                config_id, vehicle_profile_id, status, publication_status,
-                publication_reason_code, raw_free_width_m, free_width_m,
-                vehicle_width_m, margin_m, color, passage_deduction_state,
-                vehicle_width_state, reason_code, reason_message, finished_at, road_status_version)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
-                    clock_timestamp(),%s)""").format(tx.table("analysis_result")),
-                (result_id, job_id, photo_id, config_id, vehicle_id,
-                 "succeeded" if succeeded else "failed", publication, publication_reason,
-                 values["raw_free_width_m"] if values else None,
-                 values["free_width_m"] if values else None,
-                 values["vehicle_width_m"] if values else None,
-                 values["margin_m"] if values else None,
-                 values["color"] if values else None,
-                 "applied" if succeeded else "unresolved",
-                 "confirmed" if succeeded else "unresolved", reason, reason_message, status_version))
-            if published:
-                tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id=%s,
-                    observation_state='current', version=%s,
-                    updated_at=clock_timestamp() WHERE road_segment_id=%s
-                    AND vehicle_profile_id=%s""").format(tx.table("road_status")),
-                    (result_id, status_version, road_id, vehicle_id))
-            elif clear:
-                # 변화 뒤 측정 실패: 과거 성공값을 현재 통과값으로 내지 않는다(PLAN #96).
-                tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id=NULL,
-                    observation_state='missing', version=version + 1,
-                    updated_at=clock_timestamp() WHERE road_segment_id=%s
-                    AND vehicle_profile_id=%s AND observation_state <> 'missing'""").format(
-                    tx.table("road_status")), (road_id, vehicle_id))
+            # Same lock order as enqueue. Each vehicle publishes only if its own status row
+            # is still at the version and newest input recorded when the job was accepted.
+            for vehicle in sorted(inputs):
+                vehicle_sequence, vehicle_base = inputs[vehicle]
+                width = tx.execute(sql.SQL("SELECT input_width_m FROM {} WHERE id=%s").format(
+                    tx.table("vehicle_profile")), (vehicle,)).fetchone()
+                state = tx.execute(sql.SQL("""SELECT version, latest_input_sequence FROM {}
+                    WHERE road_segment_id=%s AND vehicle_profile_id=%s FOR UPDATE""").format(
+                    tx.table("road_status")), (road_id, vehicle)).fetchone()
+                if width is None or state is None:
+                    raise RuntimeError("An accepted job lost its policy")
+                values = (classify_width(raw, config[0], width[0], config[1])
+                          if succeeded else None)
+                published = succeeded and state == (vehicle_base, vehicle_sequence)
+                publication = "published" if published else "history_only"
+                publication_reason = reused[2] if reused is not None else None if published else (
+                    "superseded_input" if succeeded and state[1] != vehicle_sequence else
+                    "status_version_changed" if succeeded else "analysis_failed"
+                )
+                status_version = state[0] + 1 if published else None
+                result_id = f"analysis-{uuid.uuid4().hex}"
+                tx.execute(sql.SQL("""INSERT INTO {} (id, analysis_job_id, photo_id,
+                    config_id, vehicle_profile_id, status, publication_status,
+                    publication_reason_code, raw_free_width_m, free_width_m,
+                    vehicle_width_m, margin_m, color, passage_deduction_state,
+                    vehicle_width_state, reason_code, reason_message, finished_at, road_status_version)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
+                        clock_timestamp(),%s)""").format(tx.table("analysis_result")),
+                    (result_id, job_id, photo_id, config_id, vehicle,
+                     "succeeded" if succeeded else "failed", publication, publication_reason,
+                     values["raw_free_width_m"] if values else None,
+                     values["free_width_m"] if values else None,
+                     values["vehicle_width_m"] if values else None,
+                     values["margin_m"] if values else None,
+                     values["color"] if values else None,
+                     "applied" if succeeded else "unresolved",
+                     "confirmed" if succeeded else "unresolved", reason, reason_message,
+                     status_version))
+                if published:
+                    tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id=%s,
+                        observation_state='current', version=%s,
+                        updated_at=clock_timestamp() WHERE road_segment_id=%s
+                        AND vehicle_profile_id=%s""").format(tx.table("road_status")),
+                        (result_id, status_version, road_id, vehicle))
+                elif clear_on_failure and not succeeded and state == (vehicle_base, vehicle_sequence):
+                    # 변화 뒤 측정 실패: 과거 성공값을 현재 통과값으로 내지 않는다(PLAN #96).
+                    tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id=NULL,
+                        observation_state='missing', version=version + 1,
+                        updated_at=clock_timestamp() WHERE road_segment_id=%s
+                        AND vehicle_profile_id=%s AND observation_state <> 'missing'""").format(
+                        tx.table("road_status")), (road_id, vehicle))
             tx.execute(sql.SQL("""UPDATE {} SET status=%s, reason_code=%s,
                 finished_at=clock_timestamp(), lease_until=NULL, worker_id=NULL,
                 claim_token_hash=NULL WHERE id=%s""").format(tx.table("analysis_job")),
@@ -480,7 +503,7 @@ class PhotoAnalysisService:
             if claim is None:
                 return
             if claim.reused is not None:
-                # AI를 다시 실행하지 않고 직전 같은 사진의 결과를 기록만 한다.
+                # AI를 다시 실행하지 않고 직전 같은 사진의 폭을 새 사진 결과로 게시한다.
                 if self._finish(context, job_id, claim, estimate=None, failure=None,
                                 reuse=(*claim.reused, "same_frame")):
                     audit.emit("analysis_job", dataset=context.dataset_id, outcome="reused",

@@ -29,7 +29,8 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
   const unsubscribePhotos = photoStore?.subscribe(()=>{invalidateChanged();notify();});
 
   function prepare(photoUrl){
-    if(destroyed || evidence.has(photoUrl) || !photos.has(photoUrl) || !links.get(photoUrl)) return;
+    // 예시 사진은 경로 판단·저장 기록 복원에서도 실제 원본 검증 API로 보내지 않는다.
+    if(destroyed || evidence.has(photoUrl) || !photos.has(photoUrl) || photos.get(photoUrl)?.example || !links.get(photoUrl)) return;
     const entry = {status:"loading",hash:null};
     evidence.set(photoUrl,entry);
     void (async()=>{
@@ -50,7 +51,7 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
 
   function context(photoUrl,roadId,{key=reviewVehicleKey(vehicle),fallbackHash=null}={}){
     const photo = photos.get(photoUrl);
-    if(!key || !photo || links.get(photoUrl) !== roadId) return null;
+    if(!key || !photo || photo.example || links.get(photoUrl) !== roadId) return null;
     prepare(photoUrl);
     const source = evidence.get(photoUrl);
     const hash = source?.status === "ready" ? source.hash : fallbackHash;
@@ -106,6 +107,7 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
   }
 
   function save(photo,road,input){
+    if(photo?.example) return {ok:false,error:"예시 사진은 판단을 저장할 수 없습니다."};
     const bound = road?.status === "ready" && context(photo?.url,road.roadId);
     if(!bound) return {ok:false,error:"사진·도로·차량 근거를 먼저 확인하세요."};
     return store.save({...input,...bound,photoUrl:photo.url});
@@ -134,6 +136,7 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
       if(changed) notify();
     },
     getState(photo,road){
+      if(photo?.example) return {enabled:false,record:null,message:"예시 사진은 판단을 저장할 수 없습니다."};
       const roadId = road?.status === "ready" ? road.roadId : null;
       const bound = roadId && photo ? context(photo.url,roadId) : null;
       const record = roadId ? currentRecord(roadId) : null;
@@ -159,7 +162,8 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
         reason,
         scope:"별도 관측 범위 입력 없음. 선택 사진의 연결 도로·차량에 대한 탭 세션 판단이며 사진 밖의 현장 확인을 뜻하지 않음."});
     },
-    revoke(_photo,road){
+    revoke(photo,road){
+      if(photo?.example || photos.get(photo?.url)?.example) return {ok:false,error:"예시 사진은 판단을 초기화할 수 없습니다."};
       return store.revoke({roadId:road?.roadId,vehicleKey:reviewVehicleKey(vehicle)});
     },
     get(roadId){return currentRecord(roadId);},

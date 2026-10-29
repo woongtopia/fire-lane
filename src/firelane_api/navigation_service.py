@@ -18,8 +18,7 @@ from urllib.parse import urlsplit
 
 from contracts.api_v1 import DATASETS
 from contracts.navigation import (
-    TEMPORARY_VEHICLE_ID,
-    TEMPORARY_VEHICLE_WIDTH_M,
+    TEAM_VEHICLE_WIDTHS_M,
     AnalysisLink,
     CatalogSnapshot,
     GraphSnapshot,
@@ -32,7 +31,7 @@ from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction, canonical_json, validate_idempotency_key
 from firelane_api.navigation_engine import calculate_route, validate_snapshot
 
-# 03 §3.4 vehicle_profile.width_basis의 허용 값. DB 행(§317 팀 임시 차량은 unknown)을 그대로 받는다.
+# 03 §3.4 vehicle_profile.width_basis의 허용 값. DB 행(§317·§372 팀 임시 차량은 unknown)을 그대로 받는다.
 VEHICLE_WIDTH_BASES = ("body", "mirror_included", "unknown")
 
 
@@ -133,7 +132,7 @@ def _utc(value: datetime) -> str:
 
 
 class NavigationService:
-    """임시 차량 한 대의 서비스 준비. 자료 공급자나 저장소를 자동 생성하지 않는다."""
+    """팀 임시 차량(중형·경형)의 서비스 준비. 자료 공급자나 저장소를 자동 생성하지 않는다."""
 
     def __init__(
         self, source: NavigationDataSource, repository: NavigationRepository,
@@ -157,17 +156,21 @@ class NavigationService:
             catalog.dataset_id != context.dataset_id
             or catalog.dataset_kind != DATASETS[context.dataset_id]
             or not catalog.road_graph_version
-            or len(catalog.vehicle_profiles) != 1
+            or not catalog.vehicle_profiles
         ):
             raise _unavailable()
-        vehicle = catalog.vehicle_profiles[0]
-        if (
-            vehicle.id != TEMPORARY_VEHICLE_ID
-            or vehicle.input_width_m != TEMPORARY_VEHICLE_WIDTH_M
-            or vehicle.width_basis not in VEHICLE_WIDTH_BASES
-            or not vehicle.name or not vehicle.source_ref
-        ):
+        # 등록 차량의 일부만 넣은 DB(경형을 넣기 전)도 받는다. 모르는 차량·다른 폭·중복은 거부한다.
+        vehicle_ids = [v.id for v in catalog.vehicle_profiles]
+        if len(vehicle_ids) != len(set(vehicle_ids)):
             raise _unavailable()
+        for vehicle in catalog.vehicle_profiles:
+            if (
+                vehicle.id not in TEAM_VEHICLE_WIDTHS_M
+                or vehicle.input_width_m != TEAM_VEHICLE_WIDTHS_M[vehicle.id]
+                or vehicle.width_basis not in VEHICLE_WIDTH_BASES
+                or not vehicle.name or not vehicle.source_ref
+            ):
+                raise _unavailable()
         # 상대 URL로만 전달하여 다른 출처/인증 우회 URL을 catalog에 싣지 않는다.
         url = urlsplit(catalog.road_data_url)
         if (
@@ -198,7 +201,7 @@ class NavigationService:
 
     def enqueue(self, tx: ScopedTransaction, command: RouteCommand, *, request_key: str) -> dict:
         validate_idempotency_key(request_key)
-        if command.vehicle_profile_id != TEMPORARY_VEHICLE_ID:
+        if command.vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M:
             raise ApiError("invalid_input", "등록된 임시 차량을 선택해 주세요.",
                            fields={"vehicle_profile_id": "등록되지 않은 차량입니다."})
         if not self.repository.session_exists(tx, command.control_session_id):

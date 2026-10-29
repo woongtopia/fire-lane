@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540">
+  <rect width="960" height="540" fill="#dbeafe"/><path d="M300 540 440 150h80l140 390" fill="#64748b"/>
+  <path d="m0 210 420-80-120 410H0m960-330-420-80 120 410h300" fill="#cbd5e1"/>
+  <path d="M480 510V170" stroke="#fef08a" stroke-width="6" stroke-dasharray="35 24"/>
+  <rect x="24" y="24" width="912" height="90" rx="12" fill="#0f172a"/>
+  <text x="480" y="62" text-anchor="middle" fill="white" font-size="27" font-family="sans-serif">예시 이미지 · 실제 촬영 사진 아님</text>
+  <text x="480" y="95" text-anchor="middle" fill="#bbf7d0" font-size="22" font-family="sans-serif">장애물 없음 · 합성 분석값으로 화면 연결 확인</text>
+</svg>

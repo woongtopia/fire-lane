@@ -74,6 +74,8 @@ def test_workflow_only_uses_successful_dev_push_contracts_and_temporary_credenti
         assert step["run"].startswith("uv run --no-project --python 3.12 python ")
     assert steps.index(gate) < steps.index(package) < steps.index(credentials)
     assert credentials["with"]["role-to-assume"] == "${{ vars.AWS_DEPLOY_ROLE_ARN }}"
+    # v4 does not support allowed-account-ids; dispatch verifies STS before upload.
+    assert "allowed-account-ids" not in credentials["with"]
     assert "aws-access-key-id" not in credentials["with"]
     assert "aws-secret-access-key" not in credentials["with"]
     source = next(step for step in steps if step.get("with", {}).get("path") == ".deploy-source")

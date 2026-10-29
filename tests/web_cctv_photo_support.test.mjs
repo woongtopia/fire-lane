@@ -2079,3 +2079,222 @@ test("공유 분석 실패의 구체적 사유를 안전한 텍스트로 표시�
   assert.match(status.textContent,/이전 분석은 적용하지 않습니다/);
   assert.ok(!status.textContent.includes(reason));
 });
+
+// 합성 공통 API 사진·작업으로 결과와 표시의 연결을 검사한다. 실제 AI/서버 실행은 아니다.
+async function analysisSyncFixture(t,{photos=null}={}){
+  const first=sharedPhoto(undefined,{dataset:"simulation",sourceKind:"simulation"});
+  let records=photos || [first];
+  const rig=sharedStub({connection:async()=>({mode:"shared",dataset:"simulation"}),
+    listAll:async()=>structuredClone(records),list:async site=>structuredClone(records.filter(photo=>photo.siteId===site))});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api,analysis:true,autoFocus:false}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  await ui.photos.refreshSharedPhotos();
+  return {...ui,rig,first,setRecords:next=>{records=next;}};
+}
+const completedAnalysis=(photo,id="result-new")=>({photo_id:photo.photoId,version:photo.version,status:"succeeded",
+  result:{publication_status:"published",analysis_result_id:id,road_segment_id:photo.roadId}});
+
+test("같은 공유 사진의 재분석 완료는 열린 분석 그림을 갱신하고 이후 목록 조회에서 근거를 유지한다",async t=>{
+  const ui=await analysisSyncFixture(t),photo=ui.first;
+  ui.photos.openSite(photo.siteId,{photoUrls:[photo.url]});await sharedTick();
+  ui.find('[data-evidence="measurement"]').click();await sharedTick();
+  const before=ui.requests.filter(request=>request.url==="/api/road-widths").length;
+  assert.equal(ui.photos.applyAnalysis({photo,analysis:completedAnalysis(photo),requestSequence:2}),true);
+  await sharedTick();
+  assert.equal(ui.requests.filter(request=>request.url==="/api/road-widths").length,before+1);
+  const image=ui.find(".cctv-photo-image");
+  await ui.photos.refreshSharedPhotos({reset:false});await sharedTick();
+  assert.equal(ui.find(".cctv-photo-image"),image,"분석 필드 없는 같은 목록은 재분석 상태를 지우지 않는다");
+  assert.equal(ui.photos.getCatalog().groups.flatMap(group=>group.photos)[0].analysis.result.analysis_result_id,"result-new");
+  assert.equal(ui.flights.length,0,"완료 갱신은 지도를 움직이지 않는다");
+});
+
+test("완료 사진은 같은 CCTV·도로의 열린 사진만 교체하고 다른 도로·CCTV·닫힌 창의 선택을 보존한다",async t=>{
+  const first=sharedPhoto(undefined,{dataset:"simulation",sourceKind:"simulation"});
+  const otherRoad=sharedPhoto(first.siteId,{...first,photoId:"other-road",url:"/api/v1/photos/other-road/content",
+    roadId:segments[1].properties.seg_uid});
+  const otherSite=sharedPhoto(manifest.groups[1].siteId,{...first,siteId:manifest.groups[1].siteId,
+    photoId:"other-site",url:"/api/v1/photos/other-site/content"});
+  const ui=await analysisSyncFixture(t,{photos:[first,otherRoad,otherSite]});
+  ui.photos.openSite(first.siteId,{photoUrls:[first.url]});await sharedTick();
+  const next={...first,photoId:"next-capture",url:"/api/v1/photos/next-capture/content",label:"이번 촬영"};
+  assert.equal(ui.photos.applyAnalysis({photo:next,analysis:completedAnalysis(next),requestSequence:1}),true);
+  await sharedTick();assert.equal(ui.find(".cctv-photo-image").src,"blob:next-capture");
+  for(const selected of [otherRoad,otherSite]){
+    ui.photos.openSite(selected.siteId,{photoUrls:[selected.url]});await sharedTick();
+    const image=ui.find(".cctv-photo-image");
+    assert.equal(ui.photos.applyAnalysis({photo:next,analysis:completedAnalysis(next,"newer"),requestSequence:2}),true);
+    await sharedTick();assert.equal(ui.find(".cctv-photo-image"),image);
+  }
+  ui.photos.closePhotosForOverview();assert.equal(ui.find("dialog").open,false);
+  assert.equal(ui.photos.applyAnalysis({photo:next,analysis:completedAnalysis(next,"latest"),requestSequence:3}),true);
+  assert.equal(ui.find("dialog").open,false,"완료 알림은 닫은 사진창을 다시 열지 않는다");
+});
+
+test("사진 완료 적용은 다른 데이터셋·구버전·이전 요청·게시되지 않은 결과를 거부한다",async t=>{
+  const ui=await analysisSyncFixture(t),photo={...ui.first,version:2,url:"/api/v1/photos/shared-a/content?version=2"};
+  assert.equal(ui.photos.applyAnalysis({photo,analysis:completedAnalysis(photo),requestSequence:10}),true);
+  const current=()=>ui.photos.getCatalog().groups.flatMap(group=>group.photos).find(item=>item.photoId===photo.photoId);
+  for(const event of [
+    {photo:{...photo,dataset:"real"},analysis:completedAnalysis(photo),requestSequence:11},
+    {photo:ui.first,analysis:completedAnalysis(ui.first),requestSequence:11},
+    {photo,analysis:completedAnalysis(photo,"older"),requestSequence:9},
+    {photo,analysis:{...completedAnalysis(photo),is_current:false},requestSequence:11},
+    {photo,analysis:{...completedAnalysis(photo),photo_id:"different-photo"},requestSequence:11},
+    {photo,analysis:{...completedAnalysis(photo),result:{publication_status:"history_only"}},requestSequence:11},
+  ])assert.equal(ui.photos.applyAnalysis(event),false);
+  assert.equal(current().version,2);assert.equal(current().analysis.result.analysis_result_id,"result-new");
+  ui.setRecords([{...photo,version:3,url:"/api/v1/photos/shared-a/content?version=3"}]);
+  await ui.photos.refreshSharedPhotos({reset:false});
+  assert.equal(current().version,3);assert.equal(current().analysis,undefined,"새 사진 버전에 이전 분석을 물려주지 않는다");
+});
+
+test("진행 중인 목록의 늦은 응답은 같은 버전의 방금 완료된 사진 분석을 덮지 않는다",async t=>{
+  const ui=await analysisSyncFixture(t),photo=ui.first,gate=sharedDeferred();
+  ui.rig.api.listAll=()=>gate.promise;
+  const loading=ui.photos.refreshSharedPhotos({reset:false});await sharedTick();
+  assert.equal(ui.photos.applyAnalysis({photo,analysis:completedAnalysis(photo),requestSequence:1}),true);
+  gate.resolve([{...photo,analysis:null}]);await loading;
+  const result=ui.photos.getCatalog().groups.flatMap(group=>group.photos)[0];
+  assert.equal(result.analysis.result.analysis_result_id,"result-new");
+});
+
+function capturePhoto(contextId="context-a",requestId="request-a",{item={},...extra}={}){
+  const photo=sharedPhoto(undefined,{photoId:"capture-a",dataset:"simulation",sourceKind:"simulation",...extra});
+  photo.url=`/api/v1/photos/${photo.photoId}/content?version=${photo.version}`;
+  return {...photo,captureContextId:contextId,captureRequestId:requestId,captureItem:{camera_id:photo.siteId,
+    direction_id:"north",road_segment_id:photo.roadId,client_run_id:"capture-run",analysis_status:"pending",
+    photo_id:photo.photoId,captured_at:"2026-10-29T01:00:00Z",scene_version:"scene-v2",...item}};
+}
+const catalogPhotos=ui=>ui.photos.getCatalog().groups.flatMap(group=>group.photos);
+
+test("촬영 scope는 과거 사진을 비우고 분석 전 등록 사진부터 현재 촬영시각으로 표시한다",async t=>{
+  const ui=await analysisSyncFixture(t),photo=capturePhoto();
+  ui.photos.openSite(ui.first.siteId);await sharedTick();
+  assert.equal(ui.photos.setCaptureScope({contextId:"context-a",requestId:null}),true);
+  assert.equal(ui.find("dialog").open,false);assert.deepEqual(catalogPhotos(ui),[]);
+  assert.equal(ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:1,photos:[photo]}),false);
+  ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-a"});
+  assert.equal(ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:1,photos:[photo]}),true);
+  assert.deepEqual(catalogPhotos(ui).map(item=>item.photoId),[photo.photoId]);
+  assert.equal(ui.photos.openSite(photo.siteId,{photoUrls:[photo.url]}),true);await sharedTick();
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:capture-a");
+  assert.equal(ui.find(".cctv-photo-captured").textContent,"2026-10-29T01:00:00Z");
+  assert.match(ui.find(".cctv-photo-capture-basis").textContent,/방향 north · 장면 scene-v2/);
+  assert.equal(catalogPhotos(ui)[0].captureItem.analysis_status,"pending");
+});
+
+test("촬영 scope는 직접 분석 API 호출을 막고 종료 뒤 일반 공유 사진 분석을 다시 연결한다",async t=>{
+  const ui=await analysisSyncFixture(t),photo=capturePhoto(),analyses=[];
+  ui.rig.api.analyze=async selected=>{analyses.push(selected.photoId);return {status:"queued"};};
+  ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-a"});
+  ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:1,photos:[photo]});
+  ui.photos.openSite(photo.siteId);await sharedTick();
+  const analyze=ui.find('[data-photo-manage="analyze"]');
+  assert.equal(analyze.hidden,true);analyze.click();analyze.hidden=false;analyze.click();
+  await sharedTick();assert.deepEqual(analyses,[]);
+  // 표시용 항목 정보가 없어도 support의 회차 범위가 API 호출을 별도로 막는다.
+  delete catalogPhotos(ui)[0].captureItem;
+  analyze.click();await sharedTick();
+  assert.deepEqual(analyses,[],"viewer의 항목 검사와 별개로 촬영 scope에서 요청하지 않는다");
+  ui.photos.setCaptureScope(null);await ui.photos.refreshSharedPhotos();
+  ui.photos.openSite(ui.first.siteId,{photoUrls:[ui.first.url]});await sharedTick();
+  assert.equal(analyze.hidden,false);analyze.click();await sharedTick();
+  assert.deepEqual(analyses,[ui.first.photoId],"일반 공유 사진은 기존 직접 분석 경로를 유지한다");
+});
+
+test("촬영 scope는 전역 목록·CCTV 클릭·늦은 옛 목록·직접 분석 결과의 유입을 차단한다",async t=>{
+  const ui=await analysisSyncFixture(t),gate=sharedDeferred(),photo=capturePhoto();let lists=0,all=0;
+  ui.rig.api.listAll=()=>{all++;return gate.promise;};
+  ui.rig.api.list=async()=>{lists++;return [ui.first];};
+  const old=ui.photos.refreshSharedPhotos({reset:false});await sharedTick();
+  ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-a"});
+  ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:1,photos:[photo]});
+  await ui.photos.refreshSharedPhotos();await ui.photos.refreshSharedPhotos({reset:false});
+  ui.fire("m-cctv-sign",{cctv_site_id:manifest.groups[1].siteId});await sharedTick();
+  assert.equal(ui.find(".cctv-photo-image"),null,"다른 CCTV의 과거 사진을 대신 열지 않는다");
+  assert.equal(lists,0);assert.equal(all,1,"scope에서는 새로운 전역 조회를 시작하지 않는다");
+  assert.equal(ui.photos.applyAnalysis({photo:ui.first,analysis:completedAnalysis(ui.first),requestSequence:99}),false);
+  gate.resolve([ui.first]);await old;
+  assert.deepEqual(catalogPhotos(ui).map(item=>item.photoId),[photo.photoId]);
+});
+
+test("촬영 scope는 다른 context·회차·낮은 버전·사진 대응 오류를 거부하고 동일 재전송은 유지한다",async t=>{
+  const ui=await analysisSyncFixture(t),photo=capturePhoto();
+  ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-a"});
+  const snapshot={contextId:"context-a",requestId:"request-a",version:2,photos:[photo]};
+  assert.equal(ui.photos.replaceCapturePhotos(snapshot),true);
+  ui.photos.openSite(photo.siteId);await sharedTick();const image=ui.find(".cctv-photo-image");
+  assert.equal(ui.photos.replaceCapturePhotos(structuredClone(snapshot)),true);
+  for(const invalid of [
+    {...snapshot,contextId:"old-context"}, {...snapshot,requestId:"old-request"}, {...snapshot,version:1},
+    {...snapshot,version:3,photos:[{...photo,dataset:"real"}]},
+    {...snapshot,version:3,photos:[{...photo,captureItem:{...photo.captureItem,photo_id:"another"}}]},
+    {...snapshot,version:3,photos:[{...photo,captureRequestId:"old-request"}]},
+  ])assert.equal(ui.photos.replaceCapturePhotos(invalid),false);
+  await sharedTick();assert.equal(ui.find(".cctv-photo-image"),image);
+  assert.deepEqual(catalogPhotos(ui).map(item=>item.photoId),[photo.photoId]);
+});
+
+test("같은 context 다음 촬영은 빈 사진창·도로·방향을 유지하고 그 사진이 도착하면 이어 표시한다",async t=>{
+  const ui=await analysisSyncFixture(t),first=capturePhoto(),next=capturePhoto("context-a","request-b",{photoId:"capture-b"});
+  ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-a"});
+  ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:1,photos:[first]});
+  ui.photos.openSite(first.siteId);await sharedTick();
+  const popup=ui.find("dialog");
+  ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-b"});
+  assert.equal(ui.find("dialog"),popup);assert.equal(popup.open,true);
+  assert.equal(ui.photos.getSelectedSiteId(),first.siteId);assert.equal(ui.find(".cctv-photo-image"),null);
+  const other=capturePhoto("context-a","request-b",{photoId:"other-road",roadId:segments[1].properties.seg_uid,
+    item:{direction_id:"east"}});
+  ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-b",version:1,photos:[other]});await sharedTick();
+  assert.equal(ui.find(".cctv-photo-image"),null,"현재 방향 미수신을 다른 도로의 사진으로 대신하지 않는다");
+  ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-b",version:2,photos:[other,next]});await sharedTick();
+  assert.equal(popup.open,true);assert.equal(ui.find(".cctv-photo-image").src,"blob:capture-b");
+  assertRoadFilter(ui,next.roadId);assert.equal(ui.flights.length,0);
+  ui.photos.setCaptureScope({contextId:"context-b",requestId:"request-c"});
+  assert.equal(popup.open,false);assert.equal(ui.photos.getSelectedSiteId(),null);assert.deepEqual(catalogPhotos(ui),[]);
+});
+
+test("촬영 scope는 같은 도로의 여러 방향과 reused의 원본 분석 사진 ID를 모두 보존한다",async t=>{
+  const ui=await analysisSyncFixture(t),north=capturePhoto(),south=capturePhoto("context-a","request-a",{
+    photoId:"capture-south",item:{direction_id:"south",analysis_status:"reused",analysis_photo_id:"earlier-analysis-photo",
+      analysis_result_id:"reused-result"}});
+  ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-a"});
+  assert.equal(ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:1,photos:[north,south]}),true);
+  assert.equal(catalogPhotos(ui).length,2);assert.equal(ui.photos.getCatalog().roadLinks.size,2);
+  assert.equal(catalogPhotos(ui)[1].captureItem.analysis_photo_id,"earlier-analysis-photo");
+  assert.equal(catalogPhotos(ui)[1].captureItem.photo_id,"capture-south");
+  assert.equal(catalogPhotos(ui)[1].analysis,undefined,"재사용 결과를 이번 사진의 분석으로 바꾸지 않는다");
+  ui.photos.openSite(south.siteId,{photoUrls:[south.url]});await sharedTick();
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:capture-south");
+  assert.match(ui.find(".cctv-photo-capture-basis").textContent,/분석 원본 사진 earlier-analysis-photo/);
+  south.captureItem.analysis_photo_id="changed-outside";
+  assert.equal(catalogPhotos(ui)[1].captureItem.analysis_photo_id,"earlier-analysis-photo","호출자가 원본 입력을 바꿔도 표시 출처는 보존한다");
+});
+
+test("같은 촬영 요청 버전에서 사진 조회를 재시도하면 나중에 확인한 방향 사진도 반영한다",async t=>{
+  const ui=await analysisSyncFixture(t),north=capturePhoto(),south=capturePhoto("context-a","request-a",{
+    photoId:"capture-south",item:{direction_id:"south"}});
+  ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-a"});
+  const snapshot={contextId:"context-a",requestId:"request-a",version:2};
+  assert.equal(ui.photos.replaceCapturePhotos({...snapshot,photos:[north]}),true);
+  ui.photos.openSite(north.siteId);await sharedTick();const image=ui.find(".cctv-photo-image");
+  assert.equal(ui.photos.replaceCapturePhotos({...snapshot,photos:[north,south]}),true);
+  await sharedTick();
+  assert.deepEqual(catalogPhotos(ui).map(photo=>photo.photoId),[north.photoId,south.photoId]);
+  assert.equal(ui.find(".cctv-photo-image"),image,"이미 확인한 선택 사진은 유지한다");
+  assert.equal(ui.photos.replaceCapturePhotos({...snapshot,version:1,photos:[north]}),false,"이전 서버 버전은 여전히 거부한다");
+});
+
+test("촬영 scope 종료는 창을 닫고 명시적인 전체 사진 조회 뒤 기존 카탈로그를 복구한다",async t=>{
+  const ui=await analysisSyncFixture(t),photo=capturePhoto();
+  ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-a"});
+  ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:1,photos:[photo]});
+  ui.photos.openSite(photo.siteId);await sharedTick();
+  assert.equal(ui.photos.setCaptureScope(null),true);
+  assert.equal(ui.find("dialog").open,false);assert.deepEqual(catalogPhotos(ui),[]);
+  assert.equal(ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:2,photos:[photo]}),false);
+  await ui.photos.refreshSharedPhotos();
+  assert.deepEqual(catalogPhotos(ui).map(item=>item.photoId),[ui.first.photoId]);
+});
