@@ -13,8 +13,8 @@ for the road with the same width estimate; each vehicle row keeps its own sequen
 같은 사진 ID의 재분석 요청(사진창 'AI 다시 분석')은 의도한 재실행이라 그대로 분석한다.
 
 바이트가 다르면 같은 CCTV의 마지막 성공 사진(기준)과 화면을 비교한다(tools/frame_change.py).
-- 무변화: AI를 실행하지 않고 기준 결과의 폭을 재사용한다(frame_unchanged). 도로가 이미
-  그 값을 보이고 있으면 이력만 남기고, 변화 뒤 실패로 비워졌으면 기준 값을 다시 게시한다.
+- 무변화: AI를 실행하지 않고 기준 결과의 폭을 재사용한다(frame_unchanged). 최신 입력이면
+  새 사진 결과를 게시하되 비교 기준 사진은 유지한다.
 - 변화·비교 불가: AI로 다시 측정한다. 성공하면 평소처럼 게시해 기준을 바꾼다.
   실패하면 과거 성공값을 현재 통과값으로 남기지 않도록 도로 상태를 missing으로 비운다.
 """

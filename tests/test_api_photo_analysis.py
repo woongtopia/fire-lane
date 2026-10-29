@@ -1021,7 +1021,7 @@ def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg):
         first = run("A")["result"]
         assert first["publication_status"] == "published" and road()["version"] == 1
 
-        unchanged = run("B")["result"]  # 무변화: AI 없이 기준 값 유지, 도로는 그대로
+        unchanged = run("B")["result"]  # 무변화: AI 없이 기준 폭을 새 사진 결과로 게시
         assert (unchanged["publication_status"], unchanged["publication_reason_code"]) == (
             "published", "frame_unchanged")
         assert unchanged["raw_free_width_m"] == 3.1 and road()["version"] == 2
