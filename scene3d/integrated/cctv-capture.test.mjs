@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { buildCaptureMetadata } from "../cctv/capture-client.js";
+import { prepareApiCapture } from "../cctv/capture-mode.js";
 import { createTrialState } from "../vehicles/playground/state.js";
 import { syntheticTrialRoad } from "../fixtures/trial-road.js";
 import { createCctvFaultSimulation } from "../cctv/fault-simulation.js";
@@ -18,16 +19,18 @@ assert.ok(start >= 0 && end > start);
 
 async function fixture({ readyError = null, renderError = null, saveError = null, deferredFrame = false,
   folderError = null, deferredFolder = false, deferredAvailability = false, weather = null, virtualEditor = null,
-  timeControls = null, lighting = null, analysisPanel = null, phaseError = null, initializeAvailability = true,
+  timeControls = null, lighting = null, analysisPanel = null, phaseError = null,
+  captureMode = 'local-files', modeError = null, initializeAvailability = true,
   buildToolbar = null } = {}) {
   const button = { disabled: true }, folder = { disabled: true }, status = { textContent: "", dataset: {} };
   const saved = [], opened = [], failures = [], frameFaults=[],frameWeather=[];
   const lightingCameras = [], frameCameras = [], metadataRequests = [];
-  const phaseUpdates = [], captureOrder = [];
+  const phaseUpdates = [], captureOrder = [], availabilityCalls = [];
   let selection = { siteId: "site-14", directionId: "direction-a", settingsStatus: "TRIAL_NOT_FIELD_VERIFIED",
     config: { position: [1, 2], height_m: 5 }, pose: { position: [1, 5, -2] }, camera: { name: "first" } };
   let placements = [{ id: "obstacle-1", center_m: [3, 4], dimensions_m: { length: 2, width: 2, height: 2 } }];
-  let resolveFrame, resolveFolder, resolveAvailability, renderCalls = 0, availabilityCalls = 0;
+  if(captureMode==='common-api')selection.siteId='gis-cctv-site-14';
+  let resolveFrame, resolveFolder, resolveAvailability, renderCalls = 0;
   const context = {
     $: (id) => ({ "capture-cctv": button, "open-capture-folder": folder, "capture-status": status })[id], failed: false, disposed: false,
     mode: "idle", drag: null, rotatePointerId: null, weatherControls: null, timeControls,
@@ -39,13 +42,16 @@ async function fixture({ readyError = null, renderError = null, saveError = null
     display: { getSelectedCapture: () => structuredClone(selection) },
     state: { snapshot: () => ({ placements: structuredClone(placements) }) },
     site: { kind: "REAL_GIS_REVIEW", version: 1, frame: { units: "m" }, sources: [], bounds: [-1, -1, 10, 10] },
-    cameraData: { site_sha256: "a".repeat(64) }, view: { renderer: {}, scene: {}, getGisAppearance: () => "realistic", getWeather:()=>weather,
+    cameraData: { site_sha256: "a".repeat(64), cameras: [{ id: 'gis-cctv-site-14', source_feature_index: 14,
+      source_properties: { cctv_site_id: `CCTV-${'a'.repeat(32)}` } }] }, view: { renderer: {}, scene: {}, getGisAppearance: () => "realistic", getWeather:()=>weather,
       setWeatherPhase(phase,options) { if(phaseError)throw phaseError;phaseUpdates.push({phase,renderFrame:options.renderFrame});captureOrder.push('phase'); },
       getLightingSnapshot(camera) { lightingCameras.push(camera); return lighting; } },
     buildCaptureMetadata(request) { captureOrder.push('metadata');metadataRequests.push(request); return buildCaptureMetadata(request); },
     createCctvFaultSimulation,
+    readCaptureMode: async () => { if(modeError)throw modeError;return captureMode; },
+    prepareApiCapture,
     readCaptureAvailability: async (_, options) => {
-      availabilityCalls++;
+      availabilityCalls.push(options);
       assert.equal(options.requireRoadMask, true);
       assert.equal(options.requireDirectionNames, true);
       if(deferredAvailability)return new Promise(resolve=>{resolveAvailability=()=>resolve({directory:'/tmp/captures'});});
@@ -82,10 +88,10 @@ async function fixture({ readyError = null, renderError = null, saveError = null
   await new Promise((resolve) => setImmediate(resolve));
   context.captureUi.selected = true;
   context.captureUi.number = 14;
-  context.captureUi.siteId = "site-14";
+  context.captureUi.siteId = captureMode==='common-api' ? 'gis-cctv-site-14' : 'site-14';
   context.captureUi.directionId = "direction-a";
   return { button, folder, status, saved, opened, failures, frameFaults, frameWeather, lightingCameras, frameCameras, metadataRequests,phaseUpdates,captureOrder,
-    changeWeather:value=>{weather=value;}, context, renderCalls: () => renderCalls, availabilityCalls:()=>availabilityCalls,
+    changeWeather:value=>{weather=value;}, context, renderCalls: () => renderCalls, availabilityCalls:()=>availabilityCalls.length,
     finishAvailability:()=>resolveAvailability(),
     finishFolder: () => resolveFolder(),
     finishFrame: () => resolveFrame(), change() {
@@ -126,6 +132,43 @@ test('시나리오 보관함을 연 동안 수동 촬영을 차단하고 닫은 
   assert.equal(f.saved[0].metadata.camera.direction_id, selection.directionId);
   assert.deepEqual(f.saved[0].metadata.placement_snapshot, placements);
   assert.equal(locks.at(-1), false); assert.deepEqual(f.failures, []);
+});
+
+test('공통 API 촬영도 보관함의 장면 잠금을 유지하고 닫은 뒤 로컬 저장 없이 같은 장면을 전달한다', async () => {
+  const locks = [], received = []; let panelOpened = 0;
+  const f = await fixture({ captureMode: 'common-api', deferredFrame: true,
+    buildToolbar: { setLocked: value => locks.push(value) },
+    analysisPanel: { setCapture: value => received.push(value), open: () => panelOpened++ } });
+  const selection = f.context.display.getSelectedCapture(), placements = f.context.state.snapshot();
+  f.context.scenarioBusy = true; f.context.syncCapture();
+  assert.equal(f.button.disabled, true);
+  assert.equal(f.folder.hidden, true); assert.equal(f.folder.disabled, true);
+  await f.context.capture(); await f.context.openFolder();
+  assert.equal(f.renderCalls(), 0); assert.equal(received.length, 0); assert.equal(panelOpened, 0);
+  assert.equal(f.context.captureUi.busy, false);
+  assert.equal(locks.at(-1), true, '차단된 촬영은 보관함 잠금을 해제하거나 분석창을 열지 않는다');
+  assert.deepEqual(f.context.display.getSelectedCapture(), selection);
+  assert.deepEqual(f.context.state.snapshot(), placements);
+
+  f.context.scenarioBusy = false; f.context.syncCapture();
+  assert.equal(f.button.disabled, false);
+  assert.equal(f.button.textContent, '사진 촬영 → 등록·분석');
+  assert.equal(f.folder.hidden, true); assert.equal(f.folder.disabled, true);
+  const pending = f.context.capture();
+  assert.equal(f.renderCalls(), 1); assert.equal(f.button.disabled, true);
+  assert.equal(locks.at(-1), true, '보관함을 닫은 뒤 촬영 자체의 잠금도 유지한다');
+  f.finishFrame(); await pending;
+  assert.equal(received.length, 1); assert.equal(panelOpened, 1);
+  assert.equal(received[0].metadata.camera.site_id, selection.siteId);
+  assert.equal(received[0].metadata.camera.direction_id, selection.directionId);
+  assert.deepEqual(received[0].metadata.placement_snapshot, placements);
+  assert.match(f.status.textContent, /촬영 준비 완료.*서버 등록 전/);
+  assert.doesNotMatch(f.status.textContent, /저장 완료/);
+  assert.equal(f.button.disabled, false); assert.equal(locks.at(-1), false);
+  assert.equal(f.folder.hidden, true); assert.equal(f.folder.disabled, true);
+  await f.context.openFolder();
+  assert.equal(f.availabilityCalls(), 0); assert.equal(f.saved.length, 0); assert.equal(f.opened.length, 0);
+  assert.deepEqual(f.failures, []);
 });
 
 for(const saveError of [null,new Error('합성 저장 실패')]) {
@@ -193,6 +236,63 @@ test("analysis receives only successfully saved original PNG and frozen capture 
   const failed=await fixture({saveError:new Error('disk full'),analysisPanel});
   await failed.context.capture();
   assert.equal(received.length,1,'failed save must not replace the analysis input');
+});
+
+test('public capture prepares the original PNG for authenticated API registration without local file APIs', async () => {
+  const received=[];let opened=0;
+  const f=await fixture({captureMode:'common-api',deferredFrame:true,
+    readyError:new Error('local availability must not run'),saveError:new Error('local save must not run'),
+    folderError:new Error('folder opening must not run'),
+    analysisPanel:{setCapture(value){received.push(value);},open(){opened++;}}});
+  f.context.syncCapture();
+  assert.equal(f.button.disabled,false);
+  assert.equal(f.button.textContent,'사진 촬영 → 등록·분석');
+  assert.equal(f.folder.hidden,true);assert.equal(f.folder.disabled,true);
+  const pending=f.context.capture();
+  f.change();
+  await f.context.capture();
+  assert.equal(f.renderCalls(),1,'duplicate clicks do not capture a second frame');
+  f.finishFrame();await pending;
+  assert.equal(received.length,1);assert.equal(opened,1);
+  assert.equal(received[0].metadata.camera.site_id,'gis-cctv-site-14');
+  assert.equal(received[0].metadata.camera.direction_id,'direction-a');
+  assert.equal(received[0].metadata.placement_snapshot.placements[0].id,'obstacle-1');
+  assert.match(received[0].filename,/^GCTV14-1_[0-9]+_[a-f0-9-]+\.png$/);
+  assert.match(f.status.textContent,/촬영 준비 완료.*서버 등록 전/);
+  assert.doesNotMatch(f.status.textContent,/저장 완료/);
+  await f.context.openFolder();
+  assert.equal(f.availabilityCalls(),0);assert.equal(f.saved.length,0);assert.equal(f.opened.length,0);
+});
+
+test('invalid deployment settings disable capture without probing local APIs', async () => {
+  const f=await fixture({modeError:new Error('invalid deployment configuration')});
+  await f.context.capture();await f.context.openFolder();
+  assert.equal(f.context.captureUi.ready,false);assert.equal(f.button.disabled,true);
+  assert.match(f.status.textContent,/invalid deployment configuration/);
+  assert.equal(f.renderCalls(),0);assert.equal(f.availabilityCalls(),0);
+  assert.equal(f.saved.length,0);assert.equal(f.opened.length,0);
+});
+
+test('public capture requires the integrated analysis panel and never uses local storage as a fallback', async () => {
+  const f=await fixture({captureMode:'common-api'});
+  await f.context.capture();await f.context.openFolder();
+  assert.equal(f.context.captureUi.ready,false);assert.equal(f.button.disabled,true);
+  assert.equal(f.folder.hidden,true);assert.equal(f.folder.disabled,true);
+  assert.match(f.status.textContent,/3D 통합 화면/);
+  assert.equal(f.renderCalls(),0);assert.equal(f.availabilityCalls(),0);
+  assert.equal(f.saved.length,0);assert.equal(f.opened.length,0);
+});
+
+test('public capture failures do not claim a server save or fall back to local file APIs', async () => {
+  for(const options of [{renderError:new Error('GPU readback')},
+    {analysisPanel:{setCapture(){throw new Error('panel failed');}}}]) {
+    const f=await fixture({captureMode:'common-api',analysisPanel:{setCapture(){}},...options});
+    await f.context.capture();
+    assert.match(f.status.textContent,/촬영 준비 실패/);
+    assert.doesNotMatch(f.status.textContent,/저장 완료/);
+    assert.equal(f.saved.length,0);assert.equal(f.availabilityCalls(),0);assert.equal(f.opened.length,0);
+    assert.equal(f.context.captureUi.busy,false);assert.equal(f.button.disabled,false);
+  }
 });
 
 test("GCTV4 stable GIS identity is snapshotted before async encoding and survives a switch to another camera", async () => {
@@ -527,4 +627,33 @@ test("lighting validation, rendering and save failures unlock time controls and 
       assert.match(f.status.textContent, /촬영 조건 확인/);
     }
   }
+});
+
+test('common API capture waits for scenario restoration without probing local file endpoints', async () => {
+  const received=[];
+  const f=await fixture({initializeAvailability:false,captureMode:'common-api',
+    analysisPanel:{setCapture(value){received.push(value);}}});
+  assert.equal(f.context.captureUi.captureMode,null);
+  assert.equal(f.context.captureUi.ready,false);
+  await f.context.capture();
+  assert.equal(f.renderCalls(),0);assert.equal(f.availabilityCalls(),0);
+  await f.context.checkAvailability();
+  assert.equal(f.context.captureUi.captureMode,'common-api');
+  assert.equal(f.context.captureUi.ready,true);
+  await f.context.capture();
+  assert.equal(received.length,1);
+  assert.equal(f.availabilityCalls(),0);assert.equal(f.saved.length,0);assert.equal(f.opened.length,0);
+});
+
+test('common API preparation preserves the analysis panel capture-road error from dev', async () => {
+  const panelStatus={textContent:'missing-capture-road',dataset:{state:'error'}};
+  const f=await fixture({captureMode:'common-api',analysisPanel:{setCapture(){
+    panelStatus.textContent='missing-capture-road';panelStatus.dataset.state='error';
+  }}});
+  const lookup=f.context.$;
+  f.context.$=(id)=>id==='analysis-status'?panelStatus:lookup(id);
+  await f.context.capture();
+  assert.equal(panelStatus.textContent,'missing-capture-road');
+  assert.equal(panelStatus.dataset.state,'error');
+  assert.equal(f.saved.length,0);assert.equal(f.availabilityCalls(),0);
 });

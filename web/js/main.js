@@ -13,6 +13,13 @@ import { createMapAssessment } from "./ui/map-assessment.js";
 import { cctvPhotoAccess } from "./ui/cctv-photo-access.js";
 import { mountTokenForm } from "./api-client.js";
 import { widthEdgePolicy, widthOriginalText } from "./road-assessment/width-policy.js";
+import { initPanelResize } from "./ui/panel-resize.js";
+import { initPanelCollapse } from "./ui/panel-collapse.js";
+
+// 좌측 패널 오른쪽 가장자리를 끌어 너비를 바꾼다(2026-10-28 사용자 요청). 지도·사진창 초기화와 무관하다.
+initPanelResize();
+// 패널 오른쪽 경계의 탭으로 패널을 옆으로 접고 펼친다. 손잡이 뒤에 붙으므로 너비 조절 다음에 부른다.
+initPanelCollapse();
 
 const nearbyCctvs = () => ({cctvFeatures:S.DATA.cctv?.features,
   radiusM:CONFIG.markers.find(spec => spec.data === "cctv")?.cover?.radius});
@@ -24,7 +31,9 @@ const manualReview = createPhotoReview({photoStore:roadWidths,getFeatures:() => 
       (feature.properties,{meters:feature.properties.length_m ?? 0}).properties;
     return widthOriginalText(original);
   }});
-const photos = createCctvPhotoSupport({analysis:true,autoFocus:true,focusMode:"location",review:manualReview,getCctvIconUrl,
+// autoFocus:false — CCTV 클릭·←/→ 사진 전환에도 보던 지도 화면을 유지한다(2026-10-28 사용자 요청, DECISIONS §363).
+// 선택 CCTV·연결 도로 강조는 그대로 하고 위치 이동(flyTo)만 하지 않는다.
+const photos = createCctvPhotoSupport({analysis:true,autoFocus:false,focusMode:"location",review:manualReview,getCctvIconUrl,
   sharedApi:sharedPhotoApi,onAnalysisChange:event=>{roadWidths.noteAnalysis?.(event);void roadWidths.refreshShared();},
   getNearbyRoads:() => ({features:S.DATA.segRaw,radiusM:nearbyCctvs().radiusM})});
 let assessment = null, routing = null;
