@@ -173,7 +173,7 @@ function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
       this.renderCount = 0;
     }
     setPixelRatio() {}
-    setSize() {}
+    setSize(width, height) { this.domElement.width = width; this.domElement.height = height; }
     render(scene, camera) {
       this.renderCount++;
       if (this.renderCount === failRenderAt) throw new Error("render failure");
@@ -617,6 +617,128 @@ test("오류 처리기가 없으면 렌더 예외를 보존하고 다음 직접 
   view.render();
   assert.equal(view.renderer.renderCount, before + 1);
   view.dispose(); assertReleased(f);
+});
+
+function thumbnailCanvas(f, { encoded = new Blob(["thumbnail"], { type: "image/png" }), deferred = false,
+  copyFailure, encodingFailure, contextMissing = false, encoderMissing = false } = {}) {
+  const canvases = [], copies = [], encodings = [];
+  f.document.createElement = name => {
+    assert.equal(name, "canvas");
+    const canvas = { width: 0, height: 0, getContext(type) {
+      assert.equal(type, "2d");
+      return contextMissing ? null : { drawImage(source, x, y, width, height) {
+        if (copyFailure) throw copyFailure;
+        copies.push({ source, frame: source.frame, x, y, width, height });
+        canvas.frame = source.frame;
+      } };
+    } };
+    if (!encoderMissing) canvas.toBlob = (callback, type) => {
+      assert.equal(type, "image/png");
+      if (encodingFailure) throw encodingFailure;
+      encodings.push({ callback, frame: canvas.frame });
+      if (!deferred) callback(encoded);
+    };
+    canvases.push(canvas);
+    return canvas;
+  };
+  return { canvases, copies, encodings, complete: () => encodings.forEach(({ callback }) => callback(encoded)) };
+}
+
+test("시나리오 미리보기는 새 주 장면을 CCTV 덧그리기 전에 복사하고 PNG 대기 중 원본 상태를 유지한다", async t => {
+  const f = fixture(t), view = f.create({ gisAppearance: true, navigation: true });
+  const encoded = new Blob(["main scene"], { type: "image/png" });
+  const thumbnail = thumbnailCanvas(f, { encoded, deferred: true });
+  const render = view.renderer.render.bind(view.renderer);
+  const before = { view: view.getViewState(), weather: structuredClone(view.getWeather()),
+    near: view.camera.near, exposure: view.renderer.toneMappingExposure, controls: view.controls.enabled,
+    width: view.domElement.width, height: view.domElement.height };
+  let overlays = 0;
+  view.renderer.render = (...args) => { render(...args); view.domElement.frame = "fresh-main"; };
+  view.setAfterRender(() => { overlays++; view.domElement.frame = "cctv-overlay"; });
+  view.domElement.frame = "stale-frame";
+  const renders = view.renderer.renderCount;
+  const pending = view.captureThumbnail();
+  assert.equal(view.renderer.renderCount, renders + 1);
+  assert.equal(thumbnail.copies[0].frame, "fresh-main");
+  assert.equal(thumbnail.encodings[0].frame, "fresh-main");
+  assert.deepEqual([thumbnail.copies[0].width, thumbnail.copies[0].height], [480, 360]);
+  assert.equal(view.domElement.frame, "cctv-overlay"); assert.equal(overlays, 1);
+  assert.deepEqual(view.getViewState(), before.view);
+  assert.deepEqual(view.getWeather(), before.weather);
+  assert.equal(view.camera.near, before.near);
+  assert.equal(view.renderer.toneMappingExposure, before.exposure);
+  assert.equal(view.controls.enabled, before.controls);
+  assert.deepEqual([view.domElement.width, view.domElement.height], [before.width, before.height]);
+  view.domElement.frame = "later-frame";
+  thumbnail.complete();
+  assert.equal(await pending, encoded);
+  assert.deepEqual([thumbnail.canvases[0].width, thumbnail.canvases[0].height], [0, 0]);
+  view.dispose(); assertReleased(f);
+});
+
+test("시나리오 미리보기는 고해상도·세로 화면의 비율을 유지하고 작은 원본을 확대하지 않는다", async t => {
+  const f = fixture(t), view = f.create(), thumbnail = thumbnailCanvas(f);
+  for (const [width, height, expectedWidth, expectedHeight] of [
+    [3840, 2160, 640, 360], [1000, 2000, 180, 360], [320, 200, 320, 200],
+  ]) {
+    Object.assign(view.domElement, { width, height });
+    await view.captureThumbnail();
+    const copy = thumbnail.copies.at(-1);
+    assert.deepEqual([copy.width, copy.height], [expectedWidth, expectedHeight]);
+    assert.deepEqual([view.domElement.width, view.domElement.height], [width, height]);
+  }
+  view.dispose(); assertReleased(f);
+});
+
+test("미리보기 복사·인코딩 실패와 크기 제한은 명확히 거부하며 화면 후속 렌더를 유지한다", async t => {
+  const f = fixture(t), failures = [], view = f.create({ onFailure: error => failures.push(error) });
+  let overlays = 0;
+  view.setAfterRender(() => overlays++);
+  const cases = [
+    [{ copyFailure: new Error("tainted canvas") }, /복사하지 못했습니다/],
+    [{ encodingFailure: new Error("encoder failure") }, /PNG 인코딩에 실패했습니다/],
+    [{ encoded: null }, /PNG를 만들지 못했습니다/],
+    [{ encoded: new Blob([], { type: "image/png" }) }, /PNG를 만들지 못했습니다/],
+    [{ encoded: new Blob(["wrong"], { type: "image/jpeg" }) }, /PNG를 만들지 못했습니다/],
+    [{ encoded: new Blob([new Uint8Array(512 * 1024 + 1)], { type: "image/png" }) }, /512KiB/],
+  ];
+  for (const [options, message] of cases) {
+    const thumbnail = thumbnailCanvas(f, options), renders = view.renderer.renderCount, previous = overlays;
+    await assert.rejects(view.captureThumbnail(), message);
+    assert.equal(view.renderer.renderCount, renders + 1);
+    assert.equal(overlays, previous + 1);
+    assert.deepEqual([thumbnail.canvases[0].width, thumbnail.canvases[0].height], [0, 0]);
+    view.render(); assert.equal(overlays, previous + 2);
+  }
+  assert.deepEqual(failures, [], "썸네일 실패를 장면 전체의 치명적 오류로 보고하지 않는다");
+  view.dispose(); assertReleased(f);
+});
+
+test("미리보기 미지원·렌더 실패·그래픽 손실·종료는 빈 이미지를 성공으로 반환하지 않는다", async t => {
+  const f = fixture(t), failures = [], view = f.create({ onFailure: error => failures.push(error) });
+  await assert.rejects(view.captureThumbnail(), /지원하지 않습니다/);
+  for (const options of [{ contextMissing: true }, { encoderMissing: true }]) {
+    const thumbnail = thumbnailCanvas(f, options), renders = view.renderer.renderCount;
+    await assert.rejects(view.captureThumbnail(), /지원하지 않습니다/);
+    assert.equal(view.renderer.renderCount, renders);
+    assert.equal(thumbnail.canvases[0].width, 0);
+  }
+  const thumbnail = thumbnailCanvas(f), render = view.renderer.render.bind(view.renderer);
+  const failure = new Error("synthetic thumbnail render failure");
+  view.renderer.render = () => { throw failure; };
+  await assert.rejects(view.captureThumbnail(), /복사하지 못했습니다/);
+  assert.deepEqual(failures, [failure]); assert.equal(thumbnail.copies.length, 0);
+  view.renderer.render = render;
+  await view.captureThumbnail();
+  let nestedCapture;
+  view.setAfterRender(() => { nestedCapture = view.captureThumbnail(); });
+  view.render();
+  await assert.rejects(nestedCapture, /촬영할 수 없습니다/);
+  view.domElement.events.get("webglcontextlost")({ preventDefault() {} });
+  await assert.rejects(view.captureThumbnail(), /촬영할 수 없습니다/);
+  view.dispose();
+  await assert.rejects(view.captureThumbnail(), /촬영할 수 없습니다/);
+  assertReleased(f);
 });
 
 test("초기 전체 화면 맞춤의 렌더 실패도 관찰 자원·구독·DOM을 정리한다", (t) => {

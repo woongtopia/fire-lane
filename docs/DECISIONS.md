@@ -9889,6 +9889,14 @@ PR #325의 최신 dev를 기존 작업 브랜치에 fast-forward하고, 먼저 �
 강제자 — `scene3d/integrated/scenario-session.test.mjs`, `scene3d/vehicles/playground/state-restore.test.mjs`, `scene3d/cctv/virtual-camera-restore.test.mjs`의 저장·복원·초기화 회귀다. 클라우드 브라우저 검수는 MASTER §21-5a에 기록한다. 서버 공동 장면 저장·Windows 검수·팀 서버 배포·API/AI 통합 검수는 이 변경의 완료 범위가 아니다. §279의 새로고침 초기화 기록은 당시 구현 이력으로 보존한다.
 
 
+### 361-1. 서버 장면 보관과 미리보기 목록
+
+2026-10-29 사용자가 서버 저장과 미리보기 불러오기 목록을 요청했다. 기존 JSON v1·자료 지문·복원 검사는 유지하고 공통 `/api/v1/scenarios`에 새 저장본을 만든다. EC2는 개발용 `/api/scene3d`를 제공하지 않으므로 별도 개발 서버 저장 경로를 확장하지 않고 기존 Bearer·simulation 권한·멱등성·DB·객체 저장 기반을 재사용한다. JSON은 기존 2MiB 한도를 보존하는 JSONB로, 작은 미리보기는 비공개 객체로 저장한다. 분석 사진 표에 미리보기를 등록하지 않아 GIS의 CCTV 사진 목록과 섞이지 않는다.
+
+저장본은 새 ID·자동 이름을 사용하고 수정·삭제는 추가하지 않는다. 목록 조회·취소는 현재 장면을 유지하며 저장 응답 유실은 같은 장면과 키로 재시도한다. 기존 파일 저장과 브라우저 자동복원도 보존한다. #370의 가상 CCTV 등록·전체 사진 촬영·GIS 시나리오 전환·연쇄 삭제는 별도 연결 범위이며 이번 장면 보관만으로 완료 처리하지 않는다. API 필드는 09 §3.5, DB 추가 표는 03 §8.1을 따른다. 인프라의 미병합 마이그레이션과 합칠 때 Alembic head를 조정하고 실제 팀 서버 반영은 따로 확인한다.
+
+검사는 `scenario-api.test.mjs`·`scenario-library.test.mjs`·`scenario-session.test.mjs`와 `tests/test_api_scenarios.py`·`tests/test_api_scenarios_postgres.py`가 맡는다. 소형 미리보기·기존 렌더 보존은 차량 뷰 검사, 실제 장면 복원은 클라우드 브라우저 검사로 구분한다.
+
 ## 362. 3D 편집 도구는 작업 분류와 선택 상태에 맞춰 펼친다
 
 > 2026-10-27 · 사용자 요청: 심즈 건축 모드의 기능 흐름을 참고해 복잡한 3D 버튼 정리

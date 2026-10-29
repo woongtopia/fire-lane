@@ -140,7 +140,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     return next;
   }
 
-  function render(options) {
+  function render(options, copyMainFrame) {
     if (disposed || lost || rendering || !renderer) return;
     rendering = true;
     renderAttempts += 1;
@@ -157,11 +157,53 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
       }
       // WebGLRenderer가 scene·독립 camera의 행렬을 갱신한다. 같은 트리를 먼저 강제 갱신하지 않는다.
       renderer.render(scene, camera);
+      copyMainFrame?.();
       afterRender?.({ weatherPhaseOnly: options?.weatherPhaseOnly === true });
     } catch (error) {
       if (onFailure) reportFailure(error);
       else throw error;
     } finally { rendering = false; }
+  }
+
+  /** 주 관찰 장면만 복사한다. 같은 canvas에 이어 그리는 CCTV 미리보기와 DOM UI는 제외한다. */
+  async function captureThumbnail() {
+    if (disposed || lost || rendering || !renderer) throw new Error("현재 3D 화면의 미리보기를 촬영할 수 없습니다.");
+    const source = renderer.domElement;
+    if (!Number.isSafeInteger(source.width) || source.width <= 0
+        || !Number.isSafeInteger(source.height) || source.height <= 0) {
+      throw new Error("3D 화면 크기를 확인한 뒤 시나리오를 저장해 주세요.");
+    }
+    const document = source.ownerDocument;
+    if (typeof document?.createElement !== "function") throw new Error("이 환경은 시나리오 미리보기 촬영을 지원하지 않습니다.");
+    const output = document.createElement("canvas");
+    try {
+      const scale = Math.min(1, 640 / source.width, 360 / source.height);
+      output.width = Math.max(1, Math.round(source.width * scale));
+      output.height = Math.max(1, Math.round(source.height * scale));
+      const context = output.getContext?.("2d");
+      if (!context || typeof context.drawImage !== "function" || typeof output.toBlob !== "function") {
+        throw new Error("이 환경은 시나리오 미리보기 PNG 저장을 지원하지 않습니다.");
+      }
+      let copied = false, copyError = null;
+      render(undefined, () => {
+        try {
+          context.drawImage(source, 0, 0, output.width, output.height);
+          copied = true;
+        } catch (error) { copyError = error; }
+      });
+      // 복사 실패가 기존 CCTV 후속 렌더와 화면 상태를 중단시키지 않는다.
+      if (!copied) throw new Error("3D 장면을 시나리오 미리보기로 복사하지 못했습니다.", { cause: copyError });
+      const blob = await new Promise((resolve, reject) => {
+        try {
+          output.toBlob(value => {
+            if (!value || value.type !== "image/png" || !value.size) reject(new Error("시나리오 미리보기 PNG를 만들지 못했습니다."));
+            else if (value.size > 512 * 1024) reject(new Error("시나리오 미리보기 PNG가 512KiB 제한을 넘었습니다."));
+            else resolve(value);
+          }, "image/png");
+        } catch (error) { reject(new Error("시나리오 미리보기 PNG 인코딩에 실패했습니다.", { cause: error })); }
+      });
+      return blob;
+    } finally { output.width = output.height = 0; }
   }
 
   /** 통합 화면에서만 사용하는 표시 전환. GIS 형상과 차량·GCTV 설정은 바꾸지 않는다. */
@@ -526,7 +568,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
 
   return {
     scene, camera, renderer, controls, render, setMode, focus, fitAll, fitPoints, project, groundPick, groundPlanePick, rayAt,
-    getViewState, restoreViewState, validateViewState: checkViewState,
+    getViewState, restoreViewState, validateViewState: checkViewState, captureThumbnail,
     setGisAppearance, getGisAppearance: () => appearanceMode,
     setWeather, setWeatherPhase, getWeather: () => weatherState,
     setTimeOfDay, getTimeOfDay: () => timePeriod,

@@ -14,6 +14,7 @@ import { bindWeatherControls, validateWeatherSessionState } from "../../integrat
 import { bindTimeOfDayControls, validateTimePeriod } from "../../integrated/time-controls.js";
 import { bindAnalysisPanel } from "../../integrated/analysis-panel.js";
 import { bindScenarioSession } from "../../integrated/scenario-session.js";
+import { createScenarioClient } from "../../integrated/scenario-api.js";
 import { bindBuildToolbar } from "../../integrated/build-toolbar.js";
 import { createAutomaticCapture } from "../../integrated/automatic-capture.js";
 const $ = (id) => document.getElementById(id);
@@ -23,7 +24,7 @@ const assetUrl = (path) => new URL(path, import.meta.url).href;
 let view, layer, state, display;
 let virtualCameraEditor = null, virtualCameraState = null;
 let analysisPanel = null;
-let scenarioSession = null;
+let scenarioSession = null, scenarioBusy = false;
 let buildToolbar = null;
 let automaticCapture = null, sceneCaptureBusy = false;
 // GIS 요청 수신 어댑터가 사용할 3D 접점. HTTP 주소·폴링 규약은 여기서 만들지 않는다.
@@ -552,7 +553,7 @@ function bindPointer() {
   });
   const handleRotation=(action)=>{try {action();} catch(error) {fail(error);}};
   listen(canvas,'pointerdown',(e) => {
-    if (failed || disposed || sceneCaptureBusy || !e.isPrimary || rotatePointerId!==null || drag) return;
+    if (failed || disposed || sceneCaptureBusy || scenarioBusy || !e.isPrimary || rotatePointerId!==null || drag) return;
     if(e.button!==0 && e.button!==2)return;
     arrowRotation=false;rotationButton=e.button;
     if(e.button===2) {
@@ -783,7 +784,7 @@ async function initialize() {
   // 통합 화면만 채팅1의 GIS 예시 재질·조명을 사용한다. 개별 차량 시험 화면은 유지한다.
   view=createTrialView({THREE,OrbitControls,container:$('viewport'),site,gisAppearance:integrated,onFailure:fail,
     timeOfDay:integrated,streetlightData:integrated ? decode(integratedAssets[8]) : null,
-    navigation:integrated,canNavigate:()=>!sceneCaptureBusy && mode==='idle' && !drag && rotatePointerId===null && !virtualCameraEditor?.isBusy() && !failed && !disposed});
+    navigation:integrated,canNavigate:()=>!sceneCaptureBusy && !scenarioBusy && mode==='idle' && !drag && rotatePointerId===null && !virtualCameraEditor?.isBusy() && !failed && !disposed});
   if (failed || disposed) { view.dispose(); return; }
   state.setRoads(view.getPlacementRoads());
   layer=createVehicleLayer({THREE,scene:view.scene,models});
@@ -892,20 +893,21 @@ async function initialize() {
     captureStatus.dataset.state=fault?.warning?'error':captureUi.availabilityState;
   };
   const syncCaptureButton=()=>{
-    const disabled=failed || disposed || !captureUi.ready || captureUi.busy || captureUi.folderBusy || !captureUi.selected;
+    const disabled=failed || disposed || scenarioBusy || !captureUi.ready || captureUi.busy || captureUi.folderBusy || !captureUi.selected;
     const fault=captureUi.siteId && captureUi.directionId ? faultSimulation.get(captureUi.siteId,captureUi.directionId) : null;
     if(captureButton) {
       captureButton.disabled=disabled || fault?.image_available===false;
       captureButton.textContent=fault?.mode==='lens_obscured'?'오염 CCTV 화면 저장':'CCTV 화면 저장';
     }
     if(folderButton) folderButton.disabled=disabled;
-    faultControls?.setBusy(captureUi.busy || captureUi.folderBusy);
-    weatherControls?.setBusy(captureUi.busy || captureUi.folderBusy);
-    timeControls?.setBusy(captureUi.busy || captureUi.folderBusy);
-    virtualCameraEditor?.setBusy(captureUi.busy || captureUi.folderBusy);
-    buildToolbar?.setLocked(captureUi.busy || captureUi.folderBusy);
+    faultControls?.setBusy(scenarioBusy || captureUi.busy || captureUi.folderBusy);
+    weatherControls?.setBusy(scenarioBusy || captureUi.busy || captureUi.folderBusy);
+    timeControls?.setBusy(scenarioBusy || captureUi.busy || captureUi.folderBusy);
+    virtualCameraEditor?.setBusy(scenarioBusy || captureUi.busy || captureUi.folderBusy);
+    buildToolbar?.setLocked(scenarioBusy || captureUi.busy || captureUi.folderBusy);
   };
   const captureSelectedFrame=async()=>{
+    if(scenarioBusy)return;
     if(!captureUi.ready || captureUi.busy || captureUi.folderBusy || !captureUi.selected || failed || disposed)return;
     if(mode!=='idle' || drag || rotatePointerId!==null || virtualCameraEditor?.isBusy()) {
       captureStatus.textContent='진행 중인 배치를 확정하거나 취소한 뒤 촬영해 주세요.';
@@ -998,7 +1000,7 @@ async function initialize() {
     if (!isVirtual) virtualCameraEditor?.deselect();
     if (integrated) {
       $('camera-directions').hidden=Boolean(isVirtual);
-      cameraPicker?.setDirectionShortcutsEnabled(!isVirtual);
+      cameraPicker?.setDirectionShortcutsEnabled(!scenarioBusy && !isVirtual);
       cameraPicker?.syncSelection(selected?.camera.id??null, selected?.direction.id??null);
     }
     captureUi.selected=Boolean(selected);captureUi.number=selected?.number??null;
@@ -1291,19 +1293,32 @@ async function initialize() {
       } catch(error) { error.sceneApplied=true;throw error; }
     };
     startScenarioSession=()=>{
+      let previousControls=true;
+      const libraryClient=createScenarioClient({getConnection:()=>({
+        apiBase:$('scenario-api-base').value.trim() || $('analysis-api-base').value.trim() || '/api/v1',
+        token:$('scenario-api-token').value.trim() || $('analysis-api-token').value.trim(),
+      })});
       scenarioSession=bindScenarioSession({root:document.body,fingerprint,getState:getSceneState,restoreState:restoreSceneState,
-        canUse:()=>!failed && !disposed && mode==='idle' && !drag && rotatePointerId===null && !virtualCameraEditor.isBusy()
-          && !captureUi.busy && !captureUi.folderBusy,onStatus:say});
+        libraryClient,getThumbnail:()=>view.captureThumbnail(),
+        canUse:()=>!failed && !disposed && !$('analysis-dialog').open && mode==='idle' && !drag && rotatePointerId===null && !virtualCameraEditor.isBusy()
+          && !captureUi.busy && !captureUi.folderBusy,
+        onBusy(busy) {
+          scenarioBusy=busy;
+          if(busy){previousControls=view.controls.enabled;view.controls.enabled=false;}
+          else view.controls.enabled=previousControls;
+          cameraPicker.setDirectionShortcutsEnabled(!busy && cameraOptions.get(captureUi.directionId)?.camera.position_status!=='USER_PLACED_VIRTUAL');
+          syncCaptureButton();
+        },onStatus:say});
       const schedule=()=>scenarioSession.schedule();
       view.controls.addEventListener('change',schedule);
-      cleanups.push(()=>{view.controls.removeEventListener('change',schedule);scenarioSession.dispose();});
+      cleanups.push(()=>{view.controls.removeEventListener('change',schedule);scenarioSession.dispose();libraryClient.dispose?.();$('scenario-api-token').value='';});
     };
     let previousControls=true;
     const lockedPanels=new Map();
     automaticCapture=createAutomaticCapture({THREE,view,display,site,cameraData,roadSites,cameraOptions,state,faultSimulation,
       appearanceRevision:SURFACE_APPEARANCE_REVISION,
       getWeather:()=>weatherControls.getSnapshot(),
-      canStart:()=>!failed && !disposed && !$('analysis-dialog').open && mode==='idle' && !drag && rotatePointerId===null
+      canStart:()=>!failed && !disposed && !scenarioBusy && !$('analysis-dialog').open && mode==='idle' && !drag && rotatePointerId===null
         && !virtualCameraEditor.isBusy() && !captureUi.busy && !captureUi.folderBusy,
       onBusy(busy) {
         sceneCaptureBusy=busy;captureUi.busy=busy;
@@ -1399,6 +1414,7 @@ async function initialize() {
     if(road){cancel();view.focus(road.points[Math.floor(road.points.length/2)],38);}
   });
   listen(window,'keydown',(e)=>{
+    if(scenarioBusy)return;
     if(sceneCaptureBusy) {
       if(e.key==='Escape'){e.preventDefault();automaticCapture?.stop();}
       return;

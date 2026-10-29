@@ -31,7 +31,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
   const context = {
     $: (id) => ({ "capture-cctv": button, "open-capture-folder": folder, "capture-status": status })[id], failed: false, disposed: false,
     mode: "idle", drag: null, rotatePointerId: null, weatherControls: null, timeControls,
-    buildToolbar,
+    buildToolbar, scenarioBusy: false,
     virtualCameraEditor: virtualEditor, analysisPanel, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
     listen(target, type, handler) { assert.ok(target === button || target === folder); assert.equal(type, "click"); target.click = handler; },
     cameraOptions: new Map([["direction-a", { number: 14, directionNumber: 1 }],
@@ -105,6 +105,27 @@ test("촬영 준비는 장면 복원 뒤 명시적으로 시작하고 준비 전
   assert.equal(f.button.disabled, false);
   await f.context.capture();
   assert.equal(f.saved.length, 1);
+});
+
+test('시나리오 보관함을 연 동안 수동 촬영을 차단하고 닫은 뒤 같은 장면을 촬영한다', async () => {
+  const locks = [], f = await fixture({ buildToolbar: { setLocked: value => locks.push(value) } });
+  const selection = f.context.display.getSelectedCapture(), placements = f.context.state.snapshot();
+  f.context.scenarioBusy = true; f.context.syncCapture();
+  assert.equal(f.button.disabled, true); assert.equal(f.folder.disabled, true);
+  assert.equal(locks.at(-1), true);
+  await f.context.capture();
+  assert.equal(f.renderCalls(), 0); assert.equal(f.saved.length, 0);
+  assert.equal(f.context.captureUi.busy, false);
+  assert.equal(locks.at(-1), true, '차단된 촬영 호출은 보관함의 장면 잠금을 해제하지 않는다');
+  assert.deepEqual(f.context.display.getSelectedCapture(), selection);
+  assert.deepEqual(f.context.state.snapshot(), placements);
+  f.context.scenarioBusy = false; f.context.syncCapture();
+  assert.equal(f.button.disabled, false); assert.equal(f.folder.disabled, false);
+  await f.context.capture();
+  assert.equal(f.renderCalls(), 1); assert.equal(f.saved.length, 1);
+  assert.equal(f.saved[0].metadata.camera.direction_id, selection.directionId);
+  assert.deepEqual(f.saved[0].metadata.placement_snapshot, placements);
+  assert.equal(locks.at(-1), false); assert.deepEqual(f.failures, []);
 });
 
 for(const saveError of [null,new Error('합성 저장 실패')]) {

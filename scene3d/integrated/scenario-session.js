@@ -1,4 +1,5 @@
-/* 장면 파일과 같은 브라우저의 새로고침 복원. API 인증·사진·분석 결과는 저장하지 않는다. */
+/* 서버·파일 장면 보관과 브라우저 새로고침 복원. API 인증·사진·분석 결과는 저장하지 않는다. */
+import { bindScenarioLibrary } from './scenario-library.js';
 export const SCENARIO_FORMAT = 'firelane.scene3d-scenario';
 export const SCENARIO_STORAGE_KEY = 'firelane.scene3d.scenario.v1';
 export const MAX_SCENARIO_BYTES = 2 * 1024 * 1024;
@@ -34,9 +35,11 @@ export function readScenario(text, fingerprint) {
 }
 
 export function bindScenarioSession({ root, fingerprint, getState, restoreState, canUse = () => true,
-  getStorage = () => root.ownerDocument.defaultView.localStorage, onStatus = () => {} }) {
+  getStorage = () => root.ownerDocument.defaultView.localStorage, onStatus = () => {},
+  libraryClient = null, getThumbnail, onBusy = () => {} }) {
   const doc = root.ownerDocument, win = doc.defaultView;
   const save = root.querySelector('#scenario-save'), load = root.querySelector('#scenario-load');
+  const exportButton = root.querySelector('#scenario-export'), importButton = root.querySelector('#scenario-import');
   const reset = root.querySelector('#scenario-reset');
   const input = root.querySelector('#scenario-file'), status = root.querySelector('#scenario-status');
   // 자동 복원 전에 완성된 GCTV3 기본 장면을 보관한다. 현재 복원본을 초기값으로 삼지 않는다.
@@ -44,6 +47,13 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
   let disposed = false, loading = false, restoring = false, timer = null, storageBlocked = false;
   let lastContent = null;
   const cleanups = [];
+  const buttons = [save, load, reset, exportButton, importButton].filter(Boolean);
+  const disable = value => { for (const button of buttons) button.disabled = value; };
+  const library = libraryClient ? bindScenarioLibrary({ root, client: libraryClient, fingerprint,
+    getDocument: () => current(), getThumbnail, canUse: () => !loading && !restoring && canUse(), onBusy,
+    restoreDocument(text) { restoreText(text); persist(true); }, onStored: () => persist(true),
+    onStatus(message, kind) { report(message, kind === 'error'); if (kind !== 'error') onStatus(message, kind); },
+  }) : null;
   const listen = (target, type, handler, options) => {
     target.addEventListener(type, handler, options);
     cleanups.push(() => target.removeEventListener(type, handler, options));
@@ -67,7 +77,7 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
       report('현재 브라우저에 자동 저장됨');
       return true;
     } catch {
-      report('자동 저장 불가 · 시나리오 저장으로 파일을 보관하세요.', true);
+      report('자동 저장 불가 · 서버 또는 파일로 장면을 보관하세요.', true);
       return false;
     }
   }
@@ -84,7 +94,7 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
     storageBlocked = false; lastContent = null;
   }
   function exportFile() {
-    if (loading || disposed) return;
+    if (loading || disposed || library?.isBusy()) return;
     if (!canUse()) { report('진행 중인 편집·촬영을 마친 뒤 저장해 주세요.', true); return; }
     try {
       const value = current(), text = JSON.stringify(value, null, 2);
@@ -99,7 +109,7 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
     } catch (error) { report(`시나리오 저장 실패 · ${error.message}`, true); }
   }
   function resetScene() {
-    if (disposed || loading || restoring) return;
+    if (disposed || loading || restoring || library?.isBusy()) return;
     if (!canUse()) { report('진행 중인 편집·촬영을 마친 뒤 초기화해 주세요.', true); return; }
     const confirmed = win.confirm('화면을 처음 상태로 초기화할까요?\n배치한 차량·장애물·가상 CCTV와 편집 이력이 비워지고, 날씨·시간대·화면 시점이 기본값으로 돌아갑니다.\n현재 장면을 보관하려면 취소하고 시나리오를 먼저 저장하세요.');
     if (!confirmed || disposed) return;
@@ -123,9 +133,9 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
   }
   async function importFile() {
     const file = input.files?.[0]; input.value = '';
-    if (!file || disposed || loading) return;
+    if (!file || disposed || loading || library?.isBusy()) return;
     if (!canUse()) { report('진행 중인 편집·촬영을 마친 뒤 불러와 주세요.', true); return; }
-    loading = true; save.disabled = load.disabled = reset.disabled = true;
+    loading = true; disable(true);
     try {
       if (file.size > MAX_SCENARIO_BYTES) throw new Error('시나리오 파일은 2MB 이하여야 합니다.');
       const text = await file.text();
@@ -138,11 +148,22 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
     } catch (error) { if (!disposed) report(error.sceneApplied
       ? `장면은 변경됐으나 화면 갱신에 실패했습니다. ${error.message} 다시 불러오거나 새로고침해 주세요.`
       : `불러오기 실패 · ${error.message} 현재 장면은 유지합니다.`, true); }
-    finally { loading = false; if (!disposed) save.disabled = load.disabled = reset.disabled = false; }
+    finally { loading = false; if (!disposed) disable(false); }
   }
-  listen(save, 'click', exportFile);
-  listen(reset, 'click', resetScene);
+  listen(save, 'click', () => {
+    if (disposed || loading || restoring) return;
+    if (library) void library.save();
+    else report('서버 시나리오 연결을 준비하지 못했습니다. 파일로 저장할 수 있습니다.', true);
+  });
   listen(load, 'click', () => {
+    if (disposed || loading || restoring) return;
+    if (library) void library.open();
+    else report('서버 시나리오 연결을 준비하지 못했습니다. 파일 불러오기를 사용할 수 있습니다.', true);
+  });
+  if (exportButton) listen(exportButton, 'click', exportFile);
+  listen(reset, 'click', resetScene);
+  if (importButton) listen(importButton, 'click', () => {
+    if (disposed || loading || restoring || library?.isBusy()) return;
     if (!canUse()) { report('진행 중인 편집·촬영을 마친 뒤 불러와 주세요.', true); return; }
     input.click();
   });
@@ -151,7 +172,7 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
   listen(root, 'pointerup', schedule, { capture: true });
   for (const event of ['keyup', 'change', 'click', 'toggle']) listen(root, event, schedule);
   listen(doc, 'visibilitychange', () => { if (doc.hidden) flush(); });
-  save.disabled = load.disabled = reset.disabled = false;
+  disable(false);
   try {
     const text = getStorage().getItem(SCENARIO_STORAGE_KEY);
     if (text) {
@@ -163,9 +184,9 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
     storageBlocked = true;
     report(`자동 복원 실패 · ${error.message} 기존 저장본을 보존합니다. 화면 초기화 또는 파일 저장·불러오기 후 자동 저장을 재개합니다.`, true);
   }
-  return { schedule, flush, dispose() {
+  return { schedule, flush, isBusy: () => loading || restoring || Boolean(library?.isBusy()), dispose() {
     if (disposed) return;
-    win.clearTimeout(timer); cleanups.splice(0).forEach(fn => fn()); disposed = true;
-    save.disabled = load.disabled = reset.disabled = true;
+    win.clearTimeout(timer); cleanups.splice(0).forEach(fn => fn()); library?.dispose(); disposed = true;
+    disable(true);
   } };
 }

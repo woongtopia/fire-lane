@@ -13,7 +13,7 @@
 | 항목 | 규약 |
 | --- | --- |
 | 접속 | HTTPS, 기본 경로 `/api/v1`. 실제 도메인은 배포 때 설정한다. |
-| 데이터 | 기본 JSON UTF-8. 사진 등록만 multipart/form-data다. JSON 숫자에 NaN/Infinity를 허용하지 않는다. |
+| 데이터 | 기본 JSON UTF-8. 사진 등록과 3D 장면 보관(§3.5)은 multipart/form-data다. JSON 숫자에 NaN/Infinity를 허용하지 않는다. |
 | 식별자 | 불투명 문자열. 기존 seg_uid·cctv_site_id를 보존하고 road_segment_id·camera_id 대응을 적재 시 확인한다. 예시의 road-001 등은 설명용 가상 값이다. |
 | 시각·단위 | UTC ISO 8601, 폭/거리 m, 예상시간 s, 실행시간 ms. 촬영 시각을 모르면 null이며 수신 시각으로 대체하지 않는다. |
 | 필수·null | 필수는 키가 있어야 한다는 뜻이다. 표에서 null 허용한 값만 null을 허용한다. 선택 필드 생략은 기본값/미지정이며 0을 뜻하지 않는다. |
@@ -82,6 +82,8 @@
 | POST /photos | 마스킹 확인한 사진·실험 이미지 등록 | operator | 가연, 진욱 입력 협업 |
 | GET /photos/{photo_id} | 사진 정보 조회 | viewer | 가연 |
 | GET /photos/{photo_id}/content | 사진 파일 전달 | viewer | 가연, S3 접근 환경 재웅 |
+| POST /scenarios | 3D 장면·미리보기 새 저장본 생성(simulation) | operator | 진욱, DB·배포 검토 재웅 |
+| GET /scenarios · /scenarios/{id}/content · /scenarios/{id}/thumbnail | 장면 목록·원본·미리보기 조회(simulation) | viewer | 진욱, DB·배포 검토 재웅 |
 | POST /analysis-jobs | 분석 작업 접수 | operator | 가연 |
 | GET /analysis-jobs/{job_id} | 작업 상태·결과 조회 | viewer | 가연 |
 | GET /roads/status | 차량별 도로 상태·사람 판단 조회 | viewer | 가연·지혜 |
@@ -230,6 +232,21 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 현재 설정의 성공 판정은 AI가 산출한 `width_m`을 `raw_free_width_m`으로 두고, 여기서 0.3m를 한 번 차감한 `free_width_m`, 다시 확인된 차량 폭 2.5m를 뺀 `margin_m`을 사용한다. 각 폭은 1e-9m 단위로 반올림한다. margin_m < 0이면 red, 0 ≤ margin_m ≤ 0.3이면 yellow, margin_m > 0.3이면 green이다. 경계 예시 −0.01·0·0.3·0.31m는 각각 red·yellow·yellow·green이며 위 응답의 0.3m도 yellow다. 폭을 산출하지 못하면 작업 `status=failed`, `reason_code=width_unavailable`이고 결과의 `color`·`margin_m`은 null이다. 기존 조건부 ROI 폭만으로 도로 전체 통행을 확인한 것으로 응답하지 않는다.
 
 계산 성공과 현재 도로 상태 게시는 다르다. 결과 저장 시 input_sequence가 최신 접수 순서와 같고 현재 road_status.version이 publish_base_version과 같을 때만 게시한다. 더 새 입력이 있거나 기준이 바뀌었으면 publication_status=history_only, publication_reason_code=superseded_input 또는 status_version_changed, road_status_version=null로 반환하며 원본 결과 이력만 보존한다. 오래된 작업의 완료로 기준 사진·사람 판단·경로를 되돌리지 않는다. 작업 소유/시도 검사는 이 서로 다른 사진 간 게시 순서 검사와 함께 적용한다.
+
+### 3.5 3D 시나리오 저장·미리보기 목록
+
+2026-10-29 사용자 요청으로 추가한 3D 장면 보관 API다. simulation 데이터셋에서만 사용하며 조회는 READ, 저장은 OPERATE 권한이다. 기존 공통 인증·오류·멱등성 규약을 따른다. #370의 GIS 시나리오 선택·가상 CCTV 등록·전체 촬영·삭제 API까지 구현한 것으로 보지 않는다. 팀 서버 반영에는 신규 마이그레이션과 배포 검토가 필요하다.
+
+| 요청 | 입력·결과 |
+| --- | --- |
+| `POST /scenarios` | multipart `document`(firelane.scene3d-scenario v1 JSON 파일, 2MiB 이하), `thumbnail`(PNG, 512KiB 이하, 가로·세로 각 640px 이하). Idempotency-Key 필수. 새 저장본 메타데이터를 201로 반환한다. |
+| `GET /scenarios` | 공통 limit·cursor. 최신 저장 순서의 `{items, next_cursor}`. 본문 JSON이나 PNG 바이트는 목록에 넣지 않는다. |
+| `GET /scenarios/{scenario_id}/content` | 권한 확인 후 저장한 장면 JSON을 반환한다. |
+| `GET /scenarios/{scenario_id}/thumbnail` | 권한·저장 상태를 확인한 뒤 비공개 PNG를 전달한다. |
+
+저장/목록 항목은 `scenario_id`, 자동 이름 `name`(시나리오 N), 서버 UTC 저장 시각 `created_at`, `scene_fingerprint`, `summary`(`object_count`, `virtual_camera_count`, `period`, `weather`), `content_path`, `thumbnail_path`를 담는다. 내부 객체 키·인증 주체·토큰·공개 파일 URL은 노출하지 않는다. 목록은 해당 simulation 데이터셋의 공유 보관함이며 사용자별 독립 보관함을 만들지 않는다.
+
+문서는 기존 v1의 확정 배치·가상 CCTV·환경·시점·고장·선택·패널 값이며 API·인증 필드를 허용하지 않는다. 서버는 형식·유한 숫자·상한을 검사하고, 클라이언트는 불러오기 직전 현재 자료 지문·배치 충돌·도로 이탈·차종 제원을 다시 검사한다. 미리보기는 기존 객체 저장소의 photo 종류를 사용하지만 분석용 photo 표에는 등록하지 않는다. 비식별 검토 근거 `simulation-test`를 기존 검증기로 확인한다. 저장 실패는 기존 객체 보상 처리와 멱등 재시도를 적용하고, 같은 키/다른 본문은 409다. 새 저장은 새 ID이며 수정·삭제 경로는 제공하지 않는다.
 
 ## 4. 현재 도로 상태와 경로 추천
 
