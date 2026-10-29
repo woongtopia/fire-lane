@@ -58,7 +58,7 @@ for(const state of [
       placeSigns:()=>count("place-signs"),syncCctv:light=>themes.push(light),bindTooltip:()=>count("tooltip"),
       addPoles:noop,bindPolePopups:noop,addPoi:noop,
       initDefaultOD:()=>{count("od");const panel=document.createElement("div");panel.className="startup-od";document.body.append(panel);},
-      buildVerdictLegend:()=>count("legend"),renderStats:()=>count("stats"),addPhotoRoadHighlight:add("photo-road"),
+      buildVerdictLegend:()=>count("legend"),addPhotoRoadHighlight:add("photo-road"),
       initClock:()=>{count("clock");return {stop:noop};},
     });
     vm.runInContext(script("js/ui/toggles.js"),context);
@@ -80,7 +80,7 @@ for(const state of [
     assert.deepEqual(themes,[state.lightTheme],"현재 테마로 CCTV를 초기화한다");
     map.fire("style.load");
     map.fire("load");
-    for(const name of ["vehicle","marker-popups","tooltip","od","legend","stats","ready","place-signs","clock"])
+    for(const name of ["vehicle","marker-popups","tooltip","od","legend","ready","place-signs","clock"])
       assert.equal(counts.get(name),1,`${name}을 중복 초기화하지 않는다`);
     assert.equal(document.querySelectorAll(".startup-od").length,1);
     assert.equal(document.querySelectorAll("#mk-toggles .row").length,toggleRows);

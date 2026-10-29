@@ -377,8 +377,6 @@ const CONFIG = {
   fleetVehicles: "./data/fleet_vehicles.json",
   /* 화면의 차량 통과선은 road-assessment/width-policy.js의 단회 차감 기준을
      공유한다. 정적 GIS 발행물의 TRUCK 기준과 별도다. */
-  /* 회전·높이 미판정 고지. 화면설계서 FRLN_DISP_02 3번과 같은 문장이다. */
-  turnNote: "경로 판정에는 전폭만 반영됩니다. 회전반경·높이는 판정하지 않습니다.",
   /* 출처. 대수는 공공누리 4유형이라 화면 표기가 의무다.
      제원 출처는 profiles.json 이고, 사다리차 전폭·전고·차대·아우트리거는
      「소방고가차-사다리차(53m) 규격서」(2025-06, 나라장터 R25BK00911861)다.
