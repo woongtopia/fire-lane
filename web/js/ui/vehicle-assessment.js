@@ -2,12 +2,8 @@
    AI/사람 판단의 변경 구독과 지도·경로 갱신은 호출자가 담당한다. */
 import { S } from "../state.js";
 import { onVehicleChange } from "./vehicle.js";
-import { vColor } from "../verdict.js";
-import { CAUTION_MARGIN_M, WIDTH_DEDUCTION_M, STATUS_WEIGHT, WIDTH_VERDICT_LABELS,
+import { CAUTION_MARGIN_M, WIDTH_DEDUCTION_M, STATUS_WEIGHT,
   demoPassLine, widthEdgePolicy, evaluateWidthOverview } from "../road-assessment/width-policy.js";
-
-const esc = value => String(value ?? "").replace(/[&<>\"]/g,
-  character => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[character]));
 
 export function createVehicleAssessment(onChange,{photoStore=null,manualReview=null,aiEnabled=true}={}){
   const host = document.getElementById("veh");
@@ -41,10 +37,9 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
         빨강 &lt; 0 · 노랑 0~${CAUTION_MARGIN_M} · 초록 &gt; ${CAUTION_MARGIN_M} m<br>
         <span class="vehicle-assessment-missing-rule">회색은 미확인 · 사진 근거가 부족한 도로는 경로에서 제외합니다.</span></p>
         <p>안전 경로 가중치: 초록 ×${STATUS_WEIGHT.clear} · 노랑 ×${STATUS_WEIGHT.needs_cv} · 회색 ×${STATUS_WEIGHT.unknown}<br>
-        표시 거리는 실제 도로 길이입니다.</p></details>
-      <div class="vehicle-assessment-counts" aria-live="polite"></div>
-      <p class="vehicle-assessment-review">CCTV 사진에서 통행 가능/불가를 선택하면 이 탭에 바로 저장하고 경로에 반영합니다. 초기화하거나 사진 근거·차량 조건이 바뀌면 적용을 해제합니다.</p>
-      <p class="vehicle-assessment-note">사진 AI 원본 추정 폭은 보존합니다. 사진 밖의 도로·회전 조건·현장 통행은 미검증입니다.</p>`;
+        표시 거리는 실제 도로 길이입니다.</p></details>`;
+    /* 판정별 구간 수(.vehicle-assessment-counts)와 사람 판단·미검증 안내 문단은
+       2026-10-28 사용자 요청으로 뺐다(DECISIONS §365). 구간 수는 범례(#legend)가 센다. */
     // 차종 제원 로드가 #veh 내부를 다시 그려도 비교 패널을 보존한다.
     host.after(controls);
   }
@@ -110,13 +105,6 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
             : current.running ? "사진 AI 분석 중. " : "로컬 AI 분석 결과. "}` +
             `AI 사진 결과 ${photos}구간 · 사진 미확인${current.source==="shared" ? "" : " 제외"} ${unknown}구간. `
             + (current.source==="shared" ? "서버 미관측·차량 전폭 불일치는 미확인입니다." : "사진 없는 도로는 도면 폭을 사용합니다.");
-      const counts = result?.displayVerdicts || {};
-      const total = Object.values(counts).reduce((sum,count) => sum+count,0);
-      controls.querySelector(".vehicle-assessment-counts").innerHTML = result
-        ? `<b>${esc(result.scopeLabel || "전체 도로")} ${total}구간</b><div>${Object.entries(WIDTH_VERDICT_LABELS).map(([key,label]) =>
-          `<span data-verdict="${key}"><i style="background:rgb(${vColor(key)})"></i>${label} ${counts[key] || 0}</span>`).join("")}</div>` +
-          (manualCount ? `<p>사람의 임시 판단 ${manualCount}구간 적용 · 통행 가능은 관제자 확인으로 초록 ×${STATUS_WEIGHT.clear} · AI 원본 폭은 보존</p>` : "")
-        : "도로 자료를 불러오면 선택 차량의 폭 조건을 비교합니다.";
     },
     destroy(){
       if(destroyed) return;

@@ -49,7 +49,7 @@ test("공통 지도는 판정색 위·시설과 출발도착 핀 아래에 파�
     initRoute,
     bindMarkerPopups:noop, placeSigns:noop, syncCctv:noop, bindTooltip:noop,
     bindPolePopups:noop, buildVerdictLegend:noop,
-    renderStats:noop, buildToggleRows:noop,
+    buildToggleRows:noop,
     bindToggles:noop, initClock:() => null,
   };
   // 부트스트랩 호출 순서는 실제 코드를 실행하고, 데이터 로딩·지도 주변 기능만 대체한다.

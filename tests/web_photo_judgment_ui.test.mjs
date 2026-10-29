@@ -16,7 +16,7 @@ function deferred(){
   return {promise,resolve,reject};
 }
 
-function setup(t,{withReview=true,management=null,analysis=false}={}){
+function setup(t,{withReview=true,management=null,analysis=false,dataset}={}){
   const dom = new JSDOM("<!doctype html><body></body>",{url:"https://example.test/demo.html"});
   const previousDocument = globalThis.document;
   globalThis.document = dom.window.document;
@@ -35,7 +35,8 @@ function setup(t,{withReview=true,management=null,analysis=false}={}){
     revoke(photo,target){revocations.push({photo,road:target});state.record=null;emit();return {ok:true};},
     subscribe(listener){listeners.add(listener);return () => listeners.delete(listener);},
   };
-  const viewer = createCctvPhotoViewer({groups,getPhotoRoad:()=>road,review:withReview ? review : null,management,analysis});
+  const records=dataset ? groups.map(group=>({...group,photos:group.photos.map(photo=>({...photo,dataset}))})) : groups;
+  const viewer = createCctvPhotoViewer({groups:records,getPhotoRoad:()=>road,review:withReview ? review : null,management,analysis});
   viewer.open(point);
   const find = selector => document.querySelector(selector);
   const imageEvent = type => find(".cctv-photo-image").dispatchEvent(new dom.window.Event(type));
@@ -61,19 +62,19 @@ function setup(t,{withReview=true,management=null,analysis=false}={}){
 
 test("판단 adapter가 없는 사진창에는 판단 UI를 추가하지 않는다",t => {
   const ui=setup(t,{withReview:false});
-  for(const name of ["review","review-toggle","review-controls","review-reset","review-summary"])
+  for(const name of ["review","review-toggle","review-panel","review-controls","review-reset","review-summary"])
     assert.equal(ui.find(`.cctv-photo-${name}`),null);
   assert.equal(ui.find(".cctv-photo-navigation select").options.length,2);
 });
 
-test("분석 보기 실패는 같은 원본으로 돌아가며 사진 등록·즉시 판단을 함께 유지한다",async t => {
+test("분석 보기 실패는 같은 원본으로 돌아가며 즉시 판단을 함께 유지한다",async t => {
   const originalFetch=globalThis.fetch,requests=[];
   globalThis.fetch=async url=>{requests.push(url);return {ok:false,status:503};};
   t.after(()=>{globalThis.fetch=originalFetch;});
-  const ui=setup(t,{analysis:true,management:{onSave:()=>({ok:true}),getRoads:()=>[]}});
+  const ui=setup(t,{analysis:true,dataset:"simulation",management:{onSave:()=>({ok:true}),getRoads:()=>[]}});
   assert.ok(ui.find(".cctv-photo-dialog").classList.contains("has-analysis"));
   assert.equal(ui.find(".cctv-photo-image").src,"https://example.test/north.jpg");
-  assert.ok(ui.find('[data-photo-manage="add"]'));
+  assert.equal(ui.find('[data-photo-manage="add"]'),null,"사진 등록 버튼은 두지 않는다(2026-10-28 제거)");
   assert.deepEqual([...document.querySelectorAll("[data-evidence]")].map(button=>button.dataset.evidence),
     ["original","segformer","dacup","measurement"]);
   ui.find('[data-evidence="dacup"]').click();await flush();
@@ -88,11 +89,25 @@ test("분석 보기 실패는 같은 원본으로 돌아가며 사진 등록·�
   assert.equal(ui.selected(),null);
 });
 
-test("골목 설명 아래 즉시 판단과 선택 사유를 두고 별도 저장 버튼을 만들지 않는다",t => {
-  const ui=setup(t),controls=ui.find(".cctv-photo-review-controls");
+test("real 사진은 분석 그림 탭을 숨겨도 관제자 판단과 초기화를 유지한다",async t=>{
+  const ui=setup(t,{analysis:true,dataset:"real"});
+  assert.equal(ui.find('[data-evidence="measurement"]').hidden,true);
+  ui.imageEvent("load");ui.choose("passable");await flush();
+  assert.equal(ui.saves.length,1);assert.equal(ui.selected(),"passable");
+  ui.find(".cctv-photo-review-reset").click();await flush();
+  assert.equal(ui.revocations.length,1);assert.equal(ui.selected(),null);
+});
+
+test("사진 아래 즉시 판단과 선택 사유를 두고 상세 입력·별도 저장 버튼을 만들지 않는다",t => {
+  const ui=setup(t),controls=ui.find(".cctv-photo-review-controls"),panel=ui.find(".cctv-photo-review-panel");
   const decisions=ui.find(".cctv-photo-review-decisions"),reset=ui.find(".cctv-photo-review-reset");
-  assert.equal(controls.previousElementSibling,ui.find(".cctv-photo-site"));
-  assert.equal(controls.closest(".cctv-photo-header"),ui.find(".cctv-photo-header"));
+  assert.equal(panel.previousElementSibling,ui.find(".cctv-photo-body"),"판단 묶음은 사진 바로 아래에 온다(2026-10-28 이동)");
+  assert.equal(panel.nextElementSibling,ui.find(".cctv-photo-footer"));
+  assert.equal(ui.find(".cctv-photo-header .cctv-photo-review-controls"),null,"머리글에는 판단 조작을 두지 않는다");
+  assert.equal(controls.parentElement,panel);
+  assert.equal(ui.find(".cctv-photo-review-reason").parentElement,panel);
+  assert.equal(ui.find(".cctv-photo-review-original").parentElement,panel);
+  assert.equal(ui.find(".cctv-photo-review-summary").parentElement,panel);
   assert.equal(decisions.closest(".cctv-photo-review-controls"),controls);
   assert.equal(reset.closest(".cctv-photo-review-controls"),controls);
   assert.equal(reset.getAttribute("aria-label"),"결정 초기화");
@@ -101,7 +116,8 @@ test("골목 설명 아래 즉시 판단과 선택 사유를 두고 별도 저�
   for(const name of ["review","review-form","review-toggle","review-feedback","review-close"])
     assert.equal(ui.find(`.cctv-photo-${name}`),null);
   assert.equal(ui.find('[name="scope"],[name="expiresAt"]'),null);
-  assert.equal(ui.find('[name="reason"]').required,false);
+  assert.equal(ui.find('[name="reason"],.cctv-photo-reason-text'),null,"상세 사유 입력은 두지 않는다(2026-10-28 제거)");
+  assert.doesNotMatch(ui.find(".cctv-photo-review-panel").textContent,/상세 사유/);
   for(const decision of ["passable","impassable"]){
     const radio=ui.find(`[type="radio"][value="${decision}"]`);
     assert.equal(radio.closest(".cctv-photo-review-decisions"),decisions);
@@ -115,58 +131,59 @@ test("골목 설명 아래 즉시 판단과 선택 사유를 두고 별도 저�
   }
 });
 
-test("선택 사유·상세 입력은 원본 색을 보존하고 같은 판단을 다시 눌러 수정할 수 있다",async t=>{
+test("선택 사유 버튼은 원본 색을 보존하고 눌림 상태로 사유를 보여 주며 기존 판단의 사유를 바로 수정한다",async t=>{
   const ui=setup(t);
   ui.state.originalText="AI 원본: 빨강 · 폭 부족 / 차단";
   ui.imageEvent("load");
   const choices=[...document.querySelectorAll("[data-review-reason]")];
+  const pressed=()=>choices.map(button=>button.getAttribute("aria-pressed"));
   assert.deepEqual(choices.map(button=>button.textContent),["주차 차량","공사","기타"]);
+  assert.deepEqual(pressed(),["false","false","false"]);
   choices[0].click();await flush();
   assert.equal(ui.saves.length,0,"사유 선택만으로 가능 판단을 만들지 않는다");
+  assert.deepEqual(pressed(),["true","false","false"],"상세 입력이 없으므로 선택한 사유를 버튼 눌림으로 보여 준다");
   ui.find('input[value="passable"]').click();await flush();
   assert.equal(ui.state.record.reason,"주차 차량");
   assert.match(ui.summary(),/통행 가능 · 관제자 확인.*주차 차량/);
   assert.match(ui.find(".cctv-photo-review-original").textContent,/AI 원본: 빨강/);
-  const input=ui.find('[name="reason"]');
-  input.value="공사 종료 확인";
-  input.dispatchEvent(new ui.window.Event("change",{bubbles:true}));await flush();
-  assert.equal(ui.saves.length,1,"상세 입력 blur로 이전 판단을 자동 저장하지 않는다");
   ui.find('input[value="impassable"]').click();await flush();
-  assert.equal(ui.state.record.decision,"impassable","사유 편집 직후 반대 판단 클릭을 놓치지 않는다");
-  assert.equal(ui.state.record.reason,"공사 종료 확인");
-  input.value="  ";
-  ui.find('input[value="impassable"]').click();await flush();
-  assert.equal(ui.state.record.reason,"관제자 확인","같은 라디오 재클릭으로 빈 사유 기본값도 저장한다");
+  assert.equal(ui.state.record.decision,"impassable","반대 판단 클릭은 선택한 사유를 유지한 채 저장한다");
+  assert.equal(ui.state.record.reason,"주차 차량");
   choices[1].click();await flush();
   assert.equal(ui.state.record.reason,"공사","사유 버튼은 기존 판단의 사유를 바로 갱신한다");
+  assert.deepEqual(pressed(),["false","true","false"]);
   ui.find('[data-photo-step="1"]').click();
-  assert.equal(input.value,"","다른 사진에 이전 사유 초안을 복사하지 않는다");
+  assert.deepEqual(pressed(),["false","false","false"],"다른 사진에 이전 사유 초안을 복사하지 않는다");
   assert.equal(ui.selected(),null);
+  ui.imageEvent("load");ui.find('input[value="passable"]').click();await flush();
+  assert.equal(ui.state.record.reason,"관제자 확인","사유를 고르지 않으면 기본값으로 저장한다");
 });
 
-test("사진 등록은 사진 왼쪽의 이름 있는 아이콘 버튼으로 열고 수정·공유 연결·가져오기 버튼을 만들지 않는다",t => {
+test("AI 다시 분석 아이콘 버튼은 분석 보기 줄의 측정선 옆에 두고 등록·수정·공유 연결·가져오기 버튼을 만들지 않는다",t => {
   let saves=0,connections=0;
-  const ui=setup(t,{management:{
+  const ui=setup(t,{analysis:true,dataset:"simulation",management:{
     onSave:()=>{saves++;return {ok:true};},
     mountConnection:()=>{connections++;},
     getRoads:()=>[{properties:{seg_uid:"road-a",road_name:"합성 도로"}}],
   }});
-  const button=ui.find('[data-photo-manage="add"]');
-  assert.equal(button.getAttribute("aria-label"),"사진 등록");
-  assert.equal(button.title,"사진 등록");
-  assert.ok(button.querySelector('svg[aria-hidden="true"]'));
-  assert.match(button.textContent,/사진 등록/);
-  assert.equal(button.closest(".cctv-photo-management").parentElement,ui.find(".cctv-photo-body"),"등록 버튼은 사진 무대와 같은 본문 안에 둔다");
-  assert.ok(button.closest(".cctv-photo-management").nextElementSibling.classList.contains("cctv-photo-stage"),"등록 버튼은 사진 왼쪽에 온다");
-  button.click();
-  assert.equal(ui.find(".cctv-photo-editor").hidden,false);
-  assert.equal(ui.find(".cctv-photo-editor-title").textContent,"사진 등록");
-  ui.find(".cctv-photo-editor-cancel").click();
+  const button=ui.find('[data-photo-manage="analyze"]');
+  assert.equal(button.getAttribute("aria-label"),"AI 다시 분석");
+  assert.equal(button.title,"AI 다시 분석");
+  assert.ok(button.querySelector('svg[aria-hidden="true"]'),"다시 분석은 회전 화살표 아이콘 버튼이다");
+  assert.ok(button.classList.contains("cctv-photo-analyze-button"));
+  assert.equal(button.querySelector("span").className,"cctv-photo-sr-only","버튼 글자는 화면에 보이지 않는 이름으로만 둔다");
+  assert.equal(button.hidden,true,"공유 사진이 아니면 다시 분석을 보이지 않는다");
+  assert.equal(button.parentElement,ui.find(".photo-evidence-controls"),"다시 분석은 분석 보기 줄에 둔다(2026-10-28 이동)");
+  assert.equal(button.previousElementSibling,ui.find('[data-evidence="measurement"]'),"측정선 버튼 바로 오른쪽에 온다");
+  assert.equal(ui.find(".cctv-photo-management"),null,"사진 왼쪽의 관리 열은 두지 않는다");
+  assert.equal(ui.find(".cctv-photo-body").firstElementChild,ui.find(".cctv-photo-stage"),"사진 무대가 본문의 첫 요소다");
+  assert.equal(ui.find('[data-photo-manage="add"]'),null,"사진 등록 버튼은 두지 않는다(2026-10-28 제거)");
+  assert.equal(ui.find(".cctv-photo-editor").hidden,true,"편집창은 화면에서 열지 않는다");
   assert.equal(ui.find('[data-photo-manage="edit"]'),null,"사진 수정 버튼은 두지 않는다");
   assert.equal(ui.find('[data-photo-manage="connect"],.cctv-photo-connection,.cctv-photo-token-host'),null);
-  assert.doesNotMatch(ui.find(".cctv-photo-dialog").textContent,/공유 연결|공유본으로 가져오기/);
+  assert.doesNotMatch(ui.find(".cctv-photo-dialog").textContent,/공유 연결|공유본으로 가져오기|사진 등록/);
   assert.equal(connections,0,"사진창은 별도 연결 설정을 요구하지 않는다");
-  assert.equal(saves,0,"편집창을 열기만 하면 실제 저장은 하지 않는다");
+  assert.equal(saves,0,"사진창을 열기만 하면 실제 저장은 하지 않는다");
 });
 
 for(const decision of ["passable","impassable"]){

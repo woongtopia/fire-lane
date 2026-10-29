@@ -282,6 +282,30 @@ test("최초 서버 단절 후 저빈도 상태 조회가 복구되며 종료 �
   store.stop();assert.equal(timer.timers.size,0);assert.equal(calls,2);
 });
 
+test("없는 조회 API는 기본 15초 재조회에서도 한 번만 확인한다", async () => {
+  const timer=clock(),calls=[];
+  const store=createRoadWidths({...timer,idlePollMs:15000,fetchImpl:async (url,options)=>{
+    calls.push([url,options.method]);return {ok:false,status:404};
+  }});
+  await store.start();await store.start();
+  assert.equal(store.get("road-43").connection,"unavailable");
+  assert.deepEqual(calls,[["/api/road-widths","GET"]]);
+  assert.equal(timer.timers.size,0);store.stop();
+});
+
+test("분석 POST의 404는 정상 조회 API의 복구 조회를 중단하지 않는다", async () => {
+  const timer=clock(),methods=[];
+  const store=createRoadWidths({...timer,idlePollMs:15000,fetchImpl:async (_url,options)=>{
+    methods.push(options.method);
+    if(options.method==="POST")return {ok:false,status:404};
+    return response(snapshot([road({status:methods.length===1 ? "pending" : "ready"})]));
+  }});
+  await store.start();assert.equal(store.get("road-43").connection,"unavailable");
+  await timer.tick(15000);
+  assert.equal(store.get("road-43").connection,"online");
+  assert.deepEqual(methods,["GET","POST","GET"]);store.stop();
+});
+
 
 const recordedSnapshot = () => ({...snapshot([road({observations:[observation({road_id:"road-43"})]})]),
   snapshot:{kind:"recorded_demo",captured_at:"2026-09-29T04:25:00.000Z"}});
@@ -351,11 +375,11 @@ test("저장 결과가 없거나 메타·내용이 손상되면 통행 폭을 �
     const saved=recordedSnapshot();mutate(saved);return response(saved);
   })]){
     const timer=clock();let calls=0;
-    const store=createRoadWidths({...timer,snapshotUrl:"./demo-road-widths.json",fetchImpl:async () =>
+    const store=createRoadWidths({...timer,idlePollMs:15000,snapshotUrl:"./demo-road-widths.json",fetchImpl:async () =>
       ++calls === 1 ? {ok:false,status:404} : result});
     await store.start();assert.equal(calls,2);assert.equal(store.get("road-43").connection,"unavailable");
     assert.equal(store.get("road-43").road,null);assert.equal(store.get("road-43").source,"live");
-    assert.equal(store.get("road-43").snapshotCapturedAt,null);store.stop();
+    assert.equal(store.get("road-43").snapshotCapturedAt,null);assert.equal(timer.timers.size,0);store.stop();
   }
 });
 
@@ -366,5 +390,6 @@ test("실시간 조회 도중 404는 저장 결과로 바꾸지 않는다", asyn
   }});
   await store.start();await timer.tick(15000);
   assert.deepEqual(calls,["/api/road-widths","/api/road-widths"]);
-  assert.equal(store.get("road-43").connection,"unavailable");assert.equal(store.get("road-43").source,"live");store.stop();
+  assert.equal(store.get("road-43").connection,"unavailable");assert.equal(store.get("road-43").source,"live");
+  assert.equal(timer.timers.size,0);store.stop();
 });
