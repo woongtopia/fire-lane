@@ -11,6 +11,7 @@ import { createSceneWeather, describeWeather } from "../../weather/weather.js";
 import { createRoadSurfaceWeather } from "../../weather/road-surface.js";
 import { createTimeOfDayLighting, describeTimeOfDay } from "../../lighting/time-of-day.js";
 import { createStreetlights } from "../../lighting/streetlights.js";
+import { createRoadsideWalls, ROAD_SIDE_WALL_SPEC } from "../../gis/roadside-walls.js";
 
 /** Validate saved observation geometry before changing the live camera. Ground/world axes stay fixed. */
 export function validateViewState(value, { minDistance = 0, maxDistance = Infinity,
@@ -50,8 +51,10 @@ function disposeTree(root) {
 }
 
 export function createTrialView({ THREE, OrbitControls, container, site, onRender, onFailure,
-  gisAppearance = false, navigation = false, canNavigate, timeOfDay = false, streetlightData = null }) {
+  gisAppearance = false, navigation = false, canNavigate, timeOfDay = false, streetlightData = null,
+  roadsideWalls = false }) {
   const gis = createGisObjects(THREE, site, { photoReference: gisAppearance });
+  if (roadsideWalls) gis.maxHeight = Math.max(gis.maxHeight, ROAD_SIDE_WALL_SPEC.height_m);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xecf1f2);
   const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 5000);
@@ -82,7 +85,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   let renderer, controls, observer, keyboard, labelZoom;
   let appearance = null, clearDaylight = null, appearanceMode = "data";
   let weather = null, roadWeather = null, weatherState = describeWeather();
-  let timeLighting = null, streetlights = null, timePeriod = "day";
+  let timeLighting = null, streetlights = null, timePeriod = "day", wallLayer = null;
   const originalBeforeRender = scene.onBeforeRender;
   let afterRender = typeof onRender === "function" ? onRender : null;
   let disposed = false, rendering = false, lost = false, mode = "perspective";
@@ -105,8 +108,9 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     gis.group.traverse((object) => {
       if (!object.isMesh) return;
       const role = object.userData?.role ?? "";
-      object.receiveShadow = true;
-      object.castShadow = role === "gis_building" || role.includes("roof") || role.includes("roadview");
+      object.receiveShadow = role !== "gis_roadside_wall";
+      object.castShadow = role === "gis_building" || role === "gis_roadside_wall"
+        || role.includes("roof") || role.includes("roadview");
     });
     floor.receiveShadow = true;
     scene.traverse((object) => {
@@ -430,7 +434,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     // 사진 보완/원본 자료 전환으로 숨긴 외곽은 현재 화면의 가림 대상이 아니다.
     const building = raycaster.intersectObjects(buildings.filter((object) => object.visible), true)[0];
     if (building && building.distance <= raycaster.ray.origin.distanceTo(hit) + 1e-6) {
-      return { ok: false, reason: "건물이 가린 위치입니다. 시점을 바꾸거나 열린 지면을 선택해 주세요." };
+      return { ok: false, reason: `${building.object?.userData?.role === "gis_roadside_wall" ? "벽" : "건물"}이 가린 위치입니다. 시점을 바꾸거나 열린 지면을 선택해 주세요.` };
     }
     return { ok: true, point: [hit.x, -hit.z] };
   }
@@ -481,6 +485,8 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     clearDaylight = null;
     attempt(() => appearance?.dispose());
     appearance = null;
+    attempt(() => wallLayer?.dispose());
+    wallLayer = null;
     // 호출자는 자기 차량/CCTV 계층을 먼저 정리한다. 다른 scene 자원은 순회하지 않는다.
     attempt(() => disposeTree(gis.group));
     attempt(() => disposeTree(floor));
@@ -496,6 +502,10 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   }
 
   try {
+    if (roadsideWalls) {
+      wallLayer = createRoadsideWalls(THREE, gis.group);
+      if (wallLayer.mesh) buildings.push(wallLayer.mesh);
+    }
     renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -572,6 +582,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     setGisAppearance, getGisAppearance: () => appearanceMode,
     setWeather, setWeatherPhase, getWeather: () => weatherState,
     setTimeOfDay, getTimeOfDay: () => timePeriod,
+    getRoadsideWalls: () => roadsideWalls ? ROAD_SIDE_WALL_SPEC : null,
     getLightingSnapshot: (selectedCamera = camera) => timeLighting
       ? { time_of_day: timeLighting.snapshot(selectedCamera), streetlights: streetlights.snapshot(selectedCamera) } : null,
     getPlacementRoads(next = appearanceMode) {

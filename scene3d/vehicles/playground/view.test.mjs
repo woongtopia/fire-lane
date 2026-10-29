@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createTrialView, validateViewState } from "./view.js";
+import { ROAD_SIDE_WALL_SPEC } from "../../gis/roadside-walls.js";
 
 // GIS 모듈의 자원/속성 대역과 같은 경계만 기록한다. 실제 삼각분할·GPU 화질은 검증하지 않는다.
 function fixture(t, { failTextureAt, failObserve = false, failDispose = false,
@@ -278,6 +279,45 @@ test("배치 도로는 자료·현실감 모드 모두 원본 GIS 도로를 사�
   assert.throws(() => view.getPlacementRoads("unknown"));
   assert.deepEqual(f.site, before);
   view.dispose(); assertReleased(f);
+});
+
+test("도로 옆 벽은 명시한 화면에만 추가하고 기존 차량 시험의 지면과 자원 수명을 유지한다", (t) => {
+  const plain = fixture(t), normalView = plain.create();
+  assert.equal(normalView.getRoadsideWalls(), null);
+  assert.equal(plain.objects.some(object => object.userData.role === "gis_roadside_wall"), false);
+  normalView.dispose(); assertReleased(plain);
+
+  const f = fixture(t), before = structuredClone(f.site), view = f.create({ gisAppearance: true, roadsideWalls: true });
+  const walls = f.objects.filter(object => object.userData.role === "gis_roadside_wall");
+  assert.equal(walls.length, 1);
+  const [wall] = walls, material = wall.material;
+  assert.equal(wall.userData.segment_count, 2);
+  assert.equal(view.getRoadsideWalls(), ROAD_SIDE_WALL_SPEC);
+  assert.equal(wall.matrixAutoUpdate, false); assert.equal(wall.matrixWorldAutoUpdate, false);
+  assert.equal(wall.castShadow, true); assert.equal(wall.receiveShadow, false);
+  assert.equal(view.getPlacementRoads(), f.site.roads);
+  for (const mode of ["data", "realistic"]) {
+    view.setGisAppearance(mode);
+    assert.equal(wall.visible, true); assert.equal(wall.material, material);
+    assert.equal(view.getPlacementRoads(), f.site.roads);
+  }
+  assert.deepEqual(f.site, before);
+  const ray = captureGroundRayCandidates(f, view);
+  ray.blocker = wall;
+  assert.match(view.groundPick(400, 300).reason, /벽이 가린 위치/);
+  assert.ok(ray.calls.at(-1).objects.includes(wall));
+  wall.visible = false;
+  assert.equal(view.groundPick(400, 300).ok, true);
+  wall.visible = true;
+  view.dispose(); view.dispose(); assertReleased(f);
+  assert.equal(wall.parent, null);
+});
+
+test("도로 옆 벽을 만든 뒤 초기화가 실패해도 geometry·material을 한 번씩 해제한다", (t) => {
+  const f = fixture(t, { failObserve: true });
+  assert.throws(() => f.create({ roadsideWalls: true }), /observer failure/);
+  const wall = f.objects.find(object => object.userData.role === "gis_roadside_wall");
+  assert.ok(wall); assert.equal(wall.parent, null); assertReleased(f);
 });
 
 test("저장된 화면 위치·각도·확대와 모드를 재배향 없이 복원한다", (t) => {

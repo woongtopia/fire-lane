@@ -25,6 +25,7 @@ export function createAutomaticCapture({ THREE, view, display, site, cameraData,
       const metadata = buildCaptureMetadata({selection, gctvNumber:option.number, directionNumber:option.directionNumber,
         placementSnapshot:scene.placements, site, cameraData, appearanceMode:scene.appearance,
         appearanceRevision, roadMask:false, faultSimulation:fault, weather:scene.weather,
+        roadsideWalls:scene.roadsideWalls,
         lighting:view.getLightingSnapshot(selection.camera), capturedAt:now()});
       // 공통 사진 API는 RGB와 실험 JSON을 받는다. 수동 촬영의 로컬 마스크 저장은 그대로 둔다.
       const frame = await renderFrame({THREE, renderer:view.renderer, scene:view.scene, camera:selection.camera,
@@ -65,6 +66,7 @@ export function createAutomaticCapture({ THREE, view, display, site, cameraData,
       if (busy || batch.snapshot().capture_request_id === request?.capture_request_id) return batch.start(request, config);
       if (!canStart()) throw new Error('진행 중인 편집·촬영을 마친 뒤 자동 촬영을 시작하세요.');
       scene = {placements:state.snapshot(), weather:structuredClone(getWeather()), appearance:view.getGisAppearance(),
+        roadsideWalls:structuredClone(view.getRoadsideWalls?.() ?? null),
         version:config.sceneVersion || `capture-${now().replace(/[^0-9]/g,'')}`, faults:new Map()};
       for (const {camera,direction} of cameraOptions.values()) {
         scene.faults.set(direction.id, structuredClone(faultSimulation.get(camera.id,direction.id)));

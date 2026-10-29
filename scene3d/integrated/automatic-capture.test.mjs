@@ -6,6 +6,7 @@ import { createCctvFaultSimulation } from '../cctv/fault-simulation.js';
 import { createTrialState } from '../vehicles/playground/state.js';
 import { syntheticTrialRoad } from '../fixtures/trial-road.js';
 import { describeWeather } from '../weather/weather.js';
+import { ROAD_SIDE_WALL_SPEC } from '../gis/roadside-walls.js';
 
 const CAMERA_ID = `CCTV-${'1'.repeat(32)}`, SITE_ID = 'gis-cctv-site-1';
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -20,7 +21,7 @@ function deferred() {
 }
 
 // 배치·날씨·장애 및 metadata 생성은 실제 모듈을 쓴다. GPU·HTTP만 주입하며 현장/서버 검증은 아니다.
-function fixture({renderFrame,createRegistration,canStart=()=>true}={}) {
+function fixture({renderFrame,createRegistration,canStart=()=>true,roadsideWalls=null}={}) {
   const bounds=[-40,-40,40,40], road=(id,width)=>({...syntheticTrialRoad(bounds)[0],id,
     source_id:id,source_id_field:'seg_uid',source_path:'roads.geojson',
     source_properties:{seg_uid:id,width_min_m:width,verdict:width===null?'unknown':'passable'}});
@@ -52,6 +53,7 @@ function fixture({renderFrame,createRegistration,canStart=()=>true}={}) {
   const controller=createAutomaticCapture({THREE:{},display,site,cameraData,roadSites,cameraOptions,
     state:{snapshot(){snapshots++;return state.snapshot();}},faultSimulation,appearanceRevision:'test-surface',
     view:{renderer:{},scene:{},getGisAppearance:()=> 'realistic',getLightingSnapshot:()=>undefined,
+      getRoadsideWalls:()=>roadsideWalls,
       setWeatherPhase:(phase,options)=>phases.push({phase,options})},getWeather:()=>weather,canStart,
     now:()=> '2026-10-29T03:00:00.000Z',onBusy:value=>busy.push(value),onChange:value=>changes.push(value),
     renderFrame:async options=>{
@@ -96,13 +98,15 @@ test('목록의 모든 방향을 선택 변경 없이 RGB로 촬영하고 기존
 });
 
 test('비동기 촬영 중 장면·날씨·장애 설정이 달라져도 회차 시작 조건을 보존한다',async()=>{
-  const pendingFrame=deferred(), f=fixture({renderFrame:(_,index)=>index===1?pendingFrame.promise:
+  const roadsideWalls=structuredClone(ROAD_SIDE_WALL_SPEC);
+  const pendingFrame=deferred(), f=fixture({roadsideWalls,renderFrame:(_,index)=>index===1?pendingFrame.promise:
     {blob:new Blob(['second PNG'],{type:'image/png'})}});
   const before=f.state.snapshot(), run=f.controller.start(request(),settings());
   await tick();
   assert.equal(f.frames.length,1);assert.equal(f.busy.at(-1),true);
   assert.equal(f.state.move(f.obstacle.id,[10,0]).ok,true);
   f.changeWeather(describeWeather({mode:'snow',strength:1,phase_s:8}));
+  roadsideWalls.height_m=2;
   f.faultSimulation.set(SITE_ID,f.directions[1].id,'camera_offline');
   pendingFrame.resolve({blob:new Blob(['first PNG'],{type:'image/png'})});
   assert.equal((await run).status,'completed');
@@ -112,6 +116,7 @@ test('비동기 촬영 중 장면·날씨·장애 설정이 달라져도 회차 
     assert.equal(input.manifest.capture.weather.strength,0.5);
     assert.equal(input.manifest.capture.weather.phase_s,2);
     assert.equal(input.manifest.capture.fault_simulation.mode,'normal');
+    assert.deepEqual(input.manifest.capture.scene.roadside_walls,ROAD_SIDE_WALL_SPEC);
   }
   assert.ok(f.frames.every(frame=>frame.weather.mode==='rain' && frame.weather.phase_s===2));
   assert.ok(f.phases.every(item=>item.phase===2 && item.options.renderFrame===false));

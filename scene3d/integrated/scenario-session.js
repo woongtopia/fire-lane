@@ -22,7 +22,7 @@ export function readScenario(text, fingerprint) {
     throw new Error('지원하는 FireLane 시나리오 파일이 아닙니다.');
   }
   if (value.scene_fingerprint !== fingerprint) {
-    throw new Error('저장 당시의 도로·카메라·차량 자료와 현재 자료가 다릅니다. 같은 자료 버전에서 불러와 주세요.');
+    throw new Error('저장 당시의 도로·카메라·차량·고정 환경 자료와 현재 자료가 다릅니다. 같은 자료 버전에서 불러와 주세요.');
   }
   for (const key of ['placements', 'virtual_cameras', 'faults']) {
     if (!Array.isArray(value[key]) || value[key].length > 1000) throw new Error('시나리오 객체 목록이 올바르지 않습니다.');
