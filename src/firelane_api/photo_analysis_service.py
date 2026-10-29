@@ -220,7 +220,7 @@ class PhotoAnalysisService:
         }
 
     def get_segmentation(self, tx: ScopedTransaction, analysis_result_id: str) -> dict[str, Any]:
-        """Return the stored SegFormer record of one result in this dataset (DECISIONS §380)."""
+        """Return the stored SegFormer record of one result in this dataset (DECISIONS §381)."""
         row = tx.execute(sql.SQL("SELECT segmentation_preview FROM {} WHERE id = %s").format(
             tx.table("analysis_result")), (analysis_result_id,)).fetchone()
         if row is None:
@@ -357,7 +357,7 @@ class PhotoAnalysisService:
             reason_message = (estimate.reason if failure is None and estimate is not None
                               and estimate.status == "unavailable" else None)
             # Keep the SegFormer record behind this width, also when the ROI found no width,
-            # so a screen can show why (DECISIONS §380). Every vehicle row gets the same value.
+            # so a screen can show why (DECISIONS §381). Every vehicle row gets the same value.
             preview = (estimate.preview if failure is None and estimate is not None
                        and isinstance(estimate.preview, dict)
                        and estimate.preview.get("schema") == PREVIEW_SCHEMA else None)

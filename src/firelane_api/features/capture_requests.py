@@ -1,4 +1,4 @@
-"""도착지 촬영 요청 API (09 §2.2, DECISIONS §381).
+"""도착지 촬영 요청 API (09 §2.2, DECISIONS §382).
 
 GIS가 도착지 반경 안 CCTV로 회차를 만들고, 지정 3D 탭이 목록에서 회차를 찾아 PUT으로 수령·진행·
 종료를 보고한다. 사진·분석은 기존 /photos·/analysis-jobs가 만든다. simulation 데이터셋만 쓴다.

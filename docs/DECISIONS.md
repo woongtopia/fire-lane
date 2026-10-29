@@ -10192,7 +10192,17 @@ PR #338 리뷰에서 첨부 사진이 SegFormer 단독 분할로 폭을 계산�
 
 2026-10-29 PR #378 충돌 해결: 먼저 dev에 병합된 §366~§375를 보존하고, 이 PR의 건물·원천 자료 결정 §366~§369를 §376~§379로 옮겼다. 관련 참조도 함께 조정했으며 과거 결정 내용은 유지했다. 충돌 파일·해결 커밋·검사 결과는 PR #378과 충돌 이슈 #379에 기록한다.
 
-## 380. 분석 결과마다 SegFormer 기록을 저장하고 결과 ID로 조회한다
+## 380. EC2 배포의 OIDC 신뢰 조건을 저장소의 고유 ID 형식에 맞춘다
+
+> 2026-10-29
+
+자동 배포 PR #368 병합 뒤 첫 실행(40825782772)은 코드 검사·패키징을 통과했으나 `sts:AssumeRoleWithWebIdentity` 권한 거부로 중단됐다. 실제 GitHub 저장소는 `use_immutable_subject=true`이며 소유자·저장소 ID를 포함한 subject를 보내는데 IAM은 ID 없는 옛 형식을 허용하고 있었다.
+
+`infra/dev-deploy/main.tf`의 신뢰 조건을 현재 저장소 고유 ID와 정확한 dev ref로 맞춘다. `StringEquals`·audience·기존 계정·최소 S3/SSM 권한은 유지하며 다른 저장소·브랜치까지 허용하지 않는다. v4 액션의 미지원 `allowed-account-ids` 입력은 제거하고 전송 전 기존 STS 계정 검사를 유지한다. 기존 Terraform state를 사용해 IAM 역할 1개 갱신만 계획·적용하며 EC2·볼륨을 생성·삭제하지 않는다. 실제 배포·DB 변경 절차·보존 확인은 이슈 #365와 EXP-20261029-01에 구분해 남긴다.
+
+근거 — [GitHub OIDC 공식 안내](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws#configuring-the-role-and-trust-policy). 강제자 — `tests/test_dev_deploy_iam.py`(정확한 고유 ID/dev 신뢰·와일드카드 거부), `tests/test_ec2_dev_workflow.py`(미지원 입력 제거·다른 계정의 전송 거부). 실제 원격 적용·배포 성공은 이 검사만으로 증명하지 않는다.
+
+## 381. 분석 결과마다 SegFormer 기록을 저장하고 결과 ID로 조회한다
 
 > 2026-10-29
 
@@ -10212,7 +10222,7 @@ PR #338 리뷰에서 첨부 사진이 SegFormer 단독 분할로 폭을 계산�
 
 강제자 — `tests/test_api_photo_analysis.py`(DB 없는 검사: 조회 경로가 데이터셋 안 한 행만 읽고 200·404 두 문구를 주는지, 기록이 아니거나 형식이 다르면 저장하지 않는지. 임시 PostgreSQL 검사: real·simulation 결과가 성공·폭 미산출 모두 기록을 돌려주고 다른 데이터셋에서는 404인지, 한 실행의 두 차량 결과가 같은 기록을 주고 실행 오류는 기록이 없는지). `tests/test_api_analysis_runtime.py`(분석 결과가 폭 계산에 쓴 기록과 같은지). 임시 PostgreSQL에서 schema 키가 없거나 다른 값·배열·문자열을 열에 넣으면 CHECK가 거절하는지도 본다. 2026-10-29 재웅 PC의 임시 PostgreSQL에서 관련 4개 파일 170개 검사가 통과했다.
 
-## 381. 도착지 촬영 대상 요청을 회차 계약으로 정하고 공통 API에 서버 접점을 둔다
+## 382. 도착지 촬영 대상 요청을 회차 계약으로 정하고 공통 API에 서버 접점을 둔다
 
 > 2026-10-29
 
@@ -10237,13 +10247,13 @@ PR #338 리뷰에서 첨부 사진이 SegFormer 단독 분할로 폭을 계산�
 
 남긴 것 — 탭 ID 전달 방식(합의 전에는 GIS·3D에 같은 고정값), 같은 도로를 여러 방향이 볼 때의 적용 기준, 120초·600초의 실측, 분석 작업에 사진 버전을 남기는 일, simulation 도로 상태의 시험 간 초기화는 구현하지 않았다. 도착 A에서는 DM-193292-283547-YR44(GCTV1 북·남)와 DM-193315-283468-1GLE(GCTV2 북·GCTV3 남)를 두 방향이 같이 본다.
 
-적용 — #366(`e5f6a7b8c9d0`)과 §380(`f6a7b8c9d0e1`) 다음 마이그레이션이라 #366이 dev에 들어간 뒤 반영한다. 서버에는 백업·격리 복원 확인 뒤 `alembic upgrade head`(bf8dfba43a6e)와 `tools/db_check_privileges.py`를 실행하고 새 API를 올린다(MASTER §12-8). 2026-10-29 작성 시점에 로컬 `firelane` DB·EC2 적용은 하지 않았다.
+적용 — #366(`e5f6a7b8c9d0`)과 §381(`f6a7b8c9d0e1`) 다음 마이그레이션이라 #366이 dev에 들어간 뒤 반영한다. 서버에는 백업·격리 복원 확인 뒤 `alembic upgrade head`(bf8dfba43a6e)와 `tools/db_check_privileges.py`를 실행하고 새 API를 올린다(MASTER §12-8). 2026-10-29 작성 시점에 로컬 `firelane` DB·EC2 적용은 하지 않았다.
 
 강제자 — `tests/test_api_capture_requests.py`(DB 없는 검사: 방향 보고 형식, 취소와 3D 보고의 구분. 임시 PostgreSQL 검사: 최소 201 응답과 탭별 목록, 미종료 회차 하나, 잘못된 입력 무기록, 수령·진행·종료와 사진·결과 대조, partial·failed 판정, 고정 방향과 다른 증거 거절, 대기·처리 만료, PUT 재전송, 목록 쪽수, DB의 미종료 회차 유일성). `.github/workflows/contract.yml`의 PostgreSQL 작업에 이 파일을 더했다. `tools/db_check_privileges.py`와 `tests/test_api_postgres.py`의 권한 검사(추가·조회와 진행 열 수정만). 2026-10-29 재웅 PC의 임시 PostgreSQL에서 촬영 요청 32개(제어 문자 거절 포함), `test_api_postgres.py` 101개, 사진 분석 47개, 사진 등록 11개가 통과했다.
 
-### 381-1. 미배포 분석 그림의 중복 번호와 DB 적용 순서 정리
+### 382-1. 미배포 분석 그림의 중복 번호와 DB 적용 순서 정리
 
-2026-10-29 사용자 요청으로 DB 번호·적용 순서를 먼저 수정했다. §380·§381의 f6a7b8c9d0e1 분석 그림 표기는 당시 로컬 초안 이력으로 보존한다. 같은 번호를 쓰던 3D 시나리오 이력과 충돌하므로 아직 미배포인 분석 그림만 7c2d91e4a6b8로 바꿨다.
+2026-10-29 사용자 요청으로 DB 번호·적용 순서를 먼저 수정했다. §381·§382의 f6a7b8c9d0e1 분석 그림 표기는 당시 로컬 초안 이력으로 보존한다. 같은 번호를 쓰던 3D 시나리오 이력과 충돌하므로 아직 미배포인 분석 그림만 7c2d91e4a6b8로 바꿨다.
 
 3D 파트 ca9169ed의 시나리오 f6a7b8c9d0e1과 통합 a7b8c9d0e1f2 파일은 원문 그대로 가져온다. 기존 차량 분석 e5f6a7b8c9d0과 시나리오 f6a7b8c9d0e1이 통합 a7b8c9d0e1f2에서 합쳐진 뒤, 분석 그림 7c2d91e4a6b8 → 촬영 요청 bf8dfba43a6e로 이어진다. 기존 적용 번호·표·자료를 덮어쓰거나 stamp로 적용을 가장하지 않는다. 이 선행 DB 파일 연결은 3D 기능 전체 병합·서버 반영 완료를 뜻하지 않는다.
 

@@ -484,7 +484,7 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
             assert (state["observation_state"], state["version"],
                     state["analysis_result_id"]) == ("missing", 0, None)
 
-        # Both datasets keep the SegFormer record, also when the ROI found no width (§380).
+        # Both datasets keep the SegFormer record, also when the ROI found no width (§381).
         result_path = (f"/api/v1/analysis-results/{body['result']['analysis_result_id']}"
                        "/segmentation")
         segmentation = api.get(result_path, headers=headers)
@@ -750,7 +750,7 @@ def test_every_vehicle_result_of_one_run_serves_the_same_segmentation(pg, outcom
 
 @pytest.mark.parametrize("stored", ["{}", '{"schema": null}', '{"schema": "other"}', "[]", '"text"'])
 def test_database_rejects_a_stored_record_that_is_not_a_segmentation_preview(pg, stored):
-    """schema 키가 없어 ->> 비교가 NULL이 되는 값도 CHECK가 거절한다(§380)."""
+    """schema 키가 없어 ->> 비교가 NULL이 되는 값도 CHECK가 거절한다(§381)."""
     def analyze(data, reference_width_m, *, model_dir=None):
         return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", PREVIEW)
 

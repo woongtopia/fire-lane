@@ -1,4 +1,4 @@
-"""분석 결과마다 그 실행의 SegFormer 결과를 함께 보존한다(DECISIONS §380).
+"""분석 결과마다 그 실행의 SegFormer 결과를 함께 보존한다(DECISIONS §381).
 
 Revision ID: 7c2d91e4a6b8
 Revises: a7b8c9d0e1f2

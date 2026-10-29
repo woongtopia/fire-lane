@@ -355,7 +355,7 @@ ANALYSIS_JOB_UPDATABLE_COLUMNS = (
 )
 
 
-# 도착지 촬영 요청 회차(09 §2.2, DECISIONS §381). 추가·조회와 진행 열 수정만 허용한다.
+# 도착지 촬영 요청 회차(09 §2.2, DECISIONS §382). 추가·조회와 진행 열 수정만 허용한다.
 CAPTURE_REQUEST_COLUMNS = (
     "id", "context_id", "executor_tab_id", "scenario_id", "destination_lon", "destination_lat",
     "radius_m", "camera_ids", "vehicle_profile_id", "config_id", "requested_by", "status",

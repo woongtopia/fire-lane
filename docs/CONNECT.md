@@ -83,12 +83,12 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | `POST /route-queries` → 202 · `GET /route-queries/{id}` | 있음. 저장소 독립 경로 계산까지 로컬 DB에서 확인(DECISIONS §336) | 지혜 | 화면 |
 | `POST /photos` · `GET /photos?camera_id=` · `GET /photos/{id}` · `GET /photos/{id}/content` · `PUT /photos/{id}` | dev 반영(#352, DECISIONS §346). #335 구현 기반에 3D simulation 입력을 더함. **3D 사진은 camera_id(GIS cctv_site_id)·scenario_id·scene_version·experiment_manifest 필수**, 데이터셋은 source_kind와 일치 | 재웅(뼈대) · 가연(분석 쪽) · 지혜(조회 쪽) | 3D(등록), 화면(CCTV별 조회) |
 | `POST /analysis-jobs` · `GET /analysis-jobs/{id}` | dev 반영(#352에 #328 구현 통합). 결과는 `GET /roads/status`에 게시. #335의 `/photos/{id}/analyze`·`/photo-road-widths`는 쓰지 않는다 | 가연(통합 분석·건너뛴 등록 검사 확인) | 3D(이미 호출), 화면(PR #335의 공통 API 연결) |
-| `GET /analysis-results/{analysis_result_id}/segmentation` | 로컬 구현(DECISIONS §380·§381-1). 차량 분석·시나리오 이력 통합 a7b8c9d0e1f2 → 그림 저장 7c2d91e4a6b8 순서이며 dev·서버 반영 전. 결과 ID는 `GET /roads/status`의 `analysis_result_id` 또는 작업 조회의 `result.analysis_result_id`. 응답은 `firelane.segmentation-preview.v1` 그대로라 `web/js/segmentation-preview.js`로 푼다. real·simulation 모두 저장하며 real에서 숨기는 것은 화면 몫 | 재웅 | 화면(simulation 표시 가연, real 숨김 지혜) |
+| `GET /analysis-results/{analysis_result_id}/segmentation` | 로컬 구현(DECISIONS §381·§382-1). 차량 분석·시나리오 이력 통합 a7b8c9d0e1f2 → 그림 저장 7c2d91e4a6b8 순서이며 dev·서버 반영 전. 결과 ID는 `GET /roads/status`의 `analysis_result_id` 또는 작업 조회의 `result.analysis_result_id`. 응답은 `firelane.segmentation-preview.v1` 그대로라 `web/js/segmentation-preview.js`로 푼다. real·simulation 모두 저장하며 real에서 숨기는 것은 화면 몫 | 재웅 | 화면(simulation 표시 가연, real 숨김 지혜) |
 | `PUT /control-sessions/{id}/selection` | 명세만. 발표까지 범위 밖(#262 종료) | 없음 | 없음 |
 | `POST /roads/{id}/manual-judgments` | 명세만. 발표까지는 탭 임시 판단·선택 사유 기록(#344), 서버 판단 저장은 후속 | 지혜 | 화면 |
 | `POST /client-events` | 명세만. 발표까지 범위 밖(#264 종료) | 없음 | 없음 |
 | `POST /api/scene3d/capture-requests` → 201 · `GET …?status=pending` · `PATCH …/{id}` | 있음(`tools/serve.py --scene3d`, #347 재웅 몫, 메모리 저장). GIS가 `{camera_id, road_segment_id, requested_by, client_run_id}`를 넣으면 3D가 목록을 보고 찍은 뒤 `{status:"done", photo_path}`로 보고. 30초 안에 보고가 없으면 `expired`. 공통 API(/api/v1)가 아니라 이 PC의 serve.py 주소이며 로컬 선택 구성의 nginx가 8080에서 8011로 넘긴다 | 재웅 | 지혜(넣기), 진욱(보기·완료) |
-| `POST /api/v1/capture-requests` · `GET` 목록/단건 · `PUT …/{id}` | 로컬 구현(DECISIONS §381, 09 §2.2). 그림 저장 7c2d91e4a6b8 → 촬영 요청 bf8dfba43a6e 순서이며 dev·서버 반영 전. simulation 도착지의 대상 CCTV 한 회차를 접수하고 지정 3D 탭이 방향별 촬영·등록·분석을 보고한다. Compose 웹 8080과 EC2 팀 화면에서 쓰며 `tools/serve.py` 사진 API 중계로는 지나가지 않는다 | 재웅(서버 접점) | 지혜(접수·소비·취소), 진욱(촬영·보고), 가연(비교·재사용) |
+| `POST /api/v1/capture-requests` · `GET` 목록/단건 · `PUT …/{id}` | 로컬 구현(DECISIONS §382, 09 §2.2). 그림 저장 7c2d91e4a6b8 → 촬영 요청 bf8dfba43a6e 순서이며 dev·서버 반영 전. simulation 도착지의 대상 CCTV 한 회차를 접수하고 지정 3D 탭이 방향별 촬영·등록·분석을 보고한다. Compose 웹 8080과 EC2 팀 화면에서 쓰며 `tools/serve.py` 사진 API 중계로는 지나가지 않는다 | 재웅(서버 접점) | 지혜(접수·소비·취소), 진욱(촬영·보고), 가연(비교·재사용) |
 
 2026-10-26 3D_TEST의 3D 클라이언트는 촬영 시 카메라 자료의 `source_properties.cctv_site_id`를 조건 JSON의 `camera.cctv_site_id`에 고정하고, 사진 등록의 `metadata.camera_id`로 전달한다(DECISIONS §349). `source_feature_index`와 내부 지점 ID의 대응·GIS ID 형식·중복도 검사하며 GCTV 표시 번호로 ID를 만들어내지 않는다. 촬영 후 다른 등록 GCTV를 선택해도 촬영 사진의 ID를 유지한다. GIS ID가 없는 사용자 설치 CCTV는 로컬 촬영을 유지하되 `등록 GCTV만 공통 API로 보낼 수 있음`을 표시하고 공통 등록을 막는다. GIS ID가 기록되지 않은 이전 촬영분은 다시 촬영해야 한다.
 
@@ -215,7 +215,7 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 
 ### 5.3 도착지 촬영 대상 요청
 
-2026-10-29 사용자 요청(DECISIONS §381). 같은 날 공통 API에 서버 접점을 구현했으며 **dev·EC2 반영 전이라 팀 서버에서는 아직 호출할 수 없다.** 그 전에는 09 §2.2의 예시 JSON으로 화면을 먼저 만든다. [전달용 요약](../outputs/촬영대상_API_연결안.md)과 [09 §2.2](../outputs/09_API명세서.md#destination-capture-contract)를 함께 사용한다. simulation의 활성 시나리오 하나와 촬영 담당 3D 탭 하나로 첫 회차를 확인하며 시나리오 목록·저장 API는 §5.2의 별도 연결이다.
+2026-10-29 사용자 요청(DECISIONS §382). 같은 날 공통 API에 서버 접점을 구현했으며 **dev·EC2 반영 전이라 팀 서버에서는 아직 호출할 수 없다.** 그 전에는 09 §2.2의 예시 JSON으로 화면을 먼저 만든다. [전달용 요약](../outputs/촬영대상_API_연결안.md)과 [09 §2.2](../outputs/09_API명세서.md#destination-capture-contract)를 함께 사용한다. simulation의 활성 시나리오 하나와 촬영 담당 3D 탭 하나로 첫 회차를 확인하며 시나리오 목록·저장 API는 §5.2의 별도 연결이다.
 
 | 담당 | 기존 기능에 연결할 부분 |
 | --- | --- |
@@ -250,7 +250,7 @@ GIS가 15초 **시험 간격**으로 새 회차를 요청하되 이전 회차가
 | 추천 경로 | GIS 안전 경로(초록 1·노랑 2·회색 5, 빨강 제외). KPI 기대 경로도 같은 엔진·정책. GIS 기본 선택 변경은 아직 할 일 |
 | 경로 개수 | 2개(원래·우회). 필요하면 1개로 줄인다 |
 | 응답을 기다리는 시간 | 분석 요청 뒤 조회는 2초 간격, 최대 60초. 넘으면 실패 사유를 화면에 적는다 |
-| 촬영 요청 회차 | simulation만. 3D는 만든 뒤 120초 안에 수령하고 수령 뒤 600초 안에 끝낸다(`expires_at`). 탭 ID 전달 방식 합의 전에는 GIS·3D에 같은 고정값(예: `tab-demo-1`)을 넣는다. 3D 자동 촬영 사진의 `Idempotency-Key`는 회차 ID와 방향 ID로 만들어 같은 방향이 두 번 등록되지 않게 한다(09 §2.2, DECISIONS §381) |
+| 촬영 요청 회차 | simulation만. 3D는 만든 뒤 120초 안에 수령하고 수령 뒤 600초 안에 끝낸다(`expires_at`). 탭 ID 전달 방식 합의 전에는 GIS·3D에 같은 고정값(예: `tab-demo-1`)을 넣는다. 3D 자동 촬영 사진의 `Idempotency-Key`는 회차 ID와 방향 ID로 만들어 같은 방향이 두 번 등록되지 않게 한다(09 §2.2, DECISIONS §382) |
 
 ## 7. 붙여넣기용 프롬프트
 
