@@ -413,7 +413,10 @@ test(`${dataset ?? "기본 현장"} 사진은 분석 탭 없이 원본을 표시
   const records=structuredClone(groups);
   records[0].photos[0].dataset=dataset;
   t.mock.method(globalThis,"fetch",()=>assert.fail("real 사진에서 분석 그림을 요청하면 안 된다"));
-  const ui=setup(t,{records,analysis:true});ui.open();
+  const ui=setup(t,{records,analysis:true});
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true,"사진을 열기 전부터 관제 사진창 크기를 정한다");
+  ui.open();
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true,"분석 탭을 숨겨도 관제 사진창 크기는 유지한다");
   const image=ui.find(".cctv-photo-image");
   assert.equal(image.src,"http://localhost:8000/assets/demo/cctv/north.jpg");
   assert.equal(ui.find("dialog").classList.contains("has-analysis"),false);
@@ -432,12 +435,14 @@ test("simulation 분석 중 real로 바뀌면 원본으로 돌아가고 늦은 �
   t.mock.method(globalThis,"fetch",()=>new Promise(resolve=>evidence.push(resolve)));
   const ui=setup(t,{records,analysis:true,management:{onSave:async()=>({ok:true}),resolvePhotoSource:async()=>
     ({url:"blob:http://localhost:8000/dataset-photo"})}});
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true);
   ui.open();await flushPhotoSource();
   for(const button of document.querySelectorAll("[data-evidence]"))assert.equal(button.hidden,false);
   ui.find('[data-evidence="measurement"]').click();await flushPhotoSource();
   assert.equal(evidence.length,1);
   const real=structuredClone(records);real[0].photos[0].dataset="real";
   ui.viewer.updateGroups(real);await flushPhotoSource();
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true,"real 갱신으로 사진창을 축소하지 않는다");
   const image=ui.find(".cctv-photo-image");
   assert.equal(image.src,"blob:http://localhost:8000/dataset-photo");
   assert.equal(ui.find("dialog").classList.contains("has-analysis"),false);
@@ -449,6 +454,7 @@ test("simulation 분석 중 real로 바뀌면 원본으로 돌아가고 늦은 �
   assert.equal(image.src,"blob:http://localhost:8000/dataset-photo");
   assert.equal(ui.find(".photo-evidence-caption").textContent,"");
   ui.viewer.updateGroups(records);await flushPhotoSource();
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true,"simulation 복귀도 같은 사진창 크기를 유지한다");
   assert.equal(ui.find("dialog").classList.contains("has-analysis"),true);
   assert.equal(ui.find('[data-evidence="measurement"]').hidden,false);
   assert.equal(ui.find('[data-evidence="original"]').getAttribute("aria-pressed"),"true");
@@ -563,6 +569,21 @@ test("예시 촬영 사진의 사람 판단은 원본 준비·조회·저장 요
   assert.ok(stateSpy.mock.calls.length>0,"실제 사진은 기존 판단 상태 조회를 유지한다");
   assert.equal(requests.length,2,"두 실제 사진 목록은 기존 규칙에 따라 각각 원본을 검증한다");
 });
+
+for(const dataset of [undefined,"real","simulation"]){
+test(`${dataset ?? "기본 현장"} 사진 전용 뷰어는 관제 사진창 크기를 적용하지 않는다`,t=>{
+  const records=structuredClone(groups);
+  records[0].photos[0].dataset=dataset;
+  const ui=setup(t,{records});
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),false);
+  ui.open();
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),false);
+  assert.equal(ui.find("dialog").classList.contains("has-analysis"),false);
+  assert.equal(ui.find(".photo-evidence-controls"),null);
+  ui.viewer.updateGroups(records);
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),false,"사진 목록 갱신도 기존 사진 전용 크기를 보존한다");
+});
+}
 
 test("초기 선택 사진은 지정 CCTV와 허용된 범위 안에서만 고른다",t=>{
   const records=[groups[0],{...groups[1],photos:[{url:"./other-site.jpg",label:"타 지점"}]}];

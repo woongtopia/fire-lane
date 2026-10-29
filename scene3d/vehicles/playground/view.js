@@ -12,6 +12,29 @@ import { createRoadSurfaceWeather } from "../../weather/road-surface.js";
 import { createTimeOfDayLighting, describeTimeOfDay } from "../../lighting/time-of-day.js";
 import { createStreetlights } from "../../lighting/streetlights.js";
 
+/** Validate saved observation geometry before changing the live camera. Ground/world axes stay fixed. */
+export function validateViewState(value, { minDistance = 0, maxDistance = Infinity,
+  maxPolarAngle = Math.PI / 2 } = {}) {
+  const triple = (point) => Array.isArray(point) && point.length === 3
+    && Array.from(point).every(Number.isFinite);
+  if (!value || !["top", "perspective"].includes(value.mode)
+      || !triple(value.position) || !triple(value.target) || !triple(value.up)) {
+    throw new TypeError("저장된 화면 위치·각도·확대 정보가 올바르지 않습니다.");
+  }
+  // The scene and OrbitControls use world +Y as up. Never import a different coordinate frame.
+  if (value.up.some((n, index) => n !== [0, 1, 0][index])) {
+    throw new RangeError("저장된 화면의 위쪽 축이 현재 장면과 다릅니다.");
+  }
+  const offset = value.position.map((n, index) => n - value.target[index]);
+  const distance = Math.hypot(...offset), epsilon = 1e-6;
+  if (!Number.isFinite(distance) || distance <= 0 || distance < minDistance - epsilon
+      || distance > maxDistance + epsilon
+      || Math.acos(Math.min(1, Math.max(-1, offset[1] / distance))) > maxPolarAngle + epsilon) {
+    throw new RangeError("저장된 화면의 거리 또는 관찰 각도가 허용 범위를 벗어납니다.");
+  }
+  return { mode: value.mode, position: value.position.slice(), target: value.target.slice(), up: value.up.slice() };
+}
+
 function disposeTree(root) {
   const resources = new Set();
   root.traverse((object) => {
@@ -236,6 +259,39 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     const distance = Math.max(controls.minDistance, camera.position.distanceTo(controls.target));
     mode = next;
     orient(distance);
+  }
+
+  function getViewState() {
+    const xyz = (point) => [point.x, point.y, point.z];
+    return { mode, position: xyz(camera.position), target: xyz(controls.target), up: xyz(camera.up) };
+  }
+
+  function checkViewState(value) {
+    return validateViewState(value, { minDistance: controls.minDistance, maxDistance: controls.maxDistance,
+      maxPolarAngle: controls.maxPolarAngle });
+  }
+
+  function restoreViewState(value) {
+    const next = checkViewState(value);
+    if (disposed || lost) throw new Error("3D 화면 준비 후 시점을 복원할 수 있습니다.");
+    const previous = getViewState();
+    const apply = (pose) => {
+      mode = pose.mode;
+      camera.up.set(...pose.up);
+      controls.target.set(...pose.target);
+      camera.position.set(...pose.position);
+      camera.lookAt(controls.target);
+      const beforeUpdate = renderAttempts;
+      controls.update();
+      if (renderAttempts === beforeUpdate) render();
+    };
+    keyboard?.stop();
+    try { apply(next); }
+    catch (error) {
+      try { apply(previous); }
+      catch (rollbackError) { throw new AggregateError([error, rollbackError], "관찰 시점과 이전 화면 복원에 실패했습니다."); }
+      throw error;
+    }
   }
 
   function focus(center_m, span = 28, { preserveAngle = false } = {}) {
@@ -470,6 +526,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
 
   return {
     scene, camera, renderer, controls, render, setMode, focus, fitAll, fitPoints, project, groundPick, groundPlanePick, rayAt,
+    getViewState, restoreViewState, validateViewState: checkViewState,
     setGisAppearance, getGisAppearance: () => appearanceMode,
     setWeather, setWeatherPhase, getWeather: () => weatherState,
     setTimeOfDay, getTimeOfDay: () => timePeriod,

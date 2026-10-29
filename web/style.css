@@ -341,7 +341,7 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
 #od .od-rt-top b{font-size:13px;font-weight:700;color:var(--text);white-space:nowrap}
 #od .od-rt-top span{white-space:nowrap}
 #od .od-rt-top span{font-size:10px;color:var(--dim);font-family:var(--mono)}
-/* 예상 시간·판정별 구간 수·선택 차량 줄·시설 접근 블록은 2026-10-28 화면에서 뺐다(DECISIONS §364). */
+/* 예상 시간·판정별 구간 수·선택 차량 줄·시설 접근 블록은 2026-10-28 화면에서 뺐다(DECISIONS §365). */
 #od .od-route.bad b{display:block;font-size:11.5px;color:var(--needs)}
 #od .od-route.bad span{display:block;margin-top:2px;font-size:10px;color:var(--text);
   opacity:.8;line-height:1.5}
@@ -600,7 +600,7 @@ html.panel-collapsed .panel-collapse-toggle svg{transform:rotate(180deg)}
 [data-theme="light"] #veh select option{color:var(--text)}
 [data-theme="light"] #veh select optgroup{background:#fdf1e3;color:#b8402c}
 
-/* 제원표(.veh-sum)·출처 줄(.veh-src)은 2026-10-28 화면에서 뺐다(DECISIONS §364).
+/* 제원표(.veh-sum)·출처 줄(.veh-src)은 2026-10-28 화면에서 뺐다(DECISIONS §365).
    출처는 select 의 title 에 있다. */
 
 /* 선택 경로 노랑 구간의 CCTV 사진 모아보기·판단 창. 사진창(cctv-photos.css)과 같은 비모달 규칙이며 오른쪽 위에 둔다. */

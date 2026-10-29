@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bindTimeOfDayControls } from './time-controls.js';
+import { bindTimeOfDayControls, validateTimePeriod } from './time-controls.js';
 
 function fixture() {
   const applied = [], failures = [], duringApply = [];
@@ -101,4 +101,25 @@ test('종료 시 이벤트를 해제하고 이후 대기 해제·클릭으로 �
 test('필수 적용 함수나 버튼이 없으면 바인딩을 거부한다', () => {
   assert.throws(() => bindTimeOfDayControls({ root: {} }), TypeError);
   assert.throws(() => bindTimeOfDayControls({ root: { querySelector: () => null }, applyTimeOfDay() {} }), /time-morning/);
+});
+
+test('시나리오 시간대는 적용 성공 뒤 버튼·촬영 조건을 함께 복원하고 실패하면 기존 선택을 보존한다', () => {
+  const f = fixture();
+  f.ui.restorePeriod('night');
+  assertSelection(f, 'night');
+  assert.deepEqual(f.applied, ['night']);
+  f.ui.restorePeriod('night');
+  assert.deepEqual(f.applied, ['night']);
+  assert.throws(() => validateTimePeriod('sunset'), RangeError);
+  assert.throws(() => f.ui.restorePeriod(null), RangeError);
+  assertSelection(f, 'night');
+  f.reject('morning');
+  assert.throws(() => f.ui.restorePeriod('morning'), /장면 적용 실패/);
+  assertSelection(f, 'night');
+  assert.ok([...f.nodes.values()].every(button => !button.disabled));
+  f.ui.setBusy(true);
+  assert.throws(() => f.ui.restorePeriod('day'), /마친 뒤/);
+  f.ui.dispose();
+  assert.throws(() => f.ui.restorePeriod('day'), /마친 뒤/);
+  assertSelection(f, 'night');
 });

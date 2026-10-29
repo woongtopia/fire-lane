@@ -118,13 +118,13 @@ test("로컬 조회 일시 중단은 스냅샷을 보존하고 재개는 GET만 
   store.stop();await store.resume();assert.equal(calls.length,3);assert.equal(timer.timers.size,0);
 });
 
-test("중단한 로컬 요청의 늦은 성공·실패는 재개한 결과나 타이머·알림을 덮지 않는다",async()=>{
-  for(const fail of [false,true]){
+test("중단한 로컬 요청의 늦은 성공·실패·404는 재개한 결과나 타이머·알림을 덮지 않는다",async()=>{
+  for(const outcome of ["success","failure","missing"]){
     const timer=clock(),calls=[];let finish,notices=0;
     const store=createRoadWidths({...timer,idlePollMs:15000,fetchImpl:async(_url,options)=>{
       calls.push(options);
-      if(calls.length===1)return new Promise((resolve,reject)=>{finish=()=>fail ? reject(new Error("late failure"))
-        : resolve(response(snapshot([road({status:"pending"})])));});
+      if(calls.length===1)return new Promise((resolve,reject)=>{finish=()=>outcome==="failure" ? reject(new Error("late failure"))
+        : resolve(outcome==="missing" ? {ok:false,status:404} : response(snapshot([road({status:"pending"})])));});
       return response(snapshot([road({label:"resumed"})]));
     }});
     store.subscribe(()=>notices++);
@@ -135,8 +135,21 @@ test("중단한 로컬 요청의 늦은 성공·실패는 재개한 결과나 �
     assert.equal(store.get("road-43").road.label,"resumed");assert.equal(store.get("road-43").connection,"online");
     assert.equal(notices,count);assert.equal(timer.timers.size,1);
     assert.deepEqual(calls.map(call=>call.method),["GET","GET"],"늦은 pending 응답으로 분석 POST를 시작하지 않는다");
+    await timer.tick(15000);assert.equal(timer.timers.size,1,"이전 404가 재개한 정상 조회의 다음 예약을 막지 않는다");
     store.pause();assert.equal(timer.timers.size,0,"이전 finally가 새 timer 참조를 지우지 않는다");store.stop();
   }
+});
+
+test("404로 자동 조회를 멈춘 뒤 일시중단·명시재개는 복구한 API를 다시 조회한다",async()=>{
+  const timer=clock(),methods=[];let missing=true;
+  const store=createRoadWidths({...timer,idlePollMs:15000,fetchImpl:async(_url,options)=>{
+    methods.push(options.method);return missing ? {ok:false,status:404} : response(snapshot([road()]));
+  }});
+  await store.start();assert.equal(timer.timers.size,0);assert.equal(store.get("road-43").connection,"unavailable");
+  store.pause();missing=false;await store.resume();
+  assert.equal(store.get("road-43").connection,"online");assert.equal(timer.timers.size,1);
+  await timer.tick(15000);assert.deepEqual(methods,["GET","GET","GET"]);assert.equal(timer.timers.size,1);
+  store.stop();assert.equal(timer.timers.size,0);
 });
 
 test("처음부터 일시 중단한 로컬 조회는 명시적 재개 전까지 시작하지 않는다",async()=>{
@@ -362,6 +375,30 @@ test("최초 서버 단절 후 저빈도 상태 조회가 복구되며 종료 �
   store.stop();assert.equal(timer.timers.size,0);assert.equal(calls,2);
 });
 
+test("없는 조회 API는 기본 15초 재조회에서도 한 번만 확인한다", async () => {
+  const timer=clock(),calls=[];
+  const store=createRoadWidths({...timer,idlePollMs:15000,fetchImpl:async (url,options)=>{
+    calls.push([url,options.method]);return {ok:false,status:404};
+  }});
+  await store.start();await store.start();
+  assert.equal(store.get("road-43").connection,"unavailable");
+  assert.deepEqual(calls,[["/api/road-widths","GET"]]);
+  assert.equal(timer.timers.size,0);store.stop();
+});
+
+test("분석 POST의 404는 정상 조회 API의 복구 조회를 중단하지 않는다", async () => {
+  const timer=clock(),methods=[];
+  const store=createRoadWidths({...timer,idlePollMs:15000,fetchImpl:async (_url,options)=>{
+    methods.push(options.method);
+    if(options.method==="POST")return {ok:false,status:404};
+    return response(snapshot([road({status:methods.length===1 ? "pending" : "ready"})]));
+  }});
+  await store.start();assert.equal(store.get("road-43").connection,"unavailable");
+  await timer.tick(15000);
+  assert.equal(store.get("road-43").connection,"online");
+  assert.deepEqual(methods,["GET","POST","GET"]);store.stop();
+});
+
 
 const recordedSnapshot = () => ({...snapshot([road({observations:[observation({road_id:"road-43"})]})]),
   snapshot:{kind:"recorded_demo",captured_at:"2026-09-29T04:25:00.000Z"}});
@@ -431,11 +468,11 @@ test("저장 결과가 없거나 메타·내용이 손상되면 통행 폭을 �
     const saved=recordedSnapshot();mutate(saved);return response(saved);
   })]){
     const timer=clock();let calls=0;
-    const store=createRoadWidths({...timer,snapshotUrl:"./demo-road-widths.json",fetchImpl:async () =>
+    const store=createRoadWidths({...timer,idlePollMs:15000,snapshotUrl:"./demo-road-widths.json",fetchImpl:async () =>
       ++calls === 1 ? {ok:false,status:404} : result});
     await store.start();assert.equal(calls,2);assert.equal(store.get("road-43").connection,"unavailable");
     assert.equal(store.get("road-43").road,null);assert.equal(store.get("road-43").source,"live");
-    assert.equal(store.get("road-43").snapshotCapturedAt,null);store.stop();
+    assert.equal(store.get("road-43").snapshotCapturedAt,null);assert.equal(timer.timers.size,0);store.stop();
   }
 });
 
@@ -446,5 +483,6 @@ test("실시간 조회 도중 404는 저장 결과로 바꾸지 않는다", asyn
   }});
   await store.start();await timer.tick(15000);
   assert.deepEqual(calls,["/api/road-widths","/api/road-widths"]);
-  assert.equal(store.get("road-43").connection,"unavailable");assert.equal(store.get("road-43").source,"live");store.stop();
+  assert.equal(store.get("road-43").connection,"unavailable");assert.equal(store.get("road-43").source,"live");
+  assert.equal(timer.timers.size,0);store.stop();
 });

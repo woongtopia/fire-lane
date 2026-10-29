@@ -122,8 +122,8 @@ test("기본 지도는 방향·기울기를 유지하는 위치 이동과 현재
     createCapturePanel:capture.create,
   });
   assert.equal(events[0],"panel-resize","패널 너비 조절은 지도·사진 초기화와 무관하게 먼저 붙인다");
-  assert.equal(events[1],"panel-collapse","패널 접기 탭은 너비 손잡이 뒤에 붙으므로 그 다음에 초기화한다(DECISIONS §363)");
-  assert.equal(supportOptions.autoFocus,false,"기본 지도는 CCTV·사진 선택 시 보던 화면을 유지하고 위치 이동을 하지 않는다(DECISIONS §362)");
+  assert.equal(events[1],"panel-collapse","패널 접기 탭은 너비 손잡이 뒤에 붙으므로 그 다음에 초기화한다(DECISIONS §364)");
+  assert.equal(supportOptions.autoFocus,false,"기본 지도는 CCTV·사진 선택 시 보던 화면을 유지하고 위치 이동을 하지 않는다(DECISIONS §363)");
   assert.equal(supportOptions.analysis,true,"사진 등록·판단과 함께 dev의 분석 근거 보기를 유지한다");
   assert.equal(supportOptions.sharedApi.fetchEvidence,sharedApi.fetchEvidence);
   assert.deepEqual(await supportOptions.sharedApi.loadSource({photoId:"real-photo"}),{url:"blob:actual-real-photo"});

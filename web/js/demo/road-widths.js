@@ -19,6 +19,7 @@ export function createRoadWidths({
 } = {}){
   let roads = new Map(), connection = "idle", running = false, pollExpired = false;
   let started = false, stopped = false, paused = false, timer = null, timeoutTimer = null, controller = null, began = 0, generation = 0;
+  let endpointMissing = false;
   let source = "live", snapshotCapturedAt = null;
   const listeners = new Set();
   const notify = () => listeners.forEach(listener => listener());
@@ -67,7 +68,12 @@ export function createRoadWidths({
         signal:requestController.signal,
         ...(method === "POST" ? {headers:{"Content-Type":"application/json"}, body:"{}"} : {}),
       });
-      if(!response.ok) throw Object.assign(new Error(`Road-width API HTTP ${response.status}`), {status:response.status});
+      if(!current(revision)) return;
+      if(!response.ok){
+        // 조회 경로가 없는 배포에서는 자동 재시도를 멈춘다. 분석 POST·기록 파일 실패와 구분한다.
+        if(!recorded && method === "GET" && response.status === 404) endpointMissing = true;
+        throw Object.assign(new Error(`Road-width API HTTP ${response.status}`), {status:response.status});
+      }
       const result = await response.json();
       if(!current(revision)) return;
       requestController.signal.throwIfAborted();
@@ -84,7 +90,7 @@ export function createRoadWidths({
     notify();
   }
   function next(revision = generation){
-    if(!current(revision) || source === "snapshot") return;
+    if(!current(revision) || endpointMissing || source === "snapshot") return;
     if(running && !pollExpired && now() - began >= maxPollMs){
       pollExpired = true;
       notify();
@@ -137,6 +143,7 @@ export function createRoadWidths({
       if(!started)return start();
       const revision = ++generation;
       if(source === "snapshot")return;
+      endpointMissing = false;
       began = now();pollExpired = false;
       // 재개는 조회만 한다. 중단한 초기 분석 POST를 자동으로 다시 보내지 않는다.
       try {await request("GET",false,revision);} catch {unavailable(revision);}

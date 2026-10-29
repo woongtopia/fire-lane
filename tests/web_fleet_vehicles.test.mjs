@@ -42,7 +42,7 @@ async function setup(t,{fleetResponse=fleet}={}){
     }
   });
   const entry = id => CONFIG.fleet.find(e => e.id === id);
-  // 제원표는 2026-10-28 화면에서 뺐다(DECISIONS §364). 근거는 S.vehicle 로 검사한다.
+  // 제원표는 2026-10-28 화면에서 뺐다(DECISIONS §365). 근거는 S.vehicle 로 검사한다.
   const sourceTitle = () => dom.window.document.querySelector("#veh select")?.title || "";
   return {entry,sourceTitle};
 }

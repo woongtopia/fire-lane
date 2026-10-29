@@ -475,7 +475,7 @@ test("공유 API 경로 설명은 계산 차량을 표시하고 후보 전환·�
   assessment=createMapAssessment({photoStore,onRouteChange:()=>ui.routing.refresh()});
   t.after(()=>assessment.destroy());
   chooseStation(ui.find);chooseShop(ui);
-  // 선택 차량 줄은 2026-10-28 화면에서 뺐다(DECISIONS §364). 계산에 쓴 전폭은 경로 선 속성으로 검사한다.
+  // 선택 차량 줄은 2026-10-28 화면에서 뺐다(DECISIONS §365). 계산에 쓴 전폭은 경로 선 속성으로 검사한다.
   const routeWidth=()=>ui.sources.get("od-route").data.features[0].properties.demo_vehicle_width_m;
   assert.equal(ui.find(".od-rt-basis"),null);
   assert.equal(routeWidth(),2.5);assert.equal(S.vehicle.width,2.41);
@@ -1034,7 +1034,7 @@ test("도로 밖 119센터의 도로상 경로와 시설 접근 미확인을 분
   chooseStation(ui.find);
   chooseShop(ui);
   assert.match(ui.find(".od-rt-top b").textContent, /^도로상 경로 80 m$/);
-  assert.equal(ui.find(".od-field.from .od-road-note"), null, "도로 지정 중이 아니면 설명 줄을 두지 않는다(DECISIONS §364)");
+  assert.equal(ui.find(".od-field.from .od-road-note"), null, "도로 지정 중이 아니면 설명 줄을 두지 않는다(DECISIONS §365)");
   assert.equal(ui.find('.od-field.from .od-road-choice'),null);
   assert.match(ui.find('[data-act="pick-road"][data-role="to"]').title, /도로 연결 후보 · 자동 · 검수도로/);
   assert.equal(S.od.from.roadC, undefined);
@@ -1227,7 +1227,7 @@ test("최근접 도로가 차단된 경우 도로 경로 실패와 시설 접근
   chooseShop(ui);
   assert.equal(ui.find(".od-route.bad b").textContent, "도로상 경로 없음");
   assert.equal(ui.find(".od-rt-top"), null);
-  assert.equal(ui.find(".od-access-warning"), null, "시설 접근 블록은 2026-10-28 화면에서 뺐다(DECISIONS §364)");
+  assert.equal(ui.find(".od-access-warning"), null, "시설 접근 블록은 2026-10-28 화면에서 뺐다(DECISIONS §365)");
 });
 
 for(const action of ["clear", "reset"]){

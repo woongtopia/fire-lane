@@ -1,0 +1,166 @@
+/* 장면 파일과 같은 브라우저의 새로고침 복원. API 인증·사진·분석 결과는 저장하지 않는다. */
+export const SCENARIO_FORMAT = 'firelane.scene3d-scenario';
+export const SCENARIO_STORAGE_KEY = 'firelane.scene3d.scenario.v1';
+export const MAX_SCENARIO_BYTES = 2 * 1024 * 1024;
+
+export function scenarioDocument(state, fingerprint, now = new Date()) {
+  return { format: SCENARIO_FORMAT, version: 1, scene_fingerprint: fingerprint,
+    saved_at: now.toISOString(),
+    placements: state.placements, virtual_cameras: state.virtual_cameras,
+    environment: state.environment, view: state.view, faults: state.faults,
+    selection: state.selection, panels: state.panels };
+}
+
+export function readScenario(text, fingerprint) {
+  if (typeof text !== 'string' || new TextEncoder().encode(text).length > MAX_SCENARIO_BYTES) {
+    throw new Error('시나리오 파일은 2MB 이하의 JSON이어야 합니다.');
+  }
+  let value;
+  try { value = JSON.parse(text); } catch { throw new Error('시나리오 JSON을 읽을 수 없습니다.'); }
+  if (!value || value.format !== SCENARIO_FORMAT || value.version !== 1) {
+    throw new Error('지원하는 FireLane 시나리오 파일이 아닙니다.');
+  }
+  if (value.scene_fingerprint !== fingerprint) {
+    throw new Error('저장 당시의 도로·카메라·차량 자료와 현재 자료가 다릅니다. 같은 자료 버전에서 불러와 주세요.');
+  }
+  for (const key of ['placements', 'virtual_cameras', 'faults']) {
+    if (!Array.isArray(value[key]) || value[key].length > 1000) throw new Error('시나리오 객체 목록이 올바르지 않습니다.');
+  }
+  for (const key of ['environment', 'view', 'selection', 'panels']) {
+    if (!value[key] || typeof value[key] !== 'object' || Array.isArray(value[key])) throw new Error('시나리오 화면 설정이 없습니다.');
+  }
+  // 파일에 임의로 추가된 인증·API 필드를 다시 내보내거나 저장하지 않는다.
+  return scenarioDocument(value, fingerprint, new Date(value.saved_at));
+}
+
+export function bindScenarioSession({ root, fingerprint, getState, restoreState, canUse = () => true,
+  getStorage = () => root.ownerDocument.defaultView.localStorage, onStatus = () => {} }) {
+  const doc = root.ownerDocument, win = doc.defaultView;
+  const save = root.querySelector('#scenario-save'), load = root.querySelector('#scenario-load');
+  const reset = root.querySelector('#scenario-reset');
+  const input = root.querySelector('#scenario-file'), status = root.querySelector('#scenario-status');
+  // 자동 복원 전에 완성된 GCTV3 기본 장면을 보관한다. 현재 복원본을 초기값으로 삼지 않는다.
+  const initialState = structuredClone(getState());
+  let disposed = false, loading = false, restoring = false, timer = null, storageBlocked = false;
+  let lastContent = null;
+  const cleanups = [];
+  const listen = (target, type, handler) => { target.addEventListener(type, handler); cleanups.push(() => target.removeEventListener(type, handler)); };
+  function report(message, error = false) {
+    status.textContent = message; status.title = message;
+    status.dataset.state = error ? 'error' : 'ready';
+    if (error) onStatus(message, 'error');
+  }
+  const current = () => scenarioDocument(getState(), fingerprint);
+  function persist(force = false) {
+    if (disposed || restoring || loading || (storageBlocked && !force)) return false;
+    try {
+      const value = current();
+      const content = JSON.stringify({ ...value, saved_at: null });
+      if (!force && content === lastContent) return true;
+      const text = JSON.stringify(value);
+      if (new TextEncoder().encode(text).length > MAX_SCENARIO_BYTES) throw new Error('장면이 자동 저장 한도를 넘었습니다.');
+      getStorage().setItem(SCENARIO_STORAGE_KEY, text);
+      lastContent = content; storageBlocked = false;
+      report('현재 브라우저에 자동 저장됨');
+      return true;
+    } catch {
+      report('자동 저장 불가 · 시나리오 저장으로 파일을 보관하세요.', true);
+      return false;
+    }
+  }
+  function flush() { win.clearTimeout(timer); timer = null; return persist(); }
+  function schedule(event) {
+    if (event?.target?.closest?.('#scenario-reset')) return;
+    if (disposed || restoring || loading || storageBlocked) return;
+    win.clearTimeout(timer); timer = win.setTimeout(flush, 350);
+  }
+  function restoreText(text) {
+    const value = readScenario(text, fingerprint);
+    restoring = true;
+    try { restoreState(value); } finally { restoring = false; }
+    storageBlocked = false; lastContent = null;
+  }
+  function exportFile() {
+    if (loading || disposed) return;
+    if (!canUse()) { report('진행 중인 편집·촬영을 마친 뒤 저장해 주세요.', true); return; }
+    try {
+      const value = current(), text = JSON.stringify(value, null, 2);
+      if (new TextEncoder().encode(text).length > MAX_SCENARIO_BYTES) throw new Error('시나리오 파일이 2MB를 넘습니다.');
+      const url = win.URL.createObjectURL(new win.Blob([text], { type: 'application/json' }));
+      const link = doc.createElement('a');
+      link.href = url; link.download = `FireLane_시나리오_${value.saved_at.replace(/[:.]/g, '-')}.json`;
+      doc.body.append(link);
+      try { link.click(); } finally { link.remove(); win.setTimeout(() => win.URL.revokeObjectURL(url), 1000); }
+      persist(true);
+      onStatus('시나리오 파일을 저장했습니다. 불러오면 배치·날씨·시간대·화면 위치를 복원합니다.');
+    } catch (error) { report(`시나리오 저장 실패 · ${error.message}`, true); }
+  }
+  function resetScene() {
+    if (disposed || loading || restoring) return;
+    if (!canUse()) { report('진행 중인 편집·촬영을 마친 뒤 초기화해 주세요.', true); return; }
+    const confirmed = win.confirm('화면을 처음 상태로 초기화할까요?\n배치한 차량·장애물·가상 CCTV와 편집 이력이 비워지고, 날씨·시간대·화면 시점이 기본값으로 돌아갑니다.\n현재 장면을 보관하려면 취소하고 시나리오를 먼저 저장하세요.');
+    if (!confirmed || disposed) return;
+    if (!canUse()) { report('진행 중인 편집·촬영을 마친 뒤 초기화해 주세요.', true); return; }
+    win.clearTimeout(timer); timer = null;
+    try {
+      restoring = true;
+      try { restoreState(structuredClone(initialState)); } finally { restoring = false; }
+      storageBlocked = false; lastContent = null;
+      if (persist(true)) {
+        report('초기화됨 · 새로고침해도 이 상태 유지');
+        onStatus('화면을 초기화했습니다. GCTV3 시작 시점 · 맑음 · 낮 · 배치 객체 없음');
+      } else {
+        report('화면은 초기화했지만 자동 저장하지 못했습니다. 새로고침하면 이전 장면이 나타날 수 있습니다.', true);
+      }
+    } catch (error) {
+      report(error.sceneApplied
+        ? `장면 초기화 후 화면 갱신에 실패했습니다. ${error.message}`
+        : `초기화 실패 · ${error.message} 현재 장면은 유지합니다.`, true);
+    }
+  }
+  async function importFile() {
+    const file = input.files?.[0]; input.value = '';
+    if (!file || disposed || loading) return;
+    if (!canUse()) { report('진행 중인 편집·촬영을 마친 뒤 불러와 주세요.', true); return; }
+    loading = true; save.disabled = load.disabled = reset.disabled = true;
+    try {
+      if (file.size > MAX_SCENARIO_BYTES) throw new Error('시나리오 파일은 2MB 이하여야 합니다.');
+      const text = await file.text();
+      if (disposed) return;
+      if (!canUse()) throw new Error('진행 중인 편집·촬영을 마친 뒤 다시 불러와 주세요.');
+      restoreText(text);
+      loading = false;
+      persist(true);
+      onStatus('시나리오를 불러왔습니다. 불러온 배치부터 새 편집 이력을 시작합니다.');
+    } catch (error) { if (!disposed) report(error.sceneApplied
+      ? `장면은 변경됐으나 화면 갱신에 실패했습니다. ${error.message} 다시 불러오거나 새로고침해 주세요.`
+      : `불러오기 실패 · ${error.message} 현재 장면은 유지합니다.`, true); }
+    finally { loading = false; if (!disposed) save.disabled = load.disabled = reset.disabled = false; }
+  }
+  listen(save, 'click', exportFile);
+  listen(reset, 'click', resetScene);
+  listen(load, 'click', () => {
+    if (!canUse()) { report('진행 중인 편집·촬영을 마친 뒤 불러와 주세요.', true); return; }
+    input.click();
+  });
+  listen(input, 'change', importFile);
+  for (const event of ['pointerup', 'keyup', 'change', 'click', 'toggle']) listen(root, event, schedule);
+  listen(doc, 'visibilitychange', () => { if (doc.hidden) flush(); });
+  save.disabled = load.disabled = reset.disabled = false;
+  try {
+    const text = getStorage().getItem(SCENARIO_STORAGE_KEY);
+    if (text) {
+      restoreText(text);
+      report('이전 장면 복원됨 · 변경 사항 자동 저장');
+      onStatus('새로고침 전 장면을 복원했습니다. 배치·날씨·시간대·화면 위치를 유지합니다.');
+    } else report('변경 사항 자동 저장 · 파일로도 보관 가능');
+  } catch (error) {
+    storageBlocked = true;
+    report(`자동 복원 실패 · ${error.message} 기존 저장본을 보존합니다. 화면 초기화 또는 파일 저장·불러오기 후 자동 저장을 재개합니다.`, true);
+  }
+  return { schedule, flush, dispose() {
+    if (disposed) return;
+    win.clearTimeout(timer); cleanups.splice(0).forEach(fn => fn()); disposed = true;
+    save.disabled = load.disabled = reset.disabled = true;
+  } };
+}

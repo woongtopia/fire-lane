@@ -1,6 +1,6 @@
 /* 좌측 패널 접기 회귀. node --test tests/web_panel_collapse.test.mjs
    jsdom 에는 레이아웃·전환 효과가 없어 <html> class·버튼 속성·저장·해제만 검사한다.
-   실제 밀려 들어가는 화면과 창 폭 연동은 로컬 서버의 브라우저에서 확인한다(DECISIONS §363). */
+   실제 밀려 들어가는 화면과 창 폭 연동은 로컬 서버의 브라우저에서 확인한다(DECISIONS §364). */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";

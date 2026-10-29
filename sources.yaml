@@ -2734,6 +2734,7 @@ outputs:
     - src/firelane/cctv_review.py
     - src/firelane/sample_design.py
     - tests/test_contract.py
+    - tests/test_package_ec2_team.py
     # ★ 2026-09-03. 셋을 더했다. `test_declaration_reality` 가 실물에서
     #   찾아냈다 — 손대장이라 읽는 쪽이 늘어도 아무도 안 적었다.
     - src/firelane/guards.py

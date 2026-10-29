@@ -1,6 +1,6 @@
 /* 좌측 패널 너비 조절 회귀. node --test tests/web_panel_resize.test.mjs
    jsdom 에는 레이아웃·포인터 캡처가 없어 --panel-w 변수·저장·범위·키보드만 검사한다.
-   실제 끌기 화면 확인은 로컬 서버의 브라우저에서 한다(DECISIONS §362). */
+   실제 끌기 화면 확인은 로컬 서버의 브라우저에서 한다(DECISIONS §363). */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";

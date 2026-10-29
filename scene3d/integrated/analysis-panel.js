@@ -13,6 +13,7 @@ const publication = { pending:'도로 상태 반영 확인 전', current:'현재
   history_only:'이력으로만 저장 · 현재 도로 상태에 반영되지 않음',
   superseded:'현재 도로 상태가 다른 결과로 변경됨', unverified:'현재 도로 상태 반영 미확인' };
 const metres = value => typeof value === 'number' && Number.isFinite(value) ? `${value.toFixed(3)} m` : '미산출';
+const missingCaptureRoad = '촬영 방향의 도로를 장면 자료에서 찾지 못했습니다';
 
 export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
   objectUrls = URL, now = () => new Date().toISOString() }) {
@@ -26,6 +27,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
   const roads = listAnalysisRoads(site), byId = new Map(roads.map(r => [r.analysis_id, r]));
   let capture = null, run = null, state = null, input = null, imageUrl = null, disposed = false;
   let generation = 0, imageReady = false;
+  let capturedRoadId = '';
   let selectedCamera;
   const listeners = [];
   function listen(target, type, handler) {
@@ -45,6 +47,9 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     }
     return capture ? getCaptureRegistrationError(capture.metadata.camera) : null;
   }
+  function captureRoadError() {
+    return capture && (!byId.has(capturedRoadId) || value('road') !== capturedRoadId) ? missingCaptureRoad : null;
+  }
   function lock() {
     const blocked = registrationError();
     opener.disabled = !capture || Boolean(blocked);
@@ -53,8 +58,9 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     if (availability) { availability.textContent = blocked ?? ''; availability.hidden = !blocked; }
     // 같은 요청의 재시도는 입력을 고정한다. 별도 조건은 새 촬영으로 분리한다.
     for (const name of fields) node(`analysis-${name}`).disabled = Boolean(run);
+    node('analysis-road').readOnly = true;
     node('analysis-api-token').disabled = Boolean(state?.busy);
-    node('analysis-submit').disabled = !capture || !imageReady || Boolean(run) || Boolean(blocked);
+    node('analysis-submit').disabled = !capture || !imageReady || Boolean(run) || Boolean(blocked) || Boolean(captureRoadError());
     node('analysis-retry').disabled = !run || Boolean(blocked) || Boolean(state?.busy) || ['succeeded','failed','cancelled'].includes(state?.status);
     node('analysis-stop').disabled = !state?.busy;
     node('analysis-export').disabled = !input || !state;
@@ -66,7 +72,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
         : typeof road.analysis_width_m === 'number' && Number.isFinite(road.analysis_width_m)
           ? `장면 GIS 폭 ${road.analysis_width_m} m (참고) · 분석 기준 폭은 서버에서 확인`
           : '장면 GIS 폭 미확정 · 분석 기준 폭은 서버에서 확인'}`
-      : '촬영 사진에서 분석할 도로 ID를 선택하세요. 카메라 설치 도로와 다를 수 있습니다.';
+      : missingCaptureRoad;
   }
   function vehicleNote() {
     node('analysis-vehicle-note').textContent=value('vehicle-id')===ANALYSIS_TRIAL_DEFAULTS.vehicleProfileId
@@ -124,7 +130,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     event.preventDefault();
     if (run || disposed || !capture || !imageReady) return;
     try {
-      const blocked = registrationError();
+      const blocked = registrationError() || captureRoadError();
       if (blocked) throw new Error(blocked);
       if (!value('api-token')) throw new Error('API 토큰을 입력하세요. 담당자가 제공한 simulation 권한 토큰을 사용합니다.');
       if (node('analysis-expected-width').validity?.badInput) throw new Error('기대 통행 폭은 0 이상인 숫자로 입력하거나 비워 두세요.');
@@ -180,14 +186,16 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
       capture={blob:next.blob,metadata:structuredClone(next.metadata),filename:next.filename};
       imageReady=false; imageUrl=objectUrls.createObjectURL(capture.blob); image.src=imageUrl;
       const camera=capture.metadata.camera;
+      const directionRoadId=typeof camera.direction_id==='string' ? camera.direction_id.split(':')[1] : '';
+      capturedRoadId=byId.has(directionRoadId) ? directionRoadId : '';
       node('analysis-capture-label').textContent=`${camera.display_label ?? camera.display_name ?? `GCTV ${camera.gctv_number}`} · ${capture.filename} · ${capture.metadata.captured_at}`;
       node('analysis-scene-version').value=`capture-${capture.metadata.captured_at.replace(/[^0-9]/g,'')}`;
-      node('analysis-expected').value=''; node('analysis-basis').value=''; node('analysis-road').value='';
+      node('analysis-expected').value=''; node('analysis-basis').value=''; node('analysis-road').value=capturedRoadId;
       node('analysis-expected-width').value='';
       node('analysis-identifiers').textContent=''; node('analysis-result').textContent='분석 전';
       roadNote(); lock();
-      const blocked = registrationError();
-      note(blocked ?? '저장한 사진을 고정했습니다. 도로와 기대 결과를 지정한 뒤 등록·분석을 요청하세요. ROI와 기준 폭은 서버에서 준비합니다.',Boolean(blocked));
+      const blocked = registrationError() || captureRoadError();
+      note(blocked ?? '촬영 방향의 도로를 자동 지정했습니다. 기대 결과를 지정한 뒤 등록·분석을 요청하세요. ROI와 기준 폭은 서버에서 준비합니다.',Boolean(blocked));
     },
     dispose() {
       if(disposed)return;

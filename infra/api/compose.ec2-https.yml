@@ -1,0 +1,30 @@
+# 팀원 HTTPS API 공유(2026-10-26). 루트 → compose.ec2.yml → compose.ai.yml → compose.trial.yml 뒤에 더한다.
+# edge: 443·80을 듣는 nginx. /api/v1만 api로 넘기고 웹 화면·3D 자료는 내주지 않는다(infra/web/api-public.conf.template).
+# certbot: Let's Encrypt 발급·갱신. 평소에는 멈춰 있고 필요할 때만 `run`한다(infra/api/README의 HTTPS 절).
+# FIRELANE_PUBLIC_HOST는 서버 .env에 둔다(예: <EIP를 대시로>.sslip.io, 도메인을 사면 그 이름). 공인 IP·호스트명은 저장소에 넣지 않는다.
+# api·db의 loopback 포트(8001·15432)는 그대로이며 밖에서는 443만 보인다.
+services:
+  edge:
+    image: nginx:alpine
+    profiles: ["api"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      FIRELANE_PUBLIC_HOST: ${FIRELANE_PUBLIC_HOST:?Set the public host name for the HTTPS API}
+    volumes:
+      - ./infra/web/api-public.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - certbot_etc:/etc/letsencrypt:ro
+      - certbot_webroot:/var/www/certbot:ro
+
+  certbot:
+    image: certbot/certbot
+    profiles: ["certbot"]
+    volumes:
+      - certbot_etc:/etc/letsencrypt
+      - certbot_webroot:/var/www/certbot
+
+volumes:
+  certbot_etc: {}
+  certbot_webroot: {}

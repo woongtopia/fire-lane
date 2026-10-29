@@ -99,7 +99,7 @@ function straightMeters(){
 const metersText = m => m == null ? "—"
   : m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km`;
 
-/* 예상 시간(가정 30 km/h 환산)은 2026-10-28 화면에서 뺐다(DECISIONS §364). 근거 없는 속도
+/* 예상 시간(가정 30 km/h 환산)은 2026-10-28 화면에서 뺐다(DECISIONS §365). 근거 없는 속도
    가정을 화면에 두지 않는다. 실제 도달 소요는 nfa_dispatch_119 의 출동지령·현장도착 차이가
    들어오면 그때 다시 정한다(PLAN #77). */
 
@@ -165,7 +165,7 @@ function fieldHTML(key){
   const access = ROUTE?.access?.find(a => a.role === key);
   const staOn = OPEN === key && MODE === "sta";
   /* 도로 지점 상태(자동 후보·직접 지정·골목 입구·동 접근점). 버튼 아래 설명 줄은
-     2026-10-28 사용자 요청으로 뺐고 도로 수정 버튼의 title 로만 남긴다(DECISIONS §364). */
+     2026-10-28 사용자 요청으로 뺐고 도로 수정 버튼의 title 로만 남긴다(DECISIONS §365). */
   const roadState = !p ? ""
     : `${p.roadSelection === "apartment" ? "동 접근 지점 후보 · 폭·차량 통행 미확인"
         : p.roadC ? "직접 지정한 도로"
@@ -200,7 +200,7 @@ function fieldHTML(key){
 
 /* ── 경로 요약 ───────────────────────────────────────────────
    ★ 2026-10-28 사용자 요청으로 카드에는 제목 줄(경로 종류·거리·구간 수)만 남겼다
-     (DECISIONS §364). 예상 시간·판정별 구간 수·아파트 통로 경고·선택 차량 줄과
+     (DECISIONS §365). 예상 시간·판정별 구간 수·아파트 통로 경고·선택 차량 줄과
      「시설 접근 미확인」 블록(출발·도착과 도로 지점 거리, 골목 진입 제한 설명)은
      화면에서 뺐다. 접근선·제외 거리의 계산(ROUTE.access)과 지도 표시는 그대로이며
      설명 본문은 web/README.md 의 경로 절을 본다. */
