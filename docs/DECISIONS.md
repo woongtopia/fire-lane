@@ -10232,3 +10232,5 @@ API 요청·응답 형식과 DB 표는 바꾸지 않았다(`publication_reason_c
 기준이 없는 첫 사진, camera_id가 없는 사진, 이미 분석을 요청한 사진의 재분석('AI 다시 분석')은 비교 없이 평소처럼 측정한다. 이 경로의 실패는 기존처럼 도로 값을 바꾸지 않는다. 비교 ROI는 서버에 저장된 값이 없어 전체 화면을 비교한다. 따라서 하늘·간판 변화도 '변화'로 보고 다시 잴 수 있다. 이는 안전한 쪽 오류다. `frame_monitor.py`의 후보 확인(confirm_frames)·주기 재측정·정지 판정(stale_after_seconds)은 팀 결정이 남아 연결하지 않았다. 감사 사건에 `comparison` 키를 추가했다(`outcome=reused reason=frame_unchanged comparison=unchanged` 등). API 요청·응답 형식·DB 표는 바꾸지 않았다. 기본 GIS 사진창은 `frame_unchanged`를 "도로 화면에 변화가 없어 AI를 다시 실행하지 않고 기준 사진의 결과를 사용했습니다"로 표시한다(자동 검사 없음).
 
 강제자 — `tests/test_api_photo_analysis.py::test_frame_comparison_reuses_unchanged_and_clears_failed_change`가 임시 PostgreSQL에서 무변화 재사용·변화 뒤 실패 시 missing·기준 장면 복귀 시 재게시·비교 불가와 비교 오류의 재측정·기준 교체 순서를 검사한다. `tests/test_api_photo_analysis_recovery.py::test_runtime_frame_comparison_never_reuses_what_it_cannot_compare`가 실제 `frame_change`로 같은 장면만 재사용하는지 검사한다.
+
+추가 리뷰 보완: 비교 기준이 있는 새 사진의 저장소 읽기 실패도 비교 불가 뒤 측정 실패와 같이 차량별 최신 입력·버전 검사 후 missing으로 처리한다. 첫 사진·명시적 재분석의 예외는 유지한다. API AI 이미지의 COPY와 빌드 허용 목록에 frame_change.py를 포함하며, `test_api_compose_ai.py`는 해당 목록의 격리 tools로 실제 비교를 실행한다. 실제 이미지 빌드·EC2 배포는 별도다.

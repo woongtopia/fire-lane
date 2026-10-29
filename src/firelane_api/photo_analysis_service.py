@@ -531,7 +531,7 @@ class PhotoAnalysisService:
                 return
             estimate = self._analyzer(data, claim.reference_width_m, model_dir=self._model_dir)
             if self._finish(context, job_id, claim, estimate=estimate, failure=None,
-                            clear_on_failure=comparison is not None):
+                            clear_on_failure=claim is not None and claim.baseline is not None):
                 audit.emit("analysis_job", dataset=context.dataset_id, outcome=estimate.status,
                            comparison=comparison["code"] if comparison else "no_baseline")
             else:
@@ -539,13 +539,13 @@ class PhotoAnalysisService:
                            reason="stale_attempt")
         except AnalysisRuntimeError as exc:
             self._finish_safely(context, job_id, claim, exc.reason_code,
-                                clear_on_failure=comparison is not None)
+                                clear_on_failure=claim is not None and claim.baseline is not None)
         except StorageUnavailable:
             self._finish_safely(context, job_id, claim, "storage_unavailable",
-                                clear_on_failure=comparison is not None)
+                                clear_on_failure=claim is not None and claim.baseline is not None)
         except Exception:
             self._finish_safely(context, job_id, claim, "internal_error",
-                                clear_on_failure=comparison is not None)
+                                clear_on_failure=claim is not None and claim.baseline is not None)
         finally:
             if stop is not None:
                 stop.set()

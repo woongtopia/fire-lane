@@ -942,7 +942,8 @@ def test_same_width_judges_each_team_vehicle_with_its_own_width(raw, midsize, na
     assert colors == {VEHICLE_ID: midsize, NARROW_VEHICLE_ID: narrow}
 
 
-def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg):
+@pytest.mark.parametrize("read_failure", [False, True])
+def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg, monkeypatch, read_failure):
     """기준 사진 대비 무변화는 AI 없이 재사용, 변화 뒤 실패는 과거 값을 현재 상태로 남기지 않는다."""
     with psycopg.connect(pg.admin_dsn) as admin:
         admin.execute("INSERT INTO simulation.road_node (id) VALUES ('cmp-a'), ('cmp-b')")
@@ -974,7 +975,7 @@ def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg):
     name_of = {data: name for name, data in frames.items()}
     estimates = iter([
         WidthEstimate("estimated", 3.1, 0.5, "synthetic"),           # A 첫 사진
-        WidthEstimate("unavailable", None, None, "synthetic missing"),  # C 변화 뒤 실패
+        *([] if read_failure else [WidthEstimate("unavailable", None, None, "synthetic missing")]),
         WidthEstimate("estimated", 3.5, 0.5, "synthetic"),           # E 비교 불가 → 재측정
         WidthEstimate("estimated", 3.6, 0.5, "synthetic"),           # F 비교 오류 → 재측정
     ])
@@ -1001,6 +1002,15 @@ def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg):
         photo_analysis_service=PhotoAnalysisService(factory, storage, analyzer=analyze,
                                                     comparer=compare),
     )
+
+    original_read = api.app.state.photo_analysis_service._read_photo
+    def read_photo(claim):
+        data = original_read(claim)
+        if read_failure and data == frames["C"]:
+            from firelane_api.storage import StorageUnavailable
+            raise StorageUnavailable("synthetic unreadable current photo")
+        return data
+    monkeypatch.setattr(api.app.state.photo_analysis_service, "_read_photo", read_photo)
 
     def run(name):
         args = upload(photo=frames[name])
@@ -1046,6 +1056,7 @@ def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg):
         retried = run("F")["result"]  # 비교 중 오류도 다시 잰다
         assert retried["raw_free_width_m"] == 3.6 and road()["version"] == 6
 
-    assert analyzed == ["A", "C", "E", "F"]
+    assert analyzed == (["A", "E", "F"] if read_failure else ["A", "C", "E", "F"])
     # 무변화 재사용과 실패는 기준을 바꾸지 않고, 변화 뒤 성공(E)만 새 기준이 된다.
-    assert compared == [("A", "B"), ("A", "C"), ("A", "D"), ("A", "E"), ("E", "F")]
+    assert compared == [("A", "B"), *([] if read_failure else [("A", "C")]),
+                        ("A", "D"), ("A", "E"), ("E", "F")]
