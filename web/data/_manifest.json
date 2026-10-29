@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-10-22T16:02:07+09:00",
+  "generated_at": "2026-10-29T11:38:59+09:00",
   "note": "publish_web.py 산출물. 손으로 고치지 마라 — 다음 실행에 덮어써진다.",
   "source": {
     "segments.geojson": {
@@ -24,9 +24,25 @@
       "sha256": "f0d00348c651316da360c26857d264a37e6038f2b3c158289c74316c6606e29b",
       "bytes": 12116
     },
+    "building_info.json": {
+      "sha256": "93783140c549d87059eb589d983c4303e0d5e2312c61934f2a3812a4c2e89e51",
+      "bytes": 1674022
+    },
     "buildings.geojson": {
       "sha256": "2d075ba1b031b7598c6c8ef5c16e7d38c1acef19aaefd664bf882071936414ed",
       "bytes": 3011601
+    },
+    "capture-example-blocked.svg": {
+      "sha256": "3650e58b485f32893217117910c9354770ccb368047fff3935d56b3739b269dd",
+      "bytes": 963
+    },
+    "capture-example-clear.svg": {
+      "sha256": "ff70ff17acf653839f44329de6378c4b53d8ba53265cebe403a05a7ffa2938c7",
+      "bytes": 733
+    },
+    "capture-request-example.json": {
+      "sha256": "f36f7b6e2330317cf4c98095af301e9641e387875bdab1bf6ef55349ef577626",
+      "bytes": 2937
     },
     "cctv.geojson": {
       "sha256": "b9cf7d4b88c01c7e509f889e5f4f7b2bbfc539b677dd7e22891044d784fc22a9",
@@ -85,7 +101,7 @@
       "bytes": 349
     },
     "view.json": {
-      "sha256": "cd47ce46111faafc0ac75a98991ccd2806d34c01fa741aafd2ad7183134a1996",
+      "sha256": "fdf4813964361327db302b4bd6482bbc0f54ad9eb457b648369621daee323211",
       "bytes": 590
     }
   },
@@ -132,5 +148,5 @@
     }
   },
   "tiles_digest": "47b739a0db7877af",
-  "total_mb": 32.88
+  "total_mb": 34.56
 }

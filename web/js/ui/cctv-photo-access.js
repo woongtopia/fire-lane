@@ -11,6 +11,7 @@ export function createCctvPhotoAccess({
   schedule=setTimeout,cancel=clearTimeout,modeTimeoutMs=15000,
 }={}){
   let selected=null, resolving=null, destroyed=false, unsubscribe=null,modeController=null;
+  let analysisGeneration=0;
   const listeners=new Set();
   async function driver(){
     if(destroyed)throw new DOMException("취소됨","AbortError");
@@ -39,10 +40,19 @@ export function createCctvPhotoAccess({
     try{return await resolving;}finally{resolving=null;}
   }
   const result={};
-  for(const name of ["list","listAll","save","analyze","loadSource","fetchEvidence"]){
+  for(const name of ["list","listAll","save","loadSource","fetchEvidence"]){
     result[name]=async(...args)=>{const {api}=await driver();return api[name](...args);};
   }
   return {...result,
+    async analyze(photo,options={}){
+      const generation=analysisGeneration;
+      options.signal?.throwIfAborted();
+      const {api}=await driver();
+      options.signal?.throwIfAborted();
+      if(destroyed || generation!==analysisGeneration)throw new DOMException("취소됨","AbortError");
+      return api.analyze(photo,options);
+    },
+    cancelAnalyses(){analysisGeneration++;selected?.api.cancelAnalyses?.();},
     async connection(){
       const {mode,serverSession,dataset}=await driver();
       return {mode,serverSession,dataset:mode==="local" ? "real" : serverSession ? dataset : readSession()?.dataset ?? null};
@@ -64,8 +74,8 @@ export function createCctvPhotoAccess({
           : "사진과 분석 결과는 연결된 서버에 저장됩니다.";
     },
     subscribeAnalysis(listener){listeners.add(listener);return()=>listeners.delete(listener);},
-    reset(){selected?.api.reset();},
-    destroy(){destroyed=true;modeController?.abort();unsubscribe?.();selected?.api.destroy();listeners.clear();},
+    reset(){analysisGeneration++;selected?.api.reset();},
+    destroy(){destroyed=true;analysisGeneration++;modeController?.abort();unsubscribe?.();selected?.api.destroy();listeners.clear();},
   };
 }
 

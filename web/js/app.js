@@ -50,6 +50,7 @@ export async function startMap({initOD=initDefaultOD, onMapReady=()=>{}, onMarke
     CONFIG.markers.map(m => m.data).filter(Boolean).map(k => [k, D[k]])));
   /* 검색 색인용 원본. 새 파일을 받지 않고 이미 읽은 것을 그대로 쓴다. */
   S.DATA.poiRaw = D.poi.features;
+  S.DATA.tenantRaw = D.buildingInfo?.tenants.features ?? null;
   S.DATA.bldRaw = D.buildings.features;
   S.DATA.segRaw = D.segments.features;
   S.DATA.apartments = apartments;

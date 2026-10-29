@@ -1,0 +1,239 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {createRequire} from "node:module";
+import vm from "node:vm";
+import {createCapturePanel} from "../web/js/ui/capture-panel.js";
+import {createCaptureExample} from "../web/js/ui/capture-example.js";
+import {createSharedPhotoWidths} from "../web/js/demo/shared-photo-widths.js";
+
+const {JSDOM}=createRequire(import.meta.url)("jsdom");
+const data=JSON.parse(readFileSync(new URL("../web/data/capture-request-example.json",import.meta.url),"utf8"));
+globalThis.CONFIG=vm.runInNewContext(readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
+const {S}=await import("../web/js/state.js");
+const {widthEdgePolicy}=await import("../web/js/road-assessment/width-policy.js");
+const {computeRouteChoices}=await import("../web/js/ui/route.js");
+const settle=async()=>{for(let n=0;n<4;n++)await new Promise(resolve=>setImmediate(resolve));};
+const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
+
+async function setup(t,{dataset="real",read,connect,exampleData=data}={}){
+  t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,9,29)});
+  const dom=new JSDOM('<!doctype html><div id="host"></div>',{url:"http://localhost:8080/index.html"});
+  const actualCalls=[],photoPackets=[],photoScopes=[],opens=[],refreshPhotos=[],destinationCalls=[];
+  let selectedVehicle=exampleData.catalog.vehicle_profiles[0].id,cancelCount=0;
+  const actualRequest=async(path,options={})=>{
+    actualCalls.push({path,...options});
+    if(read)return read(path,options);
+    if(path==="/catalog")return {...structuredClone(exampleData.catalog),dataset_id:dataset};
+    if(path==="/roads/status")return {items:[],next_cursor:null};
+    throw new Error(`예상하지 않은 실제 API: ${path}`);
+  };
+  const store=createSharedPhotoWidths({base:{get:()=>({connection:"online",source:"snapshot",road:null}),
+    subscribe:()=>()=>{},start:async()=>{},stop(){}},request:actualRequest});
+  const pauses=[],resumes=[];
+  const pause=store.pauseShared,resume=store.resumeShared;
+  store.pauseShared=(options)=>{pauses.push(options);return pause(options);};
+  store.resumeShared=()=>{resumes.push(true);return resume();};
+  const photos={setCaptureScope:scope=>{photoScopes.push(scope);},
+    replaceCapturePhotos:packet=>{photoPackets.push(structuredClone(packet));return true;},
+    openSite:(siteId,options)=>opens.push({siteId,options}),
+    refreshSharedPhotos:async()=>{refreshPhotos.push(true);}};
+  const access={connection:connect || (async()=>({mode:"shared",dataset,serverSession:true})),cancelAnalyses:()=>{cancelCount++;}};
+  let panel;
+  panel=createCapturePanel({host:dom.window.document.getElementById("host"),photos,roadWidths:store,access,
+    getCctvs:()=>[...new Set(exampleData.directions.map(item=>item.camera_id))].map(id=>({type:"Feature",
+      properties:{cctv_site_id:id},geometry:{type:"Point",coordinates:[data.destination.lon,data.destination.lat]}})),
+    distance:()=>1,getVehicleProfileId:()=>selectedVehicle,
+    setDestination:point=>{destinationCalls.push(point);void panel.updateDestination(point);},
+    request:actualRequest,loadExample:async()=>structuredClone(exampleData),
+    fetchImpl:()=>assert.fail("예시 화면 연결 검사가 실제 네트워크에 접근하면 안 됩니다.")});
+  t.after(()=>{panel.destroy();store.stop();dom.window.close();});
+  await settle();
+  const find=name=>panel.element.querySelector(`[data-capture="${name}"]`);
+  const change=async(name,value)=>{find(name).value=value;find(name).dispatchEvent(new dom.window.Event("change"));await settle();};
+  const click=async name=>{find(name).click();await settle();};
+  return {panel,store,photos,actualCalls,photoPackets,photoScopes,opens,refreshPhotos,destinationCalls,pauses,resumes,
+    find,change,click,setVehicle:id=>{selectedVehicle=id;},get cancelCount(){return cancelCount;},
+    advance:async ms=>{t.mock.timers.tick(ms);await settle();}};
+}
+
+test("예시 JSON을 선택하고 도착지를 지정하면 실제 서버 호출 없이 사진·분석·도로 상태를 연결한다",async t=>{
+  const f=await setup(t);const initialCalls=f.actualCalls.length;
+  await f.change("mode","example");
+  assert.match(f.find("notice").textContent,/실제 촬영·AI 분석·통행 판정이 아닙니다/);
+  assert.equal(f.find("example-actions").hidden,false);
+  assert.equal(f.find("scenario").value,data.scenario_id);
+  assert.equal(f.find("executor").value,data.executor_tab_id);
+  await f.click("location");
+  assert.equal(f.destinationCalls[0].src,"capture-example");
+  assert.equal(f.panel.getState().status,"running");
+  assert.ok(f.photoPackets.at(-1).photos.length>0);
+  assert.match(f.find("items").textContent,/사진 수신 · 분석 대기/);
+  await f.advance(2000);
+  assert.equal(f.panel.getState().status,"completed");
+  assert.match(f.find("items").textContent,/분석 완료/);
+  const roadId=data.directions.find(item=>item.obstacle_target).road_segment_id;
+  assert.equal(f.store.get(roadId).road.road_status.ai_color,"green");
+  assert.equal(f.actualCalls.length,initialCalls,"예시의 catalog·사진·분석·도로는 예시 전송기에서만 읽는다");
+  const button=f.find("items").querySelector("button");button.click();
+  assert.equal(f.opens.length,1);assert.ok(f.opens[0].options.photoUrls.length>0);
+  assert.match(f.opens[0].options.preferredPhotoUrl,/example-photo/);
+});
+
+test("같은 도착지·차량은 문맥을 유지하고 끝내기는 예시 반복과 실서버 복귀 조회를 멈춘다",async t=>{
+  const f=await setup(t);await f.change("mode","example");await f.click("location");
+  await f.advance(2000);const before=f.panel.getState();
+  await f.panel.updateDestination(f.destinationCalls[0]);await f.panel.refreshVehicle();await settle();
+  assert.equal(f.panel.getState().contextId,before.contextId);
+  assert.equal(f.panel.getState().requestId,before.requestId);
+  const calls=f.actualCalls.length,photoRefreshes=f.refreshPhotos.length;
+  await f.click("stop");const packets=f.photoPackets.length;
+  await f.advance(60000);
+  assert.equal(f.panel.getState().status,"idle");assert.equal(f.photoPackets.length,packets);
+  assert.equal(f.actualCalls.length,calls,"예시 종료가 실제 API 조회를 시작하지 않는다");
+  assert.equal(f.refreshPhotos.length,photoRefreshes,"예시 종료가 전역 사진 목록을 조회하지 않는다");
+});
+
+test("real 모드에서는 도착지를 바꾸거나 시작을 눌러도 촬영 요청을 보내지 않는다",async t=>{
+  const f=await setup(t);await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});
+  await f.click("start");await f.advance(30000);
+  assert.equal(f.panel.getState(),null);
+  assert.match(f.find("status").textContent,/real 모드는 등록 사진/);
+  assert.equal(f.actualCalls.some(call=>call.path.startsWith("/capture-requests")),false);
+  assert.ok(f.pauses.length===0 || f.resumes.length>0,"real의 기존 도로 조회를 영구 중단하지 않는다");
+});
+
+test("예시에서 real 서버로 돌아오면 한 번 다시 읽어 예시 사진·판정·차량 목록을 비운다",async t=>{
+  const f=await setup(t,{read:async path=>path==="/catalog" ? {...structuredClone(data.catalog),dataset_id:"real",
+    vehicle_profiles:[{...data.catalog.vehicle_profiles[0],name:"현장 차량"}]} : {items:[],next_cursor:null}});
+  await f.change("mode","example");await f.click("location");await f.advance(2000);
+  const roadId=data.directions.find(item=>item.obstacle_target).road_segment_id;
+  assert.equal(f.store.get(roadId).dataset,"simulation");assert.ok(f.store.get(roadId).road.capturePhotoId);
+  const before=f.actualCalls.length,refreshes=f.refreshPhotos.length;
+  await f.change("mode","server");
+  assert.deepEqual(f.actualCalls.slice(before).map(call=>call.path),["/catalog","/roads/status"]);
+  assert.equal(f.refreshPhotos.length,refreshes+1);assert.equal(f.photoScopes.at(-1),null);
+  assert.equal(f.store.get(roadId).dataset,"real");assert.equal(f.store.get(roadId).road,null);
+  assert.equal(f.store.getVehicleSelection().profiles[0].name,"현장 차량");
+  assert.equal(f.find("items").children.length,0);assert.equal(f.panel.getState(),null);
+  const after=f.actualCalls.length;await f.advance(30000);
+  assert.equal(f.actualCalls.length,after,"모드 복귀의 한 번 갱신은 촬영 반복을 시작하지 않는다");
+});
+
+test("늦은 이전 real 연결 응답은 이미 실행 중인 예시 모드의 연결을 덮지 않는다",async t=>{
+  const oldConnection=deferred(),f=await setup(t,{connect:()=>oldConnection.promise});
+  await f.change("mode","example");await f.click("location");await f.advance(2000);
+  const current=f.panel.getState();assert.equal(current.status,"completed");
+  oldConnection.resolve({mode:"shared",dataset:"real",serverSession:true});await settle();
+  await f.panel.refreshVehicle();await settle();
+  assert.equal(f.panel.getState().contextId,current.contextId);
+  assert.equal(f.panel.getState().status,"completed");
+  assert.match(f.find("notice").textContent,/예시 JSON 모드/);
+  assert.equal(f.actualCalls.length,0,"이전 real 설정으로 공통 API를 호출하지 않는다");
+  await f.advance(13000);await f.advance(2000);
+  assert.notEqual(f.panel.getState().requestId,current.requestId);
+  assert.equal(f.panel.getState().status,"completed","예시의 다음 회차도 계속 실행한다");
+});
+
+test("늦은 이전 서버 catalog는 예시의 선택 차량·분석 설정과 촬영 문맥을 바꾸지 않는다",async t=>{
+  const oldCatalog=deferred(),f=await setup(t,{dataset:"simulation",read:()=>oldCatalog.promise});
+  assert.deepEqual(f.actualCalls.map(call=>call.path),["/catalog"]);
+  await f.change("mode","example");await f.click("location");await f.advance(2000);
+  const current=f.panel.getState();assert.equal(current.status,"completed");
+  oldCatalog.resolve({dataset_id:"simulation",vehicle_profiles:[{id:"obsolete-vehicle",input_width_m:6}],
+    analysis_configs:[{id:"obsolete-config"}]});await settle();
+  await f.panel.refreshVehicle();await settle();
+  assert.equal(f.panel.getState().contextId,current.contextId);
+  assert.equal(f.panel.getState().status,"completed");
+  assert.equal(f.find("config").value,data.catalog.analysis_configs[0].id);
+  assert.equal(f.store.getVehicleSelection().profiles[0].id,data.catalog.vehicle_profiles[0].id);
+  assert.equal(f.actualCalls.length,1,"늦은 응답 이후에도 실제 서버 요청을 추가하지 않는다");
+});
+
+test("예시 장애물 변경은 다음 회차에 새 사진과 빨강 상태를 반영한다",async t=>{
+  const f=await setup(t);await f.change("mode","example");await f.click("location");await f.advance(2000);
+  const first=f.panel.getState(),roadId=data.directions.find(item=>item.obstacle_target).road_segment_id;
+  await f.click("obstacle");assert.match(f.find("status").textContent,/다음 15초/);
+  await f.advance(13000);
+  assert.equal(f.panel.getState().contextId,first.contextId);
+  assert.notEqual(f.panel.getState().requestId,first.requestId);
+  assert.equal(f.store.get(roadId).road.road_status,null,"새 회차 분석 중에는 이전 초록을 보류한다");
+  await f.advance(2000);assert.equal(f.store.get(roadId).road.road_status.ai_color,"red");
+  assert.match(f.find("items").textContent,/example-scene-2/);
+});
+
+test("예시의 녹색→빨강 갱신을 실제 경로 코드에 넣으면 합성 3구간 도로망에서 차단 구간을 우회한다",async t=>{
+  // UI 연결 회귀용 합성 도로망이다. 현장 도로망·AI 정확도·KPI 검증으로 사용하지 않는다.
+  const f=await setup(t);await f.change("mode","example");await f.click("location");await f.advance(2000);
+  const oldData=S.DATA;t.after(()=>{S.DATA=oldData;});
+  const directId=data.directions.find(item=>item.obstacle_target).road_segment_id;
+  const lat=data.destination.lat,lon=data.destination.lon,mx=111320*Math.cos(lat*Math.PI/180);
+  const point=(x,y=0)=>[lon+x/mx,lat+y/111320];
+  const edge=(id,coordinates,length)=>({type:"Feature",geometry:{type:"LineString",coordinates},
+    properties:{seg_uid:id,road_name:id,width_min_m:5,width_src:"synthetic",verdict:"clear",length_m:length}});
+  S.DATA={segRaw:[edge(directId,[point(0),point(100)],100),
+    edge("synthetic-detour-a",[point(0),point(50,50)],Math.sqrt(5000)),
+    edge("synthetic-detour-b",[point(50,50),point(100)],Math.sqrt(5000))]};
+  const from={c:point(0),roadC:point(0)},to={c:point(100),roadC:point(100)};
+  const route=()=>computeRouteChoices(from,to,{edgePolicy:widthEdgePolicy(2.5,{photoStore:f.store,
+    vehicleProfileId:data.catalog.vehicle_profiles[0].id})}).safe;
+  assert.equal(route().ok,true);assert.deepEqual(route().features.map(feature=>feature.properties.seg_uid),[directId]);
+  await f.click("obstacle");await f.advance(13000);await f.advance(2000);
+  const detour=route();assert.equal(detour.ok,true);
+  assert.deepEqual(detour.features.map(feature=>feature.properties.seg_uid),["synthetic-detour-a","synthetic-detour-b"]);
+  assert.equal(detour.features.some(feature=>feature.properties.seg_uid===directId),false);
+  assert.ok(detour.meters>100);
+});
+
+test("같은 예시 장면의 다음 회차는 새 원본 사진을 유지하면서 이전 분석 출처를 표시한다",async t=>{
+  const f=await setup(t);await f.change("mode","example");await f.click("location");await f.advance(2000);
+  const roadId=data.directions.find(item=>item.obstacle_target).road_segment_id;
+  const first=f.store.get(roadId).road;
+  assert.equal(first.analysisReused,false);assert.equal(first.capturePhotoId,first.analysisPhotoId);
+  await f.advance(13000);await f.advance(2000);
+  const next=f.store.get(roadId).road;
+  assert.equal(next.analysisReused,true);assert.notEqual(next.capturePhotoId,first.capturePhotoId);
+  assert.equal(next.analysisPhotoId,first.capturePhotoId);
+  assert.equal(next.road_status.analysis_result_id,first.road_status.analysis_result_id);
+  assert.ok(f.photoPackets.at(-1).photos.some(photo=>photo.photoId===next.capturePhotoId));
+  assert.match(f.find("items").textContent,/이전 분석 재사용/);
+  assert.ok(f.find("items").textContent.includes(`분석 원본 ${first.capturePhotoId}`));
+});
+
+test("서버 연결에서 시나리오·탭·분석 설정·차량 변경은 새 문맥을 만들고 이전 요청을 취소한다",async t=>{
+  const mutable=structuredClone(data);
+  mutable.catalog.analysis_configs.push({...mutable.catalog.analysis_configs[0],id:"config-alternative"});
+  mutable.catalog.vehicle_profiles.push({id:"vehicle-alternative",name:"두 번째 예시 차량",input_width_m:1.9});
+  const api=createCaptureExample(mutable);
+  const f=await setup(t,{dataset:"simulation",exampleData:mutable,read:api.request});
+  await f.change("scenario",mutable.scenario_id);
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
+  let previous=f.panel.getState().contextId;
+  for(const [field,value] of [["scenario","scenario-other"],["executor","tab-other"],["config","config-alternative"]]){
+    if(field==="scenario")mutable.scenario_id=value;
+    if(field==="executor")mutable.executor_tab_id=value;
+    await f.change(field,value);
+    assert.notEqual(f.panel.getState().contextId,previous,field);previous=f.panel.getState().contextId;
+  }
+  f.setVehicle("vehicle-alternative");await f.panel.refreshVehicle();await settle();
+  assert.notEqual(f.panel.getState().contextId,previous);
+  const posts=f.actualCalls.filter(call=>call.path==="/capture-requests" && call.method==="POST");
+  assert.equal(posts.length,5);assert.equal(new Set(posts.map(call=>call.body.context_id)).size,5);
+  assert.deepEqual(posts.at(-1).body,{...posts[0].body,context_id:posts.at(-1).body.context_id,
+    scenario_id:"scenario-other",executor_tab_id:"tab-other",config_id:"config-alternative",vehicle_profile_id:"vehicle-alternative"});
+  assert.equal(f.actualCalls.filter(call=>call.method==="PUT" && call.body.status==="cancelled").length,4);
+});
+
+test("페이지 일시 중단·재개는 새 문맥으로 시작하고 제거 뒤에는 요청하지 않는다",async t=>{
+  const f=await setup(t);await f.change("mode","example");await f.click("location");
+  const previous=f.panel.getState().contextId;f.panel.pause();await settle();
+  await f.panel.refreshVehicle();await f.panel.updateDestination(f.destinationCalls[0]);await settle();
+  assert.equal(f.panel.getState().contextId,null,"외부 차량·도로 알림은 일시 중단을 풀지 않는다");
+  assert.ok(["idle","disabled"].includes(f.panel.getState().status));
+  const packets=f.photoPackets.length;await f.advance(30000);
+  assert.equal(f.photoPackets.length,packets);
+  await f.panel.resume();await settle();assert.notEqual(f.panel.getState().contextId,previous);
+  f.panel.destroy();const after=f.photoPackets.length;
+  await f.advance(30000);assert.equal(f.photoPackets.length,after);
+  assert.equal(f.panel.element.isConnected,false);
+});

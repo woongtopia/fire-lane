@@ -231,7 +231,15 @@
   "nfa/nfa_target_building_jngj-dongmyeong_20260903.csv": {
    "sha256": "d85ec9f5b7fbdca363c3fb2a569aee5cca8d139169f54f00aee1b8f11f934394",
    "bytes": 4755
+  },
+  "eais/eais_bldgledger_dm_jngj-dongmyeong_20260906.json": {
+   "sha256": "82d938c21281441c166e4e8dcef539a983f603b6195d949281f3d5f05f93bd63",
+   "bytes": 3225676
+  },
+  "gjcity/gjcity_room_inventory_jngj-donggu_20260925.csv": {
+   "sha256": "c809cebd8ad87a04e2391638368e4afec8cf5adf43e384c9645b3269f9d782e4",
+   "bytes": 55288
   }
  },
- "at": "2026-09-03T22:22:01+09:00"
+ "at": "2026-10-29T10:48:51+09:00"
 }
