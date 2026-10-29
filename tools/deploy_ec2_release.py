@@ -42,10 +42,15 @@ SERVICE_COMMAND_SECONDS = 10
 SERVICE_HTTP_SECONDS = 5
 SERVICE_CHECK_ATTEMPTS = 3
 SERVICE_RETRY_SECONDS = 5
+COMMAND_CLEANUP_SECONDS = 5
 
 
 class DeployError(ValueError):
     """A deployment was refused or failed; never include secret command output."""
+
+
+class CommandCleanupFailed(DeployError):
+    """Do not run another command while the interrupted command may still run."""
 
 
 def emit(event, **fields):
@@ -61,13 +66,50 @@ def sha(data):
 
 def run_command(args, *, cwd=None, env=None, timeout=120):
     try:
-        result = subprocess.run(args, cwd=cwd, env=env, capture_output=True, timeout=timeout, check=False)
-    except (OSError, subprocess.TimeoutExpired) as error:
+        process = subprocess.Popen(
+            args, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, start_new_session=os.name == "posix",
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except OSError as error:
         raise DeployError("command_unavailable_or_timeout") from error
-    if result.returncode:
+    try:
+        stdout, _ = process.communicate(timeout=timeout)
+    except BaseException as error:
+        _stop_command(process)
+        if isinstance(error, (OSError, subprocess.TimeoutExpired)):
+            raise DeployError("command_unavailable_or_timeout") from None
+        raise
+    if process.returncode:
         # Compose errors can contain interpolated environment or secret values.
+        _stop_command(process)
         raise DeployError("command_failed")
-    return result.stdout
+    return stdout
+
+
+def _stop_command(process):
+    """Stop the CLI and Compose plugin before retry/rollback (model_health pattern).
+
+    This tool is sent to EC2 on its own, so it cannot import the API package.
+    Always signal the group, even if the direct CLI has already exited.
+    """
+    deadline = time.monotonic() + COMMAND_CLEANUP_SECONDS
+    try:
+        if os.name == "posix":
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        elif process.poll() is None:
+            subprocess.run(
+                ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                timeout=COMMAND_CLEANUP_SECONDS, check=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        process.communicate(timeout=max(0, deadline - time.monotonic()))
+    except BaseException:
+        raise CommandCleanupFailed("command_cleanup_failed_manual_recovery_required") from None
 
 
 def verified_members(package, commit):
@@ -213,6 +255,8 @@ def wait_for_service(config, checker=verify_service, attempts=SERVICE_CHECK_ATTE
         try:
             checker(config)
             return
+        except CommandCleanupFailed:
+            raise
         except (DeployError, OSError, ValueError, urllib.error.URLError):
             if attempt + 1 == attempts:
                 raise DeployError("service_verification_failed") from None
@@ -303,6 +347,9 @@ def deploy(package, commit, config, *, runner=run_command, checker=verify_servic
         atomic_json(state_path, updated)
         emit("dev_deploy", outcome="success", commit=commit)
         return updated
+    except CommandCleanupFailed:
+        emit("dev_deploy", outcome="cleanup_failed", commit=commit)
+        raise  # An overlapping rollback could be overwritten by the old command.
     except BaseException:
         if switched:
             environment["FIRELANE_API_AI_IMAGE"] = state["image"]

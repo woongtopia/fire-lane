@@ -174,7 +174,7 @@ def test_dispatch_encrypts_each_private_object_and_removes_exact_keys(inputs):
     assert "stage=$(mktemp -d /var/tmp/firelane-dev-deploy.XXXXXXXX)" in commands
     assert '--output-dir "$stage"' in commands
     assert "https://" not in commands and "Bearer" not in commands
-    assert parameters["executionTimeout"] == ["1500"]
+    assert parameters["executionTimeout"] == ["1560"]
 
 
 def test_failed_upload_attempt_is_also_cleaned_up(inputs):

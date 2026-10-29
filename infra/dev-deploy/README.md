@@ -6,14 +6,14 @@
 
 1. 같은 저장소·`dev` push·`contract.yml` 성공 기록을 확인한다. 수동 실행도 현재 dev의 성공한 검사만 선택한다.
 2. 현재 dev와 SHA가 달라진 오래된 실행은 건너뛴다. 배포 중 실행은 취소하지 않고 직렬 처리한다. 새 커밋이 생긴 뒤 다음 성공 이벤트가 최신 버전을 배포한다.
-3. `package_ec2_team.py`가 커밋 파일과 3D 생성 자료를 검증한다. `.env`·`.secrets`·모델·DB·Terraform·원천 대장은 묶지 않는다.
+3. `package_ec2_team.py`가 커밋 파일과 3D 생성 자료를 검증한다. 저장소 안의 건축물 대장 경로는 저장소 상대 경로로 기록하여 같은 커밋의 재패키징 결과를 같게 유지한다. 실패 후 재시도에서도 남아 있는 릴리스와 파일 바이트가 같아야 한다. `.env`·`.secrets`·모델·DB·Terraform·원천 대장은 묶지 않는다.
 4. GitHub OIDC로 기존 계정의 임시 권한을 받고 기존 비공개 S3 `deploy/dev/<sha>/<run-attempt>/`에 암호화한 파일만 잠시 둔다. EC2는 자신의 기존 역할로 받는다. 계정·버킷 소유자를 확인하며 장기 AWS 키·GitHub 토큰을 서버에 전달하지 않는다.
 5. 기존 Compose 프로젝트의 `api`·`edge`만 `--no-deps --no-build`로 교체한다. API 이미지 입력이 바뀌면 먼저 해당 SHA 이미지로 빌드한다. DB·인증서 볼륨, 모델, 기존 `.env`·`.secrets`는 보존한다.
 6. 마이그레이션 파일·`alembic.ini`가 달라지면 **서비스 교체 전에 중단**한다. `MASTER §12-8`의 백업·격리 복원 대조·수동 마이그레이션·권한 검사 후 기준 상태를 갱신하고 다시 실행한다. 무인 DB 변경은 지원하지 않는다.
 7. 기존 컨테이너 안에서 운영 `HealthService`·DB·S3·모델 probe를 재사용한다. API·DB·저장·모델은 ready여야 하며 기존 worker=unknown은 별도로 유지한다. API와 세 HTTPS 화면의 무인증 401, nginx 설정을 확인한다. 자동 검사에 쓸 원문 토큰·웹 비밀번호를 복사하지 않는다. 사용자 로그인 후 실제 화면·WebGL·사진 분석은 별도 검수다.
-8. 교체나 검증이 실패하면 이전 이미지·화면으로 복구하고 실행을 실패로 남긴다. 복구도 실패하면 `rollback_failed_manual_recovery_required`로 알린다. 기존 DB 구조를 자동 변경하지 않으므로 코드 복구와 DB 복원을 혼동하지 않는다.
+8. 교체나 검증이 실패하면 이전 이미지·화면으로 복구하고 실행을 실패로 남긴다. 시간 초과·중단 시 독립 실행한 CLI와 하위 Compose 프로세스 묶음을 먼저 종료하고 회수한다. 정리가 5초 안에 끝나지 않으면 `command_cleanup_failed_manual_recovery_required`로 중단하여 복구 명령이 기존 작업과 겹치지 않게 한다. 복구 자체도 실패하면 `rollback_failed_manual_recovery_required`로 알린다. 기존 DB 구조를 자동 변경하지 않으므로 코드 복구와 DB 복원을 혼동하지 않는다.
 
-복구 전에 SSM이 종료되지 않도록 전송·빌드·확인·교체·복구의 대기를 함께 제한한다. 구성별 최악 대기 합은 1,380초이고 SSM은 1,500초다. 상태 확인은 전체 60초 제한을 공유하며 최대 3회, 빌드는 최대 600초다. 시간 합과 SSM·Actions 상한의 여유는 회귀 검사에서 함께 대조한다.
+복구 전에 SSM이 종료되지 않도록 전송·빌드·확인·교체·복구의 대기를 함께 제한한다. 프로세스 정리 여유 60초를 포함한 구성별 최악 대기 합은 1,440초이고 SSM은 1,560초다. 상태 확인은 전체 60초 제한을 공유하며 최대 3회, 빌드는 최대 600초다. 시간 합과 SSM·Actions 상한의 여유는 회귀 검사에서 함께 대조한다.
 
 ## 최초 연결
 
@@ -76,5 +76,7 @@ gh workflow run ec2-dev.yml --ref dev --repo woongtopia/fire-lane
 uv run pytest tests/test_ec2_dev_workflow.py tests/test_deploy_ec2_release.py tests/test_dev_deploy_iam.py tests/test_package_ec2_team.py tests/test_ec2_team_site.py tests/test_api_compose_https.py -q
 node --test scene3d/cctv/capture-mode.test.mjs scene3d/integrated/cctv-capture.test.mjs scene3d/integrated/scenario-session.test.mjs
 ```
+
+Linux에서는 `test_child_process_stops_before_rollback`이 실제 부모·자식 프로세스를 띄워 시간 초과·중단 뒤 복구 전후에 자식의 지연 작업이 실행되지 않는지 확인한다. Windows에서는 해당 POSIX 검사가 건너뛰어진다. 패키징 검사는 실제 GIS 생성기를 거쳐 같은 커밋의 두 패키지 바이트를 비교하고 첫 모의 배포 실패 뒤 재시도가 성공하는지 확인한다.
 
 모의 실패·복구 검사는 실제 AWS 장애 복구를 대신하지 않는다. 실제 배포 SHA·Actions 실행·인증된 조회 근거는 이슈와 PR에 남긴다.

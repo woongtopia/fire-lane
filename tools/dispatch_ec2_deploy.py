@@ -23,7 +23,7 @@ from pathlib import Path
 WORKFLOW = ".github/workflows/contract.yml"
 FILES = ("source.tar.gz", "manifest.json", "SHA256SUMS", "deploy_ec2_release.py")
 SHA_PATTERN = r"[0-9a-f]{40}"
-POLL_SECONDS = 1600
+POLL_SECONDS = 1660
 
 
 class DispatchError(ValueError):
@@ -165,7 +165,7 @@ def dispatch(package_dir: Path, script: Path, commit: str, repository: str, regi
         result = call(region, "ssm", "send-command", "--instance-ids", instance,
                       "--document-name", "AWS-RunShellScript", "--timeout-seconds", "60",
                       "--parameters", json.dumps({"commands": commands,
-                                                  "executionTimeout": ["1500"]}))
+                                                  "executionTimeout": ["1560"]}))
         command_id = result["Command"]["CommandId"]
         deadline = clock() + POLL_SECONDS
         while clock() < deadline:

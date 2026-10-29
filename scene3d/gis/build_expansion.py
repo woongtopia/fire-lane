@@ -270,7 +270,12 @@ def build_expansion(repo: Path = REPO, scope_path: Path | None = None, building_
     points += [point for building in building_output for polygon in building["polygons"] for ring in polygon for point in ring]
     bounds = [min(p[0] for p in points), min(p[1] for p in points), max(p[0] for p in points), max(p[1] for p in points)]
     source_output = [copy.deepcopy(sources[role]) for role in (*INPUTS, "building_ledger")]
-    source_output[-1]["local_input_path"] = str(paths["building_ledger"])
+    ledger_input = paths["building_ledger"]
+    # Record the repository input, not the temporary checkout used to build it.
+    # Explicit external copies still retain their actual provenance path.
+    source_output[-1]["local_input_path"] = (
+        ledger_input.relative_to(repo).as_posix() if ledger_input.is_relative_to(repo) else str(ledger_input)
+    )
     scope_source = {
         "path": SCOPE_PATH if paths["scope"] == repo / SCOPE_PATH else str(paths["scope"]),
         "role": "expansion_scope", "sha256": before["scope"], "bytes": paths["scope"].stat().st_size,

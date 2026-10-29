@@ -7,8 +7,14 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import re
+import signal
+import subprocess
+import sys
 import tarfile
+import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -311,12 +317,132 @@ def test_release_path_with_linked_ancestor_is_refused(installation, monkeypatch)
     assert not runner.calls
 
 
-def test_run_command_does_not_expose_secret_stderr(monkeypatch, capsys):
-    monkeypatch.setattr(deployer.subprocess, "run", lambda *args, **kwargs:
-                        SimpleNamespace(returncode=1, stdout=b"secret-token", stderr=b"secret-token"))
+def test_run_command_does_not_expose_secret_stderr(capsys):
     with pytest.raises(deployer.DeployError, match=r"^command_failed$"):
-        deployer.run_command(["docker", "compose"])
-    assert "secret-token" not in capsys.readouterr().out
+        deployer.run_command([sys.executable, "-c",
+                              "import sys; print('secret-token'); sys.exit('secret-token')"])
+    captured = capsys.readouterr()
+    assert "secret-token" not in captured.out + captured.err
+
+
+@pytest.mark.skipif(os.name != "posix", reason="EC2 process groups require POSIX")
+@pytest.mark.parametrize("interruption", ["timeout", "sigterm", "keyboard"])
+def test_child_process_stops_before_rollback(installation, monkeypatch, interruption):
+    installed = installation
+    ready, changed = installed.tmp / "child-ready", installed.tmp / "child-changed"
+    child = (
+        "import os,signal,time; from pathlib import Path; "
+        "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+        f"Path({str(ready)!r}).write_text(str(os.getpid())); "
+        f"time.sleep(0.6); Path({str(changed)!r}).touch()"
+    )
+    parent = "import subprocess,sys; subprocess.Popen([sys.executable,'-c',sys.argv[1]]).wait()"
+    original_popen = subprocess.Popen
+    processes = []
+
+    def popen(*args, **kwargs):
+        process = original_popen(*args, **kwargs)
+        processes.append(process)
+        communicate = process.communicate
+        first = True
+
+        def interrupt_after_child_starts(*args, **kwargs):
+            nonlocal first
+            if first:
+                first = False
+                deadline = time.monotonic() + 5
+                while not ready.exists() and time.monotonic() < deadline:
+                    threading.Event().wait(0.01)
+                assert ready.exists(), "The real child must start before testing interruption"
+                if interruption == "sigterm":
+                    raise deployer.DeployError("interrupted")  # main's SIGTERM handler
+                if interruption == "keyboard":
+                    raise KeyboardInterrupt
+                kwargs["timeout"] = 0.05
+            return communicate(*args, **kwargs)
+
+        process.communicate = interrupt_after_child_starts
+        return process
+
+    monkeypatch.setattr(subprocess, "Popen", popen)
+    runner = Runner()
+    rollback_started = []
+
+    def run(args, **kwargs):
+        if "up" in args and NEW in str(kwargs.get("cwd")):
+            return deployer.run_command([sys.executable, "-c", parent, child], timeout=5)
+        if "up" in args:
+            assert processes[0].poll() is not None
+            assert not changed.exists(), "The timed-out plugin acted before rollback"
+            rollback_started.append(True)
+        return runner(args, **kwargs)
+
+    expected = KeyboardInterrupt if interruption == "keyboard" else deployer.DeployError
+    try:
+        package = write_package(installed.tmp / "package")
+        with pytest.raises(expected):
+            deployer.deploy(package, NEW, installed.config, runner=run, checker=lambda _: None)
+        assert rollback_started == [True]
+        threading.Event().wait(0.8)
+        assert not changed.exists(), "The timed-out plugin acted after rollback"
+        assert json.loads(installed.state_file.read_bytes()) == installed.state
+    finally:
+        # Also clean up when this regression is run against the old implementation.
+        for process in processes:
+            if process.poll() is None:
+                process.kill()
+            process.wait(timeout=5)
+        if ready.exists():
+            try:
+                os.kill(int(ready.read_text()), signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+
+def test_cleanup_failure_does_not_start_overlapping_rollback(installation):
+    installed = installation
+    runner = Runner()
+
+    def run(args, **kwargs):
+        runner(args, **kwargs)
+        if "up" in args:
+            raise deployer.CommandCleanupFailed("command_cleanup_failed_manual_recovery_required")
+        return b"existing-db-container\n"
+
+    package = write_package(installed.tmp / "package")
+    with pytest.raises(deployer.CommandCleanupFailed):
+        deployer.deploy(package, NEW, installed.config, runner=run, checker=lambda _: None)
+    assert len([args for args, _, _ in runner.calls if "up" in args]) == 1
+    assert json.loads(installed.state_file.read_bytes()) == installed.state
+
+
+def test_cleanup_failure_does_not_retry_service_check():
+    calls = []
+
+    def check(_):
+        calls.append(True)
+        raise deployer.CommandCleanupFailed("command_cleanup_failed_manual_recovery_required")
+
+    with pytest.raises(deployer.CommandCleanupFailed):
+        deployer.wait_for_service({}, check)
+    assert calls == [True]
+
+
+def test_cleanup_wait_has_deadline(monkeypatch):
+    process = SimpleNamespace(pid=123, poll=lambda: 0)
+    timeouts = []
+
+    def communicate(*, timeout):
+        timeouts.append(timeout)
+        raise subprocess.TimeoutExpired("test-child", timeout)
+
+    process.communicate = communicate
+    if os.name == "posix":
+        monkeypatch.setattr(os, "killpg", lambda *_: None)
+    with pytest.raises(deployer.CommandCleanupFailed):
+        deployer._stop_command(process)
+    assert len(timeouts) == 1
+    assert 0 <= timeouts[0] <= deployer.COMMAND_CLEANUP_SECONDS
 
 
 @pytest.fixture
@@ -445,6 +571,9 @@ def test_transfer_build_check_and_rollback_budget_fits_remote_and_workflow_timeo
                   + deployer.CONTAINER_LOOKUP_SECONDS + deployer.COMPOSE_CONFIG_SECONDS
                   + deployer.IMAGE_BUILD_SECONDS + deployer.SERVICE_CHECK_SECONDS
                   + 2 * deployer.COMPOSE_SWITCH_SECONDS + 2 * retry_checks)
+    # lookup/config/build + precheck + switch/rollback + both sets of health retries.
+    cleanup_commands = 3 + 1 + 2 + 2 * deployer.SERVICE_CHECK_ATTEMPTS
+    worst_case += cleanup_commands * deployer.COMMAND_CLEANUP_SECONDS
     assert worst_case + 100 <= remote_seconds, "SSM must leave time for rollback plus file I/O reserve"
     assert remote_seconds + 60 <= poll_seconds, "Dispatcher must not cancel while SSM can still roll back"
     assert poll_seconds + 300 <= workflow_seconds, "Workflow needs runner setup/upload/cleanup reserve"

@@ -336,6 +336,78 @@ def test_repeated_package_has_stable_artifact_fingerprints(source, tmp_path):
     assert {item["path"] for item in first["artifacts"]} == set(OUTPUT_NAMES)
 
 
+def test_real_scene_generators_repackage_identically_and_retry_failed_release(source, tmp_path, monkeypatch):
+    import deploy_ec2_release as deployer
+
+    repo, _ = source
+    actual = Path(__file__).resolve().parents[1]
+    # Exercise the shipped generators and reviewed GIS bytes, not PREPARE_HELPER.
+    # Only the Docker/EC2 operations below are synthetic; no service is started.
+    real_files = {
+        "tools/prepare_scene3d.py", "scene3d/gis/build_expansion.py",
+        "scene3d/gis/build_scene.py", "scene3d/gis/building_heights.py",
+        "scene3d/cctv/build_cameras.py", "scene3d/cctv/build_camera_expansion.py",
+        "scene3d/gis/generated/site.json", "scene3d/gis/expansion-scope.json",
+        "scene3d/cctv/generated/cameras.json", "scene3d/data/building_ledger.csv",
+        "data/processed/segments.geojson", "web/data/segments.geojson",
+        "web/data/buildings.geojson", "web/data/poi.geojson", "web/data/cctv.geojson",
+        *deployer.COMPOSE_FILES, *deployer.AI_SHARED_JS,
+    }
+    for relative in real_files:
+        _write(repo, relative, (actual / relative).read_bytes())
+    commit = _commit(repo)
+    first = package(repo, commit, tmp_path / "first-real")
+    second = package(repo, commit, tmp_path / "second-real")
+    first_path, second_path = Path(first["output_dir"]), Path(second["output_dir"])
+
+    assert first["artifacts"] == second["artifacts"]
+    for name in OUTPUT_NAMES:
+        assert (first_path / name).read_bytes() == (second_path / name).read_bytes(), name
+    with tarfile.open(first_path / "source.tar.gz", "r:gz") as archive:
+        expansion_bytes = archive.extractfile(GENERATED[0]).read()
+        expansion = json.loads(expansion_bytes)
+        cameras = json.loads(archive.extractfile(GENERATED[1]).read())
+    ledger = next(item for item in expansion["sources"] if item["role"] == "building_ledger")
+    assert ledger["local_input_path"] == "scene3d/data/building_ledger.csv"
+    assert cameras["gis_expansion_sha256"] == hashlib.sha256(expansion_bytes).hexdigest()
+    assert len(expansion["roads"]) == len(json.loads((actual / "data/processed/segments.geojson").read_bytes())["features"])
+
+    release_root = tmp_path / "releases"
+    old_commit = "a" * 40
+    previous = release_root / old_commit / "code"
+    for name, data in deployer.verified_members(first_path, commit).items():
+        _write(previous, name, data)
+    _write(previous, "web/index.html", "previous page\n")
+    _write(tmp_path, "configuration/.env", "COMPOSE_PROJECT_NAME=package-retry-test\n")
+    (tmp_path / "configuration/.secrets").mkdir()
+    state_path = tmp_path / "state.json"
+    old_state = {"commit": old_commit, "release": str(previous), "image": "test:previous"}
+    state_path.write_text(json.dumps(old_state), encoding="utf-8")
+    config = {"release_root": str(release_root), "state_file": str(state_path),
+              "env_file": str(tmp_path / "configuration/.env"),
+              "secrets_dir": str(tmp_path / "configuration/.secrets"), "project": "package-retry-test"}
+    # Configuration links need Windows privileges. Skip creating just those
+    # links; package extraction and existing-release validation remain real.
+    monkeypatch.setattr(Path, "symlink_to", lambda *args, **kwargs: None)
+    switches = []
+
+    def runner(args, *, cwd=None, env=None, timeout=120):
+        if args[:2] == ["docker", "ps"]:
+            return b"existing-db\n"
+        if "up" in args:
+            switches.append(cwd)
+            if cwd != previous and len(switches) == 1:
+                raise deployer.DeployError("synthetic_switch_failure")
+        return b""
+
+    with pytest.raises(deployer.DeployError, match="synthetic_switch_failure"):
+        deployer.deploy(first_path, commit, config, runner=runner, checker=lambda _: None)
+    assert json.loads(state_path.read_bytes()) == old_state
+    result = deployer.deploy(second_path, commit, config, runner=runner, checker=lambda _: None)
+    assert result["commit"] == commit
+    assert switches == [release_root / commit / "code", previous, release_root / commit / "code"]
+
+
 def test_new_docker_copy_of_excluded_configuration_is_refused(source, tmp_path):
     repo, _ = source
     dockerfile = repo / "infra/api/Dockerfile"
