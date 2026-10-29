@@ -2,8 +2,9 @@
    ────────────────────────────────────────────────────────────
    ★ Android Material 3 TimePicker 의 다이얼 모양을 본뜬 24시간 선택기다
      (2026-10-27 사용자 요청). 외부 라이브러리 없이 SVG 하나로 그린다.
-     위: 「HH : MM」 표시(누르면 시/분 선택 전환) · 가운데: 다이얼
-     · 아래: 취소 / 확인.
+     위: 취소 / 확인 (2026-10-27 사용자 요청 — 「발생 시간」 줄과 시:분 표시
+     사이, 가운데 정렬) · 그 아래: 「HH : MM」 표시(누르면 시/분 선택 전환)
+     · 맨 아래: 다이얼.
    ★ 시 다이얼은 24시간 두 겹이다 — 바깥 고리 1~12, 안쪽 고리 13~23·00.
      분 다이얼은 5분 눈금을 보이고 끌면 1분 단위로 맞춘다.
    ★ 시를 고르면 자동으로 분 선택으로 넘어간다(Material 과 같다).
@@ -45,16 +46,16 @@ export function createTimeDial({ hours = 0, minutes = 0, onConfirm = () => {}, o
   const root = document.createElement("div");
   root.className = "time-dial";
   root.innerHTML = `
+    <div class="time-dial-actions">
+      <button type="button" data-act="dial-cancel">취소</button>
+      <button type="button" class="primary" data-act="dial-ok">확인</button>
+    </div>
     <div class="time-dial-head" role="group" aria-label="선택한 시각">
       <button type="button" class="time-dial-h" data-act="dial-mode" data-mode="hour" aria-label="시 선택"></button>
       <span class="time-dial-colon">:</span>
       <button type="button" class="time-dial-m" data-act="dial-mode" data-mode="minute" aria-label="분 선택"></button>
     </div>
-    <div class="time-dial-face"></div>
-    <div class="time-dial-foot">
-      <button type="button" data-act="dial-cancel">취소</button>
-      <button type="button" class="primary" data-act="dial-ok">확인</button>
-    </div>`;
+    <div class="time-dial-face"></div>`;
   const face = root.querySelector(".time-dial-face");
   const svg = svgEl("svg", { viewBox:`0 0 ${SIZE} ${SIZE}`, role:"application",
     "aria-label":"시계 다이얼 · 숫자를 누르거나 끌어서 고릅니다" });

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import {createRoadWidths, roadWidthTooltipHTML, stopRoadWidthsOnPageHide} from "../web/js/demo/road-widths.js";
+import {createSharedPhotoWidths} from "../web/js/demo/shared-photo-widths.js";
 
 const snapshot = (roads = [], running = false) => ({schema:"firelane.road-widths.v2", running, roads});
 const observation = (extra = {}) => {
@@ -99,6 +100,85 @@ test("중지하면 진행 요청을 취소하고 늦은 응답을 반영하지 �
   const pending=store.start(); store.stop(); assert.equal(signal.aborted,true);
   complete(response(snapshot([road()]))); await pending;
   assert.equal(store.get("road-43").road,null); assert.equal(notices,1); assert.equal(timer.timers.size,0);
+});
+
+test("로컬 조회 일시 중단은 스냅샷을 보존하고 재개는 GET만 실행하며 영구 종료는 재개하지 않는다",async()=>{
+  const timer=clock(),calls=[];
+  const store=createRoadWidths({...timer,idlePollMs:15000,fetchImpl:async(_url,options)=>{
+    calls.push(options);return response(snapshot([road()]));
+  }});
+  await store.start();const before=store.get("road-43");
+  assert.equal(timer.timers.size,1);
+  store.pause();assert.equal(timer.timers.size,0);assert.deepEqual(store.get("road-43"),before);
+  await store.start();assert.equal(calls.length,1,"start는 일시 중단을 풀지 않는다");
+  await store.resume();assert.equal(calls.length,2);assert.equal(timer.timers.size,1);
+  await store.resume();assert.equal(calls.length,2,"중복 resume는 조회를 겹치지 않는다");
+  await timer.tick(15000);assert.equal(calls.length,3);
+  assert.ok(calls.every(call=>call.method==="GET"));
+  store.stop();await store.resume();assert.equal(calls.length,3);assert.equal(timer.timers.size,0);
+});
+
+test("중단한 로컬 요청의 늦은 성공·실패는 재개한 결과나 타이머·알림을 덮지 않는다",async()=>{
+  for(const fail of [false,true]){
+    const timer=clock(),calls=[];let finish,notices=0;
+    const store=createRoadWidths({...timer,idlePollMs:15000,fetchImpl:async(_url,options)=>{
+      calls.push(options);
+      if(calls.length===1)return new Promise((resolve,reject)=>{finish=()=>fail ? reject(new Error("late failure"))
+        : resolve(response(snapshot([road({status:"pending"})])));});
+      return response(snapshot([road({label:"resumed"})]));
+    }});
+    store.subscribe(()=>notices++);
+    const pending=store.start();store.pause();
+    assert.equal(calls[0].signal.aborted,true);assert.equal(timer.timers.size,0);
+    await store.resume();const count=notices;
+    finish();await pending;
+    assert.equal(store.get("road-43").road.label,"resumed");assert.equal(store.get("road-43").connection,"online");
+    assert.equal(notices,count);assert.equal(timer.timers.size,1);
+    assert.deepEqual(calls.map(call=>call.method),["GET","GET"],"늦은 pending 응답으로 분석 POST를 시작하지 않는다");
+    store.pause();assert.equal(timer.timers.size,0,"이전 finally가 새 timer 참조를 지우지 않는다");store.stop();
+  }
+});
+
+test("처음부터 일시 중단한 로컬 조회는 명시적 재개 전까지 시작하지 않는다",async()=>{
+  const timer=clock();let calls=0;
+  const store=createRoadWidths({...timer,idlePollMs:15000,fetchImpl:async()=>{calls++;return response(snapshot());}});
+  store.pause();await store.start();assert.equal(calls,0);assert.equal(timer.timers.size,0);
+  await store.resume();assert.equal(calls,1);assert.equal(timer.timers.size,1);store.stop();
+});
+
+test("공유 저장소의 중단·예시 1회 조회는 실제 로컬 반복을 멈추고 일반 재개에서만 복원한다",async()=>{
+  const timer=clock(),baseCalls=[],sharedCalls=[];
+  const base=createRoadWidths({...timer,idlePollMs:15000,fetchImpl:async(url,options)=>{
+    baseCalls.push({url,...options});return response(snapshot([road()]));
+  }});
+  const browser={...snapshot(),photo_storage:"browser"};
+  const store=createSharedPhotoWidths({...timer,base,request:async(path,options)=>{sharedCalls.push({path,...options});return browser;}});
+  await store.start();assert.equal(baseCalls.length,1);assert.equal(timer.timers.size,2);
+  store.pauseShared();assert.equal(timer.timers.size,0);
+  await store.refreshShared({once:true});assert.equal(baseCalls.length,1);assert.equal(timer.timers.size,0);
+  const vehicle={id:store.getVehicleSelection().id,input_width_m:2.5},exampleCalls=[];
+  store.setCaptureScope({contextId:"context-example",requestId:"round-example",vehicleProfileId:vehicle.id,
+    configId:"config-example",dataset:"simulation",request:async path=>{
+      exampleCalls.push(path);return path==="/catalog" ? {dataset_id:"simulation",vehicle_profiles:[vehicle]} : {items:[],next_cursor:null};
+    }});
+  await store.refreshShared({once:true});
+  assert.deepEqual(exampleCalls,["/catalog","/roads/status"]);assert.equal(baseCalls.length,1);assert.equal(timer.timers.size,0);
+  store.setCaptureScope(null);await store.refreshShared({once:true});
+  assert.equal(baseCalls.length,1);assert.equal(timer.timers.size,0,"예시 해제 뒤 1회 조회도 로컬 반복을 재개하지 않는다");
+  await store.resumeShared();assert.equal(baseCalls.length,2);assert.equal(timer.timers.size,2);
+  assert.ok(baseCalls.every(call=>call.method==="GET"));
+  store.stop();assert.equal(timer.timers.size,0);
+});
+
+test("실제 공통 응답으로 바뀌면 이미 시작한 로컬 도로 반복은 남기지 않는다",async()=>{
+  const timer=clock();let common=false,baseCalls=0;
+  const base=createRoadWidths({...timer,idlePollMs:15000,fetchImpl:async()=>{baseCalls++;return response(snapshot());}});
+  const store=createSharedPhotoWidths({...timer,base,request:async path=>!common ? {...snapshot(),photo_storage:"browser"}
+    : path==="/catalog" ? {dataset_id:"real",vehicle_profiles:[{id:store.getVehicleSelection().id,input_width_m:2.5}]}
+    : {items:[],next_cursor:null}});
+  await store.start();assert.equal(baseCalls,1);assert.equal(timer.timers.size,2);
+  common=true;await store.refreshShared();assert.equal(timer.timers.size,1,"공통 조회 예약만 남는다");
+  await timer.tick(15000);assert.equal(baseCalls,1);store.stop();
 });
 
 test("응답 없는 요청을 timeout으로 중단한다", async () => {

@@ -94,6 +94,12 @@ uv run fire-lane --only publish
 | `csv_table_multi` | 좌표 없는 표 여러 판. 이어붙인다. 컬럼이 다르면 FAIL · `_src` 에 원본 파일명 |
 | `raw_only` | 읽지 않는다. 존재만 기록(SKIP) |
 
+`prep`도 `raw_only`는 정규화하지 않는다. 건축물대장 JSON처럼 보관·대조만
+하는 텍스트는 raw에 보존한다. 공통 ingest의 표로 편입할 때는 해당 형식의
+핸들러와 구조 검사를 연결한 뒤 kind를 변경한다. 건물명 보충처럼 별도 조회기가
+직접 읽는 경우에는 feeds와 자체 구조·주소 검사를 명시한다.
+정규명 `.json`의 landing → raw 반입은 지원한다.
+
 **새 형식이면 핸들러를 먼저 추가하고 대장을 쓴다.** 목록 밖의 `kind` 는
 `unknown kind` 로 FAIL 한다.
 

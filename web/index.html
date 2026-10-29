@@ -61,8 +61,9 @@
   <div id="od"></div>
 
   <!-- 기준 차량. 화면설계서 FRLN_DISP_02 의 관제 화면판이다.
-       ★ 설계 원칙 5 — 기준 차량을 항상 밝힌다. 기준을 안 밝힌 수치는 뜻을
-         잃는다. 그래서 접는 메뉴가 아니라 패널 상단에 상시 노출한다.
+       ★ 설계 원칙 5 — 기준 차량을 항상 밝힌다. 차종 선택은 상시 노출하고
+         선택 차량의 전폭·통과선·근거는 아래 폭 비교 패널의 기준 줄이 보여 준다
+         (제원표는 2026-10-28 화면에서 뺐다, DECISIONS §364).
        차종 선택은 js/ui/vehicle.js가, 폭·AI·사람 판단 반영은
          js/ui/map-assessment.js가 담당한다. 원자료 판정은 보존한다. -->
   <h2>기준 차량</h2>
@@ -91,14 +92,6 @@
     마커는 실제 형상 비율로 세웠고 크기는 2~3배 과장했습니다.
     실물 치수(소화전 0.9m)로는 화면에서 보이지 않습니다.
     CCTV 아이콘은 항상 표시하고 출동 모드에서는 소화전도 표시합니다.</div>
-
-  <h2>원자료 산출</h2>
-  <div class="stat"><span>세그먼트</span><b id="s-seg">–</b></div>
-  <div class="stat"><span>건물</span><b id="s-bld">–</b></div>
-  <div class="stat"><span>소화전(동명동/전체)</span><b id="s-hyd">–</b></div>
-  <div class="stat"><span>상가(지상 1층)</span><b id="s-poi">–</b></div>
-  <div class="stat"><span>CCTV 지점/카메라</span><b id="s-cctv">–</b></div>
-  <div class="stat"><span>영상판정 가능</span><b id="s-cv">–</b></div>
 </aside>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>

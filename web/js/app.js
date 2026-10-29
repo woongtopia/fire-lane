@@ -35,7 +35,6 @@ import { bindTooltip } from "./ui/tooltip.js";
 import { initOD as initDefaultOD } from "./ui/od.js";
 import { initRoute } from "./ui/route.js";
 import { buildVerdictLegend } from "./ui/legend.js";
-import { renderStats } from "./ui/stats.js";
 import { syncCctv } from "./ui/theme.js";
 import { buildToggleRows, bindToggles } from "./ui/toggles.js";
 import { initClock } from "./ui/clock.js";
@@ -51,6 +50,7 @@ export async function startMap({initOD=initDefaultOD, onMapReady=()=>{}, onMarke
     CONFIG.markers.map(m => m.data).filter(Boolean).map(k => [k, D[k]])));
   /* 검색 색인용 원본. 새 파일을 받지 않고 이미 읽은 것을 그대로 쓴다. */
   S.DATA.poiRaw = D.poi.features;
+  S.DATA.tenantRaw = D.buildingInfo?.tenants.features ?? null;
   S.DATA.bldRaw = D.buildings.features;
   S.DATA.segRaw = D.segments.features;
   S.DATA.apartments = apartments;
@@ -90,8 +90,6 @@ export async function startMap({initOD=initDefaultOD, onMapReady=()=>{}, onMarke
     initOD();
 
     buildVerdictLegend(D.segments);
-    renderStats({seg:D.segments, bld:D.buildings, hyd:D.hyd,
-                 cctv:D.cctv, poi:D.poi});
 
     addPhotoRoadHighlight(map);
     onMapReady(D);

@@ -25,19 +25,19 @@
      갱신한다(발표 화면은 제거했다). 원자료 verdict는 보존한다.
      통과선은 width-policy.js의 전폭 + 단회 차감량이다.
 
-   ★ 설계 원칙 5 — "기준 차량을 항상 밝힌다. 기준을 안 밝힌 수치는 뜻을
-     잃는다." 그래서 선택 결과를 접었다 펴는 곳에 숨기지 않고 패널에
-     상시 노출한다.
+   ★ 설계 원칙 5 — "기준 차량을 항상 밝힌다." 선택 차량의 전폭·통과선·근거는
+     폭 비교 패널(vehicle-assessment.js)의 기준 줄이 상시 보여 준다. 이 모듈이
+     그리던 제원표(보유·전폭·통과선·근거·회전반경)와 출처 줄은 2026-10-28
+     사용자 요청으로 화면에서 뺐다(DECISIONS §364). 값은 S.vehicle 에 그대로
+     있고, 보유 대수 출처(공공누리 4유형 표기)는 차종 선택의 title 로 남긴다.
 
-   ★ match 를 화면에 그대로 띄운다. 제원표 항목과 보유 차종이 다른 축으로
-     분류돼 있는 경우가 있어서다(굴절형 사다리차). 회전반경은 7.3 과 11.9
-     사이가 세 배 차이 나는 자리라, 추정을 확정처럼 보이게 하면 그게 곧
-     사고다. 인터뷰(2026-08-24)에서 "물탱크차는 커서 못 들어갈 때가 있다"는
-     말이 나왔는데 실제 원인도 폭이 아니라 회전반경이었다.
+   ★ 회전반경은 7.3 과 11.9 사이가 세 배 차이 나는 자리라, 추정을 확정처럼
+     보이게 하면 그게 곧 사고다. 인터뷰(2026-08-24)에서 "물탱크차는 커서 못
+     들어갈 때가 있다"는 말이 나왔는데 실제 원인도 폭이 아니라 회전반경이었다.
+     S.vehicle.turn 은 대장이 검증했을 때만 값이 있다.
 
-   ★ 제원표를 못 받아도 화면은 뜬다. fetch 가 실패하면 대수와 배치만
-     보여주고 치수 자리에 "제원 미확인"을 넣는다. 지도가 통째로 안 뜨는
-     것보다 낫고, 무엇이 없는지가 화면에 남는다.
+   ★ 제원표를 못 받아도 화면은 뜬다. fetch 가 실패하면 전폭이 null 로 남고
+     폭 비교 패널이 "전폭 미확인"을 띄운다.
 
    ★ S.vehicle 을 state.js 에 선언하지 않고 여기서 얹는다.
      state.js 는 GIS 쪽 파일 계통이라 UI 사정으로 건드리지 않는다.
@@ -48,14 +48,9 @@ import { S } from "../state.js";
 
 /* profiles.json 은 mm 단위다(파일 머리의 "units":"mm"). 화면은 m 로 쓴다. */
 const mm2m = v => (v == null ? null : v / 1000);
-/* 근거 줄은 발행물의 문자열(등록번호 등)을 그대로 싣는다. innerHTML 에 넣으므로 escape 한다. */
+/* select 의 title 에 넣는 출처 문자열. 속성값이므로 escape 한다. */
 const escHtml = s => String(s ?? "").replace(/[&<>"]/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-
-/* 등급 색. 판정 4색과 겹치지 않게 고른다 —
-   차량 등급은 구간 판정이 아니므로 같은 색을 쓰면 오독된다. */
-const GRADE_CLASS = { "여유":"g-ok", "주의":"g-warn", "미판정":"g-none" };
-const MATCH_CLASS = { "확정":"m-fix", "추정":"m-guess", "없음":"m-none" };
 
 let PROFILES = null;   // id → profile. fetch 실패 시 null 로 남는다
 let CARDS = null;      // 등록번호 → 관리카드. fetch 실패 시 null 로 남는다
@@ -78,7 +73,7 @@ let SPEC = null;
 const turnTrusted = () => SPEC?.turn_radius_verified === true;
 
 /* #veh 컨테이너. 안쪽 요소는 전부 여기서 찾는다.
-   ★ document.getElementById 로 찾지 않는다. 안쪽 요소(select · 요약 카드)는
+   ★ document.getElementById 로 찾지 않는다. 안쪽 요소(select)는
      이 모듈이 실행 중에 만드는 것이라 index.html 에 없다.
      tests/test_contract.py::test_web_dom_refs_exist 가 "js 가 참조하는 id 는
      index.html 에 전부 있어야 한다"를 검사하므로 전역 id 조회를 쓰면 걸린다.
@@ -143,32 +138,6 @@ export const turnOf = entry => {
   return pr ? mm2m(pr.turningRadius) : null;
 };
 
-function rowsFor(entry){
-  const wi = widthInfo(entry);
-  const w  = wi.width;
-  const t  = turnOf(entry);
-  const pl = passLine(w);
-  const dash = "—";
-  /* 아우트리거는 전폭과 다른 축이라 별도 줄로 낸다. 같은 dl 안에 있지만
-     "들어갈 수 있나"가 아니라 "세울 수 있나"를 묻는 값이다. */
-  const out = entry.outrigger == null ? "" :
-    `<dt title="붐을 세우려면 좌우로 받침대를 펴야 한다. 그때 필요한 폭이며 전폭과 다른 값이다">아우트리거</dt>
-     <dd>${entry.outrigger.toFixed(1)} m 이상</dd>`;
-  return `
-    <dl>
-      <dt>보유</dt><dd>${entry.count}대 · ${entry.at}</dd>
-      <dt>전폭</dt><dd>${w == null ? dash : w.toFixed(3) + " m"}</dd>
-      <dt>통과선</dt><dd>${pl == null ? dash : pl.toFixed(2) + " m"}</dd>
-      <dt title="전폭이 어디서 왔는가. 관리카드면 묶음 안 최대 등록 전폭이고, 대표 제원이면 차종 규격 상한이다">전폭 근거</dt>
-      <dd class="veh-basis ${wi.source === "card" ? "b-card" : "b-profile"}">${escHtml(wi.basis)}</dd>
-      ${out}
-      <dt>최소회전반경</dt><dd>${t == null ? dash : t.toFixed(2) + " m"}
-        ${t == null && !turnTrusted()
-          ? `<i class="veh-grade g-none" title="대장(sources.yaml)의 turn_radius_verified 가 false 다. 판정도 이 값으로 막지 않는다 — DECISIONS 81">실측 전</i>`
-          : `<i class="veh-grade ${GRADE_CLASS[entry.grade] || "g-none"}">${entry.grade}</i>`}</dd>
-    </dl>`;
-}
-
 /* 묶음 순서대로 [묶음명, 항목들] 을 낸다.
    ★ fleetGroups 에 없는 group 은 버리지 않고 맨 뒤 "그 외"로 모은다.
      목록에 차를 추가하고 group 을 안 적으면 조용히 사라지는 것이 제일 나쁘다. */
@@ -204,16 +173,6 @@ export function setVehicle(id){
 
   const sel = HOST && HOST.querySelector("select");
   if (sel && sel.value !== e.id) sel.value = e.id;
-
-  const sum = HOST && HOST.querySelector(".veh-sum");
-  const warn = !PROFILES
-    ? `<div class="veh-warn">제원 미확인 — profiles.json 을 못 읽었다</div>`
-    : e.match === "확정" ? ""
-    : `<div class="veh-warn"><b>제원 ${e.match}</b>${e.note ? " · " + e.note : ""}</div>`;
-  if(sum) sum.innerHTML =
-    `<div class="veh-name">${e.label}
-       <i class="veh-match ${MATCH_CLASS[e.match] || "m-none"}">${e.match}</i></div>
-     ${rowsFor(e)}${warn}`;
   vehicleListeners.forEach(listener => listener(S.vehicle));
 }
 
@@ -229,19 +188,18 @@ export async function initVehicleSelect(){
      판정 범례보다 넓은 자리를 차지했다. 차량 선택은 한 번 고르고 마는 값이라
      상시 펼쳐 둘 이유가 없다 — 고른 결과만 아래 요약에 남으면 된다.
    ★ 네이티브 <select> 를 쓴다. optgroup 을 직접 만든 목록으로 흉내 내면
-     키보드 이동·모바일 휠 선택을 전부 다시 짜야 한다. */
+     키보드 이동·모바일 휠 선택을 전부 다시 짜야 한다.
+   ★ 보유 대수 출처(CONFIG.fleetSource)는 공공누리 4유형이라 표기가 의무다.
+     출처 줄을 화면에서 뺀 뒤(2026-10-28) select 의 title 로 남긴다. */
   host.innerHTML =
     `<div class="veh-pick">
-       <select aria-label="기준 차량 선택">
+       <select aria-label="기준 차량 선택" title="${escHtml(CONFIG.fleetSource || "")}">
          ${grouped(list).map(([g, xs]) =>
            `<optgroup label="${g}">${xs.map(e =>
              `<option value="${e.id}">${e.label} · ${e.count}대</option>`
            ).join("")}</optgroup>`).join("")}
        </select>
-     </div>
-     <div class="veh-sum"></div>
-     <div class="veh-note">${CONFIG.turnNote || ""}</div>
-     <div class="veh-src">${CONFIG.fleetSource || ""}</div>`;
+     </div>`;
 
   host.querySelector("select")
       ?.addEventListener("change", ev => setVehicle(ev.target.value));
