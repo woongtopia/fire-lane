@@ -118,7 +118,7 @@ class PhotoAnalysisService:
         # so a waiter sees the preceding admission before checking the shared limit.
         tx.execute(sql.SQL("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"),
                    (f"firelane:photo-analysis-admission:{tx.context.dataset_id}",))
-        # One run judges every registered team vehicle loaded for this road (DECISIONS §369).
+        # One run judges every registered team vehicle loaded for this road (DECISIONS §373).
         # Lock their status rows in vehicle-id order; _finish locks them in the same order.
         states = tx.execute(sql.SQL("""SELECT s.vehicle_profile_id, s.version,
             s.latest_input_sequence, v.input_width_m FROM {} s JOIN {} v
@@ -331,7 +331,7 @@ class PhotoAnalysisService:
                 (config_id,)).fetchone()
             if config is None:
                 raise RuntimeError("An accepted job lost its policy")
-            # The requested vehicle plus the team vehicles accepted with it (DECISIONS §369).
+            # The requested vehicle plus the team vehicles accepted with it (DECISIONS §373).
             # Jobs accepted before that change have no extra rows and judge one vehicle.
             inputs = {vehicle_id: (sequence, base_version)} | {
                 row[0]: (row[1], row[2]) for row in tx.execute(sql.SQL("""SELECT

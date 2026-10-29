@@ -204,7 +204,7 @@ def road_table_checks(role_name: str, schema: str) -> list[tuple]:
 
 
 def analysis_table_checks(role_name: str, schema: str) -> list[tuple]:
-    """분석 설정·작업·결과·함께 판정 차량 표(#328·§369)의 INSERT와 열 단위 UPDATE를 빈 결과 집합으로 검증한다."""
+    """분석 설정·작업·결과·함께 판정 차량 표(#328·§373)의 INSERT와 열 단위 UPDATE를 빈 결과 집합으로 검증한다."""
     checks: list[tuple] = []
     is_api = role_name == API_ROLE
     for name in ANALYSIS_TABLES:
@@ -338,7 +338,7 @@ ROAD_STATUS_UPDATABLE_COLUMNS = (
     "version", "latest_input_sequence", "observation_state", "updated_at",
     "analysis_result_id",
 )
-# analysis_job_vehicle은 한 작업이 함께 판정하는 차량(DECISIONS §369). 추가·조회만 한다.
+# analysis_job_vehicle은 한 작업이 함께 판정하는 차량(DECISIONS §373). 추가·조회만 한다.
 ANALYSIS_TABLES = ("analysis_config", "analysis_job", "analysis_result", "analysis_job_vehicle")
 ANALYSIS_INSERTABLE_TABLES = ("analysis_job", "analysis_result", "analysis_job_vehicle")
 # 표마다 INSERT·UPDATE 검사에 쓰는 열. 기본은 id다.

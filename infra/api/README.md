@@ -102,7 +102,7 @@ Docker 엔진과 선택한 Compose 파일 조합, `.secrets`의 DB 비밀번호 
 사진·분석(가연), 경로·검토(지혜), 가상 촬영 입력(진욱) 기능을 공통 API에 붙일 때의 실행 순서다. 라우터·저장 규칙의 상세는 [MASTER §18-9](../../docs/MASTER.md#18-9-db-확장)의 1~6단계를 따른다.
 
 1. 최신 `dev`를 반영하고 `uv sync --locked --all-extras` 뒤 위의 실행 전 점검을 실행한다.
-2. DB를 켜고(`docker compose --profile db up -d --wait db`) 마이그레이션 적용 전에 아래 **DB 백업과 격리 복원 확인**으로 백업한다. 이어 `alembic upgrade head`, 도로·차량 기준 자료를 넣는 `tools/db_load_roads.py`(먼저 `--dry-run`), `tools/db_check_privileges.py`를 실행한다. 넣기는 같은 자료면 바꾸지 않고 다른 자료가 있으면 전체를 취소한다(DECISIONS §315). 새 차량 ID만 늘었으면(경형 `vehicle-narrow-pumper-team-v1`) 기존 행은 두고 그 차량 행과 도로 상태 행만 더한다(`outcome=added`, DECISIONS §368). 옛 API는 차량 2대인 catalog를 503으로 거부하므로 이 넣기는 API를 새 커밋으로 바꾼 뒤 실행한다. 새 발행 파일이 같은 도로망에서 이름·길이·기준 폭·출처만 바뀌었으면 `tools/db_load_roads.py --update-attributes`로 미리보고 백업 뒤 `--apply`로 그 열만 고친다. 구조가 바뀌면 멈춘다(DECISIONS §337).
+2. DB를 켜고(`docker compose --profile db up -d --wait db`) 마이그레이션 적용 전에 아래 **DB 백업과 격리 복원 확인**으로 백업한다. 이어 `alembic upgrade head`, 도로·차량 기준 자료를 넣는 `tools/db_load_roads.py`(먼저 `--dry-run`), `tools/db_check_privileges.py`를 실행한다. 넣기는 같은 자료면 바꾸지 않고 다른 자료가 있으면 전체를 취소한다(DECISIONS §315). 새 차량 ID만 늘었으면(경형 `vehicle-narrow-pumper-team-v1`) 기존 행은 두고 그 차량 행과 도로 상태 행만 더한다(`outcome=added`, DECISIONS §372). 옛 API는 차량 2대인 catalog를 503으로 거부하므로 이 넣기는 API를 새 커밋으로 바꾼 뒤 실행한다. 새 발행 파일이 같은 도로망에서 이름·길이·기준 폭·출처만 바뀌었으면 `tools/db_load_roads.py --update-attributes`로 미리보고 백업 뒤 `--apply`로 그 열만 고친다. 구조가 바뀌면 멈춘다(DECISIONS §337).
 3. `tools/api_tokens.py issue`로 필요한 역할·데이터셋·만료시각의 시험 토큰을 받는다. 공유 채팅에 원문을 붙이지 않는다.
 4. 기능 라우터는 `src/firelane_api/features/` 아래 자기 모듈에서 `api_router(permission=...)`로 만들고 `FEATURE_ROUTERS`에 추가한다. 규칙을 어기면 API 시작이 `app` 단계에서 이유와 함께 멈춘다.
 5. 기능 표는 새 Alembic 마이그레이션으로 만든다. `down_revision`은 현재 최신 번호 하나를 가리키고, 표마다 `firelane_api`·`firelane_readonly`의 권한을 명시한다(자동 기본 권한 없음, DECISIONS §272). 같은 PR에서 `tools/db_check_privileges.py`에 허용·거부 검사를 추가한다. 최신 번호가 둘로 갈라지면 `tests/test_infra_preflight.py`가 실패한다.
@@ -159,7 +159,7 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 
 2026-10-26 로컬 사진 분석 보완: 현장 사진·저장 영상 프레임도 real 데이터셋에서 POST /analysis-jobs로 접수한다. 실패 상세 설명은 GET /analysis-jobs/{id}의 reason_message 및 result.reason_message로 조회한다. 기존 DB 백업·복원 확인 후 alembic upgrade head(d4e5f6a7b8c9)를 적용하고 API를 재빌드한다. 기존 결과의 상세 설명은 소급 추정하지 않아 null이다.
 
-2026-10-28 사진 분석의 차량 2종 기록(DECISIONS §369): `POST /analysis-jobs` 한 번이 등록 팀 차량(중형·경형) 모두의 결과와 도로 상태를 기록한다. 기존 DB 백업·복원 확인 후 alembic upgrade head(e5f6a7b8c9d0)와 `tools/db_check_privileges.py`를 실행하고 API를 재빌드한다. 경형 차량 넣기(§368)는 그 뒤에 한다.
+2026-10-28 사진 분석의 차량 2종 기록(DECISIONS §373): `POST /analysis-jobs` 한 번이 등록 팀 차량(중형·경형) 모두의 결과와 도로 상태를 기록한다. 기존 DB 백업·복원 확인 후 alembic upgrade head(e5f6a7b8c9d0)와 `tools/db_check_privileges.py`를 실행하고 API를 재빌드한다. 경형 차량 넣기(§372)는 그 뒤에 한다.
 
 ## Catalog·경로 API의 DB 연결
 
@@ -192,7 +192,7 @@ POST마다 `Idempotency-Key`를 주고, 같은 요청 재전송 때 같은 키·
 }
 ```
 
-DB 임시 차량은 중형 2.5m(팀 인계값, DECISIONS §317)와 경형 1.9m(KFS 규격 상한, DECISIONS §368)
+DB 임시 차량은 중형 2.5m(팀 인계값, DECISIONS §317)와 경형 1.9m(KFS 규격 상한, DECISIONS §372)
 두 대이고 모두 `width_basis=unknown`이다.
 실차 제원·미러 포함 범위가 확인된 것으로 승격하지 않는다. 기준 도로폭과 분석 통행폭은
 분리하며 `null`을 0m나 기준폭으로 채우지 않는다. 회색은 가중치 5의 미확인 후보이고
@@ -549,7 +549,7 @@ EC2용 파일은 AWS 인증·설정 파일 경로를 `/dev/null`로 두고 IMDSv
 
 ## 팀원 HTTPS API 주소(EC2)
 
-2026-10-26 팀원이 학교·집에서 SSH 터널 없이 공통 API를 쓰도록 EC2 앞에 HTTPS 문을 달았다(DECISIONS §364). 팀원은 HTTPS 주소와 본인 토큰(`trial-<GitHub 아이디>`)만 쓰고, AWS 로그인·IAM 사용자·SSM·SSH는 필요 없다. 주소·공인 IP는 저장소와 채팅에 적지 않고 재웅이 팀원에게 직접 전한다. 구조는 `팀원 PC → HTTPS 443 → edge(nginx) → api:8001 → db`이며 edge는 `/api/v1`만 넘기고 웹 화면·3D 자료는 내주지 않는다.
+2026-10-26 팀원이 학교·집에서 SSH 터널 없이 공통 API를 쓰도록 EC2 앞에 HTTPS 문을 달았다(DECISIONS §368). 팀원은 HTTPS 주소와 본인 토큰(`trial-<GitHub 아이디>`)만 쓰고, AWS 로그인·IAM 사용자·SSM·SSH는 필요 없다. 주소·공인 IP는 저장소와 채팅에 적지 않고 재웅이 팀원에게 직접 전한다. 구조는 `팀원 PC → HTTPS 443 → edge(nginx) → api:8001 → db`이며 edge는 `/api/v1`만 넘기고 웹 화면·3D 자료는 내주지 않는다.
 
 - 고정 공인 IP(EIP)와 보안그룹 443·80 수신 규칙은 `infra/ec2-ai-test/public_api.tf`가 만든다. 22번 SSH·IAM 역할·EC2·디스크는 그대로다. 임시 이름은 `<EIP를 대시로 쓴 값>.sslip.io`이며 도메인을 산 뒤에는 A 레코드를 추가하고 아래 발급을 새 이름으로 다시 한다.
 - 서버는 기존 Compose 구성 뒤에 `infra/api/compose.ec2-https.yml`을 더한다. `edge`(nginx, 443·80)와 `certbot`(발급·갱신, 평소 멈춤)이 추가되고 설정은 `infra/web/api-public.conf.template`이다. 서버 `.env`에 `FIRELANE_PUBLIC_HOST=<이름>` 한 줄을 둔다.
@@ -580,7 +580,7 @@ dc=(sudo docker compose --env-file .env -f docker-compose.yml -f infra/api/compo
 
 ## 팀원 PC에서 EC2 API로 화면 연결(web 프록시 덧판)
 
-2026-10-26 팀원이 자기 PC의 GIS·3D 화면으로 EC2의 공통 API를 쓰도록 Compose 웹의 선택 구성을 더했다(DECISIONS §366). 화면 코드는 같은 주소의 `/api/v1`만 부르고 API·edge에는 CORS가 없으므로, 이 PC의 웹(127.0.0.1:8080)이 `/api/v1/` 요청을 재웅이 전한 HTTPS 주소로 대신 넘긴다. `api`·`db` 컨테이너와 토큰 파일·DB 비밀번호는 이 PC에 필요 없고, 토큰은 기존처럼 화면에 입력해 탭에만 둔다. 3D 촬영 저장은 기존 선택 구성(`compose.local-scene3d-capture.yml`)과 `tools/serve.py --scene3d 8011`을 그대로 함께 쓴다. 로컬 `api` 컨테이너와는 함께 쓰지 않는다(`/api/v1`이 모두 EC2로 간다).
+2026-10-26 팀원이 자기 PC의 GIS·3D 화면으로 EC2의 공통 API를 쓰도록 Compose 웹의 선택 구성을 더했다(DECISIONS §370). 화면 코드는 같은 주소의 `/api/v1`만 부르고 API·edge에는 CORS가 없으므로, 이 PC의 웹(127.0.0.1:8080)이 `/api/v1/` 요청을 재웅이 전한 HTTPS 주소로 대신 넘긴다. `api`·`db` 컨테이너와 토큰 파일·DB 비밀번호는 이 PC에 필요 없고, 토큰은 기존처럼 화면에 입력해 탭에만 둔다. 3D 촬영 저장은 기존 선택 구성(`compose.local-scene3d-capture.yml`)과 `tools/serve.py --scene3d 8011`을 그대로 함께 쓴다. 로컬 `api` 컨테이너와는 함께 쓰지 않는다(`/api/v1`이 모두 EC2로 간다).
 
 ```powershell
 # .env에 한 줄을 둔다(공인 IP·이름은 저장소·채팅에 적지 않는다): FIRELANE_PUBLIC_HOST=<재웅이 전한 이름>

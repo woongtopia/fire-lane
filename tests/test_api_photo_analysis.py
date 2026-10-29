@@ -563,7 +563,7 @@ def test_cross_road_admission_never_exceeds_dataset_limit(pg, monkeypatch):
 
 
 def two_vehicle_api(pg, analyze):
-    """Synthetic simulation road with both team vehicles loaded (DECISIONS §368·§369)."""
+    """Synthetic simulation road with both team vehicles loaded (DECISIONS §372·§373)."""
     with psycopg.connect(pg.admin_dsn) as admin:
         admin.execute("INSERT INTO simulation.road_node (id) VALUES ('team-a'), ('team-b')")
         admin.execute("""INSERT INTO simulation.road_segment
@@ -719,14 +719,14 @@ NARROW_STATE = (NARROW_VEHICLE_ID, 0, 0, 1.9)
     (NARROW_VEHICLE_ID, [MIDSIZE_STATE, NARROW_STATE], None),
     (VEHICLE_ID, [MIDSIZE_STATE, NARROW_STATE], None),
     (VEHICLE_ID, [MIDSIZE_STATE], None),  # the light pumper is not loaded yet
-    # A DB width that differs from the registered team value stops before any write (§368·§369).
+    # A DB width that differs from the registered team value stops before any write (§372·§373).
     (NARROW_VEHICLE_ID, [MIDSIZE_STATE, (NARROW_VEHICLE_ID, 0, 0, 2.5)], "policy_unresolved"),
     (VEHICLE_ID, [MIDSIZE_STATE, (NARROW_VEHICLE_ID, 0, 0, 2.0)], "policy_unresolved"),
     (NARROW_VEHICLE_ID, [MIDSIZE_STATE], "invalid_input"),
     ("vehicle-unregistered", [MIDSIZE_STATE, NARROW_STATE], "invalid_input"),
 ])
 def test_one_job_takes_its_own_sequence_for_every_loaded_team_vehicle(vehicle_id, states, error):
-    """One request queues one job; each team vehicle row gets its own input sequence (§369)."""
+    """One request queues one job; each team vehicle row gets its own input sequence (§373)."""
     from firelane_api.errors import ApiError
 
     tx = QueueTransaction()

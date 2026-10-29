@@ -1,4 +1,4 @@
-"""한 분석 작업이 등록된 팀 차량 모두의 도로 상태를 기록하게 한다(DECISIONS §369).
+"""한 분석 작업이 등록된 팀 차량 모두의 도로 상태를 기록하게 한다(DECISIONS §373).
 
 Revision ID: e5f6a7b8c9d0
 Revises: d4e5f6a7b8c9

@@ -1260,7 +1260,7 @@ def test_road_loader_refuses_different_rows_and_rolls_back_every_dataset(pg, roa
 
 
 def test_road_loader_adds_a_new_vehicle_without_touching_loaded_rows(pg, road_source):
-    """중형만 넣은 DB(EC2의 현재 상태)에 경형을 더한다(DECISIONS §368)."""
+    """중형만 넣은 DB(EC2의 현재 상태)에 경형을 더한다(DECISIONS §372)."""
     from db_load_roads import LoadConflict  # tools/
 
     network, vehicles = road_source
@@ -1527,7 +1527,7 @@ def test_route_query_runs_on_db_and_keeps_snapshot_evidence(pg, road_source):
 
 
 def test_narrow_vehicle_route_reads_only_its_own_road_states(pg, road_source):
-    """경로 성공률 KPI의 두 번째 차량(DECISIONS §368)도 같은 DB 흐름으로 계산한다."""
+    """경로 성공률 KPI의 두 번째 차량(DECISIONS §372)도 같은 DB 흐름으로 계산한다."""
     load_roads(pg, road_source, schemas=("real",))
     store = MemoryObjectStore()
     road = road_source[0].segments[0]
