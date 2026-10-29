@@ -104,9 +104,11 @@ def _load_state() -> dict:
 
 
 def _targets() -> list[tuple[str, str, dict]]:
-    """(key, 상대경로, 대장항목). 텍스트 파일만."""
+    """(key, 상대경로, 대장항목). raw_only 참고 자료를 제외한 텍스트 파일만."""
     out = []
     for key, e in (_sources().get("datasets") or {}).items():
+        if e.get("kind") == "raw_only":
+            continue
         files = _led.globs(e)
         for pat in files:
             if any(c in pat for c in "*?["):

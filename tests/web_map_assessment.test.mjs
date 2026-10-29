@@ -213,3 +213,21 @@ test("열린 도로 설명은 AI·차종 최신값으로 갱신하고 지도 제
   assert.equal(ui.photos.listenerCount,1,"지도 구독은 해제하고 별도 photoReview 구독만 남긴다");
   assert.deepEqual(ui.camera,[]);
 });
+
+test("지도 클릭과 팝업 위 이동은 도로 툴팁과 갱신 상태를 닫아 건물 상세를 가리지 않는다",async t=>{
+  const ui=await setup(t,{width:4});ui.hover();
+  const tip=document.querySelector("#tip");
+  assert.equal(tip.style.display,"block");
+  const originalText=tip.textContent;
+  ui.map.emit("click");
+  assert.equal(tip.style.display,"none");
+  ui.photos.publish(2.6);await flush();
+  assert.equal(tip.textContent,originalText,"클릭 뒤 닫힌 도로 툴팁의 실시간 갱신도 멈춘다");
+  ui.hover();assert.equal(tip.style.display,"block");
+  const popup=document.createElement("div");popup.className="maplibregl-popup";
+  const content=document.createElement("div");popup.append(content);document.body.append(popup);
+  ui.map.emit("mousemove",{features:ui.sources.get("seg").data.features,point:{x:50,y:60},
+    originalEvent:{target:content}},"seg-l");
+  assert.equal(tip.style.display,"none");
+  ui.hover();assert.equal(tip.style.display,"block","다시 도로 위로 나오면 호버를 정상 재개한다");
+});

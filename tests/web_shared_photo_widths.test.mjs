@@ -9,7 +9,8 @@ globalThis.CONFIG=vm.runInNewContext(readFileSync(new URL("../web/config.js",imp
 const {widthEdgePolicy}=await import("../web/js/road-assessment/width-policy.js");
 const {createRoadWidths,roadWidthTooltipHTML}=await import("../web/js/demo/road-widths.js");
 const vehicle={id:ANALYSIS_DEFAULTS.vehicleProfileId,name:"중형 시험차",input_width_m:2.5};
-const catalog=(dataset="real")=>({dataset_id:dataset,vehicle_profiles:[vehicle]});
+const narrowVehicle={id:"vehicle-narrow-pumper-team-v1",name:"경형 시험차",input_width_m:1.9};
+const catalog=(dataset="real",vehicleProfiles=[vehicle])=>({dataset_id:dataset,vehicle_profiles:vehicleProfiles});
 const status=(extra={})=>({road_segment_id:"r1",vehicle_profile_id:vehicle.id,version:2,
   observation_state:"current",analysis_result_id:"result-1",ai_color:"yellow",raw_free_width_m:3.1,
   free_width_m:2.8,effective_passability:"passable",...extra});
@@ -28,15 +29,87 @@ function pollingClock(){
     },
   };
 }
-function fixture(t,request){
+function fixture(t,request,{vehicleProfiles=[vehicle],schedule=()=>1,cancel=()=>{}}={}){
   let login={token:"synthetic",dataset:"real"};
   const baseValue={connection:"online",source:"snapshot",road:{road_id:"r1",observations:[{photo_id:"old"}]}};
   const calls=[];
   const store=createSharedPhotoWidths({base:{get:()=>baseValue,subscribe:()=>()=>{},start:async()=>{},stop(){}},
-    request:async(path,options)=>{calls.push({path,...options});return path==="/catalog" ? catalog(login.dataset) : request(path,options);},
-    session:()=>login,serverSession:false,schedule:()=>1,cancel(){}});
+    request:async(path,options)=>{calls.push({path,...options});return path==="/catalog" ? catalog(login.dataset,vehicleProfiles) : request(path,options);},
+    session:()=>login,serverSession:false,schedule,cancel});
   t.after(()=>store.stop());return {store,baseValue,calls,setSession:value=>{login=value;}};
 }
+test("선택 차량으로 상태를 다시 조회하고 로딩 중에는 이전 차량의 색·경로를 쓰지 않는다",async t=>{
+  const {store,calls}=fixture(t,async(path,{query})=>page([status({vehicle_profile_id:query.vehicle_profile_id,
+    raw_free_width_m:2.6,free_width_m:2.3,ai_color:query.vehicle_profile_id===vehicle.id ? "red" : "green"})]),
+    {vehicleProfiles:[vehicle,narrowVehicle]});
+  await store.start();
+  const evaluate=profile=>widthEdgePolicy(profile.input_width_m,{photoStore:store,vehicleProfileId:profile.id})
+    ({seg_uid:"r1",width_min_m:4},{meters:10});
+  assert.equal(evaluate(vehicle).denied,true);
+  const switching=store.setVehicleProfileId(narrowVehicle.id);
+  assert.equal(store.get("r1").connection,"connecting");
+  assert.equal(evaluate(narrowVehicle).cost,null);
+  assert.equal(store.getVehicleSelection().id,narrowVehicle.id);
+  assert.deepEqual(store.getVehicleSelection().profiles,[vehicle,narrowVehicle]);
+  await switching;
+  assert.equal(store.get("r1").statusVehicle.id,narrowVehicle.id);
+  assert.equal(evaluate(narrowVehicle).properties.demo_verdict,"clear");
+  assert.equal(evaluate(narrowVehicle).cost,10);
+  assert.deepEqual(calls.filter(call=>call.path==="/roads/status").map(call=>call.query.vehicle_profile_id),[vehicle.id,narrowVehicle.id]);
+  const count=calls.length;await store.setVehicleProfileId(narrowVehicle.id);
+  assert.equal(calls.length,count,"동일 차량 선택은 중복 조회하지 않는다");
+  await store.refreshShared();
+  assert.equal(calls.at(-1).query.vehicle_profile_id,narrowVehicle.id,"주기 조회도 선택 차량을 유지한다");
+});
+
+test("차량 전환 전에 시작한 늦은 응답과 다음 페이지는 새 차량 상태를 덮지 않는다",async t=>{
+  let finishMiddle;const delayed=new Promise(resolve=>{finishMiddle=resolve;});
+  const {store,calls}=fixture(t,async(path,{query})=>query.vehicle_profile_id===vehicle.id ? delayed
+    : page([status({vehicle_profile_id:narrowVehicle.id,ai_color:"green"})]),{vehicleProfiles:[vehicle,narrowVehicle]});
+  const initial=store.start();await new Promise(resolve=>setImmediate(resolve));
+  const oldRequest=calls.find(call=>call.path==="/roads/status");
+  await store.setVehicleProfileId(narrowVehicle.id);
+  assert.equal(oldRequest.signal.aborted,true);
+  finishMiddle(page([status()],{next_cursor:"old-next"}));await initial;
+  assert.equal(store.get("r1").statusVehicle.id,narrowVehicle.id);
+  assert.equal(store.get("r1").road.road_status.ai_color,"green");
+  assert.equal(calls.some(call=>call.query?.cursor==="old-next"),false,"무효화한 차량의 다음 페이지를 조회하지 않는다");
+});
+
+test("차량 변경 전에 시작한 catalog 응답은 새 선택의 목록과 조회를 되돌리지 않는다",async t=>{
+  let finishCatalog,catalogCalls=0;const calls=[];
+  const delayed=new Promise(resolve=>{finishCatalog=resolve;});
+  const store=createSharedPhotoWidths({base:{get:()=>({connection:"idle",road:null}),subscribe:()=>()=>{},start:async()=>{},stop(){}},
+    request:async(path,options)=>{
+      if(path==="/catalog")return ++catalogCalls===1 ? delayed : catalog("simulation",[vehicle,narrowVehicle]);
+      calls.push(options.query.vehicle_profile_id);
+      return page([status({vehicle_profile_id:options.query.vehicle_profile_id})]);
+    },schedule:()=>1,cancel(){}});
+  t.after(()=>store.stop());
+  const initial=store.start();await store.setVehicleProfileId(narrowVehicle.id);
+  finishCatalog(catalog("real"));await initial;
+  assert.deepEqual(calls,[narrowVehicle.id]);
+  assert.equal(store.get("r1").dataset,"simulation");
+  assert.deepEqual(store.getVehicleSelection().profiles,[vehicle,narrowVehicle]);
+});
+
+test("선택 차량 미등록·조회 실패는 중형 판정으로 대체하지 않는다",async t=>{
+  const {store,calls}=fixture(t,async(path,{query})=>{
+    if(query.vehicle_profile_id===narrowVehicle.id)throw new Error("synthetic unavailable");
+    return page([status()]);
+  },{vehicleProfiles:[vehicle,narrowVehicle]});
+  await store.start();await store.setVehicleProfileId(narrowVehicle.id);
+  assert.equal(store.get("r1").connection,"unavailable");
+  assert.equal(store.getVehicleSelection().id,narrowVehicle.id);
+  assert.equal(widthEdgePolicy(1.9,{photoStore:store,vehicleProfileId:narrowVehicle.id})
+    ({seg_uid:"r1",width_min_m:4},{meters:10}).cost,null);
+  const count=calls.filter(call=>call.path==="/roads/status").length;
+  await store.setVehicleProfileId("unregistered-vehicle");
+  assert.equal(store.get("r1").connection,"unavailable");
+  assert.equal(store.getVehicleSelection().id,"unregistered-vehicle");
+  assert.equal(calls.filter(call=>call.path==="/roads/status").length,count,"미등록 ID로 상태를 조회하거나 중형으로 돌아가지 않는다");
+});
+
 test("공통 상태는 차량별 전 페이지를 읽고 누락·미관측을 정적 사진으로 대체하지 않는다",async t=>{
   const missing=status({road_segment_id:"r2",observation_state:"missing",analysis_result_id:null,ai_color:null,raw_free_width_m:null,free_width_m:null});
   const {store,calls}=fixture(t,async(path,options)=>options.query.cursor ? page([missing]) : page([status()],{next_cursor:"next"}));
@@ -231,4 +304,252 @@ test("다른 사진의 역순 완료는 같은 도로 최신 요청의 실패 �
   assert.equal(store.get("r1").road.analysis_state,undefined);
   store.noteAnalysis({photo:a,requestSequence:1,analysis:{status:"failed"}});
   assert.equal(store.get("r1").road.analysis_state,undefined,"B 게시 뒤에도 A의 지연 이벤트는 무시한다");
+});
+
+test("공유 조회 일시 중단은 스냅샷을 보존하고 타이머·진행 중 응답을 취소한 뒤 선택 차량으로 재개한다",async t=>{
+  const timers=new Map();let timerId=0,finishOld,delay=false;
+  const gate=new Promise(resolve=>{finishOld=resolve;});
+  const {store,calls}=fixture(t,async(path,{query})=>delay && query.vehicle_profile_id===vehicle.id
+    ? gate : page([status({vehicle_profile_id:query.vehicle_profile_id,ai_color:"green"})]),
+    {vehicleProfiles:[vehicle,narrowVehicle],schedule:fn=>{timers.set(++timerId,fn);return timerId;},cancel:id=>timers.delete(id)});
+  await store.start();const before=store.get("r1").road;
+  assert.equal(timers.size,1,"완료 뒤 다음 조회만 예약한다");
+  delay=true;const previous=store.refreshShared();await new Promise(resolve=>setImmediate(resolve));
+  const oldRequest=calls.at(-1);store.pauseShared();
+  assert.equal(oldRequest.signal.aborted,true);assert.equal(timers.size,0);
+  assert.equal(store.get("r1").road,before,"조회 중단만으로 현재 자료를 지우지 않는다");
+  const count=calls.length;await store.refreshShared();await store.setVehicleProfileId(narrowVehicle.id);
+  assert.equal(calls.length,count,"일시 중단 중 수동 갱신·차량 변경은 조회하지 않는다");
+  await store.resumeShared();assert.equal(store.get("r1").statusVehicle.id,narrowVehicle.id);
+  assert.equal(timers.size,1);
+  let changed=0;store.subscribe(()=>{changed++;});
+  finishOld(page([status({ai_color:"red"})],{next_cursor:"old-next"}));await previous;
+  assert.equal(changed,0);assert.equal(store.get("r1").road.road_status.ai_color,"green");
+  assert.equal(calls.some(call=>call.query?.cursor==="old-next"),false);
+  store.stop();await store.resumeShared();assert.equal(timers.size,0,"영구 종료 뒤에는 재개하지 않는다");
+});
+
+test("같은 게시 결과의 사진 반영이 성공해야 도로색·경로 구독에 공개하고 실패하면 보류한다",async t=>{
+  let response=page([status()]),accept=false;const seen=[],order=[];
+  const {store}=fixture(t,async()=>response);await store.start();
+  const event={photo:{photoId:"current-photo",roadId:"r1",version:3},requestSequence:4,
+    analysis:{status:"succeeded",result:{publication_status:"published",analysis_result_id:"current-result"}}};
+  const evaluate=()=>widthEdgePolicy(2.5,{photoStore:store,vehicleProfileId:vehicle.id})
+    ({seg_uid:"r1",width_min_m:4},{meters:10});
+  store.setAnalysisPublisher(value=>{
+    seen.push(value);order.push(["photo",store.get("r1").road.road_status.analysis_result_id]);return accept;
+  });
+  store.noteAnalysis(event);
+  store.subscribe(()=>order.push(["map",evaluate().properties.demo_verdict]));
+  response=page([status({analysis_result_id:"different-result",ai_color:"green"})]);await store.refreshShared();
+  assert.deepEqual(seen,[]);assert.equal(evaluate().properties.demo_verdict,"unknown");
+  response=page([status({analysis_result_id:"current-result",ai_color:"green"})]);order.length=0;
+  await store.refreshShared();assert.equal(seen[0],event);
+  assert.deepEqual(order,[["photo","different-result"],["map","unknown"]]);
+  assert.equal(store.get("r1").road.analysis_state,"succeeded","사진 반영 거절 뒤 결과 ID 일치만으로 보류를 풀지 않는다");
+  accept=true;order.length=0;await store.refreshShared();
+  assert.deepEqual(order,[["photo","current-result"],["map","clear"]]);
+  await store.refreshShared();assert.equal(seen.length,2,"완료한 같은 근거를 반복 반영하지 않는다");
+});
+
+test("중단 뒤 도착한 이전 도로 응답은 사진 publisher와 지도 알림을 실행하지 않는다",async t=>{
+  let finish,response=page([status()]);const gate=new Promise(resolve=>{finish=resolve;});
+  const {store}=fixture(t,async()=>response);await store.start();
+  const published=[],changed=[];
+  store.setAnalysisPublisher(event=>{published.push(event);});
+  store.noteAnalysis({photo:{photoId:"old",roadId:"r1",version:1},requestSequence:90,
+    analysis:{status:"succeeded",result:{publication_status:"published",analysis_result_id:"old-result"}}});
+  store.subscribe(()=>changed.push(store.get("r1")));
+  response=gate;const old=store.refreshShared();await new Promise(resolve=>setImmediate(resolve));
+  store.pauseShared();finish(page([status({analysis_result_id:"old-result"})]));await old;
+  assert.deepEqual(published,[]);assert.deepEqual(changed,[]);
+  store.pauseShared({clearPending:true});
+  response=page([status({analysis_result_id:"new-result"})]);await store.resumeShared();
+  const event={photo:{photoId:"new",roadId:"r1",version:1},requestSequence:1,
+    analysis:{status:"succeeded",result:{publication_status:"published",analysis_result_id:"new-result"}}};
+  store.noteAnalysis(event);assert.equal(store.get("r1").road.analysis_state,"succeeded","새 세션의 낮은 순번도 등록한다");
+  await store.refreshShared();assert.deepEqual(published,[event]);
+});
+
+test("사진 반영 중 도착지가 바뀌면 그 조회의 도로 교체·알림을 중단한다",async t=>{
+  let response=page([status()]);const {store}=fixture(t,async()=>response);await store.start();
+  const previous=store.get("r1").road;
+  store.setAnalysisPublisher(()=>{store.pauseShared({clearPending:true});return true;});
+  store.noteAnalysis({photo:{photoId:"photo",roadId:"r1",version:1},
+    analysis:{status:"succeeded",result:{publication_status:"published",analysis_result_id:"next-result"}}});
+  let changed=0;store.subscribe(()=>{changed++;});
+  response=page([status({analysis_result_id:"next-result"})]);await store.refreshShared();
+  assert.equal(changed,0);assert.equal(store.get("r1").road,previous);
+});
+
+test("일시 중단 중 명시한 한 번 조회는 새 분석 사진·도로를 반영하고 정기 조회를 재개하지 않는다",async t=>{
+  const timers=new Map();let timerId=0,response=page([status()]);
+  const {store,calls}=fixture(t,async()=>response,{schedule:fn=>{timers.set(++timerId,fn);return timerId;},cancel:id=>timers.delete(id)});
+  await store.start();store.pauseShared({clearPending:true});
+  const published=[],event={photo:{photoId:"manual-photo",roadId:"r1",version:2},requestSequence:1,
+    analysis:{status:"succeeded",result:{publication_status:"published",analysis_result_id:"manual-result"}}};
+  store.setAnalysisPublisher(value=>{published.push(value);return true;});
+  store.noteAnalysis(event);response=page([status({analysis_result_id:"manual-result",ai_color:"green"})]);
+  await store.refreshShared({once:true});
+  assert.deepEqual(published,[event]);assert.equal(store.get("r1").road.analysis_state,undefined);
+  assert.equal(store.get("r1").road.road_status.ai_color,"green");
+  assert.equal(timers.size,0,"한 번 갱신 후 정기 조회와 시간 제한 타이머를 남기지 않는다");
+  const count=calls.length;await store.refreshShared();assert.equal(calls.length,count,"중단 상태를 유지한다");
+});
+
+test("일시 중단 중 한 번 조회도 도착지 변경 뒤 늦은 결과를 공개하지 않는다",async t=>{
+  let response=page([status()]),finish;const gate=new Promise(resolve=>{finish=resolve;});
+  const {store,calls}=fixture(t,async()=>response);await store.start();store.pauseShared();
+  const published=[];store.setAnalysisPublisher(value=>{published.push(value);});
+  store.noteAnalysis({photo:{photoId:"manual-photo",roadId:"r1",version:2},
+    analysis:{status:"succeeded",result:{publication_status:"published",analysis_result_id:"manual-result"}}});
+  response=gate;const updating=store.refreshShared({once:true});await new Promise(resolve=>setImmediate(resolve));
+  const request=calls.at(-1);store.pauseShared({clearPending:true});assert.equal(request.signal.aborted,true);
+  let changes=0;store.subscribe(()=>{changes++;});
+  finish(page([status({analysis_result_id:"manual-result",ai_color:"green"})]));await updating;
+  assert.deepEqual(published,[]);assert.equal(changes,0);
+  assert.equal(store.get("r1").road.road_status.analysis_result_id,"result-1");
+});
+
+const captureScope=(extra={})=>({contextId:"context-1",requestId:"capture-1",dataset:"simulation",
+  vehicleProfileId:vehicle.id,configId:ANALYSIS_DEFAULTS.configId,...extra});
+function captureEntry({photoId="photo-current",analysisPhotoId=photoId,resultId="result-1",reused=false,...changes}={}){
+  return {verified:true,
+    item:{camera_id:"camera-1",direction_id:"east",road_segment_id:"r1",client_run_id:"run-1",
+      analysis_status:reused ? "reused" : "succeeded",photo_id:photoId,analysis_photo_id:reused ? analysisPhotoId : null,
+      job_id:"job-1",analysis_result_id:resultId,reason_code:null,reason_message:null},
+    photo:{photoId,siteId:"camera-1",roadId:"r1",version:2,dataset:"simulation",label:"이번 사진"},
+    analysis:{job_id:"job-1",photo_id:analysisPhotoId,status:"succeeded",result:{analysis_result_id:resultId,
+      publication_status:"published",road_segment_id:"r1",vehicle_profile_id:vehicle.id,config_id:ANALYSIS_DEFAULTS.configId}},
+    ...changes};
+}
+const captureEvidence=(entries,extra={})=>({contextId:"context-1",requestId:"capture-1",version:1,entries,...extra});
+const captureVerdict=store=>widthEdgePolicy(2.5,{photoStore:store,vehicleProfileId:vehicle.id})
+  ({seg_uid:"r1",width_min_m:4},{meters:10});
+
+test("촬영 문맥은 전역·정적 사진보다 먼저 적용하고 같은 요청의 검증된 분석 게시만 사용한다",async t=>{
+  const {store,setSession}=fixture(t,async()=>page([status()]));
+  setSession({token:"synthetic",dataset:"simulation"});await store.start();
+  store.setCaptureScope(captureScope());
+  assert.equal(store.get("r1").source,"shared");assert.equal(store.get("r1").road.road_status,null);
+  assert.equal(captureVerdict(store).properties.demo_verdict,"unknown");
+  assert.equal(captureVerdict(store).cost,50,"분석 대기는 제외가 아니라 회색 가중치다");
+  store.setCaptureEvidence(captureEvidence([captureEntry()]));
+  assert.equal(captureVerdict(store).properties.demo_verdict,"unknown","이전 회차의 도로 상태는 비웠다");
+  await store.refreshShared();
+  assert.equal(captureVerdict(store).properties.demo_verdict,"needs_cv");
+  assert.equal(captureVerdict(store).properties.demo_photo_id,"photo-current");
+  assert.equal(captureVerdict(store).properties.demo_analysis_photo_id,"photo-current");
+  assert.equal(captureVerdict(store).properties.demo_capture_context_id,"context-1");
+  setSession(null);await store.refreshShared();
+  assert.equal(store.get("r1").source,"shared","로그인 해제 뒤에도 옛 정적 사진으로 대체하지 않는다");
+  assert.equal(store.get("r1").road.road_status,null);
+});
+
+test("촬영 문맥·회차 변경은 이전 응답을 취소하고 역순 증거 버전을 받지 않는다",async t=>{
+  let response=page([status()]),finish;
+  const {store,setSession,calls}=fixture(t,async()=>response);
+  setSession({token:"synthetic",dataset:"simulation"});await store.start();
+  store.setCaptureScope(captureScope());
+  store.setCaptureEvidence(captureEvidence([captureEntry()],{version:3}));
+  assert.equal(store.setCaptureEvidence(captureEvidence([],{version:2})),false);
+  await store.refreshShared();assert.equal(captureVerdict(store).properties.demo_verdict,"needs_cv");
+  response=new Promise(resolve=>{finish=resolve;});const old=store.refreshShared();
+  await new Promise(resolve=>setImmediate(resolve));const oldCall=calls.at(-1);
+  store.setCaptureScope(captureScope({contextId:"context-2",requestId:null}));
+  assert.equal(oldCall.signal.aborted,true);
+  assert.equal(store.setCaptureEvidence(captureEvidence([captureEntry()])),false);
+  finish(page([status({ai_color:"red"})]));await old;
+  assert.equal(store.get("r1").road.road_status,null);
+  store.setCaptureScope(captureScope({contextId:"context-2",requestId:"capture-2"}));
+  assert.equal(store.setCaptureEvidence(captureEvidence([captureEntry()],{contextId:"context-2"})),false,
+    "같은 문맥에서도 이전 회차 결과는 거절한다");
+});
+
+test("같은 요청 버전에서 검증을 보완하되 다른 사진·작업·도로·차량 결과는 채택하지 않는다",async t=>{
+  const {store,setSession}=fixture(t,async()=>page([status()]));
+  setSession({token:"synthetic",dataset:"simulation"});await store.start();store.setCaptureScope(captureScope());
+  await store.refreshShared();
+  for(const mutate of [
+    entry=>{entry.verified=false;},entry=>{entry.photo.photoId="other";},entry=>{entry.photo.version=0;},
+    entry=>{entry.photo.dataset="real";},entry=>{entry.photo.siteId="other";},entry=>{entry.analysis.job_id="other";},
+    entry=>{entry.analysis.photo_id="other";},entry=>{entry.analysis.result.road_segment_id="other";},
+    entry=>{entry.analysis.result.vehicle_profile_id="other";},entry=>{entry.analysis.result.config_id="other";},
+    entry=>{entry.analysis.result.analysis_result_id="other";},entry=>{entry.analysis.status="failed";},
+  ]){
+    const entry=captureEntry();mutate(entry);
+    assert.equal(store.setCaptureEvidence(captureEvidence([entry])),true);
+    assert.equal(store.get("r1").road.road_status,null);assert.equal(captureVerdict(store).cost,50);
+  }
+  store.setCaptureEvidence(captureEvidence([captureEntry()]));
+  assert.equal(captureVerdict(store).properties.demo_verdict,"needs_cv","같은 버전의 후속 검증 성공을 반영한다");
+});
+
+test("전역 최신 도로 결과가 다른 요청이면 현재 촬영의 성공 결과도 회색으로 유지한다",async t=>{
+  let response=page([status()]);const {store,setSession}=fixture(t,async()=>response);
+  setSession({token:"synthetic",dataset:"simulation"});await store.start();store.setCaptureScope(captureScope());
+  store.setCaptureEvidence(captureEvidence([captureEntry()]));await store.refreshShared();
+  assert.equal(captureVerdict(store).properties.demo_verdict,"needs_cv");
+  response=page([status({analysis_result_id:"another-request-result",ai_color:"green"})]);await store.refreshShared();
+  assert.equal(captureVerdict(store).properties.demo_verdict,"unknown");assert.equal(captureVerdict(store).cost,50);
+  assert.match(captureVerdict(store).properties.demo_reason,/이번 사진의 분석 결과와 다릅니다/);
+  response=Promise.reject(new Error("offline"));await store.refreshShared();
+  assert.equal(store.get("r1").road.road_status,null,"조회 실패도 이전 성공을 복원하지 않는다");
+});
+
+test("재사용 결과는 이번 사진과 실제 분석 원본을 따로 남기고 원본 연결 불일치를 거절한다",async t=>{
+  const {store,setSession}=fixture(t,async()=>page([status()]));
+  setSession({token:"synthetic",dataset:"simulation"});await store.start();store.setCaptureScope(captureScope());
+  const entry=captureEntry({reused:true,analysisPhotoId:"photo-analyzed-before"});
+  store.setCaptureEvidence(captureEvidence([entry]));await store.refreshShared();
+  const shown=captureVerdict(store).properties;
+  assert.equal(shown.demo_verdict,"needs_cv");assert.equal(shown.demo_photo_id,"photo-current");
+  assert.equal(shown.demo_analysis_photo_id,"photo-analyzed-before");assert.equal(shown.demo_analysis_reused,true);
+  assert.match(shown.demo_reason,/이전 분석 재사용/);
+  entry.item.analysis_photo_id="unrelated-original";
+  store.setCaptureEvidence(captureEvidence([entry],{version:2}));
+  assert.equal(captureVerdict(store).properties.demo_verdict,"unknown");
+});
+
+test("같은 도로의 여러 방향 결과는 모두 미확인이고 실패 사유도 과거 성공을 복원하지 않는다",async t=>{
+  const {store,setSession}=fixture(t,async()=>page([status()]));
+  setSession({token:"synthetic",dataset:"simulation"});await store.start();store.setCaptureScope(captureScope());
+  const east=captureEntry(),west=captureEntry({photoId:"photo-west"});west.item.direction_id="west";
+  store.setCaptureEvidence(captureEvidence([east,west]));await store.refreshShared();
+  assert.equal(captureVerdict(store).properties.demo_verdict,"unknown");assert.equal(captureVerdict(store).cost,50);
+  assert.match(captureVerdict(store).properties.demo_reason,/여러 촬영 결과/);
+  east.item.analysis_status="failed";east.item.reason_message="촬영 범위 밖";
+  store.setCaptureEvidence(captureEvidence([east],{version:2}));
+  assert.equal(captureVerdict(store).properties.demo_verdict,"unknown");
+  assert.equal(captureVerdict(store).properties.demo_reason,"촬영 범위 밖");
+});
+
+test("촬영 문맥의 예시 API 어댑터는 실제 요청과 분리하고 종료 후 원래 요청으로 돌아간다",async t=>{
+  let actualCalls=0,exampleCalls=0;
+  const {store,setSession}=fixture(t,async()=>{actualCalls++;return page([status({ai_color:"red"})]);});
+  setSession({token:"synthetic",dataset:"simulation"});await store.start();
+  store.setCaptureScope(captureScope({request:async path=>{
+    exampleCalls++;return path==="/catalog" ? catalog("simulation") : page([status()]);
+  }}));
+  store.setCaptureEvidence(captureEvidence([captureEntry()]));await store.refreshShared();
+  assert.equal(actualCalls,1);assert.equal(exampleCalls,2);
+  assert.equal(captureVerdict(store).properties.demo_verdict,"needs_cv");
+  assert.equal("request" in store.get("r1"),false);
+  store.setCaptureScope(null);await store.refreshShared();
+  assert.equal(actualCalls,2);assert.equal(store.get("r1").road.road_status.ai_color,"red");
+});
+
+test("촬영 요청의 API 없음·브라우저 저장 응답은 정적 사진 분석을 시작하거나 성공으로 대체하지 않는다",async t=>{
+  for(const response of [Object.assign(new Error("no API"),{status:404}),
+    {schema:"firelane.road-widths.v2",photo_storage:"browser",running:false,roads:[]}]){
+    let starts=0;
+    const store=createSharedPhotoWidths({base:{get:()=>({source:"snapshot",road:{road_id:"r1"}}),
+      subscribe:()=>()=>{},start:async()=>{starts++;},stop(){}},request:async()=>{
+      if(response instanceof Error)throw response;return response;
+    },schedule:()=>1,cancel(){}});
+    t.after(()=>store.stop());store.setCaptureScope(captureScope());
+    store.setCaptureEvidence(captureEvidence([captureEntry()]));await store.start();
+    assert.equal(starts,0);assert.equal(store.get("r1").source,"shared");
+    assert.equal(store.get("r1").road.road_status,null);assert.equal(store.get("r1").connection,"unavailable");
+  }
 });

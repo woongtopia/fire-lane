@@ -22,6 +22,8 @@ _ROUTES = (
     (re.compile(rf"/api/v1/photos/{_ID}/content"), frozenset({"GET"})),
     (re.compile(r"/api/v1/analysis-jobs"), frozenset({"POST"})),
     (re.compile(rf"/api/v1/analysis-jobs/{_ID}"), frozenset({"GET"})),
+    (re.compile(r"/api/v1/capture-requests"), frozenset({"GET", "POST"})),
+    (re.compile(rf"/api/v1/capture-requests/{_ID}"), frozenset({"GET", "PUT"})),
     (re.compile(r"/api/v1/roads/status"), frozenset({"GET"})),
     (re.compile(r"/api/v1/catalog"), frozenset({"GET"})),
 )

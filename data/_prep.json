@@ -280,7 +280,19 @@
    "hangul_ratio": 0.329,
    "notes": [],
    "at": "2026-10-12T14:32:17+09:00"
+  },
+  "gjcity/gjcity_room_inventory_jngj-donggu_20260925.csv": {
+   "key": "room_inventory",
+   "src_sha256": "c809cebd8ad87a04e2391638368e4afec8cf5adf43e384c9645b3269f9d782e4",
+   "dst_sha256": "7a69d8f8d86da4afed504314a1f2cb9384fc02d55238a2aac29929ecddce0e91",
+   "src_encoding": "cp949",
+   "src_newline": "crlf",
+   "dst_encoding": "utf-8",
+   "dst_newline": "lf",
+   "hangul_ratio": 0.3888,
+   "notes": [],
+   "at": "2026-10-29T11:06:19+09:00"
   }
  },
- "at": "2026-10-12T14:37:30+09:00"
+ "at": "2026-10-29T11:09:43+09:00"
 }
