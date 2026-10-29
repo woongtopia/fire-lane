@@ -401,7 +401,7 @@ class PhotoAnalysisService:
                           if succeeded else None)
                 published = succeeded and state == (vehicle_base, vehicle_sequence)
                 publication = "published" if published else "history_only"
-                publication_reason = ("same_frame" if reused is not None else None) if published else (
+                publication_reason = "same_frame" if reused is not None else None if published else (
                     "superseded_input" if succeeded and state[1] != vehicle_sequence else
                     "status_version_changed" if succeeded else "analysis_failed"
                 )
