@@ -70,7 +70,7 @@ def _sections(p: Path) -> list[tuple[str, str, int]]:
 
 def _sources() -> list[Path]:
     """참조를 적을 수 있는 모든 파일."""
-    out = [ROOT / "README.md"]
+    out = [ROOT / "README.md", ROOT / "infra/api/README.md", ROOT / "scene3d/README.md"]
     for d in SCAN_DIRS:
         base = ROOT / d
         if not base.exists():

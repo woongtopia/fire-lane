@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-doc_fsck.py — 문서가 하는 말과 실물이 어긋나는 곳을 여덟만 본다.
+doc_fsck.py — 문서의 선언·명령·링크와 실물의 정합성을 본다.
 
 ── 왜 생겼나 ───────────────────────────────────────────────────
 강제자 23종이 전부 **문서 ↔ 실물** 한 방향이었다. `docnum_check` 는 숫자를,
@@ -22,7 +22,7 @@ doc_fsck.py — 문서가 하는 말과 실물이 어긋나는 곳을 여덟만 
 ★ **자연어 모순은 잡지 않는다.** "A 문서와 B 문서가 다른 말을 한다" 를 기계가
   판정하려면 두 서술의 의미를 비교해야 하고, 그것은 이 도구의 범위가 아니다.
   여기서 보는 것은 **구조**뿐이다 — 키 목록 · 파일 경로 · 부재 선언 · 등재 ·
-  만료 · 표지 날짜 · **셸 명령** · **기한**. 판단이 아니라 대조다.
+  만료 · 표지 날짜 · **셸 명령** · **기한** · **실행 안내 링크**. 판단이 아니라 대조다.
 
 ★ 정본이 어느 쪽인지도 판정하지 않는다. 어긋난 자리를 짚고 사람에게 넘긴다.
   최신이 정본인 것이 보통이지만 그 판단은 사람이 한다.
@@ -37,6 +37,7 @@ import re
 import sys
 from fnmatch import fnmatchcase
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import yaml
 
@@ -103,7 +104,18 @@ PATH_RX = re.compile(
 #   것은 "지금 그렇게 동작한다" 고 말하는 문서와 설정뿐이다.
 SCAN_GLOBS = ("docs/MASTER.md", "sources.yaml", "web/config.js",
               "web/js/**/*.js", "src/firelane/README.md", "README.md",
+              "infra/api/README.md", "scene3d/README.md",
               ".github/CODEOWNERS")
+
+# 시작 안내와 분리한 실행 안내는 파일뿐 아니라 절까지 연결돼야 한다.
+# 과거 기록(DECISIONS)과 원격 URL은 현재 실행 안내 링크 검사의 대상이 아니다.
+RUN_READMES = ("README.md", "infra/api/README.md", "scene3d/README.md",
+               "src/firelane/README.md")
+LINK_SOURCES = (
+    *RUN_READMES, "docs/MASTER.md", "docs/PLAN.md", "docs/PRD.md", "docs/CONNECT.md",
+    "docs/ROI_PROGRESS.md", "outputs/*.md", "web/README.md", "src/firelane/README.md",
+    "infra/s3-test/README.md", "AGENTS.md", "CLAUDE.md",
+)
 
 
 def _ledger() -> dict:
@@ -445,6 +457,7 @@ def check_docx_revised() -> list[str]:
 #   일이고, 그것까지 세면 회고를 쓸 수 없게 된다(test_doc_style 과 같은 이유).
 CMD_DOCS = ("README.md", "docs/MASTER.md", "docs/PLAN.md",
             "src/firelane/README.md", "web/README.md", "web/playbook.html",
+            "infra/api/README.md", "scene3d/README.md",
             # ★ 2026-09-02 추가. PR 을 여는 사람이 매번 읽는 문서인데
             #   대상 밖이라 `git merge origin/dev` 두 곳이 살아 있었다.
             ".github/pull_request_template.md")
@@ -572,6 +585,72 @@ def check_deferred() -> list[str]:
     return bad
 
 
+def _markdown_body(text: str) -> list[tuple[int, str]]:
+    """명령 예시의 가짜 제목·링크를 빼고 Markdown 본문 줄을 읽는다."""
+    body = []
+    fence = ""
+    for no, line in enumerate(text.splitlines(), 1):
+        marker = re.match(r"^\s*(`{3,}|~{3,})", line)
+        if marker:
+            token = marker.group(1)
+            if not fence:
+                fence = token
+            elif token[0] == fence[0] and len(token) >= len(fence):
+                fence = ""
+            continue
+        if not fence and not line.startswith("    "):
+            body.append((no, line))
+    return body
+
+
+def _markdown_anchors(text: str) -> set[str]:
+    """현재 안내서의 ATX 제목과 명시한 HTML id/name 앵커를 읽는다."""
+    anchors: set[str] = set()
+    counts: dict[str, int] = {}
+    for _, line in _markdown_body(text):
+        anchors.update(re.findall(r'<a\s+(?:id|name)=["\x27]([^"\x27]+)', line))
+        heading = re.match(r"^#{1,6}\s+(.+?)(?:\s+#+)?\s*$", line)
+        if not heading:
+            continue
+        title = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", heading.group(1))
+        title = re.sub(r"<[^>]*>", "", title)
+        slug = re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-")
+        duplicate = counts.get(slug, 0)
+        counts[slug] = duplicate + 1
+        anchors.add(f"{slug}-{duplicate}" if duplicate else slug)
+    return anchors
+
+
+def check_readme_links() -> list[str]:
+    """시작·실행 안내의 상대 링크와 그 안내를 가리키는 링크를 대조한다."""
+    readmes = {(ROOT / rel).resolve() for rel in RUN_READMES}
+    sources = {p for glob in LINK_SOURCES for p in ROOT.glob(glob) if p.is_file()}
+    bad = [f"{path.relative_to(ROOT).as_posix()} 실행 안내가 없다"
+           for path in sorted(readmes) if not path.is_file()]
+    anchor_cache: dict[Path, set[str]] = {}
+    for source in sorted(sources):
+        for no, line in _markdown_body(source.read_text(encoding="utf-8")):
+            for match in re.finditer(r"!?\[[^\]\n]*\]\(([^\s)]+)(?:\s+\"[^\"]*\")?\)", line):
+                link = match.group(1).strip("<>")
+                url = urlsplit(link)
+                if url.scheme or url.netloc:
+                    continue
+                target = ((source.parent / unquote(url.path)).resolve()
+                          if url.path else source.resolve())
+                if source.resolve() not in readmes and target not in readmes:
+                    continue
+                origin = f"{source.relative_to(ROOT).as_posix()}:{no}"
+                if not target.exists():
+                    bad.append(f"{origin} 링크 대상이 없다 — {link}")
+                    continue
+                if url.fragment and target.suffix.lower() == ".md":
+                    if target not in anchor_cache:
+                        anchor_cache[target] = _markdown_anchors(target.read_text(encoding="utf-8"))
+                    if unquote(url.fragment) not in anchor_cache[target]:
+                        bad.append(f"{origin} 링크의 절이 없다 — {link}")
+    return bad
+
+
 
 CHECKS = (
     ("① 스키마   문서가 드는 키 ↔ 실물이 쓰는 키", lambda led: check_schema(led)),
@@ -582,6 +661,7 @@ CHECKS = (
     ("⑥ 기획서    고쳤는데 최종 수정일이 그대로인가", lambda led: check_docx_revised()),
     ("⑦ 명령     문서가 적은 셸 명령 ↔ 룰셋 · 진입점 · tools 실물", lambda led: check_commands()),
     ("⑧ 기한     미룬 것이 기한 안에 끝났는가 (양방향)", lambda led: check_deferred()),
+    ("⑨ 안내링크 실행 안내의 상대 경로·절 ↔ 실제 파일·제목", lambda led: check_readme_links()),
 )
 
 

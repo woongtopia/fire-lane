@@ -1,0 +1,6 @@
+# 팀원 PC에서 EC2 공통 API 쓰기(infra/web/compose.remote-api.yml, DECISIONS §370). nginx 이미지가 시작할 때
+# ${FIRELANE_PUBLIC_HOST}만 채워 /etc/nginx/conf.d/00-remote-api-host.conf로 쓴다. 이름이 default.conf보다 앞서라
+# 변수 정의가 먼저 읽힌다. http 단계 변수 하나만 두고 전달 규칙은 remote-api.conf가 맡는다.
+map "" $firelane_remote_api_host {
+    default "${FIRELANE_PUBLIC_HOST}";
+}

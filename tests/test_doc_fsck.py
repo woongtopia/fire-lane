@@ -80,17 +80,14 @@ def test_temporary_things_actually_expire():
           "지난 날짜가 적힌 안내는 안 지킨 규칙처럼 읽힌다.")
 
 
-def test_the_gate_actually_cries():
+def test_the_gate_actually_cries(tmp_path, monkeypatch):
     """★ 해제만 검사하면 항상 통과하는 검사를 만들게 된다(§69).
     없는 경로를 하나 심어 ② 가 우는지 본다."""
-    probe = ROOT / "docs/MASTER.md"
-    original = probe.read_text(encoding="utf-8")
-    try:
-        probe.write_text(original + "\n\n<!-- tools/__doc_fsck_probe__.py -->\n",
-                         encoding="utf-8", newline="")
-        assert doc_fsck.check_paths(), "없는 경로를 심었는데 ② 가 조용하다"
-    finally:
-        probe.write_text(original, encoding="utf-8", newline="")
+    probe = tmp_path / "docs/MASTER.md"
+    probe.parent.mkdir()
+    probe.write_text("<!-- tools/__doc_fsck_probe__.py -->\n", encoding="utf-8")
+    monkeypatch.setattr(doc_fsck, "ROOT", tmp_path)
+    assert doc_fsck.check_paths(), "없는 경로를 심었는데 ② 가 조용하다"
 
 
 def test_elsewhere_points_at_committed_files():
@@ -149,3 +146,62 @@ def test_commands_respect_current_pr_requirements(monkeypatch, branch, blocked):
     assert bool(problems) is blocked
     if blocked:
         assert len(problems) == 2
+
+
+def test_readme_links_resolve():
+    _fail("실행 안내의 링크가 끊겼다", doc_fsck.check_readme_links(),
+          "상대 경로는 문서 위치를 기준으로, 앵커는 실제 제목을 기준으로 고친다.")
+
+
+def test_readme_link_check_finds_moved_sections_and_missing_files(tmp_path, monkeypatch):
+    monkeypatch.setattr(doc_fsck, "ROOT", tmp_path)
+    for rel in doc_fsck.RUN_READMES:
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("# 안내\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text(
+        "# 소개\n[실행](infra/api/README.md#실행)\n"
+        "[없는 파일](missing.md)\n[옛 실행](#공통-api-실행)\n"
+        "```md\n[예시](missing-example.md)\n```\n"
+        "[외부](https://example.com/missing.md)\n", encoding="utf-8")
+    (tmp_path / "infra/api/README.md").write_text("# API\n## 실행\n", encoding="utf-8")
+    outputs = tmp_path / "outputs"
+    outputs.mkdir()
+    (outputs / "guide.md").write_text("[옛 주소](../README.md#공통-api-실행)\n", encoding="utf-8")
+    problems = doc_fsck.check_readme_links()
+    assert len(problems) == 3
+    assert any("missing.md" in problem for problem in problems)
+    assert any("outputs/guide.md:1" in problem for problem in problems)
+    assert not any("missing-example" in problem for problem in problems)
+
+
+def test_readme_link_check_accepts_encoded_and_explicit_anchors(tmp_path, monkeypatch):
+    monkeypatch.setattr(doc_fsck, "ROOT", tmp_path)
+    for rel in doc_fsck.RUN_READMES:
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("# 안내\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text(
+        '# 시작\n[실행](infra/api/README.md#%EC%8B%A4%ED%96%89)\n'
+        '[중복 제목](infra/api/README.md#실행-1)\n'
+        '[명시 앵커](infra/api/README.md#explicit)\n', encoding="utf-8")
+    (tmp_path / "infra/api/README.md").write_text(
+        '# API\n## 실행\n## 실행\n<a id="explicit"></a>\n', encoding="utf-8")
+    assert doc_fsck.check_readme_links() == []
+    (tmp_path / "scene3d/README.md").unlink()
+    assert doc_fsck.check_readme_links() == ["scene3d/README.md 실행 안내가 없다"]
+
+
+@pytest.mark.parametrize("rel", ("infra/api/README.md", "scene3d/README.md"))
+def test_moved_runbooks_keep_path_and_command_checks(tmp_path, monkeypatch, rel):
+    monkeypatch.setattr(doc_fsck, "ROOT", tmp_path)
+    monkeypatch.setattr(doc_fsck, "_protected", lambda: ([], set()))
+    monkeypatch.setattr(doc_fsck, "_direct_stages", lambda: set())
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    (tools / "existing.py").write_text("", encoding="utf-8")
+    path = tmp_path / rel
+    path.parent.mkdir(parents=True)
+    path.write_text("```bash\npython tools/missing.py\n```\n", encoding="utf-8")
+    assert doc_fsck.check_paths()
+    assert doc_fsck.check_commands()

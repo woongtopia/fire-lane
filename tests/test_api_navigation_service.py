@@ -12,6 +12,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from contracts.navigation import (
+    NARROW_VEHICLE_ID,
+    NARROW_VEHICLE_WIDTH_M,
     TEMPORARY_VEHICLE,
     TEMPORARY_VEHICLE_ID,
     AnalysisLink,
@@ -21,6 +23,7 @@ from contracts.navigation import (
     RoadEdge,
     RoadState,
     RouteCommand,
+    VehicleProfile,
 )
 from firelane_api import audit
 from firelane_api.auth import Principal, RequestContext
@@ -38,6 +41,9 @@ ORIGIN = "test-node-a"
 DESTINATION = "test-node-b"
 # DB의 팀 임시 차량 행(§317)과 같은 폭 기준. 계약의 시험용 기준값은 DB 제약(03 §3.4)에 없다.
 VEHICLE = replace(TEMPORARY_VEHICLE, width_basis="unknown")
+# 경형 펌프차 DB 행(§372)과 같은 ID·폭·폭 기준. 이름·출처 문구는 시험용이다.
+NARROW = VehicleProfile(NARROW_VEHICLE_ID, "test light pumper", NARROW_VEHICLE_WIDTH_M,
+                        "unknown", "test-ledger:pump_light")
 
 
 def context(dataset_id="simulation"):
@@ -170,12 +176,25 @@ def test_catalog_has_only_named_temporary_vehicle_and_no_fabricated_analysis_con
     assert vehicle["source_ref"] == VEHICLE.source_ref
 
 
+def test_catalog_lists_both_team_vehicles_once_the_narrow_one_is_loaded(setup):
+    # 경로 성공률 KPI의 차량 2종(DECISIONS §372). 순서는 공급자(DB ORDER BY id)를 따른다.
+    service, source, _, ctx, _, _ = setup
+    source.catalog_value = replace(source.catalog_value, vehicle_profiles=(VEHICLE, NARROW))
+    result = service.catalog(ctx)
+    assert [(v["id"], v["input_width_m"], v["width_basis"]) for v in result["vehicle_profiles"]] == [
+        (TEMPORARY_VEHICLE_ID, 2.5, "unknown"), (NARROW_VEHICLE_ID, 1.9, "unknown")]
+
+
 @pytest.mark.parametrize("change", [
     {"dataset_id": "real"}, {"dataset_kind": "real"}, {"road_graph_version": ""},
     {"vehicle_profiles": ()}, {"vehicle_profiles": (VEHICLE, VEHICLE)},
     {"vehicle_profiles": (replace(VEHICLE, input_width_m=3.0),)},
     {"vehicle_profiles": (replace(VEHICLE, width_basis="verified"),)},
     {"vehicle_profiles": (TEMPORARY_VEHICLE,)},
+    {"vehicle_profiles": (VEHICLE, replace(NARROW, input_width_m=2.5))},
+    {"vehicle_profiles": (VEHICLE, replace(NARROW, input_width_m=None))},
+    {"vehicle_profiles": (VEHICLE, NARROW, NARROW)},
+    {"vehicle_profiles": (VEHICLE, replace(NARROW, id="vehicle-unregistered"))},
     {"road_data_url": "https://unverified.example/roads.json"},
 ])
 def test_invalid_catalog_is_dependency_failure_not_success(setup, change):
@@ -257,6 +276,26 @@ def test_expected_status_version_conflict_stops_before_enqueue(setup):
     assert_api_error(lambda: service.enqueue(tx, command, request_key="conflict"),
                      "version_conflict", 409)
     assert repository.queries == {}
+
+
+def test_narrow_vehicle_route_uses_that_vehicle_snapshot(setup):
+    service, source, repository, ctx, tx, command = setup
+    graph = source.graph
+    source.graph = replace(graph, vehicle_profile_id=NARROW_VEHICLE_ID, states=tuple(
+        replace(state, vehicle_profile_id=NARROW_VEHICLE_ID) for state in graph.states))
+    command = replace(command, vehicle_profile_id=NARROW_VEHICLE_ID)
+    accepted = service.enqueue(tx, command, request_key="narrow")
+    assert source.snapshot_calls == [(ctx.dataset_id, NARROW_VEHICLE_ID)]
+    stored = repository.queries[(ctx.dataset_id, accepted["query_id"])]
+    assert stored.query.snapshot.vehicle_profile_id == NARROW_VEHICLE_ID
+
+
+def test_unregistered_vehicle_is_rejected_before_reading_state(setup):
+    service, source, repository, _, tx, command = setup
+    command = replace(command, vehicle_profile_id="vehicle-unregistered")
+    assert_api_error(lambda: service.enqueue(tx, command, request_key="unregistered"),
+                     "invalid_input", 422)
+    assert source.snapshot_calls == [] and repository.queries == {}
 
 
 @pytest.mark.parametrize("field", ["origin_node_id", "destination_node_id"])
