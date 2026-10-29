@@ -150,7 +150,7 @@ test("공통 지도는 기존 레이어와 OD 초기화 뒤·onMapReady 전에 �
     apartmentView,addApartmentCandidates:noop,
     addSegments:noop,addCoverage:noop,initRoute:noop,addMarkers:noop,bindMarkerPopups:noop,
     addSigns:noop,placeSigns:noop,syncCctv:noop,bindTooltip:noop,addPoles:noop,bindPolePopups:noop,
-    addPoi:noop,initDefaultOD:()=>order.push("od"),buildVerdictLegend:noop,renderStats:noop,
+    addPoi:noop,initDefaultOD:()=>order.push("od"),buildVerdictLegend:noop,
     buildToggleRows:noop,bindToggles:noop,initClock:()=>null,
     addPhotoRoadHighlight:map=>{order.push("photo-road");addPhotoRoadHighlight(map);},
   };

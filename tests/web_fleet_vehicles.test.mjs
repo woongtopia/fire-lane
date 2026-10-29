@@ -42,8 +42,9 @@ async function setup(t,{fleetResponse=fleet}={}){
     }
   });
   const entry = id => CONFIG.fleet.find(e => e.id === id);
-  const basisText = () => dom.window.document.querySelector("#veh .veh-basis");
-  return {entry,basisText};
+  // 제원표는 2026-10-28 화면에서 뺐다(DECISIONS §365). 근거는 S.vehicle 로 검사한다.
+  const sourceTitle = () => dom.window.document.querySelector("#veh select")?.title || "";
+  return {entry,sourceTitle};
 }
 
 test("config 의 등록번호 묶음은 발행물에 전부 있고 보유 대수와 길이가 같다",() => {
@@ -64,7 +65,7 @@ test("config 의 등록번호 묶음은 발행물에 전부 있고 보유 대수
   assert.ok(CONFIG.fleetVehicles.endsWith("fleet_vehicles.json"));
 });
 
-test("묶음을 고르면 관리카드 최대 등록 전폭과 0.3m 차감 통과선·근거 줄이 뜬다",async t => {
+test("묶음을 고르면 관리카드 최대 등록 전폭과 0.3m 차감 통과선·근거를 S.vehicle 에 남긴다",async t => {
   const ui = await setup(t);
   const expected = [
     ["pump-js",2.41,"998더7329·998더7338"],
@@ -78,16 +79,16 @@ test("묶음을 고르면 관리카드 최대 등록 전폭과 0.3m 차감 통�
     assert.equal(S.vehicle.widthSource,"card");
     assert.match(S.vehicle.widthBasis,new RegExp(`관리카드 ${plates.split("·").length}대 최대 등록 전폭 \\(${plates}\\)`));
     assert.match(S.vehicle.widthBasis,/2026-10-06 정리 · 미러 포함 여부 미확인/);
-    assert.ok(ui.basisText().classList.contains("b-card"));
-    assert.equal(ui.basisText().textContent,S.vehicle.widthBasis);
   }
+  assert.equal(ui.entry("pump-js").count,2);
+  assert.match(ui.sourceTitle(),/보유 대수 — 동부소방서 소방차량현황/,"보유 대수 출처(공공누리 4유형)는 선택 상자의 title 로 남긴다");
+  assert.equal(document.querySelector("#veh .veh-sum"),null,"제원표는 그리지 않는다");
   // 등록번호가 없는 묶음은 대표 제원(규격 상한)이며 그 사실을 근거 줄에 적는다.
   setVehicle("tanker");
   assert.equal(S.vehicle.width,2.5);
   assert.equal(S.vehicle.passLine,2.8);
   assert.equal(S.vehicle.widthSource,"profile");
   assert.match(S.vehicle.widthBasis,/^대표 제원 대형 물탱크차 · 실차 미확인$/);
-  assert.ok(ui.basisText().classList.contains("b-profile"));
   setVehicle("light");
   assert.equal(S.vehicle.width,null);
   assert.equal(S.vehicle.widthSource,null);
@@ -100,7 +101,7 @@ test("발행물을 못 받거나 등록번호가 빠지면 대표 제원으로 �
   assert.equal(S.vehicle.width,2.5);
   assert.equal(S.vehicle.widthSource,"profile");
   assert.match(S.vehicle.widthBasis,/관리카드 발행물 없음/);
-  assert.ok(ui.basisText().classList.contains("b-profile"));
+  assert.equal(ui.sourceTitle().length > 0,true);
 });
 
 test("일부 차량만 카드가 있거나 목록이 보유 대수와 다르면 묶음 최대를 쓰지 않는다",async t => {

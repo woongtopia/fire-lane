@@ -73,7 +73,7 @@ test("차종 선택은 같은 도로의 비교색·통과선과 임시 판단 �
   assert.equal(result.evaluatedFeatures[0].properties.demo_effective_verdict,"clear");
   ui.assessment.update(result);
   assert.match(ui.find(".vehicle-assessment-basis").textContent,/1\.995 m.*2\.295 m.*대표 제원/);
-  assert.match(ui.find('[data-verdict="clear"]').textContent,/1$/);
+  assert.equal(result.displayVerdicts.clear,1,"구간 수 블록은 화면에서 뺐으므로(DECISIONS §365) 집계 결과로 검사한다");
   assert.deepEqual(features,original,"파생 비교가 발행 도로를 덮지 않는다");
 });
 
@@ -86,9 +86,10 @@ test("전폭 없는 차종은 이전 차량 결과를 유지하지 않고 비교
   const evaluated = ui.assessment.options().edgePolicy(road(5).properties,{meters:100});
   assert.equal(evaluated.cost,null);
   assert.equal(evaluated.properties.demo_effective_verdict,"unknown");
-  ui.assessment.update(ui.assessment.overview([road(5)]));
+  const overview = ui.assessment.overview([road(5)]);
+  ui.assessment.update(overview);
   assert.match(ui.find(".vehicle-assessment-basis").textContent,/전폭 미확인.*계산 보류/);
-  assert.match(ui.find('[data-verdict="unknown"]').textContent,/1$/);
+  assert.equal(overview.displayVerdicts.unknown,1);
 });
 
 test("사진 AI 근거 실패는 제외로 남고 명시적으로 끈 뒤에만 도면 폭 비교로 전환한다",async t => {
@@ -118,7 +119,7 @@ test("기록 결과 출처와 사람의 임시 판단을 원본 폭 비교와 �
   assert.equal(ui.assessment.options().edgePolicy(road().properties,{meters:100}).cost,100);
   ui.assessment.update(result);
   assert.match(ui.find(".vehicle-assessment-source").textContent,/저장된 AI 분석 결과.*실시간 분석 아님/);
-  assert.match(ui.find(".vehicle-assessment-counts").textContent,/임시 판단 1구간 적용/);
+  assert.equal(ui.find(".vehicle-assessment-counts"),null,"판정별 구간 수 블록은 2026-10-28 화면에서 뺐다(DECISIONS §365)");
 });
 
 test("차종 UI 재초기화는 비교 패널을 보존하고 종료 후에는 선택·토글 구독을 해제한다",async t => {
