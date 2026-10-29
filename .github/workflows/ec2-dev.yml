@@ -70,7 +70,6 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_DEPLOY_REGION }}
-          allowed-account-ids: ${{ vars.AWS_DEPLOY_ACCOUNT_ID }}
           role-session-name: firelane-dev-${{ github.run_id }}
           role-duration-seconds: 3600
       - name: 기존 EC2 배포·확인·임시 전송 파일 정리

@@ -10191,3 +10191,13 @@ PR #338 리뷰에서 첨부 사진이 SegFormer 단독 분할로 폭을 계산�
 강제자 — tests/test_building_names.py는 주소·동 코드/이름·대장 종류·주부속·다건·PK·부적합 명칭을 검사한다. tests/test_publish_poi.py는 범위 밖 동일 지번 건물의 영향, 기존명·CSV명·세대수 보존과 내부 대표점을 확인한다. JS 건물 로더·검색·상세 검사는 선택 필드 검증·주소 유일 매칭·안전한 출처 링크·원본 불변을 확인한다. 실제 부분 발행 뒤 기존 buildings.geojson·poi.geojson·segments.geojson과 별도 작업의 촬영 예시 3파일 지문이 같음을 확인했다. 브라우저에서 희경빌딩 검색과 ST174 쥬네센트로 상세의 명칭·주소·출처·자료판 표시를 확인했다. 로컬 반영이며 원격 dev 통합·공개 배포·현장 검증은 수행하지 않았다.
 
 2026-10-29 PR #378 충돌 해결: 먼저 dev에 병합된 §366~§375를 보존하고, 이 PR의 건물·원천 자료 결정 §366~§369를 §376~§379로 옮겼다. 관련 참조도 함께 조정했으며 과거 결정 내용은 유지했다. 충돌 파일·해결 커밋·검사 결과는 PR #378과 충돌 이슈 #379에 기록한다.
+
+## 380. EC2 배포의 OIDC 신뢰 조건을 저장소의 고유 ID 형식에 맞춘다
+
+> 2026-10-29
+
+자동 배포 PR #368 병합 뒤 첫 실행(40825782772)은 코드 검사·패키징을 통과했으나 `sts:AssumeRoleWithWebIdentity` 권한 거부로 중단됐다. 실제 GitHub 저장소는 `use_immutable_subject=true`이며 소유자·저장소 ID를 포함한 subject를 보내는데 IAM은 ID 없는 옛 형식을 허용하고 있었다.
+
+`infra/dev-deploy/main.tf`의 신뢰 조건을 현재 저장소 고유 ID와 정확한 dev ref로 맞춘다. `StringEquals`·audience·기존 계정·최소 S3/SSM 권한은 유지하며 다른 저장소·브랜치까지 허용하지 않는다. v4 액션의 미지원 `allowed-account-ids` 입력은 제거하고 전송 전 기존 STS 계정 검사를 유지한다. 기존 Terraform state를 사용해 IAM 역할 1개 갱신만 계획·적용하며 EC2·볼륨을 생성·삭제하지 않는다. 실제 배포·DB 변경 절차·보존 확인은 이슈 #365와 EXP-20261029-01에 구분해 남긴다.
+
+근거 — [GitHub OIDC 공식 안내](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws#configuring-the-role-and-trust-policy). 강제자 — `tests/test_dev_deploy_iam.py`(정확한 고유 ID/dev 신뢰·와일드카드 거부), `tests/test_ec2_dev_workflow.py`(미지원 입력 제거·다른 계정의 전송 거부). 실제 원격 적용·배포 성공은 이 검사만으로 증명하지 않는다.
