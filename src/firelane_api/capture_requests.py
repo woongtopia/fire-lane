@@ -276,17 +276,22 @@ def _check_references(tx: ScopedTransaction, row: dict[str, Any], item: dict[str
             raise ApiError("invalid_input", "이번 회차 뒤 이 CCTV·도로로 등록한 3D 사진이 아닙니다.",
                            fields={"photo_id": item["photo_id"]})
     if item["job_id"] is not None:
-        job = tx.execute(sql.SQL("SELECT photo_id FROM {} WHERE id = %s").format(tx.table("analysis_job")),
-                         (item["job_id"],)).fetchone()
+        job = tx.execute(sql.SQL("SELECT photo_id, client_run_id FROM {} WHERE id = %s").format(
+            tx.table("analysis_job")), (item["job_id"],)).fetchone()
         if job is None or job[0] != (item["analysis_photo_id"] or item["photo_id"]):
             raise ApiError("invalid_input", "이 사진의 분석 작업이 아닙니다.", fields={"job_id": item["job_id"]})
+        # 재사용은 과거 실행을 참조하지만 새 분석은 수령 때 고정한 실행과 같아야 한다.
+        if item["analysis_status"] == "succeeded" and job[1] != item["client_run_id"]:
+            raise ApiError("invalid_input", "이 촬영 대상의 실행 ID로 요청한 분석 작업이 아닙니다.",
+                           fields={"job_id": item["job_id"]})
     if item["analysis_result_id"] is not None:
         result = tx.execute(sql.SQL("""SELECT r.analysis_job_id, r.photo_id, r.vehicle_profile_id, r.config_id,
-            r.status, p.camera_id, p.road_segment_id FROM {} r JOIN {} p ON p.id = r.photo_id
-            WHERE r.id = %s""").format(tx.table("analysis_result"), tx.table("photo")),
+            r.status, p.camera_id, p.road_segment_id, j.road_segment_id
+            FROM {} r JOIN {} p ON p.id = r.photo_id JOIN {} j ON j.id = r.analysis_job_id
+            WHERE r.id = %s""").format(tx.table("analysis_result"), tx.table("photo"), tx.table("analysis_job")),
             (item["analysis_result_id"],)).fetchone()
         expected = (item["job_id"], item["analysis_photo_id"], row["vehicle_profile_id"], row["config_id"],
-                    "succeeded", item["camera_id"], item["road_segment_id"])
+                    "succeeded", item["camera_id"], item["road_segment_id"], item["road_segment_id"])
         if result is None or tuple(result) != expected:
             raise ApiError("invalid_input", "이 대상·차량·분석 설정의 성공 결과가 아닙니다.",
                            fields={"analysis_result_id": item["analysis_result_id"]})

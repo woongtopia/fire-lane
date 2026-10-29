@@ -3,12 +3,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 import uuid
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg import sql
 from pydantic import ValidationError
 
 from contracts.navigation import NARROW_VEHICLE_ID, TEAM_VEHICLE_WIDTHS_M
@@ -17,6 +21,7 @@ from firelane_api import capture_requests
 from firelane_api.analysis_runtime import WidthEstimate
 from firelane_api.app import create_app
 from firelane_api.auth import TokenRegistry
+from firelane_api.errors import ApiError
 from firelane_api.features.capture_requests import CaptureItemIn, UpdateCaptureRequestIn
 from firelane_api.idempotency import PostgresIdempotencyExecutor
 from firelane_api.photo_analysis_service import CONFIG_ID, PhotoAnalysisService
@@ -82,6 +87,44 @@ def test_update_shape_separates_cancel_from_3d_reports(body):
         UpdateCaptureRequestIn.model_validate(body)
 
 
+@pytest.mark.parametrize("analysis_status", ["succeeded", "reused"])
+def test_reference_query_checks_analysis_road_even_if_photo_link_has_changed(analysis_status):
+    """FK 없는 합성 SQLite 상태로 서비스의 실제 조회 SQL을 검사한다. PostgreSQL 재현이 아니다."""
+    target_road = "DM-capture-other"
+    run_id = str(uuid.uuid4())
+    source_photo = "photo-current" if analysis_status == "succeeded" else "photo-source"
+    job_run_id = run_id if analysis_status == "succeeded" else str(uuid.uuid4())
+    with closing(sqlite3.connect(":memory:")) as connection:
+        connection.executescript("""
+            CREATE TABLE photo (id TEXT, camera_id TEXT, road_segment_id TEXT,
+                                source_kind TEXT, received_at TEXT);
+            CREATE TABLE analysis_job (id TEXT, photo_id TEXT, road_segment_id TEXT, client_run_id TEXT);
+            CREATE TABLE analysis_result (id TEXT, analysis_job_id TEXT, photo_id TEXT,
+                                          vehicle_profile_id TEXT, config_id TEXT, status TEXT);
+        """)
+        for photo_id in {"photo-current", source_photo}:
+            connection.execute("INSERT INTO photo VALUES (?, ?, ?, 'simulation', ?)",
+                               (photo_id, CAMERA_ID, target_road, "2026-10-29T01:00:01Z"))
+        connection.execute("INSERT INTO analysis_job VALUES ('job-source', ?, ?, ?)",
+                           (source_photo, ROAD_ID, job_run_id))
+        connection.execute("INSERT INTO analysis_result VALUES ('result-source', 'job-source', ?, ?, ?, 'succeeded')",
+                           (source_photo, VEHICLE_ID, CONFIG_ID))
+        # 반환 tuple을 꾸미지 않고 실제 SQL을 실행한다. 이름/자리표시자만 SQLite에 맞춘다.
+        tx = SimpleNamespace(table=sql.Identifier,
+                             execute=lambda query, values: connection.execute(
+                                 query.as_string().replace("%s", "?"), values))
+        row = {"created_at": "2026-10-29T01:00:00Z", "vehicle_profile_id": VEHICLE_ID, "config_id": CONFIG_ID}
+        value = item(road_segment_id=target_road, client_run_id=run_id,
+                     photo_id="photo-current", analysis_photo_id=source_photo,
+                     job_id="job-source", analysis_result_id="result-source", analysis_status=analysis_status)
+        with pytest.raises(ApiError) as error:
+            capture_requests._check_references(tx, row, value)
+        assert error.value.code == "invalid_input"
+        assert error.value.fields == {"analysis_result_id": "result-source"}
+        connection.execute("UPDATE analysis_job SET road_segment_id = ?", (target_road,))
+        capture_requests._check_references(tx, row, value)
+
+
 # ── API와 실제 PostgreSQL(합성 시험 DB) ─────────────────────────────────────
 
 def headers(token=GIS, *, dataset="simulation", key=None):
@@ -145,9 +188,9 @@ def report(version, items, status="running"):
     return {"expected_version": version, "executor_tab_id": TAB, "status": status, "items": items}
 
 
-def register_photo(client):
+def register_photo(client, **values):
     response = client.post("/api/v1/photos", headers=headers(SCENE3D, key=f"photo-{uuid.uuid4().hex}"),
-                           data={"metadata": json.dumps(metadata())},
+                           data={"metadata": json.dumps(metadata() | values)},
                            files={"file": ("capture.png", image_bytes(), "image/png"),
                                   "experiment_manifest": ("m.json", b'{"basis":"auto"}', "application/json")})
     assert response.status_code == 201, response.text
@@ -289,7 +332,7 @@ def test_claim_progress_and_finish_with_registered_photos_and_results(pg):
                                                          photographed(south, "south")], "completed"))
         assert unfinished.status_code == 422  # 분석이 남으면 running
 
-        north_job, south_job = analyze(client, north["photo_id"], "a-north"), analyze(client, south["photo_id"], "a-south")
+        north_job, south_job = analyze(client, north["photo_id"], "run-north"), analyze(client, south["photo_id"], "run-south")
         done = [analysed(north, north_job, "north"), analysed(south, south_job, "south")]
         wrong_outcome = put(client, request_id, report(4, done, "partial"))
         assert wrong_outcome.status_code == 422
@@ -311,7 +354,7 @@ def test_partial_and_failed_follow_the_reported_directions(pg):
         assert put(client, request_id, report(1, [item("north")])).status_code == 422  # CCTV 하나 누락
         assert put(client, request_id, report(1, [item("north"), missing])).status_code == 200
         photo = register_photo(client)
-        job = analyze(client, photo["photo_id"], "a-north")
+        job = analyze(client, photo["photo_id"], "run-north")
         done = [analysed(photo, job), missing]
         assert put(client, request_id, report(2, done, "completed")).status_code == 422
         partial = put(client, request_id, report(2, done, "partial"))
@@ -349,6 +392,85 @@ def test_reports_cannot_change_targets_or_borrow_other_evidence(pg):
         accepted = put(client, request_id, report(2, [reused], "completed"))
         assert accepted.status_code == 200, accepted.text
         assert accepted.json()["items"][0]["analysis_photo_id"] == old_photo["photo_id"]
+
+
+def test_succeeded_report_rejects_another_run_and_accepts_the_claimed_run(pg):
+    """유효한 다른 UUID의 성공 작업으로 회차를 종료할 수 없고, 거절 후 올바른 작업을 보고한다."""
+    with api(pg) as client:
+        run_id, other_run_id = str(uuid.uuid4()), str(uuid.uuid4())
+        request_id = create(client).json()["capture_request_id"]
+        target = item(client_run_id=run_id)
+        assert put(client, request_id, report(1, [target])).status_code == 200
+        path = f"/api/v1/capture-requests/{request_id}"
+        before = client.get(path, headers=headers(VIEWER)).json()
+        photo = register_photo(client)
+        other_job = analyze(client, photo["photo_id"], other_run_id)
+        wrong = analysed(photo, other_job) | {"client_run_id": run_id}
+        rejected = put(client, request_id, report(2, [wrong], "completed"))
+        assert rejected.status_code == 422, rejected.text
+        assert rejected.json()["error"]["code"] == "invalid_input"
+        assert rejected.json()["error"]["fields"]["job_id"] == other_job["job_id"]
+        assert client.get(path, headers=headers(VIEWER)).json() == before
+
+        job = analyze(client, photo["photo_id"], run_id)
+        correct = analysed(photo, job) | {"client_run_id": run_id}
+        finished = put(client, request_id, report(2, [correct], "completed"))
+        assert finished.status_code == 200, finished.text
+        assert (finished.json()["status"], finished.json()["version"]) == ("completed", 3)
+        assert finished.json()["items"][0]["job_id"] == job["job_id"]
+
+
+def test_photo_relink_keeps_analysis_road_and_valid_reuse_works(pg):
+    """기존 PostgreSQL FK가 사진 재연결을 막고, 올바른 도로의 과거 분석은 재사용한다."""
+    other_road = "DM-capture-other"
+    with api(pg) as client:
+        with psycopg.connect(pg.admin_dsn) as admin:
+            admin.execute("""INSERT INTO simulation.road_segment
+                (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
+                VALUES (%s, 'cap-a', 'cap-b', 10, 'both', 6.2)""", (other_road,))
+            for vehicle in TEAM_VEHICLE_WIDTHS_M:
+                admin.execute("""INSERT INTO simulation.road_status
+                    (road_segment_id, vehicle_profile_id, observation_state) VALUES (%s, %s, 'missing')""",
+                    (other_road, vehicle))
+        old_photo = register_photo(client)
+        old_job = analyze(client, old_photo["photo_id"], str(uuid.uuid4()))
+        run_id = str(uuid.uuid4())
+        request_id = create(client).json()["capture_request_id"]
+        target = item(direction_id=f"{CAMERA_ID}:{other_road}:north",
+                      road_segment_id=other_road, client_run_id=run_id)
+        assert put(client, request_id, report(1, [target])).status_code == 200
+        path = f"/api/v1/capture-requests/{request_id}"
+        before = client.get(path, headers=headers(VIEWER)).json()
+        photo = register_photo(client, road_segment_id=other_road)
+        borrowed = target | {"photo_id": photo["photo_id"], "captured_at": photo["captured_at"],
+                             "scene_version": photo["scene_version"], "analysis_status": "reused",
+                             "analysis_photo_id": old_photo["photo_id"], "job_id": old_job["job_id"],
+                             "analysis_result_id": old_job["result"]["analysis_result_id"]}
+        assert put(client, request_id, report(2, [borrowed], "completed")).status_code == 422
+        changed = client.put(f"/api/v1/photos/{old_photo['photo_id']}",
+                             headers=headers(SCENE3D, key="relink-analysis-photo"),
+                             data={"metadata": json.dumps(metadata() | {
+                                 "road_segment_id": other_road, "expected_version": old_photo["version"]})})
+        assert changed.status_code >= 400, changed.text  # 기존 FK 보호이며 500을 정상 계약으로 고정하지 않는다.
+        with psycopg.connect(pg.readonly_dsn) as connection:
+            assert connection.execute("""SELECT j.road_segment_id, p.road_segment_id
+                FROM simulation.analysis_job j JOIN simulation.photo p ON p.id = j.photo_id
+                WHERE j.id = %s""", (old_job["job_id"],)).fetchone() == (ROAD_ID, ROAD_ID)
+        rejected = put(client, request_id, report(2, [borrowed], "completed"))
+        assert rejected.status_code == 422, rejected.text
+        assert rejected.json()["error"]["code"] == "invalid_input"
+        assert rejected.json()["error"]["fields"]["analysis_result_id"] == borrowed["analysis_result_id"]
+        assert client.get(path, headers=headers(VIEWER)).json() == before
+
+        source = register_photo(client, road_segment_id=other_road)
+        source_job = analyze(client, source["photo_id"], str(uuid.uuid4()))
+        assert source_job["client_run_id"] != run_id  # 이전 분석 실행 UUID와 이번 촬영 UUID는 다르다.
+        correct = borrowed | {"analysis_photo_id": source["photo_id"], "job_id": source_job["job_id"],
+                              "analysis_result_id": source_job["result"]["analysis_result_id"]}
+        finished = put(client, request_id, report(2, [correct], "completed"))
+        assert finished.status_code == 200, finished.text
+        assert (finished.json()["status"], finished.json()["version"]) == ("completed", 3)
+        assert finished.json()["items"][0]["analysis_photo_id"] == source["photo_id"]
 
 
 def test_control_characters_are_rejected_before_reaching_the_database(pg):
