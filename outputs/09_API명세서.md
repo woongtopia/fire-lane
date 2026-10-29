@@ -229,7 +229,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 현재 설정의 성공 판정은 AI가 산출한 `width_m`을 `raw_free_width_m`으로 두고, 여기서 0.3m를 한 번 차감한 `free_width_m`, 다시 확인된 차량 폭 2.5m를 뺀 `margin_m`을 사용한다. 각 폭은 1e-9m 단위로 반올림한다. margin_m < 0이면 red, 0 ≤ margin_m ≤ 0.3이면 yellow, margin_m > 0.3이면 green이다. 경계 예시 −0.01·0·0.3·0.31m는 각각 red·yellow·yellow·green이며 위 응답의 0.3m도 yellow다. 폭을 산출하지 못하면 작업 `status=failed`, `reason_code=width_unavailable`이고 결과의 `color`·`margin_m`은 null이다. 기존 조건부 ROI 폭만으로 도로 전체 통행을 확인한 것으로 응답하지 않는다.
 
-계산 성공과 현재 도로 상태 게시는 다르다. 결과 저장 시 input_sequence가 최신 접수 순서와 같고 현재 road_status.version이 publish_base_version과 같을 때만 게시한다. 더 새 입력이 있거나 기준이 바뀌었으면 publication_status=history_only, publication_reason_code=superseded_input 또는 status_version_changed, road_status_version=null로 반환하며 원본 결과 이력만 보존한다. 오래된 작업의 완료로 기준 사진·사람 판단·경로를 되돌리지 않는다. 작업 소유/시도 검사는 이 서로 다른 사진 간 게시 순서 검사와 함께 적용한다.
+계산 성공과 현재 도로 상태 게시는 다르다. 결과 저장 시 input_sequence가 최신 접수 순서와 같고 현재 road_status.version이 publish_base_version과 같을 때만 게시한다. 더 새 입력이 있거나 기준이 바뀌었으면 publication_status=history_only, publication_reason_code=superseded_input 또는 status_version_changed, road_status_version=null로 반환하며 원본 결과 이력만 보존한다. 오래된 작업의 완료로 기준 사진·사람 판단·경로를 되돌리지 않는다. 같은 CCTV의 직전 접수 사진과 바이트(sha256)가 같은 다른 사진의 작업은 AI를 다시 실행하지 않고 직전 성공 결과의 폭을 재사용해 succeeded·history_only·publication_reason_code=same_frame으로 반환하며 도로 상태를 바꾸지 않는다. 같은 사진 ID의 재분석 요청은 새로 분석한다(DECISIONS §366). 작업 소유/시도 검사는 이 서로 다른 사진 간 게시 순서 검사와 함께 적용한다.
 
 ## 4. 현재 도로 상태와 경로 추천
 

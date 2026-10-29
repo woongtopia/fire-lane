@@ -9943,3 +9943,15 @@ PR #325의 최신 dev를 기존 작업 브랜치에 fast-forward하고, 먼저 �
 강제자 — `tests/web_od_state.test.mjs`가 도로 지정 중이 아닐 때 설명 줄이 없고 버튼 `title`에 상태가 남는 것, 후속 화면 정리로 경로 요약의 선택 차량 줄이 없는 것을 검사한다. `tests/web_fleet_vehicles.test.mjs`가 제원표 없이 `S.vehicle`의 전폭·근거와 선택 상자 `title`의 출처를, `tests/web_vehicle_assessment.test.mjs`가 구간 수 블록의 부재를 검사한다. 경로 카드는 `tests/web_od_state.test.mjs`가 제목 줄의 거리·구간 수와 경로 선의 전폭 속성, 시설 접근 블록의 부재를 검사한다. `tests/web_map_startup.test.mjs`는 통계 초기화 호출이 사라진 진입 순서를 검사하고 `tests/test_contract.py`의 DOM id 검사가 `#s-*` 참조가 남지 않았음을 확인한다. 차량 고지·점선 설명·통계 블록의 부재는 자동 검사가 없는 운영 권고다.
 
 2026-10-28 nav 반영 준비 중 로컬 충돌 기록: `560bfc19` 기준 UI 변경을 최신 `origin/dev` `812f1a94`에 적용하면서 `docs/DECISIONS.md`의 끝부분이 충돌했다. 먼저 병합된 3D 시나리오 §361을 보존하고 후속 UI 기록 §361~§364를 §362~§365로 옮겼으며 관련 인용도 함께 고쳤다. 양쪽 기능 변경은 보존했다. PR·원격 충돌 이슈는 아직 등록하지 않았으며 해결 커밋과 검사 결과는 part/nav 커밋 기록에 남긴다.
+
+## 366. 직전 사진이 다시 전달되면 AI를 다시 실행하지 않는다
+
+> 2026-10-29 · 사용자 요청 · 사진 분석(이가연) · PLAN #96 일부
+
+CCTV 사진은 일정 주기(예: 15초)로 들어온다. 다음 사진이 오류로 전달되지 않아 직전 사진이 새 사진으로 다시 등록되면, 기존 흐름은 같은 바이트를 새 사진으로 받아 AI 분석을 한 번 더 실행했다. 기존 `Idempotency-Key`·`client_run_id`는 같은 요청의 재전송만 막고, 사진 `sha256`은 저장만 했기 때문이다.
+
+분석 작업을 확보할 때 같은 도로·차량·설정에서 이 작업 바로 앞에 접수된 **같은 CCTV(camera_id)** 사진의 작업을 하나 찾는다. 그 작업이 성공했고 사진 ID는 다르지만 `sha256`이 같으면 AI를 실행하지 않고 그 결과의 차감 전 폭을 현재 설정으로 다시 판정해 기록한다. 이 결과는 새 관측이 아니므로 `publication_status=history_only`, `publication_reason_code=same_frame`으로 남기고 도로 현재 상태·버전은 바꾸지 않는다. 직전 작업이 실패·진행 중이거나 바이트가 다르면 평소처럼 분석한다. 같은 사진 ID의 재분석 요청(사진창 'AI 다시 분석')은 의도한 재실행이므로 재사용하지 않는다. camera_id가 없는 사진도 재사용하지 않는다.
+
+API 요청·응답 형식과 DB 표는 바꾸지 않았다(`publication_reason_code`에 값 하나 추가). 감사 사건은 `outcome=reused reason=same_frame`이다. 기본 GIS 사진창(`web/js/ui/cctv-photo-support.js`)은 이 결과를 '이전 입력의 결과' 대신 '직전과 같은 사진이라 AI를 다시 실행하지 않고 이전 결과를 유지했습니다'로 표시한다(자동 검사 없음). 변화·비교 불가·실패를 분석 흐름에 연결하는 나머지 PLAN #96 범위와 `part/frame-change`의 `frame_monitor.py` 연결은 후속이다.
+
+강제자 — `tests/test_api_photo_analysis.py::test_resent_identical_photo_reuses_previous_result_without_ai`가 임시 PostgreSQL에서 같은 바이트 재등록 시 AI 1회·`same_frame`·도로 버전 유지, 같은 사진 ID 재분석과 다른 사진의 정상 게시를 검사한다. `tests/test_api_photo_analysis_recovery.py`가 재사용 조건(실패·진행 중·다른 바이트·같은 사진 ID 제외)을 검사한다.
