@@ -6,6 +6,7 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
   pollMs=15000,serverSession=true,vehicleProfileId=ANALYSIS_DEFAULTS.vehicleProfileId}={}){
   let stopped=false,started=false,baseStarted=false,timer=null,controller=null,generation=0;
   let identity=null,roads=new Map(),connection="idle",running=false,serverAvailable=null;
+  let endpointMissing=false;
   let browserPhotos=false,replacedSources=new Set();
   let dataset=null,statusVehicle=null;
   const pendingAnalyses=new Map(),latestAnalysisSequences=new Map();
@@ -19,23 +20,28 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
   };
   function plan(){
     cancel(timer);
-    if(started && !stopped) timer=schedule(()=>void refreshShared(),pollMs);
+    if(started && !stopped && !endpointMissing) timer=schedule(()=>void refreshShared(),pollMs);
   }
   async function refreshShared({reset=false}={}){
     if(stopped) return;
+    // 404 뒤에는 자동 예약만 중단한다. 명시 재조회·인증 변경은 다시 연결할 수 있다.
+    cancel(timer);timer=null;endpointMissing=false;
     if(reset)identity=null;
     const nextIdentity=currentIdentity(),revision=++generation;
     controller?.abort();controller=null;
     if(nextIdentity !== identity){
       roads=new Map();pendingAnalyses.clear();latestAnalysisSequences.clear();dataset=null;statusVehicle=null;running=false;identity=nextIdentity;connection=identity ? "connecting" : "idle";
+      if(serverAvailable!==true)serverAvailable=null;
       notify();
     }
     if(!identity){plan();return;}
     const requestController=new AbortController();controller=requestController;
     const timeout=schedule(()=>requestController.abort(),15000);
+    let catalogReceived=false;
     try{
       const options={signal:requestController.signal,serverSession};
       const catalog=await request("/catalog",options);
+      catalogReceived=true;
       let result=catalog;
       if(catalog?.photo_storage!=="browser"){
         if(!["real","simulation"].includes(catalog?.dataset_id)
@@ -87,8 +93,11 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
       roads=nextRoads;connection="online";running=result.running;serverAvailable=true;notify();
     }catch(error){
       if(!stopped && revision === generation && nextIdentity === currentIdentity()){
-        // API가 없는 정적 배포는 기존 기록을 유지한다. 연결된 서버의 후속 실패는 숨기지 않는다.
-        if(serverSession && serverAvailable!==true && error?.status===404){serverAvailable=false;await startBase();}
+        endpointMissing=error?.status===404;
+        // catalog가 확인된 공통 서버의 후속 오류는 로컬 사진 결과로 대체하지 않는다.
+        if(catalogReceived)serverAvailable=true;
+        if(serverSession && serverAvailable!==true && endpointMissing){serverAvailable=false;await startBase();}
+        if(stopped || revision!==generation || nextIdentity!==currentIdentity())return;
         connection="unavailable";running=false;notify();
       }
     }finally{
