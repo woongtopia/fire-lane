@@ -161,9 +161,9 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 
 2026-10-28 사진 분석의 차량 2종 기록(DECISIONS §373): `POST /analysis-jobs` 한 번이 등록 팀 차량(중형·경형) 모두의 결과와 도로 상태를 기록한다. 기존 DB 백업·복원 확인 후 alembic upgrade head(e5f6a7b8c9d0)와 `tools/db_check_privileges.py`를 실행하고 API를 재빌드한다. 경형 차량 넣기(§372)는 그 뒤에 한다.
 
-2026-10-29 분석 그림 조회(DECISIONS §376): 분석 결과에 SegFormer 기록을 저장하고 `GET /analysis-results/{id}/segmentation`으로 돌려준다. 차량 분석 e5f6a7b8c9d0과 시나리오 저장 f6a7b8c9d0e1을 합친 a7b8c9d0e1f2 다음에 7c2d91e4a6b8을 적용한다. 기존 시나리오 이력은 보존하며, 아직 배포하지 않은 분석 그림 이력의 중복 번호만 바꿨다. 위 단계 뒤에 기존 DB 백업·복원 확인 후 alembic upgrade head를 실행하고 API를 재빌드한다. 새 권한은 없다. 이전 결과에는 기록이 없어 404다.
+2026-10-29 분석 그림 조회(DECISIONS §380): 분석 결과에 SegFormer 기록을 저장하고 `GET /analysis-results/{id}/segmentation`으로 돌려준다. 차량 분석 e5f6a7b8c9d0과 시나리오 저장 f6a7b8c9d0e1을 합친 a7b8c9d0e1f2 다음에 7c2d91e4a6b8을 적용한다. 기존 시나리오 이력은 보존하며, 아직 배포하지 않은 분석 그림 이력의 중복 번호만 바꿨다. 위 단계 뒤에 기존 DB 백업·복원 확인 후 alembic upgrade head를 실행하고 API를 재빌드한다. 새 권한은 없다. 이전 결과에는 기록이 없어 404다.
 
-2026-10-29 도착지 촬영 요청(DECISIONS §377): `POST·GET·PUT /capture-requests`(09 §2.2)를 더한다. 7c2d91e4a6b8 다음 마이그레이션이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(bf8dfba43a6e)와 `tools/db_check_privileges.py`를 실행하고 API를 재빌드한다. CCTV 대장 검사는 사진 등록과 같은 `--photo-camera-catalog` 대장을 쓴다. 이 경로는 Compose 웹과 EC2 팀 화면으로 넘어가고 `tools/serve.py` 사진 API 중계로는 넘어가지 않는다.
+2026-10-29 도착지 촬영 요청(DECISIONS §381): `POST·GET·PUT /capture-requests`(09 §2.2)를 더한다. 7c2d91e4a6b8 다음 마이그레이션이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(bf8dfba43a6e)와 `tools/db_check_privileges.py`를 실행하고 API를 재빌드한다. CCTV 대장 검사는 사진 등록과 같은 `--photo-camera-catalog` 대장을 쓴다. 이 경로는 Compose 웹과 EC2 팀 화면으로 넘어가고 `tools/serve.py` 사진 API 중계로는 넘어가지 않는다.
 
 ## Catalog·경로 API의 DB 연결
 

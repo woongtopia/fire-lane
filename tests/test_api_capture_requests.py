@@ -1,4 +1,4 @@
-"""도착지 촬영 요청 회차(09 §2.2, DECISIONS §377): 접수·수령·진행·종료·취소·만료와 보고 대조."""
+"""도착지 촬영 요청 회차(09 §2.2, DECISIONS §381): 접수·수령·진행·종료·취소·만료와 보고 대조."""
 from __future__ import annotations
 
 import hashlib

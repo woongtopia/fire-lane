@@ -46,5 +46,5 @@ export function createMapAssessment({photoStore,manualReview,onRouteChange=() =>
     map.off?.("remove",destroy);
   }
   map.on("remove",destroy);
-  return {options,refresh,destroy};
+  return {options,refresh,destroy,captureVehicleProfileId:()=>vehicle.captureVehicleProfileId()};
 }

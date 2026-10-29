@@ -55,14 +55,15 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
     if(required != null){
       if(common){
         cost=sameVehicle && !pendingAnalysis ? meters : null;
-        reason=pendingAnalysis ? "현재 사진의 분석이 게시되지 않았습니다 · 이전 결과 적용 보류"
+        reason=shared.captureReason || (pendingAnalysis ? "현재 사진의 분석이 게시되지 않았습니다 · 이전 결과 적용 보류"
           : !sameVehicle ? "서버 판정 차량과 선택 차량의 전폭 불일치 · 미확인"
-          : "서버의 현재 관측 없음 · 회색 가중치 후보";
+          : "서버의 현재 관측 없음 · 회색 가중치 후보");
         if(current){
           verdict={red:"blocked",yellow:"needs_cv",green:"clear"}[published.ai_color] || "unknown";
           denied=verdict==="blocked";
           cost=verdict==="unknown" ? null : meters;
-          reason=`공통 API 게시 상태 · ${shared.dataset==="simulation" ? "가상 사진" : "현장 사진"} · ${shared.statusVehicle.name}`;
+          reason=`공통 API 게시 상태 · ${shared.dataset==="simulation" ? "가상 사진" : "현장 사진"} · ${shared.statusVehicle.name}`
+            +(shared.road?.analysisReused ? " · 이전 분석 재사용" : "");
         }
       } else if(usingPhoto){
         cost = null;
@@ -107,7 +108,12 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
       demo_corrected_width_m:corrected,
       demo_width_source:common ? current ? "shared" : "photo_unavailable" : usingPhoto ? limiting ? "photo" : "photo_unavailable" : "gis",
       demo_effective_width_m:effective, demo_ai_enabled:Boolean(photoStore),
-      demo_photo_id:limiting?.photo_id ?? null, demo_photo_label:limiting?.label ?? null,
+      demo_photo_id:shared?.road?.capturePhotoId ?? limiting?.photo_id ?? null,
+      demo_photo_label:shared?.road?.capturePhotoLabel ?? limiting?.label ?? null,
+      demo_analysis_photo_id:shared?.road?.analysisPhotoId ?? null,
+      demo_analysis_reused:shared?.road?.analysisReused ?? false,
+      demo_capture_context_id:shared?.captureContextId ?? null,
+      demo_capture_request_id:shared?.captureRequestId ?? null,
       demo_photo_ids:JSON.stringify(photo?.observations.map(o => o.photo_id) || []),
       demo_photo_count:photo?.observations.length ?? 0, demo_photo_total:photo?.total ?? 0,
       demo_analysis_result_id:published?.analysis_result_id ?? null,

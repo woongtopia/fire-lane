@@ -79,6 +79,8 @@ let ROUTE_POLICY = "fast";
 let ROUTE_REVIEW = null; // 현재 선택 경로의 노랑 구간 CCTV 사진 모아보기·판단 창. 경로 계산과 분리한다.
 let ROUTE_PHOTOS = null; // 기본 GIS의 현재 선택 경로 CCTV 조회. 경로 계산과 분리한다.
 let ROUTE_OPTIONS = () => ({}); // 현재 차량·사진·유효 판단의 평가 함수.
+let ON_ENDPOINTS_CHANGE = () => {}; // 사용자 입력 변경만 전달한다. 분석 뒤 경로 재계산과 구분한다.
+let ENDPOINTS_KEY = "";
 let PICK_ERROR = "";    // 도로 지정 중 자료가 없으면 이전 지점을 보존한다
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g,
@@ -185,7 +187,7 @@ function fieldHTML(key){
                  title="${r.title} 지우기">×</button>` : ""}
       </div>
       <div class="od-drop" data-role="${key}"></div>
-      ${p ? `<div class="od-road-choice${roadPicking ? " picking" : ""}">
+      ${p && key === "to" ? `<div class="od-road-choice${roadPicking ? " picking" : ""}">
         <div class="od-road-actions">
           <button type="button" data-act="pick-road" data-role="${key}"
                   aria-pressed="${roadPicking}" title="${esc(roadState)}">${roadPicking ? "도로 지정 취소" : r.tag + " 도로 수정"}</button>
@@ -318,7 +320,7 @@ function fillDrop(key, rows, mode, empty){
         <div class="od-row${mode === "sta" ? " sta" : ""}" data-i="${i}">
           <span class="k">${esc(it.kind)}</span>
           ${placeNameHTML(it)}
-          <span class="ad">${esc(it.addr)}</span>
+          <span class="ad">${esc(it.detail || it.addr)}</span>
         </div>`).join("")
     : (empty ? `<div class="od-none">${esc(empty)}</div>` : "");
   box.classList.toggle("show", Boolean(rows.length || empty));
@@ -372,6 +374,16 @@ function noteIncident(prev, next){
   if(OD.incidentAt == null) OD.incidentManual = false;
 }
 
+function notifyEndpoints(){
+  const copy = point => point ? {...point,c:[...point.c],
+    ...(point.roadC ? {roadC:[...point.roadC]} : {})} : null;
+  const from=copy(OD.from),to=copy(OD.to);
+  const key=JSON.stringify([from?.c,from?.roadC,to?.c,to?.roadC]);
+  if(key===ENDPOINTS_KEY)return;
+  ENDPOINTS_KEY=key;
+  ON_ENDPOINTS_CHANGE({from,to});
+}
+
 function setPoint(key, pt){
   if(key === "to") noteIncident(OD.to, pt);
   OD[key] = pt;
@@ -382,6 +394,7 @@ function setPoint(key, pt){
   redraw();
   recompute();
   render();
+  notifyEndpoints();
 }
 
 /* 두 지점이 다 있으면 경로를 다시 찾는다. 하나라도 없으면 선을 지운다 —
@@ -485,22 +498,25 @@ function swap(){
   refreshClock();
   endPick(); closeDrop();
   redraw(); recompute(); render();
+  notifyEndpoints();
 }
 
 function reset(){
   OD.from = OD.to = null; OD.incidentAt = null; OD.incidentManual = false; ROUTE = null; ROUTE_CHOICES = null; ROUTE_POLICY = "fast";
   refreshClock();
   endPick(); closeDrop(); redraw(); clearRoute(); syncRoutePhotos(); render();
+  notifyEndpoints();
 }
 
 function pickRow(key, it){
   if(!it) return;
   setPoint(key, { name:it.name,
-    sub:it.addr || `${it.kind} · ${coordText(it.c)}`, c:it.c,
+    sub:it.detail || it.addr || `${it.kind} · ${coordText(it.c)}`, c:it.c,
     src:it.sta != null ? "station" : "search", sta:it.sta,
     ...(it.complexId ? {roadC:it.roadC, complexId:it.complexId,
       apartmentId:it.apartmentId, roadSelection:it.roadSelection} : {}) });
-  // 장소 검색·119 목록 선택은 핀과 경로만 갱신하고 사용자가 보고 있던 시야를 유지한다.
+  // 1층 외 업체는 검색으로 위치를 보여준다. 나머지 선택은 시야를 유지한다.
+  if(it.locateOnSelect) flyTo(it);
 }
 
 /* 클릭 지점에 상가 점이 실제로 걸렸을 때만 상호를 가져온다. */
@@ -654,9 +670,10 @@ function readStations(){
   });
 }
 
-export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({})}={}){
+export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({}),onEndpointsChange=() => {}}={}){
   HOST = $("#od");
   ROUTE_OPTIONS = routeOptions;
+  ON_ENDPOINTS_CHANGE = onEndpointsChange;
   const refresh = ({frame=false}={}) => {
     // 사진 조회·만료 갱신은 사용자가 입력 중인 검색어와 초점을 지우지 않는다.
     const input = HOST?.contains(document.activeElement) && document.activeElement.matches?.(".od-in")
@@ -683,6 +700,7 @@ export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({}
     }
   }
   INITIALIZED=true;
+  ENDPOINTS_KEY=JSON.stringify([OD.from?.c,OD.from?.roadC,OD.to?.c,OD.to?.roadC]);
   addLayers();
   redraw();
   ROUTE_REVIEW = routeReview?.({
@@ -723,8 +741,13 @@ export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({}
   document.addEventListener("keydown", e => {
     if(e.key === "Escape" && OD.picking){ endPick(); render(); }
   });
-  if(!HOST || !HOST.addEventListener) return {refresh};   // 패널이 없어도 지도는 뜬다
+  const setDestination=point=>{
+    if(!Array.isArray(point?.c) || point.c.length!==2 || !point.c.every(Number.isFinite)
+      || Math.abs(point.c[0])>180 || Math.abs(point.c[1])>90)throw new TypeError("도착지 경위도가 필요합니다.");
+    setPoint("to",{...point,c:[...point.c]});
+  };
+  if(!HOST || !HOST.addEventListener) return {refresh,setDestination};   // 패널이 없어도 지도는 뜬다
   bindPanel();
   render();
-  return {refresh};
+  return {refresh,setDestination};
 }

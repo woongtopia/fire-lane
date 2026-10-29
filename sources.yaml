@@ -1505,6 +1505,57 @@ datasets:
       layers: ['TL_KODIS_BAS', 'TL_SCCO_EMD', 'TL_SCCO_LI', 'TL_SCCO_SIG', 'TL_SPBD_BULD', 'TL_SPBD_ENTRC', 'TL_SPBD_EQB', 'TL_SPRD_INTRVL', 'TL_SPRD_MANAGE', 'TL_SPRD_RW']
       layer_used: 'TL_SCCO_EMD.shp'
       columns_error: 'DataSourceError: ''/vsizip//mnt/f/인공_지능_사관학교/파이널_프로젝트_Fire_Lane/fire-lane-data/raw/juso/jus'
+  building_ledger_dm_reference:
+    what: 동명동 건축물대장 JSON. 주소 대조와 이름 없는 건물의 등록명 보충 원천
+    scope: jngj-dongmyeong
+    updated: '2026-09-06'  # 파일명상 판 날짜. 제공기관의 실제 갱신일은 미확인
+    stem: eais_bldgledger_dm
+    ext: [json]
+    kind: raw_only
+    encoding: utf-8
+    feeds: [src/firelane/building_names.py, src/firelane/publish_web.py]
+    feeds_note: 별도 명칭 조회기가 원본 전량의 유일 지번·도로명·주건축물 대장을 확인해 무명 건물의 BLDG_NM만 보충한다. 공통 ingest·통행 판정 입력은 아니다.
+    contract:
+      rows: 1989
+      rows_tolerance: 0.0
+    note: |
+      2026-10-29 로컬 raw와 landing에서 확인한 기존 파일. 해당 파일의 정확한 취득 이력과 파일판 최신성은 미확인이다.
+      공식 분류·이용조건: https://www.data.go.kr/data/15044720/fileData.do (국토교통부 건축물대장 표제부, 무료·이용허락범위 제한 없음, 2026-10-29 확인).
+      필드 의미는 https://www.hub.go.kr/portal/opn/tyb/idx-bdrg.do 를 대조했다. 공식 서비스 조건 확인과 로컬 파일 취득 이력 확인은 구분한다.
+      UTF-8 BOM 없음, 최상위 Description(영문키→한글명)과 Data(1,989행·77필드) 구조이며 좌표는 없다.
+      updated는 파일명 20260906의 판 표시만 기록한다. FRST_CRT_DT는 개별 생성일자(20221028~20260727)로 자료 갱신일이 아니다.
+      scene3d/data/building_ledger.csv의 77열과 관리건축물대장PK 1,989개가 일치한다. PK로 대조한 153,153셀 중 5셀은 다르다.
+      PK 106514868의 도로명대지위치·새주소도로코드·새주소법정동코드·새주소본번·새주소부번은 JSON null이고 CSV에는 값이 있다.
+      CSV 생성 이력은 확인되지 않았으므로 이 JSON의 자동 변환본이나 완전 동일 사본으로 단정하지 않는다. 기존 CSV·지도 형상·기존 이름은 덮어쓰지 않는다.
+      raw와 landing SHA-256은 82d938c21281441c166e4e8dcef539a983f603b6195d949281f3d5f05f93bd63으로 같다.
+      raw_only는 공통 ingest에서 존재·원본 지문만 검사하며 norm을 생성하지 않는다. 별도 building_names 조회기가 구조·행수·PK·주소·명칭을 검사한다.
+      지도 범위 밖의 복수 건물도 판단하도록 전자지도 원본 전량을 대조하며 주소 근접·상가명·동명으로 건물명을 추정하지 않는다.
+      retired.building_ledger의 과거 eais_bldg_ledger CSV와 별개 자료이며 과거 폐기 기록은 유지한다.
+  room_inventory:
+    what: 동구 원룸및오피스텔현황. 명칭·지번주소·세대수의 보충 자료
+    scope: jngj-donggu
+    updated: '2026-09-25'
+    stem: gjcity_room_inventory
+    ext: [csv]
+    kind: csv_table
+    encoding: cp949
+    feeds: [src/firelane/room_inventory.py, src/firelane/publish_web.py]
+    feeds_note: '정확한 지번의 유일 건물에 명칭·세대수를 보충한다. 통행 판정 입력이 아니다.'
+    schema:
+      columns: [원룸및오피스텔명, 소재지지번주소, 세대수, 건축연도, 용도, 데이터기준일자]
+    contract:
+      rows: 675
+      rows_tolerance: 0.0
+      required_cols: [원룸및오피스텔명, 소재지지번주소, 세대수, 건축연도, 용도, 데이터기준일자]
+    note: |
+      사용자 제공 원본 2026-10-29 확인. 675행·6열, 원본 CP949 바이트를 raw 사본에 보존한다.
+      기준일은 CSV 본문의 2026-09-25이며 다운로드일이 아니다.
+      공식 데이터 안내: https://www.data.go.kr/data/15077345/fileData.do
+      2026-10-29 확인한 공식 안내는 무료·이용허락범위 제한 없음이다.
+      안내 페이지의 파일판 20240223·수정일 2025-11-26과 제공 파일판은 달라, 20260925 판의 최신성을 포털로 검증한 것은 아니다.
+      명칭 65행에 동·호수, 공사명, 주소·용도·개인명 성격의 표현이 섞여 있으므로 정제 사유를 보존한다.
+      이돈은 실제 건물명 여부 미확인으로 이번 판의 이름 표시에서 제외한다. 짧은 이름 전체를 제외하지 않는다.
+      동일 지번 복수 건물 또는 서로 다른 CSV 행은 특정 건물로 추정하지 않는다. 세대수 0은 원자료 값이며 실제 0세대·공실로 확정하지 않는다.
   building:
     feeds:
       - tools/build_junction_display.py
@@ -2579,6 +2630,14 @@ inventory:
 # consumers 가 "이 데이터를 지금 누가 쓰고 있나"다.
 # 이게 없으면 소스 하나를 못 건드린다. datalog.py impact 가 이걸 읽는다.
 outputs:
+  building_info:
+    produced_by: src/firelane/publish_web.py
+    path: web/data/building_info.json
+    inputs: [building, boundary_emd, road_link, poi_store, room_inventory, building_ledger_dm_reference]
+    consumers: [web/js/data.js, web/js/building-places.js, web/js/layers/building-places.js, web/js/ui/places.js, tests/test_publish_poi.py, tests/web_building_info_data.test.mjs]
+    what: 건물 원자료 층수·전체층 업체·정확 주소의 등록 건물명·원룸명과 세대수를 보충하는 조회용 자료
+    verified: false
+    note: 기존 건물·상가·도로 바이트는 보존한다. 확인된 표출값만 연결하며 현재 입주·영업·출입구·세대수 실사는 미확인이다.
   junction_display:
     produced_by: tools/build_junction_display.py
     path: web/data/junction-display.generated.js
@@ -2681,6 +2740,7 @@ outputs:
     - src/firelane/cctv_review.py
     - src/firelane/sample_design.py
     - tests/test_contract.py
+    - tests/test_package_ec2_team.py
     # ★ 2026-09-03. 셋을 더했다. `test_declaration_reality` 가 실물에서
     #   찾아냈다 — 손대장이라 읽는 쪽이 늘어도 아무도 안 적었다.
     - src/firelane/guards.py
