@@ -79,7 +79,7 @@ function fixture({site={bounds:[-40,-40,40,40],buildings:[]},existing=false}={})
     createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG,cubeFromGroundDrag,cubeResizeFromGroundDrag,
     isFireEngineProfile,profile:{model_id:'synthetic-car'},
     selectedId:previous?.id??null,selectedModelId:'synthetic-car',mode:'idle',drag:null,pending:null,
-    rotatePointer:null,rotatePointerId:null,virtualCameraEditor:null,failed:false,disposed:false,integrated:true,
+    rotatePointer:null,rotatePointerId:null,virtualCameraEditor:null,failed:false,disposed:false,integrated:true,sceneCaptureBusy:false,
     buildToolbar:null,virtualEditState:{selectedId:null,mode:'idle'},
     view:{domElement:canvas,controls:{enabled:true},focus(){},rayAt:(x,y)=>({x,y}),
       groundPick:(x,y)=>groundEnabled?{ok:true,point:[x,y]}:{ok:false,reason:'합성 지면 없음'},

@@ -250,6 +250,11 @@
           <p id="capture-status" class="quiet" role="status" aria-live="polite" tabindex="0">먼저 GCTV 지점을 선택하세요.</p>
         </section>
       </article>
+      <section id="automatic-capture-progress" class="automatic-capture-progress" aria-label="자동 촬영 진행" hidden>
+        <p id="automatic-capture-message" role="status" aria-live="polite"></p>
+        <div><button id="automatic-capture-retry" type="button" hidden>같은 사진 재시도</button><button id="automatic-capture-stop" type="button">중지 · Esc</button><button id="automatic-capture-export" type="button">결과 기록 저장</button><button id="automatic-capture-close" type="button" hidden>닫기</button></div>
+        <small>사진 등록 결과입니다. AI 분석·통행 판정은 포함하지 않습니다.</small>
+      </section>
       <div id="status" class="status" role="status" aria-live="polite" data-state="loading">자료를 확인하고 있습니다.</div>
       <div class="map-footer"><span>초록 삼각형 우클릭 드래그: 회전 · WASD·빈 곳 왼쪽 드래그: 화면 이동 · 확대 시 이동 속도 보정 · 시점 회전 0.5배</span><span id="facility-count"></span></div>
     </section>

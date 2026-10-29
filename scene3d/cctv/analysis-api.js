@@ -66,8 +66,17 @@ function fixedInput(input) {
 /** start/retry는 최종 스냅샷을 반환한다. 입력·토큰 오류 외의 운영 오류는 error 상태로 전달한다.
  * retry({token})는 대기 중이 아닐 때 인증만 교체하며 촬영 입력·실행 ID·재전송 키는 유지한다.
  * stop은 클라이언트 대기만 중단하며 서버 작업을 취소하지 않는다. 새 촬영에는 새 인스턴스를 만든다. */
-export function createAnalysisRun({ input, apiBase, token, fetcher = fetch, onChange = () => {},
-  pollIntervalMs = 1500, maxPolls = 80, requestTimeoutMs = 15000, uuid = () => crypto.randomUUID() } = {}) {
+export function createAnalysisRun(options = {}) {
+  return createRun(options);
+}
+
+/** 사진 등록까지만 실행한다. 분석·도로 상태 조회는 요청하지 않으며 기존 재시도 규약을 공유한다. */
+export function createPhotoRegistration(options = {}) {
+  return createRun(options, true);
+}
+
+function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {},
+  pollIntervalMs = 1500, maxPolls = 80, requestTimeoutMs = 15000, uuid = () => crypto.randomUUID() } = {}, registrationOnly = false) {
   const base = normalizeAnalysisApiBase(apiBase), frozen = fixedInput(input);
   validateToken(token);
   if (typeof fetcher !== "function" || typeof onChange !== "function"
@@ -245,6 +254,10 @@ export function createAnalysisRun({ input, apiBase, token, fetcher = fetch, onCh
       update({ stage: "registering", status: "registering" }, run);
       const photo = await exchange(photoRequest, 201, run); checkPhoto(photo);
       update({ photo_id: photo.photo_id }, run);
+    }
+    if (registrationOnly) {
+      update({ stage: "finished", status: "registered", publication_state: "unverified" }, run);
+      return;
     }
     if (!state.job_id) {
       update({ stage: "requesting", status: "requesting" }, run);

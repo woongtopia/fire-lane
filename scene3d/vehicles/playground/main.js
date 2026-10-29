@@ -15,6 +15,7 @@ import { bindTimeOfDayControls, validateTimePeriod } from "../../integrated/time
 import { bindAnalysisPanel } from "../../integrated/analysis-panel.js";
 import { bindScenarioSession } from "../../integrated/scenario-session.js";
 import { bindBuildToolbar } from "../../integrated/build-toolbar.js";
+import { createAutomaticCapture } from "../../integrated/automatic-capture.js";
 const $ = (id) => document.getElementById(id);
 const integrated = document.body.dataset.screen === 'integrated';
 // 진입 HTML이 달라도 동일한 원본 자산을 읽는다.
@@ -24,6 +25,15 @@ let virtualCameraEditor = null, virtualCameraState = null;
 let analysisPanel = null;
 let scenarioSession = null;
 let buildToolbar = null;
+let automaticCapture = null, sceneCaptureBusy = false;
+// GIS 요청 수신 어댑터가 사용할 3D 접점. HTTP 주소·폴링 규약은 여기서 만들지 않는다.
+export function captureRequestedCameras(request, settings) {
+  if (!automaticCapture || failed || disposed) throw new Error('3D 촬영 장면이 아직 준비되지 않았습니다.');
+  return automaticCapture.start(request, settings);
+}
+export function automaticCaptureState() { return automaticCapture?.snapshot() ?? null; }
+export function stopAutomaticCapture() { return automaticCapture?.stop(); }
+export function retryAutomaticCapture(options) { return automaticCapture?.retry(options); }
 let virtualEditState = { selectedId: null, mode: 'idle' };
 const models = [];
 let site, profile, selectedModelId, selectedId = null, mode = 'idle', drag = null, pending = null;
@@ -542,7 +552,7 @@ function bindPointer() {
   });
   const handleRotation=(action)=>{try {action();} catch(error) {fail(error);}};
   listen(canvas,'pointerdown',(e) => {
-    if (failed || disposed || !e.isPrimary || rotatePointerId!==null || drag) return;
+    if (failed || disposed || sceneCaptureBusy || !e.isPrimary || rotatePointerId!==null || drag) return;
     if(e.button!==0 && e.button!==2)return;
     arrowRotation=false;rotationButton=e.button;
     if(e.button===2) {
@@ -773,7 +783,7 @@ async function initialize() {
   // 통합 화면만 채팅1의 GIS 예시 재질·조명을 사용한다. 개별 차량 시험 화면은 유지한다.
   view=createTrialView({THREE,OrbitControls,container:$('viewport'),site,gisAppearance:integrated,onFailure:fail,
     timeOfDay:integrated,streetlightData:integrated ? decode(integratedAssets[8]) : null,
-    navigation:integrated,canNavigate:()=>mode==='idle' && !drag && rotatePointerId===null && !virtualCameraEditor?.isBusy() && !failed && !disposed});
+    navigation:integrated,canNavigate:()=>!sceneCaptureBusy && mode==='idle' && !drag && rotatePointerId===null && !virtualCameraEditor?.isBusy() && !failed && !disposed});
   if (failed || disposed) { view.dispose(); return; }
   state.setRoads(view.getPlacementRoads());
   layer=createVehicleLayer({THREE,scene:view.scene,models});
@@ -980,7 +990,7 @@ async function initialize() {
   };
   let previewCard=null;
   const selectCamera=(key,{keepVirtualEditor=false}={})=>{
-    if (failed || disposed) return;
+    if (failed || disposed || sceneCaptureBusy) return;
     if (!keepVirtualEditor) cancel();
     if (failed || disposed) return;
     const selected=cameraOptions.get(key);
@@ -1071,7 +1081,7 @@ async function initialize() {
     cleanups.push(bindAppearanceControls({button:$('appearance-toggle'),note:$('appearance-note'),
       legend:$('data-color-legend'),getView:()=>appearanceView}));
     const picker=bindCameraPicker({root:$('camera-picker'),directionRoot:$('camera-directions'),cameras,roadSites,onSelect:(selection,{focusSite})=>{
-      if(failed || disposed)return;
+      if(failed || disposed || sceneCaptureBusy)return;
       if(cameraOptions.get(selection.direction.id)?.camera.position_status==='USER_PLACED_VIRTUAL') {
         if(!virtualCameraEditor.select(selection.siteId)) {
           cameraPicker.syncSelection(captureUi.siteId);
@@ -1288,6 +1298,49 @@ async function initialize() {
       view.controls.addEventListener('change',schedule);
       cleanups.push(()=>{view.controls.removeEventListener('change',schedule);scenarioSession.dispose();});
     };
+    let previousControls=true;
+    const lockedPanels=new Map();
+    automaticCapture=createAutomaticCapture({THREE,view,display,site,cameraData,roadSites,cameraOptions,state,faultSimulation,
+      appearanceRevision:SURFACE_APPEARANCE_REVISION,
+      getWeather:()=>weatherControls.getSnapshot(),
+      canStart:()=>!failed && !disposed && !$('analysis-dialog').open && mode==='idle' && !drag && rotatePointerId===null
+        && !virtualCameraEditor.isBusy() && !captureUi.busy && !captureUi.folderBusy,
+      onBusy(busy) {
+        sceneCaptureBusy=busy;captureUi.busy=busy;
+        cameraPicker.setDirectionShortcutsEnabled(!busy && cameraOptions.get(captureUi.directionId)?.camera.position_status!=='USER_PLACED_VIRTUAL');
+        if (busy) {
+          previousControls=view.controls.enabled;view.controls.enabled=false;
+          for(const element of document.querySelectorAll('#page-header,#object-dock,#cctv-sidebar,#preview-card,.toolbar,#selection,#analysis-dialog,#labels,#place-labels')) {
+            lockedPanels.set(element,element.inert);element.inert=true;
+          }
+        } else {
+          view.controls.enabled=previousControls;
+          for(const [element,inert] of lockedPanels)element.inert=inert;
+          lockedPanels.clear();
+        }
+        syncCaptureButton();
+      },
+      onChange(next) {
+        const panel=$('automatic-capture-progress');panel.hidden=false;
+        const registered=next.items.filter(item=>item.status==='registered').length;
+        const errors=next.items.filter(item=>['unavailable','capture_failed','registration_failed'].includes(item.status)).length;
+        const labels={running:'촬영·등록 중',paused:'등록 중단 · 같은 사진으로 재시도 가능',completed:'등록 완료',
+          partial_failed:'일부 등록 실패',failed:'등록 실패',cancelled:'중지됨'};
+        $('automatic-capture-message').textContent=`자동 촬영 · ${labels[next.status] || next.status} · 등록 ${registered}/${next.items.length} · 실패 ${errors}`;
+        $('automatic-capture-retry').hidden=next.status!=='paused';
+        $('automatic-capture-stop').hidden=!['running','paused'].includes(next.status);
+        $('automatic-capture-close').hidden=['running','paused'].includes(next.status);
+      }});
+    cleanups.push(()=>automaticCapture?.dispose());
+    listen($('automatic-capture-stop'),'click',()=>automaticCapture.stop());
+    listen($('automatic-capture-retry'),'click',()=>{void automaticCapture.retry().catch(error=>say(error.message,'error'));});
+    listen($('automatic-capture-close'),'click',()=>{$('automatic-capture-progress').hidden=true;});
+    listen($('automatic-capture-export'),'click',()=>{
+      const record=automaticCapture.snapshot();
+      const url=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)+'\n'],{type:'application/json'}));
+      const link=document.createElement('a');link.href=url;link.download='automatic-capture-result.json';link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    });
   }
   for(const id of ['vehicle-model','fire-engine-model']) listen($(id),'change',()=>{
     cancel();chooseModel($(id).value);
@@ -1346,6 +1399,10 @@ async function initialize() {
     if(road){cancel();view.focus(road.points[Math.floor(road.points.length/2)],38);}
   });
   listen(window,'keydown',(e)=>{
+    if(sceneCaptureBusy) {
+      if(e.key==='Escape'){e.preventDefault();automaticCapture?.stop();}
+      return;
+    }
     if(failed || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey)return;
     if(integrated && ($('preview-card').classList.contains('is-resizing') || e.target.closest?.('.preview-resize-handle')))return;
     if(['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)||e.target.isContentEditable)return;

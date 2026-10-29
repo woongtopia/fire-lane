@@ -978,6 +978,22 @@ uv run --locked ruff check scene3d
 
 Node 자식 프로세스가 제한된 환경에서는 지원되는 Node의 `--experimental-test-isolation=none`을 사용할 수 있다. 기존 CI의 3D 회귀 목록에는 새 하위 폴더의 모든 검사가 들어 있지 않으므로 위 검사를 별도로 실행한다. 자동 검사 통과와 브라우저 시연·새 PC 재현·현장 검증은 별개다.
 
+### CCTV ID 목록으로 3D 자동 촬영·사진 등록
+
+통합 화면의 `scene3d/vehicles/playground/main.js`는 `captureRequestedCameras(request, settings)`를 제공한다. GIS가 선정한 **고유 CCTV ID**를 받아 각 지점의 모든 설정 방향을 한 번씩 촬영하고 `/api/v1/photos`에 순서대로 등록한다. 표시 번호로 지점을 추정하거나 3D에서 도착지 반경을 다시 계산하지 않는다. 아직 GIS 요청을 조회하는 HTTP 연결은 없으므로 화면을 열기만 해서는 실행되지 않는다.
+
+| 인자 | 필요한 값 |
+|---|---|
+| `request` | `capture_request_id`, `context_id`, `scenario_id`, `camera_ids`(GIS 고유 ID 배열) |
+| `settings` | `apiBase`, 메모리에서 전달하는 `token`, `configId`, `vehicleProfileId`, `privacyReviewRef` |
+| 촬영 전 기대 조건 | `settings.expectedOutcome`, `settings.expectedBasis`, 선택적인 `settings.expectedFreeWidthM`(0 이상 유한값 또는 null), `settings.sceneVersion` |
+
+기대 결과는 기존 분석창과 같은 `normal`·`detour`·`blocked`·`analysis_unavailable` 중 사전에 정한 값이다. 별도로 확인하지 않은 기대 폭을 GIS 폭으로 채우지 않는다. 토큰은 소스·결과 기록에 넣지 않는다. 사진 등록은 기존 multipart PNG·metadata·실험 JSON 형식을 재사용하며 자동 분석 요청은 하지 않는다. 자동 촬영에는 도로 마스크와 PC 폴더 저장을 추가하지 않고, 기존 수동 촬영의 PNG·마스크·JSON 저장은 유지한다.
+
+실행 중에는 장면 편집을 잠그고 진행·중지·재시도·결과 기록 저장을 표시한다. 등록 오류가 나면 같은 PNG·본문·멱등 키로 재시도하며, 고장·지점/도로 대응 실패는 방향별 사유로 남긴다. 중지는 이후 작업을 막으며 이미 보낸 사진의 서버 등록 취소를 뜻하지 않는다. 같은 탭의 최근 20개 요청은 중복 실행을 막지만 새로고침·여러 탭을 포함하는 서버 차원의 중복 방지는 별도다. 상태 조회·중지·재시도는 각각 `automaticCaptureState()`·`stopAutomaticCapture()`·`retryAutomaticCapture({token})`를 사용한다.
+
+2026-10-29 클라우드 Chromium에서 실제 렌더 이미지와 합성 사진 API 응답으로 여러 방향 촬영·재시도·중지·수동 촬영 보존을 확인했다. 실제 서버·DB/S3 등록, GIS 요청 전달·진행 보고, AI·도로 반영은 이 검수에 포함하지 않았다. 현재 실행부와 남은 연결은 MASTER §21-5d를 따른다.
+
 ### 원천 데이터 파이프라인
 
 원천 데이터를 처리할 때 실제 자료 폴더를 지정한다. 개발 환경 설치나 기존 웹 확인과는 별도 작업이며, 없는 자료를 빈 폴더로 대신하지 않는다. 아래 경로는 실제 `raw` 상위 폴더로 바꾼다.

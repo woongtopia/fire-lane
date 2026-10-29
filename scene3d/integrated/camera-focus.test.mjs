@@ -20,7 +20,7 @@ function fixture(afterSelect = () => {}) {
   const context = {
     cameras, roadSites, cameraOptions:new Map(), virtualCameraEditor:{
       select(id){calls.push({kind:'edit',id});afterSelect(context);return true;},
-    }, failed: false, disposed: false,
+    }, failed: false, disposed: false, sceneCaptureBusy: false,
     $: (id) => ({ id }),
     bindCameraPicker(options) { onSelect = options.onSelect; return {}; },
     selectCamera(id) { calls.push({ kind: "select", id }); afterSelect(context); },
