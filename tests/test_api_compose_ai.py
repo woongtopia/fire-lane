@@ -198,16 +198,15 @@ def test_packaged_frame_comparison_runs_without_repository_tools(tmp_path):
         if source.startswith("tools/") and (ROOT / source).is_file():
             shutil.copy2(ROOT / source, target / Path(source).name)
     code = """
-import io, sys
+import io, runpy, sys
 from pathlib import Path
-sys.path.insert(0, sys.argv[1])
 from PIL import Image
-from firelane_api import analysis_runtime
-analysis_runtime.TOOLS_DIR = Path(sys.argv[2])
+compare = runpy.run_path(sys.argv[1])["compare_frames"]
+compare.__globals__["TOOLS_DIR"] = Path(sys.argv[2])
 out = io.BytesIO()
 Image.new('RGB', (32, 32), (100, 100, 100)).save(out, format='PNG')
-assert analysis_runtime.compare_frames(out.getvalue(), out.getvalue()) == {'action':'reuse','code':'identical'}
+assert compare(out.getvalue(), out.getvalue()) == {'action':'reuse','code':'identical'}
 """
-    result = subprocess.run([sys.executable, "-I", "-c", code, str(ROOT / "src"), str(target)],
+    result = subprocess.run([sys.executable, "-I", "-c", code, str(ROOT / "src/firelane_api/analysis_runtime.py"), str(target)],
                             cwd=tmp_path, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
