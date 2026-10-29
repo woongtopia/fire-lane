@@ -1,0 +1,426 @@
+"""도착지 촬영 요청 회차(09 §2.2, DECISIONS §377): 접수·수령·진행·종료·취소·만료와 보고 대조."""
+from __future__ import annotations
+
+import hashlib
+import json
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from contracts.navigation import NARROW_VEHICLE_ID, TEAM_VEHICLE_WIDTHS_M
+from contracts.navigation import TEMPORARY_VEHICLE_ID as VEHICLE_ID
+from firelane_api import capture_requests
+from firelane_api.analysis_runtime import WidthEstimate
+from firelane_api.app import create_app
+from firelane_api.auth import TokenRegistry
+from firelane_api.features.capture_requests import CaptureItemIn, UpdateCaptureRequestIn
+from firelane_api.idempotency import PostgresIdempotencyExecutor
+from firelane_api.photo_analysis_service import CONFIG_ID, PhotoAnalysisService
+from firelane_api.reads import PostgresReadExecutor
+from firelane_api.storage import ObjectStorage
+from firelane_api.testing import MemoryObjectStore
+from tests.test_api_photo_analysis import CAMERA_ID, ROAD_ID, image_bytes, metadata
+
+pytest_plugins = ("tests.test_api_postgres",)
+
+GIS = "synthetic-gis-operator"
+SCENE3D = "synthetic-3d-operator"
+VIEWER = "synthetic-viewer"
+TAB = "tab-demo-1"
+OTHER_CAMERA = "CCTV-synthetic-other"
+DESTINATION = {"lon": 126.926858, "lat": 35.147772}
+
+
+def item(direction="north", **values):
+    """한 방향 보고. 촬영 전 기본값에 바꿀 값만 덮어쓴다."""
+    return {"camera_id": CAMERA_ID, "direction_id": f"{CAMERA_ID}:{ROAD_ID}:{direction}",
+            "road_segment_id": ROAD_ID, "client_run_id": f"run-{direction}",
+            "analysis_status": "pending", "photo_id": None, "captured_at": None,
+            "scene_version": None, "analysis_photo_id": None, "job_id": None,
+            "analysis_result_id": None, "reason_code": None, "reason_message": None} | values
+
+
+# ── 보고 형식(DB 없음) ──────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("values", [
+    {"analysis_status": "succeeded"},  # 결과 번호 없음
+    {"direction_id": None, "road_segment_id": None},  # 매핑 불가인데 failed·사유 없음
+    {"road_segment_id": None, "analysis_status": "pending"},  # 도로 없이 촬영 대기
+    {"photo_id": "photo-1"},  # 촬영 시각·장면 버전 없음
+    {"analysis_status": "failed"},  # 실패 사유 없음
+    {"analysis_status": "reused", "photo_id": "photo-1", "captured_at": "2026-10-29T01:00:00Z",
+     "scene_version": "v1", "analysis_photo_id": "photo-1", "job_id": "job-1",
+     "analysis_result_id": "analysis-1"},  # 재사용인데 같은 사진
+    {"analysis_status": "succeeded", "photo_id": "photo-1", "captured_at": "2026-10-29T01:00:00Z",
+     "scene_version": "v1", "analysis_photo_id": "photo-0", "job_id": "job-1",
+     "analysis_result_id": "analysis-1"},  # 새 분석인데 다른 사진
+    {"captured_at": "2026-10-29T10:00:00+09:00", "photo_id": "photo-1", "scene_version": "v1"},
+])
+def test_item_rules_reject_inconsistent_reports(values):
+    with pytest.raises(ValidationError):
+        CaptureItemIn.model_validate(item(**values))
+
+
+def test_item_requires_every_key_even_when_null():
+    report = item()
+    report.pop("reason_message")
+    with pytest.raises(ValidationError):
+        CaptureItemIn.model_validate(report)
+
+
+@pytest.mark.parametrize("body", [
+    {"expected_version": 1, "status": "cancelled", "executor_tab_id": TAB},
+    {"expected_version": 1, "status": "running", "items": []},
+    {"expected_version": 0, "status": "running", "executor_tab_id": TAB, "items": []},
+])
+def test_update_shape_separates_cancel_from_3d_reports(body):
+    with pytest.raises(ValidationError):
+        UpdateCaptureRequestIn.model_validate(body)
+
+
+# ── API와 실제 PostgreSQL(합성 시험 DB) ─────────────────────────────────────
+
+def headers(token=GIS, *, dataset="simulation", key=None):
+    values = {"Authorization": f"Bearer {token}", "X-Dataset-Id": dataset}
+    if key is not None:
+        values["Idempotency-Key"] = key
+    return values
+
+
+def api(pg):
+    """두 팀 차량·도로 하나·CCTV 둘의 합성 simulation과 사진·분석(가짜 AI)까지 연결한 앱."""
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("INSERT INTO simulation.road_node (id) VALUES ('cap-a'), ('cap-b')")
+        admin.execute("""INSERT INTO simulation.road_segment
+            (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
+            VALUES (%s, 'cap-a', 'cap-b', 10, 'both', 6.2)""", (ROAD_ID,))
+        for vehicle, width in TEAM_VEHICLE_WIDTHS_M.items():
+            admin.execute("""INSERT INTO simulation.vehicle_profile
+                (id, name, input_width_m, width_basis) VALUES (%s, 'Synthetic pumper', %s, 'unknown')""",
+                (vehicle, width))
+            admin.execute("""INSERT INTO simulation.road_status
+                (road_segment_id, vehicle_profile_id, observation_state) VALUES (%s, %s, 'missing')""",
+                (ROAD_ID, vehicle))
+    expires = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    registry = TokenRegistry.from_config({"tokens": [
+        {"token_id": token, "actor_id": token, "role": role,
+         "token_sha256": hashlib.sha256(token.encode()).hexdigest(),
+         "datasets": ["simulation", "real"], "expires_at": expires}
+        for token, role in ((GIS, "operator"), (SCENE3D, "operator"), (VIEWER, "viewer"))
+    ]})
+    factory = lambda: psycopg.connect(pg.api_dsn)  # noqa: E731
+    storage = ObjectStorage(store=MemoryObjectStore(), connection_factory=factory,
+                            max_bytes={"photo": 64 * 1024, "manifest": 64 * 1024},
+                            privacy_verifier=lambda *_args: True)
+    analyze = lambda *_args, **_kwargs: WidthEstimate("estimated", 3.1, 0.5, "synthetic")  # noqa: E731
+    return TestClient(create_app(
+        token_registry=registry,
+        idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
+        read_executor=PostgresReadExecutor(factory), object_storage=storage,
+        photo_analysis_service=PhotoAnalysisService(factory, storage, analyzer=analyze),
+        photo_camera_ids=frozenset({CAMERA_ID, OTHER_CAMERA}),
+    ))
+
+
+def create_body(**values):
+    return {"context_id": str(uuid.uuid4()), "executor_tab_id": TAB, "scenario_id": "scenario-test",
+            "destination": DESTINATION, "radius_m": 150, "camera_ids": [CAMERA_ID],
+            "vehicle_profile_id": VEHICLE_ID, "config_id": CONFIG_ID} | values
+
+
+def create(client, key="round-1", **values):
+    return client.post("/api/v1/capture-requests", headers=headers(key=key), json=create_body(**values))
+
+
+def put(client, request_id, body, *, token=SCENE3D, key=None):
+    return client.put(f"/api/v1/capture-requests/{request_id}",
+                      headers=headers(token, key=key or f"put-{uuid.uuid4().hex}"), json=body)
+
+
+def report(version, items, status="running"):
+    return {"expected_version": version, "executor_tab_id": TAB, "status": status, "items": items}
+
+
+def register_photo(client):
+    response = client.post("/api/v1/photos", headers=headers(SCENE3D, key=f"photo-{uuid.uuid4().hex}"),
+                           data={"metadata": json.dumps(metadata())},
+                           files={"file": ("capture.png", image_bytes(), "image/png"),
+                                  "experiment_manifest": ("m.json", b'{"basis":"auto"}', "application/json")})
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def analyze(client, photo_id, run):
+    accepted = client.post("/api/v1/analysis-jobs", headers=headers(SCENE3D, key=f"job-{run}"),
+                           json={"client_run_id": run, "photo_id": photo_id,
+                                 "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+    assert accepted.status_code == 202, accepted.text
+    job = client.get(accepted.json()["status_path"], headers=headers(SCENE3D)).json()
+    assert job["status"] == "succeeded", job
+    return job
+
+
+def photographed(photo, direction="north", **values):
+    return item(direction, photo_id=photo["photo_id"], captured_at=photo["captured_at"],
+                scene_version=photo["scene_version"], **values)
+
+
+def analysed(photo, job, direction="north"):
+    return photographed(photo, direction, analysis_status="succeeded", analysis_photo_id=photo["photo_id"],
+                        job_id=job["job_id"], analysis_result_id=job["result"]["analysis_result_id"])
+
+
+def test_round_is_created_listed_for_its_tab_and_read_without_actor_names(pg):
+    values = create_body()
+    with api(pg) as client:
+        created = client.post("/api/v1/capture-requests", headers=headers(key="round-1"), json=values)
+        assert created.status_code == 201, created.text
+        body = created.json()
+        request_id = body["capture_request_id"]
+        assert request_id.startswith("capture-request-")
+        assert body == {"capture_request_id": request_id, "context_id": body["context_id"],
+                        "status": "pending", "version": 1,
+                        "status_path": f"/api/v1/capture-requests/{request_id}"}
+        resource = client.get(body["status_path"], headers=headers(VIEWER)).json()
+        assert resource["items"] == [] and resource["camera_ids"] == [CAMERA_ID]
+        assert (resource["radius_m"], resource["scenario_id"], resource["executor_tab_id"]) == (
+            150.0, "scenario-test", TAB)
+        assert "requested_by" not in resource and "claimed_by" not in resource
+        created_at = datetime.fromisoformat(resource["created_at"])
+        assert datetime.fromisoformat(resource["expires_at"]) - created_at == timedelta(
+            seconds=capture_requests.PENDING_TIMEOUT_SECONDS)
+
+        pending = client.get("/api/v1/capture-requests", headers=headers(SCENE3D),
+                             params={"executor_tab_id": TAB, "status": "pending"})
+        assert pending.status_code == 200, pending.text
+        assert pending.json() == {"items": [resource], "next_cursor": None}
+        other = client.get("/api/v1/capture-requests", headers=headers(SCENE3D),
+                           params={"executor_tab_id": "tab-other"}).json()
+        assert other == {"items": [], "next_cursor": None}
+        assert client.get("/api/v1/capture-requests", headers=headers(SCENE3D)).status_code == 422
+        hidden = client.get(body["status_path"], headers=headers(SCENE3D, dataset="real"))
+        assert (hidden.status_code, hidden.json()["error"]["fields"]) == (422, {"X-Dataset-Id": "simulation이어야 합니다."})
+        assert put(client, "capture-request-%00", {"expected_version": 1, "status": "cancelled"},
+                   token=GIS).status_code == 404
+        replay = client.post("/api/v1/capture-requests", headers=headers(key="round-1"), json=values)
+        assert replay.json() == body  # 같은 재전송 키·본문은 처음 응답
+
+
+def test_only_one_unfinished_round_per_dataset_until_cancelled(pg):
+    with api(pg) as client:
+        first = create(client).json()
+        blocked = create(client, key="round-2")
+        assert (blocked.status_code, blocked.json()["error"]["code"]) == (409, "version_conflict")
+        assert blocked.json()["error"]["fields"]["capture_request_id"] == first["capture_request_id"]
+        foreign = put(client, first["capture_request_id"], {"expected_version": 1, "status": "cancelled"})
+        assert (foreign.status_code, foreign.json()["error"]["code"]) == (403, "forbidden")
+        cancelled = put(client, first["capture_request_id"], {"expected_version": 1, "status": "cancelled"},
+                        token=GIS)
+        assert (cancelled.status_code, cancelled.json()["status"], cancelled.json()["version"]) == (
+            200, "cancelled", 2)
+        late = put(client, first["capture_request_id"], report(2, [item()]))
+        assert (late.status_code, late.json()["error"]["code"]) == (409, "version_conflict")
+        assert create(client, key="round-3").status_code == 201
+
+
+@pytest.mark.parametrize(("values", "dataset", "status"), [
+    ({"radius_m": 100}, "simulation", 422),
+    ({"camera_ids": [CAMERA_ID, CAMERA_ID]}, "simulation", 422),
+    ({"camera_ids": ["CCTV-not-in-catalog"]}, "simulation", 422),
+    ({"camera_ids": []}, "simulation", 422),
+    ({"context_id": "not-a-uuid"}, "simulation", 422),
+    ({"vehicle_profile_id": "vehicle-unknown"}, "simulation", 422),
+    ({"config_id": "cfg-other"}, "simulation", 422),
+    ({"destination": {"lon": 181.0, "lat": 35.0}}, "simulation", 422),
+    ({}, "real", 422),
+])
+def test_invalid_rounds_write_nothing(pg, values, dataset, status):
+    with api(pg) as client:
+        response = client.post("/api/v1/capture-requests", headers=headers(key="bad", dataset=dataset),
+                               json=create_body(**values))
+        assert response.status_code == status, response.text
+        assert client.post("/api/v1/capture-requests", headers=headers(),
+                           json=create_body()).status_code == 400  # 재전송 키 없음
+        viewer = client.post("/api/v1/capture-requests", headers=headers(VIEWER, key="viewer"),
+                             json=create_body())
+        assert viewer.status_code == 403
+    with psycopg.connect(pg.readonly_dsn) as connection:
+        for schema in ("real", "simulation"):
+            assert connection.execute(f"SELECT count(*) FROM {schema}.capture_request").fetchone() == (0,)
+
+
+def test_vehicle_missing_from_the_database_is_rejected_before_writing(pg):
+    with api(pg) as client:
+        with psycopg.connect(pg.admin_dsn) as admin:
+            admin.execute("DELETE FROM simulation.road_status WHERE vehicle_profile_id = %s", (NARROW_VEHICLE_ID,))
+            admin.execute("DELETE FROM simulation.vehicle_profile WHERE id = %s", (NARROW_VEHICLE_ID,))
+        response = create(client, vehicle_profile_id=NARROW_VEHICLE_ID)
+        assert (response.status_code, response.json()["error"]["code"]) == (422, "invalid_input")
+
+
+def test_claim_progress_and_finish_with_registered_photos_and_results(pg):
+    with api(pg) as client:
+        request_id = create(client).json()["capture_request_id"]
+        claim = [item("north"), item("south")]
+        wrong_tab = put(client, request_id, {**report(1, claim), "executor_tab_id": "tab-other"})
+        assert (wrong_tab.status_code, wrong_tab.json()["error"]["code"]) == (403, "forbidden")
+        stale = put(client, request_id, report(2, claim))
+        assert (stale.status_code, stale.json()["error"]["fields"]["current_version"]) == (409, 1)
+        early_finish = put(client, request_id, report(1, claim, "completed"))
+        assert early_finish.status_code == 409  # 수령 전에는 끝낼 수 없다
+        claimed = put(client, request_id, report(1, claim))
+        assert claimed.status_code == 200, claimed.text
+        assert (claimed.json()["status"], claimed.json()["version"]) == ("running", 2)
+        assert datetime.fromisoformat(claimed.json()["expires_at"]) > datetime.fromisoformat(
+            claimed.json()["created_at"]) + timedelta(seconds=capture_requests.PENDING_TIMEOUT_SECONDS)
+        assert put(client, request_id, report(2, claim)).status_code == 200  # 같은 수령 주체의 진행 보고
+        twice = put(client, request_id, report(3, claim), token=GIS)
+        assert (twice.status_code, twice.json()["error"]["code"]) == (403, "forbidden")  # 다른 주체
+
+        north, south = register_photo(client), register_photo(client)
+        progress = put(client, request_id, report(3, [photographed(north, "north"), photographed(south, "south")]))
+        assert progress.status_code == 200, progress.text
+        assert progress.json()["items"][0]["photo_id"] == north["photo_id"]
+        unfinished = put(client, request_id, report(4, [photographed(north, "north"),
+                                                         photographed(south, "south")], "completed"))
+        assert unfinished.status_code == 422  # 분석이 남으면 running
+
+        north_job, south_job = analyze(client, north["photo_id"], "a-north"), analyze(client, south["photo_id"], "a-south")
+        done = [analysed(north, north_job, "north"), analysed(south, south_job, "south")]
+        wrong_outcome = put(client, request_id, report(4, done, "partial"))
+        assert wrong_outcome.status_code == 422
+        finished = put(client, request_id, report(4, done, "completed"))
+        assert finished.status_code == 200, finished.text
+        assert (finished.json()["status"], finished.json()["version"]) == ("completed", 5)
+        after = put(client, request_id, report(5, done, "completed"))
+        assert (after.status_code, after.json()["error"]["code"]) == (409, "version_conflict")
+        assert create(client, key="round-2").status_code == 201  # 끝난 회차는 다음 회차를 막지 않는다
+
+
+def test_partial_and_failed_follow_the_reported_directions(pg):
+    with api(pg) as client:
+        request_id = create(client, camera_ids=[CAMERA_ID, OTHER_CAMERA]).json()["capture_request_id"]
+        missing = {"camera_id": OTHER_CAMERA, "direction_id": None, "road_segment_id": None,
+                   "client_run_id": "run-other", "analysis_status": "failed", "photo_id": None,
+                   "captured_at": None, "scene_version": None, "analysis_photo_id": None, "job_id": None,
+                   "analysis_result_id": None, "reason_code": "not_in_scene", "reason_message": None}
+        assert put(client, request_id, report(1, [item("north")])).status_code == 422  # CCTV 하나 누락
+        assert put(client, request_id, report(1, [item("north"), missing])).status_code == 200
+        photo = register_photo(client)
+        job = analyze(client, photo["photo_id"], "a-north")
+        done = [analysed(photo, job), missing]
+        assert put(client, request_id, report(2, done, "completed")).status_code == 422
+        partial = put(client, request_id, report(2, done, "partial"))
+        assert (partial.status_code, partial.json()["status"]) == (200, "partial")
+
+
+def test_reports_cannot_change_targets_or_borrow_other_evidence(pg):
+    with api(pg) as client:
+        old_photo = register_photo(client)  # 회차보다 먼저 등록한 사진
+        old_job = analyze(client, old_photo["photo_id"], "a-old")
+        request_id = create(client).json()["capture_request_id"]
+        assert put(client, request_id, report(1, [item("north")])).status_code == 200
+        cases = [
+            [item("south")],  # 고정한 방향과 다른 방향
+            [item("north", road_segment_id="DM-other")],  # 도로 변경
+            [item("north", client_run_id="run-changed")],  # 실행 ID 변경
+            [photographed(old_photo)],  # 회차 전 사진
+            [item("north"), item("north")],  # 같은 방향 두 번
+        ]
+        for version, items in enumerate(cases, start=2):
+            response = put(client, request_id, report(2, items))
+            assert response.status_code == 422, (version, response.text)
+        new_photo = register_photo(client)
+        narrow_result = None
+        with psycopg.connect(pg.readonly_dsn) as connection:
+            narrow_result = connection.execute("""SELECT id FROM simulation.analysis_result
+                WHERE analysis_job_id = %s AND vehicle_profile_id = %s""",
+                (old_job["job_id"], NARROW_VEHICLE_ID)).fetchone()[0]
+        borrowed = photographed(new_photo, analysis_status="reused", analysis_photo_id=old_photo["photo_id"],
+                                job_id=old_job["job_id"], analysis_result_id=narrow_result)
+        other_vehicle = put(client, request_id, report(2, [borrowed]))
+        assert other_vehicle.status_code == 422  # 요청 차량이 아닌 결과
+        reused = photographed(new_photo, analysis_status="reused", analysis_photo_id=old_photo["photo_id"],
+                              job_id=old_job["job_id"], analysis_result_id=old_job["result"]["analysis_result_id"])
+        accepted = put(client, request_id, report(2, [reused], "completed"))
+        assert accepted.status_code == 200, accepted.text
+        assert accepted.json()["items"][0]["analysis_photo_id"] == old_photo["photo_id"]
+
+
+def test_control_characters_are_rejected_before_reaching_the_database(pg):
+    """NUL은 PostgreSQL이 거절해 500이 된다. 입력·경로·커서에서 먼저 막는다."""
+    with api(pg) as client:
+        body = create(client, executor_tab_id="tab\x00demo")
+        assert body.status_code == 422, body.text
+        assert client.get("/api/v1/capture-requests/capture-request-%00", headers=headers(VIEWER)).status_code == 404
+        listed = client.get("/api/v1/capture-requests", headers=headers(SCENE3D),
+                            params={"executor_tab_id": "tab\x00demo"})
+        assert listed.status_code == 422
+        request_id = create(client, key="round-ok").json()["capture_request_id"]
+        bad_item = item(reason_message="bad\x00text", analysis_status="failed", reason_code="capture_failed")
+        assert put(client, request_id, report(1, [bad_item])).status_code == 422
+
+
+def test_pending_and_running_rounds_expire_and_free_the_dataset(pg):
+    with api(pg) as client:
+        first = create(client).json()["capture_request_id"]
+        with psycopg.connect(pg.admin_dsn) as admin:
+            admin.execute("""UPDATE simulation.capture_request SET created_at = created_at - interval '1 hour',
+                updated_at = updated_at - interval '1 hour', expires_at = expires_at - interval '1 hour'""")
+        assert client.get(f"/api/v1/capture-requests/{first}", headers=headers(VIEWER)).json()["status"] == "expired"
+        listed = lambda status: client.get("/api/v1/capture-requests", headers=headers(SCENE3D),  # noqa: E731
+                                           params={"executor_tab_id": TAB, "status": status}).json()["items"]
+        assert listed("pending") == [] and [r["capture_request_id"] for r in listed("expired")] == [first]
+        late = put(client, first, report(1, [item()]))
+        assert (late.status_code, late.json()["error"]["fields"]["status"]) == (409, "expired")
+        second = create(client, key="round-2").json()["capture_request_id"]
+        assert put(client, second, report(1, [item()])).status_code == 200
+        with psycopg.connect(pg.admin_dsn) as admin:
+            admin.execute("UPDATE simulation.capture_request SET expires_at = updated_at WHERE id = %s", (second,))
+        assert client.get(f"/api/v1/capture-requests/{second}", headers=headers(VIEWER)).json()["status"] == "expired"
+        assert put(client, second, report(2, [item()])).status_code == 409
+    with psycopg.connect(pg.readonly_dsn) as connection:
+        assert connection.execute("SELECT status FROM simulation.capture_request WHERE id = %s",
+                                  (first,)).fetchone() == ("expired",)  # 다음 회차를 만들 때 적었다
+
+
+def test_put_replay_returns_the_first_response_and_other_body_conflicts(pg):
+    with api(pg) as client:
+        request_id = create(client).json()["capture_request_id"]
+        first = put(client, request_id, report(1, [item()]), key="claim-1")
+        assert put(client, request_id, report(1, [item()]), key="claim-1").json() == first.json()
+        changed = put(client, request_id, report(1, [item("south")]), key="claim-1")
+        assert (changed.status_code, changed.json()["error"]["code"]) == (409, "idempotency_conflict")
+
+
+def test_tab_list_pages_oldest_first(pg):
+    with api(pg) as client:
+        ids = []
+        for number in range(3):
+            request_id = create(client, key=f"round-{number}").json()["capture_request_id"]
+            assert put(client, request_id, {"expected_version": 1, "status": "cancelled"}, token=GIS).status_code == 200
+            ids.append(request_id)
+        params = {"executor_tab_id": TAB, "limit": 2}
+        first = client.get("/api/v1/capture-requests", headers=headers(SCENE3D), params=params).json()
+        assert [r["capture_request_id"] for r in first["items"]] == ids[:2] and first["next_cursor"]
+        rest = client.get("/api/v1/capture-requests", headers=headers(SCENE3D),
+                          params=params | {"cursor": first["next_cursor"]}).json()
+        assert ([r["capture_request_id"] for r in rest["items"]], rest["next_cursor"]) == (ids[2:], None)
+        assert client.get("/api/v1/capture-requests", headers=headers(SCENE3D),
+                          params={"executor_tab_id": TAB, "cursor": "broken"}).status_code == 422
+
+
+def test_database_keeps_one_unfinished_round(pg):
+    with psycopg.connect(pg.admin_dsn) as admin:
+        insert = """INSERT INTO simulation.capture_request (id, context_id, executor_tab_id, scenario_id,
+            destination_lon, destination_lat, radius_m, camera_ids, vehicle_profile_id, config_id,
+            requested_by, status, version, items, created_at, updated_at, expires_at)
+            VALUES (%s, 'c', 't', 's', 127, 35, 150, '["x"]', 'v', 'cfg', 'a', 'pending', 1, '[]',
+                    now(), now(), now() + interval '1 minute')"""
+        admin.execute(insert, ("one",))
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            admin.execute(insert, ("two",))

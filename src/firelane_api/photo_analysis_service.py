@@ -23,6 +23,7 @@ from typing import Any
 import psycopg
 from psycopg import sql
 from psycopg.pq import TransactionStatus
+from psycopg.types.json import Jsonb
 
 from contracts.navigation import TEAM_VEHICLE_WIDTHS_M
 from firelane.db_config import API_ROLE
@@ -34,6 +35,7 @@ from firelane_api.idempotency import ScopedTransaction
 from firelane_api.storage import ObjectStorage, StorageUnavailable
 
 CONFIG_ID = "cfg-segformer-b0-corridor-v1"
+PREVIEW_SCHEMA = "firelane.segmentation-preview.v1"
 MAX_OUTSTANDING_JOBS = 4
 MAX_ATTEMPTS = 3
 LEASE_SECONDS = 45
@@ -217,6 +219,17 @@ class PhotoAnalysisService:
             "_retryable": status == "queued" or (status == "running" and lease_expired),
         }
 
+    def get_segmentation(self, tx: ScopedTransaction, analysis_result_id: str) -> dict[str, Any]:
+        """Return the stored SegFormer record of one result in this dataset (DECISIONS §376)."""
+        row = tx.execute(sql.SQL("SELECT segmentation_preview FROM {} WHERE id = %s").format(
+            tx.table("analysis_result")), (analysis_result_id,)).fetchone()
+        if row is None:
+            raise ApiError("not_found", "분석 결과를 찾을 수 없습니다.")
+        if row[0] is None:
+            # Results from before this column, or a run that failed before SegFormer finished.
+            raise ApiError("not_found", "이 분석 결과에는 저장된 분석 그림이 없습니다.")
+        return row[0]
+
     def _write(self, context: RequestContext, action: Callable[[ScopedTransaction], Any]) -> Any:
         with self._connection_factory() as connection:
             if connection.info.transaction_status != TransactionStatus.IDLE:
@@ -343,6 +356,11 @@ class PhotoAnalysisService:
             # Only trusted ROI explanations, never exception text or storage/model paths.
             reason_message = (estimate.reason if failure is None and estimate is not None
                               and estimate.status == "unavailable" else None)
+            # Keep the SegFormer record behind this width, also when the ROI found no width,
+            # so a screen can show why (DECISIONS §376). Every vehicle row gets the same value.
+            preview = (estimate.preview if failure is None and estimate is not None
+                       and isinstance(estimate.preview, dict)
+                       and estimate.preview.get("schema") == PREVIEW_SCHEMA else None)
             # Same lock order as enqueue. Each vehicle publishes only if its own status row
             # is still at the version and newest input recorded when the job was accepted.
             for vehicle in sorted(inputs):
@@ -368,9 +386,10 @@ class PhotoAnalysisService:
                     config_id, vehicle_profile_id, status, publication_status,
                     publication_reason_code, raw_free_width_m, free_width_m,
                     vehicle_width_m, margin_m, color, passage_deduction_state,
-                    vehicle_width_state, reason_code, reason_message, finished_at, road_status_version)
+                    vehicle_width_state, reason_code, reason_message, finished_at,
+                    road_status_version, segmentation_preview)
                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
-                        clock_timestamp(),%s)""").format(tx.table("analysis_result")),
+                        clock_timestamp(),%s,%s)""").format(tx.table("analysis_result")),
                     (result_id, job_id, photo_id, config_id, vehicle,
                      "succeeded" if succeeded else "failed", publication, publication_reason,
                      values["raw_free_width_m"] if values else None,
@@ -380,7 +399,7 @@ class PhotoAnalysisService:
                      values["color"] if values else None,
                      "applied" if succeeded else "unresolved",
                      "confirmed" if succeeded else "unresolved", reason, reason_message,
-                     status_version))
+                     status_version, Jsonb(preview) if preview is not None else None))
                 if published:
                     tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id=%s,
                         observation_state='current', version=%s,
