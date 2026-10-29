@@ -8,6 +8,7 @@ import { cubeFromGroundDrag } from "./obstacle-drag.js";
 import { cubeResizeFromGroundDrag } from "./obstacle-resize-drag.js";
 import { captureCctvFrame } from "../../cctv/capture-frame.js";
 import { buildCaptureMetadata, openCaptureFolder, readCaptureAvailability, saveCaptureFrame } from "../../cctv/capture-client.js";
+import { prepareApiCapture, readCaptureMode } from "../../cctv/capture-mode.js";
 import { createCctvFaultSimulation, describeCctvFault } from "../../cctv/fault-simulation.js";
 import { bindCctvFaultControls } from "../../integrated/cctv-fault-controls.js";
 import { bindWeatherControls, validateWeatherSessionState } from "../../integrated/weather-controls.js";
@@ -884,7 +885,7 @@ async function initialize() {
   const faultSimulation=createCctvFaultSimulation();
   let faultControls=null,cameraPicker=null;
   const captureUi={ready:false,busy:false,folderBusy:false,selected:false,number:null,siteId:null,directionId:null,
-    availabilityMessage:'저장 설정을 확인하고 있습니다.',availabilityState:'loading'};
+    captureMode:null,availabilityMessage:'촬영 설정을 확인하고 있습니다.',availabilityState:'loading'};
   const showSelectedInputStatus=()=>{
     if(!captureStatus || captureUi.busy || captureUi.folderBusy)return;
     const fault=captureUi.siteId && captureUi.directionId ? faultSimulation.get(captureUi.siteId,captureUi.directionId) : null;
@@ -896,9 +897,14 @@ async function initialize() {
     const fault=captureUi.siteId && captureUi.directionId ? faultSimulation.get(captureUi.siteId,captureUi.directionId) : null;
     if(captureButton) {
       captureButton.disabled=disabled || fault?.image_available===false;
-      captureButton.textContent=fault?.mode==='lens_obscured'?'오염 CCTV 화면 저장':'CCTV 화면 저장';
+      captureButton.textContent=captureUi.captureMode==='common-api'
+        ? (fault?.mode==='lens_obscured'?'오염 사진 촬영 → 등록·분석':'사진 촬영 → 등록·분석')
+        : (fault?.mode==='lens_obscured'?'오염 CCTV 화면 저장':'CCTV 화면 저장');
     }
-    if(folderButton) folderButton.disabled=disabled;
+    if(folderButton) {
+      folderButton.hidden=captureUi.captureMode==='common-api';
+      folderButton.disabled=disabled || captureUi.captureMode!=='local-files';
+    }
     faultControls?.setBusy(captureUi.busy || captureUi.folderBusy);
     weatherControls?.setBusy(captureUi.busy || captureUi.folderBusy);
     timeControls?.setBusy(captureUi.busy || captureUi.folderBusy);
@@ -934,6 +940,16 @@ async function initialize() {
       const frame=await captureCctvFrame({THREE,renderer:view.renderer,scene:view.scene,camera:selection.camera,
         includeRoadMask:true,faultSimulation:fault,weather});
       if(disposed)return;
+      if(captureUi.captureMode==='common-api') {
+        captureStage='등록·분석 화면 준비';
+        if(!analysisPanel)throw new Error('공통 API 촬영은 3D 통합 화면에서 사용해 주세요.');
+        const captured=prepareApiCapture({blob:frame.blob,metadata});
+        analysisPanel.setCapture(captured);
+        analysisPanel.open?.();
+        captureStatus.textContent=`촬영 준비 완료 · ${captured.filename} · 서버 등록 전입니다. 등록·분석 화면에서 사진 등록·분석 요청을 눌러 주세요.`;
+        captureStatus.dataset.state='ready';
+        return;
+      }
       captureStage='파일 저장';
       const saved=await saveCaptureFrame({blob:frame.blob,roadMaskBlob:frame.roadMaskBlob,gctvNumber:option.number,metadata});
       if(disposed)return;
@@ -942,7 +958,7 @@ async function initialize() {
       try { analysisPanel?.setCapture({blob:frame.blob,metadata,filename:saved.filename}); }
       catch { captureStatus.textContent+=' · 분석 화면 준비 실패: 저장 파일은 보존됐습니다.'; }
     } catch(error) {
-      if(!disposed){captureStatus.textContent=`촬영 저장 실패 · ${captureStage} · ${error.message}`;captureStatus.dataset.state='error';}
+      if(!disposed){captureStatus.textContent=`${captureUi.captureMode==='common-api'?'촬영 준비 실패':'촬영 저장 실패'} · ${captureStage} · ${error.message}`;captureStatus.dataset.state='error';}
     } finally {
       captureUi.busy=false;
       if(!disposed) {
@@ -952,7 +968,7 @@ async function initialize() {
     }
   };
   const openSelectedFolder=async()=>{
-    if(!captureUi.ready || captureUi.busy || captureUi.folderBusy || !captureUi.selected || failed || disposed)return;
+    if(captureUi.captureMode!=='local-files' || !captureUi.ready || captureUi.busy || captureUi.folderBusy || !captureUi.selected || failed || disposed)return;
     const number=captureUi.number;
     const startedSiteId=captureUi.siteId,startedDirectionId=captureUi.directionId;
     captureUi.folderBusy=true;syncCaptureButton();
@@ -980,6 +996,20 @@ async function initialize() {
   const checkCaptureAvailability=async()=>{
     if(!captureButton || !captureStatus || disposed)return;
       try {
+        const captureMode=await readCaptureMode();
+        if(disposed)return;
+        captureUi.captureMode=captureMode;
+        if(captureMode==='common-api') {
+          if(!analysisPanel)throw new Error('공통 API 촬영은 3D 통합 화면에서 사용해 주세요.');
+          captureUi.ready=true;
+          captureUi.availabilityMessage='사진 촬영 → 등록·분석 순서로 진행합니다. 촬영만으로 서버에 저장되지는 않습니다.';
+          captureUi.availabilityState='ready';
+          const analysisOpener=$('open-analysis'),analysisTitle=$('analysis-title'),apiNote=$('analysis-api-note');
+          if(analysisOpener)analysisOpener.textContent='촬영 사진 등록·분석';
+          if(analysisTitle)analysisTitle.textContent='촬영 사진 등록·분석';
+          if(apiNote)apiNote.textContent='현재 화면의 /api/v1로 등록합니다. 사진 등록·분석 요청을 누르면 본인 토큰으로 PNG와 촬영 조건을 서버에 저장합니다.';
+          return;
+        }
         const target=await readCaptureAvailability(undefined,{requireRoadMask:true,requireDirectionNames:true});
         if(disposed)return;
         captureUi.ready=true;

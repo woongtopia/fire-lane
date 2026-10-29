@@ -278,7 +278,7 @@
           <h3>연동 설정</h3>
           <p class="analysis-help">담당자가 제공한 값을 입력하세요. 접속 정보가 없으면 전송할 수 없습니다. 자료는 가상 실험용 simulation에 등록됩니다.</p>
           <label>API 주소<input id="analysis-api-base" type="text" value="/api/v1" autocomplete="off" placeholder="현재 화면과 같은 주소의 /api/v1"></label>
-          <p class="analysis-help">3D 화면과 API를 같은 주소로 여는 실행 구성이 필요합니다. 현재 8011 화면에서 8080 API를 직접 호출하면 교차 출처 제한(CORS)으로 차단됩니다. 실행 안내를 받은 뒤 연결하세요.</p>
+          <p id="analysis-api-note" class="analysis-help">3D 화면과 API를 같은 주소로 여는 실행 구성이 필요합니다. 현재 8011 화면에서 8080 API를 직접 호출하면 교차 출처 제한(CORS)으로 차단됩니다. 실행 안내를 받은 뒤 연결하세요.</p>
           <label>접속 토큰<input id="analysis-api-token" type="password" required autocomplete="off" spellcheck="false"></label>
           <p class="analysis-help">토큰은 이 화면을 사용하는 동안에만 보관합니다.</p>
           <label>분석 설정 ID<input id="analysis-config-id" required autocomplete="off" maxlength="200" placeholder="가연님이 제공하는 config_id"></label>
