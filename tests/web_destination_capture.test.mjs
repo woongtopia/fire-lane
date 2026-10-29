@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {deriveRoadDirections} from "../scene3d/cctv/road-directions.js";
 import {CAPTURE_RADIUS_M,CAPTURE_INTERVAL_MS,DEFAULT_EXECUTOR_TAB_ID,
   selectDestinationCameras,createDestinationCapture} from "../web/js/ui/destination-capture.js";
 
@@ -84,6 +86,58 @@ test("도착지 선택은 동기 context 통지 후 한 회차를 접수하고 �
   assert.equal(rig.calls[1].path,"/capture-requests/request-1");assert.equal(rig.rounds[0].value.status,"pending");
   assert.equal(rig.api.getState().resource.capture_request_id,"request-1");
   await rig.api.update(config());assert.equal(rig.calls.length,2,"같은 입력은 다시 접수하지 않는다");
+});
+
+test("실제 저장소 CCTV·도로에서 생성한 방향 ID를 바꾸지 않고 촬영 완료 응답에 전달한다",async t=>{
+  const site=JSON.parse(readFileSync(new URL("../scene3d/gis/generated/site.json",import.meta.url),"utf8"));
+  const source=JSON.parse(readFileSync(new URL("../scene3d/cctv/generated/cameras.json",import.meta.url),"utf8"))
+    .cameras.find(value=>value.id==="gis-cctv-site-51");
+  assert.ok(source,"등록 CCTV 51번을 사용한다");
+  const directions=deriveRoadDirections([source],site).get(source.id).directions;
+  assert.ok(directions.some(value=>value.id==="gis-cctv-site-51:DM-193292-283547-YR44:north"));
+  const cameraId=source.source_properties.cctv_site_id;
+  const items=directions.map((direction,index)=>success({camera_id:cameraId,direction_id:direction.id,
+    road_segment_id:direction.source_road_ids[0],client_run_id:uid(900+index)}));
+  const rig=fixture(t,{getCctvs:()=>[camera(cameraId,source.lonlat)],distance:()=>0,
+    handler:async(path,settings,respond)=>{
+      const value=respond(path,settings);return settings.method ? value : {...value,status:"completed",version:2,items};
+    }});
+  await rig.api.update(config({destination:{lon:source.lonlat[0],lat:source.lonlat[1]}}));
+  assert.equal(rig.api.getState().status,"completed");
+  assert.deepEqual(rig.rounds[0].value.items,items,"원래 방향·도로·카메라 식별자를 그대로 넘긴다");
+});
+
+test("같은 도로의 같은 방위로 생성한 branch-a·branch-b는 서로 다른 촬영 방향으로 보존한다",async t=>{
+  // 두 북향 출구의 합성 기하로 기존 3D 생성기를 실행한다. 실제 촬영·현장 검증이 아니다.
+  const directions=deriveRoadDirections([{id:"branch-site",position:[0,0]}],{roads:[{
+    id:"bent-road",points:[[-10,40],[-1,0],[0,0],[1,0],[10,40]],
+  }],buildings:[]}).get("branch-site").directions;
+  assert.deepEqual(new Set(directions.map(value=>value.id)),new Set([
+    "branch-site:bent-road:north:branch-a","branch-site:bent-road:north:branch-b",
+  ]));
+  const items=directions.map((direction,index)=>success({direction_id:direction.id,
+    road_segment_id:direction.source_road_ids[0],client_run_id:uid(900+index)}));
+  const rig=fixture(t,{handler:async(path,settings,respond)=>{
+    const value=respond(path,settings);return settings.method ? value : {...value,status:"completed",version:2,items};
+  }});
+  await rig.api.update(config());
+  assert.equal(rig.api.getState().status,"completed");assert.deepEqual(rig.rounds[0].value.items,items);
+});
+
+test("잘못된 방향 ID와 다른 식별자의 콜론은 거절하고 응답을 적용하지 않는다",async t=>{
+  const malformed=[null,42,"",":north","north:","north::west","north west","north/road","north\n","x".repeat(129)];
+  const items=[...malformed.map(direction_id=>item({direction_id})),
+    ...["job_id","analysis_result_id","scene_version","road_segment_id"].map(key=>success({[key]:"invalid:value"})),
+    success({photo_id:"photo:invalid",analysis_photo_id:"photo:invalid"}),
+    success({analysis_status:"reused",analysis_photo_id:"photo:invalid"})];
+  for(const entry of items){
+    const rig=fixture(t,{handler:async(path,settings,respond)=>{
+      const value=respond(path,settings);return settings.method ? value : {...value,items:[entry]};
+    }});
+    await rig.api.update(config());assert.equal(rig.api.getState().status,"error",JSON.stringify(entry));
+    assert.equal(rig.rounds.length,0);assert.equal(rig.timers.size,0);
+  }
+  assert.deepEqual(selectDestinationCameras([camera("site:invalid")],destination,()=>0),[]);
 });
 
 test("진행 중에는 15초 tick을 건너뛰고 완료 뒤 다음 고정 tick에서 새 키로 촬영한다",async t=>{

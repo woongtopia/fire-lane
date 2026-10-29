@@ -2184,6 +2184,25 @@ test("촬영 scope는 과거 사진을 비우고 분석 전 등록 사진부터 
   assert.equal(catalogPhotos(ui)[0].captureItem.analysis_status,"pending");
 });
 
+test("촬영 scope는 직접 분석 API 호출을 막고 종료 뒤 일반 공유 사진 분석을 다시 연결한다",async t=>{
+  const ui=await analysisSyncFixture(t),photo=capturePhoto(),analyses=[];
+  ui.rig.api.analyze=async selected=>{analyses.push(selected.photoId);return {status:"queued"};};
+  ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-a"});
+  ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:1,photos:[photo]});
+  ui.photos.openSite(photo.siteId);await sharedTick();
+  const analyze=ui.find('[data-photo-manage="analyze"]');
+  assert.equal(analyze.hidden,true);analyze.click();analyze.hidden=false;analyze.click();
+  await sharedTick();assert.deepEqual(analyses,[]);
+  // 표시용 항목 정보가 없어도 support의 회차 범위가 API 호출을 별도로 막는다.
+  delete catalogPhotos(ui)[0].captureItem;
+  analyze.click();await sharedTick();
+  assert.deepEqual(analyses,[],"viewer의 항목 검사와 별개로 촬영 scope에서 요청하지 않는다");
+  ui.photos.setCaptureScope(null);await ui.photos.refreshSharedPhotos();
+  ui.photos.openSite(ui.first.siteId,{photoUrls:[ui.first.url]});await sharedTick();
+  assert.equal(analyze.hidden,false);analyze.click();await sharedTick();
+  assert.deepEqual(analyses,[ui.first.photoId],"일반 공유 사진은 기존 직접 분석 경로를 유지한다");
+});
+
 test("촬영 scope는 전역 목록·CCTV 클릭·늦은 옛 목록·직접 분석 결과의 유입을 차단한다",async t=>{
   const ui=await analysisSyncFixture(t),gate=sharedDeferred(),photo=capturePhoto();let lists=0,all=0;
   ui.rig.api.listAll=()=>{all++;return gate.promise;};

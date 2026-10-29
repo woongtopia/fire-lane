@@ -496,6 +496,26 @@ test("촬영 항목의 분석 상태 변경은 같은 사진의 분석 보기를
   assert.match(ui.find(".cctv-photo-capture-basis").textContent,/가상 촬영 · 방향 north · 장면 scene-2 · 이전 분석 재사용 · 분석 원본 사진 prior-analysis-photo/);
 });
 
+test("촬영 회차 사진은 직접 분석을 차단하고 일반 real 사진으로 바꾸면 재분석을 다시 허용한다",async t=>{
+  const records=sharedPhotoRecords(),photo=records[0].photos[0],analyses=[];
+  photo.dataset="simulation";
+  photo.captureItem={direction_id:"north",analysis_status:"reused",analysis_photo_id:"previous-photo"};
+  const ui=setup(t,{records,analysis:true,management:{onSave:async()=>({ok:true}),
+    analyze:async selected=>{analyses.push(selected.photoId);},
+    resolvePhotoSource:async()=>({url:"blob:http://localhost:8000/capture-only"})}});
+  ui.open();await flushPhotoSource();
+  const analyze=ui.find('[data-photo-manage="analyze"]');
+  assert.equal(analyze.hidden,true);
+  assert.equal(ui.find('[data-evidence="measurement"]').hidden,false,"회차 분석 근거 보기는 유지한다");
+  analyze.click();analyze.hidden=false;analyze.click();
+  await flushPhotoSource();assert.deepEqual(analyses,[],"버튼을 강제로 보여도 별도 분석을 요청하지 않는다");
+  const ordinary=structuredClone(records);delete ordinary[0].photos[0].captureItem;
+  ordinary[0].photos[0].dataset="real";
+  ui.viewer.updateGroups(ordinary);await flushPhotoSource();
+  assert.equal(analyze.hidden,false);assert.equal(ui.find(".photo-evidence-controls").hidden,false);
+  analyze.click();await flushPhotoSource();assert.deepEqual(analyses,[photo.photoId]);
+});
+
 test("예시 촬영 사진은 분석 버튼을 숨기고 강제 클릭으로도 실제 분석·그림 조회를 요청하지 않는다",async t=>{
   const records=sharedPhotoRecords(),photo=records[0].photos[0];
   photo.dataset="simulation";photo.example=true;

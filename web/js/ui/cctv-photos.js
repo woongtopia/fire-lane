@@ -265,7 +265,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
         getStorageNotice:management.getStorageNotice});
       // 사진 수정 버튼은 2026-10-23, 사진 등록 버튼은 2026-10-28 사용자 요청으로 뺐다. 편집창은 화면에서 열지 않는다.
       refs.analyze.addEventListener("click",async()=>{
-        const photo=gallery[photoIndex]?.photo;if(!photo?.shared || photo.example || refs.analyze.hidden || refs.analyze.disabled)return;
+        const photo=gallery[photoIndex]?.photo;if(!photo?.shared || photo.example || photo.captureItem || refs.analyze.hidden || refs.analyze.disabled)return;
         refs.analyze.disabled=true;
         try {await management.analyze?.(photo);} catch(error){
           if(gallery[photoIndex]?.photo===photo)setManagementStatus(error.message);
@@ -506,6 +506,8 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     const photo = gallery[photoIndex]?.photo;
     // 분석 그림은 simulation 검증용이다. 데이터셋 없는 기존 현장 사진도 원본만 표시한다.
     const showAnalysis = Boolean(analysis && photo?.dataset === "simulation" && !photo.example);
+    // 촬영 회차 사진의 결과는 회차 응답으로 받는다. 별도 분석 요청은 연결하지 않는다.
+    const canAnalyze = Boolean(management && photo?.shared && !photo.example && !photo.captureItem);
     if(!showAnalysis) analysisMode = "original";
     dialog.classList.toggle("has-analysis",showAnalysis);
     for(const button of dialog.querySelectorAll("[data-evidence]")){
@@ -516,7 +518,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       refs.evidenceCaption.hidden = !showAnalysis;
       if(!showAnalysis) refs.evidenceCaption.textContent = "";
     }
-    if(refs.evidenceControls) refs.evidenceControls.hidden = !showAnalysis && !(management && photo?.shared && !photo.example);
+    if(refs.evidenceControls) refs.evidenceControls.hidden = !showAnalysis && !canAnalyze;
     const key=photo ? JSON.stringify([currentGroup.siteId,photo.dataset,Boolean(photo.shared),Boolean(photo.local),
       photo.photoId,photo.version,photo.url,analysisMode,
       analysis && analysisMode!=="original" ? [photo.analysis,photo.captureItem] : null]) : null;
@@ -532,7 +534,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       clearImageSource();
       renderedPhotoKey=key;
     }
-    if(management)refs.analyze.hidden=!photo?.shared || Boolean(photo.example);
+    if(management)refs.analyze.hidden=!canAnalyze;
     renderRoadInfo(photo);
     refs.select.value = String(photoIndex);
     refs.navigation.hidden = !photo || gallery.length < 2;

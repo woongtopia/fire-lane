@@ -7,6 +7,8 @@ const STATUSES=new Set(["pending","running","completed","partial","failed","canc
 const TERMINAL=new Set(["completed","partial","failed","cancelled","expired"]);
 const ANALYSES=new Set(["pending","succeeded","reused","failed"]);
 const identifier=value=>typeof value==="string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+// 3D road-directions.js의 site:road:cardinal[:branch-a|b]를 그대로 받는다.
+const directionIdentifier=value=>typeof value==="string" && value.length<=128 && value.split(":").every(identifier);
 const uuid=value=>typeof value==="string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const coordinate=value=>value && Number.isFinite(value.lon) && Number.isFinite(value.lat)
   && Math.abs(value.lon)<=180 && Math.abs(value.lat)<=90;
@@ -57,7 +59,7 @@ function validateResource(value,session,round,{ack=false}={}){
     || (TERMINAL.has(round.resource?.status) && value.status!==round.resource.status))throw invalid();
   const directions=new Set(),runs=new Set();
   for(const item of value.items){
-    if(!item || !session.cameraIds.includes(item.camera_id) || !identifier(item.direction_id)
+    if(!item || !session.cameraIds.includes(item.camera_id) || !directionIdentifier(item.direction_id)
       || !uuid(item.client_run_id) || runs.has(item.client_run_id) || !ANALYSES.has(item.analysis_status)
       || !optional(item.photo_id,identifier) || !optional(item.analysis_photo_id,identifier)
       || !optional(item.job_id,identifier) || !optional(item.analysis_result_id,identifier)
