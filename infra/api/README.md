@@ -161,6 +161,8 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 
 2026-10-28 사진 분석의 차량 2종 기록(DECISIONS §373): `POST /analysis-jobs` 한 번이 등록 팀 차량(중형·경형) 모두의 결과와 도로 상태를 기록한다. 기존 DB 백업·복원 확인 후 alembic upgrade head(e5f6a7b8c9d0)와 `tools/db_check_privileges.py`를 실행하고 API를 재빌드한다. 경형 차량 넣기(§372)는 그 뒤에 한다.
 
+2026-10-29 시나리오 저장 통합(DECISIONS §361-1): 차량별 분석 `e5f6a7b8c9d0`과 시나리오 표 `f6a7b8c9d0e1`을 통합 revision `a7b8c9d0e1f2`로 연결했다. 두 기존 migration 파일과 이미 기록된 적용 번호는 유지한다. 어느 한쪽만 적용한 DB에서도 `alembic upgrade head`가 나머지 변경을 적용하고 최종 이력을 하나로 합친다. 양쪽을 이미 적용했다면 통합 단계는 이력만 합치며 표·데이터를 변경하지 않는다. 적용 전 백업·격리 복원, 적용 후 권한·health 확인 절차는 그대로다. 이 코드 통합은 운영 DB 적용이나 팀 서버 배포 완료가 아니다.
+
 ## Catalog·경로 API의 DB 연결
 
 `src/firelane_api/navigation_db.py`가 PR #325의 실제 PostgreSQL 표와 파일 저장소를
