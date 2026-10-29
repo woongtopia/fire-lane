@@ -122,7 +122,8 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     const noteId = `cctv-photo-note-${viewerNumber}`;
     const infoId = `cctv-photo-info-${viewerNumber}`;
     dialog = document.createElement("dialog");
-    dialog.className = "cctv-photo-dialog";
+    // real 사진에서 분석 탭을 숨겨도 관제 사진창의 크기는 유지한다.
+    dialog.className = "cctv-photo-dialog" + (analysis ? " has-photo-tools" : "");
     dialog.setAttribute("aria-labelledby", titleId);
     dialog.setAttribute("aria-modal", "false");
     dialog.tabIndex = -1;
