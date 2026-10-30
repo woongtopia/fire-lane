@@ -92,6 +92,82 @@ test('document and thumbnail reads construct their own API paths from the reques
   await assert.rejects(f.client.document('..'), /ID/);
 });
 
+test('same-origin login session reads the list, document and thumbnail without a bearer token', async () => {
+  const calls = []; let token;
+  const client = createScenarioClient({ pageUrl: 'https://team.example/scene3d/integrated/',
+    getConnection: () => ({ apiBase: '/api/v1', token }),
+    fetcher: async request => {
+      calls.push(request);
+      if (request.url.endsWith('/content')) return json(document());
+      if (request.url.endsWith('/thumbnail')) return new Response(image(), { headers: { 'Content-Type': 'image/png' } });
+      return json({ items: [item()], next_cursor: null });
+    },
+  });
+  assert.equal((await client.list()).items[0].scenario_id, 'scenario-1');
+  token = null; assert.deepEqual(await client.document('scenario-1'), document());
+  token = ''; assert.equal((await client.thumbnail('scenario-1')).size, image().size);
+  assert.deepEqual(calls.map(call => new URL(call.url).pathname), ['/api/v1/scenarios',
+    '/api/v1/scenarios/scenario-1/content', '/api/v1/scenarios/scenario-1/thumbnail']);
+  for (const call of calls) {
+    assert.equal(call.method, 'GET'); assert.equal(call.credentials, 'same-origin');
+    assert.equal(call.headers.get('Authorization'), null);
+    assert.equal(call.headers.get('X-Dataset-Id'), 'simulation');
+    assert.equal(call.headers.get('Idempotency-Key'), null);
+  }
+  client.dispose();
+});
+
+test('session save retries the same multipart and key after a lost reply or login expiry', async () => {
+  const calls = [];
+  const client = createScenarioClient({ pageUrl: 'https://team.example/scene3d/integrated/',
+    getConnection: () => ({ apiBase: '/api/v1', token: '' }),
+    fetcher: async request => {
+      calls.push(request.clone());
+      if (calls.length === 1) throw new Error('reply lost');
+      if (calls.length === 2) return json({ error: { code: 'unauthorized' } }, 401);
+      return json(item(), 201);
+    },
+  });
+  const value = input();
+  await assert.rejects(client.create(value), error => error.code === 'connection_failed');
+  await assert.rejects(client.create(value), error => error.http_status === 401
+    && error.code === 'unauthorized' && /다시 로그인/.test(error.message));
+  assert.equal((await client.create(value)).scenario_id, 'scenario-1');
+  const bodies = await Promise.all(calls.map(call => call.clone().arrayBuffer()));
+  for (const [index, call] of calls.entries()) {
+    assert.equal(call.credentials, 'same-origin'); assert.equal(call.headers.get('Authorization'), null);
+    assert.equal(call.headers.get('Idempotency-Key'), value.idempotencyKey);
+    assert.equal(call.headers.get('Content-Type'), calls[0].headers.get('Content-Type'));
+    assert.deepEqual(bodies[index], bodies[0]);
+  }
+  assert.deepEqual(JSON.parse(await (await calls[2].formData()).get('document').text()), document());
+  client.dispose();
+});
+
+test('session credentials never go to another origin and malformed tokens are not treated as login', async () => {
+  let requests = 0;
+  for (const settings of [
+    ...[undefined, null, ''].map(token => ({ apiBase: 'https://other.example/api/v1', token })),
+    ...[' ', 'bad token', '한글', 123, false].map(token => ({ apiBase: '/api/v1', token })),
+  ]) {
+    const client = createScenarioClient({ pageUrl: 'https://team.example/scene3d/integrated/',
+      getConnection: () => settings, fetcher: async () => { requests++; return json({ items: [], next_cursor: null }); } });
+    await assert.rejects(client.list(), /토큰/); client.dispose();
+  }
+  assert.equal(requests, 0);
+});
+
+test('an explicit bearer token takes priority over the same-origin login session', async () => {
+  const calls = [];
+  const client = createScenarioClient({ pageUrl: 'https://team.example/scene3d/integrated/',
+    getConnection: () => ({ apiBase: '/api/v1', token: 'explicit-secret' }),
+    fetcher: async request => { calls.push(request); return json({ items: [], next_cursor: null }); } });
+  await client.list();
+  assert.equal(calls[0].credentials, 'omit');
+  assert.equal(calls[0].headers.get('Authorization'), 'Bearer explicit-secret');
+  client.dispose();
+});
+
 test('mismatched content paths, duplicate IDs, invalid summary and incorrect POST fingerprint are rejected', async () => {
   const cases = [
     { items: [{ ...item(), content_path: 'https://attacker.example/leak' }], next_cursor: null },
@@ -139,7 +215,7 @@ test('oversized or invalid inputs do not send requests', async () => {
   const bytes = new Uint8Array(await image().arrayBuffer()); new DataView(bytes.buffer).setUint32(16, 641);
   await assert.rejects(f.client.create({ ...input(), thumbnail: new Blob([bytes], { type: 'image/png' }) }), /640px/);
   await assert.rejects(f.client.create({ ...input(), idempotencyKey: 'bad key' }), /재전송 키/);
-  f.token(''); await assert.rejects(f.client.list(), /토큰/);
+  f.token('bad token'); await assert.rejects(f.client.list(), /토큰/);
   assert.equal(f.calls.length, 0);
 });
 

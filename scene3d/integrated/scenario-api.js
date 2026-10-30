@@ -95,9 +95,10 @@ async function boundedBytes(response, limit, signal) {
   } finally { signal.removeEventListener('abort', cancel); reader.releaseLock(); }
 }
 
-function httpError(status, data, token) {
+function httpError(status, data, token, session = false) {
   const messages = {
-    401: '접속 토큰이 없거나 만료됐습니다. 토큰을 다시 입력해 주세요.',
+    401: session ? '로그인이 필요합니다. 팀 사이트에 다시 로그인한 뒤 같은 요청을 재시도해 주세요.'
+      : '접속 토큰이 없거나 만료됐습니다. 토큰을 다시 입력해 주세요.',
     403: 'simulation 시나리오에 접근할 권한이 없습니다.',
     404: '시나리오 API 또는 요청한 시나리오를 찾지 못했습니다.',
     409: '시나리오 저장 요청이 충돌했습니다. 저장 목록과 재시도 조건을 확인해 주세요.',
@@ -107,7 +108,7 @@ function httpError(status, data, token) {
     503: '시나리오 저장·조회 서비스를 사용할 수 없습니다. 서버 준비 상태를 확인해 주세요.',
   };
   const code = typeof data?.error?.code === 'string' && /^[a-z_]{1,64}$/.test(data.error.code)
-    && !data.error.code.includes(token) ? data.error.code : 'http_error';
+    && (!token || !data.error.code.includes(token)) ? data.error.code : 'http_error';
   return new ScenarioApiError(code, messages[status] || `시나리오 API 요청이 실패했습니다 (HTTP ${status}).`, status);
 }
 
@@ -124,7 +125,8 @@ async function multipart(documentText, thumbnail, key) {
   return { body, fingerprint };
 }
 
-export function createScenarioClient({ getConnection, fetcher = fetch, requestTimeoutMs = 15000 } = {}) {
+export function createScenarioClient({ getConnection, fetcher = fetch, requestTimeoutMs = 15000,
+  pageUrl = globalThis.location?.href } = {}) {
   if (typeof getConnection !== 'function' || typeof fetcher !== 'function' || !Number.isFinite(requestTimeoutMs)
       || requestTimeoutMs <= 0 || requestTimeoutMs > 60000) inputError('시나리오 API 연결 설정을 확인해 주세요.');
   let disposed = false;
@@ -133,10 +135,19 @@ export function createScenarioClient({ getConnection, fetcher = fetch, requestTi
     if (disposed) throw new ScenarioApiError('disposed', '시나리오 연결이 종료됐습니다.');
     let value;
     try { value = getConnection(); } catch { inputError('공통 API의 접속 설정을 확인해 주세요.'); }
-    if (!object(value) || typeof value.token !== 'string' || !/^[\x21-\x7e]{1,8192}$/.test(value.token)) {
+    if (!object(value)) inputError('공통 API의 접속 설정을 확인해 주세요.');
+    const session = value.token === undefined || value.token === null || value.token === '';
+    const base = normalizeAnalysisApiBase(value.apiBase, pageUrl);
+    if (session) {
+      let pageOrigin = null;
+      try { pageOrigin = new URL(pageUrl).origin; } catch { pageOrigin = null; }
+      if (new URL(base).origin !== pageOrigin) {
+        inputError('다른 주소의 API는 로그인 세션을 쓸 수 없습니다. 본인 토큰을 입력하거나 현재 화면의 /api/v1을 사용해 주세요.');
+      }
+    } else if (typeof value.token !== 'string' || !/^[\x21-\x7e]{1,8192}$/.test(value.token)) {
       inputError('시나리오 저장·조회에 사용할 접속 토큰을 입력해 주세요.');
     }
-    return { base: normalizeAnalysisApiBase(value.apiBase), token: value.token };
+    return { base, token: session ? '' : value.token, session };
   }
   async function exchange(conn, path, { signal, method = 'GET', body, key, expectedStatus = 200, image = false } = {}) {
     if (signal?.aborted) throw stopped();
@@ -152,12 +163,12 @@ export function createScenarioClient({ getConnection, fetcher = fetch, requestTi
     });
     const timeout = setTimeout(() => deadline.abort(), requestTimeoutMs);
     const work = (async () => {
-      const headers = { Authorization: `Bearer ${conn.token}`, 'X-Dataset-Id': 'simulation',
+      const headers = { ...(conn.session ? {} : { Authorization: `Bearer ${conn.token}` }), 'X-Dataset-Id': 'simulation',
         ...(key ? { 'Idempotency-Key': key } : {}) };
       let response;
       try {
         response = await fetcher(new Request(`${conn.base}${path}`, { method, body, headers,
-          credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer' }), { signal: combined });
+          credentials: conn.session ? 'same-origin' : 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer' }), { signal: combined });
       } catch { throw new ScenarioApiError('connection_failed', '시나리오 API에 연결하지 못했습니다. 접속 주소와 서버 실행 상태를 확인해 주세요.'); }
       if (combined.aborted) { void response?.body?.cancel().catch(() => {}); throw stopped(); }
       if (!response || !Number.isInteger(response.status) || response.redirected || !response.headers) invalid('시나리오 API 응답 주소 또는 형식을 확인할 수 없습니다.');
@@ -165,7 +176,7 @@ export function createScenarioClient({ getConnection, fetcher = fetch, requestTi
       const bytes = await boundedBytes(response, image && response.status === expectedStatus ? MAX_SCENARIO_THUMBNAIL_BYTES : MAX_SCENARIO_BYTES, combined);
       if (response.status !== expectedStatus) {
         let data; try { data = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* 서버 원문·인증 정보는 오류 화면에 옮기지 않는다. */ }
-        throw httpError(response.status, data, conn.token);
+        throw httpError(response.status, data, conn.token, conn.session);
       }
       if (image) {
         if (mediaType !== 'image/png') invalid('대표 이미지가 PNG 응답이 아닙니다.');
