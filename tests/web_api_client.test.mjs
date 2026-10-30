@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import {
-  ApiError, SESSION_KEY, apiFetch, clearSession, formatApiError, mountTokenForm, readSession,
+  ApiError, SESSION_KEY, apiFetch, clearSession, formatApiError, logout, mountLoginStatus, mountTokenForm,
+  readLoginAccount, readSession, subscribeAuthRequired, useLoginAccount,
   saveSession, showApiError,
 } from "../web/js/api-client.js";
 
@@ -199,4 +200,115 @@ test("토큰 입력 칸은 저장 뒤 비우고 sessionStorage에만 남긴다",
   assert.equal(readSession(storage), null);
   assert.equal(status.textContent, "토큰 없음");
   assert.deepEqual(changes.at(-1), null);
+});
+
+// 팀 사이트 로그인 방식(DECISIONS §374). 토큰 없이 HttpOnly 쿠키와 데이터셋 선택만 쓴다.
+const ACCOUNT = {actor_id: "actor-a", role: "operator", datasets: ["real", "simulation"], expires_at: "2099-01-01T00:00:00Z"};
+
+test("로그인 방식은 토큰 없이 같은 출처 쿠키와 데이터셋 헤더로 요청한다", async () => {
+  const storage = memoryStorage();
+  assert.equal(useLoginAccount(ACCOUNT, storage), "simulation");
+  assert.deepEqual(readSession(storage), {login: true, dataset: "simulation"});
+  assert.doesNotMatch(storage.items.get(SESSION_KEY), /token|actor/);
+  const {calls, fetchImpl} = fakeFetch(json(201, {photo_id: "p"}), json(200, {items: []}));
+  await apiFetch("/photos", {method: "POST", body: new FormData(), storage, fetchImpl});
+  await apiFetch("/photos", {storage, fetchImpl});
+  for (const {init} of calls) {
+    assert.equal(init.headers.Authorization, undefined);
+    assert.equal(init.headers["X-Dataset-Id"], "simulation");
+    assert.equal(init.credentials, "same-origin");
+  }
+  assert.ok(calls[0].init.headers["Idempotency-Key"]);
+});
+
+test("로그인 데이터셋은 고른 값 → 이전 선택 → 팀 기본값 → 첫 허용값 순서로 정한다", () => {
+  const storage = memoryStorage();
+  assert.equal(useLoginAccount(ACCOUNT, storage, "real"), "real");
+  assert.equal(useLoginAccount(ACCOUNT, storage), "real");
+  assert.equal(useLoginAccount({...ACCOUNT, datasets: ["simulation"]}, storage), "simulation");
+  assert.equal(useLoginAccount({...ACCOUNT, datasets: ["real"]}, memoryStorage(), "simulation"), "real");
+  const tokenTab = signedIn("real");
+  assert.equal(useLoginAccount(ACCOUNT, tokenTab), "simulation");  // 토큰 방식의 선택은 따르지 않는다
+  assert.deepEqual(readSession(tokenTab), {login: true, dataset: "simulation"});
+  assert.throws(() => useLoginAccount({...ACCOUNT, datasets: []}, memoryStorage()), error => error.code === "forbidden");
+});
+
+test("로그인 방식의 401(만료·로그아웃)은 화면 구독자에게 알리고 실패로 남는다", async () => {
+  const storage = memoryStorage();
+  useLoginAccount(ACCOUNT, storage);
+  const seen = [];
+  const unsubscribe = subscribeAuthRequired(error => seen.push(error.code));
+  const expired = () => json(401, {error: {code: "authentication_required", message: "유효한 인증이 필요합니다."}});
+  const {fetchImpl} = fakeFetch(expired(), expired());
+  await assert.rejects(apiFetch("/photos", {storage, fetchImpl}), error => error.status === 401);
+  await assert.rejects(apiFetch("/photos", {storage: signedIn(), fetchImpl}), error => error.status === 401);
+  unsubscribe();
+  assert.deepEqual(seen, ["authentication_required"]);  // 토큰 방식의 401은 로그인 표시를 바꾸지 않는다
+});
+
+test("로그인 상태 조회와 로그아웃은 같은 출처의 /api/v1/session만 부른다", async () => {
+  const {calls, fetchImpl} = fakeFetch(json(200, ACCOUNT), json(401, {error: {code: "authentication_required", message: "x"}}),
+    new Response("<html>bad gateway</html>", {status: 502}), new TypeError("offline"),
+    new Response(null, {status: 204}), json(503, {error: {code: "dependency_unavailable", message: "잠시 뒤"}}));
+  assert.deepEqual(await readLoginAccount({fetchImpl}), ACCOUNT);
+  assert.equal(await readLoginAccount({fetchImpl}), null);
+  await assert.rejects(readLoginAccount({fetchImpl}), error => error.code === "unexpected_response");
+  await assert.rejects(readLoginAccount({fetchImpl}), error => error.code === "network_error");
+  const storage = memoryStorage();
+  useLoginAccount(ACCOUNT, storage);
+  await logout({storage, fetchImpl});
+  assert.equal(readSession(storage), null);
+  useLoginAccount(ACCOUNT, storage);
+  await assert.rejects(logout({storage, fetchImpl}), error => error.status === 503);
+  assert.deepEqual(readSession(storage), {login: true, dataset: "simulation"});  // 서버 로그아웃 실패를 숨기지 않는다
+  assert.deepEqual(calls.map(({url, init}) => [url, init.method, init.credentials]), [
+    ["/api/v1/session", "GET", "same-origin"], ["/api/v1/session", "GET", "same-origin"],
+    ["/api/v1/session", "GET", "same-origin"], ["/api/v1/session", "GET", "same-origin"],
+    ["/api/v1/session", "DELETE", "same-origin"], ["/api/v1/session", "DELETE", "same-origin"],
+  ]);
+});
+
+test("로그인 표시는 토큰 칸 없이 사용자·허용 데이터셋·로그아웃만 보여 준다", async () => {
+  const {JSDOM} = require("jsdom");
+  const {window} = new JSDOM("<div id=root></div>");
+  const storage = memoryStorage();
+  useLoginAccount(ACCOUNT, storage);
+  const changes = [], reloads = [];
+  const {fetchImpl} = fakeFetch(new Response(null, {status: 204}));
+  const form = mountLoginStatus(window.document.getElementById("root"),
+    {account: {...ACCOUNT, datasets: ["simulation"]}, storage, fetchImpl, onChange: value => changes.push(value),
+      reload: () => reloads.push("reload")});
+  const [status, dataset, action] = form.children;
+  assert.equal(form.querySelector("input"), null);
+  assert.equal(status.textContent, "actor-a(operator) 로그인됨");
+  assert.deepEqual([...dataset.options].map(option => option.value), ["simulation"]);
+  dataset.dispatchEvent(new window.Event("change"));
+  assert.deepEqual(changes, [{login: true, dataset: "simulation"}]);
+  // 다른 요청이 401을 받으면 다시 로그인 안내로 바뀐다.
+  await assert.rejects(apiFetch("/photos", {storage, fetchImpl: fakeFetch(
+    json(401, {error: {code: "authentication_required", message: "만료"}})).fetchImpl}));
+  assert.match(status.textContent, /로그인이 필요합니다/);
+  assert.equal(action.textContent, "다시 로그인");
+  action.click();
+  assert.deepEqual(reloads, ["reload"]);
+});
+
+test("로그아웃 버튼은 서버 세션을 지운 뒤 페이지를 다시 연다", async () => {
+  const {JSDOM} = require("jsdom");
+  const {window} = new JSDOM("<div id=root></div>");
+  const storage = memoryStorage();
+  useLoginAccount(ACCOUNT, storage);
+  const reloads = [];
+  const {calls, fetchImpl} = fakeFetch(new Response(null, {status: 204}));
+  const form = mountLoginStatus(window.document.getElementById("root"),
+    {account: ACCOUNT, storage, fetchImpl, reload: () => reloads.push("reload")});
+  form.children[2].click();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(calls.map(({init}) => init.method), ["DELETE"]);
+  assert.equal(readSession(storage), null);
+  assert.deepEqual(reloads, ["reload"]);
+  const signedOut = mountLoginStatus(window.document.getElementById("root"), {account: null, storage, reload: () => reloads.push("again")});
+  assert.match(signedOut.children[0].textContent, /로그인이 필요합니다/);
+  signedOut.children[2].click();
+  assert.deepEqual(reloads, ["reload", "again"]);
 });

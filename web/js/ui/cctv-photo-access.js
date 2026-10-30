@@ -1,14 +1,16 @@
-/* 개발 서버가 선언한 저장 방식만 사용한다. 저장 실패 시 다른 저장소로 바꾸지 않는다. */
+/* 개발 서버가 선언한 저장 방식만 사용한다. 저장 실패 시 다른 저장소로 바꾸지 않는다.
+   /api/photo-mode 응답: 404(토큰 입력) · {mode:"local"} · {mode:"shared"}(serve.py가 토큰을 보관)
+   · {mode:"shared",auth:"login"}(팀 사이트 로그인 세션, DECISIONS §374). */
 import {createCctvPhotoApi} from "./cctv-photo-api.js";
 import {createLocalCctvPhotoApi} from "./cctv-photo-local.js";
-import {apiFetch,readSession} from "../api-client.js";
+import {apiFetch,readSession,readLoginAccount,useLoginAccount} from "../api-client.js";
 import {S} from "../state.js";
 
 export function createCctvPhotoAccess({
   fetchImpl=(...args)=>globalThis.fetch(...args),
   createLocal=()=>createLocalCctvPhotoApi({getRoads:()=>S.DATA.segRaw || []}),
   createShared=options=>createCctvPhotoApi(options), request=apiFetch,
-  schedule=setTimeout,cancel=clearTimeout,modeTimeoutMs=15000,
+  schedule=setTimeout,cancel=clearTimeout,modeTimeoutMs=15000,storage,
 }={}){
   let selected=null, resolving=null, destroyed=false, unsubscribe=null,modeController=null;
   const listeners=new Set();
@@ -18,21 +20,25 @@ export function createCctvPhotoAccess({
     if(!resolving)resolving=(async()=>{
       const controller=new AbortController();modeController=controller;
       const timer=schedule(()=>controller.abort(),modeTimeoutMs);
-      let mode="shared",serverSession=false,dataset=null;
+      let mode="shared",serverSession=false,login=false,dataset=null,account=null;
       try{
         const response=await fetchImpl("/api/photo-mode",{credentials:"same-origin",cache:"no-store",redirect:"error",signal:controller.signal});
         if(response.status!==404){
           if(!response.ok)throw new Error("사진 저장 방식을 확인하지 못했습니다. 개발 서버를 확인해 주세요.");
           const settings=await response.json();mode=settings?.mode;
           if(!["local","shared"].includes(mode))throw new Error("사진 저장 방식 응답이 올바르지 않습니다.");
-          serverSession=mode==="shared";
+          if(settings.auth!==undefined && (settings.auth!=="login" || mode!=="shared"))throw new Error("사진 인증 방식 응답이 올바르지 않습니다.");
+          login=settings.auth==="login";
+          serverSession=mode==="shared" && !login;
           dataset=settings.dataset ?? null;
-          if(dataset!==null && !["real","simulation"].includes(dataset))throw new Error("사진 데이터셋 응답이 올바르지 않습니다.");
+          if(dataset!==null && (login || !["real","simulation"].includes(dataset)))throw new Error("사진 데이터셋 응답이 올바르지 않습니다.");
         }
+        // 첫 사진 요청 전에 로그인 계정과 허용 데이터셋을 확인한다. 미로그인은 요청이 401로 드러난다.
+        if(login){account=await readLoginAccount({fetchImpl,signal:controller.signal});if(account)useLoginAccount(account,storage);}
       }finally{cancel(timer);if(modeController===controller)modeController=null;}
       if(destroyed)throw new DOMException("취소됨","AbortError");
       const api=mode==="local" ? createLocal() : createShared({serverSession,dataset});
-      selected={mode,api,serverSession,dataset};
+      selected={mode,api,serverSession,login,account,dataset};
       unsubscribe=api.subscribeAnalysis(event=>{for(const listener of listeners)listener(event);});
       return selected;
     })();
@@ -44,8 +50,8 @@ export function createCctvPhotoAccess({
   }
   return {...result,
     async connection(){
-      const {mode,serverSession,dataset}=await driver();
-      return {mode,serverSession,dataset:mode==="local" ? "real" : serverSession ? dataset : readSession()?.dataset ?? null};
+      const {mode,serverSession,login,account,dataset}=await driver();
+      return {mode,serverSession,login,account,dataset:mode==="local" ? "real" : serverSession ? dataset : readSession(storage)?.dataset ?? null};
     },
     async readWidths(path,options){
       options?.signal?.throwIfAborted();
@@ -59,7 +65,7 @@ export function createCctvPhotoAccess({
       const {mode,dataset}=await driver();
       return mode==="local"
         ? "사진과 분석 결과는 이 PC의 현재 브라우저에 저장됩니다. 다른 PC와 공유되지 않으며, 브라우저의 사이트 데이터를 지우면 삭제됩니다."
-        : dataset==="simulation" || (!dataset && readSession()?.dataset==="simulation")
+        : dataset==="simulation" || (!dataset && readSession(storage)?.dataset==="simulation")
           ? "가상 사진은 3D 화면에서 촬영·등록한 뒤 이 창에서 조회합니다."
           : "사진과 분석 결과는 연결된 서버에 저장됩니다.";
     },

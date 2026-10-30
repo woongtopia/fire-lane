@@ -107,6 +107,14 @@ def test_token_is_used_only_for_same_origin_request_and_cleared():
     assert result["redirect"] == "error"
 
 
+def test_empty_token_uses_the_team_login_session_cookie_on_same_origin():
+    """DECISIONS §374: 팀 사이트에 로그인했으면 토큰 없이 같은 출처 쿠키로 확인한다."""
+    result = run_page(dataset="simulation", status=503, body=partial_health())
+    assert result["sentHeaders"] == {"X-Dataset-Id": "simulation"}
+    assert result["credentials"] == "same-origin"
+    assert result["storageAccesses"] == []
+
+
 def test_partial_readiness_preserves_503_and_unknown_dependencies():
     result = run_page(status=503, body=partial_health())
     assert "503" in result["summary"]

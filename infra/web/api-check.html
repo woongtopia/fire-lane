@@ -35,8 +35,8 @@
   <form id="check-form" autocomplete="off">
     <label for="token">시험용 조회 토큰</label>
     <input id="token" type="password" autocomplete="off" spellcheck="false"
-      placeholder="비워 두면 인증 거절(401)을 확인합니다">
-    <small>토큰은 이 요청에만 사용하고 입력칸을 비웁니다. 브라우저 저장소에 보관하지 않습니다.</small>
+      placeholder="팀 사이트에 로그인했으면 비워 둡니다">
+    <small>토큰은 이 요청에만 사용하고 입력칸을 비웁니다. 브라우저 저장소에 보관하지 않습니다. 비워 두면 로그인 세션으로 확인하며, 로그인하지 않았으면 인증 거절(401)이 나옵니다.</small>
     <label for="dataset">데이터셋</label>
     <select id="dataset">
       <option value="real">실제 자료 (real)</option>
@@ -64,6 +64,8 @@
     event.preventDefault();
     const headers = {'X-Dataset-Id': document.querySelector('#dataset').value};
     if (tokenInput.value) headers.Authorization = `Bearer ${tokenInput.value}`;
+    // 토큰을 넣으면 쿠키 없이 그 토큰만, 비우면 같은 출처의 팀 로그인 세션 쿠키를 쓴다(DECISIONS §374).
+    const credentials = tokenInput.value ? 'omit' : 'same-origin';
     tokenInput.value = '';
     button.disabled = true;
     summary.textContent = '응답을 기다리는 중입니다…';
@@ -72,7 +74,7 @@
     details.hidden = true;
     try {
       const response = await fetch('/api/v1/health', {
-        headers, cache: 'no-store', credentials: 'omit', redirect: 'error',
+        headers, cache: 'no-store', credentials, redirect: 'error',
         signal: AbortSignal.timeout(20000), // 점검 화면의 대기 상한. 업무 KPI가 아니다.
       });
       const id = response.headers.get('X-Request-Id');
@@ -80,7 +82,7 @@
       const json = response.headers.get('Content-Type')?.includes('application/json');
       const body = json ? await response.json() : null;
       if (response.status === 401) {
-        summary.textContent = 'HTTP 401 · 인증이 필요합니다. 유효한 조회 토큰을 입력하세요.';
+        summary.textContent = 'HTTP 401 · 인증이 필요합니다. 팀 사이트에 로그인하거나 유효한 조회 토큰을 입력하세요.';
       } else if (response.status === 403) {
         summary.textContent = 'HTTP 403 · 이 토큰으로 선택한 데이터셋을 조회할 수 없습니다.';
       } else if (body?.dependencies?.api === 'ready' && body?.dependencies?.db === 'ready') {

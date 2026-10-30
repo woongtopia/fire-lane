@@ -1,11 +1,10 @@
 # 기존 compose.ec2-https.yml 뒤에 더하는 비공개 팀 시연 화면.
 # 같은 target의 템플릿만 교체하고 기존 포트·인증서·API·DB는 보존한다.
+# 화면 로그인은 API의 로그인 세션을 쓰므로 별도 화면 암호 파일을 연결하지 않는다(DECISIONS §374).
 services:
   edge:
     environment:
       FIRELANE_PUBLIC_HOST: ${FIRELANE_PUBLIC_HOST:?Set the existing HTTPS host name}
-    secrets:
-      - team_site_htpasswd
     volumes:
       - ./infra/web/team-site.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ./web:/usr/share/nginx/html:ro
@@ -13,8 +12,5 @@ services:
       - ./src/contracts/scene_package_draft.json:/usr/share/firelane/src/contracts/scene_package_draft.json:ro
       - ./src/contracts/placement_policy_draft.json:/usr/share/firelane/src/contracts/placement_policy_draft.json:ro
       - ./infra/web/api-check.html:/opt/firelane/api-check.html:ro
+      - ./infra/web/team-login.html:/opt/firelane/team-login.html:ro
       - ./infra/web/team-site-deployment.json:/opt/firelane/team-site-deployment.json:ro
-
-secrets:
-  team_site_htpasswd:
-    file: ./.secrets/team-site.htpasswd

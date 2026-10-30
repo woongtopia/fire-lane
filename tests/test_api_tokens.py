@@ -173,3 +173,66 @@ def test_concurrent_change_is_refused_while_locked(token_file, tmp_path, monkeyp
     assert issue(token_file, tmp_path / "a.token", "--valid-minutes", "5") == 1
     assert "reason=token_file_locked" in capsys.readouterr().out
     assert lock.exists()
+
+
+def set_login(token_file: Path, secret: Path, token_id: str = "gis-viewer-1", login_id: str = "jihye",
+              now: datetime = NOW) -> int:
+    return api_tokens.main([
+        "set-login", "--token-file", str(token_file), "--token-id", token_id,
+        "--login-id", login_id, "--secret-out", str(secret),
+    ], now=now)
+
+
+def test_set_login_links_a_generated_password_to_the_same_principal(token_file, tmp_path, capsys):
+    """DECISIONS §374: 로그인은 기존 토큰의 사용자·역할·데이터셋·만료를 그대로 쓴다."""
+    assert issue(token_file, tmp_path / "client.token", "--expires-at", "2026-10-22T09:00:00Z") == 0
+    capsys.readouterr()
+    password_file = tmp_path / "client.password"
+    assert set_login(token_file, password_file) == 0
+    password = password_file.read_text(encoding="ascii")
+    assert len(password) >= 16 and "\n" not in password
+    saved = token_file.read_text(encoding="utf-8")
+    assert password not in saved and '"login_id": "jihye"' in saved
+    registry = TokenRegistry.from_file(token_file)
+    principal = registry.login("jihye", password, now=NOW)
+    assert principal == authenticate(token_file, tmp_path / "client.token")
+    with pytest.raises(ApiError):
+        registry.login("jihye", password, now=datetime(2026, 10, 22, 9, 0, tzinfo=UTC))
+    output = capsys.readouterr()
+    assert password not in output.out + output.err
+    assert "event=api_login_account outcome=set token_id=gis-viewer-1 login_id=jihye" in output.out
+
+    # 다시 실행하면 새 비밀번호만 통한다. 목록에는 아이디만 보인다.
+    second = tmp_path / "client-2.password"
+    assert set_login(token_file, second) == 0
+    with pytest.raises(ApiError):
+        TokenRegistry.from_file(token_file).login("jihye", password, now=NOW)
+    assert TokenRegistry.from_file(token_file).login("jihye", second.read_text(encoding="ascii"), now=NOW)
+    assert api_tokens.main(["list", "--token-file", str(token_file)], now=NOW) == 0
+    listed = capsys.readouterr().out
+    assert "login_id=jihye" in listed and "scrypt" not in listed
+
+    # 폐기하면 로그인도 막힌다.
+    assert api_tokens.main(["revoke", "--token-file", str(token_file), "--token-id", "gis-viewer-1"], now=NOW) == 0
+    with pytest.raises(ApiError):
+        TokenRegistry.from_file(token_file).login("jihye", second.read_text(encoding="ascii"), now=NOW)
+
+
+def test_set_login_refuses_unusable_tokens_and_other_peoples_ids(token_file, tmp_path, capsys):
+    assert issue(token_file, tmp_path / "a.token", "--expires-at", "2026-10-22T09:00:00Z") == 0
+    assert set_login(token_file, tmp_path / "a.password") == 0
+    worker = api_tokens.main([
+        "issue", "--token-file", str(token_file), "--token-id", "worker-1", "--actor-id", "worker",
+        "--role", "worker", "--dataset", "simulation", "--valid-minutes", "30",
+        "--secret-out", str(tmp_path / "w.token")], now=NOW)
+    assert worker == 0
+    before = token_file.read_bytes()
+    cases = [("missing", "x", "token_id_unknown"), ("worker-1", "worker", "role_not_loginable"),
+             ("existing", "jihye", "login_id_exists")]
+    for token_id, login_id, reason in cases:
+        secret = tmp_path / f"{token_id}.password"
+        assert set_login(token_file, secret, token_id, login_id) == 1
+        assert f"reason={reason}" in capsys.readouterr().out
+        assert not secret.exists() and token_file.read_bytes() == before
+    assert set_login(token_file, tmp_path / "late.password", now=datetime(2026, 10, 23, tzinfo=UTC)) == 1
+    assert "reason=token_inactive" in capsys.readouterr().out

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>FireLane · 팀 로그인</title>
+  <style>
+    body { margin: 0; padding: 32px 20px; background: #f3f5f7; color: #182432;
+      font: 16px/1.6 system-ui, sans-serif; }
+    main { max-width: 420px; margin: auto; padding: 28px; background: white;
+      border: 1px solid #d6dde5; border-radius: 12px; }
+    h1 { margin: 0 0 12px; font-size: 24px; }
+    label { display: block; font-weight: 600; margin-top: 16px; }
+    input, button { box-sizing: border-box; width: 100%; padding: 10px; font: inherit; }
+    button { margin-top: 22px; background: #163d69; color: white; border: 0; border-radius: 5px; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    #message { min-height: 1.6em; color: #9b1c1c; }
+    small { color: #526171; }
+  </style>
+</head>
+<body>
+<main>
+  <!-- 팀 사이트 로그인(DECISIONS §374). 서버가 준 HttpOnly 쿠키로 화면과 API를 함께 쓴다. -->
+  <h1>FireLane 팀 로그인</h1>
+  <p>담당자에게 받은 아이디와 비밀번호로 로그인하면 GIS·3D 화면과 사진 등록·분석을 함께 사용할 수 있습니다.</p>
+  <form id="login-form">
+    <label for="login-id">아이디</label>
+    <input id="login-id" name="username" autocomplete="username" spellcheck="false" required maxlength="128">
+    <label for="password">비밀번호</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+    <button id="login-button" type="submit">로그인</button>
+  </form>
+  <p id="message" role="alert"></p>
+  <p><small>로그인은 최대 12시간 유지되며 화면의 로그아웃 버튼으로 끝낼 수 있습니다.</small></p>
+</main>
+<script>
+  const form = document.querySelector('#login-form');
+  const loginId = document.querySelector('#login-id');
+  const password = document.querySelector('#password');
+  const button = document.querySelector('#login-button');
+  const message = document.querySelector('#message');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    button.disabled = true;
+    message.textContent = '';
+    try {
+      const response = await fetch('/api/v1/session', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+        body: JSON.stringify({login_id: loginId.value.trim(), password: password.value}),
+        credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+        signal: AbortSignal.timeout(20000), // 로그인 응답 대기 상한. 업무 KPI가 아니다.
+      });
+      if (response.ok) {
+        // 로그인 화면 주소로 직접 왔으면 GIS로, 다른 화면에서 왔으면 그 화면을 다시 연다.
+        if (location.pathname === '/login.html') location.replace('/');
+        else location.reload();
+        return;
+      }
+      const body = await response.json().catch(() => null);
+      message.textContent = response.status === 401
+        ? '아이디·비밀번호가 맞지 않거나 사용 기간이 끝난 계정입니다.'
+        : (body?.error?.message ?? `로그인하지 못했습니다(HTTP ${response.status}).`);
+    } catch {
+      message.textContent = '서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+    } finally {
+      password.value = '';
+      button.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

@@ -19,7 +19,7 @@ from contracts.navigation import NARROW_VEHICLE_ID, TEAM_VEHICLE_WIDTHS_M
 from contracts.navigation import TEMPORARY_VEHICLE_ID as VEHICLE_ID
 from firelane_api.analysis_runtime import WidthEstimate
 from firelane_api.app import create_app
-from firelane_api.auth import TokenRegistry, resolve_context
+from firelane_api.auth import TokenRegistry, hash_password, resolve_context
 from firelane_api.features import analysis_jobs
 from firelane_api.idempotency import PostgresIdempotencyExecutor, ScopedTransaction
 from firelane_api.photo_analysis_service import (
@@ -478,6 +478,87 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
 
     assert actual_analyzer_inputs == [(image_bytes(), 6.2, None)]
     assert len(stored.objects) == (2 if source_kind == "simulation" else 1)  # PNG and separate manifest; no result object fabricated
+
+
+def test_team_login_registers_reads_and_analyzes_a_photo_without_a_token(pg):
+    """DECISIONS §374: 팀 화면 로그인 한 번 뒤 Authorization 없이 사진 등록·조회·분석을 한다.
+
+    로그인 비밀번호·분석기·객체 저장소는 합성이고 DB 표·권한·재전송 처리는 임시 PostgreSQL이다.
+    """
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("INSERT INTO simulation.road_node (id) VALUES ('login-a'), ('login-b')")
+        admin.execute("""INSERT INTO simulation.road_segment
+            (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
+            VALUES (%s, 'login-a', 'login-b', 10.0, 'both', 6.2)""", (ROAD_ID,))
+        admin.execute("""INSERT INTO simulation.vehicle_profile (id, name, input_width_m, width_basis)
+            VALUES (%s, 'Synthetic pumper', 2.5, 'mirror_included')""", (VEHICLE_ID,))
+        admin.execute("""INSERT INTO simulation.road_status
+            (road_segment_id, vehicle_profile_id, observation_state) VALUES (%s, %s, 'missing')""",
+            (ROAD_ID, VEHICLE_ID))
+    factory = lambda: psycopg.connect(pg.api_dsn)  # noqa: E731
+    storage = ObjectStorage(
+        store=MemoryObjectStore(), connection_factory=factory,
+        max_bytes={"photo": 64 * 1024, "manifest": 64 * 1024},
+        privacy_verifier=lambda _context, status, ref:
+            status == "not_required" and ref == "synthetic-reviewed",
+    )
+    service = PhotoAnalysisService(factory, storage, analyzer=lambda *_args, **_kwargs:
+                                   WidthEstimate("estimated", 3.1, 0.5, "synthetic corridor"))
+    registry = TokenRegistry.from_config({"tokens": [{
+        "token_id": TOKEN, "actor_id": "synthetic-operator", "role": "operator",
+        "token_sha256": hashlib.sha256(TOKEN.encode()).hexdigest(), "datasets": ["simulation"],
+        "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
+        "login_id": "synthetic-login", "password_scrypt": hash_password("synthetic-password"),
+    }]})
+    app = create_app(
+        token_registry=registry, photo_camera_ids=frozenset({CAMERA_ID}), object_storage=storage,
+        idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
+        read_executor=PostgresReadExecutor(factory), photo_analysis_service=service,
+    )
+    dataset = {"X-Dataset-Id": "simulation"}
+    with TestClient(app, base_url="https://testserver") as api:
+        assert api.post("/api/v1/photos", **upload()).status_code == 201  # 기존 Bearer 방식도 유지
+        assert api.get("/api/v1/photos", headers=dataset).status_code == 401
+        signed_in = api.post("/api/v1/session",
+                             json={"login_id": "synthetic-login", "password": "synthetic-password"})
+        assert signed_in.status_code == 200, signed_in.text
+
+        args = upload()
+        args["headers"] = {**dataset, "Idempotency-Key": "login-photo-1"}
+        registered = api.post("/api/v1/photos", **args)
+        assert registered.status_code == 201, registered.text
+        photo = registered.json()
+        listed = api.get("/api/v1/photos", headers=dataset, params={"camera_id": CAMERA_ID})
+        assert listed.status_code == 200 and photo["photo_id"] in {item["photo_id"] for item in listed.json()["items"]}
+        assert api.get(f'/api/v1/photos/{photo["photo_id"]}', headers=dataset).json() == photo
+        content = api.get(photo["content_path"], headers=dataset)
+        assert content.status_code == 200 and content.content == image_bytes()
+
+        requested = api.post("/api/v1/analysis-jobs", headers={**dataset, "Idempotency-Key": "login-job-1"},
+                             json={"client_run_id": "login-run", "photo_id": photo["photo_id"],
+                                   "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+        assert requested.status_code == 202, requested.text
+        completed = api.get(requested.json()["status_path"], headers=dataset)
+        assert completed.status_code == 200 and completed.json()["status"] == "succeeded"
+        road = api.get("/api/v1/roads/status", headers=dataset,
+                       params={"vehicle_profile_id": VEHICLE_ID, "road_segment_id": ROAD_ID})
+        assert road.status_code == 200 and road.json()["items"][0]["ai_color"] == "yellow"
+
+        assert api.delete("/api/v1/session").status_code == 204
+        assert api.get(f'/api/v1/photos/{photo["photo_id"]}', headers=dataset).status_code == 401
+        retry = api.post("/api/v1/analysis-jobs", headers={**dataset, "Idempotency-Key": "login-job-2"},
+                         json={"client_run_id": "login-run-2", "photo_id": photo["photo_id"],
+                               "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+        assert retry.status_code == 401
+
+    # 서버가 저장한 작업 주체는 로그인한 토큰의 actor_id다.
+    with psycopg.connect(pg.readonly_dsn) as connection:
+        assert connection.execute(
+            "SELECT created_by FROM simulation.photo WHERE id=%s", (photo["photo_id"],),
+        ).fetchone() == ("synthetic-operator",)
+        assert connection.execute(
+            "SELECT requested_by FROM simulation.analysis_job WHERE client_run_id='login-run'",
+        ).fetchone() == ("synthetic-operator",)
 
 
 def test_cross_road_admission_never_exceeds_dataset_limit(pg, monkeypatch):

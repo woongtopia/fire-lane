@@ -600,11 +600,23 @@ docker @dc logs web         # 설정·인증서 묶음 오류가 있으면 nginx
 
 최초 조사 이력(2026-10-27): 기존 인스턴스는 전날 14:25:12 KST에 AWS CLI의 TerminateInstances로 종료·삭제됐고 당시 EBS·스냅샷·사용자 AMI도 조회되지 않았다. 이 최초 조사는 원격 조회만 수행했다. 로컬의 `%LOCALAPPDATA%/FireLane/backups/ec2-retirement-20261026/server/db/firelane-db-backup-20261026T050916Z-af580c`는 체크섬 2개 일치와 실제 격리 복원(31개 테이블·7,463행·불일치 0)을 확인했다. 백업의 과거 이미지 ID는 PC에 없어 최초 복원 검사는 시작 실패로 남겼고, 기존 로컬의 동일 PostgreSQL 18.6 이미지로 재검증했다. 아래는 이후 사용자 승인을 받아 신규 서버를 복구·배포한 현재 상태다.
 
-현재 배포(2026-10-27): 사용자 승인으로 신규 EC2에 종료 전 DB 31표·7,463행과 기존 S3 객체 4개를 복원하고 `c126797e`의 팀 HTTPS GIS·3D·API 점검 화면을 배포했다. 종료 보호는 켜졌고 최종 Terraform 계획은 변경 없음이었다. 접속 주소와 화면 로그인 안내는 Git 제외 `.secrets/ec2-team-site.json`에서 확인한다. 기존 팀원 4명의 토큰은 유지하며 멘토 viewer는 simulation 조회 전용으로 사진 등록·분석 권한이 없다. 토큰은 GIS·3D에서 각각 본인 토큰을 입력한다(DECISIONS §372). 팀 화면을 제공할 때는 `infra/api/compose.ec2-team.yml`을 마지막에 더한다.
+현재 배포(2026-10-27): 사용자 승인으로 신규 EC2에 종료 전 DB 31표·7,463행과 기존 S3 객체 4개를 복원하고 `c126797e`의 팀 HTTPS GIS·3D·API 점검 화면을 배포했다. 종료 보호는 켜졌고 최종 Terraform 계획은 변경 없음이었다. 접속 주소와 화면 로그인 안내는 Git 제외 `.secrets/ec2-team-site.json`에서 확인한다. 기존 팀원 4명의 토큰은 유지하며 멘토 viewer는 simulation 조회 전용으로 사진 등록·분석 권한이 없다. 10/27 배포판(`c126797e`)은 화면 Basic 로그인 뒤 GIS·3D에서 각각 본인 토큰을 입력한다(DECISIONS §372). 팀 화면을 제공할 때는 `infra/api/compose.ec2-team.yml`을 마지막에 더한다.
 
-화면 주소는 새 HTTPS 호스트의 `/`(GIS), `/scene3d/integrated/`(3D), `/api-check.html`(API 점검)이다. 웹 Basic 로그인 후 각 화면의 API 설정에 본인 토큰을 넣고 데이터셋 `simulation`·차량 `vehicle-midsize-pumper-team-v1`을 사용한다. `127.0.0.1`은 접속자의 PC이므로 공유 주소로 전달하지 않는다. `/demo.html`은 제거됐으며 `/scene3d/?mode=fixture`는 합성 시험용으로 전체 연결 시연을 대신하지 않는다.
+화면 주소는 새 HTTPS 호스트의 `/`(GIS), `/scene3d/integrated/`(3D), `/api-check.html`(API 점검)이다. 데이터셋 `simulation`·차량 `vehicle-midsize-pumper-team-v1`을 사용한다. `127.0.0.1`은 접속자의 PC이므로 공유 주소로 전달하지 않는다. `/demo.html`은 제거됐으며 `/scene3d/?mode=fixture`는 합성 시험용으로 전체 연결 시연을 대신하지 않는다.
 
-GIS·3D·계약 JSON은 팀 화면 로그인(HTTP Basic) 뒤에서만 제공한다. 원천자료의 외부 재배포 조건(PLAN #105)은 미확인 상태를 유지한다. `.secrets/team-site.htpasswd`에는 암호 해시만 두고 nginx worker가 읽을 수 있게 서버 파일 권한을 제한한다. 원문 암호·호스트·API 토큰은 Git·로그에 적지 않는다. `/api/v1`은 화면 Basic 인증을 사용하지 않고 기존 개인 Bearer 토큰·권한·데이터셋 검사를 유지한다. 화면 암호만으로 API 쓰기 권한이 생기지 않는다. 원천 CSV·문서·시험 코드·dotfile·범위 밖 경로와 심볼릭 링크는 nginx가 차단한다.
+**팀 로그인 한 번으로 화면과 API 사용(2026-10-30 코드, 서버 미반영, DECISIONS §374).** 팀원은 `/login.html`에서 아이디·비밀번호로 한 번 로그인한다. API가 HttpOnly·Secure·SameSite=Lax 세션 쿠키를 주고, 이후 GIS의 사진 조회·등록·수정·AI 분석·결과 조회와 API 점검 화면은 토큰을 입력하지 않고 같은 쿠키로 요청한다. 로그인은 기존 토큰 항목에 아이디를 연결하므로 사용자·역할·데이터셋·만료·폐기가 그 토큰과 같다. GIS 사이드바에는 토큰 칸 대신 로그인 사용자·데이터셋 선택·로그아웃만 나온다. 3D 분석 패널은 아직 토큰 칸을 사용하며 로그인 세션 연결은 후속이다. 서버에 반영하기 전에는 10/27 배포판의 Basic 로그인과 토큰 입력이 그대로다.
+
+GIS·3D·계약 JSON은 nginx가 API의 `GET /api/v1/session`으로 로그인 세션을 확인한 뒤에만 제공한다. 로그인하지 않았거나 세션이 만료·로그아웃·폐기되면 같은 주소에 로그인 화면을 401로 보여 준다. 로그인 전에 열리는 주소는 `/login.html`과 `/api/photo-mode`(`{"mode":"shared","auth":"login"}`)뿐이며 둘 다 자료·비밀을 담지 않는다. 원천자료의 외부 재배포 조건(PLAN #105)은 미확인 상태를 유지한다. 화면 암호 파일(`.secrets/team-site.htpasswd`)은 더 이상 연결하지 않는다. `/api/v1`은 개인 Bearer 토큰 또는 로그인 세션을 API가 직접 검사하며, nginx는 쿠키 중 `firelane_session`만 API로 넘긴다. 세션은 API 프로세스 메모리에 지문으로만 두므로 API를 다시 만들면 모두 로그아웃된다. 로그인 유지 상한은 12시간이고 토큰 만료가 더 이르면 그때 끝난다. 원문 비밀번호·호스트·API 토큰은 Git·로그에 적지 않는다. 원천 CSV·문서·시험 코드·dotfile·범위 밖 경로와 심볼릭 링크는 nginx가 차단한다.
+
+로그인 계정은 서버의 기존 토큰 파일에서 만든다. 화면 사용자 역할(viewer·operator·reviewer)의 유효한 토큰만 연결할 수 있고 worker 토큰은 거절한다. 비밀번호는 도구가 만들어 새 파일에만 쓰고 토큰 파일에는 scrypt 지문만 남긴다. 다시 실행하면 비밀번호가 바뀌며, Compose secret이 바뀐 파일을 따라가지 않을 수 있으므로 API를 다시 만든다(기존 세션도 끝난다).
+
+```bash
+python tools/api_tokens.py set-login --token-file .secrets/api_tokens.json \
+    --token-id <토큰 ID> --login-id <아이디> --secret-out .secrets/clients/<토큰 ID>.password
+python tools/api_tokens.py list --token-file .secrets/api_tokens.json   # login_id만 보이고 지문은 출력하지 않는다
+```
+
+향후 일반 방문자의 공개 지도·결과 조회는 이 로그인 확인 밖에 별도 nginx 위치와 조회 전용 API로 추가한다. 이번 구현은 공개 조회 경로를 열지 않으며, 로그인 사용자의 역할 권한(읽기·사진 등록·분석·검토)과 공개 조회를 섞지 않는다.
 
 3D는 인증된 `/scene3d/deployment.json`의 `capture_mode: common-api`를 읽는다. 촬영 버튼은 PNG·촬영 조건을 브라우저 메모리에 고정하고 분석창을 연다. 이때는 **서버 등록 전**이며, 사용자가 기존 `사진 등록·분석 요청`을 누른 뒤에야 `POST /api/v1/photos`가 RGB PNG와 manifest를 저장한다. 같은 주소의 `/analysis-jobs`·`/roads/status`를 이어 사용하므로 별도 CORS 허용이나 Linux 촬영 서버가 필요 없다. 공개 모드에서 PC 폴더·`/api/scene3d/*`를 제공하지 않으며 정답 마스크 PNG도 공통 API에 보내지 않는다. 마스크·평가 원자료 보존은 기존 로컬 촬영과 실험 기록 절차를 사용한다. 배포 설정이 없는 로컬 환경은 기존 파일 저장을 유지하며, 설정 오류는 촬영 실패로 표시한다.
 
@@ -627,7 +639,7 @@ dc=(sudo docker compose --env-file .env -f docker-compose.yml
 "${dc[@]}" up -d --no-build --no-deps edge
 ```
 
-수용 확인: 화면 무인증 401 → 팀 로그인 후 GIS·3D·확장 JSON 200 → API 무토큰 401 → 개인 토큰과 simulation으로 catalog·도로 상태 200 → 등록 GCTV 촬영·실제 사진 등록·분석·게시 결과를 GIS에서 같은 ID로 조회한다. `health`의 worker unknown에 따른 503과 기능 실패는 구분한다. 외부 HTTPS 인증서·전체 사진→AI→GIS·서로 다른 PC 접속은 실제 결과를 확인하기 전 완료로 보고하지 않는다.
+수용 확인: 화면 무인증 401(로그인 화면) → 팀 로그인 후 GIS·3D·확장 JSON 200 → API 무인증 401 → 로그인 쿠키 또는 개인 토큰과 simulation으로 catalog·도로 상태 200 → 등록 GCTV 촬영·실제 사진 등록·분석·게시 결과를 GIS에서 같은 ID로 조회한다 → 로그아웃 뒤 화면·API 401. `health`의 worker unknown에 따른 503과 기능 실패는 구분한다. 외부 HTTPS 인증서·전체 사진→AI→GIS·서로 다른 PC 접속은 실제 결과를 확인하기 전 완료로 보고하지 않는다.
 
 이번 실제 확인 범위는 외부 HTTPS HTTP 조회다. TLS 1.3과 호스트 검증·새 인증서 만료일 2027-01-25, Basic 로그인 후 GIS·3D·API 점검 200, 멘토 viewer의 simulation 조회 200·real 거부 403, health의 api/db/storage/model ready·worker unknown과 전체 503을 확인했다. 사용자가 최종 검사를 조회만으로 선택해 EXP-20261027-10의 변경 요청은 실행하지 않았다. 앞선 시험 기록은 보존하며 최종 장애물 전후 초록·빨강·우회, 브라우저 조작·렌더링과 #342 전체 통합은 미검증이다.
 
