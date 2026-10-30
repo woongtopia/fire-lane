@@ -116,9 +116,148 @@
 
 사진은 차례로 등록·분석 요청한다. 기존 데이터셋당 분석 대기 한도 4개와 §1의 재전송 규약을 재사용한다. 같은 요청의 재시도는 같은 `Idempotency-Key`를 쓰고, 대기 한도 거절 뒤 기다렸다 재전송한다. 진행·실패 사진을 구분하고 일부 실패를 시나리오 전체 성공으로 표시하지 않는다.
 
-API 경로·정확한 요청/응답 필드·ID 형식·오류 코드·재전송 간격과 예시 JSON은 11/2~11/3 연결 초안에서 정한다. 아직 확정한 HTTP 계약처럼 새 주소나 필드를 만들어 쓰지 않는다. 미정 값은 CONNECT §6에 따라 가정을 적고 기존 공통 규약을 적용한다.
+이 §2.1의 시나리오·가상 CCTV 관리 API 경로·정확한 요청/응답 필드·ID 형식·오류 코드·재전송 간격과 예시 JSON은 11/2~11/3 연결 초안에서 정한다. 아직 확정한 HTTP 계약처럼 새 주소나 필드를 만들어 쓰지 않는다. 도착지에 따른 촬영 요청의 별도 초안은 §2.2에서 구분한다. 미정 값은 CONNECT §6에 따라 가정을 적고 기존 공통 규약을 적용한다.
 
 발표·KPI의 경로는 GIS 안전 경로(초록 1·노랑 2·회색 5, 빨강 제외)로 계산한다. §4.3~4.4의 서버 경로 API는 유지하되 이번 시연·KPI에는 쓰지 않는다. 아래 §9의 보관기간 만료 파기·결과 보존은 별도 운영 정책이며, 이 절의 사용자 확인에 따른 시나리오 전체 삭제와 구분한다.
+
+<a id="destination-capture-contract"></a>
+
+### 2.2 도착지 촬영 대상 요청 초안 — 미구현
+
+2026-10-29 사용자 요청에 따른 진욱·지혜의 연결 검토용 초안이다. 아래 주소·필드는 **구현하거나 배포한 API가 아니다**. 짧은 전달 문서는 [촬영 대상 API 연결안](촬영대상_API_연결안.md)을 따른다. 이번 문서화는 코드 수정·분석 실행·원격 배포 완료를 뜻하지 않는다.
+
+§2.1은 저장한 시나리오의 서버 관리·조회이고, 이 절은 선택한 3D 장면을 새로 촬영해 GIS에 전달하는 회차의 요청·진행·결과다. 기존 `tools/serve.py`의 `/api/scene3d/capture-requests`는 같은 PC용 메모리 큐이며 이 공통 API가 아니다. 현재 EC2는 해당 로컬 경로를 제공하지 않는다. 첫 연결 범위는 **simulation의 단일 활성 시연과 지정한 3D 탭 하나**다. real 사진 유입·상시 영상 수신·여러 시연의 병렬 운영을 추가하지 않는다.
+
+**역할과 한 회차의 흐름**
+
+1. 지혜의 GIS가 선택 도착지에서 수평거리 150m 이내인 CCTV를 기존 GIS 위치로 골라 `camera_ids`를 보낸다. 빈 목록이면 촬영하지 않고 대상 없음을 표시한다. 임의의 최근접 CCTV로 대체하지 않는다.
+2. 진욱의 지정 3D 탭은 시나리오 일치를 확인하고 기존 카메라→방향→도로 대응으로 각 CCTV의 촬영 방향을 확장한다. GIS에 새 방향 목록 API를 요구하지 않는다. 한 방향에 분석 도로를 정할 수 없으면 임의 도로로 게시하지 않는다.
+3. 3D는 현재 배치의 PNG를 새로 촬영하고 기존 `POST /photos`로 등록한 뒤 사진 번호를 먼저 보고한다. GIS는 분석 완료를 기다리지 않고 새 사진과 실제 촬영 시각을 표시한다.
+4. 아래 재사용 조건을 만족하지 않으면 기존 `POST /analysis-jobs`·`GET /analysis-jobs/{job_id}`로 분석하고 결과 번호·실패를 보고한다. GIS가 같은 회차·사진 계보의 결과만 색·GIS 경로에 적용한다.
+5. GIS는 15초 주기로 다음 회차를 요청하되 이전 촬영·분석 회차가 진행 중이면 건너뛴다. 기존 `/roads/status`의 15초 조회만 반복하는 동작은 새 촬영이 아니다.
+
+**공통 헤더·권한**
+
+모든 호출은 §1의 HTTPS·Bearer·`X-Dataset-Id: simulation`을 사용한다. POST·PUT은 `Content-Type: application/json`과 `Idempotency-Key`가 필수다. 같은 요청 재전송은 같은 키·본문을 유지하며 새 회차·새 상태 변경은 새 키를 쓴다. 응답의 `X-Request-Id`는 회차 번호와 구분한다. 요청자·수령 주체는 인증 결과에서 서버가 기록하며 본문의 이름을 신뢰하지 않는다.
+
+| 메서드·경로(초안) | 최소 동작·응답 | 권한 |
+| --- | --- | --- |
+| `POST /api/v1/capture-requests` | GIS의 한 회차 생성, `201 {capture_request_id, context_id, status, version, status_path}`. 같은 재전송은 §1의 기존 결과 재사용 | operator |
+| `GET /api/v1/capture-requests?executor_tab_id=…&status=pending` | 단일 활성 simulation 시연에서 지정 3D 탭의 대기 목록 `{items, next_cursor}`. 각 items는 전체 회차 자원이며 §1의 limit/cursor 적용. GET으로 작업을 확보하지 않음 | viewer, 서버의 조회 범위 검사 |
+| `GET /api/v1/capture-requests/{capture_request_id}` | GIS의 진행·사진·결과 조회, `200`과 회차 자원 | viewer, 서버의 조회 범위 검사 |
+| `PUT /api/v1/capture-requests/{capture_request_id}` | 지정 3D의 원자적 확보·진행·결과 보고 또는 요청 GIS의 취소. `200`과 변경한 회차 자원 | operator, 변경 주체 검사 |
+
+실행 탭 ID는 잘못된 탭의 수령을 줄이는 값이며 인증·권한을 대신하지 않는다. 서버는 요청자와 지정 실행 탭의 수령 주체를 구분해 조회·변경 범위를 확인한다. viewer의 목록 조회도 단일 활성 simulation 시연·지정 탭 범위로 제한하며 다른 탭·시연의 대기 목록 전체를 노출하지 않는다. 3D는 자기 탭 ID·현재 선택 시나리오가 맞는 요청만 확보한다.
+
+**POST 최소 본문**
+
+| 필드 | 필수·의미 |
+| --- | --- |
+| `context_id` | 예. GIS가 시나리오·도착지·차량·모드·분석 설정·실행 탭을 선택/변경할 때 만드는 UUID. 같은 조건의 반복 회차는 유지 |
+| `executor_tab_id` | 예. 요청을 받을 3D 탭의 식별자. 탭을 새로 열면 새 값 |
+| `scenario_id` | 예. 지정 3D가 불러온 시나리오와 대조할 ID. 이 요청이 시나리오 서버 등록을 대신하지 않음 |
+| `destination` | 예. `{lon, lat}` 경도·위도 숫자. GIS가 선택한 도착지이며 실측 출입구를 보장하지 않음 |
+| `radius_m` | 예. 이번 사용자 지정값 `150`. 분석·통행 판정 숫자가 아니라 촬영 대상 선택 반경 |
+| `camera_ids` | 예. 위 반경에서 GIS가 고른 중복 없는 기존 CCTV ID 목록. 화면 번호로 ID를 만들지 않음 |
+| `vehicle_profile_id` | 예. `/catalog`에서 확인한 선택 차량 ID |
+| `config_id` | 예. `/catalog`에서 확인한 분석 설정 ID |
+
+```json
+{
+  "context_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "executor_tab_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "scenario_id": "scn-example-001",
+  "destination": {"lon": 126.926858, "lat": 35.147772},
+  "radius_m": 150,
+  "camera_ids": ["CCTV-00000000000000000000000000000000"],
+  "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+  "config_id": "cfg-segformer-b0-corridor-v1"
+}
+```
+
+예시 UUID·카메라·시나리오 번호는 형식 설명용이며 실제 등록·촬영 성공을 뜻하지 않는다. GIS가 보낸 ID와 3D의 기존 대응표가 맞는지는 수령 때 확인한다. 서버·3D가 지원하지 않는 지역, 없는 카메라·방향·도로 대응은 사유를 반환한다. 현재 사용자 설치 가상 CCTV의 공통 사진 등록은 §3.2에서 막히므로 §2.1의 확장 전에는 그 대상으로 성공을 꾸미지 않는다.
+
+**회차 자원·PUT과 원자적 확보**
+
+POST의 201 최소 응답은 아래와 같다. `status_path`는 서버가 만든 같은 API의 회차 GET 상대 경로다. 접수 성공은 촬영·분석 완료가 아니다.
+
+```json
+{
+  "capture_request_id": "capture-request-example-001",
+  "context_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "status": "pending",
+  "version": 1,
+  "status_path": "/api/v1/capture-requests/capture-request-example-001"
+}
+```
+
+GET·PUT의 전체 회차 자원은 위 최소 응답 필드에 POST 입력 전체, `created_at`, `updated_at`, `items`를 포함한다. 목록의 각 items도 이 전체 자원이다. 대기·처리 만료 시각은 아래 시간 제한 합의 뒤 서버가 기록한다. 상태는 `pending → running → completed|partial|failed`이고 취소는 `cancelled`, 수령/처리 시간 초과는 `expired`로 구분한다. 사진을 등록했어도 분석이 남으면 `running`이다. version은 양의 정수다.
+
+| PUT 용도 | 최소 본문·규칙 |
+| --- | --- |
+| 3D 확보 | `{expected_version, executor_tab_id, status:"running", items:[…]}`. 3D가 확장한 전체 방향을 `analysis_status:"pending"` 항목으로 함께 고정. 서버가 현재 pending·버전·지정 탭을 한 번에 검사하고 한 수령 주체만 기록 |
+| 사진·분석 진행 보고 | `{expected_version, executor_tab_id, status:"running", items:[…]}`. 고정한 대상의 사진·분석 상태를 갱신. 3D는 새 사진 번호를 먼저 보고한 뒤 분석 결과를 후속 PUT |
+| 3D 회차 종료 | `{expected_version, executor_tab_id, status:"completed"|"partial"|"failed", items:[…]}`. 전체 고정 대상을 포함해 결과·사유를 보고 |
+| GIS 취소 | `{expected_version, status:"cancelled"}`. 요청자만 허용. 이후 대상 추가·진행/성공 보고와 되살리기를 거부 |
+
+서버는 현재 버전과 `expected_version`, 허용 상태 전이·주체를 한 번에 검사하고 성공할 때만 version을 올린다. 이미 수령됐거나 버전/주체가 다르면 `409 version_conflict` 또는 `403 forbidden`이며 재조회한다. 같은 완료·진행의 응답 유실은 기존 Idempotency-Key로 다시 보내 새 사진·새 작업을 만들지 않는다.
+
+각 요청 카메라의 기존 방향 목록을 수령 시 고정하고 누락 없이 보고한다. 한 방향을 두 번 찍어 다른 방향을 대신하지 않는다. 매핑 자체가 없는 카메라는 방향·도로를 null로 둔 실패 항목 하나와 구체적인 사유를 남긴다. 실제 지원 방향을 일부만 보고하거나 실패 항목을 빼고 전체 `completed`로 끝내지 않는다. 모든 방향이 성공/유효 재사용이면 completed, 일부만 성공하면 partial, 성공이 없으면 failed다.
+
+**대상별 items·사진 우선 표시**
+
+| 필드 | 의미·null 조건 |
+| --- | --- |
+| `camera_id`, `direction_id`, `road_segment_id` | 한 촬영 대상의 대응. direction/road는 매핑 불가 항목에서만 null이며 임의 값으로 채우지 않음 |
+| `client_run_id` | 대상별 새 UUID. 같은 회차라도 다른 방향은 서로 다른 값이며 해당 대상의 재시도·분석 요청에서는 유지 |
+| `analysis_status` | `pending`, `succeeded`, `reused`, `failed`. 촬영 전·등록 후 분석 대기 모두 pending이며, 촬영/등록 실패도 failed와 사유로 구분 |
+| `photo_id`, `captured_at`, `scene_version` | 이번 새 사진·실제 촬영 시각·촬영 당시 배치 버전. photo_id가 null이면 이번 사진 미등록이며, 값이 있으면 분석 대기 중에도 사진 표시 가능. 촬영/등록 전 또는 실패해 없는 값은 null |
+| `analysis_photo_id` | 성공 분석이 실제로 읽은 사진 ID. 새 분석 성공은 이번 photo_id, 재사용은 원래 분석 사진 ID. 성공/재사용 전에는 null |
+| `job_id`, `analysis_result_id` | 새 분석 또는 재사용 원본 작업·결과 번호. 접수 전/미산출 값은 null이며 실패한 작업의 job_id는 보존 |
+| `reason_code`, `reason_message` | 미지원·카메라/방향/도로 매핑 없음·촬영·등록·분석 실패 등 사유. 성공 사유가 없으면 null. 경로·토큰·예외 원문은 제외 |
+
+진행 응답의 항목 예시는 아래와 같다. 나머지 회차 필드는 위 자원 규약대로 함께 반환한다.
+
+```json
+{
+  "camera_id": "CCTV-00000000000000000000000000000000",
+  "direction_id": "direction-example-01",
+  "road_segment_id": "road-example-001",
+  "client_run_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  "analysis_status": "pending",
+  "photo_id": "photo-new-example-001",
+  "captured_at": "2026-10-29T01:00:00.000Z",
+  "scene_version": "scene-example-002",
+  "analysis_photo_id": null,
+  "job_id": null,
+  "analysis_result_id": null,
+  "reason_code": null,
+  "reason_message": null
+}
+```
+
+GIS는 이번 photo_id의 원본을 먼저 표시하고, 분석 대기·실패는 별도 상태로 보여 준다. analysis_status가 succeeded/reused인 뒤 같은 차량·설정·도로의 작업/결과인지 기존 API로 검증한다. `analysis_photo_id`가 다르면 기존 분석을 재사용했다는 사실과 원본 사진·분석의 촬영 시각을 확인할 수 있게 표시한다. 새 사진을 과거 분석이 직접 읽은 것처럼 설명하지 않는다.
+
+**성공한 분석만 재사용**
+
+이번에도 새 촬영마다 `/photos`로 사진·촬영 조건을 등록한다. 파일 중복 저장 최적화나 사진 등록 API 변경은 이 초안의 범위가 아니다. 현재 초안의 동일 이미지 기준은 **원본 PNG 파일 해시의 완전 일치**다. 픽셀·ROI의 유사 비교 정책은 별도 확인 대상이며 적용하지 않는다. 결과를 재사용하려면 이 해시, 카메라·방향·도로, 차량·설정과 관련 모델·도로 기준 자료 버전이 모두 같고 기존 작업이 성공했음을 확인한다. 해시·계보를 확인하지 못했거나 기존 결과가 실패/미산출이면 새 분석한다.
+
+재사용은 원본 성공 작업의 `analysis_photo_id`, `job_id`, `analysis_result_id`를 참조하는 회차 보고이며 기존 분석 결과·사진 계보를 고쳐 이번 사진으로 바꾸지 않는다. `reused`라고 해도 현재 차량·도로에 적용할 수 있는지 확인해야 한다. 이를 새 추론 성공·새 분석 처리시간·KPI 실행으로 세지 않는다. 새 분석은 대상마다 다른 client_run_id로 접수하고 데이터셋당 대기 한도 4개·기존 재전송 규약을 유지한다.
+
+**회차 중복·교체·늦은 결과**
+
+- 단일 활성 simulation 시연에서 미종료 회차는 하나만 허용한다. 이전 회차가 진행 중이면 다음 15초 틱은 새 POST를 보내지 않으며, 서버도 중복 활성 요청을 상태 충돌로 거절한다. 새 탭/새로고침을 이유로 같은 회차를 중복 확보하지 않는다.
+- 시나리오·도착지·차량·모드·분석 설정·실행 탭이 바뀌면 GIS는 기존 회차를 취소하고 새 context_id를 만든다. real 모드로 바꾸면 새 simulation 촬영 요청을 보내지 않는다. 3D는 다음 대상 촬영·등록·분석 접수 전에 취소/만료를 확인한다. 취소와 진행이 경합하면 버전 재조회 후 종료 여부를 확인한다.
+- 취소는 이미 등록한 사진을 삭제하거나 이미 접수한 AI 작업을 중단시키는 API가 아니다. 서버 작업은 완료될 수 있다. 취소/만료 뒤 늦은 보고는 회차 성공으로 반영하지 않고, GIS도 이전 context·요청의 사진/색/경로를 새 선택에 적용하지 않는다.
+- **현재 `/roads/status`에는 scenario_id/context_id 격리가 없다.** 이 응답 전체를 새 선택의 상태로 간주하지 않는다. 현재 요청의 검증된 analysis_result_id와 일치하는 결과만 적용하고 누락·실패를 다른 회차 성공으로 채우지 않는 GIS 연결이 필수다. 이것만으로 서버 시나리오 격리를 구현했다고 보고하지 않는다.
+- 같은 회차의 여러 CCTV·방향이 동일 도로를 가리키면 결과의 도착 순서로 최종 색을 고르지 않는다. 현재 서버는 도로·차량마다 결과 하나를 게시하므로 지혜·진욱·가연이 도로별 적용 방향/결과 선택 기준을 맞춰야 한다. 기준이 미정인 중복 도로는 모든 근거 사진을 표시하되 통행 상태는 미확인으로 두며 임의의 최솟값·최댓값·마지막 결과를 적용하지 않는다.
+- 새 배치의 현재 scene_version·사진 시각을 각 항목에 남기며, 사진부터 표시했더라도 이전 분석의 색을 이번 촬영 성공으로 먼저 표시하지 않는다. 반복 요청·대상별 누락·실패·재사용을 구분한다.
+
+**구현 전 남은 짧은 합의**
+
+- executor_tab_id를 지정 3D 탭에서 GIS로 전달·대조하는 사용 방법과 재접속 동작은 아직 합의 전이다. 현재 탭 간 자동 전달이 있다고 가정하지 않는다.
+- 수령·처리 timeout과 재시도 간격의 숫자, hash/버전 근거를 주고받는 세부 방식은 구현 전 합의한다. 로컬 큐의 30초를 EC2 기본값으로 자동 채택하지 않는다.
+- 위 상태·필드·주소는 이번 최소 초안의 제안이며, 가연의 기존 분석 결과 조회/재사용 계보와 진욱·지혜의 수령·표시를 함께 검토한 뒤 구현한다. 문서 작성과 구현·배포·통합 검증을 구분한다.
 
 ## 3. 사진과 분석
 
