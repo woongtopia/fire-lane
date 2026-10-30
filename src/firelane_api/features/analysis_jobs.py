@@ -65,3 +65,11 @@ def get_analysis_job(request: Request, job_id: str,
     if retryable:
         background_tasks.add_task(service.run_job, resolve_context(request), job_id)
     return JSONResponse(response, background=background_tasks)
+
+
+@read_router.get("/analysis-results/{analysis_result_id}/segmentation")
+def get_analysis_segmentation(request: Request, analysis_result_id: str) -> JSONResponse:
+    """The SegFormer record behind one result; the screen decides where to show it."""
+    service = _service(request)
+    return JSONResponse(read_scoped(
+        request, lambda tx: service.get_segmentation(tx, analysis_result_id)))

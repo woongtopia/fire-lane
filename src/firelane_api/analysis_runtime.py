@@ -47,6 +47,8 @@ class WidthEstimate:
     width_m: float | None
     ratio: float | None
     reason: str
+    # The checked firelane.segmentation-preview.v1 record the width came from (DECISIONS §382).
+    preview: dict | None = None
 
 
 class AnalysisRuntimeError(RuntimeError):
@@ -115,7 +117,7 @@ def analyze_photo(
             result = json.loads(encoded)
             road_width_service.validate_minimum_result(result, preview, reference_width_m)
             estimate = WidthEstimate(
-                result["status"], result["width_m"], result["ratio"], result["reason"],
+                result["status"], result["width_m"], result["ratio"], result["reason"], preview,
             )
             json.dumps(estimate.__dict__, allow_nan=False)
             return estimate
