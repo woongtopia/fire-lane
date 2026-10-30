@@ -6,6 +6,7 @@ import {displayRoadName} from "./route-photos.js";
 import {WIDTH_VERDICT_LABELS} from "../road-assessment/width-policy.js";
 import {DEFAULT_MANUAL_REASON} from "../demo/manual-judgments.js";
 import {REVIEW_REASON_HTML} from "./review-reason.js";
+import {createPhotoThumbnails} from "./photo-thumbnails.js";
 
 let reviewNumber = 0;
 // 한 화면에 보여 줄 구간(CCTV 화면) 수. 더 많으면 이전·다음으로 넘긴다.
@@ -51,13 +52,14 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
   let routeKey = "", dismissedKey = "", structureKey = "", catalogStatus = "loading";
   let page = 0;
   const entries = new Map();   // 도로 ID → 항목. 같은 출발·도착 안에서는 판단 뒤에도 항목을 유지한다.
-  const sources = new Map();   // 공유 사진 URL → {status,url,release}
   const number = ++reviewNumber;
-
-  function releaseSources(){
-    for(const source of sources.values()) source.release?.();
-    sources.clear();
-  }
+  // 공유 사진의 blob 원본은 경로 CCTV 격자 창과 같은 규칙으로 받고, 늦게 준비되면 해당 그림만 채운다.
+  const thumbnails = createPhotoThumbnails({resolvePhotoSource,onReady(photo,url){
+    const figure = dialog && [...dialog.querySelectorAll(".route-review-photo")].find(f => f.dataset.photoUrl === photo.url);
+    const image = figure?.querySelector("img");
+    if(image){ image.src = url; image.hidden = false; }
+  }});
+  const releaseSources = () => thumbnails.release();
 
   function entryList(){ return [...entries.values()]; }
 
@@ -184,27 +186,7 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
 
   // ── 표시 ────────────────────────────────────────────────────
 
-  function photoSource(photo){
-    if(!photo?.shared || !resolvePhotoSource){
-      try {
-        const page = document.defaultView.location, url = new URL(photo?.url,page.href);
-        return url.origin === page.origin && ["http:","https:"].includes(url.protocol) ? url.href : null;
-      } catch { return null; }
-    }
-    const cached = sources.get(photo.url);
-    if(cached) return cached.status === "ready" ? cached.url : null;
-    const entry = {status:"loading",url:null,release:null};
-    sources.set(photo.url,entry);
-    Promise.resolve().then(() => resolvePhotoSource(photo)).then(source => {
-      if(destroyed || sources.get(photo.url) !== entry){ source?.release?.(); return; }
-      if(!source?.url){ entry.status = "error"; return; }
-      entry.status = "ready"; entry.url = source.url; entry.release = source.release ?? null;
-      const figure = dialog && [...dialog.querySelectorAll(".route-review-photo")].find(f => f.dataset.photoUrl === photo.url);
-      const image = figure?.querySelector("img");
-      if(image){ image.src = entry.url; image.hidden = false; }
-    }).catch(() => { if(sources.get(photo.url) === entry) entry.status = "error"; });
-    return null;
-  }
+  const photoSource = photo => thumbnails.sourceOf(photo);
 
   function photoHTML(entry,{group,photo}){
     const source = photoSource(photo);
@@ -452,7 +434,7 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
     destroyed = true;
     unsubscribeCatalog?.(); unsubscribeReview?.();
     document.removeEventListener("keydown",onKeyDown);
-    releaseSources();
+    thumbnails.destroy();
     entries.clear();
     dialog?.remove();
     dialog = null; refs = null;

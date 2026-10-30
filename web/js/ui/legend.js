@@ -18,9 +18,7 @@ export function buildVerdictLegend(seg){
     `<div class="lg${S.off.has(k) ? " off" : ""}" data-v="${k}" title="${assessed ? WIDTH_VERDICT_LABELS[k] : v.d}">
        <i class="sw" style="background:rgb(${vColor(k)})"></i>
        <span class="nm">${assessed ? WIDTH_VERDICT_LABELS[k] : v.nm}</span><span class="ct">${cnt[k]||0}</span></div>`).join("");
-  /* 도면 기반 1차 분류 단서는 index.html 의 `.basis-line` 이 고정 문구로
-     진다(2026-09-15 에 제목 아래 주의 상자에서 이 범례 아래로 내렸다).
-     #crit-msg(판정 보류 폭 차이 문구)는 패널에서 내렸고 계산도 함께
+  /* #crit-msg(판정 보류 폭 차이 문구)는 패널에서 내렸고 계산도 함께
      걷어냈다(2026-08-18).
      ★ 되살리려면 index.html 에 자리를 만들고 이 블록을 복구할 것. git 이력에 있다. */
 

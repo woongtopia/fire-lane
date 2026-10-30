@@ -445,7 +445,7 @@ test("invalid configuration is rejected before transport and subscribers cannot 
   assert.equal(calls.filter(c => c.kind === "photos").length, 1);
 });
 
-// 팀 사이트 로그인 세션(DECISIONS §391). 토큰을 비우면 같은 출처 쿠키만 쓰고 Authorization을 보내지 않는다.
+// 팀 사이트 로그인 세션(DECISIONS §399). 토큰을 비우면 같은 출처 쿠키만 쓰고 Authorization을 보내지 않는다.
 const TEAM_PAGE = "https://api.example.test/scene3d/integrated/";
 
 test("an empty token uses the same-origin login session for every request", async () => {

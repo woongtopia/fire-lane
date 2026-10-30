@@ -2,51 +2,31 @@
    AI/사람 판단의 변경 구독과 지도·경로 갱신은 호출자가 담당한다. */
 import { S } from "../state.js";
 import { onVehicleChange } from "./vehicle.js";
+import { ANALYSIS_DEFAULTS } from "../api-client.js";
 import { CAUTION_MARGIN_M, WIDTH_DEDUCTION_M, STATUS_WEIGHT,
   demoPassLine, widthEdgePolicy, evaluateWidthOverview } from "../road-assessment/width-policy.js";
 
 export function createVehicleAssessment(onChange,{photoStore=null,manualReview=null,aiEnabled=true}={}){
   const host = document.getElementById("veh");
   const controls = host ? document.createElement("section") : null;
-  let vehicle = S.vehicle, destroyed = false,serverVehicleSelected=true;
-  let profileOptionsKey=null;
+  let vehicle = S.vehicle, destroyed = false;
   aiEnabled = Boolean(photoStore && aiEnabled);
-  const serverSelection=()=>{
-    if(!aiEnabled)return null;
-    if(photoStore?.getVehicleSelection){
-      const selection=photoStore.getVehicleSelection();
-      return selection?.profiles?.length ? selection : null;
-    }
-    const current=photoStore?.get("");
-    return current?.source==="shared" && current.statusVehicle
-      ? {id:current.statusVehicle.id,profiles:[current.statusVehicle]} : null;
-  };
-  const serverVehicle=()=>{
-    const selection=serverSelection();
-    return selection?.profiles.find(profile=>profile.id===selection.id) ?? null;
-  };
-  const selectedVehicle=()=>{
-    const selection=serverVehicleSelected && serverSelection();
-    if(!selection)return vehicle;
-    const profile=serverVehicle();
-    return {id:selection.id,label:profile?.name || "분석 기준 차량 미확인",width:profile?.input_width_m ?? null,
-      widthBasis:profile?.width_basis || "공통 API 등록 제원 · 팀 시연 기준",widthSource:"catalog"};
-  };
-  const width = () => demoPassLine(selectedVehicle()?.width) != null ? selectedVehicle().width : null;
+  // 시연의 서버 분석·촬영 차량은 유지한다. 지도 비교와 사람 판단만 기존 선택 차량을 따른다.
+  const analysisVehicleProfileId=()=>photoStore?.getVehicleSelection?.().id
+    ?? photoStore?.get("")?.statusVehicle?.id ?? ANALYSIS_DEFAULTS.vehicleProfileId;
+  const width = () => demoPassLine(vehicle?.width) != null ? vehicle.width : null;
   const describe = () => ({width:width(),required:demoPassLine(width()),
-    label:selectedVehicle()?.label || "차량 제원 미확인",widthBasis:selectedVehicle()?.widthBasis || null,
-    widthSource:selectedVehicle()?.widthSource || null,aiEnabled});
-  const syncReviewVehicle = () => manualReview?.setVehicle({id:selectedVehicle()?.id,...describe()});
+    label:vehicle?.label || "차량 제원 미확인",widthBasis:vehicle?.widthBasis || null,
+    widthSource:vehicle?.widthSource || null,aiEnabled});
+  const syncReviewVehicle = () => manualReview?.setVehicle({id:vehicle?.id,...describe()});
   const policyOptions = () => ({photoStore:aiEnabled ? photoStore : null,manualReview,
-    vehicleProfileId:serverVehicleSelected ? serverSelection()?.id : null});
+    vehicleProfileId:analysisVehicleProfileId(),sharedWidthComparison:true});
 
   if(controls){
     controls.className = "vehicle-assessment";
     controls.setAttribute("aria-label","선택 차량의 도로 폭 비교");
     controls.innerHTML = `<b class="vehicle-assessment-title">선택 차량의 도로 폭 비교</b>
       ${photoStore ? `<label class="vehicle-assessment-ai"><input type="checkbox" ${aiEnabled ? "checked" : ""}>사진 AI 추정 폭 반영</label>` : ""}
-      <label class="vehicle-assessment-server" hidden><input type="checkbox" checked>공통 API의 시연 기준 차량 사용</label>
-      <label class="vehicle-assessment-profile" hidden>분석 기준 차량<select aria-label="분석 기준 차량"></select></label>
       <p class="vehicle-assessment-basis" role="status"></p>
       <p class="vehicle-assessment-source" role="status"></p>
       <details class="vehicle-assessment-rule"><summary>비교 기준</summary>
@@ -58,48 +38,16 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
     /* 판정별 구간 수(.vehicle-assessment-counts)와 사람 판단·미검증 안내 문단은
        2026-10-28 사용자 요청으로 뺐다(DECISIONS §365). 구간 수는 범례(#legend)가 센다. */
     // 차종 제원 로드가 #veh 내부를 다시 그려도 비교 패널을 보존한다.
-    host.after(controls);
+    // 자리는 #veh-assessment(출발·도착 아래)가 있으면 거기, 없으면 종전처럼 #veh 바로 뒤다(DECISIONS §394).
+    const slot = document.getElementById("veh-assessment");
+    if(slot) slot.append(controls); else host.after(controls);
   }
   const toggle = controls?.querySelector('input[type="checkbox"]');
-  const serverToggle=controls?.querySelector(".vehicle-assessment-server input");
-  const profileSelect=controls?.querySelector(".vehicle-assessment-profile select");
-  function changeServerVehicle(event){if(destroyed)return;serverVehicleSelected=event.target.checked;syncReviewVehicle();renderVehicle();onChange();}
-  serverToggle?.addEventListener("change",changeServerVehicle);
-  async function changeServerProfile(event){
-    const id=event.target.value;
-    if(destroyed || !photoStore?.setVehicleProfileId || !serverSelection()?.profiles.some(profile=>profile.id===id))return;
-    // store가 이전 상태를 비우며 즉시 통지해도 새 선택 모드로 평가한다.
-    serverVehicleSelected=true;
-    try {
-      const loading=photoStore.setVehicleProfileId(id);
-      syncReviewVehicle();renderVehicle();onChange();
-      await loading;
-    } catch {
-      // 조회 실패 상태와 사유는 store가 유지하며 이전 차량으로 되돌리지 않는다.
-      if(!destroyed){syncReviewVehicle();renderVehicle();onChange();}
-    }
-  }
-  profileSelect?.addEventListener("change",changeServerProfile);
   function renderVehicle(){
     if(!controls || destroyed) return;
-    const current = describe(),selection=serverSelection();
-    controls.querySelector(".vehicle-assessment-server").hidden=!selection;
-    serverToggle.checked=serverVehicleSelected;
-    controls.querySelector(".vehicle-assessment-profile").hidden=!selection || !photoStore?.setVehicleProfileId;
-    const profiles=selection?.profiles || [],key=JSON.stringify(profiles.map(profile=>[profile.id,profile.name,profile.input_width_m]));
-    if(profileOptionsKey!==key){
-      profileOptionsKey=key;
-      const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="등록된 분석 기준 차량 선택";placeholder.disabled=true;
-      profileSelect.replaceChildren(placeholder,...profiles.map(profile=>{
-        const option=document.createElement("option");option.value=profile.id;
-        option.textContent=`${profile.name} · ${demoPassLine(profile.input_width_m) != null ? `${profile.input_width_m.toFixed(3)} m` : "전폭 미확인"}`;
-        return option;
-      }));
-    }
-    profileSelect.value=profiles.some(profile=>profile.id===selection?.id) ? selection.id : "";
-    profileSelect.disabled=!serverVehicleSelected;
-    controls.querySelector(".vehicle-assessment-missing-rule").textContent=selection
-      ? `공통 API의 미관측 도로는 회색 ×${STATUS_WEIGHT.unknown} 후보입니다. 차량 불일치·연결 실패는 계산을 보류합니다.`
+    const current = describe(),shared=photoStore?.get("")?.source==="shared";
+    controls.querySelector(".vehicle-assessment-missing-rule").textContent=shared
+      ? `공통 API의 미관측 도로는 회색 ×${STATUS_WEIGHT.unknown} 후보입니다. 측정 근거·연결 실패는 계산을 보류합니다.`
       : "회색은 미확인 · 사진 근거가 부족한 도로는 경로에서 제외합니다.";
     controls.querySelector(".vehicle-assessment-basis").textContent = current.width == null
       ? "선택 차량의 전폭 미확인 · 도로 색·경로 계산 보류"
@@ -115,8 +63,6 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
   toggle?.addEventListener("change",changeAi);
   const unsubscribe = onVehicleChange(next => {
     if(destroyed) return;
-    // 최초 제원 로드의 같은 ID 재통지는 선택 변경이 아니다. catalog보다 먼저 고른 보유 차량도 유지한다.
-    if(vehicle && next?.id!==vehicle.id)serverVehicleSelected=false;
     vehicle = next;
     syncReviewVehicle();
     renderVehicle();
@@ -126,8 +72,7 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
   syncReviewVehicle();
 
   return {
-    captureVehicleProfileId:()=>aiEnabled && serverVehicleSelected
-      ? photoStore?.getVehicleSelection?.().id ?? serverSelection()?.id ?? null : null,
+    captureVehicleProfileId:()=>aiEnabled ? analysisVehicleProfileId() : null,
     options(){ return {edgePolicy:widthEdgePolicy(width(),policyOptions())}; },
     describe,
     overview(features){
@@ -150,19 +95,17 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
           ? `사진 AI 근거 ${current?.connection === "connecting" || current?.connection === "idle" ? "조회 중" : "연결 실패"} · ${manualCount ? "유효한 사람 판단이 없는 도로는 경로 제외" : "경로 계산 보류"}`
           : `${current.source === "snapshot"
             ? `저장된 AI 분석 결과 · ${new Date(current.snapshotCapturedAt).toLocaleString("ko-KR")} 저장 · 실시간 분석 아님. `
-            : current.source==="shared" ? `공통 API ${current.dataset==="simulation" ? "가상" : "현장"} 분석 · ${current.statusVehicle?.name || "차량 미확인"}. `
+            : current.source==="shared" ? `공통 API ${current.dataset==="simulation" ? "가상" : "현장"} 측정 폭 · 분석 기준 ${current.statusVehicle?.name || "차량 미확인"}. 선택 차량 전폭으로 다시 비교합니다. `
             : current.running ? "사진 AI 분석 중. " : "로컬 AI 분석 결과. "}` +
             `AI 사진 결과 ${photos}구간 · 사진 미확인${current.source==="shared" ? "" : " 제외"} ${unknown}구간. `
             + (current.source==="shared" ? `${current.dataset==="simulation" ? "가상 사진은 이번 도착지 촬영 결과만 색으로 표시합니다. " : ""}`
-              + "서버 미관측·차량 전폭 불일치는 미확인입니다." : "사진 없는 도로는 도면 폭을 사용합니다.");
+              + "서버 미관측·차량 제원 미확인은 확인된 통행으로 표시하지 않습니다." : "사진 없는 도로는 도면 폭을 사용합니다.");
     },
     destroy(){
       if(destroyed) return;
       destroyed = true;
       unsubscribe();
       toggle?.removeEventListener("change",changeAi);
-      serverToggle?.removeEventListener("change",changeServerVehicle);
-      profileSelect?.removeEventListener("change",changeServerProfile);
       controls?.remove();
     },
   };

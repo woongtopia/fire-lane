@@ -117,10 +117,10 @@ async function drawEvidence(bytes,d,blocked,o,mode){
   } finally {bitmap.close();}
 }
 
-/* 공통 API(simulation) 사진. 버튼은 저장된 결과를 조회만 하고 AI를 다시 실행하지 않는다(DECISIONS §387).
+/* 공통 API(simulation) 사진. 버튼은 저장된 결과를 조회만 하고 AI를 다시 실행하지 않는다(DECISIONS §395).
    결과 ID는 현재 사진의 완료된 분석 → 촬영 회차 항목 → 도로의 현재 게시 결과 순서로 찾고,
    저장된 기록의 원본 해시·크기가 이 사진과 같을 때만 그린다. */
-// DaCUP 마스크는 SegFormer + DaCUP 설정(cfg-segformer-dacup-corridor-v1) 결과에만 있다(DECISIONS §388).
+// DaCUP 마스크는 SegFormer + DaCUP 설정(cfg-segformer-dacup-corridor-v1) 결과에만 있다(DECISIONS §396).
 export const SHARED_DACUP_MISSING="DaCUP 미사용 · 이 분석은 SegFormer만 쓴 설정이라 장애물 마스크가 없습니다. 폭 계산에 쓰지 않은 마스크는 그리지 않습니다.";
 
 export function sharedResultTarget(photo,publishedResultId=null){

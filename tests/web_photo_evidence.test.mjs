@@ -43,7 +43,7 @@ test("unavailable width keeps masks but no fabricated measurement",()=>{
  delete p.preview;assert.throws(()=>decodeEvidence(p,photoUrl,hash));
 });
 
-/* 공통 API(simulation) 사진: 저장된 결과만 조회하고, 같은 원본 해시일 때만 그린다(DECISIONS §387). */
+/* 공통 API(simulation) 사진: 저장된 결과만 조회하고, 같은 원본 해시일 때만 그린다(DECISIONS §395). */
 const {createHash} = await import("node:crypto");
 const {renderSharedPhotoEvidence,sharedResultTarget,SHARED_DACUP_MISSING} = await import("../web/js/ui/photo-evidence.js");
 const photoBytes = Buffer.from("synthetic simulation photo bytes");

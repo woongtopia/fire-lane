@@ -424,3 +424,74 @@ for(const page of ["index.html"]){
     assert.equal(document.querySelector('[data-t="mask"] .tg').classList.contains("on"),false);
   });
 }
+
+test("index.html: 출동 버튼 처리기를 등록하면 클릭은 상태 결정자에게 넘기고 setDispatchMode가 표시를 맞춘다",async t => {
+  const {setDispatchMode,setDispatchHandler,setDispatchSituation} = await import("../web/js/ui/toggles.js");
+  const f = setup(t);
+  const row = document.querySelector('.row[data-t="dispatch"]');
+  let requests = 0;
+  setDispatchHandler(() => { requests++; });
+  t.after(() => setDispatchHandler(null));
+  f.click("dispatch");
+  assert.equal(requests,1);
+  assert.equal(S.dispatchMode,false,"처리기가 있으면 클릭만으로 모드를 바꾸지 않는다");
+  assert.equal(row.classList.contains("on"),false);
+  assert.equal(row.querySelector(".tg").classList.contains("on"),false);
+  setDispatchMode(true);
+  assert.equal(S.dispatchMode,true);
+  assert.equal(row.classList.contains("on"),true);
+  assert.equal(f.visible("m-hyd-sign"),"visible","출동 중에는 소화전 표지판을 보인다");
+  setDispatchSituation("active");
+  assert.equal(row.dataset.situation,"active");
+  assert.match(row.getAttribute("aria-label"),/상황 종료/);
+  assert.equal(row.dataset.caption,undefined,"버튼 아래 설명 문구는 두지 않는다(2026-10-30)");
+  assert.equal(row.getAttribute("aria-disabled"),"false");
+  setDispatchMode(false);setDispatchSituation("ended");
+  assert.equal(S.dispatchMode,false);
+  assert.equal(f.visible("m-hyd-sign"),"none");
+  assert.match(row.getAttribute("aria-label"),/관제 재개/);
+  setDispatchSituation("idle");
+  assert.equal(row.getAttribute("aria-disabled"),"true");
+  // 처리기를 풀면 종전 표시 모드 토글로 돌아간다.
+  setDispatchHandler(null);
+  f.click("dispatch");
+  assert.equal(S.dispatchMode,true);
+  assert.equal(requests,1);
+});
+
+test("index.html: 출동 중 표시 범위는 도착지 150m 안의 CCTV·소화전만 남기고 풀면 원래 필터로 돌아간다",async t => {
+  const {setDispatchScope,getDispatchScope,scopedIds,markerFilter,DISPATCH_SCOPE_RADIUS_M} = await import("../web/js/layers/dispatch-scope.js");
+  const {CAPTURE_RADIUS_M} = await import("../web/js/ui/destination-capture.js");
+  assert.equal(DISPATCH_SCOPE_RADIUS_M,CAPTURE_RADIUS_M,"반경은 도착지 촬영 반경과 같은 정본을 쓴다");
+  const f = setup(t);
+  t.after(() => setDispatchScope(null));
+  const point = (c,props) => ({type:"Feature",properties:props,geometry:{type:"Point",coordinates:c}});
+  // 위도 1도 ≈ 111km → 0.001도 ≈ 111m, 0.002도 ≈ 222m.
+  const center = [126.92,35.15];
+  S.DATA.cctv = {type:"FeatureCollection",features:[point([126.92,35.151],{cctv_site_id:"near"}),point([126.92,35.152],{cctv_site_id:"far"}),
+    point([126.92,35.1501],{cctv_site_id:""}),{type:"Feature",properties:{cctv_site_id:"line"},geometry:{type:"LineString",coordinates:[[0,0],[1,1]]}}]};
+  S.DATA.hyd = {type:"FeatureCollection",features:[point([126.9205,35.15],{시설번호:"H1"}),point([126.93,35.15],{시설번호:"H2"})]};
+  for(const id of ["m-cctv-sign","m-cctv-cov-f","m-cctv-cov-l","m-hyd-sign","hyd-pulse","hyd-pulse2"]) f.layers.get(id).filter = null;
+  f.layers.get("m-hyd-sign").filter = ["==",["get","kind"],"hyd"]; // 원래 필터가 있는 경우
+  S.map.getFilter = id => f.layers.get(id)?.filter ?? null;
+  assert.deepEqual(scopedIds(S.DATA.cctv.features,center),["near"]);
+  assert.equal(setDispatchScope(center),true);
+  assert.deepEqual(getDispatchScope().ids,{"m-cctv":["near"],"m-hyd":["H1"]});
+  assert.deepEqual(f.layers.get("m-cctv-sign").filter,["in",["get","cctv_site_id"],["literal",["near"]]]);
+  assert.deepEqual(f.layers.get("hyd-pulse").filter,["in",["get","시설번호"],["literal",["H1"]]]);
+  assert.deepEqual(f.layers.get("m-hyd-sign").filter,["all",["==",["get","kind"],"hyd"],["in",["get","시설번호"],["literal",["H1"]]]],"원래 필터는 보존하고 범위를 더한다");
+  assert.deepEqual(f.layers.get("mk-3d").filter,["all",
+    ["any",["!=",["get","kind"],"m-cctv"],["in",["get","cctv_site_id"],["literal",["near"]]]],
+    ["any",["!=",["get","kind"],"m-hyd"],["in",["get","시설번호"],["literal",["H1"]]]]],"다른 시설 마커는 그대로 보인다");
+  assert.equal(setDispatchScope(center),false,"같은 중심은 다시 계산하지 않는다");
+  // 마커 숨김과 합친다.
+  f.click("m-light");
+  assert.deepEqual(f.layers.get("mk-3d").filter[1],["!",["in",["get","kind"],["literal",["m-light"]]]]);
+  f.click("m-light");
+  assert.equal(setDispatchScope(null),true);
+  assert.equal(f.layers.get("m-cctv-sign").filter,null);
+  assert.deepEqual(f.layers.get("m-hyd-sign").filter,["==",["get","kind"],"hyd"],"범위를 풀면 원래 필터로 돌아간다");
+  assert.equal(f.layers.get("mk-3d").filter,null);
+  assert.equal(markerFilter(),null);
+  delete S.DATA.cctv; delete S.DATA.hyd;
+});

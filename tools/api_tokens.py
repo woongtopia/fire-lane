@@ -10,7 +10,7 @@
     python tools/api_tokens.py set-login --token-file .secrets/api_tokens.json --token-id <ID> \
         --login-id <아이디> --secret-out .secrets/clients/<ID>.password
 
-set-login(DECISIONS §391)은 기존 토큰 항목에 팀 화면 로그인 아이디와 새 비밀번호를 연결한다.
+set-login(DECISIONS §399)은 기존 토큰 항목에 팀 화면 로그인 아이디와 새 비밀번호를 연결한다.
 비밀번호는 도구가 만들어 --secret-out 새 파일에만 쓰고 설정에는 scrypt 지문만 둔다. 다시
 실행하면 비밀번호가 바뀐다. 로그인 주체·역할·데이터셋·만료는 그 토큰과 같고, revoke하면
 로그인도 막힌다. 이미 로그인한 세션은 다음 요청부터 거절되며 비밀번호만 바꾼 경우에는 API를
