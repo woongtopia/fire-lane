@@ -1,4 +1,4 @@
-"""분석 결과마다 그 실행의 폭 계산 근거(측정선)를 함께 보존한다(DECISIONS §384).
+"""분석 결과마다 그 실행의 폭 계산 근거(측정선)를 함께 보존한다(DECISIONS §385).
 
 Revision ID: 209d16c24e17
 Revises: bf8dfba43a6e

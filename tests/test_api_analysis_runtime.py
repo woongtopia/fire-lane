@@ -98,7 +98,7 @@ def test_estimate_uses_photo_bytes_gis_width_and_existing_validation(workers):
 
     command, request, options = workers.calls[0]
     # The returned preview is the same checked record the width worker measured, and the
-    # measurement is the worker's own ROI·scan·bottleneck output, not a recomputation (§384).
+    # measurement is the worker's own ROI·scan·bottleneck output, not a recomputation (§385).
     assert result == analysis_runtime.WidthEstimate("estimated", 3.0, 0.5,
                                                     "Complete synthetic corridor", request["preview"],
                                                     minimum_result(request))

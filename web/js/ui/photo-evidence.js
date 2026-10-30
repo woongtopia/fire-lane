@@ -97,7 +97,7 @@ async function drawEvidence(bytes,d,blocked,o,mode){
   } finally {bitmap.close();}
 }
 
-/* 공통 API(simulation) 사진. 버튼은 저장된 결과를 조회만 하고 AI를 다시 실행하지 않는다(DECISIONS §384).
+/* 공통 API(simulation) 사진. 버튼은 저장된 결과를 조회만 하고 AI를 다시 실행하지 않는다(DECISIONS §385).
    결과 ID는 촬영 회차 항목 → 이 화면에서 요청한 분석 → 도로의 현재 게시 결과 순서로 찾고,
    저장된 기록의 원본 해시·크기가 이 사진과 같을 때만 그린다. */
 // 현재 공통 API 설정(cfg-segformer-b0-corridor-v1)은 DaCUP을 폭 계산에 쓰지 않는다. 설정이 바뀌면 이 문구도 바꾼다.

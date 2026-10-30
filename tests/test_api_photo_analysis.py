@@ -69,7 +69,7 @@ PREVIEW = segment_photo.build_preview(
     {"sha256": hashlib.sha256(image_bytes()).hexdigest(), "width": 8, "height": 6},
     [13] * 24 + [0] * 24, 0.01,
 )
-# The width calculator's record for the same run (§384); the server stores it unchanged.
+# The width calculator's record for the same run (§385); the server stores it unchanged.
 MEASUREMENT = {"schema": "firelane.photo-width.v2", "source": PREVIEW["source"],
                "status": "estimated", "width_m": 2.8, "ratio": 0.5, "reason": "synthetic corridor"}
 
@@ -811,7 +811,7 @@ def test_same_frame_reuse_preserves_segmentation_for_every_vehicle(pg, preview):
 @pytest.mark.parametrize("column", ["segmentation_preview", "measurement_evidence"])
 @pytest.mark.parametrize("stored", ["{}", '{"schema": null}', '{"schema": "other"}', "[]", '"text"'])
 def test_database_rejects_a_stored_record_that_is_not_a_segmentation_preview(pg, stored, column):
-    """schema 키가 없어 ->> 비교가 NULL이 되는 값도 CHECK가 거절한다(§382·§384)."""
+    """schema 키가 없어 ->> 비교가 NULL이 되는 값도 CHECK가 거절한다(§382·§385)."""
     def analyze(data, reference_width_m, *, model_dir=None):
         return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", PREVIEW, MEASUREMENT)
 
@@ -1033,7 +1033,8 @@ def test_reuse_publication_and_replaced_input(pg, monkeypatch, case):
     api = client(
         idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
         read_executor=PostgresReadExecutor(factory), object_storage=storage,
-        photo_analysis_service=PhotoAnalysisService(factory, storage, analyzer=analyze),
+        photo_analysis_service=PhotoAnalysisService(factory, storage, analyzer=analyze,
+            comparer=lambda *_: {"action": "reuse", "code": "unchanged"}),
     )
     first_frame = image_bytes()
     other = io.BytesIO()
@@ -1155,3 +1156,137 @@ def test_same_width_judges_each_team_vehicle_with_its_own_width(raw, midsize, na
     colors = {vehicle: classify_width(raw, 0.3, width, 0.3)["color"]
               for vehicle, width in TEAM_VEHICLE_WIDTHS_M.items()}
     assert colors == {VEHICLE_ID: midsize, NARROW_VEHICLE_ID: narrow}
+
+
+@pytest.mark.parametrize("read_failure", [False, True])
+def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg, monkeypatch, read_failure):
+    """기준 사진 대비 무변화는 AI 없이 재사용, 변화 뒤 실패는 과거 값을 현재 상태로 남기지 않는다."""
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("INSERT INTO simulation.road_node (id) VALUES ('cmp-a'), ('cmp-b')")
+        admin.execute("""INSERT INTO simulation.road_segment
+            (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
+            VALUES (%s, 'cmp-a', 'cmp-b', 10, 'both', 6.2)""", (ROAD_ID,))
+        admin.execute("""INSERT INTO simulation.vehicle_profile
+            (id, name, input_width_m, width_basis)
+            VALUES (%s, 'Synthetic pumper', 2.5, 'mirror_included')""", (VEHICLE_ID,))
+        admin.execute("""INSERT INTO simulation.road_status
+            (road_segment_id, vehicle_profile_id, observation_state)
+            VALUES (%s, %s, 'missing')""", (ROAD_ID, VEHICLE_ID))
+        admin.execute("""INSERT INTO simulation.vehicle_profile (id, name, input_width_m, width_basis)
+            VALUES (%s, 'Narrow', 1.9, 'unknown')""", (NARROW_VEHICLE_ID,))
+        admin.execute("""INSERT INTO simulation.road_status (road_segment_id, vehicle_profile_id, observation_state)
+            VALUES (%s, %s, 'missing')""", (ROAD_ID, NARROW_VEHICLE_ID))
+    factory = lambda: psycopg.connect(pg.api_dsn)  # noqa: E731
+    storage = ObjectStorage(
+        store=MemoryObjectStore(), connection_factory=factory,
+        max_bytes={"photo": 64 * 1024, "manifest": 64 * 1024},
+        privacy_verifier=lambda _context, status, ref:
+            status == "not_required" and ref == "synthetic-reviewed",
+    )
+    frames = {}
+    for name, shade in zip("ABCDEF", (10, 50, 90, 130, 170, 210), strict=True):
+        output = io.BytesIO()
+        Image.new("RGB", (8, 6), (shade, 40, 60)).save(output, format="PNG")
+        frames[name] = output.getvalue()
+    name_of = {data: name for name, data in frames.items()}
+    reference_preview = segment_photo.build_preview(
+        {"sha256": hashlib.sha256(frames["A"]).hexdigest(), "width": 8, "height": 6},
+        [13] * 24 + [0] * 24, 0.01,
+    )
+    estimates = iter([
+        WidthEstimate("estimated", 3.1, 0.5, "synthetic", reference_preview),  # A 첫 사진
+        *([] if read_failure else [WidthEstimate("unavailable", None, None, "synthetic missing")]),
+        WidthEstimate("estimated", 3.5, 0.5, "synthetic"),           # E 비교 불가 → 재측정
+        WidthEstimate("estimated", 3.6, 0.5, "synthetic"),           # F 비교 오류 → 재측정
+    ])
+    analyzed, compared = [], []
+
+    def analyze(data, reference_width_m, *, model_dir=None):
+        analyzed.append(name_of[data])
+        return next(estimates)
+
+    outcomes = {"B": {"action": "reuse", "code": "unchanged"},
+                "C": {"action": "measure", "code": "changed"},
+                "D": {"action": "reuse", "code": "unchanged"},
+                "E": {"action": "measure", "code": "camera_moved"}}
+
+    def compare(reference, current):
+        compared.append((name_of[reference], name_of[current]))
+        if name_of[current] == "F":
+            raise RuntimeError("synthetic comparison failure")
+        return outcomes[name_of[current]]
+
+    api = client(
+        idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
+        read_executor=PostgresReadExecutor(factory), object_storage=storage,
+        photo_analysis_service=PhotoAnalysisService(factory, storage, analyzer=analyze,
+                                                    comparer=compare),
+    )
+
+    original_read = api.app.state.photo_analysis_service._read_photo
+    def read_photo(claim):
+        data = original_read(claim)
+        if read_failure and data == frames["C"]:
+            from firelane_api.storage import StorageUnavailable
+            raise StorageUnavailable("synthetic unreadable current photo")
+        return data
+    monkeypatch.setattr(api.app.state.photo_analysis_service, "_read_photo", read_photo)
+
+    def run(name):
+        args = upload(photo=frames[name])
+        args["headers"] = {**HEADERS, "Idempotency-Key": f"photo-{name}"}
+        registered = api.post("/api/v1/photos", **args)
+        assert registered.status_code == 201, registered.text
+        requested = api.post("/api/v1/analysis-jobs", headers={**HEADERS, "Idempotency-Key": f"job-{name}"},
+                             json={"client_run_id": f"run-{name}", "photo_id": registered.json()["photo_id"],
+                                   "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+        assert requested.status_code == 202, requested.text
+        return api.get(f"/api/v1/analysis-jobs/{requested.json()['job_id']}", headers=HEADERS).json()
+
+    def road():
+        return api.get("/api/v1/roads/status", headers=HEADERS, params={
+            "vehicle_profile_id": VEHICLE_ID, "road_segment_id": ROAD_ID}).json()["items"][0]
+
+    with api:
+        first = run("A")["result"]
+        assert first["publication_status"] == "published" and road()["version"] == 1
+        evidence = api.get(
+            f"/api/v1/analysis-results/{first['analysis_result_id']}/segmentation", headers=HEADERS)
+        assert evidence.status_code == 200, evidence.text
+        assert evidence.json() == reference_preview
+
+        unchanged = run("B")["result"]  # 무변화: AI 없이 기준 폭을 새 사진 결과로 게시
+        assert (unchanged["publication_status"], unchanged["publication_reason_code"]) == (
+            "published", "frame_unchanged")
+        assert unchanged["raw_free_width_m"] == 3.1 and road()["version"] == 2
+        # B는 A와 바이트가 다르다. 폭 재사용이 A의 분석 그림을 B의 그림으로 만들지는 않는다.
+        assert frames["A"] != frames["B"]
+        evidence = api.get(
+            f"/api/v1/analysis-results/{unchanged['analysis_result_id']}/segmentation", headers=HEADERS)
+        assert evidence.status_code == 404, evidence.text
+        assert evidence.json()["error"]["message"] == "이 분석 결과에는 저장된 분석 그림이 없습니다."
+
+        failed = run("C")  # 변화 뒤 측정 실패: 과거 성공값을 현재 통과값으로 남기지 않는다
+        assert failed["status"] == "failed" and failed["result"]["publication_status"] == "history_only"
+        cleared = road()
+        assert (cleared["observation_state"], cleared["analysis_result_id"], cleared["ai_color"],
+                cleared["version"]) == ("missing", None, None, 3)
+
+        narrow = api.get("/api/v1/roads/status", headers=HEADERS, params={
+            "vehicle_profile_id": NARROW_VEHICLE_ID, "road_segment_id": ROAD_ID}).json()["items"][0]
+        assert (narrow["observation_state"], narrow["analysis_result_id"], narrow["version"]) == ("missing", None, 3)
+
+        restored = run("D")["result"]  # 기준 장면으로 돌아오면 기준 값을 다시 게시한다
+        assert restored["publication_status"] == "published" and restored["raw_free_width_m"] == 3.1
+        assert (road()["observation_state"], road()["version"]) == ("current", 4)
+
+        moved = run("E")["result"]  # 비교 불가는 무변화로 넘기지 않고 다시 잰다
+        assert moved["publication_status"] == "published" and moved["raw_free_width_m"] == 3.5
+
+        retried = run("F")["result"]  # 비교 중 오류도 다시 잰다
+        assert retried["raw_free_width_m"] == 3.6 and road()["version"] == 6
+
+    assert analyzed == (["A", "E", "F"] if read_failure else ["A", "C", "E", "F"])
+    # 무변화 재사용과 실패는 기준을 바꾸지 않고, 변화 뒤 성공(E)만 새 기준이 된다.
+    assert compared == [("A", "B"), *([] if read_failure else [("A", "C")]),
+                        ("A", "D"), ("A", "E"), ("E", "F")]

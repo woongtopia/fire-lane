@@ -8,6 +8,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -185,3 +186,27 @@ def test_packaged_tools_include_their_local_python_and_javascript_dependencies()
     assert json.loads(_read("web/js/package.json"))["type"] == "module"
     # 별도 AI Python에서도 준비 검사와 API가 같은 계약 이름을 사용한다.
     assert "src/contracts" in copied
+
+
+def test_packaged_frame_comparison_runs_without_repository_tools(tmp_path):
+    """Docker COPY 목록으로 구성한 별도 tools에서 실제 import·동일 이미지 비교를 실행한다."""
+    copied = _context_sources()
+    assert "tools/frame_change.py" in copied
+    target = tmp_path / "tools"
+    target.mkdir()
+    for source in copied:
+        if source.startswith("tools/") and (ROOT / source).is_file():
+            shutil.copy2(ROOT / source, target / Path(source).name)
+    code = """
+import io, runpy, sys
+from pathlib import Path
+from PIL import Image
+compare = runpy.run_path(sys.argv[1])["compare_frames"]
+compare.__globals__["TOOLS_DIR"] = Path(sys.argv[2])
+out = io.BytesIO()
+Image.new('RGB', (32, 32), (100, 100, 100)).save(out, format='PNG')
+assert compare(out.getvalue(), out.getvalue()) == {'action':'reuse','code':'identical'}
+"""
+    result = subprocess.run([sys.executable, "-I", "-c", code, str(ROOT / "src/firelane_api/analysis_runtime.py"), str(target)],
+                            cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
