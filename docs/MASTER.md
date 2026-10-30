@@ -807,7 +807,7 @@ web/
   index.html              뼈대                      공동
   style.css               색·간격·타이포             @marscoolcat
   config.js               색상표·임계값·마커·카메라   공동
-  js/                     로직·레이어 77개 모듈      이가연 (경로·사람 검토 연계 우지혜)
+  js/                     로직·레이어 81개 모듈      이가연 (경로·사람 검토 연계 우지혜)
   data/                   생성물. 손으로 고치지 않는다
 ```
 
@@ -1285,7 +1285,7 @@ CORS 로 막힌다. 설치할 것은 없다. MapLibre 와 deck.gl 은 CDN 에서
 
 기존 1,260줄 지도 코드는 `web/js/`의 모듈로 분리됐다.
 `app.js`는 기본 진입점의 초기화 순서만 담당한다.
-현재 77개 모듈이며 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
+현재 81개 모듈이며 수의 정본은 `node tools/js_graph_check.mjs` 출력이다.
 모듈 구조는 `web/README.md` 가 정본이다.
 
 ### 11-3. `config.js` — UI 담당이 조정하는 값
