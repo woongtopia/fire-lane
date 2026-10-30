@@ -14,6 +14,7 @@ import { setOrthoValidation } from "./ortho-validation.js";
 import { setTheme, syncOrthoView } from "./theme.js";
 import { initVehicleSelect } from "./vehicle.js";
 import { apartmentImageryLayers } from "../layers/apartments.js";
+import { applyMarkerFilter } from "../layers/dispatch-scope.js";
 
 let orthoMaskAutoHidden = false;
 
@@ -100,8 +101,8 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
        그런 값은 데이터에 없으므로 필터가 아무것도 못 걸렀다. 그래서 토글을 꺼도
        3D 마커가 그대로 남고 간판만 사라졌다. t 를 그대로 쓰는 것이 맞다. */
     on ? S.markerOff.delete(t) : S.markerOff.add(t);
-    S.map.setFilter("mk-3d", S.markerOff.size
-      ? ["!",["in",["get","kind"],["literal",[...S.markerOff]]]] : null);
+    /* 숨긴 마커 + 출동 범위(도착지 150m)를 한 필터로 만든다. layers/dispatch-scope.js 가 정본이다. */
+    applyMarkerFilter();
     /* 마커를 끄면 딸린 것들도 같이 숨긴다. 안 그러면 간판만 공중에 남는다.
        ★ 손딕셔너리를 두지 않는다. 무엇이 딸려 있는지는 선언에서 읽는다. */
     [ ...(spec.sign  ? [t + "-sign"] : []),
@@ -159,18 +160,52 @@ document.querySelectorAll(".row").forEach(r => r.onclick = () => {
   }
   if(t==="theme"){ setTheme(on?"light":"dark"); }
   if(t==="dispatch"){
-    S.dispatchMode = on;
-    /* 패널 출동 버튼은 .tg 를 감추므로 행 자체에 .on 을 붙여 켜짐을 그린다. */
-    r.classList.toggle("on", on);
-    CONFIG.markers.filter(m=>m.cover).forEach(m=>{
-      const coverOn = on && !S.markerOff.has(m.id) && m.cover.display !== false;
-      setCoverVisible(m, coverOn);
-      /* 패널의 하위 토글 표시도 같이 맞춘다. 화면과 스위치가 어긋나면 안 된다. */
-      document.querySelector(`.row[data-t="${m.id}-cov"] .tg`)?.classList.toggle("on", coverOn);
-    });
-    syncFacilitySigns();
-    restyleSegments();
-    S.map.fire?.("firelane:dispatch",{on});
+    if(dispatchHandler){
+      /* 상황 스위치 모드(2026-10-30). 켜고 끄는 결정은 main.js 의 상황 상태가 한다.
+         여기서는 방금 바꾼 .tg 를 되돌리고 요청만 넘긴다. */
+      tg.classList.toggle("on", !on);
+      dispatchHandler();
+      return;
+    }
+    setDispatchMode(on);
   }
 });
+}
+
+/* 출동 모드 표시를 켜고 끈다. 통행 불가 도로 흐리기·소화전 표지판·반경 원을 한 규칙으로 맞춘다.
+   패널 출동 버튼은 .tg 를 감추므로 행 자체에 .on 을 붙여 켜짐을 그린다. */
+export function setDispatchMode(on){
+  S.dispatchMode = Boolean(on);
+  const r = document.querySelector('.row[data-t="dispatch"]');
+  r?.classList.toggle("on", S.dispatchMode);
+  r?.querySelector(".tg")?.classList.toggle("on", S.dispatchMode);
+  CONFIG.markers.filter(m=>m.cover).forEach(m=>{
+    const coverOn = S.dispatchMode && !S.markerOff.has(m.id) && m.cover.display !== false;
+    setCoverVisible(m, coverOn);
+    /* 패널의 하위 토글 표시도 같이 맞춘다. 화면과 스위치가 어긋나면 안 된다. */
+    document.querySelector(`.row[data-t="${m.id}-cov"] .tg`)?.classList.toggle("on", coverOn);
+  });
+  syncFacilitySigns();
+  restyleSegments();
+  S.map.fire?.("firelane:dispatch",{on:S.dispatchMode});
+}
+
+/* 출동 버튼 클릭을 가로챌 처리기. main.js 가 상황 상태(대기·출동 중·종료)로 켜고 끔을 정할 때 등록한다.
+   등록하지 않으면 종전처럼 화면 표시 모드 토글로 동작한다. */
+let dispatchHandler = null;
+export function setDispatchHandler(handler){ dispatchHandler = typeof handler === "function" ? handler : null; }
+
+/* 출동 버튼의 상황 표시. 화면에 글자를 더 적지 않고(2026-10-30 사용자 요청으로 아래 설명 문구를 뺐다)
+   버튼 모양(data-situation)과 도움말·접근성 라벨로만 알린다. 라벨은 눌렀을 때의 결과를 적는다. */
+export function setDispatchSituation(state){
+  const r = document.querySelector('.row[data-t="dispatch"]');
+  if(!r) return;
+  const text = {
+    idle:["출동 대기","출발지와 도착지를 정하면 자동으로 출동이 시작됩니다"],
+    active:["출동 중 · 누르면 상황 종료","상황 종료: 사진·도로 상태의 자동 갱신을 멈추고 마지막 사진·경로·판단을 남깁니다"],
+    ended:["상황 종료 · 누르면 관제 재개","관제 재개: 같은 출발지·도착지로 사진·도로 상태 갱신을 다시 시작합니다"],
+  }[state] || ["출동 모드 켜기/끄기","출동 모드 켜기/끄기"];
+  r.dataset.situation = state;
+  r.title = text[1]; r.setAttribute("aria-label", text[0]);
+  r.setAttribute("aria-disabled", state === "idle" ? "true" : "false");
 }

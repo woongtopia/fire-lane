@@ -3,7 +3,7 @@
    화면과 API는 같은 주소(로컬 Compose web의 127.0.0.1:8080)에서 만난다. 이 모듈은
    - 토큰과 데이터셋을 화면에서 입력받아 이 탭의 sessionStorage에만 보관한다.
      localStorage·쿠키·URL·로그에 넣지 않으며 탭을 닫으면 사라진다.
-   - 팀 사이트 로그인 방식(DECISIONS §391)에서는 토큰을 받지 않는다. 서버가 준 HttpOnly
+   - 팀 사이트 로그인 방식(DECISIONS §399)에서는 토큰을 받지 않는다. 서버가 준 HttpOnly
      세션 쿠키를 같은 출처 요청에 싣고, sessionStorage에는 고른 데이터셋만 {login:true}로 둔다.
    - Authorization(토큰 방식)·X-Dataset-Id를 모든 요청에, Idempotency-Key를 POST·PUT에 붙인다.
      재전송할 때는 처음 키를 그대로 넘긴다(같은 요청은 서버가 기존 결과를 돌려준다).
@@ -22,7 +22,7 @@ export const API_PREFIX = "/api/v1";
 export const DATASETS = ["real", "simulation"];
 export const SESSION_KEY = "firelane.api.session";
 export const LOGIN_PATH = "/session";
-// 팀 사이트의 GIS·3D 기본 데이터셋(DECISIONS §390). 권한이 없으면 허용된 첫 데이터셋을 쓴다.
+// 팀 사이트의 GIS·3D 기본 데이터셋(DECISIONS §398). 권한이 없으면 허용된 첫 데이터셋을 쓴다.
 const LOGIN_DEFAULT_DATASET = "simulation";
 // CONNECT §3·§6의 첫 통합 실행 기본값. 실제 제원은 /catalog 응답을 확인한다.
 export const ANALYSIS_DEFAULTS = Object.freeze({

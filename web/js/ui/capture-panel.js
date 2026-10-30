@@ -25,6 +25,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,dista
   host.after(section);
   const find=name=>section.querySelector(`[data-capture="${name}"]`),mode=find("mode"),scenario=find("scenario"),executor=find("executor"),config=find("config");
   let controller=null,results=null,example=null,catalog=null,connection=null,destination=null,enabled=true,suspended=false,destroyed=false,epoch=0;
+  let ended=false; // 관제팀이 상황을 종료한 상태. 반복 요청은 멈추고 사진·도로 근거는 남긴다.
   let entries=[],obstacle=false,serverScenario="",configuring=Promise.resolve();
   function showEntries(next){
     entries=next;find("items").replaceChildren(...entries.map(({item,photo,error})=>{
@@ -49,7 +50,8 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,dista
     return catalog?.vehicle_profiles?.some(vehicle=>vehicle.id===value) ? value : null;
   };
   function update(){
-    if(!controller || destroyed)return Promise.resolve();
+    // 상황 종료 중에는 차량·도착지 알림으로 촬영을 다시 시작하지 않는다. 재개(openSituation)가 밀린 변경을 한 번에 적용한다.
+    if(!controller || destroyed || ended)return Promise.resolve();
     return controller.update({enabled:enabled && !suspended,mode:connection?.mode,dataset:connection?.dataset,
       scenarioId:scenario.value.trim(),executorTabId:executor.value.trim(),destination,
       vehicleProfileId:currentVehicle(),configId:config.value});
@@ -145,7 +147,13 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,dista
     ownsRoadPolling:()=>mode.value==="example" || Boolean(controller?.getState()?.contextId),
     refreshConnection(){if(mode.value==="server")return connect();},
     loadSource:photo=>example?.loadSource(photo),
-    pause(){suspended=true;controller?.stop();},resume(){suspended=false;return update();},
+    // 페이지 숨김·복원. 종료한 상황은 숨김 때도 문맥을 비우지 않고, 복원은 update()가 종료 상태면 건너뛴다.
+    pause(){suspended=true;if(!ended)controller?.stop();},resume(){suspended=false;return update();},
+    /* 상황 종료·재개(2026-10-30 사용자 결정). 종료는 촬영 반복과 접수 회차만 멈추고 마지막 사진·도로 근거를 유지한다.
+       재개는 같은 도착지·차량이면 같은 문맥으로 이어 가고, 종료 중 바뀐 설정이 있으면 그때 새 문맥을 만든다. */
+    endSituation(){ended=true;return controller?.hold() ?? Promise.resolve();},
+    openSituation({update:apply=true}={}){ended=false;return apply ? update() : Promise.resolve();},
+    isEnded:()=>ended,
     destroy(){destroyed=true;epoch++;controller?.destroy();results?.clear();section.remove();},
     getState:()=>controller?.getState() ?? null};
 }

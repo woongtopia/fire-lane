@@ -1785,7 +1785,7 @@ test("사진 저장 지원이 먼저 만든 viewer에도 simulation 분석 보�
   ui.photos.openSite(stored.siteId,{photoUrls:[stored.url]});await sharedTick();
   assert.ok(ui.find("dialog").classList.contains("has-analysis"));
   assert.equal(ui.find('[data-photo-manage="add"]'),null,"사진 등록 버튼은 두지 않는다(2026-10-28 제거)");
-  assert.equal(ui.find('[data-photo-manage="analyze"]').hidden,false,"공유 사진에는 AI 다시 분석 아이콘을 보인다");
+  assert.equal(ui.find('[data-photo-manage="analyze"]'),null,"AI 다시 분석 버튼은 두지 않는다(2026-10-29 제거)");
   assert.equal(ui.find(".cctv-photo-image").src,"blob:shared-a");
   ui.find('[data-evidence="measurement"]').click();await sharedTick();
   assert.match(ui.find(".photo-evidence-caption").textContent,/분석 표시 불가/);
@@ -1804,10 +1804,14 @@ test(`${mode}: 공유 사진 보기는 공통 버전 검사를 거치고 교체�
     },
     fetchAnalysisRecord:()=>assert.fail("사진 검사가 실패하면 기록을 조회하지 않는다"),
     fetchSegmentation:()=>assert.fail("공통 검사와 렌더러를 우회하지 않는다")});
-  const ui=setup(t,{supportOptions:{sharedApi:rig.api,analysis:true,getPublishedResultId:()=>"cached-result"}});
+  const mounted=[];
+  // 팝업을 막은 브라우저도 같은 viewer의 저장 근거 조회를 쓴다.
+  const photoWindow={mount(dialog){mounted.push(dialog);return false;},close(){}};
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api,analysis:true,photoWindow,getPublishedResultId:()=>"cached-result"}});
   await Promise.all([ui.photos.ready,ui.photos.roadReady]);
   ui.photos.openSite(stored.siteId);await sharedTick();
   ui.photos.openSite(stored.siteId,{photoUrls:[stored.url]});await sharedTick();
+  assert.ok(mounted.includes(ui.find("dialog")),"별도 창 연결과 공통 근거 렌더러를 함께 viewer에 전달한다");
   ui.find(`[data-evidence="${mode}"]`).click();await sharedTick();
   assert.deepEqual(resolved,[[stored.photoId,stored.version,"cached-result"]]);
   assert.match(ui.find(".photo-evidence-caption").textContent,/사진이 변경되었습니다/);
@@ -1815,7 +1819,7 @@ test(`${mode}: 공유 사진 보기는 공통 버전 검사를 거치고 교체�
 });
 }
 
-test("공유 real 사진은 분석 그림 탭을 숨겨도 원본과 AI 다시 분석을 유지한다",async t=>{
+test("공유 real 사진은 분석 그림 탭을 숨기고 원본만 표시하며 직접 분석을 요청하지 않는다",async t=>{
   const stored=sharedPhoto(undefined,{dataset:"real",sourceKind:"field_photo"});
   let analyses=0;
   const rig=sharedStub({list:async()=>[stored],analyze:async()=>{analyses++;return {status:"queued"};}});
@@ -1828,9 +1832,8 @@ test("공유 real 사진은 분석 그림 탭을 숨겨도 원본과 AI 다시 �
   }
   assert.equal(ui.find(".photo-evidence-caption").hidden,true);
   assert.equal(ui.find(".cctv-photo-image").src,"blob:shared-a");
-  const analyze=ui.find('[data-photo-manage="analyze"]');
-  assert.equal(analyze.hidden,false);analyze.click();await sharedTick();
-  assert.equal(analyses,1);
+  assert.equal(ui.find('[data-photo-manage="analyze"]'),null,"AI 다시 분석 버튼은 두지 않는다(2026-10-29 제거)");
+  assert.equal(analyses,0,"사진창은 직접 분석을 요청하지 않는다");
   assert.equal(ui.requests.some(request=>request.url==="/api/road-widths"),false);
 });
 
@@ -1843,7 +1846,7 @@ test("사진 없는 실제 CCTV도 등록 버튼·연결 입력 없이 열리며
   assert.equal(ui.find('[data-photo-manage="connect"]'),null);assert.equal(rig.calls.list.length,1);
   assert.equal(ui.find('[data-photo-manage="add"]'),null,"사진 등록 버튼은 두지 않는다(2026-10-28 제거)");
   assert.equal(ui.find(".cctv-photo-editor").hidden,true,"편집창은 화면에서 열지 않는다");
-  assert.equal(ui.find('[data-photo-manage="analyze"]').hidden,true,"사진이 없으면 다시 분석도 보이지 않는다");
+  assert.equal(ui.find('[data-photo-manage="analyze"]'),null,"AI 다시 분석 버튼은 두지 않는다(2026-10-29 제거)");
   ui.fire("m-cctv-sign",{cctv_site_id:"unknown-camera"});
   assert.equal(ui.photos.getCatalog().groups.some(group=>group.siteId==="unknown-camera"),false);
 });
@@ -2205,23 +2208,17 @@ test("촬영 scope는 과거 사진을 비우고 분석 전 등록 사진부터 
   assert.equal(catalogPhotos(ui)[0].captureItem.analysis_status,"pending");
 });
 
-test("촬영 scope는 직접 분석 API 호출을 막고 종료 뒤 일반 공유 사진 분석을 다시 연결한다",async t=>{
+test("촬영 scope와 일반 공유 사진 모두 사진창에서 직접 분석 API를 호출하지 않는다(2026-10-29 버튼 제거)",async t=>{
   const ui=await analysisSyncFixture(t),photo=capturePhoto(),analyses=[];
   ui.rig.api.analyze=async selected=>{analyses.push(selected.photoId);return {status:"queued"};};
   ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-a"});
   ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:1,photos:[photo]});
   ui.photos.openSite(photo.siteId);await sharedTick();
-  const analyze=ui.find('[data-photo-manage="analyze"]');
-  assert.equal(analyze.hidden,true);analyze.click();analyze.hidden=false;analyze.click();
-  await sharedTick();assert.deepEqual(analyses,[]);
-  // 표시용 항목 정보가 없어도 support의 회차 범위가 API 호출을 별도로 막는다.
-  delete catalogPhotos(ui)[0].captureItem;
-  analyze.click();await sharedTick();
-  assert.deepEqual(analyses,[],"viewer의 항목 검사와 별개로 촬영 scope에서 요청하지 않는다");
+  assert.equal(ui.find('[data-photo-manage="analyze"]'),null);
   ui.photos.setCaptureScope(null);await ui.photos.refreshSharedPhotos();
   ui.photos.openSite(ui.first.siteId,{photoUrls:[ui.first.url]});await sharedTick();
-  assert.equal(analyze.hidden,false);analyze.click();await sharedTick();
-  assert.deepEqual(analyses,[ui.first.photoId],"일반 공유 사진은 기존 직접 분석 경로를 유지한다");
+  assert.equal(ui.find('[data-photo-manage="analyze"]'),null);
+  assert.deepEqual(analyses,[],"사진창은 공유 사진의 직접 분석을 요청하지 않는다");
 });
 
 test("촬영 scope는 전역 목록·CCTV 클릭·늦은 옛 목록·직접 분석 결과의 유입을 차단한다",async t=>{
@@ -2318,4 +2315,26 @@ test("촬영 scope 종료는 창을 닫고 명시적인 전체 사진 조회 뒤
   assert.equal(ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:2,photos:[photo]}),false);
   await ui.photos.refreshSharedPhotos();
   assert.deepEqual(catalogPhotos(ui).map(item=>item.photoId),[ui.first.photoId]);
+});
+
+test("상황 종료(holdShared)는 진행 중 목록 조회의 늦은 응답을 버리되 현재 사진 목록·사진창은 남기고, 재개 뒤 새 조회는 반영한다",async t=>{
+  let stored=[sharedPhoto(siteWithoutPhotos.properties.cctv_site_id,{sourceKind:"simulation",dataset:"simulation"})];
+  const pending=sharedDeferred();let slow=false;
+  const rig=sharedStub({connection:async()=>({mode:"shared",dataset:"simulation"}),listAll:async()=>slow ? pending.promise : stored});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  await ui.photos.refreshSharedPhotos();
+  const before=ui.photos.getCatalog().groups.flatMap(group=>group.photos).map(photo=>photo.photoId);
+  assert.deepEqual(before,["shared-a"]);
+  ui.photos.openSite(stored[0].siteId,{photoUrls:[stored[0].url]});await sharedTick();
+  assert.equal(ui.find("dialog").open,true);
+  slow=true;const late=ui.photos.refreshSharedPhotos({reset:false});await sharedTick();
+  assert.equal(ui.photos.holdShared(),true);
+  assert.match(ui.find(".cctv-photo-management-status, [data-photo-manage-status], .cctv-photo-status")?.textContent ?? "상황 종료 당시",/상황 종료 당시/);
+  pending.resolve([...stored,sharedPhoto(manifest.groups[0].siteId,{photoId:"late",url:"/api/v1/photos/late/content",dataset:"simulation"})]);
+  await late;await sharedTick();
+  assert.deepEqual(ui.photos.getCatalog().groups.flatMap(group=>group.photos).map(photo=>photo.photoId),before,"종료 전에 보낸 조회의 늦은 응답은 목록을 바꾸지 않는다");
+  assert.equal(ui.find("dialog").open,true,"종료는 마지막 사진창을 닫지 않는다");
+  slow=false;stored=[...stored,sharedPhoto(manifest.groups[0].siteId,{photoId:"second",url:"/api/v1/photos/second/content",dataset:"simulation"})];
+  ui.photos.releaseShared();await ui.photos.refreshSharedPhotos({reset:false});
+  assert.equal(ui.photos.getCatalog().groups.flatMap(group=>group.photos).length,2,"재개 뒤 새 조회는 반영한다");
 });

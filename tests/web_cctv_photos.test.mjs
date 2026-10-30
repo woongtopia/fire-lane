@@ -38,17 +38,26 @@ function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=fa
   return {viewer,find,open,imageEvent,w:dom.window};
 }
 
-test("사진창은 선택 CCTV 아이콘 오른쪽에 정보를, 아래에 현재 골목 설명을 표시한다",t=>{
+test("사진창은 닫기를 왼쪽에, 정보를 현재 골목 설명 바로 오른쪽에 표시한다",t=>{
   const selectedIconUrl="data:image/png;base64,c2VsZWN0ZWQ=";
   const ui=setup(t,{records:demoGroups,selectedIconUrl});
   ui.open(demoGroups[1].siteId);
   const camera=ui.find(".cctv-photo-camera"),toggle=ui.find(".cctv-photo-info-toggle");
   const row=ui.find(".cctv-photo-title-row"),site=ui.find(".cctv-photo-site");
+  const close=ui.find(".cctv-photo-close"),toolbar=ui.find(".cctv-photo-toolbar");
   assert.equal(camera.getAttribute("src"),selectedIconUrl);
   assert.equal(camera.hidden,false);
   assert.equal(camera.alt,"선택된 CCTV");
-  assert.equal(camera.nextElementSibling,toggle);
-  assert.equal(row.closest(".cctv-photo-toolbar").nextElementSibling,site);
+  // 2026-10-30 사용자 요청: 왼쪽 맨 앞은 목록 복귀(←), 닫기(✕)는 머리글 오른쪽 끝이다. 목록 창이 없는 화면에서는 ← 를 숨긴다.
+  assert.equal(row.firstElementChild,ui.find(".cctv-photo-back"),"목록 복귀(←)가 왼쪽 묶음의 맨 앞이다");
+  assert.equal(ui.find(".cctv-photo-back").hidden,true,"목록 창 동작이 없으면 ← 를 숨긴다");
+  assert.equal(close.parentElement,toolbar,"닫기는 왼쪽 묶음이 아니라 머리글 줄에 직접 둔다");
+  assert.equal(toolbar.lastElementChild,close,"닫기가 머리글 오른쪽 끝이다");
+  assert.equal(toolbar.firstElementChild,row.closest(".cctv-photo-heading"));
+  assert.equal(camera.parentElement,site.parentElement,"선택 CCTV 아이콘은 중앙 제목 묶음에 둔다");
+  assert.equal(camera.nextElementSibling,site,"선택 CCTV 아이콘은 지점 제목 바로 왼쪽에 둔다");
+  assert.equal(toolbar.children[1],site.closest(".cctv-photo-site-controls"));
+  assert.equal(site.nextElementSibling,toggle,"정보 버튼은 지점·방향 제목 바로 오른쪽에 둔다");
   assert.equal(ui.find(".cctv-photo-header .cctv-photo-road"),null,"사진창 상단에는 도로 범례를 표시하지 않는다");
   assert.ok(ui.find(".cctv-photo-info .cctv-photo-road"),"연결 도로 정보는 정보 패널에서 확인한다");
   assert.equal(site.textContent,"백서로224번길 접점 · 동쪽 골목");
@@ -64,6 +73,8 @@ test("사진창은 선택 CCTV 아이콘 오른쪽에 정보를, 아래에 현�
   ui.open(demoGroups[0].siteId);
   assert.equal(site.textContent,demoGroups[0].label,"다른 지점에서도 골목 설명을 갱신한다");
   assert.equal(camera.getAttribute("src"),selectedIconUrl,"다른 지점도 같은 선택 CCTV 아이콘을 사용한다");
+  close.click();
+  assert.equal(ui.find("dialog").open,false,"왼쪽으로 옮긴 닫기 버튼으로 사진창을 닫는다");
 });
 
 test("실제 7장·5도로의 경로 사진 범위는 같은 CCTV의 다른 도로 사진을 섞지 않는다",t=>{
@@ -467,8 +478,8 @@ test("simulation 분석 중 real로 바뀌면 원본으로 돌아가고 늦은 �
   assert.equal(image.src,"blob:http://localhost:8000/dataset-photo");
   assert.equal(ui.find("dialog").classList.contains("has-analysis"),false);
   assert.equal(ui.find(".photo-evidence-caption").hidden,true);
-  assert.equal(ui.find('[data-photo-manage="analyze"]').hidden,false);
-  assert.equal(ui.find(".photo-evidence-controls").hidden,false,"공유 사진의 다시 분석은 유지한다");
+  assert.equal(ui.find('[data-photo-manage="analyze"]'),null,"AI 다시 분석 버튼은 두지 않는다(2026-10-29 제거)");
+  assert.equal(ui.find(".photo-evidence-controls").hidden,true,"real 사진은 분석 보기 줄을 숨긴다");
   evidence[0]({ok:false});await flushPhotoSource();
   assert.equal(ui.find(".cctv-photo-image"),image);
   assert.equal(image.src,"blob:http://localhost:8000/dataset-photo");
@@ -516,7 +527,7 @@ test("촬영 항목의 분석 상태 변경은 같은 사진의 분석 보기를
   assert.match(ui.find(".cctv-photo-capture-basis").textContent,/가상 촬영 · 방향 north · 장면 scene-2 · 이전 분석 재사용 · 분석 원본 사진 prior-analysis-photo/);
 });
 
-test("촬영 회차 사진은 직접 분석을 차단하고 일반 real 사진으로 바꾸면 재분석을 다시 허용한다",async t=>{
+test("촬영 회차 사진과 일반 공유 사진 모두 AI 다시 분석 버튼을 두지 않는다(2026-10-29 제거)",async t=>{
   const records=sharedPhotoRecords(),photo=records[0].photos[0],analyses=[];
   photo.dataset="simulation";
   photo.captureItem={direction_id:"north",analysis_status:"reused",analysis_photo_id:"previous-photo"};
@@ -524,19 +535,17 @@ test("촬영 회차 사진은 직접 분석을 차단하고 일반 real 사진�
     analyze:async selected=>{analyses.push(selected.photoId);},
     resolvePhotoSource:async()=>({url:"blob:http://localhost:8000/capture-only"})}});
   ui.open();await flushPhotoSource();
-  const analyze=ui.find('[data-photo-manage="analyze"]');
-  assert.equal(analyze.hidden,true);
+  assert.equal(ui.find('[data-photo-manage="analyze"]'),null);
   assert.equal(ui.find('[data-evidence="measurement"]').hidden,false,"회차 분석 근거 보기는 유지한다");
-  analyze.click();analyze.hidden=false;analyze.click();
-  await flushPhotoSource();assert.deepEqual(analyses,[],"버튼을 강제로 보여도 별도 분석을 요청하지 않는다");
   const ordinary=structuredClone(records);delete ordinary[0].photos[0].captureItem;
   ordinary[0].photos[0].dataset="real";
   ui.viewer.updateGroups(ordinary);await flushPhotoSource();
-  assert.equal(analyze.hidden,false);assert.equal(ui.find(".photo-evidence-controls").hidden,false);
-  analyze.click();await flushPhotoSource();assert.deepEqual(analyses,[photo.photoId]);
+  assert.equal(ui.find('[data-photo-manage="analyze"]'),null);
+  assert.equal(ui.find(".photo-evidence-controls").hidden,true,"real 사진은 분석 보기 줄도 숨긴다");
+  assert.deepEqual(analyses,[],"사진창은 직접 분석을 요청하지 않는다");
 });
 
-test("예시 촬영 사진은 분석 버튼을 숨기고 강제 클릭으로도 실제 분석·그림 조회를 요청하지 않는다",async t=>{
+test("예시 촬영 사진은 분석 그림 탭을 숨기고 강제 클릭으로도 실제 그림 조회를 요청하지 않는다",async t=>{
   const records=sharedPhotoRecords(),photo=records[0].photos[0];
   photo.dataset="simulation";photo.example=true;
   let analyses=0;t.mock.method(globalThis,"fetch",()=>assert.fail("예시 사진으로 실제 분석 그림을 요청하면 안 된다"));
@@ -549,14 +558,13 @@ test("예시 촬영 사진은 분석 버튼을 숨기고 강제 클릭으로도 
     assert.equal(button.hidden,true);button.click();
     button.hidden=false;button.click();
   }
-  const analyze=ui.find('[data-photo-manage="analyze"]');
-  assert.equal(analyze.hidden,true);analyze.click();analyze.hidden=false;analyze.click();
+  assert.equal(ui.find('[data-photo-manage="analyze"]'),null,"AI 다시 분석 버튼은 두지 않는다(2026-10-29 제거)");
   await flushPhotoSource();assert.equal(analyses,0);
   assert.equal(ui.find(".cctv-photo-image").src,"blob:http://localhost:8000/example-capture");
   const actual=structuredClone(records);actual[0].photos[0].example=false;
   ui.viewer.updateGroups(actual);await flushPhotoSource();
   assert.equal(ui.find(".photo-evidence-controls").hidden,false);
-  assert.equal(analyze.hidden,false);analyze.click();await flushPhotoSource();assert.equal(analyses,1);
+  assert.equal(analyses,0,"사진창은 직접 분석을 요청하지 않는다");
 });
 
 test("예시 촬영 사진의 사람 판단은 원본 준비·조회·저장 요청을 만들지 않고 닫힌 뒤에도 차단한다",async t=>{
@@ -575,14 +583,15 @@ test("예시 촬영 사진의 사람 판단은 원본 준비·조회·저장 요
   t.after(()=>review.destroy());
   ui.open();await flushPhotoSource();
   const panel=ui.find(".cctv-photo-review-panel"),decisions=ui.find(".cctv-photo-review-decisions"),
-    reasons=ui.find(".cctv-photo-review-reason"),reset=ui.find(".cctv-photo-review-reset");
+    reasons=ui.find(".cctv-photo-review-reason");
   assert.equal(panel.hidden,true);assert.equal(decisions.disabled,true);
-  assert.equal(reasons.disabled,true);assert.equal(reset.disabled,true);
+  assert.equal(reasons.disabled,true);
+  assert.equal(ui.find(".cctv-photo-review-reset"),null,"결정 초기화 아이콘은 두지 않는다(2026-10-29 제거)");
   assert.equal(stateSpy.mock.calls.length,0,"원본 로딩 전에도 판단 근거를 조회하지 않는다");
-  panel.hidden=false;decisions.disabled=false;reasons.disabled=false;reset.disabled=false;
-  ui.find('input[value="passable"]').click();
+  panel.hidden=false;decisions.disabled=false;reasons.disabled=false;
+  ui.find('input[value="passable"]').click();ui.find('input[value="passable"]').click();
   ui.find('input[value="impassable"]').dispatchEvent(new ui.w.Event("change",{bubbles:true}));
-  ui.find("[data-review-reason]").click();reset.click();
+  ui.find("[data-review-reason]").click();
   ui.viewer.refreshRoadInfo();
   review.setVehicle({id:"vehicle-b",width:2.5,required:3,label:"변경 차량"});
   await flushPhotoSource();
@@ -837,7 +846,7 @@ test("사진을 먼저 표시하고 정보 보기는 옆 패널을 열며 현재
   const info = ui.find(".cctv-photo-info"), toggle = ui.find(".cctv-photo-info-toggle");
   assert.equal(info.hidden,true);
   assert.equal(ui.find(".cctv-photo-close").getAttribute("aria-label"),"사진 닫기");
-  assert.equal(toggle.previousElementSibling,ui.find(".cctv-photo-camera"),"정보 버튼을 선택 CCTV 아이콘 바로 오른쪽에 둔다");
+  assert.equal(toggle.previousElementSibling,ui.find(".cctv-photo-site"),"아이콘이 없는 사진창도 정보 버튼을 골목 설명 바로 오른쪽에 둔다");
   assert.equal(toggle.closest(".cctv-photo-header"),ui.find(".cctv-photo-header"));
   assert.equal(toggle.closest(".cctv-photo-stage"),null);
   const icon = toggle.querySelector("svg");
@@ -1242,7 +1251,8 @@ test("정보 아이콘으로 시작하되 Tab을 가두지 않고 지도에 옮�
   const toggle=ui.find(".cctv-photo-info-toggle");
   const controls=[...ui.find("dialog").querySelectorAll("button:not([disabled]),select:not([disabled])")]
     .filter(control=>!control.closest("[hidden]"));
-  assert.equal(controls[0],toggle);
+  assert.equal(controls[0],toggle,"탭 순서는 제목 옆 정보 버튼에서 시작한다(← 는 숨김, ✕ 는 오른쪽 끝)");
+  assert.equal(controls[1],ui.find(".cctv-photo-close"),"오른쪽 끝의 닫기가 다음 조작이다");
   assert.equal(document.activeElement,toggle);
   const last=controls.at(-1);
   last.focus();
@@ -1407,6 +1417,55 @@ for(const native of [false,true]){
   });
 }
 
+test("왼쪽 위 ← 는 목록 창 동작을 넣은 화면에서만 보이고 누르면 그 동작을 실행한다",t=>{
+  const ui=setup(t);
+  ui.open();
+  const back=ui.find(".cctv-photo-back");
+  assert.equal(back.hidden,true);
+  assert.equal(back.getAttribute("aria-label"),"목록으로 돌아가기");
+  let calls=0;
+  ui.viewer.setBackAction(()=>{calls++;});
+  assert.equal(back.hidden,false);
+  back.click();
+  assert.equal(calls,1);
+  assert.equal(ui.find("dialog").open,true,"← 자체는 사진창을 닫지 않는다. 닫을지는 넣은 동작이 정한다");
+  const controls=[...ui.find("dialog").querySelectorAll("button:not([disabled])")].filter(c=>!c.closest("[hidden]"));
+  assert.equal(controls[0],back,"보일 때는 탭 순서의 첫 조작이다");
+  assert.equal(controls[1],ui.find(".cctv-photo-info-toggle"));
+  assert.equal(controls[2],ui.find(".cctv-photo-close"),"닫기는 오른쪽 끝이라 정보 버튼 다음이다");
+  ui.viewer.setBackAction(null);
+  assert.equal(back.hidden,true);
+  back.click();
+  assert.equal(calls,1,"숨긴 뒤에는 이전 동작을 실행하지 않는다");
+});
+
+test("CCTV 이동 동작을 넣으면 ←/→ 키는 사진 대신 CCTV를 옮기고 안내 문구도 바뀐다",t=>{
+  const ui=setup(t);
+  ui.open();
+  const note=ui.find(".cctv-photo-keys-note"),toggle=ui.find(".cctv-photo-info-toggle");
+  assert.match(note.textContent,/← \/ → 키로 사진 넘기기/);
+  const before=ui.viewer.getSelection().photo.url;
+  const steps=[];
+  ui.viewer.setCameraNavigation(delta=>steps.push(delta));
+  assert.match(note.textContent,/이전·다음 CCTV/);
+  toggle.focus();
+  for(const [key,delta] of [["ArrowRight",1],["ArrowLeft",-1]]){
+    const event=new ui.w.KeyboardEvent("keydown",{key,bubbles:true,cancelable:true});
+    toggle.dispatchEvent(event);
+    assert.equal(event.defaultPrevented,true);
+    assert.equal(steps.at(-1),delta);
+  }
+  assert.equal(ui.viewer.getSelection().photo.url,before,"CCTV 이동이 있으면 키로 같은 지점의 사진을 넘기지 않는다");
+  ui.find('[data-photo-step="1"]').click();
+  assert.notEqual(ui.viewer.getSelection().photo.url,before,"화면의 › 버튼은 그대로 사진을 넘긴다");
+  ui.viewer.setCameraNavigation(null);
+  assert.match(note.textContent,/사진 넘기기$/);
+  const url=ui.viewer.getSelection().photo.url;
+  toggle.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}));
+  assert.notEqual(ui.viewer.getSelection().photo.url,url,"동작을 빼면 키가 다시 사진을 넘긴다");
+  assert.equal(steps.length,2);
+});
+
 test("공유 simulation 사진의 SegFormer 보기는 서버 저장 분할 결과를 조회하고 로컬 근거 API를 부르지 않는다",async t=>{
   const records=sharedPhotoRecords(),asked=[];
   records[0].photos[0].dataset="simulation";
@@ -1415,8 +1474,16 @@ test("공유 simulation 사진의 SegFormer 보기는 서버 저장 분할 결�
     resolvePhotoSource:async()=>({url:"blob:http://localhost:8000/seg-source"}),
     loadSegmentation:async photo=>{asked.push(photo.photoId);throw new Error("이 사진의 SegFormer 결과가 저장되어 있지 않습니다.");}}});
   ui.open();await flushPhotoSource();ui.imageEvent("load");
+  const caption=ui.find(".photo-evidence-caption");
+  assert.equal(caption.classList.contains("is-verdict"),true,"원본 보기에는 nav의 AI 폭 판정 표시를 유지한다");
   ui.find('[data-evidence="segformer"]').click();await flushPhotoSource();await flushPhotoSource();
   assert.deepEqual(asked,[records[0].photos[0].photoId]);
-  assert.match(ui.find(".photo-evidence-caption").textContent,/분석 표시 불가: 이 사진의 SegFormer 결과가 저장되어 있지 않습니다/);
+  assert.match(caption.textContent,/분석 표시 불가: 이 사진의 SegFormer 결과가 저장되어 있지 않습니다/);
+  assert.equal(caption.classList.contains("is-verdict"),false,"분석 조회·오류 안내에 원본의 통행 판정색을 남기지 않는다");
+  assert.equal(caption.dataset.verdict,undefined);
   assert.equal(ui.find(".cctv-photo-image").src,"blob:http://localhost:8000/seg-source");
+  ui.find('[data-evidence="original"]').click();await flushPhotoSource();
+  assert.equal(caption.classList.contains("is-verdict"),true);
+  assert.match(caption.textContent,/^AI 폭 판정 · 미상$/);
+  assert.equal(asked.length,1,"원본 복귀는 서버 분석을 새로 조회하지 않는다");
 });

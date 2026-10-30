@@ -2,7 +2,7 @@
    분석 요청은 config·vehicle·photo·client_run 네 필드다. ROI·기준 폭·정답을 분석 요청에 추가하지 않는다.
    촬영 입력은 실행 시작 때 고정하고 재전송은 같은 본문·키를 사용한다.
    토큰은 이 클로저 안에서만 사용하며 파일·브라우저 저장소에 기록하지 않는다.
-   토큰을 비우면 팀 사이트 로그인 세션(HttpOnly 쿠키)을 같은 출처 요청에만 싣는다(DECISIONS §391).
+   토큰을 비우면 팀 사이트 로그인 세션(HttpOnly 쿠키)을 같은 출처 요청에만 싣는다(DECISIONS §399).
    인증 방식은 실행마다 고정한다. 다른 주소의 API는 쿠키를 보내지 않으므로 토큰이 필요하다. */
 import { isGisCctvId } from "./camera-registration.js";
 

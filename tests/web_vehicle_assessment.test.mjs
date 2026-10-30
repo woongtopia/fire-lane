@@ -142,16 +142,28 @@ test("차종 UI 재초기화는 비교 패널을 보존하고 종료 후에는 �
   ui.assessment.destroy();
 });
 
-test("공통 API 차량은 catalog 이름·전폭으로 명시 선택하고 GIS 차량 전환에 그 색을 재사용하지 않는다",async t=>{
+test("중형 분석은 고정하고 보유 차량 선택 하나로 같은 측정 폭을 다시 비교한다",async t=>{
   const profile={id:"vehicle-midsize-pumper-team-v1",name:"중형 펌프차 (팀 시연 임시값)",input_width_m:2.5};
   const ui=await setup(t,{aiEnabled:true,photoState:{connection:"online",source:"shared",dataset:"simulation",statusVehicle:profile,
-    road:{road_status:{observation_state:"current",ai_color:"yellow",raw_free_width_m:3.1,free_width_m:2.8,version:1,analysis_result_id:"new"}}}});
-  assert.equal(S.vehicle.width,2.41);assert.equal(ui.assessment.describe().width,2.5);
-  assert.equal(ui.find(".vehicle-assessment-server").hidden,false);
-  assert.match(ui.find(".vehicle-assessment-basis").textContent,/팀 시연.*2\.500 m/);
+    road:{road_status:{road_segment_id:"synthetic-road",vehicle_profile_id:profile.id,observation_state:"current",ai_color:"red",
+      raw_free_width_m:2.6,free_width_m:2.3,version:1,analysis_result_id:"new"}}}});
+  assert.equal(S.vehicle.width,2.41);assert.equal(ui.assessment.describe().width,2.41);
+  assert.equal(ui.find(".vehicle-assessment-server"),null);
+  assert.equal(ui.find(".vehicle-assessment-profile"),null);
+  assert.equal(ui.find("#veh select").value,"pump-js");
+  assert.match(ui.find(".vehicle-assessment-basis").textContent,/2\.410 m.*관리카드/);
   const first=ui.assessment.overview([road(4)]);
-  assert.equal(first.evaluatedFeatures[0].properties.demo_verdict,"needs_cv");
-  assert.equal(ui.vehicles.at(-1).id,profile.id);
-  ui.select("amb-js");assert.equal(ui.find(".vehicle-assessment-server input").checked,false);
-  assert.equal(ui.assessment.overview([road(4)]).evaluatedFeatures[0].properties.demo_verdict,"unknown");
+  assert.equal(first.evaluatedFeatures[0].properties.demo_verdict,"blocked");
+  assert.equal(ui.vehicles.at(-1).id,"pump-js");
+  ui.select("amb-js");
+  const next=ui.assessment.overview([road(4)]);
+  assert.equal(next.evaluatedFeatures[0].properties.demo_verdict,"clear");
+  assert.equal(ui.assessment.describe().width,1.995);assert.equal(ui.vehicles.at(-1).id,"amb-js");
+  assert.equal(ui.assessment.captureVehicleProfileId(),profile.id);
+  assert.equal(ui.photoStore.get("").road.road_status.ai_color,"red","중형 서버 판정은 원본으로 보존한다");
+  ui.assessment.update(next);
+  assert.match(ui.find(".vehicle-assessment-source").textContent,/측정 폭.*분석 기준.*중형.*선택 차량 전폭으로 다시 비교/);
+  ui.select("light");
+  assert.equal(ui.assessment.options().edgePolicy(road(4).properties,{meters:100}).cost,null);
+  assert.equal(ui.assessment.captureVehicleProfileId(),profile.id,"선택 차량 제원 누락은 경로만 보류하고 중형 분석 조건을 유지한다");
 });
