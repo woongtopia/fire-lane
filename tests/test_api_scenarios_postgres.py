@@ -5,14 +5,10 @@
 """
 from __future__ import annotations
 
-import runpy
 from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
 import pytest
-import sqlalchemy as sa
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from fastapi.testclient import TestClient
 from psycopg import sql
 
@@ -25,7 +21,6 @@ from tests.test_api_postgres import (
     HTTP_HEADERS,
     PHOTO_TABLES,
     ROAD_TABLES,
-    ROOT,
     ROUTE_TABLES,
     executor,
     operator_registry,
@@ -44,14 +39,7 @@ from tests.test_api_scenarios import (
 
 @pytest.fixture(scope="module")
 def scenario_database(pg_database):  # noqa: F811
-    engine = sa.create_engine("postgresql+psycopg://",
-                              creator=lambda: psycopg.connect(pg_database.admin_dsn))
-    try:
-        with engine.begin() as connection, Operations.context(MigrationContext.configure(connection)):
-            path = ROOT / "migrations/versions/f6a7b8c9d0e1_create_scenario_tables.py"
-            runpy.run_path(str(path))["upgrade"]()
-    finally:
-        engine.dispose()
+    # 공통 fixture가 시나리오 migration까지 적용하므로 중복 생성하지 않는다.
     return pg_database
 
 

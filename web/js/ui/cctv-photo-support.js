@@ -45,8 +45,9 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   let sharedDataset=sharedApi?.connection ? null : "real",sharedCatalogReady=false;
   let sharedCatalogStatus=sharedApi?.connection ? "loading" : null,refreshingShared=false;
   let reviewPhotosKey=null,reviewLinksKey=null;
+  let captureScope=null,captureVersion=0,captureSnapshotKey=null,captureSelection=null;
   const sharedPhotos=new Map(),extraSites=new Map(),sharedLoads=new Map(),loadedSites=new Set();
-  const sharedRevisions=new Map();
+  const sharedRevisions=new Map(),analysisSequences=new Map();
   const catalogListeners = new Set(), selectionListeners = new Set();
   function selectSite(siteId){
     if(highlightedSiteId === siteId) return;
@@ -111,6 +112,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
       setCctvSignHighlight(map);
     }
     currentPhoto = null;
+    captureSelection = null;
     nearbyRoadCoverage = null;
     setPhotoRoadHighlight(map);
     setNearbyCctvRoadHighlight(map);
@@ -118,6 +120,10 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   }
 
   function focusSite(group,photo){
+    if(captureScope){
+      if(photo)captureSelection={siteId:group?.siteId,roadId:photo.roadId,directionId:photo.captureItem?.direction_id ?? null};
+      else if(captureSelection?.siteId!==group?.siteId)captureSelection={siteId:group?.siteId,roadId:null,directionId:null};
+    }
     // 지도에 읽은 실제 설치 좌표를 사진 목록보다 우선하고 사진 전환에도 같은 기준을 쓴다.
     const source = S.DATA.cctv?.features?.find(feature =>
       feature.properties?.cctv_site_id === group?.siteId && feature.geometry?.type === "Point" &&
@@ -158,6 +164,11 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     if(destroyed)return;
     const groups=new Map(basePhotoGroups.map(group=>[group.siteId,{...group,photos:sharedDataset==="real" ? [...group.photos] : []}]));
     for(const [siteId,group] of extraSites)if(!groups.has(siteId))groups.set(siteId,{...group,photos:[]});
+    // 회차 전환 때도 선택 CCTV의 빈 사진창은 유지한다. 이전 회차의 사진은 넣지 않는다.
+    if(captureScope && captureSelection?.siteId && !groups.has(captureSelection.siteId)){
+      const group=siteGroup(captureSelection.siteId);
+      if(group)groups.set(group.siteId,{...group,photos:[]});
+    }
     for(const [siteId,photos] of sharedPhotos){
       const group=groups.get(siteId) || siteGroup(siteId);
       if(group){
@@ -202,19 +213,117 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     return error?.message || "사진 요청에 실패했습니다.";
   }
 
+  // /photos 목록에는 분석 결과가 없을 수 있다. 같은 사진 버전에 한해 직접
+  // 받은 작업 결과를 보존하며 새 버전이나 다른 도로의 사진에는 옮기지 않는다.
+  function retainAnalysis(photo){
+    const current=(sharedPhotos.get(photo.siteId) || []).find(item=>item.photoId===photo.photoId);
+    return current?.version===photo.version && current.dataset===photo.dataset && current.roadId===photo.roadId
+      && current.analysis ? {...photo,analysis:current.analysis} : photo;
+  }
+
+  function applyAnalysis({photo,analysis:result,requestSequence}={}){
+    if(destroyed || captureScope || !photo?.shared || !photo.photoId || !photo.siteId || !photo.roadId
+      || !Number.isSafeInteger(photo.version) || photo.version<1 || !result
+      || !["real","simulation"].includes(photo.dataset) || photo.dataset!==sharedDataset
+      || result.is_current===false || result.status==="stale"
+      || (result.photo_id!==undefined && result.photo_id!==photo.photoId)
+      || (result.version!==undefined && result.version!==photo.version)
+      || (result.result?.road_segment_id && result.result.road_segment_id!==photo.roadId)
+      || result.result?.publication_status==="history_only" || !siteGroup(photo.siteId))return false;
+    const items=sharedPhotos.get(photo.siteId) || [],previous=items.find(item=>item.photoId===photo.photoId);
+    if(previous && (previous.version>photo.version || previous.dataset!==photo.dataset
+      || (previous.version===photo.version && previous.roadId!==photo.roadId)))return false;
+    const latest=analysisSequences.get(photo.roadId);
+    if(Number.isSafeInteger(requestSequence)){
+      if(latest!==undefined && requestSequence<latest)return false;
+      analysisSequences.set(photo.roadId,requestSequence);
+    }else if(latest!==undefined)return false;
+    const updated={...previous,...photo,analysis:result};
+    const selection=viewer?.getSelection(),selected=selection?.photo;
+    const prefer=result.status==="succeeded" && selection?.group?.siteId===photo.siteId && selected
+      && (selected.photoId===photo.photoId || getPhotoRoad(selected)?.roadId===photo.roadId);
+    sharedPhotos.set(photo.siteId,previous ? items.map(item=>item.photoId===photo.photoId ? updated : item) : [...items,updated]);
+    sharedRevisions.set(photo.siteId,(sharedRevisions.get(photo.siteId) || 0)+1);
+    rebuildShared(prefer ? {siteId:photo.siteId,preferredPhotoId:photo.photoId} : {});
+    return true;
+  }
+
+  function setCaptureScope(next){
+    if(destroyed)return false;
+    if(next!==null && (!next || typeof next.contextId!=="string" || !next.contextId
+      || (next.requestId!==null && (typeof next.requestId!=="string" || !next.requestId))))return false;
+    if(captureScope?.contextId===next?.contextId && captureScope?.requestId===next?.requestId)return true;
+    const sameContext=next && captureScope?.contextId===next.contextId;
+    const selection=viewer?.getSelection();
+    if(sameContext && selection?.photo)captureSelection={siteId:selection.group.siteId,roadId:selection.photo.roadId,
+      directionId:selection.photo.captureItem?.direction_id ?? null};
+    captureScope=next ? {contextId:next.contextId,requestId:next.requestId} : null;
+    captureVersion=0;captureSnapshotKey=null;sharedGeneration++;refreshingShared=false;
+    sharedPhotos.clear();loadedSites.clear();sharedLoads.clear();sharedRevisions.clear();analysisSequences.clear();
+    sharedDataset=next ? "simulation" : null;sharedCatalogReady=false;sharedCatalogStatus="loading";
+    if(!sameContext){viewer?.close();clearHighlight();scopedPhotos=false;}
+    rebuildShared({recheckEvidence:true,...(sameContext ? {photoUrls:[]} : {})});
+    if(sameContext)managementMessage("이번 촬영의 사진을 기다리고 있습니다.",captureSelection?.siteId);
+    return true;
+  }
+
+  function replaceCapturePhotos({contextId,requestId,version,photos}={}){
+    if(destroyed || !captureScope?.requestId || contextId!==captureScope.contextId || requestId!==captureScope.requestId
+      || !Number.isSafeInteger(version) || version<1 || version<captureVersion || !Array.isArray(photos))return false;
+    const ids=new Set(),directions=new Set(),nextPhotos=new Map();
+    for(const photo of photos){
+      const item=photo?.captureItem,key=item && JSON.stringify([item.camera_id,item.direction_id]);
+      if(!photo?.shared || photo.dataset!=="simulation" || typeof photo.photoId!=="string" || !photo.photoId
+        || typeof photo.roadId!=="string" || !photo.roadId || typeof photo.url!=="string" || !photo.url
+        || !Number.isSafeInteger(photo.version) || photo.version<1
+        || photo.captureContextId!==contextId || photo.captureRequestId!==requestId || !siteGroup(photo.siteId)
+        || !item || item.photo_id!==photo.photoId || item.camera_id!==photo.siteId || item.road_segment_id!==photo.roadId
+        || typeof item.direction_id!=="string" || !item.direction_id || !["pending","succeeded","reused","failed"].includes(item.analysis_status)
+        || (item.analysis_status==="reused" && (typeof item.analysis_photo_id!=="string" || !item.analysis_photo_id))
+        || ids.has(photo.photoId) || directions.has(key))return false;
+      ids.add(photo.photoId);directions.add(key);
+      if(!nextPhotos.has(photo.siteId))nextPhotos.set(photo.siteId,[]);
+      nextPhotos.get(photo.siteId).push({...photo,captureItem:{...item}});
+    }
+    const snapshotKey=JSON.stringify(photos);
+    // 요청 버전이 같아도 /photos의 일시 실패 뒤 새로 확인한 사진이 늘 수 있다.
+    if(version===captureVersion && snapshotKey===captureSnapshotKey)return true;
+    const selection=viewer?.getSelection();
+    if(selection?.photo)captureSelection={siteId:selection.group.siteId,roadId:selection.photo.roadId,
+      directionId:selection.photo.captureItem?.direction_id ?? null};
+    let options={};
+    if(selection?.group && captureSelection?.siteId===selection.group.siteId){
+      const candidates=(nextPhotos.get(captureSelection.siteId) || []).filter(photo=>
+        !captureSelection.roadId || photo.roadId===captureSelection.roadId);
+      const preferred=candidates.find(photo=>photo.photoId===selection.photo?.photoId)
+        || candidates.find(photo=>photo.captureItem.direction_id===captureSelection.directionId)
+        || (!captureSelection.directionId ? candidates[0] : null);
+      // 현재 방향이 아직 오지 않았으면 다른 도로/방향을 대신 선택하지 않는다.
+      options={photoUrls:preferred ? candidates.map(photo=>photo.url) : [],
+        ...(preferred ? {siteId:preferred.siteId,preferredPhotoId:preferred.photoId} : {})};
+    }
+    captureVersion=version;captureSnapshotKey=snapshotKey;
+    sharedPhotos.clear();for(const [site,records] of nextPhotos)sharedPhotos.set(site,records);
+    sharedCatalogReady=true;sharedCatalogStatus="ready";
+    rebuildShared(options);
+    managementMessage(viewer?.getSelection().photo ? "" : "이번 촬영의 사진을 기다리고 있습니다.",captureSelection?.siteId);
+    return true;
+  }
+
   async function loadSharedSite(siteId,{force=false}={}){
-    if(!sharedApi || destroyed || !siteId)return;
+    if(!sharedApi || destroyed || captureScope || !siteId)return;
     if(sharedLoads.has(siteId)){managementMessage("저장된 사진을 확인하고 있습니다.",siteId);return sharedLoads.get(siteId);}
     if(loadedSites.has(siteId) && !force){managementMessage("",siteId);return;}
     const epoch=sharedGeneration,revision=sharedRevisions.get(siteId);
     managementMessage("저장된 사진을 확인하고 있습니다.",siteId);
     const request=(async()=>{
       try {
-        const photos=await sharedApi.list(siteId);
+        let photos=await sharedApi.list(siteId);
         if(destroyed || epoch!==sharedGeneration)return;
+        photos=photos.map(retainAnalysis);
         if(sharedRevisions.get(siteId)!==revision){
           const merged=new Map(photos.map(photo=>[photo.photoId,photo]));
-          for(const photo of sharedPhotos.get(siteId) || [])if((merged.get(photo.photoId)?.version || 0)<photo.version)merged.set(photo.photoId,photo);
+          for(const photo of sharedPhotos.get(siteId) || [])if((merged.get(photo.photoId)?.version || 0)<=photo.version)merged.set(photo.photoId,photo);
           sharedPhotos.set(siteId,[...merged.values()]);
         } else sharedPhotos.set(siteId,photos);
         loadedSites.add(siteId);rebuildShared();
@@ -227,11 +336,11 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   }
 
   async function refreshSharedPhotos({reset=true}={}){
-    if(!sharedApi?.connection || destroyed)return;
+    if(!sharedApi?.connection || destroyed || captureScope)return;
     if(refreshingShared && !reset)return;
     const epoch=reset ? ++sharedGeneration : sharedGeneration;
     if(reset){
-      sharedPhotos.clear();loadedSites.clear();sharedLoads.clear();sharedRevisions.clear();
+      sharedPhotos.clear();loadedSites.clear();sharedLoads.clear();sharedRevisions.clear();analysisSequences.clear();
       sharedCatalogReady=false;sharedCatalogStatus="loading";sharedDataset=null;viewer?.close();rebuildShared({recheckEvidence:true});
     }
     refreshingShared=true;
@@ -248,11 +357,11 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
         const group=siteGroup(photo.siteId);
         if(!group)continue;
         if(!nextPhotos.has(photo.siteId))nextPhotos.set(photo.siteId,[]);
-        nextPhotos.get(photo.siteId).push(photo);loadedSites.add(photo.siteId);
+        nextPhotos.get(photo.siteId).push(retainAnalysis(photo));loadedSites.add(photo.siteId);
       }
       for(const [site,revision] of sharedRevisions)if(revisions.get(site)!==revision){
         const merged=new Map((nextPhotos.get(site) || []).map(photo=>[photo.photoId,photo]));
-        for(const photo of sharedPhotos.get(site) || [])if((merged.get(photo.photoId)?.version || 0)<photo.version)merged.set(photo.photoId,photo);
+        for(const photo of sharedPhotos.get(site) || [])if((merged.get(photo.photoId)?.version || 0)<=photo.version)merged.set(photo.photoId,photo);
         nextPhotos.set(site,[...merged.values()]);
       }
       sharedPhotos.clear();for(const [site,photos] of nextPhotos)sharedPhotos.set(site,photos);
@@ -269,10 +378,17 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
 
   const management=sharedApi ? {
     getRoads:()=>S.DATA.segRaw || [],resolvePhotoSource:photo=>sharedApi.loadSource(photo),
+    loadSegmentation:photo=>sharedApi.fetchSegmentation(photo),
     getStorageNotice:sharedApi.storageNotice,
-    reload:siteId=>loadSharedSite(siteId,{force:true}),analyze:photo=>sharedApi.analyze(photo),
+    reload:siteId=>loadSharedSite(siteId,{force:true}),
+    analyze:photo=>{
+      // 회차 결과만 적용하는 동안에는 별도 분석을 접수하지 않는다.
+      if(destroyed || captureScope || !photo?.shared || photo.captureItem || photo.example)return;
+      return sharedApi.analyze(photo);
+    },
     async onSave(input){
       const epoch=sharedGeneration;
+      if(captureScope)return {ok:false,error:"현재 촬영 요청의 사진만 표시합니다. 사진 등록은 3D 화면에서 진행해 주세요."};
       if(sharedDataset==="simulation")return {ok:false,error:"가상 사진은 장면 정보를 포함해 3D 화면에서 등록해 주세요."};
       try {
         const result=await sharedApi.save(input);
@@ -301,8 +417,12 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     viewer.init();
   }
   const unsubscribeAnalysis=sharedApi?.subscribeAnalysis(({photo,analysis,requestSequence})=>{
-    if(destroyed)return;
-    const labels={queued:"AI 분석 대기",running:"AI 분석 중",succeeded:analysis.result?.publication_status==="history_only"
+    if(destroyed || captureScope)return;
+    const labels={queued:"AI 분석 대기",running:"AI 분석 중",succeeded:analysis.result?.publication_reason_code==="same_frame"
+      ? "직전과 같은 사진이라 AI를 다시 실행하지 않고 이전 측정값을 사용했습니다"
+      : analysis.result?.publication_reason_code==="frame_unchanged"
+      ? "도로 화면에 변화가 없어 AI를 다시 실행하지 않고 기준 사진의 결과를 사용했습니다"
+      : analysis.result?.publication_status==="history_only"
       ? "분석 완료 · 이전 입력의 결과로 현재 도로에는 게시되지 않았습니다"
       : ["estimated","succeeded"].includes(analysis.result?.status) ? "AI 분석 완료" : "AI 폭 산출 불가",
       failed:"AI 분석 실패 · 사진은 저장되어 있습니다",poll_failed:"분석 결과 확인 실패",poll_timeout:"분석 결과 확인 지연",not_requested:"AI 분석 미요청"};
@@ -328,7 +448,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
       basePhotoGroups=groups;basePhotosLoaded=true;
       photoGroups = groups;
       ensureViewer();
-      if(sharedApi)rebuildShared();
+      if(sharedApi || captureScope)rebuildShared();
       else review?.setPhotos?.(groups);
     } catch(error) {
       // 사진만 이용할 수 없는 상태다. 지도와 기존 시설 정보 팝업은 계속 제공한다.
@@ -356,7 +476,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
           ? null : link.road_id);
       }
       baseRoadLinks=new Map(roadLinks);
-      if(sharedApi)rebuildShared();
+      if(sharedApi || captureScope)rebuildShared();
       else review?.setRoadLinks?.(data.associations);
     } catch(error) {
       if(destroyed) return;
@@ -488,7 +608,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     map = null;
   }
 
-  return {onMarkerClick,attachToMap,destroy,ready,roadReady,getCatalog,openSite,locateSite,closeScopedPhotos,closePhotosForOverview,setNearbyRoadCoverage,refreshSharedPhotos,
+  return {onMarkerClick,attachToMap,destroy,ready,roadReady,getCatalog,openSite,locateSite,closeScopedPhotos,closePhotosForOverview,setNearbyRoadCoverage,refreshSharedPhotos,applyAnalysis,setCaptureScope,replaceCapturePhotos,
     movesMapOnSelection:autoFocus,
     // 공유 사진의 표시용 원본 조회. 경로 노랑 구간 창이 같은 blob 규칙으로 미리보기를 연다.
     resolvePhotoSource:management?.resolvePhotoSource ?? null,

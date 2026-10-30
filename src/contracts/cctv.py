@@ -8,6 +8,11 @@ import math
 from numbers import Real
 from uuid import NAMESPACE_URL, uuid5
 
+# 도착지 촬영 요청의 대상 CCTV 반경. 도착지 중심 수평거리이며 경계값을 포함한다. GIS가 이 반경으로
+# CCTV를 골라 radius_m과 함께 보내고, 서버는 같은 값인지 확인한다(09 §2.2, DECISIONS §383).
+# 2026-10-29 팀이 정한 시작값이며 판정 숫자(폭·차감·가중치·색 경계)가 아니다.
+DESTINATION_CAPTURE_RADIUS_M = 150
+
 
 def cctv_site_id(lon: float, lat: float) -> str:
     """같은 6자리 좌표는 항상 같은 지점 ID. 개별 카메라·DB 행 PK가 아니다."""

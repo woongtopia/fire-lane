@@ -40,7 +40,7 @@ COPY src/contracts /opt/ai-python/lib/python3.12/site-packages/contracts
 # AI Python의 공유 라이브러리 경로를 추가한다. API 기본 단계와 같은 고정 이미지라 libpython3.12가 같다.
 RUN echo /opt/ai-python/lib > /etc/ld.so.conf.d/firelane-ai.conf && ldconfig
 COPY tools/serve.py tools/prepare_scene3d.py tools/segment_photo.py tools/road_width_service.py tools/dacup_photo.py tools/scene3d_capture.py tools/check_ai_runtime.py ./tools/
-COPY tools/photo_api_proxy.py tools/check_model_readiness.py ./tools/
+COPY tools/frame_change.py tools/photo_api_proxy.py tools/check_model_readiness.py ./tools/
 COPY tools/estimate_photo_width.mjs ./tools/
 COPY web/js/package.json web/js/segmentation-preview.js web/js/segmentation-line.js web/js/road-roi.js web/js/road-minimum.js ./web/js/
 # 사진 등록의 camera_id(GIS cctv_site_id) 검사용 CCTV 대장. compose가 --photo-camera-catalog로 이 경로를 넘긴다(DECISIONS §347).

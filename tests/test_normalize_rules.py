@@ -40,13 +40,13 @@ ROOT = Path(__file__).resolve().parent.parent
 #  ★ 목록을 여기 적지 않는다. 정본은 layers.raw.providers 다.
 #    test_provider_registry 가 사본을 금지한다.
 ORG = providers.all()
-EXT = "zip|csv|tif|xml|hwpx?|pdf|ngi|nda|geojson"
+EXT = "zip|csv|tif|xml|hwpx?|pdf|ngi|nda|geojson|json"
 
 
 def _rules(passthrough: bool):
     r = list(N.RULES)
     if passthrough:
-        r += [(rf"^{o}_[a-z0-9_]+_\d{{8}}\.({EXT})$", o, None)
+        r += [(rf"^{o}_[a-z0-9_-]+_\d{{8}}\.({EXT})$", o, None)
               for o in sorted(ORG)]
     return r
 
@@ -72,6 +72,8 @@ def test_rules_contain_no_uppercase():
 
 # 제공기관이 실제로 주는 이름. 규칙을 고칠 때 여기부터 늘린다.
 SAMPLES = {
+    "전남광주통합특별시 동구_원룸및오피스텔현황_20260925.csv":
+        ("gjcity", "gjcity_room_inventory_jngj-donggu_20260925.csv"),
     "소방펌프차(KFS-1-0073-2025-00).hwp":
         ("safety", "safety_kfs_pumptruck_20251224.hwp"),
     "소형사다리차(KFS-1-0030-2025-01).hwp":
@@ -122,6 +124,43 @@ def test_main_uses_a_local_rule_copy():
     src = (ROOT / "src/firelane/normalize_raw.py").read_text(encoding="utf-8")
     assert "RULES.append" not in src, \
         "main() 이 모듈 전역 RULES 를 부풀린다. 지역 사본을 써라."
+
+
+@pytest.mark.parametrize("provider, dataset", [
+    ("eais", "bldgledger_dm"),
+    ("gjcity", "sample"),
+])
+def test_main_copies_registered_json_without_changing_source(
+        tmp_path, monkeypatch, capsys, provider, dataset):
+    """정규명 JSON은 일반 규칙으로 반입하고 BOM·개행까지 원본 그대로 보존한다."""
+    import sys
+
+    landing, raw = tmp_path / "landing", tmp_path / "raw"
+    landing.mkdir()
+    name = f"{provider}_{dataset}_jngj-dongmyeong_20260906.json"
+    source = landing / name
+    payload = b'\xef\xbb\xbf{\r\n "Description": {}, "Data": []\r\n}\r\n'
+    source.write_bytes(payload)
+    entry = {"stem": f"{provider}_{dataset}", "scope": "jngj-dongmyeong",
+             "updated": "2026-09-06", "ext": ["json"], "kind": "raw_only"}
+    monkeypatch.setattr(N, "RAW", raw)
+    monkeypatch.setattr(N, "_entry_for", lambda rel: entry)
+    monkeypatch.setattr(N, "_required", lambda: [])
+    monkeypatch.setattr(sys, "argv", ["normalize_raw", str(landing)])
+
+    N.main()
+
+    destination = raw / provider / name
+    assert destination.read_bytes() == payload
+    assert source.read_bytes() == payload
+    assert "규칙에 없는 파일" not in capsys.readouterr().out
+    mtime = destination.stat().st_mtime_ns
+
+    N.main()
+
+    assert destination.stat().st_mtime_ns == mtime
+    assert destination.read_bytes() == source.read_bytes() == payload
+    assert "이미 있음 1건" in capsys.readouterr().out
 
 
 def test_required_and_missing_lists_use_declared_folders():

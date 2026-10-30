@@ -14,15 +14,15 @@ const input=(extra={})=>({siteId:"camera-a",photoId:null,expectedVersion:null,la
   file:new File(["image"],"photo.jpg",{type:"image/jpeg"}),...extra});
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
 function fixture(t,request){
-  const calls=[],timers=[],revoked=[],analysis=[];
+  const calls=[],timers=[],cancelled=[],revoked=[],analysis=[];
   const values=new Map(),storage={getItem:key=>values.get(key) ?? null,setItem:(key,value)=>values.set(key,value)};
   saveSession({token:"test-token",dataset:"real"},storage);
   const api=createCctvPhotoApi({storage,request:async(path,options)=>{calls.push({path,...options});if(path==="/photos/photo-a" && !options.method)return record({version:2});return request(path,options);},
-    schedule:fn=>{timers.push(fn);return timers.length;},cancel(){},
+    schedule:fn=>{timers.push(fn);return timers.length;},cancel:id=>cancelled.push(id),
     urlApi:()=>({createObjectURL:()=>"blob:verified-source",revokeObjectURL:url=>revoked.push(url)})});
   api.subscribeAnalysis(value=>analysis.push(value));
   t.after(()=>api.destroy());
-  return {api,calls,timers,revoked,analysis,storage};
+  return {api,calls,timers,cancelled,revoked,analysis,storage};
 }
 
 test("사진 생성은 multipart 메타데이터의 날짜·가림 근거를 보존하고 저장 뒤 분석을 요청한다",async t=>{
@@ -93,6 +93,76 @@ test("분석 폴링은 현재 작업의 원본 결과를 통지하고 완료 후
   await rig.timers[0]();
   assert.equal(rig.calls[1].path,"/analysis-jobs/job-a");
   assert.equal(rig.analysis.at(-1).analysis.result,result);assert.equal(rig.timers.length,1);
+});
+
+test("분석 반복 중단은 예약 조회만 취소하고 원본 Blob·진행 중 사진 목록을 보존하며 다시 분석할 수 있다",async t=>{
+  const listing=deferred();
+  const rig=fixture(t,async path=>path==="/photos" ? listing.promise
+    : path.endsWith("/content") ? new Blob(["image"],{type:"image/jpeg"})
+    : path==="/analysis-jobs" ? {status:"queued",job_id:"job-a"} : {status:"succeeded"});
+  const photo={shared:true,photoId:"photo-a",version:2};
+  const source=await rig.api.loadSource(photo),pendingList=rig.api.listAll();
+  const listRequest=rig.calls.at(-1);
+  await rig.api.analyze(photo);const firstRequest=rig.calls.at(-1);
+  rig.api.cancelAnalyses();
+  assert.deepEqual(rig.cancelled,[1]);assert.equal(firstRequest.signal.aborted,true);
+  assert.equal(listRequest.signal.aborted,false);assert.deepEqual(rig.revoked,[]);
+  const before=rig.calls.length;await rig.timers[0]();assert.equal(rig.calls.length,before);
+  listing.resolve({items:[record()],next_cursor:null});
+  assert.equal((await pendingList)[0].photoId,photo.photoId);
+  await rig.api.analyze(photo);const nextRequest=rig.calls.at(-1);
+  assert.notEqual(nextRequest.idempotencyKey,firstRequest.idempotencyKey);
+  await rig.timers[1]();assert.equal(rig.analysis.at(-1).analysis.status,"succeeded");
+  source.release();assert.deepEqual(rig.revoked,["blob:verified-source"]);
+});
+
+test("진행 중 분석 POST 중단은 늦은 접수 응답을 무시하고 새 실행을 덮지 않는다",async t=>{
+  const gate=deferred();let attempts=0;
+  const rig=fixture(t,async()=>++attempts===1 ? gate.promise : {status:"queued",job_id:"new-job"});
+  const photo={photoId:"photo-a",version:2},pending=rig.api.analyze(photo);
+  const rejected=assert.rejects(pending,{name:"AbortError"});
+  rig.api.cancelAnalyses();assert.equal(rig.calls[0].signal.aborted,true);
+  await rig.api.analyze(photo);
+  gate.resolve({status:"queued",job_id:"old-job"});await rejected;
+  assert.deepEqual(rig.analysis.map(event=>event.analysis.job_id),["new-job"]);
+  assert.equal(rig.timers.length,1,"늦은 접수는 조회를 다시 예약하지 않는다");
+});
+
+test("진행 중 분석 GET 중단은 늦은 완료 알림과 사진 확인·다음 조회를 막는다",async t=>{
+  const gate=deferred(),rig=fixture(t,async path=>path==="/analysis-jobs"
+    ? {status:"queued",job_id:"job-a"} : gate.promise);
+  await rig.api.analyze({photoId:"photo-a",version:2});
+  const pending=rig.timers[0](),request=rig.calls.at(-1);
+  rig.api.cancelAnalyses();assert.equal(request.signal.aborted,true);
+  gate.resolve({status:"succeeded",photo_id:"photo-a"});await pending;
+  assert.deepEqual(rig.analysis.map(event=>event.analysis.status),["queued"]);
+  assert.equal(rig.calls.length,2);assert.equal(rig.timers.length,1);
+});
+
+test("외부 취소 신호는 해당 사진 분석만 중단하고 다른 사진의 반복은 유지한다",async t=>{
+  const signal=new AbortController(),gate=deferred();
+  const rig=fixture(t,async(path,options)=>path==="/analysis-jobs"
+    ? {status:"queued",job_id:options.body.photo_id}
+    : path==="/analysis-jobs/photo-a" ? gate.promise : {status:"failed"});
+  await rig.api.analyze({photoId:"photo-a",version:2},{signal:signal.signal});
+  await rig.api.analyze({photoId:"photo-b",version:1});
+  const pending=rig.timers[0](),request=rig.calls.at(-1);
+  signal.abort();assert.equal(request.signal.aborted,true);
+  gate.resolve({status:"running"});await pending;await rig.timers[1]();
+  assert.deepEqual(rig.analysis.map(event=>[event.photo.photoId,event.analysis.status]),
+    [["photo-a","queued"],["photo-b","queued"],["photo-b","failed"]]);
+  const before=rig.calls.length;
+  await assert.rejects(rig.api.analyze({photoId:"photo-a",version:2},{signal:signal.signal}),{name:"AbortError"});
+  assert.equal(rig.calls.length,before);
+});
+
+test("전체 초기화는 외부 신호를 받은 분석 POST도 취소한다",async t=>{
+  const signal=new AbortController(),gate=deferred(),rig=fixture(t,()=>gate.promise);
+  const pending=rig.api.analyze({photoId:"photo-a",version:2},{signal:signal.signal});
+  const rejected=assert.rejects(pending,{name:"AbortError"});
+  rig.api.reset();assert.equal(rig.calls[0].signal.aborted,true);assert.equal(signal.signal.aborted,false);
+  gate.resolve({status:"queued",job_id:"old-job"});await rejected;
+  assert.deepEqual(rig.analysis,[]);assert.deepEqual(rig.timers,[]);
 });
 
 test("공유 목록은 CCTV별 페이지를 읽고 다른 CCTV 응답을 거절한다",async t=>{
@@ -260,4 +330,46 @@ test("공유 사진 수동 판단은 인증한 동일 버전 바이트를 해시
   assert.equal(review.getState(conflict,road).enabled,false);assert.match(review.getState(conflict,road).message,/사진 근거를 확인하지 못/);
   await api.fetchEvidence("https://example.test/dev/old.jpg",{cache:"no-store"});assert.equal(staticCalls.length,1);
   await assert.rejects(api.fetchEvidence("/api/v1/photos/photo-a/content"),/버전/);
+});
+
+function segmentationRig(t,{analysis=null,captureItem=null,version=1,previewError=null}={}){
+  const calls=[],preview={schema:"firelane.segmentation-preview.v1"};
+  const photo={shared:true,dataset:"simulation",photoId:"photo-seg",version:1,roadId:"road-a",analysis,captureItem};
+  const api=createCctvPhotoApi({dataset:"simulation",request:async(path,options)=>{
+    calls.push({path,...options});
+    if(path==="/photos/photo-seg")return record({photo_id:"photo-seg",source_kind:"simulation",version});
+    if(path==="/roads/status")return {items:[{road_segment_id:"road-a",analysis_result_id:"result-road"}]};
+    if(path.startsWith("/analysis-results/")){if(previewError)throw previewError;return preview;}
+    throw new Error(`unexpected ${path}`);
+  }});t.after(()=>api.destroy());return {api,photo,calls,preview};
+}
+test("SegFormer는 현재 도로 결과 ID로 조회하며 사진 버전을 먼저 검사한다",async t=>{
+  const {api,photo,calls,preview}=segmentationRig(t);
+  assert.equal(await api.fetchSegmentation(photo),preview);
+  assert.deepEqual(calls.map(c=>c.path),["/photos/photo-seg","/roads/status","/analysis-results/result-road/segmentation"]);
+  assert.deepEqual(calls[1].query,{road_segment_id:"road-a",vehicle_profile_id:"vehicle-midsize-pumper-team-v1"});
+});
+for(const status of ["succeeded","failed"])test(`SegFormer ${status} 결과는 도로 게시 여부와 관계없이 해당 결과를 조회한다`,async t=>{
+  const {api,photo,calls}=segmentationRig(t,{analysis:{status,photo_id:"photo-seg",result:{analysis_result_id:"result-own"}}});
+  await api.fetchSegmentation(photo);assert.deepEqual(calls.map(c=>c.path),["/photos/photo-seg","/analysis-results/result-own/segmentation"]);
+});
+test("촬영 회차의 결과 ID를 사용하고 결과 없는 회차는 다른 도로 결과로 대체하지 않는다",async t=>{
+  const a=segmentationRig(t,{captureItem:{analysis_result_id:"result-capture"}});
+  await a.api.fetchSegmentation(a.photo);assert.equal(a.calls.at(-1).path,"/analysis-results/result-capture/segmentation");
+  const b=segmentationRig(t,{captureItem:{analysis_status:"pending"}});
+  await assert.rejects(b.api.fetchSegmentation(b.photo),/아직 없습니다/);assert.equal(b.calls.length,1);
+});
+test("real 사진은 API 요청 없이 거절한다",async t=>{
+  const {api,photo,calls}=segmentationRig(t);await assert.rejects(api.fetchSegmentation({...photo,dataset:"real"}),/simulation/);assert.equal(calls.length,0);
+});
+test("교체된 사진과 이전 입력 결과는 분석 그림을 조회하지 않는다",async t=>{
+  const a=segmentationRig(t,{version:2});await assert.rejects(a.api.fetchSegmentation(a.photo),/변경/);assert.equal(a.calls.length,1);
+  const b=segmentationRig(t,{analysis:{status:"succeeded",is_current:false,result:{analysis_result_id:"old"}}});
+  await assert.rejects(b.api.fetchSegmentation(b.photo),/이전 입력/);assert.equal(b.calls.length,1);
+});
+test("그림 없는 404는 원본 유지 안내로 전달하며 인증 오류는 숨기지 않는다",async t=>{
+  const a=segmentationRig(t,{previewError:new ApiError({status:404,code:"not_found",message:"none"})});
+  await assert.rejects(a.api.fetchSegmentation(a.photo),/저장된 SegFormer 그림이 없습니다/);
+  const error=new ApiError({status:403,code:"forbidden",message:"권한 없음"});
+  const b=segmentationRig(t,{previewError:error});await assert.rejects(b.api.fetchSegmentation(b.photo),e=>e===error);
 });

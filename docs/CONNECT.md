@@ -6,6 +6,8 @@
 
 2026-10-28 사용자 설명에 따른 **시나리오 저장 → simulation GIS 안전 경로 검증**의 연결 기준은 [§5.2](#simulation-scenario-flow)에 모은다. #370의 일정·담당 안에서 기존 기능을 연결하며 현재 구현과 구현 예정 항목을 구분한다. 이번 개정은 문서 보완이며 기능 구현·배포·통합 검증 완료가 아니다(DECISIONS §375).
 
+2026-10-29 도착지 선택 후 현재 3D 장면을 반복 촬영하는 연결 초안은 [§5.3](#destination-capture-flow)을 따른다. 저장 결과 조회와 새 촬영을 구분하며, 팀 전달용 요약은 [촬영 대상 API 연결안](../outputs/촬영대상_API_연결안.md)이다.
+
 ## 1. 주소
 
 | 대상 | 주소 | 비고 |
@@ -81,11 +83,13 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | `POST /route-queries` → 202 · `GET /route-queries/{id}` | 있음. 저장소 독립 경로 계산까지 로컬 DB에서 확인(DECISIONS §336) | 지혜 | 화면 |
 | `POST /photos` · `GET /photos?camera_id=` · `GET /photos/{id}` · `GET /photos/{id}/content` · `PUT /photos/{id}` | dev 반영(#352, DECISIONS §346). #335 구현 기반에 3D simulation 입력을 더함. **3D 사진은 camera_id(GIS cctv_site_id)·scenario_id·scene_version·experiment_manifest 필수**, 데이터셋은 source_kind와 일치 | 재웅(뼈대) · 가연(분석 쪽) · 지혜(조회 쪽) | 3D(등록), 화면(CCTV별 조회) |
 | `POST /analysis-jobs` · `GET /analysis-jobs/{id}` | dev 반영(#352에 #328 구현 통합). 결과는 `GET /roads/status`에 게시. #335의 `/photos/{id}/analyze`·`/photo-road-widths`는 쓰지 않는다 | 가연(통합 분석·건너뛴 등록 검사 확인) | 3D(이미 호출), 화면(PR #335의 공통 API 연결) |
-| `POST /scenarios` · `GET /scenarios` · `GET /scenarios/{id}/content` · `GET /scenarios/{id}/thumbnail` | 2026-10-29 part/3d에 장면 저장·미리보기 보관함 구현. simulation만 허용하며 공통 토큰·멱등 키 사용. 신규 migration `f6a7b8c9d0e1`와 팀 서버 배포 검토 필요. GIS 시나리오 선택·가상 CCTV 등록·일괄 촬영·삭제는 별도 | 진욱(장면 저장·화면) · 재웅(공통 서버·DB 적용 검토) | 3D |
+| `POST /scenarios` · `GET /scenarios` · `GET /scenarios/{id}/content` · `GET /scenarios/{id}/thumbnail` | 2026-10-29 part/3d에 장면 저장·미리보기 보관함 구현. simulation만 허용하며 공통 토큰·멱등 키 사용. `f6a7b8c9d0e1`을 포함한 현재 최종 head `bf8dfba43a6e`의 운영 DB 적용·팀 서버 배포 검토 필요(적용 순서는 infra/api/README). GIS 시나리오 선택·가상 CCTV 등록·일괄 촬영·삭제는 별도 | 진욱(장면 저장·화면) · 재웅(공통 서버·DB 적용 검토) | 3D |
+| `GET /analysis-results/{analysis_result_id}/segmentation` | 로컬 구현(DECISIONS §382·§383-1). 차량 분석·시나리오 이력 통합 a7b8c9d0e1f2 → 그림 저장 7c2d91e4a6b8 순서이며 dev·서버 반영 전. 결과 ID는 `GET /roads/status`의 `analysis_result_id` 또는 작업 조회의 `result.analysis_result_id`. 응답은 `firelane.segmentation-preview.v1` 그대로라 `web/js/segmentation-preview.js`로 푼다. real·simulation 모두 저장하며 real에서 숨기는 것은 화면 몫 | 재웅 | 화면(simulation 표시 가연, real 숨김 지혜) |
 | `PUT /control-sessions/{id}/selection` | 명세만. 발표까지 범위 밖(#262 종료) | 없음 | 없음 |
 | `POST /roads/{id}/manual-judgments` | 명세만. 발표까지는 탭 임시 판단·선택 사유 기록(#344), 서버 판단 저장은 후속 | 지혜 | 화면 |
 | `POST /client-events` | 명세만. 발표까지 범위 밖(#264 종료) | 없음 | 없음 |
 | `POST /api/scene3d/capture-requests` → 201 · `GET …?status=pending` · `PATCH …/{id}` | 있음(`tools/serve.py --scene3d`, #347 재웅 몫, 메모리 저장). GIS가 `{camera_id, road_segment_id, requested_by, client_run_id}`를 넣으면 3D가 목록을 보고 찍은 뒤 `{status:"done", photo_path}`로 보고. 30초 안에 보고가 없으면 `expired`. 공통 API(/api/v1)가 아니라 이 PC의 serve.py 주소이며 로컬 선택 구성의 nginx가 8080에서 8011로 넘긴다 | 재웅 | 지혜(넣기), 진욱(보기·완료) |
+| `POST /api/v1/capture-requests` · `GET` 목록/단건 · `PUT …/{id}` | 로컬 구현(DECISIONS §383, 09 §2.2). 그림 저장 7c2d91e4a6b8 → 촬영 요청 bf8dfba43a6e 순서이며 dev·서버 반영 전. simulation 도착지의 대상 CCTV 한 회차를 접수하고 지정 3D 탭이 방향별 촬영·등록·분석을 보고한다. Compose 웹 8080과 EC2 팀 화면에서 쓰며 `tools/serve.py` 사진 API 중계로는 지나가지 않는다 | 재웅(서버 접점) | 지혜(접수·소비·취소), 진욱(촬영·보고), 가연(비교·재사용) |
 
 2026-10-26 3D_TEST의 3D 클라이언트는 촬영 시 카메라 자료의 `source_properties.cctv_site_id`를 조건 JSON의 `camera.cctv_site_id`에 고정하고, 사진 등록의 `metadata.camera_id`로 전달한다(DECISIONS §349). `source_feature_index`와 내부 지점 ID의 대응·GIS ID 형식·중복도 검사하며 GCTV 표시 번호로 ID를 만들어내지 않는다. 촬영 후 다른 등록 GCTV를 선택해도 촬영 사진의 ID를 유지한다. GIS ID가 없는 사용자 설치 CCTV는 로컬 촬영을 유지하되 `등록 GCTV만 공통 API로 보낼 수 있음`을 표시하고 공통 등록을 막는다. GIS ID가 기록되지 않은 이전 촬영분은 다시 촬영해야 한다.
 
@@ -206,7 +210,26 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 
 **검증 범위.** 정답 폭 자동 계산은 배치 기록을 쓰는 직선 도로 한 구간·서로 겹치지 않는 사각형 장애물·CCTV 가시 범위로 제한한다. 곡선·교차로로 넓히지 않는다. 빈 도로는 진단이고 장애물 배치의 폭 KPI와 구분한다. 경로는 배치 3 × 차량 2 × 출발·도착 3쌍의 18회이며, 저장 한 번의 첫 사진 전송부터 GIS 마지막 결과·경로 표시까지와 사진별 시간을 기록한다. 정답 계산·일괄 저장·전체 통합은 아직 완료하지 않았다. 세부 수용조건은 [PRD §5.5](PRD.md#55-확정-kpi)와 [07 검증 계획](../outputs/07_검증계획서.md)을 따른다.
 
-**남겨 둔 초안 항목.** 재웅은 진욱·지혜와 11/2~11/3에 API 경로·요청/응답 예시, 시나리오/가상 CCTV ID 형식, 목록의 위경도·방향·연결 도로·표시 이름, 오류와 재전송 간격을 [09](../outputs/09_API명세서.md#simulation-scenario-contract)에 정리한다. 이번 문서 보완에서 해당 값을 임의로 확정하지 않는다. 미정 연결 값은 §6의 기존 원칙으로 가정을 기록하고, 새 서비스·인프라·기능 목록을 추가하지 않는다. 일정·담당의 상세 표는 #370을 유지한다.
+**남겨 둔 초안 항목.** 재웅은 진욱·지혜와 11/2~11/3에 시나리오·가상 CCTV 관리 API 경로·요청/응답 예시, ID 형식, 목록의 위경도·방향·연결 도로·표시 이름, 오류와 재전송 간격을 [09 §2.1](../outputs/09_API명세서.md#simulation-scenario-contract)에 정리한다. 이 값과 별도로 도착지 촬영 요청의 주소·필드는 §5.3과 09 §2.2에 초안으로 적었다. 미정 연결 값은 §6의 기존 원칙으로 가정을 기록하고, 새 서비스·인프라를 추가하지 않는다. 일정·담당의 상세 표는 #370을 유지한다.
+
+<a id="destination-capture-flow"></a>
+
+### 5.3 도착지 촬영 대상 요청
+
+2026-10-29 사용자 요청(DECISIONS §383). 같은 날 공통 API에 서버 접점을 구현했으며 **dev·EC2 반영 전이라 팀 서버에서는 아직 호출할 수 없다.** 그 전에는 09 §2.2의 예시 JSON으로 화면을 먼저 만든다. [전달용 요약](../outputs/촬영대상_API_연결안.md)과 [09 §2.2](../outputs/09_API명세서.md#destination-capture-contract)를 함께 사용한다. simulation의 활성 시나리오 하나와 촬영 담당 3D 탭 하나로 첫 회차를 확인하며 시나리오 목록·저장 API는 §5.2의 별도 연결이다.
+
+| 담당 | 기존 기능에 연결할 부분 |
+| --- | --- |
+| 지혜 | 도착지 직선거리 반경 150m 안 CCTV 지점을 골라 `POST /api/v1/capture-requests`. 새 `context_id`에 현재 시나리오·차량·지정 탭을 연결하고 진행·사진·결과 조회, 도로색·경로 갱신과 취소 처리 |
+| 진욱 | 지정 탭·시나리오의 대기 요청을 조회·확보하고 기존 CCTV→방향→도로 매핑으로 촬영. 기존 `/photos` 등록 뒤 사진 ID를 먼저 보고하고 분석 흐름의 진행·완료·실패를 방향별 보고 |
+| 재웅 | 09 §2.2의 접수·목록·단건·갱신 API, 인증·버전·요청 상태·만료 처리(로컬 구현). 진욱·지혜와 탭 ID 전달 방식과 수령·처리 제한시간(기본값 120초·600초) 확정 |
+| 가연 | 새 사진의 내용·조건을 비교해 유효한 성공 결과만 재사용. 변경·비교 불가면 분석하고 실패와 재사용 출처를 보고 |
+
+GIS가 15초 **시험 간격**으로 새 회차를 요청하되 이전 회차가 진행 중이면 건너뛴다. 이 간격은 분석·경로 표시 완료시간 보장이 아니다. 사진 등록 뒤 분석 전에도 사진창을 갱신하며, 내용이 같아도 최신 촬영 시각과 실제 분석 시각·원본 분석 사진을 구분한다. 파일 저장 중복 제거를 새로 구현하는 범위는 아니다.
+
+도착지·시나리오·차량·모드·분석 설정·촬영 탭 변경 또는 종료 때 기존 타이머와 요청을 취소한다. 늦은 결과는 현재 화면에 적용하지 않으며 이미 접수한 분석의 즉시 중단을 약속하지 않는다. 현 `/roads/status`에는 시나리오별 조회가 없어 전체 최신값을 그대로 소비하지 않고 현재 `context_id`의 결과·출처와 일치하는 도로 상태만 적용해야 한다. 미수신·분석 실패는 미확인과 사유로 표시한다.
+
+관련 기존 이슈는 [#347](https://github.com/woongtopia/fire-lane/issues/347)과 [#370](https://github.com/woongtopia/fire-lane/issues/370)이다. 원격 #347 본문은 로컬 serve.py 전달을 설명한다. 이 연결의 진행은 #347에 남긴다. 첫 확인은 촬영→분석→경로 한 회차, 무변화 사진 표시, 장애물 변경 뒤 우회/경로 없음, 도착지 변경 뒤 이전 결과 제외다.
 
 ## 6. 막혔을 때 쓰는 기본값
 
@@ -228,6 +251,7 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 | 추천 경로 | GIS 안전 경로(초록 1·노랑 2·회색 5, 빨강 제외). KPI 기대 경로도 같은 엔진·정책. GIS 기본 선택 변경은 아직 할 일 |
 | 경로 개수 | 2개(원래·우회). 필요하면 1개로 줄인다 |
 | 응답을 기다리는 시간 | 분석 요청 뒤 조회는 2초 간격, 최대 60초. 넘으면 실패 사유를 화면에 적는다 |
+| 촬영 요청 회차 | simulation만. 3D는 만든 뒤 120초 안에 수령하고 수령 뒤 600초 안에 끝낸다(`expires_at`). 탭 ID 전달 방식 합의 전에는 GIS·3D에 같은 고정값(예: `tab-demo-1`)을 넣는다. 3D 자동 촬영 사진의 `Idempotency-Key`는 회차 ID와 방향 ID로 만들어 같은 방향이 두 번 등록되지 않게 한다(09 §2.2, DECISIONS §383) |
 
 ## 7. 붙여넣기용 프롬프트
 

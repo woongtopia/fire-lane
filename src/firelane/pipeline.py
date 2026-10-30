@@ -78,7 +78,8 @@ def matches(path: Path, decl: Path) -> bool:
 
 P = PROCESSED
 # Registered manual input is a source, not a missing upstream generation step.
-EXTERNAL_INPUTS = (RAW, FIELD / "apartment_candidate_centerlines.json",
+# 원천 기준일·출처를 관리하는 대장은 파이프라인이 생성하지 않는 입력이다.
+EXTERNAL_INPUTS = (RAW, ROOT / "sources.yaml", FIELD / "apartment_candidate_centerlines.json",
                    FIELD / "width_measurements.csv",
                    # 관리카드 차량별 등록 제원. 사람이 옮겨 적은 field 자료(DECISIONS §330)
                    FIELD / "fire_vehicle_cards_dongbu_20261006.csv")
@@ -159,7 +160,7 @@ STEPS = [
                 FIELD / "apartment_candidate_centerlines.json",
                 # ★ 관리카드 차량별 등록 제원. 사람이 옮겨 적은 field 자료라
                 #   재생성하지 않고 그대로 web/data 로 낸다(DECISIONS §330).
-                FIELD / "fire_vehicle_cards_dongbu_20261006.csv", RAW),
+                FIELD / "fire_vehicle_cards_dongbu_20261006.csv", ROOT / "sources.yaml", RAW),
          # ★ web/data/_manifest.json 은 publish 가 마지막에 쓰는 계보다.
          #   종전에는 tools/web_manifest.py 를 사람이 따로 돌려야 했고
          #   아무도 안 돌렸다(2026-08-22 CI 가 처음 잡음).
@@ -171,7 +172,7 @@ STEPS = [
                  WEB / "cctv.geojson", WEB / "poi.geojson",
                  WEB / "streetlights.geojson", WEB / "lightpoles.geojson",
                  WEB / "vehicle_spec.json", WEB / "route_vehicle.json",
-                 WEB / "fleet_vehicles.json",
+                 WEB / "fleet_vehicles.json", WEB / "building_info.json",
                  WEB / "apartment_candidates.json", WEB / "apartment_ortho"),
          # ★ view.json 은 terrain·ortho 가 구운 범위를 넣어둔 것을 읽어
          #   보존하고 다시 쓴다. writes 가 아니라 mutates 다.

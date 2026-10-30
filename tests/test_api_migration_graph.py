@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import re
+import warnings
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -25,7 +26,14 @@ SCHEMAS = ("real", "simulation", "firelane_meta")
 ANALYSIS = "e5f6a7b8c9d0"
 SCENARIO = "f6a7b8c9d0e1"
 MERGE = "a7b8c9d0e1f2"
+SEGMENTATION = "7c2d91e4a6b8"
+CAPTURE = "bf8dfba43a6e"
+PREVIEW = {"schema": "firelane.segmentation-preview.v1", "synthetic": "saved-preview"}
 BRANCH_TABLES = {ANALYSIS: "analysis_job_vehicle", SCENARIO: "scenario"}
+SNAPSHOT_TABLES = {
+    ANALYSIS: ("photo", "analysis_job", "analysis_job_vehicle", "analysis_result"),
+    SCENARIO: ("storage_object", "scenario"),
+}
 
 
 def scripts():
@@ -33,12 +41,28 @@ def scripts():
 
 
 def test_migration_history_has_one_head_without_rewriting_published_branches():
-    history = scripts()
-    assert len(history.get_heads()) == 1
+    # 중복 revision은 Alembic의 경고로 끝날 수 있으므로 실패로 올린다.
+    # 파일별 upgrade() 직접 실행으로는 검사할 수 없는 실제 이력 그래프다.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        history = scripts()
+        assert history.get_heads() == [CAPTURE]
+        revisions = list(history.walk_revisions())
+    assert len({item.revision for item in revisions}) == len(revisions)
     assert set(history.get_revision(MERGE).down_revision) == {ANALYSIS, SCENARIO}
     for branch in (ANALYSIS, SCENARIO):
         assert history.get_revision(branch).down_revision == "d4e5f6a7b8c9"
-    assert MERGE in {item.revision for item in history.walk_revisions()}
+    assert history.get_revision(SEGMENTATION).down_revision == MERGE
+    assert history.get_revision(CAPTURE).down_revision == SEGMENTATION
+
+
+@pytest.mark.parametrize("current", [ANALYSIS, SCENARIO, MERGE])
+def test_upgrade_plan_reaches_capture_after_segmentation_and_merge(current):
+    history = scripts()
+    planned = [step.revision.revision for step in history._upgrade_revs("head", (current,))]
+    assert planned[-2:] == [SEGMENTATION, CAPTURE]
+    if current != MERGE:
+        assert planned.index(MERGE) < planned.index(SEGMENTATION)
 
 
 @pytest.fixture
@@ -115,6 +139,12 @@ def seed_analysis(connection, schema):
            vehicle_profile_id="vehicle", input_sequence=7, publish_base_version=3, status="queued")
     insert(connection, schema, "analysis_job_vehicle", analysis_job_id="job",
            vehicle_profile_id="vehicle", input_sequence=7, publish_base_version=3)
+    columns = {column["name"] for column in sa.inspect(connection).get_columns("analysis_result", schema=schema)}
+    preview = {"segmentation_preview": PREVIEW} if "segmentation_preview" in columns else {}
+    insert(connection, schema, "analysis_result", id="result", analysis_job_id="job", photo_id="photo",
+           config_id="cfg-segformer-b0-corridor-v1", vehicle_profile_id="vehicle", status="failed",
+           publication_status="history_only", passage_deduction_state="unresolved",
+           vehicle_width_state="unresolved", reason_code="synthetic_failure", finished_at=now, **preview)
 
 
 def seed_scenario(connection, schema):
@@ -141,10 +171,10 @@ def seed(engine, branches):
 def snapshot(engine, branches):
     with engine.connect() as connection:
         return {
-            (schema, branch): connection.exec_driver_sql(
-                f"SELECT to_jsonb(t) FROM {schema}.{BRANCH_TABLES[branch]} AS t"
+            (schema, table): connection.exec_driver_sql(
+                f"SELECT to_jsonb(t) - 'segmentation_preview' FROM {schema}.{table} AS t"
             ).all()
-            for schema in ("real", "simulation") for branch in branches
+            for schema in ("real", "simulation") for branch in branches for table in SNAPSHOT_TABLES[branch]
         }
 
 
@@ -168,14 +198,16 @@ def assert_permissions_and_constraints(engine):
             assert not any(item["column_names"] == ["analysis_job_id"] for item in constraints)
 
 
-@pytest.mark.parametrize("initial", [(), (ANALYSIS,), (SCENARIO,), (ANALYSIS, SCENARIO)],
-                         ids=["fresh", "analysis-only", "scenario-only", "both-heads"])
+@pytest.mark.parametrize("initial", [(), (ANALYSIS,), (SCENARIO,), (ANALYSIS, SCENARIO),
+                                      (MERGE,), (SEGMENTATION,)],
+                         ids=["fresh", "analysis-only", "scenario-only", "both-heads", "merged", "segmentation"])
 def test_upgrade_to_one_head_preserves_both_branches_and_runtime_permissions(migration_database, initial):
     engine = migration_database
-    for branch in initial:
-        upgrade(engine, branch)
-    seed(engine, initial)
-    before = snapshot(engine, initial)
+    for revision in initial:
+        upgrade(engine, revision)
+    branches = set(BRANCH_TABLES) if any(rev in (MERGE, SEGMENTATION) for rev in initial) else set(initial)
+    seed(engine, branches)
+    before = snapshot(engine, branches)
     if initial:
         with engine.connect() as connection:
             assert set(connection.exec_driver_sql(
@@ -186,9 +218,16 @@ def test_upgrade_to_one_head_preserves_both_branches_and_runtime_permissions(mig
     with engine.connect() as connection:
         assert connection.exec_driver_sql(
             "SELECT version_num FROM firelane_meta.alembic_version"
-        ).scalars().all() == [scripts().get_current_head()]
-    assert snapshot(engine, initial) == before
-    seed(engine, set(BRANCH_TABLES) - set(initial))
+        ).scalars().all() == [CAPTURE]
+        for schema in ("real", "simulation"):
+            assert sa.inspect(connection).has_table("capture_request", schema=schema)
+            if ANALYSIS in branches:
+                expected = PREVIEW if SEGMENTATION in initial else None
+                assert connection.exec_driver_sql(
+                    f"SELECT segmentation_preview FROM {schema}.analysis_result WHERE id = 'result'"
+                ).scalar_one() == expected
+    assert snapshot(engine, branches) == before
+    seed(engine, set(BRANCH_TABLES) - branches)
     saved = snapshot(engine, BRANCH_TABLES)
     assert all(len(rows) == 1 for rows in saved.values())
     assert_permissions_and_constraints(engine)

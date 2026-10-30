@@ -29,6 +29,32 @@ export function decodeEvidence(payload,photoUrl,hash){
   return {decoded:d,blocked,observation:o};
 }
 
+const sha256Hex=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),
+  n=>n.toString(16).padStart(2,"0")).join("");
+
+/** 공유 서버가 저장한 SegFormer 분할 결과를 같은 사진 위에만 그린다(해시·크기 불일치는 중단). */
+export async function renderSegmentationOverlay(sourceUrl,preview){
+  const original=await fetch(sourceUrl,{cache:"no-store",signal:AbortSignal.timeout(20000)});
+  if(!original.ok) throw new Error("원본 사진을 불러오지 못했습니다.");
+  const bytes=await original.arrayBuffer();
+  const d=decodeSegmentationPreview(preview);
+  if(d.source.sha256!==await sha256Hex(bytes)) throw new Error("분할 결과가 이 사진의 것이 아닙니다(사진 해시 불일치).");
+  const bitmap=await createImageBitmap(new Blob([bytes]));
+  try {
+    if(bitmap.width!==d.source.width || bitmap.height!==d.source.height) throw new Error("원본 사진 방향·크기가 다릅니다.");
+    const canvas=document.createElement("canvas");
+    canvas.width=d.width; canvas.height=d.height;
+    const ctx=canvas.getContext("2d"); ctx.drawImage(bitmap,0,0,d.width,d.height);
+    const overlay=document.createElement("canvas"); overlay.width=d.width; overlay.height=d.height;
+    const oc=overlay.getContext("2d"), pixels=oc.createImageData(d.width,d.height);
+    for(let i=0;i<d.labels.length;i++) pixels.data.set([...CITYSCAPES_CLASSES[d.labels[i]].color,130],i*4);
+    oc.putImageData(pixels,0,0); ctx.drawImage(overlay,0,0);
+    const present=CITYSCAPES_CLASSES.filter(c=>d.counts[c.id]>0);
+    return {url:canvas.toDataURL("image/png"),
+      caption:"SegFormer B0 의미분류(서버 분석 저장본) · 원본 위 51% 색상 표시. 범례: 보라=차도, 분홍=보도, 파랑=차량, 회색=건물·벽. 분류: "+present.map(c=>c.label).join("·")};
+  } finally {bitmap.close();}
+}
+
 export async function renderPhotoEvidence(photoUrl,sourceUrl,mode){
   const options={cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(20000)};
   const list=await fetch("/api/road-widths",options);

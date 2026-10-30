@@ -135,15 +135,21 @@ def load_camera_ids(path: Path) -> frozenset[str]:
     return frozenset(ids)
 
 
-def _validate_camera(request: Request, camera_id: str | None) -> None:
-    if camera_id is None:
-        return
+def registered_camera_ids(request: Request) -> frozenset[str]:
+    """앱에 연결한 CCTV 대장의 ID. 없으면 개발 저장소의 대장을 읽는다. 촬영 요청도 이 목록을 쓴다."""
     ids = getattr(request.app.state, "photo_camera_ids", None)
     if ids is None:
         try:
             ids = load_camera_ids(Path(__file__).resolve().parents[3] / "web/data/cctv.geojson")
         except (OSError, ValueError, KeyError, TypeError):
             raise ApiError("dependency_unavailable", "CCTV 위치 대장을 읽을 수 없습니다.") from None
+    return ids
+
+
+def _validate_camera(request: Request, camera_id: str | None) -> None:
+    if camera_id is None:
+        return
+    ids = registered_camera_ids(request)
     if camera_id not in ids:
         raise ApiError("invalid_input", "등록된 CCTV 위치를 선택해 주세요.",
                        fields={"metadata.camera_id": "CCTV 대장에 없는 ID입니다."})

@@ -188,6 +188,7 @@ RULES: list[tuple[str, str, str]] = [
     # ★ enforcement 가 safety 에서 여기로 옮겨왔다.
     #   폴더 = 제공기관 원칙. 불법주정차 단속은 광주 동구가 제공한다.
     (r"동구_가로등현황_(\d{8})\.csv$",              "gjcity", "gjcity_streetlight_dongu_{0}.csv"),
+    (r"동구_원룸및오피스텔현황_(\d{8})\.csv$",     "gjcity", "gjcity_room_inventory_jngj-donggu_{0}.csv"),
     # ★ 2026-08-23. `단속현황` 을 선택으로 바꿨다. 제공기관이 2025-02-26 판부터
     #   그 말을 뺐다 — `동구_불법 주정차_20250226.csv`. 규칙이 안 잡아서
     #   landing 에 2.9MB 가 편입 안 된 채 남아 있었고, 획득 게이트를 만들고
@@ -371,7 +372,7 @@ def main():
     #   한 번 정리한 `safety_kfs_pumptruck_20251224.hwp` 를 다시 넣으면
     #   "규칙에 없는 파일" 로 떨어졌다 — 위 주석이 약속한 왕복 멱등이
     #   hwp·pdf 에 대해 거짓이었다.
-    EXT = "zip|csv|tif|xml|hwpx?|pdf|ngi|nda|geojson"
+    EXT = "zip|csv|tif|xml|hwpx?|pdf|ngi|nda|geojson|json"
     # ★ RULES 는 모듈 전역이다. main() 안에서 append 하면 같은 프로세스에서
     #   두 번 부를 때 규칙이 중복 누적된다. 지역 사본에 붙인다.
     # ★ 2026-09-03. `[a-z0-9_]` 에 하이픈이 없어 스코프 별칭을 못 받았다.
