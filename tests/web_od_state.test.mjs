@@ -470,7 +470,7 @@ test("공유 API 경로는 선택 차량 전폭을 쓰고 후보 전환·차종 
   t.mock.method(globalThis,"fetch",async url=>({ok:true,json:async()=>String(url).includes("profiles")
     ? {profiles:[{id:"wide",width:2410},{id:"narrow",width:1995}]} : {turn_radius_verified:false}}));
   const profile={id:"vehicle-midsize-pumper-team-v1",name:"서버 중형펌프차",input_width_m:2.5};
-  // 서버 중형 판정과 GIS 선택 전폭은 별개다(DECISIONS §386). 도로·원본 차량 ID가 맞는 합성 게시 근거를 쓴다.
+  // 서버 중형 판정과 GIS 선택 전폭은 별개다(DECISIONS §391). 도로·원본 차량 ID가 맞는 합성 게시 근거를 쓴다.
   const statuses=new Map([
     ["short-yellow",{ai_color:"red",raw_free_width_m:2.61,free_width_m:2.31}],
     ["long-green",{ai_color:"green",raw_free_width_m:4.3,free_width_m:4}],

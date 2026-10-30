@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAnalysisRun, normalizeAnalysisApiBase } from "./analysis-api.js";
+import { createAnalysisRun, createPhotoRegistration, normalizeAnalysisApiBase } from "./analysis-api.js";
 
 const CAMERA_ID = "CCTV-" + "1".repeat(32);
 const input = () => ({ blob: new Blob(["synthetic-png-request-fixture"], { type: "image/png" }), filename: "GCTV3-1_0001.png",
@@ -18,7 +18,7 @@ const makeResult = (overrides = {}) => ({ analysis_result_id: "result-a", status
 const makeRoad = (overrides = {}) => ({ road_segment_id: "DM-example", vehicle_profile_id: "vehicle-a", version: 7,
   analysis_result_id: "result-a", ai_color: "red", effective_passability: "impassable", manual_judgment: null,
   ...overrides });
-function harness({ source = input(), token = "private-test-token", handlers = {}, ...options } = {}) {
+function harness({ source = input(), token = "private-test-token", handlers = {}, createRun = createAnalysisRun, ...options } = {}) {
   const calls = [], changes = []; let sequence = 0, run;
   const defaults = {
     photos: () => response({ photo_id: "photo-a", ...source.metadata, storage_status: "available" }, 201),
@@ -28,7 +28,7 @@ function harness({ source = input(), token = "private-test-token", handlers = {}
       status: "succeeded", reason_code: null, result: makeResult() }),
     road: () => response({ items: [makeRoad()], next_cursor: null }),
   };
-  run = createAnalysisRun({ input: source, apiBase: "https://api.example.test", token,
+  run = createRun({ input: source, apiBase: "https://api.example.test", token,
     uuid: () => `uuid-${++sequence}`, pollIntervalMs: 0, maxPolls: 3, requestTimeoutMs: 1000,
     onChange: (value) => changes.push(value),
     fetcher: async (request, requestOptions) => {
@@ -117,6 +117,82 @@ test("lost photo response retries the identical serialized multipart bytes and i
   assert.equal(photos[0].headers.get("Idempotency-Key"), photos[1].headers.get("Idempotency-Key"));
   assert.equal(photos[0].headers.get("Content-Type"), photos[1].headers.get("Content-Type"));
   assert.equal(await photos[0].text(), await photos[1].text());
+});
+
+test("photo registration finishes with a photo ID without analysis or road requests", async () => {
+  const { run, calls, changes } = harness({ createRun: createPhotoRegistration });
+  const value = await run.start();
+  assert.deepEqual(calls.map(call => call.kind), ["photos"]);
+  assert.equal(value.status, "registered"); assert.equal(value.stage, "finished");
+  assert.equal(value.photo_id, "photo-a"); assert.equal(value.job_id, null);
+  assert.equal(value.busy, false); assert.equal(value.result, null); assert.equal(value.outcome, null);
+  assert.equal(value.road_status, null); assert.equal(value.publication_state, "unverified");
+  assert.ok(changes.some(state => state.photo_id === "photo-a"));
+  const request = calls[0].request;
+  assert.equal(request.headers.get("Authorization"), "Bearer private-test-token");
+  assert.equal(request.headers.get("X-Dataset-Id"), "simulation");
+  assert.ok(request.headers.get("Idempotency-Key"));
+  assert.deepEqual([...(await request.formData()).keys()], ["file", "metadata", "experiment_manifest"]);
+  await run.start(); await run.retry();
+  assert.equal(calls.length, 1, "finished registration cannot upload the photo again");
+});
+
+test("registration-only retry keeps the captured image, multipart bytes and key after a lost reply", async () => {
+  const source = input(); let attempts = 0;
+  const { run, calls } = harness({ createRun: createPhotoRegistration, source, handlers: { photos: () => {
+    if (++attempts === 1) throw new Error("photo response lost");
+    return response({ photo_id: "photo-a", ...input().metadata, storage_status: "available" }, 201);
+  } } });
+  assert.equal((await run.start()).error.code, "connection_failed");
+  source.metadata.camera_id = "CCTV-" + "2".repeat(32);
+  source.manifest.expected_result.outcome = "changed";
+  source.blob = new Blob(["changed image"], { type: "image/png" });
+  const value = await run.retry({ token: "replacement-test-token" });
+  assert.equal(value.status, "registered"); assert.equal(value.photo_id, "photo-a");
+  assert.deepEqual(calls.map(call => call.kind), ["photos", "photos"]);
+  const [first, second] = calls.map(call => call.request);
+  assert.equal(first.headers.get("Idempotency-Key"), second.headers.get("Idempotency-Key"));
+  assert.equal(first.headers.get("Content-Type"), second.headers.get("Content-Type"));
+  assert.equal(second.headers.get("Authorization"), "Bearer replacement-test-token");
+  assert.equal(await first.clone().text(), await second.clone().text());
+  const fields = await second.formData();
+  assert.equal(await fields.get("file").text(), "synthetic-png-request-fixture");
+  assert.equal(JSON.parse(fields.get("metadata")).camera_id, CAMERA_ID);
+  assert.equal(JSON.parse(await fields.get("experiment_manifest").text()).expected_result.outcome, "blocked");
+});
+
+test("registration-only preserves input and photo-response validation", async () => {
+  for (const change of [source => { source.metadata.camera_id = null; }, source => { source.manifest = null; },
+    source => { source.analysis.config_id = ""; }, source => { source.analysis.vehicle_profile_id = ""; }]) {
+    const source = input(); change(source);
+    assert.throws(() => harness({ createRun: createPhotoRegistration, source }), /촬영 조건/);
+  }
+  for (const patch of [{ camera_id: "CCTV-" + "2".repeat(32) }, { road_segment_id: "other-road" },
+    { scenario_id: "other-scene" }, { storage_status: "unavailable" }]) {
+    const { run, calls } = harness({ createRun: createPhotoRegistration, handlers: {
+      photos: () => response({ photo_id: "photo-a", ...input().metadata, storage_status: "available", ...patch }, 201),
+    } });
+    const value = await run.start();
+    assert.equal(value.status, "error"); assert.equal(value.error.code, "invalid_response");
+    assert.equal(value.photo_id, null); assert.deepEqual(calls.map(call => call.kind), ["photos"]);
+  }
+});
+
+test("registration-only stop and disposal ignore a late successful upload response", async () => {
+  for (const action of ["stop", "dispose"]) {
+    let resolvePhoto;
+    const { run, calls, changes } = harness({ createRun: createPhotoRegistration, handlers: {
+      photos: () => new Promise(resolve => { resolvePhoto = resolve; }),
+    } });
+    const pending = run.start();
+    assert.equal(run.snapshot().busy, true);
+    run[action](); const count = changes.length;
+    resolvePhoto(response({ photo_id: "late-photo", ...input().metadata, storage_status: "available" }, 201));
+    await pending;
+    assert.equal(run.snapshot().photo_id, null); assert.equal(run.snapshot().status, "stopped");
+    assert.equal(changes.length, count); assert.equal(calls.length, 1);
+    run.dispose(); await run.retry(); assert.equal(calls.length, 1);
+  }
 });
 
 test("caller mutations cannot change the captured registration body, manifest or analysis settings", async () => {

@@ -1,4 +1,10 @@
 /* 통합 화면: CCTV 목록 / 객체 도구 / 장면을 겹치지 않는 별도 영역으로 배치한다. */
+.automatic-capture-progress{position:absolute;z-index:20;left:16px;bottom:74px;max-width:calc(100% - 32px);padding:12px;border:1px solid #b5c9bf;border-radius:8px;background:#fffef8;box-shadow:0 3px 14px #263e3429}
+.automatic-capture-progress[hidden]{display:none}
+.automatic-capture-progress p{margin:0 0 8px;font-weight:600}
+.automatic-capture-progress>div{display:flex;flex-wrap:wrap;gap:6px}
+.automatic-capture-progress button{min-height:36px;padding:6px 10px}
+.automatic-capture-progress small{display:block;margin-top:8px;color:#536b60}
 body[data-screen="integrated"]{--page-header-height:62px}
 .header{height:var(--page-header-height);gap:14px}
 .brand,.test-badge{flex-shrink:0;white-space:nowrap}

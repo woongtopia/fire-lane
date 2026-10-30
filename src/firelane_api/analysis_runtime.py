@@ -47,6 +47,8 @@ class WidthEstimate:
     width_m: float | None
     ratio: float | None
     reason: str
+    # The checked firelane.segmentation-preview.v1 record the width came from (DECISIONS §382).
+    preview: dict | None = None
 
 
 class AnalysisRuntimeError(RuntimeError):
@@ -115,7 +117,7 @@ def analyze_photo(
             result = json.loads(encoded)
             road_width_service.validate_minimum_result(result, preview, reference_width_m)
             estimate = WidthEstimate(
-                result["status"], result["width_m"], result["ratio"], result["reason"],
+                result["status"], result["width_m"], result["ratio"], result["reason"], preview,
             )
             json.dumps(estimate.__dict__, allow_nan=False)
             return estimate
@@ -136,3 +138,25 @@ def analyze_photo(
         except Exception:
             if pending_error is None:
                 raise AnalysisRuntimeError("dependency_unavailable") from None
+
+
+def compare_frames(reference: bytes, current: bytes) -> dict[str, str]:
+    """Compare a camera's last successful photo with the new one (tools/frame_change.py).
+
+    Returns only the action ("reuse" or "measure") and a fixed code. Anything that
+    cannot be compared is measured again; it is never treated as "unchanged".
+    """
+    tools_path = str(TOOLS_DIR)
+    if tools_path not in sys.path:
+        sys.path.insert(0, tools_path)
+    try:
+        frame_change = importlib.import_module("frame_change")
+    except Exception:
+        return {"action": "measure", "code": "comparison_unavailable"}
+    try:
+        result = frame_change.compare_frames(reference, current)
+    except Exception:
+        return {"action": "measure", "code": "comparison_failed"}
+    if result.get("action") == "reuse" and result.get("status") in {"unchanged", "identical"}:
+        return {"action": "reuse", "code": result["code"]}
+    return {"action": "measure", "code": str(result.get("code") or "comparison_failed")}

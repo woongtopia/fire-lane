@@ -38,7 +38,7 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
     /* 판정별 구간 수(.vehicle-assessment-counts)와 사람 판단·미검증 안내 문단은
        2026-10-28 사용자 요청으로 뺐다(DECISIONS §365). 구간 수는 범례(#legend)가 센다. */
     // 차종 제원 로드가 #veh 내부를 다시 그려도 비교 패널을 보존한다.
-    // 자리는 #veh-assessment(출발·도착 아래)가 있으면 거기, 없으면 종전처럼 #veh 바로 뒤다(DECISIONS §389).
+    // 자리는 #veh-assessment(출발·도착 아래)가 있으면 거기, 없으면 종전처럼 #veh 바로 뒤다(DECISIONS §394).
     const slot = document.getElementById("veh-assessment");
     if(slot) slot.append(controls); else host.after(controls);
   }

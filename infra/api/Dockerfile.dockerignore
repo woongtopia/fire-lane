@@ -9,6 +9,7 @@
 !infra/api/requirements-ai.txt
 !tools/
 !tools/serve.py
+!tools/frame_change.py
 !tools/photo_api_proxy.py
 !tools/prepare_scene3d.py
 !tools/segment_photo.py

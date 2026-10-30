@@ -61,7 +61,7 @@ export async function openCaptureFolder({ gctvNumber, fetcher = fetch }) {
 /** await 이전에 호출한다. 이후 선택·배치가 바뀌어도 이미 촬영한 순간의 기록을 유지한다. */
 export function buildCaptureMetadata({ selection, gctvNumber, directionNumber, placementSnapshot, site, cameraData,
   appearanceMode, appearanceRevision = null, roadMask = false, capturedAt = new Date().toISOString(),
-  faultSimulation = null, weather = null, lighting = undefined }) {
+  faultSimulation = null, weather = null, lighting = undefined, roadsideWalls = null }) {
   const installation = selection.installation;
   if (installation !== undefined && (installation?.kind !== "USER_PLACED_VIRTUAL"
       || installation.position_status !== "USER_PLACED_VIRTUAL"
@@ -127,6 +127,7 @@ export function buildCaptureMetadata({ selection, gctvNumber, directionNumber, p
     scene: {
       kind: site.kind, version: site.version, frame: site.frame, bounds: site.bounds,
       sources: site.sources, appearance_mode: appearanceMode,
+      roadside_walls: roadsideWalls,
       ...(appearanceRevision ? { appearance_revision: appearanceRevision } : {}),
       base_site_sha256: cameraData.site_sha256,
       base_cameras_sha256: cameraData.camera_expansion?.base_cameras_sha256 ?? null,

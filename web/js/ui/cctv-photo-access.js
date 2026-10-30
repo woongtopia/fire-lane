@@ -40,7 +40,7 @@ export function createCctvPhotoAccess({
     try{return await resolving;}finally{resolving=null;}
   }
   const result={};
-  for(const name of ["list","listAll","save","loadSource","fetchEvidence"]){
+  for(const name of ["list","listAll","save","loadSource","fetchEvidence","fetchSegmentation"]){
     result[name]=async(...args)=>{const {api}=await driver();return api[name](...args);};
   }
   return {...result,

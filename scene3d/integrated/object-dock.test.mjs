@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
+import {JSDOM} from 'jsdom';
 
 const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 const playgroundHtml=readFileSync(new URL('../vehicles/playground/index.html',import.meta.url),'utf8');
@@ -100,4 +101,44 @@ test('통합 화면은 가까이 보기·90도 버튼을 제거하고 자유 회
   assert.match(html,/확대 상태에서는 마우스와 WASD의 이동 속도가 너무 느려지지 않도록 보정/);
   assert.match(html,/화면 회전 배율은 0\.5배/);
   assert.match(html,/Q\/E: 90°/,'키보드 회전 안내는 유지');
+});
+
+
+test('작업 메뉴는 배치·환경·시나리오로 나뉘고 처음에는 모두 접힌다',()=>{
+  const doc=new JSDOM(html).window.document;
+  for(const name of ['placement','environment','scenario']) {
+    const button=doc.getElementById(`tool-${name}`),panel=doc.getElementById(`tool-${name}-panel`);
+    assert.equal(button.getAttribute('aria-controls'),panel.id);
+    assert.equal(button.getAttribute('aria-expanded'),'false');
+    assert.equal(button.disabled,true,'자료 준비 전에 도구 전환하지 않는다');
+    assert.equal(panel.hidden,true);
+    assert.equal(panel.getAttribute('aria-labelledby'),button.id);
+  }
+  const owners={placement:['fire-engine-model','add-fire-engine','add-general-vehicle','add-obstacle','virtual-camera-add'],
+    environment:['weather-mode','weather-strength','weather-animate','time-morning','time-day','time-evening','time-night'],
+    scenario:['scenario-save','scenario-load','scenario-file','scenario-status']};
+  for(const [name,controls] of Object.entries(owners)) for(const id of controls) {
+    assert.equal(doc.getElementById(id).closest('.build-panel')?.id,`tool-${name}-panel`,`${id} 작업 위치`);
+  }
+  assert.equal(doc.querySelector('#cctv-sidebar #virtual-camera-add'),null,'설치는 배치 메뉴에서 시작한다');
+  assert.ok(doc.querySelector('#cctv-sidebar #scenario-reset'),'초기화는 기존 왼쪽 하단에 둔다');
+  assert.equal(doc.querySelector('#page-header #place-search')?.id,'place-search','장소 검색은 제목 옆에 유지');
+  assert.ok(doc.querySelector('#view-settings #perspective'));
+  assert.ok(doc.querySelector('#view-settings #appearance-toggle'));
+  assert.equal(doc.querySelector('#view-settings').open,false,'보조 보기 버튼을 접어서 둔다');
+});
+
+test('선택 도구와 Undo를 분리해 미선택·삭제 뒤에도 두 편집 이력을 되돌릴 수 있다',()=>{
+  const doc=new JSDOM(html).window.document;
+  for(const id of ['selection','virtual-camera-context','placement-guide']) assert.equal(doc.getElementById(id).hidden,true);
+  for(const id of ['undo','virtual-camera-undo']) {
+    assert.equal(doc.getElementById(id).closest('[id="build-toolbar"]')?.id,'build-toolbar');
+    assert.equal(doc.getElementById(id).closest('.context-tools,.build-panel,details'),null,'선택·메뉴 펼침 없이 Undo 접근');
+  }
+  assert.ok(doc.querySelector('#selection #deselect-object'));
+  assert.ok(doc.querySelector('#virtual-camera-context #deselect-camera'));
+  assert.ok(doc.querySelector('#virtual-camera-context #virtual-camera-delete'));
+  assert.ok(doc.querySelector('#fleet-details #virtual-camera-list'));
+  const identifiers=[...doc.querySelectorAll('[id]')].map(element=>element.id);
+  assert.equal(new Set(identifiers).size,identifiers.length,'UI 이동 후 중복 ID 없음');
 });

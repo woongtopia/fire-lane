@@ -100,7 +100,8 @@ function fixture({heading=0,site={bounds:[-40,-40,40,40],buildings:[]},neighbor=
     state,layer,document,window,$:id=>nodes.get(id)??null,labelNodes:new Map(),cleanups:[],fixedMeshes,
     createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG,
     selectedId:added.record.id,selectedModelId:'synthetic-car',mode:'idle',drag:null,pending:null,
-    rotatePointer:null,rotatePointerId:null,virtualCameraEditor:null,failed:false,disposed:false,integrated:true,
+    rotatePointer:null,rotatePointerId:null,virtualCameraEditor:null,failed:false,disposed:false,integrated:true,sceneCaptureBusy:false,scenarioBusy:false,
+    buildToolbar:null,virtualEditState:{selectedId:null,mode:'idle'},
     view:{
       domElement:canvas,controls:{enabled:true},render(){
         renderCount++;
@@ -141,6 +142,62 @@ function assertIdle(f) {
   assert.equal(f.get('viewport').dataset.rotating,'false');assert.equal(f.captures.size,0);
   assert.deepEqual(f.failures,[]);
 }
+
+test('자동 촬영 중에는 좌우 드래그가 편집을 시작하지 않고 해제 후 회전을 다시 허용한다',()=>{
+  const f=fixture(),before=f.state.snapshot(),history=f.state.undoInfo();
+  f.context.sceneCaptureBusy=true;f.context.view.controls.enabled=false;
+  for(const button of [0,2]) {
+    const buttons=button===0?1:2;
+    f.emit('pointerdown',pointer(0,{button,buttons}));
+    f.emit('pointermove',pointer(90,{button,buttons}));
+    f.emit('pointerup',pointer(90,{button,buttons:0}));
+  }
+  assert.equal(f.context.mode,'idle');assert.equal(f.context.drag,null);
+  assert.equal(f.context.rotatePointerId,null);assert.equal(f.context.rotatePointer.holding(),false);
+  assert.equal(f.context.selectedId,f.id);assert.equal(f.context.view.controls.enabled,false);
+  assert.equal(f.captures.size,0);assert.equal(f.handlePicks.length,0);assert.equal(f.moves.length,0);
+  assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
+  assert.deepEqual(f.failures,[]);
+  f.context.sceneCaptureBusy=false;f.context.view.controls.enabled=true;
+  f.emit('pointerdown',pointer(0));f.emit('pointermove',pointer(90));
+  f.emit('pointerup',pointer(90,{buttons:0}));
+  assertIdle(f);assert.equal(f.state.get(f.id).heading_deg,90);
+  assert.equal(f.state.undoInfo().count,history.count+1);
+});
+
+test('자동 촬영 중 이동·삭제·회전 단축키는 배치를 보존하고 Escape는 촬영만 중단한다',()=>{
+  const f=fixture(),before=f.state.snapshot(),history=f.state.undoInfo();let stops=0;
+  f.context.sceneCaptureBusy=true;f.context.automaticCapture={stop(){stops++;}};
+  for(const key of ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Delete','q','e'])f.key(key);
+  const escape=f.key('Escape');
+  assert.equal(escape.defaultPrevented,true);assert.equal(stops,1);
+  assert.equal(f.context.selectedId,f.id);assert.equal(f.moves.length,0);
+  assert.deepEqual(f.state.snapshot(),before);assert.deepEqual(f.state.undoInfo(),history);
+  assert.deepEqual(f.failures,[]);
+  f.context.sceneCaptureBusy=false;
+  f.key('ArrowUp');
+  assert.deepEqual(f.state.get(f.id).center_m,[0,1]);assert.equal(f.state.undoInfo().count,history.count+1);
+});
+
+test('통합 화면 Escape는 회전 중 미확정 조작만 취소하고 두 번째 입력에 선택만 해제한다',()=>{
+  const f=fixture(),before=f.state.snapshot(),history=f.state.undoInfo();
+  f.emit('pointerdown',pointer(0));
+  f.emit('pointermove',pointer(75));
+  assert.equal(f.context.mode,'rotate');
+  f.key('Escape');
+  assertIdle(f);
+  assert.equal(f.context.selectedId,f.id,'회전 취소 시 선택은 유지한다');
+  assert.deepEqual(f.state.snapshot(),before);
+  assert.deepEqual(f.state.undoInfo(),history);
+  f.key('Escape');
+  assertIdle(f);
+  assert.equal(f.context.selectedId,null);
+  assert.equal(f.get('selection').hidden,true);
+  assert.equal(f.layer.handle,null);
+  assert.equal(f.get('undo').disabled,false,'선택 해제 후에도 기존 추가 이력을 되돌릴 수 있다');
+  assert.deepEqual(f.state.snapshot(),before);
+  assert.deepEqual(f.state.undoInfo(),history);
+});
 
 test('실제 삼각형 우클릭 드래그는 잡은 방위에서 1°로 미리보기하고 한 번 확정·Undo한다',()=>{
   const f=fixture({heading:25}),before=f.state.snapshot(),history=f.state.undoInfo();

@@ -19,7 +19,7 @@ export function virtualCameraView(record) {
 
 export function bindVirtualCameraEditor({ THREE, view, display, state, root, keyTarget = window,
   headingForPoint, fixedMeshes = [], getBlockers = () => fixedMeshes, onBegin = () => {}, onSelect = () => {},
-  onChange = () => {}, onStatus = () => {}, onFailure, canInteract = () => true }) {
+  onChange = () => {}, onStatus = () => {}, onEditStateChange = () => {}, onFailure, canInteract = () => true }) {
   const get = id => root.querySelector(`#${id}`), canvas = view.domElement;
   const previousTabIndex = canvas.getAttribute('tabindex');
   canvas.setAttribute('tabindex', '0');
@@ -87,6 +87,7 @@ export function bindVirtualCameraEditor({ THREE, view, display, state, root, key
     undoButton.disabled = blocked || busy() || !state.canUndo();
     cancelButton.hidden = !busy();
     cancelButton.disabled = blocked;
+    onEditStateChange({ selectedId: selected, mode: busy() ? mode === 'idle' ? 'move' : mode : 'idle' });
   }
   function restorePreview() {
     if (!previewed) return;
