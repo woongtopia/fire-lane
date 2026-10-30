@@ -132,7 +132,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     try {
       const blocked = registrationError() || captureRoadError();
       if (blocked) throw new Error(blocked);
-      if (!value('api-token')) throw new Error('API 토큰을 입력하세요. 담당자가 제공한 simulation 권한 토큰을 사용합니다.');
+      // 토큰 칸이 비면 팀 사이트 로그인 세션으로 보낸다. 다른 주소의 API면 createRun이 토큰을 요구한다.
       if (node('analysis-expected-width').validity?.badInput) throw new Error('기대 통행 폭은 0 이상인 숫자로 입력하거나 비워 두세요.');
       const next = buildAnalysisInput({capture,road:byId.get(value('road')),scenarioId:value('scenario'),
         sceneVersion:value('scene-version'),expectedOutcome:value('expected'),expectedBasis:value('basis'),

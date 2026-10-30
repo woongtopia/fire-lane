@@ -246,8 +246,8 @@
           <p class="analysis-help">담당자가 제공한 값을 입력하세요. 접속 정보가 없으면 전송할 수 없습니다. 자료는 가상 실험용 simulation에 등록됩니다.</p>
           <label>API 주소<input id="analysis-api-base" type="text" value="/api/v1" autocomplete="off" placeholder="현재 화면과 같은 주소의 /api/v1"></label>
           <p id="analysis-api-note" class="analysis-help">3D 화면과 API를 같은 주소로 여는 실행 구성이 필요합니다. 현재 8011 화면에서 8080 API를 직접 호출하면 교차 출처 제한(CORS)으로 차단됩니다. 실행 안내를 받은 뒤 연결하세요.</p>
-          <label>접속 토큰<input id="analysis-api-token" type="password" required autocomplete="off" spellcheck="false"></label>
-          <p class="analysis-help">토큰은 이 화면을 사용하는 동안에만 보관합니다.</p>
+          <label>접속 토큰(선택)<input id="analysis-api-token" type="password" autocomplete="off" spellcheck="false" placeholder="팀 사이트에 로그인했으면 비워 둡니다"></label>
+          <p class="analysis-help">팀 사이트에 로그인했으면 비워 두세요. 로그인 세션으로 등록됩니다. 다른 주소의 API를 쓸 때만 본인 토큰을 넣으며, 토큰은 이 화면을 사용하는 동안에만 보관합니다.</p>
           <label>분석 설정 ID<input id="analysis-config-id" required autocomplete="off" maxlength="200" placeholder="가연님이 제공하는 config_id"></label>
           <p class="analysis-help">첫 설정 발급 전 임시 ID입니다. 실제 등록된 값은 가연님에게 확인한 뒤 바꿀 수 있습니다.</p>
           <label>서버 차량 제원 ID<input id="analysis-vehicle-id" required autocomplete="off" maxlength="200"></label>

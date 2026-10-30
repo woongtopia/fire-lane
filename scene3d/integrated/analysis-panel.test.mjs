@@ -183,9 +183,16 @@ test('same-origin API and editable trial defaults work without manual ROI or an 
   f.ui.dispose();
 });
 
-test('explicit API and supplied configuration remain editable while a token is required',()=>{
+test('an empty token starts a login-session run and explicit API settings stay editable',()=>{
+  // DECISIONS §389: 팀 사이트에 로그인했으면 토큰 없이 같은 주소의 /api/v1로 요청한다.
   const f=fixture();f.load();f.valid();f.fill('api-token','');f.submit();
-  assert.equal(f.runs.length,0);assert.match(f.get('status').textContent,/토큰/);
+  assert.equal(f.runs.length,1);assert.equal(f.runs[0].options.token,'');
+  assert.equal(f.runs[0].options.apiBase,'/api/v1');
+  f.ui.dispose();
+});
+
+test('explicit API and supplied configuration remain editable with a token',()=>{
+  const f=fixture();f.load();f.valid();
   f.fill('api-base','https://example.test/api/v1');f.fill('api-token','secret-test-token');
   f.fill('config-id','cfg-published');f.fill('vehicle-id','vehicle-published');f.get('vehicle-id').dispatch('input');
   assert.match(f.get('vehicle-note').textContent,/서버에서 확인/);
