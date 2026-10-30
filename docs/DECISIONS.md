@@ -10313,3 +10313,5 @@ API 요청·응답 형식과 DB 표는 바꾸지 않았다(`publication_reason_c
 real에는 기존대로 분석 탭이 없고 그림 API를 호출하지 않는다. DaCUP·측정선은 기존 근거 경로를 유지한다. 모델·폭 계산·DB·API 계약 변경은 없다. frame_unchanged처럼 저장 그림이 없는 결과는 원본과 안내를 표시하며 과거 그림을 현재 사진에 대신 붙이지 않는다.
 
 관련 자동 검사 267개 통과. EXP-20261030-03에서 기존 3D 원본·manifest를 독립 시험 DB에 등록하고 실제 B0 분석 후 제품 GIS의 SegFormer 탭에서 저장 그림을 확인했다. EC2 배포·독립 정확도 평가는 미수행이며 #375 전체 종료로 간주하지 않는다.
+
+강제자 — `tests/web_shared_segmentation.test.mjs`가 원본 해시·크기 검증과 색상 마스크 표시를, `tests/web_cctv_photo_api.test.mjs`가 결과 조회 조건과 real 조회 금지를, `tests/web_cctv_photos.test.mjs`가 사진창의 조회 실패 안내·원본 복귀와 늦은 응답 처리를 검사한다.
