@@ -45,6 +45,7 @@ FIELDS = (
     "weighted_cost",
     "contains_unconfirmed",
     "retry_count",
+    "comparison",  # 사진 분석의 기준 사진 비교 결과 코드(frame_change)
 )
 
 # 값 하나의 최대 길이. 넘으면 잘라 끝에 ~ 를 붙인다.

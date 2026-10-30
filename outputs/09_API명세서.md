@@ -374,6 +374,8 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 같은 CCTV의 직전 성공 사진과 바이트가 같은 새 사진은 AI를 생략할 수 있다(DECISIONS §381). 수정되지 않은 사진(version=1)의 동일 도로·기준 폭을 확인하며, 최신 입력이면 재사용 폭을 새 사진의 결과로 게시하고 `publication_reason_code=same_frame`을 남긴다. 이는 새 추론 성공이 아니며 GIS는 게시 결과 ID 일치 후 대기를 해제한다.
 
+바이트가 다른 새 사진은 수정되지 않은 마지막 실측정 성공 사진과 비교한다(DECISIONS §384). 무변화는 `frame_unchanged`로 새 사진 결과를 게시하되 비교 기준은 유지한다. 변화·비교 불가 뒤 측정 실패는 최신 입력·차량별 버전이 맞을 때 해당 차량의 도로 상태를 missing으로 비운다.
+
 2026-10-28부터(DECISIONS §373) 작업 하나가 모델을 한 번 돌려 요청 차량과, 그 도로에 상태 행이 있는 다른 등록 팀 차량을 모두 판정한다. 요청 본문과 202 응답은 그대로이며 차량은 하나만 보낸다. 접수 때 차량마다 자기 input_sequence·publish_base_version을 받고, 대기 한도는 작업 수로 센다. 등록 차량 중 하나라도 DB 폭이 등록값과 다르면 409 policy_unresolved다.
 
 ### 3.4 GET /analysis-jobs/{job_id}
@@ -429,6 +431,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 - `analysis_result_id`는 `GET /analysis-jobs/{job_id}`의 `result.analysis_result_id`, 촬영 회차 items의 `analysis_result_id`, 또는 `GET /roads/status`의 `analysis_result_id`다.
 - 한 실행이 판정한 차량별 결과는 같은 기록을 돌려준다.
 - 같은 바이트 사진의 측정값을 재사용한 결과(`same_frame`)는 원본 결과의 기록을 함께 보존한다. 원본 기록이 없으면 새로 만들지 않고 아래 404를 유지한다.
+- 바이트가 다른 사진의 폭을 재사용한 결과(`frame_unchanged`)에는 기준 사진의 기록을 복사하지 않는다. 현재 사진에서 새로 추론한 그림이 아니므로 아래 404를 반환한다.
 - 폭을 산출하지 못한 결과(`width_unavailable`)도 SegFormer가 끝났으면 기록이 있다. 폭이 없는 이유를 그림으로 확인하기 위해서다.
 - real·simulation 모두 저장하고 조회한다. real에서 분석 그림을 숨기는 것은 화면이 정한다.
 - `X-Dataset-Id`의 데이터셋 안에서만 찾는다. 없는 결과는 404 `not_found`("분석 결과를 찾을 수 없습니다.")다. 결과는 있지만 기록이 없으면(이 기능 이전 결과, SegFormer·폭 계산 도구 실패나 의존성 없음 같은 실행 오류) 같은 404에 "이 분석 결과에는 저장된 분석 그림이 없습니다."를 준다.

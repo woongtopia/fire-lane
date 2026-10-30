@@ -10280,3 +10280,26 @@ API 요청·응답 형식과 DB 표는 바꾸지 않았다(`publication_reason_c
 검증 — 새 이력 검사는 수정 전 4개 실패로 이전 연결 문제를 검출했다. 수정 뒤 이력·사전 점검·문서 검사는 46개 통과했고 DSN 없는 DB 6개는 별도 실행으로 넘겼다. 임시 PostgreSQL 18에서 기존 API 검사와 이력 검사를 함께 실행해 191개 통과·사진 시험 준비 11개 오류를 확인했다. 원인은 시나리오 외래키가 추가됐는데 별도 사진 fixture의 정리 목록에 scenario가 없던 것이며, 목록을 명시적으로 보완한 뒤 해당 11개를 재실행해 모두 통과했다. 이력 10개에는 여섯 DB 시작 상태의 실제 upgrade·기존 자료 보존·권한·재실행 확인이 포함된다. 합성 시험 DB는 매 실행 뒤 삭제 성공을 확인했다. 기존 3D 두 migration은 ca9169ed 원문과 바이트 동일하며, 일반 Ruff·diff 검사를 통과했다. 운영 DB·실제 모델·전체 화면 연동 검증은 수행하지 않았다.
 
 2026-10-30 PR #384에 dev의 #381 병합 커밋 09c3637을 통합했다. 먼저 반영된 결정 §381은 유지하고 분석 그림·촬영 요청의 현재 번호를 §382·§383·§383-1로 옮겨 참조를 맞췄다. 충돌은 이 문서 한 파일에서 발생했으며, 해결 커밋과 검사 결과는 PR #384와 충돌 이슈 #385에 기록한다.
+
+## 384. 기준 사진과 비교해 무변화는 재사용하고, 변화·비교 불가는 다시 재며, 변화 뒤 실패는 도로 값을 비운다
+
+> 2026-10-29 · 사용자 요청 · 사진 분석(이가연) · PLAN #96 일부 · §381 후속
+
+§381은 바이트가 같은 재전송만 막았다. 바이트가 다른 새 사진은 화면이 그대로여도 매번 AI를 실행했고, 측정이 실패하면 이전 성공값이 도로 현재 상태로 그대로 남았다. PLAN #96·§5-5는 "무변화는 기존 기준 유지, 변화 후 성공일 때만 교체, 변화 후 실패에서 과거 성공값을 현재 통과값으로 쓰지 않음"을 요구한다. 이 판별 도구(`tools/frame_change.py`)는 이미 dev에 있었으나 분석 흐름에 연결되지 않았다.
+
+분석 작업을 확보할 때 같은 도로·차량·설정·CCTV(camera_id)의 **마지막 성공 사진**을 기준으로 찾는다. `same_frame`·`frame_unchanged` 재사용 결과는 기준이 되지 않는다. 기준이 있으면 AI 전에 `analysis_runtime.compare_frames`가 `frame_change.compare_frames`로 두 사진을 비교한다.
+
+| 비교 결과 | 처리 | 도로 현재 상태 |
+|---|---|---|
+| 무변화·픽셀 동일 | AI 미실행, 기준 결과 폭 재사용, `publication_reason_code=frame_unchanged` | 최신 입력이면 새 사진 결과로 게시하고 버전 증가. 기준 사진은 교체하지 않음 |
+| 변화 | AI로 다시 측정 | 성공하면 평소처럼 게시하고 새 기준이 된다 |
+| 비교 불가(화면 이동·밝기 급변·흑백 전환·크기 불일치·읽기 실패·도구 없음) | 무변화로 넘기지 않고 AI로 다시 측정 | 위와 같다 |
+| 변화·비교 불가 뒤 측정 실패 | 결과는 failed·history_only | 최신 입력이면 `observation_state=missing`, 결과 ID 비움, 버전 +1 → `review_required`·`no_observation` |
+
+기준이 없는 첫 사진, camera_id가 없는 사진, 이미 분석을 요청한 사진의 재분석('AI 다시 분석')은 비교 없이 평소처럼 측정한다. 이 경로의 실패는 기존처럼 도로 값을 바꾸지 않는다. 비교 ROI는 서버에 저장된 값이 없어 전체 화면을 비교한다. 따라서 하늘·간판 변화도 '변화'로 보고 다시 잴 수 있다. 이는 안전한 쪽 오류다. `frame_monitor.py`의 후보 확인(confirm_frames)·주기 재측정·정지 판정(stale_after_seconds)은 팀 결정이 남아 연결하지 않았다. 감사 사건에 `comparison` 키를 추가했다(`outcome=reused reason=frame_unchanged comparison=unchanged` 등). API 요청·응답 형식·DB 표는 바꾸지 않았다. 기본 GIS 사진창은 `frame_unchanged`를 "도로 화면에 변화가 없어 AI를 다시 실행하지 않고 기준 사진의 결과를 사용했습니다"로 표시한다(자동 검사 없음).
+
+강제자 — `tests/test_api_photo_analysis.py::test_frame_comparison_reuses_unchanged_and_clears_failed_change`가 임시 PostgreSQL에서 무변화 재사용·변화 뒤 실패 시 missing·기준 장면 복귀 시 재게시·비교 불가와 비교 오류의 재측정·기준 교체 순서를 검사한다. `tests/test_api_photo_analysis_recovery.py::test_runtime_frame_comparison_never_reuses_what_it_cannot_compare`가 실제 `frame_change`로 같은 장면만 재사용하는지 검사한다.
+
+추가 리뷰 보완: 비교 기준이 있는 새 사진의 저장소 읽기 실패도 비교 불가 뒤 측정 실패와 같이 차량별 최신 입력·버전 검사 후 missing으로 처리한다. 첫 사진·명시적 재분석의 예외는 유지한다. API AI 이미지의 COPY와 빌드 허용 목록에 frame_change.py를 포함하며, `test_api_compose_ai.py`는 해당 목록의 격리 tools로 실제 비교를 실행한다. 실제 이미지 빌드·EC2 배포는 별도다.
+
+2026-10-30 PR #384가 먼저 병합되어 기존 §382·§383을 보존하고 이 결정을 §384로 옮겼다. 자동 통합된 분석 그림 저장은 바이트가 같은 `same_frame`에만 원본 기록을 보존한다. 바이트가 다른 `frame_unchanged`는 폭만 재사용하며, 기준 사진의 그림을 현재 사진의 그림으로 복사하지 않고 조회 시 404를 반환한다. 강제자는 `test_frame_comparison_reuses_unchanged_and_clears_failed_change`의 원본 그림 200·다른 사진의 재사용 결과 그림 404 검사다. 기존 같은 바이트 사진의 그림 보존 검사도 유지한다.
