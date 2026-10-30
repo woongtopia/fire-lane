@@ -380,11 +380,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     getRoads:()=>S.DATA.segRaw || [],resolvePhotoSource:photo=>sharedApi.loadSource(photo),
     getStorageNotice:sharedApi.storageNotice,
     reload:siteId=>loadSharedSite(siteId,{force:true}),
-    analyze:photo=>{
-      // 회차 결과만 적용하는 동안에는 별도 분석을 접수하지 않는다.
-      if(destroyed || captureScope || !photo?.shared || photo.captureItem || photo.example)return;
-      return sharedApi.analyze(photo);
-    },
+    // 사진창의 AI 다시 분석 버튼은 2026-10-29 사용자 요청으로 뺐다. 사진창은 직접 분석을 접수하지 않는다.
     async onSave(input){
       const epoch=sharedGeneration;
       if(captureScope)return {ok:false,error:"현재 촬영 요청의 사진만 표시합니다. 사진 등록은 3D 화면에서 진행해 주세요."};
