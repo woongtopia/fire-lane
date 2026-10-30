@@ -10322,7 +10322,7 @@ API 요청·응답 형식과 DB 표는 바꾸지 않았다(`publication_reason_c
 
 고르지 않은 것 — 사진 ID로 최신 결과를 찾는 새 API는 새로고침 뒤 모든 과거 사진을 찾을 수 있지만 09 §3.5가 이미 정한 결과 ID 출처(작업·촬영 항목·도로 상태)로 충분해 더하지 않았다. 그래서 도로의 게시 결과가 아닌 옛 사진은 재분석 전까지 "재분석 필요"다. 측정 근거를 segmentation_preview 안에 넣는 방법은 `segmentation_preview.schema.json`(추가 속성 금지) 계약을 깨므로 고르지 않았다. 화면에서 측정선을 다시 계산하는 방법은 표시 폭과 저장 폭이 어긋날 수 있어 고르지 않았다.
 
-DaCUP을 공통 API 폭 계산에 넣으려면 — 새 config_id(예: `cfg-segformer-dacup-corridor-v1`)를 DB·catalog·화면 기본값·촬영 요청에 발행하고, `analysis_runtime`이 `dacup_photo.analyze` 결과를 폭 계산기 `obstacles`로 넘기며, 장애물 마스크 저장·조회를 더해야 한다. 장애물 픽셀이 통로에서 빠져 폭이 줄고 색·경로가 바뀔 수 있으므로 팀 합의가 필요하다. 이전 SegFormer 결과는 기존 config_id로 남고, 같은 사진·무변화 재사용은 이미 같은 config_id끼리만 고르므로 새 방식 결과로 섞이지 않는다. 서버에는 DaCUP 코드·가중치 2개(`tools/dacup_photo.py`의 HASHES)·실행 Python이 따로 있어야 하며 현재 API 이미지에는 어댑터만 들어 있다.
+DaCUP을 공통 API 폭 계산에 넣으려면 — 새 config_id(예: `cfg-segformer-dacup-corridor-v1`)를 DB·catalog·화면 기본값·촬영 요청에 발행하고, `analysis_runtime`이 `dacup_photo.analyze` 결과를 폭 계산기 `obstacles`로 넘기며, 장애물 마스크 저장·조회를 더해야 한다. 장애물 픽셀이 통로에서 빠져 폭이 줄고 색·경로가 바뀔 수 있으므로 팀 합의가 필요하다. 이전 SegFormer 결과는 기존 config_id로 남고, 같은 사진·무변화 재사용은 이미 같은 config_id끼리만 고르므로 새 방식 결과로 섞이지 않는다. 서버에는 DaCUP 코드·가중치 2개(`tools/dacup_photo.py`의 HASHES)·실행 Python이 따로 있어야 하며 현재 API 이미지에는 어댑터만 들어 있다. 2026-10-30 EC2(실행 이미지 09c36370)를 읽기 전용으로 확인한 결과, DaCUP 코드(`ReconAnom.py`·`parameters.yaml`)·가중치 2개·`FIRE_LANE_DACUP_RUNTIME`/`FIRE_LANE_DACUP_PYTHON` 설정이 없다. AI Python에는 torch 2.5.1(CPU)·PyYAML·Pillow·numpy가 있지만 torchvision은 없다. 10/23 실행 런타임은 가연 PC의 `C:/dev/dacup-trial`이었고 재웅 PC에는 없다. 서버에 넣기 전 DaCUP 코드·가중치의 출처와 이용·재배포 조건, 필요한 패키지를 먼저 확인한다.
 
 적용 — dev 병합 뒤 EC2는 기존 절차대로 백업·격리 복원 확인 후 `alembic upgrade head`(209d16c24e17)와 `tools/db_check_privileges.py`를 실행하고 API를 다시 올린다. 새 권한은 없다(표 단위 추가·조회 권한). 이전 결과는 채우지 않는다.
 
