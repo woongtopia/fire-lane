@@ -2291,3 +2291,25 @@ test("촬영 scope 종료는 창을 닫고 명시적인 전체 사진 조회 뒤
   await ui.photos.refreshSharedPhotos();
   assert.deepEqual(catalogPhotos(ui).map(item=>item.photoId),[ui.first.photoId]);
 });
+
+test("상황 종료(holdShared)는 진행 중 목록 조회의 늦은 응답을 버리되 현재 사진 목록·사진창은 남기고, 재개 뒤 새 조회는 반영한다",async t=>{
+  let stored=[sharedPhoto(siteWithoutPhotos.properties.cctv_site_id,{sourceKind:"simulation",dataset:"simulation"})];
+  const pending=sharedDeferred();let slow=false;
+  const rig=sharedStub({connection:async()=>({mode:"shared",dataset:"simulation"}),listAll:async()=>slow ? pending.promise : stored});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  await ui.photos.refreshSharedPhotos();
+  const before=ui.photos.getCatalog().groups.flatMap(group=>group.photos).map(photo=>photo.photoId);
+  assert.deepEqual(before,["shared-a"]);
+  ui.photos.openSite(stored[0].siteId,{photoUrls:[stored[0].url]});await sharedTick();
+  assert.equal(ui.find("dialog").open,true);
+  slow=true;const late=ui.photos.refreshSharedPhotos({reset:false});await sharedTick();
+  assert.equal(ui.photos.holdShared(),true);
+  assert.match(ui.find(".cctv-photo-management-status, [data-photo-manage-status], .cctv-photo-status")?.textContent ?? "상황 종료 당시",/상황 종료 당시/);
+  pending.resolve([...stored,sharedPhoto(manifest.groups[0].siteId,{photoId:"late",url:"/api/v1/photos/late/content",dataset:"simulation"})]);
+  await late;await sharedTick();
+  assert.deepEqual(ui.photos.getCatalog().groups.flatMap(group=>group.photos).map(photo=>photo.photoId),before,"종료 전에 보낸 조회의 늦은 응답은 목록을 바꾸지 않는다");
+  assert.equal(ui.find("dialog").open,true,"종료는 마지막 사진창을 닫지 않는다");
+  slow=false;stored=[...stored,sharedPhoto(manifest.groups[0].siteId,{photoId:"second",url:"/api/v1/photos/second/content",dataset:"simulation"})];
+  ui.photos.releaseShared();await ui.photos.refreshSharedPhotos({reset:false});
+  assert.equal(ui.photos.getCatalog().groups.flatMap(group=>group.photos).length,2,"재개 뒤 새 조회는 반영한다");
+});

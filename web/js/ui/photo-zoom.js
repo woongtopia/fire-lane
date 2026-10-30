@@ -178,5 +178,6 @@ export function createPhotoZoom({stage,zoomIn,zoomOut,reset:resetButton,status})
     win.removeEventListener("resize",onResize);
   }
 
-  return {setImage,reset,destroy,containsImagePoint};
+  // 별도 창으로 옮긴 사진창은 그 창의 resize 를 받아 다시 맞춘다(본 창의 ResizeObserver 는 다른 문서를 보지 못한다).
+  return {setImage,reset,destroy,containsImagePoint,refresh:onResize};
 }

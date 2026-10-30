@@ -37,7 +37,7 @@ function selectionPhotoLabel(label){
   return direction ? text.slice(0,text.length-end[1].length)+direction : text;
 }
 
-export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad=()=>null,review=null,management=null,analysis=false,onPhotoChange=()=>{},onClose=()=>{}}={}){
+export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad=()=>null,review=null,management=null,analysis=false,photoWindow=null,onPhotoChange=()=>{},onClose=()=>{}}={}){
   let bySite = new Map(groups.filter(group => group?.siteId)
     .map(group => [group.siteId, group]));
   let allPhotos = [...bySite.values()].flatMap(group =>
@@ -53,17 +53,42 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
   // 상세 사유 입력을 뺀 뒤(2026-10-28) 선택 사유 버튼의 초안은 사진·도로·차량 문맥마다 여기에 둔다.
   let reasonDraft="";
   let renderedPhotoKey=null;
+  // 왼쪽 위 ← 버튼의 동작. 추천 경로 CCTV 목록 창이 있는 화면이 setBackAction 으로 넣는다(2026-10-30 사용자 요청).
+  let backAction=null;
+  // ←/→ 키의 CCTV 이동 동작(delta: -1·+1). 추천 경로 목록이 있는 화면이 setCameraNavigation 으로 넣는다(2026-10-30 사용자 요청).
+  // 넣으면 키는 경로의 이전·다음 CCTV로 순환 이동하고, 같은 CCTV 안의 사진 넘기기는 화면의 ‹ › 버튼·선택 목록이 맡는다.
+  let cameraNavigation=null;
+  // 사진창을 띄운 별도 브라우저 창(photo-window.js). 열지 못하면 null 이고 본 화면 안에 띄운다(같은 날 후속 요청).
+  let hostedWindow=null;
 
   function clearImageSource(){
     sourceRequest=null;releaseSource?.();releaseSource=null;renderedPhotoKey=null;
   }
   let reviewPending = null;
+  let reviewToastTimer = null;
+
+  function clearReviewToast(){
+    clearTimeout(reviewToastTimer);
+    reviewToastTimer = null;
+    if(!refs?.reviewToast) return;
+    refs.reviewToast.hidden = true;
+    refs.reviewToast.textContent = "";
+  }
+
+  function showReviewToast(kind){
+    clearReviewToast();
+    refs.reviewToast.textContent = kind === "reset"
+      ? "선택이 초기화 되었습니다" : "선택이 경로에 반영되었습니다";
+    refs.reviewToast.hidden = false;
+    reviewToastTimer = setTimeout(clearReviewToast,1000);
+  }
 
   function finishClose(){
     if(!dialog || dialog.open) return;
     const closedGroup = currentGroup;
     currentGroup = null;
     reviewPending = null;
+    clearReviewToast();
     editor?.hide();clearImageSource();
     renderRoadInfo(null);
     refs.scope.textContent = "";
@@ -72,8 +97,9 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     zoom?.reset();
     const target = previousFocus;
     previousFocus = null;
-    // 사용자가 지도에 옮긴 포커스는 닫을 때 다시 빼앗지 않는다.
-    if(target?.isConnected && (dialog.contains(document.activeElement) || document.activeElement === document.body))
+    // 사용자가 지도에 옮긴 포커스는 닫을 때 다시 빼앗지 않는다. 별도 창에 있던 사진창은 본 화면의 포커스가 비어 있을 때만 되돌린다.
+    const ownerDocument = dialog.ownerDocument;
+    if(target?.isConnected && (dialog.contains(ownerDocument.activeElement) || document.activeElement === document.body))
       target.focus?.({preventScroll:true});
     if(closedGroup) onClose(closedGroup);
   }
@@ -83,6 +109,33 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     if(!fallback && typeof dialog.close === "function") dialog.close();
     else dialog.removeAttribute("open");
     finishClose();
+    unhost();
+  }
+
+  /* 사진창을 별도 창으로 옮긴다. 창을 열지 못하면(팝업 차단·문서 없음) 본 화면 안에 그대로 띄운다. */
+  function hostInWindow(){
+    if(!photoWindow || !dialog) return;
+    if(photoWindow.hosts?.(dialog)){ photoWindow.focus?.(); return; }
+    unhost();
+    const mounted = photoWindow.mount(dialog,{onClosed(){
+      // 사용자가 창을 닫았다. 요소는 이미 본 화면으로 돌아왔으므로 사진창 닫기 처리만 한다.
+      if(dialog?.open) close();
+    }});
+    if(!mounted) return;
+    hostedWindow = dialog.ownerDocument.defaultView;
+    hostedWindow.document.addEventListener("keydown",onKeyDown);
+    hostedWindow.addEventListener("resize",zoom.refresh);
+  }
+
+  function unhost(){
+    if(!hostedWindow) return;
+    const target = hostedWindow;
+    hostedWindow = null;
+    try {
+      target.document.removeEventListener("keydown",onKeyDown);
+      target.removeEventListener("resize",zoom.refresh);
+    } catch { /* 이미 닫힌 창 */ }
+    photoWindow?.close();
   }
 
   function isBlank(event){
@@ -90,7 +143,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       const rect = refs.stage.getBoundingClientRect();
       if(event.clientX < rect.left || event.clientX > rect.right
         || event.clientY < rect.top || event.clientY > rect.bottom) return false;
-      const hit = document.elementFromPoint?.(event.clientX,event.clientY);
+      const hit = dialog.ownerDocument.elementFromPoint?.(event.clientX,event.clientY);
       if(hit && hit !== refs.stage) return false;
       return !zoom.containsImagePoint(event.clientX,event.clientY);
     }
@@ -120,12 +173,16 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     if(!dialog?.open) return;
     if(event.key === "Escape"){
       event.preventDefault(); event.stopPropagation(); close();
-    } else if(dialog.contains(event.target) && (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
+    } else if((dialog.contains(event.target) || (hostedWindow && event.target === dialog.ownerDocument.body)) &&
+              (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
               !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
               !event.isComposing && !event.target?.closest?.("input,textarea,[contenteditable=true],.cctv-photo-review-controls,.cctv-photo-review,.cctv-photo-editor,.cctv-photo-connection")){
       // select에도 같은 규칙을 적용해 기본 키 조작으로 두 번 넘어가지 않게 한다.
+      // 별도 창에서는 빈 곳을 눌러 초점이 body 에 있어도 키가 통한다.
       event.preventDefault(); event.stopPropagation();
-      stepPhoto(event.key === "ArrowRight" ? 1 : -1);
+      const delta = event.key === "ArrowRight" ? 1 : -1;
+      if(typeof cameraNavigation === "function") cameraNavigation(delta);
+      else stepPhoto(delta);
     }
   }
 
@@ -145,8 +202,14 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       <header class="cctv-photo-header">
         <div class="cctv-photo-toolbar">
         <div class="cctv-photo-heading">
-          <div class="cctv-photo-title-row"><h2 id="${titleId}"${selectedIconUrl ? ' class="cctv-photo-sr-only"' : ""}>현장 촬영 사진</h2>
+          <div class="cctv-photo-title-row">
+            <button type="button" class="cctv-photo-back" aria-label="목록으로 돌아가기" title="추천 경로의 CCTV 목록 창으로 돌아가기" hidden>←</button>
+            <h2 id="${titleId}"${selectedIconUrl ? ' class="cctv-photo-sr-only"' : ""}>현장 촬영 사진</h2>
+          </div>
+        </div>
+        <div class="cctv-photo-site-controls">
             <img class="cctv-photo-camera" alt="선택된 CCTV" width="36" height="36" hidden>
+            <p class="cctv-photo-site"></p>
             <button type="button" class="cctv-photo-info-toggle" aria-label="정보 보기" title="정보 보기" aria-expanded="false" aria-controls="${infoId}">
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/>
@@ -154,11 +217,9 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
                 <path d="M12 11.5v5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
               </svg>
             </button>
-          </div>
         </div>
         <button type="button" class="cctv-photo-close" aria-label="사진 닫기" title="사진 닫기 (Esc)">✕</button>
         </div>
-        <p class="cctv-photo-site"></p>
         <p class="cctv-photo-scope" hidden></p>
         ${management ? '<p class="cctv-photo-management-status" role="status" aria-live="polite"></p>' : ""}
       </header>
@@ -178,6 +239,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
             <svg viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="48" cy="48" r="43" stroke-width="3.5"/><path d="M39 25l23 23-23 23" stroke-width="6"/></svg>
           </button>
           <p class="cctv-photo-message" role="status" aria-live="polite"></p>
+          ${review ? '<p class="cctv-photo-review-toast" role="status" aria-live="polite" aria-atomic="true" hidden></p>' : ""}
           <div class="cctv-photo-zoom" role="group" aria-label="사진 확대·축소">
             <button type="button" data-photo-zoom="out" aria-label="사진 축소" title="사진 축소">−</button>
             <output class="cctv-photo-zoom-value" aria-label="사진 확대 비율" aria-live="polite">100%</output>
@@ -202,7 +264,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
           </dl>
           <p class="cctv-photo-note" id="${noteId}">현장 촬영 사진 · 실시간 CCTV 영상이 아닙니다.</p>
           <p class="cctv-photo-note">지도 강조는 사진에 연결된 도로 구간이며 실제 CCTV 시야 범위가 아닙니다.</p>
-          <p class="cctv-photo-note">휠로 확대·축소 · 확대 후 드래그로 이동 · ← / → 키로 사진 넘기기</p>
+          <p class="cctv-photo-note cctv-photo-keys-note">휠로 확대·축소 · 확대 후 드래그로 이동 · ← / → 키로 사진 넘기기</p>
         </aside>
       </div>
       ${review ? `<section class="cctv-photo-review-panel" aria-label="통행 판단">
@@ -218,8 +280,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
           </fieldset>
         </div>
         ${reviewReasonHTML({detail:false})}
-        <p class="cctv-photo-review-original"></p>
-        <p class="cctv-photo-review-summary" role="status" aria-live="polite"></p>
+        <p class="cctv-photo-review-summary" role="status" aria-live="polite" hidden></p>
       </section>` : ""}
       <footer class="cctv-photo-footer">
         <div class="cctv-photo-navigation" aria-label="현장 사진 선택">
@@ -234,7 +295,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       camera.src = selectedIconUrl;
       camera.hidden = false;
     }
-    refs = {site:find(".cctv-photo-site"), road:find(".cctv-photo-road"), scope:find(".cctv-photo-scope"),
+    refs = {back:find(".cctv-photo-back"), keysNote:find(".cctv-photo-keys-note"), site:find(".cctv-photo-site"), road:find(".cctv-photo-road"), scope:find(".cctv-photo-scope"),
       info:find(".cctv-photo-info"), infoToggle:find(".cctv-photo-info-toggle"),
       stage:find(".cctv-photo-stage"), message:find(".cctv-photo-message"),
       navigation:find(".cctv-photo-navigation"), select:find(".cctv-photo-navigation select"),
@@ -245,7 +306,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       captureBasis:find(".cctv-photo-capture-basis"),
       reviewPanel:find(".cctv-photo-review-panel"),
       reviewDecisions:find(".cctv-photo-review-decisions"), reviewSummary:find(".cctv-photo-review-summary"),
-      reviewOriginal:find(".cctv-photo-review-original"),
+      reviewToast:find(".cctv-photo-review-toast"),
       reviewReason:find(".cctv-photo-review-reason"),
       managementStatus:find(".cctv-photo-management-status")};
     if(management){
@@ -296,6 +357,9 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       });
     }
     find(".cctv-photo-close").addEventListener("click", close);
+    refs.back.addEventListener("click", () => { if(typeof backAction === "function") backAction(); });
+    refs.back.hidden = typeof backAction !== "function";
+    renderKeysNote();
     refs.arrows.forEach(button => button.addEventListener("click", () =>
       stepPhoto(Number(button.dataset.photoStep))));
     refs.select.addEventListener("change", () => selectPhoto(Number(refs.select.value)));
@@ -332,6 +396,11 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     refs.infoToggle.title = label;
   }
 
+  function setReviewSummary(message){
+    refs.reviewSummary.textContent = message;
+    refs.reviewSummary.hidden = !message;
+  }
+
   function renderReview(){
     if(!refs?.reviewSummary) return null;
     const photo = currentGroup && gallery[photoIndex]?.photo;
@@ -346,6 +415,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     const context = JSON.stringify([photo?.url,Boolean(photo?.example),currentRoad?.roadId,state.contextKey ?? state.vehicleLabel]);
     if(reviewContext !== context){
       reviewPending = null;
+      clearReviewToast();
       reviewContext = context;
       reasonDraft = state.record && photo && state.record.photoUrl === photo.url && state.record.reason !== DEFAULT_MANUAL_REASON
         ? state.record.reason || "" : "";
@@ -360,45 +430,60 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       radio.checked = radio.value === (pending?.decision ?? savedDecision);
     refs.reviewDecisions.disabled = !canSave || Boolean(pending);
     refs.reviewReason.disabled = !canSave || Boolean(pending);
-    refs.reviewOriginal.textContent = photo ? state.originalText || "AI 원본: 확인할 결과 없음" : "";
     const canReset = !pending && Boolean(record) && currentRoad?.status === "ready" && state.enabled;
-    refs.reviewSummary.textContent = pending ? pending.kind === "reset" ? "결정 초기화 중…" : "판단 저장 중…"
+    setReviewSummary(pending ? pending.kind === "reset" ? "결정 초기화 중…" : "판단 저장 중…"
       : !photo ? "판단할 사진이 없습니다."
       : !imageReady ? "사진을 불러온 뒤 판단할 수 있습니다."
       : currentRoad?.status !== "ready" ? "연결 도로가 확인된 사진만 판단할 수 있습니다."
       : !canSave ? state.message || "판단 저장을 준비하는 중입니다."
-      : savedDecision ? `저장됨 · ${savedDecision === "impassable" ? "통행 불가 · 경로 제외" : "통행 가능 · 관제자 확인"} · 사유: ${record.reason || DEFAULT_MANUAL_REASON} · 이 탭`
+      : savedDecision ? ""
       : record ? "이 도로·차량에 다른 사진을 근거로 저장된 판단이 있습니다."
-      : "";
+      : "");
+    renderVerdictCaption(state);
     return {...state,canSave,canReset};
   }
 
-  function finishReview(request,result,success,failure){
+  /* 원본 보기의 설명 줄에는 이 사진에 연결된 도로의 AI 폭 판정이 통행 가능/불가/미상인지만 가운데 정렬로 적는다
+     (2026-10-30 사용자 요청으로 가림 처리·분석 보기 안내와 아래 'AI 원본: 색 · 폭' 줄을 뺐다).
+     판정 표현은 width-policy의 WIDTH_PASSABILITY_LABELS에서 오며 여기서 색·폭을 다시 계산하지 않는다. */
+  function renderVerdictCaption(state){
+    if(!refs?.evidenceCaption || refs.evidenceCaption.hidden || analysisMode !== "original") return;
+    const photo = currentGroup && gallery[photoIndex]?.photo;
+    const passability = photo && !photo.example && state?.originalPassability || "미상";
+    refs.evidenceCaption.classList.add("is-verdict");
+    // 색은 CSS가 data-verdict(clear·needs_cv·blocked·unknown)로 고른다(2026-10-30 사용자 요청: 가능 초록·불가 빨강·미상 회색).
+    refs.evidenceCaption.dataset.verdict = photo && !photo.example && state?.originalVerdict || "unknown";
+    refs.evidenceCaption.textContent = `AI 폭 판정 · ${passability}`;
+  }
+
+  function finishReview(request,result,failure){
     if(destroyed || !dialog?.open || reviewPending !== request) return;
     renderReview();
     if(reviewPending !== request || reviewContext !== request.context) return;
     reviewPending = null;
     renderReview();
-    refs.reviewSummary.textContent = result?.ok ? success : result?.error || failure;
+    setReviewSummary(result?.ok ? "" : result?.error || failure);
+    if(result?.ok && request.notify) showReviewToast(request.kind);
   }
 
   function saveChangedReason(){
     if(refs.reviewReason.disabled)return;
     const state=renderReview(),photo=gallery[photoIndex]?.photo;
-    if(state?.record?.photoUrl === photo?.url)void saveDecision(state.record.decision);
+    if(state?.record?.photoUrl === photo?.url)void saveDecision(state.record.decision,{notify:false});
   }
 
-  async function saveDecision(decision){
+  async function saveDecision(decision,{notify=true}={}){
     const draftContext = reviewContext;
     if(!["passable","impassable"].includes(decision) || reviewPending) return;
     const state = renderReview();
     if(draftContext !== reviewContext){
-      refs.reviewSummary.textContent = "판단 대상이 바뀌었습니다. 사진과 차량을 다시 확인해 주세요.";
+      setReviewSummary("판단 대상이 바뀌었습니다. 사진과 차량을 다시 확인해 주세요.");
       return;
     }
     if(!state?.canSave) return;
     const reason=reasonDraft;
-    const request = {context:reviewContext,kind:"save",decision};
+    const request = {context:reviewContext,kind:"save",decision,notify};
+    clearReviewToast();
     reviewPending = request;
     const photo = gallery[photoIndex].photo, road = currentRoad;
     renderReview();
@@ -406,8 +491,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     try {result = await review.saveDecision(photo,road,decision,reason);} catch {
       result = {ok:false,error:"판단을 저장하지 못했습니다. 다시 선택해 주세요."};
     }
-    finishReview(request,result,`저장됨 · ${decision === "impassable" ? "통행 불가 · 경로 제외" : "통행 가능 · 관제자 확인"} · 사유: ${result?.record?.reason || reason.trim() || DEFAULT_MANUAL_REASON} · 이 탭`,
-      "판단을 저장하지 못했습니다. 다시 선택해 주세요.");
+    finishReview(request,result,"판단을 저장하지 못했습니다. 다시 선택해 주세요.");
   }
 
   async function resetReview(){
@@ -416,7 +500,8 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     const state = renderReview();
     // 상태 통지를 놓쳐도 다른 사진·도로·차량의 저장 기록을 지우지 않는다.
     if(draftContext !== reviewContext || !state?.record || !state.canReset) return;
-    const request = {context:reviewContext,kind:"reset"};
+    const request = {context:reviewContext,kind:"reset",notify:true};
+    clearReviewToast();
     reviewPending = request;
     const photo = gallery[photoIndex].photo, road = currentRoad;
     renderReview();
@@ -424,7 +509,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     try {result = await review.revoke(photo,road);} catch {
       result = {ok:false,error:"결정을 초기화하지 못했습니다. 다시 시도해 주세요."};
     }
-    finishReview(request,result,"현재 도로·차량의 결정을 초기화했습니다.","결정을 초기화하지 못했습니다.");
+    finishReview(request,result,"결정을 초기화하지 못했습니다.");
   }
 
   function showMessage(message){
@@ -599,9 +684,12 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     refs.stage.prepend(image);
     zoom.setImage(image);
     if(!analysis || analysisMode === "original") {
-      if(refs.evidenceCaption && !refs.evidenceCaption.hidden) refs.evidenceCaption.textContent = "공개용 가림 처리 원본 · 분석 보기를 선택하면 실제 계산 근거를 표시합니다.";
+      // 판단 adapter가 없으면 상태가 없으므로 미상으로 표시한다.
+      renderVerdictCaption(review ? renderReview() : null);
       image.src = source;
     } else {
+      refs.evidenceCaption.classList.remove("is-verdict");
+      delete refs.evidenceCaption.dataset.verdict;
       refs.evidenceCaption.textContent = "사진 분석 근거를 확인하는 중입니다…";
       renderPhotoEvidence(photo.url,source,analysisMode).then(result => {
         if(destroyed || currentImage !== image) return;
@@ -639,7 +727,8 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     renderPhoto();
     if(!dialog.open){
       previousFocus = document.activeElement;
-      // 비모달 창으로 열어 지도 클릭·이동과 키보드 접근을 유지한다.
+      // 별도 브라우저 창에 띄운다(열지 못하면 본 화면 안). 비모달 창으로 열어 지도 클릭·이동과 키보드 접근을 유지한다.
+      hostInWindow();
       fallback = typeof dialog.show !== "function";
       if(!fallback){
         try {dialog.show();} catch {fallback = true;}
@@ -692,6 +781,24 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     setCurrentGroup(group);renderNavigation();renderPhoto({preserveImage:true});
   }
 
-  return {init, open, close, refreshRoadInfo, destroy,updateGroups,setManagementStatus,
+  function setBackAction(action){
+    backAction = typeof action === "function" ? action : null;
+    if(refs?.back) refs.back.hidden = !backAction;
+  }
+
+  function renderKeysNote(){
+    if(!refs?.keysNote) return;
+    refs.keysNote.textContent = cameraNavigation
+      ? "휠로 확대·축소 · 확대 후 드래그로 이동 · ← / → 키로 경로의 이전·다음 CCTV(끝에서 처음으로 이어짐) · 같은 CCTV의 사진 넘기기는 ‹ › 버튼"
+      : "휠로 확대·축소 · 확대 후 드래그로 이동 · ← / → 키로 사진 넘기기";
+  }
+
+  function setCameraNavigation(action){
+    cameraNavigation = typeof action === "function" ? action : null;
+    renderKeysNote();
+  }
+
+  return {init, open, close, refreshRoadInfo, destroy,updateGroups,setManagementStatus,setBackAction,setCameraNavigation,
+    isHostedInWindow:()=>Boolean(hostedWindow),
     getSelection:()=>({group:currentGroup,photo:currentGroup ? gallery[photoIndex]?.photo ?? null : null})};
 }

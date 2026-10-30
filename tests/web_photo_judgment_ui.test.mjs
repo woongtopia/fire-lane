@@ -106,7 +106,7 @@ test("사진 아래 즉시 판단과 선택 사유를 두고 상세 입력·별�
   assert.equal(ui.find(".cctv-photo-header .cctv-photo-review-controls"),null,"머리글에는 판단 조작을 두지 않는다");
   assert.equal(controls.parentElement,panel);
   assert.equal(ui.find(".cctv-photo-review-reason").parentElement,panel);
-  assert.equal(ui.find(".cctv-photo-review-original").parentElement,panel);
+  assert.equal(ui.find(".cctv-photo-review-original"),null,"'AI 원본: 색 · 폭' 줄은 두지 않는다(2026-10-30 제거)");
   assert.equal(ui.find(".cctv-photo-review-summary").parentElement,panel);
   assert.equal(decisions.closest(".cctv-photo-review-controls"),controls);
   assert.equal(ui.find(".cctv-photo-review-reset"),null,"결정 초기화 아이콘은 두지 않는다(2026-10-29 제거)");
@@ -131,7 +131,7 @@ test("사진 아래 즉시 판단과 선택 사유를 두고 상세 입력·별�
 
 test("선택 사유 버튼은 원본 색을 보존하고 눌림 상태로 사유를 보여 주며 기존 판단의 사유를 바로 수정한다",async t=>{
   const ui=setup(t);
-  ui.state.originalText="AI 원본: 빨강 · 폭 부족 / 차단";
+  ui.state.originalText="AI 원본: 빨강 · 폭 부족 / 차단";ui.state.originalPassability="통행 불가";
   ui.imageEvent("load");
   const choices=[...document.querySelectorAll("[data-review-reason]")];
   const pressed=()=>choices.map(button=>button.getAttribute("aria-pressed"));
@@ -142,8 +142,9 @@ test("선택 사유 버튼은 원본 색을 보존하고 눌림 상태로 사유
   assert.deepEqual(pressed(),["true","false","false"],"상세 입력이 없으므로 선택한 사유를 버튼 눌림으로 보여 준다");
   ui.find('input[value="passable"]').click();await flush();
   assert.equal(ui.state.record.reason,"주차 차량");
-  assert.match(ui.summary(),/통행 가능 · 관제자 확인.*주차 차량/);
-  assert.match(ui.find(".cctv-photo-review-original").textContent,/AI 원본: 빨강/);
+  assert.equal(ui.summary(),"","성공 저장 안내를 사진 하단에 남기지 않는다");
+  assert.equal(ui.find(".cctv-photo-review-summary").hidden,true);
+  assert.doesNotMatch(ui.find(".cctv-photo-review-panel").textContent,/AI 원본/,"판단 묶음에 원본 색·폭 줄을 다시 넣지 않는다");
   ui.find('input[value="impassable"]').click();await flush();
   assert.equal(ui.state.record.decision,"impassable","반대 판단 클릭은 선택한 사유를 유지한 채 저장한다");
   assert.equal(ui.state.record.reason,"주차 차량");
@@ -166,6 +167,16 @@ test("사진창에 AI 다시 분석·등록·수정·공유 연결·가져오기
   }});
   assert.equal(ui.find('[data-photo-manage="analyze"],.cctv-photo-analyze-button'),null,"AI 다시 분석 버튼은 두지 않는다(2026-10-29 제거)");
   assert.equal(ui.find('[data-evidence="measurement"]').nextElementSibling,ui.find(".photo-evidence-caption"),"분석 보기 줄은 측정선 뒤에 설명만 둔다");
+  const caption=ui.find(".photo-evidence-caption");
+  assert.equal(caption.textContent,"AI 폭 판정 · 미상","통행 표현이 없는 상태는 미상으로 적는다");
+  assert.equal(caption.dataset.verdict,"unknown","미상은 회색 표시다");
+  assert.ok(caption.classList.contains("is-verdict"),"원본 보기의 판정 줄은 가운데 정렬 표시다");
+  assert.doesNotMatch(caption.textContent,/가림 처리|분석 보기를 선택/,"가림 처리·분석 보기 안내 문구는 두지 않는다(2026-10-30 제거)");
+  ui.state.originalPassability="통행 가능";ui.state.originalVerdict="clear";ui.imageEvent("load");
+  assert.equal(caption.textContent,"AI 폭 판정 · 통행 가능");
+  assert.equal(caption.dataset.verdict,"clear","가능은 초록 표시다");
+  ui.state.originalPassability="통행 불가";ui.state.originalVerdict="blocked";ui.imageEvent("load");
+  assert.equal(caption.dataset.verdict,"blocked","불가는 빨강 표시다");
   assert.equal(ui.find(".cctv-photo-management"),null,"사진 왼쪽의 관리 열은 두지 않는다");
   assert.equal(ui.find(".cctv-photo-body").firstElementChild,ui.find(".cctv-photo-stage"),"사진 무대가 본문의 첫 요소다");
   assert.equal(ui.find('[data-photo-manage="add"]'),null,"사진 등록 버튼은 두지 않는다(2026-10-28 제거)");
@@ -179,14 +190,25 @@ test("사진창에 AI 다시 분석·등록·수정·공유 연결·가져오기
 
 for(const decision of ["passable","impassable"]){
 test(`${decision}: 선택 즉시 해당 사진·도로에 저장하고 초기화로 철회한다`,async t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
   const ui=setup(t);
+  const toast=ui.find(".cctv-photo-review-toast");
+  assert.equal(toast.hidden,true,"선택 전에는 알림을 숨긴다");
+  assert.equal(toast.getAttribute("role"),"status");
+  assert.equal(toast.getAttribute("aria-live"),"polite");
+  assert.equal(toast.getAttribute("aria-atomic"),"true");
   ui.imageEvent("load");
   ui.find(`[value="${decision}"]`).click(); await flush();
   assert.deepEqual(ui.saves,[{photo:groups[0].photos[0],
     road:{status:"ready",roadId:"road-a",label:"합성 도로"},decision}]);
   assert.equal(ui.selected(),decision);
   assert.equal(ui.state.record.decision,decision);
-  assert.match(ui.summary(),/저장/);
+  assert.equal(ui.summary(),"");
+  assert.equal(ui.find(".cctv-photo-review-summary").hidden,true,"성공 알림은 토스트로만 표시한다");
+  assert.equal(toast.hidden,false);
+  assert.equal(toast.textContent,"선택이 경로에 반영되었습니다");
+  t.mock.timers.tick(999);assert.equal(toast.hidden,false);
+  t.mock.timers.tick(1);assert.equal(toast.hidden,true);assert.equal(toast.textContent,"");
   assert.equal(ui.find(".cctv-photo-review"),null,"선택 뒤에도 추가 입력창을 만들지 않는다");
   ui.find(`[value="${decision}"]`).click(); await flush();
   assert.equal(ui.saves.length,1,"이미 선택한 라디오를 다시 눌러 새로 저장하지 않는다");
@@ -194,13 +216,104 @@ test(`${decision}: 선택 즉시 해당 사진·도로에 저장하고 초기화
     road:{status:"ready",roadId:"road-a",label:"합성 도로"}}],"색이 들어온 같은 판단을 한 번 더 누르면 철회한다(2026-10-29)");
   assert.equal(ui.state.record,null);
   assert.equal(ui.selected(),null,"철회 뒤에는 O·X에 색이 들어오지 않는다");
-  assert.match(ui.summary(),/결정을 초기화했습니다/);
+  assert.equal(ui.summary(),"");
+  assert.equal(ui.find(".cctv-photo-review-summary").hidden,true);
+  assert.equal(toast.hidden,false);
+  assert.equal(toast.textContent,"선택이 초기화 되었습니다");
+  t.mock.timers.tick(999);assert.equal(toast.hidden,false);
+  t.mock.timers.tick(1);assert.equal(toast.hidden,true);assert.equal(toast.textContent,"");
   ui.find(`[value="${decision}"]`).click(); await flush();
   assert.equal(ui.saves.length,2,"철회 뒤 다시 누르면 새 판단으로 저장한다");
   assert.equal(ui.selected(),decision);
   assert.equal(ui.revocations.length,1,"새 저장을 철회로 처리하지 않는다");
 });
 }
+
+test("연속 선택과 초기화 알림은 마지막 성공부터 1초를 다시 센다",async t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const ui=setup(t),toast=ui.find(".cctv-photo-review-toast");
+  ui.imageEvent("load");
+  ui.find('[value="passable"]').click();await flush();
+  t.mock.timers.tick(600);
+  ui.find('[value="impassable"]').click();await flush();
+  assert.equal(toast.textContent,"선택이 경로에 반영되었습니다");
+  t.mock.timers.tick(400);assert.equal(toast.hidden,false,"첫 선택의 타이머로 최신 알림을 숨기지 않는다");
+  ui.find('[value="impassable"]').click();await flush();
+  assert.equal(toast.textContent,"선택이 초기화 되었습니다");
+  t.mock.timers.tick(600);assert.equal(toast.hidden,false,"직전 선택의 타이머로 초기화 알림을 숨기지 않는다");
+  t.mock.timers.tick(399);assert.equal(toast.hidden,false);
+  t.mock.timers.tick(1);assert.equal(toast.hidden,true);assert.equal(toast.textContent,"");
+});
+
+test("선택 처리 중에는 알림을 띄우지 않고 성공한 시점부터 1초 동안 표시한다",async t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const ui=setup(t),toast=ui.find(".cctv-photo-review-toast");
+  ui.imageEvent("load");
+  const pending=ui.pendingSave();
+  ui.find('[value="passable"]').click();await flush();
+  t.mock.timers.tick(2000);assert.equal(toast.hidden,true);
+  ui.state.record={decision:"passable",photoUrl:groups[0].photos[0].url,status:"active"};ui.emit();
+  pending.resolve({ok:true});await flush();
+  assert.equal(toast.hidden,false);assert.equal(toast.textContent,"선택이 경로에 반영되었습니다");
+  t.mock.timers.tick(999);assert.equal(toast.hidden,false);
+  t.mock.timers.tick(1);assert.equal(toast.hidden,true);
+});
+
+test("저장·초기화 실패와 사유만 수정하는 저장에는 성공 알림을 띄우지 않는다",async t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const ui=setup(t),toast=ui.find(".cctv-photo-review-toast");
+  ui.imageEvent("load");
+  const save=ui.review.saveDecision;
+  ui.review.saveDecision=()=>({ok:false,error:"저장 실패"});
+  ui.find('[value="passable"]').click();await flush();
+  assert.equal(toast.hidden,true);assert.equal(toast.textContent,"");
+  ui.review.saveDecision=()=>Promise.reject(new Error("연결 실패"));
+  ui.find('[value="impassable"]').click();await flush();
+  assert.equal(toast.hidden,true);assert.equal(toast.textContent,"");
+  ui.review.saveDecision=save;
+  ui.find('[value="passable"]').click();await flush();t.mock.timers.tick(1000);
+  ui.find('[data-review-reason="공사"]').click();await flush();
+  assert.equal(ui.state.record.reason,"공사","사유 변경은 저장한다");
+  assert.equal(toast.hidden,true);assert.equal(toast.textContent,"");
+  ui.review.revoke=()=>({ok:false,error:"초기화 실패"});
+  ui.find('[value="passable"]').click();await flush();
+  assert.equal(ui.selected(),"passable");
+  assert.equal(toast.hidden,true);assert.equal(toast.textContent,"");
+});
+
+test("사진·차량 변경과 닫기는 알림을 지우고 이전 요청의 늦은 성공도 표시하지 않는다",async t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const ui=setup(t),toast=ui.find(".cctv-photo-review-toast");
+  ui.imageEvent("load");ui.find('[value="passable"]').click();await flush();
+  assert.equal(toast.hidden,false);
+  ui.find('[data-photo-step="1"]').click();ui.imageEvent("load");
+  assert.equal(toast.hidden,true);assert.equal(toast.textContent,"");
+  ui.find('[value="impassable"]').click();await flush();
+  ui.state.contextKey="truck-b:3.0";ui.state.record=null;ui.emit();
+  assert.equal(toast.hidden,true);assert.equal(toast.textContent,"");
+  const pending=ui.pendingSave();ui.find('[value="passable"]').click();
+  ui.viewer.close();ui.viewer.open(point);ui.imageEvent("load");
+  pending.resolve({ok:true});await flush();
+  assert.equal(toast.hidden,true);assert.equal(toast.textContent,"");
+  t.mock.timers.tick(1000);assert.equal(toast.hidden,true);
+});
+
+test("알림 표시 중 창을 닫거나 종료하면 알림과 예약된 숨김을 정리한다",async t=>{
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const ui=setup(t),toast=ui.find(".cctv-photo-review-toast");
+  ui.imageEvent("load");ui.find('[value="passable"]').click();await flush();
+  t.mock.timers.tick(600);ui.viewer.close();
+  assert.equal(toast.hidden,true);assert.equal(toast.textContent,"");
+  ui.viewer.open(point);ui.imageEvent("load");
+  assert.equal(toast.hidden,true,"다시 열어도 닫기 전 알림을 복원하지 않는다");
+  ui.find('[value="passable"]').click();await flush();
+  assert.equal(toast.textContent,"선택이 초기화 되었습니다");
+  t.mock.timers.tick(400);assert.equal(toast.hidden,false,"닫기 전의 타이머가 새 알림을 숨기지 않는다");
+  ui.viewer.destroy();
+  assert.equal(toast.hidden,true);assert.equal(toast.textContent,"");
+  assert.equal(toast.isConnected,false);
+  assert.doesNotThrow(()=>t.mock.timers.tick(1000));
+});
 
 test("사진 로드 성공·도로 연결·판단 근거 준비를 모두 확인한 뒤에만 저장한다",async t => {
   const ui=setup(t),disabled=()=>ui.find(".cctv-photo-review-decisions").disabled;
@@ -217,6 +330,7 @@ test("사진 로드 성공·도로 연결·판단 근거 준비를 모두 확인
   ui.setRoad({status:"ready",roadId:"road-a"});
   ui.state.enabled=false;ui.state.message="사진 근거 확인 중";ui.emit();
   assert.match(ui.summary(),/사진 근거 확인 중/);
+  assert.equal(ui.find(".cctv-photo-review-summary").hidden,false,"준비 안내는 계속 표시한다");
   await cannotSave();
 });
 
@@ -229,6 +343,7 @@ test("다른 선택의 저장 실패는 이전 저장값으로 복원하고 오�
   assert.equal(ui.state.record,saved);
   assert.equal(ui.selected(),"impassable");
   assert.match(ui.summary(),/저장 공간/);
+  assert.equal(ui.find(".cctv-photo-review-summary").hidden,false,"저장 실패 사유는 숨기지 않는다");
   assert.equal(ui.find(".cctv-photo-review-decisions").disabled,false);
 });
 
@@ -252,6 +367,7 @@ test("초기화 실패는 기존 기록과 라디오를 유지하고 오류를 �
   assert.equal(ui.state.record,saved);assert.equal(ui.selected(),"impassable");
   assert.equal(ui.saves.length,1,"실패한 철회를 재저장으로 바꾸지 않는다");
   assert.match(ui.summary(),/초기화를 저장하지 못했습니다/);
+  assert.equal(ui.find(".cctv-photo-review-summary").hidden,false);
 });
 
 test("현재 사진에 선택이 없으면 같은 도로·차량의 다른 사진 근거 판단을 철회하지 않고 새 판단으로 저장한다",async t => {
@@ -272,6 +388,7 @@ test("통지 없이 차량이 바뀌면 이전 화면의 클릭을 새 차량에
   ui.choose("passable");await flush();
   assert.equal(ui.saves.length,0);assert.equal(ui.selected(),null);
   assert.match(ui.summary(),/다시 확인|대상|바뀌/);
+  assert.equal(ui.find(".cctv-photo-review-summary").hidden,false,"대상이 바뀐 오류 안내는 표시한다");
   ui.choose("impassable");await flush();
   assert.equal(ui.saves.length,1,"갱신한 대상을 확인하고 다시 선택하면 저장한다");
 });
@@ -293,6 +410,8 @@ test("같은 사진의 저장값을 복원하되 다른 사진·차량에 선택
   const saved=ui.state.record;
   ui.viewer.close();ui.viewer.open(point);ui.imageEvent("load");
   assert.equal(ui.selected(),"passable");
+  assert.equal(ui.summary(),"");
+  assert.equal(ui.find(".cctv-photo-review-summary").hidden,true,"다시 열어도 저장 성공 안내를 복원하지 않는다");
   ui.find('[data-photo-step="1"]').click();ui.imageEvent("load");
   assert.equal(ui.state.record,saved);assert.equal(ui.selected(),null);
   ui.find('[data-photo-step="-1"]').click();ui.imageEvent("load");
@@ -337,13 +456,16 @@ test("비동기 저장 중에는 중복 선택·초기화를 막고 성공 후 �
   const ui=setup(t);ui.imageEvent("load");
   const pending=ui.pendingSave();ui.choose("passable");
   assert.equal(ui.find(".cctv-photo-review-decisions").disabled,true);
+  assert.match(ui.summary(),/판단 저장 중/);
+  assert.equal(ui.find(".cctv-photo-review-summary").hidden,false,"진행 중 안내는 유지한다");
   ui.choose("impassable");ui.find('[value="passable"]').click();
   assert.equal(ui.saves.length,1);assert.equal(ui.revocations.length,0,"저장 중에는 같은 판단 재클릭도 철회하지 않는다");
   ui.emit();
   assert.equal(ui.find(".cctv-photo-review-decisions").disabled,true,"구독 통지도 진행 중 중복 저장을 허용하지 않는다");
   ui.state.record={decision:"passable",photoUrl:groups[0].photos[0].url,status:"active"};ui.emit();
   pending.resolve({ok:true});await flush();
-  assert.equal(ui.selected(),"passable");assert.match(ui.summary(),/저장/);
+  assert.equal(ui.selected(),"passable");assert.equal(ui.summary(),"");
+  assert.equal(ui.find(".cctv-photo-review-summary").hidden,true);
   assert.equal(ui.find(".cctv-photo-review-decisions").disabled,false);
 });
 

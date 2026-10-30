@@ -35,7 +35,7 @@ function visibleMapOffset(map){
     (target.top+target.bottom-box.top-box.bottom)/2] : [0,0];
 }
 
-export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="photo",getNearbyRoads=null,getCctvIconUrl=()=>"",sharedApi=null,onAnalysisChange=()=>{},analysis=false}={}){
+export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="photo",getNearbyRoads=null,getCctvIconUrl=()=>"",sharedApi=null,onAnalysisChange=()=>{},analysis=false,photoWindow=null}={}){
   const controller = new AbortController();
   let viewer = null, map = null, destroyed = false;
   let highlightedSiteId = null, currentPhoto = null, nearbyRoadCoverage = null;
@@ -49,6 +49,8 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   const sharedPhotos=new Map(),extraSites=new Map(),sharedLoads=new Map(),loadedSites=new Set();
   const sharedRevisions=new Map(),analysisSequences=new Map();
   const catalogListeners = new Set(), selectionListeners = new Set();
+  let backAction=null; // 사진창 ← 버튼. 사진창이 아직 없으면 만들 때 넣는다.
+  let cameraNavigation=null; // 사진창 ←/→ 키의 경로 CCTV 이동. 같은 방식으로 보관한다.
   function selectSite(siteId){
     if(highlightedSiteId === siteId) return;
     highlightedSiteId = siteId;
@@ -335,6 +337,19 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     sharedLoads.set(siteId,request);return request;
   }
 
+  /* 상황 종료. 진행 중이던 사진 목록·지점 조회의 늦은 응답을 버리되 현재 목록·사진창은 그대로 둔다.
+     reset 조회처럼 목록을 비우지 않는다. 사용자가 직접 여는 지점 조회(loadSharedSite)는 막지 않는다. */
+  function holdShared({message="상황 종료 당시의 사진입니다. 자동 갱신을 멈췄습니다."}={}){
+    if(destroyed)return false;
+    sharedGeneration++;refreshingShared=false;sharedLoads.clear();
+    managementMessage(message);
+    return true;
+  }
+  function releaseShared(){
+    if(destroyed)return false;
+    managementMessage("");
+    return true;
+  }
   async function refreshSharedPhotos({reset=true}={}){
     if(!sharedApi?.connection || destroyed || captureScope)return;
     if(refreshingShared && !reset)return;
@@ -408,8 +423,10 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   function ensureViewer(){
     if(viewer || destroyed)return;
     viewer=createCctvPhotoViewer({groups:photoGroups || [],selectedIconUrl:getCctvIconUrl({selected:true}),
-      getPhotoRoad,review,management,analysis,onPhotoChange:focusSite,onClose:clearHighlight});
+      getPhotoRoad,review,management,analysis,photoWindow,onPhotoChange:focusSite,onClose:clearHighlight});
     viewer.init();
+    viewer.setBackAction(backAction);
+    viewer.setCameraNavigation(cameraNavigation);
   }
   const unsubscribeAnalysis=sharedApi?.subscribeAnalysis(({photo,analysis,requestSequence})=>{
     if(destroyed || captureScope)return;
@@ -601,8 +618,12 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     map = null;
   }
 
-  return {onMarkerClick,attachToMap,destroy,ready,roadReady,getCatalog,openSite,locateSite,closeScopedPhotos,closePhotosForOverview,setNearbyRoadCoverage,refreshSharedPhotos,applyAnalysis,setCaptureScope,replaceCapturePhotos,
+  return {onMarkerClick,attachToMap,destroy,ready,roadReady,getCatalog,openSite,locateSite,closeScopedPhotos,closePhotosForOverview,setNearbyRoadCoverage,refreshSharedPhotos,holdShared,releaseShared,applyAnalysis,setCaptureScope,replaceCapturePhotos,
     movesMapOnSelection:autoFocus,
+    // 사진창 왼쪽 위 ← 버튼의 동작(null 이면 숨김). 추천 경로 CCTV 목록 창이 넣는다.
+    setBackAction(action){ backAction = typeof action === "function" ? action : null; viewer?.setBackAction(backAction); },
+    // 사진창 ←/→ 키의 동작(delta ±1, null 이면 사진 넘기기로 복귀). 추천 경로 CCTV 목록이 넣는다.
+    setCameraNavigation(action){ cameraNavigation = typeof action === "function" ? action : null; viewer?.setCameraNavigation(cameraNavigation); },
     // 공유 사진의 표시용 원본 조회. 경로 노랑 구간 창이 같은 blob 규칙으로 미리보기를 연다.
     resolvePhotoSource:management?.resolvePhotoSource ?? null,
     getSelectedSiteId:() => highlightedSiteId,

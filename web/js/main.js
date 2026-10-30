@@ -12,10 +12,13 @@ import { createPhotoReview } from "./demo/photo-review.js";
 import { createMapAssessment } from "./ui/map-assessment.js";
 import { cctvPhotoAccess } from "./ui/cctv-photo-access.js";
 import { mountTokenForm } from "./api-client.js";
-import { widthEdgePolicy, widthOriginalText } from "./road-assessment/width-policy.js";
+import { widthEdgePolicy, widthOriginalText, widthPassabilityText } from "./road-assessment/width-policy.js";
 import { initPanelResize } from "./ui/panel-resize.js";
 import { initPanelCollapse } from "./ui/panel-collapse.js";
 import { createCapturePanel } from "./ui/capture-panel.js";
+import { setDispatchMode, setDispatchHandler, setDispatchSituation } from "./ui/toggles.js";
+import { setDispatchScope } from "./layers/dispatch-scope.js";
+import { createPhotoWindow } from "./ui/photo-window.js";
 
 // 좌측 패널 오른쪽 가장자리를 끌어 너비를 바꾼다(2026-10-28 사용자 요청). 지도·사진창 초기화와 무관하다.
 initPanelResize();
@@ -31,26 +34,88 @@ const sharedPhotoApi = {...cctvPhotoAccess,
 const manualReview = createPhotoReview({photoStore:roadWidths,getFeatures:() => S.DATA.segRaw || [],fetchImpl:sharedPhotoApi.fetchEvidence,
   describeOriginal:(_roadId,vehicle,feature)=>{
     if(!feature)return "AI 원본: 확인할 결과 없음";
-    const original=widthEdgePolicy(vehicle?.width,{photoStore:roadWidths,vehicleProfileId:vehicle?.id})
+    const original=widthEdgePolicy(vehicle?.width,{photoStore:roadWidths,
+      vehicleProfileId:roadWidths.getVehicleSelection().id,sharedWidthComparison:true})
       (feature.properties,{meters:feature.properties.length_m ?? 0}).properties;
-    return widthOriginalText(original);
+    // text는 경로 검토 카드·툴팁의 원본 색 설명, passability·verdict는 사진창 상단의 통행 가능/불가/미상 표시와 그 색이다.
+    return {text:widthOriginalText(original),passability:widthPassabilityText(original.demo_verdict),
+      verdict:original.demo_verdict || "unknown"};
   }});
 // autoFocus:false — CCTV 클릭·←/→ 사진 전환에도 보던 지도 화면을 유지한다(2026-10-28 사용자 요청, DECISIONS §363).
 // 선택 CCTV·연결 도로 강조는 그대로 하고 위치 이동(flyTo)만 하지 않는다.
-const photos = createCctvPhotoSupport({analysis:true,autoFocus:false,focusMode:"location",review:manualReview,getCctvIconUrl,
-  sharedApi:sharedPhotoApi,onAnalysisChange:event=>{roadWidths.noteAnalysis?.(event);void roadWidths.refreshShared({once:true});},
+/* 상황 상태(2026-10-30 사용자 결정, DECISIONS §385). 출동 버튼은 화면 모드 토글이 아니라 '이번 상황이 진행 중인가'의 스위치다.
+   - idle   : 출발지·도착지 중 하나가 비어 있다. 자동 갱신은 종전처럼 돌고 버튼은 누를 수 없다.
+   - active : 두 장소가 정해지면 자동으로 들어간다. 출동 모드 표시 + 사진·도로 상태 자동 갱신.
+   - ended  : 관제팀이 버튼을 눌러 종료했다. 새 요청·자동 갱신·늦은 응답 반영을 멈추고 마지막 사진·경로·판단은 남긴다.
+   simulation(촬영 반복)과 real(게시 사진·도로 상태 조회) 모두 이 한 상태를 따른다. 장소가 바뀌면 새 신고로 보고 다시 active 가 된다. */
+const situation={state:"idle",key:null};
+const situationEnded=()=>situation.state==="ended";
+// CCTV 사진창은 지도를 가리지 않도록 별도 브라우저 창에 띄운다(2026-10-30 사용자 요청). 팝업을 막으면 본 화면 안에 띄운다.
+const photoWindow = createPhotoWindow();
+const photos = createCctvPhotoSupport({analysis:true,autoFocus:false,focusMode:"location",review:manualReview,getCctvIconUrl,photoWindow,
+  sharedApi:sharedPhotoApi,onAnalysisChange:event=>{roadWidths.noteAnalysis?.(event);
+    // once 조회는 일시정지를 지나치므로 종료 상태에서는 부르지 않는다.
+    if(!situationEnded())void roadWidths.refreshShared({once:true});},
   getNearbyRoads:() => ({features:S.DATA.segRaw,radiusM:nearbyCctvs().radiusM})});
 // 게시 결과와 일치하는 완료 사진을 먼저 반영하고 같은 실행 흐름에서 도로색·경로를 갱신한다.
 roadWidths.setAnalysisPublisher?.(event=>photos.applyAnalysis(event));
 let pollingAllowed=true;
 const captureOwnsPolling=()=>capture?.ownsRoadPolling?.() ?? Boolean(capture?.getState()?.contextId);
-const onEndpointsChange=({from,to})=>{
-  pollingAllowed=Boolean(from && to);
+const endpointsKey=(from,to)=>from && to ? JSON.stringify([from.c,from.roadC ?? null,to.c,to.roadC ?? null]) : null;
+let situationDestination=null; // 현재 상황의 도착지 [lon,lat]. 출동 중 CCTV·소화전 표시 범위(150m)의 중심이다.
+function enterSituation(state){
+  situation.state=state;
+  setDispatchMode(state==="active");
+  setDispatchSituation(state);
+  // 출동 중에만 도착지 주변 150m 안의 CCTV·소화전을 보인다(2026-10-30 사용자 요청). 종료·대기에서는 전체로 되돌린다.
+  setDispatchScope(state==="active" ? situationDestination : null);
+}
+/* 상황 종료. 촬영 반복·접수 회차 취소(simulation), 도로 상태 조회 중단(real·simulation), 브라우저 분석 조회 취소,
+   사진 목록의 늦은 응답 차단. 사진·도로 근거·경로·판단은 지우지 않으며 종료 뒤 한 번 더 조회하지도 않는다. */
+function endSituation(){
+  if(situation.state!=="active")return;
+  enterSituation("ended");
   sharedPhotoApi.cancelAnalyses?.();
   roadWidths.pauseShared?.({clearPending:true});
+  photos.holdShared?.();
+  void capture?.endSituation();
+}
+/* 관제 재개(같은 출발·도착·차량). simulation 은 같은 문맥으로 새 회차를 접수하고 real 은 조회를 다시 시작한다.
+   종료 당시 사진은 새 사진이 올 때까지 그대로 보이며 새로 확인된 결과처럼 표시하지 않는다. */
+function resumeSituation(){
+  if(situation.state!=="ended")return;
+  enterSituation("active");
+  photos.releaseShared?.();
+  void capture?.openSituation();
+  if(pollingAllowed && !captureOwnsPolling())void roadWidths.resumeShared?.();
+}
+const onEndpointsChange=({from,to})=>{
+  pollingAllowed=Boolean(from && to);
+  const key=endpointsKey(from,to);
+  // 종료한 상황의 장소가 그대로면 다시 켜지 않는다(복원·재지정으로 같은 값이 다시 올 때).
+  if(situationEnded() && key && key===situation.key)return;
+  sharedPhotoApi.cancelAnalyses?.();
+  roadWidths.pauseShared?.({clearPending:true});
+  situation.key=key;
+  situationDestination=key ? [...to.c] : null;
+  if(key){
+    // 두 장소가 모두 정해졌다 — 새 신고. 종료 상태였어도 새 장소면 다시 시작한다.
+    if(situation.state!=="active"){photos.releaseShared?.();enterSituation("active");}
+    else setDispatchScope(situationDestination); // 출동 중 도착지만 바뀐 경우 표시 범위를 옮긴다.
+    void capture?.openSituation({update:false});
+  } else if(situation.state!=="idle"){
+    enterSituation("idle");
+    void capture?.openSituation({update:false});
+  }
   void capture?.updateDestination(to);
   if(pollingAllowed && !captureOwnsPolling())void roadWidths.resumeShared?.();
 };
+setDispatchHandler(()=>{
+  if(situation.state==="active")endSituation();
+  else if(situation.state==="ended")resumeSituation();
+  // idle: 출발지·도착지를 정하면 자동으로 시작한다. 버튼으로는 켜지 않는다.
+});
+setDispatchSituation("idle");
 let assessment = null, routing = null;
 await startMap({
   initOD:() => { routing = initOD({routeOptions:() => assessment?.options() || {},onEndpointsChange,
@@ -72,7 +137,8 @@ capture=createCapturePanel({host:document.getElementById("od"),photos,roadWidths
   distance:(a,b)=>new maplibregl.LngLat(...a).distanceTo(new maplibregl.LngLat(...b)),
   getVehicleProfileId:()=>assessment ? assessment.captureVehicleProfileId() : roadWidths.getVehicleSelection?.().id,
   setDestination:point=>routing?.setDestination(point)});
-const unsubscribeSharedPhotos=roadWidths.subscribe?.(()=>void photos.refreshSharedPhotos?.({reset:false}));
+// 종료한 상황에서는 도로 상태 알림이 와도 사진 목록을 자동으로 다시 읽지 않는다.
+const unsubscribeSharedPhotos=roadWidths.subscribe?.(()=>{if(!situationEnded())void photos.refreshSharedPhotos?.({reset:false});});
 if(sharedPhotoApi.connection)void sharedPhotoApi.connection().then(settings=>{
   if(settings.mode==="shared" && !settings.serverSession){
     const host=document.getElementById("veh");
@@ -107,7 +173,8 @@ const onPageHide=event=>{
   stopRoadWidthsOnPageHide(event);
 };
 const onPageShow=event=>{
-  if(event.persisted){void capture?.resume();if(pollingAllowed && !captureOwnsPolling())void roadWidths.resumeShared?.();}
+  // 뒤로가기 복원은 진행 중인 상황만 다시 켠다. 종료한 상황은 종료 상태로 남는다.
+  if(event.persisted && !situationEnded()){void capture?.resume();if(pollingAllowed && !captureOwnsPolling())void roadWidths.resumeShared?.();}
 };
 window.addEventListener("pagehide", onPageHide);
 window.addEventListener("pageshow", onPageShow);
@@ -117,6 +184,7 @@ S.map.on("remove", () => {
   evidenceButton?.removeEventListener("click",openEvidence);
   sharedPhotoApi.cancelAnalyses?.();
   capture?.destroy();
+  photoWindow.destroy();
   roadWidths.stop();
   manualReview.destroy();
   window.removeEventListener("pagehide", onPageHide);
