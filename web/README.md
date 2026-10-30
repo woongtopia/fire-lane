@@ -105,7 +105,7 @@ uv run --no-sync python tools/serve.py 8010 --host 127.0.0.1 --photo-api-token-f
 
 `/api/photo-mode`는 `mode:shared`와 `dataset`을 반환한다. 토큰은 서버에만 남으며 고정된 loopback
 API만 중계하고 외부 호스트·교차 출처 요청은 거절한다. 팀 사이트 nginx는 `{"mode":"shared","auth":"login"}`을
-반환하며, GIS는 토큰 칸 대신 로그인 세션 쿠키와 고른 데이터셋으로 같은 API를 부른다(DECISIONS §390). `GET /photos`로 CCTV 사진을 읽는다.
+반환하며, GIS는 토큰 칸 대신 로그인 세션 쿠키와 고른 데이터셋으로 같은 API를 부른다(DECISIONS §391). `GET /photos`로 CCTV 사진을 읽는다.
 현장 사진의 `camera_id: null`은 명세가 허용한 미연결 사진이므로 CCTV 목록에서 제외하고 나머지 사진과 다음 페이지를
 계속 읽는다. 형식 오류·데이터셋 불일치·CCTV가 없는 simulation 사진은 오류로 표시한다.
 `POST /analysis-jobs` → `GET /analysis-jobs/{id}`로 분석을 접수·조회한다. GIS는
@@ -191,9 +191,9 @@ GET의 회차 `items`에 등록된 `photo_id`부터 읽고, 분석 작업의 실
 - 측정선: 노랑 점선은 분석 ROI, 하늘색은 GIS 기준 전체 폭, 초록 A–B는 실제 폭 환산에 사용한 남은 통로다. 인접 두 행의 겹침이 최소값이면 주황 점선으로 인접 행을 표시한다. GIS 기준 폭·픽셀 비율·산출식·원본 기준 A/B 좌표를 함께 보여준다.
 - 미산출 사진은 원본과 이유를 표시하며 측정선을 만들지 않는다. 분석 대기/실패 시 완료 후 보기를 다시 선택한다. 화면상의 선은 지면 원근 보정이나 타이어 접지 검증을 뜻하지 않는다.
 
-**공통 API(simulation) 사진**(2026-10-30, DECISIONS §386)은 서버에 저장된 결과만 조회한다. 버튼은 AI를 다시 실행하지 않는다. 현재 사진의 버전·도로·분석 상태를 확인한 뒤 결과 ID를 현재 사진의 완료된 분석 → 촬영 회차 항목 → 현재 게시 결과 캐시 순서로 찾고, ID가 없으면 `roads/status`를 조회한다. 오래된·진행 중 분석이나 결과 없는 촬영 회차는 과거 게시 결과로 대체하지 않는다. SegFormer는 `GET /analysis-results/{id}/segmentation`만, 측정선은 같은 기록과 `GET /analysis-results/{id}/measurement`(폭 계산기 출력 그대로)를 읽어 기존 그리기 코드로 표시한다. 저장 기록의 원본 SHA256·크기가 지금 사진과 다르면(다른 사진·이전 결과·재사용 원본) 겹쳐 그리지 않고 사유를 표시한다. 기록이 없는 과거 결과는 「재분석 필요」로 표시한다. 두 근거는 새로 분석한 결과(3D 화면의 촬영·등록, 도착지 촬영 회차)에 함께 저장된다. DaCUP 보기는 SegFormer + DaCUP 설정(`cfg-segformer-dacup-corridor-v1`, DECISIONS §387) 결과에 저장된 장애물 마스크를 `GET /analysis-results/{id}/obstacles`로 읽어 그린다. 기본 설정 `cfg-segformer-b0-corridor-v1` 결과에는 마스크가 없어 「DaCUP 미사용」 사유만 표시한다.
+**공통 API(simulation) 사진**(2026-10-30, DECISIONS §387)은 서버에 저장된 결과만 조회한다. 버튼은 AI를 다시 실행하지 않는다. 현재 사진의 버전·도로·분석 상태를 확인한 뒤 결과 ID를 현재 사진의 완료된 분석 → 촬영 회차 항목 → 현재 게시 결과 캐시 순서로 찾고, ID가 없으면 `roads/status`를 조회한다. 오래된·진행 중 분석이나 결과 없는 촬영 회차는 과거 게시 결과로 대체하지 않는다. SegFormer는 `GET /analysis-results/{id}/segmentation`만, 측정선은 같은 기록과 `GET /analysis-results/{id}/measurement`(폭 계산기 출력 그대로)를 읽어 기존 그리기 코드로 표시한다. 저장 기록의 원본 SHA256·크기가 지금 사진과 다르면(다른 사진·이전 결과·재사용 원본) 겹쳐 그리지 않고 사유를 표시한다. 기록이 없는 과거 결과는 「재분석 필요」로 표시한다. 두 근거는 새로 분석한 결과(3D 화면의 촬영·등록, 도착지 촬영 회차)에 함께 저장된다. DaCUP 보기는 SegFormer + DaCUP 설정(`cfg-segformer-dacup-corridor-v1`, DECISIONS §388) 결과에 저장된 장애물 마스크를 `GET /analysis-results/{id}/obstacles`로 읽어 그린다. 기본 설정 `cfg-segformer-b0-corridor-v1` 결과에는 마스크가 없어 「DaCUP 미사용」 사유만 표시한다.
 
-촬영 회차 밖의 simulation은 도로색·경로를 회색 미확인으로 유지하면서, 사진창의 저장 근거 조회에는 별도로 현재 게시 결과 ID를 사용한다(DECISIONS §391). 새로고침 뒤에도 현재 사진과 원본 해시·크기가 맞는 저장 그림을 볼 수 있다. 로그인·데이터셋·차량이 바뀌거나 조회가 실패하면 이전 결과 ID를 사용하지 않는다.
+촬영 회차 밖의 simulation은 도로색·경로를 회색 미확인으로 유지하면서, 사진창의 저장 근거 조회에는 별도로 현재 게시 결과 ID를 사용한다(DECISIONS §392). 새로고침 뒤에도 현재 사진과 원본 해시·크기가 맞는 저장 그림을 볼 수 있다. 로그인·데이터셋·차량이 바뀌거나 조회가 실패하면 이전 결과 ID를 사용하지 않는다.
 
 로컬 `GET /api/road-widths/evidence/{photo_id}`는 등록된 사진의 계산 당시 마스크와 폭 근거를 메모리에서 읽는다(`src/contracts/photo_evidence.schema.json`). 일반 상태 폴링에는 마스크를 넣지 않는다. 조회만으로 재추론하지 않고 원본·등록·모델 변경 시 기존 근거를 무효화한다. 기존에 CCTV 창에서 등록한 local/shared 사진은 별도의 SegFormer 분석·저장 경로를 유지하며 이 근거 API의 대상이 아니다. 해당 근거가 없는 사진에서 분석 보기를 요청하면 실패 안내를 표시하고 원본을 다시 선택할 때 동일한 사진 Blob을 보여 준다. 업로드 사진까지 DaCUP 분석과 측정 근거가 통합된 상태를 뜻하지 않는다. 브라우저는 원본 SHA256·크기·마스크 격자와 측정선 비율을 검증한 뒤 표시한다. 확대·이동 시 이미지와 근거가 함께 움직인다. 원본·과거 실험 결과·폭 계산 알고리즘은 변경하지 않는다.
 
@@ -479,7 +479,7 @@ const b={{{;` → 종료코드 0). 그래서 `js_graph_check` 가 `--input-type=
 
 DaCUP 외부 코드 경로는 추론 자식 프로세스의 `PYTHONPATH`로만 전달한다. 부모 서버의 환경과 Python 검색 경로는 변경하지 않는다. API 이미지에는 어댑터 코드만 포함하며 DaCUP 가중치·외부 실행환경은 별도 준비가 필요하다.
 
-기본 `index.html`의 상단 「사진별 분석 보기」 또는 CCTV·경로 사진은 같은 사진창을 사용한다. 2026-10-28 사용자 요청과 [이슈 #370](https://github.com/woongtopia/fire-lane/issues/370)에 따라 원본 / SegFormer / DaCUP / 측정선 탭과 분석 설명은 `dataset: simulation` 사진에서만 표시한다. real과 데이터셋 정보가 없는 기존 현장 사진은 탭 없이 원본을 표시하며, 기존 사진 폭 비교·경로 재계산·사람 검토와 공유 사진의 「AI 다시 분석」은 유지한다. 공유 simulation의 SegFormer 탭은 사진 버전·도로를 확인한 뒤 `GET /api/v1/analysis-results/{analysis_result_id}/segmentation`으로 저장 결과를 조회한다. 현재 분석·촬영 결과 ID를 우선하고, 재접속으로 ID가 없으면 해당 도로의 현재 결과를 조회한다. 원본 SHA-256·방향·크기가 일치할 때만 색상 마스크를 겹친다. 결과 없음·버전 변경·해시 불일치·조회 실패는 이유와 원본을 표시하고, 탭 전환·닫기 뒤 늦은 응답은 버린다(DECISIONS §385). 측정선·DaCUP은 위 「사진별 분할과 측정선 확인」의 공통 API 저장 근거를 조회하며(DECISIONS §386·§387), 등록 데모 사진은 기존 로컬 근거 조회 경로를 사용한다. 이 연결은 새 추론을 실행하지 않으며 실제 서버 배포는 별도다.
+기본 `index.html`의 상단 「사진별 분석 보기」 또는 CCTV·경로 사진은 같은 사진창을 사용한다. 2026-10-28 사용자 요청과 [이슈 #370](https://github.com/woongtopia/fire-lane/issues/370)에 따라 원본 / SegFormer / DaCUP / 측정선 탭과 분석 설명은 `dataset: simulation` 사진에서만 표시한다. real과 데이터셋 정보가 없는 기존 현장 사진은 탭 없이 원본을 표시하며, 기존 사진 폭 비교·경로 재계산·사람 검토와 공유 사진의 「AI 다시 분석」은 유지한다. 공유 simulation의 SegFormer 탭은 사진 버전·도로를 확인한 뒤 `GET /api/v1/analysis-results/{analysis_result_id}/segmentation`으로 저장 결과를 조회한다. 현재 분석·촬영 결과 ID를 우선하고, 재접속으로 ID가 없으면 해당 도로의 현재 결과를 조회한다. 원본 SHA-256·방향·크기가 일치할 때만 색상 마스크를 겹친다. 결과 없음·버전 변경·해시 불일치·조회 실패는 이유와 원본을 표시하고, 탭 전환·닫기 뒤 늦은 응답은 버린다(DECISIONS §385). 측정선·DaCUP은 위 「사진별 분할과 측정선 확인」의 공통 API 저장 근거를 조회하며(DECISIONS §387·§388), 등록 데모 사진은 기존 로컬 근거 조회 경로를 사용한다. 이 연결은 새 추론을 실행하지 않으며 실제 서버 배포는 별도다.
 
 ### 원룸·오피스텔 현황의 명칭과 세대수
 

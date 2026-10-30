@@ -411,7 +411,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     },
   } : null;
 
-  // 모든 공유 분석 보기는 현재 사진 버전을 확인한 뒤 저장된 근거만 조회한다(DECISIONS §386).
+  // 모든 공유 분석 보기는 현재 사진 버전을 확인한 뒤 저장된 근거만 조회한다(DECISIONS §387).
   const sharedEvidence=analysis && sharedApi?.fetchAnalysisRecord ? async(photo,sourceUrl,mode)=>{
     const resultId=await sharedApi.resolveAnalysisResult(photo,getPublishedResultId(photo.roadId) ?? null);
     return renderSharedPhotoEvidence({photo,sourceUrl,mode,publishedResultId:resultId,

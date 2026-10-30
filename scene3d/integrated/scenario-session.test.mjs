@@ -26,19 +26,21 @@ const encoded = (state = makeState(), fingerprint = FINGERPRINT) =>
   JSON.stringify(scenarioDocument(state, fingerprint, SAVED_AT));
 
 function fixture(t, { initial = null, storageGetError = false, storageSetError = false,
-  restoreError = false, baseState = makeState(), confirmReset = true } = {}) {
+  restoreError = false, baseState = makeState(), confirmReset = true, libraryClient = null } = {}) {
   const dom = new JSDOM(HTML, { url: 'https://firelane.example/scene3d/integrated/' });
   const win = dom.window, doc = win.document;
   let state = structuredClone(baseState), allowed = true, readError = storageGetError, writeError = storageSetError;
   let rejectRestore = restoreError, hidden = false, timerId = 0, time = 0, inputClicks = 0;
   let confirmation = confirmReset;
-  const timers = new Map(), storage = new Map(), writes = [], restores = [], messages = [], downloads = [], blobs = new Map(), revoked = [], confirmations = [];
+  const timers = new Map(), storage = new Map(), writes = [], restores = [], messages = [], downloads = [], blobs = new Map(), revoked = [], confirmations = [], busy = [];
   if (initial !== null) storage.set(SCENARIO_STORAGE_KEY, initial);
   Object.defineProperty(doc, 'hidden', { configurable: true, get: () => hidden });
   win.setTimeout = (fn, delay) => { const id = ++timerId; timers.set(id, { fn, at: time + delay }); return id; };
   win.clearTimeout = id => timers.delete(id);
   win.confirm = message => { confirmations.push(message); return confirmation; };
   win.Blob = Blob;
+  win.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  win.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new win.Event('close')); };
   win.URL.createObjectURL = blob => { const url = `blob:scenario-${blobs.size + 1}`; blobs.set(url, blob); return url; };
   win.URL.revokeObjectURL = url => revoked.push(url);
   win.HTMLAnchorElement.prototype.click = function () { downloads.push({ href: this.href, download: this.download }); };
@@ -46,8 +48,13 @@ function fixture(t, { initial = null, storageGetError = false, storageSetError =
   input.click = () => { inputClicks++; };
   const ui = bindScenarioSession({ root: doc.body, fingerprint: FINGERPRINT,
     getState: () => structuredClone(state),
-    restoreState(value) { restores.push(structuredClone(value)); if (rejectRestore) throw new Error('배치 도로 검사 실패'); state = structuredClone(value); },
-    canUse: () => allowed,
+    restoreState(value) {
+      assert.notEqual(busy.at(-1), true, '복원 구간에는 기존 장면 제어기의 잠금을 풀어야 한다');
+      restores.push(structuredClone(value)); if (rejectRestore) throw new Error('배치 도로 검사 실패'); state = structuredClone(value);
+    },
+    canUse: () => allowed, libraryClient,
+    getThumbnail: () => Promise.resolve(new Blob(['synthetic PNG'], { type: 'image/png' })),
+    onBusy: value => busy.push(value),
     getStorage() {
       if (readError) throw new Error('저장소 접근 차단');
       return { getItem: key => storage.get(key) ?? null, setItem(key, value) {
@@ -69,7 +76,7 @@ function fixture(t, { initial = null, storageGetError = false, storageSetError =
     input.dispatchEvent(new win.Event('change', { bubbles: true }));
     await new Promise(resolve => setImmediate(resolve));
   };
-  return { ui, win, doc, input, storage, writes, restores, messages, downloads, blobs, revoked, timers, confirmations,
+  return { ui, win, doc, input, storage, writes, restores, messages, downloads, blobs, revoked, timers, confirmations, busy,
     click, emit, advance, chooseFile,
     textFile: (text, size = new TextEncoder().encode(text).length) => ({ size, text: async () => text }),
     get state() { return structuredClone(state); }, setState(value) { state = structuredClone(value); },
@@ -115,12 +122,13 @@ test('JSON·형식·버전·자료 지문·크기·필수 목록/설정이 잘�
   assert.throws(() => readScenario({}, FINGERPRINT), /2MB/);
 });
 
-test('날씨 옆 저장 버튼은 JSON 다운로드와 자동 저장을 실행하고 비밀 입력은 읽지 않는다', async t => {
+test('시나리오 도구의 파일 저장 버튼은 JSON 다운로드와 자동 저장을 실행하고 비밀 입력은 읽지 않는다', async t => {
   const f = fixture(t);
   const group = f.doc.querySelector('.scenario-controls');
-  assert.ok(group.previousElementSibling.classList.contains('weather-controls'));
+  assert.equal(group.closest('section.build-panel')?.id, 'tool-scenario-panel');
+  assert.equal(f.doc.querySelector('#tool-scenario').previousElementSibling?.id, 'tool-environment');
   f.doc.querySelector('#analysis-api-token').value = 'synthetic-do-not-save-token';
-  f.click('scenario-save');
+  f.click('scenario-export');
   assert.equal(f.downloads.length, 1);
   assert.match(f.downloads[0].download, /^FireLane_시나리오_.*\.json$/);
   const blob = f.blobs.get(f.downloads[0].href);
@@ -137,9 +145,58 @@ test('날씨 옆 저장 버튼은 JSON 다운로드와 자동 저장을 실행�
   assert.equal(f.doc.querySelectorAll('a[download]').length, 0);
 });
 
+test('서버 저장 버튼은 파일 다운로드 없이 장면 문서와 썸네일을 보내며 인증 값은 제외한다', async t => {
+  const sent = [];
+  const f = fixture(t, { libraryClient: { async create(payload) { sent.push(payload); return { name: '시나리오 3' }; } } });
+  f.doc.querySelector('#scenario-api-token').value = 'synthetic-server-token';
+  f.doc.querySelector('#analysis-api-token').value = 'synthetic-analysis-token';
+  f.click('scenario-save'); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(sent.length, 1); assert.equal(sent[0].thumbnail.type, 'image/png');
+  assert.deepEqual(readScenario(JSON.stringify(sent[0].document), FINGERPRINT).placements, makeState().placements);
+  assert.doesNotMatch(JSON.stringify(sent[0]), /synthetic-server-token|synthetic-analysis-token/);
+  assert.equal(f.downloads.length, 0); assert.equal(f.ui.isBusy(), true);
+  assert.match(f.status.textContent, /시나리오 3.*서버에 저장/);
+  f.click('scenario-export'); f.click('scenario-reset');
+  assert.equal(f.downloads.length, 0); assert.equal(f.confirmations.length, 0);
+  f.doc.querySelector('#scenario-library-dialog [data-action="close"]').click();
+  assert.equal(f.ui.isBusy(), false); assert.deepEqual(f.busy, [true, false]);
+  f.click('scenario-export'); assert.equal(f.downloads.length, 1);
+});
+
+test('서버 보관함의 선택 항목도 기존 JSON 검사·장면 복원·브라우저 저장을 거친다', async t => {
+  const next = makeState(); next.placements = []; next.environment.period = 'night';
+  const loaded = JSON.parse(encoded(next));
+  const f = fixture(t, { libraryClient: {
+    async list() { return { items: [{ scenario_id: 'server-scene', name: '시나리오 2', created_at: SAVED_AT.toISOString(),
+      scene_fingerprint: FINGERPRINT, summary: { object_count: 0, virtual_camera_count: 1, period: 'night', weather: 'snow' } }], next_cursor: null }; },
+    async thumbnail() { return new Blob(['preview'], { type: 'image/png' }); },
+    async document() { return loaded; },
+  } });
+  f.click('scenario-load'); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.inputClicks, 0); assert.equal(f.restores.length, 0);
+  f.doc.querySelector('#scenario-library-dialog article button').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.restores.length, 1); assert.deepEqual(f.state.placements, []);
+  assert.equal(f.state.environment.period, 'night');
+  assert.deepEqual(f.state.environment.weather, next.environment.weather);
+  assert.deepEqual(f.state.virtual_cameras, next.virtual_cameras);
+  assert.deepEqual(f.state.selection, next.selection);
+  assert.equal(JSON.parse(f.storage.get(SCENARIO_STORAGE_KEY)).environment.period, 'night');
+  assert.equal(f.ui.isBusy(), false);
+});
+
+test('서버 연결 미준비는 서버 성공으로 표시하지 않고 기존 파일 보관은 제공한다', t => {
+  const f = fixture(t);
+  f.click('scenario-save'); assert.match(f.status.textContent, /서버.*준비하지 못/);
+  f.click('scenario-load'); assert.match(f.status.textContent, /서버.*준비하지 못/);
+  assert.equal(f.downloads.length, 0); assert.equal(f.inputClicks, 0);
+  f.click('scenario-export'); f.click('scenario-import');
+  assert.equal(f.downloads.length, 1); assert.equal(f.inputClicks, 1);
+});
+
 test('파일 선택 취소는 현재 장면을 유지하고 유효한 파일은 복원 후 자동 저장한다', async t => {
   const f = fixture(t), before = f.state;
-  f.click('scenario-load');
+  f.click('scenario-import');
   assert.equal(f.inputClicks, 1);
   await f.chooseFile(null);
   assert.deepEqual(f.state, before);
@@ -188,11 +245,11 @@ test('거부된 파일은 현재 장면을 보존하고 비동기 파일 읽기 
 
 test('편집·촬영 중에는 파일 저장/선택을 막고 종료 뒤 다시 사용할 수 있다', t => {
   const f = fixture(t);
-  f.setAllowed(false); f.click('scenario-save'); f.click('scenario-load');
+  f.setAllowed(false); f.click('scenario-export'); f.click('scenario-import');
   assert.equal(f.downloads.length, 0);
   assert.equal(f.inputClicks, 0);
   assert.match(f.status.textContent, /편집·촬영/);
-  f.setAllowed(true); f.click('scenario-load');
+  f.setAllowed(true); f.click('scenario-import');
   assert.equal(f.inputClicks, 1);
 });
 
@@ -228,7 +285,7 @@ test('새로고침 시 이전 장면을 복원하고 초기 복원 실패는 원
   failed.emit('change'); failed.advance(1000); failed.hide(); failed.ui.flush();
   assert.equal(failed.writes.length, 0);
   assert.equal(failed.storage.get(SCENARIO_STORAGE_KEY), initial);
-  failed.click('scenario-save');
+  failed.click('scenario-export');
   assert.equal(failed.downloads.length, 1);
   assert.equal(failed.writes.length, 1, '명시적으로 현재 장면을 파일에 저장하면 자동 저장을 재개한다');
 });
@@ -236,7 +293,7 @@ test('새로고침 시 이전 장면을 복원하고 초기 복원 실패는 원
 test('localStorage 접근/용량 실패를 표시하면서 파일 다운로드는 계속 제공한다', async t => {
   const denied = fixture(t, { storageGetError: true });
   assert.match(denied.status.textContent, /자동 복원 실패/);
-  denied.click('scenario-save');
+  denied.click('scenario-export');
   assert.equal(denied.downloads.length, 1);
   assert.match(denied.status.textContent, /자동 저장 불가/);
   assert.equal(denied.writes.length, 0);
@@ -245,7 +302,7 @@ test('localStorage 접근/용량 실패를 표시하면서 파일 다운로드�
   full.emit('change'); full.advance(350);
   assert.match(full.status.textContent, /자동 저장 불가/);
   assert.equal(full.status.dataset.state, 'error');
-  full.click('scenario-save');
+  full.click('scenario-export');
   assert.equal(full.downloads.length, 1);
   const downloaded = await full.blobs.get(full.downloads[0].href).text();
   assert.deepEqual(readScenario(downloaded, FINGERPRINT).placements, makeState().placements);
@@ -290,7 +347,7 @@ test('초기화 확인을 취소하면 배치·편집 복원 호출·기존 자�
 test('초기화는 자동복원 전 기본 장면으로 돌아가며 다음 새로고침에서도 초기화 상태를 유지한다', async t => {
   const defaults = emptyScene(), f = fixture(t, { initial: encoded(), baseState: defaults });
   assert.equal(f.state.placements.length, 1);
-  f.click('scenario-save');
+  f.click('scenario-export');
   const external = f.blobs.get(f.downloads[0].href), previousDownload = await external.text();
   const priorWrites = f.writes.length;
   f.click('scenario-reset');
@@ -354,4 +411,25 @@ test('초기화 복원 자체가 거부되면 기존 장면과 자동 저장본�
   assert.equal(f.writes.length, 0);
   assert.equal(f.status.dataset.state, 'error');
   assert.match(f.status.textContent, /초기화.*실패/);
+});
+
+test('canvas 우클릭 회전이 포인터 전파를 중단해도 확정된 방향을 자동 저장한다', t => {
+  const f = fixture(t);
+  const canvas = f.doc.createElement('canvas');
+  f.doc.querySelector('#viewport').append(canvas);
+  canvas.addEventListener('pointerup', event => {
+    event.stopImmediatePropagation();
+    const next = f.state;
+    next.placements[0].heading_deg = 90;
+    f.setState(next);
+  }, { capture: true });
+  canvas.dispatchEvent(new f.win.Event('pointerup', { bubbles: true }));
+  assert.equal(f.writes.length, 0, '캡처 단계에서 미확정 상태를 즉시 저장하지 않는다');
+  f.advance(350);
+  const stored = JSON.parse(f.storage.get(SCENARIO_STORAGE_KEY));
+  assert.equal(stored.placements[0].heading_deg, 90);
+  f.ui.dispose();
+  canvas.dispatchEvent(new f.win.Event('pointerup', { bubbles: true }));
+  f.advance(350);
+  assert.equal(f.writes.length, 1, 'dispose 시 capture 단계 구독도 해제한다');
 });

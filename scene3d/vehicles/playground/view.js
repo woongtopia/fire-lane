@@ -11,6 +11,7 @@ import { createSceneWeather, describeWeather } from "../../weather/weather.js";
 import { createRoadSurfaceWeather } from "../../weather/road-surface.js";
 import { createTimeOfDayLighting, describeTimeOfDay } from "../../lighting/time-of-day.js";
 import { createStreetlights } from "../../lighting/streetlights.js";
+import { createRoadsideWalls, ROAD_SIDE_WALL_SPEC } from "../../gis/roadside-walls.js";
 
 /** Validate saved observation geometry before changing the live camera. Ground/world axes stay fixed. */
 export function validateViewState(value, { minDistance = 0, maxDistance = Infinity,
@@ -50,8 +51,10 @@ function disposeTree(root) {
 }
 
 export function createTrialView({ THREE, OrbitControls, container, site, onRender, onFailure,
-  gisAppearance = false, navigation = false, canNavigate, timeOfDay = false, streetlightData = null }) {
+  gisAppearance = false, navigation = false, canNavigate, timeOfDay = false, streetlightData = null,
+  roadsideWalls = false }) {
   const gis = createGisObjects(THREE, site, { photoReference: gisAppearance });
+  if (roadsideWalls) gis.maxHeight = Math.max(gis.maxHeight, ROAD_SIDE_WALL_SPEC.height_m);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xecf1f2);
   const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 5000);
@@ -82,7 +85,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   let renderer, controls, observer, keyboard, labelZoom;
   let appearance = null, clearDaylight = null, appearanceMode = "data";
   let weather = null, roadWeather = null, weatherState = describeWeather();
-  let timeLighting = null, streetlights = null, timePeriod = "day";
+  let timeLighting = null, streetlights = null, timePeriod = "day", wallLayer = null;
   const originalBeforeRender = scene.onBeforeRender;
   let afterRender = typeof onRender === "function" ? onRender : null;
   let disposed = false, rendering = false, lost = false, mode = "perspective";
@@ -105,8 +108,9 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     gis.group.traverse((object) => {
       if (!object.isMesh) return;
       const role = object.userData?.role ?? "";
-      object.receiveShadow = true;
-      object.castShadow = role === "gis_building" || role.includes("roof") || role.includes("roadview");
+      object.receiveShadow = role !== "gis_roadside_wall";
+      object.castShadow = role === "gis_building" || role === "gis_roadside_wall"
+        || role.includes("roof") || role.includes("roadview");
     });
     floor.receiveShadow = true;
     scene.traverse((object) => {
@@ -140,7 +144,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     return next;
   }
 
-  function render(options) {
+  function render(options, copyMainFrame) {
     if (disposed || lost || rendering || !renderer) return;
     rendering = true;
     renderAttempts += 1;
@@ -157,11 +161,53 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
       }
       // WebGLRenderer가 scene·독립 camera의 행렬을 갱신한다. 같은 트리를 먼저 강제 갱신하지 않는다.
       renderer.render(scene, camera);
+      copyMainFrame?.();
       afterRender?.({ weatherPhaseOnly: options?.weatherPhaseOnly === true });
     } catch (error) {
       if (onFailure) reportFailure(error);
       else throw error;
     } finally { rendering = false; }
+  }
+
+  /** 주 관찰 장면만 복사한다. 같은 canvas에 이어 그리는 CCTV 미리보기와 DOM UI는 제외한다. */
+  async function captureThumbnail() {
+    if (disposed || lost || rendering || !renderer) throw new Error("현재 3D 화면의 미리보기를 촬영할 수 없습니다.");
+    const source = renderer.domElement;
+    if (!Number.isSafeInteger(source.width) || source.width <= 0
+        || !Number.isSafeInteger(source.height) || source.height <= 0) {
+      throw new Error("3D 화면 크기를 확인한 뒤 시나리오를 저장해 주세요.");
+    }
+    const document = source.ownerDocument;
+    if (typeof document?.createElement !== "function") throw new Error("이 환경은 시나리오 미리보기 촬영을 지원하지 않습니다.");
+    const output = document.createElement("canvas");
+    try {
+      const scale = Math.min(1, 640 / source.width, 360 / source.height);
+      output.width = Math.max(1, Math.round(source.width * scale));
+      output.height = Math.max(1, Math.round(source.height * scale));
+      const context = output.getContext?.("2d");
+      if (!context || typeof context.drawImage !== "function" || typeof output.toBlob !== "function") {
+        throw new Error("이 환경은 시나리오 미리보기 PNG 저장을 지원하지 않습니다.");
+      }
+      let copied = false, copyError = null;
+      render(undefined, () => {
+        try {
+          context.drawImage(source, 0, 0, output.width, output.height);
+          copied = true;
+        } catch (error) { copyError = error; }
+      });
+      // 복사 실패가 기존 CCTV 후속 렌더와 화면 상태를 중단시키지 않는다.
+      if (!copied) throw new Error("3D 장면을 시나리오 미리보기로 복사하지 못했습니다.", { cause: copyError });
+      const blob = await new Promise((resolve, reject) => {
+        try {
+          output.toBlob(value => {
+            if (!value || value.type !== "image/png" || !value.size) reject(new Error("시나리오 미리보기 PNG를 만들지 못했습니다."));
+            else if (value.size > 512 * 1024) reject(new Error("시나리오 미리보기 PNG가 512KiB 제한을 넘었습니다."));
+            else resolve(value);
+          }, "image/png");
+        } catch (error) { reject(new Error("시나리오 미리보기 PNG 인코딩에 실패했습니다.", { cause: error })); }
+      });
+      return blob;
+    } finally { output.width = output.height = 0; }
   }
 
   /** 통합 화면에서만 사용하는 표시 전환. GIS 형상과 차량·GCTV 설정은 바꾸지 않는다. */
@@ -388,7 +434,7 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     // 사진 보완/원본 자료 전환으로 숨긴 외곽은 현재 화면의 가림 대상이 아니다.
     const building = raycaster.intersectObjects(buildings.filter((object) => object.visible), true)[0];
     if (building && building.distance <= raycaster.ray.origin.distanceTo(hit) + 1e-6) {
-      return { ok: false, reason: "건물이 가린 위치입니다. 시점을 바꾸거나 열린 지면을 선택해 주세요." };
+      return { ok: false, reason: `${building.object?.userData?.role === "gis_roadside_wall" ? "벽" : "건물"}이 가린 위치입니다. 시점을 바꾸거나 열린 지면을 선택해 주세요.` };
     }
     return { ok: true, point: [hit.x, -hit.z] };
   }
@@ -439,6 +485,8 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
     clearDaylight = null;
     attempt(() => appearance?.dispose());
     appearance = null;
+    attempt(() => wallLayer?.dispose());
+    wallLayer = null;
     // 호출자는 자기 차량/CCTV 계층을 먼저 정리한다. 다른 scene 자원은 순회하지 않는다.
     attempt(() => disposeTree(gis.group));
     attempt(() => disposeTree(floor));
@@ -454,6 +502,10 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
   }
 
   try {
+    if (roadsideWalls) {
+      wallLayer = createRoadsideWalls(THREE, gis.group);
+      if (wallLayer.mesh) buildings.push(wallLayer.mesh);
+    }
     renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -526,10 +578,11 @@ export function createTrialView({ THREE, OrbitControls, container, site, onRende
 
   return {
     scene, camera, renderer, controls, render, setMode, focus, fitAll, fitPoints, project, groundPick, groundPlanePick, rayAt,
-    getViewState, restoreViewState, validateViewState: checkViewState,
+    getViewState, restoreViewState, validateViewState: checkViewState, captureThumbnail,
     setGisAppearance, getGisAppearance: () => appearanceMode,
     setWeather, setWeatherPhase, getWeather: () => weatherState,
     setTimeOfDay, getTimeOfDay: () => timePeriod,
+    getRoadsideWalls: () => roadsideWalls ? ROAD_SIDE_WALL_SPEC : null,
     getLightingSnapshot: (selectedCamera = camera) => timeLighting
       ? { time_of_day: timeLighting.snapshot(selectedCamera), streetlights: streetlights.snapshot(selectedCamera) } : null,
     getPlacementRoads(next = appearanceMode) {

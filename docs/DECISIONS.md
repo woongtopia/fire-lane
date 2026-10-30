@@ -9258,6 +9258,14 @@ API 주소는 기본 `/api/v1`로 현재 화면 원점을 사용한다. 회신�
 
 강제자 — `scene3d/gis/road-markings.test.mjs`·`appearance.test.mjs`·`surface-materials.test.mjs`는 중앙선 제거, 원본 기하·양쪽 경계 보존과 표현 버전을 검사한다. 위 브라우저 시각 검수와 실제 AI 영향은 자동 검사가 대신하지 않는다.
 
+## 323-1. 통합 3D의 도로 경계에 높이 10m 갈색 벽을 세운다
+
+> 2026-10-29 · 사용자 요청 · 가상 환경 고정 표현
+
+도로 옆 갈색 벽·10m 높이를 요청받아 기존 GIS 폭 면의 노출 경계를 그대로 올린다. 교차로 내부와 끝의 횡단선을 제외하는 기존 경계 계산을 재사용하며, 도로 폭을 침범하지 않도록 두께 0의 양면 수직면을 geometry/material 각 하나로 묶는다. 이는 현장 담장 자료가 아닌 사용자 시험 환경이다. GIS 원천·폭·카메라 위치·각도·차량 배치 판정은 변경하지 않는다. 벽이 보이는 곳을 클릭해 뒤쪽 지면에 배치하지 못하게 하고 CCTV의 RGB와 가시 도로 마스크에는 같은 벽의 가림을 적용한다.
+
+벽 설정을 `scene.roadside_walls`와 시나리오 자료 지문에 포함한다. 이전 벽 없는 저장본을 새로운 물리 장면과 동일하다고 복원하거나 AI 전후 비교하지 않도록 누락/null과 새 설정을 구분한다. 과거 저장본은 삭제하지 않으며 동일 버전에서만 복원한다. 기존 CCTV 높이 5m보다 높은 벽 때문에 일부 방향에 영상 가림이 생길 수 있고 이를 통행 불가 판정으로 대신하지 않는다. 강제자는 `roadside-walls.test.mjs`, 뷰·촬영·자동 촬영 회귀와 `tests/test_compare_scene3d_captures.py`다. 실제 브라우저 촬영 근거와 미검증 범위는 MASTER §21-2에 둔다.
+
 ## 324. 눈 가장자리와 물웅덩이의 상세 표현을 추가한다
 
 > 2026-10-22 · 사용자 선택 1번·4번 · PLAN #100의 장면 표현
@@ -9916,6 +9924,16 @@ PR #325의 최신 dev를 기존 작업 브랜치에 fast-forward하고, 먼저 �
 
 강제자 — `scene3d/integrated/scenario-session.test.mjs`, `scene3d/vehicles/playground/state-restore.test.mjs`, `scene3d/cctv/virtual-camera-restore.test.mjs`의 저장·복원·초기화 회귀다. 클라우드 브라우저 검수는 MASTER §21-5a에 기록한다. 서버 공동 장면 저장·Windows 검수·팀 서버 배포·API/AI 통합 검수는 이 변경의 완료 범위가 아니다. §279의 새로고침 초기화 기록은 당시 구현 이력으로 보존한다.
 
+### 361-1. 서버 장면 보관과 미리보기 목록
+
+2026-10-29 사용자가 서버 저장과 미리보기 불러오기 목록을 요청했다. 기존 JSON v1·자료 지문·복원 검사는 유지하고 공통 `/api/v1/scenarios`에 새 저장본을 만든다. EC2는 개발용 `/api/scene3d`를 제공하지 않으므로 별도 개발 서버 저장 경로를 확장하지 않고 기존 Bearer·simulation 권한·멱등성·DB·객체 저장 기반을 재사용한다. JSON은 기존 2MiB 한도를 보존하는 JSONB로, 작은 미리보기는 비공개 객체로 저장한다. 분석 사진 표에 미리보기를 등록하지 않아 GIS의 CCTV 사진 목록과 섞이지 않는다.
+
+저장본은 새 ID·자동 이름을 사용하고 수정·삭제는 추가하지 않는다. 목록 조회·취소는 현재 장면을 유지하며 저장 응답 유실은 같은 장면과 키로 재시도한다. 기존 파일 저장과 브라우저 자동복원도 보존한다. #370의 가상 CCTV 등록·전체 사진 촬영·GIS 시나리오 전환·연쇄 삭제는 별도 연결 범위이며 이번 장면 보관만으로 완료 처리하지 않는다. API 필드는 09 §3.6, DB 추가 표는 03 §8.1을 따른다. 작성 당시 미병합이던 인프라 마이그레이션과의 통합은 아래 2026-10-29 후속으로 정리하며 실제 팀 서버 반영은 따로 확인한다.
+
+검사는 `scenario-api.test.mjs`·`scenario-library.test.mjs`·`scenario-session.test.mjs`와 `tests/test_api_scenarios.py`·`tests/test_api_scenarios_postgres.py`가 맡는다. 소형 미리보기·기존 렌더 보존은 차량 뷰 검사, 실제 장면 복원은 클라우드 브라우저 검사로 구분한다.
+
+2026-10-29 PR #376 후속: 차량별 분석 `e5f6a7b8c9d0`과 장면 보관 `f6a7b8c9d0e1`이 같은 이전 revision에서 갈라져 `upgrade head`가 하나의 도착점을 고르지 못했다. 장면 보관을 이미 적용한 시험 DB 이력이 있어 기존 부모를 바꾸지 않고 두 부모를 갖는 `a7b8c9d0e1f2` 통합 revision을 추가한다. Alembic이 빠진 분기를 적용한 다음 이력만 합치므로 기존 표·자료를 다시 만들거나 stamp로 적용을 생략하지 않는다. 강제자는 `tests/test_api_migration_graph.py`의 단일 head 및 빈 DB·각 분기·두 분기 적용 상태에서의 실제 PostgreSQL 업그레이드·데이터/권한 보존·반복 적용 회귀, `tests/test_infra_preflight.py`의 단일 head 대조다. 운영 DB 적용·팀 서버 배포는 수행하지 않는다.
+
 ## 362. CCTV 사진창에서 사진 등록 버튼·상세 사유 입력을 빼고 판단 묶음을 사진 아래로 옮긴다
 
 > 2026-10-28 · 사용자 요청 · GIS CCTV 사진창 조작 정리
@@ -10316,7 +10334,27 @@ real에는 기존대로 분석 탭이 없고 그림 API를 호출하지 않는�
 
 강제자 — `tests/web_shared_segmentation.test.mjs`가 원본 해시·크기 검증과 색상 마스크 표시를, `tests/web_cctv_photo_api.test.mjs`가 결과 조회 조건과 real 조회 금지를, `tests/web_cctv_photos.test.mjs`가 사진창의 조회 실패 안내·원본 복귀와 늦은 응답 처리를 검사한다.
 
-## 386. 분석 결과마다 측정선 근거를 저장하고, simulation 사진창은 저장된 근거만 조회해 그린다
+## 386. 3D 편집 도구는 작업 분류와 선택 상태에 맞춰 펼친다
+
+> 2026-10-27 · 사용자 요청: 심즈 건축 모드의 기능 흐름을 참고해 복잡한 3D 버튼 정리
+
+통합 화면에 모든 생성·환경·저장 조작을 동시에 늘어놓지 않고 `배치 · 환경 · 시나리오`에서 필요한 도구 하나를 펼친다. 배치 시작 시 메뉴를 접고 미리보기로 이어지며 기존 객체 선택에는 문맥 편집 도구를 보여 준다. 메뉴와 문맥 도구는 지도 위에 펼쳐 열고 닫는 동안 지면 포인터 좌표가 변하지 않게 한다. 조작 중 Esc는 미확정 변경 취소, 대기 중에는 열린 도구 메뉴 닫기 또는 선택 해제다. 객체와 가상 CCTV의 이력은 합치지 않고 선택 해제·삭제 뒤에도 각 되돌리기를 사용할 수 있게 둔다.
+
+기존 초록 삼각형 회전·상자 크기 변경·차종별 고정 제원·도로/충돌 검사와 촬영/API 입력은 보존한다. CCTV 검색·미리보기 촬영·왼쪽 초기화는 유지하고 GIS 화면과 자료는 수정하지 않는다. 시나리오 복원 뒤 환경 요약도 실제 복원된 값으로 갱신한다. 펼쳐진 작업 메뉴는 장면 데이터가 아닌 임시 UI로 취급한다.
+
+강제자 — `scene3d/integrated/build-toolbar.test.mjs`에서 단일 펼침·선택/추가 후 접힘·초점·잠금·환경 요약·해제를 검사하며, `object-dock.test.mjs`가 도구 소유권과 선택 밖 Undo·촬영 위치를 검사한다. 기존 배치·회전·취소·촬영 회귀와 브라우저 조작은 MASTER §21-5a에 근거를 기록하며 dev 반영·팀 서버 배포와 구분한다.
+
+같은 작업의 실제 조작 검수에서 선택 도구가 보기 설정을 가리는 현상을 확인해 보조 목록·보기 설정을 펼친 동안 문맥 도구를 잠시 숨긴다. 또한 canvas가 우클릭 회전의 포인터 전파를 중단해 자동 저장을 예약하지 못하는 누락을 확인했다. 포인터 완료의 캡처 단계에서 저장을 예약하고 기존 지연 뒤 확정 상태를 읽는다. `scenario-session.test.mjs`가 전파 중단·확정 후 저장·구독 해제를 검사한다. 선택 복원으로 목록이 접히지 않게 저장된 목록 펼침 상태도 복원 마지막에 적용한다.
+
+2026-10-29 PR 준비 중 `part/3d`의 `d1b1ca4e`에 최신 dev `36897adf`를 병합하면서 이 문서 끝의 §362가 충돌했다. 먼저 병합된 GIS 결정 §362~§365는 보존하고 3D 도구 기록을 §366으로 옮겨 MASTER의 인용을 갱신했다. 양쪽 기능 변경은 보존했으며 해결 커밋·검사·충돌 이슈는 PR의 충돌 해결 기록으로 연결한다.
+
+같은 검수 중 PR #368이 dev `b3702050`에 반영돼 추가 병합했다. `scene3d/integrated/cctv-capture.test.mjs`의 fixture 인자에서 공통 API 촬영 모드 설정과 작업 도구 설정이 겹쳐 둘 다 유지했다. 제품 코드의 자동 병합 결과도 촬영 모드·도구 잠금 회귀로 재검사하며 해결 커밋과 결과는 같은 PR 기록에 남긴다.
+
+2026-10-29 PR #376의 문서 충돌 재검토: `part/3d`의 `30081503`에 dev `4a3baad1`을 합칠 때 루트 README의 파트별 분리와 이 문서의 §366이 충돌했다. 먼저 병합된 짧은 루트 안내와 결정 §366~§375를 유지하고, 새 3D 기능·서버 보관함·자동 촬영 설명은 `scene3d/README.md`에 보존했다. 3D 도구 결정은 §376으로 옮겨 MASTER의 현재 참조를 맞췄다. 위 §366은 당시 번호의 이력이며, 해결 커밋·검사·최신 발생 ID는 [PR #376](https://github.com/woongtopia/fire-lane/pull/376)과 [충돌 이슈 #377](https://github.com/woongtopia/fire-lane/issues/377)에 기록한다.
+
+2026-10-30 PR #376 후속 통합: `ca9169ed`에 최신 dev `2f923a28`을 합치며 먼저 반영된 결정 §376~§385를 보존하고 3D 도구 결정을 §386으로 옮겼다. 위 §366·§376은 각 충돌 당시 번호로 보존하며 MASTER의 현재 인용은 §386을 따른다. 분석 그림 조회의 API §3.5를 유지하고 시나리오 보관 API를 §3.6으로 옮겨 관련 참조를 맞췄다. 시나리오와 촬영 요청의 API 등록·문서·검사를 함께 보존하고, DB 이력은 기존 두 분기의 통합 `a7b8c9d0e1f2` 뒤 분석 그림 `7c2d91e4a6b8` → 촬영 요청 `bf8dfba43a6e`로 이어진다. 실제 충돌 7개 파일과 해결 커밋·검사 결과는 같은 PR과 충돌 이슈의 최신 발생 기록에 남긴다. 이 코드 통합은 운영 DB 적용·팀 서버 배포·GIS–3D 전체 연결 완료가 아니다.
+
+## 387. 분석 결과마다 측정선 근거를 저장하고, simulation 사진창은 저장된 근거만 조회해 그린다
 
 > 2026-10-30 · 사용자(재웅) 요청 · 이슈 [#375](https://github.com/woongtopia/fire-lane/issues/375) · §382 후속
 
@@ -10329,12 +10367,12 @@ real에는 기존대로 분석 탭이 없고 그림 API를 호출하지 않는�
 | 화면 | simulation 공유 사진만. 현재 사진의 버전·도로·분석 상태를 확인한 뒤 결과 ID를 현재 사진의 완료된 분석 → 촬영 회차 항목 → 현재 게시 결과 캐시 순서로 찾고, ID가 없으면 `roads/status`를 조회한다. 오래된·진행 중 분석이나 결과 없는 촬영 회차는 게시 결과로 대체하지 않는다. SegFormer는 분할 기록만, 측정선은 분할 기록+측정 근거를 읽어 기존 `photo-evidence.js` 그리기 코드로 그린다. 좌표·폭을 화면에서 다시 계산하지 않는다 |
 | 겹침 방지 | 원본 SHA256·크기가 저장 기록과 다르면 그리지 않고 사유를 표시한다(다른 사진·이전 결과·재사용 원본). 사진을 바꾸면 늦게 온 이전 응답은 버린다 |
 | 과거 결과 | 기록이 없으면 "재분석 필요"를 표시한다. 버튼은 조회만 하고 AI를 실행하지 않는다. 근거는 새로 분석한 결과(3D 화면의 촬영·등록, 도착지 촬영 회차)에만 저장되며 과거 결과는 채우지 않는다. 사진창의 「AI 다시 분석」 버튼은 10/29 사용자 요청으로 part/nav에서 빠졌으므로(cf6ca905, dev 반영 전) 사진창에서는 재분석을 요청하지 않는다 |
-| DaCUP | 기존 설정 `cfg-segformer-b0-corridor-v1`은 DaCUP을 폭 계산에 쓰지 않는다. 폭 계산에 쓰지 않은 마스크는 측정선과 맞지 않으므로 그리지 않는다. 같은 날 사용자 결정으로 SegFormer + DaCUP 설정을 새 config_id로 더했다(§387). DaCUP 보기는 그 설정 결과에 저장된 마스크만 그리고, SegFormer만 쓴 결과에는 "DaCUP 미사용" 사유를 표시한다. 기존 설정의 판정 숫자·계산 방식은 바꾸지 않았다 |
+| DaCUP | 기존 설정 `cfg-segformer-b0-corridor-v1`은 DaCUP을 폭 계산에 쓰지 않는다. 폭 계산에 쓰지 않은 마스크는 측정선과 맞지 않으므로 그리지 않는다. 같은 날 사용자 결정으로 SegFormer + DaCUP 설정을 새 config_id로 더했다(§388). DaCUP 보기는 그 설정 결과에 저장된 마스크만 그리고, SegFormer만 쓴 결과에는 "DaCUP 미사용" 사유를 표시한다. 기존 설정의 판정 숫자·계산 방식은 바꾸지 않았다 |
 | real | 기존 정책대로 분석 버튼을 숨기고 분석 그림 API를 부르지 않는다 |
 
 고르지 않은 것 — 사진 ID로 최신 결과를 찾는 새 API는 새로고침 뒤 모든 과거 사진을 찾을 수 있지만 09 §3.5가 이미 정한 결과 ID 출처(작업·촬영 항목·도로 상태)로 충분해 더하지 않았다. 그래서 도로의 게시 결과가 아닌 옛 사진은 재분석 전까지 "재분석 필요"다. 측정 근거를 segmentation_preview 안에 넣는 방법은 `segmentation_preview.schema.json`(추가 속성 금지) 계약을 깨므로 고르지 않았다. 화면에서 측정선을 다시 계산하는 방법은 표시 폭과 저장 폭이 어긋날 수 있어 고르지 않았다.
 
-DaCUP을 공통 API 폭 계산에 넣으려면(서버 코드 부분은 §387에서 했다) — 새 config_id(예: `cfg-segformer-dacup-corridor-v1`)를 DB·catalog·화면 기본값·촬영 요청에 발행하고, `analysis_runtime`이 `dacup_photo.analyze` 결과를 폭 계산기 `obstacles`로 넘기며, 장애물 마스크 저장·조회를 더해야 한다. 장애물 픽셀이 통로에서 빠져 폭이 줄고 색·경로가 바뀔 수 있으므로 팀 합의가 필요하다. 이전 SegFormer 결과는 기존 config_id로 남고, 같은 사진·무변화 재사용은 이미 같은 config_id끼리만 고르므로 새 방식 결과로 섞이지 않는다. 서버에는 DaCUP 코드·가중치 2개(`tools/dacup_photo.py`의 HASHES)·실행 Python이 따로 있어야 하며 현재 API 이미지에는 어댑터만 들어 있다. 2026-10-30 EC2(실행 이미지 09c36370)를 읽기 전용으로 확인한 결과, DaCUP 코드(`ReconAnom.py`·`parameters.yaml`)·가중치 2개·`FIRE_LANE_DACUP_RUNTIME`/`FIRE_LANE_DACUP_PYTHON` 설정이 없다. AI Python에는 torch 2.5.1(CPU)·PyYAML·Pillow·numpy가 있지만 torchvision은 없다. 10/23 실행 런타임은 가연 PC의 `C:/dev/dacup-trial`이었고 재웅 PC에는 없다. 서버에 넣기 전 DaCUP 코드·가중치의 출처와 이용·재배포 조건, 필요한 패키지를 먼저 확인한다.
+DaCUP을 공통 API 폭 계산에 넣으려면(서버 코드 부분은 §388에서 했다) — 새 config_id(예: `cfg-segformer-dacup-corridor-v1`)를 DB·catalog·화면 기본값·촬영 요청에 발행하고, `analysis_runtime`이 `dacup_photo.analyze` 결과를 폭 계산기 `obstacles`로 넘기며, 장애물 마스크 저장·조회를 더해야 한다. 장애물 픽셀이 통로에서 빠져 폭이 줄고 색·경로가 바뀔 수 있으므로 팀 합의가 필요하다. 이전 SegFormer 결과는 기존 config_id로 남고, 같은 사진·무변화 재사용은 이미 같은 config_id끼리만 고르므로 새 방식 결과로 섞이지 않는다. 서버에는 DaCUP 코드·가중치 2개(`tools/dacup_photo.py`의 HASHES)·실행 Python이 따로 있어야 하며 현재 API 이미지에는 어댑터만 들어 있다. 2026-10-30 EC2(실행 이미지 09c36370)를 읽기 전용으로 확인한 결과, DaCUP 코드(`ReconAnom.py`·`parameters.yaml`)·가중치 2개·`FIRE_LANE_DACUP_RUNTIME`/`FIRE_LANE_DACUP_PYTHON` 설정이 없다. AI Python에는 torch 2.5.1(CPU)·PyYAML·Pillow·numpy가 있지만 torchvision은 없다. 10/23 실행 런타임은 가연 PC의 `C:/dev/dacup-trial`이었고 재웅 PC에는 없다. 서버에 넣기 전 DaCUP 코드·가중치의 출처와 이용·재배포 조건, 필요한 패키지를 먼저 확인한다.
 
 적용 — dev 병합 뒤 EC2는 기존 절차대로 백업·격리 복원 확인 후 `alembic upgrade head`(209d16c24e17)와 `tools/db_check_privileges.py`를 실행하고 API를 다시 올린다. 새 권한은 없다(표 단위 추가·조회 권한). 이전 결과는 채우지 않는다.
 
@@ -10342,11 +10380,11 @@ DaCUP을 공통 API 폭 계산에 넣으려면(서버 코드 부분은 §387에�
 
 2026-10-30 작업 중 PR #384·#386이 dev에 병합됐다. 먼저 병합된 #386의 §384(기준 사진 비교)를 보존하고 이 결정을 §385로 옮겼다. 로컬 병합 충돌은 `photo_analysis_service.py` 한 곳(같은 바이트 재사용 때 기록 복사 조건)이며, dev의 `same_frame` 한정 조건과 측정 근거 복사를 함께 살렸다.
 
-## 387. SegFormer + DaCUP 분석을 새 설정 ID로 더한다
+## 388. SegFormer + DaCUP 분석을 새 설정 ID로 더한다
 
-> 2026-10-30 · 사용자(재웅) 결정 · §386 후속
+> 2026-10-30 · 사용자(재웅) 결정 · §387 후속
 
-§386를 확인하며 팀 서버(공통 API) 분석이 처음부터 SegFormer만 쓴 것을 알았다. DaCUP은 10/23 로컬 데모(`tools/serve.py` → `road_width_service.py` → `dacup_photo.py`)에서만 실행됐다. 사용자는 서버 분석 코드가 DaCUP을 부르도록 고치기로 했다. 계산 방식이 달라지므로 기존 설정을 바꾸지 않고 새 설정으로 나눈다.
+§387를 확인하며 팀 서버(공통 API) 분석이 처음부터 SegFormer만 쓴 것을 알았다. DaCUP은 10/23 로컬 데모(`tools/serve.py` → `road_width_service.py` → `dacup_photo.py`)에서만 실행됐다. 사용자는 서버 분석 코드가 DaCUP을 부르도록 고치기로 했다. 계산 방식이 달라지므로 기존 설정을 바꾸지 않고 새 설정으로 나눈다.
 
 | 항목 | 정한 것 |
 | --- | --- |
@@ -10357,7 +10395,7 @@ DaCUP을 공통 API 폭 계산에 넣으려면(서버 코드 부분은 §387에�
 | 섞임 방지 | 같은 사진·무변화 재사용과 기준 사진 비교는 이미 같은 config_id끼리만 고른다. 결과마다 config_id가 남으므로 기존 SegFormer 결과를 새 방식 결과로 쓰지 않는다 |
 | 화면 | 사진창 DaCUP 보기는 저장된 마스크를 기존 그리기 코드로 그린다(원본 해시·격자 확인). 화면·3D의 기본 설정은 아직 기존 설정이다 |
 
-기본 설정을 바꾸지 않은 이유 — EC2에는 DaCUP 코드·가중치·실행 설정이 없고 torchvision도 없다(§386). 지금 기본값을 바꾸면 모든 새 분석이 `dependency_unavailable`로 실패한다. 가연 PC의 `C:/dev/dacup-trial` 자료를 받아 이용·재배포 조건과 필요한 패키지를 확인하고, EC2에 넣어 실행 시간을 잰 뒤 기본값(`web/js/api-client.js`의 `ANALYSIS_DEFAULTS.configId`, `scene3d/cctv/analysis-input.js`)을 바꾼다. DaCUP이 장애물로 본 픽셀이 통로에서 빠지면 폭이 줄고 색·경로가 달라질 수 있으므로 기본값 변경 전에 팀에 알린다. 3D 렌더 사진에서 DaCUP이 장애물을 잡는지도 그때 확인한다.
+기본 설정을 바꾸지 않은 이유 — EC2에는 DaCUP 코드·가중치·실행 설정이 없고 torchvision도 없다(§387). 지금 기본값을 바꾸면 모든 새 분석이 `dependency_unavailable`로 실패한다. 가연 PC의 `C:/dev/dacup-trial` 자료를 받아 이용·재배포 조건과 필요한 패키지를 확인하고, EC2에 넣어 실행 시간을 잰 뒤 기본값(`web/js/api-client.js`의 `ANALYSIS_DEFAULTS.configId`, `scene3d/cctv/analysis-input.js`)을 바꾼다. DaCUP이 장애물로 본 픽셀이 통로에서 빠지면 폭이 줄고 색·경로가 달라질 수 있으므로 기본값 변경 전에 팀에 알린다. 3D 렌더 사진에서 DaCUP이 장애물을 잡는지도 그때 확인한다.
 
 적용 — dev 병합 뒤 EC2에 백업·격리 복원 확인 후 `alembic upgrade head`(b250c46c0794)를 실행한다. 새 권한은 없다(analysis_config 조회, analysis_result 표 단위 추가·조회). DaCUP 실행 자료 반입·`FIRE_LANE_DACUP_RUNTIME`·`FIRE_LANE_DACUP_PYTHON` 설정은 별도 단계다.
 
@@ -10365,7 +10403,7 @@ DaCUP을 공통 API 폭 계산에 넣으려면(서버 코드 부분은 §387에�
 
 2026-10-30 PR #391 리뷰 보완: catalog에는 두 설정이 있지만 촬영 회차 입력 검사가 기존 설정 하나만 허용해 DaCUP 선택이 422로 막혔다. 촬영 요청도 기존 SegFormer와 DaCUP 설정을 함께 허용하고, 기본 설정과 미지원 ID 거절은 유지한다. 강제자 — `tests/test_api_capture_requests.py`가 catalog의 두 설정으로 회차 생성·수령·동일 설정 결과 연결과 다른 설정 결과 거절을 확인한다. 실제 DaCUP 모델 실행·배포 확인을 대신하지 않는다.
 
-## 388. simulation의 전체 최신 도로색은 도착지 촬영 회차 밖에서 표시하지 않는다
+## 389. simulation의 전체 최신 도로색은 도착지 촬영 회차 밖에서 표시하지 않는다
 
 > 2026-10-30 · 사용자 요청 · GIS 도로색 · §383 후속
 
@@ -10379,9 +10417,9 @@ DaCUP을 공통 API 폭 계산에 넣으려면(서버 코드 부분은 §387에�
 
 운영 조치(10/30, 코드 변경과 별개) — 사용자가 10/27 일괄 분석 등으로 남은 결과를 지워도 된다고 승인했다. EC2 DB의 `simulation.road_status`에서 `current` 57행(중형 펌프차, 초록 43·빨강 12·노랑 2, 촬영 10/26~10/27, 시나리오 2개)을 `missing`·결과 ID 비움·버전 +1로 바꿨다. 경형 차량은 이미 전부 `missing`이었다. 진행 중인 분석 작업이 0건이고 대상이 정확히 57행일 때만 적용하는 조건으로 먼저 되돌리기 시험을 한 뒤 반영했다. 실행 전 DB 전체 백업과 바꾸기 전 행 목록, 감사 한 줄을 EC2 `/opt/firelane/recovery/reset-sim-road-status-20261030T020207Z/`(`firelane.dump`·`road_status_before.csv`·`audit.log`)에 두었다. 사진·분석 결과·저장 파일은 지우지 않았고, 로컬 DB는 바꾸지 않았다. 되돌릴 때는 CSV의 결과 ID로 `current`를 다시 쓰고 버전을 올린다. 반영 뒤 DB의 `current`는 0행이다. 토큰을 넣은 팀 사이트 화면은 확인하지 못했다.
 
-part/infra에는 §385·§386(분석 그림 표시·DaCUP 설정)이 먼저 있어 dev 기준 커밋 `47d21654`의 이 결정을 §387로 옮겼다. 두 결정의 내용은 그대로 보존했다.
+part/infra에는 §385·§387(분석 그림 표시·DaCUP 설정)이 먼저 있어 dev 기준 커밋 `47d21654`의 이 결정을 §388로 옮겼다. 두 결정의 내용은 그대로 보존했다.
 
-## 389. 같은 EC2 HTTPS에서 팀 GIS·3D와 기존 인증 사진 API를 연결한다
+## 390. 같은 EC2 HTTPS에서 팀 GIS·3D와 기존 인증 사진 API를 연결한다
 
 > 2026-10-27
 
@@ -10403,9 +10441,9 @@ EC2 3D는 인증된 `/scene3d/deployment.json`으로 common-api 모드를 명시
 
 후속 S3 보관 구분(10/27): 사용자가 현장 촬영 사진 7장은 실제 사용용, 현재 3D 사진은 실험용으로 나누고 발표용 3D는 나중에 선별하기로 했다. 현장 JPEG·CCTV/도로 대응 기록을 `service/real/`에, 분리 시작 시점의 3D 사진·촬영 기록 618개를 `experiments/simulation/`에 복사 보관했다. API·DB가 기존 객체 키를 참조하고 있어 원본 618개와 기존 저장 경로·IAM을 유지했다. 이는 보관용 분류이며 서비스 조회·분석 게시의 격리나 자동 저장 경로 변경을 뜻하지 않는다. 길이·메타데이터·사용 가능한 체크섬 대조와 원본 보존을 확인했고 파일·사진/분석 DB 행은 삭제하지 않았다.
 
-코드 위치(10/28): 배포한 `c126797e`는 원격에 올리지 않은 로컬 커밋이라 로컬 백업 브랜치 `backup/part-infra-local-20261028`에 보존했다. 같은 팀 사이트 코드 11개를 PR #368 브랜치에서 part/infra로 가져왔다. 팀 사이트 부분은 `c126797e`와 같고, `tools/package_ec2_team.py`의 린트 주석 한 줄과 이후 dev에 들어온 3D 변경(`scene3d/integrated/index.html`·`cctv-capture.test.mjs`·`vehicles/playground/main.js`)만 다르다. 로컬에서는 §366이었으나 원격 part/infra가 §366~§371을 먼저 사용해 §372로 옮겼다. 이후 원격 part/infra가 §372~§387을 먼저 사용해 2026-10-30 병합에서 §388로 다시 옮겼다.
+코드 위치(10/28): 배포한 `c126797e`는 원격에 올리지 않은 로컬 커밋이라 로컬 백업 브랜치 `backup/part-infra-local-20261028`에 보존했다. 같은 팀 사이트 코드 11개를 PR #368 브랜치에서 part/infra로 가져왔다. 팀 사이트 부분은 `c126797e`와 같고, `tools/package_ec2_team.py`의 린트 주석 한 줄과 이후 dev에 들어온 3D 변경(`scene3d/integrated/index.html`·`cctv-capture.test.mjs`·`vehicles/playground/main.js`)만 다르다. 로컬에서는 §366이었으나 원격 part/infra가 §366~§371을 먼저 사용해 §372로 옮겼다. 이후 원격 part/infra가 §372~§388을 먼저 사용해 2026-10-30 병합에서 §389로 다시 옮겼다.
 
-## 390. 팀 사이트는 기존 토큰에 연결한 로그인 한 번으로 화면과 API를 함께 쓴다
+## 391. 팀 사이트는 기존 토큰에 연결한 로그인 한 번으로 화면과 API를 함께 쓴다
 
 > 2026-10-30
 
@@ -10413,26 +10451,28 @@ EC2 3D는 인증된 `/scene3d/deployment.json`으로 common-api 모드를 명시
 
 기존 토큰 항목에 선택 칸 `login_id`·`password_scrypt`를 더해 같은 주체로 로그인하게 했다. 새 사용자 표나 회원가입을 만들지 않고, 역할·데이터셋·만료·폐기는 토큰 하나에서 관리한다. 비밀번호는 `tools/api_tokens.py set-login`이 만들어 새 파일에만 쓰고 설정에는 scrypt 지문만 둔다. worker 토큰은 로그인할 수 없다. API의 `POST·GET·DELETE /api/v1/session`이 HttpOnly·Secure·SameSite=Lax 쿠키를 다루며, 세션은 API 프로세스 메모리에 token_id와 만료만 지문으로 둔다. 요청마다 토큰 설정을 다시 읽어 폐기·로그인 해제가 다음 요청에 반영된다. Bearer가 있으면 Bearer만 보고, 쿠키 요청도 `X-Dataset-Id`·재전송 키·권한 표를 그대로 따른다. 사용자 정의 헤더가 필요한 기능 API와 CORS 미허용, JSON 전용 로그인으로 교차 사이트 요청을 막는다.
 
-팀 사이트 nginx는 Basic 인증과 화면 암호 파일을 빼고 `auth_request`로 `GET /api/v1/session`을 확인한다. 미로그인 화면 요청은 같은 주소에 로그인 화면을 401로 보여 주고, 로그인 전에는 `/login.html`과 `/api/photo-mode`(`{"mode":"shared","auth":"login"}`)만 연다. API에는 쿠키 중 `firelane_session`만 넘긴다. GIS는 `auth:"login"`이면 첫 사진 요청 전에 세션 계정을 확인하고, 탭에는 고른 데이터셋만 `{login:true}`로 둔다. 데이터셋은 이전 선택 → 팀 기본 `simulation`(§389) → 첫 허용값 순서다. 사이드바는 토큰 칸 대신 사용자·데이터셋·로그아웃을 보이고 401이면 다시 로그인 안내로 바뀐다. API 점검 화면은 토큰을 비우면 세션 쿠키를 쓴다. 로컬 serve.py의 `local`·`shared` 응답과 Compose 웹의 404 토큰 입력은 바꾸지 않았다.
+팀 사이트 nginx는 Basic 인증과 화면 암호 파일을 빼고 `auth_request`로 `GET /api/v1/session`을 확인한다. 미로그인 화면 요청은 같은 주소에 로그인 화면을 401로 보여 주고, 로그인 전에는 `/login.html`과 `/api/photo-mode`(`{"mode":"shared","auth":"login"}`)만 연다. API에는 쿠키 중 `firelane_session`만 넘긴다. GIS는 `auth:"login"`이면 첫 사진 요청 전에 세션 계정을 확인하고, 탭에는 고른 데이터셋만 `{login:true}`로 둔다. 데이터셋은 이전 선택 → 팀 기본 `simulation`(§390) → 첫 허용값 순서다. 사이드바는 토큰 칸 대신 사용자·데이터셋·로그아웃을 보이고 401이면 다시 로그인 안내로 바뀐다. API 점검 화면은 토큰을 비우면 세션 쿠키를 쓴다. 로컬 serve.py의 `local`·`shared` 응답과 Compose 웹의 404 토큰 입력은 바꾸지 않았다.
 
 선택값 — 로그인 유지 12시간(토큰 만료가 더 이르면 그때), 동시 세션 1,000개, 로그인 본문 4KiB는 학생 팀 사이트 기준으로 고른 값이다. 메모리 세션이라 API를 다시 만들면 모두 로그아웃되며, 비밀번호만 바꾼 경우 기존 세션을 끝내려면 API를 다시 시작한다. 로그인 시도 횟수 제한은 두지 않고 도구가 만든 무작위 비밀번호와 scrypt 계산 비용에 맡긴다. 3D 분석 패널(`scene3d/`, 진욱 담당)도 같은 날 후속 변경에서 토큰 칸을 비우면 같은 출처의 로그인 세션을 쓰게 했다. 다른 주소의 API는 쿠키를 보내지 않으므로 여전히 토큰이 필요하고, 한 실행 안에서 인증 방식을 바꾸지 않는다(만료 뒤에는 다시 로그인하고 같은 요청 재시도). 공개 조회는 이번에 열지 않았고, 추가할 때 로그인 확인 밖의 별도 위치와 조회 전용 API로 둔다. 실제 EC2 반영·외부 브라우저 확인은 별도 요청 뒤 진행한다.
 
 강제자 — `tests/test_api_login.py`(로그인·쿠키 속성·역할/데이터셋·실패 401·본문 형식·미로그인/로그아웃/위조/만료/폐기·Bearer 우선·감사 사건의 비밀 비노출), `tests/test_api_photo_analysis.py::test_team_login_registers_reads_and_analyzes_a_photo_without_a_token`(임시 PostgreSQL에서 쿠키만으로 사진 등록·목록·조회·내용·분석·도로 상태, 저장 주체, 로그아웃 뒤 401), `tests/test_api_tokens.py`(set-login), `tests/test_ec2_team_site.py`(실제 nginx의 로그인 화면 401·옛 Basic/Bearer로 화면 거부·공개 두 주소·쿠키 하나만 전달), `tests/web_api_client.test.mjs`·`tests/web_cctv_photo_access.test.mjs`(토큰 없는 같은 출처 요청·데이터셋 선택·401 알림·로그아웃), `tests/test_api_web.py`(점검 화면), `scene3d/cctv/analysis-api.test.mjs`·`scene3d/integrated/analysis-panel.test.mjs`(3D의 빈 토큰 세션 요청·다른 주소 거부·재로그인 뒤 같은 요청 재시도). 실제 브라우저의 쿠키 저장·HTTPS 서버 동작은 자동 검사가 확인하지 않는다.
 
-번호 — 로컬 커밋 `12ca6756`에서는 §374였으나 원격 part/infra가 §374~§387을 먼저 사용해 병합 때 §389로 옮겼다. 같은 날의 촬영 요청 초안(로컬 §373)은 원격 §383이 그 초안과 이후 구현을 함께 담고 있어 따로 남기지 않았다.
+번호 — 로컬 커밋 `12ca6756`에서는 §374였으나 원격 part/infra가 §374~§388을 먼저 사용해 병합 때 §390로 옮겼다. 같은 날의 촬영 요청 초안(로컬 §373)은 원격 §383이 그 초안과 이후 구현을 함께 담고 있어 따로 남기지 않았다.
 
 2026-10-30 PR #391 리뷰 보완: 기존 Basic 로그인 브라우저가 새 로그인 뒤에도 같은 출처에 Basic Authorization을 붙여, 정상 세션 쿠키가 있어도 API가 401을 반환했다. 팀 사이트 nginx에서 이 옛 Basic 헤더만 제거하고 Bearer 등 다른 헤더는 그대로 전달한다. API의 Bearer 우선 검사와 무인증 거절은 유지하며 Basic 자격증명을 새 로그인 수단으로 인정하지 않는다. 강제자 — `tests/test_ec2_team_site.py`가 Basic+정상 쿠키의 조회 성공, Basic만 있을 때 거절, 명시적 Bearer 우선과 잘못된 Bearer의 쿠키 우회 금지를 확인한다.
 
-## 391. 사진 근거 조회와 도로색을 분리하고, 과거 사진의 명시적 재분석을 지킨다
+## 392. 사진 근거 조회와 도로색을 분리하고, 과거 사진의 명시적 재분석을 지킨다
 
-> 2026-10-30 · 사용자 요청 · 코드 리뷰 수정 · §381·§386·§388 후속
+> 2026-10-30 · 사용자 요청 · 코드 리뷰 수정 · §381·§387·§389 후속
 
 검토 뒤 팀 로그인과 분석 그림 변경이 합쳐진 `b04e68ff`를 기준으로 두 회귀를 수정한다. 관련 작업은 [#374](https://github.com/woongtopia/fire-lane/issues/374)(사진 재사용)와 [#375](https://github.com/woongtopia/fire-lane/issues/375)(분석 그림)이며, 이 수정만으로 두 이슈의 전체 연결·EC2 확인이 끝나지는 않는다.
 
-§388의 simulation 도로색 차단이 §386의 사진 근거 조회에도 적용돼, 새로고침 뒤 저장된 현재 결과가 있어도 「재분석 필요」로 표시됐다. `shared-photo-widths.js`의 사진 근거용 결과 ID 조회를 지도·경로용 `get()`과 분리한다. 촬영 회차 밖의 simulation 도로색은 계속 회색 미확인이며, 사진창은 저장된 결과 ID로 근거를 조회하고 기존 원본 해시·크기 검증을 거친다. 로그인·데이터셋·차량 전환과 조회 실패에는 이전 ID를 쓰지 않고, 촬영 문맥에서는 기존 회차 검증을 유지한다.
+§389의 simulation 도로색 차단이 §387의 사진 근거 조회에도 적용돼, 새로고침 뒤 저장된 현재 결과가 있어도 「재분석 필요」로 표시됐다. `shared-photo-widths.js`의 사진 근거용 결과 ID 조회를 지도·경로용 `get()`과 분리한다. 촬영 회차 밖의 simulation 도로색은 계속 회색 미확인이며, 사진창은 저장된 결과 ID로 근거를 조회하고 기존 원본 해시·크기 검증을 거친다. 로그인·데이터셋·차량 전환과 조회 실패에는 이전 ID를 쓰지 않고, 촬영 문맥에서는 기존 회차 검증을 유지한다.
 
 사진 A 분석 → 같은 바이트의 새 사진 B 분석 → A의 새 실행 요청에서는 직전 사진 B만 보고 A의 재분석을 `same_frame`으로 생략했다. 동일 바이트 후보 조회에도 §384의 기준 사진 조회와 같은 과거 작업 존재 검사를 적용한다. 이미 요청한 사진 ID는 중간에 다른 사진이 들어와도 AI를 다시 실행하며, 새 사진 B의 정상 재사용과 기존 요청 재전송 규칙은 유지한다. API 필드·DB 구조·판정 수치는 바꾸지 않는다.
 
 강제자 — `tests/test_api_photo_analysis.py::test_explicit_old_photo_reanalysis_runs_ai_after_identical_new_photo`가 임시 PostgreSQL의 합성 사진 A→B→A 순서에서 새 사진 재사용·명시적 재분석·차량별 게시를 확인한다. `tests/web_shared_photo_widths.test.mjs`와 `tests/web_original_cctv_entry.test.mjs`는 촬영 전 회색 유지와 사진 근거 ID 조회·화면 연결, 전환 시 이전 ID 폐기를 확인한다. 실제 사진 정확도·EC2 배포·현장 통합 검증과는 구분한다.
 
 2026-10-30 PR #391 통합: 먼저 dev에 병합된 PR #390의 §385와 사진 버전·도로·원본 해시·방향·크기 확인, 조회 실패 시 원본 복귀를 유지한다. 이번 측정선·DaCUP 저장 근거 조회를 그 위에 연결하고, part/infra의 기존 §385~§390은 현재 §386~§391로 옮겼다. 위 번호 이동 문장은 각 작업 당시의 이력으로 보존한다. 강제자 — `tests/web_shared_segmentation.test.mjs`, `tests/web_cctv_photo_api.test.mjs`, `tests/web_photo_evidence.test.mjs`, `tests/web_cctv_photos.test.mjs`가 저장 기록 조회·원본 일치 확인·실패 표시와 늦은 응답 처리를 검사한다. 실제 모델 실행·EC2 배포·현장 검증 완료를 뜻하지 않는다.
+
+2026-10-30 PR #391 재통합: 먼저 dev에 병합된 PR #376의 3D 결정 §386과 PR #393의 Pillow·certifi 판을 유지하고, 이 PR의 §386~§391을 §387~§392로 옮겨 코드·문서 인용을 맞췄다. 바로 위 문단의 번호는 당시 이력이다. 3D 분석 연결은 dev의 등록 전용 실행(`createPhotoRegistration`)과 이 PR의 로그인 세션 사용을 같은 내부 실행에 함께 둔다. DB 이력은 촬영 요청 `bf8dfba43a6e` → 측정 근거 `209d16c24e17` → DaCUP `b250c46c0794`의 한 줄이다. 해결 커밋·검사·최신 발생 ID는 PR #391과 충돌 이슈 #392에 남긴다.

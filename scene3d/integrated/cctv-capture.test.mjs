@@ -20,7 +20,8 @@ assert.ok(start >= 0 && end > start);
 async function fixture({ readyError = null, renderError = null, saveError = null, deferredFrame = false,
   folderError = null, deferredFolder = false, deferredAvailability = false, weather = null, virtualEditor = null,
   timeControls = null, lighting = null, analysisPanel = null, phaseError = null,
-  captureMode = 'local-files', modeError = null, initializeAvailability = true } = {}) {
+  captureMode = 'local-files', modeError = null, initializeAvailability = true,
+  buildToolbar = null } = {}) {
   const button = { disabled: true }, folder = { disabled: true }, status = { textContent: "", dataset: {} };
   const saved = [], opened = [], failures = [], frameFaults=[],frameWeather=[];
   const lightingCameras = [], frameCameras = [], metadataRequests = [];
@@ -33,6 +34,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
   const context = {
     $: (id) => ({ "capture-cctv": button, "open-capture-folder": folder, "capture-status": status })[id], failed: false, disposed: false,
     mode: "idle", drag: null, rotatePointerId: null, weatherControls: null, timeControls,
+    buildToolbar, scenarioBusy: false,
     virtualCameraEditor: virtualEditor, analysisPanel, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
     listen(target, type, handler) { assert.ok(target === button || target === folder); assert.equal(type, "click"); target.click = handler; },
     cameraOptions: new Map([["direction-a", { number: 14, directionNumber: 1 }],
@@ -109,6 +111,86 @@ test("촬영 준비는 장면 복원 뒤 명시적으로 시작하고 준비 전
   assert.equal(f.button.disabled, false);
   await f.context.capture();
   assert.equal(f.saved.length, 1);
+});
+
+test('시나리오 보관함을 연 동안 수동 촬영을 차단하고 닫은 뒤 같은 장면을 촬영한다', async () => {
+  const locks = [], f = await fixture({ buildToolbar: { setLocked: value => locks.push(value) } });
+  const selection = f.context.display.getSelectedCapture(), placements = f.context.state.snapshot();
+  f.context.scenarioBusy = true; f.context.syncCapture();
+  assert.equal(f.button.disabled, true); assert.equal(f.folder.disabled, true);
+  assert.equal(locks.at(-1), true);
+  await f.context.capture();
+  assert.equal(f.renderCalls(), 0); assert.equal(f.saved.length, 0);
+  assert.equal(f.context.captureUi.busy, false);
+  assert.equal(locks.at(-1), true, '차단된 촬영 호출은 보관함의 장면 잠금을 해제하지 않는다');
+  assert.deepEqual(f.context.display.getSelectedCapture(), selection);
+  assert.deepEqual(f.context.state.snapshot(), placements);
+  f.context.scenarioBusy = false; f.context.syncCapture();
+  assert.equal(f.button.disabled, false); assert.equal(f.folder.disabled, false);
+  await f.context.capture();
+  assert.equal(f.renderCalls(), 1); assert.equal(f.saved.length, 1);
+  assert.equal(f.saved[0].metadata.camera.direction_id, selection.directionId);
+  assert.deepEqual(f.saved[0].metadata.placement_snapshot, placements);
+  assert.equal(locks.at(-1), false); assert.deepEqual(f.failures, []);
+});
+
+test('공통 API 촬영도 보관함의 장면 잠금을 유지하고 닫은 뒤 로컬 저장 없이 같은 장면을 전달한다', async () => {
+  const locks = [], received = []; let panelOpened = 0;
+  const f = await fixture({ captureMode: 'common-api', deferredFrame: true,
+    buildToolbar: { setLocked: value => locks.push(value) },
+    analysisPanel: { setCapture: value => received.push(value), open: () => panelOpened++ } });
+  const selection = f.context.display.getSelectedCapture(), placements = f.context.state.snapshot();
+  f.context.scenarioBusy = true; f.context.syncCapture();
+  assert.equal(f.button.disabled, true);
+  assert.equal(f.folder.hidden, true); assert.equal(f.folder.disabled, true);
+  await f.context.capture(); await f.context.openFolder();
+  assert.equal(f.renderCalls(), 0); assert.equal(received.length, 0); assert.equal(panelOpened, 0);
+  assert.equal(f.context.captureUi.busy, false);
+  assert.equal(locks.at(-1), true, '차단된 촬영은 보관함 잠금을 해제하거나 분석창을 열지 않는다');
+  assert.deepEqual(f.context.display.getSelectedCapture(), selection);
+  assert.deepEqual(f.context.state.snapshot(), placements);
+
+  f.context.scenarioBusy = false; f.context.syncCapture();
+  assert.equal(f.button.disabled, false);
+  assert.equal(f.button.textContent, '사진 촬영 → 등록·분석');
+  assert.equal(f.folder.hidden, true); assert.equal(f.folder.disabled, true);
+  const pending = f.context.capture();
+  assert.equal(f.renderCalls(), 1); assert.equal(f.button.disabled, true);
+  assert.equal(locks.at(-1), true, '보관함을 닫은 뒤 촬영 자체의 잠금도 유지한다');
+  f.finishFrame(); await pending;
+  assert.equal(received.length, 1); assert.equal(panelOpened, 1);
+  assert.equal(received[0].metadata.camera.site_id, selection.siteId);
+  assert.equal(received[0].metadata.camera.direction_id, selection.directionId);
+  assert.deepEqual(received[0].metadata.placement_snapshot, placements);
+  assert.match(f.status.textContent, /촬영 준비 완료.*서버 등록 전/);
+  assert.doesNotMatch(f.status.textContent, /저장 완료/);
+  assert.equal(f.button.disabled, false); assert.equal(locks.at(-1), false);
+  assert.equal(f.folder.hidden, true); assert.equal(f.folder.disabled, true);
+  await f.context.openFolder();
+  assert.equal(f.availabilityCalls(), 0); assert.equal(f.saved.length, 0); assert.equal(f.opened.length, 0);
+  assert.deepEqual(f.failures, []);
+});
+
+for(const saveError of [null,new Error('합성 저장 실패')]) {
+  test(`촬영 중 장면 분류 도구를 잠그고 저장 ${saveError?'실패':'성공'} 후 해제한다`,async()=>{
+    const locks=[],f=await fixture({deferredFrame:true,saveError,buildToolbar:{setLocked:value=>locks.push(value)}});
+    const pending=f.context.capture();
+    assert.equal(locks.at(-1),true);
+    f.finishFrame();await pending;
+    assert.equal(locks.at(-1),false);
+    assert.equal(f.saved.length,1);
+    assert.equal(f.status.dataset.state,saveError?'error':'ready');
+    assert.match(f.status.textContent,saveError?/촬영 저장 실패/:/저장 완료/);
+  });
+}
+
+test('폴더 열기 응답을 기다릴 때도 장면 분류 도구를 잠그고 완료 후 해제한다',async()=>{
+  const locks=[],f=await fixture({deferredFolder:true,buildToolbar:{setLocked:value=>locks.push(value)}});
+  const pending=f.context.openFolder();
+  assert.equal(locks.at(-1),true);
+  f.finishFolder();await pending;
+  assert.equal(locks.at(-1),false);
+  assert.equal(f.opened.length,1);
 });
 
 test("capture uses the original camera and placement snapshot while PNG encoding is pending and ignores duplicate clicks", async () => {

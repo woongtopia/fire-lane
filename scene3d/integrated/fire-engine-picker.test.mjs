@@ -18,6 +18,7 @@ function code(from, to) {
 const modelFunctions = code('function syncModel()', 'function say(');
 const modeFunction = code('function setMode(next)', 'const editNames =');
 const addFunction = code('function commitAdd(point, heading)', 'function commitObstacle(');
+const deselectFunction = code('function deselectObjects()', 'function select(');
 const populate = code('  for (const modelProfile of profiles) {', '  // 통합 화면만 채팅1');
 const events = code("  for(const id of ['vehicle-model','fire-engine-model'])", "  if($('add-obstacle'))");
 const fireEngines = VEHICLE_CATALOG.filter((entry) => entry.role === 'fire_engine');
@@ -58,7 +59,7 @@ async function fixture(t, {integrated = true, requested = ''} = {}) {
     THREE: {}, validateVehicleTemplate(_three, _template, profile) { validated.push(profile.model_id); },
     GLTFLoader: class { async loadAsync(url) { loaded.push(url); return {scene:{}}; } },
   };
-  runInNewContext(`${modelFunctions}\n${modeFunction}\n${addFunction}`, context);
+  runInNewContext(`${modelFunctions}\n${modeFunction}\n${addFunction}\n${deselectFunction}`, context);
   context.cancel = () => context.setMode('idle');
   await runInNewContext(`(async()=>{${populate}})()`, context);
   runInNewContext(events, context);
@@ -120,6 +121,7 @@ for (const integrated of [true, false]) {
       assert.equal(general.value, VEHICLE_CATALOG[0].modelId);
       f.get('add-fire-engine').click();
       assert.equal(f.context.mode, 'add');
+      if(integrated)assert.equal(f.context.selectedId,null,'새 배치를 시작하면 이전 객체의 선택을 해제한다');
       assert.equal(f.get('add-fire-engine').getAttribute('aria-pressed'), 'true');
       assert.equal(f.get('add').getAttribute('aria-pressed'), 'false');
       assert.equal(f.context.commitAdd([-40 + i * 40, 0], 0), true);
@@ -130,6 +132,7 @@ for (const integrated of [true, false]) {
         width:profile.dimensions_m.body_width,height:profile.dimensions_m.height});
       assert.deepEqual(record.model_source, profile.source);
       (f.get('add-general-vehicle') || f.get('add')).click();
+      if(integrated)assert.equal(f.context.selectedId,null,'일반차량 배치도 이전 소방차 선택을 해제한다');
       assert.equal(f.context.selectedModelId, general.value);
       assert.equal(f.get('add-fire-engine').getAttribute('aria-pressed'), 'false');
       assert.equal(fire.value, entry.modelId, '일반차량 추가가 마지막 소방차 선택을 덮지 않는다');

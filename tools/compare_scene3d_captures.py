@@ -105,6 +105,26 @@ def fault_condition(metadata: dict, *, camera: dict | None = None) -> dict:
     return {"mode": mode, "effect": effect}
 
 
+def roadside_wall_condition(scene: dict) -> dict | None:
+    """Absent legacy walls mean none; physical occluders must match before inference."""
+    walls = scene.get("roadside_walls")
+    if walls is None:
+        return None
+    if (not isinstance(walls, dict)
+            or any(not isinstance(walls.get(key), str) or not walls[key].strip()
+                   for key in ("revision", "basis"))
+            or walls.get("geometry") != "DOUBLE_SIDED_VERTICAL_SURFACE"
+            or not isinstance(walls.get("color"), str)
+            or re.fullmatch(r"#[0-9a-fA-F]{6}", walls["color"]) is None
+            or type(walls.get("height_m")) not in (int, float)
+            or not math.isfinite(walls["height_m"]) or walls["height_m"] <= 0
+            or type(walls.get("thickness_m")) not in (int, float)
+            or not math.isfinite(walls["thickness_m"]) or walls["thickness_m"] != 0):
+        raise ComparisonError("INVALID_ROADSIDE_WALL_CONDITION")
+    # Keep every field so a changed appearance/geometry contract cannot compare as identical.
+    return walls
+
+
 def weather_condition(metadata: dict) -> dict:
     """Legacy captures use clear weather; nonclear conditions include the exact frozen preset."""
     clear = {"mode": "clear", "revision": LEGACY_WEATHER_REVISION}
@@ -345,7 +365,8 @@ def load_capture(path: Path) -> dict:
     condition = {"camera": comparison_camera, "scene": {key: scene[key] for key in SCENE_KEYS},
                  "placement_snapshot": placements, "image_size": [source["width"], source["height"]],
                  "fault_simulation": fault_condition(metadata, camera=camera),
-                 "weather": weather_condition(metadata), "lighting": lighting_condition(metadata)}
+                 "weather": weather_condition(metadata), "lighting": lighting_condition(metadata),
+                 "roadside_walls": roadside_wall_condition(scene)}
     result = {"sidecar": str(path), "sidecar_sha256": segmentation.sha256_file(path),
               "image": str(image), "source": source, "conditions": condition, "road_mask": None,
               "appearance_revision": scene.get("appearance_revision")}

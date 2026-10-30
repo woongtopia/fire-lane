@@ -161,13 +161,17 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 
 2026-10-28 사진 분석의 차량 2종 기록(DECISIONS §373): `POST /analysis-jobs` 한 번이 등록 팀 차량(중형·경형) 모두의 결과와 도로 상태를 기록한다. 기존 DB 백업·복원 확인 후 alembic upgrade head(e5f6a7b8c9d0)와 `tools/db_check_privileges.py`를 실행하고 API를 재빌드한다. 경형 차량 넣기(§372)는 그 뒤에 한다.
 
+2026-10-29 시나리오 저장 통합(DECISIONS §361-1): 차량별 분석 `e5f6a7b8c9d0`과 시나리오 표 `f6a7b8c9d0e1`을 통합 revision `a7b8c9d0e1f2`로 연결했다. 두 기존 migration 파일과 이미 기록된 적용 번호는 유지한다. 어느 한쪽만 적용한 DB에서도 `alembic upgrade head`가 나머지 변경을 적용하고 최종 이력을 하나로 합친다. 양쪽을 이미 적용했다면 통합 단계는 이력만 합치며 표·데이터를 변경하지 않는다. 적용 전 백업·격리 복원, 적용 후 권한·health 확인 절차는 그대로다. 이 코드 통합은 운영 DB 적용이나 팀 서버 배포 완료가 아니다.
+
 2026-10-29 분석 그림 조회(DECISIONS §382): 분석 결과에 SegFormer 기록을 저장하고 `GET /analysis-results/{id}/segmentation`으로 돌려준다. 차량 분석 e5f6a7b8c9d0과 시나리오 저장 f6a7b8c9d0e1을 합친 a7b8c9d0e1f2 다음에 7c2d91e4a6b8을 적용한다. 기존 시나리오 이력은 보존하며, 아직 배포하지 않은 분석 그림 이력의 중복 번호만 바꿨다. 위 단계 뒤에 기존 DB 백업·복원 확인 후 alembic upgrade head를 실행하고 API를 재빌드한다. 새 권한은 없다. 이전 결과에는 기록이 없어 404다.
 
 2026-10-29 도착지 촬영 요청(DECISIONS §383): `POST·GET·PUT /capture-requests`(09 §2.2)를 더한다. 7c2d91e4a6b8 다음 마이그레이션이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(bf8dfba43a6e)와 `tools/db_check_privileges.py`를 실행하고 API를 재빌드한다. CCTV 대장 검사는 사진 등록과 같은 `--photo-camera-catalog` 대장을 쓴다. 이 경로는 Compose 웹과 EC2 팀 화면으로 넘어가고 `tools/serve.py` 사진 API 중계로는 넘어가지 않는다.
 
-2026-10-30 측정 근거 조회(DECISIONS §386): 분석 결과에 폭 계산기 출력(ROI·측정선)을 함께 저장하고 `GET /analysis-results/{id}/measurement`로 돌려준다. bf8dfba43a6e 다음 마이그레이션 209d16c24e17이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(209d16c24e17)를 실행하고 API를 재빌드한다. 새 권한은 없다. 이전 결과에는 기록이 없어 404다. `/segmentation`·`/measurement` GET은 `tools/serve.py` 사진 API 중계도 허용한다.
+2026-10-30 PR #376의 dev 통합에서는 위 세 변경을 함께 유지한다. 현재 적용 순서는 차량 분석 `e5f6a7b8c9d0` + 시나리오 `f6a7b8c9d0e1` → 통합 `a7b8c9d0e1f2` → 분석 그림 `7c2d91e4a6b8` → 촬영 요청 `bf8dfba43a6e`다. `alembic upgrade head`는 각 DB의 적용 이력에서 빠진 단계만 실행한다. 이 문서의 이전 날짜별 단계 번호는 이력이며 PR #376 통합 시점의 최종 head는 `bf8dfba43a6e`였고, 아래 측정 근거·DaCUP 단계를 더한 현재 최종 head는 `b250c46c0794`다. 기존 파일·부모·적용 번호는 다시 쓰지 않는다.
 
-2026-10-30 SegFormer + DaCUP 설정(DECISIONS §387): 마이그레이션 b250c46c0794가 `cfg-segformer-dacup-corridor-v1` 설정 행과 `analysis_result.obstacle_mask`를 더한다. 이 설정 작업은 서버에 DaCUP 실행 자료가 있어야 한다. `FIRE_LANE_DACUP_RUNTIME`(DaCUP/·weights/ 폴더)과 `FIRE_LANE_DACUP_PYTHON`(그 Python)을 API 컨테이너에 주고, 필요한 패키지(현재 AI 이미지에 torchvision 없음)를 맞춘다. 자료가 없으면 이 설정 작업만 `dependency_unavailable`로 실패하고 기존 설정은 그대로 동작한다.
+2026-10-30 측정 근거 조회(DECISIONS §387): 분석 결과에 폭 계산기 출력(ROI·측정선)을 함께 저장하고 `GET /analysis-results/{id}/measurement`로 돌려준다. bf8dfba43a6e 다음 마이그레이션 209d16c24e17이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(209d16c24e17)를 실행하고 API를 재빌드한다. 새 권한은 없다. 이전 결과에는 기록이 없어 404다. `/segmentation`·`/measurement` GET은 `tools/serve.py` 사진 API 중계도 허용한다.
+
+2026-10-30 SegFormer + DaCUP 설정(DECISIONS §388): 마이그레이션 b250c46c0794가 `cfg-segformer-dacup-corridor-v1` 설정 행과 `analysis_result.obstacle_mask`를 더한다. 이 설정 작업은 서버에 DaCUP 실행 자료가 있어야 한다. `FIRE_LANE_DACUP_RUNTIME`(DaCUP/·weights/ 폴더)과 `FIRE_LANE_DACUP_PYTHON`(그 Python)을 API 컨테이너에 주고, 필요한 패키지(현재 AI 이미지에 torchvision 없음)를 맞춘다. 자료가 없으면 이 설정 작업만 `dependency_unavailable`로 실패하고 기존 설정은 그대로 동작한다.
 
 ## Catalog·경로 API의 DB 연결
 
@@ -608,11 +612,11 @@ docker @dc logs web         # 설정·인증서 묶음 오류가 있으면 nginx
 
 최초 조사 이력(2026-10-27): 기존 인스턴스는 전날 14:25:12 KST에 AWS CLI의 TerminateInstances로 종료·삭제됐고 당시 EBS·스냅샷·사용자 AMI도 조회되지 않았다. 이 최초 조사는 원격 조회만 수행했다. 로컬의 `%LOCALAPPDATA%/FireLane/backups/ec2-retirement-20261026/server/db/firelane-db-backup-20261026T050916Z-af580c`는 체크섬 2개 일치와 실제 격리 복원(31개 테이블·7,463행·불일치 0)을 확인했다. 백업의 과거 이미지 ID는 PC에 없어 최초 복원 검사는 시작 실패로 남겼고, 기존 로컬의 동일 PostgreSQL 18.6 이미지로 재검증했다. 아래는 이후 사용자 승인을 받아 신규 서버를 복구·배포한 현재 상태다.
 
-현재 배포(2026-10-27): 사용자 승인으로 신규 EC2에 종료 전 DB 31표·7,463행과 기존 S3 객체 4개를 복원하고 `c126797e`의 팀 HTTPS GIS·3D·API 점검 화면을 배포했다. 종료 보호는 켜졌고 최종 Terraform 계획은 변경 없음이었다. 접속 주소와 화면 로그인 안내는 Git 제외 `.secrets/ec2-team-site.json`에서 확인한다. 기존 팀원 4명의 토큰은 유지하며 멘토 viewer는 simulation 조회 전용으로 사진 등록·분석 권한이 없다. 10/27 배포판(`c126797e`)은 화면 Basic 로그인 뒤 GIS·3D에서 각각 본인 토큰을 입력한다(DECISIONS §389). 팀 화면을 제공할 때는 `infra/api/compose.ec2-team.yml`을 마지막에 더한다.
+현재 배포(2026-10-27): 사용자 승인으로 신규 EC2에 종료 전 DB 31표·7,463행과 기존 S3 객체 4개를 복원하고 `c126797e`의 팀 HTTPS GIS·3D·API 점검 화면을 배포했다. 종료 보호는 켜졌고 최종 Terraform 계획은 변경 없음이었다. 접속 주소와 화면 로그인 안내는 Git 제외 `.secrets/ec2-team-site.json`에서 확인한다. 기존 팀원 4명의 토큰은 유지하며 멘토 viewer는 simulation 조회 전용으로 사진 등록·분석 권한이 없다. 10/27 배포판(`c126797e`)은 화면 Basic 로그인 뒤 GIS·3D에서 각각 본인 토큰을 입력한다(DECISIONS §390). 팀 화면을 제공할 때는 `infra/api/compose.ec2-team.yml`을 마지막에 더한다.
 
 화면 주소는 새 HTTPS 호스트의 `/`(GIS), `/scene3d/integrated/`(3D), `/api-check.html`(API 점검)이다. 데이터셋 `simulation`·차량 `vehicle-midsize-pumper-team-v1`을 사용한다. `127.0.0.1`은 접속자의 PC이므로 공유 주소로 전달하지 않는다. `/demo.html`은 제거됐으며 `/scene3d/?mode=fixture`는 합성 시험용으로 전체 연결 시연을 대신하지 않는다.
 
-**팀 로그인 한 번으로 화면과 API 사용(2026-10-30 코드, 서버 미반영, DECISIONS §390).** 팀원은 `/login.html`에서 아이디·비밀번호로 한 번 로그인한다. API가 HttpOnly·Secure·SameSite=Lax 세션 쿠키를 주고, 이후 GIS의 사진 조회·등록·수정·AI 분석·결과 조회와 API 점검 화면은 토큰을 입력하지 않고 같은 쿠키로 요청한다. 로그인은 기존 토큰 항목에 아이디를 연결하므로 사용자·역할·데이터셋·만료·폐기가 그 토큰과 같다. GIS 사이드바에는 토큰 칸 대신 로그인 사용자·데이터셋 선택·로그아웃만 나온다. 3D 분석 패널도 토큰 칸을 비우면 같은 로그인 세션으로 사진을 등록·분석한다(다른 주소의 API를 쓸 때만 토큰). 서버에 반영하기 전에는 10/27 배포판의 Basic 로그인과 토큰 입력이 그대로다.
+**팀 로그인 한 번으로 화면과 API 사용(2026-10-30 코드, 서버 미반영, DECISIONS §391).** 팀원은 `/login.html`에서 아이디·비밀번호로 한 번 로그인한다. API가 HttpOnly·Secure·SameSite=Lax 세션 쿠키를 주고, 이후 GIS의 사진 조회·등록·수정·AI 분석·결과 조회와 API 점검 화면은 토큰을 입력하지 않고 같은 쿠키로 요청한다. 로그인은 기존 토큰 항목에 아이디를 연결하므로 사용자·역할·데이터셋·만료·폐기가 그 토큰과 같다. GIS 사이드바에는 토큰 칸 대신 로그인 사용자·데이터셋 선택·로그아웃만 나온다. 3D 분석 패널도 토큰 칸을 비우면 같은 로그인 세션으로 사진을 등록·분석한다(다른 주소의 API를 쓸 때만 토큰). 서버에 반영하기 전에는 10/27 배포판의 Basic 로그인과 토큰 입력이 그대로다.
 
 GIS·3D·계약 JSON은 nginx가 API의 `GET /api/v1/session`으로 로그인 세션을 확인한 뒤에만 제공한다. 로그인하지 않았거나 세션이 만료·로그아웃·폐기되면 같은 주소에 로그인 화면을 401로 보여 준다. 로그인 전에 열리는 주소는 `/login.html`과 `/api/photo-mode`(`{"mode":"shared","auth":"login"}`)뿐이며 둘 다 자료·비밀을 담지 않는다. 원천자료의 외부 재배포 조건(PLAN #105)은 미확인 상태를 유지한다. 화면 암호 파일(`.secrets/team-site.htpasswd`)은 더 이상 연결하지 않는다. `/api/v1`은 개인 Bearer 토큰 또는 로그인 세션을 API가 직접 검사하며, nginx는 쿠키 중 `firelane_session`만 API로 넘긴다. 세션은 API 프로세스 메모리에 지문으로만 두므로 API를 다시 만들면 모두 로그아웃된다. 로그인 유지 상한은 12시간이고 토큰 만료가 더 이르면 그때 끝난다. 원문 비밀번호·호스트·API 토큰은 Git·로그에 적지 않는다. 원천 CSV·문서·시험 코드·dotfile·범위 밖 경로와 심볼릭 링크는 nginx가 차단한다.
 

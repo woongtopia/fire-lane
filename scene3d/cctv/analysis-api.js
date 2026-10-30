@@ -2,7 +2,7 @@
    분석 요청은 config·vehicle·photo·client_run 네 필드다. ROI·기준 폭·정답을 분석 요청에 추가하지 않는다.
    촬영 입력은 실행 시작 때 고정하고 재전송은 같은 본문·키를 사용한다.
    토큰은 이 클로저 안에서만 사용하며 파일·브라우저 저장소에 기록하지 않는다.
-   토큰을 비우면 팀 사이트 로그인 세션(HttpOnly 쿠키)을 같은 출처 요청에만 싣는다(DECISIONS §390).
+   토큰을 비우면 팀 사이트 로그인 세션(HttpOnly 쿠키)을 같은 출처 요청에만 싣는다(DECISIONS §391).
    인증 방식은 실행마다 고정한다. 다른 주소의 API는 쿠키를 보내지 않으므로 토큰이 필요하다. */
 import { isGisCctvId } from "./camera-registration.js";
 
@@ -70,9 +70,18 @@ function fixedInput(input) {
  * retry({token})는 대기 중이 아닐 때 인증만 교체하며 촬영 입력·실행 ID·재전송 키는 유지한다.
  * 로그인 세션 실행의 retry는 브라우저의 현재 쿠키로 다시 보낸다(다시 로그인한 뒤에도 같은 요청).
  * stop은 클라이언트 대기만 중단하며 서버 작업을 취소하지 않는다. 새 촬영에는 새 인스턴스를 만든다. */
-export function createAnalysisRun({ input, apiBase, token, fetcher = fetch, onChange = () => {},
+export function createAnalysisRun(options = {}) {
+  return createRun(options);
+}
+
+/** 사진 등록까지만 실행한다. 분석·도로 상태 조회는 요청하지 않으며 기존 재시도 규약을 공유한다. */
+export function createPhotoRegistration(options = {}) {
+  return createRun(options, true);
+}
+
+function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {},
   pollIntervalMs = 1500, maxPolls = 80, requestTimeoutMs = 15000, uuid = () => crypto.randomUUID(),
-  pageUrl = globalThis.location?.href } = {}) {
+  pageUrl = globalThis.location?.href } = {}, registrationOnly = false) {
   const base = normalizeAnalysisApiBase(apiBase, pageUrl), frozen = fixedInput(input);
   const session = usesSession(token);
   if (session) {
@@ -263,6 +272,10 @@ export function createAnalysisRun({ input, apiBase, token, fetcher = fetch, onCh
       update({ stage: "registering", status: "registering" }, run);
       const photo = await exchange(photoRequest, 201, run); checkPhoto(photo);
       update({ photo_id: photo.photo_id }, run);
+    }
+    if (registrationOnly) {
+      update({ stage: "finished", status: "registered", publication_state: "unverified" }, run);
+      return;
     }
     if (!state.job_id) {
       update({ stage: "requesting", status: "requesting" }, run);

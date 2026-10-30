@@ -1,5 +1,5 @@
 # 기존 HTTPS edge에만 적용하는 비공개 팀 시연 화면. 팀원은 API의 로그인 세션 하나로 화면과
-# /api/v1을 함께 쓴다(DECISIONS §390). 화면 자산은 nginx가 API의 GET /api/v1/session으로 확인하고,
+# /api/v1을 함께 쓴다(DECISIONS §391). 화면 자산은 nginx가 API의 GET /api/v1/session으로 확인하고,
 # 로그인하지 않은 요청에는 로그인 화면을 401로 보여 준다. 향후 공개 조회는 별도 위치로 추가한다.
 # FIRELANE_PUBLIC_HOST는 기존 서버 .env의 호스트명이며 기본 공개 주소를 두지 않는다.
 log_format firelane_team 'event=team_site_request status=$status request_id=$upstream_http_x_request_id upstream_status=$upstream_status';
