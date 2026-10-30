@@ -331,3 +331,45 @@ test("공유 사진 수동 판단은 인증한 동일 버전 바이트를 해시
   await api.fetchEvidence("https://example.test/dev/old.jpg",{cache:"no-store"});assert.equal(staticCalls.length,1);
   await assert.rejects(api.fetchEvidence("/api/v1/photos/photo-a/content"),/버전/);
 });
+
+function segmentationRig(t,{analysis=null,captureItem=null,version=1,previewError=null}={}){
+  const calls=[],preview={schema:"firelane.segmentation-preview.v1"};
+  const photo={shared:true,dataset:"simulation",photoId:"photo-seg",version:1,roadId:"road-a",analysis,captureItem};
+  const api=createCctvPhotoApi({dataset:"simulation",request:async(path,options)=>{
+    calls.push({path,...options});
+    if(path==="/photos/photo-seg")return record({photo_id:"photo-seg",source_kind:"simulation",version});
+    if(path==="/roads/status")return {items:[{road_segment_id:"road-a",analysis_result_id:"result-road"}]};
+    if(path.startsWith("/analysis-results/")){if(previewError)throw previewError;return preview;}
+    throw new Error(`unexpected ${path}`);
+  }});t.after(()=>api.destroy());return {api,photo,calls,preview};
+}
+test("SegFormer는 현재 도로 결과 ID로 조회하며 사진 버전을 먼저 검사한다",async t=>{
+  const {api,photo,calls,preview}=segmentationRig(t);
+  assert.equal(await api.fetchSegmentation(photo),preview);
+  assert.deepEqual(calls.map(c=>c.path),["/photos/photo-seg","/roads/status","/analysis-results/result-road/segmentation"]);
+  assert.deepEqual(calls[1].query,{road_segment_id:"road-a",vehicle_profile_id:"vehicle-midsize-pumper-team-v1"});
+});
+for(const status of ["succeeded","failed"])test(`SegFormer ${status} 결과는 도로 게시 여부와 관계없이 해당 결과를 조회한다`,async t=>{
+  const {api,photo,calls}=segmentationRig(t,{analysis:{status,photo_id:"photo-seg",result:{analysis_result_id:"result-own"}}});
+  await api.fetchSegmentation(photo);assert.deepEqual(calls.map(c=>c.path),["/photos/photo-seg","/analysis-results/result-own/segmentation"]);
+});
+test("촬영 회차의 결과 ID를 사용하고 결과 없는 회차는 다른 도로 결과로 대체하지 않는다",async t=>{
+  const a=segmentationRig(t,{captureItem:{analysis_result_id:"result-capture"}});
+  await a.api.fetchSegmentation(a.photo);assert.equal(a.calls.at(-1).path,"/analysis-results/result-capture/segmentation");
+  const b=segmentationRig(t,{captureItem:{analysis_status:"pending"}});
+  await assert.rejects(b.api.fetchSegmentation(b.photo),/아직 없습니다/);assert.equal(b.calls.length,1);
+});
+test("real 사진은 API 요청 없이 거절한다",async t=>{
+  const {api,photo,calls}=segmentationRig(t);await assert.rejects(api.fetchSegmentation({...photo,dataset:"real"}),/simulation/);assert.equal(calls.length,0);
+});
+test("교체된 사진과 이전 입력 결과는 분석 그림을 조회하지 않는다",async t=>{
+  const a=segmentationRig(t,{version:2});await assert.rejects(a.api.fetchSegmentation(a.photo),/변경/);assert.equal(a.calls.length,1);
+  const b=segmentationRig(t,{analysis:{status:"succeeded",is_current:false,result:{analysis_result_id:"old"}}});
+  await assert.rejects(b.api.fetchSegmentation(b.photo),/이전 입력/);assert.equal(b.calls.length,1);
+});
+test("그림 없는 404는 원본 유지 안내로 전달하며 인증 오류는 숨기지 않는다",async t=>{
+  const a=segmentationRig(t,{previewError:new ApiError({status:404,code:"not_found",message:"none"})});
+  await assert.rejects(a.api.fetchSegmentation(a.photo),/저장된 SegFormer 그림이 없습니다/);
+  const error=new ApiError({status:403,code:"forbidden",message:"권한 없음"});
+  const b=segmentationRig(t,{previewError:error});await assert.rejects(b.api.fetchSegmentation(b.photo),e=>e===error);
+});

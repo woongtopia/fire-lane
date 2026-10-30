@@ -474,7 +474,7 @@ const b={{{;` → 종료코드 0). 그래서 `js_graph_check` 가 `--input-type=
 
 DaCUP 외부 코드 경로는 추론 자식 프로세스의 `PYTHONPATH`로만 전달한다. 부모 서버의 환경과 Python 검색 경로는 변경하지 않는다. API 이미지에는 어댑터 코드만 포함하며 DaCUP 가중치·외부 실행환경은 별도 준비가 필요하다.
 
-기본 `index.html`의 상단 「사진별 분석 보기」 또는 CCTV·경로 사진은 같은 사진창을 사용한다. 2026-10-28 사용자 요청과 [이슈 #370](https://github.com/woongtopia/fire-lane/issues/370)에 따라 원본 / SegFormer / DaCUP / 측정선 탭과 분석 설명은 `dataset: simulation` 사진에서만 표시한다. real과 데이터셋 정보가 없는 기존 현장 사진은 탭 없이 원본을 표시하며, 기존 사진 폭 비교·경로 재계산·사람 검토와 공유 사진의 「AI 다시 분석」은 유지한다. simulation의 분석 그림 연결은 기존 근거 조회 경로를 사용하므로 API나 해당 사진의 근거가 없으면 실패 안내와 원본을 표시한다. 이 표시 분기는 서버의 분석 그림 저장·조회 API 구현 완료를 뜻하지 않는다.
+기본 `index.html`의 상단 「사진별 분석 보기」 또는 CCTV·경로 사진은 같은 사진창을 사용한다. 2026-10-28 사용자 요청과 [이슈 #370](https://github.com/woongtopia/fire-lane/issues/370)에 따라 원본 / SegFormer / DaCUP / 측정선 탭과 분석 설명은 `dataset: simulation` 사진에서만 표시한다. real과 데이터셋 정보가 없는 기존 현장 사진은 탭 없이 원본을 표시하며, 기존 사진 폭 비교·경로 재계산·사람 검토와 공유 사진의 「AI 다시 분석」은 유지한다. 공유 simulation의 SegFormer 탭은 사진 버전을 확인한 뒤 `GET /api/v1/analysis-results/{analysis_result_id}/segmentation`으로 저장 결과를 조회한다. 현재 분석·촬영 결과 ID를 우선하고, 재접속으로 ID가 없으면 해당 도로의 현재 결과를 조회한다. 원본 SHA-256·크기가 일치할 때만 색상 마스크를 겹친다. 결과 없음·버전 변경·해시 불일치는 이유와 원본을 표시한다. DaCUP·측정선과 로컬 사진은 기존 근거 경로를 유지한다. 이 연결은 새 추론을 실행하지 않으며 실제 서버 배포는 별도다(DECISIONS §385).
 
 ### 원룸·오피스텔 현황의 명칭과 세대수
 

@@ -98,6 +98,33 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
     const url=urlApi().createObjectURL(blob);urls.add(url);
     return {url,release(){if(urls.delete(url)) urlApi().revokeObjectURL(url);}};
   }
+  // 결과 ID는 새 분석·촬영 회차·현재 도로 상태의 기존 계약에서 얻는다.
+  async function fetchSegmentation(photo){
+    if(!photo?.shared || photo.dataset!=="simulation" || !photo.photoId
+      || !Number.isSafeInteger(photo.version) || photo.version<1)
+      throw new Error("simulation 공유 사진 식별자와 버전이 필요합니다.");
+    const current=normalize(await call(`/photos/${encodeURIComponent(photo.photoId)}`));
+    if(current.photoId!==photo.photoId || current.version!==photo.version || current.roadId!==photo.roadId)
+      throw new Error("사진이 변경되었습니다. 최신 사진을 다시 열어 주세요.");
+    const analysis=photo.analysis,item=photo.captureItem;
+    if(analysis && (analysis.is_current===false || !["succeeded","failed"].includes(analysis.status)
+      || (analysis.photo_id && analysis.photo_id!==photo.photoId)
+      || (analysis.version!==undefined && analysis.version!==photo.version)
+      || (analysis.result?.road_segment_id && analysis.result.road_segment_id!==photo.roadId)))
+      throw new Error("현재 사진의 분석이 완료되지 않았거나 이전 입력의 결과입니다.");
+    let resultId=analysis?.result?.analysis_result_id ?? item?.analysis_result_id;
+    if(item && !resultId)throw new Error("이 촬영의 분석 결과가 아직 없습니다.");
+    if(!resultId){
+      const status=await call("/roads/status",{query:{road_segment_id:photo.roadId,vehicle_profile_id:vehicleProfileId}});
+      resultId=status?.items?.find(value=>value.road_segment_id===photo.roadId)?.analysis_result_id;
+    }
+    if(!resultId)throw new Error("저장된 분석 결과가 없습니다. AI 분석 후 다시 열어 주세요.");
+    try{return await call(`/analysis-results/${encodeURIComponent(resultId)}/segmentation`);}
+    catch(error){
+      if(error?.status===404)throw new Error("이 결과에는 저장된 SegFormer 그림이 없습니다. 무변화 폭 재사용 또는 저장 기능 도입 전 결과에서는 표시할 수 없습니다.");
+      throw error;
+    }
+  }
   async function fetchEvidence(source,options={}){
     const page=new URL(pageUrl()),url=new URL(source,page);
     const match=url.pathname.match(/^\/api\/v1\/photos\/([^/]+)\/content$/);
@@ -217,7 +244,7 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
     cancelAnalyses();saves.clear();saveKeys.clear();
     for(const url of urls) urlApi().revokeObjectURL(url);urls.clear();
   }
-  return {list,listAll:()=>list(),save,analyze,cancelAnalyses,loadSource,fetchEvidence,reset,
+  return {list,listAll:()=>list(),save,analyze,cancelAnalyses,loadSource,fetchEvidence,fetchSegmentation,reset,
     session:()=>readSession(sessionStorage()),storage:sessionStorage,
     subscribeAnalysis(listener){listeners.add(listener);return()=>listeners.delete(listener);},
     destroy(){if(destroyed)return;destroyed=true;reset();listeners.clear();},
