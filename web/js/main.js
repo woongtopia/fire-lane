@@ -39,7 +39,7 @@ const manualReview = createPhotoReview({photoStore:roadWidths,getFeatures:() => 
 // 선택 CCTV·연결 도로 강조는 그대로 하고 위치 이동(flyTo)만 하지 않는다.
 const photos = createCctvPhotoSupport({analysis:true,autoFocus:false,focusMode:"location",review:manualReview,getCctvIconUrl,
   sharedApi:sharedPhotoApi,onAnalysisChange:event=>{roadWidths.noteAnalysis?.(event);void roadWidths.refreshShared({once:true});},
-  // 새로고침 뒤에도 저장 근거를 찾되 simulation의 회차 밖 도로색 차단과 분리한다(DECISIONS §385·§387).
+  // 새로고침 뒤에도 저장 근거를 찾되 simulation의 회차 밖 도로색 차단과 분리한다(DECISIONS §386·§388).
   getPublishedResultId:roadId=>roadWidths.getPublishedResultId?.(roadId) ?? null,
   getNearbyRoads:() => ({features:S.DATA.segRaw,radiusM:nearbyCctvs().radiusM})});
 // 게시 결과와 일치하는 완료 사진을 먼저 반영하고 같은 실행 흐름에서 도로색·경로를 갱신한다.
@@ -81,7 +81,7 @@ if(sharedPhotoApi.connection)void sharedPhotoApi.connection().then(settings=>{
     if(host){
       const connection=document.createElement("section");connection.setAttribute("aria-label","공통 사진 API 연결");
       host.after(connection);
-      // 팀 사이트는 로그인 세션을 쓰므로 토큰 칸 대신 로그인 표시·데이터셋·로그아웃만 둔다(DECISIONS §389).
+      // 팀 사이트는 로그인 세션을 쓰므로 토큰 칸 대신 로그인 표시·데이터셋·로그아웃만 둔다(DECISIONS §390).
       const mount=settings.login ? mountLoginStatus : mountTokenForm;
       mount(connection,{account:settings.account,onChange:()=>{
         sharedPhotoApi.reset();void photos.refreshSharedPhotos();void roadWidths.refreshShared({reset:true});

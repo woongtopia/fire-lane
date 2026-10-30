@@ -49,9 +49,9 @@ class WidthEstimate:
     reason: str
     # The checked firelane.segmentation-preview.v1 record the width came from (DECISIONS §382).
     preview: dict | None = None
-    # The checked firelane.photo-width.v2 record (ROI·scan·bottleneck) behind width_m (§385).
+    # The checked firelane.photo-width.v2 record (ROI·scan·bottleneck) behind width_m (§386).
     measurement: dict | None = None
-    # The DaCUP firelane.obstacle-mask.v1 record removed from the corridor; None without DaCUP (§386).
+    # The DaCUP firelane.obstacle-mask.v1 record removed from the corridor; None without DaCUP (§387).
     obstacles: dict | None = None
 
 
@@ -95,7 +95,7 @@ def analyze_photo(
     A segmentation or Node failure raises AnalysisRuntimeError instead of being
     mistaken for an ROI measurement failure. The SegFormer worker is always
     closed, including after invalid evidence or a failed width process.
-    with_obstacles (the SegFormer + DaCUP config, DECISIONS §386) also runs the existing
+    with_obstacles (the SegFormer + DaCUP config, DECISIONS §387) also runs the existing
     DaCUP adapter and hands its mask to the same width tool, as the local demo does.
     A missing DaCUP runtime is dependency_unavailable; it never falls back to SegFormer only.
     """

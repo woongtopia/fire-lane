@@ -52,7 +52,7 @@ from firelane_api.idempotency import ScopedTransaction
 from firelane_api.storage import ObjectStorage, StorageUnavailable
 
 CONFIG_ID = "cfg-segformer-b0-corridor-v1"
-# SegFormer + DaCUP: 같은 폭 계산에 DaCUP 장애물 마스크를 더한 별도 설정(DECISIONS §386).
+# SegFormer + DaCUP: 같은 폭 계산에 DaCUP 장애물 마스크를 더한 별도 설정(DECISIONS §387).
 DACUP_CONFIG_ID = "cfg-segformer-dacup-corridor-v1"
 PREVIEW_SCHEMA = "firelane.segmentation-preview.v1"
 MEASUREMENT_SCHEMA = "firelane.photo-width.v2"
@@ -75,7 +75,7 @@ class _Claim:
     reused: tuple[str, float] | None = None
     # 같은 CCTV의 마지막 성공 사진: (사진 참조 6항목, 분석 결과 ID, 차감 전 폭). 없으면 첫 사진이다.
     baseline: tuple[tuple, str, float] | None = None
-    # 작업 설정이 SegFormer + DaCUP이면 분석기에 DaCUP 실행을 요청한다(§386).
+    # 작업 설정이 SegFormer + DaCUP이면 분석기에 DaCUP 실행을 요청한다(§387).
     dacup: bool = False
 
     @property
@@ -276,7 +276,7 @@ class PhotoAnalysisService:
         return row[0]
 
     def get_measurement(self, tx: ScopedTransaction, analysis_result_id: str) -> dict[str, Any]:
-        """Return the stored width-calculator record (ROI·측정선) of one result (DECISIONS §385)."""
+        """Return the stored width-calculator record (ROI·측정선) of one result (DECISIONS §386)."""
         row = tx.execute(sql.SQL("SELECT measurement_evidence FROM {} WHERE id = %s").format(
             tx.table("analysis_result")), (analysis_result_id,)).fetchone()
         if row is None:
@@ -287,7 +287,7 @@ class PhotoAnalysisService:
         return row[0]
 
     def get_obstacles(self, tx: ScopedTransaction, analysis_result_id: str) -> dict[str, Any]:
-        """Return the DaCUP mask a SegFormer + DaCUP run removed from the corridor (§386)."""
+        """Return the DaCUP mask a SegFormer + DaCUP run removed from the corridor (§387)."""
         row = tx.execute(sql.SQL("SELECT obstacle_mask FROM {} WHERE id = %s").format(
             tx.table("analysis_result")), (analysis_result_id,)).fetchone()
         if row is None:
@@ -482,9 +482,9 @@ class PhotoAnalysisService:
             # Keep the SegFormer record behind this width, also when the ROI found no width,
             # so a screen can show why (DECISIONS §382). Every vehicle row gets the same value.
             preview = estimate.preview if failure is None and estimate is not None else None
-            # The width calculator's own ROI·scan·bottleneck record is kept the same way (§385).
+            # The width calculator's own ROI·scan·bottleneck record is kept the same way (§386).
             measurement = estimate.measurement if failure is None and estimate is not None else None
-            # The DaCUP mask the width tool removed from the corridor (SegFormer + DaCUP config, §386).
+            # The DaCUP mask the width tool removed from the corridor (SegFormer + DaCUP config, §387).
             obstacles = estimate.obstacles if failure is None and estimate is not None else None
             if reused is not None and reused[2] == "same_frame":
                 # Identical bytes reuse the width and its existing SegFormer·measurement·DaCUP evidence.

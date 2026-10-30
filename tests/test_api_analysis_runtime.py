@@ -98,7 +98,7 @@ def test_estimate_uses_photo_bytes_gis_width_and_existing_validation(workers):
 
     command, request, options = workers.calls[0]
     # The returned preview is the same checked record the width worker measured, and the
-    # measurement is the worker's own ROI·scan·bottleneck output, not a recomputation (§385).
+    # measurement is the worker's own ROI·scan·bottleneck output, not a recomputation (§386).
     assert result == analysis_runtime.WidthEstimate("estimated", 3.0, 0.5,
                                                     "Complete synthetic corridor", request["preview"],
                                                     minimum_result(request))
@@ -127,7 +127,7 @@ def test_unavailable_width_stays_unavailable_without_a_passability_guess(workers
 
 
 def test_dacup_config_hands_the_existing_dacup_mask_to_the_same_width_tool(workers, monkeypatch):
-    """SegFormer + DaCUP(§386): the mask from tools/dacup_photo.py goes into the width request."""
+    """SegFormer + DaCUP(§387): the mask from tools/dacup_photo.py goes into the width request."""
     import dacup_photo
 
     calls = []

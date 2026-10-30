@@ -1,5 +1,5 @@
 /* 기본 GIS·데모의 현장 사진. 공개용 가림 처리 사본을 같은 origin에서 표시한다. */
-import {renderPhotoEvidence} from "./photo-evidence.js";
+import {renderPhotoEvidence,renderSegmentationOverlay} from "./photo-evidence.js";
 import {createPhotoZoom} from "./photo-zoom.js";
 import {createCctvPhotoEditor} from "./cctv-photo-editor.js";
 import {reviewReasonHTML} from "./review-reason.js";
@@ -618,6 +618,20 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     if(!analysis || analysisMode === "original") {
       if(refs.evidenceCaption && !refs.evidenceCaption.hidden) refs.evidenceCaption.textContent = "공개용 가림 처리 원본 · 분석 보기를 선택하면 실제 계산 근거를 표시합니다.";
       image.src = source;
+    } else if(photo?.shared && analysisMode === "segformer" && !sharedEvidence){
+      // 단독 사진 뷰어도 기존 SegFormer 조회 콜백으로 사용할 수 있다.
+      refs.evidenceCaption.textContent = "저장된 SegFormer 그림을 확인하는 중입니다…";
+      Promise.resolve().then(()=>{
+        if(!management?.loadSegmentation)throw new Error("분석 그림 조회 연결이 준비되지 않았습니다.");
+        return management.loadSegmentation(photo);
+      }).then(preview=>renderSegmentationOverlay(source,preview)).then(result=>{
+        if(destroyed || currentImage!==image)return;
+        refs.evidenceCaption.textContent=result.caption;image.src=result.url;
+      }).catch(error=>{
+        if(destroyed || currentImage!==image || error?.name==="AbortError")return;
+        refs.evidenceCaption.textContent=`분석 표시 불가: ${error.message} · 원본을 표시합니다.`;
+        image.src=source;
+      });
     } else {
       refs.evidenceCaption.textContent = "사진 분석 근거를 확인하는 중입니다…";
       // 공유(공통 API) 사진은 서버에 저장된 결과만 조회한다. 로컬 등록 사진은 기존 근거 API를 쓴다.

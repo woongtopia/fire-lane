@@ -379,12 +379,9 @@ test("분석 보기의 같은 목록은 진행 중 근거 조회를 유지하고
   const records=sharedPhotoRecords(),evidence=[];
   records[0].photos[0].dataset="simulation";
   records[0].photos[0].analysis={status:"running"};
-  t.mock.method(globalThis,"fetch",url=>{
-    assert.equal(url,"/api/road-widths");
-    return new Promise(resolve=>evidence.push(resolve));
-  });
+  t.mock.method(globalThis,"fetch",()=>assert.fail("구형 근거 API 호출 금지"));
   let loads=0;
-  const ui=setup(t,{records,analysis:true,management:{onSave:async()=>({ok:true}),resolvePhotoSource:async()=>
+  const ui=setup(t,{records,analysis:true,management:{onSave:async()=>({ok:true}),loadSegmentation:()=>new Promise((_,reject)=>evidence.push(reject)),resolvePhotoSource:async()=>
     ({url:`blob:http://localhost:8000/analysis-${++loads}`})}});
   ui.open();await flushPhotoSource();ui.imageEvent("load");
   ui.find('[data-evidence="segformer"]').click();await flushPhotoSource();
@@ -398,9 +395,9 @@ test("분석 보기의 같은 목록은 진행 중 근거 조회를 유지하고
   const updatedImage=ui.find(".cctv-photo-image");
   assert.notEqual(updatedImage,pendingImage);
   assert.equal(evidence.length,2,"새 분석 결과는 다시 조회한다");
-  evidence[1]({ok:false});await flushPhotoSource();
+  evidence[1](new Error("그림 없음"));await flushPhotoSource();
   assert.equal(updatedImage.src,"blob:http://localhost:8000/analysis-3","근거 조회 실패는 최신 원본으로 돌아간다");
-  evidence[0]({ok:false});await flushPhotoSource();
+  evidence[0](new Error("이전 응답"));await flushPhotoSource();
   assert.equal(ui.find(".cctv-photo-image"),updatedImage,"이전 분석 응답이 현재 이미지를 덮지 않는다");
   assert.equal(updatedImage.src,"blob:http://localhost:8000/analysis-3");
   ui.find('[data-evidence="original"]').click();await flushPhotoSource();
@@ -1409,3 +1406,17 @@ for(const native of [false,true]){
     assert.equal(changed.length,7);
   });
 }
+
+test("공유 simulation 사진의 SegFormer 보기는 서버 저장 분할 결과를 조회하고 로컬 근거 API를 부르지 않는다",async t=>{
+  const records=sharedPhotoRecords(),asked=[];
+  records[0].photos[0].dataset="simulation";
+  t.mock.method(globalThis,"fetch",url=>{throw new Error(`unexpected fetch ${url}`);});
+  const ui=setup(t,{records,analysis:true,management:{onSave:async()=>({ok:true}),
+    resolvePhotoSource:async()=>({url:"blob:http://localhost:8000/seg-source"}),
+    loadSegmentation:async photo=>{asked.push(photo.photoId);throw new Error("이 사진의 SegFormer 결과가 저장되어 있지 않습니다.");}}});
+  ui.open();await flushPhotoSource();ui.imageEvent("load");
+  ui.find('[data-evidence="segformer"]').click();await flushPhotoSource();await flushPhotoSource();
+  assert.deepEqual(asked,[records[0].photos[0].photoId]);
+  assert.match(ui.find(".photo-evidence-caption").textContent,/분석 표시 불가: 이 사진의 SegFormer 결과가 저장되어 있지 않습니다/);
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:http://localhost:8000/seg-source");
+});

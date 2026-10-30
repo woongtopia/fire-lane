@@ -43,13 +43,13 @@ test("unavailable width keeps masks but no fabricated measurement",()=>{
  delete p.preview;assert.throws(()=>decodeEvidence(p,photoUrl,hash));
 });
 
-/* 공통 API(simulation) 사진: 저장된 결과만 조회하고, 같은 원본 해시일 때만 그린다(DECISIONS §385). */
+/* 공통 API(simulation) 사진: 저장된 결과만 조회하고, 같은 원본 해시일 때만 그린다(DECISIONS §386). */
 const {createHash} = await import("node:crypto");
 const {renderSharedPhotoEvidence,sharedResultTarget,SHARED_DACUP_MISSING} = await import("../web/js/ui/photo-evidence.js");
 const photoBytes = Buffer.from("synthetic simulation photo bytes");
 const photoHash = createHash("sha256").update(photoBytes).digest("hex");
 const sourceUrl = `data:image/png;base64,${photoBytes.toString("base64")}`;
-const sharedPhoto = (extra={}) => ({shared:true,dataset:"simulation",photoId:"photo-1",roadId:"road-1",...extra});
+const sharedPhoto = (extra={}) => ({shared:true,dataset:"simulation",photoId:"photo-1",version:1,roadId:"road-1",...extra});
 function sharedRecords(hash=photoHash){
   const p=payload(),segmentation={...p.preview,source:{...p.preview.source,sha256:hash}};
   const {photo_url,source_sha256,...observation}=p.observation;
@@ -76,9 +76,11 @@ const recorder = (records,{missing=[]}={}) => {
   }};
 };
 
-test("공유 사진 결과 ID는 촬영 항목 → 이 화면의 분석 → 도로 게시 결과 순서로 찾는다",()=>{
+test("공유 사진 결과 ID는 현재 완료 분석 → 촬영 항목 → 도로 게시 결과 순서로 찾는다",()=>{
   assert.deepEqual(sharedResultTarget(sharedPhoto({captureItem:{analysis_status:"succeeded",analysis_result_id:"capture-result"},
-    analysis:{photo_id:"photo-1",result:{analysis_result_id:"job-result"}}}),"published"),{resultId:"capture-result"});
+    analysis:{photo_id:"photo-1",status:"succeeded",result:{analysis_result_id:"job-result"}}}),"published"),{resultId:"job-result"});
+  assert.deepEqual(sharedResultTarget(sharedPhoto({captureItem:{analysis_status:"succeeded",analysis_result_id:"capture-result"}}),
+    "published"),{resultId:"capture-result"});
   assert.deepEqual(sharedResultTarget(sharedPhoto({analysis:{photo_id:"photo-1",status:"succeeded",
     result:{analysis_result_id:"job-result"}}}),"published"),{resultId:"job-result"});
   assert.deepEqual(sharedResultTarget(sharedPhoto(),"published"),{resultId:"published"});
@@ -89,6 +91,19 @@ test("공유 사진 결과 ID는 촬영 항목 → 이 화면의 분석 → 도�
   assert.deepEqual(sharedResultTarget(sharedPhoto({analysis:{photo_id:"other",result:{analysis_result_id:"x"}}}),null).resultId,undefined);
   assert.deepEqual(sharedResultTarget(sharedPhoto({analysis:{photo_id:"photo-1",is_current:false,result:{analysis_result_id:"x"}}}),null).resultId,undefined);
 });
+
+for(const mode of ["segformer","dacup","measurement"]){
+test(`${mode}: 오래되거나 미완료인 사진 분석은 게시 결과로 우회해 그리지 않는다`,async()=>{
+  for(const change of [{is_current:false},{photo_id:"other"},{version:2},{status:"running"},
+    {status:"poll_timeout"},{result:{analysis_result_id:"old",road_segment_id:"other"}},{result:null}]){
+    const analysis={photo_id:"photo-1",version:1,status:"succeeded",result:{analysis_result_id:"old"},...change};
+    const result=await renderSharedPhotoEvidence({photo:sharedPhoto({analysis}),sourceUrl,mode,publishedResultId:"published",
+      fetchRecord:()=>assert.fail("현재 사진에 연결되지 않은 분석 기록은 요청하지 않는다")});
+    assert.equal(result.url,null);
+    assert.ok(result.caption);
+  }
+});
+}
 
 test("SegFormer 보기는 분할 기록만 조회해 그리고 DaCUP·측정 근거를 요구하지 않는다",async t=>{
   const drawn=canvasStub(t),api=recorder(sharedRecords(),{missing:["measurement"]});

@@ -1491,7 +1491,7 @@ def test_route_query_runs_on_db_and_keeps_snapshot_evidence(pg, road_source):
             "passage_deduction_m": 0.3,
             "yellow_upper_m": 0.3,
         }, {
-            # SegFormer + DaCUP 설정(DECISIONS §386). 기존 설정과 차감·노랑 상한이 같다.
+            # SegFormer + DaCUP 설정(DECISIONS §387). 기존 설정과 차감·노랑 상한이 같다.
             "id": "cfg-segformer-dacup-corridor-v1",
             "algorithm_version": "segformer-b0-dacup-woinpaint-corridor-v1",
             "passage_deduction_m": 0.3,

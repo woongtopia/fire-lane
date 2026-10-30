@@ -37,7 +37,19 @@ export function decodeObstacleMask(a,d,hash){
   return blocked;
 }
 
-const sha256Hex=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
+const sha256Hex=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),
+  n=>n.toString(16).padStart(2,"0")).join("");
+
+/** 공유 서버가 저장한 SegFormer 분할 결과를 같은 사진 위에만 그린다(해시·크기 불일치는 중단). */
+export async function renderSegmentationOverlay(sourceUrl,preview){
+  const original=await fetch(sourceUrl,{cache:"no-store",signal:AbortSignal.timeout(20000)});
+  if(!original.ok) throw new Error("원본 사진을 불러오지 못했습니다.");
+  const bytes=await original.arrayBuffer();
+  const d=decodeSegmentationPreview(preview);
+  if(d.source.sha256!==await sha256Hex(bytes)) throw new Error("분할 결과가 이 사진의 것이 아닙니다(사진 해시 불일치).");
+  const result=await drawEvidence(bytes,d,null,null,"segformer");
+  return {...result,caption:`서버 분석 저장본 · ${result.caption}`};
+}
 
 export async function renderPhotoEvidence(photoUrl,sourceUrl,mode){
   const options={cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(20000)};
@@ -105,24 +117,30 @@ async function drawEvidence(bytes,d,blocked,o,mode){
   } finally {bitmap.close();}
 }
 
-/* 공통 API(simulation) 사진. 버튼은 저장된 결과를 조회만 하고 AI를 다시 실행하지 않는다(DECISIONS §385).
-   결과 ID는 촬영 회차 항목 → 이 화면에서 요청한 분석 → 도로의 현재 게시 결과 순서로 찾고,
+/* 공통 API(simulation) 사진. 버튼은 저장된 결과를 조회만 하고 AI를 다시 실행하지 않는다(DECISIONS §386).
+   결과 ID는 현재 사진의 완료된 분석 → 촬영 회차 항목 → 도로의 현재 게시 결과 순서로 찾고,
    저장된 기록의 원본 해시·크기가 이 사진과 같을 때만 그린다. */
-// DaCUP 마스크는 SegFormer + DaCUP 설정(cfg-segformer-dacup-corridor-v1) 결과에만 있다(DECISIONS §386).
+// DaCUP 마스크는 SegFormer + DaCUP 설정(cfg-segformer-dacup-corridor-v1) 결과에만 있다(DECISIONS §387).
 export const SHARED_DACUP_MISSING="DaCUP 미사용 · 이 분석은 SegFormer만 쓴 설정이라 장애물 마스크가 없습니다. 폭 계산에 쓰지 않은 마스크는 그리지 않습니다.";
 
 export function sharedResultTarget(photo,publishedResultId=null){
+  const analysis=photo?.analysis;
+  if(analysis){
+    if(analysis.is_current===false || (analysis.photo_id && analysis.photo_id!==photo.photoId)
+      || (analysis.version!==undefined && analysis.version!==photo.version)
+      || (analysis.result?.road_segment_id && analysis.result.road_segment_id!==photo.roadId))
+      return {reason:"현재 사진과 다른 입력의 분석 결과입니다. 최신 사진을 다시 열어 주세요."};
+    if(["queued","running"].includes(analysis.status)) return {reason:"AI 분석 중입니다. 끝난 뒤 보기를 다시 선택하세요."};
+    if(!["succeeded","failed"].includes(analysis.status)) return {reason:"현재 사진의 분석이 완료되지 않았습니다."};
+    if(analysis.result?.analysis_result_id) return {resultId:analysis.result.analysis_result_id};
+  }
   const item=photo?.captureItem;
   if(item){
     if(item.analysis_result_id) return {resultId:item.analysis_result_id};
     return {reason:item.analysis_status==="pending" ? "AI 분석 대기 중입니다. 결과가 저장된 뒤 보기를 다시 선택하세요."
       : `AI 분석 실패${item.reason_code ? `(${item.reason_code})` : ""} · 저장된 분석 결과가 없습니다.`};
   }
-  const analysis=photo?.analysis;
-  if(analysis && analysis.photo_id===photo.photoId && analysis.is_current!==false){
-    if(analysis.result?.analysis_result_id) return {resultId:analysis.result.analysis_result_id};
-    if(["queued","running"].includes(analysis.status)) return {reason:"AI 분석 중입니다. 끝난 뒤 보기를 다시 선택하세요."};
-  }
+  if(analysis) return {reason:"이 분석의 저장된 결과가 없습니다."};
   if(publishedResultId) return {resultId:publishedResultId};
   return {reason:"재분석 필요 · 이 사진에 연결된 저장 분석 결과가 없습니다."};
 }

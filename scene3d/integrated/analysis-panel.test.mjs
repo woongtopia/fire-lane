@@ -184,7 +184,7 @@ test('same-origin API and editable trial defaults work without manual ROI or an 
 });
 
 test('an empty token starts a login-session run and explicit API settings stay editable',()=>{
-  // DECISIONS §389: 팀 사이트에 로그인했으면 토큰 없이 같은 주소의 /api/v1로 요청한다.
+  // DECISIONS §390: 팀 사이트에 로그인했으면 토큰 없이 같은 주소의 /api/v1로 요청한다.
   const f=fixture();f.load();f.valid();f.fill('api-token','');f.submit();
   assert.equal(f.runs.length,1);assert.equal(f.runs[0].options.token,'');
   assert.equal(f.runs[0].options.apiBase,'/api/v1');

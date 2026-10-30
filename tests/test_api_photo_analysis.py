@@ -70,10 +70,10 @@ PREVIEW = segment_photo.build_preview(
     {"sha256": hashlib.sha256(image_bytes()).hexdigest(), "width": 8, "height": 6},
     [13] * 24 + [0] * 24, 0.01,
 )
-# The width calculator's record for the same run (§385); the server stores it unchanged.
+# The width calculator's record for the same run (§386); the server stores it unchanged.
 MEASUREMENT = {"schema": "firelane.photo-width.v2", "source": PREVIEW["source"],
                "status": "estimated", "width_m": 2.8, "ratio": 0.5, "reason": "synthetic corridor"}
-# The DaCUP mask a SegFormer + DaCUP run removed from the corridor (§386).
+# The DaCUP mask a SegFormer + DaCUP run removed from the corridor (§387).
 OBSTACLES = {"schema": "firelane.obstacle-mask.v1", "source": PREVIEW["source"],
              "model": "DaCUP-woinpaint", "threshold": 0.5,
              "mask": {"width": 8, "height": 6, "runs": [[0, 40], [1, 8]]}}
@@ -507,7 +507,7 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
 
 
 def test_team_login_registers_reads_and_analyzes_a_photo_without_a_token(pg):
-    """DECISIONS §389: 팀 화면 로그인 한 번 뒤 Authorization 없이 사진 등록·조회·분석을 한다.
+    """DECISIONS §390: 팀 화면 로그인 한 번 뒤 Authorization 없이 사진 등록·조회·분석을 한다.
 
     로그인 비밀번호·분석기·객체 저장소는 합성이고 DB 표·권한·재전송 처리는 임시 PostgreSQL이다.
     """
@@ -847,7 +847,7 @@ def test_every_vehicle_result_of_one_run_serves_the_same_segmentation(pg, outcom
 
 @pytest.mark.parametrize("config_id", [CONFIG_ID, DACUP_CONFIG_ID])
 def test_only_the_dacup_config_runs_dacup_and_serves_its_mask(pg, config_id):
-    """New config, new method (§386): SegFormer-only results never gain a DaCUP mask."""
+    """New config, new method (§387): SegFormer-only results never gain a DaCUP mask."""
     calls = []
 
     def analyze(data, reference_width_m, *, model_dir=None, with_obstacles=False):
@@ -926,7 +926,7 @@ def test_same_frame_reuse_preserves_segmentation_for_every_vehicle(pg, preview):
 @pytest.mark.parametrize("column", ["segmentation_preview", "measurement_evidence", "obstacle_mask"])
 @pytest.mark.parametrize("stored", ["{}", '{"schema": null}', '{"schema": "other"}', "[]", '"text"'])
 def test_database_rejects_a_stored_record_that_is_not_a_segmentation_preview(pg, stored, column):
-    """schema 키가 없어 ->> 비교가 NULL이 되는 값도 CHECK가 거절한다(§382·§385·§386)."""
+    """schema 키가 없어 ->> 비교가 NULL이 되는 값도 CHECK가 거절한다(§382·§386·§387)."""
     def analyze(data, reference_width_m, *, model_dir=None):
         return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", PREVIEW, MEASUREMENT)
 

@@ -1,4 +1,4 @@
-"""EC2 팀 화면은 로그인 세션 확인 뒤 자산을 제공하고 API의 Bearer·로그인 인증을 보존한다(DECISIONS §389)."""
+"""EC2 팀 화면은 로그인 세션 확인 뒤 자산을 제공하고 API의 Bearer·로그인 인증을 보존한다(DECISIONS §390)."""
 from __future__ import annotations
 
 import base64

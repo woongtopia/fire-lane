@@ -184,7 +184,7 @@ def set_login(token_file: Path, secret: Path, token_id: str = "gis-viewer-1", lo
 
 
 def test_set_login_links_a_generated_password_to_the_same_principal(token_file, tmp_path, capsys):
-    """DECISIONS §389: 로그인은 기존 토큰의 사용자·역할·데이터셋·만료를 그대로 쓴다."""
+    """DECISIONS §390: 로그인은 기존 토큰의 사용자·역할·데이터셋·만료를 그대로 쓴다."""
     assert issue(token_file, tmp_path / "client.token", "--expires-at", "2026-10-22T09:00:00Z") == 0
     capsys.readouterr()
     password_file = tmp_path / "client.password"

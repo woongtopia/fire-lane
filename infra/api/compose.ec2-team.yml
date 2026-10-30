@@ -1,6 +1,6 @@
 # 기존 compose.ec2-https.yml 뒤에 더하는 비공개 팀 시연 화면.
 # 같은 target의 템플릿만 교체하고 기존 포트·인증서·API·DB는 보존한다.
-# 화면 로그인은 API의 로그인 세션을 쓰므로 별도 화면 암호 파일을 연결하지 않는다(DECISIONS §389).
+# 화면 로그인은 API의 로그인 세션을 쓰므로 별도 화면 암호 파일을 연결하지 않는다(DECISIONS §390).
 services:
   edge:
     environment:

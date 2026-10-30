@@ -379,6 +379,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
 
   const management=sharedApi ? {
     getRoads:()=>S.DATA.segRaw || [],resolvePhotoSource:photo=>sharedApi.loadSource(photo),
+    loadSegmentation:photo=>sharedApi.fetchSegmentation(photo),
     getStorageNotice:sharedApi.storageNotice,
     reload:siteId=>loadSharedSite(siteId,{force:true}),
     analyze:photo=>{
@@ -410,10 +411,12 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     },
   } : null;
 
-  // simulation 공유 사진의 분석 보기는 공통 API에 저장된 근거만 조회한다(DECISIONS §385).
-  const sharedEvidence=analysis && sharedApi?.fetchAnalysisRecord ? (photo,sourceUrl,mode)=>renderSharedPhotoEvidence({
-    photo,sourceUrl,mode,publishedResultId:getPublishedResultId(photo.roadId) ?? null,
-    fetchRecord:(resultId,kind)=>sharedApi.fetchAnalysisRecord(resultId,kind)}) : null;
+  // 모든 공유 분석 보기는 현재 사진 버전을 확인한 뒤 저장된 근거만 조회한다(DECISIONS §386).
+  const sharedEvidence=analysis && sharedApi?.fetchAnalysisRecord ? async(photo,sourceUrl,mode)=>{
+    const resultId=await sharedApi.resolveAnalysisResult(photo,getPublishedResultId(photo.roadId) ?? null);
+    return renderSharedPhotoEvidence({photo,sourceUrl,mode,publishedResultId:resultId,
+      fetchRecord:(id,kind)=>sharedApi.fetchAnalysisRecord(id,kind)});
+  } : null;
 
   function ensureViewer(){
     if(viewer || destroyed)return;

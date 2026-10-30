@@ -5,7 +5,7 @@
 파일을 다시 읽으므로 회수·권한 변경이 다음 요청에 반영되고 읽기 실패 시 닫힌다.
 기능 저장 코드는 클라이언트 actor_id 대신 RequestContext.actor_id를 사용한다.
 
-팀 화면 로그인(DECISIONS §389): 토큰 항목에 login_id·password_scrypt를 더하면 같은
+팀 화면 로그인(DECISIONS §390): 토큰 항목에 login_id·password_scrypt를 더하면 같은
 주체로 로그인할 수 있다. 로그인 세션(login.py)은 token_id만 가리키므로 요청마다 이 파일의
 회수·만료·역할·데이터셋을 다시 확인한다. Bearer와 세션 쿠키 모두 X-Dataset-Id가 필요하다.
 """

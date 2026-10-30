@@ -1,6 +1,6 @@
 /* 개발 서버가 선언한 저장 방식만 사용한다. 저장 실패 시 다른 저장소로 바꾸지 않는다.
    /api/photo-mode 응답: 404(토큰 입력) · {mode:"local"} · {mode:"shared"}(serve.py가 토큰을 보관)
-   · {mode:"shared",auth:"login"}(팀 사이트 로그인 세션, DECISIONS §389). */
+   · {mode:"shared",auth:"login"}(팀 사이트 로그인 세션, DECISIONS §390). */
 import {createCctvPhotoApi} from "./cctv-photo-api.js";
 import {createLocalCctvPhotoApi} from "./cctv-photo-local.js";
 import {apiFetch,readSession,readLoginAccount,useLoginAccount} from "../api-client.js";
@@ -46,7 +46,7 @@ export function createCctvPhotoAccess({
     try{return await resolving;}finally{resolving=null;}
   }
   const result={};
-  for(const name of ["list","listAll","save","loadSource","fetchEvidence"]){
+  for(const name of ["list","listAll","save","loadSource","fetchEvidence","fetchSegmentation","resolveAnalysisResult"]){
     result[name]=async(...args)=>{const {api}=await driver();return api[name](...args);};
   }
   return {...result,
