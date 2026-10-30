@@ -1,0 +1,111 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createCaptureRequestClient, captureReportItems, validateCaptureRequest } from './capture-request-client.js';
+
+const ID=`capture-request-${'a'.repeat(32)}`, CAMERA=`CCTV-${'b'.repeat(32)}`, UUID='11111111-1111-4111-8111-111111111111';
+const item=()=>({camera_id:CAMERA,direction_id:'gis-cctv-site-1:road-1:north',road_segment_id:'road-1',client_run_id:UUID,
+  analysis_status:'pending',photo_id:null,captured_at:null,scene_version:null,analysis_photo_id:null,job_id:null,
+  analysis_result_id:null,reason_code:null,reason_message:null});
+const round=()=>({capture_request_id:ID,context_id:UUID,executor_tab_id:'tab-demo-1',scenario_id:'scenario-1',
+  destination:{lon:126.9,lat:35.1},radius_m:150,camera_ids:[CAMERA],vehicle_profile_id:'vehicle-1',config_id:'config-1',
+  status:'pending',version:1,status_path:`/api/v1/capture-requests/${ID}`,items:[],
+  created_at:'2026-10-30T00:00:00Z',updated_at:'2026-10-30T00:00:00Z',expires_at:'2026-10-30T00:02:00Z'});
+const response=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}});
+const options=()=>({apiBase:'https://firelane.example',token:'test-private-token',delay:async()=>{}});
+
+test('공통 API 목록 조회는 simulation 헤더·지정 탭·페이지를 사용하고 URL 응답을 따라가지 않는다',async()=>{
+  const calls=[];
+  const client=createCaptureRequestClient({...options(),fetcher:async(url,init)=>{calls.push({url,init});return response({items:[round()],next_cursor:null});}});
+  const result=await client.list({executorTabId:'tab-demo-1',cursor:'page+2/='});
+  assert.equal(result.items[0].capture_request_id,ID);
+  const url=new URL(calls[0].url);
+  assert.equal(url.pathname,'/api/v1/capture-requests');assert.equal(url.searchParams.get('cursor'),'page+2/=');
+  assert.equal(calls[0].init.headers.Authorization,'Bearer test-private-token');
+  assert.equal(calls[0].init.headers['X-Dataset-Id'],'simulation');
+  assert.equal(calls[0].init.redirect,'error');assert.equal(calls[0].init.credentials,'omit');
+  client.dispose();
+});
+
+test('PUT 응답 유실·503 재전송은 같은 키와 본문이며 UI 필드를 보내지 않는다',async()=>{
+  const calls=[],body={expected_version:1,executor_tab_id:'tab-demo-1',status:'running',items:[{...item(),status:'pending',site_id:'local'}]};
+  const client=createCaptureRequestClient({...options(),fetcher:async(url,init)=>{
+    calls.push({url,init});if(calls.length===1)throw new TypeError('secret-network-detail test-private-token');
+    if(calls.length===2)return response({},503);
+    return response({...round(),version:2,status:'running',items:[item()]});
+  }});
+  const result=await client.update(ID,body,{idempotencyKey:UUID});
+  assert.equal(result.version,2);assert.equal(calls.length,3);
+  assert.equal(new Set(calls.map(call=>call.init.body)).size,1);
+  assert.ok(calls.every(call=>call.init.headers['Idempotency-Key']===UUID));
+  assert.equal(Object.hasOwn(JSON.parse(calls[0].init.body).items[0],'site_id'),false);
+  assert.equal(body.items[0].site_id,'local');client.dispose();
+});
+
+test('서버의 촬영시각 UTC 표기 정규화는 동일한 사진 기록으로 받아들인다',async()=>{
+  const saved={...item(),photo_id:'photo-1',captured_at:'2026-10-30T00:00:00.000Z',scene_version:'scene-1'};
+  const client=createCaptureRequestClient({...options(),fetcher:async()=>response({...round(),version:3,status:'running',
+    items:[{...saved,captured_at:'2026-10-30T00:00:00+00:00'}]})});
+  assert.equal((await client.update(ID,{expected_version:2,executor_tab_id:'tab-demo-1',status:'running',items:[saved]},
+    {idempotencyKey:UUID})).version,3);client.dispose();
+});
+
+for(const status of [401,403,404,409,422])test(`HTTP ${status}는 자동 재시도하지 않고 안전한 사유만 반환한다`,async()=>{
+  let calls=0;const client=createCaptureRequestClient({...options(),fetcher:async()=>{calls++;return response({error:{message:'test-private-token /secrets/path'}},status);}});
+  await assert.rejects(client.get(ID),error=>error.http_status===status && !error.message.includes('test-private-token') && !error.message.includes('/secrets'));
+  assert.equal(calls,1);client.dispose();
+});
+
+test('서버 응답의 다른 탭·누락 필드·완료 위장·반복 방향을 거부한다',async()=>{
+  const variants=[{...round(),executor_tab_id:'other'}, {...round(),context_id:'not-uuid'},
+    {...round(),status_path:'https://wrong.example'}, {...round(),expires_at:null},
+    {...round(),status:'completed',items:[item()]}, {...round(),status:'running',items:[item(),item()]}];
+  for(const value of variants) {
+    const client=createCaptureRequestClient({...options(),fetcher:async()=>response({items:[value],next_cursor:null})});
+    await assert.rejects(client.list({executorTabId:'tab-demo-1'}),{code:'invalid_response'});client.dispose();
+  }
+});
+
+test('등록 사진만 있는 항목은 분석 완료로 보고할 수 없고 실패에는 사유가 필요하다',()=>{
+  assert.throws(()=>captureReportItems([{...item(),analysis_status:'succeeded',photo_id:'photo-1'}]));
+  assert.throws(()=>captureReportItems([{...item(),analysis_status:'failed'}]));
+  assert.throws(()=>captureReportItems([{...item(),direction_id:null}]));
+  const missing={...item(),direction_id:null,road_segment_id:null,analysis_status:'failed',reason_code:'CAMERA_NOT_FOUND',reason_message:'지점을 찾지 못했습니다.'};
+  assert.equal(captureReportItems([missing])[0].analysis_status,'failed');
+});
+
+test('정상 통행불가 red의 분석 성공은 회차 성공으로 표현할 수 있다',()=>{
+  const success={...item(),analysis_status:'succeeded',photo_id:'p1',captured_at:'2026-10-30T00:00:00Z',scene_version:'scene-1',
+    job_id:'j1',analysis_photo_id:'p1',analysis_result_id:'r1',color:'red'};
+  const validated=validateCaptureRequest({...round(),status:'completed',version:4,items:[success]});
+  assert.equal(validated.items[0].analysis_status,'succeeded');assert.equal(Object.hasOwn(validated.items[0],'color'),false);
+});
+
+test('PUT 응답이 잘못된 버전 또는 사진을 반환하면 진행하지 않는다',async()=>{
+  for(const value of [{...round(),status:'running',version:7,items:[item()]},
+    {...round(),status:'running',version:2,items:[{...item(),road_segment_id:'wrong'}]}]) {
+    const client=createCaptureRequestClient({...options(),fetcher:async()=>response(value)});
+    await assert.rejects(client.update(ID,{expected_version:1,executor_tab_id:'tab-demo-1',status:'running',items:[item()]},{idempotencyKey:UUID}),{code:'invalid_response'});
+    client.dispose();
+  }
+});
+
+test('타임아웃과 연결 해제는 토큰을 출력하지 않으며 늦은 응답을 사용하지 않는다',async()=>{
+  const client=createCaptureRequestClient({...options(),retries:0,timeoutMs:5,fetcher:async(_url,{signal})=>new Promise((_,reject)=>{
+    signal.addEventListener('abort',()=>reject(new DOMException('private-test-token','AbortError')),{once:true});
+  })});
+  await assert.rejects(client.get(ID),{code:'timeout'});client.dispose();
+  await assert.rejects(client.get(ID),{code:'disposed'});
+});
+
+test('호출 전 취소된 요청은 HTTP를 보내지 않는다',async()=>{
+  let calls=0;const client=createCaptureRequestClient({...options(),fetcher:async()=>{calls++;return response(round());}});
+  const controller=new AbortController();controller.abort();
+  await assert.rejects(client.get(ID,{signal:controller.signal}),{code:'aborted'});assert.equal(calls,0);client.dispose();
+});
+
+test('fetch가 AbortSignal을 무시하거나 응답 본문이 멈춰도 시간 제한으로 종료한다',async()=>{
+  for(const fetcher of [async()=>new Promise(()=>{}),async()=>({status:200,text:()=>new Promise(()=>{})})]) {
+    const client=createCaptureRequestClient({...options(),fetcher,retries:0,timeoutMs:5});
+    await assert.rejects(client.get(ID),{code:'timeout'});client.dispose();
+  }
+});

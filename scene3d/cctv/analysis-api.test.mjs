@@ -444,3 +444,110 @@ test("invalid configuration is rejected before transport and subscribers cannot 
   const final = await run.start(); assert.equal(final.photo_id, "photo-a"); assert.equal(final.status, "succeeded");
   assert.equal(calls.filter(c => c.kind === "photos").length, 1);
 });
+
+test("capture round UUID and idempotency keys survive a lost analysis response", async () => {
+  const clientRunId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  let attempts = 0;
+  const { run, calls } = harness({ clientRunId, photoIdempotencyKey: "round-photo-a", analysisIdempotencyKey: "round-analysis-a",
+    handlers: { analysis: () => {
+      if (++attempts === 1) throw new Error("reply lost");
+      return response({ job_id: "job-a", photo_id: "photo-a", client_run_id: clientRunId, status: "queued", result: null }, 202);
+    } } });
+  assert.equal((await run.start()).status, "error");
+  assert.equal((await run.retry()).status, "succeeded");
+  assert.equal(run.snapshot().client_run_id, clientRunId);
+  assert.equal(calls[0].request.headers.get("Idempotency-Key"), "round-photo-a");
+  const analyses = calls.filter(call => call.kind === "analysis");
+  assert.equal(analyses.length, 2);
+  assert.ok(analyses.every(call => call.request.headers.get("Idempotency-Key") === "round-analysis-a"));
+  assert.deepEqual(await analyses[0].request.clone().json(), await analyses[1].request.clone().json());
+  assert.equal((await analyses[1].request.json()).client_run_id, clientRunId);
+  assert.equal(calls.filter(call => call.kind === "photos").length, 1);
+});
+
+test("invalid supplied round identifiers and hook values fail before network calls", () => {
+  for (const value of [null, "", "3d-run-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "not-a-uuid", 17]) {
+    assert.throws(() => harness({ clientRunId: value }), /UUID/);
+  }
+  for (const key of ["photoIdempotencyKey", "analysisIdempotencyKey"]) {
+    for (const value of [null, "", "contains space", "a".repeat(129), "bad\nheader", 4]) {
+      assert.throws(() => harness({ [key]: value }), /재전송 키/);
+    }
+  }
+  for (const key of ["beforeStep", "onRegistered"]) assert.throws(() => harness({ [key]: true }), /설정/);
+});
+
+test("round reporting is awaited between the photo registration and analysis submission", async () => {
+  let release, announce;
+  const entered = new Promise(resolve => { announce = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  const events = [];
+  const { run, calls } = harness({
+    beforeStep(stage, value) { events.push(stage); value.photo_id = "cannot-mutate-live-state"; },
+    async onRegistered(value) {
+      assert.equal(value.photo_id, "photo-a"); assert.equal(value.job_id, null);
+      events.push("registered"); announce(); await gate;
+    },
+  });
+  const pending = run.start(); await entered;
+  assert.deepEqual(calls.map(call => call.kind), ["photos"]);
+  assert.equal(run.snapshot().busy, true);
+  release(); const value = await pending;
+  assert.equal(value.status, "succeeded");
+  assert.deepEqual(events, ["photo", "registered", "analysis", "poll"]);
+  assert.equal(value.photo_id, "photo-a");
+});
+
+test("a failed round report preserves the photo and retries the report before analysis", async () => {
+  let reports = 0;
+  const { run, calls } = harness({ onRegistered() {
+    if (++reports === 1) throw new Error("private-test-token Bearer hidden-token https://secret.invalid/path");
+  } });
+  const first = await run.start();
+  assert.equal(first.error.code, "request_hook_failed"); assert.equal(first.photo_id, "photo-a");
+  assert.equal(first.job_id, null); assert.deepEqual(calls.map(call => call.kind), ["photos"]);
+  assert.equal(JSON.stringify(first).includes("hidden-token"), false);
+  assert.equal(JSON.stringify(first).includes("secret.invalid"), false);
+  assert.equal((await run.retry()).status, "succeeded");
+  assert.equal(reports, 2); assert.deepEqual(calls.map(call => call.kind), ["photos", "analysis", "job", "road"]);
+});
+
+test("stopping during a pending round hook settles without submitting later requests", async () => {
+  for (const hook of ["beforeStep", "onRegistered"]) {
+    let announce;
+    const entered = new Promise(resolve => { announce = resolve; });
+    const { run, calls, changes } = harness({ [hook]: () => { announce(); return new Promise(() => {}); } });
+    const pending = run.start(); await entered;
+    run.stop(); const count = changes.length;
+    assert.equal((await pending).status, "stopped");
+    assert.deepEqual(calls.map(call => call.kind), hook === "beforeStep" ? [] : ["photos"]);
+    assert.equal(changes.length, count); run.dispose();
+  }
+});
+
+test("a stop before an awaited hook begins prevents the hook itself from being called", async () => {
+  let callsToHook = 0;
+  const { run, calls } = harness({ beforeStep() { callsToHook++; } });
+  const pending = run.start(); run.stop();
+  assert.equal((await pending).status, "stopped");
+  assert.equal(callsToHook, 0); assert.equal(calls.length, 0);
+});
+
+test("round cancellation check before polling preserves the accepted job for same-run retry", async () => {
+  let blocked = true;
+  const { run, calls } = harness({ beforeStep(stage) {
+    if (stage === "poll" && blocked) throw new Error("round status could not be checked");
+  } });
+  const first = await run.start();
+  assert.equal(first.error.code, "request_hook_failed"); assert.equal(first.job_id, "job-a");
+  assert.deepEqual(calls.map(call => call.kind), ["photos", "analysis"]);
+  blocked = false; assert.equal((await run.retry()).status, "succeeded");
+  assert.deepEqual(calls.map(call => call.kind), ["photos", "analysis", "job", "road"]);
+});
+
+test("registration-only uses the same awaited report hook without starting analysis", async () => {
+  const reports = [];
+  const { run, calls } = harness({ createRun: createPhotoRegistration, onRegistered: value => reports.push(value.photo_id) });
+  assert.equal((await run.start()).status, "registered");
+  assert.deepEqual(reports, ["photo-a"]); assert.deepEqual(calls.map(call => call.kind), ["photos"]);
+});

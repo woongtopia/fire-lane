@@ -10299,6 +10299,24 @@ API 요청·응답 형식과 DB 표는 바꾸지 않았다(`publication_reason_c
 
 2026-10-30 PR #384에 dev의 #381 병합 커밋 09c3637을 통합했다. 먼저 반영된 결정 §381은 유지하고 분석 그림·촬영 요청의 현재 번호를 §382·§383·§383-1로 옮겨 참조를 맞췄다. 충돌은 이 문서 한 파일에서 발생했으며, 해결 커밋과 검사 결과는 PR #384와 충돌 이슈 #385에 기록한다.
 
+### 383-2. GIS 촬영 회차를 3D에서 수령하고 사진·분석 결과를 공통 API에 보고한다
+
+> 2026-10-30 · 사용자 구현 요청 · 3D 파트 · #347 후속
+
+10/29에는 GIS CCTV ID 목록을 받아 모든 방향을 촬영·등록하는 3D 실행부만 있었고, 공통 API의 요청을 받아 실행하고 진행을 돌려주는 연결은 없었다. 사용자 요청으로 최신 dev의 §383·09 §2.2 계약을 사용해 이 연결을 추가한다. GIS의 반경 선정·회차 생성과 공통 서버 계약은 수정하지 않는다. 기존 같은 PC용 촬영 요청 큐와 공통 API를 같은 것으로 취급하지 않는다.
+
+`capture-request-client.js`는 simulation 인증으로 GET 목록/단건과 expected_version·Idempotency-Key를 포함한 PUT을 처리한다. `capture-request-worker.js`는 지정 탭의 pending 회차 중 현재 시나리오와 맞는 것만 선택한다. `createCaptureBatch`가 전체 방향의 도로 ID·client_run_id UUID를 먼저 고정하고, 서버 수령 성공 뒤 촬영을 시작한다. 잘못된 지점·방향은 사유로 남기며 다른 지점·도로로 임의 대체하지 않는다. 선점 실패·버전 충돌은 촬영으로 넘어가지 않는다. 응답 유실 재전송은 같은 본문·키를 유지하며 DB JSONB가 바꾼 속성 순서는 값 차이로 오인하지 않는다.
+
+등록한 photo_id·captured_at·scene_version을 먼저 보고하고, 같은 사진에 네 필드 분석 요청·작업 조회를 연결한다. 회차의 config_id·vehicle_profile_id를 사용하고 방향별 job_id·analysis_result_id·분석 사진 출처·사유를 보고한다. 모든 방향이 끝나면 성공 수에 맞춰 completed·partial·failed로 종료한다. 빨강 통행 판정은 분석 성공이며 분석 불가·실행 오류와 구분한다. 기본 `captureRequestedCameras(request, settings)` 직접 호출은 등록 전용을 유지하고 요청 처리기의 `analyze: true` 실행만 분석을 이어간다. 새 사진의 분석 접수는 서버가 처리하며 3D가 임의로 재사용 판정·기준폭을 만들지 않는다.
+
+촬영·등록·분석과 진행 보고 전에 서버 회차와 시나리오를 다시 확인한다. GIS 취소·기한 만료·시나리오 교체 뒤에는 후속 작업을 멈추고 종료된 회차를 되살리지 않는다. 3D 사용자가 중지하면 미처리 방향을 실패로 보고하고 이미 끝난 결과를 보존한다. 이는 등록 사진 삭제·실행 중 AI 작업의 즉시 취소가 아니다. 토큰 실패·서버 보고 실패를 성공으로 간주하지 않으며 마지막 보고 여부와 실패 사유를 남긴다.
+
+시나리오 메뉴의 접힌 **GIS 자동 촬영**에 대기 시작·중지·상태를 둔다. 기존 시나리오 연동 설정의 API 주소·토큰을 쓰고 빈 값은 분석창 설정을 사용한다. GIS와 같은 시나리오 ID·탭 ID와 사전 기대 결과·근거가 필요하며 기대 폭은 선택값이다. 서버 시나리오 저장·불러오기 시 ID를 맞추고 파일 가져오기·초기화는 비운다. `tab-demo-1`은 첫 연결 시험값이며 탭 자동 전달은 남는다. 연결 중 설정을 잠그고 실제 실행 중에는 화면의 중지·Esc를 사용할 수 있다. 페이지 진입·새로고침으로 자동 연결하지 않고 토큰을 파일·브라우저 영속 저장소에 넣지 않는다. RGB·실험 JSON 등록을 재사용하며 기존 수동 PNG·마스크·JSON 저장과 편집/Undo는 유지한다.
+
+강제자 — `capture-request-client.test.mjs`·`capture-request-worker.test.mjs`의 응답 검증·탭/시나리오 대조·선점·멱등 재시도·취소/만료·완료 보고, `capture-batch.test.mjs`·`automatic-capture.test.mjs`·`analysis-api.test.mjs`의 UUID·사진 선보고·분석 출처·중지·등록 전용 회귀, `capture-connection.test.mjs`·`scenario-session.test.mjs`의 설정·토큰·시나리오 ID 동기화·중지 검사를 둔다. 실제 로컬 API 검수에서 발견한 JSONB 속성 순서 차이와 촬영 시각의 UTC 표기를 회귀 검사로 보존한다.
+
+검수 — Linux Chromium 154·SwiftShader의 실제 GCTV3 세 방향 1920×1080 렌더와 합성 API로 24건, 진행 표시 보완 후 21건을 통과했고 JS 오류는 0건이었다. 별도로 새 요청 처리기를 실제 로컬 FastAPI·PostgreSQL·파일 저장소에 연결해 정상 완료·부분 실패·사용자 중지·GIS 취소·잘못된 UUID/UTC 거절·수령 및 사진 진행 보고 응답 유실 후 재전송을 확인했다. 후자의 사진과 분석기는 합성이다. 증거는 저장소 밖 `/workspace/firelane-evidence/capture-request-link-20261030/`의 `browser-results.json`, `final/browser-results.json`, `real-api/` 결과와 화면·촬영 파일이다. 실제 AI·S3·EC2·사용자 Windows·GIS 화면에서 사진/도로색/경로까지 이어지는 전체 시험, dev 병합·배포와 이슈 종료는 별도로 확인한다.
+
 ## 384. 기준 사진과 비교해 무변화는 재사용하고, 변화·비교 불가는 다시 재며, 변화 뒤 실패는 도로 값을 비운다
 
 > 2026-10-29 · 사용자 요청 · 사진 분석(이가연) · PLAN #96 일부 · §381 후속

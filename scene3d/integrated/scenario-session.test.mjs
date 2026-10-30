@@ -32,7 +32,7 @@ function fixture(t, { initial = null, storageGetError = false, storageSetError =
   let state = structuredClone(baseState), allowed = true, readError = storageGetError, writeError = storageSetError;
   let rejectRestore = restoreError, hidden = false, timerId = 0, time = 0, inputClicks = 0;
   let confirmation = confirmReset;
-  const timers = new Map(), storage = new Map(), writes = [], restores = [], messages = [], downloads = [], blobs = new Map(), revoked = [], confirmations = [], busy = [];
+  const timers = new Map(), storage = new Map(), writes = [], restores = [], messages = [], downloads = [], blobs = new Map(), revoked = [], confirmations = [], busy = [], identities = [];
   if (initial !== null) storage.set(SCENARIO_STORAGE_KEY, initial);
   Object.defineProperty(doc, 'hidden', { configurable: true, get: () => hidden });
   win.setTimeout = (fn, delay) => { const id = ++timerId; timers.set(id, { fn, at: time + delay }); return id; };
@@ -50,11 +50,16 @@ function fixture(t, { initial = null, storageGetError = false, storageSetError =
     getState: () => structuredClone(state),
     restoreState(value) {
       assert.notEqual(busy.at(-1), true, '복원 구간에는 기존 장면 제어기의 잠금을 풀어야 한다');
-      restores.push(structuredClone(value)); if (rejectRestore) throw new Error('배치 도로 검사 실패'); state = structuredClone(value);
+      restores.push(structuredClone(value));
+      if (rejectRestore === 'after-apply') {
+        state=structuredClone(value);const error=new Error('배치 후 화면 갱신 실패');error.sceneApplied=true;throw error;
+      }
+      if (rejectRestore) throw new Error('배치 도로 검사 실패'); state = structuredClone(value);
     },
     canUse: () => allowed, libraryClient,
     getThumbnail: () => Promise.resolve(new Blob(['synthetic PNG'], { type: 'image/png' })),
     onBusy: value => busy.push(value),
+    onSceneIdentity: value => identities.push(value),
     getStorage() {
       if (readError) throw new Error('저장소 접근 차단');
       return { getItem: key => storage.get(key) ?? null, setItem(key, value) {
@@ -76,7 +81,7 @@ function fixture(t, { initial = null, storageGetError = false, storageSetError =
     input.dispatchEvent(new win.Event('change', { bubbles: true }));
     await new Promise(resolve => setImmediate(resolve));
   };
-  return { ui, win, doc, input, storage, writes, restores, messages, downloads, blobs, revoked, timers, confirmations, busy,
+  return { ui, win, doc, input, storage, writes, restores, messages, downloads, blobs, revoked, timers, confirmations, busy, identities,
     click, emit, advance, chooseFile,
     textFile: (text, size = new TextEncoder().encode(text).length) => ({ size, text: async () => text }),
     get state() { return structuredClone(state); }, setState(value) { state = structuredClone(value); },
@@ -147,7 +152,7 @@ test('시나리오 도구의 파일 저장 버튼은 JSON 다운로드와 자동
 
 test('서버 저장 버튼은 파일 다운로드 없이 장면 문서와 썸네일을 보내며 인증 값은 제외한다', async t => {
   const sent = [];
-  const f = fixture(t, { libraryClient: { async create(payload) { sent.push(payload); return { name: '시나리오 3' }; } } });
+  const f = fixture(t, { libraryClient: { async create(payload) { sent.push(payload); return { scenario_id: 'server-scene-3', name: '시나리오 3' }; } } });
   f.doc.querySelector('#scenario-api-token').value = 'synthetic-server-token';
   f.doc.querySelector('#analysis-api-token').value = 'synthetic-analysis-token';
   f.click('scenario-save'); await new Promise(resolve => setImmediate(resolve));
@@ -156,6 +161,7 @@ test('서버 저장 버튼은 파일 다운로드 없이 장면 문서와 썸네
   assert.doesNotMatch(JSON.stringify(sent[0]), /synthetic-server-token|synthetic-analysis-token/);
   assert.equal(f.downloads.length, 0); assert.equal(f.ui.isBusy(), true);
   assert.match(f.status.textContent, /시나리오 3.*서버에 저장/);
+  assert.deepEqual(f.identities, ['server-scene-3'], '서버가 부여한 ID를 자동촬영 설정으로 전달한다');
   f.click('scenario-export'); f.click('scenario-reset');
   assert.equal(f.downloads.length, 0); assert.equal(f.confirmations.length, 0);
   f.doc.querySelector('#scenario-library-dialog [data-action="close"]').click();
@@ -183,6 +189,23 @@ test('서버 보관함의 선택 항목도 기존 JSON 검사·장면 복원·�
   assert.deepEqual(f.state.selection, next.selection);
   assert.equal(JSON.parse(f.storage.get(SCENARIO_STORAGE_KEY)).environment.period, 'night');
   assert.equal(f.ui.isBusy(), false);
+  assert.deepEqual(f.identities, ['server-scene']);
+});
+
+test('과거 저장본의 재시도 성공은 그 뒤에 편집한 장면의 서버 ID로 쓰지 않는다', async t => {
+  let attempts=0;
+  const f=fixture(t,{libraryClient:{async create(){
+    if(++attempts===1)throw new Error('응답 연결 끊김');
+    return {scenario_id:'earlier-scene',name:'시나리오 4'};
+  }}});
+  f.click('scenario-save');await new Promise(resolve=>setImmediate(resolve));
+  f.doc.querySelector('#scenario-library-dialog [data-action="close"]').click();
+  const next=f.state;next.placements=[];f.setState(next);
+  f.click('scenario-save');await new Promise(resolve=>setImmediate(resolve));
+  f.doc.querySelector('#scenario-library-dialog [data-action="retry"]').click();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(attempts,2);assert.deepEqual(f.identities,[null]);
+  assert.deepEqual(f.state.placements,[]);
 });
 
 test('서버 연결 미준비는 서버 성공으로 표시하지 않고 기존 파일 보관은 제공한다', t => {
@@ -411,6 +434,27 @@ test('초기화 복원 자체가 거부되면 기존 장면과 자동 저장본�
   assert.equal(f.writes.length, 0);
   assert.equal(f.status.dataset.state, 'error');
   assert.match(f.status.textContent, /초기화.*실패/);
+});
+
+test('파일 불러오기와 초기화는 이전 서버 시나리오 ID를 남기지 않는다', async t => {
+  const f=fixture(t);
+  await f.chooseFile(f.textFile(encoded()));
+  assert.deepEqual(f.identities,[null]);
+  f.click('scenario-reset');
+  assert.deepEqual(f.identities,[null,null]);
+  f.setRestoreError(true);
+  await f.chooseFile(f.textFile(encoded()));
+  assert.deepEqual(f.identities,[null,null], '실패한 복원은 현재 ID를 변경하지 않는다');
+});
+
+test('장면은 적용됐지만 화면 갱신이 실패하면 오래된 서버 ID를 무효화한다', async t => {
+  const f=fixture(t);
+  f.setRestoreError('after-apply');
+  await f.chooseFile(f.textFile(encoded()));
+  assert.deepEqual(f.identities,[null]);
+  assert.match(f.status.textContent,/장면은 변경/);
+  f.click('scenario-reset');
+  assert.deepEqual(f.identities,[null,null]);
 });
 
 test('canvas 우클릭 회전이 포인터 전파를 중단해도 확정된 방향을 자동 저장한다', t => {

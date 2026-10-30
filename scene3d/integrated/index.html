@@ -152,6 +152,22 @@
         <span id="scenario-status" role="status" aria-live="polite">장면 저장 준비 중</span>
       </section>
         <p class="quiet">현재 배치·날씨·시간대·화면 위치를 보관합니다. 새로고침 시 같은 브라우저에서 자동 복원합니다.</p>
+        <details id="capture-connection" class="capture-connection">
+          <summary>GIS 자동 촬영</summary>
+          <p class="quiet">GIS와 같은 시나리오 ID·촬영 탭 ID를 입력하세요. 이 3D 화면을 열어 둔 동안 요청을 받아 촬영·분석합니다.</p>
+          <form id="capture-connection-form">
+            <div class="capture-connection-fields">
+              <label>현재 장면의 시나리오 ID<input id="capture-connection-scenario" required maxlength="128" pattern="[A-Za-z0-9_\-]{1,128}" autocomplete="off" placeholder="GIS와 같은 시나리오 ID" disabled></label>
+              <label>촬영 탭 ID<input id="capture-connection-tab" value="tab-demo-1" required maxlength="128" pattern="[A-Za-z0-9_\-]{1,128}" autocomplete="off" disabled></label>
+              <label>사전에 정한 기대 결과<select id="capture-connection-expected" required disabled><option value="">선택하세요</option><option value="normal">정상 통행</option><option value="detour">장애물로 우회</option><option value="blocked">전체 차단</option><option value="analysis_unavailable">분석 불가 시험</option></select></label>
+              <label>독립 기대 통행 폭 · m (선택)<input id="capture-connection-width" type="number" min="0" step="any" placeholder="미확인 시 비워 둠" disabled></label>
+              <label class="capture-connection-basis">기대 결과의 근거<textarea id="capture-connection-basis" rows="2" required maxlength="2000" placeholder="분석 전에 확인한 장애물 배치·별도 측정 등" disabled></textarea></label>
+            </div>
+            <p class="quiet">접속 토큰·API 주소는 위의 ‘서버 연결’ 설정을 사용합니다. 비어 있으면 사진 분석 설정을 사용합니다. 한 번에 3D 탭 하나만 연결하세요.</p>
+            <div class="capture-connection-actions"><button id="capture-connection-start" type="submit" disabled>GIS 요청 대기 시작</button><button id="capture-connection-stop" type="button" disabled>연결 중지</button></div>
+          </form>
+          <p id="capture-connection-status" role="status" aria-live="polite">GIS 자동 촬영 준비 중</p>
+        </details>
       </section>
         <div id="placement-guide" class="object-mode-guide" hidden>
           <div id="mode-panel" class="mode-panel"><p id="instruction">자료와 장면을 준비하고 있습니다.</p><button id="cancel" type="button" hidden>취소 · Esc</button></div>
@@ -260,7 +276,7 @@
       <section id="automatic-capture-progress" class="automatic-capture-progress" aria-label="자동 촬영 진행" hidden>
         <p id="automatic-capture-message" role="status" aria-live="polite"></p>
         <div><button id="automatic-capture-retry" type="button" hidden>같은 사진 재시도</button><button id="automatic-capture-stop" type="button">중지 · Esc</button><button id="automatic-capture-export" type="button">결과 기록 저장</button><button id="automatic-capture-close" type="button" hidden>닫기</button></div>
-        <small>사진 등록 결과입니다. AI 분석·통행 판정은 포함하지 않습니다.</small>
+        <small id="automatic-capture-note">사진 등록 결과입니다. AI 분석·통행 판정은 포함하지 않습니다.</small>
       </section>
       <div id="status" class="status" role="status" aria-live="polite" data-state="loading">자료를 확인하고 있습니다.</div>
       <div class="map-footer"><span>초록 삼각형 우클릭 드래그: 회전 · WASD·빈 곳 왼쪽 드래그: 화면 이동 · 확대 시 이동 속도 보정 · 시점 회전 0.5배</span><span id="facility-count"></span></div>

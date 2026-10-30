@@ -62,7 +62,8 @@ export function bindScenarioLibrary({ root, client, fingerprint, getDocument, ge
     try {
       const saved = await client.create(pending, { signal: operation.signal });
       if (!operation.current()) return;
-      pending = null; working = false; onStored();
+      const storedDocument = pending.document;
+      pending = null; working = false; onStored(saved, storedDocument);
       report(`${saved.name} · 서버에 저장했습니다. 다른 PC에서도 같은 서버의 보관함에서 불러올 수 있습니다.`);
     } catch (error) {
       if (!operation.current()) return;
@@ -110,7 +111,7 @@ export function bindScenarioLibrary({ root, client, fingerprint, getDocument, ge
       // modal은 유지한다. 기존 날씨·시간대·가상 CCTV 복원은 busy 상태에서 거부하므로
       // 동기 복원 구간만 조작 잠금을 풀고, 실패하면 목록을 닫기 전까지 다시 잠근다.
       lock(false);
-      try { restoreDocument(typeof value === 'string' ? value : JSON.stringify(value)); }
+      try { restoreDocument(typeof value === 'string' ? value : JSON.stringify(value), item); }
       catch (error) { lock(true); throw error; }
       working = false; end();
       onStatus(`${item.name}을 불러왔습니다. 불러온 배치부터 새 편집 이력을 시작합니다.`, 'ready');

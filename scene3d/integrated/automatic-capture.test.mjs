@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAutomaticCapture } from './automatic-capture.js';
-import { createPhotoRegistration } from '../cctv/analysis-api.js';
+import { createPhotoRegistration, createAnalysisRun } from '../cctv/analysis-api.js';
 import { createCctvFaultSimulation } from '../cctv/fault-simulation.js';
 import { createTrialState } from '../vehicles/playground/state.js';
 import { syntheticTrialRoad } from '../fixtures/trial-road.js';
@@ -21,7 +21,7 @@ function deferred() {
 }
 
 // 배치·날씨·장애 및 metadata 생성은 실제 모듈을 쓴다. GPU·HTTP만 주입하며 현장/서버 검증은 아니다.
-function fixture({renderFrame,createRegistration,canStart=()=>true,roadsideWalls=null}={}) {
+function fixture({renderFrame,createRegistration,createAnalysis,canStart=()=>true,roadsideWalls=null}={}) {
   const bounds=[-40,-40,40,40], road=(id,width)=>({...syntheticTrialRoad(bounds)[0],id,
     source_id:id,source_id_field:'seg_uid',source_path:'roads.geojson',
     source_properties:{seg_uid:id,width_min_m:width,verdict:width===null?'unknown':'passable'}});
@@ -36,7 +36,7 @@ function fixture({renderFrame,createRegistration,canStart=()=>true,roadsideWalls
   const roadSites=new Map([[SITE_ID,{directions}]]), cameraOptions=new Map(directions.map((direction,index)=>
     [direction.id,{camera,direction,number:4,directionNumber:index+1}]));
   const preview={siteId:'previous-site',directionId:'previous-direction',position:[10,5,-2]};
-  const beforePreview=structuredClone(preview), selections=[], frames=[], registrations=[], busy=[], changes=[], phases=[];
+  const beforePreview=structuredClone(preview), selections=[], frames=[], registrations=[], analyses=[], busy=[], changes=[], phases=[];
   let weather=describeWeather({mode:'rain',strength:0.5,phase_s:2}), snapshots=0;
   const display={
     getCapture(siteId,directionId) {
@@ -67,8 +67,13 @@ function fixture({renderFrame,createRegistration,canStart=()=>true,roadsideWalls
         options.onChange(result);return result;};
       return {start:finish,retry:finish,stop(){},dispose(){}};
     },
+    createAnalysis:options=>{
+      analyses.push(options);
+      if(!createAnalysis)assert.fail('분석 실행기를 지정해야 합니다.');
+      return createAnalysis(options,analyses.length);
+    },
   });
-  return {controller,state,obstacle,directions,preview,beforePreview,selections,frames,registrations,busy,changes,phases,
+  return {controller,state,obstacle,directions,preview,beforePreview,selections,frames,registrations,analyses,busy,changes,phases,
     faultSimulation,snapshots:()=>snapshots,changeWeather:value=>{weather=value;}};
 }
 
@@ -227,4 +232,125 @@ test('촬영 중 중단·종료는 장면 잠금을 해제하고 늦은 프레�
     assert.equal(f.registrations.length,0);assert.deepEqual(f.busy,[true,false]);
     assert.deepEqual(f.preview,f.beforePreview);
   }
+});
+
+function analysisTransport({events=[],failureRoad=null}={}) {
+  const photos=new Map(),jobs=new Map(),requests=[];
+  const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
+  const resultFor=(job)=>({analysis_result_id:`result-${job.job_id}`,status:'succeeded',publication_status:'published',
+    publication_reason_code:null,road_segment_id:photos.get(job.photo_id).road_segment_id,
+    vehicle_profile_id:job.vehicle_profile_id,config_id:job.config_id,raw_free_width_m:2,
+    passage_deduction_m:0.3,passage_deduction_state:'applied',free_width_m:1.7,vehicle_width_m:2.5,
+    vehicle_width_state:'confirmed',margin_m:-0.8,color:'red',road_status_version:2,reason_code:null});
+  async function fetcher(request) {
+    requests.push(request.clone());const path=new URL(request.url).pathname;
+    if(path==='/api/v1/photos') {
+      const metadata=JSON.parse((await request.formData()).get('metadata'));
+      const value={...metadata,photo_id:`photo-${photos.size+1}`,storage_status:'available'};
+      photos.set(value.photo_id,value);events.push(`photo:${value.photo_id}`);return response(value,201);
+    }
+    if(path==='/api/v1/analysis-jobs') {
+      const value={...await request.json(),job_id:`job-${jobs.size+1}`,status:'queued'};
+      jobs.set(value.job_id,value);events.push(`analysis:${value.photo_id}`);return response(value,202);
+    }
+    if(path.startsWith('/api/v1/analysis-jobs/')) {
+      const job=jobs.get(path.split('/').at(-1));
+      return response({...job,status:photos.get(job.photo_id).road_segment_id===failureRoad?'failed':'succeeded',
+        reason_code:photos.get(job.photo_id).road_segment_id===failureRoad?'width_unavailable':null,
+        result:photos.get(job.photo_id).road_segment_id===failureRoad?null:resultFor(job)});
+    }
+    if(path==='/api/v1/roads/status') {
+      const query=new URL(request.url).searchParams,job=[...jobs.values()].find(value=>photos.get(value.photo_id).road_segment_id===query.get('road_segment_id'));
+      return response({items:[{road_segment_id:query.get('road_segment_id'),vehicle_profile_id:query.get('vehicle_profile_id'),
+        analysis_result_id:`result-${job.job_id}`,version:2}],next_cursor:null});
+    }
+    assert.fail(`unexpected API ${path}`);
+  }
+  return {fetcher,requests,photos,jobs};
+}
+
+test('분석 모드는 수령한 UUID로 사진을 먼저 보고하고 분석·결과 보고까지 순서대로 연결한다',async()=>{
+  const events=[],transport=analysisTransport({events}),claims=[],reports=[],steps=[];
+  const f=fixture({createAnalysis:options=>createAnalysisRun({...options,fetcher:transport.fetcher,pollIntervalMs:0})});
+  const result=await f.controller.start(request(),{...settings(),analyze:true},{
+    beforeStart:async snapshot=>{claims.push(snapshot);events.push('claim');assert.equal(f.frames.length,0);},
+    beforeStep:async stage=>steps.push(stage),
+    onProgress:async snapshot=>{reports.push(snapshot);const current=snapshot.items.find(item=>item.photo_id && item.analysis_status==='pending');
+      if(current)events.push(`report:${current.photo_id}`);},
+  });
+  assert.equal(result.status,'completed');assert.equal(claims.length,1);assert.equal(transport.jobs.size,2);
+  const ids=claims[0].items.map(item=>item.client_run_id);
+  assert.equal(new Set(ids).size,2);assert.ok(ids.every(value=>/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)));
+  assert.ok(claims[0].items.every(item=>item.analysis_status==='pending' && item.photo_id===null));
+  for(const [i,item] of result.items.entries()) {
+    assert.equal(item.analysis_status,'succeeded');assert.equal(item.analysis_photo_id,item.photo_id);
+    assert.equal(item.captured_at,'2026-10-29T03:00:00.000Z');assert.equal(item.scene_version,'scene-one');
+    assert.equal(transport.jobs.get(item.job_id).client_run_id,ids[i]);
+    assert.equal(item.analysis_result_id,`result-${item.job_id}`);
+    assert.ok(events.indexOf(`report:${item.photo_id}`)<events.indexOf(`analysis:${item.photo_id}`));
+  }
+  assert.equal(reports.length,4);assert.ok(steps.includes('capture') && steps.includes('photo') && steps.includes('analysis') && steps.includes('poll'));
+  assert.deepEqual(f.busy,[true,false]);assert.equal(f.registrations.length,0);
+  assert.equal(JSON.stringify(result).includes('private-test-token'),false);
+  assert.equal(f.analyses[0].photoIdempotencyKey.length,73);
+  assert.notEqual(f.analyses[0].photoIdempotencyKey,f.analyses[1].photoIdempotencyKey);
+});
+
+test('사진 보고 실패는 분석을 보내지 않고 재시도는 같은 사진·UUID로 이어진다',async()=>{
+  const transport=analysisTransport();let failures=1;
+  const f=fixture({createAnalysis:options=>createAnalysisRun({...options,fetcher:transport.fetcher,pollIntervalMs:0})});
+  const hooks={onProgress:async snapshot=>{
+    if(snapshot.items[0].photo_id && snapshot.items[0].analysis_status==='pending' && failures-->0)throw new Error('private-test-token');
+  }};
+  const paused=await f.controller.start(request(),{...settings(),analyze:true},hooks);
+  assert.equal(paused.status,'paused');assert.equal(paused.hook_error.code,'request_hook_failed');
+  assert.equal(transport.photos.size,1);assert.equal(transport.jobs.size,0);assert.equal(f.frames.length,1);
+  assert.equal(JSON.stringify(paused).includes('private-test-token'),false);
+  const runId=paused.items[0].client_run_id,completed=await f.controller.retry();
+  assert.equal(completed.status,'completed');assert.equal(transport.photos.size,2);assert.equal(transport.jobs.size,2);
+  assert.equal(completed.items[0].client_run_id,runId);assert.equal(completed.items[0].photo_id,paused.items[0].photo_id);
+  assert.equal(f.frames.length,2);assert.deepEqual(f.busy,[true,false]);
+});
+
+test('정상 빨강 분석은 성공이며 폭 미산출은 실패 사유와 작업 번호를 보존한다',async()=>{
+  const transport=analysisTransport({failureRoad:'road-b'});
+  const f=fixture({createAnalysis:options=>createAnalysisRun({...options,fetcher:transport.fetcher,pollIntervalMs:0})});
+  const result=await f.controller.start(request(),{...settings(),analyze:true});
+  assert.equal(result.status,'partial_failed');
+  assert.equal(result.items[0].analysis_status,'succeeded');
+  assert.equal(result.items[1].analysis_status,'failed');assert.equal(result.items[1].reason_code,'width_unavailable');
+  assert.equal(result.items[1].photo_id,'photo-2');assert.equal(result.items[1].job_id,'job-2');
+  assert.equal(result.items[1].analysis_photo_id,null);assert.equal(result.items[1].analysis_result_id,null);
+  assert.deepEqual(f.busy,[true,false]);
+});
+
+test('수령 거절·수령 대기 중 중단은 사진을 생성하지 않고 실행 상태를 보존한다',async()=>{
+  const f=fixture();
+  const refused=await f.controller.start(request(),{...settings(),analyze:true},{beforeStart:async()=>{throw new Error('다른 탭이 수령');}});
+  assert.equal(refused.status,'paused');assert.equal(refused.hook_error.stage,'beforeStart');
+  assert.equal(f.frames.length,0);f.controller.stop();assert.deepEqual(f.busy,[true,false]);
+  const pending=deferred(),g=fixture();
+  const run=g.controller.start(request(),{...settings(),analyze:true},{beforeStart:()=>pending.promise});
+  await tick();const ids=g.controller.snapshot().items.map(item=>item.client_run_id);
+  const stopped=g.controller.stop();pending.resolve();await run;
+  assert.equal(stopped.status,'cancelled');assert.equal(g.frames.length,0);
+  assert.deepEqual(stopped.items.map(item=>item.client_run_id),ids);
+  assert.ok(stopped.items.every(item=>item.analysis_status==='failed' && item.reason_code==='capture_stopped'));
+  assert.deepEqual(g.busy,[true,false]);
+});
+
+test('분석 완료 보고 재시도 뒤 다음 방향은 이전 PNG나 분석 작업을 재사용하지 않는다',async()=>{
+  const transport=analysisTransport();let failures=1;
+  const f=fixture({createAnalysis:options=>createAnalysisRun({...options,fetcher:transport.fetcher,pollIntervalMs:0})});
+  const paused=await f.controller.start(request(),{...settings(),analyze:true},{onProgress:snapshot=>{
+    if(snapshot.items[0].analysis_status==='succeeded' && snapshot.items[1].photo_id===null && failures-->0)throw new Error('보고 응답 유실');
+  }});
+  assert.equal(paused.status,'paused');assert.equal(transport.photos.size,1);assert.equal(transport.jobs.size,1);
+  const completed=await f.controller.retry();
+  assert.equal(completed.status,'completed');assert.equal(f.frames.length,2);assert.equal(f.analyses.length,2);
+  assert.equal(transport.photos.size,2);assert.equal(transport.jobs.size,2);
+  assert.notEqual(completed.items[0].photo_id,completed.items[1].photo_id);
+  assert.notEqual(completed.items[0].job_id,completed.items[1].job_id);
+  assert.equal(transport.photos.get(completed.items[1].photo_id).road_segment_id,'road-b');
+  assert.equal(transport.jobs.get(completed.items[1].job_id).client_run_id,completed.items[1].client_run_id);
 });
