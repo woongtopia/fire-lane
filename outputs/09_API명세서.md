@@ -209,6 +209,8 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 서버는 사진의 사용 가능 상태·도로·차량·설정·대기 한도를 확인하고 202로 작업을 접수한다. 실제 AI 실행은 접수 뒤 서버에서 진행하며 모델·폭 산출 실패는 작업 조회의 `status=failed`와 `reason_code`로 알린다. 대기 한도 초과는 429다. 같은 재전송은 새 작업을 만들지 않는다. 같은 주체·데이터셋·client_run_id로 다른 내용을 제출하면 409이며, 기존 작업과 같은 내용이면 기존 작업을 반환한다. 접수 때 도로·차량별 input_sequence와 publish_base_version을 저장하고 동일 실행의 재시도에 유지한다.
 
+같은 CCTV의 직전 성공 사진과 바이트가 같은 새 사진은 AI를 생략할 수 있다(DECISIONS §381). 수정되지 않은 사진(version=1)의 동일 도로·기준 폭을 확인하며, 최신 입력이면 재사용 폭을 새 사진의 결과로 게시하고 `publication_reason_code=same_frame`을 남긴다. 이는 새 추론 성공이 아니며 GIS는 게시 결과 ID 일치 후 대기를 해제한다.
+
 2026-10-28부터(DECISIONS §373) 작업 하나가 모델을 한 번 돌려 요청 차량과, 그 도로에 상태 행이 있는 다른 등록 팀 차량을 모두 판정한다. 요청 본문과 202 응답은 그대로이며 차량은 하나만 보낸다. 접수 때 차량마다 자기 input_sequence·publish_base_version을 받고, 대기 한도는 작업 수로 센다. 등록 차량 중 하나라도 DB 폭이 등록값과 다르면 409 policy_unresolved다.
 
 ### 3.4 GET /analysis-jobs/{job_id}

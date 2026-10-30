@@ -17,9 +17,13 @@
 
 ## 최초 연결
 
+서버에서 `docker compose version`과 `docker buildx version`을 함께 확인한다. 현재 Compose 빌드는 buildx 0.17.0 이상을 요구한다. 2026-10-29 기존 EC2의 buildx 0.12.1로는 빌드가 시작되지 않아 Docker 공식 v0.38.1 Linux amd64 배포본을 SHA-256 `e25d5cd675092bb5d1d03632fdc46cdf3fede7b514dc5f023a105e00d3ce5ad4`로 확인해 시스템 CLI 플러그인 경로에 설치했다([공식 설치 안내](https://github.com/docker/buildx#manual-download)). 기존 OS 패키지·컨테이너·고정한 `bootstrap.sh`는 보존했다. 새 서버에서도 이 사전 확인이 필요하다.
+
 `infra/dev-deploy`의 Terraform은 기존 인스턴스·버킷을 입력받아 GitHub OIDC와 배포 IAM만 관리하는 별도 state다. 기존 `infra/ec2-ai-test`의 EC2·네트워크 state를 옮기지 않는다. `terraform.tfvars.example`을 참고해 Git 제외 설정을 만들고 계획이 IAM/OIDC 추가만 포함하는지 확인한 뒤 적용한다. state·실제 계정 연결값은 Git에 넣지 않는다. 기존 OIDC가 있으면 `oidc_provider_arn`으로 재사용한다.
 
 출력 `github_repository_variables`의 여섯 값을 저장소 Actions Variables에 설정한다. 이 값은 대상·역할 식별자이며 비밀키가 아니다. workflow에 environment를 추가하면 OIDC subject가 바뀌므로 현재 dev ref 전용 신뢰 정책도 함께 검토해야 한다.
+
+IAM 신뢰 조건은 저장소의 실제 OIDC 형식과 일치해야 한다. `gh api repos/woongtopia/fire-lane/actions/oidc/customization/sub`로 확인하며, 현재 저장소는 `use_immutable_subject=true`이므로 소유자·저장소 고유 ID가 포함된 `repo:woongtopia@311095118/fire-lane@1317423769:ref:refs/heads/dev`만 허용한다. ID 없는 예전 형식은 인증에 실패한다([GitHub 공식 안내](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws#configuring-the-role-and-trust-policy)). 다른 저장소·브랜치까지 허용하는 와일드카드로 넓히지 않는다. `configure-aws-credentials@v4`에는 지원하지 않는 `allowed-account-ids`를 전달하지 않으며 전송 도구의 STS 계정 확인으로 다른 계정의 S3·SSM 실행을 차단한다.
 
 서버에는 root 전용 `/etc/firelane/dev-deploy.json`과 `/etc/firelane/dev-deploy-state.json`, `tools/fetch_dev_release.py`의 고정 사본 `/usr/local/lib/firelane/fetch_dev_release.py`를 설치한다. 설정에는 실제 기존 경로를 넣는다.
 
