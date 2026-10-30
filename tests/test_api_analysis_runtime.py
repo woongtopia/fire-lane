@@ -96,12 +96,14 @@ def test_estimate_uses_photo_bytes_gis_width_and_existing_validation(workers):
     model = Path("private-model")
     result = analysis_runtime.analyze_photo(workers.data, 6.0, model_dir=model)
 
+    command, request, options = workers.calls[0]
+    # The returned preview is the same checked record the width worker measured.
     assert result == analysis_runtime.WidthEstimate("estimated", 3.0, 0.5,
-                                                    "Complete synthetic corridor")
+                                                    "Complete synthetic corridor", request["preview"])
+    assert result.preview["schema"] == "firelane.segmentation-preview.v1"
     assert workers.received == [workers.data] and workers.closed == 1
     assert workers.analyze_timeouts == [75]
     assert workers.model_dir == model
-    command, request, options = workers.calls[0]
     assert Path(command[1]).name == "estimate_photo_width.mjs"
     assert request["reference_width_m"] == 6.0
     assert request["preview"]["source"]["sha256"] == hashlib.sha256(workers.data).hexdigest()
@@ -114,6 +116,8 @@ def test_unavailable_width_stays_unavailable_without_a_passability_guess(workers
 
     assert result.status == "unavailable" and result.width_m is None
     assert workers.calls[0][1]["reference_width_m"] is None and workers.closed == 1
+    # SegFormer finished, so its record stays available to explain the missing width.
+    assert result.preview == workers.calls[0][1]["preview"]
 
 
 def test_runtime_failure_is_distinct_from_width_unavailable_and_closes_worker(workers):

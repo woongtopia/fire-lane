@@ -1,0 +1,185 @@
+"""도착지 촬영 요청 API (09 §2.2, DECISIONS §383).
+
+GIS가 도착지 반경 안 CCTV로 회차를 만들고, 지정 3D 탭이 목록에서 회차를 찾아 PUT으로 수령·진행·
+종료를 보고한다. 사진·분석은 기존 /photos·/analysis-jobs가 만든다. simulation 데이터셋만 쓴다.
+"""
+from __future__ import annotations
+
+from typing import Annotated, Literal, Self
+
+from fastapi import Query
+from pydantic import Field, StrictInt, StrictStr, model_validator
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+
+from contracts.api_v1 import OPERATE, READ
+from contracts.cctv import DESTINATION_CAPTURE_RADIUS_M
+from contracts.navigation import TEAM_VEHICLE_WIDTHS_M
+from firelane_api import capture_requests
+from firelane_api.auth import resolve_context
+from firelane_api.errors import ApiError
+from firelane_api.features.photos import registered_camera_ids
+from firelane_api.idempotency import ScopedTransaction, StoredResponse, execute_idempotent
+from firelane_api.photo_analysis_service import CONFIG_ID
+from firelane_api.reads import read_scoped
+from firelane_api.routing import api_router
+from firelane_api.validation import FiniteFloat, RequestModel, UtcDateTime
+
+# 식별자에는 제어 문자를 받지 않는다. NUL은 PostgreSQL이 거절해 500이 되기 때문이다.
+Text = Annotated[StrictStr, Field(min_length=1, max_length=200, pattern=r"^[^\x00-\x1f\x7f]+$")]
+# context_id·촬영 대상 client_run_id는 UUID다(09 §2.2). 다른 식별자는 불투명 문자열로 둔다(09 §1).
+UuidId = Annotated[StrictStr, Field(pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+                                               r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")]
+Status = Literal["pending", "running", "completed", "partial", "failed", "cancelled", "expired"]
+
+
+class DestinationIn(RequestModel):
+    lon: Annotated[FiniteFloat, Field(ge=-180, le=180)]
+    lat: Annotated[FiniteFloat, Field(ge=-90, le=90)]
+
+
+class CreateCaptureRequestIn(RequestModel):
+    context_id: UuidId
+    executor_tab_id: Text
+    scenario_id: Text
+    destination: DestinationIn
+    radius_m: FiniteFloat
+    camera_ids: Annotated[list[Text], Field(min_length=1, max_length=100)]
+    vehicle_profile_id: Text
+    config_id: Text
+
+    @model_validator(mode="after")
+    def agreed_values(self) -> Self:
+        if self.radius_m != DESTINATION_CAPTURE_RADIUS_M:
+            raise ApiError("invalid_input", f"촬영 대상 반경은 {DESTINATION_CAPTURE_RADIUS_M}m입니다.",
+                           fields={"radius_m": "합의한 반경과 다릅니다."})
+        if len(set(self.camera_ids)) != len(self.camera_ids):
+            raise ApiError("invalid_input", "같은 CCTV를 두 번 보낼 수 없습니다.", fields={"camera_ids": "중복"})
+        if self.vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M or self.config_id != CONFIG_ID:
+            raise ApiError("invalid_input", "catalog에 등록된 차량과 분석 설정을 선택해 주세요.")
+        return self
+
+
+class CaptureItemIn(RequestModel):
+    """한 촬영 대상(방향). 모든 키가 필요하며 표에서 허용한 값만 null이다(09 §1·§2.2)."""
+
+    camera_id: Text
+    direction_id: Text | None
+    road_segment_id: Text | None
+    client_run_id: UuidId
+    analysis_status: Literal["pending", "succeeded", "reused", "failed"]
+    photo_id: Text | None
+    captured_at: UtcDateTime | None
+    scene_version: Text | None
+    analysis_photo_id: Text | None
+    job_id: Text | None
+    analysis_result_id: Text | None
+    reason_code: Text | None
+    reason_message: Annotated[StrictStr, Field(max_length=500, pattern=r"^[^\x00]*$")] | None
+
+    @model_validator(mode="after")
+    def consistent(self) -> Self:
+        status = self.analysis_status
+        mapped = self.direction_id is not None and self.road_segment_id is not None
+        if not mapped and (status != "failed" or self.reason_code is None):
+            raise ValueError("방향·도로를 정하지 못한 대상은 failed와 reason_code로 보고합니다.")
+        if self.direction_id is None and self.road_segment_id is not None:
+            raise ValueError("방향 없이 도로만 보고할 수 없습니다.")
+        if self.photo_id is not None and (self.captured_at is None or self.scene_version is None):
+            raise ValueError("사진을 보고하면 실제 촬영 시각과 scene_version도 보냅니다.")
+        done = status in ("succeeded", "reused")
+        if done != (self.analysis_result_id is not None) or done != (self.analysis_photo_id is not None):
+            raise ValueError("성공·재사용만 analysis_photo_id와 analysis_result_id를 가집니다.")
+        if done and (self.photo_id is None or self.job_id is None):
+            raise ValueError("성공·재사용에는 이번 사진과 분석 작업 번호가 필요합니다.")
+        if status == "succeeded" and self.analysis_photo_id != self.photo_id:
+            raise ValueError("새 분석 성공은 이번 사진을 분석한 결과입니다.")
+        if status == "reused" and self.analysis_photo_id == self.photo_id:
+            raise ValueError("재사용은 이전에 분석한 다른 사진의 결과를 가리킵니다.")
+        if status == "failed" and self.reason_code is None:
+            raise ValueError("실패에는 reason_code가 필요합니다.")
+        return self
+
+
+class UpdateCaptureRequestIn(RequestModel):
+    expected_version: Annotated[StrictInt, Field(ge=1)]
+    status: Literal["running", "completed", "partial", "failed", "cancelled"]
+    executor_tab_id: Text | None = None
+    items: Annotated[list[CaptureItemIn], Field(max_length=500)] | None = None
+
+    @model_validator(mode="after")
+    def shape(self) -> Self:
+        if self.status == "cancelled":
+            if self.executor_tab_id is not None or self.items is not None:
+                raise ValueError("취소에는 expected_version과 status만 보냅니다.")
+        elif self.executor_tab_id is None or self.items is None:
+            raise ValueError("3D 보고에는 executor_tab_id와 items가 필요합니다.")
+        return self
+
+
+read_router = api_router(permission=READ, tags=["capture-requests"])
+write_router = api_router(permission=OPERATE, tags=["capture-requests"])
+
+
+def _simulation_only(request: Request) -> None:
+    if resolve_context(request).dataset_id != "simulation":
+        raise ApiError("invalid_input", "촬영 요청은 simulation 데이터셋에서만 씁니다.",
+                       fields={"X-Dataset-Id": "simulation이어야 합니다."})
+
+
+@write_router.post("/capture-requests", status_code=201)
+def create_capture_request(request: Request, body: CreateCaptureRequestIn) -> JSONResponse:
+    _simulation_only(request)
+    unknown = sorted(set(body.camera_ids) - registered_camera_ids(request))
+    if unknown:
+        raise ApiError("invalid_input", "CCTV 대장에 없는 ID가 있습니다.", fields={"camera_ids": unknown[:10]})
+    values = body.model_dump(mode="python")
+
+    def save(tx: ScopedTransaction) -> StoredResponse:
+        result = capture_requests.create(tx, values)
+        return StoredResponse(201, result, resource_id=result["capture_request_id"])
+
+    result = execute_idempotent(request, payload=body.model_dump(mode="json"), action=save)
+    return JSONResponse(result.body, status_code=result.status_code)
+
+
+@read_router.get("/capture-requests")
+def list_capture_requests(
+    request: Request,
+    executor_tab_id: Annotated[str, Query(min_length=1, max_length=200, pattern=r"^[^\x00-\x1f\x7f]+$")],
+    status: Status | None = None,
+    limit: Annotated[int, Query(ge=1, le=capture_requests.LIMIT_MAX)] = capture_requests.LIMIT_DEFAULT,
+    cursor: Annotated[str | None, Query(min_length=1, max_length=512)] = None,
+) -> dict:
+    """지정 3D 탭의 회차 목록. 다른 탭의 회차는 주지 않으며 조회로 작업을 확보하지 않는다."""
+    _simulation_only(request)
+    return read_scoped(request, lambda tx: capture_requests.list_for_tab(
+        tx, executor_tab_id=executor_tab_id, status=status, limit=limit, cursor=cursor))
+
+
+def _known_round(capture_request_id: str) -> None:
+    # 서버가 만든 번호 모양이 아니면 DB·재전송 기록에 닿기 전에 없는 회차로 답한다.
+    if not capture_requests.is_round_id(capture_request_id):
+        raise ApiError("not_found", "촬영 요청을 찾을 수 없습니다.")
+
+
+@read_router.get("/capture-requests/{capture_request_id}")
+def get_capture_request(request: Request, capture_request_id: str) -> dict:
+    _simulation_only(request)
+    _known_round(capture_request_id)
+    return read_scoped(request, lambda tx: capture_requests.get(tx, capture_request_id))
+
+
+@write_router.put("/capture-requests/{capture_request_id}")
+def update_capture_request(request: Request, capture_request_id: str,
+                           body: UpdateCaptureRequestIn) -> JSONResponse:
+    _simulation_only(request)
+    _known_round(capture_request_id)
+    change = body.model_dump(mode="python")
+
+    def save(tx: ScopedTransaction) -> StoredResponse:
+        result = capture_requests.update(tx, capture_request_id, change)
+        return StoredResponse(200, result, resource_id=capture_request_id)
+
+    result = execute_idempotent(request, payload=body.model_dump(mode="json"), action=save)
+    return JSONResponse(result.body, status_code=result.status_code)

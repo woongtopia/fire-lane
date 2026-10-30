@@ -130,7 +130,11 @@ def pg_database():
                                      "f27a539f0009_create_storage_object_tables.py",
                                      ROAD_MIGRATION, ROUTE_MIGRATION, RETRY_MIGRATION,
                                      PHOTO_MIGRATION, "d4e5f6a7b8c9_add_analysis_reason_message.py",
-                                     "e5f6a7b8c9d0_add_analysis_job_vehicles.py"):
+                                     "e5f6a7b8c9d0_add_analysis_job_vehicles.py",
+                                     "f6a7b8c9d0e1_create_scenario_tables.py",
+                                     "a7b8c9d0e1f2_merge_analysis_and_scenario_heads.py",
+                                     "7c2d91e4a6b8_add_analysis_segmentation_preview.py",
+                                     "bf8dfba43a6e_create_capture_request.py"):
                             runpy.run_path(str(ROOT / "migrations" / "versions" / name))["upgrade"]()
             finally:
                 engine.dispose()
@@ -161,7 +165,8 @@ def pg(pg_database):
             # 외래키로 묶인 분석·경로·도로 표와 객체 장부는 한 문장으로 함께 비운다.
             admin.execute(sql.SQL("TRUNCATE TABLE {}").format(sql.SQL(", ").join(
                 sql.Identifier(schema, table)
-                for table in (*PHOTO_TABLES, *ROUTE_TABLES, *ROAD_TABLES, "storage_object"))))
+                for table in ("capture_request", "scenario", *PHOTO_TABLES, *ROUTE_TABLES, *ROAD_TABLES,
+                              "storage_object"))))
     return pg_database
 
 
@@ -1122,6 +1127,7 @@ def test_privilege_tool_checks_match_migrated_grants_and_leave_no_probes(pg, sch
         PROBE_WHERE,
         STORAGE_PROBE_SUFFIX,
         analysis_table_checks,
+        capture_table_checks,
         road_table_checks,
         run_check,
         storage_table_checks,
@@ -1132,7 +1138,8 @@ def test_privilege_tool_checks_match_migrated_grants_and_leave_no_probes(pg, sch
     with psycopg.connect(dsn, autocommit=True) as connection:
         with connection.transaction(force_rollback=True):
             checks = (table_checks(role, schema) + storage_table_checks(role, schema)
-                      + road_table_checks(role, schema) + analysis_table_checks(role, schema))
+                      + road_table_checks(role, schema) + analysis_table_checks(role, schema)
+                      + capture_table_checks(role, schema))
             for name, expect, statement, params, keep in checks:
                 result, rows = run_check(connection, statement, params, keep)
                 if expect == "allow":

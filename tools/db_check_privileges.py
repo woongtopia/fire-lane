@@ -355,6 +355,35 @@ ANALYSIS_JOB_UPDATABLE_COLUMNS = (
 )
 
 
+# 도착지 촬영 요청 회차(09 §2.2, DECISIONS §382). 추가·조회와 진행 열 수정만 허용한다.
+CAPTURE_REQUEST_COLUMNS = (
+    "id", "context_id", "executor_tab_id", "scenario_id", "destination_lon", "destination_lat",
+    "radius_m", "camera_ids", "vehicle_profile_id", "config_id", "requested_by", "status",
+    "version", "items", "claimed_by", "claimed_at", "created_at", "updated_at", "expires_at",
+)
+CAPTURE_REQUEST_UPDATABLE_COLUMNS = (
+    "status", "version", "items", "claimed_by", "claimed_at", "updated_at", "expires_at",
+)
+
+
+def capture_table_checks(role_name: str, schema: str) -> list[tuple]:
+    """촬영 요청 표의 INSERT와 열 단위 UPDATE를 빈 결과 집합으로 검증한다."""
+    is_api = role_name == API_ROLE
+    table = f"{schema}.capture_request"
+    checks: list[tuple] = [
+        (f"{schema}.capture_request_select", "allow", f"SELECT count(*) FROM {table}", None, False),
+        (f"{schema}.capture_request_insert", "allow_empty" if is_api else "deny",
+         f"INSERT INTO {table} (id) SELECT 'privilege-check' WHERE false", None, False),
+    ]
+    for column in CAPTURE_REQUEST_COLUMNS:
+        allowed = is_api and column in CAPTURE_REQUEST_UPDATABLE_COLUMNS
+        checks.append((f"{schema}.capture_request_update_{column}", "allow_empty" if allowed else "deny",
+                       f"UPDATE {table} SET {column} = {column} WHERE false", None, False))
+    checks.append((f"{schema}.capture_request_delete", "deny",
+                   f"DELETE FROM {table} WHERE false", None, False))
+    return checks
+
+
 def photo_table_checks(role_name: str, schema: str) -> list[tuple]:
     """사진 이력은 추가·조회만, 현재 사진과 초안 작업은 지정한 열만 수정할 수 있다."""
     is_api = role_name == API_ROLE
@@ -406,6 +435,7 @@ def role_checks(role_name: str) -> list[tuple]:
         checks += route_table_checks(role_name, schema)
         checks += photo_table_checks(role_name, schema)
         checks += analysis_table_checks(role_name, schema)
+        checks += capture_table_checks(role_name, schema)
 
     checks.append((
         "migration_history.select",
