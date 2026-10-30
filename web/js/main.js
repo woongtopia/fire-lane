@@ -173,8 +173,10 @@ const onPageHide=event=>{
   stopRoadWidthsOnPageHide(event);
 };
 const onPageShow=event=>{
-  // 뒤로가기 복원은 진행 중인 상황만 다시 켠다. 종료한 상황은 종료 상태로 남는다.
-  if(event.persisted && !situationEnded()){void capture?.resume();if(pollingAllowed && !captureOwnsPolling())void roadWidths.resumeShared?.();}
+  if(!event.persisted)return;
+  // 페이지 일시 중단만 푼다. 패널의 ended 검사가 종료 상태와 마지막 근거를 유지한다.
+  void capture?.resume();
+  if(!situationEnded() && pollingAllowed && !captureOwnsPolling())void roadWidths.resumeShared?.();
 };
 window.addEventListener("pagehide", onPageHide);
 window.addEventListener("pageshow", onPageShow);
