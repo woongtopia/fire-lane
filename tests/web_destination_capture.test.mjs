@@ -311,3 +311,41 @@ test("요청한 다른 CCTV의 결과가 빠진 응답을 전체 완료로 인�
   }});
   await rig.api.update(config());assert.equal(rig.api.getState().status,"error");assert.equal(rig.rounds.length,0);
 });
+
+test("상황 종료(hold)는 문맥과 사진 근거를 비우지 않고 반복·늦은 GET을 멈추며 같은 설정 update가 같은 문맥으로 재개한다",async t=>{
+  const gate=deferred();let delay=false;
+  const rig=fixture(t,{handler:async(path,settings,respond)=>!settings.method && delay ? gate.promise : respond(path,settings)});
+  await rig.api.update(config());const contextId=rig.api.getState().contextId;
+  delay=true;await rig.advance(2000);
+  const previous=rig.respond("/capture-requests/request-1"),request=rig.calls.at(-1),rounds=rig.rounds.length,contexts=rig.contexts.length;
+  await rig.api.hold();
+  assert.equal(request.signal.aborted,true,"진행 중 조회를 끊는다");
+  assert.equal(rig.api.getState().status,"held");
+  assert.equal(rig.api.getState().contextId,contextId,"문맥을 유지한다");
+  assert.equal(rig.contexts.length,contexts,"onContext(null)로 사진·도로 근거를 비우지 않는다");
+  assert.equal(rig.respond("/capture-requests/request-1").status,"cancelled","접수한 회차는 서버에 취소를 보낸다");
+  gate.resolve({...previous,status:"completed",version:2,items:[success()]});await flush();
+  assert.equal(rig.rounds.length,rounds,"종료 전에 보낸 조회의 늦은 응답은 적용하지 않는다");
+  await rig.advance(60000);
+  assert.equal(rig.calls.filter(call=>call.method==="POST").length,1,"종료 중에는 새 회차를 접수하지 않는다");
+  assert.equal(rig.timers.size,0);
+  await rig.api.retry();assert.equal(rig.calls.filter(call=>call.method==="POST").length,1,"종료 중 재시도는 요청하지 않는다");
+  delay=false;
+  await rig.api.update(config());
+  assert.equal(rig.api.getState().contextId,contextId,"같은 설정의 재개는 같은 문맥을 잇는다");
+  assert.equal(rig.contexts.length,contexts,"재개도 문맥 통지를 다시 보내지 않아 종료 당시 사진이 남는다");
+  assert.equal(rig.calls.filter(call=>call.method==="POST").length,2,"재개는 새 회차를 접수한다");
+  assert.notEqual(rig.api.getState().requestId,"request-1");
+  await rig.advance(15000);assert.ok(rig.timers.size>0,"재개 뒤 반복이 다시 돈다");
+});
+
+test("종료 중 바뀐 도착지는 재개 때 이전 문맥을 정리하고 새 문맥을 만든다",async t=>{
+  const rig=fixture(t);
+  await rig.api.update(config());const contextId=rig.api.getState().contextId;
+  await rig.api.hold();const contexts=rig.contexts.length;
+  await rig.api.update(config({destination:{lon:126.94,lat:35.16}}));
+  assert.notEqual(rig.api.getState().contextId,contextId);
+  assert.equal(rig.contexts[contexts],null,"이전 문맥을 비운 뒤");
+  assert.equal(rig.contexts.at(-1)?.contextId,rig.api.getState().contextId,"새 문맥을 통지한다");
+  assert.equal(rig.respond("/capture-requests/request-1").status,"cancelled");
+});

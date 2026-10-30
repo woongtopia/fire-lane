@@ -13,12 +13,14 @@ globalThis.CONFIG=vm.runInNewContext(readFileSync(new URL("../web/config.js",imp
 const {S}=await import("../web/js/state.js");
 const {widthEdgePolicy}=await import("../web/js/road-assessment/width-policy.js");
 const {computeRouteChoices}=await import("../web/js/ui/route.js");
+const {initVehicleSelect}=await import("../web/js/ui/vehicle.js");
+const {createVehicleAssessment}=await import("../web/js/ui/vehicle-assessment.js");
 const settle=async()=>{for(let n=0;n<4;n++)await new Promise(resolve=>setImmediate(resolve));};
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
 
-async function setup(t,{dataset="real",read,connect,exampleData=data}={}){
+async function setup(t,{dataset="real",read,connect,exampleData=data,integratedVehicle=false}={}){
   t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,9,29)});
-  const dom=new JSDOM('<!doctype html><div id="host"></div>',{url:"http://localhost:8080/index.html"});
+  const dom=new JSDOM('<!doctype html><div id="veh"></div><div id="host"></div>',{url:"http://localhost:8080/index.html"});
   const actualCalls=[],photoPackets=[],photoScopes=[],opens=[],refreshPhotos=[],destinationCalls=[];
   let selectedVehicle=exampleData.catalog.vehicle_profiles[0].id,cancelCount=0;
   const actualRequest=async(path,options={})=>{
@@ -39,21 +41,42 @@ async function setup(t,{dataset="real",read,connect,exampleData=data}={}){
     openSite:(siteId,options)=>opens.push({siteId,options}),
     refreshSharedPhotos:async()=>{refreshPhotos.push(true);}};
   const access={connection:connect || (async()=>({mode:"shared",dataset,serverSession:true})),cancelAnalyses:()=>{cancelCount++;}};
-  let panel;
+  let panel,assessment,unsubscribeVehicle;
+  const globals=new Map(),savedVehicle=S.vehicle;
+  if(integratedVehicle){
+    for(const key of ["document","window","fetch"])globals.set(key,Object.getOwnPropertyDescriptor(globalThis,key));
+    globalThis.document=dom.window.document;globalThis.window=dom.window;
+    globalThis.fetch=async()=>({ok:true,json:async()=>({profiles:[{id:"pump_medium",width:2500},
+      {id:"ambulance_current_example",width:1995}],turn_radius_verified:false})});
+    await initVehicleSelect();
+    const refresh=()=>{
+      if(!assessment)return;
+      assessment.update(assessment.overview([]));void panel?.refreshVehicle();
+    };
+    assessment=createVehicleAssessment(refresh,{photoStore:store});
+    unsubscribeVehicle=store.subscribe(refresh);
+  }
   panel=createCapturePanel({host:dom.window.document.getElementById("host"),photos,roadWidths:store,access,
     getCctvs:()=>[...new Set(exampleData.directions.map(item=>item.camera_id))].map(id=>({type:"Feature",
       properties:{cctv_site_id:id},geometry:{type:"Point",coordinates:[data.destination.lon,data.destination.lat]}})),
-    distance:()=>1,getVehicleProfileId:()=>selectedVehicle,
+    distance:()=>1,getVehicleProfileId:()=>integratedVehicle ? assessment.captureVehicleProfileId() : selectedVehicle,
     setDestination:point=>{destinationCalls.push(point);void panel.updateDestination(point);},
     request:actualRequest,loadExample:async()=>structuredClone(exampleData),
     fetchImpl:()=>assert.fail("예시 화면 연결 검사가 실제 네트워크에 접근하면 안 됩니다.")});
-  t.after(()=>{panel.destroy();store.stop();dom.window.close();});
+  t.after(()=>{
+    unsubscribeVehicle?.();assessment?.destroy();panel.destroy();store.stop();dom.window.close();
+    if(integratedVehicle){S.vehicle=savedVehicle;
+      for(const [key,descriptor] of globals)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];}
+  });
   await settle();
   const find=name=>panel.element.querySelector(`[data-capture="${name}"]`);
   const change=async(name,value)=>{find(name).value=value;find(name).dispatchEvent(new dom.window.Event("change"));await settle();};
   const click=async name=>{find(name).click();await settle();};
-  return {panel,store,photos,actualCalls,photoPackets,photoScopes,opens,refreshPhotos,destinationCalls,pauses,resumes,
+  return {panel,store,photos,actualCalls,photoPackets,photoScopes,opens,refreshPhotos,destinationCalls,pauses,resumes,assessment,
     find,change,click,setVehicle:id=>{selectedVehicle=id;},get cancelCount(){return cancelCount;},
+    selectVehicle:async id=>{const select=dom.window.document.querySelector("#veh select");select.value=id;
+      select.dispatchEvent(new dom.window.Event("change"));await settle();},
+    vehicleSelect:()=>dom.window.document.querySelector("#veh select"),
     advance:async ms=>{t.mock.timers.tick(ms);await settle();}};
 }
 
@@ -78,6 +101,39 @@ test("예시 JSON을 선택하고 도착지를 지정하면 실제 서버 호출
   const button=f.find("items").querySelector("button");button.click();
   assert.equal(f.opens.length,1);assert.ok(f.opens[0].options.photoUrls.length>0);
   assert.match(f.opens[0].options.preferredPhotoUrl,/example-photo/);
+});
+
+test("기존 보유 차량을 바꿔도 중형 기준 API 조회·촬영 문맥은 유지하고 화면의 비교 차량만 바뀐다",async t=>{
+  // API·사진은 합성 예시 전송기지만 실제 선택창·평가·촬영 제어를 함께 사용한다.
+  const api=createCaptureExample(structuredClone(data)),middle=data.catalog.vehicle_profiles[0].id;
+  const f=await setup(t,{dataset:"simulation",read:api.request,integratedVehicle:true});
+  assert.equal(f.vehicleSelect().value,"pump-js");
+  assert.ok([...f.vehicleSelect().options].some(option=>option.value==="amb-js"));
+  assert.equal(f.assessment.captureVehicleProfileId(),middle);
+  await f.change("scenario",data.scenario_id);
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();await f.advance(2000);
+  const previous=f.panel.getState();assert.equal(previous.status,"completed");
+  assert.equal(previous.resource.vehicle_profile_id,middle);
+  const callCount=f.actualCalls.length;
+
+  await f.selectVehicle("amb-js");
+  assert.equal(S.vehicle.id,"amb-js");assert.equal(S.vehicle.width,1.995);
+  assert.equal(f.assessment.describe().width,1.995);
+  assert.equal(f.assessment.captureVehicleProfileId(),middle);
+  assert.equal(f.store.getVehicleSelection().id,middle);
+  assert.equal(f.panel.getState().contextId,previous.contextId);
+  assert.equal(f.panel.getState().requestId,previous.requestId);
+  assert.equal(f.actualCalls.length,callCount,"보유 차량 변경만으로 재촬영·재분석·상태 재조회를 하지 않는다");
+  const posts=f.actualCalls.filter(call=>call.path==="/capture-requests" && call.method==="POST");
+  assert.deepEqual(posts.map(call=>call.body.vehicle_profile_id),[middle]);
+  assert.equal(f.actualCalls.some(call=>call.method==="PUT" && call.body.status==="cancelled"),false);
+  const roadCalls=f.actualCalls.filter(call=>call.path==="/roads/status");assert.ok(roadCalls.length>0);
+  assert.ok(roadCalls.every(call=>call.query.vehicle_profile_id===middle));
+
+  await f.selectVehicle("pump-js");
+  assert.equal(f.assessment.describe().width,2.5);
+  assert.equal(f.panel.getState().contextId,previous.contextId);
+  assert.equal(f.actualCalls.length,callCount);
 });
 
 test("같은 도착지·차량은 문맥을 유지하고 끝내기는 예시 반복과 실서버 복귀 조회를 멈춘다",async t=>{
@@ -236,4 +292,44 @@ test("페이지 일시 중단·재개는 새 문맥으로 시작하고 제거 �
   f.panel.destroy();const after=f.photoPackets.length;
   await f.advance(30000);assert.equal(f.photoPackets.length,after);
   assert.equal(f.panel.element.isConnected,false);
+});
+
+test("상황 종료는 촬영 반복·도로 조회를 멈추되 종료 뒤 재조회와 사진 범위 해제를 하지 않고, 재개는 같은 문맥으로 잇는다",async t=>{
+  const f=await setup(t);await f.change("mode","example");await f.click("location");
+  const contextId=f.panel.getState().contextId;assert.ok(contextId);
+  const packets=f.photoPackets.length,scopes=f.photoScopes.length,refreshes=f.refreshPhotos.length;
+  await f.panel.endSituation();await settle();
+  assert.equal(f.panel.isEnded(),true);
+  assert.equal(f.panel.getState().status,"held");
+  assert.equal(f.panel.getState().contextId,contextId,"문맥을 유지한다");
+  assert.equal(f.photoScopes.length,scopes,"사진 범위를 비우지 않아 마지막 사진이 남는다");
+  assert.equal(f.refreshPhotos.length,refreshes,"'끝내기'와 달리 종료 뒤 한 번 더 조회하지 않는다");
+  assert.equal(f.panel.ownsRoadPolling(),true,"종료 중에도 전역 도로 조회로 돌아가지 않는다");
+  await f.advance(45000);
+  assert.equal(f.photoPackets.length,packets,"종료 중에는 새 회차의 사진을 받지 않는다");
+  // 종료 중 외부 차량·도착지 알림은 촬영을 다시 시작하지 않는다.
+  await f.panel.refreshVehicle();await f.panel.updateDestination(f.destinationCalls[0]);await settle();
+  assert.equal(f.panel.getState().status,"held");
+  f.panel.pause();await settle();
+  assert.equal(f.panel.getState().contextId,contextId,"페이지 숨김도 종료한 상황의 문맥을 비우지 않는다");
+  await f.panel.resume();await settle();
+  assert.equal(f.panel.getState().status,"held","페이지 복원은 종료한 상황을 다시 켜지 않는다");
+  await f.panel.openSituation();await settle();
+  assert.equal(f.panel.isEnded(),false);
+  assert.equal(f.panel.getState().contextId,contextId,"같은 도착지·차량의 재개는 같은 문맥을 잇는다");
+  // 재개는 같은 문맥의 다음 회차다. 문맥을 비우지(null) 않으므로 열린 사진창·선택은 유지되고 새 회차 사진이 도착하면 교체된다.
+  assert.ok(f.photoScopes.slice(scopes).every(scope=>scope?.contextId===contextId));
+  await f.advance(100);
+  assert.ok(f.photoPackets.length>packets,"재개 뒤 새 회차의 사진이 온다");
+});
+
+test("종료 중 도착지가 바뀌면 재개(openSituation 뒤 갱신) 때 새 문맥으로 시작한다",async t=>{
+  const f=await setup(t);await f.change("mode","example");await f.click("location");
+  const contextId=f.panel.getState().contextId;
+  await f.panel.endSituation();await settle();
+  const moved={...f.destinationCalls[0],c:[f.destinationCalls[0].c[0]+0.001,f.destinationCalls[0].c[1]]};
+  await f.panel.openSituation({update:false});await f.panel.updateDestination(moved);await settle();
+  assert.ok(f.panel.getState().contextId);
+  assert.notEqual(f.panel.getState().contextId,contextId);
+  assert.equal(f.photoScopes.at(-1)?.contextId,f.panel.getState().contextId);
 });

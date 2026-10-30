@@ -458,37 +458,84 @@ async function assessmentRouteFixture(){
   routeChoiceCctvs();
 }
 
-test("공유 API 경로 설명은 계산 차량을 표시하고 후보 전환·재계산·일반 차량 복귀를 따른다",async t=>{
+test("공유 API 경로는 선택 차량 전폭을 쓰고 후보 전환·차종 변경·AI 끔과 켬을 따른다",async t=>{
   const {createMapAssessment} = await import("../web/js/ui/map-assessment.js");
+  const {initVehicleSelect} = await import("../web/js/ui/vehicle.js");
   const previousVehicle = S.vehicle;
-  t.after(()=>{S.vehicle=previousVehicle;});
-  S.vehicle={id:"gis-pumper",label:"GIS 중형펌프차",width:2.41};
+  const previousFleet = {fleet:CONFIG.fleet,fleetDefault:CONFIG.fleetDefault};
+  t.after(()=>{S.vehicle=previousVehicle;Object.assign(CONFIG,previousFleet);});
+  CONFIG.fleet=[{id:"wide",label:"합성 중형차",profile:"wide",group:"시험",count:1},
+    {id:"narrow",label:"합성 소형차",profile:"narrow",group:"시험",count:1}];
+  CONFIG.fleetDefault="wide";
+  t.mock.method(globalThis,"fetch",async url=>({ok:true,json:async()=>String(url).includes("profiles")
+    ? {profiles:[{id:"wide",width:2410},{id:"narrow",width:1995}]} : {turn_radius_verified:false}}));
   const profile={id:"vehicle-midsize-pumper-team-v1",name:"서버 중형펌프차",input_width_m:2.5};
-  const photoStore={subscribe:()=>()=>{},get:()=>({source:"shared",connection:"online",
-    dataset:"simulation",statusVehicle:profile,road:{road_status:{observation_state:"current",
-      ai_color:"green",raw_free_width_m:4.3,free_width_m:4,version:1,analysis_result_id:"synthetic-analysis"}}})};
+  // 서버 중형 판정과 GIS 선택 전폭은 별개다(DECISIONS §391). 도로·원본 차량 ID가 맞는 합성 게시 근거를 쓴다.
+  const statuses=new Map([
+    ["short-yellow",{ai_color:"red",raw_free_width_m:2.61,free_width_m:2.31}],
+    ["long-green",{ai_color:"green",raw_free_width_m:4.3,free_width_m:4}],
+    ["blocked-red",{ai_color:"red",raw_free_width_m:2,free_width_m:1.7}],
+  ].map(([id,widths])=>[id,{road_segment_id:id,vehicle_profile_id:profile.id,
+    observation_state:"current",version:1,analysis_result_id:`synthetic-${id}`,...widths}]));
+  const originalStatuses=structuredClone(statuses),originalProfile=structuredClone(profile);
+  const photoStore={subscribe:()=>()=>{},getVehicleSelection:()=>profile,
+    get:id=>({source:"shared",connection:"online",dataset:"simulation",statusVehicle:profile,
+      road:statuses.has(id) ? {road_id:id,road_status:statuses.get(id)} : null})};
   let assessment,optionReads=0;
   const ui=await setup(t,{routeOptions:()=>{optionReads++;return assessment?.options() || {};}});
   const legend=ui.w.document.createElement("div");legend.id="legend";
   ui.w.document.body.append(legend);
   await assessmentRouteFixture();
+  const originalRoads=structuredClone(S.DATA.segRaw);
+  await initVehicleSelect();
   assessment=createMapAssessment({photoStore,onRouteChange:()=>ui.routing.refresh()});
   t.after(()=>assessment.destroy());
   chooseStation(ui.find);chooseShop(ui);
   // 선택 차량 줄은 2026-10-28 화면에서 뺐다(DECISIONS §365). 계산에 쓴 전폭은 경로 선 속성으로 검사한다.
-  const routeWidth=()=>ui.sources.get("od-route").data.features[0].properties.demo_vehicle_width_m;
+  const routeProperties=()=>{
+    const features=ui.sources.get("od-route").data.features;
+    assert.equal(features.length,1,"유효한 게시 근거와 선택 전폭으로 합성 경로 한 곳을 표시한다");
+    return features[0].properties;
+  };
+  const select=id=>{const element=ui.find("#veh select");element.value=id;
+    element.dispatchEvent(new ui.w.Event("change",{bubbles:true}));};
+  const toggleAi=checked=>{const input=ui.find(".vehicle-assessment-ai input");input.checked=checked;
+    input.dispatchEvent(new ui.w.Event("change"));};
   assert.equal(ui.find(".od-rt-basis"),null);
-  assert.equal(routeWidth(),2.5);assert.equal(S.vehicle.width,2.41);
+  assert.equal(routeProperties().seg_uid,"long-green","넓은 선택 차량은 서버 측정 폭이 부족한 짧은 도로를 우회한다");
+  assert.equal(routeProperties().demo_vehicle_width_m,2.41);
+  assert.equal(routeProperties().demo_width_source,"shared");
+  assert.equal(routeProperties().demo_source_vehicle_profile_id,profile.id);
+  assert.equal(routeProperties().demo_analysis_result_id,"synthetic-long-green");
+  const beforeSwitch=structuredClone(routeProperties());
   const reads=optionReads;
-  profile.name="갱신된 서버 차량";profile.input_width_m=2.6;
   ui.find('[data-route-policy="safe"]').click();
-  assert.equal(optionReads,reads,"후보 전환은 계산에 사용한 차량 설명을 유지한다");
-  assert.equal(routeWidth(),2.5);
+  assert.equal(optionReads,reads,"후보 전환은 계산된 차량·사진 근거를 재사용한다");
+  assert.deepEqual(routeProperties(),beforeSwitch);
   ui.routing.refresh();
-  assert.equal(routeWidth(),2.6);
-  const ai=ui.find(".vehicle-assessment-ai input");ai.checked=false;
-  ai.dispatchEvent(new ui.w.Event("change"));
-  assert.equal(routeWidth(),2.41);
+  assert.equal(routeProperties().demo_vehicle_width_m,2.41,"재계산도 서버 중형 전폭으로 되돌리지 않는다");
+  select("narrow");
+  assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
+  assert.equal(routeProperties().seg_uid,"short-yellow","같은 측정 근거에서 좁은 차량은 짧은 도로를 쓴다");
+  assert.equal(routeProperties().demo_vehicle_width_m,1.995);
+  assert.equal(routeProperties().demo_effective_verdict,"clear");
+  assert.equal(routeProperties().demo_source_ai_color,"red","서버 중형의 원본 판정과 선택 차량 비교색을 구분한다");
+  assert.equal(routeProperties().demo_corrected_width_m,2.31);
+  assert.equal(routeProperties().demo_width_deduction_m,0.3,"이미 차감된 서버 폭에서 다시 차감하지 않는다");
+  assert.equal(assessment.captureVehicleProfileId(),profile.id);
+  select("wide");
+  assert.equal(routeProperties().seg_uid,"long-green");
+  toggleAi(false);
+  assert.equal(routeProperties().demo_vehicle_width_m,2.41);
+  assert.equal(routeProperties().demo_width_source,"gis");
+  assert.equal(routeProperties().demo_corrected_width_m,3.7);
+  toggleAi(true);
+  assert.equal(routeProperties().demo_width_source,"shared");
+  assert.equal(routeProperties().demo_corrected_width_m,4);
+  assert.equal(routeProperties().demo_vehicle_width_m,2.41);
+  assert.deepEqual(statuses,originalStatuses,"차종·후보·AI 반영 변경이 서버 게시색과 측정값을 덮지 않는다");
+  assert.deepEqual(profile,originalProfile);
+  assert.deepEqual(S.DATA.segRaw,originalRoads,"발행 도로 원자료도 보존한다");
   ui.find('[data-act="clear"][data-role="to"]').click();
   assert.equal(ui.find(".od-rt-top"),null);
 });
@@ -608,11 +655,12 @@ test("원본: CCTV 방향키는 순번과 양끝을 순환하고 사진·늦은 
   const places=structuredClone({from:S.od.from,to:S.od.to});
   button(ids[0]).click();
   cctvKey(ui,button(ids[0]),"ArrowRight");
-  assert.equal(ui.find("dialog").open,true);
+  // 경로 CCTV 격자 창(route-cctv-grid.js)도 dialog 라 사진창은 클래스로 고른다.
+  assert.equal(ui.find(".cctv-photo-dialog").open,true);
   assert.equal(ui.w.document.activeElement,button(ids[1]),"사진창이 열려도 연속 탐색의 초점은 목록에 남는다");
   ui.find(".cctv-photo-info-toggle").focus();
   cctvKey(ui,ui.w.document.activeElement,"Escape");
-  assert.equal(ui.find("dialog").open,false);
+  assert.equal(ui.find(".cctv-photo-dialog").open,false);
   assert.equal(ui.w.document.activeElement,button(ids[1]),"사진 없는 첫 CCTV에서 사진 있는 다음 CCTV로 이동한 뒤 Esc도 다음 항목으로 복귀한다");
   button(ids[1]).click();
   for(const [key,index] of [["ArrowRight",2],["ArrowLeft",1],["ArrowDown",2],["ArrowUp",1]]){

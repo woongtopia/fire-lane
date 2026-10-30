@@ -142,6 +142,8 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
       const record = roadId ? currentRecord(roadId) : null;
       const previous = records.find(item=>item.roadId === roadId && item.vehicleKey === reviewVehicleKey(vehicle));
       const feature = roadId && getFeatures()?.find(item=>item.properties?.seg_uid === roadId);
+      // describeOriginal은 문자열(원본 색 설명)이나 {text,passability,verdict} 객체를 돌려준다. 통행 표현이 없으면 미상으로 둔다.
+      const described = describeOriginal(roadId,vehicle,feature);
       const message = store.error || (!reviewVehicleKey(vehicle) ? "차량과 전폭을 먼저 확인하세요."
         : !roadId ? "사진과 도로 연결을 확인해야 판단할 수 있습니다."
         : evidence.get(photo?.url)?.status === "error" ? "사진 근거를 확인하지 못했습니다. 새로고침 후 다시 시도하세요."
@@ -151,7 +153,9 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
       return {enabled:Boolean(bound) && !["unavailable","corrupt","destroyed"].includes(store.status),
         contextKey:JSON.stringify([photo?.url,bound?.roadId,reviewVehicleKey(vehicle),bound?.evidenceVersion]),
         vehicleLabel:vehicle ? `${vehicle.label} · 전폭 ${vehicle.width ?? "미확인"} m · 원본 폭 통과선 ${vehicle.required ?? "미확인"} m` : "차량 준비 중",
-        originalText:describeOriginal(roadId,vehicle,feature),
+        originalText:typeof described === "string" ? described : described?.text || "AI 원본: 확인할 결과 없음",
+        originalPassability:typeof described === "object" && described?.passability || "미상",
+        originalVerdict:typeof described === "object" && described?.verdict || "unknown",
         message,record};
     },
     save,

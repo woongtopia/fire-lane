@@ -197,10 +197,30 @@ export function createDestinationCapture({request,getCctvs=()=>[],distance,creat
     publish({status:"submitting",requestId:null,version:null,resource:null,message:"촬영 대상을 보내는 중입니다.",error:null});
     return operate(session,round);
   }
+  /* 상황 종료. 반복 타이머와 진행 중 조회를 멈추고 접수한 회차의 취소를 보내되,
+     촬영 문맥(contextId)과 지금까지 받은 사진·도로 근거는 비우지 않는다(onContext(null)을 부르지 않는다).
+     중단 뒤 도착하는 늦은 응답은 끊긴 controller 때문에 current()에서 걸러진다. */
+  function hold(){
+    const session=active;
+    if(destroyed || !session || session.held)return Promise.resolve();
+    session.held=true;clearTimers(session);session.controller.abort();
+    const cancelling=session.round?.id ? cancelRemote(session,session.round) : Promise.resolve();
+    publish({status:"held",message:"상황 종료 · 촬영 반복을 멈췄습니다. 마지막 사진을 유지합니다.",error:null});
+    return cancelling;
+  }
+  /* 관제 재개. 같은 문맥·CCTV 목록으로 새 세션 객체를 만들어 이전 세션의 늦은 응답과 구분하고 한 회차를 새로 접수한다. */
+  function release(previous){
+    const session={config:previous.config,contextId:previous.contextId,cameraIds:[...previous.cameraIds],
+      controller:new AbortController(),tickTimer:null,pollTimer:null,nextTick:now()+CAPTURE_INTERVAL_MS,
+      busy:false,blocked:false,round:null,held:false};
+    active=session;
+    publish({status:"submitting",requestId:null,version:null,resource:null,message:"관제 재개 · 같은 도착지의 촬영을 다시 요청합니다.",error:null,cancellationError:null});
+    tickPlan(session);return startRound(session);
+  }
   function update(input){
     if(destroyed)return Promise.resolve();
     const config=configOf(input),key=JSON.stringify(config);
-    if(configKey===key)return Promise.resolve();
+    if(configKey===key)return active?.held ? release(active) : Promise.resolve();
     configKey=key;void detach();
     let status="disabled",message="도착지 촬영이 꺼져 있습니다.",cameraIds=[];
     if(config.enabled && (config.mode!=="shared" || config.dataset!=="simulation"))message="가상 사진의 공통 API 모드에서만 촬영을 요청합니다.";
@@ -218,7 +238,7 @@ export function createDestinationCapture({request,getCctvs=()=>[],distance,creat
     const contextId=createId();
     if(!uuid(contextId)){publish({status:"error",message:"촬영 실행 ID를 만들지 못했습니다."});return Promise.resolve();}
     const session={config,contextId,cameraIds,controller:new AbortController(),tickTimer:null,pollTimer:null,
-      nextTick:now()+CAPTURE_INTERVAL_MS,busy:false,blocked:false,round:null};
+      nextTick:now()+CAPTURE_INTERVAL_MS,busy:false,blocked:false,round:null,held:false};
     active=session;
     publish({contextId,cameraIds:[...cameraIds]});
     onContext({contextId,config:clone(config),cameraIds:[...cameraIds]});
@@ -226,7 +246,7 @@ export function createDestinationCapture({request,getCctvs=()=>[],distance,creat
   }
   function retry(){
     const session=active;
-    if(!session || session.busy || !session.blocked)return Promise.resolve();
+    if(!session || session.busy || !session.blocked || session.held)return Promise.resolve();
     session.blocked=false;session.nextTick=now()+CAPTURE_INTERVAL_MS;tickPlan(session);
     publish({status:"submitting",message:"같은 촬영 요청을 다시 확인합니다.",error:null});
     return session.round ? operate(session,session.round) : startRound(session);
@@ -236,5 +256,5 @@ export function createDestinationCapture({request,getCctvs=()=>[],distance,creat
     publish({status:"idle",contextId:null,cameraIds:[],requestId:null,version:null,resource:null,message:"촬영 반복을 끝냈습니다.",error:null});
     return cancelling;
   }
-  return {update,retry,stop,getState:()=>clone(state),destroy(){if(destroyed)return;const cancelling=stop();destroyed=true;return cancelling;}};
+  return {update,retry,stop,hold,getState:()=>clone(state),destroy(){if(destroyed)return;const cancelling=stop();destroyed=true;return cancelling;}};
 }
