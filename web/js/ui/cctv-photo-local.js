@@ -74,6 +74,7 @@ export function createLocalCctvPhotoApi({getRoads=()=>[],fetchImpl=(...args)=>fe
   crypto=globalThis.crypto,urlApi=()=>globalThis.URL,pageUrl=()=>globalThis.location?.href ?? "http://localhost/",
   now=()=>new Date().toISOString(),schedule=setTimeout,cancel=clearTimeout,analysisTimeoutMs=210000}={}){
   let destroyed=false,generation=0,controller=new AbortController(),loadError=null;
+  let analysisController=new AbortController();
   const rows=new Map(),listeners=new Set(),urls=new Set(),runs=new Map(),saves=new Map();
   let analysisTail=Promise.resolve();
   const urlTools=()=>typeof urlApi==="function" ? urlApi() : urlApi;
@@ -98,10 +99,13 @@ export function createLocalCctvPhotoApi({getRoads=()=>[],fetchImpl=(...args)=>fe
       url:contentPath(row),shared:true,local:true,imageWidth:row.width,imageHeight:row.height,
       analysis:{...analysis,photo_id:row.photoId,version:row.version,is_current:true}};
   }
-  function notify(row){
+  function notify(row,check=()=>{}){
     if(destroyed)return;
     const normalized=photo(row);
-    for(const listener of [...listeners])try {listener({photo:normalized,analysis:normalized.analysis});} catch { /* 화면 오류가 사진 저장을 되돌리지 않는다. */ }
+    for(const listener of [...listeners]){
+      try {check();} catch {return;}
+      try {listener({photo:normalized,analysis:normalized.analysis});} catch { /* 화면 오류가 사진 저장을 되돌리지 않는다. */ }
+    }
   }
   const ready=store.list().then(values=>{if(!destroyed)for(const row of values)rows.set(row.photoId,row);},error=>{loadError=error;throw error;});
   ready.catch(()=>{});
@@ -142,10 +146,10 @@ export function createLocalCctvPhotoApi({getRoads=()=>[],fetchImpl=(...args)=>fe
     if(Number(response.headers.get("Content-Length"))>MAX_PHOTO_BYTES)throw new Error("사진은 40 MiB 이하여야 합니다.");
     return response.blob();
   }
-  async function persist(id,change,epoch){
-    active(epoch);
-    const row=await store.update(id,current=>{active(epoch);return change(current);});
-    active(epoch);rows.set(id,row);notify(row);return row;
+  async function persist(id,change,epoch,check=()=>{}){
+    active(epoch);check();
+    const row=await store.update(id,current=>{active(epoch);check();return change(current);});
+    active(epoch);check();rows.set(id,row);notify(row,check);return row;
   }
   async function saveOnce(input){
     const epoch=generation;await ready;active(epoch);
@@ -189,16 +193,27 @@ export function createLocalCctvPhotoApi({getRoads=()=>[],fetchImpl=(...args)=>fe
     operation.finally(()=>{if(saves.get(input)===operation)saves.delete(input);}).catch(()=>{});
     return operation;
   }
-  function analyze(selected){
+  function analyze(selected,{signal}={}){
+    if(destroyed || signal?.aborted)return Promise.reject(aborted());
     const current=runs.get(selected.photoId);
-    if(current?.version===selected.version)return current.promise;
-    const run={version:selected.version,runId:crypto.randomUUID(),promise:null};
+    if(current?.version===selected.version && current.externalSignal===signal)return current.promise;
+    const run={version:selected.version,runId:crypto.randomUUID(),promise:null,externalSignal:signal,timer:null,
+      signal:AbortSignal.any([controller.signal,analysisController.signal,...(signal ? [signal] : [])])};
     const epoch=generation;
+    const check=()=>{
+      active(epoch);
+      if(run.signal.aborted)throw aborted();
+      if(runs.get(selected.photoId)!==run)throw conflict();
+    };
+    let rejectCancelled;
+    const cancelled=new Promise((resolve,reject)=>{rejectCancelled=reject;});
+    const onAbort=()=>{if(run.timer!==null){cancel(run.timer);run.timer=null;}rejectCancelled(aborted());};
+    run.signal.addEventListener("abort",onAbort,{once:true});
     runs.set(selected.photoId,run);
-    run.promise=(async()=>{
+    const task=(async()=>{
       let source,reference;
       try {
-        source=await read(selected.photoId,selected.version);active(epoch);reference=referenceFor(source.roadId);
+        source=await read(selected.photoId,selected.version);check();reference=referenceFor(source.roadId);
         const patch=(status,extra={})=>({status,runId:run.runId,source_sha256:source.sha256,reference_width_m:reference,
           result:null,reason:status==="queued" ? "사진 분석 대기 중입니다." : "사진 분석 중입니다.",...extra});
         const bound=current=>{
@@ -206,20 +221,21 @@ export function createLocalCctvPhotoApi({getRoads=()=>[],fetchImpl=(...args)=>fe
             || referenceFor(current.roadId)!==reference || runs.get(source.photoId)!==run)throw conflict();
           return current;
         };
-        await persist(source.photoId,current=>({...bound(current),analysis:patch("queued")}),epoch);
+        await persist(source.photoId,current=>({...bound(current),analysis:patch("queued")}),epoch,check);
         const work=async()=>{
-          active(epoch);
-          await persist(source.photoId,current=>({...bound(current),analysis:patch("running")}),epoch);
+          check();
+          await persist(source.photoId,current=>({...bound(current),analysis:patch("running")}),epoch,check);
+          check();
           if(reference===null)throw new Error("유효한 GIS 기준 폭이 없어 미터 폭을 산출하지 않았습니다.");
-          const request=new AbortController(),abort=()=>request.abort();
-          const parent=controller.signal;parent.addEventListener("abort",abort,{once:true});
-          const timer=schedule(abort,analysisTimeoutMs);
+          const request=new AbortController();
+          const requestSignal=AbortSignal.any([run.signal,request.signal]);
+          const timer=schedule(()=>request.abort(),analysisTimeoutMs);run.timer=timer;
           try {
             const response=await fetchImpl("/api/local-segmentation",{method:"POST",headers:{"Content-Type":"application/octet-stream"},
-              body:source.blob,credentials:"same-origin",redirect:"error",signal:request.signal});
-            active(epoch);
+              body:source.blob,credentials:"same-origin",redirect:"error",signal:requestSignal});
+            check();request.signal.throwIfAborted();
             if(Number(response.headers.get("Content-Length"))>MAX_RESULT_BYTES)throw new Error("AI 응답이 너무 큽니다.");
-            const text=await response.text();active(epoch);
+            const text=await response.text();check();request.signal.throwIfAborted();
             if(text.length>MAX_RESULT_BYTES)throw new Error("AI 응답이 너무 큽니다.");
             let raw;try {raw=JSON.parse(text);} catch {throw new Error("로컬 AI 서버를 찾지 못했습니다. tools/serve.py 실행 상태를 확인해 주세요.");}
             if(!response.ok)throw new Error(typeof raw.error==="string" ? raw.error : "로컬 AI 분석에 실패했습니다.");
@@ -231,28 +247,33 @@ export function createLocalCctvPhotoApi({getRoads=()=>[],fetchImpl=(...args)=>fe
             const stored=await persist(source.photoId,current=>{
               const row=bound(current);if(row.analysis?.runId!==run.runId)throw conflict();
               return {...row,analysis:patch("succeeded",{result,reason:result.reason})};
-            },epoch);
+            },epoch,check);
             return photo(stored).analysis;
           } catch(error){
-            if(request.signal.aborted && !parent.aborted)throw new Error("로컬 AI 분석 시간이 초과됐습니다. 다시 분석해 주세요.");
+            if(run.signal.aborted)throw aborted();
+            if(request.signal.aborted)throw new Error("로컬 AI 분석 시간이 초과됐습니다. 다시 분석해 주세요.");
             throw error;
-          } finally {cancel(timer);parent.removeEventListener("abort",abort);}
+          } finally {cancel(timer);if(run.timer===timer)run.timer=null;}
         };
-        const operation=analysisTail.catch(()=>{}).then(work);analysisTail=operation;
+        const operation=Promise.race([analysisTail.catch(()=>{}).then(work),cancelled]);analysisTail=operation;
         return await operation;
       } catch(error){
-        if(source && !destroyed && epoch===generation && runs.get(source.photoId)===run){
+        if(source && !destroyed && epoch===generation && !run.signal.aborted && runs.get(source.photoId)===run){
           try {
             await persist(source.photoId,current=>{
               if(!current || current.version!==source.version || current.sha256!==source.sha256 || current.analysis?.runId!==run.runId)throw conflict();
               return {...current,analysis:{status:"failed",runId:run.runId,source_sha256:source.sha256,reference_width_m:reference,
                 result:null,reason:error.message || "사진 분석에 실패했습니다."}};
-            },epoch);
+            },epoch,check);
           } catch { /* 저장 실패를 완료로 바꾸지 않는다. 원래 실패를 호출자에게 전달한다. */ }
         }
         throw error;
-      } finally {if(runs.get(selected.photoId)===run)runs.delete(selected.photoId);}
+      }
     })();
+    run.promise=Promise.race([task,cancelled]).finally(()=>{
+      run.signal.removeEventListener("abort",onAbort);
+      if(runs.get(selected.photoId)===run)runs.delete(selected.photoId);
+    });
     return run.promise;
   }
   async function loadSource(selected){
@@ -300,11 +321,15 @@ export function createLocalCctvPhotoApi({getRoads=()=>[],fetchImpl=(...args)=>fe
     return structuredClone({schema:"firelane.road-widths.v2",running:[...roads.values()].some(road=>["pending","analyzing"].includes(road.status)) && runs.size>0,
       roads:[...roads.values()],...(loadError ? {error:"로컬 사진 저장소를 불러오지 못했습니다."} : {})});
   }
+  function cancelAnalyses(){
+    // 사진·Blob 보관함은 유지하고 취소된 대기열이 다음 분석을 막지 않게 한다.
+    analysisController.abort();analysisController=new AbortController();runs.clear();analysisTail=Promise.resolve();
+  }
   function reset(){
-    generation++;controller.abort();controller=new AbortController();runs.clear();saves.clear();
+    generation++;controller.abort();controller=new AbortController();cancelAnalyses();saves.clear();
     for(const url of urls)urlTools().revokeObjectURL(url);urls.clear();
   }
-  return {ready,list,listAll,save,analyze,loadSource,fetchEvidence,snapshot,reset,
+  return {ready,list,listAll,save,analyze,cancelAnalyses,loadSource,fetchEvidence,snapshot,reset,
     subscribeAnalysis(listener){listeners.add(listener);return ()=>listeners.delete(listener);},
     destroy(){if(destroyed)return;destroyed=true;reset();listeners.clear();store.close?.();}};
 }

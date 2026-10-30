@@ -188,10 +188,13 @@ jobs:
           node tools/web_boot_check.mjs --roi-photo
 
       - name: 출발·도착 경로 및 패널 회귀
-        run: node --test tests/web_route.test.mjs tests/web_route_connection.test.mjs tests/web_route_junctions.test.mjs tests/web_route_photos.test.mjs tests/web_od_state.test.mjs tests/web_apartment_candidates.test.mjs tests/web_building_places.test.mjs tests/web_places.test.mjs tests/web_route_choices.test.mjs tests/web_route_layering.test.mjs tests/web_map_startup.test.mjs tests/web_segment_layering.test.mjs tests/web_tools.test.mjs tests/web_toggles.test.mjs tests/web_cctv_photos.test.mjs tests/web_cctv_photo_support.test.mjs tests/web_photo_road.test.mjs tests/web_photo_zoom.test.mjs tests/web_marker_photos.test.mjs tests/web_ai_routing.test.mjs
+        run: node --test tests/web_route.test.mjs tests/web_route_connection.test.mjs tests/web_route_junctions.test.mjs tests/web_route_photos.test.mjs tests/web_od_state.test.mjs tests/web_apartment_candidates.test.mjs tests/web_building_places.test.mjs tests/web_building_info_data.test.mjs tests/web_places.test.mjs tests/web_route_choices.test.mjs tests/web_route_layering.test.mjs tests/web_map_startup.test.mjs tests/web_segment_layering.test.mjs tests/web_tools.test.mjs tests/web_toggles.test.mjs tests/web_cctv_photos.test.mjs tests/web_cctv_photo_support.test.mjs tests/web_photo_road.test.mjs tests/web_photo_zoom.test.mjs tests/web_marker_photos.test.mjs tests/web_ai_routing.test.mjs tests/web_panel_resize.test.mjs tests/web_panel_collapse.test.mjs
 
       - name: 공통 API 호출 도우미 회귀
         run: node --test tests/web_api_client.test.mjs
+
+      - name: 도착지 촬영·예시 JSON·회차 근거 회귀
+        run: node --test tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_capture_example.test.mjs tests/web_capture_panel.test.mjs
 
       - name: CCTV 사진 저장·로컬 분석 연결 회귀
         run: node --test tests/web_cctv_photo_api.test.mjs tests/web_cctv_photo_local.test.mjs tests/web_cctv_photo_access.test.mjs tests/web_cctv_photo_editor.test.mjs tests/web_shared_photo_widths.test.mjs tests/web_original_cctv_entry.test.mjs tests/web_vehicle_assessment.test.mjs
@@ -270,7 +273,7 @@ jobs:
           FIRELANE_API_TEST_ADMIN_DSN: postgresql://firelane_admin:synthetic-ci-admin-only@127.0.0.1:5432/firelane_api_test_ci
           FIRELANE_API_TEST_API_DSN: postgresql://firelane_api:synthetic-ci-api-only@127.0.0.1:5432/firelane_api_test_ci
           FIRELANE_API_TEST_READONLY_DSN: postgresql://firelane_readonly:synthetic-ci-readonly-only@127.0.0.1:5432/firelane_api_test_ci
-        run: uv run pytest tests/test_api_postgres.py tests/test_api_photos_postgres.py tests/test_api_photo_analysis.py tests/test_api_navigation_photo_db.py -q
+        run: uv run pytest tests/test_api_postgres.py tests/test_api_photos_postgres.py tests/test_api_photo_analysis.py tests/test_api_navigation_photo_db.py tests/test_api_capture_requests.py tests/test_api_migration_graph.py -q
 
   # ── CODEOWNERS의 !strict 경로. 소유자 수와는 별개다 ──────────
   contract-strict:

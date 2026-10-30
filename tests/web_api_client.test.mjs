@@ -202,7 +202,7 @@ test("토큰 입력 칸은 저장 뒤 비우고 sessionStorage에만 남긴다",
   assert.deepEqual(changes.at(-1), null);
 });
 
-// 팀 사이트 로그인 방식(DECISIONS §374). 토큰 없이 HttpOnly 쿠키와 데이터셋 선택만 쓴다.
+// 팀 사이트 로그인 방식(DECISIONS §389). 토큰 없이 HttpOnly 쿠키와 데이터셋 선택만 쓴다.
 const ACCOUNT = {actor_id: "actor-a", role: "operator", datasets: ["real", "simulation"], expires_at: "2099-01-01T00:00:00Z"};
 
 test("로그인 방식은 토큰 없이 같은 출처 쿠키와 데이터셋 헤더로 요청한다", async () => {

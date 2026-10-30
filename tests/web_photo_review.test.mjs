@@ -378,6 +378,37 @@ test("사진 SHA 재검증 중 관측한 분석 변경도 다른 차량의 판�
   assert.equal(ui.review.get("alley"),null);
 });
 
+test("예시 사진은 경로 판단에서도 상태·저장·초기화와 실제 원본 검증을 차단한다",async t=>{
+  const ui=setup(t),photo={...ui.photos[0],example:true,url:"/api/v1/photos/example-capture/content?version=1"};
+  ui.review.setPhotos([{siteId:"example-site",photos:[photo]}]);
+  ui.review.setRoadLinks([{photo_url:photo.url,road_id:roadInfo.roadId}]);
+  assert.equal(ui.review.getState(photo,roadInfo).enabled,false);
+  assert.match(ui.review.getState(photo,roadInfo).message,/예시 사진/);
+  assert.equal(ui.review.saveDecision(photo,roadInfo,"passable").ok,false);
+  assert.equal(ui.review.save(photo,roadInfo,input).ok,false);
+  assert.equal(ui.review.revoke(photo,roadInfo).ok,false);
+  const stalePhoto={...photo,example:false};
+  assert.equal(ui.review.getState(stalePhoto,roadInfo).enabled,false,"호출 객체에 표시가 빠져도 등록된 예시 메타데이터로 차단한다");
+  assert.equal(ui.review.saveDecision(stalePhoto,roadInfo,"passable").ok,false);
+  assert.equal(ui.review.revoke(stalePhoto,roadInfo).ok,false);
+  await flush();
+  assert.deepEqual(ui.requests,[]);
+  assert.deepEqual(ui.store.list(),[]);
+});
+
+test("저장된 판단과 같은 URL의 예시 사진도 warmSaved에서 원본을 다시 요청하지 않는다",async t=>{
+  const ui=setup(t);await ui.ready();assert.equal(ui.save().ok,true);
+  const requests=ui.requests.length,photo={...ui.photos[0],example:true};
+  ui.review.setPhotos([{siteId:"example-site",photos:[photo]}]);
+  ui.review.setRoadLinks(ui.associations);
+  ui.publish();await flush();
+  assert.equal(ui.review.get("alley"),null);
+  assert.equal(ui.review.getState(photo,roadInfo).enabled,false);
+  assert.equal(ui.review.saveDecision(photo,roadInfo,"passable").ok,false);
+  assert.equal(ui.review.revoke(photo,roadInfo).ok,false);
+  assert.equal(ui.requests.length,requests,"저장 기록 준비·도로 변경 알림·경로 판단 조회 모두 예시 원본 요청을 만들지 않는다");
+});
+
 test("지도 제거 후 진행 중 사진 요청·AI 구독·판단 알림을 정리한다",async t=>{
   const pending=deferred(),ui=setup(t,{digest:()=>pending.promise});
   await flush();let notified=0;ui.review.subscribe(()=>notified++);

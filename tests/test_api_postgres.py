@@ -130,7 +130,13 @@ def pg_database():
                                      "f27a539f0009_create_storage_object_tables.py",
                                      ROAD_MIGRATION, ROUTE_MIGRATION, RETRY_MIGRATION,
                                      PHOTO_MIGRATION, "d4e5f6a7b8c9_add_analysis_reason_message.py",
-                                     "e5f6a7b8c9d0_add_analysis_job_vehicles.py"):
+                                     "e5f6a7b8c9d0_add_analysis_job_vehicles.py",
+                                     "f6a7b8c9d0e1_create_scenario_tables.py",
+                                     "a7b8c9d0e1f2_merge_analysis_and_scenario_heads.py",
+                                     "7c2d91e4a6b8_add_analysis_segmentation_preview.py",
+                                     "bf8dfba43a6e_create_capture_request.py",
+                                     "209d16c24e17_add_analysis_measurement_evidence.py",
+                                     "b250c46c0794_add_dacup_analysis_config.py"):
                             runpy.run_path(str(ROOT / "migrations" / "versions" / name))["upgrade"]()
             finally:
                 engine.dispose()
@@ -161,7 +167,8 @@ def pg(pg_database):
             # 외래키로 묶인 분석·경로·도로 표와 객체 장부는 한 문장으로 함께 비운다.
             admin.execute(sql.SQL("TRUNCATE TABLE {}").format(sql.SQL(", ").join(
                 sql.Identifier(schema, table)
-                for table in (*PHOTO_TABLES, *ROUTE_TABLES, *ROAD_TABLES, "storage_object"))))
+                for table in ("capture_request", "scenario", *PHOTO_TABLES, *ROUTE_TABLES, *ROAD_TABLES,
+                              "storage_object"))))
     return pg_database
 
 
@@ -1122,6 +1129,7 @@ def test_privilege_tool_checks_match_migrated_grants_and_leave_no_probes(pg, sch
         PROBE_WHERE,
         STORAGE_PROBE_SUFFIX,
         analysis_table_checks,
+        capture_table_checks,
         road_table_checks,
         run_check,
         storage_table_checks,
@@ -1132,7 +1140,8 @@ def test_privilege_tool_checks_match_migrated_grants_and_leave_no_probes(pg, sch
     with psycopg.connect(dsn, autocommit=True) as connection:
         with connection.transaction(force_rollback=True):
             checks = (table_checks(role, schema) + storage_table_checks(role, schema)
-                      + road_table_checks(role, schema) + analysis_table_checks(role, schema))
+                      + road_table_checks(role, schema) + analysis_table_checks(role, schema)
+                      + capture_table_checks(role, schema))
             for name, expect, statement, params, keep in checks:
                 result, rows = run_check(connection, statement, params, keep)
                 if expect == "allow":
@@ -1260,7 +1269,7 @@ def test_road_loader_refuses_different_rows_and_rolls_back_every_dataset(pg, roa
 
 
 def test_road_loader_adds_a_new_vehicle_without_touching_loaded_rows(pg, road_source):
-    """중형만 넣은 DB(EC2의 현재 상태)에 경형을 더한다(DECISIONS §368)."""
+    """중형만 넣은 DB(EC2의 현재 상태)에 경형을 더한다(DECISIONS §372)."""
     from db_load_roads import LoadConflict  # tools/
 
     network, vehicles = road_source
@@ -1481,6 +1490,12 @@ def test_route_query_runs_on_db_and_keeps_snapshot_evidence(pg, road_source):
             "algorithm_version": "segformer-b0-corridor-v1",
             "passage_deduction_m": 0.3,
             "yellow_upper_m": 0.3,
+        }, {
+            # SegFormer + DaCUP 설정(DECISIONS §386). 기존 설정과 차감·노랑 상한이 같다.
+            "id": "cfg-segformer-dacup-corridor-v1",
+            "algorithm_version": "segformer-b0-dacup-woinpaint-corridor-v1",
+            "passage_deduction_m": 0.3,
+            "yellow_upper_m": 0.3,
         }]
 
         graph = client.get(catalog["road_data_url"], headers=ROUTE_HEADERS).json()
@@ -1527,7 +1542,7 @@ def test_route_query_runs_on_db_and_keeps_snapshot_evidence(pg, road_source):
 
 
 def test_narrow_vehicle_route_reads_only_its_own_road_states(pg, road_source):
-    """경로 성공률 KPI의 두 번째 차량(DECISIONS §368)도 같은 DB 흐름으로 계산한다."""
+    """경로 성공률 KPI의 두 번째 차량(DECISIONS §372)도 같은 DB 흐름으로 계산한다."""
     load_roads(pg, road_source, schemas=("real",))
     store = MemoryObjectStore()
     road = road_source[0].segments[0]
@@ -1656,7 +1671,7 @@ def test_update_attributes_previews_then_changes_only_segment_attributes(pg, roa
     assert segment_widths(pg, "simulation") == before
     with psycopg.connect(pg.admin_dsn) as admin:
         assert admin.execute("SELECT count(*), max(version) FROM real.road_status").fetchone() == (
-            len(network.segments), 0)
+            len(vehicles) * len(network.segments), 0)
         again = update_attributes(admin, edition, vehicles, ("real",), apply=True)
     assert again[0]["rows"] == 0
 
@@ -1675,7 +1690,8 @@ def test_update_attributes_refuses_structure_vehicle_and_dependent_results(pg, r
     else:
         edition = network
     if change == "vehicle":
-        vehicles = [(*vehicles[0][:2], 2.6, *vehicles[0][3:])]
+        # 차량 수는 그대로 두고 첫 차량의 폭만 바꾼다. 행 수 차이로 거절되면 폭 변경을 검사하지 못한다.
+        vehicles = [(*vehicles[0][:2], 2.6, *vehicles[0][3:]), *vehicles[1:]]
     before = segment_widths(pg)
     expected = StructureChanged if change in ("moved_end", "removed") else LoadConflict
     with psycopg.connect(pg.admin_dsn, autocommit=True) as admin:

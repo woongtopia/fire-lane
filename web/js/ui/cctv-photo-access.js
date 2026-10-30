@@ -1,6 +1,6 @@
 /* 개발 서버가 선언한 저장 방식만 사용한다. 저장 실패 시 다른 저장소로 바꾸지 않는다.
    /api/photo-mode 응답: 404(토큰 입력) · {mode:"local"} · {mode:"shared"}(serve.py가 토큰을 보관)
-   · {mode:"shared",auth:"login"}(팀 사이트 로그인 세션, DECISIONS §374). */
+   · {mode:"shared",auth:"login"}(팀 사이트 로그인 세션, DECISIONS §389). */
 import {createCctvPhotoApi} from "./cctv-photo-api.js";
 import {createLocalCctvPhotoApi} from "./cctv-photo-local.js";
 import {apiFetch,readSession,readLoginAccount,useLoginAccount} from "../api-client.js";
@@ -13,6 +13,7 @@ export function createCctvPhotoAccess({
   schedule=setTimeout,cancel=clearTimeout,modeTimeoutMs=15000,storage,
 }={}){
   let selected=null, resolving=null, destroyed=false, unsubscribe=null,modeController=null;
+  let analysisGeneration=0;
   const listeners=new Set();
   async function driver(){
     if(destroyed)throw new DOMException("취소됨","AbortError");
@@ -45,10 +46,25 @@ export function createCctvPhotoAccess({
     try{return await resolving;}finally{resolving=null;}
   }
   const result={};
-  for(const name of ["list","listAll","save","analyze","loadSource","fetchEvidence"]){
+  for(const name of ["list","listAll","save","loadSource","fetchEvidence"]){
     result[name]=async(...args)=>{const {api}=await driver();return api[name](...args);};
   }
   return {...result,
+    // 저장된 분석 근거는 공통 API에만 있다. 브라우저 저장 모드는 이 조회를 하지 않는다.
+    async fetchAnalysisRecord(resultId,kind){
+      const {mode,api}=await driver();
+      if(mode!=="shared")throw new Error("저장된 분석 근거는 공통 API 연결에서만 조회합니다.");
+      return api.fetchAnalysisRecord(resultId,kind);
+    },
+    async analyze(photo,options={}){
+      const generation=analysisGeneration;
+      options.signal?.throwIfAborted();
+      const {api}=await driver();
+      options.signal?.throwIfAborted();
+      if(destroyed || generation!==analysisGeneration)throw new DOMException("취소됨","AbortError");
+      return api.analyze(photo,options);
+    },
+    cancelAnalyses(){analysisGeneration++;selected?.api.cancelAnalyses?.();},
     async connection(){
       const {mode,serverSession,login,account,dataset}=await driver();
       return {mode,serverSession,login,account,dataset:mode==="local" ? "real" : serverSession ? dataset : readSession(storage)?.dataset ?? null};
@@ -70,8 +86,8 @@ export function createCctvPhotoAccess({
           : "사진과 분석 결과는 연결된 서버에 저장됩니다.";
     },
     subscribeAnalysis(listener){listeners.add(listener);return()=>listeners.delete(listener);},
-    reset(){selected?.api.reset();},
-    destroy(){destroyed=true;modeController?.abort();unsubscribe?.();selected?.api.destroy();listeners.clear();},
+    reset(){analysisGeneration++;selected?.api.reset();},
+    destroy(){destroyed=true;analysisGeneration++;modeController?.abort();unsubscribe?.();selected?.api.destroy();listeners.clear();},
   };
 }
 

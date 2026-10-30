@@ -1,4 +1,4 @@
-"""tools/db_load_roads.py의 DB 없는 검사(#250 1단계, DECISIONS §315·§317·§368).
+"""tools/db_load_roads.py의 DB 없는 검사(#250 1단계, DECISIONS §315·§317·§372).
 
 실제 발행 GIS·판정 기준 차량으로 만든 행과, 합성 GeoJSON으로 규칙 위반을 멈추는지 본다.
 DB에 넣고 다시 넣기·충돌 취소는 tests/test_api_postgres.py가 실제 PostgreSQL에서 확인한다.
@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from unittest.mock import MagicMock
 
 import pytest
 import yaml
@@ -106,12 +107,12 @@ def test_team_vehicle_reads_name_and_width_from_the_published_spec():
     (identifier, name, width, basis, source), _ = read_vehicles()
     assert (identifier, name, width, basis) == (TEAM_VEHICLE_ID, spec["kind"], spec["width_m"], "unknown")
     assert identifier == "vehicle-midsize-pumper-team-v1" and "DECISIONS §317" in source
-    # 이미 EC2·로컬 DB에 들어간 행과 같아야 새 차량을 더할 때 충돌하지 않는다(§368).
+    # 이미 EC2·로컬 DB에 들어간 행과 같아야 새 차량을 더할 때 충돌하지 않는다(§372).
     assert source == "web/data/vehicle_spec.json(정본 sources.yaml vehicle_spec), 팀 임시값(DECISIONS §317)"
 
 
 def test_narrow_vehicle_reads_the_light_pumper_upper_limit_from_the_ledger():
-    # KPI 두 번째 차량(DECISIONS §368): 대장의 경형 규격 상한을 읽고 실측·미러 포함으로 올리지 않는다.
+    # KPI 두 번째 차량(DECISIONS §372): 대장의 경형 규격 상한을 읽고 실측·미러 포함으로 올리지 않는다.
     light = yaml.safe_load(SOURCES.read_text(encoding="utf-8"))["vehicle_profiles"]["items"]["pump_light"]
     _, (identifier, name, width, basis, source) = read_vehicles()
     assert (identifier, name, width, basis) == (NARROW_VEHICLE_ID, light["label"], light["width_m"], "unknown")
@@ -171,6 +172,37 @@ def test_dry_run_reports_counts_without_connecting(capsys):
     out = capsys.readouterr().out
     assert "event=road_source nodes=1144 segments=1290 vehicles=2 status_rows=2580" in out
     assert "outcome=skipped reason=dry_run" in out
+
+
+@pytest.mark.parametrize(("column", "value"), [
+    ("name", "다른 도로명"),
+    ("reference_width_m", 5.0),
+    ("source_ref", "another-source"),
+])
+def test_existing_road_with_changed_attributes_reports_conflict(tmp_path, monkeypatch, capsys, column, value):
+    import db_load_roads
+    import psycopg
+
+    from firelane import db_config
+
+    # 실제 변환 함수를 거친 geometry_json(dict)이 있는 도로 행을 비교한다.
+    network = build_network(*write_source(tmp_path, [segment("A", (0, 0), (10, 0))]))
+    existing = list(network.segments[0])
+    existing[db_load_roads.SEGMENT_COLUMNS.index(column)] = value
+    assert isinstance(existing[db_load_roads.SEGMENT_COLUMNS.index("geometry_json")], dict)
+    connection = MagicMock()
+    connection.__enter__.return_value = connection
+    connection.execute.return_value.fetchone.return_value = ("firelane", db_config.MIGRATOR_ROLE)
+    cursor = connection.cursor.return_value
+    cursor.fetchall.side_effect = [network.nodes, [tuple(existing)]]
+    monkeypatch.setattr(db_load_roads, "build_network", lambda: network)
+    monkeypatch.setattr(db_config, "read_password_file", lambda path: "test-password")
+    monkeypatch.setattr(psycopg, "connect", lambda **kwargs: connection)
+
+    assert main([]) == 1
+    assert ("event=road_load stage=load outcome=failed reason=conflict "
+            "detail=real.road_segment already holds different rows") in capsys.readouterr().out
+    cursor.executemany.assert_not_called()
 
 
 @pytest.mark.parametrize("argv", [["--apply"], ["--update-attributes", "--dry-run"]])

@@ -8,19 +8,40 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
   vehicleProfileId=ANALYSIS_DEFAULTS.vehicleProfileId,configId=ANALYSIS_DEFAULTS.configId,
   now=()=>Date.now(),maxPollMs=60000,requestTimeoutMs=15000}={}){
   let controller=new AbortController(),destroyed=false,generation=0,requestSequence=0;
-  const timers=new Set(),urls=new Set(),listeners=new Set(),runs=new Map(),saves=new Map();
+  const urls=new Set(),listeners=new Set(),runs=new Map(),saves=new Map();
   const saveKeys=new Map(),fileIds=new WeakMap();let fileNumber=0;
   const sessionStorage=()=>typeof storage === "function" ? storage() : storage;
   const identity=()=>serverSession ? `server:${dataset ?? "configured"}` : JSON.stringify(readSession(sessionStorage()));
   const call=async(path,options={})=>{
     if(destroyed)throw new DOMException("취소됨","AbortError");
     const epoch=generation,scope=identity();
-    const signal=AbortSignal.any([options.signal || controller.signal,AbortSignal.timeout(requestTimeoutMs)]);
-    const result=await request(path,{storage:sessionStorage(),serverSession,...options,signal});
+    const signal=AbortSignal.any([controller.signal,...(options.signal ? [options.signal] : []),AbortSignal.timeout(requestTimeoutMs)]);
+    signal.throwIfAborted();
+    let result;
+    try {result=await request(path,{storage:sessionStorage(),serverSession,...options,signal});}
+    catch(error){signal.throwIfAborted();throw error;}
+    signal.throwIfAborted();
     if(destroyed || epoch!==generation || scope!==identity())throw new DOMException("취소됨","AbortError");
     return result;
   };
-  const notify=(photo,analysis,run)=>{if(!destroyed) for(const listener of [...listeners]) listener({photo,analysis,requestSequence:run?.sequence});};
+  const currentRun=(photo,run)=>!destroyed && runs.get(photo.photoId)===run && !run.controller.signal.aborted;
+  const notify=(photo,analysis,run)=>{for(const listener of [...listeners]){
+    if(!currentRun(photo,run))break;
+    listener({photo,analysis,requestSequence:run.sequence});
+  }};
+  function clearPolling(run){
+    if(run.timer!=null){cancel(run.timer);run.timer=null;}
+    run.externalSignal?.removeEventListener("abort",run.onAbort);
+  }
+  function cancelRun(photoId,run){
+    if(!run)return;
+    clearPolling(run);run.controller.abort();
+    if(runs.get(photoId)===run)runs.delete(photoId);
+  }
+  function cancelAnalyses(){
+    // 도착지 변경은 분석 반복만 끝낸다. 열려 있는 사진과 Blob 주소는 유지한다.
+    for(const [photoId,run] of runs)cancelRun(photoId,run);
+  }
   const terminal=value=>["complete","completed","succeeded","success","ready","estimated","failed","unavailable","cancelled","stale"].includes(value?.status);
   const boundAnalysis=(photo,analysis)=>analysis?.is_current===false
     || (analysis?.version!==undefined && analysis.version!==photo.version)
@@ -88,42 +109,56 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
     if(destroyed || epoch!==generation)throw new DOMException("취소됨","AbortError");
     return new Response(blob);
   }
+  // 저장된 분석 근거(segmentation·measurement)를 결과 ID로 읽기만 한다. AI를 다시 실행하지 않는다.
+  async function fetchAnalysisRecord(resultId,kind){
+    if(typeof resultId!=="string" || !resultId || !["segmentation","measurement","obstacles"].includes(kind))
+      throw new Error("분석 결과 ID와 근거 종류가 필요합니다.");
+    return call(`/analysis-results/${encodeURIComponent(resultId)}/${kind}`);
+  }
   function poll(photo,run,count=0){
-    if(destroyed || runs.get(photo.photoId)!==run) return;
-    if(count>=maxPolls || now()-run.startedAt>=maxPollMs){notify(photo,{status:"poll_timeout",message:"분석 결과 확인이 지연되고 있습니다. 다시 확인해 주세요."},run);return;}
-    const timer=schedule(async()=>{
-      timers.delete(timer);
-      if(destroyed || runs.get(photo.photoId)!==run) return;
+    if(!currentRun(photo,run)) return;
+    if(count>=maxPolls || now()-run.startedAt>=maxPollMs){clearPolling(run);notify(photo,{status:"poll_timeout",message:"분석 결과 확인이 지연되고 있습니다. 다시 확인해 주세요."},run);return;}
+    run.timer=schedule(async()=>{
+      run.timer=null;
+      if(!currentRun(photo,run)) return;
       try {
-        const response=await call(`/analysis-jobs/${encodeURIComponent(run.jobId)}`);
-        if(destroyed || runs.get(photo.photoId)!==run) return;
+        const response=await call(`/analysis-jobs/${encodeURIComponent(run.jobId)}`,{signal:run.controller.signal});
+        if(!currentRun(photo,run)) return;
         if(response?.job_id && response.job_id!==run.jobId)throw new Error("분석 작업 식별자가 요청과 다릅니다.");
         let analysis=boundAnalysis(photo,response);
         if(analysis?.status==="succeeded"){
-          const current=normalize(await call(`/photos/${encodeURIComponent(photo.photoId)}`));
-          if(destroyed || runs.get(photo.photoId)!==run)return;
+          const current=normalize(await call(`/photos/${encodeURIComponent(photo.photoId)}`,{signal:run.controller.signal}));
+          if(!currentRun(photo,run))return;
           if(current.version!==photo.version)analysis={...analysis,status:"stale",is_current:false,result:null};
         }
         notify(photo,analysis,run);
         if(!terminal(analysis)) poll(photo,run,count+1);
+        else clearPolling(run);
       } catch(error){
-        if(!destroyed && runs.get(photo.photoId)===run && error.name!=="AbortError")
+        clearPolling(run);
+        if(currentRun(photo,run) && error.name!=="AbortError")
           notify(photo,{status:"poll_failed",message:error.message},run);
       }
     },pollMs);
-    timers.add(timer);
   }
-  async function analyze(photo){
+  async function analyze(photo,{signal}={}){
+    signal?.throwIfAborted();
     const key=`${photo.photoId}:${photo.version}`;
     let run=runs.get(photo.photoId);
-    if(run?.key===key && run.pending) return run.pending;
-    if(run?.key!==key || run.accepted)run={key,idempotencyKey:newIdempotencyKey(),clientRunId:newIdempotencyKey(),startedAt:now(),sequence:++requestSequence};
-    runs.set(photo.photoId,run);
+    if(run?.key===key && run.externalSignal===signal && run.pending) return run.pending;
+    if(run?.key!==key || run.accepted || run.externalSignal!==signal){
+      cancelRun(photo.photoId,run);
+      run={key,idempotencyKey:newIdempotencyKey(),clientRunId:newIdempotencyKey(),startedAt:now(),sequence:++requestSequence,
+        controller:new AbortController(),timer:null,externalSignal:signal};
+      run.onAbort=()=>cancelRun(photo.photoId,run);
+      signal?.addEventListener("abort",run.onAbort,{once:true});
+      runs.set(photo.photoId,run);
+    }
     run.pending=(async()=>{
       const response=await call("/analysis-jobs",{method:"POST",
-        idempotencyKey:run.idempotencyKey,body:{photo_id:photo.photoId,config_id:configId,
+        signal:run.controller.signal,idempotencyKey:run.idempotencyKey,body:{photo_id:photo.photoId,config_id:configId,
           vehicle_profile_id:vehicleProfileId,client_run_id:run.clientRunId}});
-      if(destroyed || runs.get(photo.photoId)!==run) throw new DOMException("취소됨","AbortError");
+      if(!currentRun(photo,run)) throw new DOMException("취소됨","AbortError");
       const analysis=boundAnalysis(photo,response);
       if(!terminal(analysis) && (typeof analysis?.job_id!=="string" || !analysis.job_id))
         throw new Error("접수한 AI 분석 작업을 확인할 수 없습니다. 다시 요청해 주세요.");
@@ -131,10 +166,11 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
       run.accepted=true;
       notify(photo,analysis,run);
       if(!terminal(analysis)) poll(photo,run);
+      else clearPolling(run);
       return analysis;
     })();
     try {return await run.pending;} catch(error){
-      if(error.name!=="AbortError" && runs.get(photo.photoId)===run)notify(photo,{status:"request_failed",message:error.message},run);
+      if(error.name!=="AbortError" && currentRun(photo,run))notify(photo,{status:"request_failed",message:error.message},run);
       throw error;
     } finally {run.pending=null;}
   }
@@ -184,10 +220,10 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
   }
   function reset(){
     generation++;controller.abort();controller=new AbortController();
-    for(const timer of timers) cancel(timer);timers.clear();runs.clear();saves.clear();saveKeys.clear();
+    cancelAnalyses();saves.clear();saveKeys.clear();
     for(const url of urls) urlApi().revokeObjectURL(url);urls.clear();
   }
-  return {list,listAll:()=>list(),save,analyze,loadSource,fetchEvidence,reset,
+  return {list,listAll:()=>list(),save,analyze,cancelAnalyses,loadSource,fetchEvidence,fetchAnalysisRecord,reset,
     session:()=>readSession(sessionStorage()),storage:sessionStorage,
     subscribeAnalysis(listener){listeners.add(listener);return()=>listeners.delete(listener);},
     destroy(){if(destroyed)return;destroyed=true;reset();listeners.clear();},

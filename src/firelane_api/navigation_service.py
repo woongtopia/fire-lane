@@ -31,7 +31,7 @@ from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction, canonical_json, validate_idempotency_key
 from firelane_api.navigation_engine import calculate_route, validate_snapshot
 
-# 03 §3.4 vehicle_profile.width_basis의 허용 값. DB 행(§317·§368 팀 임시 차량은 unknown)을 그대로 받는다.
+# 03 §3.4 vehicle_profile.width_basis의 허용 값. DB 행(§317·§372 팀 임시 차량은 unknown)을 그대로 받는다.
 VEHICLE_WIDTH_BASES = ("body", "mirror_included", "unknown")
 
 

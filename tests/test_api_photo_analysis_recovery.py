@@ -7,7 +7,12 @@ from types import SimpleNamespace
 import pytest
 from psycopg import sql
 
-from firelane_api.photo_analysis_service import PhotoAnalysisService, _Claim, classify_width
+from firelane_api.photo_analysis_service import (
+    PhotoAnalysisService,
+    _Claim,
+    classify_width,
+    same_frame_reuse,
+)
 from firelane_api.storage import StorageUnavailable
 
 PHOTO = ("simulation/photo/" + "a" * 32, None, "image/png", 4, "", "available")
@@ -55,6 +60,10 @@ class Transaction:
             return Cursor(PHOTO)
         if 'SELECT reference_width_m' in rendered:
             return Cursor((6.2,))
+        if "SELECT pj.status, pp.id, CASE" in rendered:
+            return Cursor(None)
+        if "SELECT pp.object_key, pp.object_version_id" in rendered:
+            return Cursor(None)
         if rendered.startswith('UPDATE "simulation"."analysis_job"'):
             return Cursor(rowcount=1)
         raise AssertionError(f"unexpected query: {rendered}")
@@ -75,7 +84,7 @@ def service(monkeypatch, tx, storage=None):
 ])
 def test_claim_only_queues_or_reclaims_expired_work(monkeypatch, status, attempt,
                                                     expired, expected):
-    tx = Transaction(("photo-1", "road-1", status, attempt, expired))
+    tx = Transaction(("photo-1", "road-1", status, attempt, expired, "cfg-segformer-b0-corridor-v1"))
     claim = service(monkeypatch, tx)._claim(CONTEXT, "job-1")
     updates = [(query, params) for query, params in tx.calls if query.startswith("UPDATE")]
     if expected is None:
@@ -90,7 +99,7 @@ def test_claim_only_queues_or_reclaims_expired_work(monkeypatch, status, attempt
 
 
 def test_expired_third_attempt_marks_job_failed_without_fourth_run(monkeypatch):
-    tx = Transaction(("photo-1", "road-1", "running", 3, True))
+    tx = Transaction(("photo-1", "road-1", "running", 3, True, "cfg-segformer-b0-corridor-v1"))
     assert service(monkeypatch, tx)._claim(CONTEXT, "job-1") is None
     assert len(tx.calls) == 2
     assert "status='failed'" in tx.calls[1][0]
@@ -146,3 +155,45 @@ def test_photo_read_hashes_actual_bytes_even_when_object_stat_matches():
     with pytest.raises(StorageUnavailable, match="photo_mismatch"):
         analysis._read_photo(claim)
     assert closed == [True]
+
+
+SHA = "a" * 64
+
+
+@pytest.mark.parametrize(("previous", "expected"), [
+    (None, None),
+    (("succeeded", "photo-0", SHA, "analysis-0", "succeeded", 3.1), ("analysis-0", 3.1)),
+    (("succeeded", "photo-0", "b" * 64, "analysis-0", "succeeded", 3.1), None),
+    (("succeeded", "photo-1", SHA, "analysis-0", "succeeded", 3.1), None),
+    (("failed", "photo-0", SHA, "analysis-0", "failed", None), None),
+    (("running", "photo-0", SHA, None, None, None), None),
+])
+def test_same_frame_reuses_only_previous_successful_identical_bytes(previous, expected):
+    """다음 사진 대신 직전 사진이 다시 오면 재사용하고, 같은 사진 ID 재분석·실패 뒤에는 새로 분석한다."""
+    assert same_frame_reuse("photo-1", SHA, previous) == expected
+
+
+def test_runtime_frame_comparison_never_reuses_what_it_cannot_compare():
+    """실제 tools/frame_change.py로 비교한다. 같은 장면만 재사용하고 나머지는 다시 측정한다."""
+    import io
+
+    from PIL import Image, ImageDraw
+
+    from firelane_api.analysis_runtime import compare_frames
+
+    def frame(box=None, fmt="PNG"):
+        image = Image.new("RGB", (640, 480), (120, 110, 100))
+        draw = ImageDraw.Draw(image)
+        for x in range(0, 640, 40):
+            draw.line([(x, 0), (x, 480)], fill=(80, 90, 100), width=3)
+        if box:
+            draw.rectangle(box, fill=(30, 30, 200))
+        output = io.BytesIO()
+        image.save(output, format=fmt, **({"quality": 95} if fmt == "JPEG" else {}))
+        return output.getvalue()
+
+    base = frame()
+    assert compare_frames(base, base) == {"action": "reuse", "code": "identical"}
+    assert compare_frames(base, frame(fmt="JPEG"))["action"] == "reuse"
+    assert compare_frames(base, frame((200, 200, 320, 320)))["action"] == "measure"
+    assert compare_frames(base, b"not an image") == {"action": "measure", "code": "invalid"}

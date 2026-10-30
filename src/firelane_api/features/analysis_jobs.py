@@ -65,3 +65,27 @@ def get_analysis_job(request: Request, job_id: str,
     if retryable:
         background_tasks.add_task(service.run_job, resolve_context(request), job_id)
     return JSONResponse(response, background=background_tasks)
+
+
+@read_router.get("/analysis-results/{analysis_result_id}/segmentation")
+def get_analysis_segmentation(request: Request, analysis_result_id: str) -> JSONResponse:
+    """The SegFormer record behind one result; the screen decides where to show it."""
+    service = _service(request)
+    return JSONResponse(read_scoped(
+        request, lambda tx: service.get_segmentation(tx, analysis_result_id)))
+
+
+@read_router.get("/analysis-results/{analysis_result_id}/measurement")
+def get_analysis_measurement(request: Request, analysis_result_id: str) -> JSONResponse:
+    """The ROI·측정선 record the width calculator produced for one result (DECISIONS §385)."""
+    service = _service(request)
+    return JSONResponse(read_scoped(
+        request, lambda tx: service.get_measurement(tx, analysis_result_id)))
+
+
+@read_router.get("/analysis-results/{analysis_result_id}/obstacles")
+def get_analysis_obstacles(request: Request, analysis_result_id: str) -> JSONResponse:
+    """The DaCUP mask a SegFormer + DaCUP result removed from the corridor (DECISIONS §386)."""
+    service = _service(request)
+    return JSONResponse(read_scoped(
+        request, lambda tx: service.get_obstacles(tx, analysis_result_id)))

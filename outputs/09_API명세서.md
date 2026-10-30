@@ -30,7 +30,7 @@
 
 운영자가 발급·회수하는 주체별 Bearer 토큰을 초기 연결안으로 사용한다. 회원가입 화면을 만들 필요는 없지만 토큰의 소유 주체·만료·권한은 확인해야 한다. 토큰을 프런트엔드 번들·저장소·로그에 넣지 않는다. 클라이언트의 actor_id 입력을 신뢰하지 않고 인증 결과에서 저장한다. 구체적인 토큰 발급 도구·만료 기간은 배포 전에 정한다.
 
-팀 화면 로그인(2026-10-30 구현, DECISIONS §374): 운영자가 기존 토큰 항목에 로그인 아이디와 비밀번호 지문을 연결하면, 팀원은 같은 주체로 한 번 로그인해 화면과 API를 함께 쓴다. 로그인 세션은 그 토큰의 사용자·역할·데이터셋·만료·폐기를 요청마다 다시 확인하며 worker 토큰은 로그인할 수 없다. 세션 쿠키 요청도 `X-Dataset-Id`·`Idempotency-Key` 규칙과 권한 표를 그대로 따른다. `Authorization`이 있으면 Bearer만 확인한다. 아래 세 경로는 인증 전 요청을 받는 예외이며 `X-Dataset-Id`를 요구하지 않는다.
+팀 화면 로그인(2026-10-30 구현, DECISIONS §389): 운영자가 기존 토큰 항목에 로그인 아이디와 비밀번호 지문을 연결하면, 팀원은 같은 주체로 한 번 로그인해 화면과 API를 함께 쓴다. 로그인 세션은 그 토큰의 사용자·역할·데이터셋·만료·폐기를 요청마다 다시 확인하며 worker 토큰은 로그인할 수 없다. 세션 쿠키 요청도 `X-Dataset-Id`·`Idempotency-Key` 규칙과 권한 표를 그대로 따른다. `Authorization`이 있으면 Bearer만 확인한다. 아래 세 경로는 인증 전 요청을 받는 예외이며 `X-Dataset-Id`를 요구하지 않는다.
 
 | 메서드·경로 | 요청·응답 |
 | --- | --- |
@@ -42,8 +42,8 @@
 
 | 권한 | 허용 범위 |
 | --- | --- |
-| viewer | 권한이 있는 데이터셋의 사진·분석·도로·경로·검토 이력 읽기 |
-| operator | viewer + 사진 등록·분석·경로 요청·관제 선택·본인 실행의 표시 이벤트 |
+| viewer | 권한이 있는 데이터셋의 사진·분석·도로·경로·검토 이력·촬영 요청 회차 읽기 |
+| operator | viewer + 사진 등록·분석·경로 요청·촬영 요청 접수·보고·관제 선택·본인 실행의 표시 이벤트 |
 | reviewer | operator + 사람의 통행 판단 등록·취소 |
 | worker | 내부 작업 수령·해당 작업 사진 읽기·결과 제출. 사용자 선택/검토 수정 불가 |
 | 운영 관리 | 데이터셋·토큰·보관/파기·백업/복구. 일반 GIS API와 분리 |
@@ -94,6 +94,13 @@
 | GET /photos/{photo_id}/content | 사진 파일 전달 | viewer | 가연, S3 접근 환경 재웅 |
 | POST /analysis-jobs | 분석 작업 접수 | operator | 가연 |
 | GET /analysis-jobs/{job_id} | 작업 상태·결과 조회 | viewer | 가연 |
+| GET /analysis-results/{analysis_result_id}/segmentation | 결과 한 건의 SegFormer 분석 그림 자료 조회 | viewer | 재웅, 화면 표시 가연 |
+| GET /analysis-results/{analysis_result_id}/measurement | 결과 한 건의 폭 계산 근거(ROI·측정선) 조회 | viewer | 재웅, 화면 표시 가연 |
+| GET /analysis-results/{analysis_result_id}/obstacles | SegFormer + DaCUP 결과의 장애물 마스크 조회 | viewer | 재웅, 화면 표시 가연 |
+| POST /capture-requests | 도착지 촬영 회차 접수(§2.2) | operator | 재웅, 호출 지혜 |
+| GET /capture-requests?executor_tab_id=… | 지정 3D 탭의 회차 목록 | viewer | 재웅, 호출 진욱 |
+| GET /capture-requests/{capture_request_id} | 회차의 진행·사진·결과 조회 | viewer | 재웅, 호출 지혜 |
+| PUT /capture-requests/{capture_request_id} | 3D의 수령·진행·종료 보고, GIS의 취소 | operator | 재웅, 호출 진욱·지혜 |
 | GET /roads/status | 차량별 도로 상태·사람 판단 조회 | viewer | 가연·지혜 |
 | POST /control-sessions | GIS 작업 세션 생성 | operator | 지혜 |
 | POST /route-queries | 경로 추천 계산 접수 | operator | 지혜 |
@@ -133,9 +140,9 @@
 
 <a id="destination-capture-contract"></a>
 
-### 2.2 도착지 촬영 대상 요청 초안 — 미구현
+### 2.2 도착지 촬영 대상 요청 — 로컬 구현(dev·EC2 반영 전)
 
-2026-10-29 사용자 요청에 따른 진욱·지혜의 연결 검토용 초안이다. 아래 주소·필드는 **구현하거나 배포한 API가 아니다**. 짧은 전달 문서는 [촬영 대상 API 연결안](촬영대상_API_연결안.md)을 따른다. 이번 문서화는 코드 수정·분석 실행·원격 배포 완료를 뜻하지 않는다.
+2026-10-29 사용자 요청에 따른 진욱·지혜의 연결 계약이다. 같은 날 사용자 요청으로 공통 API에 구현했다(DECISIONS §383). 코드는 PR #366 다음에 dev로 들어가며 아직 dev·EC2에 반영하지 않았다. 지금 팀 서버에서 호출할 수 있는 API가 아니다. 짧은 전달 문서는 [촬영 대상 API 연결안](촬영대상_API_연결안.md)을 따른다. 구현은 서버 접점이며 GIS·3D 연결과 통합 실행 성공을 뜻하지 않는다.
 
 §2.1은 저장한 시나리오의 서버 관리·조회이고, 이 절은 선택한 3D 장면을 새로 촬영해 GIS에 전달하는 회차의 요청·진행·결과다. 기존 `tools/serve.py`의 `/api/scene3d/capture-requests`는 같은 PC용 메모리 큐이며 이 공통 API가 아니다. 현재 EC2는 해당 로컬 경로를 제공하지 않는다. 첫 연결 범위는 **simulation의 단일 활성 시연과 지정한 3D 탭 하나**다. real 사진 유입·상시 영상 수신·여러 시연의 병렬 운영을 추가하지 않는다.
 
@@ -151,7 +158,7 @@
 
 모든 호출은 §1의 HTTPS·Bearer·`X-Dataset-Id: simulation`을 사용한다. POST·PUT은 `Content-Type: application/json`과 `Idempotency-Key`가 필수다. 같은 요청 재전송은 같은 키·본문을 유지하며 새 회차·새 상태 변경은 새 키를 쓴다. 응답의 `X-Request-Id`는 회차 번호와 구분한다. 요청자·수령 주체는 인증 결과에서 서버가 기록하며 본문의 이름을 신뢰하지 않는다.
 
-| 메서드·경로(초안) | 최소 동작·응답 | 권한 |
+| 메서드·경로 | 최소 동작·응답 | 권한 |
 | --- | --- | --- |
 | `POST /api/v1/capture-requests` | GIS의 한 회차 생성, `201 {capture_request_id, context_id, status, version, status_path}`. 같은 재전송은 §1의 기존 결과 재사용 | operator |
 | `GET /api/v1/capture-requests?executor_tab_id=…&status=pending` | 단일 활성 simulation 시연에서 지정 3D 탭의 대기 목록 `{items, next_cursor}`. 각 items는 전체 회차 자원이며 §1의 limit/cursor 적용. GET으로 작업을 확보하지 않음 | viewer, 서버의 조회 범위 검사 |
@@ -264,11 +271,30 @@ GIS는 이번 photo_id의 원본을 먼저 표시하고, 분석 대기·실패�
 - 같은 회차의 여러 CCTV·방향이 동일 도로를 가리키면 결과의 도착 순서로 최종 색을 고르지 않는다. 현재 서버는 도로·차량마다 결과 하나를 게시하므로 지혜·진욱·가연이 도로별 적용 방향/결과 선택 기준을 맞춰야 한다. 기준이 미정인 중복 도로는 모든 근거 사진을 표시하되 통행 상태는 미확인으로 두며 임의의 최솟값·최댓값·마지막 결과를 적용하지 않는다.
 - 새 배치의 현재 scene_version·사진 시각을 각 항목에 남기며, 사진부터 표시했더라도 이전 분석의 색을 이번 촬영 성공으로 먼저 표시하지 않는다. 반복 요청·대상별 누락·실패·재사용을 구분한다.
 
-**구현 전 남은 짧은 합의**
+**서버가 검사하는 것(2026-10-29 구현)**
 
-- executor_tab_id를 지정 3D 탭에서 GIS로 전달·대조하는 사용 방법과 재접속 동작은 아직 합의 전이다. 현재 탭 간 자동 전달이 있다고 가정하지 않는다.
-- 수령·처리 timeout과 재시도 간격의 숫자, hash/버전 근거를 주고받는 세부 방식은 구현 전 합의한다. 로컬 큐의 30초를 EC2 기본값으로 자동 채택하지 않는다.
-- 위 상태·필드·주소는 이번 최소 초안의 제안이며, 가연의 기존 분석 결과 조회/재사용 계보와 진욱·지혜의 수령·표시를 함께 검토한 뒤 구현한다. 문서 작성과 구현·배포·통합 검증을 구분한다.
+| 경우 | 응답 |
+| --- | --- |
+| `X-Dataset-Id`가 simulation이 아님 | 422 `invalid_input` |
+| `radius_m`이 `src/contracts/cctv.py`의 `DESTINATION_CAPTURE_RADIUS_M`(150)과 다름, `camera_ids` 비었거나 중복·CCTV 대장에 없음, 등록 팀 차량·분석 설정이 아님, `context_id`가 UUID가 아님 | 422 `invalid_input`. 서버는 반경을 다시 계산하지 않고 GIS가 고른 목록을 받는다 |
+| 같은 데이터셋에 미종료 회차(pending·running)가 있음 | 409 `version_conflict`, `fields.capture_request_id`·`status` |
+| PUT의 `expected_version`이 현재와 다름 | 409 `version_conflict`, `fields.current_version` |
+| 이미 끝났거나 취소·만료된 회차의 PUT, 수령 전 종료 보고 | 409 `version_conflict`, `fields.status` |
+| 다른 탭의 수령·보고, 수령하지 않은 주체의 진행 보고, 요청하지 않은 주체의 취소 | 403 `forbidden` |
+| 요청 CCTV를 빠뜨리거나 밖의 CCTV를 넣음, client_run_id가 UUID가 아님, 같은 방향·client_run_id 중복, 수령 때 고정한 방향·도로·client_run_id를 바꿈, 보고한 사진 번호를 바꿈 | 422 `invalid_input` |
+| 사진이 이번 회차 뒤 같은 CCTV·도로로 등록한 simulation 사진이 아님, 작업이 그 사진의 것이 아님, 작업의 요청 차량이 회차 차량과 다름, 새 분석 성공의 작업 client_run_id가 회차 항목과 다름, 결과가 이 CCTV·도로·차량·분석 설정의 성공 결과가 아님 | 422 `invalid_input` |
+| 분석이 남은(pending) 방향이 있는데 종료, 또는 종료 상태가 방향 결과와 다름(completed·partial·failed) | 422 `invalid_input` |
+
+- 만료: 3D는 회차를 만든 뒤 120초 안에 수령해야 하고, 수령한 회차는 600초 안에 끝내야 한다(연결 기본값, CONNECT §6). 응답의 `expires_at`이 지금 단계의 기한이다. 만료는 조회 때 판정하고, 다음 회차를 만들 때 `expired`로 적는다.
+- 재사용 판정(같은 PNG 해시 등)은 3D·가연 쪽 몫이다. 서버는 보고한 결과의 계보(같은 CCTV·도로·차량·분석 설정의 성공 결과인지)만 확인한다. 기존 DB 외래키가 분석 작업과 사진의 도로 대응을 유지하며, 서버도 결과의 도로를 현재 사진 연결과 작업에 보존한 `analysis_job.road_segment_id` 양쪽에 직접 대조한다. 과거 결과를 다른 도로의 결과로 보고하면 거절한다. `succeeded`는 작업의 `client_run_id`가 수령 때 고정한 항목과 같아야 하며, `reused`는 과거 작업을 가리키므로 실행 ID 일치를 요구하지 않는다. 잘못된 보고는 회차 상태·버전을 바꾸지 않는다.
+- 수령 때부터 각 항목의 `client_run_id`를 UUID 형식으로 검사한다. 작업 조회는 요청 차량의 결과 하나를 돌려주므로, 재사용도 작업의 요청 차량과 회차 차량이 같아야 한다. 다른 차량을 요청한 작업에서 함께 생성된 결과만 골라 보고하면 거절한다. 같은 차량의 과거 작업을 다른 실행 UUID로 재사용하는 것은 허용한다.
+- 회차 자원에는 요청자·수령 주체의 이름을 넣지 않는다. 목록은 `executor_tab_id`가 필수이며 오래된 회차부터 준다.
+
+**남은 합의**
+
+- executor_tab_id를 지정 3D 탭에서 GIS로 전달·대조하는 사용 방법과 재접속 동작은 아직 합의 전이다. 현재 탭 간 자동 전달이 있다고 가정하지 않는다. 합의 전에는 GIS·3D에 같은 고정값을 넣고 시험한다(CONNECT §6).
+- 위 120초·600초와 재시도 간격은 다방향 촬영·분석을 실측한 뒤 조정한다. 로컬 큐의 30초를 EC2 기본값으로 자동 채택하지 않는다. hash/버전 근거를 주고받는 세부 방식은 가연과 정한다.
+- 같은 도로를 여러 방향이 볼 때의 적용 기준(위 목록)은 구현 전 합의가 필요하다. 문서 작성·서버 구현과 GIS·3D 연결·배포·통합 검증을 구분한다.
 
 ## 3. 사진과 분석
 
@@ -329,8 +355,8 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 | --- | --- | --- | --- |
 | client_run_id | string | 예 | GIS가 최초 전송 전에 생성한 실행 ID. 재시도/재전송에 유지 |
 | photo_id | string | 예 | available 사진 |
-| config_id | string | 예 | 현재 `cfg-segformer-b0-corridor-v1` |
-| vehicle_profile_id | string | 예 | 현재 `vehicle-midsize-pumper-team-v1`(2.5m) 또는 `vehicle-narrow-pumper-team-v1`(1.9m, DECISIONS §368). DB 폭이 등록 폭과 다르면 409 policy_unresolved |
+| config_id | string | 예 | `cfg-segformer-b0-corridor-v1`(SegFormer) 또는 `cfg-segformer-dacup-corridor-v1`(SegFormer + DaCUP, DECISIONS §386). 화면 기본값은 앞의 설정이다 |
+| vehicle_profile_id | string | 예 | 현재 `vehicle-midsize-pumper-team-v1`(2.5m) 또는 `vehicle-narrow-pumper-team-v1`(1.9m, DECISIONS §372). DB 폭이 등록 폭과 다르면 409 policy_unresolved |
 
 현장 사진(field_photo)·저장 영상 프레임(saved_video_frame)은 real, 가상 사진(simulation)은 simulation 데이터셋에서 접수한다. 요청 본문은 위 네 필드만 받는다. `measurement_input`·ROI·기준 폭·실험 정답을 보내면 422다. 서버는 등록된 사진의 `road_segment.reference_width_m`을 기준 폭으로 사용하고 기존 AI 실행에서 ROI를 자동으로 정한다. 사진과 별도 저장한 `experiment_manifest`는 분석 입력으로 전달하지 않는다.
 
@@ -359,7 +385,11 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 서버는 사진의 사용 가능 상태·도로·차량·설정·대기 한도를 확인하고 202로 작업을 접수한다. 실제 AI 실행은 접수 뒤 서버에서 진행하며 모델·폭 산출 실패는 작업 조회의 `status=failed`와 `reason_code`로 알린다. 대기 한도 초과는 429다. 같은 재전송은 새 작업을 만들지 않는다. 같은 주체·데이터셋·client_run_id로 다른 내용을 제출하면 409이며, 기존 작업과 같은 내용이면 기존 작업을 반환한다. 접수 때 도로·차량별 input_sequence와 publish_base_version을 저장하고 동일 실행의 재시도에 유지한다.
 
-2026-10-28부터(DECISIONS §369) 작업 하나가 모델을 한 번 돌려 요청 차량과, 그 도로에 상태 행이 있는 다른 등록 팀 차량을 모두 판정한다. 요청 본문과 202 응답은 그대로이며 차량은 하나만 보낸다. 접수 때 차량마다 자기 input_sequence·publish_base_version을 받고, 대기 한도는 작업 수로 센다. 등록 차량 중 하나라도 DB 폭이 등록값과 다르면 409 policy_unresolved다.
+같은 CCTV의 직전 성공 사진과 바이트가 같은 새 사진은 AI를 생략할 수 있다(DECISIONS §381). 수정되지 않은 사진(version=1)의 동일 도로·기준 폭을 확인하며, 최신 입력이면 재사용 폭을 새 사진의 결과로 게시하고 `publication_reason_code=same_frame`을 남긴다. 이는 새 추론 성공이 아니며 GIS는 게시 결과 ID 일치 후 대기를 해제한다.
+
+바이트가 다른 새 사진은 수정되지 않은 마지막 실측정 성공 사진과 비교한다(DECISIONS §384). 무변화는 `frame_unchanged`로 새 사진 결과를 게시하되 비교 기준은 유지한다. 변화·비교 불가 뒤 측정 실패는 최신 입력·차량별 버전이 맞을 때 해당 차량의 도로 상태를 missing으로 비운다.
+
+2026-10-28부터(DECISIONS §373) 작업 하나가 모델을 한 번 돌려 요청 차량과, 그 도로에 상태 행이 있는 다른 등록 팀 차량을 모두 판정한다. 요청 본문과 202 응답은 그대로이며 차량은 하나만 보낸다. 접수 때 차량마다 자기 input_sequence·publish_base_version을 받고, 대기 한도는 작업 수로 센다. 등록 차량 중 하나라도 DB 폭이 등록값과 다르면 409 policy_unresolved다.
 
 ### 3.4 GET /analysis-jobs/{job_id}
 
@@ -407,6 +437,30 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 계산 성공과 현재 도로 상태 게시는 다르다. 결과 저장 시 input_sequence가 최신 접수 순서와 같고 현재 road_status.version이 publish_base_version과 같을 때만 게시한다. 이 검사는 함께 판정한 차량마다 자기 road_status 행으로 따로 한다. 더 새 입력이 있거나 기준이 바뀌었으면 publication_status=history_only, publication_reason_code=superseded_input 또는 status_version_changed, road_status_version=null로 반환하며 원본 결과 이력만 보존한다. 오래된 작업의 완료로 기준 사진·사람 판단·경로를 되돌리지 않는다. 작업 소유/시도 검사는 이 서로 다른 사진 간 게시 순서 검사와 함께 적용한다.
 
+### 3.5 GET /analysis-results/{analysis_result_id}/segmentation
+
+결과 한 건을 만든 실행의 SegFormer 기록을 그대로 돌려준다. 형식은 `src/contracts/segmentation_preview.schema.json`의 `firelane.segmentation-preview.v1`이다. 사진 원본(`source.sha256`·크기), 모델 정보, 화소마다 Cityscapes 19개 분류(도로·보도·사람·차량 등)를 적은 RLE 라벨 지도(`mask`, 긴 변 최대 1024px), 라벨 목록(`labels`)을 담는다. 사진 바이트·EXIF·경로는 없지만 사람·차량이 찍힌 자리는 분류로 남는다. `width_m`·`passability`는 항상 null이다. 화면은 사진을 받아 기존 `web/js/segmentation-preview.js`로 마스크를 풀어 겹쳐 그린다. `GET /roads/status`에는 `photo_id`가 없으므로 사진 번호는 작업 조회(`photo_id`)나 촬영 회차의 items(`photo_id`·`analysis_result_id`)에서 얻는다.
+
+- `analysis_result_id`는 `GET /analysis-jobs/{job_id}`의 `result.analysis_result_id`, 촬영 회차 items의 `analysis_result_id`, 또는 `GET /roads/status`의 `analysis_result_id`다.
+- 한 실행이 판정한 차량별 결과는 같은 기록을 돌려준다.
+- 같은 바이트 사진의 측정값을 재사용한 결과(`same_frame`)는 원본 결과의 기록을 함께 보존한다. 원본 기록이 없으면 새로 만들지 않고 아래 404를 유지한다.
+- 바이트가 다른 사진의 폭을 재사용한 결과(`frame_unchanged`)에는 기준 사진의 기록을 복사하지 않는다. 현재 사진에서 새로 추론한 그림이 아니므로 아래 404를 반환한다.
+- 폭을 산출하지 못한 결과(`width_unavailable`)도 SegFormer가 끝났으면 기록이 있다. 폭이 없는 이유를 그림으로 확인하기 위해서다.
+- real·simulation 모두 저장하고 조회한다. real에서 분석 그림을 숨기는 것은 화면이 정한다.
+- `X-Dataset-Id`의 데이터셋 안에서만 찾는다. 없는 결과는 404 `not_found`("분석 결과를 찾을 수 없습니다.")다. 결과는 있지만 기록이 없으면(이 기능 이전 결과, SegFormer·폭 계산 도구 실패나 의존성 없음 같은 실행 오류) 같은 404에 "이 분석 결과에는 저장된 분석 그림이 없습니다."를 준다.
+
+### 3.5a GET /analysis-results/{analysis_result_id}/measurement
+
+2026-10-30 구현(DECISIONS §385, dev·서버 반영 전). 결과 한 건의 폭을 계산한 폭 계산기(`tools/estimate_photo_width.mjs`) 출력을 그대로 돌려준다. 형식은 `src/contracts/photo_width.schema.json`의 `firelane.photo-width.v2`이며 원본(`source.sha256`·크기), GIS 기준 폭, `status`·`width_m`·`ratio`·`reason`, ROI 네 꼭짓점과 검사한 마스크 행(`scan`), 가장 좁은 줄의 기준선·남은 통로 선과 픽셀 길이(`bottleneck`)를 원본 픽셀 좌표로 담는다. 화면은 이 좌표를 그대로 그리며 폭이나 좌표를 다시 계산하지 않는다.
+
+- §3.5와 같은 실행에서 함께 저장하므로 저장·재사용·차량별 동일 기록·데이터셋 범위·404 규칙이 같다. 기록이 없으면 "이 분석 결과에는 저장된 측정 근거가 없습니다."다.
+- 폭을 산출하지 못한 결과는 `status=unavailable`·`reason`과 함께 `bottleneck`이 null이다. 화면은 측정선 없이 사유를 표시한다.
+- DaCUP 장애물 마스크는 §3.5b로 따로 조회한다. `cfg-segformer-dacup-corridor-v1` 결과의 측정 근거는 그 마스크를 통로에서 뺀 뒤의 좌표다.
+
+### 3.5b GET /analysis-results/{analysis_result_id}/obstacles
+
+2026-10-30 구현(DECISIONS §386, dev·서버 반영 전). SegFormer + DaCUP 설정(`cfg-segformer-dacup-corridor-v1`) 결과가 폭 계산에서 통로로 보지 않은 DaCUP 장애물 마스크를 그대로 돌려준다. 형식은 `src/contracts/obstacle_mask.schema.json`의 `firelane.obstacle-mask.v1`(원본 sha256·크기, SegFormer 마스크와 같은 격자의 0/1 RLE, score > 0.5)이다. 저장·재사용·데이터셋 범위는 §3.5와 같다. SegFormer만 쓴 설정 결과와 실행 오류 결과는 404 "이 분석 결과에는 DaCUP 장애물 마스크가 없습니다."다. DaCUP 실행 자료가 없는 서버에서 이 설정 작업은 `dependency_unavailable`로 실패하며 SegFormer 단독 폭으로 대신하지 않는다.
+
 ## 4. 현재 도로 상태와 경로 추천
 
 ### 4.1 GET /roads/status
@@ -415,7 +469,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 manual_judgment는 없으면 null, 있으면 judgment_id·decision·status·reason·created_at·based_on_analysis_result_id를 포함한다. ai_color는 원본 분석 색상이고 effective_passability는 유효한 사람 판단을 반영한 passable/impassable/review_required다. 사용자 화면에는 AI 근거와 사람이 바꾼 판단을 함께 표시한다.
 
-등록되지 않은 vehicle_profile_id·road_segment_id는 422 invalid_input이며 오류 위치는 `query.<이름>`이다. road_segment_id는 한 번에 100개까지, 비어 있거나 중복된 값은 422다. 목록은 road_segment_id 순서이고 next_cursor는 그대로 다시 보내는 불투명 값이다. 현재 구현은 성공 결과를 게시할 때 `road_status.analysis_result_id`를 연결하고 `observation_state=current`, `version+1`로 저장한다. 사진 분석 한 번이 등록 팀 차량마다 이 행을 따로 갱신한다(DECISIONS §369). 조회는 그 결과의 색상·차감 전후 폭과 사진의 촬영 시각을 돌려준다. 게시 결과가 없는 항목은 `observation_state=missing`, `effective_passability=review_required`, `reason_code=no_observation`이며, 카메라·사람 판단 표가 없어 `has_cctv`·`manual_judgment`는 null이다(DECISIONS §315).
+등록되지 않은 vehicle_profile_id·road_segment_id는 422 invalid_input이며 오류 위치는 `query.<이름>`이다. road_segment_id는 한 번에 100개까지, 비어 있거나 중복된 값은 422다. 목록은 road_segment_id 순서이고 next_cursor는 그대로 다시 보내는 불투명 값이다. 현재 구현은 성공 결과를 게시할 때 `road_status.analysis_result_id`를 연결하고 `observation_state=current`, `version+1`로 저장한다. 사진 분석 한 번이 등록 팀 차량마다 이 행을 따로 갱신한다(DECISIONS §373). 조회는 그 결과의 색상·차감 전후 폭과 사진의 촬영 시각을 돌려준다. 게시 결과가 없는 항목은 `observation_state=missing`, `effective_passability=review_required`, `reason_code=no_observation`이며, 카메라·사람 판단 표가 없어 `has_cctv`·`manual_judgment`는 null이다(DECISIONS §315).
 
 새 분석 게시 시 사람 판단을 자동으로 유지하지 않고 needs_review로 전환하는 방식을 초기 상세 설계안으로 둔다. 재검토 전 적용 방식·시간 만료·추가 승인 정책은 팀 확인 항목이다. 현재 판정 조건이 미정이거나 자료가 부족하면 review_required이며 임의의 초록을 만들지 않는다.
 
@@ -638,7 +692,7 @@ S3 설정의 `profile_name` 필드는 필수이며 PC는 제한 역할 프로필
 
 아래 표는 정식 운영까지의 수용 검사 목록이다. 발표까지는 계약·권한·같은 사진/차량의 상태·AI 원본 보존·수동 KPI를 실제 연결에서 확인한다. S3 부분 실패·고아 객체 정리, 정식 판단/선택 버전 경합·취소/대체, 파기·복구·자동 계측 검수는 후속이며 이 표 전체 통과를 발표 완료 조건으로 삼지 않는다. 이미 구현된 보호·기존 회귀 검사는 보존한다. 아래 2026-10-22 기록 이후 사진·분석 API는 PR #352로 통합됐으므로 당시 분석 연결 404를 현재 서버 전체 상태로 해석하지 않는다.
 
-2026-10-22 준비 범위: §3.1·§4.2~4.4의 HTTP 처리와 저장소 독립 경로 계산은 구현했다. 같은 날 DB 표·근거 파일 저장·접수 뒤 계산을 연결해 로컬 DB에서 접수부터 결과 조회까지 확인했다(DECISIONS §336). 카메라 표가 없어 경로 구간의 has_cctv는 false이고 분석 작업 연결은 404다. `vehicle-midsize-pumper-team-v1`(임시 2.5m) 한 종류를 사용하고 미등록 분석 설정은 만들지 않는다. 2026-10-28 경로 성공률 KPI를 위해 `vehicle-narrow-pumper-team-v1`(경형 1.9m 규격 상한)을 더해 catalog·경로 접수가 두 차량을 받도록 로컬 커밋했다(DECISIONS §368). 서버 DB 반영 전에는 catalog에 중형만 나온다. 인증·중복 요청·입력·미확정·버전 충돌·경로 결과는 합성 시험으로, DB 표·근거 파일·접수 뒤 계산은 임시 PostgreSQL 시험과 로컬 DB로 확인했다. 멈춘 계산은 API 시작 때와 60초마다 다시 계산한다(재시도 최대 2회, DECISIONS §337). 실제 S3 근거 저장·GIS 표시 연결은 검증 전이다. 아래 수용 검사 전체 완료를 뜻하지 않는다.
+2026-10-22 준비 범위: §3.1·§4.2~4.4의 HTTP 처리와 저장소 독립 경로 계산은 구현했다. 같은 날 DB 표·근거 파일 저장·접수 뒤 계산을 연결해 로컬 DB에서 접수부터 결과 조회까지 확인했다(DECISIONS §336). 카메라 표가 없어 경로 구간의 has_cctv는 false이고 분석 작업 연결은 404다. `vehicle-midsize-pumper-team-v1`(임시 2.5m) 한 종류를 사용하고 미등록 분석 설정은 만들지 않는다. 2026-10-28 경로 성공률 KPI를 위해 `vehicle-narrow-pumper-team-v1`(경형 1.9m 규격 상한)을 더해 catalog·경로 접수가 두 차량을 받도록 로컬 커밋했다(DECISIONS §372). 서버 DB 반영 전에는 catalog에 중형만 나온다. 인증·중복 요청·입력·미확정·버전 충돌·경로 결과는 합성 시험으로, DB 표·근거 파일·접수 뒤 계산은 임시 PostgreSQL 시험과 로컬 DB로 확인했다. 멈춘 계산은 API 시작 때와 60초마다 다시 계산한다(재시도 최대 2회, DECISIONS §337). 실제 S3 근거 저장·GIS 표시 연결은 검증 전이다. 아래 수용 검사 전체 완료를 뜻하지 않는다.
 
 | 구분 | 확인/검사 |
 | --- | --- |
@@ -655,4 +709,12 @@ S3 설정의 `profile_name` 필드는 필수이며 PC는 제한 역할 프로필
 
 2026-10-26 로컬 구현 보완: 작업 조회의 `reason_message`와 `result.reason_message`는 `analysis_result.reason_message`에 보존한 ROI 상세 실패 설명이다. 정상·대기·기존 결과 및 상세 설명이 없는 실행환경 오류는 null이다. 예외 원문·서버 경로는 넣지 않는다. `reason_code`는 기존 기계 분류를 유지한다. 실패 결과는 `publication_status=history_only`이며 도로 상태를 덮어쓰지 않는다. 화면은 작업 실패의 상세 문구를 우선 표시하고 null이면 reason_code별 문구를 사용한다. 도로 전체를 회색으로 덮는 정책 변경은 포함하지 않는다. DB 추가 마이그레이션 d4e5f6a7b8c9를 API 재시작 전에 적용한다.
 
-2026-10-28 로컬 구현(DECISIONS §369): 사진 분석 한 번이 등록 팀 차량(중형·경형) 모두의 결과와 도로 상태를 기록한다. 요청·응답 형식은 그대로다. DB 추가 마이그레이션 e5f6a7b8c9d0(`analysis_job_vehicle` 표, 결과 유일성 작업·차량별)을 API 재시작 전에 적용한다. 작성 PC에서 API·임시 PostgreSQL 검사는 실행하지 못했다.
+2026-10-28 로컬 구현(DECISIONS §373): 사진 분석 한 번이 등록 팀 차량(중형·경형) 모두의 결과와 도로 상태를 기록한다. 요청·응답 형식은 그대로다. DB 추가 마이그레이션 e5f6a7b8c9d0(`analysis_job_vehicle` 표, 결과 유일성 작업·차량별)을 API 재시작 전에 적용한다. 작성 PC에서 API·임시 PostgreSQL 검사는 실행하지 못했다.
+
+2026-10-29 로컬 구현(DECISIONS §382): 분석 결과에 SegFormer 기록을 함께 저장하고 §3.5로 조회한다. 기존 요청·응답 형식은 그대로다. DB 추가 마이그레이션 7c2d91e4a6b8(`analysis_result.segmentation_preview` JSONB, 기존 차량 분석·시나리오 이력의 통합 a7b8c9d0e1f2 다음)을 API 재시작 전에 적용한다. 이전 결과는 채우지 않는다.
+
+2026-10-29 로컬 구현(DECISIONS §383): §2.2 도착지 촬영 요청 API 네 개를 더한다. 기존 사진·분석 API의 요청·응답은 그대로다. DB 추가 마이그레이션 bf8dfba43a6e(`capture_request` 표)를 7c2d91e4a6b8 다음에, API 재시작 전에 적용한다.
+
+2026-10-30 구현(DECISIONS §385): 분석 결과에 폭 계산 근거를 함께 저장하고 §3.5a로 조회한다. 기존 요청·응답 형식은 그대로다. DB 추가 마이그레이션 209d16c24e17(`analysis_result.measurement_evidence` JSONB)을 bf8dfba43a6e 다음에, API 재시작 전에 적용한다. 이전 결과는 채우지 않으며 화면은 재분석 필요로 표시한다.
+
+2026-10-30 구현(DECISIONS §386): SegFormer + DaCUP 설정 `cfg-segformer-dacup-corridor-v1`과 §3.5b를 더한다. 기존 설정의 요청·응답과 계산은 그대로다. DB 추가 마이그레이션 b250c46c0794(설정 행, `analysis_result.obstacle_mask` JSONB)를 209d16c24e17 다음에 적용한다. 서버에 DaCUP 실행 자료를 넣기 전에는 화면 기본값을 바꾸지 않는다.

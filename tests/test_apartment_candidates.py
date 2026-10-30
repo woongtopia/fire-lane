@@ -153,12 +153,19 @@ def test_building_crossing_is_not_published_as_a_candidate():
 def test_manual_pipeline_input_is_explicit_and_registered():
     from firelane import pipeline
     root=Path(__file__).resolve().parents[1]
-    ledger=yaml.safe_load((root/"sources.yaml").read_text(encoding="utf-8"))
+    ledger_path=root/"sources.yaml"
+    ledger=yaml.safe_load(ledger_path.read_text(encoding="utf-8"))
     paths={row["path"] for row in ledger["outputs"].values()}
+    # The source ledger supplies publication metadata; it is not a field output.
+    assert ledger_path in pipeline.EXTERNAL_INPUTS
+    publish=next(step for step in pipeline.STEPS if step.name=="publish")
+    assert ledger_path in publish.reads
     for path in pipeline.EXTERNAL_INPUTS:
         if path==pipeline.RAW:
             continue
         assert path.is_file()
+        if path==ledger_path:
+            continue
         assert path.relative_to(root).as_posix() in paths
         assert path.parent==pipeline.FIELD  # Never exempt an entire writable folder.
 

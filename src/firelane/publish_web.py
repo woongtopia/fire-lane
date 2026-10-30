@@ -4,16 +4,17 @@ publish_web.py — data/processed 산출물을 web/data 경량 사본으로 내�
 
     python -m firelane.publish_web --cctv-only   CCTV 지점·캐시 버전·웹 지문만 갱신
     python -m firelane.publish_web --buildings-only   건물 이름·주소·대표점·캐시 버전·웹 지문만 갱신
+    python -m firelane.publish_web --building-info-only   건물 상세·모든 층 입주업체·캐시·웹 지문만 갱신
     python -m firelane.publish_web --apartments-only  아파트 후보 통로·동별 접근점만 발행
     python -m firelane.publish_web --fleet-only       관리카드 차량 제원·캐시 버전·웹 지문만 발행
 
 IN    processed/*.geojson · processed/segments.schema.json ·
       processed/route_vehicle.csv · processed/corridor_5186.gpkg ·
       processed/building_5186.gpkg · processed/ngii1k_light_5186.gpkg ·
-      sources.yaml road_link에 등록된 도로명 원천 ZIP ·
+      sources.yaml의 자료 기준일 · road_link에 등록된 도로명 원천 ZIP ·
       data/field/apartment_candidate_centerlines.json ·
       data/field/fire_vehicle_cards_dongbu_20261006.csv
-OUT   web/data/  — 아래 열일곱. ★ 중괄호 축약을 쓰지 않는다. 선언은
+OUT   web/data/  — 아래 파일. ★ 중괄호 축약을 쓰지 않는다. 선언은
       기계가 대조하는 것이고(tests/test_declaration_reality.py) 축약하면
       그 대조가 이름을 못 찾는다.
         segments.geojson      boundary.geojson
@@ -22,6 +23,7 @@ OUT   web/data/  — 아래 열일곱. ★ 중괄호 축약을 쓰지 않는다.
         poi.geojson           streetlights.geojson lightpoles.geojson
         segments.schema.json  vehicle_spec.json    route_vehicle.json
         fleet_vehicles.json   _manifest.json       apartment_candidates.json
+        building_info.json
         apartment_ortho/*.jpg
       ★ web/data/view.json 은 terrain·ortho 가 넣어둔 타일 범위를 읽어
         보존하고 다시 쓴다 — writes 가 아니라 **mutates** 다
@@ -43,7 +45,7 @@ import geopandas as gpd
 import pandas as pd
 
 from contracts.cctv import cctv_site_id
-from firelane import fleet_cards, webmanifest
+from firelane import building_names, fleet_cards, room_inventory, webmanifest
 from firelane.paths import PROCESSED, ROOT
 
 OUT = PROCESSED
@@ -114,16 +116,57 @@ def building_road_source():
 
 def read_building_road_names(source, entry):
     """도로 형상을 재생성하지 않고 등록된 ZIP의 도로명 속성만 읽는다."""
+    return read_registered_attributes(source, entry, ["SIG_CD", "RN_CD", "RN"])
+
+
+def read_registered_attributes(source, entry, columns):
+    """같은 원천 ZIP의 전량 속성을 읽어 지도 범위 밖의 중복도 확인한다."""
     with zipfile.ZipFile(source) as archive:
         members = [name for name in archive.namelist()
                    if PurePosixPath(name).name.casefold() == entry["layer"].casefold()]
     if not members:
-        raise ValueError(f"건물 주소용 도로명 레이어 없음: {entry['layer']}")
+        raise ValueError(f"건물 주소 대조용 레이어 없음: {entry['layer']}")
     frames = [gpd.read_file(f"zip://{source.as_posix()}!{name}",
                             encoding=entry["encoding"], ignore_geometry=True,
-                            columns=["SIG_CD", "RN_CD", "RN"])
+                            columns=columns)
               for name in sorted(members)]
     return pd.concat(frames, ignore_index=True)
+
+
+def building_name_sources():
+    from firelane import ledger
+    from firelane.ingest import paths_for
+
+    entry = ledger.load()["datasets"]["building"]
+    paths = paths_for("building", entry)
+    if len(paths) != 1:
+        raise ValueError(f"건물명 대조용 building 원천은 1개여야 합니다: {len(paths)}개")
+    name_source, name_entry = building_names.source()
+    boundary_entry = ledger.load()["datasets"]["boundary_emd"]
+    boundary_paths = paths_for("boundary_emd", boundary_entry)
+    if len(boundary_paths) != 1:
+        raise ValueError("건물명 대조용 법정동 원천은 1개여야 합니다")
+    return paths[0], entry, name_source, name_entry, boundary_paths[0], boundary_entry
+
+
+def read_building_name_inputs(road_names):
+    source, entry, name_source, name_entry, boundary_source, boundary_entry = building_name_sources()
+    buildings = read_registered_attributes(source, entry, [
+        "BUL_MAN_NO", "BULD_NM", "POS_BUL_NM", "SIG_CD", "EMD_CD", "LI_CD",
+        "LNBR_MNNM", "LNBR_SLNO", "MNTN_YN", "RDS_SIG_CD", "RN_CD", "BULD_MNNM", "BULD_SLNO"])
+    buildings["road_address"], _ = building_road_addresses(buildings, road_names)
+    boundary = read_registered_attributes(boundary_source, boundary_entry, ["EMD_CD", "EMD_KOR_NM"])
+    dong_names = {}
+    for row in boundary.itertuples(index=False):
+        code, name = room_inventory.text(row.EMD_CD), room_inventory.text(row.EMD_KOR_NM)
+        if code in dong_names and dong_names[code] != name:
+            raise ValueError(f"동일 법정동 코드의 이름이 서로 다릅니다: {code}")
+        dong_names[code] = name
+    buildings["EMD_KOR_NM"] = [dong_names.get(_fixed_code(row.SIG_CD, 5)
+                                               + _fixed_code(row.EMD_CD, 3), "")
+                                 for row in buildings.itertuples(index=False)]
+    version = str(name_entry["updated"])
+    return buildings, building_names.read(name_source, name_entry), version
 
 
 def _unsigned_integer(value):
@@ -173,6 +216,13 @@ def building_road_addresses(buildings, roads):
     return addresses, reasons
 
 
+def dataset_source_date(name):
+    """발행 자료의 기준일도 원천 대장 한 곳에서 가져온다."""
+    from firelane import ledger
+
+    return str(ledger.load()["datasets"][name]["updated"])
+
+
 def build_building_places(buildings, scope, road_names=None):
     """건물 형상·높이를 보존하며 이름과 검색·라벨이 공유할 내부 대표점을 낸다.
 
@@ -204,6 +254,103 @@ def build_building_places(buildings, scope, road_names=None):
     return b[cols + ["geometry"]].to_crs(4326)
 
 
+def build_poi_places(poi, scope4, *, source_date):
+    """모든 층 업체를 검색·입주 목록에 제공한다. 간판 표시는 웹에서 고른다.
+
+    업체 식별자와 건물관리번호는 원문 문자열로 보존한다. 건물관리번호는
+    GIS의 BUL_MAN_NO와 다른 체계이므로 숫자 변환이나 임의 결합을 하지 않는다.
+    """
+    poi = poi.to_crs(4326)
+    poi = poi[poi.within(scope4)].copy()
+    poi["cat"] = poi["상권업종대분류명"].fillna("기타")
+    for name in ("상호명", "상권업종중분류명", "도로명주소"):
+        poi[name] = poi[name].map(lambda value: "" if pd.isna(value) else str(value).strip())
+    floors = pd.to_numeric(poi["층정보"], errors="coerce")
+    poi["floor"] = floors.where(floors.notna() & floors.mod(1).eq(0))
+    for original, published in (("상가업소번호", "store_id"), ("건물관리번호", "building_id")):
+        poi[published] = poi[original].map(lambda value: "" if pd.isna(value) else str(value).strip())
+    poi["source_date"] = source_date
+    return poi[["상호명", "cat", "상권업종중분류명", "도로명주소",
+                "store_id", "building_id", "floor", "source_date", "geometry"]].rename(
+        columns={"상호명": "name", "상권업종중분류명": "sub", "도로명주소": "addr"})
+
+
+def build_building_info(buildings, scope, road_names, poi, *, building_date, tenant_date,
+                        rooms=None, emd_names=None, room_scope=None, room_date=None,
+                        name_buildings=None, name_rows=None, name_version=None):
+    """기존 지도 형상·POI를 바꾸지 않는 건물 상세와 모든 층 입주업체 사본."""
+    places = build_building_places(buildings, scope, road_names)
+    source = buildings.to_crs(5186)
+    source = source[source.intersects(scope)]
+    room_details, room_stats = ({}, {}) if rooms is None else room_inventory.match(
+        buildings, rooms, emd_names, district_code=room_scope["code"], source_date=room_date)
+    eligible_ids = set()
+    for index, place in places.iterrows():
+        info = room_details.get(index, {})
+        # 현재 화면에 이미 있는 등록명·CSV명은 대장 이름으로 덮어쓰지 않는다.
+        registered = info.get("registered_names", [place.BULD_NM, place.POS_BUL_NM])
+        if not any(room_inventory.text(name) for name in [*registered, info.get("name", "")]):
+            number = _unsigned_integer(place.BUL_MAN_NO)
+            if number is not None:
+                eligible_ids.add(str(number))
+    name_details, name_stats = ({}, {}) if name_rows is None else building_names.match(
+        name_buildings, name_rows, eligible_ids=eligible_ids, source_version=name_version)
+    details = []
+    for (index, place), raw_floor in zip(places.iterrows(), source.GRO_FLO_CO, strict=True):
+        number = _unsigned_integer(place.BUL_MAN_NO)
+        floor = _unsigned_integer(raw_floor)
+        room_info = room_details.get(index)
+        if room_info and room_info["name"] and (pd.isna(place.place_lng) or pd.isna(place.place_lat)):
+            point = gpd.GeoSeries([source.loc[index].geometry.representative_point()], crs=5186).to_crs(4326).iloc[0]
+            room_info = {**room_info, "representative_point": [round(point.x, 7), round(point.y, 7)]}
+        name_info = name_details.get(str(number))
+        # 원본 전체의 유일 지번과 대조한 도로명이 현재 발행 건물과도 같아야 한다.
+        if name_info and name_info["road_address"] != place.road_address:
+            name_stats["published_address_mismatch"] = name_stats.get("published_address_mismatch", 0) + 1
+            name_info = None
+        if name_info:
+            point = gpd.GeoSeries([source.loc[index].geometry.representative_point()], crs=5186).to_crs(4326).iloc[0]
+            name_info = {**name_info, "representative_point": [round(point.x, 7), round(point.y, 7)]}
+        details.append({
+            "building_id": str(number) if number is not None else "",
+            "road_address": place.road_address,
+            "source_floors": floor if floor is not None and floor > 0 else None,
+            "source_date": building_date,
+            **({"room_info": room_info} if room_info is not None else {}),
+            **({"name_info": name_info} if name_info is not None else {}),
+        })
+    scope4 = gpd.GeoSeries([scope], crs=5186).to_crs(4326).iloc[0]
+    tenants = build_poi_places(poi, scope4, source_date=tenant_date)
+    if rooms is not None:
+        room_stats["published_buildings"] = sum("room_info" in row for row in details)
+        room_stats["published_names"] = sum(bool(row.get("room_info", {}).get("name")) for row in details)
+    if name_rows is not None:
+        name_stats["published_names"] = sum("name_info" in row for row in details)
+    return {"schema": "firelane.building-info.v1", "buildings": details,
+            "tenants": json.loads(tenants.to_json(drop_id=True)),
+            **({"room_inventory_summary": room_stats} if rooms is not None else {}),
+            **({"building_name_summary": name_stats} if name_rows is not None else {})}
+
+
+def write_building_info():
+    road_source, road_entry = building_road_source()
+    room_source, room_entry, room_scope = room_inventory.source()
+    road_names = read_building_road_names(road_source, road_entry)
+    name_buildings, name_rows, name_version = read_building_name_inputs(road_names)
+    scope = gpd.read_file(P / "scope_5186.gpkg").to_crs(5186).geometry.iloc[0]
+    info = build_building_info(
+        gpd.read_file(P / "building_5186.gpkg"), scope,
+        road_names, gpd.read_file(P / "poi_store.geojson"),
+        building_date=dataset_source_date("building"), tenant_date=dataset_source_date("poi_store"),
+        rooms=room_inventory.read(room_source, room_entry),
+        emd_names=gpd.read_file(P / "boundary_emd.geojson"),
+        room_scope=room_scope, room_date=room_entry["updated"],
+        name_buildings=name_buildings, name_rows=name_rows, name_version=name_version)
+    (W / "building_info.json").write_text(
+        json.dumps(info, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    return info
+
+
 def refresh_web_build():
     """도로·CCTV·건물의 한정 발행에도 이전 지도 자료 캐시를 무효화한다."""
     digest = hashlib.sha256()
@@ -216,6 +363,10 @@ def refresh_web_build():
     digest.update(b"buildings.geojson")
     digest.update(webmanifest.committed_bytes(buildings_path)
                   if buildings_path.exists() else b"missing")
+    info_path = W / "building_info.json"
+    if info_path.exists():
+        digest.update(b"building_info.json")
+        digest.update(webmanifest.committed_bytes(info_path))
     apartments_path = W / "apartment_candidates.json"
     if apartments_path.exists():
         digest.update(b"apartment_candidates.json")
@@ -322,6 +473,33 @@ def publish_buildings_only():
     webmanifest.write()
     lineage.record(P, ROOT, step, expand)
     print(f"건물 {len(buildings)}개 이름·주소·대표점 발행 완료")
+
+
+def publish_building_info_only():
+    """상세 보충파일·캐시·웹 지문만 발행한다. 기존 건물/POI 바이트는 보존한다."""
+    from firelane import lineage
+    from firelane.pipeline import STEPS, Step, expand
+
+    if webmanifest.check():
+        raise RuntimeError("기존 웹 계보가 불일치합니다. 원인을 확인한 뒤 발행하세요")
+    road_source, _ = building_road_source()
+    room_source, _, _ = room_inventory.source()
+    building_source, _, name_source, _, boundary_source, _ = building_name_sources()
+    step = Step("publish-building-info", "publish_web", "건물 상세·모든 층 입주업체 한정 발행",
+                W / "building_info.json",
+                reads=(P / "building_5186.gpkg", P / "poi_store.geojson", P / "scope_5186.gpkg",
+                       P / "boundary_emd.geojson", road_source, room_source, building_source, name_source, boundary_source,
+                       ROOT / "sources.yaml",
+                       W / "segments.geojson", W / "cctv.geojson", W / "buildings.geojson"),
+                writes=(W / "building_info.json", W / "_manifest.json"), mutates=(W / "view.json",))
+    lineage.verify(P, ROOT, step, expand, [*STEPS, step])
+    info = write_building_info()
+    refresh_web_build()
+    webmanifest.write()
+    lineage.record(P, ROOT, step, expand)
+    print(f"건물 상세 {len(info['buildings'])}개·입주업체 {len(info['tenants']['features'])}개 발행 완료")
+    print("원룸 현황 연결 " + json.dumps(info.get("room_inventory_summary", {}), ensure_ascii=False))
+    print("건축물대장 명칭 연결 " + json.dumps(info.get("building_name_summary", {}), ensure_ascii=False))
 
 
 def publish_apartments_only():
@@ -550,6 +728,8 @@ def main():
         columns={"상호명": "name", "상권업종중분류명": "sub", "도로명주소": "addr"}
     ).to_file(W/"poi.geojson", **PREC)
     print(f"  상가 POI {len(poi)}개 (지상 1층 · {poi.cat.nunique()}개 업종)")
+    # 상세·검색은 별도 사본으로 모든 층을 제공한다. 기존 GIS/3D의 POI 형식은 보존한다.
+    write_building_info()
 
     # ── 시설 마커 ──────────────────────────────────────────────
     # 형상·색·크기는 표현이다. web/config.js 의 markers[] 가 정본이고
@@ -669,6 +849,7 @@ if __name__ == "__main__":
     only = parser.add_mutually_exclusive_group()
     only.add_argument("--cctv-only", action="store_true", help="CCTV 지점·캐시 버전·웹 지문만 발행")
     only.add_argument("--buildings-only", action="store_true", help="건물 이름·주소·대표점·캐시 버전·웹 지문만 발행")
+    only.add_argument("--building-info-only", action="store_true", help="건물 상세·모든 층 입주업체·캐시·웹 지문만 발행")
     only.add_argument("--apartments-only", action="store_true", help="아파트 후보 통로·동별 접근점만 발행")
     only.add_argument("--fleet-only", action="store_true", help="관리카드 차량 제원·캐시 버전·웹 지문만 발행")
     args = parser.parse_args()
@@ -678,6 +859,8 @@ if __name__ == "__main__":
         publish_fleet_only()
     elif args.buildings_only:
         publish_buildings_only()
+    elif args.building_info_only:
+        publish_building_info_only()
     elif args.apartments_only:
         publish_apartments_only()
     else:

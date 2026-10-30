@@ -96,12 +96,17 @@ def test_estimate_uses_photo_bytes_gis_width_and_existing_validation(workers):
     model = Path("private-model")
     result = analysis_runtime.analyze_photo(workers.data, 6.0, model_dir=model)
 
+    command, request, options = workers.calls[0]
+    # The returned preview is the same checked record the width worker measured, and the
+    # measurement is the worker's own ROI·scan·bottleneck output, not a recomputation (§385).
     assert result == analysis_runtime.WidthEstimate("estimated", 3.0, 0.5,
-                                                    "Complete synthetic corridor")
+                                                    "Complete synthetic corridor", request["preview"],
+                                                    minimum_result(request))
+    assert result.measurement["schema"] == "firelane.photo-width.v2"
+    assert result.preview["schema"] == "firelane.segmentation-preview.v1"
     assert workers.received == [workers.data] and workers.closed == 1
     assert workers.analyze_timeouts == [75]
     assert workers.model_dir == model
-    command, request, options = workers.calls[0]
     assert Path(command[1]).name == "estimate_photo_width.mjs"
     assert request["reference_width_m"] == 6.0
     assert request["preview"]["source"]["sha256"] == hashlib.sha256(workers.data).hexdigest()
@@ -114,6 +119,49 @@ def test_unavailable_width_stays_unavailable_without_a_passability_guess(workers
 
     assert result.status == "unavailable" and result.width_m is None
     assert workers.calls[0][1]["reference_width_m"] is None and workers.closed == 1
+    # SegFormer finished, so its record stays available to explain the missing width.
+    assert result.preview == workers.calls[0][1]["preview"]
+    # The width tool's own reason (no ROI line) is kept as the measurement record.
+    assert result.measurement == minimum_result(workers.calls[0][1])
+    assert result.measurement["bottleneck"] is None
+
+
+def test_dacup_config_hands_the_existing_dacup_mask_to_the_same_width_tool(workers, monkeypatch):
+    """SegFormer + DaCUP(§386): the mask from tools/dacup_photo.py goes into the width request."""
+    import dacup_photo
+
+    calls = []
+
+    def fake_dacup(data, preview, run_worker):
+        calls.append((data, preview["source"], run_worker))
+        return {"schema": "firelane.obstacle-mask.v1", "source": preview["source"]}
+
+    monkeypatch.setattr(analysis_runtime, "_dacup_ready", lambda _module: True)
+    monkeypatch.setattr(dacup_photo, "analyze", fake_dacup)
+    result = analysis_runtime.analyze_photo(workers.data, 6.0, with_obstacles=True)
+
+    _, request, _ = workers.calls[0]
+    assert [(data, source) for data, source, _ in calls] == [(workers.data, request["preview"]["source"])]
+    assert request["obstacles"] == result.obstacles == fake_dacup(workers.data, request["preview"], None)
+    assert set(request) == {"preview", "reference_width_m", "obstacles"}
+
+
+def test_missing_dacup_runtime_fails_before_any_model_without_segformer_fallback(workers, monkeypatch):
+    monkeypatch.setattr(analysis_runtime, "_dacup_ready", lambda _module: False)
+
+    with pytest.raises(analysis_runtime.AnalysisRuntimeError) as error:
+        analysis_runtime.analyze_photo(workers.data, 6.0, with_obstacles=True)
+
+    assert error.value.reason_code == "dependency_unavailable"
+    assert workers.received == [] and workers.calls == []
+
+
+def test_segformer_config_never_runs_dacup(workers, monkeypatch):
+    import dacup_photo
+
+    monkeypatch.setattr(dacup_photo, "analyze", lambda *_args: pytest.fail("DaCUP must not run"))
+    result = analysis_runtime.analyze_photo(workers.data, 6.0)
+    assert result.obstacles is None and "obstacles" not in workers.calls[0][1]
 
 
 def test_runtime_failure_is_distinct_from_width_unavailable_and_closes_worker(workers):

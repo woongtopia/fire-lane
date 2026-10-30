@@ -1,4 +1,4 @@
-"""EC2 팀 화면은 로그인 세션 확인 뒤 자산을 제공하고 API의 Bearer·로그인 인증을 보존한다(DECISIONS §374)."""
+"""EC2 팀 화면은 로그인 세션 확인 뒤 자산을 제공하고 API의 Bearer·로그인 인증을 보존한다(DECISIONS §389)."""
 from __future__ import annotations
 
 import base64
@@ -106,6 +106,7 @@ def nginx_site(tmp_path_factory):
         "web/README.md": "private documentation", "web/.env": "private test setting",
         "web/tests/leak.json": "private test data", "web/unit.test.mjs": "private test code",
         "web/private.py": "private generator", "scene3d/integrated/index.html": "3D test page",
+        "scene3d/vehicles/index.html": "vehicle model test page",
         "scene3d/index.html": "fixture test page", "scene3d/gis/generated/expansion.json": "{}",
         "scene3d/data/building_ledger.csv": "private,source", "scene3d/camera.test.mjs": "private test code",
         "contracts/scene_package_draft.json": "{}", "contracts/other.json": "private contract",
@@ -197,6 +198,7 @@ OLD_BASIC = "Basic " + base64.b64encode(b"test-viewer:synthetic-password").decod
 
 
 @pytest.mark.parametrize("path", ["/", "/index.html", "/api-check.html", "/scene3d/integrated/",
+                                  "/scene3d/vehicles/",
                                   "/scene3d/?mode=fixture", "/scene3d/deployment.json",
                                   "/scene3d/gis/generated/expansion.json", "/src/contracts/scene_package_draft.json"])
 def test_actual_nginx_requires_team_login_before_returning_runtime_assets(nginx_site, path):

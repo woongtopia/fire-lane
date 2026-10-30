@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import test from "node:test";
 import {createCctvPhotoViewer} from "../web/js/ui/cctv-photos.js";
+import {createPhotoReview} from "../web/js/demo/photo-review.js";
 
 const {JSDOM} = createRequire(import.meta.url)("jsdom");
 const demoGroups = JSON.parse(readFileSync(new URL("../web/demo-photo-sites.json",import.meta.url),"utf8")).groups;
@@ -15,7 +16,7 @@ const groups = [{siteId:siteA,label:"합성 골목 입구",address:"검수용 �
   {filename:"south.jpg",label:"남쪽",capturedAt:null,url:"./assets/demo/cctv/south.jpg"},
 ]},{siteId:siteB,label:"합성 빈 지점",photos:[]}];
 
-function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=false,selectedIconUrl,getPhotoRoad,onPhotoChange,onClose,management,analysis=false}={}){
+function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=false,selectedIconUrl,getPhotoRoad,onPhotoChange,onClose,management,review,analysis=false,sharedEvidence=null}={}){
   const dom = new JSDOM('<!doctype html><body><button id="map-focus">지도</button><button id="map-other">다른 지도 도구</button></body>',{url});
   globalThis.document = dom.window.document;
   dom.window.HTMLDialogElement.prototype.showModal = () => assert.fail("사진창은 지도를 막는 모달로 열지 않는다");
@@ -28,7 +29,7 @@ function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=fa
   const viewer = createCctvPhotoViewer({groups:records,selectedIconUrl,getPhotoRoad,onPhotoChange:onPhotoChange && ((group,photo) => {
     assert.equal(document.querySelector("dialog").open,true,"사진 변경 통지는 팝업이 열린 뒤 전달해 지도 배치에 크기를 사용할 수 있다");
     onPhotoChange(group,photo);
-  }),onClose,management,analysis});
+  }),onClose,management,review,analysis,sharedEvidence});
   viewer.init();
   const find = selector => document.querySelector(selector);
   const open = (id=siteA,spec="m-cctv") => viewer.open({spec:{id:spec},properties:{cctv_site_id:id}});
@@ -376,6 +377,7 @@ test("닫힌 사진창의 늦은 원본 응답은 표시하지 않고 해제한�
 
 test("분석 보기의 같은 목록은 진행 중 근거 조회를 유지하고 분석 결과가 바뀔 때만 다시 조회한다",async t=>{
   const records=sharedPhotoRecords(),evidence=[];
+  records[0].photos[0].dataset="simulation";
   records[0].photos[0].analysis={status:"running"};
   t.mock.method(globalThis,"fetch",url=>{
     assert.equal(url,"/api/road-widths");
@@ -405,6 +407,226 @@ test("분석 보기의 같은 목록은 진행 중 근거 조회를 유지하고
   assert.equal(ui.find(".cctv-photo-image").src,"blob:http://localhost:8000/analysis-4");
   assert.equal(evidence.length,2,"원본 보기로 돌아가면 분석 근거를 조회하지 않는다");
 });
+
+test("simulation 공유 사진의 분석 보기는 저장 근거 조회기만 쓰고 사진을 바꾸면 늦은 결과를 버린다",async t=>{
+  const records=sharedPhotoRecords();
+  records[0].photos.push({...records[0].photos[0],photoId:"shared-south",label:"남쪽",url:"/api/photos/shared-south/content?version=1"});
+  t.mock.method(globalThis,"fetch",()=>assert.fail("공유 사진은 로컬 분석 서버를 부르지 않는다"));
+  const calls=[];
+  const ui=setup(t,{records,analysis:true,sharedEvidence:(photo,source,mode)=>new Promise(resolve=>calls.push({photo,source,mode,resolve})),
+    management:{onSave:async()=>({ok:true}),resolvePhotoSource:async photo=>({url:`blob:http://localhost:8000/${photo.photoId}`})}});
+  ui.open();await flushPhotoSource();
+  ui.find('[data-evidence="segformer"]').click();await flushPhotoSource();
+  assert.deepEqual(calls.map(call=>[call.photo.photoId,call.source,call.mode]),
+    [["shared-north","blob:http://localhost:8000/shared-north","segformer"]]);
+  // 결과가 오기 전에 다음 사진으로 바꾼다. 같은 보기로 새 사진의 저장 근거만 조회한다.
+  ui.find('[data-photo-step="1"]').click();await flushPhotoSource();
+  assert.deepEqual(calls.map(call=>call.photo.photoId),["shared-north","shared-south"]);
+  const image=ui.find(".cctv-photo-image");
+  calls[0].resolve({url:"data:image/png;base64,bm9ydGg=",caption:"북쪽 그림"});await flushPhotoSource();
+  assert.equal(ui.find(".cctv-photo-image"),image);
+  assert.notEqual(image.src,"data:image/png;base64,bm9ydGg=","이전 사진의 분석 그림을 겹쳐 그리지 않는다");
+  calls[1].resolve({url:null,caption:"재분석 필요 · 이 사진에 연결된 저장 분석 결과가 없습니다."});await flushPhotoSource();
+  assert.equal(image.src,"blob:http://localhost:8000/shared-south","그릴 근거가 없으면 원본을 표시한다");
+  assert.equal(ui.find(".photo-evidence-caption").textContent,"재분석 필요 · 이 사진에 연결된 저장 분석 결과가 없습니다.");
+});
+
+for(const dataset of [undefined,"real"]){
+test(`${dataset ?? "기본 현장"} 사진은 분석 탭 없이 원본을 표시하고 숨긴 탭으로 분석을 요청하지 않는다`,t=>{
+  const records=structuredClone(groups);
+  records[0].photos[0].dataset=dataset;
+  t.mock.method(globalThis,"fetch",()=>assert.fail("real 사진에서 분석 그림을 요청하면 안 된다"));
+  const ui=setup(t,{records,analysis:true,sharedEvidence:()=>assert.fail("real 사진에서 저장 분석 근거를 조회하면 안 된다")});
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true,"사진을 열기 전부터 관제 사진창 크기를 정한다");
+  ui.open();
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true,"분석 탭을 숨겨도 관제 사진창 크기는 유지한다");
+  const image=ui.find(".cctv-photo-image");
+  assert.equal(image.src,"http://localhost:8000/assets/demo/cctv/north.jpg");
+  assert.equal(ui.find("dialog").classList.contains("has-analysis"),false);
+  assert.equal(ui.find(".photo-evidence-controls").hidden,true,"빈 분석 보기 줄도 숨긴다");
+  assert.equal(ui.find(".photo-evidence-caption").hidden,true);
+  for(const button of document.querySelectorAll("[data-evidence]")){
+    assert.equal(button.hidden,true);button.click();
+  }
+  assert.equal(ui.find(".cctv-photo-image"),image,"숨긴 탭 클릭은 원본을 다시 불러오지도 않는다");
+});
+}
+
+test("simulation 분석 중 real로 바뀌면 원본으로 돌아가고 늦은 분석 응답을 무시한다",async t=>{
+  const records=sharedPhotoRecords(),evidence=[];
+  records[0].photos[0].dataset="simulation";
+  t.mock.method(globalThis,"fetch",()=>new Promise(resolve=>evidence.push(resolve)));
+  const ui=setup(t,{records,analysis:true,management:{onSave:async()=>({ok:true}),resolvePhotoSource:async()=>
+    ({url:"blob:http://localhost:8000/dataset-photo"})}});
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true);
+  ui.open();await flushPhotoSource();
+  for(const button of document.querySelectorAll("[data-evidence]"))assert.equal(button.hidden,false);
+  ui.find('[data-evidence="measurement"]').click();await flushPhotoSource();
+  assert.equal(evidence.length,1);
+  const real=structuredClone(records);real[0].photos[0].dataset="real";
+  ui.viewer.updateGroups(real);await flushPhotoSource();
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true,"real 갱신으로 사진창을 축소하지 않는다");
+  const image=ui.find(".cctv-photo-image");
+  assert.equal(image.src,"blob:http://localhost:8000/dataset-photo");
+  assert.equal(ui.find("dialog").classList.contains("has-analysis"),false);
+  assert.equal(ui.find(".photo-evidence-caption").hidden,true);
+  assert.equal(ui.find('[data-photo-manage="analyze"]').hidden,false);
+  assert.equal(ui.find(".photo-evidence-controls").hidden,false,"공유 사진의 다시 분석은 유지한다");
+  evidence[0]({ok:false});await flushPhotoSource();
+  assert.equal(ui.find(".cctv-photo-image"),image);
+  assert.equal(image.src,"blob:http://localhost:8000/dataset-photo");
+  assert.equal(ui.find(".photo-evidence-caption").textContent,"");
+  ui.viewer.updateGroups(records);await flushPhotoSource();
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true,"simulation 복귀도 같은 사진창 크기를 유지한다");
+  assert.equal(ui.find("dialog").classList.contains("has-analysis"),true);
+  assert.equal(ui.find('[data-evidence="measurement"]').hidden,false);
+  assert.equal(ui.find('[data-evidence="original"]').getAttribute("aria-pressed"),"true");
+  assert.equal(evidence.length,1,"simulation으로 돌아와도 원본부터 표시한다");
+});
+
+test("사진 범위를 빈 목록으로 갱신하면 창은 유지하고 늦은 이전 원본을 버린 뒤 새 촬영을 표시한다",async t=>{
+  const records=sharedPhotoRecords(),pending=[],released=[];
+  const ui=setup(t,{records,management:{onSave:async()=>({ok:true}),resolvePhotoSource:photo=>
+    new Promise(resolve=>pending.push({id:photo.photoId,resolve}))}});
+  ui.open();await flushPhotoSource();
+  ui.viewer.updateGroups(records,{photoUrls:[]});
+  assert.equal(ui.find("dialog").open,true);assert.equal(ui.find(".cctv-photo-image"),null);
+  pending[0].resolve({url:"blob:http://localhost:8000/previous-round",release:()=>released.push("previous")});
+  await flushPhotoSource();assert.equal(ui.find(".cctv-photo-image"),null);assert.deepEqual(released,["previous"]);
+  const next=structuredClone(records),photo=next[0].photos[0];
+  photo.photoId="new-round";photo.url="/api/v1/photos/new-round/content?version=1";
+  ui.viewer.updateGroups(next,{photoUrls:[photo.url],preferredPhotoId:photo.photoId,siteId:siteA});
+  await flushPhotoSource();assert.equal(pending[1].id,"new-round");
+  pending[1].resolve({url:"blob:http://localhost:8000/new-round"});await flushPhotoSource();
+  assert.equal(ui.find("dialog").open,true);assert.equal(ui.find(".cctv-photo-image").src,"blob:http://localhost:8000/new-round");
+});
+
+test("촬영 항목의 분석 상태 변경은 같은 사진의 분석 보기를 갱신하고 재사용 출처를 그대로 표시한다",async t=>{
+  const records=sharedPhotoRecords(),photo=records[0].photos[0];
+  photo.dataset="simulation";
+  photo.captureItem={direction_id:"north",scene_version:"scene-2",captured_at:"2026-10-29T01:00:00Z",analysis_status:"pending"};
+  let requests=0;t.mock.method(globalThis,"fetch",async()=>{requests++;return {ok:false};});
+  const ui=setup(t,{records,analysis:true,management:{onSave:async()=>({ok:true}),
+    resolvePhotoSource:async()=>({url:"blob:http://localhost:8000/capture"})}});
+  ui.open();await flushPhotoSource();
+  ui.find('[data-evidence="measurement"]').click();await flushPhotoSource();
+  assert.equal(requests,1);
+  const next=structuredClone(records);
+  next[0].photos[0].captureItem={...photo.captureItem,analysis_status:"reused",analysis_photo_id:"prior-analysis-photo"};
+  ui.viewer.updateGroups(next);await flushPhotoSource();
+  assert.equal(requests,2);
+  assert.equal(ui.find(".cctv-photo-captured").textContent,"2026-10-29T01:00:00Z");
+  assert.match(ui.find(".cctv-photo-capture-basis").textContent,/가상 촬영 · 방향 north · 장면 scene-2 · 이전 분석 재사용 · 분석 원본 사진 prior-analysis-photo/);
+});
+
+test("촬영 회차 사진은 직접 분석을 차단하고 일반 real 사진으로 바꾸면 재분석을 다시 허용한다",async t=>{
+  const records=sharedPhotoRecords(),photo=records[0].photos[0],analyses=[];
+  photo.dataset="simulation";
+  photo.captureItem={direction_id:"north",analysis_status:"reused",analysis_photo_id:"previous-photo"};
+  const ui=setup(t,{records,analysis:true,management:{onSave:async()=>({ok:true}),
+    analyze:async selected=>{analyses.push(selected.photoId);},
+    resolvePhotoSource:async()=>({url:"blob:http://localhost:8000/capture-only"})}});
+  ui.open();await flushPhotoSource();
+  const analyze=ui.find('[data-photo-manage="analyze"]');
+  assert.equal(analyze.hidden,true);
+  assert.equal(ui.find('[data-evidence="measurement"]').hidden,false,"회차 분석 근거 보기는 유지한다");
+  analyze.click();analyze.hidden=false;analyze.click();
+  await flushPhotoSource();assert.deepEqual(analyses,[],"버튼을 강제로 보여도 별도 분석을 요청하지 않는다");
+  const ordinary=structuredClone(records);delete ordinary[0].photos[0].captureItem;
+  ordinary[0].photos[0].dataset="real";
+  ui.viewer.updateGroups(ordinary);await flushPhotoSource();
+  assert.equal(analyze.hidden,false);assert.equal(ui.find(".photo-evidence-controls").hidden,false);
+  analyze.click();await flushPhotoSource();assert.deepEqual(analyses,[photo.photoId]);
+});
+
+test("예시 촬영 사진은 분석 버튼을 숨기고 강제 클릭으로도 실제 분석·그림 조회를 요청하지 않는다",async t=>{
+  const records=sharedPhotoRecords(),photo=records[0].photos[0];
+  photo.dataset="simulation";photo.example=true;
+  let analyses=0;t.mock.method(globalThis,"fetch",()=>assert.fail("예시 사진으로 실제 분석 그림을 요청하면 안 된다"));
+  const ui=setup(t,{records,analysis:true,management:{onSave:async()=>({ok:true}),
+    analyze:async()=>{analyses++;},resolvePhotoSource:async()=>({url:"blob:http://localhost:8000/example-capture"})}});
+  ui.open();await flushPhotoSource();
+  assert.equal(ui.find(".photo-evidence-controls").hidden,true);
+  assert.equal(ui.find(".photo-evidence-caption").hidden,true);
+  for(const button of document.querySelectorAll("[data-evidence]")){
+    assert.equal(button.hidden,true);button.click();
+    button.hidden=false;button.click();
+  }
+  const analyze=ui.find('[data-photo-manage="analyze"]');
+  assert.equal(analyze.hidden,true);analyze.click();analyze.hidden=false;analyze.click();
+  await flushPhotoSource();assert.equal(analyses,0);
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:http://localhost:8000/example-capture");
+  const actual=structuredClone(records);actual[0].photos[0].example=false;
+  ui.viewer.updateGroups(actual);await flushPhotoSource();
+  assert.equal(ui.find(".photo-evidence-controls").hidden,false);
+  assert.equal(analyze.hidden,false);analyze.click();await flushPhotoSource();assert.equal(analyses,1);
+});
+
+test("예시 촬영 사진의 사람 판단은 원본 준비·조회·저장 요청을 만들지 않고 닫힌 뒤에도 차단한다",async t=>{
+  const records=sharedPhotoRecords(),photo=records[0].photos[0];photo.example=true;
+  const requests=[];
+  const review=createPhotoReview({getFeatures:()=>[],pageUrl:()=>"http://localhost:8000/demo.html",
+    store:{list:()=>[],subscribe:()=>()=>{},destroy(){}},
+    fetchImpl:async url=>{requests.push(url);return {ok:false};}});
+  const stateSpy=t.mock.method(review,"getState"),saveSpy=t.mock.method(review,"saveDecision"),
+    revokeSpy=t.mock.method(review,"revoke");
+  review.setPhotos(records);review.setRoadLinks([{photo_url:photo.url,road_id:"road-a"}]);
+  review.setVehicle({id:"vehicle-a",width:2.5,required:3,label:"합성 차량"});
+  let resolveSource;
+  const ui=setup(t,{records,review,getPhotoRoad:()=>({status:"ready",roadId:"road-a"}),
+    management:{onSave:async()=>({ok:true}),resolvePhotoSource:()=>new Promise(resolve=>{resolveSource=resolve;})}});
+  t.after(()=>review.destroy());
+  ui.open();await flushPhotoSource();
+  const panel=ui.find(".cctv-photo-review-panel"),decisions=ui.find(".cctv-photo-review-decisions"),
+    reasons=ui.find(".cctv-photo-review-reason"),reset=ui.find(".cctv-photo-review-reset");
+  assert.equal(panel.hidden,true);assert.equal(decisions.disabled,true);
+  assert.equal(reasons.disabled,true);assert.equal(reset.disabled,true);
+  assert.equal(stateSpy.mock.calls.length,0,"원본 로딩 전에도 판단 근거를 조회하지 않는다");
+  panel.hidden=false;decisions.disabled=false;reasons.disabled=false;reset.disabled=false;
+  ui.find('input[value="passable"]').click();
+  ui.find('input[value="impassable"]').dispatchEvent(new ui.w.Event("change",{bubbles:true}));
+  ui.find("[data-review-reason]").click();reset.click();
+  ui.viewer.refreshRoadInfo();
+  review.setVehicle({id:"vehicle-b",width:2.5,required:3,label:"변경 차량"});
+  await flushPhotoSource();
+  resolveSource({url:"blob:http://localhost:8000/example-review"});await flushPhotoSource();
+  ui.imageEvent("load");ui.imageEvent("error");
+  ui.viewer.updateGroups(records,{photoUrls:[]});
+  assert.equal(ui.find(".cctv-photo-image"),null);
+  ui.viewer.close();
+  review.setVehicle({id:"vehicle-c",width:2.5,required:3,label:"닫힌 뒤 차량"});await flushPhotoSource();
+  ui.open();await flushPhotoSource();
+  const lateSource=resolveSource;let releases=0;ui.viewer.close();
+  lateSource({url:"blob:http://localhost:8000/late-example-review",release(){releases++;}});
+  await flushPhotoSource();assert.equal(releases,1,"닫은 뒤 도착한 예시 원본은 반환하고 판단을 시작하지 않는다");
+  assert.equal(stateSpy.mock.calls.length,0,"이미지 도착·오류·판단 알림·빈 회차·닫힘도 예시 근거를 조회하지 않는다");
+  assert.equal(saveSpy.mock.calls.length,0);assert.equal(revokeSpy.mock.calls.length,0);
+  assert.deepEqual(requests,[],"합성 photo ID를 실제 원본 검증 API로 보내지 않는다");
+  for(const dataset of ["real","simulation"]){
+    const actual=structuredClone(records);actual[0].photos[0].example=false;actual[0].photos[0].dataset=dataset;
+    review.setPhotos(actual);
+    ui.viewer.updateGroups(actual);ui.open();await flushPhotoSource();
+    assert.equal(panel.hidden,false,`${dataset} 실제 사진에서는 판단 패널을 복원한다`);
+    ui.viewer.close();
+  }
+  assert.ok(stateSpy.mock.calls.length>0,"실제 사진은 기존 판단 상태 조회를 유지한다");
+  assert.equal(requests.length,2,"두 실제 사진 목록은 기존 규칙에 따라 각각 원본을 검증한다");
+});
+
+for(const dataset of [undefined,"real","simulation"]){
+test(`${dataset ?? "기본 현장"} 사진 전용 뷰어는 관제 사진창 크기를 적용하지 않는다`,t=>{
+  const records=structuredClone(groups);
+  records[0].photos[0].dataset=dataset;
+  const ui=setup(t,{records});
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),false);
+  ui.open();
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),false);
+  assert.equal(ui.find("dialog").classList.contains("has-analysis"),false);
+  assert.equal(ui.find(".photo-evidence-controls"),null);
+  ui.viewer.updateGroups(records);
+  assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),false,"사진 목록 갱신도 기존 사진 전용 크기를 보존한다");
+});
+}
 
 test("초기 선택 사진은 지정 CCTV와 허용된 범위 안에서만 고른다",t=>{
   const records=[groups[0],{...groups[1],photos:[{url:"./other-site.jpg",label:"타 지점"}]}];
@@ -541,6 +763,36 @@ for(const native of [false,true]){
     assert.equal(changed.length,2);
   });
 }
+
+test("사진 목록은 GCTV 촬영 설명을 번호·한글 방향으로 줄이고 원문과 선택을 보존한다",t=>{
+  const cases=[
+    ["GCTV 3-2 주차 차량·장애물 배치 촬영 · east","GCTV 3-2 · 동쪽"],
+    ["GCTV 3-3 주차 차량·장애물 배치 촬영 · south","GCTV 3-3 · 남쪽"],
+    ["GCTV 3-1 주차 차량·장애물 배치 촬영 · NORTH","GCTV 3-1 · 북쪽"],
+    ["GCTV 4-4 주차 차량·장애물 배치 촬영 · west","GCTV 4-4 · 서쪽"],
+    ["EXP-20261026: GCTV3-2 배치 촬영 · north-east","GCTV 3-2 · 북동쪽"],
+    ["GCTV 3-2 배치 촬영 · northwest","GCTV 3-2 · 북서쪽"],
+    ["GCTV 3-2 배치 촬영 · south east","GCTV 3-2 · 남동쪽"],
+    ["GCTV 3-2 배치 촬영 · SOUTH-WEST","GCTV 3-2 · 남서쪽"],
+    ["GCTV 3-2 배치 촬영 · 동쪽","GCTV 3-2 · 동쪽"],
+    ["GCTV 3-2 배치 촬영","GCTV 3-2"],
+    ["백서로 북쪽 · 구도 조정","백서로 북쪽 · 구도 조정"],
+    ["다른 구도 · east","다른 구도 · 동쪽"],
+    ["north","북쪽"],
+    ["Synthetic PNG: no 3D capture or analysis","Synthetic PNG: no 3D capture or analysis"],
+  ];
+  const records=[{...groups[0],label:"백서로224번길 접점 · 동쪽 골목",
+    photos:cases.map(([label],i)=>({...groups[0].photos[0],label,url:`./photo-${i}.jpg`}))}];
+  const original=structuredClone(records),ui=setup(t,{records});ui.open();
+  const select=ui.find('select[aria-label="사진 선택"]');
+  cases.forEach(([raw,short],i)=>{
+    assert.equal(select.options[i].textContent,`사진 ${i+1} · ${records[0].label} · ${short}`);
+    select.value=String(i);select.dispatchEvent(new ui.w.Event("change"));
+    assert.equal(ui.viewer.getSelection().photo.url,records[0].photos[i].url);
+    assert.ok(ui.find(".cctv-photo-info").textContent.includes(raw),"정보 패널은 전체 촬영 설명을 유지한다");
+  });
+  assert.deepEqual(records,original,"표시 이름 때문에 원본 메타데이터를 변경하지 않는다");
+});
 
 test("사진 위 화살표와 사진 선택은 사진·설명을 함께 바꾸고 늦은 이미지 사건을 무시한다",t => {
   const ui = setup(t);

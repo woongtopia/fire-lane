@@ -64,7 +64,7 @@
     event.preventDefault();
     const headers = {'X-Dataset-Id': document.querySelector('#dataset').value};
     if (tokenInput.value) headers.Authorization = `Bearer ${tokenInput.value}`;
-    // 토큰을 넣으면 쿠키 없이 그 토큰만, 비우면 같은 출처의 팀 로그인 세션 쿠키를 쓴다(DECISIONS §374).
+    // 토큰을 넣으면 쿠키 없이 그 토큰만, 비우면 같은 출처의 팀 로그인 세션 쿠키를 쓴다(DECISIONS §389).
     const credentials = tokenInput.value ? 'omit' : 'same-origin';
     tokenInput.value = '';
     button.disabled = true;

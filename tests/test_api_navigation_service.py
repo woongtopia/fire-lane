@@ -41,7 +41,7 @@ ORIGIN = "test-node-a"
 DESTINATION = "test-node-b"
 # DB의 팀 임시 차량 행(§317)과 같은 폭 기준. 계약의 시험용 기준값은 DB 제약(03 §3.4)에 없다.
 VEHICLE = replace(TEMPORARY_VEHICLE, width_basis="unknown")
-# 경형 펌프차 DB 행(§368)과 같은 ID·폭·폭 기준. 이름·출처 문구는 시험용이다.
+# 경형 펌프차 DB 행(§372)과 같은 ID·폭·폭 기준. 이름·출처 문구는 시험용이다.
 NARROW = VehicleProfile(NARROW_VEHICLE_ID, "test light pumper", NARROW_VEHICLE_WIDTH_M,
                         "unknown", "test-ledger:pump_light")
 
@@ -177,7 +177,7 @@ def test_catalog_has_only_named_temporary_vehicle_and_no_fabricated_analysis_con
 
 
 def test_catalog_lists_both_team_vehicles_once_the_narrow_one_is_loaded(setup):
-    # 경로 성공률 KPI의 차량 2종(DECISIONS §368). 순서는 공급자(DB ORDER BY id)를 따른다.
+    # 경로 성공률 KPI의 차량 2종(DECISIONS §372). 순서는 공급자(DB ORDER BY id)를 따른다.
     service, source, _, ctx, _, _ = setup
     source.catalog_value = replace(source.catalog_value, vehicle_profiles=(VEHICLE, NARROW))
     result = service.catalog(ctx)

@@ -96,6 +96,12 @@ def request(server, method="GET", path="/api/v1/photos", *, body=None, headers=N
     ("POST", "/api/v1/photos"), ("GET", "/api/v1/photos/photo-1"),
     ("PUT", "/api/v1/photos/photo-1"), ("GET", "/api/v1/photos/photo-1/content?version=2"),
     ("POST", "/api/v1/analysis-jobs"), ("GET", "/api/v1/analysis-jobs/job-1"),
+    ("GET", "/api/v1/analysis-results/analysis-1/segmentation"),
+    ("GET", "/api/v1/analysis-results/analysis-1/measurement"),
+    ("GET", "/api/v1/analysis-results/analysis-1/obstacles"),
+    ("GET", "/api/v1/capture-requests?executor_tab_id=tab-demo-1&status=pending"),
+    ("POST", "/api/v1/capture-requests"), ("GET", "/api/v1/capture-requests/capreq-1"),
+    ("PUT", "/api/v1/capture-requests/capreq-1"),
     ("GET", "/api/v1/roads/status?vehicle_profile_id=vehicle-test"), ("GET", "/api/v1/catalog"),
 ])
 def test_allowed_routes_use_only_server_credentials(bridge, backend, method, path):
@@ -127,6 +133,30 @@ def test_multipart_post_and_put_forward_photo_bytes_and_boundary(bridge, backend
         assert backend.requests[-1][3] == body
 
 
+@pytest.mark.parametrize(("method", "path", "payload", "status"), [
+    ("POST", "/api/v1/capture-requests", {"context_id": "00000000-0000-4000-8000-000000000001",
+     "executor_tab_id": "tab-demo-1", "scenario_id": "synthetic-scenario",
+     "destination": {"lon": 126.93, "lat": 35.15}, "radius_m": 150,
+     "camera_ids": ["CCTV-synthetic"], "vehicle_profile_id": "vehicle-test", "config_id": "config-test"}, 201),
+    ("PUT", "/api/v1/capture-requests/capreq-1", {"expected_version": 3, "status": "cancelled"}, 200),
+])
+def test_capture_request_json_and_idempotency_are_forwarded_unchanged(bridge, backend, method, path, payload, status):
+    bridge.photo_api.dataset = "simulation"
+    reply = {"capture_request_id": "capreq-1", "version": 4, "status": "cancelled" if method == "PUT" else "pending"}
+    backend.reply = {"status": status, "body": json.dumps(reply).encode()}
+    body = json.dumps(payload).encode()
+    actual_status, _, result = request(bridge, method, path, body=body,
+                                     headers={"Idempotency-Key": "synthetic-capture-key", "X-Dataset-Id": "real"})
+    assert actual_status == status and json.loads(result) == reply
+    forwarded = backend.requests[-1]
+    assert forwarded[:2] == (method, path)
+    assert forwarded[2]["X-Dataset-Id"] == "simulation"
+    assert forwarded[2]["Authorization"] == "Bearer " + TOKEN
+    assert forwarded[2]["Idempotency-Key"] == "synthetic-capture-key"
+    assert forwarded[3] == body
+    assert TOKEN.encode() not in result
+
+
 @pytest.mark.parametrize(("method", "headers"), [
     ("POST", {"Origin": None}), ("PUT", {"Origin": "null"}),
     ("POST", {"Origin": "http://other.example"}), ("GET", {"Host": "other.example:8010"}),
@@ -146,6 +176,9 @@ def test_local_request_boundary_precedes_upstream(bridge, backend, method, heade
     "/api/v1/%70hotos", "/api/v1/photos/%252e%252e", "/api/v1/photos//content",
     "/api/v1/photos/photo-1/", "/api/v1/photos/photo-1%2fcontent",
     "http://other.example/api/v1/photos", "/api/v1/photos#fragment",
+    "/api/v1/capture-requests/capreq-1/extra", "/api/v1/capture-requests/%2e%2e", "/api/v1/capture-requests/",
+    "/api/v1/analysis-results/analysis-1", "/api/v1/analysis-results/analysis-1/photo",
+    "/api/v1/analysis-results/%2e%2e/measurement",
 ])
 def test_noncanonical_or_unlisted_targets_are_never_forwarded(bridge, backend, path):
     # Keep the valid local Host even for an absolute-form target, so address
@@ -159,6 +192,11 @@ def test_noncanonical_or_unlisted_targets_are_never_forwarded(bridge, backend, p
     ("DELETE", "/api/v1/photos/photo-1"), ("PATCH", "/api/v1/photos/photo-1"),
     ("OPTIONS", "/api/v1/photos"), ("HEAD", "/api/v1/photos"),
     ("PUT", "/api/v1/photos"), ("POST", "/api/v1/roads/status"),
+    ("DELETE", "/api/v1/capture-requests"), ("PATCH", "/api/v1/capture-requests"),
+    ("DELETE", "/api/v1/capture-requests/capreq-1"), ("PATCH", "/api/v1/capture-requests/capreq-1"),
+    ("PUT", "/api/v1/capture-requests"), ("POST", "/api/v1/capture-requests/capreq-1"),
+    ("POST", "/api/v1/analysis-results/analysis-1/segmentation"),
+    ("PUT", "/api/v1/analysis-results/analysis-1/measurement"),
 ])
 def test_method_allowlist_is_enforced(bridge, backend, method, path):
     assert request(bridge, method, path)[0] == 405

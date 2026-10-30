@@ -4,7 +4,7 @@ real·simulation 두 스키마에 같은 자료를 넣는다. 넣는 표와 원�
     road_node        web/data/segments.geojson 끝점을 NODE_TOL 안에서 묶은 대표점
     road_segment     같은 파일의 1구간 = 1행. ID는 기존 seg_uid를 그대로 쓴다
     vehicle_profile  팀 임시 차량 2대. 중형은 web/data/vehicle_spec.json(DECISIONS §317),
-                     경형은 sources.yaml vehicle_profiles.items.pump_light(DECISIONS §368)
+                     경형은 sources.yaml vehicle_profiles.items.pump_light(DECISIONS §372)
     road_status      도로 × 차량마다 한 행. 버전 0, 관측 없음(missing)
 
 노드 ID는 묶음 대표점의 EPSG:5186 좌표를 0.1m 단위 정수로 적은 `RN-<x>-<y>`다.
@@ -13,7 +13,7 @@ real·simulation 두 스키마에 같은 자료를 넣는다. 넣는 표와 원�
 
 이미 같은 자료가 있으면 아무것도 바꾸지 않는다. 표에 다른 자료가 있으면 덮어쓰지 않고
 전체를 취소한다. 새 차량 ID만 늘었으면 기존 행은 그대로 두고 그 차량 행과 도로 상태 행만
-더한다(outcome=added, DECISIONS §368). 표 소유 계정(firelane_migrator)으로 접속하며 API 계정에는
+더한다(outcome=added, DECISIONS §372). 표 소유 계정(firelane_migrator)으로 접속하며 API 계정에는
 쓰기 권한을 주지 않는다. 출력은 한 줄에 한 사건(key=value)이며 비밀번호·DSN은 출력하지 않는다.
 
 발행 파일의 새 판이 같은 도로망(구간·노드 ID, 양 끝, 방향, 형상이 같음)이고 이름·길이·
@@ -55,7 +55,7 @@ VEHICLE_SPEC = ROOT / "web" / "data" / "vehicle_spec.json"
 TEAM_VEHICLE_ID = TEMPORARY_VEHICLE_ID
 # 원문 폭의 미러 포함 여부를 확인하기 전이다. 사이드미러는 분석의 0.3m 단회 차감이 고려한다.
 TEAM_WIDTH_BASIS = "unknown"
-# 경로 성공률 KPI의 두 번째 차량(DECISIONS §368). 발행 사본이 없어 대장의 차종별 표에서 읽는다.
+# 경로 성공률 KPI의 두 번째 차량(DECISIONS §372). 발행 사본이 없어 대장의 차종별 표에서 읽는다.
 # 값은 KFS 규격 상한("이하")이며 동부소방서 차량 실측이 아니다.
 SOURCES = ROOT / "sources.yaml"
 NARROW_LEDGER_ITEM = "pump_light"
@@ -205,7 +205,7 @@ def read_vehicles(spec_path: Path = VEHICLE_SPEC, manifest_path: Path = MANIFEST
     """팀 임시 차량 2대 → [(id, name, input_width_m, width_basis, source_ref)].
 
     중형의 이름·폭은 발행 사본에서 읽고 발행 manifest의 해시와 대조한다(§317). 경형은 발행
-    사본이 없어 대장 sources.yaml의 vehicle_profiles.items.pump_light에서 읽는다(§368). 숫자를
+    사본이 없어 대장 sources.yaml의 vehicle_profiles.items.pump_light에서 읽는다(§372). 숫자를
     코드에 다시 적지 않는다. 두 폭 모두 미러 포함 여부를 모른다. 생성 시각은 DB가 정한다.
     """
     raw = spec_path.read_bytes()
@@ -231,6 +231,7 @@ def read_vehicles(spec_path: Path = VEHICLE_SPEC, manifest_path: Path = MANIFEST
     return [
         (TEAM_VEHICLE_ID, name, float(width), TEAM_WIDTH_BASIS,
          "web/data/vehicle_spec.json(정본 sources.yaml vehicle_spec), 팀 임시값(DECISIONS §317)"),
+        # 기존 DB 행과의 호환을 위해 출처의 옛 §368 표기는 유지한다(현재 결정은 §372).
         (NARROW_VEHICLE_ID, label, float(light_width), TEAM_WIDTH_BASIS,
          f"sources.yaml {item}({doc} 경형 전폭 규격 상한, 실측 아님), 팀 임시값(DECISIONS §368)"),
     ]
@@ -249,7 +250,7 @@ def _fill_table(cursor, schema: str, table: str, columns: tuple[str, ...], rows:
     """비어 있으면 넣고, 같으면 그대로 두고, 다르면 LoadConflict.
 
     addable이 있으면 기존 행이 모두 이번 자료에 그대로 있고 빠진 행이 모두 addable일 때만 빠진
-    행을 더한다(새 차량 ID, DECISIONS §368). 기존 행은 바꾸지 않는다.
+    행을 더한다(새 차량 ID, DECISIONS §372). 기존 행은 바꾸지 않는다.
     """
     from psycopg import sql
     from psycopg.types.json import Jsonb
@@ -263,10 +264,11 @@ def _fill_table(cursor, schema: str, table: str, columns: tuple[str, ...], rows:
     if existing:
         if sorted(map(normalize, existing)) == sorted(map(normalize, rows)):
             return "unchanged", len(existing)
+        if addable is None:
+            raise LoadConflict(f"{schema}.{table} already holds different rows")
         known = set(map(normalize, existing))
         missing = [row for row in rows if normalize(row) not in known]
-        if (addable is None or not known <= set(map(normalize, rows))
-                or not all(map(addable, missing))):
+        if not known <= set(map(normalize, rows)) or not all(map(addable, missing)):
             raise LoadConflict(f"{schema}.{table} already holds different rows")
         rows, outcome = missing, "added"
     values = [tuple(Jsonb(v) if isinstance(v, dict) else v for v in row) for row in rows]
@@ -294,7 +296,7 @@ def load(connection, network: Network, vehicles: list[tuple], schemas: tuple[str
                             *_fill_table(cursor, schema, "road_node", NODE_COLUMNS, network.nodes)))
             results.append((schema, "road_segment",
                             *_fill_table(cursor, schema, "road_segment", SEGMENT_COLUMNS, network.segments)))
-            # 이미 넣은 차량은 그대로 두고, 새 차량 ID만 그 차량 행과 상태 행을 더한다(§368).
+            # 이미 넣은 차량은 그대로 두고, 새 차량 ID만 그 차량 행과 상태 행을 더한다(§372).
             cursor.execute(sql.SQL("SELECT id FROM {}").format(sql.Identifier(schema, "vehicle_profile")))
             new_ids = {vehicle[0] for vehicle in vehicles} - {row[0] for row in cursor.fetchall()}
             results.append((schema, "vehicle_profile",
@@ -365,7 +367,7 @@ def update_attributes(connection, network: Network, vehicles: list[tuple], schem
                 sql.SQL(", ").join(map(sql.Identifier, VEHICLE_COLUMNS)),
                 sql.Identifier(schema, "vehicle_profile")))
             if sorted(map(tuple, cursor.fetchall())) != sorted(vehicles):
-                # 차량 조건이 바뀌면 새 차량 ID로 발행한다(03 §3.4). 새 ID는 옵션 없는 넣기가 더한다(§368).
+                # 차량 조건이 바뀌면 새 차량 ID로 발행한다(03 §3.4). 새 ID는 옵션 없는 넣기가 더한다(§372).
                 raise LoadConflict(f"{schema}.vehicle_profile differs; publish a new vehicle id "
                                    "or load new vehicle ids first")
             cursor.execute(sql.SQL("SELECT {} FROM {}").format(

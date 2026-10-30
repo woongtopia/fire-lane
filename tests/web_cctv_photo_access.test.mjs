@@ -64,6 +64,33 @@ test("공유 프록시 dataset과 직접 API의 탭 토큰 인증을 구분한�
   }
 });
 
+test("분석 중단은 연결을 새로 열지 않고 선택된 API에만 전달하며 사진 목록을 유지한다",async t=>{
+  let modeRequests=0,cancelled=0,reset=0;const calls=[],shared=fakeApi();
+  shared.analyze=async(...args)=>{calls.push(args);return {status:"queued"};};
+  shared.cancelAnalyses=()=>{cancelled++;};shared.reset=()=>{reset++;};
+  const access=createCctvPhotoAccess({fetchImpl:async()=>{modeRequests++;return Response.json({mode:"shared"});},
+    createShared:()=>shared});
+  t.after(()=>access.destroy());
+  access.cancelAnalyses();assert.equal(modeRequests,0);
+  const photo={photoId:"photo-a",version:1},signal=new AbortController();
+  await access.analyze(photo,{signal:signal.signal});
+  assert.equal(calls[0][0],photo);assert.equal(calls[0][1].signal,signal.signal);
+  access.cancelAnalyses();assert.equal(cancelled,1);assert.equal(reset,0);
+  assert.deepEqual(await access.listAll(),["photo","other-photo"]);
+  await access.analyze(photo);assert.equal(calls.length,2);assert.equal(modeRequests,1);
+});
+
+test("연결 확인 중 취소한 분석은 뒤늦게 API를 시작하지 않으며 새 분석은 가능하다",async t=>{
+  let resolveMode,analyses=0;
+  const shared=fakeApi();shared.analyze=async()=>{analyses++;return {status:"queued"};};
+  const access=createCctvPhotoAccess({fetchImpl:()=>new Promise(resolve=>{resolveMode=resolve;}),createShared:()=>shared});
+  t.after(()=>access.destroy());
+  const photo={photoId:"photo-a",version:1},pending=access.analyze(photo);
+  const rejected=assert.rejects(pending,{name:"AbortError"});
+  access.cancelAnalyses();resolveMode(Response.json({mode:"shared"}));await rejected;
+  assert.equal(analyses,0);await access.analyze(photo);assert.equal(analyses,1);
+});
+
 function memoryStorage(){
   const items=new Map();
   return {getItem:key=>items.has(key) ? items.get(key) : null,setItem:(key,value)=>items.set(key,String(value)),removeItem:key=>items.delete(key)};

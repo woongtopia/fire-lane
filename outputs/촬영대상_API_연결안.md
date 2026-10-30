@@ -1,12 +1,12 @@
 # 도착지 촬영 대상 API 연결 초안
 
-2026-10-29 · 진욱·지혜 전달용. **신규 구현할 계약이며 현재 호출 가능한 API가 아니다.** 상세 정본은 [09 API 명세서 §2.2](09_API명세서.md#destination-capture-contract), 연결 순서는 [CONNECT §5.3](../docs/CONNECT.md#destination-capture-flow)이다.
+2026-10-29 · 진욱·지혜 전달용. **서버 접점은 같은 날 로컬에 구현했고 dev·EC2 반영 전이다. 팀 서버에서는 아직 호출할 수 없으니 그 전에는 아래 예시 JSON으로 화면을 만든다.** 상세 정본은 [09 API 명세서 §2.2](09_API명세서.md#destination-capture-contract), 연결 순서는 [CONNECT §5.3](../docs/CONNECT.md#destination-capture-flow)이다.
 
 목표는 **GIS 도착지 선택 → 반경 150m CCTV의 방향별 촬영 → 공통 사진·분석 API → 사진창·도로색·경로 갱신**이다. 첫 연결은 simulation의 활성 시나리오 하나와 촬영 담당 3D 탭 하나로 확인한다. real은 등록된 현장 사진을 사용한다.
 
 ## 주소와 요청
 
-기존 팀 서버의 `/api/v1` 아래에 구현한다. 모든 호출에 기존 Bearer 토큰과 `X-Dataset-Id: simulation`, POST·PUT에 `Idempotency-Key`를 붙인다.
+기존 팀 서버의 `/api/v1` 아래에 둔다. 모든 호출에 기존 Bearer 토큰과 `X-Dataset-Id: simulation`, POST·PUT에 `Idempotency-Key`를 붙인다.
 
 | 요청 | 역할 |
 | --- | --- |
@@ -21,7 +21,7 @@ POST 예시의 좌표와 CCTV·시나리오·탭 ID는 설명용이다. 실제 �
 {
   "context_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   "executor_tab_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-  "scenario_id": "scenario-001",
+  "scenario_id": "scn-example-001",
   "destination": {"lon": 126.926858, "lat": 35.147772},
   "radius_m": 150,
   "camera_ids": ["CCTV-example-001", "CCTV-example-002"],
@@ -34,15 +34,15 @@ POST 예시의 좌표와 CCTV·시나리오·탭 ID는 설명용이다. 실제 �
 
 ```json
 {
-  "capture_request_id": "capreq-001",
+  "capture_request_id": "capture-request-example-001",
   "context_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   "status": "pending",
   "version": 1,
-  "status_path": "/api/v1/capture-requests/capreq-001"
+  "status_path": "/api/v1/capture-requests/capture-request-example-001"
 }
 ```
 
-GIS가 도착지에서 **직선거리 150m 안의 CCTV 지점**을 고른다. 3D는 기존 CCTV→촬영 방향→도로 대응으로 각 방향을 한 장씩 찍는다. CCTV 하나가 여러 사진이 될 수 있으며, 장면 범위 밖·연결 도로 없음·촬영 실패는 사유를 보고한다.
+GIS가 도착지에서 **직선거리 150m 안의 CCTV 지점**을 고른다. 서버는 `radius_m`이 150인지, CCTV가 대장에 있는지만 확인하고 반경을 다시 계산하지 않는다. 3D는 기존 CCTV→촬영 방향→도로 대응으로 각 방향을 한 장씩 찍는다. CCTV 하나가 여러 사진이 될 수 있으며, 장면 범위 밖·연결 도로 없음·촬영 실패는 사유를 보고한다.
 
 ## 담당과 완료 기준
 
@@ -50,7 +50,7 @@ GIS가 도착지에서 **직선거리 150m 안의 CCTV 지점**을 고른다. 3D
 | --- | --- |
 | 지혜 | 대상 선정·POST·반복 관리. 현재 `context_id`의 사진과 결과만 표시하고 도로색·경로 갱신. 변경·종료 시 기존 요청 취소 |
 | 진욱 | 지정 탭·시나리오의 요청 확보. 방향별 촬영 후 기존 `/photos` 등록, 사진 ID 우선 보고, 기존 분석 흐름 연결 및 대상별 진행·결과 보고 |
-| 재웅 | 위 네 접점과 인증·버전·상태·만료 처리. 진욱·지혜와 탭 연결 방식 및 수령·처리 제한시간 확정 |
+| 재웅 | 위 네 접점과 인증·버전·상태·만료 처리(로컬 구현). 진욱·지혜와 탭 연결 방식 확정, 수령 120초·처리 600초 기본값 실측 뒤 조정 |
 | 가연 | 사진 내용 비교와 유효한 성공 결과 재사용. 변경·비교 불가·분석 실패 구분 및 원본 분석 출처 연결 |
 
 ## 반복과 사진 표시

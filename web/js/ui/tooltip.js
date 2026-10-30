@@ -108,7 +108,10 @@ function basisRow(){
 export function bindTooltip(){
   const tip = $("#tip");
   activeAssessmentTip = null;
+  const hide = () => { tip.style.display="none"; activeAssessmentTip = null; };
   S.map.on("mousemove","seg-l", e => {
+    // 팝업 위를 이동할 때 그 아래 도로 설명으로 상세 정보를 덮지 않는다.
+    if(e.originalEvent?.target?.closest?.(".maplibregl-popup")){ hide(); return; }
     const p = e.features[0].properties;
     const v = VERDICT[p.verdict] || VERDICT.unknown;
     const n = x => (x==null||x==="") ? "—" : Number(x).toFixed(2)+" m";
@@ -128,5 +131,8 @@ export function bindTooltip(){
     tip.style.left = Math.min(e.point.x+14, innerWidth-210)+"px";
     tip.style.top  = (e.point.y+14)+"px";
   });
-  S.map.on("mouseleave","seg-l", () => { tip.style.display="none"; activeAssessmentTip = null; });
+  S.map.on("mouseleave","seg-l", hide);
+  // 클릭으로 상세 팝업이 열릴 때 마지막 호버를 정리한다. 레이어 등록 순서와 무관하다.
+  S.map.on("click", hide);
+  S.map.on("remove", hide);
 }
