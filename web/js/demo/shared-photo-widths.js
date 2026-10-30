@@ -1,6 +1,8 @@
 /* 인증한 공통 DB의 현재 사진 결과를 기존 지도 폭 정책에 전달한다. */
 import {apiFetch,readSession,ANALYSIS_DEFAULTS} from "../api-client.js";
 
+export const SIMULATION_IDLE_REASON="도착지 촬영 전 · 시나리오 구분이 없는 simulation 전체 결과는 쓰지 않습니다";
+
 export function createSharedPhotoWidths({base,request=apiFetch,session=readSession,
   schedule=(fn,ms)=>{const id=setTimeout(fn,ms);id?.unref?.();return id;},cancel=clearTimeout,
   pollMs=15000,serverSession=true,vehicleProfileId=ANALYSIS_DEFAULTS.vehicleProfileId}={}){
@@ -257,6 +259,9 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
         if(publishedNew)pendingAnalyses.delete(roadId);
         else road={...road,road_id:roadId,analysis_state:pending.status};
       }
+      // simulation의 전체 최신값에는 시나리오 구분이 없어 촬영 회차 밖에서는 색·경로에 쓰지 않는다(09 §2.2).
+      if(dataset==="simulation")return {connection,running,pollExpired:false,source:"shared",snapshotCapturedAt:null,
+        dataset,statusVehicle,captureReason:SIMULATION_IDLE_REASON,road:null};
       // 공통 서버의 미관측/누락 상태를 정적 현장 사진이나 도면 판정으로 대체하지 않는다.
       return {connection,running,pollExpired:false,source:"shared",snapshotCapturedAt:null,
         dataset,statusVehicle,road:road ?? null};

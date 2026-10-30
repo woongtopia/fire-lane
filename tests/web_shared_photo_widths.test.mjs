@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createSharedPhotoWidths} from "../web/js/demo/shared-photo-widths.js";
+import {createSharedPhotoWidths,SIMULATION_IDLE_REASON} from "../web/js/demo/shared-photo-widths.js";
 import {ANALYSIS_DEFAULTS} from "../web/js/api-client.js";
 import {createCctvPhotoApi} from "../web/js/ui/cctv-photo-api.js";
 import {readFileSync} from "node:fs";
@@ -124,13 +124,24 @@ test("서버 실패·다른 차량·중복 도로·미관측 성공값은 과거
     await store.start();current=response;await store.refreshShared();assert.equal(store.get("r1").connection,"unavailable");
   }
 });
-test("simulation 전환 뒤 실제 사진의 늦은 응답을 버린다",async t=>{
-  let finish,calls=0;const {store,setSession,baseValue}=fixture(t,async()=>++calls===1 ? new Promise(resolve=>{finish=resolve;}) : page([status({analysis_result_id:"simulation-result"})]));
+test("real 전환 뒤 simulation의 늦은 응답을 버린다",async t=>{
+  let finish,calls=0;const {store,setSession,baseValue}=fixture(t,async()=>++calls===1 ? new Promise(resolve=>{finish=resolve;}) : page([status({analysis_result_id:"real-result"})]));
+  setSession({token:"synthetic",dataset:"simulation"});
   const loading=store.start();await new Promise(resolve=>setImmediate(resolve));
-  setSession({token:"other",dataset:"simulation"});await store.refreshShared();
-  finish(page([status({analysis_result_id:"old-real"})]));await loading;
-  assert.equal(store.get("r1").dataset,"simulation");assert.equal(store.get("r1").road.road_status.analysis_result_id,"simulation-result");
+  setSession({token:"other",dataset:"real"});await store.refreshShared();
+  finish(page([status({analysis_result_id:"old-simulation"})]));await loading;
+  assert.equal(store.get("r1").dataset,"real");assert.equal(store.get("r1").road.road_status.analysis_result_id,"real-result");
   setSession(null);await store.refreshShared();assert.equal(store.get("r1"),baseValue);
+});
+test("simulation은 촬영 회차 밖의 전체 최신 도로색을 회색으로 두고 real은 그대로 쓴다",async t=>{
+  const {store,setSession}=fixture(t,async()=>page([status({ai_color:"red",raw_free_width_m:2.4,free_width_m:2.1})]));
+  setSession({token:"synthetic",dataset:"simulation"});await store.start();
+  const evaluate=()=>widthEdgePolicy(2.5,{photoStore:store,vehicleProfileId:vehicle.id})({seg_uid:"r1",width_min_m:4},{meters:10});
+  assert.equal(store.get("r1").road,null);assert.equal(store.get("r1").captureReason,SIMULATION_IDLE_REASON);
+  assert.equal(evaluate().properties.demo_verdict,"unknown");assert.equal(evaluate().denied,false,"과거 빨강으로 경로를 막지 않는다");
+  assert.equal(evaluate().cost,50,"미확인 회색 가중치 후보로 남는다");assert.equal(evaluate().properties.demo_reason,SIMULATION_IDLE_REASON);
+  setSession({token:"synthetic",dataset:"real"});await store.refreshShared();
+  assert.equal(evaluate().denied,true,"real은 공통 API 게시색을 그대로 적용한다");
 });
 test("게시 색·차감후폭은 이중차감 없이 적용하며 다른 전폭은 미확인이다",async t=>{
   let response=page([status()]);const {store}=fixture(t,async()=>response);await store.start();
@@ -536,7 +547,8 @@ test("촬영 문맥의 예시 API 어댑터는 실제 요청과 분리하고 종
   assert.equal(captureVerdict(store).properties.demo_verdict,"needs_cv");
   assert.equal("request" in store.get("r1"),false);
   store.setCaptureScope(null);await store.refreshShared();
-  assert.equal(actualCalls,2);assert.equal(store.get("r1").road.road_status.ai_color,"red");
+  assert.equal(actualCalls,2);assert.equal(store.get("r1").road,null,"촬영 종료 뒤에도 simulation 전체 최신색을 쓰지 않는다");
+  assert.equal(store.get("r1").captureReason,SIMULATION_IDLE_REASON);
 });
 
 test("촬영 요청의 API 없음·브라우저 저장 응답은 정적 사진 분석을 시작하거나 성공으로 대체하지 않는다",async t=>{

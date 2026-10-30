@@ -10350,3 +10350,19 @@ DaCUP을 공통 API 폭 계산에 넣으려면(서버 코드 부분은 §386에�
 적용 — dev 병합 뒤 EC2에 백업·격리 복원 확인 후 `alembic upgrade head`(b250c46c0794)를 실행한다. 새 권한은 없다(analysis_config 조회, analysis_result 표 단위 추가·조회). DaCUP 실행 자료 반입·`FIRE_LANE_DACUP_RUNTIME`·`FIRE_LANE_DACUP_PYTHON` 설정은 별도 단계다.
 
 강제자 — `tests/test_api_analysis_runtime.py`(새 설정만 DaCUP 마스크를 폭 계산 요청에 넣음, 자료 없으면 모델 실행 전 dependency_unavailable, 기존 설정은 DaCUP을 부르지 않음), `tests/test_api_photo_analysis.py`(두 설정 작업이 각각 DaCUP 실행 여부와 `/obstacles` 200·404를 지킴, CHECK 거절, DB 없는 라우트, `_finish` 저장값), `tests/test_api_navigation_photo_db.py`·`tests/test_api_postgres.py`(catalog의 두 설정), `tests/test_api_migration_graph.py`(한 head b250c46c0794), `tests/test_photo_api_proxy.py`, `tests/web_photo_evidence.test.mjs`(저장 마스크 그대로 그림·해시 불일치 거절·SegFormer 단독 결과는 미사용 사유), `tests/web_cctv_photo_api.test.mjs`. 재웅 PC에 DaCUP 실행 자료가 없어 실제 DaCUP 추론은 실행하지 못했고 합성 마스크로만 검사했다.
+
+## 387. simulation의 전체 최신 도로색은 도착지 촬영 회차 밖에서 표시하지 않는다
+
+> 2026-10-30 · 사용자 요청 · GIS 도로색 · §383 후속
+
+팀 사이트의 simulation 화면에서 도착지와 무관한 57구간(빨강 12·노랑 2·초록 43)이 칠해져 있었다. 촬영 회차가 없으면 GIS가 `/roads/status`의 전체 최신값을 그대로 썼기 때문이다. 이 값에는 시나리오 구분이 없어 10/27 일괄 분석 등 이전 장면의 결과가 섞이고, 빨강 구간은 경로에서도 제외됐다. 09 §2.2는 이 응답 전체를 새 선택의 상태로 쓰지 않도록 정했다.
+
+`web/js/demo/shared-photo-widths.js`는 simulation 데이터셋에서 촬영 문맥이 없으면 도로 상태를 비우고 사유(`SIMULATION_IDLE_REASON`)를 돌려준다. 지도는 모든 도로를 미확인(회색 가중치)으로 두고, 촬영 회차가 시작되면 §383 연결대로 이번 회차에서 검증된 결과만 색으로 쓴다. 사진창에서 simulation 사진을 직접 다시 분석한 결과도 회차 밖이면 색으로 쓰지 않는다. real은 등록 사진의 게시색을 그대로 쓴다. 차량 요약 문구에 이 기준을 한 줄 덧붙였으며 서버 조회·15초 주기·사진창 갱신은 바꾸지 않았다.
+
+이전 동작을 전제로 한 기존 검사 세 곳을 고쳤다. `web_shared_photo_widths`의 데이터셋 전환 검사는 simulation→real 방향으로 늦은 응답 폐기를 확인하고, 예시 어댑터 종료 검사는 종료 뒤 회색과 사유를 확인한다. `web_original_cctv_entry`의 수동 분석 반영 검사는 같은 연결 흐름을 real 데이터셋으로 확인한다.
+
+강제자 — `tests/web_shared_photo_widths.test.mjs`의 "simulation은 촬영 회차 밖의 전체 최신 도로색을 회색으로 두고 real은 그대로 쓴다"가 과거 빨강이 경로를 막지 않고 회색 가중치·사유로 남는지와 real의 게시색 적용을 검사한다. 변경 전 코드에서는 이 검사가 실패했다.
+
+운영 조치(10/30, 코드 변경과 별개) — 사용자가 10/27 일괄 분석 등으로 남은 결과를 지워도 된다고 승인했다. EC2 DB의 `simulation.road_status`에서 `current` 57행(중형 펌프차, 초록 43·빨강 12·노랑 2, 촬영 10/26~10/27, 시나리오 2개)을 `missing`·결과 ID 비움·버전 +1로 바꿨다. 경형 차량은 이미 전부 `missing`이었다. 진행 중인 분석 작업이 0건이고 대상이 정확히 57행일 때만 적용하는 조건으로 먼저 되돌리기 시험을 한 뒤 반영했다. 실행 전 DB 전체 백업과 바꾸기 전 행 목록, 감사 한 줄을 EC2 `/opt/firelane/recovery/reset-sim-road-status-20261030T020207Z/`(`firelane.dump`·`road_status_before.csv`·`audit.log`)에 두었다. 사진·분석 결과·저장 파일은 지우지 않았고, 로컬 DB는 바꾸지 않았다. 되돌릴 때는 CSV의 결과 ID로 `current`를 다시 쓰고 버전을 올린다. 반영 뒤 DB의 `current`는 0행이다. 토큰을 넣은 팀 사이트 화면은 확인하지 못했다.
+
+part/infra에는 §385·§386(분석 그림 표시·DaCUP 설정)이 먼저 있어 dev 기준 커밋 `47d21654`의 이 결정을 §387로 옮겼다. 두 결정의 내용은 그대로 보존했다.

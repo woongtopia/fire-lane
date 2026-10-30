@@ -28,7 +28,7 @@ test("완료 사진을 게시 결과와 함께 적용하고 도착지 변경·�
   const capture=captureHarness();
   const store=createSharedPhotoWidths({base:{get:()=>({}),subscribe:()=>()=>{},start(){},stop(){}},
     schedule:()=>1,cancel(){},request:async path=>path==="/catalog"
-      ? {dataset_id:"simulation",vehicle_profiles:[vehicle]}
+      ? {dataset_id:"real",vehicle_profiles:[vehicle]}
       : hold ? new Promise(resolve=>{finishStatus=resolve;}) : {items:[status("old")],next_cursor:null}});
   t.after(()=>store.stop());
   store.subscribe(()=>observations.push([shownPhoto,store.get("r1").road?.road_status?.analysis_result_id]));
@@ -46,7 +46,8 @@ test("완료 사진을 게시 결과와 함께 적용하고 도착지 변경·�
   });
   const flush=()=>new Promise(resolve=>setImmediate(resolve));await flush();
   hold=true;
-  const complete=(photoId,resultId)=>({photo:{shared:true,photoId,version:1,roadId:"r1",siteId:"camera",dataset:"simulation"},
+  // 수동 분석의 게시색은 real에서 확인한다. simulation은 촬영 회차 결과만 색으로 쓴다.
+  const complete=(photoId,resultId)=>({photo:{shared:true,photoId,version:1,roadId:"r1",siteId:"camera",dataset:"real"},
     analysis:{status:"succeeded",result:{publication_status:"published",analysis_result_id:resultId}},requestSequence:resultId==="new" ? 1 : 2});
   support.onAnalysisChange(complete("new-photo","new"));await flush();
   assert.equal(shownPhoto,"old","게시 결과 조회 전에는 사진만 먼저 바꾸지 않는다");
