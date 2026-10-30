@@ -111,7 +111,7 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
   }
   // 저장된 분석 근거(segmentation·measurement)를 결과 ID로 읽기만 한다. AI를 다시 실행하지 않는다.
   async function fetchAnalysisRecord(resultId,kind){
-    if(typeof resultId!=="string" || !resultId || !["segmentation","measurement"].includes(kind))
+    if(typeof resultId!=="string" || !resultId || !["segmentation","measurement","obstacles"].includes(kind))
       throw new Error("분석 결과 ID와 근거 종류가 필요합니다.");
     return call(`/analysis-results/${encodeURIComponent(resultId)}/${kind}`);
   }

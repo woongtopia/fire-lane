@@ -81,3 +81,11 @@ def get_analysis_measurement(request: Request, analysis_result_id: str) -> JSONR
     service = _service(request)
     return JSONResponse(read_scoped(
         request, lambda tx: service.get_measurement(tx, analysis_result_id)))
+
+
+@read_router.get("/analysis-results/{analysis_result_id}/obstacles")
+def get_analysis_obstacles(request: Request, analysis_result_id: str) -> JSONResponse:
+    """The DaCUP mask a SegFormer + DaCUP result removed from the corridor (DECISIONS §386)."""
+    service = _service(request)
+    return JSONResponse(read_scoped(
+        request, lambda tx: service.get_obstacles(tx, analysis_result_id)))

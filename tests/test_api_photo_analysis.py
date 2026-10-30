@@ -25,6 +25,7 @@ from firelane_api.features import analysis_jobs
 from firelane_api.idempotency import PostgresIdempotencyExecutor, ScopedTransaction
 from firelane_api.photo_analysis_service import (
     CONFIG_ID,
+    DACUP_CONFIG_ID,
     PhotoAnalysisService,
     classify_width,
 )
@@ -72,6 +73,10 @@ PREVIEW = segment_photo.build_preview(
 # The width calculator's record for the same run (§385); the server stores it unchanged.
 MEASUREMENT = {"schema": "firelane.photo-width.v2", "source": PREVIEW["source"],
                "status": "estimated", "width_m": 2.8, "ratio": 0.5, "reason": "synthetic corridor"}
+# The DaCUP mask a SegFormer + DaCUP run removed from the corridor (§386).
+OBSTACLES = {"schema": "firelane.obstacle-mask.v1", "source": PREVIEW["source"],
+             "model": "DaCUP-woinpaint", "threshold": 0.5,
+             "mask": {"width": 8, "height": 6, "runs": [[0, 40], [1, 8]]}}
 
 
 def metadata() -> dict:
@@ -759,6 +764,35 @@ def test_every_vehicle_result_of_one_run_serves_the_same_segmentation(pg, outcom
         assert response.json()["error"]["message"] == "분석 결과를 찾을 수 없습니다."
 
 
+@pytest.mark.parametrize("config_id", [CONFIG_ID, DACUP_CONFIG_ID])
+def test_only_the_dacup_config_runs_dacup_and_serves_its_mask(pg, config_id):
+    """New config, new method (§386): SegFormer-only results never gain a DaCUP mask."""
+    calls = []
+
+    def analyze(data, reference_width_m, *, model_dir=None, with_obstacles=False):
+        calls.append(with_obstacles)
+        return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", PREVIEW, MEASUREMENT,
+                             OBSTACLES if with_obstacles else None)
+
+    _, api = two_vehicle_api(pg, analyze)
+    with api:
+        registered = api.post("/api/v1/photos", **upload())
+        requested = api.post("/api/v1/analysis-jobs", headers=HEADERS | {"Idempotency-Key": "dacup-1"},
+                             json={"client_run_id": RUN_ID, "photo_id": registered.json()["photo_id"],
+                                   "config_id": config_id, "vehicle_profile_id": VEHICLE_ID})
+        assert requested.status_code == 202, requested.text
+        job = api.get(requested.json()["status_path"], headers=HEADERS).json()
+        assert (job["status"], job["result"]["config_id"]) == ("succeeded", config_id)
+        response = api.get(f"/api/v1/analysis-results/{job['result']['analysis_result_id']}/obstacles",
+                           headers=HEADERS)
+    assert calls == [config_id == DACUP_CONFIG_ID]
+    if config_id == DACUP_CONFIG_ID:
+        assert (response.status_code, response.json()) == (200, OBSTACLES)
+    else:
+        assert response.status_code == 404
+        assert response.json()["error"]["message"] == "이 분석 결과에는 DaCUP 장애물 마스크가 없습니다."
+
+
 @pytest.mark.parametrize("preview", [PREVIEW, None], ids=["stored-preview", "no-preview"])
 def test_same_frame_reuse_preserves_segmentation_for_every_vehicle(pg, preview):
     """Identical-photo reuse keeps existing evidence without inventing missing records."""
@@ -808,10 +842,10 @@ def test_same_frame_reuse_preserves_segmentation_for_every_vehicle(pg, preview):
     assert results[0]["analysis_result_id"] != results[1]["analysis_result_id"]
 
 
-@pytest.mark.parametrize("column", ["segmentation_preview", "measurement_evidence"])
+@pytest.mark.parametrize("column", ["segmentation_preview", "measurement_evidence", "obstacle_mask"])
 @pytest.mark.parametrize("stored", ["{}", '{"schema": null}', '{"schema": "other"}', "[]", '"text"'])
 def test_database_rejects_a_stored_record_that_is_not_a_segmentation_preview(pg, stored, column):
-    """schema 키가 없어 ->> 비교가 NULL이 되는 값도 CHECK가 거절한다(§382·§385)."""
+    """schema 키가 없어 ->> 비교가 NULL이 되는 값도 CHECK가 거절한다(§382·§385·§386)."""
     def analyze(data, reference_width_m, *, model_dir=None):
         return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", PREVIEW, MEASUREMENT)
 
@@ -845,6 +879,7 @@ class SegmentationTransaction:
 @pytest.mark.parametrize(("kind", "record", "missing"), [
     ("segmentation", PREVIEW, "이 분석 결과에는 저장된 분석 그림이 없습니다."),
     ("measurement", MEASUREMENT, "이 분석 결과에는 저장된 측정 근거가 없습니다."),
+    ("obstacles", OBSTACLES, "이 분석 결과에는 DaCUP 장애물 마스크가 없습니다."),
 ])
 @pytest.mark.parametrize(("found", "status"), [("record", 200), ("empty", 404), ("absent", 404)])
 def test_segmentation_route_returns_the_stored_record_without_a_database(
@@ -869,14 +904,14 @@ def test_segmentation_route_returns_the_stored_record_without_a_database(
 @pytest.mark.parametrize("record", [None, {"schema": "other"}, "not-a-record"])
 def test_finish_stores_only_a_segmentation_preview_record(record):
     """An analyzer without SegFormer·measurement evidence leaves the columns empty."""
-    estimate = WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", record, record)
-    assert finish_inserted_preview(estimate) == (None, None)
+    estimate = WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", record, record, record)
+    assert finish_inserted_preview(estimate) == (None, None, None)
 
 
 def test_finish_stores_the_segmentation_preview_record():
-    preview, measurement = finish_inserted_preview(
-        WidthEstimate("estimated", 2.8, 0.5, "synthetic", PREVIEW, MEASUREMENT))
-    assert (preview.obj, measurement.obj) == (PREVIEW, MEASUREMENT)
+    preview, measurement, obstacles = finish_inserted_preview(
+        WidthEstimate("estimated", 2.8, 0.5, "synthetic", PREVIEW, MEASUREMENT, OBSTACLES))
+    assert (preview.obj, measurement.obj, obstacles.obj) == (PREVIEW, MEASUREMENT, OBSTACLES)
 
 
 def finish_inserted_preview(estimate):
@@ -906,7 +941,7 @@ def finish_inserted_preview(estimate):
     service._write = lambda _context, action: action(FinishTransaction())
     assert service._finish(None, "job-synthetic", claim, estimate=estimate, failure=None)
     [params] = inserted
-    return params[-2], params[-1]
+    return params[-3], params[-2], params[-1]
 
 
 @pytest.mark.parametrize(("source_kind", "dataset"), [

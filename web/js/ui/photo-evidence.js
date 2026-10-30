@@ -7,8 +7,17 @@ export function decodeEvidence(payload,photoUrl,hash){
   if(payload?.schema!=="firelane.photo-evidence.v1" || o?.photo_url!==photoUrl)
     throw new Error("사진과 분석 결과가 일치하지 않습니다.");
   if(!payload.preview || !payload.obstacles) throw new Error(o.reason || "분석 대기 중입니다.");
-  const d=decodeSegmentationPreview(payload.preview), a=payload.obstacles;
-  if(d.source.sha256!==hash || o.source_sha256!==hash || a.source?.sha256!==hash
+  const d=decodeSegmentationPreview(payload.preview);
+  if(d.source.sha256!==hash || o.source_sha256!==hash)
+    throw new Error("사진 해시 또는 마스크 좌표가 달라 표시를 중단했습니다.");
+  const blocked=decodeObstacleMask(payload.obstacles,d,hash);
+  if(o.status==="estimated" && !minimumEvidence(o)) throw new Error("측정선 근거가 유효하지 않습니다.");
+  return {decoded:d,blocked,observation:o};
+}
+
+// DaCUP 마스크가 같은 원본·같은 분할 격자일 때만 0/1 배열로 푼다(로컬 근거·공통 API 공용).
+export function decodeObstacleMask(a,d,hash){
+  if(a?.source?.sha256!==hash || d.source.sha256!==hash
     || a.source.width!==d.source.width || a.source.height!==d.source.height
     || a.model!=="DaCUP-woinpaint" || a.threshold!==.5
     || a.schema!=="firelane.obstacle-mask.v1"
@@ -25,8 +34,7 @@ export function decodeEvidence(payload,photoUrl,hash){
     blocked.fill(run[0],offset,offset+run[1]); offset+=run[1];
   }
   if(offset!==blocked.length) throw new Error("장애물 마스크가 불완전합니다.");
-  if(o.status==="estimated" && !minimumEvidence(o)) throw new Error("측정선 근거가 유효하지 않습니다.");
-  return {decoded:d,blocked,observation:o};
+  return blocked;
 }
 
 const sha256Hex=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
@@ -100,8 +108,8 @@ async function drawEvidence(bytes,d,blocked,o,mode){
 /* 공통 API(simulation) 사진. 버튼은 저장된 결과를 조회만 하고 AI를 다시 실행하지 않는다(DECISIONS §385).
    결과 ID는 촬영 회차 항목 → 이 화면에서 요청한 분석 → 도로의 현재 게시 결과 순서로 찾고,
    저장된 기록의 원본 해시·크기가 이 사진과 같을 때만 그린다. */
-// 현재 공통 API 설정(cfg-segformer-b0-corridor-v1)은 DaCUP을 폭 계산에 쓰지 않는다. 설정이 바뀌면 이 문구도 바꾼다.
-export const SHARED_DACUP_CAPTION="DaCUP 미사용 · 공통 API 분석 설정(cfg-segformer-b0-corridor-v1)은 SegFormer만으로 폭을 계산합니다. 폭 계산에 쓰지 않은 장애물 마스크는 그리지 않습니다.";
+// DaCUP 마스크는 SegFormer + DaCUP 설정(cfg-segformer-dacup-corridor-v1) 결과에만 있다(DECISIONS §386).
+export const SHARED_DACUP_MISSING="DaCUP 미사용 · 이 분석은 SegFormer만 쓴 설정이라 장애물 마스크가 없습니다. 폭 계산에 쓰지 않은 마스크는 그리지 않습니다.";
 
 export function sharedResultTarget(photo,publishedResultId=null){
   const item=photo?.captureItem;
@@ -121,8 +129,7 @@ export function sharedResultTarget(photo,publishedResultId=null){
 
 export async function renderSharedPhotoEvidence({photo,sourceUrl,mode,publishedResultId=null,fetchRecord}){
   if(!photo?.shared || photo.dataset!=="simulation") throw new Error("분석 그림은 simulation 공유 사진에서만 표시합니다.");
-  if(mode==="dacup") return {url:null,caption:SHARED_DACUP_CAPTION};
-  if(mode!=="segformer" && mode!=="measurement") throw new Error("지원하지 않는 보기입니다.");
+  if(!["segformer","dacup","measurement"].includes(mode)) throw new Error("지원하지 않는 보기입니다.");
   const target=sharedResultTarget(photo,publishedResultId);
   if(!target.resultId) return {url:null,caption:target.reason};
   const read=kind=>Promise.resolve().then(()=>fetchRecord(target.resultId,kind)).then(record=>({record}),error=>{
@@ -130,14 +137,17 @@ export async function renderSharedPhotoEvidence({photo,sourceUrl,mode,publishedR
     if(error?.status===404) return {missing:`재분석 필요 · ${error.message}`};
     throw error;
   });
-  const [bytes,preview,measurement]=await Promise.all([
+  const [bytes,preview,measurement,obstacles]=await Promise.all([
     fetch(sourceUrl,{cache:"no-store",signal:AbortSignal.timeout(20000)}).then(response=>{
       if(!response.ok) throw new Error("원본 사진을 불러오지 못했습니다.");
       return response.arrayBuffer();
     }),
-    read("segmentation"),mode==="measurement" ? read("measurement") : null]);
+    read("segmentation"),mode==="measurement" ? read("measurement") : null,
+    mode==="dacup" ? read("obstacles") : null]);
   const missing=preview.missing || measurement?.missing;
   if(missing) return {url:null,caption:missing};
+  // SegFormer 기록은 있는데 DaCUP 마스크만 없으면 SegFormer만 쓴 설정의 결과다.
+  if(obstacles?.missing) return {url:null,caption:SHARED_DACUP_MISSING};
   const d=decodeSegmentationPreview(preview.record), hash=await sha256Hex(bytes);
   if(d.source.sha256!==hash){
     const item=photo.captureItem;
@@ -155,6 +165,7 @@ export async function renderSharedPhotoEvidence({photo,sourceUrl,mode,publishedR
     if(o.status==="estimated" && (!minimumEvidence(o) || o.scan.mask_y_end>=d.height))
       throw new Error("측정선 근거가 유효하지 않습니다.");
   }
-  const result=await drawEvidence(bytes,d,null,o,mode);
+  const blocked=obstacles ? decodeObstacleMask(obstacles.record,d,hash) : null;
+  const result=await drawEvidence(bytes,d,blocked,o,mode);
   return {...result,caption:`${result.caption}\n결과 ${target.resultId}`};
 }

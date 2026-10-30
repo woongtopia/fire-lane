@@ -10317,15 +10317,36 @@ API 요청·응답 형식과 DB 표는 바꾸지 않았다(`publication_reason_c
 | 화면 | simulation 공유 사진만. 결과 ID는 촬영 회차 항목 → 이 화면에서 요청한 분석 작업 → `roads/status` 현재 게시 결과 순서로 찾는다. SegFormer는 분할 기록만, 측정선은 분할 기록+측정 근거를 읽어 기존 `photo-evidence.js` 그리기 코드로 그린다. 좌표·폭을 화면에서 다시 계산하지 않는다 |
 | 겹침 방지 | 원본 SHA256·크기가 저장 기록과 다르면 그리지 않고 사유를 표시한다(다른 사진·이전 결과·재사용 원본). 사진을 바꾸면 늦게 온 이전 응답은 버린다 |
 | 과거 결과 | 기록이 없으면 "재분석 필요"를 표시한다. 버튼은 조회만 하고 AI를 실행하지 않는다. 근거는 새로 분석한 결과(3D 화면의 촬영·등록, 도착지 촬영 회차)에만 저장되며 과거 결과는 채우지 않는다. 사진창의 「AI 다시 분석」 버튼은 10/29 사용자 요청으로 part/nav에서 빠졌으므로(cf6ca905, dev 반영 전) 사진창에서는 재분석을 요청하지 않는다 |
-| DaCUP | 현재 설정 `cfg-segformer-b0-corridor-v1`은 DaCUP을 폭 계산에 쓰지 않는다. 폭 계산에 쓰지 않은 마스크를 그리면 측정선과 맞지 않으므로 DaCUP 보기는 "DaCUP 미사용" 사유만 표시한다. 판정 숫자·계산 방식은 바꾸지 않았다 |
+| DaCUP | 기존 설정 `cfg-segformer-b0-corridor-v1`은 DaCUP을 폭 계산에 쓰지 않는다. 폭 계산에 쓰지 않은 마스크는 측정선과 맞지 않으므로 그리지 않는다. 같은 날 사용자 결정으로 SegFormer + DaCUP 설정을 새 config_id로 더했다(§386). DaCUP 보기는 그 설정 결과에 저장된 마스크만 그리고, SegFormer만 쓴 결과에는 "DaCUP 미사용" 사유를 표시한다. 기존 설정의 판정 숫자·계산 방식은 바꾸지 않았다 |
 | real | 기존 정책대로 분석 버튼을 숨기고 분석 그림 API를 부르지 않는다 |
 
 고르지 않은 것 — 사진 ID로 최신 결과를 찾는 새 API는 새로고침 뒤 모든 과거 사진을 찾을 수 있지만 09 §3.5가 이미 정한 결과 ID 출처(작업·촬영 항목·도로 상태)로 충분해 더하지 않았다. 그래서 도로의 게시 결과가 아닌 옛 사진은 재분석 전까지 "재분석 필요"다. 측정 근거를 segmentation_preview 안에 넣는 방법은 `segmentation_preview.schema.json`(추가 속성 금지) 계약을 깨므로 고르지 않았다. 화면에서 측정선을 다시 계산하는 방법은 표시 폭과 저장 폭이 어긋날 수 있어 고르지 않았다.
 
-DaCUP을 공통 API 폭 계산에 넣으려면 — 새 config_id(예: `cfg-segformer-dacup-corridor-v1`)를 DB·catalog·화면 기본값·촬영 요청에 발행하고, `analysis_runtime`이 `dacup_photo.analyze` 결과를 폭 계산기 `obstacles`로 넘기며, 장애물 마스크 저장·조회를 더해야 한다. 장애물 픽셀이 통로에서 빠져 폭이 줄고 색·경로가 바뀔 수 있으므로 팀 합의가 필요하다. 이전 SegFormer 결과는 기존 config_id로 남고, 같은 사진·무변화 재사용은 이미 같은 config_id끼리만 고르므로 새 방식 결과로 섞이지 않는다. 서버에는 DaCUP 코드·가중치 2개(`tools/dacup_photo.py`의 HASHES)·실행 Python이 따로 있어야 하며 현재 API 이미지에는 어댑터만 들어 있다. 2026-10-30 EC2(실행 이미지 09c36370)를 읽기 전용으로 확인한 결과, DaCUP 코드(`ReconAnom.py`·`parameters.yaml`)·가중치 2개·`FIRE_LANE_DACUP_RUNTIME`/`FIRE_LANE_DACUP_PYTHON` 설정이 없다. AI Python에는 torch 2.5.1(CPU)·PyYAML·Pillow·numpy가 있지만 torchvision은 없다. 10/23 실행 런타임은 가연 PC의 `C:/dev/dacup-trial`이었고 재웅 PC에는 없다. 서버에 넣기 전 DaCUP 코드·가중치의 출처와 이용·재배포 조건, 필요한 패키지를 먼저 확인한다.
+DaCUP을 공통 API 폭 계산에 넣으려면(서버 코드 부분은 §386에서 했다) — 새 config_id(예: `cfg-segformer-dacup-corridor-v1`)를 DB·catalog·화면 기본값·촬영 요청에 발행하고, `analysis_runtime`이 `dacup_photo.analyze` 결과를 폭 계산기 `obstacles`로 넘기며, 장애물 마스크 저장·조회를 더해야 한다. 장애물 픽셀이 통로에서 빠져 폭이 줄고 색·경로가 바뀔 수 있으므로 팀 합의가 필요하다. 이전 SegFormer 결과는 기존 config_id로 남고, 같은 사진·무변화 재사용은 이미 같은 config_id끼리만 고르므로 새 방식 결과로 섞이지 않는다. 서버에는 DaCUP 코드·가중치 2개(`tools/dacup_photo.py`의 HASHES)·실행 Python이 따로 있어야 하며 현재 API 이미지에는 어댑터만 들어 있다. 2026-10-30 EC2(실행 이미지 09c36370)를 읽기 전용으로 확인한 결과, DaCUP 코드(`ReconAnom.py`·`parameters.yaml`)·가중치 2개·`FIRE_LANE_DACUP_RUNTIME`/`FIRE_LANE_DACUP_PYTHON` 설정이 없다. AI Python에는 torch 2.5.1(CPU)·PyYAML·Pillow·numpy가 있지만 torchvision은 없다. 10/23 실행 런타임은 가연 PC의 `C:/dev/dacup-trial`이었고 재웅 PC에는 없다. 서버에 넣기 전 DaCUP 코드·가중치의 출처와 이용·재배포 조건, 필요한 패키지를 먼저 확인한다.
 
 적용 — dev 병합 뒤 EC2는 기존 절차대로 백업·격리 복원 확인 후 `alembic upgrade head`(209d16c24e17)와 `tools/db_check_privileges.py`를 실행하고 API를 다시 올린다. 새 권한은 없다(표 단위 추가·조회 권한). 이전 결과는 채우지 않는다.
 
 강제자 — `tests/test_api_photo_analysis.py`(차량별 결과가 같은 측정 근거를 주고 실행 오류는 404, 같은 바이트 재사용 보존, CHECK 거절, DB 없는 라우트 200·404 문구, `_finish` 저장값), `tests/test_api_analysis_runtime.py`(폭 계산기 출력을 그대로 담음), `tests/test_api_migration_graph.py`(한 head 209d16c24e17), `tests/test_photo_api_proxy.py`(두 GET만 중계), `tests/web_photo_evidence.test.mjs`(결과 ID 순서, SegFormer는 분할 기록만 조회, 저장 좌표 그대로 그림, 해시 불일치·기록 없음·real·DaCUP), `tests/web_cctv_photos.test.mjs`(공유 사진은 저장 근거 조회기만 사용, 사진 전환 뒤 늦은 응답 무시), `tests/web_cctv_photo_api.test.mjs`(GET만).
 
 2026-10-30 작업 중 PR #384·#386이 dev에 병합됐다. 먼저 병합된 #386의 §384(기준 사진 비교)를 보존하고 이 결정을 §385로 옮겼다. 로컬 병합 충돌은 `photo_analysis_service.py` 한 곳(같은 바이트 재사용 때 기록 복사 조건)이며, dev의 `same_frame` 한정 조건과 측정 근거 복사를 함께 살렸다.
+
+## 386. SegFormer + DaCUP 분석을 새 설정 ID로 더한다
+
+> 2026-10-30 · 사용자(재웅) 결정 · §385 후속
+
+§385를 확인하며 팀 서버(공통 API) 분석이 처음부터 SegFormer만 쓴 것을 알았다. DaCUP은 10/23 로컬 데모(`tools/serve.py` → `road_width_service.py` → `dacup_photo.py`)에서만 실행됐다. 사용자는 서버 분석 코드가 DaCUP을 부르도록 고치기로 했다. 계산 방식이 달라지므로 기존 설정을 바꾸지 않고 새 설정으로 나눈다.
+
+| 항목 | 정한 것 |
+| --- | --- |
+| 설정 | `cfg-segformer-dacup-corridor-v1`(algorithm_version `segformer-b0-dacup-woinpaint-corridor-v1`)을 마이그레이션 b250c46c0794로 두 데이터셋에 넣는다. 차감 0.3m·노랑 상한 0.3m는 기존과 같다. 기존 `cfg-segformer-b0-corridor-v1`과 그 결과는 그대로다 |
+| 계산 | 새 설정 작업만 `analysis_runtime.analyze_photo(with_obstacles=True)`로 기존 `dacup_photo.analyze`를 실행하고, 그 마스크를 같은 폭 계산기(`estimate_photo_width.mjs`)의 `obstacles`로 넘긴다. 로컬 데모와 같은 방식이며 SegFormer 도로 ROI·분모는 그대로, score > 0.5 픽셀만 통로에서 뺀다 |
+| 실패 | DaCUP 코드·가중치 2개·전용 Python이 없으면 모델을 돌리기 전에 `dependency_unavailable`로 실패한다. SegFormer 단독 폭으로 대신하지 않는다 |
+| 저장·조회 | `analysis_result.obstacle_mask`(CHECK: null 또는 `firelane.obstacle-mask.v1`)에 저장하고 `GET /analysis-results/{id}/obstacles`로 돌려준다. 같은 바이트 재사용(`same_frame`)은 함께 복사한다. 기존 설정 결과는 마스크가 없다는 문구의 404다 |
+| 섞임 방지 | 같은 사진·무변화 재사용과 기준 사진 비교는 이미 같은 config_id끼리만 고른다. 결과마다 config_id가 남으므로 기존 SegFormer 결과를 새 방식 결과로 쓰지 않는다 |
+| 화면 | 사진창 DaCUP 보기는 저장된 마스크를 기존 그리기 코드로 그린다(원본 해시·격자 확인). 화면·3D의 기본 설정은 아직 기존 설정이다 |
+
+기본 설정을 바꾸지 않은 이유 — EC2에는 DaCUP 코드·가중치·실행 설정이 없고 torchvision도 없다(§385). 지금 기본값을 바꾸면 모든 새 분석이 `dependency_unavailable`로 실패한다. 가연 PC의 `C:/dev/dacup-trial` 자료를 받아 이용·재배포 조건과 필요한 패키지를 확인하고, EC2에 넣어 실행 시간을 잰 뒤 기본값(`web/js/api-client.js`의 `ANALYSIS_DEFAULTS.configId`, `scene3d/cctv/analysis-input.js`)을 바꾼다. DaCUP이 장애물로 본 픽셀이 통로에서 빠지면 폭이 줄고 색·경로가 달라질 수 있으므로 기본값 변경 전에 팀에 알린다. 3D 렌더 사진에서 DaCUP이 장애물을 잡는지도 그때 확인한다.
+
+적용 — dev 병합 뒤 EC2에 백업·격리 복원 확인 후 `alembic upgrade head`(b250c46c0794)를 실행한다. 새 권한은 없다(analysis_config 조회, analysis_result 표 단위 추가·조회). DaCUP 실행 자료 반입·`FIRE_LANE_DACUP_RUNTIME`·`FIRE_LANE_DACUP_PYTHON` 설정은 별도 단계다.
+
+강제자 — `tests/test_api_analysis_runtime.py`(새 설정만 DaCUP 마스크를 폭 계산 요청에 넣음, 자료 없으면 모델 실행 전 dependency_unavailable, 기존 설정은 DaCUP을 부르지 않음), `tests/test_api_photo_analysis.py`(두 설정 작업이 각각 DaCUP 실행 여부와 `/obstacles` 200·404를 지킴, CHECK 거절, DB 없는 라우트, `_finish` 저장값), `tests/test_api_navigation_photo_db.py`·`tests/test_api_postgres.py`(catalog의 두 설정), `tests/test_api_migration_graph.py`(한 head b250c46c0794), `tests/test_photo_api_proxy.py`, `tests/web_photo_evidence.test.mjs`(저장 마스크 그대로 그림·해시 불일치 거절·SegFormer 단독 결과는 미사용 사유), `tests/web_cctv_photo_api.test.mjs`. 재웅 PC에 DaCUP 실행 자료가 없어 실제 DaCUP 추론은 실행하지 못했고 합성 마스크로만 검사했다.

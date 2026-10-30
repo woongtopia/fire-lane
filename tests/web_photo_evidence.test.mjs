@@ -45,7 +45,7 @@ test("unavailable width keeps masks but no fabricated measurement",()=>{
 
 /* 공통 API(simulation) 사진: 저장된 결과만 조회하고, 같은 원본 해시일 때만 그린다(DECISIONS §385). */
 const {createHash} = await import("node:crypto");
-const {renderSharedPhotoEvidence,sharedResultTarget,SHARED_DACUP_CAPTION} = await import("../web/js/ui/photo-evidence.js");
+const {renderSharedPhotoEvidence,sharedResultTarget,SHARED_DACUP_MISSING} = await import("../web/js/ui/photo-evidence.js");
 const photoBytes = Buffer.from("synthetic simulation photo bytes");
 const photoHash = createHash("sha256").update(photoBytes).digest("hex");
 const sourceUrl = `data:image/png;base64,${photoBytes.toString("base64")}`;
@@ -54,7 +54,8 @@ function sharedRecords(hash=photoHash){
   const p=payload(),segmentation={...p.preview,source:{...p.preview.source,sha256:hash}};
   const {photo_url,source_sha256,...observation}=p.observation;
   return {segmentation,measurement:{schema:"firelane.photo-width.v2",...observation,source:{...segmentation.source},
-    human_confirmed:false,review_required:true,whole_road_minimum_width_m:null,passability:null}};
+    human_confirmed:false,review_required:true,whole_road_minimum_width_m:null,passability:null},
+    obstacles:{...p.obstacles,source:{...segmentation.source}}};
 }
 function canvasStub(t){
   const drawn=[];
@@ -126,10 +127,24 @@ test("기록 없는 과거 결과는 재분석 필요, 다른 사진의 결과�
     fetchRecord:recorder(records).fetchRecord}),/측정선 근거가 유효하지 않습니다/);
 });
 
-test("DaCUP 보기와 real 사진은 분석 그림 API를 호출하지 않는다",async()=>{
+test("DaCUP 보기는 SegFormer + DaCUP 결과에 저장된 장애물 마스크를 그대로 그린다",async t=>{
+  const drawn=canvasStub(t),api=recorder(sharedRecords());
+  const result=await renderSharedPhotoEvidence({photo:sharedPhoto(),sourceUrl,mode:"dacup",publishedResultId:"dacup-result",fetchRecord:api.fetchRecord});
+  assert.deepEqual(api.calls.map(([,kind])=>kind).sort(),["obstacles","segmentation"]);
+  assert.match(result.caption,/^DaCUP · 빨강=장애물 의심 영역[\s\S]*결과 dacup-result/);
+  // 저장 마스크 [[0,6],[1,6]]의 아래 6칸만 빨강으로 칠한다(알파 180).
+  const [,image]=drawn.find(([name])=>name==="putImageData");
+  assert.deepEqual(Array.from({length:12},(_,i)=>image.data[i*4+3]),[0,0,0,0,0,0,180,180,180,180,180,180]);
+  const other=sharedRecords();other.obstacles.source.sha256="b".repeat(64);
+  await assert.rejects(renderSharedPhotoEvidence({photo:sharedPhoto(),sourceUrl,mode:"dacup",publishedResultId:"r",
+    fetchRecord:recorder(other).fetchRecord}),/사진 해시 또는 마스크 좌표/);
+});
+
+test("SegFormer만 쓴 결과의 DaCUP 보기와 real 사진은 그림을 만들지 않는다",async()=>{
+  const segformerOnly=recorder(sharedRecords(),{missing:["obstacles"]});
+  const dacup=await renderSharedPhotoEvidence({photo:sharedPhoto(),sourceUrl,mode:"dacup",publishedResultId:"r",fetchRecord:segformerOnly.fetchRecord});
+  assert.deepEqual(dacup,{url:null,caption:SHARED_DACUP_MISSING});
   const api=recorder(sharedRecords());
-  const dacup=await renderSharedPhotoEvidence({photo:sharedPhoto(),sourceUrl,mode:"dacup",publishedResultId:"r",fetchRecord:api.fetchRecord});
-  assert.deepEqual(dacup,{url:null,caption:SHARED_DACUP_CAPTION});
   await assert.rejects(renderSharedPhotoEvidence({photo:sharedPhoto({dataset:"real"}),sourceUrl,mode:"segformer",
     publishedResultId:"r",fetchRecord:api.fetchRecord}),/simulation/);
   assert.deepEqual(api.calls,[]);

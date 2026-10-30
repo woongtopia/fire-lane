@@ -52,8 +52,11 @@ from firelane_api.idempotency import ScopedTransaction
 from firelane_api.storage import ObjectStorage, StorageUnavailable
 
 CONFIG_ID = "cfg-segformer-b0-corridor-v1"
+# SegFormer + DaCUP: 같은 폭 계산에 DaCUP 장애물 마스크를 더한 별도 설정(DECISIONS §386).
+DACUP_CONFIG_ID = "cfg-segformer-dacup-corridor-v1"
 PREVIEW_SCHEMA = "firelane.segmentation-preview.v1"
 MEASUREMENT_SCHEMA = "firelane.photo-width.v2"
+OBSTACLE_SCHEMA = "firelane.obstacle-mask.v1"
 MAX_OUTSTANDING_JOBS = 4
 MAX_ATTEMPTS = 3
 LEASE_SECONDS = 45
@@ -72,6 +75,8 @@ class _Claim:
     reused: tuple[str, float] | None = None
     # 같은 CCTV의 마지막 성공 사진: (사진 참조 6항목, 분석 결과 ID, 차감 전 폭). 없으면 첫 사진이다.
     baseline: tuple[tuple, str, float] | None = None
+    # 작업 설정이 SegFormer + DaCUP이면 분석기에 DaCUP 실행을 요청한다(§386).
+    dacup: bool = False
 
     @property
     def token_hash(self) -> str:
@@ -136,7 +141,7 @@ class PhotoAnalysisService:
 
     def enqueue(self, tx: ScopedTransaction, *, client_run_id: str, photo_id: str,
                 config_id: str, vehicle_profile_id: str) -> dict[str, Any]:
-        if config_id != CONFIG_ID or vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M:
+        if config_id not in (CONFIG_ID, DACUP_CONFIG_ID) or vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M:
             raise ApiError("invalid_input", "등록된 분석 설정과 차량을 선택해 주세요.")
         photo = tx.execute(sql.SQL("""SELECT p.road_segment_id, p.storage_status,
             p.source_kind FROM {} p WHERE p.id = %s""").format(tx.table("photo")),
@@ -281,6 +286,17 @@ class PhotoAnalysisService:
             raise ApiError("not_found", "이 분석 결과에는 저장된 측정 근거가 없습니다.")
         return row[0]
 
+    def get_obstacles(self, tx: ScopedTransaction, analysis_result_id: str) -> dict[str, Any]:
+        """Return the DaCUP mask a SegFormer + DaCUP run removed from the corridor (§386)."""
+        row = tx.execute(sql.SQL("SELECT obstacle_mask FROM {} WHERE id = %s").format(
+            tx.table("analysis_result")), (analysis_result_id,)).fetchone()
+        if row is None:
+            raise ApiError("not_found", "분석 결과를 찾을 수 없습니다.")
+        if row[0] is None:
+            # SegFormer-only config results, results before this column, or a failed run.
+            raise ApiError("not_found", "이 분석 결과에는 DaCUP 장애물 마스크가 없습니다.")
+        return row[0]
+
     def _write(self, context: RequestContext, action: Callable[[ScopedTransaction], Any]) -> Any:
         with self._connection_factory() as connection:
             if connection.info.transaction_status != TransactionStatus.IDLE:
@@ -299,12 +315,12 @@ class PhotoAnalysisService:
 
         def action(tx: ScopedTransaction) -> _Claim | None:
             row = tx.execute(sql.SQL("""SELECT photo_id, road_segment_id, status,
-                attempt_no, (lease_until IS NULL OR lease_until <= clock_timestamp())
+                attempt_no, (lease_until IS NULL OR lease_until <= clock_timestamp()), config_id
                 FROM {} WHERE id=%s FOR UPDATE""").format(tx.table("analysis_job")),
                 (job_id,)).fetchone()
             if row is None:
                 return None
-            photo_id, road_id, status, attempt_no, lease_expired = row
+            photo_id, road_id, status, attempt_no, lease_expired, config_id = row
             if status == "queued":
                 next_attempt = attempt_no
             elif status == "running" and lease_expired:
@@ -371,7 +387,8 @@ class PhotoAnalysisService:
                 result=tx.table("analysis_result")), (width[0], job_id)).fetchone()
             baseline = (tuple(base[:6]), base[6], base[7]) if base is not None else None
             return _Claim(photo, width[0], next_attempt, worker_id, token,
-                          same_frame_reuse(photo_id, photo[4], previous), baseline)
+                          same_frame_reuse(photo_id, photo[4], previous), baseline,
+                          dacup=config_id == DACUP_CONFIG_ID)
 
         return self._write(context, action)
 
@@ -464,17 +481,21 @@ class PhotoAnalysisService:
             preview = estimate.preview if failure is None and estimate is not None else None
             # The width calculator's own ROI·scan·bottleneck record is kept the same way (§385).
             measurement = estimate.measurement if failure is None and estimate is not None else None
+            # The DaCUP mask the width tool removed from the corridor (SegFormer + DaCUP config, §386).
+            obstacles = estimate.obstacles if failure is None and estimate is not None else None
             if reused is not None and reused[2] == "same_frame":
-                # Identical bytes reuse the width and its existing SegFormer·measurement evidence.
+                # Identical bytes reuse the width and its existing SegFormer·measurement·DaCUP evidence.
                 # frame_unchanged has different bytes, so the baseline's pictures are not copied.
-                source = tx.execute(sql.SQL("""SELECT segmentation_preview, measurement_evidence
-                    FROM {} WHERE id = %s""").format(
+                source = tx.execute(sql.SQL("""SELECT segmentation_preview, measurement_evidence,
+                    obstacle_mask FROM {} WHERE id = %s""").format(
                     tx.table("analysis_result")), (reused[0],)).fetchone()
-                preview, measurement = source if source is not None else (None, None)
+                preview, measurement, obstacles = source if source is not None else (None, None, None)
             preview = (preview if isinstance(preview, dict)
                        and preview.get("schema") == PREVIEW_SCHEMA else None)
             measurement = (measurement if isinstance(measurement, dict)
                            and measurement.get("schema") == MEASUREMENT_SCHEMA else None)
+            obstacles = (obstacles if isinstance(obstacles, dict)
+                         and obstacles.get("schema") == OBSTACLE_SCHEMA else None)
             # Same lock order as enqueue. Each vehicle publishes only if its own status row
             # is still at the version and newest input recorded when the job was accepted.
             for vehicle in sorted(inputs):
@@ -501,9 +522,9 @@ class PhotoAnalysisService:
                     publication_reason_code, raw_free_width_m, free_width_m,
                     vehicle_width_m, margin_m, color, passage_deduction_state,
                     vehicle_width_state, reason_code, reason_message, finished_at,
-                    road_status_version, segmentation_preview, measurement_evidence)
+                    road_status_version, segmentation_preview, measurement_evidence, obstacle_mask)
                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
-                        clock_timestamp(),%s,%s,%s)""").format(tx.table("analysis_result")),
+                        clock_timestamp(),%s,%s,%s,%s)""").format(tx.table("analysis_result")),
                     (result_id, job_id, photo_id, config_id, vehicle,
                      "succeeded" if succeeded else "failed", publication, publication_reason,
                      values["raw_free_width_m"] if values else None,
@@ -514,7 +535,8 @@ class PhotoAnalysisService:
                      "applied" if succeeded else "unresolved",
                      "confirmed" if succeeded else "unresolved", reason, reason_message,
                      status_version, Jsonb(preview) if preview is not None else None,
-                     Jsonb(measurement) if measurement is not None else None))
+                     Jsonb(measurement) if measurement is not None else None,
+                     Jsonb(obstacles) if obstacles is not None else None))
                 if published:
                     tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id=%s,
                         observation_state='current', version=%s,
@@ -572,7 +594,9 @@ class PhotoAnalysisService:
                     audit.emit("analysis_job", dataset=context.dataset_id, outcome="ignored",
                                reason="stale_attempt")
                 return
-            estimate = self._analyzer(data, claim.reference_width_m, model_dir=self._model_dir)
+            # 기존 설정의 호출은 그대로 두고, DaCUP 설정 작업에만 장애물 분석을 요청한다.
+            options = {"with_obstacles": True} if claim.dacup else {}
+            estimate = self._analyzer(data, claim.reference_width_m, model_dir=self._model_dir, **options)
             if self._finish(context, job_id, claim, estimate=estimate, failure=None,
                             clear_on_failure=claim is not None and claim.baseline is not None):
                 audit.emit("analysis_job", dataset=context.dataset_id, outcome=estimate.status,

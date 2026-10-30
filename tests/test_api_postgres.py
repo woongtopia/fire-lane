@@ -135,7 +135,8 @@ def pg_database():
                                      "a7b8c9d0e1f2_merge_analysis_and_scenario_heads.py",
                                      "7c2d91e4a6b8_add_analysis_segmentation_preview.py",
                                      "bf8dfba43a6e_create_capture_request.py",
-                                     "209d16c24e17_add_analysis_measurement_evidence.py"):
+                                     "209d16c24e17_add_analysis_measurement_evidence.py",
+                                     "b250c46c0794_add_dacup_analysis_config.py"):
                             runpy.run_path(str(ROOT / "migrations" / "versions" / name))["upgrade"]()
             finally:
                 engine.dispose()
@@ -1487,6 +1488,12 @@ def test_route_query_runs_on_db_and_keeps_snapshot_evidence(pg, road_source):
         assert catalog["analysis_configs"] == [{
             "id": "cfg-segformer-b0-corridor-v1",
             "algorithm_version": "segformer-b0-corridor-v1",
+            "passage_deduction_m": 0.3,
+            "yellow_upper_m": 0.3,
+        }, {
+            # SegFormer + DaCUP 설정(DECISIONS §386). 기존 설정과 차감·노랑 상한이 같다.
+            "id": "cfg-segformer-dacup-corridor-v1",
+            "algorithm_version": "segformer-b0-dacup-woinpaint-corridor-v1",
             "passage_deduction_m": 0.3,
             "yellow_upper_m": 0.3,
         }]

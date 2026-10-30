@@ -98,6 +98,7 @@ def request(server, method="GET", path="/api/v1/photos", *, body=None, headers=N
     ("POST", "/api/v1/analysis-jobs"), ("GET", "/api/v1/analysis-jobs/job-1"),
     ("GET", "/api/v1/analysis-results/analysis-1/segmentation"),
     ("GET", "/api/v1/analysis-results/analysis-1/measurement"),
+    ("GET", "/api/v1/analysis-results/analysis-1/obstacles"),
     ("GET", "/api/v1/capture-requests?executor_tab_id=tab-demo-1&status=pending"),
     ("POST", "/api/v1/capture-requests"), ("GET", "/api/v1/capture-requests/capreq-1"),
     ("PUT", "/api/v1/capture-requests/capreq-1"),
@@ -176,7 +177,7 @@ def test_local_request_boundary_precedes_upstream(bridge, backend, method, heade
     "/api/v1/photos/photo-1/", "/api/v1/photos/photo-1%2fcontent",
     "http://other.example/api/v1/photos", "/api/v1/photos#fragment",
     "/api/v1/capture-requests/capreq-1/extra", "/api/v1/capture-requests/%2e%2e", "/api/v1/capture-requests/",
-    "/api/v1/analysis-results/analysis-1", "/api/v1/analysis-results/analysis-1/obstacles",
+    "/api/v1/analysis-results/analysis-1", "/api/v1/analysis-results/analysis-1/photo",
     "/api/v1/analysis-results/%2e%2e/measurement",
 ])
 def test_noncanonical_or_unlisted_targets_are_never_forwarded(bridge, backend, path):

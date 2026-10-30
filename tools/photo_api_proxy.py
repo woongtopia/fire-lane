@@ -22,8 +22,8 @@ _ROUTES = (
     (re.compile(rf"/api/v1/photos/{_ID}/content"), frozenset({"GET"})),
     (re.compile(r"/api/v1/analysis-jobs"), frozenset({"POST"})),
     (re.compile(rf"/api/v1/analysis-jobs/{_ID}"), frozenset({"GET"})),
-    # 저장된 분석 그림·측정 근거 조회만 중계한다(09 §3.5·§3.5a). 분석을 새로 실행하지 않는다.
-    (re.compile(rf"/api/v1/analysis-results/{_ID}/(?:segmentation|measurement)"), frozenset({"GET"})),
+    # 저장된 분석 그림·측정 근거·DaCUP 마스크 조회만 중계한다(09 §3.5~§3.5b). 분석을 새로 실행하지 않는다.
+    (re.compile(rf"/api/v1/analysis-results/{_ID}/(?:segmentation|measurement|obstacles)"), frozenset({"GET"})),
     (re.compile(r"/api/v1/capture-requests"), frozenset({"GET", "POST"})),
     (re.compile(rf"/api/v1/capture-requests/{_ID}"), frozenset({"GET", "PUT"})),
     (re.compile(r"/api/v1/roads/status"), frozenset({"GET"})),

@@ -26,7 +26,7 @@ dev의 기초번호 라벨 문제 #94를 보존하고 초안의 #94~103은 #95~1
 
 ## 1. 남은 일
 
-2026-10-30 simulation 분석 그림 표시(DECISIONS §385, 이슈 [#375](https://github.com/woongtopia/fire-lane/issues/375)): 분석 결과에 측정선 근거를 저장하고 사진창이 저장된 SegFormer·측정선을 결과 ID로 조회해 그리도록 로컬 구현했다(dev·EC2 반영 전). 남은 일은 EC2 마이그레이션 209d16c24e17 적용과 실제 화면 확인, DaCUP을 공통 API 폭 계산에 넣을지 팀 결정(새 config_id·서버 DaCUP 자료 필요)이다. 도로 게시 결과가 아닌 옛 사진은 재분석 전까지 그림이 없다.
+2026-10-30 simulation 분석 그림 표시(DECISIONS §385, 이슈 [#375](https://github.com/woongtopia/fire-lane/issues/375)): 분석 결과에 측정선 근거를 저장하고 사진창이 저장된 SegFormer·측정선을 결과 ID로 조회해 그리도록 로컬 구현했다(dev·EC2 반영 전). 남은 일은 EC2 마이그레이션 209d16c24e17 적용과 실제 화면 확인, SegFormer + DaCUP 설정(`cfg-segformer-dacup-corridor-v1`, DECISIONS §386)의 서버 코드를 더했다. 기본값으로 바꾸려면 가연 PC의 DaCUP 자료를 받아 이용 조건 확인·EC2 반입·실행 시간 측정 뒤 팀에 알린다. 도로 게시 결과가 아닌 옛 사진은 재분석 전까지 그림이 없다.
 
 2026-10-29 도착지 촬영 요청(DECISIONS §383): [전달용 연결안](../outputs/촬영대상_API_연결안.md)과 [09 §2.2](../outputs/09_API명세서.md#destination-capture-contract)에 simulation 도착지 반경 150m CCTV의 방향별 촬영, 15초 시험 간격, 사진 우선 표시·분석 재사용 출처·취소 계약을 적었다. 지혜의 GIS 접수·소비, 진욱의 촬영·보고, 재웅의 서버 접점, 가연의 비교·재사용을 [CONNECT §5.3](CONNECT.md#destination-capture-flow)에 나눈다. 같은 날 서버 접점을 로컬에 구현했다(dev·EC2 반영 전, GIS·3D 연결 남음). 기존 15초 조회가 새 촬영을 시작하지 않는다. 기존 로컬 요청 큐·저장 시나리오 조회와 구분하고, 탭 연결·시간 제한·현재 실행 결과 격리와 전체 통합은 구현할 부분이다. 관련 #347·#370은 문서 참조만 연결했으며 원격 이슈·일정·완료 상태는 갱신하지 않았다.
 

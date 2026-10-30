@@ -167,6 +167,8 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 
 2026-10-30 측정 근거 조회(DECISIONS §385): 분석 결과에 폭 계산기 출력(ROI·측정선)을 함께 저장하고 `GET /analysis-results/{id}/measurement`로 돌려준다. bf8dfba43a6e 다음 마이그레이션 209d16c24e17이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(209d16c24e17)를 실행하고 API를 재빌드한다. 새 권한은 없다. 이전 결과에는 기록이 없어 404다. `/segmentation`·`/measurement` GET은 `tools/serve.py` 사진 API 중계도 허용한다.
 
+2026-10-30 SegFormer + DaCUP 설정(DECISIONS §386): 마이그레이션 b250c46c0794가 `cfg-segformer-dacup-corridor-v1` 설정 행과 `analysis_result.obstacle_mask`를 더한다. 이 설정 작업은 서버에 DaCUP 실행 자료가 있어야 한다. `FIRE_LANE_DACUP_RUNTIME`(DaCUP/·weights/ 폴더)과 `FIRE_LANE_DACUP_PYTHON`(그 Python)을 API 컨테이너에 주고, 필요한 패키지(현재 AI 이미지에 torchvision 없음)를 맞춘다. 자료가 없으면 이 설정 작업만 `dependency_unavailable`로 실패하고 기존 설정은 그대로 동작한다.
+
 ## Catalog·경로 API의 DB 연결
 
 `src/firelane_api/navigation_db.py`가 PR #325의 실제 PostgreSQL 표와 파일 저장소를

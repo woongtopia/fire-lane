@@ -51,6 +51,8 @@ class WidthEstimate:
     preview: dict | None = None
     # The checked firelane.photo-width.v2 record (ROI·scan·bottleneck) behind width_m (§385).
     measurement: dict | None = None
+    # The DaCUP firelane.obstacle-mask.v1 record removed from the corridor; None without DaCUP (§386).
+    obstacles: dict | None = None
 
 
 class AnalysisRuntimeError(RuntimeError):
@@ -77,20 +79,34 @@ def _load_pipeline():
     return segment_photo, road_width_service, serve
 
 
+def _dacup_ready(dacup_photo) -> bool:
+    """DaCUP code, both pinned weights and its Python must exist before any model runs."""
+    root = dacup_photo.runtime_root()
+    python = Path(os.environ.get("FIRE_LANE_DACUP_PYTHON", root / ".venv/Scripts/python.exe"))
+    return python.is_file() and all(size is not None for _path, _mtime, size in dacup_photo.signature())
+
+
 def analyze_photo(
     data: bytes, reference_width_m: float | None, *, model_dir: Path | None = None,
+    with_obstacles: bool = False,
 ) -> WidthEstimate:
     """Return an estimated ROI width or a genuine width-unavailable result.
 
     A segmentation or Node failure raises AnalysisRuntimeError instead of being
     mistaken for an ROI measurement failure. The SegFormer worker is always
     closed, including after invalid evidence or a failed width process.
+    with_obstacles (the SegFormer + DaCUP config, DECISIONS §386) also runs the existing
+    DaCUP adapter and hands its mask to the same width tool, as the local demo does.
+    A missing DaCUP runtime is dependency_unavailable; it never falls back to SegFormer only.
     """
     segment_photo, road_width_service, serve = _load_pipeline()
     if not isinstance(data, bytes) or not 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES:
         raise AnalysisRuntimeError("internal_error")
     if reference_width_m is not None and not road_width_service.positive_number(reference_width_m):
         return WidthEstimate("unavailable", None, None, "invalid_reference_width")
+    dacup_photo = importlib.import_module("dacup_photo") if with_obstacles else None
+    if dacup_photo is not None and not _dacup_ready(dacup_photo):
+        raise AnalysisRuntimeError("dependency_unavailable")
 
     try:
         service = serve.LocalSegmentationService(model_dir=model_dir)
@@ -106,10 +122,10 @@ def analyze_photo(
                 preview = service.analyze(data)
             if preview.get("source", {}).get("sha256") != hashlib.sha256(data).hexdigest():
                 raise AnalysisRuntimeError("internal_error")
-            request = json.dumps(
-                {"preview": preview, "reference_width_m": reference_width_m},
-                ensure_ascii=True, allow_nan=False,
-            ).encode("utf-8")
+            payload = {"preview": preview, "reference_width_m": reference_width_m}
+            if dacup_photo is not None:
+                payload["obstacles"] = dacup_photo.analyze(data, preview, serve.run_worker)
+            request = json.dumps(payload, ensure_ascii=True, allow_nan=False).encode("utf-8")
             code, encoded = serve.run_worker(
                 [os.environ.get("FIRE_LANE_NODE", "node"), str(WIDTH_TOOL)],
                 request, timeout=WIDTH_TIMEOUT_SECONDS, max_output=65536,
@@ -120,7 +136,7 @@ def analyze_photo(
             road_width_service.validate_minimum_result(result, preview, reference_width_m)
             estimate = WidthEstimate(
                 result["status"], result["width_m"], result["ratio"], result["reason"], preview,
-                result,
+                result, payload.get("obstacles"),
             )
             json.dumps(estimate.__dict__, allow_nan=False)
             return estimate
