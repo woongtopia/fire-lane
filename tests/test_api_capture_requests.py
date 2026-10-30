@@ -1,4 +1,4 @@
-"""도착지 촬영 요청 회차(09 §2.2, DECISIONS §382): 접수·수령·진행·종료·취소·만료와 보고 대조."""
+"""도착지 촬영 요청 회차(09 §2.2, DECISIONS §383): 접수·수령·진행·종료·취소·만료와 보고 대조."""
 from __future__ import annotations
 
 import hashlib
@@ -43,7 +43,7 @@ DESTINATION = {"lon": 126.926858, "lat": 35.147772}
 def item(direction="north", **values):
     """한 방향 보고. 촬영 전 기본값에 바꿀 값만 덮어쓴다."""
     return {"camera_id": CAMERA_ID, "direction_id": f"{CAMERA_ID}:{ROAD_ID}:{direction}",
-            "road_segment_id": ROAD_ID, "client_run_id": f"run-{direction}",
+            "road_segment_id": ROAD_ID, "client_run_id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"capture:{direction}")),
             "analysis_status": "pending", "photo_id": None, "captured_at": None,
             "scene_version": None, "analysis_photo_id": None, "job_id": None,
             "analysis_result_id": None, "reason_code": None, "reason_message": None} | values
@@ -98,15 +98,16 @@ def test_reference_query_checks_analysis_road_even_if_photo_link_has_changed(ana
         connection.executescript("""
             CREATE TABLE photo (id TEXT, camera_id TEXT, road_segment_id TEXT,
                                 source_kind TEXT, received_at TEXT);
-            CREATE TABLE analysis_job (id TEXT, photo_id TEXT, road_segment_id TEXT, client_run_id TEXT);
+            CREATE TABLE analysis_job (id TEXT, photo_id TEXT, road_segment_id TEXT,
+                                       client_run_id TEXT, vehicle_profile_id TEXT);
             CREATE TABLE analysis_result (id TEXT, analysis_job_id TEXT, photo_id TEXT,
                                           vehicle_profile_id TEXT, config_id TEXT, status TEXT);
         """)
         for photo_id in {"photo-current", source_photo}:
             connection.execute("INSERT INTO photo VALUES (?, ?, ?, 'simulation', ?)",
                                (photo_id, CAMERA_ID, target_road, "2026-10-29T01:00:01Z"))
-        connection.execute("INSERT INTO analysis_job VALUES ('job-source', ?, ?, ?)",
-                           (source_photo, ROAD_ID, job_run_id))
+        connection.execute("INSERT INTO analysis_job VALUES ('job-source', ?, ?, ?, ?)",
+                           (source_photo, ROAD_ID, job_run_id, VEHICLE_ID))
         connection.execute("INSERT INTO analysis_result VALUES ('result-source', 'job-source', ?, ?, ?, 'succeeded')",
                            (source_photo, VEHICLE_ID, CONFIG_ID))
         # 반환 tuple을 꾸미지 않고 실제 SQL을 실행한다. 이름/자리표시자만 SQLite에 맞춘다.
@@ -197,10 +198,10 @@ def register_photo(client, **values):
     return response.json()
 
 
-def analyze(client, photo_id, run):
+def analyze(client, photo_id, run, *, vehicle_profile_id=VEHICLE_ID):
     accepted = client.post("/api/v1/analysis-jobs", headers=headers(SCENE3D, key=f"job-{run}"),
                            json={"client_run_id": run, "photo_id": photo_id,
-                                 "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+                                 "config_id": CONFIG_ID, "vehicle_profile_id": vehicle_profile_id})
     assert accepted.status_code == 202, accepted.text
     job = client.get(accepted.json()["status_path"], headers=headers(SCENE3D)).json()
     assert job["status"] == "succeeded", job
@@ -305,6 +306,21 @@ def test_vehicle_missing_from_the_database_is_rejected_before_writing(pg):
         assert (response.status_code, response.json()["error"]["code"]) == (422, "invalid_input")
 
 
+def test_invalid_client_run_id_claim_keeps_round_unchanged(pg):
+    """GIS가 읽을 수 없는 실행 ID는 수령 전에 거절하고 회차·버전을 그대로 둔다."""
+    with api(pg) as client:
+        created = create(client).json()
+        path = created["status_path"]
+        before = client.get(path, headers=headers(VIEWER)).json()
+        response = put(client, created["capture_request_id"], report(1, [item(client_run_id="run-north")]))
+        assert response.status_code == 422, response.text
+        assert response.json()["error"]["code"] == "invalid_input"
+        assert client.get(path, headers=headers(VIEWER)).json() == before
+        accepted = put(client, created["capture_request_id"], report(1, [item()]))
+        assert accepted.status_code == 200, accepted.text
+        assert (accepted.json()["status"], accepted.json()["version"]) == ("running", 2)
+
+
 def test_claim_progress_and_finish_with_registered_photos_and_results(pg):
     with api(pg) as client:
         request_id = create(client).json()["capture_request_id"]
@@ -332,7 +348,8 @@ def test_claim_progress_and_finish_with_registered_photos_and_results(pg):
                                                          photographed(south, "south")], "completed"))
         assert unfinished.status_code == 422  # 분석이 남으면 running
 
-        north_job, south_job = analyze(client, north["photo_id"], "run-north"), analyze(client, south["photo_id"], "run-south")
+        north_job = analyze(client, north["photo_id"], item("north")["client_run_id"])
+        south_job = analyze(client, south["photo_id"], item("south")["client_run_id"])
         done = [analysed(north, north_job, "north"), analysed(south, south_job, "south")]
         wrong_outcome = put(client, request_id, report(4, done, "partial"))
         assert wrong_outcome.status_code == 422
@@ -348,13 +365,13 @@ def test_partial_and_failed_follow_the_reported_directions(pg):
     with api(pg) as client:
         request_id = create(client, camera_ids=[CAMERA_ID, OTHER_CAMERA]).json()["capture_request_id"]
         missing = {"camera_id": OTHER_CAMERA, "direction_id": None, "road_segment_id": None,
-                   "client_run_id": "run-other", "analysis_status": "failed", "photo_id": None,
+                   "client_run_id": str(uuid.uuid4()), "analysis_status": "failed", "photo_id": None,
                    "captured_at": None, "scene_version": None, "analysis_photo_id": None, "job_id": None,
                    "analysis_result_id": None, "reason_code": "not_in_scene", "reason_message": None}
         assert put(client, request_id, report(1, [item("north")])).status_code == 422  # CCTV 하나 누락
         assert put(client, request_id, report(1, [item("north"), missing])).status_code == 200
         photo = register_photo(client)
-        job = analyze(client, photo["photo_id"], "run-north")
+        job = analyze(client, photo["photo_id"], item()["client_run_id"])
         done = [analysed(photo, job), missing]
         assert put(client, request_id, report(2, done, "completed")).status_code == 422
         partial = put(client, request_id, report(2, done, "partial"))
@@ -364,13 +381,13 @@ def test_partial_and_failed_follow_the_reported_directions(pg):
 def test_reports_cannot_change_targets_or_borrow_other_evidence(pg):
     with api(pg) as client:
         old_photo = register_photo(client)  # 회차보다 먼저 등록한 사진
-        old_job = analyze(client, old_photo["photo_id"], "a-old")
+        old_job = analyze(client, old_photo["photo_id"], str(uuid.uuid4()))
         request_id = create(client).json()["capture_request_id"]
         assert put(client, request_id, report(1, [item("north")])).status_code == 200
         cases = [
             [item("south")],  # 고정한 방향과 다른 방향
             [item("north", road_segment_id="DM-other")],  # 도로 변경
-            [item("north", client_run_id="run-changed")],  # 실행 ID 변경
+            [item("north", client_run_id=str(uuid.uuid4()))],  # 실행 ID 변경
             [photographed(old_photo)],  # 회차 전 사진
             [item("north"), item("north")],  # 같은 방향 두 번
         ]
@@ -418,6 +435,42 @@ def test_succeeded_report_rejects_another_run_and_accepts_the_claimed_run(pg):
         assert finished.status_code == 200, finished.text
         assert (finished.json()["status"], finished.json()["version"]) == ("completed", 3)
         assert finished.json()["items"][0]["job_id"] == job["job_id"]
+
+
+def test_reused_report_rejects_another_vehicle_job_and_keeps_round(pg):
+    """다른 차량 작업의 자식 결과는 보고할 수 없고, 같은 차량의 과거 실행은 재사용한다."""
+    with api(pg) as client:
+        old_photo = register_photo(client)
+        other_job = analyze(client, old_photo["photo_id"], str(uuid.uuid4()),
+                            vehicle_profile_id=NARROW_VEHICLE_ID)
+        with psycopg.connect(pg.readonly_dsn) as connection:
+            child_result = connection.execute("""SELECT id FROM simulation.analysis_result
+                WHERE analysis_job_id = %s AND vehicle_profile_id = %s""",
+                (other_job["job_id"], VEHICLE_ID)).fetchone()[0]
+        assert other_job["result"]["vehicle_profile_id"] == NARROW_VEHICLE_ID
+        assert other_job["result"]["analysis_result_id"] != child_result
+        matching_job = analyze(client, old_photo["photo_id"], str(uuid.uuid4()))
+        request_id = create(client).json()["capture_request_id"]
+        target = item()
+        assert put(client, request_id, report(1, [target])).status_code == 200
+        path = f"/api/v1/capture-requests/{request_id}"
+        before = client.get(path, headers=headers(VIEWER)).json()
+        photo = register_photo(client)
+        borrowed = photographed(photo, analysis_status="reused", analysis_photo_id=old_photo["photo_id"],
+                                job_id=other_job["job_id"], analysis_result_id=child_result)
+        rejected = put(client, request_id, report(2, [borrowed], "completed"))
+        assert rejected.status_code == 422, rejected.text
+        assert rejected.json()["error"]["code"] == "invalid_input"
+        assert rejected.json()["error"]["fields"]["job_id"] == other_job["job_id"]
+        assert client.get(path, headers=headers(VIEWER)).json() == before
+
+        assert matching_job["client_run_id"] != target["client_run_id"]
+        correct = borrowed | {"job_id": matching_job["job_id"],
+                              "analysis_result_id": matching_job["result"]["analysis_result_id"]}
+        finished = put(client, request_id, report(2, [correct], "completed"))
+        assert finished.status_code == 200, finished.text
+        assert (finished.json()["status"], finished.json()["version"]) == ("completed", 3)
+        assert finished.json()["items"][0]["job_id"] == matching_job["job_id"]
 
 
 def test_photo_relink_keeps_analysis_road_and_valid_reuse_works(pg):

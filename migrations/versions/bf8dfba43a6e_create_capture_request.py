@@ -1,4 +1,4 @@
-"""도착지 촬영 요청의 한 회차를 데이터셋별로 저장한다(09 §2.2, DECISIONS §382).
+"""도착지 촬영 요청의 한 회차를 데이터셋별로 저장한다(09 §2.2, DECISIONS §383).
 
 Revision ID: bf8dfba43a6e
 Revises: 7c2d91e4a6b8

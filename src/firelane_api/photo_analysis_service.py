@@ -5,6 +5,12 @@ row, loads the stored photo, runs the existing automatic ROI pipeline and then
 publishes only if this is still the newest input for the road and vehicle.
 One run judges the requested vehicle and every other registered team vehicle loaded
 for the road with the same width estimate; each vehicle row keeps its own sequence.
+
+
+같은 CCTV의 직전 접수 사진과 바이트(sha256)가 같은 새 사진은 다시 분석하지 않는다.
+다음 사진이 전달되지 않아 직전 사진이 다시 들어온 경우로 보고, 직전 성공 결과의 폭을
+재사용한다. 최신 입력이면 새 사진의 결과를 게시해 GIS의 대기 상태도 완료한다.
+같은 사진 ID의 재분석 요청(사진창 'AI 다시 분석')은 의도한 재실행이라 그대로 분석한다.
 """
 from __future__ import annotations
 
@@ -50,6 +56,8 @@ class _Claim:
     attempt_no: int
     worker_id: str
     token: str
+    # 직전 같은 CCTV 사진과 같은 바이트일 때 재사용할 (분석 결과 ID, 차감 전 폭).
+    reused: tuple[str, float] | None = None
 
     @property
     def token_hash(self) -> str:
@@ -58,6 +66,22 @@ class _Claim:
 
 def _utc(value: datetime) -> str:
     return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def same_frame_reuse(photo_id: str, sha256: str,
+                     previous: tuple | None) -> tuple[str, float] | None:
+    """직전 같은 CCTV 작업이 같은 바이트의 다른 사진으로 성공했을 때만 재사용 값을 돌려준다.
+
+    previous는 (작업 상태, 사진 ID, 사진 sha256, 결과 ID, 결과 상태, 차감 전 폭)이다.
+    직전 작업이 실패·진행 중이면 재사용하지 않고 새로 분석한다.
+    """
+    if previous is None:
+        return None
+    job_status, prior_photo, prior_sha, result_id, result_status, raw = previous
+    if (job_status != "succeeded" or result_status != "succeeded" or raw is None
+            or prior_photo == photo_id or prior_sha != sha256):
+        return None
+    return result_id, raw
 
 
 def classify_width(raw: float, deduction: float, vehicle: float, yellow_upper: float) -> dict[str, Any]:
@@ -220,7 +244,7 @@ class PhotoAnalysisService:
         }
 
     def get_segmentation(self, tx: ScopedTransaction, analysis_result_id: str) -> dict[str, Any]:
-        """Return the stored SegFormer record of one result in this dataset (DECISIONS §381)."""
+        """Return the stored SegFormer record of one result in this dataset (DECISIONS §382)."""
         row = tx.execute(sql.SQL("SELECT segmentation_preview FROM {} WHERE id = %s").format(
             tx.table("analysis_result")), (analysis_result_id,)).fetchone()
         if row is None:
@@ -279,7 +303,23 @@ class PhotoAnalysisService:
                 tx.table("road_segment")), (road_id,)).fetchone()
             if photo is None or width is None:
                 raise RuntimeError("An accepted job lost its input")
-            return _Claim(photo, width[0], next_attempt, worker_id, token)
+            # 같은 도로·차량·설정에서 이 작업 바로 앞에 접수된 같은 CCTV 사진의 작업 하나.
+            previous = tx.execute(sql.SQL("""SELECT pj.status, pp.id, CASE WHEN pp.version = 1 AND p.version = 1
+                    AND pp.road_segment_id = pj.road_segment_id
+                    AND pp.reference_width_m = %s THEN pp.sha256 END, pr.id,
+                pr.status, pr.raw_free_width_m
+                FROM {job} j JOIN {photo} p ON p.id = j.photo_id
+                JOIN {job} pj ON pj.road_segment_id = j.road_segment_id
+                    AND pj.vehicle_profile_id = j.vehicle_profile_id
+                    AND pj.config_id = j.config_id AND pj.input_sequence < j.input_sequence
+                JOIN {photo} pp ON pp.id = pj.photo_id AND pp.camera_id = p.camera_id
+                LEFT JOIN {result} pr ON pr.analysis_job_id = pj.id
+                    AND pr.vehicle_profile_id = j.vehicle_profile_id
+                WHERE j.id = %s ORDER BY pj.input_sequence DESC LIMIT 1""").format(
+                job=tx.table("analysis_job"), photo=tx.table("photo"),
+                result=tx.table("analysis_result")), (width[0], job_id)).fetchone()
+            return _Claim(photo, width[0], next_attempt, worker_id, token,
+                          same_frame_reuse(photo_id, photo[4], previous))
 
         return self._write(context, action)
 
@@ -351,16 +391,24 @@ class PhotoAnalysisService:
                     vehicle_profile_id, input_sequence, publish_base_version FROM {}
                     WHERE analysis_job_id=%s""").format(tx.table("analysis_job_vehicle")),
                     (job_id,)).fetchall()}
-            succeeded = failure is None and estimate is not None and estimate.status == "estimated"
+            reused = claim.reused
+            succeeded = reused is not None or (failure is None and estimate is not None
+                                                and estimate.status == "estimated")
+            raw = reused[1] if reused is not None else estimate.width_m if succeeded else None
             reason = None if succeeded else (failure or "width_unavailable")
             # Only trusted ROI explanations, never exception text or storage/model paths.
             reason_message = (estimate.reason if failure is None and estimate is not None
                               and estimate.status == "unavailable" else None)
             # Keep the SegFormer record behind this width, also when the ROI found no width,
-            # so a screen can show why (DECISIONS §381). Every vehicle row gets the same value.
-            preview = (estimate.preview if failure is None and estimate is not None
-                       and isinstance(estimate.preview, dict)
-                       and estimate.preview.get("schema") == PREVIEW_SCHEMA else None)
+            # so a screen can show why (DECISIONS §382). Every vehicle row gets the same value.
+            preview = estimate.preview if failure is None and estimate is not None else None
+            if reused is not None:
+                # Identical bytes reuse both the width and its existing SegFormer evidence.
+                source = tx.execute(sql.SQL("SELECT segmentation_preview FROM {} WHERE id = %s").format(
+                    tx.table("analysis_result")), (reused[0],)).fetchone()
+                preview = source[0] if source is not None else None
+            preview = (preview if isinstance(preview, dict)
+                       and preview.get("schema") == PREVIEW_SCHEMA else None)
             # Same lock order as enqueue. Each vehicle publishes only if its own status row
             # is still at the version and newest input recorded when the job was accepted.
             for vehicle in sorted(inputs):
@@ -372,11 +420,11 @@ class PhotoAnalysisService:
                     tx.table("road_status")), (road_id, vehicle)).fetchone()
                 if width is None or state is None:
                     raise RuntimeError("An accepted job lost its policy")
-                values = (classify_width(estimate.width_m, config[0], width[0], config[1])
+                values = (classify_width(raw, config[0], width[0], config[1])
                           if succeeded else None)
                 published = succeeded and state == (vehicle_base, vehicle_sequence)
                 publication = "published" if published else "history_only"
-                publication_reason = None if published else (
+                publication_reason = "same_frame" if reused is not None else None if published else (
                     "superseded_input" if succeeded and state[1] != vehicle_sequence else
                     "status_version_changed" if succeeded else "analysis_failed"
                 )
@@ -421,6 +469,15 @@ class PhotoAnalysisService:
         try:
             claim = self._claim(context, job_id)
             if claim is None:
+                return
+            if claim.reused is not None:
+                # AI를 다시 실행하지 않고 직전 폭을 새 사진 결과로 게시한다.
+                if self._finish(context, job_id, claim, estimate=None, failure=None):
+                    audit.emit("analysis_job", dataset=context.dataset_id, outcome="reused",
+                               reason="same_frame")
+                else:
+                    audit.emit("analysis_job", dataset=context.dataset_id, outcome="ignored",
+                               reason="stale_attempt")
                 return
             stop = threading.Event()
             heartbeat = threading.Thread(

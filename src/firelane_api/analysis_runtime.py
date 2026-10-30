@@ -47,7 +47,7 @@ class WidthEstimate:
     width_m: float | None
     ratio: float | None
     reason: str
-    # The checked firelane.segmentation-preview.v1 record the width came from (DECISIONS §381).
+    # The checked firelane.segmentation-preview.v1 record the width came from (DECISIONS §382).
     preview: dict | None = None
 
 

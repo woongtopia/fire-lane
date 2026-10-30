@@ -484,7 +484,7 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
             assert (state["observation_state"], state["version"],
                     state["analysis_result_id"]) == ("missing", 0, None)
 
-        # Both datasets keep the SegFormer record, also when the ROI found no width (§381).
+        # Both datasets keep the SegFormer record, also when the ROI found no width (§382).
         result_path = (f"/api/v1/analysis-results/{body['result']['analysis_result_id']}"
                        "/segmentation")
         segmentation = api.get(result_path, headers=headers)
@@ -748,9 +748,51 @@ def test_every_vehicle_result_of_one_run_serves_the_same_segmentation(pg, outcom
     assert unknown.json()["error"]["message"] == "분석 결과를 찾을 수 없습니다."
 
 
+@pytest.mark.parametrize("preview", [PREVIEW, None], ids=["stored-preview", "no-preview"])
+def test_same_frame_reuse_preserves_segmentation_for_every_vehicle(pg, preview):
+    """Identical-photo reuse keeps existing evidence without inventing missing records."""
+    analyzed = []
+
+    def analyze(data, reference_width_m, *, model_dir=None):
+        analyzed.append(data)
+        return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", preview)
+
+    _, api = two_vehicle_api(pg, analyze)
+    results = []
+    with api:
+        for index in range(2):
+            args = upload()
+            args["headers"] = HEADERS | {"Idempotency-Key": f"seg-photo-{index}"}
+            registered = api.post("/api/v1/photos", **args)
+            assert registered.status_code == 201, registered.text
+            requested = api.post("/api/v1/analysis-jobs",
+                headers=HEADERS | {"Idempotency-Key": f"seg-job-{index}"},
+                json={"client_run_id": f"seg-run-{index}", "photo_id": registered.json()["photo_id"],
+                      "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+            assert requested.status_code == 202, requested.text
+            job = api.get(requested.json()["status_path"], headers=HEADERS).json()
+            assert job["status"] == "succeeded"
+            results.append(job["result"])
+            assert job["result"]["publication_status"] == "published"
+            assert job["result"]["publication_reason_code"] == ("same_frame" if index else None)
+            states = team_states(api)
+            for state in states.values():
+                assert state["version"] == index + 1
+                response = api.get(
+                    f"/api/v1/analysis-results/{state['analysis_result_id']}/segmentation", headers=HEADERS)
+                if preview is None:
+                    assert response.status_code == 404
+                    assert response.json()["error"]["message"] == "이 분석 결과에는 저장된 분석 그림이 없습니다."
+                else:
+                    assert response.status_code == 200, response.text
+                    assert response.json() == preview
+    assert len(analyzed) == 1
+    assert results[0]["analysis_result_id"] != results[1]["analysis_result_id"]
+
+
 @pytest.mark.parametrize("stored", ["{}", '{"schema": null}', '{"schema": "other"}', "[]", '"text"'])
 def test_database_rejects_a_stored_record_that_is_not_a_segmentation_preview(pg, stored):
-    """schema 키가 없어 ->> 비교가 NULL이 되는 값도 CHECK가 거절한다(§381)."""
+    """schema 키가 없어 ->> 비교가 NULL이 되는 값도 CHECK가 거절한다(§382)."""
     def analyze(data, reference_width_m, *, model_dir=None):
         return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", PREVIEW)
 
@@ -819,7 +861,7 @@ def test_finish_stores_the_segmentation_preview_record():
 
 def finish_inserted_preview(estimate):
     """Run _finish against scripted rows and return the value sent for segmentation_preview."""
-    claim = SimpleNamespace(attempt_no=1, worker_id="worker", token_hash="hash")
+    claim = SimpleNamespace(attempt_no=1, worker_id="worker", token_hash="hash", reused=None)
     inserted = []
 
     class FinishTransaction:
@@ -862,6 +904,172 @@ def test_analysis_rejects_photo_dataset_mismatch(source_kind, dataset):
         service.enqueue(tx, client_run_id=RUN_ID, photo_id=PHOTO_ID,
                         config_id=CONFIG_ID, vehicle_profile_id=VEHICLE_ID)
     assert len(tx.calls) == 1  # No admission or job write before the source check.
+
+
+def test_resent_identical_photo_reuses_previous_result_without_ai(pg):
+    """직전 사진이 다시 전달되면 AI를 다시 돌리지 않고, 다른 사진·같은 사진 재분석은 새로 분석한다."""
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("INSERT INTO simulation.road_node (id) VALUES ('frame-a'), ('frame-b')")
+        admin.execute("""INSERT INTO simulation.road_segment
+            (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
+            VALUES (%s, 'frame-a', 'frame-b', 10, 'both', 6.2)""", (ROAD_ID,))
+        admin.execute("""INSERT INTO simulation.vehicle_profile
+            (id, name, input_width_m, width_basis)
+            VALUES (%s, 'Synthetic pumper', 2.5, 'mirror_included')""", (VEHICLE_ID,))
+        admin.execute("""INSERT INTO simulation.road_status
+            (road_segment_id, vehicle_profile_id, observation_state)
+            VALUES (%s, %s, 'missing')""", (ROAD_ID, VEHICLE_ID))
+    factory = lambda: psycopg.connect(pg.api_dsn)  # noqa: E731
+    storage = ObjectStorage(
+        store=MemoryObjectStore(), connection_factory=factory,
+        max_bytes={"photo": 64 * 1024, "manifest": 64 * 1024},
+        privacy_verifier=lambda _context, status, ref:
+            status == "not_required" and ref == "synthetic-reviewed",
+    )
+    analyzed = []
+
+    def analyze(data, reference_width_m, *, model_dir=None):
+        analyzed.append(data)
+        return WidthEstimate("estimated", 3.1 if len(analyzed) == 1 else 3.5, 0.5, "synthetic")
+
+    api = client(
+        idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
+        read_executor=PostgresReadExecutor(factory), object_storage=storage,
+        photo_analysis_service=PhotoAnalysisService(factory, storage, analyzer=analyze),
+    )
+    first_frame = image_bytes()
+    other = io.BytesIO()
+    Image.new("RGB", (8, 6), (200, 40, 60)).save(other, format="PNG")
+
+    def register(data, key):
+        args = upload(photo=data)
+        args["headers"] = {**HEADERS, "Idempotency-Key": key}
+        response = api.post("/api/v1/photos", **args)
+        assert response.status_code == 201, response.text
+        return response.json()["photo_id"]
+
+    def run(photo_id, key):
+        requested = api.post("/api/v1/analysis-jobs", headers={**HEADERS, "Idempotency-Key": key},
+                             json={"client_run_id": key, "photo_id": photo_id,
+                                   "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+        assert requested.status_code == 202, requested.text
+        body = api.get(f"/api/v1/analysis-jobs/{requested.json()['job_id']}", headers=HEADERS).json()
+        assert body["status"] == "succeeded" and body["client_run_id"] == key
+        return body["result"]
+
+    def road():
+        return api.get("/api/v1/roads/status", headers=HEADERS, params={
+            "vehicle_profile_id": VEHICLE_ID, "road_segment_id": ROAD_ID}).json()["items"][0]
+
+    with api:
+        first = run(register(first_frame, "frame-1"), "run-1")
+        assert first["publication_status"] == "published"
+        assert road()["version"] == 1
+
+        resent_photo = register(first_frame, "frame-2-resent")
+        resent = run(resent_photo, "run-2")
+        assert len(analyzed) == 1  # 같은 바이트의 새 사진은 AI를 다시 실행하지 않는다.
+        assert (resent["publication_status"], resent["publication_reason_code"],
+                resent["road_status_version"]) == ("published", "same_frame", 2)
+        assert resent["raw_free_width_m"] == first["raw_free_width_m"]
+        assert resent["color"] == first["color"]
+        current = road()
+        assert (current["version"], current["analysis_result_id"]) == (2, resent["analysis_result_id"])
+
+        rerun = run(resent_photo, "run-3")  # 같은 사진 ID 재분석은 사용자가 의도한 재실행이다.
+        assert len(analyzed) == 2 and rerun["publication_status"] == "published"
+
+        changed = run(register(other.getvalue(), "frame-3"), "run-4")
+        assert len(analyzed) == 3 and changed["publication_status"] == "published"
+        assert road()["version"] == 4
+
+@pytest.mark.parametrize("case", ["queued", "replaced"])
+def test_reuse_publication_and_replaced_input(pg, monkeypatch, case):
+    """직전 사진이 다시 전달되면 AI를 다시 돌리지 않고, 다른 사진·같은 사진 재분석은 새로 분석한다."""
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("INSERT INTO simulation.road_node (id) VALUES ('frame-a'), ('frame-b')")
+        admin.execute("""INSERT INTO simulation.road_segment
+            (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
+            VALUES (%s, 'frame-a', 'frame-b', 10, 'both', 6.2)""", (ROAD_ID,))
+        admin.execute("""INSERT INTO simulation.vehicle_profile
+            (id, name, input_width_m, width_basis)
+            VALUES (%s, 'Synthetic pumper', 2.5, 'mirror_included')""", (VEHICLE_ID,))
+        admin.execute("""INSERT INTO simulation.road_status
+            (road_segment_id, vehicle_profile_id, observation_state)
+            VALUES (%s, %s, 'missing')""", (ROAD_ID, VEHICLE_ID))
+    factory = lambda: psycopg.connect(pg.api_dsn)  # noqa: E731
+    storage = ObjectStorage(
+        store=MemoryObjectStore(), connection_factory=factory,
+        max_bytes={"photo": 64 * 1024, "manifest": 64 * 1024},
+        privacy_verifier=lambda _context, status, ref:
+            status == "not_required" and ref == "synthetic-reviewed",
+    )
+    analyzed = []
+
+    def analyze(data, reference_width_m, *, model_dir=None):
+        analyzed.append(data)
+        return WidthEstimate("estimated", 3.1 if len(analyzed) == 1 else 3.5, 0.5, "synthetic")
+
+    api = client(
+        idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
+        read_executor=PostgresReadExecutor(factory), object_storage=storage,
+        photo_analysis_service=PhotoAnalysisService(factory, storage, analyzer=analyze),
+    )
+    first_frame = image_bytes()
+    other = io.BytesIO()
+    Image.new("RGB", (8, 6), (200, 40, 60)).save(other, format="PNG")
+
+    def register(data, key):
+        args = upload(photo=data)
+        args["headers"] = {**HEADERS, "Idempotency-Key": key}
+        response = api.post("/api/v1/photos", **args)
+        assert response.status_code == 201, response.text
+        return response.json()["photo_id"]
+
+    def run(photo_id, key):
+        requested = api.post("/api/v1/analysis-jobs", headers={**HEADERS, "Idempotency-Key": key},
+                             json={"client_run_id": key, "photo_id": photo_id,
+                                   "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+        assert requested.status_code == 202, requested.text
+        body = api.get(f"/api/v1/analysis-jobs/{requested.json()['job_id']}", headers=HEADERS).json()
+        assert body["status"] == "succeeded" and body["client_run_id"] == key
+        return body["result"]
+
+    def road():
+        return api.get("/api/v1/roads/status", headers=HEADERS, params={
+            "vehicle_profile_id": VEHICLE_ID, "road_segment_id": ROAD_ID}).json()["items"][0]
+
+    with api:
+        first_photo = register(first_frame, "frame-1")
+        if case == "queued":
+            service = api.app.state.photo_analysis_service
+            real_run = service.run_job
+            jobs = []
+            monkeypatch.setattr(service, "run_job", lambda context, job_id: jobs.append((context, job_id)))
+            for number, photo in enumerate([first_photo, register(first_frame, "frame-2")]):
+                response = api.post("/api/v1/analysis-jobs", headers={**HEADERS, "Idempotency-Key": f"q-{number}"},
+                    json={"client_run_id": f"q-{number}", "photo_id": photo,
+                          "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+                assert response.status_code == 202
+            monkeypatch.setattr(service, "run_job", real_run)
+            for context, job_id in jobs:
+                real_run(context, job_id)
+            assert len(analyzed) == 1
+            assert road()["observation_state"] == "current"
+            assert road()["version"] == 1
+            last = api.get(f"/api/v1/analysis-jobs/{jobs[-1][1]}", headers=HEADERS).json()["result"]
+            assert road()["analysis_result_id"] == last["analysis_result_id"]
+        else:
+            run(first_photo, "run-1")
+            changed = api.put(f"/api/v1/photos/{first_photo}",
+                headers={**HEADERS, "Idempotency-Key": "replace"},
+                data={"metadata": json.dumps({**metadata(), "expected_version": 1})},
+                files={"file": ("new.png", other.getvalue(), "image/png")})
+            assert changed.status_code == 200, changed.text
+            result = run(register(other.getvalue(), "frame-2"), "run-2")
+            assert len(analyzed) == 2
+            assert result["raw_free_width_m"] == 3.5
+            assert result["publication_reason_code"] is None
 
 
 # Team vehicle status rows for the road: (vehicle, version, latest_input_sequence, DB width).

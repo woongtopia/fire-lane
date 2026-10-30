@@ -1,4 +1,4 @@
-"""도착지 촬영 요청 API (09 §2.2, DECISIONS §382).
+"""도착지 촬영 요청 API (09 §2.2, DECISIONS §383).
 
 GIS가 도착지 반경 안 CCTV로 회차를 만들고, 지정 3D 탭이 목록에서 회차를 찾아 PUT으로 수령·진행·
 종료를 보고한다. 사진·분석은 기존 /photos·/analysis-jobs가 만든다. simulation 데이터셋만 쓴다.
@@ -27,9 +27,9 @@ from firelane_api.validation import FiniteFloat, RequestModel, UtcDateTime
 
 # 식별자에는 제어 문자를 받지 않는다. NUL은 PostgreSQL이 거절해 500이 되기 때문이다.
 Text = Annotated[StrictStr, Field(min_length=1, max_length=200, pattern=r"^[^\x00-\x1f\x7f]+$")]
-# context_id는 GIS가 만드는 UUID다(09 §2.2). 다른 식별자는 불투명 문자열로 둔다(09 §1).
-ContextId = Annotated[StrictStr, Field(pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
-                                                  r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")]
+# context_id·촬영 대상 client_run_id는 UUID다(09 §2.2). 다른 식별자는 불투명 문자열로 둔다(09 §1).
+UuidId = Annotated[StrictStr, Field(pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+                                               r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")]
 Status = Literal["pending", "running", "completed", "partial", "failed", "cancelled", "expired"]
 
 
@@ -39,7 +39,7 @@ class DestinationIn(RequestModel):
 
 
 class CreateCaptureRequestIn(RequestModel):
-    context_id: ContextId
+    context_id: UuidId
     executor_tab_id: Text
     scenario_id: Text
     destination: DestinationIn
@@ -66,7 +66,7 @@ class CaptureItemIn(RequestModel):
     camera_id: Text
     direction_id: Text | None
     road_segment_id: Text | None
-    client_run_id: Text
+    client_run_id: UuidId
     analysis_status: Literal["pending", "succeeded", "reused", "failed"]
     photo_id: Text | None
     captured_at: UtcDateTime | None

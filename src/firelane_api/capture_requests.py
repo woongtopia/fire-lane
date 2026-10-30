@@ -1,4 +1,4 @@
-"""도착지 촬영 요청 한 회차의 저장·수령·진행·취소(09 §2.2, DECISIONS §382).
+"""도착지 촬영 요청 한 회차의 저장·수령·진행·취소(09 §2.2, DECISIONS §383).
 
 GIS가 도착지 반경 안 CCTV로 회차를 만들고, 지정 3D 탭이 수령해 방향별 사진·분석 진행을 보고한다.
 사진 등록·분석은 기존 /photos·/analysis-jobs가 하고 이 모듈은 회차 상태와 보고의 정합만 지킨다.
@@ -276,10 +276,11 @@ def _check_references(tx: ScopedTransaction, row: dict[str, Any], item: dict[str
             raise ApiError("invalid_input", "이번 회차 뒤 이 CCTV·도로로 등록한 3D 사진이 아닙니다.",
                            fields={"photo_id": item["photo_id"]})
     if item["job_id"] is not None:
-        job = tx.execute(sql.SQL("SELECT photo_id, client_run_id FROM {} WHERE id = %s").format(
+        job = tx.execute(sql.SQL("SELECT photo_id, client_run_id, vehicle_profile_id FROM {} WHERE id = %s").format(
             tx.table("analysis_job")), (item["job_id"],)).fetchone()
-        if job is None or job[0] != (item["analysis_photo_id"] or item["photo_id"]):
-            raise ApiError("invalid_input", "이 사진의 분석 작업이 아닙니다.", fields={"job_id": item["job_id"]})
+        if job is None or (job[0], job[2]) != (
+                item["analysis_photo_id"] or item["photo_id"], row["vehicle_profile_id"]):
+            raise ApiError("invalid_input", "이 사진·차량의 분석 작업이 아닙니다.", fields={"job_id": item["job_id"]})
         # 재사용은 과거 실행을 참조하지만 새 분석은 수령 때 고정한 실행과 같아야 한다.
         if item["analysis_status"] == "succeeded" and job[1] != item["client_run_id"]:
             raise ApiError("invalid_input", "이 촬영 대상의 실행 ID로 요청한 분석 작업이 아닙니다.",
