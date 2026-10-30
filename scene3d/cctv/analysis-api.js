@@ -88,7 +88,7 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
     let pageOrigin = null;
     try { pageOrigin = new URL(pageUrl).origin; } catch { pageOrigin = null; }
     if (new URL(base).origin !== pageOrigin) {
-      throw new Error("다른 주소의 API는 로그인 세션을 쓸 수 없습니다. 본인 토큰을 입력하거나 현재 화면의 /api/v1을 사용해 주세요.");
+      throw new Error("다른 주소의 API는 로그인 세션을 쓸 수 없습니다. 현재 화면과 같은 주소의 /api/v1을 사용해 주세요.");
     }
   } else {
     validateToken(token);

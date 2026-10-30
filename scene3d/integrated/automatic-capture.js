@@ -53,7 +53,7 @@ export function createAutomaticCapture({ THREE, view, display, site, cameraData,
         let pageOrigin = null;
         try { pageOrigin = new URL(pageUrl).origin; } catch { pageOrigin = null; }
         if (new URL(config.apiBase).origin !== pageOrigin) {
-          throw new Error('다른 주소의 API는 로그인 세션을 쓸 수 없습니다. 본인 토큰을 입력하거나 현재 화면의 /api/v1을 사용해 주세요.');
+          throw new Error('다른 주소의 API는 로그인 세션을 쓸 수 없습니다. 현재 화면과 같은 주소의 /api/v1을 사용해 주세요.');
         }
       } else if (typeof config.token !== 'string' || !/^[\x21-\x7e]{1,8192}$/.test(config.token)) {
         throw new Error('simulation 권한의 API 토큰이 필요합니다.');

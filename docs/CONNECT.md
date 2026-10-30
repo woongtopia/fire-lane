@@ -27,9 +27,9 @@
 
 2026-10-27 팀 화면 배포: 외부 HTTPS에서 팀 로그인 후 GIS·3D·API 점검 화면의 HTTP 200을 확인했다. 화면 로그인과 개인 API Bearer 토큰은 별개이며 GIS·3D의 데이터셋을 `simulation`, 차량을 `vehicle-midsize-pumper-team-v1`로 맞춘다. 기존 팀원 4명의 토큰은 유지하며 멘토는 `simulation` 조회 전용 viewer라 사진 등록·분석 권한이 없다. EC2 3D는 브라우저 촬영 후 기존 공통 API로 등록하고 PC 촬영 저장 API는 사용하지 않는다. 접속 안내는 Git 제외 `.secrets/ec2-team-site.json`, 배포 절차는 [팀 화면 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면)를 따른다. `127.0.0.1`은 다른 사람에게 보낼 공유 주소가 아니다.
 
-토큰은 `tools/api_tokens.py`로 각자 발급받고 원문은 `.secrets/clients/<토큰 ID>.token`에만 둔다. `.secrets/`는 Git에서 제외된다. 원문을 채팅·DM·이슈·로그·화면에 붙이지 않는다. 화면에서는 토큰 입력 폼이 탭의 sessionStorage에만 보관한다.
+토큰은 `tools/api_tokens.py`로 각자 발급받고 원문은 `.secrets/clients/<토큰 ID>.token`에만 둔다. `.secrets/`는 Git에서 제외된다. 원문을 채팅·DM·이슈·로그·화면에 붙이지 않는다. 기존 GIS 토큰 입력 방식은 탭의 sessionStorage에만 보관하며, 팀 로그인 화면과 현재 3D 화면에는 별도 토큰 입력칸이 없다.
 
-팀 로그인(2026-10-30 코드, DECISIONS §391): 팀 사이트의 화면 코드는 토큰 대신 같은 출처의 HttpOnly 세션 쿠키로 `/api/v1`을 부른다. `Authorization`을 붙이지 않고 `X-Dataset-Id`·`Idempotency-Key` 규칙은 같다. `web/js/api-client.js`의 `apiFetch`가 `/api/photo-mode`의 `auth:"login"`에 따라 자동으로 고르므로 기능 코드는 바꾸지 않는다. 로그인 아이디는 `tools/api_tokens.py set-login`으로 기존 토큰에 연결한다([팀 화면 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면)). 다른 출처의 화면(예: 로컬 8011 3D)에서 쿠키로 EC2 API를 부르지 않는다.
+팀 로그인(2026-10-30 코드, DECISIONS §391): 팀 사이트의 화면 코드는 토큰 대신 같은 출처의 HttpOnly 세션 쿠키로 `/api/v1`을 부른다. `Authorization`을 붙이지 않고 `X-Dataset-Id`·`Idempotency-Key` 규칙은 같다. `web/js/api-client.js`의 `apiFetch`가 `/api/photo-mode`의 `auth:"login"`에 따라 자동으로 고르므로 기능 코드는 바꾸지 않는다. 3D의 사진 분석·시나리오 저장/불러오기·자동 촬영도 로그인 세션을 사용한다. 3D API 주소칸은 남기고 같은 주소의 `/api/v1`을 사용하며, 세션이 끝나면 다시 로그인한 뒤 같은 요청을 재시도한다. 로그인 아이디는 `tools/api_tokens.py set-login`으로 기존 토큰에 연결한다([팀 화면 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면)). 다른 출처의 화면(예: 로컬 8011 3D)에서 쿠키로 EC2 API를 부르지 않는다. API 직접 호출의 Bearer 인증은 유지한다.
 
 ```powershell
 # 처음 한 번은 --create 를 붙인다. 만료시각(UTC)은 반드시 적는다.

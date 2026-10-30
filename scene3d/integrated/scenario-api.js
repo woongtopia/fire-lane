@@ -142,7 +142,7 @@ export function createScenarioClient({ getConnection, fetcher = fetch, requestTi
       let pageOrigin = null;
       try { pageOrigin = new URL(pageUrl).origin; } catch { pageOrigin = null; }
       if (new URL(base).origin !== pageOrigin) {
-        inputError('다른 주소의 API는 로그인 세션을 쓸 수 없습니다. 본인 토큰을 입력하거나 현재 화면의 /api/v1을 사용해 주세요.');
+        inputError('다른 주소의 API는 로그인 세션을 쓸 수 없습니다. 현재 화면과 같은 주소의 /api/v1을 사용해 주세요.');
       }
     } else if (typeof value.token !== 'string' || !/^[\x21-\x7e]{1,8192}$/.test(value.token)) {
       inputError('시나리오 저장·조회에 사용할 접속 토큰을 입력해 주세요.');

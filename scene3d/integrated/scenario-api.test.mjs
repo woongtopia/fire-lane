@@ -152,7 +152,8 @@ test('session credentials never go to another origin and malformed tokens are no
   ]) {
     const client = createScenarioClient({ pageUrl: 'https://team.example/scene3d/integrated/',
       getConnection: () => settings, fetcher: async () => { requests++; return json({ items: [], next_cursor: null }); } });
-    await assert.rejects(client.list(), /토큰/); client.dispose();
+    await assert.rejects(client.list(), settings.apiBase.startsWith('https://other.') ? /같은 주소의 \/api\/v1/ : /토큰/);
+    client.dispose();
   }
   assert.equal(requests, 0);
 });

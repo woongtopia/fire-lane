@@ -122,12 +122,12 @@ test('JSON·형식·버전·자료 지문·크기·필수 목록/설정이 잘�
   assert.throws(() => readScenario({}, FINGERPRINT), /2MB/);
 });
 
-test('시나리오 도구의 파일 저장 버튼은 JSON 다운로드와 자동 저장을 실행하고 비밀 입력은 읽지 않는다', async t => {
-  const f = fixture(t);
+test('토큰 입력칸 없이 파일 저장·자동 저장을 실행하고 인증 정보를 제외한다', async t => {
+  const f = fixture(t, { baseState: { ...makeState(), token: 'synthetic-do-not-save-token' } });
   const group = f.doc.querySelector('.scenario-controls');
   assert.equal(group.closest('section.build-panel')?.id, 'tool-scenario-panel');
   assert.equal(f.doc.querySelector('#tool-scenario').previousElementSibling?.id, 'tool-environment');
-  f.doc.querySelector('#analysis-api-token').value = 'synthetic-do-not-save-token';
+  assert.equal(f.doc.querySelector('#analysis-api-token'), null);
   f.click('scenario-export');
   assert.equal(f.downloads.length, 1);
   assert.match(f.downloads[0].download, /^FireLane_시나리오_.*\.json$/);
@@ -147,13 +147,14 @@ test('시나리오 도구의 파일 저장 버튼은 JSON 다운로드와 자동
 
 test('서버 저장 버튼은 파일 다운로드 없이 장면 문서와 썸네일을 보내며 인증 값은 제외한다', async t => {
   const sent = [];
-  const f = fixture(t, { libraryClient: { async create(payload) { sent.push(payload); return { name: '시나리오 3' }; } } });
-  f.doc.querySelector('#scenario-api-token').value = 'synthetic-server-token';
-  f.doc.querySelector('#analysis-api-token').value = 'synthetic-analysis-token';
+  const f = fixture(t, { baseState: { ...makeState(), token: 'synthetic-server-token' },
+    libraryClient: { async create(payload) { sent.push(payload); return { name: '시나리오 3' }; } } });
+  assert.equal(f.doc.querySelector('#scenario-api-token'), null);
+  assert.equal(f.doc.querySelector('#analysis-api-token'), null);
   f.click('scenario-save'); await new Promise(resolve => setImmediate(resolve));
   assert.equal(sent.length, 1); assert.equal(sent[0].thumbnail.type, 'image/png');
   assert.deepEqual(readScenario(JSON.stringify(sent[0].document), FINGERPRINT).placements, makeState().placements);
-  assert.doesNotMatch(JSON.stringify(sent[0]), /synthetic-server-token|synthetic-analysis-token/);
+  assert.doesNotMatch(JSON.stringify(sent[0]), /synthetic-server-token/);
   assert.equal(f.downloads.length, 0); assert.equal(f.ui.isBusy(), true);
   assert.match(f.status.textContent, /시나리오 3.*서버에 저장/);
   f.click('scenario-export'); f.click('scenario-reset');
