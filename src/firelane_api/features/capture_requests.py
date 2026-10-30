@@ -20,7 +20,7 @@ from firelane_api.auth import resolve_context
 from firelane_api.errors import ApiError
 from firelane_api.features.photos import registered_camera_ids
 from firelane_api.idempotency import ScopedTransaction, StoredResponse, execute_idempotent
-from firelane_api.photo_analysis_service import CONFIG_ID
+from firelane_api.photo_analysis_service import CONFIG_ID, DACUP_CONFIG_ID
 from firelane_api.reads import read_scoped
 from firelane_api.routing import api_router
 from firelane_api.validation import FiniteFloat, RequestModel, UtcDateTime
@@ -55,7 +55,7 @@ class CreateCaptureRequestIn(RequestModel):
                            fields={"radius_m": "합의한 반경과 다릅니다."})
         if len(set(self.camera_ids)) != len(self.camera_ids):
             raise ApiError("invalid_input", "같은 CCTV를 두 번 보낼 수 없습니다.", fields={"camera_ids": "중복"})
-        if self.vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M or self.config_id != CONFIG_ID:
+        if self.vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M or self.config_id not in (CONFIG_ID, DACUP_CONFIG_ID):
             raise ApiError("invalid_input", "catalog에 등록된 차량과 분석 설정을 선택해 주세요.")
         return self
 

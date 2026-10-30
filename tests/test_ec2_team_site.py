@@ -123,7 +123,7 @@ def nginx_site(tmp_path_factory):
     template = re.sub(r"^\s*(?:ssl_[^;]+|http2 on);\n", "\n", template, flags=re.M)
     template = template.replace("listen 443 ssl;", "listen 80;")
     template = template.replace("http://api:8001", "http://127.0.0.1:9001")
-    # 합성 API: 세션 확인은 정한 쿠키 하나만, 기능 경로는 그 쿠키나 Bearer를 받는다.
+    # 합성 API: 실제 auth.py처럼 Authorization이 있으면 Bearer만 보고, 없을 때만 쿠키를 본다.
     template += '''
 server {
     listen 9001;
@@ -136,8 +136,9 @@ server {
     }
     location = /api/v1/echo-cookie { return 200 '{"cookie":"$http_cookie"}'; }
     location / {
-        if ($http_authorization = "Bearer synthetic-api-token") { return 200 '{"api":"synthetic-upstream"}'; }
-        if ($http_cookie = "firelane_session=synthetic-session") { return 200 '{"api":"synthetic-upstream"}'; }
+        if ($http_authorization = "Bearer synthetic-api-token") { return 200 '{"api":"synthetic-upstream","identity":"bearer"}'; }
+        if ($http_authorization != "") { return 401; }
+        if ($http_cookie = "firelane_session=synthetic-session") { return 200 '{"api":"synthetic-upstream","identity":"session"}'; }
         return 401;
     }
 }
@@ -238,3 +239,21 @@ def test_actual_nginx_passes_bearer_or_only_the_session_cookie_to_the_api(nginx_
     status, headers, data = _request(nginx_site, "/scene3d/deployment.json", cookie=SESSION)
     assert status == 200 and json.loads(data) == {"capture_mode": "common-api"}
     assert headers["X-Content-Type-Options"] == "nosniff" and headers["Cache-Control"] == "no-store"
+
+
+@pytest.mark.parametrize("authorization", [OLD_BASIC, OLD_BASIC.replace("Basic", "bAsIc", 1)])
+def test_old_browser_basic_header_does_not_override_new_login_session(nginx_site, authorization):
+    status, _, data = _request(nginx_site, "/api/v1/catalog", authorization=authorization, cookie=SESSION)
+    assert status == 200 and json.loads(data)["identity"] == "session"
+    # 옛 화면 암호는 새 API 인증 수단이 아니다. 유효한 로그인 쿠키가 여전히 필요하다.
+    assert _request(nginx_site, "/api/v1/catalog", authorization=authorization)[0] == 401
+    assert _request(nginx_site, "/api/v1/catalog", authorization=authorization,
+                    cookie="firelane_session=expired-or-forged")[0] == 401
+    assert _request(nginx_site, "/api/v1/session", authorization=authorization, cookie=SESSION)[0] == 200
+
+
+def test_explicit_bearer_keeps_precedence_and_invalid_authorization_does_not_use_cookie(nginx_site):
+    status, _, data = _request(nginx_site, "/api/v1/catalog", authorization="Bearer synthetic-api-token", cookie=SESSION)
+    assert status == 200 and json.loads(data)["identity"] == "bearer"
+    for authorization in ("Bearer wrong", "Bearer", "Digest unsupported"):
+        assert _request(nginx_site, "/api/v1/catalog", authorization=authorization, cookie=SESSION)[0] == 401

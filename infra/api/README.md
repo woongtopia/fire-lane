@@ -616,6 +616,8 @@ docker @dc logs web         # 설정·인증서 묶음 오류가 있으면 nginx
 
 GIS·3D·계약 JSON은 nginx가 API의 `GET /api/v1/session`으로 로그인 세션을 확인한 뒤에만 제공한다. 로그인하지 않았거나 세션이 만료·로그아웃·폐기되면 같은 주소에 로그인 화면을 401로 보여 준다. 로그인 전에 열리는 주소는 `/login.html`과 `/api/photo-mode`(`{"mode":"shared","auth":"login"}`)뿐이며 둘 다 자료·비밀을 담지 않는다. 원천자료의 외부 재배포 조건(PLAN #105)은 미확인 상태를 유지한다. 화면 암호 파일(`.secrets/team-site.htpasswd`)은 더 이상 연결하지 않는다. `/api/v1`은 개인 Bearer 토큰 또는 로그인 세션을 API가 직접 검사하며, nginx는 쿠키 중 `firelane_session`만 API로 넘긴다. 세션은 API 프로세스 메모리에 지문으로만 두므로 API를 다시 만들면 모두 로그아웃된다. 로그인 유지 상한은 12시간이고 토큰 만료가 더 이르면 그때 끝난다. 원문 비밀번호·호스트·API 토큰은 Git·로그에 적지 않는다. 원천 CSV·문서·시험 코드·dotfile·범위 밖 경로와 심볼릭 링크는 nginx가 차단한다.
 
+이전 Basic 로그인 정보가 브라우저에 남아 있으면 팀 nginx가 API 전달 전에 Basic 헤더만 제거한다. 정상 로그인 쿠키가 있어야 요청이 성공하며 Basic만으로 접근할 수 없다. 명시적 Bearer는 그대로 전달하고, 잘못된 Bearer를 정상 쿠키로 대신 승인하지 않는다.
+
 로그인 계정은 서버의 기존 토큰 파일에서 만든다. 화면 사용자 역할(viewer·operator·reviewer)의 유효한 토큰만 연결할 수 있고 worker 토큰은 거절한다. 비밀번호는 도구가 만들어 새 파일에만 쓰고 토큰 파일에는 scrypt 지문만 남긴다. 다시 실행하면 비밀번호가 바뀌며, Compose secret이 바뀐 파일을 따라가지 않을 수 있으므로 API를 다시 만든다(기존 세션도 끝난다).
 
 ```bash

@@ -10363,6 +10363,8 @@ DaCUP을 공통 API 폭 계산에 넣으려면(서버 코드 부분은 §387에�
 
 강제자 — `tests/test_api_analysis_runtime.py`(새 설정만 DaCUP 마스크를 폭 계산 요청에 넣음, 자료 없으면 모델 실행 전 dependency_unavailable, 기존 설정은 DaCUP을 부르지 않음), `tests/test_api_photo_analysis.py`(두 설정 작업이 각각 DaCUP 실행 여부와 `/obstacles` 200·404를 지킴, CHECK 거절, DB 없는 라우트, `_finish` 저장값), `tests/test_api_navigation_photo_db.py`·`tests/test_api_postgres.py`(catalog의 두 설정), `tests/test_api_migration_graph.py`(한 head b250c46c0794), `tests/test_photo_api_proxy.py`, `tests/web_photo_evidence.test.mjs`(저장 마스크 그대로 그림·해시 불일치 거절·SegFormer 단독 결과는 미사용 사유), `tests/web_cctv_photo_api.test.mjs`. 재웅 PC에 DaCUP 실행 자료가 없어 실제 DaCUP 추론은 실행하지 못했고 합성 마스크로만 검사했다.
 
+2026-10-30 PR #391 리뷰 보완: catalog에는 두 설정이 있지만 촬영 회차 입력 검사가 기존 설정 하나만 허용해 DaCUP 선택이 422로 막혔다. 촬영 요청도 기존 SegFormer와 DaCUP 설정을 함께 허용하고, 기본 설정과 미지원 ID 거절은 유지한다. 강제자 — `tests/test_api_capture_requests.py`가 catalog의 두 설정으로 회차 생성·수령·동일 설정 결과 연결과 다른 설정 결과 거절을 확인한다. 실제 DaCUP 모델 실행·배포 확인을 대신하지 않는다.
+
 ## 388. simulation의 전체 최신 도로색은 도착지 촬영 회차 밖에서 표시하지 않는다
 
 > 2026-10-30 · 사용자 요청 · GIS 도로색 · §383 후속
@@ -10418,6 +10420,8 @@ EC2 3D는 인증된 `/scene3d/deployment.json`으로 common-api 모드를 명시
 강제자 — `tests/test_api_login.py`(로그인·쿠키 속성·역할/데이터셋·실패 401·본문 형식·미로그인/로그아웃/위조/만료/폐기·Bearer 우선·감사 사건의 비밀 비노출), `tests/test_api_photo_analysis.py::test_team_login_registers_reads_and_analyzes_a_photo_without_a_token`(임시 PostgreSQL에서 쿠키만으로 사진 등록·목록·조회·내용·분석·도로 상태, 저장 주체, 로그아웃 뒤 401), `tests/test_api_tokens.py`(set-login), `tests/test_ec2_team_site.py`(실제 nginx의 로그인 화면 401·옛 Basic/Bearer로 화면 거부·공개 두 주소·쿠키 하나만 전달), `tests/web_api_client.test.mjs`·`tests/web_cctv_photo_access.test.mjs`(토큰 없는 같은 출처 요청·데이터셋 선택·401 알림·로그아웃), `tests/test_api_web.py`(점검 화면), `scene3d/cctv/analysis-api.test.mjs`·`scene3d/integrated/analysis-panel.test.mjs`(3D의 빈 토큰 세션 요청·다른 주소 거부·재로그인 뒤 같은 요청 재시도). 실제 브라우저의 쿠키 저장·HTTPS 서버 동작은 자동 검사가 확인하지 않는다.
 
 번호 — 로컬 커밋 `12ca6756`에서는 §374였으나 원격 part/infra가 §374~§387을 먼저 사용해 병합 때 §389로 옮겼다. 같은 날의 촬영 요청 초안(로컬 §373)은 원격 §383이 그 초안과 이후 구현을 함께 담고 있어 따로 남기지 않았다.
+
+2026-10-30 PR #391 리뷰 보완: 기존 Basic 로그인 브라우저가 새 로그인 뒤에도 같은 출처에 Basic Authorization을 붙여, 정상 세션 쿠키가 있어도 API가 401을 반환했다. 팀 사이트 nginx에서 이 옛 Basic 헤더만 제거하고 Bearer 등 다른 헤더는 그대로 전달한다. API의 Bearer 우선 검사와 무인증 거절은 유지하며 Basic 자격증명을 새 로그인 수단으로 인정하지 않는다. 강제자 — `tests/test_ec2_team_site.py`가 Basic+정상 쿠키의 조회 성공, Basic만 있을 때 거절, 명시적 Bearer 우선과 잘못된 Bearer의 쿠키 우회 금지를 확인한다.
 
 ## 391. 사진 근거 조회와 도로색을 분리하고, 과거 사진의 명시적 재분석을 지킨다
 

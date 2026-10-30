@@ -50,6 +50,8 @@
 
 사진은 마스킹 또는 비식별 자료 확인 후 발표까지 서버 폴더에 등록하고, 정식 S3 연결은 후속으로 둔다. 실제 사진의 확인되지 않은 not_required 선언만으로 업로드를 허용하지 않는다. 서버는 허용된 자료 목록/검토 근거를 확인한다. 다운로드는 API가 저장 상태와 권한을 검사한 뒤 파일을 전달하므로 공개 S3 주소나 영구 공개 URL을 응답하지 않는다.
 
+팀 사이트의 `/api/v1` 프록시는 이전 화면 Basic 인증이 브라우저에 남아 있는 경우 그 Basic 헤더만 제거한다. 유효한 로그인 세션이나 Bearer가 여전히 필요하며, 명시적 Bearer와 다른 인증 헤더는 그대로 API에 전달한다. API 직접 호출의 Authorization 우선 검사는 바꾸지 않는다(DECISIONS §390).
+
 ### 1.2 공통 오류
 
 ```json
@@ -178,7 +180,7 @@
 | `radius_m` | 예. 이번 사용자 지정값 `150`. 분석·통행 판정 숫자가 아니라 촬영 대상 선택 반경 |
 | `camera_ids` | 예. 위 반경에서 GIS가 고른 중복 없는 기존 CCTV ID 목록. 화면 번호로 ID를 만들지 않음 |
 | `vehicle_profile_id` | 예. `/catalog`에서 확인한 선택 차량 ID |
-| `config_id` | 예. `/catalog`에서 확인한 분석 설정 ID |
+| `config_id` | 예. `/catalog`에서 확인한 `cfg-segformer-b0-corridor-v1` 또는 `cfg-segformer-dacup-corridor-v1`. 두 설정 모두 촬영 회차와 분석 접수에 사용할 수 있으며 기본값은 앞의 설정이다. DaCUP 실행 자료가 없을 때 분석 실패로 처리하는 규칙은 §3.5b를 따른다 |
 
 ```json
 {
