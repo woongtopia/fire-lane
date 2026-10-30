@@ -48,11 +48,13 @@ test("선택 차량으로 상태를 다시 조회하고 로딩 중에는 이전 
   assert.equal(evaluate(vehicle).denied,true);
   const switching=store.setVehicleProfileId(narrowVehicle.id);
   assert.equal(store.get("r1").connection,"connecting");
+  assert.equal(store.getPublishedResultId("r1"),null,"차량 전환 중에는 이전 차량의 근거 ID를 주지 않는다");
   assert.equal(evaluate(narrowVehicle).cost,null);
   assert.equal(store.getVehicleSelection().id,narrowVehicle.id);
   assert.deepEqual(store.getVehicleSelection().profiles,[vehicle,narrowVehicle]);
   await switching;
   assert.equal(store.get("r1").statusVehicle.id,narrowVehicle.id);
+  assert.equal(store.getPublishedResultId("r1"),"result-1");
   assert.equal(evaluate(narrowVehicle).properties.demo_verdict,"clear");
   assert.equal(evaluate(narrowVehicle).cost,10);
   assert.deepEqual(calls.filter(call=>call.path==="/roads/status").map(call=>call.query.vehicle_profile_id),[vehicle.id,narrowVehicle.id]);
@@ -138,10 +140,36 @@ test("simulation은 촬영 회차 밖의 전체 최신 도로색을 회색으로
   setSession({token:"synthetic",dataset:"simulation"});await store.start();
   const evaluate=()=>widthEdgePolicy(2.5,{photoStore:store,vehicleProfileId:vehicle.id})({seg_uid:"r1",width_min_m:4},{meters:10});
   assert.equal(store.get("r1").road,null);assert.equal(store.get("r1").captureReason,SIMULATION_IDLE_REASON);
+  assert.equal(store.getPublishedResultId("r1"),"result-1","도로색을 숨겨도 사진창의 저장 근거 ID는 조회한다");
+  assert.equal(store.getPublishedResultId("absent"),null);
   assert.equal(evaluate().properties.demo_verdict,"unknown");assert.equal(evaluate().denied,false,"과거 빨강으로 경로를 막지 않는다");
   assert.equal(evaluate().cost,50,"미확인 회색 가중치 후보로 남는다");assert.equal(evaluate().properties.demo_reason,SIMULATION_IDLE_REASON);
   setSession({token:"synthetic",dataset:"real"});await store.refreshShared();
   assert.equal(evaluate().denied,true,"real은 공통 API 게시색을 그대로 적용한다");
+});
+
+test("사진 게시 근거 ID는 연결 실패·로그인 해제·데이터셋 전환 뒤 이전 응답을 쓰지 않는다",async t=>{
+  let response=page([status()]);
+  const {store,setSession}=fixture(t,async()=>{if(response instanceof Error)throw response;return response;});
+  setSession({login:true,dataset:"simulation"});
+  assert.equal(store.getPublishedResultId("r1"),null);
+  await store.start();assert.equal(store.getPublishedResultId("r1"),"result-1");
+  response=new Error("offline");await store.refreshShared();
+  assert.equal(store.getPublishedResultId("r1"),null,"이전 정상 조회를 연결 실패 뒤 노출하지 않는다");
+  response=page([status()]);await store.refreshShared();
+  setSession(null);assert.equal(store.getPublishedResultId("r1"),null);
+  setSession({login:true,dataset:"real"});assert.equal(store.getPublishedResultId("r1"),null);
+  response=page([status({analysis_result_id:"real-result"})]);await store.refreshShared();
+  assert.equal(store.getPublishedResultId("r1"),"real-result");
+  let finish;response=new Promise(resolve=>{finish=resolve;});
+  const previous=store.refreshShared();await new Promise(resolve=>setImmediate(resolve));
+  setSession({login:true,dataset:"simulation"});
+  assert.equal(store.getPublishedResultId("r1"),null);
+  response=page([status({analysis_result_id:"simulation-result"})]);await store.refreshShared();
+  finish(page([status({analysis_result_id:"late-real-result"})]));await previous;
+  assert.equal(store.getPublishedResultId("r1"),"simulation-result");
+  assert.equal(store.get("r1").road,null,"근거 조회가 simulation 전체 도로색을 다시 공개하지 않는다");
+  store.stop();assert.equal(store.getPublishedResultId("r1"),null);
 });
 test("게시 색·차감후폭은 이중차감 없이 적용하며 다른 전폭은 미확인이다",async t=>{
   let response=page([status()]);const {store}=fixture(t,async()=>response);await store.start();
@@ -158,6 +186,7 @@ test("최초 서버 404만 정적 배포로 취급하고 연결 뒤 실패는 �
   const store=createSharedPhotoWidths({base:{get:()=>baseValue,subscribe:()=>()=>{},start:async()=>{},stop(){}},
     request:async(path,options)=>{assert.equal(options.serverSession,true);if(offline)throw Object.assign(new Error(),{status:404});return path==="/catalog" ? catalog("simulation") : page([status()]);},schedule:()=>1,cancel(){}});
   t.after(()=>store.stop());await store.start();assert.equal(store.get("r1"),baseValue);
+  assert.equal(store.getPublishedResultId("r1"),null,"정적 사진을 공통 API의 게시 결과로 보지 않는다");
   offline=false;await store.refreshShared();assert.equal(store.get("r1").source,"shared");
   offline=true;await store.refreshShared();assert.equal(store.get("r1").connection,"unavailable");
 });
@@ -443,16 +472,19 @@ test("촬영 문맥은 전역·정적 사진보다 먼저 적용하고 같은 �
   setSession({token:"synthetic",dataset:"simulation"});await store.start();
   store.setCaptureScope(captureScope());
   assert.equal(store.get("r1").source,"shared");assert.equal(store.get("r1").road.road_status,null);
+  assert.equal(store.getPublishedResultId("r1"),null,"촬영 회차는 전역 게시 결과로 대신하지 않는다");
   assert.equal(captureVerdict(store).properties.demo_verdict,"unknown");
   assert.equal(captureVerdict(store).cost,50,"분석 대기는 제외가 아니라 회색 가중치다");
   store.setCaptureEvidence(captureEvidence([captureEntry()]));
   assert.equal(captureVerdict(store).properties.demo_verdict,"unknown","이전 회차의 도로 상태는 비웠다");
   await store.refreshShared();
+  assert.equal(store.getPublishedResultId("r1"),"result-1","현재 촬영의 검증된 게시 결과만 돌려준다");
   assert.equal(captureVerdict(store).properties.demo_verdict,"needs_cv");
   assert.equal(captureVerdict(store).properties.demo_photo_id,"photo-current");
   assert.equal(captureVerdict(store).properties.demo_analysis_photo_id,"photo-current");
   assert.equal(captureVerdict(store).properties.demo_capture_context_id,"context-1");
   setSession(null);await store.refreshShared();
+  assert.equal(store.getPublishedResultId("r1"),null);
   assert.equal(store.get("r1").source,"shared","로그인 해제 뒤에도 옛 정적 사진으로 대체하지 않는다");
   assert.equal(store.get("r1").road.road_status,null);
 });
@@ -468,9 +500,11 @@ test("촬영 문맥·회차 변경은 이전 응답을 취소하고 역순 증�
   response=new Promise(resolve=>{finish=resolve;});const old=store.refreshShared();
   await new Promise(resolve=>setImmediate(resolve));const oldCall=calls.at(-1);
   store.setCaptureScope(captureScope({contextId:"context-2",requestId:null}));
+  assert.equal(store.getPublishedResultId("r1"),null);
   assert.equal(oldCall.signal.aborted,true);
   assert.equal(store.setCaptureEvidence(captureEvidence([captureEntry()])),false);
   finish(page([status({ai_color:"red"})]));await old;
+  assert.equal(store.getPublishedResultId("r1"),null,"이전 촬영의 늦은 결과도 근거 조회에 노출하지 않는다");
   assert.equal(store.get("r1").road.road_status,null);
   store.setCaptureScope(captureScope({contextId:"context-2",requestId:"capture-2"}));
   assert.equal(store.setCaptureEvidence(captureEvidence([captureEntry()],{contextId:"context-2"})),false,
@@ -502,6 +536,7 @@ test("전역 최신 도로 결과가 다른 요청이면 현재 촬영의 성공
   store.setCaptureEvidence(captureEvidence([captureEntry()]));await store.refreshShared();
   assert.equal(captureVerdict(store).properties.demo_verdict,"needs_cv");
   response=page([status({analysis_result_id:"another-request-result",ai_color:"green"})]);await store.refreshShared();
+  assert.equal(store.getPublishedResultId("r1"),null,"다른 요청의 전역 게시 결과를 현재 촬영에 섞지 않는다");
   assert.equal(captureVerdict(store).properties.demo_verdict,"unknown");assert.equal(captureVerdict(store).cost,50);
   assert.match(captureVerdict(store).properties.demo_reason,/이번 사진의 분석 결과와 다릅니다/);
   response=Promise.reject(new Error("offline"));await store.refreshShared();

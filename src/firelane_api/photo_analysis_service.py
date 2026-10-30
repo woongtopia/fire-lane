@@ -347,6 +347,7 @@ class PhotoAnalysisService:
             if photo is None or width is None:
                 raise RuntimeError("An accepted job lost its input")
             # 같은 도로·차량·설정에서 이 작업 바로 앞에 접수된 같은 CCTV 사진의 작업 하나.
+            # 이미 분석을 요청한 사진의 재분석은 중간에 다른 사진이 들어와도 AI를 다시 실행한다.
             previous = tx.execute(sql.SQL("""SELECT pj.status, pp.id, CASE WHEN pp.version = 1 AND p.version = 1
                     AND pp.road_segment_id = pj.road_segment_id
                     AND pp.reference_width_m = %s THEN pp.sha256 END, pr.id,
@@ -358,7 +359,9 @@ class PhotoAnalysisService:
                 JOIN {photo} pp ON pp.id = pj.photo_id AND pp.camera_id = p.camera_id
                 LEFT JOIN {result} pr ON pr.analysis_job_id = pj.id
                     AND pr.vehicle_profile_id = j.vehicle_profile_id
-                WHERE j.id = %s ORDER BY pj.input_sequence DESC LIMIT 1""").format(
+                WHERE j.id = %s AND NOT EXISTS (SELECT 1 FROM {job} oj
+                    WHERE oj.photo_id = j.photo_id AND oj.id <> j.id)
+                ORDER BY pj.input_sequence DESC LIMIT 1""").format(
                 job=tx.table("analysis_job"), photo=tx.table("photo"),
                 result=tx.table("analysis_result")), (width[0], job_id)).fetchone()
             # 같은 CCTV의 마지막 성공 사진(재사용 결과는 기준이 아니다).

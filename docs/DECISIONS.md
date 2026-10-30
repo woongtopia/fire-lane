@@ -10406,3 +10406,15 @@ EC2 3D는 인증된 `/scene3d/deployment.json`으로 common-api 모드를 명시
 강제자 — `tests/test_api_login.py`(로그인·쿠키 속성·역할/데이터셋·실패 401·본문 형식·미로그인/로그아웃/위조/만료/폐기·Bearer 우선·감사 사건의 비밀 비노출), `tests/test_api_photo_analysis.py::test_team_login_registers_reads_and_analyzes_a_photo_without_a_token`(임시 PostgreSQL에서 쿠키만으로 사진 등록·목록·조회·내용·분석·도로 상태, 저장 주체, 로그아웃 뒤 401), `tests/test_api_tokens.py`(set-login), `tests/test_ec2_team_site.py`(실제 nginx의 로그인 화면 401·옛 Basic/Bearer로 화면 거부·공개 두 주소·쿠키 하나만 전달), `tests/web_api_client.test.mjs`·`tests/web_cctv_photo_access.test.mjs`(토큰 없는 같은 출처 요청·데이터셋 선택·401 알림·로그아웃), `tests/test_api_web.py`(점검 화면), `scene3d/cctv/analysis-api.test.mjs`·`scene3d/integrated/analysis-panel.test.mjs`(3D의 빈 토큰 세션 요청·다른 주소 거부·재로그인 뒤 같은 요청 재시도). 실제 브라우저의 쿠키 저장·HTTPS 서버 동작은 자동 검사가 확인하지 않는다.
 
 번호 — 로컬 커밋 `12ca6756`에서는 §374였으나 원격 part/infra가 §374~§387을 먼저 사용해 병합 때 §389로 옮겼다. 같은 날의 촬영 요청 초안(로컬 §373)은 원격 §383이 그 초안과 이후 구현을 함께 담고 있어 따로 남기지 않았다.
+
+## 390. 사진 근거 조회와 도로색을 분리하고, 과거 사진의 명시적 재분석을 지킨다
+
+> 2026-10-30 · 사용자 요청 · 코드 리뷰 수정 · §381·§385·§387 후속
+
+검토 뒤 팀 로그인과 분석 그림 변경이 합쳐진 `b04e68ff`를 기준으로 두 회귀를 수정한다. 관련 작업은 [#374](https://github.com/woongtopia/fire-lane/issues/374)(사진 재사용)와 [#375](https://github.com/woongtopia/fire-lane/issues/375)(분석 그림)이며, 이 수정만으로 두 이슈의 전체 연결·EC2 확인이 끝나지는 않는다.
+
+§387의 simulation 도로색 차단이 §385의 사진 근거 조회에도 적용돼, 새로고침 뒤 저장된 현재 결과가 있어도 「재분석 필요」로 표시됐다. `shared-photo-widths.js`의 사진 근거용 결과 ID 조회를 지도·경로용 `get()`과 분리한다. 촬영 회차 밖의 simulation 도로색은 계속 회색 미확인이며, 사진창은 저장된 결과 ID로 근거를 조회하고 기존 원본 해시·크기 검증을 거친다. 로그인·데이터셋·차량 전환과 조회 실패에는 이전 ID를 쓰지 않고, 촬영 문맥에서는 기존 회차 검증을 유지한다.
+
+사진 A 분석 → 같은 바이트의 새 사진 B 분석 → A의 새 실행 요청에서는 직전 사진 B만 보고 A의 재분석을 `same_frame`으로 생략했다. 동일 바이트 후보 조회에도 §384의 기준 사진 조회와 같은 과거 작업 존재 검사를 적용한다. 이미 요청한 사진 ID는 중간에 다른 사진이 들어와도 AI를 다시 실행하며, 새 사진 B의 정상 재사용과 기존 요청 재전송 규칙은 유지한다. API 필드·DB 구조·판정 수치는 바꾸지 않는다.
+
+강제자 — `tests/test_api_photo_analysis.py::test_explicit_old_photo_reanalysis_runs_ai_after_identical_new_photo`가 임시 PostgreSQL의 합성 사진 A→B→A 순서에서 새 사진 재사용·명시적 재분석·차량별 게시를 확인한다. `tests/web_shared_photo_widths.test.mjs`와 `tests/web_original_cctv_entry.test.mjs`는 촬영 전 회색 유지와 사진 근거 ID 조회·화면 연결, 전환 시 이전 ID 폐기를 확인한다. 실제 사진 정확도·EC2 배포·현장 통합 검증과는 구분한다.

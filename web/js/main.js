@@ -39,8 +39,8 @@ const manualReview = createPhotoReview({photoStore:roadWidths,getFeatures:() => 
 // 선택 CCTV·연결 도로 강조는 그대로 하고 위치 이동(flyTo)만 하지 않는다.
 const photos = createCctvPhotoSupport({analysis:true,autoFocus:false,focusMode:"location",review:manualReview,getCctvIconUrl,
   sharedApi:sharedPhotoApi,onAnalysisChange:event=>{roadWidths.noteAnalysis?.(event);void roadWidths.refreshShared({once:true});},
-  // 새로고침 뒤에도 도로의 현재 게시 결과 ID로 저장된 분석 근거를 찾는다(DECISIONS §385).
-  getPublishedResultId:roadId=>roadWidths.get?.(roadId)?.road?.road_status?.analysis_result_id ?? null,
+  // 새로고침 뒤에도 저장 근거를 찾되 simulation의 회차 밖 도로색 차단과 분리한다(DECISIONS §385·§387).
+  getPublishedResultId:roadId=>roadWidths.getPublishedResultId?.(roadId) ?? null,
   getNearbyRoads:() => ({features:S.DATA.segRaw,radiusM:nearbyCctvs().radiusM})});
 // 게시 결과와 일치하는 완료 사진을 먼저 반영하고 같은 실행 흐름에서 도로색·경로를 갱신한다.
 roadWidths.setAnalysisPublisher?.(event=>photos.applyAnalysis(event));

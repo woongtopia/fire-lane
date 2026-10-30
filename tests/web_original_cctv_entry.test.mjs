@@ -5,6 +5,7 @@ import test from "node:test";
 import vm from "node:vm";
 import {createSharedPhotoWidths} from "../web/js/demo/shared-photo-widths.js";
 import {ANALYSIS_DEFAULTS} from "../web/js/api-client.js";
+import {sharedResultTarget} from "../web/js/ui/photo-evidence.js";
 
 function captureHarness(){
   const calls={options:[],destinations:[],vehicles:0,connections:0,pauses:0,resumes:0,destroys:0,sources:[]};
@@ -17,6 +18,32 @@ function captureHarness(){
   return {calls,panel,create:options=>{calls.options.push(options);return panel;},
     setExampleSource:value=>{exampleSource=value;},setState:value=>{state=value;}};
 }
+
+test("새로고침한 simulation 사진창은 도로색을 회색으로 유지하며 저장된 분석 근거를 찾는다",async t=>{
+  const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
+  const vehicle={id:ANALYSIS_DEFAULTS.vehicleProfileId,input_width_m:2.5};
+  const store=createSharedPhotoWidths({base:{get:()=>({}),subscribe:()=>()=>{},start(){},stop(){}},
+    schedule:()=>1,cancel(){},request:async path=>path==="/catalog"
+      ? {dataset_id:"simulation",vehicle_profiles:[vehicle]}
+      : {items:[{road_segment_id:"r1",vehicle_profile_id:vehicle.id,version:1,
+        observation_state:"current",analysis_result_id:"saved-result",ai_color:"red",raw_free_width_m:2,free_width_m:1.7}],next_cursor:null}});
+  t.after(()=>store.stop());
+  let support;
+  const photos={ready:Promise.resolve(),onMarkerClick(){},attachToMap(){},getCatalog:()=>({groups:[]}),subscribeCatalog:()=>()=>{}};
+  await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
+    S:{DATA:{},map:{on(){}}},CONFIG:{markers:[]},getCctvIconUrl:()=>"",
+    window:{addEventListener(){},removeEventListener(){}},document:{getElementById:()=>null},
+    roadWidths:store,stopRoadWidthsOnPageHide:()=>store.stop(),cctvPhotoAccess:{},
+    createPhotoReview:()=>({destroy(){}}),createCctvPhotoSupport:options=>{support=options;return photos;},
+    startMap:async()=>{},initPanelResize(){},initPanelCollapse(){},createCapturePanel:captureHarness().create,
+  });
+  await new Promise(resolve=>setImmediate(resolve));
+  // /photos에서 다시 읽은 사진에는 이 탭의 작업·촬영 회차 결과가 없다.
+  const photo={shared:true,dataset:"simulation",photoId:"saved-photo",roadId:"r1",analysis:null};
+  assert.equal(store.get(photo.roadId).road,null);
+  assert.deepEqual(sharedResultTarget(photo,support.getPublishedResultId(photo.roadId)),{resultId:"saved-result"});
+  assert.equal(store.get(photo.roadId).road,null,"근거를 찾은 뒤에도 전체 최신색을 경로에 쓰지 않는다");
+});
 
 test("완료 사진을 게시 결과와 함께 적용하고 도착지 변경·종료 뒤 늦은 조회는 버린다",async t=>{
   const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");

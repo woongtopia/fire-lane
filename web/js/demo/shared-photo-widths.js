@@ -222,6 +222,15 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
       captureVersion=version;captureEntries=structuredClone(entries);notify();return true;
     },
     getVehicleSelection(){return {id:vehicleProfileId,profiles:vehicleProfiles.map(item=>({...item}))};},
+    getPublishedResultId(roadId){
+      // 사진 근거 조회는 색·경로용 get()과 분리한다. simulation의 회차 밖 도로색은 계속 비운다.
+      if(stopped || !identity || identity!==currentIdentity() || connection!=="online"
+        || serverAvailable!==true || browserPhotos || statusVehicle?.id!==vehicleProfileId)return null;
+      // 촬영 중에는 그 회차의 사진·작업·차량·설정 검증을 통과한 게시 결과만 허용한다.
+      const published=captureScope ? captureRoad(roadId).road?.road_status : roads.get(roadId)?.road_status;
+      return published?.observation_state==="current" && identifier(published.analysis_result_id)
+        ? published.analysis_result_id : null;
+    },
     async setVehicleProfileId(id){
       if(stopped || id===vehicleProfileId)return;
       if(typeof id!=="string" || !id.trim())throw new Error("조회할 차량 ID가 필요합니다.");

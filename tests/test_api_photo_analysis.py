@@ -1042,6 +1042,54 @@ def test_analysis_rejects_photo_dataset_mismatch(source_kind, dataset):
     assert len(tx.calls) == 1  # No admission or job write before the source check.
 
 
+def test_explicit_old_photo_reanalysis_runs_ai_after_identical_new_photo(pg):
+    """A→동일 바이트 B→A 재분석에서도 새 사진 재사용과 의도한 재실행을 구분한다."""
+    analyzed = []
+
+    def analyze(data, reference_width_m, *, model_dir=None):
+        analyzed.append(data)
+        return WidthEstimate("estimated", 3.1 if len(analyzed) == 1 else 3.5,
+                             0.5, "synthetic corridor")
+
+    _, api = two_vehicle_api(pg, analyze)
+
+    def register(key):
+        args = upload()
+        args["headers"] = HEADERS | {"Idempotency-Key": key}
+        response = api.post("/api/v1/photos", **args)
+        assert response.status_code == 201, response.text
+        return response.json()["photo_id"]
+
+    def run(photo_id, key):
+        response = api.post("/api/v1/analysis-jobs",
+            headers=HEADERS | {"Idempotency-Key": key},
+            json={"client_run_id": key, "photo_id": photo_id,
+                  "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+        assert response.status_code == 202, response.text
+        finished = api.get(response.json()["status_path"], headers=HEADERS)
+        assert finished.status_code == 200, finished.text
+        job = finished.json()
+        assert job["status"] == "succeeded", job
+        return job["result"]
+
+    with api:
+        photo_a = register("older-photo-a")
+        first = run(photo_a, "older-run-a")
+        assert len(analyzed) == 1 and first["publication_reason_code"] is None
+
+        photo_b = register("older-photo-b")
+        assert photo_a != photo_b
+        second = run(photo_b, "older-run-b")
+        assert len(analyzed) == 1 and second["publication_reason_code"] == "same_frame"
+
+        repeated = run(photo_a, "older-run-a-again")
+        assert len(analyzed) == 2
+        assert repeated["publication_status"] == "published"
+        assert repeated["publication_reason_code"] is None
+        assert repeated["raw_free_width_m"] == 3.5
+        assert all(state["version"] == 3 for state in team_states(api).values())
+
+
 def test_resent_identical_photo_reuses_previous_result_without_ai(pg):
     """직전 사진이 다시 전달되면 AI를 다시 돌리지 않고, 다른 사진·같은 사진 재분석은 새로 분석한다."""
     with psycopg.connect(pg.admin_dsn) as admin:
