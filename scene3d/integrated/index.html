@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="../vehicles/playground/style.css">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./analysis-panel.css">
+  <link rel="stylesheet" href="./build-toolbar.css">
+  <link rel="stylesheet" href="./scenario-library.css">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"}}</script>
 </head>
 <body data-screen="integrated">
@@ -21,18 +23,6 @@
         <button id="place-label-toggle" type="button" aria-pressed="true" aria-controls="place-labels" disabled>명칭 표시</button>
         <p id="place-search-status" class="place-search-status" role="status" aria-live="polite" tabindex="0">GIS 명칭을 준비하고 있습니다.</p>
       </form>
-      <section class="object-group weather-controls" aria-label="장면과 CCTV 날씨">
-        <h3><label for="weather-mode">날씨</label></h3>
-        <select id="weather-mode" aria-describedby="weather-note" disabled><option value="clear">맑음</option><option value="overcast">흐림</option><option value="rain">비</option><option value="snow">눈</option><option value="fog">안개</option></select>
-        <label class="weather-strength" for="weather-strength">강도 <input id="weather-strength" type="range" min="10" max="100" step="10" value="50" disabled><output id="weather-strength-value" for="weather-strength">50%</output></label>
-        <label class="weather-animation"><input id="weather-animate" type="checkbox" checked disabled>비·눈 움직임</label>
-        <span id="weather-note">눈: 가장자리 적설 · 비: 고정 위치 물웅덩이</span>
-      </section>
-      <section class="scenario-controls" aria-label="시나리오 저장과 불러오기">
-        <div><button id="scenario-save" type="button" disabled>시나리오 저장</button><button id="scenario-load" type="button" disabled>불러오기</button></div>
-        <input id="scenario-file" type="file" accept=".json,application/json" hidden aria-label="시나리오 JSON 파일">
-        <span id="scenario-status" role="status" aria-live="polite">장면 저장 준비 중</span>
-      </section>
     </div>
     <nav class="part-links" aria-label="기존 개별 화면"><a href="../gis/">도로·건물 ↗</a><a href="../cctv/">GCTV ↗</a><a href="../vehicles/">차량 모델 ↗</a></nav>
   </header>
@@ -60,14 +50,6 @@
           <p id="camera-outside-results" class="quiet" hidden>선택한 지점은 현재 검색 결과 밖에 있습니다. 시점 선택은 유지됩니다.</p>
         </div>
       </section>
-      <section id="virtual-camera-tools" class="camera-section virtual-camera-tools" aria-label="가상 CCTV 설치와 편집">
-        <div class="section-title"><h2>가상 CCTV 설치</h2><button id="virtual-camera-add" type="button" aria-pressed="false" disabled>+ CCTV 설치</button></div>
-        <label for="virtual-camera-list">설치한 CCTV</label>
-        <select id="virtual-camera-list" disabled><option value="">설치한 CCTV 없음</option></select>
-        <div class="virtual-camera-actions"><button id="virtual-camera-delete" type="button" disabled>삭제</button><button id="virtual-camera-undo" type="button" disabled>CCTV 되돌리기</button><button id="virtual-camera-cancel" type="button" hidden>취소</button></div>
-        <p id="virtual-camera-status" class="quiet" role="status" aria-live="polite">도로 위를 클릭해 설치한 뒤 초록 삼각형을 우클릭한 채 둘레로 끌어 회전하세요.</p>
-        <p class="quiet"><span id="virtual-camera-optics">기존 GCTV 설정을 준비하고 있습니다.</span><br>기존 GCTV와 같은 설정. 본체는 왼쪽으로 끌어 이동하며, 새로고침해도 설치를 유지합니다.</p>
-      </section>
       <details class="camera-basis"><summary>가상 시점 안내</summary>
         <p class="quiet">실시간 CCTV 영상이 아닌 3D 가상 시점입니다. 도로 위 지점은 같은 도로의 중앙선만 보정하고, 도로 밖 지점은 가까운 큰 도로를 우선합니다. 원본 GIS 좌표는 보존하며 실제 설치 위치·촬영 방향은 현장 미확인입니다.</p>
       </details>
@@ -77,7 +59,53 @@
       </section>
     </aside>
     <section id="object-dock" class="object-dock" aria-label="장면 객체 추가와 편집">
-      <div class="object-create-row">
+      <div id="build-toolbar" class="build-toolbar" role="group" aria-label="장면 도구">
+        <div class="build-categories" role="group" aria-label="작업 선택">
+          <button id="tool-placement" type="button" class="build-category" data-tool-panel="placement" aria-expanded="false" aria-controls="tool-placement-panel" disabled><strong>배치</strong><small>차량 · 상자 · CCTV</small></button>
+          <button id="tool-environment" type="button" class="build-category" data-tool-panel="environment" aria-expanded="false" aria-controls="tool-environment-panel" disabled><strong>환경</strong><small id="environment-summary">낮 · 맑음</small></button>
+          <button id="tool-scenario" type="button" class="build-category" data-tool-panel="scenario" aria-expanded="false" aria-controls="tool-scenario-panel" disabled><strong>시나리오</strong><small>저장 · 불러오기</small></button>
+        </div>
+        <div class="build-secondary">
+        <details id="fleet-details" class="fleet dock-disclosure">
+          <summary>배치 객체 <span id="count">0개</span></summary>
+          <div class="dock-panel"><p id="empty">아직 배치한 객체가 없습니다. 배치 메뉴에서 추가하세요.</p><ul id="vehicles" aria-label="배치한 객체 목록"></ul><label for="virtual-camera-list">설치한 CCTV</label>
+        <select id="virtual-camera-list" disabled><option value="">설치한 CCTV 없음</option></select></div>
+        </details>
+        <details class="object-more dock-disclosure">
+          <summary>도움말·자료</summary>
+          <div class="dock-panel">
+            <div class="object-dock-heading">
+              <h2>장면 구성</h2>
+              <dl class="scene-summary" aria-label="불러온 장면 구성">
+                <div><dt>도로</dt><dd id="summary-roads">준비 중</dd></div>
+                <div><dt>원본 GIS 건물</dt><dd id="summary-buildings">준비 중</dd></div>
+                <div><dt>배치 객체</dt><dd id="summary-vehicles">0대</dd></div>
+              </dl>
+            </div>
+            <p class="session-note">배치·날씨·시간대·화면 위치는 같은 브라우저에서 자동 복원합니다. 시나리오를 서버에 저장하면 다른 PC에서도 미리보기 목록으로 불러올 수 있습니다. 불러온 장면부터 새 Undo 이력을 시작합니다.</p>
+            <p id="obstacle-help" class="quiet">장애물 그리기를 누른 뒤, 도로 위 한 모서리에서 드래그해 정육면체 크기를 정하세요. 전체 외곽이 도로면 안에 있어야 합니다. Esc로 취소합니다.</p>
+            <p class="quiet">선택 객체 앞의 초록 삼각형을 오른쪽 버튼으로 누른 채 객체 둘레를 따라 끌면 커서 방향에 맞춰 회전합니다. 뒤쪽으로 끌어 반대 방향까지 돌릴 수 있습니다. 객체 본체나 보라색 고리를 눌러 회전하지 않습니다. 빈 곳의 왼쪽 드래그와 WASD는 화면 이동, 빈 곳의 오른쪽 드래그는 시점 회전, 휠은 확대·축소입니다. 확대 상태에서는 마우스와 WASD의 이동 속도가 너무 느려지지 않도록 보정합니다. 화면 회전 배율은 0.5배입니다.</p>
+        <details class="asset-details"><summary>차량 제원 · 근거</summary><section class="asset" aria-label="추가할 차량"><div><strong id="asset-name">차량 준비 중</strong><span id="asset-dimensions"></span><small id="asset-basis"></small><small id="asset-source"></small></div></section></details>
+        <details class="basis"><summary>자료 기준과 현재 한계</summary>
+        <p>도로·건물·GCTV는 고정되고 시험 차량과 그린 장애물을 편집합니다. 기존 차량 배치 테스트를 재사용하며 공식 편집기·공통 계약을 대체하지 않습니다.</p>
+        <p id="photo-reference-note" hidden></p>
+        <p>도로 띠는 GIS 최소폭과 사용자 지도 추정 폭을 사용한 표시 모형으로 현장 실측·실제 연석 경계가 아닙니다. 건물에는 층수 기반 추정 높이가 포함됩니다. 평지 모형이며 실제 통행 가능 판정은 하지 않습니다.</p>
+        <p>도로·건물 재질과 표시선은 표시용 예시이며 현장 외관·실제 차선 정보를 뜻하지 않습니다. 흰색 양쪽 경계선(폭 18cm)은 보정 도로를 포함한 현재 도로 면의 경계에서 선 중심을 20cm 안쪽에 둡니다(아주 좁은 도로는 폭의 1/4 이내). 교차로 내부와 구간 끝의 횡선은 제외하며, 안쪽으로 옮긴 뒤 이웃 도로에 들어가는 선도 잘라냅니다. 노란 중앙선(폭 18cm)은 유효한 표시 폭이 6m 이상인 도로에만 그립니다. 짧고 과대한 접속부와 폭이 다른 연속 도로의 끝단은 조건이 명확한 곳만 표시용으로 다듬습니다. 원본 GIS 폭·좌표와 통행 판정은 바꾸지 않으며, 선의 두께나 안쪽 간격을 실제 도로 폭에서 빼지 않습니다. 이 기준은 시각화용이며 법적 차선 설치 기준이나 통행 가능 판정이 아닙니다. 그림자는 표시하지 않습니다. 자료 색상 보기에서는 원본 도로 면과 GIS 선·높이 구분을 복원합니다.</p>
+        <p>GCTV가 도로 중앙선 위면 위치를 유지하고, 도로 위에서 벗어난 만큼만 중앙선으로 보정합니다. 도로 밖에서는 가까운 후보 중 큰 도로를 우선합니다. 비교 범위는 최근접 도로 경계와의 거리 차이 5m 이내·경계까지 15m 이내인 임시 기준이며, 해당 후보가 없으면 가장 가까운 도로 경계를 기준으로 선택합니다. 원본 GIS 좌표를 보존하며 모든 방향은 같은 보정 위치에서 봅니다. 선택 도로에 연결된 가지마다 방향을 만들고 교차부·건물 가림을 피하려고 추가 이동하지 않습니다. 높이는 문서 기준, 기울기는 사용자 조정, 화각은 임시값이며 실제 설치·시야 범위 검증은 아닙니다.</p>
+        <p>차종별 외곽으로 겹침을 막습니다. 스포티지는 미러 포함 임시 폭 2,100 mm를 사용합니다. 중형 펌프차는 소방청 원문 PDF 1쪽의 대표 제원, 경형 펌프차·소형사다리차는 제조 규격 상한을 사용한 배치 모형입니다. 소방차 모형은 미러를 제외하며 원문 전폭의 미러 포함 범위는 미확인입니다. 특정 소방서 차량의 실측 모델이 아닙니다. 차량은 정해진 제원을 쓰고 장애물은 그릴 때 정육면체 크기를 정하고, 선택 후 하늘색 모서리 점을 끌어 크기를 변경·취소·되돌릴 수 있고, 치수 직접 입력도 지원합니다. 시나리오 파일에는 확정 배치·가상 CCTV·날씨·시간대·화면 위치를 보관합니다. 사진과 API 토큰·분석 결과는 포함하지 않습니다.</p>
+        <p>소방차·일반차량·정육면체는 전체 외곽이 현재 표시된 도로면 안에 들어갈 때만 추가·이동·회전·상자 크기 변경을 할 수 있습니다. 도로가 없거나 폭·면을 확인할 수 없는 곳과 도로 사이 빈틈·면 안의 빈 공간에는 놓을 수 없습니다. 배치할 수 없는 후보는 빨간 반투명으로 표시하고 사유를 안내하며, 거부·취소 시 기존 배치는 유지합니다. 보기 모드 전환 후 객체가 도로 밖이 되면 전환을 거부하고 현재 화면·배치를 유지하며, 객체를 자동으로 옮기지 않습니다. 화면의 도로 모형을 기준으로 한 시험 제한이며 실제 통행 가능 판정이 아닙니다.</p>
+        </details>
+          </div>
+        </details>
+        </div>
+        <div class="build-history" role="group" aria-label="편집 되돌리기">
+          <button id="undo" type="button" disabled aria-describedby="undo-note">객체 되돌리기</button>
+          <button id="virtual-camera-undo" type="button" disabled>CCTV 되돌리기</button>
+        </div>
+        <button id="tool-panel-close" type="button" hidden>도구 닫기 · Esc</button>
+      </div>
+      <section id="tool-placement-panel" class="build-panel" aria-labelledby="tool-placement" hidden>
+        <div class="object-create-row">
         <section class="object-group fire-engine-group" aria-labelledby="fire-engine-heading">
           <h3 id="fire-engine-heading"><i aria-hidden="true"></i><label for="fire-engine-model">소방차</label></h3>
           <div class="fire-engine-controls"><select id="fire-engine-model" aria-label="추가할 소방차 차종" aria-describedby="fire-engine-model-note" disabled></select><button id="add-fire-engine" type="button" aria-pressed="false" disabled>소방차 추가</button></div>
@@ -87,6 +115,11 @@
           <h3 id="obstacle-heading"><i aria-hidden="true"></i>장애물·일반차량</h3>
           <div class="object-buttons"><button id="add-general-vehicle" type="button" aria-pressed="false" disabled>일반차량 추가</button><button id="add-obstacle" type="button" aria-pressed="false" aria-describedby="obstacle-help obstacle-size" disabled>장애물 그리기</button></div>
         </section>
+          <section class="object-group camera-create-group" aria-label="가상 CCTV 배치"><h3>가상 CCTV</h3><button id="virtual-camera-add" type="button" aria-pressed="false" disabled>+ CCTV 설치</button><p class="quiet">도로 위에 설치 · 기존 GCTV 높이와 화각</p></section>
+        </div>
+      </section>
+      <section id="tool-environment-panel" class="build-panel" aria-labelledby="tool-environment" hidden>
+        <div class="environment-options">
         <section class="object-group time-controls" aria-labelledby="time-heading">
           <h3 id="time-heading">시간대</h3>
           <div class="time-buttons" role="group" aria-labelledby="time-heading" aria-describedby="time-note">
@@ -97,20 +130,38 @@
           </div>
           <span id="time-note">저녁·밤 가로등 점등</span>
         </section>
-        <div class="object-mode-guide">
+        <section class="object-group weather-controls" aria-label="장면과 CCTV 날씨">
+        <h3><label for="weather-mode">날씨</label></h3>
+        <select id="weather-mode" aria-describedby="weather-note" disabled><option value="clear">맑음</option><option value="overcast">흐림</option><option value="rain">비</option><option value="snow">눈</option><option value="fog">안개</option></select>
+        <label class="weather-strength" for="weather-strength">강도 <input id="weather-strength" type="range" min="10" max="100" step="10" value="50" disabled><output id="weather-strength-value" for="weather-strength">50%</output></label>
+        <label class="weather-animation"><input id="weather-animate" type="checkbox" checked disabled>비·눈 움직임</label>
+        <span id="weather-note">눈: 가장자리 적설 · 비: 고정 위치 물웅덩이</span>
+      </section>
+        </div>
+      </section>
+      <section id="tool-scenario-panel" class="build-panel" aria-labelledby="tool-scenario" hidden>
+      <section class="scenario-controls" aria-label="시나리오 저장과 불러오기">
+        <div><button id="scenario-save" type="button" disabled>서버에 저장</button><button id="scenario-load" type="button" disabled>불러오기</button></div>
+        <details class="scenario-connection"><summary>서버 연결 · 파일 보관</summary>
+          <label>접속 토큰<input id="scenario-api-token" type="password" autocomplete="off" spellcheck="false" placeholder="simulation 권한 토큰"></label>
+          <label>API 주소<input id="scenario-api-base" type="text" autocomplete="off" placeholder="사진 분석과 같은 주소 · 기본 /api/v1"></label>
+          <p class="quiet">사진 분석에 입력한 토큰도 사용할 수 있습니다. 토큰은 시나리오에 저장하지 않습니다.</p>
+          <div><button id="scenario-export" type="button" disabled>파일로 저장</button><button id="scenario-import" type="button" disabled>파일 불러오기</button></div>
+        </details>
+        <input id="scenario-file" type="file" accept=".json,application/json" hidden aria-label="시나리오 JSON 파일">
+        <span id="scenario-status" role="status" aria-live="polite">장면 저장 준비 중</span>
+      </section>
+        <p class="quiet">현재 배치·날씨·시간대·화면 위치를 보관합니다. 새로고침 시 같은 브라우저에서 자동 복원합니다.</p>
+      </section>
+        <div id="placement-guide" class="object-mode-guide" hidden>
           <div id="mode-panel" class="mode-panel"><p id="instruction">자료와 장면을 준비하고 있습니다.</p><button id="cancel" type="button" hidden>취소 · Esc</button></div>
           <p id="obstacle-size" role="status" aria-live="polite">정육면체 크기: 그리기를 시작하세요.</p>
         </div>
-      </div>
-      <div class="object-workbench">
-        <details id="fleet-details" class="fleet dock-disclosure">
-          <summary>배치 객체 <span id="count">0개</span></summary>
-          <div class="dock-panel"><p id="empty">아직 배치한 객체가 없습니다. 위 버튼으로 추가하세요.</p><ul id="vehicles" aria-label="배치한 객체 목록"></ul></div>
-        </details>
-        <section id="selection" class="selection" hidden>
+        <section id="selection" class="selection context-tools" hidden>
           <div class="selection-heading"><h2 id="selection-name">선택한 객체</h2><p id="position"></p><p id="selection-dimensions" class="quiet" hidden></p></div>
+          <p class="context-hint">본체 드래그: 이동 · 초록 삼각형 우클릭 드래그: 회전</p>
           <div class="selection-controls">
-            <div class="actions history-actions primary-actions"><button id="move" type="button">이동</button><button id="undo" type="button" disabled aria-describedby="undo-note">되돌리기</button><button id="delete" class="danger" type="button">삭제</button></div>
+            <div class="actions history-actions primary-actions"><button id="move" type="button">이동</button><button id="delete" class="danger" type="button">삭제</button><button id="deselect-object" type="button">선택 해제 · Esc</button></div>
             <details class="selection-details dock-disclosure">
               <summary>정밀 조정</summary>
               <div class="dock-panel">
@@ -132,33 +183,15 @@
             </div>
           </div>
         </section>
-        <details class="object-more dock-disclosure">
-          <summary>도움말·자료</summary>
-          <div class="dock-panel">
-            <div class="object-dock-heading">
-              <h2>장면 구성</h2>
-              <dl class="scene-summary" aria-label="불러온 장면 구성">
-                <div><dt>도로</dt><dd id="summary-roads">준비 중</dd></div>
-                <div><dt>원본 GIS 건물</dt><dd id="summary-buildings">준비 중</dd></div>
-                <div><dt>배치 객체</dt><dd id="summary-vehicles">0대</dd></div>
-              </dl>
-            </div>
-            <p class="session-note">배치·날씨·시간대·화면 위치는 같은 브라우저에서 자동 복원합니다. 다른 PC로 옮기려면 날씨 옆에서 시나리오 파일을 저장·불러오세요. 불러온 장면부터 새 Undo 이력을 시작합니다.</p>
-            <p id="obstacle-help" class="quiet">장애물 그리기를 누른 뒤, 도로 위 한 모서리에서 드래그해 정육면체 크기를 정하세요. 전체 외곽이 도로면 안에 있어야 합니다. Esc로 취소합니다.</p>
-            <p class="quiet">선택 객체 앞의 초록 삼각형을 오른쪽 버튼으로 누른 채 객체 둘레를 따라 끌면 커서 방향에 맞춰 회전합니다. 뒤쪽으로 끌어 반대 방향까지 돌릴 수 있습니다. 객체 본체나 보라색 고리를 눌러 회전하지 않습니다. 빈 곳의 왼쪽 드래그와 WASD는 화면 이동, 빈 곳의 오른쪽 드래그는 시점 회전, 휠은 확대·축소입니다. 확대 상태에서는 마우스와 WASD의 이동 속도가 너무 느려지지 않도록 보정합니다. 화면 회전 배율은 0.5배입니다.</p>
-        <details class="asset-details"><summary>차량 제원 · 근거</summary><section class="asset" aria-label="추가할 차량"><div><strong id="asset-name">차량 준비 중</strong><span id="asset-dimensions"></span><small id="asset-basis"></small><small id="asset-source"></small></div></section></details>
-        <details class="basis"><summary>자료 기준과 현재 한계</summary>
-        <p>도로·건물·GCTV는 고정되고 시험 차량과 그린 장애물을 편집합니다. 기존 차량 배치 테스트를 재사용하며 공식 편집기·공통 계약을 대체하지 않습니다.</p>
-        <p id="photo-reference-note" hidden></p>
-        <p>도로 띠는 GIS 최소폭과 사용자 지도 추정 폭을 사용한 표시 모형으로 현장 실측·실제 연석 경계가 아닙니다. 건물에는 층수 기반 추정 높이가 포함됩니다. 평지 모형이며 실제 통행 가능 판정은 하지 않습니다.</p>
-        <p>도로·건물 재질과 표시선은 표시용 예시이며 현장 외관·실제 차선 정보를 뜻하지 않습니다. 흰색 양쪽 경계선(폭 18cm)은 보정 도로를 포함한 현재 도로 면의 경계에서 선 중심을 20cm 안쪽에 둡니다(아주 좁은 도로는 폭의 1/4 이내). 교차로 내부와 구간 끝의 횡선은 제외하며, 안쪽으로 옮긴 뒤 이웃 도로에 들어가는 선도 잘라냅니다. 노란 중앙선(폭 18cm)은 유효한 표시 폭이 6m 이상인 도로에만 그립니다. 짧고 과대한 접속부와 폭이 다른 연속 도로의 끝단은 조건이 명확한 곳만 표시용으로 다듬습니다. 원본 GIS 폭·좌표와 통행 판정은 바꾸지 않으며, 선의 두께나 안쪽 간격을 실제 도로 폭에서 빼지 않습니다. 이 기준은 시각화용이며 법적 차선 설치 기준이나 통행 가능 판정이 아닙니다. 그림자는 표시하지 않습니다. 자료 색상 보기에서는 원본 도로 면과 GIS 선·높이 구분을 복원합니다.</p>
-        <p>GCTV가 도로 중앙선 위면 위치를 유지하고, 도로 위에서 벗어난 만큼만 중앙선으로 보정합니다. 도로 밖에서는 가까운 후보 중 큰 도로를 우선합니다. 비교 범위는 최근접 도로 경계와의 거리 차이 5m 이내·경계까지 15m 이내인 임시 기준이며, 해당 후보가 없으면 가장 가까운 도로 경계를 기준으로 선택합니다. 원본 GIS 좌표를 보존하며 모든 방향은 같은 보정 위치에서 봅니다. 선택 도로에 연결된 가지마다 방향을 만들고 교차부·건물 가림을 피하려고 추가 이동하지 않습니다. 높이는 문서 기준, 기울기는 사용자 조정, 화각은 임시값이며 실제 설치·시야 범위 검증은 아닙니다.</p>
-        <p>차종별 외곽으로 겹침을 막습니다. 스포티지는 미러 포함 임시 폭 2,100 mm를 사용합니다. 중형 펌프차는 소방청 원문 PDF 1쪽의 대표 제원, 경형 펌프차·소형사다리차는 제조 규격 상한을 사용한 배치 모형입니다. 소방차 모형은 미러를 제외하며 원문 전폭의 미러 포함 범위는 미확인입니다. 특정 소방서 차량의 실측 모델이 아닙니다. 차량은 정해진 제원을 쓰고 장애물은 그릴 때 정육면체 크기를 정하고, 선택 후 하늘색 모서리 점을 끌어 크기를 변경·취소·되돌릴 수 있고, 치수 직접 입력도 지원합니다. 시나리오 파일에는 확정 배치·가상 CCTV·날씨·시간대·화면 위치를 보관합니다. 사진과 API 토큰·분석 결과는 포함하지 않습니다.</p>
-        <p>소방차·일반차량·정육면체는 전체 외곽이 현재 표시된 도로면 안에 들어갈 때만 추가·이동·회전·상자 크기 변경을 할 수 있습니다. 도로가 없거나 폭·면을 확인할 수 없는 곳과 도로 사이 빈틈·면 안의 빈 공간에는 놓을 수 없습니다. 배치할 수 없는 후보는 빨간 반투명으로 표시하고 사유를 안내하며, 거부·취소 시 기존 배치는 유지합니다. 보기 모드 전환 후 객체가 도로 밖이 되면 전환을 거부하고 현재 화면·배치를 유지하며, 객체를 자동으로 옮기지 않습니다. 화면의 도로 모형을 기준으로 한 시험 제한이며 실제 통행 가능 판정이 아닙니다.</p>
-        </details>
-          </div>
-        </details>
-      </div>
+      <section id="virtual-camera-context" class="context-tools" aria-label="선택한 가상 CCTV 편집" hidden>
+      <section id="virtual-camera-tools" class="virtual-camera-tools" aria-label="가상 CCTV 설치와 편집">
+        <div class="section-title"><h2>가상 CCTV 편집</h2><button id="deselect-camera" type="button">선택 해제 · Esc</button></div>
+
+        <div class="virtual-camera-actions"><button id="virtual-camera-delete" type="button" class="danger" disabled>CCTV 삭제</button><button id="virtual-camera-cancel" type="button" hidden>취소</button></div>
+        <p id="virtual-camera-status" class="quiet" role="status" aria-live="polite">도로 위를 클릭해 설치한 뒤 초록 삼각형을 우클릭한 채 둘레로 끌어 회전하세요.</p>
+        <p class="quiet"><span id="virtual-camera-optics">기존 GCTV 설정을 준비하고 있습니다.</span><br>기존 GCTV와 같은 설정. 본체는 왼쪽으로 끌어 이동하며, 새로고침해도 설치를 유지합니다.</p>
+      </section>
+      </section>
       <div class="legacy-controls" hidden><label for="vehicle-model">추가할 일반차량</label><select id="vehicle-model" aria-describedby="asset-basis asset-source" disabled></select><button id="add" type="button" disabled>차량 생성·추가</button><button id="quick-add" type="button" disabled>도로 중심선에 1대 추가</button></div>
     </section>
     <section class="scene" aria-label="도로 건물 GCTV 차량 통합 3D 장면">
@@ -167,8 +200,10 @@
           <button id="toggle-sidebar" type="button" aria-expanded="true" aria-controls="cctv-sidebar" disabled>◀ CCTV 접기</button>
           <button id="toggle-top-panels" type="button" aria-expanded="true" aria-controls="page-header object-dock" disabled>▲ 상단 접기</button>
         </div>
+        <details id="view-settings" class="view-settings"><summary>보기 설정</summary><div class="view-settings-body">
         <div class="view-buttons"><button id="perspective" type="button" aria-pressed="true" disabled>입체</button><button id="top" type="button" aria-pressed="false" disabled>위에서</button><button id="all" type="button" disabled>전체 구간</button></div>
         <div class="appearance-controls"><button id="appearance-toggle" type="button" aria-pressed="true" aria-describedby="appearance-note" disabled>자료 색상 보기</button><span id="appearance-note" role="status">예시 재질 · 외관은 현장 미확인</span></div>
+        </div></details>
         <div class="legend" aria-label="장면 색상 안내"><span><i class="camera-key"></i>GCTV</span><span><i class="fire-engine-key"></i>소방차</span><span><i class="vehicle-key"></i>일반차량</span><span><i class="obstacle-key"></i>장애물</span><span id="fault-map-alert" class="fault-summary" role="status" hidden></span><span id="data-color-legend" hidden>건물 높이 · 청록: 대장 / 베이지: 추정</span></div>
       </div>
       <div id="viewport" tabindex="0" aria-label="차량을 선택해 움직일 수 있는 통합 3D 장면"><canvas id="weather-scene-overlay" class="weather-overlay" aria-hidden="true" hidden></canvas><div id="place-labels" aria-label="GIS 건물·장소 명칭"></div><div id="labels" aria-label="장면 위치 표식"></div></div>
@@ -222,6 +257,11 @@
           <p id="capture-status" class="quiet" role="status" aria-live="polite" tabindex="0">먼저 GCTV 지점을 선택하세요.</p>
         </section>
       </article>
+      <section id="automatic-capture-progress" class="automatic-capture-progress" aria-label="자동 촬영 진행" hidden>
+        <p id="automatic-capture-message" role="status" aria-live="polite"></p>
+        <div><button id="automatic-capture-retry" type="button" hidden>같은 사진 재시도</button><button id="automatic-capture-stop" type="button">중지 · Esc</button><button id="automatic-capture-export" type="button">결과 기록 저장</button><button id="automatic-capture-close" type="button" hidden>닫기</button></div>
+        <small>사진 등록 결과입니다. AI 분석·통행 판정은 포함하지 않습니다.</small>
+      </section>
       <div id="status" class="status" role="status" aria-live="polite" data-state="loading">자료를 확인하고 있습니다.</div>
       <div class="map-footer"><span>초록 삼각형 우클릭 드래그: 회전 · WASD·빈 곳 왼쪽 드래그: 화면 이동 · 확대 시 이동 속도 보정 · 시점 회전 0.5배</span><span id="facility-count"></span></div>
     </section>

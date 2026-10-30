@@ -6,7 +6,7 @@ import { deriveRoadDirections } from "./road-directions.js";
 import { TRIAL_OPTICS } from "./review-data.js";
 
 function harness() {
-  const resources = [];
+  const resources = [], cameras = [];
   class Vector3 {
     constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); }
     set(x, y, z) { Object.assign(this, { x, y, z }); return this; }
@@ -64,6 +64,7 @@ function harness() {
     setDirection(direction) { this.direction = direction; }
   }
   class Camera extends Group {
+    constructor() { super(); cameras.push(this); }
     updateProjectionMatrix() {}
     updateMatrixWorld() {}
     clone() {
@@ -87,7 +88,7 @@ function harness() {
   };
   const scene = new Group();
   return {
-    scene, resources, THREE,
+    scene, resources, cameras, THREE,
     create(cameras, roadSites) {
       return createCctvDisplay({ THREE, scene, renderer: {} }, { cameras, roadSites, previewElement: {} });
     },
@@ -113,6 +114,90 @@ function fixture(id = "gis-cctv-site-1", position = [120.25, -85.75], directionP
   const roadSite = { directions, evidence: { position_status: "REGISTERED_GIS_POSITION" } };
   return { camera, directions, roadSite, roadSites: new Map([[id, roadSite]]) };
 }
+
+const cameraState = (camera) => ({
+  position: camera.position.toArray(), up: camera.up.toArray(), target: camera.target?.slice(),
+  fov: camera.fov, aspect: camera.aspect, near: camera.near, far: camera.far,
+});
+const markerState = (h) => h.objects(() => true).map((object) => ({
+  object, visible: object.visible, position: object.position.toArray(), color: object.material?.color.value,
+}));
+
+test("direction capture works without selecting a preview and leaves its camera and scene markers untouched", () => {
+  const h = harness(), f = fixture();
+  const display = h.create([f.camera], f.roadSites);
+  const preview = h.cameras[0], before = cameraState(preview), markers = markerState(h);
+  const resources = h.resources.length;
+  for (const direction of f.directions) {
+    const capture = display.getCapture(f.camera.id, direction.id);
+    assert.equal(capture.siteId, f.camera.id);
+    assert.equal(capture.directionId, direction.id);
+    assert.equal(capture.config.heading_deg, direction.heading_deg);
+    assert.deepEqual(capture.camera.position.toArray(), capture.pose.position);
+    assert.deepEqual(capture.camera.up.toArray(), capture.pose.up);
+    assert.deepEqual(capture.camera.target, capture.pose.position.map((value, i) => value + capture.pose.forward[i]));
+    assert.equal(capture.camera.fov, capture.pose.vertical_fov_deg);
+    assert.equal(capture.camera.aspect, capture.config.aspect_ratio);
+    assert.equal(capture.camera.near, capture.pose.near);
+    assert.equal(capture.camera.far, capture.pose.far);
+    assert.notEqual(capture.camera, preview);
+    assert.equal(capture.settingsStatus, "TRIAL_NOT_FIELD_VERIFIED");
+    assert.throws(() => display.getSelectedCapture(), /먼저 선택/);
+  }
+  assert.deepEqual(cameraState(preview), before);
+  assert.deepEqual(markerState(h), markers);
+  assert.equal(h.resources.length, resources, "촬영 카메라 복제로 표식·프러스텀 자원을 새로 만들지 않는다");
+  display.dispose();
+});
+
+test("another direction uses its current optics while preserving selected preview and independent snapshots", () => {
+  const h = harness(), f = fixture();
+  const display = h.create([f.camera], f.roadSites);
+  const target = f.directions[2], { config } = display.select(f.camera.id, target.id);
+  Object.assign(config, { height_m: 7, tilt_deg: 35, horizontal_fov_deg: 75, preview_depth_m: 140 });
+  display.select(f.camera.id, f.directions[0].id);
+  display.setFrustumVisible(true);
+  const selected = display.getSelectedCapture(), before = cameraState(h.cameras[0]), markers = markerState(h);
+  const capture = display.getCapture(f.camera.id, target.id);
+  assert.equal(capture.config.height_m, 7);
+  assert.equal(capture.config.tilt_deg, 35);
+  assert.equal(capture.config.horizontal_fov_deg, 75);
+  assert.equal(capture.config.preview_depth_m, 140);
+  assert.deepEqual(capture.camera.position.toArray(), capture.pose.position);
+  assert.equal(capture.camera.fov, capture.pose.vertical_fov_deg);
+  assert.deepEqual(cameraState(h.cameras[0]), before);
+  assert.deepEqual(markerState(h), markers);
+  const current = display.getSelectedCapture();
+  assert.equal(current.directionId, selected.directionId);
+  assert.deepEqual(current.config, selected.config);
+  assert.deepEqual(cameraState(current.camera), cameraState(selected.camera));
+  capture.config.position[0] = 999;
+  capture.config.height_m = 999;
+  capture.pose.position[1] = 999;
+  capture.camera.position.x = 999;
+  const again = display.getCapture(f.camera.id, target.id);
+  assert.equal(again.config.height_m, 7);
+  assert.deepEqual(again.config.position, f.camera.position);
+  assert.equal(again.camera.position.x, f.camera.position[0]);
+  assert.equal(again.pose.position[1], 7);
+  display.dispose();
+});
+
+test("direction capture rejects absent or mismatched site IDs and cannot run after disposal", () => {
+  const h = harness(), f = fixture(), other = fixture("gis-cctv-site-2", [25, 10]);
+  const display = h.create([f.camera, other.camera], new Map([...f.roadSites, ...other.roadSites]));
+  display.select(f.camera.id, f.directions[0].id);
+  const before = cameraState(h.cameras[0]), markers = markerState(h);
+  for (const [siteId, directionId] of [
+    [f.camera.id, "missing"], ["missing", f.directions[0].id],
+    [other.camera.id, f.directions[0].id], [null, f.directions[0].id], [f.camera.id, undefined],
+  ]) assert.throws(() => display.getCapture(siteId, directionId), /없는 CCTV 가상 방향/);
+  assert.deepEqual(cameraState(h.cameras[0]), before);
+  assert.deepEqual(markerState(h), markers);
+  assert.equal(display.getSelectedCapture().directionId, f.directions[0].id);
+  display.dispose();
+  assert.throws(() => display.getCapture(f.camera.id, f.directions[0].id), /정리된 CCTV/);
+});
 
 test("capture selection is an independent trial snapshot and hides only the display's marker hierarchy", () => {
   const h = harness(), f = fixture();
