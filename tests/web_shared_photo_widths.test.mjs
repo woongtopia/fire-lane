@@ -553,3 +553,20 @@ test("촬영 요청의 API 없음·브라우저 저장 응답은 정적 사진 �
     assert.equal(store.get("r1").road.road_status,null);assert.equal(store.get("r1").connection,"unavailable");
   }
 });
+
+for(const reason of ["same_frame","frame_unchanged"]){
+  test(`${reason} 재사용 게시 뒤 현재 사진의 색과 경로 대기가 해제된다`,async t=>{
+    let response=page([status({ai_color:"green"})]);
+    const {store}=fixture(t,async()=>response);await store.start();
+    const photo={photoId:"new-photo",roadId:"r1",version:1};
+    const evaluate=()=>widthEdgePolicy(2.5,{photoStore:store,vehicleProfileId:vehicle.id})
+      ({seg_uid:"r1",width_min_m:4},{meters:10});
+    store.noteAnalysis({photo,analysis:{status:"queued"}});await store.refreshShared();
+    assert.equal(evaluate().cost,null);
+    store.noteAnalysis({photo,analysis:{status:"succeeded",result:{publication_status:"published",
+      publication_reason_code:reason,analysis_result_id:"reused-new"}}});
+    await store.refreshShared();assert.equal(evaluate().cost,null,"게시 ID가 일치하기 전에는 대기를 유지한다");
+    response=page([status({analysis_result_id:"reused-new",ai_color:"green"})]);await store.refreshShared();
+    assert.equal(evaluate().properties.demo_verdict,"clear");assert.equal(evaluate().cost,10);
+  });
+}

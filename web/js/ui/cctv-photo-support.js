@@ -417,7 +417,9 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   }
   const unsubscribeAnalysis=sharedApi?.subscribeAnalysis(({photo,analysis,requestSequence})=>{
     if(destroyed || captureScope)return;
-    const labels={queued:"AI 분석 대기",running:"AI 분석 중",succeeded:analysis.result?.publication_status==="history_only"
+    const labels={queued:"AI 분석 대기",running:"AI 분석 중",succeeded:analysis.result?.publication_reason_code==="same_frame"
+      ? "직전과 같은 사진이라 AI를 다시 실행하지 않고 이전 측정값을 사용했습니다"
+      : analysis.result?.publication_status==="history_only"
       ? "분석 완료 · 이전 입력의 결과로 현재 도로에는 게시되지 않았습니다"
       : ["estimated","succeeded"].includes(analysis.result?.status) ? "AI 분석 완료" : "AI 폭 산출 불가",
       failed:"AI 분석 실패 · 사진은 저장되어 있습니다",poll_failed:"분석 결과 확인 실패",poll_timeout:"분석 결과 확인 지연",not_requested:"AI 분석 미요청"};

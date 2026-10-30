@@ -10201,3 +10201,15 @@ PR #338 리뷰에서 첨부 사진이 SegFormer 단독 분할로 폭을 계산�
 `infra/dev-deploy/main.tf`의 신뢰 조건을 현재 저장소 고유 ID와 정확한 dev ref로 맞춘다. `StringEquals`·audience·기존 계정·최소 S3/SSM 권한은 유지하며 다른 저장소·브랜치까지 허용하지 않는다. v4 액션의 미지원 `allowed-account-ids` 입력은 제거하고 전송 전 기존 STS 계정 검사를 유지한다. 기존 Terraform state를 사용해 IAM 역할 1개 갱신만 계획·적용하며 EC2·볼륨을 생성·삭제하지 않는다. 실제 배포·DB 변경 절차·보존 확인은 이슈 #365와 EXP-20261029-01에 구분해 남긴다.
 
 근거 — [GitHub OIDC 공식 안내](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws#configuring-the-role-and-trust-policy). 강제자 — `tests/test_dev_deploy_iam.py`(정확한 고유 ID/dev 신뢰·와일드카드 거부), `tests/test_ec2_dev_workflow.py`(미지원 입력 제거·다른 계정의 전송 거부). 실제 원격 적용·배포 성공은 이 검사만으로 증명하지 않는다.
+
+## 381. 직전 사진이 다시 전달되면 AI를 다시 실행하지 않는다
+
+> 2026-10-29 · 사용자 요청 · 사진 분석(이가연) · PLAN #96 일부
+
+CCTV 사진은 일정 주기(예: 15초)로 들어온다. 다음 사진이 오류로 전달되지 않아 직전 사진이 새 사진으로 다시 등록되면, 기존 흐름은 같은 바이트를 새 사진으로 받아 AI 분석을 한 번 더 실행했다. 기존 `Idempotency-Key`·`client_run_id`는 같은 요청의 재전송만 막고, 사진 `sha256`은 저장만 했기 때문이다.
+
+분석 작업을 확보할 때 같은 도로·차량·설정에서 이 작업 바로 앞에 접수된 **같은 CCTV(camera_id)** 사진의 작업을 하나 찾는다. 그 작업이 성공했고 사진 ID는 다르지만 `sha256`이 같으면 AI를 실행하지 않고 그 결과의 차감 전 폭을 현재 설정으로 다시 판정해 기록한다. 실제 새 추론은 아니지만 새 사진과 지도 결과의 계보를 맞추기 위해 최신 입력이면 `publication_status=published`, `publication_reason_code=same_frame`으로 게시하고 도로 버전을 올린다. 먼저 접수된 작업이 이력으로만 끝났어도 최신 작업은 게시할 수 있다. 오래된 입력·수동 변경의 게시 방지는 기존 순번·버전 검사로 유지한다. 현재·후보 사진은 version=1이고 후보 도로·기준 폭이 일치해야 하며, 수정된 사진은 과거 분석 바이트를 증명할 수 없어 새로 분석한다. 직전 작업이 실패·진행 중이거나 바이트가 다르면 평소처럼 분석한다. 같은 사진 ID의 재분석 요청(사진창 'AI 다시 분석')은 의도한 재실행이므로 재사용하지 않는다. camera_id가 없는 사진도 재사용하지 않는다.
+
+API 요청·응답 형식과 DB 표는 바꾸지 않았다(`publication_reason_code`에 값 하나 추가). 감사 사건은 `outcome=reused reason=same_frame`이다. 기본 GIS 사진창(`web/js/ui/cctv-photo-support.js`)은 이 결과를 '이전 입력의 결과' 대신 '직전과 같은 사진이라 AI를 다시 실행하지 않고 이전 측정값을 사용했습니다'로 표시한다. 변화·비교 불가·실패를 분석 흐름에 연결하는 나머지 PLAN #96 범위와 `part/frame-change`의 `frame_monitor.py` 연결은 후속이다.
+
+강제자 — `tests/test_api_photo_analysis.py::test_resent_identical_photo_reuses_previous_result_without_ai`가 임시 PostgreSQL에서 같은 바이트 재등록 시 AI 1회·`same_frame`·새 사진 결과 게시·버전 증가, 같은 사진 ID 재분석과 다른 사진의 정상 게시를 검사한다. `tests/test_api_photo_analysis_recovery.py`가 재사용 조건(실패·진행 중·다른 바이트·같은 사진 ID 제외)을 검사한다.
