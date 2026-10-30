@@ -378,6 +378,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
 
   const management=sharedApi ? {
     getRoads:()=>S.DATA.segRaw || [],resolvePhotoSource:photo=>sharedApi.loadSource(photo),
+    loadSegmentation:photo=>sharedApi.fetchSegmentation(photo),
     getStorageNotice:sharedApi.storageNotice,
     reload:siteId=>loadSharedSite(siteId,{force:true}),
     analyze:photo=>{

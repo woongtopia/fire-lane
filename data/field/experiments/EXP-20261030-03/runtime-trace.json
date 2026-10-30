@@ -1,0 +1,11 @@
+[
+  {
+    "event": "inference_start",
+    "sha256": "7127401cac87111c920944939b214f943d4a8af792882181160ddbdc9e8d048a"
+  },
+  {
+    "event": "inference_end",
+    "status": "estimated",
+    "width_m": 4.968247279663592
+  }
+]

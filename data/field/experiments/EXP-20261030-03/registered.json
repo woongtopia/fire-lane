@@ -1,0 +1,39 @@
+{
+  "photo": {
+    "version": 1,
+    "road_segment_id": "DM-193325-283628-1GLE",
+    "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+    "source_kind": "simulation",
+    "label": "SegFormer API 연결 검증 · 기존 3D 촬영",
+    "captured_at": "2026-10-26T02:19:02.317000Z",
+    "captured_date": null,
+    "received_at": "2026-10-30T02:24:15.730315Z",
+    "updated_at": "2026-10-30T02:24:15.730315Z",
+    "media_type": "image/png",
+    "size_bytes": 2912530,
+    "sha256": "7127401cac87111c920944939b214f943d4a8af792882181160ddbdc9e8d048a",
+    "image_width": 1920,
+    "image_height": 1080,
+    "image_orientation": 1,
+    "reference_width_m": 6.77,
+    "masking_status": "not_required",
+    "privacy_review_ref": "existing-3d-input-local-check",
+    "storage_status": "available",
+    "retention_until": "2026-11-04T02:24:15.730315Z",
+    "source_photo_ref": null,
+    "scenario_id": "issue343-GCTV4-3_0001",
+    "scene_version": "7127401cac87111c920944939b214f943d4a8af792882181160ddbdc9e8d048a",
+    "photo_id": "photo-af6da0ab54144e3bae7a73498e739450",
+    "has_experiment_manifest": true,
+    "content_path": "/api/v1/photos/photo-af6da0ab54144e3bae7a73498e739450/content?version=1"
+  },
+  "job": {
+    "job_id": "job-dd064aa112ff45ceade1cc0d9a819ca6",
+    "client_run_id": "18712798-f403-402c-8a21-ab0ad9ac2488",
+    "photo_id": "photo-af6da0ab54144e3bae7a73498e739450",
+    "status": "queued",
+    "requested_at": "2026-10-30T02:24:15.844769Z",
+    "result": null,
+    "status_path": "/api/v1/analysis-jobs/job-dd064aa112ff45ceade1cc0d9a819ca6"
+  }
+}
