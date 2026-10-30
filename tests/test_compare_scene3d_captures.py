@@ -335,6 +335,68 @@ def test_appearance_revisions_are_reported_without_breaking_same_condition_check
     assert report["cases"]["after"]["appearance_revision"] == "weathered-road-v1"
 
 
+def roadside_wall() -> dict:
+    return {"revision": "roadside-walls-v1", "height_m": 10, "color": "#8b5a2b",
+            "thickness_m": 0, "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+            "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"}
+
+
+def set_roadside_wall(path: Path, walls) -> None:
+    document = json.loads(path.read_text())
+    document["metadata"]["scene"]["roadside_walls"] = walls
+    path.write_text(json.dumps(document))
+
+
+@pytest.mark.parametrize("walls", [None, roadside_wall()])
+def test_matching_wall_snapshots_and_legacy_absence_are_same_condition(tmp_path, walls):
+    before, after = capture(tmp_path, "before"), capture(tmp_path, "after")
+    if walls is not None:
+        set_roadside_wall(before, walls)
+    set_roadside_wall(after, walls)
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["conditions"] == {"status": "MATCH", "different_fields": []}
+    assert report["cases"]["before"]["conditions"]["roadside_walls"] == walls
+    assert report["reason"] == "PINNED_LOCAL_MODEL_MISSING_OR_INVALID"
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    (None, None), ("height_m", 9), ("color", "#654321"),
+    ("revision", "roadside-walls-v2"), ("future_detail", "changed"),
+])
+def test_changed_walls_stop_comparison_before_model_or_worker(tmp_path, monkeypatch, key, value):
+    before, after = capture(tmp_path, "before"), capture(tmp_path, "after")
+    walls = roadside_wall()
+    if key is not None:
+        set_roadside_wall(before, walls)
+        walls = {**walls, key: value}
+    set_roadside_wall(after, walls)
+    monkeypatch.setattr(comparison, "run_worker", lambda *_: pytest.fail("must not run"))
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda *_: pytest.fail("must not inspect model"))
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["status"] == "NOT_RUN"
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["roadside_walls"]}
+    assert report["reason"] == "CAMERA_SCENE_OR_PLACEMENTS_CHANGED"
+    assert report["width_accuracy"] is report["passability"] is None
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("height_m", 0), ("height_m", -1), ("height_m", True), ("height_m", float("inf")),
+    ("thickness_m", -0.2), ("thickness_m", 0.2), ("color", "brown"),
+    ("geometry", "UNKNOWN"), ("revision", ""), ("basis", None),
+])
+def test_invalid_wall_snapshots_are_not_treated_as_legacy_absence(key, value):
+    with pytest.raises(comparison.ComparisonError, match="INVALID_ROADSIDE_WALL_CONDITION"):
+        comparison.roadside_wall_condition({"roadside_walls": {**roadside_wall(), key: value}})
+
+
+@pytest.mark.parametrize("walls", [False, [], {}, {"height_m": 10}])
+def test_malformed_wall_snapshot_refuses_capture_loading(tmp_path, walls):
+    path = capture(tmp_path, "invalid-wall")
+    set_roadside_wall(path, walls)
+    with pytest.raises(comparison.ComparisonError, match="INVALID_ROADSIDE_WALL_CONDITION"):
+        comparison.load_capture(path)
+
+
 def weather_state(mode="rain", *, strength=0.6, phase_s=2) -> dict:
     """Synthetic weather snapshot; these visual values do not measure real precipitation."""
     return {"schema": "firelane.virtual-weather.v1", "revision": "synthetic-weather-v1",

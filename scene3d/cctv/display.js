@@ -144,16 +144,29 @@ export function createCctvDisplay({ THREE, scene, renderer }, { cameras, roadSit
     throw error;
   }
 
-  function updatePreviewCamera(config, pose = cameraGeometry(config)) {
-    previewCamera.fov = pose.vertical_fov_deg;
-    previewCamera.aspect = config.aspect_ratio;
-    previewCamera.near = pose.near;
-    previewCamera.far = pose.far;
-    previewCamera.position.set(...pose.position);
-    previewCamera.up.set(...pose.up);
-    previewCamera.lookAt(new THREE.Vector3(...pose.position).add(new THREE.Vector3(...pose.forward)));
-    previewCamera.updateProjectionMatrix();
-    previewCamera.updateMatrixWorld(true);
+  function updatePreviewCamera(config, pose = cameraGeometry(config), camera = previewCamera) {
+    camera.fov = pose.vertical_fov_deg;
+    camera.aspect = config.aspect_ratio;
+    camera.near = pose.near;
+    camera.far = pose.far;
+    camera.position.set(...pose.position);
+    camera.up.set(...pose.up);
+    camera.lookAt(new THREE.Vector3(...pose.position).add(new THREE.Vector3(...pose.forward)));
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+  }
+
+  // 자동 촬영은 미리보기 선택·표식·시야 보조선을 바꾸지 않고 같은 설정의 카메라만 복제한다.
+  function getCapture(siteId, directionId) {
+    if (disposed) throw new Error("정리된 CCTV 표시입니다.");
+    const setting = settings.get(directionId);
+    if (!setting || setting.siteId !== siteId) throw new Error(`없는 CCTV 가상 방향: ${directionId}`);
+    const { config, installation } = setting;
+    const snapshot = { ...config, position: config.position.slice() }, pose = cameraGeometry(snapshot);
+    const camera = previewCamera.clone();
+    updatePreviewCamera(snapshot, pose, camera);
+    return { siteId, directionId, config: snapshot, pose, camera, settingsStatus: "TRIAL_NOT_FIELD_VERIFIED",
+      ...(installation ? { installation: { ...installation } } : {}) };
   }
 
   function select(siteId, directionId) {
@@ -350,15 +363,11 @@ export function createCctvDisplay({ THREE, scene, renderer }, { cameras, roadSit
   }
 
   return {
-    select, render, addVirtualCamera, updateVirtualCamera, removeVirtualCamera, clearSelection, pickVirtualCamera,
+    select, render, getCapture, addVirtualCamera, updateVirtualCamera, removeVirtualCamera, clearSelection, pickVirtualCamera,
     getSelectedCapture() {
       if (disposed) throw new Error("정리된 CCTV 표시입니다.");
       if (selected === null) throw new Error("촬영할 CCTV 방향을 먼저 선택해 주세요.");
-      const { siteId, config, installation } = settings.get(selected);
-      const snapshot = { ...config, position: config.position.slice() };
-      return { siteId, directionId: selected, config: snapshot, pose: cameraGeometry(snapshot),
-        camera: previewCamera.clone(), settingsStatus: "TRIAL_NOT_FIELD_VERIFIED",
-        ...(installation ? { installation: { ...installation } } : {}) };
+      return getCapture(settings.get(selected).siteId, selected);
     },
     setFrustumVisible(value) {
       if (value && frustumDirty && selected !== null) select(settings.get(selected).siteId, selected);
