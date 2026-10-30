@@ -331,3 +331,14 @@ test("공유 사진 수동 판단은 인증한 동일 버전 바이트를 해시
   await api.fetchEvidence("https://example.test/dev/old.jpg",{cache:"no-store"});assert.equal(staticCalls.length,1);
   await assert.rejects(api.fetchEvidence("/api/v1/photos/photo-a/content"),/버전/);
 });
+
+test("저장된 분석 근거는 결과 ID로 GET만 하고 분석 작업을 만들지 않는다",async t=>{
+  const rig=fixture(t,async path=>({schema:path.endsWith("/measurement") ? "firelane.photo-width.v2" : "firelane.segmentation-preview.v1"}));
+  assert.equal((await rig.api.fetchAnalysisRecord("analysis-1","segmentation")).schema,"firelane.segmentation-preview.v1");
+  assert.equal((await rig.api.fetchAnalysisRecord("analysis/2","measurement")).schema,"firelane.photo-width.v2");
+  assert.deepEqual(rig.calls.map(call=>[call.path,call.method]),[
+    ["/analysis-results/analysis-1/segmentation",undefined],["/analysis-results/analysis%2F2/measurement",undefined]]);
+  await assert.rejects(rig.api.fetchAnalysisRecord("analysis-1","obstacles"),/근거 종류/);
+  await assert.rejects(rig.api.fetchAnalysisRecord("","segmentation"),/결과 ID/);
+  assert.equal(rig.calls.length,2);
+});

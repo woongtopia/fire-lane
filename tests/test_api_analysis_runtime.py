@@ -97,9 +97,12 @@ def test_estimate_uses_photo_bytes_gis_width_and_existing_validation(workers):
     result = analysis_runtime.analyze_photo(workers.data, 6.0, model_dir=model)
 
     command, request, options = workers.calls[0]
-    # The returned preview is the same checked record the width worker measured.
+    # The returned preview is the same checked record the width worker measured, and the
+    # measurement is the worker's own ROI·scan·bottleneck output, not a recomputation (§384).
     assert result == analysis_runtime.WidthEstimate("estimated", 3.0, 0.5,
-                                                    "Complete synthetic corridor", request["preview"])
+                                                    "Complete synthetic corridor", request["preview"],
+                                                    minimum_result(request))
+    assert result.measurement["schema"] == "firelane.photo-width.v2"
     assert result.preview["schema"] == "firelane.segmentation-preview.v1"
     assert workers.received == [workers.data] and workers.closed == 1
     assert workers.analyze_timeouts == [75]
@@ -118,6 +121,9 @@ def test_unavailable_width_stays_unavailable_without_a_passability_guess(workers
     assert workers.calls[0][1]["reference_width_m"] is None and workers.closed == 1
     # SegFormer finished, so its record stays available to explain the missing width.
     assert result.preview == workers.calls[0][1]["preview"]
+    # The width tool's own reason (no ROI line) is kept as the measurement record.
+    assert result.measurement == minimum_result(workers.calls[0][1])
+    assert result.measurement["bottleneck"] is None
 
 
 def test_runtime_failure_is_distinct_from_width_unavailable_and_closes_worker(workers):

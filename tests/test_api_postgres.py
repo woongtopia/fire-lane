@@ -134,7 +134,8 @@ def pg_database():
                                      "f6a7b8c9d0e1_create_scenario_tables.py",
                                      "a7b8c9d0e1f2_merge_analysis_and_scenario_heads.py",
                                      "7c2d91e4a6b8_add_analysis_segmentation_preview.py",
-                                     "bf8dfba43a6e_create_capture_request.py"):
+                                     "bf8dfba43a6e_create_capture_request.py",
+                                     "209d16c24e17_add_analysis_measurement_evidence.py"):
                             runpy.run_path(str(ROOT / "migrations" / "versions" / name))["upgrade"]()
             finally:
                 engine.dispose()

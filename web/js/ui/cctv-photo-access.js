@@ -44,6 +44,12 @@ export function createCctvPhotoAccess({
     result[name]=async(...args)=>{const {api}=await driver();return api[name](...args);};
   }
   return {...result,
+    // 저장된 분석 근거는 공통 API에만 있다. 브라우저 저장 모드는 이 조회를 하지 않는다.
+    async fetchAnalysisRecord(resultId,kind){
+      const {mode,api}=await driver();
+      if(mode!=="shared")throw new Error("저장된 분석 근거는 공통 API 연결에서만 조회합니다.");
+      return api.fetchAnalysisRecord(resultId,kind);
+    },
     async analyze(photo,options={}){
       const generation=analysisGeneration;
       options.signal?.throwIfAborted();

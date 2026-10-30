@@ -37,7 +37,7 @@ function selectionPhotoLabel(label){
   return direction ? text.slice(0,text.length-end[1].length)+direction : text;
 }
 
-export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad=()=>null,review=null,management=null,analysis=false,onPhotoChange=()=>{},onClose=()=>{}}={}){
+export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad=()=>null,review=null,management=null,analysis=false,sharedEvidence=null,onPhotoChange=()=>{},onClose=()=>{}}={}){
   let bySite = new Map(groups.filter(group => group?.siteId)
     .map(group => [group.siteId, group]));
   let allPhotos = [...bySite.values()].flatMap(group =>
@@ -620,13 +620,17 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       image.src = source;
     } else {
       refs.evidenceCaption.textContent = "사진 분석 근거를 확인하는 중입니다…";
-      renderPhotoEvidence(photo.url,source,analysisMode).then(result => {
+      // 공유(공통 API) 사진은 서버에 저장된 결과만 조회한다. 로컬 등록 사진은 기존 근거 API를 쓴다.
+      const shared = Boolean(photo.shared && sharedEvidence);
+      (shared ? sharedEvidence(photo,source,analysisMode) : renderPhotoEvidence(photo.url,source,analysisMode)).then(result => {
         if(destroyed || currentImage !== image) return;
         refs.evidenceCaption.textContent = result.caption;
-        image.src = result.url;
+        // 그릴 근거가 없으면(재분석 필요·DaCUP 미사용 등) 원본과 사유만 표시한다.
+        image.src = result.url || source;
       }).catch(error => {
         if(destroyed || currentImage !== image) return;
-        refs.evidenceCaption.textContent = `분석 표시 불가: ${error.message} · 원본을 표시합니다. 분석 완료 후 보기를 다시 선택하세요.`;
+        refs.evidenceCaption.textContent = shared ? `분석 표시 불가: ${error.message} · 원본을 표시합니다.`
+          : `분석 표시 불가: ${error.message} · 원본을 표시합니다. 분석 완료 후 보기를 다시 선택하세요.`;
         image.src = source;
       });
     }

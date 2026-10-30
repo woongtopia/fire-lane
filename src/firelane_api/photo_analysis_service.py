@@ -42,6 +42,7 @@ from firelane_api.storage import ObjectStorage, StorageUnavailable
 
 CONFIG_ID = "cfg-segformer-b0-corridor-v1"
 PREVIEW_SCHEMA = "firelane.segmentation-preview.v1"
+MEASUREMENT_SCHEMA = "firelane.photo-width.v2"
 MAX_OUTSTANDING_JOBS = 4
 MAX_ATTEMPTS = 3
 LEASE_SECONDS = 45
@@ -254,6 +255,17 @@ class PhotoAnalysisService:
             raise ApiError("not_found", "이 분석 결과에는 저장된 분석 그림이 없습니다.")
         return row[0]
 
+    def get_measurement(self, tx: ScopedTransaction, analysis_result_id: str) -> dict[str, Any]:
+        """Return the stored width-calculator record (ROI·측정선) of one result (DECISIONS §384)."""
+        row = tx.execute(sql.SQL("SELECT measurement_evidence FROM {} WHERE id = %s").format(
+            tx.table("analysis_result")), (analysis_result_id,)).fetchone()
+        if row is None:
+            raise ApiError("not_found", "분석 결과를 찾을 수 없습니다.")
+        if row[0] is None:
+            # Results from before this column, or a run that failed before the width tool finished.
+            raise ApiError("not_found", "이 분석 결과에는 저장된 측정 근거가 없습니다.")
+        return row[0]
+
     def _write(self, context: RequestContext, action: Callable[[ScopedTransaction], Any]) -> Any:
         with self._connection_factory() as connection:
             if connection.info.transaction_status != TransactionStatus.IDLE:
@@ -402,13 +414,18 @@ class PhotoAnalysisService:
             # Keep the SegFormer record behind this width, also when the ROI found no width,
             # so a screen can show why (DECISIONS §382). Every vehicle row gets the same value.
             preview = estimate.preview if failure is None and estimate is not None else None
+            # The width calculator's own ROI·scan·bottleneck record is kept the same way (§384).
+            measurement = estimate.measurement if failure is None and estimate is not None else None
             if reused is not None:
-                # Identical bytes reuse both the width and its existing SegFormer evidence.
-                source = tx.execute(sql.SQL("SELECT segmentation_preview FROM {} WHERE id = %s").format(
+                # Identical bytes reuse the width and its existing SegFormer·measurement evidence.
+                source = tx.execute(sql.SQL("""SELECT segmentation_preview, measurement_evidence
+                    FROM {} WHERE id = %s""").format(
                     tx.table("analysis_result")), (reused[0],)).fetchone()
-                preview = source[0] if source is not None else None
+                preview, measurement = source if source is not None else (None, None)
             preview = (preview if isinstance(preview, dict)
                        and preview.get("schema") == PREVIEW_SCHEMA else None)
+            measurement = (measurement if isinstance(measurement, dict)
+                           and measurement.get("schema") == MEASUREMENT_SCHEMA else None)
             # Same lock order as enqueue. Each vehicle publishes only if its own status row
             # is still at the version and newest input recorded when the job was accepted.
             for vehicle in sorted(inputs):
@@ -435,9 +452,9 @@ class PhotoAnalysisService:
                     publication_reason_code, raw_free_width_m, free_width_m,
                     vehicle_width_m, margin_m, color, passage_deduction_state,
                     vehicle_width_state, reason_code, reason_message, finished_at,
-                    road_status_version, segmentation_preview)
+                    road_status_version, segmentation_preview, measurement_evidence)
                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
-                        clock_timestamp(),%s,%s)""").format(tx.table("analysis_result")),
+                        clock_timestamp(),%s,%s,%s)""").format(tx.table("analysis_result")),
                     (result_id, job_id, photo_id, config_id, vehicle,
                      "succeeded" if succeeded else "failed", publication, publication_reason,
                      values["raw_free_width_m"] if values else None,
@@ -447,7 +464,8 @@ class PhotoAnalysisService:
                      values["color"] if values else None,
                      "applied" if succeeded else "unresolved",
                      "confirmed" if succeeded else "unresolved", reason, reason_message,
-                     status_version, Jsonb(preview) if preview is not None else None))
+                     status_version, Jsonb(preview) if preview is not None else None,
+                     Jsonb(measurement) if measurement is not None else None))
                 if published:
                     tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id=%s,
                         observation_state='current', version=%s,

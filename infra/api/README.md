@@ -165,6 +165,8 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 
 2026-10-29 도착지 촬영 요청(DECISIONS §383): `POST·GET·PUT /capture-requests`(09 §2.2)를 더한다. 7c2d91e4a6b8 다음 마이그레이션이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(bf8dfba43a6e)와 `tools/db_check_privileges.py`를 실행하고 API를 재빌드한다. CCTV 대장 검사는 사진 등록과 같은 `--photo-camera-catalog` 대장을 쓴다. 이 경로는 Compose 웹과 EC2 팀 화면으로 넘어가고 `tools/serve.py` 사진 API 중계로는 넘어가지 않는다.
 
+2026-10-30 측정 근거 조회(DECISIONS §384): 분석 결과에 폭 계산기 출력(ROI·측정선)을 함께 저장하고 `GET /analysis-results/{id}/measurement`로 돌려준다. bf8dfba43a6e 다음 마이그레이션 209d16c24e17이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(209d16c24e17)를 실행하고 API를 재빌드한다. 새 권한은 없다. 이전 결과에는 기록이 없어 404다. `/segmentation`·`/measurement` GET은 `tools/serve.py` 사진 API 중계도 허용한다.
+
 ## Catalog·경로 API의 DB 연결
 
 `src/firelane_api/navigation_db.py`가 PR #325의 실제 PostgreSQL 표와 파일 저장소를

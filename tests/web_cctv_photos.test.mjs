@@ -16,7 +16,7 @@ const groups = [{siteId:siteA,label:"합성 골목 입구",address:"검수용 �
   {filename:"south.jpg",label:"남쪽",capturedAt:null,url:"./assets/demo/cctv/south.jpg"},
 ]},{siteId:siteB,label:"합성 빈 지점",photos:[]}];
 
-function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=false,selectedIconUrl,getPhotoRoad,onPhotoChange,onClose,management,review,analysis=false}={}){
+function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=false,selectedIconUrl,getPhotoRoad,onPhotoChange,onClose,management,review,analysis=false,sharedEvidence=null}={}){
   const dom = new JSDOM('<!doctype html><body><button id="map-focus">지도</button><button id="map-other">다른 지도 도구</button></body>',{url});
   globalThis.document = dom.window.document;
   dom.window.HTMLDialogElement.prototype.showModal = () => assert.fail("사진창은 지도를 막는 모달로 열지 않는다");
@@ -29,7 +29,7 @@ function setup(t,{url="http://localhost:8000/demo.html",records=groups,native=fa
   const viewer = createCctvPhotoViewer({groups:records,selectedIconUrl,getPhotoRoad,onPhotoChange:onPhotoChange && ((group,photo) => {
     assert.equal(document.querySelector("dialog").open,true,"사진 변경 통지는 팝업이 열린 뒤 전달해 지도 배치에 크기를 사용할 수 있다");
     onPhotoChange(group,photo);
-  }),onClose,management,review,analysis});
+  }),onClose,management,review,analysis,sharedEvidence});
   viewer.init();
   const find = selector => document.querySelector(selector);
   const open = (id=siteA,spec="m-cctv") => viewer.open({spec:{id:spec},properties:{cctv_site_id:id}});
@@ -408,12 +408,35 @@ test("분석 보기의 같은 목록은 진행 중 근거 조회를 유지하고
   assert.equal(evidence.length,2,"원본 보기로 돌아가면 분석 근거를 조회하지 않는다");
 });
 
+test("simulation 공유 사진의 분석 보기는 저장 근거 조회기만 쓰고 사진을 바꾸면 늦은 결과를 버린다",async t=>{
+  const records=sharedPhotoRecords();
+  records[0].photos.push({...records[0].photos[0],photoId:"shared-south",label:"남쪽",url:"/api/photos/shared-south/content?version=1"});
+  t.mock.method(globalThis,"fetch",()=>assert.fail("공유 사진은 로컬 분석 서버를 부르지 않는다"));
+  const calls=[];
+  const ui=setup(t,{records,analysis:true,sharedEvidence:(photo,source,mode)=>new Promise(resolve=>calls.push({photo,source,mode,resolve})),
+    management:{onSave:async()=>({ok:true}),resolvePhotoSource:async photo=>({url:`blob:http://localhost:8000/${photo.photoId}`})}});
+  ui.open();await flushPhotoSource();
+  ui.find('[data-evidence="segformer"]').click();await flushPhotoSource();
+  assert.deepEqual(calls.map(call=>[call.photo.photoId,call.source,call.mode]),
+    [["shared-north","blob:http://localhost:8000/shared-north","segformer"]]);
+  // 결과가 오기 전에 다음 사진으로 바꾼다. 같은 보기로 새 사진의 저장 근거만 조회한다.
+  ui.find('[data-photo-step="1"]').click();await flushPhotoSource();
+  assert.deepEqual(calls.map(call=>call.photo.photoId),["shared-north","shared-south"]);
+  const image=ui.find(".cctv-photo-image");
+  calls[0].resolve({url:"data:image/png;base64,bm9ydGg=",caption:"북쪽 그림"});await flushPhotoSource();
+  assert.equal(ui.find(".cctv-photo-image"),image);
+  assert.notEqual(image.src,"data:image/png;base64,bm9ydGg=","이전 사진의 분석 그림을 겹쳐 그리지 않는다");
+  calls[1].resolve({url:null,caption:"재분석 필요 · 이 사진에 연결된 저장 분석 결과가 없습니다."});await flushPhotoSource();
+  assert.equal(image.src,"blob:http://localhost:8000/shared-south","그릴 근거가 없으면 원본을 표시한다");
+  assert.equal(ui.find(".photo-evidence-caption").textContent,"재분석 필요 · 이 사진에 연결된 저장 분석 결과가 없습니다.");
+});
+
 for(const dataset of [undefined,"real"]){
 test(`${dataset ?? "기본 현장"} 사진은 분석 탭 없이 원본을 표시하고 숨긴 탭으로 분석을 요청하지 않는다`,t=>{
   const records=structuredClone(groups);
   records[0].photos[0].dataset=dataset;
   t.mock.method(globalThis,"fetch",()=>assert.fail("real 사진에서 분석 그림을 요청하면 안 된다"));
-  const ui=setup(t,{records,analysis:true});
+  const ui=setup(t,{records,analysis:true,sharedEvidence:()=>assert.fail("real 사진에서 저장 분석 근거를 조회하면 안 된다")});
   assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true,"사진을 열기 전부터 관제 사진창 크기를 정한다");
   ui.open();
   assert.equal(ui.find("dialog").classList.contains("has-photo-tools"),true,"분석 탭을 숨겨도 관제 사진창 크기는 유지한다");

@@ -85,6 +85,7 @@
 | POST /analysis-jobs | 분석 작업 접수 | operator | 가연 |
 | GET /analysis-jobs/{job_id} | 작업 상태·결과 조회 | viewer | 가연 |
 | GET /analysis-results/{analysis_result_id}/segmentation | 결과 한 건의 SegFormer 분석 그림 자료 조회 | viewer | 재웅, 화면 표시 가연 |
+| GET /analysis-results/{analysis_result_id}/measurement | 결과 한 건의 폭 계산 근거(ROI·측정선) 조회 | viewer | 재웅, 화면 표시 가연 |
 | POST /capture-requests | 도착지 촬영 회차 접수(§2.2) | operator | 재웅, 호출 지혜 |
 | GET /capture-requests?executor_tab_id=… | 지정 3D 탭의 회차 목록 | viewer | 재웅, 호출 진욱 |
 | GET /capture-requests/{capture_request_id} | 회차의 진행·사진·결과 조회 | viewer | 재웅, 호출 지혜 |
@@ -433,6 +434,14 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 - real·simulation 모두 저장하고 조회한다. real에서 분석 그림을 숨기는 것은 화면이 정한다.
 - `X-Dataset-Id`의 데이터셋 안에서만 찾는다. 없는 결과는 404 `not_found`("분석 결과를 찾을 수 없습니다.")다. 결과는 있지만 기록이 없으면(이 기능 이전 결과, SegFormer·폭 계산 도구 실패나 의존성 없음 같은 실행 오류) 같은 404에 "이 분석 결과에는 저장된 분석 그림이 없습니다."를 준다.
 
+### 3.5a GET /analysis-results/{analysis_result_id}/measurement
+
+2026-10-30 구현(DECISIONS §384, dev·서버 반영 전). 결과 한 건의 폭을 계산한 폭 계산기(`tools/estimate_photo_width.mjs`) 출력을 그대로 돌려준다. 형식은 `src/contracts/photo_width.schema.json`의 `firelane.photo-width.v2`이며 원본(`source.sha256`·크기), GIS 기준 폭, `status`·`width_m`·`ratio`·`reason`, ROI 네 꼭짓점과 검사한 마스크 행(`scan`), 가장 좁은 줄의 기준선·남은 통로 선과 픽셀 길이(`bottleneck`)를 원본 픽셀 좌표로 담는다. 화면은 이 좌표를 그대로 그리며 폭이나 좌표를 다시 계산하지 않는다.
+
+- §3.5와 같은 실행에서 함께 저장하므로 저장·재사용·차량별 동일 기록·데이터셋 범위·404 규칙이 같다. 기록이 없으면 "이 분석 결과에는 저장된 측정 근거가 없습니다."다.
+- 폭을 산출하지 못한 결과는 `status=unavailable`·`reason`과 함께 `bottleneck`이 null이다. 화면은 측정선 없이 사유를 표시한다.
+- 현재 설정 `cfg-segformer-b0-corridor-v1`은 DaCUP을 폭 계산에 쓰지 않으므로 DaCUP 장애물 마스크 조회는 두지 않는다. DaCUP을 반영하려면 새 config_id로 발행한다(§3.1).
+
 ## 4. 현재 도로 상태와 경로 추천
 
 ### 4.1 GET /roads/status
@@ -686,3 +695,5 @@ S3 설정의 `profile_name` 필드는 필수이며 PC는 제한 역할 프로필
 2026-10-29 로컬 구현(DECISIONS §382): 분석 결과에 SegFormer 기록을 함께 저장하고 §3.5로 조회한다. 기존 요청·응답 형식은 그대로다. DB 추가 마이그레이션 7c2d91e4a6b8(`analysis_result.segmentation_preview` JSONB, 기존 차량 분석·시나리오 이력의 통합 a7b8c9d0e1f2 다음)을 API 재시작 전에 적용한다. 이전 결과는 채우지 않는다.
 
 2026-10-29 로컬 구현(DECISIONS §383): §2.2 도착지 촬영 요청 API 네 개를 더한다. 기존 사진·분석 API의 요청·응답은 그대로다. DB 추가 마이그레이션 bf8dfba43a6e(`capture_request` 표)를 7c2d91e4a6b8 다음에, API 재시작 전에 적용한다.
+
+2026-10-30 구현(DECISIONS §384): 분석 결과에 폭 계산 근거를 함께 저장하고 §3.5a로 조회한다. 기존 요청·응답 형식은 그대로다. DB 추가 마이그레이션 209d16c24e17(`analysis_result.measurement_evidence` JSONB)을 bf8dfba43a6e 다음에, API 재시작 전에 적용한다. 이전 결과는 채우지 않으며 화면은 재분석 필요로 표시한다.

@@ -109,6 +109,12 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
     if(destroyed || epoch!==generation)throw new DOMException("취소됨","AbortError");
     return new Response(blob);
   }
+  // 저장된 분석 근거(segmentation·measurement)를 결과 ID로 읽기만 한다. AI를 다시 실행하지 않는다.
+  async function fetchAnalysisRecord(resultId,kind){
+    if(typeof resultId!=="string" || !resultId || !["segmentation","measurement"].includes(kind))
+      throw new Error("분석 결과 ID와 근거 종류가 필요합니다.");
+    return call(`/analysis-results/${encodeURIComponent(resultId)}/${kind}`);
+  }
   function poll(photo,run,count=0){
     if(!currentRun(photo,run)) return;
     if(count>=maxPolls || now()-run.startedAt>=maxPollMs){clearPolling(run);notify(photo,{status:"poll_timeout",message:"분석 결과 확인이 지연되고 있습니다. 다시 확인해 주세요."},run);return;}
@@ -217,7 +223,7 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
     cancelAnalyses();saves.clear();saveKeys.clear();
     for(const url of urls) urlApi().revokeObjectURL(url);urls.clear();
   }
-  return {list,listAll:()=>list(),save,analyze,cancelAnalyses,loadSource,fetchEvidence,reset,
+  return {list,listAll:()=>list(),save,analyze,cancelAnalyses,loadSource,fetchEvidence,fetchAnalysisRecord,reset,
     session:()=>readSession(sessionStorage()),storage:sessionStorage,
     subscribeAnalysis(listener){listeners.add(listener);return()=>listeners.delete(listener);},
     destroy(){if(destroyed)return;destroyed=true;reset();listeners.clear();},

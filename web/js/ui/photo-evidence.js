@@ -29,6 +29,8 @@ export function decodeEvidence(payload,photoUrl,hash){
   return {decoded:d,blocked,observation:o};
 }
 
+const sha256Hex=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
+
 export async function renderPhotoEvidence(photoUrl,sourceUrl,mode){
   const options={cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(20000)};
   const list=await fetch("/api/road-widths",options);
@@ -40,8 +42,12 @@ export async function renderPhotoEvidence(photoUrl,sourceUrl,mode){
     fetch(`/api/road-widths/evidence/${encodeURIComponent(item.photo_id)}`,options),fetch(sourceUrl,options)]);
   if(!response.ok || !original.ok) throw new Error("사진 분석 근거를 불러오지 못했습니다.");
   const bytes=await original.arrayBuffer();
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
-  const {decoded:d,blocked,observation:o}=decodeEvidence(await response.json(),photoUrl,hash);
+  const {decoded:d,blocked,observation:o}=decodeEvidence(await response.json(),photoUrl,await sha256Hex(bytes));
+  return drawEvidence(bytes,d,blocked,o,mode);
+}
+
+// 계산에 쓴 마스크·좌표만 그린다. blocked(DaCUP)가 없으면 DaCUP 보기는 그리지 않는다.
+async function drawEvidence(bytes,d,blocked,o,mode){
   const bitmap=await createImageBitmap(new Blob([bytes]));
   try {
     if(bitmap.width!==d.source.width || bitmap.height!==d.source.height) throw new Error("원본 사진 방향·크기가 다릅니다.");
@@ -52,7 +58,8 @@ export async function renderPhotoEvidence(photoUrl,sourceUrl,mode){
     if(mode==="segformer" || mode==="dacup"){
       const overlay=document.createElement("canvas"); overlay.width=d.width; overlay.height=d.height;
       const oc=overlay.getContext("2d"), pixels=oc.createImageData(d.width,d.height);
-      for(let i=0;i<blocked.length;i++){
+      if(mode==="dacup" && !blocked) throw new Error("이 분석에는 DaCUP 마스크가 없습니다.");
+      for(let i=0;i<d.labels.length;i++){
         const color=mode==="segformer" ? CITYSCAPES_CLASSES[d.labels[i]].color : [255,50,100];
         pixels.data.set([...color,mode==="segformer" ? 130 : blocked[i] ? 180 : 0],i*4);
       }
@@ -88,4 +95,66 @@ export async function renderPhotoEvidence(photoUrl,sourceUrl,mode){
     } else throw new Error("지원하지 않는 보기입니다.");
     return {url:canvas.toDataURL("image/png"),caption};
   } finally {bitmap.close();}
+}
+
+/* 공통 API(simulation) 사진. 버튼은 저장된 결과를 조회만 하고 AI를 다시 실행하지 않는다(DECISIONS §384).
+   결과 ID는 촬영 회차 항목 → 이 화면에서 요청한 분석 → 도로의 현재 게시 결과 순서로 찾고,
+   저장된 기록의 원본 해시·크기가 이 사진과 같을 때만 그린다. */
+// 현재 공통 API 설정(cfg-segformer-b0-corridor-v1)은 DaCUP을 폭 계산에 쓰지 않는다. 설정이 바뀌면 이 문구도 바꾼다.
+export const SHARED_DACUP_CAPTION="DaCUP 미사용 · 공통 API 분석 설정(cfg-segformer-b0-corridor-v1)은 SegFormer만으로 폭을 계산합니다. 폭 계산에 쓰지 않은 장애물 마스크는 그리지 않습니다.";
+
+export function sharedResultTarget(photo,publishedResultId=null){
+  const item=photo?.captureItem;
+  if(item){
+    if(item.analysis_result_id) return {resultId:item.analysis_result_id};
+    return {reason:item.analysis_status==="pending" ? "AI 분석 대기 중입니다. 결과가 저장된 뒤 보기를 다시 선택하세요."
+      : `AI 분석 실패${item.reason_code ? `(${item.reason_code})` : ""} · 저장된 분석 결과가 없습니다.`};
+  }
+  const analysis=photo?.analysis;
+  if(analysis && analysis.photo_id===photo.photoId && analysis.is_current!==false){
+    if(analysis.result?.analysis_result_id) return {resultId:analysis.result.analysis_result_id};
+    if(["queued","running"].includes(analysis.status)) return {reason:"AI 분석 중입니다. 끝난 뒤 보기를 다시 선택하세요."};
+  }
+  if(publishedResultId) return {resultId:publishedResultId};
+  return {reason:"재분석 필요 · 이 사진에 연결된 저장 분석 결과가 없습니다."};
+}
+
+export async function renderSharedPhotoEvidence({photo,sourceUrl,mode,publishedResultId=null,fetchRecord}){
+  if(!photo?.shared || photo.dataset!=="simulation") throw new Error("분석 그림은 simulation 공유 사진에서만 표시합니다.");
+  if(mode==="dacup") return {url:null,caption:SHARED_DACUP_CAPTION};
+  if(mode!=="segformer" && mode!=="measurement") throw new Error("지원하지 않는 보기입니다.");
+  const target=sharedResultTarget(photo,publishedResultId);
+  if(!target.resultId) return {url:null,caption:target.reason};
+  const read=kind=>Promise.resolve().then(()=>fetchRecord(target.resultId,kind)).then(record=>({record}),error=>{
+    // 기록이 없는 과거 결과·실행 오류 결과는 404다. 임의 그림으로 채우지 않는다.
+    if(error?.status===404) return {missing:`재분석 필요 · ${error.message}`};
+    throw error;
+  });
+  const [bytes,preview,measurement]=await Promise.all([
+    fetch(sourceUrl,{cache:"no-store",signal:AbortSignal.timeout(20000)}).then(response=>{
+      if(!response.ok) throw new Error("원본 사진을 불러오지 못했습니다.");
+      return response.arrayBuffer();
+    }),
+    read("segmentation"),mode==="measurement" ? read("measurement") : null]);
+  const missing=preview.missing || measurement?.missing;
+  if(missing) return {url:null,caption:missing};
+  const d=decodeSegmentationPreview(preview.record), hash=await sha256Hex(bytes);
+  if(d.source.sha256!==hash){
+    const item=photo.captureItem;
+    return {url:null,caption:item?.analysis_status==="reused"
+      ? `이전 분석 재사용 · 분석 원본 사진 ${item.analysis_photo_id}의 결과라 이 사진 위에는 그리지 않습니다.`
+      : `재분석 필요 · 결과 ${target.resultId}는 다른 사진(원본 해시 불일치)의 분석이라 겹쳐 그리지 않습니다.`};
+  }
+  let o=null;
+  if(measurement){
+    o=measurement.record;
+    if(o?.schema!=="firelane.photo-width.v2" || o.source?.sha256!==hash
+      || o.source.width!==d.source.width || o.source.height!==d.source.height
+      || !["estimated","unavailable"].includes(o.status))
+      throw new Error("측정 근거가 이 사진·분할 결과와 맞지 않습니다.");
+    if(o.status==="estimated" && (!minimumEvidence(o) || o.scan.mask_y_end>=d.height))
+      throw new Error("측정선 근거가 유효하지 않습니다.");
+  }
+  const result=await drawEvidence(bytes,d,null,o,mode);
+  return {...result,caption:`${result.caption}\n결과 ${target.resultId}`};
 }

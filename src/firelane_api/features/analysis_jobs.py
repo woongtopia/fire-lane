@@ -73,3 +73,11 @@ def get_analysis_segmentation(request: Request, analysis_result_id: str) -> JSON
     service = _service(request)
     return JSONResponse(read_scoped(
         request, lambda tx: service.get_segmentation(tx, analysis_result_id)))
+
+
+@read_router.get("/analysis-results/{analysis_result_id}/measurement")
+def get_analysis_measurement(request: Request, analysis_result_id: str) -> JSONResponse:
+    """The ROI·측정선 record the width calculator produced for one result (DECISIONS §384)."""
+    service = _service(request)
+    return JSONResponse(read_scoped(
+        request, lambda tx: service.get_measurement(tx, analysis_result_id)))
