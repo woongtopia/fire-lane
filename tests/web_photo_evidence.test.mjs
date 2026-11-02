@@ -155,6 +155,12 @@ test("DaCUP 보기는 SegFormer + DaCUP 결과에 저장된 장애물 마스크�
     fetchRecord:recorder(other).fetchRecord}),/사진 해시 또는 마스크 좌표/);
 });
 
+test("다른 사진의 결과를 현재 사진의 DaCUP 미사용으로 설명하지 않는다",async()=>{
+  const other=recorder(sharedRecords("b".repeat(64)),{missing:["obstacles"]});
+  const dacup=await renderSharedPhotoEvidence({photo:sharedPhoto(),sourceUrl,mode:"dacup",publishedResultId:"newer",fetchRecord:other.fetchRecord});
+  assert.equal(dacup.url,null);assert.match(dacup.caption,/다른 사진/);assert.notEqual(dacup.caption,SHARED_DACUP_MISSING);
+});
+
 test("SegFormer만 쓴 결과의 DaCUP 보기와 real 사진은 그림을 만들지 않는다",async()=>{
   const segformerOnly=recorder(sharedRecords(),{missing:["obstacles"]});
   const dacup=await renderSharedPhotoEvidence({photo:sharedPhoto(),sourceUrl,mode:"dacup",publishedResultId:"r",fetchRecord:segformerOnly.fetchRecord});

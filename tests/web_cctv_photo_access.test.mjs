@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createCctvPhotoAccess} from "../web/js/ui/cctv-photo-access.js";
+import {apiFetch,readSession,SESSION_KEY} from "../web/js/api-client.js";
 
 function fakeApi(){
   let listener;
@@ -115,7 +116,23 @@ test("팀 사이트 로그인 모드는 첫 사진 요청 전에 세션 계정·
   assert.match(await access.storageNotice(),/가상 사진/);
 });
 
-test("로그인하지 않았으면 계정 없이 연결하고 요청이 401로 드러나게 둔다",async t=>{
+test("세션이 없으면 탭에 남은 옛 토큰을 지우고 다시 로그인할 때까지 사진을 요청하지 않는다",async t=>{
+  const storage=memoryStorage();
+  storage.setItem(SESSION_KEY,JSON.stringify({token:"synthetic-old-token",dataset:"real"}));
+  const access=createCctvPhotoAccess({storage,
+    fetchImpl:async path=>path==="/api/photo-mode" ? Response.json({mode:"shared",auth:"login"})
+      : Response.json({error:{code:"authentication_required",message:"x"}},{status:401}),
+    createShared:fakeApi});
+  t.after(()=>access.destroy());
+  assert.equal((await access.connection()).dataset,null);
+  assert.equal(readSession(storage),null);
+  let sent=0;
+  await assert.rejects(apiFetch("/photos",{storage,fetchImpl:async()=>{sent++;return Response.json({items:[]});}}),
+    error=>error.code==="authentication_required");
+  assert.equal(sent,0);
+});
+
+test("로그인하지 않았으면 계정 없이 연결한다",async t=>{
   const storage=memoryStorage();
   const access=createCctvPhotoAccess({storage,
     fetchImpl:async path=>path==="/api/photo-mode" ? Response.json({mode:"shared",auth:"login"})

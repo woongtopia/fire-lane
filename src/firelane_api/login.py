@@ -109,11 +109,14 @@ def _set_cookie(response: Response, session_id: str, max_age: int) -> None:
 async def _login_input(request: Request) -> tuple[object, object]:
     if not is_json_content_type(request.headers.get("content-type")):
         raise ApiError("unsupported_media_type", "본문은 Content-Type: application/json(UTF-8)으로 보내야 합니다.")
-    body = await request.body()
-    if len(body) > MAX_LOGIN_BODY_BYTES:
-        raise ApiError("payload_too_large", "로그인 요청이 너무 깁니다.")
+    # 인증 전 경로라 한도를 넘는 순간 멈춘다. 나눠 보낸 큰 본문을 메모리에 쌓지 않는다.
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_LOGIN_BODY_BYTES:
+            raise ApiError("payload_too_large", "로그인 요청이 너무 깁니다.")
     try:
-        data = parse_json_body(body)
+        data = parse_json_body(bytes(body))
     except (json.JSONDecodeError, NonFiniteJsonNumber):
         raise ApiError("malformed_request", "JSON 형식이 올바르지 않습니다.") from None
     if not isinstance(data, dict) or set(data) != {"login_id", "password"}:

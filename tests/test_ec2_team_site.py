@@ -71,6 +71,12 @@ def test_team_overlay_preserves_https_ports_certificates_and_other_services(tmp_
     assert missing.returncode != 0, "공개 호스트를 생략한 채 시작하면 안 된다"
 
 
+def test_login_form_never_puts_the_password_in_a_url_without_script():
+    # 스크립트가 막혀도 브라우저 기본 제출(GET)로 비밀번호가 주소·방문 기록에 남지 않게 한다.
+    page = (ROOT / "infra/web/team-login.html").read_text(encoding="utf-8")
+    assert '<form id="login-form" method="post">' in page
+
+
 def test_template_keeps_tls_api_limits_and_redacted_logs():
     assert set(re.findall(r"\$\{([A-Z_]+)\}", TEMPLATE)) == {"FIRELANE_PUBLIC_HOST"}
     assert "default 0;" in TEMPLATE and "if ($firelane_team_https_host = 0) { return 421; }" in TEMPLATE
