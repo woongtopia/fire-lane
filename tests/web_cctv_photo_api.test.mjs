@@ -259,7 +259,8 @@ test("배포 사진 가져오기는 같은 출처 원본을 새 multipart 사진
   t.after(()=>{api.destroy();globalThis.location=previous;});
   const result=await api.save(input({file:null,sourcePhotoUrl:"./photos/registered.jpg"}));
   assert.equal(result.ok,true);assert.equal(requests[0].url,"https://example.test/dev/photos/registered.jpg");
-  assert.equal(requests[0].options.credentials,"omit");assert.equal(calls[0].method,"POST");
+  assert.equal(requests[0].options.credentials,"same-origin","팀 사이트의 배포 사진은 로그인 쿠키가 있어야 읽힌다");
+  assert.equal(calls[0].method,"POST");
   assert.equal(calls[0].body.get("file").name,"registered.jpg");
   assert.equal(JSON.parse(calls[0].body.get("metadata")).expected_version,undefined);
   await assert.rejects(api.save(input({file:null,sourcePhotoUrl:"https://other.test/photo.jpg"})),/같은 사이트/);

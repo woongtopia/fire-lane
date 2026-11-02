@@ -212,7 +212,8 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
     const url=new URL(source,page);
     if(url.origin!==page.origin || !["http:","https:"].includes(url.protocol))
       throw new Error("같은 사이트의 기존 사진만 수정할 수 있습니다.");
-    const response=await fetchImpl(url.href,{credentials:"omit",cache:"no-store",signal:controller.signal});
+    // 위에서 같은 출처만 통과시켰다. 팀 사이트의 배포 사진은 로그인 쿠키가 있어야 읽힌다.
+    const response=await fetchImpl(url.href,{credentials:"same-origin",cache:"no-store",signal:controller.signal});
     if(!response.ok) throw new Error("기존 배포 사진을 불러오지 못했습니다.");
     const blob=await response.blob();
     if(!["image/jpeg","image/png","image/webp"].includes(blob.type)) throw new Error("가져올 사진 형식이 올바르지 않습니다.");
