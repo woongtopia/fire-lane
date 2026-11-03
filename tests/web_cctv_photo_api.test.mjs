@@ -259,7 +259,8 @@ test("배포 사진 가져오기는 같은 출처 원본을 새 multipart 사진
   t.after(()=>{api.destroy();globalThis.location=previous;});
   const result=await api.save(input({file:null,sourcePhotoUrl:"./photos/registered.jpg"}));
   assert.equal(result.ok,true);assert.equal(requests[0].url,"https://example.test/dev/photos/registered.jpg");
-  assert.equal(requests[0].options.credentials,"omit");assert.equal(calls[0].method,"POST");
+  assert.equal(requests[0].options.credentials,"same-origin","팀 사이트의 배포 사진은 로그인 쿠키가 있어야 읽힌다");
+  assert.equal(calls[0].method,"POST");
   assert.equal(calls[0].body.get("file").name,"registered.jpg");
   assert.equal(JSON.parse(calls[0].body.get("metadata")).expected_version,undefined);
   await assert.rejects(api.save(input({file:null,sourcePhotoUrl:"https://other.test/photo.jpg"})),/같은 사이트/);
@@ -332,6 +333,20 @@ test("공유 사진 수동 판단은 인증한 동일 버전 바이트를 해시
   await assert.rejects(api.fetchEvidence("/api/v1/photos/photo-a/content"),/버전/);
 });
 
+test("저장된 분석 근거는 결과 ID로 GET만 하고 분석 작업을 만들지 않는다",async t=>{
+  const rig=fixture(t,async path=>({schema:path.endsWith("/measurement") ? "firelane.photo-width.v2"
+    : path.endsWith("/obstacles") ? "firelane.obstacle-mask.v1" : "firelane.segmentation-preview.v1"}));
+  assert.equal((await rig.api.fetchAnalysisRecord("analysis-1","segmentation")).schema,"firelane.segmentation-preview.v1");
+  assert.equal((await rig.api.fetchAnalysisRecord("analysis/2","measurement")).schema,"firelane.photo-width.v2");
+  assert.equal((await rig.api.fetchAnalysisRecord("analysis-3","obstacles")).schema,"firelane.obstacle-mask.v1");
+  assert.deepEqual(rig.calls.map(call=>[call.path,call.method]),[
+    ["/analysis-results/analysis-1/segmentation",undefined],["/analysis-results/analysis%2F2/measurement",undefined],
+    ["/analysis-results/analysis-3/obstacles",undefined]]);
+  await assert.rejects(rig.api.fetchAnalysisRecord("analysis-1","photo"),/근거 종류/);
+  await assert.rejects(rig.api.fetchAnalysisRecord("","segmentation"),/결과 ID/);
+  assert.equal(rig.calls.length,3);
+});
+
 function segmentationRig(t,{analysis=null,captureItem=null,version=1,previewError=null}={}){
   const calls=[],preview={schema:"firelane.segmentation-preview.v1"};
   const photo={shared:true,dataset:"simulation",photoId:"photo-seg",version:1,roadId:"road-a",analysis,captureItem};
@@ -372,4 +387,31 @@ test("그림 없는 404는 원본 유지 안내로 전달하며 인증 오류는
   await assert.rejects(a.api.fetchSegmentation(a.photo),/저장된 SegFormer 그림이 없습니다/);
   const error=new ApiError({status:403,code:"forbidden",message:"권한 없음"});
   const b=segmentationRig(t,{previewError:error});await assert.rejects(b.api.fetchSegmentation(b.photo),e=>e===error);
+});
+
+test("공통 결과 조회는 현재 사진을 확인한 뒤 기존 게시 결과 캐시를 사용한다",async t=>{
+  const {api,photo,calls}=segmentationRig(t);
+  const resultId=await api.resolveAnalysisResult(photo,"cached-result");
+  assert.equal(resultId,"cached-result");
+  await api.fetchAnalysisRecord(resultId,"measurement");
+  await api.fetchAnalysisRecord(resultId,"obstacles");
+  assert.deepEqual(calls.map(c=>c.path),["/photos/photo-seg","/analysis-results/cached-result/measurement",
+    "/analysis-results/cached-result/obstacles"]);
+});
+
+test("모든 저장 근거 조회는 교체·진행 중·이전 분석을 게시 결과로 대체하지 않는다",async t=>{
+  for(const options of [{version:2},{captureItem:{analysis_status:"pending"}},
+    ...[{is_current:false},{version:2},{photo_id:"other"},{status:"running"},{status:"poll_timeout"},
+      {result:{analysis_result_id:"old",road_segment_id:"other"}},{result:null}]
+      .map(change=>({analysis:{photo_id:"photo-seg",version:1,status:"succeeded",result:{analysis_result_id:"old"},...change}}))]){
+    const {api,photo,calls}=segmentationRig(t,options);
+    await assert.rejects(api.resolveAnalysisResult(photo,"cached-result"));
+    assert.deepEqual(calls.map(c=>c.path),["/photos/photo-seg"],"메타데이터 확인 뒤 다른 결과를 찾지 않는다");
+  }
+});
+
+test("공통 결과 조회에서도 완료된 현재 분석이 촬영 회차보다 우선한다",async t=>{
+  const {api,photo}=segmentationRig(t,{analysis:{photo_id:"photo-seg",version:1,status:"succeeded",result:{analysis_result_id:"current"}},
+    captureItem:{analysis_status:"succeeded",analysis_result_id:"capture"}});
+  assert.equal(await api.resolveAnalysisResult(photo,"published"),"current");
 });

@@ -28,6 +28,7 @@ from firelane_api import audit
 from firelane_api.errors import REQUEST_ID_SCOPE_KEY, error_response, install_error_handlers
 from firelane_api.features import FEATURE_ROUTERS
 from firelane_api.health import HealthService, health_router
+from firelane_api.login import LoginSessions, session_router
 from firelane_api.routing import ApiRoute
 
 # FastAPI 자체 원격 측정을 모두 끈다.
@@ -140,11 +141,14 @@ def create_app(
     photo_max_pixels: int = 20_000_000,
     photo_camera_ids: frozenset[str] | None = None,
     feature_routers: Sequence[APIRouter] = FEATURE_ROUTERS,
+    login_sessions: LoginSessions | None = None,
 ) -> FastAPI:
     """인증 설정 없이 앱을 만들지 않는다. 시험도 명시적인 시험 토큰을 사용한다.
 
     object_storage(storage.ObjectStorage)가 없으면 파일 저장·조회는 503으로 닫힌다.
     read_executor(reads.PostgresReadExecutor)가 없으면 기능 조회는 503으로 닫힌다.
+    로그인 세션은 이 앱 프로세스의 메모리 표를 쓴다(login.py). 로그인 항목이 없는 토큰
+    설정에서는 로그인이 모두 401이고 Bearer 동작은 그대로다.
     """
     if token_registry is None or not callable(getattr(token_registry, "authenticate", None)):
         raise ValueError("token_registry must be configured before starting the API")
@@ -168,8 +172,10 @@ def create_app(
     app.state.photo_analysis_service = photo_analysis_service
     app.state.photo_max_pixels = photo_max_pixels
     app.state.photo_camera_ids = photo_camera_ids
+    app.state.login_sessions = login_sessions or LoginSessions()
     app.add_middleware(RequestContextMiddleware)
     app.include_router(health_router())
+    app.include_router(session_router())
     for router in feature_routers:
         _check_router(router)
         app.include_router(router)

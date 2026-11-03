@@ -75,12 +75,21 @@ export function validateCaptureRequest(value) {
 
 function aborted(signal) { if(signal?.aborted)throw new CaptureRequestError('aborted','촬영 요청 조회를 중지했습니다.'); }
 export function createCaptureRequestClient({apiBase,token,fetcher=fetch,timeoutMs=15000,retries=2,
-  delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}) {
-  const base=normalizeAnalysisApiBase(apiBase);
-  if(typeof token!=='string' || !/^[\x21-\x7e]{1,8192}$/.test(token)
-    || typeof fetcher!=='function' || typeof delay!=='function' || !Number.isFinite(timeoutMs) || timeoutMs<=0
-    || !Number.isInteger(retries) || retries<0 || retries>3)throw new Error('촬영 요청 연결 설정과 토큰을 확인해 주세요.');
-  let secret=token,disposed=false;
+  delay=ms=>new Promise(resolve=>setTimeout(resolve,ms)),pageUrl=globalThis.location?.href}={}) {
+  const base=normalizeAnalysisApiBase(apiBase,pageUrl);
+  const session=token===undefined || token===null || token==='';
+  if(session) {
+    let pageOrigin=null;
+    try {pageOrigin=new URL(pageUrl).origin;} catch {pageOrigin=null;}
+    if(new URL(base).origin!==pageOrigin) {
+      throw new Error('다른 주소의 API는 로그인 세션을 쓸 수 없습니다. 현재 화면과 같은 주소의 /api/v1을 사용해 주세요.');
+    }
+  } else if(typeof token!=='string' || !/^[\x21-\x7e]{1,8192}$/.test(token)) {
+    throw new Error('공백 없는 API 인증 토큰을 입력해 주세요.');
+  }
+  if(typeof fetcher!=='function' || typeof delay!=='function' || !Number.isFinite(timeoutMs) || timeoutMs<=0
+    || !Number.isInteger(retries) || retries<0 || retries>3)throw new Error('촬영 요청 연결 설정을 확인해 주세요.');
+  let secret=session?'':token,disposed=false;
   const controllers=new Set();
   async function exchange(path,{method='GET',body,idempotencyKey,signal}={}) {
     if(disposed)throw new CaptureRequestError('disposed','촬영 요청 연결이 종료됐습니다.');
@@ -99,13 +108,14 @@ export function createCaptureRequestClient({apiBase,token,fetcher=fetch,timeoutM
       let failure;
       try {
         const response=await Promise.race([fetcher(`${base}${path}`,{method,body:serialized,signal:controller.signal,
-          credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
-          headers:{Authorization:`Bearer ${secret}`,'X-Dataset-Id':'simulation',
+          credentials:session?'same-origin':'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',
+          headers:{...(session?{}:{Authorization:`Bearer ${secret}`}),'X-Dataset-Id':'simulation',
             ...(serialized===undefined?{}:{'Content-Type':'application/json','Idempotency-Key':idempotencyKey})}}),abortedRequest]);
         aborted(signal);
         if(disposed)throw new CaptureRequestError('disposed','촬영 요청 연결이 종료됐습니다.');
         if(response.status!==200) {
-          const messages={401:'API 토큰이 없거나 만료됐습니다.',403:'simulation 촬영 요청을 처리할 권한이 없습니다.',
+          const messages={401:session?'로그인이 필요합니다. 팀 사이트에 다시 로그인한 뒤 같은 요청을 재시도해 주세요.'
+            :'API 토큰이 없거나 만료됐습니다.',403:'simulation 촬영 요청을 처리할 권한이 없습니다.',
             404:'촬영 요청 API 또는 회차를 찾지 못했습니다.',409:'촬영 요청의 상태가 바뀌었습니다.',
             422:'촬영 요청의 방향·사진·분석 정보가 서버 규약과 맞지 않습니다.'};
           failure=new CaptureRequestError(response.status===409?'version_conflict':'http_error',

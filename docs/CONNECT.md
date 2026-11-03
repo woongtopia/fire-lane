@@ -16,13 +16,20 @@
 | 공통 API 직접 호출(로컬) | `http://127.0.0.1:8001` | Compose `api`. `python -m firelane_api`로 직접 띄워도 같은 포트 |
 | PostgreSQL(로컬) | `127.0.0.1:15432` | Compose `db`. 계정·권한은 [API 실행 안내](../infra/api/README.md#공통-api를-로컬-docker에서-실행) |
 | 로컬 사진 분석·3D 촬영 저장 | `http://127.0.0.1:8000` 기본, 시연은 `--scene3d 8011` | `tools/serve.py`. `/api/local-segmentation`·`/api/road-widths`는 같은 PC용 개발 경로이며 공통 API가 아니다. 촬영 저장은 nginx `/api/scene3d/`가 여기로 넘긴다 |
-| EC2 시험 서버(HTTPS) | `https://<재웅이 전달한 이름>/api/v1` | 2026-10-26부터 학교·집에서 SSH 터널 없이 쓴다. 헤더는 §2와 같다(`Authorization: Bearer <본인 토큰>`, `X-Dataset-Id`). 주소·공인 IP·SSH 키는 저장소·채팅에 붙이지 않는다. 발급·갱신은 [API 안내의 HTTPS 절](../infra/api/README.md#팀원-https-api-주소ec2), 결정은 DECISIONS §368. GIS·3D 화면은 각자 PC의 Compose 웹을 `infra/web/compose.remote-api.yml`로 띄워 `http://127.0.0.1:8080`에서 쓰고, 그 웹이 `/api/v1`을 이 주소로 넘긴다([덧판 절](../infra/api/README.md#팀원-pc에서-ec2-api로-화면-연결web-프록시-덧판), DECISIONS §370) |
+| 공통 API(팀 HTTPS) | `https://<재웅이 전달한 이름>/api/v1` | 2026-10-26에 추가한 HTTPS 연결 방식을 아래 신규 팀 서버에서도 이어 사용한다. 헤더는 §2와 같다(`Authorization: Bearer <본인 토큰>`, `X-Dataset-Id`). 주소·공인 IP·SSH 키는 저장소·채팅에 붙이지 않는다. 발급·갱신은 [API 안내의 HTTPS 절](../infra/api/README.md#팀원-https-api-주소ec2), 결정은 DECISIONS §368 |
+| 팀 EC2(HTTPS) | Git 제외 `.secrets/ec2-team-site.json`의 주소 | 2026-10-27 신규 EC2 복구·배포. GIS `/`·3D `/scene3d/integrated/`·API 점검 `/api-check.html`은 팀 화면 로그인, `/api/v1`은 개인 Bearer 인증을 쓴다. 2026-10-30 코드(서버 미반영)부터는 `/login.html`의 팀 로그인 한 번으로 화면과 `/api/v1`을 함께 쓰고 Bearer도 그대로 받는다(DECISIONS §399). 접속값은 저장소·채팅에 붙이지 않는다. [팀 화면 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면), DECISIONS §398 |
 
 공통 API 경로 접두사는 `/api/v1`이다. 화면 코드는 `web/js/api-client.js`의 `apiFetch("/roads/status", {query})`처럼 접두사 없이 부른다.
 
+2026-10-27 최초 조회 당시에는 기존 EC2 주소를 사용할 수 없었다. CloudTrail에서 기존 인스턴스의 2026-10-26 14:25:12 KST 종료·삭제 성공을 확인했고 당시 EC2·기존 EBS·스냅샷은 조회되지 않았다. PC의 `FireLane/backups/ec2-retirement-20261026` 백업은 격리 PostgreSQL 18.6에서 31개 테이블·7,463행의 불일치 0건을 확인했다. 이후 사용자 승인으로 신규 EC2에 DB·기존 S3 객체 4개를 복원하고 `c126797e`의 팀 HTTPS 화면을 배포했다. 화면·API 외부 조회는 확인했지만 최종 장애물 전후 분석·우회와 브라우저 조작·렌더링은 미검증이며 #342 전체 완료로 보지 않는다.
+
 ## 2. 토큰과 헤더
 
-토큰은 `tools/api_tokens.py`로 각자 발급받고 원문은 `.secrets/clients/<토큰 ID>.token`에만 둔다. `.secrets/`는 Git에서 제외된다. 원문을 채팅·DM·이슈·로그·화면에 붙이지 않는다. 화면에서는 토큰 입력 폼이 탭의 sessionStorage에만 보관한다.
+2026-10-27 팀 화면 배포: 외부 HTTPS에서 팀 로그인 후 GIS·3D·API 점검 화면의 HTTP 200을 확인했다. 화면 로그인과 개인 API Bearer 토큰은 별개이며 GIS·3D의 데이터셋을 `simulation`, 차량을 `vehicle-midsize-pumper-team-v1`로 맞춘다. 기존 팀원 4명의 토큰은 유지하며 멘토는 `simulation` 조회 전용 viewer라 사진 등록·분석 권한이 없다. EC2 3D는 브라우저 촬영 후 기존 공통 API로 등록하고 PC 촬영 저장 API는 사용하지 않는다. 접속 안내는 Git 제외 `.secrets/ec2-team-site.json`, 배포 절차는 [팀 화면 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면)를 따른다. `127.0.0.1`은 다른 사람에게 보낼 공유 주소가 아니다.
+
+토큰은 `tools/api_tokens.py`로 각자 발급받고 원문은 `.secrets/clients/<토큰 ID>.token`에만 둔다. `.secrets/`는 Git에서 제외된다. 원문을 채팅·DM·이슈·로그·화면에 붙이지 않는다. 기존 GIS 토큰 입력 방식은 탭의 sessionStorage에만 보관하며, 팀 로그인 화면과 현재 3D 화면에는 별도 토큰 입력칸이 없다.
+
+팀 로그인(2026-10-30 코드, DECISIONS §399): 팀 사이트의 화면 코드는 토큰 대신 같은 출처의 HttpOnly 세션 쿠키로 `/api/v1`을 부른다. `Authorization`을 붙이지 않고 `X-Dataset-Id`·`Idempotency-Key` 규칙은 같다. `web/js/api-client.js`의 `apiFetch`가 `/api/photo-mode`의 `auth:"login"`에 따라 자동으로 고르므로 기능 코드는 바꾸지 않는다. 3D의 사진 분석·시나리오 저장/불러오기·자동 촬영도 로그인 세션을 사용한다. 3D API 주소칸은 남기고 같은 주소의 `/api/v1`을 사용하며, 세션이 끝나면 다시 로그인한 뒤 같은 요청을 재시도한다. 로그인 아이디는 `tools/api_tokens.py set-login`으로 기존 토큰에 연결한다([팀 화면 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면)). 다른 출처의 화면(예: 로컬 8011 3D)에서 쿠키로 EC2 API를 부르지 않는다. API 직접 호출의 Bearer 인증은 유지한다.
 
 ```powershell
 # 처음 한 번은 --create 를 붙인다. 만료시각(UTC)은 반드시 적는다.
@@ -67,6 +74,10 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | 실행 추적 `client_run_id` | 화면이 만드는 UUID | 09 §7.1. 사진 등록부터 경로 표시까지 같은 값을 유지 |
 | 재전송 키 `Idempotency-Key` | 화면이 만드는 UUID, 요청마다 하나 | 09 §1 |
 
+S3 보관 용도(2026-10-27): 사용자 선택에 따라 기존 현장 사진 7장과 CCTV·도로 대응 기록을 `service/real/`에, 분리 시작 시점의 3D 사진·촬영 기록 618개를 `experiments/simulation/`에 복사 보관했다. 현장/가상을 뜻하는 `real/simulation`과 실제 사용/실험을 뜻하는 `service/experiments`는 구분한다. 최종 발표에 채택할 3D 사진은 나중에 선별한다.
+
+이번 작업은 보관용 분류다. 기존 API의 객체·DB 키·IAM·자동 저장 경로는 유지했고, 기존 참조 객체 618개도 보존했다. API 신규 저장은 여전히 `real/...`·`simulation/...`을 사용하므로 폴더 분리가 GIS 조회나 분석 결과 게시를 격리하지는 않는다. 상세 범위는 [팀 배포 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면)를 따른다.
+
 ## 4. 공통 API 현황
 
 2026-10-26 확인: 문서·CI PR #341(514da8f)와 사진 API 통합 PR #352(994a830)는 dev에 병합됐다. #328의 분석 작업도 #352를 통해 반영됐다. 남은 GIS·3D 연결과 첫 전체 실행은 [이슈 #342](https://github.com/woongtopia/fire-lane/issues/342)에서 확인하며 서버 병합을 전체 실행 성공으로 보지 않는다.
@@ -83,13 +94,15 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | `POST /route-queries` → 202 · `GET /route-queries/{id}` | 있음. 저장소 독립 경로 계산까지 로컬 DB에서 확인(DECISIONS §336) | 지혜 | 화면 |
 | `POST /photos` · `GET /photos?camera_id=` · `GET /photos/{id}` · `GET /photos/{id}/content` · `PUT /photos/{id}` | dev 반영(#352, DECISIONS §346). #335 구현 기반에 3D simulation 입력을 더함. **3D 사진은 camera_id(GIS cctv_site_id)·scenario_id·scene_version·experiment_manifest 필수**, 데이터셋은 source_kind와 일치 | 재웅(뼈대) · 가연(분석 쪽) · 지혜(조회 쪽) | 3D(등록), 화면(CCTV별 조회) |
 | `POST /analysis-jobs` · `GET /analysis-jobs/{id}` | dev 반영(#352에 #328 구현 통합). 결과는 `GET /roads/status`에 게시. #335의 `/photos/{id}/analyze`·`/photo-road-widths`는 쓰지 않는다 | 가연(통합 분석·건너뛴 등록 검사 확인) | 3D(이미 호출), 화면(PR #335의 공통 API 연결) |
-| `POST /scenarios` · `GET /scenarios` · `GET /scenarios/{id}/content` · `GET /scenarios/{id}/thumbnail` | 2026-10-29 part/3d에 장면 저장·미리보기 보관함 구현. simulation만 허용하며 공통 토큰·멱등 키 사용. `f6a7b8c9d0e1`을 포함한 현재 최종 head `bf8dfba43a6e`의 운영 DB 적용·팀 서버 배포 검토 필요(적용 순서는 infra/api/README). GIS 시나리오 선택·가상 CCTV 등록·일괄 촬영·삭제는 별도 | 진욱(장면 저장·화면) · 재웅(공통 서버·DB 적용 검토) | 3D |
-| `GET /analysis-results/{analysis_result_id}/segmentation` | 로컬 구현(DECISIONS §382·§383-1). 차량 분석·시나리오 이력 통합 a7b8c9d0e1f2 → 그림 저장 7c2d91e4a6b8 순서이며 dev·서버 반영 전. 결과 ID는 `GET /roads/status`의 `analysis_result_id` 또는 작업 조회의 `result.analysis_result_id`. 응답은 `firelane.segmentation-preview.v1` 그대로라 `web/js/segmentation-preview.js`로 푼다. real·simulation 모두 저장하며 real에서 숨기는 것은 화면 몫 | 재웅 | 화면(simulation 표시 가연, real 숨김 지혜) |
+| `POST /scenarios` · `GET /scenarios` · `GET /scenarios/{id}/content` · `GET /scenarios/{id}/thumbnail` | 2026-10-29 part/3d에 장면 저장·미리보기 보관함 구현. simulation만 허용하며 공통 토큰·멱등 키 사용. 2026-10-30 `f6a7b8c9d0e1`을 포함한 DB head `bf8dfba43a6e`와 dev `2dd8a514`를 EC2에 반영했다(검증 범위는 MASTER §12-8). GIS 시나리오 선택·가상 CCTV 등록·일괄 촬영·삭제는 별도 | 진욱(장면 저장·화면) · 재웅(공통 서버·DB 적용 검토) | 3D |
+| `GET /analysis-results/{analysis_result_id}/segmentation` | 구현(DECISIONS §382·§383-1). 차량 분석·시나리오 이력 통합 a7b8c9d0e1f2 → 그림 저장 7c2d91e4a6b8 순서이며 2026-10-30 dev `2dd8a514`와 함께 EC2에 반영했다. 결과 ID는 `GET /roads/status`의 `analysis_result_id` 또는 작업 조회의 `result.analysis_result_id`. 응답은 `firelane.segmentation-preview.v1` 그대로라 `web/js/segmentation-preview.js`로 푼다. real·simulation 모두 저장하며 real에서 숨기는 것은 화면 몫 | 재웅 | 화면(simulation 표시 가연, real 숨김 지혜) |
+| `GET /analysis-results/{analysis_result_id}/measurement` | 구현(DECISIONS §395, 09 §3.5a). 촬영 요청 bf8dfba43a6e → 측정 근거 209d16c24e17 순서이며 dev·서버 반영 전. 폭 계산기 출력 `firelane.photo-width.v2`(ROI·scan·bottleneck, 원본 픽셀 좌표) 그대로다. 화면은 다시 계산하지 않고 그린다. simulation 사진창은 촬영 항목 → 이 화면의 분석 작업 → `roads/status` 순서로 결과 ID를 찾고, 원본 해시·크기가 같을 때만 그린다. 기록 없는 과거 결과는 404이며 화면은 재분석 필요로 표시한다. 로컬 `serve.py` 중계도 이 조회 GET만 허용한다 | 재웅 | 화면(simulation 표시 가연, real 숨김 지혜) |
+| `GET /analysis-results/{analysis_result_id}/obstacles` · 설정 `cfg-segformer-dacup-corridor-v1` | 구현(DECISIONS §396, 09 §3.5b). 측정 근거 209d16c24e17 → DaCUP 설정 b250c46c0794 순서이며 dev·서버 반영 전. 새 설정 작업만 DaCUP을 실행해 폭에서 장애물을 빼고 마스크를 저장한다. 기본 설정은 서버에 DaCUP 실행 자료를 넣을 때까지 `cfg-segformer-b0-corridor-v1`이다 | 재웅 | 화면 DaCUP 보기(가연·지혜), DaCUP 자료(가연) |
 | `PUT /control-sessions/{id}/selection` | 명세만. 발표까지 범위 밖(#262 종료) | 없음 | 없음 |
 | `POST /roads/{id}/manual-judgments` | 명세만. 발표까지는 탭 임시 판단·선택 사유 기록(#344), 서버 판단 저장은 후속 | 지혜 | 화면 |
 | `POST /client-events` | 명세만. 발표까지 범위 밖(#264 종료) | 없음 | 없음 |
 | `POST /api/scene3d/capture-requests` → 201 · `GET …?status=pending` · `PATCH …/{id}` | 있음(`tools/serve.py --scene3d`, #347 재웅 몫, 메모리 저장). GIS가 `{camera_id, road_segment_id, requested_by, client_run_id}`를 넣으면 3D가 목록을 보고 찍은 뒤 `{status:"done", photo_path}`로 보고. 30초 안에 보고가 없으면 `expired`. 공통 API(/api/v1)가 아니라 이 PC의 serve.py 주소이며 로컬 선택 구성의 nginx가 8080에서 8011로 넘긴다 | 재웅 | 지혜(넣기), 진욱(보기·완료) |
-| `POST /api/v1/capture-requests` · `GET` 목록/단건 · `PUT …/{id}` | 로컬 구현(DECISIONS §383, 09 §2.2). 그림 저장 7c2d91e4a6b8 → 촬영 요청 bf8dfba43a6e 순서이며 dev·서버 반영 전. simulation 도착지의 대상 CCTV 한 회차를 접수하고 지정 3D 탭이 방향별 촬영·등록·분석을 보고한다. Compose 웹 8080과 EC2 팀 화면에서 쓰며 `tools/serve.py` 사진 API 중계로는 지나가지 않는다 | 재웅(서버 접점) | 지혜(접수·소비·취소), 진욱(촬영·보고), 가연(비교·재사용) |
+| `POST /api/v1/capture-requests` · `GET` 목록/단건 · `PUT …/{id}` | 구현(DECISIONS §383, 09 §2.2). 그림 저장 7c2d91e4a6b8 → 촬영 요청 bf8dfba43a6e 순서이며 2026-10-30 dev `2dd8a514`와 함께 EC2에 반영했다. 실제 GIS·3D 전체 연결 검수는 별도다. simulation 도착지의 대상 CCTV 한 회차를 접수하고 지정 3D 탭이 방향별 촬영·등록·분석을 보고한다. Compose 웹 8080과 EC2 팀 화면에서 쓰며 `tools/serve.py` 사진 API 중계로는 지나가지 않는다 | 재웅(서버 접점) | 지혜(접수·소비·취소), 진욱(촬영·보고), 가연(비교·재사용) |
 
 2026-10-26 3D_TEST의 3D 클라이언트는 촬영 시 카메라 자료의 `source_properties.cctv_site_id`를 조건 JSON의 `camera.cctv_site_id`에 고정하고, 사진 등록의 `metadata.camera_id`로 전달한다(DECISIONS §349). `source_feature_index`와 내부 지점 ID의 대응·GIS ID 형식·중복도 검사하며 GCTV 표시 번호로 ID를 만들어내지 않는다. 촬영 후 다른 등록 GCTV를 선택해도 촬영 사진의 ID를 유지한다. GIS ID가 없는 사용자 설치 CCTV는 로컬 촬영을 유지하되 `등록 GCTV만 공통 API로 보낼 수 있음`을 표시하고 공통 등록을 막는다. GIS ID가 기록되지 않은 이전 촬영분은 다시 촬영해야 한다.
 
@@ -198,7 +211,7 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 | --- | --- | --- |
 | 3D | 가상 CCTV 설치·이동·회전·삭제·Undo, 한 장 촬영, 장면 JSON/브라우저 저장·복원 | 서버 시나리오 생성, 일괄 촬영·전송, 가상 CCTV 위경도·분석 도로 전달. 로컬 장면 파일 저장은 서버 저장이 아님 |
 | 사진·서버 | 등록 GCTV의 GIS ID로 사진 등록·분석. 사용자 설치 CCTV는 클라이언트와 서버에서 등록 차단 | 시나리오·가상 CCTV 등록/조회/삭제와 시나리오별 사진·차량별 도로 상태 조회 |
-| 차량·GIS | 사진·도로 상태 조회, GIS 빠른/안전 경로와 탭 임시 판단. 사진 한 번으로 팀 차량 두 종을 기록하는 서버 코드는 part/infra에 있음 | 선택 차량으로 상태 조회(현재 중형 고정), 안전 경로 기본 선택(현재 빠른 경로), 시나리오 선택·가상 CCTV 표시·판단 격리. 두 차량 서버 변경의 CI·DB·배포 확인은 별도 |
+| 차량·GIS | 사진·도로 상태 조회, GIS 빠른/안전 경로와 탭 임시 판단. 두 차량 서버 판정은 PR #366으로 dev 반영. 2026-10-30 로컬 GIS는 중형 기준 API·촬영을 유지하고, 기존 보유 차량 선택을 바꾸면 서버 측정 폭을 선택 전폭과 재비교해 지도색·경로·탭 판단을 갱신함(DECISIONS §391). 서버 원본색은 보존함 | 안전 경로 기본 선택(현재 빠른 경로), 시나리오 선택·가상 CCTV 표시·판단 격리. 선택 전폭 비교의 dev 반영·배포·실제 전체 실행 검수는 별도. 보유 차량 전체의 서버 등록·판정 지원과 구분함 |
 
 **구현할 순서.** 기존 편집·촬영·사진창·분석·GIS 경로 코드를 재사용한다.
 
@@ -267,7 +280,7 @@ docs/CONNECT.md를 먼저 읽어라. 내 파트는 <파트 이름>이고 담당�
 - 상대 API가 아직 없으면 outputs/09_API명세서.md의 요청·응답 형식대로 예시 JSON 파일을 만들어 그 파일로 먼저 연결하고, 실제 주소로 바꾸는 한 줄만 남겨라.
 - 토큰 값은 .secrets/clients/<토큰 ID>.token에서 읽어 요청 헤더에만 써라. 화면·로그·커밋·채팅에 출력하지 마라.
 - 기존 기능(사진 분석 코어, 경로 계산, 사진창, 검토 UI)을 다시 만들지 말고 연결만 해라.
-- 사진을 돌려 결과를 비교하는 실험을 했으면 .claude/agents/experiment-recorder.md 절차대로 data/field/experiments/index.csv에 한 줄 남기고 쓴 사진·결과 JSON을 실험 폴더에 둬라. 기대값은 실행 전에 적어라.
+- 사진을 돌려 결과를 비교하는 실험을 했으면 .claude/agents/experiment-recorder.md 절차대로 data/field/experiments/index.csv에 한 줄 남기고 쓴 사진·결과 JSON을 실험 폴더에 둬라. 기대값은 실행 전에 적어라. 무엇을 했고 결과가 어땠는지는 results-summary.csv에도 한 줄 적고, 큰 원자료는 올리지 말고 PC에 둬라(DECISIONS §401).
 - 끝나면 Draft PR을 열고 본문에 바꾼 파일, 가정 표, 실행해 본 명령과 결과, 아직 안 되는 것을 적어라.
 ```
 

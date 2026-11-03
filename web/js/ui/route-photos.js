@@ -2,6 +2,7 @@
    근거 조회만 담당하며 경로 비용·통행 판정을 만들거나 변경하지 않는다. */
 import {PHOTO_ROAD_COLOR} from "../layers/photo-road.js";
 import {clipRoadsToCctvRadius} from "./cctv-road-coverage.js";
+import {createRouteCctvGrid} from "./route-cctv-grid.js";
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -98,9 +99,14 @@ export function collectRoutePhotos(route, catalog,{cctvFeatures=null,radiusM=0}=
   return {status,cctvStatus,nearbyRadiusM,roads:[...roads.values()],sites:orderedSites};
 }
 
-export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,selectedSiteId=null,moveOnSelect=true}={}){
+export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,selectedSiteId=null,moveOnSelect=true,grid=null}={}){
   if(evidence.status === "empty") return "";
-  const heading = `<div class="route-photos-heading"><h3>추천 경로의 CCTV</h3>
+  // grid 는 격자 창이 있는 화면에서만 {open} 으로 온다. 한 화면 버튼은 그 창을 다시 여는 유일한 패널 조작이다.
+  const gridButton = grid ? `<button type="button" class="route-photos-grid" data-act="route-grid" aria-pressed="${Boolean(grid.open)}" aria-label="경로 CCTV 목록 창 열기" title="경로의 CCTV를 별도 창의 격자로 보기 (다른 모니터로 옮길 수 있음)">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
+      <span>한 화면</span>
+    </button>` : "";
+  const heading = `<div class="route-photos-heading"><h3>추천 경로의 CCTV</h3>${gridButton}
     <button type="button" class="route-photos-overview" data-act="route-frame" aria-label="전체 경로 보기" title="전체 경로 보기">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="19" r="3"/><path d="M8 19h9a3.5 3.5 0 0 0 0-7H7a3.5 3.5 0 0 1 0-7h13"/><path d="m17 2 3 3-3 3"/></svg>
       <span>전체 경로</span>
@@ -133,33 +139,71 @@ export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,sel
   </section>`;
 }
 
-export function createRoutePhotos({photos,onChange=()=>{},onSelectionChange=()=>{},getNearbyCctvs=()=>({}),getCctvIconUrl=()=>""}){
-  let route = null, routeKey = "", destroyed = false;
+export function createRoutePhotos({photos,onChange=()=>{},onSelectionChange=()=>{},getNearbyCctvs=()=>({}),getCctvIconUrl=()=>"",openGridWindow=undefined}){
+  let route = null, routeKey = "", endpointsKey = "", destroyed = false;
   const evidence = () => collectRoutePhotos(route,photos.getCatalog(),getNearbyCctvs());
   const syncCoverage = () => {
     const current = evidence(), site = current.sites.find(site => site.siteId === photos.getSelectedSiteId?.());
     photos.setNearbyRoadCoverage?.(site ? {siteId:site.siteId,
       collection:clipRoadsToCctvRadius(route.features,site.coordinates,current.nearbyRadiusM)} : null);
   };
-  const unsubscribe = photos.subscribeCatalog(() => { if(!destroyed) onChange(); });
+  // 격자 칸과 목록 항목은 같은 동작이다. 사진이 있으면 현재 경로의 사진 범위로 사진창을, 없으면 위치·도로 영역 표시를 연다.
+  const openSite = site => {
+    if(site?.photoUrls.length) photos.openSite(site.siteId,{photoUrls:site.photoUrls,scopeLabel:"추천 경로 · 이 CCTV의 연결 사진만"});
+    else if(site) photos.locateSite(site.siteId);
+    return Boolean(site);
+  };
+  // 격자 목록 창(별도 브라우저 창). 출발·도착이 정해져 경로가 계산되면 열리고, 칸을 누르면 같은 openSite 로
+  // 본 화면의 사진창에 이어진다. 목록 창은 사진창이 열려도 그대로 남는다(2026-10-30 사용자 요청).
+  // 창 열림·닫힘은 패널의 한 화면 버튼 표시만 바꾸므로 목록 DOM을 다시 만들지 않고 선택 갱신 경로로 알린다.
+  const grid = createRouteCctvGrid({getCctvIconUrl,formatRoadName:displayRoadName,resolvePhotoSource:photos.resolvePhotoSource ?? null,
+    ...(openGridWindow ? {openWindow:openGridWindow} : {}),
+    onChange(){ if(!destroyed) onSelectionChange(); },
+    onPick(siteId){ if(!destroyed) openSite(evidence().sites.find(site => site.siteId === siteId)); }});
+  const syncGrid = () => grid.setEvidence(evidence(),{endpointsKey});
+  // 사진창 왼쪽 위 ← 버튼: 사진창을 닫고 목록 창을 앞으로 가져온다(닫혀 있으면 다시 연다). 경로가 없으면 버튼을 숨긴다.
+  const syncBackAction = () => photos.setBackAction?.(route ? () => { photos.closePhotosForOverview?.(); grid.open(); } : null);
+  /* 사진창 ←/→ 키: 경로의 이전·다음 CCTV로 옮긴다(2026-10-30 사용자 요청). 출발→목적지 순번을 따르고 마지막 다음은 첫 CCTV,
+     첫 CCTV 이전은 마지막이다. 지금 열린 CCTV가 경로 밖이면 →는 첫 CCTV, ←는 마지막 CCTV다. 이동은 목록 항목·칸과 같은 openSite 다. */
+  const stepCamera = delta => {
+    const sites = evidence().sites;
+    if(!sites.length) return false;
+    const index = sites.findIndex(site => site.siteId === photos.getSelectedSiteId?.());
+    const next = index < 0 ? (delta > 0 ? 0 : sites.length-1) : (index+delta+sites.length*Math.abs(delta))%sites.length;
+    return openSite(sites[next]);
+  };
+  const syncCameraNavigation = () => photos.setCameraNavigation?.(route ? stepCamera : null);
+  const unsubscribe = photos.subscribeCatalog(() => { if(!destroyed){ syncGrid(); onChange(); } });
   const unsubscribeSelection = photos.subscribeSelection?.(() => {
-    if(!destroyed){ syncCoverage(); onSelectionChange(); }
+    if(destroyed) return;
+    syncCoverage(); onSelectionChange();
+    // 본 화면에서 연 CCTV를 목록 창에서도 표시한다. 창은 닫지 않는다.
+    grid.setSelected(photos.getSelectedSiteId?.() ?? null);
   });
   return {
-    setRoute(next,selectionKey=""){
+    /* endpointsKey 는 출발·도착만의 키다. 빠른·안전 전환은 selectionKey 만 바뀌므로 격자 창을 다시 열지 않는다.
+       넘기지 않으면 selectionKey 를 그대로 써 종전과 같이 동작한다. */
+    setRoute(next,selectionKey="",{endpointsKey:nextEndpointsKey=selectionKey}={}){
       if(destroyed) return;
       const key = next?.ok ? JSON.stringify([selectionKey,(next.features || []).map(feature =>
         [feature.properties?.seg_uid,feature.geometry])]) : "";
       if(key !== routeKey) photos.closeScopedPhotos();
       routeKey = key;
       route = next?.ok ? next : null;
+      endpointsKey = route ? String(nextEndpointsKey) : "";
       syncCoverage();
+      syncGrid();
+      syncBackAction();
+      syncCameraNavigation();
     },
     summaryHTML:() => destroyed ? "" : routePhotosHTML(evidence(),{iconUrl:getCctvIconUrl(),
       selectedIconUrl:getCctvIconUrl({selected:true}),selectedSiteId:photos.getSelectedSiteId?.(),
-      moveOnSelect:photos.movesMapOnSelection !== false}),
+      moveOnSelect:photos.movesMapOnSelection !== false,grid:{open:grid.isOpen()}}),
+    gridOpen:() => grid.isOpen(),
+    gridSites:() => grid.sites(),
     updateSelection(root){
       if(destroyed || !root) return;
+      root.querySelector('[data-act="route-grid"]')?.setAttribute("aria-pressed",String(grid.isOpen()));
       const selectedSiteId = photos.getSelectedSiteId?.();
       for(const button of root.querySelectorAll(".route-photo-sites [data-cctv-site-id]")){
         const selected = button.dataset.cctvSiteId === selectedSiteId;
@@ -172,19 +216,24 @@ export function createRoutePhotos({photos,onChange=()=>{},onSelectionChange=()=>
     },
     handleAction(action){
       if(destroyed) return false;
+      if(action === "route-grid"){
+        grid.open();
+        return true;
+      }
       if(action === "route-frame"){
         photos.closePhotosForOverview?.();
         // 사진창을 닫은 뒤 기존 OD 또는 데모의 전체 경로 맞춤으로 이어 간다.
         return false;
       }
       if(!action.startsWith("route-photo:")) return false;
-      const site = evidence().sites.find(site => site.siteId === action.slice("route-photo:".length));
-      if(site?.photoUrls.length) photos.openSite(site.siteId,{photoUrls:site.photoUrls,scopeLabel:"추천 경로 · 이 CCTV의 연결 사진만"});
-      else if(site) photos.locateSite(site.siteId);
+      openSite(evidence().sites.find(site => site.siteId === action.slice("route-photo:".length)));
       return true;
     },
     destroy(){
       destroyed = true; route = null; unsubscribe(); unsubscribeSelection?.();
+      photos.setBackAction?.(null);
+      photos.setCameraNavigation?.(null);
+      grid.destroy();
       photos.setNearbyRoadCoverage?.(null);
       photos.closeScopedPhotos();
     },

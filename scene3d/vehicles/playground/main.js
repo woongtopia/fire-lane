@@ -1014,7 +1014,7 @@ async function initialize() {
           const analysisOpener=$('open-analysis'),analysisTitle=$('analysis-title'),apiNote=$('analysis-api-note');
           if(analysisOpener)analysisOpener.textContent='촬영 사진 등록·분석';
           if(analysisTitle)analysisTitle.textContent='촬영 사진 등록·분석';
-          if(apiNote)apiNote.textContent='현재 화면의 /api/v1로 등록합니다. 사진 등록·분석 요청을 누르면 본인 토큰으로 PNG와 촬영 조건을 서버에 저장합니다.';
+          if(apiNote)apiNote.textContent='현재 화면의 /api/v1로 등록합니다. 사진 등록·분석 요청을 누르면 로그인한 계정으로 PNG와 촬영 조건을 서버에 저장합니다. 로그인이 만료되면 다시 로그인한 뒤 같은 요청을 재시도하세요.';
           return;
         }
         const target=await readCaptureAvailability(undefined,{requireRoadMask:true,requireDirectionNames:true});
@@ -1332,7 +1332,6 @@ async function initialize() {
       let previousControls=true;
       const libraryClient=createScenarioClient({getConnection:()=>({
         apiBase:$('scenario-api-base').value.trim() || $('analysis-api-base').value.trim() || '/api/v1',
-        token:$('scenario-api-token').value.trim() || $('analysis-api-token').value.trim(),
       })});
       scenarioSession=bindScenarioSession({root:document.body,fingerprint,getState:getSceneState,restoreState:restoreSceneState,
         libraryClient,getThumbnail:()=>view.captureThumbnail(),
@@ -1348,7 +1347,7 @@ async function initialize() {
         },onStatus:say});
       const schedule=()=>scenarioSession.schedule();
       view.controls.addEventListener('change',schedule);
-      cleanups.push(()=>{view.controls.removeEventListener('change',schedule);scenarioSession.dispose();libraryClient.dispose?.();$('scenario-api-token').value='';});
+      cleanups.push(()=>{view.controls.removeEventListener('change',schedule);scenarioSession.dispose();libraryClient.dispose?.();});
     };
     let previousControls=true;
     const lockedPanels=new Map();
@@ -1398,7 +1397,6 @@ async function initialize() {
       onChange:next=>captureConnection?.update(next)});
     captureConnection=bindCaptureConnection({root:document.body,
       getSettings:()=>({apiBase:$('scenario-api-base').value.trim() || $('analysis-api-base').value.trim() || '/api/v1',
-        token:$('scenario-api-token').value.trim() || $('analysis-api-token').value.trim(),
         privacyReviewRef:'simulation-test'}),
       onStart:settings=>captureWorker.start(settings),onStop:()=>captureWorker.stop()});
     captureConnection.update(captureWorker.snapshot());

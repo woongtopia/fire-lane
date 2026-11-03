@@ -99,7 +99,7 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
     return {url,release(){if(urls.delete(url)) urlApi().revokeObjectURL(url);}};
   }
   // 결과 ID는 새 분석·촬영 회차·현재 도로 상태의 기존 계약에서 얻는다.
-  async function fetchSegmentation(photo){
+  async function resolveAnalysisResult(photo,publishedResultId=null){
     if(!photo?.shared || photo.dataset!=="simulation" || !photo.photoId
       || !Number.isSafeInteger(photo.version) || photo.version<1)
       throw new Error("simulation 공유 사진 식별자와 버전이 필요합니다.");
@@ -114,11 +114,17 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
       throw new Error("현재 사진의 분석이 완료되지 않았거나 이전 입력의 결과입니다.");
     let resultId=analysis?.result?.analysis_result_id ?? item?.analysis_result_id;
     if(item && !resultId)throw new Error("이 촬영의 분석 결과가 아직 없습니다.");
+    if(analysis && !resultId)throw new Error("이 분석의 저장된 결과가 없습니다.");
+    if(!resultId)resultId=publishedResultId;
     if(!resultId){
       const status=await call("/roads/status",{query:{road_segment_id:photo.roadId,vehicle_profile_id:vehicleProfileId}});
       resultId=status?.items?.find(value=>value.road_segment_id===photo.roadId)?.analysis_result_id;
     }
     if(!resultId)throw new Error("저장된 분석 결과가 없습니다. AI 분석 후 다시 열어 주세요.");
+    return resultId;
+  }
+  async function fetchSegmentation(photo){
+    const resultId=await resolveAnalysisResult(photo);
     try{return await call(`/analysis-results/${encodeURIComponent(resultId)}/segmentation`);}
     catch(error){
       if(error?.status===404)throw new Error("이 결과에는 저장된 SegFormer 그림이 없습니다. 무변화 폭 재사용 또는 저장 기능 도입 전 결과에서는 표시할 수 없습니다.");
@@ -135,6 +141,12 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
     const blob=await call(`/photos/${match[1]}/content`,{responseType:"blob",query:{version},signal:options.signal || controller.signal});
     if(destroyed || epoch!==generation)throw new DOMException("취소됨","AbortError");
     return new Response(blob);
+  }
+  // 저장된 분석 근거(segmentation·measurement)를 결과 ID로 읽기만 한다. AI를 다시 실행하지 않는다.
+  async function fetchAnalysisRecord(resultId,kind){
+    if(typeof resultId!=="string" || !resultId || !["segmentation","measurement","obstacles"].includes(kind))
+      throw new Error("분석 결과 ID와 근거 종류가 필요합니다.");
+    return call(`/analysis-results/${encodeURIComponent(resultId)}/${kind}`);
   }
   function poll(photo,run,count=0){
     if(!currentRun(photo,run)) return;
@@ -200,7 +212,8 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
     const url=new URL(source,page);
     if(url.origin!==page.origin || !["http:","https:"].includes(url.protocol))
       throw new Error("같은 사이트의 기존 사진만 수정할 수 있습니다.");
-    const response=await fetchImpl(url.href,{credentials:"omit",cache:"no-store",signal:controller.signal});
+    // 위에서 같은 출처만 통과시켰다. 팀 사이트의 배포 사진은 로그인 쿠키가 있어야 읽힌다.
+    const response=await fetchImpl(url.href,{credentials:"same-origin",cache:"no-store",signal:controller.signal});
     if(!response.ok) throw new Error("기존 배포 사진을 불러오지 못했습니다.");
     const blob=await response.blob();
     if(!["image/jpeg","image/png","image/webp"].includes(blob.type)) throw new Error("가져올 사진 형식이 올바르지 않습니다.");
@@ -244,7 +257,7 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
     cancelAnalyses();saves.clear();saveKeys.clear();
     for(const url of urls) urlApi().revokeObjectURL(url);urls.clear();
   }
-  return {list,listAll:()=>list(),save,analyze,cancelAnalyses,loadSource,fetchEvidence,fetchSegmentation,reset,
+  return {list,listAll:()=>list(),save,analyze,cancelAnalyses,loadSource,fetchEvidence,fetchAnalysisRecord,fetchSegmentation,resolveAnalysisResult,reset,
     session:()=>readSession(sessionStorage()),storage:sessionStorage,
     subscribeAnalysis(listener){listeners.add(listener);return()=>listeners.delete(listener);},
     destroy(){if(destroyed)return;destroyed=true;reset();listeners.clear();},

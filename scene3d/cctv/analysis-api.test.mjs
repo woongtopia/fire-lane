@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createAnalysisRun, createPhotoRegistration, normalizeAnalysisApiBase } from "./analysis-api.js";
 
 const CAMERA_ID = "CCTV-" + "1".repeat(32);
+const TEAM_PAGE = "https://api.example.test/scene3d/integrated/";
 const input = () => ({ blob: new Blob(["synthetic-png-request-fixture"], { type: "image/png" }), filename: "GCTV3-1_0001.png",
   metadata: { road_segment_id: "DM-example", camera_id: CAMERA_ID, source_kind: "simulation",
     captured_at: "2026-10-22T01:00:00Z", masking_status: "not_required", privacy_review_ref: "simulation-test",
@@ -445,24 +446,37 @@ test("invalid configuration is rejected before transport and subscribers cannot 
   assert.equal(calls.filter(c => c.kind === "photos").length, 1);
 });
 
-test("capture round UUID and idempotency keys survive a lost analysis response", async () => {
+test("capture round UUID, hooks and idempotency keys survive a lost analysis response with either authentication mode", async () => {
   const clientRunId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-  let attempts = 0;
-  const { run, calls } = harness({ clientRunId, photoIdempotencyKey: "round-photo-a", analysisIdempotencyKey: "round-analysis-a",
-    handlers: { analysis: () => {
-      if (++attempts === 1) throw new Error("reply lost");
-      return response({ job_id: "job-a", photo_id: "photo-a", client_run_id: clientRunId, status: "queued", result: null }, 202);
-    } } });
-  assert.equal((await run.start()).status, "error");
-  assert.equal((await run.retry()).status, "succeeded");
-  assert.equal(run.snapshot().client_run_id, clientRunId);
-  assert.equal(calls[0].request.headers.get("Idempotency-Key"), "round-photo-a");
-  const analyses = calls.filter(call => call.kind === "analysis");
-  assert.equal(analyses.length, 2);
-  assert.ok(analyses.every(call => call.request.headers.get("Idempotency-Key") === "round-analysis-a"));
-  assert.deepEqual(await analyses[0].request.clone().json(), await analyses[1].request.clone().json());
-  assert.equal((await analyses[1].request.json()).client_run_id, clientRunId);
-  assert.equal(calls.filter(call => call.kind === "photos").length, 1);
+  for (const token of ["private-test-token", ""]) {
+    let attempts = 0;
+    const stages = [];
+    const { run, calls } = harness({ token, apiBase: "/api/v1", pageUrl: TEAM_PAGE,
+      clientRunId, photoIdempotencyKey: "round-photo-a", analysisIdempotencyKey: "round-analysis-a",
+      beforeStep(stage, value) {
+        stages.push(stage);
+        assert.equal(value.client_run_id, clientRunId);
+      },
+      handlers: { analysis: () => {
+        if (++attempts === 1) throw new Error("reply lost");
+        return response({ job_id: "job-a", photo_id: "photo-a", client_run_id: clientRunId, status: "queued", result: null }, 202);
+      } } });
+    assert.equal((await run.start()).status, "error");
+    assert.equal((await run.retry()).status, "succeeded");
+    assert.equal(run.snapshot().client_run_id, clientRunId);
+    assert.deepEqual(stages, ["photo", "analysis", "analysis", "poll"]);
+    assert.equal(calls[0].request.headers.get("Idempotency-Key"), "round-photo-a");
+    const analyses = calls.filter(call => call.kind === "analysis");
+    assert.equal(analyses.length, 2);
+    assert.ok(analyses.every(call => call.request.headers.get("Idempotency-Key") === "round-analysis-a"));
+    assert.deepEqual(await analyses[0].request.clone().json(), await analyses[1].request.clone().json());
+    assert.equal((await analyses[1].request.json()).client_run_id, clientRunId);
+    assert.equal(calls.filter(call => call.kind === "photos").length, 1);
+    for (const { request } of calls) {
+      assert.equal(request.headers.get("Authorization"), token ? `Bearer ${token}` : null);
+      assert.equal(request.credentials, token ? "omit" : "same-origin");
+    }
+  }
 });
 
 test("invalid supplied round identifiers and hook values fail before network calls", () => {
@@ -550,4 +564,50 @@ test("registration-only uses the same awaited report hook without starting analy
   const { run, calls } = harness({ createRun: createPhotoRegistration, onRegistered: value => reports.push(value.photo_id) });
   assert.equal((await run.start()).status, "registered");
   assert.deepEqual(reports, ["photo-a"]); assert.deepEqual(calls.map(call => call.kind), ["photos"]);
+});
+
+// 팀 사이트 로그인 세션(DECISIONS §399). 토큰을 비우면 같은 출처 쿠키만 쓰고 Authorization을 보내지 않는다.
+
+test("an empty token uses the same-origin login session for every request", async () => {
+  for (const token of ["", null]) {  // 하네스는 undefined를 기본 토큰으로 바꾼다
+    const { run, calls } = harness({ token, apiBase: "/api/v1", pageUrl: TEAM_PAGE });
+    const value = await run.start();
+    assert.equal(value.status, "succeeded"); assert.equal(value.publication_state, "current");
+    assert.deepEqual(calls.map(c => c.kind), ["photos", "analysis", "job", "road"]);
+    for (const { request } of calls) {
+      assert.equal(request.headers.get("Authorization"), null);
+      assert.equal(request.headers.get("X-Dataset-Id"), "simulation");
+      assert.equal(request.credentials, "same-origin"); assert.equal(request.redirect, "error");
+    }
+    assert.ok(calls[0].request.headers.get("Idempotency-Key"));
+    assert.equal(JSON.stringify(value).includes("[인증 정보 제거]"), false);  // 빈 토큰으로 문구를 지우지 않는다
+  }
+});
+
+test("a login session never leaves this origin; another API address still needs a token", () => {
+  for (const pageUrl of ["https://other.example.test/scene3d/integrated/", undefined]) {
+    assert.throws(() => harness({ token: "", apiBase: "https://api.example.test", pageUrl }), /로그인 세션/);
+  }
+  const { run } = harness({ token: "private-test-token", pageUrl: "https://other.example.test/" });
+  assert.equal(run.snapshot().status, "ready");
+});
+
+test("an expired login asks to sign in again and the same request resumes with the new cookie", async () => {
+  let photos = 0;
+  const { run, calls } = harness({ token: "", apiBase: "/api/v1", pageUrl: TEAM_PAGE, handlers: {
+    photos: () => ++photos === 1
+      ? response({ error: { code: "authentication_required", message: "유효한 인증이 필요합니다.", request_id: "req-login" } }, 401)
+      : response({ photo_id: "photo-a", ...input().metadata, storage_status: "available" }, 201),
+  } });
+  const expired = await run.start();
+  assert.equal(expired.status, "error"); assert.equal(expired.error.code, "authentication_required");
+  assert.equal(expired.error.http_status, 401); assert.equal(expired.error.request_id, "req-login");
+  assert.match(expired.error.message, /다시 로그인/);
+  assert.throws(() => run.retry({ token: "private-test-token" }), /새로 촬영/);
+  const resumed = await run.retry({ token: "" });
+  assert.equal(resumed.status, "succeeded"); assert.equal(resumed.photo_id, "photo-a");
+  const sent = calls.filter(c => c.kind === "photos");
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].request.headers.get("Idempotency-Key"), sent[1].request.headers.get("Idempotency-Key"));
+  assert.equal(await sent[0].request.text(), await sent[1].request.text());
 });

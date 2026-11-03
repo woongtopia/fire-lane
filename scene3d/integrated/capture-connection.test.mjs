@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { runInNewContext } from 'node:vm';
 import { bindCaptureConnection } from './capture-connection.js';
 
 const { JSDOM } = createRequire(import.meta.url)('jsdom');
@@ -47,7 +48,7 @@ test('실제 HTML의 시나리오 도구 안에서만 설정을 펼치고 자동
   assert.equal(f.get('start').disabled, false);
   assert.equal(f.get('stop').disabled, true);
   assert.equal(f.starts.length, 0);
-  assert.equal(disclosure.querySelector('input[type=password]'), null, '기존 토큰 입력을 재사용한다');
+  assert.equal(disclosure.querySelector('input[type=password]'), null, '로그인 세션을 사용하며 토큰 입력을 추가하지 않는다');
   for (const name of ['scenario', 'tab', 'expected', 'basis', 'width']) {
     assert.equal(f.get(name).disabled, false);
     assert.equal(f.doc.querySelectorAll(`#capture-connection-${name}`).length, 1);
@@ -55,6 +56,37 @@ test('실제 HTML의 시나리오 도구 안에서만 설정을 펼치고 자동
   for (const name of ['scenario', 'tab']) {
     assert.ok(new RegExp(`^(?:${f.get(name).pattern})$`, 'v').test('scenario-test-1'), '브라우저의 HTML pattern 문법도 유효하다');
   }
+});
+
+test('실제 진입점의 GIS 대기 시작은 토큰 입력칸 없이 로그인용 API 설정을 전달한다', async t => {
+  const dom = new JSDOM(HTML, { url: 'https://firelane.example/scene3d/integrated/' });
+  const doc = dom.window.document, starts = [];
+  const source = readFileSync(new URL('../vehicles/playground/main.js', import.meta.url), 'utf8');
+  const start = source.indexOf('captureConnection=bindCaptureConnection(');
+  const end = source.indexOf('captureConnection.update(', start);
+  assert.ok(start >= 0 && end > start, '실제 GIS 연결 초기화 구간을 실행한다');
+  // 실제 진입점과 DOM·연결 폼을 실행한다. 서버 요청 처리기는 호출 설정을 받는 대역이다.
+  const ui = runInNewContext(`let captureConnection; ${source.slice(start, end)} captureConnection;`, {
+    document: doc, $: id => doc.getElementById(id), bindCaptureConnection,
+    captureWorker: {
+      start(settings) { starts.push(settings); return { active: true, status: 'waiting' }; },
+      stop() { return { active: false, status: 'stopped' }; },
+    },
+  });
+  t.after(() => { ui.dispose(); dom.window.close(); });
+  assert.equal(doc.getElementById('scenario-api-token'), null);
+  assert.equal(doc.getElementById('analysis-api-token'), null);
+  doc.getElementById('capture-connection-scenario').value = 'scenario-login-test';
+  doc.getElementById('capture-connection-expected').value = 'normal';
+  doc.getElementById('capture-connection-basis').value = '장애물이 없는 합성 장면';
+  doc.getElementById('capture-connection-start').click();
+  await tick();
+  assert.equal(starts.length, 1, doc.getElementById('capture-connection-status').textContent);
+  assert.equal(starts[0].apiBase, '/api/v1');
+  assert.equal(starts[0].scenarioId, 'scenario-login-test');
+  assert.equal(starts[0].executorTabId, 'tab-demo-1');
+  assert.equal(Object.hasOwn(starts[0], 'token'), false);
+  assert.equal(doc.getElementById('capture-connection-status').dataset.state, 'connected');
 });
 
 test('입력한 시나리오·기대 조건과 기존 접속 설정을 함께 전달하고 대기 중 수정·중복 시작을 막는다', async t => {

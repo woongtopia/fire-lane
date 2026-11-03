@@ -4,6 +4,10 @@
 시각을 반드시 받으며 임의 만료기간을 만들지 않는다. FileTokenRegistry는 요청마다
 파일을 다시 읽으므로 회수·권한 변경이 다음 요청에 반영되고 읽기 실패 시 닫힌다.
 기능 저장 코드는 클라이언트 actor_id 대신 RequestContext.actor_id를 사용한다.
+
+팀 화면 로그인(DECISIONS §399): 토큰 항목에 login_id·password_scrypt를 더하면 같은
+주체로 로그인할 수 있다. 로그인 세션(login.py)은 token_id만 가리키므로 요청마다 이 파일의
+회수·만료·역할·데이터셋을 다시 확인한다. Bearer와 세션 쿠키 모두 X-Dataset-Id가 필요하다.
 """
 from __future__ import annotations
 
@@ -12,6 +16,7 @@ import hmac
 import inspect
 import json
 import re
+import secrets
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -26,9 +31,19 @@ from firelane_api import audit
 from firelane_api.errors import ApiError
 
 AUTH_SCOPE_KEY = "firelane.auth"
+SESSION_COOKIE = "firelane_session"
 _CONFIG_ERROR = "API token configuration is invalid or unreadable."
 _BEARER = re.compile(r"(?i:Bearer) +([A-Za-z0-9._~+/-]+=*)", flags=re.ASCII)
 _DIGEST = re.compile(r"[0-9a-f]{64}", flags=re.ASCII)
+_SESSION_ID = re.compile(r"[A-Za-z0-9_-]{43}", flags=re.ASCII)
+# 사람 로그인은 화면 사용자 역할만 받는다. worker는 내부 작업 토큰으로만 쓴다.
+LOGIN_ROLES = frozenset({"viewer", "operator", "reviewer"})
+# 비밀번호 저장 형식 scrypt:N:r:p:<salt hex>:<hash hex>. 값은 Python hashlib.scrypt 권장 범위의
+# 고정값이며 설정 파일이 비용을 바꾸지 못하게 한 가지만 받는다(메모리 약 16MiB, 수십 ms).
+SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**14, 8, 1
+_PASSWORD_HASH = re.compile(rf"scrypt:{SCRYPT_N}:{SCRYPT_R}:{SCRYPT_P}:([0-9a-f]{{32}}):([0-9a-f]{{64}})",
+                            flags=re.ASCII)
+MAX_PASSWORD_LENGTH = 256
 
 
 def _authentication_required() -> ApiError:
@@ -36,6 +51,23 @@ def _authentication_required() -> ApiError:
         "authentication_required", "유효한 인증이 필요합니다.",
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+def _scrypt(password: str, salt: bytes) -> bytes:
+    return hashlib.scrypt(password.encode("utf-8"), salt=salt, n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P,
+                          maxmem=64 * 1024 * 1024, dklen=32)
+
+
+def hash_password(password: str) -> str:
+    """토큰 파일에 넣을 비밀번호 지문. 원문은 저장하지 않는다."""
+    if not isinstance(password, str) or not password or len(password) > MAX_PASSWORD_LENGTH:
+        raise ValueError("password must be 1-256 characters")
+    salt = secrets.token_bytes(16)
+    return f"scrypt:{SCRYPT_N}:{SCRYPT_R}:{SCRYPT_P}:{salt.hex()}:{_scrypt(password, salt).hex()}"
+
+
+# 없는 아이디도 같은 계산을 거쳐 응답 시간으로 아이디 존재를 드러내지 않는다.
+_DUMMY_SALT = bytes(16)
 
 
 def _utc_datetime(value: object) -> datetime:
@@ -112,6 +144,11 @@ class _TokenRecord:
     digest: str = field(repr=False)
     revoked: bool = False
     disabled: bool = False
+    login_id: str | None = None
+    password_hash: str | None = field(default=None, repr=False)
+
+    def usable(self, current: datetime) -> bool:
+        return not (self.revoked or self.disabled or self.principal.expires_at <= current)
 
 
 class TokenProvider(Protocol):
@@ -134,11 +171,13 @@ class TokenRegistry:
         records = []
         digests: set[str] = set()
         token_ids: set[str] = set()
+        login_ids: set[str] = set()
         required = {"token_id", "token_sha256", "actor_id", "role", "datasets", "expires_at"}
+        login_keys = {"login_id", "password_scrypt"}
         for entry in entries:
             if not isinstance(entry, Mapping) or not required <= entry.keys():
                 raise ValueError(_CONFIG_ERROR)
-            if not entry.keys() <= required | {"revoked", "disabled"}:
+            if not entry.keys() <= required | {"revoked", "disabled"} | login_keys:
                 raise ValueError(_CONFIG_ERROR)
             digest = entry["token_sha256"]
             if not isinstance(digest, str) or _DIGEST.fullmatch(digest) is None:
@@ -161,9 +200,19 @@ class TokenRegistry:
                 raise ValueError(_CONFIG_ERROR)
             if digest in digests or principal.token_id in token_ids:
                 raise ValueError(_CONFIG_ERROR)
+            # 로그인 두 칸은 함께 있어야 하며 사람 화면 역할만 로그인할 수 있다.
+            login_id = password_hash = None
+            if login_keys & entry.keys():
+                if not login_keys <= entry.keys() or principal.role not in LOGIN_ROLES:
+                    raise ValueError(_CONFIG_ERROR)
+                login_id, password_hash = _identifier(entry["login_id"]), entry["password_scrypt"]
+                if (not isinstance(password_hash, str) or _PASSWORD_HASH.fullmatch(password_hash) is None
+                        or login_id in login_ids):
+                    raise ValueError(_CONFIG_ERROR)
+                login_ids.add(login_id)
             digests.add(digest)
             token_ids.add(principal.token_id)
-            records.append(_TokenRecord(principal, digest, revoked, disabled))
+            records.append(_TokenRecord(principal, digest, revoked, disabled, login_id, password_hash))
         return cls(tuple(records))
 
     @classmethod
@@ -200,12 +249,33 @@ class TokenRegistry:
         for record in self._records:
             if hmac.compare_digest(record.digest, digest):
                 matched = record
-        if (
-            matched is None or matched.revoked or matched.disabled
-            or matched.principal.expires_at <= current
-        ):
+        if matched is None or not matched.usable(current):
             raise _authentication_required()
         return matched.principal
+
+    def login(self, login_id: object, password: object, *, now: datetime | None = None) -> Principal:
+        """아이디·비밀번호가 맞고 토큰이 유효할 때만 그 토큰의 주체를 돌려준다."""
+        current = now or datetime.now(UTC)
+        valid_input = (isinstance(login_id, str) and isinstance(password, str)
+                       and 0 < len(password) <= MAX_PASSWORD_LENGTH)
+        record = next((item for item in self._records
+                       if valid_input and item.login_id is not None and item.login_id == login_id), None)
+        stored = _PASSWORD_HASH.fullmatch(record.password_hash) if record is not None else None
+        salt = bytes.fromhex(stored[1]) if stored else _DUMMY_SALT
+        computed = _scrypt(password if valid_input else "-", salt)
+        matched = stored is not None and hmac.compare_digest(computed.hex(), stored[2])
+        if not matched or not record.usable(current):
+            raise ApiError("authentication_required",
+                           "아이디·비밀번호가 맞지 않거나 사용 기간이 끝난 계정입니다.")
+        return record.principal
+
+    def principal_for(self, token_id: str, *, now: datetime | None = None) -> Principal:
+        """로그인 세션이 가리키는 토큰의 현재 주체. 회수·만료·로그인 해제 뒤에는 401이다."""
+        current = now or datetime.now(UTC)
+        for record in self._records:
+            if record.principal.token_id == token_id and record.login_id is not None and record.usable(current):
+                return record.principal
+        raise _authentication_required()
 
 
 @dataclass(frozen=True)
@@ -218,26 +288,58 @@ class FileTokenRegistry:
         object.__setattr__(self, "path", Path(self.path))
         TokenRegistry.from_file(self.path)
 
-    def authenticate(self, authorization: str | None) -> Principal:
+    def _current(self) -> TokenRegistry:
         try:
-            registry = TokenRegistry.from_file(self.path)
+            return TokenRegistry.from_file(self.path)
         except ValueError:
             raise ApiError("dependency_unavailable", "인증 설정을 확인할 수 없습니다.") from None
-        return registry.authenticate(authorization)
+
+    def authenticate(self, authorization: str | None) -> Principal:
+        return self._current().authenticate(authorization)
+
+    def login(self, login_id: object, password: object) -> Principal:
+        return self._current().login(login_id, password)
+
+    def principal_for(self, token_id: str) -> Principal:
+        return self._current().principal_for(token_id)
+
+
+def session_id_of(request: Request) -> str | None:
+    """형식이 맞는 세션 쿠키 값. 없거나 깨진 값은 로그인하지 않은 것으로 본다."""
+    value = request.cookies.get(SESSION_COOKIE)
+    return value if value and _SESSION_ID.fullmatch(value) else None
+
+
+def session_principal(request: Request) -> tuple[Principal, datetime]:
+    """세션 쿠키의 주체와 세션 만료 시각. 세션 표·토큰 설정 어느 쪽이 거절해도 401이다."""
+    session_id = session_id_of(request)
+    sessions = getattr(request.app.state, "login_sessions", None)
+    provider = getattr(request.app.state, "token_registry", None)
+    found = sessions.lookup(session_id) if session_id and sessions is not None else None
+    if found is None or not callable(getattr(provider, "principal_for", None)):
+        raise _authentication_required()
+    token_id, expires_at = found
+    return provider.principal_for(token_id), expires_at
 
 
 def resolve_context(request: Request) -> RequestContext:
-    """본문을 읽기 전에 호출한다. 인증과 데이터셋은 요청마다 한 번만 확인한다."""
+    """본문을 읽기 전에 호출한다. 인증과 데이터셋은 요청마다 한 번만 확인한다.
+
+    Authorization이 있으면 Bearer만 보고, 없을 때만 로그인 세션 쿠키를 본다.
+    """
     cached = request.scope.get(AUTH_SCOPE_KEY)
     if isinstance(cached, RequestContext):
         return cached
     authorization = request.headers.getlist("authorization")
-    if len(authorization) != 1:
+    if len(authorization) > 1 or (not authorization and session_id_of(request) is None):
         raise _authentication_required()
     provider = getattr(request.app.state, "token_registry", None)
     if provider is None:
         raise ApiError("dependency_unavailable", "인증 설정이 준비되지 않았습니다.")
-    principal = provider.authenticate(authorization[0])
+    if authorization:
+        principal = provider.authenticate(authorization[0])
+    else:
+        principal, _ = session_principal(request)
     datasets = request.headers.getlist(DATASET_HEADER)
     if len(datasets) != 1 or not datasets[0] or datasets[0].strip() != datasets[0]:
         raise ApiError(

@@ -8,7 +8,8 @@ import { captureCctvFrame } from '../cctv/capture-frame.js';
 export function createAutomaticCapture({ THREE, view, display, site, cameraData, roadSites, cameraOptions,
   state, faultSimulation, appearanceRevision, getWeather, canStart, onBusy = () => {}, onChange = () => {},
   renderFrame = captureCctvFrame, createRegistration = createPhotoRegistration, createAnalysis = createAnalysisRun,
-  now = () => new Date().toISOString() }) {
+  now = () => new Date().toISOString(),
+  pageUrl = globalThis.location?.href }) {
   let scene = null, busy = false, disposed = false;
   const setBusy = next => {
     if (busy === next) return;
@@ -46,11 +47,11 @@ export function createAutomaticCapture({ THREE, view, display, site, cameraData,
         const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(
           JSON.stringify([request.capture_request_id,item.camera_id,item.direction_id])));
         const key = Array.from(new Uint8Array(digest), byte=>byte.toString(16).padStart(2,'0')).join('');
-        return createAnalysis({input, apiBase:settings.apiBase, token:settings.token, onChange:changed,
+        return createAnalysis({input, apiBase:settings.apiBase, token:settings.token, onChange:changed, pageUrl,
           clientRunId:item.client_run_id, photoIdempotencyKey:`3d-photo-${key}`, analysisIdempotencyKey:`3d-analysis-${key}`,
           beforeStep,onRegistered});
       }
-      return createRegistration({input, apiBase:settings.apiBase, token:settings.token, onChange:changed});
+      return createRegistration({input, apiBase:settings.apiBase, token:settings.token, onChange:changed, pageUrl});
     },
     onChange(next) {
       setBusy(next.status === 'running' || next.status === 'paused');
@@ -61,8 +62,14 @@ export function createAutomaticCapture({ THREE, view, display, site, cameraData,
     start(request, settings, hooks = {}) {
       if (disposed) throw new Error('3D 자동 촬영 연결이 종료됐습니다.');
       const config = structuredClone(settings ?? {});
-      config.apiBase = normalizeAnalysisApiBase(config.apiBase);
-      if (typeof config.token !== 'string' || !/^[\x21-\x7e]{1,8192}$/.test(config.token)) {
+      config.apiBase = normalizeAnalysisApiBase(config.apiBase, pageUrl);
+      if (config.token === undefined || config.token === null || config.token === '') {
+        let pageOrigin = null;
+        try { pageOrigin = new URL(pageUrl).origin; } catch { pageOrigin = null; }
+        if (new URL(config.apiBase).origin !== pageOrigin) {
+          throw new Error('다른 주소의 API는 로그인 세션을 쓸 수 없습니다. 현재 화면과 같은 주소의 /api/v1을 사용해 주세요.');
+        }
+      } else if (typeof config.token !== 'string' || !/^[\x21-\x7e]{1,8192}$/.test(config.token)) {
         throw new Error('simulation 권한의 API 토큰이 필요합니다.');
       }
       if (!EXPECTED_ANALYSIS_OUTCOMES.includes(config.expectedOutcome)

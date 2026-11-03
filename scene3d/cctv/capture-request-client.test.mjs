@@ -26,6 +26,68 @@ test('공통 API 목록 조회는 simulation 헤더·지정 탭·페이지를 �
   client.dispose();
 });
 
+test('팀 사이트 로그인은 토큰 없이 같은 출처의 회차 목록·조회·보고에 쿠키를 사용한다',async()=>{
+  for(const token of [undefined,null,'']) {
+    const calls=[],pageUrl='https://firelane.example/scene3d/integrated/';
+    const client=createCaptureRequestClient({apiBase:'/api/v1',pageUrl,token,fetcher:async(url,init)=>{
+      calls.push({url,init});
+      if(init.method==='PUT')return response({...round(),version:2,status:'running',items:[item()]});
+      return response(new URL(url).search?{items:[round()],next_cursor:null}:round());
+    }});
+    assert.equal((await client.list({executorTabId:'tab-demo-1'})).items[0].capture_request_id,ID);
+    assert.equal((await client.get(ID)).capture_request_id,ID);
+    assert.equal((await client.update(ID,{expected_version:1,executor_tab_id:'tab-demo-1',status:'running',items:[item()]},
+      {idempotencyKey:UUID})).version,2);
+    assert.deepEqual(calls.map(call=>call.init.method),['GET','GET','PUT']);
+    for(const {url,init} of calls) {
+      assert.equal(new URL(url).origin,new URL(pageUrl).origin);
+      assert.equal(init.credentials,'same-origin');assert.equal(init.redirect,'error');
+      assert.equal(Object.hasOwn(init.headers,'Authorization'),false);
+      assert.equal(init.headers['X-Dataset-Id'],'simulation');
+    }
+    assert.equal(calls[2].init.headers['Idempotency-Key'],UUID);
+    client.dispose();
+  }
+});
+
+test('로그인 만료는 재로그인을 안내하며 재시도는 같은 PUT 본문과 키를 사용한다',async()=>{
+  const calls=[],body={expected_version:1,executor_tab_id:'tab-demo-1',status:'running',items:[item()]};
+  const client=createCaptureRequestClient({apiBase:'/api/v1',pageUrl:'https://firelane.example/scene3d/',fetcher:async(url,init)=>{
+    calls.push({url,init});
+    return calls.length===1?response({error:{message:'private-session-detail'}},401)
+      :response({...round(),version:2,status:'running',items:[item()]});
+  }});
+  await assert.rejects(client.update(ID,body,{idempotencyKey:UUID}),error=>
+    error.http_status===401 && /다시 로그인/.test(error.message) && !error.message.includes('private-session-detail'));
+  assert.equal(calls.length,1,'인증 실패를 자동 재시도하지 않는다');
+  assert.equal((await client.update(ID,body,{idempotencyKey:UUID})).version,2);
+  assert.equal(calls[0].init.body,calls[1].init.body);
+  assert.equal(calls[0].init.headers['Idempotency-Key'],calls[1].init.headers['Idempotency-Key']);
+  assert.ok(calls.every(call=>call.init.credentials==='same-origin' && !Object.hasOwn(call.init.headers,'Authorization')));
+  client.dispose();
+});
+
+test('다른 출처와 출처를 확인할 수 없는 화면에는 로그인 쿠키 요청을 만들지 않는다',()=>{
+  let calls=0;
+  for(const [pageUrl,message] of [['https://other.example/scene3d/',/다른 주소의 API는 로그인 세션/],
+    ['not-a-url',/API 서버 주소/],[undefined,/다른 주소의 API는 로그인 세션/]]) {
+    assert.throws(()=>createCaptureRequestClient({apiBase:'https://firelane.example/api/v1',pageUrl,
+      fetcher:async()=>{calls++;return response(round());}}),message);
+  }
+  assert.equal(calls,0);
+});
+
+test('명시적 토큰은 로그인 쿠키와 섞지 않으며 잘못된 토큰은 세션 인증으로 바꾸지 않는다',async()=>{
+  const pageUrl='https://firelane.example/scene3d/',calls=[];
+  for(const token of [' ',42,'bad\ntoken']) {
+    assert.throws(()=>createCaptureRequestClient({...options(),pageUrl,token}),/인증 토큰/);
+  }
+  const client=createCaptureRequestClient({...options(),pageUrl,fetcher:async(_url,init)=>{calls.push(init);return response(round());}});
+  await client.get(ID);
+  assert.equal(calls[0].credentials,'omit');assert.equal(calls[0].headers.Authorization,'Bearer test-private-token');
+  client.dispose();
+});
+
 test('PUT 응답 유실·503 재전송은 같은 키와 본문이며 UI 필드를 보내지 않는다',async()=>{
   const calls=[],body={expected_version:1,executor_tab_id:'tab-demo-1',status:'running',items:[{...item(),status:'pending',site_id:'local'}]};
   const client=createCaptureRequestClient({...options(),fetcher:async(url,init)=>{
