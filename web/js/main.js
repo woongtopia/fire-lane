@@ -135,7 +135,7 @@ await startMap({
 });
 photos.attachToMap(S.map);
 // 최초 연결과 촬영 패널의 재연결이 같은 선택란을 사용한다.
-let connectionPanel=null,connectionClosed=false;
+let connectionPanel=null,connectionClosed=false,connectionRevision=0;
 function mountPhotoConnection(settings){
   if(connectionClosed || connectionPanel || settings.mode!=="shared" || settings.serverSession)return;
   const host=document.getElementById("veh");if(!host)return;
@@ -143,9 +143,13 @@ function mountPhotoConnection(settings){
   host.after(connectionPanel);
   // 공개 시연은 데이터셋만, 보호 사이트는 로그인 표시, 직접 연결은 토큰 입력을 제공한다.
   const mount=settings.publicAccess ? mountPublicDataset : settings.login ? mountLoginStatus : mountTokenForm;
-  mount(connectionPanel,{account:settings.account,access:settings.publicAccess,onChange:()=>{
+  mount(connectionPanel,{account:settings.account,access:settings.publicAccess,onChange:async()=>{
+    const revision=++connectionRevision;
     sharedPhotoApi.reset();void photos.refreshSharedPhotos();void roadWidths.refreshShared({reset:true});
-    void capture?.refreshConnection();
+    await capture?.refreshConnection();
+    // 촬영이 멈춘 뒤 real로 돌아오면 같은 상황의 전역 도로 조회를 다시 켠다.
+    if(revision===connectionRevision && !connectionClosed && !situationEnded() && pollingAllowed && !captureOwnsPolling())
+      void roadWidths.resumeShared?.();
   }});
 }
 capture=createCapturePanel({host:document.getElementById("od"),photos,roadWidths,access:sharedPhotoApi,

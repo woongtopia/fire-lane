@@ -6,7 +6,9 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -99,7 +101,51 @@ def test_template_keeps_tls_api_limits_and_redacted_logs():
 
 
 @pytest.fixture(scope="module")
-def nginx_site(tmp_path_factory):
+def public_api():
+    """합성 토큰만 가진 실제 FastAPI를 nginx 컨테이너에서 호출한다."""
+    import uvicorn
+    from starlette.responses import JSONResponse
+
+    from firelane_api.app import create_app
+    from tests.test_api_auth import registry
+
+    app = create_app(public_demo=True, token_registry=registry())
+
+    async def echo_upload(request):
+        return JSONResponse({
+            "method": request.method, "query": request.url.query,
+            "body": (await request.body()).decode("utf-8"),
+            "authorization": request.headers.get("authorization"),
+            "cookie": request.headers.get("cookie"),
+        })
+
+    # 전송 보존만 확인하는 시험 경로이며 제품 API에는 추가하지 않는다.
+    app.add_route("/api/v1/proxy-echo", echo_upload, methods=["POST", "PUT"])
+    with socket.socket() as listener:
+        listener.bind(("0.0.0.0", 0))
+        port = listener.getsockname()[1]
+        server = uvicorn.Server(uvicorn.Config(
+            app,
+            log_level="error", access_log=False,
+        ))
+        thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+        thread.start()
+        try:
+            for _ in range(100):
+                if server.started:
+                    break
+                time.sleep(.05)
+            else:
+                pytest.fail("시험 API가 준비되지 않았습니다.")
+            yield port
+        finally:
+            server.should_exit = True
+            thread.join(timeout=5)
+            assert not thread.is_alive(), "시험 API 종료 실패"
+
+
+@pytest.fixture(scope="module")
+def nginx_site(tmp_path_factory, public_api):
     """실제 nginx 라우팅 검사. TLS·DNS 연결만 시험 내부 HTTP로 바꾸고 보호 규칙은 그대로 쓴다."""
     docker = shutil.which("docker")
     if not docker:
@@ -133,15 +179,17 @@ def nginx_site(tmp_path_factory):
     template = re.sub(r"^\s*(?:ssl_[^;]+|http2 on);\n", "\n", template, flags=re.M)
     template = template.replace("listen 443 ssl;", "listen 80;")
     template = template.replace("http://api:8001", "http://127.0.0.1:9001")
-    # 합성 API: 명시 Bearer는 검증하고, 나머지는 모두 같은 공용 시연으로 받는다.
+    # /session은 실제 API를 거친다. 정적 경로 검사에 필요한 나머지만 합성한다.
     template += '''
 server {
     listen 9001;
     access_log off;
     default_type application/json;
     location = /api/v1/session {
-        if ($http_authorization != "") { return 400; }
-        return 200 '{"actor_id":"public-demo","access_mode":"public"}';
+        proxy_pass http://host.docker.internal:PUBLIC_API_PORT;
+    }
+    location = /api/v1/proxy-echo {
+        proxy_pass http://host.docker.internal:PUBLIC_API_PORT;
     }
     location = /api/v1/echo-cookie { return 200 '{"cookie":"$http_cookie"}'; }
     location / {
@@ -150,11 +198,12 @@ server {
         return 200 '{"api":"synthetic-upstream","identity":"public"}';
     }
 }
-'''
+'''.replace("PUBLIC_API_PORT", str(public_api))
     (fixture / "nginx.conf").write_text(template, encoding="utf-8")
     name = "firelane-team-test-" + uuid.uuid4().hex[:12]
     start = subprocess.run([
         docker, "run", "-d", "--name", name, "-p", "127.0.0.1::80",
+        "--add-host", "host.docker.internal:host-gateway",
         "--mount", f"type=bind,src={fixture},dst=/fixture,readonly", "nginx:alpine", "sh", "-eu", "-c",
         "mkdir -p /usr/share/firelane/scene3d /usr/share/firelane/src/contracts /run/secrets /opt/firelane; "
         "cp -a /fixture/web/. /usr/share/nginx/html/; "
@@ -185,19 +234,20 @@ server {
         subprocess.run([docker, "rm", "-f", name], capture_output=True, timeout=15)
 
 
-def _request(endpoint, path, *, authorization=None, cookie=None, host="team.example.test"):
+def _request(endpoint, path, *, authorization=None, cookie=None, host="team.example.test",
+             method=None, data=None):
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
             return None
 
     headers = {"Host": host}
-    if authorization:
+    if authorization is not None:
         headers["Authorization"] = authorization
     if cookie:
         headers["Cookie"] = cookie
     try:
         with urllib.request.build_opener(NoRedirect()).open(
-                urllib.request.Request(endpoint + path, headers=headers), timeout=5) as response:
+                urllib.request.Request(endpoint + path, headers=headers, method=method, data=data), timeout=5) as response:
             return response.status, response.headers, response.read()
     except urllib.error.HTTPError as error:
         return error.code, error.headers, error.read()
@@ -266,3 +316,35 @@ def test_explicit_bearer_keeps_precedence_and_invalid_authorization_does_not_use
     assert status == 200 and json.loads(data)["identity"] == "bearer"
     for authorization in ("Bearer wrong", "Bearer", "Digest unsupported"):
         assert _request(nginx_site, "/api/v1/catalog", authorization=authorization, cookie=SESSION)[0] == 401
+
+
+@pytest.mark.parametrize("authorization,expected_status,actor", [
+    (None, 200, "public-demo"),
+    ("", 401, None),
+    ("   ", 401, None),
+    ("Bearer wrong", 401, None),
+    ("Bearer synthetic-viewer", 200, "actor-viewer"),
+])
+def test_nginx_preserves_explicit_authorization_for_actual_api(nginx_site, public_api,
+                                                               authorization, expected_status, actor):
+    for endpoint in (f"http://127.0.0.1:{public_api}", nginx_site):
+        status, _, body = _request(endpoint, "/api/v1/session", authorization=authorization)
+        assert status == expected_status
+        result = json.loads(body)
+        if actor:
+            assert result["actor_id"] == actor
+            assert result["role"] == ("reviewer" if actor == "public-demo" else "viewer")
+        else:
+            assert result["error"]["code"] == "authentication_required"
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT"])
+def test_legacy_basic_internal_redirect_preserves_upload_and_query(nginx_site, method):
+    payload = b"synthetic-upload-body"
+    status, _, body = _request(nginx_site, "/api/v1/proxy-echo?dataset=simulation&part=2",
+                              authorization=OLD_BASIC, cookie=SESSION, method=method, data=payload)
+    assert status == 200
+    assert json.loads(body) == {
+        "method": method, "query": "dataset=simulation&part=2", "body": payload.decode(),
+        "authorization": None, "cookie": None,
+    }
