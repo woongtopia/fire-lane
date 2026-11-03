@@ -9,6 +9,7 @@ import io
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -494,6 +495,57 @@ def test_no_secret_health_reuses_production_probes_and_checks_auth(service_check
     assert ["docker", "exec", "edge-container", "nginx", "-t"] in checks.commands
     assert checks.timeouts == [deployer.SERVICE_COMMAND_SECONDS, deployer.SERVICE_COMMAND_SECONDS,
                                deployer.SERVICE_PROBE_SECONDS, deployer.SERVICE_COMMAND_SECONDS]
+
+
+@pytest.mark.parametrize("fault", [None, "dacup_photo.py", "estimate_photo_width.mjs", "broken_import"])
+def test_api_and_deployment_check_the_same_installed_workers(fault, tmp_path, service_checks):
+    root = Path(__file__).resolve().parents[1]
+    workers = tmp_path / "tools"
+    workers.mkdir()
+    for name in ("serve.py", "road_width_service.py", "segment_photo.py", "dacup_photo.py",
+                 "scene3d_capture.py", "photo_api_proxy.py", "prepare_scene3d.py", "estimate_photo_width.mjs"):
+        if name != fault:
+            shutil.copyfile(root / "tools" / name, workers / name)
+    if fault == "broken_import":
+        (workers / "dacup_photo.py").write_text("raise ImportError('broken worker')", encoding="utf-8")
+
+    # Execute the deployed Python command in a clean interpreter. The other tools directory
+    # on PYTHONPATH must not repair this installation. Only external services and inference
+    # are stubbed; both entry points execute the production worker loader.
+    setup = """
+from pathlib import Path
+from types import SimpleNamespace
+import json, os
+from firelane_api import __main__ as cli, health, model_health, storage_config
+cli.local_connection_factory = lambda **kwargs: None
+cli.postgres_probe = health.postgres_probe = lambda factory: lambda: 'ready'
+storage_config.load_object_storage = cli.load_object_storage = lambda *args: SimpleNamespace(
+    store=SimpleNamespace(check_bucket=lambda: 'ready'))
+model_health.ModelInferenceProbe.__call__ = lambda self: 'ready'
+cli.FileTokenRegistry = lambda path: SimpleNamespace(authenticate=lambda *_: None)
+cli.serve = lambda app, *_: print(json.dumps(app.state.health_service.check()[1]['dependencies']))
+"""
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(map(str, (root / "src", root / "tools"))),
+           "FIRELANE_STORAGE_CONFIG": str(tmp_path / "storage.json"),
+           "FIRELANE_MODEL_HEALTH_CHECK": str(workers / "check_model_readiness.py"),
+           "FIRE_LANE_SEGMENT_PYTHON": sys.executable, "FIRE_LANE_SEGFORMER_MODEL": str(tmp_path)}
+
+    def run(code):
+        return subprocess.check_output([sys.executable, "-c", setup + code], cwd=tmp_path, env=env, timeout=30)
+
+    api = json.loads(run("cli.main(['--token-file', 'test', '--idempotency-wait-ms', '1000'])"))
+    assert api["model"] == ("unavailable" if fault else "ready")
+
+    def docker(args, **kwargs):
+        if args[:3] == ["docker", "exec", "api-container"]:
+            return run(args[-1])
+        return service_checks.runner(args, **kwargs)
+
+    if fault:
+        with pytest.raises(deployer.DeployError, match="required_dependencies_not_ready"):
+            deployer.verify_service(service_checks.config, runner=docker)
+    else:
+        deployer.verify_service(service_checks.config, runner=docker)
 
 
 @pytest.mark.parametrize("dependency", ["api", "db", "storage", "model"])

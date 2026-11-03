@@ -31,7 +31,6 @@ from firelane_api.analysis_runtime import (
     analyze_photo,
     compare_frames,
     resolve_tools_dir,
-    workers_available,
 )
 from firelane_api.app import create_app
 from firelane_api.auth import FileTokenRegistry
@@ -250,10 +249,9 @@ def main(argv: list[str] | None = None) -> int:
             if not all(value.strip() for value in
                        (str(args.model_health_check), python_path, model_dir)):
                 raise ValueError("model check requires Python, script and model paths")
-            check_model = ModelReadinessProbe([
+            probes["model"] = ModelReadinessProbe([
                 python_path, "-B", str(args.model_health_check), "--model-dir", model_dir,
             ])
-            probes["model"] = lambda: check_model() if workers_available(tools_dir) else "unavailable"
         stage = "token_file"
         registry = FileTokenRegistry(args.token_file)
         factory = local_connection_factory(

@@ -19,10 +19,20 @@ from typing import Literal
 
 from contracts.analysis_models import is_b2_preview
 
-_WORKER_MODULES = ("segment_photo", "road_width_service", "serve")
+# Local Python dependencies imported by the ordinary SegFormer pipeline.
+_WORKER_MODULES = ("segment_photo", "dacup_photo", "road_width_service", "photo_api_proxy",
+                   "prepare_scene3d", "scene3d_capture", "serve")
 
 
 def workers_available(tools_dir: Path) -> bool:
+    try:
+        _load_pipeline(tools_dir)
+    except AnalysisRuntimeError:
+        return False
+    return True
+
+
+def _worker_files_available(tools_dir: Path) -> bool:
     for name in _WORKER_MODULES:
         expected = tools_dir / f"{name}.py"
         loaded = sys.modules.get(name)
@@ -79,7 +89,7 @@ def _prefer_worker_directory(tools_dir: Path) -> None:
 def _load_pipeline(tools_dir: Path | None = None):
     """Load tools lazily so the ordinary API image remains importable."""
     tools_dir = tools_dir or resolve_tools_dir()
-    if not workers_available(tools_dir):
+    if not _worker_files_available(tools_dir):
         raise AnalysisRuntimeError("dependency_unavailable")
     _prefer_worker_directory(tools_dir)
     try:
@@ -88,6 +98,8 @@ def _load_pipeline(tools_dir: Path | None = None):
         serve = importlib.import_module("serve")
     except Exception:
         raise AnalysisRuntimeError("dependency_unavailable") from None
+    if not _worker_files_available(tools_dir):
+        raise AnalysisRuntimeError("dependency_unavailable")
     return segment_photo, road_width_service, serve
 
 
