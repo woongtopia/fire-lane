@@ -84,7 +84,7 @@ def service(monkeypatch, tx, storage=None):
 ])
 def test_claim_only_queues_or_reclaims_expired_work(monkeypatch, status, attempt,
                                                     expired, expected):
-    tx = Transaction(("photo-1", "road-1", status, attempt, expired, "cfg-segformer-b0-corridor-v1"))
+    tx = Transaction(("photo-1", "road-1", status, attempt, expired, "cfg-segformer-b2-corridor-v1"))
     claim = service(monkeypatch, tx)._claim(CONTEXT, "job-1")
     updates = [(query, params) for query, params in tx.calls if query.startswith("UPDATE")]
     if expected is None:
@@ -99,12 +99,21 @@ def test_claim_only_queues_or_reclaims_expired_work(monkeypatch, status, attempt
 
 
 def test_expired_third_attempt_marks_job_failed_without_fourth_run(monkeypatch):
-    tx = Transaction(("photo-1", "road-1", "running", 3, True, "cfg-segformer-b0-corridor-v1"))
+    tx = Transaction(("photo-1", "road-1", "running", 3, True, "cfg-segformer-b2-corridor-v1"))
     assert service(monkeypatch, tx)._claim(CONTEXT, "job-1") is None
     assert len(tx.calls) == 2
     assert "status='failed'" in tx.calls[1][0]
     assert "reason_code='internal_error'" in tx.calls[1][0]
     assert "claim_token_hash=NULL" in tx.calls[1][0]
+
+
+@pytest.mark.parametrize("config_id", ["cfg-segformer-b0-corridor-v1", "cfg-segformer-dacup-corridor-v1"])
+def test_retired_b0_job_never_runs_or_reuses_b2(monkeypatch, config_id):
+    tx = Transaction(("photo-1", "road-1", "queued", 1, True, config_id))
+    assert service(monkeypatch, tx)._claim(CONTEXT, "job-1") is None
+    assert len(tx.calls) == 2
+    assert "reason_code='dependency_unavailable'" in tx.calls[1][0]
+    assert "status='failed'" in tx.calls[1][0]
 
 
 def test_heartbeat_is_guarded_by_current_attempt_worker_and_token(monkeypatch):

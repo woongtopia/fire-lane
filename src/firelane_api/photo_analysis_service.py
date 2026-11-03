@@ -37,6 +37,8 @@ from psycopg import sql
 from psycopg.pq import TransactionStatus
 from psycopg.types.json import Jsonb
 
+from contracts.analysis_models import ACTIVE_CONFIG_IDS, DACUP_CONFIG_ID
+from contracts.analysis_models import CONFIG_ID as CONFIG_ID
 from contracts.navigation import TEAM_VEHICLE_WIDTHS_M
 from firelane.db_config import API_ROLE
 from firelane_api import audit
@@ -51,9 +53,6 @@ from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
 from firelane_api.storage import ObjectStorage, StorageUnavailable
 
-CONFIG_ID = "cfg-segformer-b0-corridor-v1"
-# SegFormer + DaCUP: 같은 폭 계산에 DaCUP 장애물 마스크를 더한 별도 설정(DECISIONS §396).
-DACUP_CONFIG_ID = "cfg-segformer-dacup-corridor-v1"
 PREVIEW_SCHEMA = "firelane.segmentation-preview.v1"
 MEASUREMENT_SCHEMA = "firelane.photo-width.v2"
 OBSTACLE_SCHEMA = "firelane.obstacle-mask.v1"
@@ -141,7 +140,7 @@ class PhotoAnalysisService:
 
     def enqueue(self, tx: ScopedTransaction, *, client_run_id: str, photo_id: str,
                 config_id: str, vehicle_profile_id: str) -> dict[str, Any]:
-        if config_id not in (CONFIG_ID, DACUP_CONFIG_ID) or vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M:
+        if config_id not in ACTIVE_CONFIG_IDS or vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M:
             raise ApiError("invalid_input", "등록된 분석 설정과 차량을 선택해 주세요.")
         photo = tx.execute(sql.SQL("""SELECT p.road_segment_id, p.storage_status,
             p.source_kind FROM {} p WHERE p.id = %s""").format(tx.table("photo")),
@@ -321,6 +320,16 @@ class PhotoAnalysisService:
             if row is None:
                 return None
             photo_id, road_id, status, attempt_no, lease_expired, config_id = row
+            if config_id not in ACTIVE_CONFIG_IDS and (status == "queued" or
+                    (status == "running" and lease_expired)):
+                # A deployment must never run B2 under a queued B0 config ID.
+                tx.execute(sql.SQL("""UPDATE {} SET status='failed',
+                    reason_code='dependency_unavailable', finished_at=clock_timestamp(),
+                    lease_until=NULL, worker_id=NULL, claim_token_hash=NULL
+                    WHERE id=%s""").format(tx.table("analysis_job")), (job_id,))
+                audit.emit("analysis_job", dataset=context.dataset_id, outcome="failed",
+                           reason="retired_model_config")
+                return None
             if status == "queued":
                 next_attempt = attempt_no
             elif status == "running" and lease_expired:

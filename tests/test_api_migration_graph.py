@@ -30,6 +30,7 @@ SEGMENTATION = "7c2d91e4a6b8"
 CAPTURE = "bf8dfba43a6e"
 MEASUREMENT = "209d16c24e17"
 DACUP = "b250c46c0794"
+B2 = "c361d57d1805"
 PREVIEW = {"schema": "firelane.segmentation-preview.v1", "synthetic": "saved-preview"}
 BRANCH_TABLES = {ANALYSIS: "analysis_job_vehicle", SCENARIO: "scenario"}
 SNAPSHOT_TABLES = {
@@ -48,7 +49,7 @@ def test_migration_history_has_one_head_without_rewriting_published_branches():
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         history = scripts()
-        assert history.get_heads() == [DACUP]
+        assert history.get_heads() == [B2]
         revisions = list(history.walk_revisions())
     assert len({item.revision for item in revisions}) == len(revisions)
     assert set(history.get_revision(MERGE).down_revision) == {ANALYSIS, SCENARIO}
@@ -58,13 +59,14 @@ def test_migration_history_has_one_head_without_rewriting_published_branches():
     assert history.get_revision(CAPTURE).down_revision == SEGMENTATION
     assert history.get_revision(MEASUREMENT).down_revision == CAPTURE
     assert history.get_revision(DACUP).down_revision == MEASUREMENT
+    assert history.get_revision(B2).down_revision == DACUP
 
 
 @pytest.mark.parametrize("current", [ANALYSIS, SCENARIO, MERGE])
 def test_upgrade_plan_reaches_capture_after_segmentation_and_merge(current):
     history = scripts()
     planned = [step.revision.revision for step in history._upgrade_revs("head", (current,))]
-    assert planned[-4:] == [SEGMENTATION, CAPTURE, MEASUREMENT, DACUP]
+    assert planned[-5:] == [SEGMENTATION, CAPTURE, MEASUREMENT, DACUP, B2]
     if current != MERGE:
         assert planned.index(MERGE) < planned.index(SEGMENTATION)
 
@@ -222,9 +224,15 @@ def test_upgrade_to_one_head_preserves_both_branches_and_runtime_permissions(mig
     with engine.connect() as connection:
         assert connection.exec_driver_sql(
             "SELECT version_num FROM firelane_meta.alembic_version"
-        ).scalars().all() == [DACUP]
+        ).scalars().all() == [B2]
         for schema in ("real", "simulation"):
             assert sa.inspect(connection).has_table("capture_request", schema=schema)
+            configs = dict(connection.exec_driver_sql(
+                f"SELECT id, algorithm_version FROM {schema}.analysis_config"
+            ).all())
+            assert configs["cfg-segformer-b0-corridor-v1"] == "segformer-b0-corridor-v1"
+            assert configs["cfg-segformer-b2-corridor-v1"] == "segformer-b2-corridor-v1"
+            assert configs["cfg-segformer-b2-dacup-corridor-v1"] == "segformer-b2-dacup-woinpaint-corridor-v1"
             if ANALYSIS in branches:
                 expected = PREVIEW if SEGMENTATION in initial else None
                 assert connection.exec_driver_sql(

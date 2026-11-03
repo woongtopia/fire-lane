@@ -1,5 +1,7 @@
 # FireLane API 명세서
 
+2026-11-03 사용자 요청으로 기본 분할 모델을 SegFormer B2로 전환한다. 입력 512×512·CPU·GIS 기준 폭·DaCUP·0.3m 단회 차감은 유지한다. 새 설정은 `cfg-segformer-b2-corridor-v1`과 `cfg-segformer-b2-dacup-corridor-v1`이며 DB migration `c361d57d1805`와 B2 가중치를 먼저 준비해야 한다. 과거 B0 설정·분석 이력은 보존하며 새 작업 접수·catalog는 B2 설정만 사용한다. 같은 설정 ID로 제한된 비교·재사용은 B0 결과를 B2 결과로 승계하지 않는다. 이전 B0 대기/임대 만료 작업은 B2로 실행하지 않고 실패 처리한다. 코드 전환과 서버 배포·정확도 검증은 별개다.
+
 설계 기준: 2026년 10월 11일 · 신규 공통 서버 v1 HTTP 규약 · 공통 기반 구현, 기능별 연결 미완료 · 설계 변경 근거: DECISIONS §263
 
 사진 등록부터 AI 분석, GIS 경로 추천, 사람의 검토와 선택 이력까지 연결하는 HTTP 규약이다. 기능 주담당은 자기 영역의 API·저장 로직과 파트 간 연결을 구현한다. 재웅은 PM·일정 관리·인프라·배포를 맡고 공통 실행·인증·DB/S3 환경을 제공하며 전체 기능 통합을 전담하지 않는다. 공통 서버는 `GET /api/v1/health`를 제공하며 2026-10-22 catalog·관제 세션·경로 라우터를 등록하고 같은 날 DB·근거 파일 저장소에 연결했다(DECISIONS §336). 2026-10-23 작업 브랜치에는 3D 저장 사진용 사진 등록·분석 접수·작업 조회 라우터와 도로 상태 게시를 연결했다. 별도 저장소·모델 설정이 필요하며 실제 Docker·3D 브라우저에서 완료와 도로 반영을 확인했다(docs/ROI_PROGRESS.md §6-18). 공통 서버 배포와 폭 정확도 검증은 남아 있다. 기존 기반과 남은 연결은 10절과 [MASTER §18-9](../docs/MASTER.md#18-9-db-확장)에서 확인한다. 이 명세가 HTTP 규약의 정본이며 [DB 설계](03_데이터베이스설계서.md)와 [시스템 설계](05_시스템및연동설계서.md)를 함께 적용한다.
@@ -182,7 +184,7 @@
 | `radius_m` | 예. 이번 사용자 지정값 `150`. 분석·통행 판정 숫자가 아니라 촬영 대상 선택 반경 |
 | `camera_ids` | 예. 위 반경에서 GIS가 고른 중복 없는 기존 CCTV ID 목록. 화면 번호로 ID를 만들지 않음 |
 | `vehicle_profile_id` | 예. `/catalog`에서 확인한 선택 차량 ID |
-| `config_id` | 예. `/catalog`에서 확인한 `cfg-segformer-b0-corridor-v1` 또는 `cfg-segformer-dacup-corridor-v1`. 두 설정 모두 촬영 회차와 분석 접수에 사용할 수 있으며 기본값은 앞의 설정이다. DaCUP 실행 자료가 없을 때 분석 실패로 처리하는 규칙은 §3.5b를 따른다 |
+| `config_id` | 예. `/catalog`에서 확인한 `cfg-segformer-b2-corridor-v1` 또는 `cfg-segformer-b2-dacup-corridor-v1`. 두 설정 모두 촬영 회차와 분석 접수에 사용할 수 있으며 기본값은 앞의 설정이다. DaCUP 실행 자료가 없을 때 분석 실패로 처리하는 규칙은 §3.5b를 따른다 |
 
 ```json
 {
@@ -193,7 +195,7 @@
   "radius_m": 150,
   "camera_ids": ["CCTV-00000000000000000000000000000000"],
   "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
-  "config_id": "cfg-segformer-b0-corridor-v1"
+  "config_id": "cfg-segformer-b2-corridor-v1"
 }
 ```
 
@@ -359,7 +361,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 | --- | --- | --- | --- |
 | client_run_id | string | 예 | GIS가 최초 전송 전에 생성한 실행 ID. 재시도/재전송에 유지 |
 | photo_id | string | 예 | available 사진 |
-| config_id | string | 예 | `cfg-segformer-b0-corridor-v1`(SegFormer) 또는 `cfg-segformer-dacup-corridor-v1`(SegFormer + DaCUP, DECISIONS §396). 화면 기본값은 앞의 설정이다 |
+| config_id | string | 예 | `cfg-segformer-b2-corridor-v1`(SegFormer) 또는 `cfg-segformer-b2-dacup-corridor-v1`(SegFormer + DaCUP, DECISIONS §396). 화면 기본값은 앞의 설정이다 |
 | vehicle_profile_id | string | 예 | 현재 `vehicle-midsize-pumper-team-v1`(2.5m) 또는 `vehicle-narrow-pumper-team-v1`(1.9m, DECISIONS §372). DB 폭이 등록 폭과 다르면 409 policy_unresolved |
 
 현장 사진(field_photo)·저장 영상 프레임(saved_video_frame)은 real, 가상 사진(simulation)은 simulation 데이터셋에서 접수한다. 요청 본문은 위 네 필드만 받는다. `measurement_input`·ROI·기준 폭·실험 정답을 보내면 422다. 서버는 등록된 사진의 `road_segment.reference_width_m`을 기준 폭으로 사용하고 기존 AI 실행에서 ROI를 자동으로 정한다. 사진과 별도 저장한 `experiment_manifest`는 분석 입력으로 전달하지 않는다.
@@ -368,7 +370,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 {
   "client_run_id": "run-001",
   "photo_id": "photo-001",
-  "config_id": "cfg-segformer-b0-corridor-v1",
+  "config_id": "cfg-segformer-b2-corridor-v1",
   "vehicle_profile_id": "vehicle-midsize-pumper-team-v1"
 }
 ```
@@ -421,7 +423,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
     "publication_reason_code": null,
     "road_segment_id": "road-001",
     "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
-    "config_id": "cfg-segformer-b0-corridor-v1",
+    "config_id": "cfg-segformer-b2-corridor-v1",
     "raw_free_width_m": 3.1,
     "passage_deduction_m": 0.3,
     "passage_deduction_state": "applied",
@@ -461,11 +463,11 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 - §3.5와 같은 실행에서 함께 저장하므로 저장·재사용·차량별 동일 기록·데이터셋 범위·404 규칙이 같다. 기록이 없으면 "이 분석 결과에는 저장된 측정 근거가 없습니다."다.
 - 폭을 산출하지 못한 결과는 `status=unavailable`·`reason`과 함께 `bottleneck`이 null이다. 화면은 측정선 없이 사유를 표시한다.
-- DaCUP 장애물 마스크는 §3.5b로 따로 조회한다. `cfg-segformer-dacup-corridor-v1` 결과의 측정 근거는 그 마스크를 통로에서 뺀 뒤의 좌표다.
+- DaCUP 장애물 마스크는 §3.5b로 따로 조회한다. `cfg-segformer-b2-dacup-corridor-v1` 결과의 측정 근거는 그 마스크를 통로에서 뺀 뒤의 좌표다.
 
 ### 3.5b GET /analysis-results/{analysis_result_id}/obstacles
 
-2026-10-30 구현(DECISIONS §396, dev·서버 반영 전). SegFormer + DaCUP 설정(`cfg-segformer-dacup-corridor-v1`) 결과가 폭 계산에서 통로로 보지 않은 DaCUP 장애물 마스크를 그대로 돌려준다. 형식은 `src/contracts/obstacle_mask.schema.json`의 `firelane.obstacle-mask.v1`(원본 sha256·크기, SegFormer 마스크와 같은 격자의 0/1 RLE, score > 0.5)이다. 저장·재사용·데이터셋 범위는 §3.5와 같다. SegFormer만 쓴 설정 결과와 실행 오류 결과는 404 "이 분석 결과에는 DaCUP 장애물 마스크가 없습니다."다. DaCUP 실행 자료가 없는 서버에서 이 설정 작업은 `dependency_unavailable`로 실패하며 SegFormer 단독 폭으로 대신하지 않는다.
+2026-10-30 구현(DECISIONS §396, dev·서버 반영 전). SegFormer + DaCUP 설정(`cfg-segformer-b2-dacup-corridor-v1`) 결과가 폭 계산에서 통로로 보지 않은 DaCUP 장애물 마스크를 그대로 돌려준다. 형식은 `src/contracts/obstacle_mask.schema.json`의 `firelane.obstacle-mask.v1`(원본 sha256·크기, SegFormer 마스크와 같은 격자의 0/1 RLE, score > 0.5)이다. 저장·재사용·데이터셋 범위는 §3.5와 같다. SegFormer만 쓴 설정 결과와 실행 오류 결과는 404 "이 분석 결과에는 DaCUP 장애물 마스크가 없습니다."다. DaCUP 실행 자료가 없는 서버에서 이 설정 작업은 `dependency_unavailable`로 실패하며 SegFormer 단독 폭으로 대신하지 않는다.
 
 ### 3.6 3D 시나리오 저장·미리보기 목록
 
@@ -738,4 +740,4 @@ S3 설정의 `profile_name` 필드는 필수이며 PC는 제한 역할 프로필
 
 2026-10-30 구현(DECISIONS §395): 분석 결과에 폭 계산 근거를 함께 저장하고 §3.5a로 조회한다. 기존 요청·응답 형식은 그대로다. DB 추가 마이그레이션 209d16c24e17(`analysis_result.measurement_evidence` JSONB)을 bf8dfba43a6e 다음에, API 재시작 전에 적용한다. 이전 결과는 채우지 않으며 화면은 재분석 필요로 표시한다.
 
-2026-10-30 구현(DECISIONS §396): SegFormer + DaCUP 설정 `cfg-segformer-dacup-corridor-v1`과 §3.5b를 더한다. 기존 설정의 요청·응답과 계산은 그대로다. DB 추가 마이그레이션 b250c46c0794(설정 행, `analysis_result.obstacle_mask` JSONB)를 209d16c24e17 다음에 적용한다. 서버에 DaCUP 실행 자료를 넣기 전에는 화면 기본값을 바꾸지 않는다.
+2026-10-30 구현(DECISIONS §396): SegFormer + DaCUP 설정 `cfg-segformer-b2-dacup-corridor-v1`과 §3.5b를 더한다. 기존 설정의 요청·응답과 계산은 그대로다. DB 추가 마이그레이션 b250c46c0794(설정 행, `analysis_result.obstacle_mask` JSONB)를 209d16c24e17 다음에 적용한다. 서버에 DaCUP 실행 자료를 넣기 전에는 화면 기본값을 바꾸지 않는다.

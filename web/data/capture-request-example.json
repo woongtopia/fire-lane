@@ -6,7 +6,7 @@
   "catalog": {
     "dataset_id": "simulation",
     "vehicle_profiles": [{"id": "vehicle-midsize-pumper-team-v1", "name": "예시 중형 펌프차", "input_width_m": 2.5, "width_basis": "UI 연결 시험용 합성 입력"}],
-    "analysis_configs": [{"id": "cfg-segformer-b0-corridor-v1", "algorithm_version": "example-only", "passage_deduction_m": 0.3, "yellow_upper_m": 0.3}]
+    "analysis_configs": [{"id": "cfg-segformer-b2-corridor-v1", "algorithm_version": "example-only", "passage_deduction_m": 0.3, "yellow_upper_m": 0.3}]
   },
   "directions": [
     {"camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8", "direction_id": "example-east", "road_segment_id": "DM-193327-283490-U9HZ", "label": "예시 · 도착 골목 동쪽", "obstacle_target": true},
@@ -22,7 +22,7 @@
     "capture_request_id": "example-capreq-1", "context_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "status": "completed", "version": 3,
     "status_path": "/api/v1/capture-requests/example-capreq-1", "executor_tab_id": "tab-demo-1", "scenario_id": "scenario-example-1",
     "destination": {"lon": 126.926858, "lat": 35.147772}, "radius_m": 150, "camera_ids": ["CCTV-50e3d34ace375d9198ef46fd5d1ef3b8"],
-    "vehicle_profile_id": "vehicle-midsize-pumper-team-v1", "config_id": "cfg-segformer-b0-corridor-v1",
+    "vehicle_profile_id": "vehicle-midsize-pumper-team-v1", "config_id": "cfg-segformer-b2-corridor-v1",
     "created_at": "2026-10-29T00:00:00Z", "updated_at": "2026-10-29T00:00:02Z",
     "items": [{"camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8", "direction_id": "example-east", "road_segment_id": "DM-193327-283490-U9HZ",
       "client_run_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "analysis_status": "succeeded", "photo_id": "example-photo-1", "captured_at": "2026-10-29T00:00:00Z", "scene_version": "example-scene-1",

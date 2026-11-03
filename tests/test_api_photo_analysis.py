@@ -1090,7 +1090,9 @@ def test_explicit_old_photo_reanalysis_runs_ai_after_identical_new_photo(pg):
         assert all(state["version"] == 3 for state in team_states(api).values())
 
 
-def test_resent_identical_photo_reuses_previous_result_without_ai(pg):
+@pytest.mark.parametrize("retired_config", [None, "cfg-segformer-b0-corridor-v1",
+                                           "cfg-segformer-dacup-corridor-v1"])
+def test_resent_identical_photo_reuses_previous_result_without_ai(pg, retired_config):
     """직전 사진이 다시 전달되면 AI를 다시 돌리지 않고, 다른 사진·같은 사진 재분석은 새로 분석한다."""
     with psycopg.connect(pg.admin_dsn) as admin:
         admin.execute("INSERT INTO simulation.road_node (id) VALUES ('frame-a'), ('frame-b')")
@@ -1150,8 +1152,20 @@ def test_resent_identical_photo_reuses_previous_result_without_ai(pg):
         assert first["publication_status"] == "published"
         assert road()["version"] == 1
 
+        if retired_config:
+            # Simulate preserved pre-upgrade history, without executing a retired model.
+            with psycopg.connect(pg.admin_dsn) as admin:
+                admin.execute("UPDATE simulation.analysis_job SET config_id=%s", (retired_config,))
+                admin.execute("UPDATE simulation.analysis_result SET config_id=%s", (retired_config,))
+
         resent_photo = register(first_frame, "frame-2-resent")
         resent = run(resent_photo, "run-2")
+        if retired_config:
+            assert len(analyzed) == 2
+            assert resent["raw_free_width_m"] == 3.5
+            assert resent["config_id"] == CONFIG_ID
+            assert resent["publication_reason_code"] not in ("same_frame", "frame_unchanged")
+            return
         assert len(analyzed) == 1  # 같은 바이트의 새 사진은 AI를 다시 실행하지 않는다.
         assert (resent["publication_status"], resent["publication_reason_code"],
                 resent["road_status_version"]) == ("published", "same_frame", 2)

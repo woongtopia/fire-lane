@@ -1,5 +1,7 @@
 # 공통 API·DB 실행 안내
 
+2026-11-03 사용자 요청으로 기본 분할 모델을 SegFormer B2로 전환한다. 입력 512×512·CPU·GIS 기준 폭·DaCUP·0.3m 단회 차감은 유지한다. 새 설정은 `cfg-segformer-b2-corridor-v1`과 `cfg-segformer-b2-dacup-corridor-v1`이며 DB migration `c361d57d1805`와 B2 가중치를 먼저 준비해야 한다. 과거 B0 설정·분석 이력은 보존하며 새 작업 접수·catalog는 B2 설정만 사용한다. 같은 설정 ID로 제한된 비교·재사용은 B0 결과를 B2 결과로 승계하지 않는다. 이전 B0 대기/임대 만료 작업은 B2로 실행하지 않고 실패 처리한다. 코드 전환과 서버 배포·정확도 검증은 별개다.
+
 공통 API, PostgreSQL, 사진 저장소, AI 실행 환경과 웹 연결의 준비·실행·확인 절차다.
 별도 표시가 없으면 **저장소 루트**에서 명령을 실행한다. 먼저 [개발 환경 설치](../../docs/MASTER.md#14-1-받자마자-한-번)를 마친다.
 GIS 화면만 확인하려면 [빠른 시작](../../README.md#빠른-시작)을 따른다.
@@ -141,7 +143,7 @@ uv run --no-sync python tools/db_check_privileges.py
 # 2. API(로컬 폴더 저장) → 3. 웹. 화면과 API는 같은 주소 127.0.0.1:8080에서 만난다.
 $env:FIRELANE_API_IDEMPOTENCY_WAIT_MS = "1000"   # 로컬 시험값
 $env:FIRELANE_LOCAL_OBJECTS_DIR = Join-Path $env:LOCALAPPDATA 'FireLane\api-objects'
-$env:FIRELANE_AI_MODEL_DIR = Join-Path $env:LOCALAPPDATA 'FireLane\models\segformer-b0-cityscapes'
+$env:FIRELANE_AI_MODEL_DIR = Join-Path $env:LOCALAPPDATA 'FireLane\models\segformer-b2-cityscapes'
 # 3D 촬영 저장을 받을 serve.py는 별도 터미널에서 먼저 켠다: uv run --no-sync python tools/serve.py --scene3d 8011
 uv run --no-sync python tools/infra_preflight.py --check-db --with local-storage --with scene3d-capture --with ai
 docker compose -f docker-compose.yml -f infra/api/compose.local-storage.yml -f infra/api/compose.ai.yml --profile api up -d --build api
@@ -363,7 +365,7 @@ EC2처럼 프로젝트 가상환경이 없는 서버는 기본 `python3`(3.9 이
 모델은 [기존 사진 분석 환경 안내](../../web/README.md#로컬-사진-ai-분석)의 검증된 세 파일을 재사용한다. 아래 모델 경로를 실제 폴더로 지정하고 Linux 컨테이너를 사용하는 Docker Desktop에서 실행한다. Compose는 모델을 읽기 전용으로 연결하며 없는 호스트 폴더를 자동 생성하지 않는다. 사진·모델·인증 파일은 이미지에 넣지 않는다.
 
 ```powershell
-$env:FIRELANE_AI_MODEL_DIR = Join-Path $env:LOCALAPPDATA 'FireLane\models\segformer-b0-cityscapes'
+$env:FIRELANE_AI_MODEL_DIR = Join-Path $env:LOCALAPPDATA 'FireLane\models\segformer-b2-cityscapes'
 docker compose -f docker-compose.yml -f infra/api/compose.ai.yml --profile api build api
 ```
 
@@ -460,7 +462,7 @@ Remove-Item -LiteralPath .secrets/aws_storage_credentials
 아래 `-p fire-lane`은 기존 로컬 Compose 프로젝트와 DB 볼륨을 계속 사용하는 이름이다. 다른 PC는 이미 사용 중인 프로젝트 이름을 확인해 맞춘다. 원본 폴더와 분리 작업폴더에서 같은 프로젝트를 동시에 실행하지 않는다. 세 Compose 파일을 모든 명령에 같은 순서로 지정해야 S3와 AI 설정이 함께 유지된다.
 
 ```powershell
-$env:FIRELANE_AI_MODEL_DIR = Join-Path $env:LOCALAPPDATA 'FireLane\models\segformer-b0-cityscapes'
+$env:FIRELANE_AI_MODEL_DIR = Join-Path $env:LOCALAPPDATA 'FireLane\models\segformer-b2-cityscapes'
 $env:FIRELANE_API_IDEMPOTENCY_WAIT_MS = "1000" # 기존 로컬 시험값. 운영값은 별도 확정
 docker compose -p fire-lane -f docker-compose.yml -f infra/api/compose.storage.yml -f infra/api/compose.ai.yml --profile api config --quiet
 if ($LASTEXITCODE -ne 0) { throw "Compose 설정을 확인하세요." }

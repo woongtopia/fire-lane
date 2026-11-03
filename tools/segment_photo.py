@@ -16,10 +16,10 @@ from pathlib import Path
 from typing import Any
 
 SCHEMA = "firelane.segmentation-preview.v1"
-MODEL_ID = "nvidia/segformer-b0-finetuned-cityscapes-1024-1024"
-MODEL_REVISION = "a8df754056355c08d3d8c9c4f5b5988e4bd2f676"
-WEIGHTS_SHA256 = "1ed65f56d8c76fc7e11988ed5b7b4302e1c78706ea86583a54c1c9e07133c1d5"
-WEIGHTS_PROVENANCE = "SFconvertbot conversion PR #4; not merged main"
+MODEL_ID = "nvidia/segformer-b2-finetuned-cityscapes-1024-1024"
+MODEL_REVISION = "0c7deb3b8c00f93d13c5e2d69763810e2114df0d"
+WEIGHTS_SHA256 = "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550"
+WEIGHTS_PROVENANCE = "SFconvertbot conversion PR #3; not merged main"
 INPUT_SIZE = 512
 MASK_MAX_SIDE = 1024
 MAX_PHOTO_BYTES = 40 * 1024 * 1024

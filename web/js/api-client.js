@@ -26,7 +26,7 @@ export const LOGIN_PATH = "/session";
 const LOGIN_DEFAULT_DATASET = "simulation";
 // CONNECT §3·§6의 첫 통합 실행 기본값. 실제 제원은 /catalog 응답을 확인한다.
 export const ANALYSIS_DEFAULTS = Object.freeze({
-  vehicleProfileId:"vehicle-midsize-pumper-team-v1",configId:"cfg-segformer-b0-corridor-v1",
+  vehicleProfileId:"vehicle-midsize-pumper-team-v1",configId:"cfg-segformer-b2-corridor-v1",
 });
 const WRITE_METHODS = new Set(["POST", "PUT"]);
 

@@ -485,3 +485,12 @@ C:/Users/aica_/Virtual_Environment_Image/GCTV4/GCTV4-3_0001.png 및 _0002.png와
 ### 2026-10-30 · #375 SegFormer 제품 탭 연결
 
 최신 dev 9ebbf35의 별도 codex/segmentation-api-ui에서 공유 simulation 사진의 저장 분할 결과를 제품 탭에 연결했다. API ID 선택·버전 확인·해시/크기 검증·늦은 응답 무시·실패 원본 복귀를 포함한다. 관련 자동 검사 267개 통과. 실제 B0 분석과 제품 브라우저 그림은 [EXP-20261030-03](../data/field/experiments/EXP-20261030-03/inputs.md)에 남겼다. real 비표시 정책·모델·판정은 유지했다. 아직 커밋·병합·EC2 배포하지 않았다.
+
+
+### 2026-11-03 · 기본 SegFormer B2 전환
+
+사용자 요청으로 최신 dev `6c1f0770` 기반의 기존 `C:/dev/fire-lane-b2` (`part/roi-segformer-b2`, 시작 시 수정 없음)에서 기본 분할을 B2로 변경했다. 원래 `C:/dev/fire-lane`의 브랜치·미추적 실험 자료는 보존했다. 고정 revision·safetensors 해시를 확인하고 모델을 `C:/dev/firelane-models/segformer-b2-cityscapes`에 준비했다. 실행 시 이 경로를 `FIRE_LANE_SEGFORMER_MODEL`(로컬) 또는 `FIRELANE_AI_MODEL_DIR`(Compose)에 지정한다. 기존 B0 폴더를 덮어쓰지 않았다.
+
+입력 512×512·CPU·GIS 폭 환산·DaCUP·판정 수치는 유지한다. 새 설정 두 개와 마이그레이션 `c361d57d1805`를 추가하고 GIS·3D 기본값과 catalog를 연결했다. B0 이력은 조회·표시할 수 있으나 새 접수와 B2 재사용에서는 제외한다. 이전 B0 대기/임대 만료 작업은 B2로 실행하지 않는다. DECISIONS §396의 후속에 이유를 기록했다.
+
+검사: 임시 PostgreSQL에서 사진·촬영·경로·마이그레이션 125개 통과. 추가한 B0 이력 재사용 차단과 마이그레이션 보존 검사 13개 통과(앞 검사와 중복 포함). 분할·복구·로컬 API·계약·문서·소유권 167개 통과, JS 분할·근거·사진 API·3D·촬영·폭 계산 121개 통과. 실제 B2 가중치로 합성 32×24 단색 입력을 512×512 CPU 추론해 19종 분류 결과 생성 확인. 합성 입력 실행 확인이며 실제 사진 폭·정확도·처리시간 KPI 측정은 아니다. 현장 사진 평가·DaCUP 실제 실행·브라우저 전체 시연·dev 병합·운영 DB 반영·서버 배포는 이번에 하지 않았다. 로컬 구현·검사 후 추적 이슈 [#404](https://github.com/woongtopia/fire-lane/issues/404)를 등록했다. 사용자 요청으로 dev 대상 PR을 준비하며, 이 기록은 원격 CI·승인·병합 완료를 뜻하지 않는다.

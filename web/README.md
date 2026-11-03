@@ -1,5 +1,7 @@
 # web — 동명동 진입판정 지도
 
+2026-11-03 사용자 요청으로 기본 분할 모델을 SegFormer B2로 전환한다. 입력 512×512·CPU·GIS 기준 폭·DaCUP·0.3m 단회 차감은 유지한다. 새 설정은 `cfg-segformer-b2-corridor-v1`과 `cfg-segformer-b2-dacup-corridor-v1`이며 DB migration `c361d57d1805`와 B2 가중치를 먼저 준비해야 한다. 과거 B0 설정·분석 이력은 보존하며 새 작업 접수·catalog는 B2 설정만 사용한다. 같은 설정 ID로 제한된 비교·재사용은 B0 결과를 B2 결과로 승계하지 않는다. 이전 B0 대기/임대 만료 작업은 B2로 실행하지 않고 실패 처리한다. 코드 전환과 서버 배포·정확도 검증은 별개다.
+
 MapLibre GL JS 5 + deck.gl 9 (interleaved) + V-World.
 
 ## 실행
@@ -50,7 +52,7 @@ CCTV·도로·화면 조작은 지도 스타일이 준비되면 한 번 초기�
 ```powershell
 $flPython = Join-Path $env:LOCALAPPDATA 'FireLane\photo-ai-venv\Scripts\python.exe'
 $env:FIRE_LANE_SEGMENT_PYTHON = $flPython
-$env:FIRE_LANE_SEGFORMER_MODEL = Join-Path $env:LOCALAPPDATA 'FireLane\models\segformer-b0-cityscapes'
+$env:FIRE_LANE_SEGFORMER_MODEL = Join-Path $env:LOCALAPPDATA 'FireLane\models\segformer-b2-cityscapes'
 & $flPython .\tools\serve.py 8000 --host 127.0.0.1
 # http://127.0.0.1:8000/
 ```
@@ -176,7 +178,7 @@ GET의 회차 `items`에 등록된 `photo_id`부터 읽고, 분석 작업의 실
 
 ## SegFormer + DaCUP 등록 사진 연동 (2026-10-23)
 
-`demo-road-photos.json`에 등록된 기존 공개용 사진 7장의 라이브 분석은 `SegFormer B0 + DaCUP w/o-inpaint`만 사용한다. GeoCalib·UniDepth·Metric3D·MoGe·Grounding DINO·YOLO는 이 실행 경로에서 불러오지 않는다. 과거 실험과 기록 파일은 보존한다.
+`demo-road-photos.json`에 등록된 기존 공개용 사진 7장의 라이브 분석은 `SegFormer B2 + DaCUP w/o-inpaint`만 사용한다. GeoCalib·UniDepth·Metric3D·MoGe·Grounding DINO·YOLO는 이 실행 경로에서 불러오지 않는다. 과거 실험과 기록 파일은 보존한다.
 
 `tools/dacup_photo.py`는 별도 DaCUP 환경에서 동일 원본을 읽고 고정 체크포인트 해시/사진 해시/격자를 확인한다. 이상점수 > 0.5인 픽셀을 통로에서 제외한다. SegFormer 의미분류와 기준 ROI는 변경하지 않는다. GIS 폭 × 이미지 단면 비율의 조건부 추정이며 지면 원근 보정이나 타이어 접지점 측정은 아니다. DaCUP 실패 시 미터 폭은 null로 실패 처리하며 SegFormer 단독 결과로 대체하지 않는다.
 
@@ -195,7 +197,7 @@ GET의 회차 `items`에 등록된 `photo_id`부터 읽고, 분석 작업의 실
 - 측정선: 노랑 점선은 분석 ROI, 하늘색은 GIS 기준 전체 폭, 초록 A–B는 실제 폭 환산에 사용한 남은 통로다. 인접 두 행의 겹침이 최소값이면 주황 점선으로 인접 행을 표시한다. GIS 기준 폭·픽셀 비율·산출식·원본 기준 A/B 좌표를 함께 보여준다.
 - 미산출 사진은 원본과 이유를 표시하며 측정선을 만들지 않는다. 분석 대기/실패 시 완료 후 보기를 다시 선택한다. 화면상의 선은 지면 원근 보정이나 타이어 접지 검증을 뜻하지 않는다.
 
-**공통 API(simulation) 사진**(2026-10-30, DECISIONS §395)은 서버에 저장된 결과만 조회한다. 버튼은 AI를 다시 실행하지 않는다. 현재 사진의 버전·도로·분석 상태를 확인한 뒤 결과 ID를 현재 사진의 완료된 분석 → 촬영 회차 항목 → 현재 게시 결과 캐시 순서로 찾고, ID가 없으면 `roads/status`를 조회한다. 오래된·진행 중 분석이나 결과 없는 촬영 회차는 과거 게시 결과로 대체하지 않는다. SegFormer는 `GET /analysis-results/{id}/segmentation`만, 측정선은 같은 기록과 `GET /analysis-results/{id}/measurement`(폭 계산기 출력 그대로)를 읽어 기존 그리기 코드로 표시한다. 저장 기록의 원본 SHA256·크기가 지금 사진과 다르면(다른 사진·이전 결과·재사용 원본) 겹쳐 그리지 않고 사유를 표시한다. 기록이 없는 과거 결과는 「재분석 필요」로 표시한다. 두 근거는 새로 분석한 결과(3D 화면의 촬영·등록, 도착지 촬영 회차)에 함께 저장된다. DaCUP 보기는 SegFormer + DaCUP 설정(`cfg-segformer-dacup-corridor-v1`, DECISIONS §396) 결과에 저장된 장애물 마스크를 `GET /analysis-results/{id}/obstacles`로 읽어 그린다. 기본 설정 `cfg-segformer-b0-corridor-v1` 결과에는 마스크가 없어 「DaCUP 미사용」 사유만 표시한다.
+**공통 API(simulation) 사진**(2026-10-30, DECISIONS §395)은 서버에 저장된 결과만 조회한다. 버튼은 AI를 다시 실행하지 않는다. 현재 사진의 버전·도로·분석 상태를 확인한 뒤 결과 ID를 현재 사진의 완료된 분석 → 촬영 회차 항목 → 현재 게시 결과 캐시 순서로 찾고, ID가 없으면 `roads/status`를 조회한다. 오래된·진행 중 분석이나 결과 없는 촬영 회차는 과거 게시 결과로 대체하지 않는다. SegFormer는 `GET /analysis-results/{id}/segmentation`만, 측정선은 같은 기록과 `GET /analysis-results/{id}/measurement`(폭 계산기 출력 그대로)를 읽어 기존 그리기 코드로 표시한다. 저장 기록의 원본 SHA256·크기가 지금 사진과 다르면(다른 사진·이전 결과·재사용 원본) 겹쳐 그리지 않고 사유를 표시한다. 기록이 없는 과거 결과는 「재분석 필요」로 표시한다. 두 근거는 새로 분석한 결과(3D 화면의 촬영·등록, 도착지 촬영 회차)에 함께 저장된다. DaCUP 보기는 SegFormer + DaCUP 설정(`cfg-segformer-dacup-corridor-v1`, DECISIONS §396) 결과에 저장된 장애물 마스크를 `GET /analysis-results/{id}/obstacles`로 읽어 그린다. 기본 설정 `cfg-segformer-b2-corridor-v1` 결과에는 마스크가 없어 「DaCUP 미사용」 사유만 표시한다.
 
 촬영 회차 밖의 simulation은 도로색·경로를 회색 미확인으로 유지하면서, 사진창의 저장 근거 조회에는 별도로 현재 게시 결과 ID를 사용한다(DECISIONS §400). 새로고침 뒤에도 현재 사진과 원본 해시·크기가 맞는 저장 그림을 볼 수 있다. 로그인·데이터셋·차량이 바뀌거나 조회가 실패하면 이전 결과 ID를 사용하지 않는다.
 
@@ -300,7 +302,7 @@ $flPackages = Join-Path $env:LOCALAPPDATA 'FireLane\photo-ai-venv\Lib\site-packa
 
 같은 날 작업자 재사용을 적용한 실제 HTTP 시험에서는 첫 요청 4.747860초, 후속 요청 1.548452초, 잘못된 사진을 거절한 뒤 정상 요청 1.526327초를 관찰했다. 세 정상 응답의 분할 결과는 이전과 같았다. 준비된 같은 PC·사진 한 장의 관찰이며 전체 GIS 표시·경로까지의 5초 목표 달성이나 다른 장비의 속도를 보장하지 않는다.
 
-기본 모델 폴더는 `%LOCALAPPDATA%\FireLane\models\segformer-b0-cityscapes`다. 2026-10-19 위 PC에 아래 고정 버전의 `config.json`, `preprocessor_config.json`, `model.safetensors`를 준비하고 기존 CLI의 해시·라벨 검사를 통과했다. 다른 PC의 파일 존재를 보장하는 기록은 아니다. 서버 실행 전에 `FIRE_LANE_SEGFORMER_MODEL` 환경 변수 또는 `tools/serve.py --model-dir "모델 폴더"`로 다른 검증된 경로를 지정할 수 있다. 다른 Python 환경을 사용하려면 `FIRE_LANE_SEGMENT_PYTHON`에 그 환경의 `python.exe` 경로 하나를 지정한다. 서버 실행 시점의 설정을 사용하므로 변경 후 서버를 다시 켠다.
+기본 모델 폴더는 `%LOCALAPPDATA%\FireLane\models\segformer-b2-cityscapes`다. 아래 고정 B2 버전의 세 파일을 준비한다. 기존 B0 폴더는 덮어쓰지 않는다. `FIRE_LANE_SEGFORMER_MODEL` 또는 `tools/serve.py --model-dir`로 준비한 폴더를 지정하고 `FIRE_LANE_SEGMENT_PYTHON`에 AI Python 경로를 지정한 뒤 서버를 다시 시작한다.
 
 MPO 사진은 첫 번째 주 프레임을 사용하고 EXIF 방향을 적용한다. WebP도 같은 입력 처리를 거치며 결과의 SHA-256은 변환 이미지가 아닌 선택한 원본 파일 바이트를 기준으로 한다.
 
@@ -309,7 +311,7 @@ MPO 사진은 첫 번째 주 프레임을 사용하고 EXIF 방향을 적용한�
 ```powershell
 $photoPath = "사진의 절대경로.JPG"
 $flPython = Join-Path $env:LOCALAPPDATA "FireLane\photo-ai-venv\Scripts\python.exe"
-$modelPath = Join-Path $env:LOCALAPPDATA "FireLane\models\segformer-b0-cityscapes"
+$modelPath = Join-Path $env:LOCALAPPDATA "FireLane\models\segformer-b2-cityscapes"
 $resultPath = Join-Path $env:TEMP ("firelane-segmentation-" + [guid]::NewGuid().ToString("N") + ".json")
 & $flPython tools/segment_photo.py --photo $photoPath --model-dir $modelPath --output $resultPath
 $resultPath
@@ -317,7 +319,7 @@ $resultPath
 
 생성한 JSON은 로컬 분석 결과이며 기본 GIS에서 불러오지 않는다. 결과의 사진 SHA-256·방향 적용 크기·라벨·RLE 길이는 분석에 사용한 원본 파일을 기준으로 한다. 재저장·압축한 사진은 같은 장면이어도 원본 파일과 다르며, 과거 변환 PNG로 만든 JSON은 분석에 실제 사용한 정확한 `*_input.png`에 대응한다. 기존 결과 검증·비교 모듈은 개발 코드로 보존한다.
 
-모델은 [NVIDIA SegFormer B0](https://huggingface.co/nvidia/segformer-b0-finetuned-cityscapes-1024-1024)의 [SFconvertbot 변환 PR #4](https://huggingface.co/nvidia/segformer-b0-finetuned-cityscapes-1024-1024/discussions/4), revision `a8df754056355c08d3d8c9c4f5b5988e4bd2f676`이다. main에 병합된 가중치로 표현하지 않는다. safetensors SHA-256은 `1ed65f56d8c76fc7e11988ed5b7b4302e1c78706ea86583a54c1c9e07133c1d5`이며 CLI가 확인한다. 네트워크 다운로드·원격 코드 실행·pickle 가중치 로딩을 하지 않는다. [NVIDIA 라이선스](https://github.com/NVlabs/SegFormer/blob/master/LICENSE)의 연구·평가 및 비상업 범위에서 실험하며 운영·재배포 허가를 확보했다는 뜻이 아니다.
+모델은 [NVIDIA SegFormer B2](https://huggingface.co/nvidia/segformer-b2-finetuned-cityscapes-1024-1024)의 [SFconvertbot 변환 PR #3](https://huggingface.co/nvidia/segformer-b2-finetuned-cityscapes-1024-1024/discussions/3), revision `0c7deb3b8c00f93d13c5e2d69763810e2114df0d`다. main에 병합된 가중치가 아니다. safetensors SHA-256은 `9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550`이며 CLI가 확인한다. 추론은 오프라인·safetensors만 사용한다. [NVIDIA 라이선스](https://github.com/NVlabs/SegFormer/blob/master/LICENSE)의 연구·평가 및 비상업 조건은 유지하며 공개 재배포 허가를 뜻하지 않는다. 모델 세 파일은 위 고정 revision의 `resolve/<revision>/<파일명>` 주소에서 준비한다.
 
 실제 모델 입력은 512×512이고 출력 마스크는 원본 종횡비를 유지하며 최장 1024px이다. 모델 이름의 1024를 이번 입력 크기로 오해하지 않는다. logits를 bilinear 보간한 뒤 argmax하며 도로 라벨 0을 보존한다. 표시 시간은 전처리·모델 로딩을 제외한 추론과 마스크 변환 시간이므로 전체 5초 목표의 검증값이 아니다. 파일 형식은 `src/contracts/segmentation_preview.schema.json`의 로컬 미리보기 계약이며 정식 관측·서버 API 계약이 아니다.
 
