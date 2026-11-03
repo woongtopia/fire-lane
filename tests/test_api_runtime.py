@@ -13,8 +13,11 @@ from datetime import UTC, datetime, timedelta
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+import pytest
 
-def test_installed_cli_auth_health_and_safe_access_log(tmp_path):
+
+@pytest.mark.parametrize("public_demo", [False, True])
+def test_installed_cli_auth_health_and_safe_access_log(tmp_path, public_demo):
     token = secrets.token_urlsafe(32)
     token_file = tmp_path / "tokens.json"
     token_file.write_text(json.dumps({"tokens": [{
@@ -26,17 +29,18 @@ def test_installed_cli_auth_health_and_safe_access_log(tmp_path):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    env = {**os.environ, "PYTHONUTF8": "1"}
+    env = {**os.environ, "PYTHONUTF8": "1", "FIRE_LANE_API_PUBLIC_DEMO": str(public_demo).lower()}
+    token_args = [] if public_demo else ["--token-file", str(token_file)]
     # 실제 설치된 패키지를 다른 cwd에서 실행해 저장소 상대 경로 의존도 확인한다.
     process = subprocess.Popen(
-        [sys.executable, "-m", "firelane_api", "--token-file", str(token_file), "--port", str(port),
+        [sys.executable, "-m", "firelane_api", *token_args, "--port", str(port),
          "--idempotency-wait-ms", "1000"],
         cwd=tmp_path, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
 
-    def get(headers=None, query=""):
-        request = Request(f"http://127.0.0.1:{port}/api/v1/health{query}", headers=headers or {})
+    def get(headers=None, query="", path="health"):
+        request = Request(f"http://127.0.0.1:{port}/api/v1/{path}{query}", headers=headers or {})
         try:
             response = urlopen(request, timeout=8)
         except HTTPError as error:
@@ -55,10 +59,16 @@ def test_installed_cli_auth_health_and_safe_access_log(tmp_path):
                 if process.poll() is not None or time.monotonic() >= deadline:
                     raise AssertionError("local API process did not become available") from None
                 time.sleep(0.05)
-        assert status == 401
+        assert status == (400 if public_demo else 401)
         assert body["error"]["request_id"] == headers["X-Request-Id"]
+        if public_demo:
+            status, headers, body = get(path="session")
+            assert status == 200 and body["access_mode"] == "public"
+            assert "Set-Cookie" not in headers
+            assert get({"Authorization": "Bearer invalid", "X-Dataset-Id": "real"})[0] == 401
+        auth_headers = {} if public_demo else {"Authorization": f"Bearer {token}"}
         status, _, body = get(
-            {"Authorization": f"Bearer {token}", "X-Dataset-Id": "real"},
+            {**auth_headers, "X-Dataset-Id": "real"},
             "?secret=synthetic-query-must-not-be-logged",
         )
         assert status == 503

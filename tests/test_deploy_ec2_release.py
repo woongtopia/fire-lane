@@ -496,6 +496,89 @@ def test_no_secret_health_reuses_production_probes_and_checks_auth(service_check
                                deployer.SERVICE_PROBE_SECONDS, deployer.SERVICE_COMMAND_SECONDS]
 
 
+@pytest.fixture
+def public_service_checks(service_checks, monkeypatch):
+    checks = service_checks
+    checks.dependencies["_public_demo"] = "true"
+    checks.overrides = {}
+
+    def urlopen(request, timeout):
+        assert 0 < timeout <= deployer.SERVICE_HTTP_SECONDS
+        checks.requests.append(request)
+        headers = dict(request.header_items())
+        assert not headers.get("Cookie")
+        path = request.full_url.removeprefix("https://team.example.invalid")
+        status, response_headers = 200, {"Content-Type": "application/json"}
+        if headers.get("Authorization"):
+            assert headers["Authorization"] == "Bearer deployment-invalid-token"
+            status, body = 401, {"error": {"code": "authentication_required"}}
+        elif path == "/api/photo-mode":
+            body = {"mode": "shared", "auth": "public"}
+        elif path == "/api/v1/session":
+            body = {"actor_id": "public-demo", "role": "reviewer", "datasets": ["real", "simulation"],
+                    "expires_at": None, "access_mode": "public"}
+        elif path == "/api/v1/catalog":
+            body = {"dataset_id": headers["X-dataset-id"]}
+        else:
+            assert path in ("/", "/scene3d/integrated/", "/api-check.html")
+            response_headers = {"Content-Type": "text/html"}
+            body = b"<!doctype html><html>public page</html>"
+        status, response_headers, body = checks.overrides.get(path, (status, response_headers, body))
+        raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+        return deployer.urllib.error.HTTPError(request.full_url, status, "test", response_headers, io.BytesIO(raw))
+
+    monkeypatch.setattr(deployer.urllib.request, "urlopen", urlopen)
+    return checks
+
+
+def test_public_deployment_checks_both_datasets_pages_and_invalid_bearer(public_service_checks):
+    checks = public_service_checks
+    deployer.verify_service(checks.config, runner=checks.runner)
+    assert len(checks.requests) == 8
+    catalogs = [r for r in checks.requests if r.full_url.endswith("/catalog")]
+    assert [r.get_header("X-dataset-id") for r in catalogs] == ["real", "simulation", "simulation"]
+    assert catalogs[-1].get_header("Authorization") == "Bearer deployment-invalid-token"
+
+
+@pytest.mark.parametrize("path,status,headers,body", [
+    ("/api/photo-mode", 200, {}, {"mode": "shared", "auth": "login"}),
+    ("/api/v1/session", 200, {}, {"access_mode": "login"}),
+    ("/api/v1/session", 200, {"Set-Cookie": "synthetic-visitor"}, {}),
+    ("/api/v1/catalog", 200, {}, {"dataset_id": "simulation"}),
+    ("/scene3d/integrated/", 401, {}, {}),
+    ("/", 200, {"Content-Type": "text/html"}, b'<form id="login-form"></form>'),
+    ("/", 200, {"Content-Type": "application/json"}, {}),
+])
+def test_public_deployment_rejects_broken_public_connections(public_service_checks, path, status, headers, body):
+    checks = public_service_checks
+    checks.overrides[path] = (status, headers, body)
+    with pytest.raises(deployer.DeployError):
+        deployer.verify_service(checks.config, runner=checks.runner)
+
+
+def test_public_deployment_rejects_silently_accepted_invalid_bearer(public_service_checks, monkeypatch):
+    checks = public_service_checks
+    original = deployer.urllib.request.urlopen
+
+    def response(request, timeout):
+        if request.get_header("Authorization"):
+            return deployer.urllib.error.HTTPError(request.full_url, 200, "test", {}, io.BytesIO(b"{}"))
+        return original(request, timeout)
+
+    monkeypatch.setattr(deployer.urllib.request, "urlopen", response)
+    with pytest.raises(deployer.DeployError, match="public_demo_boundary_changed"):
+        deployer.verify_service(checks.config, runner=checks.runner)
+
+
+@pytest.mark.parametrize("setting", ["", "TRUE", "1"])
+def test_verification_rejects_unknown_public_mode(service_checks, setting):
+    checks = service_checks
+    checks.dependencies["_public_demo"] = setting
+    with pytest.raises(deployer.DeployError, match="invalid_public_demo_setting"):
+        deployer.verify_service(checks.config, runner=checks.runner)
+    assert not checks.requests
+
+
 @pytest.mark.parametrize("dependency", ["api", "db", "storage", "model"])
 def test_no_secret_health_rejects_unready_dependency_before_http(service_checks, dependency):
     checks = service_checks

@@ -31,16 +31,16 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
     if(started && !stopped && !paused && !endpointMissing) timer=schedule(()=>{timer=null;void refreshShared();},pollMs);
   }
   async function refreshShared({reset=false,once=false}={}){
-    if(stopped || (paused && !once)) return;
+    // 일시 중단은 조회만 막는다. 연결 초기화는 이전 판정·근거를 먼저 무효화한다.
+    if(stopped || (paused && !once && !reset)) return;
     // 404 뒤에는 자동 예약만 중단한다. 명시 재조회·인증 변경은 다시 연결할 수 있다.
     cancel(timer);timer=null;endpointMissing=false;
-    if(reset)identity=null;
     const nextIdentity=currentIdentity(),revision=++generation,requestedVehicleProfileId=vehicleProfileId;
     const requestController=new AbortController();
     const isCurrent=()=>!stopped && (!paused || once) && revision===generation && nextIdentity===currentIdentity()
       && requestedVehicleProfileId===vehicleProfileId;
     controller?.abort();controller=null;cancel(timer);timer=null;cancel(timeoutTimer);timeoutTimer=null;
-    if(nextIdentity !== identity){
+    if(reset || nextIdentity !== identity){
       roads=new Map();pendingAnalyses.clear();latestAnalysisSequences.clear();dataset=null;statusVehicle=null;vehicleProfiles=[];running=false;identity=nextIdentity;connection=identity ? "connecting" : "idle";
       if(serverAvailable!==true)serverAvailable=null;
       notify();
