@@ -10334,7 +10334,9 @@ API 요청·응답 형식과 DB 표는 바꾸지 않았다(`publication_reason_c
 
 강제자 — `scene3d/cctv/analysis-api.test.mjs`·`capture-request-client.test.mjs`, `scene3d/integrated/automatic-capture.test.mjs`·`capture-connection.test.mjs`·`scenario-session.test.mjs`로 로그인·명시 토큰·다른 출처 거절과 요청 실행·시나리오 연결을 확인한다. 문서 참조와 번호는 `tests/test_docref.py`·`tests/test_doc_style.py`로 확인한다. 실제 명령·검사 결과와 해결 커밋은 이 통합의 병합 커밋 본문에 기록한다. 운영 DB·EC2 배포·실제 AI/GIS 전체 검수는 이번 충돌 해결로 완료 처리하지 않는다.
 
-현재 part/3d → dev 열린 PR이 없어 이번 충돌의 PR·이슈·발생 ID는 원격 미등록이다. 기존 PR #376과 충돌 이슈 #377은 10/30 병합 완료된 과거 회차이므로 재사용하거나 갱신하지 않는다. 이후 dev 통합 PR을 작성할 때 이 로컬 충돌 이력을 신고한다.
+병합 당시에는 part/3d → dev 열린 PR이 없어 충돌 기록이 원격 미등록이었다. 이후 PR #399에 해결 커밋 `a68cd61`과 이력을 신고했고, 충돌 이슈 #400·발생 ID `C-1269b1b877749c14`로 연결했다. 기존 PR #376과 충돌 이슈 #377은 10/30 병합 완료된 과거 회차이므로 재사용하거나 갱신하지 않는다.
+
+PR #399의 차량 모델 CI는 `ubuntu-latest`가 Ubuntu 26.04를 선택하면서 고정 Python 3.12.7 배포본을 찾지 못해 검사 시작 전에 실패했다. 공식 `actions/python-versions` 배포 목록에서 3.12.7의 Linux 24.04 x64 지원을 확인해 Linux runner만 `ubuntu-24.04`로 고정한다. Linux·Windows의 Python 3.12.7 일치, 원본 바이트 검사와 차량 생성 검사는 유지한다. 로컬 Python 3.12.14에서 CI 환경·원본 바이트 40개와 차량 모델 30개 검사를 통과했으며, 실제 runner와 Python 3.12.7 조합은 원격 CI에서 별도로 확인한다.
 
 ## 384. 기준 사진과 비교해 무변화는 재사용하고, 변화·비교 불가는 다시 재며, 변화 뒤 실패는 도로 값을 비운다
 
