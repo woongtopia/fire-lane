@@ -143,9 +143,8 @@
       <section class="scenario-controls" aria-label="시나리오 저장과 불러오기">
         <div><button id="scenario-save" type="button" disabled>서버에 저장</button><button id="scenario-load" type="button" disabled>불러오기</button></div>
         <details class="scenario-connection"><summary>서버 연결 · 파일 보관</summary>
-          <label>접속 토큰<input id="scenario-api-token" type="password" autocomplete="off" spellcheck="false" placeholder="simulation 권한 토큰"></label>
           <label>API 주소<input id="scenario-api-base" type="text" autocomplete="off" placeholder="사진 분석과 같은 주소 · 기본 /api/v1"></label>
-          <p class="quiet">사진 분석에 입력한 토큰도 사용할 수 있습니다. 토큰은 시나리오에 저장하지 않습니다.</p>
+          <p class="quiet">팀 사이트에 로그인하면 시나리오를 저장하고 불러올 수 있습니다. 로그인이 만료되면 다시 로그인한 뒤 재시도하세요.</p>
           <div><button id="scenario-export" type="button" disabled>파일로 저장</button><button id="scenario-import" type="button" disabled>파일 불러오기</button></div>
         </details>
         <input id="scenario-file" type="file" accept=".json,application/json" hidden aria-label="시나리오 JSON 파일">
@@ -283,11 +282,9 @@
         </section>
         <section aria-label="공통 API 접속과 분석 설정">
           <h3>연동 설정</h3>
-          <p class="analysis-help">담당자가 제공한 값을 입력하세요. 접속 정보가 없으면 전송할 수 없습니다. 자료는 가상 실험용 simulation에 등록됩니다.</p>
+          <p class="analysis-help">팀 사이트의 로그인으로 사진을 등록하고 분석합니다. 자료는 가상 실험용 simulation에 등록됩니다.</p>
           <label>API 주소<input id="analysis-api-base" type="text" value="/api/v1" autocomplete="off" placeholder="현재 화면과 같은 주소의 /api/v1"></label>
-          <p id="analysis-api-note" class="analysis-help">3D 화면과 API를 같은 주소로 여는 실행 구성이 필요합니다. 현재 8011 화면에서 8080 API를 직접 호출하면 교차 출처 제한(CORS)으로 차단됩니다. 실행 안내를 받은 뒤 연결하세요.</p>
-          <label>접속 토큰<input id="analysis-api-token" type="password" required autocomplete="off" spellcheck="false"></label>
-          <p class="analysis-help">토큰은 이 화면을 사용하는 동안에만 보관합니다.</p>
+          <p id="analysis-api-note" class="analysis-help">현재 화면과 같은 주소의 /api/v1을 사용하세요. 로그인이 만료되면 다시 로그인한 뒤 같은 요청을 재시도하세요.</p>
           <label>분석 설정 ID<input id="analysis-config-id" required autocomplete="off" maxlength="200" placeholder="가연님이 제공하는 config_id"></label>
           <p class="analysis-help">첫 설정 발급 전 임시 ID입니다. 실제 등록된 값은 가연님에게 확인한 뒤 바꿀 수 있습니다.</p>
           <label>서버 차량 제원 ID<input id="analysis-vehicle-id" required autocomplete="off" maxlength="200"></label>

@@ -28,6 +28,8 @@ SCENARIO = "f6a7b8c9d0e1"
 MERGE = "a7b8c9d0e1f2"
 SEGMENTATION = "7c2d91e4a6b8"
 CAPTURE = "bf8dfba43a6e"
+MEASUREMENT = "209d16c24e17"
+DACUP = "b250c46c0794"
 PREVIEW = {"schema": "firelane.segmentation-preview.v1", "synthetic": "saved-preview"}
 BRANCH_TABLES = {ANALYSIS: "analysis_job_vehicle", SCENARIO: "scenario"}
 SNAPSHOT_TABLES = {
@@ -46,7 +48,7 @@ def test_migration_history_has_one_head_without_rewriting_published_branches():
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         history = scripts()
-        assert history.get_heads() == [CAPTURE]
+        assert history.get_heads() == [DACUP]
         revisions = list(history.walk_revisions())
     assert len({item.revision for item in revisions}) == len(revisions)
     assert set(history.get_revision(MERGE).down_revision) == {ANALYSIS, SCENARIO}
@@ -54,13 +56,15 @@ def test_migration_history_has_one_head_without_rewriting_published_branches():
         assert history.get_revision(branch).down_revision == "d4e5f6a7b8c9"
     assert history.get_revision(SEGMENTATION).down_revision == MERGE
     assert history.get_revision(CAPTURE).down_revision == SEGMENTATION
+    assert history.get_revision(MEASUREMENT).down_revision == CAPTURE
+    assert history.get_revision(DACUP).down_revision == MEASUREMENT
 
 
 @pytest.mark.parametrize("current", [ANALYSIS, SCENARIO, MERGE])
 def test_upgrade_plan_reaches_capture_after_segmentation_and_merge(current):
     history = scripts()
     planned = [step.revision.revision for step in history._upgrade_revs("head", (current,))]
-    assert planned[-2:] == [SEGMENTATION, CAPTURE]
+    assert planned[-4:] == [SEGMENTATION, CAPTURE, MEASUREMENT, DACUP]
     if current != MERGE:
         assert planned.index(MERGE) < planned.index(SEGMENTATION)
 
@@ -172,7 +176,7 @@ def snapshot(engine, branches):
     with engine.connect() as connection:
         return {
             (schema, table): connection.exec_driver_sql(
-                f"SELECT to_jsonb(t) - 'segmentation_preview' FROM {schema}.{table} AS t"
+                f"SELECT to_jsonb(t) - 'segmentation_preview' - 'measurement_evidence' - 'obstacle_mask' FROM {schema}.{table} AS t"
             ).all()
             for schema in ("real", "simulation") for branch in branches for table in SNAPSHOT_TABLES[branch]
         }
@@ -218,7 +222,7 @@ def test_upgrade_to_one_head_preserves_both_branches_and_runtime_permissions(mig
     with engine.connect() as connection:
         assert connection.exec_driver_sql(
             "SELECT version_num FROM firelane_meta.alembic_version"
-        ).scalars().all() == [CAPTURE]
+        ).scalars().all() == [DACUP]
         for schema in ("real", "simulation"):
             assert sa.inspect(connection).has_table("capture_request", schema=schema)
             if ANALYSIS in branches:

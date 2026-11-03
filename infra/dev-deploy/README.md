@@ -9,7 +9,7 @@
 3. `package_ec2_team.py`가 커밋 파일과 3D 생성 자료를 검증한다. 저장소 안의 건축물 대장 경로는 저장소 상대 경로로 기록하여 같은 커밋의 재패키징 결과를 같게 유지한다. 실패 후 재시도에서도 남아 있는 릴리스와 파일 바이트가 같아야 한다. `.env`·`.secrets`·모델·DB·Terraform·원천 대장은 묶지 않는다.
 4. GitHub OIDC로 기존 계정의 임시 권한을 받고 기존 비공개 S3 `deploy/dev/<sha>/<run-attempt>/`에 암호화한 파일만 잠시 둔다. EC2는 자신의 기존 역할로 받는다. 계정·버킷 소유자를 확인하며 장기 AWS 키·GitHub 토큰을 서버에 전달하지 않는다.
 5. 기존 Compose 프로젝트의 `api`·`edge`만 `--no-deps --no-build`로 교체한다. API 이미지 입력이 바뀌면 먼저 해당 SHA 이미지로 빌드한다. DB·인증서 볼륨, 모델, 기존 `.env`·`.secrets`는 보존한다.
-6. 마이그레이션 파일·`alembic.ini`가 달라지면 **서비스 교체 전에 중단**한다. `MASTER §12-8`의 백업·격리 복원 대조·수동 마이그레이션·권한 검사 후 기준 상태를 갱신하고 다시 실행한다. 무인 DB 변경은 지원하지 않는다.
+6. 마이그레이션 파일·`alembic.ini`가 달라지면 **서비스 교체 전에 중단**한다. `MASTER §12-8`에 따라 백업·격리 복원 대조 → 수동 마이그레이션·기존 자료 보존 대조·권한 검사 → 해당 구조를 쓰는 기준 릴리스의 실제 실행·상태 확인 → 확인한 릴리스·이미지의 state 기록 → 최신 dev 자동 배포 순서로 진행한다. 무인 DB 변경은 지원하지 않는다.
 7. 기존 컨테이너 안에서 운영 `HealthService`·DB·S3·모델 probe를 재사용한다. API·DB·저장·모델은 ready여야 하며 기존 worker=unknown은 별도로 유지한다. API와 세 HTTPS 화면의 무인증 401, nginx 설정을 확인한다. 자동 검사에 쓸 원문 토큰·웹 비밀번호를 복사하지 않는다. 사용자 로그인 후 실제 화면·WebGL·사진 분석은 별도 검수다.
 8. 교체나 검증이 실패하면 이전 이미지·화면으로 복구하고 실행을 실패로 남긴다. 시간 초과·중단 시 독립 실행한 CLI와 하위 Compose 프로세스 묶음을 먼저 종료하고 회수한다. 정리가 5초 안에 끝나지 않으면 `command_cleanup_failed_manual_recovery_required`로 중단하여 복구 명령이 기존 작업과 겹치지 않게 한다. 복구 자체도 실패하면 `rollback_failed_manual_recovery_required`로 알린다. 기존 DB 구조를 자동 변경하지 않으므로 코드 복구와 DB 복원을 혼동하지 않는다.
 
@@ -73,6 +73,10 @@ gh workflow run ec2-dev.yml --ref dev --repo woongtopia/fire-lane
 ```
 
 중지는 다음 배포를 막는다. 이미 진행 중인 서비스 교체를 강제로 취소하지 않는다. Actions 실행 로그에서 게이트·배포 결과를 보고, 상세 단계는 해당 EC2의 비공개 SSM 명령 결과와 `/etc/firelane/dev-deploy-state.json`의 `commit`·`release`·`image`·`previous`를 확인한다. 배포 로그에 `.env`·Compose 확장 설정·토큰·서명 URL을 출력하지 않는다. 현재 API가 정상인지를 먼저 확인하고, 수동 복구가 필요하면 state의 이전 릴리스·이미지와 동일한 Compose 프로젝트·기존 env 파일로 api·edge만 재생성한다. `docker compose down -v`나 새로운 project name을 사용하지 않는다.
+
+`schema_changed_manual_backup_migration_required`는 state가 가리키는 릴리스와 새 묶음의 마이그레이션 파일 지문이 다르면 발생한다. 실제 DB revision은 별도로 확인한다. DB만 올리고 이전 state를 유지하면 같은 차단이 반복된다. 기존 릴리스 파일을 덮어 지문을 맞추거나 실행·검증 전 새 SHA로 state를 앞당기지 않는다. 위 순서로 실제 기준 릴리스를 확인한 뒤 최신 dev를 자동 배포하고, Actions·SSM 성공과 state·실행 이미지·화면 경로의 일치를 대조한다. `already_current`는 현재 버전의 상태 확인이며 새 SHA로 교체됐다는 증거는 아니다. 이 수동 기준 갱신 순서는 운영 절차이며 자동 검사가 대신 수행하지 않는다.
+
+2026-10-30 변경 후 복원 대조에서는 `real`·`simulation`의 `ck_scenario_counts`·`ck_capture_request_destination` 네 CHECK가 괄호 묶음만 다르게 출력돼 원시 불일치 8건이 발생했다. 실패 기록을 보존하고 해당 네 원문 쌍만 고정해 경계값 404개·SQL 삼값 논리 81개에서 차이 0, 그 밖의 snapshot 차이 0을 별도로 확인했다. 이 사례의 수동 동등성 확인이며 복원 비교기·스키마 보호 조건을 완화하거나 다른 불일치를 허용한 것은 아니다.
 
 ## 로컬 확인
 

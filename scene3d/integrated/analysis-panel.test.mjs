@@ -83,7 +83,7 @@ function fixture({roads=[makeRoad(),makeRoad('DM-unknown',null)]}={}) {
     ui.setCapture(capture);get('image').naturalWidth=1920;get('image').naturalHeight=1080;get('image').dispatch('load');return capture;
   };
   const valid=()=>{
-    for(const [id,value] of Object.entries({'api-token':'secret-test-token','privacy-ref':'simulation-test',
+    for(const [id,value] of Object.entries({'privacy-ref':'simulation-test',
       scenario:'scn-detour-01',expected:'blocked',basis:'독립 배치 근거',
       'expected-width':'1.75'}))fill(id,value);
   };
@@ -183,15 +183,24 @@ test('same-origin API and editable trial defaults work without manual ROI or an 
   f.ui.dispose();
 });
 
-test('explicit API and supplied configuration remain editable while a token is required',()=>{
-  const f=fixture();f.load();f.valid();f.fill('api-token','');f.submit();
-  assert.equal(f.runs.length,0);assert.match(f.get('status').textContent,/토큰/);
-  f.fill('api-base','https://example.test/api/v1');f.fill('api-token','secret-test-token');
+test('the panel has no token field and starts a login-session run',()=>{
+  // 실제 HTML에서 입력칸이 없어도 초기화·등록·정리가 모두 동작해야 한다.
+  const f=fixture();assert.equal(f.get('api-token'),undefined);
+  f.load();f.valid();f.submit();
+  assert.equal(f.runs.length,1);assert.equal(Object.hasOwn(f.runs[0].options,'token'),false);
+  assert.equal(f.runs[0].options.apiBase,'/api/v1');
+  f.ui.dispose();
+});
+
+test('API path and supplied configuration remain editable without authentication input',()=>{
+  const f=fixture();f.load();f.valid();
+  f.fill('api-base','/api/v1');
   f.fill('config-id','cfg-published');f.fill('vehicle-id','vehicle-published');f.get('vehicle-id').dispatch('input');
   assert.match(f.get('vehicle-note').textContent,/서버에서 확인/);
   assert.doesNotMatch(f.get('vehicle-note').textContent,/2\.5 m|2\.31 m/);
   f.submit();assert.equal(f.runs.length,1);
-  assert.equal(f.runs[0].options.apiBase,'https://example.test/api/v1');
+  assert.equal(f.runs[0].options.apiBase,'/api/v1');
+  assert.equal(Object.hasOwn(f.runs[0].options,'token'),false);
   assert.deepEqual(f.runs[0].options.input.analysis,{config_id:'cfg-published',vehicle_profile_id:'vehicle-published'});
   assert.equal(Object.hasOwn(f.runs[0].options.input.manifest,'vehicle_width_context'),false);
   f.ui.dispose();
@@ -280,20 +289,20 @@ test('wrong decoded image size and image load errors keep analysis disabled',()=
   f.ui.dispose();
 });
 
-test('duplicate submissions cannot mutate a pending request; stop/retry reuse it with refreshed token',()=>{
+test('duplicate submissions cannot mutate a pending request; stop/retry reuse the session run',()=>{
   const f=fixture();f.load();f.valid();f.submit();f.submit();
   assert.equal(f.runs.length,1);const run=f.runs[0];assert.equal(run.starts,1);
-  assert.equal(f.get('submit').disabled,true);assert.equal(f.get('api-token').disabled,true);
+  assert.equal(f.get('submit').disabled,true);
   assert.equal(f.get('road').disabled,true);assert.equal(f.get('stop').disabled,false);
   assert.equal(f.get('expected-width').disabled,true);assert.equal(f.get('expected').disabled,true);
   f.fill('expected-width','99');f.fill('expected','normal');f.submit();
   assert.equal(run.options.input.manifest.expected_result.expected_free_width_m,1.75);
   assert.equal(run.options.input.manifest.expected_result.scenario,'blocked');
-  f.get('stop').click();assert.equal(run.stops,1);assert.equal(f.get('api-token').disabled,false);
+  f.get('stop').click();assert.equal(run.stops,1);
   assert.equal(f.get('retry').disabled,false);assert.equal(f.get('road').disabled,true);
-  f.fill('api-token','refreshed-token');f.get('retry').click();
-  assert.equal(f.runs.length,1);assert.deepEqual(run.retries,[{token:'refreshed-token'}]);
-  assert.equal(f.get('api-token').disabled,true);assert.equal(run.options.input.metadata.scenario_id,'scn-detour-01');
+  f.get('retry').click();
+  assert.equal(f.runs.length,1);assert.deepEqual(run.retries,[undefined]);
+  assert.equal(run.options.input.metadata.scenario_id,'scn-detour-01');
   f.ui.dispose();
 });
 
@@ -326,26 +335,24 @@ test('red completion, analysis unavailable, execution error and historical publi
   f.ui.dispose();
 });
 
-test('invalid retry credentials report synchronous and asynchronous errors without replacing the run',async()=>{
+test('session expiry is shown and retry after login keeps the existing request',async()=>{
   const f=fixture();f.load();f.valid();f.submit();const run=f.runs[0];
   run.emit({photo_id:'photo-retry',job_id:'job-retry',status:'stopped',busy:false});
   const identifiers=f.get('identifiers').textContent,input=run.options.input,retry=run.retry;
-  f.fill('api-token','');
-  run.retry=()=>{throw new Error('재시도 토큰을 입력하세요.');};
+  run.retry=()=>{throw new Error('로그인 세션을 확인할 수 없습니다.');};
   assert.doesNotThrow(()=>f.get('retry').click());
-  assert.match(f.get('status').textContent,/재시도 토큰을 입력하세요/);
+  assert.match(f.get('status').textContent,/로그인 세션을 확인할 수 없습니다/);
   assert.equal(f.get('status').dataset.state,'error');
-  assert.equal(f.get('retry').disabled,false);assert.equal(f.get('api-token').disabled,false);
-  f.fill('api-token','expired-token');
-  run.retry=async()=>{throw new Error('토큰이 만료됐습니다.');};
+  assert.equal(f.get('retry').disabled,false);
+  run.retry=async()=>{throw new Error('로그인이 필요합니다. 팀 사이트에 다시 로그인해 주세요.');};
   f.get('retry').click();await new Promise(resolve=>setImmediate(resolve));
-  assert.match(f.get('status').textContent,/토큰이 만료됐습니다/);
+  assert.match(f.get('status').textContent,/팀 사이트에 다시 로그인/);
   assert.equal(f.runs.length,1);assert.equal(run.starts,1);assert.equal(run.disposed,0);
   assert.equal(f.get('identifiers').textContent,identifiers);assert.equal(run.options.input,input);
   assert.equal(f.get('road').disabled,true);assert.equal(f.get('submit').disabled,true);
-  run.retry=retry;f.fill('api-token','replacement-token');f.get('retry').click();
-  assert.deepEqual(run.retries,[{token:'replacement-token'}]);assert.equal(f.runs.length,1);
-  assert.equal(f.get('identifiers').textContent,identifiers);assert.equal(f.get('api-token').disabled,true);
+  run.retry=retry;f.get('retry').click();
+  assert.deepEqual(run.retries,[undefined]);assert.equal(f.runs.length,1);
+  assert.equal(f.get('identifiers').textContent,identifiers);
   f.ui.dispose();
 });
 
@@ -385,7 +392,7 @@ test('AI analysis, effective road passability and manual review are displayed in
 
 test('export preserves input and request IDs without credentials; disposal removes listeners and resources',async t=>{
   t.mock.timers.enable({apis:['setTimeout']});
-  const f=fixture();f.load();f.valid();f.fill('api-base','https://example.test/api/v1');f.submit();const run=f.runs[0];
+  const f=fixture();f.load();f.valid();f.submit();const run=f.runs[0];
   run.emit({photo_id:'photo-1',job_id:'job-1',status:'stopped',busy:false});
   f.get('export').click();assert.equal(f.doc.downloads.length,1);
   const download=f.doc.downloads[0],encoded=await f.urls.get(download.href).text(),record=JSON.parse(encoded);
@@ -398,9 +405,9 @@ test('export preserves input and request IDs without credentials; disposal remov
   assert.equal(record.experiment_manifest.expected_result.expected_free_width_m,1.75);
   assert.equal(Object.hasOwn(record.experiment_manifest.analysis_request,'measurement_input'),false);
   assert.equal(encoded.includes('"roi"'),false);
-  assert.equal(encoded.includes('secret-test-token'),false);assert.equal(encoded.includes('example.test'),false);
+  assert.equal(Object.hasOwn(run.options,'token'),false);assert.equal(encoded.includes('Authorization'),false);
   const imageUrl=f.get('image').src;f.ui.open();f.ui.dispose();f.ui.dispose();
-  assert.equal(run.disposed,1);assert.equal(f.get('api-token').value,'');assert.equal(f.get('dialog').open,false);
+  assert.equal(run.disposed,1);assert.equal(f.get('api-token'),undefined);assert.equal(f.get('dialog').open,false);
   assert.equal(f.get('image').src,'');assert.ok(f.revoked.includes(imageUrl));assert.equal(f.get('open-analysis').disabled,true);
   for(const node of f.nodes.values())for(const handlers of node.handlers.values())assert.equal(handlers.size,0,node.id);
   f.get('form').dispatch('submit');assert.equal(f.runs.length,1);

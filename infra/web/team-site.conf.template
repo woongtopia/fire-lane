@@ -1,6 +1,14 @@
-# 기존 HTTPS edge에만 적용하는 비공개 팀 시연 화면. API 토큰과 화면 암호는 분리한다.
+# 기존 HTTPS edge에만 적용하는 비공개 팀 시연 화면. 팀원은 API의 로그인 세션 하나로 화면과
+# /api/v1을 함께 쓴다(DECISIONS §399). 화면 자산은 nginx가 API의 GET /api/v1/session으로 확인하고,
+# 로그인하지 않은 요청에는 로그인 화면을 401로 보여 준다. 향후 공개 조회는 별도 위치로 추가한다.
 # FIRELANE_PUBLIC_HOST는 기존 서버 .env의 호스트명이며 기본 공개 주소를 두지 않는다.
 log_format firelane_team 'event=team_site_request status=$status request_id=$upstream_http_x_request_id upstream_status=$upstream_status';
+
+# 브라우저에 남은 옛 화면 Basic 인증만 버린다. Bearer는 API의 우선 검증을 그대로 따른다.
+map $http_authorization $firelane_api_authorization {
+    default $http_authorization;
+    "~*^Basic(?:[[:space:]]|$)" "";
+}
 
 map $http_host $firelane_team_https_host {
     default 0;
@@ -43,8 +51,8 @@ server {
     ssl_session_cache shared:firelane_ssl:1m;
     ssl_session_tickets off;
 
-    auth_basic "FireLane team preview";
-    auth_basic_user_file /run/secrets/team_site_htpasswd;
+    auth_request /_firelane_session;
+    error_page 401 /login.html;
     root /usr/share/nginx/html;
     disable_symlinks on;
     autoindex off;
@@ -66,15 +74,45 @@ server {
     location ~* (?:^|/)(?:README|AGENTS|CLAUDE)(?:\.[^/]*)?$ { return 404; }
     location ~* \.(?:test|spec)\.(?:js|mjs|json)$ { return 404; }
 
+    # 화면 접근 확인용 내부 요청. 세션 쿠키만 넘기고 Authorization·본문은 보내지 않는다.
+    location = /_firelane_session {
+        internal;
+        set $api_upstream http://api:8001;
+        proxy_pass $api_upstream/api/v1/session;
+        proxy_method GET;
+        proxy_pass_request_body off;
+        proxy_http_version 1.1;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host $host;
+        proxy_set_header Connection "";
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "firelane_session=$cookie_firelane_session";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 10s;
+    }
+
+    # 로그인 화면과 사진 저장 방식 안내만 로그인 전에 연다. 둘 다 비밀·자료를 담지 않는다.
+    location = /login.html {
+        auth_request off;
+        alias /opt/firelane/team-login.html;
+    }
+    location = /api/photo-mode {
+        auth_request off;
+        default_type application/json;
+        return 200 '{"mode":"shared","auth":"login"}';
+    }
+
     location ~ ^/api/v1(?:/|$) {
-        # 팀 화면 암호만으로 API 권한을 얻지 않는다. 기존 API가 Bearer를 검증한다.
-        auth_basic off;
+        # API가 Bearer 또는 로그인 세션을 직접 검증한다. 로그인(POST /session)도 이 경로로 받는다.
+        auth_request off;
         set $api_upstream http://api:8001;
         proxy_pass $api_upstream$request_uri;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header Connection "";
-        proxy_set_header Cookie "";
+        proxy_set_header Authorization $firelane_api_authorization;
+        # 다른 쿠키는 API로 보내지 않는다.
+        proxy_set_header Cookie "firelane_session=$cookie_firelane_session";
         proxy_connect_timeout 5s;
         proxy_cache off;
         proxy_intercept_errors off;

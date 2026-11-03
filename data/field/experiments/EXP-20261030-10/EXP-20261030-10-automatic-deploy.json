@@ -1,0 +1,9 @@
+{
+  "CommandId": "b371cca1-d2ff-4488-bef2-f1f8ba137a7c",
+  "Status": "Success",
+  "ResponseCode": 0,
+  "ExecutionStartDateTime": "2026-10-30T08:25:08.521Z",
+  "ExecutionEndDateTime": "2026-10-30T08:26:03.521Z",
+  "StandardOutputContent": "event=dev_deploy_transfer outcome=success\nevent=dev_deploy outcome=success commit=2dd8a5141d399a1775c2cdfd4773166b4ba494ae\n",
+  "StandardErrorContent": ""
+}

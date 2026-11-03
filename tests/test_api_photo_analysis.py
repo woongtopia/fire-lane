@@ -20,11 +20,12 @@ from contracts.navigation import NARROW_VEHICLE_ID, TEAM_VEHICLE_WIDTHS_M
 from contracts.navigation import TEMPORARY_VEHICLE_ID as VEHICLE_ID
 from firelane_api.analysis_runtime import AnalysisRuntimeError, WidthEstimate
 from firelane_api.app import create_app
-from firelane_api.auth import TokenRegistry, resolve_context
+from firelane_api.auth import TokenRegistry, hash_password, resolve_context
 from firelane_api.features import analysis_jobs
 from firelane_api.idempotency import PostgresIdempotencyExecutor, ScopedTransaction
 from firelane_api.photo_analysis_service import (
     CONFIG_ID,
+    DACUP_CONFIG_ID,
     PhotoAnalysisService,
     classify_width,
 )
@@ -69,6 +70,13 @@ PREVIEW = segment_photo.build_preview(
     {"sha256": hashlib.sha256(image_bytes()).hexdigest(), "width": 8, "height": 6},
     [13] * 24 + [0] * 24, 0.01,
 )
+# The width calculator's record for the same run (§395); the server stores it unchanged.
+MEASUREMENT = {"schema": "firelane.photo-width.v2", "source": PREVIEW["source"],
+               "status": "estimated", "width_m": 2.8, "ratio": 0.5, "reason": "synthetic corridor"}
+# The DaCUP mask a SegFormer + DaCUP run removed from the corridor (§396).
+OBSTACLES = {"schema": "firelane.obstacle-mask.v1", "source": PREVIEW["source"],
+             "model": "DaCUP-woinpaint", "threshold": 0.5,
+             "mask": {"width": 8, "height": 6, "runs": [[0, 40], [1, 8]]}}
 
 
 def metadata() -> dict:
@@ -498,6 +506,87 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
     assert len(stored.objects) == (2 if source_kind == "simulation" else 1)  # PNG and separate manifest; no result object fabricated
 
 
+def test_team_login_registers_reads_and_analyzes_a_photo_without_a_token(pg):
+    """DECISIONS §399: 팀 화면 로그인 한 번 뒤 Authorization 없이 사진 등록·조회·분석을 한다.
+
+    로그인 비밀번호·분석기·객체 저장소는 합성이고 DB 표·권한·재전송 처리는 임시 PostgreSQL이다.
+    """
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("INSERT INTO simulation.road_node (id) VALUES ('login-a'), ('login-b')")
+        admin.execute("""INSERT INTO simulation.road_segment
+            (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
+            VALUES (%s, 'login-a', 'login-b', 10.0, 'both', 6.2)""", (ROAD_ID,))
+        admin.execute("""INSERT INTO simulation.vehicle_profile (id, name, input_width_m, width_basis)
+            VALUES (%s, 'Synthetic pumper', 2.5, 'mirror_included')""", (VEHICLE_ID,))
+        admin.execute("""INSERT INTO simulation.road_status
+            (road_segment_id, vehicle_profile_id, observation_state) VALUES (%s, %s, 'missing')""",
+            (ROAD_ID, VEHICLE_ID))
+    factory = lambda: psycopg.connect(pg.api_dsn)  # noqa: E731
+    storage = ObjectStorage(
+        store=MemoryObjectStore(), connection_factory=factory,
+        max_bytes={"photo": 64 * 1024, "manifest": 64 * 1024},
+        privacy_verifier=lambda _context, status, ref:
+            status == "not_required" and ref == "synthetic-reviewed",
+    )
+    service = PhotoAnalysisService(factory, storage, analyzer=lambda *_args, **_kwargs:
+                                   WidthEstimate("estimated", 3.1, 0.5, "synthetic corridor"))
+    registry = TokenRegistry.from_config({"tokens": [{
+        "token_id": TOKEN, "actor_id": "synthetic-operator", "role": "operator",
+        "token_sha256": hashlib.sha256(TOKEN.encode()).hexdigest(), "datasets": ["simulation"],
+        "expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
+        "login_id": "synthetic-login", "password_scrypt": hash_password("synthetic-password"),
+    }]})
+    app = create_app(
+        token_registry=registry, photo_camera_ids=frozenset({CAMERA_ID}), object_storage=storage,
+        idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
+        read_executor=PostgresReadExecutor(factory), photo_analysis_service=service,
+    )
+    dataset = {"X-Dataset-Id": "simulation"}
+    with TestClient(app, base_url="https://testserver") as api:
+        assert api.post("/api/v1/photos", **upload()).status_code == 201  # 기존 Bearer 방식도 유지
+        assert api.get("/api/v1/photos", headers=dataset).status_code == 401
+        signed_in = api.post("/api/v1/session",
+                             json={"login_id": "synthetic-login", "password": "synthetic-password"})
+        assert signed_in.status_code == 200, signed_in.text
+
+        args = upload()
+        args["headers"] = {**dataset, "Idempotency-Key": "login-photo-1"}
+        registered = api.post("/api/v1/photos", **args)
+        assert registered.status_code == 201, registered.text
+        photo = registered.json()
+        listed = api.get("/api/v1/photos", headers=dataset, params={"camera_id": CAMERA_ID})
+        assert listed.status_code == 200 and photo["photo_id"] in {item["photo_id"] for item in listed.json()["items"]}
+        assert api.get(f'/api/v1/photos/{photo["photo_id"]}', headers=dataset).json() == photo
+        content = api.get(photo["content_path"], headers=dataset)
+        assert content.status_code == 200 and content.content == image_bytes()
+
+        requested = api.post("/api/v1/analysis-jobs", headers={**dataset, "Idempotency-Key": "login-job-1"},
+                             json={"client_run_id": "login-run", "photo_id": photo["photo_id"],
+                                   "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+        assert requested.status_code == 202, requested.text
+        completed = api.get(requested.json()["status_path"], headers=dataset)
+        assert completed.status_code == 200 and completed.json()["status"] == "succeeded"
+        road = api.get("/api/v1/roads/status", headers=dataset,
+                       params={"vehicle_profile_id": VEHICLE_ID, "road_segment_id": ROAD_ID})
+        assert road.status_code == 200 and road.json()["items"][0]["ai_color"] == "yellow"
+
+        assert api.delete("/api/v1/session").status_code == 204
+        assert api.get(f'/api/v1/photos/{photo["photo_id"]}', headers=dataset).status_code == 401
+        retry = api.post("/api/v1/analysis-jobs", headers={**dataset, "Idempotency-Key": "login-job-2"},
+                         json={"client_run_id": "login-run-2", "photo_id": photo["photo_id"],
+                               "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+        assert retry.status_code == 401
+
+    # 서버가 저장한 작업 주체는 로그인한 토큰의 actor_id다.
+    with psycopg.connect(pg.readonly_dsn) as connection:
+        assert connection.execute(
+            "SELECT created_by FROM simulation.photo WHERE id=%s", (photo["photo_id"],),
+        ).fetchone() == ("synthetic-operator",)
+        assert connection.execute(
+            "SELECT requested_by FROM simulation.analysis_job WHERE client_run_id='login-run'",
+        ).fetchone() == ("synthetic-operator",)
+
+
 def test_cross_road_admission_never_exceeds_dataset_limit(pg, monkeypatch):
     """Two real API transactions compete for the last slot; no AI is executed.
 
@@ -717,7 +806,7 @@ def test_every_vehicle_result_of_one_run_serves_the_same_segmentation(pg, outcom
     def analyze(data, reference_width_m, *, model_dir=None):
         if outcome == "runtime_error":
             raise AnalysisRuntimeError("dependency_unavailable")
-        return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", PREVIEW)
+        return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", PREVIEW, MEASUREMENT)
 
     _, api = two_vehicle_api(pg, analyze)
     with api:
@@ -736,16 +825,53 @@ def test_every_vehicle_result_of_one_run_serves_the_same_segmentation(pg, outcom
         assert len(result_ids) == len(TEAM_VEHICLE_WIDTHS_M)
         responses = [api.get(f"/api/v1/analysis-results/{result_id}/segmentation", headers=HEADERS)
                      for result_id in result_ids]
+        measurements = [api.get(f"/api/v1/analysis-results/{result_id}/measurement", headers=HEADERS)
+                        for result_id in result_ids]
         unknown = api.get("/api/v1/analysis-results/analysis-unknown/segmentation", headers=HEADERS)
+        unknown_measurement = api.get("/api/v1/analysis-results/analysis-unknown/measurement",
+                                      headers=HEADERS)
 
     if outcome == "estimated":
         assert [(r.status_code, r.json()) for r in responses] == [(200, PREVIEW)] * len(result_ids)
+        assert [(r.status_code, r.json()) for r in measurements] == [(200, MEASUREMENT)] * len(result_ids)
     else:
-        assert all(r.status_code == 404 for r in responses)
+        assert all(r.status_code == 404 for r in responses + measurements)
         assert {r.json()["error"]["message"] for r in responses} == {
             "이 분석 결과에는 저장된 분석 그림이 없습니다."}
-    assert unknown.status_code == 404
-    assert unknown.json()["error"]["message"] == "분석 결과를 찾을 수 없습니다."
+        assert {r.json()["error"]["message"] for r in measurements} == {
+            "이 분석 결과에는 저장된 측정 근거가 없습니다."}
+    for response in (unknown, unknown_measurement):
+        assert response.status_code == 404
+        assert response.json()["error"]["message"] == "분석 결과를 찾을 수 없습니다."
+
+
+@pytest.mark.parametrize("config_id", [CONFIG_ID, DACUP_CONFIG_ID])
+def test_only_the_dacup_config_runs_dacup_and_serves_its_mask(pg, config_id):
+    """New config, new method (§396): SegFormer-only results never gain a DaCUP mask."""
+    calls = []
+
+    def analyze(data, reference_width_m, *, model_dir=None, with_obstacles=False):
+        calls.append(with_obstacles)
+        return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", PREVIEW, MEASUREMENT,
+                             OBSTACLES if with_obstacles else None)
+
+    _, api = two_vehicle_api(pg, analyze)
+    with api:
+        registered = api.post("/api/v1/photos", **upload())
+        requested = api.post("/api/v1/analysis-jobs", headers=HEADERS | {"Idempotency-Key": "dacup-1"},
+                             json={"client_run_id": RUN_ID, "photo_id": registered.json()["photo_id"],
+                                   "config_id": config_id, "vehicle_profile_id": VEHICLE_ID})
+        assert requested.status_code == 202, requested.text
+        job = api.get(requested.json()["status_path"], headers=HEADERS).json()
+        assert (job["status"], job["result"]["config_id"]) == ("succeeded", config_id)
+        response = api.get(f"/api/v1/analysis-results/{job['result']['analysis_result_id']}/obstacles",
+                           headers=HEADERS)
+    assert calls == [config_id == DACUP_CONFIG_ID]
+    if config_id == DACUP_CONFIG_ID:
+        assert (response.status_code, response.json()) == (200, OBSTACLES)
+    else:
+        assert response.status_code == 404
+        assert response.json()["error"]["message"] == "이 분석 결과에는 DaCUP 장애물 마스크가 없습니다."
 
 
 @pytest.mark.parametrize("preview", [PREVIEW, None], ids=["stored-preview", "no-preview"])
@@ -755,7 +881,9 @@ def test_same_frame_reuse_preserves_segmentation_for_every_vehicle(pg, preview):
 
     def analyze(data, reference_width_m, *, model_dir=None):
         analyzed.append(data)
-        return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", preview)
+        # An older run without evidence has neither record; reuse must not invent either one.
+        return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", preview,
+                             MEASUREMENT if preview else None)
 
     _, api = two_vehicle_api(pg, analyze)
     results = []
@@ -780,21 +908,27 @@ def test_same_frame_reuse_preserves_segmentation_for_every_vehicle(pg, preview):
                 assert state["version"] == index + 1
                 response = api.get(
                     f"/api/v1/analysis-results/{state['analysis_result_id']}/segmentation", headers=HEADERS)
+                measurement = api.get(
+                    f"/api/v1/analysis-results/{state['analysis_result_id']}/measurement", headers=HEADERS)
                 if preview is None:
                     assert response.status_code == 404
                     assert response.json()["error"]["message"] == "이 분석 결과에는 저장된 분석 그림이 없습니다."
+                    assert measurement.status_code == 404
+                    assert measurement.json()["error"]["message"] == "이 분석 결과에는 저장된 측정 근거가 없습니다."
                 else:
                     assert response.status_code == 200, response.text
                     assert response.json() == preview
+                    assert (measurement.status_code, measurement.json()) == (200, MEASUREMENT)
     assert len(analyzed) == 1
     assert results[0]["analysis_result_id"] != results[1]["analysis_result_id"]
 
 
+@pytest.mark.parametrize("column", ["segmentation_preview", "measurement_evidence", "obstacle_mask"])
 @pytest.mark.parametrize("stored", ["{}", '{"schema": null}', '{"schema": "other"}', "[]", '"text"'])
-def test_database_rejects_a_stored_record_that_is_not_a_segmentation_preview(pg, stored):
-    """schema 키가 없어 ->> 비교가 NULL이 되는 값도 CHECK가 거절한다(§382)."""
+def test_database_rejects_a_stored_record_that_is_not_a_segmentation_preview(pg, stored, column):
+    """schema 키가 없어 ->> 비교가 NULL이 되는 값도 CHECK가 거절한다(§382·§395·§396)."""
     def analyze(data, reference_width_m, *, model_dir=None):
-        return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", PREVIEW)
+        return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", PREVIEW, MEASUREMENT)
 
     _, api = two_vehicle_api(pg, analyze)
     with api:
@@ -805,7 +939,7 @@ def test_database_rejects_a_stored_record_that_is_not_a_segmentation_preview(pg,
         assert api.get(requested.json()["status_path"], headers=HEADERS).json()["status"] == "succeeded"
     with psycopg.connect(pg.admin_dsn) as admin:
         with pytest.raises(psycopg.errors.CheckViolation):
-            admin.execute(f"UPDATE simulation.analysis_result SET segmentation_preview = '{stored}'::jsonb")
+            admin.execute(f"UPDATE simulation.analysis_result SET {column} = '{stored}'::jsonb")
 
 
 class SegmentationTransaction:
@@ -823,44 +957,46 @@ class SegmentationTransaction:
         return Cursor(self.row)
 
 
-@pytest.mark.parametrize(("row", "status", "message"), [
-    ((PREVIEW,), 200, None),
-    ((None,), 404, "이 분석 결과에는 저장된 분석 그림이 없습니다."),
-    (None, 404, "분석 결과를 찾을 수 없습니다."),
+@pytest.mark.parametrize(("kind", "record", "missing"), [
+    ("segmentation", PREVIEW, "이 분석 결과에는 저장된 분석 그림이 없습니다."),
+    ("measurement", MEASUREMENT, "이 분석 결과에는 저장된 측정 근거가 없습니다."),
+    ("obstacles", OBSTACLES, "이 분석 결과에는 DaCUP 장애물 마스크가 없습니다."),
 ])
+@pytest.mark.parametrize(("found", "status"), [("record", 200), ("empty", 404), ("absent", 404)])
 def test_segmentation_route_returns_the_stored_record_without_a_database(
-    monkeypatch, row, status, message,
+    monkeypatch, kind, record, missing, found, status,
 ):
     """The route only reads one scoped row; real is served too and hidden by the screen."""
-    tx = SegmentationTransaction(row)
+    tx = SegmentationTransaction({"record": (record,), "empty": (None,), "absent": None}[found])
     monkeypatch.setattr(analysis_jobs, "read_scoped", lambda _request, action: action(tx))
     api = client(photo_analysis_service=PhotoAnalysisService(lambda: None, object_storage()))
-    response = api.get("/api/v1/analysis-results/analysis-synthetic/segmentation",
+    response = api.get(f"/api/v1/analysis-results/analysis-synthetic/{kind}",
                        headers={**HEADERS, "X-Dataset-Id": "real"})
     assert response.status_code == status, response.text
     assert tx.params == [("analysis-synthetic",)]
+    message = missing if found == "empty" else "분석 결과를 찾을 수 없습니다."
     if status == 200:
-        assert response.json() == PREVIEW
+        assert response.json() == record
     else:
         assert response.json()["error"]["code"] == "not_found"
         assert response.json()["error"]["message"] == message
 
 
-@pytest.mark.parametrize("preview", [None, {"schema": "other"}, "not-a-record"])
-def test_finish_stores_only_a_segmentation_preview_record(preview):
-    """An analyzer without SegFormer evidence leaves the column empty instead of guessing."""
-    estimate = WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", preview)
-    stored = finish_inserted_preview(estimate)
-    assert stored is None
+@pytest.mark.parametrize("record", [None, {"schema": "other"}, "not-a-record"])
+def test_finish_stores_only_a_segmentation_preview_record(record):
+    """An analyzer without SegFormer·measurement evidence leaves the columns empty."""
+    estimate = WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", record, record, record)
+    assert finish_inserted_preview(estimate) == (None, None, None)
 
 
 def test_finish_stores_the_segmentation_preview_record():
-    stored = finish_inserted_preview(WidthEstimate("estimated", 2.8, 0.5, "synthetic", PREVIEW))
-    assert stored.obj == PREVIEW
+    preview, measurement, obstacles = finish_inserted_preview(
+        WidthEstimate("estimated", 2.8, 0.5, "synthetic", PREVIEW, MEASUREMENT, OBSTACLES))
+    assert (preview.obj, measurement.obj, obstacles.obj) == (PREVIEW, MEASUREMENT, OBSTACLES)
 
 
 def finish_inserted_preview(estimate):
-    """Run _finish against scripted rows and return the value sent for segmentation_preview."""
+    """Run _finish against scripted rows; return the values sent for the two evidence columns."""
     claim = SimpleNamespace(attempt_no=1, worker_id="worker", token_hash="hash", reused=None)
     inserted = []
 
@@ -886,7 +1022,7 @@ def finish_inserted_preview(estimate):
     service._write = lambda _context, action: action(FinishTransaction())
     assert service._finish(None, "job-synthetic", claim, estimate=estimate, failure=None)
     [params] = inserted
-    return params[-1]
+    return params[-3], params[-2], params[-1]
 
 
 @pytest.mark.parametrize(("source_kind", "dataset"), [
@@ -904,6 +1040,54 @@ def test_analysis_rejects_photo_dataset_mismatch(source_kind, dataset):
         service.enqueue(tx, client_run_id=RUN_ID, photo_id=PHOTO_ID,
                         config_id=CONFIG_ID, vehicle_profile_id=VEHICLE_ID)
     assert len(tx.calls) == 1  # No admission or job write before the source check.
+
+
+def test_explicit_old_photo_reanalysis_runs_ai_after_identical_new_photo(pg):
+    """A→동일 바이트 B→A 재분석에서도 새 사진 재사용과 의도한 재실행을 구분한다."""
+    analyzed = []
+
+    def analyze(data, reference_width_m, *, model_dir=None):
+        analyzed.append(data)
+        return WidthEstimate("estimated", 3.1 if len(analyzed) == 1 else 3.5,
+                             0.5, "synthetic corridor")
+
+    _, api = two_vehicle_api(pg, analyze)
+
+    def register(key):
+        args = upload()
+        args["headers"] = HEADERS | {"Idempotency-Key": key}
+        response = api.post("/api/v1/photos", **args)
+        assert response.status_code == 201, response.text
+        return response.json()["photo_id"]
+
+    def run(photo_id, key):
+        response = api.post("/api/v1/analysis-jobs",
+            headers=HEADERS | {"Idempotency-Key": key},
+            json={"client_run_id": key, "photo_id": photo_id,
+                  "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+        assert response.status_code == 202, response.text
+        finished = api.get(response.json()["status_path"], headers=HEADERS)
+        assert finished.status_code == 200, finished.text
+        job = finished.json()
+        assert job["status"] == "succeeded", job
+        return job["result"]
+
+    with api:
+        photo_a = register("older-photo-a")
+        first = run(photo_a, "older-run-a")
+        assert len(analyzed) == 1 and first["publication_reason_code"] is None
+
+        photo_b = register("older-photo-b")
+        assert photo_a != photo_b
+        second = run(photo_b, "older-run-b")
+        assert len(analyzed) == 1 and second["publication_reason_code"] == "same_frame"
+
+        repeated = run(photo_a, "older-run-a-again")
+        assert len(analyzed) == 2
+        assert repeated["publication_status"] == "published"
+        assert repeated["publication_reason_code"] is None
+        assert repeated["raw_free_width_m"] == 3.5
+        assert all(state["version"] == 3 for state in team_states(api).values())
 
 
 def test_resent_identical_photo_reuses_previous_result_without_ai(pg):

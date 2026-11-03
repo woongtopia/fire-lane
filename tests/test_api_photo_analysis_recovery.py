@@ -84,7 +84,7 @@ def service(monkeypatch, tx, storage=None):
 ])
 def test_claim_only_queues_or_reclaims_expired_work(monkeypatch, status, attempt,
                                                     expired, expected):
-    tx = Transaction(("photo-1", "road-1", status, attempt, expired))
+    tx = Transaction(("photo-1", "road-1", status, attempt, expired, "cfg-segformer-b0-corridor-v1"))
     claim = service(monkeypatch, tx)._claim(CONTEXT, "job-1")
     updates = [(query, params) for query, params in tx.calls if query.startswith("UPDATE")]
     if expected is None:
@@ -99,7 +99,7 @@ def test_claim_only_queues_or_reclaims_expired_work(monkeypatch, status, attempt
 
 
 def test_expired_third_attempt_marks_job_failed_without_fourth_run(monkeypatch):
-    tx = Transaction(("photo-1", "road-1", "running", 3, True))
+    tx = Transaction(("photo-1", "road-1", "running", 3, True, "cfg-segformer-b0-corridor-v1"))
     assert service(monkeypatch, tx)._claim(CONTEXT, "job-1") is None
     assert len(tx.calls) == 2
     assert "status='failed'" in tx.calls[1][0]

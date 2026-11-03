@@ -6,6 +6,7 @@ import test from "node:test";
 import vm from "node:vm";
 import {createSharedPhotoWidths} from "../web/js/demo/shared-photo-widths.js";
 import {ANALYSIS_DEFAULTS} from "../web/js/api-client.js";
+import {sharedResultTarget} from "../web/js/ui/photo-evidence.js";
 import {createCapturePanel} from "../web/js/ui/capture-panel.js";
 import {createCaptureExample} from "../web/js/ui/capture-example.js";
 
@@ -39,6 +40,35 @@ function mainUiHarness(){
     }};
 }
 
+test("새로고침한 simulation 사진창은 도로색을 회색으로 유지하며 저장된 분석 근거를 찾는다",async t=>{
+  const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
+  const vehicle={id:ANALYSIS_DEFAULTS.vehicleProfileId,input_width_m:2.5};
+  const store=createSharedPhotoWidths({base:{get:()=>({}),subscribe:()=>()=>{},start(){},stop(){}},
+    schedule:()=>1,cancel(){},request:async path=>path==="/catalog"
+      ? {dataset_id:"simulation",vehicle_profiles:[vehicle]}
+      : {items:[{road_segment_id:"r1",vehicle_profile_id:vehicle.id,version:1,
+        observation_state:"current",analysis_result_id:"saved-result",ai_color:"red",raw_free_width_m:2,free_width_m:1.7}],next_cursor:null}});
+  t.after(()=>store.stop());
+  let support;
+  const ui=mainUiHarness();
+  const photos={ready:Promise.resolve(),onMarkerClick(){},attachToMap(){},getCatalog:()=>({groups:[]}),subscribeCatalog:()=>()=>{}};
+  await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
+    ...ui.globals,
+    S:{DATA:{},map:{on(){}}},CONFIG:{markers:[]},getCctvIconUrl:()=>"",
+    window:{addEventListener(){},removeEventListener(){}},document:{getElementById:()=>null},
+    roadWidths:store,stopRoadWidthsOnPageHide:()=>store.stop(),cctvPhotoAccess:{},
+    createPhotoReview:()=>({destroy(){}}),createCctvPhotoSupport:options=>{support=options;return photos;},
+    startMap:async()=>{},initPanelResize(){},initPanelCollapse(){},createCapturePanel:captureHarness().create,
+  });
+  await new Promise(resolve=>setImmediate(resolve));
+  // /photos에서 다시 읽은 사진에는 이 탭의 작업·촬영 회차 결과가 없다.
+  const photo={shared:true,dataset:"simulation",photoId:"saved-photo",roadId:"r1",analysis:null};
+  assert.equal(support.photoWindow,ui.photoWindow,"저장 근거 조회와 별도 사진창 연결을 함께 유지한다");
+  assert.equal(store.get(photo.roadId).road,null);
+  assert.deepEqual(sharedResultTarget(photo,support.getPublishedResultId(photo.roadId)),{resultId:"saved-result"});
+  assert.equal(store.get(photo.roadId).road,null,"근거를 찾은 뒤에도 전체 최신색을 경로에 쓰지 않는다");
+});
+
 test("완료 사진을 게시 결과와 함께 적용하고 도착지 변경·종료 뒤 늦은 조회는 버린다",async t=>{
   const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
   const vehicle={id:ANALYSIS_DEFAULTS.vehicleProfileId,input_width_m:2.5};
@@ -49,7 +79,7 @@ test("완료 사진을 게시 결과와 함께 적용하고 도착지 변경·�
   const capture=captureHarness(),ui=mainUiHarness();
   const store=createSharedPhotoWidths({base:{get:()=>({}),subscribe:()=>()=>{},start(){},stop(){}},
     schedule:()=>1,cancel(){},request:async path=>path==="/catalog"
-      ? {dataset_id:"simulation",vehicle_profiles:[vehicle]}
+      ? {dataset_id:"real",vehicle_profiles:[vehicle]}
       : hold ? new Promise(resolve=>{finishStatus=resolve;}) : {items:[status("old")],next_cursor:null}});
   t.after(()=>store.stop());
   store.subscribe(()=>observations.push([shownPhoto,store.get("r1").road?.road_status?.analysis_result_id]));
@@ -69,7 +99,8 @@ test("완료 사진을 게시 결과와 함께 적용하고 도착지 변경·�
   assert.equal(support.photoWindow,ui.photoWindow,"생성한 별도 사진창을 사진 지원에 연결한다");
   const flush=()=>new Promise(resolve=>setImmediate(resolve));await flush();
   hold=true;
-  const complete=(photoId,resultId)=>({photo:{shared:true,photoId,version:1,roadId:"r1",siteId:"camera",dataset:"simulation"},
+  // 수동 분석의 게시색은 real에서 확인한다. simulation은 촬영 회차 결과만 색으로 쓴다.
+  const complete=(photoId,resultId)=>({photo:{shared:true,photoId,version:1,roadId:"r1",siteId:"camera",dataset:"real"},
     analysis:{status:"succeeded",result:{publication_status:"published",analysis_result_id:resultId}},requestSequence:resultId==="new" ? 1 : 2});
   support.onAnalysisChange(complete("new-photo","new"));await flush();
   assert.equal(shownPhoto,"old","게시 결과 조회 전에는 사진만 먼저 바꾸지 않는다");

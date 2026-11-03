@@ -47,6 +47,12 @@ resource "aws_iam_role_policy" "storage" {
           "arn:aws:s3:::${var.storage_bucket_name}/${prefix}/*"
         ]
       },
+      {
+        Sid      = "SimulationRouteEvidence"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+        Resource = ["arn:aws:s3:::${var.storage_bucket_name}/simulation/evidence/*"]
+      },
     ]
   })
 }

@@ -1,0 +1,41 @@
+{
+  "status": "completed",
+  "backup_command_id": "3bf3f69d-3a94-44bf-834c-de2b9ba70313",
+  "backup_dir": "/opt/firelane/backups/recovery-20261030-ec2/firelane-db-backup-20261030T080923Z-806449",
+  "tables": 33,
+  "rows": 12770,
+  "source_stable": true,
+  "restore_mismatches": 0,
+  "restore_temp_removed": true,
+  "original_revision": "e5f6a7b8c9d0",
+  "migration_applied": true,
+  "setup_retries": [
+    "preflight wrong public schema corrected to existing tool",
+    "deploy helper absent from installed release; omitted from baseline",
+    "new backup parent path created before retry"
+  ],
+  "rejected_action": "S3 deployment payload transfer; no upload executed; exact user approval requested",
+  "migration_head": "bf8dfba43a6e",
+  "actual_commit": "2dd8a5141d399a1775c2cdfd4773166b4ba494ae",
+  "automatic_deploy": "https://github.com/woongtopia/fire-lane/actions/runs/41026231949",
+  "source_existing_rows_preserved": 12769,
+  "existing_application_tables": 32,
+  "final_tables": 37,
+  "final_total_rows": 12770,
+  "post_restore_raw_mismatches": 8,
+  "exact_equivalent_constraints": 4,
+  "boundary_cases": 404,
+  "three_valued_logic_cases": 81,
+  "semantic_differences": 0,
+  "other_snapshot_differences": 0,
+  "s3_existing_objects_preserved": 1247,
+  "temporary_s3_objects_remaining": 0,
+  "limitations": [
+    "worker remains unknown",
+    "PR391 additional migration/login/DaCUP not deployed",
+    "raw post-restore mismatch preserved; four exact CHECK expressions manually verified"
+  ],
+  "transfer_approval_followup": "User explicitly approved transfer, temporary cleanup and part/infra push after explanation; transfer and cleanup completed.",
+  "server_transfer_staging_removed": true,
+  "automatic_workflow_state": "active"
+}

@@ -167,7 +167,11 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 
 2026-10-29 도착지 촬영 요청(DECISIONS §383): `POST·GET·PUT /capture-requests`(09 §2.2)를 더한다. 7c2d91e4a6b8 다음 마이그레이션이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(bf8dfba43a6e)와 `tools/db_check_privileges.py`를 실행하고 API를 재빌드한다. CCTV 대장 검사는 사진 등록과 같은 `--photo-camera-catalog` 대장을 쓴다. 이 경로는 Compose 웹과 EC2 팀 화면으로 넘어가고 `tools/serve.py` 사진 API 중계로는 넘어가지 않는다.
 
-2026-10-30 PR #376의 dev 통합에서는 위 세 변경을 함께 유지한다. 현재 적용 순서는 차량 분석 `e5f6a7b8c9d0` + 시나리오 `f6a7b8c9d0e1` → 통합 `a7b8c9d0e1f2` → 분석 그림 `7c2d91e4a6b8` → 촬영 요청 `bf8dfba43a6e`다. `alembic upgrade head`는 각 DB의 적용 이력에서 빠진 단계만 실행한다. 이 문서의 이전 날짜별 단계 번호는 이력이며 현재 최종 head는 `bf8dfba43a6e`다. 기존 파일·부모·적용 번호는 다시 쓰지 않는다.
+2026-10-30 PR #376의 dev 통합에서는 위 세 변경을 함께 유지한다. 현재 적용 순서는 차량 분석 `e5f6a7b8c9d0` + 시나리오 `f6a7b8c9d0e1` → 통합 `a7b8c9d0e1f2` → 분석 그림 `7c2d91e4a6b8` → 촬영 요청 `bf8dfba43a6e`다. `alembic upgrade head`는 각 DB의 적용 이력에서 빠진 단계만 실행한다. 이 문서의 이전 날짜별 단계 번호는 이력이며 PR #376 통합 시점의 최종 head는 `bf8dfba43a6e`였고, 아래 측정 근거·DaCUP 단계를 더한 현재 최종 head는 `b250c46c0794`다. 기존 파일·부모·적용 번호는 다시 쓰지 않는다.
+
+2026-10-30 측정 근거 조회(DECISIONS §395): 분석 결과에 폭 계산기 출력(ROI·측정선)을 함께 저장하고 `GET /analysis-results/{id}/measurement`로 돌려준다. bf8dfba43a6e 다음 마이그레이션 209d16c24e17이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(209d16c24e17)를 실행하고 API를 재빌드한다. 새 권한은 없다. 이전 결과에는 기록이 없어 404다. `/segmentation`·`/measurement` GET은 `tools/serve.py` 사진 API 중계도 허용한다.
+
+2026-10-30 SegFormer + DaCUP 설정(DECISIONS §396): 마이그레이션 b250c46c0794가 `cfg-segformer-dacup-corridor-v1` 설정 행과 `analysis_result.obstacle_mask`를 더한다. 이 설정 작업은 서버에 DaCUP 실행 자료가 있어야 한다. `FIRE_LANE_DACUP_RUNTIME`(DaCUP/·weights/ 폴더)과 `FIRE_LANE_DACUP_PYTHON`(그 Python)을 API 컨테이너에 주고, 필요한 패키지(현재 AI 이미지에 torchvision 없음)를 맞춘다. 자료가 없으면 이 설정 작업만 `dependency_unavailable`로 실패하고 기존 설정은 그대로 동작한다.
 
 ## Catalog·경로 API의 DB 연결
 
@@ -541,6 +545,8 @@ API 재시작과 DB 컨테이너 재생성 뒤 합성 행·생성시각 보존, 
 
 이 절은 Linux EC2용이다. `infra/ec2-ai-test`의 `storage_bucket_name`에 승인한 기존 버킷 이름을 지정하면 서버 역할에 버킷 상태 확인과 실제·가상 `photo`/`manifest` 네 경로의 저장·조회·삭제 권한을 추가한다. 기본값 `null`은 S3 권한 없이 기존 설정을 유지한다. 이번 계정의 버킷 선택은 Git 제외 `storage.auto.tfvars.json`에 기록했으며 기존 SSH 설정은 보존했다.
 
+2026-10-27 복구에서는 EXP-20261027-09의 경로 근거 저장 권한 부족에 따른 503 이후 `SimulationRouteEvidence`로 `simulation/evidence/*`의 Get/Put/Delete만 추가했고 `real/evidence/*`는 허용하지 않았으며, 최종 Terraform 계획은 변경 없음이지만 사용자의 조회 검사 선택으로 경로 POST 재검증은 미실행이다.
+
 EC2 컨테이너는 [서버 역할의 임시 인증정보](https://docs.aws.amazon.com/boto3/latest/guide/credentials.html#iam-roles)를 사용한다. `infra/api/storage.ec2.example.json`을 `.secrets/storage.ec2.json`으로 복사하고 계정·버킷·제한값을 채운다. `profile_name`은 명시적으로 `null`이며, 다른 필수값 누락·미정 제한값은 기존처럼 시작 오류다. PC의 AWS 키 파일을 복사하지 않는다. DB 계정·마이그레이션·API 토큰과 운영값 준비는 기존 실행 절차를 따른다.
 
 아래 명령은 구성 검사만 하며 서비스를 시작하지 않는다. S3 역할 연결에는 루트 Compose와 EC2용 파일을 사용하고 PC용 `compose.storage.yml`을 함께 지정하지 않는다. EC2에서 AI도 연결할 때는 서버의 실제 모델 경로를 준비한 뒤 `compose.ai.yml`을 추가하며, 위 고정 시험 버전은 그 뒤에 `compose.trial.yml`을 지정한다. EC2용 구성과 PC용 S3 구성을 혼합하면 인증 파일·IMDS 설정이 충돌하므로 함께 사용하지 않는다. API·DB·S3·모델 준비 상태의 EC2 시험과 기능 API·worker·전체 GIS 연결 검증을 구분한다.
@@ -601,6 +607,57 @@ docker @dc logs web         # 설정·인증서 묶음 오류가 있으면 nginx
 화면은 `http://127.0.0.1:8080/`(GIS)·`/scene3d/integrated/`(3D)·`/api-check.html`(점검)이며 3D의 분석 연결 주소는 기본 `/api/v1` 그대로다. 기대값은 EC2 edge를 직접 부를 때와 같다. 토큰 없는 `/api/v1/health` 401, 본인 토큰의 `roads/status` 200, `health` 503(`worker=unknown`, 나머지 ready). 전달 규칙은 `infra/web/remote-api.conf`가 맡고, 이름은 `infra/web/00-remote-api-host.conf.template`이 nginx 시작 때 `.env` 값으로 채운다. 서버 인증서는 nginx 이미지의 공개 CA 묶음과 SNI 이름으로 검증한다(sslip.io 임시 이름도 Let's Encrypt 인증서라 통과한다). 이름이 틀리거나 EC2가 꺼져 있으면 웹은 뜨고 API 요청만 502다. 2026-10-26 작성 시점에는 `tests/test_web_compose_remote_api.py`의 구성 검사만 두었고, 실제 EC2로의 브라우저 요청은 재웅 PC에서 확인한 뒤 이 절에 결과를 적는다.
 
 **EC2에서 사진 저장을 서버 폴더로 쓰기(2026-10-26, 적용 전).** EC2의 저장 설정은 10/21 S3 시험값(사진·manifest 1,024바이트, `privacy_review` 없음)이라 `POST /photos`가 409(승인 정책 없음)·413(상한 초과)으로 막힌다. 시연 범위(DECISIONS §343)대로 서버 폴더 저장으로 바꿀 때는 위 HTTPS 절의 Compose 조합에서 `compose.ec2.yml` 뒤에 `infra/api/compose.local-storage.yml`을 더한다(뒤 파일이 `FIRELANE_STORAGE_CONFIG`를 덮는다). 서버에 저장소 밖 폴더(예: `/opt/firelane/objects`)와 표시 파일 `.firelane-local-objects`를 `10001:10001` 소유로 만들고, `storage.local.example.json`을 `.secrets/storage.local.json`으로 복사해 `max_bytes`를 로컬 시연값(사진 20MiB·manifest 1MiB)으로 채운 뒤 `root:10001`·640으로 두며, 서버 `.env`에 `FIRELANE_LOCAL_OBJECTS_DIR=/opt/firelane/objects`를 적는다. `config --quiet` 뒤 `up -d --no-build --no-deps --force-recreate api`로 API만 다시 만들고 `health`의 `storage=ready`를 확인한다. 이 조합은 아직 EC2에서 실행하지 않았으며 적용 결과는 여기에 적는다.
+
+## EC2 팀 전용 GIS·3D 화면
+
+최초 조사 이력(2026-10-27): 기존 인스턴스는 전날 14:25:12 KST에 AWS CLI의 TerminateInstances로 종료·삭제됐고 당시 EBS·스냅샷·사용자 AMI도 조회되지 않았다. 이 최초 조사는 원격 조회만 수행했다. 로컬의 `%LOCALAPPDATA%/FireLane/backups/ec2-retirement-20261026/server/db/firelane-db-backup-20261026T050916Z-af580c`는 체크섬 2개 일치와 실제 격리 복원(31개 테이블·7,463행·불일치 0)을 확인했다. 백업의 과거 이미지 ID는 PC에 없어 최초 복원 검사는 시작 실패로 남겼고, 기존 로컬의 동일 PostgreSQL 18.6 이미지로 재검증했다. 아래는 이후 사용자 승인을 받아 신규 서버를 복구·배포한 이력과 현재 상태다.
+
+최초 팀 배포(2026-10-27): 사용자 승인으로 신규 EC2에 종료 전 DB 31표·7,463행과 기존 S3 객체 4개를 복원하고 `c126797e`의 팀 HTTPS GIS·3D·API 점검 화면을 배포했다. 종료 보호는 켜졌고 최종 Terraform 계획은 변경 없음이었다. 접속 주소와 화면 로그인 안내는 Git 제외 `.secrets/ec2-team-site.json`에서 확인한다. 기존 팀원 4명의 토큰은 유지하며 멘토 viewer는 simulation 조회 전용으로 사진 등록·분석 권한이 없다. 10/27 배포판(`c126797e`)은 화면 Basic 로그인 뒤 GIS·3D에서 각각 본인 토큰을 입력한다(DECISIONS §398). 팀 화면을 제공할 때는 `infra/api/compose.ec2-team.yml`을 마지막에 더한다.
+
+현재 배포(2026-10-30): 마이그레이션 변경으로 중단된 자동 배포를 복구하고 dev `2dd8a514`의 API·edge와 DB head `bf8dfba43a6e`를 반영했다. DB·S3·기존 설정 보존 및 복원 대조의 한계는 [MASTER §12-8](../../docs/MASTER.md#12-8-배포)를 따른다. 아래 팀 로그인과 후속 DB `209d16c24e17`·`b250c46c0794`는 이번 서버에 미반영이며, 현재 서버는 Basic 화면 로그인과 개인 Bearer 토큰을 유지한다.
+
+화면 주소는 새 HTTPS 호스트의 `/`(GIS), `/scene3d/integrated/`(3D), `/api-check.html`(API 점검)이다. 데이터셋 `simulation`·차량 `vehicle-midsize-pumper-team-v1`을 사용한다. `127.0.0.1`은 접속자의 PC이므로 공유 주소로 전달하지 않는다. `/demo.html`은 제거됐으며 `/scene3d/?mode=fixture`는 합성 시험용으로 전체 연결 시연을 대신하지 않는다.
+
+**팀 로그인 한 번으로 화면과 API 사용(2026-10-30 코드, 서버 미반영, DECISIONS §399).** 팀원은 `/login.html`에서 아이디·비밀번호로 한 번 로그인한다. API가 HttpOnly·Secure·SameSite=Lax 세션 쿠키를 주고, 이후 GIS의 사진 조회·등록·수정·AI 분석·결과 조회와 API 점검 화면은 토큰을 입력하지 않고 같은 쿠키로 요청한다. 로그인은 기존 토큰 항목에 아이디를 연결하므로 사용자·역할·데이터셋·만료·폐기가 그 토큰과 같다. GIS 사이드바에는 토큰 칸 대신 로그인 사용자·데이터셋 선택·로그아웃만 나온다. 3D 분석 패널에는 토큰 칸이 없고 같은 주소의 `/api/v1`에 로그인 세션으로 사진을 등록·분석한다(다른 주소의 API에는 세션을 보내지 않고 거절한다). 서버에 반영하기 전에는 기존 Basic 로그인과 토큰 입력이 그대로다.
+
+GIS·3D·계약 JSON은 nginx가 API의 `GET /api/v1/session`으로 로그인 세션을 확인한 뒤에만 제공한다. 로그인하지 않았거나 세션이 만료·로그아웃·폐기되면 같은 주소에 로그인 화면을 401로 보여 준다. 로그인 전에 열리는 주소는 `/login.html`과 `/api/photo-mode`(`{"mode":"shared","auth":"login"}`)뿐이며 둘 다 자료·비밀을 담지 않는다. 원천자료의 외부 재배포 조건(PLAN #105)은 미확인 상태를 유지한다. 화면 암호 파일(`.secrets/team-site.htpasswd`)은 더 이상 연결하지 않는다. `/api/v1`은 개인 Bearer 토큰 또는 로그인 세션을 API가 직접 검사하며, nginx는 쿠키 중 `firelane_session`만 API로 넘긴다. 세션은 API 프로세스 메모리에 지문으로만 두므로 API를 다시 만들면 모두 로그아웃된다. 로그인 유지 상한은 12시간이고 토큰 만료가 더 이르면 그때 끝난다. 원문 비밀번호·호스트·API 토큰은 Git·로그에 적지 않는다. 원천 CSV·문서·시험 코드·dotfile·범위 밖 경로와 심볼릭 링크는 nginx가 차단한다.
+
+이전 Basic 로그인 정보가 브라우저에 남아 있으면 팀 nginx가 API 전달 전에 Basic 헤더만 제거한다. 정상 로그인 쿠키가 있어야 요청이 성공하며 Basic만으로 접근할 수 없다. 명시적 Bearer는 그대로 전달하고, 잘못된 Bearer를 정상 쿠키로 대신 승인하지 않는다.
+
+로그인 계정은 서버의 기존 토큰 파일에서 만든다. 화면 사용자 역할(viewer·operator·reviewer)의 유효한 토큰만 연결할 수 있고 worker 토큰은 거절한다. 비밀번호는 도구가 만들어 새 파일에만 쓰고 토큰 파일에는 scrypt 지문만 남긴다. 다시 실행하면 비밀번호가 바뀌며, Compose secret이 바뀐 파일을 따라가지 않을 수 있으므로 API를 다시 만든다(기존 세션도 끝난다).
+
+```bash
+python tools/api_tokens.py set-login --token-file .secrets/api_tokens.json \
+    --token-id <토큰 ID> --login-id <아이디> --secret-out .secrets/clients/<토큰 ID>.password
+python tools/api_tokens.py list --token-file .secrets/api_tokens.json   # login_id만 보이고 지문은 출력하지 않는다
+```
+
+향후 일반 방문자의 공개 지도·결과 조회는 이 로그인 확인 밖에 별도 nginx 위치와 조회 전용 API로 추가한다. 이번 구현은 공개 조회 경로를 열지 않으며, 로그인 사용자의 역할 권한(읽기·사진 등록·분석·검토)과 공개 조회를 섞지 않는다.
+
+3D는 인증된 `/scene3d/deployment.json`의 `capture_mode: common-api`를 읽는다. 촬영 버튼은 PNG·촬영 조건을 브라우저 메모리에 고정하고 분석창을 연다. 이때는 **서버 등록 전**이며, 사용자가 기존 `사진 등록·분석 요청`을 누른 뒤에야 `POST /api/v1/photos`가 RGB PNG와 manifest를 저장한다. 같은 주소의 `/analysis-jobs`·`/roads/status`를 이어 사용하므로 별도 CORS 허용이나 Linux 촬영 서버가 필요 없다. 공개 모드에서 PC 폴더·`/api/scene3d/*`를 제공하지 않으며 정답 마스크 PNG도 공통 API에 보내지 않는다. 마스크·평가 원자료 보존은 기존 로컬 촬영과 실험 기록 절차를 사용한다. 배포 설정이 없는 로컬 환경은 기존 파일 저장을 유지하며, 설정 오류는 촬영 실패로 표시한다.
+
+배포는 MASTER §12-8의 커밋 기준을 따른다. `tools/package_ec2_team.py --help`의 커밋 SHA·출력 폴더를 지정해 커밋 소스와 검증된 3D 확장 JSON 두 개를 묶는다. 비밀 설정·모델·DB 볼륨·Terraform state를 묶지 않는다. 서버의 기존 모델·DB 계정·볼륨을 보존하고 API 코드가 바뀌면 해당 SHA에서 `api-ai` 이미지를 빌드한다. DB 변경이 필요할 때만 백업·격리 복원 대조 뒤 마이그레이션·권한 검사·health를 순서대로 수행한다. 이번 복구는 DB 참조를 보존하려고 기존 S3 backend·버킷·객체 키를 유지했다. 서버 저장 설정은 기존 로컬 시험값과 같은 사진 20MiB·manifest 1MiB 상한 및 `privacy_review: trial_accept_all`을 명시했으며 정식 운영 정책 확정은 아니다. 이 예외는 코드상 real·simulation 모두에 적용되므로 simulation 전용 통제라고 설명하지 않는다.
+
+S3 보관 용도 분리(2026-10-27): 사용자가 현장 사진 7장을 실제 사용용, 현재 3D 촬영 자료를 실험용으로 선택했다. 기존 웹 배포용 현장 JPEG 7장과 파일 해시·CCTV·도로 대응 JSON은 `service/real/photo/`·`service/real/manifest/`에 보관했다. 분리 시작 시점의 `simulation/photo/` 309개와 `simulation/manifest/` 309개는 `experiments/` 아래 같은 경로로 복사했다. 크기·Content-Type·메타데이터와 체크섬(SHA-256 614개, CRC64NVME 4개)을 대조했고 원본 618개를 보존했다. 복사 대응 기록은 `experiments/indexes/`, 비공개 작업 상태는 Git 제외 `.secrets/s3-purpose-separation-state.json`에 있다. 최종 발표용 3D 사진은 이후 선별한다.
+
+이 분류는 보관 위치만 나눈 것이며 API의 자동 저장 경로나 DB 연결을 바꾸지 않았다. 기존 API는 `real|simulation`·객체 종류·서버 ID의 세 단계 키를 사용하므로 현재 참조 객체를 수동으로 옮기면 조회가 깨진다. `service/real/` 사본을 만들었다고 현장 사진이 DB 사진 API에 신규 등록된 것은 아니며 GIS는 기존 웹 사진을 계속 사용한다. `experiments/` 사본 역시 기존 simulation 사진의 API 조회·분석 게시를 차단하지 않는다. 실제 저장 경로 전환이나 실험 결과 격리는 별도 구현·검증 대상이다.
+
+복구 서버의 `.env`·모델·S3 설정·비밀 파일을 준비한 뒤 사용할 Compose 조합은 아래와 같다. 기존 `COMPOSE_PROJECT_NAME`과 복원한 DB 볼륨을 유지하며 `compose.ec2.yml`의 EC2 역할 S3 인증을 사용한다. `FIRELANE_API_AI_IMAGE`는 확인한 커밋 SHA 태그여야 한다. 로컬 폴더 저장으로 바꾸는 작업은 이번 복구에 포함하지 않는다.
+
+```bash
+dc=(sudo docker compose --env-file .env -f docker-compose.yml
+    -f infra/api/compose.ec2.yml -f infra/api/compose.ai.yml
+    -f infra/api/compose.trial.yml -f infra/api/compose.ec2-https.yml
+    -f infra/api/compose.ec2-team.yml --profile api)
+"${dc[@]}" config --quiet
+"${dc[@]}" up -d --no-build api
+"${dc[@]}" run --rm --no-deps edge nginx -t
+"${dc[@]}" up -d --no-build --no-deps edge
+```
+
+수용 확인: 화면 무인증 401(로그인 화면) → 팀 로그인 후 GIS·3D·확장 JSON 200 → API 무인증 401 → 로그인 쿠키 또는 개인 토큰과 simulation으로 catalog·도로 상태 200 → 등록 GCTV 촬영·실제 사진 등록·분석·게시 결과를 GIS에서 같은 ID로 조회한다 → 로그아웃 뒤 화면·API 401. `health`의 worker unknown에 따른 503과 기능 실패는 구분한다. 외부 HTTPS 인증서·전체 사진→AI→GIS·서로 다른 PC 접속은 실제 결과를 확인하기 전 완료로 보고하지 않는다.
+
+이번 실제 확인 범위는 외부 HTTPS HTTP 조회다. TLS 1.3과 호스트 검증·새 인증서 만료일 2027-01-25, Basic 로그인 후 GIS·3D·API 점검 200, 멘토 viewer의 simulation 조회 200·real 거부 403, health의 api/db/storage/model ready·worker unknown과 전체 503을 확인했다. 사용자가 최종 검사를 조회만으로 선택해 EXP-20261027-10의 변경 요청은 실행하지 않았다. 앞선 시험 기록은 보존하며 최종 장애물 전후 초록·빨강·우회, 브라우저 조작·렌더링과 #342 전체 통합은 미검증이다.
 
 ## 웹 주소에서 공통 API 연결 확인
 
