@@ -3,7 +3,9 @@
    화면과 API는 같은 주소(로컬 Compose web의 127.0.0.1:8080)에서 만난다. 이 모듈은
    - 토큰과 데이터셋을 화면에서 입력받아 이 탭의 sessionStorage에만 보관한다.
      localStorage·쿠키·URL·로그에 넣지 않으며 탭을 닫으면 사라진다.
-   - Authorization·X-Dataset-Id를 모든 요청에, Idempotency-Key를 POST·PUT에 붙인다.
+   - 팀 사이트 로그인 방식(DECISIONS §399)에서는 토큰을 받지 않는다. 서버가 준 HttpOnly
+     세션 쿠키를 같은 출처 요청에 싣고, sessionStorage에는 고른 데이터셋만 {login:true}로 둔다.
+   - Authorization(토큰 방식)·X-Dataset-Id를 모든 요청에, Idempotency-Key를 POST·PUT에 붙인다.
      재전송할 때는 처음 키를 그대로 넘긴다(같은 요청은 서버가 기존 결과를 돌려준다).
    - 실패를 빈 결과로 바꾸지 않는다. 모든 실패는 ApiError로 던지고, 서버의 공통 오류
      {error: {code, message, fields, request_id}}를 그대로 담는다.
@@ -11,14 +13,17 @@
    사용 예(지혜·진욱): 이 모듈의 apiFetch를 가져와 한 줄로 부른다.
      const {items} = await apiFetch("/roads/status", {query: {vehicle_profile_id: "vehicle-midsize-pumper-team-v1"}});
 
-   IN    화면 입력(토큰·데이터셋), 기능 경로·질의·본문
+   IN    화면 입력(토큰·데이터셋) 또는 로그인 세션, 기능 경로·질의·본문
    OUT   API 응답 JSON 또는 ApiError
-   PARAM SESSION_KEY(sessionStorage 항목 이름)
+   PARAM SESSION_KEY(sessionStorage 항목 이름), LOGIN_PATH(로그인 세션 API)
 */
 
 export const API_PREFIX = "/api/v1";
 export const DATASETS = ["real", "simulation"];
 export const SESSION_KEY = "firelane.api.session";
+export const LOGIN_PATH = "/session";
+// 팀 사이트의 GIS·3D 기본 데이터셋(DECISIONS §398). 권한이 없으면 허용된 첫 데이터셋을 쓴다.
+const LOGIN_DEFAULT_DATASET = "simulation";
 // CONNECT §3·§6의 첫 통합 실행 기본값. 실제 제원은 /catalog 응답을 확인한다.
 export const ANALYSIS_DEFAULTS = Object.freeze({
   vehicleProfileId:"vehicle-midsize-pumper-team-v1",configId:"cfg-segformer-b0-corridor-v1",
@@ -57,11 +62,60 @@ export function readSession(storage) {
   } catch {
     parsed = null;
   }
-  return parsed && typeof parsed.token === "string" && DATASETS.includes(parsed.dataset) ? parsed : null;
+  if (!parsed || !DATASETS.includes(parsed.dataset)) return null;
+  if (typeof parsed.token === "string") return {token: parsed.token, dataset: parsed.dataset};
+  return parsed.login === true ? {login: true, dataset: parsed.dataset} : null;
 }
 
 export function clearSession(storage) {
   sessionStore(storage).removeItem(SESSION_KEY);
+}
+
+/* 로그인 방식: 서버가 허용한 데이터셋 중 이전 선택 → 팀 기본값 → 첫 값을 고른다. 비밀은 저장하지 않는다. */
+export function useLoginAccount(account, storage, dataset) {
+  const allowed = DATASETS.filter(value => account?.datasets?.includes(value));
+  if (!allowed.length) throw new ApiError({status: 0, code: "forbidden",
+    message: "이 계정으로 사용할 수 있는 데이터셋이 없습니다."});
+  const previous = readSession(storage);
+  const chosen = [dataset, previous?.login ? previous.dataset : null, LOGIN_DEFAULT_DATASET]
+    .find(value => allowed.includes(value)) ?? allowed[0];
+  sessionStore(storage).setItem(SESSION_KEY, JSON.stringify({login: true, dataset: chosen}));
+  return chosen;
+}
+
+// 로그인 방식의 요청이 401을 받으면(만료·로그아웃) 화면의 로그인 표시가 바로 알 수 있게 한다.
+const authRequiredListeners = new Set();
+export function subscribeAuthRequired(listener) {
+  authRequiredListeners.add(listener);
+  return () => authRequiredListeners.delete(listener);
+}
+
+async function sessionRequest(method, {fetchImpl, signal} = {}) {
+  try {
+    return await (fetchImpl ?? globalThis.fetch)(`${API_PREFIX}${LOGIN_PATH}`, {method,
+      headers: {"Accept": "application/json"}, credentials: "same-origin", cache: "no-store", redirect: "error", signal});
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
+    throw new ApiError({status: 0, code: "network_error", message: "로그인 상태를 확인하지 못했습니다. 연결을 확인하세요."});
+  }
+}
+
+/* 현재 로그인 계정 {actor_id, role, datasets, expires_at}. 로그인하지 않았으면 null이다. */
+export async function readLoginAccount(options) {
+  const response = await sessionRequest("GET", options);
+  if (response.status === 401) return null;
+  if (!response.ok) throw await failure(response);
+  const account = await response.json().catch(() => null);
+  if (typeof account?.actor_id !== "string" || !Array.isArray(account.datasets))
+    throw new ApiError({status: response.status, code: "unexpected_response", message: "로그인 상태 응답 형식이 올바르지 않습니다."});
+  return account;
+}
+
+/* 서버 세션을 지운 뒤에만 이 탭의 데이터셋 선택을 지운다. 실패하면 로그인 상태가 남았다고 알린다. */
+export async function logout({storage, ...options} = {}) {
+  const response = await sessionRequest("DELETE", options);
+  if (!response.ok) throw await failure(response);
+  clearSession(storage);
 }
 
 export function newIdempotencyKey() {
@@ -105,10 +159,13 @@ export async function apiFetch(path, options = {}) {
   // 명시한 사진 호출만 같은 출처의 서버 인증을 사용한다. 비밀은 서버에 둔다.
   const session = serverSession ? null : readSession(storage);
   if (!session && !serverSession) throw new ApiError({status: 0, code: "authentication_required",
-    message: "토큰과 데이터셋을 먼저 입력하세요."});
+    message: "로그인하거나 토큰과 데이터셋을 먼저 입력하세요."});
+  // 로그인 방식은 HttpOnly 쿠키를 같은 출처에만 싣는다. 토큰 방식은 쿠키를 보내지 않는다.
+  const sameOrigin = serverSession || session.login === true;
   const verb = method.toUpperCase();
   const headers = {"Accept": responseType === "blob" ? "image/jpeg, image/png, image/webp" : "application/json",
-    ...(session ? {"Authorization": `Bearer ${session.token}`, "X-Dataset-Id": session.dataset} : {})};
+    ...(session?.token ? {"Authorization": `Bearer ${session.token}`} : {}),
+    ...(session ? {"X-Dataset-Id": session.dataset} : {})};
   if (WRITE_METHODS.has(verb)) headers["Idempotency-Key"] = idempotencyKey ?? newIdempotencyKey();
   let payload;
   if (body instanceof FormData) payload = body;  // 사진 등록: 브라우저가 multipart 경계를 정한다
@@ -120,13 +177,18 @@ export async function apiFetch(path, options = {}) {
   let response;
   try {
     response = await (fetchImpl ?? globalThis.fetch)(target,
-      {method: verb, headers, body: payload, signal, credentials: serverSession ? "same-origin" : "omit", cache: "no-store"});
+      {method: verb, headers, body: payload, signal, credentials: sameOrigin ? "same-origin" : "omit", cache: "no-store"});
   } catch (error) {
     if (error?.name === "AbortError") throw error;
     throw new ApiError({status: 0, code: "network_error",
       message: "API에 연결하지 못했습니다. 웹·API 실행과 주소를 확인하세요."});
   }
-  if (!response.ok) throw await failure(response);
+  if (!response.ok) {
+    const error = await failure(response);
+    if (session?.login && response.status === 401)
+      for (const listener of [...authRequiredListeners]) try { listener(error); } catch { /* 표시 오류가 요청 실패를 바꾸지 않는다 */ }
+    throw error;
+  }
   if (response.status === 204) return null;
   if (responseType === "blob") {
     const mediaType = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
@@ -201,6 +263,67 @@ export function mountTokenForm(container, {storage, onChange} = {}) {
     onChange?.(null);
   });
   form.append(token, dataset, save, clear, status, message);
+  container.append(form);
+  render();
+  return form;
+}
+
+export function mountLoginStatus(container, {account, storage, fetchImpl, onChange, reload} = {}) {
+  /* 팀 사이트 로그인 표시. 토큰 칸 대신 로그인한 사용자·데이터셋 선택·로그아웃만 둔다.
+     미로그인·만료·로그아웃 뒤에는 다시 로그인 버튼이 페이지를 새로 열어 서버의 로그인 화면으로 보낸다. */
+  const doc = container.ownerDocument;
+  const restart = reload ?? (() => doc.defaultView.location.reload());
+  const form = doc.createElement("form");
+  form.className = "api-token-form api-login-status";
+  const status = doc.createElement("output");
+  const dataset = doc.createElement("select");
+  dataset.name = "dataset";
+  dataset.setAttribute("aria-label", "데이터셋");
+  const action = doc.createElement("button");
+  action.type = "button";
+  const message = doc.createElement("p");
+  message.hidden = true;
+  let signedIn = Boolean(account);
+  const render = () => {
+    dataset.replaceChildren();
+    dataset.hidden = !signedIn;
+    if (signedIn) {
+      for (const value of DATASETS.filter(item => account.datasets.includes(item)))
+        dataset.append(new doc.defaultView.Option(value, value));
+      dataset.value = readSession(storage)?.dataset ?? "";
+      status.textContent = `${account.actor_id}(${account.role}) 로그인됨`;
+      action.textContent = "로그아웃";
+    } else {
+      status.textContent = "로그인이 필요합니다(만료 또는 로그아웃).";
+      action.textContent = "다시 로그인";
+    }
+  };
+  dataset.addEventListener("change", () => {
+    useLoginAccount(account, storage, dataset.value);
+    render();
+    onChange?.(readSession(storage));
+  });
+  action.addEventListener("click", async () => {
+    if (!signedIn) return restart();
+    action.disabled = true;
+    try {
+      await logout({storage, fetchImpl});
+      signedIn = false;
+      restart();
+    } catch (error) {
+      showApiError(message, error);
+    } finally {
+      action.disabled = false;
+      render();
+    }
+  });
+  const unsubscribe = subscribeAuthRequired(() => {
+    if (!form.isConnected) return unsubscribe();
+    signedIn = false;
+    render();
+  });
+  form.addEventListener("submit", event => event.preventDefault());
+  form.append(status, dataset, action, message);
   container.append(form);
   render();
   return form;

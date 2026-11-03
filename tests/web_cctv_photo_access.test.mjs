@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createCctvPhotoAccess} from "../web/js/ui/cctv-photo-access.js";
+import {apiFetch,readSession,SESSION_KEY} from "../web/js/api-client.js";
 
 function fakeApi(){
   let listener;
@@ -89,4 +90,64 @@ test("연결 확인 중 취소한 분석은 뒤늦게 API를 시작하지 않으
   const rejected=assert.rejects(pending,{name:"AbortError"});
   access.cancelAnalyses();resolveMode(Response.json({mode:"shared"}));await rejected;
   assert.equal(analyses,0);await access.analyze(photo);assert.equal(analyses,1);
+});
+
+function memoryStorage(){
+  const items=new Map();
+  return {getItem:key=>items.has(key) ? items.get(key) : null,setItem:(key,value)=>items.set(key,String(value)),removeItem:key=>items.delete(key)};
+}
+const ACCOUNT={actor_id:"actor-a",role:"operator",datasets:["real","simulation"],expires_at:"2099-01-01T00:00:00Z"};
+
+test("팀 사이트 로그인 모드는 첫 사진 요청 전에 세션 계정·데이터셋을 정하고 토큰 방식으로 바꾸지 않는다",async t=>{
+  const storage=memoryStorage(),calls=[],seen=[],requests=[];
+  const access=createCctvPhotoAccess({storage,
+    fetchImpl:async(path,init)=>{calls.push([path,init.credentials]);
+      return path==="/api/photo-mode" ? Response.json({mode:"shared",auth:"login"}) : Response.json(ACCOUNT);},
+    createLocal:()=>assert.fail("로컬로 우회"),createShared:options=>{seen.push(options);return fakeApi();},
+    request:async(path,options)=>{requests.push(options);return {};}});
+  t.after(()=>access.destroy());
+  const connection=await access.connection();
+  assert.deepEqual({...connection,account:connection.account.actor_id},
+    {mode:"shared",serverSession:false,login:true,account:"actor-a",dataset:"simulation"});
+  assert.deepEqual(calls,[["/api/photo-mode","same-origin"],["/api/v1/session","same-origin"]]);
+  assert.deepEqual(seen,[{serverSession:false,dataset:null}]);
+  await access.readWidths("/roads/status");
+  assert.equal(requests.at(-1).serverSession,false);
+  assert.match(await access.storageNotice(),/가상 사진/);
+});
+
+test("세션이 없으면 탭에 남은 옛 토큰을 지우고 다시 로그인할 때까지 사진을 요청하지 않는다",async t=>{
+  const storage=memoryStorage();
+  storage.setItem(SESSION_KEY,JSON.stringify({token:"synthetic-old-token",dataset:"real"}));
+  const access=createCctvPhotoAccess({storage,
+    fetchImpl:async path=>path==="/api/photo-mode" ? Response.json({mode:"shared",auth:"login"})
+      : Response.json({error:{code:"authentication_required",message:"x"}},{status:401}),
+    createShared:fakeApi});
+  t.after(()=>access.destroy());
+  assert.equal((await access.connection()).dataset,null);
+  assert.equal(readSession(storage),null);
+  let sent=0;
+  await assert.rejects(apiFetch("/photos",{storage,fetchImpl:async()=>{sent++;return Response.json({items:[]});}}),
+    error=>error.code==="authentication_required");
+  assert.equal(sent,0);
+});
+
+test("로그인하지 않았으면 계정 없이 연결한다",async t=>{
+  const storage=memoryStorage();
+  const access=createCctvPhotoAccess({storage,
+    fetchImpl:async path=>path==="/api/photo-mode" ? Response.json({mode:"shared",auth:"login"})
+      : Response.json({error:{code:"authentication_required",message:"x"}},{status:401}),
+    createShared:fakeApi});
+  t.after(()=>access.destroy());
+  const connection=await access.connection();
+  assert.equal(connection.login,true);assert.equal(connection.account,null);assert.equal(connection.dataset,null);
+});
+
+test("사진 인증 방식 응답이 어긋나면 다른 방식으로 바꾸지 않고 멈춘다",async t=>{
+  for(const settings of [{mode:"local",auth:"login"},{mode:"shared",auth:"basic"},{mode:"shared",auth:"login",dataset:"real"}]){
+    const access=createCctvPhotoAccess({storage:memoryStorage(),fetchImpl:async()=>Response.json(settings),
+      createLocal:()=>assert.fail("로컬 생성"),createShared:()=>assert.fail("공유 생성")});
+    t.after(()=>access.destroy());
+    await assert.rejects(access.list("camera"),/인증 방식|데이터셋/);
+  }
 });

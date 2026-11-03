@@ -12,6 +12,8 @@ import segment_photo
 
 PIPELINE = "segformer-dacup-image-minimum-v1"
 THRESHOLD = 0.5
+# Worker exit code when the DaCUP Python lacks a package; inference failures exit with 2.
+EXIT_MISSING_PACKAGE = 3
 HASHES = {
     "checkpoint-best_woinpaint.pth": "1372f3ecce55738a07b13bf640364836a5baec331f36b3228ad00b1b3ab8fea5",
     "checkpoint-segmentation.pth": "e50e25fef19043d31e11419a5d719efb7d0e2073ce695389e6e7906a72dc9fe3",
@@ -32,6 +34,8 @@ def analyze(data, preview, run_worker):
     python = os.environ.get("FIRE_LANE_DACUP_PYTHON", str(root / ".venv/Scripts/python.exe"))
     code, output = run_worker([python, "-B", str(Path(__file__).resolve())], data, timeout=180, max_output=16*1024*1024,
                               env={"PYTHONPATH": str(root / "DaCUP/code")})
+    if code == EXIT_MISSING_PACKAGE:
+        raise OSError("DaCUP runtime is missing a package")
     if code:
         raise ValueError("DaCUP inference failed")
     result = json.loads(output)
@@ -96,6 +100,9 @@ if __name__ == "__main__":
         with contextlib.redirect_stdout(io.StringIO()):
             result = infer(data)
         sys.stdout.write(json.dumps(result, separators=(",", ":")))
+    except ImportError:
+        sys.stderr.write("dacup_package_missing\n")
+        sys.exit(EXIT_MISSING_PACKAGE)
     except Exception:
         sys.stderr.write("dacup_inference_failed\n")
         sys.exit(2)

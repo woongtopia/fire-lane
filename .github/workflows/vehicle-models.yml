@@ -47,7 +47,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # 고정 Python 3.12.7 배포본이 제공되는 Linux 환경을 사용한다.
+        os: [ubuntu-24.04, windows-latest]
     env:
       # Windows에서 보고된 Python 판을 양쪽에서 그대로 재현한다.
       UV_PYTHON: '3.12.7'

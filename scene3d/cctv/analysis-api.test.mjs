@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createAnalysisRun, createPhotoRegistration, normalizeAnalysisApiBase } from "./analysis-api.js";
 
 const CAMERA_ID = "CCTV-" + "1".repeat(32);
+const TEAM_PAGE = "https://api.example.test/scene3d/integrated/";
 const input = () => ({ blob: new Blob(["synthetic-png-request-fixture"], { type: "image/png" }), filename: "GCTV3-1_0001.png",
   metadata: { road_segment_id: "DM-example", camera_id: CAMERA_ID, source_kind: "simulation",
     captured_at: "2026-10-22T01:00:00Z", masking_status: "not_required", privacy_review_ref: "simulation-test",
@@ -443,4 +444,170 @@ test("invalid configuration is rejected before transport and subscribers cannot 
   const { run, calls } = harness({ onChange: state => { state.photo_id = "tampered"; throw new Error("UI failed"); } });
   const final = await run.start(); assert.equal(final.photo_id, "photo-a"); assert.equal(final.status, "succeeded");
   assert.equal(calls.filter(c => c.kind === "photos").length, 1);
+});
+
+test("capture round UUID, hooks and idempotency keys survive a lost analysis response with either authentication mode", async () => {
+  const clientRunId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  for (const token of ["private-test-token", ""]) {
+    let attempts = 0;
+    const stages = [];
+    const { run, calls } = harness({ token, apiBase: "/api/v1", pageUrl: TEAM_PAGE,
+      clientRunId, photoIdempotencyKey: "round-photo-a", analysisIdempotencyKey: "round-analysis-a",
+      beforeStep(stage, value) {
+        stages.push(stage);
+        assert.equal(value.client_run_id, clientRunId);
+      },
+      handlers: { analysis: () => {
+        if (++attempts === 1) throw new Error("reply lost");
+        return response({ job_id: "job-a", photo_id: "photo-a", client_run_id: clientRunId, status: "queued", result: null }, 202);
+      } } });
+    assert.equal((await run.start()).status, "error");
+    assert.equal((await run.retry()).status, "succeeded");
+    assert.equal(run.snapshot().client_run_id, clientRunId);
+    assert.deepEqual(stages, ["photo", "analysis", "analysis", "poll"]);
+    assert.equal(calls[0].request.headers.get("Idempotency-Key"), "round-photo-a");
+    const analyses = calls.filter(call => call.kind === "analysis");
+    assert.equal(analyses.length, 2);
+    assert.ok(analyses.every(call => call.request.headers.get("Idempotency-Key") === "round-analysis-a"));
+    assert.deepEqual(await analyses[0].request.clone().json(), await analyses[1].request.clone().json());
+    assert.equal((await analyses[1].request.json()).client_run_id, clientRunId);
+    assert.equal(calls.filter(call => call.kind === "photos").length, 1);
+    for (const { request } of calls) {
+      assert.equal(request.headers.get("Authorization"), token ? `Bearer ${token}` : null);
+      assert.equal(request.credentials, token ? "omit" : "same-origin");
+    }
+  }
+});
+
+test("invalid supplied round identifiers and hook values fail before network calls", () => {
+  for (const value of [null, "", "3d-run-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "not-a-uuid", 17]) {
+    assert.throws(() => harness({ clientRunId: value }), /UUID/);
+  }
+  for (const key of ["photoIdempotencyKey", "analysisIdempotencyKey"]) {
+    for (const value of [null, "", "contains space", "a".repeat(129), "bad\nheader", 4]) {
+      assert.throws(() => harness({ [key]: value }), /재전송 키/);
+    }
+  }
+  for (const key of ["beforeStep", "onRegistered"]) assert.throws(() => harness({ [key]: true }), /설정/);
+});
+
+test("round reporting is awaited between the photo registration and analysis submission", async () => {
+  let release, announce;
+  const entered = new Promise(resolve => { announce = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  const events = [];
+  const { run, calls } = harness({
+    beforeStep(stage, value) { events.push(stage); value.photo_id = "cannot-mutate-live-state"; },
+    async onRegistered(value) {
+      assert.equal(value.photo_id, "photo-a"); assert.equal(value.job_id, null);
+      events.push("registered"); announce(); await gate;
+    },
+  });
+  const pending = run.start(); await entered;
+  assert.deepEqual(calls.map(call => call.kind), ["photos"]);
+  assert.equal(run.snapshot().busy, true);
+  release(); const value = await pending;
+  assert.equal(value.status, "succeeded");
+  assert.deepEqual(events, ["photo", "registered", "analysis", "poll"]);
+  assert.equal(value.photo_id, "photo-a");
+});
+
+test("a failed round report preserves the photo and retries the report before analysis", async () => {
+  let reports = 0;
+  const { run, calls } = harness({ onRegistered() {
+    if (++reports === 1) throw new Error("private-test-token Bearer hidden-token https://secret.invalid/path");
+  } });
+  const first = await run.start();
+  assert.equal(first.error.code, "request_hook_failed"); assert.equal(first.photo_id, "photo-a");
+  assert.equal(first.job_id, null); assert.deepEqual(calls.map(call => call.kind), ["photos"]);
+  assert.equal(JSON.stringify(first).includes("hidden-token"), false);
+  assert.equal(JSON.stringify(first).includes("secret.invalid"), false);
+  assert.equal((await run.retry()).status, "succeeded");
+  assert.equal(reports, 2); assert.deepEqual(calls.map(call => call.kind), ["photos", "analysis", "job", "road"]);
+});
+
+test("stopping during a pending round hook settles without submitting later requests", async () => {
+  for (const hook of ["beforeStep", "onRegistered"]) {
+    let announce;
+    const entered = new Promise(resolve => { announce = resolve; });
+    const { run, calls, changes } = harness({ [hook]: () => { announce(); return new Promise(() => {}); } });
+    const pending = run.start(); await entered;
+    run.stop(); const count = changes.length;
+    assert.equal((await pending).status, "stopped");
+    assert.deepEqual(calls.map(call => call.kind), hook === "beforeStep" ? [] : ["photos"]);
+    assert.equal(changes.length, count); run.dispose();
+  }
+});
+
+test("a stop before an awaited hook begins prevents the hook itself from being called", async () => {
+  let callsToHook = 0;
+  const { run, calls } = harness({ beforeStep() { callsToHook++; } });
+  const pending = run.start(); run.stop();
+  assert.equal((await pending).status, "stopped");
+  assert.equal(callsToHook, 0); assert.equal(calls.length, 0);
+});
+
+test("round cancellation check before polling preserves the accepted job for same-run retry", async () => {
+  let blocked = true;
+  const { run, calls } = harness({ beforeStep(stage) {
+    if (stage === "poll" && blocked) throw new Error("round status could not be checked");
+  } });
+  const first = await run.start();
+  assert.equal(first.error.code, "request_hook_failed"); assert.equal(first.job_id, "job-a");
+  assert.deepEqual(calls.map(call => call.kind), ["photos", "analysis"]);
+  blocked = false; assert.equal((await run.retry()).status, "succeeded");
+  assert.deepEqual(calls.map(call => call.kind), ["photos", "analysis", "job", "road"]);
+});
+
+test("registration-only uses the same awaited report hook without starting analysis", async () => {
+  const reports = [];
+  const { run, calls } = harness({ createRun: createPhotoRegistration, onRegistered: value => reports.push(value.photo_id) });
+  assert.equal((await run.start()).status, "registered");
+  assert.deepEqual(reports, ["photo-a"]); assert.deepEqual(calls.map(call => call.kind), ["photos"]);
+});
+
+// 팀 사이트 로그인 세션(DECISIONS §399). 토큰을 비우면 같은 출처 쿠키만 쓰고 Authorization을 보내지 않는다.
+
+test("an empty token uses the same-origin login session for every request", async () => {
+  for (const token of ["", null]) {  // 하네스는 undefined를 기본 토큰으로 바꾼다
+    const { run, calls } = harness({ token, apiBase: "/api/v1", pageUrl: TEAM_PAGE });
+    const value = await run.start();
+    assert.equal(value.status, "succeeded"); assert.equal(value.publication_state, "current");
+    assert.deepEqual(calls.map(c => c.kind), ["photos", "analysis", "job", "road"]);
+    for (const { request } of calls) {
+      assert.equal(request.headers.get("Authorization"), null);
+      assert.equal(request.headers.get("X-Dataset-Id"), "simulation");
+      assert.equal(request.credentials, "same-origin"); assert.equal(request.redirect, "error");
+    }
+    assert.ok(calls[0].request.headers.get("Idempotency-Key"));
+    assert.equal(JSON.stringify(value).includes("[인증 정보 제거]"), false);  // 빈 토큰으로 문구를 지우지 않는다
+  }
+});
+
+test("a login session never leaves this origin; another API address still needs a token", () => {
+  for (const pageUrl of ["https://other.example.test/scene3d/integrated/", undefined]) {
+    assert.throws(() => harness({ token: "", apiBase: "https://api.example.test", pageUrl }), /로그인 세션/);
+  }
+  const { run } = harness({ token: "private-test-token", pageUrl: "https://other.example.test/" });
+  assert.equal(run.snapshot().status, "ready");
+});
+
+test("an expired login asks to sign in again and the same request resumes with the new cookie", async () => {
+  let photos = 0;
+  const { run, calls } = harness({ token: "", apiBase: "/api/v1", pageUrl: TEAM_PAGE, handlers: {
+    photos: () => ++photos === 1
+      ? response({ error: { code: "authentication_required", message: "유효한 인증이 필요합니다.", request_id: "req-login" } }, 401)
+      : response({ photo_id: "photo-a", ...input().metadata, storage_status: "available" }, 201),
+  } });
+  const expired = await run.start();
+  assert.equal(expired.status, "error"); assert.equal(expired.error.code, "authentication_required");
+  assert.equal(expired.error.http_status, 401); assert.equal(expired.error.request_id, "req-login");
+  assert.match(expired.error.message, /다시 로그인/);
+  assert.throws(() => run.retry({ token: "private-test-token" }), /새로 촬영/);
+  const resumed = await run.retry({ token: "" });
+  assert.equal(resumed.status, "succeeded"); assert.equal(resumed.photo_id, "photo-a");
+  const sent = calls.filter(c => c.kind === "photos");
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].request.headers.get("Idempotency-Key"), sent[1].request.headers.get("Idempotency-Key"));
+  assert.equal(await sent[0].request.text(), await sent[1].request.text());
 });

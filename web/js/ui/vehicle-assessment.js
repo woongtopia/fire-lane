@@ -98,7 +98,8 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
             : current.source==="shared" ? `공통 API ${current.dataset==="simulation" ? "가상" : "현장"} 측정 폭 · 분석 기준 ${current.statusVehicle?.name || "차량 미확인"}. 선택 차량 전폭으로 다시 비교합니다. `
             : current.running ? "사진 AI 분석 중. " : "로컬 AI 분석 결과. "}` +
             `AI 사진 결과 ${photos}구간 · 사진 미확인${current.source==="shared" ? "" : " 제외"} ${unknown}구간. `
-            + (current.source==="shared" ? "서버 관측이 없는 도로는 도면 폭을 사용합니다. 차량 제원이 없으면 비교를 보류합니다." : "사진 없는 도로는 도면 폭을 사용합니다.");
+            + (current.source==="shared" ? `${current.dataset==="simulation" ? "가상 사진은 이번 도착지 촬영 결과만 색으로 표시합니다. " : ""}`
+              + "서버 관측이 없는 도로는 도면 폭을 사용합니다. 차량 제원이 없으면 비교를 보류합니다." : "사진 없는 도로는 도면 폭을 사용합니다.");
     },
     destroy(){
       if(destroyed) return;

@@ -1,6 +1,7 @@
 /* 검수한 공개 사진 연결을 기본 GIS와 데모에서 공유한다. 지도 부팅은 기다리지 않는다. */
 import {S} from "../state.js";
 import {createCctvPhotoViewer} from "./cctv-photos.js";
+import {renderSharedPhotoEvidence} from "./photo-evidence.js";
 import {clipRoadsToCctvRadius} from "./cctv-road-coverage.js";
 import {setCctvSignHighlight} from "../layers/signs.js";
 import {setPhotoRoadHighlight,setNearbyCctvRoadHighlight} from "../layers/photo-road.js";
@@ -35,7 +36,7 @@ function visibleMapOffset(map){
     (target.top+target.bottom-box.top-box.bottom)/2] : [0,0];
 }
 
-export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="photo",getNearbyRoads=null,getCctvIconUrl=()=>"",sharedApi=null,onAnalysisChange=()=>{},analysis=false,photoWindow=null}={}){
+export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="photo",getNearbyRoads=null,getCctvIconUrl=()=>"",sharedApi=null,onAnalysisChange=()=>{},analysis=false,photoWindow=null,getPublishedResultId=()=>null}={}){
   const controller = new AbortController();
   let viewer = null, map = null, destroyed = false;
   let highlightedSiteId = null, currentPhoto = null, nearbyRoadCoverage = null;
@@ -421,10 +422,17 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     },
   } : null;
 
+  // 모든 공유 분석 보기는 현재 사진 버전을 확인한 뒤 저장된 근거만 조회한다(DECISIONS §395).
+  const sharedEvidence=analysis && sharedApi?.fetchAnalysisRecord ? async(photo,sourceUrl,mode)=>{
+    const resultId=await sharedApi.resolveAnalysisResult(photo,getPublishedResultId(photo.roadId) ?? null);
+    return renderSharedPhotoEvidence({photo,sourceUrl,mode,publishedResultId:resultId,
+      fetchRecord:(id,kind)=>sharedApi.fetchAnalysisRecord(id,kind)});
+  } : null;
+
   function ensureViewer(){
     if(viewer || destroyed)return;
     viewer=createCctvPhotoViewer({groups:photoGroups || [],selectedIconUrl:getCctvIconUrl({selected:true}),
-      getPhotoRoad,review,management,analysis,photoWindow,onPhotoChange:focusSite,onClose:clearHighlight});
+      getPhotoRoad,review,management,analysis,sharedEvidence,photoWindow,onPhotoChange:focusSite,onClose:clearHighlight});
     viewer.init();
     viewer.setBackAction(backAction);
     viewer.setCameraNavigation(cameraNavigation);

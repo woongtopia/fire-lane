@@ -101,7 +101,7 @@ function fixture({heading=0,site={bounds:[-40,-40,40,40],buildings:[]},neighbor=
     createRotatePointer,readAngleInput,rotateKey,ROTATE_STEP_DEG,
     selectedId:added.record.id,selectedModelId:'synthetic-car',mode:'idle',drag:null,pending:null,
     rotatePointer:null,rotatePointerId:null,virtualCameraEditor:null,failed:false,disposed:false,integrated:true,sceneCaptureBusy:false,scenarioBusy:false,
-    buildToolbar:null,virtualEditState:{selectedId:null,mode:'idle'},
+    buildToolbar:null,captureWorker:null,virtualEditState:{selectedId:null,mode:'idle'},
     view:{
       domElement:canvas,controls:{enabled:true},render(){
         renderCount++;
@@ -177,6 +177,16 @@ test('자동 촬영 중 이동·삭제·회전 단축키는 배치를 보존하�
   f.context.sceneCaptureBusy=false;
   f.key('ArrowUp');
   assert.deepEqual(f.state.get(f.id).center_m,[0,1]);assert.equal(f.state.undoInfo().count,history.count+1);
+});
+
+test('GIS 자동 촬영의 Escape는 서버 보고를 담당하는 연결기를 통해 중지한다',()=>{
+  const f=fixture(),before=f.state.snapshot();let workerStops=0,directStops=0;
+  f.context.sceneCaptureBusy=true;
+  f.context.captureWorker={snapshot:()=>({active:true}),stop(){workerStops++;return Promise.resolve();}};
+  f.context.automaticCapture={stop(){directStops++;}};
+  f.key('Escape');
+  assert.equal(workerStops,1);assert.equal(directStops,0);
+  assert.deepEqual(f.state.snapshot(),before);
 });
 
 test('통합 화면 Escape는 회전 중 미확정 조작만 취소하고 두 번째 입력에 선택만 해제한다',()=>{

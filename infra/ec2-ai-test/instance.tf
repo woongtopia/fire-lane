@@ -18,6 +18,7 @@ resource "aws_instance" "ai_test" {
   user_data_replace_on_change          = true
   instance_initiated_shutdown_behavior = "stop"
   associate_public_ip_address          = true
+  disable_api_termination              = true
 
   metadata_options {
     http_endpoint               = "enabled"

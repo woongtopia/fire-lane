@@ -18,6 +18,8 @@ import { bindScenarioSession } from "../../integrated/scenario-session.js";
 import { createScenarioClient } from "../../integrated/scenario-api.js";
 import { bindBuildToolbar } from "../../integrated/build-toolbar.js";
 import { createAutomaticCapture } from "../../integrated/automatic-capture.js";
+import { createCaptureRequestWorker } from "../../integrated/capture-request-worker.js";
+import { bindCaptureConnection } from "../../integrated/capture-connection.js";
 const $ = (id) => document.getElementById(id);
 const integrated = document.body.dataset.screen === 'integrated';
 // 진입 HTML이 달라도 동일한 원본 자산을 읽는다.
@@ -28,6 +30,7 @@ let analysisPanel = null;
 let scenarioSession = null, scenarioBusy = false;
 let buildToolbar = null;
 let automaticCapture = null, sceneCaptureBusy = false;
+let captureWorker = null, captureConnection = null;
 // GIS 요청 수신 어댑터가 사용할 3D 접점. HTTP 주소·폴링 규약은 여기서 만들지 않는다.
 export function captureRequestedCameras(request, settings) {
   if (!automaticCapture || failed || disposed) throw new Error('3D 촬영 장면이 아직 준비되지 않았습니다.');
@@ -1011,7 +1014,7 @@ async function initialize() {
           const analysisOpener=$('open-analysis'),analysisTitle=$('analysis-title'),apiNote=$('analysis-api-note');
           if(analysisOpener)analysisOpener.textContent='촬영 사진 등록·분석';
           if(analysisTitle)analysisTitle.textContent='촬영 사진 등록·분석';
-          if(apiNote)apiNote.textContent='현재 화면의 /api/v1로 등록합니다. 사진 등록·분석 요청을 누르면 본인 토큰으로 PNG와 촬영 조건을 서버에 저장합니다.';
+          if(apiNote)apiNote.textContent='현재 화면의 /api/v1로 등록합니다. 사진 등록·분석 요청을 누르면 로그인한 계정으로 PNG와 촬영 조건을 서버에 저장합니다. 로그인이 만료되면 다시 로그인한 뒤 같은 요청을 재시도하세요.';
           return;
         }
         const target=await readCaptureAvailability(undefined,{requireRoadMask:true,requireDirectionNames:true});
@@ -1329,10 +1332,10 @@ async function initialize() {
       let previousControls=true;
       const libraryClient=createScenarioClient({getConnection:()=>({
         apiBase:$('scenario-api-base').value.trim() || $('analysis-api-base').value.trim() || '/api/v1',
-        token:$('scenario-api-token').value.trim() || $('analysis-api-token').value.trim(),
       })});
       scenarioSession=bindScenarioSession({root:document.body,fingerprint,getState:getSceneState,restoreState:restoreSceneState,
         libraryClient,getThumbnail:()=>view.captureThumbnail(),
+        onSceneIdentity:id=>captureConnection?.setScenarioId(id || ''),
         canUse:()=>!failed && !disposed && !$('analysis-dialog').open && mode==='idle' && !drag && rotatePointerId===null && !virtualCameraEditor.isBusy()
           && !captureUi.busy && !captureUi.folderBusy,
         onBusy(busy) {
@@ -1344,7 +1347,7 @@ async function initialize() {
         },onStatus:say});
       const schedule=()=>scenarioSession.schedule();
       view.controls.addEventListener('change',schedule);
-      cleanups.push(()=>{view.controls.removeEventListener('change',schedule);scenarioSession.dispose();libraryClient.dispose?.();$('scenario-api-token').value='';});
+      cleanups.push(()=>{view.controls.removeEventListener('change',schedule);scenarioSession.dispose();libraryClient.dispose?.();});
     };
     let previousControls=true;
     const lockedPanels=new Map();
@@ -1370,17 +1373,38 @@ async function initialize() {
       },
       onChange(next) {
         const panel=$('automatic-capture-progress');panel.hidden=false;
-        const registered=next.items.filter(item=>item.status==='registered').length;
-        const errors=next.items.filter(item=>['unavailable','capture_failed','registration_failed'].includes(item.status)).length;
-        const labels={running:'촬영·등록 중',paused:'등록 중단 · 같은 사진으로 재시도 가능',completed:'등록 완료',
-          partial_failed:'일부 등록 실패',failed:'등록 실패',cancelled:'중지됨'};
-        $('automatic-capture-message').textContent=`자동 촬영 · ${labels[next.status] || next.status} · 등록 ${registered}/${next.items.length} · 실패 ${errors}`;
+        const analyzing=next.items.some(item=>Object.hasOwn(item,'analysis_status'));
+        const registered=next.items.filter(item=>item.photo_id).length;
+        const analyzed=next.items.filter(item=>['succeeded','reused'].includes(item.analysis_status)).length;
+        const errors=next.items.filter(item=>item.analysis_status==='failed'
+          || ['unavailable','capture_failed','registration_failed'].includes(item.status)).length;
+        const labels=analyzing
+          ? {running:'촬영·분석 중',paused:'촬영·분석 중단',completed:'촬영·분석 완료',partial_failed:'일부 촬영·분석 실패',failed:'촬영·분석 실패',cancelled:'중지됨'}
+          : {running:'촬영·등록 중',paused:'등록 중단 · 같은 사진으로 재시도 가능',completed:'등록 완료',partial_failed:'일부 등록 실패',failed:'등록 실패',cancelled:'중지됨'};
+        $('automatic-capture-message').textContent=`자동 촬영 · ${labels[next.status] || next.status} · 등록 ${registered}/${next.items.length}${analyzing ? ` · 분석 ${analyzed}/${next.items.length}` : ''} · 실패 ${errors}`;
+        $('automatic-capture-note').textContent=analyzing
+          ? '사진 등록과 분석 진행 결과입니다. 빨강 판정도 분석 성공에 포함하며, 경로 반영 여부는 별도로 확인합니다.'
+          : '사진 등록 결과입니다. AI 분석·통행 판정은 포함하지 않습니다.';
         $('automatic-capture-retry').hidden=next.status!=='paused';
         $('automatic-capture-stop').hidden=!['running','paused'].includes(next.status);
         $('automatic-capture-close').hidden=['running','paused'].includes(next.status);
       }});
     cleanups.push(()=>automaticCapture?.dispose());
-    listen($('automatic-capture-stop'),'click',()=>automaticCapture.stop());
+    captureWorker=createCaptureRequestWorker({executor:automaticCapture,
+      getContext:()=>({scenarioId:captureConnection?.getScenarioId() || '',
+        ready:!failed && !disposed && !scenarioBusy && !$('analysis-dialog').open && mode==='idle' && !drag
+          && rotatePointerId===null && !virtualCameraEditor.isBusy() && !captureUi.busy && !captureUi.folderBusy}),
+      onChange:next=>captureConnection?.update(next)});
+    captureConnection=bindCaptureConnection({root:document.body,
+      getSettings:()=>({apiBase:$('scenario-api-base').value.trim() || $('analysis-api-base').value.trim() || '/api/v1',
+        privacyReviewRef:'simulation-test'}),
+      onStart:settings=>captureWorker.start(settings),onStop:()=>captureWorker.stop()});
+    captureConnection.update(captureWorker.snapshot());
+    cleanups.push(()=>{captureWorker.dispose();captureConnection.dispose();});
+    listen($('automatic-capture-stop'),'click',()=>{
+      if(captureWorker.snapshot().active) void captureWorker.stop();
+      else automaticCapture.stop();
+    });
     listen($('automatic-capture-retry'),'click',()=>{void automaticCapture.retry().catch(error=>say(error.message,'error'));});
     listen($('automatic-capture-close'),'click',()=>{$('automatic-capture-progress').hidden=true;});
     listen($('automatic-capture-export'),'click',()=>{
@@ -1449,7 +1473,11 @@ async function initialize() {
   listen(window,'keydown',(e)=>{
     if(scenarioBusy)return;
     if(sceneCaptureBusy) {
-      if(e.key==='Escape'){e.preventDefault();automaticCapture?.stop();}
+      if(e.key==='Escape'){
+        e.preventDefault();
+        if(captureWorker?.snapshot().active) void captureWorker.stop();
+        else automaticCapture?.stop();
+      }
       return;
     }
     if(failed || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey)return;

@@ -22,7 +22,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
   const dialog = node('analysis-dialog'), opener = node('open-analysis');
   if (!dialog || !opener) return null;
   const form = node('analysis-form'), image = node('analysis-image');
-  const fields = ['api-base','api-token','config-id','vehicle-id','privacy-ref','road','scenario','scene-version',
+  const fields = ['api-base','config-id','vehicle-id','privacy-ref','road','scenario','scene-version',
     'expected','expected-width','basis'];
   const roads = listAnalysisRoads(site), byId = new Map(roads.map(r => [r.analysis_id, r]));
   let capture = null, run = null, state = null, input = null, imageUrl = null, disposed = false;
@@ -59,7 +59,6 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     // 같은 요청의 재시도는 입력을 고정한다. 별도 조건은 새 촬영으로 분리한다.
     for (const name of fields) node(`analysis-${name}`).disabled = Boolean(run);
     node('analysis-road').readOnly = true;
-    node('analysis-api-token').disabled = Boolean(state?.busy);
     node('analysis-submit').disabled = !capture || !imageReady || Boolean(run) || Boolean(blocked) || Boolean(captureRoadError());
     node('analysis-retry').disabled = !run || Boolean(blocked) || Boolean(state?.busy) || ['succeeded','failed','cancelled'].includes(state?.status);
     node('analysis-stop').disabled = !state?.busy;
@@ -132,7 +131,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     try {
       const blocked = registrationError() || captureRoadError();
       if (blocked) throw new Error(blocked);
-      if (!value('api-token')) throw new Error('API 토큰을 입력하세요. 담당자가 제공한 simulation 권한 토큰을 사용합니다.');
+      // 팀 사이트의 같은 출처 로그인 세션으로 등록·분석한다.
       if (node('analysis-expected-width').validity?.badInput) throw new Error('기대 통행 폭은 0 이상인 숫자로 입력하거나 비워 두세요.');
       const next = buildAnalysisInput({capture,road:byId.get(value('road')),scenarioId:value('scenario'),
         sceneVersion:value('scene-version'),expectedOutcome:value('expected'),expectedBasis:value('basis'),
@@ -140,7 +139,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
         configId:value('config-id'),vehicleProfileId:value('vehicle-id'),
         privacyReviewRef:value('privacy-ref')});
       const current = generation;
-      const nextRun = createRun({input:next,apiBase:value('api-base') || '/api/v1',token:value('api-token'),onChange:snapshot=>{
+      const nextRun = createRun({input:next,apiBase:value('api-base') || '/api/v1',onChange:snapshot=>{
         if (!disposed && current===generation) showState(snapshot);
       }});
       input = next; run = nextRun;
@@ -151,7 +150,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
   listen(node('analysis-retry'),'click',async()=>{
     if(!run || state?.busy || registrationError())return;
     const current=generation;
-    try { await run.retry({token:value('api-token')}); }
+    try { await run.retry(); }
     catch(error) { if(!disposed && current===generation)note(error.message || '재시도 입력을 확인하세요.',true); }
   });
   listen(node('analysis-stop'),'click',()=>run?.stop());
@@ -202,7 +201,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
       disposed=true; generation++;run?.dispose();
       listeners.splice(0).forEach(fn=>fn());
       if(imageUrl)objectUrls.revokeObjectURL(imageUrl);
-      node('analysis-api-token').value=''; image.removeAttribute('src'); capture=null;input=null;state=null;run=null;
+      image.removeAttribute('src'); capture=null;input=null;state=null;run=null;
       opener.disabled=true; if(dialog.open)dialog.close();
     },
   };

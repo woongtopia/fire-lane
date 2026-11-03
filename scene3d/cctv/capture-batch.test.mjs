@@ -205,3 +205,32 @@ test("an observer stopping at the registration transition cannot send a photo af
   assert.equal(result.status, "cancelled");
   assert.equal(f.captures.length, 1); assert.equal(f.registrations.length, 0);
 });
+
+test('server mode fixes a unique UUID and explicit failure per unmappable camera before capture',async()=>{
+  const f=fixture(),claims=[];
+  f.roadSites.get('gis-cctv-site-1').directions=[direction(1,'road-a','north'),direction(1,'road-a','north')];
+  const input=request();input.camera_ids=[cameraId(1),cameraId(99)];
+  const result=await f.batch.start(input,{...settings(),analyze:true},{beforeStart:snapshot=>claims.push(snapshot)});
+  assert.equal(result.status,'failed');assert.equal(f.captures.length,0);assert.equal(claims.length,1);
+  assert.equal(claims[0].items.length,2);
+  for(const item of claims[0].items) {
+    assert.equal(item.analysis_status,'failed');assert.equal(item.direction_id,null);assert.equal(item.road_segment_id,null);
+    assert.equal(item.reason_code,'capture_mapping_unavailable');assert.ok(item.reason_message);
+    assert.match(item.client_run_id,/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+    for(const field of ['photo_id','captured_at','scene_version','analysis_photo_id','job_id','analysis_result_id'])assert.equal(item[field],null);
+  }
+  assert.notEqual(claims[0].items[0].client_run_id,claims[0].items[1].client_run_id);
+});
+
+test('a request check failure before capture pauses with no work, and stop preserves the claimed target IDs',async()=>{
+  const f=fixture();let claimed;
+  const result=await f.batch.start(request(),{...settings(),analyze:true},{
+    beforeStart:snapshot=>{claimed=snapshot;},beforeStep:()=>{throw Object.assign(new Error('private server detail'),{status:409});},
+  });
+  assert.equal(result.status,'paused');assert.equal(result.hook_error.http_status,409);
+  assert.equal(result.hook_error.stage,'capture');assert.equal(f.captures.length,0);
+  assert.equal(JSON.stringify(result).includes('private server detail'),false);
+  const stopped=f.batch.stop();assert.equal(stopped.status,'cancelled');
+  assert.deepEqual(stopped.items.map(item=>item.client_run_id),claimed.items.map(item=>item.client_run_id));
+  assert.ok(stopped.items.every(item=>item.analysis_status==='failed' && item.reason_code==='capture_stopped'));
+});

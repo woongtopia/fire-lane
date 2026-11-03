@@ -24,7 +24,9 @@ from firelane_api.auth import TokenRegistry
 from firelane_api.errors import ApiError
 from firelane_api.features.capture_requests import CaptureItemIn, UpdateCaptureRequestIn
 from firelane_api.idempotency import PostgresIdempotencyExecutor
-from firelane_api.photo_analysis_service import CONFIG_ID, PhotoAnalysisService
+from firelane_api.navigation_db import PostgresNavigationRepository, PostgresNavigationSource
+from firelane_api.navigation_service import NavigationService
+from firelane_api.photo_analysis_service import CONFIG_ID, DACUP_CONFIG_ID, PhotoAnalysisService
 from firelane_api.reads import PostgresReadExecutor
 from firelane_api.storage import ObjectStorage
 from firelane_api.testing import MemoryObjectStore
@@ -140,11 +142,13 @@ def api(pg):
     with psycopg.connect(pg.admin_dsn) as admin:
         admin.execute("INSERT INTO simulation.road_node (id) VALUES ('cap-a'), ('cap-b')")
         admin.execute("""INSERT INTO simulation.road_segment
-            (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
-            VALUES (%s, 'cap-a', 'cap-b', 10, 'both', 6.2)""", (ROAD_ID,))
+            (id, from_node_id, to_node_id, length_m, direction, reference_width_m, source_ref)
+            VALUES (%s, 'cap-a', 'cap-b', 10, 'both', 6.2, %s)""",
+                      (ROAD_ID, "segments.geojson sha256:" + "a" * 64))
         for vehicle, width in TEAM_VEHICLE_WIDTHS_M.items():
             admin.execute("""INSERT INTO simulation.vehicle_profile
-                (id, name, input_width_m, width_basis) VALUES (%s, 'Synthetic pumper', %s, 'unknown')""",
+                (id, name, input_width_m, width_basis, source_ref)
+                VALUES (%s, 'Synthetic pumper', %s, 'unknown', 'synthetic team profile')""",
                 (vehicle, width))
             admin.execute("""INSERT INTO simulation.road_status
                 (road_segment_id, vehicle_profile_id, observation_state) VALUES (%s, %s, 'missing')""",
@@ -165,6 +169,8 @@ def api(pg):
         token_registry=registry,
         idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
         read_executor=PostgresReadExecutor(factory), object_storage=storage,
+        navigation_service=NavigationService(PostgresNavigationSource(factory),
+                                             PostgresNavigationRepository(factory, storage)),
         photo_analysis_service=PhotoAnalysisService(factory, storage, analyzer=analyze),
         photo_camera_ids=frozenset({CAMERA_ID, OTHER_CAMERA}),
     ))
@@ -198,10 +204,10 @@ def register_photo(client, **values):
     return response.json()
 
 
-def analyze(client, photo_id, run, *, vehicle_profile_id=VEHICLE_ID):
+def analyze(client, photo_id, run, *, vehicle_profile_id=VEHICLE_ID, config_id=CONFIG_ID):
     accepted = client.post("/api/v1/analysis-jobs", headers=headers(SCENE3D, key=f"job-{run}"),
                            json={"client_run_id": run, "photo_id": photo_id,
-                                 "config_id": CONFIG_ID, "vehicle_profile_id": vehicle_profile_id})
+                                 "config_id": config_id, "vehicle_profile_id": vehicle_profile_id})
     assert accepted.status_code == 202, accepted.text
     job = client.get(accepted.json()["status_path"], headers=headers(SCENE3D)).json()
     assert job["status"] == "succeeded", job
@@ -216,6 +222,49 @@ def photographed(photo, direction="north", **values):
 def analysed(photo, job, direction="north"):
     return photographed(photo, direction, analysis_status="succeeded", analysis_photo_id=photo["photo_id"],
                         job_id=job["job_id"], analysis_result_id=job["result"]["analysis_result_id"])
+
+
+@pytest.mark.parametrize("config_id", [CONFIG_ID, DACUP_CONFIG_ID])
+def test_catalog_config_can_complete_a_capture_round_with_matching_analysis(pg, config_id):
+    """catalog에서 고른 두 설정 모두 회차·분석에 유지하고 다른 설정의 결과는 거절한다."""
+    with api(pg) as client:
+        catalog = client.get("/api/v1/catalog", headers=headers())
+        assert catalog.status_code == 200, catalog.text
+        configs = {entry["id"] for entry in catalog.json()["analysis_configs"]}
+        assert configs == {CONFIG_ID, DACUP_CONFIG_ID}
+        selected = next(entry["id"] for entry in catalog.json()["analysis_configs"]
+                        if entry["id"] == config_id)
+        created = create(client, config_id=selected)
+        assert created.status_code == 201, created.text
+        request_id = created.json()["capture_request_id"]
+        pending = client.get("/api/v1/capture-requests", headers=headers(SCENE3D),
+                             params={"executor_tab_id": TAB, "status": "pending"})
+        assert pending.status_code == 200, pending.text
+        assert pending.json()["items"][0]["config_id"] == selected
+        target = item()
+        claimed = put(client, request_id, report(1, [target]))
+        assert claimed.status_code == 200, claimed.text
+        assert claimed.json()["config_id"] == selected
+        assert claimed.json()["items"] == [target]
+
+        photo = register_photo(client)
+        other_config = DACUP_CONFIG_ID if selected == CONFIG_ID else CONFIG_ID
+        wrong_job = analyze(client, photo["photo_id"], str(uuid.uuid4()), config_id=other_config)
+        wrong_report = photographed(register_photo(client), analysis_status="reused",
+                                    analysis_photo_id=photo["photo_id"], job_id=wrong_job["job_id"],
+                                    analysis_result_id=wrong_job["result"]["analysis_result_id"])
+        rejected = put(client, request_id, report(2, [wrong_report], "completed"))
+        assert rejected.status_code == 422, rejected.text
+        assert rejected.json()["error"]["fields"] == {
+            "analysis_result_id": wrong_job["result"]["analysis_result_id"]}
+
+        job = analyze(client, photo["photo_id"], target["client_run_id"], config_id=selected)
+        assert job["result"]["config_id"] == selected
+        done = analysed(photo, job)
+        finished = put(client, request_id, report(2, [done], "completed"))
+        assert finished.status_code == 200, finished.text
+        assert (finished.json()["status"], finished.json()["config_id"], finished.json()["items"]) == (
+            "completed", selected, [done])
 
 
 def test_round_is_created_listed_for_its_tab_and_read_without_actor_names(pg):

@@ -7,6 +7,14 @@
     python tools/api_tokens.py list   --token-file .secrets/api_tokens.json
     python tools/api_tokens.py revoke --token-file .secrets/api_tokens.json --token-id <ID> \
         [--secret-file .secrets/clients/<ID>.token]
+    python tools/api_tokens.py set-login --token-file .secrets/api_tokens.json --token-id <ID> \
+        --login-id <아이디> --secret-out .secrets/clients/<ID>.password
+
+set-login(DECISIONS §399)은 기존 토큰 항목에 팀 화면 로그인 아이디와 새 비밀번호를 연결한다.
+비밀번호는 도구가 만들어 --secret-out 새 파일에만 쓰고 설정에는 scrypt 지문만 둔다. 다시
+실행하면 비밀번호가 바뀐다. 로그인 주체·역할·데이터셋·만료는 그 토큰과 같고, revoke하면
+로그인도 막힌다. 이미 로그인한 세션은 다음 요청부터 거절되며 비밀번호만 바꾼 경우에는 API를
+다시 시작해야 기존 세션이 끝난다.
 
 토큰 파일 형식과 검증은 firelane_api.auth.TokenRegistry를 그대로 쓴다. 파일에는 원문 대신
 SHA-256 지문만 저장하고, 원문은 화면에 출력하지 않고 --secret-out 새 파일에만 쓴다
@@ -42,7 +50,7 @@ from pathlib import Path
 from console_output import safe_stdout
 
 from contracts.api_v1 import DATASETS, ROLE_PERMISSIONS
-from firelane_api.auth import TokenRegistry
+from firelane_api.auth import LOGIN_ROLES, TokenRegistry, hash_password
 
 ROOT = Path(__file__).resolve().parents[1]
 SECRETS_DIR = ROOT / ".secrets"
@@ -282,6 +290,46 @@ def revoke(args: argparse.Namespace, now: datetime) -> None:
         _remove_secret(args.secret_file, entry["token_sha256"], token_id)
 
 
+def set_login(args: argparse.Namespace, now: datetime) -> None:
+    """유효한 화면 사용자 토큰에 로그인 아이디와 새 비밀번호를 연결한다."""
+    token_id = check_identifier(args.token_id, "--token-id")
+    login_id = check_identifier(args.login_id, "--login-id")
+    secret_path = check_secret_path(args.secret_out)
+    with FileLock(args.token_file):
+        config = load_config(args.token_file, create=False)
+        matches = [item for item in config["tokens"] if item.get("token_id") == token_id]
+        if not matches:
+            raise TokenToolError("token_id_unknown", "해당 token_id가 없습니다. list로 확인하세요.")
+        entry = matches[0]
+        if token_state(entry, now) != "active":
+            raise TokenToolError("token_inactive", "폐기·중지·만료된 토큰에는 로그인을 연결하지 않습니다.")
+        if entry["role"] not in LOGIN_ROLES:
+            raise TokenToolError("role_not_loginable",
+                                 f"로그인은 {', '.join(sorted(LOGIN_ROLES))} 토큰에만 연결합니다.")
+        for other in config["tokens"]:
+            if other is entry or other.get("login_id") != login_id:
+                continue
+            # 같은 사람의 새 토큰으로 아이디를 옮기는 경우만 허용한다. 다른 사람의 아이디는 빼앗지 않는다.
+            if other["actor_id"] != entry["actor_id"]:
+                raise TokenToolError("login_id_exists", "다른 사용자가 이미 쓰는 아이디입니다.")
+            del other["login_id"], other["password_scrypt"]
+        password = secrets.token_urlsafe(12)
+        entry["login_id"] = login_id
+        entry["password_scrypt"] = hash_password(password)
+        _private_write(secret_path, password)
+        try:
+            write_config(args.token_file, config)
+        except BaseException:
+            secret_path.unlink()
+            raise
+        finally:
+            password = ""
+    emit("api_login_account", outcome="set", token_id=token_id, login_id=login_id,
+         actor_id=entry["actor_id"], role=entry["role"])
+    say(f"비밀번호는 {secret_path}에만 저장했습니다. 본인에게만 전달하고 커밋하지 마세요.")
+    say(DOCKER_HINT)
+
+
 def _remove_secret(path: Path, digest: str, token_id: str) -> None:
     """지문이 일치하는 원문 파일만 지운다. 폐기는 이미 끝났으므로 결과를 따로 남긴다."""
     try:
@@ -306,7 +354,7 @@ def list_tokens(args: argparse.Namespace, now: datetime) -> None:
         counts[state] = counts.get(state, 0) + 1
         emit("api_token_entry", token_id=entry["token_id"], actor_id=entry["actor_id"],
              role=entry["role"], datasets=",".join(entry["datasets"]), expires_at=entry["expires_at"],
-             state=state)
+             state=state, login_id=entry.get("login_id"))
     emit("api_token_summary", total=len(config["tokens"]), active=counts.get("active", 0),
          expired=counts.get("expired", 0), revoked=counts.get("revoked", 0),
          disabled=counts.get("disabled", 0))
@@ -332,10 +380,16 @@ def main(argv: list[str] | None = None, *, now: datetime | None = None) -> int:
     drop.add_argument("--secret-file", type=Path, help="지문이 같을 때만 지울 원문 파일")
     show = sub.add_parser("list", help="토큰 목록과 상태(원문·지문 제외)")
     show.add_argument("--token-file", required=True, type=Path)
+    login = sub.add_parser("set-login", help="토큰에 팀 화면 로그인 아이디·새 비밀번호를 연결한다")
+    login.add_argument("--token-file", required=True, type=Path)
+    login.add_argument("--token-id", required=True)
+    login.add_argument("--login-id", required=True)
+    login.add_argument("--secret-out", required=True, type=Path, help="새 비밀번호를 쓸 새 파일")
     args = parser.parse_args(argv)
     current = (now or datetime.now(UTC)).astimezone(UTC)
     try:
-        {"issue": issue, "revoke": revoke, "list": list_tokens}[args.command](args, current)
+        {"issue": issue, "revoke": revoke, "list": list_tokens,
+         "set-login": set_login}[args.command](args, current)
     except TokenToolError as exc:
         emit("api_token", outcome="failed", command=args.command, reason=exc.reason)
         say(f"실패({exc.reason}): {exc.hint}")

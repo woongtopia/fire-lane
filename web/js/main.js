@@ -11,7 +11,7 @@ import { roadWidths, stopRoadWidthsOnPageHide } from "./demo/road-widths.js";
 import { createPhotoReview } from "./demo/photo-review.js";
 import { createMapAssessment } from "./ui/map-assessment.js";
 import { cctvPhotoAccess } from "./ui/cctv-photo-access.js";
-import { mountTokenForm } from "./api-client.js";
+import { mountLoginStatus, mountTokenForm } from "./api-client.js";
 import { widthEdgePolicy, widthOriginalText, widthPassabilityText } from "./road-assessment/width-policy.js";
 import { initPanelResize } from "./ui/panel-resize.js";
 import { initPanelCollapse } from "./ui/panel-collapse.js";
@@ -56,6 +56,8 @@ const photos = createCctvPhotoSupport({analysis:true,autoFocus:false,focusMode:"
   sharedApi:sharedPhotoApi,onAnalysisChange:event=>{roadWidths.noteAnalysis?.(event);
     // once 조회는 일시정지를 지나치므로 종료 상태에서는 부르지 않는다.
     if(!situationEnded())void roadWidths.refreshShared({once:true});},
+  // 새로고침 뒤에도 저장 근거를 찾되 simulation의 회차 밖 도로색 차단과 분리한다(DECISIONS §395·§397).
+  getPublishedResultId:roadId=>roadWidths.getPublishedResultId?.(roadId) ?? null,
   getNearbyRoads:() => ({features:S.DATA.segRaw,radiusM:nearbyCctvs().radiusM})});
 // 게시 결과와 일치하는 완료 사진을 먼저 반영하고 같은 실행 흐름에서 도로색·경로를 갱신한다.
 roadWidths.setAnalysisPublisher?.(event=>photos.applyAnalysis(event));
@@ -145,7 +147,9 @@ if(sharedPhotoApi.connection)void sharedPhotoApi.connection().then(settings=>{
     if(host){
       const connection=document.createElement("section");connection.setAttribute("aria-label","공통 사진 API 연결");
       host.after(connection);
-      mountTokenForm(connection,{onChange:()=>{
+      // 팀 사이트는 로그인 세션을 쓰므로 토큰 칸 대신 로그인 표시·데이터셋·로그아웃만 둔다(DECISIONS §399).
+      const mount=settings.login ? mountLoginStatus : mountTokenForm;
+      mount(connection,{account:settings.account,onChange:()=>{
         sharedPhotoApi.reset();void photos.refreshSharedPhotos();void roadWidths.refreshShared({reset:true});
         void capture?.refreshConnection();
       }});

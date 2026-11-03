@@ -4,7 +4,12 @@
 이 도구가 방금 만든 firelane_api_test_<UUID> DB만 정리한다. Docker 엔진과 DB는 먼저
 실행해야 한다. 비밀번호·DSN은 인자나 출력에 넣지 않는다.
 
-IN    .secrets의 기존 DB 계정 파일, 로컬 PostgreSQL
+    uv run python tools/test_api_postgres.py                       # tests/test_api_postgres.py
+    uv run python tools/test_api_postgres.py tests/test_api_photo_analysis.py -k login
+
+인자를 주면 기본 파일 대신 그 pytest 인자로 실행한다(CI의 실제 DB 검사 파일들도 같은 방식).
+
+IN    .secrets의 기존 DB 계정 파일, 로컬 PostgreSQL, 선택 pytest 인자
 OUT   pytest 결과 (실제 DB 검사), 생성한 임시 DB는 종료 시 제거
 PARAM 없음
 """
@@ -32,7 +37,8 @@ from firelane.db_config import (
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    targets = list(sys.argv[1:] if argv is None else argv) or ["tests/test_api_postgres.py"]
     database = f"firelane_api_test_{uuid.uuid4().hex}"
     created = False
     try:
@@ -60,7 +66,7 @@ def main() -> int:
                     **{**readonly_args, "dbname": database}
                 )
                 return subprocess.run(
-                    [sys.executable, "-m", "pytest", "tests/test_api_postgres.py", "-q", "--tb=short"],
+                    [sys.executable, "-m", "pytest", *targets, "-q", "--tb=short"],
                     cwd=ROOT, env=environment, check=False,
                 ).returncode
             finally:

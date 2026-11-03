@@ -1,7 +1,9 @@
 /* 3D 클라이언트의 정식 사진·분석 연결. HTTP 규약: outputs/09_API명세서 §1·3·4.1.
    분석 요청은 config·vehicle·photo·client_run 네 필드다. ROI·기준 폭·정답을 분석 요청에 추가하지 않는다.
    촬영 입력은 실행 시작 때 고정하고 재전송은 같은 본문·키를 사용한다.
-   토큰은 이 클로저 안에서만 사용하며 파일·브라우저 저장소에 기록하지 않는다. */
+   토큰은 이 클로저 안에서만 사용하며 파일·브라우저 저장소에 기록하지 않는다.
+   토큰을 비우면 팀 사이트 로그인 세션(HttpOnly 쿠키)을 같은 출처 요청에만 싣는다(DECISIONS §399).
+   인증 방식은 실행마다 고정한다. 다른 주소의 API는 쿠키를 보내지 않으므로 토큰이 필요하다. */
 import { isGisCctvId } from "./camera-registration.js";
 
 const ID = (value) => typeof value === "string" && value.trim().length > 0 && value.length <= 512;
@@ -29,6 +31,7 @@ function validateToken(token) {
     throw new Error("공백 없는 API 인증 토큰을 입력해 주세요.");
   }
 }
+const usesSession = (token) => token === undefined || token === null || token === "";
 
 /** 빈 주소와 /api/v1은 현재 페이지 원점이다. 다른 서버는 명시하며 응답의 URL은 따라가지 않는다. */
 export function normalizeAnalysisApiBase(value = "", pageUrl = globalThis.location?.href) {
@@ -65,6 +68,7 @@ function fixedInput(input) {
 
 /** start/retry는 최종 스냅샷을 반환한다. 입력·토큰 오류 외의 운영 오류는 error 상태로 전달한다.
  * retry({token})는 대기 중이 아닐 때 인증만 교체하며 촬영 입력·실행 ID·재전송 키는 유지한다.
+ * 로그인 세션 실행의 retry는 브라우저의 현재 쿠키로 다시 보낸다(다시 로그인한 뒤에도 같은 요청).
  * stop은 클라이언트 대기만 중단하며 서버 작업을 취소하지 않는다. 새 촬영에는 새 인스턴스를 만든다. */
 export function createAnalysisRun(options = {}) {
   return createRun(options);
@@ -76,23 +80,48 @@ export function createPhotoRegistration(options = {}) {
 }
 
 function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {},
-  pollIntervalMs = 1500, maxPolls = 80, requestTimeoutMs = 15000, uuid = () => crypto.randomUUID() } = {}, registrationOnly = false) {
-  const base = normalizeAnalysisApiBase(apiBase), frozen = fixedInput(input);
-  validateToken(token);
+  pollIntervalMs = 1500, maxPolls = 80, requestTimeoutMs = 15000, uuid = () => crypto.randomUUID(),
+  clientRunId: suppliedClientRunId, photoIdempotencyKey, analysisIdempotencyKey,
+  beforeStep, onRegistered, pageUrl = globalThis.location?.href } = {}, registrationOnly = false) {
+  const base = normalizeAnalysisApiBase(apiBase, pageUrl), frozen = fixedInput(input);
+  const session = usesSession(token);
+  if (session) {
+    let pageOrigin = null;
+    try { pageOrigin = new URL(pageUrl).origin; } catch { pageOrigin = null; }
+    if (new URL(base).origin !== pageOrigin) {
+      throw new Error("다른 주소의 API는 로그인 세션을 쓸 수 없습니다. 현재 화면과 같은 주소의 /api/v1을 사용해 주세요.");
+    }
+  } else {
+    validateToken(token);
+  }
   if (typeof fetcher !== "function" || typeof onChange !== "function"
       || !Number.isFinite(pollIntervalMs) || pollIntervalMs < 0 || pollIntervalMs > 60000
       || !Number.isInteger(maxPolls) || maxPolls < 1 || maxPolls > 10000
-      || !Number.isFinite(requestTimeoutMs) || requestTimeoutMs <= 0 || requestTimeoutMs > 300000) {
+      || !Number.isFinite(requestTimeoutMs) || requestTimeoutMs <= 0 || requestTimeoutMs > 300000
+      || (beforeStep !== undefined && typeof beforeStep !== "function")
+      || (onRegistered !== undefined && typeof onRegistered !== "function")) {
     throw new Error("분석 연결의 대기 설정이 유효하지 않습니다.");
   }
-  let secret = token;
-  const secrets = new Set([token]);
+  let secret = session ? "" : token;
+  const secrets = new Set(session ? [] : [token]);
   const newId = (prefix) => {
     const id = `${prefix}${uuid()}`;
     if (!/^[\x21-\x7e]{1,128}$/.test(id)) throw new Error("분석 실행 식별자를 만들지 못했습니다.");
     return id;
   };
-  const clientRunId = newId("3d-run-"), photoKey = newId("3d-photo-"), analysisKey = newId("3d-analysis-");
+  // 회차 수령 때 확정한 UUID와 키를 받아 재시도·분석 요청에도 그대로 사용한다.
+  if (suppliedClientRunId !== undefined && (typeof suppliedClientRunId !== "string"
+      || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(suppliedClientRunId))) {
+    throw new Error("회차의 분석 실행 식별자는 UUID여야 합니다.");
+  }
+  for (const key of [photoIdempotencyKey, analysisIdempotencyKey]) {
+    if (key !== undefined && (typeof key !== "string" || !/^[\x21-\x7e]{1,128}$/.test(key))) {
+      throw new Error("회차의 재전송 키가 올바르지 않습니다.");
+    }
+  }
+  const clientRunId = suppliedClientRunId ?? newId("3d-run-");
+  const photoKey = photoIdempotencyKey ?? newId("3d-photo-");
+  const analysisKey = analysisIdempotencyKey ?? newId("3d-analysis-");
   let disposed = false, epoch = 0, controller = null, activePromise = null, completedJob = null;
   const state = { client_run_id: clientRunId, photo_id: null, job_id: null,
     stage: "ready", status: "ready", busy: false, result: null, road_status: null,
@@ -113,10 +142,11 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
     Object.assign(state, scrub(patch));
     try { onChange(snapshot()); } catch { /* 화면 오류가 요청을 중복 실행하지 않는다. */ }
   };
-  const headers = (key, json = false) => ({ Authorization: `Bearer ${secret}`, "X-Dataset-Id": "simulation",
+  const headers = (key, json = false) => ({ ...(session ? {} : { Authorization: `Bearer ${secret}` }), "X-Dataset-Id": "simulation",
     ...(key ? { "Idempotency-Key": key } : {}), ...(json ? { "Content-Type": "application/json" } : {}) });
+  // 토큰 방식은 쿠키를 보내지 않고, 로그인 방식은 같은 출처의 세션 쿠키만 보낸다.
   const request = (path, options = {}) => new Request(`${base}${path}`, {
-    credentials: "omit", redirect: "error", cache: "no-store", referrerPolicy: "no-referrer", ...options,
+    credentials: session ? "same-origin" : "omit", redirect: "error", cache: "no-store", referrerPolicy: "no-referrer", ...options,
   });
   const multipart = new FormData();
   multipart.append("file", frozen.blob, frozen.filename);
@@ -125,6 +155,34 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
   // Request 생성 시 정해진 multipart boundary까지 재사용해야 같은 키·본문 재전송이다.
   let photoRequest = request("/photos", { method: "POST", headers: headers(photoKey), body: multipart });
   let analysisRequest = null;
+
+  async function invokeHook(callback, args, run) {
+    if (!current(run)) throw new ApiFailure("stopped", "조회가 중지됐습니다.");
+    const signal = controller.signal;
+    let rejectAbort;
+    const aborted = new Promise((_, reject) => {
+      rejectAbort = () => reject(new ApiFailure("stopped", "조회가 중지됐습니다."));
+    });
+    signal.addEventListener("abort", rejectAbort, { once: true });
+    let timeout;
+    const deadline = new Promise((_, reject) => {
+      timeout = setTimeout(() => reject(new ApiFailure("request_hook_failed", "촬영 회차의 진행 확인 시간이 지났습니다.")), requestTimeoutMs);
+    });
+    try {
+      await Promise.race([Promise.resolve().then(() => {
+        if (!current(run)) throw new ApiFailure("stopped", "조회가 중지됐습니다.");
+        return callback(...args);
+      }), aborted, deadline]);
+      if (!current(run)) throw new ApiFailure("stopped", "조회가 중지됐습니다.");
+    } catch (error) {
+      if (!current(run)) throw new ApiFailure("stopped", "조회가 중지됐습니다.");
+      // 외부 진행 보고의 오류 원문에는 토큰·주소가 섞일 수 있어 그대로 노출하지 않는다.
+      if (error instanceof ApiFailure) throw error;
+      throw new ApiFailure("request_hook_failed", "촬영 회차의 상태 확인·진행 보고에 실패했습니다. 같은 실행으로 다시 시도해 주세요.");
+    } finally {
+      clearTimeout(timeout); signal.removeEventListener("abort", rejectAbort);
+    }
+  }
 
   async function exchange(template, expectedStatus, run) {
     if (!current(run)) throw new ApiFailure("stopped", "조회가 중지됐습니다.");
@@ -145,8 +203,11 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
       catch { throw new ApiFailure("invalid_response", `API가 JSON 응답을 반환하지 않았습니다 (HTTP ${response.status}).`, { status: response.status }); }
       if (response.status !== expectedStatus) {
         const error = OBJECT(data?.error) ? data.error : {};
-        throw new ApiFailure(ID(error.code) ? error.code : "http_error",
-          typeof error.message === "string" && error.message.trim() ? error.message : `API 요청이 실패했습니다 (HTTP ${response.status}).`,
+        // 로그인 세션이 만료·로그아웃되면 다시 로그인한 뒤 같은 요청을 재시도하도록 안내한다.
+        const message = session && response.status === 401
+          ? "로그인이 필요합니다. 팀 사이트에 다시 로그인한 뒤 같은 요청 재시도를 눌러 주세요."
+          : typeof error.message === "string" && error.message.trim() ? error.message : `API 요청이 실패했습니다 (HTTP ${response.status}).`;
+        throw new ApiFailure(ID(error.code) ? error.code : "http_error", message,
           { status: response.status, requestId: ID(error.request_id) ? error.request_id : null });
       }
       if (!OBJECT(data)) malformed("API 응답 객체가 유효하지 않습니다.");
@@ -252,15 +313,19 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
   async function flow(run) {
     if (!state.photo_id) {
       update({ stage: "registering", status: "registering" }, run);
+      if (beforeStep) await invokeHook(beforeStep, ["photo", snapshot()], run);
       const photo = await exchange(photoRequest, 201, run); checkPhoto(photo);
       update({ photo_id: photo.photo_id }, run);
     }
+    // 보고가 실패한 재시도는 같은 사진 번호를 다시 보고하고, 사진은 재등록하지 않는다.
+    if (onRegistered) await invokeHook(onRegistered, [snapshot()], run);
     if (registrationOnly) {
       update({ stage: "finished", status: "registered", publication_state: "unverified" }, run);
       return;
     }
     if (!state.job_id) {
       update({ stage: "requesting", status: "requesting" }, run);
+      if (beforeStep) await invokeHook(beforeStep, ["analysis", snapshot()], run);
       analysisRequest ??= request("/analysis-jobs", { method: "POST", headers: headers(analysisKey, true),
         body: JSON.stringify({ client_run_id: clientRunId, photo_id: state.photo_id, ...frozen.analysis }) });
       const accepted = await exchange(analysisRequest, 202, run); checkJob(accepted, true);
@@ -270,6 +335,7 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
       for (let poll = 0; poll < maxPolls; poll++) {
         if (!current(run)) return;
         update({ stage: "polling" }, run);
+        if (beforeStep) await invokeHook(beforeStep, ["poll", snapshot()], run);
         const job = await exchange(request(`/analysis-jobs/${encodeURIComponent(state.job_id)}`, { headers: headers() }), 200, run);
         checkJob(job);
         update({ status: job.status, reason_code: job.reason_code ?? null }, run);
@@ -321,6 +387,11 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
   }
   function retry({ token: replacement } = {}) {
     if (disposed || activePromise) return start();
+    if (session) {
+      // 보낸 요청의 쿠키 사용 여부는 바꿀 수 없으므로 토큰으로의 전환은 새 촬영 요청에서 한다.
+      if (!usesSession(replacement)) throw new Error("이 요청은 로그인 세션으로 시작했습니다. 토큰을 쓰려면 새로 촬영해 요청해 주세요.");
+      return start();
+    }
     if (replacement !== undefined) {
       validateToken(replacement);
       secret = replacement; secrets.add(replacement);
