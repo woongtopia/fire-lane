@@ -19,6 +19,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
+from contracts.analysis_models import B2_MODEL_ID, B2_MODEL_REVISION, B2_WEIGHTS_SHA256
 from firelane_api import __main__ as cli
 from firelane_api import model_health
 from firelane_api.app import create_app
@@ -27,7 +28,9 @@ from firelane_api.health import HealthService
 from firelane_api.model_health import ModelReadinessProbe
 
 COMMAND = ["/private/ai-python", "-B", "/private/check.py", "--model-dir", "/private/model"]
-READY = b'{"schema":"firelane.model-readiness.v1","ready":true,"reason":"ready"}'
+READY = json.dumps({"schema": "firelane.model-readiness.v1", "ready": True, "reason": "ready",
+                    "model": {"id": B2_MODEL_ID, "revision": B2_MODEL_REVISION,
+                              "weights_sha256": B2_WEIGHTS_SHA256}}).encode()
 
 
 @pytest.fixture(autouse=True)
@@ -516,3 +519,15 @@ def test_cli_rejects_explicit_blank_model_check_path(tmp_path, monkeypatch, caps
     assert result.value.code == 2
     assert apps == []
     assert "private" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("field", [None, "id", "revision", "weights_sha256"])
+def test_ready_requires_the_active_b2_identity(monkeypatch, field):
+    payload = json.loads(READY)
+    if field is None:
+        del payload["model"]  # Older B0 readiness scripts have no model identity.
+    else:
+        payload["model"][field] = "stale-b0"
+    monkeypatch.setattr(model_health, "run_probe", lambda *_a, **_kw:
+                        process_result(json.dumps(payload).encode()))
+    assert ModelReadinessProbe(COMMAND)() == "unavailable"

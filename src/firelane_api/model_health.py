@@ -14,6 +14,7 @@ import threading
 from collections.abc import Sequence
 from time import monotonic
 
+from contracts.analysis_models import is_b2_model
 from contracts.model_readiness import MODEL_READINESS_FAILURE_REASONS, MODEL_READINESS_SCHEMA
 from firelane_api import audit
 
@@ -112,10 +113,12 @@ class ModelReadinessProbe:
                     error = "probe_process_failed"
                 elif len(result.stdout) <= 1024:
                     payload = json.loads(result.stdout)
-                    if (isinstance(payload, dict) and set(payload) == {"schema", "ready", "reason"}
+                    if (isinstance(payload, dict) and set(payload) in ({"schema", "ready", "reason"},
+                                                                     {"schema", "ready", "reason", "model"})
                             and payload["schema"] == MODEL_READINESS_SCHEMA):
                         if (result.returncode == 0 and payload["ready"] is True
-                                and payload["reason"] == "ready"):
+                                and payload["reason"] == "ready"
+                                and is_b2_model(payload.get("model"))):
                             status, error = "ready", None
                         elif (result.returncode == 1 and payload["ready"] is False
                               and isinstance(payload["reason"], str)

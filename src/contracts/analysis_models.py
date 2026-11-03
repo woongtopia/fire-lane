@@ -13,7 +13,11 @@ def is_b2_preview(preview: object) -> bool:
     """Validate new inference identity independently of the selected worker directory."""
     if not isinstance(preview, dict) or preview.get("schema") != "firelane.segmentation-preview.v1":
         return False
-    model = preview.get("model")
+    return is_b2_model(preview.get("model"))
+
+
+def is_b2_model(model: object) -> bool:
+    """Check the pinned inference identity shared by readiness and analysis."""
     return isinstance(model, dict) and (
         model.get("id"), model.get("revision"), model.get("weights_sha256")
     ) == (B2_MODEL_ID, B2_MODEL_REVISION, B2_WEIGHTS_SHA256)

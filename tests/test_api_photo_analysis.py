@@ -249,8 +249,8 @@ class QueueTransaction:
         # photo, config, admission lock, team vehicle status rows, run-id replay, queue count,
         # job insert, status sequence update (one vehicle loaded for this road).
         self.rows = iter([
-            (ROAD_ID, "available", "simulation"), (0.3, 0.3),
-            None, [(VEHICLE_ID, 0, 0, 2.5)], None, (0,), (NOW,), None,
+            None, None, (ROAD_ID, "available", "simulation"), (0.3, 0.3),
+            [(VEHICLE_ID, 0, 0, 2.5)], (0,), (NOW,), None,
         ])
         self.context = None
 
@@ -1083,13 +1083,13 @@ def test_analysis_rejects_photo_dataset_mismatch(source_kind, dataset):
     from firelane_api.errors import ApiError
 
     tx = QueueTransaction()
-    tx.context = SimpleNamespace(dataset_id=dataset)
-    tx.rows = iter([(ROAD_ID, "available", source_kind)])
+    tx.context = SimpleNamespace(dataset_id=dataset, actor_id="synthetic-operator")
+    tx.rows = iter([None, None, (ROAD_ID, "available", source_kind)])
     service = PhotoAnalysisService(lambda: None, object_storage())
     with pytest.raises(ApiError):
         service.enqueue(tx, client_run_id=RUN_ID, photo_id=PHOTO_ID,
                         config_id=CONFIG_ID, vehicle_profile_id=VEHICLE_ID)
-    assert len(tx.calls) == 1  # No admission or job write before the source check.
+    assert len(tx.calls) == 3  # Lock and replay lookup precede the source check.
 
 
 def test_explicit_old_photo_reanalysis_runs_ai_after_identical_new_photo(pg):
@@ -1342,8 +1342,8 @@ def test_one_job_takes_its_own_sequence_for_every_loaded_team_vehicle(vehicle_id
 
     tx = QueueTransaction()
     tx.context = SimpleNamespace(dataset_id="simulation", actor_id="synthetic-operator")
-    tx.rows = iter([(ROAD_ID, "available", "simulation"), (0.3, 0.3), None, states,
-                    None, (0,), (NOW,), *[None] * (2 * len(states))])
+    tx.rows = iter([None, None, (ROAD_ID, "available", "simulation"), (0.3, 0.3), states,
+                    (0,), (NOW,), *[None] * (2 * len(states))])
     service = PhotoAnalysisService(lambda: None, object_storage())
 
     def enqueue():
@@ -1360,7 +1360,7 @@ def test_one_job_takes_its_own_sequence_for_every_loaded_team_vehicle(vehicle_id
         assert writes("INSERT") == writes("UPDATE") == []
         return
     job_id = enqueue()["job_id"]
-    assert tx.calls[3][1] == (ROAD_ID, sorted(TEAM_VEHICLE_WIDTHS_M))
+    assert tx.calls[4][1] == (ROAD_ID, sorted(TEAM_VEHICLE_WIDTHS_M))
     expected = {vehicle: (latest + 1, version) for vehicle, version, latest, _ in states}
     [job, *extras] = writes("INSERT")
     assert job[6:] == (vehicle_id, *expected[vehicle_id])
@@ -1369,7 +1369,7 @@ def test_one_job_takes_its_own_sequence_for_every_loaded_team_vehicle(vehicle_id
                                     if vehicle != vehicle_id)
     assert sorted(writes("UPDATE")) == sorted((sequence, ROAD_ID, vehicle)
                                               for vehicle, (sequence, _) in expected.items())
-    assert "COLLATE \"C\"" in tx.calls[3][0] and "FOR UPDATE OF s" in tx.calls[3][0]
+    assert "COLLATE \"C\"" in tx.calls[4][0] and "FOR UPDATE OF s" in tx.calls[4][0]
 
 
 @pytest.mark.parametrize(("raw", "midsize", "narrow"), [
@@ -1518,3 +1518,62 @@ def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg, monkeypa
     # 무변화 재사용과 실패는 기준을 바꾸지 않고, 변화 뒤 성공(E)만 새 기준이 된다.
     assert compared == [("A", "B"), *([] if read_failure else [("A", "C")]),
                         ("A", "D"), ("A", "E"), ("E", "F")]
+
+
+def test_b0_run_recovers_with_a_new_idempotency_key_after_switch(pg, monkeypatch):
+    import firelane_api.photo_analysis_service as module
+
+    _, api = two_vehicle_api(pg, lambda *_a, **_kw: pytest.fail("No inference"))
+    monkeypatch.setattr(api.app.state.photo_analysis_service, "run_job", lambda *_a: None)
+    old = "cfg-segformer-b0-corridor-v1"
+    with api:
+        photo = api.post("/api/v1/photos", **upload()).json()["photo_id"]
+        body = {"client_run_id": "before-switch", "photo_id": photo,
+                "config_id": old, "vehicle_profile_id": VEHICLE_ID}
+        with monkeypatch.context() as before:
+            before.setattr(module, "ACTIVE_CONFIG_IDS", (old,))
+            first = api.post("/api/v1/analysis-jobs", headers=HEADERS, json=body)
+        assert first.status_code == 202, first.text
+        replay = api.post("/api/v1/analysis-jobs", headers=HEADERS | {
+            "Idempotency-Key": "new-recovery-key"}, json=body)
+        assert replay.status_code == 202 and replay.json() == first.json()
+        changed = api.post("/api/v1/analysis-jobs", headers=HEADERS | {
+            "Idempotency-Key": "changed-body-key"}, json=body | {"config_id": CONFIG_ID})
+        assert changed.status_code == 409
+        new = api.post("/api/v1/analysis-jobs", headers=HEADERS | {
+            "Idempotency-Key": "new-b0-key"}, json=body | {"client_run_id": "new-b0-run"})
+        assert new.status_code == 422
+
+
+def test_retirement_audit_is_emitted_only_after_commit(pg, monkeypatch, caplog):
+    import logging
+
+    from firelane_api.errors import ApiError
+
+    _, api = two_vehicle_api(pg, lambda *_a, **_kw: pytest.fail("No inference"))
+    service = api.app.state.photo_analysis_service
+    monkeypatch.setattr(service, "run_job", lambda *_a: None)
+    with api:
+        photo = api.post("/api/v1/photos", **upload()).json()["photo_id"]
+        def submit(key):
+            return api.post("/api/v1/analysis-jobs", headers=HEADERS | {"Idempotency-Key": key},
+                            json={"client_run_id": key, "photo_id": photo,
+                                  "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+        assert submit("old-job").status_code == 202
+        with psycopg.connect(pg.admin_dsn) as admin:
+            admin.execute("UPDATE simulation.analysis_job SET config_id='cfg-segformer-b0-corridor-v1'")
+        original = service.enqueue
+        def fail_after_enqueue(*args, **kwargs):
+            original(*args, **kwargs)
+            raise ApiError("idempotency_conflict", "synthetic rollback")
+        caplog.set_level(logging.INFO, logger="firelane_api.audit")
+        with monkeypatch.context() as failing:
+            failing.setattr(service, "enqueue", fail_after_enqueue)
+            assert submit("rollback-job").status_code == 409
+        assert not any("retired_model_config" in r.message for r in caplog.records)
+        with psycopg.connect(pg.readonly_dsn) as connection:
+            assert connection.execute("SELECT status FROM simulation.analysis_job").fetchall() == [("queued",)]
+        assert submit("committed-job").status_code == 202
+        events = [r.message for r in caplog.records if "retired_model_config" in r.message]
+        assert len(events) == 1
+        assert "outcome=failed" in events[0] and "count=1" in events[0] and "dropped=" not in events[0]

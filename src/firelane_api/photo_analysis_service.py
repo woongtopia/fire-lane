@@ -140,6 +140,19 @@ class PhotoAnalysisService:
 
     def enqueue(self, tx: ScopedTransaction, *, client_run_id: str, photo_id: str,
                 config_id: str, vehicle_profile_id: str) -> dict[str, Any]:
+        # Serialize admission across roads in this dataset until commit/rollback.
+        # The count is a separate READ COMMITTED statement after acquiring the lock,
+        # so a waiter sees the preceding admission before checking the shared limit.
+        tx.execute(sql.SQL("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"),
+                   (f"firelane:photo-analysis-admission:{tx.context.dataset_id}",))
+        existing = tx.execute(sql.SQL("""SELECT id, photo_id, config_id, vehicle_profile_id,
+            requested_at FROM {} WHERE requested_by = %s AND client_run_id = %s""").format(
+            tx.table("analysis_job")), (tx.context.actor_id, client_run_id)).fetchone()
+        if existing is not None:
+            job_id, prior_photo, prior_config, prior_vehicle, requested_at = existing
+            if (prior_photo, prior_config, prior_vehicle) != (photo_id, config_id, vehicle_profile_id):
+                raise ApiError("idempotency_conflict", "같은 실행 ID에 다른 분석 입력을 사용할 수 없습니다.")
+            return self._queued_response(job_id, client_run_id, photo_id, requested_at)
         if config_id not in ACTIVE_CONFIG_IDS or vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M:
             raise ApiError("invalid_input", "등록된 분석 설정과 차량을 선택해 주세요.")
         photo = tx.execute(sql.SQL("""SELECT p.road_segment_id, p.storage_status,
@@ -159,11 +172,6 @@ class PhotoAnalysisService:
             (config_id,)).fetchone()
         if config != (0.3, 0.3):
             raise ApiError("policy_unresolved", "분석 설정 또는 차량 판정 폭을 확인할 수 없습니다.")
-        # Serialize admission across roads in this dataset until commit/rollback.
-        # The count is a separate READ COMMITTED statement after acquiring the lock,
-        # so a waiter sees the preceding admission before checking the shared limit.
-        tx.execute(sql.SQL("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"),
-                   (f"firelane:photo-analysis-admission:{tx.context.dataset_id}",))
         # Reclaim retired work without requiring the old browser to poll its job.
         # Do this before road row locks: workers lock jobs before road states.
         self._retire_jobs(tx)
@@ -179,14 +187,6 @@ class PhotoAnalysisService:
             raise ApiError("invalid_input", "도로와 차량의 상태를 찾을 수 없습니다.")
         if any(width != TEAM_VEHICLE_WIDTHS_M[vehicle] for vehicle, _, _, width in states):
             raise ApiError("policy_unresolved", "분석 설정 또는 차량 판정 폭을 확인할 수 없습니다.")
-        existing = tx.execute(sql.SQL("""SELECT id, photo_id, config_id, vehicle_profile_id,
-            requested_at FROM {} WHERE requested_by = %s AND client_run_id = %s""").format(
-            tx.table("analysis_job")), (tx.context.actor_id, client_run_id)).fetchone()
-        if existing is not None:
-            job_id, prior_photo, prior_config, prior_vehicle, requested_at = existing
-            if (prior_photo, prior_config, prior_vehicle) != (photo_id, config_id, vehicle_profile_id):
-                raise ApiError("idempotency_conflict", "같은 실행 ID에 다른 분석 입력을 사용할 수 없습니다.")
-            return self._queued_response(job_id, client_run_id, photo_id, requested_at)
         count = tx.execute(sql.SQL("""SELECT count(*) FROM {} WHERE status IN
             ('queued', 'running')""").format(tx.table("analysis_job"))).fetchone()[0]
         if count >= MAX_OUTSTANDING_JOBS:
@@ -308,7 +308,10 @@ class PhotoAnalysisService:
                 cursor.execute("SELECT current_user")
                 if cursor.fetchone() != (API_ROLE,):
                     raise RuntimeError("Analysis needs the API database role")
-                return action(ScopedTransaction(connection, context))
+                tx = ScopedTransaction(connection, context)
+                result = action(tx)
+        tx.emit_committed_audits()
+        return result
 
     def _claim(self, context: RequestContext, job_id: str) -> _Claim | None:
         token = secrets.token_urlsafe(32)
@@ -413,8 +416,8 @@ class PhotoAnalysisService:
             """).format(tx.table("analysis_job")) + restriction,
             (list(ACTIVE_CONFIG_IDS),) + ((job_id,) if job_id is not None else ()))
         if retired.rowcount:
-            audit.emit("analysis_job", dataset=tx.context.dataset_id, outcome="failed",
-                       reason="retired_model_config", count=retired.rowcount)
+            tx.audit_after_commit("analysis_job", dataset=tx.context.dataset_id, outcome="failed",
+                                  reason="retired_model_config", count=retired.rowcount)
 
     def _renew(self, context: RequestContext, job_id: str, claim: _Claim) -> bool:
         def action(tx: ScopedTransaction) -> bool:

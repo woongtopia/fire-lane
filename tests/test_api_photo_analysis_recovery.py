@@ -48,6 +48,9 @@ class Transaction:
         self.calls = []
         self.context = CONTEXT
 
+    def audit_after_commit(self, event, **fields):
+        self.pending_audit = (event, fields)
+
     @staticmethod
     def table(name):
         return sql.Identifier("simulation", name)
