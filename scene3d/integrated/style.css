@@ -12,6 +12,17 @@ body[data-screen="integrated"]{--page-header-height:62px}
 .scenario-controls{flex:0 0 184px;min-width:0;align-self:center}
 .scenario-controls>div{display:flex;gap:6px}
 .scenario-controls button{min-height:40px;padding:8px 10px;white-space:nowrap;font-size:11px}
+.capture-connection{margin-top:10px;border-top:1px solid #d5e2d4;padding-top:8px}
+#tool-scenario-panel:has(.capture-connection[open]){max-height:min(560px,65dvh)}
+.capture-connection>summary{cursor:pointer;min-height:36px;display:list-item;font-weight:600}
+.capture-connection-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.capture-connection-fields label{display:grid;gap:5px;font-size:12px;min-width:0}
+.capture-connection-fields input,.capture-connection-fields select,.capture-connection-fields textarea{box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:8px;border:1px solid #b8cec3;border-radius:6px;background:#fffefa;color:inherit;font:inherit}
+.capture-connection-basis{grid-column:1/-1}.capture-connection-fields textarea{resize:vertical}
+.capture-connection-actions{display:flex;flex-wrap:wrap;gap:8px}.capture-connection-actions button{min-height:44px;padding:9px 14px}
+#capture-connection-status{font-size:12px;line-height:1.6;overflow-wrap:anywhere;margin:8px 0 0}
+#capture-connection-status[data-state=error]{color:#a44326}
+@media(max-width:640px){.capture-connection-fields{grid-template-columns:1fr}}
 #scenario-save{background:#2b6050;color:#fff;border-color:#2b6050}
 #scenario-status{display:block;font-size:10px;line-height:14px;max-height:14px;overflow:auto;white-space:nowrap;scrollbar-width:none;color:#61766b}
 #scenario-status[data-state="error"]{color:#a14e30}

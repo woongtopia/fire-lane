@@ -36,7 +36,7 @@ export function readScenario(text, fingerprint) {
 
 export function bindScenarioSession({ root, fingerprint, getState, restoreState, canUse = () => true,
   getStorage = () => root.ownerDocument.defaultView.localStorage, onStatus = () => {},
-  libraryClient = null, getThumbnail, onBusy = () => {} }) {
+  libraryClient = null, getThumbnail, onBusy = () => {}, onSceneIdentity = () => {} }) {
   const doc = root.ownerDocument, win = doc.defaultView;
   const save = root.querySelector('#scenario-save'), load = root.querySelector('#scenario-load');
   const exportButton = root.querySelector('#scenario-export'), importButton = root.querySelector('#scenario-import');
@@ -51,7 +51,13 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
   const disable = value => { for (const button of buttons) button.disabled = value; };
   const library = libraryClient ? bindScenarioLibrary({ root, client: libraryClient, fingerprint,
     getDocument: () => current(), getThumbnail, canUse: () => !loading && !restoring && canUse(), onBusy,
-    restoreDocument(text) { restoreText(text); persist(true); }, onStored: () => persist(true),
+    restoreDocument(text, item) { restoreText(text); persist(true); onSceneIdentity(item?.scenario_id ?? null); },
+    onStored(item, saved) {
+      // 재시도는 과거 저장본일 수 있다. 다른 현재 장면에 그 서버 ID를 붙이지 않는다.
+      const content = value => JSON.stringify({ ...value, saved_at: null });
+      const sameScene = saved && content(saved) === content(current());
+      persist(true); onSceneIdentity(sameScene ? item?.scenario_id ?? null : null);
+    },
     onStatus(message, kind) { report(message, kind === 'error'); if (kind !== 'error') onStatus(message, kind); },
   }) : null;
   const listen = (target, type, handler, options) => {
@@ -90,7 +96,9 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
   function restoreText(text) {
     const value = readScenario(text, fingerprint);
     restoring = true;
-    try { restoreState(value); } finally { restoring = false; }
+    try { restoreState(value); }
+    catch (error) { if (error.sceneApplied) onSceneIdentity(null); throw error; }
+    finally { restoring = false; }
     storageBlocked = false; lastContent = null;
   }
   function exportFile() {
@@ -117,7 +125,9 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
     win.clearTimeout(timer); timer = null;
     try {
       restoring = true;
-      try { restoreState(structuredClone(initialState)); } finally { restoring = false; }
+      try { restoreState(structuredClone(initialState)); onSceneIdentity(null); }
+      catch (error) { if (error.sceneApplied) onSceneIdentity(null); throw error; }
+      finally { restoring = false; }
       storageBlocked = false; lastContent = null;
       if (persist(true)) {
         report('초기화됨 · 새로고침해도 이 상태 유지');
@@ -142,6 +152,7 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
       if (disposed) return;
       if (!canUse()) throw new Error('진행 중인 편집·촬영을 마친 뒤 다시 불러와 주세요.');
       restoreText(text);
+      onSceneIdentity(null);
       loading = false;
       persist(true);
       onStatus('시나리오를 불러왔습니다. 불러온 배치부터 새 편집 이력을 시작합니다.');

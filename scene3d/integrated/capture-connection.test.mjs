@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { runInNewContext } from 'node:vm';
+import { bindCaptureConnection } from './capture-connection.js';
+
+const { JSDOM } = createRequire(import.meta.url)('jsdom');
+const HTML = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const deferred = () => {
+  let resolve, reject;
+  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
+};
+
+function fixture(t, { shared = {}, onStart, onStop } = {}) {
+  const dom = new JSDOM(HTML, { url: 'https://firelane.example/scene3d/integrated/' });
+  const win = dom.window, doc = win.document;
+  const get = name => doc.querySelector(`#capture-connection-${name}`);
+  const starts = [], contexts = [];
+  let stops = 0;
+  const ui = bindCaptureConnection({ root: doc.body,
+    getSettings: () => ({ apiBase: '/api/v1', token: 'synthetic-ui-token', ...shared }),
+    onStart(settings) {
+      starts.push(settings);
+      return onStart ? onStart(settings) : { active: true, status: 'waiting', message: 'GIS 촬영 요청 대기 중' };
+    },
+    onStop() {
+      stops++;
+      return onStop ? onStop() : { active: false, status: 'stopped', message: '연결 중지됨' };
+    },
+    onContextChange: value => contexts.push(value),
+  });
+  t.after(() => { ui.dispose(); win.close(); });
+  return { ui, get, doc, starts, contexts, get stops() { return stops; },
+    valid() { get('scenario').value = 'scenario-test-1'; get('expected').value = 'normal'; get('basis').value = '배치 없는 도로 기능 시험'; },
+    submit() { get('form').dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true })); },
+    change(name) { get(name).dispatchEvent(new win.Event('change', { bubbles: true })); },
+  };
+}
+
+test('실제 HTML의 시나리오 도구 안에서만 설정을 펼치고 자동으로 대기를 시작하지 않는다', t => {
+  const f = fixture(t), disclosure = f.doc.getElementById('capture-connection');
+  assert.equal(disclosure.closest('#tool-scenario-panel').hidden, true);
+  assert.equal(disclosure.open, false);
+  assert.equal(f.get('tab').value, 'tab-demo-1');
+  assert.equal(f.get('start').disabled, false);
+  assert.equal(f.get('stop').disabled, true);
+  assert.equal(f.starts.length, 0);
+  assert.equal(disclosure.querySelector('input[type=password]'), null, '로그인 세션을 사용하며 토큰 입력을 추가하지 않는다');
+  for (const name of ['scenario', 'tab', 'expected', 'basis', 'width']) {
+    assert.equal(f.get(name).disabled, false);
+    assert.equal(f.doc.querySelectorAll(`#capture-connection-${name}`).length, 1);
+  }
+  for (const name of ['scenario', 'tab']) {
+    assert.ok(new RegExp(`^(?:${f.get(name).pattern})$`, 'v').test('scenario-test-1'), '브라우저의 HTML pattern 문법도 유효하다');
+  }
+});
+
+test('실제 진입점의 GIS 대기 시작은 토큰 입력칸 없이 로그인용 API 설정을 전달한다', async t => {
+  const dom = new JSDOM(HTML, { url: 'https://firelane.example/scene3d/integrated/' });
+  const doc = dom.window.document, starts = [];
+  const source = readFileSync(new URL('../vehicles/playground/main.js', import.meta.url), 'utf8');
+  const start = source.indexOf('captureConnection=bindCaptureConnection(');
+  const end = source.indexOf('captureConnection.update(', start);
+  assert.ok(start >= 0 && end > start, '실제 GIS 연결 초기화 구간을 실행한다');
+  // 실제 진입점과 DOM·연결 폼을 실행한다. 서버 요청 처리기는 호출 설정을 받는 대역이다.
+  const ui = runInNewContext(`let captureConnection; ${source.slice(start, end)} captureConnection;`, {
+    document: doc, $: id => doc.getElementById(id), bindCaptureConnection,
+    captureWorker: {
+      start(settings) { starts.push(settings); return { active: true, status: 'waiting' }; },
+      stop() { return { active: false, status: 'stopped' }; },
+    },
+  });
+  t.after(() => { ui.dispose(); dom.window.close(); });
+  assert.equal(doc.getElementById('scenario-api-token'), null);
+  assert.equal(doc.getElementById('analysis-api-token'), null);
+  doc.getElementById('capture-connection-scenario').value = 'scenario-login-test';
+  doc.getElementById('capture-connection-expected').value = 'normal';
+  doc.getElementById('capture-connection-basis').value = '장애물이 없는 합성 장면';
+  doc.getElementById('capture-connection-start').click();
+  await tick();
+  assert.equal(starts.length, 1, doc.getElementById('capture-connection-status').textContent);
+  assert.equal(starts[0].apiBase, '/api/v1');
+  assert.equal(starts[0].scenarioId, 'scenario-login-test');
+  assert.equal(starts[0].executorTabId, 'tab-demo-1');
+  assert.equal(Object.hasOwn(starts[0], 'token'), false);
+  assert.equal(doc.getElementById('capture-connection-status').dataset.state, 'connected');
+});
+
+test('입력한 시나리오·기대 조건과 기존 접속 설정을 함께 전달하고 대기 중 수정·중복 시작을 막는다', async t => {
+  const f = fixture(t, { shared: { scenarioId: 'old-scene', expectedOutcome: 'blocked', privacyReviewRef: 'trial-context' } });
+  f.valid(); f.submit(); await tick();
+  assert.deepEqual(f.starts[0], { apiBase: '/api/v1', token: 'synthetic-ui-token', scenarioId: 'scenario-test-1',
+    executorTabId: 'tab-demo-1', expectedOutcome: 'normal', expectedBasis: '배치 없는 도로 기능 시험',
+    expectedFreeWidthM: null, privacyReviewRef: 'trial-context' });
+  assert.equal(f.get('start').disabled, true); assert.equal(f.get('stop').disabled, false);
+  for (const name of ['scenario', 'tab', 'expected', 'basis', 'width']) assert.equal(f.get(name).disabled, true);
+  f.submit(); await tick();
+  assert.equal(f.starts.length, 1);
+  assert.equal(f.get('status').textContent, 'GIS 촬영 요청 대기 중');
+  assert.deepEqual(f.contexts.at(-1), { scenarioId: 'scenario-test-1', executorTabId: 'tab-demo-1' });
+});
+
+test('기대 결과·근거와 잘못된 식별자가 빠지면 실행기를 호출하지 않는다', async t => {
+  const f = fixture(t);
+  for (const invalid of [() => { f.get('scenario').value = ''; }, () => { f.get('tab').value = '../tab'; },
+    () => { f.get('scenario').value = 'x'.repeat(129); }, () => { f.get('expected').value = ''; },
+    () => { f.get('basis').value = '   '; }, () => { f.get('basis').value = 'x'.repeat(2001); }]) {
+    f.valid(); f.get('tab').value = 'tab-demo-1'; invalid(); f.submit(); await tick();
+    assert.equal(f.starts.length, 0);
+    assert.equal(f.get('status').dataset.state, 'error');
+    assert.equal(f.get('start').disabled, false);
+  }
+});
+
+test('기대 폭은 0도 보존하며 음수는 거부하고 GIS 폭으로 채우지 않는다', async t => {
+  const f = fixture(t); f.valid();
+  f.get('width').value = '-1'; f.submit(); await tick();
+  assert.equal(f.starts.length, 0); assert.match(f.get('status').textContent, /0 이상/);
+  f.get('width').value = '0'; f.submit(); await tick();
+  assert.equal(f.starts[0].expectedFreeWidthM, 0);
+  assert.equal(f.starts[0].privacyReviewRef, 'simulation-test');
+});
+
+test('실행기 상태를 표시하고 정상 회차 종료 뒤 다음 요청 대기 중에도 연결을 유지한다', async t => {
+  const f = fixture(t); f.valid(); f.submit(); await tick();
+  f.ui.update({ active: true, status: 'running', message: '사진 등록 1/2 · 분석 중' });
+  assert.equal(f.get('status').textContent, '사진 등록 1/2 · 분석 중');
+  f.ui.update({ active: true, status: 'waiting', message: '직전 회차 완료 · 다음 요청 대기', last_result: { status: 'completed' } });
+  assert.equal(f.get('start').disabled, true); assert.equal(f.get('stop').disabled, false);
+  f.get('stop').click(); await tick();
+  assert.equal(f.stops, 1); assert.equal(f.get('start').disabled, false); assert.equal(f.get('stop').disabled, true);
+});
+
+test('첫 조회를 기다리는 중에도 중지하고 늦은 시작 응답으로 연결을 되살리지 않는다', async t => {
+  const pending = deferred(), f = fixture(t, { onStart: () => pending.promise });
+  f.valid(); f.submit();
+  assert.equal(f.get('stop').disabled, false);
+  f.get('stop').click(); await tick();
+  assert.equal(f.stops, 1); assert.equal(f.get('start').disabled, false);
+  pending.resolve({ active: true, status: 'waiting', message: '늦은 대기 응답' }); await tick();
+  assert.equal(f.get('status').textContent, '연결 중지됨');
+  assert.equal(f.get('stop').disabled, true);
+});
+
+test('시작 실패·서버 메시지를 글자로 표시하고 접속 토큰은 제거한다', async t => {
+  const f = fixture(t, { onStart: () => { throw new Error('synthetic-ui-token Bearer other-secret'); } });
+  f.valid(); f.submit(); await tick();
+  assert.equal(f.get('status').dataset.state, 'error');
+  assert.doesNotMatch(f.get('status').textContent, /synthetic-ui-token|other-secret/);
+  assert.equal(f.get('start').disabled, false);
+  f.ui.update({ active: false, status: 'error', message: '<img src=x onerror=alert(1)> synthetic-ui-token' });
+  assert.equal(f.get('status').children.length, 0);
+  assert.doesNotMatch(f.get('status').textContent, /synthetic-ui-token/);
+});
+
+test('서버 시나리오 변경·초기화를 연결 중에도 실행기 문맥에 전달한다', async t => {
+  const f = fixture(t); f.valid(); f.submit(); await tick();
+  f.ui.setScenarioId('scenario-server-2');
+  assert.equal(f.ui.getScenarioId(), 'scenario-server-2');
+  assert.equal(f.ui.getExecutorTabId(), 'tab-demo-1');
+  assert.equal(f.get('scenario').disabled, true);
+  assert.deepEqual(f.contexts.at(-1), { scenarioId: 'scenario-server-2', executorTabId: 'tab-demo-1' });
+  f.ui.setScenarioId(null);
+  assert.equal(f.ui.getScenarioId(), ''); assert.equal(f.contexts.at(-1).scenarioId, '');
+  f.ui.update({ active: false, status: 'stopped', message: '시나리오 변경으로 연결 중지' });
+  assert.equal(f.get('scenario').disabled, false);
+  f.get('tab').value = 'tab-next'; f.change('tab');
+  assert.equal(f.contexts.at(-1).executorTabId, 'tab-next');
+});
+
+test('종료 후 늦은 응답과 버튼·문맥 이벤트는 새 실행을 만들지 않는다', async t => {
+  const pending = deferred(), f = fixture(t, { onStart: () => pending.promise });
+  f.valid(); f.submit(); const status = f.get('status').textContent, contexts = f.contexts.length;
+  f.ui.dispose(); f.ui.dispose();
+  pending.resolve({ active: true, status: 'waiting', message: '늦은 응답' }); await tick();
+  f.submit(); f.change('scenario'); f.ui.setScenarioId('ignored');
+  f.ui.update({ active: true, status: 'running', message: '무시할 상태' });
+  assert.equal(f.starts.length, 1); assert.equal(f.contexts.length, contexts);
+  assert.equal(f.get('status').textContent, status);
+  assert.equal(f.get('start').disabled, true); assert.equal(f.get('stop').disabled, true);
+});

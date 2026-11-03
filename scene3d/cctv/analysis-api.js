@@ -81,7 +81,8 @@ export function createPhotoRegistration(options = {}) {
 
 function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {},
   pollIntervalMs = 1500, maxPolls = 80, requestTimeoutMs = 15000, uuid = () => crypto.randomUUID(),
-  pageUrl = globalThis.location?.href } = {}, registrationOnly = false) {
+  clientRunId: suppliedClientRunId, photoIdempotencyKey, analysisIdempotencyKey,
+  beforeStep, onRegistered, pageUrl = globalThis.location?.href } = {}, registrationOnly = false) {
   const base = normalizeAnalysisApiBase(apiBase, pageUrl), frozen = fixedInput(input);
   const session = usesSession(token);
   if (session) {
@@ -96,7 +97,9 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
   if (typeof fetcher !== "function" || typeof onChange !== "function"
       || !Number.isFinite(pollIntervalMs) || pollIntervalMs < 0 || pollIntervalMs > 60000
       || !Number.isInteger(maxPolls) || maxPolls < 1 || maxPolls > 10000
-      || !Number.isFinite(requestTimeoutMs) || requestTimeoutMs <= 0 || requestTimeoutMs > 300000) {
+      || !Number.isFinite(requestTimeoutMs) || requestTimeoutMs <= 0 || requestTimeoutMs > 300000
+      || (beforeStep !== undefined && typeof beforeStep !== "function")
+      || (onRegistered !== undefined && typeof onRegistered !== "function")) {
     throw new Error("분석 연결의 대기 설정이 유효하지 않습니다.");
   }
   let secret = session ? "" : token;
@@ -106,7 +109,19 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
     if (!/^[\x21-\x7e]{1,128}$/.test(id)) throw new Error("분석 실행 식별자를 만들지 못했습니다.");
     return id;
   };
-  const clientRunId = newId("3d-run-"), photoKey = newId("3d-photo-"), analysisKey = newId("3d-analysis-");
+  // 회차 수령 때 확정한 UUID와 키를 받아 재시도·분석 요청에도 그대로 사용한다.
+  if (suppliedClientRunId !== undefined && (typeof suppliedClientRunId !== "string"
+      || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(suppliedClientRunId))) {
+    throw new Error("회차의 분석 실행 식별자는 UUID여야 합니다.");
+  }
+  for (const key of [photoIdempotencyKey, analysisIdempotencyKey]) {
+    if (key !== undefined && (typeof key !== "string" || !/^[\x21-\x7e]{1,128}$/.test(key))) {
+      throw new Error("회차의 재전송 키가 올바르지 않습니다.");
+    }
+  }
+  const clientRunId = suppliedClientRunId ?? newId("3d-run-");
+  const photoKey = photoIdempotencyKey ?? newId("3d-photo-");
+  const analysisKey = analysisIdempotencyKey ?? newId("3d-analysis-");
   let disposed = false, epoch = 0, controller = null, activePromise = null, completedJob = null;
   const state = { client_run_id: clientRunId, photo_id: null, job_id: null,
     stage: "ready", status: "ready", busy: false, result: null, road_status: null,
@@ -140,6 +155,34 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
   // Request 생성 시 정해진 multipart boundary까지 재사용해야 같은 키·본문 재전송이다.
   let photoRequest = request("/photos", { method: "POST", headers: headers(photoKey), body: multipart });
   let analysisRequest = null;
+
+  async function invokeHook(callback, args, run) {
+    if (!current(run)) throw new ApiFailure("stopped", "조회가 중지됐습니다.");
+    const signal = controller.signal;
+    let rejectAbort;
+    const aborted = new Promise((_, reject) => {
+      rejectAbort = () => reject(new ApiFailure("stopped", "조회가 중지됐습니다."));
+    });
+    signal.addEventListener("abort", rejectAbort, { once: true });
+    let timeout;
+    const deadline = new Promise((_, reject) => {
+      timeout = setTimeout(() => reject(new ApiFailure("request_hook_failed", "촬영 회차의 진행 확인 시간이 지났습니다.")), requestTimeoutMs);
+    });
+    try {
+      await Promise.race([Promise.resolve().then(() => {
+        if (!current(run)) throw new ApiFailure("stopped", "조회가 중지됐습니다.");
+        return callback(...args);
+      }), aborted, deadline]);
+      if (!current(run)) throw new ApiFailure("stopped", "조회가 중지됐습니다.");
+    } catch (error) {
+      if (!current(run)) throw new ApiFailure("stopped", "조회가 중지됐습니다.");
+      // 외부 진행 보고의 오류 원문에는 토큰·주소가 섞일 수 있어 그대로 노출하지 않는다.
+      if (error instanceof ApiFailure) throw error;
+      throw new ApiFailure("request_hook_failed", "촬영 회차의 상태 확인·진행 보고에 실패했습니다. 같은 실행으로 다시 시도해 주세요.");
+    } finally {
+      clearTimeout(timeout); signal.removeEventListener("abort", rejectAbort);
+    }
+  }
 
   async function exchange(template, expectedStatus, run) {
     if (!current(run)) throw new ApiFailure("stopped", "조회가 중지됐습니다.");
@@ -270,15 +313,19 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
   async function flow(run) {
     if (!state.photo_id) {
       update({ stage: "registering", status: "registering" }, run);
+      if (beforeStep) await invokeHook(beforeStep, ["photo", snapshot()], run);
       const photo = await exchange(photoRequest, 201, run); checkPhoto(photo);
       update({ photo_id: photo.photo_id }, run);
     }
+    // 보고가 실패한 재시도는 같은 사진 번호를 다시 보고하고, 사진은 재등록하지 않는다.
+    if (onRegistered) await invokeHook(onRegistered, [snapshot()], run);
     if (registrationOnly) {
       update({ stage: "finished", status: "registered", publication_state: "unverified" }, run);
       return;
     }
     if (!state.job_id) {
       update({ stage: "requesting", status: "requesting" }, run);
+      if (beforeStep) await invokeHook(beforeStep, ["analysis", snapshot()], run);
       analysisRequest ??= request("/analysis-jobs", { method: "POST", headers: headers(analysisKey, true),
         body: JSON.stringify({ client_run_id: clientRunId, photo_id: state.photo_id, ...frozen.analysis }) });
       const accepted = await exchange(analysisRequest, 202, run); checkJob(accepted, true);
@@ -288,6 +335,7 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
       for (let poll = 0; poll < maxPolls; poll++) {
         if (!current(run)) return;
         update({ stage: "polling" }, run);
+        if (beforeStep) await invokeHook(beforeStep, ["poll", snapshot()], run);
         const job = await exchange(request(`/analysis-jobs/${encodeURIComponent(state.job_id)}`, { headers: headers() }), 200, run);
         checkJob(job);
         update({ status: job.status, reason_code: job.reason_code ?? null }, run);
