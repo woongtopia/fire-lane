@@ -432,7 +432,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   function ensureViewer(){
     if(viewer || destroyed)return;
     viewer=createCctvPhotoViewer({groups:photoGroups || [],selectedIconUrl:getCctvIconUrl({selected:true}),
-      getPhotoRoad,review,management,analysis,photoWindow,sharedEvidence,onPhotoChange:focusSite,onClose:clearHighlight});
+      getPhotoRoad,review,management,analysis,sharedEvidence,photoWindow,onPhotoChange:focusSite,onClose:clearHighlight});
     viewer.init();
     viewer.setBackAction(backAction);
     viewer.setCameraNavigation(cameraNavigation);

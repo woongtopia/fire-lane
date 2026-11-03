@@ -10506,6 +10506,8 @@ DaCUP을 공통 API 폭 계산에 넣으려면(서버 코드 부분은 §396에�
 
 2026-10-30 PR #391 리뷰 보완: catalog에는 두 설정이 있지만 촬영 회차 입력 검사가 기존 설정 하나만 허용해 DaCUP 선택이 422로 막혔다. 촬영 요청도 기존 SegFormer와 DaCUP 설정을 함께 허용하고, 기본 설정과 미지원 ID 거절은 유지한다. 강제자 — `tests/test_api_capture_requests.py`가 catalog의 두 설정으로 회차 생성·수령·동일 설정 결과 연결과 다른 설정 결과 거절을 확인한다. 실제 DaCUP 모델 실행·배포 확인을 대신하지 않는다.
 
+2026-11-02 PR #391 리뷰 보완: 파일과 가중치가 있어도 전용 Python에 필수 패키지가 없으면 작업 프로세스가 종료 코드 3을 내고 `dependency_unavailable`로 기록한다. 추론 중 오류(종료 코드 2)는 그대로 `internal_error`다. 사진창 DaCUP 보기는 마스크의 404를 해석하기 전에 분할 기록과 현재 사진의 해시를 먼저 비교해, 다른 사진의 결과를 「DaCUP 미사용」으로 설명하지 않는다. 강제자 — `tests/test_dacup_photo.py`(실제 작업 프로세스의 종료 코드), `tests/test_api_analysis_runtime.py`, `tests/web_photo_evidence.test.mjs`.
+
 ## 397. simulation의 전체 최신 도로색은 도착지 촬영 회차 밖에서 표시하지 않는다
 
 > 2026-10-30 · 사용자 요청 · GIS 도로색 · §383 후속
@@ -10568,6 +10570,8 @@ EC2 3D는 인증된 `/scene3d/deployment.json`으로 common-api 모드를 명시
 
 2026-10-30 사용자 요청 후속: 로그인했는데도 토큰을 따로 입력해야 하는지 혼동하지 않도록 3D의 시나리오 서버 연결·사진 분석창에서 선택 토큰 입력칸을 제거한다. 화면 요청은 같은 출처의 로그인 세션을 사용하고 API 주소칸은 기본 `/api/v1`로 유지한다. 세션이 끝나면 다시 로그인한 뒤 같은 요청을 재시도한다. API와 하위 클라이언트의 명시적 Bearer 지원은 보존하며, 로그인 없는 로컬 구성의 서버 저장·분석은 지원하지 않는다. 장면 편집·로컬 파일 보관과 기존 기록은 유지한다. 실제 EC2 반영·브라우저 검수 완료를 뜻하지 않는다.
 
+2026-11-02 PR #391 리뷰 보완: 로그인 폼의 기본 제출을 POST로 지정해 스크립트가 막혀도 비밀번호가 주소에 들어가지 않게 했다. 세션이 없으면 탭에 남은 옛 토큰을 지워 다시 로그인할 때까지 사진을 요청하지 않는다. 로그인 본문은 읽으면서 크기를 세어 4KiB를 넘는 즉시 413으로 멈춘다. 기존 배포 사진을 수정할 때 같은 출처로 확인한 원본은 로그인 쿠키와 함께 읽어, 팀 사이트에서 401로 실패하지 않게 했다. 강제자 — `tests/test_ec2_team_site.py`, `tests/web_cctv_photo_access.test.mjs`, `tests/test_api_login.py`, `tests/web_cctv_photo_api.test.mjs`.
+
 ## 400. 사진 근거 조회와 도로색을 분리하고, 과거 사진의 명시적 재분석을 지킨다
 
 > 2026-10-30 · 사용자 요청 · 코드 리뷰 수정 · §381·§395·§397 후속
@@ -10585,3 +10589,23 @@ EC2 3D는 인증된 `/scene3d/deployment.json`으로 common-api 모드를 명시
 2026-10-30 PR #391 재통합: 먼저 dev에 병합된 PR #376의 3D 결정 §386과 PR #393의 Pillow·certifi 판을 유지하고, 이 PR의 §386~§391을 §387~§392로 옮겨 코드·문서 인용을 맞췄다. 바로 위 문단의 번호는 당시 이력이다. 3D 분석 연결은 dev의 등록 전용 실행(`createPhotoRegistration`)과 이 PR의 로그인 세션 사용을 같은 내부 실행에 함께 둔다. DB 이력은 촬영 요청 `bf8dfba43a6e` → 측정 근거 `209d16c24e17` → DaCUP `b250c46c0794`의 한 줄이다. 해결 커밋·검사·최신 발생 ID는 PR #391과 충돌 이슈 #392에 남긴다.
 
 2026-10-30 PR #394 로컬 동기화: `part/infra`의 `8a8e961c`에 먼저 병합된 `dev`의 `2dd8a514`를 반영했다. 실제 충돌은 `docs/DECISIONS.md`, `docs/PLAN.md`, `web/README.md`, `web/js/main.js`, `web/js/ui/cctv-photo-support.js`, `web/js/ui/cctv-photos.js`, `web/js/ui/vehicle-assessment.js`, `tests/web_cctv_photo_support.test.mjs`, `tests/web_original_cctv_entry.test.mjs` 9개 파일이다. dev의 관제 종료·재개, 선택 차량 폭 비교, 별도 CCTV 창과 §387~§394를 기준으로 infra의 로그인 세션·저장 분석 근거 조회를 함께 보존했다. infra의 기존 §387~§392는 §395~§400으로 옮기고 현행 인용을 맞췄으며, 위 과거 번호 이동 기록은 당시 이력으로 남긴다. 이 요청은 로컬 `part/infra` 동기화이며 이번 충돌의 원격 이슈·발생 ID 등록과 push·배포는 하지 않았다. 관련 Node 19개 파일 497개 검사 중 496개가 먼저 통과했고, 나머지 차량 비교 1건은 simulation의 현재 촬영 회차 근거가 빠진 합성 입력을 보완한 뒤 해당 파일 5개 검사를 모두 통과했다. 회차 밖은 미확인이라는 조건과 기존 차종별 색·우회·원본 보존 기대값은 유지했다. 문서 11개 검사·문서 수치 검사, JS 그래프(81개 모듈·199개 import·순환/미해결 0), 기본·옛 ROI 주소 부팅(각 필수 13개 레이어), `git diff --check`도 통과했다. 해결 이력은 이 기록을 추가한 로컬 병합 커밋과 두 부모 커밋으로 확인하며 실제 브라우저·3D·AI 서버·현장 검증은 실행하지 않았다.
+
+2026-10-30 PR #391의 최신 dev 통합: 먼저 반영된 dev `2dd8a514`의 관제 UI 결정 §387~§394를 보존하고, part/infra의 §387~§392를 §395~§400으로 옮겼다. 위 번호 이동 문단은 각 병합 당시의 이력이며 현재 참조는 이 절 번호를 따른다. dev의 재분석 버튼 제거·관제 상황 전환·차량별 폭 비교와 이 PR의 저장 근거 조회·로그인 세션 연결을 함께 유지한다. 실제 충돌 파일·해결 커밋·검사 결과는 PR #391과 충돌 이슈 #392에 기록한다.
+
+2026-11-03 PR #391 로컬 반영: 사용자 요청으로 로컬 `part/infra`의 `15dd1d30`에 PR 최신 커밋 `213b755a`를 반영했다. 실제 충돌은 `docs/CONNECT.md`, `docs/DECISIONS.md`, `docs/MASTER.md`, `docs/PLAN.md`, `infra/api/README.md`, `web/js/ui/cctv-photo-support.js`, `tests/web_map_assessment.test.mjs`, `tests/web_original_cctv_entry.test.mjs` 8개 파일이다. 원격 PR의 배포 복구 이력·11/2 리뷰 수정·§401을 보존하고, 로컬의 이전 #394 통합 기록과 simulation 촬영 회차를 사용하는 차량 비교 검사 근거도 함께 유지했다. 같은 API 자료를 가리키는 사진 조회·늦은 응답 차단 연결은 최신 PR 기준으로 합쳤으며 판정 숫자나 서버 계약을 새로 바꾸지 않았다. 이번 충돌의 원격 이슈·발생 ID 등록과 push·배포는 하지 않았다. 해결 이력은 이 기록을 포함하는 로컬 병합 커밋과 두 부모 커밋으로 확인한다.
+
+이번 병합 검사: `node --test --test-reporter=spec tests/web_map_assessment.test.mjs tests/web_original_cctv_entry.test.mjs tests/web_cctv_photo_support.test.mjs tests/web_cctv_photo_api.test.mjs tests/web_cctv_photo_access.test.mjs tests/web_photo_evidence.test.mjs`는 202개 통과·실패 0·건너뜀 0이다. `python -m pytest tests/test_declaration_reality.py::test_document_counts_match_reality tests/test_doc_style.py tests/test_docref.py -q`는 11개 통과했다. `node tools/js_graph_check.mjs`는 81개 모듈·199개 import·순환/미해결 0이고 `python tools/docnum_check.py`와 문서 `git diff --check`도 통과했다. `tests/test_api_login.py`, `tests/test_api_analysis_runtime.py`, `tests/test_dacup_photo.py`, `tests/test_ec2_team_site.py`의 Python 검사도 71개 통과했다. 이 검사 결과와 아래 실제 로컬 API 실행은 구분한다.
+
+같은 날 실제 로컬 실행(EXP-20261103-01): 기존 서비스와 분리한 로컬 PostgreSQL·API·HTTPS에서 로그인 전 화면·세션 401, 로그인 200, 로그인 뒤 GIS·3D 정적 화면·catalog 200을 확인했다. 2026-10-27 저장한 GCTV 사진을 원래 촬영 시각으로 등록(201)하고 기본 SegFormer 설정으로 분석을 접수(202)해 성공·게시를 확인했다. 이 한 건의 완료 확인 시간은 6.753초이며 KPI나 독립 정확도 검증값으로 쓰지 않는다. 추정 원폭 2.632369704m에서 기존 0.3m를 한 번 차감한 2.332369704m가 중형 차량 기준 빨강으로 게시됐고, 도로 상태 조회의 결과 ID가 분석 결과와 일치했다. 원본 사진 조회의 SHA 일치와 저장 SegFormer·측정 근거 조회 각각 200을 확인했으며, 로그아웃 204 뒤 화면·세션은 다시 401이었다. health는 api/db/storage/model ready, worker unknown으로 전체 503을 유지했다. 원자료는 `data/field/experiments/EXP-20261103-01/`의 runtime·analysis·segmentation·measurement·input-summary 기록이며 실험 대장에 연결한다.
+
+검증 한계: 로컬 자체서명 인증서로 브라우저 자동 접근이 막힌 뒤 사용자가 API 검증까지만 선택했다. 위 GIS·3D 200은 정적 응답 확인이며 화면 렌더링·조작, 새 3D 촬영→GIS 전체 시연은 실행하지 않았다. DaCUP 런타임이 없어 실제 DaCUP 추론은 미실행이고, 기존 가상 촬영본을 쓴 이번 실행은 현장 통행 검증·KPI·EC2 배포 완료가 아니다.
+
+## 401. 실험 결과는 요약을 저장소에 두고 큰 원자료는 PC에 둔다
+
+> 2026-11-02 · 사용자 결정 · #350 후속
+
+커밋하지 않은 실험 원자료가 628개 파일, 약 191MB까지 늘어 전부 올리면 저장소와 PR이 너무 커진다. 어떤 실험을 했고 어떤 결과가 나왔는지는 `data/field/experiments/index.csv`와 사람이 읽는 `results-summary.csv`로 저장소에 남긴다. 아직 올리지 않은 원자료는 만든 PC의 실험 폴더에 두며, 요약의 `원자료` 열이 위치를 구분한다. 이미 저장소에 있는 원자료는 지우지 않는다. PC에만 있는 원자료는 그 PC가 고장 나면 복구할 수 없다. 요약은 정본 문서 수를 늘리지 않도록(`tests/test_reproducibility.py::test_no_fifth_doc`) Markdown이 아닌 CSV로 둔다.
+
+번호 정리 — 재웅 PC에서 작성한 Sportage 차량 진단은 가연의 `EXP-20261030-03`과 번호가 겹쳐 `EXP-20261030-11`로 옮겼다. 저장소에 있던 기록 줄은 바꾸지 않았고, 원자료 폴더 이름과 `EXP-20261030-04`~`09`의 `EXP03` 표기는 과거 번호로 남겼다.
+
+강제자 없음 — 사유: 원자료를 올릴지는 크기와 필요를 보고 사람이 판단하는 운영 권고다.

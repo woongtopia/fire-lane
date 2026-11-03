@@ -25,6 +25,21 @@ function captureHarness(){
     setExampleSource:value=>{exampleSource=value;},setState:value=>{state=value;}};
 }
 
+// main.js의 import를 대신하되 창 소유권·출동 상태 전달은 호출 기록으로 검사한다.
+function mainUiHarness(){
+  const calls={created:0,destroyed:0,modes:[],situations:[],scopes:[]};
+  let dispatch;
+  const photoWindow={destroy(){calls.destroyed++;}};
+  return {calls,photoWindow,clickDispatch(){assert.equal(typeof dispatch,"function");dispatch();},
+    globals:{
+      createPhotoWindow(){calls.created++;return photoWindow;},
+      setDispatchHandler(handler){dispatch=handler;},
+      setDispatchMode(active){calls.modes.push(active);},
+      setDispatchSituation(state){calls.situations.push(state);},
+      setDispatchScope(center){calls.scopes.push(center ? [...center] : null);},
+    }};
+}
+
 test("새로고침한 simulation 사진창은 도로색을 회색으로 유지하며 저장된 분석 근거를 찾는다",async t=>{
   const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
   const vehicle={id:ANALYSIS_DEFAULTS.vehicleProfileId,input_width_m:2.5};
@@ -48,24 +63,11 @@ test("새로고침한 simulation 사진창은 도로색을 회색으로 유지�
   await new Promise(resolve=>setImmediate(resolve));
   // /photos에서 다시 읽은 사진에는 이 탭의 작업·촬영 회차 결과가 없다.
   const photo={shared:true,dataset:"simulation",photoId:"saved-photo",roadId:"r1",analysis:null};
+  assert.equal(support.photoWindow,ui.photoWindow,"저장 근거 조회와 별도 사진창 연결을 함께 유지한다");
   assert.equal(store.get(photo.roadId).road,null);
   assert.deepEqual(sharedResultTarget(photo,support.getPublishedResultId(photo.roadId)),{resultId:"saved-result"});
   assert.equal(store.get(photo.roadId).road,null,"근거를 찾은 뒤에도 전체 최신색을 경로에 쓰지 않는다");
 });
-// main.js의 import를 대신하되 창 소유권·출동 상태 전달은 호출 기록으로 검사한다.
-function mainUiHarness(){
-  const calls={created:0,destroyed:0,modes:[],situations:[],scopes:[]};
-  let dispatch;
-  const photoWindow={destroy(){calls.destroyed++;}};
-  return {calls,photoWindow,clickDispatch(){assert.equal(typeof dispatch,"function");dispatch();},
-    globals:{
-      createPhotoWindow(){calls.created++;return photoWindow;},
-      setDispatchHandler(handler){dispatch=handler;},
-      setDispatchMode(active){calls.modes.push(active);},
-      setDispatchSituation(state){calls.situations.push(state);},
-      setDispatchScope(center){calls.scopes.push(center ? [...center] : null);},
-    }};
-}
 
 test("완료 사진을 게시 결과와 함께 적용하고 도착지 변경·종료 뒤 늦은 조회는 버린다",async t=>{
   const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");

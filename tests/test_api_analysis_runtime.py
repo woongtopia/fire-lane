@@ -156,6 +156,21 @@ def test_missing_dacup_runtime_fails_before_any_model_without_segformer_fallback
     assert workers.received == [] and workers.calls == []
 
 
+@pytest.mark.parametrize(("exit_code", "reason"), [(3, "dependency_unavailable"), (2, "internal_error")])
+def test_dacup_worker_exit_separates_a_missing_package_from_an_inference_failure(
+        workers, monkeypatch, exit_code, reason):
+    """Files exist but the DaCUP Python lacks a package: 09 §3.5b dependency_unavailable (§396)."""
+    _, _, serve = analysis_runtime._load_pipeline()
+    monkeypatch.setattr(analysis_runtime, "_dacup_ready", lambda _module: True)
+    monkeypatch.setattr(serve, "run_worker", lambda *_args, **_kwargs: (exit_code, b""))
+
+    with pytest.raises(analysis_runtime.AnalysisRuntimeError) as error:
+        analysis_runtime.analyze_photo(workers.data, 6.0, with_obstacles=True)
+
+    assert error.value.reason_code == reason
+    assert workers.closed == 1
+
+
 def test_segformer_config_never_runs_dacup(workers, monkeypatch):
     import dacup_photo
 

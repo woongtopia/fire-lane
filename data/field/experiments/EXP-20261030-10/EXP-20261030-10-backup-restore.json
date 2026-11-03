@@ -1,0 +1,9 @@
+{
+  "CommandId": "3bf3f69d-3a94-44bf-834c-de2b9ba70313",
+  "Status": "Success",
+  "ResponseCode": 0,
+  "ExecutionStartDateTime": "2026-10-30T08:09:22.845Z",
+  "ExecutionEndDateTime": "2026-10-30T08:09:24.845Z",
+  "StandardOutputContent": "event=db_backup outcome=succeeded backup_id=firelane-db-backup-20261030T080923Z-806449 bytes=692800 sha256=4c2310563566e6faf8a887c52cc964086f41a238792b3456421b27bf3633b2a0 tables=33 rows=12770 source_stable=true\nevent=db_restore_check outcome=verified backup_id=firelane-db-backup-20261030T080923Z-806449 tables=33 rows=12770 mismatches=0 container_removed=true\n{\"backup_dir\": \"/opt/firelane/backups/recovery-20261030-ec2/firelane-db-backup-20261030T080923Z-806449\", \"tables\": 33, \"rows\": 12770, \"alembic_version\": [\"e5f6a7b8c9d0\"], \"restore_outcome\": \"verified\", \"mismatches\": 0, \"temporary_container_removed\": true}\n",
+  "StandardErrorContent": ""
+}

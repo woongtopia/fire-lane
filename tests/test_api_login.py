@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -165,6 +166,28 @@ def test_login_accepts_only_a_small_json_body(send, status):
     response = api().post("/api/v1/session", **send)
     assert response.status_code == status
     assert "set-cookie" not in response.headers
+
+
+def test_login_stops_reading_a_split_body_as_soon_as_it_passes_the_limit():
+    # TestClient는 본문을 한 번에 보내므로 조각 수를 세려고 ASGI로 직접 호출한다.
+    received, sent = 0, []
+
+    async def receive():
+        nonlocal received
+        received += 1
+        return {"type": "http.request", "body": b"x" * 4096, "more_body": received < 256}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST",
+             "scheme": "https", "server": ("testserver", 443), "client": ("testclient", 1),
+             "path": "/api/v1/session", "raw_path": b"/api/v1/session", "query_string": b"", "root_path": "",
+             "headers": [(b"host", b"testserver"), (b"content-type", b"application/json")]}
+    asyncio.run(api().app(scope, receive, send))
+
+    assert sent[0]["status"] == 413
+    assert received == 2  # 첫 조각은 한도와 같고 두 번째 조각에서 넘는다. 나머지 254개는 읽지 않는다.
 
 
 def test_not_logged_in_logout_and_tampered_cookies_are_rejected():

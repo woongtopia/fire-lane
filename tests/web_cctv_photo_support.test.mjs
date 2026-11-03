@@ -1804,10 +1804,14 @@ test(`${mode}: 공유 사진 보기는 공통 버전 검사를 거치고 교체�
     },
     fetchAnalysisRecord:()=>assert.fail("사진 검사가 실패하면 기록을 조회하지 않는다"),
     fetchSegmentation:()=>assert.fail("공통 검사와 렌더러를 우회하지 않는다")});
-  const ui=setup(t,{supportOptions:{sharedApi:rig.api,analysis:true,getPublishedResultId:()=>"cached-result"}});
+  const mounted=[];
+  // 팝업을 막은 브라우저도 같은 viewer의 저장 근거 조회를 쓴다.
+  const photoWindow={mount(dialog){mounted.push(dialog);return false;},close(){}};
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api,analysis:true,photoWindow,getPublishedResultId:()=>"cached-result"}});
   await Promise.all([ui.photos.ready,ui.photos.roadReady]);
   ui.photos.openSite(stored.siteId);await sharedTick();
   ui.photos.openSite(stored.siteId,{photoUrls:[stored.url]});await sharedTick();
+  assert.ok(mounted.includes(ui.find("dialog")),"별도 창 연결과 공통 근거 렌더러를 함께 viewer에 전달한다");
   ui.find(`[data-evidence="${mode}"]`).click();await sharedTick();
   assert.deepEqual(resolved,[[stored.photoId,stored.version,"cached-result"]]);
   assert.match(ui.find(".photo-evidence-caption").textContent,/사진이 변경되었습니다/);

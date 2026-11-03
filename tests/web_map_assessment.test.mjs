@@ -164,25 +164,25 @@ test("같은 중형 API 측정으로 보유 차종을 바꾸면 지도색·실�
     },schedule:()=>1,cancel(){}});
   await photos.start();t.after(()=>photos.stop());
   const ui=await setup(t,{photoStore:photos,wideWidth:2410,detour:true});
-  assert.equal(ui.current().demo_effective_verdict,"unknown","simulation 전체 게시값은 촬영 회차 밖의 지도색에 쓰지 않는다");
+  assert.equal(ui.current().demo_effective_verdict,"unknown","촬영 회차가 없으면 simulation 전체 게시색을 지도에 쓰지 않는다");
   assert.equal(ui.current().demo_corrected_width_m,null);
-  // 실제 저장소에 같은 촬영 회차의 사진·작업·게시 결과 근거를 연결한 뒤 차량 비교를 검사한다.
+  assert.equal(photos.getPublishedResultId("road"),"synthetic-analysis","저장 근거 조회는 회차 밖 지도색과 분리한다");
+  // 실제 촬영 패널과 같은 순서로 이번 회차의 사진·작업·게시 결과 연결을 준비한다.
   const scope={contextId:"synthetic-context",requestId:"synthetic-capture",dataset:"simulation",
     vehicleProfileId:profile.id,configId:ANALYSIS_DEFAULTS.configId};
-  const entries=statuses.map(status=>{
-    const roadId=status.road_segment_id,photoId=roadId==="road" ? photo.id : "detour-photo";
-    const cameraId=`camera-${roadId}`,jobId=`job-${roadId}`;
+  assert.equal(photos.setCaptureScope(scope),true);
+  assert.equal(photos.setCaptureEvidence({...scope,version:1,entries:statuses.map(status=>{
+    const roadId=status.road_segment_id,photoId=roadId==="road" ? photo.id : "detour-photo",jobId=`job-${roadId}`,cameraId=`camera-${roadId}`;
     return {verified:true,
       item:{camera_id:cameraId,road_segment_id:roadId,analysis_status:"succeeded",
         photo_id:photoId,job_id:jobId,analysis_result_id:status.analysis_result_id},
-      photo:{photoId,siteId:cameraId,roadId,version:1,dataset:scope.dataset},
-      analysis:{job_id:jobId,photo_id:photoId,status:"succeeded",result:{
-        analysis_result_id:status.analysis_result_id,publication_status:"published",road_segment_id:roadId,
-        vehicle_profile_id:profile.id,config_id:scope.configId}}};
-  });
-  photos.setCaptureScope(scope);
-  photos.setCaptureEvidence({contextId:scope.contextId,requestId:scope.requestId,version:1,entries});
+      photo:{photoId,siteId:cameraId,roadId,version:1,dataset:"simulation",label:"이번 합성 촬영"},
+      analysis:{job_id:jobId,photo_id:photoId,status:"succeeded",result:{analysis_result_id:status.analysis_result_id,
+        publication_status:"published",road_segment_id:roadId,vehicle_profile_id:profile.id,config_id:scope.configId}}};
+  })}),true);
+  assert.equal(ui.current().demo_effective_verdict,"unknown","현재 사진 근거만으로 이전 도로 게시값을 재사용하지 않는다");
   await photos.refreshShared();await flush();
+  assert.equal(ui.current().demo_capture_request_id,scope.requestId);
   assert.equal(ui.current().demo_capture_context_id,scope.contextId);
   assert.equal(ui.current().demo_photo_id,photo.id);
   const before=structuredClone(photos.get("road")),requestCount=calls.length;

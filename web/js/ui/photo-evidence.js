@@ -164,8 +164,6 @@ export async function renderSharedPhotoEvidence({photo,sourceUrl,mode,publishedR
     mode==="dacup" ? read("obstacles") : null]);
   const missing=preview.missing || measurement?.missing;
   if(missing) return {url:null,caption:missing};
-  // SegFormer 기록은 있는데 DaCUP 마스크만 없으면 SegFormer만 쓴 설정의 결과다.
-  if(obstacles?.missing) return {url:null,caption:SHARED_DACUP_MISSING};
   const d=decodeSegmentationPreview(preview.record), hash=await sha256Hex(bytes);
   if(d.source.sha256!==hash){
     const item=photo.captureItem;
@@ -173,6 +171,8 @@ export async function renderSharedPhotoEvidence({photo,sourceUrl,mode,publishedR
       ? `이전 분석 재사용 · 분석 원본 사진 ${item.analysis_photo_id}의 결과라 이 사진 위에는 그리지 않습니다.`
       : `재분석 필요 · 결과 ${target.resultId}는 다른 사진(원본 해시 불일치)의 분석이라 겹쳐 그리지 않습니다.`};
   }
+  // 이 사진의 SegFormer 기록은 있는데 DaCUP 마스크만 없으면 SegFormer만 쓴 설정의 결과다.
+  if(obstacles?.missing) return {url:null,caption:SHARED_DACUP_MISSING};
   let o=null;
   if(measurement){
     o=measurement.record;

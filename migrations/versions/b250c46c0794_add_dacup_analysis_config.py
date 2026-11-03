@@ -1,4 +1,4 @@
-"""SegFormer + DaCUP 분석 설정을 새 config_id로 더하고 그 장애물 마스크를 보존한다(DECISIONS §388).
+"""SegFormer + DaCUP 분석 설정을 새 config_id로 더하고 그 장애물 마스크를 보존한다(DECISIONS §396).
 
 Revision ID: b250c46c0794
 Revises: 209d16c24e17

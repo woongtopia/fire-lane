@@ -3,7 +3,7 @@
    · {mode:"shared",auth:"login"}(팀 사이트 로그인 세션, DECISIONS §399). */
 import {createCctvPhotoApi} from "./cctv-photo-api.js";
 import {createLocalCctvPhotoApi} from "./cctv-photo-local.js";
-import {apiFetch,readSession,readLoginAccount,useLoginAccount} from "../api-client.js";
+import {apiFetch,clearSession,readSession,readLoginAccount,useLoginAccount} from "../api-client.js";
 import {S} from "../state.js";
 
 export function createCctvPhotoAccess({
@@ -34,8 +34,8 @@ export function createCctvPhotoAccess({
           dataset=settings.dataset ?? null;
           if(dataset!==null && (login || !["real","simulation"].includes(dataset)))throw new Error("사진 데이터셋 응답이 올바르지 않습니다.");
         }
-        // 첫 사진 요청 전에 로그인 계정과 허용 데이터셋을 확인한다. 미로그인은 요청이 401로 드러난다.
-        if(login){account=await readLoginAccount({fetchImpl,signal:controller.signal});if(account)useLoginAccount(account,storage);}
+        // 첫 사진 요청 전에 로그인 계정과 허용 데이터셋을 확인한다. 미로그인이면 탭에 남은 옛 토큰을 지워 요청을 막는다.
+        if(login){account=await readLoginAccount({fetchImpl,signal:controller.signal});if(account)useLoginAccount(account,storage);else clearSession(storage);}
       }finally{cancel(timer);if(modeController===controller)modeController=null;}
       if(destroyed)throw new DOMException("취소됨","AbortError");
       const api=mode==="local" ? createLocal() : createShared({serverSession,dataset});

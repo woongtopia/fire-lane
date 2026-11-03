@@ -1,0 +1,9 @@
+{
+  "CommandId": "8cefb0ae-b607-4461-923b-7c41731528e7",
+  "Status": "Failed",
+  "ResponseCode": 1,
+  "ExecutionStartDateTime": "2026-10-30T08:18:59.369Z",
+  "ExecutionEndDateTime": "2026-10-30T08:19:16.369Z",
+  "StandardOutputContent": "event=recovery_migration outcome=passed\nSUMMARY passed=924 failed=0\nevent=db_backup outcome=succeeded backup_id=firelane-db-backup-20261030T081908Z-d81b78 bytes=713849 sha256=e5ba265c28916a996ac7aa83d0000e74a69c30f4eb09e2f04f2a2e467c1e7f11 tables=37 rows=12770 source_stable=true\nevent=db_restore_check outcome=mismatch backup_id=firelane-db-backup-20261030T081908Z-d81b78 tables=37 rows=12770 mismatches=8 container_removed=true\nevent=recovery_baseline outcome=failed original_service_recovered=true\n",
+  "StandardErrorContent": "Traceback (most recent call last):\n  File \"<stdin>\", line 126, in <module>\nAssertionError\nfailed to run commands: exit status 1"
+}
