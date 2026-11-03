@@ -40,8 +40,15 @@ export function createCctvPhotoAccess({
         if(login){account=await readLoginAccount({fetchImpl,signal:controller.signal});if(account)useLoginAccount(account,storage);else clearSession(storage);}
         if(isPublic){
           const previous=readSession(storage);
-          clearSession(storage);
-          publicAccess=await readPublicAccess({fetchImpl,signal:controller.signal});
+          // 공개 데이터셋 선택은 일시적인 연결 실패를 지나도 유지하고 개인 인증만 지운다.
+          if(!previous?.public)clearSession(storage);
+          try{
+            publicAccess=await readPublicAccess({fetchImpl,signal:controller.signal});
+          }catch(error){
+            // HTTP 실패와 달리 클라이언트가 공개 선언 형식을 거절한 경우에는 설정을 폐기한다.
+            if(error.code==="unexpected_response" && error.status===0)clearSession(storage);
+            throw error;
+          }
           usePublicAccess(publicAccess,storage,previous?.public ? previous.dataset : undefined);
         }
       }finally{cancel(timer);if(modeController===controller)modeController=null;}

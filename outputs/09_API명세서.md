@@ -32,6 +32,8 @@
 
 공개 모드의 인증 헤더 없는 `GET /session`은 200과 `{actor_id:"public-demo", role:"reviewer", datasets:["real","simulation"], expires_at:null, access_mode:"public"}`을 반환한다. 이는 접속 방식 안내이며 `Set-Cookie`나 로그인 세션을 만들지 않는다. `POST /session`은 계정·세션을 만들지 않고 403 `forbidden`이며, `DELETE /session`은 기존 세션·쿠키를 정리하는 204다. 세 경로도 명시적 Authorization 오류를 공개 모드로 대신 승인하지 않는다. EC2 화면은 `/api/photo-mode`의 `{mode:"shared", auth:"public"}`으로 이 방식을 확인하고 `/login.html`은 `/`로 302 이동한다.
 
+공개 모드에서도 유효한 Bearer를 명시한 `GET /session`은 검증한 토큰의 `{actor_id, role, datasets, expires_at}`을 반환한다. 만료 시각은 토큰의 실제 값이며 공용 `access_mode:"public"`을 붙이지 않는다. 이 조회도 쿠키·로그인 세션을 만들지 않는다. GIS의 공개 데이터셋 선택은 연결 실패·재시도 동안 유지하며, 이전 개인 토큰·로그인 정보는 공개 연결 전에 지운다.
+
 아래 팀 로그인 세션 표와 동작은 보호 모드에 해당한다.
 
 운영자가 발급·회수하는 주체별 Bearer 토큰을 초기 연결안으로 사용한다. 회원가입 화면을 만들 필요는 없지만 토큰의 소유 주체·만료·권한은 확인해야 한다. 토큰을 프런트엔드 번들·저장소·로그에 넣지 않는다. 클라이언트의 actor_id 입력을 신뢰하지 않고 인증 결과에서 저장한다. 구체적인 토큰 발급 도구·만료 기간은 배포 전에 정한다.

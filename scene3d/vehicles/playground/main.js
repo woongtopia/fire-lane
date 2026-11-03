@@ -1014,7 +1014,7 @@ async function initialize() {
           const analysisOpener=$('open-analysis'),analysisTitle=$('analysis-title'),apiNote=$('analysis-api-note');
           if(analysisOpener)analysisOpener.textContent='촬영 사진 등록·분석';
           if(analysisTitle)analysisTitle.textContent='촬영 사진 등록·분석';
-          if(apiNote)apiNote.textContent='현재 화면의 /api/v1로 등록합니다. 사진 등록·분석 요청을 누르면 로그인한 계정으로 PNG와 촬영 조건을 서버에 저장합니다. 로그인이 만료되면 다시 로그인한 뒤 같은 요청을 재시도하세요.';
+          if(apiNote)apiNote.textContent='현재 화면의 /api/v1로 등록합니다. 사진 등록·분석 요청을 누르면 PNG와 촬영 조건을 서버에 저장합니다. 공개 시연에서는 다른 접속자와 같은 자료를 사용합니다. 연결이 끊기면 서버 상태를 확인한 뒤 같은 요청을 재시도하세요.';
           return;
         }
         const target=await readCaptureAvailability(undefined,{requireRoadMask:true,requireDirectionNames:true});

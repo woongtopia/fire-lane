@@ -197,3 +197,45 @@ test("공개 모드의 잘못된 access_mode는 기존 설정도 지우고 사�
     assert.equal(readSession(storage),null);
   }
 });
+
+test("공개 real 선택은 연결 실패와 재시도 뒤 첫 사진·폭 요청에서도 유지한다",async t=>{
+  const storage=memoryStorage(),calls=[];
+  storage.setItem(SESSION_KEY,JSON.stringify({public:true,dataset:"real"}));
+  let sessions=0;
+  const fetchImpl=async(path,init)=>{
+    calls.push({path,...init});
+    if(path==="/api/photo-mode")return Response.json({mode:"shared",auth:"public"});
+    if(path==="/api/v1/session")return ++sessions===1
+      ? new Response(null,{status:503}) : Response.json(PUBLIC_ACCESS);
+    return Response.json({items:[],next_cursor:null});
+  };
+  const request=(path,options)=>apiFetch(path,{...options,fetchImpl});
+  const access=createCctvPhotoAccess({storage,fetchImpl,request,
+    createShared:options=>createCctvPhotoApi({...options,request})});
+  t.after(()=>access.destroy());
+  await assert.rejects(access.list("camera-a"),error=>error.status===503);
+  assert.deepEqual(readSession(storage),{public:true,dataset:"real"});
+  assert.ok(calls.every(call=>["/api/photo-mode","/api/v1/session"].includes(call.path)),"연결 실패 뒤 기능 API를 요청하지 않는다");
+  assert.deepEqual(await access.list("camera-a"),[]);
+  assert.equal((await access.connection()).dataset,"real");
+  await access.readWidths("/roads/status");
+  const dataCalls=calls.filter(call=>call.path.startsWith("/api/v1/") && call.path!=="/api/v1/session");
+  assert.deepEqual(dataCalls.map(call=>call.headers["X-Dataset-Id"]),["real","real"]);
+  assert.ok(dataCalls.every(call=>call.credentials==="omit" && call.headers.Authorization===undefined));
+});
+
+test("공개 연결이 실패해도 이전 개인 인증은 지우고 재시도에서 승계하지 않는다",async t=>{
+  for(const old of [{token:"synthetic-old-token",dataset:"real"},{login:true,dataset:"real"}]){
+    const storage=memoryStorage();storage.setItem(SESSION_KEY,JSON.stringify(old));let sessions=0;
+    const access=createCctvPhotoAccess({storage,fetchImpl:async path=>{
+      if(path==="/api/photo-mode")return Response.json({mode:"shared",auth:"public"});
+      assert.equal(readSession(storage),null,"세션 응답을 기다리기 전에 개인 인증을 지운다");
+      return ++sessions===1 ? new Response(null,{status:503}) : Response.json(PUBLIC_ACCESS);
+    },createShared:fakeApi});
+    t.after(()=>access.destroy());
+    await assert.rejects(access.connection(),error=>error.status===503);
+    assert.equal(readSession(storage),null);
+    assert.equal((await access.connection()).dataset,"simulation");
+    assert.deepEqual(readSession(storage),{public:true,dataset:"simulation"});
+  }
+});

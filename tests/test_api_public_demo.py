@@ -119,6 +119,23 @@ def test_explicit_bearer_preserves_role_dataset_and_worker_permissions():
         assert client.get("/api/v1/session", headers=duplicated).status_code == 401
 
 
+@pytest.mark.parametrize("role", ["viewer", "operator", "reviewer", "worker"])
+def test_public_session_reports_explicit_token_identity_and_expiry(role):
+    app = public_app(token_registry=registry(), login_sessions=NoNewSessions())
+    with TestClient(app, base_url="https://testserver") as client:
+        client.cookies.set(SESSION_COOKIE, "a" * 43)
+        response = client.get("/api/v1/session", headers={
+            "Authorization": f"Bearer synthetic-{role}",
+        })
+        assert response.status_code == 200
+        assert response.json() == {
+            "actor_id": f"actor-{role}", "role": role,
+            "datasets": ["real"], "expires_at": "2099-01-01T00:00:00Z",
+        }
+        assert "set-cookie" not in response.headers
+        assert app.state.login_sessions._items == {}
+
+
 @pytest.mark.parametrize("value", [None, "true", "false", 0, 1])
 def test_public_mode_requires_an_explicit_boolean(value):
     with pytest.raises(ValueError, match="public_demo"):

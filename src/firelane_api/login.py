@@ -14,7 +14,8 @@
 X-Dataset-Id·Idempotency-Key 같은 사용자 정의 헤더(CORS 사전 확인 필요, 이 API는 CORS를
 열지 않음)로 막는다. 로그인 요청은 application/json만 받는다.
 
-공개 시연에서는 GET이 세션 생성 없이 공용 접근 정보를 반환하고 POST는 403으로 거절한다.
+공개 시연에서는 인증 헤더 없는 GET이 세션 생성 없이 공용 접근 정보를 반환한다.
+명시 Bearer의 GET은 검증한 토큰의 계정·권한·만료를 반환하고 POST는 403으로 거절한다.
 DELETE는 기존 쿠키만 정리한다. public-demo 주체는 로그인 세션 표에 저장하지 않는다.
 
 IN    로그인 아이디·비밀번호(JSON), 세션 쿠키
@@ -38,7 +39,6 @@ from starlette.responses import JSONResponse, Response
 from contracts.api_v1 import API_PREFIX
 from firelane_api import audit
 from firelane_api.auth import (
-    PUBLIC_DEMO_PRINCIPAL,
     SESSION_COOKIE,
     Principal,
     request_principal,
@@ -163,8 +163,9 @@ def session_router() -> APIRouter:
     @router.get("/session")
     def current(request: Request) -> JSONResponse:
         if request.app.state.public_demo:
-            request_principal(request)
-            principal = PUBLIC_DEMO_PRINCIPAL
+            principal = request_principal(request)
+            if "authorization" in request.headers:
+                return JSONResponse(_account(principal, principal.expires_at))
             return JSONResponse({"actor_id": principal.actor_id, "role": principal.role,
                                  "datasets": sorted(principal.datasets), "expires_at": None,
                                  "access_mode": "public"})
