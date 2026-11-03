@@ -183,7 +183,9 @@ def verify_service(config, runner=None):
     """Check existing probes and auth boundaries without copying credentials.
 
     The API container reads its already mounted DB/storage/model configuration.
-    Public 401s prove authentication is preserved, not authenticated page content.
+    Protected releases retain their 401 boundary. The explicit public-demo
+    container setting requires usable anonymous pages/API, without visitor sessions.
+    Reading the running setting also verifies an old protected release on rollback.
     """
     runner = run_command if runner is None else runner
     deadline = time.monotonic() + SERVICE_CHECK_SECONDS
@@ -226,15 +228,57 @@ def verify_service(config, runner=None):
         "os.environ['FIRELANE_MODEL_HEALTH_CHECK'],'--model-dir',os.environ['FIRE_LANE_SEGFORMER_MODEL']]);"
         "status,health=HealthService({'db':postgres_probe(factory),"
         "'storage':storage.store.check_bucket,'model':model}).check();"
+        "health['dependencies']['_public_demo']=os.environ.get('FIRE_LANE_API_PUBLIC_DEMO','false');"
         "print(json.dumps(health['dependencies'],sort_keys=True))"
     )
     dependencies = json.loads(runner(["docker", "exec", containers["api"], "python", "-c", probe],
                                      timeout=remaining(SERVICE_PROBE_SECONDS)))
     if any(dependencies.get(name) != "ready" for name in ("api", "db", "storage", "model")):
         raise DeployError("required_dependencies_not_ready")
+    public_mode = dependencies.get("_public_demo", "false")
+    if public_mode not in ("true", "false"):
+        raise DeployError("invalid_public_demo_setting")
     # worker=unknown is the existing deployment's documented state, not ready.
     runner(["docker", "exec", containers["edge"], "nginx", "-t"],
            timeout=remaining(SERVICE_COMMAND_SECONDS))
+    if public_mode == "true":
+        def get(path, *, headers=None, status=200, as_json=True):
+            request = urllib.request.Request("https://" + host + path, headers=headers or {})
+            try:
+                response = urllib.request.urlopen(request, timeout=remaining(SERVICE_HTTP_SECONDS))
+            except urllib.error.HTTPError as error:
+                response = error
+            with response:
+                if response.status != status or response.headers.get("Set-Cookie"):
+                    raise DeployError("public_demo_boundary_changed")
+                if as_json:
+                    return json.load(response)
+                if not response.headers.get("Content-Type", "").startswith("text/html"):
+                    raise DeployError("unexpected_public_page")
+                if b'id="login-form"' in response.read(1024 * 1024):
+                    raise DeployError("unexpected_public_login_form")
+            remaining(SERVICE_CHECK_SECONDS)
+
+        mode = get("/api/photo-mode")
+        if mode != {"mode": "shared", "auth": "public"}:
+            raise DeployError("unexpected_public_photo_mode")
+        access = get("/api/v1/session")
+        if (access.get("access_mode") != "public" or access.get("actor_id") != "public-demo"
+                or access.get("role") != "reviewer" or access.get("expires_at") is not None
+                or access.get("datasets") != ["real", "simulation"]):
+            raise DeployError("unexpected_public_access")
+        for dataset in ("real", "simulation"):
+            catalog = get("/api/v1/catalog", headers={"X-Dataset-Id": dataset})
+            if catalog.get("dataset_id") != dataset:
+                raise DeployError("unexpected_public_catalog")
+        for path in ("/", "/scene3d/integrated/", "/api-check.html"):
+            get(path, as_json=False)
+        rejected = get("/api/v1/catalog", headers={"X-Dataset-Id": "simulation",
+                       "Authorization": "Bearer deployment-invalid-token"}, status=401)
+        if rejected.get("error", {}).get("code") != "authentication_required":
+            raise DeployError("unexpected_api_auth_response")
+        remaining(SERVICE_CHECK_SECONDS)
+        return
     urls = ["http://127.0.0.1:8001/api/v1/health", *("https://" + host + path for path in
                                                               ("/", "/scene3d/integrated/", "/api-check.html"))]
     for index, url in enumerate(urls):

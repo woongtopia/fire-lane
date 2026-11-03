@@ -2,6 +2,8 @@
 
 `dev` push의 `contract`가 성공하면 `.github/workflows/ec2-dev.yml`이 그 커밋을 기존 팀 시험 EC2에 배포한다. `main` 발표 배포와 GitHub Pages는 기존 절차를 유지한다. 구현·원격 설정·dev 반영·실제 첫 배포는 [이슈 #365](https://github.com/woongtopia/fire-lane/issues/365)의 근거로 구분한다. 현재 변경에는 기존 EC2 팀 화면의 HTTPS·인증 구성과 커밋 패키저를 재사용하기 위한 선행 파일, dev에 없던 3D 공통 API 촬영 분기가 포함된다. 최신 dev의 시나리오 저장·복원을 보존하며 3D 담당의 지정 승인을 거쳐 반영한다.
 
+현재 실제 배포 기준은 2026-11-03의 dev `6c1f0770`·DB `b250c46c0794`다. 팀원 4명의 로그인 연결을 확인했고 멘토 계정은 제거했다. 이번 [#402](https://github.com/woongtopia/fire-lane/issues/402)의 공개 시연 설정은 아직 dev 병합·EC2 배포 전이다. 아래 검증은 릴리스의 공개 설정에 맞춰 접근 결과를 대조한다.
+
 ## 흐름과 보호 조건
 
 1. 같은 저장소·`dev` push·`contract.yml` 성공 기록을 확인한다. 수동 실행도 현재 dev의 성공한 검사만 선택한다.
@@ -10,7 +12,7 @@
 4. GitHub OIDC로 기존 계정의 임시 권한을 받고 기존 비공개 S3 `deploy/dev/<sha>/<run-attempt>/`에 암호화한 파일만 잠시 둔다. EC2는 자신의 기존 역할로 받는다. 계정·버킷 소유자를 확인하며 장기 AWS 키·GitHub 토큰을 서버에 전달하지 않는다.
 5. 기존 Compose 프로젝트의 `api`·`edge`만 `--no-deps --no-build`로 교체한다. API 이미지 입력이 바뀌면 먼저 해당 SHA 이미지로 빌드한다. DB·인증서 볼륨, 모델, 기존 `.env`·`.secrets`는 보존한다.
 6. 마이그레이션 파일·`alembic.ini`가 달라지면 **서비스 교체 전에 중단**한다. `MASTER §12-8`에 따라 백업·격리 복원 대조 → 수동 마이그레이션·기존 자료 보존 대조·권한 검사 → 해당 구조를 쓰는 기준 릴리스의 실제 실행·상태 확인 → 확인한 릴리스·이미지의 state 기록 → 최신 dev 자동 배포 순서로 진행한다. 무인 DB 변경은 지원하지 않는다.
-7. 기존 컨테이너 안에서 운영 `HealthService`·DB·S3·모델 probe를 재사용한다. API·DB·저장·모델은 ready여야 하며 기존 worker=unknown은 별도로 유지한다. API와 세 HTTPS 화면의 무인증 401, nginx 설정을 확인한다. 자동 검사에 쓸 원문 토큰·웹 비밀번호를 복사하지 않는다. 사용자 로그인 후 실제 화면·WebGL·사진 분석은 별도 검수다.
+7. 기존 컨테이너 안에서 운영 `HealthService`·DB·S3·모델 probe를 재사용한다. API·DB·저장·모델은 ready여야 하며 기존 worker=unknown은 별도로 유지한다. 공개 시연 릴리스는 nginx 설정, 세 HTTPS 화면의 무인증 200, 공개 모드·세션 메타데이터와 실제 API 조회 성공, 명시적인 잘못된 Bearer의 401을 확인한다. 공개 설정이 없는 보호 릴리스는 기존 무인증 401을 확인한다. 자동 검사에 쓸 원문 토큰·웹 비밀번호를 복사하지 않는다. 실제 브라우저·WebGL·사진 분석·경로 전체 실행은 별도 검수다.
 8. 교체나 검증이 실패하면 이전 이미지·화면으로 복구하고 실행을 실패로 남긴다. 시간 초과·중단 시 독립 실행한 CLI와 하위 Compose 프로세스 묶음을 먼저 종료하고 회수한다. 정리가 5초 안에 끝나지 않으면 `command_cleanup_failed_manual_recovery_required`로 중단하여 복구 명령이 기존 작업과 겹치지 않게 한다. 복구 자체도 실패하면 `rollback_failed_manual_recovery_required`로 알린다. 기존 DB 구조를 자동 변경하지 않으므로 코드 복구와 DB 복원을 혼동하지 않는다.
 
 복구 전에 SSM이 종료되지 않도록 전송·빌드·확인·교체·복구의 대기를 함께 제한한다. 프로세스 정리 여유 60초를 포함한 구성별 최악 대기 합은 1,440초이고 SSM은 1,560초다. 상태 확인은 전체 60초 제한을 공유하며 최대 3회, 빌드는 최대 600초다. 시간 합과 SSM·Actions 상한의 여유는 회귀 검사에서 함께 대조한다.
@@ -54,6 +56,8 @@ IAM 신뢰 조건은 저장소의 실제 OIDC 형식과 일치해야 한다. `gh
 GitHub Actions는 매번 정확한 커밋의 서버 배포 도구를 전달하고 해시를 확인한다. 고정 fetch helper의 변경은 인프라 담당이 같은 경로에 별도 설치한다. 실제 첫 성공 전에는 자동 배포가 완료됐다고 기록하지 않는다.
 
 ## 비용과 보관
+
+공개 시연은 2026년 12월 11일까지 제공한 뒤 종료할 계획이다(DECISIONS §402). 공개 설정이 서버·S3·디스크의 자동 종료나 비용 0을 보장하지 않는다. 종료 예약·자원 정리·보관 여부는 별도 운영 작업이며 이번 코드에는 자동 종료를 추가하지 않는다.
 
 새 EC2·S3 버킷·ECR·CodeBuild·CodePipeline은 만들지 않는다. EC2의 SSM Run Command와 IAM/OIDC 자체는 추가 이용료가 없다([AWS SSM](https://docs.aws.amazon.com/systems-manager/latest/userguide/run-command.html), [AWS IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html)). 기존 EC2·디스크·S3 사용량은 기존 요금 기준이며 임시 객체의 요청·보관 비용은 발생할 수 있다. 전송 객체와 서버의 전송 임시 폴더는 완료·실패 후 정리한다. S3 버전 관리가 켜지면 삭제 뒤 버전 보관 비용을 별도 확인한다.
 

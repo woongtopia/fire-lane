@@ -14,6 +14,10 @@
 X-Dataset-Id·Idempotency-Key 같은 사용자 정의 헤더(CORS 사전 확인 필요, 이 API는 CORS를
 열지 않음)로 막는다. 로그인 요청은 application/json만 받는다.
 
+공개 시연에서는 인증 헤더 없는 GET이 세션 생성 없이 공용 접근 정보를 반환한다.
+명시 Bearer의 GET은 검증한 토큰의 계정·권한·만료를 반환하고 POST는 403으로 거절한다.
+DELETE는 기존 쿠키만 정리한다. public-demo 주체는 로그인 세션 표에 저장하지 않는다.
+
 IN    로그인 아이디·비밀번호(JSON), 세션 쿠키
 OUT   계정 정보 JSON, Set-Cookie, 감사 사건 api_login·api_logout
 PARAM SESSION_TTL(로그인 유지 상한), MAX_SESSIONS(동시 세션 상한), MAX_LOGIN_BODY_BYTES
@@ -37,6 +41,7 @@ from firelane_api import audit
 from firelane_api.auth import (
     SESSION_COOKIE,
     Principal,
+    request_principal,
     session_id_of,
     session_principal,
 )
@@ -131,6 +136,9 @@ def session_router() -> APIRouter:
 
     @router.post("/session")
     async def login(request: Request) -> JSONResponse:
+        if request.app.state.public_demo:
+            request_principal(request)
+            raise ApiError("forbidden", "공개 시연에서는 개인 로그인을 사용하지 않습니다.")
         login_id, password = await _login_input(request)
         provider = request.app.state.token_registry
         if not callable(getattr(provider, "login", None)):
@@ -154,11 +162,20 @@ def session_router() -> APIRouter:
 
     @router.get("/session")
     def current(request: Request) -> JSONResponse:
+        if request.app.state.public_demo:
+            principal = request_principal(request)
+            if "authorization" in request.headers:
+                return JSONResponse(_account(principal, principal.expires_at))
+            return JSONResponse({"actor_id": principal.actor_id, "role": principal.role,
+                                 "datasets": sorted(principal.datasets), "expires_at": None,
+                                 "access_mode": "public"})
         principal, expires_at = session_principal(request)
         return JSONResponse(_account(principal, expires_at))
 
     @router.delete("/session")
     def logout(request: Request) -> Response:
+        if request.app.state.public_demo:
+            request_principal(request)
         session_id = session_id_of(request)
         if session_id is not None:
             request.app.state.login_sessions.delete(session_id)

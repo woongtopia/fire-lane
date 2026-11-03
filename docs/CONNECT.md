@@ -18,14 +18,16 @@
 | 공통 API 직접 호출(로컬) | `http://127.0.0.1:8001` | Compose `api`. `python -m firelane_api`로 직접 띄워도 같은 포트 |
 | PostgreSQL(로컬) | `127.0.0.1:15432` | Compose `db`. 계정·권한은 [API 실행 안내](../infra/api/README.md#공통-api를-로컬-docker에서-실행) |
 | 로컬 사진 분석·3D 촬영 저장 | `http://127.0.0.1:8000` 기본, 시연은 `--scene3d 8011` | `tools/serve.py`. `/api/local-segmentation`·`/api/road-widths`는 같은 PC용 개발 경로이며 공통 API가 아니다. 촬영 저장은 nginx `/api/scene3d/`가 여기로 넘긴다 |
-| 공통 API(팀 HTTPS) | `https://<재웅이 전달한 이름>/api/v1` | 2026-10-26에 추가한 HTTPS 연결 방식을 아래 신규 팀 서버에서도 이어 사용한다. 헤더는 §2와 같다(`Authorization: Bearer <본인 토큰>`, `X-Dataset-Id`). 주소·공인 IP·SSH 키는 저장소·채팅에 붙이지 않는다. 발급·갱신은 [API 안내의 HTTPS 절](../infra/api/README.md#팀원-https-api-주소ec2), 결정은 DECISIONS §368 |
-| 팀 EC2(HTTPS) | Git 제외 `.secrets/ec2-team-site.json`의 주소 | 2026-10-27 신규 EC2 복구·배포. GIS `/`·3D `/scene3d/integrated/`·API 점검 `/api-check.html`은 팀 화면 로그인, `/api/v1`은 개인 Bearer 인증을 쓴다. 2026-10-30 코드(서버 미반영)부터는 `/login.html`의 팀 로그인 한 번으로 화면과 `/api/v1`을 함께 쓰고 Bearer도 그대로 받는다(DECISIONS §399). 접속값은 저장소·채팅에 붙이지 않는다. [팀 화면 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면), DECISIONS §398 |
+| 공통 API(팀 HTTPS) | `https://<재웅이 전달한 이름>/api/v1` | 2026-10-26에 추가한 HTTPS 연결 방식을 아래 신규 팀 서버에서도 이어 사용한다. 인증 방식별 헤더는 §2를 따른다. 주소·공인 IP·SSH 키는 저장소·채팅에 붙이지 않는다. 발급·갱신은 [API 안내의 HTTPS 절](../infra/api/README.md#팀원-https-api-주소ec2), 결정은 DECISIONS §368 |
+| 팀 EC2(HTTPS) | Git 제외 `.secrets/ec2-team-site.json`의 주소 | 2026-10-27 신규 EC2 복구·배포. 최초 GIS `/`·3D `/scene3d/integrated/`·API 점검 `/api-check.html`은 팀 화면 로그인, `/api/v1`은 개인 Bearer 인증을 썼다. 11/3 dev `6c1f0770`·DB `b250c46c0794`를 반영해 팀원 4명은 팀 로그인 한 번으로 화면과 `/api/v1`을 함께 쓰며 멘토 계정은 제거했다(DECISIONS §399). 이번 공개 시연 변경은 §2의 별도 미배포 작업이다. 접속값은 저장소·채팅에 붙이지 않는다. [팀 화면 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면), DECISIONS §398 |
 
 공통 API 경로 접두사는 `/api/v1`이다. 화면 코드는 `web/js/api-client.js`의 `apiFetch("/roads/status", {query})`처럼 접두사 없이 부른다.
 
 2026-10-27 최초 조회 당시에는 기존 EC2 주소를 사용할 수 없었다. CloudTrail에서 기존 인스턴스의 2026-10-26 14:25:12 KST 종료·삭제 성공을 확인했고 당시 EC2·기존 EBS·스냅샷은 조회되지 않았다. PC의 `FireLane/backups/ec2-retirement-20261026` 백업은 격리 PostgreSQL 18.6에서 31개 테이블·7,463행의 불일치 0건을 확인했다. 이후 사용자 승인으로 신규 EC2에 DB·기존 S3 객체 4개를 복원하고 `c126797e`의 팀 HTTPS 화면을 배포했다. 화면·API 외부 조회는 확인했지만 최종 장애물 전후 분석·우회와 브라우저 조작·렌더링은 미검증이며 #342 전체 완료로 보지 않는다.
 
 ## 2. 토큰과 헤더
+
+현재 공개 시연 연결안(2026-11-03, DECISIONS §402, [#402](https://github.com/woongtopia/fire-lane/issues/402)): EC2 팀 화면 구성은 `FIRE_LANE_API_PUBLIC_DEMO=true`로 공개 모드를 명시한다. `/api/photo-mode`는 `{mode:"shared", auth:"public"}`이며 GIS·3D는 같은 출처의 `/api/v1`을 로그인·토큰 입력 없이 사용한다. 화면에는 real·simulation 데이터셋 선택만 남기고, 서버는 고정 작성자 `public-demo`의 공통 자료를 사용한다. 방문자별 세션·자료 영역을 만들지 않는다. `GET /session`은 공개 모드 정보를 주며 쿠키·로그인 세션을 만들지 않는다. 명시적 Authorization은 기존 검사를 받고 worker 권한은 공개하지 않는다. 일반 API는 설정하지 않으면 기존 보호 모드다. 상세 계약은 [09 §1.1](../outputs/09_API명세서.md#11-인증과-권한)을 따른다. 아래 개인 토큰·팀 로그인은 보호 모드의 연결과 과거 배포 이력이다. 이번 공개 모드는 아직 dev 병합·서버 배포 전이다.
 
 2026-10-27 팀 화면 배포: 외부 HTTPS에서 팀 로그인 후 GIS·3D·API 점검 화면의 HTTP 200을 확인했다. 화면 로그인과 개인 API Bearer 토큰은 별개이며 GIS·3D의 데이터셋을 `simulation`, 차량을 `vehicle-midsize-pumper-team-v1`로 맞춘다. 기존 팀원 4명의 토큰은 유지하며 멘토는 `simulation` 조회 전용 viewer라 사진 등록·분석 권한이 없다. EC2 3D는 브라우저 촬영 후 기존 공통 API로 등록하고 PC 촬영 저장 API는 사용하지 않는다. 접속 안내는 Git 제외 `.secrets/ec2-team-site.json`, 배포 절차는 [팀 화면 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면)를 따른다. `127.0.0.1`은 다른 사람에게 보낼 공유 주소가 아니다.
 
@@ -48,7 +50,7 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | `reviewer` | operator + 사람의 통행 판단 등록·취소 | 지혜(관제자 판단 화면) |
 | `worker` | 내부 작업 수령·결과 제출(읽기 없음) | 가연의 분석 작업자 |
 
-모든 요청에 붙이는 헤더는 `Authorization: Bearer <토큰>`과 `X-Dataset-Id: real|simulation`이다. POST·PUT에는 `Idempotency-Key`를 붙이고 같은 요청을 다시 보낼 때는 처음 키를 그대로 쓴다. 응답의 `X-Request-Id`로 서버 로그의 같은 `request_id`를 찾는다. 공통 오류는 `{error: {code, message, fields, request_id}}` 형식이며 코드와 HTTP 상태는 `src/contracts/api_v1.py`의 `ERROR_STATUS`를 따른다.
+기능 요청에는 `X-Dataset-Id: real|simulation`을 붙인다. 보호 모드의 직접 호출에는 `Authorization: Bearer <토큰>`이 필요하며, 팀 로그인은 같은 출처의 쿠키를 사용하고 공개 시연은 인증 헤더 없이 호출한다. POST·PUT에는 `Idempotency-Key`를 붙이고 같은 요청을 다시 보낼 때는 처음 키를 그대로 쓴다. 응답의 `X-Request-Id`로 서버 로그의 같은 `request_id`를 찾는다. 공통 오류는 `{error: {code, message, fields, request_id}}` 형식이며 코드와 HTTP 상태는 `src/contracts/api_v1.py`의 `ERROR_STATUS`를 따른다.
 
 시험 토큰은 담당별로 하나씩 둔다. 실제 토큰 ID는 재웅이 발급 뒤 아래 표에 ID만 적는다.
 

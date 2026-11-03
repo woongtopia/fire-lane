@@ -25,6 +25,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from contracts.api_v1 import API_PREFIX, READ, REQUEST_ID_HEADER, WORK
 from firelane_api import audit
+from firelane_api.auth import TokenRegistry
 from firelane_api.errors import REQUEST_ID_SCOPE_KEY, error_response, install_error_handlers
 from firelane_api.features import FEATURE_ROUTERS
 from firelane_api.health import HealthService, health_router
@@ -131,6 +132,7 @@ def _check_router(router: APIRouter) -> None:
 def create_app(
     *,
     token_registry=None,
+    public_demo: bool = False,
     health_service: HealthService | None = None,
     idempotency_executor=None,
     read_executor=None,
@@ -143,13 +145,17 @@ def create_app(
     feature_routers: Sequence[APIRouter] = FEATURE_ROUTERS,
     login_sessions: LoginSessions | None = None,
 ) -> FastAPI:
-    """인증 설정 없이 앱을 만들지 않는다. 시험도 명시적인 시험 토큰을 사용한다.
+    """기본은 인증 필수다. public_demo=True일 때만 공용 시연 주체를 허용한다.
 
     object_storage(storage.ObjectStorage)가 없으면 파일 저장·조회는 503으로 닫힌다.
     read_executor(reads.PostgresReadExecutor)가 없으면 기능 조회는 503으로 닫힌다.
     로그인 세션은 이 앱 프로세스의 메모리 표를 쓴다(login.py). 로그인 항목이 없는 토큰
     설정에서는 로그인이 모두 401이고 Bearer 동작은 그대로다.
     """
+    if type(public_demo) is not bool:
+        raise ValueError("public_demo must be a bool")
+    if token_registry is None and public_demo:
+        token_registry = TokenRegistry.from_config({"tokens": []})
     if token_registry is None or not callable(getattr(token_registry, "authenticate", None)):
         raise ValueError("token_registry must be configured before starting the API")
     app = FastAPI(
@@ -163,6 +169,7 @@ def create_app(
     )
     install_error_handlers(app)
     app.state.token_registry = token_registry
+    app.state.public_demo = public_demo
     app.state.worker_photo_authorizer = worker_photo_authorizer
     app.state.health_service = health_service or HealthService()
     app.state.idempotency_executor = idempotency_executor

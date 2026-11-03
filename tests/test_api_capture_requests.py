@@ -137,7 +137,7 @@ def headers(token=GIS, *, dataset="simulation", key=None):
     return values
 
 
-def api(pg):
+def api(pg, *, public_demo=False):
     """두 팀 차량·도로 하나·CCTV 둘의 합성 simulation과 사진·분석(가짜 AI)까지 연결한 앱."""
     with psycopg.connect(pg.admin_dsn) as admin:
         admin.execute("INSERT INTO simulation.road_node (id) VALUES ('cap-a'), ('cap-b')")
@@ -167,6 +167,7 @@ def api(pg):
     analyze = lambda *_args, **_kwargs: WidthEstimate("estimated", 3.1, 0.5, "synthetic", PREVIEW)  # noqa: E731
     return TestClient(create_app(
         token_registry=registry,
+        public_demo=public_demo,
         idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
         read_executor=PostgresReadExecutor(factory), object_storage=storage,
         navigation_service=NavigationService(PostgresNavigationSource(factory),
@@ -321,6 +322,32 @@ def test_round_is_created_listed_for_its_tab_and_read_without_actor_names(pg):
                    token=GIS).status_code == 404
         replay = client.post("/api/v1/capture-requests", headers=headers(key="round-1"), json=values)
         assert replay.json() == body  # 같은 재전송 키·본문은 처음 응답
+
+
+def test_public_visitors_share_capture_ownership_and_idempotency_without_sessions(pg):
+    """서로 다른 브라우저가 같은 공용 회차를 수령·취소한다. 실제 임시 DB에서 검사한다."""
+    with api(pg, public_demo=True) as first, TestClient(first.app) as second:
+        headers = {"X-Dataset-Id": "simulation", "Idempotency-Key": "shared-round"}
+        values = create_body()
+        created = first.post("/api/v1/capture-requests", headers=headers, json=values)
+        assert created.status_code == 201, created.text
+        replay = second.post("/api/v1/capture-requests", headers=headers, json=values)
+        assert replay.status_code == 201 and replay.json() == created.json()
+        assert "set-cookie" not in created.headers and "set-cookie" not in replay.headers
+        conflict = second.post("/api/v1/capture-requests", json=create_body(),
+                               headers={**headers, "Idempotency-Key": "second-round"})
+        assert conflict.status_code == 409  # 데이터셋당 진행 중 회차 한 개 유지
+        path = created.json()["status_path"]
+        claimed = second.put(path, headers={**headers, "Idempotency-Key": "shared-claim"},
+                             json=report(1, [item()]))
+        assert claimed.status_code == 200, claimed.text
+        with psycopg.connect(pg.admin_dsn) as admin:
+            assert admin.execute("SELECT requested_by, claimed_by FROM simulation.capture_request").fetchall() == [
+                ("public-demo", "public-demo")]
+        cancelled = first.put(path, headers={**headers, "Idempotency-Key": "shared-cancel"},
+                              json={"expected_version": 2, "status": "cancelled"})
+        assert cancelled.status_code == 200 and cancelled.json()["status"] == "cancelled"
+        assert first.app.state.login_sessions._items == {}
 
 
 def test_only_one_unfinished_round_per_dataset_until_cancelled(pg):

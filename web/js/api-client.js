@@ -5,6 +5,8 @@
      localStorage·쿠키·URL·로그에 넣지 않으며 탭을 닫으면 사라진다.
    - 팀 사이트 로그인 방식(DECISIONS §399)에서는 토큰을 받지 않는다. 서버가 준 HttpOnly
      세션 쿠키를 같은 출처 요청에 싣고, sessionStorage에는 고른 데이터셋만 {login:true}로 둔다.
+   - 공개 시연은 서버의 공개 연결 응답을 확인하고 {public:true,dataset}만 저장한다.
+     계정·토큰·쿠키 없이 데이터셋 헤더로 공용 자료를 요청한다.
    - Authorization(토큰 방식)·X-Dataset-Id를 모든 요청에, Idempotency-Key를 POST·PUT에 붙인다.
      재전송할 때는 처음 키를 그대로 넘긴다(같은 요청은 서버가 기존 결과를 돌려준다).
    - 실패를 빈 결과로 바꾸지 않는다. 모든 실패는 ApiError로 던지고, 서버의 공통 오류
@@ -63,6 +65,7 @@ export function readSession(storage) {
     parsed = null;
   }
   if (!parsed || !DATASETS.includes(parsed.dataset)) return null;
+  if (parsed.public === true) return {public: true, dataset: parsed.dataset};
   if (typeof parsed.token === "string") return {token: parsed.token, dataset: parsed.dataset};
   return parsed.login === true ? {login: true, dataset: parsed.dataset} : null;
 }
@@ -83,6 +86,23 @@ export function useLoginAccount(account, storage, dataset) {
   return chosen;
 }
 
+function publicDatasets(access) {
+  if (access?.access_mode !== "public" || !Array.isArray(access.datasets)
+    || access.datasets.length !== DATASETS.length || !DATASETS.every(value => access.datasets.includes(value)))
+    throw new ApiError({status: 0, code: "unexpected_response", message: "공개 연결 응답 형식이 올바르지 않습니다."});
+  return DATASETS;
+}
+
+/* 공개 시연의 탭 설정은 데이터셋뿐이다. 기존 로그인·토큰 방식의 선택은 이어받지 않는다. */
+export function usePublicAccess(access, storage, dataset) {
+  const allowed = publicDatasets(access), previous = readSession(storage);
+  if (dataset !== undefined && !allowed.includes(dataset)) throw new ApiError({status: 0, code: "invalid_input",
+    message: "데이터셋을 고르세요.", fields: {dataset: "real 또는 simulation"}});
+  const chosen = dataset ?? (previous?.public ? previous.dataset : LOGIN_DEFAULT_DATASET);
+  sessionStore(storage).setItem(SESSION_KEY, JSON.stringify({public: true, dataset: chosen}));
+  return chosen;
+}
+
 // 로그인 방식의 요청이 401을 받으면(만료·로그아웃) 화면의 로그인 표시가 바로 알 수 있게 한다.
 const authRequiredListeners = new Set();
 export function subscribeAuthRequired(listener) {
@@ -90,10 +110,10 @@ export function subscribeAuthRequired(listener) {
   return () => authRequiredListeners.delete(listener);
 }
 
-async function sessionRequest(method, {fetchImpl, signal} = {}) {
+async function sessionRequest(method, {fetchImpl, signal, credentials = "same-origin"} = {}) {
   try {
     return await (fetchImpl ?? globalThis.fetch)(`${API_PREFIX}${LOGIN_PATH}`, {method,
-      headers: {"Accept": "application/json"}, credentials: "same-origin", cache: "no-store", redirect: "error", signal});
+      headers: {"Accept": "application/json"}, credentials, cache: "no-store", redirect: "error", signal});
   } catch (error) {
     if (error?.name === "AbortError") throw error;
     throw new ApiError({status: 0, code: "network_error", message: "로그인 상태를 확인하지 못했습니다. 연결을 확인하세요."});
@@ -109,6 +129,15 @@ export async function readLoginAccount(options) {
   if (typeof account?.actor_id !== "string" || !Array.isArray(account.datasets))
     throw new ApiError({status: response.status, code: "unexpected_response", message: "로그인 상태 응답 형식이 올바르지 않습니다."});
   return account;
+}
+
+/* 공개 서버인지 확인할 뿐 사용자 세션을 만들거나 서버의 공용 식별자를 보관하지 않는다. */
+export async function readPublicAccess(options) {
+  const response = await sessionRequest("GET", {...options, credentials: "omit"});
+  if (!response.ok) throw await failure(response);
+  const access = await response.json().catch(() => null);
+  publicDatasets(access);
+  return {access_mode: "public", datasets: [...access.datasets]};
 }
 
 /* 서버 세션을 지운 뒤에만 이 탭의 데이터셋 선택을 지운다. 실패하면 로그인 상태가 남았다고 알린다. */
@@ -160,7 +189,7 @@ export async function apiFetch(path, options = {}) {
   const session = serverSession ? null : readSession(storage);
   if (!session && !serverSession) throw new ApiError({status: 0, code: "authentication_required",
     message: "로그인하거나 토큰과 데이터셋을 먼저 입력하세요."});
-  // 로그인 방식은 HttpOnly 쿠키를 같은 출처에만 싣는다. 토큰 방식은 쿠키를 보내지 않는다.
+  // 로그인 방식만 HttpOnly 쿠키를 싣는다. 토큰·공개 방식은 쿠키를 보내지 않는다.
   const sameOrigin = serverSession || session.login === true;
   const verb = method.toUpperCase();
   const headers = {"Accept": responseType === "blob" ? "image/jpeg, image/png, image/webp" : "application/json",
@@ -326,5 +355,27 @@ export function mountLoginStatus(container, {account, storage, fetchImpl, onChan
   form.append(status, dataset, action, message);
   container.append(form);
   render();
+  return form;
+}
+
+export function mountPublicDataset(container, {access, storage, onChange} = {}) {
+  const allowed = publicDatasets(access), doc = container.ownerDocument;
+  const form = doc.createElement("form");
+  form.className = "api-token-form api-public-dataset";
+  const label = doc.createElement("label");
+  label.textContent = "데이터셋 ";
+  const dataset = doc.createElement("select");
+  dataset.name = "dataset";
+  dataset.setAttribute("aria-label", "데이터셋");
+  for (const value of allowed) dataset.append(new doc.defaultView.Option(value, value));
+  dataset.value = usePublicAccess(access, storage);
+  dataset.addEventListener("change", () => {
+    usePublicAccess(access, storage, dataset.value);
+    onChange?.(readSession(storage));
+  });
+  form.addEventListener("submit", event => event.preventDefault());
+  label.append(dataset);
+  form.append(label);
+  container.append(form);
   return form;
 }
