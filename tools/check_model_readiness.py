@@ -71,7 +71,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     reason = check_ready(args.model_dir)
     ready = reason == "ready"
-    print(json.dumps({"schema": MODEL_READINESS_SCHEMA, "ready": ready, "reason": reason}))
+    payload = {"schema": MODEL_READINESS_SCHEMA, "ready": ready, "reason": reason}
+    if ready:
+        payload["model"] = {"id": segment_photo.MODEL_ID,
+                            "revision": segment_photo.MODEL_REVISION,
+                            "weights_sha256": segment_photo.WEIGHTS_SHA256}
+    print(json.dumps(payload))
     return 0 if ready else 1
 
 

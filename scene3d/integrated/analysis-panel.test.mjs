@@ -113,7 +113,7 @@ test('analysis waits for a captured image; original capture stays fixed across l
   assert.equal(input.metadata.camera_id,CAMERA_ID);
   assert.equal(input.manifest.road.source_properties.width_min_m,4.3);
   assert.equal(input.manifest.road.source_sha256,HASH);
-  assert.deepEqual(input.analysis,{config_id:'cfg-segformer-b0-corridor-v1',vehicle_profile_id:'vehicle-midsize-pumper-team-v1'});
+  assert.deepEqual(input.analysis,{config_id:'cfg-segformer-b2-corridor-v1',vehicle_profile_id:'vehicle-midsize-pumper-team-v1'});
   assert.equal(input.manifest.expected_result.scenario,'blocked');
   assert.equal(input.manifest.expected_result.expected_free_width_m,1.75);
   assert.equal(Object.hasOwn(input.analysis,'expected_result'),false);
@@ -163,7 +163,7 @@ test('unmapped captures block registration; changing registered GCTV retains cap
 test('same-origin API and editable trial defaults work without manual ROI or an expected width',()=>{
   const f=fixture();f.load();f.valid();
   assert.equal(f.get('api-base').value,'/api/v1');
-  assert.equal(f.get('config-id').value,'cfg-segformer-b0-corridor-v1');
+  assert.equal(f.get('config-id').value,'cfg-segformer-b2-corridor-v1');
   assert.equal(f.get('vehicle-id').value,'vehicle-midsize-pumper-team-v1');
   assert.equal(f.get('config-id').disabled,false);assert.equal(f.get('vehicle-id').disabled,false);
   assert.match(f.get('vehicle-note').textContent,/2\.5 m/);assert.match(f.get('vehicle-note').textContent,/2\.31 m/);
@@ -400,7 +400,7 @@ test('export preserves input and request IDs without credentials; disposal remov
   assert.equal(record.run.photo_id,'photo-1');assert.equal(record.run.job_id,'job-1');
   assert.equal(record.run.client_run_id,'run-1');assert.equal(record.dataset_id,'simulation');
   assert.equal(record.registration_metadata.road_segment_id,ROAD);
-  assert.deepEqual(record.analysis_input,{config_id:'cfg-segformer-b0-corridor-v1',vehicle_profile_id:'vehicle-midsize-pumper-team-v1'});
+  assert.deepEqual(record.analysis_input,{config_id:'cfg-segformer-b2-corridor-v1',vehicle_profile_id:'vehicle-midsize-pumper-team-v1'});
   assert.equal(record.experiment_manifest.expected_result.scenario,'blocked');
   assert.equal(record.experiment_manifest.expected_result.expected_free_width_m,1.75);
   assert.equal(Object.hasOwn(record.experiment_manifest.analysis_request,'measurement_input'),false);

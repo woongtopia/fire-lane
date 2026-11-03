@@ -19,15 +19,18 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
+from contracts.analysis_models import B2_MODEL_ID, B2_MODEL_REVISION, B2_WEIGHTS_SHA256
 from firelane_api import __main__ as cli
 from firelane_api import model_health
 from firelane_api.app import create_app
 from firelane_api.auth import TokenRegistry
 from firelane_api.health import HealthService
-from firelane_api.model_health import ModelReadinessProbe
+from firelane_api.model_health import ModelInferenceProbe
 
 COMMAND = ["/private/ai-python", "-B", "/private/check.py", "--model-dir", "/private/model"]
-READY = b'{"schema":"firelane.model-readiness.v1","ready":true,"reason":"ready"}'
+READY = json.dumps({"schema": "firelane.model-readiness.v1", "ready": True, "reason": "ready",
+                    "model": {"id": B2_MODEL_ID, "revision": B2_MODEL_REVISION,
+                              "weights_sha256": B2_WEIGHTS_SHA256}}).encode()
 
 
 @pytest.fixture(autouse=True)
@@ -66,7 +69,7 @@ def test_probe_runs_without_shell_or_child_stdin_and_with_a_timeout(monkeypatch)
             return READY, None
 
     monkeypatch.setattr(model_health.subprocess, "Popen", Process)
-    assert ModelReadinessProbe(COMMAND, timeout_seconds=7.0)() == "ready"
+    assert ModelInferenceProbe(COMMAND, timeout_seconds=7.0)() == "ready"
     (command, options), waited = calls
     assert list(command) == COMMAND
     assert options["stdin"] == subprocess.DEVNULL
@@ -142,7 +145,7 @@ def test_launcher_timeout_stops_the_actual_check_child_within_the_limit(tmp_path
         "child.wait()\n",
         encoding="utf-8",
     )
-    probe = ModelReadinessProbe([sys.executable, "-B", str(launcher), str(pid_file)], timeout_seconds=2.0)
+    probe = ModelInferenceProbe([sys.executable, "-B", str(launcher), str(pid_file)], timeout_seconds=2.0)
     caplog.set_level(logging.INFO, logger="firelane_api.audit")
     outcome = {}
 
@@ -179,14 +182,14 @@ def test_launcher_timeout_stops_the_actual_check_child_within_the_limit(tmp_path
 ])
 def test_probe_rejects_incomplete_or_unexpected_protocol_output(monkeypatch, stdout):
     monkeypatch.setattr(model_health, "run_probe", lambda *_, **__: process_result(stdout))
-    assert ModelReadinessProbe(COMMAND)() == "unavailable"
+    assert ModelInferenceProbe(COMMAND)() == "unavailable"
 
 
 def test_successful_json_cannot_override_process_failure(monkeypatch):
     monkeypatch.setattr(
         model_health, "run_probe", lambda *_, **__: process_result(returncode=1),
     )
-    assert ModelReadinessProbe(COMMAND)() == "unavailable"
+    assert ModelInferenceProbe(COMMAND)() == "unavailable"
 
 
 @pytest.mark.parametrize("failure", [
@@ -199,7 +202,7 @@ def test_child_failure_is_unavailable_without_private_error_output(monkeypatch, 
         raise failure
 
     monkeypatch.setattr(model_health, "run_probe", run)
-    assert ModelReadinessProbe(COMMAND)() == "unavailable"
+    assert ModelInferenceProbe(COMMAND)() == "unavailable"
     captured = capsys.readouterr()
     assert "private" not in captured.out + captured.err + caplog.text
 
@@ -219,7 +222,7 @@ def test_model_failure_logs_safe_diagnosis_with_request_id(monkeypatch, caplog, 
     caplog.set_level(logging.INFO, logger="firelane_api.audit")
     app = create_app(
         token_registry=TokenRegistry.from_config(token_config()),
-        health_service=HealthService({"model": ModelReadinessProbe(COMMAND)}),
+        health_service=HealthService({"model": ModelInferenceProbe(COMMAND)}),
     )
     with TestClient(app) as client:
         response = client.get("/api/v1/health", headers={
@@ -252,7 +255,7 @@ def test_child_diagnosis_is_allowlisted_and_checked_against_exit_status(
     monkeypatch.setattr(
         model_health, "run_probe", lambda *_, **__: process_result(stdout, returncode),
     )
-    assert ModelReadinessProbe(COMMAND)() == "unavailable"
+    assert ModelInferenceProbe(COMMAND)() == "unavailable"
     assert f"error={error}" in caplog.text
     assert "secret" not in caplog.text
 
@@ -266,7 +269,7 @@ def test_cached_model_failure_records_each_health_failure_without_rerunning_mode
 
     monkeypatch.setattr(model_health, "run_probe", run)
     caplog.set_level(logging.INFO, logger="firelane_api.audit")
-    service = HealthService({"model": ModelReadinessProbe(COMMAND)})
+    service = HealthService({"model": ModelInferenceProbe(COMMAND)})
     assert service.check()[0] == 503
     assert service.check()[0] == 503
     assert len(calls) == 1
@@ -282,7 +285,7 @@ def test_actual_child_model_failure_reaches_http_audit_without_exposing_model_pa
     caplog.set_level(logging.INFO, logger="firelane_api.audit")
     app = create_app(
         token_registry=TokenRegistry.from_config(token_config()),
-        health_service=HealthService({"model": ModelReadinessProbe([
+        health_service=HealthService({"model": ModelInferenceProbe([
             sys.executable, "-B", str(root / "tools" / "check_model_readiness.py"),
             "--model-dir", str(model_dir),
         ], timeout_seconds=15)}),
@@ -311,7 +314,7 @@ def test_cache_expires_for_both_success_and_failure(monkeypatch, initial):
 
     monkeypatch.setattr(model_health, "monotonic", lambda: now[0])
     monkeypatch.setattr(model_health, "run_probe", run)
-    probe = ModelReadinessProbe(COMMAND)
+    probe = ModelInferenceProbe(COMMAND)
     assert probe() == initial
     now[0] = 129.0
     assert probe() == initial
@@ -326,7 +329,7 @@ def test_previous_success_is_replaced_by_failure_after_cache_expiry(monkeypatch)
     results = iter([process_result(), process_result(returncode=1)])
     monkeypatch.setattr(model_health, "monotonic", lambda: now[0])
     monkeypatch.setattr(model_health, "run_probe", lambda *_, **__: next(results))
-    probe = ModelReadinessProbe(COMMAND)
+    probe = ModelInferenceProbe(COMMAND)
     assert probe() == "ready"
     now[0] = 131.0
     assert probe() == "unavailable"
@@ -346,7 +349,7 @@ def test_concurrent_health_requests_share_one_model_check(monkeypatch):
         return process_result()
 
     monkeypatch.setattr(model_health, "run_probe", run)
-    probe = ModelReadinessProbe(COMMAND)
+    probe = ModelInferenceProbe(COMMAND)
 
     def concurrent_call():
         second_requested.set()
@@ -375,7 +378,7 @@ def test_authenticated_health_reports_model_readiness_and_keeps_worker_unknown(m
     monkeypatch.setattr(model_health, "run_probe", run)
     service = HealthService({
         "db": lambda: "ready", "storage": lambda: "ready",
-        "model": ModelReadinessProbe(COMMAND),
+        "model": ModelInferenceProbe(COMMAND),
     })
     app = create_app(
         token_registry=TokenRegistry.from_config(token_config()), health_service=service,
@@ -422,7 +425,7 @@ def test_cli_connects_storage_and_model_together_without_hiding_dependency_failu
     monkeypatch.setattr(cli, "postgres_probe", lambda _: lambda: "unavailable" if failed == "db" else "ready")
     monkeypatch.setenv("FIRE_LANE_SEGMENT_PYTHON", "private-ai-python")
     monkeypatch.setenv("FIRE_LANE_SEGFORMER_MODEL", "private-model")
-    monkeypatch.setenv("FIRELANE_MODEL_HEALTH_CHECK", "private-model-check")
+    monkeypatch.setenv("FIRELANE_MODEL_HEALTH_CHECK", str(Path(__file__).resolve().parents[1] / "tools/private-model-check"))
 
     def run(*_, **__):
         checked.append("model")
@@ -449,8 +452,7 @@ def test_cli_connects_storage_and_model_together_without_hiding_dependency_failu
 @pytest.mark.parametrize("explicit", [True, False])
 def test_cli_enables_selected_model_probe_from_option_or_environment(tmp_path, monkeypatch, explicit):
     args, apps = prepare_cli(tmp_path, monkeypatch)
-    script = tmp_path / "check-model.py"
-    script.write_text("# test placeholder\n", encoding="utf-8")
+    script = Path(__file__).resolve().parents[1] / "tools/check_model_readiness.py"
     model = tmp_path / "model"
     model.mkdir()
     interpreter = tmp_path / "ai-python"
@@ -467,12 +469,84 @@ def test_cli_enables_selected_model_probe_from_option_or_environment(tmp_path, m
         return lambda: "ready"
 
     monkeypatch.setattr(cli, "ModelReadinessProbe", probe)
-    assert cli.main(args) == 0
+    storage = SimpleNamespace(store=SimpleNamespace(check_bucket=lambda: "ready"))
+    monkeypatch.setattr(cli, "load_object_storage", lambda *_: storage)
+    assert cli.main([*args, "--storage-config", str(tmp_path / "storage.json")]) == 0
+    service = apps[0].state.photo_analysis_service
+    assert service._analyzer.keywords["tools_dir"] == script.parent
+    assert service._comparer.keywords["tools_dir"] == script.parent
     assert calls == [[str(interpreter), "-B", str(script), "--model-dir", str(model)]]
     status, health = apps[0].state.health_service.check()
     assert status == 503
     assert health["dependencies"]["model"] == "ready"
     assert health["dependencies"]["worker"] == "unknown"
+
+
+def test_cli_incomplete_worker_dir_disables_model_even_when_probe_would_pass(tmp_path, monkeypatch):
+    args, apps = prepare_cli(tmp_path, monkeypatch)
+    for name in ("serve.py", "segment_photo.py", "road_width_service.py", "check.py"):
+        (tmp_path / name).touch()
+    monkeypatch.setenv("FIRE_LANE_SEGMENT_PYTHON", sys.executable)
+    monkeypatch.setenv("FIRE_LANE_SEGFORMER_MODEL", str(tmp_path))
+    monkeypatch.setattr(model_health, "run_probe", lambda *_, **__: process_result())
+    assert cli.main([*args, "--model-health-check", str(tmp_path / "check.py")]) == 0
+    assert apps[0].state.health_service.check()[1]["dependencies"]["model"] == "unavailable"
+
+
+def test_selected_workers_win_even_when_b0_precedes_b2_on_pythonpath(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    selected = root / "tools"
+    (tmp_path / "segment_photo.py").write_text("raise RuntimeError('stale worker')", encoding="utf-8")
+    program = """
+from pathlib import Path
+from firelane_api.analysis_runtime import _load_pipeline
+import sys
+tools = Path(sys.argv[1])
+for module in _load_pipeline(tools):
+    assert Path(module.__file__).resolve().parent == tools
+"""
+    subprocess.run([sys.executable, "-c", program, str(selected)], cwd=tmp_path, check=True,
+                   env={**os.environ, "PYTHONPATH": os.pathsep.join(map(str, (tmp_path, selected, root / "src")))},
+                   timeout=30)
+
+
+def test_cli_b2_override_analyzes_png_with_ready_model(tmp_path, monkeypatch):
+    """Run with local B2 weights and the AI interpreter when provisioned."""
+    model = os.environ.get("FIRELANE_TEST_B2_MODEL")
+    interpreter = os.environ.get("FIRELANE_TEST_B2_PYTHON")
+    if not model or not interpreter:
+        pytest.skip("requires local B2 model and AI interpreter")
+    from io import BytesIO
+
+    from PIL import Image
+
+    args, apps = prepare_cli(tmp_path, monkeypatch)
+    stale = tmp_path / "b0-tools"
+    stale.mkdir()
+    for name in ("check_model_readiness.py", "serve.py", "segment_photo.py",
+                 "road_width_service.py", "estimate_photo_width.mjs"):
+        (stale / name).touch()
+    monkeypatch.setenv("FIRELANE_MODEL_HEALTH_CHECK", str(stale / "check_model_readiness.py"))
+    monkeypatch.setenv("FIRE_LANE_SEGFORMER_MODEL", model)
+    monkeypatch.setenv("FIRE_LANE_SEGMENT_PYTHON", interpreter)
+    selected = Path(__file__).resolve().parents[1] / "tools/check_model_readiness.py"
+    storage = SimpleNamespace(store=SimpleNamespace(check_bucket=lambda: "ready"))
+    monkeypatch.setattr(cli, "load_object_storage", lambda *_: storage)
+    assert cli.main([*args, "--storage-config", str(tmp_path / "storage.json"),
+                     "--model-health-check", str(selected)]) == 0
+    with TestClient(apps[0]) as client:
+        response = client.get("/api/v1/health", headers={
+            "Authorization": "Bearer model-health-test-token", "X-Dataset-Id": "real",
+        })
+    assert response.json()["dependencies"]["model"] == "ready"
+    monkeypatch.syspath_prepend(str(selected.parent))
+    monkeypatch.syspath_prepend(str(stale))
+    png = BytesIO()
+    Image.new("RGB", (32, 24), "gray").save(png, format="PNG")
+    service = apps[0].state.photo_analysis_service
+    result = service._analyzer(png.getvalue(), 6.0, model_dir=service._model_dir)
+    assert Path(sys.modules["segment_photo"].__file__).resolve() == selected.parent / "segment_photo.py"
+    assert result.preview["model"]["id"] == B2_MODEL_ID
 
 
 @pytest.mark.parametrize("unset_name", ["FIRE_LANE_SEGMENT_PYTHON", "FIRE_LANE_SEGFORMER_MODEL"])
@@ -516,3 +590,15 @@ def test_cli_rejects_explicit_blank_model_check_path(tmp_path, monkeypatch, caps
     assert result.value.code == 2
     assert apps == []
     assert "private" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("field", [None, "id", "revision", "weights_sha256"])
+def test_ready_requires_the_active_b2_identity(monkeypatch, field):
+    payload = json.loads(READY)
+    if field is None:
+        del payload["model"]  # Older B0 readiness scripts have no model identity.
+    else:
+        payload["model"][field] = "stale-b0"
+    monkeypatch.setattr(model_health, "run_probe", lambda *_a, **_kw:
+                        process_result(json.dumps(payload).encode()))
+    assert ModelInferenceProbe(COMMAND)() == "unavailable"

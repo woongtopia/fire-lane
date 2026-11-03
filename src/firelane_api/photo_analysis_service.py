@@ -37,6 +37,8 @@ from psycopg import sql
 from psycopg.pq import TransactionStatus
 from psycopg.types.json import Jsonb
 
+from contracts.analysis_models import ACTIVE_CONFIG_IDS, DACUP_CONFIG_ID, is_b2_preview
+from contracts.analysis_models import CONFIG_ID as CONFIG_ID
 from contracts.navigation import TEAM_VEHICLE_WIDTHS_M
 from firelane.db_config import API_ROLE
 from firelane_api import audit
@@ -51,9 +53,6 @@ from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
 from firelane_api.storage import ObjectStorage, StorageUnavailable
 
-CONFIG_ID = "cfg-segformer-b0-corridor-v1"
-# SegFormer + DaCUP: 같은 폭 계산에 DaCUP 장애물 마스크를 더한 별도 설정(DECISIONS §396).
-DACUP_CONFIG_ID = "cfg-segformer-dacup-corridor-v1"
 PREVIEW_SCHEMA = "firelane.segmentation-preview.v1"
 MEASUREMENT_SCHEMA = "firelane.photo-width.v2"
 OBSTACLE_SCHEMA = "firelane.obstacle-mask.v1"
@@ -141,7 +140,20 @@ class PhotoAnalysisService:
 
     def enqueue(self, tx: ScopedTransaction, *, client_run_id: str, photo_id: str,
                 config_id: str, vehicle_profile_id: str) -> dict[str, Any]:
-        if config_id not in (CONFIG_ID, DACUP_CONFIG_ID) or vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M:
+        # Serialize admission across roads in this dataset until commit/rollback.
+        # The count is a separate READ COMMITTED statement after acquiring the lock,
+        # so a waiter sees the preceding admission before checking the shared limit.
+        tx.execute(sql.SQL("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"),
+                   (f"firelane:photo-analysis-admission:{tx.context.dataset_id}",))
+        existing = tx.execute(sql.SQL("""SELECT id, photo_id, config_id, vehicle_profile_id,
+            requested_at FROM {} WHERE requested_by = %s AND client_run_id = %s""").format(
+            tx.table("analysis_job")), (tx.context.actor_id, client_run_id)).fetchone()
+        if existing is not None:
+            job_id, prior_photo, prior_config, prior_vehicle, requested_at = existing
+            if (prior_photo, prior_config, prior_vehicle) != (photo_id, config_id, vehicle_profile_id):
+                raise ApiError("idempotency_conflict", "같은 실행 ID에 다른 분석 입력을 사용할 수 없습니다.")
+            return self._queued_response(job_id, client_run_id, photo_id, requested_at)
+        if config_id not in ACTIVE_CONFIG_IDS or vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M:
             raise ApiError("invalid_input", "등록된 분석 설정과 차량을 선택해 주세요.")
         photo = tx.execute(sql.SQL("""SELECT p.road_segment_id, p.storage_status,
             p.source_kind FROM {} p WHERE p.id = %s""").format(tx.table("photo")),
@@ -160,11 +172,9 @@ class PhotoAnalysisService:
             (config_id,)).fetchone()
         if config != (0.3, 0.3):
             raise ApiError("policy_unresolved", "분석 설정 또는 차량 판정 폭을 확인할 수 없습니다.")
-        # Serialize admission across roads in this dataset until commit/rollback.
-        # The count is a separate READ COMMITTED statement after acquiring the lock,
-        # so a waiter sees the preceding admission before checking the shared limit.
-        tx.execute(sql.SQL("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"),
-                   (f"firelane:photo-analysis-admission:{tx.context.dataset_id}",))
+        # Reclaim retired work without requiring the old browser to poll its job.
+        # Do this before road row locks: workers lock jobs before road states.
+        self._retire_jobs(tx)
         # One run judges every registered team vehicle loaded for this road (DECISIONS §373).
         # Lock their status rows in vehicle-id order; _finish locks them in the same order.
         states = tx.execute(sql.SQL("""SELECT s.vehicle_profile_id, s.version,
@@ -177,14 +187,6 @@ class PhotoAnalysisService:
             raise ApiError("invalid_input", "도로와 차량의 상태를 찾을 수 없습니다.")
         if any(width != TEAM_VEHICLE_WIDTHS_M[vehicle] for vehicle, _, _, width in states):
             raise ApiError("policy_unresolved", "분석 설정 또는 차량 판정 폭을 확인할 수 없습니다.")
-        existing = tx.execute(sql.SQL("""SELECT id, photo_id, config_id, vehicle_profile_id,
-            requested_at FROM {} WHERE requested_by = %s AND client_run_id = %s""").format(
-            tx.table("analysis_job")), (tx.context.actor_id, client_run_id)).fetchone()
-        if existing is not None:
-            job_id, prior_photo, prior_config, prior_vehicle, requested_at = existing
-            if (prior_photo, prior_config, prior_vehicle) != (photo_id, config_id, vehicle_profile_id):
-                raise ApiError("idempotency_conflict", "같은 실행 ID에 다른 분석 입력을 사용할 수 없습니다.")
-            return self._queued_response(job_id, client_run_id, photo_id, requested_at)
         count = tx.execute(sql.SQL("""SELECT count(*) FROM {} WHERE status IN
             ('queued', 'running')""").format(tx.table("analysis_job"))).fetchone()[0]
         if count >= MAX_OUTSTANDING_JOBS:
@@ -306,7 +308,10 @@ class PhotoAnalysisService:
                 cursor.execute("SELECT current_user")
                 if cursor.fetchone() != (API_ROLE,):
                     raise RuntimeError("Analysis needs the API database role")
-                return action(ScopedTransaction(connection, context))
+                tx = ScopedTransaction(connection, context)
+                result = action(tx)
+        tx.emit_committed_audits()
+        return result
 
     def _claim(self, context: RequestContext, job_id: str) -> _Claim | None:
         token = secrets.token_urlsafe(32)
@@ -321,6 +326,11 @@ class PhotoAnalysisService:
             if row is None:
                 return None
             photo_id, road_id, status, attempt_no, lease_expired, config_id = row
+            if config_id not in ACTIVE_CONFIG_IDS and (status == "queued" or
+                    (status == "running" and lease_expired)):
+                # A deployment must never run B2 under a queued B0 config ID.
+                self._retire_jobs(tx, job_id=job_id)
+                return None
             if status == "queued":
                 next_attempt = attempt_no
             elif status == "running" and lease_expired:
@@ -395,6 +405,20 @@ class PhotoAnalysisService:
 
         return self._write(context, action)
 
+    @staticmethod
+    def _retire_jobs(tx: ScopedTransaction, *, job_id: str | None = None) -> None:
+        restriction = sql.SQL(" AND id=%s") if job_id is not None else sql.SQL("")
+        retired = tx.execute(sql.SQL("""UPDATE {} SET status='failed',
+            reason_code='dependency_unavailable', finished_at=clock_timestamp(),
+            lease_until=NULL, worker_id=NULL, claim_token_hash=NULL
+            WHERE NOT (config_id = ANY(%s)) AND (status='queued' OR
+                (status='running' AND (lease_until IS NULL OR lease_until <= clock_timestamp())))
+            """).format(tx.table("analysis_job")) + restriction,
+            (list(ACTIVE_CONFIG_IDS),) + ((job_id,) if job_id is not None else ()))
+        if retired.rowcount:
+            tx.audit_after_commit("analysis_job", dataset=tx.context.dataset_id, outcome="failed",
+                                  reason="retired_model_config", count=retired.rowcount)
+
     def _renew(self, context: RequestContext, job_id: str, claim: _Claim) -> bool:
         def action(tx: ScopedTransaction) -> bool:
             updated = tx.execute(sql.SQL("""UPDATE {} SET
@@ -459,6 +483,9 @@ class PhotoAnalysisService:
                     or job[10] is not True):
                 return False
             road_id, vehicle_id, photo_id, config_id, sequence, base_version = job[:6]
+            if estimate is not None and (estimate.status == "estimated" or estimate.preview is not None):
+                if config_id not in ACTIVE_CONFIG_IDS or not is_b2_preview(estimate.preview):
+                    raise AnalysisRuntimeError("dependency_unavailable")
             config = tx.execute(sql.SQL("""SELECT passage_deduction_m, yellow_upper_m
                 FROM {} WHERE id=%s""").format(tx.table("analysis_config")),
                 (config_id,)).fetchone()

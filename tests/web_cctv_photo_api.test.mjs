@@ -36,7 +36,7 @@ test("사진 생성은 multipart 메타데이터의 날짜·가림 근거를 보
   assert.equal(save.body.get("file"),draft.file);
   assert.deepEqual(JSON.parse(save.body.get("metadata")),{camera_id:"camera-a",road_segment_id:"road-a",label:"북쪽",
     captured_at:null,captured_date:"2026-10-23",source_kind:"field_photo",masking_status:"masked",privacy_review_ref:"가림 확인"});
-  assert.equal(analyze.path,"/analysis-jobs");assert.equal(analyze.body.photo_id,"photo-a");assert.equal(analyze.body.config_id,"cfg-segformer-b0-corridor-v1");assert.equal(analyze.body.vehicle_profile_id,"vehicle-midsize-pumper-team-v1");assert.equal(analyze.body.expected_version,undefined);
+  assert.equal(analyze.path,"/analysis-jobs");assert.equal(analyze.body.photo_id,"photo-a");assert.equal(analyze.body.config_id,"cfg-segformer-b2-corridor-v1");assert.equal(analyze.body.vehicle_profile_id,"vehicle-midsize-pumper-team-v1");assert.equal(analyze.body.expected_version,undefined);
   assert.ok(analyze.body.client_run_id);assert.ok(analyze.idempotencyKey);
   assert.equal(rig.analysis[0].analysis.status,"queued");assert.equal(rig.timers.length,1);
 });
