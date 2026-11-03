@@ -285,7 +285,11 @@ Node 자식 프로세스가 제한된 환경에서는 지원되는 Node의 `--ex
 
 ### CCTV ID 목록으로 3D 자동 촬영·사진 등록
 
-통합 화면의 `scene3d/vehicles/playground/main.js`는 `captureRequestedCameras(request, settings)`를 제공한다. GIS가 선정한 **고유 CCTV ID**를 받아 각 지점의 모든 설정 방향을 한 번씩 촬영하고 `/api/v1/photos`에 순서대로 등록한다. 표시 번호로 지점을 추정하거나 3D에서 도착지 반경을 다시 계산하지 않는다. 아직 GIS 요청을 조회하는 HTTP 연결은 없으므로 화면을 열기만 해서는 실행되지 않는다.
+통합 화면의 **시나리오 → GIS 자동 촬영**에서 공통 API 요청 대기를 시작한다. 시나리오 연동 설정의 API 주소를 사용하며, 비어 있으면 분석창 설정을 사용한다. 인증은 같은 출처의 팀 로그인 세션을 사용한다(DECISIONS §383-3). GIS와 같은 시나리오 ID·탭 ID, 사전에 정한 기대 결과와 근거를 입력한다. 서버 시나리오를 저장·불러오면 해당 ID를 채우고 파일 가져오기·화면 초기화는 ID를 비운다. `tab-demo-1`은 GIS와 3D 첫 연결 시험에 함께 사용하는 임시 기본값이며 탭 자동 연결 기능이 아니다. 화면을 여는 것만으로 요청 대기를 시작하지 않는다.
+
+`capture-request-worker.js`는 `/api/v1/capture-requests`에서 지정 탭의 대기 요청을 조회하고 현재 시나리오와 맞는 회차만 받는다. GIS가 선정한 **고유 CCTV ID**를 각 지점의 모든 설정 방향으로 펼친 뒤, 방향별 도로 ID·실행 UUID를 PUT으로 먼저 수령 보고한다. 수령에 성공해야 촬영하며, `/api/v1/photos` 등록 직후 사진 ID를 먼저 보고하고 분석 요청·조회·최종 결과 보고를 이어간다. 표시 번호로 지점을 추정하거나 3D에서 도착지 반경을 다시 계산하지 않는다. 촬영·등록·분석 전 서버 상태를 확인해 GIS 취소·만료 회차의 후속 작업을 막는다. 공통 API 계약과 GIS 코드는 이 연결에서 바꾸지 않는다.
+
+기존 직접 호출 진입점 `scene3d/vehicles/playground/main.js`의 `captureRequestedCameras(request, settings)`도 유지한다. 이 기본 호출은 사진 등록만 실행하며, 위 요청 처리기가 `analyze: true`를 지정한 실행에서만 자동 분석을 연결한다.
 
 | 인자 | 필요한 값 |
 |---|---|
@@ -293,8 +297,10 @@ Node 자식 프로세스가 제한된 환경에서는 지원되는 Node의 `--ex
 | `settings` | `apiBase`, `configId`, `vehicleProfileId`, `privacyReviewRef`. 팀 화면은 같은 출처 로그인 세션을 사용하며, 하위 API를 직접 호출할 때만 선택적으로 `token`을 전달할 수 있다. |
 | 촬영 전 기대 조건 | `settings.expectedOutcome`, `settings.expectedBasis`, 선택적인 `settings.expectedFreeWidthM`(0 이상 유한값 또는 null), `settings.sceneVersion` |
 
-기대 결과는 기존 분석창과 같은 `normal`·`detour`·`blocked`·`analysis_unavailable` 중 사전에 정한 값이다. 별도로 확인하지 않은 기대 폭을 GIS 폭으로 채우지 않는다. 토큰은 소스·결과 기록에 넣지 않는다. 사진 등록은 기존 multipart PNG·metadata·실험 JSON 형식을 재사용하며 자동 분석 요청은 하지 않는다. 자동 촬영에는 도로 마스크와 PC 폴더 저장을 추가하지 않고, 기존 수동 촬영의 PNG·마스크·JSON 저장은 유지한다.
+기대 결과는 기존 분석창과 같은 `normal`·`detour`·`blocked`·`analysis_unavailable` 중 사전에 정한 값이다. 별도로 확인하지 않은 기대 폭을 GIS 폭으로 채우지 않는다. 토큰은 메모리에서만 사용하고 소스·결과 기록·브라우저 영속 저장소에 넣지 않는다. 사진 등록은 기존 multipart PNG·metadata·실험 JSON 형식을 재사용한다. 요청 처리기의 분석 설정·차량 ID는 GIS가 접수한 회차 값을 사용한다. 자동 촬영에는 도로 마스크와 PC 폴더 저장을 추가하지 않고, 기존 수동 촬영의 PNG·마스크·JSON 저장은 유지한다.
 
-실행 중에는 장면 편집을 잠그고 진행·중지·재시도·결과 기록 저장을 표시한다. 등록 오류가 나면 같은 PNG·본문·멱등 키로 재시도하며, 고장·지점/도로 대응 실패는 방향별 사유로 남긴다. 중지는 이후 작업을 막으며 이미 보낸 사진의 서버 등록 취소를 뜻하지 않는다. 같은 탭의 최근 20개 요청은 중복 실행을 막지만 새로고침·여러 탭을 포함하는 서버 차원의 중복 방지는 별도다. 상태 조회·중지·재시도는 각각 `automaticCaptureState()`·`stopAutomaticCapture()`·`retryAutomaticCapture()`를 사용한다. 하위 API의 명시 토큰 호출에 대한 `retryAutomaticCapture({token})`도 유지한다.
+실행 중에는 장면 편집을 잠그고 등록·분석 진행과 중지·결과 기록 저장을 표시한다. 직접 호출의 등록 재시도는 같은 PNG·본문·멱등 키를 유지한다. 공통 요청의 수령·보고 재전송도 같은 본문·키를 유지하고 서버 버전 충돌 시 촬영을 시작하지 않는다. 고장·지점/도로 대응 실패·분석 불가는 방향별 사유로 남긴다. 빨강 통행 판정은 분석 성공이며 실행 실패와 구분한다. 중지는 이후 작업을 막고 미처리 방향을 실패로 보고하지만 이미 보낸 사진 삭제나 서버 AI 작업 취소를 뜻하지 않는다. GIS가 취소했거나 만료된 회차를 다시 실행 상태로 바꾸지 않는다. 직접 호출은 같은 탭의 최근 20개 요청 중복 실행을 막는다. 상태 조회·중지·재시도는 각각 `automaticCaptureState()`·`stopAutomaticCapture()`·`retryAutomaticCapture()`를 사용한다. 로그인 세션이 끝나면 다시 로그인한 뒤 같은 요청을 재시도한다. 하위 API의 명시 토큰 호출에 대한 `retryAutomaticCapture({token})`도 유지한다.
 
-2026-10-29 클라우드 Chromium에서 실제 렌더 이미지와 합성 사진 API 응답으로 여러 방향 촬영·재시도·중지·수동 촬영 보존을 확인했다. 실제 서버·DB/S3 등록, GIS 요청 전달·진행 보고, AI·도로 반영은 이 검수에 포함하지 않았다. 현재 실행부와 남은 연결은 MASTER §21-5d를 따른다.
+2026-10-29 클라우드 Chromium에서 실제 렌더 이미지와 합성 사진 API 응답으로 여러 방향 촬영·재시도·중지·수동 촬영 보존을 확인했다. 실제 서버·DB/S3 등록, GIS 요청 전달·진행 보고, AI·도로 반영은 당시 검수에 포함하지 않았다.
+
+2026-10-30에는 Linux Chromium 154·SwiftShader의 실제 1920×1080 렌더와 합성 API로 수령·사진 선보고·분석·중복 방지·취소 등 24건, 표시 보완 후 재검수 21건을 통과했고 JS 오류는 0건이었다. 별도로 새 요청 처리기를 실제 로컬 FastAPI·PostgreSQL·파일 저장소에 연결해 정상 완료·부분 실패·사용자 중지·GIS 취소·UUID/UTC 거절·응답 유실 후 멱등 재시도를 확인했다. 후자는 합성 PNG·분석기를 사용했다. 증거는 저장소 밖 `/workspace/firelane-evidence/capture-request-link-20261030/`의 `browser-results.json`, `final/browser-results.json`, `real-api/` 결과와 화면·촬영 파일이다. 실제 AI·EC2·Windows·GIS 화면까지의 전체 실행은 미검수다. 현재 범위는 MASTER §21-5d와 DECISIONS §383-2를 따른다.

@@ -10298,6 +10298,46 @@ API 요청·응답 형식과 DB 표는 바꾸지 않았다(`publication_reason_c
 
 2026-10-30 PR #384에 dev의 #381 병합 커밋 09c3637을 통합했다. 먼저 반영된 결정 §381은 유지하고 분석 그림·촬영 요청의 현재 번호를 §382·§383·§383-1로 옮겨 참조를 맞췄다. 충돌은 이 문서 한 파일에서 발생했으며, 해결 커밋과 검사 결과는 PR #384와 충돌 이슈 #385에 기록한다.
 
+### 383-2. GIS 촬영 회차를 3D에서 수령하고 사진·분석 결과를 공통 API에 보고한다
+
+> 2026-10-30 · 사용자 구현 요청 · 3D 파트 · #347 후속
+
+10/29에는 GIS CCTV ID 목록을 받아 모든 방향을 촬영·등록하는 3D 실행부만 있었고, 공통 API의 요청을 받아 실행하고 진행을 돌려주는 연결은 없었다. 사용자 요청으로 최신 dev의 §383·09 §2.2 계약을 사용해 이 연결을 추가한다. GIS의 반경 선정·회차 생성과 공통 서버 계약은 수정하지 않는다. 기존 같은 PC용 촬영 요청 큐와 공통 API를 같은 것으로 취급하지 않는다.
+
+`capture-request-client.js`는 simulation 인증으로 GET 목록/단건과 expected_version·Idempotency-Key를 포함한 PUT을 처리한다. `capture-request-worker.js`는 지정 탭의 pending 회차 중 현재 시나리오와 맞는 것만 선택한다. `createCaptureBatch`가 전체 방향의 도로 ID·client_run_id UUID를 먼저 고정하고, 서버 수령 성공 뒤 촬영을 시작한다. 잘못된 지점·방향은 사유로 남기며 다른 지점·도로로 임의 대체하지 않는다. 선점 실패·버전 충돌은 촬영으로 넘어가지 않는다. 응답 유실 재전송은 같은 본문·키를 유지하며 DB JSONB가 바꾼 속성 순서는 값 차이로 오인하지 않는다.
+
+등록한 photo_id·captured_at·scene_version을 먼저 보고하고, 같은 사진에 네 필드 분석 요청·작업 조회를 연결한다. 회차의 config_id·vehicle_profile_id를 사용하고 방향별 job_id·analysis_result_id·분석 사진 출처·사유를 보고한다. 모든 방향이 끝나면 성공 수에 맞춰 completed·partial·failed로 종료한다. 빨강 통행 판정은 분석 성공이며 분석 불가·실행 오류와 구분한다. 기본 `captureRequestedCameras(request, settings)` 직접 호출은 등록 전용을 유지하고 요청 처리기의 `analyze: true` 실행만 분석을 이어간다. 새 사진의 분석 접수는 서버가 처리하며 3D가 임의로 재사용 판정·기준폭을 만들지 않는다.
+
+촬영·등록·분석과 진행 보고 전에 서버 회차와 시나리오를 다시 확인한다. GIS 취소·기한 만료·시나리오 교체 뒤에는 후속 작업을 멈추고 종료된 회차를 되살리지 않는다. 3D 사용자가 중지하면 미처리 방향을 실패로 보고하고 이미 끝난 결과를 보존한다. 이는 등록 사진 삭제·실행 중 AI 작업의 즉시 취소가 아니다. 토큰 실패·서버 보고 실패를 성공으로 간주하지 않으며 마지막 보고 여부와 실패 사유를 남긴다.
+
+시나리오 메뉴의 접힌 **GIS 자동 촬영**에 대기 시작·중지·상태를 둔다. 기존 시나리오 연동 설정의 API 주소·토큰을 쓰고 빈 값은 분석창 설정을 사용한다. GIS와 같은 시나리오 ID·탭 ID와 사전 기대 결과·근거가 필요하며 기대 폭은 선택값이다. 서버 시나리오 저장·불러오기 시 ID를 맞추고 파일 가져오기·초기화는 비운다. `tab-demo-1`은 첫 연결 시험값이며 탭 자동 전달은 남는다. 연결 중 설정을 잠그고 실제 실행 중에는 화면의 중지·Esc를 사용할 수 있다. 페이지 진입·새로고침으로 자동 연결하지 않고 토큰을 파일·브라우저 영속 저장소에 넣지 않는다. RGB·실험 JSON 등록을 재사용하며 기존 수동 PNG·마스크·JSON 저장과 편집/Undo는 유지한다.
+
+강제자 — `capture-request-client.test.mjs`·`capture-request-worker.test.mjs`의 응답 검증·탭/시나리오 대조·선점·멱등 재시도·취소/만료·완료 보고, `capture-batch.test.mjs`·`automatic-capture.test.mjs`·`analysis-api.test.mjs`의 UUID·사진 선보고·분석 출처·중지·등록 전용 회귀, `capture-connection.test.mjs`·`scenario-session.test.mjs`의 설정·토큰·시나리오 ID 동기화·중지 검사를 둔다. 실제 로컬 API 검수에서 발견한 JSONB 속성 순서 차이와 촬영 시각의 UTC 표기를 회귀 검사로 보존한다.
+
+검수 — Linux Chromium 154·SwiftShader의 실제 GCTV3 세 방향 1920×1080 렌더와 합성 API로 24건, 진행 표시 보완 후 21건을 통과했고 JS 오류는 0건이었다. 별도로 새 요청 처리기를 실제 로컬 FastAPI·PostgreSQL·파일 저장소에 연결해 정상 완료·부분 실패·사용자 중지·GIS 취소·잘못된 UUID/UTC 거절·수령 및 사진 진행 보고 응답 유실 후 재전송을 확인했다. 후자의 사진과 분석기는 합성이다. 증거는 저장소 밖 `/workspace/firelane-evidence/capture-request-link-20261030/`의 `browser-results.json`, `final/browser-results.json`, `real-api/` 결과와 화면·촬영 파일이다. 실제 AI·S3·EC2·사용자 Windows·GIS 화면에서 사진/도로색/경로까지 이어지는 전체 시험, dev 병합·배포와 이슈 종료는 별도로 확인한다.
+
+### 383-3. 최신 dev의 팀 로그인과 GIS 자동 촬영 연결을 함께 유지한다
+
+> 2026-11-03 · 사용자 요청 · 최신 dev를 part/3d에 병합
+
+`part/3d`의 `0f1ce9fe4a3a6532ea27ecd3bb354067063ace60`에 최신 `dev` `9485806d2e50843d3a2445e82e0aadf7c43ae253`을 병합하면서 실제 미해결 파일 목록으로 충돌 7개를 확인했다. 먼저 dev에 반영된 로그인·분석 기능과 §383-2의 GIS 요청 처리기를 함께 유지한다.
+
+| 실제 충돌 파일 | 원인과 해결 기준 |
+|---|---|
+| `docs/PLAN.md` | dev의 서버 배포·차량·분석 근거 현황과 3D 요청 처리기 구현 기록이 같은 문단에 추가됐다. 배포 근거와 3D 구현을 모두 남기고 실제 팀 환경 전체 검수는 미완료로 구분한다. |
+| `scene3d/README.md` | 토큰 없는 팀 로그인 재시도 안내와 촬영·분석·보고 안내가 겹쳤다. 같은 출처 세션 사용과 실행·중지·재시도 범위를 함께 설명한다. |
+| `scene3d/cctv/analysis-api.js`·`analysis-api.test.mjs` | dev의 쿠키 인증과 3D의 기존 사진 분석·실행 식별자 처리가 같은 설정·요청·검사 부분을 바꿨다. 인증 경계를 유지하면서 사진 선보고 뒤 같은 실행의 분석을 이어간다. |
+| `scene3d/integrated/automatic-capture.js`·`automatic-capture.test.mjs` | dev의 세션 재시도와 3D의 분석·요청 진행 보고가 겹쳤다. 등록 전용 직접 호출과 요청 처리기의 자동 분석을 유지하고, 인증 방식에 맞춰 같은 촬영본을 재시도한다. |
+| `scene3d/integrated/scenario-session.test.mjs` | dev의 토큰 입력 제거 검사와 3D의 시나리오 ID 동기화 검사가 겹쳤다. 로그인 화면과 서버 저장·복원 때의 ID 전달을 함께 검사한다. |
+
+충돌 표시 밖에서도 새 촬영 요청 클라이언트가 토큰을 필수로 요구하면 §399에서 토큰 입력칸을 없앤 화면과 연결되지 않는다. 요청 대기·수령·진행 보고도 같은 출처의 로그인 세션을 사용하도록 연결하고, 다른 출처에 쿠키를 보내지 않으며 하위 API의 명시적 Bearer 지원은 유지한다. 기존 GIS의 대상 선정·회차 계약과 3D의 방향별 촬영·분석·취소·멱등 재시도는 바꾸지 않는다. §383-2의 10/30 토큰 입력 설명과 당시 검수는 과거 상태로 보존하며 현재 실행 안내는 이 절과 scene3d README를 따른다.
+
+강제자 — `scene3d/cctv/analysis-api.test.mjs`·`capture-request-client.test.mjs`, `scene3d/integrated/automatic-capture.test.mjs`·`capture-connection.test.mjs`·`scenario-session.test.mjs`로 로그인·명시 토큰·다른 출처 거절과 요청 실행·시나리오 연결을 확인한다. 문서 참조와 번호는 `tests/test_docref.py`·`tests/test_doc_style.py`로 확인한다. 실제 명령·검사 결과와 해결 커밋은 이 통합의 병합 커밋 본문에 기록한다. 운영 DB·EC2 배포·실제 AI/GIS 전체 검수는 이번 충돌 해결로 완료 처리하지 않는다.
+
+병합 당시에는 part/3d → dev 열린 PR이 없어 충돌 기록이 원격 미등록이었다. 이후 PR #399에 해결 커밋 `a68cd61`과 이력을 신고했고, 충돌 이슈 #400·발생 ID `C-1269b1b877749c14`로 연결했다. 기존 PR #376과 충돌 이슈 #377은 10/30 병합 완료된 과거 회차이므로 재사용하거나 갱신하지 않는다.
+
+PR #399의 차량 모델 CI는 `ubuntu-latest`가 Ubuntu 26.04를 선택하면서 고정 Python 3.12.7 배포본을 찾지 못해 검사 시작 전에 실패했다. 공식 `actions/python-versions` 배포 목록에서 3.12.7의 Linux 24.04 x64 지원을 확인해 Linux runner만 `ubuntu-24.04`로 고정한다. Linux·Windows의 Python 3.12.7 일치, 원본 바이트 검사와 차량 생성 검사는 유지한다. 로컬 Python 3.12.14에서 CI 환경·원본 바이트 40개와 차량 모델 30개 검사를 통과했으며, 실제 runner와 Python 3.12.7 조합은 원격 CI에서 별도로 확인한다.
+
 ## 384. 기준 사진과 비교해 무변화는 재사용하고, 변화·비교 불가는 다시 재며, 변화 뒤 실패는 도로 값을 비운다
 
 > 2026-10-29 · 사용자 요청 · 사진 분석(이가연) · PLAN #96 일부 · §381 후속
