@@ -238,11 +238,10 @@ def test_invalid_gis_reference_does_not_run_ai_or_invent_metres(workers):
     assert workers.received == [] and workers.closed == 0
 
 
-def test_plain_api_image_reports_missing_ai_dependency(monkeypatch):
-    monkeypatch.setattr(analysis_runtime, "WIDTH_TOOL", Path("missing-width-tool.mjs"))
+def test_plain_api_image_reports_missing_ai_dependency(tmp_path):
 
     with pytest.raises(analysis_runtime.AnalysisRuntimeError) as error:
-        analysis_runtime.analyze_photo(b"synthetic", 6.0)
+        analysis_runtime.analyze_photo(b"synthetic", 6.0, tools_dir=tmp_path)
 
     assert error.value.reason_code == "dependency_unavailable"
 
@@ -287,7 +286,7 @@ def test_installed_ai_image_finds_tools_beside_health_check(monkeypatch, tmp_pat
                        str(tools_dir / "check_model_readiness.py"))
     monkeypatch.chdir(tmp_path)
 
-    assert analysis_runtime._resolve_tools_dir() == tools_dir
+    assert analysis_runtime.resolve_tools_dir() == tools_dir
 
 
 def test_editable_checkout_finds_tools_without_health_check(monkeypatch, tmp_path):
@@ -302,4 +301,4 @@ def test_editable_checkout_finds_tools_without_health_check(monkeypatch, tmp_pat
     monkeypatch.delenv("FIRELANE_MODEL_HEALTH_CHECK", raising=False)
     monkeypatch.chdir(tmp_path)
 
-    assert analysis_runtime._resolve_tools_dir() == tools_dir
+    assert analysis_runtime.resolve_tools_dir() == tools_dir

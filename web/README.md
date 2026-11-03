@@ -192,12 +192,12 @@ GET의 회차 `items`에 등록된 `photo_id`부터 읽고, 분석 작업의 실
 
 기본 GIS 상단 **사진별 분석 보기** 또는 사진이 등록된 CCTV 마커를 눌러 사진창을 연다. 아래 **사진 선택**과 양옆 화살표로 사진을 바꾼다. **원본 / SegFormer / DaCUP / 측정선** 탭은 `dataset: simulation` 사진에서만 표시하며, real과 데이터셋 정보가 없는 기존 현장 사진은 원본만 표시한다.
 
-- SegFormer: 계산에 사용한 B0 의미분류 마스크를 원본 위에 표시한다.
+- SegFormer: 신규 B2 분석 또는 기존 B0 결과에 저장된 의미분류 마스크를 원본 위에 표시한다.
 - DaCUP: 같은 계산의 score>0.5 장애물 의심 영역을 빨강으로 표시한다.
 - 측정선: 노랑 점선은 분석 ROI, 하늘색은 GIS 기준 전체 폭, 초록 A–B는 실제 폭 환산에 사용한 남은 통로다. 인접 두 행의 겹침이 최소값이면 주황 점선으로 인접 행을 표시한다. GIS 기준 폭·픽셀 비율·산출식·원본 기준 A/B 좌표를 함께 보여준다.
 - 미산출 사진은 원본과 이유를 표시하며 측정선을 만들지 않는다. 분석 대기/실패 시 완료 후 보기를 다시 선택한다. 화면상의 선은 지면 원근 보정이나 타이어 접지 검증을 뜻하지 않는다.
 
-**공통 API(simulation) 사진**(2026-10-30, DECISIONS §395)은 서버에 저장된 결과만 조회한다. 버튼은 AI를 다시 실행하지 않는다. 현재 사진의 버전·도로·분석 상태를 확인한 뒤 결과 ID를 현재 사진의 완료된 분석 → 촬영 회차 항목 → 현재 게시 결과 캐시 순서로 찾고, ID가 없으면 `roads/status`를 조회한다. 오래된·진행 중 분석이나 결과 없는 촬영 회차는 과거 게시 결과로 대체하지 않는다. SegFormer는 `GET /analysis-results/{id}/segmentation`만, 측정선은 같은 기록과 `GET /analysis-results/{id}/measurement`(폭 계산기 출력 그대로)를 읽어 기존 그리기 코드로 표시한다. 저장 기록의 원본 SHA256·크기가 지금 사진과 다르면(다른 사진·이전 결과·재사용 원본) 겹쳐 그리지 않고 사유를 표시한다. 기록이 없는 과거 결과는 「재분석 필요」로 표시한다. 두 근거는 새로 분석한 결과(3D 화면의 촬영·등록, 도착지 촬영 회차)에 함께 저장된다. DaCUP 보기는 SegFormer + DaCUP 설정(`cfg-segformer-dacup-corridor-v1`, DECISIONS §396) 결과에 저장된 장애물 마스크를 `GET /analysis-results/{id}/obstacles`로 읽어 그린다. 기본 설정 `cfg-segformer-b2-corridor-v1` 결과에는 마스크가 없어 「DaCUP 미사용」 사유만 표시한다.
+**공통 API(simulation) 사진**(2026-10-30, DECISIONS §395)은 서버에 저장된 결과만 조회한다. 버튼은 AI를 다시 실행하지 않는다. 현재 사진의 버전·도로·분석 상태를 확인한 뒤 결과 ID를 현재 사진의 완료된 분석 → 촬영 회차 항목 → 현재 게시 결과 캐시 순서로 찾고, ID가 없으면 `roads/status`를 조회한다. 오래된·진행 중 분석이나 결과 없는 촬영 회차는 과거 게시 결과로 대체하지 않는다. SegFormer는 `GET /analysis-results/{id}/segmentation`만, 측정선은 같은 기록과 `GET /analysis-results/{id}/measurement`(폭 계산기 출력 그대로)를 읽어 기존 그리기 코드로 표시한다. 저장 기록의 원본 SHA256·크기가 지금 사진과 다르면(다른 사진·이전 결과·재사용 원본) 겹쳐 그리지 않고 사유를 표시한다. 기록이 없는 과거 결과는 「재분석 필요」로 표시한다. 두 근거는 새로 분석한 결과(3D 화면의 촬영·등록, 도착지 촬영 회차)에 함께 저장된다. DaCUP 보기는 SegFormer + DaCUP 설정(신규 `cfg-segformer-b2-dacup-corridor-v1`, 기존 결과 `cfg-segformer-dacup-corridor-v1`, DECISIONS §396) 결과에 저장된 장애물 마스크를 `GET /analysis-results/{id}/obstacles`로 읽어 그린다. 기본 설정 `cfg-segformer-b2-corridor-v1` 결과에는 마스크가 없어 「DaCUP 미사용」 사유만 표시한다.
 
 촬영 회차 밖의 simulation은 도로색·경로를 회색 미확인으로 유지하면서, 사진창의 저장 근거 조회에는 별도로 현재 게시 결과 ID를 사용한다(DECISIONS §400). 새로고침 뒤에도 현재 사진과 원본 해시·크기가 맞는 저장 그림을 볼 수 있다. 로그인·데이터셋·차량이 바뀌거나 조회가 실패하면 이전 결과 ID를 사용하지 않는다.
 

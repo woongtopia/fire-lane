@@ -452,6 +452,8 @@ def test_cli_connects_storage_and_model_together_without_hiding_dependency_failu
 @pytest.mark.parametrize("explicit", [True, False])
 def test_cli_enables_selected_model_probe_from_option_or_environment(tmp_path, monkeypatch, explicit):
     args, apps = prepare_cli(tmp_path, monkeypatch)
+    for name in ("serve.py", "segment_photo.py", "road_width_service.py", "estimate_photo_width.mjs"):
+        (tmp_path / name).touch()
     script = tmp_path / "check-model.py"
     script.write_text("# test placeholder\n", encoding="utf-8")
     model = tmp_path / "model"
@@ -470,12 +472,52 @@ def test_cli_enables_selected_model_probe_from_option_or_environment(tmp_path, m
         return lambda: "ready"
 
     monkeypatch.setattr(cli, "ModelReadinessProbe", probe)
-    assert cli.main(args) == 0
+    storage = SimpleNamespace(store=SimpleNamespace(check_bucket=lambda: "ready"))
+    monkeypatch.setattr(cli, "load_object_storage", lambda *_: storage)
+    assert cli.main([*args, "--storage-config", str(tmp_path / "storage.json")]) == 0
+    service = apps[0].state.photo_analysis_service
+    assert service._analyzer.keywords["tools_dir"] == script.parent
+    assert service._comparer.keywords["tools_dir"] == script.parent
     assert calls == [[str(interpreter), "-B", str(script), "--model-dir", str(model)]]
     status, health = apps[0].state.health_service.check()
     assert status == 503
     assert health["dependencies"]["model"] == "ready"
     assert health["dependencies"]["worker"] == "unknown"
+
+
+def test_cli_b2_override_analyzes_png_with_ready_model(tmp_path, monkeypatch):
+    """Run with local B2 weights and the AI interpreter when provisioned."""
+    model = os.environ.get("FIRELANE_TEST_B2_MODEL")
+    interpreter = os.environ.get("FIRELANE_TEST_B2_PYTHON")
+    if not model or not interpreter:
+        pytest.skip("requires local B2 model and AI interpreter")
+    from io import BytesIO
+    from PIL import Image
+
+    args, apps = prepare_cli(tmp_path, monkeypatch)
+    stale = tmp_path / "b0-tools"
+    stale.mkdir()
+    for name in ("check_model_readiness.py", "serve.py", "segment_photo.py",
+                 "road_width_service.py", "estimate_photo_width.mjs"):
+        (stale / name).touch()
+    monkeypatch.setenv("FIRELANE_MODEL_HEALTH_CHECK", str(stale / "check_model_readiness.py"))
+    monkeypatch.setenv("FIRE_LANE_SEGFORMER_MODEL", model)
+    monkeypatch.setenv("FIRE_LANE_SEGMENT_PYTHON", interpreter)
+    selected = Path(__file__).resolve().parents[1] / "tools/check_model_readiness.py"
+    storage = SimpleNamespace(store=SimpleNamespace(check_bucket=lambda: "ready"))
+    monkeypatch.setattr(cli, "load_object_storage", lambda *_: storage)
+    assert cli.main([*args, "--storage-config", str(tmp_path / "storage.json"),
+                     "--model-health-check", str(selected)]) == 0
+    with TestClient(apps[0]) as client:
+        response = client.get("/api/v1/health", headers={
+            "Authorization": "Bearer model-health-test-token", "X-Dataset-Id": "real",
+        })
+    assert response.json()["dependencies"]["model"] == "ready"
+    png = BytesIO()
+    Image.new("RGB", (32, 24), "gray").save(png, format="PNG")
+    service = apps[0].state.photo_analysis_service
+    result = service._analyzer(png.getvalue(), 6.0, model_dir=service._model_dir)
+    assert result.preview["model"]["id"] == B2_MODEL_ID
 
 
 @pytest.mark.parametrize("unset_name", ["FIRE_LANE_SEGMENT_PYTHON", "FIRE_LANE_SEGFORMER_MODEL"])

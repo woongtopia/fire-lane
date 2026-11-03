@@ -193,6 +193,7 @@ def test_packaged_frame_comparison_runs_without_repository_tools(tmp_path):
     copied = _context_sources()
     assert "tools/frame_change.py" in copied
     target = tmp_path / "tools"
+    shutil.copytree(ROOT / "src/contracts", tmp_path / "src/contracts")
     target.mkdir()
     for source in copied:
         if source.startswith("tools/") and (ROOT / source).is_file():
@@ -201,11 +202,11 @@ def test_packaged_frame_comparison_runs_without_repository_tools(tmp_path):
 import io, runpy, sys
 from pathlib import Path
 from PIL import Image
+sys.path.insert(0, str(Path(sys.argv[2]).parent / "src"))
 compare = runpy.run_path(sys.argv[1])["compare_frames"]
-compare.__globals__["TOOLS_DIR"] = Path(sys.argv[2])
 out = io.BytesIO()
 Image.new('RGB', (32, 32), (100, 100, 100)).save(out, format='PNG')
-assert compare(out.getvalue(), out.getvalue()) == {'action':'reuse','code':'identical'}
+assert compare(out.getvalue(), out.getvalue(), tools_dir=Path(sys.argv[2])) == {'action':'reuse','code':'identical'}
 """
     result = subprocess.run([sys.executable, "-I", "-c", code, str(ROOT / "src/firelane_api/analysis_runtime.py"), str(target)],
                             cwd=tmp_path, capture_output=True, text=True, timeout=30)

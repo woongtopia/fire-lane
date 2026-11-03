@@ -20,14 +20,14 @@ from typing import Literal
 from contracts.analysis_models import is_b2_preview
 
 
-def _resolve_tools_dir() -> Path:
+def resolve_tools_dir(health_check: str | Path | None = None) -> Path:
     """Find sibling workers in both the editable tree and the installed AI image."""
     candidates = []
-    health_check = os.environ.get("FIRELANE_MODEL_HEALTH_CHECK")
+    if health_check is None:
+        health_check = os.environ.get("FIRELANE_MODEL_HEALTH_CHECK")
     if health_check:
         configured = Path(health_check)
-        if configured.is_absolute():
-            candidates.append(configured.parent)
+        candidates.append(configured.resolve().parent)
     candidates.extend((Path(__file__).resolve().parents[2] / "tools", Path.cwd() / "tools"))
     required = ("serve.py", "segment_photo.py", "road_width_service.py",
                 "estimate_photo_width.mjs")
@@ -37,8 +37,6 @@ def _resolve_tools_dir() -> Path:
     return candidates[0]
 
 
-TOOLS_DIR = _resolve_tools_dir()
-WIDTH_TOOL = TOOLS_DIR / "estimate_photo_width.mjs"
 SEGMENTATION_TIMEOUT_SECONDS = 75
 WIDTH_TIMEOUT_SECONDS = 20
 
@@ -65,11 +63,12 @@ class AnalysisRuntimeError(RuntimeError):
         self.reason_code = reason_code
 
 
-def _load_pipeline():
+def _load_pipeline(tools_dir: Path | None = None):
     """Load tools lazily so the ordinary API image remains importable."""
-    if not WIDTH_TOOL.is_file():
+    tools_dir = tools_dir or resolve_tools_dir()
+    if not (tools_dir / "estimate_photo_width.mjs").is_file():
         raise AnalysisRuntimeError("dependency_unavailable")
-    tools_path = str(TOOLS_DIR)
+    tools_path = str(tools_dir)
     if tools_path not in sys.path:
         sys.path.insert(0, tools_path)
     try:
@@ -90,7 +89,7 @@ def _dacup_ready(dacup_photo) -> bool:
 
 def analyze_photo(
     data: bytes, reference_width_m: float | None, *, model_dir: Path | None = None,
-    with_obstacles: bool = False,
+    with_obstacles: bool = False, tools_dir: Path | None = None,
 ) -> WidthEstimate:
     """Return an estimated ROI width or a genuine width-unavailable result.
 
@@ -101,7 +100,8 @@ def analyze_photo(
     DaCUP adapter and hands its mask to the same width tool, as the local demo does.
     A missing DaCUP runtime is dependency_unavailable; it never falls back to SegFormer only.
     """
-    segment_photo, road_width_service, serve = _load_pipeline()
+    tools_dir = tools_dir or resolve_tools_dir()
+    segment_photo, road_width_service, serve = _load_pipeline(tools_dir)
     if not isinstance(data, bytes) or not 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES:
         raise AnalysisRuntimeError("internal_error")
     if reference_width_m is not None and not road_width_service.positive_number(reference_width_m):
@@ -131,7 +131,7 @@ def analyze_photo(
                 payload["obstacles"] = dacup_photo.analyze(data, preview, serve.run_worker)
             request = json.dumps(payload, ensure_ascii=True, allow_nan=False).encode("utf-8")
             code, encoded = serve.run_worker(
-                [os.environ.get("FIRE_LANE_NODE", "node"), str(WIDTH_TOOL)],
+                [os.environ.get("FIRE_LANE_NODE", "node"), str(tools_dir / "estimate_photo_width.mjs")],
                 request, timeout=WIDTH_TIMEOUT_SECONDS, max_output=65536,
             )
             if code:
@@ -163,13 +163,13 @@ def analyze_photo(
                 raise AnalysisRuntimeError("dependency_unavailable") from None
 
 
-def compare_frames(reference: bytes, current: bytes) -> dict[str, str]:
+def compare_frames(reference: bytes, current: bytes, *, tools_dir: Path | None = None) -> dict[str, str]:
     """Compare a camera's last successful photo with the new one (tools/frame_change.py).
 
     Returns only the action ("reuse" or "measure") and a fixed code. Anything that
     cannot be compared is measured again; it is never treated as "unchanged".
     """
-    tools_path = str(TOOLS_DIR)
+    tools_path = str(tools_dir or resolve_tools_dir())
     if tools_path not in sys.path:
         sys.path.insert(0, tools_path)
     try:
