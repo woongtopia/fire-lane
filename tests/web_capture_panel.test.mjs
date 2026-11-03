@@ -6,6 +6,7 @@ import vm from "node:vm";
 import {createCapturePanel} from "../web/js/ui/capture-panel.js";
 import {createCaptureExample} from "../web/js/ui/capture-example.js";
 import {createSharedPhotoWidths} from "../web/js/demo/shared-photo-widths.js";
+import {apiFetch} from "../web/js/api-client.js";
 
 const {JSDOM}=createRequire(import.meta.url)("jsdom");
 const data=JSON.parse(readFileSync(new URL("../web/data/capture-request-example.json",import.meta.url),"utf8"));
@@ -18,7 +19,7 @@ const {createVehicleAssessment}=await import("../web/js/ui/vehicle-assessment.js
 const settle=async()=>{for(let n=0;n<4;n++)await new Promise(resolve=>setImmediate(resolve));};
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
 
-async function setup(t,{dataset="real",read,connect,exampleData=data,integratedVehicle=false}={}){
+async function setup(t,{dataset="real",read,connect,session,exampleData=data,integratedVehicle=false}={}){
   t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,9,29)});
   const dom=new JSDOM('<!doctype html><div id="veh"></div><div id="host"></div>',{url:"http://localhost:8080/index.html"});
   const actualCalls=[],photoPackets=[],photoScopes=[],opens=[],refreshPhotos=[],destinationCalls=[];
@@ -61,7 +62,7 @@ async function setup(t,{dataset="real",read,connect,exampleData=data,integratedV
       properties:{cctv_site_id:id},geometry:{type:"Point",coordinates:[data.destination.lon,data.destination.lat]}})),
     distance:()=>1,getVehicleProfileId:()=>integratedVehicle ? assessment.captureVehicleProfileId() : selectedVehicle,
     setDestination:point=>{destinationCalls.push(point);void panel.updateDestination(point);},
-    request:actualRequest,loadExample:async()=>structuredClone(exampleData),
+    request:actualRequest,session,loadExample:async()=>structuredClone(exampleData),
     fetchImpl:()=>assert.fail("예시 화면 연결 검사가 실제 네트워크에 접근하면 안 됩니다.")});
   t.after(()=>{
     unsubscribeVehicle?.();assessment?.destroy();panel.destroy();store.stop();dom.window.close();
@@ -332,4 +333,26 @@ test("종료 중 도착지가 바뀌면 재개(openSituation 뒤 갱신) 때 새
   assert.ok(f.panel.getState().contextId);
   assert.notEqual(f.panel.getState().contextId,contextId);
   assert.equal(f.photoScopes.at(-1)?.contextId,f.panel.getState().contextId);
+});
+
+test("공개 촬영은 데이터셋 설정으로 요청하고 real 전환의 이전 회차 취소도 simulation에 보낸다",async t=>{
+  const api=createCaptureExample(structuredClone(data)),fetches=[];
+  let selected="simulation";
+  const f=await setup(t,{dataset:"simulation",session:()=>({public:true,dataset:selected}),
+    connect:async()=>({mode:"shared",serverSession:false,dataset:selected,publicAccess:{access_mode:"public",datasets:["real","simulation"]}}),
+    read:async(path,options)=>options.storage ? apiFetch(path,{...options,fetchImpl:async(url,init)=>{
+      fetches.push({url,...init});
+      return Response.json(await api.request(path,options));
+    }}) : api.request(path,options)});
+  await f.change("scenario",data.scenario_id);
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
+  const capture=fetches.find(call=>call.url==="/api/v1/capture-requests" && call.method==="POST");
+  assert.ok(capture);assert.ok(capture.headers["Idempotency-Key"]);
+  assert.equal(JSON.parse(capture.body).scenario_id,data.scenario_id);
+  selected="real";await f.panel.refreshConnection();await settle();
+  const cancel=fetches.find(call=>call.method==="PUT" && JSON.parse(call.body).status==="cancelled");
+  assert.ok(cancel,"전환 전에 열려 있던 요청을 취소한다");
+  assert.equal(cancel.headers["X-Dataset-Id"],"simulation");
+  assert.ok(fetches.every(call=>call.credentials==="omit" && call.headers.Authorization===undefined));
+  assert.match(f.find("status").textContent,/real 모드는 등록 사진/);
 });

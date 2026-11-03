@@ -6,7 +6,7 @@ import {createRequire} from "node:module";
 import {
   ApiError, SESSION_KEY, apiFetch, clearSession, formatApiError, logout, mountLoginStatus, mountTokenForm,
   readLoginAccount, readSession, subscribeAuthRequired, useLoginAccount,
-  saveSession, showApiError,
+  saveSession, showApiError, readPublicAccess, usePublicAccess, mountPublicDataset,
 } from "../web/js/api-client.js";
 
 const require = createRequire(import.meta.url);
@@ -311,4 +311,55 @@ test("로그아웃 버튼은 서버 세션을 지운 뒤 페이지를 다시 연
   assert.match(signedOut.children[0].textContent, /로그인이 필요합니다/);
   signedOut.children[2].click();
   assert.deepEqual(reloads, ["reload", "again"]);
+});
+
+const PUBLIC_ACCESS = {access_mode: "public", datasets: ["real", "simulation"]};
+
+test("공개 연결은 쿠키 없이 확인하고 탭에는 계정 대신 데이터셋만 남긴다", async () => {
+  const storage = signedIn("real");
+  const {calls, fetchImpl} = fakeFetch(json(200, {...PUBLIC_ACCESS,
+    actor_id: "public-demo", role: "reviewer", expires_at: null}), json(201, {request_id: "request-a"}));
+  const access = await readPublicAccess({fetchImpl});
+  assert.deepEqual(access, PUBLIC_ACCESS);
+  assert.equal(usePublicAccess(access, storage), "simulation");
+  assert.deepEqual(JSON.parse(storage.items.get(SESSION_KEY)), {public: true, dataset: "simulation"});
+  await apiFetch("/capture-requests", {method: "POST", body: {scenario_id: "scenario-a"},
+    idempotencyKey: "public-capture-a", storage, fetchImpl});
+  assert.ok(calls.every(({init}) => init.credentials === "omit" && init.headers.Authorization === undefined));
+  assert.equal(calls[0].init.method, "GET");
+  assert.equal(calls[1].init.headers["X-Dataset-Id"], "simulation");
+  assert.equal(calls[1].init.headers["Idempotency-Key"], "public-capture-a");
+  assert.equal(usePublicAccess(access, storage, "real"), "real");
+  assert.equal(usePublicAccess(access, storage), "real");
+  assert.throws(() => usePublicAccess(access, storage, "unknown"), error => error.code === "invalid_input");
+});
+
+test("공개 연결 응답이 로그인 계정이거나 허용 목록이 틀리면 인증 방식으로 우회하지 않는다", async () => {
+  for (const response of [ACCOUNT, {...PUBLIC_ACCESS, access_mode: "protected"},
+    {...PUBLIC_ACCESS, datasets: ["simulation"]}, {...PUBLIC_ACCESS, datasets: ["simulation", "simulation"]}, null]) {
+    await assert.rejects(readPublicAccess({fetchImpl: async () => json(200, response)}),
+      error => error.code === "unexpected_response");
+  }
+  await assert.rejects(readPublicAccess({fetchImpl: async () => json(401,
+    {error: {code: "authentication_required", message: "x"}})}), error => error.status === 401);
+});
+
+test("공개 화면은 로그인·로그아웃·계정·토큰 없이 데이터셋만 전환한다", () => {
+  const {JSDOM} = require("jsdom");
+  const {window} = new JSDOM("<div id=root></div>");
+  const storage = memoryStorage(), changes = [];
+  const form = mountPublicDataset(window.document.getElementById("root"),
+    {access: PUBLIC_ACCESS, storage, onChange: value => changes.push(value)});
+  const dataset = form.querySelector("select");
+  assert.equal(dataset.value, "simulation");
+  assert.deepEqual([...dataset.options].map(option => option.value), ["real", "simulation"]);
+  assert.equal(form.querySelector("input,button,output"), null);
+  assert.doesNotMatch(form.textContent, /로그인|로그아웃|public-demo|reviewer|토큰/);
+  for (const value of ["real", "simulation"]) {
+    dataset.value = value;
+    dataset.dispatchEvent(new window.Event("change"));
+    assert.deepEqual(readSession(storage), {public: true, dataset: value});
+  }
+  assert.deepEqual(changes, [{public: true, dataset: "real"}, {public: true, dataset: "simulation"}]);
+  window.close();
 });

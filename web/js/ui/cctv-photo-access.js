@@ -1,9 +1,10 @@
 /* 개발 서버가 선언한 저장 방식만 사용한다. 저장 실패 시 다른 저장소로 바꾸지 않는다.
    /api/photo-mode 응답: 404(토큰 입력) · {mode:"local"} · {mode:"shared"}(serve.py가 토큰을 보관)
-   · {mode:"shared",auth:"login"}(팀 사이트 로그인 세션, DECISIONS §399). */
+   · {mode:"shared",auth:"login"}(팀 사이트 로그인 세션, DECISIONS §399)
+   · {mode:"shared",auth:"public"}(로그인 없는 공용 시연). */
 import {createCctvPhotoApi} from "./cctv-photo-api.js";
 import {createLocalCctvPhotoApi} from "./cctv-photo-local.js";
-import {apiFetch,clearSession,readSession,readLoginAccount,useLoginAccount} from "../api-client.js";
+import {apiFetch,clearSession,readSession,readLoginAccount,useLoginAccount,readPublicAccess,usePublicAccess} from "../api-client.js";
 import {S} from "../state.js";
 
 export function createCctvPhotoAccess({
@@ -21,25 +22,39 @@ export function createCctvPhotoAccess({
     if(!resolving)resolving=(async()=>{
       const controller=new AbortController();modeController=controller;
       const timer=schedule(()=>controller.abort(),modeTimeoutMs);
-      let mode="shared",serverSession=false,login=false,dataset=null,account=null;
+      let mode="shared",serverSession=false,login=false,isPublic=false,dataset=null,account=null,publicAccess=null;
       try{
         const response=await fetchImpl("/api/photo-mode",{credentials:"same-origin",cache:"no-store",redirect:"error",signal:controller.signal});
         if(response.status!==404){
           if(!response.ok)throw new Error("사진 저장 방식을 확인하지 못했습니다. 개발 서버를 확인해 주세요.");
           const settings=await response.json();mode=settings?.mode;
           if(!["local","shared"].includes(mode))throw new Error("사진 저장 방식 응답이 올바르지 않습니다.");
-          if(settings.auth!==undefined && (settings.auth!=="login" || mode!=="shared"))throw new Error("사진 인증 방식 응답이 올바르지 않습니다.");
+          if(settings.auth!==undefined && (!["login","public"].includes(settings.auth) || mode!=="shared"))throw new Error("사진 인증 방식 응답이 올바르지 않습니다.");
           login=settings.auth==="login";
-          serverSession=mode==="shared" && !login;
+          isPublic=settings.auth==="public";
+          serverSession=mode==="shared" && !login && !isPublic;
           dataset=settings.dataset ?? null;
-          if(dataset!==null && (login || !["real","simulation"].includes(dataset)))throw new Error("사진 데이터셋 응답이 올바르지 않습니다.");
+          if(dataset!==null && (login || isPublic || !["real","simulation"].includes(dataset)))throw new Error("사진 데이터셋 응답이 올바르지 않습니다.");
         }
         // 첫 사진 요청 전에 로그인 계정과 허용 데이터셋을 확인한다. 미로그인이면 탭에 남은 옛 토큰을 지워 요청을 막는다.
         if(login){account=await readLoginAccount({fetchImpl,signal:controller.signal});if(account)useLoginAccount(account,storage);else clearSession(storage);}
+        if(isPublic){
+          const previous=readSession(storage);
+          // 공개 데이터셋 선택은 일시적인 연결 실패를 지나도 유지하고 개인 인증만 지운다.
+          if(!previous?.public)clearSession(storage);
+          try{
+            publicAccess=await readPublicAccess({fetchImpl,signal:controller.signal});
+          }catch(error){
+            // HTTP 실패와 달리 클라이언트가 공개 선언 형식을 거절한 경우에는 설정을 폐기한다.
+            if(error.code==="unexpected_response" && error.status===0)clearSession(storage);
+            throw error;
+          }
+          usePublicAccess(publicAccess,storage,previous?.public ? previous.dataset : undefined);
+        }
       }finally{cancel(timer);if(modeController===controller)modeController=null;}
       if(destroyed)throw new DOMException("취소됨","AbortError");
-      const api=mode==="local" ? createLocal() : createShared({serverSession,dataset});
-      selected={mode,api,serverSession,login,account,dataset};
+      const api=mode==="local" ? createLocal() : createShared({serverSession,dataset,...(storage===undefined ? {} : {storage})});
+      selected={mode,api,serverSession,login,account,dataset,publicAccess};
       unsubscribe=api.subscribeAnalysis(event=>{for(const listener of listeners)listener(event);});
       return selected;
     })();
@@ -66,14 +81,15 @@ export function createCctvPhotoAccess({
     },
     cancelAnalyses(){analysisGeneration++;selected?.api.cancelAnalyses?.();},
     async connection(){
-      const {mode,serverSession,login,account,dataset}=await driver();
-      return {mode,serverSession,login,account,dataset:mode==="local" ? "real" : serverSession ? dataset : readSession(storage)?.dataset ?? null};
+      const {mode,serverSession,login,account,dataset,publicAccess}=await driver();
+      return {mode,serverSession,login,account,...(publicAccess ? {publicAccess} : {}),
+        dataset:mode==="local" ? "real" : serverSession ? dataset : readSession(storage)?.dataset ?? null};
     },
     async readWidths(path,options){
       options?.signal?.throwIfAborted();
       const {mode,api,serverSession}=await driver();
       options?.signal?.throwIfAborted();
-      if(mode==="shared")return request(path,{...options,serverSession});
+      if(mode==="shared")return request(path,{...(storage===undefined ? {} : {storage}),...options,serverSession});
       await api.ready;
       return {...await api.snapshot(),photo_storage:"browser"};
     },

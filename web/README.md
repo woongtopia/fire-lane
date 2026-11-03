@@ -106,8 +106,13 @@ uv run --no-sync python tools/serve.py 8010 --host 127.0.0.1 --photo-api-token-f
 ```
 
 `/api/photo-mode`는 `mode:shared`와 `dataset`을 반환한다. 토큰은 서버에만 남으며 고정된 loopback
-API만 중계하고 외부 호스트·교차 출처 요청은 거절한다. 팀 사이트 nginx는 `{"mode":"shared","auth":"login"}`을
-반환하며, GIS는 토큰 칸 대신 로그인 세션 쿠키와 고른 데이터셋으로 같은 API를 부른다(DECISIONS §399). `GET /photos`로 CCTV 사진을 읽는다.
+API만 중계하고 외부 호스트·교차 출처 요청은 거절한다. EC2 공개 시연은 `{"mode":"shared","auth":"public"}`을 반환하며
+GIS는 로그인·사용자·로그아웃·토큰 입력 없이 데이터셋만 선택한다(DECISIONS §402). `/session`의 공개 모드와 두 데이터셋을 확인한 뒤
+기본 simulation 또는 선택한 real로 같은 출처의 API를 인증 헤더·쿠키 없이 호출한다. 사진·분석·시나리오는 공통 자료이며 방문자별 세션·저장 영역을 만들지 않는다.
+첫 연결이 실패해도 선택한 데이터셋은 유지한다. 촬영 패널의 `같은 요청 다시 확인`으로 연결에 성공하면 데이터셋 선택란도 복구되어 새로고침 없이 real·simulation을 바꿀 수 있다.
+진행 중인 simulation 촬영에서 real로 바꾸면 이전 촬영을 취소하고, 출발지·도착지를 유지한 채 real 도로 상태를 즉시 조회하고 기존 15초 주기 조회를 재개한다.
+도착지를 지워 조회가 멈춘 상태에서 데이터셋을 바꾸면 이전 도로 판정과 분석 결과 ID를 즉시 비워 미확인으로 표시한다. 이 초기화만으로 도로 조회·타이머를 다시 켜지 않으며, 출발지·도착지를 지정하면 선택한 데이터셋으로 조회를 재개한다.
+일반 보호 모드의 `auth:"login"`은 기존 로그인 세션 쿠키를 사용한다(DECISIONS §399). 이 공개 변경의 dev 반영·EC2 배포·전체 브라우저 시연은 아직이다. `GET /photos`로 CCTV 사진을 읽는다.
 현장 사진의 `camera_id: null`은 명세가 허용한 미연결 사진이므로 CCTV 목록에서 제외하고 나머지 사진과 다음 페이지를
 계속 읽는다. 형식 오류·데이터셋 불일치·CCTV가 없는 simulation 사진은 오류로 표시한다.
 `POST /analysis-jobs` → `GET /analysis-jobs/{id}`로 분석을 접수·조회한다. GIS는
@@ -131,6 +136,8 @@ API만 중계하고 외부 호스트·교차 출처 요청은 거절한다. 팀 
 GET의 회차 `items`에 등록된 `photo_id`부터 읽고, 분석 작업의 실제 사진·결과·차량·설정·게시 상태와 `/roads/status`의 `analysis_result_id`가 모두 일치할 때만 색·경로에 적용한다. `reused`는 현재 `photo_id`와 원본 `analysis_photo_id`를 바꾸지 않는다. 열린 같은 CCTV·도로·방향의 사진창만 새 사진으로 전환하고 다른 선택은 보존한다. 같은 도로에 여러 방향이 있으면 사진은 모두 표시하되 집계 기준 합의 전까지 회색 미확인으로 둔다. 대상 밖·사진/분석 실패·다른 회차 결과를 이전 성공으로 대체하지 않는다. 방향 ID는 기존 3D가 생성하는 `카메라:도로:방위`와 `:branch-…` 접미사를 그대로 받으며 다른 API 식별자의 검증은 유지한다. 촬영 회차 사진은 해당 회차에 연결된 결과만 사용한다. 사진창의 「AI 다시 분석」 버튼은 2026-10-29 사용자 요청으로 뺐으므로 회차 사진·일반 공유 사진 모두 화면에서 직접 분석을 요청하지 않는다.
 
 도착지·시나리오·차량·모드·분석 설정·탭 변경과 종료에서 이전 타이머·조회 신호를 중단하고 `expected_version`·`status:cancelled`로 PUT한다. 버전 충돌은 최신 버전 확인 후 한 번만 재시도하며 취소 접수 실패는 화면에 남긴다. 늦게 도착한 이전 사진·분석은 무시한다. 서버 AI가 즉시 중단됐다는 뜻은 아니다. `real`은 촬영 요청을 보내지 않고 등록 사진 흐름을 유지한다.
+
+공통 서버 모드의 촬영 패널 `끝내기`는 마지막 도로 상태를 한 번 조회한 뒤 반복 조회를 멈춘다. 데이터셋 전환의 연결 응답을 기다리는 중에 눌러도 이 중단 상태를 유지하며, 늦게 완료된 연결이 15초 주기 조회를 다시 켜지 않는다.
 
 코드는 `js/ui/destination-capture.js`(대상·반복·취소), `capture-results.js`(회차 근거 확인), `capture-panel.js`(화면 연결)에 있다. `data/capture-request-example.json`과 `capture-example.js`는 명시적으로 고른 예시 모드에서만 사용한다. `node --test tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_capture_example.test.mjs tests/web_capture_panel.test.mjs`는 합성 API·DOM 회귀이며 실제 3D·DB·AI 전체 실행은 별도다.
 

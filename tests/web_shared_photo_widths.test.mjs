@@ -29,13 +29,13 @@ function pollingClock(){
     },
   };
 }
-function fixture(t,request,{vehicleProfiles=[vehicle],schedule=()=>1,cancel=()=>{}}={}){
+function fixture(t,request,{vehicleProfiles=[vehicle],schedule=()=>1,cancel=()=>{},serverSession=false}={}){
   let login={token:"synthetic",dataset:"real"};
   const baseValue={connection:"online",source:"snapshot",road:{road_id:"r1",observations:[{photo_id:"old"}]}};
   const calls=[];
   const store=createSharedPhotoWidths({base:{get:()=>baseValue,subscribe:()=>()=>{},start:async()=>{},stop(){}},
     request:async(path,options)=>{calls.push({path,...options});return path==="/catalog" ? catalog(login.dataset,vehicleProfiles) : request(path,options);},
-    session:()=>login,serverSession:false,schedule,cancel});
+    session:()=>login,serverSession,schedule,cancel});
   t.after(()=>store.stop());return {store,baseValue,calls,setSession:value=>{login=value;}};
 }
 test("선택 차량으로 상태를 다시 조회하고 로딩 중에는 이전 차량의 색·경로를 쓰지 않는다",async t=>{
@@ -426,6 +426,41 @@ test("공유 조회 일시 중단은 스냅샷을 보존하고 타이머·진행
   assert.equal(changed,0);assert.equal(store.get("r1").road.road_status.ai_color,"green");
   assert.equal(calls.some(call=>call.query?.cursor==="old-next"),false);
   store.stop();await store.resumeShared();assert.equal(timers.size,0,"영구 종료 뒤에는 재개하지 않는다");
+});
+
+for(const serverSession of [false,true])test(`일시 중단 중 데이터셋 초기화는 이전 판정·근거·늦은 응답을 비우고 조회를 재개하지 않는다 (${serverSession ? "서버 연결" : "직접 연결"})`,async t=>{
+  const clock=pollingClock();let response=page([status({ai_color:"green",raw_free_width_m:4,free_width_m:3.7})]),finish;
+  const {store,calls,setSession}=fixture(t,async()=>response,{...clock,serverSession});
+  const evaluate=()=>widthEdgePolicy(2.5,{photoStore:store,vehicleProfileId:vehicle.id})
+    ({seg_uid:"r1",width_min_m:4},{meters:10});
+  await store.start();assert.equal(evaluate().properties.demo_verdict,"clear");
+  assert.equal(store.getPublishedResultId("r1"),"result-1");
+  store.pauseShared();
+  assert.equal(evaluate().properties.demo_verdict,"clear","중단만으로 같은 데이터셋의 확인 결과를 지우지는 않는다");
+  response=new Promise(resolve=>{finish=resolve;});
+  const previous=store.refreshShared({once:true});await new Promise(resolve=>setImmediate(resolve));
+  const oldRequest=calls.at(-1),count=calls.length;
+  const seen=[];store.subscribe(()=>seen.push(evaluate().properties.demo_verdict));
+  setSession({public:true,dataset:"simulation"});
+  await store.refreshShared({reset:true});
+  assert.equal(evaluate().properties.demo_verdict,"unknown","새 데이터셋 조회 전에도 이전 초록 판정을 비운다");
+  assert.equal(evaluate().properties.demo_analysis_result_id,null);
+  assert.equal(store.getPublishedResultId("r1"),null,"사진창에도 이전 데이터셋의 결과 ID를 주지 않는다");
+  assert.deepEqual(seen,["unknown"],"지도·경로 구독에 무효화를 즉시 알린다");
+  assert.equal(oldRequest.signal.aborted,true);
+  assert.equal(calls.length,count,"초기화는 API 조회를 재개하지 않는다");
+  assert.equal(clock.timers.size,0,"초기화는 타임아웃·주기 조회도 남기지 않는다");
+  finish(page([status({analysis_result_id:"late-real-result",ai_color:"green"})]));await previous;
+  assert.equal(store.getPublishedResultId("r1"),null);
+  assert.equal(evaluate().properties.demo_verdict,"unknown");
+  assert.equal(clock.timers.size,0);
+  response=page([status({analysis_result_id:"simulation-result"})]);await store.resumeShared();
+  assert.equal(store.get("r1").dataset,"simulation");
+  assert.equal(store.getPublishedResultId("r1"),"simulation-result");
+  assert.equal(evaluate().properties.demo_verdict,"unknown","촬영 회차 밖 simulation의 색은 미확인을 유지한다");
+  assert.equal(clock.timers.size,1);
+  store.stop();await store.refreshShared({reset:true});
+  assert.equal(clock.timers.size,0,"영구 종료 뒤 초기화도 다시 켜지 않는다");
 });
 
 test("같은 게시 결과의 사진 반영이 성공해야 도로색·경로 구독에 공개하고 실패하면 보류한다",async t=>{
