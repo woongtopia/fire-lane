@@ -5,7 +5,8 @@ import {createRequire} from "node:module";
 import test from "node:test";
 import vm from "node:vm";
 import {createSharedPhotoWidths} from "../web/js/demo/shared-photo-widths.js";
-import {ANALYSIS_DEFAULTS} from "../web/js/api-client.js";
+import {ANALYSIS_DEFAULTS,apiFetch,mountPublicDataset,readSession,SESSION_KEY} from "../web/js/api-client.js";
+import {createCctvPhotoAccess} from "../web/js/ui/cctv-photo-access.js";
 import {sharedResultTarget} from "../web/js/ui/photo-evidence.js";
 import {createCapturePanel} from "../web/js/ui/capture-panel.js";
 import {createCaptureExample} from "../web/js/ui/capture-example.js";
@@ -433,4 +434,62 @@ for(const mode of ["shared","local"])test(`${mode} 사진 목록이 늦게 도�
   assert.equal(buttonEvents.has("click"),false,"지도 제거 시 사진 버튼의 클릭 처리도 해제한다");
   replaceGroups([]);
   assert.equal(evidenceButton.disabled,false,"제거한 지도의 버튼은 이후 목록 알림에 반응하지 않는다");
+});
+
+for(const failures of [0,2])test(`공개 연결 ${failures ? "실패 후 재시도" : "최초 성공"} 때 데이터셋 선택란을 한 번 연결하고 선택한 자료로 요청한다`,async t=>{
+  // main 진입점·실제 촬영 패널·공개 연결·도로 저장소를 실행하고 지도와 HTTP 응답만 합성한다.
+  const dom=new JSDOM('<!doctype html><div id="veh"></div><div id="od"></div>',{url:"http://localhost:8080/index.html"});
+  const storage=dom.window.sessionStorage;
+  storage.setItem(SESSION_KEY,JSON.stringify({public:true,dataset:"real"}));
+  const fixture=JSON.parse(readFileSync(new URL("../web/data/capture-request-example.json",import.meta.url),"utf8"));
+  const requests=[],mapEvents=new Map(),ui=mainUiHarness();let sessions=0,resets=0,panel;
+  const settle=async()=>{for(let n=0;n<5;n++)await new Promise(resolve=>setImmediate(resolve));};
+  const fetchImpl=async(path,options={})=>{
+    requests.push({path,...options});
+    if(path==="/api/photo-mode")return Response.json({mode:"shared",auth:"public"});
+    if(path==="/api/v1/session")return ++sessions<=failures ? new Response(null,{status:503})
+      : Response.json({access_mode:"public",datasets:["real","simulation"]});
+    if(path==="/api/v1/catalog")return Response.json({...fixture.catalog,dataset_id:options.headers["X-Dataset-Id"]});
+    if(path.startsWith("/api/v1/roads/status"))return Response.json({items:[],next_cursor:null});
+    throw new Error(`예상하지 않은 HTTP: ${path}`);
+  };
+  const request=(path,options={})=>apiFetch(path,{...options,storage:options.storage ?? storage,fetchImpl});
+  const access=createCctvPhotoAccess({storage,fetchImpl,request});
+  const reset=access.reset;access.reset=()=>{resets++;reset();};
+  const store=createSharedPhotoWidths({base:{get:()=>({}),subscribe:()=>()=>{},start(){},stop(){}},
+    request:(path,options)=>access.readWidths(path,options),schedule:()=>1,cancel(){}});
+  const photos={ready:Promise.resolve(),onMarkerClick(){},attachToMap(){},getCatalog:()=>({groups:[]}),
+    subscribeCatalog:()=>()=>{},refreshSharedPhotos(){},setCaptureScope(){},replaceCapturePhotos(){return true;}};
+  t.after(()=>{mapEvents.get("remove")?.();access.destroy();store.stop();dom.window.close();});
+  const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
+  await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
+    ...ui.globals,S:{DATA:{},map:{on:(name,fn)=>mapEvents.set(name,fn)}},CONFIG:{markers:[]},getCctvIconUrl:()=>"",
+    document:dom.window.document,window:dom.window,roadWidths:store,stopRoadWidthsOnPageHide(){},cctvPhotoAccess:access,
+    createPhotoReview:()=>({destroy(){}}),createCctvPhotoSupport:()=>photos,startMap:async()=>{},initPanelResize(){},initPanelCollapse(){},
+    createCapturePanel:options=>(panel=createCapturePanel({...options,request,session:()=>readSession(storage)})),
+    mountPublicDataset:(host,options)=>mountPublicDataset(host,{...options,storage}),
+  });
+  await settle();
+  const select=()=>dom.window.document.querySelector('.api-public-dataset select');
+  for(let attempt=0;attempt<failures;attempt++){
+    assert.equal(select(),null,"연결 실패를 성공한 공개 연결로 표시하지 않는다");
+    const retry=panel.element.querySelector('[data-capture="retry"]');assert.equal(retry.hidden,false);
+    retry.click();await settle();
+  }
+  assert.ok(select(),"재시도 성공도 초기 성공과 같은 데이터셋 선택란을 만든다");
+  assert.equal(select().value,"real");
+  await store.refreshShared({once:true});
+  assert.equal(requests.filter(call=>call.path.startsWith("/api/v1/roads/status")).at(-1).headers["X-Dataset-Id"],"real");
+  for(let n=0;n<2;n++){panel.element.querySelector('[data-capture="start"]').click();await settle();}
+  assert.equal(dom.window.document.querySelectorAll('.api-public-dataset').length,1,"재연결할 때 선택란을 중복 생성하지 않는다");
+  const before=requests.length;
+  select().value="simulation";select().dispatchEvent(new dom.window.Event("change"));await settle();
+  assert.equal(resets,1,"재연결 횟수와 무관하게 change 처리는 한 번만 실행한다");
+  const switched=requests.slice(before),roads=switched.filter(call=>call.path.startsWith("/api/v1/roads/status"));
+  assert.equal(roads.length,1,"데이터셋 전환으로 도로 상태를 한 번 요청한다");
+  assert.equal(roads[0].headers["X-Dataset-Id"],"simulation");
+  assert.ok(switched.every(call=>call.credentials==="omit" && call.headers.Authorization===undefined));
+  assert.equal(select().value,"simulation");
+  assert.equal(dom.window.document.querySelectorAll('.api-public-dataset').length,1);
+  const finalCount=requests.length;await settle();assert.equal(requests.length,finalCount,"연결 알림이 재조회 반복을 만들지 않는다");
 });

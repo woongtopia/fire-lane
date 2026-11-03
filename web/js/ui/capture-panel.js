@@ -5,7 +5,7 @@ import {createCaptureResults} from "./capture-results.js";
 import {createCaptureExample} from "./capture-example.js";
 
 export function createCapturePanel({host,photos,roadWidths,access,getCctvs,distance,getVehicleProfileId,
-  setDestination,fetchImpl=(...args)=>fetch(...args),request=apiFetch,session=readSession,
+  setDestination,onConnection,fetchImpl=(...args)=>fetch(...args),request=apiFetch,session=readSession,
   loadExample=async()=>{const response=await fetchImpl("./data/capture-request-example.json");
     if(!response.ok)throw new Error("촬영 예시 JSON을 불러오지 못했습니다.");return response.json();}}){
   if(!host)return null;
@@ -76,7 +76,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,dista
       } else {
         example=null;
         const settings=await access.connection();if(destroyed || revision!==epoch)return;
-        connection=settings;
+        connection=settings;onConnection?.(settings);
         if(connection.mode!=="shared" || connection.dataset!=="simulation"){
           catalog=null;config.replaceChildren();find("status").textContent="real 모드는 등록 사진을 사용하므로 촬영 요청을 보내지 않습니다.";
           if(leavingExample){void photos.refreshSharedPhotos?.();await roadWidths.refreshShared?.({reset:true,once:true});}
