@@ -147,7 +147,8 @@ def load_review_context():
     sidewalks = unary_union(frames["ngii1k_walk"].geometry.buffer(0))
     args = (*masks, bld, xn, xsec)
     before = WidthEngine(*args, excluded_surface=None, reject_crossing_spans=False)
-    after = WidthEngine(*args, excluded_surface=None, reject_crossing_spans=True)
+    after = WidthEngine(*args, excluded_surface=None, reject_crossing_spans=True,
+                        supplemental_sidewalks=sidewalks)
     assessor = CctvAssessor(unary_union(frames["cctv"].geometry))
     return frames["segments"], before, after, assessor, sidewalks
 

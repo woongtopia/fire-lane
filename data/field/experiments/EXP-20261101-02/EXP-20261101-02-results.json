@@ -1,0 +1,116 @@
+{
+  "before_sha256": "1d4c0a7b61261b76f0339f082cbd758811c76da09d50aa6429445a69375a43e3",
+  "after_sha256": "1d28ed5d20e2bbfcff966f1db83e02dbba21986c5af991de173d0bca90ae906d",
+  "stable_ids_and_geometry_equal": 1290,
+  "before": {
+    "clear": 457,
+    "needs_cv": 235,
+    "unknown": 469,
+    "blocked": 129
+  },
+  "after": {
+    "clear": 459,
+    "needs_cv": 235,
+    "unknown": 467,
+    "blocked": 129
+  },
+  "counts": {
+    "grey": 469,
+    "grey_identical": 467,
+    "grey_n_sample": 2,
+    "grey_n_try": 2,
+    "grey_sparse": 36,
+    "grey_unknown_reason": 2,
+    "grey_verdict": 2,
+    "grey_width_cov": 1,
+    "grey_width_max_m": 2,
+    "grey_width_min_m": 1,
+    "grey_width_or_verdict": 2,
+    "other": 821,
+    "other_identical": 821,
+    "other_sparse": 12
+  },
+  "changed_field_counts": {
+    "n_sample": 2,
+    "n_try": 2,
+    "unknown_reason": 2,
+    "verdict": 2,
+    "width_cov": 1,
+    "width_disagree_m": 1,
+    "width_max_m": 2,
+    "width_min_m": 1
+  },
+  "field_measurements": [
+    [
+      "DM-193292-283547-YR44",
+      4.47,
+      4.47,
+      true
+    ]
+  ],
+  "records_with_any_change": [
+    [
+      "DM-192743-284207-X9DQ",
+      "DM00392",
+      "중앙로 251",
+      [
+        "n_sample",
+        "n_try",
+        "unknown_reason",
+        "verdict",
+        "width_cov",
+        "width_disagree_m",
+        "width_max_m",
+        "width_min_m"
+      ],
+      [
+        "최소폭·판정 변경",
+        "중앙로",
+        "중앙로 251",
+        "DM00392",
+        "DM-192743-284207-X9DQ",
+        28.32,
+        27.97,
+        -0.35,
+        "회색 · 미확인",
+        "초록 · 정적 폭 기준 충족",
+        1,
+        2,
+        null,
+        48.25,
+        2,
+        4
+      ]
+    ],
+    [
+      "DM-193590-283891-6Z8Q",
+      "DM03206",
+      "동명로 81",
+      [
+        "n_sample",
+        "n_try",
+        "unknown_reason",
+        "verdict",
+        "width_max_m"
+      ],
+      [
+        "최소폭 동일·판정 변경",
+        "동명로",
+        "동명로 81",
+        "DM03206",
+        "DM-193590-283891-6Z8Q",
+        9.12,
+        9.12,
+        0.0,
+        "회색 · 미확인",
+        "초록 · 정적 폭 기준 충족",
+        1,
+        2,
+        11.05,
+        10.97,
+        1,
+        3
+      ]
+    ]
+  ]
+}

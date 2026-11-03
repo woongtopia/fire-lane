@@ -1,0 +1,189 @@
+"""Run from the repository root using the project Python; supply a new output directory."""
+import csv
+import inspect
+import json
+import math
+import sys
+import textwrap
+from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from pathlib import Path
+
+import geopandas as gpd
+import shapely
+from shapely.geometry import LineString, box
+
+ROOT = Path.cwd()
+sys.path.insert(0, str(ROOT / 'tools'))
+from width_surface_review import load_review_context, result_fields, _same, _clean
+from firelane.field_width import load_field_widths, override_width_result
+from firelane.seg import width as production
+from firelane.seg.cctv import CctvAssessor
+from firelane.segments import classify_width_result
+
+TARGETS = {'DM-194336-283557-X6GR','DM-194359-283571-X6GR'}
+PREFIX = 'EXP-20261103-01'
+RULE_ANCHOR = '        # 담~담(상한)은 폭을 채택한 지점과 같은 곳에서 잰다.'
+# A uses the untouched production engine. Inject one experimental filter only in B,
+# after the original junction rejection and before wall-to-wall width is calculated.
+FILTER = """        dropped_at_position = []
+        for name, value in list(res.items()):
+            if value[0] is None:
+                continue
+            section = LineString(details[name]['span'])
+            if section.relate_pattern(self.bld_u, '1********'):
+                self.rejected_spans.add((float(t), name))
+                dropped_at_position.append(name)
+                res[name] = (None, 'building_interior', value[2], value[3])
+                details[name].update(measured_width_m=value[0], width_m=None,
+                                     reason='building_interior')
+        if dropped_at_position and src in dropped_at_position:
+            src = next((nm for nm in res if res[nm][0] is not None), None)
+            A = res[src][0] if src is not None else None
+            P = res[src][2] if src is not None else p0
+            if trace is not None:
+                trace.update(selected_point=[P.x, P.y], selected_source=src,
+                             span=details[src]['span'] if src is not None else None)
+"""
+def tested_engine():
+    body = inspect.getsource(production.WidthEngine.measure)
+    assert body.count(RULE_ANCHOR) == 1
+    scope = dict(vars(production))
+    exec(compile(textwrap.dedent(body.replace(RULE_ANCHOR, FILTER + RULE_ANCHOR)),
+                 '<current WidthEngine.measure plus building filter>', 'exec'), scope)
+    return type('NoBuildingSpan', (production.WidthEngine,), {'measure':scope['measure']})
+
+NoBuildingSpan = tested_engine()
+def finish(engine, geometry, row, cameras, field):
+    result = engine.widths(geometry)
+    if row['seg_uid'] in field:
+        result = override_width_result(result, field[row['seg_uid']])
+    values = result_fields(result)
+    verdict = classify_width_result(geometry, result, row['road_name'], row['road_bt_m'], cameras)
+    if verdict['verdict'] == 'fragment':
+        verdict.update(verdict='unknown', unknown_reason='width')
+    return values | verdict, result
+
+def trace_focal(bare, trial, g, old, new):
+    points = sorted({r['s_exact'] for arr in (old, new) for r in arr[6][2]})
+    traces=[]
+    for t in points:
+        pre, post = {}, {}
+        _,_,_,_,_,a=bare.measure(g,t,trace=pre)
+        _,_,_,_,_,b=trial.measure(g,t,trace=post)
+        for nm, item in pre['sources'].items():
+            span=item.get('span')
+            if not span or a[nm][0] is None: continue
+            seg=LineString(span)
+            traces.append(dict(s_m=t, source=nm, before_m=a[nm][0], after_m=b[nm][0],
+                               before_trusted=production._trusted_source_measurement(a[nm]),
+                               after_trusted=production._trusted_source_measurement(b[nm]),
+                               crosses_building_interior=seg.relate_pattern(bare.bld_u,'1********'),
+                               contact_m=seg.intersection(bare.bld_u).length, span_5186=span,
+                               after_reason=b[nm][1]))
+    return traces
+
+def calculate(task):
+    encoded, camera_wkb, group = task
+    shapes=[shapely.from_wkb(wkb) for wkb in encoded]
+    a=production.WidthEngine(*shapes[:6], supplemental_sidewalks=shapes[6])
+    b=NoBuildingSpan(*shapes[:6], supplemental_sidewalks=shapes[6])
+    cameras=CctvAssessor(shapely.from_wkb(camera_wkb))
+    field=load_field_widths()
+    output=[]
+    for row,g_wkb in group:
+        g=shapely.from_wkb(g_wkb)
+        b.rejected_spans=set()
+        av,ar=finish(a,g,row,cameras,field)
+        bv,br=finish(b,g,row,cameras,field)
+        checked=[k for k in av if k!='width_fail' and k in row]
+        mismatches=[k for k in checked if not _same(av[k],row[k])]
+        dropped=set(b.rejected_spans)
+        focal=trace_focal(a,b,g,ar,br) if row['seg_uid'] in TARGETS else []
+        stats=Counter(nm for s,nm in dropped)
+        rec={'seg_uid':row['seg_uid'],'seg_label':row['seg_label'],'seg_id':row['seg_id'],
+             'baseline_mismatch':','.join(mismatches),'field_override':row['seg_uid'] in field,
+             'rejected_positions':len({s for s,nm in dropped}),
+             'verdict_changed':av['verdict']!=bv['verdict'],
+             'width_changed':not _same(av['width_min_m'],bv['width_min_m']),
+             **{'rejected_'+nm:stats[nm] for nm in ('ngii1k','ngii','silpok')}}
+        for k in ('verdict','unknown_reason','width_min_m','width_src','n_sample','n_try',
+                  'width_cov','width_max_m','width_fail','cov_ngii1k','cov_ngii','cov_silpok'):
+            rec['A_'+k]=av[k]; rec['B_'+k]=bv[k]
+        output.append((_clean(rec),_clean(focal)))
+    return output
+
+def run(outdir):
+    outdir.mkdir(exist_ok=False, parents=True)
+    frame,_,baseline,assessor,walks=load_review_context()
+    web={f['properties']['seg_uid']:f['properties'] for f in json.loads(
+        (ROOT/'web/data/segments.geojson').read_bytes())['features']}
+    assert len(frame)==len(web)==frame.seg_uid.nunique()==1290
+    source=(baseline.ngii1k_u,baseline.ngii_u,baseline.rw_u,baseline.bld_u,
+            baseline.xn,baseline.xsec_poly,walks)
+    groups=defaultdict(list)
+    for row in frame.to_dict('records'):
+        g=row.pop('geometry')
+        r=_clean(row)
+        for k in ('width_min_m','width_max_m','width_src','n_sample','verdict','unknown_reason'):
+            assert _same(r[k], web[r['seg_uid']][k]), (r['seg_uid'],k)
+        x,y,X,Y=g.bounds
+        # Shared rectangular windows include 90 m beyond every centreline point.
+        # 60 m rays and <=6 m snapping are safely inside. Validate A vs publication.
+        tile=250
+        bounds=(math.floor(x/tile)*tile-90,math.floor(y/tile)*tile-90,
+                math.ceil(X/tile)*tile+90,math.ceil(Y/tile)*tile+90)
+        groups[bounds].append((r,g.wkb))
+    print('prepared',len(groups),'windows',len(frame),'roads',flush=True)
+    rows=[]; traces={}
+    def absorb(items):
+        for r,detail in items:
+            rows.append(r)
+            if detail: traces[r['seg_uid']]=detail
+    with ProcessPoolExecutor(max_workers=5) as pool:
+        work={}
+        for bounds,group in groups.items():
+            window=box(*bounds)
+            geoms=[g.intersection(window).wkb for g in source]
+            job=pool.submit(calculate,(geoms,assessor.cameras.wkb,group))
+            work[job]=group
+        for i,job in enumerate(as_completed(work),1):
+            group_results=job.result()
+            absorb(group_results)
+            if i%10==0 or i==len(work): print('finished',i,'/',len(work),'roads',len(rows),flush=True)
+    # If a cropped control disagrees with the published row, retry both arms on
+    # original, uncut geometries before accepting or flagging that comparison.
+    bad={r['seg_uid'] for r in rows if r['baseline_mismatch']}
+    if bad:
+        print('uncut retry:',len(bad),flush=True)
+        unmatched=[r for batch in groups.values() for r in batch if r[0]['seg_uid'] in bad]
+        rows=[r for r in rows if r['seg_uid'] not in bad]
+        absorb(calculate(([g.wkb for g in source],assessor.cameras.wkb,unmatched)))
+    rows.sort(key=lambda r:r['seg_uid'])
+    assert len(rows)==len({r['seg_uid'] for r in rows})==1290
+    def store(name,obj):
+        (outdir/(PREFIX+'-'+name+'.json')).write_text(json.dumps(obj,indent=2,ensure_ascii=False,
+            allow_nan=False),encoding='utf-8')
+    with (outdir/(PREFIX+'-segments.csv')).open('x',encoding='utf-8-sig',newline='') as fp:
+        writer=csv.DictWriter(fp,fieldnames=list(rows[0]));writer.writeheader();writer.writerows(rows)
+    store('target-samples',traces)
+    ok=[r for r in rows if not r['baseline_mismatch']]
+    transitions=Counter((r['A_verdict'],r['B_verdict']) for r in ok)
+    changes=[r for r in ok if r['A_verdict']!=r['B_verdict']]
+    results={'total':len(rows),'baseline_mismatched':[r['seg_uid'] for r in rows if r['baseline_mismatch']],
+       'all_control_verified':len(ok)==len(rows),'verdict_changes':len(changes),
+       'transitions':{f'{k[0]} -> {k[1]}':v for k,v in sorted(transitions.items())},
+       'width_changes':sum(r['A_width_min_m']!=r['B_width_min_m'] for r in ok),
+       'source_changes':sum(r['A_width_src']!=r['B_width_src'] for r in ok),
+       'source_swaps':sum(r['A_width_src']!=r['B_width_src'] and r['A_width_src'] is not None and r['B_width_src'] is not None for r in ok),
+       'width_lost':sum(r['A_width_min_m'] is not None and r['B_width_min_m'] is None for r in ok),
+       'width_gained':sum(r['A_width_min_m'] is None and r['B_width_min_m'] is not None for r in ok),
+       'width_rises':sum(r['A_width_min_m'] is not None and r['B_width_min_m'] is not None and r['B_width_min_m']>r['A_width_min_m'] for r in ok),
+       'width_falls':sum(r['A_width_min_m'] is not None and r['B_width_min_m'] is not None and r['B_width_min_m']<r['A_width_min_m'] for r in ok),
+       'A_missing':sum(r['A_width_min_m'] is None for r in ok),'B_missing':sum(r['B_width_min_m'] is None for r in ok),
+       'roads_with_building_hits':sum(r['rejected_positions']>0 for r in ok),
+       'field_override_count':sum(r['field_override'] for r in rows),
+       'uncropped_retries':sorted(bad),'target_rows':[r for r in rows if r['seg_uid'] in TARGETS]}
+    store('results',results);print(json.dumps(results,ensure_ascii=False),flush=True)
+if __name__=='__main__': run(Path(sys.argv[1]))
+

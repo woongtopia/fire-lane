@@ -3,6 +3,7 @@
    경로 비용·판정은 여기서 만들지 않는다. 저장·철회 뒤의 재계산은 map-assessment가 구독하는
    manualReview 통지로 이어지며, 이 창은 od.js가 넘기는 재계산 결과를 받아 상태만 갱신한다. */
 import {displayRoadName} from "./route-photos.js";
+import {evidenceRoadId} from "../apartment-candidates.js";
 import {WIDTH_VERDICT_LABELS} from "../road-assessment/width-policy.js";
 import {DEFAULT_MANUAL_REASON} from "../demo/manual-judgments.js";
 import {REVIEW_REASON_HTML} from "./review-reason.js";
@@ -26,7 +27,7 @@ export function collectYellowRoads(route, catalog){
   if(!route?.ok) return {status,roads:[]};
   const roads = new Map();
   for(const feature of route.features || []){
-    const p = feature?.properties, id = p?.seg_uid;
+    const p = feature?.properties, id = evidenceRoadId(route,p);
     if(typeof id !== "string" || !id || roads.has(id) || effectiveVerdict(p) !== "needs_cv") continue;
     roads.set(id,{id,label:p.road_name || "도로명 미제공",marginM:p.demo_margin_m ?? null,
       widthSource:p.demo_width_source ?? null,verdict:"needs_cv",manualDecision:p.demo_manual_decision ?? null,
@@ -80,8 +81,7 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
     }
     const collected = collectYellowRoads(route,photos.getCatalog());
     catalogStatus = collected.status;
-    const current = new Map((route.features || [])
-      .filter(f => typeof f?.properties?.seg_uid === "string").map(f => [f.properties.seg_uid,f.properties]));
+    const current = new Map((route.features || []).map(f => [evidenceRoadId(route,f?.properties),f?.properties]));
     for(const entry of entries.values()){
       const p = current.get(entry.id);
       entry.inRoute = Boolean(p);

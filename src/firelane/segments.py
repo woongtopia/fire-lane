@@ -475,8 +475,9 @@ def main():
     bld  = load("building")
     ent  = load("building_entrance")
 
+    sidewalks = load("ngii1k_walk")
     road, addition_reports = apply_approved_centerline_additions(
-        road, ngii_center, bld, non_vehicle=load("ngii1k_walk"),
+        road, ngii_center, bld, non_vehicle=sidewalks,
     )
     for report in addition_reports:
         print(f"  누락 중심선 편입 {report.addition_id}: {report.connected_length_m:.3f}m")
@@ -534,7 +535,8 @@ def main():
 
     # ── 폭 산출 엔진 ─────────────────────────────────────────
     # 폭 소스 3종 + 건물 + 교차부. 실행 내내 불변이므로 한 번 묶는다.
-    _wx = WidthEngine(ngii1k_u, ngii_u, rw_u, bld_u, xn, xsec_poly)
+    _wx = WidthEngine(ngii1k_u, ngii_u, rw_u, bld_u, xn, xsec_poly,
+                      supplemental_sidewalks=unary_union(sidewalks.geometry.buffer(0)))
     widths = _wx.widths
 
 

@@ -1696,7 +1696,7 @@ export const JUNCTION_DISPLAY = {
   "sources": [
     {
       "path": "data/processed/segments_5186.gpkg",
-      "sha256": "89c565a3089c08861283662bf89e75b657f555818c1f2049ad4936a90708e592"
+      "sha256": "a8e65d4d1a58b3ec58b2324df4eda3a7f73202002cf1246e6d3fb0afc4bd9b9c"
     },
     {
       "path": "data/processed/ngii1k_5186.gpkg",
@@ -1712,11 +1712,11 @@ export const JUNCTION_DISPLAY = {
     },
     {
       "path": "data/processed/building_5186.gpkg",
-      "sha256": "8869eaf75943992ffa87b63ddd8dab4ae17aa122d96c13d55d07031e61627fb5"
+      "sha256": "1383b60fd5853800e2afaef22cf49341e1ee56cc6b0ba16cc2b3d8855ac85ed7"
     },
     {
       "path": "web/data/segments.geojson",
-      "sha256": "01761a754762d8c75f2a359d33413469d4212f73fe3e3552df9a80ab0524269d"
+      "sha256": "093d75299652ecf8b5203ecf5f8dabbbc98a80a0f522c9e1c16e112b36d280a1"
     },
     {
       "path": "tools/build_junction_display.py",

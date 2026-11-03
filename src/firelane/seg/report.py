@@ -247,7 +247,7 @@ def write_schema(g, geojson_path, schema_path, *, centerline_additions=None):
             "seg_id": "str, 실행 내 표시용 일련번호. ★불변이 아니다. 노딩 규칙이 바뀌면 번호가 전부 밀린다. 외부 참조 금지",
             "width_min_m": "float|null 노면폭(하한). 트랜섹트 최솟값",
             "width_src": "null|ngii1k|ngii|silpok|field 채택된 폭 소스 (결정 63/64). field 는 현장 실측 대체(width_verified=true)",
-            "width_disagree_m": "float|null 두 폭 소스의 차이. 실측 우선순위",
+            "width_disagree_m": "float|null 공공자료 대표 최소폭을 정한 단면에서 원천별 폭의 최대−최소(m). 원천이 2개 미만이면 null. 실측 우선순위",
             "road_name": "str|null 도로명. 겹침길이 최대 매칭",
             # ★ 2026-08-23 추가. seg_label 은 2026-08-21 에 만들고 08-22 에
             #   툴팁 정본으로 승격시켰는데 스키마에 없었다(R7 위반).
@@ -272,8 +272,8 @@ def write_schema(g, geojson_path, schema_path, *, centerline_additions=None):
             "cov_ngii1k": "★ processed 전용(web 미발행) float|null 정규표본 중 1:1,000 이 값을 낸 비율",
             "cov_ngii": "★ processed 전용(web 미발행) float|null 정규표본 중 1:5,000 이 값을 낸 비율",
             "cov_silpok": "★ processed 전용(web 미발행) float|null 정규표본 중 실폭도로가 값을 낸 비율",
-            "n_sample": "int 정규표본 수(교차로 제외 후). verdict 가 이것을 본다",
-            "n_try": "int 시도한 표본 수. n_sample/n_try 가 곧 커버율이다",
+            "n_sample": "int 정적 판정용 유효 표본 수. 보조 격자를 채택하면 그 격자의 유효 단면 수이며, 원래 격자의 병목 폭도 최소폭에 포함한다",
+            "n_try": "int 교차점 안의 표본을 제외한 시도 수. 보조 격자를 채택하면 두 격자의 시도를 합산한다",
             "width_cov": "float|null 채택 소스가 이 구간 표본을 덮은 비율. "
                          "1 미만이면 못 잰 구간이 있다. D-25 실측 우선순위",
             "merge_why": "★ processed 전용(web 미발행) str|null 병합을 유발한 최초 폭 미산출 사유",
@@ -292,7 +292,7 @@ def write_schema(g, geojson_path, schema_path, *, centerline_additions=None):
                                "narrow=노면·대장폭 둘 다 3m 미만이나 담~담은 여유 있음 / "
                                "thin=노면만 3m 미만(근거 하나) / "
                                "band=3~7m 대역, 주정차로 갈림 / "
-                               "single=7m 이상이나 정규표본 1개라 clear 보류 / "
+                               "single=7m 이상이나 판정용 유효 표본 1개라 clear 보류 / "
                                "side_road=검토 승인된 별도 골목으로 CCTV 관측 후보 제외 / "
                                "width=유효 폭 산출 불가 또는 단면 검토 필요")},
         "standard": "소방청 2025 화재현장 골든타임 확보 종합대책 (구간 100m) + 2026-08-06 현장 답사 (통과 하한 3.0m)",

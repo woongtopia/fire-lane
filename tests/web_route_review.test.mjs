@@ -99,6 +99,23 @@ test("노랑 구간만 모으고 각 구간에 연결된 사진을 전부 붙인
   assert.equal(collectYellowRoads(result(feature("road-a","needs_cv")),{status:"loading",groups:[],roadLinks:new Map()}).roads[0].photos.length,0);
 });
 
+test("분할된 노랑 구간에서 부모 도로로 판단을 저장하고 다른 조각이 남아도 조회·초기화한다",async t => {
+  const ui = setup(t);
+  const splitRoute = (...pieces) => ({...result(...pieces),splitParents:{"piece-1":"road-a","piece-2":"road-a"}});
+  ui.popup.setRoute(splitRoute(feature("piece-1","needs_cv"),feature("piece-2","needs_cv")),"od-1");
+  assert.equal(ui.popup.count(),1);
+  ui.choose("road-a","passable");
+  await flush();
+  assert.equal(ui.review.saves[0].roadId,"road-a");
+  ui.popup.setRoute(splitRoute(feature("piece-2","clear")),"od-1");
+  assert.equal(ui.popup.roads()[0].inRoute,true);
+  const card = ui.card("road-a");
+  assert.equal(card.querySelector('input[value="passable"]').checked,true);
+  ui.click(card.querySelector(".route-review-reset"));
+  await flush();
+  assert.equal(ui.review.revocations[0].roadId,"road-a");
+});
+
 test("경로가 뜨면 노랑 구간의 사진을 한 창에 모두 띄우고 사진 없는 구간은 안내만 한다",async t => {
   const ui = setup(t);
   assert.equal(ui.dialog(),null,"경로가 없으면 창을 만들지 않는다");

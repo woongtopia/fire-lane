@@ -1,6 +1,7 @@
 /* 추천 경로의 검수 사진 연결과 실제 설치 지점의 주변 CCTV 조회.
    근거 조회만 담당하며 경로 비용·통행 판정을 만들거나 변경하지 않는다. */
 import {PHOTO_ROAD_COLOR} from "../layers/photo-road.js";
+import {evidenceRoadId} from "../apartment-candidates.js";
 import {clipRoadsToCctvRadius} from "./cctv-road-coverage.js";
 import {createRouteCctvGrid} from "./route-cctv-grid.js";
 
@@ -44,7 +45,7 @@ export function collectRoutePhotos(route, catalog,{cctvFeatures=null,radiusM=0}=
   const lngScale = 111320*Math.cos((origin?.[1] ?? 0)*Math.PI/180);
   let routeLengthM = 0;
   for(const feature of route.features || []){
-    const id = feature.properties?.seg_uid;
+    const id = evidenceRoadId(route,feature.properties);
     if(typeof id === "string" && id && !roads.has(id)){
       roads.set(id,{id,label:feature.properties.road_name || "도로명 미제공",order:roads.size+1,photos:[]});
     }

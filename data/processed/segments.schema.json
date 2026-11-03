@@ -1,6 +1,6 @@
 {
   "crs": "EPSG:4326",
-  "sha256": "8af69c13874f241a5799b13e84672431e5b61b972671702269c472ca1368ca1e",
+  "sha256": "b50bc8b89de681e50459ba0d49e6d851bfa3276697f0e74c2b47850d6658bfc1",
   "count": 1290,
   "width_verified": false,
   "width_verified_count": 1,
@@ -263,7 +263,7 @@
     "seg_id": "str, 실행 내 표시용 일련번호. ★불변이 아니다. 노딩 규칙이 바뀌면 번호가 전부 밀린다. 외부 참조 금지",
     "width_min_m": "float|null 노면폭(하한). 트랜섹트 최솟값",
     "width_src": "null|ngii1k|ngii|silpok|field 채택된 폭 소스 (결정 63/64). field 는 현장 실측 대체(width_verified=true)",
-    "width_disagree_m": "float|null 두 폭 소스의 차이. 실측 우선순위",
+    "width_disagree_m": "float|null 공공자료 대표 최소폭을 정한 단면에서 원천별 폭의 최대−최소(m). 원천이 2개 미만이면 null. 실측 우선순위",
     "road_name": "str|null 도로명. 겹침길이 최대 매칭",
     "seg_label": "str|null 구간 라벨. 도로명 + 도로명주소법 기초번호 (예: 필문대로205번길 11-17). road_intrvl 이 정본이고 기초구간을 못 찾으면 도로명만, 도로명도 없으면 null. ★ 화면 표기는 이것을 쓴다 — seg_no 는 정렬 순번이라 노딩이 바뀌면 밀리고 seg_uid 는 사람이 읽을 정보가 없다",
     "z": "float|null 표고(m). ★ 선택 컬럼 — terrain 단계 산출물이라 DEM 없이 돌리면 아예 생기지 않는다. 표현용이며 판정에 쓰지 않는다",
@@ -280,8 +280,8 @@
     "cov_ngii1k": "★ processed 전용(web 미발행) float|null 정규표본 중 1:1,000 이 값을 낸 비율",
     "cov_ngii": "★ processed 전용(web 미발행) float|null 정규표본 중 1:5,000 이 값을 낸 비율",
     "cov_silpok": "★ processed 전용(web 미발행) float|null 정규표본 중 실폭도로가 값을 낸 비율",
-    "n_sample": "int 정규표본 수(교차로 제외 후). verdict 가 이것을 본다",
-    "n_try": "int 시도한 표본 수. n_sample/n_try 가 곧 커버율이다",
+    "n_sample": "int 정적 판정용 유효 표본 수. 보조 격자를 채택하면 그 격자의 유효 단면 수이며, 원래 격자의 병목 폭도 최소폭에 포함한다",
+    "n_try": "int 교차점 안의 표본을 제외한 시도 수. 보조 격자를 채택하면 두 격자의 시도를 합산한다",
     "width_cov": "float|null 채택 소스가 이 구간 표본을 덮은 비율. 1 미만이면 못 잰 구간이 있다. D-25 실측 우선순위",
     "merge_why": "★ processed 전용(web 미발행) str|null 병합을 유발한 최초 폭 미산출 사유",
     "route_usage": "int 안전센터 2곳 → 건물출입구 최단경로 사용횟수",
@@ -290,7 +290,7 @@
     "nfa_designated": "bool 소방청 지정 기준(연속 100m 이상) 충족",
     "cctv_dist_m": "float 가장 가까운 CCTV 까지의 거리(m)",
     "cv_feasible": "bool CCTV 위치 25m 후보이며 승인된 별도 골목 제외 대상이 아님. 실제 시야 검증값은 아님",
-    "unknown_reason": "null|no_cctv_narrow|no_cctv_thin|no_cctv_band|no_cctv_single|no_cctv_side_road|width — 회색(unknown)이 된 이유. narrow=노면·대장폭 둘 다 3m 미만이나 담~담은 여유 있음 / thin=노면만 3m 미만(근거 하나) / band=3~7m 대역, 주정차로 갈림 / single=7m 이상이나 정규표본 1개라 clear 보류 / side_road=검토 승인된 별도 골목으로 CCTV 관측 후보 제외 / width=유효 폭 산출 불가 또는 단면 검토 필요"
+    "unknown_reason": "null|no_cctv_narrow|no_cctv_thin|no_cctv_band|no_cctv_single|no_cctv_side_road|width — 회색(unknown)이 된 이유. narrow=노면·대장폭 둘 다 3m 미만이나 담~담은 여유 있음 / thin=노면만 3m 미만(근거 하나) / band=3~7m 대역, 주정차로 갈림 / single=7m 이상이나 판정용 유효 표본 1개라 clear 보류 / side_road=검토 승인된 별도 골목으로 CCTV 관측 후보 제외 / width=유효 폭 산출 불가 또는 단면 검토 필요"
   },
   "standard": "소방청 2025 화재현장 골든타임 확보 종합대책 (구간 100m) + 2026-08-06 현장 답사 (통과 하한 3.0m)",
   "params": {
@@ -307,8 +307,8 @@
     "wmax < 3.0 -> blocked (통과 하한 미달)",
     "wmin 없음 + 채택 소스 표본이 교차부 관통·제외면 정렬 검토로 전부 제외 -> unknown (reason=width). 명목폭보다 우선. ROAD_BT < 3.0 이어도 blocked 로 확정하지 않는다",
     "wmax 없음 + wmin 없거나 < 3.0 + ROAD_BT < 3.0 -> blocked (두 근거 독립 일치. 위 검토 보류 구간은 제외)",
-    "wmin >= 7.0 + 정규표본 2개 이상 -> clear (양쪽 주차해도 통과)",
-    "wmin >= 7.0 + 정규표본 1개 -> needs_cv (표본 하나로 clear 를 주지 않는다)",
+    "wmin >= 7.0 + 판정용 유효 표본 2개 이상 -> clear (정규 격자 또는 교차부·건물·보도와 다른 원천을 확인한 보조 격자)",
+    "wmin >= 7.0 + 판정용 유효 표본 1개 -> needs_cv (표본 하나로 clear 를 주지 않는다)",
     "wmin 있음 -> needs_cv (상습주차 여부로 갈림. 영상판정 대상)",
     "그 외 -> unknown (reason=width). 폭 산출 불가",
     "needs_cv 인데 CCTV 25m 밖 -> unknown (reason=no_cctv). 영상판정 불가",

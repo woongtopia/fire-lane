@@ -7,6 +7,12 @@ const features = collection => collection?.type === "FeatureCollection" && Array
 const line = f => f?.geometry?.type === "LineString" && f.geometry.coordinates.length >= 2
   && f.geometry.coordinates.every(point);
 
+// 검증된 접속에서 만든 분할표만 참조한다. 원자료의 임의 부모 ID는 사진·판단의 근거가 아니다.
+export function evidenceRoadId(graph, properties){
+  const id = properties?.seg_uid;
+  return graph.splitParents && Object.hasOwn(graph.splitParents,id) ? graph.splitParents[id] : id;
+}
+
 export function candidateSegments(bundle){
   return features(bundle?.segments).filter(f => {
     const p = f.properties || {};
@@ -38,7 +44,7 @@ export function composeApartmentGraph(originals, vehicleCosts, bundle, complexId
   const candidates = candidateSegments(bundle).filter(f => active.has(f.properties.complex_id));
   if(!candidates.length) return {features:originals, costs:vehicleCosts, candidateCount:0};
   const parents = new Map(originals.map(f => [f.properties?.seg_uid, f]));
-  const replacements = new Map(), costs = {...vehicleCosts};
+  const replacements = new Map(), splitParents = Object.create(null), costs = {...vehicleCosts};
   const ids = new Set(parents.keys());
   const fail = () => ({features:originals, costs:vehicleCosts, candidateCount:0,
     error:"아파트 접속 도로 자료가 현재 도로망과 다릅니다. 후보 자료를 다시 발행해야 합니다."});
@@ -58,6 +64,8 @@ export function composeApartmentGraph(originals, vehicleCosts, bundle, complexId
     const inherited = pieces.map(f => {
       const p = {...parent.properties, seg_uid:f.properties.seg_uid, parent_seg_uid:group.parent_seg_uid,
         length_m:parent.properties.length_m*f.properties.length_fraction};
+      if(p.kind !== "apartment_candidate" && typeof group.parent_seg_uid === "string")
+        splitParents[p.seg_uid] = group.parent_seg_uid;
       const rv = vehicleCosts?.[group.parent_seg_uid];
       if(rv) costs[p.seg_uid] = {...rv, cost:Number.isFinite(rv.cost) ? rv.cost*f.properties.length_fraction : rv.cost};
       return {...parent, geometry:f.geometry, properties:p};
@@ -71,5 +79,5 @@ export function composeApartmentGraph(originals, vehicleCosts, bundle, complexId
     costs[f.properties.seg_uid] = {cost:f.properties.route_cost, passable:1};
   }
   return {features:originals.flatMap(f => replacements.get(f.properties?.seg_uid) || [f]).concat(candidates),
-    costs, candidateCount:candidates.length};
+    costs, splitParents, candidateCount:candidates.length};
 }

@@ -1,0 +1,96 @@
+{
+  "archive_name": "fire-lane-part-infra.zip",
+  "member": "fire-lane-part-infra/web/data/segments.geojson",
+  "member_sha256": "500d19e0dfdef996a14f1b22df3ed1bd34bcb7c066eb4759e6f5b0f766527bb1",
+  "common_ids": 1253,
+  "zip_only": 28,
+  "local_only": 37,
+  "prior_different_count": 302,
+  "prior_different_with_rejections": 61,
+  "prior_different_width_changed": 18,
+  "prior_different_verdict_changed": 6,
+  "prior_different_now_agree": [
+    "DM-192146-284307-5ICV",
+    "DM-192977-283842-6Z8Q",
+    "DM-193330-284144-4S4P",
+    "DM-194336-283557-X6GR"
+  ],
+  "prior_agree_now_different": [
+    "DM-192506-283970-X9DQ",
+    "DM-193055-284037-D27G",
+    "DM-193897-283672-S9D5"
+  ],
+  "post_different_count": 301,
+  "roads_with_changed_verdict": [
+    {
+      "seg_uid": "DM-192146-284307-5ICV",
+      "seg_label": "제봉로222번길 1-221",
+      "A_verdict": "clear",
+      "B_verdict": "needs_cv",
+      "zip_verdict": "needs_cv"
+    },
+    {
+      "seg_uid": "DM-192435-284269-JFYG",
+      "seg_label": "동계천로 11-45",
+      "A_verdict": "clear",
+      "B_verdict": "unknown",
+      "zip_verdict": null
+    },
+    {
+      "seg_uid": "DM-192506-283970-X9DQ",
+      "seg_label": "중앙로 173-221",
+      "A_verdict": "clear",
+      "B_verdict": "needs_cv",
+      "zip_verdict": "clear"
+    },
+    {
+      "seg_uid": "DM-192977-283842-6Z8Q",
+      "seg_label": "동명로 3-19",
+      "A_verdict": "clear",
+      "B_verdict": "unknown",
+      "zip_verdict": "unknown"
+    },
+    {
+      "seg_uid": "DM-193055-284037-D27G",
+      "seg_label": "동계로9번길 3-6",
+      "A_verdict": "clear",
+      "B_verdict": "unknown",
+      "zip_verdict": "clear"
+    },
+    {
+      "seg_uid": "DM-193330-284144-4S4P",
+      "seg_label": "동명로67번길 22-343",
+      "A_verdict": "clear",
+      "B_verdict": "needs_cv",
+      "zip_verdict": "needs_cv"
+    },
+    {
+      "seg_uid": "DM-193333-283645-JFYG",
+      "seg_label": "동계천로 159-239",
+      "A_verdict": "clear",
+      "B_verdict": "unknown",
+      "zip_verdict": "needs_cv"
+    },
+    {
+      "seg_uid": "DM-193897-283672-S9D5",
+      "seg_label": "지산로 1-65",
+      "A_verdict": "clear",
+      "B_verdict": "unknown",
+      "zip_verdict": "clear"
+    },
+    {
+      "seg_uid": "DM-194336-283557-X6GR",
+      "seg_label": "밤실로4번길 1-11",
+      "A_verdict": "clear",
+      "B_verdict": "needs_cv",
+      "zip_verdict": "needs_cv"
+    },
+    {
+      "seg_uid": "DM-194359-283571-X6GR",
+      "seg_label": "밤실로4번길 1-14",
+      "A_verdict": "clear",
+      "B_verdict": "unknown",
+      "zip_verdict": "needs_cv"
+    }
+  ]
+}
