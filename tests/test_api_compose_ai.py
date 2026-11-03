@@ -8,7 +8,8 @@ import re
 import shlex
 import shutil
 import subprocess
-import sys
+import sysconfig
+import venv
 from pathlib import Path
 
 import pytest
@@ -193,7 +194,14 @@ def test_packaged_frame_comparison_runs_without_repository_tools(tmp_path):
     copied = _context_sources()
     assert "tools/frame_change.py" in copied
     target = tmp_path / "tools"
-    shutil.copytree(ROOT / "src/contracts", tmp_path / "src/contracts")
+    env_dir = tmp_path / "env"
+    venv.EnvBuilder(with_pip=False).create(env_dir)
+    python = env_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    packages = Path(subprocess.check_output(
+        [str(python), "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"], text=True,
+    ).strip())
+    shutil.copytree(ROOT / "src/contracts", packages / "contracts")
+    (packages / "test-dependencies.pth").write_text(sysconfig.get_path("purelib") + "\n", encoding="utf-8")
     target.mkdir()
     for source in copied:
         if source.startswith("tools/") and (ROOT / source).is_file():
@@ -202,12 +210,11 @@ def test_packaged_frame_comparison_runs_without_repository_tools(tmp_path):
 import io, runpy, sys
 from pathlib import Path
 from PIL import Image
-sys.path.insert(0, str(Path(sys.argv[2]).parent / "src"))
 compare = runpy.run_path(sys.argv[1])["compare_frames"]
 out = io.BytesIO()
 Image.new('RGB', (32, 32), (100, 100, 100)).save(out, format='PNG')
 assert compare(out.getvalue(), out.getvalue(), tools_dir=Path(sys.argv[2])) == {'action':'reuse','code':'identical'}
 """
-    result = subprocess.run([sys.executable, "-I", "-c", code, str(ROOT / "src/firelane_api/analysis_runtime.py"), str(target)],
+    result = subprocess.run([str(python), "-I", "-c", code, str(ROOT / "src/firelane_api/analysis_runtime.py"), str(target)],
                             cwd=tmp_path, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr

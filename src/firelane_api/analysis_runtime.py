@@ -19,20 +19,27 @@ from typing import Literal
 
 from contracts.analysis_models import is_b2_preview
 
+_WORKER_MODULES = ("segment_photo", "road_width_service", "serve")
+
+
+def workers_available(tools_dir: Path) -> bool:
+    for name in _WORKER_MODULES:
+        expected = tools_dir / f"{name}.py"
+        loaded = sys.modules.get(name)
+        if not expected.is_file() or (loaded and Path(loaded.__file__).resolve() != expected):
+            return False
+    return (tools_dir / "estimate_photo_width.mjs").is_file()
+
 
 def resolve_tools_dir(health_check: str | Path | None = None) -> Path:
     """Find sibling workers in both the editable tree and the installed AI image."""
-    candidates = []
     if health_check is None:
         health_check = os.environ.get("FIRELANE_MODEL_HEALTH_CHECK")
     if health_check:
-        configured = Path(health_check)
-        candidates.append(configured.resolve().parent)
-    candidates.extend((Path(__file__).resolve().parents[2] / "tools", Path.cwd() / "tools"))
-    required = ("serve.py", "segment_photo.py", "road_width_service.py",
-                "estimate_photo_width.mjs")
+        return Path(health_check).resolve().parent
+    candidates = (Path(__file__).resolve().parents[2] / "tools", Path.cwd() / "tools")
     for candidate in candidates:
-        if all((candidate / name).is_file() for name in required):
+        if (candidate / "estimate_photo_width.mjs").is_file():
             return candidate.resolve()
     return candidates[0]
 
@@ -63,14 +70,18 @@ class AnalysisRuntimeError(RuntimeError):
         self.reason_code = reason_code
 
 
+def _prefer_worker_directory(tools_dir: Path) -> None:
+    path = str(tools_dir)
+    if sys.path[:1] != [path]:
+        sys.path[:] = [path, *(item for item in sys.path if item != path)]
+
+
 def _load_pipeline(tools_dir: Path | None = None):
     """Load tools lazily so the ordinary API image remains importable."""
     tools_dir = tools_dir or resolve_tools_dir()
-    if not (tools_dir / "estimate_photo_width.mjs").is_file():
+    if not workers_available(tools_dir):
         raise AnalysisRuntimeError("dependency_unavailable")
-    tools_path = str(tools_dir)
-    if tools_path not in sys.path:
-        sys.path.insert(0, tools_path)
+    _prefer_worker_directory(tools_dir)
     try:
         segment_photo = importlib.import_module("segment_photo")
         road_width_service = importlib.import_module("road_width_service")
@@ -169,11 +180,12 @@ def compare_frames(reference: bytes, current: bytes, *, tools_dir: Path | None =
     Returns only the action ("reuse" or "measure") and a fixed code. Anything that
     cannot be compared is measured again; it is never treated as "unchanged".
     """
-    tools_path = str(tools_dir or resolve_tools_dir())
-    if tools_path not in sys.path:
-        sys.path.insert(0, tools_path)
+    tools_dir = tools_dir or resolve_tools_dir()
+    _prefer_worker_directory(tools_dir)
     try:
         frame_change = importlib.import_module("frame_change")
+        if Path(frame_change.__file__).resolve() != tools_dir / "frame_change.py":
+            return {"action": "measure", "code": "comparison_unavailable"}
     except Exception:
         return {"action": "measure", "code": "comparison_unavailable"}
     try:

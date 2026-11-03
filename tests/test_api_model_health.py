@@ -425,7 +425,7 @@ def test_cli_connects_storage_and_model_together_without_hiding_dependency_failu
     monkeypatch.setattr(cli, "postgres_probe", lambda _: lambda: "unavailable" if failed == "db" else "ready")
     monkeypatch.setenv("FIRE_LANE_SEGMENT_PYTHON", "private-ai-python")
     monkeypatch.setenv("FIRE_LANE_SEGFORMER_MODEL", "private-model")
-    monkeypatch.setenv("FIRELANE_MODEL_HEALTH_CHECK", "private-model-check")
+    monkeypatch.setenv("FIRELANE_MODEL_HEALTH_CHECK", str(Path(__file__).resolve().parents[1] / "tools/private-model-check"))
 
     def run(*_, **__):
         checked.append("model")
@@ -452,10 +452,7 @@ def test_cli_connects_storage_and_model_together_without_hiding_dependency_failu
 @pytest.mark.parametrize("explicit", [True, False])
 def test_cli_enables_selected_model_probe_from_option_or_environment(tmp_path, monkeypatch, explicit):
     args, apps = prepare_cli(tmp_path, monkeypatch)
-    for name in ("serve.py", "segment_photo.py", "road_width_service.py", "estimate_photo_width.mjs"):
-        (tmp_path / name).touch()
-    script = tmp_path / "check-model.py"
-    script.write_text("# test placeholder\n", encoding="utf-8")
+    script = Path(__file__).resolve().parents[1] / "tools/check_model_readiness.py"
     model = tmp_path / "model"
     model.mkdir()
     interpreter = tmp_path / "ai-python"
@@ -485,6 +482,34 @@ def test_cli_enables_selected_model_probe_from_option_or_environment(tmp_path, m
     assert health["dependencies"]["worker"] == "unknown"
 
 
+def test_cli_incomplete_worker_dir_disables_model_even_when_probe_would_pass(tmp_path, monkeypatch):
+    args, apps = prepare_cli(tmp_path, monkeypatch)
+    for name in ("serve.py", "segment_photo.py", "road_width_service.py", "check.py"):
+        (tmp_path / name).touch()
+    monkeypatch.setenv("FIRE_LANE_SEGMENT_PYTHON", sys.executable)
+    monkeypatch.setenv("FIRE_LANE_SEGFORMER_MODEL", str(tmp_path))
+    monkeypatch.setattr(cli, "ModelReadinessProbe", lambda *_: lambda: "ready")
+    assert cli.main([*args, "--model-health-check", str(tmp_path / "check.py")]) == 0
+    assert apps[0].state.health_service.check()[1]["dependencies"]["model"] == "unavailable"
+
+
+def test_selected_workers_win_even_when_b0_precedes_b2_on_pythonpath(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    selected = root / "tools"
+    (tmp_path / "segment_photo.py").write_text("raise RuntimeError('stale worker')", encoding="utf-8")
+    program = """
+from pathlib import Path
+from firelane_api.analysis_runtime import _load_pipeline
+import sys
+tools = Path(sys.argv[1])
+for module in _load_pipeline(tools):
+    assert Path(module.__file__).resolve().parent == tools
+"""
+    subprocess.run([sys.executable, "-c", program, str(selected)], cwd=tmp_path, check=True,
+                   env={**os.environ, "PYTHONPATH": os.pathsep.join(map(str, (tmp_path, selected, root / "src")))},
+                   timeout=30)
+
+
 def test_cli_b2_override_analyzes_png_with_ready_model(tmp_path, monkeypatch):
     """Run with local B2 weights and the AI interpreter when provisioned."""
     model = os.environ.get("FIRELANE_TEST_B2_MODEL")
@@ -492,6 +517,7 @@ def test_cli_b2_override_analyzes_png_with_ready_model(tmp_path, monkeypatch):
     if not model or not interpreter:
         pytest.skip("requires local B2 model and AI interpreter")
     from io import BytesIO
+
     from PIL import Image
 
     args, apps = prepare_cli(tmp_path, monkeypatch)
@@ -513,10 +539,13 @@ def test_cli_b2_override_analyzes_png_with_ready_model(tmp_path, monkeypatch):
             "Authorization": "Bearer model-health-test-token", "X-Dataset-Id": "real",
         })
     assert response.json()["dependencies"]["model"] == "ready"
+    monkeypatch.syspath_prepend(str(selected.parent))
+    monkeypatch.syspath_prepend(str(stale))
     png = BytesIO()
     Image.new("RGB", (32, 24), "gray").save(png, format="PNG")
     service = apps[0].state.photo_analysis_service
     result = service._analyzer(png.getvalue(), 6.0, model_dir=service._model_dir)
+    assert Path(sys.modules["segment_photo"].__file__).resolve() == selected.parent / "segment_photo.py"
     assert result.preview["model"]["id"] == B2_MODEL_ID
 
 

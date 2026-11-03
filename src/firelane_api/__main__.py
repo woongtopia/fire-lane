@@ -27,7 +27,12 @@ from pathlib import Path
 from botocore.exceptions import BotoCoreError
 
 from contracts.api_v1 import API_PREFIX, REQUEST_ID_HEADER
-from firelane_api.analysis_runtime import analyze_photo, compare_frames, resolve_tools_dir
+from firelane_api.analysis_runtime import (
+    analyze_photo,
+    compare_frames,
+    resolve_tools_dir,
+    workers_available,
+)
 from firelane_api.app import create_app
 from firelane_api.auth import FileTokenRegistry
 from firelane_api.features.photos import load_camera_ids
@@ -238,15 +243,17 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("S3 configuration path must not be blank")
         stage = "model_settings"
         probes = {}
+        tools_dir = resolve_tools_dir(args.model_health_check)
         if args.model_health_check is not None:
             python_path = os.environ.get("FIRE_LANE_SEGMENT_PYTHON", "")
             model_dir = os.environ.get("FIRE_LANE_SEGFORMER_MODEL", "")
             if not all(value.strip() for value in
                        (str(args.model_health_check), python_path, model_dir)):
                 raise ValueError("model check requires Python, script and model paths")
-            probes["model"] = ModelReadinessProbe([
+            check_model = ModelReadinessProbe([
                 python_path, "-B", str(args.model_health_check), "--model-dir", model_dir,
             ])
+            probes["model"] = lambda: check_model() if workers_available(tools_dir) else "unavailable"
         stage = "token_file"
         registry = FileTokenRegistry(args.token_file)
         factory = local_connection_factory(
@@ -269,7 +276,6 @@ def main(argv: list[str] | None = None) -> int:
             navigation = NavigationService(PostgresNavigationSource(factory), routes)
             recovery = RouteRecovery(navigation, routes)
             # 09 §3.3 분석 작업(#328). 모델 폴더가 없으면 접수는 받되 실행은 준비 안 됨으로 남는다.
-            tools_dir = resolve_tools_dir(args.model_health_check)
             photo_analysis = PhotoAnalysisService(
                 factory, storage,
                 analyzer=partial(analyze_photo, tools_dir=tools_dir),
