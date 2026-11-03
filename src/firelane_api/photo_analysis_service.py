@@ -37,7 +37,7 @@ from psycopg import sql
 from psycopg.pq import TransactionStatus
 from psycopg.types.json import Jsonb
 
-from contracts.analysis_models import ACTIVE_CONFIG_IDS, DACUP_CONFIG_ID
+from contracts.analysis_models import ACTIVE_CONFIG_IDS, DACUP_CONFIG_ID, is_b2_preview
 from contracts.analysis_models import CONFIG_ID as CONFIG_ID
 from contracts.navigation import TEAM_VEHICLE_WIDTHS_M
 from firelane.db_config import API_ROLE
@@ -164,6 +164,9 @@ class PhotoAnalysisService:
         # so a waiter sees the preceding admission before checking the shared limit.
         tx.execute(sql.SQL("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"),
                    (f"firelane:photo-analysis-admission:{tx.context.dataset_id}",))
+        # Reclaim retired work without requiring the old browser to poll its job.
+        # Do this before road row locks: workers lock jobs before road states.
+        self._retire_jobs(tx)
         # One run judges every registered team vehicle loaded for this road (DECISIONS §373).
         # Lock their status rows in vehicle-id order; _finish locks them in the same order.
         states = tx.execute(sql.SQL("""SELECT s.vehicle_profile_id, s.version,
@@ -323,12 +326,7 @@ class PhotoAnalysisService:
             if config_id not in ACTIVE_CONFIG_IDS and (status == "queued" or
                     (status == "running" and lease_expired)):
                 # A deployment must never run B2 under a queued B0 config ID.
-                tx.execute(sql.SQL("""UPDATE {} SET status='failed',
-                    reason_code='dependency_unavailable', finished_at=clock_timestamp(),
-                    lease_until=NULL, worker_id=NULL, claim_token_hash=NULL
-                    WHERE id=%s""").format(tx.table("analysis_job")), (job_id,))
-                audit.emit("analysis_job", dataset=context.dataset_id, outcome="failed",
-                           reason="retired_model_config")
+                self._retire_jobs(tx, job_id=job_id)
                 return None
             if status == "queued":
                 next_attempt = attempt_no
@@ -404,6 +402,20 @@ class PhotoAnalysisService:
 
         return self._write(context, action)
 
+    @staticmethod
+    def _retire_jobs(tx: ScopedTransaction, *, job_id: str | None = None) -> None:
+        restriction = sql.SQL(" AND id=%s") if job_id is not None else sql.SQL("")
+        retired = tx.execute(sql.SQL("""UPDATE {} SET status='failed',
+            reason_code='dependency_unavailable', finished_at=clock_timestamp(),
+            lease_until=NULL, worker_id=NULL, claim_token_hash=NULL
+            WHERE NOT (config_id = ANY(%s)) AND (status='queued' OR
+                (status='running' AND (lease_until IS NULL OR lease_until <= clock_timestamp())))
+            """).format(tx.table("analysis_job")) + restriction,
+            (list(ACTIVE_CONFIG_IDS),) + ((job_id,) if job_id is not None else ()))
+        if retired.rowcount:
+            audit.emit("analysis_job", dataset=tx.context.dataset_id, outcome="failed",
+                       reason="retired_model_config", count=retired.rowcount)
+
     def _renew(self, context: RequestContext, job_id: str, claim: _Claim) -> bool:
         def action(tx: ScopedTransaction) -> bool:
             updated = tx.execute(sql.SQL("""UPDATE {} SET
@@ -468,6 +480,9 @@ class PhotoAnalysisService:
                     or job[10] is not True):
                 return False
             road_id, vehicle_id, photo_id, config_id, sequence, base_version = job[:6]
+            if estimate is not None and (estimate.status == "estimated" or estimate.preview is not None):
+                if config_id not in ACTIVE_CONFIG_IDS or not is_b2_preview(estimate.preview):
+                    raise AnalysisRuntimeError("dependency_unavailable")
             config = tx.execute(sql.SQL("""SELECT passage_deduction_m, yellow_upper_m
                 FROM {} WHERE id=%s""").format(tx.table("analysis_config")),
                 (config_id,)).fetchone()

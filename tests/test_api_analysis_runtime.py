@@ -126,6 +126,15 @@ def test_unavailable_width_stays_unavailable_without_a_passability_guess(workers
     assert result.measurement["bottleneck"] is None
 
 
+@pytest.mark.parametrize("field", ["MODEL_ID", "MODEL_REVISION", "WEIGHTS_SHA256"])
+def test_stale_worker_identity_is_rejected_before_width_or_dacup(workers, monkeypatch, field):
+    monkeypatch.setattr(segment_photo, field, "stale-b0-worker")
+    with pytest.raises(analysis_runtime.AnalysisRuntimeError, match="dependency_unavailable"):
+        analysis_runtime.analyze_photo(workers.data, 6.0)
+    assert workers.calls == []
+    assert workers.closed == 1
+
+
 def test_dacup_config_hands_the_existing_dacup_mask_to_the_same_width_tool(workers, monkeypatch):
     """SegFormer + DaCUP(§396): the mask from tools/dacup_photo.py goes into the width request."""
     import dacup_photo

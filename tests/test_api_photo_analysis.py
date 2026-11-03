@@ -245,6 +245,7 @@ def test_photo_rejects_invalid_multipart_before_object_write(
 class QueueTransaction:
     def __init__(self):
         self.calls = []
+        self.retire_calls = []
         # photo, config, admission lock, team vehicle status rows, run-id replay, queue count,
         # job insert, status sequence update (one vehicle loaded for this road).
         self.rows = iter([
@@ -258,6 +259,9 @@ class QueueTransaction:
         return sql.Identifier("simulation", name)
 
     def execute(self, query, params=()):
+        if "WHERE NOT (config_id = ANY(%s))" in query.as_string():
+            self.retire_calls.append((query.as_string(), params))
+            return SimpleNamespace(rowcount=0)
         self.calls.append((query.as_string(), params))
         return Cursor(next(self.rows))
 
@@ -529,7 +533,7 @@ def test_team_login_registers_reads_and_analyzes_a_photo_without_a_token(pg):
             status == "not_required" and ref == "synthetic-reviewed",
     )
     service = PhotoAnalysisService(factory, storage, analyzer=lambda *_args, **_kwargs:
-                                   WidthEstimate("estimated", 3.1, 0.5, "synthetic corridor"))
+                                   WidthEstimate("estimated", 3.1, 0.5, "synthetic corridor", PREVIEW))
     registry = TokenRegistry.from_config({"tokens": [{
         "token_id": TOKEN, "actor_id": "synthetic-operator", "role": "operator",
         "token_sha256": hashlib.sha256(TOKEN.encode()).hexdigest(), "datasets": ["simulation"],
@@ -715,7 +719,7 @@ def test_one_analysis_publishes_every_team_vehicle_from_one_model_run(pg, raw, m
 
     def analyze(data, reference_width_m, *, model_dir=None):
         runs.append(reference_width_m)
-        return WidthEstimate("estimated", raw, 0.5, "synthetic corridor")
+        return WidthEstimate("estimated", raw, 0.5, "synthetic corridor", PREVIEW)
 
     _, api = two_vehicle_api(pg, analyze)
     with api:
@@ -763,7 +767,7 @@ def test_late_job_cannot_overwrite_a_newer_result_for_any_team_vehicle(pg, monke
     widths = iter([3.5, 2.6])  # the newer job runs first
 
     def analyze(data, reference_width_m, *, model_dir=None):
-        return WidthEstimate("estimated", next(widths), 0.5, "synthetic corridor")
+        return WidthEstimate("estimated", next(widths), 0.5, "synthetic corridor", PREVIEW)
 
     service, api = two_vehicle_api(pg, analyze)
     with api:
@@ -800,12 +804,16 @@ def test_late_job_cannot_overwrite_a_newer_result_for_any_team_vehicle(pg, monke
     assert sequences == [(VEHICLE_ID, 2, 1), (NARROW_VEHICLE_ID, 2, 1)]
 
 
-@pytest.mark.parametrize("outcome", ["estimated", "runtime_error"])
+@pytest.mark.parametrize("outcome", ["estimated", "runtime_error", "wrong_model", "missing_model"])
 def test_every_vehicle_result_of_one_run_serves_the_same_segmentation(pg, outcome):
     """One model run, one stored record per vehicle row; a run without SegFormer has none."""
     def analyze(data, reference_width_m, *, model_dir=None):
         if outcome == "runtime_error":
             raise AnalysisRuntimeError("dependency_unavailable")
+        if outcome in {"wrong_model", "missing_model"}:
+            preview = None if outcome == "missing_model" else {
+                **PREVIEW, "model": {**PREVIEW["model"], "id": "nvidia/segformer-b0-finetuned-cityscapes-1024-1024"}}
+            return WidthEstimate("estimated", 2.8, 0.5, "synthetic stale worker", preview)
         return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", PREVIEW, MEASUREMENT)
 
     _, api = two_vehicle_api(pg, analyze)
@@ -882,8 +890,7 @@ def test_same_frame_reuse_preserves_segmentation_for_every_vehicle(pg, preview):
     def analyze(data, reference_width_m, *, model_dir=None):
         analyzed.append(data)
         # An older run without evidence has neither record; reuse must not invent either one.
-        return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", preview,
-                             MEASUREMENT if preview else None)
+        return WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", PREVIEW, MEASUREMENT)
 
     _, api = two_vehicle_api(pg, analyze)
     results = []
@@ -903,6 +910,10 @@ def test_same_frame_reuse_preserves_segmentation_for_every_vehicle(pg, preview):
             results.append(job["result"])
             assert job["result"]["publication_status"] == "published"
             assert job["result"]["publication_reason_code"] == ("same_frame" if index else None)
+            if preview is None and index == 0:
+                # Simulate historical missing evidence; new B2 inference requires identity.
+                with psycopg.connect(pg.admin_dsn) as admin:
+                    admin.execute("UPDATE simulation.analysis_result SET segmentation_preview=NULL, measurement_evidence=NULL")
             states = team_states(api)
             for state in states.values():
                 assert state["version"] == index + 1
@@ -986,13 +997,52 @@ def test_segmentation_route_returns_the_stored_record_without_a_database(
 def test_finish_stores_only_a_segmentation_preview_record(record):
     """An analyzer without SegFormer·measurement evidence leaves the columns empty."""
     estimate = WidthEstimate("estimated", 2.8, 0.5, "synthetic corridor", record, record, record)
-    assert finish_inserted_preview(estimate) == (None, None, None)
+    with pytest.raises(AnalysisRuntimeError, match="dependency_unavailable"):
+        finish_inserted_preview(estimate)
 
 
 def test_finish_stores_the_segmentation_preview_record():
     preview, measurement, obstacles = finish_inserted_preview(
         WidthEstimate("estimated", 2.8, 0.5, "synthetic", PREVIEW, MEASUREMENT, OBSTACLES))
     assert (preview.obj, measurement.obj, obstacles.obj) == (PREVIEW, MEASUREMENT, OBSTACLES)
+
+
+@pytest.mark.parametrize("field", ["id", "revision", "weights_sha256"])
+def test_finish_rejects_a_worker_model_that_does_not_match_b2(field):
+    preview = {**PREVIEW, "model": {**PREVIEW["model"], field: "stale-b0"}}
+    with pytest.raises(AnalysisRuntimeError, match="dependency_unavailable"):
+        finish_inserted_preview(WidthEstimate("estimated", 2.8, 0.5, "synthetic", preview))
+
+
+@pytest.mark.parametrize("status", ["queued", "expired", "live"])
+def test_b0_backlog_is_retired_before_b2_admission_without_old_polling(pg, monkeypatch, status):
+    _, api = two_vehicle_api(pg, lambda *_a, **_kw: pytest.fail("No inference in admission test"))
+    monkeypatch.setattr(api.app.state.photo_analysis_service, "run_job", lambda *_args: None)
+    with api:
+        photo = api.post("/api/v1/photos", **upload()).json()["photo_id"]
+
+        def submit(key):
+            return api.post("/api/v1/analysis-jobs", headers=HEADERS | {"Idempotency-Key": key},
+                            json={"client_run_id": key, "photo_id": photo,
+                                  "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+
+        for index in range(4):
+            assert submit(f"before-{index}").status_code == 202
+        with psycopg.connect(pg.admin_dsn) as admin:
+            admin.execute("UPDATE simulation.analysis_job SET config_id='cfg-segformer-b0-corridor-v1'")
+            if status != "queued":
+                seconds = -60 if status == "expired" else 600
+                admin.execute("""UPDATE simulation.analysis_job SET status='running',
+                    worker_id='old-worker', claim_token_hash=%s,
+                    lease_until=clock_timestamp() + (%s * INTERVAL '1 second')""", ("a" * 64, seconds))
+        for index in range(2):
+            response = submit(f"after-{index}")
+            assert response.status_code == (429 if status == "live" else 202), response.text
+    with psycopg.connect(pg.readonly_dsn) as connection:
+        rows = connection.execute("""SELECT status, reason_code FROM simulation.analysis_job
+            WHERE config_id='cfg-segformer-b0-corridor-v1'""").fetchall()
+        assert rows == [("running", None) if status == "live" else
+                        ("failed", "dependency_unavailable")] * 4
 
 
 def finish_inserted_preview(estimate):
@@ -1049,7 +1099,7 @@ def test_explicit_old_photo_reanalysis_runs_ai_after_identical_new_photo(pg):
     def analyze(data, reference_width_m, *, model_dir=None):
         analyzed.append(data)
         return WidthEstimate("estimated", 3.1 if len(analyzed) == 1 else 3.5,
-                             0.5, "synthetic corridor")
+                             0.5, "synthetic corridor", PREVIEW)
 
     _, api = two_vehicle_api(pg, analyze)
 
@@ -1116,7 +1166,7 @@ def test_resent_identical_photo_reuses_previous_result_without_ai(pg, retired_co
 
     def analyze(data, reference_width_m, *, model_dir=None):
         analyzed.append(data)
-        return WidthEstimate("estimated", 3.1 if len(analyzed) == 1 else 3.5, 0.5, "synthetic")
+        return WidthEstimate("estimated", 3.1 if len(analyzed) == 1 else 3.5, 0.5, "synthetic", PREVIEW)
 
     api = client(
         idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
@@ -1206,7 +1256,7 @@ def test_reuse_publication_and_replaced_input(pg, monkeypatch, case):
 
     def analyze(data, reference_width_m, *, model_dir=None):
         analyzed.append(data)
-        return WidthEstimate("estimated", 3.1 if len(analyzed) == 1 else 3.5, 0.5, "synthetic")
+        return WidthEstimate("estimated", 3.1 if len(analyzed) == 1 else 3.5, 0.5, "synthetic", PREVIEW)
 
     api = client(
         idempotency_executor=PostgresIdempotencyExecutor(factory, claim_timeout_ms=10_000),
@@ -1374,8 +1424,8 @@ def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg, monkeypa
     estimates = iter([
         WidthEstimate("estimated", 3.1, 0.5, "synthetic", reference_preview),  # A 첫 사진
         *([] if read_failure else [WidthEstimate("unavailable", None, None, "synthetic missing")]),
-        WidthEstimate("estimated", 3.5, 0.5, "synthetic"),           # E 비교 불가 → 재측정
-        WidthEstimate("estimated", 3.6, 0.5, "synthetic"),           # F 비교 오류 → 재측정
+        WidthEstimate("estimated", 3.5, 0.5, "synthetic", PREVIEW),           # E 비교 불가 → 재측정
+        WidthEstimate("estimated", 3.6, 0.5, "synthetic", PREVIEW),           # F 비교 오류 → 재측정
     ])
     analyzed, compared = [], []
 

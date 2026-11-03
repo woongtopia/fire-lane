@@ -3,13 +3,15 @@
 Revision ID: c361d57d1805
 Revises: b250c46c0794
 """
+from collections.abc import Sequence
+
 from alembic import op
 from alembic.util import CommandError
 
-revision = "c361d57d1805"
-down_revision = "b250c46c0794"
-branch_labels = None
-depends_on = None
+revision: str = "c361d57d1805"
+down_revision: str | Sequence[str] | None = "b250c46c0794"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

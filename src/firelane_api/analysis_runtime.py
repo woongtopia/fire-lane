@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from contracts.analysis_models import is_b2_preview
+
 
 def _resolve_tools_dir() -> Path:
     """Find sibling workers in both the editable tree and the installed AI image."""
@@ -120,6 +122,8 @@ def analyze_photo(
                 preview = service.analyze(data, timeout=SEGMENTATION_TIMEOUT_SECONDS)
             else:
                 preview = service.analyze(data)
+            if not is_b2_preview(preview):
+                raise AnalysisRuntimeError("dependency_unavailable")
             if preview.get("source", {}).get("sha256") != hashlib.sha256(data).hexdigest():
                 raise AnalysisRuntimeError("internal_error")
             payload = {"preview": preview, "reference_width_m": reference_width_m}

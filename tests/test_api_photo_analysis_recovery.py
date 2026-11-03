@@ -46,6 +46,7 @@ class Transaction:
     def __init__(self, job):
         self.job = job
         self.calls = []
+        self.context = CONTEXT
 
     @staticmethod
     def table(name):
