@@ -2,6 +2,8 @@
 
 작업에 필요한 문서는 [현재 문서 9개](#현재-문서-9개)와 [파트별 읽는 순서](#파트별-읽는-순서)에서 찾는다. 개정 이력은 관련 변경의 배경을 확인할 때 읽는다.
 
+2026-11-03 로그인 없는 공통 공개 시연: [PRD §2.2](../docs/PRD.md#22-단계별-범위), [06 화면 설계](06_화면설계서.md), [09 §1.1](09_API명세서.md#11-인증과-권한)에 선택형 공개 모드와 공통 자료 사용을 반영했다(DECISIONS §402, [#402](https://github.com/woongtopia/fire-lane/issues/402)). real·simulation 구분과 도착지 150m·15초 촬영·분석·경로 연결은 유지한다. 문서·코드 준비와 dev 병합·서버 배포·전체 시연 검수는 구분하며, 12월 11일 종료 계획의 자동 실행·비용 0 보장은 구현하지 않는다.
+
 2026-10-29 도착지 촬영 연결: 진욱·지혜에게 전달할 [촬영 대상 API 연결안](촬영대상_API_연결안.md)을 추가했다. simulation 도착지 반경 150m CCTV의 방향별 촬영, 15초 시험 간격, 사진 우선 표시·유효한 이전 분석 재사용·취소를 다룬다. 상세 HTTP 계약은 [09 §2.2](09_API명세서.md#destination-capture-contract), 담당별 연결 순서는 [CONNECT §5.3](../docs/CONNECT.md#destination-capture-flow)을 따른다. 아래 저장 시나리오 결과 조회와 구분한다. 서버 접점은 같은 날 구현했으며(DECISIONS §383), 10/30 dev `2dd8a514`와 DB head `bf8dfba43a6e`를 EC2에 반영했다(MASTER §12-8). GIS·3D 전체 연결 검수는 남았다.
 
 2026-10-28 가상 CCTV·시나리오 연결 기준: **3D 저장·촬영/분석 → simulation GIS 시나리오 선택 → 출발·도착·차량별 안전 경로 확인**은 [CONNECT §5.2](../docs/CONNECT.md#simulation-scenario-flow)를 먼저 읽는다. real은 현장 사진 관제 시연, simulation은 3D 검증이며 GIS 화면은 하나다. 현재 로컬 기능과 서버·GIS의 구현 예정 연결을 구분하고, 상세 HTTP 계약은 [09의 초안 항목](09_API명세서.md#simulation-scenario-contract), 수용조건은 PRD·07을 따른다. 아래 개정 이력의 저장·복원 후속/신고 후 즉시 촬영 설명을 이번 발표의 시나리오 흐름에 적용하지 않는다. 일정·담당은 [#370](https://github.com/woongtopia/fire-lane/issues/370)을 유지하며 기능 구현·배포·통합 검증 완료를 뜻하지 않는다.

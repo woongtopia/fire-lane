@@ -11,7 +11,7 @@ import { roadWidths, stopRoadWidthsOnPageHide } from "./demo/road-widths.js";
 import { createPhotoReview } from "./demo/photo-review.js";
 import { createMapAssessment } from "./ui/map-assessment.js";
 import { cctvPhotoAccess } from "./ui/cctv-photo-access.js";
-import { mountLoginStatus, mountTokenForm } from "./api-client.js";
+import { mountLoginStatus, mountPublicDataset, mountTokenForm } from "./api-client.js";
 import { widthEdgePolicy, widthOriginalText, widthPassabilityText } from "./road-assessment/width-policy.js";
 import { initPanelResize } from "./ui/panel-resize.js";
 import { initPanelCollapse } from "./ui/panel-collapse.js";
@@ -147,9 +147,9 @@ if(sharedPhotoApi.connection)void sharedPhotoApi.connection().then(settings=>{
     if(host){
       const connection=document.createElement("section");connection.setAttribute("aria-label","공통 사진 API 연결");
       host.after(connection);
-      // 팀 사이트는 로그인 세션을 쓰므로 토큰 칸 대신 로그인 표시·데이터셋·로그아웃만 둔다(DECISIONS §399).
-      const mount=settings.login ? mountLoginStatus : mountTokenForm;
-      mount(connection,{account:settings.account,onChange:()=>{
+      // 공개 시연은 데이터셋만, 보호 사이트는 로그인 표시, 직접 연결은 토큰 입력을 제공한다.
+      const mount=settings.publicAccess ? mountPublicDataset : settings.login ? mountLoginStatus : mountTokenForm;
+      mount(connection,{account:settings.account,access:settings.publicAccess,onChange:()=>{
         sharedPhotoApi.reset();void photos.refreshSharedPhotos();void roadWidths.refreshShared({reset:true});
         void capture?.refreshConnection();
       }});

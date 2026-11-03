@@ -106,8 +106,10 @@ uv run --no-sync python tools/serve.py 8010 --host 127.0.0.1 --photo-api-token-f
 ```
 
 `/api/photo-mode`는 `mode:shared`와 `dataset`을 반환한다. 토큰은 서버에만 남으며 고정된 loopback
-API만 중계하고 외부 호스트·교차 출처 요청은 거절한다. 팀 사이트 nginx는 `{"mode":"shared","auth":"login"}`을
-반환하며, GIS는 토큰 칸 대신 로그인 세션 쿠키와 고른 데이터셋으로 같은 API를 부른다(DECISIONS §399). `GET /photos`로 CCTV 사진을 읽는다.
+API만 중계하고 외부 호스트·교차 출처 요청은 거절한다. EC2 공개 시연은 `{"mode":"shared","auth":"public"}`을 반환하며
+GIS는 로그인·사용자·로그아웃·토큰 입력 없이 데이터셋만 선택한다(DECISIONS §402). `/session`의 공개 모드와 두 데이터셋을 확인한 뒤
+기본 simulation 또는 선택한 real로 같은 출처의 API를 인증 헤더·쿠키 없이 호출한다. 사진·분석·시나리오는 공통 자료이며 방문자별 세션·저장 영역을 만들지 않는다.
+일반 보호 모드의 `auth:"login"`은 기존 로그인 세션 쿠키를 사용한다(DECISIONS §399). 이 공개 변경의 dev 반영·EC2 배포·전체 브라우저 시연은 아직이다. `GET /photos`로 CCTV 사진을 읽는다.
 현장 사진의 `camera_id: null`은 명세가 허용한 미연결 사진이므로 CCTV 목록에서 제외하고 나머지 사진과 다음 페이지를
 계속 읽는다. 형식 오류·데이터셋 불일치·CCTV가 없는 simulation 사진은 오류로 표시한다.
 `POST /analysis-jobs` → `GET /analysis-jobs/{id}`로 분석을 접수·조회한다. GIS는

@@ -32,6 +32,35 @@ def isolated_storage_environment(monkeypatch):
     monkeypatch.delenv("FIRELANE_STORAGE_CONFIG", raising=False)
     monkeypatch.delenv("FIRELANE_MODEL_HEALTH_CHECK", raising=False)
     monkeypatch.delenv("FIRELANE_PHOTO_CAMERA_CATALOG", raising=False)
+    monkeypatch.delenv("FIRE_LANE_API_PUBLIC_DEMO", raising=False)
+
+
+def test_public_cli_starts_without_token_file_only_with_explicit_environment(monkeypatch):
+    apps = []
+    monkeypatch.setattr(cli, "serve", lambda app, *_: apps.append(app))
+    with pytest.raises(SystemExit) as error:
+        cli.main(["--idempotency-wait-ms", "1000"])
+    assert error.value.code == 2 and apps == []
+    monkeypatch.setenv("FIRE_LANE_API_PUBLIC_DEMO", "true")
+    assert cli.main(["--idempotency-wait-ms", "1000"]) == 0
+    assert apps[0].state.public_demo is True
+
+
+@pytest.mark.parametrize("setting", ["", "1", "yes", "TRUE", " true "])
+def test_cli_rejects_ambiguous_public_mode_before_start(monkeypatch, setting):
+    monkeypatch.setenv("FIRE_LANE_API_PUBLIC_DEMO", setting)
+    monkeypatch.setattr(cli, "serve", lambda *_: pytest.fail("잘못된 공개 시연 설정으로 시작"))
+    with pytest.raises(SystemExit) as error:
+        cli.main(["--idempotency-wait-ms", "1000"])
+    assert error.value.code == 2
+
+
+def test_public_cli_still_rejects_invalid_explicit_token_file(tmp_path, monkeypatch):
+    monkeypatch.setenv("FIRE_LANE_API_PUBLIC_DEMO", "true")
+    monkeypatch.setattr(cli, "serve", lambda *_: pytest.fail("잘못된 토큰 설정으로 시작"))
+    with pytest.raises(SystemExit) as error:
+        cli.main(["--token-file", str(tmp_path / "missing.json"), "--idempotency-wait-ms", "1000"])
+    assert error.value.code == 2
 
 
 def test_default_connection_keeps_local_api_account_and_authentication(tmp_path, monkeypatch):

@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createCctvPhotoAccess} from "../web/js/ui/cctv-photo-access.js";
-import {apiFetch,readSession,SESSION_KEY} from "../web/js/api-client.js";
+import {apiFetch,readSession,SESSION_KEY,usePublicAccess} from "../web/js/api-client.js";
+import {createCctvPhotoApi} from "../web/js/ui/cctv-photo-api.js";
 
 function fakeApi(){
   let listener;
@@ -110,7 +111,7 @@ test("팀 사이트 로그인 모드는 첫 사진 요청 전에 세션 계정·
   assert.deepEqual({...connection,account:connection.account.actor_id},
     {mode:"shared",serverSession:false,login:true,account:"actor-a",dataset:"simulation"});
   assert.deepEqual(calls,[["/api/photo-mode","same-origin"],["/api/v1/session","same-origin"]]);
-  assert.deepEqual(seen,[{serverSession:false,dataset:null}]);
+  assert.deepEqual(seen,[{serverSession:false,dataset:null,storage}]);
   await access.readWidths("/roads/status");
   assert.equal(requests.at(-1).serverSession,false);
   assert.match(await access.storageNotice(),/가상 사진/);
@@ -144,10 +145,55 @@ test("로그인하지 않았으면 계정 없이 연결한다",async t=>{
 });
 
 test("사진 인증 방식 응답이 어긋나면 다른 방식으로 바꾸지 않고 멈춘다",async t=>{
-  for(const settings of [{mode:"local",auth:"login"},{mode:"shared",auth:"basic"},{mode:"shared",auth:"login",dataset:"real"}]){
+  for(const settings of [{mode:"local",auth:"login"},{mode:"shared",auth:"basic"},{mode:"shared",auth:"login",dataset:"real"},
+    {mode:"local",auth:"public"},{mode:"shared",auth:"public",dataset:"real"}]){
     const access=createCctvPhotoAccess({storage:memoryStorage(),fetchImpl:async()=>Response.json(settings),
       createLocal:()=>assert.fail("로컬 생성"),createShared:()=>assert.fail("공유 생성")});
     t.after(()=>access.destroy());
     await assert.rejects(access.list("camera"),/인증 방식|데이터셋/);
+  }
+});
+
+const PUBLIC_ACCESS={access_mode:"public",datasets:["real","simulation"]};
+test("공개 초기 연결은 옛 토큰을 지우고 첫 사진·폭 요청과 데이터셋 전환에 비밀을 보내지 않는다",async t=>{
+  const storage=memoryStorage(),calls=[];
+  storage.setItem(SESSION_KEY,JSON.stringify({token:"synthetic-old-token",dataset:"real"}));
+  const fetchImpl=async(path,init)=>{
+    calls.push({path,...init});
+    if(path==="/api/photo-mode")return Response.json({mode:"shared",auth:"public"});
+    if(path==="/api/v1/session"){
+      assert.equal(storage.getItem(SESSION_KEY),null,"공개 설정 확인 전에 옛 비밀을 지운다");
+      return Response.json({...PUBLIC_ACCESS,actor_id:"public-demo",role:"reviewer",expires_at:null});
+    }
+    return Response.json({items:[],next_cursor:null});
+  };
+  const request=(path,options)=>apiFetch(path,{...options,fetchImpl});
+  const access=createCctvPhotoAccess({storage,fetchImpl,request,
+    createShared:options=>createCctvPhotoApi({...options,request})});
+  t.after(()=>access.destroy());
+  assert.deepEqual(await access.list("camera-a"),[]);
+  const connection=await access.connection();
+  assert.equal(connection.login,false);assert.equal(connection.serverSession,false);assert.equal(connection.account,null);
+  assert.equal(connection.dataset,"simulation");assert.deepEqual(connection.publicAccess,PUBLIC_ACCESS);
+  assert.deepEqual(readSession(storage),{public:true,dataset:"simulation"});
+  await access.readWidths("/roads/status");
+  usePublicAccess(connection.publicAccess,storage,"real");access.reset();
+  assert.equal((await access.connection()).dataset,"real");
+  await access.list("camera-a");await access.readWidths("/roads/status");
+  const apiCalls=calls.filter(call=>call.path.startsWith("/api/v1/"));
+  assert.ok(apiCalls.every(call=>call.credentials==="omit" && call.headers.Authorization===undefined));
+  assert.deepEqual(apiCalls.slice(1).map(call=>call.headers["X-Dataset-Id"]),["simulation","simulation","real","real"]);
+  assert.equal(calls.filter(call=>call.path==="/api/v1/session").length,1);
+});
+
+test("공개 모드의 잘못된 access_mode는 기존 설정도 지우고 사진·폭 API 생성을 막는다",async t=>{
+  for(const old of [{token:"synthetic-old-token",dataset:"real"},{public:true,dataset:"real"}]){
+    const storage=memoryStorage();storage.setItem(SESSION_KEY,JSON.stringify(old));
+    const access=createCctvPhotoAccess({storage,fetchImpl:async path=>Response.json(path==="/api/photo-mode"
+      ? {mode:"shared",auth:"public"} : {...PUBLIC_ACCESS,access_mode:"login"}),
+      createShared:()=>assert.fail("잘못된 공개 응답 뒤 API 생성"),request:()=>assert.fail("폭 요청")});
+    t.after(()=>access.destroy());
+    await assert.rejects(access.readWidths("/roads/status"),error=>error.code==="unexpected_response");
+    assert.equal(readSession(storage),null);
   }
 });
