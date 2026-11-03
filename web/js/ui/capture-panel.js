@@ -145,6 +145,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,dista
     updateDestination(point){destination=point?.c ? {lon:point.c[0],lat:point.c[1]} : null;return update();},
     refreshVehicle:update,
     ownsRoadPolling:()=>mode.value==="example" || Boolean(controller?.getState()?.contextId),
+    isStopped:()=>!enabled,
     refreshConnection(){if(mode.value==="server")return connect();},
     loadSource:photo=>example?.loadSource(photo),
     // 페이지 숨김·복원. 종료한 상황은 숨김 때도 문맥을 비우지 않고, 복원은 update()가 종료 상태면 건너뛴다.

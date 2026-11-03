@@ -147,8 +147,9 @@ function mountPhotoConnection(settings){
     const revision=++connectionRevision;
     sharedPhotoApi.reset();void photos.refreshSharedPhotos();void roadWidths.refreshShared({reset:true});
     await capture?.refreshConnection();
-    // 촬영이 멈춘 뒤 real로 돌아오면 같은 상황의 전역 도로 조회를 다시 켠다.
-    if(revision===connectionRevision && !connectionClosed && !situationEnded() && pollingAllowed && !captureOwnsPolling())
+    // real로 돌아오면 조회를 재개하되, 연결을 기다리는 동안 누른 촬영 끝내기는 유지한다.
+    if(revision===connectionRevision && !connectionClosed && !situationEnded() && !capture?.isStopped?.()
+      && pollingAllowed && !captureOwnsPolling())
       void roadWidths.resumeShared?.();
   }});
 }

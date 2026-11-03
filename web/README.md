@@ -137,6 +137,8 @@ GET의 회차 `items`에 등록된 `photo_id`부터 읽고, 분석 작업의 실
 
 도착지·시나리오·차량·모드·분석 설정·탭 변경과 종료에서 이전 타이머·조회 신호를 중단하고 `expected_version`·`status:cancelled`로 PUT한다. 버전 충돌은 최신 버전 확인 후 한 번만 재시도하며 취소 접수 실패는 화면에 남긴다. 늦게 도착한 이전 사진·분석은 무시한다. 서버 AI가 즉시 중단됐다는 뜻은 아니다. `real`은 촬영 요청을 보내지 않고 등록 사진 흐름을 유지한다.
 
+공통 서버 모드의 촬영 패널 `끝내기`는 마지막 도로 상태를 한 번 조회한 뒤 반복 조회를 멈춘다. 데이터셋 전환의 연결 응답을 기다리는 중에 눌러도 이 중단 상태를 유지하며, 늦게 완료된 연결이 15초 주기 조회를 다시 켜지 않는다.
+
 코드는 `js/ui/destination-capture.js`(대상·반복·취소), `capture-results.js`(회차 근거 확인), `capture-panel.js`(화면 연결)에 있다. `data/capture-request-example.json`과 `capture-example.js`는 명시적으로 고른 예시 모드에서만 사용한다. `node --test tests/web_destination_capture.test.mjs tests/web_capture_results.test.mjs tests/web_capture_example.test.mjs tests/web_capture_panel.test.mjs`는 합성 API·DOM 회귀이며 실제 3D·DB·AI 전체 실행은 별도다.
 
 주소·차량·설정은 [CONNECT §1~6](../docs/CONNECT.md)을 따르며
