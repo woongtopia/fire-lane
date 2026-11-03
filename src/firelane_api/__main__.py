@@ -186,7 +186,7 @@ def _port_failure(parser: argparse.ArgumentParser, exc: PortInUseError) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="FireLane 공통 API (기본: 로컬 PC 전용)")
-    parser.add_argument("--token-file", required=True, type=Path, help="운영자가 준비한 토큰 해시 설정")
+    parser.add_argument("--token-file", type=Path, help="운영자가 준비한 토큰 해시 설정(비공개 모드 필수)")
     parser.add_argument(
         "--storage-config", type=Path,
         default=os.environ.get("FIRELANE_STORAGE_CONFIG") or None,
@@ -220,6 +220,12 @@ def main(argv: list[str] | None = None) -> int:
         help="요청 기록 확보 SQL의 대기 상한(ms). 운영자가 정한 양의 정수",
     )
     args = parser.parse_args(argv)
+    public_setting = os.environ.get("FIRE_LANE_API_PUBLIC_DEMO", "false")
+    if public_setting not in {"true", "false"}:
+        parser.error("FIRE_LANE_API_PUBLIC_DEMO must be true or false")
+    public_demo = public_setting == "true"
+    if args.token_file is None and not public_demo:
+        parser.error("--token-file is required unless FIRE_LANE_API_PUBLIC_DEMO=true")
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
     if not 1 <= args.photo_max_pixels <= 100_000_000:
@@ -246,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
                 python_path, "-B", str(args.model_health_check), "--model-dir", model_dir,
             ])
         stage = "token_file"
-        registry = FileTokenRegistry(args.token_file)
+        registry = FileTokenRegistry(args.token_file) if args.token_file is not None else None
         factory = local_connection_factory(
             host=args.db_host, port=args.db_port, password_path=args.db_password_file,
         )
@@ -274,6 +280,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         app = create_app(
             token_registry=registry,
+            public_demo=public_demo,
             health_service=HealthService(probes),
             idempotency_executor=PostgresIdempotencyExecutor(
                 factory, claim_timeout_ms=args.idempotency_wait_ms,

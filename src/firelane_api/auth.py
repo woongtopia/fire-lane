@@ -8,6 +8,9 @@
 팀 화면 로그인(DECISIONS §399): 토큰 항목에 login_id·password_scrypt를 더하면 같은
 주체로 로그인할 수 있다. 로그인 세션(login.py)은 token_id만 가리키므로 요청마다 이 파일의
 회수·만료·역할·데이터셋을 다시 확인한다. Bearer와 세션 쿠키 모두 X-Dataset-Id가 필요하다.
+
+명시적으로 켠 공개 시연은 쿠키 대신 공용 public-demo 주체를 사용한다. Authorization을
+보낸 요청은 공개 시연에서도 기존 토큰을 검증하며 데이터셋·권한 경계를 그대로 적용한다.
 """
 from __future__ import annotations
 
@@ -113,6 +116,14 @@ class Principal:
         if not isinstance(self.expires_at, datetime) or self.expires_at.utcoffset() != timedelta(0):
             raise ValueError(_CONFIG_ERROR)
         object.__setattr__(self, "datasets", frozenset(self.datasets))
+
+
+# 공개 시연은 방문자별 계정·세션을 만들지 않는다. 만료 없는 설정 주체이며 토큰
+# 레지스트리에 저장하지 않는다. datetime 상한은 기존 Principal 계약의 내부 표현뿐이다.
+PUBLIC_DEMO_PRINCIPAL = Principal(
+    actor_id="public-demo", token_id="public-demo", role="reviewer",
+    datasets=frozenset({"real", "simulation"}), expires_at=datetime.max.replace(tzinfo=UTC),
+)
 
 
 @dataclass(frozen=True)
@@ -322,24 +333,28 @@ def session_principal(request: Request) -> tuple[Principal, datetime]:
     return provider.principal_for(token_id), expires_at
 
 
-def resolve_context(request: Request) -> RequestContext:
-    """본문을 읽기 전에 호출한다. 인증과 데이터셋은 요청마다 한 번만 확인한다.
+def request_principal(request: Request) -> Principal:
+    """명시 Bearer를 우선 검증한다. 공개 시연에서는 과거 로그인 쿠키도 쓰지 않는다."""
+    authorization = request.headers.getlist("authorization")
+    if len(authorization) > 1:
+        raise _authentication_required()
+    if authorization:
+        provider = getattr(request.app.state, "token_registry", None)
+        if provider is None:
+            raise ApiError("dependency_unavailable", "인증 설정이 준비되지 않았습니다.")
+        return provider.authenticate(authorization[0])
+    if request.app.state.public_demo:
+        return PUBLIC_DEMO_PRINCIPAL
+    principal, _ = session_principal(request)
+    return principal
 
-    Authorization이 있으면 Bearer만 보고, 없을 때만 로그인 세션 쿠키를 본다.
-    """
+
+def resolve_context(request: Request) -> RequestContext:
+    """본문을 읽기 전에 호출한다. 인증과 데이터셋은 요청마다 한 번만 확인한다."""
     cached = request.scope.get(AUTH_SCOPE_KEY)
     if isinstance(cached, RequestContext):
         return cached
-    authorization = request.headers.getlist("authorization")
-    if len(authorization) > 1 or (not authorization and session_id_of(request) is None):
-        raise _authentication_required()
-    provider = getattr(request.app.state, "token_registry", None)
-    if provider is None:
-        raise ApiError("dependency_unavailable", "인증 설정이 준비되지 않았습니다.")
-    if authorization:
-        principal = provider.authenticate(authorization[0])
-    else:
-        principal, _ = session_principal(request)
+    principal = request_principal(request)
     datasets = request.headers.getlist(DATASET_HEADER)
     if len(datasets) != 1 or not datasets[0] or datasets[0].strip() != datasets[0]:
         raise ApiError(
