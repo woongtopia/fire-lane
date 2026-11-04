@@ -126,7 +126,7 @@ async function routeChoiceFixture(){
 
 // 실제 공통 목록과 OD를 실행하고 사진창·설치 선택의 외부 효과만 대신한다.
 function routePhotosHarness(){
-  let catalog={status:"loading"},selected=null,coverage=null,destroys=0;
+  let catalog={status:"loading",dataset:"real"},selected=null,coverage=null,destroys=0;
   const listeners=new Set(),selectionListeners=new Set(),calls=[],located=[],opened=[];
   const select=siteId=>{
     if(selected===siteId) return;
@@ -150,10 +150,15 @@ function routePhotosHarness(){
     get coverage(){return coverage;},get destroys(){return destroys;},
     factory(context){
       const view=createRoutePhotos({...context,photos,
+        distance:(from,to)=>Math.hypot(to[0]-from[0],to[1]-from[1])*111320,
+        openGridWindow:()=>null,
         getNearbyCctvs:()=>({cctvFeatures:S.DATA.cctv?.features,radiusM:25}),
         getCctvIconUrl:({selected=false}={})=>`data:image/png;base64,${selected ? "c2VsZWN0ZWQ=" : "Y2FtZXJh"}`});
       return {...view,
-        setRoute(next,key){calls.push({ok:next?.ok,features:structuredClone(next?.features || []),key});view.setRoute(next,key);},
+        setRoute(next,key,options){
+          calls.push({ok:next?.ok,features:structuredClone(next?.features || []),key,options:structuredClone(options)});
+          view.setRoute(next,key,options);
+        },
         destroy(){destroys++;view.destroy();},
       };
     },
@@ -240,6 +245,36 @@ test("신고 입력 변경만 외부 반복에 알리고 분석 재계산·같�
   assert.equal(changes.at(-1).to,null);
   ui.find('[data-act="reset"]').click();
   assert.deepEqual(changes.at(-1),{from:null,to:null});
+});
+
+test("CCTV 창에는 선택한 도착지 원좌표를 전달하고 경로 실패에도 유지하며 한쪽 입력 해제 때 비운다",async t=>{
+  const cctv=routePhotosHarness(),ui=await setup(t,{routePhotos:cctv.factory});
+  await routeChoiceFixture();routeChoiceCctvs();
+  chooseStation(ui.find);chooseShop(ui);
+  const first=structuredClone(cctv.calls.at(-1).options);
+  assert.deepEqual(first.destination,S.od.to.c);
+  assert.equal(first.endpointsKey,JSON.stringify([S.od.from,S.od.to]));
+  ui.routing.refresh();
+  assert.deepEqual(cctv.calls.at(-1).options,first,"단순 경로 재계산은 촬영 범위를 바꾸지 않는다");
+
+  ui.find('[data-act="pick-road"][data-role="to"]').click();
+  ui.mapClick([126.9204,35.1497]);
+  assert.equal(cctv.calls.at(-1).ok,false,"직접 고른 차단 도로는 경로를 만들지 못한다");
+  assert.ok(S.od.to.roadC);
+  assert.notDeepEqual(S.od.to.roadC,S.od.to.c);
+  assert.deepEqual(cctv.calls.at(-1).options.destination,first.destination,
+    "경로 접근점이나 실패로 도착지 CCTV의 중심을 바꾸지 않는다");
+
+  chooseShop(ui,"to","커피");
+  assert.deepEqual(cctv.calls.at(-1).options.destination,[126.921,35.151]);
+  assert.notEqual(cctv.calls.at(-1).options.endpointsKey,first.endpointsKey);
+  assert.deepEqual(first.destination,[126.92,35.15],"이전 통지의 좌표는 보존한다");
+  ui.find('[data-act="clear"][data-role="from"]').click();
+  assert.equal(cctv.calls.at(-1).options.destination,null,"도착지만 있어도 창의 대상은 비운다");
+  chooseStation(ui.find);
+  assert.deepEqual(cctv.calls.at(-1).options.destination,[126.921,35.151]);
+  ui.find('[data-act="clear"][data-role="to"]').click();
+  assert.equal(cctv.calls.at(-1).options.destination,null);
 });
 
 test("최초 출발지는 실제 본서 동부소방서이며 검색 변경과 명시적 비우기는 재초기화해도 보존한다",async t=>{
@@ -835,7 +870,12 @@ test("원본 CCTV 목록은 역방향·도로 접근점 변경을 따르고 실�
   ui.mapClick([126.9204,35.1497]);
   assert.equal(cctv.calls.at(-1).ok,false);
   assert.deepEqual(routeCctvIds(ui),[]);
-  assert.equal(ui.find(".route-photos"),null);
+  const destinationPanel=ui.find(".route-photos");
+  assert.ok(destinationPanel,"경로 실패에도 도착지 CCTV 창을 다시 열 수 있다");
+  assert.equal(destinationPanel.querySelector("h3").textContent,"도착지 주변 CCTV");
+  assert.match(destinationPanel.querySelector('[data-act="route-grid"]').textContent,/한 화면/);
+  assert.equal(destinationPanel.querySelector("[data-cctv-site-id]"),null);
+  assert.equal(destinationPanel.querySelector('[data-act="route-frame"]'),null);
   assert.equal(cctv.coverage,null);
   ui.find('[data-act="reset-road"][data-role="to"]').click();
   assert.ok(routeCctvIds(ui).length);

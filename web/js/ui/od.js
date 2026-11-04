@@ -389,10 +389,21 @@ function recompute(){
 }
 
 function syncRoutePhotos(){
-  // 두 번째 키는 출발·도착만이다. 경로 CCTV 격자 창은 이 키가 바뀔 때(새 신고)만 자동으로 열린다.
-  ROUTE_PHOTOS?.setRoute(ROUTE,JSON.stringify([OD.from,OD.to,ROUTE_POLICY]),{endpointsKey:JSON.stringify([OD.from,OD.to])});
-  // 빠른·안전 전환은 같은 출발·도착이므로 판단한 구간 카드를 유지한 채 상태만 갱신한다.
-  ROUTE_REVIEW?.setRoute(ROUTE,JSON.stringify([OD.from,OD.to]));
+  // 출발·도착이 바뀌면 새 목록을 만들고, 선택한 도착지 좌표를 전달한다.
+  ROUTE_PHOTOS?.setRoute(
+    ROUTE,
+    JSON.stringify([OD.from,OD.to,ROUTE_POLICY]),
+    {
+      endpointsKey:JSON.stringify([OD.from,OD.to]),
+      destination:OD.from && OD.to ? OD.to.c : null,
+    }
+  );
+
+  // 빠른·안전 전환은 같은 출발·도착이므로 판단한 구간 카드를 유지한다.
+  ROUTE_REVIEW?.setRoute(
+    ROUTE,
+    JSON.stringify([OD.from,OD.to])
+  );
 }
 
 
