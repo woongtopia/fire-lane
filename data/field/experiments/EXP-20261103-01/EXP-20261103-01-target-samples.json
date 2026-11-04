@@ -1,0 +1,867 @@
+{
+  "DM-194336-283557-X6GR": [
+    {
+      "s_m": 3.0,
+      "source": "ngii1k",
+      "before_m": 54.966422022704506,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 24.746627637263714,
+      "span_5186": [
+        [
+          194339.63949578782,
+          283503.01381785143
+        ],
+        [
+          194320.60788681573,
+          283554.5803322761
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 3.0,
+      "source": "silpok",
+      "before_m": 4.999962105921126,
+      "after_m": 4.999962105921126,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194322.4899771955,
+          283549.48077181017
+        ],
+        [
+          194320.75878713123,
+          283554.17146493826
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 5.0,
+      "source": "ngii1k",
+      "before_m": 54.818929122847,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 24.803608244232237,
+      "span_5186": [
+        [
+          194340.92547360036,
+          283503.566187642
+        ],
+        [
+          194322.54461500008,
+          283555.21170078
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 5.0,
+      "source": "silpok",
+      "before_m": 5.000296872608202,
+      "after_m": 5.000296872608202,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194324.3411494732,
+          283550.1638982397
+        ],
+        [
+          194322.66454339487,
+          283554.8747326533
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 7.0,
+      "source": "ngii1k",
+      "before_m": 54.683110079225955,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 24.866391723994326,
+      "span_5186": [
+        [
+          194342.16010842085,
+          283504.0965039278
+        ],
+        [
+          194324.48334620666,
+          283555.8437222642
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 7.0,
+      "source": "silpok",
+      "before_m": 4.999963160722636,
+      "after_m": 4.999963160722636,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194326.20535291045,
+          283550.8026940602
+        ],
+        [
+          194324.58907395805,
+          283555.53421326197
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 9.0,
+      "source": "ngii1k",
+      "before_m": 54.50166874035927,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 24.90535418784494,
+      "span_5186": [
+        [
+          194344.0031531883,
+          283504.88815230795
+        ],
+        [
+          194326.38504336966,
+          283556.4636707436
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 9.0,
+      "source": "silpok",
+      "before_m": 4.9999689378806735,
+      "after_m": 4.9999689378806735,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194328.09797387506,
+          283551.4492123386
+        ],
+        [
+          194326.48169305516,
+          283556.18073700735
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 11.0,
+      "source": "ngii1k",
+      "before_m": 54.3202274012982,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 27.05201335259502,
+      "span_5186": [
+        [
+          194345.84619795883,
+          283505.67980068934
+        ],
+        [
+          194328.28674053252,
+          283557.0836192228
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 11.0,
+      "source": "silpok",
+      "before_m": 4.999974715013218,
+      "after_m": 4.999974715013218,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194329.9905948398,
+          283552.09573061706
+        ],
+        [
+          194328.3743121521,
+          283556.8272607527
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 13.0,
+      "source": "ngii1k",
+      "before_m": 54.1387860627092,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 27.033824203781933,
+      "span_5186": [
+        [
+          194347.68924272325,
+          283506.47144906817
+        ],
+        [
+          194330.1884376957,
+          283557.7035677022
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 13.0,
+      "source": "silpok",
+      "before_m": 4.999980492177933,
+      "after_m": 4.999980492177933,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194331.8832158043,
+          283552.7422488954
+        ],
+        [
+          194330.26693124935,
+          283557.4737844981
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 15.0,
+      "source": "ngii1k",
+      "before_m": 53.95734472391109,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 27.306600886039107,
+      "span_5186": [
+        [
+          194349.53228749117,
+          283507.26309744845
+        ],
+        [
+          194332.09013485868,
+          283558.32351618155
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 15.0,
+      "source": "silpok",
+      "before_m": 4.999986269345378,
+      "after_m": 4.999986269345378,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194333.7758367689,
+          283553.3887671738
+        ],
+        [
+          194332.15955034643,
+          283558.1203082435
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 17.0,
+      "source": "ngii1k",
+      "before_m": 53.775903384906336,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 24.49500690784214,
+      "span_5186": [
+        [
+          194351.37533226077,
+          283508.0547458295
+        ],
+        [
+          194333.99183202157,
+          283558.94346466084
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 17.0,
+      "source": "silpok",
+      "before_m": 4.999992046459107,
+      "after_m": 4.999992046459107,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194335.6684577336,
+          283554.03528545226
+        ],
+        [
+          194334.05216944343,
+          283558.7668319888
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 19.0,
+      "source": "ngii1k",
+      "before_m": 53.594462046321425,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 1.2794451770000175,
+      "span_5186": [
+        [
+          194353.21837702568,
+          283508.8463942085
+        ],
+        [
+          194335.89352918474,
+          283559.56341314025
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 19.0,
+      "source": "silpok",
+      "before_m": 4.999997823688311,
+      "after_m": 4.999997823688311,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194337.56107869814,
+          283554.6818037306
+        ],
+        [
+          194335.94478854068,
+          283559.4133557343
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 21.0,
+      "source": "ngii1k",
+      "before_m": 53.435345236989974,
+      "after_m": 53.435345236989974,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194355.06863838015,
+          283509.61691664514
+        ],
+        [
+          194337.79522634772,
+          283560.1833616196
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 21.0,
+      "source": "silpok",
+      "before_m": 5.0000036008006745,
+      "after_m": 5.0000036008006745,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194339.45369966276,
+          283555.328322009
+        ],
+        [
+          194337.83740763774,
+          283560.05987947964
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 23.0,
+      "source": "ngii1k",
+      "before_m": 53.293261329608086,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 15.759807153074307,
+      "span_5186": [
+        [
+          194356.92440576115,
+          283510.3713206631
+        ],
+        [
+          194339.6969235106,
+          283560.8033100989
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 23.0,
+      "source": "silpok",
+      "before_m": 5.000009377960078,
+      "after_m": 5.000009377960078,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194341.34632062746,
+          283555.97484028747
+        ],
+        [
+          194339.73002673473,
+          283560.706403225
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 25.0,
+      "source": "ngii1k",
+      "before_m": 53.488371168185004,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 16.619888992304467,
+      "span_5186": [
+        [
+          194367.10722018816,
+          283514.51082445873
+        ],
+        [
+          194341.142883244,
+          283561.2746893255
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 25.0,
+      "source": "silpok",
+      "before_m": 5.226235719084914,
+      "after_m": 5.226235719084914,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194343.6393915047,
+          283556.7782766039
+        ],
+        [
+          194341.10247100785,
+          283561.347475022
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 27.0,
+      "source": "ngii1k",
+      "before_m": 53.38379550635396,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 16.806250850774695,
+      "span_5186": [
+        [
+          194368.97356502,
+          283515.2695284075
+        ],
+        [
+          194343.05999121428,
+          283561.94196476217
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 27.0,
+      "source": "silpok",
+      "before_m": 5.557041106650853,
+      "after_m": 5.557041106650853,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194345.5485480647,
+          283557.4598731724
+        ],
+        [
+          194342.8510479433,
+          283562.3182884445
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 29.0,
+      "source": "ngii1k",
+      "before_m": 53.297566831643245,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 16.99261270863485,
+      "span_5186": [
+        [
+          194370.83990984623,
+          283516.02823235403
+        ],
+        [
+          194344.9681931859,
+          283562.6252806213
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 29.0,
+      "source": "silpok",
+      "before_m": 5.887846494160433,
+      "after_m": 5.887846494160433,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194347.45770462434,
+          283558.1414697408
+        ],
+        [
+          194344.59962487902,
+          283563.2891018671
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 31.0,
+      "source": "ngii1k",
+      "before_m": 54.50983129018865,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 17.625619048667726,
+      "span_5186": [
+        [
+          194378.82602543186,
+          283519.27473714075
+        ],
+        [
+          194346.65344416804,
+          283563.27754071174
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 31.0,
+      "source": "silpok",
+      "before_m": 6.334432328020142,
+      "after_m": 6.334432328020142,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194349.7931175095,
+          283558.9833739432
+        ],
+        [
+          194346.05443342243,
+          283564.096814489
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 33.0,
+      "source": "ngii1k",
+      "before_m": 58.404239139853885,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 18.898113688674947,
+      "span_5186": [
+        [
+          194389.24093257167,
+          283523.82264301874
+        ],
+        [
+          194347.5945753908,
+          283564.76938993554
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 33.0,
+      "source": "silpok",
+      "before_m": 7.756002485923898,
+      "after_m": 7.756002485923898,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194352.4893963416,
+          283559.9567962721
+        ],
+        [
+          194346.95881749011,
+          283565.39446784445
+        ]
+      ],
+      "after_reason": null
+    }
+  ],
+  "DM-194359-283571-X6GR": [
+    {
+      "s_m": 5.0,
+      "source": "silpok",
+      "before_m": 11.043312123249983,
+      "after_m": 11.043312123249983,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194360.28900293584,
+          283562.4286724997
+        ],
+        [
+          194353.48255931016,
+          283571.1250549558
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 7.0,
+      "source": "ngii1k",
+      "before_m": 59.869748184904545,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 17.257024367409482,
+      "span_5186": [
+        [
+          194391.47345455925,
+          283524.8690723443
+        ],
+        [
+          194355.06375715366,
+          283572.3950724133
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 7.0,
+      "source": "silpok",
+      "before_m": 11.832362181030767,
+      "after_m": 11.832362181030767,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194362.275141663,
+          283562.981968622
+        ],
+        [
+          194355.0793083805,
+          283572.37477321667
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 9.0,
+      "source": "ngii1k",
+      "before_m": 58.192760278574504,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 17.31116736000361,
+      "span_5186": [
+        [
+          194379.45068589004,
+          283519.52867325593
+        ],
+        [
+          194357.5477992255,
+          283573.44213080226
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 9.0,
+      "source": "silpok",
+      "before_m": 11.606865414746345,
+      "after_m": 11.606865414746345,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194361.84592279777,
+          283562.86239735014
+        ],
+        [
+          194357.4772718437,
+          283573.615732349
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 11.0,
+      "source": "ngii1k",
+      "before_m": 58.21836376211596,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 17.378958974464794,
+      "span_5186": [
+        [
+          194381.30344549165,
+          283520.28185455553
+        ],
+        [
+          194359.39092205442,
+          283574.21903278865
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 11.0,
+      "source": "silpok",
+      "before_m": 11.836305683521363,
+      "after_m": 11.836305683521363,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194363.7851922225,
+          283563.40263667895
+        ],
+        [
+          194359.33018337408,
+          283574.3685396693
+        ]
+      ],
+      "after_reason": null
+    },
+    {
+      "s_m": 13.0,
+      "source": "ngii1k",
+      "before_m": 58.19608818799831,
+      "after_m": null,
+      "before_trusted": true,
+      "after_trusted": false,
+      "crosses_building_interior": true,
+      "contact_m": 17.44675058885939,
+      "span_5186": [
+        [
+          194383.13818412364,
+          283521.07939404284
+        ],
+        [
+          194361.23404488363,
+          283574.99593477516
+        ]
+      ],
+      "after_reason": "building_interior"
+    },
+    {
+      "s_m": 13.0,
+      "source": "silpok",
+      "before_m": 11.865282727449344,
+      "after_m": 11.865282727449344,
+      "before_trusted": true,
+      "after_trusted": true,
+      "crosses_building_interior": false,
+      "contact_m": 0.0,
+      "span_5186": [
+        [
+          194365.6490102794,
+          283564.128597831
+        ],
+        [
+          194361.18309490473,
+          283575.1213469898
+        ]
+      ],
+      "after_reason": null
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+import csv
+import json
+import math
+import sys
+from collections import Counter
+from pathlib import Path
+from unittest.mock import patch
+
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+from shapely.geometry import LineString, box
+
+repo = Path.cwd().resolve()
+sys.path.insert(0, str(repo/'tools'))
+from width_surface_review import load_review_context, result_fields, _same, _clean
+from firelane.seg import width as engine_module
+from firelane.seg.width import WidthEngine, _trusted_source_measurement
+from firelane.segments import classify_width_result
+
+if len(sys.argv) != 2:
+    raise SystemExit('새 진단 폴더의 절대 경로를 지정하세요.')
+out = Path(sys.argv[1]).resolve()
+if out.is_relative_to(repo) or out.exists():
+    raise SystemExit('저장소 밖의 새 폴더를 지정하세요.')
+out.mkdir()
+segs, before, after, assessor, sidewalks = load_review_context()
+subset = segs[segs.unknown_reason.isin(['width', 'no_cctv_single'])].copy()
+assert len(subset) == 34
+print('context ready', len(subset), flush=True)
+
+class QuarterMeterGrid:
+    hypot = staticmethod(np.hypot)
+    @staticmethod
+    def arange(start, stop, step):
+        assert step == 2.0
+        return np.arange(start, stop, .25)
+
+results = []
+traces = {}
+for _, r in subset.iterrows():
+    g = r.geometry
+    o = after.widths(g)
+    f = result_fields(o)
+    mark = classify_width_result(g, o, r.road_name, r.road_bt_m, assessor)
+    baseline_ok = all(_same(f[k], r[k]) for k in ('width_min_m','width_max_m','width_src','n_sample','n_try'))
+    baseline_ok &= mark['verdict']==r.verdict and mark['unknown_reason']==r.unknown_reason
+    prior = before.widths(g)
+    original_source = _clean(r.width_src) or prior[3]
+    assert original_source, r.seg_id
+    padding = 90
+    x,y,X,Y = g.bounds
+    window = box(x-padding,y-padding,X+padding,Y+padding)
+    shapes = [v.intersection(window) for v in (after.ngii1k_u,after.ngii_u,after.rw_u,after.bld_u,after.xn,after.xsec_poly)]
+    near = WidthEngine(*shapes)
+    near_walk = sidewalks.intersection(window)
+    local = result_fields(near.widths(g))
+    local_ok = all(_same(f[k],local[k]) for k in ('width_min_m','width_max_m','width_src','n_sample','n_try'))
+    if not local_ok:
+        near=after
+    orig_measure = near.measure
+    sample_data=[]
+    def measured(s,t,**kwargs):
+        trace={}
+        result=orig_measure(s,t,trace=trace,**kwargs)
+        vals={k:round(float(v[0]),4) for k,v in result[-1].items() if _trusted_source_measurement(v)}
+        rec={'s':round(float(t),6),'widths':vals,'reason':result[4]}
+        if original_source in vals:
+            endpoints=trace['sources'][original_source]['span']
+            span=LineString(endpoints)
+            rec.update(span_5186=endpoints, sidewalk_overlap_m=round(span.intersection(near_walk).length,4),
+                       building_overlap_m=round(span.intersection(shapes[3]).length,4))
+        sample_data.append(rec)
+        return result
+    with patch.object(engine_module,'np',QuarterMeterGrid), patch.object(near,'measure',measured):
+        dense=near.widths(g)
+    accepted=[q for q in sample_data if original_source in q['widths']]
+    svals=[q['s'] for q in accepted]
+    wvals=[q['widths'][original_source] for q in accepted]
+    spaced=[]
+    for q in accepted:
+        if not spaced or q['s'] >= spaced[-1]['s']+2-1e-7:
+            spaced.append(q)
+    other=[w for q in accepted for k,w in q['widths'].items() if k != original_source]
+    alt_under7=sum(any(w<7 for k,w in q['widths'].items() if k!=original_source) for q in accepted)
+    regular_positions={round(float(q['s_exact']),6) for q in o[-1][2] if q.get('w') is not None}
+    dense_drops=Counter(q['drop'] for q in dense[-1][2] if q.get('drop'))
+    summary=dict(seg_uid=r.seg_uid,seg_id=r.seg_id,label=r.seg_label,unknown_reason=r.unknown_reason,
+        length_m=round(g.length,2),wmin_m=_clean(r.width_min_m),nominal_m=_clean(r.road_bt_m),
+        original_source=original_source,source_before_intersection_filter_wmin=prior[0],
+        baseline_reproduced=bool(baseline_ok),buffer90_baseline_match=bool(local_ok),cctv_distance_m=_clean(r.cctv_dist_m),
+        dense_total_positions=len(dense[-1][2]),dense_attempts=len(sample_data),dense_valid=len(accepted),
+        additional_valid=sum(q['s'] not in regular_positions for q in accepted),distinguishable_at_2m=len(spaced),
+        accepted_span_m=round(max(svals)-min(svals),3) if svals else None,
+        dense_min_m=min(wvals,default=None),dense_max_m=max(wvals,default=None),
+        alternative_min_at_same_position_m=min(other,default=None),alternative_under7_at_positions=alt_under7,
+        max_sidewalk_overlap_m=max((q['sidewalk_overlap_m'] for q in accepted),default=None),
+        max_building_overlap_m=max((q['building_overlap_m'] for q in accepted),default=None),
+        dense_engine_selected_source=dense[3],dense_engine_min=dense[0],
+        dense_engine_status=classify_width_result(g,dense,r.road_name,r.road_bt_m,assessor)['verdict'],
+        drops=dict(dense_drops))
+    results.append(summary)
+    traces[r.seg_uid]=dict(regular=o[-1][2],dense_attempts=sample_data)
+    print(r.seg_id,r.unknown_reason,round(g.length,2),f['width_min_m'],summary['dense_min_m'],len(accepted),len(spaced),summary['alternative_min_at_same_position_m'],summary['max_sidewalk_overlap_m'],summary['max_building_overlap_m'],baseline_ok,flush=True)
+metadata={'grid_m':0.25,'segment_end_margin':'unchanged from production 2m grid','representative_source':'published, or pre-crossing baseline if null','classification':'exploratory only, independent physical measurement not obtained','crs':'EPSG:5186','count':len(results)}
+(out/'audit.json').write_text(json.dumps(dict(metadata=metadata,rows=results,traces=traces),ensure_ascii=False,indent=1,allow_nan=False),encoding='utf-8')
+with (out/'audit.tsv').open('w',encoding='utf-8-sig',newline='') as f:
+    writer=csv.DictWriter(f,fieldnames=results[0],delimiter='\t')
+    writer.writeheader()
+    for row in results:
+        writer.writerow(row|dict(drops=json.dumps(row['drops'],ensure_ascii=False)))

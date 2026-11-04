@@ -76,6 +76,18 @@ def test_falls_through_to_next_source():
     assert engine(rw=road(12.0)).widths(CENTER)[3] == "silpok"
 
 
+def test_disagreement_uses_the_representative_sources_bottleneck(monkeypatch):
+    # 시작 부분은 실폭도로만 3m로 잰다. 뒤에서는 대표 자료가 8m,
+    # 같은 단면의 실폭도로가 3m다. 어느 자료가 대표인지에 따라 병목도 달라진다.
+    wx = engine(ngii1k=box(30, -4, 110, 4), rw=road(3))
+    result = wx.widths(CENTER)
+    assert (result[0], result[3], result[4]) == (8.0, "ngii1k", 5.0)
+
+    monkeypatch.setattr("firelane.seg.width.MIX_SRC", True)
+    mixed = wx.widths(CENTER)
+    assert (mixed[0], mixed[3], mixed[4]) == (3.0, "silpok", None)
+
+
 def test_no_source_gives_no_width():
     """소스가 하나도 없으면 폭이 안 나온다. 조용히 0 을 만들지 않는다."""
     wmin, wmax, *_ = engine().widths(CENTER)
@@ -384,3 +396,139 @@ def test_crossing_only_untrusted_alternative_does_not_change_source_evidence():
     assert measured[5]["ngii"][1] == "cross_section_intersection"
     assert snapshot["sources"]["ngii"][3] > 2
     assert snapshot["crossing_rejected"] is False
+
+
+# 같은 2m 격자의 원래 위치는 1·3·5m, 1m 옮긴 보조 위치는 2·4m다.
+PHASE_LINE = LineString([(0, 0), (6.8, 0)])
+PHASE_XSEC = unary_union([box(.9, 2, 1.1, 3), box(4.9, 2, 5.1, 3)])
+
+
+def test_supplemental_sections_keep_the_original_bottleneck_and_sample_positions():
+    from firelane.seg.geom import verdict
+
+    # 원래 3m 지점의 도로폭은 7.5m이다. 추가 단면 두 곳은 각각 10m다.
+    primary = road(10).difference(box(2.8, 2.5, 3.2, 6))
+    sources = dict(ngii1k=primary, rw=road(9), xsec=PHASE_XSEC)
+    baseline = engine(**sources).widths(PHASE_LINE)
+    assert (baseline[0], baseline[6][3]) == (7.5, 1)
+
+    enabled = engine(**sources, supplemental_sidewalks=EMPTY)
+    result = enabled.widths(PHASE_LINE)
+    assert result == enabled.widths(PHASE_LINE)
+    assert result[0] == baseline[0] and result[3] == "ngii1k"
+    assert verdict(result[0], result[1], result[6][3]) == "clear"
+    supplemental = [row for row in result[6][2]
+                    if row.get("grid") == "supplemental" and row["w"] is not None]
+    assert [(row["s_exact"], row["w"], row["src"]) for row in supplemental] == [
+        (2.0, 10, "ngii1k"), (4.0, 10, "ngii1k"),
+    ]
+    assert any(row["s_exact"] == 3.0 and row["w"] == 7.5 for row in result[6][2])
+
+
+def test_one_nearby_supplement_does_not_turn_a_single_sample_into_clear():
+    # 3·4m만 교차부 밖이다. 서로 1m 떨어진 두 위치는 2m 격자 두 곳의 근거가 아니다.
+    xsec = unary_union([box(-1, 2, 2.8, 3), box(4.2, 2, 8, 3)])
+    sources = dict(ngii1k=road(10), rw=road(9), xsec=xsec)
+    baseline = engine(**sources).widths(PHASE_LINE)
+    assert (baseline[0], baseline[6][3]) == (10.0, 1)
+    assert engine(**sources, supplemental_sidewalks=EMPTY).widths(PHASE_LINE) == baseline
+
+
+@pytest.mark.parametrize("hazard", [
+    "building", "sidewalk", "narrow_alternate", "offset_alternate", "no_alternate",
+])
+def test_unverified_or_obstructed_supplement_preserves_previous_width_and_diagnostics(hazard):
+    obstruction = box(1.8, 1, 2.2, 2)  # 보조 2m 단면 내부에만 걸친다.
+    sources = dict(ngii1k=road(10), rw=road(9), xsec=PHASE_XSEC)
+    sidewalks = obstruction if hazard == "sidewalk" else EMPTY
+    if hazard == "building":
+        sources["bld"] = obstruction
+    elif hazard == "narrow_alternate":
+        sources["rw"] = road(6)
+    elif hazard == "offset_alternate":
+        # 두 지도 모두 10m여도 같은 노면으로 겹치는 폭은 6m뿐이다.
+        sources["rw"] = road(10, y0=4)
+    elif hazard == "no_alternate":
+        sources["rw"] = None
+
+    baseline = engine(**sources).widths(PHASE_LINE)
+    assert (baseline[0], baseline[6][3]) == (10.0, 1)
+    assert engine(**sources, supplemental_sidewalks=sidewalks).widths(PHASE_LINE) == baseline
+
+
+def test_supplement_cannot_pick_a_source_when_all_original_points_were_inside_intersections():
+    xsec = unary_union([box(s-.1, -1, s+.1, 1) for s in (1, 3, 5)])
+    sources = dict(ngii1k=road(10), rw=road(9), xsec=xsec)
+    baseline = engine(**sources).widths(PHASE_LINE)
+    assert baseline[0] is None and baseline[5] == "all_xsec"
+    assert engine(**sources, supplemental_sidewalks=EMPTY).widths(PHASE_LINE) == baseline
+
+
+def test_zero_valid_sections_can_recover_only_with_the_original_source_and_two_new_positions():
+    # 측정점은 교차로 밖이나 원래 1·3·5m 측정선이 모두 교차부를 관통했다.
+    xsec = unary_union([box(s-.1, 2, s+.1, 3) for s in (1, 3, 5)])
+    sources = dict(ngii1k=road(10), rw=road(9), xsec=xsec)
+    baseline = engine(**sources).widths(PHASE_LINE)
+    assert (baseline[0], baseline[5], baseline[6][3]) == (None, "cross_section_intersection", 0)
+    recovered = engine(**sources, supplemental_sidewalks=EMPTY).widths(PHASE_LINE)
+    assert (recovered[0], recovered[3], recovered[6][3]) == (10.0, "ngii1k", 2)
+    rows = recovered[6][2]
+    assert [r["s_exact"] for r in rows if r["w"] is not None] == [2.0, 4.0]
+    assert [r["s_exact"] for r in rows if r["drop"] == "cross_section_intersection"] == [1, 3, 5]
+
+
+def test_wide_supplements_cannot_hide_a_narrow_section_on_the_same_grid():
+    from firelane.seg.geom import verdict
+
+    line = LineString([(0, 0), (8.8, 0)])
+    xsec = unary_union([box(s-.1, 2, s+.1, 3) for s in (1, 5, 7)])
+    # 보조 격자 2·4m에서는 넓지만 6m 지점의 폭은 두 자료에서 모두 6m다.
+    notch = box(5.8, 1, 6.2, 6)
+    primary = road(10).difference(notch)
+    sources = dict(ngii1k=primary, rw=primary, xsec=xsec)
+    baseline = engine(**sources).widths(line)
+    assert (baseline[0], baseline[6][3]) == (10.0, 1)
+    result = engine(**sources, supplemental_sidewalks=EMPTY).widths(line)
+    assert verdict(result[0], result[1], result[6][3]) != "clear"
+
+    # 대표 자료만 6m 지점을 넓다고 그려도 다른 두 위치만 골라 승격할 수 없다.
+    sources["ngii1k"] = road(10)
+    baseline = engine(**sources).widths(line)
+    assert engine(**sources, supplemental_sidewalks=EMPTY).widths(line) == baseline
+
+
+def test_segments_with_sufficient_original_samples_keep_their_existing_diagnostics():
+    sources = dict(ngii1k=road(10), rw=road(9))
+    baseline = engine(**sources).widths(PHASE_LINE)
+    assert baseline[6][3] == 3
+    assert engine(**sources, supplemental_sidewalks=EMPTY).widths(PHASE_LINE) == baseline
+
+
+@pytest.mark.parametrize("missing_layer", ["buildings", "intersection_areas"])
+def test_missing_map_layer_cannot_approve_a_supplemental_section(missing_layer):
+    # 교차부 면이 없는 경우에도 기존 노드 반경 규칙으로 1·5m는 제외된다.
+    # 건물/교차부 자료를 못 읽은 상태(None)를 조회된 빈 도형과 구분한다.
+    from firelane.seg.params import XSEC_EXCL
+
+    nodes = MultiPoint([(s, XSEC_EXCL-.01) for s in (1, 5)])
+    walls = None if missing_layer == "buildings" else EMPTY
+    junctions = None if missing_layer == "intersection_areas" else PHASE_XSEC
+    sources = (road(10), None, road(9), walls, nodes, junctions)
+    baseline = WidthEngine(*sources).widths(PHASE_LINE)
+    assert (baseline[0], baseline[6][3]) == (10.0, 1)
+    assert WidthEngine(*sources, supplemental_sidewalks=EMPTY).widths(PHASE_LINE) == baseline
+
+
+def test_legacy_snap_comparison_cannot_add_apparently_unsnapped_sections(monkeypatch):
+    monkeypatch.setattr("firelane.seg.width.OLD_SNAP", True)
+    # 종전 방식은 도로 밖 중심선을 노면으로 옮긴 뒤에도 snap 거리를 0으로 남긴다.
+    offset_surface = road(10, y0=6)
+    sources = dict(ngii1k=offset_surface, rw=offset_surface, xsec=PHASE_XSEC)
+    previous = engine(**sources)
+    trace = {}
+    previous.measure(PHASE_LINE, 2, trace=trace)
+    assert trace["selected_point"] != trace["origin"]
+    assert trace["sources"]["ngii1k"]["snap_m"] == 0
+    baseline = previous.widths(PHASE_LINE)
+    assert (baseline[0], baseline[6][3]) == (10.0, 1)
+    assert engine(**sources, supplemental_sidewalks=EMPTY).widths(PHASE_LINE) == baseline
