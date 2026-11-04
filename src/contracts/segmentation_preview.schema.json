@@ -57,13 +57,13 @@
       ],
       "properties": {
         "id": {
-          "const": "nvidia/segformer-b0-finetuned-cityscapes-1024-1024"
+          "type": "string"
         },
         "revision": {
-          "const": "a8df754056355c08d3d8c9c4f5b5988e4bd2f676"
+          "type": "string"
         },
         "weights_sha256": {
-          "const": "1ed65f56d8c76fc7e11988ed5b7b4302e1c78706ea86583a54c1c9e07133c1d5"
+          "type": "string"
         },
         "input_width": {
           "const": 512
@@ -75,9 +75,43 @@
           "const": "cpu"
         },
         "weights_provenance": {
-          "const": "SFconvertbot conversion PR #4; not merged main"
+          "type": "string"
         }
-      }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "id": {
+              "const": "nvidia/segformer-b0-finetuned-cityscapes-1024-1024"
+            },
+            "revision": {
+              "const": "a8df754056355c08d3d8c9c4f5b5988e4bd2f676"
+            },
+            "weights_sha256": {
+              "const": "1ed65f56d8c76fc7e11988ed5b7b4302e1c78706ea86583a54c1c9e07133c1d5"
+            },
+            "weights_provenance": {
+              "const": "SFconvertbot conversion PR #4; not merged main"
+            }
+          }
+        },
+        {
+          "properties": {
+            "id": {
+              "const": "nvidia/segformer-b2-finetuned-cityscapes-1024-1024"
+            },
+            "revision": {
+              "const": "0c7deb3b8c00f93d13c5e2d69763810e2114df0d"
+            },
+            "weights_sha256": {
+              "const": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550"
+            },
+            "weights_provenance": {
+              "const": "SFconvertbot conversion PR #3; not merged main"
+            }
+          }
+        }
+      ]
     },
     "mask": {
       "type": "object",

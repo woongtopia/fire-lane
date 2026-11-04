@@ -10552,6 +10552,8 @@ DaCUP을 공통 API 폭 계산에 넣으려면(서버 코드 부분은 §396에�
 
 2026-11-02 PR #391 리뷰 보완: 파일과 가중치가 있어도 전용 Python에 필수 패키지가 없으면 작업 프로세스가 종료 코드 3을 내고 `dependency_unavailable`로 기록한다. 추론 중 오류(종료 코드 2)는 그대로 `internal_error`다. 사진창 DaCUP 보기는 마스크의 404를 해석하기 전에 분할 기록과 현재 사진의 해시를 먼저 비교해, 다른 사진의 결과를 「DaCUP 미사용」으로 설명하지 않는다. 강제자 — `tests/test_dacup_photo.py`(실제 작업 프로세스의 종료 코드), `tests/test_api_analysis_runtime.py`, `tests/web_photo_evidence.test.mjs`.
 
+2026-11-03 후속 결정 — 2026-11-03 사용자 요청으로 기본 분할 모델을 SegFormer B2로 전환한다. 입력 512×512·CPU·GIS 기준 폭·DaCUP·0.3m 단회 차감은 유지한다. 새 설정은 `cfg-segformer-b2-corridor-v1`과 `cfg-segformer-b2-dacup-corridor-v1`이며 DB migration `c361d57d1805`와 B2 가중치를 먼저 준비해야 한다. 과거 B0 설정·분석 이력은 보존하며 새 작업 접수·catalog는 B2 설정만 사용한다. 같은 설정 ID로 제한된 비교·재사용은 B0 결과를 B2 결과로 승계하지 않는다. 이전 B0 대기/임대 만료 작업은 B2로 실행하지 않고 실패 처리한다. 코드 전환과 서버 배포·정확도 검증은 별개다. 고정 모델·해시는 `tools/segment_photo.py`에 있으며 이력 그림은 B0/B2 각각의 모델·revision·해시 조합을 검증해 표시한다. 검사는 `tests/test_segmentation_preview.py`, `tests/web_segmentation_preview.test.mjs`, `tests/test_api_photo_analysis_recovery.py`, `tests/test_api_migration_graph.py`가 담당한다.
+
 ## 397. simulation의 전체 최신 도로색은 도착지 촬영 회차 밖에서 표시하지 않는다
 
 > 2026-10-30 · 사용자 요청 · GIS 도로색 · §383 후속

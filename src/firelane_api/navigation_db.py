@@ -38,6 +38,7 @@ from psycopg import sql
 from psycopg.pq import TransactionStatus
 from psycopg.rows import tuple_row
 
+from contracts.analysis_models import ACTIVE_CONFIG_IDS
 from contracts.api_v1 import DATASETS
 from contracts.navigation import (
     AnalysisConfig,
@@ -204,7 +205,8 @@ class PostgresNavigationSource:
                 tx.table("vehicle_profile"))).fetchall())
             configs = tuple(AnalysisConfig(*row) for row in tx.execute(sql.SQL(
                 "SELECT id, algorithm_version, passage_deduction_m, yellow_upper_m "
-                "FROM {} ORDER BY id").format(tx.table("analysis_config"))).fetchall())
+                "FROM {} WHERE id = ANY(%s) ORDER BY id").format(tx.table("analysis_config")),
+                (list(ACTIVE_CONFIG_IDS),)).fetchall())
             return CatalogSnapshot(context.dataset_id, DATASETS[context.dataset_id], version,
                                    ROAD_DATA_PATH, vehicles, configs)
 

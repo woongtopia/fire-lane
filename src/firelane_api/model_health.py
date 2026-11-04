@@ -14,8 +14,10 @@ import threading
 from collections.abc import Sequence
 from time import monotonic
 
+from contracts.analysis_models import is_b2_model
 from contracts.model_readiness import MODEL_READINESS_FAILURE_REASONS, MODEL_READINESS_SCHEMA
 from firelane_api import audit
+from firelane_api.analysis_runtime import resolve_tools_dir, workers_available
 
 # 시간 초과 뒤 검사 프로세스 묶음을 끝내고 회수하기를 기다리는 상한(로컬 점검값, tools/serve.py와 같다).
 CLEANUP_SECONDS = 5.0
@@ -72,7 +74,7 @@ def run_probe(command: Sequence[str], *, timeout: float) -> subprocess.Completed
     return subprocess.CompletedProcess(process.args, process.returncode, stdout=stdout)
 
 
-class ModelReadinessProbe:
+class ModelInferenceProbe:
     """동시 health 요청은 검사를 공유하고 결과는 최대 30초 재사용한다.
 
     모델 로딩을 매 health 요청마다 반복하지 않기 위한 로컬 점검값이다.
@@ -112,10 +114,12 @@ class ModelReadinessProbe:
                     error = "probe_process_failed"
                 elif len(result.stdout) <= 1024:
                     payload = json.loads(result.stdout)
-                    if (isinstance(payload, dict) and set(payload) == {"schema", "ready", "reason"}
+                    if (isinstance(payload, dict) and set(payload) in ({"schema", "ready", "reason"},
+                                                                     {"schema", "ready", "reason", "model"})
                             and payload["schema"] == MODEL_READINESS_SCHEMA):
                         if (result.returncode == 0 and payload["ready"] is True
-                                and payload["reason"] == "ready"):
+                                and payload["reason"] == "ready"
+                                and is_b2_model(payload.get("model"))):
                             status, error = "ready", None
                         elif (result.returncode == 1 and payload["ready"] is False
                               and isinstance(payload["reason"], str)
@@ -139,3 +143,13 @@ class ModelReadinessProbe:
             # 미준비 상태는 HealthService의 dependency_check에서 따로 남긴다.
             audit.emit("model_check", reason="model", outcome=status, error=error)
             return status
+
+
+class ModelReadinessProbe(ModelInferenceProbe):
+    """Shared API/deployment check for the worker installation and model weights."""
+
+    def __call__(self) -> str:
+        # The probe command is [python, "-B", check_script, "--model-dir", model_dir].
+        if not workers_available(resolve_tools_dir(self.command[2])):
+            return "unavailable"
+        return super().__call__()

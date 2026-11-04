@@ -109,7 +109,12 @@ def test_contract_is_pixel_only_and_whitelists_source_metadata():
     assert "private" not in json.dumps(result)
     assert sum(count for _, count in result["mask"]["runs"]) == 6
     for field, spec in schema["properties"]["model"]["properties"].items():
-        assert result["model"][field] == spec["const"]
+        if "const" in spec:
+            assert result["model"][field] == spec["const"]
+    variants = schema["properties"]["model"]["oneOf"]
+    assert sum(all(result["model"][key] == spec["const"]
+                   for key, spec in variant["properties"].items()) for variant in variants) == 1
+    assert result["model"]["id"] == "nvidia/segformer-b2-finetuned-cityscapes-1024-1024"
 
 
 @pytest.mark.parametrize("seconds", [float("nan"), float("inf"), -1.0])

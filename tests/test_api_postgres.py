@@ -136,7 +136,8 @@ def pg_database():
                                      "7c2d91e4a6b8_add_analysis_segmentation_preview.py",
                                      "bf8dfba43a6e_create_capture_request.py",
                                      "209d16c24e17_add_analysis_measurement_evidence.py",
-                                     "b250c46c0794_add_dacup_analysis_config.py"):
+                                     "b250c46c0794_add_dacup_analysis_config.py",
+                                     "c361d57d1805_add_segformer_b2_configs.py"):
                             runpy.run_path(str(ROOT / "migrations" / "versions" / name))["upgrade"]()
             finally:
                 engine.dispose()
@@ -1486,14 +1487,14 @@ def test_route_query_runs_on_db_and_keeps_snapshot_evidence(pg, road_source):
         assert [(v["id"], v["input_width_m"], v["width_basis"]) for v in catalog["vehicle_profiles"]] == [
             (TEAM_VEHICLE, 2.5, "unknown"), (NARROW_VEHICLE, 1.9, "unknown")]
         assert catalog["analysis_configs"] == [{
-            "id": "cfg-segformer-b0-corridor-v1",
-            "algorithm_version": "segformer-b0-corridor-v1",
+            "id": "cfg-segformer-b2-corridor-v1",
+            "algorithm_version": "segformer-b2-corridor-v1",
             "passage_deduction_m": 0.3,
             "yellow_upper_m": 0.3,
         }, {
             # SegFormer + DaCUP 설정(DECISIONS §396). 기존 설정과 차감·노랑 상한이 같다.
-            "id": "cfg-segformer-dacup-corridor-v1",
-            "algorithm_version": "segformer-b0-dacup-woinpaint-corridor-v1",
+            "id": "cfg-segformer-b2-dacup-corridor-v1",
+            "algorithm_version": "segformer-b2-dacup-woinpaint-corridor-v1",
             "passage_deduction_m": 0.3,
             "yellow_upper_m": 0.3,
         }]

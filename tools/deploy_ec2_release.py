@@ -212,7 +212,8 @@ def verify_service(config, runner=None):
             raise DeployError("verification_service_not_unique")
         containers[service] = ids[0]
     # Reuse the same functions as firelane_api.__main__, rather than making an
-    # alternate DB/storage/model readiness implementation for deployment.
+    # alternate DB/storage/model readiness implementation for deployment. Import
+    # the probe from the running image so rollback uses that release's criteria.
     probe = (
         "import json,logging,os;from pathlib import Path;"
         "from firelane_api.__main__ import local_connection_factory;"

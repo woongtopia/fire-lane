@@ -10,7 +10,7 @@ export const EXPECTED_ANALYSIS_OUTCOMES = Object.freeze([
 
 // 인프라 담당자가 공유한 임시 연결값. 판정 폭을 장면 모델 제원으로 덮어쓰지 않는다.
 export const ANALYSIS_TRIAL_DEFAULTS = Object.freeze({
-  configId: "cfg-segformer-b0-corridor-v1",
+  configId: "cfg-segformer-b2-corridor-v1",
   vehicleProfileId: "vehicle-midsize-pumper-team-v1",
   decisionWidthM: 2.5,
   sceneModelWidthM: 2.31,
