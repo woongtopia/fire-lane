@@ -66,12 +66,19 @@ _METER = Decimal("0.000000001")
 # 공통 도로 상태는 이때 missing이 된다. 시나리오별 조회와 시나리오 삭제 뒤 복원도 이 실패를
 # 가장 최근 관측으로 읽어 과거 성공값을 되살리지 않는다(DECISIONS §412).
 OBSERVATION_CLEARED = "observation_cleared"
-# 도로 상태를 바꾼 결과(게시된 성공 또는 관측을 비운 실패). a는 analysis_result 별칭이다.
-# _finish가 도로·차량 행을 잠근 채 finished_at을 찍으므로, 같은 도로·차량 안에서는
-# finished_at 순서가 도로 상태에 반영된 순서다.
+# 실패했지만 도로 상태를 바꾸지 않은 결과(기준 사진이 없었거나 더 새 입력·버전이 있었다).
+OBSERVATION_KEPT = "observation_kept"
+# 2026-11-05 이전 코드는 위 두 경우를 가리지 않고 모든 실패를 이 값으로 저장했다. 그 실패가 도로
+# 상태를 비웠는지는 남지 않았으므로 비웠을 수도 있는 관측으로 다룬다(DECISIONS §412).
+LEGACY_FAILURE = "analysis_failed"
+# 도로 상태를 바꾼(또는 바꿨는지 알 수 없는) 결과: 게시된 성공, 관측을 비운 실패, 이전 형식 실패.
+# 시나리오별 조회와 삭제 뒤 복원은 이 중 가장 최근 것이 게시 성공일 때만 현재 결과로 쓰고, 실패면
+# missing으로 둔다. 그래서 근거가 부족한 이전 실패 뒤의 과거 성공을 통행 가능으로 확정하지 않는다.
+# a는 analysis_result 별칭이다. _finish가 도로·차량 행을 잠근 채 finished_at을 찍으므로, 같은
+# 도로·차량 안에서는 finished_at 순서가 도로 상태에 반영된 순서다.
 STATUS_CHANGING_RESULT = sql.SQL(
-    "(a.publication_status = 'published' OR a.publication_reason_code = {})").format(
-    sql.Literal(OBSERVATION_CLEARED))
+    "(a.publication_status = 'published' OR a.publication_reason_code IN ({}, {}))").format(
+    sql.Literal(OBSERVATION_CLEARED), sql.Literal(LEGACY_FAILURE))
 
 
 @dataclass(frozen=True)
@@ -562,7 +569,7 @@ class PhotoAnalysisService:
                 publication_reason = reused[2] if reused is not None else None if published else (
                     "superseded_input" if succeeded and state[1] != vehicle_sequence else
                     "status_version_changed" if succeeded else
-                    OBSERVATION_CLEARED if clears else "analysis_failed"
+                    OBSERVATION_CLEARED if clears else OBSERVATION_KEPT
                 )
                 status_version = state[0] + 1 if published else None
                 result_id = f"analysis-{uuid.uuid4().hex}"

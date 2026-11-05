@@ -570,13 +570,20 @@ def always_changed(reference, current):
     return {"action": "measure", "code": "changed"}
 
 
-def test_failed_remeasure_is_missing_in_both_views_and_after_deleting_a_newer_scenario(scenario_pg):
-    """성공 → 장면 변경 → 재측정 실패면 공통·시나리오 조회 모두 미확인이고, 삭제 뒤 복원도 되살리지 않는다."""
+@pytest.mark.parametrize("stored_format", ["current", "legacy"])
+def test_failed_remeasure_is_missing_in_both_views_and_after_deleting_a_newer_scenario(scenario_pg, stored_format):
+    """성공 → 장면 변경 → 재측정 실패면 공통·시나리오 조회 모두 미확인이고, 삭제 뒤 복원도 되살리지 않는다.
+
+    legacy는 11/5 수정 전 코드가 저장한 형식이다. 그때는 관측을 비운 실패도 analysis_failed로 남았다.
+    실패 뒤 새로 성공한 결과는 두 형식 모두 정상으로 current가 된다(DECISIONS §412).
+    """
     seed_roads(scenario_pg)
-    png_ok, png_fail, png_other = photo_png("lime"), photo_png("maroon"), photo_png("silver")
+    png_ok, png_fail, png_other, png_new = (photo_png("lime"), photo_png("maroon"), photo_png("silver"),
+                                            photo_png("navy"))
     app, _ = full_app(scenario_pg, {hashlib.sha256(png_ok).hexdigest(): 4.0,
                                     hashlib.sha256(png_fail).hexdigest(): None,
-                                    hashlib.sha256(png_other).hexdigest(): 2.0}, comparer=always_changed)
+                                    hashlib.sha256(png_other).hexdigest(): 2.0,
+                                    hashlib.sha256(png_new).hexdigest(): 4.5}, comparer=always_changed)
     with TestClient(app) as client:
         scenario_a = upload(client, key="save-a").json()["scenario_id"]
         scenario_b = upload(client, key="save-b", document=changed_document()).json()["scenario_id"]
@@ -593,6 +600,15 @@ def test_failed_remeasure_is_missing_in_both_views_and_after_deleting_a_newer_sc
         assert failed["status"] == "failed", failed
         assert (failed["result"]["publication_status"], failed["result"]["publication_reason_code"]) == (
             "history_only", "observation_cleared")
+        if stored_format == "legacy":
+            # 수정 전 코드가 남긴 기록과 같게 사유만 analysis_failed로 되돌린다(운영 DB가 아닌 시험 DB).
+            with psycopg.connect(scenario_pg.admin_dsn) as admin:
+                rewritten = admin.execute("""UPDATE simulation.analysis_result
+                    SET publication_reason_code = 'analysis_failed'
+                    WHERE publication_reason_code = 'observation_cleared'""").rowcount
+            assert rewritten == len(TEAM_VEHICLE_WIDTHS_M)
+            assert client.get(f"/api/v1/analysis-jobs/{failed['job_id']}",
+                              headers=HEADERS).json()["result"]["publication_reason_code"] == "analysis_failed"
         for view in (road_status(client, road=ROAD_A), road_status(client, road=ROAD_A, scenario_id=scenario_a)):
             assert (view["observation_state"], view["analysis_result_id"], view["effective_passability"],
                     view["version"]) == ("missing", None, "review_required", 2)
@@ -610,6 +626,36 @@ def test_failed_remeasure_is_missing_in_both_views_and_after_deleting_a_newer_sc
             "missing", None, 4)
         for view in (road_status(client, road=ROAD_A), road_status(client, road=ROAD_A, scenario_id=scenario_a)):
             assert (view["observation_state"], view["effective_passability"]) == ("missing", "review_required")
+
+        # 실패 뒤 A에서 다시 잰 성공은 두 조회 모두 정상 current다.
+        recovered = analyze_photo(client, key="job-new", photo_id=photo("photo-new", png_new, scenario_a))
+        for view in (road_status(client, road=ROAD_A), road_status(client, road=ROAD_A, scenario_id=scenario_a)):
+            assert (view["observation_state"], view["analysis_result_id"], view["ai_color"],
+                    view["effective_passability"], view["version"]) == (
+                "current", recovered["analysis_result_id"], "green", "passable", 5)
+
+
+def test_failure_that_kept_the_road_status_does_not_hide_the_scenario_success(scenario_pg):
+    """기준 사진이 없는 CCTV의 실패는 도로 상태를 바꾸지 않는다(observation_kept). 과거 성공은 그대로 현재다."""
+    seed_roads(scenario_pg)
+    png_ok, png_fail = photo_png("lime"), photo_png("maroon")
+    app, _ = full_app(scenario_pg, {hashlib.sha256(png_ok).hexdigest(): 4.0,
+                                    hashlib.sha256(png_fail).hexdigest(): None})
+    with TestClient(app) as client:
+        scenario = upload(client, key="save").json()["scenario_id"]
+        cameras = f"/api/v1/scenarios/{scenario}/virtual-cameras"
+        assert client.post(cameras, headers={**HEADERS, "Idempotency-Key": "cam"}, json=VIRTUAL).status_code == 201
+        passed = analyze_photo(client, key="job-ok", photo_id=register_photo(
+            client, key="photo-ok", png=png_ok, scenario_id=scenario, camera_id=CAMERA_ID,
+            road_id=ROAD_A).json()["photo_id"])
+        # 다른 CCTV(가상 CCTV)의 첫 사진이라 비교할 기준이 없다.
+        failed = analysis_job(client, key="job-fail", photo_id=register_photo(
+            client, key="photo-fail", png=png_fail, scenario_id=scenario, camera_id=VIRTUAL["camera_id"],
+            road_id=ROAD_A).json()["photo_id"])
+        assert (failed["status"], failed["result"]["publication_reason_code"]) == ("failed", "observation_kept")
+        for view in (road_status(client, road=ROAD_A), road_status(client, road=ROAD_A, scenario_id=scenario)):
+            assert (view["observation_state"], view["analysis_result_id"], view["effective_passability"]) == (
+                "current", passed["analysis_result_id"], "passable")
 
 
 def test_delete_after_file_replacement_discards_every_revision_file_once(scenario_pg, caplog):

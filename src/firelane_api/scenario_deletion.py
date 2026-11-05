@@ -50,8 +50,8 @@ def _revert_road_status(tx: ScopedTransaction, result_ids: list[str]) -> list[di
         tx.table("road_status")), (result_ids,)).fetchall()
     changed = []
     for road_id, vehicle, judgment_id in affected:
-        # 남은 결과 중 도로 상태를 바꾼 가장 최근 관측. 그것이 관측을 비운 측정 실패면 그보다
-        # 오래된 성공값을 되살리지 않고 missing으로 둔다(DECISIONS §412).
+        # 남은 결과 중 도로 상태를 바꾼 가장 최근 관측. 그것이 관측을 비운(또는 비웠는지 모르는
+        # 이전 형식의) 측정 실패면 그보다 오래된 성공값을 되살리지 않고 missing으로 둔다(§412).
         latest = tx.execute(sql.SQL("""SELECT a.id, a.publication_status
             FROM {} a JOIN {} p ON p.id = a.photo_id
             WHERE p.road_segment_id = %s AND a.vehicle_profile_id = %s
