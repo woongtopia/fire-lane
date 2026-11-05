@@ -139,6 +139,17 @@ class ScopedTransaction:
     def __init__(self, connection: psycopg.Connection, context: RequestContext) -> None:
         self.__connection = connection
         self.context = context
+        self._pending_audits: list[tuple[str, dict[str, object]]] = []
+
+    def audit_after_commit(self, event: str, **fields: object) -> None:
+        """Buffer database effects until the owning transaction has committed."""
+        self._pending_audits.append((event, fields))
+
+    def emit_committed_audits(self) -> None:
+        """Called by the transaction owner only after successful commit."""
+        pending, self._pending_audits = self._pending_audits, []
+        for event, fields in pending:
+            audit.emit(event, **fields)
 
     def table(self, name: str) -> sql.Identifier:
         if not isinstance(name, str) or _TABLE_PATTERN.fullmatch(name) is None:
@@ -191,6 +202,7 @@ class PostgresIdempotencyExecutor:
         fingerprint = hashlib.sha256(canonical_json(payload).encode("utf-8")).hexdigest()
         table = sql.Identifier(schema, "api_request")
         identity = (context.actor_id, operation, key)
+        tx = None
         try:
             with self._connection_factory() as connection:
                 if connection.info.transaction_status != TransactionStatus.IDLE:
@@ -230,7 +242,8 @@ class PostgresIdempotencyExecutor:
                     if inserted is None:
                         result = self._replay(cursor, table, identity, fingerprint)
                     else:
-                        result = action(ScopedTransaction(connection, context))
+                        tx = ScopedTransaction(connection, context)
+                        result = action(tx)
                         self._validate_response(result)
                         cursor.execute(
                             sql.SQL("""UPDATE {} SET state = 'completed', response_status = %s,
@@ -241,6 +254,8 @@ class PostgresIdempotencyExecutor:
                         if cursor.rowcount != 1:
                             raise RuntimeError("The request record disappeared before completion.")
             # 트랜잭션이 실제로 확정된 후 성공을 기록한다. 키·본문·지문은 기록하지 않는다.
+            if tx is not None:
+                tx.emit_committed_audits()
             audit.emit("api_idempotency", dataset=context.dataset_id,
                        outcome="replayed" if result.replayed else "completed")
             return result

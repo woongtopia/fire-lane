@@ -141,7 +141,14 @@ def test_cli_emits_only_shared_contract_and_matching_exit_status(model, capsys, 
     code = readiness.main(["--model-dir", "private-model-directory"])
     output = capsys.readouterr()
     assert code == (0 if ready else 1)
-    assert json.loads(output.out) == {
+    payload = json.loads(output.out)
+    if ready:
+        assert payload.pop("model") == {
+            "id": readiness.segment_photo.MODEL_ID,
+            "revision": readiness.segment_photo.MODEL_REVISION,
+            "weights_sha256": readiness.segment_photo.WEIGHTS_SHA256,
+        }
+    assert payload == {
         "schema": MODEL_READINESS_SCHEMA,
         "ready": ready,
         "reason": "ready" if ready else "inference_failed",

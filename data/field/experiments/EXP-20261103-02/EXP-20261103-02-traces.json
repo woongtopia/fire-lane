@@ -1,0 +1,1617 @@
+{
+  "seg_uid": "DM-194362-283514-6ZG7",
+  "seg_label": "지호로 14-81",
+  "analysis_crs": "EPSG:5186 (metres)",
+  "wgs84_coordinate_order": "longitude, latitude",
+  "published": {
+    "seg_id": "DM01382",
+    "width_min_m": 35.89,
+    "width_max_m": 35.89,
+    "width_src": "ngii1k",
+    "width_disagree_m": 32.39,
+    "width_verified": false,
+    "length_m": 75.5,
+    "road_bt_m": 4.0,
+    "verdict": "clear",
+    "cv_feasible": true,
+    "cctv_dist_m": 0.9,
+    "n_sample": 25,
+    "n_try": 34,
+    "cov_ngii1k": 0.735,
+    "cov_silpok": 0.853
+  },
+  "production_replay": {
+    "width_min_m": 35.89,
+    "width_max_m": 35.89,
+    "midpoint_fallback": false,
+    "width_src": "ngii1k",
+    "width_disagree_m": 32.39,
+    "width_fail": null,
+    "n_sample": 25,
+    "n_try": 34,
+    "cov_ngii1k": 0.735,
+    "cov_ngii": 0.0,
+    "cov_silpok": 0.853,
+    "width_cov": 0.735,
+    "verdict": "clear",
+    "unknown_reason": null,
+    "cctv_dist_m": 0.9,
+    "cv_feasible": true
+  },
+  "centerline_5186": [
+    [
+      194333.569,
+      283493.78
+    ],
+    [
+      194333.53936969052,
+      283499.8984657117
+    ],
+    [
+      194334.66140032778,
+      283500.7086940603
+    ],
+    [
+      194339.09335888672,
+      283503.9090509273
+    ],
+    [
+      194353.55345220334,
+      283510.3791292508
+    ],
+    [
+      194381.36297544712,
+      283521.5491918027
+    ],
+    [
+      194396.215,
+      283529.166
+    ]
+  ],
+  "archive": {
+    "archive_name": "fire-lane-part-infra.zip",
+    "measurements_member": "fire-lane-part-infra/data/field/naver_width_2610.csv",
+    "measurements_sha256": "d6c859ecb2782fe2ee66ad0698183b50e3beee23cd13519f53a7f5dcea51136a",
+    "source_rows": [
+      {
+        "road": "지호로",
+        "addr": "광주 동구 지산동 702-21",
+        "seg_uid": "DM-194362-283514-6ZG7",
+        "spot": "mid",
+        "lat": "35.147891",
+        "lon": "126.937877",
+        "w_m": "5.2",
+        "acc_m": "1.0",
+        "method": "naver_ruler",
+        "obs_date": "2026-10-03",
+        "note": "필로티 주차 진입구 구간"
+      },
+      {
+        "road": "지호로",
+        "addr": "광주 동구 지산동 702-21",
+        "seg_uid": "DM-194362-283514-6ZG7",
+        "spot": "mid",
+        "lat": "35.147891",
+        "lon": "126.937877",
+        "w_m": "5.3",
+        "acc_m": "1.0",
+        "method": "naver_ruler",
+        "obs_date": "2026-10-03",
+        "note": "같은 자리 두 번째 측선"
+      }
+    ],
+    "point_5186": [
+      194339.12717591043,
+      283503.9621583458
+    ],
+    "distance_to_centerline_m": 0.03466439756721109,
+    "along_centerline_m": 13.021759151251654,
+    "published_member": "fire-lane-part-infra/web/data/segments.geojson",
+    "published_sha256": "500d19e0dfdef996a14f1b22df3ed1bd34bcb7c066eb4759e6f5b0f766527bb1",
+    "published": {
+      "width_min_m": 2.02,
+      "width_src": "ngii1k",
+      "width_min_any_m": 2.016,
+      "width_min_sym_m": 2.016,
+      "clear_med_m": 3.5,
+      "verdict": "needs_cv",
+      "cv_reason": null
+    }
+  },
+  "focal_positions": {
+    "13": {
+      "s_m": 13.0,
+      "origin_5186": [
+        194339.1214720671,
+        283503.92162999406
+      ],
+      "origin_lon_lat": [
+        126.93787693768309,
+        35.1478906346612
+      ],
+      "map_point_distance_m": 0.040927754918654816,
+      "normal_5186": [
+        -0.4940503542874603,
+        0.8694332909593668
+      ],
+      "sources": {
+        "ngii1k": {
+          "width_m": 55.90369686239114,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 22.57592059432276,
+          "span_5186": [
+            [
+              194339.63775569838,
+              283503.0130704258
+            ],
+            [
+              194312.01851445754,
+              283551.61760556564
+            ]
+          ],
+          "span_lon_lat": [
+            [
+              126.93788260965273,
+              35.147882448164935
+            ],
+            [
+              126.93757917891708,
+              35.14832039467321
+            ]
+          ],
+          "source_point_5186": [
+            194339.1214720671,
+            283503.92162999406
+          ],
+          "two_distances_from_source_point_m": [
+            1.0450020464263143,
+            54.85869481596483
+          ],
+          "sidewalk_overlap_m": 0.0,
+          "xsec_overlap_m": 0.0,
+          "raw_intersections": {
+            "ngii1k": [
+              {
+                "fid": 8211,
+                "attributes": {
+                  "src": "ngii1k"
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    2.6960602890877388,
+                    49.69112067496699
+                  ]
+                ],
+                "overlap_m": 46.995060385879256
+              },
+              {
+                "fid": 8208,
+                "attributes": {
+                  "src": "ngii1k"
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    0.0,
+                    2.6960602890877388
+                  ]
+                ],
+                "overlap_m": 2.6960602890877388
+              },
+              {
+                "fid": 8104,
+                "attributes": {
+                  "src": "ngii1k"
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    49.69112067496699,
+                    55.90369686239114
+                  ]
+                ],
+                "overlap_m": 6.212576187424149
+              }
+            ],
+            "ngii1k_center": [
+              {
+                "fid": 14876,
+                "attributes": {
+                  "도로명": "지호로",
+                  "도로폭": 3.1,
+                  "차로수": 1.0
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    1.2817140060501104,
+                    1.2817140060501104
+                  ]
+                ],
+                "overlap_m": 0.0
+              },
+              {
+                "fid": 14961,
+                "attributes": {
+                  "도로명": "밤실로4번길",
+                  "도로폭": 6.0,
+                  "차로수": 1.0
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    52.86651027175002,
+                    52.86651027175002
+                  ]
+                ],
+                "overlap_m": 0.0
+              }
+            ],
+            "building": [
+              {
+                "fid": 4257,
+                "attributes": {
+                  "BULD_NM": null,
+                  "BULD_NM_DC": null,
+                  "BD_MGT_SN": "2911011100106910094026031",
+                  "BULD_MNNM": 10,
+                  "BULD_SLNO": 0
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    30.57245677218525,
+                    37.91973852572537
+                  ]
+                ],
+                "overlap_m": 7.347281753540123
+              },
+              {
+                "fid": 9726,
+                "attributes": {
+                  "BULD_NM": null,
+                  "BULD_NM_DC": null,
+                  "BD_MGT_SN": "2911011100102230003028391",
+                  "BULD_MNNM": 81,
+                  "BULD_SLNO": 3
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    5.879742254983431,
+                    10.046905351665577
+                  ],
+                  [
+                    12.488303728128992,
+                    23.54977947222948
+                  ]
+                ],
+                "overlap_m": 15.228638840782637
+              }
+            ],
+            "road_rw": [
+              {
+                "fid": 1756,
+                "attributes": {
+                  "RW_SN": 2949
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    50.19791704707781,
+                    55.26523544082563
+                  ]
+                ],
+                "overlap_m": 5.067318393747825
+              },
+              {
+                "fid": 294,
+                "attributes": {
+                  "RW_SN": 335
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    0.0,
+                    2.803099859027203
+                  ]
+                ],
+                "overlap_m": 2.8030998590272036
+              }
+            ],
+            "ngii1k_walk": [],
+            "ngii1k_xsec": []
+          }
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.51619556044752,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0,
+          "span_5186": [
+            [
+              194339.99006111463,
+              283502.39308087446
+            ],
+            [
+              194338.25288345225,
+              283505.45017835224
+            ]
+          ],
+          "span_lon_lat": [
+            [
+              126.93788648013236,
+              35.14787686180334
+            ],
+            [
+              126.93786739523533,
+              35.147904407511405
+            ]
+          ],
+          "source_point_5186": [
+            194339.1214720671,
+            283503.92162999406
+          ],
+          "two_distances_from_source_point_m": [
+            1.7580982181005855,
+            1.7580973423469346
+          ],
+          "sidewalk_overlap_m": 0.0,
+          "xsec_overlap_m": 0.0,
+          "raw_intersections": {
+            "ngii1k": [
+              {
+                "fid": 8211,
+                "attributes": {
+                  "src": "ngii1k"
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    3.40915646076201,
+                    3.51619556044752
+                  ]
+                ],
+                "overlap_m": 0.10703909968551002
+              },
+              {
+                "fid": 8208,
+                "attributes": {
+                  "src": "ngii1k"
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    0.7130958376000218,
+                    3.40915646076201
+                  ]
+                ],
+                "overlap_m": 2.696060623161988
+              }
+            ],
+            "ngii1k_center": [
+              {
+                "fid": 14876,
+                "attributes": {
+                  "도로명": "지호로",
+                  "도로폭": 3.1,
+                  "차로수": 1.0
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    1.994810177724382,
+                    1.994810177724382
+                  ]
+                ],
+                "overlap_m": 0.0
+              }
+            ],
+            "building": [],
+            "road_rw": [
+              {
+                "fid": 294,
+                "attributes": {
+                  "RW_SN": 335
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    4.142067506713309e-07,
+                    3.51619556044752
+                  ]
+                ],
+                "overlap_m": 3.5161951462407695
+              }
+            ],
+            "ngii1k_walk": [],
+            "ngii1k_xsec": []
+          }
+        }
+      }
+    },
+    "73": {
+      "s_m": 73.0,
+      "origin_5186": [
+        194394.01624185595,
+        283528.0383746722
+      ],
+      "origin_lon_lat": [
+        126.93847919461652,
+        35.1481083209231
+      ],
+      "map_point_distance_m": 59.93724846009114,
+      "normal_5186": [
+        -0.4563349271223602,
+        0.8898080884596579
+      ],
+      "sources": {
+        "ngii1k": {
+          "width_m": 35.885181156751365,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 5.240829385947783,
+          "span_5186": [
+            [
+              194394.6950107845,
+              283526.714842225
+            ],
+            [
+              194378.31934925655,
+              283558.64576667413
+            ]
+          ],
+          "span_lon_lat": [
+            [
+              126.93848665248969,
+              35.148096394900875
+            ],
+            [
+              126.93830672672406,
+              35.14838411639692
+            ]
+          ],
+          "source_point_5186": [
+            194394.01624185595,
+            283528.0383746722
+          ],
+          "two_distances_from_source_point_m": [
+            1.487435846361111,
+            34.397745310390256
+          ],
+          "sidewalk_overlap_m": 0.0,
+          "xsec_overlap_m": 0.0,
+          "raw_intersections": {
+            "ngii1k": [
+              {
+                "fid": 8211,
+                "attributes": {
+                  "src": "ngii1k"
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    3.6255814912111384,
+                    30.26553582720121
+                  ]
+                ],
+                "overlap_m": 26.63995433599007
+              },
+              {
+                "fid": 8208,
+                "attributes": {
+                  "src": "ngii1k"
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    8.778186075930974e-08,
+                    3.6255814912111384
+                  ]
+                ],
+                "overlap_m": 3.6255814034292784
+              },
+              {
+                "fid": 8210,
+                "attributes": {
+                  "src": "ngii1k"
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    30.26553582720121,
+                    35.885181156751365
+                  ]
+                ],
+                "overlap_m": 5.619645329550157
+              }
+            ],
+            "ngii1k_center": [
+              {
+                "fid": 14645,
+                "attributes": {
+                  "도로명": "밤실로4번길",
+                  "도로폭": 2.5,
+                  "차로수": 1.0
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    32.63704733092776,
+                    32.63704733092776
+                  ]
+                ],
+                "overlap_m": 0.0
+              },
+              {
+                "fid": 14876,
+                "attributes": {
+                  "도로명": "지호로",
+                  "도로폭": 3.1,
+                  "차로수": 1.0
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    1.6406492251929499,
+                    1.6406492251929499
+                  ]
+                ],
+                "overlap_m": 0.0
+              }
+            ],
+            "building": [
+              {
+                "fid": 9728,
+                "attributes": {
+                  "BULD_NM": "지산아파트",
+                  "BULD_NM_DC": "가동",
+                  "BD_MGT_SN": "2911011100102230001014206",
+                  "BULD_MNNM": 81,
+                  "BULD_SLNO": 11
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    7.425382045388778,
+                    12.66621143133656
+                  ]
+                ],
+                "overlap_m": 5.240829385947783
+              }
+            ],
+            "road_rw": [
+              {
+                "fid": 294,
+                "attributes": {
+                  "RW_SN": 335
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    0.0,
+                    3.2379140592614735
+                  ],
+                  [
+                    30.36563335155971,
+                    35.885181156751365
+                  ]
+                ],
+                "overlap_m": 8.757461864453125
+              }
+            ],
+            "ngii1k_walk": [],
+            "ngii1k_xsec": []
+          }
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.500000549225839,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0,
+          "span_5186": [
+            [
+              194394.814609875,
+              283526.48163579754
+            ],
+            [
+              194393.21743737944,
+              283529.59596459585
+            ]
+          ],
+          "span_lon_lat": [
+            [
+              126.93848796656677,
+              35.14809429353562
+            ],
+            [
+              126.93847041786773,
+              35.14812235597852
+            ]
+          ],
+          "source_point_5186": [
+            194394.01624185595,
+            283528.0383746722
+          ],
+          "two_distances_from_source_point_m": [
+            1.7495220540670446,
+            1.7504784951587944
+          ],
+          "sidewalk_overlap_m": 0.0,
+          "xsec_overlap_m": 0.0,
+          "raw_intersections": {
+            "ngii1k": [
+              {
+                "fid": 8208,
+                "attributes": {
+                  "src": "ngii1k"
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    0.2620862954877942,
+                    3.500000549225839
+                  ]
+                ],
+                "overlap_m": 3.2379142537380448
+              }
+            ],
+            "ngii1k_center": [
+              {
+                "fid": 14876,
+                "attributes": {
+                  "도로명": "지호로",
+                  "도로폭": 3.1,
+                  "차로수": 1.0
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    1.9027354328856028,
+                    1.9027354328856028
+                  ]
+                ],
+                "overlap_m": 0.0
+              }
+            ],
+            "building": [],
+            "road_rw": [
+              {
+                "fid": 294,
+                "attributes": {
+                  "RW_SN": 335
+                },
+                "intervals_m_from_span_first_endpoint": [
+                  [
+                    2.7193677893092796e-07,
+                    3.5000002669674077
+                  ]
+                ],
+                "overlap_m": 3.4999999950306284
+              }
+            ],
+            "ngii1k_walk": [],
+            "ngii1k_xsec": []
+          }
+        }
+      }
+    }
+  },
+  "all_samples": [
+    {
+      "s_m": 1.0,
+      "regular_accepted_source": null,
+      "published_point_width_m": null,
+      "drop": "xsec",
+      "sources": {
+        "ngii1k": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 8.31097878969035
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 3.0,
+      "regular_accepted_source": null,
+      "published_point_width_m": null,
+      "drop": "xsec",
+      "sources": {
+        "ngii1k": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 7.8607558143844045
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 5.0,
+      "regular_accepted_source": null,
+      "published_point_width_m": null,
+      "drop": "xsec",
+      "sources": {
+        "ngii1k": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 7.410532839049072
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 7.0,
+      "regular_accepted_source": null,
+      "published_point_width_m": null,
+      "drop": "cross_section_intersection",
+      "sources": {
+        "ngii1k": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 18.979225085301298
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 9.0,
+      "regular_accepted_source": null,
+      "published_point_width_m": null,
+      "drop": "cross_section_intersection",
+      "sources": {
+        "ngii1k": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 12.106610697041596
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 11.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 58.0,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 57.99950747614147,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 6.838962744662535
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.466701967059458,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 13.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 55.904,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 55.90369686239114,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 22.57592059432276
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.51619556044752,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 15.0,
+      "regular_accepted_source": "silpok",
+      "published_point_width_m": 3.5,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": null,
+          "reason": "range",
+          "snap_m": 0.0,
+          "building_overlap_m": 24.677394030072467
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.4999999099828587,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 17.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 54.879,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 54.87891047629699,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 24.71602606171838
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.4999998770991176,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 19.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 54.697,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 54.69698439784144,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 24.754658093386638
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.4999998441797175,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 21.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 54.515,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 54.51505831919282,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 26.92480199759933
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.499999811224656,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 23.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 54.333,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 54.333132241065364,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 26.906719925064024
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.4999997783234438,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 25.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 54.151,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 54.151206162289434,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 26.888637852455815
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.4999997454508724,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 27.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 53.969,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 53.96928008418719,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 27.158609541232444
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.499999712520303,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 29.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 53.662,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 53.661909785556766,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.5002539931963756,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 31.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 53.474,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 53.47367033561022,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.499999714561265,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 33.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 53.332,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 53.33151235069085,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 15.759597640105603
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.499999726689154,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 35.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 53.189,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 53.18935436554032,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 15.943662960102017
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.499999738913997,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 37.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 53.05,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 53.05027762542021,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 16.12772828010928
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.499999751095675,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 39.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 52.966,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 52.96574895070221,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 16.311793600008514
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.499999763266505,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 41.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 52.881,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 52.88122027603824,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 16.495858920004927
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.4999997754913483,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 43.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 53.254,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 53.25431583251032,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 16.67992423993648
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.4999997876513307,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 45.0,
+      "regular_accepted_source": "silpok",
+      "published_point_width_m": 3.5,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": null,
+          "reason": "range",
+          "snap_m": 0.0,
+          "building_overlap_m": 16.863989559900578
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.4999997998221613,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 47.0,
+      "regular_accepted_source": "silpok",
+      "published_point_width_m": 3.5,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": null,
+          "reason": "range",
+          "snap_m": 0.0,
+          "building_overlap_m": 17.048054879842752
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.4999998120361564,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 49.0,
+      "regular_accepted_source": "silpok",
+      "published_point_width_m": 3.5,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": null,
+          "reason": "range",
+          "snap_m": 0.0,
+          "building_overlap_m": 17.232120199742212
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.499999824174669,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 51.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 58.129,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 58.12896822712185,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 17.41618551972778
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.4999998363454985,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 53.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 58.155,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 58.15457345094046,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 17.204087835371112
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.4999998485054813,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 55.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 58.18,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 58.18017867469421,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 17.27188446365288
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.4999998607303247,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 57.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 58.206,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 58.205783898447955,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 17.33968109204268
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.4999998729011548,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 59.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 58.29,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 58.289511507505075,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 17.392805389581973
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.501159947126773,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 61.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 58.335,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 58.33481278279926,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 17.47588759626147
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.499999991309418,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 63.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 58.288,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 58.28755717803474,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 17.544117951732098
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.500000084257415,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 65.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 58.24,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 58.24030157353061,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 17.612348307266497
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.5000001772850986,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 67.0,
+      "regular_accepted_source": null,
+      "published_point_width_m": null,
+      "drop": "cross_section_intersection",
+      "sources": {
+        "ngii1k": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 16.78132694923085
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 69.0,
+      "regular_accepted_source": null,
+      "published_point_width_m": null,
+      "drop": "cross_section_intersection",
+      "sources": {
+        "ngii1k": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 16.833489597151825
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 71.0,
+      "regular_accepted_source": null,
+      "published_point_width_m": null,
+      "drop": "cross_section_intersection",
+      "sources": {
+        "ngii1k": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 16.885652245185703
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": null,
+          "reason": "cross_section_intersection",
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    },
+    {
+      "s_m": 73.0,
+      "regular_accepted_source": "ngii1k",
+      "published_point_width_m": 35.885,
+      "drop": null,
+      "sources": {
+        "ngii1k": {
+          "width_m": 35.885181156751365,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 5.240829385947783
+        },
+        "ngii": {
+          "width_m": null,
+          "reason": "far",
+          "snap_m": null
+        },
+        "silpok": {
+          "width_m": 3.500000549225839,
+          "reason": null,
+          "snap_m": 0.0,
+          "building_overlap_m": 0.0
+        }
+      }
+    }
+  ]
+}

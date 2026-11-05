@@ -164,8 +164,10 @@ test("같은 중형 API 측정으로 보유 차종을 바꾸면 지도색·실�
     },schedule:()=>1,cancel(){}});
   await photos.start();t.after(()=>photos.stop());
   const ui=await setup(t,{photoStore:photos,wideWidth:2410,detour:true});
-  assert.equal(ui.current().demo_effective_verdict,"unknown","촬영 회차가 없으면 simulation 전체 게시색을 지도에 쓰지 않는다");
-  assert.equal(ui.current().demo_corrected_width_m,null);
+  assert.equal(ui.current().demo_effective_verdict,"clear","촬영 회차 밖에서는 전체 최신 빨강 대신 확인된 도면 폭을 쓴다");
+  assert.equal(ui.current().demo_width_source,"gis");
+  assert.equal(ui.current().demo_effective_width_m,5);
+  assert.equal(ui.current().demo_analysis_result_id,null,"도면색을 AI 분석 결과로 표시하지 않는다");
   assert.equal(photos.getPublishedResultId("road"),"synthetic-analysis","저장 근거 조회는 회차 밖 지도색과 분리한다");
   // 실제 촬영 패널과 같은 순서로 이번 회차의 사진·작업·게시 결과 연결을 준비한다.
   const scope={contextId:"synthetic-context",requestId:"synthetic-capture",dataset:"simulation",

@@ -1,5 +1,7 @@
 # CONNECT — 파트 연결 한 장
 
+2026-11-03 사용자 요청으로 기본 분할 모델을 SegFormer B2로 전환한다. 입력 512×512·CPU·GIS 기준 폭·DaCUP·0.3m 단회 차감은 유지한다. 새 설정은 `cfg-segformer-b2-corridor-v1`과 `cfg-segformer-b2-dacup-corridor-v1`이며 DB migration `c361d57d1805`와 B2 가중치를 먼저 준비해야 한다. 과거 B0 설정·분석 이력은 보존하며 새 작업 접수·catalog는 B2 설정만 사용한다. 같은 설정 ID로 제한된 비교·재사용은 B0 결과를 B2 결과로 승계하지 않는다. 이전 B0 대기/임대 만료 작업은 B2로 실행하지 않고 실패 처리한다. 코드 전환과 서버 배포·정확도 검증은 별개다.
+
 파트를 서로 연결할 때 필요한 주소·ID·토큰 위치·호출 순서·기본값을 한 곳에 둔다. 사람과 AI 도구가 연결 작업 전에 이 파일을 먼저 읽는다. 값이 비어 있거나 미정이면 §6의 기본값으로 진행하고 PR 본문에 가정 표를 적는다(AGENTS.md §4, DECISIONS §344). 토큰 원문·비밀번호·EC2 접속 키는 이 파일에 적지 않는다.
 
 2026-10-23 작성. 정본 관계: HTTP 계약은 [09 API 명세서](../outputs/09_API명세서.md), 실행 명령은 [API 실행 안내](../infra/api/README.md#기능-담당자의-공통-api-연결-순서), 최종 화면 흐름은 [PRD §2.3](PRD.md#final-control-screen), 남은 연결 도식은 [06 §2.1](../outputs/06_화면설계서.md#21-최종-관제-화면의-기본-흐름)이다. 이 파일은 그 문서들의 값을 모아 둔 것이며 값이 다르면 정본을 따르고 이 파일을 고친다.
@@ -68,7 +70,7 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | 데이터셋 `X-Dataset-Id` | `real`(현장 사진) · `simulation`(3D 가상 사진) | `src/contracts/api_v1.py` DATASETS. 3D 클라이언트는 `simulation` 고정 |
 | 도로 `road_segment_id` | `DM-192892-283592-W4QT` (기존 `seg_uid` 그대로) | `web/data/segments.geojson`, DB `road_segment.id`(`tools/db_load_roads.py`) |
 | 차량 `vehicle_profile_id` | `vehicle-midsize-pumper-team-v1`(중형 2.5m) · `vehicle-narrow-pumper-team-v1`(경형 1.9m) | 경로 성공률 KPI의 팀 임시 차량 2종. `src/contracts/navigation.py` `TEAM_VEHICLE_WIDTHS_M`, DB 행은 `tools/db_load_roads.py`(DECISIONS §317·§372). 서버 반영 여부는 §5.1 차량 표 |
-| 분석 설정 `config_id` | `cfg-segformer-b0-corridor-v1` | 3D 클라이언트 기본값(`scene3d/cctv/analysis-input.js`). 0.3m 차감·노랑 상한 0.3m는 이 설정에 묶인다 |
+| 분석 설정 `config_id` | `cfg-segformer-b2-corridor-v1` | 3D 클라이언트 기본값(`scene3d/cctv/analysis-input.js`). 0.3m 차감·노랑 상한 0.3m는 이 설정에 묶인다 |
 | GIS CCTV 지점 `cctv_site_id` | `CCTV-46d1bd3bd3915152b3c79e1ca8087a76` (`CCTV-` + 32자리) | `web/data/cctv.geojson` 104개, 동구 90개 |
 | 등록 GCTV | 내부 지점 `gis-cctv-site-<n>`, 서버 등록에는 위 GIS CCTV ID 사용 | `scene3d/cctv/generated/cameras.json`. `<n>`과 `source_feature_index`는 GIS feature 순번이며 화면 GCTV 번호와 다르다(§5.1 대응표) |
 | 사용자 설치 가상 CCTV | 화면 이름 `가상 CCTV n`, 서버용 ID는 3D가 만드는 충돌하지 않는 긴 ID(형식은 초안 예정) | 현재 로컬 설치 ID·번호와 구분한다. 위경도·방향·연결 도로·소속 시나리오의 서버 전달은 §5.2의 구현 예정 범위 |
@@ -99,7 +101,7 @@ S3 보관 용도(2026-10-27): 사용자 선택에 따라 기존 현장 사진 7�
 | `POST /scenarios` · `GET /scenarios` · `GET /scenarios/{id}/content` · `GET /scenarios/{id}/thumbnail` | 2026-10-29 part/3d에 장면 저장·미리보기 보관함 구현. simulation만 허용하며 공통 토큰·멱등 키 사용. 2026-10-30 `f6a7b8c9d0e1`을 포함한 DB head `bf8dfba43a6e`와 dev `2dd8a514`를 EC2에 반영했다(검증 범위는 MASTER §12-8). GIS 시나리오 선택·가상 CCTV 등록·일괄 촬영·삭제는 별도 | 진욱(장면 저장·화면) · 재웅(공통 서버·DB 적용 검토) | 3D |
 | `GET /analysis-results/{analysis_result_id}/segmentation` | 구현(DECISIONS §382·§383-1). 차량 분석·시나리오 이력 통합 a7b8c9d0e1f2 → 그림 저장 7c2d91e4a6b8 순서이며 2026-10-30 dev `2dd8a514`와 함께 EC2에 반영했다. 결과 ID는 `GET /roads/status`의 `analysis_result_id` 또는 작업 조회의 `result.analysis_result_id`. 응답은 `firelane.segmentation-preview.v1` 그대로라 `web/js/segmentation-preview.js`로 푼다. real·simulation 모두 저장하며 real에서 숨기는 것은 화면 몫 | 재웅 | 화면(simulation 표시 가연, real 숨김 지혜) |
 | `GET /analysis-results/{analysis_result_id}/measurement` | 구현(DECISIONS §395, 09 §3.5a). 촬영 요청 bf8dfba43a6e → 측정 근거 209d16c24e17 순서이며 dev·서버 반영 전. 폭 계산기 출력 `firelane.photo-width.v2`(ROI·scan·bottleneck, 원본 픽셀 좌표) 그대로다. 화면은 다시 계산하지 않고 그린다. simulation 사진창은 촬영 항목 → 이 화면의 분석 작업 → `roads/status` 순서로 결과 ID를 찾고, 원본 해시·크기가 같을 때만 그린다. 기록 없는 과거 결과는 404이며 화면은 재분석 필요로 표시한다. 로컬 `serve.py` 중계도 이 조회 GET만 허용한다 | 재웅 | 화면(simulation 표시 가연, real 숨김 지혜) |
-| `GET /analysis-results/{analysis_result_id}/obstacles` · 설정 `cfg-segformer-dacup-corridor-v1` | 구현(DECISIONS §396, 09 §3.5b). 측정 근거 209d16c24e17 → DaCUP 설정 b250c46c0794 순서이며 dev·서버 반영 전. 새 설정 작업만 DaCUP을 실행해 폭에서 장애물을 빼고 마스크를 저장한다. 기본 설정은 서버에 DaCUP 실행 자료를 넣을 때까지 `cfg-segformer-b0-corridor-v1`이다 | 재웅 | 화면 DaCUP 보기(가연·지혜), DaCUP 자료(가연) |
+| `GET /analysis-results/{analysis_result_id}/obstacles` · 설정 `cfg-segformer-b2-dacup-corridor-v1` | 구현(DECISIONS §396, 09 §3.5b). 측정 근거 209d16c24e17 → DaCUP 설정 b250c46c0794 순서이며 dev·서버 반영 전. 새 설정 작업만 DaCUP을 실행해 폭에서 장애물을 빼고 마스크를 저장한다. 기본 설정은 서버에 DaCUP 실행 자료를 넣을 때까지 `cfg-segformer-b2-corridor-v1`이다 | 재웅 | 화면 DaCUP 보기(가연·지혜), DaCUP 자료(가연) |
 | `PUT /control-sessions/{id}/selection` | 명세만. 발표까지 범위 밖(#262 종료) | 없음 | 없음 |
 | `POST /roads/{id}/manual-judgments` | 명세만. 발표까지는 탭 임시 판단·선택 사유 기록(#344), 서버 판단 저장은 후속 | 지혜 | 화면 |
 | `POST /client-events` | 명세만. 발표까지 범위 밖(#264 종료) | 없음 | 없음 |
@@ -256,7 +258,7 @@ GIS가 15초 **시험 간격**으로 새 회차를 요청하되 이전 회차가
 | EC2 API를 쓸 때 | `web`만 띄우고 `infra/web/compose.remote-api.yml`을 더한다. `.env`의 `FIRELANE_PUBLIC_HOST`는 재웅이 전한 이름. 로컬 `api`와 함께 쓰지 않는다 |
 | 데이터셋 | 3D·가상 사진은 `simulation`, 현장 사진은 `real` |
 | 차량 | 기본은 `vehicle-midsize-pumper-team-v1`(2.5m). 경로 성공률 KPI의 두 번째 차량은 `vehicle-narrow-pumper-team-v1`(1.9m, DECISIONS §372). 다른 차량을 더하려면 새 ID와 제원 출처를 정하고 재웅이 넣는다 |
-| 분석 설정 | `cfg-segformer-b0-corridor-v1` |
+| 분석 설정 | `cfg-segformer-b2-corridor-v1` |
 | 토큰 역할 | 화면 호출은 `operator`, 관제자 판단 화면은 `reviewer` |
 | 재전송 키 | 요청마다 새 UUID, 재시도는 같은 키 |
 | 사진 저장 | 서버 폴더(`FIRELANE_LOCAL_OBJECTS_DIR`). S3는 발표 뒤 |

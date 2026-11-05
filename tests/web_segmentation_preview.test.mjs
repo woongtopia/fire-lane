@@ -18,6 +18,17 @@ const rejected = mutate => {
   const raw=preview();mutate(raw);assert.throws(()=>decodeSegmentationPreview(raw),/[가-힣]/);
 };
 
+test("B2 evidence is accepted without allowing B0/B2 identity mixing",()=>{
+  const raw=preview();
+  raw.model.id="nvidia/segformer-b2-finetuned-cityscapes-1024-1024";
+  assert.throws(()=>decodeSegmentationPreview(raw));
+  raw.model.revision="0c7deb3b8c00f93d13c5e2d69763810e2114df0d";
+  raw.model.weights_sha256="9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550";
+  assert.equal(decodeSegmentationPreview(raw).model.id,raw.model.id);
+  raw.model.revision=preview().model.revision;
+  assert.throws(()=>decodeSegmentationPreview(raw));
+});
+
 test("valid RLE preserves road class zero, original order and per-class counts",()=>{
   const raw=preview(),before=structuredClone(raw);
   const decoded=decodeSegmentationPreview(raw);

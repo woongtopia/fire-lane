@@ -3,15 +3,15 @@
   "n": 1290,
   "verdict": {
    "blocked": 129,
-   "clear": 457,
+   "clear": 459,
    "needs_cv": 235,
-   "unknown": 469
+   "unknown": 467
   },
   "unknown_reason": {
    "no_cctv_band": 183,
    "no_cctv_narrow": 118,
    "no_cctv_side_road": 1,
-   "no_cctv_single": 14,
+   "no_cctv_single": 12,
    "no_cctv_thin": 133,
    "width": 20
   },
@@ -2257,11 +2257,11 @@
    "route_usage": 248
   },
   "DM-192743-284207-X9DQ": {
-   "verdict": "unknown",
-   "width_min_m": 28.32,
-   "width_max_m": null,
+   "verdict": "clear",
+   "width_min_m": 27.97,
+   "width_max_m": 48.25,
    "width_src": "ngii1k",
-   "unknown_reason": "no_cctv_single",
+   "unknown_reason": null,
    "length_m": 9.7,
    "route_usage": 37
   },
@@ -7576,11 +7576,11 @@
    "route_usage": 2
   },
   "DM-193590-283891-6Z8Q": {
-   "verdict": "unknown",
+   "verdict": "clear",
    "width_min_m": 9.12,
-   "width_max_m": 11.05,
+   "width_max_m": 10.97,
    "width_src": "ngii1k",
-   "unknown_reason": "no_cctv_single",
+   "unknown_reason": null,
    "length_m": 11.9,
    "route_usage": 0
   },

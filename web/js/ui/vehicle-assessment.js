@@ -47,7 +47,7 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
     if(!controls || destroyed) return;
     const current = describe(),shared=photoStore?.get("")?.source==="shared";
     controls.querySelector(".vehicle-assessment-missing-rule").textContent=shared
-      ? `공통 API의 미관측 도로는 회색 ×${STATUS_WEIGHT.unknown} 후보입니다. 측정 근거·연결 실패는 계산을 보류합니다.`
+      ? `서버 관측이 없는 도로는 도면 폭을 비교합니다. 정적 상태도 미확인이면 회색 ×${STATUS_WEIGHT.unknown}입니다.`
       : "회색은 미확인 · 사진 근거가 부족한 도로는 경로에서 제외합니다.";
     controls.querySelector(".vehicle-assessment-basis").textContent = current.width == null
       ? "선택 차량의 전폭 미확인 · 도로 색·경로 계산 보류"
@@ -99,7 +99,7 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
             : current.running ? "사진 AI 분석 중. " : "로컬 AI 분석 결과. "}` +
             `AI 사진 결과 ${photos}구간 · 사진 미확인${current.source==="shared" ? "" : " 제외"} ${unknown}구간. `
             + (current.source==="shared" ? `${current.dataset==="simulation" ? "가상 사진은 이번 도착지 촬영 결과만 색으로 표시합니다. " : ""}`
-              + "서버 미관측·차량 제원 미확인은 확인된 통행으로 표시하지 않습니다." : "사진 없는 도로는 도면 폭을 사용합니다.");
+              + "서버 관측이 없는 도로는 도면 폭을 사용합니다. 차량 제원이 없으면 비교를 보류합니다." : "사진 없는 도로는 도면 폭을 사용합니다.");
     },
     destroy(){
       if(destroyed) return;

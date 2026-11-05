@@ -8,6 +8,8 @@ globalThis.CONFIG = vm.runInNewContext(
   readFileSync(new URL("../web/config.js", import.meta.url), "utf8") + "\nCONFIG;");
 const {S} = await import("../web/js/state.js");
 const {widthEdgePolicy} = await import("../web/js/road-assessment/width-policy.js");
+const {collectRoutePhotos} = await import("../web/js/ui/route-photos.js");
+const {collectYellowRoads} = await import("../web/js/ui/route-review.js");
 const point = (x, y = 0) => [126.92+x/(111320*Math.cos(35.151*Math.PI/180)), 35.151+y/111320];
 const line = (id, coordinates, meters, width = 5, verdict = "clear", extra = {}) => ({
   type:"Feature", geometry:{type:"LineString", coordinates},
@@ -206,9 +208,37 @@ test("아파트 접속용 공공도로 분할은 부모의 AI 미완료와 사�
   assert.equal(JSON.stringify({original,bundle}),before);
 });
 
+test("분할 경로는 원래 도로의 사진을 한 번 연결하고 CCTV 위치는 실제로 달린 조각에서 계산한다", async () => {
+  const {original,bundle} = apartmentFixture();
+  original.properties.width_min_m = 3;
+  const router = await setup([original],null,bundle);
+  const options = {edgePolicy:widthEdgePolicy(2.5)};
+  const start = {...place(point(20)),complexId:"complex"}, end = place(point(80));
+  const catalog = {status:"ready",groups:[{siteId:"east",photos:[{url:"east.jpg"}]}],
+    roadLinks:new Map([["east.jpg","public"]])};
+  const cctvFeatures = [["west",25],["east",75],["outside",95]].map(([id,x]) => ({
+    type:"Feature",properties:{cctv_site_id:id},geometry:{type:"Point",coordinates:point(x)}}));
+  for(const [from,to,expectedIds,sites] of [
+    [start,end,["split-1","split-2"],["west","east"]],
+    [end,start,["split-2","split-1"],["east","west"]],
+  ]){
+    const route = router.computeRouteChoices(from,to,options).safe;
+    assert.deepEqual(ids(route),expectedIds);
+    close(route.meters,60);
+    const photos = collectRoutePhotos(route,catalog,{cctvFeatures,radiusM:5});
+    assert.deepEqual(photos.sites.map(site=>site.siteId),sites);
+    close(photos.sites[0].routePositionM,5); close(photos.sites[1].routePositionM,55);
+    assert.deepEqual(photos.sites.flatMap(site=>site.photoUrls),["east.jpg"]);
+    const yellow = collectYellowRoads(route,catalog);
+    assert.deepEqual(yellow.roads.map(road=>road.id),["public"]);
+    assert.deepEqual(yellow.roads[0].photos.map(item=>item.photo.url),["east.jpg"]);
+  }
+});
+
 test("검증된 공공도로 분할이 아닌 원자료 parent_seg_uid는 다른 도로의 판단을 빌리지 않는다", async () => {
   const router = await setup([
-    line("road",[point(0),point(100)],100,2,"blocked",{parent_seg_uid:"other"}),
+    {...line("road",[point(0),point(100)],100,2,"blocked",{parent_seg_uid:"other",evidenceRoadId:"other"}),
+      evidenceRoadId:"other"},
     line("other",[point(0,20),point(100,20)],100),
   ]);
   const requested = [],manualReview = {get:id=>{requested.push(id);return id === "other" ? {decision:"passable"} : null;}};
@@ -216,4 +246,8 @@ test("검증된 공공도로 분할이 아닌 원자료 parent_seg_uid는 다른
   assert.equal(result.fast.ok,false);assert.equal(result.safe.ok,false);
   assert.equal(result.evaluatedFeatures[0].properties.demo_manual_decision,null);
   assert.deepEqual(requested,["road","other"]);
+  const route = router.computeRouteChoices(place(point(10)),place(point(90)),{edgePolicy:widthEdgePolicy(1.5)}).fast;
+  const yellow = collectYellowRoads(route,{status:"ready",groups:[{photos:[{url:"other.jpg"}]}],
+    roadLinks:new Map([["other.jpg","other"]])});
+  assert.deepEqual(yellow.roads.map(road=>[road.id,road.photos.length]),[["road",0]]);
 });

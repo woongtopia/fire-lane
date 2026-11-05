@@ -46,10 +46,13 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   let sharedDataset=sharedApi?.connection ? null : "real",sharedCatalogReady=false;
   let sharedCatalogStatus=sharedApi?.connection ? "loading" : null,refreshingShared=false;
   let reviewPhotosKey=null,reviewLinksKey=null;
-  let captureScope=null,captureVersion=0,captureSnapshotKey=null,captureSelection=null;
+  let captureScope=null,captureVersion=0,captureSnapshotKey=null,captureSelection=null,captureSitePhotos=false;
   const sharedPhotos=new Map(),extraSites=new Map(),sharedLoads=new Map(),loadedSites=new Set();
   const sharedRevisions=new Map(),analysisSequences=new Map();
-  const catalogListeners = new Set(), selectionListeners = new Set();
+  const catalogListeners = new Set(), selectionListeners = new Set(), judgmentListeners = new Set();
+  const unsubscribeJudgments = review?.subscribe?.(() => {
+    if(!destroyed) for(const listener of [...judgmentListeners]) listener();
+  });
   let backAction=null; // 사진창 ← 버튼. 사진창이 아직 없으면 만들 때 넣는다.
   let cameraNavigation=null; // 사진창 ←/→ 키의 경로 CCTV 이동. 같은 방식으로 보관한다.
   function selectSite(siteId){
@@ -59,8 +62,18 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   }
   const notifyCatalog = () => { if(!destroyed) for(const listener of [...catalogListeners]) listener(); };
   function getCatalog(){
-    return {status:sharedCatalogStatus || (sharedCatalogReady ? "ready" : photoLoadFailed || roadLoadFailed ? "error" : basePhotosLoaded && baseRoadLinks ? "ready" : "loading"),
-      groups:photoGroups || [],roadLinks:roadLinks || new Map()};
+    return {
+      status:sharedCatalogStatus || (
+        sharedCatalogReady ? "ready"
+          : photoLoadFailed || roadLoadFailed ? "error"
+          : basePhotosLoaded && baseRoadLinks ? "ready"
+          : "loading"
+      ),
+      groups:photoGroups || [],
+      roadLinks:roadLinks || new Map(),
+      dataset:sharedDataset,
+      captureScope:captureScope ? {...captureScope} : null,
+    };
   }
 
   function getPhotoRoad(photo){
@@ -76,6 +89,40 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     const road = roadId && S.DATA.segRaw?.find(feature => feature.properties?.seg_uid === roadId);
     if(!road || road.geometry?.type !== "LineString") return {status:"unavailable"};
     return {status:"ready",roadId,label:road.properties.road_name || "도로명 미제공",lengthM:road.properties.length_m};
+  }
+
+  // 배지는 현재 CCTV 사진에 연결된 도로의 요약이다. 경로 비용·원본 AI 판정은 변경하지 않는다.
+  function getSiteJudgment(site){
+    if(destroyed || !site?.photos?.length)
+      return {decision:null,reason:"현재 CCTV 사진이 없어 판단을 보류합니다."};
+    const roads = new Map(), pending = [];
+    for(const photo of site.photos){
+      if(photo.example){pending.push("예시 사진은 실제 통행 판단에 사용하지 않습니다.");continue;}
+      const road = getPhotoRoad(photo);
+      if(road?.status !== "ready"){
+        pending.push("사진과 도로의 연결을 확인할 수 없습니다.");
+        continue;
+      }
+      if(roads.has(road.roadId)) continue;
+      const state = review?.getRoadState?.(road.roadId);
+      const manual = state?.record?.decision;
+      const ai = ["shared","photo"].includes(state?.originalSource);
+      const decision = ["passable","impassable"].includes(manual) ? manual
+        : ai && state.originalVerdict === "clear" ? "passable"
+        : ai && state.originalVerdict === "blocked" ? "impassable" : null;
+      const basis = manual ? "관제자 확인" : ai ? "AI 판단" : "유효한 AI 판단 없음";
+      const detail = decision === "passable" ? "가능" : decision === "impassable" ? "불가"
+        : ai && state.originalVerdict === "needs_cv" ? "통과 여유 주의 · 사람 확인 필요" : "판단 보류";
+      roads.set(road.roadId,{decision,reason:`${road.label} · ${basis} · ${detail}`});
+    }
+    const judgments = [...roads.values()];
+    // 일부 사진의 근거가 없어도 다른 연결 도로의 유효한 불가 판단을 숨기지 않는다.
+    const blocked = judgments.find(item => item.decision === "impassable");
+    if(blocked) return {decision:"impassable",reason:`현재 연결 도로에 통행 불가가 있습니다. ${blocked.reason}`};
+    const held = judgments.find(item => item.decision === null);
+    if(pending.length || held || !judgments.length)
+      return {decision:null,reason:pending[0] || held?.reason || "유효한 통행 판단이 없습니다."};
+    return {decision:"passable",reason:`현재 사진에 연결된 도로 ${judgments.length}곳이 모두 가능입니다. ${judgments.map(item=>item.reason).join(" / ")}`};
   }
 
   function syncPhotoRoad(){
@@ -116,6 +163,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     }
     currentPhoto = null;
     captureSelection = null;
+    captureSitePhotos = false;
     nearbyRoadCoverage = null;
     setPhotoRoadHighlight(map);
     setNearbyCctvRoadHighlight(map);
@@ -296,13 +344,15 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
       directionId:selection.photo.captureItem?.direction_id ?? null};
     let options={};
     if(selection?.group && captureSelection?.siteId===selection.group.siteId){
-      const candidates=(nextPhotos.get(captureSelection.siteId) || []).filter(photo=>
+      const sitePhotos=nextPhotos.get(captureSelection.siteId) || [];
+      const candidates=sitePhotos.filter(photo=>
         !captureSelection.roadId || photo.roadId===captureSelection.roadId);
       const preferred=candidates.find(photo=>photo.photoId===selection.photo?.photoId)
         || candidates.find(photo=>photo.captureItem.direction_id===captureSelection.directionId)
         || (!captureSelection.directionId ? candidates[0] : null);
       // 현재 방향이 아직 오지 않았으면 다른 도로/방향을 대신 선택하지 않는다.
-      options={photoUrls:preferred ? candidates.map(photo=>photo.url) : [],
+      // 도착지 목록에서 연 창은 후속 수신에도 같은 CCTV의 모든 도로 사진을 유지한다.
+      options={photoUrls:preferred ? (captureSitePhotos ? sitePhotos : candidates).map(photo=>photo.url) : [],
         ...(preferred ? {siteId:preferred.siteId,preferredPhotoId:preferred.photoId} : {})};
     }
     captureVersion=version;captureSnapshotKey=snapshotKey;
@@ -522,7 +572,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     if(context.spec?.id === "m-cctv" && highlightedSiteId &&
       context.properties?.cctv_site_id !== highlightedSiteId) clearHighlight();
     const opened = viewer?.open(context) ?? false;
-    if(opened) scopedPhotos = false;
+    if(opened){scopedPhotos = false;captureSitePhotos = false;}
     else if(context.spec?.id === "m-cctv"){
       const siteId = context.properties?.cctv_site_id;
       const source = S.DATA.cctv?.features?.find(feature =>
@@ -547,28 +597,63 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   function openSite(siteId,options){
     if(destroyed) return false;
     const opened = viewer?.open({spec:{id:"m-cctv"},properties:{cctv_site_id:siteId}},options) ?? false;
-    if(opened) scopedPhotos = Array.isArray(options?.photoUrls);
+    if(opened){
+      scopedPhotos = Array.isArray(options?.photoUrls);
+      captureSitePhotos = options?.captureSitePhotos === true;
+    }
     return opened;
   }
 
-  function locateSite(siteId){
-    if(destroyed || !map || typeof siteId !== "string" || !siteId) return false;
-    const feature = S.DATA.cctv?.features?.find(feature => feature.properties?.cctv_site_id === siteId);
-    if(feature?.geometry?.type !== "Point" || !validCoordinates(feature.geometry.coordinates)){
+  function locateSite(
+    siteId,
+    {scopeLabel="추천 경로 · 연결 사진 없음",captureSitePhotos:allCaptureSitePhotos=false}={}
+  ){
+    if(destroyed || !map || typeof siteId !== "string" || !siteId){
+      return false;
+    }
+
+    const feature = S.DATA.cctv?.features?.find(
+      feature => feature.properties?.cctv_site_id === siteId
+    );
+
+    if(feature?.geometry?.type !== "Point"
+      || !validCoordinates(feature.geometry.coordinates)){
       clearHighlight();
       return false;
     }
+
     if(sharedApi){
-      const group=siteGroup(siteId);
-      if(!photoGroups?.some(item=>item.siteId===siteId)){extraSites.set(siteId,group);rebuildShared();}
-      // 경로에 연결된 사진이 없어도 추가 화면은 열고, 다른 도로의 사진은 섞지 않는다.
-      const opened=viewer.open({spec:{id:"m-cctv"},properties:{cctv_site_id:siteId}},
-        {photoUrls:[],scopeLabel:"추천 경로 · 연결 사진 없음"});
-      scopedPhotos=true;return opened;
+      const group = siteGroup(siteId);
+
+      if(!photoGroups?.some(item => item.siteId === siteId)){
+        extraSites.set(siteId,group);
+        rebuildShared();
+      }
+
+      // 사진 없는 CCTV도 창을 열고, 다른 사진으로 대신하지 않는다.
+      const opened = viewer.open(
+        {
+          spec:{id:"m-cctv"},
+          properties:{cctv_site_id:siteId},
+        },
+        {
+          photoUrls:[],
+          scopeLabel,
+        }
+      );
+
+      scopedPhotos = true;
+      if(opened) captureSitePhotos = allCaptureSitePhotos;
+      return opened;
     }
-    // 근접 시설 조회는 사진 연결을 뜻하지 않는다. 이전 사진은 닫고 실제 설치 위치를 선택한다.
+
+    // 이전 사진을 닫고 실제 CCTV 설치 위치를 선택한다.
     viewer?.close();
-    focusSite({siteId,coordinates:feature.geometry.coordinates},null);
+    focusSite(
+      {siteId,coordinates:feature.geometry.coordinates},
+      null
+    );
+
     scopedPhotos = true;
     return true;
   }
@@ -617,6 +702,8 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   function destroy(){
     if(destroyed) return;
     destroyed = true;
+    unsubscribeJudgments?.();
+    judgmentListeners.clear();
     sharedGeneration++;unsubscribeAnalysis?.();sharedApi?.destroy();
     controller.abort();
     catalogListeners.clear();
@@ -629,7 +716,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     map = null;
   }
 
-  return {onMarkerClick,attachToMap,destroy,ready,roadReady,getCatalog,openSite,locateSite,closeScopedPhotos,closePhotosForOverview,setNearbyRoadCoverage,refreshSharedPhotos,holdShared,releaseShared,applyAnalysis,setCaptureScope,replaceCapturePhotos,
+  return {onMarkerClick,attachToMap,destroy,ready,roadReady,getCatalog,getSiteJudgment,openSite,locateSite,closeScopedPhotos,closePhotosForOverview,setNearbyRoadCoverage,refreshSharedPhotos,holdShared,releaseShared,applyAnalysis,setCaptureScope,replaceCapturePhotos,
     movesMapOnSelection:autoFocus,
     // 사진창 왼쪽 위 ← 버튼의 동작(null 이면 숨김). 추천 경로 CCTV 목록 창이 넣는다.
     setBackAction(action){ backAction = typeof action === "function" ? action : null; viewer?.setBackAction(backAction); },
@@ -638,6 +725,11 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     // 공유 사진의 표시용 원본 조회. 경로 노랑 구간 창이 같은 blob 규칙으로 미리보기를 연다.
     resolvePhotoSource:management?.resolvePhotoSource ?? null,
     getSelectedSiteId:() => highlightedSiteId,
+    subscribeJudgments(listener){
+      if(destroyed) return () => {};
+      judgmentListeners.add(listener);
+      return () => judgmentListeners.delete(listener);
+    },
     subscribeSelection(listener){
       if(destroyed) return () => {};
       selectionListeners.add(listener);

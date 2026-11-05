@@ -79,14 +79,14 @@ def test_published_photo_analysis_allows_route_query_and_catalog_config(pg_datab
         catalog = client.get("/api/v1/catalog", headers=headers)
         assert catalog.status_code == 200, catalog.text
         assert catalog.json()["analysis_configs"] == [{
-            "id": "cfg-segformer-b0-corridor-v1",
-            "algorithm_version": "segformer-b0-corridor-v1",
+            "id": "cfg-segformer-b2-corridor-v1",
+            "algorithm_version": "segformer-b2-corridor-v1",
             "passage_deduction_m": 0.3,
             "yellow_upper_m": 0.3,
         }, {
             # SegFormer + DaCUP 설정(DECISIONS §396). 기존 설정과 차감·노랑 상한이 같다.
-            "id": "cfg-segformer-dacup-corridor-v1",
-            "algorithm_version": "segformer-b0-dacup-woinpaint-corridor-v1",
+            "id": "cfg-segformer-b2-dacup-corridor-v1",
+            "algorithm_version": "segformer-b2-dacup-woinpaint-corridor-v1",
             "passage_deduction_m": 0.3,
             "yellow_upper_m": 0.3,
         }]

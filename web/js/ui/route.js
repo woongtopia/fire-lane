@@ -49,7 +49,7 @@
    ════════════════════════════════════════════════════════════ */
 import { S } from "../state.js";
 import { segColor } from "../layers/segments.js";
-import { composeApartmentGraph } from "../apartment-candidates.js";
+import { composeApartmentGraph, evidenceRoadId } from "../apartment-candidates.js";
 import { sharedVertexCuts } from "../route-junctions.js";
 
 /* 정본은 src/firelane/seg/params.py 의 NODE_TOL. 여기 값은 그 사본이며
@@ -97,7 +97,6 @@ function buildGraph({ distanceOnly = false, scenario = null, edgePolicy = null, 
   const originals = (S.DATA && S.DATA.segRaw) || [];
   const composed = composeApartmentGraph(originals, RV, S.DATA?.apartments, complexIds);
   const routeVehicle = composed.costs;
-  const originalSet = new Set(originals), originalIds = new Set(originals.map(f => f.properties?.seg_uid));
   // 명시적 정책은 복사본만 평가한다. 정책 없는 기존 호출은 정본 판정·비용을 쓴다.
   const feats = edgePolicy ? composed.features.map(f => ({ ...f, properties:{ ...f.properties } })) : composed.features;
   const junctionCuts = sharedVertexCuts(feats);
@@ -148,13 +147,9 @@ function buildGraph({ distanceOnly = false, scenario = null, edgePolicy = null, 
     if(edgePolicy){
       // blocked/opened는 가정 입력일 뿐이다. 차량별 시험 정책이 폭 부족과
       // 가정의 우선순위를 함께 판단하며 기존 opened 무조건 허용을 상속하지 않는다.
-      // 검증된 아파트 접속에서 새로 분할된 공공도로만 부모 사진·판단을 상속한다.
-      // 원자료에 임의 parent_seg_uid가 있어도 다른 도로의 근거로 바꾸지 않는다.
-      const evidenceRoadId = !originalSet.has(composed.features[fi]) && p.kind !== "apartment_candidate"
-        && typeof p.parent_seg_uid === "string" && originalIds.has(p.parent_seg_uid)
-        ? p.parent_seg_uid : p.seg_uid;
+      const roadId = evidenceRoadId(composed,p);
       const evaluated = edgePolicy({ ...p }, { meters, blocked:scenarioBlocked, opened,
-        ...(evidenceRoadId !== p.seg_uid ? {evidenceRoadId} : {}) });
+        ...(roadId !== p.seg_uid ? {evidenceRoadId:roadId} : {}) });
       denied = evaluated?.denied === true;
       cost = typeof evaluated?.denied === "boolean" ? evaluated.cost : null;
       Object.assign(p, demoProperties(evaluated?.properties));
@@ -208,7 +203,7 @@ function buildGraph({ distanceOnly = false, scenario = null, edgePolicy = null, 
   const costFromLedger = !composed.candidateCount && !edgePolicy && !distanceOnly && !assumed && RV != null && noCost === 0;
   return { pts, adj, deniedAdj, entranceNodes, edges, comp, parts:nc, blocked, invalidGeometry, features:feats,
     originalFeatures:originals, bundle:S.DATA?.apartments, apartmentKey:complexIds.slice().sort().join("|"),
-    apartmentError:composed.error,
+    apartmentError:composed.error, splitParents:composed.splitParents,
     costFromLedger, costMode:edgePolicy ? "vehicle-width-demo" : distanceOnly ? "distance" : assumed ? "presentation-scenario"
       : composed.candidateCount ? "apartment-candidate" : RV ? "vehicle-ledger" : "distance-fallback" };
 }
@@ -623,6 +618,7 @@ function describeRoute(g, from, to, selected){
     }
   });
   return { ok:true, meters, segCount:counted.size, verdicts:vd,
+    ...(g.splitParents ? {splitParents:g.splitParents} : {}),
     snap, access, accessUnverified:access.some(a => a.unverified), costFromLedger:g.costFromLedger,
     features:used, cost:selected.cost, costMode:g.costMode,
     apartmentMeters, apartmentSegCount:apartmentSegments.size };

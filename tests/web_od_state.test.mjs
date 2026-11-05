@@ -126,7 +126,7 @@ async function routeChoiceFixture(){
 
 // 실제 공통 목록과 OD를 실행하고 사진창·설치 선택의 외부 효과만 대신한다.
 function routePhotosHarness(){
-  let catalog={status:"loading"},selected=null,coverage=null,destroys=0;
+  let catalog={status:"loading",dataset:"real"},selected=null,coverage=null,destroys=0;
   const listeners=new Set(),selectionListeners=new Set(),calls=[],located=[],opened=[];
   const select=siteId=>{
     if(selected===siteId) return;
@@ -150,10 +150,15 @@ function routePhotosHarness(){
     get coverage(){return coverage;},get destroys(){return destroys;},
     factory(context){
       const view=createRoutePhotos({...context,photos,
+        distance:(from,to)=>Math.hypot(to[0]-from[0],to[1]-from[1])*111320,
+        openGridWindow:()=>null,
         getNearbyCctvs:()=>({cctvFeatures:S.DATA.cctv?.features,radiusM:25}),
         getCctvIconUrl:({selected=false}={})=>`data:image/png;base64,${selected ? "c2VsZWN0ZWQ=" : "Y2FtZXJh"}`});
       return {...view,
-        setRoute(next,key){calls.push({ok:next?.ok,features:structuredClone(next?.features || []),key});view.setRoute(next,key);},
+        setRoute(next,key,options){
+          calls.push({ok:next?.ok,features:structuredClone(next?.features || []),key,options:structuredClone(options)});
+          view.setRoute(next,key,options);
+        },
         destroy(){destroys++;view.destroy();},
       };
     },
@@ -185,8 +190,8 @@ async function keyboardCctvFixture(t){
   const cctv=routePhotosHarness(),ui=await setup(t,{routePhotos:cctv.factory});
   await routeChoiceFixture(); routeChoiceCctvs();
   // 순번 2→3과 양끝 순환을 구분하기 위한 합성 설치 지점이다.
-  S.DATA.cctv.features.push({type:"Feature",properties:{cctv_site_id:"fast-middle"},
-    geometry:{type:"Point",coordinates:[126.9204,35.15005-24/111320]}});
+  S.DATA.cctv.features.push({type:"Feature",properties:{cctv_site_id:"safe-middle"},
+    geometry:{type:"Point",coordinates:[126.921,35.1505]}});
   chooseStation(ui.find); chooseShop(ui);
   const ids=routeCctvIds(ui);
   assert.ok(ids.length>=3,"연속 순번과 양끝 순환을 검사할 CCTV가 세 곳 이상 있어야 한다");
@@ -240,6 +245,36 @@ test("신고 입력 변경만 외부 반복에 알리고 분석 재계산·같�
   assert.equal(changes.at(-1).to,null);
   ui.find('[data-act="reset"]').click();
   assert.deepEqual(changes.at(-1),{from:null,to:null});
+});
+
+test("CCTV 창에는 선택한 도착지 원좌표를 전달하고 경로 실패에도 유지하며 한쪽 입력 해제 때 비운다",async t=>{
+  const cctv=routePhotosHarness(),ui=await setup(t,{routePhotos:cctv.factory});
+  await routeChoiceFixture();routeChoiceCctvs();
+  chooseStation(ui.find);chooseShop(ui);
+  const first=structuredClone(cctv.calls.at(-1).options);
+  assert.deepEqual(first.destination,S.od.to.c);
+  assert.equal(first.endpointsKey,JSON.stringify([S.od.from,S.od.to]));
+  ui.routing.refresh();
+  assert.deepEqual(cctv.calls.at(-1).options,first,"단순 경로 재계산은 촬영 범위를 바꾸지 않는다");
+
+  ui.find('[data-act="pick-road"][data-role="to"]').click();
+  ui.mapClick([126.9204,35.1497]);
+  assert.equal(cctv.calls.at(-1).ok,false,"직접 고른 차단 도로는 경로를 만들지 못한다");
+  assert.ok(S.od.to.roadC);
+  assert.notDeepEqual(S.od.to.roadC,S.od.to.c);
+  assert.deepEqual(cctv.calls.at(-1).options.destination,first.destination,
+    "경로 접근점이나 실패로 도착지 CCTV의 중심을 바꾸지 않는다");
+
+  chooseShop(ui,"to","커피");
+  assert.deepEqual(cctv.calls.at(-1).options.destination,[126.921,35.151]);
+  assert.notEqual(cctv.calls.at(-1).options.endpointsKey,first.endpointsKey);
+  assert.deepEqual(first.destination,[126.92,35.15],"이전 통지의 좌표는 보존한다");
+  ui.find('[data-act="clear"][data-role="from"]').click();
+  assert.equal(cctv.calls.at(-1).options.destination,null,"도착지만 있어도 창의 대상은 비운다");
+  chooseStation(ui.find);
+  assert.deepEqual(cctv.calls.at(-1).options.destination,[126.921,35.151]);
+  ui.find('[data-act="clear"][data-role="to"]').click();
+  assert.equal(cctv.calls.at(-1).options.destination,null);
 });
 
 test("최초 출발지는 실제 본서 동부소방서이며 검색 변경과 명시적 비우기는 재초기화해도 보존한다",async t=>{
@@ -378,74 +413,48 @@ test("아파트 동 검색은 접근점을 유지하고 내부 미확인 안내�
   assert.ok(ui.find('[data-act="pick-road"][data-role="to"]'));
 });
 
-test("일반 GIS는 빠른·안전 경로를 비교하고 선택한 안내선과 요약·포커스를 함께 전환한다", async t => {
+test("일반 GIS는 안전 경로 하나를 바로 안내하고 지도와 요약에 같은 경로를 표시한다", async t => {
   const ui = await setup(t);
   await routeChoiceFixture();
   chooseStation(ui.find); chooseShop(ui);
-  const button = policy => ui.find(`[data-route-policy="${policy}"]`);
   const displayed = () => ui.sources.get("od-route").data.features.map(f => f.properties.seg_uid);
   const places = structuredClone({from:S.od.from,to:S.od.to});
-  assert.equal(ui.w.document.querySelectorAll(".od-route-option").length,2);
-  assert.equal(button("fast").getAttribute("aria-pressed"),"true");
-  assert.equal(button("safe").getAttribute("aria-pressed"),"false");
-  assert.match(button("fast").textContent,/80 m[\s\S]*초록길 0%[\s\S]*노랑·회색 80 m/);
-  assert.match(button("safe").textContent,/160 m[\s\S]*초록길 100%[\s\S]*노랑·회색 0 m/);
-  assert.deepEqual(displayed(),["short-yellow"],"발행 비용 최소가 아니라 거리 최단을 기본 선택한다");
+  assert.equal(ui.w.document.querySelectorAll(".od-route").length,1);
+  assert.equal(ui.find("[data-route-policy]"),null);
+  assert.equal(ui.find(".od-route-same"),null);
+  assert.deepEqual(displayed(),["long-green"]);
   assert.equal(ui.find(".od-route-status"),null,"카드 아래 안내 중 문구를 표시하지 않는다");
-  const color = policy => CONFIG.routeChoice[policy].color;
   const displayedColor = () => ui.layers.get("od-route-l").paint["line-color"];
-  assert.equal(button("fast").style.getPropertyValue("--route-accent"),color("fast"));
-  assert.equal(button("safe").style.getPropertyValue("--route-accent"),color("safe"));
-  assert.equal(displayedColor(),"#0788f5","경로는 카드 색과 관계없이 파란색으로 채운다");
+  assert.equal(displayedColor(),"#0788f5","안내선은 파란색으로 채운다");
   assert.equal(ui.layers.get("od-route-casing").paint["line-opacity"],1);
   assert.doesNotMatch(ui.find(".od-route").textContent,/가정 평균|약 \d+분|1분 미만/);
-  button("safe").focus(); button("safe").click();
-  assert.deepEqual(displayed(),["long-green"]);
-  assert.equal(displayedColor(),"#0788f5","안전 경로로 바꿔도 파란 채움을 유지한다");
-  assert.equal(ui.find(".od-route-choice-summary").style.getPropertyValue("--route-accent"),color("safe"));
-  assert.equal(button("safe").getAttribute("aria-pressed"),"true");
-  assert.equal(ui.w.document.activeElement,button("safe"));
-  assert.match(ui.find(".od-rt-top").textContent,/160 m/);
-  assert.equal(ui.find(".od-route-status"),null);
-  assert.deepEqual({from:S.od.from,to:S.od.to},places);
+  assert.equal(ui.find(".od-route-choice-summary").style.getPropertyValue("--route-accent"),CONFIG.routeChoice.safe.color);
+  assert.match(ui.find(".od-rt-top b").textContent,/^안전 경로 · 160 m$/);
+  ui.routing.refresh({frame:true});
   assert.equal(ui.frames.at(-1).bounds[1][1],35.1505,"먼 우회 구간도 지도 범위에 포함한다");
-  button("fast").click();
-  assert.deepEqual(displayed(),["short-yellow"]);
-  assert.equal(displayedColor(),"#0788f5","경로는 카드 색과 관계없이 파란색으로 채운다");
-  assert.match(ui.find(".od-rt-top").textContent,/80 m/);
-  assert.equal(ui.w.document.activeElement,button("fast"));
+  assert.deepEqual({from:S.od.from,to:S.od.to},places);
 });
 
-test("원본 GIS CCTV 목록은 선택한 빠른·안전 경로만 따르고 CCTV 선택은 경로·시야를 바꾸지 않는다",async t=>{
+test("GIS CCTV 목록은 안전 경로만 따르고 CCTV를 선택해도 경로와 시야를 유지한다",async t=>{
   const cctv=routePhotosHarness(),ui=await setup(t,{routePhotos:cctv.factory});
   await routeChoiceFixture(); routeChoiceCctvs();
   chooseStation(ui.find); chooseShop(ui);
   const originalPlaces=structuredClone({from:S.od.from,to:S.od.to});
-  assert.deepEqual(routeCctvIds(ui),["fast-first","fast-later"]);
+  assert.deepEqual(routeCctvIds(ui),["safe-first","safe-later"]);
   assert.deepEqual(cctv.calls.at(-1).features,ui.sources.get("od-route").data.features,
     "현재 선택 경로의 잘린 형상을 그대로 전달한다");
-  assert.deepEqual(cctv.calls.at(-1).features.map(f=>f.properties.seg_uid),["short-yellow"]);
-  const camera=ui.find('[data-cctv-site-id="fast-first"]'),calls=cctv.calls.length,frames=ui.frames.length;
+  assert.deepEqual(cctv.calls.at(-1).features.map(f=>f.properties.seg_uid),["long-green"]);
+  const camera=ui.find('[data-cctv-site-id="safe-first"]'),calls=cctv.calls.length,frames=ui.frames.length;
   camera.click();
-  assert.equal(ui.find('[data-cctv-site-id="fast-first"]'),camera,"선택은 목록 DOM을 다시 만들지 않는다");
+  assert.equal(ui.find('[data-cctv-site-id="safe-first"]'),camera,"선택은 목록 DOM을 다시 만들지 않는다");
   assert.equal(camera.getAttribute("aria-pressed"),"true");
   assert.equal(camera.classList.contains("is-selected"),true);
-  assert.deepEqual(cctv.located,["fast-first"]);
-  assert.equal(cctv.coverage.siteId,"fast-first");
-  assert.deepEqual(cctv.coverage.collection.features.map(f=>f.properties.seg_uid),["short-yellow"]);
+  assert.deepEqual(cctv.located,["safe-first"]);
+  assert.equal(cctv.coverage.siteId,"safe-first");
+  assert.deepEqual(cctv.coverage.collection.features.map(f=>f.properties.seg_uid),["long-green"]);
   assert.equal(cctv.calls.length,calls);
   assert.equal(ui.frames.length,frames);
-  ui.find('[data-route-policy="safe"]').click();
-  assert.deepEqual(routeCctvIds(ui),["safe-first","safe-later"]);
-  assert.equal(cctv.photos.getSelectedSiteId(),null,"새 경로에는 이전 목록 선택을 남기지 않는다");
-  assert.equal(cctv.coverage,null);
-  assert.deepEqual(cctv.calls.at(-1).features,ui.sources.get("od-route").data.features);
-  assert.deepEqual(cctv.calls.at(-1).features.map(f=>f.properties.seg_uid),["long-green"]);
-  assert.equal(ui.w.document.activeElement,ui.find('[data-route-policy="safe"]'));
   assert.deepEqual({from:S.od.from,to:S.od.to},originalPlaces);
-  ui.find('[data-route-policy="fast"]').click();
-  assert.deepEqual(routeCctvIds(ui),["fast-first","fast-later"]);
-  assert.equal(ui.w.document.activeElement,ui.find('[data-route-policy="fast"]'));
 });
 
 async function assessmentRouteFixture(){
@@ -458,7 +467,7 @@ async function assessmentRouteFixture(){
   routeChoiceCctvs();
 }
 
-test("공유 API 경로는 선택 차량 전폭을 쓰고 후보 전환·차종 변경·AI 끔과 켬을 따른다",async t=>{
+test("공유 API 경로는 선택 차량 전폭과 AI 반영 상태에 따라 안전 경로를 다시 계산한다",async t=>{
   const {createMapAssessment} = await import("../web/js/ui/map-assessment.js");
   const {initVehicleSelect} = await import("../web/js/ui/vehicle.js");
   const previousVehicle = S.vehicle;
@@ -481,8 +490,8 @@ test("공유 API 경로는 선택 차량 전폭을 쓰고 후보 전환·차종 
   const photoStore={subscribe:()=>()=>{},getVehicleSelection:()=>profile,
     get:id=>({source:"shared",connection:"online",dataset:"simulation",statusVehicle:profile,
       road:statuses.has(id) ? {road_id:id,road_status:statuses.get(id)} : null})};
-  let assessment,optionReads=0;
-  const ui=await setup(t,{routeOptions:()=>{optionReads++;return assessment?.options() || {};}});
+  let assessment;
+  const ui=await setup(t,{routeOptions:()=>assessment?.options() || {}});
   const legend=ui.w.document.createElement("div");legend.id="legend";
   ui.w.document.body.append(legend);
   await assessmentRouteFixture();
@@ -507,15 +516,10 @@ test("공유 API 경로는 선택 차량 전폭을 쓰고 후보 전환·차종 
   assert.equal(routeProperties().demo_width_source,"shared");
   assert.equal(routeProperties().demo_source_vehicle_profile_id,profile.id);
   assert.equal(routeProperties().demo_analysis_result_id,"synthetic-long-green");
-  const beforeSwitch=structuredClone(routeProperties());
-  const reads=optionReads;
-  ui.find('[data-route-policy="safe"]').click();
-  assert.equal(optionReads,reads,"후보 전환은 계산된 차량·사진 근거를 재사용한다");
-  assert.deepEqual(routeProperties(),beforeSwitch);
   ui.routing.refresh();
   assert.equal(routeProperties().demo_vehicle_width_m,2.41,"재계산도 서버 중형 전폭으로 되돌리지 않는다");
   select("narrow");
-  assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
+  assert.equal(ui.find("[data-route-policy]"),null);
   assert.equal(routeProperties().seg_uid,"short-yellow","같은 측정 근거에서 좁은 차량은 짧은 도로를 쓴다");
   assert.equal(routeProperties().demo_vehicle_width_m,1.995);
   assert.equal(routeProperties().demo_effective_verdict,"clear");
@@ -533,33 +537,30 @@ test("공유 API 경로는 선택 차량 전폭을 쓰고 후보 전환·차종 
   assert.equal(routeProperties().demo_width_source,"shared");
   assert.equal(routeProperties().demo_corrected_width_m,4);
   assert.equal(routeProperties().demo_vehicle_width_m,2.41);
-  assert.deepEqual(statuses,originalStatuses,"차종·후보·AI 반영 변경이 서버 게시색과 측정값을 덮지 않는다");
+  assert.deepEqual(statuses,originalStatuses,"차종·AI 반영 변경이 서버 게시색과 측정값을 덮지 않는다");
   assert.deepEqual(profile,originalProfile);
   assert.deepEqual(S.DATA.segRaw,originalRoads,"발행 도로 원자료도 보존한다");
   ui.find('[data-act="clear"][data-role="to"]').click();
   assert.equal(ui.find(".od-rt-top"),null);
 });
 
-test("기본 GIS는 차량 폭 갱신 뒤 안전 선택을 유지하며 새 비교색·거리·CCTV를 카메라 이동 없이 표시한다",async t=>{
+test("기본 GIS는 차량 폭 갱신 뒤 안전 경로의 비교색·거리·CCTV를 카메라 이동 없이 표시한다",async t=>{
   const {widthEdgePolicy} = await import("../web/js/road-assessment/width-policy.js");
   let width = 2.5;
   const cctv=routePhotosHarness(),ui=await setup(t,{routePhotos:cctv.factory,
     routeOptions:() => ({edgePolicy:widthEdgePolicy(width)})});
   await assessmentRouteFixture();
   chooseStation(ui.find); chooseShop(ui);
-  ui.find('[data-route-policy="safe"]').click();
   assert.deepEqual(ui.sources.get("od-route").data.features.map(f=>f.properties.seg_uid),["long-green"]);
   assert.deepEqual(routeCctvIds(ui),["safe-first","safe-later"]);
   const places=structuredClone({from:S.od.from,to:S.od.to}),frames=ui.frames.length,jumps=ui.jumps.length;
   width = 1.995;
   ui.routing.refresh({frame:false});
-  assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
   const features = ui.sources.get("od-route").data.features;
   assert.deepEqual(features.map(f=>f.properties.seg_uid),["short-yellow"]);
   assert.equal(features[0].properties.verdict,"needs_cv","발행 원자료 색은 보존한다");
   assert.equal(features[0].properties.demo_effective_verdict,"clear","표시·집계는 현재 차량의 비교색을 쓴다");
-  assert.match(ui.find('[data-route-policy="safe"]').textContent,/80 m[\s\S]*초록길 100%[\s\S]*노랑·회색 0 m/);
-  assert.match(ui.find(".od-rt-top").textContent,/80 m/);
+  assert.match(ui.find(".od-rt-top b").textContent,/^안전 경로 · 80 m$/);
   assert.deepEqual(routeCctvIds(ui),["fast-first","fast-later"]);
   assert.deepEqual(cctv.calls.at(-1).features,features);
   assert.equal(ui.frames.length,frames);
@@ -567,25 +568,24 @@ test("기본 GIS는 차량 폭 갱신 뒤 안전 선택을 유지하며 새 비�
   assert.deepEqual({from:S.od.from,to:S.od.to},places);
 });
 
-test("기본 GIS는 통행 불가 판단과 철회 refresh에도 빠른 선택을 유지하고 경로·CCTV를 교체한다",async t=>{
+test("기본 GIS는 통행 불가 판단과 철회에 따라 안전 경로와 CCTV를 교체한다",async t=>{
   const {widthEdgePolicy} = await import("../web/js/road-assessment/width-policy.js");
   let judgment = null;
   const manualReview = {get:uid => uid === "short-yellow" ? judgment : null};
   const cctv=routePhotosHarness(),ui=await setup(t,{routePhotos:cctv.factory,
-    routeOptions:() => ({edgePolicy:widthEdgePolicy(2.5,{manualReview})})});
+    routeOptions:() => ({edgePolicy:widthEdgePolicy(1.995,{manualReview})})});
   await assessmentRouteFixture();
   chooseStation(ui.find); chooseShop(ui);
+  assert.deepEqual(ui.sources.get("od-route").data.features.map(f=>f.properties.seg_uid),["short-yellow"]);
   assert.deepEqual(routeCctvIds(ui),["fast-first","fast-later"]);
   const frames=ui.frames.length,jumps=ui.jumps.length;
   judgment = {id:"synthetic-review",decision:"impassable",reason:"합성 사진의 통행 불가 판단",expiresAt:Date.now()+60000};
   ui.routing.refresh();
-  assert.equal(ui.find('[data-route-policy="fast"]').getAttribute("aria-pressed"),"true");
   assert.deepEqual(ui.sources.get("od-route").data.features.map(f=>f.properties.seg_uid),["long-green"]);
   assert.match(ui.find(".od-rt-top").textContent,/120 m/);
   assert.deepEqual(routeCctvIds(ui),["safe-first","safe-later"]);
   judgment = null;
   ui.routing.refresh();
-  assert.equal(ui.find('[data-route-policy="fast"]').getAttribute("aria-pressed"),"true");
   assert.deepEqual(ui.sources.get("od-route").data.features.map(f=>f.properties.seg_uid),["short-yellow"]);
   assert.match(ui.find(".od-rt-top").textContent,/80 m/);
   assert.deepEqual(routeCctvIds(ui),["fast-first","fast-later"]);
@@ -593,7 +593,7 @@ test("기본 GIS는 통행 불가 판단과 철회 refresh에도 빠른 선택�
   assert.equal(ui.jumps.length,jumps);
 });
 
-test("기본 GIS의 AI 근거 실패는 이전 경로·집계·CCTV를 지우고 복구 시 기존 안전 선택으로 계산한다",async t=>{
+test("기본 GIS의 AI 근거 실패는 이전 경로와 CCTV를 지우고 복구 시 안전 경로를 다시 안내한다",async t=>{
   const {widthEdgePolicy} = await import("../web/js/road-assessment/width-policy.js");
   let connection = "online";
   const photoStore = {get:() => ({connection,road:null,running:false,pollExpired:false})};
@@ -601,13 +601,11 @@ test("기본 GIS의 AI 근거 실패는 이전 경로·집계·CCTV를 지우고
     routeOptions:() => ({edgePolicy:widthEdgePolicy(2.5,{photoStore})})});
   await assessmentRouteFixture();
   chooseStation(ui.find); chooseShop(ui);
-  ui.find('[data-route-policy="safe"]').click();
   assert.deepEqual(routeCctvIds(ui),["safe-first","safe-later"]);
   const places=structuredClone({from:S.od.from,to:S.od.to}),frames=ui.frames.length,jumps=ui.jumps.length;
   connection = "unavailable";
   ui.routing.refresh();
-  assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
-  assert.equal(ui.find('[data-route-policy="safe"]').disabled,true);
+  assert.equal(ui.find("[data-route-policy]"),null);
   assert.deepEqual(ui.sources.get("od-route").data.features,[]);
   assert.deepEqual(routeCctvIds(ui),[]);
   assert.equal(ui.find(".od-rt-top"),null);
@@ -615,8 +613,6 @@ test("기본 GIS의 AI 근거 실패는 이전 경로·집계·CCTV를 지우고
   assert.equal(cctv.calls.at(-1).ok,false);
   connection = "online";
   ui.routing.refresh();
-  assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
-  assert.equal(ui.find('[data-route-policy="safe"]').disabled,false);
   assert.deepEqual(ui.sources.get("od-route").data.features.map(f=>f.properties.seg_uid),["long-green"]);
   assert.match(ui.find(".od-rt-top").textContent,/120 m/);
   assert.deepEqual(routeCctvIds(ui),["safe-first","safe-later"]);
@@ -691,10 +687,10 @@ test("원본: CCTV 방향키는 순번과 양끝을 순환하고 사진·늦은 
   assert.equal(ui.frames.length,frames); assert.equal(cctv.calls.length,calls);
   assert.deepEqual({from:S.od.from,to:S.od.to},places);
   viewer.close();
-  ui.find('[data-route-policy="safe"]').click();
+  ui.find('[data-act="swap"]').click();
   const nextIds=routeCctvIds(ui);
   assert.ok(nextIds.length>=2);
-  assert.notDeepEqual(nextIds,ids,"경로가 바뀌면 현재 경로의 목록을 사용한다");
+  assert.deepEqual(nextIds,[...ids].reverse(),"출발·도착을 맞바꾸면 안전 경로의 CCTV 순서가 뒤집힌다");
   button(nextIds[0]).click();
   cctvKey(ui,ui.w.document.activeElement,"ArrowRight");
   assert.equal(cctv.photos.getSelectedSiteId(),nextIds[1]);
@@ -766,31 +762,29 @@ test("CCTV 제목의 전체 경로 버튼은 선택 경로와 CCTV를 유지하�
   await routeChoiceFixture(); routeChoiceCctvs();
   assert.equal(ui.find('[data-act="route-frame"]'),null);
   chooseStation(ui.find); chooseShop(ui);
-  for(const policy of ["fast","safe"]){
-    ui.find(`[data-route-policy="${policy}"]`).click();
-    const expected=structuredClone(ui.frames.at(-1));
-    assert.equal(Object.hasOwn(expected.options,"pitch"),false,"자동 경로 맞춤은 현재 3D 기울기를 유지한다");
-    assert.equal(Object.hasOwn(expected.options,"bearing"),false,"자동 경로 맞춤은 현재 지도 방향을 유지한다");
-    assert.deepEqual(expected.options.padding,{top:70,bottom:70,left:330,right:70},"자동 맞춤의 기존 여백은 유지한다");
-    expected.options.pitch=0; expected.options.bearing=0;
-    expected.options.padding={top:130,bottom:130,left:390,right:130};
-    const camera=ui.find('[data-cctv-site-id]');
-    camera.click();
-    const selected=cctv.photos.getSelectedSiteId(),button=ui.find('[data-act="route-frame"]');
-    const routeData=ui.sources.get("od-route").data,places=structuredClone({from:S.od.from,to:S.od.to});
-    const calls=cctv.calls.length,frames=ui.frames.length,rows=routeCctvIds(ui);
-    button.focus(); button.click();
-    assert.equal(ui.frames.length,frames+1);
-    assert.deepEqual(ui.frames.at(-1),expected,"버튼으로 선택 경로의 우회 구간과 양 끝을 2D 정북 화면에 맞춘다");
-    assert.equal(ui.sources.get("od-route").data,routeData,"전체 보기만으로 경로를 다시 계산하거나 그리지 않는다");
-    assert.equal(cctv.calls.length,calls);
-    assert.equal(cctv.photos.getSelectedSiteId(),selected);
-    assert.equal(camera.getAttribute("aria-pressed"),"true");
-    assert.equal(ui.find(`[data-route-policy="${policy}"]`).getAttribute("aria-pressed"),"true");
-    assert.deepEqual(routeCctvIds(ui),rows);
-    assert.deepEqual({from:S.od.from,to:S.od.to},places);
-    assert.equal(ui.w.document.activeElement,button);
-  }
+  ui.routing.refresh({frame:true});
+  const expected=structuredClone(ui.frames.at(-1));
+  assert.equal(Object.hasOwn(expected.options,"pitch"),false,"자동 경로 맞춤은 현재 3D 기울기를 유지한다");
+  assert.equal(Object.hasOwn(expected.options,"bearing"),false,"자동 경로 맞춤은 현재 지도 방향을 유지한다");
+  assert.deepEqual(expected.options.padding,{top:70,bottom:70,left:330,right:70},"자동 맞춤의 기존 여백은 유지한다");
+  expected.options.pitch=0; expected.options.bearing=0;
+  expected.options.padding={top:130,bottom:130,left:390,right:130};
+  const camera=ui.find('[data-cctv-site-id]');
+  camera.click();
+  const selected=cctv.photos.getSelectedSiteId(),button=ui.find('[data-act="route-frame"]');
+  const routeData=ui.sources.get("od-route").data,places=structuredClone({from:S.od.from,to:S.od.to});
+  const calls=cctv.calls.length,frames=ui.frames.length,rows=routeCctvIds(ui);
+  button.focus(); button.click();
+  assert.equal(ui.frames.length,frames+1);
+  assert.deepEqual(ui.frames.at(-1),expected,"버튼으로 선택 경로의 우회 구간과 양 끝을 2D 정북 화면에 맞춘다");
+  assert.equal(ui.sources.get("od-route").data,routeData,"전체 보기만으로 경로를 다시 계산하거나 그리지 않는다");
+  assert.equal(cctv.calls.length,calls);
+  assert.equal(cctv.photos.getSelectedSiteId(),selected);
+  assert.equal(camera.getAttribute("aria-pressed"),"true");
+  assert.match(ui.find(".od-rt-top").textContent,/안전 경로/);
+  assert.deepEqual(routeCctvIds(ui),rows);
+  assert.deepEqual({from:S.od.from,to:S.od.to},places);
+  assert.equal(ui.w.document.activeElement,button);
   ui.find('[data-act="clear"][data-role="to"]').click();
   assert.equal(ui.find('[data-act="route-frame"]'),null,"경로를 해제하면 전체 경로 버튼도 사라진다");
 });
@@ -806,7 +800,7 @@ test("원본: 전체 경로는 사진창을 닫은 뒤 기존 범위를 맞추�
   S.map.getContainer=()=>map;
   await routeChoiceFixture(); routeChoiceCctvs();
   chooseStation(ui.find); chooseShop(ui);
-  ui.find('[data-route-policy="safe"]').click();
+  ui.routing.refresh({frame:true});
   const button=ui.find('[data-act="route-frame"]');
   assert.ok(button);
   const automaticPadding=structuredClone(ui.frames.at(-1).options.padding);
@@ -843,7 +837,7 @@ test("원본: 전체 경로는 사진창을 닫은 뒤 기존 범위를 맞추�
   assert.equal(cctv.calls.length,calls,"전체 보기만으로 경로를 다시 계산하지 않는다");
   assert.equal(ui.sources.get("od-route").data,routeData);
   assert.deepEqual({from:S.od.from,to:S.od.to},places);
-  assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
+  assert.match(ui.find(".od-rt-top").textContent,/안전 경로/);
   cctv.photos.select(selected);
   button.click();
   assert.deepEqual(ui.frames.at(-1),ordinary,"사진창이 닫혀 있어도 같은 전체 경로 맞춤을 사용한다");
@@ -858,7 +852,6 @@ test("원본 CCTV 목록은 역방향·도로 접근점 변경을 따르고 실�
   const cctv=routePhotosHarness(),ui=await setup(t,{routePhotos:cctv.factory});
   await routeChoiceFixture(); routeChoiceCctvs();
   chooseStation(ui.find); chooseShop(ui);
-  ui.find('[data-route-policy="safe"]').click();
   ui.find('[data-act="swap"]').click();
   assert.deepEqual(routeCctvIds(ui),["safe-later","safe-first"]);
   const destination=structuredClone(S.od.to);
@@ -869,7 +862,7 @@ test("원본 CCTV 목록은 역방향·도로 접근점 변경을 따르고 실�
   assert.equal(S.od.to.name,destination.name);
   assert.ok(S.od.to.roadC);
   assert.equal(S.od.to.roadSelection,"manual");
-  assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
+  assert.match(ui.find(".od-rt-top").textContent,/안전 경로/);
   assert.equal(cctv.photos.getSelectedSiteId(),null);
   assert.deepEqual(cctv.calls.at(-1).features,ui.sources.get("od-route").data.features,
     "시설 접근선이나 전체 도로를 경로 CCTV 조회에 섞지 않는다");
@@ -877,7 +870,12 @@ test("원본 CCTV 목록은 역방향·도로 접근점 변경을 따르고 실�
   ui.mapClick([126.9204,35.1497]);
   assert.equal(cctv.calls.at(-1).ok,false);
   assert.deepEqual(routeCctvIds(ui),[]);
-  assert.equal(ui.find(".route-photos"),null);
+  const destinationPanel=ui.find(".route-photos");
+  assert.ok(destinationPanel,"경로 실패에도 도착지 CCTV 창을 다시 열 수 있다");
+  assert.equal(destinationPanel.querySelector("h3").textContent,"도착지 주변 CCTV");
+  assert.match(destinationPanel.querySelector('[data-act="route-grid"]').textContent,/한 화면/);
+  assert.equal(destinationPanel.querySelector("[data-cctv-site-id]"),null);
+  assert.equal(destinationPanel.querySelector('[data-act="route-frame"]'),null);
   assert.equal(cctv.coverage,null);
   ui.find('[data-act="reset-road"][data-role="to"]').click();
   assert.ok(routeCctvIds(ui).length);
@@ -886,31 +884,31 @@ test("원본 CCTV 목록은 역방향·도로 접근점 변경을 따르고 실�
   assert.deepEqual(cctv.calls.at(-1).features,[]);
   assert.equal(ui.find(".route-photos"),null);
   chooseShop(ui,"from");
-  assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
+  assert.match(ui.find(".od-rt-top").textContent,/안전 경로/);
   assert.deepEqual(routeCctvIds(ui),["safe-later","safe-first"]);
   ui.find('[data-act="reset"]').click();
   assert.equal(S.od.from,null); assert.equal(S.od.to,null);
   assert.equal(ui.find(".route-photos"),null);
   assert.equal(cctv.coverage,null);
   chooseStation(ui.find); chooseShop(ui);
-  assert.equal(ui.find('[data-route-policy="fast"]').getAttribute("aria-pressed"),"true");
-  assert.deepEqual(routeCctvIds(ui),["fast-first","fast-later"]);
+  assert.equal(ui.find("[data-route-policy]"),null);
+  assert.deepEqual(routeCctvIds(ui),["safe-first","safe-later"]);
 });
 
 test("원본 GIS에서 사진이 늦게 와도 검색 입력·결과·포커스·선택 경로·시야를 보존한다",async t=>{
   const cctv=routePhotosHarness(),ui=await setup(t,{routePhotos:cctv.factory});
   await routeChoiceFixture(); routeChoiceCctvs();
   chooseStation(ui.find); chooseShop(ui);
-  ui.find('[data-cctv-site-id="fast-first"]').click();
+  ui.find('[data-cctv-site-id="safe-first"]').click();
   const input=ui.input("from","커피"),drop=ui.find('.od-field.from .od-drop');
-  const row=drop.querySelector(".od-row"),summary=ui.find(".od-route"),policy=ui.find('[data-route-policy="fast"]');
+  const row=drop.querySelector(".od-row"),summary=ui.find(".od-route");
   assert.ok(row); assert.equal(drop.classList.contains("show"),true);
   const calls=cctv.calls.length,frames=ui.frames.length;
   const source=structuredClone(ui.sources.get("od-route").data),places=structuredClone({from:S.od.from,to:S.od.to});
-  cctv.photos.publish({status:"ready",groups:[{siteId:"fast-first",label:"합성 CCTV",photos:[{url:"./late.jpg"}]}],
-    roadLinks:new Map([["./late.jpg","short-yellow"]])});
-  assert.match(ui.find('[data-cctv-site-id="fast-first"]').textContent,/사진 1장/);
-  assert.equal(ui.find('[data-cctv-site-id="fast-first"]').getAttribute("aria-pressed"),"true");
+  cctv.photos.publish({status:"ready",groups:[{siteId:"safe-first",label:"합성 CCTV",photos:[{url:"./late.jpg"}]}],
+    roadLinks:new Map([["./late.jpg","long-green"]])});
+  assert.match(ui.find('[data-cctv-site-id="safe-first"]').textContent,/사진 1장/);
+  assert.equal(ui.find('[data-cctv-site-id="safe-first"]').getAttribute("aria-pressed"),"true");
   assert.equal(ui.find('.od-in[data-role="from"]'),input);
   assert.equal(input.value,"커피");
   assert.equal(ui.w.document.activeElement,input);
@@ -918,13 +916,13 @@ test("원본 GIS에서 사진이 늦게 와도 검색 입력·결과·포커스�
   assert.equal(drop.querySelector(".od-row"),row);
   assert.equal(drop.classList.contains("show"),true);
   assert.equal(ui.find(".od-route"),summary);
-  assert.equal(ui.find('[data-route-policy="fast"]'),policy);
+  assert.equal(ui.find("[data-route-policy]"),null);
   assert.deepEqual(ui.sources.get("od-route").data,source);
   assert.deepEqual({from:S.od.from,to:S.od.to},places);
   assert.equal(cctv.calls.length,calls,"늦은 사진은 경로 재계산이나 setRoute를 일으키지 않는다");
   assert.equal(ui.frames.length,frames);
-  cctv.photos.select("fast-later");
-  assert.equal(ui.find('[data-cctv-site-id="fast-later"]').getAttribute("aria-pressed"),"true");
+  cctv.photos.select("safe-later");
+  assert.equal(ui.find('[data-cctv-site-id="safe-later"]').getAttribute("aria-pressed"),"true");
   assert.equal(ui.w.document.activeElement,input);
   assert.equal(cctv.calls.length,calls);
   assert.equal(ui.frames.length,frames);
@@ -934,7 +932,7 @@ test("원본 지도 종료는 CCTV 구독·강조를 정리하고 늦은 사진 
   const cctv=routePhotosHarness(),ui=await setup(t,{routePhotos:cctv.factory});
   await routeChoiceFixture(); routeChoiceCctvs();
   chooseStation(ui.find); chooseShop(ui);
-  ui.find('[data-cctv-site-id="fast-first"]').click();
+  ui.find('[data-cctv-site-id="safe-first"]').click();
   assert.equal(cctv.listeners.size,1); assert.equal(cctv.selectionListeners.size,1);
   const queued=[...cctv.listeners][0];
   ui.remove();
@@ -945,7 +943,7 @@ test("원본 지도 종료는 CCTV 구독·강조를 정리하고 늦은 사진 
   const html=ui.find("#od").innerHTML,calls=cctv.calls.length,frames=ui.frames.length;
   cctv.photos.publish({status:"ready",groups:[],roadLinks:new Map()});
   queued();
-  cctv.photos.select("fast-later");
+  cctv.photos.select("safe-later");
   ui.remove();
   assert.equal(ui.find("#od").innerHTML,html);
   assert.equal(cctv.calls.length,calls);
@@ -953,13 +951,13 @@ test("원본 지도 종료는 CCTV 구독·강조를 정리하고 늦은 사진 
   assert.equal(cctv.destroys,1);
 });
 
-test("일반 GIS 안전 선택은 맞바꾸기·도로 수정·한쪽 재입력에도 유지되고 전체 비우기만 초기화한다", async t => {
+test("일반 GIS는 맞바꾸기·도로 수정·한쪽 재입력·전체 비우기 후 재입력에도 안전 경로를 표시한다", async t => {
   const ui = await setup(t);
   await routeChoiceFixture();
   chooseStation(ui.find); chooseShop(ui);
-  ui.find('[data-route-policy="safe"]').click();
   const assertSafe = () => {
-    assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
+    assert.match(ui.find(".od-rt-top").textContent,/안전 경로/);
+    assert.equal(ui.find("[data-route-policy]"),null);
     assert.equal(ui.find(".od-route-status"),null);
   };
   ui.find('[data-act="swap"]').click(); assertSafe();
@@ -974,38 +972,34 @@ test("일반 GIS 안전 선택은 맞바꾸기·도로 수정·한쪽 재입력�
   chooseShop(ui,"from"); assertSafe();
   ui.find('[data-act="reset"]').click();
   chooseStation(ui.find); chooseShop(ui);
-  assert.equal(ui.find('[data-route-policy="fast"]').getAttribute("aria-pressed"),"true");
+  assertSafe();
   assert.equal(ui.find(".od-route-status"),null,"카드 아래 안내 중 문구를 표시하지 않는다");
 });
 
-test("일반 GIS 두 후보가 같아도 선택을 유지하고 같은 경로임을 알린다", async t => {
+test("일반 GIS는 두 기준으로 찾은 길이 같아도 안전 경로 카드 하나만 표시한다", async t => {
   const ui = await setup(t);
   await roadFixture();
   chooseStation(ui.find); chooseShop(ui);
-  assert.match(ui.find(".od-route-same").textContent,/두 기준의 경로가 같습니다/);
-  const before = structuredClone(ui.sources.get("od-route").data);
-  ui.find('[data-route-policy="safe"]').click();
-  assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
-  assert.deepEqual(ui.sources.get("od-route").data,before);
+  assert.equal(ui.find(".od-route-same"),null);
+  assert.equal(ui.w.document.querySelectorAll(".od-route").length,1);
+  assert.equal(ui.find("[data-route-policy]"),null);
+  assert.match(ui.find(".od-rt-top").textContent,/안전 경로/);
+  assert.deepEqual(ui.sources.get("od-route").data.features.map(f=>f.properties.seg_uid),["a"]);
 });
 
-test("일반 GIS 직접 지정한 차단 도로는 후보 선택을 막고 이전 안내선을 지운다", async t => {
+test("일반 GIS 직접 지정한 차단 도로는 실패 사유를 보이고 이전 안내선을 지운다", async t => {
   const ui = await setup(t);
   await routeChoiceFixture();
   chooseStation(ui.find); chooseShop(ui);
-  ui.find('[data-route-policy="safe"]').click();
   ui.find('[data-act="pick-road"][data-role="to"]').click();
   ui.mapClick([126.9204,35.1497]);
-  for(const policy of ["fast","safe"]){
-    const button = ui.find(`[data-route-policy="${policy}"]`);
-    assert.equal(button.disabled,true);
-    assert.match(button.textContent,/통행 불가/);
-  }
+  assert.equal(ui.find("[data-route-policy]"),null);
+  assert.match(ui.find(".od-route.bad").textContent,/통행 불가/);
   assert.match(ui.find(".od-route.bad").textContent,/도로상 경로 없음/);
   assert.deepEqual(ui.sources.get("od-route").data.features,[]);
   ui.find('[data-act="reset-road"][data-role="to"]').click();
-  assert.equal(ui.find('[data-route-policy="safe"]').getAttribute("aria-pressed"),"true");
-  assert.equal(ui.find('[data-route-policy="safe"]').disabled,false);
+  assert.match(ui.find(".od-rt-top").textContent,/안전 경로/);
+  assert.equal(ui.find(".od-route.bad"),null);
   assert.deepEqual(ui.sources.get("od-route").data.features.map(f => f.properties.seg_uid),["long-green"]);
 });
 
@@ -1081,7 +1075,7 @@ test("도로 밖 119센터의 도로상 경로와 시설 접근 미확인을 분
   await roadFixture();
   chooseStation(ui.find);
   chooseShop(ui);
-  assert.match(ui.find(".od-rt-top b").textContent, /^도로상 경로 80 m$/);
+  assert.match(ui.find(".od-rt-top b").textContent, /^안전 경로 · 80 m$/);
   assert.equal(ui.find(".od-field.from .od-road-note"), null, "도로 지정 중이 아니면 설명 줄을 두지 않는다(DECISIONS §365)");
   assert.equal(ui.find('.od-field.from .od-road-choice'),null);
   assert.match(ui.find('[data-act="pick-road"][data-role="to"]').title, /도로 연결 후보 · 자동 · 검수도로/);
@@ -1093,7 +1087,7 @@ test("진입 제한 골목의 연결 입구까지 자동 경로를 표시하며 
   await entranceFixture();
   chooseStation(ui.find);
   chooseShop(ui);
-  assert.equal(ui.find(".od-rt-top b").textContent, "골목 입구까지 경로 50 m");
+  assert.equal(ui.find(".od-rt-top b").textContent, "골목 입구까지 안전 경로 · 50 m");
   assert.match(ui.find('[data-act="pick-road"][data-role="to"]').title, /연결된 골목 입구 · 자동 · 검수대로/);
   assert.equal(ui.find('[data-act="pick-road"][data-role="to"]').textContent, "도착 도로 수정");
   assert.equal(S.od.to.name, "동명펍");
@@ -1120,7 +1114,7 @@ test("직접 고른 차단 도로는 자동 입구로 바꾸지 않으며 자동
   assert.deepEqual(S.od.to.c, [126.92, 35.15]);
   ui.find('[data-act="reset-road"][data-role="to"]').click();
   assert.equal(S.od.to.roadC, undefined);
-  assert.equal(ui.find(".od-rt-top b").textContent, "골목 입구까지 경로 50 m");
+  assert.equal(ui.find(".od-rt-top b").textContent, "골목 입구까지 안전 경로 · 50 m");
   assert.match(ui.find('[data-act="pick-road"][data-role="to"]').title, /연결된 골목 입구 · 자동/);
 });
 
@@ -1133,7 +1127,7 @@ test("입구 후보를 자동 선택한 장소를 맞바꿔도 시설과 경로�
   ui.find('[data-act="swap"]').click();
   assert.deepEqual(S.od.from, destination);
   assert.deepEqual(S.od.to, origin);
-  assert.equal(ui.find(".od-rt-top b").textContent, "골목 입구부터 경로 50 m");
+  assert.equal(ui.find(".od-rt-top b").textContent, "골목 입구부터 안전 경로 · 50 m");
   assert.equal(ui.find('.od-field.from .od-road-choice'),null);
   assert.ok(ui.find('[data-act="pick-road"][data-role="to"]'));
 });

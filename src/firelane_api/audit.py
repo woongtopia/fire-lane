@@ -45,6 +45,7 @@ FIELDS = (
     "weighted_cost",
     "contains_unconfirmed",
     "retry_count",
+    "count",
     "comparison",  # 사진 분석의 기준 사진 비교 결과 코드(frame_change)
 )
 

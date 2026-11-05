@@ -82,7 +82,7 @@ gh workflow run ec2-dev.yml --ref dev --repo woongtopia/fire-lane
 
 2026-10-30 변경 후 복원 대조에서는 `real`·`simulation`의 `ck_scenario_counts`·`ck_capture_request_destination` 네 CHECK가 괄호 묶음만 다르게 출력돼 원시 불일치 8건이 발생했다. 실패 기록을 보존하고 해당 네 원문 쌍만 고정해 경계값 404개·SQL 삼값 논리 81개에서 차이 0, 그 밖의 snapshot 차이 0을 별도로 확인했다. 이 사례의 수동 동등성 확인이며 복원 비교기·스키마 보호 조건을 완화하거나 다른 불일치를 허용한 것은 아니다.
 
-2026-11-03 복원 비교 보완은 DECISIONS §403와 [DB 백업 안내](../api/README.md#db-백업과-격리-복원-확인)를 따른다. 새 백업의 PostgreSQL 보조 비교값으로 확인한 CHECK 표현 차이만 구분하며, 위 마이그레이션 지문 보호 조건은 유지한다. `schema_changed_manual_backup_migration_required`는 백업·복원 실행 결과가 아니라 서비스 교체 전 중단 사유다. 같은 배포만 재실행하지 말고 실제 DB revision과 준비한 기준 릴리스를 함께 확인한다.
+2026-11-03 복원 비교 보완은 DECISIONS §408와 [DB 백업 안내](../api/README.md#db-백업과-격리-복원-확인)를 따른다. 새 백업의 PostgreSQL 보조 비교값으로 확인한 CHECK 표현 차이만 구분하며, 위 마이그레이션 지문 보호 조건은 유지한다. `schema_changed_manual_backup_migration_required`는 백업·복원 실행 결과가 아니라 서비스 교체 전 중단 사유다. 같은 배포만 재실행하지 말고 실제 DB revision과 준비한 기준 릴리스를 함께 확인한다.
 
 팀 로그인 전환을 포함한 릴리스를 올릴 때는 기존 사용자 토큰과 로그인 ID의 대응·비밀번호 전달 준비도 먼저 확인한다. 구 API가 모르는 로그인 필드를 운영 토큰 파일에 미리 추가하지 않는다. 원본을 보존한 별도 후보 파일에서 준비하고 최신 API·edge 전환과 함께 적용하며, 되돌릴 때도 구 API와 구 토큰 설정을 함께 복구한다. 기존 공유 Basic 계정을 임의의 개인 권한에 연결하지 않는다. 이 순서는 운영 권고이며 자동 배포가 계정 준비를 대신하지 않는다.
 

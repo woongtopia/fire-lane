@@ -11,6 +11,8 @@ const {S} = await import("../web/js/state.js");
 const {widthEdgePolicy,evaluateWidthOverview} = await import("../web/js/road-assessment/width-policy.js");
 const {demoPassLine} = await import("../web/js/road-assessment/width-policy.js");
 const {createRoadWidths,photoWidthObservations} = await import("../web/js/demo/road-widths.js");
+const {createSharedPhotoWidths} = await import("../web/js/demo/shared-photo-widths.js");
+const {ANALYSIS_DEFAULTS} = await import("../web/js/api-client.js");
 const routing = await import("../web/js/ui/route.js");
 const vehicleWidth = 2.5, required = demoPassLine(vehicleWidth);
 const sourceHash = "a".repeat(64);
@@ -362,6 +364,41 @@ test("실제 경로 계산은 AI 폭 부족 직선을 우회하며 거리 기준
   assert.equal(result.vehicle.costFromLedger,false);
   assert.deepEqual({features,costs},before);
   assert.deepEqual(routing.computeRouteComparison(from,to).vehicle.features.map(f=>f.properties.seg_uid),["direct"]);
+});
+
+test("#401 공통 서버 미관측 도로도 좁은 도면 구간을 우회하고 유효한 현재 AI 폭이 생기면 그 근거를 우선한다",async t=>{
+  const {features,costs,from,to}=graphFixture();
+  features[0].properties.width_min_m=2.7;
+  const before=structuredClone(features);
+  const profile={id:ANALYSIS_DEFAULTS.vehicleProfileId,name:"합성 시험 차량",input_width_m:vehicleWidth};
+  const missing=roadId=>({road_segment_id:roadId,vehicle_profile_id:profile.id,version:0,
+    observation_state:"missing",analysis_result_id:null,ai_color:null,raw_free_width_m:null,free_width_m:null});
+  let records=[missing("direct"),missing("detour")];
+  const store=createSharedPhotoWidths({base:{...photoStore(),start:async()=>{},stop(){}},
+    request:async path=>path==="/catalog" ? {dataset_id:"real",vehicle_profiles:[profile]}
+      : {items:records,next_cursor:null},schedule:()=>1,cancel(){}});
+  t.after(()=>store.stop());await store.start();
+  S.map=simpleMap().map;routing.initRoute(costs);
+  const evaluate=()=>routing.computeRouteChoices(from,to,{edgePolicy:widthEdgePolicy(vehicleWidth,{
+    photoStore:store,vehicleProfileId:profile.id,sharedWidthComparison:true})}).safe;
+  const initial=evaluate();
+  assert.equal(initial.ok,true,initial.reason);
+  assert.deepEqual(initial.features.map(feature=>feature.properties.seg_uid),["detour"],
+    "미관측을 모두 회색으로 만들면 짧지만 도면 폭이 부족한 direct를 잘못 추천한다");
+  assert.equal(initial.features[0].properties.demo_verdict,"clear");
+  assert.equal(initial.features[0].properties.demo_width_source,"gis");
+
+  records=[{...missing("direct"),version:1,observation_state:"current",analysis_result_id:"current-direct",
+    ai_color:"green",raw_free_width_m:5,free_width_m:4.7},missing("detour")];
+  await store.refreshShared();
+  const measured=evaluate();
+  assert.deepEqual(measured.features.map(feature=>feature.properties.seg_uid),["direct"]);
+  assert.equal(measured.features[0].properties.demo_width_source,"shared");
+  assert.equal(measured.features[0].properties.demo_analysis_result_id,"current-direct");
+  store.noteAnalysis({photo:{photoId:"failed-new-photo",roadId:"direct",version:1},analysis:{status:"failed"}});
+  assert.deepEqual(evaluate().features.map(feature=>feature.properties.seg_uid),["detour"],
+    "새 사진 실패를 기존 AI 성공이나 도면으로 덮지 않는다");
+  assert.deepEqual(features,before,"시험 중 원본 GIS 폭·색을 수정하지 않는다");
 });
 
 test("AI 연결 실패로 차량 경로를 산출하지 못해도 거리 기준 경로는 남는다",()=>{

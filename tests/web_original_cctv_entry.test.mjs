@@ -10,10 +10,13 @@ import {createCctvPhotoAccess} from "../web/js/ui/cctv-photo-access.js";
 import {sharedResultTarget} from "../web/js/ui/photo-evidence.js";
 import {createCapturePanel} from "../web/js/ui/capture-panel.js";
 import {createCaptureExample} from "../web/js/ui/capture-example.js";
+import {createPhotoReview} from "../web/js/demo/photo-review.js";
+import {createManualJudgments} from "../web/js/demo/manual-judgments.js";
+import {createCctvPhotoViewer} from "../web/js/ui/cctv-photos.js";
 
 const {JSDOM}=createRequire(import.meta.url)("jsdom");
 globalThis.CONFIG=vm.runInNewContext(readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
-const {widthEdgePolicy}=await import("../web/js/road-assessment/width-policy.js");
+const {widthEdgePolicy,widthOriginalText,widthPassabilityText}=await import("../web/js/road-assessment/width-policy.js");
 
 function captureHarness(){
   const calls={options:[],destinations:[],vehicles:0,connections:0,pauses:0,resumes:0,destroys:0,sources:[],ended:0,opened:[]};
@@ -42,6 +45,72 @@ function mainUiHarness(){
       setDispatchScope(center){calls.scopes.push(center ? [...center] : null);},
     }};
 }
+
+test("#401 기본 진입점의 simulation 사진 설명은 도면 비교·분석 대기·현재 AI의 출처와 판정을 함께 갱신한다",async t=>{
+  const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
+  const dom=new JSDOM('<!doctype html><body></body>',{url:"http://localhost:8000/index.html"});
+  const previousDocument=globalThis.document;globalThis.document=dom.window.document;
+  const vehicle={id:ANALYSIS_DEFAULTS.vehicleProfileId,name:"합성 시험 차량",input_width_m:2.5};
+  const feature={type:"Feature",geometry:{type:"LineString",coordinates:[[127,37],[127.001,37]]},
+    properties:{seg_uid:"r1",width_min_m:4,verdict:"clear",length_m:10}};
+  const photo={shared:true,dataset:"simulation",siteId:"camera-1",photoId:"photo-1",roadId:"r1",version:1,
+    url:"./synthetic-caption.jpg",label:"합성 검사용 사진"};
+  const groups=[{siteId:photo.siteId,label:"합성 CCTV",photos:[photo]}],road={status:"ready",roadId:"r1"};
+  let published={road_segment_id:"r1",vehicle_profile_id:vehicle.id,version:1,observation_state:"missing",
+    analysis_result_id:null,ai_color:null,raw_free_width_m:null,free_width_m:null};
+  const store=createSharedPhotoWidths({base:{get:()=>({}),subscribe:()=>()=>{},start(){},stop(){}},
+    schedule:()=>1,cancel(){},request:async path=>path==="/catalog"
+      ? {dataset_id:"simulation",vehicle_profiles:[vehicle]} : {items:[published],next_cursor:null}});
+  let review,viewer;
+  t.after(()=>{viewer?.destroy();review?.destroy();store.stop();dom.window.close();
+    if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;});
+  await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
+    ...mainUiHarness().globals,S:{DATA:{segRaw:[feature]},map:{on(){}}},CONFIG:{markers:[]},getCctvIconUrl:()=>"",
+    window:dom.window,document:dom.window.document,roadWidths:store,stopRoadWidthsOnPageHide(){},cctvPhotoAccess:{},
+    widthEdgePolicy,widthOriginalText,widthPassabilityText,
+    createPhotoReview(options){
+      review=createPhotoReview({...options,store:createManualJudgments({storage:dom.window.sessionStorage}),
+        pageUrl:()=>dom.window.location.href,fetchImpl:async()=>new Response(new Uint8Array([1,2,3])),
+        digest:async()=>"a".repeat(64)});
+      review.setPhotos(groups);review.setRoadLinks([{photo_url:photo.url,road_id:"r1"}]);
+      review.setVehicle({id:vehicle.id,label:vehicle.name,width:2.5,required:2.8});return review;
+    },
+    createCctvPhotoSupport(options){
+      viewer=createCctvPhotoViewer({groups,analysis:options.analysis,review:options.review,getPhotoRoad:()=>road});
+      viewer.init();
+      return {ready:Promise.resolve(),onMarkerClick(){},attachToMap(){},getCatalog:()=>({groups}),subscribeCatalog:()=>()=>{}};
+    },
+    startMap:async()=>{},initPanelResize(){},initPanelCollapse(){},createCapturePanel:captureHarness().create,
+  });
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));await settle();
+  assert.equal(viewer.open({spec:{id:"m-cctv"},properties:{cctv_site_id:photo.siteId}}),true);await settle();
+  const caption=dom.window.document.querySelector(".photo-evidence-caption");
+  assert.equal(caption.hidden,false);
+  assert.equal(caption.textContent,"도면 폭 비교 · 통행 가능");assert.equal(caption.dataset.verdict,"clear");
+  assert.equal(review.getState(photo,road).originalSource,"gis","main의 출처를 실제 review가 사진창까지 전달한다");
+  for(const status of ["queued","running","failed"]){
+    store.noteAnalysis({photo,analysis:{status}});await settle();
+    assert.equal(caption.textContent,"AI 폭 판정 · 미상",`${status}를 도면 통행 가능으로 표시하지 않는다`);
+    assert.equal(caption.dataset.verdict,"unknown");
+  }
+  const scope={contextId:"context-1",requestId:"capture-1",dataset:"simulation",vehicleProfileId:vehicle.id,
+    configId:ANALYSIS_DEFAULTS.configId};
+  store.setCaptureScope(scope);
+  store.setCaptureEvidence({...scope,version:1,entries:[{verified:true,photo,
+    item:{camera_id:photo.siteId,direction_id:"east",road_segment_id:"r1",client_run_id:"run-1",
+      analysis_status:"succeeded",photo_id:photo.photoId,analysis_photo_id:null,job_id:"job-1",analysis_result_id:"current-ai"},
+    analysis:{job_id:"job-1",photo_id:photo.photoId,status:"succeeded",result:{analysis_result_id:"current-ai",
+      publication_status:"published",road_segment_id:"r1",vehicle_profile_id:vehicle.id,config_id:scope.configId}},
+  }]});await settle();
+  assert.equal(caption.textContent,"AI 폭 판정 · 미상","게시 결과가 확인되기 전에는 성공한 작업만으로 색을 복원하지 않는다");
+  published={...published,version:2,observation_state:"current",analysis_result_id:"current-ai",ai_color:"red",
+    raw_free_width_m:2.6,free_width_m:2.3};
+  await store.refreshShared();await settle();
+  assert.equal(caption.textContent,"AI 폭 판정 · 통행 불가");assert.equal(caption.dataset.verdict,"blocked");
+  assert.equal(review.getState(photo,road).originalSource,"shared");
+  assert.equal(dom.window.document.querySelector(".photo-evidence-caption"),caption,"같은 열린 사진창을 구독 알림으로 갱신한다");
+  assert.equal(feature.properties.width_min_m,4);assert.equal(feature.properties.verdict,"clear","원본 도면 판정은 보존한다");
+});
 
 test("새로고침한 simulation 사진창은 도로색을 회색으로 유지하며 저장된 분석 근거를 찾는다",async t=>{
   const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
@@ -498,7 +567,9 @@ test("도착지를 비운 뒤 데이터셋을 바꾸면 이전 real 도로색과
   const roads=requests.slice(before).filter(call=>call.path.startsWith("/api/v1/roads/status"));
   assert.equal(roads.length,1);assert.equal(roads[0].headers["X-Dataset-Id"],"simulation");
   assert.equal(store.getPublishedResultId("r1"),"simulation-result","장소를 다시 지정하면 선택한 데이터셋의 새 근거를 읽는다");
-  assert.equal(verdict().demo_verdict,"unknown","simulation 전체 최신값을 촬영 회차의 도로색으로 쓰지 않는다");
+  assert.equal(verdict().demo_verdict,"clear","simulation 회차 밖에서도 확인된 도면 폭으로 비교한다");
+  assert.equal(verdict().demo_width_source,"gis","simulation 전체 최신 분석값을 도면 바탕과 구분한다");
+  assert.equal(verdict().demo_analysis_result_id,null);
 });
 
 test("진행 중 simulation 촬영에서 real로 전환하면 같은 장소의 도로 상태 조회와 주기 갱신을 재개한다",async t=>{

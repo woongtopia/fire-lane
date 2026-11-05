@@ -30,7 +30,7 @@ from firelane_api.photo_analysis_service import CONFIG_ID, DACUP_CONFIG_ID, Phot
 from firelane_api.reads import PostgresReadExecutor
 from firelane_api.storage import ObjectStorage
 from firelane_api.testing import MemoryObjectStore
-from tests.test_api_photo_analysis import CAMERA_ID, ROAD_ID, image_bytes, metadata
+from tests.test_api_photo_analysis import CAMERA_ID, PREVIEW, ROAD_ID, image_bytes, metadata
 
 pytest_plugins = ("tests.test_api_postgres",)
 
@@ -164,7 +164,7 @@ def api(pg, *, public_demo=False):
     storage = ObjectStorage(store=MemoryObjectStore(), connection_factory=factory,
                             max_bytes={"photo": 64 * 1024, "manifest": 64 * 1024},
                             privacy_verifier=lambda *_args: True)
-    analyze = lambda *_args, **_kwargs: WidthEstimate("estimated", 3.1, 0.5, "synthetic")  # noqa: E731
+    analyze = lambda *_args, **_kwargs: WidthEstimate("estimated", 3.1, 0.5, "synthetic", PREVIEW)  # noqa: E731
     return TestClient(create_app(
         token_registry=registry,
         public_demo=public_demo,
@@ -185,6 +185,26 @@ def create_body(**values):
 
 def create(client, key="round-1", **values):
     return client.post("/api/v1/capture-requests", headers=headers(key=key), json=create_body(**values))
+
+
+def test_retired_config_replays_accepted_response_but_cannot_create_round(pg, monkeypatch):
+    old = "cfg-segformer-b0-corridor-v1"
+    body = create_body(config_id=old)
+    with api(pg) as client:
+        with monkeypatch.context() as before:
+            before.setattr(capture_requests, "ACTIVE_CONFIG_IDS", (old,))
+            first = client.post("/api/v1/capture-requests", headers=headers(key="before-b2"), json=body)
+            assert first.status_code == 201, first.text
+        replay = client.post("/api/v1/capture-requests", headers=headers(key="before-b2"), json=body)
+        assert replay.status_code == 201 and replay.json() == first.json()
+        conflict = client.post("/api/v1/capture-requests", headers=headers(key="before-b2"),
+                               json=body | {"scenario_id": "changed"})
+        assert conflict.status_code == 409
+        # Finish the previous round so only the model policy rejects the new request.
+        with psycopg.connect(pg.admin_dsn) as admin:
+            admin.execute("UPDATE simulation.capture_request SET status='cancelled'")
+        new = client.post("/api/v1/capture-requests", headers=headers(key="after-b2"), json=body)
+        assert new.status_code == 422 and new.json()["error"]["code"] == "invalid_input"
 
 
 def put(client, request_id, body, *, token=SCENE3D, key=None):

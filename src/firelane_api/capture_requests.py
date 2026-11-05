@@ -21,6 +21,7 @@ from typing import Any
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from contracts.analysis_models import ACTIVE_CONFIG_IDS
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
 
@@ -98,7 +99,7 @@ def create(tx: ScopedTransaction, values: dict[str, Any]) -> dict[str, Any]:
                          (values["vehicle_profile_id"],)).fetchone()
     config = tx.execute(sql.SQL("SELECT 1 FROM {} WHERE id = %s").format(tx.table("analysis_config")),
                         (values["config_id"],)).fetchone()
-    if vehicle is None or config is None:
+    if vehicle is None or config is None or values["config_id"] not in ACTIVE_CONFIG_IDS:
         raise ApiError("invalid_input", "catalog에 등록된 차량과 분석 설정을 선택해 주세요.")
     request_id = f"capture-request-{uuid.uuid4().hex}"
     tx.execute(sql.SQL("""INSERT INTO {} (id, context_id, executor_tab_id, scenario_id,

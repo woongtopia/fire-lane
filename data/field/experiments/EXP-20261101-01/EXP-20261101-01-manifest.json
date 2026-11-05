@@ -1,0 +1,41 @@
+{
+  "dataset": "광주광역시 동명동 및 접근 회랑에서 측정된 정적 GIS 구간",
+  "commit": "581858cabde3def9c57db22a8e791f949ea87e36",
+  "crs": "EPSG:5186",
+  "dependencies": {
+    "geopandas": "1.1.4",
+    "shapely": "2.1.2",
+    "numpy": "2.5.1",
+    "pandas": "3.0.5",
+    "pyogrio": "0.13.0"
+  },
+  "sha256": {
+    "data/processed/segments_5186.gpkg": "89325baa11323a816ca2082097594db706ff1b35fd04b574dc1b5fc228361595",
+    "data/processed/boundary_emd_5186.gpkg": "4f84ea66874f91c4f7866ea89b90ff974706993eb01ca4dcf9a0e7db99a6c88f",
+    "data/processed/road_link_5186.gpkg": "f4c595a43433f7aa84f4c18be68f97f7aa2e0bd0661634a21e38119754983300",
+    "data/processed/ngii1k_center_5186.gpkg": "d94e6d8c675a7bbb16bea2a476167e720e761b0f186b9416dccbd686bd382409",
+    "data/processed/ngii1k_5186.gpkg": "f8705a9f36294d1780f3531d507276f94ab5ee8ac60774eb33c43699cf43a7f3",
+    "data/processed/ngii_road_5186.gpkg": "a456d0cfd17e1ea763ff299300550a3683c8ccd76bf34db29ab95592afd9e137",
+    "data/processed/road_rw_5186.gpkg": "c4ecdb5578a696cd80be7162b4af796da870978ed3cee7e41b949192f3f3714f",
+    "data/processed/building_5186.gpkg": "e076cff910c895282ea8f394316801b5cfd335a75bd3ab19c6b1c3c7611fcf23",
+    "data/processed/ngii1k_walk_5186.gpkg": "939dfe2e68d07bc000e3b41427e1bf364d3079c987e3148847e5e3e45916000e",
+    "data/processed/ngii1k_xsec_5186.gpkg": "7d6272f2ca26257def008bb475b1a9f77df5866f12d4e9f97197f0cd8caba1e9",
+    "data/processed/corridor_5186.gpkg": "0036ff730209c5fe8733c367a7c8ec63eccf4fccb8a91f33456fe46afcf64875",
+    "data/processed/cctv_5186.gpkg": "d05ede488ed42814a75b32958ff295f7b4c60a60685b392aee19d89abc46865d",
+    "data/processed/fire_station.geojson": "89aa704bb93fbe541c890478d394e5ea8eab5fccb78d74b70e2b3b9eaf44ca44",
+    "sources.yaml": "ab0d927a4574e5d3690df9a26effe78078a4c31025e76ca349bb640983421e30",
+    "tools/width_surface_review.py": "71a3a458ebc0abde5aba6f541ac3b3364afb8576592dfa8f5d8e9ecace734d28",
+    "src/firelane/segments.py": "47cc42ff87565e2ad70a6d65e7a746176a4df0df817fc8c5be2e21a865f901f0",
+    "src/firelane/seg/width.py": "8219eedc23c23e7c10ed669170dce2b4f8abc05e4a78d19e940d622637987dc6",
+    "src/firelane/seg/params.py": "70f0a10d09bf4160dc8ad349a7f849ce7adc949d8b99875647460a6b87f1bfc3",
+    "src/firelane/seg/geom.py": "5627ebc5dbd4ed73f33f5aaa404c735825da10329255e37fc93ba2cae7f54b25",
+    "src/firelane/seg/graph.py": "838dd0176cb9e3f049699e891ae4c8da086f0c4d7d5f5bfbc7cc202432560c9a",
+    "src/firelane/seg/scope.py": "e3a868f0fd0b6806969675abd44cae4aacd3dfe4b720d03f8f4b64ce6ca6000d",
+    "src/firelane/seg/cctv.py": "5177951d9fc6170dbf5021f95b3584bd8c382cd5ae99d1dcfd6ec7fc460d22e7",
+    "src/firelane/seg/vehicle.py": "5585500ce552d83181e303b01e8b5d49ac18844cf62423cfcae2bf1412c85eee",
+    "src/firelane/seg/centerline_correction.py": "7ea1299694bd44dc69456fa6cf7f36f25dc3bd993bda12ae07b1f1698ae35fa8",
+    "src/firelane/seg/centerline_addition.py": "e7c6e065c841cab939bee7611186dfe0198319d3fd0c572dfc7a7e5d8c3884ee",
+    "data/processed/segments.geojson": "8af69c13874f241a5799b13e84672431e5b61b972671702269c472ca1368ca1e",
+    "web/data/segments.geojson": "1d4c0a7b61261b76f0339f082cbd758811c76da09d50aa6429445a69375a43e3"
+  }
+}

@@ -60,8 +60,8 @@ GENERATED = ("data/processed/", "data/golden/", "data/baseline/", "web/data/")
 PRESERVED_BYTES = {
     "infra/ec2-ai-test/bootstrap.sh": "606d64a25d98071c61e21440a346bd40d7cf67bed017b8875c109c7c09c8f433",
     "scene3d/data/building_ledger.csv": "8c8ab97ba1779c019bf2ae2d496874debf4ddf966002477686eaebcbe05e8323",
-    "scene3d/gis/generated/site.json": "68caf0d434cc689e4fc17acd118a2214562994e276569ad884ddafc348fe28fd",
-    "scene3d/cctv/generated/cameras.json": "1fd5cb7d40ffacd015a9f49a86c0077f6b69d62ff1d63c7ab57ed8c549b375d2",
+    "scene3d/gis/generated/site.json": "5895d4ed9ebb672b59b5daf830bae13025daf9cfeb572620bcde99dde371202b",
+    "scene3d/cctv/generated/cameras.json": "0c868343a64c6079ea42b54d365167d9881ebc7a105bb253cad1979c8e1a9512",
     "scene3d/vehicles/generated/model-info.json": "b0ec79e41a29c86825e95a3cc3f82052461e106edee8efab5222b053e1d185dc",
     "scene3d/vehicles/generated/sportage-2020.glb": "92ed86f01e4085fac7b764f9412fbc2eab44a54ad04dcbe4103396dd3d991fa5",
 }

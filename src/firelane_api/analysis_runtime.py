@@ -17,26 +17,43 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from contracts.analysis_models import is_b2_preview
 
-def _resolve_tools_dir() -> Path:
+# Local Python dependencies imported by the ordinary SegFormer pipeline.
+_WORKER_MODULES = ("segment_photo", "dacup_photo", "road_width_service", "photo_api_proxy",
+                   "prepare_scene3d", "scene3d_capture", "serve")
+
+
+def workers_available(tools_dir: Path) -> bool:
+    try:
+        _load_pipeline(tools_dir)
+    except AnalysisRuntimeError:
+        return False
+    return True
+
+
+def _worker_files_available(tools_dir: Path) -> bool:
+    for name in _WORKER_MODULES:
+        expected = tools_dir / f"{name}.py"
+        loaded = sys.modules.get(name)
+        if not expected.is_file() or (loaded and Path(loaded.__file__).resolve() != expected):
+            return False
+    return (tools_dir / "estimate_photo_width.mjs").is_file()
+
+
+def resolve_tools_dir(health_check: str | Path | None = None) -> Path:
     """Find sibling workers in both the editable tree and the installed AI image."""
-    candidates = []
-    health_check = os.environ.get("FIRELANE_MODEL_HEALTH_CHECK")
+    if health_check is None:
+        health_check = os.environ.get("FIRELANE_MODEL_HEALTH_CHECK")
     if health_check:
-        configured = Path(health_check)
-        if configured.is_absolute():
-            candidates.append(configured.parent)
-    candidates.extend((Path(__file__).resolve().parents[2] / "tools", Path.cwd() / "tools"))
-    required = ("serve.py", "segment_photo.py", "road_width_service.py",
-                "estimate_photo_width.mjs")
+        return Path(health_check).resolve().parent
+    candidates = (Path(__file__).resolve().parents[2] / "tools", Path.cwd() / "tools")
     for candidate in candidates:
-        if all((candidate / name).is_file() for name in required):
+        if (candidate / "estimate_photo_width.mjs").is_file():
             return candidate.resolve()
     return candidates[0]
 
 
-TOOLS_DIR = _resolve_tools_dir()
-WIDTH_TOOL = TOOLS_DIR / "estimate_photo_width.mjs"
 SEGMENTATION_TIMEOUT_SECONDS = 75
 WIDTH_TIMEOUT_SECONDS = 20
 
@@ -63,19 +80,26 @@ class AnalysisRuntimeError(RuntimeError):
         self.reason_code = reason_code
 
 
-def _load_pipeline():
+def _prefer_worker_directory(tools_dir: Path) -> None:
+    path = str(tools_dir)
+    if sys.path[:1] != [path]:
+        sys.path[:] = [path, *(item for item in sys.path if item != path)]
+
+
+def _load_pipeline(tools_dir: Path | None = None):
     """Load tools lazily so the ordinary API image remains importable."""
-    if not WIDTH_TOOL.is_file():
+    tools_dir = tools_dir or resolve_tools_dir()
+    if not _worker_files_available(tools_dir):
         raise AnalysisRuntimeError("dependency_unavailable")
-    tools_path = str(TOOLS_DIR)
-    if tools_path not in sys.path:
-        sys.path.insert(0, tools_path)
+    _prefer_worker_directory(tools_dir)
     try:
         segment_photo = importlib.import_module("segment_photo")
         road_width_service = importlib.import_module("road_width_service")
         serve = importlib.import_module("serve")
     except Exception:
         raise AnalysisRuntimeError("dependency_unavailable") from None
+    if not _worker_files_available(tools_dir):
+        raise AnalysisRuntimeError("dependency_unavailable")
     return segment_photo, road_width_service, serve
 
 
@@ -88,7 +112,7 @@ def _dacup_ready(dacup_photo) -> bool:
 
 def analyze_photo(
     data: bytes, reference_width_m: float | None, *, model_dir: Path | None = None,
-    with_obstacles: bool = False,
+    with_obstacles: bool = False, tools_dir: Path | None = None,
 ) -> WidthEstimate:
     """Return an estimated ROI width or a genuine width-unavailable result.
 
@@ -99,7 +123,8 @@ def analyze_photo(
     DaCUP adapter and hands its mask to the same width tool, as the local demo does.
     A missing DaCUP runtime is dependency_unavailable; it never falls back to SegFormer only.
     """
-    segment_photo, road_width_service, serve = _load_pipeline()
+    tools_dir = tools_dir or resolve_tools_dir()
+    segment_photo, road_width_service, serve = _load_pipeline(tools_dir)
     if not isinstance(data, bytes) or not 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES:
         raise AnalysisRuntimeError("internal_error")
     if reference_width_m is not None and not road_width_service.positive_number(reference_width_m):
@@ -120,6 +145,8 @@ def analyze_photo(
                 preview = service.analyze(data, timeout=SEGMENTATION_TIMEOUT_SECONDS)
             else:
                 preview = service.analyze(data)
+            if not is_b2_preview(preview):
+                raise AnalysisRuntimeError("dependency_unavailable")
             if preview.get("source", {}).get("sha256") != hashlib.sha256(data).hexdigest():
                 raise AnalysisRuntimeError("internal_error")
             payload = {"preview": preview, "reference_width_m": reference_width_m}
@@ -127,7 +154,7 @@ def analyze_photo(
                 payload["obstacles"] = dacup_photo.analyze(data, preview, serve.run_worker)
             request = json.dumps(payload, ensure_ascii=True, allow_nan=False).encode("utf-8")
             code, encoded = serve.run_worker(
-                [os.environ.get("FIRE_LANE_NODE", "node"), str(WIDTH_TOOL)],
+                [os.environ.get("FIRE_LANE_NODE", "node"), str(tools_dir / "estimate_photo_width.mjs")],
                 request, timeout=WIDTH_TIMEOUT_SECONDS, max_output=65536,
             )
             if code:
@@ -159,17 +186,18 @@ def analyze_photo(
                 raise AnalysisRuntimeError("dependency_unavailable") from None
 
 
-def compare_frames(reference: bytes, current: bytes) -> dict[str, str]:
+def compare_frames(reference: bytes, current: bytes, *, tools_dir: Path | None = None) -> dict[str, str]:
     """Compare a camera's last successful photo with the new one (tools/frame_change.py).
 
     Returns only the action ("reuse" or "measure") and a fixed code. Anything that
     cannot be compared is measured again; it is never treated as "unchanged".
     """
-    tools_path = str(TOOLS_DIR)
-    if tools_path not in sys.path:
-        sys.path.insert(0, tools_path)
+    tools_dir = tools_dir or resolve_tools_dir()
+    _prefer_worker_directory(tools_dir)
     try:
         frame_change = importlib.import_module("frame_change")
+        if Path(frame_change.__file__).resolve() != tools_dir / "frame_change.py":
+            return {"action": "measure", "code": "comparison_unavailable"}
     except Exception:
         return {"action": "measure", "code": "comparison_unavailable"}
     try:

@@ -85,7 +85,7 @@ async function drawEvidence(bytes,d,blocked,o,mode){
       }
       oc.putImageData(pixels,0,0); ctx.drawImage(overlay,0,0);
       const present=CITYSCAPES_CLASSES.filter(c=>d.counts[c.id]>0);
-      caption=mode==="segformer" ? "SegFormer B0 의미분류 · 원본 위 51% 색상 표시. 범례: 보라=차도, 분홍=보도, 파랑=차량, 회색=건물·벽. 분류: "+present.map(c=>c.label).join("·")
+      caption=mode==="segformer" ? `SegFormer ${d.model.id.includes("-b2-") ? "B2" : "B0"} 의미분류 · 원본 위 51% 색상 표시. 범례: 보라=차도, 분홍=보도, 파랑=차량, 회색=건물·벽. 분류: `+present.map(c=>c.label).join("·")
         : "DaCUP · 빨강=장애물 의심 영역(score > 0.5). 해당 픽셀은 통로에서 제외합니다. 타이어·차종 분류가 아닙니다.";
     } else if(mode==="measurement"){
       if(o.status!=="estimated") caption=`미산출: ${o.reason} · 측정선을 만들지 않았습니다.`;

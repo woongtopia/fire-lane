@@ -186,7 +186,7 @@ def model_directory(explicit: Path | None = None) -> Path:
     if configured:
         return Path(configured).expanduser().resolve()
     local_data = Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local" / "share"))
-    return local_data / "FireLane" / "models" / "segformer-b0-cityscapes"
+    return local_data / "FireLane" / "models" / "segformer-b2-cityscapes"
 
 
 def worker_python() -> list[str]:

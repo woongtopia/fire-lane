@@ -202,7 +202,7 @@ test("expectations and connection IDs remain explicit, with only the agreed scen
 
 test("temporary server profile width mismatch stays in manifest and does not alter scene dimensions", () => {
   assert.deepEqual(ANALYSIS_TRIAL_DEFAULTS, {
-    configId: "cfg-segformer-b0-corridor-v1", vehicleProfileId: "vehicle-midsize-pumper-team-v1",
+    configId: "cfg-segformer-b2-corridor-v1", vehicleProfileId: "vehicle-midsize-pumper-team-v1",
     decisionWidthM: 2.5, sceneModelWidthM: 2.31,
   });
   assert.ok(Object.isFrozen(ANALYSIS_TRIAL_DEFAULTS));

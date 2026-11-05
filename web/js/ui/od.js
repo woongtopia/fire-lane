@@ -75,7 +75,7 @@ let SEL = -1;           // 목록에서 키보드로 고른 줄
 let OPEN = null;        // 목록을 펼친 칸
 let ROUTE = null;       // ui/route.js 가 낸 마지막 요약
 let ROUTE_CHOICES = null; // 일반 GIS의 빠른·안전 후보. 판정·계산은 route.js가 담당한다.
-let ROUTE_POLICY = "fast";
+const ROUTE_POLICY = "safe";
 let ROUTE_REVIEW = null; // 현재 선택 경로의 노랑 구간 CCTV 사진 모아보기·판단 창. 경로 계산과 분리한다.
 let ROUTE_PHOTOS = null; // 기본 GIS의 현재 선택 경로 CCTV 조회. 경로 계산과 분리한다.
 let ROUTE_OPTIONS = () => ({}); // 현재 차량·사진·유효 판단의 평가 함수.
@@ -205,48 +205,24 @@ function fieldHTML(key){
      화면에서 뺐다. 접근선·제외 거리의 계산(ROUTE.access)과 지도 표시는 그대로이며
      설명 본문은 web/README.md 의 경로 절을 본다. */
 
-const ROUTE_LABEL = { fast:"빠른 경로", safe:"안전 경로" };
 const routeColorStyle = policy => {
   const { color, ink } = CONFIG.routeChoice[policy];
   return `--route-accent:${color};--route-ink:${ink}`;
 };
 
-function routeChoicesHTML(){
-  if(!ROUTE_CHOICES) return "";
-  return `<div class="od-route-options" role="group" aria-label="경로 선택">
-      ${Object.entries(ROUTE_LABEL).map(([policy, label]) => {
-        const result = ROUTE_CHOICES[policy];
-        const selected = ROUTE_POLICY === policy;
-        const clearPercent = result?.ok && result.meters > 0
-          ? `${Math.round(100 * result.verdictMeters.clear / result.meters)}%` : "—";
-        return `<button type="button" class="od-route-option" data-act="route-policy"
-            data-route-policy="${policy}" style="${routeColorStyle(policy)}" aria-pressed="${selected}"${result?.ok ? "" : " disabled"}>
-          <span class="od-option-title">${label}<i class="od-option-radio" aria-hidden="true"></i></span>
-          ${result?.ok ? `<strong>${metersText(result.meters)}</strong>
-            <span class="od-option-metric">초록길 ${clearPercent}</span>
-            <span class="od-option-metric">노랑·회색 ${metersText(result.nonClearMeters)}</span>`
-            : `<span class="od-option-unavailable">${esc(result?.reason || "경로를 계산할 수 없습니다.")}</span>`}
-          <span class="od-option-hint">${result?.ok ? selected ? "선택됨" : "선택해 안내 전환" : "선택 불가"}</span>
-        </button>`;
-      }).join("")}
-    </div>
-    ${ROUTE_CHOICES.sameRoute ? `<div class="od-route-same">두 기준의 경로가 같습니다.</div>` : ""}`;
-}
-
 function routeHTML(){
   if(!(OD.from && OD.to)) return "";
   if(!ROUTE) return "";
   if(!ROUTE.ok)
-    return `${routeChoicesHTML()}<div class="od-route bad">
+    return `<div class="od-route bad">
         <b>도로상 경로 없음</b><span>${esc(ROUTE.reason)}</span></div>`;
 
   const entrances = ROUTE.access?.filter(a => a.selection === "entrance") || [];
-  const title = entrances.some(a => a.role === "to") ? "골목 입구까지 경로"
-    : entrances.length ? "골목 입구부터 경로" : "도로상 경로";
+  const title = entrances.some(a => a.role === "to") ? "골목 입구까지 안전 경로"
+    : entrances.length ? "골목 입구부터 안전 경로" : "안전 경로";
   return `
-    ${routeChoicesHTML()}
     <div class="od-route${ROUTE_CHOICES ? " od-route-choice-summary" : ""}"${ROUTE_CHOICES ? ` style="${routeColorStyle(ROUTE_POLICY)}"` : ""}>
-      <div class="od-rt-top"><b>${title} ${metersText(ROUTE.meters)}</b>
+      <div class="od-rt-top"><b>${title} · ${metersText(ROUTE.meters)}</b>
         <span>${ROUTE.segCount}구간</span></div>
     </div>`;
 }
@@ -413,24 +389,23 @@ function recompute(){
 }
 
 function syncRoutePhotos(){
-  // 두 번째 키는 출발·도착만이다. 경로 CCTV 격자 창은 이 키가 바뀔 때(새 신고)만 자동으로 열린다.
-  ROUTE_PHOTOS?.setRoute(ROUTE,JSON.stringify([OD.from,OD.to,ROUTE_POLICY]),{endpointsKey:JSON.stringify([OD.from,OD.to])});
-  // 빠른·안전 전환은 같은 출발·도착이므로 판단한 구간 카드를 유지한 채 상태만 갱신한다.
-  ROUTE_REVIEW?.setRoute(ROUTE,JSON.stringify([OD.from,OD.to]));
+  // 출발·도착이 바뀌면 새 목록을 만들고, 선택한 도착지 좌표를 전달한다.
+  ROUTE_PHOTOS?.setRoute(
+    ROUTE,
+    JSON.stringify([OD.from,OD.to,ROUTE_POLICY]),
+    {
+      endpointsKey:JSON.stringify([OD.from,OD.to]),
+      destination:OD.from && OD.to ? OD.to.c : null,
+    }
+  );
+
+  // 빠른·안전 전환은 같은 출발·도착이므로 판단한 구간 카드를 유지한다.
+  ROUTE_REVIEW?.setRoute(
+    ROUTE,
+    JSON.stringify([OD.from,OD.to])
+  );
 }
 
-function selectRoute(policy){
-  const result = ROUTE_CHOICES?.[policy];
-  if(!result?.ok || !Object.hasOwn(ROUTE_LABEL, policy)) return;
-  ROUTE_POLICY = policy;
-  ROUTE = result;
-  endPick(); closeDrop();
-  showRoute(ROUTE);
-  syncRoutePhotos();
-  render(); frameBoth();
-  // 패널을 다시 그려도 키보드 사용자가 선택 버튼에서 계속 전환할 수 있다.
-  HOST.querySelector(`[data-route-policy="${policy}"]`)?.focus({preventScroll:true});
-}
 
 function endPick(){
   OD.picking = null;
@@ -503,7 +478,7 @@ function swap(){
 }
 
 function reset(){
-  OD.from = OD.to = null; OD.incidentAt = null; OD.incidentManual = false; ROUTE = null; ROUTE_CHOICES = null; ROUTE_POLICY = "fast";
+  OD.from = OD.to = null; OD.incidentAt = null; OD.incidentManual = false; ROUTE = null; ROUTE_CHOICES = null;
   refreshClock();
   endPick(); closeDrop(); redraw(); clearRoute(); syncRoutePhotos(); render();
   notifyEndpoints();
@@ -586,7 +561,6 @@ function bindPanel(){
       case "clear": return setPoint(key, null);
       case "swap" : return swap();
       case "reset": return reset();
-      case "route-policy": return selectRoute(el.dataset.routePolicy);
       case "route-frame": return frameBoth({overview:true});
     }
   });

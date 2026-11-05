@@ -21,11 +21,17 @@ import socket
 import sys
 import urllib.error
 import urllib.request
+from functools import partial
 from pathlib import Path
 
 from botocore.exceptions import BotoCoreError
 
 from contracts.api_v1 import API_PREFIX, REQUEST_ID_HEADER
+from firelane_api.analysis_runtime import (
+    analyze_photo,
+    compare_frames,
+    resolve_tools_dir,
+)
 from firelane_api.app import create_app
 from firelane_api.auth import FileTokenRegistry
 from firelane_api.features.photos import load_camera_ids
@@ -242,6 +248,7 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("S3 configuration path must not be blank")
         stage = "model_settings"
         probes = {}
+        tools_dir = resolve_tools_dir(args.model_health_check)
         if args.model_health_check is not None:
             python_path = os.environ.get("FIRE_LANE_SEGMENT_PYTHON", "")
             model_dir = os.environ.get("FIRE_LANE_SEGFORMER_MODEL", "")
@@ -275,6 +282,8 @@ def main(argv: list[str] | None = None) -> int:
             # 09 §3.3 분석 작업(#328). 모델 폴더가 없으면 접수는 받되 실행은 준비 안 됨으로 남는다.
             photo_analysis = PhotoAnalysisService(
                 factory, storage,
+                analyzer=partial(analyze_photo, tools_dir=tools_dir),
+                comparer=partial(compare_frames, tools_dir=tools_dir),
                 model_dir=Path(os.environ["FIRE_LANE_SEGFORMER_MODEL"])
                 if os.environ.get("FIRE_LANE_SEGFORMER_MODEL") else None,
             )

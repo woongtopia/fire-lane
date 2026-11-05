@@ -113,6 +113,21 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
     return store.save({...input,...bound,photoUrl:photo.url});
   }
 
+  // 목록의 상태 조회는 모든 사진의 원본 다운로드를 시작하지 않는다.
+  // 유효한 사람 판단은 기존 currentRecord의 차량·사진·도로 근거 검증을 그대로 거친다.
+  function getRoadState(roadId){
+    const record = roadId ? currentRecord(roadId) : null;
+    const feature = roadId && getFeatures()?.find(item=>item.properties?.seg_uid === roadId);
+    const described = describeOriginal(roadId,vehicle,feature);
+    return {
+      originalText:typeof described === "string" ? described : described?.text || "AI 원본: 확인할 결과 없음",
+      originalPassability:typeof described === "object" && described?.passability || "미상",
+      originalVerdict:typeof described === "object" && described?.verdict || "unknown",
+      originalSource:typeof described === "object" && described?.source || null,
+      record,
+    };
+  }
+
   return {
     setPhotos(groups){
       photosReady = true;
@@ -139,11 +154,8 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
       if(photo?.example) return {enabled:false,record:null,message:"예시 사진은 판단을 저장할 수 없습니다."};
       const roadId = road?.status === "ready" ? road.roadId : null;
       const bound = roadId && photo ? context(photo.url,roadId) : null;
-      const record = roadId ? currentRecord(roadId) : null;
+      const original = getRoadState(roadId), {record} = original;
       const previous = records.find(item=>item.roadId === roadId && item.vehicleKey === reviewVehicleKey(vehicle));
-      const feature = roadId && getFeatures()?.find(item=>item.properties?.seg_uid === roadId);
-      // describeOriginal은 문자열(원본 색 설명)이나 {text,passability,verdict} 객체를 돌려준다. 통행 표현이 없으면 미상으로 둔다.
-      const described = describeOriginal(roadId,vehicle,feature);
       const message = store.error || (!reviewVehicleKey(vehicle) ? "차량과 전폭을 먼저 확인하세요."
         : !roadId ? "사진과 도로 연결을 확인해야 판단할 수 있습니다."
         : evidence.get(photo?.url)?.status === "error" ? "사진 근거를 확인하지 못했습니다. 새로고침 후 다시 시도하세요."
@@ -153,11 +165,10 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
       return {enabled:Boolean(bound) && !["unavailable","corrupt","destroyed"].includes(store.status),
         contextKey:JSON.stringify([photo?.url,bound?.roadId,reviewVehicleKey(vehicle),bound?.evidenceVersion]),
         vehicleLabel:vehicle ? `${vehicle.label} · 전폭 ${vehicle.width ?? "미확인"} m · 원본 폭 통과선 ${vehicle.required ?? "미확인"} m` : "차량 준비 중",
-        originalText:typeof described === "string" ? described : described?.text || "AI 원본: 확인할 결과 없음",
-        originalPassability:typeof described === "object" && described?.passability || "미상",
-        originalVerdict:typeof described === "object" && described?.verdict || "unknown",
+        ...original,
         message,record};
     },
+    getRoadState,
     save,
     saveDecision(photo,road,decision,reason=""){
       if(!["passable","impassable"].includes(decision))

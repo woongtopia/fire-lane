@@ -59,22 +59,26 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
       && (sharedWidthComparison ? comparisonReady && measured && !shared.captureReason : sameVehicle);
     // 연결 사진은 각각 비교한다. 가장 좁은 사진은 설명용 근거이며 도로 전체 폭이 아니다.
     const limiting = photo?.observations.reduce((a,b) => !a || b.width_m < a.width_m ? b : a,null);
-    const usingPhoto = common || photo && photo.kind !== "unregistered";
-    const effective = common ? current ? published.raw_free_width_m : null : usingPhoto ? limiting?.width_m ?? null : road;
-    const corrected = common ? current ? published.free_width_m : null
+    const missing = !published || published.observation_state==="missing"
+      && published.analysis_result_id===null && published.ai_color===null
+      && published.raw_free_width_m===null && published.free_width_m===null;
+    // 어댑터가 미관측으로 확인한 경우만 정적 폭을 쓴다. 정상 AI 게시값이나 잘못된 근거를 덮지 않는다.
+    const useGis = shared?.useGisWidth === true && missing && comparisonReady && (sharedWidthComparison || sameVehicle);
+    const usingShared = common && !useGis;
+    const usingPhoto = !useGis && (common || photo && photo.kind !== "unregistered");
+    const effective = usingShared ? current ? published.raw_free_width_m : null : usingPhoto ? limiting?.width_m ?? null : road;
+    const corrected = usingShared ? current ? published.free_width_m : null
       : effective != null ? Math.round((effective-WIDTH_DEDUCTION_M)*1e9)/1e9 : null;
     // 경계의 부동소수점 오차만 정리한다. 입력 폭의 정밀도를 바꾸지 않는다.
     const margin = corrected != null && required != null ? Math.round((corrected-width)*1e9)/1e9 : null;
     let verdict = "unknown", reason = "차량 폭 미확인", denied = false;
     let cost = required != null && road != null ? meters : null;
     if(required != null){
-      if(common){
+      if(usingShared){
         const matches=sharedWidthComparison ? comparisonReady : sameVehicle && !pendingAnalysis;
         cost=matches ? meters : null;
         // 형식이 잘못된 게시값을 '미관측' 회색 후보로 간주하지 않는다.
-        const invalidPublished=sharedWidthComparison && published && !current && !(published.observation_state==="missing"
-          && published.analysis_result_id===null && published.ai_color===null
-          && published.raw_free_width_m===null && published.free_width_m===null);
+        const invalidPublished=sharedWidthComparison && !current && !missing;
         if(invalidPublished)cost=null;
         reason=shared.captureReason || (pendingAnalysis ? "현재 사진의 분석이 게시되지 않았습니다 · 이전 결과 적용 보류"
           : !matches ? sharedWidthComparison ? "서버 측정 근거 불일치 또는 연결 실패 · 비교 보류"
@@ -104,6 +108,10 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
         }
       }
       else if(blocked){ verdict = "blocked"; reason = "서쪽 골목 차단 가정"; denied = true; }
+      else if(useGis && (road == null || !["clear","needs_cv","blocked"].includes(p.verdict))){
+        cost = meters;
+        reason = "서버 관측 없음 · 정적 도로 상태 미확인";
+      }
       else if(road == null) reason = "도로 폭 미확인 · 계산 제외";
       else if(margin < 0){ verdict = "blocked"; reason = "도면 폭의 단회 차감 후 폭이 차량 전폭보다 좁음"; denied = true; }
       else if(p.verdict === "unknown" && !opened) reason = "CCTV 미확인 · 폭상 여유만 계산";
@@ -111,6 +119,8 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
         verdict = margin <= CAUTION_MARGIN_M ? "needs_cv" : "clear";
         reason = opened ? "동쪽 관제 확인 가정 · 도면 폭 비교" : "도면 폭 비교 시연";
       }
+      if(useGis && road != null && ["clear","needs_cv","blocked"].includes(p.verdict))
+        reason = `서버 관측 없음 · ${reason}`;
     }
     // 통행 후보에만 상태 가중치를 곱한다. 제외(denied)와 미산출(null)은 그대로 둔다.
     const weight = denied || cost == null ? null : STATUS_WEIGHT[verdict];
@@ -133,9 +143,9 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
       demo_vehicle_width_m:required != null ? width : null,
       demo_width_deduction_m:effective != null ? common ? Math.round((effective-corrected)*1e9)/1e9 : WIDTH_DEDUCTION_M : null,
       demo_corrected_width_m:corrected,
-      demo_width_source:common ? current ? "shared" : "photo_unavailable" : usingPhoto ? limiting ? "photo" : "photo_unavailable" : "gis",
+      demo_width_source:usingShared ? current ? "shared" : "photo_unavailable" : usingPhoto ? limiting ? "photo" : "photo_unavailable" : "gis",
       demo_effective_width_m:effective, demo_ai_enabled:Boolean(photoStore),
-      demo_shared_width_comparison:Boolean(common && sharedWidthComparison),
+      demo_shared_width_comparison:Boolean(usingShared && sharedWidthComparison),
       demo_source_vehicle_profile_id:common ? shared.statusVehicle?.id ?? null : null,
       demo_source_vehicle_label:common ? shared.statusVehicle?.name ?? null : null,
       demo_source_ai_color:common && current ? published.ai_color : null,
@@ -179,6 +189,6 @@ export function widthTooltipHTML(p){
     <dt title="단회 차감 전 원본 비교 폭에 필요한 폭">차량 통과선</dt><dd>${Number.isFinite(p.demo_required_width_m) ? p.demo_required_width_m.toFixed(3)+" m" : "—"}</dd>
     <dt>잔여 여유</dt><dd>${marginText(p.demo_margin_m)}</dd></dl>
     <div class="basis-v">${esc(p.demo_reason)}<br>${p.demo_width_source==="shared" || p.demo_status_version!=null
-      ? "공통 API의 현재 도로 상태 · 미관측은 회색 가중치 후보 · 현장 통행 미검증"
+      ? "공통 API의 현재 도로 상태 · 사진 미관측 도로는 GIS 폭 비교 · 현장 통행 미검증"
       : p.demo_ai_enabled ? "사진 없는 도로는 도면 폭 · 사진 밖·회전 조건 미검증" : "주차 장애물·회전 조건 미반영"}</div>`;
 }
