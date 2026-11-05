@@ -216,19 +216,16 @@ def test_revision_is_immutable_to_api_and_readonly(photo_pg):
     app, _ = photo_app(photo_pg)
     with TestClient(app) as client:
         assert save(client).status_code == 201
-    with psycopg.connect(photo_pg.readonly_dsn) as connection:
-        for query in ("UPDATE real.photo_revision SET label='changed'", "DELETE FROM real.photo"):
-            with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
-                connection.execute(query)
+    for dsn in (photo_pg.api_dsn, photo_pg.readonly_dsn):
+        with psycopg.connect(dsn) as connection:
+            # 시나리오 삭제용 DELETE는 simulation에만 있다(DECISIONS §412). real 사진·이력은 못 지운다.
+            for query in ("UPDATE real.photo_revision SET label='changed'", "DELETE FROM real.photo",
+                          "DELETE FROM real.photo_revision"):
+                with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
+                    connection.execute(query)
     with psycopg.connect(photo_pg.api_dsn) as connection:
-        for query in ("UPDATE real.photo_revision SET label='changed'",
-                      "UPDATE real.photo SET created_by='client'"):
-            with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
-                connection.execute(query)
-        # API 계정의 DELETE는 시나리오 전체 삭제(DECISIONS §411)용이며, 이력이 남은 사진은
-        # 외래키가 막는다. 이력을 먼저 지우는 순서는 scenario_deletion만 안다.
-        with pytest.raises(psycopg.errors.ForeignKeyViolation), connection.transaction():
-            connection.execute("DELETE FROM real.photo")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
+            connection.execute("UPDATE real.photo SET created_by='client'")
 
 
 @pytest.mark.parametrize("schema", ["real", "simulation"])

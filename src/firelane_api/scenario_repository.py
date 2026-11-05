@@ -47,6 +47,32 @@ def get_scenario(tx: ScopedTransaction, scenario_id: str, *, content: bool = Fal
     return dict(zip(names, row, strict=True))
 
 
+def lock_scenario(tx: ScopedTransaction, scenario_id: str, *, shared: bool) -> None:
+    """시나리오 삭제(배타)와 그 시나리오의 사진 등록·분석 접수(공유)를 줄 세운다(DECISIONS §412).
+
+    API 계정은 scenario 행을 고치지 못해 FOR UPDATE를 쓸 수 없으므로 조언 잠금을 쓴다. 트랜잭션이
+    끝날 때 풀리며, 잠금 뒤의 조회는 먼저 끝난 쪽의 결과를 본다(READ COMMITTED).
+    """
+    function = "pg_advisory_xact_lock_shared" if shared else "pg_advisory_xact_lock"
+    tx.execute(sql.SQL("SELECT {}(hashtextextended(%s, 0))").format(sql.SQL(function)),
+               (f"firelane:scenario:{tx.context.dataset_id}:{scenario_id}",))
+
+
+def lock_for_scenario_write(tx: ScopedTransaction, scenario_id: str | None) -> None:
+    """사진 등록·분석 접수 쪽. 같은 시나리오의 삭제가 끝날 때까지 기다리고, 지운 시나리오면 거절한다.
+
+    등록·접수끼리는 서로 막지 않는다(공유 잠금). 3D 장면 ID처럼 서버에 저장하지 않은 시나리오도
+    사진에 쓸 수 있어 시나리오 행이 아니라 삭제 기록으로 판단한다.
+    """
+    if scenario_id is None:
+        return
+    lock_scenario(tx, scenario_id, shared=True)
+    deleted = tx.execute(sql.SQL("SELECT 1 FROM {} WHERE scenario_id = %s LIMIT 1").format(
+        tx.table("scenario_deletion")), (scenario_id,)).fetchone()
+    if deleted is not None:
+        raise ApiError("not_found", "삭제된 시나리오입니다. 시나리오를 다시 저장한 뒤 진행해 주세요.")
+
+
 def decode_cursor(cursor: str | None) -> int | None:
     if cursor is None:
         return None

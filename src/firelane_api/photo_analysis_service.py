@@ -51,6 +51,7 @@ from firelane_api.analysis_runtime import (
 from firelane_api.auth import RequestContext
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
+from firelane_api.scenario_repository import lock_for_scenario_write
 from firelane_api.storage import ObjectStorage, StorageUnavailable
 
 PREVIEW_SCHEMA = "firelane.segmentation-preview.v1"
@@ -61,6 +62,16 @@ MAX_ATTEMPTS = 3
 LEASE_SECONDS = 45
 HEARTBEAT_SECONDS = 10
 _METER = Decimal("0.000000001")
+# 변화·비교 불가 뒤 측정에 실패해 그 차량의 현재 관측을 비운 실패 결과의 게시 사유.
+# 공통 도로 상태는 이때 missing이 된다. 시나리오별 조회와 시나리오 삭제 뒤 복원도 이 실패를
+# 가장 최근 관측으로 읽어 과거 성공값을 되살리지 않는다(DECISIONS §412).
+OBSERVATION_CLEARED = "observation_cleared"
+# 도로 상태를 바꾼 결과(게시된 성공 또는 관측을 비운 실패). a는 analysis_result 별칭이다.
+# _finish가 도로·차량 행을 잠근 채 finished_at을 찍으므로, 같은 도로·차량 안에서는
+# finished_at 순서가 도로 상태에 반영된 순서다.
+STATUS_CHANGING_RESULT = sql.SQL(
+    "(a.publication_status = 'published' OR a.publication_reason_code = {})").format(
+    sql.Literal(OBSERVATION_CLEARED))
 
 
 @dataclass(frozen=True)
@@ -156,11 +167,14 @@ class PhotoAnalysisService:
         if config_id not in ACTIVE_CONFIG_IDS or vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M:
             raise ApiError("invalid_input", "등록된 분석 설정과 차량을 선택해 주세요.")
         photo = tx.execute(sql.SQL("""SELECT p.road_segment_id, p.storage_status,
-            p.source_kind FROM {} p WHERE p.id = %s""").format(tx.table("photo")),
+            p.source_kind, p.scenario_id FROM {} p WHERE p.id = %s""").format(tx.table("photo")),
             (photo_id,)).fetchone()
         if photo is None:
             raise ApiError("not_found", "사진을 찾을 수 없습니다.")
-        road_id, storage_status, source_kind = photo
+        road_id, storage_status, source_kind, scenario_id = photo
+        # 같은 시나리오의 전체 삭제와 줄 세운다. 삭제가 먼저 끝났으면 404, 이 접수가 먼저면
+        # 삭제가 이 작업을 보고 409 job_not_ready를 돌려준다(DECISIONS §412).
+        lock_for_scenario_write(tx, scenario_id)
         if storage_status != "available":
             raise ApiError("storage_unavailable", "사용할 수 없는 사진입니다.")
         expected_dataset = {"field_photo": "real", "saved_video_frame": "real",
@@ -542,10 +556,13 @@ class PhotoAnalysisService:
                 values = (classify_width(raw, config[0], width[0], config[1])
                           if succeeded else None)
                 published = succeeded and state == (vehicle_base, vehicle_sequence)
+                # 변화 뒤 측정 실패: 과거 성공값을 현재 통과값으로 내지 않는다(PLAN #96).
+                clears = clear_on_failure and not succeeded and state == (vehicle_base, vehicle_sequence)
                 publication = "published" if published else "history_only"
                 publication_reason = reused[2] if reused is not None else None if published else (
                     "superseded_input" if succeeded and state[1] != vehicle_sequence else
-                    "status_version_changed" if succeeded else "analysis_failed"
+                    "status_version_changed" if succeeded else
+                    OBSERVATION_CLEARED if clears else "analysis_failed"
                 )
                 status_version = state[0] + 1 if published else None
                 result_id = f"analysis-{uuid.uuid4().hex}"
@@ -577,8 +594,7 @@ class PhotoAnalysisService:
                         AND vehicle_profile_id=%s""").format(tx.table("road_status")),
                         (result_id, status_version, road_id, vehicle))
                     manual_judgments.invalidate_for_new_observation(tx, judgment_id)
-                elif clear_on_failure and not succeeded and state == (vehicle_base, vehicle_sequence):
-                    # 변화 뒤 측정 실패: 과거 성공값을 현재 통과값으로 내지 않는다(PLAN #96).
+                elif clears:
                     cleared = tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id=NULL,
                         observation_state='missing', version=version + 1,
                         active_manual_judgment_id=NULL,

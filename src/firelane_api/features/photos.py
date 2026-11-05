@@ -39,7 +39,11 @@ from firelane_api.photo_repository import (
 )
 from firelane_api.reads import read_scoped
 from firelane_api.routing import api_router
-from firelane_api.scenario_repository import get_virtual_camera, is_virtual_camera_id
+from firelane_api.scenario_repository import (
+    get_virtual_camera,
+    is_virtual_camera_id,
+    lock_for_scenario_write,
+)
 from firelane_api.storage import (
     ObjectWriter,
     PreparedObject,
@@ -281,6 +285,9 @@ def create_photo(request: Request, file: Annotated[UploadFile, File()], metadata
                 tx.table("photo")), (body.source_photo_ref,)).fetchone()
             if exists is not None:
                 raise ApiError("version_conflict", "이미 저장된 사진입니다. 목록을 새로고침한 뒤 수정해 주세요.")
+        # 같은 시나리오의 전체 삭제와 겹치지 않게 하고, 이미 지운 시나리오면 404로 거절한다.
+        # 가상 CCTV 확인도 이 잠금 뒤에 해 삭제된 카메라로 등록하지 않는다(DECISIONS §412).
+        lock_for_scenario_write(tx, body.scenario_id)
         _validate_virtual_camera(tx, body)
         width = _road_width(tx, body.road_segment_id)
         now = datetime.now(UTC)

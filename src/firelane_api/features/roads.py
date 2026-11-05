@@ -31,6 +31,7 @@ from firelane_api.auth import resolve_context
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
 from firelane_api.navigation_db import version_from_source_refs
+from firelane_api.photo_analysis_service import STATUS_CHANGING_RESULT
 from firelane_api.reads import read_scoped
 from firelane_api.routing import api_router
 
@@ -124,10 +125,11 @@ def road_status(
     limit: Annotated[int, Query(ge=1, le=LIMIT_MAX)] = LIMIT_DEFAULT,
     cursor: Annotated[str | None, Query(min_length=1)] = None,
 ) -> dict[str, Any]:
-    """scenario_id를 주면(simulation만) 그 시나리오 사진의 게시 결과만으로 도로 상태를 만든다.
+    """scenario_id를 주면(simulation만) 그 시나리오 사진의 결과만으로 도로 상태를 만든다.
 
-    다른 시나리오의 결과는 missing으로 보이며, version은 공통 현재본의 번호를 그대로 돌려준다
-    (09 §2.1 시나리오별 조회). scenario_id가 없으면 기존 공통 현재본이다.
+    그 시나리오의 가장 최근 관측이 게시 성공이면 current, 관측을 비운 측정 실패이거나 결과가
+    없으면 missing이다. version은 공통 현재본의 번호를 그대로 돌려준다(09 §2.1 시나리오별 조회).
+    scenario_id가 없으면 기존 공통 현재본이다.
     """
     roads = road_segment_id or []
     if len(roads) > FILTER_MAX:
@@ -176,8 +178,10 @@ def road_status(
                 (*params, limit + 1),
             ).fetchall()
         else:
-            # 도로마다 이 시나리오 사진의 가장 최근 게시 결과 하나만 쓴다. 적용 판단은 그 결과를
-            # 보고 내린 것일 때만 붙인다(다른 시나리오의 판단을 섞지 않는다, DECISIONS §411).
+            # 도로마다 이 시나리오 사진의 가장 최근 관측(게시 성공 또는 관측을 비운 실패) 하나를
+            # 고르고, 그것이 게시 성공일 때만 현재 결과로 쓴다. 최신 측정 실패 뒤에 과거 성공값을
+            # 되살리지 않는다(DECISIONS §412). 적용 판단은 그 결과를 보고 내린 것일 때만 붙인다
+            # (다른 시나리오의 판단을 섞지 않는다, DECISIONS §411).
             rows = tx.execute(
                 sql.SQL("""SELECT s.road_segment_id, s.vehicle_profile_id, s.version,
                         CASE WHEN r.id IS NULL THEN 'missing' ELSE 'current' END,
@@ -185,21 +189,22 @@ def road_status(
                         r.raw_free_width_m, r.free_width_m, r.captured_at,
                         r.vehicle_profile_id, r.photo_road_segment_id, {}
                     FROM {} AS s
-                    LEFT JOIN LATERAL (
+                    LEFT JOIN LATERAL (SELECT latest.* FROM (
                         SELECT a.id, a.status, a.publication_status, a.color,
                             a.raw_free_width_m, a.free_width_m, p.captured_at,
                             a.vehicle_profile_id, p.road_segment_id AS photo_road_segment_id
                         FROM {} AS a JOIN {} AS p ON p.id = a.photo_id
                         WHERE p.road_segment_id = s.road_segment_id
                           AND a.vehicle_profile_id = s.vehicle_profile_id
-                          AND p.scenario_id = %s AND a.status = 'succeeded'
-                          AND a.publication_status = 'published'
-                        ORDER BY a.road_status_version DESC LIMIT 1) AS r ON true
+                          AND p.scenario_id = %s AND {}
+                        ORDER BY a.finished_at DESC, a.id DESC LIMIT 1) AS latest
+                        WHERE latest.publication_status = 'published') AS r ON true
                     LEFT JOIN {} AS j ON j.id = s.active_manual_judgment_id
                         AND j.based_on_analysis_result_id = r.id
                     WHERE {} ORDER BY s.road_segment_id LIMIT %s""").format(
                     judgment, tx.table("road_status"), tx.table("analysis_result"), tx.table("photo"),
-                    tx.table("manual_judgment"), sql.SQL(" AND ").join(conditions)),
+                    STATUS_CHANGING_RESULT, tx.table("manual_judgment"),
+                    sql.SQL(" AND ").join(conditions)),
                 (scenario_id, *params, limit + 1),
             ).fetchall()
         page = rows[:limit]

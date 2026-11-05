@@ -1,9 +1,14 @@
 """simulation 시나리오 전체 삭제(09 §2.1, CONNECT §5.2 5번).
 
 한 트랜잭션에서 가상 CCTV·사진·분석 작업·결과·시나리오 행을 지우고, simulation 도로 상태를
-남은 최신 게시 결과로 되돌린 뒤 삭제 기록을 남긴다. 파일은 장부(storage_object)를
-discarded로 표시해 기존 보상 처리가 지운다. 진행 중인 분석이나 촬영 회차, 서버 경로 이력의
-참조가 있으면 지우지 않고 409로 알린다. real 데이터셋은 호출 쪽(features.scenarios)이 막는다.
+남은 결과 중 가장 최근 관측으로 되돌린 뒤 삭제 기록을 남긴다. 그 관측이 측정 실패로 관측을
+비운 결과면 missing이다. 파일(교체 전 사진 이력 포함)은 장부(storage_object)를 discarded로
+표시해 기존 보상 처리가 지운다. 진행 중인 분석이나 만료 전 촬영 회차, 서버 경로 이력의 참조가
+있으면 지우지 않고 409로 알린다. real 데이터셋은 호출 쪽(features.scenarios)이 막는다.
+
+같은 시나리오의 사진 등록·분석 접수는 scenario_repository.lock_for_scenario_write로 공유 잠금을
+잡고, 삭제는 같은 키의 배타 잠금을 잡는다. 삭제가 먼저면 뒤의 등록·접수는 404로 거절되고,
+접수가 먼저면 삭제가 그 작업을 보고 409를, 등록이 먼저면 삭제가 그 사진까지 지운다(DECISIONS §412).
 
 IN    ScopedTransaction, scenario_id, actor_id
 OUT   응답 본문(삭제 건수·바뀐 도로)과 정리할 객체 키 목록
@@ -18,10 +23,12 @@ from typing import Any
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from firelane_api import manual_judgments
+from firelane_api import capture_requests, manual_judgments
 from firelane_api.errors import ApiError
 from firelane_api.features.roads import status_item
 from firelane_api.idempotency import ScopedTransaction
+from firelane_api.photo_analysis_service import STATUS_CHANGING_RESULT
+from firelane_api.scenario_repository import lock_scenario
 
 
 def _utc(value: datetime) -> str:
@@ -33,7 +40,7 @@ def _count(tx: ScopedTransaction, query: sql.Composable, params: tuple) -> int:
 
 
 def _revert_road_status(tx: ScopedTransaction, result_ids: list[str]) -> list[dict[str, Any]]:
-    """지울 결과를 현재본으로 쓰는 도로를 남은 최신 게시 결과나 missing으로 되돌린다."""
+    """지울 결과를 현재본으로 쓰는 도로를 남은 결과 중 가장 최근 관측이나 missing으로 되돌린다."""
     if not result_ids:
         return []
     affected = tx.execute(sql.SQL("""SELECT road_segment_id, vehicle_profile_id,
@@ -43,20 +50,22 @@ def _revert_road_status(tx: ScopedTransaction, result_ids: list[str]) -> list[di
         tx.table("road_status")), (result_ids,)).fetchall()
     changed = []
     for road_id, vehicle, judgment_id in affected:
-        replacement = tx.execute(sql.SQL("""SELECT a.id FROM {} a JOIN {} p ON p.id = a.photo_id
+        # 남은 결과 중 도로 상태를 바꾼 가장 최근 관측. 그것이 관측을 비운 측정 실패면 그보다
+        # 오래된 성공값을 되살리지 않고 missing으로 둔다(DECISIONS §412).
+        latest = tx.execute(sql.SQL("""SELECT a.id, a.publication_status
+            FROM {} a JOIN {} p ON p.id = a.photo_id
             WHERE p.road_segment_id = %s AND a.vehicle_profile_id = %s
-              AND a.status = 'succeeded' AND a.publication_status = 'published'
-              AND NOT (a.id = ANY(%s))
-            ORDER BY a.road_status_version DESC LIMIT 1""").format(
-            tx.table("analysis_result"), tx.table("photo")),
+              AND {} AND NOT (a.id = ANY(%s))
+            ORDER BY a.finished_at DESC, a.id DESC LIMIT 1""").format(
+            tx.table("analysis_result"), tx.table("photo"), STATUS_CHANGING_RESULT),
             (road_id, vehicle, result_ids)).fetchone()
+        replacement = latest[0] if latest is not None and latest[1] == "published" else None
         # 관측이 바뀌므로 새 분석 게시와 같이 적용 중인 사람 판단을 재검토로 돌린다(09 §4.1).
         tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id = %s, observation_state = %s,
             version = version + 1, active_manual_judgment_id = NULL, updated_at = clock_timestamp()
             WHERE road_segment_id = %s AND vehicle_profile_id = %s""").format(
             tx.table("road_status")),
-            (replacement[0] if replacement else None, "current" if replacement else "missing",
-             road_id, vehicle))
+            (replacement, "current" if replacement else "missing", road_id, vehicle))
         manual_judgments.invalidate_for_new_observation(tx, judgment_id)
         row = tx.execute(sql.SQL("""SELECT s.road_segment_id, s.vehicle_profile_id, s.version,
                 s.observation_state, s.updated_at, s.analysis_result_id,
@@ -73,10 +82,8 @@ def _revert_road_status(tx: ScopedTransaction, result_ids: list[str]) -> list[di
 
 
 def delete_scenario(tx: ScopedTransaction, scenario_id: str, *, actor_id: str) -> tuple[dict[str, Any], list[str]]:
-    # API 계정은 scenario 행을 고치지 못해 FOR UPDATE를 쓸 수 없다. 같은 시나리오의 동시 삭제는
-    # 조언 잠금으로 줄 세우고, 잠금 뒤의 조회가 먼저 끝난 삭제를 본다(READ COMMITTED).
-    tx.execute(sql.SQL("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"),
-               (f"firelane:scenario-delete:{tx.context.dataset_id}:{scenario_id}",))
+    # 배타 잠금: 같은 시나리오의 다른 삭제·사진 등록·분석 접수가 끝난 뒤에 아래를 조회한다.
+    lock_scenario(tx, scenario_id, shared=False)
     scenario = tx.execute(sql.SQL("SELECT ordinal, object_key FROM {} WHERE id = %s").format(
         tx.table("scenario")), (scenario_id,)).fetchone()
     if scenario is None:
@@ -88,8 +95,7 @@ def delete_scenario(tx: ScopedTransaction, scenario_id: str, *, actor_id: str) -
     if busy_jobs:
         raise ApiError("job_not_ready", "이 시나리오의 사진 분석이 아직 진행 중입니다. 끝난 뒤 다시 삭제해 주세요.",
                        fields={"analysis_jobs_in_progress": busy_jobs})
-    busy_captures = _count(tx, sql.SQL("""SELECT count(*) FROM {} WHERE scenario_id = %s
-        AND status IN ('pending', 'running')""").format(tx.table("capture_request")), (scenario_id,))
+    busy_captures = capture_requests.count_active_for_scenario(tx, scenario_id)
     if busy_captures:
         raise ApiError("job_not_ready", "이 시나리오의 촬영 회차가 진행 중입니다. 취소하거나 끝난 뒤 삭제해 주세요.",
                        fields={"capture_requests_in_progress": busy_captures})
@@ -112,7 +118,14 @@ def delete_scenario(tx: ScopedTransaction, scenario_id: str, *, actor_id: str) -
         tx.table("analysis_job")), (photo_ids,)).fetchall()]
     changed_roads = _revert_road_status(tx, result_ids)
 
-    object_keys = [thumbnail_key] + [key for row in photos for key in row[1:] if key]
+    # 교체 전 사진·manifest는 photo_revision에만 남으므로 이력을 지우기 전에 함께 모은다.
+    # 같은 파일이 여러 버전에 걸쳐 있으면 한 번만 센다(장부·정리·deleted.objects가 같은 목록).
+    revision_keys = [row[0] for row in tx.execute(sql.SQL("""SELECT object_key FROM {}
+        WHERE photo_id = ANY(%s) UNION SELECT experiment_manifest_key FROM {}
+        WHERE photo_id = ANY(%s)""").format(tx.table("photo_revision"), tx.table("photo_revision")),
+        (photo_ids, photo_ids)).fetchall()]
+    object_keys = sorted({thumbnail_key, *(key for row in photos for key in row[1:]),
+                          *revision_keys} - {None})
     tx.execute(sql.SQL("""UPDATE {} SET state = 'discarded', reason_code = 'scenario_deleted',
         updated_at = clock_timestamp() WHERE object_key = ANY(%s) AND state = 'linked'""").format(
         tx.table("storage_object")), (object_keys,))

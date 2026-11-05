@@ -192,9 +192,9 @@ def assert_permissions_and_constraints(engine):
     with engine.connect() as connection:
         for schema in ("real", "simulation"):
             for table in BRANCH_TABLES.values():
-                # d2e3f4a5b6c7(DECISIONS §411)이 시나리오 연쇄 삭제용 DELETE를 API 계정에 준다.
-                # 저장본 수정(UPDATE)은 여전히 없고 조회 계정은 읽기만 한다.
-                for role, expected in ((API_ROLE, (True, True, False, True)),
+                # d2e3f4a5b6c7(DECISIONS §411)이 시나리오 연쇄 삭제용 DELETE를 simulation의 API
+                # 계정에만 준다(§412). 저장본 수정(UPDATE)은 여전히 없고 조회 계정은 읽기만 한다.
+                for role, expected in ((API_ROLE, (True, True, False, schema == "simulation")),
                                        (READONLY_ROLE, (True, False, False, False))):
                     privileges = tuple(connection.execute(sa.text(
                         "SELECT has_table_privilege(:role, :table, :operation)"

@@ -38,6 +38,8 @@ from firelane.db_config import (
 
 # PostgreSQL 권한 부족 오류(insufficient_privilege)
 DENIED = "42501"
+# 시나리오 전체 삭제용 DELETE를 받는 유일한 스키마(마이그레이션 d2e3f4a5b6c7, DECISIONS §412).
+SCENARIO_DELETE_SCHEMA = "simulation"
 
 # 시험 트랜잭션 안에서만 존재하는 임시 행의 기본 키
 PROBE_KEY = ("privilege-check", "POST /privilege-check", "privilege-check-001")
@@ -234,9 +236,10 @@ def analysis_table_checks(role_name: str, schema: str) -> list[tuple]:
         else:
             checks.append((f"{schema}.{name}_update", "deny",
                            f"UPDATE {table} SET {key} = {key} WHERE false", None, False))
-        # 시나리오 전체 삭제(DECISIONS §411)가 작업·결과·작업 차량 행을 지운다. 설정은 지우지 않는다.
-        checks.append((f"{schema}.{name}_delete",
-                       "allow_empty" if is_api and name in ANALYSIS_INSERTABLE_TABLES else "deny",
+        # 시나리오 전체 삭제(DECISIONS §411)가 simulation의 작업·결과·작업 차량 행을 지운다.
+        # 설정과 real 표는 지우지 않는다(§412).
+        deletable = is_api and schema == SCENARIO_DELETE_SCHEMA and name in ANALYSIS_INSERTABLE_TABLES
+        checks.append((f"{schema}.{name}_delete", "allow_empty" if deletable else "deny",
                        f"DELETE FROM {table} WHERE false", None, False))
     return checks
 
@@ -450,15 +453,17 @@ def photo_table_checks(role_name: str, schema: str) -> list[tuple]:
                 f"{schema}.{name}_update_{column}", "allow" if allowed else "deny",
                 f"UPDATE {table} SET {column} = {column}" + where, ("privilege-check",), False,
             ))
-        # 사진·이력 삭제는 시나리오 전체 삭제(DECISIONS §411)에만 쓴다. 빈 조건으로 권한만 본다.
-        checks.append((f"{schema}.{name}_delete", "allow_empty" if is_api else "deny",
+        # 사진·이력 삭제는 simulation 시나리오 전체 삭제(DECISIONS §411·§412)에만 쓴다.
+        # 빈 조건으로 권한만 본다. real에서는 거부돼야 한다.
+        deletable = is_api and schema == SCENARIO_DELETE_SCHEMA
+        checks.append((f"{schema}.{name}_delete", "allow_empty" if deletable else "deny",
                        f"DELETE FROM {table} WHERE false", None, False))
     return checks
 
 
 # 3D 장면 보관함(§3.6)과 가상 CCTV·삭제 기록(DECISIONS §411). 빈 조건으로 권한만 본다.
 SCENARIO_TABLE_GRANTS = {
-    # (INSERT, DELETE) API 계정 허용 여부. UPDATE는 세 표 모두 없다.
+    # (INSERT, DELETE) API 계정 허용 여부. UPDATE는 세 표 모두 없다. DELETE는 simulation만이다.
     "scenario": (True, True),
     "virtual_camera": (True, True),
     "scenario_deletion": (True, False),
@@ -466,17 +471,18 @@ SCENARIO_TABLE_GRANTS = {
 
 
 def scenario_table_checks(role_name: str, schema: str) -> list[tuple]:
-    """시나리오·가상 CCTV는 추가·조회·전체 삭제, 삭제 기록은 추가·조회만 할 수 있다."""
+    """시나리오·가상 CCTV는 추가·조회와 simulation 전체 삭제, 삭제 기록은 추가·조회만 할 수 있다."""
     checks: list[tuple] = []
     is_api = role_name == API_ROLE
     for name, (insertable, deletable) in SCENARIO_TABLE_GRANTS.items():
         table = f"{schema}.{name}"
+        can_delete = is_api and deletable and schema == SCENARIO_DELETE_SCHEMA
         checks += [
             (f"{schema}.{name}_select", "allow", f"SELECT count(*) FROM {table}", None, False),
             (f"{schema}.{name}_insert", "allow_empty" if is_api and insertable else "deny",
              f"INSERT INTO {table} (id) SELECT 'privilege-check' WHERE false", None, False),
             (f"{schema}.{name}_update", "deny", f"UPDATE {table} SET id = id WHERE false", None, False),
-            (f"{schema}.{name}_delete", "allow_empty" if is_api and deletable else "deny",
+            (f"{schema}.{name}_delete", "allow_empty" if can_delete else "deny",
              f"DELETE FROM {table} WHERE false", None, False),
         ]
     return checks

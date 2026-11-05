@@ -310,7 +310,9 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
     if (!road) { update({ road_status: null, publication_state: "unverified", reason_code: "road_status_missing" }, run); return; }
     if (road.road_segment_id !== frozen.metadata.road_segment_id || road.vehicle_profile_id !== frozen.analysis.vehicle_profile_id
         || !Number.isSafeInteger(road.version) || road.version < 0) malformed("현재 도로 상태의 도로·차량·버전이 맞지 않습니다.");
-    const matches = road.analysis_result_id === result.analysis_result_id && road.version === result.road_status_version;
+    // 관제자 판단 등록·취소와 시나리오 삭제 뒤 복원은 결과를 바꾸지 않고 도로 version만 올린다.
+    // 같은 결과 ID면 게시 version 이상이어도 현재 결과다(09 §2.1). 다른 결과 ID의 구분은 그대로다.
+    const matches = road.analysis_result_id === result.analysis_result_id && road.version >= result.road_status_version;
     update({ road_status: pick(road, ROAD_KEYS), publication_state: matches ? "current" : road.version > result.road_status_version ? "superseded" : "unverified",
       reason_code: matches ? null : "road_status_changed" }, run);
   }

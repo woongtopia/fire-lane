@@ -11,8 +11,9 @@ Create Date: 2026-11-05
 - scenario_deletion: 시나리오 전체 삭제의 기록. 한 트랜잭션에서 DB 행 삭제와 함께 남기므로
   실패한 삭제는 기록도 남지 않고, 기록이 있으면 DB 삭제는 끝난 것이다. 파일 정리 결과는
   storage_object 장부(discarded·cleanup_failed)와 감사 사건이 보여 준다.
-- 권한: API 계정에 시나리오 연쇄 삭제에 필요한 DELETE를 준다. real 데이터는 HTTP 기능이
-  거부하며 표 권한만으로 지우지 않는다. route 표는 DELETE를 주지 않는다(참조가 있으면 삭제 거부).
+- 권한: API 계정에 시나리오 연쇄 삭제에 필요한 DELETE를 simulation 표에만 준다. real에는
+  시나리오 삭제가 없으므로 DELETE를 주지 않는다. route 표는 DELETE를 주지 않는다(참조가 있으면
+  삭제 거부). 이 revision은 dev 반영 전에 범위를 simulation으로 좁혔다(DECISIONS §412).
 """
 from collections.abc import Sequence
 
@@ -32,6 +33,8 @@ READONLY_ROLE = "firelane_readonly"
 # 3D virtual-camera-state.js가 만드는 ID 형식: virtual-cctv-<설치 세션>-<번호>.
 VIRTUAL_CAMERA_ID_PATTERN = r"^virtual-cctv-[A-Za-z0-9_.-]{1,128}-[1-9][0-9]{0,5}$"
 # 시나리오 삭제가 지우는 표. 사진·분석 이력을 지우는 권한이므로 HTTP 기능 밖에서 쓰지 않는다.
+# 시나리오 삭제는 simulation에만 있으므로 이 스키마에만 준다.
+CASCADE_DELETE_SCHEMA = "simulation"
 CASCADE_DELETE_TABLES = (
     "scenario", "virtual_camera", "photo", "photo_revision",
     "analysis_job", "analysis_job_vehicle", "analysis_result",
@@ -87,12 +90,12 @@ def upgrade() -> None:
                                name="ck_scenario_deletion_changed_roads"),
             schema=schema,
         )
-        op.execute(f"GRANT SELECT, INSERT, DELETE ON {schema}.virtual_camera TO {API_ROLE}")
+        op.execute(f"GRANT SELECT, INSERT ON {schema}.virtual_camera TO {API_ROLE}")
         op.execute(f"GRANT SELECT, INSERT ON {schema}.scenario_deletion TO {API_ROLE}")
         for table in ("virtual_camera", "scenario_deletion"):
             op.execute(f"GRANT SELECT ON {schema}.{table} TO {READONLY_ROLE}")
-        for table in CASCADE_DELETE_TABLES:
-            op.execute(f"GRANT DELETE ON {schema}.{table} TO {API_ROLE}")
+    for table in CASCADE_DELETE_TABLES:
+        op.execute(f"GRANT DELETE ON {CASCADE_DELETE_SCHEMA}.{table} TO {API_ROLE}")
 
 
 def downgrade() -> None:

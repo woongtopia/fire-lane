@@ -9,6 +9,8 @@ import hashlib
 import io
 import json
 import logging
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
@@ -20,9 +22,10 @@ from psycopg import sql
 
 from contracts.navigation import TEAM_VEHICLE_WIDTHS_M
 from contracts.navigation import TEMPORARY_VEHICLE_ID as VEHICLE_ID
-from firelane_api import audit
+from firelane_api import audit, capture_requests
 from firelane_api.analysis_runtime import WidthEstimate
 from firelane_api.app import create_app
+from firelane_api.features import photos as photo_routes
 from firelane_api.features.scenarios import read_router, write_router
 from firelane_api.idempotency import ScopedTransaction
 from firelane_api.navigation_db import PostgresNavigationSource
@@ -223,8 +226,11 @@ def seed_roads(pg):
                     VALUES (%s, %s, 'missing')""", (road, vehicle))
 
 
-def full_app(pg, widths: dict[str, float]):
-    """사진·분석·도로 상태·시나리오 라우터를 모두 꽂은 앱. 분석기는 사진 sha256별 고정 폭을 돌려준다."""
+def full_app(pg, widths: dict[str, float | None], comparer=None):
+    """사진·분석·도로 상태·시나리오 라우터를 모두 꽂은 앱. 분석기는 사진 sha256별 고정 폭을 돌려준다.
+
+    폭이 None인 사진은 폭 산출 실패(unavailable)다. comparer를 주면 같은 CCTV 기준 사진 비교를 바꾼다.
+    """
     store = MemoryObjectStore(versioned=True)
     factory = lambda: psycopg.connect(pg.api_dsn)  # noqa: E731
     storage = ObjectStorage(store=store, connection_factory=factory,
@@ -233,12 +239,15 @@ def full_app(pg, widths: dict[str, float]):
 
     def analyze(data, reference_width_m, *, model_dir=None):
         width = widths[hashlib.sha256(data).hexdigest()]
+        if width is None:
+            return WidthEstimate("unavailable", None, None, "synthetic missing")
         preview = segment_photo.build_preview(
             {"sha256": hashlib.sha256(data).hexdigest(), "width": 8, "height": 6},
             [13] * 24 + [0] * 24, 0.01)
         return WidthEstimate("estimated", width, 0.5, "synthetic corridor", preview)
 
-    service = PhotoAnalysisService(factory, storage, analyzer=analyze)
+    extra = {"comparer": comparer} if comparer is not None else {}
+    service = PhotoAnalysisService(factory, storage, analyzer=analyze, **extra)
     app = create_app(token_registry=operator_registry(), object_storage=storage,
                      idempotency_executor=executor(pg), read_executor=PostgresReadExecutor(factory),
                      photo_analysis_service=service, photo_camera_ids=frozenset({CAMERA_ID}))
@@ -263,15 +272,47 @@ def register_photo(client, *, key, png, scenario_id, camera_id, road_id):
                                                       "application/json")})
 
 
-def analyze_photo(client, *, key, photo_id):
-    requested = client.post("/api/v1/analysis-jobs", headers={**HEADERS, "Idempotency-Key": key}, json={
+def request_analysis(client, *, key, photo_id):
+    return client.post("/api/v1/analysis-jobs", headers={**HEADERS, "Idempotency-Key": key}, json={
         "client_run_id": key, "photo_id": photo_id, "config_id": CONFIG_ID,
         "vehicle_profile_id": VEHICLE_ID})
+
+
+def analysis_job(client, *, key, photo_id):
+    requested = request_analysis(client, key=key, photo_id=photo_id)
     assert requested.status_code == 202, requested.text
-    job = client.get(f"/api/v1/analysis-jobs/{requested.json()['job_id']}", headers=HEADERS).json()
+    return client.get(f"/api/v1/analysis-jobs/{requested.json()['job_id']}", headers=HEADERS).json()
+
+
+def analyze_photo(client, *, key, photo_id):
+    job = analysis_job(client, key=key, photo_id=photo_id)
     assert job["status"] == "succeeded", job
     assert job["result"]["publication_status"] == "published", job
     return job["result"]
+
+
+def replace_file(client, *, key, photo_id, png, scenario_id, camera_id, road_id):
+    """PUT /photos로 파일을 바꾼다. 이전 파일은 photo_revision에만 남는다."""
+    info = {"road_segment_id": road_id, "camera_id": camera_id, "source_kind": "simulation",
+            "captured_at": "2026-11-05T01:00:00Z", "masking_status": "not_required",
+            "privacy_review_ref": "simulation-test", "scenario_id": scenario_id,
+            "scene_version": "capture-v1", "expected_version": 1}
+    return client.put(f"/api/v1/photos/{photo_id}", headers={**HEADERS, "Idempotency-Key": key},
+                      data={"metadata": json.dumps(info)},
+                      files={"file": ("capture.png", png, "image/png")})
+
+
+def wait_for_lock_waiter(pg, timeout=5.0) -> bool:
+    """이 시험 DB에서 조언 잠금을 기다리는 세션이 생길 때까지 기다린다(동시 요청 순서 고정용)."""
+    deadline = time.monotonic() + timeout
+    with psycopg.connect(pg.admin_dsn, autocommit=True) as admin:
+        while time.monotonic() < deadline:
+            waiting = admin.execute("""SELECT count(*) FROM pg_locks l JOIN pg_database d ON d.oid = l.database
+                WHERE l.locktype = 'advisory' AND NOT l.granted AND d.datname = current_database()""").fetchone()[0]
+            if waiting:
+                return True
+            time.sleep(0.02)
+    return False
 
 
 def road_status(client, *, road, scenario_id=None, vehicle=VEHICLE_ID, dataset="simulation"):
@@ -520,3 +561,224 @@ def test_delete_sends_active_judgment_to_review_and_scenario_view_keeps_its_own(
             ("needs_review", "new_observation")]
         assert admin.execute("""SELECT active_manual_judgment_id FROM simulation.road_status
             WHERE road_segment_id = %s AND vehicle_profile_id = %s""", (ROAD_A, VEHICLE_ID)).fetchone() == (None,)
+
+
+# ── PR #414 리뷰 반영(DECISIONS §412) ────────────────────────────────────────
+
+def always_changed(reference, current):
+    """기준 사진과 달라졌다고 보고 다시 재게 한다(장면 변경)."""
+    return {"action": "measure", "code": "changed"}
+
+
+def test_failed_remeasure_is_missing_in_both_views_and_after_deleting_a_newer_scenario(scenario_pg):
+    """성공 → 장면 변경 → 재측정 실패면 공통·시나리오 조회 모두 미확인이고, 삭제 뒤 복원도 되살리지 않는다."""
+    seed_roads(scenario_pg)
+    png_ok, png_fail, png_other = photo_png("lime"), photo_png("maroon"), photo_png("silver")
+    app, _ = full_app(scenario_pg, {hashlib.sha256(png_ok).hexdigest(): 4.0,
+                                    hashlib.sha256(png_fail).hexdigest(): None,
+                                    hashlib.sha256(png_other).hexdigest(): 2.0}, comparer=always_changed)
+    with TestClient(app) as client:
+        scenario_a = upload(client, key="save-a").json()["scenario_id"]
+        scenario_b = upload(client, key="save-b", document=changed_document()).json()["scenario_id"]
+
+        def photo(key, png, scenario):
+            registered = register_photo(client, key=key, png=png, scenario_id=scenario,
+                                        camera_id=CAMERA_ID, road_id=ROAD_A)
+            assert registered.status_code == 201, registered.text
+            return registered.json()["photo_id"]
+
+        passed = analyze_photo(client, key="job-ok", photo_id=photo("photo-ok", png_ok, scenario_a))
+        assert passed["color"] == "green"
+        failed = analysis_job(client, key="job-fail", photo_id=photo("photo-fail", png_fail, scenario_a))
+        assert failed["status"] == "failed", failed
+        assert (failed["result"]["publication_status"], failed["result"]["publication_reason_code"]) == (
+            "history_only", "observation_cleared")
+        for view in (road_status(client, road=ROAD_A), road_status(client, road=ROAD_A, scenario_id=scenario_a)):
+            assert (view["observation_state"], view["analysis_result_id"], view["effective_passability"],
+                    view["version"]) == ("missing", None, "review_required", 2)
+
+        # 다른 시나리오의 새 성공이 공통 현재본이 되어도 A의 최신 관측은 여전히 실패다.
+        newer = analyze_photo(client, key="job-other", photo_id=photo("photo-other", png_other, scenario_b))
+        assert road_status(client, road=ROAD_A)["analysis_result_id"] == newer["analysis_result_id"]
+        assert road_status(client, road=ROAD_A, scenario_id=scenario_a)["observation_state"] == "missing"
+
+        # B를 지우면 남은 최신 관측(A의 실패)으로 되돌린다. 그보다 오래된 A의 성공을 되살리지 않는다.
+        removed = client.delete(f"/api/v1/scenarios/{scenario_b}", headers={**HEADERS, "Idempotency-Key": "del-b"})
+        assert removed.status_code == 200, removed.text
+        [changed] = [row for row in removed.json()["changed_roads"] if row["vehicle_profile_id"] == VEHICLE_ID]
+        assert (changed["observation_state"], changed["analysis_result_id"], changed["version"]) == (
+            "missing", None, 4)
+        for view in (road_status(client, road=ROAD_A), road_status(client, road=ROAD_A, scenario_id=scenario_a)):
+            assert (view["observation_state"], view["effective_passability"]) == ("missing", "review_required")
+
+
+def test_delete_after_file_replacement_discards_every_revision_file_once(scenario_pg, caplog):
+    seed_roads(scenario_pg)
+    png_v1, png_v2 = photo_png("purple"), photo_png("orange")
+    app, store = full_app(scenario_pg, {})
+    with TestClient(app) as client:
+        scenario = upload(client, key="save").json()["scenario_id"]
+        photo = register_photo(client, key="photo-v1", png=png_v1, scenario_id=scenario,
+                               camera_id=CAMERA_ID, road_id=ROAD_A).json()["photo_id"]
+        replaced = replace_file(client, key="photo-v2", photo_id=photo, png=png_v2, scenario_id=scenario,
+                                camera_id=CAMERA_ID, road_id=ROAD_A)
+        assert (replaced.status_code, replaced.json()["version"]) == (200, 2), replaced.text
+        # 미리보기 + v1 사진 + v2 사진 + manifest(두 버전이 같은 파일).
+        assert len(store.objects) == 4
+        with caplog.at_level(logging.INFO, logger=audit.AUDIT_LOGGER):
+            removed = client.delete(f"/api/v1/scenarios/{scenario}", headers={**HEADERS, "Idempotency-Key": "del"})
+        assert removed.status_code == 200, removed.text
+        assert removed.json()["deleted"]["photos"] == 1 and removed.json()["deleted"]["objects"] == 4
+        [event] = [record.getMessage() for record in caplog.records
+                   if record.name == audit.AUDIT_LOGGER and "event=scenario_deletion" in record.getMessage()]
+        assert "count=4" in event and "files_failed=0" in event
+        assert not store.objects, "교체 전 사진 파일도 지운다."
+    with psycopg.connect(scenario_pg.admin_dsn) as admin:
+        assert admin.execute("""SELECT state, reason_code, count(*) FROM simulation.storage_object
+            GROUP BY state, reason_code""").fetchall() == [("discarded", "scenario_deleted", 4)]
+        assert admin.execute("SELECT object_count FROM simulation.scenario_deletion").fetchone() == (4,)
+        assert admin.execute("SELECT count(*) FROM simulation.photo_revision").fetchone() == (0,)
+
+
+def test_expired_capture_round_does_not_block_delete(scenario_pg):
+    seed_roads(scenario_pg)
+    app, _ = full_app(scenario_pg, {})
+    round_id = "capture-request-" + "a" * 32
+    with TestClient(app) as client:
+        scenario = upload(client, key="save").json()["scenario_id"]
+        with psycopg.connect(scenario_pg.admin_dsn) as admin:
+            admin.execute("""INSERT INTO simulation.capture_request (id, context_id, executor_tab_id, scenario_id,
+                destination_lon, destination_lat, radius_m, camera_ids, vehicle_profile_id, config_id,
+                requested_by, status, version, items, created_at, updated_at, expires_at)
+                VALUES (%s, 'ctx-1', 'tab-demo-1', %s, 126.9, 35.1, 150, '["CCTV-synthetic"]',
+                %s, %s, 'operator-a', 'pending', 1, '[]', statement_timestamp() - interval '10 minutes',
+                statement_timestamp() - interval '10 minutes', statement_timestamp() - interval '1 second')""",
+                (round_id, scenario, VEHICLE_ID, CONFIG_ID))
+        # 저장 상태는 pending이지만 촬영 조회는 이미 expired로 보여 준다. 삭제도 같은 기준이다.
+        shown = client.get(f"/api/v1/capture-requests/{round_id}", headers=HEADERS)
+        assert (shown.status_code, shown.json()["status"]) == (200, "expired"), shown.text
+        removed = client.delete(f"/api/v1/scenarios/{scenario}", headers={**HEADERS, "Idempotency-Key": "del"})
+        assert removed.status_code == 200, removed.text
+    with psycopg.connect(scenario_pg.admin_dsn) as admin:
+        # 촬영 회차 이력은 지우지 않는다(09 §2.1).
+        assert admin.execute("SELECT status FROM simulation.capture_request").fetchall() == [("pending",)]
+
+
+def pause_once(original, entered, waited, pg):
+    """처음 한 번만, 상대 요청이 같은 시나리오 잠금을 기다릴 때까지 멈춘 뒤 원래 함수를 부른다."""
+    def paused(*args, **kwargs):
+        if not entered.is_set():
+            entered.set()
+            waited.append(wait_for_lock_waiter(pg))
+        return original(*args, **kwargs)
+    return paused
+
+
+def run_both(first_name, first, second, entered):
+    """first를 먼저 보내고, 그 요청이 멈춘 지점(entered)에 닿은 뒤 second를 보낸다."""
+    def late():
+        assert entered.wait(10), f"{first_name} 요청이 멈춤 지점에 닿지 않았다."
+        return second()
+
+    pool = ThreadPoolExecutor(max_workers=2)
+    futures = pool.submit(first), pool.submit(late)
+    pool.shutdown(wait=False)  # 결과는 호출 쪽이 순서대로 기다린다.
+    return futures
+
+
+@pytest.mark.parametrize("first", ["delete", "analysis"])
+def test_delete_and_analysis_admission_share_the_scenario_lock(scenario_pg, monkeypatch, first):
+    """삭제가 먼저면 뒤의 접수는 404, 접수가 먼저면 삭제가 그 작업을 보고 409다. 접수 작업이 사라지지 않는다."""
+    seed_roads(scenario_pg)
+    png = photo_png("teal")
+    app, _ = full_app(scenario_pg, {hashlib.sha256(png).hexdigest(): 4.0})
+    release = threading.Event()
+    analyzer = app.state.photo_analysis_service._analyzer
+
+    def slow_analyzer(*args, **kwargs):
+        release.wait(10)  # 삭제 응답을 받을 때까지 작업을 running으로 둔다.
+        return analyzer(*args, **kwargs)
+
+    app.state.photo_analysis_service._analyzer = slow_analyzer
+    with TestClient(app) as client:
+        scenario = upload(client, key="save").json()["scenario_id"]
+        photo = register_photo(client, key="photo", png=png, scenario_id=scenario,
+                               camera_id=CAMERA_ID, road_id=ROAD_A).json()["photo_id"]
+    entered, waited = threading.Event(), []
+    if first == "delete":
+        monkeypatch.setattr(capture_requests, "count_active_for_scenario", pause_once(
+            capture_requests.count_active_for_scenario, entered, waited, scenario_pg))
+    else:
+        monkeypatch.setattr(PhotoAnalysisService, "_retire_jobs", staticmethod(pause_once(
+            PhotoAnalysisService._retire_jobs, entered, waited, scenario_pg)))
+
+    def delete():
+        with TestClient(app) as client:
+            return client.delete(f"/api/v1/scenarios/{scenario}", headers={**HEADERS, "Idempotency-Key": "del"})
+
+    def enqueue():
+        with TestClient(app) as client:
+            return request_analysis(client, key="job-race", photo_id=photo)
+
+    pair = run_both(first, *((delete, enqueue) if first == "delete" else (enqueue, delete)), entered)
+    removed = pair[0 if first == "delete" else 1].result(timeout=30)
+    release.set()
+    requested = pair[1 if first == "delete" else 0].result(timeout=30)
+    assert waited == [True], "상대 요청이 같은 시나리오 잠금을 기다렸다."
+    with TestClient(app) as client:
+        if first == "delete":
+            assert removed.status_code == 200, removed.text
+            assert (requested.status_code, requested.json()["error"]["code"]) == (404, "not_found")
+        else:
+            assert (removed.status_code, removed.json()["error"]["code"]) == (409, "job_not_ready")
+            assert requested.status_code == 202, requested.text
+            job = client.get(f"/api/v1/analysis-jobs/{requested.json()['job_id']}", headers=HEADERS)
+            assert (job.status_code, job.json()["status"]) == (200, "succeeded"), job.text
+    with psycopg.connect(scenario_pg.admin_dsn) as admin:
+        jobs = admin.execute("SELECT count(*) FROM simulation.analysis_job").fetchone()[0]
+        photos = admin.execute("SELECT count(*) FROM simulation.photo").fetchone()[0]
+    assert (jobs, photos) == ((0, 0) if first == "delete" else (1, 1))
+
+
+@pytest.mark.parametrize("first", ["delete", "upload"])
+def test_delete_and_virtual_camera_upload_share_the_scenario_lock(scenario_pg, monkeypatch, first):
+    """삭제가 먼저면 뒤의 사진 등록은 404, 등록이 먼저면 삭제가 그 사진까지 지운다. 지운 시나리오에 사진이 남지 않는다."""
+    seed_roads(scenario_pg)
+    app, store = full_app(scenario_pg, {})
+    with TestClient(app) as client:
+        scenario = upload(client, key="save").json()["scenario_id"]
+        cameras = f"/api/v1/scenarios/{scenario}/virtual-cameras"
+        assert client.post(cameras, headers={**HEADERS, "Idempotency-Key": "cam"}, json=VIRTUAL).status_code == 201
+    entered, waited = threading.Event(), []
+    if first == "delete":
+        monkeypatch.setattr(capture_requests, "count_active_for_scenario", pause_once(
+            capture_requests.count_active_for_scenario, entered, waited, scenario_pg))
+    else:
+        # 등록이 가상 CCTV를 확인한 직후(도로 폭 조회)에 멈춘다. 리뷰에서 지적한 지점이다.
+        monkeypatch.setattr(photo_routes, "_road_width", pause_once(
+            photo_routes._road_width, entered, waited, scenario_pg))
+
+    def delete():
+        with TestClient(app) as client:
+            return client.delete(f"/api/v1/scenarios/{scenario}", headers={**HEADERS, "Idempotency-Key": "del"})
+
+    def register():
+        with TestClient(app) as client:
+            return register_photo(client, key="photo-race", png=photo_png("gold"), scenario_id=scenario,
+                                  camera_id=VIRTUAL["camera_id"], road_id=ROAD_A)
+
+    pair = run_both(first, *((delete, register) if first == "delete" else (register, delete)), entered)
+    first_reply, second_reply = pair[0].result(timeout=30), pair[1].result(timeout=30)
+    removed, registered = (first_reply, second_reply) if first == "delete" else (second_reply, first_reply)
+    assert waited == [True], "상대 요청이 같은 시나리오 잠금을 기다렸다."
+    assert removed.status_code == 200, removed.text
+    if first == "delete":
+        assert (registered.status_code, registered.json()["error"]["code"]) == (404, "not_found")
+        assert removed.json()["deleted"]["photos"] == 0
+    else:
+        assert registered.status_code == 201, registered.text
+        assert removed.json()["deleted"]["photos"] == 1
+    with psycopg.connect(scenario_pg.admin_dsn) as admin:
+        assert admin.execute("SELECT count(*) FROM simulation.photo").fetchone() == (0,)
+        assert admin.execute("SELECT count(*) FROM simulation.storage_object WHERE state = 'linked'").fetchone() == (0,)
+    assert not store.objects
