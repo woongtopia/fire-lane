@@ -69,6 +69,8 @@ function fixedInput(input) {
 /** start/retry는 최종 스냅샷을 반환한다. 입력·토큰 오류 외의 운영 오류는 error 상태로 전달한다.
  * retry({token})는 대기 중이 아닐 때 인증만 교체하며 촬영 입력·실행 ID·재전송 키는 유지한다.
  * 로그인 세션 실행의 retry는 브라우저의 현재 쿠키로 다시 보낸다(다시 로그인한 뒤에도 같은 요청).
+ * waitForCapacity 실행만 분석 접수의 429 capacity_exceeded 뒤 같은 요청으로 대기·재전송한다.
+ * capacityRetryMs는 작업 조회 주기와 별개이며 중지·회차 만료 확인 전까지 횟수를 제한하지 않는다.
  * stop은 클라이언트 대기만 중단하며 서버 작업을 취소하지 않는다. 새 촬영에는 새 인스턴스를 만든다. */
 export function createAnalysisRun(options = {}) {
   return createRun(options);
@@ -81,6 +83,7 @@ export function createPhotoRegistration(options = {}) {
 
 function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {},
   pollIntervalMs = 1500, maxPolls = 80, requestTimeoutMs = 15000, uuid = () => crypto.randomUUID(),
+  waitForCapacity = false, capacityRetryMs = 1500,
   clientRunId: suppliedClientRunId, photoIdempotencyKey, analysisIdempotencyKey,
   beforeStep, onRegistered, pageUrl = globalThis.location?.href } = {}, registrationOnly = false) {
   const base = normalizeAnalysisApiBase(apiBase, pageUrl), frozen = fixedInput(input);
@@ -98,6 +101,8 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
       || !Number.isFinite(pollIntervalMs) || pollIntervalMs < 0 || pollIntervalMs > 60000
       || !Number.isInteger(maxPolls) || maxPolls < 1 || maxPolls > 10000
       || !Number.isFinite(requestTimeoutMs) || requestTimeoutMs <= 0 || requestTimeoutMs > 300000
+      || typeof waitForCapacity !== "boolean"
+      || !Number.isFinite(capacityRetryMs) || capacityRetryMs <= 0 || capacityRetryMs > 60000
       || (beforeStep !== undefined && typeof beforeStep !== "function")
       || (onRegistered !== undefined && typeof onRegistered !== "function")) {
     throw new Error("분석 연결의 대기 설정이 유효하지 않습니다.");
@@ -222,12 +227,12 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
     }
   }
 
-  async function pause(run) {
-    if (!pollIntervalMs || !current(run)) return;
+  async function pause(run, intervalMs = pollIntervalMs) {
+    if (!intervalMs || !current(run)) return;
     const signal = controller.signal;
     await new Promise((resolve) => {
       const finish = () => { clearTimeout(timer); signal.removeEventListener("abort", finish); resolve(); };
-      const timer = setTimeout(finish, pollIntervalMs);
+      const timer = setTimeout(finish, intervalMs);
       signal.addEventListener("abort", finish, { once: true });
       if (signal.aborted) finish();
     });
@@ -323,12 +328,23 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
       update({ stage: "finished", status: "registered", publication_state: "unverified" }, run);
       return;
     }
-    if (!state.job_id) {
-      update({ stage: "requesting", status: "requesting" }, run);
+    while (!state.job_id) {
+      if (!current(run)) return;
+      update({ stage: "requesting", status: "requesting", reason_code: null }, run);
       if (beforeStep) await invokeHook(beforeStep, ["analysis", snapshot()], run);
       analysisRequest ??= request("/analysis-jobs", { method: "POST", headers: headers(analysisKey, true),
         body: JSON.stringify({ client_run_id: clientRunId, photo_id: state.photo_id, ...frozen.analysis }) });
-      const accepted = await exchange(analysisRequest, 202, run); checkJob(accepted, true);
+      let accepted;
+      try { accepted = await exchange(analysisRequest, 202, run); }
+      catch (error) {
+        if (!waitForCapacity || !(error instanceof ApiFailure)
+            || error.http_status !== 429 || error.code !== "capacity_exceeded") throw error;
+        // 접수 전 대기이며 분석 실패가 아니다. 서버의 오류 원문 대신 고정된 대기 사유만 표시한다.
+        update({ stage: "capacity_wait", status: "capacity_wait", reason_code: "capacity_exceeded" }, run);
+        await pause(run, capacityRetryMs);
+        continue;
+      }
+      checkJob(accepted, true);
       update({ job_id: accepted.job_id, stage: "polling", status: accepted.status }, run);
     }
     if (!completedJob) {
