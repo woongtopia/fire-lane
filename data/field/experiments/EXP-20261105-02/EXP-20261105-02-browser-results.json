@@ -1,0 +1,82 @@
+{
+  "environment": {
+    "browser": "154.0.8037.57",
+    "os": "cloud Linux",
+    "renderer": "SwiftShader",
+    "api": "Synthetic common API and delayed analysis; actual product UI worker/API client and WebGL PNG; no real backend/model",
+    "not_ec2_kpi": true
+  },
+  "selected_cameras": [
+    {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "site_id": "gis-cctv-site-56",
+      "lonlat": [
+        126.926774,
+        35.149109
+      ],
+      "distance_m": 13.293295524756717
+    },
+    {
+      "camera_id": "CCTV-1198976540e158cf8d32e5a83a5ca80e",
+      "site_id": "gis-cctv-site-51",
+      "lonlat": [
+        126.926428,
+        35.148349
+      ],
+      "distance_m": 77.404348461451
+    },
+    {
+      "camera_id": "CCTV-9daf7b24fcde5aed9a4b8bb345629f4b",
+      "site_id": null,
+      "lonlat": [
+        126.926351,
+        35.149821
+      ],
+      "distance_m": 99.60484816915346
+    },
+    {
+      "camera_id": "CCTV-0ce720a141aa5b33b2a4f94b09ae2bc6",
+      "site_id": null,
+      "lonlat": [
+        126.928044,
+        35.149033
+      ],
+      "distance_m": 116.8385097341659
+    },
+    {
+      "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+      "site_id": "gis-cctv-site-54",
+      "lonlat": [
+        126.926693,
+        35.147724
+      ],
+      "distance_m": 140.90471173988465
+    },
+    {
+      "camera_id": "CCTV-d8ee17fb2ce35220a3712293059f5952",
+      "site_id": null,
+      "lonlat": [
+        126.926929,
+        35.150289
+      ],
+      "distance_m": 145.25736229853274
+    },
+    {
+      "camera_id": "CCTV-8454759931c6561c9f369e69254f02ce",
+      "site_id": null,
+      "lonlat": [
+        126.928293,
+        35.149421
+      ],
+      "distance_m": 147.3885696283533
+    }
+  ],
+  "checks": [],
+  "round_summaries": [],
+  "js_errors": [],
+  "console_errors": [],
+  "api_fixture_errors": [],
+  "max_outstanding_jobs": 0,
+  "photos": 0,
+  "analysis_posts": 0
+}

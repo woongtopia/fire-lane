@@ -310,6 +310,111 @@ test("server errors preserve code/request ID while token echoes never enter snap
   }
 });
 
+test("capacity waits retry only the same analysis body and keys without a retry-count cutoff", async () => {
+  const source = input(), stages = [], changes = [];
+  let attempts = 0, reports = 0;
+  const clientRunId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const { run, calls } = harness({ source, waitForCapacity: true, capacityRetryMs: 1, maxPolls: 1,
+    clientRunId, photoIdempotencyKey: "round-photo-a", analysisIdempotencyKey: "round-analysis-a",
+    beforeStep: stage => stages.push(stage), onRegistered: () => { reports++; },
+    onChange(value) {
+      changes.push(value);
+      if (value.status === "capacity_wait") {
+        source.analysis.config_id = "changed-config";
+        source.analysis.vehicle_profile_id = "changed-vehicle";
+      }
+    },
+    handlers: { analysis: () => ++attempts <= 6
+      ? response({ error: { code: "capacity_exceeded", message: "private-test-token Bearer hidden-token",
+        request_id: "private-test-token" } }, 429)
+      : response({ job_id: "job-a", photo_id: "photo-a", client_run_id: clientRunId, status: "queued", result: null }, 202) },
+  });
+  const value = await run.start();
+  assert.equal(value.status, "succeeded"); assert.equal(value.reason_code, null); assert.equal(value.error, null);
+  assert.equal(attempts, 7); assert.equal(reports, 1);
+  assert.equal(stages.filter(stage => stage === "analysis").length, 7);
+  assert.equal(calls.filter(call => call.kind === "photos").length, 1);
+  const requests = calls.filter(call => call.kind === "analysis").map(call => call.request);
+  const bodies = await Promise.all(requests.map(request => request.clone().text()));
+  assert.ok(bodies.every(body => body === bodies[0]));
+  assert.deepEqual(JSON.parse(bodies[0]), { client_run_id: clientRunId, photo_id: "photo-a",
+    config_id: "config-a", vehicle_profile_id: "vehicle-a" });
+  assert.ok(requests.every(request => request.headers.get("Idempotency-Key") === "round-analysis-a"));
+  const waiting = changes.filter(change => change.status === "capacity_wait");
+  assert.equal(waiting.length, 6);
+  assert.ok(waiting.every(change => change.busy && change.stage === "capacity_wait" && change.photo_id === "photo-a"
+    && change.job_id === null && change.reason_code === "capacity_exceeded" && change.error === null && change.outcome === null));
+  for (const secret of ["private-test-token", "hidden-token"]) assert.equal(JSON.stringify(changes).includes(secret), false);
+});
+
+test("capacity delay keeps the existing 1500ms cadence independently of faster result polling", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let announce, attempts = 0;
+  const waiting = new Promise(resolve => { announce = resolve; });
+  const { run, calls } = harness({ waitForCapacity: true, pollIntervalMs: 250,
+    onChange(value) { if (value.status === "capacity_wait") announce(); },
+    handlers: { analysis: ({ run: active }) => ++attempts === 1
+      ? response({ error: { code: "capacity_exceeded", message: "full" } }, 429)
+      : response({ job_id: "job-a", photo_id: "photo-a", client_run_id: active.snapshot().client_run_id,
+        status: "queued", result: null }, 202) },
+  });
+  const pending = run.start(); await waiting;
+  t.mock.timers.tick(1499);
+  assert.equal(calls.filter(call => call.kind === "analysis").length, 1);
+  t.mock.timers.tick(1);
+  assert.equal((await pending).status, "succeeded"); assert.equal(attempts, 2);
+});
+
+test("stop and disposal promptly interrupt capacity waiting without another request", async () => {
+  for (const action of ["stop", "dispose"]) {
+    let announce;
+    const waiting = new Promise(resolve => { announce = resolve; });
+    const changes = [];
+    const { run, calls } = harness({ waitForCapacity: true, capacityRetryMs: 60000,
+      onChange(value) { changes.push(value); if (value.status === "capacity_wait") announce(); },
+      handlers: { analysis: () => response({ error: { code: "capacity_exceeded", message: "full" } }, 429) },
+    });
+    const pending = run.start(); await waiting;
+    run[action](); const count = changes.length;
+    const value = await pending;
+    assert.equal(value.status, "stopped"); assert.equal(value.busy, false); assert.equal(value.photo_id, "photo-a");
+    assert.equal(value.job_id, null); assert.equal(changes.length, count);
+    assert.deepEqual(calls.map(call => call.kind), ["photos", "analysis"]);
+    run.dispose();
+  }
+});
+
+test("capacity retry rechecks the round before sending and stops when it expires", async () => {
+  let checks = 0;
+  const { run, calls } = harness({ waitForCapacity: true, capacityRetryMs: 1,
+    beforeStep(stage) { if (stage === "analysis" && ++checks === 2) throw new Error("round expired"); },
+    handlers: { analysis: () => response({ error: { code: "capacity_exceeded", message: "full" } }, 429) },
+  });
+  const value = await run.start();
+  assert.equal(checks, 2); assert.equal(value.status, "error"); assert.equal(value.error.code, "request_hook_failed");
+  assert.equal(value.photo_id, "photo-a"); assert.equal(value.job_id, null);
+  assert.deepEqual(calls.map(call => call.kind), ["photos", "analysis"]);
+});
+
+test("manual capacity errors and non-capacity failures never retry automatically", async () => {
+  const failures = [[401, "authentication_required"], [403, "forbidden"], [409, "idempotency_conflict"],
+    [422, "invalid_input"], [429, "rate_limited"], [503, "capacity_exceeded"]];
+  for (const [status, code] of failures.concat([[429, "capacity_exceeded"]])) {
+    const waitForCapacity = !(status === 429 && code === "capacity_exceeded");
+    const { run, calls } = harness({ waitForCapacity, capacityRetryMs: 1,
+      handlers: { analysis: () => response({ error: { code, message: "request rejected" } }, status) },
+    });
+    const value = await run.start();
+    assert.equal(value.status, "error"); assert.equal(value.error.code, code); assert.equal(value.error.http_status, status);
+    assert.deepEqual(calls.map(call => call.kind), ["photos", "analysis"]);
+  }
+  const { run, calls } = harness({ waitForCapacity: true, capacityRetryMs: 1,
+    handlers: { photos: () => response({ error: { code: "capacity_exceeded", message: "full" } }, 429) },
+  });
+  assert.equal((await run.start()).status, "error");
+  assert.deepEqual(calls.map(call => call.kind), ["photos"]);
+});
+
 test("mismatched photo, job or result identifiers stop the chain instead of showing another capture", async () => {
   for (const handlers of [
     { photos: () => response({ photo_id: "photo-a", ...input().metadata, road_segment_id: "wrong-road", storage_status: "available" }, 201) },
@@ -348,6 +453,19 @@ test("publication checks exact result and version, including superseded and miss
     [[makeRoad({ version: 7, analysis_result_id: "wrong-result" })], "unverified"]]) {
     const { run } = harness({ handlers: { road: () => response({ items, next_cursor: null }) } });
     const value = await run.start(); assert.equal(value.status, "succeeded"); assert.equal(value.publication_state, expected);
+  }
+});
+
+test("judgment writes that only raise the road version keep the same result current", async () => {
+  // 관제자 판단 등록·취소는 결과 ID를 그대로 두고 도로 version만 7 → 8 → 9로 올린다.
+  for (const [road, expected, reason] of [
+    [makeRoad({ version: 8, effective_passability: "passable" }), "current", null],
+    [makeRoad({ version: 9 }), "current", null],
+    [makeRoad({ version: 6 }), "unverified", "road_status_changed"],
+    [makeRoad({ version: 9, analysis_result_id: "new-result" }), "superseded", "road_status_changed"]]) {
+    const { run } = harness({ handlers: { road: () => response({ items: [road], next_cursor: null }) } });
+    const value = await run.start();
+    assert.equal(value.publication_state, expected); assert.equal(value.reason_code, reason);
   }
 });
 
@@ -438,7 +556,8 @@ test("server-supplied status_path is ignored; URLs always use encoded IDs on the
 });
 
 test("invalid configuration is rejected before transport and subscribers cannot mutate state or duplicate requests", async () => {
-  for (const patch of [{ token: "contains space" }, { maxPolls: 0 }, { requestTimeoutMs: 0 }, { apiBase: "https://user:pass@example.test" }]) {
+  for (const patch of [{ token: "contains space" }, { maxPolls: 0 }, { requestTimeoutMs: 0 }, { apiBase: "https://user:pass@example.test" },
+    { waitForCapacity: "true" }, { capacityRetryMs: 0 }, { capacityRetryMs: -1 }, { capacityRetryMs: Infinity }, { capacityRetryMs: 60001 }]) {
     assert.throws(() => harness(patch));
   }
   const { run, calls } = harness({ onChange: state => { state.photo_id = "tampered"; throw new Error("UI failed"); } });

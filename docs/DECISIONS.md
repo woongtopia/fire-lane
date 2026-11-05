@@ -10346,6 +10346,22 @@ API 요청·응답 형식과 DB 표는 바꾸지 않았다(`publication_reason_c
 
 PR #399의 차량 모델 CI는 `ubuntu-latest`가 Ubuntu 26.04를 선택하면서 고정 Python 3.12.7 배포본을 찾지 못해 검사 시작 전에 실패했다. 공식 `actions/python-versions` 배포 목록에서 3.12.7의 Linux 24.04 x64 지원을 확인해 Linux runner만 `ubuntu-24.04`로 고정한다. Linux·Windows의 Python 3.12.7 일치, 원본 바이트 검사와 차량 생성 검사는 유지한다. 로컬 Python 3.12.14에서 CI 환경·원본 바이트 40개와 차량 모델 30개 검사를 통과했으며, 실제 runner와 Python 3.12.7 조합은 원격 CI에서 별도로 확인한다.
 
+### 383-4. 방향별 촬영과 분석 대기를 겹치고 회차 결과를 빠르게 확인한다
+
+> 2026-11-05 · 사용자 요청 · [#396](https://github.com/woongtopia/fire-lane/issues/396)의 3D 작업 · [#397](https://github.com/woongtopia/fire-lane/issues/397)
+
+최신 dev `02494eb`를 part/3d에 충돌 없이 반영한 뒤 §383-2의 방향별 순차 대기를 개선한다. 촬영·사진 등록 순서는 유지하고, 사진 선보고가 끝난 방향의 분석을 기다리는 동안 다음 방향을 촬영한다. 실행 중 방향은 최대 4개로 제한하며 마지막 방향 이후에는 남은 결과와 보고를 모두 기다린다. 서버의 데이터셋 전체 대기 한도는 다른 사용자의 작업도 포함하므로, 클라이언트 한도만으로 429가 없어졌다고 보지 않는다.
+
+자동 회차의 분석 접수에서만 429 `capacity_exceeded`를 대기로 처리하고 같은 사진·실행 UUID·본문·Idempotency-Key로 재전송한다. 기본 재시도 간격은 1.5초이며 취소·만료·중지를 다시 확인한다. 결과 조회는 회차 실행에서 0.25초·최대 480회로 바꿔 기존 약 120초의 대기 범위를 유지한다. 수동 분석의 기본 간격과 GIS의 15초 회차 생성·3D의 2초 요청 조회는 바꾸지 않는다. 동시 완료의 회차 GET·버전 PUT을 직렬화하고, 늦은 pending 스냅샷이 이미 보고한 성공·실패·재사용을 덮지 못하게 한다.
+
+사용자가 #396의 순서를 다시 확인해 이번 변경은 1번 방향별 대기 제거와 2번 조회 간격 단축으로 한정한다. 3번의 초기 계획은 같은 장면의 촬영·업로드 생략이었으나, 같은 날 사용자가 전달한 담당자 답변에 따라 **simulation도 매 회차 새 사진을 보내고 서버가 사진 비교 후 재사용 여부를 판단**하는 방식으로 정정한다. 실제 사진과 같은 처리 과정·소요 시간을 검증하기 위해서다. 현재 3D의 새 촬영·등록·분석 요청 흐름을 유지하며 서버의 기존 `same_frame`·`frame_unchanged` 처리를 사용한다(09 §3). 해당 성공 결과는 회차의 `succeeded`로 보고하고, 이전 작업을 직접 참조하는 별도 `analysis_status=reused` 계약으로 바꾸지 않는다. 자동 결과 JSON의 신규 추론·서버 재사용 구분 기록과 촬영부터 GIS 반영까지의 전체 시간 검증은 후속으로 남긴다. 4번 해상도/JPEG 변경은 동일 자료의 폭 결과 비교 후 결정하며, 서버 작업자/GPU·GIS 촬영 범위는 담당자와 별도로 맞춘다.
+
+방향별 촬영·등록·분석 대기 시간과 배치 경과시간을 기존 결과 JSON에 남긴다. 서로 겹친 단계 시간을 합쳐 전체 시간으로 쓰지 않는다. 이 기록의 종료점은 3D 배치 처리이므로 GIS 경로 표시까지의 5초 KPI나 EC2 15초 회차 달성을 대신하지 않는다. 구조·브라우저 진단은 실제 서버·AI 전체 시간 측정과 구분한다.
+
+최종 범위의 Node 검사 596개·문서 검사 51개와 JS 의존 그래프 검사(103개 모듈, 순환·미해결 0개)를 통과했다. [EXP-20261105-06](../data/field/experiments/EXP-20261105-06/EXP-20261105-06-browser-results.json)은 클라우드 Linux·Chromium 154·SwiftShader에서 실제 GCTV3의 3방향을 렌더하고 합성 API로 16개 항목을 확인했다. 1920×1080 PNG 10장, 촬영과 분석 대기의 겹침, 429 동일 요청 재시도, 중지·취소 이후 보고 차단이 확인됐고 JS 예외는 없었다. 관찰된 결과 조회 간격의 중앙값은 274.9ms였으나 렌더링 때문에 최대 4.27초까지 지연됐다. 250ms는 설정한 주기이며 실시간 보장이 아니다. 실제 EC2·AI 성능 검증은 아직이며, 앞선 실패·분리 전 재사용 진단·미실행 실험 기록도 보존한다.
+
+강제자 — `capture-batch.test.mjs`의 방향 간 겹침·4개 제한·중지/재시도, `analysis-api.test.mjs`의 용량 대기·동일 요청 보존·인증, `automatic-capture.test.mjs`의 회차 전용 실행 설정과 기존 등록·분석 연결, `capture-request-worker.test.mjs`의 동시 보고·취소 검사가 맡는다. 실제 전체 15초·응답 5초 측정과 dev 통합, 서버 재사용의 구분 기록·통합 검증은 #396·#397의 남은 완료 조건으로 확인한다.
+
 ## 384. 기준 사진과 비교해 무변화는 재사용하고, 변화·비교 불가는 다시 재며, 변화 뒤 실패는 도로 값을 비운다
 
 > 2026-10-29 · 사용자 요청 · 사진 분석(이가연) · PLAN #96 일부 · §381 후속
@@ -10822,3 +10838,47 @@ GIS의 관제자 가능/불가 판단(#344)은 탭 저장소에만 있어 새로
 검증 — 합성 자료만 썼다. DB 없는 검사: `tests/test_api_manual_judgments.py`의 형식·권한·라우트·도로 상태 항목 검사와 `test_api_roads.py`·`test_photo_api_proxy.py`·`test_api_migration_graph.py`가 통과했다. 실제 PostgreSQL 검사: 로컬 Docker DB에 `tools/test_api_postgres.py`로 임시 시험 DB를 만들어 CI의 DB 검사 목록 전체(이번 파일 포함)를 돌렸다. 처음에는 기존 시험 세 곳의 표 비우기 목록과 분석 완료의 가짜 DB 행이 새 표·열을 몰라 실패했고, 그 시험 준비만 고친 뒤 분석·판단 파일을 다시 돌려 통과했다. 화면(GIS)에서 호출, dev 반영, EC2 마이그레이션은 하지 않았다.
 
 강제자 — `tests/test_api_manual_judgments.py`(등록·조회·취소, viewer·operator 쓰기 거부, 같은 Idempotency-Key 재전송과 다른 본문 409, 버전 충돌, 기한 미정 비대체, 대체·취소 뒤 재활성화 없음, 만료 표시, 새 분석 뒤 재검토 전환, real·simulation 분리), `tests/test_api_migration_graph.py`(head), `tests/test_api_postgres.py`의 `db_check_privileges` 권한 검사(판단 표·새 열), `tests/test_photo_api_proxy.py`(로컬 중계 허용 경로). CI의 실제 DB 검사 단계에 새 시험 파일을 더했다.
+
+## 411. 가상 CCTV 등록·시나리오별 조회·시나리오 전체 삭제를 공통 서버에 둔다
+
+> 2026-11-05 · 사용자 요청(#370의 11/5~11/6 재웅 몫) · §375·§383·§395 후속
+
+사용자는 #370의 11/5~11/6 서버 작업인 시나리오별 조회 API, 가상 CCTV 등록·조회 API, 시나리오 삭제 API를 구현하도록 요청했다. 09 §2.1에는 2026-10-28의 최소 연결 목록만 있고 11/2~11/3에 정하기로 한 경로·필드 초안이 남지 않아, CONNECT §6 원칙대로 서버 쪽 기본값을 정해 구현하고 09 §2.1에 계약을 적었다. 3D·GIS는 PR에서 필드 변경을 제안할 수 있다.
+
+**시나리오 ID는 서버가, 가상 CCTV ID는 3D가 만든다.** §3.6 보관함이 이미 저장 때 `scenario-<hex>`와 자동 이름을 만들고 dev·EC2에 있으므로 10/28 목록의 "3D가 시나리오 ID를 만든다"는 가상 CCTV에만 적용한다. 가상 CCTV는 3D `virtual-camera-state.js`가 설치 때 만드는 `virtual-cctv-<설치 세션>-<번호>`를 그대로 받고 서버는 형식·중복·연결 도로만 검사한다. 같은 ID는 한 시나리오 안에서만 유일하다(`virtual_camera` 기본키 `(scenario_id, id)`). 장면을 다시 저장하면 새 시나리오가 같은 카메라 ID를 다시 등록하기 때문이다. 같은 ID·같은 값의 재등록은 200으로 기존 항목을 돌려주고, 같은 ID·다른 위치/방향/도로는 409다(옮긴 CCTV는 새 ID, CONNECT §5.2 1번). 연결 도로가 없는 카메라는 `road_segment_id: null`로 등록할 수 있다. 사진 등록은 `source_kind=simulation`이고 그 시나리오에 등록된 가상 CCTV ID일 때만 받으며, 가상 ID는 GIS 대장 검사 대신 이 등록 표로 확인한다. 촬영 회차(§383)의 `camera_ids`는 그대로 GIS 대장 ID만 받는다.
+
+**시나리오별 조회는 새 주소 대신 기존 조회에 `scenario_id`를 더한다.** `GET /roads/status?scenario_id=`는 도로마다 그 시나리오 사진의 가장 최근 게시 결과(`publication_status=published`, `road_status_version` 최대) 하나로 항목을 만들고, 결과가 없는 도로는 `missing`이다. 다른 시나리오·real 결과를 섞지 않는다. `version`은 공통 현재본의 번호를 그대로 둔다. 시나리오별 번호를 새로 만들면 §315의 현재본 번호와 두 번호 체계가 생기기 때문이다. `GET /photos?scenario_id=`도 같은 원칙이다. real 데이터셋에서 `scenario_id`를 보내면 422다.
+
+**삭제는 한 트랜잭션에서 DB를 지우고 기록하며, 파일은 장부로 넘긴다.** `DELETE /scenarios/{id}`는 가상 CCTV·사진(이력)·분석 작업·결과·시나리오 행을 지우고, 지운 결과를 현재본으로 쓰던 도로 상태를 남은 최신 게시 결과(다른 시나리오 포함) 또는 `missing`으로 `version+1`과 함께 되돌린 뒤 바뀐 도로 목록(§4.1 항목 형식)을 응답한다. 삭제 기록 `scenario_deletion`은 같은 트랜잭션에 넣어 실패한 삭제는 기록도 남지 않고, 기록이 있으면 DB 삭제는 끝난 것이다. 사진·manifest·미리보기 파일은 장부 `storage_object`를 `discarded`(사유 `scenario_deleted`)로 바꾼 뒤 기존 `compensate`가 지운다. 실패는 `cleanup_failed`와 감사 사건 `scenario_deletion`에 남고 `tools/storage_reconcile.py`가 다시 본다. 새 파일 삭제 절차를 만들지 않고 §346·§351의 보상 처리를 재사용한 것이다. 진행 중인 분석(queued/running)이나 촬영 회차(pending/running)가 있으면 409 `job_not_ready`로 거절한다. 작업자가 지운 행을 갱신하다 실패하는 상황을 만들지 않기 위해서다. 서버 경로 조회 이력(`route_segment.analysis_result_id`)이 결과를 참조하면 409 `policy_unresolved`로 거절한다. 발표 범위에서는 서버 경로 API를 쓰지 않으므로(§375) 경로 이력을 지우거나 고치는 쪽보다 거절이 안전하다. 촬영 회차 이력은 지우지 않는다. 재전송 키를 DELETE에도 요구해 같은 키의 재시도가 두 번째 삭제(404) 대신 첫 응답을 받게 했고, 이를 위해 `request_operation`이 DELETE를 허용한다.
+
+**권한.** 마이그레이션 `d2e3f4a5b6c7`이 `virtual_camera`·`scenario_deletion` 표를 두 스키마에 만들고 API 계정에 시나리오·가상 CCTV·사진·사진 이력·분석 작업·작업 차량·분석 결과의 DELETE를 준다. real 데이터는 HTTP 기능이 403으로 막으며 route 표에는 DELETE를 주지 않는다. 조회 계정은 그대로 읽기만 한다. §3.6의 "수정·삭제 경로를 제공하지 않는다"는 수정에만 남고 삭제는 이 결정으로 바뀐다.
+
+**되돌린 도로는 결과 번호가 도로 번호보다 작을 수 있고, 서버 경로 계산은 이를 현재본으로 읽는다.** 게시 때는 `road_status.version`과 결과의 `road_status_version`이 같다. 삭제가 도로를 남은 이전 게시 결과로 되돌리면 도로 번호만 올라간다. 서버 경로 계산(`navigation_db._state`)이 두 번호가 같을 때만 현재본으로 보던 검사는 그대로 두면 되돌린 뒤 simulation 경로 조회가 503이 된다. 그래서 "결과 번호 ≤ 도로 번호"로 바꿨다. 결과 번호가 도로보다 큰 경우와 번호가 없는 경우는 여전히 어긋남으로 거절한다. 게시 경로는 언제나 두 번호를 같게 쓰므로 작은 쪽은 되돌림에서만 생긴다. 결과 행의 번호를 고치거나 이전 결과를 새 결과로 복사하지 않은 이유는 분석 이력을 바꾸지 않기 위해서다. 3D `analysis-api.js`처럼 두 번호의 일치로 게시 상태를 보는 화면은 되돌린 도로를 `superseded`로 볼 수 있어 09 §2.1에 `analysis_result_id`도 함께 보라고 적었다. 판정 숫자(폭·차감·색 경계)는 바꾸지 않았다.
+
+**삭제 감사 사건은 공통 허용 키로 남긴다.** 감사 로그(`audit.py`)는 허용 키 밖 값을 버리고 `dropped=n`만 남긴다. 로컬 HTTP 확인(EXP-20261105-07)에서 `scenario_deletion` 사건이 `dropped=4`만 남은 것을 보고, 허용 키에 `scenario_id`(서버가 만든 `scenario-<hex>`, 개인 식별 정보 아님)와 `files_failed`를 더했다. 사건은 `scenario_id`·`outcome`(`succeeded` 또는 파일이 남으면 `cleanup_incomplete`)·`count`(정리 대상 파일 수)·`files_failed`를 남긴다. 파일마다의 결과는 기존 `storage_compensation` 사건이 남긴다.
+
+**part/infra 병합 때 먼저 반영된 관제자 판단(§410)에 맞췄다.** 같은 날 part/infra에 먼저 들어간 §410의 마이그레이션 `fa99c51b9ed0`도 `c361d57d1805` 다음이어서, 나중에 합치는 이 작업이 `d2e3f4a5b6c7`의 부모를 `fa99c51b9ed0`으로 옮겨 head를 하나로 유지했다(MASTER §12-4, §410의 예고대로). 두 마이그레이션은 서로 다른 표만 만들고 권한도 겹치지 않는다. 삭제가 도로를 되돌리면 관측이 바뀌므로, 새 분석 게시와 같은 `manual_judgments.invalidate_for_new_observation`으로 적용 중인 판단을 `needs_review`(`new_observation`)로 돌리고 `road_status.active_manual_judgment_id`를 비운다. 판단 행은 지우지 않는다(§410의 삭제 없음). §410이 `based_on_analysis_result_id`에 외래키를 두지 않았으므로 판단이 가리키던 결과를 지워도 삭제가 막히지 않는다. 시나리오별 도로 상태 조회는 적용 중인 판단이 그 시나리오 결과를 보고 내린 것(`based_on_analysis_result_id`가 같음)일 때만 붙인다. 다른 시나리오나 공통 현재본을 보고 내린 판단을 섞지 않기 위해서다.
+
+강제자 — `tests/test_api_scenarios.py`(가상 CCTV 입력 형식, DELETE의 키·데이터셋·DB 미준비 거절), `tests/test_api_scenarios_postgres.py`(시나리오별 등록·재등록·이동 409·표시 번호 409·없는 도로 422, 가상 CCTV 사진 등록, 시나리오별 도로 상태·사진 조회, 삭제 뒤 이전 결과 복귀·missing 복귀·서버 경로 계산의 되돌린 도로 읽기·되돌린 도로의 판단 재검토·시나리오별 판단 구분·파일 삭제·기록 행·감사 사건 키·재전송 재사용·진행 중 분석/회차 거절), `tests/test_api_navigation_db.py`(이전 결과로 되돌린 도로 허용, 결과 번호가 크거나 없으면 거절), `tests/test_api_migration_graph.py`(단일 head·표 생성), `tools/db_check_privileges.py`(시나리오 표·연쇄 삭제 권한). 임시 PostgreSQL과 합성 분석기로 확인했다. 2026-11-05 로컬 DB(head d4e5f6a7b8c9 → d2e3f4a5b6c7, 적용 전 백업·격리 복원 대조 통과)에서 권한 검사 972건 통과, 실제 HTTP로 등록→조회→삭제→도로 상태 복귀를 확인했다(EXP-20261105-07, 분석기는 합성이라 폭 품질은 미평가, 감사 키 수정은 HTTP 확인 뒤라 PostgreSQL 테스트로만 확인). 변경은 part/infra에 먼저 반영했고 dev 병합·EC2 수동 배포(백업·격리 복원 → 마이그레이션 → 권한 검사 → API/edge 교체 → state)·3D 등록 호출·GIS 시나리오 선택 화면은 별도다.
+
+## 412. 시나리오 조회·삭제는 측정 실패로 비운 관측을 최신 관측으로 보고, 삭제·사진 등록·분석 접수는 같은 시나리오 잠금을 쓴다
+
+> 2026-11-05 · PR #414 리뷰(가연·지혜·진욱) 반영 · §411 보완 · §384·§410 후속
+
+PR #414 최신 커밋(7830637f) 리뷰에서 지적된 네 가지를 고쳤다. 사용자 요청으로 가상 CCTV 1,000개 상한과 같은 가상 CCTV 동시 등록의 500은 이번 범위에서 뺐다.
+
+**측정 실패로 비운 관측도 "가장 최근 관측"이다.** §384는 장면이 바뀐 뒤(또는 비교 불가) 측정에 실패하면 공통 도로 상태를 missing으로 비운다. 그런데 §411의 시나리오별 조회와 삭제 뒤 복원은 게시된 성공만 골라 그보다 오래된 성공을 `current`/통행 가능으로 되살렸다. 이 실패 결과에 `publication_reason_code=observation_cleared`를 남기고(다른 실패는 그대로 `analysis_failed`), 두 곳 모두 도로 상태를 바꾼 결과(게시 성공 또는 `observation_cleared`) 중 가장 최근 것 하나를 고른 뒤 그것이 게시 성공일 때만 현재 결과로 쓴다. 실패면 missing이다. 새 표나 열을 만들지 않으려고 기존 사유 열을 썼다. `road_status_version`은 게시 결과만 가진다는 DB CHECK(`ck_analysis_result_published_version`)가 있어, 순서는 `finished_at`으로 정한다. `_finish`가 도로·차량 행을 `FOR UPDATE`로 잠근 뒤 결과 시각을 찍으므로 같은 도로·차량 안에서는 이 순서가 도로 상태에 반영된 순서와 같다. 조건 한 곳(`photo_analysis_service.STATUS_CHANGING_RESULT`)을 조회와 삭제가 함께 쓴다.
+
+**이전 형식 실패(`analysis_failed`)는 비웠을 수도 있는 관측으로 본다(0eb8ccee 가연 재리뷰 보완).** 수정 전 코드(10/23~11/5)는 관측을 비운 실패와 비우지 않은 실패를 모두 `analysis_failed`로 저장했다. 위 조건은 `observation_cleared`만 골라, 이미 저장된 실패 뒤의 과거 성공을 시나리오 조회가 다시 통행 가능으로 냈다. 그때 도로 상태가 비워졌는지는 저장되지 않아 기존 행만으로는 정확히 가릴 수 없다. 그래서 새 실패는 비움 `observation_cleared`와 유지 `observation_kept`(기준 사진 없음, 더 새 입력·버전)로 나눠 저장하고(위 문단의 "다른 실패는 그대로 `analysis_failed`"를 이렇게 바꿨다), 이제 `analysis_failed`는 이전 형식에만 남는다. 조건은 `observation_cleared`와 `analysis_failed`를 함께 최신 관측으로 센다. 이전 실패가 가장 최근이면 그보다 오래된 성공을 확정하지 않고 missing으로 두며, 그 뒤의 새 성공은 평소처럼 current다. 기존 행을 고치는 마이그레이션은 쓰지 않았다. 비웠는지 근거가 없어 행마다 옳은 값을 정할 수 없고, 분석 결과 이력을 바꾸게 되며(09 §3.4 "원본 결과 이력만 보존"), 새 revision과 EC2 적용 단계가 하나 더 생긴다. 조회 조건은 데이터를 바꾸지 않고 시나리오 조회와 삭제 뒤 복원에 같은 기준으로 적용된다. 대가로 이전 형식의 비우지 않은 실패(기준 없음·밀린 입력)도 그 뒤 성공을 가리는 쪽으로 보수적으로 처리된다. 공통 `GET /roads/status`는 저장된 `road_status`를 그대로 읽으므로 영향이 없다.
+
+**삭제·사진 등록·분석 접수는 같은 시나리오 조언 잠금을 쓴다.** §411은 삭제끼리만 조언 잠금으로 줄 세워, 삭제의 진행 작업 검사 직후 접수된 분석 작업을 삭제가 지우거나(접수 202 → 삭제 200 → 작업 404), 가상 CCTV 확인을 마친 사진 등록이 삭제 뒤에 들어올 수 있었다. 이제 삭제는 `pg_advisory_xact_lock`(배타), 그 시나리오의 `POST /photos`·`POST /analysis-jobs`는 같은 키의 `pg_advisory_xact_lock_shared`(공유)를 잡는다(`scenario_repository.lock_scenario`). 등록·접수끼리는 서로 막지 않는다. 공유 잠금 뒤 `scenario_deletion` 기록이 있으면 404로 거절한다. 시나리오 행이 아니라 삭제 기록을 보는 이유는 3D 장면 ID처럼 서버에 저장하지 않은 시나리오 ID로도 사진을 올릴 수 있기 때문이다. 접수가 먼저면 삭제는 잠금 뒤 그 작업을 보고 409 `job_not_ready`, 등록이 먼저면 삭제가 그 사진까지 지운다. 사진 교체(`PUT /photos`)는 사진 행 잠금으로 이미 삭제와 줄을 선다. API 계정은 `scenario` 행을 고칠 권한이 없어 행 잠금 대신 조언 잠금을 쓴다(§411과 같다).
+
+**교체 전 사진 파일도 지운다.** 삭제는 `photo_revision`을 지우기 전에 모든 버전의 `object_key`·`experiment_manifest_key`를 모아, 미리보기·현재 사진과 합쳐 중복 없는 목록 하나로 장부 `discarded`·파일 정리·`deleted.objects`·`scenario_deletion.object_count`를 처리한다.
+
+**만료된 촬영 회차는 삭제를 막지 않는다.** 촬영 회차는 만료를 저장하지 않고 조회 시각으로 판정한다(§383). 삭제도 같은 기준(`capture_requests.count_active_for_scenario`: pending/running이고 `expires_at`이 지나지 않은 회차)으로 센다. 만료 전 회차의 거절은 그대로다.
+
+**같은 결과 ID면 도로 version이 커도 현재 결과다.** 관제자 판단 등록·취소(§410)와 삭제 뒤 복원은 결과를 바꾸지 않고 도로 `version`만 올린다. 3D `analysis-api.js`는 결과 ID가 같고 도로 `version`이 결과의 `road_status_version` 이상이면 `current`로 본다. 결과 ID가 다르면 이전처럼 도로 version이 크면 `superseded`, 아니면 `unverified`다.
+
+**시나리오 연쇄 삭제용 DELETE는 simulation 표에만 준다.** §411의 `d2e3f4a5b6c7`이 real 사진·이력·분석 표에도 API 계정 DELETE를 줬다. real에는 시나리오 삭제가 없으므로 이 revision의 GRANT를 simulation으로 좁혔다. dev·EC2에 아직 반영되지 않은 revision이라 새 revision을 더하지 않고 그 파일을 고쳤다. 이미 이 revision을 적용한 DB는 real 7개 표의 DELETE를 직접 회수해야 권한 검사가 통과한다. 2026-11-05 재웅 로컬 DB(head `d2e3f4a5b6c7`)는 `REVOKE DELETE ON real.<표> FROM firelane_api`로 회수한 뒤 `tools/db_check_privileges.py` 1,060건이 통과했다(real 7개 표 DELETE는 42501 거부, simulation은 허용). EC2에는 아직 이 revision이 없어 고친 파일대로 적용된다.
+
+강제자 — `tests/test_api_photo_analysis.py`(변화 뒤 측정 실패의 `observation_cleared`, 공통·시나리오별 조회 모두 missing·복귀 뒤 current), `tests/test_api_scenarios_postgres.py`(성공 → 장면 변경 → 재측정 실패 뒤 두 조회 missing·다른 시나리오 삭제 뒤에도 missing·그 뒤 새 성공은 current를 새 형식과 이전 `analysis_failed` 형식으로 각각, 기준 없는 CCTV 실패 `observation_kept`는 과거 성공을 가리지 않음, 사진 교체 뒤 삭제의 파일 4개·장부·감사 개수, 만료 회차의 삭제 허용, 삭제↔분석 접수와 삭제↔가상 CCTV 사진 등록을 두 순서로 동시에 보내 상대가 같은 잠금을 기다렸는지와 404/409/200 결과 확인), `scene3d/cctv/analysis-api.test.mjs`(같은 결과 ID의 version 8·9는 current), `tests/test_api_photos_postgres.py`·`tests/test_api_migration_graph.py`·`tools/db_check_privileges.py`(real DELETE 거부, simulation 허용). 동시 요청 검사는 실제 PostgreSQL 임시 DB에서 `pg_locks`의 대기 세션으로 순서를 고정한다. 파일 저장소는 합성 메모리 저장소이며 S3·EC2·3D/GIS 화면 흐름은 확인하지 않았다.

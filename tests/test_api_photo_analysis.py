@@ -246,10 +246,10 @@ class QueueTransaction:
     def __init__(self):
         self.calls = []
         self.retire_calls = []
-        # photo, config, admission lock, team vehicle status rows, run-id replay, queue count,
+        # photo (no scenario), config, admission lock, team vehicle status rows, run-id replay, queue count,
         # job insert, status sequence update (one vehicle loaded for this road).
         self.rows = iter([
-            None, None, (ROAD_ID, "available", "simulation"), (0.3, 0.3),
+            None, None, (ROAD_ID, "available", "simulation", None), (0.3, 0.3),
             [(VEHICLE_ID, 0, 0, 2.5)], (0,), (NOW,), None,
         ])
         self.context = None
@@ -1085,7 +1085,7 @@ def test_analysis_rejects_photo_dataset_mismatch(source_kind, dataset):
 
     tx = QueueTransaction()
     tx.context = SimpleNamespace(dataset_id=dataset, actor_id="synthetic-operator")
-    tx.rows = iter([None, None, (ROAD_ID, "available", source_kind)])
+    tx.rows = iter([None, None, (ROAD_ID, "available", source_kind, None)])
     service = PhotoAnalysisService(lambda: None, object_storage())
     with pytest.raises(ApiError):
         service.enqueue(tx, client_run_id=RUN_ID, photo_id=PHOTO_ID,
@@ -1343,7 +1343,7 @@ def test_one_job_takes_its_own_sequence_for_every_loaded_team_vehicle(vehicle_id
 
     tx = QueueTransaction()
     tx.context = SimpleNamespace(dataset_id="simulation", actor_id="synthetic-operator")
-    tx.rows = iter([None, None, (ROAD_ID, "available", "simulation"), (0.3, 0.3), states,
+    tx.rows = iter([None, None, (ROAD_ID, "available", "simulation", None), (0.3, 0.3), states,
                     (0,), (NOW,), *[None] * (2 * len(states))])
     service = PhotoAnalysisService(lambda: None, object_storage())
 
@@ -1472,13 +1472,17 @@ def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg, monkeypa
         assert requested.status_code == 202, requested.text
         return api.get(f"/api/v1/analysis-jobs/{requested.json()['job_id']}", headers=HEADERS).json()
 
-    def road():
-        return api.get("/api/v1/roads/status", headers=HEADERS, params={
-            "vehicle_profile_id": VEHICLE_ID, "road_segment_id": ROAD_ID}).json()["items"][0]
+    def road(scenario_id=None):
+        params = {"vehicle_profile_id": VEHICLE_ID, "road_segment_id": ROAD_ID}
+        if scenario_id is not None:
+            params["scenario_id"] = scenario_id
+        return api.get("/api/v1/roads/status", headers=HEADERS, params=params).json()["items"][0]
 
+    scenario = metadata()["scenario_id"]  # 사진 A~F는 모두 같은 시나리오다.
     with api:
         first = run("A")["result"]
         assert first["publication_status"] == "published" and road()["version"] == 1
+        assert road(scenario)["analysis_result_id"] == first["analysis_result_id"]
         evidence = api.get(
             f"/api/v1/analysis-results/{first['analysis_result_id']}/segmentation", headers=HEADERS)
         assert evidence.status_code == 200, evidence.text
@@ -1497,9 +1501,15 @@ def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg, monkeypa
 
         failed = run("C")  # 변화 뒤 측정 실패: 과거 성공값을 현재 통과값으로 남기지 않는다
         assert failed["status"] == "failed" and failed["result"]["publication_status"] == "history_only"
+        assert failed["result"]["publication_reason_code"] == "observation_cleared"
         cleared = road()
         assert (cleared["observation_state"], cleared["analysis_result_id"], cleared["ai_color"],
                 cleared["version"]) == ("missing", None, None, 3)
+        # 시나리오별 조회도 과거 성공(A·B)을 골라 통행 가능으로 되살리지 않는다(DECISIONS §412).
+        by_scenario = road(scenario)
+        assert (by_scenario["observation_state"], by_scenario["analysis_result_id"],
+                by_scenario["effective_passability"], by_scenario["version"]) == (
+            "missing", None, "review_required", 3)
 
         narrow = api.get("/api/v1/roads/status", headers=HEADERS, params={
             "vehicle_profile_id": NARROW_VEHICLE_ID, "road_segment_id": ROAD_ID}).json()["items"][0]
@@ -1508,6 +1518,8 @@ def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg, monkeypa
         restored = run("D")["result"]  # 기준 장면으로 돌아오면 기준 값을 다시 게시한다
         assert restored["publication_status"] == "published" and restored["raw_free_width_m"] == 3.1
         assert (road()["observation_state"], road()["version"]) == ("current", 4)
+        assert (road(scenario)["observation_state"], road(scenario)["analysis_result_id"]) == (
+            "current", restored["analysis_result_id"])
 
         moved = run("E")["result"]  # 비교 불가는 무변화로 넘기지 않고 다시 잰다
         assert moved["publication_status"] == "published" and moved["raw_free_width_m"] == 3.5

@@ -66,6 +66,13 @@ def _effective_status(row: dict[str, Any], now: datetime) -> str:
     return "expired" if row["status"] in ACTIVE and now >= row["expires_at"] else row["status"]
 
 
+def count_active_for_scenario(tx: ScopedTransaction, scenario_id: str) -> int:
+    """시나리오 삭제를 막는 회차 수. 조회 응답과 같이 기한이 지난 pending·running은 세지 않는다."""
+    return int(tx.execute(sql.SQL("""SELECT count(*) FROM {} WHERE scenario_id = %s
+        AND status IN ('pending', 'running') AND expires_at > %s""").format(
+        tx.table("capture_request")), (scenario_id, _now())).fetchone()[0])
+
+
 def public(row: dict[str, Any], now: datetime) -> dict[str, Any]:
     """GET·PUT의 전체 회차 자원. 요청자·수령 주체는 내보내지 않는다."""
     return {
