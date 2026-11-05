@@ -10658,7 +10658,7 @@ EC2 3D는 인증된 `/scene3d/deployment.json`으로 common-api 모드를 명시
 
 2026-11-04 이슈 #401 후속 — 위의 사진 근거 ID 조회와 도로색 분리는 유지한다. 촬영 회차 밖 도로색의 바탕은 §406에 따라 정적 폭 비교로 바뀌며, 저장 사진 근거가 있다는 이유만으로 과거 AI 게시색을 적용하지 않는다.
 
-2026-11-05 최신 dev 로컬 반영: `part/infra`의 `b976843e`에 `origin/dev`의 `02494eb2`(PR #405·part/nav 병합 3건)를 받았다. 실제 충돌은 `data/field/experiments/index.csv`(양쪽이 끝에 행 추가 → 모두 보존하고 번호순 정렬), `docs/DECISIONS.md`(dev의 §403~§407을 유지하고 part/infra의 복원 비교 결정을 §408로 옮겨 README 두 곳의 참조를 맞춤), `tests/web_map_assessment.test.mjs`(dev의 §406 정적 폭 비교 동작을 기준으로 받고 옛 unknown 가정의 단언 한 줄을 제거) 3개였다. dev가 `EXP-20261103-01`·`02`를 GIS 진단 실험으로 먼저 커밋했으므로 이 PC의 미커밋 11/3 실험 두 건은 `EXP-20261103-09`·`10`으로 옮기고 §400·§408의 참조를 바꿨다. 검사는 `node --test tests/web_map_assessment.test.mjs` 5개 통과, `pytest tests/test_db_backup.py tests/test_deploy_ec2_release.py tests/test_ec2_dev_workflow.py tests/test_dev_deploy_iam.py` 140개 통과·3개 건너뜀이다. 정식 충돌 해결 기록은 part/infra → dev PR 본문에 적는다.
+2026-11-05 최신 dev 로컬 반영: `part/infra`의 `b976843e`에 `origin/dev`의 `02494eb2`(PR #405·part/nav 병합 3건)를 받았다. 실제 충돌은 `data/field/experiments/index.csv`(양쪽이 끝에 행 추가 → 모두 보존하고 번호순 정렬), `docs/DECISIONS.md`(dev의 §403~§407을 유지하고 part/infra의 복원 비교 결정을 §408로 옮겨 README 두 곳의 참조를 맞춤), `tests/web_map_assessment.test.mjs`(dev의 §406 정적 폭 비교 동작을 기준으로 받고 옛 unknown 가정의 단언 한 줄을 제거) 3개였다. dev가 `EXP-20261103-01`·`02`를 GIS 진단 실험으로 먼저 커밋했으므로 이 PC의 미커밋 11/3 실험 두 건은 `EXP-20261103-09`·`10`으로 옮기고 §400·§408의 참조를 바꿨다. 검사는 `node --test tests/web_map_assessment.test.mjs` 5개 통과, `pytest tests/test_db_backup.py tests/test_deploy_ec2_release.py tests/test_ec2_dev_workflow.py tests/test_dev_deploy_iam.py` 140개 통과·3개 건너뜀이다. 이어 같은 날 다른 세션이 `origin/part/infra`에 올린 `4cba5019`(SegFormer 작업자 재사용, 원래 §404)를 이 병합본에 합쳤다. 충돌은 `index.csv`(행 보존)와 `src/firelane_api/analysis_runtime.py` 하나로, 작업자 재사용 구조를 유지한 채 dev의 B2 근거 검사·tools_dir 경로를 넣고 계약과 다른 모델의 작업자는 버리도록 했다(`tests/test_api_analysis_runtime.py` 포함 80개 통과). 그 결정은 dev의 §404(지도 CCTV 마커)와 겹쳐 §409로 옮겼다. 정식 충돌 해결 기록은 part/infra → dev PR 본문에 적는다.
 
 ## 401. 실험 결과는 요약을 저장소에 두고 큰 원자료는 PC에 둔다
 
@@ -10777,3 +10777,17 @@ CCTV 하나에 여러 방향 사진·도로가 연결될 수 있어, 현재 카�
 강제자 — `tests/test_db_backup.py`가 CHECK 표현 차이, 실제 조건·자료·권한 차이, 기존 백업, 이미지 불일치, 원시 지문 보존과 실패 기록을 검사한다(42개 통과). EXP-20261103-10의 PostgreSQL 18.6 격리 실험은 합성 CHECK 15개의 실제 dump/restore에서 원시 표현 변화 3개와 pretty 비교 일치 15개, 서로 다른 조건 7쌍의 구별을 확인했다. 수정 도구의 실제 백업·복원에서도 원시 불일치 2건을 CHECK 1개로 구분해 잔여 0건을 확인했고 NOT VALID·NO INHERIT와 원시 지문을 보존했다.
 
 실제 EC2 확인 — EXP-20261103-03에서 수정 검증기 SHA-256 `57a0f62376dacc90e25b2eda047bd5b44872ab44e3367ae1ded0fa94de4d0be9`를 일회성 임시 경로에서 실행했다. 새 백업은 37표·12,770행·source_stable=true이며 동일 PostgreSQL 이미지의 격리 복원에서 원시 불일치 8건을 CHECK 4개의 표현 차이로 구분해 잔여 0건을 확인했다. 기존 DB 원시 snapshot·API/DB/edge 컨테이너·배포 state·설정이 같고 임시 복원 컨테이너가 남지 않음을 확인했다. 기존 릴리스·DB·계정은 수정하지 않았다. 최신 dev의 DB 변경과 서비스 배포는 로그인 계정 준비가 남아 있으며 이 결과를 배포 완료로 보고하지 않는다.
+
+## 409. 정식 사진 분석은 SegFormer 작업자를 사진마다 새로 띄우지 않고 계속 쓴다
+
+> 2026-11-02 · 사용자 요청 · 도착지 촬영 회차 시간 단축
+
+도착지 150m 촬영 회차는 CCTV 7곳·21방향이면 한 장씩 차례로 분석하고, EC2 기록상 장당 약 6.2초라 첫 회차가 2분을 넘는다(`EXP-20261027-07`). `analysis_runtime.analyze_photo`는 사진마다 `LocalSegmentationService`를 새로 만들고 닫아서, 사진마다 실행 준비 확인 프로세스와 Python·torch 작업자를 다시 띄웠다. 추론 자체는 장당 약 0.5초다.
+
+이제 모델 폴더마다 서비스 하나를 API 프로세스 안에 두고 다음 사진에 다시 쓴다. 로컬 서버(`tools/serve.py`)가 이미 쓰는 반복 작업자(§293)를 정식 분석에도 쓰는 것이며 `tools/` 코드는 바꾸지 않는다. 사진·결과·모델 객체를 캐시하지 않는 기존 작업자 규칙과 분석 결과·판정 수치·API 응답은 그대로다. 서비스는 503(닫혔거나 실행 준비 확인 실패)·다른 사진의 분할 근거·예상 밖 오류 때만 버리고 다음 사진이 새로 띄운다. 시간 초과·응답 오류는 작업자가 그 프로세스를 이미 버리고, 사진 형식 오류·폭 계산기·DaCUP 실패는 작업자 상태와 무관하므로 그대로 둔다. 서비스를 버릴 때 정리하지 못하면 작업은 원래 사유로 끝내고 `event=segmentation_worker outcome=cleanup_failed` 감사 사건을 남긴다. 작업자는 한 번에 한 사진만 처리하므로 동시에 들어온 분석은 차례를 기다린다. 대신 작업자 메모리(Linux 컨테이너 시험에서 최고 약 768 MiB, MASTER §19)가 API가 켜져 있는 동안 계속 남는다.
+
+여러 작업자나 서버로 나누는 분산처리는 하지 않는다. 팀 EC2 정의(`infra/ec2-ai-test`)는 CPU 4개·GPU 없음이라 같은 CPU를 나눠 쓰고, 비용·배포가 늘어 학생 MVP 범위를 넘는다. 3D 쪽 촬영 순서·겹치기는 3D 담당의 선택 과제로 남긴다.
+
+측정 — `EXP-20261102-01`: 로컬 Docker `firelane-api-ai:local` 일회용 컨테이너(네트워크 없음·CPU 4·메모리 4GB)에서 3D 렌더 6장을 분석 함수로 두 번 쟀다. 기존은 장당 평균 4.61·4.08초, 수정은 첫 장 4.67·4.45초 뒤 2~6번째 평균 1.06·1.14초였고, 상태·폭과 실행 시간을 뺀 분할 기록이 같았다. 사진 등록·DB·HTTP·폴링은 빠진 측정이고 EC2에서는 아직 재지 않았다.
+
+강제자 — `tests/test_api_analysis_runtime.py`(연속 두 사진이 서비스 하나를 쓰고 닫지 않는지, 503·다른 사진 근거 뒤에는 다음 사진이 새 서비스를 쓰는지, 시간 초과·폭·DaCUP 실패는 서비스를 유지하는지, 정리 실패가 원래 사유를 가리지 않고 감사 사건을 남기는지).
