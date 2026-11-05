@@ -95,3 +95,47 @@ def public_scenario(row: dict[str, Any]) -> dict[str, Any]:
 
 def thumbnail_ref(row: dict[str, Any]) -> StoredObjectRef:
     return StoredObjectRef(**{name: row[name] for name in FILE_COLUMNS})
+
+
+# ── 가상 CCTV(09 §2.1) ───────────────────────────────────────────────────────
+# 3D virtual-camera-state.js가 만드는 ID 형식. DB CHECK(ck_virtual_camera_id)와 같다.
+VIRTUAL_CAMERA_ID = re.compile(r"virtual-cctv-[A-Za-z0-9_.-]{1,128}-[1-9][0-9]{0,5}")
+CAMERA_COLUMNS = (
+    "scenario_id", "id", "display_number", "longitude", "latitude", "heading_deg",
+    "road_segment_id", "created_at", "created_by",
+)
+CAMERA_VALUES = ("display_number", "longitude", "latitude", "heading_deg", "road_segment_id")
+
+
+def is_virtual_camera_id(value: object) -> bool:
+    return isinstance(value, str) and VIRTUAL_CAMERA_ID.fullmatch(value) is not None
+
+
+def get_virtual_camera(tx: ScopedTransaction, scenario_id: str, camera_id: str) -> dict[str, Any] | None:
+    row = tx.execute(sql.SQL("SELECT {} FROM {} WHERE scenario_id = %s AND id = %s").format(
+        _columns(CAMERA_COLUMNS), tx.table("virtual_camera")), (scenario_id, camera_id)).fetchone()
+    return None if row is None else dict(zip(CAMERA_COLUMNS, row, strict=True))
+
+
+def insert_virtual_camera(tx: ScopedTransaction, row: dict[str, Any]) -> dict[str, Any]:
+    result = tx.execute(sql.SQL("INSERT INTO {} ({}) VALUES ({}) RETURNING {}").format(
+        tx.table("virtual_camera"), _columns(CAMERA_COLUMNS),
+        sql.SQL(", ").join(sql.Placeholder() for _ in CAMERA_COLUMNS), _columns(CAMERA_COLUMNS),
+    ), tuple(row[name] for name in CAMERA_COLUMNS)).fetchone()
+    return dict(zip(CAMERA_COLUMNS, result, strict=True))
+
+
+def list_virtual_cameras(tx: ScopedTransaction, scenario_id: str) -> list[dict[str, Any]]:
+    rows = tx.execute(sql.SQL("SELECT {} FROM {} WHERE scenario_id = %s ORDER BY display_number").format(
+        _columns(CAMERA_COLUMNS), tx.table("virtual_camera")), (scenario_id,)).fetchall()
+    return [dict(zip(CAMERA_COLUMNS, row, strict=True)) for row in rows]
+
+
+def public_virtual_camera(row: dict[str, Any]) -> dict[str, Any]:
+    """화면 이름 `가상 CCTV n`은 표시용이고 ID와 구분한다. 작성 주체는 내보내지 않는다."""
+    return {
+        "camera_id": row["id"], "scenario_id": row["scenario_id"],
+        "display_name": f"가상 CCTV {row['display_number']}",
+        **{name: row[name] for name in CAMERA_VALUES},
+        "created_at": row["created_at"].astimezone(UTC).isoformat().replace("+00:00", "Z"),
+    }

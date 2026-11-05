@@ -110,6 +110,9 @@ EC2 팀 화면의 `/api/v1` 프록시는 이전 화면 로그인 정보가 브�
 | GET /photos/{photo_id}/content | 사진 파일 전달 | viewer | 가연, S3 접근 환경 재웅 |
 | POST /scenarios | 3D 장면·미리보기 새 저장본 생성(simulation) | operator | 진욱, DB·배포 검토 재웅 |
 | GET /scenarios · /scenarios/{id}/content · /scenarios/{id}/thumbnail | 장면 목록·원본·미리보기 조회(simulation) | viewer | 진욱, DB·배포 검토 재웅 |
+| POST /scenarios/{id}/virtual-cameras | 3D가 설치한 가상 CCTV를 시나리오에 등록(§2.1, simulation) | operator | 재웅, 호출 진욱 |
+| GET /scenarios/{id}/virtual-cameras | 시나리오의 가상 CCTV 목록(위경도·방향·연결 도로·표시 이름) | viewer | 재웅, 호출 지혜·진욱 |
+| DELETE /scenarios/{id} | 시나리오와 그 가상 CCTV·사진·파일·분석 결과 전체 삭제, 도로 상태 되돌림(§2.1) | operator | 재웅, 호출 진욱 |
 | POST /analysis-jobs | 분석 작업 접수 | operator | 가연 |
 | GET /analysis-jobs/{job_id} | 작업 상태·결과 조회 | viewer | 가연 |
 | GET /analysis-results/{analysis_result_id}/segmentation | 결과 한 건의 SegFormer 분석 그림 자료 조회 | viewer | 재웅, 화면 표시 가연 |
@@ -136,11 +139,11 @@ EC2 팀 화면의 `/api/v1` 프록시는 이전 화면 로그인 정보가 브�
 
 <a id="simulation-scenario-contract"></a>
 
-### 2.1 시나리오·가상 CCTV 연결 — 구현 예정
+### 2.1 시나리오·가상 CCTV 연결 — 구현(서버 API), GIS·3D 호출 별도
 
-2026-10-28 사용자 확인과 [#370](https://github.com/woongtopia/fire-lane/issues/370)의 범위를 문서화한다. 전체 흐름·담당·촬영 대상은 [CONNECT §5.2](../docs/CONNECT.md#simulation-scenario-flow)를 따른다. 아래는 구현할 최소 연결이며 현재 제공되는 HTTP API 목록에 추가된 것은 아니다.
+2026-10-28 사용자 확인과 [#370](https://github.com/woongtopia/fire-lane/issues/370)의 범위를 문서화한다. 전체 흐름·담당·촬영 대상은 [CONNECT §5.2](../docs/CONNECT.md#simulation-scenario-flow)를 따른다. 아래 표는 2026-10-28의 최소 연결 목록이고, 그 아래 "2026-11-05 서버 구현" 표가 실제 HTTP 계약이다.
 
-**현행:** 등록 GCTV 사진·분석 API는 있고, `scenario_id`는 사진 메타데이터다. 사용자 설치 CCTV는 §3.2의 GIS 대장 검사에서 거부된다. 서버 시나리오 등록·조회·삭제, 가상 CCTV 등록·조회, 시나리오별 사진·도로 상태 조회는 아직 없다. 로컬 장면 JSON 저장·복원으로 이 서버 연결이 완료되지는 않는다.
+**현행(2026-11-05):** 등록 GCTV 사진·분석 API와 §3.6 시나리오 보관함은 dev에 있다. 시나리오 ID는 §3.6대로 서버가 저장 때 만든다(`scenario-<hex>`, 자동 이름 `시나리오 N`). 아래 표의 "3D가 ID를 만든다"는 **가상 CCTV**에만 적용하며, 시나리오 ID를 3D가 만들지는 않는다. 파일을 불러온 뒤 서버에 없으면 새로 저장(새 ID)한다. 가상 CCTV 등록·조회, 시나리오별 사진·도로 상태 조회, 시나리오 삭제는 2026-11-05 서버에 구현했다(DECISIONS §411, part/infra 반영). 로컬 DB에서 마이그레이션 적용 뒤 실제 HTTP로 등록→조회→삭제→도로 상태 복귀를 확인했다(EXP-20261105-07, 분석기는 합성). dev 병합·EC2 반영과 3D 등록 호출·GIS 시나리오 선택 화면은 아직 없다. 로컬 장면 JSON 저장·복원으로 이 서버 연결이 완료되지는 않는다.
 
 | 연결할 기능 | 최소 입력·응답과 동작 |
 | --- | --- |
@@ -152,7 +155,20 @@ EC2 팀 화면의 `/api/v1` 프록시는 이전 화면 로그인 정보가 브�
 
 사진은 차례로 등록·분석 요청한다. 기존 데이터셋당 분석 대기 한도 4개와 §1의 재전송 규약을 재사용한다. 같은 요청의 재시도는 같은 `Idempotency-Key`를 쓰고, 대기 한도 거절 뒤 기다렸다 재전송한다. 진행·실패 사진을 구분하고 일부 실패를 시나리오 전체 성공으로 표시하지 않는다.
 
-이 §2.1의 시나리오·가상 CCTV 관리 API 경로·정확한 요청/응답 필드·ID 형식·오류 코드·재전송 간격과 예시 JSON은 11/2~11/3 연결 초안에서 정한다. 아직 확정한 HTTP 계약처럼 새 주소나 필드를 만들어 쓰지 않는다. 도착지에 따른 촬영 요청의 별도 초안은 §2.2에서 구분한다. 미정 값은 CONNECT §6에 따라 가정을 적고 기존 공통 규약을 적용한다.
+도착지에 따른 촬영 요청의 별도 계약은 §2.2에서 구분한다. 촬영 회차의 `camera_ids`는 아직 GIS 대장의 CCTV만 받으며 가상 CCTV 방향 촬영은 후속이다.
+
+**2026-11-05 서버 구현(DECISIONS §411).** 모두 simulation 데이터셋 전용이며(real은 403 `forbidden`), 공통 인증·오류·`Idempotency-Key` 규약(§1)을 따른다. 11/2~11/3 연결 초안이 따로 남지 않아 CONNECT §6 원칙대로 아래 값을 서버 쪽 기본으로 정했다. 3D·GIS가 PR에서 필드를 바꾸자고 제안할 수 있다.
+
+| 요청 | 입력·결과 |
+| --- | --- |
+| `POST /scenarios/{scenario_id}/virtual-cameras` (operator) | JSON `{camera_id, display_number, longitude, latitude, heading_deg, road_segment_id}`. `camera_id`는 3D가 설치 때 만든 `virtual-cctv-<설치 세션>-<번호>`(세션 1~128자 `[A-Za-z0-9_.-]`, 번호 1~999999)만 받고 GIS `CCTV-…` ID는 422다. `display_number`는 화면 번호(1~999999), `heading_deg`는 0 이상 360 미만, `road_segment_id`는 도로 대장의 ID 또는 null(도로를 정하지 못한 카메라). 새 등록은 201, 같은 ID·같은 값의 재등록(파일 불러오기 뒤)은 200으로 기존 항목, 같은 ID·다른 위치/방향/도로는 409 `version_conflict`(옮긴 CCTV는 새 ID), 같은 표시 번호는 409, 없는 시나리오는 404, 없는 도로는 422. 같은 카메라 ID는 시나리오마다 따로 등록한다(장면 재저장). 시나리오당 상한은 저장 문서와 같은 1,000개다. |
+| `GET /scenarios/{scenario_id}/virtual-cameras` (viewer) | `{items: [...], next_cursor: null}`. 항목은 `camera_id`, `scenario_id`, `display_name`(`가상 CCTV n`), `display_number`, `longitude`, `latitude`, `heading_deg`, `road_segment_id`, `created_at`(UTC). 작성 주체·내부 키는 넣지 않는다. 표시 번호 순서다. |
+| `POST /photos` · `PUT /photos/{id}`의 `metadata.camera_id` | §3.2에 더해, `source_kind=simulation`이고 `metadata.scenario_id`의 시나리오에 등록된 가상 CCTV ID를 받는다. 등록되지 않은 가상 ID나 real·현장 사진에 쓴 가상 ID는 422 `invalid_input`(`metadata.camera_id`). GIS 대장 검사는 그대로다. |
+| `GET /photos?scenario_id=…` | 그 시나리오 사진만 돌려준다(`camera_id`와 함께 쓸 수 있음). real 데이터셋에서 `scenario_id`를 보내면 422. |
+| `GET /roads/status?vehicle_profile_id=…&scenario_id=…` | §4.1 항목 형식 그대로, 도로마다 **그 시나리오 사진의 가장 최근 게시 결과**만으로 `observation_state`·색·폭·`analysis_result_id`를 채운다. 그 시나리오에 결과가 없는 도로는 `missing`이며 다른 시나리오·real 결과를 섞지 않는다. `version`은 공통 현재본의 번호(시나리오별 번호가 아님). real 데이터셋에서는 422(`query.scenario_id`). 없는 시나리오 ID는 전부 `missing`이다(404가 아님). |
+| `DELETE /scenarios/{scenario_id}` (operator, `Idempotency-Key` 필수) | 한 트랜잭션에서 그 시나리오의 가상 CCTV·사진(이력 포함)·분석 작업·결과·시나리오 행을 지우고, 지운 결과를 현재본으로 쓰던 simulation 도로 상태를 **남은 최신 게시 결과**(다른 시나리오 포함) 또는 `missing`으로 되돌린다(`version+1`). 응답 200 `{scenario_id, name, deleted_at, deleted: {virtual_cameras, photos, analysis_jobs, analysis_results, objects}, changed_roads: [§4.1 항목…]}`. 사진·manifest·미리보기 파일은 장부를 `discarded`(사유 `scenario_deleted`)로 표시한 뒤 지우며, 파일 삭제 실패는 장부 `cleanup_failed`와 감사 사건 `scenario_deletion`에 남고 `tools/storage_reconcile.py`가 다시 본다. DB 삭제와 기록(`scenario_deletion` 표)은 같은 트랜잭션이라 일부 삭제가 완료로 남지 않는다. 거절: 그 시나리오 사진의 분석이 queued/running이면 409 `job_not_ready`, 촬영 회차가 pending/running이면 409 `job_not_ready`(먼저 취소), 서버 경로 조회 이력(route_segment)이 결과를 참조하면 409 `policy_unresolved`(발표 범위에서는 서버 경로 API를 쓰지 않음). 없는 시나리오·이미 지운 시나리오는 404. 같은 키 재전송은 같은 200 본문이다. 촬영 회차 이력(capture_request)은 지우지 않는다. 되돌린 도로는 `version`만 올라가므로 가리키는 결과의 `road_status_version`보다 클 수 있다. 서버 경로 계산은 이를 현재본으로 읽는다. 결과 번호와 도로 번호의 일치로 "현재"를 판단하는 화면은 `analysis_result_id`가 같은지도 함께 본다. |
+
+미정 값은 CONNECT §6에 따라 가정을 적고 기존 공통 규약을 적용한다. DB 변경은 마이그레이션 `d2e3f4a5b6c7`(`virtual_camera`·`scenario_deletion` 표, API 계정의 시나리오 연쇄 삭제 권한)이며 API 재시작 전에 적용한다.
 
 발표·KPI의 경로는 GIS 안전 경로(초록 1·노랑 2·회색 5, 빨강 제외)로 계산한다. §4.3~4.4의 서버 경로 API는 유지하되 이번 시연·KPI에는 쓰지 않는다. 아래 §9의 보관기간 만료 파기·결과 보존은 별도 운영 정책이며, 이 절의 사용자 확인에 따른 시나리오 전체 삭제와 구분한다.
 
@@ -329,7 +345,7 @@ GIS는 이번 photo_id의 원본을 먼저 표시하고, 분석 대기·실패�
 | metadata 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
 | road_segment_id | string | 예 | 같은 데이터셋의 road_segment ID(기존 seg_uid) |
-| camera_id | string 또는 null | 3D는 예 | 현행은 `web/data/cctv.geojson`의 cctv_site_id. 3D 사진은 필수, 현장 사진은 생략 가능. 가상 CCTV ID 허용은 §2.1의 구현 예정 범위 |
+| camera_id | string 또는 null | 3D는 예 | 현행은 `web/data/cctv.geojson`의 cctv_site_id. 3D 사진은 필수, 현장 사진은 생략 가능. 가상 CCTV ID(`virtual-cctv-…`)는 §2.1대로 simulation 사진이고 그 `scenario_id`에 등록된 경우만 받는다(2026-11-05) |
 | source_kind | string | 아니요 | field_photo(기본) / saved_video_frame / simulation. 데이터셋과 일치해야 한다 |
 | label | string | 아니요 | 설명, 최대 2,000자. 생략하면 빈 문자열 |
 | captured_at | UTC string 또는 null | 아니요 | 촬영 시각 |
@@ -500,7 +516,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 ### 4.1 GET /roads/status
 
-필수 쿼리 vehicle_profile_id, 선택 road_segment_id(반복 허용), limit/cursor를 받는다. 현재는 시나리오별 조회가 아니며 해당 확장은 §2.1의 구현 예정 범위다. 응답의 각 항목은 road_segment_id·vehicle_profile_id·version·observation_state·has_cctv·captured_at·updated_at·analysis_result_id·ai_color·raw_free_width_m·free_width_m·manual_judgment·effective_passability·reason_code를 포함한다. 미산출 값은 null이다.
+필수 쿼리 vehicle_profile_id, 선택 road_segment_id(반복 허용), limit/cursor를 받는다. simulation에서는 선택 scenario_id로 그 시나리오 결과만 보는 시나리오별 조회를 할 수 있다(§2.1, 2026-11-05). 응답의 각 항목은 road_segment_id·vehicle_profile_id·version·observation_state·has_cctv·captured_at·updated_at·analysis_result_id·ai_color·raw_free_width_m·free_width_m·manual_judgment·effective_passability·reason_code를 포함한다. 미산출 값은 null이다.
 
 manual_judgment는 없으면 null, 있으면 judgment_id·decision·status·reason·created_at·based_on_analysis_result_id를 포함한다. ai_color는 원본 분석 색상이고 effective_passability는 유효한 사람 판단을 반영한 passable/impassable/review_required다. 사용자 화면에는 AI 근거와 사람이 바꾼 판단을 함께 표시한다.
 

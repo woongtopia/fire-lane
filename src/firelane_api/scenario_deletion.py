@@ -1,0 +1,147 @@
+"""simulation 시나리오 전체 삭제(09 §2.1, CONNECT §5.2 5번).
+
+한 트랜잭션에서 가상 CCTV·사진·분석 작업·결과·시나리오 행을 지우고, simulation 도로 상태를
+남은 최신 게시 결과로 되돌린 뒤 삭제 기록을 남긴다. 파일은 장부(storage_object)를
+discarded로 표시해 기존 보상 처리가 지운다. 진행 중인 분석이나 촬영 회차, 서버 경로 이력의
+참조가 있으면 지우지 않고 409로 알린다. real 데이터셋은 호출 쪽(features.scenarios)이 막는다.
+
+IN    ScopedTransaction, scenario_id, actor_id
+OUT   응답 본문(삭제 건수·바뀐 도로)과 정리할 객체 키 목록
+PARAM 없음
+"""
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+from psycopg import sql
+from psycopg.types.json import Jsonb
+
+from firelane_api.errors import ApiError
+from firelane_api.features.roads import status_item
+from firelane_api.idempotency import ScopedTransaction
+
+
+def _utc(value: datetime) -> str:
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def _count(tx: ScopedTransaction, query: sql.Composable, params: tuple) -> int:
+    return int(tx.execute(query, params).fetchone()[0])
+
+
+def _revert_road_status(tx: ScopedTransaction, result_ids: list[str]) -> list[dict[str, Any]]:
+    """지울 결과를 현재본으로 쓰는 도로를 남은 최신 게시 결과나 missing으로 되돌린다."""
+    if not result_ids:
+        return []
+    affected = tx.execute(sql.SQL("""SELECT road_segment_id, vehicle_profile_id FROM {}
+        WHERE analysis_result_id = ANY(%s)
+        ORDER BY road_segment_id, vehicle_profile_id FOR UPDATE""").format(
+        tx.table("road_status")), (result_ids,)).fetchall()
+    changed = []
+    for road_id, vehicle in affected:
+        replacement = tx.execute(sql.SQL("""SELECT a.id FROM {} a JOIN {} p ON p.id = a.photo_id
+            WHERE p.road_segment_id = %s AND a.vehicle_profile_id = %s
+              AND a.status = 'succeeded' AND a.publication_status = 'published'
+              AND NOT (a.id = ANY(%s))
+            ORDER BY a.road_status_version DESC LIMIT 1""").format(
+            tx.table("analysis_result"), tx.table("photo")),
+            (road_id, vehicle, result_ids)).fetchone()
+        tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id = %s, observation_state = %s,
+            version = version + 1, updated_at = clock_timestamp()
+            WHERE road_segment_id = %s AND vehicle_profile_id = %s""").format(
+            tx.table("road_status")),
+            (replacement[0] if replacement else None, "current" if replacement else "missing",
+             road_id, vehicle))
+        row = tx.execute(sql.SQL("""SELECT s.road_segment_id, s.vehicle_profile_id, s.version,
+                s.observation_state, s.updated_at, s.analysis_result_id,
+                a.status, a.publication_status, a.color, a.raw_free_width_m,
+                a.free_width_m, p.captured_at, a.vehicle_profile_id, p.road_segment_id
+            FROM {} AS s
+            LEFT JOIN {} AS a ON a.id = s.analysis_result_id
+            LEFT JOIN {} AS p ON p.id = a.photo_id
+            WHERE s.road_segment_id = %s AND s.vehicle_profile_id = %s""").format(
+            tx.table("road_status"), tx.table("analysis_result"), tx.table("photo")),
+            (road_id, vehicle)).fetchone()
+        changed.append(status_item(*row))
+    return changed
+
+
+def delete_scenario(tx: ScopedTransaction, scenario_id: str, *, actor_id: str) -> tuple[dict[str, Any], list[str]]:
+    # API 계정은 scenario 행을 고치지 못해 FOR UPDATE를 쓸 수 없다. 같은 시나리오의 동시 삭제는
+    # 조언 잠금으로 줄 세우고, 잠금 뒤의 조회가 먼저 끝난 삭제를 본다(READ COMMITTED).
+    tx.execute(sql.SQL("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"),
+               (f"firelane:scenario-delete:{tx.context.dataset_id}:{scenario_id}",))
+    scenario = tx.execute(sql.SQL("SELECT ordinal, object_key FROM {} WHERE id = %s").format(
+        tx.table("scenario")), (scenario_id,)).fetchone()
+    if scenario is None:
+        raise ApiError("not_found", "저장된 시나리오를 찾을 수 없습니다.")
+    ordinal, thumbnail_key = scenario
+    busy_jobs = _count(tx, sql.SQL("""SELECT count(*) FROM {} j JOIN {} p ON p.id = j.photo_id
+        WHERE p.scenario_id = %s AND j.status IN ('queued', 'running')""").format(
+        tx.table("analysis_job"), tx.table("photo")), (scenario_id,))
+    if busy_jobs:
+        raise ApiError("job_not_ready", "이 시나리오의 사진 분석이 아직 진행 중입니다. 끝난 뒤 다시 삭제해 주세요.",
+                       fields={"analysis_jobs_in_progress": busy_jobs})
+    busy_captures = _count(tx, sql.SQL("""SELECT count(*) FROM {} WHERE scenario_id = %s
+        AND status IN ('pending', 'running')""").format(tx.table("capture_request")), (scenario_id,))
+    if busy_captures:
+        raise ApiError("job_not_ready", "이 시나리오의 촬영 회차가 진행 중입니다. 취소하거나 끝난 뒤 삭제해 주세요.",
+                       fields={"capture_requests_in_progress": busy_captures})
+    route_refs = _count(tx, sql.SQL("""SELECT count(*) FROM {} rs JOIN {} a ON a.id = rs.analysis_result_id
+        JOIN {} p ON p.id = a.photo_id WHERE p.scenario_id = %s""").format(
+        tx.table("route_segment"), tx.table("analysis_result"), tx.table("photo")), (scenario_id,))
+    if route_refs:
+        raise ApiError("policy_unresolved", "서버 경로 조회 이력이 이 시나리오의 분석 결과를 참조해 삭제할 수 없습니다.",
+                       fields={"route_segments": route_refs})
+
+    photos = tx.execute(sql.SQL("""SELECT id, object_key, experiment_manifest_key FROM {}
+        WHERE scenario_id = %s ORDER BY id FOR UPDATE""").format(tx.table("photo")),
+        (scenario_id,)).fetchall()
+    photo_ids = [row[0] for row in photos]
+    result_ids = [row[0] for row in tx.execute(sql.SQL(
+        "SELECT id FROM {} WHERE photo_id = ANY(%s) ORDER BY id").format(
+        tx.table("analysis_result")), (photo_ids,)).fetchall()]
+    job_ids = [row[0] for row in tx.execute(sql.SQL(
+        "SELECT id FROM {} WHERE photo_id = ANY(%s) ORDER BY id").format(
+        tx.table("analysis_job")), (photo_ids,)).fetchall()]
+    changed_roads = _revert_road_status(tx, result_ids)
+
+    object_keys = [thumbnail_key] + [key for row in photos for key in row[1:] if key]
+    tx.execute(sql.SQL("""UPDATE {} SET state = 'discarded', reason_code = 'scenario_deleted',
+        updated_at = clock_timestamp() WHERE object_key = ANY(%s) AND state = 'linked'""").format(
+        tx.table("storage_object")), (object_keys,))
+
+    deleted = {}
+    deleted["analysis_results"] = tx.execute(sql.SQL("DELETE FROM {} WHERE id = ANY(%s)").format(
+        tx.table("analysis_result")), (result_ids,)).rowcount
+    tx.execute(sql.SQL("DELETE FROM {} WHERE analysis_job_id = ANY(%s)").format(
+        tx.table("analysis_job_vehicle")), (job_ids,))
+    deleted["analysis_jobs"] = tx.execute(sql.SQL("DELETE FROM {} WHERE id = ANY(%s)").format(
+        tx.table("analysis_job")), (job_ids,)).rowcount
+    tx.execute(sql.SQL("DELETE FROM {} WHERE photo_id = ANY(%s)").format(
+        tx.table("photo_revision")), (photo_ids,))
+    deleted["photos"] = tx.execute(sql.SQL("DELETE FROM {} WHERE id = ANY(%s)").format(
+        tx.table("photo")), (photo_ids,)).rowcount
+    deleted["virtual_cameras"] = tx.execute(sql.SQL("DELETE FROM {} WHERE scenario_id = %s").format(
+        tx.table("virtual_camera")), (scenario_id,)).rowcount
+    tx.execute(sql.SQL("DELETE FROM {} WHERE id = %s").format(tx.table("scenario")), (scenario_id,))
+    if deleted["photos"] != len(photo_ids) or deleted["analysis_results"] != len(result_ids):
+        raise RuntimeError("scenario deletion removed a different number of rows than it locked")
+
+    deleted_at = datetime.now(UTC)
+    name = f"시나리오 {ordinal}"
+    tx.execute(sql.SQL("""INSERT INTO {} (id, scenario_id, scenario_name, deleted_at, deleted_by,
+        virtual_camera_count, photo_count, analysis_job_count, analysis_result_count,
+        object_count, changed_roads) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""").format(
+        tx.table("scenario_deletion")),
+        (f"scenario-deletion-{uuid.uuid4().hex}", scenario_id, name, deleted_at, actor_id,
+         deleted["virtual_cameras"], deleted["photos"], deleted["analysis_jobs"],
+         deleted["analysis_results"], len(object_keys), Jsonb(changed_roads)))
+    body = {
+        "scenario_id": scenario_id, "name": name, "deleted_at": _utc(deleted_at),
+        "deleted": {**deleted, "objects": len(object_keys)},
+        "changed_roads": changed_roads,
+    }
+    return body, object_keys

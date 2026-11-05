@@ -10751,3 +10751,23 @@ CCTV 하나에 여러 방향 사진·도로가 연결될 수 있어, 현재 카�
 강제자 — 도착지 격자·사진 목록 회귀가 AI/관제자 우선순위, 도면·미확인·주의의 보류, 복수 도로 요약과 판단 변경 후 배지 갱신을 검사한다. 기존 사진 판단·경로 회귀가 근거 변경·철회·차량 조건과 경로 반영을 확인한다. 자동 회귀와 실제 화면 검수는 구분하며 실제 브라우저·EC2·3D/AI 전체 연동과 dev 반영은 아직 확인하지 않았다.
 
 2026-11-04 후속 사용자 요청으로 CCTV 카드의 보류 배경색을 회색에서 노랑으로 변경한다. 흰 글씨와 가능·불가·보류의 판단 조건은 유지한다.
+
+## 411. 가상 CCTV 등록·시나리오별 조회·시나리오 전체 삭제를 공통 서버에 둔다
+
+> 2026-11-05 · 사용자 요청(#370의 11/5~11/6 재웅 몫) · §375·§383·§395 후속
+
+사용자는 #370의 11/5~11/6 서버 작업인 시나리오별 조회 API, 가상 CCTV 등록·조회 API, 시나리오 삭제 API를 구현하도록 요청했다. 09 §2.1에는 2026-10-28의 최소 연결 목록만 있고 11/2~11/3에 정하기로 한 경로·필드 초안이 남지 않아, CONNECT §6 원칙대로 서버 쪽 기본값을 정해 구현하고 09 §2.1에 계약을 적었다. 3D·GIS는 PR에서 필드 변경을 제안할 수 있다.
+
+**시나리오 ID는 서버가, 가상 CCTV ID는 3D가 만든다.** §3.6 보관함이 이미 저장 때 `scenario-<hex>`와 자동 이름을 만들고 dev·EC2에 있으므로 10/28 목록의 "3D가 시나리오 ID를 만든다"는 가상 CCTV에만 적용한다. 가상 CCTV는 3D `virtual-camera-state.js`가 설치 때 만드는 `virtual-cctv-<설치 세션>-<번호>`를 그대로 받고 서버는 형식·중복·연결 도로만 검사한다. 같은 ID는 한 시나리오 안에서만 유일하다(`virtual_camera` 기본키 `(scenario_id, id)`). 장면을 다시 저장하면 새 시나리오가 같은 카메라 ID를 다시 등록하기 때문이다. 같은 ID·같은 값의 재등록은 200으로 기존 항목을 돌려주고, 같은 ID·다른 위치/방향/도로는 409다(옮긴 CCTV는 새 ID, CONNECT §5.2 1번). 연결 도로가 없는 카메라는 `road_segment_id: null`로 등록할 수 있다. 사진 등록은 `source_kind=simulation`이고 그 시나리오에 등록된 가상 CCTV ID일 때만 받으며, 가상 ID는 GIS 대장 검사 대신 이 등록 표로 확인한다. 촬영 회차(§383)의 `camera_ids`는 그대로 GIS 대장 ID만 받는다.
+
+**시나리오별 조회는 새 주소 대신 기존 조회에 `scenario_id`를 더한다.** `GET /roads/status?scenario_id=`는 도로마다 그 시나리오 사진의 가장 최근 게시 결과(`publication_status=published`, `road_status_version` 최대) 하나로 항목을 만들고, 결과가 없는 도로는 `missing`이다. 다른 시나리오·real 결과를 섞지 않는다. `version`은 공통 현재본의 번호를 그대로 둔다. 시나리오별 번호를 새로 만들면 §315의 현재본 번호와 두 번호 체계가 생기기 때문이다. `GET /photos?scenario_id=`도 같은 원칙이다. real 데이터셋에서 `scenario_id`를 보내면 422다.
+
+**삭제는 한 트랜잭션에서 DB를 지우고 기록하며, 파일은 장부로 넘긴다.** `DELETE /scenarios/{id}`는 가상 CCTV·사진(이력)·분석 작업·결과·시나리오 행을 지우고, 지운 결과를 현재본으로 쓰던 도로 상태를 남은 최신 게시 결과(다른 시나리오 포함) 또는 `missing`으로 `version+1`과 함께 되돌린 뒤 바뀐 도로 목록(§4.1 항목 형식)을 응답한다. 삭제 기록 `scenario_deletion`은 같은 트랜잭션에 넣어 실패한 삭제는 기록도 남지 않고, 기록이 있으면 DB 삭제는 끝난 것이다. 사진·manifest·미리보기 파일은 장부 `storage_object`를 `discarded`(사유 `scenario_deleted`)로 바꾼 뒤 기존 `compensate`가 지운다. 실패는 `cleanup_failed`와 감사 사건 `scenario_deletion`에 남고 `tools/storage_reconcile.py`가 다시 본다. 새 파일 삭제 절차를 만들지 않고 §346·§351의 보상 처리를 재사용한 것이다. 진행 중인 분석(queued/running)이나 촬영 회차(pending/running)가 있으면 409 `job_not_ready`로 거절한다. 작업자가 지운 행을 갱신하다 실패하는 상황을 만들지 않기 위해서다. 서버 경로 조회 이력(`route_segment.analysis_result_id`)이 결과를 참조하면 409 `policy_unresolved`로 거절한다. 발표 범위에서는 서버 경로 API를 쓰지 않으므로(§375) 경로 이력을 지우거나 고치는 쪽보다 거절이 안전하다. 촬영 회차 이력은 지우지 않는다. 재전송 키를 DELETE에도 요구해 같은 키의 재시도가 두 번째 삭제(404) 대신 첫 응답을 받게 했고, 이를 위해 `request_operation`이 DELETE를 허용한다.
+
+**권한.** 마이그레이션 `d2e3f4a5b6c7`이 `virtual_camera`·`scenario_deletion` 표를 두 스키마에 만들고 API 계정에 시나리오·가상 CCTV·사진·사진 이력·분석 작업·작업 차량·분석 결과의 DELETE를 준다. real 데이터는 HTTP 기능이 403으로 막으며 route 표에는 DELETE를 주지 않는다. 조회 계정은 그대로 읽기만 한다. §3.6의 "수정·삭제 경로를 제공하지 않는다"는 수정에만 남고 삭제는 이 결정으로 바뀐다.
+
+**되돌린 도로는 결과 번호가 도로 번호보다 작을 수 있고, 서버 경로 계산은 이를 현재본으로 읽는다.** 게시 때는 `road_status.version`과 결과의 `road_status_version`이 같다. 삭제가 도로를 남은 이전 게시 결과로 되돌리면 도로 번호만 올라간다. 서버 경로 계산(`navigation_db._state`)이 두 번호가 같을 때만 현재본으로 보던 검사는 그대로 두면 되돌린 뒤 simulation 경로 조회가 503이 된다. 그래서 "결과 번호 ≤ 도로 번호"로 바꿨다. 결과 번호가 도로보다 큰 경우와 번호가 없는 경우는 여전히 어긋남으로 거절한다. 게시 경로는 언제나 두 번호를 같게 쓰므로 작은 쪽은 되돌림에서만 생긴다. 결과 행의 번호를 고치거나 이전 결과를 새 결과로 복사하지 않은 이유는 분석 이력을 바꾸지 않기 위해서다. 3D `analysis-api.js`처럼 두 번호의 일치로 게시 상태를 보는 화면은 되돌린 도로를 `superseded`로 볼 수 있어 09 §2.1에 `analysis_result_id`도 함께 보라고 적었다. 판정 숫자(폭·차감·색 경계)는 바꾸지 않았다.
+
+**삭제 감사 사건은 공통 허용 키로 남긴다.** 감사 로그(`audit.py`)는 허용 키 밖 값을 버리고 `dropped=n`만 남긴다. 로컬 HTTP 확인(EXP-20261105-07)에서 `scenario_deletion` 사건이 `dropped=4`만 남은 것을 보고, 허용 키에 `scenario_id`(서버가 만든 `scenario-<hex>`, 개인 식별 정보 아님)와 `files_failed`를 더했다. 사건은 `scenario_id`·`outcome`(`succeeded` 또는 파일이 남으면 `cleanup_incomplete`)·`count`(정리 대상 파일 수)·`files_failed`를 남긴다. 파일마다의 결과는 기존 `storage_compensation` 사건이 남긴다.
+
+강제자 — `tests/test_api_scenarios.py`(가상 CCTV 입력 형식, DELETE의 키·데이터셋·DB 미준비 거절), `tests/test_api_scenarios_postgres.py`(시나리오별 등록·재등록·이동 409·표시 번호 409·없는 도로 422, 가상 CCTV 사진 등록, 시나리오별 도로 상태·사진 조회, 삭제 뒤 이전 결과 복귀·missing 복귀·서버 경로 계산의 되돌린 도로 읽기·파일 삭제·기록 행·감사 사건 키·재전송 재사용·진행 중 분석/회차 거절), `tests/test_api_navigation_db.py`(이전 결과로 되돌린 도로 허용, 결과 번호가 크거나 없으면 거절), `tests/test_api_migration_graph.py`(단일 head·표 생성), `tools/db_check_privileges.py`(시나리오 표·연쇄 삭제 권한). 임시 PostgreSQL과 합성 분석기로 확인했다. 2026-11-05 로컬 DB(head d4e5f6a7b8c9 → d2e3f4a5b6c7, 적용 전 백업·격리 복원 대조 통과)에서 권한 검사 972건 통과, 실제 HTTP로 등록→조회→삭제→도로 상태 복귀를 확인했다(EXP-20261105-07, 분석기는 합성이라 폭 품질은 미평가, 감사 키 수정은 HTTP 확인 뒤라 PostgreSQL 테스트로만 확인). 변경은 part/infra에 먼저 반영했고 dev 병합·EC2 수동 배포(백업·격리 복원 → 마이그레이션 → 권한 검사 → API/edge 교체 → state)·3D 등록 호출·GIS 시나리오 선택 화면은 별도다.
