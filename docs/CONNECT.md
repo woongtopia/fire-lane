@@ -17,7 +17,7 @@
 | PostgreSQL(로컬) | `127.0.0.1:15432` | Compose `db`. 계정·권한은 [API 실행 안내](../infra/api/README.md#공통-api를-로컬-docker에서-실행) |
 | 로컬 사진 분석·3D 촬영 저장 | `http://127.0.0.1:8000` 기본, 시연은 `--scene3d 8011` | `tools/serve.py`. `/api/local-segmentation`·`/api/road-widths`는 같은 PC용 개발 경로이며 공통 API가 아니다. 촬영 저장은 nginx `/api/scene3d/`가 여기로 넘긴다 |
 | 공통 API(팀 HTTPS) | `https://<재웅이 전달한 이름>/api/v1` | 2026-10-26에 추가한 HTTPS 연결 방식을 아래 신규 팀 서버에서도 이어 사용한다. 인증 방식별 헤더는 §2를 따른다. 주소·공인 IP·SSH 키는 저장소·채팅에 붙이지 않는다. 발급·갱신은 [API 안내의 HTTPS 절](../infra/api/README.md#팀원-https-api-주소ec2), 결정은 DECISIONS §368 |
-| 팀 EC2(HTTPS) | Git 제외 `.secrets/ec2-team-site.json`의 주소 | 2026-10-27 신규 EC2 복구·배포. 최초 GIS `/`·3D `/scene3d/integrated/`·API 점검 `/api-check.html`은 팀 화면 로그인, `/api/v1`은 개인 Bearer 인증을 썼다. 11/3 dev `6c1f0770`·DB `b250c46c0794`를 반영해 팀원 4명은 팀 로그인 한 번으로 화면과 `/api/v1`을 함께 쓰며 멘토 계정은 제거했다(DECISIONS §399). 이번 공개 시연 변경은 §2의 별도 미배포 작업이다. 접속값은 저장소·채팅에 붙이지 않는다. [팀 화면 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면), DECISIONS §398 |
+| 팀 EC2(HTTPS) | Git 제외 `.secrets/ec2-team-site.json`의 주소 | 2026-10-27 신규 EC2 복구·배포. 최초 GIS `/`·3D `/scene3d/integrated/`·API 점검 `/api-check.html`은 팀 화면 로그인, `/api/v1`은 개인 Bearer 인증을 썼다. 11/3 dev `6c1f0770`·DB `b250c46c0794`를 반영해 팀원 4명은 팀 로그인 한 번으로 화면과 `/api/v1`을 함께 쓰며 멘토 계정은 제거했다(DECISIONS §399). 11/3 PR #403의 공개 시연 모드와 11/5 dev `02494eb2`·DB `c361d57d1805`·B2 모델까지 반영돼 현재는 로그인 없이 GIS·3D·`/api/v1`을 쓴다(EXP-20261105-01). 접속값은 저장소·채팅에 붙이지 않는다. [팀 화면 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면), DECISIONS §398 |
 
 공통 API 경로 접두사는 `/api/v1`이다. 화면 코드는 `web/js/api-client.js`의 `apiFetch("/roads/status", {query})`처럼 접두사 없이 부른다.
 
@@ -25,7 +25,7 @@
 
 ## 2. 토큰과 헤더
 
-현재 공개 시연 연결안(2026-11-03, DECISIONS §402, [#402](https://github.com/woongtopia/fire-lane/issues/402)): EC2 팀 화면 구성은 `FIRE_LANE_API_PUBLIC_DEMO=true`로 공개 모드를 명시한다. `/api/photo-mode`는 `{mode:"shared", auth:"public"}`이며 GIS·3D는 같은 출처의 `/api/v1`을 로그인·토큰 입력 없이 사용한다. 화면에는 real·simulation 데이터셋 선택만 남기고, 서버는 고정 작성자 `public-demo`의 공통 자료를 사용한다. 방문자별 세션·자료 영역을 만들지 않는다. `GET /session`은 공개 모드 정보를 주며 쿠키·로그인 세션을 만들지 않는다. 명시적 Authorization은 기존 검사를 받고 worker 권한은 공개하지 않는다. 일반 API는 설정하지 않으면 기존 보호 모드다. 상세 계약은 [09 §1.1](../outputs/09_API명세서.md#11-인증과-권한)을 따른다. 아래 개인 토큰·팀 로그인은 보호 모드의 연결과 과거 배포 이력이다. 이번 공개 모드는 아직 dev 병합·서버 배포 전이다.
+현재 공개 시연 연결안(2026-11-03, DECISIONS §402, [#402](https://github.com/woongtopia/fire-lane/issues/402)): EC2 팀 화면 구성은 `FIRE_LANE_API_PUBLIC_DEMO=true`로 공개 모드를 명시한다. `/api/photo-mode`는 `{mode:"shared", auth:"public"}`이며 GIS·3D는 같은 출처의 `/api/v1`을 로그인·토큰 입력 없이 사용한다. 화면에는 real·simulation 데이터셋 선택만 남기고, 서버는 고정 작성자 `public-demo`의 공통 자료를 사용한다. 방문자별 세션·자료 영역을 만들지 않는다. `GET /session`은 공개 모드 정보를 주며 쿠키·로그인 세션을 만들지 않는다. 명시적 Authorization은 기존 검사를 받고 worker 권한은 공개하지 않는다. 일반 API는 설정하지 않으면 기존 보호 모드다. 상세 계약은 [09 §1.1](../outputs/09_API명세서.md#11-인증과-권한)을 따른다. 아래 개인 토큰·팀 로그인은 보호 모드의 연결과 과거 배포 이력이다. 이 공개 모드는 2026-11-03 dev 병합·EC2 자동 배포(`8b359354`)로 반영됐고 2026-11-05 dev `02494eb2`까지 올라가 있다.
 
 2026-10-27 팀 화면 배포: 외부 HTTPS에서 팀 로그인 후 GIS·3D·API 점검 화면의 HTTP 200을 확인했다. 화면 로그인과 개인 API Bearer 토큰은 별개이며 GIS·3D의 데이터셋을 `simulation`, 차량을 `vehicle-midsize-pumper-team-v1`로 맞춘다. 기존 팀원 4명의 토큰은 유지하며 멘토는 `simulation` 조회 전용 viewer라 사진 등록·분석 권한이 없다. EC2 3D는 브라우저 촬영 후 기존 공통 API로 등록하고 PC 촬영 저장 API는 사용하지 않는다. 접속 안내는 Git 제외 `.secrets/ec2-team-site.json`, 배포 절차는 [팀 화면 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면)를 따른다. `127.0.0.1`은 다른 사람에게 보낼 공유 주소가 아니다.
 

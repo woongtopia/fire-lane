@@ -356,6 +356,8 @@ EC2처럼 프로젝트 가상환경이 없는 서버는 기본 `python3`(3.9 이
 
 2026-10-21 로컬 DB와 기존 EC2 DB에서 실제 백업·격리 복원 대조를 통과했다. 로컬은 마이그레이션 적용 전후 각각 확인했고, 변조한 백업은 복원 전에 거부되며 지문을 바꾼 manifest는 해당 표 이름으로 불일치가 보고되는 것도 확인했다. 상세 결과는 [MASTER §18-9](../../docs/MASTER.md#18-9-db-확장)를 따른다.
 
+2026-11-03 복원 비교 보완(DECISIONS §403): 새 백업은 원시 CHECK 정의·snapshot 지문을 보존하면서 PostgreSQL의 `pg_get_constraintdef(oid, true)` 보조 비교값을 함께 기록한다. 같은 PostgreSQL 이미지에서 복원했고 양쪽에 확인 가능한 보조값이 있을 때만 CHECK의 괄호 표현 차이를 구분한다. 원시 불일치 수와 보조 비교로 일치한 제약을 결과에 남기며 행·권한·그 밖의 구조 차이는 그대로 실패한다. 보조값이 없는 기존 백업은 엄격 비교를 유지한다. 기존 백업의 manifest나 지문을 고쳐 통과시키지 말고, 원본 DB를 사용할 수 있으면 최신 도구로 새 백업을 받아 다시 확인한다. `schema_changed_manual_backup_migration_required`는 이 복원 실패와 별개인 배포 사전 중단이며 [자동 배포 절차](../dev-deploy/README.md#중지와-실패-확인)를 따른다.
+
 ## 선택형 AI Docker 실행환경 준비
 
 공통 API와 같은 컨테이너에서 기존 AI 자식 프로세스와 Node 폭 계산기를 실행할 수 있도록 `infra/api/Dockerfile`의 `api-ai` 빌드 대상을 추가했다. 기본 API와 AI는 같은 고정 이미지의 Python 3.12.15를 쓰고, AI 패키지(torch 2.5.1+cpu·transformers 4.57.3)는 `/opt/ai-python`에 분리한다. Node 24와 기존 계산 도구를 함께 넣으며, AI 패키지 목록은 `infra/api/requirements-ai.txt`에 고정한다. 일반 API 빌드는 AI 의존성을 포함하지 않는다.
@@ -614,11 +616,11 @@ docker @dc logs web         # 설정·인증서 묶음 오류가 있으면 nginx
 
 최초 팀 배포(2026-10-27): 사용자 승인으로 신규 EC2에 종료 전 DB 31표·7,463행과 기존 S3 객체 4개를 복원하고 `c126797e`의 팀 HTTPS GIS·3D·API 점검 화면을 배포했다. 종료 보호는 켜졌고 최종 Terraform 계획은 변경 없음이었다. 접속 주소와 화면 로그인 안내는 Git 제외 `.secrets/ec2-team-site.json`에서 확인한다. 기존 팀원 4명의 토큰은 유지하며 멘토 viewer는 simulation 조회 전용으로 사진 등록·분석 권한이 없다. 10/27 배포판(`c126797e`)은 화면 Basic 로그인 뒤 GIS·3D에서 각각 본인 토큰을 입력한다(DECISIONS §398). 팀 화면을 제공할 때는 `infra/api/compose.ec2-team.yml`을 마지막에 더한다.
 
-현재 배포 기준 상태(2026-11-03): PR #399까지의 dev `6c1f0770`과 DB head `b250c46c0794`를 EC2에 반영했다. 기존 업무 자료·DB/인증서 볼륨·설정을 보존하고 팀원 4명의 로그인 연결을 확인했으며 멘토 계정은 제거했다. 아래 공개 시연 변경은 별도 작업으로 아직 dev 병합·서버 배포 전이다. 실제 브라우저의 전체 촬영·분석·경로 시연과 DaCUP 실행 환경은 미검증이다. 상세 현재 상태와 과거 배포 기록은 [MASTER §12-8](../../docs/MASTER.md#12-8-배포)를 따른다.
+현재 배포 기준 상태(2026-11-05): dev `02494eb2`와 DB head `c361d57d1805`(PR #405의 SegFormer B2 설정 2행)를 EC2에 반영했다. 11/3 PR #403의 공개 시연 모드(`8b359354`)는 자동 배포로 올라갔고, 그 뒤 PR #405의 마이그레이션 추가로 자동 배포가 `schema_changed_manual_backup_migration_required`로 멈춰 11/5에 10/30·11/3과 같은 수동 절차(백업·격리 복원 → 마이그레이션 → 권한 검사 → API/edge 교체 → state 기록)로 복구했다. 새 코드의 모델 준비 검사는 고정 B2 가중치를 요구하므로 서버 `/opt/firelane/shared/model-b2`에 B2 세 파일(safetensors SHA-256 `9da37afa…`)을 두고 공유 `.env`의 `FIRELANE_AI_MODEL_DIR`만 그 폴더로 바꿨다. 기존 B0 폴더·DB/인증서 볼륨·비밀 설정은 보존했다. 실제 브라우저의 전체 촬영·분석·경로 시연, B2·DaCUP 분석 품질·처리시간은 미검증이다(EXP-20261105-01). 상세 현재 상태와 과거 배포 기록은 [MASTER §12-8](../../docs/MASTER.md#12-8-배포)를 따른다.
 
 화면 주소는 새 HTTPS 호스트의 `/`(GIS), `/scene3d/integrated/`(3D), `/api-check.html`(API 점검)이다. 데이터셋 `simulation`·차량 `vehicle-midsize-pumper-team-v1`을 사용한다. `127.0.0.1`은 접속자의 PC이므로 공유 주소로 전달하지 않는다. `/demo.html`은 제거됐으며 `/scene3d/?mode=fixture`는 합성 시험용으로 전체 연결 시연을 대신하지 않는다.
 
-**로그인 없는 공통 공개 시연(2026-11-03 코드, 이번 공개 변경은 서버 미반영, DECISIONS §402).** `infra/api/compose.ec2-team.yml`은 API에 `FIRE_LANE_API_PUBLIC_DEMO=true`를 명시한다. 이 덧판의 GIS·3D·계약 JSON·API 점검 화면은 로그인 없이 열리고 `/login.html`은 `/`로 302 이동한다. `/api/photo-mode`는 `{mode:"shared", auth:"public"}`을 반환하며 화면에는 real·simulation 데이터셋 선택만 남는다. 기존 사진·분석·시나리오와 전체 도착지→촬영→AI→경로 흐름을 공통으로 사용한다. 방문자별 계정·로그인 세션·저장 영역은 만들지 않으며 기존 촬영 문맥·실행 탭 구분은 유지한다.
+**로그인 없는 공통 공개 시연(2026-11-03 코드, 같은 날 자동 배포 `8b359354`로 EC2 반영, DECISIONS §402).** `infra/api/compose.ec2-team.yml`은 API에 `FIRE_LANE_API_PUBLIC_DEMO=true`를 명시한다. 이 덧판의 GIS·3D·계약 JSON·API 점검 화면은 로그인 없이 열리고 `/login.html`은 `/`로 302 이동한다. `/api/photo-mode`는 `{mode:"shared", auth:"public"}`을 반환하며 화면에는 real·simulation 데이터셋 선택만 남는다. 기존 사진·분석·시나리오와 전체 도착지→촬영→AI→경로 흐름을 공통으로 사용한다. 방문자별 계정·로그인 세션·저장 영역은 만들지 않으며 기존 촬영 문맥·실행 탭 구분은 유지한다.
 
 API의 인증 헤더 없는 `GET /session`은 `{actor_id:"public-demo", role:"reviewer", datasets:["real","simulation"], expires_at:null, access_mode:"public"}`을 반환하고 쿠키·로그인 세션을 만들지 않는다. 공개 모드에서 `POST /session`은 403이며 기존 쿠키를 정리하는 `DELETE /session`은 204다. 사진·분석·경로 등 기능 요청은 기존 `X-Dataset-Id`와 재전송 키를 그대로 요구한다. 고정 작성자는 reviewer 권한만 가지며 worker·운영 관리 API를 열지 않는다. 명시적 Bearer는 계속 검증하고 잘못된 값은 401이다. EC2 nginx는 예전 브라우저의 Basic 헤더만 제거하며 다른 인증 헤더는 그대로 API에 전달한다. 기존 토큰·DB 비밀번호 secret은 보존한다.
 

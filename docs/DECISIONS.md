@@ -10673,3 +10673,17 @@ EC2 3D는 인증된 `/scene3d/deployment.json`으로 common-api 모드를 명시
 후속 재리뷰에서 도착지를 지워 조회를 멈춘 뒤 데이터셋을 바꾸면 이전 real의 초록 판정과 분석 결과 ID가 남는 경우를 확인했다. 사용자 요청으로 연결 초기화는 조회 중단 여부와 별개로 먼저 실행한다. 이전 도로·분석 대기·차량 정보와 진행 중 응답을 무효화하고 구독 화면에 알리되, 중단 중에는 새 HTTP 요청이나 타이머를 시작하지 않는다. 강제자 — `tests/web_shared_photo_widths.test.mjs`의 직접·서버 연결 초기화와 늦은 응답 검사, `tests/web_original_cctv_entry.test.mjs`의 실제 진입점에서 real 조회 → 도착지 삭제 → simulation 전환 시 unknown·결과 ID null 및 장소 재지정 후 새 데이터셋 조회 검사다. 합성 HTTP 회귀이며 실제 EC2·WebGL 전체 시연을 대신하지 않는다.
 
 데이터셋 전환의 연결 응답 대기 중 촬영 패널 `끝내기`를 누른 뒤에도 늦은 연결 완료가 반복 조회를 재개하는 경합을 추가로 수정한다. 전환 완료 시 패널의 현재 명시 중단 상태를 확인하며, 촬영의 도로 조회 소유권과 상황 종료 상태는 기존 의미를 유지한다. 마지막 단회 조회는 보존하고 사용자 중단 뒤에는 15초 조회를 다시 예약하지 않는다. 강제자 — `tests/web_original_cctv_entry.test.mjs`에서 실제 GIS 진입점·촬영 패널·도로 저장소와 지연한 합성 HTTP로 끝내기 시점별 중단 유지와 명시 시작을 검사한다. 실제 EC2 배포·WebGL 전체 시연은 별도다.
+
+## 403. DB 복원은 원시 지문을 보존하고 PostgreSQL CHECK 표현 차이를 별도로 비교한다
+
+> 2026-11-03 · 사용자 수정 요청 · §307·§365 후속
+
+10월 30일 백업과 pg_restore는 성공했지만, PostgreSQL이 BETWEEN에서 만든 AND 결합을 복원하며 괄호를 다르게 출력해 네 CHECK가 원시 불일치 여덟 건으로 집계됐다. 11월 3일 배포 실패의 `schema_changed_manual_backup_migration_required`는 이 복원 검사와 별개로 새 migration 파일을 발견한 사전 중단이었다. 백업 실패·복원 실패·복원 비교 불일치·배포 사전 중단을 구별한다.
+
+새 백업은 기존 dump·원시 snapshot·snapshot_digest·source_stable 기준을 보존하고, 같은 SQL 관측에서 PostgreSQL `pg_get_constraintdef(oid, true)`의 CHECK 비교값과 비교 방식 버전을 함께 기록한다. 원본과 복원본이 같은 PostgreSQL 이미지이고 양쪽 보조값이 확인될 때만 같은 CHECK의 표현 차이를 구분한다. 실제 행·권한·다른 구조 및 조건 의미의 변화는 계속 불일치로 남긴다. 원시 불일치 수와 보조 비교로 일치한 제약을 결과에 기록한다. 보조값 없는 기존 백업은 엄격 비교하며 manifest·지문을 바꾸거나 모르는 차이를 자동 허용하지 않는다. 원본 DB가 있으면 최신 도구로 새 백업을 받아 확인한다.
+
+수제 SQL 파서나 모든 괄호를 지우는 방식은 산술·논리 우선순위를 잃을 수 있어 사용하지 않는다. PostgreSQL 공식 문서가 pretty 출력을 dump 저장용으로 권하지 않는 점을 따라 dump는 그대로 두고 같은 이미지의 복원 대조에만 사용한다. 근거는 [PostgreSQL 시스템 정보 함수](https://www.postgresql.org/docs/18/functions-info.html)다.
+
+강제자 — `tests/test_db_backup.py`가 CHECK 표현 차이, 실제 조건·자료·권한 차이, 기존 백업, 이미지 불일치, 원시 지문 보존과 실패 기록을 검사한다(42개 통과). EXP-20261103-02의 PostgreSQL 18.6 격리 실험은 합성 CHECK 15개의 실제 dump/restore에서 원시 표현 변화 3개와 pretty 비교 일치 15개, 서로 다른 조건 7쌍의 구별을 확인했다. 수정 도구의 실제 백업·복원에서도 원시 불일치 2건을 CHECK 1개로 구분해 잔여 0건을 확인했고 NOT VALID·NO INHERIT와 원시 지문을 보존했다.
+
+실제 EC2 확인 — EXP-20261103-03에서 수정 검증기 SHA-256 `57a0f62376dacc90e25b2eda047bd5b44872ab44e3367ae1ded0fa94de4d0be9`를 일회성 임시 경로에서 실행했다. 새 백업은 37표·12,770행·source_stable=true이며 동일 PostgreSQL 이미지의 격리 복원에서 원시 불일치 8건을 CHECK 4개의 표현 차이로 구분해 잔여 0건을 확인했다. 기존 DB 원시 snapshot·API/DB/edge 컨테이너·배포 state·설정이 같고 임시 복원 컨테이너가 남지 않음을 확인했다. 기존 릴리스·DB·계정은 수정하지 않았다. 최신 dev의 DB 변경과 서비스 배포는 로그인 계정 준비가 남아 있으며 이 결과를 배포 완료로 보고하지 않는다.
