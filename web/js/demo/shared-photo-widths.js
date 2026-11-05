@@ -179,8 +179,12 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
       || statusVehicle?.id!==scope.vehicleProfileId))reason="현재 촬영 요청의 도로 상태를 확인할 수 없습니다";
     if(!reason && (published?.observation_state!=="current" || published?.analysis_result_id!==item.analysis_result_id))
       reason="게시된 도로 상태가 이번 사진의 분석 결과와 다릅니다";
+    // 이번 회차에 근거가 없는 도로는 정적 폭을 바탕으로 둔다. 이미 받은 실패·대기·불일치 결과를 덮지 않는다.
+    const useGisWidth=!entries.length && connection==="online" && identity===currentIdentity()
+      && dataset===scope.dataset && statusVehicle?.id===scope.vehicleProfileId;
     return {connection,running,pollExpired:false,source:"shared",snapshotCapturedAt:null,dataset:scope.dataset,
       statusVehicle:statusVehicle?.id===scope.vehicleProfileId ? statusVehicle : null,
+      useGisWidth,
       captureContextId:scope.contextId,captureRequestId:scope.requestId,captureReason:reason,
       road:{road_id:roadId,road_status:reason ? null : published,observations:[],captureReason:reason,
         capturePhotoId:photo && photo.photoId===item?.photo_id ? photo.photoId : null,
@@ -223,7 +227,7 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
     },
     getVehicleSelection(){return {id:vehicleProfileId,profiles:vehicleProfiles.map(item=>({...item}))};},
     getPublishedResultId(roadId){
-      // 사진 근거 조회는 색·경로용 get()과 분리한다. simulation의 회차 밖 도로색은 계속 비운다.
+      // 사진 근거 조회는 색·경로용 get()과 분리한다. simulation의 회차 밖 전역 AI 결과는 계속 숨긴다.
       if(stopped || !identity || identity!==currentIdentity() || connection!=="online"
         || serverAvailable!==true || browserPhotos || statusVehicle?.id!==vehicleProfileId)return null;
       // 촬영 중에는 그 회차의 사진·작업·차량·설정 검증을 통과한 게시 결과만 허용한다.
@@ -270,10 +274,11 @@ export function createSharedPhotoWidths({base,request=apiFetch,session=readSessi
       }
       // simulation의 전체 최신값에는 시나리오 구분이 없어 촬영 회차 밖에서는 색·경로에 쓰지 않는다(09 §2.2).
       if(dataset==="simulation")return {connection,running,pollExpired:false,source:"shared",snapshotCapturedAt:null,
-        dataset,statusVehicle,captureReason:SIMULATION_IDLE_REASON,road:null};
-      // 공통 서버의 미관측/누락 상태를 정적 현장 사진이나 도면 판정으로 대체하지 않는다.
+        dataset,statusVehicle,captureReason:SIMULATION_IDLE_REASON,useGisWidth:!pending,road:null};
+      // 미관측 도로는 기존 도면 폭 비교로 연결한다. 과거 사진을 가져오거나 알려진 분석 실패·대기를 숨기지 않는다.
+      const useGisWidth=!road?.analysis_state && (!road || road.road_status?.observation_state==="missing");
       return {connection,running,pollExpired:false,source:"shared",snapshotCapturedAt:null,
-        dataset,statusVehicle,road:road ?? null};
+        dataset,statusVehicle,useGisWidth,road:road ?? null};
     },
     subscribe(listener){listeners.add(listener);return ()=>listeners.delete(listener);},
     noteAnalysis(event={}){

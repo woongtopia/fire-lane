@@ -506,6 +506,8 @@ manual_judgment는 없으면 null, 있으면 judgment_id·decision·status·reas
 
 등록되지 않은 vehicle_profile_id·road_segment_id는 422 invalid_input이며 오류 위치는 `query.<이름>`이다. road_segment_id는 한 번에 100개까지, 비어 있거나 중복된 값은 422다. 목록은 road_segment_id 순서이고 next_cursor는 그대로 다시 보내는 불투명 값이다. 현재 구현은 성공 결과를 게시할 때 `road_status.analysis_result_id`를 연결하고 `observation_state=current`, `version+1`로 저장한다. 사진 분석 한 번이 등록 팀 차량마다 이 행을 따로 갱신한다(DECISIONS §373). 조회는 그 결과의 색상·차감 전후 폭과 사진의 촬영 시각을 돌려준다. 게시 결과가 없는 항목은 `observation_state=missing`, `effective_passability=review_required`, `reason_code=no_observation`이며, 카메라·사람 판단 표가 없어 `has_cctv`·`manual_judgment`는 null이다(DECISIONS §315).
 
+GIS의 응답 소비 규칙(2026-11-04 이슈 #401, DECISIONS §406): 정상 연결에서 현재 관측이 없는 도로는 서버의 `missing`·`no_observation` 응답을 그대로 보존하고, 화면·GIS 경로 계산에서는 유효한 정적 도로폭을 선택 차량과 비교한다. 정적 `unknown`·폭 미산출은 회색 가중치 5이고 검증된 `current` AI 결과가 우선한다. GIS가 확인한 분석 대기·실패·촬영 근거 불일치나 잘못된 게시값·연결 실패에는 이 정적 대체를 적용하지 않는다. simulation의 촬영 회차 밖에서도 과거 AI 게시색 대신 같은 정적 바탕을 사용한다. 회차 안에서는 해당 도로의 촬영 항목이 없을 때만 정적 바탕을 허용하며, 항목이 있는 도로의 대기·실패·중복·불일치는 현회차 검증을 따른다. 이는 GIS 내부의 근거 선택이며 HTTP 요청·응답 필드나 서버의 관측 상태를 변경하지 않는다. `/roads/status`만으로 다른 클라이언트에서 발생한 모든 실패를 구별할 수 있다는 뜻은 아니며, 알려진 작업 상태·촬영 회차와 함께 해석한다.
+
 새 분석 게시 시 사람 판단을 자동으로 유지하지 않고 needs_review로 전환하는 방식을 초기 상세 설계안으로 둔다. 재검토 전 적용 방식·시간 만료·추가 승인 정책은 팀 확인 항목이다. 현재 판정 조건이 미정이거나 자료가 부족하면 review_required이며 임의의 초록을 만들지 않는다.
 
 ### 4.2 POST /control-sessions
@@ -523,7 +525,7 @@ manual_judgment는 없으면 null, 있으면 judgment_id·decision·status·reas
 | analysis_job_id | string 또는 null | 예 | 최초 분석 요청 연결. 경로만 조회하면 null |
 | expected_road_versions | array | 예 | 화면이 사용한 도로별 road_segment_id·version |
 
-노드를 선택하지 않고 건물·도로 밖 좌표를 보내면 422 invalid_endpoint다. 자동 스냅 거리·입구 대응 정책은 별도 확정 후 추가한다. 서버는 계산에 사용할 도로 상태 스냅샷을 고정하고 클라이언트가 전달한 버전과 비교한다. 변경된 상태이면 409로 재조회를 요청한다. 전체 그래프의 누락/미관측 상태를 초록으로 채우지 않는다.
+노드를 선택하지 않고 건물·도로 밖 좌표를 보내면 422 invalid_endpoint다. 자동 스냅 거리·입구 대응 정책은 별도 확정 후 추가한다. 서버는 계산에 사용할 도로 상태 스냅샷을 고정하고 클라이언트가 전달한 버전과 비교한다. 변경된 상태이면 409로 재조회를 요청한다. 전체 그래프의 누락/미관측 상태를 초록으로 채우지 않는다. 이 규칙은 서버 경로 계산·응답의 관측 상태에 적용되며, §4.1의 GIS 소비 규칙에 따라 현재 관측이 없는 도로를 기존 정적 폭으로 비교하는 것을 금지하지 않는다. #401은 GIS 계산만 수정하고 이 서버 경로 API의 요청·응답·계산 방식은 변경하지 않는다.
 
 ```json
 {

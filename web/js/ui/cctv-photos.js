@@ -203,7 +203,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
         <div class="cctv-photo-toolbar">
         <div class="cctv-photo-heading">
           <div class="cctv-photo-title-row">
-            <button type="button" class="cctv-photo-back" aria-label="목록으로 돌아가기" title="추천 경로의 CCTV 목록 창으로 돌아가기" hidden>←</button>
+            <button type="button" class="cctv-photo-back" aria-label="목록으로 돌아가기" title="도착지 주변 CCTV 목록 창으로 돌아가기" hidden>←</button>
             <h2 id="${titleId}"${selectedIconUrl ? ' class="cctv-photo-sr-only"' : ""}>현장 촬영 사진</h2>
           </div>
         </div>
@@ -443,17 +443,18 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     return {...state,canSave,canReset};
   }
 
-  /* 원본 보기의 설명 줄에는 이 사진에 연결된 도로의 AI 폭 판정이 통행 가능/불가/미상인지만 가운데 정렬로 적는다
+  /* 원본 보기의 설명 줄에는 이 사진에 연결된 도로의 폭 판정 출처와 통행 가능/불가/미상을 가운데 정렬로 적는다
      (2026-10-30 사용자 요청으로 가림 처리·분석 보기 안내와 아래 'AI 원본: 색 · 폭' 줄을 뺐다).
      판정 표현은 width-policy의 WIDTH_PASSABILITY_LABELS에서 오며 여기서 색·폭을 다시 계산하지 않는다. */
   function renderVerdictCaption(state){
     if(!refs?.evidenceCaption || refs.evidenceCaption.hidden || analysisMode !== "original") return;
     const photo = currentGroup && gallery[photoIndex]?.photo;
     const passability = photo && !photo.example && state?.originalPassability || "미상";
+    const sourceLabel = photo && !photo.example && state?.originalSource === "gis" ? "도면 폭 비교" : "AI 폭 판정";
     refs.evidenceCaption.classList.add("is-verdict");
     // 색은 CSS가 data-verdict(clear·needs_cv·blocked·unknown)로 고른다(2026-10-30 사용자 요청: 가능 초록·불가 빨강·미상 회색).
     refs.evidenceCaption.dataset.verdict = photo && !photo.example && state?.originalVerdict || "unknown";
-    refs.evidenceCaption.textContent = `AI 폭 판정 · ${passability}`;
+    refs.evidenceCaption.textContent = `${sourceLabel} · ${passability}`;
   }
 
   function finishReview(request,result,failure){
@@ -728,7 +729,9 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     if(!group || destroyed) return false;
     if(photoUrls !== null && !Array.isArray(photoUrls)) return false;
     const allowed = photoUrls === null ? null : new Set(photoUrls);
-    const nextGallery = allowed ? allPhotos.filter(entry => inPhotoScope(entry.photo,allowed)) : allPhotos;
+    // 범위를 따로 주지 않은 지도 클릭·마커 열기는 선택한 CCTV의 사진만 넘긴다(#409).
+    const nextGallery = allowed ? allPhotos.filter(entry => inPhotoScope(entry.photo,allowed))
+      : allPhotos.filter(entry => entry.group === group);
     let nextIndex = typeof preferredPhotoUrl !== "string" ? -1 : nextGallery.findIndex(entry =>
       entry.group === group && matchesPhotoUrl(entry.photo,preferredPhotoUrl));
     if(nextIndex < 0) nextIndex = nextGallery.findIndex(entry => entry.group === group);
@@ -792,7 +795,8 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       const saved=group.photos?.find(photo=>photo.photoId===preferredPhotoId);
       if(saved?.url)allowedUrls.add(saved.url);
     }
-    gallery=allowedUrls ? allPhotos.filter(entry=>inPhotoScope(entry.photo,allowedUrls)) : allPhotos;
+    gallery=allowedUrls ? allPhotos.filter(entry=>inPhotoScope(entry.photo,allowedUrls))
+      : allPhotos.filter(entry=>entry.group.siteId===currentSite);
     photoIndex=gallery.findIndex(entry=>entry.group.siteId===currentSite &&
       (preferredPhotoId && siteId===currentSite ? entry.photo.photoId===preferredPhotoId
         : current?.photoId ? entry.photo.photoId===current.photoId : current && matchesPhotoUrl(entry.photo,current.url)));
@@ -809,7 +813,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
   function renderKeysNote(){
     if(!refs?.keysNote) return;
     refs.keysNote.textContent = cameraNavigation
-      ? "휠로 확대·축소 · 확대 후 드래그로 이동 · ← / → 키로 경로의 이전·다음 CCTV(끝에서 처음으로 이어짐) · 같은 CCTV의 사진 넘기기는 ‹ › 버튼"
+      ? "휠로 확대·축소 · 확대 후 드래그로 이동 · ← / → 키로 도착지 주변의 이전·다음 CCTV(끝에서 처음으로 이어짐) · 같은 CCTV의 사진 넘기기는 ‹ › 버튼"
       : "휠로 확대·축소 · 확대 후 드래그로 이동 · ← / → 키로 사진 넘기기";
   }
 

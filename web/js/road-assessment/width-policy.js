@@ -59,7 +59,11 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
       && (sharedWidthComparison ? comparisonReady && measured && !shared.captureReason : sameVehicle);
     // 연결 사진은 각각 비교한다. 가장 좁은 사진은 설명용 근거이며 도로 전체 폭이 아니다.
     const limiting = photo?.observations.reduce((a,b) => !a || b.width_m < a.width_m ? b : a,null);
-    const useGis = shared?.useGisWidth === true && comparisonReady && (sharedWidthComparison || sameVehicle);
+    const missing = !published || published.observation_state==="missing"
+      && published.analysis_result_id===null && published.ai_color===null
+      && published.raw_free_width_m===null && published.free_width_m===null;
+    // 어댑터가 미관측으로 확인한 경우만 정적 폭을 쓴다. 정상 AI 게시값이나 잘못된 근거를 덮지 않는다.
+    const useGis = shared?.useGisWidth === true && missing && comparisonReady && (sharedWidthComparison || sameVehicle);
     const usingShared = common && !useGis;
     const usingPhoto = !useGis && (common || photo && photo.kind !== "unregistered");
     const effective = usingShared ? current ? published.raw_free_width_m : null : usingPhoto ? limiting?.width_m ?? null : road;
@@ -74,9 +78,7 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
         const matches=sharedWidthComparison ? comparisonReady : sameVehicle && !pendingAnalysis;
         cost=matches ? meters : null;
         // 형식이 잘못된 게시값을 '미관측' 회색 후보로 간주하지 않는다.
-        const invalidPublished=sharedWidthComparison && published && !current && !(published.observation_state==="missing"
-          && published.analysis_result_id===null && published.ai_color===null
-          && published.raw_free_width_m===null && published.free_width_m===null);
+        const invalidPublished=sharedWidthComparison && !current && !missing;
         if(invalidPublished)cost=null;
         reason=shared.captureReason || (pendingAnalysis ? "현재 사진의 분석이 게시되지 않았습니다 · 이전 결과 적용 보류"
           : !matches ? sharedWidthComparison ? "서버 측정 근거 불일치 또는 연결 실패 · 비교 보류"
@@ -117,6 +119,8 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
         verdict = margin <= CAUTION_MARGIN_M ? "needs_cv" : "clear";
         reason = opened ? "동쪽 관제 확인 가정 · 도면 폭 비교" : "도면 폭 비교 시연";
       }
+      if(useGis && road != null && ["clear","needs_cv","blocked"].includes(p.verdict))
+        reason = `서버 관측 없음 · ${reason}`;
     }
     // 통행 후보에만 상태 가중치를 곱한다. 제외(denied)와 미산출(null)은 그대로 둔다.
     const weight = denied || cost == null ? null : STATUS_WEIGHT[verdict];

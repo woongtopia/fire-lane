@@ -1,11 +1,11 @@
-/* 추천 경로의 CCTV를 한 화면 격자로 보여 주는 **별도 브라우저 창**(2026-10-30 사용자 요청, DECISIONS §393).
-   출발지·도착지가 정해져 경로가 계산되면 window.open 으로 화면 절반 크기의 창을 띄운다. 관제실은 모니터가 여럿이라
+/* 도착지 주변 CCTV를 한 화면 격자로 보여 주는 별도 브라우저 창(#398).
+   출발지·도착지가 정해지면 window.open 으로 화면 절반 크기의 창을 띄운다. 관제실은 모니터가 여럿이라
    이 창을 다른 모니터로 옮겨 두고 본다. 칸 하나를 누르면 본 화면의 기존 사진창(openSite/locateSite)으로 이어지며
    목록 창은 그대로 남는다. 같은 날 후속 요청으로 페이지 안 dialog 에서 별도 창으로 바꿨다.
-   CCTV 목록·출발→목적지 순서·연결 사진은 route-photos.js의 collectRoutePhotos 결과를 그대로 받으며
+   CCTV 목록·도착지 거리 순서·사진은 route-photos.js의 collectDestinationPhotos 결과를 그대로 받으며
    여기서 거리·통행 판정을 다시 계산하지 않는다. 경로 비용·판정도 만들지 않는다.
    - 사용자가 창을 닫은 출발·도착에서는 다시 자동으로 열지 않는다(빠른·안전 전환은 같은 출발·도착).
-   - 경로가 없어져도 열려 있는 창은 닫지 않고 빈 상태를 보인다(옮겨 둔 창 위치를 지킨다). 본 화면이 닫히면 함께 닫는다.
+   - 경로가 없어도 도착지 목록은 유지한다. 출발·도착을 비우면 창을 닫지 않고 빈 상태를 보인다. 본 화면이 닫히면 함께 닫는다.
    - 팝업 차단 등으로 열지 못하면 패널의 `한 화면` 버튼(사용자 조작)으로 다시 연다. */
 import {createPhotoThumbnails} from "./photo-thumbnails.js";
 import {registerAuxiliaryWindow,unregisterAuxiliaryWindow} from "./photo-window.js";
@@ -15,9 +15,18 @@ const esc = value => String(value ?? "").replace(/[&<>"']/g,
   c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const EMPTY = {status:"empty",cctvStatus:"unavailable",nearbyRadiusM:null,roads:[],sites:[]};
 
-// 칸에 보일 대표 사진. 현재 경로 도로에 연결된 사진만 후보이며 첫 장을 쓴다(없으면 null).
+// 전달된 CCTV 사진의 첫 장을 쓴다. 빈 photos는 이번 회차 사진이 없다는 뜻이다.
 export function tilePhoto(site){
-  for(const road of site?.roads || []) for(const photo of road.photos || []) if(photo?.url) return photo;
+  if(Array.isArray(site?.photos)){
+    return site.photos.find(photo => photo?.url) || null;
+  }
+
+  for(const road of site?.roads || []){
+    for(const photo of road.photos || []){
+      if(photo?.url) return photo;
+    }
+  }
+
   return null;
 }
 
@@ -41,18 +50,18 @@ function skeletonHTML(baseDocument){
   const links = [...baseDocument.querySelectorAll('link[rel="stylesheet"]')].map(link => link.href).filter(Boolean);
   const theme = baseDocument.documentElement?.dataset?.theme || "";
   return `<!doctype html><html lang="ko"${theme ? ` data-theme="${esc(theme)}"` : ""}><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>추천 경로의 CCTV · Fire-Lane</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>도착지 주변 CCTV · Fire-Lane</title>
 ${links.map(href => `<link rel="stylesheet" href="${esc(href)}">`).join("\n")}</head>
 <body class="route-cctv-grid-page" data-route-cctv-grid="">
 <header class="route-cctv-grid-header">
   <div class="route-cctv-grid-toolbar">
-    <h1>추천 경로의 CCTV</h1>
+    <h1>도착지 주변 CCTV</h1>
     <button type="button" class="route-cctv-grid-close" aria-label="창 닫기" title="창 닫기 (Esc)">✕</button>
   </div>
   <p class="route-cctv-grid-lead" role="status" aria-live="polite"></p>
 </header>
-<main class="route-cctv-grid-body"><ul class="route-cctv-grid" aria-label="경로의 CCTV 칸"></ul></main>
-<p class="route-cctv-grid-footer">칸을 누르면 본 화면에 그 CCTV의 사진창이 열리고 이 목록 창은 그대로 남습니다. 이 창은 다른 모니터로 옮겨 둘 수 있습니다. 현장 촬영 사진이며 실시간 CCTV 영상이 아닙니다. 실제 촬영 범위는 미확인입니다.</p>
+<main class="route-cctv-grid-body"><ul class="route-cctv-grid" aria-label="도착지 주변 CCTV 칸"></ul></main>
+<p class="route-cctv-grid-footer">칸을 누르면 본 화면에 그 CCTV의 사진창이 열리고 이 목록 창은 그대로 남습니다. 이 창은 다른 모니터로 옮겨 둘 수 있습니다. 사진 출처·촬영 시각은 사진창에서 확인하세요. 실시간 CCTV 영상이 아닙니다. 실제 촬영 범위는 미확인입니다.</p>
 </body></html>`;
 }
 
@@ -150,7 +159,7 @@ export function createRouteCctvGrid({getCctvIconUrl=()=>"",formatRoadName=String
   }
 
   /* endpointsKey 는 출발·도착만의 키다(빠른·안전 전환은 같은 키). 키가 바뀌면 새 신고로 보고 자동으로 연다.
-     경로가 없어지면 창을 닫지 않고 빈 상태를 보인다. */
+     출발·도착을 비우면 창을 닫지 않고 빈 상태를 보인다. */
   function setEvidence(next,{endpointsKey:key=""}={}){
     if(destroyed) return;
     const changed = key !== endpointsKey;
@@ -169,15 +178,19 @@ export function createRouteCctvGrid({getCctvIconUrl=()=>"",formatRoadName=String
 
   function tileHTML(site){
     const photo = tilePhoto(site), source = photo ? thumbnails.sourceOf(photo) : null;
-    const road = formatRoadName(site.primaryRoad?.label), iconUrl = getCctvIconUrl(), selectedIconUrl = getCctvIconUrl({selected:true});
+    const siteLabel = formatRoadName(
+      site.label || site.address || site.primaryRoad?.label || "CCTV 지점"
+    );
+    const iconUrl = getCctvIconUrl();
+    const selectedIconUrl = getCctvIconUrl({selected:true});
     // 선택 시 아이콘을 보라색(지도·사진창과 같은 선택 아이콘)으로 바꾸므로 두 주소를 칸에 둔다.
     const media = photo
-      ? `<img data-photo-url="${esc(photo.url)}" alt="${esc(`${site.label || "CCTV 지점"} · ${photo.label || "방향 미제공"} 현장 촬영 사진`)}" decoding="async"${source ? ` src="${esc(source)}"` : " hidden"}>`
+      ? `<img data-photo-url="${esc(photo.url)}" alt="${esc(`${site.label || "CCTV 지점"} · ${photo.label || "방향 미제공"} 촬영 사진`)}" decoding="async"${source ? ` src="${esc(source)}"` : " hidden"}>`
       : `<span class="route-cctv-tile-empty"><img class="route-cctv-tile-icon"${iconUrl ? ` src="${esc(iconUrl)}"` : ""} data-icon="${esc(iconUrl)}" data-icon-selected="${esc(selectedIconUrl || iconUrl)}" alt="" aria-hidden="true"><span>${esc(photoStatus(site))}</span></span>`;
     return `<li class="route-cctv-tile">
       <button type="button" data-grid-site="${esc(site.siteId)}" aria-pressed="false" title="${esc(`${site.address || site.label || "CCTV 지점"} · ${photo ? "본 화면에서 연결 사진 보기" : "본 화면에서 CCTV 위치와 도로 영역 표시"}`)}">
-        <span class="route-cctv-tile-media">${media}<span class="route-photo-order" aria-label="${site.order}번째 CCTV">${site.order}</span><span class="route-cctv-tile-selected" hidden>사진창에 열림</span></span>
-        <span class="route-cctv-tile-caption"><strong>${esc(road)}</strong><span>${esc(site.address || "주소 미제공")} · ${esc(photoStatus(site))}</span></span>
+        <span class="route-cctv-tile-media">${media}<span class="route-cctv-tile-markers"><span class="route-cctv-tile-identity"><span class="route-photo-order" aria-label="${site.order}번째 CCTV">${site.order}</span><span class="route-cctv-tile-judgment" role="status"></span></span><span class="route-cctv-tile-selected" hidden>사진창에 열림</span></span></span>
+        <span class="route-cctv-tile-caption"><strong>${esc(siteLabel)}</strong><span>${esc(site.address || "주소 미제공")} · ${esc(photoStatus(site))}</span></span>
       </button>
     </li>`;
   }
@@ -188,17 +201,36 @@ export function createRouteCctvGrid({getCctvIconUrl=()=>"",formatRoadName=String
     if(base && doc.documentElement) doc.documentElement.dataset.theme = base.documentElement?.dataset?.theme || "";
     const sites = evidence.sites || [];
     const key = JSON.stringify([evidence.status,evidence.cctvStatus,sites.map(site =>
-      [site.siteId,site.order,site.primaryRoad?.label,site.address,site.photoUrls,tilePhoto(site)?.url ?? null])]);
+      [site.siteId,site.order,site.label,site.primaryRoad?.label,site.address,site.photoUrls,tilePhoto(site)?.url ?? null])]);
     if(key !== structureKey){
       structureKey = key;
       refs.tiles.innerHTML = sites.length ? sites.map(tileHTML).join("")
-        : `<li class="route-cctv-grid-empty">${evidence.status === "empty" ? "본 화면에서 출발지와 도착지를 정하면 경로의 CCTV를 보입니다."
+        : `<li class="route-cctv-grid-empty">${evidence.status === "empty" ? "본 화면에서 출발지와 도착지를 정하면 도착지 주변 CCTV를 보입니다."
           : evidence.cctvStatus !== "ready" ? "CCTV 설치 위치 자료를 확인할 수 없습니다."
-          : `경로에서 ${evidence.nearbyRadiusM}m 이내에 등록된 CCTV가 없습니다.`}</li>`;
+          : `도착지에서 ${evidence.nearbyRadiusM}m 이내에 등록된 CCTV가 없습니다.`}</li>`;
     }
-    const radius = evidence.nearbyRadiusM ? ` · 경로에서 ${evidence.nearbyRadiusM}m 이내` : "";
-    refs.lead.textContent = evidence.status === "empty" ? "경로 없음" : `출발 → 목적지 순서 · ${sites.length}개 CCTV${radius}`;
+    const radius = evidence.nearbyRadiusM ? ` · 도착지에서 ${evidence.nearbyRadiusM}m 이내` : "";
+    refs.lead.textContent = evidence.status === "empty" ? "출발지·도착지 미지정" : `도착지에서 가까운 순서 · ${sites.length}개 CCTV${radius}`;
+    applyJudgments(sites);
     applySelection();
+  }
+
+  // 목록 소유자가 보낸 최종 판단만 표시한다. 사진·순서가 같으면 카드와 포커스를 유지한 채 배지만 갱신한다.
+  function applyJudgments(sites){
+    const judgments = new Map(sites.map(site => [site.siteId,site.judgment]));
+    for(const button of refs.tiles.querySelectorAll("[data-grid-site]")){
+      const badge = button.querySelector(".route-cctv-tile-judgment");
+      if(!badge) continue;
+      const judgment = judgments.get(button.dataset.gridSite);
+      const decision = ["passable","impassable"].includes(judgment?.decision) ? judgment.decision : "pending";
+      const label = {passable:"가능",impassable:"불가",pending:"보류"}[decision];
+      const reason = typeof judgment?.reason === "string" ? judgment.reason.trim() : "";
+      const description = reason ? `${label} · ${reason}` : label;
+      badge.dataset.decision = decision;
+      if(badge.textContent !== label) badge.textContent = label;
+      badge.title = description;
+      badge.setAttribute("aria-label",description);
+    }
   }
 
   function applySelection(){

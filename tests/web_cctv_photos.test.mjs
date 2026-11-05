@@ -126,7 +126,7 @@ test("실제 7장·5도로의 경로 사진 범위는 같은 CCTV의 다른 도�
   assert.equal(new Set(displayed).size,7,"실제 7장 모두 각 연결 도로의 범위에서 확인한다");
 });
 
-test("경로 사진을 바꾼 뒤 기본 마커를 열면 전체 사진을 복원하고 범위 안내를 지운다",t=>{
+test("경로 사진을 바꾼 뒤 기본 마커를 열면 그 CCTV의 전체 사진을 복원하고 범위 안내를 지운다",t=>{
   const ui=setup(t,{records:demoGroups});
   const group=demoGroups[1],context={spec:{id:"m-cctv"},properties:{cctv_site_id:group.siteId}};
   const north=demoLinks.filter(link=>link.road_id==="DM-193322-283550-1GLE").map(link=>link.photo_url);
@@ -140,9 +140,9 @@ test("경로 사진을 바꾼 뒤 기본 마커를 열면 전체 사진을 복�
   oldImage.dispatchEvent(new ui.w.Event("load"));
   assert.equal(ui.find(".cctv-photo-image").src,new URL(south[0],ui.w.location.href).href);
   assert.equal(ui.open(group.siteId),true);
-  assert.equal(ui.find("select").options.length,7);
+  assert.equal(ui.find("select").options.length,group.photos.length,"지도 마커는 그 CCTV의 사진만 넘긴다(#409)");
   assert.equal(ui.find(".cctv-photo-image").src,new URL(group.photos[0].url,ui.w.location.href).href);
-  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 3 / 7");
+  assert.equal(ui.find(".cctv-photo-count").textContent,`사진 1 / ${group.photos.length}`);
   assert.equal(ui.find(".cctv-photo-scope").hidden,true);
   assert.equal(ui.find(".cctv-photo-scope").textContent,"");
 });
@@ -1081,17 +1081,21 @@ test("전체 사진이 한 장이거나 빈 지점을 열면 화살표를 숨기
   assert.deepEqual(changed,[{group:records[0],photo:records[0].photos[0]}]);
 });
 
-test("사진이 한 장인 CCTV에서도 이전 CCTV의 사진으로 넘길 수 있다",t=>{
+test("사진이 한 장인 CCTV는 넘김으로 다른 CCTV의 사진에 닿지 않는다",t=>{
   const records=[groups[0],{...groups[1],photos:[{label:"서쪽",url:"./assets/demo/cctv/west.jpg"}]}];
-  const ui=setup(t,{records});ui.open(siteB);
-  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 3 / 3");
-  assert.equal(ui.find('[data-photo-step="-1"]').hidden,false);
-  assert.equal(ui.find('[data-photo-step="-1"]').disabled,false);
-  assert.equal(ui.find('[data-photo-step="1"]').disabled,false);
-  ui.find('[data-photo-step="-1"]').click();
-  assert.equal(ui.find(".cctv-photo-site").textContent,groups[0].label);
-  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 3");
-  assert.match(ui.find(".cctv-photo-image").src,/south.jpg$/);
+  const changed=[];
+  const ui=setup(t,{records,onPhotoChange:(group,photo)=>changed.push({group,photo})});ui.open(siteB);
+  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 1","지도에서 연 CCTV의 사진만 센다(#409)");
+  const arrows=[...ui.find("dialog").querySelectorAll("[data-photo-step]")],image=ui.find(".cctv-photo-image");
+  assert.ok(arrows.every(button=>button.hidden),"넘길 사진이 없으면 화살표를 숨긴다");
+  arrows.forEach(button=>button.click());
+  for(const key of ["ArrowLeft","ArrowRight"])
+    ui.find("select").dispatchEvent(new ui.w.KeyboardEvent("keydown",{key,bubbles:true,cancelable:true}));
+  assert.equal(ui.find(".cctv-photo-site").textContent,records[1].label,"이전 CCTV(합성 골목 입구)의 사진으로 넘어가지 않는다");
+  assert.equal(ui.find(".cctv-photo-image"),image);
+  assert.match(image.src,/west.jpg$/);
+  assert.equal(ui.find("select").options.length,1);
+  assert.deepEqual(changed,[{group:records[1],photo:records[1].photos[0]}]);
 });
 
 test("사진 선택 목록의 범위 밖 인덱스는 처음으로 순환하지 않는다",t=>{
@@ -1121,18 +1125,22 @@ test("사진 선택 목록의 범위 밖 인덱스는 처음으로 순환하지 
 });
 
 for(const native of [false,true]){
-  test(`${native ? "native" : "fallback"} 마지막 사진의 다음 화살표·방향키는 첫 CCTV 정보와 사진을 한 번 갱신한다`,t=>{
+  test(`${native ? "native" : "fallback"} 마지막 사진의 다음 화살표·방향키는 같은 CCTV의 첫 사진으로 돌아가며 한 번만 통지한다`,t=>{
     const changed=[],closed=[];
+    // 두 번째 CCTV는 넘김으로 닿지 않아야 하는 대조 지점이다(#409).
     const records=[groups[0],{...groups[1],label:"합성 교차로",address:"검수용 합성 도로 2",
       coordinates:[126.93,35.16],photos:[{label:"동쪽",capturedAt:"2026-09-28 11:00",
         captureCoordinates:[126.9301,35.1602],url:"./assets/demo/cctv/east.jpg"}]}];
     const ui=setup(t,{native,records,onPhotoChange:(group,photo)=>changed.push({group,photo}),
       onClose:group=>closed.push(group)});
     for(const method of ["click","keyboard"]){
-      ui.open(siteB);
-      const box=blankClickFixture(ui),last=ui.find(".cctv-photo-image");
+      ui.open(siteA);
       const next=ui.find('[data-photo-step="1"]'),previous=ui.find('[data-photo-step="-1"]');
-      assert.equal(ui.find(".cctv-photo-count").textContent,"사진 3 / 3");
+      assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 2","지도 마커로 연 사진창은 그 CCTV의 사진만 센다");
+      next.click();
+      // 마지막 사진(남쪽)이 표시된 뒤에 창 배치와 이미지 크기를 적용한다.
+      const box=blankClickFixture(ui),last=ui.find(".cctv-photo-image");
+      assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 2");
       assert.equal(next.disabled,false,"다음 화살표는 마지막 사진에서도 활성 상태다");
       ui.find(".cctv-photo-info-toggle").click();
       ui.find('[data-photo-zoom="in"]').click();
@@ -1145,7 +1153,7 @@ for(const native of [false,true]){
       assert.equal(last.isConnected,false);
       assert.match(first.src,/north.jpg$/);
       assert.equal(first.alt,"합성 골목 입구 · 북쪽 현장 촬영 사진");
-      assert.equal(ui.find(".cctv-photo-site").textContent,records[0].label);
+      assert.equal(ui.find(".cctv-photo-site").textContent,records[0].label,"다른 CCTV(합성 교차로)로 넘어가지 않는다");
       assert.equal(ui.find(".cctv-photo-site-address").textContent,records[0].address);
       assert.equal(ui.find(".cctv-photo-site-location").textContent,"35.150240, 126.920150");
       assert.equal(ui.find(".cctv-photo-direction").textContent,"북쪽");
@@ -1155,14 +1163,13 @@ for(const native of [false,true]){
       assert.equal(ui.find(".cctv-photo-info").hidden,false,"정보 패널을 연 상태를 유지한다");
       assert.equal(ui.find("select").value,"0");
       assert.equal(ui.find("select").selectedIndex,0);
-      assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 3");
+      assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 2");
       assert.equal(ui.find(".cctv-photo-zoom-value").textContent,"100%");
       assert.equal(box.stage.classList.contains("is-zoomed"),false);
       assert.equal(changed.length,changedBefore+1,"한 번의 순환은 사진 변경을 정확히 한 번 통지한다");
       assert.equal(changed.at(-1).group,records[0]);
       assert.equal(changed.at(-1).photo,records[0].photos[0]);
-      assert.equal(closed.length,closedBefore+1,"마지막 CCTV 강조를 정리한다");
-      assert.equal(closed.at(-1),records[1]);
+      assert.equal(closed.length,closedBefore,"같은 CCTV 안의 순환은 강조를 정리하지 않는다");
       assert.equal(previous.disabled,true);
       assert.equal(next.disabled,false);
       previous.click();
@@ -1175,6 +1182,7 @@ for(const native of [false,true]){
       assert.equal(first.hidden,false);
       assert.equal(changed.length,changedBefore+1,"이전 조작·이미지 사건으로 변경 통지를 반복하지 않는다");
     }
+    assert.deepEqual(closed,[],"지도 마커로 연 사진창에서 넘김만으로는 다른 CCTV에 닿지 않는다");
   });
 }
 
@@ -1356,7 +1364,7 @@ test("설치 좌표가 잘못된 사진도 원래 CCTV 그룹을 통지하고 �
 });
 
 for(const native of [false,true]){
-  test(`${native ? "native" : "fallback"} 모든 사진 선택 방식은 현재 CCTV 정보와 변경 통지를 함께 갱신한다`,t=>{
+  test(`${native ? "native" : "fallback"} 모든 사진 선택 방식은 선택한 CCTV 안에서만 넘기고 현재 CCTV 정보와 변경 통지를 함께 갱신한다`,t=>{
     const changed=[],closed=[],events=[];
     const records=[groups[0],{
       siteId:siteB,label:"합성 교차로",address:"검수용 합성 도로 2",coordinates:[126.93,35.16],photos:[
@@ -1374,46 +1382,59 @@ for(const native of [false,true]){
     ui.open();
     const select=ui.find("select");
     assert.equal(select.getAttribute("aria-label"),"사진 선택");
-    assert.equal(select.options.length,5);
-    assert.ok(select.options[2].textContent.includes(records[1].label));
-    assert.ok(select.options[2].textContent.includes("동쪽"));
+    assert.equal(select.options.length,2,"지도에서 연 CCTV의 사진만 목록에 둔다(#409)");
+    assert.ok([...select.options].every(option=>option.textContent.includes(records[0].label)));
     assert.deepEqual(changed,[records[0]]);
     ui.find(".cctv-photo-info-toggle").click();
     ui.find('[data-photo-step="1"]').click();
     assert.deepEqual(closed,[],"같은 CCTV의 다른 방향 사진은 기존 강조를 유지한다");
     assert.deepEqual(changed,[records[0],records[0]]);
-    const oldImage=ui.find(".cctv-photo-image");
+    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 2 / 2");
     ui.find('[data-photo-step="1"]').click();
-    assert.deepEqual(closed,[records[0]],"다른 CCTV 사진으로 넘어갈 때만 이전 강조를 정리한다");
-    assert.deepEqual(changed,[records[0],records[0],records[1]],"다른 CCTV 사진으로 넘기면 새 그룹을 한 번 전달한다");
+    assert.deepEqual(closed,[],"마지막 사진의 다음은 다른 CCTV로 넘어가지 않으므로 강조를 정리하지 않는다");
+    assert.deepEqual(changed,[records[0],records[0],records[0]],"같은 CCTV의 첫 사진으로 순환하며 한 번 통지한다");
+    assert.equal(ui.find(".cctv-photo-site").textContent,records[0].label);
+    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 2");
+    assert.match(ui.find(".cctv-photo-image").src,/north.jpg$/);
+    select.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}));
+    assert.equal(changed.length,4,"방향키도 같은 CCTV 안에서 한 번 통지한다");
+    assert.match(ui.find(".cctv-photo-image").src,/south.jpg$/);
+    const oldImage=ui.find(".cctv-photo-image");
+    // 다른 CCTV는 넘김이 아니라 지도에서 다시 선택해야 한다.
+    ui.open(siteB);
+    assert.deepEqual(closed,[records[0]],"다른 CCTV를 선택할 때만 이전 강조를 정리한다");
+    assert.equal(changed.length,5);
+    assert.equal(changed.at(-1),records[1],"다른 CCTV를 선택하면 새 그룹을 한 번 전달한다");
     assert.deepEqual(events.slice(-2),[["close",records[0].siteId],["change",records[1].siteId]],"이전 강조를 정리한 뒤 새 사진을 통지한다");
     assert.equal(ui.find(".cctv-photo-site").textContent,records[1].label);
     assert.equal(ui.find(".cctv-photo-site-address").textContent,records[1].address);
     assert.equal(ui.find(".cctv-photo-site-location").textContent,"35.160000, 126.930000");
     assert.equal(ui.find(".cctv-photo-capture-location").textContent,"35.160200, 126.930100");
-    assert.equal(ui.find(".cctv-photo-info").hidden,false);
-    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 3 / 5");
+    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 2","CCTV 마커는 해당 CCTV의 첫 사진을 연다");
+    assert.equal(select.options.length,2);
+    assert.ok([...select.options].every(option=>option.textContent.includes(records[1].label)),"사진 목록도 새 CCTV 기준으로 바뀐다");
     assert.match(ui.find(".cctv-photo-image").src,/east.jpg$/);
     oldImage.dispatchEvent(new ui.w.Event("error"));
     assert.equal(ui.find(".cctv-photo-message").textContent,"사진을 불러오는 중입니다.");
-    assert.equal(changed.length,3);
+    assert.equal(changed.length,5);
     ui.find('[data-photo-step="1"]').click();
-    assert.equal(changed.length,4,"같은 CCTV의 다음 사진도 한 번 통지한다");
+    assert.equal(changed.length,6,"같은 CCTV의 다음 사진도 한 번 통지한다");
     assert.equal(changed.at(-1),records[1]);
-    select.value="4";select.dispatchEvent(new ui.w.Event("change"));
-    assert.equal(changed.length,5,"드롭다운으로 다른 CCTV를 고르면 한 번 통지한다");
+    assert.match(ui.find(".cctv-photo-image").src,/west.jpg$/);
+    select.value="0";select.dispatchEvent(new ui.w.Event("change"));
+    assert.equal(changed.length,7,"드롭다운도 같은 CCTV 안에서 한 번 통지한다");
+    assert.match(ui.find(".cctv-photo-image").src,/east.jpg$/);
+    ui.open("missing");
     assert.equal(changed.at(-1),records[2],"설치 좌표 결측도 이전 CCTV로 대신하지 않는다");
     assert.equal(ui.find(".cctv-photo-site-location").textContent,"좌표 미제공");
-    select.dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true,cancelable:true}));
-    assert.equal(ui.find(".cctv-photo-site").textContent,records[1].label);
-    assert.equal(changed.length,6,"방향키도 한 번 통지한다");
-    assert.equal(changed.at(-1),records[1]);
+    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 1");
+    assert.ok([...ui.find("dialog").querySelectorAll("[data-photo-step]")].every(button=>button.hidden),"1장뿐인 CCTV는 넘김 화살표를 숨긴다");
     ui.open(siteB);
-    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 3 / 5","CCTV 마커는 해당 CCTV의 첫 사진을 연다");
-    assert.equal(changed.length,7,"마커에서 다시 열 때도 갤러리 현재 그룹을 통지한다");
+    assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 2");
+    assert.equal(changed.length,9,"마커에서 다시 열 때도 현재 그룹을 통지한다");
     ui.find(".cctv-photo-close").click();
     assert.equal(closed.at(-1),records[1]);
-    assert.equal(changed.length,7);
+    assert.equal(changed.length,9);
   });
 }
 

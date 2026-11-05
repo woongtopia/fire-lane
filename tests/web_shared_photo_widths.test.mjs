@@ -15,6 +15,8 @@ const status=(extra={})=>({road_segment_id:"r1",vehicle_profile_id:vehicle.id,ve
   observation_state:"current",analysis_result_id:"result-1",ai_color:"yellow",raw_free_width_m:3.1,
   free_width_m:2.8,effective_passability:"passable",...extra});
 const page=(items,extra={})=>({items,next_cursor:null,...extra});
+const missingStatus=(roadId="r1")=>status({road_segment_id:roadId,observation_state:"missing",
+  analysis_result_id:null,ai_color:null,raw_free_width_m:null,free_width_m:null});
 function pollingClock(){
   let serial=0;
   const timers=new Map();
@@ -120,6 +122,84 @@ test("공통 상태는 차량별 전 페이지를 읽고 누락·미관측을 �
   assert.equal(store.get("r1").source,"shared");assert.equal(store.get("r2").road.road_status.observation_state,"missing");
   assert.equal(store.get("absent").road,null);assert.equal(store.get("absent").source,"shared");
 });
+
+test("#401 공통 서버의 미관측·누락 도로는 도면 폭을 쓰고 정적 미확정은 회색 가중치를 유지한다",async t=>{
+  const {store}=fixture(t,async()=>page([missingStatus()]));
+  await store.start();
+  for(const roadId of ["r1","absent"]){
+    assert.equal(store.get(roadId).useGisWidth,true,"실제 store가 미관측 도로의 GIS 비교를 선택한다");
+    const evaluate=widthEdgePolicy(2.5,{photoStore:store,vehicleProfileId:vehicle.id,sharedWidthComparison:true});
+    for(const [width,verdict,expected,cost,denied] of [
+      [4,"clear","clear",10,false],
+      [2.8,"clear","needs_cv",20,false],
+      [2.7,"clear","blocked",10,true],
+      [4,"unknown","unknown",50,false],
+      [null,"clear","unknown",50,false],
+    ]){
+      const source={seg_uid:roadId,width_min_m:width,verdict},before=structuredClone(source);
+      const actual=evaluate(source,{meters:10});
+      assert.equal(actual.properties.demo_verdict,expected,`${roadId}: ${width}m ${verdict}`);
+      assert.equal(actual.cost,cost);assert.equal(actual.denied,denied);
+      assert.equal(actual.properties.demo_width_source,"gis");
+      assert.equal(actual.properties.demo_analysis_result_id,null);
+      assert.equal(actual.properties.demo_source_ai_color,null);
+      assert.equal(actual.properties.demo_ai_complete,false,"정적 폭을 AI 분석 완료로 표시하지 않는다");
+      if(width!==null)assert.equal(actual.properties.demo_width_deduction_m,0.3);
+      assert.deepEqual(source,before,"원본 도면 폭·판정은 바꾸지 않는다");
+    }
+  }
+});
+
+test("#401 미관측 도면 비교는 새 사진 대기·실패에 멈추고 게시된 현재 AI 폭이 다시 우선한다",async t=>{
+  let response=page([missingStatus()]);
+  const {store}=fixture(t,async()=>response);await store.start();
+  const road={seg_uid:"r1",width_min_m:4,verdict:"clear"};
+  const evaluate=()=>widthEdgePolicy(2.5,{photoStore:store,vehicleProfileId:vehicle.id,sharedWidthComparison:true})(road,{meters:10});
+  assert.equal(evaluate().properties.demo_verdict,"clear");
+  const photo={photoId:"new-photo",roadId:"r1",version:1};
+  for(const state of ["queued","running","failed"]){
+    store.noteAnalysis({photo,analysis:{status:state}});await store.refreshShared();
+    assert.equal(evaluate().properties.demo_verdict,"unknown",`${state}를 도면 폭으로 숨기지 않는다`);
+    assert.equal(evaluate().cost,null);
+    assert.notEqual(evaluate().properties.demo_width_source,"gis");
+  }
+  store.noteAnalysis({photo,analysis:{status:"succeeded",result:{publication_status:"published",analysis_result_id:"new-ai"}}});
+  response=page([status({analysis_result_id:"new-ai",ai_color:"red",raw_free_width_m:2.6,free_width_m:2.3})]);
+  await store.refreshShared();
+  const actual=evaluate();
+  assert.equal(actual.properties.demo_verdict,"blocked");assert.equal(actual.denied,true);
+  assert.equal(actual.properties.demo_width_source,"shared");
+  assert.equal(actual.properties.demo_effective_width_m,2.6);
+  assert.equal(actual.properties.demo_corrected_width_m,2.3);
+  assert.equal(actual.properties.demo_analysis_result_id,"new-ai");
+  assert.notEqual(store.get("r1").useGisWidth,true,"현재 AI 근거를 정적 폭으로 덮지 않는다");
+});
+
+test("#401 도면 비교가 가능했던 미관측 도로도 서버 장애 뒤에는 이전 성공색으로 대체하지 않는다",async t=>{
+  let response=page([missingStatus()]);
+  const {store}=fixture(t,async()=>{if(response instanceof Error)throw response;return response;});
+  await store.start();
+  const evaluate=()=>widthEdgePolicy(2.5,{photoStore:store,vehicleProfileId:vehicle.id,sharedWidthComparison:true})
+    ({seg_uid:"r1",width_min_m:4,verdict:"clear"},{meters:10});
+  assert.equal(evaluate().properties.demo_verdict,"clear");
+  response=new Error("synthetic offline");await store.refreshShared();
+  assert.equal(evaluate().properties.demo_verdict,"unknown");assert.equal(evaluate().cost,null);
+  assert.notEqual(evaluate().properties.demo_width_source,"gis");
+});
+
+test("#401 GIS 비교 표시가 잘못 붙어도 현재 AI 결과나 불완전한 게시 근거를 도면 폭으로 덮지 않는다",()=>{
+  const shared={connection:"online",source:"shared",dataset:"real",statusVehicle:vehicle,useGisWidth:true,
+    road:{road_status:status({ai_color:"red",raw_free_width_m:2.6,free_width_m:2.3})}};
+  const evaluate=value=>widthEdgePolicy(2.5,{photoStore:{get:()=>value},vehicleProfileId:vehicle.id,sharedWidthComparison:true})
+    ({seg_uid:"r1",width_min_m:4,verdict:"clear"},{meters:10});
+  const current=evaluate(shared);
+  assert.equal(current.properties.demo_verdict,"blocked");assert.equal(current.denied,true);
+  assert.equal(current.properties.demo_width_source,"shared");
+  const malformed=structuredClone(shared);malformed.road.road_status.observation_state="missing";
+  const rejected=evaluate(malformed);
+  assert.equal(rejected.properties.demo_verdict,"unknown");assert.equal(rejected.cost,null);
+  assert.notEqual(rejected.properties.demo_width_source,"gis","분석값이 남은 missing을 정상 미관측으로 취급하지 않는다");
+});
 test("서버 실패·다른 차량·중복 도로·미관측 성공값은 과거 성공으로 숨기지 않는다",async t=>{
   for(const response of [new Error("offline"),page([status({vehicle_profile_id:"wrong"})]),page([status(),status()]),page([status({observation_state:"missing"})]),page([status()],{next_cursor:"again"})]){
     let current=page([status()]);const {store}=fixture(t,async()=>{if(current instanceof Error)throw current;return current;});
@@ -135,7 +215,7 @@ test("real 전환 뒤 simulation의 늦은 응답을 버린다",async t=>{
   assert.equal(store.get("r1").dataset,"real");assert.equal(store.get("r1").road.road_status.analysis_result_id,"real-result");
   setSession(null);await store.refreshShared();assert.equal(store.get("r1"),baseValue);
 });
-test("simulation은 촬영 회차 밖의 전체 최신 도로색을 회색으로 두고 real은 그대로 쓴다",async t=>{
+test("simulation 회차 밖의 전역 AI를 쓰지 않고 정적 상태가 미확정인 도로는 회색으로 두며 real은 게시색을 쓴다",async t=>{
   const {store,setSession}=fixture(t,async()=>page([status({ai_color:"red",raw_free_width_m:2.4,free_width_m:2.1})]));
   setSession({token:"synthetic",dataset:"simulation"});await store.start();
   const evaluate=()=>widthEdgePolicy(2.5,{photoStore:store,vehicleProfileId:vehicle.id})({seg_uid:"r1",width_min_m:4},{meters:10});
@@ -143,7 +223,9 @@ test("simulation은 촬영 회차 밖의 전체 최신 도로색을 회색으로
   assert.equal(store.getPublishedResultId("r1"),"result-1","도로색을 숨겨도 사진창의 저장 근거 ID는 조회한다");
   assert.equal(store.getPublishedResultId("absent"),null);
   assert.equal(evaluate().properties.demo_verdict,"unknown");assert.equal(evaluate().denied,false,"과거 빨강으로 경로를 막지 않는다");
-  assert.equal(evaluate().cost,50,"미확인 회색 가중치 후보로 남는다");assert.equal(evaluate().properties.demo_reason,SIMULATION_IDLE_REASON);
+  assert.equal(evaluate().cost,50,"정적 verdict가 없는 도로는 미확인 회색 가중치 후보로 남는다");
+  assert.equal(evaluate().properties.demo_width_source,"gis");
+  assert.equal(evaluate().properties.demo_reason,"서버 관측 없음 · 정적 도로 상태 미확인");
   setSession({token:"synthetic",dataset:"real"});await store.refreshShared();
   assert.equal(evaluate().denied,true,"real은 공통 API 게시색을 그대로 적용한다");
 });
@@ -362,7 +444,7 @@ test("직접 요청의 queued·failed는 이전 게시색을 보류하고 새 �
   response=page([status({analysis_result_id:"result-2",ai_color:"green"})]);await store.refreshShared();
   assert.equal(evaluate().properties.demo_verdict,"clear");
 });
-test("같은 차량의 미관측은 회색 가중치 후보이고 다른 프로필의 색은 사용하지 않는다",async t=>{
+test("같은 차량의 미관측도 정적 판정이 없으면 회색 가중치 후보이며 다른 프로필의 색은 쓰지 않는다",async t=>{
   const {store}=fixture(t,async()=>page([]));await store.start();
   const p={seg_uid:"r1",width_min_m:4},same=widthEdgePolicy(2.5,{photoStore:store,vehicleProfileId:vehicle.id})(p,{meters:10});
   assert.equal(same.properties.demo_verdict,"unknown");assert.equal(same.cost,50);
@@ -560,6 +642,56 @@ function captureEntry({photoId="photo-current",analysisPhotoId=photoId,resultId=
 const captureEvidence=(entries,extra={})=>({contextId:"context-1",requestId:"capture-1",version:1,entries,...extra});
 const captureVerdict=store=>widthEdgePolicy(2.5,{photoStore:store,vehicleProfileId:vehicle.id})
   ({seg_uid:"r1",width_min_m:4},{meters:10});
+
+test("#401 simulation 회차 밖 도로는 도면 기준이고 이번 회차 대기·실패·여러 방향은 회색을 유지한다",async t=>{
+  const {store,setSession}=fixture(t,async()=>page([status({ai_color:"red",raw_free_width_m:2.6,free_width_m:2.3})]));
+  setSession({token:"synthetic",dataset:"simulation"});await store.start();
+  const evaluate=(roadId="r1")=>widthEdgePolicy(2.5,{photoStore:store,vehicleProfileId:vehicle.id,sharedWidthComparison:true})
+    ({seg_uid:roadId,width_min_m:4,verdict:"clear"},{meters:10});
+  assert.equal(evaluate().properties.demo_verdict,"clear","시나리오 불명 전역 AI 빨강을 적용하지 않는다");
+  assert.equal(evaluate().properties.demo_width_source,"gis");
+  assert.equal(evaluate().properties.demo_analysis_result_id,null);
+  for(const state of ["queued","failed"]){
+    store.noteAnalysis({photo:{photoId:"known-photo",roadId:"r1",version:1},analysis:{status:state}});
+    assert.equal(evaluate().properties.demo_verdict,"unknown","회차 없이 접수한 사진도 대기·실패를 도면으로 숨기지 않는다");
+    assert.notEqual(evaluate().properties.demo_width_source,"gis");
+  }
+  store.setCaptureScope(captureScope());await store.refreshShared();
+  const entry=captureEntry();
+  for(const state of ["pending","failed"]){
+    entry.item.analysis_status=state;
+    store.setCaptureEvidence(captureEvidence([entry]));
+    assert.equal(evaluate().properties.demo_verdict,"unknown");assert.equal(evaluate().cost,50);
+    assert.equal(evaluate("outside-capture").properties.demo_verdict,"clear","회차 근거가 없는 다른 도로는 도면 기준을 쓴다");
+    assert.equal(evaluate("outside-capture").properties.demo_width_source,"gis");
+  }
+  const second=captureEntry({photoId:"second-direction"});second.item.direction_id="west";
+  store.setCaptureEvidence(captureEvidence([captureEntry(),second]));
+  assert.equal(evaluate().properties.demo_verdict,"unknown","여러 방향의 집계 미정도 정적 폭으로 숨기지 않는다");
+  store.setCaptureEvidence(captureEvidence([captureEntry()]));
+  assert.equal(evaluate().properties.demo_verdict,"blocked","이번 회차 검증을 통과한 AI 빨강은 정적 초록보다 우선한다");
+  assert.equal(evaluate().properties.demo_analysis_result_id,"result-1");
+});
+
+test("#401 real의 online 상태를 simulation 촬영 문맥에 넘겨도 새 데이터셋 확인 전에는 도면 성공으로 대체하지 않는다",async t=>{
+  const {store,setSession}=fixture(t,async()=>page([missingStatus()]));
+  await store.start();
+  const evaluate=()=>widthEdgePolicy(2.5,{photoStore:store,vehicleProfileId:vehicle.id,sharedWidthComparison:true})
+    ({seg_uid:"r1",width_min_m:4,verdict:"clear"},{meters:10});
+  assert.equal(evaluate().properties.demo_verdict,"clear");
+  store.setCaptureScope(captureScope());
+  assert.equal(store.get("r1").connection,"online","전환 직후에는 이전 real 조회의 연결 상태가 남아 있다");
+  assert.notEqual(store.get("r1").useGisWidth,true,"다른 데이터셋의 online만으로 GIS 비교를 허용하지 않는다");
+  assert.equal(evaluate().properties.demo_verdict,"unknown");
+  assert.notEqual(evaluate().properties.demo_width_source,"gis");
+  setSession({token:"simulation-token",dataset:"simulation"});
+  assert.notEqual(store.get("r1").useGisWidth,true,"세션만 바꾸고 재조회하지 않은 상태도 거절한다");
+  const pending=store.refreshShared();
+  assert.equal(evaluate().properties.demo_verdict,"unknown","새 데이터셋 조회 중에는 아직 미확인이다");
+  await pending;
+  assert.equal(store.get("r1").useGisWidth,true);
+  assert.equal(evaluate().properties.demo_verdict,"clear","simulation의 도로·차량 조회가 확인된 뒤 도면 기준을 쓴다");
+});
 
 test("촬영 문맥은 전역·정적 사진보다 먼저 적용하고 같은 요청의 검증된 분석 게시만 사용한다",async t=>{
   const {store,setSession}=fixture(t,async()=>page([status()]));

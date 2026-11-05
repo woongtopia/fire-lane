@@ -27,6 +27,12 @@ initPanelCollapse();
 
 const nearbyCctvs = () => ({cctvFeatures:S.DATA.cctv?.features,
   radiusM:CONFIG.markers.find(spec => spec.data === "cctv")?.cover?.radius});
+
+const cctvDistance = (a,b) =>
+  new maplibregl.LngLat(...a).distanceTo(
+    new maplibregl.LngLat(...b)
+  );
+
 let capture=null;
 const sharedPhotoApi = {...cctvPhotoAccess,
   loadSource:photo=>photo?.example ? capture?.loadSource(photo) : cctvPhotoAccess.loadSource(photo),
@@ -37,9 +43,9 @@ const manualReview = createPhotoReview({photoStore:roadWidths,getFeatures:() => 
     const original=widthEdgePolicy(vehicle?.width,{photoStore:roadWidths,
       vehicleProfileId:roadWidths.getVehicleSelection().id,sharedWidthComparison:true})
       (feature.properties,{meters:feature.properties.length_m ?? 0}).properties;
-    // text는 경로 검토 카드·툴팁의 원본 색 설명, passability·verdict는 사진창 상단의 통행 가능/불가/미상 표시와 그 색이다.
+    // 사진창에도 판정의 출처를 넘겨 도면 비교를 AI 분석 결과로 표시하지 않는다.
     return {text:widthOriginalText(original),passability:widthPassabilityText(original.demo_verdict),
-      verdict:original.demo_verdict || "unknown"};
+      verdict:original.demo_verdict || "unknown",source:original.demo_width_source};
   }});
 // autoFocus:false — CCTV 클릭·←/→ 사진 전환에도 보던 지도 화면을 유지한다(2026-10-28 사용자 요청, DECISIONS §363).
 // 선택 CCTV·연결 도로 강조는 그대로 하고 위치 이동(flyTo)만 하지 않는다.
@@ -121,8 +127,13 @@ setDispatchSituation("idle");
 let assessment = null, routing = null;
 await startMap({
   initOD:() => { routing = initOD({routeOptions:() => assessment?.options() || {},onEndpointsChange,
-    routePhotos:context => createRoutePhotos({...context,photos,
-      getNearbyCctvs:nearbyCctvs,getCctvIconUrl}),
+    routePhotos:context => createRoutePhotos({
+      ...context,
+      photos,
+      getNearbyCctvs:nearbyCctvs,
+      getCctvIconUrl,
+      distance:cctvDistance,
+    }),
     // 선택 경로의 노랑 구간 사진을 모아 보고 판단하는 창. 저장 뒤 재계산은 assessment의 판단 구독이 맡는다.
     routeReview:context => createRouteReview({...context,photos,review:manualReview,
       resolvePhotoSource:photos.resolvePhotoSource ?? null})}); },
@@ -155,7 +166,7 @@ function mountPhotoConnection(settings){
 }
 capture=createCapturePanel({host:document.getElementById("od"),photos,roadWidths,access:sharedPhotoApi,
   getCctvs:()=>S.DATA.cctv?.features || [],
-  distance:(a,b)=>new maplibregl.LngLat(...a).distanceTo(new maplibregl.LngLat(...b)),
+  distance:cctvDistance,
   getVehicleProfileId:()=>assessment ? assessment.captureVehicleProfileId() : roadWidths.getVehicleSelection?.().id,
   setDestination:point=>routing?.setDestination(point),onConnection:mountPhotoConnection});
 // 종료한 상황에서는 도로 상태 알림이 와도 사진 목록을 자동으로 다시 읽지 않는다.
