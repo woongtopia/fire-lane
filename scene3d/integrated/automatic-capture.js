@@ -49,7 +49,7 @@ export function createAutomaticCapture({ THREE, view, display, site, cameraData,
         const key = Array.from(new Uint8Array(digest), byte=>byte.toString(16).padStart(2,'0')).join('');
         return createAnalysis({input, apiBase:settings.apiBase, token:settings.token, onChange:changed, pageUrl,
           clientRunId:item.client_run_id, photoIdempotencyKey:`3d-photo-${key}`, analysisIdempotencyKey:`3d-analysis-${key}`,
-          beforeStep,onRegistered});
+          beforeStep,onRegistered,waitForCapacity:true,pollIntervalMs:250,maxPolls:480});
       }
       return createRegistration({input, apiBase:settings.apiBase, token:settings.token, onChange:changed, pageUrl});
     },
@@ -83,6 +83,7 @@ export function createAutomaticCapture({ THREE, view, display, site, cameraData,
       for (const key of ['configId','vehicleProfileId','privacyReviewRef']) {
         if (typeof config[key] !== 'string' || !config[key].trim()) throw new Error('촬영 등록에 필요한 설정을 확인하세요.');
       }
+      if (config.analyze === true) config.analysisConcurrency = 4;
       // 실행 중인 요청의 중복 여부는 실행기가 판정한다. 장면 스냅샷을 다시 만들지 않는다.
       if (busy || batch.snapshot().capture_request_id === request?.capture_request_id) return batch.start(request, config, hooks);
       if (!canStart()) throw new Error('진행 중인 편집·촬영을 마친 뒤 자동 촬영을 시작하세요.');

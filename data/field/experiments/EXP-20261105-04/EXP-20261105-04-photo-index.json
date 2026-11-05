@@ -1,0 +1,222 @@
+[
+  {
+    "photo_id": "pipeline-photo-1",
+    "round": 1,
+    "png_sha256": "a2b299ec6db24d3ee0023be95b8a5b12d192b333a1951972e4b260a1530568c2",
+    "bytes": 1310836,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:09:37.994Z",
+    "scene_version": "capture-20261105020937905",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-001.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-001.png"
+  },
+  {
+    "photo_id": "pipeline-photo-2",
+    "round": 1,
+    "png_sha256": "9bbe9d469cb8d2f61351fb5e76dca3d361254c818f18d63c3ff2579826ef392e",
+    "bytes": 1060725,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:09:41.539Z",
+    "scene_version": "capture-20261105020937905",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-002.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-002.png"
+  },
+  {
+    "photo_id": "pipeline-photo-3",
+    "round": 1,
+    "png_sha256": "042654e0f8a3c7640eb54257cef71cc53c294460ed59d78e024a263df1b19238",
+    "bytes": 1269254,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:09:44.846Z",
+    "scene_version": "capture-20261105020937905",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-003.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-003.png"
+  },
+  {
+    "photo_id": "pipeline-photo-4",
+    "round": 2,
+    "png_sha256": "a2b299ec6db24d3ee0023be95b8a5b12d192b333a1951972e4b260a1530568c2",
+    "bytes": 1310836,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:10:10.266Z",
+    "scene_version": "capture-20261105021010209",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-004.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-004.png"
+  },
+  {
+    "photo_id": "pipeline-photo-5",
+    "round": 2,
+    "png_sha256": "9bbe9d469cb8d2f61351fb5e76dca3d361254c818f18d63c3ff2579826ef392e",
+    "bytes": 1060725,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:10:13.517Z",
+    "scene_version": "capture-20261105021010209",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-005.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-005.png"
+  },
+  {
+    "photo_id": "pipeline-photo-6",
+    "round": 2,
+    "png_sha256": "042654e0f8a3c7640eb54257cef71cc53c294460ed59d78e024a263df1b19238",
+    "bytes": 1269254,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:10:16.419Z",
+    "scene_version": "capture-20261105021010209",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-006.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-006.png"
+  },
+  {
+    "photo_id": "pipeline-photo-7",
+    "round": 3,
+    "png_sha256": "a2b299ec6db24d3ee0023be95b8a5b12d192b333a1951972e4b260a1530568c2",
+    "bytes": 1310836,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:10:21.563Z",
+    "scene_version": "capture-20261105021021387",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-007.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-007.png"
+  },
+  {
+    "photo_id": "pipeline-photo-8",
+    "round": 3,
+    "png_sha256": "9bbe9d469cb8d2f61351fb5e76dca3d361254c818f18d63c3ff2579826ef392e",
+    "bytes": 1060725,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:10:24.370Z",
+    "scene_version": "capture-20261105021021387",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-008.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-008.png"
+  },
+  {
+    "photo_id": "pipeline-photo-9",
+    "round": 3,
+    "png_sha256": "042654e0f8a3c7640eb54257cef71cc53c294460ed59d78e024a263df1b19238",
+    "bytes": 1269254,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:10:27.323Z",
+    "scene_version": "capture-20261105021021387",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-009.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-009.png"
+  },
+  {
+    "photo_id": "pipeline-photo-10",
+    "round": 4,
+    "png_sha256": "ce898dc69e9f68b532658bdba24fcc8dc08e4d750a41c7599c4da98a3c7c161d",
+    "bytes": 730055,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:10:38.660Z",
+    "scene_version": "capture-20261105021038578",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-010.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-010.png"
+  },
+  {
+    "photo_id": "pipeline-photo-11",
+    "round": 4,
+    "png_sha256": "c74390a58638b90bc64d8f0ebd60be20078a6a153d7f3bb4ab267f940b70cc52",
+    "bytes": 973566,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:10:42.619Z",
+    "scene_version": "capture-20261105021038578",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-011.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-011.png"
+  },
+  {
+    "photo_id": "pipeline-photo-12",
+    "round": 4,
+    "png_sha256": "7eaee223cd76ce52b4d88753d2fc23a22af324981c589becc51f0dc95e737648",
+    "bytes": 728582,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:10:45.976Z",
+    "scene_version": "capture-20261105021038578",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-012.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-012.png"
+  },
+  {
+    "photo_id": "pipeline-photo-13",
+    "round": 5,
+    "png_sha256": "ce898dc69e9f68b532658bdba24fcc8dc08e4d750a41c7599c4da98a3c7c161d",
+    "bytes": 730055,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:10:53.949Z",
+    "scene_version": "capture-20261105021053904",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-013.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-013.png"
+  },
+  {
+    "photo_id": "pipeline-photo-14",
+    "round": 5,
+    "png_sha256": "c74390a58638b90bc64d8f0ebd60be20078a6a153d7f3bb4ab267f940b70cc52",
+    "bytes": 973566,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:10:56.662Z",
+    "scene_version": "capture-20261105021053904",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-014.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-014.png"
+  },
+  {
+    "photo_id": "pipeline-photo-15",
+    "round": 5,
+    "png_sha256": "7eaee223cd76ce52b4d88753d2fc23a22af324981c589becc51f0dc95e737648",
+    "bytes": 728582,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:10:59.396Z",
+    "scene_version": "capture-20261105021053904",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-015.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-015.png"
+  },
+  {
+    "photo_id": "pipeline-photo-16",
+    "round": 6,
+    "png_sha256": "ce898dc69e9f68b532658bdba24fcc8dc08e4d750a41c7599c4da98a3c7c161d",
+    "bytes": 730055,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:11:07.453Z",
+    "scene_version": "capture-20261105021107407",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-016.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-016.png"
+  },
+  {
+    "photo_id": "pipeline-photo-17",
+    "round": 6,
+    "png_sha256": "c74390a58638b90bc64d8f0ebd60be20078a6a153d7f3bb4ab267f940b70cc52",
+    "bytes": 973566,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:11:10.043Z",
+    "scene_version": "capture-20261105021107407",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-017.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-017.png"
+  },
+  {
+    "photo_id": "pipeline-photo-18",
+    "round": 6,
+    "png_sha256": "7eaee223cd76ce52b4d88753d2fc23a22af324981c589becc51f0dc95e737648",
+    "bytes": 728582,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:11:12.744Z",
+    "scene_version": "capture-20261105021107407",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-018.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-018.png"
+  },
+  {
+    "photo_id": "pipeline-photo-19",
+    "round": 7,
+    "png_sha256": "ce898dc69e9f68b532658bdba24fcc8dc08e4d750a41c7599c4da98a3c7c161d",
+    "bytes": 730055,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:11:20.434Z",
+    "scene_version": "capture-20261105021120362",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-019.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-019.png"
+  },
+  {
+    "photo_id": "pipeline-photo-20",
+    "round": 7,
+    "png_sha256": "c74390a58638b90bc64d8f0ebd60be20078a6a153d7f3bb4ab267f940b70cc52",
+    "bytes": 973566,
+    "camera_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+    "captured_at": "2026-11-05T02:11:22.916Z",
+    "scene_version": "capture-20261105021120362",
+    "manifest_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-020.json",
+    "png_file": "/workspace/firelane-evidence/capture-pipeline-20261105/edge-cases/captures-synthetic-api/photo-020.png"
+  }
+]
