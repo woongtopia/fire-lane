@@ -86,7 +86,7 @@ S3 보관 용도(2026-10-27): 사용자 선택에 따라 기존 현장 사진 7�
 
 2026-10-26 확인: 문서·CI PR #341(514da8f)와 사진 API 통합 PR #352(994a830)는 dev에 병합됐다. #328의 분석 작업도 #352를 통해 반영됐다. 남은 GIS·3D 연결과 첫 전체 실행은 [이슈 #342](https://github.com/woongtopia/fire-lane/issues/342)에서 확인하며 서버 병합을 전체 실행 성공으로 보지 않는다.
 
-아래는 현행 API다. 시나리오·가상 CCTV 등록/조회/삭제와 시나리오별 도로 상태 조회는 [09의 구현 예정 계약](../outputs/09_API명세서.md#simulation-scenario-contract)으로 구분한다. 서버 경로 API는 존재하지만 이번 시연·KPI의 경로는 GIS 엔진으로 계산한다.
+아래는 현행 API다. 가상 CCTV 등록/조회·시나리오별 사진/도로 상태 조회·시나리오 삭제는 2026-11-05 서버에 구현했고 계약은 [09 §2.1](../outputs/09_API명세서.md#simulation-scenario-contract)에 있다(dev·EC2 반영과 3D·GIS 호출은 별도). 서버 경로 API는 존재하지만 이번 시연·KPI의 경로는 GIS 엔진으로 계산한다.
 
 | 주소 | 코드 상태(2026-10-26) | 제공 | 호출 |
 | --- | --- | --- | --- |
@@ -98,7 +98,8 @@ S3 보관 용도(2026-10-27): 사용자 선택에 따라 기존 현장 사진 7�
 | `POST /route-queries` → 202 · `GET /route-queries/{id}` | 있음. 저장소 독립 경로 계산까지 로컬 DB에서 확인(DECISIONS §336) | 지혜 | 화면 |
 | `POST /photos` · `GET /photos?camera_id=` · `GET /photos/{id}` · `GET /photos/{id}/content` · `PUT /photos/{id}` | dev 반영(#352, DECISIONS §346). #335 구현 기반에 3D simulation 입력을 더함. **3D 사진은 camera_id(GIS cctv_site_id)·scenario_id·scene_version·experiment_manifest 필수**, 데이터셋은 source_kind와 일치 | 재웅(뼈대) · 가연(분석 쪽) · 지혜(조회 쪽) | 3D(등록), 화면(CCTV별 조회) |
 | `POST /analysis-jobs` · `GET /analysis-jobs/{id}` | dev 반영(#352에 #328 구현 통합). 결과는 `GET /roads/status`에 게시. #335의 `/photos/{id}/analyze`·`/photo-road-widths`는 쓰지 않는다 | 가연(통합 분석·건너뛴 등록 검사 확인) | 3D(이미 호출), 화면(PR #335의 공통 API 연결) |
-| `POST /scenarios` · `GET /scenarios` · `GET /scenarios/{id}/content` · `GET /scenarios/{id}/thumbnail` | 2026-10-29 part/3d에 장면 저장·미리보기 보관함 구현. simulation만 허용하며 공통 토큰·멱등 키 사용. 2026-10-30 `f6a7b8c9d0e1`을 포함한 DB head `bf8dfba43a6e`와 dev `2dd8a514`를 EC2에 반영했다(검증 범위는 MASTER §12-8). GIS 시나리오 선택·가상 CCTV 등록·일괄 촬영·삭제는 별도 | 진욱(장면 저장·화면) · 재웅(공통 서버·DB 적용 검토) | 3D |
+| `POST /scenarios` · `GET /scenarios` · `GET /scenarios/{id}/content` · `GET /scenarios/{id}/thumbnail` | 2026-10-29 part/3d에 장면 저장·미리보기 보관함 구현. simulation만 허용하며 공통 토큰·멱등 키 사용. 2026-10-30 `f6a7b8c9d0e1`을 포함한 DB head `bf8dfba43a6e`와 dev `2dd8a514`를 EC2에 반영했다(검증 범위는 MASTER §12-8). GIS 시나리오 선택·일괄 촬영은 별도 | 진욱(장면 저장·화면) · 재웅(공통 서버·DB 적용 검토) | 3D |
+| `POST /scenarios/{id}/virtual-cameras` · `GET /scenarios/{id}/virtual-cameras` · `DELETE /scenarios/{id}` · `GET /photos?scenario_id=` · `GET /roads/status?scenario_id=` | 2026-11-05 구현·part/infra 반영(09 §2.1, DECISIONS §411, 마이그레이션 `d2e3f4a5b6c7`, 로컬 DB HTTP 확인 EXP-20261105-07). simulation만. 3D가 설치 때 만든 `virtual-cctv-<세션>-<번호>` ID와 위경도·방향·연결 도로를 시나리오에 등록하고, 등록된 가상 CCTV ID로 `POST /photos`를 받는다. 삭제는 가상 CCTV·사진·파일·분석 결과를 지우고 되돌린 도로 목록을 응답한다. **dev 병합·EC2 반영 전**이며 3D 등록 호출·GIS 시나리오 선택 화면은 진욱·지혜의 11/9 작업 | 재웅 | 진욱(등록·삭제), 지혜(시나리오별 조회·바뀐 도로 반영) |
 | `GET /analysis-results/{analysis_result_id}/segmentation` | 구현(DECISIONS §382·§383-1). 차량 분석·시나리오 이력 통합 a7b8c9d0e1f2 → 그림 저장 7c2d91e4a6b8 순서이며 2026-10-30 dev `2dd8a514`와 함께 EC2에 반영했다. 결과 ID는 `GET /roads/status`의 `analysis_result_id` 또는 작업 조회의 `result.analysis_result_id`. 응답은 `firelane.segmentation-preview.v1` 그대로라 `web/js/segmentation-preview.js`로 푼다. real·simulation 모두 저장하며 real에서 숨기는 것은 화면 몫 | 재웅 | 화면(simulation 표시 가연, real 숨김 지혜) |
 | `GET /analysis-results/{analysis_result_id}/measurement` | 구현(DECISIONS §395, 09 §3.5a). 촬영 요청 bf8dfba43a6e → 측정 근거 209d16c24e17 순서이며 dev·서버 반영 전. 폭 계산기 출력 `firelane.photo-width.v2`(ROI·scan·bottleneck, 원본 픽셀 좌표) 그대로다. 화면은 다시 계산하지 않고 그린다. simulation 사진창은 촬영 항목 → 이 화면의 분석 작업 → `roads/status` 순서로 결과 ID를 찾고, 원본 해시·크기가 같을 때만 그린다. 기록 없는 과거 결과는 404이며 화면은 재분석 필요로 표시한다. 로컬 `serve.py` 중계도 이 조회 GET만 허용한다 | 재웅 | 화면(simulation 표시 가연, real 숨김 지혜) |
 | `GET /analysis-results/{analysis_result_id}/obstacles` · 설정 `cfg-segformer-b2-dacup-corridor-v1` | 구현(DECISIONS §396, 09 §3.5b). 측정 근거 209d16c24e17 → DaCUP 설정 b250c46c0794 순서이며 dev·서버 반영 전. 새 설정 작업만 DaCUP을 실행해 폭에서 장애물을 빼고 마스크를 저장한다. 기본 설정은 서버에 DaCUP 실행 자료를 넣을 때까지 `cfg-segformer-b2-corridor-v1`이다 | 재웅 | 화면 DaCUP 보기(가연·지혜), DaCUP 자료(가연) |
@@ -214,7 +215,7 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 | 구분 | 이미 있는 것 | 앞으로 연결할 것 |
 | --- | --- | --- |
 | 3D | 가상 CCTV 설치·이동·회전·삭제·Undo, 한 장 촬영, 장면 JSON/브라우저 저장·복원 | 서버 시나리오 생성, 일괄 촬영·전송, 가상 CCTV 위경도·분석 도로 전달. 로컬 장면 파일 저장은 서버 저장이 아님 |
-| 사진·서버 | 등록 GCTV의 GIS ID로 사진 등록·분석. 사용자 설치 CCTV는 클라이언트와 서버에서 등록 차단 | 시나리오·가상 CCTV 등록/조회/삭제와 시나리오별 사진·차량별 도로 상태 조회 |
+| 사진·서버 | 등록 GCTV의 GIS ID로 사진 등록·분석. 사용자 설치 CCTV는 클라이언트와 서버에서 등록 차단. 2026-11-05 서버에 가상 CCTV 등록·조회, 시나리오별 사진·도로 상태 조회, 시나리오 전체 삭제를 구현(09 §2.1, DECISIONS §411, part/infra 반영, dev·EC2 반영 전) | 3D의 가상 CCTV 등록 호출과 가상 CCTV 사진 등록, GIS의 시나리오별 조회·삭제 응답 반영, EC2 마이그레이션 적용 |
 | 차량·GIS | 사진·도로 상태 조회, GIS 빠른/안전 경로와 탭 임시 판단. 두 차량 서버 판정은 PR #366으로 dev 반영. 2026-10-30 로컬 GIS는 중형 기준 API·촬영을 유지하고, 기존 보유 차량 선택을 바꾸면 서버 측정 폭을 선택 전폭과 재비교해 지도색·경로·탭 판단을 갱신함(DECISIONS §391). 서버 원본색은 보존함 | 안전 경로 기본 선택(현재 빠른 경로), 시나리오 선택·가상 CCTV 표시·판단 격리. 선택 전폭 비교의 dev 반영·배포·실제 전체 실행 검수는 별도. 보유 차량 전체의 서버 등록·판정 지원과 구분함 |
 
 **구현할 순서.** 기존 편집·촬영·사진창·분석·GIS 경로 코드를 재사용한다.
@@ -227,7 +228,7 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 
 **검증 범위.** 정답 폭 자동 계산은 배치 기록을 쓰는 직선 도로 한 구간·서로 겹치지 않는 사각형 장애물·CCTV 가시 범위로 제한한다. 곡선·교차로로 넓히지 않는다. 빈 도로는 진단이고 장애물 배치의 폭 KPI와 구분한다. 경로는 배치 3 × 차량 2 × 출발·도착 3쌍의 18회이며, 저장 한 번의 첫 사진 전송부터 GIS 마지막 결과·경로 표시까지와 사진별 시간을 기록한다. 정답 계산·일괄 저장·전체 통합은 아직 완료하지 않았다. 세부 수용조건은 [PRD §5.5](PRD.md#55-확정-kpi)와 [07 검증 계획](../outputs/07_검증계획서.md)을 따른다.
 
-**남겨 둔 초안 항목.** 재웅은 진욱·지혜와 11/2~11/3에 시나리오·가상 CCTV 관리 API 경로·요청/응답 예시, ID 형식, 목록의 위경도·방향·연결 도로·표시 이름, 오류와 재전송 간격을 [09 §2.1](../outputs/09_API명세서.md#simulation-scenario-contract)에 정리한다. 이 값과 별도로 도착지 촬영 요청의 주소·필드는 §5.3과 09 §2.2에 초안으로 적었다. 미정 연결 값은 §6의 기존 원칙으로 가정을 기록하고, 새 서비스·인프라를 추가하지 않는다. 일정·담당의 상세 표는 #370을 유지한다.
+**서버 계약(2026-11-05).** 11/2~11/3 연결 초안이 따로 남지 않아 재웅이 §6 원칙으로 서버 쪽 기본값을 정해 구현했다. API 경로·요청/응답·ID 형식·오류는 [09 §2.1](../outputs/09_API명세서.md#simulation-scenario-contract)의 "2026-11-05 서버 구현" 표가 정본이며, 3D·GIS가 PR에서 필드 변경을 제안할 수 있다. 시나리오 ID는 서버가 저장 때 만들고 가상 CCTV ID만 3D가 만든다. 이 값과 별도로 도착지 촬영 요청의 주소·필드는 §5.3과 09 §2.2에 초안으로 적었다. 미정 연결 값은 §6의 기존 원칙으로 가정을 기록하고, 새 서비스·인프라를 추가하지 않는다. 일정·담당의 상세 표는 #370을 유지한다.
 
 <a id="destination-capture-flow"></a>
 

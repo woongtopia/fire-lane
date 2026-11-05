@@ -27,6 +27,7 @@ from starlette.requests import Request
 
 from contracts.api_v1 import READ
 from firelane_api import manual_judgments
+from firelane_api.auth import resolve_context
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
 from firelane_api.navigation_db import version_from_source_refs
@@ -119,14 +120,22 @@ def road_status(
     request: Request,
     vehicle_profile_id: Annotated[str, Query(min_length=1)],
     road_segment_id: Annotated[list[str] | None, Query()] = None,
+    scenario_id: Annotated[str | None, Query(min_length=1, max_length=255)] = None,
     limit: Annotated[int, Query(ge=1, le=LIMIT_MAX)] = LIMIT_DEFAULT,
     cursor: Annotated[str | None, Query(min_length=1)] = None,
 ) -> dict[str, Any]:
+    """scenario_id를 주면(simulation만) 그 시나리오 사진의 게시 결과만으로 도로 상태를 만든다.
+
+    다른 시나리오의 결과는 missing으로 보이며, version은 공통 현재본의 번호를 그대로 돌려준다
+    (09 §2.1 시나리오별 조회). scenario_id가 없으면 기존 공통 현재본이다.
+    """
     roads = road_segment_id or []
     if len(roads) > FILTER_MAX:
         raise _invalid("road_segment_id", f"도로 ID는 한 번에 {FILTER_MAX}개까지 지정할 수 있습니다.")
     if any(not road for road in roads) or len(set(roads)) != len(roads):
         raise _invalid("road_segment_id", "비어 있거나 중복된 도로 ID가 있습니다.")
+    if scenario_id is not None and resolve_context(request).schema_name != "simulation":
+        raise _invalid("scenario_id", "시나리오별 조회는 simulation 데이터셋에서만 할 수 있습니다.")
     after = decode_cursor(cursor) if cursor is not None else None
 
     def action(tx: ScopedTransaction) -> dict[str, Any]:
@@ -150,21 +159,49 @@ def road_status(
             params.append(after)
         # 적용 판단도 같은 문장에서 읽어 version과 판단이 한 시점의 값이 되게 한다.
         judgment = sql.SQL(", ").join(sql.Identifier("j", name) for name in manual_judgments.APPLIED_COLUMNS)
-        rows = tx.execute(
-            sql.SQL("""SELECT s.road_segment_id, s.vehicle_profile_id, s.version,
-                    s.observation_state, s.updated_at, s.analysis_result_id,
-                    a.status, a.publication_status, a.color, a.raw_free_width_m,
-                    a.free_width_m, p.captured_at, a.vehicle_profile_id,
-                    p.road_segment_id, {}
-                FROM {} AS s
-                LEFT JOIN {} AS a ON a.id = s.analysis_result_id
-                LEFT JOIN {} AS p ON p.id = a.photo_id
-                LEFT JOIN {} AS j ON j.id = s.active_manual_judgment_id
-                WHERE {} ORDER BY s.road_segment_id LIMIT %s""").format(
-                judgment, tx.table("road_status"), tx.table("analysis_result"), tx.table("photo"),
-                tx.table("manual_judgment"), sql.SQL(" AND ").join(conditions)),
-            (*params, limit + 1),
-        ).fetchall()
+        if scenario_id is None:
+            rows = tx.execute(
+                sql.SQL("""SELECT s.road_segment_id, s.vehicle_profile_id, s.version,
+                        s.observation_state, s.updated_at, s.analysis_result_id,
+                        a.status, a.publication_status, a.color, a.raw_free_width_m,
+                        a.free_width_m, p.captured_at, a.vehicle_profile_id,
+                        p.road_segment_id, {}
+                    FROM {} AS s
+                    LEFT JOIN {} AS a ON a.id = s.analysis_result_id
+                    LEFT JOIN {} AS p ON p.id = a.photo_id
+                    LEFT JOIN {} AS j ON j.id = s.active_manual_judgment_id
+                    WHERE {} ORDER BY s.road_segment_id LIMIT %s""").format(
+                    judgment, tx.table("road_status"), tx.table("analysis_result"), tx.table("photo"),
+                    tx.table("manual_judgment"), sql.SQL(" AND ").join(conditions)),
+                (*params, limit + 1),
+            ).fetchall()
+        else:
+            # 도로마다 이 시나리오 사진의 가장 최근 게시 결과 하나만 쓴다. 적용 판단은 그 결과를
+            # 보고 내린 것일 때만 붙인다(다른 시나리오의 판단을 섞지 않는다, DECISIONS §411).
+            rows = tx.execute(
+                sql.SQL("""SELECT s.road_segment_id, s.vehicle_profile_id, s.version,
+                        CASE WHEN r.id IS NULL THEN 'missing' ELSE 'current' END,
+                        s.updated_at, r.id, r.status, r.publication_status, r.color,
+                        r.raw_free_width_m, r.free_width_m, r.captured_at,
+                        r.vehicle_profile_id, r.photo_road_segment_id, {}
+                    FROM {} AS s
+                    LEFT JOIN LATERAL (
+                        SELECT a.id, a.status, a.publication_status, a.color,
+                            a.raw_free_width_m, a.free_width_m, p.captured_at,
+                            a.vehicle_profile_id, p.road_segment_id AS photo_road_segment_id
+                        FROM {} AS a JOIN {} AS p ON p.id = a.photo_id
+                        WHERE p.road_segment_id = s.road_segment_id
+                          AND a.vehicle_profile_id = s.vehicle_profile_id
+                          AND p.scenario_id = %s AND a.status = 'succeeded'
+                          AND a.publication_status = 'published'
+                        ORDER BY a.road_status_version DESC LIMIT 1) AS r ON true
+                    LEFT JOIN {} AS j ON j.id = s.active_manual_judgment_id
+                        AND j.based_on_analysis_result_id = r.id
+                    WHERE {} ORDER BY s.road_segment_id LIMIT %s""").format(
+                    judgment, tx.table("road_status"), tx.table("analysis_result"), tx.table("photo"),
+                    tx.table("manual_judgment"), sql.SQL(" AND ").join(conditions)),
+                (scenario_id, *params, limit + 1),
+            ).fetchall()
         page = rows[:limit]
         now = datetime.now(UTC)
         return {
