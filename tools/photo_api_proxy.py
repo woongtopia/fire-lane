@@ -27,6 +27,9 @@ _ROUTES = (
     (re.compile(r"/api/v1/capture-requests"), frozenset({"GET", "POST"})),
     (re.compile(rf"/api/v1/capture-requests/{_ID}"), frozenset({"GET", "PUT"})),
     (re.compile(r"/api/v1/roads/status"), frozenset({"GET"})),
+    # 사람의 통행 판단 등록·이력·취소(09 §6). 권한은 서버 토큰의 역할(reviewer)이 정한다.
+    (re.compile(rf"/api/v1/roads/{_ID}/manual-judgments"), frozenset({"GET", "POST"})),
+    (re.compile(rf"/api/v1/manual-judgments/{_ID}/revocation"), frozenset({"POST"})),
     (re.compile(r"/api/v1/catalog"), frozenset({"GET"})),
 )
 _RESPONSE_TYPES = frozenset({"application/json", "image/jpeg", "image/png", "image/webp"})

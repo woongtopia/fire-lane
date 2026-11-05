@@ -39,7 +39,8 @@ def photo_database(pg_database):  # noqa: F811
 def photo_pg(photo_database):
     with psycopg.connect(photo_database.admin_dsn) as admin:
         for schema in ("real", "simulation"):
-            tables = ("scenario", *PHOTO_TABLES, *ROUTE_TABLES, *ROAD_TABLES, "storage_object", "api_request")
+            tables = ("scenario", "manual_judgment", *PHOTO_TABLES, *ROUTE_TABLES, *ROAD_TABLES,
+                      "storage_object", "api_request")
             admin.execute(sql.SQL("TRUNCATE TABLE {}").format(sql.SQL(", ").join(
                 sql.Identifier(schema, table) for table in tables)))
             admin.execute(sql.SQL("INSERT INTO {} (id) VALUES ('photo-n1'), ('photo-n2')").format(

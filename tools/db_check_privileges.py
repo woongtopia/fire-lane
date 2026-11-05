@@ -332,11 +332,11 @@ PHOTO_UPDATABLE_COLUMNS = {
 # 분석 접수와 성공 게시에 필요한 열만 API가 고칠 수 있다(#328).
 ROAD_STATUS_COLUMNS = (
     "road_segment_id", "vehicle_profile_id", "version", "latest_input_sequence",
-    "observation_state", "updated_at", "analysis_result_id",
+    "observation_state", "updated_at", "analysis_result_id", "active_manual_judgment_id",
 )
 ROAD_STATUS_UPDATABLE_COLUMNS = (
     "version", "latest_input_sequence", "observation_state", "updated_at",
-    "analysis_result_id",
+    "analysis_result_id", "active_manual_judgment_id",
 )
 # analysis_job_vehicle은 한 작업이 함께 판정하는 차량(DECISIONS §373). 추가·조회만 한다.
 ANALYSIS_TABLES = ("analysis_config", "analysis_job", "analysis_result", "analysis_job_vehicle")
@@ -380,6 +380,34 @@ def capture_table_checks(role_name: str, schema: str) -> list[tuple]:
         checks.append((f"{schema}.capture_request_update_{column}", "allow_empty" if allowed else "deny",
                        f"UPDATE {table} SET {column} = {column} WHERE false", None, False))
     checks.append((f"{schema}.capture_request_delete", "deny",
+                   f"DELETE FROM {table} WHERE false", None, False))
+    return checks
+
+
+# 사람의 통행 판단(09 §6, DECISIONS §410). 추가·조회와 상태·취소 열 수정만 허용한다.
+MANUAL_JUDGMENT_COLUMNS = (
+    "id", "road_segment_id", "vehicle_profile_id", "based_on_analysis_result_id",
+    "based_on_status_version", "decision", "reason", "evidence_ref", "observation_scope",
+    "observed_at", "expires_at", "review_reason", "actor_id", "created_at", "status",
+    "revoked_at", "revoke_reason", "revoked_by",
+)
+MANUAL_JUDGMENT_UPDATABLE_COLUMNS = ("status", "review_reason", "revoked_at", "revoke_reason", "revoked_by")
+
+
+def manual_judgment_table_checks(role_name: str, schema: str) -> list[tuple]:
+    """판단 표의 INSERT와 열 단위 UPDATE를 빈 결과 집합으로 검증한다. 삭제는 누구도 못 한다."""
+    is_api = role_name == API_ROLE
+    table = f"{schema}.manual_judgment"
+    checks: list[tuple] = [
+        (f"{schema}.manual_judgment_select", "allow", f"SELECT count(*) FROM {table}", None, False),
+        (f"{schema}.manual_judgment_insert", "allow_empty" if is_api else "deny",
+         f"INSERT INTO {table} (id) SELECT 'privilege-check' WHERE false", None, False),
+    ]
+    for column in MANUAL_JUDGMENT_COLUMNS:
+        allowed = is_api and column in MANUAL_JUDGMENT_UPDATABLE_COLUMNS
+        checks.append((f"{schema}.manual_judgment_update_{column}", "allow_empty" if allowed else "deny",
+                       f"UPDATE {table} SET {column} = {column} WHERE false", None, False))
+    checks.append((f"{schema}.manual_judgment_delete", "deny",
                    f"DELETE FROM {table} WHERE false", None, False))
     return checks
 
@@ -436,6 +464,7 @@ def role_checks(role_name: str) -> list[tuple]:
         checks += photo_table_checks(role_name, schema)
         checks += analysis_table_checks(role_name, schema)
         checks += capture_table_checks(role_name, schema)
+        checks += manual_judgment_table_checks(role_name, schema)
 
     checks.append((
         "migration_history.select",

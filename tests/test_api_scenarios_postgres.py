@@ -48,7 +48,7 @@ def scenario_pg(scenario_database):
     with psycopg.connect(scenario_database.admin_dsn) as admin:
         for schema in ("real", "simulation"):
             # route_query 등 기존 표도 공통 객체 장부를 참조하므로 같은 문장에서 비운다.
-            tables = ("scenario", *PHOTO_TABLES, *ROUTE_TABLES, *ROAD_TABLES,
+            tables = ("scenario", "manual_judgment", *PHOTO_TABLES, *ROUTE_TABLES, *ROAD_TABLES,
                       "storage_object", "api_request")
             admin.execute(sql.SQL("TRUNCATE TABLE {} RESTART IDENTITY").format(
                 sql.SQL(", ").join(sql.Identifier(schema, table)

@@ -1053,7 +1053,8 @@ def finish_inserted_preview(estimate):
     class FinishTransaction:
         rows = iter([
             (ROAD_ID, VEHICLE_ID, PHOTO_ID, CONFIG_ID, 1, 0, "running", 1, "worker", "hash", True),
-            (0.3, 0.3), [], (2.5,), (0, 1),
+            # road_status: version, latest_input_sequence, 적용 판단 없음(DECISIONS §410)
+            (0.3, 0.3), [], (2.5,), (0, 1, None),
         ])
 
         @staticmethod

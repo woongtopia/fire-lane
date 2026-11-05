@@ -41,7 +41,7 @@ from contracts.analysis_models import ACTIVE_CONFIG_IDS, DACUP_CONFIG_ID, is_b2_
 from contracts.analysis_models import CONFIG_ID as CONFIG_ID
 from contracts.navigation import TEAM_VEHICLE_WIDTHS_M
 from firelane.db_config import API_ROLE
-from firelane_api import audit
+from firelane_api import audit, manual_judgments
 from firelane_api.analysis_runtime import (
     AnalysisRuntimeError,
     WidthEstimate,
@@ -532,11 +532,13 @@ class PhotoAnalysisService:
                 vehicle_sequence, vehicle_base = inputs[vehicle]
                 width = tx.execute(sql.SQL("SELECT input_width_m FROM {} WHERE id=%s").format(
                     tx.table("vehicle_profile")), (vehicle,)).fetchone()
-                state = tx.execute(sql.SQL("""SELECT version, latest_input_sequence FROM {}
+                locked = tx.execute(sql.SQL("""SELECT version, latest_input_sequence,
+                    active_manual_judgment_id FROM {}
                     WHERE road_segment_id=%s AND vehicle_profile_id=%s FOR UPDATE""").format(
                     tx.table("road_status")), (road_id, vehicle)).fetchone()
-                if width is None or state is None:
+                if width is None or locked is None:
                     raise RuntimeError("An accepted job lost its policy")
+                state, judgment_id = tuple(locked[:2]), locked[2]
                 values = (classify_width(raw, config[0], width[0], config[1])
                           if succeeded else None)
                 published = succeeded and state == (vehicle_base, vehicle_sequence)
@@ -568,18 +570,23 @@ class PhotoAnalysisService:
                      Jsonb(measurement) if measurement is not None else None,
                      Jsonb(obstacles) if obstacles is not None else None))
                 if published:
+                    # 새 관측이 게시되면 이전 관측을 보고 내린 사람 판단은 재검토로 돌린다(09 §4.1).
                     tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id=%s,
-                        observation_state='current', version=%s,
+                        observation_state='current', version=%s, active_manual_judgment_id=NULL,
                         updated_at=clock_timestamp() WHERE road_segment_id=%s
                         AND vehicle_profile_id=%s""").format(tx.table("road_status")),
                         (result_id, status_version, road_id, vehicle))
+                    manual_judgments.invalidate_for_new_observation(tx, judgment_id)
                 elif clear_on_failure and not succeeded and state == (vehicle_base, vehicle_sequence):
                     # 변화 뒤 측정 실패: 과거 성공값을 현재 통과값으로 내지 않는다(PLAN #96).
-                    tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id=NULL,
+                    cleared = tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id=NULL,
                         observation_state='missing', version=version + 1,
+                        active_manual_judgment_id=NULL,
                         updated_at=clock_timestamp() WHERE road_segment_id=%s
                         AND vehicle_profile_id=%s AND observation_state <> 'missing'""").format(
-                        tx.table("road_status")), (road_id, vehicle))
+                        tx.table("road_status")), (road_id, vehicle)).rowcount
+                    if cleared:
+                        manual_judgments.invalidate_for_new_observation(tx, judgment_id)
             tx.execute(sql.SQL("""UPDATE {} SET status=%s, reason_code=%s,
                 finished_at=clock_timestamp(), lease_until=NULL, worker_id=NULL,
                 claim_token_hash=NULL WHERE id=%s""").format(tx.table("analysis_job")),

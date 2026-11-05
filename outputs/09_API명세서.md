@@ -125,9 +125,9 @@ EC2 팀 화면의 `/api/v1` 프록시는 이전 화면 로그인 정보가 브�
 | GET /route-queries/{query_id} | 후보·근거 또는 도달 불가 조회 | viewer | 지혜 |
 | GET /control-sessions/{session_id}/selection | 저장한 현재 선택 조회 | viewer | 지혜 |
 | PUT /control-sessions/{session_id}/selection | 후보 선택 저장 | operator | 지혜 |
-| POST /roads/{road_id}/manual-judgments | 사람의 판단 등록 | reviewer | 지혜 |
-| GET /roads/{road_id}/manual-judgments | 판단·취소 이력 조회 | viewer | 지혜 |
-| POST /manual-judgments/{judgment_id}/revocation | 판단 취소 | reviewer | 지혜 |
+| POST /roads/{road_id}/manual-judgments | 사람의 판단 등록 | reviewer | 재웅, 화면 지혜 |
+| GET /roads/{road_id}/manual-judgments | 판단·취소 이력 조회 | viewer | 재웅, 화면 지혜 |
+| POST /manual-judgments/{judgment_id}/revocation | 판단 취소 | reviewer | 재웅, 화면 지혜 |
 | POST /client-events | GIS 표시·실패·실제 경과시간 기록 | operator | 가연·지혜, 수집 실행 환경 재웅 |
 | GET /health | 의존성과 모델 준비 상태 | viewer | 재웅·가연 |
 | POST·GET·DELETE /session | 팀 화면 로그인·확인·로그아웃(§1.1) | 인증 전(로그인 가능 토큰) | 재웅 |
@@ -504,7 +504,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 manual_judgment는 없으면 null, 있으면 judgment_id·decision·status·reason·created_at·based_on_analysis_result_id를 포함한다. ai_color는 원본 분석 색상이고 effective_passability는 유효한 사람 판단을 반영한 passable/impassable/review_required다. 사용자 화면에는 AI 근거와 사람이 바꾼 판단을 함께 표시한다.
 
-등록되지 않은 vehicle_profile_id·road_segment_id는 422 invalid_input이며 오류 위치는 `query.<이름>`이다. road_segment_id는 한 번에 100개까지, 비어 있거나 중복된 값은 422다. 목록은 road_segment_id 순서이고 next_cursor는 그대로 다시 보내는 불투명 값이다. 현재 구현은 성공 결과를 게시할 때 `road_status.analysis_result_id`를 연결하고 `observation_state=current`, `version+1`로 저장한다. 사진 분석 한 번이 등록 팀 차량마다 이 행을 따로 갱신한다(DECISIONS §373). 조회는 그 결과의 색상·차감 전후 폭과 사진의 촬영 시각을 돌려준다. 게시 결과가 없는 항목은 `observation_state=missing`, `effective_passability=review_required`, `reason_code=no_observation`이며, 카메라·사람 판단 표가 없어 `has_cctv`·`manual_judgment`는 null이다(DECISIONS §315).
+등록되지 않은 vehicle_profile_id·road_segment_id는 422 invalid_input이며 오류 위치는 `query.<이름>`이다. road_segment_id는 한 번에 100개까지, 비어 있거나 중복된 값은 422다. 목록은 road_segment_id 순서이고 next_cursor는 그대로 다시 보내는 불투명 값이다. 현재 구현은 성공 결과를 게시할 때 `road_status.analysis_result_id`를 연결하고 `observation_state=current`, `version+1`로 저장한다. 사진 분석 한 번이 등록 팀 차량마다 이 행을 따로 갱신한다(DECISIONS §373). 조회는 그 결과의 색상·차감 전후 폭과 사진의 촬영 시각을 돌려준다. 게시 결과가 없는 항목은 `observation_state=missing`, `effective_passability=review_required`, `reason_code=no_observation`이며, 카메라 표가 없어 `has_cctv`는 null이다(DECISIONS §315). `manual_judgment`는 도로 상태가 지금 가리키는 판단(§6)이며 없으면 null이다. 기한 안의 판단만 `effective_passability`에 반영하고, 기한이 지난 판단은 `status=needs_review`로 보이며 `effective_passability`는 AI 기준으로 돌아간다. `ai_color`·폭·`reason_code`는 판단과 무관하게 원본 그대로다(2026-11-05 구현, DECISIONS §410).
 
 GIS의 응답 소비 규칙(2026-11-04 이슈 #401, DECISIONS §406): 정상 연결에서 현재 관측이 없는 도로는 서버의 `missing`·`no_observation` 응답을 그대로 보존하고, 화면·GIS 경로 계산에서는 유효한 정적 도로폭을 선택 차량과 비교한다. 정적 `unknown`·폭 미산출은 회색 가중치 5이고 검증된 `current` AI 결과가 우선한다. GIS가 확인한 분석 대기·실패·촬영 근거 불일치나 잘못된 게시값·연결 실패에는 이 정적 대체를 적용하지 않는다. simulation의 촬영 회차 밖에서도 과거 AI 게시색 대신 같은 정적 바탕을 사용한다. 회차 안에서는 해당 도로의 촬영 항목이 없을 때만 정적 바탕을 허용하며, 항목이 있는 도로의 대기·실패·중복·불일치는 현회차 검증을 따른다. 이는 GIS 내부의 근거 선택이며 HTTP 요청·응답 필드나 서버의 관측 상태를 변경하지 않는다. `/roads/status`만으로 다른 클라이언트에서 발생한 모든 실패를 구별할 수 있다는 뜻은 아니며, 알려진 작업 상태·촬영 회차와 함께 해석한다.
 
@@ -608,6 +608,8 @@ GIS 화면의 경로 선택은 발표 범위이며, 이 절의 선택 서버 저
 ## 6. 사람의 검토
 
 이 절의 서버 저장·기한·철회·대체·버전 경합 API는 발표 뒤 운영 설계다. 발표까지는 #344의 이번 신고에만 유효한 탭 임시 판단을 사용하고 사유 입력은 선택이며 빈 값은 관제자 확인으로 기록한다. 아래 정식 API의 필수 필드·오류 계약은 그대로 보존한다.
+
+2026-11-05 서버 구현(DECISIONS §410, part/infra 커밋, dev·EC2 반영 전): 서버는 재웅, 화면 연결은 지혜 담당이다. 아래 세 API를 real·simulation 두 데이터셋 모두에 같은 규약으로 구현했고 `GET /roads/status`의 `manual_judgment`·`effective_passability`를 판단 표에 연결했다(§4.1, 응답 필드는 그대로). 화면(GIS)은 아직 탭 임시 판단을 쓴다. 명세가 정하지 않아 고른 구현값은 다음과 같다. 판단 쓰기(등록·취소)는 성공할 때마다 도로 상태 버전을 1 올리며 기한 미정 등록도 같다. 기한 경과는 저장하지 않고 조회 시각으로 `needs_review`·`review_reason=expired`로 보여 주고 다음 쓰기가 기록한다. 재검토 사유는 `validity_unset`·`expired`·`new_observation`이다. 새 분석이 도로 상태에 게시되면 적용 중인 판단은 `needs_review`·`new_observation`이 된다. 경로의 도로·판단이 없으면 404, 등록되지 않은 차량·현재 도로 상태와 다른 기준 분석·지난 기한·공백 문자열은 422, 버전이 다르거나 이미 취소된 판단은 409 `version_conflict`다. 사유·관측 범위는 1,000자, 그 밖의 문자열은 200자까지 받는다. `evidence_ref`는 형식만 검사한다. 공개 시연 모드(§1.1)의 `public-demo` 주체도 reviewer라 판단을 쓸 수 있으므로 서버 배포 전에 처리 방침을 정한다.
 
 ### 6.1 POST /roads/{road_id}/manual-judgments
 
@@ -755,3 +757,5 @@ S3 설정의 `profile_name` 필드는 필수이며 PC는 제한 역할 프로필
 2026-10-30 구현(DECISIONS §395): 분석 결과에 폭 계산 근거를 함께 저장하고 §3.5a로 조회한다. 기존 요청·응답 형식은 그대로다. DB 추가 마이그레이션 209d16c24e17(`analysis_result.measurement_evidence` JSONB)을 bf8dfba43a6e 다음에, API 재시작 전에 적용한다. 이전 결과는 채우지 않으며 화면은 재분석 필요로 표시한다.
 
 2026-10-30 구현(DECISIONS §396): SegFormer + DaCUP 설정 `cfg-segformer-b2-dacup-corridor-v1`과 §3.5b를 더한다. 기존 설정의 요청·응답과 계산은 그대로다. DB 추가 마이그레이션 b250c46c0794(설정 행, `analysis_result.obstacle_mask` JSONB)를 209d16c24e17 다음에 적용한다. 서버에 DaCUP 실행 자료를 넣기 전에는 화면 기본값을 바꾸지 않는다.
+
+2026-11-05 구현(DECISIONS §410): §6 사람 판단 API 세 개와 `GET /roads/status`의 판단 연결을 더한다. 기존 API의 요청·응답 형식은 그대로다. DB 추가 마이그레이션 fa99c51b9ed0(`manual_judgment` 표, `road_status.active_manual_judgment_id`)을 c361d57d1805 다음에, API 재시작 전에 적용한다. 이 마이그레이션이 dev에 들어가면 EC2 자동 배포가 멈추므로 수동 배포 절차가 필요하다.

@@ -103,7 +103,7 @@ S3 보관 용도(2026-10-27): 사용자 선택에 따라 기존 현장 사진 7�
 | `GET /analysis-results/{analysis_result_id}/measurement` | 구현(DECISIONS §395, 09 §3.5a). 촬영 요청 bf8dfba43a6e → 측정 근거 209d16c24e17 순서이며 dev·서버 반영 전. 폭 계산기 출력 `firelane.photo-width.v2`(ROI·scan·bottleneck, 원본 픽셀 좌표) 그대로다. 화면은 다시 계산하지 않고 그린다. simulation 사진창은 촬영 항목 → 이 화면의 분석 작업 → `roads/status` 순서로 결과 ID를 찾고, 원본 해시·크기가 같을 때만 그린다. 기록 없는 과거 결과는 404이며 화면은 재분석 필요로 표시한다. 로컬 `serve.py` 중계도 이 조회 GET만 허용한다 | 재웅 | 화면(simulation 표시 가연, real 숨김 지혜) |
 | `GET /analysis-results/{analysis_result_id}/obstacles` · 설정 `cfg-segformer-b2-dacup-corridor-v1` | 구현(DECISIONS §396, 09 §3.5b). 측정 근거 209d16c24e17 → DaCUP 설정 b250c46c0794 순서이며 dev·서버 반영 전. 새 설정 작업만 DaCUP을 실행해 폭에서 장애물을 빼고 마스크를 저장한다. 기본 설정은 서버에 DaCUP 실행 자료를 넣을 때까지 `cfg-segformer-b2-corridor-v1`이다 | 재웅 | 화면 DaCUP 보기(가연·지혜), DaCUP 자료(가연) |
 | `PUT /control-sessions/{id}/selection` | 명세만. 발표까지 범위 밖(#262 종료) | 없음 | 없음 |
-| `POST /roads/{id}/manual-judgments` | 명세만. 발표까지는 탭 임시 판단·선택 사유 기록(#344), 서버 판단 저장은 후속 | 지혜 | 화면 |
+| `POST /roads/{id}/manual-judgments` · `GET` 이력 · `POST /manual-judgments/{id}/revocation` | 2026-11-05 서버 구현(DECISIONS §410, 09 §6). part/infra 커밋이며 dev·EC2 반영 전이다. 마이그레이션 fa99c51b9ed0(c361d57d1805 다음). real·simulation 모두 저장하고 `GET /roads/status`의 `manual_judgment`·`effective_passability`에 반영한다(응답 필드는 그대로). 등록은 reviewer, 이력은 viewer다. 판단을 경로에 쓰려면 `expires_at`(미래 UTC)을 보내야 한다. null이면 `needs_review`로 저장돼 적용되지 않는다. `reason`·`observation_scope`·`evidence_ref`는 공백 불가다. `expected_status_version`·`based_on_analysis_result_id`는 `GET /roads/status` 항목의 `version`·`analysis_result_id`를 그대로 보낸다. 로컬 `serve.py` 중계도 세 경로를 허용한다. 화면은 아직 탭 임시 판단을 쓴다 | 재웅(서버) | 지혜(화면 연결·탭 판단 교체) |
 | `POST /client-events` | 명세만. 발표까지 범위 밖(#264 종료) | 없음 | 없음 |
 | `POST /api/scene3d/capture-requests` → 201 · `GET …?status=pending` · `PATCH …/{id}` | 있음(`tools/serve.py --scene3d`, #347 재웅 몫, 메모리 저장). GIS가 `{camera_id, road_segment_id, requested_by, client_run_id}`를 넣으면 3D가 목록을 보고 찍은 뒤 `{status:"done", photo_path}`로 보고. 30초 안에 보고가 없으면 `expired`. 공통 API(/api/v1)가 아니라 이 PC의 serve.py 주소이며 로컬 선택 구성의 nginx가 8080에서 8011로 넘긴다 | 재웅 | 지혜(넣기), 진욱(보기·완료) |
 | `POST /api/v1/capture-requests` · `GET` 목록/단건 · `PUT …/{id}` | 구현(DECISIONS §383, 09 §2.2). 그림 저장 7c2d91e4a6b8 → 촬영 요청 bf8dfba43a6e 순서이며 2026-10-30 dev `2dd8a514`와 함께 EC2에 반영했다. 실제 GIS·3D 전체 연결 검수는 별도다. simulation 도착지의 대상 CCTV 한 회차를 접수하고 지정 3D 탭이 방향별 촬영·등록·분석을 보고한다. Compose 웹 8080과 EC2 팀 화면에서 쓰며 `tools/serve.py` 사진 API 중계로는 지나가지 않는다 | 재웅(서버 접점) | 지혜(접수·소비·취소), 진욱(촬영·보고), 가연(비교·재사용) |
@@ -264,7 +264,7 @@ GIS가 15초 **시험 간격**으로 새 회차를 요청하되 이전 회차가
 | 사진 저장 | 서버 폴더(`FIRELANE_LOCAL_OBJECTS_DIR`). S3는 발표 뒤 |
 | 분석 처리 | `POST /analysis-jobs` 1건씩 접수, 결과는 `GET /roads/status`. 데이터셋당 대기 작업 4개 한도. 한 작업이 등록 팀 차량(중형·경형) 모두의 도로 상태를 기록하므로 차량마다 다시 접수하지 않는다(DECISIONS §373) |
 | 상대 API가 아직 없을 때 | 09의 요청·응답 형식 그대로 `web/data/` 또는 `scene3d/` 아래 예시 JSON을 두고 그 파일로 화면을 먼저 만든다. 실제 주소로 바꾸는 한 줄만 남긴다 |
-| 사람 판단 | 가능/불가 + 선택 사유(비우면 관제자 확인) + 작성자 + 시각. #344의 탭 임시 저장이며 이번 신고에만 유효. simulation은 데이터셋·시나리오별 격리 연결 예정(§5.2). 서버 저장·철회·만료·대체는 발표 뒤 |
+| 사람 판단 | 가능/불가 + 선택 사유(비우면 관제자 확인) + 작성자 + 시각. #344의 탭 임시 저장이며 이번 신고에만 유효. simulation은 데이터셋·시나리오별 격리 연결 예정(§5.2). 서버 저장·철회·만료·대체 API는 2026-11-05 서버 구현(§4 표, DECISIONS §410)이며 화면 연결 전 |
 | 추천 경로 | GIS 안전 경로(초록 1·노랑 2·회색 5, 빨강 제외). KPI 기대 경로도 같은 엔진·정책. GIS 기본 선택 변경은 아직 할 일 |
 | 경로 개수 | 2개(원래·우회). 필요하면 1개로 줄인다 |
 | 응답을 기다리는 시간 | 분석 요청 뒤 조회는 2초 간격, 최대 60초. 넘으면 실패 사유를 화면에 적는다 |

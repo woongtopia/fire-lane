@@ -2,7 +2,9 @@
 GET /api/v1/road-graph — catalog가 가리키는 도로망 GeoJSON(09 §3.1, DECISIONS §336).
 
 분석 결과가 게시된 도로는 그 결과와 사진을 조회해 현재 AI 상태를 보여 준다. 미관측
-도로는 review_required를 유지한다. 사람 판단 표와 카메라 표는 아직 없어 관련 값은 null이다.
+도로는 review_required를 유지한다. 도로 상태가 가리키는 사람 판단이 있으면 manual_judgment로
+함께 주고, 기한 안의 판단만 effective_passability에 반영한다(DECISIONS §410). 원본 AI 값은
+그대로다. 카메라 표는 아직 없어 has_cctv는 null이다.
 
 차량 ID와 도로 ID는 등록된 값만 받는다(없으면 422 invalid_input). 목록은 도로 ID 순서이며
 cursor는 마지막 도로 ID를 담은 불투명 문자열이다. 조회는 행을 만들거나 바꾸지 않는다.
@@ -24,6 +26,7 @@ from psycopg import sql
 from starlette.requests import Request
 
 from contracts.api_v1 import READ
+from firelane_api import manual_judgments
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
 from firelane_api.navigation_db import version_from_source_refs
@@ -35,6 +38,8 @@ LIMIT_DEFAULT = 50
 LIMIT_MAX = 100
 # 한 번에 지정할 수 있는 도로 ID 수. 명세에 없어 목록 상한과 같게 정했다(DECISIONS §315).
 FILTER_MAX = 100
+# 조회 한 행에서 status_item의 위치 인자로 넘기는 앞쪽 열 수. 나머지는 적용 판단 열이다.
+STATUS_COLUMNS = 14
 
 router = api_router(permission=READ, tags=["roads"])
 
@@ -69,8 +74,13 @@ def status_item(road_segment_id: str, vehicle_profile_id: str, version: int,
                 raw_free_width_m: float | None = None, free_width_m: float | None = None,
                 captured_at: datetime | None = None,
                 result_vehicle_profile_id: str | None = None,
-                photo_road_segment_id: str | None = None) -> dict[str, Any]:
-    """현재본은 게시된 성공 결과만 해석하고, 근거가 어긋나면 통행 판정을 만들지 않는다."""
+                photo_road_segment_id: str | None = None, *,
+                judgment: tuple[Any, ...] | None = None,
+                now: datetime | None = None) -> dict[str, Any]:
+    """현재본은 게시된 성공 결과만 해석하고, 근거가 어긋나면 통행 판정을 만들지 않는다.
+
+    judgment는 도로 상태가 가리키는 적용 판단(manual_judgments.APPLIED_COLUMNS 순서)이다.
+    """
     if observation_state == "current":
         if (not analysis_result_id or result_status != "succeeded"
                 or publication_status != "published" or ai_color not in {"red", "yellow", "green"}
@@ -80,8 +90,12 @@ def status_item(road_segment_id: str, vehicle_profile_id: str, version: int,
                 or photo_road_segment_id != road_segment_id):
             raise RuntimeError("current road status requires its published analysis result")
     elif observation_state != "missing" or analysis_result_id is not None:
-        # 사람 판단과 검토 대기 상태는 해당 표·정책이 연결될 때 해석한다.
+        # 검토 대기 관측 상태는 해당 정책이 연결될 때 해석한다.
         raise RuntimeError("road status cannot be interpreted without its evidence")
+    manual, decision = manual_judgments.applied(
+        road_segment_id, vehicle_profile_id, judgment, now or datetime.now(UTC))
+    ai_passability = (("impassable" if ai_color == "red" else "passable")
+                      if observation_state == "current" else "review_required")
     return {
         "road_segment_id": road_segment_id,
         "vehicle_profile_id": vehicle_profile_id,
@@ -94,9 +108,8 @@ def status_item(road_segment_id: str, vehicle_profile_id: str, version: int,
         "ai_color": ai_color,
         "raw_free_width_m": raw_free_width_m,
         "free_width_m": free_width_m,
-        "manual_judgment": None,
-        "effective_passability": ("impassable" if ai_color == "red" else "passable")
-            if observation_state == "current" else "review_required",
+        "manual_judgment": manual,
+        "effective_passability": decision or ai_passability,
         "reason_code": None if observation_state == "current" else "no_observation",
     }
 
@@ -135,23 +148,29 @@ def road_status(
         if after is not None:
             conditions.append(sql.SQL("s.road_segment_id > %s"))
             params.append(after)
+        # 적용 판단도 같은 문장에서 읽어 version과 판단이 한 시점의 값이 되게 한다.
+        judgment = sql.SQL(", ").join(sql.Identifier("j", name) for name in manual_judgments.APPLIED_COLUMNS)
         rows = tx.execute(
             sql.SQL("""SELECT s.road_segment_id, s.vehicle_profile_id, s.version,
                     s.observation_state, s.updated_at, s.analysis_result_id,
                     a.status, a.publication_status, a.color, a.raw_free_width_m,
                     a.free_width_m, p.captured_at, a.vehicle_profile_id,
-                    p.road_segment_id
+                    p.road_segment_id, {}
                 FROM {} AS s
                 LEFT JOIN {} AS a ON a.id = s.analysis_result_id
                 LEFT JOIN {} AS p ON p.id = a.photo_id
+                LEFT JOIN {} AS j ON j.id = s.active_manual_judgment_id
                 WHERE {} ORDER BY s.road_segment_id LIMIT %s""").format(
-                tx.table("road_status"), tx.table("analysis_result"), tx.table("photo"),
-                sql.SQL(" AND ").join(conditions)),
+                judgment, tx.table("road_status"), tx.table("analysis_result"), tx.table("photo"),
+                tx.table("manual_judgment"), sql.SQL(" AND ").join(conditions)),
             (*params, limit + 1),
         ).fetchall()
         page = rows[:limit]
+        now = datetime.now(UTC)
         return {
-            "items": [status_item(*row) for row in page],
+            "items": [status_item(*row[:STATUS_COLUMNS], now=now,
+                                  judgment=row[STATUS_COLUMNS:] if row[STATUS_COLUMNS] is not None else None)
+                      for row in page],
             "next_cursor": encode_cursor(page[-1][0]) if len(rows) > limit else None,
         }
 

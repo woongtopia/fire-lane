@@ -10791,3 +10791,34 @@ CCTV 하나에 여러 방향 사진·도로가 연결될 수 있어, 현재 카�
 측정 — `EXP-20261102-01`: 로컬 Docker `firelane-api-ai:local` 일회용 컨테이너(네트워크 없음·CPU 4·메모리 4GB)에서 3D 렌더 6장을 분석 함수로 두 번 쟀다. 기존은 장당 평균 4.61·4.08초, 수정은 첫 장 4.67·4.45초 뒤 2~6번째 평균 1.06·1.14초였고, 상태·폭과 실행 시간을 뺀 분할 기록이 같았다. 사진 등록·DB·HTTP·폴링은 빠진 측정이고 EC2에서는 아직 재지 않았다.
 
 강제자 — `tests/test_api_analysis_runtime.py`(연속 두 사진이 서비스 하나를 쓰고 닫지 않는지, 503·다른 사진 근거 뒤에는 다음 사진이 새 서비스를 쓰는지, 시간 초과·폭·DaCUP 실패는 서비스를 유지하는지, 정리 실패가 원래 사유를 가리지 않고 감사 사건을 남기는지).
+
+## 410. 관제자 판단을 서버에 저장하고 도로 상태 조회에 붙인다
+
+> 2026-11-05 · 사용자 요청 · GIS 관제자 판단이 탭 안 임시값이라 저장되지 않는 문제
+
+GIS의 관제자 가능/불가 판단(#344)은 탭 저장소에만 있어 새로고침하거나 다른 화면에서 열면 사라진다. 09 §6.1·§6.2는 판단 등록·이력 조회·취소 규약을 정했지만 서버 구현이 없었고, 03 §3.18의 `manual_judgment` 표도 없어 `GET /roads/status`의 `manual_judgment`는 늘 null이었다(§315). 11월 4일 발표가 끝나 PRD §2.2의 발표 뒤 확장 항목으로 착수한다. 사용자(PM)는 서버 쪽을 김재웅이 맡고(CODEOWNERS의 `src/firelane_api/`·`migrations/` 담당과 같다) 화면 연결은 우지혜 몫으로 두며, real·simulation 두 데이터셋 모두 저장하기로 정했다. 09 §2의 주담당 칸도 그에 맞췄다.
+
+마이그레이션 `fa99c51b9ed0`(c361d57d1805 다음)이 두 데이터셋에 `manual_judgment`(03 §3.18 열 그대로)와 `road_status.active_manual_judgment_id`를 만든다. 세 API는 09 §6.1·§6.2의 요청·응답·권한(reviewer 등록·취소, viewer 조회)·재전송 키·버전 비교를 따른다. `GET /roads/status`는 요청·응답 필드를 바꾸지 않고, 도로 상태가 가리키는 판단을 `manual_judgment`로 채운 뒤 기한 안이면 `effective_passability`에 반영한다. 원본 AI 색상·폭·`reason_code`는 바꾸지 않는다. 판단 쓰기와 분석 게시는 모두 `road_status` 행을 먼저 잠근다.
+
+명세가 정하지 않아 고른 구현값(판정 숫자가 아닌 연결 기본값, CONNECT §6)은 다음과 같다.
+
+- 판단 쓰기(등록·취소)는 성공할 때마다 도로 상태 버전을 1 올린다. 기한 미정(needs_review) 등록도 올린다. 그래서 이력의 `road_status_version`은 `based_on_status_version + 1`이다.
+- 기한 경과는 저장하지 않고 조회 시각으로 판정해 `needs_review`·`expired`로 보여 준다. 그 도로·차량의 다음 쓰기가 행을 needs_review로 적고 버전을 함께 올린다. 조회가 행을 바꾸지 않는 기존 규칙(§315)과 촬영 회차의 만료 방식(§383)을 따른 것이다. 03 §3.18의 "만료도 버전을 올린다"는 이 다음 쓰기에서 반영된다. GIS는 조회 응답의 `effective_passability`로 만료를 바로 반영한다.
+- 재검토 사유는 `validity_unset`(09 정의)·`expired`·`new_observation` 세 가지다.
+- 새 분석이 도로 상태에 게시되거나 변화 뒤 측정 실패로 관측을 비우면 적용 판단을 `needs_review`·`new_observation`으로 바꾸고 적용 칸을 비운다(09 §4.1의 초기 설계안). 반대로 분석 접수 뒤 판단이 버전을 올리면 그 분석은 기존 게시 조건(03 §3.17)대로 history_only(`status_version_changed`)로 남고 판단을 덮어쓰지 않는다.
+- 경로의 도로·판단이 없으면 404, 등록되지 않은 차량·현재 도로 상태와 다른 기준 분석·지난 기한·공백 문자열은 422, 버전이 다르거나 이미 취소된 판단은 409 `version_conflict`다. 사유·관측 범위는 1,000자, 그 밖의 문자열은 200자까지 받는다.
+- `evidence_ref`는 형식만 검사한다. 09가 사진 ID와 현장 기록 참조를 함께 허용해 서버가 둘을 구분할 수 없다.
+- `based_on_analysis_result_id`에는 외래키를 두지 않는다. 시나리오 삭제처럼 분석 결과를 정리하는 작업과 판단 이력을 묶지 않기 위해서이며 등록 때 서비스가 현재 도로 상태의 분석과 같은지 확인한다. 도로·차량은 road_status 복합 외래키 하나로, 적용 칸은 (판단·도로·차량) 복합 외래키로 같은 도로·차량의 판단만 가리킨다.
+- 로컬 개발 중계(`tools/photo_api_proxy.py`)에 세 경로를 더했다. 권한은 중계 서버 토큰의 역할이 정한다.
+
+남은 것과 주의할 점은 다음과 같다.
+
+- simulation도 데이터셋 단위로 저장한다. road_status가 시나리오별 행이 아니어서 다른 시나리오 분석을 보고 내린 판단이 남아 보일 수 있다. 판단의 `based_on_analysis_result_id`와 지금 시나리오의 결과를 대조하는 일은 화면 연결에서 한다. 별도 작업 중인 시나리오별 도로 상태 조회(`scenario_id`)·시나리오 삭제와 합칠 때 판단 표시 기준과 삭제 시 재검토 전환을 함께 맞춘다.
+- 공개 시연 모드(§402)는 인증 없는 방문자를 reviewer `public-demo`로 처리한다. 이 API가 서버에 올라가면 방문자 누구나 판단을 등록·취소할 수 있고 모든 화면에 반영된다. 서버 배포 전에 공개 모드에서 판단 쓰기를 막을지 정한다. 막으려면 09 §1.1 계약을 바꾼다.
+- 서버 경로 API(`/route-queries`)는 판단을 반영하지 않는다(`manual_judgment_id=null`). 시연과 KPI 경로는 GIS 엔진이 계산하므로(CONNECT §5.2) 그 흐름에는 영향이 없다.
+- 새 마이그레이션이 있어 dev 반영 뒤 EC2 자동 배포가 `schema_changed_manual_backup_migration_required`로 멈춘다. 11월 5일과 같은 수동 절차(백업 → 마이그레이션 → 권한 검사 → 교체 → state 기록)가 필요하다. 시나리오 API 작업의 `d2e3f4a5b6c7`도 같은 c361d57d1805 뒤에 붙으므로 먼저 dev에 들어간 쪽 뒤로 순서를 다시 잡는다.
+- 화면 연결(`web/`)은 우지혜 담당이며 이번 변경에 없다. 이번 작업은 part/infra 커밋·푸시까지이며 dev PR·EC2 배포는 하지 않았다.
+
+검증 — 합성 자료만 썼다. DB 없는 검사: `tests/test_api_manual_judgments.py`의 형식·권한·라우트·도로 상태 항목 검사와 `test_api_roads.py`·`test_photo_api_proxy.py`·`test_api_migration_graph.py`가 통과했다. 실제 PostgreSQL 검사: 로컬 Docker DB에 `tools/test_api_postgres.py`로 임시 시험 DB를 만들어 CI의 DB 검사 목록 전체(이번 파일 포함)를 돌렸다. 처음에는 기존 시험 세 곳의 표 비우기 목록과 분석 완료의 가짜 DB 행이 새 표·열을 몰라 실패했고, 그 시험 준비만 고친 뒤 분석·판단 파일을 다시 돌려 통과했다. 화면(GIS)에서 호출, dev 반영, EC2 마이그레이션은 하지 않았다.
+
+강제자 — `tests/test_api_manual_judgments.py`(등록·조회·취소, viewer·operator 쓰기 거부, 같은 Idempotency-Key 재전송과 다른 본문 409, 버전 충돌, 기한 미정 비대체, 대체·취소 뒤 재활성화 없음, 만료 표시, 새 분석 뒤 재검토 전환, real·simulation 분리), `tests/test_api_migration_graph.py`(head), `tests/test_api_postgres.py`의 `db_check_privileges` 권한 검사(판단 표·새 열), `tests/test_photo_api_proxy.py`(로컬 중계 허용 경로). CI의 실제 DB 검사 단계에 새 시험 파일을 더했다.
