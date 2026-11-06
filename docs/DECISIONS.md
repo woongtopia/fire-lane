@@ -10882,3 +10882,31 @@ PR #414 최신 커밋(7830637f) 리뷰에서 지적된 네 가지를 고쳤다. 
 **시나리오 연쇄 삭제용 DELETE는 simulation 표에만 준다.** §411의 `d2e3f4a5b6c7`이 real 사진·이력·분석 표에도 API 계정 DELETE를 줬다. real에는 시나리오 삭제가 없으므로 이 revision의 GRANT를 simulation으로 좁혔다. dev·EC2에 아직 반영되지 않은 revision이라 새 revision을 더하지 않고 그 파일을 고쳤다. 이미 이 revision을 적용한 DB는 real 7개 표의 DELETE를 직접 회수해야 권한 검사가 통과한다. 2026-11-05 재웅 로컬 DB(head `d2e3f4a5b6c7`)는 `REVOKE DELETE ON real.<표> FROM firelane_api`로 회수한 뒤 `tools/db_check_privileges.py` 1,060건이 통과했다(real 7개 표 DELETE는 42501 거부, simulation은 허용). EC2에는 아직 이 revision이 없어 고친 파일대로 적용된다.
 
 강제자 — `tests/test_api_photo_analysis.py`(변화 뒤 측정 실패의 `observation_cleared`, 공통·시나리오별 조회 모두 missing·복귀 뒤 current), `tests/test_api_scenarios_postgres.py`(성공 → 장면 변경 → 재측정 실패 뒤 두 조회 missing·다른 시나리오 삭제 뒤에도 missing·그 뒤 새 성공은 current를 새 형식과 이전 `analysis_failed` 형식으로 각각, 기준 없는 CCTV 실패 `observation_kept`는 과거 성공을 가리지 않음, 사진 교체 뒤 삭제의 파일 4개·장부·감사 개수, 만료 회차의 삭제 허용, 삭제↔분석 접수와 삭제↔가상 CCTV 사진 등록을 두 순서로 동시에 보내 상대가 같은 잠금을 기다렸는지와 404/409/200 결과 확인), `scene3d/cctv/analysis-api.test.mjs`(같은 결과 ID의 version 8·9는 current), `tests/test_api_photos_postgres.py`·`tests/test_api_migration_graph.py`·`tools/db_check_privileges.py`(real DELETE 거부, simulation 허용). 동시 요청 검사는 실제 PostgreSQL 임시 DB에서 `pg_locks`의 대기 세션으로 순서를 고정한다. 파일 저장소는 합성 메모리 저장소이며 S3·EC2·3D/GIS 화면 흐름은 확인하지 않았다.
+
+## 413. EC2 시연 서버의 사진은 서버 폴더가 아니라 기존 비공개 S3에 있다는 실제 상태로 문서를 맞춘다
+
+> 2026-11-06 · 사용자 요청(문서 정정) · §343 보완 · §316·§318·§398 관련
+
+§343(2026-10-23 범위 축소)은 발표까지 사진을 서버 폴더에 두는 안을 적었고, 10/26 API 안내에 EC2를 서버 폴더 저장으로 바꾸는 Compose 조합(`compose.local-storage.yml`)을 적었다. 그러나 10/27 신규 EC2 복구·팀 화면 배포(§398)는 복원한 DB가 가리키는 S3 객체 키를 보존하려고 기존 S3 저장(`compose.ec2.yml`, EC2 역할 인증)을 유지했고 서버 폴더 전환은 적용하지 않았다. 이후 자동 배포와 11/5 수동 복구도 같은 조합을 쓴다. PRD·PLAN·CONNECT·outputs 01~09·API 안내는 계속 "발표까지 서버 폴더 저장, S3는 발표 뒤"라고 적어 실제와 달랐다.
+
+**현재 배포를 문서 기준으로 삼는다.** EC2 팀 서버는 사진과 촬영 조건(manifest) 파일을 비공개 S3 버킷에 저장하고, PostgreSQL에 객체 키·해시·크기와 사진·분석 기록을 둔다. 객체 키는 서버가 만든 `real|simulation/photo|manifest/<32자리 16진수>`이며 API가 권한을 확인한 뒤 파일을 전달한다. 서버 역할에는 `real`·`simulation`의 photo·manifest와 `simulation/evidence` 경로의 저장·조회·삭제, 배포 임시 경로 `deploy/dev/`의 조회 권한만 준다(`infra/ec2-ai-test/iam.tf`·`infra/dev-deploy/main.tf`). 로컬 시연은 서버 폴더 저장(§318)을 그대로 선택할 수 있다.
+
+**발표 뒤로 남는 것은 S3 연결이 아니라 운영 정책이다.** 마스킹 확인은 시험 기간 예외(`trial_accept_all`, §316)로 모든 사진을 통과시키고 감사 사건만 남긴다. 사진 5일 만료 파기(PRD §6)는 구현하지 않았고 버킷에도 만료 규칙이 없어 사진이 지워지지 않고 쌓인다. 백업·복구 검증과 운영 크기 상한(현재 사진 20MiB·manifest 1MiB 시험값)도 정하지 않았다. 버킷의 `service/real/`·`experiments/simulation/`은 10/27 보관용 사본이며 API는 읽지 않는다.
+
+**확인 범위.** 저장소의 EC2 배포 Compose 조합(`infra/api/README.md`의 팀 화면 절)과 MASTER §12-8의 배포 기록(10/30 S3 목록 대조, 11/5 저장소 상태 ready)으로 판단했다. 서버의 실제 저장 설정 파일은 이번에 열어 보지 않았다. 문서만 고쳤고 코드·배포 설정은 바꾸지 않았다.
+
+강제자 없음 — 사유: 저장 방식은 서버의 비밀 설정 파일이 정하므로 저장소 검사로 확인할 수 없는 배포 사실의 기록이다.
+
+## 414. Terraform은 발표 뒤가 아니라 이미 EC2·S3에 적용했다는 실제 상태로 문서를 맞춘다
+
+> 2026-11-06 · 사용자 요청(문서 정정) · §343 보완 · §413 후속
+
+§343(2026-10-23 범위 축소)과 그 뒤 문서들은 "Terraform 코드는 유지하되 적용은 발표 뒤"라고 적었다. 실제로는 이미 적용했다. 담당자 PC의 Terraform 상태 기록(state) 기준으로 `infra/s3-aica-test`는 2026-10-19에 비공개 S3 버킷·보안 설정·제한 역할(8개 자원)을 만들었고, `infra/ec2-ai-test`는 EC2·고정 IP(EIP)·보안그룹·서버 역할과 S3 권한(16개 자원, 마지막 변경 2026-10-27)을 관리한다. 10/27 신규 EC2 복구의 최종 plan은 변경 없음이었다(MASTER §12-8). dev 자동 배포의 GitHub OIDC 배포 역할은 `infra/dev-deploy`의 별도 state로 관리하며 자동 배포가 이 역할로 실행된다.
+
+**남은 것은 적용이 아니라 state 관리다.** state는 원격 저장소 없이 담당자(김재웅) PC에만 있어 다른 PC에서 apply하면 같은 이름의 자원이 한 벌 더 생긴다(`infra/api/README.md`의 EC2 S3 역할 절). 문서의 발표 뒤 목록에서 "Terraform 적용"을 "Terraform 원격 state"로 바꿨다. 원격 state·잠금의 방식과 일정은 정하지 않았다. Compose로 실행하는 프로그램 배포는 Terraform과 별개다.
+
+같은 작업에서 §413 정정 때 남은 "S3 정식 연결" 표현도 "S3 마스킹 정식 검증"으로 바꿨다. S3 연결은 이미 쓰고 있고 발표 뒤로 남은 것은 운영 정책이기 때문이다.
+
+**확인 범위.** 담당자 PC의 `terraform.tfstate`에서 관리 자원의 종류·개수와 파일 수정 시각만 읽었고 값은 출력하지 않았다. AWS 조회나 새 plan은 실행하지 않았으므로 현재 클라우드와 state의 일치는 이번에 확인하지 않았다. `infra/dev-deploy`의 state는 이 PC의 저장소 폴더에서 찾지 못했다. 문서만 고쳤다.
+
+강제자 없음 — 사유: 적용 여부는 담당자 PC의 state와 AWS 계정에 있어 저장소 검사로 확인할 수 없다.

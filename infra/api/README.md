@@ -6,8 +6,8 @@
 별도 표시가 없으면 **저장소 루트**에서 명령을 실행한다. 먼저 [개발 환경 설치](../../docs/MASTER.md#14-1-받자마자-한-번)를 마친다.
 GIS 화면만 확인하려면 [빠른 시작](../../README.md#빠른-시작)을 따른다.
 
-현재 발표 범위는 [PRD §2.2](../../docs/PRD.md#22-단계별-범위)에 따라 서버 폴더 저장을 사용하는 공통 API·DB·AI·GIS/3D 연결과 EC2 실행이다.
-로컬 연결은 아래 폴더 저장·시연 순서에서 시작한다. S3 정식 연결·보관·파기·백업 복구 검증은 발표 뒤 범위이며,
+현재 발표 범위는 [PRD §2.2](../../docs/PRD.md#22-단계별-범위)에 따른 공통 API·DB·AI·GIS/3D 연결과 EC2 실행이다. EC2 팀 서버는 사진을 비공개 S3에 EC2 역할 권한으로 저장한다(DECISIONS §413, [팀 화면 Compose 조합](#ec2-팀-전용-gis3d-화면)).
+로컬 연결은 아래 폴더 저장·시연 순서에서 시작한다. S3의 마스킹 정식 검증·보관기간 파기·백업 복구 검증은 발표 뒤 범위이며,
 이 문서의 선택형 S3·백업·고정 EC2 시험 절은 필요한 준비와 기존 시험 절차를 보존한다.
 날짜·고정 이미지·시험값이 적힌 결과는 해당 시험 당시 범위다. 실제 서버의 최신 배포·기능 연결 완료를 뜻하지 않는다.
 현재 구현 근거는 [MASTER §18-9](../../docs/MASTER.md#18-9-db-확장)·[§19](../../docs/MASTER.md#19-영상판정-인터페이스),
@@ -610,7 +610,7 @@ docker @dc logs web         # 설정·인증서 묶음 오류가 있으면 nginx
 
 화면은 `http://127.0.0.1:8080/`(GIS)·`/scene3d/integrated/`(3D)·`/api-check.html`(점검)이며 3D의 분석 연결 주소는 기본 `/api/v1` 그대로다. 기대값은 EC2 edge를 직접 부를 때와 같다. 토큰 없는 `/api/v1/health` 401, 본인 토큰의 `roads/status` 200, `health` 503(`worker=unknown`, 나머지 ready). 전달 규칙은 `infra/web/remote-api.conf`가 맡고, 이름은 `infra/web/00-remote-api-host.conf.template`이 nginx 시작 때 `.env` 값으로 채운다. 서버 인증서는 nginx 이미지의 공개 CA 묶음과 SNI 이름으로 검증한다(sslip.io 임시 이름도 Let's Encrypt 인증서라 통과한다). 이름이 틀리거나 EC2가 꺼져 있으면 웹은 뜨고 API 요청만 502다. 2026-10-26 작성 시점에는 `tests/test_web_compose_remote_api.py`의 구성 검사만 두었고, 실제 EC2로의 브라우저 요청은 재웅 PC에서 확인한 뒤 이 절에 결과를 적는다.
 
-**EC2에서 사진 저장을 서버 폴더로 쓰기(2026-10-26, 적용 전).** EC2의 저장 설정은 10/21 S3 시험값(사진·manifest 1,024바이트, `privacy_review` 없음)이라 `POST /photos`가 409(승인 정책 없음)·413(상한 초과)으로 막힌다. 시연 범위(DECISIONS §343)대로 서버 폴더 저장으로 바꿀 때는 위 HTTPS 절의 Compose 조합에서 `compose.ec2.yml` 뒤에 `infra/api/compose.local-storage.yml`을 더한다(뒤 파일이 `FIRELANE_STORAGE_CONFIG`를 덮는다). 서버에 저장소 밖 폴더(예: `/opt/firelane/objects`)와 표시 파일 `.firelane-local-objects`를 `10001:10001` 소유로 만들고, `storage.local.example.json`을 `.secrets/storage.local.json`으로 복사해 `max_bytes`를 로컬 시연값(사진 20MiB·manifest 1MiB)으로 채운 뒤 `root:10001`·640으로 두며, 서버 `.env`에 `FIRELANE_LOCAL_OBJECTS_DIR=/opt/firelane/objects`를 적는다. `config --quiet` 뒤 `up -d --no-build --no-deps --force-recreate api`로 API만 다시 만들고 `health`의 `storage=ready`를 확인한다. 이 조합은 아직 EC2에서 실행하지 않았으며 적용 결과는 여기에 적는다.
+**EC2에서 사진 저장을 서버 폴더로 쓰기(2026-10-26 작성, 적용하지 않음).** 10/27 복구 뒤 EC2는 기존 S3 저장을 유지하며(DECISIONS §413), 아래는 나중에 서버 폴더로 바꿀 때의 절차로 보존한다. 작성 당시 EC2의 저장 설정은 10/21 S3 시험값(사진·manifest 1,024바이트, `privacy_review` 없음)이라 `POST /photos`가 409(승인 정책 없음)·413(상한 초과)으로 막혔고, 10/27 복구에서 S3 설정을 사진 20MiB·manifest 1MiB·`trial_accept_all`로 바꿔 풀었다. 시연 범위(DECISIONS §343)대로 서버 폴더 저장으로 바꿀 때는 위 HTTPS 절의 Compose 조합에서 `compose.ec2.yml` 뒤에 `infra/api/compose.local-storage.yml`을 더한다(뒤 파일이 `FIRELANE_STORAGE_CONFIG`를 덮는다). 서버에 저장소 밖 폴더(예: `/opt/firelane/objects`)와 표시 파일 `.firelane-local-objects`를 `10001:10001` 소유로 만들고, `storage.local.example.json`을 `.secrets/storage.local.json`으로 복사해 `max_bytes`를 로컬 시연값(사진 20MiB·manifest 1MiB)으로 채운 뒤 `root:10001`·640으로 두며, 서버 `.env`에 `FIRELANE_LOCAL_OBJECTS_DIR=/opt/firelane/objects`를 적는다. `config --quiet` 뒤 `up -d --no-build --no-deps --force-recreate api`로 API만 다시 만들고 `health`의 `storage=ready`를 확인한다. 이 조합은 EC2에서 실행하지 않았다.
 
 ## EC2 팀 전용 GIS·3D 화면
 
