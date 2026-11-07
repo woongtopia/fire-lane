@@ -19,7 +19,7 @@ const settings=()=>({apiBase:'https://firelane.example',token:'private-test-toke
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
-function fixture({server=request(),onList,onGet,onUpdate,onCapture,failAnalysis=false,unavailable=false}={}) {
+function fixture({server=request(),onList,onGet,onUpdate,onCapture,runSteps,failAnalysis=false,unavailable=false}={}) {
   const calls=[],changes=[],timers=new Map();let timerId=0,keyId=100,gets=0,stopCount=0,disposed=0,started=0;
   let context={scenarioId:'scenario-1',ready:true},state=null,halted=false;
   const client={
@@ -41,7 +41,8 @@ function fixture({server=request(),onList,onGet,onUpdate,onCapture,failAnalysis=
       if(unavailable)state.items[1]={...state.items[1],analysis_status:'failed',status:'unavailable',reason_code:'CAMERA_UNAVAILABLE',reason_message:'촬영 불가'};
       try {
         await hooks.beforeStart(structuredClone(state));
-        for(const [index,value] of state.items.entries()) {
+        if(runSteps)await runSteps(state,hooks);
+        else for(const [index,value] of state.items.entries()) {
           if(value.analysis_status==='failed')continue;
           await hooks.beforeStep('capture',structuredClone(state));
           calls.push({method:'capture',index});if(onCapture)await onCapture(index,server);
@@ -188,4 +189,85 @@ test('dispose 뒤 늦게 온 목록으로 실행하지 않는다',async()=>{
   const gate=deferred(),f=fixture({onList:()=>gate.promise});const running=f.worker.start(settings());f.worker.dispose();
   gate.resolve({items:[request()],next_cursor:null});await running;
   assert.equal(f.started(),0);assert.equal(f.worker.snapshot().active,false);assert.equal(f.timers.size,0);
+});
+
+const registered=value=>Object.assign(value,{photo_id:`photo-${value.road_segment_id}`,
+  captured_at:'2026-10-30T00:00:01.000Z',scene_version:'scene-1'});
+const succeeded=value=>Object.assign(value,{analysis_status:'succeeded',job_id:`job-${value.road_segment_id}`,
+  analysis_photo_id:value.photo_id,analysis_result_id:`result-${value.road_segment_id}`});
+
+test('동시에 완료된 방향의 조회·PUT을 직렬화하고 낡은 snapshot이 성공을 되돌리지 않는다',async()=>{
+  const reached=deferred(),release=deferred();let results;
+  const f=fixture({
+    onGet:async(_server,n)=>{if(n===2){reached.resolve();await release.promise;}},
+    runSteps:async(state,hooks)=>{
+      const stale=structuredClone(state);
+      state.items.forEach(registered);await hooks.onProgress(structuredClone(state));
+      const first=structuredClone(state),second=structuredClone(state);
+      succeeded(first.items[0]);succeeded(second.items[1]);
+      const a=hooks.onProgress(first);
+      await reached.promise;
+      const b=hooks.onProgress(second),c=hooks.onProgress(stale),d=hooks.beforeStep('analysis',stale);
+      const all=Promise.allSettled([a,b,c,d]);
+      await tick();
+      assert.equal(f.calls.filter(call=>call.method==='get').length,2);
+      release.resolve();results=await all;
+      state.items.forEach(succeeded);
+    },
+  });
+  await f.worker.start(settings());
+  assert.ok(results.every(result=>result.status==='fulfilled'));
+  assert.equal(f.server().status,'completed');
+  assert.ok(f.server().items.every(value=>value.analysis_status==='succeeded'));
+  const reports=f.calls.filter(call=>call.method==='update');
+  assert.deepEqual(reports.map(call=>call.body.expected_version),[1,2,3,4]);
+  assert.ok(reports.slice(2).every(call=>call.body.items.every(value=>value.analysis_status==='succeeded')));
+  assert.equal(new Set(reports.map(call=>call.options.idempotencyKey)).size,reports.length);
+  assert.equal(f.worker.snapshot().last_result.status,'completed');f.worker.dispose();
+});
+
+test('완료 보고와 GIS 취소의 409 경합 뒤 대기 중인 콜백·최종 보고를 보내지 않는다',async()=>{
+  const reached=deferred(),release=deferred();let results;
+  const f=fixture({
+    onUpdate:async(_server,_body,n)=>{if(n===3){reached.resolve();await release.promise;}},
+    runSteps:async(state,hooks)=>{
+      state.items.forEach(registered);await hooks.onProgress(structuredClone(state));
+      succeeded(state.items[0]);const a=hooks.onProgress(structuredClone(state));
+      await reached.promise;
+      succeeded(state.items[1]);const b=hooks.onProgress(structuredClone(state));
+      const all=Promise.allSettled([a,b]);
+      f.server().status='cancelled';f.server().version++;
+      release.resolve();results=await all;
+      throw results[0].reason;
+    },
+  });
+  await f.worker.start(settings());
+  assert.ok(results.every(result=>result.status==='rejected'));
+  assert.equal(f.server().status,'cancelled');
+  assert.equal(f.calls.filter(call=>call.method==='update').length,3);
+  assert.equal(f.calls.filter(call=>call.method==='get').length,3);
+  assert.equal(f.worker.snapshot().last_result.status,'cancelled');assert.ok(f.stopCount()>0);
+  assert.equal(f.changes.some(change=>change.last_result?.status==='completed'),false);f.worker.dispose();
+});
+
+test('직렬 조회를 기다리는 동안 중지하면 새 진행 보고 없이 성공과 남은 실패를 정리한다',async()=>{
+  const reached=deferred(),queued=deferred(),release=deferred();let results;
+  const f=fixture({
+    onGet:async(_server,n)=>{if(n===2){reached.resolve();await release.promise;}},
+    runSteps:async(state,hooks)=>{
+      state.items.forEach(registered);await hooks.onProgress(structuredClone(state));
+      const stale=structuredClone(state);
+      succeeded(state.items[0]);const a=hooks.onProgress(structuredClone(state));
+      await reached.promise;
+      const b=hooks.onProgress(stale),all=Promise.allSettled([a,b]);queued.resolve();
+      results=await all;throw results[0].reason;
+    },
+  });
+  const running=f.worker.start(settings());await queued.promise;
+  const stopping=f.worker.stop();release.resolve();await Promise.all([running,stopping]);
+  assert.ok(results.every(result=>result.status==='rejected'));
+  assert.deepEqual(f.calls.filter(call=>call.method==='update').map(call=>call.body.status),['running','running','partial']);
+  assert.equal(f.server().items[0].analysis_status,'succeeded');
+  assert.equal(f.server().items[1].reason_code,'EXECUTOR_STOPPED');
+  assert.equal(f.worker.snapshot().active,false);assert.equal(f.timers.size,0);f.worker.dispose();
 });

@@ -1,5 +1,5 @@
 {
-  "experiment_id": "EXP-20261105-02",
+  "experiment_id": "EXP-20261105-08",
   "date": "2026-11-05",
   "purpose": "동일한 두 저장 경로의 차로 수·회전 비교. 제품 알고리즘 및 지도 변경 없음.",
   "lane_count": "국토지리정보원 1:1,000 수치지형도 A0020000의 양방향 합계. 도로 이름, 거리, 방향으로 연결한 길이 근사치. ITS는 진행방향별로만 별도 대조.",
@@ -7,7 +7,7 @@
   "interpretation": "두 후보 중 차로 수는 R04가 유리하며 실제 교차로 단위 총회전 및 총거리는 R03가 유리하다. 좌회전은 R04가 1회 적고 우회전은 3회 많다. 시간과 사고확률은 측정하지 않았다.",
   "official_ngii_attribute_spec": "https://www.law.go.kr/LSW/flDownload.do?bylClsCd=200201&flNm=%5B%EB%B3%84%ED%91%9C+2%5D+%EC%88%98%EC%B9%98%EC%A7%80%ED%98%95%EB%8F%84+%EC%A7%80%ED%98%95%EC%A7%80%EB%AC%BC+%EC%86%8D%EC%84%B1%EB%AA%A9%EB%A1%9D%28%EA%B5%AC%EC%A1%B0%ED%99%94%29&flSeq=145877779",
   "input_sha256": {
-    "data/field/experiments/EXP-20261105-01/EXP-20261105-01-routes.geojson": "f43528e3333f7ecaf77acadedd4615903255224ed7f60b6f436e1996cdb5b4f9",
+    "data/field/experiments/EXP-20261105-07/EXP-20261105-07-routes.geojson": "f43528e3333f7ecaf77acadedd4615903255224ed7f60b6f436e1996cdb5b4f9",
     "web/data/segments.geojson": "093d75299652ecf8b5203ecf5f8dabbbc98a80a0f522c9e1c16e112b36d280a1",
     "data/processed/ngii1k_center_5186.gpkg": "d94e6d8c675a7bbb16bea2a476167e720e761b0f186b9416dccbd686bd382409",
     "data/processed/ngii1k_xsec_5186.gpkg": "7d6272f2ca26257def008bb475b1a9f77df5866f12d4e9f97197f0cd8caba1e9",
@@ -401,5 +401,5 @@
       "signed_angle_deg_left_positive_8m": -97.06
     }
   },
-  "evidence": "EXP-20261105-02-evidence.zip"
+  "evidence": "EXP-20261105-08-evidence.zip"
 }

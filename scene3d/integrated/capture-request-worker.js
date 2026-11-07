@@ -12,6 +12,16 @@ function sameItems(left,right) {
   const canonical=items=>JSON.stringify(items.map(item=>({...item,captured_at:item.captured_at===null?null:new Date(item.captured_at).toISOString()})));
   return canonical(left)===canonical(right);
 }
+function mergeItems(previous,items) {
+  const saved=new Map(previous.map(item=>[itemKey(item),item]));
+  return items.map(item=>{
+    const before=saved.get(itemKey(item));
+    if(!before)return item;
+    if(before.analysis_status!=='pending')return before;
+    return {...item,...Object.fromEntries(['photo_id','captured_at','scene_version','job_id']
+      .map(key=>[key,item[key] ?? before[key]]))};
+  });
+}
 
 export function createCaptureRequestWorker({executor,getContext,onChange=()=>{},createClient=createCaptureRequestClient,
   schedule=setTimeout,cancel=clearTimeout,now=()=>Date.now(),uuid=()=>crypto.randomUUID(),pollMs=2000}={}) {
@@ -37,6 +47,18 @@ export function createCaptureRequestWorker({executor,getContext,onChange=()=>{},
   function ensure(s,{allowStopping=false}={}) {
     if(!current(s) || !allowStopping && s.stopping)throw problem('stopped','GIS 자동 촬영 연결을 중지했습니다.');
     if(!allowStopping)contextMatches(s);
+  }
+  function sequence(s,active,operation,{allowStopping=false}={}) {
+    const pending=active.queue.then(async()=>{
+      ensure(s,{allowStopping});
+      if(active.ended || active.finished || s.round!==active)throw problem('request_ended','이미 끝난 촬영 회차입니다.');
+      if(!allowStopping && active.hookFailure)throw active.hookFailure;
+      try {return await operation();}
+      catch(error){if(!allowStopping)active.hookFailure ??= error;throw error;}
+    });
+    // 조회와 버전 PUT을 한 묶음으로 처리한다. 실패 뒤에도 중단 기록은 정리할 수 있다.
+    active.queue=pending.catch(()=>{});
+    return pending;
   }
   function matchingRound(active,next) {
     const original=active.original;
@@ -64,6 +86,7 @@ export function createCaptureRequestWorker({executor,getContext,onChange=()=>{},
       throw problem('request_ended','GIS에서 취소했거나 처리 기한이 끝난 촬영 회차입니다.');
     }
     if(active.claimed && next.status!=='running')throw problem('invalid_response','수령한 촬영 회차가 실행 중 상태가 아닙니다.');
+    ensure(s,{allowStopping});
     return next;
   }
   function localItems(active,value) {
@@ -79,8 +102,9 @@ export function createCaptureRequestWorker({executor,getContext,onChange=()=>{},
         return !fixed || fixed.client_run_id!==item.client_run_id || fixed.road_segment_id!==item.road_segment_id;
       }))throw problem('invalid_execution','촬영 중 대상 방향·도로·실행 번호가 바뀌었습니다.');
     }
-    active.local=items;
-    return items;
+    // 다른 방향의 동시 콜백에 남은 과거 pending 값으로 사진·완료 결과를 되돌리지 않는다.
+    active.local=mergeItems(active.local ?? [],items);
+    return active.local;
   }
   async function report(s,active,status,items,{claim=false,allowStopping=false}={}) {
     ensure(s,{allowStopping});
@@ -90,6 +114,7 @@ export function createCaptureRequestWorker({executor,getContext,onChange=()=>{},
       const result=matchingRound(active,await s.client.update(active.original.capture_request_id,body,{idempotencyKey:key()}));
       active.resource=result;
       if(claim)active.claimed=true;
+      if(terminal.has(result.status))active.finished=true;
       if(!current(s))return;
       publish({capture_request_id:result.capture_request_id,items:clone(result.items)});
     } catch(error) {
@@ -114,26 +139,29 @@ export function createCaptureRequestWorker({executor,getContext,onChange=()=>{},
   async function interruptRound(s,active,code,message) {
     if(!active.claimed || active.ended || !current(s))return;
     // 다른 주체의 요청을 cancelled로 바꾸지 않는다. 끝나지 않은 방향만 실패로 보고한다.
-    await refresh(s,active,{allowStopping:true});
-    const server=new Map(active.resource.items.map(item=>[itemKey(item),item]));
-    const source=(active.local ?? active.resource.items).map(item=>{
-      const saved=server.get(itemKey(item));
-      return saved?.photo_id && !item.photo_id?saved:item;
-    });
-    const items=failedPending(source,code,message);
-    await report(s,active,outcome(items),items,{allowStopping:true});
+    await sequence(s,active,async()=>{
+      await refresh(s,active,{allowStopping:true});
+      const source=mergeItems(active.resource.items,active.local ?? active.resource.items);
+      const items=failedPending(source,code,message);
+      await report(s,active,outcome(items),items,{allowStopping:true});
+    },{allowStopping:true});
   }
   function resultOf(active) {
     return {capture_request_id:active.original.capture_request_id,status:active.endStatus ?? active.resource.status,
       items:clone(active.resource.items)};
   }
   async function runRound(s,request) {
-    const active={original:clone(request),resource:clone(request),planned:null,local:null,claimed:false,ended:false};
+    const active={original:clone(request),resource:clone(request),planned:null,local:null,claimed:false,ended:false,queue:Promise.resolve()};
     s.round=active;
     publish({status:'running',message:'GIS 요청의 촬영 방향을 확인하고 있습니다.',capture_request_id:request.capture_request_id,items:[]});
     let failure=null;
     const guarded=callback=>async(...args)=>{
-      try {return await callback(...args);} catch(error){active.hookFailure=error;throw error;}
+      try {
+        ensure(s);
+        if(active.ended || active.finished || s.round!==active)throw problem('request_ended','이미 끝난 촬영 회차입니다.');
+        if(active.hookFailure)throw active.hookFailure;
+        return await callback(...args);
+      } catch(error){active.hookFailure ??= error;throw error;}
     };
     try {
       const settings={...s.settings,configId:request.config_id,vehicleProfileId:request.vehicle_profile_id,analyze:true};
@@ -144,29 +172,33 @@ export function createCaptureRequestWorker({executor,getContext,onChange=()=>{},
           if(active.planned.some(item=>item.photo_id!==null || item.job_id!==null || !['pending','failed'].includes(item.analysis_status))) {
             throw problem('invalid_execution','수령 전에는 촬영 전 방향과 실패 사유만 보고할 수 있습니다.');
           }
-          await report(s,active,'running',active.planned,{claim:true});
+          await sequence(s,active,()=>report(s,active,'running',active.planned,{claim:true}));
           ensure(s);
           publish({message:'GIS 요청을 받아 촬영·등록·분석 중입니다.'});
         }),
         beforeStep:guarded(async(stage,value)=>{
           ensure(s);localItems(active,value);
-          await refresh(s,active);
+          await sequence(s,active,()=>refresh(s,active));
           ensure(s);
         }),
         onProgress:guarded(async value=>{
-          ensure(s);const items=localItems(active,value);
-          await refresh(s,active);
-          await report(s,active,'running',items);
+          ensure(s);localItems(active,value);
+          await sequence(s,active,async()=>{
+            await refresh(s,active);
+            await report(s,active,'running',active.local);
+          });
           ensure(s);
         }),
       });
       ensure(s);
       if(result.hook_error)throw active.hookFailure ?? problem(result.hook_error.code || 'execution_paused','서버 상태 확인·보고가 실패해 촬영을 중단했습니다.');
       if(!active.claimed)throw problem('not_claimed','서버의 촬영 회차를 수령하지 못했습니다.');
-      const items=localItems(active,result);
-      if(items.some(item=>item.analysis_status==='pending'))throw problem('execution_incomplete','분석이 끝나지 않은 방향이 있어 촬영을 중단했습니다.');
-      await refresh(s,active);
-      await report(s,active,outcome(items),items);
+      localItems(active,result);
+      await sequence(s,active,async()=>{
+        if(active.local.some(item=>item.analysis_status==='pending'))throw problem('execution_incomplete','분석이 끝나지 않은 방향이 있어 촬영을 중단했습니다.');
+        await refresh(s,active);
+        await report(s,active,outcome(active.local),active.local);
+      });
     } catch(error) {
       failure=error;
       try {localItems(active,executor.snapshot());} catch { /* 잘못된 실행기 결과를 서버에 보고하지 않는다. */ }

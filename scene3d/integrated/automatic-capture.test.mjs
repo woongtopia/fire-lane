@@ -21,7 +21,7 @@ function deferred() {
 }
 
 // 배치·날씨·장애 및 metadata 생성은 실제 모듈을 쓴다. GPU·HTTP만 주입하며 현장/서버 검증은 아니다.
-function fixture({renderFrame,createRegistration,createAnalysis,canStart=()=>true,roadsideWalls=null,pageUrl}={}) {
+function fixture({renderFrame,createRegistration,createAnalysis,canStart=()=>true,roadsideWalls=null,pageUrl,directionCount=2}={}) {
   const bounds=[-40,-40,40,40], road=(id,width)=>({...syntheticTrialRoad(bounds)[0],id,
     source_id:id,source_id_field:'seg_uid',source_path:'roads.geojson',
     source_properties:{seg_uid:id,width_min_m:width,verdict:width===null?'unknown':'passable'}});
@@ -31,8 +31,10 @@ function fixture({renderFrame,createRegistration,createAnalysis,canStart=()=>tru
   const obstacle=state.addObstacle([0,0],2).record;
   const camera={id:SITE_ID,source_feature_index:1,source_properties:{cctv_site_id:CAMERA_ID}};
   const cameraData={cameras:[camera],site_sha256:'b'.repeat(64)};
-  const directions=['road-a','road-b'].map((id,index)=>({id:`${SITE_ID}:${id}:${index?'south':'north'}`,
-    source_road_ids:[id],heading_deg:index*180}));
+  const directions=Array.from({length:directionCount},(_,index)=>{
+    const id=index%2?'road-b':'road-a',name=index<2?(index?'south':'north'):`direction-${index}`;
+    return {id:`${SITE_ID}:${id}:${name}`,source_road_ids:[id],heading_deg:index*180};
+  });
   const roadSites=new Map([[SITE_ID,{directions}]]), cameraOptions=new Map(directions.map((direction,index)=>
     [direction.id,{camera,direction,number:4,directionNumber:index+1}]));
   const preview={siteId:'previous-site',directionId:'previous-direction',position:[10,5,-2]};
@@ -401,4 +403,29 @@ test('분석 완료 보고 재시도 뒤 다음 방향은 이전 PNG나 분석 �
   assert.notEqual(completed.items[0].job_id,completed.items[1].job_id);
   assert.equal(transport.photos.get(completed.items[1].photo_id).road_segment_id,'road-b');
   assert.equal(transport.jobs.get(completed.items[1].job_id).client_run_id,completed.items[1].client_run_id);
+});
+
+test('자동 분석은 4개까지 기다림을 겹치고 250ms 조회·120초 한도·서버 수용량 대기를 설정한다',async()=>{
+  const fourStarted=deferred(),fiveStarted=deferred(),pending=[];let active=0,maxActive=0;
+  const f=fixture({directionCount:5,createAnalysis:(options,index)=>{
+    assert.equal(options.pollIntervalMs,250);assert.equal(options.maxPolls,480);
+    assert.equal(options.waitForCapacity,true);
+    const finish=deferred();pending.push(finish);
+    const start=async()=>{
+      const state={photo_id:`photo-${index}`,job_id:`job-${index}`};
+      await options.beforeStep('photo');await options.onRegistered({photo_id:state.photo_id});
+      await options.beforeStep('analysis');active++;maxActive=Math.max(maxActive,active);
+      if(index===4)fourStarted.resolve();if(index===5)fiveStarted.resolve();
+      await finish.promise;active--;
+      return {...state,status:'succeeded',result:{status:'succeeded',analysis_result_id:`result-${index}`}};
+    };
+    return {start,retry:start,stop(){},dispose(){}};
+  }});
+  const run=f.controller.start(request(),{...settings(),analyze:true,analysisConcurrency:1});
+  await fourStarted.promise;await tick();
+  assert.equal(f.frames.length,4);assert.equal(f.analyses.length,4);assert.equal(active,4);
+  pending[0].resolve();await fiveStarted.promise;
+  assert.equal(f.frames.length,5);assert.equal(maxActive,4);
+  pending.slice(1).forEach(value=>value.resolve());
+  assert.equal((await run).status,'completed');assert.deepEqual(f.busy,[true,false]);
 });

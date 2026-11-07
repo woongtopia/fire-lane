@@ -1,5 +1,5 @@
 /* 저장한 실험 경로를 원래 순서·좌표로 겹친다. 현재 출동 경로나 촬영을 시작하지 않는다. */
-const STUDY = "../data/field/experiments/EXP-20261105-01/EXP-20261105-01";
+const STUDY = "../data/field/experiments/EXP-20261105-07/EXP-20261105-07";
 const CAMERA_ID = "CCTV-3e3901698cac531b95efc23c717fac6a";
 const samePoint = (a, b) => a[0] === b[0] && a[1] === b[1];
 
