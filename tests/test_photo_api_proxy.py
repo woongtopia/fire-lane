@@ -92,6 +92,7 @@ def request(server, method="GET", path="/api/v1/photos", *, body=None, headers=N
 
 
 @pytest.mark.parametrize(("method", "path"), [
+    ("GET", "/api/v1/photos/photo-2/frame-comparison?reference_photo_id=photo-1&reference_version=1&current_version=2"),
     ("GET", "/api/v1/photos?camera_id=CCTV-synthetic&cursor=page%2B2"),
     ("POST", "/api/v1/photos"), ("GET", "/api/v1/photos/photo-1"),
     ("PUT", "/api/v1/photos/photo-1"), ("GET", "/api/v1/photos/photo-1/content?version=2"),
@@ -103,6 +104,11 @@ def request(server, method="GET", path="/api/v1/photos", *, body=None, headers=N
     ("POST", "/api/v1/capture-requests"), ("GET", "/api/v1/capture-requests/capreq-1"),
     ("PUT", "/api/v1/capture-requests/capreq-1"),
     ("GET", "/api/v1/roads/status?vehicle_profile_id=vehicle-test"), ("GET", "/api/v1/catalog"),
+    ("GET", "/api/v1/scenarios?limit=100"),
+    ("GET", "/api/v1/scenarios/scenario-test/virtual-cameras"),
+    ("POST", "/api/v1/roads/DM-synthetic/manual-judgments"),
+    ("GET", "/api/v1/roads/DM-synthetic/manual-judgments?vehicle_profile_id=vehicle-test"),
+    ("POST", "/api/v1/manual-judgments/judgment-1/revocation"),
 ])
 def test_allowed_routes_use_only_server_credentials(bridge, backend, method, path):
     status, headers, body = request(bridge, method, path, headers={
@@ -192,11 +198,14 @@ def test_noncanonical_or_unlisted_targets_are_never_forwarded(bridge, backend, p
     ("DELETE", "/api/v1/photos/photo-1"), ("PATCH", "/api/v1/photos/photo-1"),
     ("OPTIONS", "/api/v1/photos"), ("HEAD", "/api/v1/photos"),
     ("PUT", "/api/v1/photos"), ("POST", "/api/v1/roads/status"),
+    ("POST", "/api/v1/scenarios"), ("POST", "/api/v1/scenarios/scenario-test/virtual-cameras"),
     ("DELETE", "/api/v1/capture-requests"), ("PATCH", "/api/v1/capture-requests"),
     ("DELETE", "/api/v1/capture-requests/capreq-1"), ("PATCH", "/api/v1/capture-requests/capreq-1"),
     ("PUT", "/api/v1/capture-requests"), ("POST", "/api/v1/capture-requests/capreq-1"),
     ("POST", "/api/v1/analysis-results/analysis-1/segmentation"),
     ("PUT", "/api/v1/analysis-results/analysis-1/measurement"),
+    ("DELETE", "/api/v1/roads/DM-synthetic/manual-judgments"),
+    ("GET", "/api/v1/manual-judgments/judgment-1/revocation"),
 ])
 def test_method_allowlist_is_enforced(bridge, backend, method, path):
     assert request(bridge, method, path)[0] == 405

@@ -107,6 +107,7 @@ EC2 팀 화면의 `/api/v1` 프록시는 이전 화면 로그인 정보가 브�
 | GET /catalog | 사용할 도로/노드 자료 버전·차량·설정 목록 조회 | viewer | 가연·지혜 |
 | POST /photos | 마스킹 확인한 사진·실험 이미지 등록 | operator | 가연, 진욱 입력 협업 |
 | GET /photos/{photo_id} | 사진 정보 조회 | viewer | 가연 |
+| GET /photos/{photo_id}/frame-comparison | 두 사진 버전의 변화·무변화·비교 불가 조회(§6) | viewer | GIS·서버 |
 | GET /photos/{photo_id}/content | 사진 파일 전달 | viewer | 가연, S3 접근 환경 재웅 |
 | POST /scenarios | 3D 장면·미리보기 새 저장본 생성(simulation) | operator | 진욱, DB·배포 검토 재웅 |
 | GET /scenarios · /scenarios/{id}/content · /scenarios/{id}/thumbnail | 장면 목록·원본·미리보기 조회(simulation) | viewer | 진욱, DB·배포 검토 재웅 |
@@ -136,11 +137,11 @@ EC2 팀 화면의 `/api/v1` 프록시는 이전 화면 로그인 정보가 브�
 
 <a id="simulation-scenario-contract"></a>
 
-### 2.1 시나리오·가상 CCTV 연결 — 구현 예정
+### 2.1 시나리오·가상 CCTV 연결
 
 2026-10-28 사용자 확인과 [#370](https://github.com/woongtopia/fire-lane/issues/370)의 범위를 문서화한다. 전체 흐름·담당·촬영 대상은 [CONNECT §5.2](../docs/CONNECT.md#simulation-scenario-flow)를 따른다. 아래는 구현할 최소 연결이며 현재 제공되는 HTTP API 목록에 추가된 것은 아니다.
 
-**현행:** 등록 GCTV 사진·분석 API는 있고, `scenario_id`는 사진 메타데이터다. 사용자 설치 CCTV는 §3.2의 GIS 대장 검사에서 거부된다. 서버 시나리오 등록·조회·삭제, 가상 CCTV 등록·조회, 시나리오별 사진·도로 상태 조회는 아직 없다. 로컬 장면 JSON 저장·복원으로 이 서버 연결이 완료되지는 않는다.
+2026-11-07 GIS 읽기 계약. `simulation` 데이터셋에서 `GET /scenarios`로 시나리오를 선택하고 `GET /scenarios/{scenario_id}/virtual-cameras`의 `items`를 표시한다. 각 항목에는 `scenario_id`, `camera_id`, `display_number`, `display_name`, 위경도(`longitude`, `latitude`), 방향(`heading_deg`), 연결 도로(`road_segment_id`, null 가능), `created_at`이 있다. 사진 목록은 `GET /photos`의 `camera_id`와 `scenario_id`를 함께 지정한다. `GET /roads/status`에 같은 `scenario_id`와 `vehicle_profile_id`를 보내면 서버가 그 시나리오의 최근 관측을 도로별로 반환한다. 사용자가 설치한 카메라 등록·조회 및 시나리오 필터는 [PR #414](https://github.com/woongtopia/fire-lane/pull/414)에 구현돼 있다. `dev` 통합·공용 배포는 별도다.
 
 | 연결할 기능 | 최소 입력·응답과 동작 |
 | --- | --- |
@@ -152,7 +153,7 @@ EC2 팀 화면의 `/api/v1` 프록시는 이전 화면 로그인 정보가 브�
 
 사진은 차례로 등록·분석 요청한다. 기존 데이터셋당 분석 대기 한도 4개와 §1의 재전송 규약을 재사용한다. 같은 요청의 재시도는 같은 `Idempotency-Key`를 쓰고, 대기 한도 거절 뒤 기다렸다 재전송한다. 진행·실패 사진을 구분하고 일부 실패를 시나리오 전체 성공으로 표시하지 않는다.
 
-이 §2.1의 시나리오·가상 CCTV 관리 API 경로·정확한 요청/응답 필드·ID 형식·오류 코드·재전송 간격과 예시 JSON은 11/2~11/3 연결 초안에서 정한다. 아직 확정한 HTTP 계약처럼 새 주소나 필드를 만들어 쓰지 않는다. 도착지에 따른 촬영 요청의 별도 초안은 §2.2에서 구분한다. 미정 값은 CONNECT §6에 따라 가정을 적고 기존 공통 규약을 적용한다.
+초기 설계의 가상 CCTV 관리 요청·응답은 위 PR #414와 [CONNECT §5.2](../docs/CONNECT.md#simulation-scenario-flow)에 따라 연결한다. 도착지에 따른 촬영 요청의 별도 초안은 §2.2에서 구분한다. 미정 값은 CONNECT §6에 따라 가정을 적고 기존 공통 규약을 적용한다.
 
 발표·KPI의 경로는 GIS 안전 경로(초록 1·노랑 2·회색 5, 빨강 제외)로 계산한다. §4.3~4.4의 서버 경로 API는 유지하되 이번 시연·KPI에는 쓰지 않는다. 아래 §9의 보관기간 만료 파기·결과 보존은 별도 운영 정책이며, 이 절의 사용자 확인에 따른 시나리오 전체 삭제와 구분한다.
 
@@ -607,7 +608,25 @@ GIS 화면의 경로 선택은 발표 범위이며, 이 절의 선택 서버 저
 
 ## 6. 사람의 검토
 
-이 절의 서버 저장·기한·철회·대체·버전 경합 API는 발표 뒤 운영 설계다. 발표까지는 #344의 이번 신고에만 유효한 탭 임시 판단을 사용하고 사유 입력은 선택이며 빈 값은 관제자 확인으로 기록한다. 아래 정식 API의 필수 필드·오류 계약은 그대로 보존한다.
+2026-11-06 신고별 관제 판단. `/api/v1/incidents/{incident_id}`가 같은 신고를 보는 GIS 화면들의 기준이다. 아래 §6.1~6.2는 [PR #414](https://github.com/woongtopia/fire-lane/pull/414)의 도로 단위 기한제 계약이다. 과거 이력에 신고를 추정해 붙이지 않는다.
+
+| 요청 | 권한·입력 | 결과 |
+| --- | --- | --- |
+| PUT /incidents/{uuid} | operator. 출발·도착 좌표 [경도, 위도], 등록 차량 ID, 시나리오 ID(real은 null). 이름·도로 접근점·아파트 단지와 동 ID는 선택 | 동일 정의의 재접속은 기존 신고를 반환한다. 다른 정의로 같은 UUID를 쓰면 409 |
+| GET /incidents/{uuid} | viewer. 링크의 데이터셋과 권한으로 조회 | 출발·도착·차량·시나리오, 도로·차량별 최신 판단, 최신 촬영 회차 ID·문맥·버전. 다른 데이터셋은 404 |
+| POST /incidents/{uuid}/judgments | reviewer. 도로·차량·사진 ID와 버전, 기준 도로 버전·분석 ID, 직전 판단 ID와 버전(최초 null·0), 가능/불가, 사유·관측 범위·확인 시각. simulation은 촬영 회차와 방향도 확인 | 201 active와 새 버전. 기준이 바뀌면 다시 조회한다 |
+| POST /incidents/{uuid}/judgments/{id}/revocation | reviewer. 기대 판단 버전과 사유 | 취소한 판단 기록·새 버전 |
+| POST /incidents/{uuid}/judgments/{id}/recheck | reviewer. 기대 버전과 두 촬영 회차 ID | 같은 변화가 이어지고 다음 결과가 빨강·노랑인 경우에만 재검토 상태로 바꾼다. 현재 판단의 버전이 다르면 409, 증거가 부족하면 422 |
+
+쓰기는 기존 `Idempotency-Key` 규약을 따른다. `POST /capture-requests`에서 선택 필드 `incident_id`를 보내면 서버가 신고의 목적지·차량·시나리오를 대조하고 회차를 연결한다. 공용 신고의 simulation 회차가 끝나면 서버가 이번 회차 C와 직전 회차 B, 관제자가 판단한 사진 A를 대조해 같은 트랜잭션에서 재검토를 기록한다. 참석 화면은 GET으로 같은 결과를 복원한다. 첫 변화, 비교 불가, 재측정 실패만으로는 판단을 변경하지 않는다. `needs_review`에는 재확인할 회차와 사진 ID·버전, 서버가 확인한 분석 ID(`review_analysis_result_id`), 색(`review_ai_color`), 차감 후 폭(`review_free_width_m`)이 포함된다. 과거 이력에 기록되지 않은 값은 null로 반환한다. 같은 회차에 한 도로의 여러 방향이 있으면 관제자가 선택한 방향의 사진·작업·차량 결과를 확인한다. 다른 방향이 마지막에 게시됐어도 선택한 사진의 분석을 사용한다. 재검토 뒤 더 최신 회차가 도착하면 이번 회차의 같은 방향 사진을 확인해 저장한다.
+
+이전 사진의 분석을 재사용할 때는 원본의 카메라·도로·차량·시나리오와 이번 사진을 대조한다. 이미지 바이트가 다르면 같은 방향에서 분석한 원본인지와 기존 비교기의 무변화 결과를 함께 확인한다. 원본 촬영 기록이 다른 방향이면 같은 바이트여도 거절한다. 재검토 뒤 최신 사진을 열었을 때 아직 재사용 결과를 확인하지 못하면 화면에 통행값을 미확인으로 표시한다.
+
+`GET /photos/{photo_id}/frame-comparison`은 viewer가 현재 사진 버전 `current_version`과 비교할 사진 `reference_photo_id`·`reference_version`을 쿼리로 보낸다. 서버는 두 사진 ID·버전과 `comparison`(`changed`, `unchanged`, `unavailable`)을 반환한다. 다른 데이터셋의 사진은 404, 버전 변경은 409다. 카메라·도로·시나리오·크기 또는 비교 근거를 확인할 수 없으면 비교 불가다. GIS는 수신한 회차의 방향과 비교 응답의 두 사진 버전을 대조한다.
+
+아래 §6.1~6.2는 도로 단위 판단의 기한·철회·대체 계약이다. #344 발표 당시에는 탭 임시 판단을 사용했고, 공용 GIS의 신고별 저장과 재검토는 위 신고 API를 사용한다. 사진창에서 사유를 비우면 `관제자 확인`으로 기록한다.
+
+현장 사진의 판단 근거를 확인하는 GIS는 `GET /photos/{photo_id}?vehicle_profile_id=…`로 사진을 읽는다. 서버가 이 차량의 현재 게시 결과를 현재 사진 버전에 연결할 수 있으면 `published_analysis`에 `analysis_result_id`, `photo_id`, `photo_version`, `road_segment_id`, `vehicle_profile_id`를 담고, 확인할 수 없으면 `null`을 준다. 화면은 같은 도로·차량의 `GET /roads/status` 결과 ID와도 대조한다.
 
 ### 6.1 POST /roads/{road_id}/manual-judgments
 

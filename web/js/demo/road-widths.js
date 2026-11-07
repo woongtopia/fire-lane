@@ -269,14 +269,17 @@ function observationHTML(observation, pollExpired){
 }
 
 export function roadWidthTooltipHTML(roadId, store = roadWidths){
-  const {connection, road, pollExpired,source,dataset,statusVehicle} = store.get(roadId);
+  const {connection, road, pollExpired,source,dataset,scenarioId,statusVehicle,captureReason} = store.get(roadId);
   let content;
   if(source==="shared" && connection==="online"){
     const status=road?.road_status;
+    const basis=road?.capturePhotoTotal
+      ? `${road.previousCapture ? "같은 신고의 앞 회차" : "이번 촬영 회차"} · ${road.capturePhotoTotal}방향의 촬영 근거`
+      : scenarioId ? `가상 CCTV 연결 도로 · 시나리오 ${escapeHTML(scenarioId)} 게시 결과` : "공통 API 게시 결과";
     content=status?.observation_state==="current"
       ? `차감 전 ${status.raw_free_width_m.toFixed(2)} m · 차감 후 ${status.free_width_m.toFixed(2)} m<br>`
-        + `${escapeHTML(statusVehicle?.name)} · ${dataset==="simulation" ? "가상 사진" : "현장 사진"} · 공통 API 게시 결과`
-      : "서버의 현재 관측 없음 · 미확인";
+        + `${escapeHTML(statusVehicle?.name)} · ${dataset==="simulation" ? "가상 사진" : "현장 사진"} · ${basis}`
+      : escapeHTML(captureReason || "서버의 현재 관측 없음 · 미확인");
   }
   else if(connection === "idle" || connection === "connecting") content = "분석 서버 확인 중…";
   else if(connection !== "online") content = "서버 미연결 · 통행 폭 미확인";

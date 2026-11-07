@@ -357,7 +357,7 @@ ANALYSIS_JOB_UPDATABLE_COLUMNS = (
 
 # 도착지 촬영 요청 회차(09 §2.2, DECISIONS §382). 추가·조회와 진행 열 수정만 허용한다.
 CAPTURE_REQUEST_COLUMNS = (
-    "id", "context_id", "executor_tab_id", "scenario_id", "destination_lon", "destination_lat",
+    "id", "incident_id", "context_id", "executor_tab_id", "scenario_id", "destination_lon", "destination_lat",
     "radius_m", "camera_ids", "vehicle_profile_id", "config_id", "requested_by", "status",
     "version", "items", "claimed_by", "claimed_at", "created_at", "updated_at", "expires_at",
 )
@@ -436,6 +436,15 @@ def role_checks(role_name: str) -> list[tuple]:
         checks += photo_table_checks(role_name, schema)
         checks += analysis_table_checks(role_name, schema)
         checks += capture_table_checks(role_name, schema)
+        for name, column in (("incident", "id"), ("incident_judgment", "incident_id")):
+            table = f"{schema}.{name}"
+            checks += [
+                (f"{table}_select", "allow", f"SELECT count(*) FROM {table}", None, False),
+                (f"{table}_insert", "allow_empty" if role_name == API_ROLE else "deny",
+                 f"INSERT INTO {table} ({column}) SELECT 'privilege-check' WHERE false", None, False),
+                (f"{table}_update", "deny", f"UPDATE {table} SET {column}={column} WHERE false", None, False),
+                (f"{table}_delete", "deny", f"DELETE FROM {table} WHERE false", None, False),
+            ]
 
     checks.append((
         "migration_history.select",

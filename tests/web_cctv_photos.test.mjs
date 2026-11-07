@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import test from "node:test";
 import {createCctvPhotoViewer} from "../web/js/ui/cctv-photos.js";
+import {createCctvPhotoApi} from "../web/js/ui/cctv-photo-api.js";
 import {createPhotoReview} from "../web/js/demo/photo-review.js";
 
 const {JSDOM} = createRequire(import.meta.url)("jsdom");
@@ -213,6 +214,82 @@ function sharedPhotoRecords(){
     url:"/api/photos/shared-north/content?version=1",shared:true,dataset:"simulation"}]}];
 }
 
+test("목록에서 연 공유 사진은 같은 사진의 새 버전·촬영 시각을 표시하고 범위 밖 사진은 제외한다",async t=>{
+  let rows=["north","south"].map(photo_id=>({photo_id,camera_id:siteA,road_segment_id:"road-a",version:1,
+    label:photo_id,source_kind:"field_photo",captured_at:"2026-11-06T00:00:00Z"}));
+  const api=createCctvPhotoApi({dataset:"real",storage:null,request:async()=>({items:rows,next_cursor:null})});
+  t.after(()=>api.destroy());
+  const list=async()=>[{...groups[0],photos:await api.list(siteA)},groups[1]];
+  const records=await list(),first=records[0].photos[0];
+  const ui=setup(t,{records,management:{onSave(){},resolvePhotoSource:async photo=>({url:`blob:test-${photo.photoId}-v${photo.version}`})}});
+  ui.viewer.open({spec:{id:"m-cctv"},properties:{cctv_site_id:siteA}},{photoUrls:[first.url]});
+  await flushPhotoSource();ui.imageEvent("load");
+  const timestamp=ui.find(".cctv-photo-timestamp");
+  assert.equal(timestamp.textContent,"촬영 시각 2026-11-06 09:00:00 (KST)");
+  rows=[rows[1],{...rows[0],version:2,captured_at:"2026-11-06T01:00:00Z"}];
+  const next=await list(),updated=next[0].photos[1];
+  assert.notEqual(first.url,updated.url);
+  ui.viewer.updateGroups(next);await flushPhotoSource();
+  assert.equal(ui.viewer.getSelection().photo,updated);
+  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 1");
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:test-north-v2");
+  ui.imageEvent("load");assert.equal(timestamp.textContent,"촬영 시각 2026-11-06 10:00:00 (KST)");
+
+  for(const change of [{roadId:"road-b"},{captureContextId:"other-report",captureRequestId:"other-round"},{dataset:"simulation"},{local:true}]){
+    ui.viewer.updateGroups([{...next[0],photos:[{...updated,...change}]}]);
+    assert.equal(ui.viewer.getSelection().photo,null,"같은 ID도 다른 범위의 사진이면 제외한다");
+  }
+  ui.viewer.updateGroups([{...groups[0],photos:[]},{...groups[1],photos:[{...updated,siteId:siteB}]}]);
+  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 0장","다른 CCTV에 있는 같은 ID로 채우지 않는다");
+  rows=rows.filter(row=>row.photo_id!=="north");
+  ui.viewer.updateGroups(await list());
+  assert.equal(ui.find(".cctv-photo-image"),null,"선택한 사진이 삭제되면 목록 밖의 남쪽 사진으로 대체하지 않는다");
+  assert.equal(timestamp.textContent,"촬영 시각 미확인");
+});
+
+test("공개 URL로 먼저 연 사진도 API 목록이 도착한 뒤에는 처음 확인한 도로 안에서만 버전을 갱신한다",async t=>{
+  const original=groups[0].photos[0];
+  const ui=setup(t,{management:{onSave(){},resolvePhotoSource:async()=>({url:"blob:test-north"})}});
+  ui.viewer.open({spec:{id:"m-cctv"},properties:{cctv_site_id:siteA}},{photoUrls:[original.url]});
+  const stored={...original,photoId:"north",shared:true,dataset:"real",siteId:siteA,roadId:"road-a",version:1,
+    url:"/api/v1/photos/north/content?version=1",sourcePhotoRef:original.url.replace(/^\.\//,"")};
+  ui.viewer.updateGroups([{...groups[0],photos:[stored]}]);await flushPhotoSource();
+  assert.equal(ui.viewer.getSelection().photo,stored);
+  const moved={...stored,roadId:"road-b",version:2,url:"/api/v1/photos/north/content?version=2"};
+  ui.viewer.updateGroups([{...groups[0],photos:[moved]}]);await flushPhotoSource();
+  assert.equal(ui.viewer.getSelection().photo,null,"같은 공개 원본을 가리켜도 도로가 달라지면 이전 범위에서 제외한다");
+});
+
+test("사진창은 사진 API의 실제 촬영 시각만 한국 시간으로 바꾸고, 사진이 없거나 시각이 불명확하면 미확인으로 표시한다",async t=>{
+  const north={photo_id:"north",camera_id:siteA,road_segment_id:"road-a",version:1,
+    label:"북쪽",source_kind:"field_photo",captured_at:"2026-10-31T15:00:01.123456Z",captured_date:"2026-10-31",
+    received_at:"2026-11-03T12:34:56Z",analysis:{status:"queued"}};
+  const api=createCctvPhotoApi({dataset:"real",storage:null,request:async()=>({items:[
+    north,{...north,photo_id:"south",label:"남쪽",captured_at:null},
+  ],next_cursor:null})});
+  t.after(()=>api.destroy());
+  const records=[{...groups[0],photos:await api.list(siteA)},groups[1]];
+  const ui=setup(t,{records,management:{onSave:async()=>({ok:true}),resolvePhotoSource:async photo=>({url:`blob:test-${photo.photoId}`})}});
+  ui.open();await flushPhotoSource();
+  const label=ui.find(".cctv-photo-stage .cctv-photo-timestamp"),unknown="촬영 시각 미확인";
+  assert.equal(ui.find(".cctv-photo-info").hidden,true);
+  assert.equal(label.textContent,unknown,"보이기 전에는 이전 사진의 시각을 표시하지 않는다");
+  ui.imageEvent("load");
+  assert.equal(label.textContent,"촬영 시각 2026-11-01 00:00:01 (KST)");
+  const oldImage=ui.find(".cctv-photo-image");
+  ui.find('[data-photo-step="1"]').click();await flushPhotoSource();
+  assert.equal(label.textContent,unknown);
+  ui.imageEvent("load");oldImage.dispatchEvent(new ui.w.Event("load"));
+  assert.equal(label.textContent,unknown,"촬영일·수신 시각·이전 사진 시각으로 대체하지 않는다");
+  for(const value of ["2026-10-31","2026-10-31T07:30:00","2026-02-30T07:30:00Z","invalid"]){
+    records[0].photos[1].capturedTimestamp=value;
+    ui.viewer.updateGroups(records);
+    assert.equal(label.textContent,unknown);
+  }
+  ui.open(siteB);
+  assert.equal(label.textContent,unknown);
+});
+
 test("같은 공유 사진 목록을 반복 조회하거나 새 사진이 추가돼도 현재 사진·확대를 유지한다",async t=>{
   const records=sharedPhotoRecords();
   let loads=0,releases=0;
@@ -255,6 +332,7 @@ test("사진 설명과 촬영 시각만 바뀌면 정보와 대체 문구를 갱
   next[0].label="변경된 지점 설명";
   next[0].photos[0].label="변경된 북동쪽";
   next[0].photos[0].capturedAt="2026-10-27 15:30";
+  next[0].photos[0].capturedTimestamp="2026-10-27T15:30:00+09:00";
   ui.viewer.updateGroups(next);await flushPhotoSource();
   assert.equal(ui.find(".cctv-photo-image"),image);
   assert.equal(loads,1);
@@ -262,6 +340,7 @@ test("사진 설명과 촬영 시각만 바뀌면 정보와 대체 문구를 갱
   assert.equal(ui.find(".cctv-photo-site").textContent,"변경된 지점 설명");
   assert.equal(ui.find(".cctv-photo-direction").textContent,"변경된 북동쪽");
   assert.equal(ui.find(".cctv-photo-captured").textContent,"2026-10-27 15:30");
+  assert.equal(ui.find(".cctv-photo-timestamp").textContent,"촬영 시각 2026-10-27 15:30:00 (KST)");
   assert.match(image.alt,/변경된 지점 설명.*변경된 북동쪽/);
 });
 
@@ -314,13 +393,16 @@ for(const failure of ["source","image"]){
       if(failure==="source" && loads===1)throw new Error("원본 조회 실패");
       return {url:`blob:http://localhost:8000/retry-${loads}`};
     }}});
+    records[0].photos[0].capturedTimestamp="2026-10-28T00:01:02Z";
     ui.open();await flushPhotoSource();
-    if(failure==="image")ui.imageEvent("error");
+    if(failure==="image"){ui.imageEvent("load");ui.imageEvent("error");}
+    assert.equal(ui.find(".cctv-photo-timestamp").textContent,"촬영 시각 미확인");
     assert.equal(ui.find(".cctv-photo-message").hidden,false);
     ui.viewer.updateGroups(structuredClone(records));await flushPhotoSource();
     assert.equal(loads,2,"실패를 동일 사진 캐시로 간주하지 않고 재시도한다");
     assert.equal(ui.find(".cctv-photo-image").src,"blob:http://localhost:8000/retry-2");
     ui.imageEvent("load");
+    assert.equal(ui.find(".cctv-photo-timestamp").textContent,"촬영 시각 2026-10-28 09:01:02 (KST)");
     assert.equal(ui.find(".cctv-photo-image").hidden,false);
     assert.equal(ui.find(".cctv-photo-message").hidden,true);
   });
@@ -356,10 +438,12 @@ test("공유 사진을 닫고 다시 열면 해제한 blob 대신 새 원본을 
 
 test("새 사진 버전으로 바뀐 뒤 도착한 이전 원본은 해제하고 최신 사진을 유지한다",async t=>{
   const records=sharedPhotoRecords(),requests=[],released=[];
+  records[0].photos[0].capturedTimestamp="2026-10-27T01:00:00Z";
   const ui=setup(t,{records,management:{onSave:async()=>({ok:true}),resolvePhotoSource:photo=>
     new Promise(resolve=>requests.push({version:photo.version,resolve}))}});
   ui.open();await flushPhotoSource();
   const next=structuredClone(records);next[0].photos[0].version=2;
+  next[0].photos[0].capturedTimestamp="2026-10-28T02:00:00Z";
   ui.viewer.updateGroups(next);await flushPhotoSource();
   assert.deepEqual(requests.map(request=>request.version),[1,2]);
   requests[1].resolve({url:"blob:http://localhost:8000/current",release(){released.push(2);}});
@@ -369,6 +453,7 @@ test("새 사진 버전으로 바뀐 뒤 도착한 이전 원본은 해제하고
   await flushPhotoSource();
   assert.equal(ui.find(".cctv-photo-image"),image);
   assert.equal(image.src,"blob:http://localhost:8000/current");
+  assert.equal(ui.find(".cctv-photo-timestamp").textContent,"촬영 시각 2026-10-28 11:00:00 (KST)");
   assert.equal(image.hidden,false);
   assert.deepEqual(released,[1]);
   ui.viewer.close();assert.deepEqual(released,[1,2]);
@@ -548,10 +633,12 @@ test("촬영 회차 사진과 일반 공유 사진 모두 AI 다시 분석 버�
 test("예시 촬영 사진은 분석 그림 탭을 숨기고 강제 클릭으로도 실제 그림 조회를 요청하지 않는다",async t=>{
   const records=sharedPhotoRecords(),photo=records[0].photos[0];
   photo.dataset="simulation";photo.example=true;
+  photo.capturedTimestamp="2026-10-28T01:00:00Z";
   let analyses=0;t.mock.method(globalThis,"fetch",()=>assert.fail("예시 사진으로 실제 분석 그림을 요청하면 안 된다"));
   const ui=setup(t,{records,analysis:true,management:{onSave:async()=>({ok:true}),
     analyze:async()=>{analyses++;},resolvePhotoSource:async()=>({url:"blob:http://localhost:8000/example-capture"})}});
-  ui.open();await flushPhotoSource();
+  ui.open();await flushPhotoSource();ui.imageEvent("load");
+  assert.equal(ui.find(".cctv-photo-timestamp").textContent,"촬영 시각 미확인","예시 요청 시각을 실제 사진 촬영 시각으로 사용하지 않는다");
   assert.equal(ui.find(".photo-evidence-controls").hidden,true);
   assert.equal(ui.find(".photo-evidence-caption").hidden,true);
   for(const button of document.querySelectorAll("[data-evidence]")){
@@ -563,6 +650,9 @@ test("예시 촬영 사진은 분석 그림 탭을 숨기고 강제 클릭으로
   assert.equal(ui.find(".cctv-photo-image").src,"blob:http://localhost:8000/example-capture");
   const actual=structuredClone(records);actual[0].photos[0].example=false;
   ui.viewer.updateGroups(actual);await flushPhotoSource();
+  assert.equal(ui.find(".cctv-photo-timestamp").textContent,"촬영 시각 미확인","다른 원본이 표시되기 전에 시각을 붙이지 않는다");
+  ui.imageEvent("load");
+  assert.equal(ui.find(".cctv-photo-timestamp").textContent,"촬영 시각 2026-10-28 10:00:00 (KST)");
   assert.equal(ui.find(".photo-evidence-controls").hidden,false);
   assert.equal(analyses,0,"사진창은 직접 분석을 요청하지 않는다");
 });

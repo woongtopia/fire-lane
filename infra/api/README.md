@@ -167,13 +167,21 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 
 2026-10-29 분석 그림 조회(DECISIONS §382): 분석 결과에 SegFormer 기록을 저장하고 `GET /analysis-results/{id}/segmentation`으로 돌려준다. 차량 분석 e5f6a7b8c9d0과 시나리오 저장 f6a7b8c9d0e1을 합친 a7b8c9d0e1f2 다음에 7c2d91e4a6b8을 적용한다. 기존 시나리오 이력은 보존하며, 아직 배포하지 않은 분석 그림 이력의 중복 번호만 바꿨다. 위 단계 뒤에 기존 DB 백업·복원 확인 후 alembic upgrade head를 실행하고 API를 재빌드한다. 새 권한은 없다. 이전 결과에는 기록이 없어 404다.
 
-2026-10-29 도착지 촬영 요청(DECISIONS §383): `POST·GET·PUT /capture-requests`(09 §2.2)를 더한다. 7c2d91e4a6b8 다음 마이그레이션이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(bf8dfba43a6e)와 `tools/db_check_privileges.py`를 실행하고 API를 재빌드한다. CCTV 대장 검사는 사진 등록과 같은 `--photo-camera-catalog` 대장을 쓴다. 이 경로는 Compose 웹과 EC2 팀 화면으로 넘어가고 `tools/serve.py` 사진 API 중계로는 넘어가지 않는다.
+2026-10-29 도착지 촬영 요청(DECISIONS §383): `POST·GET·PUT /capture-requests`(09 §2.2)를 더한다. 7c2d91e4a6b8 다음 마이그레이션이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(bf8dfba43a6e)와 `tools/db_check_privileges.py`를 실행하고 API를 재빌드한다. CCTV 대장 검사는 사진 등록과 같은 `--photo-camera-catalog` 대장을 쓴다. 당시에는 Compose 웹과 EC2 팀 화면에서 호출했다. 신고별 판단 연결 후 로컬 `tools/serve.py`의 공용 API 중계도 촬영 회차 등록·조회·갱신을 전달한다.
 
 2026-10-30 PR #376의 dev 통합에서는 위 세 변경을 함께 유지한다. 현재 적용 순서는 차량 분석 `e5f6a7b8c9d0` + 시나리오 `f6a7b8c9d0e1` → 통합 `a7b8c9d0e1f2` → 분석 그림 `7c2d91e4a6b8` → 촬영 요청 `bf8dfba43a6e`다. `alembic upgrade head`는 각 DB의 적용 이력에서 빠진 단계만 실행한다. 이 문서의 이전 날짜별 단계 번호는 이력이며 PR #376 통합 시점의 최종 head는 `bf8dfba43a6e`였고, 아래 측정 근거·DaCUP 단계를 더한 현재 최종 head는 `b250c46c0794`다. 기존 파일·부모·적용 번호는 다시 쓰지 않는다.
 
 2026-10-30 측정 근거 조회(DECISIONS §395): 분석 결과에 폭 계산기 출력(ROI·측정선)을 함께 저장하고 `GET /analysis-results/{id}/measurement`로 돌려준다. bf8dfba43a6e 다음 마이그레이션 209d16c24e17이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(209d16c24e17)를 실행하고 API를 재빌드한다. 새 권한은 없다. 이전 결과에는 기록이 없어 404다. `/segmentation`·`/measurement` GET은 `tools/serve.py` 사진 API 중계도 허용한다.
 
 2026-10-30 SegFormer + DaCUP 설정(DECISIONS §396): 마이그레이션 b250c46c0794가 `cfg-segformer-dacup-corridor-v1` 설정 행과 `analysis_result.obstacle_mask`를 더한다. 이 설정 작업은 서버에 DaCUP 실행 자료가 있어야 한다. `FIRE_LANE_DACUP_RUNTIME`(DaCUP/·weights/ 폴더)과 `FIRE_LANE_DACUP_PYTHON`(그 Python)을 API 컨테이너에 주고, 필요한 패키지(현재 AI 이미지에 torchvision 없음)를 맞춘다. 자료가 없으면 이 설정 작업만 `dependency_unavailable`로 실패하고 기존 설정은 그대로 동작한다.
+
+### 신고별 관제 판단을 공용 서버에 연결할 때
+
+신고 링크·관제 판단 API의 로컬 migration은 `91d4e68c0a2f`다. `real`과 `simulation`에 신고·판단 이력을 만들고 기존 촬영 회차의 신고 ID는 비워 둔다. [PR #414](https://github.com/woongtopia/fire-lane/pull/414)의 도로 단위 판단과 별도 이력이다. #414와 함께 통합할 때는 공통 부모 `c361d57d1805`에서 갈라진 두 끝 `91d4e68c0a2f`와 `d2e3f4a5b6c7`을 Alembic merge revision으로 잇고 `alembic heads`가 하나인지 확인한다. 임시 PostgreSQL에서 두 끝을 각각 먼저 적용한 뒤 시험용 merge revision까지 올렸을 때 양쪽 테이블과 기존 도로 행이 보존됐다.
+
+#414의 시나리오 삭제는 원본 사진과 분석도 지운다. 통합 검수에는 삭제한 근거의 판단이 활성 상태로 남는 경우가 포함된다. 현재 신고가 근거를 사용 중이면 삭제 요청에 409를 주거나, 삭제와 동시에 해당 판단을 해제하는 방식을 통합 시 결정한다.
+
+EC2 자동 배포는 DB 구조 변경을 감지하면 `schema_changed_manual_backup_migration_required`로 멈춘다. 배포 담당자가 기존 DB를 백업·격리 복원 확인하고 통합 코드에서 `alembic upgrade head`와 `tools/db_check_privileges.py`를 실행한 뒤 같은 버전의 API와 웹을 반영한다. 검수할 때는 공용 GIS에서 기준 차량·출발·도착을 선택해 관제 판단을 저장하고, 다른 브라우저로 **신고 링크 복사** 주소를 열어 같은 판단·경로가 보이는지 확인한다. 두 번째 화면에서 판단을 철회하면 첫 번째 화면도 갱신된다. [신고 판단 API 계약](../../outputs/09_API명세서.md#6-사람의-검토)
 
 ## Catalog·경로 API의 DB 연결
 

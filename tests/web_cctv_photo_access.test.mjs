@@ -9,6 +9,21 @@ function fakeApi(){
   return {list:async()=>["photo"],listAll:async()=>["photo","other-photo"],save:async()=>({ok:true}),snapshot:()=>({roads:[],running:false}),
     subscribeAnalysis(fn){listener=fn;return()=>{};},emit:event=>listener(event),reset(){},destroy(){}};
 }
+test("가상 CCTV 조회는 simulation 공용 서버 인증에만 전달하며 로컬·real 자료를 읽지 않는다",async t=>{
+  for(const [mode,dataset,allowed] of [["local",null,false],["shared","real",false],["shared","simulation",true]]){
+    const calls=[],api={...fakeApi(),list:async(...args)=>{calls.push(args);return [];}};
+    const access=createCctvPhotoAccess({fetchImpl:async()=>Response.json({mode,dataset}),
+      createLocal:()=>api,createShared:()=>api});
+    t.after(()=>access.destroy());
+    const options={scenarioId:"scene",signal:new AbortController().signal};
+    const request=access.list("virtual-cctv-demo-1",options);
+    if(allowed){
+      assert.deepEqual(await request,[]);assert.deepEqual(calls,[["virtual-cctv-demo-1",options]]);
+    }else{
+      await assert.rejects(request,/공용 서버의 simulation/);assert.deepEqual(calls,[]);
+    }
+  }
+});
 test("로컬 개발 서버에서는 공통 DB API 없이 사진 저장·폭 조회·분석 알림을 연결한다",async t=>{
   const local=fakeApi(),events=[];let modeRequests=0;
   const access=createCctvPhotoAccess({fetchImpl:async()=>{modeRequests++;return Response.json({mode:"local"});},

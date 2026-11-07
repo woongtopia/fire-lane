@@ -1,7 +1,7 @@
 /* 기본 GIS의 선택 차량·사진 근거를 공유 폭 정책에 연결한다.
    AI/사람 판단의 변경 구독과 지도·경로 갱신은 호출자가 담당한다. */
 import { S } from "../state.js";
-import { onVehicleChange } from "./vehicle.js";
+import { onVehicleChange,registeredVehicleId } from "./vehicle.js";
 import { ANALYSIS_DEFAULTS } from "../api-client.js";
 import { CAUTION_MARGIN_M, WIDTH_DEDUCTION_M, STATUS_WEIGHT,
   demoPassLine, widthEdgePolicy, evaluateWidthOverview } from "../road-assessment/width-policy.js";
@@ -11,9 +11,8 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
   const controls = host ? document.createElement("section") : null;
   let vehicle = S.vehicle, destroyed = false;
   aiEnabled = Boolean(photoStore && aiEnabled);
-  // 시연의 서버 분석·촬영 차량은 유지한다. 지도 비교와 사람 판단만 기존 선택 차량을 따른다.
-  const analysisVehicleProfileId=()=>photoStore?.getVehicleSelection?.().id
-    ?? photoStore?.get("")?.statusVehicle?.id ?? ANALYSIS_DEFAULTS.vehicleProfileId;
+  // 보유차량은 기존 중형 기준으로 분석한다. 서버 목록에서 명시적으로 선택한 시험차량만 그 ID로 요청한다.
+  const analysisVehicleProfileId=()=>registeredVehicleId(vehicle) ?? ANALYSIS_DEFAULTS.vehicleProfileId;
   const width = () => demoPassLine(vehicle?.width) != null ? vehicle.width : null;
   const describe = () => ({width:width(),required:demoPassLine(width()),
     label:vehicle?.label || "차량 제원 미확인",widthBasis:vehicle?.widthBasis || null,
@@ -63,7 +62,12 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
   toggle?.addEventListener("change",changeAi);
   const unsubscribe = onVehicleChange(next => {
     if(destroyed) return;
+    const usedServerVehicle=vehicle?.widthSource==="catalog" || registeredVehicleId(vehicle);
     vehicle = next;
+    if(usedServerVehicle || registeredVehicleId(vehicle)){
+      // real에서는 선택 차량의 도로 버전·판단을 조회하고 simulation에서는 다음 촬영에도 같은 ID를 사용한다.
+      void photoStore?.setVehicleProfileId?.(analysisVehicleProfileId());
+    }
     syncReviewVehicle();
     renderVehicle();
     onChange();
@@ -73,7 +77,7 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
 
   return {
     captureVehicleProfileId:()=>aiEnabled ? analysisVehicleProfileId() : null,
-    options(){ return {edgePolicy:widthEdgePolicy(width(),policyOptions())}; },
+    options(review=manualReview){ return {edgePolicy:widthEdgePolicy(width(),{...policyOptions(),manualReview:review,forRouting:true})}; },
     describe,
     overview(features){
       syncReviewVehicle();
@@ -98,7 +102,7 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
             : current.source==="shared" ? `공통 API ${current.dataset==="simulation" ? "가상" : "현장"} 측정 폭 · 분석 기준 ${current.statusVehicle?.name || "차량 미확인"}. 선택 차량 전폭으로 다시 비교합니다. `
             : current.running ? "사진 AI 분석 중. " : "로컬 AI 분석 결과. "}` +
             `AI 사진 결과 ${photos}구간 · 사진 미확인${current.source==="shared" ? "" : " 제외"} ${unknown}구간. `
-            + (current.source==="shared" ? `${current.dataset==="simulation" ? "가상 사진은 이번 도착지 촬영 결과만 색으로 표시합니다. " : ""}`
+            + (current.source==="shared" ? `${current.dataset==="simulation" ? "경로는 도면 폭으로 먼저 안내합니다. 분석이 끝나면 갱신하고, 통행 불가가 확인되면 바로 우회합니다. " : ""}`
               + "서버 관측이 없는 도로는 도면 폭을 사용합니다. 차량 제원이 없으면 비교를 보류합니다." : "사진 없는 도로는 도면 폭을 사용합니다.");
     },
     destroy(){

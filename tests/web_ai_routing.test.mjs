@@ -12,6 +12,7 @@ const {widthEdgePolicy,evaluateWidthOverview} = await import("../web/js/road-ass
 const {demoPassLine} = await import("../web/js/road-assessment/width-policy.js");
 const {createRoadWidths,photoWidthObservations} = await import("../web/js/demo/road-widths.js");
 const {createSharedPhotoWidths} = await import("../web/js/demo/shared-photo-widths.js");
+const {createCaptureResults} = await import("../web/js/ui/capture-results.js");
 const {ANALYSIS_DEFAULTS} = await import("../web/js/api-client.js");
 const routing = await import("../web/js/ui/route.js");
 const vehicleWidth = 2.5, required = demoPassLine(vehicleWidth);
@@ -399,6 +400,78 @@ test("#401 공통 서버 미관측 도로도 좁은 도면 구간을 우회하�
   assert.deepEqual(evaluate().features.map(feature=>feature.properties.seg_uid),["detour"],
     "새 사진 실패를 기존 AI 성공이나 도면으로 덮지 않는다");
   assert.deepEqual(features,before,"시험 중 원본 GIS 폭·색을 수정하지 않는다");
+});
+
+test("#416 같은 신고에서 다른 방향의 초록과 다음 촬영 회차가 막힌 직행로를 다시 열지 않는다",async t=>{
+  const {costs,from,to}=graphFixture();
+  S.map=simpleMap().map;routing.initRoute(costs);
+  const profile={id:ANALYSIS_DEFAULTS.vehicleProfileId,name:"합성 중형차",input_width_m:vehicleWidth};
+  const config={vehicleProfileId:profile.id,configId:ANALYSIS_DEFAULTS.configId};
+  const capturedAt="2026-11-06T01:00:00Z";
+  const measurements=[
+    {direction:"east",color:"red",raw:2.3,free:2.0,publication:"history_only"},
+    {direction:"west",color:"green",raw:4.3,free:4.0,publication:"published"},
+  ];
+  const items=[],responses=new Map();
+  for(const {direction,color,raw,free,publication} of measurements){
+    const item={road_segment_id:"direct",direction_id:direction,camera_id:"junction",scene_version:"scene-1",
+      captured_at:capturedAt,client_run_id:`run-${direction}`,photo_id:`photo-${direction}`,
+      analysis_status:"succeeded",analysis_photo_id:`photo-${direction}`,job_id:`job-${direction}`,analysis_result_id:`result-${direction}`};
+    items.push(item);
+    responses.set(`/photos/${item.photo_id}`,{...item,scenario_id:"scenario-1",source_kind:"simulation",version:1});
+    responses.set(`/analysis-jobs/${item.job_id}`,{job_id:item.job_id,photo_id:item.photo_id,
+      status:"succeeded",client_run_id:item.client_run_id,result:{analysis_result_id:item.analysis_result_id,status:"succeeded",
+        road_segment_id:"direct",vehicle_profile_id:profile.id,config_id:config.configId,raw_free_width_m:raw,
+        free_width_m:free,vehicle_width_m:vehicleWidth,vehicle_width_state:"confirmed",margin_m:free-vehicleWidth,
+        passage_deduction_m:0.3,passage_deduction_state:"applied",color,publication_status:publication,
+        publication_reason_code:publication==="history_only" ? "superseded_input" : null,
+        road_status_version:publication==="published" ? 2 : null}});
+  }
+  responses.set("/catalog",{dataset_id:"simulation",vehicle_profiles:[profile]});
+  responses.set("/roads/status",{items:[{road_segment_id:"direct",vehicle_profile_id:profile.id,version:2,
+    observation_state:"current",analysis_result_id:"result-west",ai_color:"green",raw_free_width_m:4.3,free_width_m:4}],next_cursor:null});
+  const request=async path=>{
+    assert.ok(responses.has(path),path);
+    return responses.get(path);
+  };
+  const store=createSharedPhotoWidths({base:{...photoStore(),start:async()=>{},stop(){}},request,schedule:()=>1,cancel(){}});
+  t.after(()=>store.stop());await store.start();
+  const captures=createCaptureResults({roadWidths:store,request,photos:{setCaptureScope(){},replaceCapturePhotos:()=>true}});
+  const policy=widthEdgePolicy(vehicleWidth,{photoStore:store,vehicleProfileId:profile.id,sharedWidthComparison:true,forRouting:true});
+  const routeIds=()=>routing.computeRouteChoices(from,to,{edgePolicy:policy}).safe.features.map(f=>f.properties.seg_uid);
+  const direct=()=>policy(S.DATA.segRaw[0].properties,{meters:100});
+  const contextId="dispatch-1";
+  captures.begin({contextId,config});
+  const round={context_id:contextId,capture_request_id:"round-1",vehicle_profile_id:profile.id,
+    config_id:config.configId,scenario_id:"scenario-1",status:"completed",version:3,items};
+  await captures.apply(round,{contextId});
+  assert.equal(direct().denied,true,"서버의 마지막 게시색은 초록이어도 동쪽 사진은 통행 불가다");
+  assert.deepEqual(routeIds(),["detour"]);
+  captures.beginRound(null);
+  captures.beginRound("round-2");
+  await captures.apply({...round,capture_request_id:"round-2",status:"pending",version:1,items:[]},{contextId});
+  assert.equal(direct().denied,true,"같은 신고에서 앞선 회차의 차단은 새 회차에도 남는다");
+  assert.deepEqual(routeIds(),["detour"]);
+  captures.begin({contextId:"dispatch-2",config});
+  await store.refreshShared({once:true});
+  assert.deepEqual(routeIds(),["direct"],"다른 신고는 이전 회차 판정을 물려받지 않는다");
+
+  // 도면에서 좁은 직행로를 배제한 신고. 서쪽 사진은 충분한 폭을 확인하고, 다른 도로는 아직 분석 중이다.
+  const newContext="dispatch-3";
+  S.DATA.segRaw[0].properties.width_min_m=2.6;
+  routing.initRoute(costs);
+  captures.begin({contextId:newContext,config});
+  await store.refreshShared({once:true});
+  assert.deepEqual(routeIds(),["detour"]);
+  const openRoad=items.find(item=>item.direction_id==="west");
+  const waiting={...openRoad,camera_id:"other-camera",road_segment_id:"detour",client_run_id:"other-run",
+    photo_id:null,job_id:null,analysis_photo_id:null,analysis_result_id:null,analysis_status:"pending"};
+  await captures.apply({...round,context_id:newContext,capture_request_id:"round-3",status:"running",
+    version:2,items:[openRoad,waiting]},{contextId:newContext});
+  assert.deepEqual(routeIds(),["detour"],"다른 방향을 분석 중이면 초록 하나가 먼저 도착해도 도면 안내를 유지한다");
+  await captures.apply({...round,context_id:newContext,capture_request_id:"round-3",status:"partial",
+    version:3,items:[openRoad,{...waiting,analysis_status:"failed",reason_message:"촬영 실패"}]},{contextId:newContext});
+  assert.deepEqual(routeIds(),["direct"],"회차가 끝나면 실제 촬영 폭과 실패 상태를 적용해 새 경로를 안내한다");
 });
 
 test("AI 연결 실패로 차량 경로를 산출하지 못해도 거리 기준 경로는 남는다",()=>{

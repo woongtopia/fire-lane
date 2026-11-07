@@ -39,6 +39,7 @@ class DestinationIn(RequestModel):
 
 class CreateCaptureRequestIn(RequestModel):
     context_id: UuidId
+    incident_id: UuidId | None = None
     executor_tab_id: Text
     scenario_id: Text
     destination: DestinationIn
@@ -139,7 +140,7 @@ def create_capture_request(request: Request, body: CreateCaptureRequestIn) -> JS
         result = capture_requests.create(tx, values)
         return StoredResponse(201, result, resource_id=result["capture_request_id"])
 
-    result = execute_idempotent(request, payload=body.model_dump(mode="json"), action=save)
+    result = execute_idempotent(request, payload=body.model_dump(mode="json", exclude_none=True), action=save)
     return JSONResponse(result.body, status_code=result.status_code)
 
 
@@ -179,6 +180,10 @@ def update_capture_request(request: Request, capture_request_id: str,
 
     def save(tx: ScopedTransaction) -> StoredResponse:
         result = capture_requests.update(tx, capture_request_id, change)
+        if result.get("incident_id") and result["status"] in {"completed", "partial"}:
+            from firelane_api.incident_judgments import recheck_completed_round
+
+            recheck_completed_round(tx, request, result)
         return StoredResponse(200, result, resource_id=capture_request_id)
 
     result = execute_idempotent(request, payload=body.model_dump(mode="json"), action=save)

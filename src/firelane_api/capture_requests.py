@@ -36,7 +36,7 @@ LIMIT_MAX = 100
 _COLUMNS = ("id", "context_id", "executor_tab_id", "scenario_id", "destination_lon",
             "destination_lat", "radius_m", "camera_ids", "vehicle_profile_id", "config_id",
             "requested_by", "status", "version", "items", "claimed_by", "claimed_at",
-            "created_at", "updated_at", "expires_at")
+            "created_at", "updated_at", "expires_at", "incident_id")
 
 
 _ROUND_ID = re.compile(r"capture-request-[0-9a-f]{32}")
@@ -70,6 +70,7 @@ def public(row: dict[str, Any], now: datetime) -> dict[str, Any]:
     """GET·PUT의 전체 회차 자원. 요청자·수령 주체는 내보내지 않는다."""
     return {
         "capture_request_id": row["id"], "context_id": row["context_id"],
+        **({"incident_id": row["incident_id"]} if row.get("incident_id") else {}),
         "status": _effective_status(row, now), "version": row["version"],
         "status_path": f"/api/v1/capture-requests/{row['id']}",
         "executor_tab_id": row["executor_tab_id"], "scenario_id": row["scenario_id"],
@@ -101,16 +102,27 @@ def create(tx: ScopedTransaction, values: dict[str, Any]) -> dict[str, Any]:
                         (values["config_id"],)).fetchone()
     if vehicle is None or config is None or values["config_id"] not in ACTIVE_CONFIG_IDS:
         raise ApiError("invalid_input", "catalog에 등록된 차량과 분석 설정을 선택해 주세요.")
+    incident_id = values.get("incident_id")
+    if incident_id:
+        incident = tx.execute(sql.SQL("SELECT definition FROM {} WHERE id = %s").format(
+            tx.table("incident")), (incident_id,)).fetchone()
+        if incident is None:
+            raise ApiError("not_found", "촬영할 출동 신고를 찾을 수 없습니다.")
+        definition = incident[0]
+        if (definition["vehicle_profile_id"] != values["vehicle_profile_id"]
+                or definition["scenario_id"] != values["scenario_id"]
+                or definition["destination"] != [values["destination"]["lon"], values["destination"]["lat"]]):
+            raise ApiError("invalid_input", "촬영 대상의 신고·차량·시나리오·도착지가 일치해야 합니다.")
     request_id = f"capture-request-{uuid.uuid4().hex}"
     tx.execute(sql.SQL("""INSERT INTO {} (id, context_id, executor_tab_id, scenario_id,
         destination_lon, destination_lat, radius_m, camera_ids, vehicle_profile_id, config_id,
-        requested_by, status, version, items, created_at, updated_at, expires_at)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', 1, '[]', %s, %s, %s)""").format(
+        requested_by, status, version, items, created_at, updated_at, expires_at, incident_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', 1, '[]', %s, %s, %s, %s)""").format(
         tx.table("capture_request")),
         (request_id, values["context_id"], values["executor_tab_id"], values["scenario_id"],
          values["destination"]["lon"], values["destination"]["lat"], values["radius_m"],
          Jsonb(values["camera_ids"]), values["vehicle_profile_id"], values["config_id"],
-         tx.context.actor_id, now, now, now + timedelta(seconds=PENDING_TIMEOUT_SECONDS)))
+         tx.context.actor_id, now, now, now + timedelta(seconds=PENDING_TIMEOUT_SECONDS), incident_id))
     return {"capture_request_id": request_id, "context_id": values["context_id"],
             "status": "pending", "version": 1, "status_path": f"/api/v1/capture-requests/{request_id}"}
 

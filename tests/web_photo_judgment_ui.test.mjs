@@ -16,7 +16,7 @@ function deferred(){
   return {promise,resolve,reject};
 }
 
-function setup(t,{withReview=true,management=null,analysis=false,dataset}={}){
+function setup(t,{withReview=true,management=null,analysis=false,dataset,photos=groups}={}){
   const dom = new JSDOM("<!doctype html><body></body>",{url:"https://example.test/demo.html"});
   const previousDocument = globalThis.document;
   globalThis.document = dom.window.document;
@@ -35,7 +35,7 @@ function setup(t,{withReview=true,management=null,analysis=false,dataset}={}){
     revoke(photo,target){revocations.push({photo,road:target});state.record=null;emit();return {ok:true};},
     subscribe(listener){listeners.add(listener);return () => listeners.delete(listener);},
   };
-  const records=dataset ? groups.map(group=>({...group,photos:group.photos.map(photo=>({...photo,dataset}))})) : groups;
+  const records=dataset ? photos.map(group=>({...group,photos:group.photos.map(photo=>({...photo,dataset}))})) : photos;
   const viewer = createCctvPhotoViewer({groups:records,getPhotoRoad:()=>road,review:withReview ? review : null,management,analysis});
   viewer.open(point);
   const find = selector => document.querySelector(selector);
@@ -65,6 +65,27 @@ test("판단 adapter가 없는 사진창에는 판단 UI를 추가하지 않는�
   for(const name of ["review","review-toggle","review-panel","review-controls","review-reset","review-summary"])
     assert.equal(ui.find(`.cctv-photo-${name}`),null);
   assert.equal(ui.find(".cctv-photo-navigation select").options.length,2);
+});
+
+test("서버 재검토가 확정된 도로의 해당 CCTV 방향만 빨강 알림과 새 AI 통행값을 보인다",t=>{
+  const photos=groups.map(group=>({...group,photos:group.photos.map((photo,i)=>({...photo,photoId:`p${i}`,version:1,
+    captureItem:{camera_id:group.siteId,direction_id:i===0 ? "north" : "south"}}))}));
+  const ui=setup(t,{dataset:"simulation",photos});
+  const dialog=ui.find(".cctv-photo-dialog");
+  const row={camera_id:"test-site",direction_id:"south",road_segment_id:"road-a",review_analysis_result_id:"result-c",
+    review_photo_id:"p0",review_photo_version:1,
+    review_ai_color:"red",review_free_width_m:0};
+  let rows=[];
+  ui.review.pendingRechecks=()=>rows;
+  ui.emit();assert.equal(dialog.classList.contains("is-shared-recheck"),false,"첫 변화만으로는 알리지 않는다");
+  rows=[row];ui.emit();assert.equal(dialog.classList.contains("is-shared-recheck"),false,"같은 도로·카메라의 북쪽 사진은 해당 방향이 아니다");
+  row.direction_id="north";ui.emit();
+  assert.equal(dialog.classList.contains("is-shared-recheck"),true);
+  assert.match(ui.summary(),/새 AI 판정 · 통행 불가 · 차감 후 통행폭 0\.00 m/);
+  row.review_free_width_m=null;row.review_ai_color="yellow";ui.emit();
+  assert.match(ui.summary(),/애매 · 차감 후 통행폭 미확인/);
+  row.review_photo_id="an-earlier-photo";ui.emit();assert.match(ui.summary(),/새 AI 판정 · 미확인/,"다른 사진에 C의 색을 표시하지 않는다");
+  rows=[];ui.emit();assert.equal(dialog.classList.contains("is-shared-recheck"),false);assert.doesNotMatch(ui.summary(),/새 AI 판정/);
 });
 
 test("분석 보기 실패는 같은 원본으로 돌아가며 즉시 판단을 함께 유지한다",async t => {
@@ -325,6 +346,9 @@ test("사진 로드 성공·도로 연결·판단 근거 준비를 모두 확인
   };
   await cannotSave();
   ui.imageEvent("error");await cannotSave();
+  ui.imageEvent("load");await cannotSave(); // 실패해서 src가 제거된 이미지의 늦은 이벤트
+  ui.viewer.updateGroups(groups); // 목록 재조회로 같은 사진의 원본을 다시 요청한다.
+  assert.equal(ui.find(".cctv-photo-image").src,"https://example.test/north.jpg");
   ui.imageEvent("load");assert.equal(disabled(),false);
   ui.setRoad({status:"unavailable"});await cannotSave();
   ui.setRoad({status:"ready",roadId:"road-a"});

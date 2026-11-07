@@ -173,7 +173,12 @@ test("같은 중형 API 측정으로 보유 차종을 바꾸면 지도색·실�
   const scope={contextId:"synthetic-context",requestId:"synthetic-capture",dataset:"simulation",
     vehicleProfileId:profile.id,configId:ANALYSIS_DEFAULTS.configId};
   assert.equal(photos.setCaptureScope(scope),true);
-  assert.equal(photos.setCaptureEvidence({...scope,version:1,entries:statuses.map(status=>{
+  photos.setCaptureEvidence({...scope,version:1,status:"running",entries:[{item:{
+    road_segment_id:"road",camera_id:"camera-road",direction_id:"east",analysis_status:"pending"}}]});
+  assert.equal(ui.current().demo_effective_verdict,"unknown","지도에는 촬영 중인 도로를 분석 완료로 칠하지 않는다");
+  assert.deepEqual(ui.routes.safe.features.map(f=>f.properties.seg_uid),["road"],
+    "처음 사진을 기다린다는 이유만으로 도면에서 선택한 직행로가 우회로로 바뀌지 않는다");
+  assert.equal(photos.setCaptureEvidence({...scope,version:2,status:"completed",entries:statuses.map(status=>{
     const roadId=status.road_segment_id,photoId=`photo-${roadId}`,jobId=`job-${roadId}`,cameraId=`camera-${roadId}`;
     return {verified:true,
       item:{camera_id:cameraId,road_segment_id:roadId,analysis_status:"succeeded",
@@ -232,6 +237,74 @@ test("실제 근거에 묶인 사람 허용·불가·철회·만료가 지도색
   assert.equal(ui.save("passable").ok,true);await flush();assert.equal(ui.routes.fast.ok,true);
   ui.time.advance(4001);await flush();assert.equal(ui.routes.fast.ok,false);
   assert.equal(ui.current().demo_manual_decision,null);assert.deepEqual(ui.original,before);assert.deepEqual(ui.camera,[]);
+});
+
+test("재확인 대기의 과거 가능 판단은 이전 안내선의 비용만 복원하고 지도와 현재 판단은 빨강을 유지한다",async t=>{
+  const ui=await setup(t,{width:1.9,detour:true});
+  const row={road_segment_id:"road",judgment_id:"review-1",decision:"passable"};
+  const {edgePolicy,previousGuidancePolicy}=ui.assessment.options([row]);
+  const context={meters:100}, current=edgePolicy(ui.original.properties,context);
+  const guidance=previousGuidancePolicy(ui.original.properties,context);
+  assert.equal(current.denied,true);assert.equal(guidance.denied,false);
+  assert.equal(guidance.cost,100);assert.equal(guidance.properties.demo_guidance_judgment_id,"review-1");
+  assert.equal(guidance.properties.demo_manual_decision,null);
+  assert.equal(ui.current().demo_effective_verdict,"blocked");assert.equal(ui.review.get("road"),null);
+  const restored=computeRouteChoices({c:point(0),roadC:point(0)},{c:point(100),roadC:point(100)},
+    {edgePolicy:previousGuidancePolicy,reviewedRoad:{roadId:"road",judgmentId:"review-1"},holdGuidance:true});
+  assert.equal(restored.reviewStatus,"awaiting");
+  assert.deepEqual(restored.safe.features.map(f=>f.properties.seg_uid),["road"]);
+});
+
+test("분할 도로의 이전 안내는 계산기가 확인한 부모 도로의 판단만 상속한다",async t=>{
+  const ui=await setup(t,{width:1.9});
+  const {previousGuidancePolicy}=ui.assessment.options([{road_segment_id:"road",judgment_id:"review-1",decision:"passable"}]);
+  const split={...ui.original.properties,seg_uid:"split",parent_seg_uid:"road",width_min_m:2};
+  assert.equal(previousGuidancePolicy(split,{meters:50}).denied,true);
+  const guidance=previousGuidancePolicy(split,{meters:50,evidenceRoadId:"road"});
+  assert.equal(guidance.denied,false);
+  assert.equal(guidance.properties.demo_guidance_judgment_id,"review-1");
+});
+
+test("가상 CCTV 사진이 연결한 시나리오 도로의 새 분석을 읽으면 지도색과 실제 안전 경로가 함께 전환된다",async t=>{
+  const profile={id:ANALYSIS_DEFAULTS.vehicleProfileId,name:"시험 중형",input_width_m:2.5};
+  let color="red",scopedReads=0;
+  const sensor={camera_id:"virtual-cctv-sample-1",scenario_id:"scenario-test",road_segment_id:null};
+  const store=createSharedPhotoWidths({base:{get:()=>({connection:"idle",road:null}),subscribe:()=>()=>{},stop(){}},
+    session:()=>({token:"synthetic",dataset:"simulation"}),serverSession:false,schedule:()=>1,cancel(){},
+    request:async(path,{query})=>{
+      if(path==="/catalog")return {dataset_id:"simulation",vehicle_profiles:[profile]};
+      if(path==="/photos")return {items:[{source_kind:"simulation",scenario_id:sensor.scenario_id,camera_id:sensor.camera_id,
+        road_segment_id:"road",photo_id:"virtual-road-photo",version:1,storage_status:"available"}],next_cursor:null};
+      if(!query.scenario_id)return {items:[],next_cursor:null};
+      assert.equal(query.scenario_id,sensor.scenario_id);assert.deepEqual(query.road_segment_id,["road"]);
+      scopedReads++;
+      const free=color==="red" ? 1.9 : 3.4;
+      return {items:[{road_segment_id:"road",vehicle_profile_id:profile.id,version:scopedReads,observation_state:"current",
+        analysis_result_id:"result-"+scopedReads,ai_color:color,raw_free_width_m:free+0.3,free_width_m:free}],next_cursor:null};
+    }});
+  t.after(()=>store.stop());await store.start();
+  const ui=await setup(t,{photoStore:store,detour:true});
+  const ids=()=>ui.routes.safe.features.map(f=>f.properties.seg_uid);
+  assert.deepEqual(ids(),["road"]);
+  const scope={scenarioId:sensor.scenario_id,cameras:[sensor]};
+  await store.setVirtualCameraScope(scope);
+  assert.equal(ui.current().demo_verdict,"blocked");assert.deepEqual(ids(),["detour"]);
+  color="green";await store.setVirtualCameraScope(scope);
+  assert.equal(ui.current().demo_verdict,"clear");assert.deepEqual(ids(),["road"]);
+  assert.equal(scopedReads,2);
+});
+
+test("이전 불가 판단을 다시 묻는 동안 현재 AI가 노랑인 도로를 새로 안내하지 않는다",async t=>{
+  const ui=await setup(t,{width:3.05,detour:true});
+  const {edgePolicy,previousGuidancePolicy}=ui.assessment.options([{road_segment_id:"road",judgment_id:"review-no",decision:"impassable"}]);
+  const context={meters:100};
+  assert.equal(edgePolicy(ui.original.properties,context).denied,false);
+  assert.equal(previousGuidancePolicy(ui.original.properties,context).denied,true);
+  const held=computeRouteChoices({c:point(0),roadC:point(0)},{c:point(100),roadC:point(100)},
+    {edgePolicy:previousGuidancePolicy,holdGuidance:true});
+  assert.equal(held.reviewStatus,"awaiting");
+  assert.deepEqual(held.safe.features.map(f=>f.properties.seg_uid),["detour"]);
+  assert.equal(ui.current().demo_effective_verdict,"needs_cv");
 });
 
 test("열린 도로 설명은 AI·차종 최신값으로 갱신하고 지도 제거 후에는 구독과 재계산을 멈춘다",async t=>{

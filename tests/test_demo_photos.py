@@ -1,5 +1,6 @@
 """공개용 데모 사진의 배포 파일·위치 연결·숨은 원본 메타데이터를 확인한다."""
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -25,6 +26,7 @@ def test_public_photo_assets_and_locations():
             asset = (WEB / photo["url"]).resolve()
             assert asset.parent == (WEB / "assets/demo/cctv").resolve()
             assert asset.is_file(), asset.name
+            assert photo["viewBearingSha256"] == hashlib.sha256(asset.read_bytes()).hexdigest()
             assets.append(asset)
             lon, lat = photo["captureCoordinates"]
             assert 126.9 < lon < 127 and 35.1 < lat < 35.2

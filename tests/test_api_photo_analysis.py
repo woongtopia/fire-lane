@@ -474,8 +474,18 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
         assert road.status_code == 200, road.text
         [state] = road.json()["items"]
         assert state["road_segment_id"] == ROAD_ID
+        photo_path = f"/api/v1/photos/{photo_id}"
+        assert "published_analysis" not in api.get(photo_path, headers=headers).json()
+        params = {"vehicle_profile_id": VEHICLE_ID}
+        with_source = api.get(photo_path, params=params, headers=headers)
+        assert with_source.status_code == 200, with_source.text
+        proof = with_source.json()["published_analysis"]
+        assert api.get(photo_path, params={"vehicle_profile_id": "other-truck"}, headers=headers
+                       ).json()["published_analysis"] is None
         if expected_status == "succeeded":
             result = body["result"]
+            assert proof == {"analysis_result_id": result["analysis_result_id"], "photo_id": photo_id,
+                             "photo_version": 1, "road_segment_id": ROAD_ID, "vehicle_profile_id": VEHICLE_ID}
             assert result["publication_status"] == "published"
             assert result["raw_free_width_m"] == 3.1
             assert (result["free_width_m"], result["margin_m"], result["color"]) == (
@@ -485,6 +495,7 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
             assert (state["observation_state"], state["ai_color"],
                     state["effective_passability"]) == ("current", expected_color, "passable")
         else:
+            assert proof is None
             assert body["reason_code"] == "width_unavailable"
             assert body["reason_message"] == body["result"]["reason_message"] == estimate.reason
             with psycopg.connect(pg.readonly_dsn) as connection:
@@ -505,6 +516,13 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
         other = "real" if schema == "simulation" else "simulation"
         hidden = api.get(result_path, headers={**headers, "X-Dataset-Id": other})
         assert (hidden.status_code, hidden.json()["error"]["code"]) == (404, "not_found")
+
+        # 같은 파일로 설명만 수정해도 이전 버전에 게시한 결과를 새 버전 근거로 쓸 수 없다.
+        if source_kind == "field_photo" and expected_status == "succeeded":
+            changed = api.put(photo_path, headers={**headers, "Idempotency-Key": "edit-photo-label"},
+                              data={"metadata": json.dumps({**info, "expected_version": 1, "label": "revised"})})
+            assert changed.status_code == 200, changed.text
+            assert api.get(photo_path, params=params, headers=headers).json()["published_analysis"] is None
 
     assert actual_analyzer_inputs == [(image_bytes(), 6.2, None)]
     assert len(stored.objects) == (2 if source_kind == "simulation" else 1)  # PNG and separate manifest; no result object fabricated

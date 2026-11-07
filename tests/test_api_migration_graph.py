@@ -31,6 +31,7 @@ CAPTURE = "bf8dfba43a6e"
 MEASUREMENT = "209d16c24e17"
 DACUP = "b250c46c0794"
 B2 = "c361d57d1805"
+INCIDENT = "91d4e68c0a2f"
 PREVIEW = {"schema": "firelane.segmentation-preview.v1", "synthetic": "saved-preview"}
 BRANCH_TABLES = {ANALYSIS: "analysis_job_vehicle", SCENARIO: "scenario"}
 SNAPSHOT_TABLES = {
@@ -49,7 +50,7 @@ def test_migration_history_has_one_head_without_rewriting_published_branches():
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         history = scripts()
-        assert history.get_heads() == [B2]
+        assert history.get_heads() == [INCIDENT]
         revisions = list(history.walk_revisions())
     assert len({item.revision for item in revisions}) == len(revisions)
     assert set(history.get_revision(MERGE).down_revision) == {ANALYSIS, SCENARIO}
@@ -60,13 +61,14 @@ def test_migration_history_has_one_head_without_rewriting_published_branches():
     assert history.get_revision(MEASUREMENT).down_revision == CAPTURE
     assert history.get_revision(DACUP).down_revision == MEASUREMENT
     assert history.get_revision(B2).down_revision == DACUP
+    assert history.get_revision(INCIDENT).down_revision == B2
 
 
 @pytest.mark.parametrize("current", [ANALYSIS, SCENARIO, MERGE])
 def test_upgrade_plan_reaches_capture_after_segmentation_and_merge(current):
     history = scripts()
     planned = [step.revision.revision for step in history._upgrade_revs("head", (current,))]
-    assert planned[-5:] == [SEGMENTATION, CAPTURE, MEASUREMENT, DACUP, B2]
+    assert planned[-6:] == [SEGMENTATION, CAPTURE, MEASUREMENT, DACUP, B2, INCIDENT]
     if current != MERGE:
         assert planned.index(MERGE) < planned.index(SEGMENTATION)
 
@@ -187,7 +189,7 @@ def snapshot(engine, branches):
 def assert_permissions_and_constraints(engine):
     with engine.connect() as connection:
         for schema in ("real", "simulation"):
-            for table in BRANCH_TABLES.values():
+            for table in (*BRANCH_TABLES.values(), "incident", "incident_judgment"):
                 for role, expected in ((API_ROLE, (True, True, False, False)),
                                        (READONLY_ROLE, (True, False, False, False))):
                     privileges = tuple(connection.execute(sa.text(
@@ -224,7 +226,7 @@ def test_upgrade_to_one_head_preserves_both_branches_and_runtime_permissions(mig
     with engine.connect() as connection:
         assert connection.exec_driver_sql(
             "SELECT version_num FROM firelane_meta.alembic_version"
-        ).scalars().all() == [B2]
+        ).scalars().all() == [INCIDENT]
         for schema in ("real", "simulation"):
             assert sa.inspect(connection).has_table("capture_request", schema=schema)
             configs = dict(connection.exec_driver_sql(

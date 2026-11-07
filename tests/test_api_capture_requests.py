@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import sqlite3
 import uuid
@@ -9,9 +10,11 @@ from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
+import numpy as np
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from psycopg import sql
 from pydantic import ValidationError
 
@@ -137,7 +140,7 @@ def headers(token=GIS, *, dataset="simulation", key=None):
     return values
 
 
-def api(pg, *, public_demo=False):
+def api(pg, *, public_demo=False, measured_width=3.1):
     """두 팀 차량·도로 하나·CCTV 둘의 합성 simulation과 사진·분석(가짜 AI)까지 연결한 앱."""
     with psycopg.connect(pg.admin_dsn) as admin:
         admin.execute("INSERT INTO simulation.road_node (id) VALUES ('cap-a'), ('cap-b')")
@@ -164,7 +167,7 @@ def api(pg, *, public_demo=False):
     storage = ObjectStorage(store=MemoryObjectStore(), connection_factory=factory,
                             max_bytes={"photo": 64 * 1024, "manifest": 64 * 1024},
                             privacy_verifier=lambda *_args: True)
-    analyze = lambda *_args, **_kwargs: WidthEstimate("estimated", 3.1, 0.5, "synthetic", PREVIEW)  # noqa: E731
+    analyze = lambda *_args, **_kwargs: WidthEstimate("estimated", measured_width, 0.5, "synthetic", PREVIEW)  # noqa: E731
     return TestClient(create_app(
         token_registry=registry,
         public_demo=public_demo,
@@ -216,10 +219,10 @@ def report(version, items, status="running"):
     return {"expected_version": version, "executor_tab_id": TAB, "status": status, "items": items}
 
 
-def register_photo(client, **values):
+def register_photo(client, *, content=None, **values):
     response = client.post("/api/v1/photos", headers=headers(SCENE3D, key=f"photo-{uuid.uuid4().hex}"),
                            data={"metadata": json.dumps(metadata() | values)},
-                           files={"file": ("capture.png", image_bytes(), "image/png"),
+                           files={"file": ("capture.png", image_bytes() if content is None else content, "image/png"),
                                   "experiment_manifest": ("m.json", b'{"basis":"auto"}', "application/json")})
     assert response.status_code == 201, response.text
     return response.json()
@@ -243,6 +246,120 @@ def photographed(photo, direction="north", **values):
 def analysed(photo, job, direction="north"):
     return photographed(photo, direction, analysis_status="succeeded", analysis_photo_id=photo["photo_id"],
                         job_id=job["job_id"], analysis_result_id=job["result"]["analysis_result_id"])
+
+
+@pytest.mark.parametrize(("width", "kind", "final"), [
+    (2.2, "persistent", "needs_review"), (3.0, "persistent", "needs_review"),
+    (4.2, "persistent", "active"), (2.2, "returned", "active"), (2.2, "unchanged", "active"),
+    (2.2, "interrupted", "active"),
+    (2.2, "reused-current", "needs_review"), (2.2, "reused-wrong-source", "active"),
+    (2.2, "storage-unavailable", "active"),
+])
+def test_incident_rechecks_only_after_consecutive_persistent_change(pg, monkeypatch, width, kind, final):
+    """실제 HTTP·PostgreSQL·사진 비교와 합성 폭 측정. 클라이언트의 재검토 요청 없이 조회에 반영된다."""
+    incident_id = str(uuid.uuid4())
+    path = f"/api/v1/incidents/{incident_id}"
+    scope = create_body(context_id=incident_id, incident_id=incident_id)
+    definition = {"origin": [126.925, 35.149], "destination": [DESTINATION["lon"], DESTINATION["lat"]],
+                  "vehicle_profile_id": VEHICLE_ID, "scenario_id": scope["scenario_id"]}
+    pixels = np.random.default_rng(31).integers(60, 175, (84, 156, 3), dtype=np.uint8)
+    def png(frame):
+        output = io.BytesIO()
+        Image.fromarray(frame).save(output, "PNG")
+        return output.getvalue()
+    original = png(pixels)
+    if kind != "unchanged":
+        pixels[27:48, 40:80] = [38, 45, 63]
+    changed = png(pixels)
+    pixels[5, 5, 0] ^= 1
+    last = original if kind == "returned" else png(pixels)
+
+    with api(pg, public_demo=True, measured_width=width) as client:
+        if kind == "storage-unavailable":
+            from firelane_api.errors import ApiError
+
+            def missing_storage(_request):
+                raise ApiError("dependency_unavailable", "시험용 저장소 미연결")
+            monkeypatch.setattr("firelane_api.photo_frame_comparison.get_object_storage", missing_storage)
+        if kind.startswith("reused-"):
+            from tests.test_api_incidents import synthetic_width
+
+            analyzer = client.app.state.photo_analysis_service
+            monkeypatch.setattr(analyzer, "_analyzer", lambda data,*_,**__:synthetic_width(data, width))
+            monkeypatch.setattr(analyzer, "_comparer", lambda *_: {"action":"measure", "code":"changed"})
+        def snapshot():
+            return client.get(path, headers=headers(VIEWER)).json()
+        def capture(frame, reuse=None):
+            request = create(client, key=str(uuid.uuid4()), **scope)
+            assert request.status_code == 201, request.text
+            rid = request.json()["capture_request_id"]
+            run = str(uuid.uuid4())
+            target = item(client_run_id=run)
+            assert put(client, rid, report(1, [target])).status_code == 200
+            photo = register_photo(client, content=frame, scenario_id=scope["scenario_id"],
+                                   captured_at=datetime.now(UTC).isoformat())
+            if reuse is None:
+                job = analyze(client, photo["photo_id"], run)
+                done = {**analysed(photo, job), "client_run_id": run}
+            else:
+                source, job = reuse
+                done = photographed(photo, client_run_id=run, analysis_status="reused", analysis_photo_id=source["photo_id"],
+                                    job_id=job["job_id"], analysis_result_id=job["result"]["analysis_result_id"])
+            completed = put(client, rid, report(2, [done], status="completed"))
+            assert completed.status_code == 200, completed.text
+            return rid, photo, job
+        assert client.put(path, json=definition, headers=headers(key="incident-create")).status_code == 200
+        rid, photo, job = capture(original)
+        create_judgment = client.post(path + "/judgments", json={
+            "road_segment_id": ROAD_ID, "vehicle_profile_id": VEHICLE_ID, "photo_id": photo["photo_id"],
+            "photo_version": 1, "expected_status_version": job["result"]["road_status_version"],
+            "based_on_analysis_result_id": job["result"]["analysis_result_id"], "expected_judgment_id": None,
+            "expected_version": 0, "decision": "passable", "reason": "합성 시험 사진에서 관제자가 허용",
+            "observation_scope": "합성 CCTV 북향", "observed_at": None,
+            "capture_request_id": rid, "direction_id": item()["direction_id"]},
+            headers={"X-Dataset-Id": "simulation", "Idempotency-Key": "manual-save"})
+        assert create_judgment.status_code == 201, create_judgment.text
+        _, candidate_photo, candidate_job = capture(changed)
+        assert snapshot()["judgments"][0]["status"] == "active"
+        if kind == "interrupted":
+            gap = create(client, key="missed", **scope).json()
+            assert put(client, gap["capture_request_id"], {"status": "cancelled", "expected_version": 1}, token=GIS).status_code == 200
+        reuse = None
+        if kind == "reused-current":
+            reuse = candidate_photo, candidate_job
+        elif kind == "reused-wrong-source":
+            reuse = photo, job
+        latest_id, latest_photo, latest_job = capture(last, reuse)
+        row = snapshot()["judgments"][0]
+        assert row["status"] == final
+        if final == "needs_review":
+            assert row["review_photo_id"] == latest_photo["photo_id"] and row["review_request_id"] == latest_id
+            assert row["review_analysis_result_id"] == latest_job["result"]["analysis_result_id"]
+            assert row["review_ai_color"] == latest_job["result"]["color"]
+            assert row["review_free_width_m"] == latest_job["result"]["free_width_m"]
+            assert row["version"] == 2 and row["judgment_id"] == create_judgment.json()["judgment_id"]
+            if width == 2.2 and kind == "persistent":
+                # 재검토가 뜬 C 뒤 D가 도착하면 옛 C를 현재 근거로 저장하지 않는다.
+                next_id, next_photo, next_job = capture(last)
+                stamp = {"X-Dataset-Id":"simulation", "Idempotency-Key":"answer-old"}
+                answer = {"road_segment_id":ROAD_ID, "vehicle_profile_id":VEHICLE_ID,
+                          "expected_status_version":next_job["result"]["road_status_version"],
+                          "expected_judgment_id":row["judgment_id"], "expected_version":row["version"],
+                          "decision":"impassable", "reason":"재확인", "observed_at":None,
+                          "observation_scope":"합성 CCTV 북향", "direction_id":item()["direction_id"]}
+                def reply(rid, photo, job, key):
+                    return client.post(path + "/judgments", headers={**stamp, "Idempotency-Key":key},
+                                       json={**answer, "photo_id":photo["photo_id"], "photo_version":photo["version"],
+                                             "based_on_analysis_result_id":job["result"]["analysis_result_id"],
+                                             "capture_request_id":rid})
+                assert reply(latest_id, latest_photo, latest_job, "answer-old").status_code == 422
+                restored = reply(next_id, next_photo, next_job, "answer-new")
+                assert restored.status_code == 201, restored.text
+                current = snapshot()["judgments"][0]
+                assert (current["status"], current["version"], current["photo_id"], current["decision"]) == (
+                    "active", 3, next_photo["photo_id"], "impassable")
+        else:
+            assert row["review_analysis_result_id"] is None and row["review_ai_color"] is None and row["review_free_width_m"] is None
 
 
 @pytest.mark.parametrize("config_id", [CONFIG_ID, DACUP_CONFIG_ID])

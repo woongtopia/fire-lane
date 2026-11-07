@@ -9,3 +9,14 @@
 .vehicle-assessment-rule{margin-top:8px;font-size:10px;line-height:1.6}
 .vehicle-assessment-rule summary{cursor:pointer;color:var(--text)}
 .vehicle-assessment-rule p{margin:6px 0}
+#shared-incident{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel-up);font-size:12px}
+#shared-incident p{margin:5px 0;color:var(--dim);line-height:1.5}
+#shared-incident button,.shared-review-question button{padding:5px 8px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--text);cursor:pointer}
+#shared-incident [data-review]{margin-top:8px;border-top:1px solid var(--line);padding-top:7px}
+#shared-incident ul{list-style:none;margin:5px 0 0;padding:0}
+#shared-incident [data-link]{box-sizing:border-box;width:100%}
+.shared-review-question{box-sizing:border-box;width:min(720px,94vw);max-height:90dvh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:inherit;padding:18px}
+.shared-review-question::backdrop{background:#0008}
+.shared-review-question img{max-width:100%;max-height:52dvh;object-fit:contain}
+.shared-review-question fieldset{margin:10px 0;border:1px solid var(--line)}
+.shared-review-question label input{max-width:100%}

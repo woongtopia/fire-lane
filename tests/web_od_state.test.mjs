@@ -124,6 +124,94 @@ async function routeChoiceFixture(){
     "blocked-red":{passable:0,cost:null}});
 }
 
+test("공유 신고 복원은 두 장소를 한 번에 알리고 허용 구간 계산 중 새 신고는 이전 완료를 받지 않는다",async t=>{
+  const from={name:"센터",c:[126.9208,35.1501]}, to={name:"신고",c:[126.92,35.15]};
+  const events=[];
+  let review=null;
+  const edgePolicy=p=>({cost:p.seg_uid==="blocked-red" ? 300 : p.length_m,denied:p.seg_uid==="blocked-red" && !review,
+    properties:review && p.seg_uid==="blocked-red" ? {demo_manual_decision:"passable",demo_manual_id:"decision"} : {}});
+  const ui=await setup(t,{beforeInit:routeChoiceFixture,onEndpointsChange:value=>events.push(value),
+    routeOptions:()=>({edgePolicy,reviewedRoad:review})});
+  const shown=()=>ui.sources.get("od-route").data.features.map(f=>f.properties.seg_uid);
+  ui.routing.restoreEndpoints(from,to);
+  assert.equal(events.length,1);
+  assert.deepEqual(events[0],{from,to});
+  assert.deepEqual(shown(),["short-yellow"]);
+  review={roadId:"blocked-red",judgmentId:"decision"};
+  ui.routing.refresh();
+  assert.match(ui.find("[data-route-summary]").textContent,/재계산 중/);
+  assert.deepEqual(shown(),["short-yellow"]);
+  await new Promise(done=>setTimeout(done,0));
+  assert.deepEqual(shown(),["blocked-red"]);
+  assert.match(ui.find("[data-route-summary]").textContent,/구간을 경유/);
+  ui.routing.refresh(); // 이전 신고의 두 번째 작업이 예약된 시점에 새 신고를 연다.
+  review=null;
+  ui.routing.restoreEndpoints(to,from);
+  await new Promise(done=>setTimeout(done,0));
+  assert.equal(events.length,2);
+  assert.deepEqual(shown(),["short-yellow"]);
+  assert.doesNotMatch(ui.find("[data-route-summary]").textContent,/구간을 경유/);
+  assert.throws(()=>ui.routing.restoreEndpoints(from,{name:"오입력",c:[181,0]}),/좌표/);
+  assert.equal(events.length,2);
+});
+
+function heldGuideFixture(phase="active"){
+  const from={name:"센터",c:[126.9208,35.1501]},to={name:"신고",c:[126.92,35.15]};
+  const state={phase,tailBlocked:false,incidentId:"dispatch"};
+  const permission={roadId:"middle",judgmentId:"judgment-a"};
+  const points=[from.c,[126.9207,35.1504],[126.9202,35.1504],to.c];
+  async function beforeInit(){
+    const rows=[["direct",0,3,50],["entry",0,1,35],["middle",1,2,40],["tail",2,3,30]];
+    S.DATA.segRaw=rows.map(([id,a,b,meters])=>({type:"Feature",properties:{seg_uid:id,length_m:meters,verdict:"clear"},
+      geometry:{type:"LineString",coordinates:[points[a],points[b]]}}));
+    const {initRoute}=await import("../web/js/ui/route.js");initRoute(null);
+  }
+  const options=()=>{
+    const active=state.phase==="active",waiting=state.phase==="waiting";
+    const policy=(p,held=false)=>{
+      const middle=p.seg_uid==="middle";
+      return {denied:middle && !active && !held || p.seg_uid==="tail" && state.tailBlocked,cost:p.length_m,
+        properties:{demo_effective_verdict:middle && !active ? "blocked" : "clear",
+          demo_manual_id:middle && active ? permission.judgmentId : null,
+          demo_manual_decision:middle && active ? "passable" : null,
+          demo_guidance_judgment_id:middle && held ? permission.judgmentId : null}};
+    };
+    return {incidentId:state.incidentId,judgmentIds:active || waiting ? [permission.judgmentId] : [],
+      edgePolicy:p=>policy(p),reviewedRoad:active ? permission : null,previousReviewedRoad:waiting ? permission : null,
+      previousGuidancePolicy:waiting ? p=>policy(p,true) : null};
+  };
+  return {from,to,state,beforeInit,options};
+}
+
+test("관제 가능 경유 후 재확인 대기면 이전 선을 유지하고 다른 구간이 차단되거나 판단을 철회하면 해제한다",async t=>{
+  const fixture=heldGuideFixture();
+  const ui=await setup(t,{beforeInit:fixture.beforeInit,routeOptions:fixture.options});
+  const shown=()=>ui.sources.get("od-route").data.features.map(f=>f.properties.seg_uid);
+  ui.routing.restoreEndpoints(fixture.from,fixture.to);
+  await new Promise(done=>setTimeout(done,0));
+  assert.deepEqual(shown(),["entry","middle","tail"]);
+  fixture.state.phase="waiting";ui.routing.refresh();
+  assert.deepEqual(shown(),["entry","middle","tail"]);
+  assert.match(ui.find("[data-route-summary]").textContent,/이전 안내 · 관제 재확인 대기/);
+  const middle=ui.sources.get("od-route").data.features[1].properties;
+  assert.equal(middle.demo_effective_verdict,"blocked");assert.equal(middle.demo_manual_decision,null);
+  fixture.state.tailBlocked=true;ui.routing.refresh();
+  assert.deepEqual(shown(),["direct"]);assert.match(ui.find("[data-route-summary]").textContent,/이전 안내 경로를 현재 도로 상태에서 확인할 수 없어/);
+  fixture.state.tailBlocked=false;fixture.state.phase="revoked";ui.routing.refresh();
+  assert.deepEqual(shown(),["direct"]);assert.doesNotMatch(ui.find("[data-route-summary]").textContent,/재확인 대기/);
+});
+
+test("다른 브라우저가 재확인 대기 중인 신고를 처음 열어도 같은 데이터·차량으로 이전 경유 경로를 복원한다",async t=>{
+  const fixture=heldGuideFixture("waiting");
+  const ui=await setup(t,{beforeInit:fixture.beforeInit,routeOptions:fixture.options});
+  const shown=()=>ui.sources.get("od-route").data.features.map(f=>f.properties.seg_uid);
+  ui.routing.restoreEndpoints(fixture.from,fixture.to);
+  assert.deepEqual(shown(),["entry","middle","tail"]);
+  assert.match(ui.find("[data-route-summary]").textContent,/이전 안내 · 관제 재확인 대기/);
+  fixture.state.phase="revoked";fixture.state.incidentId="new-dispatch";ui.routing.refresh();
+  assert.deepEqual(shown(),["direct"]);assert.doesNotMatch(ui.find("[data-route-summary]").textContent,/재확인 대기/);
+});
+
 // 실제 공통 목록과 OD를 실행하고 사진창·설치 선택의 외부 효과만 대신한다.
 function routePhotosHarness(){
   let catalog={status:"loading",dataset:"real"},selected=null,coverage=null,destroys=0;

@@ -1,4 +1,5 @@
 /* 도착지 한 곳의 촬영 요청을 관리한다. 촬영·AI 실행은 지정한 3D 탭과 공통 API가 맡는다. */
+import {newBrowserId} from "../api-client.js";
 export const CAPTURE_RADIUS_M=150;
 export const CAPTURE_INTERVAL_MS=15000;
 export const DEFAULT_EXECUTOR_TAB_ID="tab-demo-1";
@@ -35,6 +36,8 @@ export function selectDestinationCameras(features,destination,distance){
 function configOf(value={}){
   return {enabled:value.enabled===true,mode:value.mode ?? null,dataset:value.dataset ?? null,
     scenarioId:value.scenarioId ?? null,executorTabId:value.executorTabId ?? DEFAULT_EXECUTOR_TAB_ID,
+    // 출발 소방서·도로 접점만 바뀐 새 신고도 이전 도로 판정을 물려받지 않는다.
+    situationKey:value.situationKey ?? null,incidentId:value.incidentId ?? null,
     destination:value.destination ? {lon:value.destination.lon,lat:value.destination.lat} : null,
     vehicleProfileId:value.vehicleProfileId ?? null,configId:value.configId ?? null};
 }
@@ -48,7 +51,8 @@ function validateResource(value,session,round,{ack=false}={}){
     return;
   }
   const expected=round.body;
-  if(value.executor_tab_id!==expected.executor_tab_id || value.scenario_id!==expected.scenario_id
+  if((value.incident_id ?? null)!==(expected.incident_id ?? null)
+    || value.executor_tab_id!==expected.executor_tab_id || value.scenario_id!==expected.scenario_id
     || value.vehicle_profile_id!==expected.vehicle_profile_id || value.config_id!==expected.config_id
     || value.radius_m!==CAPTURE_RADIUS_M || !coordinate(value.destination)
     || value.destination.lon!==expected.destination.lon || value.destination.lat!==expected.destination.lat
@@ -59,7 +63,7 @@ function validateResource(value,session,round,{ack=false}={}){
     || (TERMINAL.has(round.resource?.status) && value.status!==round.resource.status))throw invalid();
   const directions=new Set(),runs=new Set();
   for(const item of value.items){
-    if(!item || !session.cameraIds.includes(item.camera_id) || !directionIdentifier(item.direction_id)
+    if(!item || !session.cameraIds.includes(item.camera_id) || !optional(item.direction_id,directionIdentifier)
       || !uuid(item.client_run_id) || runs.has(item.client_run_id) || !ANALYSES.has(item.analysis_status)
       || !optional(item.photo_id,identifier) || !optional(item.analysis_photo_id,identifier)
       || !optional(item.job_id,identifier) || !optional(item.analysis_result_id,identifier)
@@ -67,6 +71,9 @@ function validateResource(value,session,round,{ack=false}={}){
       || !optional(item.reason_code,value=>typeof value==="string")
       || !optional(item.reason_message,value=>typeof value==="string")
       || !(identifier(item.road_segment_id) || item.analysis_status==="failed" && item.road_segment_id===null))throw invalid();
+    // 방향을 찾지 못한 CCTV는 도로도 null인 실패 항목 하나로 보고한다(09 §2.2).
+    if(item.direction_id===null && item.road_segment_id!==null)throw invalid();
+    if(item.analysis_status==="failed" && !item.reason_code)throw invalid();
     const key=JSON.stringify([item.camera_id,item.direction_id]);
     if(directions.has(key))throw invalid();
     directions.add(key);runs.add(item.client_run_id);
@@ -85,7 +92,20 @@ function validateResource(value,session,round,{ack=false}={}){
   if(value.status==="failed" && value.items.some(item=>item.analysis_status!=="failed"))throw invalid();
 }
 
-export function createDestinationCapture({request,getCctvs=()=>[],distance,createId=()=>globalThis.crypto.randomUUID(),
+export function validateObservedRound(resource,incident,reference){
+  if(!resource || resource.capture_request_id!==reference.capture_request_id
+    || resource.incident_id!==incident.incident_id || resource.context_id!==reference.context_id
+    || resource.version<reference.version || !identifier(resource.config_id) || !identifier(resource.executor_tab_id)
+    || !Array.isArray(resource.camera_ids) || !resource.camera_ids.every(identifier))throw invalid();
+  const session={contextId:reference.context_id,cameraIds:resource.camera_ids};
+  const round={id:reference.capture_request_id,version:reference.version,body:{
+    incident_id:incident.incident_id,executor_tab_id:resource.executor_tab_id,scenario_id:incident.scenario_id,
+    vehicle_profile_id:incident.vehicle_profile_id,config_id:resource.config_id,
+    destination:{lon:incident.destination[0],lat:incident.destination[1]}}};
+  validateResource(resource,session,round);
+}
+
+export function createDestinationCapture({request,getCctvs=()=>[],distance,createId=newBrowserId,
   schedule=setTimeout,cancel=clearTimeout,now=()=>Date.now(),onContext=()=>{},onRound=()=>{},onState=()=>{},pollMs=2000}={}){
   if(typeof request!=="function")throw new TypeError("촬영 요청 API가 필요합니다.");
   let active=null,destroyed=false,configKey=null;
@@ -152,25 +172,40 @@ export function createDestinationCapture({request,getCctvs=()=>[],distance,creat
     if(!current(session) || session.blocked || session.round!==round || TERMINAL.has(round.resource?.status))return;
     session.pollTimer=schedule(()=>{session.pollTimer=null;void operate(session,round);},pollMs);
   }
+  async function submitRound(session,round){
+    const signal=AbortSignal.any([session.controller.signal,AbortSignal.timeout(HTTP_TIMEOUT_MS)]);
+    let response;
+    try {
+      response=await request("/capture-requests",{method:"POST",body:clone(round.body),idempotencyKey:round.key,signal});
+    } catch(error){
+      // 담당 PC를 새로고침한 동안 3D가 처리 중이면 그 신고의 회차만 이어 읽는다.
+      const existing=error?.fields?.capture_request_id;
+      if(!round.body.incident_id || error?.status!==409 || !identifier(existing))throw error;
+      response=await request(`/capture-requests/${encodeURIComponent(existing)}`,{signal});
+      if(!current(session))return;
+      if(response?.incident_id!==round.body.incident_id || response.capture_request_id!==existing)throw error;
+      validateResource(response,session,round);
+      round.id=existing;round.version=response.version;round.resource=clone(response);
+      publish({status:response.status,requestId:round.id,version:round.version,message:"이 신고의 촬영 회차에 다시 연결했습니다."});
+      return;
+    }
+    if(!current(session)){
+      if(identifier(response?.capture_request_id) && response.context_id===session.contextId
+        && Number.isSafeInteger(response.version) && response.version>0){
+        round.id=response.capture_request_id;round.version=response.version;void cancelRemote(session,round);
+      }
+      return;
+    }
+    signal.throwIfAborted();validateResource(response,session,round,{ack:true});
+    round.id=response.capture_request_id;round.version=response.version;round.resource=clone(response);
+    publish({status:response.status,requestId:round.id,version:round.version,message:"촬영 요청 접수됨"});
+  }
   async function operate(session,round){
     if(!current(session) || session.busy)return;
     session.busy=true;
     try {
-      if(!round.id){
-        const signal=AbortSignal.any([session.controller.signal,AbortSignal.timeout(HTTP_TIMEOUT_MS)]);
-        const response=await request("/capture-requests",{method:"POST",body:clone(round.body),idempotencyKey:round.key,signal});
-        // 중단 뒤 도착한 접수 ID는 결과에 적용하지 않고 취소 접수만 시도한다.
-        if(!current(session)){
-          if(identifier(response?.capture_request_id) && response.context_id===session.contextId
-            && Number.isSafeInteger(response.version) && response.version>0){
-            round.id=response.capture_request_id;round.version=response.version;void cancelRemote(session,round);
-          }
-          return;
-        }
-        signal.throwIfAborted();validateResource(response,session,round,{ack:true});
-        round.id=response.capture_request_id;round.version=response.version;round.resource=clone(response);
-        publish({status:response.status,requestId:round.id,version:round.version,message:"촬영 요청 접수됨"});
-      }
+      if(!round.id)await submitRound(session,round);
+      if(!current(session))return;
       const signal=AbortSignal.any([session.controller.signal,AbortSignal.timeout(HTTP_TIMEOUT_MS)]);
       const resource=await request(`/capture-requests/${encodeURIComponent(round.id)}`,{signal});
       if(!current(session))return;
@@ -191,6 +226,7 @@ export function createDestinationCapture({request,getCctvs=()=>[],distance,creat
     if(!current(session) || session.busy)return Promise.resolve();
     const config=session.config;
     const round={id:null,version:null,resource:null,key:createId(),cancelling:null,body:{context_id:session.contextId,
+      ...(config.incidentId ? {incident_id:config.incidentId} : {}),
       executor_tab_id:config.executorTabId,scenario_id:config.scenarioId,destination:clone(config.destination),
       radius_m:CAPTURE_RADIUS_M,camera_ids:[...session.cameraIds],vehicle_profile_id:config.vehicleProfileId,config_id:config.configId}};
     session.round=round;
@@ -235,7 +271,7 @@ export function createDestinationCapture({request,getCctvs=()=>[],distance,creat
     }
     publish({status,contextId:null,cameraIds:[],requestId:null,version:null,resource:null,message,error:null,cancellationError:null});
     if(!cameraIds.length)return Promise.resolve();
-    const contextId=createId();
+    const contextId=config.incidentId ?? createId();
     if(!uuid(contextId)){publish({status:"error",message:"촬영 실행 ID를 만들지 못했습니다."});return Promise.resolve();}
     const session={config,contextId,cameraIds,controller:new AbortController(),tickTimer:null,pollTimer:null,
       nextTick:now()+CAPTURE_INTERVAL_MS,busy:false,blocked:false,round:null,held:false};

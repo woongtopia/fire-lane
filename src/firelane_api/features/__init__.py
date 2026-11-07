@@ -17,7 +17,14 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from firelane_api.features import analysis_jobs, capture_requests, photos, roads, scenarios
+from firelane_api.features import (
+    analysis_jobs,
+    capture_requests,
+    incidents,
+    photos,
+    roads,
+    scenarios,
+)
 from firelane_api.features.navigation import read_router, write_router
 
 FEATURE_ROUTERS: tuple[APIRouter, ...] = (
@@ -26,4 +33,5 @@ FEATURE_ROUTERS: tuple[APIRouter, ...] = (
     read_router, write_router,
     scenarios.read_router, scenarios.write_router,
     capture_requests.write_router, capture_requests.read_router,
+    incidents.read_router, incidents.operate_router, incidents.review_router,
 )
