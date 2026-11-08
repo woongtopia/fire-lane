@@ -90,6 +90,28 @@ test('실패 후 현재 장면 새로 저장을 고르면 새 문서·PNG 촬영
   assert.equal(f.stored(), 0);
 });
 
+test('장면 저장 뒤 CCTV 부분 등록 실패는 완료 처리하지 않고 같은 저장을 재시도한다', async t => {
+  const sent = []; let completed = false;
+  const f = fixture(t, { async create(payload) {
+    sent.push(payload);
+    if (!completed) { const error = new Error('가상 CCTV 등록 1/2개를 확인했습니다.'); error.scenario_saved = true; throw error; }
+    return item();
+  } });
+  await f.ui.save();
+  assert.match(f.message, /장면 저장 후 CCTV 연결을 마치지 못했습니다.*1\/2/);
+  assert.equal(f.stored(), 0);
+  completed = true; f.click('retry'); await tick();
+  assert.equal(sent[1], sent[0]); assert.equal(f.captures(), 1); assert.equal(f.stored(), 1);
+});
+
+test('불러올 CCTV 등록이 실패하면 현재 장면은 복원하지 않는다', async t => {
+  const f = fixture(t, { async document() { throw new Error('가상 CCTV 등록을 확인하지 못했습니다.'); } });
+  await f.ui.open(); f.dialog.querySelector('article button').click(); await tick();
+  assert.equal(f.restored.length, 0); assert.equal(f.stored(), 0);
+  assert.match(f.message, /불러오기 실패.*가상 CCTV.*현재 장면은 유지/);
+  assert.equal(f.dialog.querySelector('article button').disabled, false);
+});
+
 test('목록은 썸네일·요약을 보여주고 조회·취소는 복원하지 않으며 선택한 항목만 복원한다', async t => {
   const f = fixture(t);
   await f.ui.open(); await tick();

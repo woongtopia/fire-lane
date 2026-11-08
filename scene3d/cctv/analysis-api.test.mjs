@@ -42,6 +42,63 @@ function harness({ source = input(), token = "private-test-token", handlers = {}
   return { run, calls, changes, defaults };
 }
 
+function virtualInput() {
+  const source = input(), id = 'virtual-cctv-session-105';
+  source.filename = 'VCCTV1_0001.png';
+  source.metadata.camera_id = id; source.metadata.scenario_id = 'scenario-abcd';
+  source.manifest.capture = { camera: { site_id: id, cctv_site_id: id, source_feature_index: null,
+    position_status: 'USER_PLACED_VIRTUAL', server_registration: {
+      camera_id: id, scenario_id: 'scenario-abcd', api_base: 'https://api.example.test/api/v1',
+      display_number: 1, longitude: 126.92676, latitude: 35.14899, heading_deg: 180, road_segment_id: 'DM-example',
+    } } };
+  return source;
+}
+
+test('saved virtual photo → analysis → road result uses the same scenario and session credentials', async () => {
+  const source = virtualInput();
+  const { run, calls } = harness({ source, token: '', pageUrl: TEAM_PAGE });
+  const result = await run.start();
+  assert.equal(result.status, 'succeeded');
+  assert.equal(result.publication_state, 'current');
+  assert.deepEqual(calls.map(call => call.kind), ['photos', 'analysis', 'job', 'road']);
+  assert.ok(calls.every(call => call.request.credentials === 'same-origin'));
+  assert.ok(calls.every(call => call.request.headers.get('Authorization') === null));
+  assert.ok(calls.every(call => call.request.headers.get('X-Dataset-Id') === 'simulation'));
+  const fields = await calls[0].request.formData();
+  assert.equal(fields.get('file').name, 'VCCTV1_0001.png');
+  assert.deepEqual(JSON.parse(fields.get('metadata')), source.metadata);
+  const manifest = JSON.parse(await fields.get('experiment_manifest').text());
+  assert.equal(manifest.capture.camera.server_registration.camera_id, source.metadata.camera_id);
+  assert.equal(manifest.capture.camera.server_registration.scenario_id, source.metadata.scenario_id);
+  assert.equal(new URL(calls[3].request.url).searchParams.get('scenario_id'), 'scenario-abcd');
+});
+
+test('the same published result remains current when its scenario road version has increased', async () => {
+  const { run } = harness({ source: virtualInput(), handlers: {
+    road: () => response({ items: [makeRoad({ version: 9 })], next_cursor: null }),
+  } });
+  const result = await run.start();
+  assert.equal(result.status, 'succeeded');assert.equal(result.publication_state, 'current');
+  assert.equal(result.road_status.analysis_result_id, 'result-a');assert.equal(result.road_status.version, 9);
+});
+
+test('virtual photo transport refuses unsaved, mismatched or cross-server registry before network', () => {
+  for (const mutate of [
+    source => { delete source.manifest.capture; },
+    source => { delete source.manifest.capture.camera.server_registration; },
+    source => { source.manifest.capture.camera.server_registration.camera_id = 'virtual-cctv-other-106'; },
+    source => { source.metadata.scenario_id = 'scenario-ffff'; },
+    source => { source.metadata.road_segment_id = 'DM-other'; },
+    source => { source.manifest.capture.camera.server_registration.road_segment_id = null; },
+    source => { source.manifest.capture.camera.server_registration.api_base = 'https://different.example.test/api/v1'; },
+  ]) {
+    const source = virtualInput(); mutate(source); let calls = 0;
+    assert.throws(() => harness({ source, fetcher: async () => { calls++; throw new Error('unexpected request'); } }),
+      /가상 CCTV/);
+    assert.equal(calls, 0);
+  }
+});
+
 test("API address accepts HTTPS or this PC and rejects credentials, unsafe paths and redirects", () => {
   assert.equal(normalizeAnalysisApiBase("https://api.example.test"), "https://api.example.test/api/v1");
   assert.equal(normalizeAnalysisApiBase("http://127.0.0.1:8080/api/v1/"), "http://127.0.0.1:8080/api/v1");
@@ -448,7 +505,7 @@ test("history-only success preserves the verdict but is never presented as the c
   assert.equal(calls.filter(c => c.kind === "road").length, 0);
 });
 
-test("publication checks exact result and version, including superseded and missing current records", async () => {
+test("publication checks result identity and a compatible version, including superseded and missing current records", async () => {
   for (const [items, expected] of [[[], "unverified"], [[makeRoad({ version: 8, analysis_result_id: "new-result" })], "superseded"],
     [[makeRoad({ version: 7, analysis_result_id: "wrong-result" })], "unverified"]]) {
     const { run } = harness({ handlers: { road: () => response({ items, next_cursor: null }) } });

@@ -68,7 +68,7 @@ export function bindScenarioLibrary({ root, client, fingerprint, getDocument, ge
     } catch (error) {
       if (!operation.current()) return;
       working = false; retryActions();
-      report(`서버 저장을 확인하지 못했습니다. ${error.message} 같은 장면 재시도는 동일한 저장 요청을 이어갑니다.`, true);
+      report(`${error.scenario_saved ? '장면 저장 후 CCTV 연결을 마치지 못했습니다.' : '서버 저장을 확인하지 못했습니다.'} ${error.message} 같은 장면 재시도는 동일한 저장 요청을 이어갑니다.`, true);
     }
   }
   async function saveFresh() {
@@ -105,7 +105,7 @@ export function bindScenarioLibrary({ root, client, fingerprint, getDocument, ge
     const operation = startRequest(); button.disabled = true;
     report(`${item.name} 불러오는 중`);
     try {
-      const value = await client.document(item.scenario_id, { signal: operation.signal });
+      const value = await client.document(item.scenario_id, { signal: operation.signal, sceneFingerprint: fingerprint });
       if (!operation.current()) return;
       if (!canUse()) throw new Error('진행 중인 편집·촬영을 마친 뒤 다시 불러와 주세요.');
       // modal은 유지한다. 기존 날씨·시간대·가상 CCTV 복원은 busy 상태에서 거부하므로

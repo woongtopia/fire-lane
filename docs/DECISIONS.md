@@ -9738,6 +9738,20 @@ GIS ID가 없는 USER_PLACED_VIRTUAL은 “등록 GCTV만 공통 API로 보낼 �
 
 2026-10-27 인프라 후속 요청으로 분석 도로 ID도 촬영 순간의 `camera.direction_id`에서 읽어 고정한다. 촬영 방향이 이미 도로를 식별하므로 사람의 목록 선택으로 사진과 다른 도로를 연결하지 않게 한다. 읽기 전용 칸에 ID·도로명을 표시하고 미대응은 사유와 함께 등록을 막는다. 새 촬영에서만 자동 지정 값을 교체하며 가상 CCTV 제한과 미확정 폭을 유지한다. `analysis-panel.test.mjs`에서 잠금·재촬영·누락/미대응 차단·null 폭 보존을 검사한다.
 
+### 349-1. 저장한 시나리오의 가상 CCTV 설치 조건을 고정해 GIS 등록·사진에 연결한다
+
+> 2026-11-08 · 사용자 요청 · [#421](https://github.com/woongtopia/fire-lane/issues/421) · §349·§375 후속
+
+가상 CCTV를 GIS에서 보려면 로컬 촬영 성공만으로는 부족하므로 기존 시나리오 보관 API와 PR #414의 카메라 등록 계약을 연결한다. `part/3d`는 장면 저장 응답의 시나리오 ID에 당시 설치 목록을 등록하고, 모두 확인한 뒤 같은 배치의 수동 사진 등록·분석을 허용한다. 일부 등록 실패는 새 시나리오를 만들지 않고 기존 ID·본문·멱등 키로 이어간다. 서버 불러오기는 등록 목록을 보충한 뒤 장면을 적용하며, 로컬 파일 가져오기는 서버 등록 완료로 취급하지 않는다.
+
+설치 위치는 기존 장면 원점을 한 번 더한 EPSG:5186 좌표에서 EPSG:4326으로 변환한다. 선형 위경도 근사나 원본 GIS CCTV 행 생성을 하지 않는다. 분석 도로는 폭이 확인된 표시 도로면 안의 설치 위치와 도로 방향으로 고른다. 기존 `road-directions`의 45° 범위를 재사용하는 보수적 연결 가정이며 현장 가시성·통행 판정 수치를 정한 것이 아니다. 동률·후보 없음·폭 미확정은 `road_segment_id: null`로 남겨 지도 아이콘용 등록만 허용하고 사진 전송은 막는다.
+
+서버의 설치 조건을 덮어쓰지 않도록 이동·회전 확정은 새 설치 ID를 발급한다. 표시 번호·촬영 폴더 번호를 유지하고 Undo는 이전 ID를 복원한다. 미리보기·취소·거부·동일값·화면 적용 실패는 기존 ID·이력을 보존한다. 사진의 카메라·시나리오·도로·API 주소는 촬영 순간에 고정한다. 저장 후 배치·카메라·환경·고장·자료 지문이 달라지면 새 시나리오를 요구하되 관찰 시점·선택·패널 상태와 비/눈의 경과 위상은 제외해 화면 조작이나 재생만으로 저장 조건이 달라지지 않게 한다. 같은 배치의 저장 실패 재시도도 이 비교를 사용한다. 가상 사진의 도로 상태는 같은 시나리오로 조회하고 결과 ID와 반환 버전의 하한을 대조해 다른 시나리오의 게시 버전 증가를 현재 사진 교체로 오인하지 않는다.
+
+GIS 소비부는 `part/nav` `8d2dce50`(PR #430), 서버 계약은 `part/infra` `3be547b6`(PR #414)을 기준으로 읽었다. #414의 dev 통합·DB 변경·팀 배포와 실제 GIS/DB/AI 전체 실행은 이번 3D 구현과 별개다. `serve.py` API 중계에는 시나리오 경로가 없어 팀 실행은 3D·공통 API를 같은 출처로 제공하는 구성이 필요하다. 사전 등록한 `EXP-20261108-02`의 실제 Chromium·합성 API 진단 20건과 최종 소스 재검수 8건이 통과했다. 관련 Python 484건과 문서 검사 12건도 통과했으며 실제 팀 GIS/DB/AI 검수는 별도다. #370의 저장 시 일괄 촬영·분석·삭제와 가상 CCTV의 GIS 반복 촬영 대상 추가는 이번에 완료하지 않는다.
+
+강제자 — `scene3d/cctv/virtual-camera-registration.test.mjs`가 좌표 변환·도로 대응·모호성/null 폭을, `scene3d/cctv/virtual-camera-state.test.mjs`·`virtual-camera-restore.test.mjs`와 `scene3d/integrated/virtual-camera-editor.test.mjs`·`virtual-camera-integration.test.mjs`가 새 ID·번호·선택·Undo·복원을 검사한다. `scene3d/integrated/scenario-api.test.mjs`·`scenario-library.test.mjs`가 부분 등록 재시도·불러오기 전 등록을, `virtual-camera-session.test.mjs`가 저장 조건 비교를 검사한다. `scene3d/cctv/camera-registration.test.mjs`·`analysis-input.test.mjs`·`analysis-api.test.mjs`와 `scene3d/integrated/analysis-panel.test.mjs`는 고정한 카메라·시나리오·도로·API 주소와 미등록 차단을 검사한다. 브라우저 진단과 실제 서버·AI·GIS 통합 검수는 자동 회귀로 대체하지 않는다.
+
 ## 350. CCTV 사진을 공통 DB에 저장하고 버전별 자동 폭 초안을 연결한다
 
 > 2026-10-23 · 기존 수정 보존·PR #325 반영 후 CCTV 사진 추가/수정·DB·AI 연결 요청

@@ -73,8 +73,8 @@ uv run --no-sync python tools/api_tokens.py list --token-file .secrets/api_token
 | 분석 설정 `config_id` | `cfg-segformer-b2-corridor-v1` | 3D 클라이언트 기본값(`scene3d/cctv/analysis-input.js`). 0.3m 차감·노랑 상한 0.3m는 이 설정에 묶인다 |
 | GIS CCTV 지점 `cctv_site_id` | `CCTV-46d1bd3bd3915152b3c79e1ca8087a76` (`CCTV-` + 32자리) | `web/data/cctv.geojson` 104개, 동구 90개 |
 | 등록 GCTV | 내부 지점 `gis-cctv-site-<n>`, 서버 등록에는 위 GIS CCTV ID 사용 | `scene3d/cctv/generated/cameras.json`. `<n>`과 `source_feature_index`는 GIS feature 순번이며 화면 GCTV 번호와 다르다(§5.1 대응표) |
-| 사용자 설치 가상 CCTV | 화면 이름 `가상 CCTV n`, 서버용 ID는 3D가 만드는 충돌하지 않는 긴 ID(형식은 초안 예정) | 현재 로컬 설치 ID·번호와 구분한다. 위경도·방향·연결 도로·소속 시나리오의 서버 전달은 §5.2의 구현 예정 범위 |
-| 서버 시나리오 `scenario_id` | 3D가 저장할 때마다 새 ID 생성, 이름은 `시나리오 1, 2, 3` 자동 부여(구현 예정) | 현재 사진 metadata의 문자열과 로컬 장면 JSON만으로 서버 시나리오 관리가 구현된 것은 아님 |
+| 사용자 설치 가상 CCTV | `virtual-cctv-{session_id}-{number}`, 화면 이름 `가상 CCTV n` | 설치 세션은 영문·숫자·`_`·`.`·`-` 1~128자, 저장 번호는 1~999999. 이동·회전 확정은 새 설치 ID이며 표시 번호와 Undo는 보존한다. 서버 연결·배포 조건은 §5.2 |
+| 서버 시나리오 `scenario_id` | `POST /scenarios` 응답의 새 ID와 자동 이름 `시나리오 N` | 새 저장은 새 시나리오다. 부분 카메라 등록의 재시도는 기존 응답 ID를 유지하며 로컬 장면 파일만으로 서버 등록을 대신하지 않는다 |
 | 실행 추적 `client_run_id` | 화면이 만드는 UUID | 09 §7.1. 사진 등록부터 경로 표시까지 같은 값을 유지 |
 | 재전송 키 `Idempotency-Key` | 화면이 만드는 UUID, 요청마다 하나 | 09 §1 |
 
@@ -86,7 +86,7 @@ S3 보관 용도(2026-10-27): 사용자 선택에 따라 기존 현장 사진 7�
 
 2026-10-26 확인: 문서·CI PR #341(514da8f)와 사진 API 통합 PR #352(994a830)는 dev에 병합됐다. #328의 분석 작업도 #352를 통해 반영됐다. 남은 GIS·3D 연결과 첫 전체 실행은 [이슈 #342](https://github.com/woongtopia/fire-lane/issues/342)에서 확인하며 서버 병합을 전체 실행 성공으로 보지 않는다.
 
-아래는 현행 API다. 시나리오·가상 CCTV 등록/조회/삭제와 시나리오별 도로 상태 조회는 [09의 구현 예정 계약](../outputs/09_API명세서.md#simulation-scenario-contract)으로 구분한다. 서버 경로 API는 존재하지만 이번 시연·KPI의 경로는 GIS 엔진으로 계산한다.
+아래는 기존 API와 확인한 반영 이력이다. 가상 CCTV 등록/조회·시나리오별 사진/도로 상태·삭제는 PR #414의 서버 구현과 실제 적용 상태를 §5.2에서 구분한다. [09의 시나리오 계약](../outputs/09_API명세서.md#simulation-scenario-contract)의 과거 구현 예정 설명만으로 최신 브랜치·배포를 판단하지 않는다. 서버 경로 API는 존재하지만 이번 시연·KPI의 경로는 GIS 엔진으로 계산한다.
 
 | 주소 | 코드 상태(2026-10-26) | 제공 | 호출 |
 | --- | --- | --- | --- |
@@ -209,7 +209,13 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 
 **기준과 범위.** [#370](https://github.com/woongtopia/fire-lane/issues/370)과 2026-10-28 사용자 설명을 따른다. GIS 화면 하나에서 토큰 입력 때 선택한 `real`/`simulation` 데이터셋을 사용하고 서버도 두 스키마로 분리한다. real 관제 시연은 팀이 촬영·가림 처리한 현장 사진과 촬영 시각을 표시하며 분석 그림은 숨긴다. simulation은 3D 사진과 분석 그림으로 검증한다. 두 화면의 데이터셋별 표시 정리는 아래 남은 작업이며 실제 CCTV 수신·상시 영상 분석을 추가하지 않는다.
 
-**현재 코드와 남은 연결 — 2026-10-28 `part/infra` 점검 기준.** 로컬 구현·dev 반영·서버 배포·실제 통합 성공은 각각 확인한다.
+**#421 연결 — 2026-11-08.** 3D는 서버에 장면을 저장한 뒤 응답 `scenario_id`로 `POST /scenarios/{id}/virtual-cameras`를 호출한다. 본문은 `camera_id`, `display_number`, `longitude`, `latitude`, `heading_deg`, `road_segment_id`이며 서버 응답의 `scenario_id`, `display_name`(`가상 CCTV n`), `created_at`과 본문 일치를 확인한다. 모든 카메라 등록이 끝난 저장본의 수동 촬영만 기존 `/photos`·`/analysis-jobs`로 연결한다. 일부 등록 실패는 같은 시나리오·본문·멱등 키로 재시도하고 서버 불러오기는 누락 카메라를 등록한 뒤 장면을 적용한다. 파일 가져오기·브라우저 복원은 서버 등록 확인을 대신하지 않는다.
+
+위경도는 장면의 EPSG:5186 원점과 로컬 동·북 좌표에서 EPSG:4326으로 변환한다. 분석 도로는 폭이 확인된 도로면과 카메라 방향을 대조하되 기존 방향 정책의 45° 범위를 재사용하는 연결 가정이다. 방향 동률·후보 없음·폭 미확정은 null로 남겨 카메라 아이콘만 허용하고 사진 등록은 막는다. 촬영 순간의 카메라·시나리오·도로·API 주소는 고정하며 다른 값으로 전송할 수 없다. 배치·카메라·환경·고장·자료 지문 변경은 새 시나리오 저장을 요구한다. 관찰 시점·선택·패널 상태·날씨 애니메이션 위상만은 이 비교에서 제외하며 저장 실패 후 같은 배치의 재시도에도 적용한다. 이동·회전 확정은 새 설치 ID를 쓰고 표시 번호·촬영 폴더 번호와 Undo 복원은 유지한다.
+
+GIS `part/nav` `8d2dce50`([PR #430](https://github.com/woongtopia/fire-lane/pull/430))는 `GET /scenarios` → `GET /scenarios/{id}/virtual-cameras`로 시나리오·아이콘을 고르고, `GET /photos?scenario_id=…&camera_id=…`로 저장 사진을 연다. 도로색·경로에는 같은 시나리오·차량의 `/roads/status`를 쓴다. 서버는 `part/infra` `3be547b6`([PR #414](https://github.com/woongtopia/fire-lane/pull/414)) 계약이며 dev 미병합·DB migration·팀 배포 확인이 남아 있다. 3D는 이 계약의 소비부를 구현했으며 실제 GIS/DB/AI 통합 성공을 뜻하지 않는다. `tools/serve.py` 중계는 `/scenarios`를 지원하지 않아 3D와 공통 API를 같은 출처로 제공해야 한다. `EXP-20261108-02`의 실제 Chromium·합성 API 진단 20건과 최종 소스 불러오기·촬영 8건이 통과했다. 실제 GIS/DB/AI 서버 검수는 별도다. 저장 시 일괄 촬영·분석, 삭제 UI, 가상 CCTV를 GIS 도착지 반복 촬영 대상으로 보내는 연결은 이번 범위 밖이다.
+
+**당시 코드와 남은 연결 — 2026-10-28 `part/infra` 점검 기준.** 아래 표와 순서는 당시 이력·전체 목표이며 최신 구현은 위 #421 연결을 따른다. 로컬 구현·dev 반영·서버 배포·실제 통합 성공은 각각 확인한다.
 
 | 구분 | 이미 있는 것 | 앞으로 연결할 것 |
 | --- | --- | --- |
@@ -227,7 +233,7 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 
 **검증 범위.** 정답 폭 자동 계산은 배치 기록을 쓰는 직선 도로 한 구간·서로 겹치지 않는 사각형 장애물·CCTV 가시 범위로 제한한다. 곡선·교차로로 넓히지 않는다. 빈 도로는 진단이고 장애물 배치의 폭 KPI와 구분한다. 경로는 배치 3 × 차량 2 × 출발·도착 3쌍의 18회이며, 저장 한 번의 첫 사진 전송부터 GIS 마지막 결과·경로 표시까지와 사진별 시간을 기록한다. 정답 계산·일괄 저장·전체 통합은 아직 완료하지 않았다. 세부 수용조건은 [PRD §5.5](PRD.md#55-확정-kpi)와 [07 검증 계획](../outputs/07_검증계획서.md)을 따른다.
 
-**남겨 둔 초안 항목.** 재웅은 진욱·지혜와 11/2~11/3에 시나리오·가상 CCTV 관리 API 경로·요청/응답 예시, ID 형식, 목록의 위경도·방향·연결 도로·표시 이름, 오류와 재전송 간격을 [09 §2.1](../outputs/09_API명세서.md#simulation-scenario-contract)에 정리한다. 이 값과 별도로 도착지 촬영 요청의 주소·필드는 §5.3과 09 §2.2에 초안으로 적었다. 미정 연결 값은 §6의 기존 원칙으로 가정을 기록하고, 새 서비스·인프라를 추가하지 않는다. 일정·담당의 상세 표는 #370을 유지한다.
+**초기 초안 일정과 후속.** 재웅·진욱·지혜의 11/2~11/3 관리 API 초안 항목은 위 PR #414의 코드 계약으로 연결한다. [09 §2.1](../outputs/09_API명세서.md#simulation-scenario-contract)의 정확한 필드·예시와 dev 반영 상태는 인프라 통합 때 함께 맞춘다. 도착지 촬영 요청은 §5.3과 09 §2.2의 별도 계약이며 가상 CCTV 저장 사진 조회와 혼동하지 않는다. 미정 연결 값은 §6에 따라 가정을 기록하고 일정·담당의 상세 표는 #370을 유지한다.
 
 <a id="destination-capture-flow"></a>
 

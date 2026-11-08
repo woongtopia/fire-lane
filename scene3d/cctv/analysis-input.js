@@ -128,6 +128,10 @@ export function buildAnalysisInput({ capture, road, scenarioId, sceneVersion, ex
     privacy_review_ref: text(privacyReviewRef, "가상 자료 확인 근거"),
     scenario_id: text(scenarioId, "시나리오 ID"), scene_version: text(sceneVersion, "장면 버전"),
   };
+  const registered = snapshot.metadata.camera.server_registration;
+  if (registered && (registered.scenario_id !== metadata.scenario_id || registered.road_segment_id !== roadId)) {
+    fail("가상 CCTV를 등록한 시나리오·도로와 촬영 사진의 연결이 다릅니다. 같은 저장본에서 다시 촬영하세요.");
+  }
   const analysis = { config_id: text(configId, "분석 설정 ID"),
     vehicle_profile_id: text(vehicleProfileId, "서버 차량 제원 ID") };
   const manifest = {

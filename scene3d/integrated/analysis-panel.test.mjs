@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bindAnalysisPanel } from './analysis-panel.js';
+import { REGISTERED_GCTV_ONLY } from '../cctv/camera-registration.js';
 
 // DOM/control regression tests. Browser rendering, actual PNG decoding and server/DB execution are separate.
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
@@ -128,7 +129,7 @@ test('virtual selection immediately blocks a prior registered capture and local 
   f.ui.setSelection(virtual);
   assert.equal(f.get('dialog').open,false);assert.equal(f.get('open-analysis').disabled,true);
   assert.equal(f.get('submit').disabled,true);assert.equal(f.get('availability').hidden,false);
-  assert.equal(f.get('availability').textContent,'등록 GCTV만 공통 API로 보낼 수 있음');
+  assert.equal(f.get('availability').textContent,REGISTERED_GCTV_ONLY);
   f.ui.open();f.submit();assert.equal(f.runs.length,0);assert.equal(f.get('dialog').open,false);
   const local=makeCapture('VCCTV1_0001.png');
   Object.assign(local.metadata.camera,{site_id:virtual.id,position_status:'USER_PLACED_VIRTUAL',
@@ -157,6 +158,58 @@ test('unmapped captures block registration; changing registered GCTV retains cap
   f.ui.setSelection({id:'virtual-cctv-1',installation:{kind:'USER_PLACED_VIRTUAL'}});
   assert.equal(f.get('retry').disabled,true);f.get('retry').click();assert.deepEqual(run.retries,[]);
   f.ui.setSelection(null);assert.equal(f.get('open-analysis').disabled,true);
+  f.ui.dispose();
+});
+
+function makeVirtualCapture() {
+  const capture=makeCapture('VCCTV1_0001.png'),id='virtual-cctv-session-105';
+  Object.assign(capture.metadata.camera,{site_id:id,cctv_site_id:id,source_feature_index:null,
+    position_status:'USER_PLACED_VIRTUAL',direction_id:`${id}-direction-1`,display_label:'가상 CCTV 1',
+    server_registration:{camera_id:id,scenario_id:'scenario-abcd',api_base:'https://api.example.test/api/v1',
+      display_number:1,longitude:126.92676,latitude:35.14899,heading_deg:30,road_segment_id:ROAD}});
+  return capture;
+}
+
+test('registered virtual capture automatically locks its saved scenario and road and enables analysis',()=>{
+  const f=fixture(),capture=makeVirtualCapture();
+  f.ui.setSelection({id:capture.metadata.camera.site_id,position_status:'USER_PLACED_VIRTUAL'});
+  f.load(capture);
+  assert.equal(f.get('scenario').value,'scenario-abcd');assert.equal(f.get('scenario').readOnly,true);
+  assert.equal(f.get('road').value,ROAD);assert.equal(f.get('road').readOnly,true);
+  assert.equal(f.get('api-base').value,'https://api.example.test/api/v1');
+  assert.equal(f.get('submit').disabled,false);assert.equal(f.get('open-analysis').disabled,false);
+  f.ui.open();assert.equal(f.get('dialog').open,true);
+  f.fill('expected','blocked');f.fill('basis','서버 저장 시나리오의 배치 근거');f.submit();
+  assert.equal(f.runs.length,1);
+  assert.equal(f.runs[0].options.input.metadata.camera_id,'virtual-cctv-session-105');
+  assert.equal(f.runs[0].options.input.metadata.scenario_id,'scenario-abcd');
+  assert.equal(f.runs[0].options.input.metadata.road_segment_id,ROAD);
+  f.ui.dispose();
+});
+
+test('a saved virtual capture cannot register under another selected virtual camera or altered form binding',()=>{
+  for(const change of [
+    f=>f.ui.setSelection({id:'virtual-cctv-other-106',position_status:'USER_PLACED_VIRTUAL'}),
+    f=>f.fill('scenario','scenario-ffff'),
+    f=>f.fill('road','DM-unknown'),
+    f=>f.fill('api-base','https://other.example.test/api/v1'),
+  ]) {
+    const f=fixture(),capture=makeVirtualCapture();
+    f.ui.setSelection({id:capture.metadata.camera.site_id,position_status:'USER_PLACED_VIRTUAL'});
+    f.load(capture);f.fill('expected','normal');f.fill('basis','독립 조건');change(f);f.submit();
+    assert.equal(f.runs.length,0);assert.equal(f.get('status').dataset.state,'error');f.ui.dispose();
+  }
+});
+
+test('virtual road ambiguity keeps registration blocked and switching back to GCTV unlocks scenario entry',()=>{
+  const f=fixture(),capture=makeVirtualCapture();
+  capture.metadata.camera.server_registration.road_segment_id=null;
+  capture.metadata.camera.server_registration.road_reason='여러 도로가 같은 방향으로 겹쳐 있습니다.';
+  f.ui.setSelection({id:capture.metadata.camera.site_id,position_status:'USER_PLACED_VIRTUAL'});f.load(capture);
+  assert.equal(f.get('road').value,'');assert.equal(f.get('submit').disabled,true);
+  assert.equal(f.get('availability').textContent,capture.metadata.camera.server_registration.road_reason);
+  f.ui.setSelection(makeRegistered());f.load();
+  assert.equal(f.get('scenario').readOnly,false);assert.equal(f.get('road').value,ROAD);
   f.ui.dispose();
 });
 

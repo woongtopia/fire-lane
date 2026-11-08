@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCaptureBatch } from "./capture-batch.js";
+import { REGISTERED_GCTV_ONLY } from "./camera-registration.js";
 
 const cameraId = number => `CCTV-${String(number).padStart(32, "0")}`;
 const camera = number => ({ id: `gis-cctv-site-${number}`, source_feature_index: number,
@@ -63,7 +64,7 @@ test("unknown CCTV, duplicate source identity and virtual cameras fail without g
   assert.equal(result.status, "failed");
   assert.deepEqual(result.items.map(item => item.status), ["unavailable", "unavailable", "unavailable"]);
   assert.match(result.items[0].reason, /중복/);
-  assert.match(result.items[1].reason, /등록 GCTV/);
+  assert.equal(result.items[1].reason, REGISTERED_GCTV_ONLY);
   assert.match(result.items[2].reason, /장면 자료에 없습니다/);
   assert.equal(f.captures.length, 0);
 });

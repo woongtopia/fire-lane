@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { buildCaptureMetadata } from "../cctv/capture-client.js";
 import { prepareApiCapture } from "../cctv/capture-mode.js";
+import { getCaptureRegistrationError, REGISTERED_GCTV_ONLY } from "../cctv/camera-registration.js";
+import { createVirtualCameraSession } from "./virtual-camera-session.js";
 import { createTrialState } from "../vehicles/playground/state.js";
 import { syntheticTrialRoad } from "../fixtures/trial-road.js";
 import { createCctvFaultSimulation } from "../cctv/fault-simulation.js";
@@ -35,7 +37,8 @@ async function fixture({ readyError = null, renderError = null, saveError = null
     $: (id) => ({ "capture-cctv": button, "open-capture-folder": folder, "capture-status": status })[id], failed: false, disposed: false,
     mode: "idle", drag: null, rotatePointerId: null, weatherControls: null, timeControls,
     buildToolbar, scenarioBusy: false,
-    virtualCameraEditor: virtualEditor, analysisPanel, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
+    virtualCameraEditor: virtualEditor, virtualCameraState: null, virtualCameraSession: null,
+    analysisPanel, THREE: {}, SURFACE_APPEARANCE_REVISION: "weathered-road-v1",
     listen(target, type, handler) { assert.ok(target === button || target === folder); assert.equal(type, "click"); target.click = handler; },
     cameraOptions: new Map([["direction-a", { number: 14, directionNumber: 1 }],
       ["direction-b", { number: 15, directionNumber: 2 }]]),
@@ -50,6 +53,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
     createCctvFaultSimulation,
     readCaptureMode: async () => { if(modeError)throw modeError;return captureMode; },
     prepareApiCapture,
+    getCaptureRegistrationError,
     readCaptureAvailability: async (_, options) => {
       availabilityCalls.push(options);
       assert.equal(options.requireRoadMask, true);
@@ -99,6 +103,70 @@ async function fixture({ readyError = null, renderError = null, saveError = null
       placements = [];
     } };
 }
+
+function installVirtualCamera(f, { saved = false, heading = 0 } = {}) {
+  const record = { id: 'virtual-cctv-capture-session-105', number: 105, display_number: 1,
+    session_id: 'capture-session', position: [0, 20], heading_deg: heading };
+  const directionId = `${record.id}-direction-1`;
+  const selection = { siteId: record.id, directionId, settingsStatus: 'TRIAL_NOT_FIELD_VERIFIED',
+    config: { position: record.position.slice(), height_m: 5, heading_deg: heading, tilt_deg: 20 },
+    pose: { position: [0, 5, -20] }, camera: { name: 'installed virtual camera' },
+    installation: { kind: 'USER_PLACED_VIRTUAL', position_status: 'USER_PLACED_VIRTUAL',
+      session_id: record.session_id, number: 105, display_number: 1, display_name: '가상 CCTV 1' } };
+  f.context.site.frame = { source_crs: 'EPSG:4326', metric_crs: 'EPSG:5186', units: 'm',
+    ground_axes: ['east', 'north'], height_axis: 'up', origin: [200000, 600000], origin_lonlat: [127, 38] };
+  f.context.site.roads = [{ id: 'DM-virtual-capture-test', points: [[0, 0], [0, 80]],
+    source_properties: { seg_uid: 'DM-virtual-capture-test', verdict: 'unknown' },
+    width_display: { status: 'GIS_DERIVED_MIN_WIDTH', width_m: 4,
+      polygons: [[[[-2, 0], [2, 0], [2, 80], [-2, 80]]]] } }];
+  f.context.virtualCameraState = { list: () => [structuredClone(record)] };
+  f.context.display.getSelectedCapture = () => structuredClone(selection);
+  f.context.cameraOptions.set(directionId, { number: 105, directionNumber: 1 });
+  Object.assign(f.context.captureUi, { siteId: record.id, directionId, number: 105 });
+  const current = () => ({ placements: f.context.state.snapshot().placements,
+    virtual_cameras: [structuredClone(record)], environment: { weather: { weather: { mode: 'clear', phase_s: 0 } } }, faults: [] });
+  // 실제 저장 장면 대조·좌표 변환·도로 대응을 사용한다. API 성공 여부만 우회하는 스텁은 두지 않는다.
+  f.context.virtualCameraSession = createVirtualCameraSession({ site: f.context.site,
+    getState: current, getApiBase: () => 'https://api.example.test/api/v1' });
+  const save = (id = 'scenario-abcd') => f.context.virtualCameraSession.setScenario(id, current());
+  if (saved) save();
+  return { record, selection, save };
+}
+
+test('unsaved or road-unresolved virtual public captures stop before rendering and API handoff', async () => {
+  for (const options of [{ saved: false }, { saved: true, heading: 90 }]) {
+    const received = [], f = await fixture({ captureMode: 'common-api', analysisPanel: { setCapture(value) { received.push(value); } } });
+    installVirtualCamera(f, options);
+    await f.context.capture();
+    assert.equal(f.renderCalls(), 0); assert.equal(received.length, 0); assert.equal(f.saved.length, 0);
+    assert.equal(f.status.dataset.state, 'error'); assert.equal(f.context.captureUi.busy, false);
+    if (!options.saved) assert.ok(f.status.textContent.includes(REGISTERED_GCTV_ONLY));
+    else assert.match(f.status.textContent, /촬영 방향.*도로/);
+  }
+});
+
+test('saved virtual public capture carries the real scene registration snapshot through PNG encoding', async () => {
+  const received = [], f = await fixture({ captureMode: 'common-api', deferredFrame: true,
+    analysisPanel: { setCapture(value) { received.push(value); }, open() {} } });
+  const installed = installVirtualCamera(f, { saved: true });
+  const pending = f.context.capture();
+  assert.equal(f.renderCalls(), 1); assert.equal(received.length, 0);
+  installed.record.position[1] = 30; installed.selection.config.heading_deg = 180;
+  f.finishFrame(); await pending;
+  assert.equal(received.length, 1); assert.equal(f.saved.length, 0); assert.equal(f.availabilityCalls(), 0);
+  assert.match(received[0].filename, /^VCCTV1_[0-9]+_[a-f0-9-]+\.png$/);
+  const camera = received[0].metadata.camera;
+  assert.equal(camera.cctv_site_id, installed.record.id); assert.equal(camera.source_feature_index, null);
+  assert.equal(camera.server_registration.scenario_id, 'scenario-abcd');
+  assert.equal(camera.server_registration.road_segment_id, 'DM-virtual-capture-test');
+  assert.equal(camera.server_registration.heading_deg, 0); assert.equal(camera.config.heading_deg, 0);
+  assert.ok(Math.abs(camera.server_registration.longitude - 127) < 1e-8);
+  assert.deepEqual(camera.config.position, [0, 20]);
+  assert.match(f.status.textContent, /촬영 준비 완료.*서버 등록 전/);
+  await f.context.capture();
+  assert.equal(f.renderCalls(), 1, 'editing after saved snapshot must not create a second uploadable image');
+  assert.ok(f.status.textContent.includes(REGISTERED_GCTV_ONLY));
+});
 
 test("촬영 준비는 장면 복원 뒤 명시적으로 시작하고 준비 전에는 저장하지 않는다", async () => {
   const f = await fixture({ initializeAvailability: false });
