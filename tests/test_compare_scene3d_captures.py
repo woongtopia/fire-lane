@@ -347,7 +347,10 @@ def set_roadside_wall(path: Path, walls) -> None:
     path.write_text(json.dumps(document))
 
 
-@pytest.mark.parametrize("walls", [None, roadside_wall()])
+@pytest.mark.parametrize("walls", [None, roadside_wall(), {
+    **roadside_wall(), "revision": "roadside-walls-v2", "road_width_lt_m": 6,
+    "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+}])
 def test_matching_wall_snapshots_and_legacy_absence_are_same_condition(tmp_path, walls):
     before, after = capture(tmp_path, "before"), capture(tmp_path, "after")
     if walls is not None:
@@ -377,6 +380,19 @@ def test_changed_walls_stop_comparison_before_model_or_worker(tmp_path, monkeypa
     assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["roadside_walls"]}
     assert report["reason"] == "CAMERA_SCENE_OR_PLACEMENTS_CHANGED"
     assert report["width_accuracy"] is report["passability"] is None
+
+
+def test_changed_wall_width_limit_stops_comparison_before_inference(tmp_path, monkeypatch):
+    before, after = capture(tmp_path, "before"), capture(tmp_path, "after")
+    walls = {**roadside_wall(), "revision": "roadside-walls-v2", "road_width_lt_m": 6,
+             "road_width_basis": "GIS_DERIVED_MIN_WIDTH"}
+    set_roadside_wall(before, walls)
+    set_roadside_wall(after, {**walls, "road_width_lt_m": 7})
+    monkeypatch.setattr(comparison, "run_worker", lambda *_: pytest.fail("must not run"))
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda *_: pytest.fail("must not inspect model"))
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["status"] == "NOT_RUN"
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["roadside_walls"]}
 
 
 @pytest.mark.parametrize(("key", "value"), [

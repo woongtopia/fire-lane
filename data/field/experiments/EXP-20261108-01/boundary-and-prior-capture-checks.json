@@ -1,0 +1,56 @@
+[
+  {
+    "name": "all exact 6m roads excluded",
+    "passed": true,
+    "actual": [
+      {
+        "id": "DM-192627-283869-N1HO",
+        "sourceId": "DM-192627-283869-N1HO",
+        "widthM": 6,
+        "widthStatus": "GIS_DERIVED_MIN_WIDTH",
+        "segments": 8,
+        "wall_eligible": false
+      },
+      {
+        "id": "DM-192974-283942-YM7N",
+        "sourceId": "DM-192974-283942-YM7N",
+        "widthM": 6,
+        "widthStatus": "GIS_DERIVED_MIN_WIDTH",
+        "segments": 4,
+        "wall_eligible": false
+      },
+      {
+        "id": "DM-193582-284062-KCLM",
+        "sourceId": "DM-193582-284062-KCLM",
+        "widthM": 6,
+        "widthStatus": "GIS_DERIVED_MIN_WIDTH",
+        "segments": 6,
+        "wall_eligible": false
+      }
+    ]
+  },
+  {
+    "name": "GCTV3-1 prior capture comparison",
+    "passed": true,
+    "actual": {
+      "camera": "GCTV3-1",
+      "same_camera": true,
+      "same_rgb": true,
+      "same_mask": true,
+      "before_visible_road_pixels": 624702,
+      "after_visible_road_pixels": 624702
+    }
+  },
+  {
+    "name": "GCTV4-4 prior capture comparison",
+    "passed": true,
+    "actual": {
+      "camera": "GCTV4-4",
+      "same_camera": true,
+      "same_rgb": false,
+      "same_mask": false,
+      "before_visible_road_pixels": 0,
+      "after_visible_road_pixels": 1094970
+    }
+  }
+]

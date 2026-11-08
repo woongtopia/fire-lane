@@ -40,10 +40,11 @@ const road = (id, [left, bottom, right, top], points, width) => ({ id, points,
   width_display: { status: "GIS_DERIVED_MIN_WIDTH", width_m: width,
     polygons: [[[[left,bottom],[right,bottom],[right,top],[left,top]]]] },
 });
+const boundary = (segments, overrides = {}) => ({ widthM: 4, widthStatus: "GIS_DERIVED_MIN_WIDTH", segments, ...overrides });
 
 test("갈색 벽은 정확한 양쪽 경계에서 0~10m로 서고 차도 폭과 원본을 보존한다", () => {
-  const boundaries = [{ id: "road", segments: [[[2, -3], [8, -3]], [[2, 3], [8, 3]]],
-    paintSegments: [[[2, -2.8], [8, -2.8]], [[2, 2.8], [8, 2.8]]] }];
+  const boundaries = [boundary([[[2, -2], [8, -2]], [[2, 2], [8, 2]]], { id: "road",
+    paintSegments: [[[2, -1.8], [8, -1.8]], [[2, 1.8], [8, 1.8]]] })];
   const before = structuredClone(boundaries), f = fixture(boundaries);
   const layer = createRoadsideWalls(f.THREE, f.group), wall = layer.mesh;
   assert.equal(f.group.children.length, 2);
@@ -56,7 +57,7 @@ test("갈색 벽은 정확한 양쪽 경계에서 0~10m로 서고 차도 폭과 
   const vertices = positions(wall);
   assert.equal(vertices.length, 12);
   assert.deepEqual(new Set(vertices.map(point => point[1])), new Set([0, 10]));
-  assert.deepEqual(new Set(vertices.map(point => point[2])), new Set([3, -3]));
+  assert.deepEqual(new Set(vertices.map(point => point[2])), new Set([2, -2]));
   assert.ok(vertices.every(([x]) => x === 2 || x === 8));
   assert.deepEqual(boundaries, before);
   assert.equal(ROAD_SIDE_WALL_SPEC.thickness_m, 0); assert.ok(Object.isFrozen(ROAD_SIDE_WALL_SPEC));
@@ -65,16 +66,29 @@ test("갈색 벽은 정확한 양쪽 경계에서 0~10m로 서고 차도 폭과 
   assert.ok(f.resources.every(resource => resource.disposals === 1));
 });
 
-test("십자 교차로는 내부선과 네 도로 끝을 막지 않고 노출된 여덟 경계만 벽으로 만든다", () => {
+test("벽은 6m 미만에만 만들고 정확히 6m와 넓은 도로는 제외한다", () => {
+  const boundaries = [5.999, 6, 6.001, 12].map((widthM, i) =>
+    boundary([[[i * 10, 0], [i * 10 + 2, 0]]], { widthM }));
+  const before = structuredClone(boundaries), f = fixture(boundaries);
+  const layer = createRoadsideWalls(f.THREE, f.group), vertices = positions(layer.mesh);
+  assert.equal(layer.mesh.userData.segment_count, 1);
+  assert.ok(vertices.every(([x]) => x === 0 || x === 2));
+  assert.equal(layer.mesh.userData.road_width_lt_m, 6);
+  assert.equal(layer.mesh.userData.road_width_basis, "GIS_DERIVED_MIN_WIDTH");
+  assert.deepEqual(boundaries, before);
+  layer.dispose();
+});
+
+test("6m 도로와 교차하는 4m 도로의 벽은 넓은 도로와 교차로 입구를 막지 않는다", () => {
   const roads = [road("east", [-10,-3,10,3], [[-10,0],[10,0]], 6),
     road("north", [-2,-10,2,10], [[0,-10],[0,10]], 4)];
   const before = structuredClone(roads), boundaries = buildRoadBoundarySegments(roads), f = fixture(boundaries);
   const layer = createRoadsideWalls(f.THREE, f.group), vertices = positions(layer.mesh);
-  assert.equal(layer.mesh.userData.segment_count, 8);
+  assert.equal(layer.mesh.userData.segment_count, 4);
   for (let i = 0; i < vertices.length; i += 6) {
     const a = vertices[i], b = vertices[i + 1];
     const x = (a[0] + b[0]) / 2, north = -(a[2] + b[2]) / 2;
-    assert.ok(Math.abs(x) >= 2 && Math.abs(north) >= 3, "교차로 내부를 횡단하는 벽이 없다");
+    assert.ok(Math.abs(x) === 2 && Math.abs(north) >= 3, "4m 도로 옆에만 서며 6m 교차 도로를 횡단하는 벽이 없다");
     assert.ok(!(Math.abs(x) === 10 && a[0] === b[0]), "동서 방향 도로 끝은 열려 있다");
     assert.ok(!(Math.abs(north) === 10 && a[2] === b[2]), "남북 방향 도로 끝은 열려 있다");
   }
@@ -85,7 +99,7 @@ test("T 교차로 입구와 도로 내부 이음은 벽으로 닫지 않는다",
   const boundaries = buildRoadBoundarySegments([road("east", [-10,-3,10,3], [[-10,0],[10,0]], 6),
     road("north", [-2,0,2,10], [[0,0],[0,10]], 4)]);
   const f = fixture(boundaries), layer = createRoadsideWalls(f.THREE, f.group);
-  assert.equal(layer.mesh.userData.segment_count, 5);
+  assert.equal(layer.mesh.userData.segment_count, 2);
   const vertices = positions(layer.mesh);
   for (let i = 0; i < vertices.length; i += 6) {
     const [a,b] = vertices.slice(i, i + 2);
@@ -95,7 +109,10 @@ test("T 교차로 입구와 도로 내부 이음은 벽으로 닫지 않는다",
 });
 
 test("폭 미확정과 빈 경계에는 벽이나 GPU 자원을 만들지 않는다", () => {
-  for (const boundaries of [[], [{ segments: [] }], [{ segments: [[[0,0],[0,0]]] }]]) {
+  const segment = [[[0,0],[2,0]]];
+  for (const boundaries of [[], [boundary([])], [boundary([[[0,0],[0,0]]])],
+    ...[undefined, null, NaN, Infinity, -1, 0, "4", 6, 12].map(widthM => [boundary(segment, { widthM })]),
+    ...[undefined, null, "UNKNOWN"].map(widthStatus => [boundary(segment, { widthStatus })])]) {
     const f = fixture(boundaries), layer = createRoadsideWalls(f.THREE, f.group);
     assert.equal(layer.mesh, null); assert.equal(f.resources.length, 0);
     layer.dispose(); assert.deepEqual(f.group.children, [f.original]);
@@ -103,8 +120,8 @@ test("폭 미확정과 빈 경계에는 벽이나 GPU 자원을 만들지 않는
 });
 
 test("잘못된 경계는 장면에 부착하거나 GPU 자원을 만들기 전에 거부한다", () => {
-  for (const boundaries of [{}, [{ segments: null }], [{ segments: [[[0,0],[NaN,1]]] }],
-    [{ segments: [[[0,0],[1e300,1]]] }], [{ segments: [[[0,0],["2",1]]] }]]) {
+  for (const boundaries of [{}, [boundary(null)], [boundary([[[0,0],[NaN,1]]])],
+    [boundary([[[0,0],[1e300,1]]])], [boundary([[[0,0],["2",1]]])]]) {
     const f = fixture(boundaries);
     assert.throws(() => createRoadsideWalls(f.THREE, f.group), /경계|유한|렌더 범위/);
     assert.equal(f.resources.length, 0); assert.deepEqual(f.group.children, [f.original]);
@@ -113,7 +130,7 @@ test("잘못된 경계는 장면에 부착하거나 GPU 자원을 만들기 전�
 
 test("벽 생성·부착 실패는 만든 자원을 회수하고 기존 장면을 보존한다", () => {
   for (const failAt of ["normals", "material", "add"]) {
-    const f = fixture([{ segments: [[[0,0],[2,0]]] }], { failAt });
+    const f = fixture([boundary([[[0,0],[2,0]]])], { failAt });
     assert.throws(() => createRoadsideWalls(f.THREE, f.group), new RegExp(failAt));
     assert.deepEqual(f.group.children, [f.original]);
     assert.ok(f.resources.every(resource => resource.disposals === 1));
@@ -121,7 +138,7 @@ test("벽 생성·부착 실패는 만든 자원을 회수하고 기존 장면�
 });
 
 test("geometry 해제 실패도 material 정리와 장면에서 벽 제거를 막지 않는다", () => {
-  const f = fixture([{ segments: [[[0,0],[2,0]]] }], { disposeFailure: "geometry" });
+  const f = fixture([boundary([[[0,0],[2,0]]])], { disposeFailure: "geometry" });
   const layer = createRoadsideWalls(f.THREE, f.group);
   assert.throws(() => layer.dispose(), /자원 정리/); layer.dispose();
   assert.deepEqual(f.group.children, [f.original]);

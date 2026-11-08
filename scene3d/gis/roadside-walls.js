@@ -2,7 +2,9 @@
 import { groundToWorldXYZ } from "../view/ground-frame.js";
 
 export const ROAD_SIDE_WALL_SPEC = Object.freeze({
-  revision: "roadside-walls-v1",
+  revision: "roadside-walls-v2",
+  road_width_lt_m: 6,
+  road_width_basis: "GIS_DERIVED_MIN_WIDTH",
   height_m: 10,
   color: "#8b5a2b",
   thickness_m: 0,
@@ -17,6 +19,10 @@ export function createRoadsideWalls(THREE, group) {
   const positions = [];
   for (const boundary of boundaries) {
     if (!Array.isArray(boundary?.segments)) throw new Error("도로 옆 벽의 경계 구간이 올바르지 않습니다.");
+    // 전체 도로면으로 교차로를 먼저 열어 둔 뒤 벽만 거른다. 정확히 6m와 폭 미확정은 제외한다.
+    if (boundary.widthStatus !== ROAD_SIDE_WALL_SPEC.road_width_basis
+        || !Number.isFinite(boundary.widthM) || boundary.widthM <= 0
+        || boundary.widthM >= ROAD_SIDE_WALL_SPEC.road_width_lt_m) continue;
     for (const segment of boundary.segments) {
       if (!Array.isArray(segment) || segment.length !== 2 || segment.some(point =>
         !Array.isArray(point) || point.length !== 2 || !point.every(Number.isFinite))) {
