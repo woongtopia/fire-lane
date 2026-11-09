@@ -51,7 +51,8 @@ function setup(t,{observer=true}={}){
     target.dispatchEvent(event); return event;
   }
   function measure(img){
-    const [,x,y,scale] = img.style.transform.match(/translate\(([-.\d]+)px, ([-.\d]+)px\) scale\(([-.\d]+)\)/);
+    // jsdom 31부터 translate(0px, 0px)처럼 두 번째 값이 0이면 translate(0px)로 줄여 쓴다. 두 표기를 모두 읽는다.
+    const [,x,y="0",scale] = img.style.transform.match(/translate\(([-.\d]+)px(?:, ([-.\d]+)px)?\) scale\(([-.\d]+)\)/);
     return {x:Number(x),y:Number(y),scale:Number(scale)};
   }
   function resizeTo(width,height){

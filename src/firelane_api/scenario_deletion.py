@@ -1,14 +1,17 @@
 """simulation 시나리오 전체 삭제(09 §2.1, CONNECT §5.2 5번).
 
 한 트랜잭션에서 가상 CCTV·사진·분석 작업·결과·시나리오 행을 지우고, simulation 도로 상태를
-남은 결과 중 가장 최근 관측으로 되돌린 뒤 삭제 기록을 남긴다. 그 관측이 측정 실패로 관측을
-비운 결과면 missing이다. 파일(교체 전 사진 이력 포함)은 장부(storage_object)를 discarded로
-표시해 기존 보상 처리가 지운다. 진행 중인 분석이나 만료 전 촬영 회차, 서버 경로 이력의 참조가
-있으면 지우지 않고 409로 알린다. real 데이터셋은 호출 쪽(features.scenarios)이 막는다.
+남은 결과 중 가장 최근 관측으로 되돌린 뒤 삭제 기록을 남긴다. 되돌리는 도로는 지울 결과를
+현재본으로 쓰는 도로와, 지울 측정 실패가 관측을 비워 missing인 도로다(DECISIONS §416). 남은
+최근 관측이 측정 실패로 관측을 비운 결과면 missing이다. 파일(교체 전 사진 이력 포함)은
+장부(storage_object)를 discarded로 표시해 기존 보상 처리가 지운다. 진행 중인 분석이나 만료 전
+촬영 회차, 서버 경로 이력의 참조가 있으면 지우지 않고 409로 알린다. real 데이터셋은 호출
+쪽(features.scenarios)이 막는다.
 
-같은 시나리오의 사진 등록·분석 접수는 scenario_repository.lock_for_scenario_write로 공유 잠금을
-잡고, 삭제는 같은 키의 배타 잠금을 잡는다. 삭제가 먼저면 뒤의 등록·접수는 404로 거절되고,
-접수가 먼저면 삭제가 그 작업을 보고 409를, 등록이 먼저면 삭제가 그 사진까지 지운다(DECISIONS §412).
+같은 시나리오의 사진 등록·분석 접수·촬영 회차 접수는 scenario_repository.lock_for_scenario_write로
+공유 잠금을 잡고, 삭제는 같은 키의 배타 잠금을 잡는다. 삭제가 먼저면 뒤의 등록·접수는 404로
+거절되고, 접수가 먼저면 삭제가 그 작업·회차를 보고 409를, 등록이 먼저면 삭제가 그 사진까지
+지운다(DECISIONS §412·§416).
 
 IN    ScopedTransaction, scenario_id, actor_id
 OUT   응답 본문(삭제 건수·바뀐 도로)과 정리할 객체 키 목록
@@ -40,16 +43,23 @@ def _count(tx: ScopedTransaction, query: sql.Composable, params: tuple) -> int:
 
 
 def _revert_road_status(tx: ScopedTransaction, result_ids: list[str]) -> list[dict[str, Any]]:
-    """지울 결과를 현재본으로 쓰는 도로를 남은 결과 중 가장 최근 관측이나 missing으로 되돌린다."""
+    """지울 결과가 현재본이거나 관측을 비운 도로를 남은 결과 중 가장 최근 관측이나 missing으로 되돌린다."""
     if not result_ids:
         return []
-    affected = tx.execute(sql.SQL("""SELECT road_segment_id, vehicle_profile_id,
-        active_manual_judgment_id FROM {}
-        WHERE analysis_result_id = ANY(%s)
-        ORDER BY road_segment_id, vehicle_profile_id FOR UPDATE""").format(
-        tx.table("road_status")), (result_ids,)).fetchall()
+    # 현재본이 지울 결과인 도로와, 현재본은 없지만(missing) 지울 결과 중 도로 상태를 바꾼 것이 있는
+    # 도로. 후자는 이 시나리오의 측정 실패가 관측을 비운 경우라 현재본만 보면 복원에서 빠진다(§416).
+    affected = tx.execute(sql.SQL("""SELECT s.road_segment_id, s.vehicle_profile_id,
+        s.active_manual_judgment_id, s.observation_state, s.analysis_result_id FROM {} s
+        WHERE s.analysis_result_id = ANY(%s)
+           OR (s.analysis_result_id IS NULL AND EXISTS (
+                SELECT 1 FROM {} a JOIN {} p ON p.id = a.photo_id
+                WHERE p.road_segment_id = s.road_segment_id AND a.vehicle_profile_id = s.vehicle_profile_id
+                  AND a.id = ANY(%s) AND {}))
+        ORDER BY s.road_segment_id, s.vehicle_profile_id FOR UPDATE OF s""").format(
+        tx.table("road_status"), tx.table("analysis_result"), tx.table("photo"), STATUS_CHANGING_RESULT),
+        (result_ids, result_ids)).fetchall()
     changed = []
-    for road_id, vehicle, judgment_id in affected:
+    for road_id, vehicle, judgment_id, current_state, current_result in affected:
         # 남은 결과 중 도로 상태를 바꾼 가장 최근 관측. 그것이 관측을 비운(또는 비웠는지 모르는
         # 이전 형식의) 측정 실패면 그보다 오래된 성공값을 되살리지 않고 missing으로 둔다(§412).
         latest = tx.execute(sql.SQL("""SELECT a.id, a.publication_status
@@ -60,12 +70,16 @@ def _revert_road_status(tx: ScopedTransaction, result_ids: list[str]) -> list[di
             tx.table("analysis_result"), tx.table("photo"), STATUS_CHANGING_RESULT),
             (road_id, vehicle, result_ids)).fetchone()
         replacement = latest[0] if latest is not None and latest[1] == "published" else None
+        state = "current" if replacement else "missing"
+        if (state, replacement) == (current_state, current_result):
+            # 지울 실패가 비운 도로지만 남은 최신 관측도 실패다. 관측이 그대로라 버전·판단을 두고
+            # 변경 목록에도 넣지 않는다.
+            continue
         # 관측이 바뀌므로 새 분석 게시와 같이 적용 중인 사람 판단을 재검토로 돌린다(09 §4.1).
         tx.execute(sql.SQL("""UPDATE {} SET analysis_result_id = %s, observation_state = %s,
             version = version + 1, active_manual_judgment_id = NULL, updated_at = clock_timestamp()
             WHERE road_segment_id = %s AND vehicle_profile_id = %s""").format(
-            tx.table("road_status")),
-            (replacement, "current" if replacement else "missing", road_id, vehicle))
+            tx.table("road_status")), (replacement, state, road_id, vehicle))
         manual_judgments.invalidate_for_new_observation(tx, judgment_id)
         row = tx.execute(sql.SQL("""SELECT s.road_segment_id, s.vehicle_profile_id, s.version,
                 s.observation_state, s.updated_at, s.analysis_result_id,

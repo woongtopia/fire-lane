@@ -10936,3 +10936,15 @@ PR #414 최신 커밋(7830637f) 리뷰에서 지적된 네 가지를 고쳤다. 
 아직 정하지 않은 것은 분석을 기다리는 동안 대기 중인 도로를 회색으로 볼지 정적 폭 색을 유지할지, 경로가 정해진 뒤에도 15초마다 같은 도로를 다시 찍을지, 3D 벽의 기준 폭이다. 정해지면 [#428](https://github.com/woongtopia/fire-lane/issues/428)과 해당 이슈에 적는다.
 
 강제자 — 없음. 결정의 반영은 각 이슈의 PR과 기존 회귀 검사가 확인한다. 이 절은 2026-11-06 결정 기록이며 구현·dev 반영·EC2 배포·화면 검수를 뜻하지 않는다. 승인 검사 설정은 [#425](https://github.com/woongtopia/fire-lane/issues/425)의 PR이 dev에 반영되기 전까지 §223을 따른다.
+
+## 416. 시나리오 삭제는 그 시나리오의 실패가 비운 도로도 복원하고, 촬영 회차 접수도 같은 시나리오 잠금을 쓴다
+
+> 2026-11-09 · PR #414 재리뷰(지혜, 796b78c9 기준) 반영 · §412 보완
+
+**지운 시나리오의 측정 실패가 비운 도로도 되돌린다.** §412의 복원은 `analysis_result_id`가 지울 결과인 도로만 골랐다. 시나리오 B의 재측정 실패가 도로를 `missing`으로 비우면 `analysis_result_id`가 NULL이라 B를 지워도 복원 대상에서 빠졌고, 남아 있는 A의 초록 결과가 있어도 공통 도로 상태는 `missing`으로 남고 `changed_roads`는 비었다. 이제 현재본이 없는 도로도 지울 결과 중 도로 상태를 바꾼 것(게시 성공·`observation_cleared`·이전 형식 `analysis_failed`)이 그 도로·차량에 있으면 복원 대상에 넣는다(`scenario_deletion._revert_road_status`). 복원 규칙은 §412 그대로다(남은 결과 중 가장 최근 관측이 게시 성공이면 그 결과, 실패면 `missing`). 계산 결과가 현재 상태와 같으면(남은 최신 관측도 실패) 버전·적용 중인 관제자 판단을 건드리지 않고 `changed_roads`에도 넣지 않는다.
+
+**촬영 회차 접수도 시나리오 잠금·삭제 기록을 확인한다.** `POST /capture-requests`는 `scenario_id`를 대조하지 않아 `DELETE /scenarios/{id}`가 200을 돌려준 뒤에도 같은 ID의 회차가 201 pending으로 접수됐고, 그 회차의 사진 등록이 404로 실패해 취소·만료될 때까지 데이터셋의 다른 회차를 막았다. 이제 회차 생성(`capture_requests.create`)은 사진 등록·분석 접수와 같은 `scenario_repository.lock_for_scenario_write`를 먼저 부른다. 삭제가 먼저 끝났으면 404 `not_found`로 접수하지 않고, 접수가 먼저면 삭제가 그 회차를 보고 409 `job_not_ready`를 돌려준다(§412의 기존 규칙).
+
+**사진 확대 검사는 jsdom 31의 transform 표기도 읽는다.** CI(`contract-shared`)의 `npm install --no-save jsdom`이 31.0.0을 받으면서 `translate(0px, 0px)`가 `translate(0px)`로 직렬화되어 `tests/web_photo_zoom.test.mjs`의 7개가 두 번째 값을 읽지 못해 실패했다. 확대 기능(`web/js/ui/photo-zoom.js`)은 그대로이고 검사의 정규식만 두 표기를 모두 받도록 고쳤다. 의존성 버전은 고정하지 않았다.
+
+강제자 — `tests/test_api_scenarios_postgres.py`(B의 실패가 비운 도로를 B 삭제가 A의 초록으로 복원하고 A의 실패가 먼저 비운 도로는 그대로 missing이며 변경 목록에 없음, 지운 시나리오의 촬영 회차 404와 남은 시나리오의 회차 201), `tests/web_photo_zoom.test.mjs`(jsdom 30.1·31.0 모두 통과).

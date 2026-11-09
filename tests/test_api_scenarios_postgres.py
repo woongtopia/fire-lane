@@ -11,6 +11,7 @@ import json
 import logging
 import threading
 import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
@@ -828,3 +829,86 @@ def test_delete_and_virtual_camera_upload_share_the_scenario_lock(scenario_pg, m
         assert admin.execute("SELECT count(*) FROM simulation.photo").fetchone() == (0,)
         assert admin.execute("SELECT count(*) FROM simulation.storage_object WHERE state = 'linked'").fetchone() == (0,)
     assert not store.objects
+
+
+# ── PR #414 재리뷰 반영(DECISIONS §416) ──────────────────────────────────────
+
+def test_delete_restores_a_road_the_deleted_scenario_failure_had_cleared(scenario_pg):
+    """B의 재측정 실패가 비운 도로는 B를 지우면 남아 있는 A의 초록 결과로 돌아온다.
+
+    도로 B는 A 자신의 실패가 먼저 비운 도로다. B의 실패를 지워도 남은 최신 관측이 A의 실패라
+    그대로 missing이고, 버전·변경 목록을 건드리지 않는다(DECISIONS §416).
+    """
+    seed_roads(scenario_pg)
+    pngs = {name: photo_png(color) for name, color in (
+        ("a-ok", "lime"), ("b-ok", "silver"), ("b-fail", "maroon"),
+        ("a2-ok", "navy"), ("a2-fail", "teal"), ("b2-fail", "olive"))}
+    widths = {"a-ok": 4.0, "b-ok": 2.0, "b-fail": None, "a2-ok": 4.5, "a2-fail": None, "b2-fail": None}
+    app, _ = full_app(scenario_pg, {hashlib.sha256(pngs[name]).hexdigest(): width
+                                    for name, width in widths.items()}, comparer=always_changed)
+    with TestClient(app) as client:
+        scenario_a = upload(client, key="save-a").json()["scenario_id"]
+        scenario_b = upload(client, key="save-b", document=changed_document()).json()["scenario_id"]
+
+        def photo(name, scenario, road):
+            registered = register_photo(client, key=f"photo-{name}", png=pngs[name], scenario_id=scenario,
+                                        camera_id=CAMERA_ID, road_id=road)
+            assert registered.status_code == 201, registered.text
+            return registered.json()["photo_id"]
+
+        def failed_and_cleared(key, photo_id):
+            job = analysis_job(client, key=key, photo_id=photo_id)
+            assert (job["status"], job["result"]["publication_reason_code"]) == ("failed", "observation_cleared"), job
+
+        # 도로 A: A 초록 → B 성공(현재본 교체) → B 재측정 실패(관측 비움, 현재본 없음).
+        passed = analyze_photo(client, key="job-a-ok", photo_id=photo("a-ok", scenario_a, ROAD_A))
+        assert passed["color"] == "green"
+        analyze_photo(client, key="job-b-ok", photo_id=photo("b-ok", scenario_b, ROAD_A))
+        failed_and_cleared("job-b-fail", photo("b-fail", scenario_b, ROAD_A))
+        before = road_status(client, road=ROAD_A)
+        assert (before["observation_state"], before["analysis_result_id"], before["version"]) == ("missing", None, 3)
+        # 도로 B: A 성공 → A 실패(관측 비움) → B 실패(이미 missing이라 바뀌지 않음).
+        analyze_photo(client, key="job-a2-ok", photo_id=photo("a2-ok", scenario_a, ROAD_B))
+        failed_and_cleared("job-a2-fail", photo("a2-fail", scenario_a, ROAD_B))
+        failed_and_cleared("job-b2-fail", photo("b2-fail", scenario_b, ROAD_B))
+        assert (road_status(client, road=ROAD_B)["observation_state"], road_status(client, road=ROAD_B)["version"]) == (
+            "missing", 2)
+
+        removed = client.delete(f"/api/v1/scenarios/{scenario_b}", headers={**HEADERS, "Idempotency-Key": "del-b"})
+        assert removed.status_code == 200, removed.text
+        changed = {row["road_segment_id"]: row for row in removed.json()["changed_roads"]
+                   if row["vehicle_profile_id"] == VEHICLE_ID}
+        assert set(changed) == {ROAD_A}, "남은 최신 관측도 실패인 도로 B는 그대로라 변경 목록에 없다."
+        assert (changed[ROAD_A]["observation_state"], changed[ROAD_A]["analysis_result_id"],
+                changed[ROAD_A]["ai_color"], changed[ROAD_A]["version"]) == (
+            "current", passed["analysis_result_id"], "green", 4)
+        for view in (road_status(client, road=ROAD_A), road_status(client, road=ROAD_A, scenario_id=scenario_a)):
+            assert (view["observation_state"], view["analysis_result_id"], view["effective_passability"]) == (
+                "current", passed["analysis_result_id"], "passable")
+        after = road_status(client, road=ROAD_B)
+        assert (after["observation_state"], after["analysis_result_id"], after["version"]) == ("missing", None, 2)
+
+
+def test_capture_round_for_a_deleted_scenario_is_rejected_at_admission(scenario_pg):
+    """삭제가 끝난 시나리오로는 촬영 회차를 만들지 않는다(404). 다음 회차를 막는 회차가 남지 않는다."""
+    seed_roads(scenario_pg)
+    app, _ = full_app(scenario_pg, {})
+    with TestClient(app) as client:
+        deleted = upload(client, key="save-a").json()["scenario_id"]
+        kept = upload(client, key="save-b", document=changed_document()).json()["scenario_id"]
+        removed = client.delete(f"/api/v1/scenarios/{deleted}", headers={**HEADERS, "Idempotency-Key": "del"})
+        assert removed.status_code == 200, removed.text
+
+        def request_round(key, scenario):
+            return client.post("/api/v1/capture-requests", headers={**HEADERS, "Idempotency-Key": key}, json={
+                "context_id": str(uuid.uuid4()), "executor_tab_id": "tab-demo-1", "scenario_id": scenario,
+                "destination": {"lon": 126.92676, "lat": 35.14899}, "radius_m": 150,
+                "camera_ids": [CAMERA_ID], "vehicle_profile_id": VEHICLE_ID, "config_id": CONFIG_ID})
+
+        rejected = request_round("round-deleted", deleted)
+        assert (rejected.status_code, rejected.json()["error"]["code"]) == (404, "not_found"), rejected.text
+        accepted = request_round("round-kept", kept)
+        assert (accepted.status_code, accepted.json()["status"]) == (201, "pending"), accepted.text
+    with psycopg.connect(scenario_pg.admin_dsn) as admin:
+        assert admin.execute("SELECT scenario_id, status FROM simulation.capture_request").fetchall() == [
+            (kept, "pending")]
