@@ -62,8 +62,8 @@ test("벽돌 벽은 정확한 양쪽 경계에서 0~10m로 서고 차도 폭과 
   assert.ok(wall.material.map); assert.ok(wall.material.bumpMap);
   assert.equal(wall.material.map.colorSpace, "srgb"); assert.equal(wall.material.bumpMap.colorSpace, "data");
   assert.equal(wall.material.transparent, false);
-  assert.equal(wall.userData.revision, "roadside-walls-v3");
-  assert.equal(wall.userData.surface.revision, "off-white-brick-v1");
+  assert.equal(wall.userData.revision, "roadside-walls-v4");
+  assert.equal(wall.userData.surface.revision, "red-brick-v1");
   assert.equal(wall.castShadow, true); assert.equal(wall.receiveShadow, false);
   assert.equal(wall.userData.role, "gis_roadside_wall"); assert.equal(wall.userData.segment_count, 2);
   assert.equal(wall.userData.fixed, true); assert.equal(wall.userData.editable, false);

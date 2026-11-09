@@ -147,8 +147,8 @@ test("all named palettes produce finite opaque materials and bounded determinist
 test("roadside brick keeps four staggered courses at the declared metre scale with grey recessed joints", () => {
   const THREE = recordingThree(), owner = createRoadviewMaterials(THREE);
   const material = owner.get("roadsideBrick"), spec = ROADSIDE_BRICK_SURFACE;
-  assert.equal(spec.revision, "off-white-brick-v1");
-  assert.equal(spec.color, "#cdceca");
+  assert.equal(spec.revision, "red-brick-v1");
+  assert.equal(spec.color, "#a6523d");
   assert.deepEqual(spec.tile_m, [0.96, 0.28]);
   assert.deepEqual(spec.brick_pitch_m, [0.24, 0.07]);
   assert.ok(Object.isFrozen(spec) && Object.isFrozen(spec.tile_m) && Object.isFrozen(spec.brick_pitch_m));
@@ -172,9 +172,9 @@ test("roadside brick keeps four staggered courses at the declared metre scale wi
   assert.ok(Math.abs(jointPixels / width * spec.tile_m[0] - spec.mortar_width_m) <= spec.tile_m[0] / width);
   const rgb = (x, y) => [...material.map.image.data.slice((y * width + x) * 4, (y * width + x) * 4 + 3)];
   const brick = rgb(width / 16, height / 8), mortar = rgb(0, height / 8);
-  assert.ok(brick.every(channel => channel >= 190 && channel <= 220), "brick is off-white, not pure white");
-  assert.ok(mortar.every(channel => channel >= 135 && channel <= 170), "mortar is visibly grey");
-  assert.ok(brick.every((channel, i) => channel > mortar[i] + 25));
+  assert.ok(brick[0] > brick[1] + 60 && brick[0] > brick[2] + 80, "brick has a red-brown tone");
+  assert.ok(mortar.every(channel => channel >= 115 && channel <= 170), "mortar is visibly grey");
+  assert.ok(mortar[1] > brick[1] + 35 && mortar[2] > brick[2] + 35, "grey joints contrast with red bricks");
   for (let n = 0; n < 100; n++) assert.strictEqual(owner.get("roadsideBrick"), material);
   assert.equal(THREE.resources.length, 3, "all wall sections share one material and two textures");
   owner.dispose();

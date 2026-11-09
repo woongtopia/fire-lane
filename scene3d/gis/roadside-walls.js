@@ -3,7 +3,7 @@ import { groundToWorldXYZ } from "../view/ground-frame.js";
 import { createRoadviewMaterials, ROADSIDE_BRICK_SURFACE } from "./roadview-materials.js";
 
 export const ROAD_SIDE_WALL_SPEC = Object.freeze({
-  revision: "roadside-walls-v3",
+  revision: "roadside-walls-v4",
   road_width_lt_m: 6,
   road_width_basis: "GIS_DERIVED_MIN_WIDTH",
   height_m: 10,
@@ -70,7 +70,7 @@ export function createRoadsideWalls(THREE, group) {
       materials = createRoadviewMaterials(THREE);
       const material = materials.get("roadsideBrick");
       mesh = new THREE.Mesh(geometry, material);
-      mesh.name = "도로 양옆 가상 회백색 벽돌 벽 · 높이 10m";
+      mesh.name = "도로 양옆 가상 적벽돌 벽 · 높이 10m";
       mesh.userData = { role: "gis_roadside_wall", fixed: true, editable: false,
         ...ROAD_SIDE_WALL_SPEC, segment_count: vertices.length / 18 };
       mesh.castShadow = true;

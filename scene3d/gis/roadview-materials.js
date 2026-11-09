@@ -3,7 +3,7 @@
    Callers own geometry, metre UVs, normals, and shadow settings. */
 
 export const ROADSIDE_BRICK_SURFACE = Object.freeze({
-  revision: "off-white-brick-v1", color: "#cdceca",
+  revision: "red-brick-v1", color: "#a6523d",
   tile_m: Object.freeze([0.96, 0.28]), brick_pitch_m: Object.freeze([0.24, 0.07]),
   mortar_width_m: 0.01, bump_scale_m: 0.003, roughness: 0.97,
 });
@@ -21,7 +21,7 @@ const PALETTES = Object.freeze({
   paleBrick: { rgb: [214, 215, 203], mortar: [161, 165, 156], pattern: "brick", period: [0.6, 0.16], roughness: 0.94, bump: 0.003 },
   roadsideBrick: {
     rgb: [0, 1, 2].map((channel) => Number.parseInt(ROADSIDE_BRICK_SURFACE.color.slice(1 + channel * 2, 3 + channel * 2), 16)),
-    mortar: [155, 154, 149], pattern: "brick", period: ROADSIDE_BRICK_SURFACE.tile_m,
+    mortar: [151, 143, 132], pattern: "brick", period: ROADSIDE_BRICK_SURFACE.tile_m,
     grid: ROADSIDE_BRICK_SURFACE.tile_m.map((span, axis) => span / ROADSIDE_BRICK_SURFACE.brick_pitch_m[axis]),
     joints: ROADSIDE_BRICK_SURFACE.brick_pitch_m.map((pitch) => ROADSIDE_BRICK_SURFACE.mortar_width_m / pitch),
     textureSize: [256, 64], roughness: ROADSIDE_BRICK_SURFACE.roughness, bump: ROADSIDE_BRICK_SURFACE.bump_scale_m,
