@@ -295,7 +295,11 @@ Node 자식 프로세스가 제한된 환경에서는 지원되는 Node의 `--ex
 
 통합 화면의 **시나리오 → GIS 자동 촬영**에서 공통 API 요청 대기를 시작한다. 시나리오 연동 설정의 API 주소를 사용하며, 비어 있으면 분석창 설정을 사용한다. 같은 출처의 공개 시연 API는 로그인 없이 사용하고 보호 모드는 기존 팀 로그인 세션을 사용한다(DECISIONS §383-3·§402). GIS와 같은 시나리오 ID·탭 ID, 사전에 정한 기대 결과와 근거를 입력한다. 서버 시나리오를 저장·불러오면 해당 ID를 채우고 파일 가져오기·화면 초기화는 ID를 비운다. `tab-demo-1`은 GIS와 3D 첫 연결 시험에 함께 사용하는 임시 기본값이며 탭 자동 연결 기능이 아니다. 화면을 여는 것만으로 요청 대기를 시작하지 않는다.
 
-`capture-request-worker.js`는 `/api/v1/capture-requests`에서 지정 탭의 대기 요청을 조회하고 현재 시나리오와 맞는 회차만 받는다. GIS가 선정한 **고유 CCTV ID**를 각 지점의 모든 설정 방향으로 펼친 뒤, 방향별 도로 ID·실행 UUID를 PUT으로 먼저 수령 보고한다. 수령에 성공해야 촬영하며, `/api/v1/photos` 등록 직후 사진 ID를 먼저 보고하고 분석 요청·조회·최종 결과 보고를 이어간다. 표시 번호로 지점을 추정하거나 3D에서 도착지 반경을 다시 계산하지 않는다. 촬영·등록·분석 전 서버 상태를 확인해 GIS 취소·만료 회차의 후속 작업을 막는다. 공통 API 계약과 GIS 코드는 이 연결에서 바꾸지 않는다.
+`capture-request-worker.js`는 `/api/v1/capture-requests`에서 지정 탭의 대기 요청을 조회하고 현재 시나리오와 맞는 회차만 받는다. GIS가 선정한 **고유 CCTV ID**를 각 지점의 설정 방향으로 펼치며, 요청에 `road_segment_ids`가 있으면 그 도로를 찍는 방향만 남긴다. 방향별 도로 ID·실행 UUID를 PUT으로 먼저 수령 보고하고, 수령에 성공해야 촬영한다. `/api/v1/photos` 등록 직후 사진 ID를 먼저 보고하고 분석 요청·조회·최종 결과 보고를 이어간다. 표시 번호로 지점을 추정하거나 3D에서 도착지 반경을 다시 계산하지 않는다. 촬영·등록·분석 전 서버 상태를 확인해 GIS 취소·만료 회차의 후속 작업을 막는다. 공통 API 계약과 GIS 코드는 이 연결에서 바꾸지 않는다.
+
+2026-11-09 [#416](https://github.com/woongtopia/fire-lane/issues/416)의 3D 필터는 `direction.id`의 대표 도로 ID로 고르며, 4방향 중 2·4번이 해당하면 원래 번호 그대로 2장만 찍는다. 같은 요청 도로를 보는 여러 방향은 모두 유지한다. 맞는 방향이 없는 CCTV는 사진 없이 `no_requested_road` 실패를 보고한다. 명시한 빈 목록·잘못된 ID는 거부하고, 같은 회차의 도로 목록이 바뀌면 후속 촬영을 중단한다. 미지정·null은 기존 전체 방향 요청과 호환한다. null 처리와 클라이언트 한도(중복 없는 1~500개, ID당 200자)는 서버 최종 계약과 대조할 가정이다(DECISIONS §383-5).
+
+경로와 도착지 150m 내 대상 선정은 GIS가 맡는다. 이번 변경은 3D 수신·필터 구현이며, GIS가 경로 도로 목록을 보내고 서버가 그대로 보존하는 연결·실제 팀 회차 검수·dev 반영은 별도다. 목록이 없는 기존 요청은 전체 방향이므로 이 변경만으로 팀 서버가 경로 방향만 촬영한다고 판단하지 않는다.
 
 기존 직접 호출 진입점 `scene3d/vehicles/playground/main.js`의 `captureRequestedCameras(request, settings)`도 유지한다. 이 기본 호출은 사진 등록만 실행하며, 위 요청 처리기가 `analyze: true`를 지정한 실행에서만 자동 분석을 연결한다.
 
@@ -305,7 +309,7 @@ Node 자식 프로세스가 제한된 환경에서는 지원되는 Node의 `--ex
 
 | 인자 | 필요한 값 |
 |---|---|
-| `request` | `capture_request_id`, `context_id`, `scenario_id`, `camera_ids`(GIS 고유 ID 배열) |
+| `request` | `capture_request_id`, `context_id`, `scenario_id`, `camera_ids`(GIS 고유 ID 배열), 선택적인 `road_segment_ids`(촬영할 경로 도로 ID 배열) |
 | `settings` | `apiBase`, `configId`, `vehicleProfileId`, `privacyReviewRef`. 공개 시연은 같은 출처에 로그인 없이 요청하고 보호 모드는 로그인 세션을 사용한다. 하위 API를 직접 호출할 때만 선택적으로 `token`을 전달할 수 있다. |
 | 촬영 전 기대 조건 | `settings.expectedOutcome`, `settings.expectedBasis`, 선택적인 `settings.expectedFreeWidthM`(0 이상 유한값 또는 null), `settings.sceneVersion` |
 
