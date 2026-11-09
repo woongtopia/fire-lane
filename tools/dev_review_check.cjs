@@ -10,20 +10,22 @@ const CONTEXT = configured.status_context;
 const POLICY = Object.freeze({
   base: configured.base_branch,
   primary: configured.primary_reviewer,
+  primaryAuthorReviewer: configured.primary_author_reviewer,
   signalWorkflow: "Dev review signal",
   maxHeadAttempts: 3,
+  // 기존 키 이름을 유지한다. 경로 검증 예외일 뿐 지정 승인을 면제하지 않는다.
   exemptFiles: configured.approval_exempt_files,
   documentFiles: configured.routine_document_files,
   documentPrefixes: configured.routine_document_prefixes,
   contractPrefixes: configured.shared_contract_prefixes,
 });
-if (![CONTEXT, POLICY.base, POLICY.primary].every((value) =>
+if (![CONTEXT, POLICY.base, POLICY.primary, POLICY.primaryAuthorReviewer].every((value) =>
   typeof value === "string" && value.trim())) {
   throw new Error("dev 승인 정책에 지정 리뷰어와 브랜치·검사명이 필요합니다.");
 }
 if (![POLICY.exemptFiles, POLICY.documentFiles, POLICY.documentPrefixes, POLICY.contractPrefixes]
   .every((items) => Array.isArray(items) && items.every((item) => typeof item === "string" && item))) {
-  throw new Error("승인 면제와 공용 문서·계약 경로 목록이 필요합니다.");
+  throw new Error("경로 검증 예외와 공용 문서·계약 경로 목록이 필요합니다.");
 }
 
 const login = (value) => String(value || "").toLowerCase();
@@ -58,7 +60,7 @@ function declarationFields(body) {
 
 function parseDocumentChange(body) {
   const values = declarationFields(body)["공용 문서 변경"];
-  // 예전 PR은 문서 면제를 자동 추정하지 않는다. 명시한 정리만 면제한다.
+  // 예전 PR은 문서의 경로 검증 예외를 자동 추정하지 않는다. 명시한 정리에만 적용한다.
   if (!values.length) return "정책·설계";
   if (values.length !== 1 || !["없음", "정리", "정책·설계"].includes(values[0])) {
     throw new PolicyError("공용 문서 변경은 없음, 정리, 정책·설계 중 하나를 한 번 적어야 합니다.");
@@ -111,12 +113,12 @@ function reviewersForImpact(pr, paths, ownership) {
     || !ownership.matched_patterns) {
     throw new PolicyError("CODEOWNERS 조회 결과를 확인하지 못했습니다.");
   }
-  const required = new Set(parseImpact(pr.body, ownership.known_owners, pr.user?.login));
+  // 영향 선언과 소유권은 검증하되 필수 승인자 수를 늘리는 데 쓰지 않는다(#425).
+  parseImpact(pr.body, ownership.known_owners, pr.user?.login);
   const known = new Set(ownership.known_owners.map(login));
   const author = `@${login(pr.user?.login)}`;
   const teamAuthor = known.has(author);
   const documentMode = parseDocumentChange(pr.body);
-  if (!teamAuthor) required.add(POLICY.primary);
   for (const filename of paths) {
     const owners = ownership.owners[filename];
     if (!Array.isArray(owners) || !owners.length) throw new PolicyError(`소유자를 확인하지 못한 경로: ${filename}`);
@@ -143,17 +145,15 @@ function reviewersForImpact(pr, paths, ownership) {
     if (typeof pattern !== "string" || !pattern || (sharedContract && !external.length)) {
       throw new PolicyError(`승인 범위를 확정할 수 없는 경로입니다: ${filename}`);
     }
-    for (const owner of external) required.add(owner.slice(1));
   }
-  // 다른 사람의 PR은 독립 작업이어도 재웅이 판단한다(DECISIONS §223 재조정).
-  // 위 계산은 본문·담당 경로 검증과 재웅 본인 PR의 승인 대상에만 쓴다.
-  if (author !== `@${login(POLICY.primary)}`) return [POLICY.primary];
-  return [...required].sort();
+  // 독립 작업·공통 계약 여부와 관계없이 작성자 외 지정자 한 명이 승인한다(#425).
+  return [author === `@${login(POLICY.primary)}` ? POLICY.primaryAuthorReviewer : POLICY.primary];
 }
 
 function evaluateReview(pr, reviews, reviewers) {
   if (!Array.isArray(reviews)) throw new Error("리뷰 API 응답이 배열이 아닙니다.");
   if (!Array.isArray(reviewers)) throw new Error("필수 리뷰어를 먼저 확인해야 합니다.");
+  if (!reviewers.length) throw new PolicyError("dev PR에는 작성자 외 지정 승인자가 필요합니다.");
   if (!pr.user?.login || !pr.head?.sha) {
     throw new Error("PR 작성자 또는 현재 커밋을 확인하지 못했습니다.");
   }
@@ -169,7 +169,7 @@ function evaluateReview(pr, reviews, reviewers) {
     effective.set(reviewer, review);
     if (review.state === "CHANGES_REQUESTED") changeRequesters.add(reviewer);
   }
-  // 승인 면제는 이미 요청된 수정을 없애지 않는다. 이전 SHA의 재승인도
+  // 지정자 한 명의 승인은 다른 사람이 요청한 수정을 없애지 않는다. 이전 SHA의 재승인도
   // 새 커밋 검토를 대신하지 않는다. GitHub의 해제는 원래 리뷰의 상태를
   // DISMISSED로 바꾼다. 별도 리뷰의 해제로 남은 수정 요청을 지우지 않는다.
   const requestedChanges = [...changeRequesters].filter((reviewer) => {
@@ -187,9 +187,7 @@ function evaluateReview(pr, reviews, reviewers) {
   if (missing.length) {
     return { state: "failure", reviewers, missing, reason: `${missing.map((name) => `@${name}`).join(", ")}의 현재 커밋 승인이 필요합니다.` };
   }
-  return { state: "success", reviewers, missing: [], reason: reviewers.length
-    ? "필요한 담당자 모두 현재 커밋을 승인했습니다."
-    : "독립 작업: 다른 파트의 승인 대상이 없습니다." };
+  return { state: "success", reviewers, missing: [], reason: "필수 리뷰어가 현재 커밋을 승인했습니다." };
 }
 
 async function inspectPull({ github, repo, pr, resolveOwnership = readOwnership }) {
