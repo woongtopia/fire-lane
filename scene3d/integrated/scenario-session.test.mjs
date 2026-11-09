@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { bindScenarioSession, readScenario, scenarioDocument, SCENARIO_FORMAT,
+import { bindScenarioSession, readScenario, scenarioDocument, scenarioSceneContent, SCENARIO_FORMAT,
   SCENARIO_STORAGE_KEY, MAX_SCENARIO_BYTES } from './scenario-session.js';
 
 const { JSDOM } = createRequire(import.meta.url)('jsdom');
@@ -24,6 +24,26 @@ const makeState = () => ({
 });
 const encoded = (state = makeState(), fingerprint = FINGERPRINT) =>
   JSON.stringify(scenarioDocument(state, fingerprint, SAVED_AT));
+
+test('서버 JSONB의 중첩 객체 키 순서만 달라지면 같은 촬영 조건으로 비교한다', () => {
+  const jsonbOrder = value => Array.isArray(value) ? value.map(jsonbOrder)
+    : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value)
+      .sort((a, b) => a.length - b.length || a.localeCompare(b)).map(key => [key, jsonbOrder(value[key])])) : value;
+  const original = makeState(), restored = jsonbOrder(original), before = JSON.stringify(restored);
+  assert.notEqual(JSON.stringify(restored), JSON.stringify(original));
+  assert.equal(scenarioSceneContent(restored), scenarioSceneContent(original));
+  assert.equal(JSON.stringify(restored), before, '비교 과정은 저장된 객체·배열 순서를 수정하지 않는다');
+  for (const edit of [
+    state => { state.virtual_cameras[0].position.reverse(); },
+    state => { state.virtual_cameras[0].heading_deg += 1; },
+    state => { state.placements[0].dimensions_m.width += 1; },
+    state => { state.environment.weather.weather.strength = 0.8; },
+    state => { state.faults[0].mode = 'camera_offline'; },
+  ]) {
+    const changed = structuredClone(restored); edit(changed);
+    assert.notEqual(scenarioSceneContent(changed), scenarioSceneContent(original));
+  }
+});
 
 function fixture(t, { initial = null, storageGetError = false, storageSetError = false,
   restoreError = false, baseState = makeState(), confirmReset = true, libraryClient = null } = {}) {

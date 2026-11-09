@@ -19,8 +19,11 @@ export function scenarioSceneContent(state) {
   if (environment?.weather?.weather) delete environment.weather.weather.phase_s;
   const faults = [...state.faults].sort((a, b) => a.direction_id.localeCompare(b.direction_id)
     || a.site_id.localeCompare(b.site_id));
+  // PostgreSQL JSONB에서 되돌아온 객체의 키 순서는 촬영 조건이 아니다.
+  // 좌표·배치 배열의 순서와 실제 값은 유지하고 객체 키만 정규화한다.
   return JSON.stringify({ placements: state.placements, virtual_cameras: state.virtual_cameras,
-    environment, faults });
+    environment, faults }, (_key, value) => value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value);
 }
 
 export function readScenario(text, fingerprint) {

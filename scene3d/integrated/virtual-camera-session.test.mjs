@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createVirtualCameraSession, SAVE_VIRTUAL_SCENE } from './virtual-camera-session.js';
+import { createVirtualCameraState } from '../cctv/virtual-camera-state.js';
+import { syntheticTrialRoad } from '../fixtures/trial-road.js';
 
 const camera = () => ({ id: 'virtual-cctv-session-105', number: 105, display_number: 1,
   session_id: 'session', position: [0, 20], heading_deg: 0 });
@@ -38,6 +40,27 @@ test('only server-confirmed same scene provides scenario and virtual camera regi
   assert.equal(actual.road_reason, null);
   assert.ok(Number.isFinite(actual.longitude) && Number.isFinite(actual.latitude));
   assert.equal(Object.hasOwn(actual, 'error'), false);
+});
+
+test('JSONB에서 불러온 시나리오를 실제 CCTV 상태로 복원해도 같은 사진 연결을 유지한다', () => {
+  const jsonbOrder = value => Array.isArray(value) ? value.map(jsonbOrder)
+    : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value)
+      .sort((a, b) => a.length - b.length || a.localeCompare(b)).map(key => [key, jsonbOrder(value[key])])) : value;
+  const app = setup(), saved = jsonbOrder(initial()), serialized = JSON.stringify(saved);
+  const restored = createVirtualCameraState({ roads: syntheticTrialRoad([-10, -10, 10, 80]),
+    firstNumber: 105, sessionId: 'new-page', bounds: [-20, -20, 20, 90] });
+  const prepared = restored.prepareRestore(saved.virtual_cameras);
+  assert.equal(prepared.ok, true); prepared.commit();
+  // main.restoreSceneState/getSceneState처럼 배치 레코드와 환경 객체를 다시 만든다.
+  app.state = { ...initial(), virtual_cameras: restored.list() };
+  app.session.setScenario('scenario-abcd', saved);
+  const result = app.capture();
+  assert.equal(result.scenario_id, 'scenario-abcd');
+  assert.equal(result.camera_id, saved.virtual_cameras[0].id);
+  assert.equal(result.road_segment_id, 'road-north');
+  assert.equal(JSON.stringify(saved), serialized, '원래 서버 문서는 보존한다');
+  app.state.virtual_cameras[0].heading_deg = 180;
+  blocked(app.capture(), '실제 위치·방향 변경까지 같은 저장 장면으로 취급하지 않는다');
 });
 
 test('camera view, selection, panel changes and running precipitation phase do not invalidate the snapshot', () => {

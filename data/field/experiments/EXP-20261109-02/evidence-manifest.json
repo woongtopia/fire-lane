@@ -1,0 +1,186 @@
+{
+  "raw_root": "/workspace/firelane-evidence/scenario-gis-20261109",
+  "nav_source_commit": "9e071cab",
+  "excluded_from_manifest": [
+    "nav-export (read-onlygitarchive)",
+    "cdn-cache (actual external dependencies)",
+    "__pycache__"
+  ],
+  "files": [
+    {
+      "path": "01-3d-gis-cache-failure.log",
+      "bytes": 13976,
+      "sha256": "4b3a22568277e0fe46567bda2654a4e920df2b24192b153e022812543063b34c"
+    },
+    {
+      "path": "01-3d-loaded-capture.png",
+      "bytes": 919268,
+      "sha256": "10a753fe7335149a27078a5129de7d65b3086c95bad4dfffd9c841abac27648a"
+    },
+    {
+      "path": "01-3d-results-before-gis-cache-failure.json",
+      "bytes": 19860,
+      "sha256": "75052d2e68dc6bd9ce85f4a753adb48d66139d7de4d3b31dd249fbfd3f4a055a"
+    },
+    {
+      "path": "02-gis-continuation-results.json",
+      "bytes": 25936,
+      "sha256": "e0153402a564798afbf28be8509dd26454ba1dae7b12dece5a2b19e1da0077c3"
+    },
+    {
+      "path": "02-gis-installed-camera.png",
+      "bytes": 357905,
+      "sha256": "8fbb9d79b1197f4a3b27fd6a81e96790b3f9436ad305374b023d6ac0d28308a0"
+    },
+    {
+      "path": "02-gis-popup-target-attempt.log",
+      "bytes": 1379,
+      "sha256": "ce77fd1ddf49874d92f53ebc83b4ba88937f3d8d31acbc2e79cd31680f25b81b"
+    },
+    {
+      "path": "03-gis-final-results.json",
+      "bytes": 20714,
+      "sha256": "d8fa7983e746d38b952f1c96d932d26b85a6a177064d4ba4cbcaa5bbcb72aa5e"
+    },
+    {
+      "path": "03-gis-original-photo.png",
+      "bytes": 15881,
+      "sha256": "8061ee30cd67fb34fb25b3477a3e1407a549d8a7659b98a031b71bd555c16a3d"
+    },
+    {
+      "path": "04-gis-empty-other-scenario.png",
+      "bytes": 23483,
+      "sha256": "b958b70fa91259b04f640c64f7b1504b9ce089687c3296dbe609eff6f5d07f4d"
+    },
+    {
+      "path": "04-gis-glyph-fixture-results.json",
+      "bytes": 23543,
+      "sha256": "0e674567f9304fb9f4c32059cecb031cd892d8c687fea87d4cee0f68aae924c4"
+    },
+    {
+      "path": "05-gis-original-photo-style-ready.png",
+      "bytes": 15881,
+      "sha256": "8061ee30cd67fb34fb25b3477a3e1407a549d8a7659b98a031b71bd555c16a3d"
+    },
+    {
+      "path": "05-gis-styled-proof-results.json",
+      "bytes": 25796,
+      "sha256": "82e214aa196325632afd8d912aed0e0a76c201838f76ab462f96079036c9c703"
+    },
+    {
+      "path": "browser-results.json",
+      "bytes": 19860,
+      "sha256": "75052d2e68dc6bd9ce85f4a753adb48d66139d7de4d3b31dd249fbfd3f4a055a"
+    },
+    {
+      "path": "browser.log",
+      "bytes": 13976,
+      "sha256": "4b3a22568277e0fe46567bda2654a4e920df2b24192b153e022812543063b34c"
+    },
+    {
+      "path": "browser_check.py",
+      "bytes": 19607,
+      "sha256": "bd42ecb132a3eafdd20f4a382efce7f05dbc6a514d1b15f8f681b22dd13be4b2"
+    },
+    {
+      "path": "failure.png",
+      "bytes": 6989,
+      "sha256": "2b59b0fa2e084b732e45c454ffa3d73c4932c5e3b6e3f3b21ac1a142bf0c0625"
+    },
+    {
+      "path": "gis-before-click-2.png",
+      "bytes": 354397,
+      "sha256": "b23600d56a8b59f58b4f8d55fe23de1de0c6cd41feb31c697c2f59d90e1799c5"
+    },
+    {
+      "path": "gis-continuation.log",
+      "bytes": 1379,
+      "sha256": "ce77fd1ddf49874d92f53ebc83b4ba88937f3d8d31acbc2e79cd31680f25b81b"
+    },
+    {
+      "path": "gis-final.log",
+      "bytes": 4240,
+      "sha256": "f62d244dca96af94b33415380c49d1219066eefe0549503298afc008e3f45c64"
+    },
+    {
+      "path": "gis-glyph-fixture.log",
+      "bytes": 1519,
+      "sha256": "87a001c1fce923cbb956fb5b8efe8f5d3afd018c29e8ab3282468fabf948e5d2"
+    },
+    {
+      "path": "gis-style-proof.log",
+      "bytes": 2034,
+      "sha256": "9777d50acbf78cc6762d10ed39617aa5a7fface5c765c2186feca21072857c53"
+    },
+    {
+      "path": "gis-styled-before-click-2.png",
+      "bytes": 355887,
+      "sha256": "6a11cf02bee2c4561893c4c0f48f0d620cba690d30cce3f8baaa7d81b96a506c"
+    },
+    {
+      "path": "gis-target-failure.png",
+      "bytes": 254253,
+      "sha256": "e06d218e5c8137ff4cf0259ce30b253e0f92d84be0bde202004f87caea69a9a4"
+    },
+    {
+      "path": "gis_continuation.py",
+      "bytes": 17722,
+      "sha256": "76f49eceeac07cd8ec722139458dc740cb7c946378800dfb97f0d468435619d6"
+    },
+    {
+      "path": "gis_final.py",
+      "bytes": 18791,
+      "sha256": "a07c0195e4137b6bf9e9b8e59d99fc18311ffcaff334b41c8f66152dc7a447b3"
+    },
+    {
+      "path": "gis_glyph_fixture.py",
+      "bytes": 18935,
+      "sha256": "ac8e0cc4f0580c0351488fa840f519f4d03e9503a0f92058c92c302f2089c90e"
+    },
+    {
+      "path": "gis_style_proof.py",
+      "bytes": 19371,
+      "sha256": "219baa1db9e21cfa0d7ceac5f9995552da1e72b44c8c1d694d0a539eb57fe6f4"
+    },
+    {
+      "path": "nav-focused-export-tests.tap",
+      "bytes": 685,
+      "sha256": "0c66342f790a9975aa9e855b0c9669aa568265652db8886c641d13c64ce3c1d2"
+    },
+    {
+      "path": "nav-focused-tests.tap",
+      "bytes": 543,
+      "sha256": "40d79de34339694cdf9439ba74b5e66ecc577aa702c8b38e1363042dfbd174be"
+    },
+    {
+      "path": "photo-1.json",
+      "bytes": 18218,
+      "sha256": "52a082a37aaeea8a05d3b238fc1561fcba914e6dd66504d00611bee1f635297d"
+    },
+    {
+      "path": "photo-1.png",
+      "bytes": 1148573,
+      "sha256": "787bb6647db33eaa7f95b850ce19e04e629cdcfe82cdcd70a5059aae89d868c5"
+    },
+    {
+      "path": "photo-2.json",
+      "bytes": 18218,
+      "sha256": "df4d8d781aea2cc5c0242860398527a5684136d05c3fdd311cbe848c50f80fcf"
+    },
+    {
+      "path": "photo-2.png",
+      "bytes": 1148573,
+      "sha256": "787bb6647db33eaa7f95b850ce19e04e629cdcfe82cdcd70a5059aae89d868c5"
+    },
+    {
+      "path": "scenario-1.json",
+      "bytes": 4224,
+      "sha256": "37d292f0734767a47975df35fd7325232ddc457e7b2c2c74ac40a5de51887f19"
+    },
+    {
+      "path": "scenario-2.json",
+      "bytes": 4224,
+      "sha256": "9e4ecd9255b2040b14b57a3b858b9868dc480e1f6312cb0b356f6c48f525780e"
+    }
+  ]
+}
