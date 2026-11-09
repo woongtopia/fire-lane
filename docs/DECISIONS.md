@@ -10945,6 +10945,8 @@ PR #414 최신 커밋(7830637f) 리뷰에서 지적된 네 가지를 고쳤다. 
 
 **촬영 회차 접수도 시나리오 잠금·삭제 기록을 확인한다.** `POST /capture-requests`는 `scenario_id`를 대조하지 않아 `DELETE /scenarios/{id}`가 200을 돌려준 뒤에도 같은 ID의 회차가 201 pending으로 접수됐고, 그 회차의 사진 등록이 404로 실패해 취소·만료될 때까지 데이터셋의 다른 회차를 막았다. 이제 회차 생성(`capture_requests.create`)은 사진 등록·분석 접수와 같은 `scenario_repository.lock_for_scenario_write`를 먼저 부른다. 삭제가 먼저 끝났으면 404 `not_found`로 접수하지 않고, 접수가 먼저면 삭제가 그 회차를 보고 409 `job_not_ready`를 돌려준다(§412의 기존 규칙).
 
+**같은 도로를 건드리는 삭제끼리는 도로 상태 행 잠금으로 줄을 선다(48dac208 지혜 재리뷰 보완).** 삭제는 자기 시나리오의 조언 잠금만 잡고 도로 상태 행은 "지울 결과가 현재본인 도로"만 잠갔다. 같은 도로에 A·B의 결과가 있고 B가 현재본일 때 둘을 동시에 지우면, A는 그 도로를 잠그지 않은 채 지나가고 B의 삭제가 도로를 A의 결과로 복원한 뒤 A가 자기 결과를 지우다 외래 키(`fk_road_status_analysis_result`) 오류로 500이 났다. 이제 삭제는 지울 결과와 복원 대상을 정하기 전에 그 시나리오 사진이 걸린 도로의 상태 행 전체(모든 차량)를 `FOR UPDATE`로 잠근다(`scenario_deletion._lock_roads`, 정렬 순서는 복원 조회와 같다). 먼저 끝난 삭제가 이 시나리오의 결과를 현재본으로 되살렸으면 뒤의 삭제가 잠금 뒤 조회에서 그것을 보고 다시 되돌린다. 어느 순서든 두 삭제 모두 200이고, 남은 관측이 없으면 `missing`이다.
+
 **사진 확대 검사는 jsdom 31의 transform 표기도 읽는다.** CI(`contract-shared`)의 `npm install --no-save jsdom`이 31.0.0을 받으면서 `translate(0px, 0px)`가 `translate(0px)`로 직렬화되어 `tests/web_photo_zoom.test.mjs`의 7개가 두 번째 값을 읽지 못해 실패했다. 확대 기능(`web/js/ui/photo-zoom.js`)은 그대로이고 검사의 정규식만 두 표기를 모두 받도록 고쳤다. 의존성 버전은 고정하지 않았다.
 
-강제자 — `tests/test_api_scenarios_postgres.py`(B의 실패가 비운 도로를 B 삭제가 A의 초록으로 복원하고 A의 실패가 먼저 비운 도로는 그대로 missing이며 변경 목록에 없음, 지운 시나리오의 촬영 회차 404와 남은 시나리오의 회차 201), `tests/web_photo_zoom.test.mjs`(jsdom 30.1·31.0 모두 통과).
+강제자 — `tests/test_api_scenarios_postgres.py`(B의 실패가 비운 도로를 B 삭제가 A의 초록으로 복원하고 A의 실패가 먼저 비운 도로는 그대로 missing이며 변경 목록에 없음, 지운 시나리오의 촬영 회차 404와 남은 시나리오의 회차 201, 같은 도로를 공유하는 두 시나리오의 동시 삭제를 두 순서로 재현해 둘 다 200이고 도로가 missing), `tests/web_photo_zoom.test.mjs`(jsdom 30.1·31.0 모두 통과).

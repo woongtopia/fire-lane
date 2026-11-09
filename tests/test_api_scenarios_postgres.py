@@ -912,3 +912,110 @@ def test_capture_round_for_a_deleted_scenario_is_rejected_at_admission(scenario_
     with psycopg.connect(scenario_pg.admin_dsn) as admin:
         assert admin.execute("SELECT scenario_id, status FROM simulation.capture_request").fetchall() == [
             (kept, "pending")]
+
+
+def wait_for_row_lock_waiter(pg, timeout=5.0) -> bool:
+    """이 시험 DB에서 행 잠금(조언 잠금이 아닌)을 기다리는 세션이 생길 때까지 기다린다."""
+    deadline = time.monotonic() + timeout
+    with psycopg.connect(pg.admin_dsn, autocommit=True) as admin:
+        while time.monotonic() < deadline:
+            waiting = admin.execute("""SELECT count(*) FROM pg_stat_activity
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                  AND wait_event <> 'advisory'""").fetchone()[0]
+            if waiting:
+                return True
+            time.sleep(0.02)
+    return False
+
+
+@pytest.mark.parametrize("first", ["a_locks_first", "b_restores_first"])
+def test_concurrent_deletes_sharing_a_road_both_succeed_and_leave_missing(scenario_pg, monkeypatch, first):
+    """같은 도로에 A·B 결과가 있고 B가 현재본일 때 둘을 동시에 지워도 둘 다 200이고 도로는 missing이다.
+
+    a_locks_first: A가 도로 상태 행을 잠근 채 삭제를 진행하고 B는 그 잠금을 기다린 뒤 missing으로 되돌린다.
+    b_restores_first: A가 도로를 잠그기 전에 B가 삭제·복원(현재본 → A의 결과)을 끝낸다. 수정 전에는 이
+    순서에서 A가 복원을 보지 못한 채 자기 결과를 지우다 외래 키 오류로 500이 났다(DECISIONS §416).
+    """
+    # 모듈 맨 위에서 import하면 features 패키지보다 먼저 읽혀 순환 import가 난다(features.scenarios가 이 모듈을 쓴다).
+    from firelane_api import scenario_deletion
+
+    seed_roads(scenario_pg)
+    png_a, png_b = photo_png("gold"), photo_png("indigo")
+    app, _ = full_app(scenario_pg, {hashlib.sha256(png_a).hexdigest(): 4.0,
+                                    hashlib.sha256(png_b).hexdigest(): 2.0})
+    with TestClient(app) as client:
+        scenario_a = upload(client, key="save-a").json()["scenario_id"]
+        scenario_b = upload(client, key="save-b", document=changed_document()).json()["scenario_id"]
+        result_a = analyze_photo(client, key="job-a", photo_id=register_photo(
+            client, key="photo-a", png=png_a, scenario_id=scenario_a, camera_id=CAMERA_ID,
+            road_id=ROAD_A).json()["photo_id"])
+        result_b = analyze_photo(client, key="job-b", photo_id=register_photo(
+            client, key="photo-b", png=png_b, scenario_id=scenario_b, camera_id=CAMERA_ID,
+            road_id=ROAD_A).json()["photo_id"])
+        assert road_status(client, road=ROAD_A)["analysis_result_id"] == result_b["analysis_result_id"]
+
+    def delete(scenario, key):
+        with TestClient(app) as client:
+            return client.delete(f"/api/v1/scenarios/{scenario}", headers={**HEADERS, "Idempotency-Key": key})
+
+    entered = threading.Event()
+    if first == "a_locks_first":
+        # A가 도로를 잠그고 자기 결과를 지운 뒤 삭제 기록 직전(_utc)에 멈춰, B가 그 행 잠금을 기다리는지 본다.
+        waited = []
+        original_utc = scenario_deletion._utc
+
+        def paused_utc(*args, **kwargs):
+            if not entered.is_set():
+                entered.set()
+                waited.append(wait_for_row_lock_waiter(scenario_pg))
+            return original_utc(*args, **kwargs)
+
+        monkeypatch.setattr(scenario_deletion, "_utc", paused_utc)
+        pair = run_both("delete-a", lambda: delete(scenario_a, "del-a"), lambda: delete(scenario_b, "del-b"), entered)
+        removed_a, removed_b = pair[0].result(timeout=30), pair[1].result(timeout=30)
+        assert waited == [True], "B 삭제가 A가 잠근 도로 상태 행을 기다렸다."
+    else:
+        # A가 도로를 잠그기 직전에 멈추고, 그동안 B의 삭제·복원을 끝낸다.
+        done = threading.Event()
+        original_lock = scenario_deletion._lock_roads
+
+        def paused_lock(*args, **kwargs):
+            if not entered.is_set():
+                entered.set()
+                assert done.wait(30), "B 삭제가 끝나지 않았다."
+            return original_lock(*args, **kwargs)
+
+        def delete_b():
+            try:
+                return delete(scenario_b, "del-b")
+            finally:
+                done.set()
+
+        monkeypatch.setattr(scenario_deletion, "_lock_roads", paused_lock)
+        pair = run_both("delete-a", lambda: delete(scenario_a, "del-a"), delete_b, entered)
+        removed_a, removed_b = pair[0].result(timeout=30), pair[1].result(timeout=30)
+
+    assert removed_a.status_code == 200, removed_a.text
+    assert removed_b.status_code == 200, removed_b.text
+    changed_a = [row for row in removed_a.json()["changed_roads"] if row["vehicle_profile_id"] == VEHICLE_ID]
+    [changed_b] = [row for row in removed_b.json()["changed_roads"] if row["vehicle_profile_id"] == VEHICLE_ID]
+    if first == "a_locks_first":
+        # A의 결과는 현재본이 아니었고, 뒤에 온 B는 남은 관측이 없어 missing으로 되돌린다.
+        assert changed_a == []
+        assert (changed_b["observation_state"], changed_b["analysis_result_id"], changed_b["version"]) == (
+            "missing", None, 3)
+    else:
+        # B가 먼저 A의 결과로 복원했고(버전 3), A는 그 복원을 보고 missing으로 되돌린다(버전 4).
+        assert (changed_b["observation_state"], changed_b["analysis_result_id"], changed_b["version"]) == (
+            "current", result_a["analysis_result_id"], 3)
+        [changed_a] = changed_a
+        assert (changed_a["observation_state"], changed_a["analysis_result_id"], changed_a["version"]) == (
+            "missing", None, 4)
+    with TestClient(app) as client:
+        final = road_status(client, road=ROAD_A)
+        assert (final["observation_state"], final["analysis_result_id"], final["effective_passability"]) == (
+            "missing", None, "review_required")
+    with psycopg.connect(scenario_pg.admin_dsn) as admin:
+        assert admin.execute("SELECT count(*) FROM simulation.analysis_result").fetchone() == (0,)
+        assert admin.execute("SELECT count(*) FROM simulation.scenario").fetchone() == (0,)
+        assert admin.execute("SELECT count(*) FROM simulation.scenario_deletion").fetchone() == (2,)

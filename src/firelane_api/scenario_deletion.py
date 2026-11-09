@@ -13,6 +13,10 @@
 거절되고, 접수가 먼저면 삭제가 그 작업·회차를 보고 409를, 등록이 먼저면 삭제가 그 사진까지
 지운다(DECISIONS §412·§416).
 
+같은 도로에 결과를 둔 다른 시나리오의 삭제와는 그 도로의 road_status 행 잠금(_lock_roads)으로 줄을
+선다. 복원 대상을 정하기 전에 잠그므로, 먼저 끝난 삭제가 이 시나리오의 결과를 현재본으로 되살렸어도
+뒤의 삭제가 그것을 보고 다시 되돌린다. 두 삭제 모두 200이고 남은 관측이 없으면 missing이다(§416).
+
 IN    ScopedTransaction, scenario_id, actor_id
 OUT   응답 본문(삭제 건수·바뀐 도로)과 정리할 객체 키 목록
 PARAM 없음
@@ -40,6 +44,19 @@ def _utc(value: datetime) -> str:
 
 def _count(tx: ScopedTransaction, query: sql.Composable, params: tuple) -> int:
     return int(tx.execute(query, params).fetchone()[0])
+
+
+def _lock_roads(tx: ScopedTransaction, scenario_id: str) -> None:
+    """이 시나리오 사진이 걸린 도로의 상태 행(모든 차량)을 잠근다. 복원 대상을 정하기 전에 부른다.
+
+    같은 도로를 건드리는 다른 삭제가 끝날 때까지 기다리고, 잠금 뒤의 조회는 그 삭제가 되살린 현재본을
+    본다. 현재본이 아닌 결과만 지우는 삭제도 잠그므로, 그사이 다른 삭제가 이 결과를 현재본으로 복원해
+    외래 키 때문에 지우지 못하는 일이 없다(§416). 잠그는 순서는 _revert_road_status와 같다.
+    """
+    tx.execute(sql.SQL("""SELECT s.road_segment_id, s.vehicle_profile_id FROM {} s
+        WHERE s.road_segment_id IN (SELECT road_segment_id FROM {} WHERE scenario_id = %s)
+        ORDER BY s.road_segment_id, s.vehicle_profile_id FOR UPDATE OF s""").format(
+        tx.table("road_status"), tx.table("photo")), (scenario_id,)).fetchall()
 
 
 def _revert_road_status(tx: ScopedTransaction, result_ids: list[str]) -> list[dict[str, Any]]:
@@ -124,6 +141,8 @@ def delete_scenario(tx: ScopedTransaction, scenario_id: str, *, actor_id: str) -
         WHERE scenario_id = %s ORDER BY id FOR UPDATE""").format(tx.table("photo")),
         (scenario_id,)).fetchall()
     photo_ids = [row[0] for row in photos]
+    # 같은 도로를 건드리는 다른 시나리오 삭제와 줄을 선 뒤에 지울 결과와 복원 대상을 정한다(§416).
+    _lock_roads(tx, scenario_id)
     result_ids = [row[0] for row in tx.execute(sql.SQL(
         "SELECT id FROM {} WHERE photo_id = ANY(%s) ORDER BY id").format(
         tx.table("analysis_result")), (photo_ids,)).fetchall()]
