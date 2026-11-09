@@ -56,6 +56,7 @@ ROOT = Path(__file__).resolve().parents[1]
 UTC = timezone.utc  # noqa: UP017
 
 FORMAT = "firelane.db-backup.v1"
+CONSTRAINT_COMPARISON_VERSION = "postgres-pretty-v1"
 DUMP_NAME = "firelane.dump"
 ROLES_NAME = "roles.sql"
 MANIFEST_NAME = "manifest.json"
@@ -105,10 +106,15 @@ SELECT json_build_array('column', n.nspname || '.' || c.relname,
   WHERE n.nspname = ANY(string_to_array(:'schemas', ',')) AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
     AND a.attnum > 0 AND NOT a.attisdropped
   ORDER BY n.nspname, c.relname, a.attnum;
-SELECT json_build_array('constraint', n.nspname || '.' || c.relname, con.conname, con.contype,
-       pg_get_constraintdef(con.oid))::text
+SELECT json_build_array(def.kind, n.nspname || '.' || c.relname, con.conname, con.contype,
+       def.definition)::text
   FROM pg_constraint con JOIN pg_class c ON c.oid = con.conrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-  WHERE n.nspname = ANY(string_to_array(:'schemas', ',')) ORDER BY n.nspname, c.relname, con.conname;
+  CROSS JOIN LATERAL (VALUES
+       ('constraint', pg_get_constraintdef(con.oid)),
+       ('check_comparison', CASE WHEN con.contype = 'c' THEN pg_get_constraintdef(con.oid, true) END)
+  ) AS def(kind, definition)
+  WHERE n.nspname = ANY(string_to_array(:'schemas', ',')) AND def.definition IS NOT NULL
+  ORDER BY n.nspname, c.relname, con.conname, def.kind;
 SELECT json_build_array('index', i.schemaname || '.' || i.indexname, i.tablename, i.indexdef)::text
   FROM pg_indexes i WHERE i.schemaname = ANY(string_to_array(:'schemas', ','))
   ORDER BY i.schemaname, i.indexname;
@@ -292,7 +298,8 @@ class Docker:
             raise ToolError(stage, "inspect_failed", "컨테이너 정보를 읽지 못했습니다.")
         return data[0]
 
-    def snapshot(self, container: str, stage: str, diagnostics: Path | None = None) -> list:
+    def snapshot(self, container: str, stage: str, diagnostics: Path | None = None, *,
+                 include_checks: bool = False) -> list:
         """psql로 스냅숏을 받아 JSON 배열 목록으로 돌려준다."""
         output = self.check(
             ["exec", "-i", container, "psql", "--no-psqlrc", "--quiet", "--tuples-only",
@@ -306,7 +313,16 @@ class Docker:
         rows = [json.loads(line) for line in output.decode("utf-8").splitlines() if line.strip()]
         if not any(row and row[0] == "database" for row in rows):
             raise ToolError(stage, "snapshot_incomplete", "DB 상태 목록이 비어 있습니다.")
-        return rows
+        return rows if include_checks else [row for row in rows if row[0] != "check_comparison"]
+
+    def snapshot_with_checks(self, container: str, stage: str,
+                             diagnostics: Path | None = None) -> tuple[list, list]:
+        """한 관측의 원시 목록과 PostgreSQL CHECK 비교값을 분리한다."""
+        rows = self.snapshot(container, stage, diagnostics, include_checks=True)
+        raw = [row for row in rows if row[0] != "check_comparison"]
+        checks = [row for row in rows if row[0] == "check_comparison"]
+        _check_definitions(raw, checks, stage)
+        return raw, checks
 
 
 def _canonical(rows: list) -> list[str]:
@@ -337,6 +353,43 @@ def compare_snapshots(expected: list, actual: list) -> dict:
     return {"missing": missing, "unexpected": unexpected, "match": not missing and not unexpected}
 
 
+def _check_definitions(snapshot: list, checks: list, stage: str) -> dict:
+    """보조값은 원시 CHECK 목록 전체와 일대일이어야 한다. 불완전하면 통과시키지 않는다."""
+    raw_checks = [row for row in snapshot if row and row[0] == "constraint"
+                  and len(row) == 5 and row[3] == "c"]
+    valid = isinstance(checks, list) and all(
+        isinstance(row, list) and len(row) == 5 and row[0] == "check_comparison"
+        and row[3] == "c" and all(isinstance(value, str) for value in row)
+        and bool(row[4]) for row in checks
+    )
+    if valid:
+        definitions = {(row[1], row[2]): row[4] for row in checks}
+        keys = {(row[1], row[2]) for row in raw_checks}
+        valid = len(definitions) == len(checks) == len(raw_checks) and set(definitions) == keys
+    if not valid:
+        raise ToolError(stage, "check_comparison_incomplete",
+                        "CHECK 비교 근거가 원시 목록과 맞지 않습니다. 원본 백업을 보존하고 다시 백업하세요.")
+    return definitions
+
+
+def compare_restore_snapshots(expected: list, actual: list, expected_checks: list,
+                              actual_checks: list) -> tuple[dict, list[str]]:
+    """같은 이미지의 PostgreSQL이 만든 CHECK 보조값만 비교한다. 원시 목록은 바꾸지 않는다."""
+    before = _check_definitions(expected, expected_checks, "compare")
+    after = _check_definitions(actual, actual_checks, "compare")
+    actual_rows = {(row[1], row[2]): row for row in actual
+                   if row[0] == "constraint" and len(row) == 5 and row[3] == "c"}
+    adjusted, normalized = [], []
+    for row in expected:
+        if row[0] == "constraint" and len(row) == 5 and row[3] == "c":
+            key = (row[1], row[2])
+            if key in actual_rows and row != actual_rows[key] and before[key] == after[key]:
+                normalized.append(_label(row))
+                row = actual_rows[key]
+        adjusted.append(row)
+    return compare_snapshots(adjusted, actual), sorted(normalized)
+
+
 def summarize(rows: list) -> dict:
     tables = [{"table": row[1], "rows": row[2]} for row in rows if row[0] == "rows"]
     return {
@@ -355,7 +408,7 @@ def backup(project: str, out_dir: Path, docker: Docker | None = None) -> Path:
     container = docker.find_db_container(project)
     info = docker.inspect(container, "inspect_db")
     started = utc_now()
-    before = docker.snapshot(container, "snapshot_before")
+    before, _ = docker.snapshot_with_checks(container, "snapshot_before")
 
     backup_id = f"firelane-db-backup-{utc_stamp()}-{secrets.token_hex(3)}"
     directory = out_dir / backup_id
@@ -372,7 +425,7 @@ def backup(project: str, out_dir: Path, docker: Docker | None = None) -> Path:
             diagnostics=directory, timeout=120,
         )
         _private_write(directory / ROLES_NAME, roles)
-        after = docker.snapshot(container, "snapshot_after", directory)
+        after, checks = docker.snapshot_with_checks(container, "snapshot_after", directory)
         stable = snapshot_digest(before) == snapshot_digest(after)
         roles_sha = hashlib.sha256(roles).hexdigest()
         manifest = {
@@ -392,6 +445,8 @@ def backup(project: str, out_dir: Path, docker: Docker | None = None) -> Path:
             "summary": summarize(after),
             "snapshot_digest": snapshot_digest(after),
             "snapshot": after,
+            "constraint_comparison_version": CONSTRAINT_COMPARISON_VERSION,
+            "check_comparison": checks,
             "policy": "on-demand backup; schedule, retention and production restore are undecided (PLAN #108)",
         }
         _private_write(directory / MANIFEST_NAME, (json.dumps(
@@ -470,6 +525,14 @@ def load_backup(directory: Path) -> dict:
     if (not isinstance(manifest, dict) or manifest.get("format") != FORMAT
             or not isinstance(manifest.get("files"), dict) or not isinstance(manifest.get("snapshot"), list)):
         raise ToolError("load", "manifest_format", "지원하지 않는 백업 형식입니다.")
+    version = manifest.get("constraint_comparison_version")
+    if version is not None or "check_comparison" in manifest:
+        if version != CONSTRAINT_COMPARISON_VERSION:
+            raise ToolError("load", "manifest_format", "지원하지 않는 CHECK 비교 형식입니다.")
+        if snapshot_digest(manifest["snapshot"]) != manifest.get("snapshot_digest"):
+            raise ToolError("load", "snapshot_digest_mismatch",
+                            "원시 스냅숏의 SHA-256이 manifest와 다릅니다. 원본 백업을 확인하세요.")
+        _check_definitions(manifest["snapshot"], manifest.get("check_comparison"), "load")
     for name in (DUMP_NAME, ROLES_NAME):
         expected = manifest["files"].get(name) or {}
         path = directory / name
@@ -519,6 +582,9 @@ def restore_check(directory: Path, image: str | None = None,
             "(--pull never로 내려받지 않습니다).", diagnostics=directory, timeout=120,
         )
         _wait_ready(docker, name)
+        restored_image_id = docker.inspect(name, "inspect_restore").get("Image")
+        same_image = bool(manifest.get("source_image_id")) and (
+            manifest["source_image_id"] == restored_image_id)
         roles = roles_for_restore((directory / ROLES_NAME).read_bytes())
         docker.check(
             ["exec", "-i", name, "psql", "--no-psqlrc", "--quiet", f"--username={ADMIN_ROLE}",
@@ -535,8 +601,15 @@ def restore_check(directory: Path, image: str | None = None,
                 "DB 복원 중 오류가 났습니다. 백업 폴더의 diagnostics.log를 확인하세요.",
                 diagnostics=directory, stdin=dump, timeout=1800,
             )
-        restored = docker.snapshot(name, "snapshot_restored", directory)
-        comparison = compare_snapshots(manifest["snapshot"], restored)
+        restored, checks = docker.snapshot_with_checks(name, "snapshot_restored", directory)
+        raw_comparison = compare_snapshots(manifest["snapshot"], restored)
+        comparison, normalized = raw_comparison, []
+        version = manifest.get("constraint_comparison_version")
+        comparison_mode = "raw-v1"
+        if version == CONSTRAINT_COMPARISON_VERSION and same_image:
+            comparison, normalized = compare_restore_snapshots(
+                manifest["snapshot"], restored, manifest["check_comparison"], checks)
+            comparison_mode = version
         result.update(
             source_stable=bool(manifest.get("source_stable")),
             restored_digest=snapshot_digest(restored),
@@ -545,11 +618,21 @@ def restore_check(directory: Path, image: str | None = None,
             missing=comparison["missing"][:50],
             unexpected=comparison["unexpected"][:50],
             mismatch_count=len(comparison["missing"]) + len(comparison["unexpected"]),
+            raw_mismatch_count=len(raw_comparison["missing"]) + len(raw_comparison["unexpected"]),
+            normalized_check_constraints=normalized,
+            constraint_comparison_mode=comparison_mode,
+            same_postgres_image=same_image,
         )
         if not manifest.get("source_stable"):
             result["outcome"] = "restored_unverified"
         else:
             result["outcome"] = "verified" if comparison["match"] else "mismatch"
+        if result["outcome"] == "mismatch" and version is None:
+            say("기존 백업에는 CHECK 비교 보조값이 없어 원문 그대로 대조했습니다. "
+                "원본 백업은 보존하고 최신 도구로 새 백업을 만들어 복원 확인하세요.")
+        elif result["outcome"] == "mismatch" and not same_image:
+            say("백업 원본과 PostgreSQL 이미지가 달라 CHECK 보조 비교를 사용하지 않았습니다. "
+                "원본 이미지로 다시 복원 확인하세요.")
     except BaseException as exc:
         if isinstance(exc, ToolError):
             result.update(outcome="failed", stage=exc.stage, reason=exc.reason)
@@ -567,6 +650,8 @@ def restore_check(directory: Path, image: str | None = None,
         emit("db_restore_check", outcome=result.get("outcome"), backup_id=result.get("backup_id"),
              stage=result.get("stage"), reason=result.get("reason"), tables=summary.get("table_count"),
              rows=summary.get("row_total"), mismatches=result.get("mismatch_count"),
+             raw_mismatches=result.get("raw_mismatch_count"),
+             normalized_checks=len(result.get("normalized_check_constraints", [])),
              container_removed=result["container_removed"])
         if not result["container_removed"]:
             say(f"임시 DB 컨테이너 {name}이 지워졌는지 확인하지 못했습니다. "

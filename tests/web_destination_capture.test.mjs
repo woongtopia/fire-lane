@@ -88,6 +88,26 @@ test("도착지 선택은 동기 context 통지 후 한 회차를 접수하고 �
   await rig.api.update(config());assert.equal(rig.calls.length,2,"같은 입력은 다시 접수하지 않는다");
 });
 
+test("담당 화면 새로고침은 같은 신고에서 진행 중인 회차만 이어 읽는다",async t=>{
+  for(const same of [true,false]){
+    const incidentId=uid(220);
+    const rig=fixture(t,{handler:(path,opts)=>{
+      if(opts.method==="POST"){
+        assert.equal(opts.body.incident_id,incidentId);
+        throw Object.assign(new Error("진행 중"),{status:409,fields:{capture_request_id:"request-open"}});
+      }
+      return {capture_request_id:"request-open",context_id:incidentId,incident_id:same ? incidentId : uid(221),
+        status:"pending",version:1,executor_tab_id:DEFAULT_EXECUTOR_TAB_ID,scenario_id:"scenario-a",
+        vehicle_profile_id:"vehicle-a",config_id:"config-a",destination,camera_ids:["CCTV-a"],radius_m:150,
+        items:[],created_at:"2026-11-06T01:00:00Z",updated_at:"2026-11-06T01:00:00Z"};
+    }});
+    await rig.api.update(config({incidentId}));
+    assert.equal(rig.calls.filter(call=>call.method==="POST").length,1);
+    assert.equal(rig.rounds.length,same ? 1 : 0);
+    assert.equal(rig.api.getState().status,same ? "pending" : "error");
+  }
+});
+
 test("실제 저장소 CCTV·도로에서 생성한 방향 ID를 바꾸지 않고 촬영 완료 응답에 전달한다",async t=>{
   const site=JSON.parse(readFileSync(new URL("../scene3d/gis/generated/site.json",import.meta.url),"utf8"));
   const source=JSON.parse(readFileSync(new URL("../scene3d/cctv/generated/cameras.json",import.meta.url),"utf8"))
@@ -127,6 +147,11 @@ test("같은 도로의 같은 방위로 생성한 branch-a·branch-b는 서로 �
 test("잘못된 방향 ID와 다른 식별자의 콜론은 거절하고 응답을 적용하지 않는다",async t=>{
   const malformed=[null,42,"",":north","north:","north::west","north west","north/road","north\n","x".repeat(129)];
   const items=[...malformed.map(direction_id=>item({direction_id})),
+    item({direction_id:null,road_segment_id:null}),
+    item({direction_id:null,road_segment_id:null,analysis_status:"failed",reason_code:null}),
+    item({direction_id:null,road_segment_id:null,analysis_status:"failed",reason_code:""}),
+    item({direction_id:null,road_segment_id:"road-a",analysis_status:"failed",reason_code:"no_direction"}),
+    success({direction_id:null,road_segment_id:null}),
     ...["job_id","analysis_result_id","scene_version","road_segment_id"].map(key=>success({[key]:"invalid:value"})),
     success({photo_id:"photo:invalid",analysis_photo_id:"photo:invalid"}),
     success({analysis_status:"reused",analysis_photo_id:"photo:invalid"})];
@@ -179,6 +204,20 @@ test("등록된 사진은 pending에서도 전달하고 reused·일부 실패 �
   await rig.advance(2000);assert.equal(rig.api.getState().status,"partial");
   assert.equal(rig.rounds.at(-1).value.items[0].analysis_photo_id,"old-photo");
   assert.equal(rig.rounds.at(-1).value.items[1].reason_message,"도로 대응 없음");
+});
+
+test("방향 매핑이 없는 CCTV가 섞여도 다른 CCTV의 성공과 실패 사유를 전달하고 다음 회차를 요청한다",async t=>{
+  const rig=fixture(t,{getCctvs:()=>[camera("CCTV-a"),camera("CCTV-b")]});
+  await rig.api.update(config());
+  const items=[success(),item({camera_id:"CCTV-b",client_run_id:uid(901),direction_id:null,road_segment_id:null,
+    analysis_status:"failed",reason_code:"capture_mapping_unavailable",reason_message:"CCTV의 촬영 방향을 찾지 못했습니다."})];
+  Object.assign(rig.latest(),{status:"partial",version:3,items});
+  await rig.advance(2000);
+  assert.equal(rig.api.getState().status,"partial");
+  assert.deepEqual(rig.rounds.at(-1).value.items,items);
+  await rig.advance(CAPTURE_INTERVAL_MS-2000);
+  assert.equal(rig.api.getState().requestId,"request-2");
+  assert.equal(rig.api.getState().status,"pending");
 });
 
 test("전체 실패 응답에 성공·재사용·대기 항목이 있으면 사진·도로 적용 전에 거절한다",async t=>{

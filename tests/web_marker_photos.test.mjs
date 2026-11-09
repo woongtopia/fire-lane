@@ -163,12 +163,12 @@ test("목록 CCTV 아이콘은 기본·선택 모두 지도와 같은 그림·�
   }
 });
 
-test("선택 CCTV의 native 선택 표지는 원판 중심·클릭 레이어·숨김 상태를 보존한다",() => {
+test("CCTV 지도 표지는 원판 중심·선택·숨김을 유지하고 경고 지점만 0.5초씩 회색과 빨강 사이를 보간한다",t => {
   const previous={map:S.map,data:S.DATA,document:globalThis.document};
   const canvases=[],bakes=[];
   globalThis.document={createElement(tag){
     assert.equal(tag,"canvas");
-    const canvas={width:0,height:0,draws:[],fills:[]};
+    const canvas={width:0,height:0,draws:[],fills:[],strokes:[]};
     const context=new Proxy({
       createRadialGradient(){return {addColorStop(){}};},
       drawImage(image,x,y){canvas.draws.push({image,x,y});},
@@ -177,7 +177,11 @@ test("선택 CCTV의 native 선택 표지는 원판 중심·클릭 레이어·�
         return {width,height,data:new Uint8ClampedArray(width*height*4)};
       },
     },{get:(target,key)=>key in target ? target[key] : ()=>{},
-       set(target,key,value){if(key==="fillStyle") canvas.fills.push(value); target[key]=value; return true;}});
+       set(target,key,value){
+         if(key==="fillStyle")canvas.fills.push(value);
+         if(key==="strokeStyle")canvas.strokes.push(value);
+         target[key]=value;return true;
+       }});
     canvas.getContext=()=>context;
     canvases.push(canvas);
     return canvas;
@@ -187,12 +191,14 @@ test("선택 CCTV의 native 선택 표지는 원판 중심·클릭 레이어·�
     properties:{cctv_site_id:siteId},
   }))};
   const originalData=structuredClone(data),layers=new Map(),images=new Map(),sources=new Map();
+  let now=2000,repaints=0;
+  t.mock.method(performance,"now",()=>now);
   let scene={zoom:14,pitch:0,metersPerPixel:5,terrain:false,point:{x:200,y:100}};
   const map={
     hasImage:id=>images.has(id),addImage:(id,image,options)=>images.set(id,{...image,...options}),
     getSource:id=>sources.get(id),addSource:(id,source)=>sources.set(id,source),
     getLayer:id=>layers.get(id),addLayer:layer=>layers.set(layer.id,structuredClone(layer)),
-    moveLayer(){},
+    moveLayer(){},triggerRepaint(){repaints++;},
     setLayoutProperty(id,key,value){layers.get(id).layout[key]=value;},
     setPaintProperty(id,key,value){layers.get(id).paint[key]=value;},
     getCanvas:()=>({clientWidth:800,clientHeight:600}),
@@ -205,10 +211,12 @@ test("선택 CCTV의 native 선택 표지는 원판 중심·클릭 레이어·�
     if(!Array.isArray(expression)) return expression;
     if(expression[0]==="get") return feature.properties[expression[1]];
     if(expression[0]==="literal") return expression[1];
+    if(expression[0]==="coalesce")return expression.slice(1).map(item=>value(item,feature)).find(item=>item!=null);
     if(expression[0]==="match"){
       const input=value(expression[1],feature);
       for(let i=2;i<expression.length-1;i+=2)
-        if(input===expression[i]) return value(expression[i+1],feature);
+        if(Array.isArray(expression[i]) ? expression[i].includes(input) : input===expression[i])
+          return value(expression[i+1],feature);
       return value(expression.at(-1),feature);
     }
     if(expression[0]==="interpolate"){
@@ -270,6 +278,27 @@ test("선택 CCTV의 native 선택 표지는 원판 중심·클릭 레이어·�
     }
     setCctvSignHighlight(map,"camera-b");
     assert.deepEqual(data.features.map(feature=>value(layer.layout["icon-image"],feature)),["sign-cctv","sign-cctv-selected"]);
+    setCctvSignHighlight(map,"camera-b",["camera-a"]);
+    assert.deepEqual(data.features.map(feature=>value(layer.layout["icon-image"],feature)),
+      ["sign-cctv-needs-review","sign-cctv-selected"]);
+    const pulse=images.get("sign-cctv-needs-review"),canvas=bakes.at(-1).canvas;
+    assert.deepEqual([pulse.width,pulse.height,pulse.pixelRatio],[base.width,base.height,base.pixelRatio]);
+    for(const [elapsed,rgb] of [[0,"150,150,150"],[250,"195,109,109"],[500,"239,68,68"],
+      [750,"195,109,109"],[1000,"150,150,150"]]){
+      now=2000+elapsed;
+      canvas.fills.length=0;
+      assert.equal(pulse.render(),true);
+      assert.equal(canvas.fills[0],`rgb(${rgb})`);
+    }
+    assert.equal(repaints,5,"매 프레임 같은 sprite만 갱신한다");
+    setCctvSignHighlight(map,"camera-a",["camera-a"]);
+    assert.equal(value(layer.layout["icon-image"],data.features[0]),"sign-cctv-needs-review-selected");
+    assert.equal(bakes.at(-1).canvas.strokes[0],CCTV_SELECTED_COLOR,"선택 테두리는 보라로 유지한다");
+    setCctvSignHighlight(map,null,["camera-a"],{reducedMotion:true});
+    assert.equal(pulse.render(),false,"동작 줄이기 전환 뒤 이전 sprite가 repaint하지 않는다");
+    assert.equal(value(layer.layout["icon-image"],data.features[0]),"sign-cctv-needs-review-still");
+    assert.equal(bakes.at(-1).canvas.fills[0],"rgb(239,68,68)");
+    assert.equal(images.get("sign-cctv-needs-review-still").render,undefined);
     map.setLayoutProperty(layer.id,"visibility","none");
     setCctvSignHighlight(map,"camera-a");
     assert.equal(layer.layout.visibility,"none","표지판 토글/항공 모드로 숨긴 레이어를 선택이 다시 켜지 않는다");

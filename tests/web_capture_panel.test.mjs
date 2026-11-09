@@ -19,7 +19,8 @@ const {createVehicleAssessment}=await import("../web/js/ui/vehicle-assessment.js
 const settle=async()=>{for(let n=0;n<4;n++)await new Promise(resolve=>setImmediate(resolve));};
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
 
-async function setup(t,{dataset="real",read,connect,session,exampleData=data,integratedVehicle=false}={}){
+async function setup(t,{dataset="real",read,connect,session,exampleData=data,integratedVehicle=false,incidentOptions={},
+  cameraIds=[...new Set(exampleData.directions.map(item=>item.camera_id))]}={}){
   t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,9,29)});
   const dom=new JSDOM('<!doctype html><div id="veh"></div><div id="host"></div>',{url:"http://localhost:8080/index.html"});
   const actualCalls=[],photoPackets=[],photoScopes=[],opens=[],refreshPhotos=[],destinationCalls=[];
@@ -58,11 +59,11 @@ async function setup(t,{dataset="real",read,connect,session,exampleData=data,int
     unsubscribeVehicle=store.subscribe(refresh);
   }
   panel=createCapturePanel({host:dom.window.document.getElementById("host"),photos,roadWidths:store,access,
-    getCctvs:()=>[...new Set(exampleData.directions.map(item=>item.camera_id))].map(id=>({type:"Feature",
+    getCctvs:()=>cameraIds.map(id=>({type:"Feature",
       properties:{cctv_site_id:id},geometry:{type:"Point",coordinates:[data.destination.lon,data.destination.lat]}})),
     distance:()=>1,getVehicleProfileId:()=>integratedVehicle ? assessment.captureVehicleProfileId() : selectedVehicle,
     setDestination:point=>{destinationCalls.push(point);void panel.updateDestination(point);},
-    request:actualRequest,session,loadExample:async()=>structuredClone(exampleData),
+    request:actualRequest,session,...incidentOptions,loadExample:async()=>structuredClone(exampleData),
     fetchImpl:()=>assert.fail("예시 화면 연결 검사가 실제 네트워크에 접근하면 안 됩니다.")});
   t.after(()=>{
     unsubscribeVehicle?.();assessment?.destroy();panel.destroy();store.stop();dom.window.close();
@@ -80,6 +81,51 @@ async function setup(t,{dataset="real",read,connect,session,exampleData=data,int
     vehicleSelect:()=>dom.window.document.querySelector("#veh select"),
     advance:async ms=>{t.mock.timers.tick(ms);await settle();}};
 }
+
+test("저장 시나리오 목록을 끝까지 읽고 직접 입력한 ID와 촬영 상태를 유지한다",async t=>{
+  let refreshed=0;
+  const f=await setup(t,{dataset:"simulation",incidentOptions:{onScenarioRefresh:()=>refreshed++},
+    read:async(path,options)=>{
+      if(path==="/catalog")return data.catalog;
+      if(path==="/scenarios")return options.query.cursor
+        ? {items:[{scenario_id:"older",name:"시나리오 1"}],next_cursor:null}
+        : {items:[{scenario_id:"newer",name:"시나리오 2"}],next_cursor:"previous"};
+      throw new Error("예상하지 않은 요청 "+path);
+    }});
+  f.find("scenario").value="entered";
+  await f.click("scenario-reload");
+  const choices=[...f.panel.element.querySelectorAll("datalist option")];
+  assert.deepEqual(choices.map(row=>[row.value,row.label]),[["newer","시나리오 2"],["older","시나리오 1"]]);
+  assert.equal(f.find("scenario").value,"entered");assert.equal(refreshed,1);
+  assert.ok(!f.actualCalls.some(call=>call.method==="POST"));
+});
+
+test("공유 링크의 두 번째 화면은 자기 신고의 최신 회차만 읽고 촬영을 접수하지 않는다",async t=>{
+  const incidentId="00000000-0000-4000-8000-000000000456",id="capture-owner";
+  const incident={dataset:"simulation",incident_id:incidentId,destination:[data.destination.lon,data.destination.lat],
+    vehicle_profile_id:data.catalog.vehicle_profiles[0].id,scenario_id:data.scenario_id,
+    latest_capture:{capture_request_id:id,context_id:incidentId,version:1}};
+  const resource={...data.get_response_example,capture_request_id:id,context_id:incidentId,incident_id:incidentId,
+    status:"pending",version:1,items:[],created_at:"2026-11-06T12:00:00Z",updated_at:"2026-11-06T12:00:00Z",
+    config_id:data.catalog.analysis_configs[0].id,executor_tab_id:"owner-3d",camera_ids:["CCTV-a"],
+    radius_m:150,vehicle_profile_id:incident.vehicle_profile_id,scenario_id:incident.scenario_id,destination:data.destination};
+  const f=await setup(t,{dataset:"simulation",incidentOptions:{getIncidentId:()=>incidentId,isIncidentObserver:()=>true},
+    read:async path=>{
+      if(path==="/catalog")return structuredClone(data.catalog);
+      if(path==="/roads/status")return {items:[],next_cursor:null};
+      if(path.endsWith("/"+id))return structuredClone(resource);
+      throw new Error("예상하지 않은 호출 "+path);
+    }});
+  f.panel.restoreScenario(data.scenario_id);await f.panel.updateDestination({c:incident.destination},"dispatch");
+  await f.panel.observeSharedIncident(incident);
+  assert.equal(f.photoScopes.at(-1)?.requestId,id);
+  await f.panel.observeSharedIncident(incident);
+  assert.equal(f.actualCalls.filter(call=>call.path.endsWith("/"+id)).length,1);
+  assert.ok(!f.actualCalls.some(call=>call.method==="POST"));
+  resource.version++;resource.incident_id="other";
+  await f.panel.observeSharedIncident({...incident,latest_capture:{...incident.latest_capture,version:2}});
+  assert.equal(f.photoPackets.at(-1).version,1,"타 신고 응답을 사진창에 올리지 않는다");
+});
 
 test("예시 JSON을 선택하고 도착지를 지정하면 실제 서버 호출 없이 사진·분석·도로 상태를 연결한다",async t=>{
   const f=await setup(t);const initialCalls=f.actualCalls.length;
@@ -151,6 +197,24 @@ test("같은 도착지·차량은 문맥을 유지하고 끝내기는 예시 반
   assert.equal(f.refreshPhotos.length,photoRefreshes,"예시 종료가 전역 사진 목록을 조회하지 않는다");
 });
 
+test("#416 같은 도착지라도 출발지가 달라진 신고는 새 촬영 문맥을 사용한다",async t=>{
+  const api=createCaptureExample(structuredClone(data));
+  const f=await setup(t,{dataset:"simulation",read:api.request});
+  await f.change("scenario",data.scenario_id);
+  const point={c:[data.destination.lon,data.destination.lat]};
+  await f.panel.updateDestination(point,"station-a-to-site");
+  const first=f.panel.getState().contextId;
+  assert.ok(first);
+  await f.panel.updateDestination(point,"station-a-to-site");
+  assert.equal(f.panel.getState().contextId,first);
+  await f.panel.updateDestination(point,"station-b-to-site");
+  const second=f.panel.getState().contextId;
+  assert.ok(second);assert.notEqual(second,first);
+  const requests=f.actualCalls.filter(call=>call.method==="POST" && call.path==="/capture-requests");
+  assert.deepEqual(requests.map(call=>call.body.context_id),[first,second]);
+  assert.ok(requests.every(call=>!("situationKey" in call.body)),"GIS의 신고 구분값은 서버에 보내지 않는다");
+});
+
 test("real 모드에서는 도착지를 바꾸거나 시작을 눌러도 촬영 요청을 보내지 않는다",async t=>{
   const f=await setup(t);await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});
   await f.click("start");await f.advance(30000);
@@ -219,11 +283,17 @@ test("예시 장애물 변경은 다음 회차에 새 사진과 빨강 상태를
   assert.match(f.find("items").textContent,/example-scene-2/);
 });
 
-test("예시의 녹색→빨강 갱신을 실제 경로 코드에 넣으면 합성 3구간 도로망에서 차단 구간을 우회한다",async t=>{
+test("#416 방향 없는 CCTV가 함께 있어도 다른 CCTV의 빨강 결과로 합성 3구간 도로망의 차단 구간을 우회한다",async t=>{
   // UI 연결 회귀용 합성 도로망이다. 현장 도로망·AI 정확도·KPI 검증으로 사용하지 않는다.
-  const f=await setup(t);await f.change("mode","example");await f.click("location");await f.advance(2000);
+  const target=data.directions.find(item=>item.obstacle_target);
+  const f=await setup(t,{cameraIds:[target.camera_id,"CCTV-unmapped"]});
+  await f.change("mode","example");await f.click("location");await f.advance(2000);
+  assert.equal(f.panel.getState().status,"partial");
+  const failedRow=f.find("items").querySelector("button:disabled").closest("li");
+  assert.match(failedRow.textContent,/CCTV-unmapped · 방향 미확인/);
+  assert.match(failedRow.textContent,/실패.*촬영 방향 자료가 없습니다/);
   const oldData=S.DATA;t.after(()=>{S.DATA=oldData;});
-  const directId=data.directions.find(item=>item.obstacle_target).road_segment_id;
+  const directId=target.road_segment_id;
   const lat=data.destination.lat,lon=data.destination.lon,mx=111320*Math.cos(lat*Math.PI/180);
   const point=(x,y=0)=>[lon+x/mx,lat+y/111320];
   const edge=(id,coordinates,length)=>({type:"Feature",geometry:{type:"LineString",coordinates},

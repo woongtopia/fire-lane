@@ -6,8 +6,8 @@
 별도 표시가 없으면 **저장소 루트**에서 명령을 실행한다. 먼저 [개발 환경 설치](../../docs/MASTER.md#14-1-받자마자-한-번)를 마친다.
 GIS 화면만 확인하려면 [빠른 시작](../../README.md#빠른-시작)을 따른다.
 
-현재 발표 범위는 [PRD §2.2](../../docs/PRD.md#22-단계별-범위)에 따라 서버 폴더 저장을 사용하는 공통 API·DB·AI·GIS/3D 연결과 EC2 실행이다.
-로컬 연결은 아래 폴더 저장·시연 순서에서 시작한다. S3 정식 연결·보관·파기·백업 복구 검증은 발표 뒤 범위이며,
+현재 발표 범위는 [PRD §2.2](../../docs/PRD.md#22-단계별-범위)에 따른 공통 API·DB·AI·GIS/3D 연결과 EC2 실행이다. EC2 팀 서버는 사진을 비공개 S3에 EC2 역할 권한으로 저장한다(DECISIONS §413, [팀 화면 Compose 조합](#ec2-팀-전용-gis3d-화면)).
+로컬 연결은 아래 폴더 저장·시연 순서에서 시작한다. S3의 마스킹 정식 검증·보관기간 파기·백업 복구 검증은 발표 뒤 범위이며,
 이 문서의 선택형 S3·백업·고정 EC2 시험 절은 필요한 준비와 기존 시험 절차를 보존한다.
 날짜·고정 이미지·시험값이 적힌 결과는 해당 시험 당시 범위다. 실제 서버의 최신 배포·기능 연결 완료를 뜻하지 않는다.
 현재 구현 근거는 [MASTER §18-9](../../docs/MASTER.md#18-9-db-확장)·[§19](../../docs/MASTER.md#19-영상판정-인터페이스),
@@ -167,13 +167,21 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 
 2026-10-29 분석 그림 조회(DECISIONS §382): 분석 결과에 SegFormer 기록을 저장하고 `GET /analysis-results/{id}/segmentation`으로 돌려준다. 차량 분석 e5f6a7b8c9d0과 시나리오 저장 f6a7b8c9d0e1을 합친 a7b8c9d0e1f2 다음에 7c2d91e4a6b8을 적용한다. 기존 시나리오 이력은 보존하며, 아직 배포하지 않은 분석 그림 이력의 중복 번호만 바꿨다. 위 단계 뒤에 기존 DB 백업·복원 확인 후 alembic upgrade head를 실행하고 API를 재빌드한다. 새 권한은 없다. 이전 결과에는 기록이 없어 404다.
 
-2026-10-29 도착지 촬영 요청(DECISIONS §383): `POST·GET·PUT /capture-requests`(09 §2.2)를 더한다. 7c2d91e4a6b8 다음 마이그레이션이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(bf8dfba43a6e)와 `tools/db_check_privileges.py`를 실행하고 API를 재빌드한다. CCTV 대장 검사는 사진 등록과 같은 `--photo-camera-catalog` 대장을 쓴다. 이 경로는 Compose 웹과 EC2 팀 화면으로 넘어가고 `tools/serve.py` 사진 API 중계로는 넘어가지 않는다.
+2026-10-29 도착지 촬영 요청(DECISIONS §383): `POST·GET·PUT /capture-requests`(09 §2.2)를 더한다. 7c2d91e4a6b8 다음 마이그레이션이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(bf8dfba43a6e)와 `tools/db_check_privileges.py`를 실행하고 API를 재빌드한다. CCTV 대장 검사는 사진 등록과 같은 `--photo-camera-catalog` 대장을 쓴다. 당시에는 Compose 웹과 EC2 팀 화면에서 호출했다. 신고별 판단 연결 후 로컬 `tools/serve.py`의 공용 API 중계도 촬영 회차 등록·조회·갱신을 전달한다.
 
 2026-10-30 PR #376의 dev 통합에서는 위 세 변경을 함께 유지한다. 현재 적용 순서는 차량 분석 `e5f6a7b8c9d0` + 시나리오 `f6a7b8c9d0e1` → 통합 `a7b8c9d0e1f2` → 분석 그림 `7c2d91e4a6b8` → 촬영 요청 `bf8dfba43a6e`다. `alembic upgrade head`는 각 DB의 적용 이력에서 빠진 단계만 실행한다. 이 문서의 이전 날짜별 단계 번호는 이력이며 PR #376 통합 시점의 최종 head는 `bf8dfba43a6e`였고, 아래 측정 근거·DaCUP 단계를 더한 현재 최종 head는 `b250c46c0794`다. 기존 파일·부모·적용 번호는 다시 쓰지 않는다.
 
 2026-10-30 측정 근거 조회(DECISIONS §395): 분석 결과에 폭 계산기 출력(ROI·측정선)을 함께 저장하고 `GET /analysis-results/{id}/measurement`로 돌려준다. bf8dfba43a6e 다음 마이그레이션 209d16c24e17이므로 위 단계 뒤에 백업·복원 확인 후 alembic upgrade head(209d16c24e17)를 실행하고 API를 재빌드한다. 새 권한은 없다. 이전 결과에는 기록이 없어 404다. `/segmentation`·`/measurement` GET은 `tools/serve.py` 사진 API 중계도 허용한다.
 
 2026-10-30 SegFormer + DaCUP 설정(DECISIONS §396): 마이그레이션 b250c46c0794가 `cfg-segformer-dacup-corridor-v1` 설정 행과 `analysis_result.obstacle_mask`를 더한다. 이 설정 작업은 서버에 DaCUP 실행 자료가 있어야 한다. `FIRE_LANE_DACUP_RUNTIME`(DaCUP/·weights/ 폴더)과 `FIRE_LANE_DACUP_PYTHON`(그 Python)을 API 컨테이너에 주고, 필요한 패키지(현재 AI 이미지에 torchvision 없음)를 맞춘다. 자료가 없으면 이 설정 작업만 `dependency_unavailable`로 실패하고 기존 설정은 그대로 동작한다.
+
+### 신고별 관제 판단을 공용 서버에 연결할 때
+
+#430의 `91d4e68c0a2f`는 `real`과 `simulation`에 신고·판단 이력을 만들고 기존 촬영 회차의 신고 ID는 비워 둔다. [#414](https://github.com/woongtopia/fire-lane/pull/414)의 `fa99c51b9ed0`는 도로 단위 기한제 판단을, 그 다음 `d2e3f4a5b6c7`은 가상 CCTV와 시나리오 삭제 이력을 만든다. 두 계열은 공통 부모 `c361d57d1805`에서 갈라진다. 통합 head `8f31c74b6ea2`는 별도 DDL 없이 두 계열을 잇는다. 기존 DB에서는 `alembic current`로 적용 이력을 확인한 뒤 `alembic upgrade head`로 남은 계열을 적용한다. `alembic heads`에는 통합 head 하나가 나와야 한다.
+
+시나리오에 신고별 관제 판단 이력이 있으면 삭제 API는 활성·재검토·철회 등 현재 상태와 관계없이 `409 policy_unresolved`를 반환한다. 자료를 확인한 판단은 철회 뒤에도 근거 사진을 필요로 한다. 판단 없이 정의만 등록된 신고는 시나리오 삭제를 막지 않는다. 삭제 뒤에도 해당 신고는 조회할 수 있지만, 삭제한 시나리오에 새 신고·판단을 등록할 수는 없다. 도로 단위 기한제 판단과 서버 경로 조회 이력의 삭제 규칙은 [API 명세 §2.1](../../outputs/09_API명세서.md#simulation-scenario-contract)을 따른다.
+
+EC2 자동 배포는 DB 구조 변경을 감지하면 `schema_changed_manual_backup_migration_required`로 멈춘다. 배포 담당자가 기존 DB를 백업·격리 복원 확인하고 통합 코드에서 `alembic upgrade head`와 `tools/db_check_privileges.py`를 실행한 뒤 같은 버전의 API와 웹을 반영한다. 검수할 때는 공용 GIS에서 기준 차량·출발·도착을 선택해 관제 판단을 저장하고, 다른 브라우저로 **신고 링크 복사** 주소를 열어 같은 판단·경로가 보이는지 확인한다. 두 번째 화면에서 판단을 철회하면 첫 번째 화면도 갱신된다. [신고 판단 API 계약](../../outputs/09_API명세서.md#6-사람의-검토)
 
 ## Catalog·경로 API의 DB 연결
 
@@ -357,6 +365,8 @@ EC2처럼 프로젝트 가상환경이 없는 서버는 기본 `python3`(3.9 이
 백업 주기·보관기간·보관 위치와 운영 DB에 덮어쓰는 실제 복구 절차는 미정이다(PLAN #108). 이 도구는 요청 시 백업과 격리 복원 확인만 하며 오래된 백업을 지우거나 기존 DB를 덮어쓰지 않는다. 사진 파일은 S3에 있으므로 DB 백업에 들어 있지 않고, 복원 후 S3 객체 존재·파기 대상 재노출 확인은 사진 표와 파기 기능이 생긴 뒤 연결한다(#255).
 
 2026-10-21 로컬 DB와 기존 EC2 DB에서 실제 백업·격리 복원 대조를 통과했다. 로컬은 마이그레이션 적용 전후 각각 확인했고, 변조한 백업은 복원 전에 거부되며 지문을 바꾼 manifest는 해당 표 이름으로 불일치가 보고되는 것도 확인했다. 상세 결과는 [MASTER §18-9](../../docs/MASTER.md#18-9-db-확장)를 따른다.
+
+2026-11-03 복원 비교 보완(DECISIONS §408): 새 백업은 원시 CHECK 정의·snapshot 지문을 보존하면서 PostgreSQL의 `pg_get_constraintdef(oid, true)` 보조 비교값을 함께 기록한다. 같은 PostgreSQL 이미지에서 복원했고 양쪽에 확인 가능한 보조값이 있을 때만 CHECK의 괄호 표현 차이를 구분한다. 원시 불일치 수와 보조 비교로 일치한 제약을 결과에 남기며 행·권한·그 밖의 구조 차이는 그대로 실패한다. 보조값이 없는 기존 백업은 엄격 비교를 유지한다. 기존 백업의 manifest나 지문을 고쳐 통과시키지 말고, 원본 DB를 사용할 수 있으면 최신 도구로 새 백업을 받아 다시 확인한다. `schema_changed_manual_backup_migration_required`는 이 복원 실패와 별개인 배포 사전 중단이며 [자동 배포 절차](../dev-deploy/README.md#중지와-실패-확인)를 따른다.
 
 ## 선택형 AI Docker 실행환경 준비
 
@@ -608,7 +618,7 @@ docker @dc logs web         # 설정·인증서 묶음 오류가 있으면 nginx
 
 화면은 `http://127.0.0.1:8080/`(GIS)·`/scene3d/integrated/`(3D)·`/api-check.html`(점검)이며 3D의 분석 연결 주소는 기본 `/api/v1` 그대로다. 기대값은 EC2 edge를 직접 부를 때와 같다. 토큰 없는 `/api/v1/health` 401, 본인 토큰의 `roads/status` 200, `health` 503(`worker=unknown`, 나머지 ready). 전달 규칙은 `infra/web/remote-api.conf`가 맡고, 이름은 `infra/web/00-remote-api-host.conf.template`이 nginx 시작 때 `.env` 값으로 채운다. 서버 인증서는 nginx 이미지의 공개 CA 묶음과 SNI 이름으로 검증한다(sslip.io 임시 이름도 Let's Encrypt 인증서라 통과한다). 이름이 틀리거나 EC2가 꺼져 있으면 웹은 뜨고 API 요청만 502다. 2026-10-26 작성 시점에는 `tests/test_web_compose_remote_api.py`의 구성 검사만 두었고, 실제 EC2로의 브라우저 요청은 재웅 PC에서 확인한 뒤 이 절에 결과를 적는다.
 
-**EC2에서 사진 저장을 서버 폴더로 쓰기(2026-10-26, 적용 전).** EC2의 저장 설정은 10/21 S3 시험값(사진·manifest 1,024바이트, `privacy_review` 없음)이라 `POST /photos`가 409(승인 정책 없음)·413(상한 초과)으로 막힌다. 시연 범위(DECISIONS §343)대로 서버 폴더 저장으로 바꿀 때는 위 HTTPS 절의 Compose 조합에서 `compose.ec2.yml` 뒤에 `infra/api/compose.local-storage.yml`을 더한다(뒤 파일이 `FIRELANE_STORAGE_CONFIG`를 덮는다). 서버에 저장소 밖 폴더(예: `/opt/firelane/objects`)와 표시 파일 `.firelane-local-objects`를 `10001:10001` 소유로 만들고, `storage.local.example.json`을 `.secrets/storage.local.json`으로 복사해 `max_bytes`를 로컬 시연값(사진 20MiB·manifest 1MiB)으로 채운 뒤 `root:10001`·640으로 두며, 서버 `.env`에 `FIRELANE_LOCAL_OBJECTS_DIR=/opt/firelane/objects`를 적는다. `config --quiet` 뒤 `up -d --no-build --no-deps --force-recreate api`로 API만 다시 만들고 `health`의 `storage=ready`를 확인한다. 이 조합은 아직 EC2에서 실행하지 않았으며 적용 결과는 여기에 적는다.
+**EC2에서 사진 저장을 서버 폴더로 쓰기(2026-10-26 작성, 적용하지 않음).** 10/27 복구 뒤 EC2는 기존 S3 저장을 유지하며(DECISIONS §413), 아래는 나중에 서버 폴더로 바꿀 때의 절차로 보존한다. 작성 당시 EC2의 저장 설정은 10/21 S3 시험값(사진·manifest 1,024바이트, `privacy_review` 없음)이라 `POST /photos`가 409(승인 정책 없음)·413(상한 초과)으로 막혔고, 10/27 복구에서 S3 설정을 사진 20MiB·manifest 1MiB·`trial_accept_all`로 바꿔 풀었다. 시연 범위(DECISIONS §343)대로 서버 폴더 저장으로 바꿀 때는 위 HTTPS 절의 Compose 조합에서 `compose.ec2.yml` 뒤에 `infra/api/compose.local-storage.yml`을 더한다(뒤 파일이 `FIRELANE_STORAGE_CONFIG`를 덮는다). 서버에 저장소 밖 폴더(예: `/opt/firelane/objects`)와 표시 파일 `.firelane-local-objects`를 `10001:10001` 소유로 만들고, `storage.local.example.json`을 `.secrets/storage.local.json`으로 복사해 `max_bytes`를 로컬 시연값(사진 20MiB·manifest 1MiB)으로 채운 뒤 `root:10001`·640으로 두며, 서버 `.env`에 `FIRELANE_LOCAL_OBJECTS_DIR=/opt/firelane/objects`를 적는다. `config --quiet` 뒤 `up -d --no-build --no-deps --force-recreate api`로 API만 다시 만들고 `health`의 `storage=ready`를 확인한다. 이 조합은 EC2에서 실행하지 않았다.
 
 ## EC2 팀 전용 GIS·3D 화면
 
@@ -616,11 +626,11 @@ docker @dc logs web         # 설정·인증서 묶음 오류가 있으면 nginx
 
 최초 팀 배포(2026-10-27): 사용자 승인으로 신규 EC2에 종료 전 DB 31표·7,463행과 기존 S3 객체 4개를 복원하고 `c126797e`의 팀 HTTPS GIS·3D·API 점검 화면을 배포했다. 종료 보호는 켜졌고 최종 Terraform 계획은 변경 없음이었다. 접속 주소와 화면 로그인 안내는 Git 제외 `.secrets/ec2-team-site.json`에서 확인한다. 기존 팀원 4명의 토큰은 유지하며 멘토 viewer는 simulation 조회 전용으로 사진 등록·분석 권한이 없다. 10/27 배포판(`c126797e`)은 화면 Basic 로그인 뒤 GIS·3D에서 각각 본인 토큰을 입력한다(DECISIONS §398). 팀 화면을 제공할 때는 `infra/api/compose.ec2-team.yml`을 마지막에 더한다.
 
-현재 배포 기준 상태(2026-11-03): PR #399까지의 dev `6c1f0770`과 DB head `b250c46c0794`를 EC2에 반영했다. 기존 업무 자료·DB/인증서 볼륨·설정을 보존하고 팀원 4명의 로그인 연결을 확인했으며 멘토 계정은 제거했다. 아래 공개 시연 변경은 별도 작업으로 아직 dev 병합·서버 배포 전이다. 실제 브라우저의 전체 촬영·분석·경로 시연과 DaCUP 실행 환경은 미검증이다. 상세 현재 상태와 과거 배포 기록은 [MASTER §12-8](../../docs/MASTER.md#12-8-배포)를 따른다.
+현재 배포 기준 상태(2026-11-05): dev `02494eb2`와 DB head `c361d57d1805`(PR #405의 SegFormer B2 설정 2행)를 EC2에 반영했다. 11/3 PR #403의 공개 시연 모드(`8b359354`)는 자동 배포로 올라갔고, 그 뒤 PR #405의 마이그레이션 추가로 자동 배포가 `schema_changed_manual_backup_migration_required`로 멈춰 11/5에 10/30·11/3과 같은 수동 절차(백업·격리 복원 → 마이그레이션 → 권한 검사 → API/edge 교체 → state 기록)로 복구했다. 새 코드의 모델 준비 검사는 고정 B2 가중치를 요구하므로 서버 `/opt/firelane/shared/model-b2`에 B2 세 파일(safetensors SHA-256 `9da37afa…`)을 두고 공유 `.env`의 `FIRELANE_AI_MODEL_DIR`만 그 폴더로 바꿨다. 기존 B0 폴더·DB/인증서 볼륨·비밀 설정은 보존했다. 실제 브라우저의 전체 촬영·분석·경로 시연, B2·DaCUP 분석 품질·처리시간은 미검증이다(EXP-20261105-08). 상세 현재 상태와 과거 배포 기록은 [MASTER §12-8](../../docs/MASTER.md#12-8-배포)를 따른다.
 
 화면 주소는 새 HTTPS 호스트의 `/`(GIS), `/scene3d/integrated/`(3D), `/api-check.html`(API 점검)이다. 데이터셋 `simulation`·차량 `vehicle-midsize-pumper-team-v1`을 사용한다. `127.0.0.1`은 접속자의 PC이므로 공유 주소로 전달하지 않는다. `/demo.html`은 제거됐으며 `/scene3d/?mode=fixture`는 합성 시험용으로 전체 연결 시연을 대신하지 않는다.
 
-**로그인 없는 공통 공개 시연(2026-11-03 코드, 이번 공개 변경은 서버 미반영, DECISIONS §402).** `infra/api/compose.ec2-team.yml`은 API에 `FIRE_LANE_API_PUBLIC_DEMO=true`를 명시한다. 이 덧판의 GIS·3D·계약 JSON·API 점검 화면은 로그인 없이 열리고 `/login.html`은 `/`로 302 이동한다. `/api/photo-mode`는 `{mode:"shared", auth:"public"}`을 반환하며 화면에는 real·simulation 데이터셋 선택만 남는다. 기존 사진·분석·시나리오와 전체 도착지→촬영→AI→경로 흐름을 공통으로 사용한다. 방문자별 계정·로그인 세션·저장 영역은 만들지 않으며 기존 촬영 문맥·실행 탭 구분은 유지한다.
+**로그인 없는 공통 공개 시연(2026-11-03 코드, 같은 날 자동 배포 `8b359354`로 EC2 반영, DECISIONS §402).** `infra/api/compose.ec2-team.yml`은 API에 `FIRE_LANE_API_PUBLIC_DEMO=true`를 명시한다. 이 덧판의 GIS·3D·계약 JSON·API 점검 화면은 로그인 없이 열리고 `/login.html`은 `/`로 302 이동한다. `/api/photo-mode`는 `{mode:"shared", auth:"public"}`을 반환하며 화면에는 real·simulation 데이터셋 선택만 남는다. 기존 사진·분석·시나리오와 전체 도착지→촬영→AI→경로 흐름을 공통으로 사용한다. 방문자별 계정·로그인 세션·저장 영역은 만들지 않으며 기존 촬영 문맥·실행 탭 구분은 유지한다.
 
 API의 인증 헤더 없는 `GET /session`은 `{actor_id:"public-demo", role:"reviewer", datasets:["real","simulation"], expires_at:null, access_mode:"public"}`을 반환하고 쿠키·로그인 세션을 만들지 않는다. 공개 모드에서 `POST /session`은 403이며 기존 쿠키를 정리하는 `DELETE /session`은 204다. 사진·분석·경로 등 기능 요청은 기존 `X-Dataset-Id`와 재전송 키를 그대로 요구한다. 고정 작성자는 reviewer 권한만 가지며 worker·운영 관리 API를 열지 않는다. 명시적 Bearer는 계속 검증하고 잘못된 값은 401이다. EC2 nginx는 예전 브라우저의 Basic 헤더만 제거하며 다른 인증 헤더는 그대로 API에 전달한다. 기존 토큰·DB 비밀번호 secret은 보존한다.
 

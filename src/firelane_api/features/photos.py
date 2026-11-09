@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import base64
 import binascii
-import io
 import json
 import os
 import uuid
@@ -19,7 +18,6 @@ from typing import Annotated, Any, Literal
 
 from fastapi import File, Form, Query, UploadFile
 from fastapi.exceptions import RequestValidationError
-from PIL import Image
 from psycopg import sql
 from pydantic import Field, StrictInt, StrictStr, ValidationError, model_validator
 from starlette.requests import Request
@@ -29,16 +27,23 @@ from contracts.api_v1 import OPERATE, READ
 from firelane_api.auth import resolve_context
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction, StoredResponse, execute_idempotent
+from firelane_api.photo_frame_comparison import compare_photo_rows, photo_dimensions
 from firelane_api.photo_repository import (
     PHOTO_COLUMNS,
     get_photo,
     insert_photo,
     photo_ref,
     public_photo,
+    published_photo_analysis,
     update_photo,
 )
 from firelane_api.reads import read_scoped
 from firelane_api.routing import api_router
+from firelane_api.scenario_repository import (
+    get_virtual_camera,
+    is_virtual_camera_id,
+    lock_for_scenario_write,
+)
 from firelane_api.storage import (
     ObjectWriter,
     PreparedObject,
@@ -147,12 +152,25 @@ def registered_camera_ids(request: Request) -> frozenset[str]:
 
 
 def _validate_camera(request: Request, camera_id: str | None) -> None:
-    if camera_id is None:
+    if camera_id is None or is_virtual_camera_id(camera_id):
+        # 가상 CCTV는 시나리오 등록 표로 트랜잭션 안에서 확인한다(_validate_virtual_camera).
         return
     ids = registered_camera_ids(request)
     if camera_id not in ids:
         raise ApiError("invalid_input", "등록된 CCTV 위치를 선택해 주세요.",
                        fields={"metadata.camera_id": "CCTV 대장에 없는 ID입니다."})
+
+
+def _validate_virtual_camera(tx: ScopedTransaction, metadata: PhotoMetadata) -> None:
+    """3D 가상 CCTV 사진은 같은 시나리오에 등록된 카메라만 받는다(09 §2.1)."""
+    if metadata.camera_id is None or not is_virtual_camera_id(metadata.camera_id):
+        return
+    if metadata.source_kind != "simulation" or metadata.scenario_id is None:
+        raise ApiError("invalid_input", "가상 CCTV 사진은 simulation 시나리오 사진이어야 합니다.",
+                       fields={"metadata.camera_id": "가상 CCTV ID는 3D 시나리오 사진에만 씁니다."})
+    if get_virtual_camera(tx, metadata.scenario_id, metadata.camera_id) is None:
+        raise ApiError("invalid_input", "이 시나리오에 등록된 가상 CCTV가 아닙니다.",
+                       fields={"metadata.camera_id": "먼저 시나리오에 가상 CCTV를 등록해 주세요."})
 
 
 def _validate_dataset(request: Request, metadata: PhotoMetadata) -> None:
@@ -190,28 +208,6 @@ def _validate_source_ref(request: Request, metadata: PhotoMetadata) -> None:
                        fields={"metadata.source_photo_ref": "사진 대장에 있는 원본 연결이 필요합니다."})
 
 
-def _dimensions(request: Request, prepared: PreparedObject) -> dict[str, int]:
-    limit = getattr(request.app.state, "photo_max_pixels", None)
-    if type(limit) is not int or limit <= 0:
-        raise ApiError("dependency_unavailable", "사진 해상도 제한이 설정되지 않았습니다.")
-    try:
-        with Image.open(io.BytesIO(prepared.content)) as image:
-            width, height = image.size
-            if width * height > limit:
-                raise ApiError("payload_too_large", "사진의 해상도가 설정된 한도를 넘었습니다.",
-                               fields={"file": "가로 × 세로 픽셀 수를 줄여 주세요."})
-            orientation = image.getexif().get(274, 1)
-            if type(orientation) is not int or orientation not in range(1, 9):
-                raise ApiError("invalid_input", "사진 회전 정보가 올바르지 않습니다.",
-                               fields={"file": "EXIF 방향 값이 1~8이어야 합니다."})
-            if getattr(image, "n_frames", 1) != 1:
-                raise ApiError("invalid_input", "정지 사진 한 장을 올려 주세요.")
-            image.load()
-    except (OSError, ValueError, SyntaxError):
-        raise ApiError("unsupported_media_type", "사진의 픽셀 내용을 읽을 수 없습니다.") from None
-    return {"image_width": width, "image_height": height, "image_orientation": orientation}
-
-
 def _road_width(tx: ScopedTransaction, road_id: str) -> float | None:
     row = tx.execute(sql.SQL("SELECT reference_width_m FROM {} WHERE id = %s").format(
         tx.table("road_segment")), (road_id,)).fetchone()
@@ -243,7 +239,7 @@ def create_photo(request: Request, file: Annotated[UploadFile, File()], metadata
     _validate_camera(request, body.camera_id)
     _validate_source_ref(request, body)
     prepared = _prepare(request, file, body)
-    dimensions = _dimensions(request, prepared)
+    dimensions = photo_dimensions(request, prepared)
     context = resolve_context(request)
     manifest = None
     if body.source_kind == "simulation":
@@ -267,6 +263,10 @@ def create_photo(request: Request, file: Annotated[UploadFile, File()], metadata
                 tx.table("photo")), (body.source_photo_ref,)).fetchone()
             if exists is not None:
                 raise ApiError("version_conflict", "이미 저장된 사진입니다. 목록을 새로고침한 뒤 수정해 주세요.")
+        # 같은 시나리오의 전체 삭제와 겹치지 않게 하고, 이미 지운 시나리오면 404로 거절한다.
+        # 가상 CCTV 확인도 이 잠금 뒤에 해 삭제된 카메라로 등록하지 않는다(DECISIONS §412).
+        lock_for_scenario_write(tx, body.scenario_id)
+        _validate_virtual_camera(tx, body)
         width = _road_width(tx, body.road_segment_id)
         now = datetime.now(UTC)
         row = {**body.model_dump(), **_file_values(writer.put("file"), dimensions, now),
@@ -295,7 +295,7 @@ def replace_photo(request: Request, photo_id: str, metadata: Annotated[str, Form
     _validate_camera(request, body.camera_id)
     _validate_source_ref(request, body)
     prepared = _prepare(request, file, body) if file is not None else None
-    dimensions = _dimensions(request, prepared) if prepared is not None else None
+    dimensions = photo_dimensions(request, prepared) if prepared is not None else None
     context = resolve_context(request)
 
     def save(tx: ScopedTransaction, writer: ObjectWriter | None = None) -> StoredResponse:
@@ -310,6 +310,7 @@ def replace_photo(request: Request, photo_id: str, metadata: Annotated[str, Form
         if prepared is None and any(previous[name] != getattr(body, name) for name in (
                 "masking_status", "privacy_review_ref")):
             raise ApiError("invalid_input", "비식별 확인 정보를 바꾸려면 사진 파일을 함께 올려 주세요.")
+        _validate_virtual_camera(tx, body)
         width = _road_width(tx, body.road_segment_id)
         now = datetime.now(UTC)
         updates = body.model_dump(exclude={"expected_version", "source_photo_ref"})
@@ -355,9 +356,13 @@ def _decode_cursor(cursor: str) -> str:
 
 @router.get("/photos")
 def list_photos(request: Request, camera_id: Annotated[str | None, Query(min_length=1)] = None,
+                scenario_id: Annotated[str | None, Query(min_length=1, max_length=255)] = None,
                 limit: Annotated[int, Query(ge=1, le=LIMIT_MAX)] = LIMIT_DEFAULT,
                 cursor: Annotated[str | None, Query(min_length=1)] = None):
     _validate_camera(request, camera_id)
+    if scenario_id is not None and resolve_context(request).schema_name != "simulation":
+        raise ApiError("invalid_input", "시나리오별 사진 조회는 simulation 데이터셋에서만 할 수 있습니다.",
+                       fields={"query.scenario_id": "real 데이터셋에는 시나리오가 없습니다."})
     after = _decode_cursor(cursor) if cursor is not None else ""
 
     def query(tx: ScopedTransaction):
@@ -367,6 +372,10 @@ def list_photos(request: Request, camera_id: Annotated[str | None, Query(min_len
         if camera_id is not None:
             clauses.append(sql.SQL("camera_id = %s"))
             params.append(camera_id)
+        if scenario_id is not None:
+            # 다른 시나리오나 real 결과를 섞지 않는다(09 §2.1 시나리오별 조회).
+            clauses.append(sql.SQL("scenario_id = %s"))
+            params.append(scenario_id)
         rows = tx.execute(sql.SQL("SELECT {} FROM {} WHERE {} ORDER BY id LIMIT %s").format(
             sql.SQL(", ").join(map(sql.Identifier, names)), tx.table("photo"),
             sql.SQL(" AND ").join(clauses),
@@ -379,8 +388,16 @@ def list_photos(request: Request, camera_id: Annotated[str | None, Query(min_len
 
 
 @router.get("/photos/{photo_id}")
-def photo_metadata(request: Request, photo_id: str):
-    return read_scoped(request, lambda tx: public_photo(get_photo(tx, photo_id)))
+def photo_metadata(request: Request, photo_id: str,
+                   vehicle_profile_id: Annotated[str | None, Query(min_length=1, max_length=255)] = None):
+    def query(tx: ScopedTransaction):
+        photo = get_photo(tx, photo_id)
+        result = public_photo(photo)
+        if vehicle_profile_id is not None:
+            result["published_analysis"] = published_photo_analysis(tx, photo, vehicle_profile_id)
+        return result
+
+    return read_scoped(request, query)
 
 
 @router.get("/photos/{photo_id}/content")
@@ -395,3 +412,23 @@ def photo_content(request: Request, photo_id: str,
 
     ref = read_scoped(request, query)
     return object_content_response(request, ref)
+
+
+@router.get("/photos/{photo_id}/frame-comparison")
+def photo_frame_comparison(request: Request, photo_id: str,
+                          reference_photo_id: Annotated[str, Query(min_length=1, max_length=200)],
+                          reference_version: Annotated[int, Query(ge=1)],
+                          current_version: Annotated[int, Query(ge=1)]) -> dict:
+    """같은 데이터셋·도로·CCTV·시나리오의 지정 사진 두 장을 읽어 비교한다."""
+    def pair(tx: ScopedTransaction):
+        reference = get_photo(tx, reference_photo_id)
+        current = get_photo(tx, photo_id)
+        if reference["version"] != reference_version or current["version"] != current_version:
+            raise ApiError("version_conflict", "사진 버전이 바뀌었습니다. 최신 근거를 확인하세요.")
+        return reference, current
+
+    reference, current = read_scoped(request, pair)
+    result = {"reference_photo_id": reference_photo_id, "reference_version": reference_version,
+              "photo_id": photo_id, "version": current_version, "comparison": "unavailable"}
+    result["comparison"] = compare_photo_rows(request, reference, current)
+    return result

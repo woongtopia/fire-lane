@@ -537,6 +537,19 @@ test("publication checks result identity and a compatible version, including sup
   }
 });
 
+test("judgment writes that only raise the road version keep the same result current", async () => {
+  // 관제자 판단 등록·취소는 결과 ID를 그대로 두고 도로 version만 7 → 8 → 9로 올린다.
+  for (const [road, expected, reason] of [
+    [makeRoad({ version: 8, effective_passability: "passable" }), "current", null],
+    [makeRoad({ version: 9 }), "current", null],
+    [makeRoad({ version: 6 }), "unverified", "road_status_changed"],
+    [makeRoad({ version: 9, analysis_result_id: "new-result" }), "superseded", "road_status_changed"]]) {
+    const { run } = harness({ handlers: { road: () => response({ items: [road], next_cursor: null }) } });
+    const value = await run.start();
+    assert.equal(value.publication_state, expected); assert.equal(value.reason_code, reason);
+  }
+});
+
 test("failed analysis and server cancellation are not normal red passability", async () => {
   for (const status of ["failed", "cancelled"]) {
     const { run, calls } = harness({ handlers: { job: ({ run }) => response({ job_id: "job-a", photo_id: "photo-a",

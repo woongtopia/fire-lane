@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { buildCaptureMetadata } from "../cctv/capture-client.js";
 import { prepareApiCapture } from "../cctv/capture-mode.js";
-import { getCaptureRegistrationError, REGISTERED_GCTV_ONLY } from "../cctv/camera-registration.js";
+import { getCaptureRegistrationError, REGISTERED_GCTV_ONLY, UNREGISTERED_VIRTUAL_CAMERA } from "../cctv/camera-registration.js";
 import { createVirtualCameraSession } from "./virtual-camera-session.js";
 import { createTrialState } from "../vehicles/playground/state.js";
 import { syntheticTrialRoad } from "../fixtures/trial-road.js";
@@ -104,7 +104,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
     } };
 }
 
-function installVirtualCamera(f, { saved = false, heading = 0 } = {}) {
+function installVirtualCamera(f, { saved = false, registered = true, heading = 0 } = {}) {
   const record = { id: 'virtual-cctv-capture-session-105', number: 105, display_number: 1,
     session_id: 'capture-session', position: [0, 20], heading_deg: heading };
   const directionId = `${record.id}-direction-1`;
@@ -128,19 +128,23 @@ function installVirtualCamera(f, { saved = false, heading = 0 } = {}) {
   // 실제 저장 장면 대조·좌표 변환·도로 대응을 사용한다. API 성공 여부만 우회하는 스텁은 두지 않는다.
   f.context.virtualCameraSession = createVirtualCameraSession({ site: f.context.site,
     getState: current, getApiBase: () => 'https://api.example.test/api/v1' });
-  const save = (id = 'scenario-abcd') => f.context.virtualCameraSession.setScenario(id, current());
+  // 실제 화면처럼 저장 장면과 별도로 서버에서 확인한 카메라 목록을 전달한다.
+  const save = (id = 'scenario-abcd') => f.context.virtualCameraSession.setScenario(id, current(), {
+    scenario_id: id, api_base: 'https://api.example.test/api/v1', camera_ids: registered ? [record.id] : [],
+  });
   if (saved) save();
   return { record, selection, save };
 }
 
-test('unsaved or road-unresolved virtual public captures stop before rendering and API handoff', async () => {
-  for (const options of [{ saved: false }, { saved: true, heading: 90 }]) {
+test('unsaved, unregistered or road-unresolved virtual public captures stop before rendering and API handoff', async () => {
+  for (const options of [{ saved: false }, { saved: true, registered: false }, { saved: true, heading: 90 }]) {
     const received = [], f = await fixture({ captureMode: 'common-api', analysisPanel: { setCapture(value) { received.push(value); } } });
     installVirtualCamera(f, options);
     await f.context.capture();
     assert.equal(f.renderCalls(), 0); assert.equal(received.length, 0); assert.equal(f.saved.length, 0);
     assert.equal(f.status.dataset.state, 'error'); assert.equal(f.context.captureUi.busy, false);
     if (!options.saved) assert.ok(f.status.textContent.includes(REGISTERED_GCTV_ONLY));
+    else if (options.registered === false) assert.ok(f.status.textContent.includes(UNREGISTERED_VIRTUAL_CAMERA));
     else assert.match(f.status.textContent, /촬영 방향.*도로/);
   }
 });

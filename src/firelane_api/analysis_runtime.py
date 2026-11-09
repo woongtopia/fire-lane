@@ -10,9 +10,11 @@ from __future__ import annotations
 import hashlib
 import importlib
 import inspect
+import io
 import json
 import os
 import sys
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -41,7 +43,7 @@ def _worker_files_available(tools_dir: Path) -> bool:
     return (tools_dir / "estimate_photo_width.mjs").is_file()
 
 
-def resolve_tools_dir(health_check: str | Path | None = None) -> Path:
+def resolve_tools_dir(health_check: str | Path | None = None, *, required_file: str = "estimate_photo_width.mjs") -> Path:
     """Find sibling workers in both the editable tree and the installed AI image."""
     if health_check is None:
         health_check = os.environ.get("FIRELANE_MODEL_HEALTH_CHECK")
@@ -49,13 +51,17 @@ def resolve_tools_dir(health_check: str | Path | None = None) -> Path:
         return Path(health_check).resolve().parent
     candidates = (Path(__file__).resolve().parents[2] / "tools", Path.cwd() / "tools")
     for candidate in candidates:
-        if (candidate / "estimate_photo_width.mjs").is_file():
+        if (candidate / required_file).is_file():
             return candidate.resolve()
     return candidates[0]
 
 
 SEGMENTATION_TIMEOUT_SECONDS = 75
 WIDTH_TIMEOUT_SECONDS = 20
+
+# 사진마다 Python·torch를 새로 띄우지 않도록 모델 폴더마다 SegFormer 서비스 하나를 계속 쓴다(DECISIONS §409).
+_SEGMENTATION_SERVICES: dict = {}
+_SEGMENTATION_LOCK = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -110,6 +116,32 @@ def _dacup_ready(dacup_photo) -> bool:
     return python.is_file() and all(size is not None for _path, _mtime, size in dacup_photo.signature())
 
 
+def _shared_segmentation_service(serve, model_dir: Path | None):
+    """Return this model folder's open service, creating it on first use."""
+    with _SEGMENTATION_LOCK:
+        service = _SEGMENTATION_SERVICES.get(model_dir)
+        if service is None:
+            service = serve.LocalSegmentationService(model_dir=model_dir)
+            _SEGMENTATION_SERVICES[model_dir] = service
+        return service
+
+
+def _retire_segmentation_service(model_dir: Path | None, service, reason: str) -> None:
+    """Drop a service that cannot be trusted so the next photo starts a fresh one."""
+    from firelane_api import audit  # 독립 실행 검사에서도 이 모듈만 import되게 실패할 때만 읽는다
+
+    with _SEGMENTATION_LOCK:
+        if _SEGMENTATION_SERVICES.get(model_dir) is service:
+            del _SEGMENTATION_SERVICES[model_dir]
+    try:
+        service.close()
+    except Exception:
+        # 작업은 원래 실패 사유로 끝낸다. 정리하지 못한 사실은 감사 사건으로 남긴다.
+        audit.emit("segmentation_worker", outcome="cleanup_failed", reason=reason)
+        return
+    audit.emit("segmentation_worker", outcome="retired", reason=reason)
+
+
 def analyze_photo(
     data: bytes, reference_width_m: float | None, *, model_dir: Path | None = None,
     with_obstacles: bool = False, tools_dir: Path | None = None,
@@ -117,8 +149,10 @@ def analyze_photo(
     """Return an estimated ROI width or a genuine width-unavailable result.
 
     A segmentation or Node failure raises AnalysisRuntimeError instead of being
-    mistaken for an ROI measurement failure. The SegFormer worker is always
-    closed, including after invalid evidence or a failed width process.
+    mistaken for an ROI measurement failure. One SegFormer worker per model folder
+    stays open between photos so a job does not start Python and torch again (§409).
+    It is replaced only when it is closed or not ready, returns evidence for another
+    photo, or fails unexpectedly; a width or DaCUP failure leaves it open.
     with_obstacles (the SegFormer + DaCUP config, DECISIONS §396) also runs the existing
     DaCUP adapter and hands its mask to the same width tool, as the local demo does.
     A missing DaCUP runtime is dependency_unavailable; it never falls back to SegFormer only.
@@ -134,65 +168,75 @@ def analyze_photo(
         raise AnalysisRuntimeError("dependency_unavailable")
 
     try:
-        service = serve.LocalSegmentationService(model_dir=model_dir)
+        service = _shared_segmentation_service(serve, model_dir)
     except Exception:
         raise AnalysisRuntimeError("dependency_unavailable") from None
     try:
-        try:
-            # dev의 tools/serve.py(진욱 공동 소유)에는 analyze의 timeout 인자가 없다. 그 인자는 가연의
-            # 후속 PR로 들어오고, 그 전에는 serve의 기본 한도(WORKER_TIMEOUT_SECONDS)로 묶인다.
-            if "timeout" in inspect.signature(service.analyze).parameters:
-                preview = service.analyze(data, timeout=SEGMENTATION_TIMEOUT_SECONDS)
-            else:
-                preview = service.analyze(data)
-            if not is_b2_preview(preview):
-                raise AnalysisRuntimeError("dependency_unavailable")
-            if preview.get("source", {}).get("sha256") != hashlib.sha256(data).hexdigest():
-                raise AnalysisRuntimeError("internal_error")
-            payload = {"preview": preview, "reference_width_m": reference_width_m}
-            if dacup_photo is not None:
-                payload["obstacles"] = dacup_photo.analyze(data, preview, serve.run_worker)
-            request = json.dumps(payload, ensure_ascii=True, allow_nan=False).encode("utf-8")
-            code, encoded = serve.run_worker(
-                [os.environ.get("FIRE_LANE_NODE", "node"), str(tools_dir / "estimate_photo_width.mjs")],
-                request, timeout=WIDTH_TIMEOUT_SECONDS, max_output=65536,
-            )
-            if code:
-                raise AnalysisRuntimeError("internal_error")
-            result = json.loads(encoded)
-            road_width_service.validate_minimum_result(result, preview, reference_width_m)
-            estimate = WidthEstimate(
-                result["status"], result["width_m"], result["ratio"], result["reason"], preview,
-                result, payload.get("obstacles"),
-            )
-            json.dumps(estimate.__dict__, allow_nan=False)
-            return estimate
-        except serve.LocalAnalysisError as exc:
-            raise AnalysisRuntimeError(
-                "dependency_unavailable" if exc.status == 503 else "internal_error",
-            ) from None
-        except OSError:
+        # dev의 tools/serve.py(진욱 공동 소유)에는 analyze의 timeout 인자가 없다. 그 인자는 가연의
+        # 후속 PR로 들어오고, 그 전에는 serve의 기본 한도(WORKER_TIMEOUT_SECONDS)로 묶인다.
+        if "timeout" in inspect.signature(service.analyze).parameters:
+            preview = service.analyze(data, timeout=SEGMENTATION_TIMEOUT_SECONDS)
+        else:
+            preview = service.analyze(data)
+        if not is_b2_preview(preview):
+            # 다른 모델(B0 등)의 근거는 설치 문제라 같은 작업자로 다시 시도해도 같다(dev PR #405).
+            raise AnalysisRuntimeError("dependency_unavailable")
+        if preview.get("source", {}).get("sha256") != hashlib.sha256(data).hexdigest():
+            raise ValueError("segmentation evidence belongs to another photo")
+    except serve.LocalAnalysisError as exc:
+        # 시간 초과·응답 오류는 작업자가 이미 그 프로세스를 버렸고, 사진 형식 오류 뒤에는 프로세스가 정상이다.
+        # 503(서비스가 닫혔거나 실행 준비 확인 실패)만 서비스를 바꿔 다음 사진이 새로 시작하게 한다.
+        if exc.status == 503:
+            _retire_segmentation_service(model_dir, service, "not_ready")
             raise AnalysisRuntimeError("dependency_unavailable") from None
-        except AnalysisRuntimeError:
-            raise
-        except Exception:
-            raise AnalysisRuntimeError("internal_error") from None
-    finally:
-        pending_error = sys.exception()
-        try:
-            service.close()
-        except Exception:
-            if pending_error is None:
-                raise AnalysisRuntimeError("dependency_unavailable") from None
+        raise AnalysisRuntimeError("internal_error") from None
+    except AnalysisRuntimeError:
+        # 설치된 모델이 계약과 다르면 그 작업자는 버리고 원래 사유로 끝낸다.
+        _retire_segmentation_service(model_dir, service, "stale_worker")
+        raise
+    except Exception:
+        # 다른 사진의 근거나 예상 밖 오류 뒤에는 작업자 상태를 믿을 수 없다.
+        _retire_segmentation_service(model_dir, service, "unexpected_failure")
+        raise AnalysisRuntimeError("internal_error") from None
+    try:
+        payload = {"preview": preview, "reference_width_m": reference_width_m}
+        if dacup_photo is not None:
+            payload["obstacles"] = dacup_photo.analyze(data, preview, serve.run_worker)
+        request = json.dumps(payload, ensure_ascii=True, allow_nan=False).encode("utf-8")
+        code, encoded = serve.run_worker(
+            [os.environ.get("FIRE_LANE_NODE", "node"), str(tools_dir / "estimate_photo_width.mjs")],
+            request, timeout=WIDTH_TIMEOUT_SECONDS, max_output=65536,
+        )
+        if code:
+            raise AnalysisRuntimeError("internal_error")
+        result = json.loads(encoded)
+        road_width_service.validate_minimum_result(result, preview, reference_width_m)
+        estimate = WidthEstimate(
+            result["status"], result["width_m"], result["ratio"], result["reason"], preview,
+            result, payload.get("obstacles"),
+        )
+        json.dumps(estimate.__dict__, allow_nan=False)
+        return estimate
+    except serve.LocalAnalysisError as exc:
+        raise AnalysisRuntimeError(
+            "dependency_unavailable" if exc.status == 503 else "internal_error",
+        ) from None
+    except OSError:
+        raise AnalysisRuntimeError("dependency_unavailable") from None
+    except AnalysisRuntimeError:
+        raise
+    except Exception:
+        raise AnalysisRuntimeError("internal_error") from None
 
 
-def compare_frames(reference: bytes, current: bytes, *, tools_dir: Path | None = None) -> dict[str, str]:
+def compare_frames(reference: bytes, current: bytes, *, tools_dir: Path | None = None,
+                   max_work_pixels: int | None = None) -> dict[str, str]:
     """Compare a camera's last successful photo with the new one (tools/frame_change.py).
 
     Returns only the action ("reuse" or "measure") and a fixed code. Anything that
     cannot be compared is measured again; it is never treated as "unchanged".
     """
-    tools_dir = tools_dir or resolve_tools_dir()
+    tools_dir = tools_dir or resolve_tools_dir(required_file="frame_change.py")
     _prefer_worker_directory(tools_dir)
     try:
         frame_change = importlib.import_module("frame_change")
@@ -201,6 +245,19 @@ def compare_frames(reference: bytes, current: bytes, *, tools_dir: Path | None =
     except Exception:
         return {"action": "measure", "code": "comparison_unavailable"}
     try:
+        if max_work_pixels is not None:
+            from PIL import Image
+
+            # 비교기는 폭을 고정해 가늘고 긴 사진을 크게 확대할 수 있다. API의 픽셀 상한을
+            # 확대 후 크기에도 적용한다. EXIF 5~8은 비교기가 회전한 뒤의 크기를 사용한다.
+            work_width = frame_change.DEFAULT_CONFIG.work_width
+            for data in (reference, current):
+                with Image.open(io.BytesIO(data)) as image:
+                    width, height = image.size
+                    if image.getexif().get(274, 1) in (5, 6, 7, 8):
+                        width, height = height, width
+                    if work_width * max(1, round(height * work_width / width)) > max_work_pixels:
+                        return {"action": "measure", "code": "comparison_unavailable"}
         result = frame_change.compare_frames(reference, current)
     except Exception:
         return {"action": "measure", "code": "comparison_failed"}

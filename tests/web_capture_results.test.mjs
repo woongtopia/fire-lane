@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {capturePhoto,createCaptureResults} from "../web/js/ui/capture-results.js";
+import {createIncidentFrameReview} from "../web/js/road-assessment/incident-frame-review.js";
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
@@ -16,7 +17,7 @@ const analysis=(extra={})=>({job_id:"job-1",photo_id:"photo-current",status:"suc
   result:{analysis_result_id:"result-1",road_segment_id:"road-1",vehicle_profile_id:config.vehicleProfileId,
     config_id:config.configId,publication_status:"published"},...extra});
 
-function fixture(read=async path=>path.startsWith("/photos/") ? photo() : analysis()){
+function fixture(read=async path=>path.startsWith("/photos/") ? photo() : analysis(),extraOptions={}){
   const calls=[],events=[],photoPackets=[],evidencePackets=[],itemPackets=[],scopes=[],refreshes=[];
   const results=createCaptureResults({
     photos:{
@@ -30,19 +31,77 @@ function fixture(read=async path=>path.startsWith("/photos/") ? photo() : analys
     },
     request:async(path,options)=>{calls.push({path,...options});return read(path,options);},
     onItems(entries){events.push("items");itemPackets.push(structuredClone(entries));},
+    ...extraOptions,
   });
   results.begin({contextId:"context-1",config});
   return {results,calls,events,photoPackets,evidencePackets,itemPackets,scopes,refreshes,
     apply:(value=round(),options={})=>results.apply(value,{contextId:"context-1",signal:new AbortController().signal,...options})};
 }
 
+test("실제 촬영 수신 경로에서 첫 변화는 유지하고 같은 변화가 지속된 두 번째 빨강에서만 수동 판단을 푼다",async()=>{
+  const frames=createIncidentFrameReview(), comparisons=[];
+  const context={contextId:"context-1",config:{...config,scenarioId:"scenario-1"}};
+  frames.setIncident("incident-1");frames.setCaptureContext(context);
+  const f=fixture(async path=>{
+    const url=new URL(path,"https://local.invalid");
+    const [,kind,identifier,action]=url.pathname.split("/");
+    const number=Number(identifier.split("-").at(-1));
+    if(action==="frame-comparison"){
+      const reference=url.searchParams.get("reference_photo_id");
+      assert.equal(url.searchParams.get("current_version"),"2");
+      assert.equal(url.searchParams.get("reference_version"),"2");
+      comparisons.push([reference,identifier]);
+      return {photo_id:identifier,version:2,reference_photo_id:reference,reference_version:2,
+        comparison:reference==="photo-1" ? "changed" : "unchanged"};
+    }
+    if(kind==="photos")return photo({photo_id:identifier,captured_at:`2026-11-06T01:00:0${number}Z`,
+      sha256:String(number).repeat(64)});
+    const free=number===1 ? 3 : 2;
+    return analysis({job_id:identifier,photo_id:`photo-${number}`,client_run_id:`run-${number}`,
+      result:{...analysis().result,analysis_result_id:`result-${number}`,status:"succeeded",
+        vehicle_width_state:"confirmed",vehicle_width_m:2.5,passage_deduction_m:0.3,passage_deduction_state:"applied",
+        raw_free_width_m:free+0.3,free_width_m:free,color:number===1 ? "green" : "red"}});
+  },{onJudgmentRound:frames.observeRound,catalog:{vehicle_profiles:[{id:"vehicle-1",input_width_m:2.5}]}});
+  f.results.begin(context);
+  async function capture(number){
+    const requestId=`capture-${number}`;
+    f.results.beginRound(requestId);
+    await f.apply(round({capture_request_id:requestId,items:[item({photo_id:`photo-${number}`,job_id:`job-${number}`,
+      captured_at:`2026-11-06T01:00:0${number}Z`,client_run_id:`run-${number}`,analysis_result_id:`result-${number}`})]}));
+  }
+  await capture(1);
+  const saved=frames.save({photo:f.photoPackets.at(-1).photos[0],roadId:"road-1",vehicleKey:"selected",
+    decision:"passable",reason:"관제자 확인"});
+  assert.ok(saved.ok);
+  await capture(2);await capture(2); // 같은 회차 재조회
+  assert.equal(frames.get("road-1","selected")?.id,saved.record.id);
+  assert.deepEqual(comparisons,[["photo-1","photo-2"]]);
+  await capture(3);
+  assert.deepEqual(comparisons,[["photo-1","photo-2"],["photo-2","photo-3"]]);
+  assert.equal(frames.get("road-1","selected"),null);
+  assert.equal(frames.inspect("road-1","selected")?.status,"needs_review");
+  frames.setIncident("incident-2");
+  assert.equal(frames.inspect("road-1","selected"),null);
+});
+
+test("3D가 수령한 방향 계획은 사진 촬영 전에 목록에 전달한다",async()=>{
+  const f=fixture();
+  await f.apply(round({status:"running",items:[item({analysis_status:"pending",photo_id:null,
+    captured_at:null,scene_version:null,job_id:null,analysis_result_id:null})]}));
+  assert.deepEqual(f.photoPackets.at(-1).directions,[{camera_id:"camera-1",direction_id:"east",road_segment_id:"road-1"}]);
+  assert.deepEqual(f.photoPackets.at(-1).photos,[]);
+  assert.equal(f.calls.length,0);
+});
+
 test("등록된 원본은 분석 요청이 끝나기 전에 먼저 표시하고 대기 사진에는 작업 조회를 보내지 않는다",async()=>{
   const job=deferred();const f=fixture(async path=>path.startsWith("/photos/") ? photo() : job.promise);
   const updating=f.apply();await tick();
   assert.equal(f.photoPackets.length,1);assert.equal(f.photoPackets[0].photos[0].photoId,"photo-current");
+  assert.equal(f.photoPackets[0].photos[0].captureItem.analysis_result_id,null);
   assert.equal(f.evidencePackets.length,1);assert.equal(f.evidencePackets[0].entries[0].verified,false);
   assert.equal(f.refreshes.length,0);
   job.resolve(analysis());await updating;
+  assert.equal(f.photoPackets.at(-1).photos[0].captureItem.analysis_result_id,"result-1");
   assert.equal(f.evidencePackets.at(-1).entries[0].verified,true);assert.equal(f.refreshes.length,1);
   const pending=fixture();await pending.apply(round({status:"running",items:[item({analysis_status:"pending",job_id:null,analysis_result_id:null})]}));
   assert.deepEqual(pending.calls.map(call=>call.path),["/photos/photo-current"]);
@@ -59,7 +118,7 @@ test("사진·작업·결과·실행 ID가 일치하면 같은 회차 근거를 
   assert.equal(entry.analysis.photo_id,"photo-current");
   assert.deepEqual(f.calls.map(call=>call.path),["/photos/photo-current","/analysis-jobs/job-1"],
     "같은 원본 메타데이터는 한 번만 읽는다");
-  assert.equal(f.events.at(-1),"refresh");assert.deepEqual(f.refreshes,[{once:true}]);
+  assert.equal(f.events.at(-1),"refresh");assert.deepEqual(f.refreshes,[{once:true,captureEvidenceVersion:1}]);
 });
 
 test("재사용은 이번 사진을 먼저 보여 주고 과거 분석 원본을 별도로 확인한다",async()=>{
@@ -72,6 +131,22 @@ test("재사용은 이번 사진을 먼저 보여 주고 과거 분석 원본을
   assert.equal(entry.analysis.photo_id,"photo-original");assert.equal(entry.item.analysis_photo_id,"photo-original");
   assert.equal(f.photoPackets[0].photos[0].photoId,"photo-current");
   assert.deepEqual(f.calls.map(call=>call.path),["/photos/photo-current","/analysis-jobs/job-1","/photos/photo-original"]);
+});
+
+test("같은 방향의 이력 결과 재사용은 원본 ID를 관제 판단 입력에 남기고 미검증 폭은 경로에 넣지 않는다",async()=>{
+  const job=analysis({photo_id:"photo-original",client_run_id:"old-run",version:1});
+  Object.assign(job.result,{publication_status:"history_only",publication_reason_code:"superseded_input"});
+  const f=fixture(async path=>path==="/photos/photo-current" ? photo() : path==="/photos/photo-original" ?
+    photo({photo_id:"photo-original",version:1}) : job);
+  await f.apply(round({items:[item({analysis_status:"reused",analysis_photo_id:"photo-original"})]}));
+  const shown=f.photoPackets.at(-1).photos[0],entry=f.evidencePackets.at(-1).entries[0];
+  assert.equal(shown.photoId,"photo-current");assert.equal(shown.captureItem.analysis_result_id,"result-1");
+  assert.equal(shown.captureItem.analysis_photo_id,"photo-original");assert.equal(shown.captureNeedsReuseProof,true);
+  assert.match(shown.captureVerificationMessage,/서버/);assert.equal(shown.captureTrafficValue,undefined);
+  assert.equal(entry.verified,false);
+  job.result.publication_reason_code="other";
+  await f.apply(round({version:2,items:[item({analysis_status:"reused",analysis_photo_id:"photo-original"})]}));
+  assert.equal(f.photoPackets.at(-1).photos[0].captureItem.analysis_result_id,null);
 });
 
 test("사진 ID·시나리오·장면·시각·도로·카메라·버전 불일치는 받은 사진으로 표시하지 않는다",async()=>{
@@ -92,6 +167,8 @@ test("분석 ID·차량·설정·사진·작업·실행·게시 상태가 다르
     analysis({client_run_id:"other"}),analysis({is_current:false}),analysis({status:"failed"}),analysis({version:1})]){
     const f=fixture(async path=>path.startsWith("/photos/") ? photo() : bad);await f.apply();
     assert.equal(f.photoPackets[0].photos.length,1);
+    assert.equal(f.photoPackets.at(-1).photos[0].captureItem.analysis_result_id,null);
+    assert.match(f.photoPackets.at(-1).photos[0].captureVerificationMessage,/실제 분석 원본/);
     assert.equal(f.evidencePackets.at(-1).entries[0].verified,false);
     assert.match(f.evidencePackets.at(-1).entries[0].error,/실제 분석 원본/);
   }
@@ -165,4 +242,43 @@ test("메타데이터를 정규화할 때 원본 촬영 시각과 예시 표시�
   const normalized=capturePhoto(photo({example:true}),item(),round());
   assert.equal(normalized.example,true);assert.equal(normalized.capturedTimestamp,item().captured_at);
   assert.equal(normalized.sourceKind,"simulation");assert.equal(normalized.shared,true);
+});
+
+test("#416 다른 방향의 사진 조회가 늦어도 먼저 확인한 같은 회차의 superseded_input 근거를 전달한다",async()=>{
+  const otherPhoto=deferred(),history=analysis();
+  Object.assign(history.result,{publication_status:"history_only",publication_reason_code:"superseded_input"});
+  const west=item({direction_id:"west",photo_id:"west-photo",job_id:"west-job",client_run_id:"west-run",
+    analysis_result_id:"west-result"});
+  const f=fixture(async path=>{
+    if(path==="/photos/west-photo")return otherPhoto.promise;
+    if(path==="/photos/photo-current")return photo();
+    if(path==="/analysis-jobs/job-1")return history;
+    return analysis({job_id:"west-job",photo_id:"west-photo",client_run_id:"west-run",
+      result:{...analysis().result,analysis_result_id:"west-result"}});
+  });
+  const loading=f.apply(round({items:[west,item()]}));await tick();
+  assert.deepEqual(f.evidencePackets.at(-1).entries.map(e=>e.verified),[false,true]);
+  assert.equal(f.refreshes.length,1,"다른 방향의 메타데이터를 기다리지 않고 도로 상태를 대조한다");
+  otherPhoto.resolve(photo({photo_id:"west-photo"}));await loading;
+  assert.deepEqual(f.evidencePackets.at(-1).entries.map(e=>e.verified),[true,true]);
+  assert.equal(f.photoPackets.at(-1).photos.length,2);
+  for(const reason of ["same_frame","status_version_changed","analysis_failed"]){
+    history.result.publication_reason_code=reason;
+    await f.apply(round({items:[west,item()],version:2}));
+    assert.equal(f.evidencePackets.at(-1).entries[1].verified,false,reason);
+  }
+  history.result.publication_reason_code="superseded_input";
+  await f.apply(round({items:[item()],version:3}));
+  assert.equal(f.evidencePackets.at(-1).entries[0].verified,false,"한 방향만 찍은 과거 결과를 집계하지 않는다");
+});
+
+test("같은 방향의 완료 결과를 다시 조회하는 동안 이전 검증을 보존하고 새 불일치는 즉시 거절한다",async()=>{
+  let job=analysis();const f=fixture(async path=>path.startsWith("/photos/") ? photo() : job);
+  await f.apply();const count=f.evidencePackets.length,slow=deferred();job=slow.promise;
+  const loading=f.apply(round({version:2}));await tick();
+  assert.ok(f.evidencePackets.length>count);
+  assert.equal(f.evidencePackets.at(-1).entries[0].verified,true);
+  slow.resolve(analysis({client_run_id:"wrong-run"}));await loading;
+  assert.equal(f.evidencePackets.at(-1).entries[0].verified,false);
+  assert.ok(f.evidencePackets.at(-1).entries[0].error);
 });

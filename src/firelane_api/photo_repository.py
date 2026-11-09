@@ -89,3 +89,26 @@ def public_photo(row: dict[str, Any]) -> dict[str, Any]:
     result["has_experiment_manifest"] = row["experiment_manifest_key"] is not None
     result["content_path"] = f"/api/v1/photos/{row['id']}/content?version={row['version']}"
     return result
+
+
+def published_photo_analysis(tx: ScopedTransaction, photo: dict[str, Any], vehicle_id: str) -> dict | None:
+    # 분석 표에는 photo_version이 없다. 최초본은 ID로 특정된다. 수정본은 분석 원본 체크섬이
+    # 현재본과 일치하고, 이전 어떤 버전에도 같은 체크섬이 없을 때만 그 버전으로 특정한다.
+    row = tx.execute(sql.SQL("""SELECT r.id FROM {} p
+        JOIN {} s ON s.road_segment_id = p.road_segment_id
+        JOIN {} r ON r.id = s.analysis_result_id AND r.photo_id = p.id
+            AND r.vehicle_profile_id = s.vehicle_profile_id
+        JOIN {} j ON j.id = r.analysis_job_id AND j.photo_id = p.id AND j.road_segment_id = p.road_segment_id
+        WHERE p.id = %s AND p.version = %s AND s.vehicle_profile_id = %s
+            AND s.observation_state = 'current' AND r.status = 'succeeded'
+            AND r.publication_status = 'published' AND j.status = 'succeeded'
+            AND (p.version = 1 OR (r.segmentation_preview->'source'->>'sha256' = p.sha256
+                AND NOT EXISTS (SELECT 1 FROM {} prior WHERE prior.photo_id = p.id
+                    AND prior.version < p.version AND prior.sha256 = p.sha256)))""").format(
+        tx.table("photo"), tx.table("road_status"), tx.table("analysis_result"),
+        tx.table("analysis_job"), tx.table("photo_revision")),
+        (photo["id"], photo["version"], vehicle_id)).fetchone()
+    if row is None:
+        return None
+    return {"analysis_result_id": row[0], "photo_id": photo["id"], "photo_version": photo["version"],
+            "road_segment_id": photo["road_segment_id"], "vehicle_profile_id": vehicle_id}

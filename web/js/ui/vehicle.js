@@ -151,12 +151,42 @@ function grouped(list){
   return out;
 }
 
+let serverProfiles=[],registeredProfiles=[];
+export function registeredVehicleId(vehicle){
+  const found=registeredProfiles.find(p=>p.id===vehicle?.id && p.input_width_m===vehicle.width);
+  return found?.id ?? null;
+}
+export function setServerVehicleProfiles(profiles){
+  const fleetIds=new Set((CONFIG.fleet || []).map(entry=>entry.id));
+  registeredProfiles=profiles.filter(p=>typeof p?.id==="string" && typeof p.name==="string"
+    && Number.isFinite(p.input_width_m) && p.input_width_m>0);
+  const next=registeredProfiles.filter(p=>!fleetIds.has(p.id));
+  const select=HOST?.querySelector("select");
+  if(!select)return;
+  const existing=select.querySelector("[data-server-vehicles]");
+  if(JSON.stringify(next)===JSON.stringify(serverProfiles) && Boolean(existing)===Boolean(next.length))return;
+  serverProfiles=next;
+  existing?.remove();
+  if(next.length){
+    const group=select.ownerDocument.createElement("optgroup");
+    group.label="공용 서버 시험 차량";group.dataset.serverVehicles="";
+    for(const profile of next){
+      const option=select.ownerDocument.createElement("option");
+      option.value=profile.id;option.textContent=`${profile.name} · ${profile.input_width_m} m`;
+      group.append(option);
+    }
+    select.append(group);
+  }
+  if(S.vehicle?.widthSource==="catalog")setVehicle(S.vehicle.id);
+}
+
 export function setVehicle(id){
   const list = CONFIG.fleet || [];
-  const e = list.find(x => x.id === id) || list[0];
+  const profile=serverProfiles.find(row=>row.id===id);
+  const e = profile ? {id:profile.id,label:profile.name} : list.find(x => x.id === id) || list[0];
   if (!e) return;
 
-  const wi = widthInfo(e);
+  const wi = profile ? {width:profile.input_width_m,source:"catalog",basis:"공용 서버 차량 목록에 등록된 시험 전폭"} : widthInfo(e);
   /* 툴팁의 여유 줄이 읽을 값. 제원이 없으면 width 를 null 로 둔다 —
      0 이나 2.5 로 채우면 모르는 것이 아는 것처럼 계산에 들어간다. */
   S.vehicle = {
@@ -203,6 +233,7 @@ export async function initVehicleSelect(){
 
   host.querySelector("select")
       ?.addEventListener("change", ev => setVehicle(ev.target.value));
+  if(registeredProfiles.length)setServerVehicleProfiles(registeredProfiles);
 
   /* 먼저 대수·배치로 한 번 그린다. 제원표가 늦거나 실패해도 화면은 선다. */
   setVehicle(CONFIG.fleetDefault || list[0].id);

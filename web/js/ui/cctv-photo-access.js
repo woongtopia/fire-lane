@@ -61,10 +61,21 @@ export function createCctvPhotoAccess({
     try{return await resolving;}finally{resolving=null;}
   }
   const result={};
-  for(const name of ["list","listAll","save","loadSource","fetchEvidence","fetchSegmentation","resolveAnalysisResult"]){
+  for(const name of ["listAll","save","loadSource","fetchEvidence","fetchSegmentation","resolveAnalysisResult"]){
     result[name]=async(...args)=>{const {api}=await driver();return api[name](...args);};
   }
   return {...result,
+    async list(siteId,options={}){
+      options.signal?.throwIfAborted();
+      const {api,mode,serverSession,dataset}=await driver();
+      options.signal?.throwIfAborted();
+      if(options.scenarioId!=null){
+        const activeDataset=serverSession ? dataset : readSession(storage)?.dataset;
+        if(mode!=="shared" || activeDataset!=="simulation")
+          throw new Error("가상 CCTV 사진을 조회하려면 공용 서버의 simulation 데이터셋에 연결해 주세요.");
+      }
+      return api.list(siteId,options);
+    },
     // 저장된 분석 근거는 공통 API에만 있다. 브라우저 저장 모드는 이 조회를 하지 않는다.
     async fetchAnalysisRecord(resultId,kind){
       const {mode,api}=await driver();

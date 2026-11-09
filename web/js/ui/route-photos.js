@@ -4,6 +4,7 @@ import {PHOTO_ROAD_COLOR} from "../layers/photo-road.js";
 import {evidenceRoadId} from "../apartment-candidates.js";
 import {clipRoadsToCctvRadius} from "./cctv-road-coverage.js";
 import {createRouteCctvGrid} from "./route-cctv-grid.js";
+import {createRouteDirectionMatcher} from "../route-cctv-directions.js";
 import {
   CAPTURE_RADIUS_M,
   selectDestinationCameras,
@@ -106,11 +107,11 @@ export function collectRoutePhotos(route, catalog,{cctvFeatures=null,radiusM=0}=
 
 export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,selectedSiteId=null,moveOnSelect=true,grid=null}={}){
   // grid 는 격자 창이 있는 화면에서만 {open} 으로 온다. 한 화면 버튼은 그 창을 다시 여는 유일한 패널 조작이다.
-  const gridButton = grid ? `<button type="button" class="route-photos-grid" data-act="route-grid" aria-pressed="${Boolean(grid.open)}" aria-label="도착지 주변 CCTV 목록 창 열기" title="도착지 주변 CCTV를 별도 창의 격자로 보기 (다른 모니터로 옮길 수 있음)">
+  const gridButton = grid ? `<button type="button" class="route-photos-grid" data-act="route-grid" aria-pressed="${Boolean(grid.open)}" aria-label="도착지 150m 이내 경로 구간을 비추는 CCTV 목록 창 열기" title="도착지 주변에서 추천 경로 구간을 비추는 CCTV 목록 열기">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
       <span>한 화면</span>
     </button>` : "";
-  // 경로 계산에 실패해도 도착지 대상은 남으므로 닫힌·차단된 창을 다시 열 수 있게 한다.
+  // 경로를 찾지 못한 경우에도 목록 창의 빈 상태를 확인할 수 있다.
   if(evidence.status === "empty") return grid ? `<section class="route-photos" aria-label="도착지 주변 CCTV">
     <div class="route-photos-heading"><h3>도착지 주변 CCTV</h3>${gridButton}</div>
   </section>` : "";
@@ -147,14 +148,32 @@ export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,sel
   </section>`;
 }
 
+function matchesDestinationPhoto(site,photo,catalog,matches){
+  if(!photo?.url || !catalog || (photo.siteId && photo.siteId!==site.siteId))return false;
+  if(catalog.dataset==="simulation"){
+    const scope=catalog.captureScope;
+    if(!scope?.contextId || !scope.requestId || photo.captureContextId!==scope.contextId
+      || photo.captureRequestId!==scope.requestId)return false;
+  } else if(catalog.dataset!=="real")return false;
+  const roadId=catalog.roadLinks?.get(photo.url) ?? photo.roadId;
+  if(catalog.dataset==="real" && photo.shared && photo.sourcePhotoRef){
+    if(typeof photo.sourcePhotoRef!=="string")return false;
+    const original="./"+photo.sourcePhotoRef.replace(/^\.\//,"");
+    if(catalog.roadLinks?.get(original)!==roadId)return false;
+  }
+  return matches({siteId:site.siteId,siteCoordinates:site.coordinates,
+    sourceFeatureIndex:site.sourceFeatureIndex,roadId,photo});
+}
+
 export function collectDestinationPhotos(
   destination,
   catalog,
-  {cctvFeatures=null,distance}={}
+  {cctvFeatures=null,distance,route=null,virtualCameraState=null,matchesDirection=createRouteDirectionMatcher(route,destination)}={}
 ){
   const result = {
     status:"empty",
     cctvStatus:"unavailable",
+    hasRoute:Boolean(route?.ok),
     nearbyRadiusM:CAPTURE_RADIUS_M,
     roads:[],
     sites:[],
@@ -166,13 +185,14 @@ export function collectDestinationPhotos(
     : catalog?.status === "error" ? "error"
     : "loading";
 
-  if(!Array.isArray(cctvFeatures) || typeof distance !== "function"){
+  const hasVirtual=catalog?.dataset==="simulation" && virtualCameraState?.status==="ready";
+  if(!route?.ok || (!Array.isArray(cctvFeatures) && !hasVirtual) || typeof distance !== "function"){
     return result;
   }
 
   result.cctvStatus = "ready";
 
-  // 실제 촬영 요청과 같은 기준으로 CCTV를 선택한다.
+  // 촬영 대상 반경을 먼저 재사용하고 목록에서만 연결 도로와 카메라가 비추는 방향을 대조한다.
   const selectedIds = new Set(selectDestinationCameras(
     cctvFeatures,
     {lon:destination[0],lat:destination[1]},
@@ -183,9 +203,9 @@ export function collectDestinationPhotos(
     (catalog?.groups || []).map(group => [group.siteId,group])
   );
   const seen = new Set();
-  const scope = catalog?.captureScope;
-
-  for(const feature of cctvFeatures){
+  const directions=catalog?.dataset==="simulation" && catalog.captureScope?.contextId && Array.isArray(catalog.captureDirections)
+    ? catalog.captureDirections : [];
+  for(const [sourceFeatureIndex,feature] of (cctvFeatures ?? []).entries()){
     const siteId = feature?.properties?.cctv_site_id;
     const coordinates = feature?.geometry?.coordinates;
 
@@ -208,39 +228,45 @@ export function collectDestinationPhotos(
     const group = groups.get(siteId);
     const address = feature.properties.소재지도로명주소 || "";
     const photosByUrl = new Map();
+    const site={siteId,coordinates,sourceFeatureIndex};
 
     for(const photo of result.status === "ready"
       ? group?.photos || []
       : []){
-      if(typeof photo?.url !== "string" || !photo.url) continue;
-
-      const usable = catalog.dataset === "real"
-        || (
-          catalog.dataset === "simulation"
-          && scope?.contextId
-          && scope?.requestId
-          && photo.captureContextId === scope.contextId
-          && photo.captureRequestId === scope.requestId
-        );
-
-      if(usable && !photosByUrl.has(photo.url)){
+      if(matchesDestinationPhoto(site,photo,catalog,matchesDirection) && !photosByUrl.has(photo.url)){
         photosByUrl.set(photo.url,photo);
       }
     }
 
     const photos = [...photosByUrl.values()];
+    const waiting=!photos.length && directions.some(item=>item?.camera_id===siteId && matchesDirection({
+      siteId,siteCoordinates:coordinates,sourceFeatureIndex,roadId:item.road_segment_id,
+      captureItem:item
+    }));
+    if(!photos.length && !waiting)continue;
 
     result.sites.push({
-      siteId,
+      ...site,
       label:group?.label || address || "CCTV 지점",
       address,
-      coordinates,
       distanceM,
+      waiting,
       photos,
       photoUrls:photos.map(photo => photo.url),
     });
   }
 
+  if(hasVirtual){
+    for(const camera of virtualCameraState.items){
+      const siteId=camera.camera_id,coordinates=[camera.longitude,camera.latitude];
+      if(camera.scenario_id!==virtualCameraState.scenarioId || seen.has(siteId) || !validCoordinate(coordinates))continue;
+      const distanceM=distance(destination,coordinates);
+      if(!Number.isFinite(distanceM) || distanceM<0 || distanceM>CAPTURE_RADIUS_M || !matchesDirection({
+        siteId,siteCoordinates:coordinates,roadId:camera.road_segment_id,virtualCamera:camera}))continue;
+      result.sites.push({siteId,coordinates,label:camera.display_name,address:"",distanceM,virtualCamera:camera,photos:[],photoUrls:[]});
+      seen.add(siteId);
+    }
+  }
   result.sites.sort((a,b) =>
     a.distanceM-b.distanceM || a.siteId.localeCompare(b.siteId)
   );
@@ -261,7 +287,7 @@ export function createRoutePhotos({
   openGridWindow=undefined,
   distance,
 }){
-  let route = null, destination = null;
+  let route = null, destination = null,matchesDirection=createRouteDirectionMatcher(null,null);
   let routeKey = "", endpointsKey = "", destroyed = false;
 
   // 왼쪽 패널은 기존 경로 기준 목록을 사용한다.
@@ -273,7 +299,7 @@ export function createRoutePhotos({
     const current = collectDestinationPhotos(
       destination,
       photos.getCatalog(),
-      {...getNearbyCctvs(),distance}
+      {...getNearbyCctvs(),distance,route,matchesDirection}
     );
     for(const site of current.sites) site.judgment = photos.getSiteJudgment?.(site) || null;
     return current;
@@ -298,21 +324,15 @@ export function createRoutePhotos({
 
   const openDestinationSite = site => {
     if(!site) return false;
-
-    if(site.photoUrls.length){
-      return photos.openSite(site.siteId,{
-        photoUrls:site.photoUrls,
-        scopeLabel:"도착지 주변 · 이 CCTV의 사진",
-        captureSitePhotos:true,
-      });
-    }
-
-    return photos.locateSite(site.siteId,{
-      scopeLabel:"도착지 주변 · 연결 사진 없음",
-      captureSitePhotos:true,
-    });
+    if(site.virtualCamera)return photos.openVirtualCamera(site.virtualCamera);
+    const options={
+      scopeLabel:"도착지 주변 · 추천 경로 구간을 비추는 사진",
+      filterPhoto:photo=>matchesDestinationPhoto(site,photo,photos.getCatalog(),matchesDirection),
+    };
+    return site.photoUrls.length ? photos.openSite(site.siteId,{...options,photoUrls:site.photoUrls})
+      : photos.locateSite(site.siteId,options);
   };
-  // 별도 창과 키보드 이동은 도착지 촬영 대상을 공유한다. 왼쪽 경로 목록과는 구분한다.
+  // 별도 창과 키보드는 도착지 주변에서 경로 구간을 비추는 CCTV 목록을 함께 사용한다.
   // 목록 창은 사진창이 열려도 그대로 남는다.
   // 창 열림·닫힘은 패널의 한 화면 버튼 표시만 바꾸므로 목록 DOM을 다시 만들지 않고 선택 갱신 경로로 알린다.
   const grid = createRouteCctvGrid({
@@ -409,6 +429,7 @@ export function createRoutePhotos({
       routeKey = key;
       route = next?.ok ? next : null;
       destination = point;
+      matchesDirection=createRouteDirectionMatcher(route,destination);
       endpointsKey = nextScopeKey;
 
       syncCoverage();

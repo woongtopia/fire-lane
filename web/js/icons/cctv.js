@@ -19,12 +19,16 @@ const DISC_STROKE = 12;
 export function makeCctvImage(disc){
   const W = SIGN_PX, c = document.createElement("canvas");
   c.width = c.height = W;
-  const g = c.getContext("2d");
-  const DISC = disc || CONFIG.cctvCov.colorDark, BLK = "#111111";
+  drawCctv(c.getContext("2d"),disc || CONFIG.cctvCov.colorDark);
+  return c;
+}
+
+function drawCctv(g, DISC, outline="#111111"){
+  const W = SIGN_PX, BLK = "#111111";
 
   g.beginPath(); g.arc(W/2, W/2, DISC_RADIUS, 0, Math.PI*2);
   g.fillStyle = DISC; g.fill();
-  g.lineWidth = DISC_STROKE; g.strokeStyle = BLK; g.stroke();
+  g.lineWidth = DISC_STROKE; g.strokeStyle = outline; g.stroke();
 
   g.fillStyle = BLK; g.strokeStyle = BLK;
   g.lineJoin = "round"; g.lineCap = "round";
@@ -48,8 +52,32 @@ export function makeCctvImage(disc){
   g.beginPath(); g.arc(bx+2, 0,  5, 0, Math.PI*2);
   g.fillStyle = BLK; g.fill();
   g.restore();
+}
 
-  return c;
+// 같은 CCTV 도형에서 원판과 렌즈만 회색 → 빨강 → 회색으로 바꾼다.
+export function makeCctvReviewImage({selected,reducedMotion,elapsedMs,repaint}){
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = SIGN_PX;
+  const context = canvas.getContext("2d",{willReadFrequently:true});
+  const red = [239,68,68], gray = [150,150,150];
+  function frame(weight){
+    const color = red.map((channel,i)=>Math.round(gray[i]+(channel-gray[i])*weight));
+    context.clearRect(0,0,SIGN_PX,SIGN_PX);
+    drawCctv(context,`rgb(${color.join(",")})`,selected ? CCTV_SELECTED_COLOR : undefined);
+    return context.getImageData(0,0,SIGN_PX,SIGN_PX);
+  }
+  if(reducedMotion)return frame(1);
+  return {
+    width:SIGN_PX,height:SIGN_PX,data:frame(0).data,
+    render(){
+      const elapsed = elapsedMs();
+      if(elapsed === null)return false;
+      const weight = (1-Math.cos((elapsed%1000)*Math.PI/500))/2;
+      this.data=frame(weight).data;
+      repaint();
+      return true;
+    },
+  };
 }
 
 // 목록에서도 지도와 같은 원본 그림을 사용한다. 경로 갱신마다 다시 굽지 않는다.

@@ -361,6 +361,123 @@ function pathTo({ dist, prev, prevEdge }, dst){
   return edges.reverse();
 }
 
+// 승인된 한 구간을 지나는 경로는 그 양 끝에서 출발지와 도착지로 이어지는 두 갈래다.
+// 두 갈래가 노드를 공유하면 같은 길로 되돌아가는 왕복이 생긴다. 노드마다 한 번만
+// 통과할 수 있게 나눠 기존 Dijkstra로 두 갈래를 찾는다. 두 번째 탐색은 첫 갈래의
+// 선택을 되돌릴 수 있어, 첫 최단 접근로가 다른 쪽 출구를 선점해도 대안을 찾는다.
+function throughRoad(query, start, finish, entry, crossing){
+  if(start===finish || entry===crossing.to)return null;
+  const size=query.pts.length*2, source=size, sink=size+1;
+  const network={pts:Array(size+2),adj:new Map()};
+  function add(a,b,cost,piece=null){
+    const forward={to:b,cost,capacity:1,original:true,piece}, back={to:a,cost:-cost,capacity:0};
+    forward.reverse=back;back.reverse=forward;
+    if(!network.adj.has(a))network.adj.set(a,[]);
+    if(!network.adj.has(b))network.adj.set(b,[]);
+    network.adj.get(a).push(forward);network.adj.get(b).push(back);
+  }
+  for(let i=0;i<query.pts.length;i++)add(2*i,2*i+1,0);
+  for(const [node,pieces] of query.adj){
+    for(const p of pieces){
+      if(p.edge===crossing.edge && ((p.start===crossing.start && p.end===crossing.end)
+        || (p.start===crossing.end && p.end===crossing.start)))continue;
+      add(2*node+1,2*p.to,p.cost,p);
+    }
+  }
+  add(source,2*entry,0);add(source,2*crossing.to,0);
+  add(2*start+1,sink,0);add(2*finish+1,sink,0);
+  let potential=new Float64Array(size+2);
+  for(let arm=0;arm<2;arm++){
+    // 한 번 쓴 간선의 역방향은 비용을 돌려준다. 이미 찾은 거리로 보정하면 모든
+    // 잔여 간선의 탐색 비용이 음이 아니어서 같은 Dijkstra를 그대로 쓸 수 있다.
+    const paths=dijkstra(network,source,null,p=>[p.capacity ? Math.max(0,p.cost+potential[p.reverse.to]-potential[p.to]) : Infinity,0]);
+    const path=pathTo(paths,sink);
+    if(!path)return null;
+    for(const p of path){p.capacity=0;p.reverse.capacity=1;}
+    potential=paths.dist;
+  }
+  function armFrom(node){
+    const pieces=[];
+    let current=2*node;
+    while(current!==sink){
+      const used=network.adj.get(current).find(p=>p.original && !p.capacity);
+      if(used.to===sink)return {pieces,endpoint:Math.floor(current/2)};
+      if(used.piece)pieces.push(used.piece);
+      current=used.to;
+    }
+  }
+  const left=armFrom(entry),right=armFrom(crossing.to);
+  const reverse=p=>({...p,start:p.end,end:p.start});
+  return left.endpoint===start
+    ? [...left.pieces.reverse().map(reverse),crossing,...right.pieces]
+    : [...right.pieces.reverse().map(reverse),reverse(crossing),...left.pieces];
+}
+
+// 앞서 실제로 그렸던 조각만 같은 그래프의 통행 가능 간선과 다시 대조한다.
+// 모양이나 연결·차량 조건이 바뀐 앞부분을 이전 결과에서 복사하지 않는다.
+function replayRoads(g,query,start,previous,stopAt){
+  if(!previous?.ok)return null;
+  const edges=[],visited=new Set([start]);
+  let node=start;
+  for(const feature of previous.features){
+    const line=feature.geometry.coordinates;
+    const piece=(query.adj.get(node) || []).find(p=>{
+      if(visited.has(p.to) || g.features[p.edge.fi].properties.seg_uid!==feature.properties.seg_uid)return false;
+      const coords=pieceFeature(p,g.features).geometry.coordinates;
+      return coords.length===line.length && coords.every((c,i)=>mdist(c,line[i])<=EPS);
+    });
+    if(!piece)return null;
+    node=piece.to;edges.push(piece);visited.add(node);
+    if(stopAt?.(piece))return {edges,node,visited};
+  }
+  return stopAt ? null : {edges,node,visited};
+}
+
+function reviewedChoices(g,from,to,normal,selection,{review,previous,preferred,defer,hold}){
+  const picks=selection.candidates.map(c=>({...c.pick}));
+  const query=splitAtPoints(g,picks),[start,finish]=picks.map(p=>p.node);
+  const approvedProperties=props=>evidenceRoadId(g,props)===review.roadId && (
+    props.demo_manual_decision==="passable" && props.demo_manual_id===review.judgmentId
+    || hold && props.demo_guidance_judgment_id===review.judgmentId);
+  const approved=p=>approvedProperties(g.features[p.edge.fi].properties);
+  const choice=edges=>describeChoice(describeRoute(g,from,to,{...selection,edges,
+    cost:edges.reduce((sum,p)=>sum+p.cost,0)}),"safe",true);
+  const replay=replayRoads(g,query,start,previous);
+  const fallback=replay?.node===finish ? choice(replay.edges) : normal.safe;
+  const base={...normal,safe:fallback,sameRoute:false,reviewStatus:"pending"};
+  if(hold && previous) return {...base,reviewStatus:replay?.node===finish ? "awaiting" : "unavailable"};
+  if(hold && !review) return {...normal,reviewStatus:"awaiting"};
+  const finishReview=()=>{
+    const prefix=replayRoads(g,query,start,preferred,approved);
+    let best=null;
+    if(prefix){
+      const tail=pathTo(dijkstra(query,prefix.node,finish,p=>[prefix.visited.has(p.to) ? Infinity : p.cost,0]),finish);
+      if(tail)best=[...prefix.edges,...tail];
+    }
+    if(!best && normal.safe.features.some(f=>approvedProperties(f.properties)))
+      return {...normal,reviewStatus:"applied"};
+    if(!best){
+      let cost=Infinity;
+      for(const [node,pieces] of query.adj){
+        for(const p of pieces){
+          if(node>=p.to || !approved(p))continue;
+          const path=throughRoad(query,start,finish,node,p);
+          if(!path)continue;
+          const total=path.reduce((sum,edge)=>sum+edge.cost,0);
+          if(total<cost){best=path;cost=total;}
+        }
+      }
+    }
+    return best ? {...base,safe:choice(best),reviewStatus:"applied"}
+      : {...base,reviewStatus:"unreachable"};
+  };
+  if(hold){
+    const restored=finishReview();
+    return {...restored,reviewStatus:restored.reviewStatus==="applied" ? "awaiting" : "unavailable"};
+  }
+  return defer ? {...base,finishReview} : finishReview();
+}
+
 /* 차단 골목 내부에서 경계까지의 거리만 조사한다. 이 선들은 차량 경로가
    아니다. 다른 도로로 건너뛰거나 비용 미확인 도로를 차단도로처럼 잇지 않는다. */
 function roadCandidates(g, place, nearest){
@@ -653,7 +770,8 @@ function describeChoice(result, policy, assessmentActive = false){
    명시적 평가 정책이 있으면 같은 평가 그래프에서 거리 최소와 비용 합 최소를 구한다.
    입구 후보는 남은 차단골목 거리→빠른 경로 거리→좌표 순으로 한 번 고르고
    두 후보가 공유한다. 다른 종점까지의 거리를 경로 대안처럼 비교하지 않는다. */
-export function computeRouteChoices(from, to, {edgePolicy = null} = {}){
+export function computeRouteChoices(from, to, {edgePolicy = null, reviewedRoad=null, previousRoute=null,
+  preferredRoute=null, deferReview=false, holdGuidance=false} = {}){
   if(!(from && to)) return { fast:null, safe:null, sameRoute:false };
   const assessmentActive = typeof edgePolicy === "function";
   const complexIds = [...new Set([from, to].map(place => place?.complexId).filter(Boolean))].sort();
@@ -684,7 +802,11 @@ export function computeRouteChoices(from, to, {edgePolicy = null} = {}){
       return piece.edge === other.edge && Math.abs(piece.start-other.start) <= EPS &&
         Math.abs(piece.end-other.end) <= EPS;
     }));
-  return { fast, safe, sameRoute, ...assessment };
+  const normal={ fast, safe, sameRoute, ...assessment };
+  if(assessmentActive && safe.ok && (holdGuidance || reviewedRoad?.roadId && reviewedRoad.judgmentId))
+    return reviewedChoices(g,from,to,normal,fastSelection,{review:reviewedRoad,previous:previousRoute,
+      preferred:preferredRoute,defer:deferReview,hold:holdGuidance});
+  return normal;
 }
 
 /* 발표 가정은 명시된 UID에만 적용한다. 잘못된 선택을 조용히 무시하면

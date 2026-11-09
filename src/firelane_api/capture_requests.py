@@ -3,6 +3,8 @@
 GIS가 도착지 반경 안 CCTV로 회차를 만들고, 지정 3D 탭이 수령해 방향별 사진·분석 진행을 보고한다.
 사진 등록·분석은 기존 /photos·/analysis-jobs가 하고 이 모듈은 회차 상태와 보고의 정합만 지킨다.
 같은 데이터셋에는 미종료 회차가 하나뿐이고, 만료는 저장하지 않고 조회 시각으로 판정한다.
+삭제된 시나리오의 회차는 사진 등록과 같은 시나리오 잠금·삭제 기록 확인으로 접수 단계에서
+거절한다(DECISIONS §416).
 
 IN    GIS의 회차 생성 값, 3D·GIS의 상태 변경(PUT)
 OUT   데이터셋 스키마의 capture_request 행과 그 공개 자원
@@ -24,6 +26,7 @@ from psycopg.types.json import Jsonb
 from contracts.analysis_models import ACTIVE_CONFIG_IDS
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
+from firelane_api.scenario_repository import lock_for_scenario_write
 
 # 3D가 회차를 수령할 때까지와 수령 뒤 회차를 끝낼 때까지의 기한. 판정 숫자가 아니라 연결
 # 기본값이며 다방향 촬영·분석을 실측한 뒤 조정한다(CONNECT §6).
@@ -36,7 +39,7 @@ LIMIT_MAX = 100
 _COLUMNS = ("id", "context_id", "executor_tab_id", "scenario_id", "destination_lon",
             "destination_lat", "radius_m", "camera_ids", "vehicle_profile_id", "config_id",
             "requested_by", "status", "version", "items", "claimed_by", "claimed_at",
-            "created_at", "updated_at", "expires_at")
+            "created_at", "updated_at", "expires_at", "incident_id")
 
 
 _ROUND_ID = re.compile(r"capture-request-[0-9a-f]{32}")
@@ -66,10 +69,18 @@ def _effective_status(row: dict[str, Any], now: datetime) -> str:
     return "expired" if row["status"] in ACTIVE and now >= row["expires_at"] else row["status"]
 
 
+def count_active_for_scenario(tx: ScopedTransaction, scenario_id: str) -> int:
+    """시나리오 삭제를 막는 회차 수. 조회 응답과 같이 기한이 지난 pending·running은 세지 않는다."""
+    return int(tx.execute(sql.SQL("""SELECT count(*) FROM {} WHERE scenario_id = %s
+        AND status IN ('pending', 'running') AND expires_at > %s""").format(
+        tx.table("capture_request")), (scenario_id, _now())).fetchone()[0])
+
+
 def public(row: dict[str, Any], now: datetime) -> dict[str, Any]:
     """GET·PUT의 전체 회차 자원. 요청자·수령 주체는 내보내지 않는다."""
     return {
         "capture_request_id": row["id"], "context_id": row["context_id"],
+        **({"incident_id": row["incident_id"]} if row.get("incident_id") else {}),
         "status": _effective_status(row, now), "version": row["version"],
         "status_path": f"/api/v1/capture-requests/{row['id']}",
         "executor_tab_id": row["executor_tab_id"], "scenario_id": row["scenario_id"],
@@ -82,8 +93,11 @@ def public(row: dict[str, Any], now: datetime) -> dict[str, Any]:
 
 
 def create(tx: ScopedTransaction, values: dict[str, Any]) -> dict[str, Any]:
-    """새 회차. 미종료 회차가 있으면 409다. 201 응답은 09 §2.2의 최소 필드만 준다."""
+    """새 회차. 미종료 회차가 있으면 409, 지운 시나리오면 404다. 201 응답은 09 §2.2의 최소 필드만 준다."""
     now = _now()
+    # 같은 시나리오의 전체 삭제와 줄 세우고, 이미 지운 시나리오면 사진 등록과 같이 404로 거절한다.
+    # 접수만 되고 사진 등록에서 404가 나는 회차가 데이터셋의 다음 회차를 막지 않게 한다(DECISIONS §416).
+    lock_for_scenario_write(tx, values["scenario_id"])
     # 같은 데이터셋의 회차 만들기를 한 줄로 세운다. 아래 유일 색인이 마지막 방어선이다.
     tx.execute(sql.SQL("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"),
                (f"firelane:capture-request:{tx.context.dataset_id}",))
@@ -101,16 +115,27 @@ def create(tx: ScopedTransaction, values: dict[str, Any]) -> dict[str, Any]:
                         (values["config_id"],)).fetchone()
     if vehicle is None or config is None or values["config_id"] not in ACTIVE_CONFIG_IDS:
         raise ApiError("invalid_input", "catalog에 등록된 차량과 분석 설정을 선택해 주세요.")
+    incident_id = values.get("incident_id")
+    if incident_id:
+        incident = tx.execute(sql.SQL("SELECT definition FROM {} WHERE id = %s").format(
+            tx.table("incident")), (incident_id,)).fetchone()
+        if incident is None:
+            raise ApiError("not_found", "촬영할 출동 신고를 찾을 수 없습니다.")
+        definition = incident[0]
+        if (definition["vehicle_profile_id"] != values["vehicle_profile_id"]
+                or definition["scenario_id"] != values["scenario_id"]
+                or definition["destination"] != [values["destination"]["lon"], values["destination"]["lat"]]):
+            raise ApiError("invalid_input", "촬영 대상의 신고·차량·시나리오·도착지가 일치해야 합니다.")
     request_id = f"capture-request-{uuid.uuid4().hex}"
     tx.execute(sql.SQL("""INSERT INTO {} (id, context_id, executor_tab_id, scenario_id,
         destination_lon, destination_lat, radius_m, camera_ids, vehicle_profile_id, config_id,
-        requested_by, status, version, items, created_at, updated_at, expires_at)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', 1, '[]', %s, %s, %s)""").format(
+        requested_by, status, version, items, created_at, updated_at, expires_at, incident_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', 1, '[]', %s, %s, %s, %s)""").format(
         tx.table("capture_request")),
         (request_id, values["context_id"], values["executor_tab_id"], values["scenario_id"],
          values["destination"]["lon"], values["destination"]["lat"], values["radius_m"],
          Jsonb(values["camera_ids"]), values["vehicle_profile_id"], values["config_id"],
-         tx.context.actor_id, now, now, now + timedelta(seconds=PENDING_TIMEOUT_SECONDS)))
+         tx.context.actor_id, now, now, now + timedelta(seconds=PENDING_TIMEOUT_SECONDS), incident_id))
     return {"capture_request_id": request_id, "context_id": values["context_id"],
             "status": "pending", "version": 1, "status_path": f"/api/v1/capture-requests/{request_id}"}
 

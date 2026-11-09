@@ -6,7 +6,7 @@
 
 사진·분석은 이가연, 경로·사람 검토는 우지혜의 담당 영역이다(MASTER §8).
 사진 등록·분석 작업·게시 결과 조회와 기존 도로 상태 조회를 연결한다. 관제 세션·경로
-조회·도착지 촬영 요청(09 §2.2)·시나리오 보관(09 §3.6)도 등록하며 필요한
+조회·도착지 촬영 요청(09 §2.2)·시나리오 보관(09 §3.6)·사람 판단(09 §6)도 등록하며 필요한
 DB/저장소/모델 연결이 없으면 503 또는 작업 실패로 드러낸다.
 
 IN    없음
@@ -17,7 +17,15 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from firelane_api.features import analysis_jobs, capture_requests, photos, roads, scenarios
+from firelane_api.features import (
+    analysis_jobs,
+    capture_requests,
+    incidents,
+    manual_judgments,
+    photos,
+    roads,
+    scenarios,
+)
 from firelane_api.features.navigation import read_router, write_router
 
 FEATURE_ROUTERS: tuple[APIRouter, ...] = (
@@ -26,4 +34,6 @@ FEATURE_ROUTERS: tuple[APIRouter, ...] = (
     read_router, write_router,
     scenarios.read_router, scenarios.write_router,
     capture_requests.write_router, capture_requests.read_router,
+    incidents.read_router, incidents.operate_router, incidents.review_router,
+    manual_judgments.review_router, manual_judgments.read_router,
 )

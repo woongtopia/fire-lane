@@ -1,6 +1,7 @@
 {
   "base_branch": "dev",
   "primary_reviewer": "diyon13",
+  "primary_author_reviewer": "marscoolcat",
   "status_context": "dev-designated-review",
   "approval_exempt_files": [
     "pyproject.toml",

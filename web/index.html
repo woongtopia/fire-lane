@@ -75,6 +75,23 @@
          지정 상태(S.od)와 화면이 갈린다. id 는 "od" 하나만 둔다. -->
   <h2>출발지 · 도착지</h2>
   <div id="od"></div>
+  <section id="shared-incident" aria-label="공용 신고와 재확인" hidden></section>
+  <a id="jisan-compare-link" href="?compare=jisan-a" hidden>지산 → A 경로 비교</a>
+  <section id="jisan-compare-panel" aria-label="지산119안전센터에서 A까지 경로 비교" hidden>
+    <h2>지산119안전센터 → A</h2>
+    <p class="compare-note">도면 폭 기준 · 지산 출발 경로 비교</p>
+    <p id="compare-status" role="status">경로를 불러오는 중…</p>
+    <div id="compare-details" hidden>
+      <p class="compare-row"><i class="compare-key original"></i>기존 경로 <strong id="compare-original-m"></strong></p>
+      <p class="compare-row"><i class="compare-key wide"></i>큰길 우선 <strong id="compare-wide-m"></strong></p>
+      <p class="compare-row"><i class="compare-key camera"></i>CCTV 56 · 동계천로 162</p>
+      <div class="compare-views">
+        <button type="button" id="compare-overview">전체 경로</button>
+        <button type="button" id="compare-fork">갈림길 확대</button>
+      </div>
+    </div>
+    <a href="./index.html">일반 지도로 돌아가기</a>
+  </section>
 
   <!-- 선택 차량의 도로 폭 비교 패널 자리. js/ui/vehicle-assessment.js 가 채운다.
        차종 선택(#veh)은 2026-10-30 위로 올렸지만 이 비교 패널은 원래대로 출발·도착 아래에 둔다(DECISIONS §394). -->

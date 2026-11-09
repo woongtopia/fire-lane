@@ -1,17 +1,21 @@
 """사진 API의 입력·인증 경계. 생성 이미지이며 현장 자료 검증을 대신하지 않는다."""
 from __future__ import annotations
 
+import hashlib
 import io
 import json
+from contextlib import nullcontext
 from pathlib import Path
+from unittest.mock import Mock
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
 from firelane_api.app import create_app
 from firelane_api.features.photos import load_camera_ids, parse_metadata, router, write_router
-from firelane_api.storage import ObjectStorage
+from firelane_api.storage import ObjectStorage, StorageUnavailable
 from firelane_api.testing import MemoryObjectStore
 from tests.test_api_postgres import HTTP_HEADERS, operator_registry
 
@@ -118,3 +122,78 @@ def test_source_reference_requires_registered_camera(client):
     response = upload(client, {**METADATA, "camera_id": None,
                                "source_photo_ref": "assets/demo/cctv/missing.jpg"})
     assert response.status_code == 422
+
+
+def test_frame_comparison_uses_two_scoped_versions_and_distinguishes_measure_from_change(client, monkeypatch):
+    from firelane_api.features import photos
+
+    pixels = np.random.default_rng(31).integers(60, 175, (220, 480, 3), dtype=np.uint8)
+    files, rows = {}, {}
+    for name in ("first", "second", "third"):
+        buffer = io.BytesIO()
+        Image.fromarray(pixels).save(buffer, "PNG")
+        files[name] = buffer.getvalue()
+        rows[name] = {**METADATA, "id": name, "object_key": name, "scenario_id": None,
+                      "version": 1, "storage_status": "available", "image_width": 480,
+                      "image_height": 220, "image_orientation": 1, "size_bytes": len(files[name]),
+                      "media_type": "image/png", "sha256": hashlib.sha256(files[name]).hexdigest()}
+        pixels[80:140, 120:230] = [38, 45, 63]
+        if name == "second":
+            pixels[10, 10, 0] ^= 1  # 세 번째 사진의 바이트는 다르지만 화면의 변화는 없다.
+    # DB 조회·객체 장부만 대역이다. 요청 권한·사진 검증·프레임 비교기는 실제 경로다.
+    monkeypatch.setattr(photos, "read_scoped", lambda request, query: query("real"))
+    monkeypatch.setattr(photos, "get_photo", lambda tx, key: rows[key] if tx == "real" else None)
+
+    def read(dataset, key, *, expected_kind, expected_photo_size):
+        assert (dataset, expected_kind) == ("real", "photo")
+        assert expected_photo_size == rows[key]["size_bytes"]
+        return files[key]
+
+    monkeypatch.setattr(client.app.state.object_storage, "read_linked", read)
+    client.app.state.photo_max_pixels = 220 * 480
+    path = "/api/v1/photos/third/frame-comparison"
+    params = {"reference_photo_id": "first", "reference_version": 1, "current_version": 1}
+
+    def compare(current="third", **extra):
+        return client.get(f"/api/v1/photos/{current}/frame-comparison", headers=HTTP_HEADERS, params={**params, **extra})
+
+    assert client.get(path, params=params).status_code == 401
+    assert compare(reference_version=2).status_code == 409
+    assert compare("second").json()["comparison"] == "changed"
+    assert compare().json() == {"reference_photo_id": "first", "reference_version": 1, "photo_id": "third",
+                                "version": 1, "comparison": "changed"}
+    assert files["second"] != files["third"]
+    assert compare(reference_photo_id="second").json()["comparison"] == "unchanged"
+    rows["first"]["masking_status"] = "unchecked"
+    assert compare().json()["comparison"] == "unavailable"
+    rows["first"]["masking_status"] = "masked"
+    rows["first"]["camera_id"] = "other"
+    assert compare().json()["comparison"] == "unavailable"
+    rows["first"]["camera_id"] = CAMERA_ID
+    files["first"] = b"damaged"
+    assert compare().json()["comparison"] == "unavailable"
+
+
+def test_frame_comparison_work_limit_includes_fixed_width_upscaling():
+    from firelane_api.analysis_runtime import compare_frames
+
+    thin = image_bytes(size=(2, 500))
+    assert compare_frames(thin, thin, max_work_pixels=10_000)["code"] == "comparison_unavailable"
+
+
+def test_frame_comparison_checks_linked_photo_size_and_dataset_before_object_read(monkeypatch):
+    store = MemoryObjectStore()
+    storage = ObjectStorage(store=store, connection_factory=lambda: None,
+                            max_bytes={"photo": 32, "manifest": 32})
+    key = "real/photo/" + "a" * 32
+    cursor = Mock()
+    cursor.fetchone.return_value = ("linked", None, "image/png", 100, "0" * 64)
+    monkeypatch.setattr(storage, "_ledger", lambda: nullcontext(cursor))
+    opener = Mock(side_effect=AssertionError("unexpected object read"))
+    monkeypatch.setattr(store, "open", opener)
+    for expected in (100, 32):
+        with pytest.raises(StorageUnavailable, match="photo_size_mismatch"):
+            storage.read_linked("real", key, expected_kind="photo", expected_photo_size=expected)
+    with pytest.raises(ValueError, match="dataset"):
+        storage.read_linked("simulation", key, expected_kind="photo", expected_photo_size=32)
+    opener.assert_not_called()

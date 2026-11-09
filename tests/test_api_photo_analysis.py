@@ -246,10 +246,10 @@ class QueueTransaction:
     def __init__(self):
         self.calls = []
         self.retire_calls = []
-        # photo, config, admission lock, team vehicle status rows, run-id replay, queue count,
+        # photo (no scenario), config, admission lock, team vehicle status rows, run-id replay, queue count,
         # job insert, status sequence update (one vehicle loaded for this road).
         self.rows = iter([
-            None, None, (ROAD_ID, "available", "simulation"), (0.3, 0.3),
+            None, None, (ROAD_ID, "available", "simulation", None), (0.3, 0.3),
             [(VEHICLE_ID, 0, 0, 2.5)], (0,), (NOW,), None,
         ])
         self.context = None
@@ -474,8 +474,18 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
         assert road.status_code == 200, road.text
         [state] = road.json()["items"]
         assert state["road_segment_id"] == ROAD_ID
+        photo_path = f"/api/v1/photos/{photo_id}"
+        assert "published_analysis" not in api.get(photo_path, headers=headers).json()
+        params = {"vehicle_profile_id": VEHICLE_ID}
+        with_source = api.get(photo_path, params=params, headers=headers)
+        assert with_source.status_code == 200, with_source.text
+        proof = with_source.json()["published_analysis"]
+        assert api.get(photo_path, params={"vehicle_profile_id": "other-truck"}, headers=headers
+                       ).json()["published_analysis"] is None
         if expected_status == "succeeded":
             result = body["result"]
+            assert proof == {"analysis_result_id": result["analysis_result_id"], "photo_id": photo_id,
+                             "photo_version": 1, "road_segment_id": ROAD_ID, "vehicle_profile_id": VEHICLE_ID}
             assert result["publication_status"] == "published"
             assert result["raw_free_width_m"] == 3.1
             assert (result["free_width_m"], result["margin_m"], result["color"]) == (
@@ -485,6 +495,7 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
             assert (state["observation_state"], state["ai_color"],
                     state["effective_passability"]) == ("current", expected_color, "passable")
         else:
+            assert proof is None
             assert body["reason_code"] == "width_unavailable"
             assert body["reason_message"] == body["result"]["reason_message"] == estimate.reason
             with psycopg.connect(pg.readonly_dsn) as connection:
@@ -505,6 +516,13 @@ def test_saved_photo_to_published_road_with_disposable_postgres(
         other = "real" if schema == "simulation" else "simulation"
         hidden = api.get(result_path, headers={**headers, "X-Dataset-Id": other})
         assert (hidden.status_code, hidden.json()["error"]["code"]) == (404, "not_found")
+
+        # 같은 파일로 설명만 수정해도 이전 버전에 게시한 결과를 새 버전 근거로 쓸 수 없다.
+        if source_kind == "field_photo" and expected_status == "succeeded":
+            changed = api.put(photo_path, headers={**headers, "Idempotency-Key": "edit-photo-label"},
+                              data={"metadata": json.dumps({**info, "expected_version": 1, "label": "revised"})})
+            assert changed.status_code == 200, changed.text
+            assert api.get(photo_path, params=params, headers=headers).json()["published_analysis"] is None
 
     assert actual_analyzer_inputs == [(image_bytes(), 6.2, None)]
     assert len(stored.objects) == (2 if source_kind == "simulation" else 1)  # PNG and separate manifest; no result object fabricated
@@ -1053,7 +1071,8 @@ def finish_inserted_preview(estimate):
     class FinishTransaction:
         rows = iter([
             (ROAD_ID, VEHICLE_ID, PHOTO_ID, CONFIG_ID, 1, 0, "running", 1, "worker", "hash", True),
-            (0.3, 0.3), [], (2.5,), (0, 1),
+            # road_status: version, latest_input_sequence, 적용 판단 없음(DECISIONS §410)
+            (0.3, 0.3), [], (2.5,), (0, 1, None),
         ])
 
         @staticmethod
@@ -1084,7 +1103,7 @@ def test_analysis_rejects_photo_dataset_mismatch(source_kind, dataset):
 
     tx = QueueTransaction()
     tx.context = SimpleNamespace(dataset_id=dataset, actor_id="synthetic-operator")
-    tx.rows = iter([None, None, (ROAD_ID, "available", source_kind)])
+    tx.rows = iter([None, None, (ROAD_ID, "available", source_kind, None)])
     service = PhotoAnalysisService(lambda: None, object_storage())
     with pytest.raises(ApiError):
         service.enqueue(tx, client_run_id=RUN_ID, photo_id=PHOTO_ID,
@@ -1342,7 +1361,7 @@ def test_one_job_takes_its_own_sequence_for_every_loaded_team_vehicle(vehicle_id
 
     tx = QueueTransaction()
     tx.context = SimpleNamespace(dataset_id="simulation", actor_id="synthetic-operator")
-    tx.rows = iter([None, None, (ROAD_ID, "available", "simulation"), (0.3, 0.3), states,
+    tx.rows = iter([None, None, (ROAD_ID, "available", "simulation", None), (0.3, 0.3), states,
                     (0,), (NOW,), *[None] * (2 * len(states))])
     service = PhotoAnalysisService(lambda: None, object_storage())
 
@@ -1471,13 +1490,17 @@ def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg, monkeypa
         assert requested.status_code == 202, requested.text
         return api.get(f"/api/v1/analysis-jobs/{requested.json()['job_id']}", headers=HEADERS).json()
 
-    def road():
-        return api.get("/api/v1/roads/status", headers=HEADERS, params={
-            "vehicle_profile_id": VEHICLE_ID, "road_segment_id": ROAD_ID}).json()["items"][0]
+    def road(scenario_id=None):
+        params = {"vehicle_profile_id": VEHICLE_ID, "road_segment_id": ROAD_ID}
+        if scenario_id is not None:
+            params["scenario_id"] = scenario_id
+        return api.get("/api/v1/roads/status", headers=HEADERS, params=params).json()["items"][0]
 
+    scenario = metadata()["scenario_id"]  # 사진 A~F는 모두 같은 시나리오다.
     with api:
         first = run("A")["result"]
         assert first["publication_status"] == "published" and road()["version"] == 1
+        assert road(scenario)["analysis_result_id"] == first["analysis_result_id"]
         evidence = api.get(
             f"/api/v1/analysis-results/{first['analysis_result_id']}/segmentation", headers=HEADERS)
         assert evidence.status_code == 200, evidence.text
@@ -1496,9 +1519,15 @@ def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg, monkeypa
 
         failed = run("C")  # 변화 뒤 측정 실패: 과거 성공값을 현재 통과값으로 남기지 않는다
         assert failed["status"] == "failed" and failed["result"]["publication_status"] == "history_only"
+        assert failed["result"]["publication_reason_code"] == "observation_cleared"
         cleared = road()
         assert (cleared["observation_state"], cleared["analysis_result_id"], cleared["ai_color"],
                 cleared["version"]) == ("missing", None, None, 3)
+        # 시나리오별 조회도 과거 성공(A·B)을 골라 통행 가능으로 되살리지 않는다(DECISIONS §412).
+        by_scenario = road(scenario)
+        assert (by_scenario["observation_state"], by_scenario["analysis_result_id"],
+                by_scenario["effective_passability"], by_scenario["version"]) == (
+            "missing", None, "review_required", 3)
 
         narrow = api.get("/api/v1/roads/status", headers=HEADERS, params={
             "vehicle_profile_id": NARROW_VEHICLE_ID, "road_segment_id": ROAD_ID}).json()["items"][0]
@@ -1507,6 +1536,8 @@ def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg, monkeypa
         restored = run("D")["result"]  # 기준 장면으로 돌아오면 기준 값을 다시 게시한다
         assert restored["publication_status"] == "published" and restored["raw_free_width_m"] == 3.1
         assert (road()["observation_state"], road()["version"]) == ("current", 4)
+        assert (road(scenario)["observation_state"], road(scenario)["analysis_result_id"]) == (
+            "current", restored["analysis_result_id"])
 
         moved = run("E")["result"]  # 비교 불가는 무변화로 넘기지 않고 다시 잰다
         assert moved["publication_status"] == "published" and moved["raw_free_width_m"] == 3.5

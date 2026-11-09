@@ -175,12 +175,54 @@ def test_invalid_pagination_does_not_read_database(client, query):
     assert response.status_code in {400, 422}, response.text
 
 
-def test_missing_multipart_parts_and_no_update_delete_surface(client):
+def test_missing_multipart_parts_and_no_update_surface(client):
     response = client.post("/api/v1/scenarios", headers=HEADERS,
                            files={"thumbnail": ("preview.png", thumbnail(), "image/png")})
     assert response.status_code == 422
-    assert client.put("/api/v1/scenarios/scenario-unknown", headers=HEADERS, json={}).status_code == 404
-    assert client.delete("/api/v1/scenarios/scenario-unknown", headers=HEADERS).status_code == 404
+    # 삭제 경로는 있지만 수정(PUT)은 제공하지 않는다.
+    assert client.put("/api/v1/scenarios/scenario-unknown", headers=HEADERS, json={}).status_code == 405
+
+
+# ── 가상 CCTV·삭제(09 §2.1)의 DB 없는 경계 ───────────────────────────────────
+
+CAMERA = {"camera_id": "virtual-cctv-session-a-7", "display_number": 1,
+          "longitude": 126.92676, "latitude": 35.14899, "heading_deg": 90.0,
+          "road_segment_id": "DM-synthetic"}
+CAMERAS_PATH = "/api/v1/scenarios/scenario-unknown/virtual-cameras"
+
+
+def test_delete_and_virtual_camera_need_simulation_key_and_database(client):
+    no_key = {key: value for key, value in HEADERS.items() if key != "Idempotency-Key"}
+    assert client.delete("/api/v1/scenarios/scenario-unknown", headers=no_key).status_code == 400
+    assert client.delete("/api/v1/scenarios/scenario-unknown", headers=HTTP_HEADERS).status_code == 403
+    assert client.delete("/api/v1/scenarios/scenario-unknown", headers={}).status_code == 401
+    # DB가 없으면 삭제를 성공으로 꾸미지 않는다.
+    response = client.delete("/api/v1/scenarios/scenario-unknown", headers=HEADERS)
+    assert (response.status_code, response.json()["error"]["code"]) == (503, "dependency_unavailable")
+    assert client.post(CAMERAS_PATH, headers=no_key, json=CAMERA).status_code == 400
+    assert client.post(CAMERAS_PATH, headers=HTTP_HEADERS, json=CAMERA).status_code == 403
+    assert client.post(CAMERAS_PATH, headers=HEADERS, json=CAMERA).status_code == 503
+    assert client.get(CAMERAS_PATH, headers=HEADERS).status_code == 503
+    assert client.get(CAMERAS_PATH, headers=HTTP_HEADERS).status_code == 403
+
+
+@pytest.mark.parametrize("change", [
+    {"camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a"}, {"camera_id": "virtual-cctv-a-0"},
+    {"camera_id": "virtual-cctv--3"}, {"camera_id": "virtual-cctv-a-1234567"},
+    {"display_number": 0}, {"display_number": "1"}, {"longitude": 181}, {"latitude": -91},
+    {"heading_deg": 360}, {"heading_deg": -1}, {"heading_deg": "90"}, {"road_segment_id": ""},
+    {"extra": True},
+])
+def test_virtual_camera_shape_is_checked_before_the_database(client, change):
+    body = {**CAMERA, **change}
+    response = client.post(CAMERAS_PATH, headers=HEADERS, json=body)
+    assert response.status_code == 422, response.text
+
+
+def test_virtual_camera_without_road_is_a_valid_shape(client):
+    body = {**CAMERA, "road_segment_id": None}
+    # 형식은 통과하고 저장소가 없어 503이다. 도로 미지정은 허용한다(CONNECT §5.2 3번).
+    assert client.post(CAMERAS_PATH, headers=HEADERS, json=body).status_code == 503
 
 
 def changed_document():

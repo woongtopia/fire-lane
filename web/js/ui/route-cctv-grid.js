@@ -5,7 +5,7 @@
    CCTV 목록·도착지 거리 순서·사진은 route-photos.js의 collectDestinationPhotos 결과를 그대로 받으며
    여기서 거리·통행 판정을 다시 계산하지 않는다. 경로 비용·판정도 만들지 않는다.
    - 사용자가 창을 닫은 출발·도착에서는 다시 자동으로 열지 않는다(빠른·안전 전환은 같은 출발·도착).
-   - 경로가 없어도 도착지 목록은 유지한다. 출발·도착을 비우면 창을 닫지 않고 빈 상태를 보인다. 본 화면이 닫히면 함께 닫는다.
+   - 추천 경로나 방향 근거가 없으면 열린 창에 빈 상태를 보인다. 본 화면이 닫히면 함께 닫는다.
    - 팝업 차단 등으로 열지 못하면 패널의 `한 화면` 버튼(사용자 조작)으로 다시 연다. */
 import {createPhotoThumbnails} from "./photo-thumbnails.js";
 import {registerAuxiliaryWindow,unregisterAuxiliaryWindow} from "./photo-window.js";
@@ -165,12 +165,15 @@ export function createRouteCctvGrid({getCctvIconUrl=()=>"",formatRoadName=String
     const changed = key !== endpointsKey;
     if(changed){ endpointsKey = key; thumbnails.release(); structureKey = ""; }
     evidence = next?.status && next.status !== "empty" ? next : EMPTY;
+    if(selectedSiteId && !evidence.sites.some(site=>site.siteId===selectedSiteId))selectedSiteId=null;
     if(evidence.status === "empty"){ render(); return; }
     if(changed) open();
     else render();
   }
 
   function photoStatus(site){
+    if(site.virtualCamera)return "저장된 시나리오 사진 보기";
+    if(site.waiting)return "이번 회차 사진 미수신";
     return evidence.status === "error" ? "사진 연결 확인 실패"
       : evidence.status !== "ready" ? "사진 연결 확인 중"
       : site.photoUrls.length ? `사진 ${site.photoUrls.length}장` : "사진 없음";
@@ -188,7 +191,7 @@ export function createRouteCctvGrid({getCctvIconUrl=()=>"",formatRoadName=String
       ? `<img data-photo-url="${esc(photo.url)}" alt="${esc(`${site.label || "CCTV 지점"} · ${photo.label || "방향 미제공"} 촬영 사진`)}" decoding="async"${source ? ` src="${esc(source)}"` : " hidden"}>`
       : `<span class="route-cctv-tile-empty"><img class="route-cctv-tile-icon"${iconUrl ? ` src="${esc(iconUrl)}"` : ""} data-icon="${esc(iconUrl)}" data-icon-selected="${esc(selectedIconUrl || iconUrl)}" alt="" aria-hidden="true"><span>${esc(photoStatus(site))}</span></span>`;
     return `<li class="route-cctv-tile">
-      <button type="button" data-grid-site="${esc(site.siteId)}" aria-pressed="false" title="${esc(`${site.address || site.label || "CCTV 지점"} · ${photo ? "본 화면에서 연결 사진 보기" : "본 화면에서 CCTV 위치와 도로 영역 표시"}`)}">
+      <button type="button" data-grid-site="${esc(site.siteId)}" aria-pressed="false" title="${esc(`${site.address || site.label || "CCTV 지점"} · ${site.virtualCamera || photo ? "연결 사진 보기" : "본 화면에서 CCTV 위치와 도로 영역 표시"}`)}">
         <span class="route-cctv-tile-media">${media}<span class="route-cctv-tile-markers"><span class="route-cctv-tile-identity"><span class="route-photo-order" aria-label="${site.order}번째 CCTV">${site.order}</span><span class="route-cctv-tile-judgment" role="status"></span></span><span class="route-cctv-tile-selected" hidden>사진창에 열림</span></span></span>
         <span class="route-cctv-tile-caption"><strong>${esc(siteLabel)}</strong><span>${esc(site.address || "주소 미제공")} · ${esc(photoStatus(site))}</span></span>
       </button>
@@ -200,17 +203,20 @@ export function createRouteCctvGrid({getCctvIconUrl=()=>"",formatRoadName=String
     const base = baseDocument();
     if(base && doc.documentElement) doc.documentElement.dataset.theme = base.documentElement?.dataset?.theme || "";
     const sites = evidence.sites || [];
-    const key = JSON.stringify([evidence.status,evidence.cctvStatus,sites.map(site =>
-      [site.siteId,site.order,site.label,site.primaryRoad?.label,site.address,site.photoUrls,tilePhoto(site)?.url ?? null])]);
+    const key = JSON.stringify([evidence.status,evidence.cctvStatus,evidence.hasRoute,sites.map(site =>
+      [site.siteId,site.order,site.label,site.primaryRoad?.label,site.address,site.waiting,site.photoUrls,tilePhoto(site)?.url ?? null])]);
     if(key !== structureKey){
       structureKey = key;
       refs.tiles.innerHTML = sites.length ? sites.map(tileHTML).join("")
         : `<li class="route-cctv-grid-empty">${evidence.status === "empty" ? "본 화면에서 출발지와 도착지를 정하면 도착지 주변 CCTV를 보입니다."
+          : evidence.hasRoute===false ? "추천 경로가 없어 CCTV가 비추는 구간을 확인할 수 없습니다."
           : evidence.cctvStatus !== "ready" ? "CCTV 설치 위치 자료를 확인할 수 없습니다."
-          : `도착지에서 ${evidence.nearbyRadiusM}m 이내에 등록된 CCTV가 없습니다.`}</li>`;
+          : evidence.status==="error" ? "사진과 도로 연결 자료를 불러오지 못했습니다."
+          : evidence.status!=="ready" ? "현재 사진과 촬영 방향을 확인하고 있습니다."
+          : `도착지 ${evidence.nearbyRadiusM}m 이내에서 추천 경로 구간을 비추는 것으로 확인된 CCTV가 없습니다.`}</li>`;
     }
     const radius = evidence.nearbyRadiusM ? ` · 도착지에서 ${evidence.nearbyRadiusM}m 이내` : "";
-    refs.lead.textContent = evidence.status === "empty" ? "출발지·도착지 미지정" : `도착지에서 가까운 순서 · ${sites.length}개 CCTV${radius}`;
+    refs.lead.textContent = evidence.status === "empty" ? "출발지·도착지 미지정" : `추천 경로 구간을 비추는 CCTV · 도착지에서 가까운 순서 · ${sites.length}개 CCTV${radius}`;
     applyJudgments(sites);
     applySelection();
   }

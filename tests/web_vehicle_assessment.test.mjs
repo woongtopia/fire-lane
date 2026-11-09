@@ -10,7 +10,7 @@ globalThis.CONFIG = vm.runInNewContext(
   readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
 const {JSDOM} = createRequire(import.meta.url)("jsdom");
 const {S} = await import("../web/js/state.js");
-const {initVehicleSelect,setVehicle} = await import("../web/js/ui/vehicle.js");
+const {initVehicleSelect,setVehicle,setServerVehicleProfiles} = await import("../web/js/ui/vehicle.js");
 const {createVehicleAssessment} = await import("../web/js/ui/vehicle-assessment.js");
 const {createSharedPhotoWidths} = await import("../web/js/demo/shared-photo-widths.js");
 const profiles = JSON.parse(readFileSync(new URL("../web/assets/vehicles/profiles.json",import.meta.url),"utf8"));
@@ -91,6 +91,21 @@ test("전폭 없는 차종은 이전 차량 결과를 유지하지 않고 비교
   ui.assessment.update(overview);
   assert.match(ui.find(".vehicle-assessment-basis").textContent,/전폭 미확인.*계산 보류/);
   assert.equal(overview.displayVerdicts.unknown,1);
+});
+
+test("공용 서버 차량은 보유차량과 분리해 선택하고 실제 catalog ID·폭을 판단과 촬영에 쓴다",async t=>{
+  const ui=await setup(t,{aiEnabled:true});
+  const profile={id:"vehicle-test",name:"시험 펌프차",input_width_m:2.5};
+  setServerVehicleProfiles([profile]);
+  assert.equal(S.vehicle.id,"pump-js");
+  assert.equal(S.vehicle.width,2.41);
+  ui.select(profile.id);
+  assert.equal(ui.vehicles.at(-1).id,profile.id);
+  assert.equal(ui.assessment.captureVehicleProfileId(),profile.id);
+  assert.equal(ui.assessment.describe().width,2.5);
+  setServerVehicleProfiles([]);
+  assert.equal(S.vehicle.id,"pump-js");
+  assert.equal(S.vehicle.width,2.41);
 });
 
 test("사진 AI 근거 실패는 제외로 남고 명시적으로 끈 뒤에만 도면 폭 비교로 전환한다",async t => {

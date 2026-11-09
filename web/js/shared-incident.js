@@ -1,0 +1,124 @@
+import {newBrowserId,newIdempotencyKey} from "./api-client.js";
+
+const validId=value=>typeof value==="string" && value.length>0 && value.length<=200 && !/[\s\\/?#\u0000-\u001f]/u.test(value);
+export const validIncidentId=value=>typeof value==="string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
+export const coordinates=value=>Array.isArray(value) && value.length===2 && value.every(Number.isFinite)
+  && Math.abs(value[0])<=180 && Math.abs(value[1])<=90;
+const scopeFields=["origin","destination","origin_road","destination_road","origin_complex_id","origin_apartment_id",
+  "destination_complex_id","destination_apartment_id","vehicle_profile_id","scenario_id"];
+export const sameDispatch=(a,b)=>a && b && scopeFields.every(key=>JSON.stringify(a[key] ?? null)===JSON.stringify(b[key] ?? null));
+
+// 서버가 확인한 방향별 분석값을 표시한다. 결과 ID·폭이 없는 필드는 미확인으로 남긴다.
+export function reviewTrafficText(resultId,color,width){
+  const known=validId(resultId);
+  const label=known && ({red:"통행 불가",yellow:"애매",green:"통행 가능"})[color] || "미확인";
+  const measured=known && Number.isFinite(width) ? `${width.toFixed(2)} m` : "미확인";
+  return `새 AI 판정 · ${label} · 차감 후 통행폭 ${measured}`;
+}
+
+export function dispatchDefinition({from,to,vehicle,dataset,scenarioId,registered=vehicle?.widthSource==="catalog"}){
+  if(!coordinates(from?.c) || !coordinates(to?.c))return {error:"출발지와 신고 지점을 선택하세요."};
+  if(!registered || !validId(vehicle?.id))return {error:"공용 서버에 등록된 기준 차량을 선택하세요."};
+  if(dataset==="simulation" && !validId(scenarioId))return {error:"도착지 촬영 설정에서 시나리오를 선택하세요."};
+  return {origin:from.c,destination:to.c,origin_name:from.name || null,destination_name:to.name || null,
+    origin_road:from.roadC ?? null,destination_road:to.roadC ?? null,
+    origin_complex_id:from.complexId ?? null,origin_apartment_id:from.apartmentId==null ? null : String(from.apartmentId),
+    destination_complex_id:to.complexId ?? null,destination_apartment_id:to.apartmentId==null ? null : String(to.apartmentId),
+    vehicle_profile_id:vehicle.id,scenario_id:dataset==="simulation" ? scenarioId : null};
+}
+
+function validRow(row,profile){
+  return validId(row?.judgment_id) && validId(row.road_segment_id) && row.vehicle_profile_id===profile
+    && validId(row.photo_id) && Number.isSafeInteger(row.photo_version) && row.photo_version>0
+    && Number.isSafeInteger(row.version) && row.version>0 && ["active","needs_review","revoked"].includes(row.status)
+    && ["passable","impassable"].includes(row.decision) && typeof row.reason==="string";
+}
+
+export function createSharedIncident({request,makeId=newBrowserId,makeKey=newIdempotencyKey}){
+  let binding=null,snapshot=null,error="",online=false,revision=0,read=null;
+  const listeners=new Set(),keys=new Map();
+  const emit=()=>{for(const listener of listeners)listener();};
+  const path=()=>`/incidents/${binding.id}`;
+  function state(){return {binding:binding && {id:binding.id,dataset:binding.dataset},snapshot,observer:binding?.observer ?? false,online,error};}
+  function reset(){
+    revision++;binding?.abort.abort();binding=null;snapshot=null;read=null;online=false;error="";keys.clear();emit();
+  }
+  function begin(id,dataset,definition,observer){
+    reset();
+    if(!validIncidentId(id) || !["real","simulation"].includes(dataset))throw new Error("신고 링크와 데이터셋을 확인하세요.");
+    binding={id,dataset,definition,observer,abort:new AbortController()};emit();
+  }
+  function accept(value){
+    if(value?.incident_id!==binding.id || value.dataset!==binding.dataset || !coordinates(value.origin)
+      || !coordinates(value.destination) || [value.origin_road,value.destination_road].some(c=>c!=null && !coordinates(c))
+      || !validId(value.vehicle_profile_id) || (binding.dataset==="real" ? value.scenario_id!=null : !validId(value.scenario_id))
+      || binding.definition && !sameDispatch(value,binding.definition) || !Array.isArray(value.judgments))
+      throw new Error("서버의 신고 위치·차량·시나리오를 확인할 수 없습니다.");
+    const slot=row=>JSON.stringify([row.road_segment_id,row.vehicle_profile_id]);
+    const roads=new Set();
+    for(const row of value.judgments){
+      if(!validId(row?.vehicle_profile_id) || !validRow(row,row.vehicle_profile_id) || roads.has(slot(row)))
+        throw new Error("신고 판단 목록이 도로·차량·버전과 일치하지 않습니다.");
+      roads.add(slot(row));
+    }
+    // 앞선 조회가 뒤늦게 도착해도 더 최근에 저장하거나 취소한 슬롯을 되살리지 않는다.
+    const latest=new Map((snapshot?.judgments || []).map(row=>[slot(row),row]));
+    for(const row of value.judgments){
+      if((latest.get(slot(row))?.version ?? 0)<=row.version)latest.set(slot(row),row);
+    }
+    const next={...value,judgments:[...latest.values()]};
+    const changed=!online || error || JSON.stringify(snapshot)!==JSON.stringify(next);
+    snapshot=next;online=true;error="";if(changed)emit();
+    return snapshot;
+  }
+  function call(url,options={}){
+    const signal=AbortSignal.any([binding.abort.signal,AbortSignal.timeout(15000)]);
+    return request(url,{...options,signal});
+  }
+  function writeKey(url,body){
+    const signature=JSON.stringify([url,body]);
+    if(!keys.has(signature))keys.set(signature,makeKey());
+    return {signature,idempotencyKey:keys.get(signature)};
+  }
+  function refresh(){
+    if(!binding)return Promise.resolve(null);
+    if(read)return read;
+    const epoch=revision;
+    const url=path(),creating=binding.definition && !snapshot;
+    const key=creating ? writeKey(url,binding.definition) : null;
+    read=call(url,creating ? {method:"PUT",body:binding.definition,idempotencyKey:key.idempotencyKey} : {})
+      .then(result=>{if(epoch!==revision)return null;const value=accept(result);if(key)keys.delete(key.signature);return value;})
+      .catch(cause=>{if(epoch===revision){online=false;error=cause.message;emit();}throw cause;})
+      .finally(()=>{if(epoch===revision)read=null;});
+    return read;
+  }
+  async function mutate(roadId,url,body,verify){
+    if(!binding || !snapshot || !online)throw new Error("공용 신고 연결을 다시 확인하세요.");
+    const epoch=revision,key=writeKey(url,body);
+    try{
+      const row=await call(url,{method:"POST",body,idempotencyKey:key.idempotencyKey});
+      if(epoch!==revision)throw new Error("신고가 변경되었습니다. 현재 신고에서 다시 확인하세요.");
+      if(!validRow(row,snapshot.vehicle_profile_id) || row.road_segment_id!==roadId ||
+        row.version!==body.expected_version+1 || !verify(row))throw new Error("서버의 도로 판단 응답을 확인할 수 없습니다.");
+      accept({...snapshot,judgments:[row]});keys.delete(key.signature);
+      return row;
+    }catch(cause){
+      if(epoch===revision && cause.status===409){
+        keys.delete(key.signature);
+        try{await refresh();}catch{/* 조회 실패는 연결 상태에 표시한다. */}
+      }
+      throw cause;
+    }
+  }
+  const current=(roadId,vehicleId=snapshot?.vehicle_profile_id)=>online &&
+    snapshot?.judgments.find(row=>row.road_segment_id===roadId && row.vehicle_profile_id===vehicleId) || null;
+  return {state,reset,refresh,current,
+    async create(dataset,definition){begin(makeId(),dataset,definition,false);return refresh();},
+    async open(id,dataset,{observer=true}={}){begin(id,dataset,null,observer);return refresh();},
+    save(body){return mutate(body.road_segment_id,`${path()}/judgments`,body,row=>row.status==="active" &&
+      row.decision===body.decision && row.photo_id===body.photo_id && row.photo_version===body.photo_version);},
+    revoke(row){return mutate(row.road_segment_id,`${path()}/judgments/${encodeURIComponent(row.judgment_id)}/revocation`,
+      {expected_version:row.version,reason:"관제자 결정 초기화"},updated=>updated.judgment_id===row.judgment_id && updated.status==="revoked");},
+    subscribe(listener){listeners.add(listener);return ()=>listeners.delete(listener);}
+  };
+}
