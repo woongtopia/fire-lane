@@ -407,26 +407,23 @@ test("#416 같은 신고에서 다른 방향의 초록과 다음 촬영 회차�
   S.map=simpleMap().map;routing.initRoute(costs);
   const profile={id:ANALYSIS_DEFAULTS.vehicleProfileId,name:"합성 중형차",input_width_m:vehicleWidth};
   const config={vehicleProfileId:profile.id,configId:ANALYSIS_DEFAULTS.configId};
-  const capturedAt="2026-11-06T01:00:00Z";
-  const measurements=[
-    {direction:"east",color:"red",raw:2.3,free:2.0,publication:"history_only"},
-    {direction:"west",color:"green",raw:4.3,free:4.0,publication:"published"},
-  ];
-  const items=[],responses=new Map();
-  for(const {direction,color,raw,free,publication} of measurements){
-    const item={road_segment_id:"direct",direction_id:direction,camera_id:"junction",scene_version:"scene-1",
+  const responses=new Map();
+  function measuredItem(roadId,direction,{color,raw,free,publication="published",capturedAt="2026-11-06T01:00:00Z"}){
+    const item={road_segment_id:roadId,direction_id:direction,camera_id:"junction",scene_version:"scene-1",
       captured_at:capturedAt,client_run_id:`run-${direction}`,photo_id:`photo-${direction}`,
       analysis_status:"succeeded",analysis_photo_id:`photo-${direction}`,job_id:`job-${direction}`,analysis_result_id:`result-${direction}`};
-    items.push(item);
     responses.set(`/photos/${item.photo_id}`,{...item,scenario_id:"scenario-1",source_kind:"simulation",version:1});
     responses.set(`/analysis-jobs/${item.job_id}`,{job_id:item.job_id,photo_id:item.photo_id,
       status:"succeeded",client_run_id:item.client_run_id,result:{analysis_result_id:item.analysis_result_id,status:"succeeded",
-        road_segment_id:"direct",vehicle_profile_id:profile.id,config_id:config.configId,raw_free_width_m:raw,
+        road_segment_id:roadId,vehicle_profile_id:profile.id,config_id:config.configId,raw_free_width_m:raw,
         free_width_m:free,vehicle_width_m:vehicleWidth,vehicle_width_state:"confirmed",margin_m:free-vehicleWidth,
         passage_deduction_m:0.3,passage_deduction_state:"applied",color,publication_status:publication,
         publication_reason_code:publication==="history_only" ? "superseded_input" : null,
         road_status_version:publication==="published" ? 2 : null}});
+    return item;
   }
+  const items=[measuredItem("direct","east",{color:"red",raw:2.3,free:2.0,publication:"history_only"}),
+    measuredItem("direct","west",{color:"green",raw:4.3,free:4.0})];
   responses.set("/catalog",{dataset_id:"simulation",vehicle_profiles:[profile]});
   responses.set("/roads/status",{items:[{road_segment_id:"direct",vehicle_profile_id:profile.id,version:2,
     observation_state:"current",analysis_result_id:"result-west",ai_color:"green",raw_free_width_m:4.3,free_width_m:4}],next_cursor:null});
@@ -442,6 +439,8 @@ test("#416 같은 신고에서 다른 방향의 초록과 다음 촬영 회차�
   const direct=()=>policy(S.DATA.segRaw[0].properties,{meters:100});
   const contextId="dispatch-1";
   captures.begin({contextId,config});
+  await store.refreshShared({once:true});
+  assert.deepEqual(routeIds(),["direct"],"촬영 전에는 짧은 직행로가 안전 경로다");
   const round={context_id:contextId,capture_request_id:"round-1",vehicle_profile_id:profile.id,
     config_id:config.configId,scenario_id:"scenario-1",status:"completed",version:3,items};
   await captures.apply(round,{contextId});
@@ -451,6 +450,16 @@ test("#416 같은 신고에서 다른 방향의 초록과 다음 촬영 회차�
   captures.beginRound("round-2");
   await captures.apply({...round,capture_request_id:"round-2",status:"pending",version:1,items:[]},{contextId});
   assert.equal(direct().denied,true,"같은 신고에서 앞선 회차의 차단은 새 회차에도 남는다");
+  assert.deepEqual(routeIds(),["detour"]);
+  const detourItem=measuredItem("detour","north",{color:"green",raw:4.3,free:4.0,capturedAt:"2026-11-06T01:00:15Z"});
+  const statuses=responses.get("/roads/status");
+  statuses.items.push({...statuses.items[0],road_segment_id:"detour",analysis_result_id:detourItem.analysis_result_id});
+  await captures.apply({...round,capture_request_id:"round-2",items:[detourItem]},{contextId});
+  const detourEvidence=policy(S.DATA.segRaw[1].properties,{meters:200}).properties;
+  assert.equal(detourEvidence.demo_analysis_result_id,detourItem.analysis_result_id);
+  assert.equal(detourEvidence.demo_capture_request_id,"round-2");
+  assert.equal(direct().properties.demo_capture_request_id,"round-1");
+  assert.equal(direct().denied,true,"우회 도로만 분석한 회차가 끝나도 직행로 차단을 유지한다");
   assert.deepEqual(routeIds(),["detour"]);
   captures.begin({contextId:"dispatch-2",config});
   await store.refreshShared({once:true});
