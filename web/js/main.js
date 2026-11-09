@@ -192,7 +192,8 @@ let assessment = null, routing = null;
 await startMap({
   initOD:() => { if (jisanComparison) return;
     routing = initOD({routeOptions:() => {
-      const pending=manualReview.pendingRechecks().filter(row=>row.review_reason==="persistent_frame_change");
+      const pending=manualReview.pendingRechecks().filter(row=>row.review_reason==="persistent_frame_change" && row.review_analysis_result_id
+        && ["red","yellow"].includes(row.review_ai_color));
       return {...assessment?.options(pending),reviewedRoad:manualReview.approvedRouteRoad(),
         previousReviewedRoad:pending.length ? manualReview.approvedRouteRoad(pending) : null,
         judgmentIds:manualReview.routeJudgmentIds(),incidentId:incidentPanel?.boundId() ?? situation.key};

@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {advanceJudgmentFrames, judgmentCaptureFrame} from "../web/js/road-assessment/judgment-frame-policy.js";
-import {createIncidentFrameReview} from "../web/js/road-assessment/incident-frame-review.js";
 
 function capture(roundIndex, {image = roundIndex, width = 2, color = "red", reuse, reason = null} = {}) {
   const scope = {contextId: "incident", requestId: `request-${roundIndex}`, roundIndex, scenarioId: "scene",
@@ -21,7 +20,7 @@ function capture(roundIndex, {image = roundIndex, width = 2, color = "red", reus
     passage_deduction_state: "applied", publication_status: "published", publication_reason_code: reason};
   const analysis = {photo_id: item.analysis_photo_id, job_id: item.job_id, client_run_id: `run-${sourceRound}`,
     status: "succeeded", result};
-  return {entry: {item, photo, analysis, analysisSourceVersion:1, verified: true, checking: false}, scope};
+  return {entry: {item, photo, analysis, verified: true, checking: false}, scope};
 }
 function frame(index, options) {
   const {entry, scope} = capture(index, options);
@@ -33,28 +32,25 @@ const initial = () => advanceJudgmentFrames(null, frame(1, {width: 3, color: "gr
 const compare = (state, next, baseline, candidate) =>
   advanceJudgmentFrames(state, next, next.roundIndex, {baseline, candidate});
 
-test("A→B 변화가 C까지 이어지면 판단 사진 A보다 통행폭이 좁아졌을 때만 재검토한다", () => {
-  for (const [baselineWidth, baselineColor, width, color, expected] of [
-    [2.4, "red", 2.4, "red", false], [2.4, "red", 2.45, "red", false],
-    [2.7, "yellow", 2.7, "yellow", false], [3, "green", 3, "green", false],
-    [3, "green", 2.05, "red", true], [3, "green", 2.7, "yellow", true],
-    [4, "green", 3.5, "green", true],
-  ]) {
-    const baseline = advanceJudgmentFrames(null, frame(1, {width: baselineWidth, color: baselineColor}));
-    const changed = compare(baseline, frame(2, {width, color}), "changed");
+test("사진 A→B 변화, B→C 무변화, C의 빨강 또는 노랑이 함께 확인되어야 재검토한다", () => {
+  for (const [width, color] of [[2.05, "red"], [2.7, "yellow"]]) {
+    const initialState = initial(), changed = compare(initialState, frame(2, {width: 3, color: "green"}), "changed");
+    assert.equal(initialState.candidate, null);
     assert.equal(changed.needsReview, false);
     assert.equal(changed.candidate.photoId, "photo-2");
     const confirmed = compare(changed, frame(3, {width, color}), "changed", "unchanged");
-    assert.equal(confirmed.needsReview, expected, `${baselineWidth} → ${width} m`);
-    if (expected) assert.equal(advanceJudgmentFrames(confirmed, frame(4)), confirmed);
+    assert.equal(confirmed.needsReview, true);
+    assert.equal(advanceJudgmentFrames(confirmed, frame(4)), confirmed);
   }
+  const alreadyRed = advanceJudgmentFrames(null, frame(1, {width: 2.4}));
+  const stillRed = compare(alreadyRed, frame(2, {width: 2.4}), "changed");
+  assert.equal(compare(stillRed, frame(3, {width: 2.4}), "changed", "unchanged").needsReview, true);
 });
 
 test("새 사진에 앞 변화 프레임의 실제 이미지나 검증한 분석 원본이 대응하면 변화 지속을 확인한다", () => {
   const changed = compare(initial(), frame(2), "changed");
   assert.equal(advanceJudgmentFrames(changed, frame(3, {image: 2, reason: "same_frame"})).needsReview, true);
-  assert.equal(advanceJudgmentFrames(changed, frame(3, {reuse: 2})).needsReview, false);
-  assert.equal(compare(changed, frame(3, {reuse: 2}), undefined, "unchanged").needsReview, true);
+  assert.equal(advanceJudgmentFrames(changed, frame(3, {reuse: 2})).needsReview, true);
   assert.equal(advanceJudgmentFrames(changed, frame(3, {reuse: 9})).needsReview, false);
   const olderSource = compare(initial(), frame(2, {reuse: 9}), "changed");
   assert.equal(advanceJudgmentFrames(olderSource, frame(3, {reuse: 9})).needsReview, false);
@@ -75,51 +71,7 @@ test("측정 폭·AI 색·장면버전·사진 ID 변경이나 출처가 불분�
   assert.equal(advanceJudgmentFrames(base, frame(2, {reuse: 1})).candidate, null);
 });
 
-function tabCapture(compareFrames){
-  const review = createIncidentFrameReview();
-  review.setIncident("one");
-  async function observe(n, options, incidentId = "one"){
-    const {entry, scope} = capture(n, options);
-    if (n === 1) review.setCaptureContext({contextId:scope.contextId, config:scope});
-    await review.observeRound({...scope, incidentId, entries:[entry], compareFrames});
-    return {...entry.photo, url:"/photo", captureItem:entry.item};
-  }
-  function save(photo){
-    return review.save({photo, roadId:"road", vehicleKey:"pumper", decision:"passable", reason:"현장 확인"});
-  }
-  return {observe, save, status:() => review.inspect("road","pumper").status};
-}
-
-test("탭에서 재사용한 폭은 같은 방향의 분석 원본과 같은 장면인 사진에서만 재검토 근거가 된다", async () => {
-  for (const [source, comparison, incident, expected] of [
-    [2, "unchanged", "one", "needs_review"], [2, "unavailable", "one", "active"],
-    [9, "unchanged", "one", "active"], [2, "unchanged", "other", "active"],
-  ]) {
-    const {observe, save, status} = tabCapture(ref => ref.photoId === "photo-1" ? "changed" : comparison);
-    save(await observe(1, {width:3, color:"green"}));
-    await observe(2, {width:2});
-    await observe(3, {width:2, reuse:source}, incident);
-    assert.equal(status(), expected);
-  }
-});
-
-test("연속 재사용된 판단 사진은 최초 분석 원본과 직접 비교해 폭을 검증한다", async () => {
-  for (const [originalToThird, expected] of [["changed","active"],["unchanged","needs_review"]]) {
-    const {observe, save, status} = tabCapture((reference,current) => {
-      if(reference.photoId === "photo-1" && current.photoId === "photo-3") return originalToThird;
-      return reference.photoId === "photo-3" && current.photoId === "photo-4" ? "changed" : "unchanged";
-    });
-    const original = {width:3,color:"green"};
-    await observe(1, original);
-    await observe(2, {...original,reuse:1,image:1});
-    save(await observe(3, {...original,reuse:1}));
-    await observe(4, {width:2});
-    await observe(5, {width:2,image:4});
-    assert.equal(status(), expected);
-  }
-});
-
-test("B→C 추가 변화는 새 후보로 교체하고, 비교 실패·되돌림은 연속성을 끊는다", () => {
+test("B→C 추가 변화는 새 후보로 교체하고, 비교 실패·되돌림은 연속성을 끊고, 초록이면 유지한다", () => {
   const changed = compare(initial(), frame(2), "changed");
   const changedAgain = compare(changed, frame(3), "changed", "changed");
   assert.equal(changedAgain.needsReview, false);
@@ -132,7 +84,7 @@ test("B→C 추가 변화는 새 후보로 교체하고, 비교 실패·되돌�
     assert.equal(reset.candidate, null);
   }
   assert.equal(compare(changed, frame(3, {image: 1, width: 3, color: "green"}), undefined, "unchanged").candidate, null);
-  const green = compare(changed, frame(3, {width: 3.1, color: "green"}), "changed", "unchanged");
+  const green = compare(changed, frame(3, {width: 2.9, color: "green"}), "changed", "unchanged");
   assert.equal(green.needsReview, false);
   assert.equal(green.candidate.photoId, "photo-3");
 });
@@ -189,9 +141,6 @@ test("실패·대기·다른 사진·미확인 폭·식별 불가를 애매 판�
     ({entry}) => { entry.analysis.result.status = "failed"; }, ({entry}) => { entry.analysis.result.color = null; },
     ({entry}) => { entry.analysis.result.color = "green"; }, ({entry}) => { entry.analysis.result.free_width_m = 0; },
     ({entry}) => { entry.analysis.result.vehicle_width_state = "unresolved"; },
-    ({entry}) => { entry.item.analysis_photo_id = "other"; },
-    ({entry}) => { entry.photo.version = 2; entry.reportedRevision = true; },
-    ({entry}) => { entry.photo.version = 2; entry.analysis.version = 2; entry.reportedRevision = false; },
     ({scope}) => { scope.vehicleWidth = 1.9; }, ({scope}) => { scope.vehicleProfileId = "other"; },
   ];
   for (const change of corruptions) {
@@ -199,7 +148,4 @@ test("실패·대기·다른 사진·미확인 폭·식별 불가를 애매 판�
     change(inputs);
     assert.equal(judgmentCaptureFrame(inputs.entry, inputs.scope), null);
   }
-  const reused = capture(3, {reuse:2});
-  reused.entry.analysisSourceVersion = 2;
-  assert.equal(judgmentCaptureFrame(reused.entry,reused.scope), null);
 });

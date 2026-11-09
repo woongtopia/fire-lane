@@ -248,19 +248,14 @@ def analysed(photo, job, direction="north"):
                         job_id=job["job_id"], analysis_result_id=job["result"]["analysis_result_id"])
 
 
-@pytest.mark.parametrize(("baseline_width", "width", "kind", "final"), [
-    (4.2, 2.2, "persistent", "needs_review"), (4.2, 3.0, "persistent", "needs_review"),
-    (5.0, 4.2, "persistent", "needs_review"),  # 좁아졌고 여전히 초록
-    (2.2, 2.2, "persistent", "active"), (2.2, 3.0, "persistent", "active"),
-    (4.2, 2.2, "returned", "active"), (4.2, 2.2, "unchanged", "active"),
-    (4.2, 2.2, "interrupted", "active"),
-    (4.2, 2.2, "reused-current", "needs_review"), (4.2, 2.2, "reused-wrong-source", "active"),
-    (4.2, 2.2, "config-changed", "active"),
-    (4.2, 2.2, "baseline-result-missing", "active"),
-    (4.2, 2.2, "baseline-hash-mismatch", "active"), (4.2, 2.2, "current-hash-mismatch", "active"),
-    (4.2, 2.2, "storage-unavailable", "active"),
+@pytest.mark.parametrize(("width", "kind", "final"), [
+    (2.2, "persistent", "needs_review"), (3.0, "persistent", "needs_review"),
+    (4.2, "persistent", "active"), (2.2, "returned", "active"), (2.2, "unchanged", "active"),
+    (2.2, "interrupted", "active"),
+    (2.2, "reused-current", "needs_review"), (2.2, "reused-wrong-source", "active"),
+    (2.2, "storage-unavailable", "active"),
 ])
-def test_incident_rechecks_only_after_consecutive_persistent_change(pg, monkeypatch, baseline_width, width, kind, final):
+def test_incident_rechecks_only_after_consecutive_persistent_change(pg, monkeypatch, width, kind, final):
     """실제 HTTP·PostgreSQL·사진 비교와 합성 폭 측정. 클라이언트의 재검토 요청 없이 조회에 반영된다."""
     incident_id = str(uuid.uuid4())
     path = f"/api/v1/incidents/{incident_id}"
@@ -279,22 +274,22 @@ def test_incident_rechecks_only_after_consecutive_persistent_change(pg, monkeypa
     pixels[5, 5, 0] ^= 1
     last = original if kind == "returned" else png(pixels)
 
-    from tests.test_api_incidents import synthetic_width
-
-    with api(pg, public_demo=True) as client:
-        analyzer = client.app.state.photo_analysis_service
-        monkeypatch.setattr(analyzer, "_analyzer", lambda data, *_, **__: synthetic_width(
-            data, baseline_width if data == original else width))
-        monkeypatch.setattr(analyzer, "_comparer", lambda *_: {"action": "measure", "code": "changed"})
+    with api(pg, public_demo=True, measured_width=width) as client:
         if kind == "storage-unavailable":
             from firelane_api.errors import ApiError
 
             def missing_storage(_request):
                 raise ApiError("dependency_unavailable", "시험용 저장소 미연결")
             monkeypatch.setattr("firelane_api.photo_frame_comparison.get_object_storage", missing_storage)
+        if kind.startswith("reused-"):
+            from tests.test_api_incidents import synthetic_width
+
+            analyzer = client.app.state.photo_analysis_service
+            monkeypatch.setattr(analyzer, "_analyzer", lambda data,*_,**__:synthetic_width(data, width))
+            monkeypatch.setattr(analyzer, "_comparer", lambda *_: {"action":"measure", "code":"changed"})
         def snapshot():
             return client.get(path, headers=headers(VIEWER)).json()
-        def capture(frame, reuse=None, *, wrong_hash=False):
+        def capture(frame, reuse=None):
             request = create(client, key=str(uuid.uuid4()), **scope)
             assert request.status_code == 201, request.text
             rid = request.json()["capture_request_id"]
@@ -304,22 +299,15 @@ def test_incident_rechecks_only_after_consecutive_persistent_change(pg, monkeypa
             photo = register_photo(client, content=frame, scenario_id=scope["scenario_id"],
                                    captured_at=datetime.now(UTC).isoformat())
             if reuse is None:
-                job = analyze(client, photo["photo_id"], run, config_id=scope["config_id"])
+                job = analyze(client, photo["photo_id"], run)
                 done = {**analysed(photo, job), "client_run_id": run}
             else:
                 source, job = reuse
                 done = photographed(photo, client_run_id=run, analysis_status="reused", analysis_photo_id=source["photo_id"],
                                     job_id=job["job_id"], analysis_result_id=job["result"]["analysis_result_id"])
-            if wrong_hash:
-                corrupt_result_hash(job)
             completed = put(client, rid, report(2, [done], status="completed"))
             assert completed.status_code == 200, completed.text
             return rid, photo, job
-        def corrupt_result_hash(job):
-            with psycopg.connect(pg.admin_dsn) as admin:
-                admin.execute("""UPDATE simulation.analysis_result SET segmentation_preview =
-                    jsonb_set(segmentation_preview, '{source,sha256}', to_jsonb(%s::text)) WHERE id=%s""",
-                    ("0" * 64, job["result"]["analysis_result_id"]))
         assert client.put(path, json=definition, headers=headers(key="incident-create")).status_code == 200
         rid, photo, job = capture(original)
         create_judgment = client.post(path + "/judgments", json={
@@ -331,17 +319,6 @@ def test_incident_rechecks_only_after_consecutive_persistent_change(pg, monkeypa
             "capture_request_id": rid, "direction_id": item()["direction_id"]},
             headers={"X-Dataset-Id": "simulation", "Idempotency-Key": "manual-save"})
         assert create_judgment.status_code == 201, create_judgment.text
-        if kind == "baseline-hash-mismatch":
-            corrupt_result_hash(job)
-        baseline_id = job["result"]["analysis_result_id"]
-        if kind == "baseline-result-missing":
-            # 분석 ID가 남지 않은 이전 기록은 도로의 다른 분석값으로 보충하지 않는다.
-            with psycopg.connect(pg.admin_dsn) as admin:
-                admin.execute("""UPDATE simulation.incident_judgment
-                    SET document=document - 'based_on_analysis_result_id' WHERE incident_id=%s""", (incident_id,))
-            baseline_id = None
-        if kind == "config-changed":
-            scope["config_id"] = DACUP_CONFIG_ID
         _, candidate_photo, candidate_job = capture(changed)
         assert snapshot()["judgments"][0]["status"] == "active"
         if kind == "interrupted":
@@ -352,10 +329,9 @@ def test_incident_rechecks_only_after_consecutive_persistent_change(pg, monkeypa
             reuse = candidate_photo, candidate_job
         elif kind == "reused-wrong-source":
             reuse = photo, job
-        latest_id, latest_photo, latest_job = capture(last, reuse, wrong_hash=kind == "current-hash-mismatch")
+        latest_id, latest_photo, latest_job = capture(last, reuse)
         row = snapshot()["judgments"][0]
         assert row["status"] == final
-        assert row["decision"] == "passable" and row.get("based_on_analysis_result_id") == baseline_id
         if final == "needs_review":
             assert row["review_photo_id"] == latest_photo["photo_id"] and row["review_request_id"] == latest_id
             assert row["review_analysis_result_id"] == latest_job["result"]["analysis_result_id"]

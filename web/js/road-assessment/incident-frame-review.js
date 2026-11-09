@@ -1,18 +1,11 @@
-import {advanceJudgmentFrames, judgmentCaptureFrame, sameJudgmentTarget} from "./judgment-frame-policy.js";
+import {advanceJudgmentFrames, judgmentCaptureFrame} from "./judgment-frame-policy.js";
 
 const targetKey = (roadId, vehicleKey) => JSON.stringify([roadId, vehicleKey]);
 const streamKey = (roadId, cameraId, directionId) => JSON.stringify([roadId, cameraId, directionId]);
 
-function reviewedFrame(anchor, frame){
-  return frame && frame.photoId === anchor.photoId && frame.photoVersion === anchor.version
-    && frame.requestId === anchor.requestId && frame.resultId === anchor.resultId
-    ? advanceJudgmentFrames(null, frame) : null;
-}
-
 // 이 탭에서 진행 중인 신고에만 적용한다. 공용 서버의 이력 상태와 별개다.
 export function createIncidentFrameReview(){
   const judgments = new Map(), listeners = new Set();
-  const reuseSources = new WeakMap();
   let incidentId = null, context = null, latest = null, sequence = 0;
   const notify = () => { for(const listener of listeners) listener(); };
   // 접속이 끊기거나 다른 시나리오를 열면 그 장면의 판단을 다른 지도에 쓰지 않는다.
@@ -20,8 +13,7 @@ export function createIncidentFrameReview(){
     && anchor.vehicleProfileId === context.config.vehicleProfileId && anchor.configId === context.config.configId;
 
   async function observeRound(packet){
-    if(!incidentId || !context || (packet.incidentId != null && packet.incidentId !== incidentId)
-      || packet.signal?.aborted || packet.contextId !== context.contextId
+    if(!incidentId || !context || packet.signal?.aborted || packet.contextId !== context.contextId
       || !Number.isSafeInteger(packet.roundIndex) || packet.roundIndex <= (latest?.roundIndex ?? 0)) return;
     const directions = new Map();
     for(const entry of packet.entries){
@@ -30,33 +22,22 @@ export function createIncidentFrameReview(){
       const frame = judgmentCaptureFrame(entry,packet);
       directions.set(key, directions.has(key) || !frame ? null : {...frame,incidentId});
     }
-    const previous = latest;
-    const round = {roundIndex:packet.roundIndex, requestId:packet.requestId, directions:new Map()};
+    const round = {roundIndex:packet.roundIndex, requestId:packet.requestId, directions};
     latest = round;
     async function compare(reference,current){
-      if(reference.sha256 === current.sha256 || reuseSources.get(current) === reference) return "unchanged";
+      if(reference.sha256 === current.sha256) return "unchanged";
       try { return await packet.compareFrames(reference,current); }
       catch { return "unavailable"; }
     }
-    await Promise.all([...directions].map(async ([key,frame]) => {
-      if(frame && frame.sourcePhotoId !== frame.photoId){
-        // 탭에서 확인한 같은 방향의 분석 원본과 장면이 일치할 때만 재사용 폭을 신뢰한다.
-        const prior = previous?.directions.get(key);
-        const source = reuseSources.get(prior) ?? prior;
-        if(!source || !sameJudgmentTarget(source,frame) || source.photoId !== frame.sourcePhotoId || source.photoVersion !== frame.sourceVersion
-          || source.resultId !== frame.resultId || source.freeWidth !== frame.freeWidth || source.color !== frame.color
-          || await compare(source,frame) !== "unchanged") return;
-        reuseSources.set(frame,source);
-      }
-      round.directions.set(key,frame);
-    }));
-    if(packet.signal?.aborted || latest !== round) return;
     await Promise.all([...judgments.entries()].map(async ([key,tracked]) => {
       const {record, anchor} = tracked;
       if(!anchor || !inScope(anchor) || record.status !== "active") return;
-      const frame = round.directions.get(anchor.stream) ?? null;
+      const frame = directions.get(anchor.stream) ?? null;
       if(!tracked.frames){
-        tracked.frames = reviewedFrame(anchor,frame);
+        if(frame?.photoId === anchor.photoId && frame.photoVersion === anchor.version
+          && frame.requestId === anchor.requestId){
+          tracked.frames = advanceJudgmentFrames(null,frame);
+        }
         return;
       }
       const comparisons = {};
@@ -95,7 +76,7 @@ export function createIncidentFrameReview(){
       }
       notify();
     },
-    save({photo,roadId,vehicleKey,decision,reason,recordId,basedOnResultId=photo?.captureItem?.analysis_result_id}){
+    save({photo,roadId,vehicleKey,decision,reason,recordId}){
       if(!incidentId || !roadId || !vehicleKey || !photo?.url || photo.example
         || !["passable","impassable"].includes(decision))
         return {ok:false,error:"이번 신고의 도로·차량·사진을 확인해 주세요."};
@@ -106,9 +87,11 @@ export function createIncidentFrameReview(){
           || item.camera_id !== photo.siteId || item.road_segment_id !== roadId || item.photo_id !== photo.photoId)
           return {ok:false,error:"판단할 사진의 촬영 문맥이 바뀌었습니다."};
         const stream = streamKey(roadId,photo.siteId,item.direction_id);
-        anchor = {stream,photoId:photo.photoId,version:photo.version,requestId:photo.captureRequestId,resultId:basedOnResultId,
+        anchor = {stream,photoId:photo.photoId,version:photo.version,requestId:photo.captureRequestId,
           scenarioId:context.config.scenarioId,configId:context.config.configId,vehicleProfileId:context.config.vehicleProfileId};
-        frames = reviewedFrame(anchor,latest?.directions.get(stream));
+        const frame = latest?.directions.get(stream);
+        if(frame?.photoId === anchor.photoId && frame.photoVersion === anchor.version
+          && frame.requestId === anchor.requestId) frames = advanceJudgmentFrames(null,frame);
       }
       const record = {id:recordId ?? `incident-${++sequence}`,roadId,vehicleKey,decision,reason,
         photoUrl:photo.url,status:"active",validity:"session",framePolicy:true,expiresAt:null,createdAt:Date.now()};
