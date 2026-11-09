@@ -122,12 +122,22 @@ def test_rejects_meaningless_batch_settings(bad):
         AnalysisBatcher(lambda items: [], **{"max_size": 4, "wait_seconds": 0.1, **bad})
 
 
-def test_real_analyzer_is_batched_through_analyze_photos_with_its_tools_dir(tmp_path):
-    """서버 실행(__main__)은 analyze_photo의 partial을 넘긴다. 그 tools_dir을 묶음 분석에도 쓴다."""
-    many = _batch_analyzer_for(partial(analysis_runtime.analyze_photo, tools_dir=tmp_path), model_dir=None)
+def test_given_batch_analyzer_is_called_with_the_model_dir(tmp_path):
+    """서버 실행(__main__)은 analyze_photos의 partial을 직접 넘긴다. 모음통은 거기에 model_dir만 더한다."""
+    given = partial(analysis_runtime.analyze_photos, tools_dir=tmp_path)
 
+    many = _batch_analyzer_for(partial(analysis_runtime.analyze_photo, tools_dir=tmp_path), given,
+                               model_dir=tmp_path / "model")
+
+    # partial의 partial은 하나로 합쳐진다: 서버의 tools_dir과 모음통의 model_dir이 함께 analyze_photos로 간다.
     assert many.func is analysis_runtime.analyze_photos
-    assert many.keywords == {"model_dir": None, "tools_dir": tmp_path}
+    assert many.keywords == {"tools_dir": tmp_path, "model_dir": tmp_path / "model"}
+
+
+def test_default_single_photo_analyzer_batches_through_analyze_photos():
+    many = _batch_analyzer_for(analysis_runtime.analyze_photo, None, model_dir=None)
+
+    assert many.func is analysis_runtime.analyze_photos and many.keywords == {"model_dir": None}
 
 
 def test_injected_single_photo_analyzer_runs_one_by_one_and_keeps_per_photo_errors():
@@ -139,7 +149,7 @@ def test_injected_single_photo_analyzer_runs_one_by_one_and_keeps_per_photo_erro
             raise AnalysisRuntimeError("internal_error")
         return estimate(data)
 
-    many = _batch_analyzer_for(analyze, model_dir=None)
+    many = _batch_analyzer_for(analyze, None, model_dir=None)
     outcomes = many([(b"ok", 6.0, False), (b"bad", 5.0, True)])
 
     assert outcomes[0].width_m == 2.0
@@ -153,3 +163,20 @@ def test_service_builds_its_batcher_from_the_injected_analyzer():
 
     assert service._batcher._max == 2 and service._batcher._wait == 0.0
     assert service._batcher.submit((b"p", 6.0, False), alone=True).width_m == 2.0
+
+
+def test_service_prefers_an_injected_batch_analyzer_over_the_single_photo_one():
+    received = []
+
+    def analyze_many(items, *, model_dir=None):
+        received.append((list(items), model_dir))
+        return [estimate(data) for data, _ref, _dacup in items]
+
+    def never(*_args, **_kwargs):
+        raise AssertionError("묶음 분석기가 있으면 한 장짜리 분석기는 부르지 않는다")
+
+    service = PhotoAnalysisService(lambda: None, object(), analyzer=never, batch_analyzer=analyze_many,
+                                   model_dir="model-dir", batch_wait_seconds=0.0)
+
+    assert service._batcher.submit((b"pq", 6.0, False), alone=True).width_m == 2.0
+    assert received == [([(b"pq", 6.0, False)], "model-dir")]

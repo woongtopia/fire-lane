@@ -233,13 +233,18 @@ class AnalysisBatcher:
         return outcome
 
 
-def _batch_analyzer_for(analyzer: Callable[..., WidthEstimate], model_dir: Path | None) -> Callable[[list], list]:
-    """Use analyze_photos for the real analyzer; wrap an injected single-photo analyzer one by one."""
-    target = getattr(analyzer, "func", analyzer)
-    if target is analyze_photo:
-        keywords = dict(getattr(analyzer, "keywords", None) or {})
-        keywords.pop("model_dir", None)
-        return functools.partial(analyze_photos, model_dir=model_dir, **keywords)
+def _batch_analyzer_for(analyzer: Callable[..., WidthEstimate], batch_analyzer: Callable[..., list] | None,
+                        model_dir: Path | None) -> Callable[[list], list]:
+    """What the batcher calls: the given many-photo analyzer, or an injected single-photo one, one by one.
+
+    The server passes analyze_photos itself (__main__). With the default single-photo analyzer
+    and nothing else given, analyze_photos is used; a test that injects only a single-photo
+    analyzer gets it called once per photo, so its per-photo results and errors are unchanged.
+    """
+    if batch_analyzer is None and analyzer is analyze_photo:
+        batch_analyzer = analyze_photos
+    if batch_analyzer is not None:
+        return functools.partial(batch_analyzer, model_dir=model_dir)
 
     def one_by_one(items: list) -> list:
         outcomes: list = []
@@ -263,6 +268,7 @@ class PhotoAnalysisService:
         analyzer: Callable[..., WidthEstimate] = analyze_photo,
         comparer: Callable[[bytes, bytes], dict[str, str]] = compare_frames,
         model_dir: Path | None = None,
+        batch_analyzer: Callable[..., list] | None = None,
         batch_max_photos: int = BATCH_MAX_PHOTOS,
         batch_wait_seconds: float = BATCH_WAIT_SECONDS,
     ) -> None:
@@ -271,7 +277,8 @@ class PhotoAnalysisService:
         self._analyzer = analyzer
         self._comparer = comparer
         self._model_dir = model_dir
-        self._batcher = AnalysisBatcher(_batch_analyzer_for(analyzer, model_dir),
+        # 묶음 분석(#418): 여러 장을 한 번에 분석하는 함수. 서버는 analyze_photos를 직접 넘긴다.
+        self._batcher = AnalysisBatcher(_batch_analyzer_for(analyzer, batch_analyzer, model_dir),
                                         max_size=batch_max_photos, wait_seconds=batch_wait_seconds)
 
     def enqueue(self, tx: ScopedTransaction, *, client_run_id: str, photo_id: str,
