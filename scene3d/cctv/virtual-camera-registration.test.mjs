@@ -78,6 +78,48 @@ test('at a centerline vertex both local forward branches are considered', () => 
   assert.equal(findVirtualCameraRoad(record([0, 20], 0), [bent]).road_segment_id, null);
 });
 
+const roadPart = (source, index, points, polygon) => ({
+  ...road(source, points, polygon), id: `${source}:part:${index}`, source_id: source, source_id_field: 'seg_uid',
+});
+
+test('clipped road pieces use their own position and heading but register the original GIS road ID', () => {
+  const roads = [
+    roadPart('original-road', 0, [[0, 0], [0, 80]], [[-2, 0], [2, 0], [2, 80], [-2, 80]]),
+    roadPart('original-road', 1, [[100, 20], [180, 20]], [[100, 18], [180, 18], [180, 22], [100, 22]]),
+  ];
+  const before = structuredClone(roads);
+  assert.deepEqual(findVirtualCameraRoad(record([0, 20], 0), roads), { road_segment_id: 'original-road', reason: null });
+  assert.deepEqual(findVirtualCameraRoad(record([120, 20], 90), roads), { road_segment_id: 'original-road', reason: null });
+  assert.equal(findVirtualCameraRoad(record([120, 20], 0), roads).road_segment_id, null);
+  assert.equal(findVirtualCameraRoad(record([60, 20], 90), roads).road_segment_id, null, 'do not join disconnected pieces');
+  const registered = virtualCameraRegistration(record([120, 20], 90), { frame, roads });
+  assert.equal(registered.road_segment_id, 'original-road');
+  assert.deepEqual([registered.longitude, registered.latitude], localPositionToLonLat([120, 20], frame));
+  assert.deepEqual(roads, before);
+});
+
+test('equal-bearing pieces of one source are one candidate, while different sources remain ambiguous', () => {
+  const roads = [
+    roadPart('original-road', 0, [[0, 0], [0, 40]], [[-2, 0], [2, 0], [2, 40], [-2, 40]]),
+    roadPart('original-road', 1, [[0, 10], [0, 80]], [[-2, 10], [2, 10], [2, 80], [-2, 80]]),
+  ];
+  assert.deepEqual(findVirtualCameraRoad(record(), roads), { road_segment_id: 'original-road', reason: null });
+  assert.deepEqual(findVirtualCameraRoad(record(), roads.toReversed()), { road_segment_id: 'original-road', reason: null });
+  const other = { ...roads[1], id: 'other-road:part:0', source_id: 'other-road', source_properties: { seg_uid: 'other-road' } };
+  assert.match(findVirtualCameraRoad(record(), [...roads, other]).reason, /여러 개/);
+});
+
+test('split road mapping retains missing width and inconsistent source ID guards', () => {
+  const piece = roadPart('original-road', 0, [[0, 0], [0, 80]], [[-2, 0], [2, 0], [2, 80], [-2, 80]]);
+  const unknown = structuredClone(piece); unknown.width_display.status = 'MISSING_WIDTH'; unknown.width_display.width_m = null;
+  assert.equal(findVirtualCameraRoad(record(), [unknown]).road_segment_id, null);
+  assert.equal(virtualCameraRegistration(record(), { frame, roads: [unknown] }).road_segment_id, null);
+  assert.throws(() => findVirtualCameraRoad(record(), [piece, structuredClone(piece)]), /GIS 도로 ID/);
+  for (const source_id of ['', null, 5, 'different-road']) {
+    assert.throws(() => findVirtualCameraRoad(record(), [{ ...piece, source_id }]), /GIS 도로 ID/);
+  }
+});
+
 test('unknown width, holes and overlapping equal bearings do not invent a road', () => {
   const unknown = northRoad(); unknown.width_display.status = 'MISSING_WIDTH'; unknown.width_display.width_m = null;
   const before = structuredClone(unknown);

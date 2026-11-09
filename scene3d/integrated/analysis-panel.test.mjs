@@ -187,6 +187,63 @@ test('registered virtual capture automatically locks its saved scenario and road
   f.ui.dispose();
 });
 
+test('a new saved capture replaces the prior scenario and keeps the capture-time binding',()=>{
+  const f=fixture();f.load(makeVirtualCapture());
+  f.fill('expected','normal');f.fill('basis','시나리오 A');f.submit();
+  assert.equal(f.runs[0].options.input.metadata.scenario_id,'scenario-abcd');
+  const next=makeVirtualCapture();
+  next.metadata.camera.server_registration.scenario_id='scenario-bbbb';
+  f.load(next);
+  assert.equal(f.get('scenario').value,'scenario-bbbb');
+  assert.equal(f.get('scenario').readOnly,true);
+  next.metadata.camera.server_registration.scenario_id='scenario-cccc';
+  f.fill('expected','blocked');f.fill('basis','시나리오 B');f.submit();
+  assert.equal(f.runs[0].disposed,1);
+  assert.equal(f.runs[1].options.input.metadata.scenario_id,'scenario-bbbb');
+  f.ui.dispose();
+});
+
+test('a capture without a saved scenario clears prior virtual and manual IDs before registration',()=>{
+  for(const previous of ['virtual','manual']) {
+    const f=fixture();
+    f.load(previous==='virtual' ? makeVirtualCapture() : makeCapture());
+    if(previous==='manual')f.fill('scenario','scenario-aaaa');
+    f.load(makeCapture('GCTV3-1_0002.png'));
+    assert.equal(f.get('scenario').value,'',`${previous} scenario must not leak into a new GCTV photo`);
+    assert.equal(f.get('scenario').readOnly,false);
+    f.fill('expected','normal');f.fill('basis','새 촬영 조건');f.submit();
+    assert.equal(f.runs.length,0);
+    assert.match(f.get('status').textContent,/시나리오 ID/);
+    f.fill('scenario','scenario-bbbb');f.submit();
+    assert.equal(f.runs.length,1);
+    assert.equal(f.runs[0].options.input.metadata.scenario_id,'scenario-bbbb');
+    f.ui.dispose();
+  }
+});
+
+test('a GCTV capture uses its own scenario metadata instead of the preceding virtual scenario',()=>{
+  const f=fixture();f.load(makeVirtualCapture());
+  const next=makeCapture('GCTV3-1_0002.png');next.metadata.scenario_id='scenario-bbbb';
+  f.load(next);
+  assert.equal(f.get('scenario').value,'scenario-bbbb');
+  next.metadata.scenario_id='scenario-cccc';
+  f.fill('expected','normal');f.fill('basis','새 GCTV 시나리오');f.submit();
+  assert.equal(f.runs.length,1);
+  assert.equal(f.runs[0].options.input.metadata.scenario_id,'scenario-bbbb');
+  f.ui.dispose();
+});
+
+test('invalid capture scenario metadata is cleared and virtual registration remains authoritative',()=>{
+  for(const id of [null,undefined,17,{},'', '  ','scenario-abc\nother','a'.repeat(257)]) {
+    const f=fixture();f.load(makeVirtualCapture());
+    const next=makeCapture();next.metadata.scenario_id=id;f.load(next);
+    assert.equal(f.get('scenario').value,'');f.ui.dispose();
+  }
+  const f=fixture(),capture=makeVirtualCapture();
+  capture.metadata.scenario_id='scenario-ffff';f.load(capture);
+  assert.equal(f.get('scenario').value,'scenario-abcd');f.ui.dispose();
+});
+
 test('a saved virtual capture cannot register under another selected virtual camera or altered form binding',()=>{
   for(const change of [
     f=>f.ui.setSelection({id:'virtual-cctv-other-106',position_status:'USER_PLACED_VIRTUAL'}),

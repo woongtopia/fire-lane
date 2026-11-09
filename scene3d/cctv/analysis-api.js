@@ -311,9 +311,9 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
       update({ publication_state: "history_only", reason_code: result.publication_reason_code }, run); return;
     }
     update({ stage: "verifying", publication_state: "unverified" }, run);
+    // 등록 GCTV도 시나리오 사진이다. 촬영 때 고정한 시나리오로만 게시 결과를 확인한다.
     const query = new URLSearchParams({ vehicle_profile_id: frozen.analysis.vehicle_profile_id,
-      road_segment_id: frozen.metadata.road_segment_id });
-    if (isVirtualCctvId(frozen.metadata.camera_id)) query.set('scenario_id', frozen.metadata.scenario_id);
+      road_segment_id: frozen.metadata.road_segment_id, scenario_id: frozen.metadata.scenario_id });
     const data = await exchange(request(`/roads/status?${query}`, { headers: headers() }), 200, run);
     if (!Array.isArray(data.items) || data.items.length > 1 || data.next_cursor !== null) {
       malformed("현재 도로 상태 응답의 목록·페이지 정보가 맞지 않습니다.");

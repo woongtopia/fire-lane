@@ -73,6 +73,27 @@ test('saved virtual photo → analysis → road result uses the same scenario an
   assert.equal(new URL(calls[3].request.url).searchParams.get('scenario_id'), 'scenario-abcd');
 });
 
+test('GCTV photos on the same road verify publication within each captured scenario', async () => {
+  for (const scenarioId of ['scenario-a', 'scenario-b']) {
+    const source = input(); source.metadata.scenario_id = scenarioId;
+    const analysisResultId = `result-${scenarioId}`;
+    const { run, calls } = harness({ source, handlers: {
+      job: ({ run }) => response({ job_id: 'job-a', photo_id: 'photo-a', client_run_id: run.snapshot().client_run_id,
+        status: 'succeeded', reason_code: null, result: makeResult({ analysis_result_id: analysisResultId }) }),
+      road: ({ request }) => {
+        const scoped = new URL(request.url).searchParams.get('scenario_id') === scenarioId;
+        return response({ items: [makeRoad({ analysis_result_id: scoped ? analysisResultId : 'other-scenario-result',
+          version: scoped ? 7 : 8 })], next_cursor: null });
+      },
+    } });
+    const result = await run.start();
+    assert.equal(result.publication_state, 'current');
+    assert.equal(result.road_status.analysis_result_id, analysisResultId);
+    const fields = await calls[0].request.formData();
+    assert.equal(new URL(calls[3].request.url).searchParams.get('scenario_id'), JSON.parse(fields.get('metadata')).scenario_id);
+  }
+});
+
 test('the same published result remains current when its scenario road version has increased', async () => {
   const { run } = harness({ source: virtualInput(), handlers: {
     road: () => response({ items: [makeRoad({ version: 9 })], next_cursor: null }),
@@ -269,6 +290,7 @@ test("caller mutations cannot change the captured registration body, manifest or
   } });
   source.metadata.road_segment_id = "changed-road";
   source.metadata.camera_id = "CCTV-" + "2".repeat(32);
+  source.metadata.scenario_id = "changed-scenario";
   source.analysis.config_id = "changed-config";
   source.manifest.expected_result.outcome = "changed-expectation";
   const first = await run.start();
@@ -277,6 +299,8 @@ test("caller mutations cannot change the captured registration body, manifest or
   const photoFields = await photoRequest.formData();
   assert.equal(JSON.parse(photoFields.get("metadata")).road_segment_id, "DM-example");
   assert.equal(JSON.parse(photoFields.get("metadata")).camera_id, CAMERA_ID);
+  assert.equal(JSON.parse(photoFields.get("metadata")).scenario_id, "scenario-a");
+  assert.equal(new URL(calls.find(call => call.kind === "road").request.url).searchParams.get("scenario_id"), "scenario-a");
   assert.equal(JSON.parse(await photoFields.get("experiment_manifest").text()).expected_result.outcome, "blocked");
   const analysis = await calls[1].request.json();
   assert.deepEqual(analysis, { client_run_id: first.client_run_id, photo_id: "photo-a", config_id: "config-a", vehicle_profile_id: "vehicle-a" });

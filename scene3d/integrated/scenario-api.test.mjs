@@ -368,21 +368,65 @@ test('registration response must match exact scenario, camera data, UTC timestam
   }
 });
 
-test('loading older saved documents ensures registration before returning and retries identical camera keys', async () => {
-  let fail = true;
+test('viewer loads registered cameras using GET only with same-origin session credentials', async () => {
+  const calls = [];
+  const client = createScenarioClient({ pageUrl: 'https://team.example/scene3d/integrated/',
+    getConnection: () => ({ apiBase: '/api/v1' }), getVirtualCameras: registry,
+    fetcher: async request => {
+      calls.push(request);
+      if (request.method !== 'GET') return json({ error: { code: 'forbidden' } }, 403);
+      if (request.url.endsWith('/content')) return json(cameraDocument(1));
+      return json({ items: registry(cameraDocument(1)).map(camera => cameraReply(camera)), next_cursor: null });
+    },
+  });
+  assert.deepEqual(await client.document('scenario-1'), cameraDocument(1));
+  assert.deepEqual(calls.map(call => new URL(call.url).pathname), [
+    '/api/v1/scenarios/scenario-1/content', '/api/v1/scenarios/scenario-1/virtual-cameras']);
+  for (const call of calls) {
+    assert.equal(call.method, 'GET'); assert.equal(call.credentials, 'same-origin');
+    assert.equal(call.headers.get('Authorization'), null);
+    assert.equal(call.headers.get('Idempotency-Key'), null);
+    assert.equal(call.headers.get('X-Dataset-Id'), 'simulation');
+  }
+  client.dispose();
+});
+
+test('missing camera registration does not prevent viewing or write during load; saving still registers', async () => {
   const f = fixture(async request => {
     if (request.url.endsWith('/content')) return json(cameraDocument(1));
+    if (request.method === 'GET') return json({ items: [], next_cursor: null });
     if (request.url.endsWith('/scenarios')) return json(cameraItem(1), 201);
-    if (fail) return json({ error: { code: 'dependency_unavailable' } }, 503);
-    return json(cameraReply(await request.json()), 200);
+    return json(cameraReply(await request.json()), 201);
   }, 15000, { getVirtualCameras: registry });
-  await assert.rejects(f.client.document('scenario-1'), error => error.http_status === 503);
-  assert.equal(f.calls.length, 2);
-  fail = false;
   assert.deepEqual(await f.client.document('scenario-1'), cameraDocument(1));
-  assert.equal(f.calls[1].headers.get('Idempotency-Key'), f.calls[3].headers.get('Idempotency-Key'));
-  await f.client.create(cameraInput(1));
-  assert.equal(f.calls[3].headers.get('Idempotency-Key'), f.calls[5].headers.get('Idempotency-Key'));
+  assert.equal(f.calls.length, 2); assert.ok(f.calls.every(call => call.method === 'GET'));
+  assert.deepEqual(await f.client.create(cameraInput(1)), cameraItem(1));
+  assert.deepEqual(f.calls.slice(2).map(call => call.method), ['POST', 'POST']);
+});
+
+test('camera lookup rejects mismatched, duplicate or incomplete server lists without POST', async () => {
+  const camera = cameraReply(registry(cameraDocument(1))[0]);
+  const cases = [
+    { items: [{ ...camera, scenario_id: 'other-scenario' }], next_cursor: null },
+    { items: [{ ...camera, longitude: 0 }], next_cursor: null },
+    { items: [{ ...camera, camera_id: 'virtual-cctv-unknown-1' }], next_cursor: null },
+    { items: [camera, camera], next_cursor: null },
+    { items: [camera], next_cursor: 'more' },
+    { items: [camera] },
+  ];
+  for (const result of cases) {
+    const f = fixture(async request => request.url.endsWith('/content') ? json(cameraDocument(1)) : json(result),
+      15000, { getVirtualCameras: registry });
+    await assert.rejects(f.client.document('scenario-1'), error => error.code === 'invalid_response');
+    assert.equal(f.calls.length, 2); assert.ok(f.calls.every(call => call.method === 'GET'));
+  }
+});
+
+test('camera list read failure remains a read error and never triggers registration fallback', async () => {
+  const f = fixture(async request => request.url.endsWith('/content') ? json(cameraDocument(1))
+    : json({ error: { code: 'dependency_unavailable' } }, 503), 15000, { getVirtualCameras: registry });
+  await assert.rejects(f.client.document('scenario-1'), error => error.http_status === 503 && !error.scenario_saved);
+  assert.equal(f.calls.length, 2); assert.ok(f.calls.every(call => call.method === 'GET'));
 });
 
 test('cancelling during registration preserves the server snapshot and its request key for retry', async () => {
@@ -403,7 +447,7 @@ test('cancelling during registration preserves the server snapshot and its reque
   assert.equal(f.calls[1].headers.get('Idempotency-Key'), f.calls[2].headers.get('Idempotency-Key'));
 });
 
-test('incompatible saved scene content is rejected before backfilling camera registrations', async () => {
+test('incompatible saved scene content is rejected before looking up camera registrations', async () => {
   const f = fixture(async () => json({ ...cameraDocument(1), scene_fingerprint: 'b'.repeat(64) }),
     15000, { getVirtualCameras: registry });
   await assert.rejects(f.client.document('scenario-1', { sceneFingerprint: fingerprint }),

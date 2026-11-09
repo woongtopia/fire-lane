@@ -198,8 +198,11 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
       capturedRoadId=byId.has(directionRoadId) ? directionRoadId : '';
       node('analysis-capture-label').textContent=`${camera.display_label ?? camera.display_name ?? `GCTV ${camera.gctv_number}`} · ${capture.filename} · ${capture.metadata.captured_at}`;
       node('analysis-scene-version').value=`capture-${capture.metadata.captured_at.replace(/[^0-9]/g,'')}`;
+      // 새 사진에 저장 당시의 연결만 넘긴다. 확인할 ID가 없으면 이전 입력을 재사용하지 않는다.
+      const scenarioId=camera.server_registration?.scenario_id ?? capture.metadata.scenario_id;
+      node('analysis-scenario').value=typeof scenarioId==='string' && scenarioId.trim().length<=256
+        && !/[\u0000-\u001f\u007f]/.test(scenarioId) ? scenarioId.trim() : '';
       if (camera.server_registration) {
-        node('analysis-scenario').value=camera.server_registration.scenario_id;
         node('analysis-api-base').value=camera.server_registration.api_base;
       }
       node('analysis-expected').value=''; node('analysis-basis').value=''; node('analysis-road').value=capturedRoadId;

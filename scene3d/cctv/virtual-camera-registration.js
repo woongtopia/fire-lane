@@ -68,10 +68,12 @@ export function findVirtualCameraRoad(record, roads) {
   if (!point2(record?.position) || !heading(record.heading_deg) || !Array.isArray(roads)) {
     fail('연결 도로를 찾을 카메라 위치·방향·도로 목록이 올바르지 않습니다.');
   }
-  const candidates = [], ids = new Set();
+  const bySource = new Map(), ids = new Set();
   for (const road of roads) {
+    const sourceId = road?.source_id === undefined ? road?.id : road.source_id;
     if (typeof road?.id !== 'string' || !road.id || ids.has(road.id)
-        || (road.source_properties?.seg_uid && road.source_properties.seg_uid !== road.id)) {
+        || typeof sourceId !== 'string' || !sourceId
+        || (road.source_properties?.seg_uid && road.source_properties.seg_uid !== sourceId)) {
       fail('GIS 도로 ID가 없거나 원본 ID와 다르거나 중복입니다.');
     }
     ids.add(road.id);
@@ -90,8 +92,11 @@ export function findVirtualCameraRoad(record, roads) {
         if (bearing !== null) difference = Math.min(difference, angleDelta(record.heading_deg, bearing));
       }
     }
-    if (difference <= VIRTUAL_CAMERA_ROAD_MAX_ANGLE_DEG) candidates.push({ id: road.id, difference });
+    // 잘린 조각의 기하를 각각 확인하되 서버 ID와 모호성 판정은 원본 도로 단위로 묶는다.
+    if (difference <= VIRTUAL_CAMERA_ROAD_MAX_ANGLE_DEG
+        && difference < (bySource.get(sourceId) ?? Infinity)) bySource.set(sourceId, difference);
   }
+  const candidates = [...bySource].map(([id, difference]) => ({ id, difference }));
   candidates.sort((a, b) => a.difference - b.difference);
   if (!candidates.length) return { road_segment_id: null,
     reason: '설치 위치와 촬영 방향에 맞는 GIS 도로를 찾지 못했습니다. 도로를 향하도록 위치·방향을 조정하세요.' };

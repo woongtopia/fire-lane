@@ -1,0 +1,50 @@
+{
+  "root": "/workspace/firelane-evidence/pr432-review-20261109",
+  "files": [
+    {
+      "path": "01-gctv-b-analysis.png",
+      "bytes": 155331,
+      "sha256": "371fbdcdb27e65254563801c280f921b3e9bc942686c0a3b257c440eb84b1a6c"
+    },
+    {
+      "path": "02-summary.png",
+      "bytes": 77347,
+      "sha256": "c5338c299bf375a4ce09ca7ff6fb6e29b145e8ced08c52f2be966e57070d7b4d"
+    },
+    {
+      "path": "02-unknown-scenario-blocked.png",
+      "bytes": 148986,
+      "sha256": "b5fb0046eed39e19a72ef31e20ed5e36d07db4c1000c4338307ac206102fd7dc"
+    },
+    {
+      "path": "browser-first.log",
+      "bytes": 46,
+      "sha256": "919f9524955249e2623451274a65607a859e955a6fe2e11d3b0de463d56fb2a5"
+    },
+    {
+      "path": "browser-results-first.json",
+      "bytes": 10530,
+      "sha256": "3323a19e8b4db1dc3bedff870af6293d99c30796f9745deb341a19d711540ebc"
+    },
+    {
+      "path": "browser-results-normalized.json",
+      "bytes": 8459,
+      "sha256": "0aa3b72f839d7d795f67c4aac946af0d0737d8c80ad8f757dc8914bd07412bc6"
+    },
+    {
+      "path": "browser-results.json",
+      "bytes": 10530,
+      "sha256": "45b5a95c0f6a3d77b63e69a497dda27114061587958cc6ef0d54e7e89350270c"
+    },
+    {
+      "path": "browser.log",
+      "bytes": 46,
+      "sha256": "919f9524955249e2623451274a65607a859e955a6fe2e11d3b0de463d56fb2a5"
+    },
+    {
+      "path": "browser_check.py",
+      "bytes": 11503,
+      "sha256": "fe480ef06a006061989368d205944927e62bc1916405dc9ca52d974742949a13"
+    }
+  ]
+}

@@ -246,7 +246,7 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
       if (signal?.aborted) throw stopped();
       if (completed.has(camera.camera_id)) continue;
       const text = JSON.stringify(camera);
-      // 저장 재시도·이전 저장본 불러오기 모두 같은 카메라 요청 키를 사용한다.
+      // 같은 저장의 카메라 등록 재시도는 같은 요청 키를 사용한다.
       const key = `virtual-camera-${await hash(encoded(`${scenarioId}:${text}`))}`;
       const response = await exchange(conn, resourcePath(scenarioId, 'virtual-cameras'), {
         method: 'POST', body: new Blob([text], { type: 'application/json' }), key,
@@ -255,6 +255,21 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
       checkVirtualCameraResponse(response, scenarioId, camera);
       completed.add(camera.camera_id);
     }
+  }
+  async function verifyCameras(conn, scenarioId, cameras, signal) {
+    if (!cameras.length) return;
+    const result = await exchange(conn, resourcePath(scenarioId, 'virtual-cameras'), { signal });
+    if (!object(result) || !Array.isArray(result.items) || result.items.length > 1000 || result.next_cursor !== null) {
+      invalid('시나리오의 가상 CCTV 목록을 확인할 수 없습니다.');
+    }
+    const expected = new Map(cameras.map(camera => [camera.camera_id, camera])), seen = new Set();
+    for (const value of result.items) {
+      const camera = expected.get(value?.camera_id);
+      if (!camera || seen.has(value.camera_id)) invalid('시나리오의 가상 CCTV 목록이 저장 장면과 다릅니다.');
+      checkVirtualCameraResponse(value, scenarioId, camera);
+      seen.add(value.camera_id);
+    }
+    // 미등록 카메라도 장면으로는 볼 수 있다. 등록은 저장(create)의 쓰기 흐름에서만 한다.
   }
   return {
     async create({ document, thumbnail, idempotencyKey } = {}, { signal } = {}) {
@@ -315,7 +330,7 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
         invalid('저장된 시나리오의 자료 버전이 현재 장면과 다릅니다.');
       }
       const cameras = checkVirtualCameras(document, getVirtualCameras);
-      await registerCameras(conn, scenarioId, cameras, signal);
+      await verifyCameras(conn, scenarioId, cameras, signal);
       return document;
     },
     thumbnail(scenarioId, { signal } = {}) {

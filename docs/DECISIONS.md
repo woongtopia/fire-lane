@@ -9292,6 +9292,8 @@ API 주소는 기본 `/api/v1`로 현재 화면 원점을 사용한다. 회신�
 
 검사는 벽 기하·UV·자원 수명, 재질 반복·엇갈림·기존 건물 픽셀 보존, 수동/자동 촬영 메타데이터, 중첩 재질 조건 비교를 포함한다. 관련 Node 검사 7개 파일·Python 비교 검사 242건과 클라우드 Chromium 브라우저 검사 30건이 통과했다. 같은 GCTV3-1·4-4의 전후 RGB·0/255 마스크·JSON 및 확대 벽 비교는 EXP-20261109-03에 남겼다. 벽 기하와 두 도로 마스크가 동일하고 같은 화면의 draw call 922개·삼각형 223,804개는 유지됐다. 공유 텍스처 2개만 추가됐다. dev·팀 서버 반영과 사용자 PC·AI 효과 검수는 별도다.
 
+강제자 — `scene3d/gis/roadside-walls.test.mjs`·`roadview-materials.test.mjs`가 폭 필터·기하·UV·재질·자원 정리를, `tests/test_compare_scene3d_captures.py`가 중첩 벽 재질 조건의 차이를 검사한다. 외관 유사성과 실제 AI 효과에는 자동 강제자가 없으며 브라우저·분석 비교로 별도 검수한다.
+
 ## 324. 눈 가장자리와 물웅덩이의 상세 표현을 추가한다
 
 > 2026-10-22 · 사용자 선택 1번·4번 · PLAN #100의 장면 표현
@@ -9764,7 +9766,9 @@ GIS 소비부는 `part/nav` `8d2dce50`(PR #430), 서버 계약은 `part/infra` `
 
 2026-11-09 후속 확인에서 시나리오를 선택한 GIS가 같은 시나리오·CCTV의 사진을 여는 것을 검수 기준으로 명확히 했다. DB의 `scenario.document`는 JSONB이므로 반환 객체의 키 순서가 달라질 수 있는데, 3D 복원 후 기존 문자열 비교가 같은 장면을 미저장으로 오인해 사진 등록을 막는 오류를 재현했다. `scenarioSceneContent()`에서 객체 키 순서만 정규화하고 좌표·배치 배열과 실제 값은 유지한다. 실제 CCTV 상태 복원을 거친 회귀 검사에서 수정 전 실패·수정 후 통과를 확인했다. 시나리오 저장 시 전체 CCTV 촬영은 추가하지 않으며 사진을 등록한 뒤 해당 시나리오에서 조회하는 기존 흐름을 유지한다. `EXP-20261109-02`에서 실제 3D의 저장·JSONB 순서 복원·촬영 9건과 읽기 전용 `part/nav 9e071cab`의 GIS 아이콘 클릭·동일 시나리오 원본 사진·사진 없는 시나리오 분리·불러오기 중 추가 업로드 없음 9건을 확인했다. 공통 API·저장소는 합성이며 클라우드에서 HTTP 403인 지도 glyph와 배경 타일은 시험용 응답을 사용했다. GIS 코드·실제 팀 서버는 수정하지 않았고 글꼴 실패 시 아이콘 표시와 실제 DB/AI·배포 검수는 별도다. 팝업 CSS가 적용되지 않은 시험 관찰은 원인 미확정으로 보존하며 사진 연결 검사를 시각적 표시 완성으로 승계하지 않는다. 관련 3D Node 검사 8개 파일과 해당 GIS 브랜치 검사 4개 파일이 통과했다.
 
-강제자 — `scene3d/cctv/virtual-camera-registration.test.mjs`가 좌표 변환·도로 대응·모호성/null 폭을, `scene3d/cctv/virtual-camera-state.test.mjs`·`virtual-camera-restore.test.mjs`와 `scene3d/integrated/virtual-camera-editor.test.mjs`·`virtual-camera-integration.test.mjs`가 새 ID·번호·선택·Undo·복원을 검사한다. `scene3d/integrated/scenario-api.test.mjs`·`scenario-library.test.mjs`가 부분 등록 재시도·불러오기 전 등록을, `virtual-camera-session.test.mjs`가 저장 조건 비교를 검사한다. `scene3d/cctv/camera-registration.test.mjs`·`analysis-input.test.mjs`·`analysis-api.test.mjs`와 `scene3d/integrated/analysis-panel.test.mjs`는 고정한 카메라·시나리오·도로·API 주소와 미등록 차단을 검사한다. 브라우저 진단과 실제 서버·AI·GIS 통합 검수는 자동 회귀로 대체하지 않는다.
+2026-11-09 PR #432 리뷰 수정으로 위 초기 구현의 불러오기 시 등록 보충을 폐기한다. 조회 계정이 장면 GET 뒤 등록 POST의 403으로 복원에 실패하는 것을 재현했으므로, 불러오기는 장면·카메라 목록 GET만 수행하고 기존 등록 조건만 대조한다. 누락 카메라도 장면은 열지만 등록 성공으로 간주하지 않으며 사진 등록 전 새 저장 흐름으로 등록한다. 읽기 자체의 오류·조건 불일치는 숨기지 않는다. 새 사진은 촬영 메타데이터의 시나리오 번호로 폼을 교체하고 번호가 없거나 잘못됐으면 이전 값을 지운다. 현재 일반 GCTV 원시 메타데이터에 번호가 없을 때는 새 입력을 요구한다. 도로 상태는 카메라 종류와 관계없이 사진 등록 때 고정한 시나리오로 조회한다. 분할 도로는 조각별 기하로 위치·방향을 계산하고 같은 원본의 후보는 묶되 서버에는 `source_id`를 보낸다. 원본 `seg_uid` 불일치·중복 조각 ID·다른 도로의 모호성·null 폭 검증은 유지한다. 네 오류의 수정 전 실패와 수정 후 통과를 확인했다. 관련 Node 검사 10개 파일(핵심 4개 파일의 직접 실행 112건)과 문서 검사 33건이 통과했다. EXP-20261109-04의 Chromium 실제 분석창 DOM·제품 모듈 회귀 13건도 통과했으며, 합성 PNG·API 응답 검수로 실제 팀 DB/AI·3D/GIS 전체 실행을 대신하지 않는다.
+
+강제자 — `scene3d/cctv/virtual-camera-registration.test.mjs`가 좌표 변환·도로 대응·모호성/null 폭을, `scene3d/cctv/virtual-camera-state.test.mjs`·`virtual-camera-restore.test.mjs`와 `scene3d/integrated/virtual-camera-editor.test.mjs`·`virtual-camera-integration.test.mjs`가 새 ID·번호·선택·Undo·복원을 검사한다. `scene3d/integrated/scenario-api.test.mjs`·`scenario-library.test.mjs`가 부분 등록 재시도·조회 전용 불러오기와 조건 대조를, `virtual-camera-session.test.mjs`가 저장 조건 비교를 검사한다. `scene3d/cctv/camera-registration.test.mjs`·`analysis-input.test.mjs`·`analysis-api.test.mjs`와 `scene3d/integrated/analysis-panel.test.mjs`는 고정한 카메라·시나리오·도로·API 주소와 미등록 차단을 검사한다. 브라우저 진단과 실제 서버·AI·GIS 통합 검수는 자동 회귀로 대체하지 않는다.
 
 ## 350. CCTV 사진을 공통 DB에 저장하고 버전별 자동 폭 초안을 연결한다
 
