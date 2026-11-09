@@ -10950,3 +10950,17 @@ PR #414 최신 커밋(7830637f) 리뷰에서 지적된 네 가지를 고쳤다. 
 **사진 확대 검사는 jsdom 31의 transform 표기도 읽는다.** CI(`contract-shared`)의 `npm install --no-save jsdom`이 31.0.0을 받으면서 `translate(0px, 0px)`가 `translate(0px)`로 직렬화되어 `tests/web_photo_zoom.test.mjs`의 7개가 두 번째 값을 읽지 못해 실패했다. 확대 기능(`web/js/ui/photo-zoom.js`)은 그대로이고 검사의 정규식만 두 표기를 모두 받도록 고쳤다. 의존성 버전은 고정하지 않았다.
 
 강제자 — `tests/test_api_scenarios_postgres.py`(B의 실패가 비운 도로를 B 삭제가 A의 초록으로 복원하고 A의 실패가 먼저 비운 도로는 그대로 missing이며 변경 목록에 없음, 지운 시나리오의 촬영 회차 404와 남은 시나리오의 회차 201, 같은 도로를 공유하는 두 시나리오의 동시 삭제를 두 순서로 재현해 둘 다 200이고 도로가 missing), `tests/web_photo_zoom.test.mjs`(jsdom 30.1·31.0 모두 통과).
+
+## 417. 서버 사진 분석은 측정이 필요한 사진을 잠깐 모아 SegFormer 작업자에 한 번에 넘긴다
+
+> 2026-11-09 · 사용자 요청 · GitHub #418(11/6 회의 결정 §415 6번) · §409 보완
+
+**왜.** 도착지 촬영 회차는 사진이 몇 초 안에 여러 장 들어온다. §409로 작업자를 계속 켜 두어도 `tools/serve.py`의 `ReusableSegmentationWorker`는 교환 하나씩만 받아 사진은 한 장씩 분할되고, 작업자는 사진마다 모델 파일을 다시 읽는다. 가연의 11/6 시험(#418, 클라우드 CPU 2코어)은 같은 사진 3장을 하나씩 3번 돌리면 4.2~4.7초, 3장을 한 번에 돌리면 2.1~2.6초였고 분할 결과는 픽셀 단위로 같았다. 스레드 3개 동시 실행은 5.1초로 오히려 느려 작업자 여러 개는 쓰지 않는다(§415 6번).
+
+**서버 쪽(이번 변경).** `src/firelane_api/photo_analysis_service.py`의 `AnalysisBatcher`: `run_job`이 같은 사진·무변화 재사용을 제외한 뒤 "측정 필요"가 된 사진을 모음통에 넣는다. 가장 먼저 온 스레드가 선두가 되어 묶음이 `BATCH_MAX_PHOTOS`(4, 접수 한도와 같음)에 차거나, 함께 묶일 다른 대기·실행 작업이 없는 사진이 들어오거나(`_claim`이 함께 세는 `others_pending`이 0), `BATCH_WAIT_SECONDS`(0.4초)가 지나면 분석을 한 번 부른다. 결과는 사진마다 돌려주고 각 스레드가 자기 작업의 `_finish`를 그대로 호출하므로 차량별 게시·늦은 작업 무시·시나리오 잠금·실패 처리는 바뀌지 않는다. `src/firelane_api/analysis_runtime.py`의 `analyze_photos`는 분할만 묶고 사진별 근거 확인·DaCUP·Node 폭 측정은 장마다 한다. 작업자 서비스가 `analyze_many`를 제공하지 않으면 한 장씩 보내므로 지금 작업자로도 같은 코드가 돈다. 한 장의 실패는 그 장만 실패하고, 작업자를 믿을 수 없게 하는 실패(503·다른 모델·다른 사진의 근거·예상 밖 오류)는 한 번 버리고 그 뒤 사진은 보내지 않는다(§409 규칙 유지). 두 숫자는 EC2 측정 뒤 확정한다.
+
+**작업자 쪽(가연, 별도 PR).** `tools/segment_photo.py --stream-worker`가 모델을 시작할 때 한 번 올려 두고(§293의 "모델 객체 캐시 안 함"을 바꾸는 결정은 그 PR에서 기록한다), 묶음 요청 프레임(사진 N장)을 받아 사진마다 코드·결과가 든 목록을 돌려준다. `tools/serve.py`의 `LocalSegmentationService.analyze_many(photos, timeout=)`는 그 목록을 사진마다 분할 기록 또는 `LocalAnalysisError`로 돌려주고, 교환 전체의 실패만 예외로 올린다. 이 규약은 #418 댓글에 기본값으로 적고 이틀 안에 이의가 없으면 확정한다(AGENTS §4).
+
+**하지 않은 것.** 작업자 여러 개 동시 실행, 분석 대기 한도(4) 변경, 3D 재전송 규약 변경. 3D의 동시 분석 요청 수 기본값(`scene3d/cctv/capture-batch.js`의 `analysisConcurrency` 1)이 그대로면 사진이 한 장씩 와서 묶음이 생기지 않으며, 이는 진욱 몫으로 #418에 남긴다.
+
+강제자 — `tests/test_api_analysis_batcher.py`(동시 3장이 분석 호출 한 번, 혼자 접수된 사진은 대기 없음, 한 장 실패는 그 작업만, 묶음 전체 실패는 모두에게 자기 예외, 상한 초과는 두 묶음, 길이가 다른 응답은 실행 오류), `tests/test_api_analysis_runtime.py`(analyze_many가 있으면 교환 한 번·없으면 한 장씩, 잘못된 바이트·기준 폭은 묶음 밖, 한 장의 사진 오류는 작업자 유지, 503은 모두 실패 뒤 새 작업자, 다른 사진 근거 뒤 나머지는 보내지 않음, DaCUP 실행 환경 없음은 DaCUP 사진만 실패), `tests/test_api_photo_analysis_recovery.py`(`_claim`이 다른 대기·실행 작업 수를 센다).

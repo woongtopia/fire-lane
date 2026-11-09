@@ -329,3 +329,115 @@ def test_editable_checkout_finds_tools_without_health_check(monkeypatch, tmp_pat
     monkeypatch.chdir(tmp_path)
 
     assert analysis_runtime.resolve_tools_dir() == tools_dir
+
+
+# --- 묶음 분석(#418): 작업자가 여러 장을 받으면 교환 한 번, 아니면 한 장씩. 결과는 사진마다 분리한다.
+
+
+def many_worker(workers, monkeypatch):
+    """analyze_many를 제공하는 가짜 서비스. 사진마다 기록이나 LocalAnalysisError를 돌려준다."""
+    _, _, serve = analysis_runtime._load_pipeline()
+    single = serve.LocalSegmentationService
+    workers.many_calls = []
+    workers.bad = None
+
+    class ManyFake(single):
+        def analyze_many(self, photos, *, timeout):
+            workers.many_calls.append(list(photos))
+            replies = []
+            for photo in photos:
+                if photo == workers.bad:
+                    replies.append(serve.LocalAnalysisError(422, "private photo problem"))
+                    continue
+                try:
+                    replies.append(self.analyze(photo, timeout=timeout))
+                except Exception as exc:
+                    replies.append(exc)
+            return replies
+
+    monkeypatch.setattr(serve, "LocalSegmentationService", ManyFake)
+    return serve
+
+
+def test_batch_uses_one_exchange_when_the_worker_takes_many_photos(workers, monkeypatch):
+    many_worker(workers, monkeypatch)
+    photos = [b"photo one", b"photo two", b"photo three"]
+
+    outcomes = analysis_runtime.analyze_photos([(photo, 6.0, False) for photo in photos])
+
+    assert workers.many_calls == [photos] and workers.created == 1 and workers.closed == 0
+    assert [outcome.status for outcome in outcomes] == ["estimated"] * 3
+    assert [call[1]["preview"]["source"]["sha256"] for call in workers.calls] == [
+        hashlib.sha256(photo).hexdigest() for photo in photos]
+
+
+def test_batch_falls_back_to_one_photo_at_a_time_without_analyze_many(workers):
+    photos = [b"photo one", b"photo two"]
+
+    outcomes = analysis_runtime.analyze_photos([(photo, 6.0, False) for photo in photos])
+
+    assert workers.received == photos and workers.created == 1
+    assert [outcome.status for outcome in outcomes] == ["estimated", "estimated"]
+
+
+def test_invalid_bytes_and_invalid_reference_are_kept_out_of_the_worker_batch(workers, monkeypatch):
+    many_worker(workers, monkeypatch)
+
+    outcomes = analysis_runtime.analyze_photos([(b"", 6.0, False), (workers.data, 6.0, False),
+                                                (workers.data, 0.0, False)])
+
+    assert workers.many_calls == [[workers.data]]
+    assert isinstance(outcomes[0], analysis_runtime.AnalysisRuntimeError)
+    assert outcomes[0].reason_code == "internal_error"
+    assert outcomes[1].status == "estimated"
+    assert outcomes[2].status == "unavailable" and outcomes[2].reason == "invalid_reference_width"
+
+
+def test_one_bad_photo_in_a_batch_fails_alone_and_keeps_the_worker(workers, monkeypatch):
+    many_worker(workers, monkeypatch)
+    workers.bad = b"broken bytes"
+
+    outcomes = analysis_runtime.analyze_photos([(b"good one", 6.0, False), (workers.bad, 6.0, False),
+                                                (b"good two", 6.0, False)])
+
+    assert isinstance(outcomes[1], analysis_runtime.AnalysisRuntimeError)
+    assert outcomes[1].reason_code == "internal_error"
+    assert "private photo problem" not in str(outcomes[1])
+    assert outcomes[0].status == outcomes[2].status == "estimated"
+    assert workers.closed == 0 and len(workers.calls) == 2
+
+
+def test_not_ready_batch_fails_every_photo_once_and_replaces_the_worker(workers, monkeypatch):
+    serve = many_worker(workers, monkeypatch)
+    workers.analyze_error = serve.LocalAnalysisError(503, "private model path")
+
+    outcomes = analysis_runtime.analyze_photos([(b"photo one", 6.0, False), (b"photo two", 6.0, False)])
+
+    assert all(outcome.reason_code == "dependency_unavailable" for outcome in outcomes)
+    assert workers.closed == 1 and workers.calls == []
+    workers.analyze_error = None
+    assert analysis_runtime.analyze_photo(workers.data, 6.0).status == "estimated"
+    assert workers.created == 2
+
+
+def test_evidence_for_another_photo_retires_the_worker_and_fails_the_rest_unsent(workers):
+    """한 장씩 보내는 길에서 작업자를 버리면, 아직 안 보낸 사진은 보내지 않고 같은 오류로 끝낸다."""
+    workers.preview_sha = "b" * 64
+
+    outcomes = analysis_runtime.analyze_photos([(b"photo one", 6.0, False), (b"photo two", 6.0, False)])
+
+    assert workers.received == [b"photo one"] and workers.closed == 1
+    assert [outcome.reason_code for outcome in outcomes] == ["internal_error", "internal_error"]
+    assert outcomes[0] is not outcomes[1]
+
+
+def test_missing_dacup_runtime_fails_only_the_dacup_photos_of_a_batch(workers, monkeypatch):
+    many_worker(workers, monkeypatch)
+    monkeypatch.setattr(analysis_runtime, "_dacup_ready", lambda _module: False)
+
+    outcomes = analysis_runtime.analyze_photos([(b"segformer photo", 6.0, False), (b"dacup photo", 6.0, True)])
+
+    assert workers.many_calls == [[b"segformer photo"]]
+    assert outcomes[0].status == "estimated"
+    assert isinstance(outcomes[1], analysis_runtime.AnalysisRuntimeError)
+    assert outcomes[1].reason_code == "dependency_unavailable"

@@ -14,6 +14,7 @@ import json
 import os
 import sys
 import threading
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -155,48 +156,144 @@ def analyze_photo(
     with_obstacles (the SegFormer + DaCUP config, DECISIONS §396) also runs the existing
     DaCUP adapter and hands its mask to the same width tool, as the local demo does.
     A missing DaCUP runtime is dependency_unavailable; it never falls back to SegFormer only.
+    This is the one-photo form of analyze_photos.
+    """
+    outcome = analyze_photos([(data, reference_width_m, with_obstacles)],
+                             model_dir=model_dir, tools_dir=tools_dir)[0]
+    if isinstance(outcome, AnalysisRuntimeError):
+        raise outcome
+    return outcome
+
+
+def analyze_photos(
+    items: Sequence[tuple[bytes, float | None, bool]], *, model_dir: Path | None = None,
+    tools_dir: Path | None = None,
+) -> list[WidthEstimate | AnalysisRuntimeError]:
+    """Analyze several stored photos, segmenting them in one worker exchange when possible.
+
+    묶음 분석(#418). items holds (photo bytes, GIS reference width, with_obstacles) per
+    photo. The result keeps the same positions: each is that photo's WidthEstimate or the
+    AnalysisRuntimeError the one-photo form would have raised, so one bad photo never fails
+    the others. Only failures that leave no usable worker for anyone (tools missing, the
+    service cannot be created) raise for the whole call. A worker the batch shows to be
+    untrustworthy (closed or not ready, another model, evidence for another photo, an
+    unexpected error) is retired once and every photo still waiting on it gets that error.
+    Width measurement and DaCUP stay per photo. Without service.analyze_many the photos go
+    to the worker one by one, so this runs before the worker learns to take several.
     """
     tools_dir = tools_dir or resolve_tools_dir()
     segment_photo, road_width_service, serve = _load_pipeline(tools_dir)
-    if not isinstance(data, bytes) or not 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES:
-        raise AnalysisRuntimeError("internal_error")
-    if reference_width_m is not None and not road_width_service.positive_number(reference_width_m):
-        return WidthEstimate("unavailable", None, None, "invalid_reference_width")
-    dacup_photo = importlib.import_module("dacup_photo") if with_obstacles else None
-    if dacup_photo is not None and not _dacup_ready(dacup_photo):
-        raise AnalysisRuntimeError("dependency_unavailable")
+    outcomes: list = [None] * len(items)
+    pending: list[int] = []
+    for index, (data, reference_width_m, _with_obstacles) in enumerate(items):
+        if not isinstance(data, bytes) or not 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES:
+            outcomes[index] = AnalysisRuntimeError("internal_error")
+        elif reference_width_m is not None and not road_width_service.positive_number(reference_width_m):
+            outcomes[index] = WidthEstimate("unavailable", None, None, "invalid_reference_width")
+        else:
+            pending.append(index)
+    dacup_photo = None
+    if any(items[index][2] for index in pending):
+        dacup_photo = importlib.import_module("dacup_photo")
+        if not _dacup_ready(dacup_photo):
+            # DaCUP 설정 사진만 실패한다. 같은 묶음의 SegFormer 설정 사진은 그대로 분석한다.
+            for index in [index for index in pending if items[index][2]]:
+                outcomes[index] = AnalysisRuntimeError("dependency_unavailable")
+                pending.remove(index)
+            dacup_photo = None
+    if not pending:
+        return outcomes
 
     try:
         service = _shared_segmentation_service(serve, model_dir)
     except Exception:
         raise AnalysisRuntimeError("dependency_unavailable") from None
-    try:
-        # dev의 tools/serve.py(진욱 공동 소유)에는 analyze의 timeout 인자가 없다. 그 인자는 가연의
-        # 후속 PR로 들어오고, 그 전에는 serve의 기본 한도(WORKER_TIMEOUT_SECONDS)로 묶인다.
-        if "timeout" in inspect.signature(service.analyze).parameters:
-            preview = service.analyze(data, timeout=SEGMENTATION_TIMEOUT_SECONDS)
+    previews = _segment_photos(serve, service, model_dir, [items[index][0] for index in pending])
+    for index, preview in zip(pending, previews, strict=True):
+        if isinstance(preview, AnalysisRuntimeError):
+            outcomes[index] = preview
+            continue
+        data, reference_width_m, with_obstacles = items[index]
+        outcomes[index] = _measure_width(
+            serve, road_width_service, tools_dir, data, reference_width_m, preview,
+            dacup_photo if with_obstacles else None,
+        )
+    return outcomes
+
+
+def _call_segmentation(method, argument):
+    # dev의 tools/serve.py(진욱 공동 소유)에는 analyze의 timeout 인자가 없다. 그 인자는 가연의
+    # 후속 PR로 들어오고, 그 전에는 serve의 기본 한도(WORKER_TIMEOUT_SECONDS)로 묶인다.
+    if "timeout" in inspect.signature(method).parameters:
+        return method(argument, timeout=SEGMENTATION_TIMEOUT_SECONDS)
+    return method(argument)
+
+
+def _segment_photos(serve, service, model_dir, photos: list[bytes]) -> list:
+    """Return each photo's segmentation record or the AnalysisRuntimeError it causes.
+
+    With service.analyze_many the photos go to the worker in one exchange; the reply is a
+    list of the same length holding a record or a LocalAnalysisError per photo. Without it
+    the photos go one by one. Either way a reply that makes the worker untrustworthy
+    retires the service once, and the photos after it are neither sent to nor trusted from it.
+    """
+    many = getattr(service, "analyze_many", None)
+    replies: list | None = None
+    if many is not None:
+        try:
+            replies = list(_call_segmentation(many, list(photos)))
+            if len(replies) != len(photos):
+                raise ValueError("worker answered a different number of photos")
+        except serve.LocalAnalysisError as exc:
+            # 교환 전체의 503·시간 초과·응답 오류는 사진마다 같은 오류가 온 것과 같다.
+            replies = [exc] * len(photos)
+        except Exception:
+            _retire_segmentation_service(model_dir, service, "unexpected_failure")
+            return [AnalysisRuntimeError("internal_error") for _photo in photos]
+    outcomes: list = []
+    for position, data in enumerate(photos):
+        if replies is not None:
+            reply = replies[position]
         else:
-            preview = service.analyze(data)
-        if not is_b2_preview(preview):
-            # 다른 모델(B0 등)의 근거는 설치 문제라 같은 작업자로 다시 시도해도 같다(dev PR #405).
-            raise AnalysisRuntimeError("dependency_unavailable")
-        if preview.get("source", {}).get("sha256") != hashlib.sha256(data).hexdigest():
-            raise ValueError("segmentation evidence belongs to another photo")
-    except serve.LocalAnalysisError as exc:
+            try:
+                reply = _call_segmentation(service.analyze, data)
+            except Exception as exc:
+                reply = exc
+        outcome, retired = _classify_segmentation(serve, service, model_dir, data, reply)
+        outcomes.append(outcome)
+        if retired:
+            # 버린 작업자의 나머지 답은 믿지 않고, 아직 보내지 않은 사진은 보내지 않는다.
+            outcomes.extend(AnalysisRuntimeError(outcome.reason_code) for _rest in photos[position + 1:])
+            break
+    return outcomes
+
+
+def _classify_segmentation(serve, service, model_dir, data: bytes, reply) -> tuple:
+    """Map one worker reply to a record or error; True when the service was retired for it."""
+    if isinstance(reply, serve.LocalAnalysisError):
         # 시간 초과·응답 오류는 작업자가 이미 그 프로세스를 버렸고, 사진 형식 오류 뒤에는 프로세스가 정상이다.
         # 503(서비스가 닫혔거나 실행 준비 확인 실패)만 서비스를 바꿔 다음 사진이 새로 시작하게 한다.
-        if exc.status == 503:
+        if reply.status == 503:
             _retire_segmentation_service(model_dir, service, "not_ready")
-            raise AnalysisRuntimeError("dependency_unavailable") from None
-        raise AnalysisRuntimeError("internal_error") from None
-    except AnalysisRuntimeError:
-        # 설치된 모델이 계약과 다르면 그 작업자는 버리고 원래 사유로 끝낸다.
-        _retire_segmentation_service(model_dir, service, "stale_worker")
-        raise
-    except Exception:
+            return AnalysisRuntimeError("dependency_unavailable"), True
+        return AnalysisRuntimeError("internal_error"), False
+    if isinstance(reply, BaseException):
         # 다른 사진의 근거나 예상 밖 오류 뒤에는 작업자 상태를 믿을 수 없다.
         _retire_segmentation_service(model_dir, service, "unexpected_failure")
-        raise AnalysisRuntimeError("internal_error") from None
+        return AnalysisRuntimeError("internal_error"), True
+    if not is_b2_preview(reply):
+        # 다른 모델(B0 등)의 근거는 설치 문제라 같은 작업자로 다시 시도해도 같다(dev PR #405).
+        _retire_segmentation_service(model_dir, service, "stale_worker")
+        return AnalysisRuntimeError("dependency_unavailable"), True
+    if reply.get("source", {}).get("sha256") != hashlib.sha256(data).hexdigest():
+        _retire_segmentation_service(model_dir, service, "unexpected_failure")
+        return AnalysisRuntimeError("internal_error"), True
+    return reply, False
+
+
+def _measure_width(serve, road_width_service, tools_dir: Path, data: bytes,
+                   reference_width_m: float | None, preview: dict, dacup_photo):
+    """Run DaCUP (when asked) and the Node width tool for one segmented photo."""
     try:
         payload = {"preview": preview, "reference_width_m": reference_width_m}
         if dacup_photo is not None:
@@ -217,15 +314,14 @@ def analyze_photo(
         json.dumps(estimate.__dict__, allow_nan=False)
         return estimate
     except serve.LocalAnalysisError as exc:
-        raise AnalysisRuntimeError(
-            "dependency_unavailable" if exc.status == 503 else "internal_error",
-        ) from None
+        return AnalysisRuntimeError("dependency_unavailable" if exc.status == 503 else "internal_error")
     except OSError:
-        raise AnalysisRuntimeError("dependency_unavailable") from None
-    except AnalysisRuntimeError:
-        raise
+        return AnalysisRuntimeError("dependency_unavailable")
+    except AnalysisRuntimeError as exc:
+        return exc
     except Exception:
-        raise AnalysisRuntimeError("internal_error") from None
+        return AnalysisRuntimeError("internal_error")
+
 
 
 def compare_frames(reference: bytes, current: bytes, *, tools_dir: Path | None = None) -> dict[str, str]:

@@ -28,6 +28,8 @@ dev의 기초번호 라벨 문제 #94를 보존하고 초안의 #94~103은 #95~1
 
 ## 1. 남은 일
 
+2026-11-09 서버 묶음 분석([#418](https://github.com/woongtopia/fire-lane/issues/418), 상위 [#396](https://github.com/woongtopia/fire-lane/issues/396)·서버 몫 [#412](https://github.com/woongtopia/fire-lane/issues/412), PLAN #106·#107): 측정이 필요한 사진을 분석 직전에 최대 4장·0.4초 안에서 모아 SegFormer 작업자에 한 번에 넘기는 모음통과 `analyze_photos`를 part/infra 작업 브랜치에 구현했다(DECISIONS §417). 같은 사진·무변화 재사용은 묶음에 들어가지 않고, 작업자가 여러 장을 받지 못하면 한 장씩 보내 지금 작업자로도 동작한다. 작업자의 모델 상주와 묶음 추론(`tools/segment_photo.py`·`tools/serve.py`의 `analyze_many`)은 가연의 별도 PR이며, 3D 동시 요청 수 기본값 조정은 진욱 몫이다. dev 반영과 EC2에서 3장 단건·묶음 시간·묶음 장수별 메모리 측정(두 숫자 확정)은 남아 있으며, 이 변경을 5초 KPI 달성으로 보지 않는다.
+
 2026-11-05 촬영 회차 대기 개선([#396](https://github.com/woongtopia/fire-lane/issues/396)·3D 세부 [#397](https://github.com/woongtopia/fire-lane/issues/397), PLAN #103·#107): 최신 dev `02494eb`를 part/3d에 반영하고 1번 촬영·등록과 분석 대기를 겹치는 실행(최대 4개)과 2번 회차 결과 조회 0.25초를 구현했다. 용량 초과는 같은 요청으로 대기·재시도한다(DECISIONS §383-4). Node 596개·문서 51개·최종 합성 API 브라우저 16개 검사를 통과했다(EXP-20261105-06). 3번은 담당자 답변에 따라 매 회차 새 촬영·업로드 후 서버가 사진을 비교해 분석을 재사용하는 기존 흐름을 유지한다. 신규 추론·서버 재사용 구분 기록과 GIS 반영까지의 전체 시간 검증은 남아 있으며, 4번 작은 이미지 전송은 비교 실험 후 결정한다. 실제 EC2의 15초 회차·GIS 표시까지 5초 KPI와 dev 통합은 미완료이며 전체 이슈를 파트 구현만으로 완료 처리하지 않는다.
 
 2026-11-03 로그인 없는 공통 공개 시연(DECISIONS §402, [#402](https://github.com/woongtopia/fire-lane/issues/402), PLAN #112·GitHub #342 관련): 명시적인 공개 시연 설정에서 GIS·3D·공통 API를 로그인 없이 연결하고 real·simulation 선택만 남긴다. 방문자별 계정·세션·데이터 영역은 만들지 않으며 기존 도착지 150m·15초 촬영, 분석·경로와 촬영 문맥·실행 탭 구분을 유지한다. 일반 API는 기존 인증이 기본이고 명시적 Bearer·worker 권한 경계는 보존한다. 현재 작업은 코드·검사·dev PR 준비 단계이며 이 공개 모드의 병합·EC2 배포·전체 브라우저 시연은 아직이다. 12월 11일 이후 종료는 운영 계획이며 자동 종료·비용 0 보장과 공개 자료 이용조건(#105) 확인은 완료되지 않았다.
