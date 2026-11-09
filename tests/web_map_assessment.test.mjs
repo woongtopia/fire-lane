@@ -174,7 +174,7 @@ test("같은 중형 API 측정으로 보유 차종을 바꾸면 지도색·실�
     vehicleProfileId:profile.id,configId:ANALYSIS_DEFAULTS.configId};
   assert.equal(photos.setCaptureScope(scope),true);
   assert.equal(photos.setCaptureEvidence({...scope,version:1,entries:statuses.map(status=>{
-    const roadId=status.road_segment_id,photoId=`photo-${roadId}`,jobId=`job-${roadId}`,cameraId=`camera-${roadId}`;
+    const roadId=status.road_segment_id,photoId=roadId==="road" ? photo.id : "detour-photo",jobId=`job-${roadId}`,cameraId=`camera-${roadId}`;
     return {verified:true,
       item:{camera_id:cameraId,road_segment_id:roadId,analysis_status:"succeeded",
         photo_id:photoId,job_id:jobId,analysis_result_id:status.analysis_result_id},
@@ -185,6 +185,8 @@ test("같은 중형 API 측정으로 보유 차종을 바꾸면 지도색·실�
   assert.equal(ui.current().demo_effective_verdict,"unknown","현재 사진 근거만으로 이전 도로 게시값을 재사용하지 않는다");
   await photos.refreshShared();await flush();
   assert.equal(ui.current().demo_capture_request_id,scope.requestId);
+  assert.equal(ui.current().demo_capture_context_id,scope.contextId);
+  assert.equal(ui.current().demo_photo_id,photo.id);
   const before=structuredClone(photos.get("road")),requestCount=calls.length;
   assert.equal(ui.assessment.options().vehicle.label,S.vehicle.label);
   assert.equal(ui.current().demo_vehicle_width_m,2.41);

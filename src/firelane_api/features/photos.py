@@ -39,6 +39,11 @@ from firelane_api.photo_repository import (
 )
 from firelane_api.reads import read_scoped
 from firelane_api.routing import api_router
+from firelane_api.scenario_repository import (
+    get_virtual_camera,
+    is_virtual_camera_id,
+    lock_for_scenario_write,
+)
 from firelane_api.storage import (
     ObjectWriter,
     PreparedObject,
@@ -147,12 +152,25 @@ def registered_camera_ids(request: Request) -> frozenset[str]:
 
 
 def _validate_camera(request: Request, camera_id: str | None) -> None:
-    if camera_id is None:
+    if camera_id is None or is_virtual_camera_id(camera_id):
+        # 가상 CCTV는 시나리오 등록 표로 트랜잭션 안에서 확인한다(_validate_virtual_camera).
         return
     ids = registered_camera_ids(request)
     if camera_id not in ids:
         raise ApiError("invalid_input", "등록된 CCTV 위치를 선택해 주세요.",
                        fields={"metadata.camera_id": "CCTV 대장에 없는 ID입니다."})
+
+
+def _validate_virtual_camera(tx: ScopedTransaction, metadata: PhotoMetadata) -> None:
+    """3D 가상 CCTV 사진은 같은 시나리오에 등록된 카메라만 받는다(09 §2.1)."""
+    if metadata.camera_id is None or not is_virtual_camera_id(metadata.camera_id):
+        return
+    if metadata.source_kind != "simulation" or metadata.scenario_id is None:
+        raise ApiError("invalid_input", "가상 CCTV 사진은 simulation 시나리오 사진이어야 합니다.",
+                       fields={"metadata.camera_id": "가상 CCTV ID는 3D 시나리오 사진에만 씁니다."})
+    if get_virtual_camera(tx, metadata.scenario_id, metadata.camera_id) is None:
+        raise ApiError("invalid_input", "이 시나리오에 등록된 가상 CCTV가 아닙니다.",
+                       fields={"metadata.camera_id": "먼저 시나리오에 가상 CCTV를 등록해 주세요."})
 
 
 def _validate_dataset(request: Request, metadata: PhotoMetadata) -> None:
@@ -267,6 +285,10 @@ def create_photo(request: Request, file: Annotated[UploadFile, File()], metadata
                 tx.table("photo")), (body.source_photo_ref,)).fetchone()
             if exists is not None:
                 raise ApiError("version_conflict", "이미 저장된 사진입니다. 목록을 새로고침한 뒤 수정해 주세요.")
+        # 같은 시나리오의 전체 삭제와 겹치지 않게 하고, 이미 지운 시나리오면 404로 거절한다.
+        # 가상 CCTV 확인도 이 잠금 뒤에 해 삭제된 카메라로 등록하지 않는다(DECISIONS §412).
+        lock_for_scenario_write(tx, body.scenario_id)
+        _validate_virtual_camera(tx, body)
         width = _road_width(tx, body.road_segment_id)
         now = datetime.now(UTC)
         row = {**body.model_dump(), **_file_values(writer.put("file"), dimensions, now),
@@ -310,6 +332,7 @@ def replace_photo(request: Request, photo_id: str, metadata: Annotated[str, Form
         if prepared is None and any(previous[name] != getattr(body, name) for name in (
                 "masking_status", "privacy_review_ref")):
             raise ApiError("invalid_input", "비식별 확인 정보를 바꾸려면 사진 파일을 함께 올려 주세요.")
+        _validate_virtual_camera(tx, body)
         width = _road_width(tx, body.road_segment_id)
         now = datetime.now(UTC)
         updates = body.model_dump(exclude={"expected_version", "source_photo_ref"})
@@ -355,9 +378,13 @@ def _decode_cursor(cursor: str) -> str:
 
 @router.get("/photos")
 def list_photos(request: Request, camera_id: Annotated[str | None, Query(min_length=1)] = None,
+                scenario_id: Annotated[str | None, Query(min_length=1, max_length=255)] = None,
                 limit: Annotated[int, Query(ge=1, le=LIMIT_MAX)] = LIMIT_DEFAULT,
                 cursor: Annotated[str | None, Query(min_length=1)] = None):
     _validate_camera(request, camera_id)
+    if scenario_id is not None and resolve_context(request).schema_name != "simulation":
+        raise ApiError("invalid_input", "시나리오별 사진 조회는 simulation 데이터셋에서만 할 수 있습니다.",
+                       fields={"query.scenario_id": "real 데이터셋에는 시나리오가 없습니다."})
     after = _decode_cursor(cursor) if cursor is not None else ""
 
     def query(tx: ScopedTransaction):
@@ -367,6 +394,10 @@ def list_photos(request: Request, camera_id: Annotated[str | None, Query(min_len
         if camera_id is not None:
             clauses.append(sql.SQL("camera_id = %s"))
             params.append(camera_id)
+        if scenario_id is not None:
+            # 다른 시나리오나 real 결과를 섞지 않는다(09 §2.1 시나리오별 조회).
+            clauses.append(sql.SQL("scenario_id = %s"))
+            params.append(scenario_id)
         rows = tx.execute(sql.SQL("SELECT {} FROM {} WHERE {} ORDER BY id LIMIT %s").format(
             sql.SQL(", ").join(map(sql.Identifier, names)), tx.table("photo"),
             sql.SQL(" AND ").join(clauses),

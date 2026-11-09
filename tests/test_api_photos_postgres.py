@@ -39,7 +39,8 @@ def photo_database(pg_database):  # noqa: F811
 def photo_pg(photo_database):
     with psycopg.connect(photo_database.admin_dsn) as admin:
         for schema in ("real", "simulation"):
-            tables = ("scenario", *PHOTO_TABLES, *ROUTE_TABLES, *ROAD_TABLES, "storage_object", "api_request")
+            tables = ("virtual_camera", "scenario", "manual_judgment", *PHOTO_TABLES, *ROUTE_TABLES,
+                      *ROAD_TABLES, "storage_object", "api_request")
             admin.execute(sql.SQL("TRUNCATE TABLE {}").format(sql.SQL(", ").join(
                 sql.Identifier(schema, table) for table in tables)))
             admin.execute(sql.SQL("INSERT INTO {} (id) VALUES ('photo-n1'), ('photo-n2')").format(
@@ -217,11 +218,13 @@ def test_revision_is_immutable_to_api_and_readonly(photo_pg):
         assert save(client).status_code == 201
     for dsn in (photo_pg.api_dsn, photo_pg.readonly_dsn):
         with psycopg.connect(dsn) as connection:
-            for query in ("UPDATE real.photo_revision SET label='changed'", "DELETE FROM real.photo"):
+            # 시나리오 삭제용 DELETE는 simulation에만 있다(DECISIONS §412). real 사진·이력은 못 지운다.
+            for query in ("UPDATE real.photo_revision SET label='changed'", "DELETE FROM real.photo",
+                          "DELETE FROM real.photo_revision"):
                 with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
                     connection.execute(query)
     with psycopg.connect(photo_pg.api_dsn) as connection:
-        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), connection.transaction():
             connection.execute("UPDATE real.photo SET created_by='client'")
 
 
@@ -236,7 +239,12 @@ def test_photo_privilege_checks_match_actual_grants(photo_pg, schema, role):
             checks = storage_table_checks(role, schema) + photo_table_checks(role, schema)
             for name, expect, statement, params, keep in checks:
                 result, rows = run_check(connection, statement, params, keep)
-                actual = (result, rows) == ("ok", 1) if expect == "allow" else result == DENIED
+                if expect == "allow":
+                    actual = (result, rows) == ("ok", 1)
+                elif expect == "allow_empty":
+                    actual = (result, rows) == ("ok", 0)
+                else:
+                    actual = result == DENIED
                 assert actual, f"{role} {name}: expected {expect}, got {result}, rows={rows}"
         assert connection.execute(sql.SQL("SELECT count(*) FROM {} WHERE id='privilege-check'").format(
             sql.Identifier(schema, "photo"))).fetchone() == (0,)
