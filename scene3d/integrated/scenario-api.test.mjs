@@ -404,6 +404,85 @@ test('missing camera registration does not prevent viewing or write during load;
   assert.deepEqual(f.calls.slice(2).map(call => call.method), ['POST', 'POST']);
 });
 
+test('loaded camera proof contains only the server-confirmed subset and never changes the scenario document', async () => {
+  for (const count of [0, 1, 2]) {
+    const original = cameraDocument(2);
+    const f = fixture(async request => request.url.endsWith('/content') ? json(original)
+      : json({ items: registry(original).slice(0, count).map(camera => cameraReply(camera)), next_cursor: null }),
+    15000, { getVirtualCameras: registry });
+    const loaded = await f.client.document('scenario-1');
+    assert.deepEqual(loaded, original);
+    assert.deepEqual(f.client.cameraRegistration(loaded), { scenario_id: 'scenario-1',
+      api_base: 'https://team.example/api/v1', camera_ids: original.virtual_cameras.slice(0, count).map(camera => camera.id) });
+    assert.deepEqual(JSON.parse(JSON.stringify(loaded)), original, 'registration proof is not serialized into saved scene JSON');
+    assert.equal(f.calls.length, 2); assert.ok(f.calls.every(call => call.method === 'GET'));
+    f.client.dispose();
+  }
+});
+
+test('successful saved camera proof is available only after all registration responses validate', async () => {
+  let failed = false;
+  const f = fixture(async request => {
+    if (request.url.endsWith('/scenarios')) return json(cameraItem(2), 201);
+    const camera = await request.json();
+    if (camera.display_number === 2 && !failed) { failed = true; return json({ error: { code: 'unavailable' } }, 503); }
+    return json(cameraReply(camera), 201);
+  }, 15000, { getVirtualCameras: registry });
+  const value = cameraInput(2);
+  await assert.rejects(f.client.create(value), error => error.scenario_saved && error.http_status === 503);
+  assert.equal(f.client.cameraRegistration(value.document), null);
+  const stored = await f.client.create(value);
+  assert.deepEqual(f.client.cameraRegistration(stored), { scenario_id: 'scenario-1',
+    api_base: 'https://team.example/api/v1', camera_ids: registry(value.document).map(camera => camera.camera_id) });
+  assert.deepEqual(stored, cameraItem(2), 'registration proof is outside the API item');
+  assert.deepEqual(f.calls.map(call => call.url.split('/').at(-1)),
+    ['scenarios', 'virtual-cameras', 'virtual-cameras', 'virtual-cameras']);
+  assert.equal(f.calls[2].headers.get('Idempotency-Key'), f.calls[3].headers.get('Idempotency-Key'));
+});
+
+test('without registration resolution a saved or loaded document does not imply registered cameras', async () => {
+  const f = fixture(async request => request.url.endsWith('/content') ? json(cameraDocument(1)) : json(cameraItem(1), 201));
+  const loaded = await f.client.document('scenario-1');
+  const stored = await f.client.create(cameraInput(1));
+  for (const value of [loaded, stored]) assert.deepEqual(f.client.cameraRegistration(value), {
+    scenario_id: 'scenario-1', api_base: 'https://team.example/api/v1', camera_ids: [],
+  });
+  assert.equal(f.calls.length, 2);
+});
+
+test('registration evidence remains scoped to the returned result, scenario and original API server', async () => {
+  let apiBase = 'https://team.example/api/v1';
+  const f = fixture(async request => {
+    const scenarioId = new URL(request.url).pathname.split('/')[4];
+    if (request.url.endsWith('/content')) return json(cameraDocument(1));
+    return json({ items: scenarioId === 'scenario-a' ? registry(cameraDocument(1)).map(camera => cameraReply(camera, scenarioId)) : [], next_cursor: null });
+  }, 15000, { getVirtualCameras: registry, getConnection: () => ({ apiBase, token: 'explicit-secret' }) });
+  const first = await f.client.document('scenario-a');
+  apiBase = 'https://other.example/api/v1';
+  const second = await f.client.document('scenario-b');
+  assert.deepEqual(f.client.cameraRegistration(first), { scenario_id: 'scenario-a',
+    api_base: 'https://team.example/api/v1', camera_ids: [cameraDocument(1).virtual_cameras[0].id] });
+  assert.deepEqual(f.client.cameraRegistration(second), { scenario_id: 'scenario-b',
+    api_base: 'https://other.example/api/v1', camera_ids: [] });
+  for (const unknown of [null, undefined, 'scenario-a', {}, structuredClone(first)]) {
+    assert.equal(f.client.cameraRegistration(unknown), null);
+  }
+  f.client.dispose();
+  assert.equal(f.client.cameraRegistration(first), null);
+});
+
+test('caller mutation cannot expand registration proof or bind it to an edited returned document', async () => {
+  const f = fixture(async request => request.url.endsWith('/content') ? json(cameraDocument(2))
+    : json({ items: [cameraReply(registry(cameraDocument(2))[0])], next_cursor: null }), 15000, { getVirtualCameras: registry });
+  const loaded = await f.client.document('scenario-1');
+  const proof = f.client.cameraRegistration(loaded);
+  proof.camera_ids.push(cameraDocument(2).virtual_cameras[1].id); proof.scenario_id = 'scenario-other'; proof.api_base = 'https://other.example';
+  assert.deepEqual(f.client.cameraRegistration(loaded), { scenario_id: 'scenario-1',
+    api_base: 'https://team.example/api/v1', camera_ids: [cameraDocument(2).virtual_cameras[0].id] });
+  loaded.virtual_cameras[0].position[0]++;
+  assert.equal(f.client.cameraRegistration(loaded), null, 'changed geometry cannot carry the original registration evidence');
+});
+
 test('camera lookup rejects mismatched, duplicate or incomplete server lists without POST', async () => {
   const camera = cameraReply(registry(cameraDocument(1))[0]);
   const cases = [

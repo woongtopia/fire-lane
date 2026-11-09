@@ -63,7 +63,8 @@ export function bindScenarioLibrary({ root, client, fingerprint, getDocument, ge
       const saved = await client.create(pending, { signal: operation.signal });
       if (!operation.current()) return;
       const storedDocument = pending.document;
-      pending = null; working = false; onStored(saved, storedDocument);
+      const registration = client.cameraRegistration?.(saved) ?? null;
+      pending = null; working = false; onStored(saved, storedDocument, registration);
       report(`${saved.name} · 서버에 저장했습니다. 다른 PC에서도 같은 서버의 보관함에서 불러올 수 있습니다.`);
     } catch (error) {
       if (!operation.current()) return;
@@ -108,13 +109,18 @@ export function bindScenarioLibrary({ root, client, fingerprint, getDocument, ge
       const value = await client.document(item.scenario_id, { signal: operation.signal, sceneFingerprint: fingerprint });
       if (!operation.current()) return;
       if (!canUse()) throw new Error('진행 중인 편집·촬영을 마친 뒤 다시 불러와 주세요.');
+      const registration = client.cameraRegistration?.(value) ?? null;
       // modal은 유지한다. 기존 날씨·시간대·가상 CCTV 복원은 busy 상태에서 거부하므로
       // 동기 복원 구간만 조작 잠금을 풀고, 실패하면 목록을 닫기 전까지 다시 잠근다.
       lock(false);
-      try { restoreDocument(typeof value === 'string' ? value : JSON.stringify(value), item); }
+      try { restoreDocument(typeof value === 'string' ? value : JSON.stringify(value), item, registration); }
       catch (error) { lock(true); throw error; }
+      const cameras = (typeof value === 'string' ? JSON.parse(value) : value).virtual_cameras;
+      const confirmed = new Set(registration?.camera_ids ?? []);
+      const missing = cameras.filter(camera => !confirmed.has(camera.id)).length;
       working = false; end();
-      onStatus(`${item.name}을 불러왔습니다. 불러온 배치부터 새 편집 이력을 시작합니다.`, 'ready');
+      onStatus(`${item.name}을 불러왔습니다. 불러온 배치부터 새 편집 이력을 시작합니다.${missing
+        ? ` 가상 CCTV ${missing}대는 서버 등록을 확인하지 못했습니다. 사진을 등록하려면 현재 장면을 서버에 새로 저장하세요.` : ''}`, 'ready');
     } catch (error) {
       if (!operation.current()) return;
       working = false; button.disabled = false;

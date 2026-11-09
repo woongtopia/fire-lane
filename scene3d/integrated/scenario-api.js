@@ -175,6 +175,13 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
       || (getVirtualCameras !== null && typeof getVirtualCameras !== 'function')) inputError('시나리오 API 연결 설정을 확인해 주세요.');
   let disposed = false;
   const pending = new Set(), saves = new Map();
+  let cameraRegistrations = new WeakMap();
+  function rememberCameras(result, conn, scenarioId, cameraIds) {
+    // 조회·저장 결과에만 연결하는 세션 증거다. 장면 JSON이나 파일에는 넣지 않는다.
+    cameraRegistrations.set(result, { content: JSON.stringify(result),
+      value: { scenario_id: scenarioId, api_base: conn.base, camera_ids: [...cameraIds] } });
+    return result;
+  }
   function connection() {
     if (disposed) throw new ScenarioApiError('disposed', '시나리오 연결이 종료됐습니다.');
     let value;
@@ -257,7 +264,7 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
     }
   }
   async function verifyCameras(conn, scenarioId, cameras, signal) {
-    if (!cameras.length) return;
+    if (!cameras.length) return [];
     const result = await exchange(conn, resourcePath(scenarioId, 'virtual-cameras'), { signal });
     if (!object(result) || !Array.isArray(result.items) || result.items.length > 1000 || result.next_cursor !== null) {
       invalid('시나리오의 가상 CCTV 목록을 확인할 수 없습니다.');
@@ -270,8 +277,17 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
       seen.add(value.camera_id);
     }
     // 미등록 카메라도 장면으로는 볼 수 있다. 등록은 저장(create)의 쓰기 흐름에서만 한다.
+    return [...seen];
   }
   return {
+    cameraRegistration(result) {
+      const proof = !disposed && object(result) ? cameraRegistrations.get(result) : null;
+      if (!proof) return null;
+      try {
+        // 반환 문서를 편집해도 기존 등록 확인을 그 새 위치·방향에 붙이지 않는다.
+        return proof.content === JSON.stringify(result) ? structuredClone(proof.value) : null;
+      } catch { return null; }
+    },
     async create({ document, thumbnail, idempotencyKey } = {}, { signal } = {}) {
       if (signal?.aborted) throw stopped();
       if (typeof idempotencyKey !== 'string' || !/^[\x21-\x7e]{1,128}$/.test(idempotencyKey)) inputError('시나리오 저장 요청의 재전송 키를 확인해 주세요.');
@@ -304,7 +320,7 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
         if (saves.size <= 32) break;
         if (saved.done) saves.delete(key);
       }
-      return structuredClone(saving.item);
+      return rememberCameras(structuredClone(saving.item), conn, saving.item.scenario_id, saving.completed);
     },
     async list({ cursor, signal } = {}) {
       if (cursor !== undefined && cursor !== null && (!identifier(cursor) || cursor.length > 256)) inputError('시나리오 목록의 다음 페이지 값을 확인해 주세요.');
@@ -330,12 +346,12 @@ export function createScenarioClient({ getConnection, getVirtualCameras = null, 
         invalid('저장된 시나리오의 자료 버전이 현재 장면과 다릅니다.');
       }
       const cameras = checkVirtualCameras(document, getVirtualCameras);
-      await verifyCameras(conn, scenarioId, cameras, signal);
-      return document;
+      const confirmed = await verifyCameras(conn, scenarioId, cameras, signal);
+      return rememberCameras(document, conn, scenarioId, confirmed);
     },
     thumbnail(scenarioId, { signal } = {}) {
       return exchange(connection(), resourcePath(scenarioId, 'thumbnail'), { image: true, signal });
     },
-    dispose() { disposed = true; for (const controller of pending) controller.abort(); pending.clear(); saves.clear(); },
+    dispose() { disposed = true; for (const controller of pending) controller.abort(); pending.clear(); saves.clear(); cameraRegistrations = new WeakMap(); },
   };
 }

@@ -1,5 +1,6 @@
 /* 촬영 순간의 등록 GCTV와 GIS 지점 ID를 연결한다. 표시 번호·가상 설치 번호로 ID를 만들지 않는다. */
 export const REGISTERED_GCTV_ONLY = "가상 CCTV를 등록하려면 현재 장면을 서버에 저장하거나 서버 시나리오를 불러온 뒤 촬영하세요.";
+export const UNREGISTERED_VIRTUAL_CAMERA = "이 가상 CCTV는 서버 등록 목록에서 확인되지 않았습니다. 현재 장면을 서버에 새로 저장한 뒤 다시 촬영하세요.";
 const MISSING_REGISTRATION = "촬영 사진의 GIS CCTV ID를 확인할 수 없습니다. 등록 GCTV 자료를 확인한 뒤 다시 촬영하세요.";
 export const isGisCctvId = value => typeof value === "string" && /^CCTV-[a-f0-9]{32}$/.test(value);
 export const isVirtualCctvId = value => typeof value === "string"
@@ -16,7 +17,7 @@ export function captureCameraRegistration(selection, cameraData, virtualRegistra
       server_registration: virtualRegistration ? structuredClone(virtualRegistration) : null };
     const error = getCaptureRegistrationError({ site_id: selection.siteId, position_status: selection.position_status,
       installation: selection.installation, ...result });
-    return error === REGISTERED_GCTV_ONLY ? unavailable(error) : result;
+    return error === REGISTERED_GCTV_ONLY || error === UNREGISTERED_VIRTUAL_CAMERA ? unavailable(error) : result;
   }
   const cameras = cameraData?.cameras;
   if (!Array.isArray(cameras)) return unavailable(MISSING_REGISTRATION);
@@ -35,6 +36,9 @@ export function captureCameraRegistration(selection, cameraData, virtualRegistra
 export function getCaptureRegistrationError(camera) {
   if (virtual(camera)) {
     const saved = camera.server_registration;
+    if (saved?.error === UNREGISTERED_VIRTUAL_CAMERA || camera.registration_reason === UNREGISTERED_VIRTUAL_CAMERA) {
+      return UNREGISTERED_VIRTUAL_CAMERA;
+    }
     if (!isVirtualCctvId(camera.site_id) || camera.cctv_site_id !== camera.site_id || camera.source_feature_index !== null
         || camera.registration_reason || saved?.camera_id !== camera.site_id
         || typeof saved.scenario_id !== 'string' || !/^scenario-[a-f0-9]+$/.test(saved.scenario_id)

@@ -1349,8 +1349,8 @@ async function initialize() {
         getVirtualCameras:document=>document.virtual_cameras.map(record=>virtualCameraRegistration(record,site))});
       scenarioSession=bindScenarioSession({root:document.body,fingerprint,getState:getSceneState,restoreState:restoreSceneState,
         libraryClient,getThumbnail:()=>view.captureThumbnail(),
-        onSceneIdentity:(id,document)=>{
-          virtualCameraSession.setScenario(id,document);
+        onSceneIdentity:(id,document,registration)=>{
+          virtualCameraSession.setScenario(id,document,registration);
           captureConnection?.setScenarioId(id || '');
         },
         canUse:()=>!failed && !disposed && !$('analysis-dialog').open && mode==='idle' && !drag && rotatePointerId===null && !virtualCameraEditor.isBusy()

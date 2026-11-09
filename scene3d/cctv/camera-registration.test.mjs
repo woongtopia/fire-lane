@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import {
-  captureCameraRegistration, getCaptureRegistrationError, REGISTERED_GCTV_ONLY,
+  captureCameraRegistration, getCaptureRegistrationError, REGISTERED_GCTV_ONLY, UNREGISTERED_VIRTUAL_CAMERA,
 } from "./camera-registration.js";
 import { mergeCctvExpansion } from "./expansion-review.js";
 import { mergeGisExpansion } from "../gis/expansion.js";
@@ -205,4 +205,16 @@ test("all 104 actual expanded GCTVs preserve the GIS stable ID, including GCTV4 
     seen.add(snapshot.cctv_site_id);
   }
   assert.equal(seen.size, 104);
+});
+
+
+test('unconfirmed loaded cameras retain the save-again reason in captured metadata and block registration', () => {
+  const selected = virtualSelection();
+  const result = captureCameraRegistration(selected, fixture(), { error: UNREGISTERED_VIRTUAL_CAMERA });
+  assert.equal(result.cctv_site_id, null);
+  assert.equal(result.registration_reason, UNREGISTERED_VIRTUAL_CAMERA);
+  assert.equal(result.server_registration, undefined);
+  const stored = JSON.parse(JSON.stringify({ site_id: selected.siteId, installation: selected.installation, ...result }));
+  assert.equal(getCaptureRegistrationError(stored), UNREGISTERED_VIRTUAL_CAMERA);
+  assert.equal(getCaptureRegistrationError(virtualMetadata({ error: UNREGISTERED_VIRTUAL_CAMERA })), UNREGISTERED_VIRTUAL_CAMERA);
 });

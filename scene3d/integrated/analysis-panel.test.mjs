@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bindAnalysisPanel } from './analysis-panel.js';
-import { REGISTERED_GCTV_ONLY } from '../cctv/camera-registration.js';
+import { REGISTERED_GCTV_ONLY, UNREGISTERED_VIRTUAL_CAMERA } from '../cctv/camera-registration.js';
 
 // DOM/control regression tests. Browser rendering, actual PNG decoding and server/DB execution are separate.
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
@@ -523,4 +523,23 @@ test('export preserves input and request IDs without credentials; disposal remov
   f.get('form').dispatch('submit');assert.equal(f.runs.length,1);
   const before=f.get('status').textContent;run.emit({status:'succeeded'});assert.equal(f.get('status').textContent,before);
   t.mock.timers.tick(1000);assert.ok(f.revoked.includes(download.href));
+});
+
+
+test('a loaded camera missing from server registry cannot open, submit or retry photo registration',()=>{
+  const f=fixture(),capture=makeVirtualCapture();
+  capture.metadata.camera.cctv_site_id=null;
+  capture.metadata.camera.registration_reason=UNREGISTERED_VIRTUAL_CAMERA;
+  delete capture.metadata.camera.server_registration;
+  f.ui.setSelection({id:capture.metadata.camera.site_id,position_status:'USER_PLACED_VIRTUAL'});
+  f.load(capture);
+  assert.equal(f.get('open-analysis').disabled,true);
+  assert.equal(f.get('submit').disabled,true);
+  assert.equal(f.get('retry').disabled,true);
+  assert.equal(f.get('availability').textContent,UNREGISTERED_VIRTUAL_CAMERA);
+  f.valid();f.submit();
+  assert.equal(f.runs.length,0,'no photo or analysis request is created');
+  f.load(makeVirtualCapture());f.fill('expected','normal');f.fill('basis','새 서버 등록 확인');f.submit();
+  assert.equal(f.runs.length,1,'fresh confirmed capture can register');
+  f.ui.dispose();
 });

@@ -65,15 +65,16 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
   const disable = value => { for (const button of buttons) button.disabled = value; };
   const library = libraryClient ? bindScenarioLibrary({ root, client: libraryClient, fingerprint,
     getDocument: () => current(), getThumbnail, canUse: () => !loading && !restoring && canUse(), onBusy,
-    restoreDocument(text, item) {
+    restoreDocument(text, item, registration) {
       const saved = restoreText(text);
-      persist(true); onSceneIdentity(item?.scenario_id ?? null, saved);
+      persist(true); onSceneIdentity(item?.scenario_id ?? null, saved, registration);
     },
-    onStored(item, saved) {
+    onStored(item, saved, registration) {
       // 재시도는 과거 저장본일 수 있다. 다른 현재 장면에 그 서버 ID를 붙이지 않는다.
       const sameScene = saved?.scene_fingerprint === fingerprint
         && scenarioSceneContent(saved) === scenarioSceneContent(current());
-      persist(true); onSceneIdentity(sameScene ? item?.scenario_id ?? null : null, sameScene ? saved : null);
+      persist(true); onSceneIdentity(sameScene ? item?.scenario_id ?? null : null, sameScene ? saved : null,
+        sameScene ? registration : null);
     },
     onStatus(message, kind) { report(message, kind === 'error'); if (kind !== 'error') onStatus(message, kind); },
   }) : null;

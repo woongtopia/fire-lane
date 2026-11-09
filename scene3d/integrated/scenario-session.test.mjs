@@ -52,7 +52,7 @@ function fixture(t, { initial = null, storageGetError = false, storageSetError =
   let state = structuredClone(baseState), allowed = true, readError = storageGetError, writeError = storageSetError;
   let rejectRestore = restoreError, hidden = false, timerId = 0, time = 0, inputClicks = 0;
   let confirmation = confirmReset;
-  const timers = new Map(), storage = new Map(), writes = [], restores = [], messages = [], downloads = [], blobs = new Map(), revoked = [], confirmations = [], busy = [], identities = [], identityDocuments = [];
+  const timers = new Map(), storage = new Map(), writes = [], restores = [], messages = [], downloads = [], blobs = new Map(), revoked = [], confirmations = [], busy = [], identities = [], identityDocuments = [], identityRegistrations = [];
   if (initial !== null) storage.set(SCENARIO_STORAGE_KEY, initial);
   Object.defineProperty(doc, 'hidden', { configurable: true, get: () => hidden });
   win.setTimeout = (fn, delay) => { const id = ++timerId; timers.set(id, { fn, at: time + delay }); return id; };
@@ -79,7 +79,7 @@ function fixture(t, { initial = null, storageGetError = false, storageSetError =
     canUse: () => allowed, libraryClient,
     getThumbnail: () => Promise.resolve(new Blob(['synthetic PNG'], { type: 'image/png' })),
     onBusy: value => busy.push(value),
-    onSceneIdentity(value, document) { identities.push(value); identityDocuments.push(document); },
+    onSceneIdentity(value, document, registration) { identities.push(value); identityDocuments.push(document); identityRegistrations.push(registration); },
     getStorage() {
       if (readError) throw new Error('저장소 접근 차단');
       return { getItem: key => storage.get(key) ?? null, setItem(key, value) {
@@ -101,7 +101,7 @@ function fixture(t, { initial = null, storageGetError = false, storageSetError =
     input.dispatchEvent(new win.Event('change', { bubbles: true }));
     await new Promise(resolve => setImmediate(resolve));
   };
-  return { ui, win, doc, input, storage, writes, restores, messages, downloads, blobs, revoked, timers, confirmations, busy, identities, identityDocuments,
+  return { ui, win, doc, input, storage, writes, restores, messages, downloads, blobs, revoked, timers, confirmations, busy, identities, identityDocuments, identityRegistrations,
     click, emit, advance, chooseFile,
     textFile: (text, size = new TextEncoder().encode(text).length) => ({ size, text: async () => text }),
     get state() { return structuredClone(state); }, setState(value) { state = structuredClone(value); },
@@ -213,6 +213,49 @@ test('서버 보관함의 선택 항목도 기존 JSON 검사·장면 복원·�
   assert.equal(f.ui.isBusy(), false);
   assert.deepEqual(f.identities, ['server-scene']);
   assert.deepEqual(f.identityDocuments, [loaded]);
+});
+
+test('서버 조회의 등록 근거는 현재 세션에만 전달하고 저장 파일이나 자동 복원에 넣지 않는다', async t => {
+  const loaded = JSON.parse(encoded());
+  const proof = { scenario_id: 'scenario-load', api_base: 'https://firelane.example/api/v1',
+    camera_ids: [loaded.virtual_cameras[0].id] };
+  const f = fixture(t, { libraryClient: {
+    async list() { return { items: [{ scenario_id: proof.scenario_id, name: '시나리오',
+      scene_fingerprint: FINGERPRINT }], next_cursor: null }; },
+    async thumbnail() { return new Blob(['preview'], { type: 'image/png' }); },
+    async document() { return loaded; },
+    cameraRegistration(value) { assert.equal(value, loaded); return structuredClone(proof); },
+  } });
+  f.click('scenario-load'); await new Promise(resolve => setImmediate(resolve));
+  f.doc.querySelector('#scenario-library-dialog article button').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(f.identityRegistrations, [proof]);
+  assert.deepEqual(f.identityDocuments, [loaded]);
+  const autoSaved = f.storage.get(SCENARIO_STORAGE_KEY);
+  assert.doesNotMatch(autoSaved, /camera_ids|api_base|scenario-load/);
+  f.click('scenario-export');
+  assert.doesNotMatch(await f.blobs.get(f.downloads.at(-1).href).text(), /camera_ids|api_base|scenario-load/);
+  const restored = fixture(t, { initial: autoSaved });
+  assert.equal(restored.restores.length, 1); assert.deepEqual(restored.identityRegistrations, []);
+  await f.chooseFile(f.textFile(encoded()));
+  assert.equal(f.identities.at(-1), null); assert.equal(f.identityRegistrations.at(-1), undefined);
+});
+
+test('저장된 장면과 다르면 카메라 등록 근거도 현재 장면으로 전달하지 않는다', async t => {
+  for (const edited of [false, true]) {
+    let finish;
+    const result = new Promise(resolve => { finish = resolve; });
+    const saved = { scenario_id: 'scenario-save', name: '시나리오' };
+    const proof = { scenario_id: saved.scenario_id, api_base: 'https://firelane.example/api/v1',
+      camera_ids: [makeState().virtual_cameras[0].id] };
+    const f = fixture(t, { libraryClient: { create: () => result,
+      cameraRegistration(value) { assert.equal(value, saved); return structuredClone(proof); } } });
+    f.click('scenario-save'); await new Promise(resolve => setImmediate(resolve));
+    if (edited) { const state = f.state; state.placements = []; f.setState(state); }
+    finish(saved); await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(f.identityRegistrations, [edited ? null : proof]);
+    assert.equal(f.identities[0], edited ? null : saved.scenario_id);
+  }
 });
 
 test('과거 저장본의 재시도 성공은 그 뒤에 편집한 장면의 서버 ID로 쓰지 않는다', async t => {
