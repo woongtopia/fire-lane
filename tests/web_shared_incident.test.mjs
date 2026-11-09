@@ -159,6 +159,17 @@ function simulationQuestion(t){
   t.after(()=>{ui.close();dom.window.close();});
   return {doc,ui,questionRow,snapshot,capture,item,result,calls,writes,store,emit:()=>{for(const listener of listeners)listener();}};
 }
+test("서버가 통행폭 감소를 확인한 재검토 회차의 초록 AI 값은 재사용 사진에서도 그대로 표시한다",async t=>{
+  const {ui,doc,questionRow,capture,item,calls,writes}=simulationQuestion(t);
+  Object.assign(questionRow,{review_request_id:capture.capture_request_id,review_photo_id:item.photo_id,
+    review_photo_version:4,review_analysis_result_id:item.analysis_result_id,review_ai_color:"green",review_free_width_m:3.5});
+  Object.assign(item,{analysis_status:"reused",analysis_photo_id:"source-photo"});
+  await ui.open(questionRow);
+  assert.match(doc.querySelector("[data-new-value]").textContent,/통행 가능 · 차감 후 통행폭 3\.50 m/);
+  assert.equal(doc.querySelector("fieldset").disabled,false);
+  assert.ok(!calls.includes("/analysis-jobs/job-d"));
+  assert.deepEqual(writes,[]);
+});
 test("재검토 C 다음 D가 있으면 D의 사진·방향별 새 통행값을 표시하고 D의 결과 ID로 재판단한다",async t=>{
   const {ui,doc,questionRow,calls,writes}=simulationQuestion(t);
   await ui.open(questionRow);

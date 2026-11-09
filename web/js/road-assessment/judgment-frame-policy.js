@@ -15,8 +15,12 @@ export function judgmentCaptureFrame(entry, scope) {
         item.photo_id, item.client_run_id, result.config_id, result.vehicle_profile_id,
         item.analysis_result_id, item.job_id].every(hasId)) return null;
   const sourcePhotoId = item.analysis_status === "reused" ? item.analysis_photo_id : item.photo_id;
+  const sourceVersion = sourcePhotoId === item.photo_id ? photo.version : entry.analysisSourceVersion;
   const capturedAt = Date.parse(item.captured_at);
   if (!hasId(sourcePhotoId) || analysis.photo_id !== sourcePhotoId
+      || (item.analysis_photo_id != null && item.analysis_photo_id !== sourcePhotoId)
+      || !validIndex(sourceVersion) || (analysis.version ?? 1) !== sourceVersion
+      || (photo.version > 1 && entry.reportedRevision !== true)
       || (item.analysis_status === "reused" ? sourcePhotoId === item.photo_id
         : analysis.client_run_id !== item.client_run_id)
       || item.job_id !== analysis.job_id || result.analysis_result_id !== item.analysis_result_id
@@ -42,12 +46,18 @@ export function judgmentCaptureFrame(entry, scope) {
     vehicleWidth: scope.vehicleWidth, configId: result.config_id, cameraId: item.camera_id,
     directionId: item.direction_id, roadId: item.road_segment_id, runId: item.client_run_id,
     photoId: item.photo_id, photoVersion: photo.version, capturedAt, sha256: photo.sha256,
-    sourcePhotoId, resultId: result.analysis_result_id, reused, freeWidth: result.free_width_m, color: result.color,
+    sourcePhotoId, sourceVersion, resultId: result.analysis_result_id, reused, freeWidth: result.free_width_m, color: result.color,
   };
 }
 
 const targetFields = ["dataset", "scenarioId", "vehicleProfileId", "vehicleWidth", "configId",
   "roadId", "cameraId", "directionId"];
+
+export function sameJudgmentTarget(reference, frame) {
+  return frame.incidentId === reference.incidentId
+    && (hasId(reference.incidentId) || frame.contextId === reference.contextId)
+    && targetFields.every(key => frame[key] === reference[key]);
+}
 
 function compareFrames(reference, frame, comparison) {
   const sameImage = reference.sha256 === frame.sha256;
@@ -56,7 +66,7 @@ function compareFrames(reference, frame, comparison) {
   if (sameImage || sameSource) {
     if (comparison === "changed" || frame.color !== reference.color || frame.freeWidth !== reference.freeWidth)
       return "conflict";
-    return "unchanged";
+    return sameImage || comparison === "unchanged" ? "unchanged" : "unavailable";
   }
   return ["changed", "unchanged"].includes(comparison) ? comparison : "unavailable";
 }
@@ -69,9 +79,7 @@ export function advanceJudgmentFrames(state, frame, roundIndex = frame?.roundInd
     candidate: null, needsReview: false} : null;
   const {baseline, candidate, lastFrame, lastRound} = state;
   if (state.needsReview || roundIndex <= lastRound) return state;
-  if (frame && (frame.incidentId !== baseline.incidentId
-      || (!hasId(baseline.incidentId) && frame.contextId !== baseline.contextId)
-      || targetFields.some(key => frame[key] !== baseline[key]))) return state;
+  if (frame && !sameJudgmentTarget(baseline, frame)) return state;
 
   const next = {...state, lastRound: roundIndex, candidate: null};
   if (!frame || frame.requestId === lastFrame.requestId || frame.runId === lastFrame.runId
@@ -82,11 +90,11 @@ export function advanceJudgmentFrames(state, frame, roundIndex = frame?.roundInd
   if (fromBaseline === "unchanged" || fromBaseline === "conflict") return next;
 
   // B가 A와 달랐어도 다음 촬영 C가 B와 또 달라졌으면 같은 변화가 이어졌다고 할 수 없다.
-  // 폭·색상은 C의 통행 판정에만 쓰고, 이미지 비교는 호출자가 지정한 정확한 사진 쌍의 결과를 받는다.
+  // 이미지 비교로 변화의 지속을 확인한 뒤 관제자가 확인한 A의 차감 후 폭과 C의 폭을 비교한다.
   if (candidate && frame.contextId === candidate.contextId && roundIndex === candidate.roundIndex + 1) {
     const fromCandidate = compareFrames(candidate, frame, comparisons.candidate);
     if (fromCandidate === "unchanged") {
-      next.needsReview = ["red", "yellow"].includes(frame.color);
+      next.needsReview = frame.freeWidth < baseline.freeWidth;
       if (!next.needsReview) next.candidate = frame;
       return next;
     }

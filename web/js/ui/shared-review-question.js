@@ -33,7 +33,7 @@ async function latestAnalysis(evidence,row,read){
   if(!capture)return {label:reviewTrafficText(row.review_analysis_result_id,row.review_ai_color,row.review_free_width_m)};
   if(!["succeeded","reused"].includes(item.analysis_status) || !item.analysis_result_id || !item.job_id)
     throw new Error("최신 회차의 방향별 분석이 아직 확인되지 않았습니다. 완료 뒤 다시 확인하세요.");
-  if(anchor && item.analysis_result_id===row.review_analysis_result_id && ["red","yellow"].includes(row.review_ai_color)){
+  if(anchor && item.analysis_result_id===row.review_analysis_result_id && Number.isFinite(row.review_free_width_m)){
     return {label:reviewTrafficText(row.review_analysis_result_id,row.review_ai_color,row.review_free_width_m)};
   }
   const sourceId=item.analysis_status==="reused" ? item.analysis_photo_id : item.photo_id;

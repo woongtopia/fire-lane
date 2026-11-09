@@ -218,7 +218,7 @@ def recheck(tx, request, incident_id, judgment_id, values):
     result = _recheck(tx, request, _definition(tx, incident_id), row,
                       values["candidate_request_id"], values["current_request_id"])
     if result is None:
-        raise ApiError("invalid_input", "같은 변화가 연속된 두 회차에서 확인되지 않았습니다.")
+        raise ApiError("invalid_input", "연속된 두 회차의 사진 변화와 기존 판단 근거보다 좁아진 통행 폭을 확인할 수 없습니다.")
     return result
 
 

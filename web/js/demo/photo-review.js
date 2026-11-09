@@ -191,7 +191,7 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
         const applied=record && record.photoUrl!==photo?.url
           ? `앞선 근거 사진의 ${record.decision==="passable" ? "통행 가능" : "통행 불가"} 판단이 이 신고에 적용 중입니다. ` : "";
         return {...original,...shared,enabled:Boolean(bound && shared.enabled),
-          vehicleLabel:vehicle?.label,message:reassess ? `변화가 이어지고 통행 불가·애매가 확인되어 다시 판단해야 합니다. ${message}` : applied+message};
+          vehicleLabel:vehicle?.label,message:reassess ? `새 사진의 통행폭이 이전 판단 때보다 좁아졌습니다. 다시 판단해 주세요. ${message}` : applied+message};
       }
       const previous = records.find(item=>item.roadId === roadId && item.vehicleKey === reviewVehicleKey(vehicle));
       const message = (!incident?.inIncident && store.error) || (!reviewVehicleKey(vehicle) ? "차량과 전폭을 먼저 확인하세요."
@@ -216,7 +216,8 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
         if(!bound || typeof reason!=="string")return {ok:false,error:"사진·도로·차량 근거와 사유를 확인하세요."};
         reason=reason.trim() || DEFAULT_MANUAL_REASON;
         const current=photos.get(photo.url);
-        if(current?.captureRequestId!==photo.captureRequestId || current?.photoId!==photo.photoId || current?.version!==photo.version)
+        if(current?.captureRequestId!==photo.captureRequestId || current?.photoId!==photo.photoId || current?.version!==photo.version
+          || current?.captureItem?.analysis_result_id!==photo.captureItem?.analysis_result_id)
           return {ok:false,error:"현재 등록된 사진을 다시 확인해 주세요."};
         if(incident.usesServer)return incident.save(current,road.roadId,vehicle,bound.vehicleKey,decision,reason,
           ()=>reviewVehicleKey(vehicle)===bound.vehicleKey && photos.get(photo.url)?.version===current.version

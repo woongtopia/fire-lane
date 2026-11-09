@@ -38,7 +38,7 @@ function fixture(read=async path=>path.startsWith("/photos/") ? photo() : analys
     apply:(value=round(),options={})=>results.apply(value,{contextId:"context-1",signal:new AbortController().signal,...options})};
 }
 
-test("실제 촬영 수신 경로에서 첫 변화는 유지하고 같은 변화가 지속된 두 번째 빨강에서만 수동 판단을 푼다",async()=>{
+test("실제 촬영 수신 경로에서 같은 변화가 지속되고 관제자가 본 분석보다 폭이 좁아지면 초록에서도 다시 묻는다",async()=>{
   const frames=createIncidentFrameReview(), comparisons=[];
   const context={contextId:"context-1",config:{...config,scenarioId:"scenario-1"}};
   frames.setIncident("incident-1");frames.setCaptureContext(context);
@@ -54,24 +54,27 @@ test("실제 촬영 수신 경로에서 첫 변화는 유지하고 같은 변화
       return {photo_id:identifier,version:2,reference_photo_id:reference,reference_version:2,
         comparison:reference==="photo-1" ? "changed" : "unchanged"};
     }
-    if(kind==="photos")return photo({photo_id:identifier,captured_at:`2026-11-06T01:00:0${number}Z`,
+    if(kind==="photos")return photo({photo_id:identifier,captured_at:`2026-11-06T01:00:0${number}Z`,updated_at:`2026-11-06T01:00:0${number}Z`,
       sha256:String(number).repeat(64)});
-    const free=number===1 ? 3 : 2;
-    return analysis({job_id:identifier,photo_id:`photo-${number}`,client_run_id:`run-${number}`,
+    const free=number===1 ? 4 : 3.5;
+    return analysis({job_id:identifier,version:2,photo_id:`photo-${number}`,client_run_id:`run-${number}`,
       result:{...analysis().result,analysis_result_id:`result-${number}`,status:"succeeded",
         vehicle_width_state:"confirmed",vehicle_width_m:2.5,passage_deduction_m:0.3,passage_deduction_state:"applied",
-        raw_free_width_m:free+0.3,free_width_m:free,color:number===1 ? "green" : "red"}});
+        raw_free_width_m:free+0.3,free_width_m:free,color:"green"}});
   },{onJudgmentRound:frames.observeRound,catalog:{vehicle_profiles:[{id:"vehicle-1",input_width_m:2.5}]}});
   f.results.begin(context);
   async function capture(number){
     const requestId=`capture-${number}`;
     f.results.beginRound(requestId);
-    await f.apply(round({capture_request_id:requestId,items:[item({photo_id:`photo-${number}`,job_id:`job-${number}`,
+    await f.apply(round({incident_id:"incident-1",capture_request_id:requestId,updated_at:`2026-11-06T01:00:0${number}Z`,items:[item({photo_id:`photo-${number}`,job_id:`job-${number}`,
       captured_at:`2026-11-06T01:00:0${number}Z`,client_run_id:`run-${number}`,analysis_result_id:`result-${number}`})]}));
   }
   await capture(1);
-  const saved=frames.save({photo:f.photoPackets.at(-1).photos[0],roadId:"road-1",vehicleKey:"selected",
-    decision:"passable",reason:"관제자 확인"});
+  const judgment={photo:f.photoPackets.at(-1).photos[0],roadId:"road-1",vehicleKey:"selected",
+    decision:"passable",reason:"관제자 확인"};
+  const saved=frames.save(judgment);
+  frames.save({...judgment,vehicleKey:"stale",basedOnResultId:"another-result"});
+  frames.save({...judgment,vehicleKey:"missing",basedOnResultId:null});
   assert.ok(saved.ok);
   await capture(2);await capture(2); // 같은 회차 재조회
   assert.equal(frames.get("road-1","selected")?.id,saved.record.id);
@@ -80,6 +83,7 @@ test("실제 촬영 수신 경로에서 첫 변화는 유지하고 같은 변화
   assert.deepEqual(comparisons,[["photo-1","photo-2"],["photo-2","photo-3"]]);
   assert.equal(frames.get("road-1","selected"),null);
   assert.equal(frames.inspect("road-1","selected")?.status,"needs_review");
+  for(const key of ["stale","missing"])assert.equal(frames.get("road-1",key)?.status,"active");
   frames.setIncident("incident-2");
   assert.equal(frames.inspect("road-1","selected"),null);
 });

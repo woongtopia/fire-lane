@@ -121,7 +121,8 @@ export function createCaptureResults({photos,roadWidths,request,catalog,onItems=
       const item=entry.item;
       if(!item.photo_id){entry.checking=false;return;}
       try {
-        const photo=capturePhoto(await readPhoto(item.photo_id),item,round);check();
+        const record=await readPhoto(item.photo_id),photo=capturePhoto(record,item,round);check();
+        entry.reportedRevision=photo.version===1 || Date.parse(record.updated_at)<=Date.parse(round.updated_at);
         if(entry.photo?.version!==photo.version){entry.verified=false;entry.analysis=null;}
         entry.photo=photo;
       } catch(error){
@@ -142,6 +143,7 @@ export function createCaptureResults({photos,roadWidths,request,catalog,onItems=
         if(!captureAnalysisMatches(analysis,source,item,round))
           throw new Error("이번 사진과 실제 분석 원본의 연결을 확인할 수 없습니다.");
         entry.analysis=analysis;
+        entry.analysisSourceVersion=source.version;
         // 이전 회차의 history_only 재사용은 서버가 원본 방향과 두 사진을 대조한다.
         // 판단 입력용 사진·ID는 보존하고, 확인 전에는 이 값으로 도로색·경로를 변경하지 않는다.
         entry.needsReuseProof=item.analysis_status==="reused" && analysis.result.publication_status==="history_only";
@@ -160,7 +162,7 @@ export function createCaptureResults({photos,roadWidths,request,catalog,onItems=
     if(!["pending","running"].includes(round.status)){
       // 중간 폴링과 중복 응답은 별도 프레임이 아니다. 종료된 촬영 회차만 넘긴다.
       const completedEntries=["completed","partial"].includes(round.status) ? entries : [];
-      await onJudgmentRound?.({contextId,requestId,roundIndex,signal,entries:completedEntries,dataset:"simulation",
+      await onJudgmentRound?.({contextId,incidentId:round.incident_id ?? null,requestId,roundIndex,signal,entries:completedEntries,dataset:"simulation",
         vehicleProfileId:round.vehicle_profile_id,configId:round.config_id,scenarioId:round.scenario_id,
         compareFrames:async(reference,current)=>{
           const query=new URLSearchParams({reference_photo_id:reference.photoId,

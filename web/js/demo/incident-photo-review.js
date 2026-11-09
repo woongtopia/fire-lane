@@ -104,7 +104,7 @@ export function createIncidentPhotoReview({frames,api,photoStore,notify,dispatch
       if(dispatch){
         const row=serverRow(roadId,vehicle),canCancel=row && row.status!=="revoked";
         const message=photo.captureNeedsReuseProof ? "새 통행값 미확인 · 공용 서버가 원본 방향과 사진 재사용 근거를 확인한 뒤 판단을 저장합니다."
-          : row?.status==="needs_review" ? "사진 변화가 이어져 다시 판단해야 합니다."
+          : row?.status==="needs_review" ? "새 사진을 확인하고 이 차량의 통행 여부를 다시 판단해 주세요."
           : record ? "이 판단이 공용 신고 경로에 적용 중입니다." : "선택하면 이 신고를 연 다른 화면에도 반영됩니다.";
         return {shared:true,authoritative:true,enabled:Boolean(entry.result) && !t.readOnly && !entry.result.writeError,
           revocable:Boolean(canCancel),cancelId:canCancel ? row.judgment_id : null,
@@ -152,7 +152,8 @@ export function createIncidentPhotoReview({frames,api,photoStore,notify,dispatch
           observedAt:attempts.get(key).observedAt,expiresAt:null});
         if(writes.get(key)!==revision || !isCurrent())return {ok:false,error:"공용 서버에 이력을 기록했습니다. 현재 판단 대상이 바뀌어 경로 적용을 보류했습니다."};
         attempts.delete(key);reads.delete(keyOf(t));
-        const result=frames.save({photo,roadId,vehicleKey,decision,reason,recordId:row.judgment_id});
+        const result=frames.save({photo,roadId,vehicleKey,decision,reason,recordId:row.judgment_id,
+          basedOnResultId:row.based_on_analysis_result_id ?? null});
         if(!result.ok)return {ok:false,error:"공용 서버에는 기록했으나 신고·탭의 경로에는 적용하지 못했습니다."};
         savedTargets.set(row.judgment_id,{target:t,vehicleKey,version:publishedVersion(t)});
         return {...result,message:"공용 서버 이력 저장 · 이번 신고·탭의 경로에 적용"};

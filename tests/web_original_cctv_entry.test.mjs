@@ -111,12 +111,13 @@ test("기본 GIS에서 공용 링크를 열면 저장된 출발지·도착지·�
     if(path===`/incidents/${id}`)return snapshot;
     throw Error(`예상하지 않은 요청 ${path}`);
   };
-  let od,review;
+  let od,review,incidentStore;
   const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
   t.after(()=>{events.get("remove")?.();dom.window.close();});
   await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
     ...ui.globals,S,document:dom.window.document,window:dom.window,CONFIG:{markers:[]},AbortSignal,getCctvIconUrl:()=>"",
     cctvPhotoAccess:{readWidths,connection:async()=>({mode:"shared",dataset:"real",serverSession:true})},
+    createSharedIncident:options=>(incidentStore=createSharedIncident(options)),
     roadWidths:{get:()=>({connection:"online"}),subscribe:()=>()=>{},start(){},stop(){}},stopRoadWidthsOnPageHide(){},
     registeredVehicleId:v=>v?.id===vehicle.id ? v.id : null,
     setServerVehicleProfiles:profiles=>assert.equal(profiles[0].id,vehicle.id),
@@ -135,6 +136,15 @@ test("기본 GIS에서 공용 링크를 열면 저장된 출발지·도착지·�
   assert.equal(capture.calls.options[0].getIncidentId(),id);assert.equal(capture.calls.options[0].isIncidentObserver(),true);
   assert.equal(od.routeOptions().reviewedRoad.judgmentId,"confirmed");
   assert.equal(dom.window.document.querySelector("#shared-incident [data-copy]").hidden,false);
+  // 링크로 복원한 안내는 서버의 재검토 상태를 따르고, 색·폭 표시는 근거가 있는 경우에만 한다.
+  const judgment=snapshot.judgments[0];
+  Object.assign(judgment,{version:2,status:"needs_review",review_reason:"persistent_frame_change",
+    review_analysis_result_id:"result-c",review_ai_color:"green",review_free_width_m:3.5});
+  await incidentStore.refresh();
+  assert.equal(od.routeOptions().previousReviewedRoad.judgmentId,judgment.judgment_id);
+  Object.assign(judgment,{version:3,review_analysis_result_id:null,review_ai_color:null,review_free_width_m:null});
+  await incidentStore.refresh();
+  assert.equal(od.routeOptions().previousReviewedRoad.judgmentId,judgment.judgment_id,"측정값이 없는 옛 이력도 재판단을 기다린다");
 });
 
 test("#401 기본 진입점의 simulation 사진 설명은 도면 비교·분석 대기·현재 AI의 출처와 판정을 함께 갱신한다",async t=>{
