@@ -1,12 +1,14 @@
 /* 도로의 노출된 양측 경계에 놓는 가상 벽. 원본 면·폭·배치 허용 구역은 수정하지 않는다. */
 import { groundToWorldXYZ } from "../view/ground-frame.js";
+import { createRoadviewMaterials, ROADSIDE_BRICK_SURFACE } from "./roadview-materials.js";
 
 export const ROAD_SIDE_WALL_SPEC = Object.freeze({
-  revision: "roadside-walls-v2",
+  revision: "roadside-walls-v3",
   road_width_lt_m: 6,
   road_width_basis: "GIS_DERIVED_MIN_WIDTH",
   height_m: 10,
-  color: "#8b5a2b",
+  color: ROADSIDE_BRICK_SURFACE.color,
+  surface: ROADSIDE_BRICK_SURFACE,
   thickness_m: 0,
   geometry: "DOUBLE_SIDED_VERTICAL_SURFACE",
   basis: "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED",
@@ -16,7 +18,7 @@ export const ROAD_SIDE_WALL_SPEC = Object.freeze({
 export function createRoadsideWalls(THREE, group) {
   const boundaries = group.userData?.roadBoundarySegments ?? [];
   if (!Array.isArray(boundaries)) throw new Error("도로 옆 벽의 경계 목록이 올바르지 않습니다.");
-  const positions = [];
+  const positions = [], uvs = [];
   for (const boundary of boundaries) {
     if (!Array.isArray(boundary?.segments)) throw new Error("도로 옆 벽의 경계 구간이 올바르지 않습니다.");
     // 전체 도로면으로 교차로를 먼저 열어 둔 뒤 벽만 거른다. 정확히 6m와 폭 미확정은 제외한다.
@@ -34,18 +36,26 @@ export function createRoadsideWalls(THREE, group) {
       const a1 = groundToWorldXYZ(a, ROAD_SIDE_WALL_SPEC.height_m);
       const b1 = groundToWorldXYZ(b, ROAD_SIDE_WALL_SPEC.height_m);
       positions.push(...a0, ...b0, ...b1, ...a0, ...b1, ...a1);
+      // UV도 미터 단위다. 구간 길이·회전에 관계없이 같은 크기의 벽돌을 사용한다.
+      // 접선에 투영한 시작값은 같은 직선의 잘린 경계에서도 무늬를 이어 준다.
+      const dx = b[0] - a[0], dy = b[1] - a[1], length = Math.hypot(dx, dy);
+      const u0 = a[0] * (dx / length) + a[1] * (dy / length), u1 = u0 + length;
+      const height = ROAD_SIDE_WALL_SPEC.height_m;
+      uvs.push(u0, 0, u1, 0, u1, height, u0, 0, u1, height, u0, height);
     }
   }
   // 한 geometry/material로 묶어 도로 조각 수만큼 draw call을 추가하지 않는다.
-  const vertices = new Float32Array(positions);
-  if (!vertices.every(Number.isFinite)) throw new Error("도로 옆 벽의 좌표가 렌더 범위를 넘었습니다.");
-  let geometry = null, material = null, mesh = null, disposed = false;
+  const vertices = new Float32Array(positions), textureCoordinates = new Float32Array(uvs);
+  if (!vertices.every(Number.isFinite) || !textureCoordinates.every(Number.isFinite)) {
+    throw new Error("도로 옆 벽의 좌표가 렌더 범위를 넘었습니다.");
+  }
+  let geometry = null, materials = null, mesh = null, disposed = false;
   function dispose() {
     if (disposed) return;
     disposed = true;
     const errors = [];
     for (const cleanup of [() => { if (mesh) group.remove(mesh); },
-      () => geometry?.dispose(), () => material?.dispose()]) {
+      () => geometry?.dispose(), () => materials?.dispose()]) {
       try { cleanup(); } catch (error) { errors.push(error); }
     }
     if (errors.length) throw new AggregateError(errors, "도로 옆 벽 자원 정리에 실패했습니다.");
@@ -54,12 +64,13 @@ export function createRoadsideWalls(THREE, group) {
     if (vertices.length) {
       geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
+      geometry.setAttribute("uv", new THREE.BufferAttribute(textureCoordinates, 2));
       geometry.computeVertexNormals();
       geometry.computeBoundingSphere();
-      material = new THREE.MeshStandardMaterial({ color: ROAD_SIDE_WALL_SPEC.color,
-        roughness: 1, metalness: 0, side: THREE.DoubleSide });
+      materials = createRoadviewMaterials(THREE);
+      const material = materials.get("roadsideBrick");
       mesh = new THREE.Mesh(geometry, material);
-      mesh.name = "도로 양옆 가상 갈색 벽 · 높이 10m";
+      mesh.name = "도로 양옆 가상 회백색 벽돌 벽 · 높이 10m";
       mesh.userData = { role: "gis_roadside_wall", fixed: true, editable: false,
         ...ROAD_SIDE_WALL_SPEC, segment_count: vertices.length / 18 };
       mesh.castShadow = true;

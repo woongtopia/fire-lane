@@ -2,6 +2,12 @@
    No photographs, window patterns, signage, or survey dimensions are embedded.
    Callers own geometry, metre UVs, normals, and shadow settings. */
 
+export const ROADSIDE_BRICK_SURFACE = Object.freeze({
+  revision: "off-white-brick-v1", color: "#cdceca",
+  tile_m: Object.freeze([0.96, 0.28]), brick_pitch_m: Object.freeze([0.24, 0.07]),
+  mortar_width_m: 0.01, bump_scale_m: 0.003, roughness: 0.97,
+});
+
 const PALETTES = Object.freeze({
   white: { rgb: [220, 221, 214], pattern: "plaster", period: [1, 1], roughness: 0.94 },
   concrete: { rgb: [168, 166, 157], pattern: "concrete", period: [1, 1], roughness: 0.97 },
@@ -13,6 +19,13 @@ const PALETTES = Object.freeze({
   yellow: { color: 0xd8af2f, roughness: 0.76, metalness: 0.04 },
   redBrick: { rgb: [133, 79, 65], mortar: [131, 126, 113], pattern: "brick", period: [0.5, 0.16], roughness: 0.96, bump: 0.004 },
   paleBrick: { rgb: [214, 215, 203], mortar: [161, 165, 156], pattern: "brick", period: [0.6, 0.16], roughness: 0.94, bump: 0.003 },
+  roadsideBrick: {
+    rgb: [0, 1, 2].map((channel) => Number.parseInt(ROADSIDE_BRICK_SURFACE.color.slice(1 + channel * 2, 3 + channel * 2), 16)),
+    mortar: [155, 154, 149], pattern: "brick", period: ROADSIDE_BRICK_SURFACE.tile_m,
+    grid: ROADSIDE_BRICK_SURFACE.tile_m.map((span, axis) => span / ROADSIDE_BRICK_SURFACE.brick_pitch_m[axis]),
+    joints: ROADSIDE_BRICK_SURFACE.brick_pitch_m.map((pitch) => ROADSIDE_BRICK_SURFACE.mortar_width_m / pitch),
+    textureSize: [256, 64], roughness: ROADSIDE_BRICK_SURFACE.roughness, bump: ROADSIDE_BRICK_SURFACE.bump_scale_m,
+  },
   metal: { rgb: [161, 170, 166], pattern: "grooves", period: [0.4, 0.12], roughness: 0.69, metalness: 0.18, bump: 0.002 },
   darkBase: { rgb: [66, 70, 69], mortar: [98, 98, 89], pattern: "brick", period: [0.5, 0.16], roughness: 0.98, bump: 0.004 },
   asphalt: { rgb: [84, 88, 87], pattern: "asphalt", period: [4, 4], roughness: 0.98, bump: 0.012 },
@@ -37,10 +50,12 @@ function sampleSurface(x, y, width, height, palette) {
   let variation = grain * 5, heightValue = 128;
   let base = palette.rgb;
   if (palette.pattern === "brick" || palette.pattern === "stone") {
-    const row = Math.floor(v * 2);
-    const along = u * 2 + row * 0.5;
-    const joint = along % 1 < 0.035 || (v * 2) % 1 < 0.07;
-    const block = noise(Math.floor(along) % 2, row, 53) - 0.5;
+    const [columns, rows] = palette.grid ?? [2, 2];
+    const [verticalJoint, horizontalJoint] = palette.joints ?? [0.035, 0.07];
+    const row = Math.floor(v * rows);
+    const along = u * columns + row * 0.5;
+    const joint = along % 1 < verticalJoint || (v * rows) % 1 < horizontalJoint;
+    const block = noise(Math.floor(along) % columns, row, 53) - 0.5;
     base = joint ? palette.mortar : palette.rgb;
     variation = grain * 7 + block * (palette.pattern === "stone" ? 17 : 12);
     heightValue = joint ? 67 : 157 + grain * (palette.pattern === "stone" ? 45 : 12);
@@ -86,7 +101,8 @@ function makePixels(width, height, palette) {
  *
  * UVs are metres. Tile periods are visual scales, not measured construction:
  * white/concrete 1×1 m, redBrick/darkBase 0.50×0.16 m,
- * paleBrick 0.60×0.16 m, stone 1.20×0.60 m, metal 0.40×0.12 m,
+ * paleBrick 0.60×0.16 m, roadsideBrick 0.96×0.28 m (4×4 running bond),
+ * stone 1.20×0.60 m, metal 0.40×0.12 m,
  * asphalt 4×4 m. Glass, frames, accent paint and fences are untextured.
  */
 export function createRoadviewMaterials(THREE) {
@@ -126,7 +142,8 @@ export function createRoadviewMaterials(THREE) {
         transparent: false, opacity: 1,
       };
       if (palette.pattern) {
-        const width = 128, height = palette.period[0] === palette.period[1] ? 128 : 64;
+        const width = palette.textureSize?.[0] ?? 128;
+        const height = palette.textureSize?.[1] ?? (palette.period[0] === palette.period[1] ? 128 : 64);
         const pixels = makePixels(width, height, palette);
         options.map = textureOf(pixels.color, width, height, true);
         if (pixels.bump) {

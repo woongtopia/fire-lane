@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
-import { createRoadviewMaterials } from "./roadview-materials.js";
+import { createRoadviewMaterials, ROADSIDE_BRICK_SURFACE } from "./roadview-materials.js";
 
 const NAMES = ["white", "concrete", "glass", "greenGlass", "darkFrame", "whiteFrame",
-  "orange", "yellow", "redBrick", "paleBrick", "metal", "darkBase", "asphalt", "stone",
+  "orange", "yellow", "redBrick", "paleBrick", "roadsideBrick", "metal", "darkBase", "asphalt", "stone",
   "fenceWhite", "fenceGreen", "roofConcrete", "roofBlue", "roofTile"];
 
 // Node-only resource doubles: pixels, cache boundaries, and disposal are tested
@@ -141,6 +142,60 @@ test("all named palettes produce finite opaque materials and bounded determinist
   second.dispose();
   assert.ok(THREE.resources.every((resource) => resource.disposals === 1));
   assert.throws(() => materials.get("glass"), /정리된/);
+});
+
+test("roadside brick keeps four staggered courses at the declared metre scale with grey recessed joints", () => {
+  const THREE = recordingThree(), owner = createRoadviewMaterials(THREE);
+  const material = owner.get("roadsideBrick"), spec = ROADSIDE_BRICK_SURFACE;
+  assert.equal(spec.revision, "off-white-brick-v1");
+  assert.equal(spec.color, "#cdceca");
+  assert.deepEqual(spec.tile_m, [0.96, 0.28]);
+  assert.deepEqual(spec.brick_pitch_m, [0.24, 0.07]);
+  assert.ok(Object.isFrozen(spec) && Object.isFrozen(spec.tile_m) && Object.isFrozen(spec.brick_pitch_m));
+  assert.throws(() => { spec.tile_m[0] = 9; }, TypeError);
+  assert.equal(material.roughness, 0.97);
+  assert.equal(material.bumpScale, 0.003);
+  assert.equal(material.metalness, 0);
+  assert.equal(material.map.repeat.x, 1 / spec.tile_m[0]);
+  assert.equal(material.map.repeat.y, 1 / spec.tile_m[1]);
+  const { data, width, height } = material.bumpMap.image;
+  assert.ok(width <= 256 && height <= 128);
+  const joint = (x, y) => data[(y * width + x) * 4] < 100;
+  const starts = (length, check) => Array.from({length}, (_, i) => i)
+    .filter(i => check(i) && (i === 0 || !check(i - 1)));
+  const row0 = starts(width, x => joint(x, height / 8));
+  const row1 = starts(width, x => joint(x, height * 3 / 8));
+  assert.deepEqual(row0, [0, width / 4, width / 2, width * 3 / 4]);
+  assert.deepEqual(row1, row0.map(x => x + width / 8), "adjacent rows shift by half a brick");
+  assert.deepEqual(starts(height, y => joint(width / 16, y)), [0, height / 4, height / 2, height * 3 / 4]);
+  const jointPixels = Array.from({length:width}, (_, x) => joint(x, height / 8)).filter(Boolean).length / 4;
+  assert.ok(Math.abs(jointPixels / width * spec.tile_m[0] - spec.mortar_width_m) <= spec.tile_m[0] / width);
+  const rgb = (x, y) => [...material.map.image.data.slice((y * width + x) * 4, (y * width + x) * 4 + 3)];
+  const brick = rgb(width / 16, height / 8), mortar = rgb(0, height / 8);
+  assert.ok(brick.every(channel => channel >= 190 && channel <= 220), "brick is off-white, not pure white");
+  assert.ok(mortar.every(channel => channel >= 135 && channel <= 170), "mortar is visibly grey");
+  assert.ok(brick.every((channel, i) => channel > mortar[i] + 25));
+  for (let n = 0; n < 100; n++) assert.strictEqual(owner.get("roadsideBrick"), material);
+  assert.equal(THREE.resources.length, 3, "all wall sections share one material and two textures");
+  owner.dispose();
+  owner.dispose();
+  assert.ok(THREE.resources.every(resource => resource.disposals === 1));
+});
+
+test("adding roadside brick preserves existing building brick pixels", () => {
+  const owner = createRoadviewMaterials(recordingThree());
+  const originalColors = {
+    paleBrick: "6a043bf5070aefd6ddd74fd19e6aa2f4ec55bd5d9df91cc70424836fea46ef2d",
+    redBrick: "aeba3e72c6d5adc2152bc514e2a45af42faf9cdb132c421fa2868fe4bd16cad2",
+    roofTile: "e3d083a48a6342a5ecc92fe08687e7e6e10aab0441061d2a946ddcbe4b99a693",
+  };
+  for (const [name, hash] of Object.entries(originalColors)) {
+    const material = owner.get(name);
+    assert.equal(createHash("sha256").update(material.map.image.data).digest("hex"), hash, name);
+    assert.equal(createHash("sha256").update(material.bumpMap.image.data).digest("hex"),
+      "c72f86e0273dc8b46cfb5972f17188d02b53fbff272e88fe35b53bb21f3ce400", name);
+  }
+  owner.dispose();
 });
 
 test("material failure rolls back only new textures, keeps earlier cache valid, and allows retry", () => {
