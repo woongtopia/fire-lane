@@ -103,6 +103,9 @@ def request(server, method="GET", path="/api/v1/photos", *, body=None, headers=N
     ("POST", "/api/v1/capture-requests"), ("GET", "/api/v1/capture-requests/capreq-1"),
     ("PUT", "/api/v1/capture-requests/capreq-1"),
     ("GET", "/api/v1/roads/status?vehicle_profile_id=vehicle-test"), ("GET", "/api/v1/catalog"),
+    ("POST", "/api/v1/roads/DM-synthetic/manual-judgments"),
+    ("GET", "/api/v1/roads/DM-synthetic/manual-judgments?vehicle_profile_id=vehicle-test"),
+    ("POST", "/api/v1/manual-judgments/judgment-1/revocation"),
 ])
 def test_allowed_routes_use_only_server_credentials(bridge, backend, method, path):
     status, headers, body = request(bridge, method, path, headers={
@@ -197,6 +200,8 @@ def test_noncanonical_or_unlisted_targets_are_never_forwarded(bridge, backend, p
     ("PUT", "/api/v1/capture-requests"), ("POST", "/api/v1/capture-requests/capreq-1"),
     ("POST", "/api/v1/analysis-results/analysis-1/segmentation"),
     ("PUT", "/api/v1/analysis-results/analysis-1/measurement"),
+    ("DELETE", "/api/v1/roads/DM-synthetic/manual-judgments"),
+    ("GET", "/api/v1/manual-judgments/judgment-1/revocation"),
 ])
 def test_method_allowlist_is_enforced(bridge, backend, method, path):
     assert request(bridge, method, path)[0] == 405

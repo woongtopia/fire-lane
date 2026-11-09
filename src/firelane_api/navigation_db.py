@@ -131,7 +131,9 @@ def _state(road_segment_id: str, vehicle_profile_id: str, version: int,
         and type(free_width_m) in (int, float) and math.isfinite(free_width_m)
         and result_vehicle_profile_id == vehicle_profile_id
         and photo_road_segment_id == road_segment_id
-        and result_road_status_version == version
+        # 게시 때는 두 번호가 같다. 시나리오 삭제가 도로를 남은 이전 게시 결과로 되돌리면
+        # 도로 번호만 올라가므로 결과 번호가 더 작을 수 있다(DECISIONS §411). 더 큰 것은 어긋남이다.
+        and type(result_road_status_version) is int and result_road_status_version <= version
     ):
         return RoadState(
             road_segment_id=road_segment_id, vehicle_profile_id=vehicle_profile_id, version=version,
