@@ -56,12 +56,13 @@ def minimum_result(request):
 @pytest.fixture
 def workers(monkeypatch):
     data = b"synthetic PNG data: not a real photograph"
-    state = SimpleNamespace(data=data, received=[], calls=[], closed=0, analyze_error=None,
-                            analyze_timeouts=[], result_hook=None, close_error=None)
+    state = SimpleNamespace(data=data, received=[], calls=[], created=0, closed=0, analyze_error=None,
+                            analyze_timeouts=[], result_hook=None, close_error=None, preview_sha=None)
 
     class FakeSegmentationService:
         def __init__(self, model_dir=None):
             state.model_dir = model_dir
+            state.created += 1
 
         def analyze(self, received, *, timeout):
             state.received.append(received)
@@ -69,7 +70,8 @@ def workers(monkeypatch):
             if state.analyze_error:
                 raise state.analyze_error
             return segment_photo.build_preview(
-                {"sha256": hashlib.sha256(received).hexdigest(), "width": 2, "height": 2},
+                {"sha256": state.preview_sha or hashlib.sha256(received).hexdigest(),
+                 "width": 2, "height": 2},
                 [0, 0, 13, 13], 0.01,
             )
 
@@ -89,6 +91,8 @@ def workers(monkeypatch):
     _, _, serve = analysis_runtime._load_pipeline()
     monkeypatch.setattr(serve, "LocalSegmentationService", FakeSegmentationService)
     monkeypatch.setattr(serve, "run_worker", fake_node)
+    # 검사마다 계속 쓰는 서비스 보관함을 비워 다른 검사의 가짜 서비스가 남지 않게 한다.
+    monkeypatch.setattr(analysis_runtime, "_SEGMENTATION_SERVICES", {})
     return state
 
 
@@ -104,7 +108,7 @@ def test_estimate_uses_photo_bytes_gis_width_and_existing_validation(workers):
                                                     minimum_result(request))
     assert result.measurement["schema"] == "firelane.photo-width.v2"
     assert result.preview["schema"] == "firelane.segmentation-preview.v1"
-    assert workers.received == [workers.data] and workers.closed == 1
+    assert workers.received == [workers.data] and workers.closed == 0
     assert workers.analyze_timeouts == [75]
     assert workers.model_dir == model
     assert Path(command[1]).name == "estimate_photo_width.mjs"
@@ -118,7 +122,7 @@ def test_unavailable_width_stays_unavailable_without_a_passability_guess(workers
     result = analysis_runtime.analyze_photo(workers.data, None)
 
     assert result.status == "unavailable" and result.width_m is None
-    assert workers.calls[0][1]["reference_width_m"] is None and workers.closed == 1
+    assert workers.calls[0][1]["reference_width_m"] is None and workers.closed == 0
     # SegFormer finished, so its record stays available to explain the missing width.
     assert result.preview == workers.calls[0][1]["preview"]
     # The width tool's own reason (no ROI line) is kept as the measurement record.
@@ -177,7 +181,8 @@ def test_dacup_worker_exit_separates_a_missing_package_from_an_inference_failure
         analysis_runtime.analyze_photo(workers.data, 6.0, with_obstacles=True)
 
     assert error.value.reason_code == reason
-    assert workers.closed == 1
+    # DaCUP 실패는 SegFormer 작업자의 상태와 무관하므로 다음 사진을 위해 열어 둔다.
+    assert workers.closed == 0
 
 
 def test_segformer_config_never_runs_dacup(workers, monkeypatch):
@@ -188,7 +193,17 @@ def test_segformer_config_never_runs_dacup(workers, monkeypatch):
     assert result.obstacles is None and "obstacles" not in workers.calls[0][1]
 
 
-def test_runtime_failure_is_distinct_from_width_unavailable_and_closes_worker(workers):
+def test_consecutive_photos_reuse_one_open_segmentation_worker(workers):
+    """§409: 회차의 사진마다 Python·torch를 새로 띄우지 않고 같은 작업자를 다시 쓴다."""
+    first = analysis_runtime.analyze_photo(workers.data, 6.0)
+    second = analysis_runtime.analyze_photo(workers.data, 6.0)
+
+    assert first == second and first.status == "estimated"
+    assert workers.received == [workers.data, workers.data]
+    assert workers.created == 1 and workers.closed == 0
+
+
+def test_runtime_failure_is_distinct_from_width_unavailable_and_replaces_worker(workers):
     _, _, serve = analysis_runtime._load_pipeline()
     workers.analyze_error = serve.LocalAnalysisError(503, "private model path")
 
@@ -198,6 +213,10 @@ def test_runtime_failure_is_distinct_from_width_unavailable_and_closes_worker(wo
     assert error.value.reason_code == "dependency_unavailable"
     assert "private model path" not in str(error.value)
     assert workers.calls == [] and workers.closed == 1
+    # 닫혔거나 준비되지 않은 작업자는 버리고, 다음 사진은 새 작업자로 시작한다.
+    workers.analyze_error = None
+    assert analysis_runtime.analyze_photo(workers.data, 6.0).status == "estimated"
+    assert workers.created == 2
 
 
 def test_segmentation_timeout_fails_job_without_width_guess(workers):
@@ -209,16 +228,30 @@ def test_segmentation_timeout_fails_job_without_width_guess(workers):
 
     assert error.value.reason_code == "internal_error"
     assert workers.analyze_timeouts == [75]
+    # 시간 초과한 프로세스는 serve의 작업자가 이미 버렸으므로 서비스는 그대로 다시 쓴다.
+    assert workers.calls == [] and workers.closed == 0
+
+
+def test_segmentation_evidence_for_another_photo_replaces_worker(workers):
+    workers.preview_sha = "b" * 64
+
+    with pytest.raises(analysis_runtime.AnalysisRuntimeError) as error:
+        analysis_runtime.analyze_photo(workers.data, 6.0)
+
+    assert error.value.reason_code == "internal_error"
     assert workers.calls == [] and workers.closed == 1
+    workers.preview_sha = None
+    assert analysis_runtime.analyze_photo(workers.data, 6.0).status == "estimated"
+    assert workers.created == 2
 
 
-def test_invalid_worker_evidence_is_execution_error_and_closes_worker(workers):
+def test_invalid_width_evidence_is_execution_error_and_keeps_segmentation_worker(workers):
     workers.result_hook = lambda result: result["source"].update(sha256="a" * 64)
 
     with pytest.raises(analysis_runtime.AnalysisRuntimeError) as error:
         analysis_runtime.analyze_photo(workers.data, 6.0)
 
-    assert error.value.reason_code == "internal_error" and workers.closed == 1
+    assert error.value.reason_code == "internal_error" and workers.closed == 0
 
 
 def test_invalid_stored_bytes_do_not_start_ai_worker(workers):
@@ -246,29 +279,23 @@ def test_plain_api_image_reports_missing_ai_dependency(tmp_path):
     assert error.value.reason_code == "dependency_unavailable"
 
 
-def test_worker_cleanup_failure_cannot_be_published_as_an_estimate(workers):
+def test_worker_cleanup_does_not_hide_original_analysis_failure(workers, caplog):
     _, _, serve = analysis_runtime._load_pipeline()
+    workers.analyze_error = serve.LocalAnalysisError(503, "private analyze detail")
     workers.close_error = serve.LocalAnalysisError(503, "private cleanup detail")
 
-    with pytest.raises(analysis_runtime.AnalysisRuntimeError) as error:
-        analysis_runtime.analyze_photo(workers.data, 6.0)
+    with caplog.at_level("INFO", logger="firelane_api.audit"):
+        with pytest.raises(analysis_runtime.AnalysisRuntimeError) as error:
+            analysis_runtime.analyze_photo(workers.data, 6.0)
 
     assert error.value.reason_code == "dependency_unavailable"
-    assert "private cleanup detail" not in str(error.value)
+    assert "private" not in str(error.value) and "private" not in caplog.text
     assert workers.closed == 1
-
-
-def test_worker_cleanup_does_not_hide_original_analysis_failure(workers):
-    _, _, serve = analysis_runtime._load_pipeline()
-    workers.analyze_error = serve.LocalAnalysisError(500, "private analyze detail")
-    workers.close_error = serve.LocalAnalysisError(503, "private cleanup detail")
-
-    with pytest.raises(analysis_runtime.AnalysisRuntimeError) as error:
-        analysis_runtime.analyze_photo(workers.data, 6.0)
-
-    assert error.value.reason_code == "internal_error"
-    assert "private" not in str(error.value)
-    assert workers.closed == 1
+    # 정리하지 못한 사실은 감사 사건으로 남기고, 다음 사진은 새 작업자로 시작한다.
+    assert "event=segmentation_worker" in caplog.text and "outcome=cleanup_failed" in caplog.text
+    workers.analyze_error = workers.close_error = None
+    assert analysis_runtime.analyze_photo(workers.data, 6.0).status == "estimated"
+    assert workers.created == 2
 
 
 def test_installed_ai_image_finds_tools_beside_health_check(monkeypatch, tmp_path):

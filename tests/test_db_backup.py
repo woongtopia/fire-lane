@@ -37,13 +37,15 @@ def snapshot_bytes(rows=SNAPSHOT) -> bytes:
 class FakeDocker:
     """docker 명령을 기록하고 정해 둔 결과를 돌려준다."""
 
-    def __init__(self, *, snapshots=None, fail=None, ps_ids=(b"abc123\n",), ready_after=0):
+    def __init__(self, *, snapshots=None, fail=None, ps_ids=(b"abc123\n",), ready_after=0,
+                 image_id="sha256:" + "a" * 64):
         self.calls: list[list[str]] = []
         self.snapshots = list(snapshots or [snapshot_bytes(), snapshot_bytes()])
         self.fail = fail or set()
         self.ps_ids = list(ps_ids)
         self.ready_after = ready_after
         self.removed = False
+        self.image_id = image_id
 
     def __call__(self, args, *, input_bytes=None, stdin=None, timeout=None):
         self.calls.append(list(args))
@@ -56,7 +58,7 @@ class FakeDocker:
         elif sub == "inspect" and "--format" in args:
             out = b"true\n"
         elif sub == "inspect":
-            out = json.dumps([{"Image": "sha256:" + "a" * 64,
+            out = json.dumps([{"Image": self.image_id,
                                "Config": {"Image": "postgres:18.6-bookworm"}}]).encode()
         elif sub == "exec" and "psql" in args and "--tuples-only" in args:
             out = self.snapshots.pop(0)
@@ -203,6 +205,166 @@ def test_restore_check_reports_mismatch_by_name_only(out_dir, fake_dump):
     assert result["outcome"] == "mismatch"
     assert result["missing"] == ["rows:simulation.api_request"]
     assert "f" * 32 not in json.dumps(result)
+
+
+CHECK_RAW = ["constraint", "simulation.example", "ck_counts", "c",
+             "CHECK ((((a >= 0) AND (a <= 1000)) AND ((b >= 0) AND (b <= 1000))))"]
+CHECK_RESTORED = [*CHECK_RAW[:4],
+                  "CHECK (((a >= 0) AND (a <= 1000) AND ((b >= 0) AND (b <= 1000))))"]
+CHECK_PRETTY = ["check_comparison", *CHECK_RAW[1:4],
+                "CHECK (a >= 0 AND a <= 1000 AND b >= 0 AND b <= 1000)"]
+
+
+def make_check_backup(out_dir, fake_dump):
+    rows = [*SNAPSHOT, CHECK_RAW, CHECK_PRETTY]
+    docker = FakeDocker(snapshots=[snapshot_bytes(rows), snapshot_bytes(rows)])
+    return db_backup.backup("fire-lane", out_dir, db_backup.Docker(docker))
+
+
+def test_check_comparison_is_separate_from_raw_snapshot_and_digest(out_dir, fake_dump):
+    directory = make_check_backup(out_dir, fake_dump)
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="ascii"))
+    raw = [*SNAPSHOT, CHECK_RAW]
+    assert manifest["snapshot"] == raw
+    assert manifest["snapshot_digest"] == db_backup.snapshot_digest(raw)
+    assert manifest["constraint_comparison_version"] == "postgres-pretty-v1"
+    assert manifest["check_comparison"] == [CHECK_PRETTY]
+    docker = FakeDocker(snapshots=[snapshot_bytes([*raw, CHECK_PRETTY])])
+    assert db_backup.Docker(docker).snapshot("db", "test") == raw
+
+
+def test_raw_constraint_changes_during_backup_remain_unstable(out_dir, fake_dump):
+    docker = FakeDocker(snapshots=[snapshot_bytes([*SNAPSHOT, CHECK_RAW, CHECK_PRETTY]),
+                                  snapshot_bytes([*SNAPSHOT, CHECK_RESTORED, CHECK_PRETTY])])
+    directory = db_backup.backup("fire-lane", out_dir, db_backup.Docker(docker))
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="ascii"))
+    assert manifest["source_stable"] is False
+
+
+def test_restore_same_image_allows_postgres_check_parentheses_and_keeps_raw_evidence(
+        out_dir, fake_dump, capsys):
+    directory = make_check_backup(out_dir, fake_dump)
+    rows = [*SNAPSHOT, CHECK_RESTORED, CHECK_PRETTY]
+    result = db_backup.restore_check(directory, docker=db_backup.Docker(
+        FakeDocker(snapshots=[snapshot_bytes(rows)])))
+    assert result["outcome"] == "verified"
+    assert result["mismatch_count"] == 0 and result["raw_mismatch_count"] == 2
+    assert result["expected_digest"] != result["restored_digest"]
+    assert result["normalized_check_constraints"] == ["constraint:simulation.example.ck_counts"]
+    assert result["constraint_comparison_mode"] == "postgres-pretty-v1"
+    assert result["same_postgres_image"] is True
+    assert "raw_mismatches=2 normalized_checks=1" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("definition", [
+    "CHECK (a >= 0 AND a <= 999 AND b >= 0 AND b <= 1000)",
+    "CHECK (a >= 0 OR a <= 1000 AND b >= 0 AND b <= 1000)",
+    CHECK_PRETTY[4] + " NOT VALID",
+    CHECK_PRETTY[4] + " NO INHERIT",
+])
+def test_restore_different_check_meaning_or_validity_is_not_normalized(
+        out_dir, fake_dump, definition):
+    directory = make_check_backup(out_dir, fake_dump)
+    rows = [*SNAPSHOT, [*CHECK_RAW[:4], definition], [*CHECK_PRETTY[:4], definition]]
+    result = db_backup.restore_check(directory, docker=db_backup.Docker(
+        FakeDocker(snapshots=[snapshot_bytes(rows)])))
+    assert result["outcome"] == "mismatch" and result["mismatch_count"] == 2
+    assert result["normalized_check_constraints"] == []
+
+
+def test_normalized_check_does_not_hide_changed_data(out_dir, fake_dump):
+    directory = make_check_backup(out_dir, fake_dump)
+    rows = [row if row[0] != "rows" else [*row[:2], 1, "f" * 32] for row in SNAPSHOT]
+    rows.extend([CHECK_RESTORED, CHECK_PRETTY])
+    result = db_backup.restore_check(directory, docker=db_backup.Docker(
+        FakeDocker(snapshots=[snapshot_bytes(rows)])))
+    assert result["outcome"] == "mismatch" and result["mismatch_count"] == 2
+    assert result["raw_mismatch_count"] == 4
+    assert result["missing"] == ["rows:simulation.api_request"]
+    assert len(result["normalized_check_constraints"]) == 1
+
+
+def test_deleted_check_is_not_hidden(out_dir, fake_dump):
+    directory = make_check_backup(out_dir, fake_dump)
+    result = db_backup.restore_check(directory, docker=db_backup.Docker(
+        FakeDocker(snapshots=[snapshot_bytes()])))
+    assert result["outcome"] == "mismatch" and result["mismatch_count"] == 1
+    assert result["missing"] == ["constraint:simulation.example.ck_counts"]
+
+
+def test_restore_different_image_uses_strict_raw_comparison(out_dir, fake_dump, capsys):
+    directory = make_check_backup(out_dir, fake_dump)
+    rows = [*SNAPSHOT, CHECK_RESTORED, CHECK_PRETTY]
+    result = db_backup.restore_check(directory, image="postgres:changed", docker=db_backup.Docker(
+        FakeDocker(snapshots=[snapshot_bytes(rows)], image_id="sha256:" + "b" * 64)))
+    assert result["outcome"] == "mismatch" and result["raw_mismatch_count"] == 2
+    assert result["constraint_comparison_mode"] == "raw-v1"
+    assert result["same_postgres_image"] is False
+    assert result["normalized_check_constraints"] == []
+    assert "원본과 PostgreSQL 이미지가 달라" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_legacy_backup_keeps_strict_comparison_and_is_not_rewritten(
+        out_dir, fake_dump, capsys, changed):
+    directory = make_check_backup(out_dir, fake_dump)
+    path = directory / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="ascii"))
+    del manifest["constraint_comparison_version"], manifest["check_comparison"]
+    path.write_text(json.dumps(manifest), encoding="ascii")
+    original = path.read_bytes()
+    rows = [*SNAPSHOT, CHECK_RESTORED if changed else CHECK_RAW, CHECK_PRETTY]
+    result = db_backup.restore_check(directory, docker=db_backup.Docker(
+        FakeDocker(snapshots=[snapshot_bytes(rows)])))
+    assert result["outcome"] == ("mismatch" if changed else "verified")
+    assert result["mismatch_count"] == (2 if changed else 0)
+    assert result["constraint_comparison_mode"] == "raw-v1"
+    assert path.read_bytes() == original
+    warning = "기존 백업에는 CHECK 비교 보조값이 없어" in capsys.readouterr().err
+    assert warning is changed
+
+
+@pytest.mark.parametrize("damage", ["unknown_version", "missing", "duplicate", "wrong_name"])
+def test_invalid_check_metadata_is_rejected_before_restore(out_dir, fake_dump, damage):
+    directory = make_check_backup(out_dir, fake_dump)
+    path = directory / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="ascii"))
+    if damage == "unknown_version":
+        manifest["constraint_comparison_version"] = "other"
+    elif damage == "missing":
+        del manifest["check_comparison"]
+    elif damage == "duplicate":
+        manifest["check_comparison"].append(CHECK_PRETTY)
+    else:
+        manifest["check_comparison"][0][2] = "unknown_check"
+    path.write_text(json.dumps(manifest), encoding="ascii")
+    docker = FakeDocker()
+    with pytest.raises(db_backup.ToolError) as caught:
+        db_backup.restore_check(directory, docker=db_backup.Docker(docker))
+    assert caught.value.stage == "load"
+    assert docker.calls == []
+
+
+def test_incomplete_restore_check_metadata_fails_and_removes_temp(out_dir, fake_dump):
+    directory = make_check_backup(out_dir, fake_dump)
+    docker = FakeDocker(snapshots=[snapshot_bytes([*SNAPSHOT, CHECK_RESTORED])])
+    with pytest.raises(db_backup.ToolError) as caught:
+        db_backup.restore_check(directory, docker=db_backup.Docker(docker))
+    assert caught.value.reason == "check_comparison_incomplete"
+    assert docker.removed
+
+
+def test_changed_raw_manifest_is_not_hidden_by_stale_pretty_value(out_dir, fake_dump):
+    directory = make_check_backup(out_dir, fake_dump)
+    path = directory / "manifest.json"
+    manifest = json.loads(path.read_text(encoding="ascii"))
+    manifest["snapshot"][-1][-1] = CHECK_RAW[-1].replace("1000", "999")
+    path.write_text(json.dumps(manifest), encoding="ascii")
+    docker = FakeDocker()
+    with pytest.raises(db_backup.ToolError) as caught:
+        db_backup.restore_check(directory, docker=db_backup.Docker(docker))
+    assert caught.value.reason == "snapshot_digest_mismatch"
+    assert docker.calls == []
 
 
 def test_restore_failure_still_removes_temp_container(out_dir, fake_dump, capsys):

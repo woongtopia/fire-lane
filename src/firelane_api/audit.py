@@ -47,6 +47,8 @@ FIELDS = (
     "retry_count",
     "count",
     "comparison",  # 사진 분석의 기준 사진 비교 결과 코드(frame_change)
+    "scenario_id",  # 시나리오 전체 삭제(DECISIONS §411). 서버가 만든 scenario-<hex>
+    "files_failed",  # 그 삭제에서 지우지 못했거나 미룬 파일 수(장부 cleanup_failed·deferred 등)
 )
 
 # 값 하나의 최대 길이. 넘으면 잘라 끝에 ~ 를 붙인다.

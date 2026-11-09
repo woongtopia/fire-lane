@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -174,6 +175,80 @@ def test_reconfirmation_preserves_why_the_road_was_reopened_until_revoked(status
 
     previous = {"status":status, "decision":decision, "was_blocked":before}
     assert _was_blocked(previous, color) is expected
+
+
+@pytest.mark.parametrize("first", ["delete", "judgment"])
+def test_scenario_deletion_and_first_incident_judgment_preserve_evidence(pg, monkeypatch, first):  # noqa: F811
+    from firelane_api import capture_requests, incident_judgments
+    from tests import test_api_capture_requests as capture
+    from tests.test_api_scenarios import upload
+    from tests.test_api_scenarios_postgres import pause_once, run_both
+
+    with capture.api(pg, public_demo=True) as client:
+        saved = upload(client, headers=capture.headers(), key="scenario")
+        saved.raise_for_status()
+        scenario = saved.json()["scenario_id"]
+        incident_id = str(uuid4())
+        path = "/api/v1/incidents/" + incident_id
+        scope = capture.create_body(incident_id=incident_id, scenario_id=scenario)
+        definition = {**DEFINITION, "scenario_id": scenario, "vehicle_profile_id": scope["vehicle_profile_id"],
+                      "destination": [scope["destination"]["lon"], scope["destination"]["lat"]]}
+        client.put(path, json=definition, headers=capture.headers(key="incident")).raise_for_status()
+        rid = capture.create(client, **scope).json()["capture_request_id"]
+        direction = capture.item()
+        capture.put(client, rid, capture.report(1, [direction])).raise_for_status()
+        png = capture.image_bytes()
+        photo = capture.register_photo(client, content=png, scenario_id=scenario, captured_at=datetime.now(UTC).isoformat())
+        job = capture.analyze(client, photo["photo_id"], direction["client_run_id"])
+        result = job["result"]
+        capture.put(client, rid, capture.report(2, [capture.analysed(photo, job)], "completed")).raise_for_status()
+        body = {"road_segment_id": capture.ROAD_ID, "vehicle_profile_id": scope["vehicle_profile_id"],
+                "photo_id": photo["photo_id"], "photo_version": photo["version"], "expected_status_version": result["road_status_version"],
+                "based_on_analysis_result_id": result["analysis_result_id"], "expected_judgment_id": None, "expected_version": 0,
+                "decision": "passable", "reason": "합성 사진 확인", "observation_scope": "북향", "observed_at": None,
+                "direction_id": direction["direction_id"], "capture_request_id": rid}
+
+        def delete(key="delete"):
+            return client.delete(f"/api/v1/scenarios/{scenario}", headers=capture.headers(key=key))
+
+        def judge():
+            return client.post(path + "/judgments", json=body,
+                               headers={"X-Dataset-Id": "simulation", "Idempotency-Key": "decision"})
+
+        # 각 요청이 공유·배타 시나리오 잠금을 얻은 다음 정지시켜 상대 요청이 실제 잠금에서 기다리게 한다.
+        entered, waited = threading.Event(), []
+        if first == "delete":
+            monkeypatch.setattr(capture_requests, "count_active_for_scenario", pause_once(
+                capture_requests.count_active_for_scenario, entered, waited, pg))
+            deleting, judging = run_both(first, delete, judge, entered)
+        else:
+            monkeypatch.setattr(incident_judgments, "_latest", pause_once(incident_judgments._latest, entered, waited, pg))
+            judging, deleting = run_both(first, judge, delete, entered)
+        removed, decision = deleting.result(timeout=30), judging.result(timeout=30)
+        assert waited == [True]
+        if first == "delete":
+            assert removed.status_code == 200, removed.text
+            assert (decision.status_code, decision.json()["error"]["code"]) == (404, "not_found")
+            snapshot = client.get(path, headers=capture.headers(capture.VIEWER)).json()
+            assert snapshot["incident_id"] == incident_id and snapshot["judgments"] == []
+            another = client.put("/api/v1/incidents/" + str(uuid4()), json=definition, headers=capture.headers(key="new"))
+            assert (another.status_code, another.json()["error"]["code"]) == (404, "not_found")
+        else:
+            assert decision.status_code == 201, decision.text
+            assert (removed.status_code, removed.json()["error"]["code"]) == (409, "policy_unresolved")
+            record = decision.json()
+            revoked = client.post(path + "/judgments/" + record["judgment_id"] + "/revocation",
+                                  json={"expected_version": record["version"], "reason": "판단 철회"},
+                                  headers={"X-Dataset-Id": "simulation", "Idempotency-Key": "revoke"})
+            revoked.raise_for_status()
+            refused = delete("delete-after-revocation")
+            assert (refused.status_code, refused.json()["error"]["fields"]) == (409, {"incident_judgments": 1})
+            [history] = client.get(path, headers=capture.headers(capture.VIEWER)).json()["judgments"]
+            assert history["status"] == "revoked" and history["based_on_analysis_result_id"] == result["analysis_result_id"]
+            evidence = client.get(f"/api/v1/photos/{photo['photo_id']}/content", params={"version": photo["version"]},
+                                  headers=capture.headers(capture.VIEWER))
+            assert evidence.status_code == 200 and evidence.content == png
+            assert client.get(f"/api/v1/analysis-jobs/{job['job_id']}", headers=capture.headers(capture.VIEWER)).json()["result"] == result
 
 
 @pytest.mark.parametrize("publication", ["previously_published", "superseded_input", "status_version_changed"])

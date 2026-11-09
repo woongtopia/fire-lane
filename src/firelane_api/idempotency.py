@@ -104,8 +104,10 @@ def canonical_json(payload: Any) -> str:
 
 def request_operation(method: str, path: str) -> str:
     """주소 템플릿 대신 실제 자원 경로를 쓴다. /a/1과 /a/2는 서로 다른 작업이다."""
-    if method not in {"POST", "PUT"}:
-        raise ValueError("Idempotency execution supports public POST/PUT only.")
+    # DELETE는 시나리오 전체 삭제(09 §2.1)처럼 되돌릴 수 없는 공개 작업에만 쓰며, 같은 키의
+    # 재시도가 두 번째 삭제 대신 첫 응답을 돌려받게 한다.
+    if method not in {"POST", "PUT", "DELETE"}:
+        raise ValueError("Idempotency execution supports public POST/PUT/DELETE only.")
     if (
         not path.startswith(f"{API_PREFIX}/")
         or path.startswith(f"{API_PREFIX}/internal/")

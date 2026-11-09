@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "gis",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "--no-sync", "python", "tools/serve.py", "8000", "--host", "127.0.0.1"],
+      "port": 8000,
+      "url": "http://127.0.0.1:8000"
+    },
+    {
+      "name": "scene3d",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "--locked", "python", "tools/serve.py", "--scene3d", "8011"],
+      "port": 8011,
+      "url": "http://127.0.0.1:8011"
+    }
+  ]
+}

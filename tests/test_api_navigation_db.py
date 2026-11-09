@@ -153,11 +153,19 @@ def test_published_current_analysis_keeps_color_widths_and_result_id(color, pass
     ("raw_free_width_m", -0.1), ("free_width_m", -math.inf),
     ("result_vehicle_profile_id", "another-vehicle"),
     ("photo_road_segment_id", "another-road"), ("result_road_status_version", 2),
+    ("result_road_status_version", None),
 ])
 def test_current_analysis_rejects_missing_or_mismatched_evidence(field, value):
     with pytest.raises(ApiError) as error:
         _state("road-1", TEMPORARY_VEHICLE_ID, 1, "current", **(CURRENT_EVIDENCE | {field: value}))
     assert error.value.code == "dependency_unavailable"
+
+
+def test_road_reverted_to_an_earlier_published_result_is_still_current():
+    # 시나리오 삭제(DECISIONS §411)는 도로 번호를 올리고 남은 이전 게시 결과를 가리킨다.
+    state = _state("road-1", TEMPORARY_VEHICLE_ID, 3, "current",
+                   **(CURRENT_EVIDENCE | {"result_road_status_version": 1}))
+    assert (state.analysis_state, state.version, state.analysis_result_id) == ("succeeded", 3, "result-1")
 
 
 def test_missing_observation_rejects_a_linked_result():

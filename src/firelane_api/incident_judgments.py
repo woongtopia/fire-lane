@@ -15,6 +15,7 @@ from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
 from firelane_api.incident_frame_evidence import confirm_persistent_change, verified_capture_result
 from firelane_api.photo_repository import get_photo, published_photo_analysis
+from firelane_api.scenario_repository import lock_for_scenario_write
 
 # 이전 신고 기록에 없는 재검토 근거는 명시적으로 null로 돌려준다.
 _EMPTY_REVIEW = dict.fromkeys(("review_photo_id", "review_photo_version", "review_request_id",
@@ -62,6 +63,7 @@ def create(tx: ScopedTransaction, incident_id: str, values: dict) -> dict:
         raise ApiError("invalid_input", "현장 신고에는 가상 시나리오를 지정할 수 없습니다.")
     if tx.context.dataset_id == "simulation" and values["scenario_id"] is None:
         raise ApiError("invalid_input", "가상 신고에는 촬영할 시나리오를 지정하세요.")
+    lock_for_scenario_write(tx, values["scenario_id"])
     if tx.execute(sql.SQL("SELECT 1 FROM {} WHERE id=%s").format(tx.table("vehicle_profile")),
                   (values["vehicle_profile_id"],)).fetchone() is None:
         raise ApiError("invalid_input", "등록된 차량을 선택하세요.")
@@ -154,6 +156,8 @@ def _was_blocked(previous, color):
 def register(tx: ScopedTransaction, request, incident_id: str, values: dict) -> dict:
     _lock(tx, incident_id)
     incident = _definition(tx, incident_id)
+    # 삭제가 이 판단을 보거나, 삭제가 먼저 끝나면 아래 사진·도로 행을 잠그기 전에 거절한다.
+    lock_for_scenario_write(tx, incident["scenario_id"])
     road, vehicle = values["road_segment_id"], values["vehicle_profile_id"]
     if vehicle != incident["vehicle_profile_id"]:
         raise ApiError("invalid_input", "신고에서 선택한 차량으로 판단을 기록하세요.")

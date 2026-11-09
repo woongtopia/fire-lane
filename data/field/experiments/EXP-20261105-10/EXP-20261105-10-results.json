@@ -1,5 +1,5 @@
 {
-  "experiment": "EXP-20261105-07",
+  "experiment": "EXP-20261105-10",
   "metric": "sum of traversed GIS pieces with width_min_m < 6m",
   "originDev": "02494eb284fc6aa38d3c3dd1f8a36d68216bea4a",
   "workingCommit": "53cba12d6550e2a9988d4902d0d5d9b58409e102",

@@ -218,6 +218,12 @@ def test_no_fifth_doc():
         # 2026-10-25 사용자 결정: 실험 기록 agent. 규약 정본이 아니라 Claude Code가 호출하는
         #   실행 절차다. 기록 형식의 정본은 이슈 #350·07 §5이고 이 파일은 그 절차를 옮긴 것이다.
         ".claude/agents/experiment-recorder.md",
+        # 2026-11-05 사용자 요청: 화면 실행·확인 스킬. 규약 정본이 아니라 실행 절차이며
+        #   명령의 정본은 web/·scene3d/·infra/api README다.
+        ".claude/skills/firelane-web-check/SKILL.md",
+        # 2026-11-05 사용자 요청: 화면 디자인 기준 스킬. 판정 색·상태 표시의 정본은
+        #   06 §2.2·src/firelane/segments.py이고 이 파일은 그 기준을 지키는 작업 절차다.
+        ".claude/skills/firelane-ui-design/SKILL.md",
     }
     # ★ 백업·캐시는 저장소 내용이 아니다. `.gitignore` 가 이미 빼는 것들이고
     #   여기서도 같은 선을 긋는다 — 안 그러면 배포 스크립트가 만든
