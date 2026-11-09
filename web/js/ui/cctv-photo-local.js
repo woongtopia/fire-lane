@@ -95,7 +95,7 @@ export function createLocalCctvPhotoApi({getRoads=()=>[],fetchImpl=(...args)=>fe
     return {photoId:row.photoId,siteId:row.siteId,roadId:row.roadId,version:row.version,
       label:row.label || "설명 없음",capturedAt:row.capturedDate ?? row.capturedTimestamp ?? null,
       capturedDate:row.capturedDate,capturedTimestamp:row.capturedTimestamp,sourceKind:row.sourceKind,
-      maskingStatus:row.maskingStatus,privacyReviewRef:row.privacyReviewRef,sourcePhotoRef:row.sourcePhotoRef,
+      maskingStatus:row.maskingStatus,privacyReviewRef:row.privacyReviewRef,sourcePhotoRef:row.sourcePhotoRef,sha256:row.sha256 ?? null,
       url:contentPath(row),shared:true,local:true,imageWidth:row.width,imageHeight:row.height,
       analysis:{...analysis,photo_id:row.photoId,version:row.version,is_current:true}};
   }

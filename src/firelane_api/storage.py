@@ -627,7 +627,8 @@ class ObjectStorage:
         )
         return ObjectWriter(self, tx, context, request_id, {"evidence": prepared}).put("evidence")
 
-    def read_linked(self, dataset_id: str, key: str, *, expected_kind: str = "evidence") -> bytes:
+    def read_linked(self, dataset_id: str, key: str, *, expected_kind: str = "evidence",
+                    expected_photo_size: int | None = None) -> bytes:
         """장부에서 확정(linked)된 근거 파일을 읽고 크기·해시를 장부와 대조한다(내부 작업용).
 
         사용자에게 파일을 전달하는 경로가 아니다. 확인하지 못하면 StorageUnavailable(분류 코드).
@@ -648,6 +649,9 @@ class ObjectStorage:
         if row is None or row[0] != "linked":
             raise StorageUnavailable("evidence_not_linked")
         _, version_id, media_type, size_bytes, sha256 = row
+        if expected_photo_size is not None and (kind != "photo" or expected_photo_size != size_bytes
+                                                or not 0 < size_bytes <= self._max_bytes["photo"]):
+            raise StorageUnavailable("photo_size_mismatch")
         opened = self.store.open(key, version_id=version_id)
         if opened is None:
             raise StorageUnavailable("object_missing")

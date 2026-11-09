@@ -18,6 +18,7 @@ const roadByPhoto = new Map(roadManifest.associations.map(link=>[link.photo_url,
 globalThis.CONFIG = vm.runInNewContext(read("config.js")+"\nCONFIG;");
 const {S} = await import("../web/js/state.js");
 const {bindMarkerPopups} = await import("../web/js/layers/markers.js");
+const {setDispatchScope} = await import("../web/js/layers/dispatch-scope.js");
 const {createCctvPhotoSupport} = await import("../web/js/ui/cctv-photo-support.js");
 const {createRoutePhotos} = await import("../web/js/ui/route-photos.js");
 const {createPhotoReview} = await import("../web/js/demo/photo-review.js");
@@ -30,7 +31,7 @@ const {createRouteReview} = await import("../web/js/ui/route-review.js");
 const {widthEdgePolicy,widthOriginalText,widthPassabilityText} = await import("../web/js/road-assessment/width-policy.js");
 
 function setup(t,{entry="index",fetcher=async () => ({ok:true,json:async () => manifest}),
-  roadFetcher=async () => ({ok:true,json:async () => roadManifest}),supportOptions={}}={}){
+  roadFetcher=async () => ({ok:true,json:async () => roadManifest}),supportOptions={},matchMedia}={}){
   const dom = new JSDOM('<!doctype html><button id="map">지도</button>',{
     url:`https://example.github.io/fire-lane/dev/${entry}.html`,
   });
@@ -39,6 +40,7 @@ function setup(t,{entry="index",fetcher=async () => ({ok:true,json:async () => m
   const requests = [], popups = [], warnings = [], handlers = new Map(), flights = [], markers = [];
   const stops = [], flightViews = [], motion = {active:null,bearing:45,pitch:35};
   globalThis.document = dom.window.document;
+  if(matchMedia)dom.window.matchMedia=matchMedia;
   globalThis.fetch = (url,options) => {
     requests.push({url,options});
     if(url === "./demo-photo-sites.json") return fetcher(url,options);
@@ -60,8 +62,8 @@ function setup(t,{entry="index",fetcher=async () => ({ok:true,json:async () => m
   const map = {
     getLayer:id=>id===sign.id?sign:roadLayers.get(id)||nearbyLayers.get(id),
     getSource:id=>id==="cctv-nearby-road" ? nearbySource : undefined,
-    setFilter(id,filter){roadLayers.get(id).filter=filter;filterChanges.push({id,filter:structuredClone(filter)});},
-    hasImage:id=>["sign-cctv","sign-cctv-selected"].includes(id),
+    setFilter(id,filter){map.getLayer(id).filter=filter;filterChanges.push({id,filter:structuredClone(filter)});},
+    hasImage:id=>["sign-cctv","sign-cctv-selected"].includes(id) || id.startsWith("sign-cctv-needs-review"),
     getLayoutProperty:(id,key)=>map.getLayer(id)?.layout[key],
     setLayoutProperty:(id,key,value)=>{map.getLayer(id).layout[key]=value;},
     getContainer:() => dom.window.document.querySelector("#map"),
@@ -125,6 +127,75 @@ function setup(t,{entry="index",fetcher=async () => ({ok:true,json:async () => m
   return {photos,find,fire,remove,map,sign,handlers,requests,popups,warnings,flights,markers,
     stops,flightViews,motion,roadLayers,filterChanges,nearbySource,nearbyLayers,nearbyChanges,w:dom.window};
 }
+
+test("이번 신고의 재확인 방향은 지도에 표시하고 철회·신고 종료 때 강조를 해제한다",async t=>{
+  const updates=new Set(),motion=new EventTarget();
+  motion.matches=false;
+  let rows=[];
+  const review={pendingRechecks:()=>rows,subscribe:fn=>{updates.add(fn);return ()=>updates.delete(fn);}};
+  const ui=setup(t,{supportOptions:{review},matchMedia:()=>motion});
+  await ui.photos.ready;
+  setDispatchScope(gallery[0].group.coordinates);
+  t.after(()=>setDispatchScope(null));
+  const notify=()=>updates.forEach(fn=>fn()),icon=()=>ui.sign.layout["icon-image"];
+  const site=gallery[0].group.siteId,row={camera_id:site,direction_id:"north",status:"active"};
+  rows=[row];notify();
+  assert.equal(icon(),"sign-cctv");
+  rows=[{...row,status:"needs_review"},{camera_id:"unconfirmed",status:"needs_review"}];notify();
+  assert.ok(icon().flat(Infinity).includes(site));
+  assert.ok(icon().flat(Infinity).includes("sign-cctv-needs-review"));
+  motion.matches=true;motion.dispatchEvent(new Event("change"));
+  assert.ok(icon().flat(Infinity).includes("sign-cctv-needs-review-still"),"동작 줄이기 설정은 빨강을 고정한다");
+  rows=[{...row,status:"revoked"}];notify();
+  assert.equal(icon(),"sign-cctv");
+  rows=[{...row,status:"needs_review"}];notify();
+  setDispatchScope(null);ui.photos.syncReviewSigns();
+  assert.equal(icon(),"sign-cctv");
+});
+
+test("경로와 별도로 사진의 불가·주의 근거만 마커에 표시하고 누르면 해당 방향 사진이 열린다",async t=>{
+  const site=manifest.groups[1],picture=site.photos[1],road=roadByPhoto.get(picture.url);
+  const states=new Map();
+  const ui=setup(t,{supportOptions:{review:{getRoadState:id=>states.get(id)}}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  setDispatchScope(site.coordinates);
+  t.after(()=>setDispatchScope(null));
+  const marker=()=>{
+    ui.photos.syncReviewSigns();
+    const icon=ui.sign.layout["icon-image"];
+    return Array.isArray(icon) && icon.flat(Infinity).some(name=>String(name).startsWith("sign-cctv-needs-review"));
+  };
+  for(const verdict of ["blocked","needs_cv"]){
+    states.set(road,{originalSource:"photo",originalVerdict:verdict});
+    assert.equal(marker(),true,verdict);
+  }
+  ui.fire("m-cctv-sign",{cctv_site_id:site.siteId});
+  assertGalleryPhoto(ui,{group:site,photo:picture});
+  states.set(road,{originalSource:"shared",originalVerdict:"blocked",record:{decision:"passable"}});
+  assert.equal(marker(),false,"관제자가 통과를 확인하면 같은 도로의 경고가 해제된다");
+  for(const state of [{originalSource:"gis",originalVerdict:"blocked"},{originalSource:"photo",originalVerdict:"unknown"},{}]){
+    states.set(road,state);assert.equal(marker(),false);
+  }
+  states.set(road,{originalSource:"shared",originalVerdict:"clear",record:{decision:"impassable"}});
+  assert.equal(marker(),true,"유효한 관제자 불가");
+  setDispatchScope([125,34]);
+  assert.equal(marker(),false,"다른 출동 범위에는 이전 CCTV를 표시하지 않는다");
+});
+
+test("새 경로에 현재 사진이 없는 CCTV도 같은 신고의 검증된 촬영 근거가 있으면 지도에 남는다",async t=>{
+  const site=manifest.groups[1],road=roadByPhoto.get(site.photos[1].url);
+  const review={getRoadState:id=>id===road ? {originalSource:"shared",originalVerdict:"blocked"} : null};
+  const ui=setup(t,{supportOptions:{review,getCaptureCameraRoads:contextId=>
+    contextId==="first" ? [{siteId:site.siteId,roadId:road}] : []}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  setDispatchScope(site.coordinates);
+  t.after(()=>setDispatchScope(null));
+  ui.photos.setCaptureScope({contextId:"first",requestId:"next-round"});
+  assert.ok(ui.sign.layout["icon-image"].flat(Infinity).includes(site.siteId));
+  assert.equal(ui.photos.getCatalog().groups.flatMap(group=>group.photos).length,0);
+  ui.photos.setCaptureScope({contextId:"other",requestId:"new-incident"});
+  assert.equal(ui.sign.layout["icon-image"],"sign-cctv");
+});
 
 // 경로 모듈이 이미 잘라 전달한 부분선의 전달·정리만 검사하는 합성 자료다.
 function coverageFor(siteId=siteWithoutPhotos.properties.cctv_site_id){
@@ -1806,6 +1877,148 @@ function sharedStub(overrides={}){
 }
 function sharedLogin(ui){saveSession({token:"test-ui-token",dataset:"real"},ui.w.sessionStorage);}
 
+const virtualCamera=(scenario_id,extra={})=>({camera_id:"virtual-cctv-test-1",scenario_id,display_name:"가상 CCTV 1",
+  display_number:1,longitude:126.9,latitude:35.15,heading_deg:90,road_segment_id:segments[0].properties.seg_uid,...extra});
+const cameraScenario=camera=>({status:"ready",dataset:"simulation",scenarioId:camera.scenario_id,items:[camera]});
+const virtualPhoto=(camera,extra={})=>sharedPhoto(camera.camera_id,{scenarioId:camera.scenario_id,
+  dataset:"simulation",sourceKind:"simulation",photoId:"photo-"+camera.scenario_id,url:"/api/v1/photos/photo-"+camera.scenario_id+"/content?version=1",
+  label:camera.scenario_id+" 방향",sceneVersion:"v1",roadId:segments[1].properties.seg_uid,...extra});
+
+test("가상 아이콘을 선택하면 등록된 시나리오의 사진·도로만 열고 회차·전체 목록에는 주입하지 않는다",async t=>{
+  const a=virtualCamera("scenario-a"),b=virtualCamera("scenario-b"),pending=sharedDeferred(),calls=[];
+  const rig=sharedStub({list:async(id,{scenarioId,signal})=>{
+    calls.push({id,scenarioId,signal});return scenarioId===a.scenario_id ? pending.promise : [virtualPhoto(b)];
+  }});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api,analysis:true}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  let notices=0;ui.photos.subscribeCatalog(()=>notices++);
+  ui.photos.setVirtualCameraScenario(cameraScenario(a));
+  ui.photos.setVirtualCameraScenario(structuredClone(cameraScenario(a)));
+  assert.equal(notices,1);
+  assert.equal(ui.photos.openVirtualCamera({...a,camera_id:"virtual-cctv-unknown-2"}),false);
+  assert.equal(ui.photos.openVirtualCamera(a),true);
+  assert.match(ui.find(".cctv-photo-message").textContent,/확인하고/);
+  assertRoadFilter(ui,a.road_segment_id);
+  ui.photos.setVirtualCameraScenario(cameraScenario(b));
+  assert.equal(ui.find("dialog").open,false);assert.equal(calls[0].signal.aborted,true);assertRoadFilter(ui);
+  assert.equal(ui.photos.openVirtualCamera(a),false);
+  assert.equal(ui.photos.openVirtualCamera(b),true);
+  pending.resolve([virtualPhoto(a)]);await sharedTick();
+  assert.deepEqual(calls.map(({id,scenarioId})=>[id,scenarioId]),[[a.camera_id,a.scenario_id],[b.camera_id,b.scenario_id]]);
+  assert.deepEqual(rig.calls.source.map(photo=>photo.photoId),["photo-scenario-b"]);
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:photo-scenario-b");assertRoadFilter(ui,virtualPhoto(b).roadId);
+  assert.match(ui.find(".cctv-photo-image").alt,/가상 촬영/);
+  assert.equal(ui.photos.getCatalog().groups.some(group=>group.siteId===b.camera_id),false);
+  ui.photos.setVirtualCameraScenario({status:"loading",dataset:"real",items:[]});
+  assert.equal(ui.find("dialog").open,false);assertRoadFilter(ui);
+  assert.deepEqual(rig.calls.released,["photo-scenario-b"]);
+});
+
+test("가상 사진 0장·조회 권한 실패·섞인 시나리오를 구별하고 다른 원본을 읽지 않는다",async t=>{
+  const camera=virtualCamera("scenario-a",{road_segment_id:null});
+  let index=0;
+  const rig=sharedStub({list:async()=>{
+    if(index++===0)return [];
+    if(index===2)throw Object.assign(new Error("forbidden"),{status:403});
+    return [virtualPhoto(camera),virtualPhoto(camera,{scenarioId:"other"})];
+  }});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.photos.setVirtualCameraScenario(cameraScenario(camera));
+  for(const message of [/등록된 사진이 없습니다/,/조회할 권한/,/시나리오와 CCTV/] ){
+    assert.equal(ui.photos.openVirtualCamera(camera),true);await sharedTick();
+    assert.match(ui.find(".cctv-photo-message").textContent,message);
+    assertRoadFilter(ui);assert.equal(ui.find(".cctv-photo-image"),null);
+  }
+  assert.deepEqual(rig.calls.source,[]);
+});
+
+test("가상 원본 Blob 응답이 다른 시나리오로 전환된 후 도착하면 버리고 반환한다",async t=>{
+  const a=virtualCamera("scenario-a"),b=virtualCamera("scenario-b"),pending=sharedDeferred(),released=[];
+  const rig=sharedStub({list:async(id,{scenarioId})=>scenarioId===a.scenario_id ? [virtualPhoto(a)] : [],
+    loadSource:()=>pending.promise});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.photos.setVirtualCameraScenario(cameraScenario(a));ui.photos.openVirtualCamera(a);await sharedTick();
+  ui.photos.setVirtualCameraScenario(cameraScenario(b));ui.photos.openVirtualCamera(b);await sharedTick();
+  pending.resolve({url:"blob:scenario-a",release:()=>released.push("scenario-a")});await sharedTick();
+  assert.deepEqual(released,["scenario-a"]);assert.equal(ui.find(".cctv-photo-image"),null);
+  assert.match(ui.find(".cctv-photo-message").textContent,/등록된 사진이 없습니다/);
+});
+
+test("열린 가상 앨범은 후속 등록만 갱신하고 현재 사진·확대·스크롤 및 동시 조회 하나를 유지한다",async t=>{
+  const camera=virtualCamera("saved-scene"),state=cameraScenario(camera);
+  const photo=id=>virtualPhoto(camera,{photoId:id,url:`/api/v1/photos/${id}/content?version=1`});
+  let next=[],reads=0;
+  const rig=sharedStub({list:async()=>{reads++;if(next instanceof Error)throw next;return next;}});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.photos.setVirtualCameraScenario(state);ui.photos.openVirtualCamera(camera);await sharedTick();
+  assert.match(ui.find(".cctv-photo-message").textContent,/등록된 사진이 없습니다/);
+  assert.match(ui.photos.getSiteJudgment({virtualCamera:camera,photos:[]}).reason,/열어.*확인/);
+  next=[photo("first"),photo("second")];
+  ui.photos.setVirtualCameraScenario(state);await sharedTick();
+  ui.find('[data-photo-step="1"]').click();await sharedTick();
+  const image=ui.find(".cctv-photo-image"),stage=ui.find(".cctv-photo-stage");
+  assert.equal(image.src,"blob:second");
+  Object.defineProperties(image,{naturalWidth:{value:1000},naturalHeight:{value:700}});
+  image.dispatchEvent(new ui.w.Event("load"));
+  ui.find('[data-photo-zoom="in"]').click();stage.scrollTop=35;
+  const zoom=ui.find(".cctv-photo-zoom-value").textContent;assert.notEqual(zoom,"100%");
+  const pending=sharedDeferred();next=pending.promise;
+  ui.photos.setVirtualCameraScenario(state);ui.photos.setVirtualCameraScenario(state);ui.photos.openVirtualCamera(camera);
+  assert.equal(reads,3,"주기 갱신과 같은 아이콘 재선택을 한 번만 요청한다");
+  pending.resolve([photo("new"),photo("first"),photo("second")]);await sharedTick();
+  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 3 / 3");
+  const selectedOption=ui.find('select[aria-label="사진 선택"]').selectedOptions[0];
+  next=[photo("new"),photo("first"),photo("second")];ui.photos.setVirtualCameraScenario(state);await sharedTick();
+  assert.equal(ui.find('select[aria-label="사진 선택"]').selectedOptions[0],selectedOption);
+  assert.equal(ui.find(".cctv-photo-image"),image);assert.equal(stage.scrollTop,35);
+  assert.equal(ui.find(".cctv-photo-zoom-value").textContent,zoom);
+  next=new Error("연결 끊김");ui.photos.setVirtualCameraScenario(state);await sharedTick();
+  assert.match(ui.find(".cctv-photo-management-status").textContent,/마지막으로 확인/);
+  assert.equal(ui.find(".cctv-photo-image"),image);
+  next=[photo("second")];ui.photos.setVirtualCameraScenario(state);await sharedTick();
+  assert.equal(ui.find(".cctv-photo-management-status").textContent,"");assert.equal(ui.find(".cctv-photo-image"),image);
+  next=Object.assign(new Error("미인증"),{status:401});ui.photos.setVirtualCameraScenario(state);await sharedTick();
+  assert.equal(ui.find(".cctv-photo-image"),null);assert.match(ui.find(".cctv-photo-message").textContent,/조회할 권한/);
+});
+
+test("같은 시나리오에서 GCTV 촬영 회차를 생성·교체·취소해도 가상 사진창과 도로는 유지한다",async t=>{
+  const camera=virtualCamera("virtual-album"),album=virtualPhoto(camera);
+  const rig=sharedStub({list:async()=>[album]});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.photos.setVirtualCameraScenario(cameraScenario(camera));ui.photos.openVirtualCamera(camera);await sharedTick();
+  const image=ui.find(".cctv-photo-image");
+  for(const scope of [{contextId:"context-a",requestId:null},{contextId:"context-a",requestId:"round-a"},
+    {contextId:"context-b",requestId:"round-b"},null]){
+    assert.equal(ui.photos.setCaptureScope(scope),true);
+    if(scope?.requestId){
+      const photo=capturePhoto(scope.contextId,scope.requestId);
+      assert.equal(ui.photos.replaceCapturePhotos({...scope,version:1,photos:[photo]}),true);
+      assert.deepEqual(catalogPhotos(ui).map(row=>row.photoId),[photo.photoId]);
+    }
+    assert.equal(ui.find("dialog").open,true);assert.equal(ui.find(".cctv-photo-image"),image);
+    assertRoadFilter(ui,album.roadId);
+  }
+  assert.deepEqual(rig.calls.source.map(photo=>photo.photoId),[album.photoId]);
+  ui.photos.setVirtualCameraScenario(cameraScenario(virtualCamera("another")));assert.equal(ui.find("dialog").open,false);
+  assertRoadFilter(ui);
+});
+
+test("같은 가상 사진 목록에서 일시 실패한 원본만 다음 주기 다시 받고 진행 중인 원본은 중복 요청하지 않는다",async t=>{
+  const camera=virtualCamera("saved-scene"),state=cameraScenario(camera),source=sharedDeferred();
+  let reads=0;
+  const rig=sharedStub({list:async()=>[virtualPhoto(camera)],loadSource:async()=>{
+    if(++reads===1)throw new Error("원본 연결 실패");
+    return source.promise;
+  }});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.photos.setVirtualCameraScenario(state);ui.photos.openVirtualCamera(camera);await sharedTick();
+  assert.match(ui.find(".cctv-photo-message").textContent,/원본 연결 실패/);
+  ui.photos.setVirtualCameraScenario(state);await sharedTick();
+  ui.photos.setVirtualCameraScenario(state);await sharedTick();assert.equal(reads,2);
+  source.resolve({url:"blob:recovered",release(){}});await sharedTick();
+  assert.equal(ui.find(".cctv-photo-image").src,"blob:recovered");
+});
+
 test("사진 저장 지원이 먼저 만든 viewer에도 simulation 분석 보기를 연결하고 Blob 원본을 유지한다",async t=>{
   const stored=sharedPhoto(undefined,{dataset:"simulation",sourceKind:"simulation"}),rig=sharedStub({list:async()=>[stored]});
   const ui=setup(t,{supportOptions:{sharedApi:rig.api,analysis:true}});
@@ -2056,6 +2269,75 @@ test("simulation 사진 조회 실패는 연결 사진 없음 대신 카탈로�
   assert.equal(ui.photos.getCatalog().groups.flatMap(group=>group.photos).length,0);
 });
 
+test("열린 사진의 목록이 실패하면 시각은 미확인이 되고 최신 목록으로 같은 이미지에서 복구된다",async t=>{
+  const [site,other]=manifest.groups,photo=sharedPhoto(site.siteId,{dataset:"simulation",capturedTimestamp:"2026-11-05T13:40:55Z"});
+  const otherPhoto=sharedPhoto(other.siteId,{photoId:"second",url:"/api/v1/photos/second/content",
+    dataset:"simulation",capturedTimestamp:"2026-11-05T01:00:00Z"});
+  const offline=Object.assign(new Error("offline"),{status:503});
+  let catalog=Promise.resolve([photo,otherPhoto]);
+  const siteRead=sharedDeferred(),otherRead=sharedDeferred();
+  const rig=sharedStub({connection:async()=>({mode:"shared",dataset:"simulation"}),listAll:()=>catalog,
+    list:siteId=>siteId===site.siteId ? siteRead.promise : otherRead.promise});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}}),time=()=>ui.find(".cctv-photo-timestamp").textContent;
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);await ui.photos.refreshSharedPhotos();
+  ui.photos.openSite(site.siteId);await sharedTick();
+  const image=ui.find(".cctv-photo-image");image.dispatchEvent(new ui.w.Event("load"));
+  assert.equal(time(),"촬영 시각 2026-11-05 22:40:55 (KST)");
+  catalog=Promise.reject(offline);await ui.photos.refreshSharedPhotos({reset:false});
+  assert.equal(time(),"촬영 시각 미확인");assert.equal(ui.find(".cctv-photo-image"),image);
+  assert.match(ui.find(".cctv-photo-management-status").textContent,/503/);
+  catalog=Promise.resolve([photo,otherPhoto]);await ui.photos.refreshSharedPhotos({reset:false});
+  assert.equal(time(),"촬영 시각 2026-11-05 22:40:55 (KST)");
+  assert.equal(ui.find(".cctv-photo-image"),image);assert.doesNotMatch(ui.find(".cctv-photo-management-status").textContent,/503/);
+
+  // 전체 목록을 잃은 뒤 각 CCTV가 독립적으로 재조회한다. 이전 CCTV의 오류는 현재 CCTV에 적용하지 않는다.
+  catalog=Promise.reject(offline);await ui.photos.refreshSharedPhotos({reset:false});
+  ui.photos.openSite(site.siteId);await sharedTick();
+  ui.photos.openSite(other.siteId);await sharedTick();ui.find(".cctv-photo-image").dispatchEvent(new ui.w.Event("load"));
+  assert.equal(time(),"촬영 시각 미확인");
+  otherRead.resolve([otherPhoto]);await sharedTick();
+  assert.equal(time(),"촬영 시각 2026-11-05 10:00:00 (KST)");
+  siteRead.reject(offline);await sharedTick();
+  assert.equal(time(),"촬영 시각 2026-11-05 10:00:00 (KST)");
+  assert.doesNotMatch(ui.find(".cctv-photo-management-status").textContent,/503/);
+});
+
+for(const outcome of ["성공","실패"]){
+test(`지점 목록이 새 사진을 확인한 뒤 도착한 이전 전체 목록 ${outcome} 응답은 시각을 바꾸지 않는다`,async t=>{
+  const site=manifest.groups[0].siteId,photo=sharedPhoto(site,{dataset:"simulation",capturedTimestamp:"2026-11-05T00:00:00Z"});
+  const replacement={...photo,version:2,capturedTimestamp:"2026-11-05T01:00:00Z"};
+  const previous=sharedDeferred(),offline=Object.assign(new Error("offline"),{status:503});
+  const rig=sharedStub({connection:async()=>({mode:"shared",dataset:"simulation"}),listAll:async()=>[photo],list:async()=>[replacement]});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);await ui.photos.refreshSharedPhotos();
+  rig.api.listAll=async()=>{throw offline;};await ui.photos.refreshSharedPhotos({reset:false});
+  rig.api.listAll=()=>previous.promise;
+  const loading=ui.photos.refreshSharedPhotos({reset:false});await sharedTick();
+  ui.photos.openSite(site);await sharedTick();ui.find(".cctv-photo-image").dispatchEvent(new ui.w.Event("load"));
+  assert.equal(ui.find(".cctv-photo-timestamp").textContent,"촬영 시각 2026-11-05 10:00:00 (KST)");
+  if(outcome==="성공")previous.resolve([photo]);else previous.reject(offline);
+  await loading;
+  assert.equal(ui.find(".cctv-photo-timestamp").textContent,"촬영 시각 2026-11-05 10:00:00 (KST)");
+  assert.doesNotMatch(ui.find(".cctv-photo-management-status").textContent,/503/);
+});
+}
+
+test("전체 목록이 새 촬영 시각을 확인한 뒤 도착한 이전 지점 응답은 현재 사진과 시각을 보존한다",async t=>{
+  const site=manifest.groups[0].siteId,old=sharedPhoto(site,{dataset:"simulation",capturedTimestamp:"2026-11-04T00:00:00Z"});
+  const current={...old,version:2,capturedTimestamp:"2026-11-05T01:00:00Z"};
+  const pending=sharedDeferred();
+  const rig=sharedStub({connection:async()=>({mode:"shared",dataset:"simulation"}),list:()=>pending.promise,listAll:async()=>[current]});
+  const ui=setup(t,{supportOptions:{sharedApi:rig.api}});
+  await Promise.all([ui.photos.ready,ui.photos.roadReady]);
+  ui.photos.openSite(site);await sharedTick();
+  await ui.photos.refreshSharedPhotos({reset:false});await sharedTick();
+  const image=ui.find(".cctv-photo-image");image.dispatchEvent(new ui.w.Event("load"));
+  pending.resolve([old]);await sharedTick();
+  assert.equal(ui.find(".cctv-photo-image"),image);
+  assert.equal(ui.find(".cctv-photo-timestamp").textContent,"촬영 시각 2026-11-05 10:00:00 (KST)");
+  assert.equal(ui.find(".cctv-photo-management-status").textContent,"");
+});
+
 // 합성 사진과 메모리 저장소로 새 페이지의 실제 로컬 API→접속 어댑터→카탈로그→경로 창을 확인한다.
 // IndexedDB 브라우저 동작이나 실제 AI 정확도를 검사하는 자료는 아니다.
 function localRestoreFixture(t,{loadError=null}={}){
@@ -2221,23 +2503,32 @@ function capturePhoto(contextId="context-a",requestId="request-a",{item={},...ex
 }
 const catalogPhotos=ui=>ui.photos.getCatalog().groups.flatMap(group=>group.photos);
 
-test("도착지 목록은 실제 사진 지원의 현재 촬영 회차만 쓰고 종료 시 마지막 사진을 유지한다",async t=>{
-  const ui=await analysisSyncFixture(t),photo=capturePhoto();
+test("도착지 목록과 열린 사진창은 경로 구간을 비추는 방향만 쓰고 사진 대기와 상황 종료를 구분한다",async t=>{
+  const ui=await analysisSyncFixture(t);
+  const group=manifest.groups[0],roadId=roadByPhoto.get(group.photos[0].url);
+  const index=cctvs.features.findIndex(f=>f.properties.cctv_site_id===group.siteId);
+  const makePhoto=(requestId,photoId,road=roadId,side="north")=>capturePhoto("context-a",requestId,{
+    photoId,roadId:road,item:{direction_id:`gis-cctv-site-${index}:${road}:${side}`}});
+  const photo=makePhoto("request-a","capture-a");
   const camera=cctvs.features.find(feature=>feature.properties.cctv_site_id===photo.siteId);
   const view=createRoutePhotos({photos:ui.photos,
-    getNearbyCctvs:()=>({cctvFeatures:[camera],radiusM:25}),
+    getNearbyCctvs:()=>({cctvFeatures:cctvs.features,radiusM:25}),
     distance:(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])*111320,
     openGridWindow:()=>null});
   t.after(()=>view.destroy());
   const options={endpointsKey:"dispatch-a",destination:camera.geometry.coordinates};
   view.setRoute({ok:false},"safe",options);
-  assert.deepEqual(view.gridSites(),[{siteId:photo.siteId,order:1,photoCount:0}],
-    "경로가 없어도 대상은 유지하되 일반 simulation 보관함 사진은 붙이지 않는다");
+  assert.deepEqual(view.gridSites(),[],"경로가 없으면 반경만으로 표시할 CCTV를 정하지 않는다");
+  const route={ok:true,features:[segments.find(f=>f.properties.seg_uid===roadId)]};
+  view.setRoute(route,"safe",options);
 
   ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-a"});
   assert.equal(ui.photos.getCatalog().dataset,"simulation");
   const copiedScope=ui.photos.getCatalog().captureScope;
   copiedScope.requestId="outside-mutation";
+  const direction={camera_id:photo.siteId,direction_id:photo.captureItem.direction_id,road_segment_id:roadId};
+  ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:1,photos:[],directions:[direction]});
+  assert.deepEqual(view.gridSites(),[{siteId:photo.siteId,order:1,photoCount:0}],"3D가 보고한 경로 방향은 사진보다 먼저 보인다");
   assert.equal(ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:1,photos:[photo]}),true);
   assert.equal(view.gridSites()[0].photoCount,1,"카탈로그 구독으로 이번 회차 사진을 붙인다");
 
@@ -2245,30 +2536,29 @@ test("도착지 목록은 실제 사진 지원의 현재 촬영 회차만 쓰고
   ui.find(".cctv-photo-info-toggle").dispatchEvent(new ui.w.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}));
   await sharedTick();
   assert.equal(ui.find(".cctv-photo-image").src,"blob:capture-a");
-  assert.match(ui.find("dialog").textContent,/도착지 주변 · 이 CCTV의 사진/);
-  const otherRoad=capturePhoto("context-a","request-a",{photoId:"capture-other-road",roadId:"other-road",
-    item:{direction_id:"south"}});
+  assert.match(ui.find("dialog").textContent,/추천 경로 구간/);
+  const otherRoad=makePhoto("request-a","capture-other-road","other-road","south");
   assert.equal(ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:2,
     photos:[photo,otherRoad]}),true);
   await sharedTick();
-  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 2",
-    "후속 수신도 도착지에서 연 CCTV의 다른 도로 사진을 제외하지 않는다");
+  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 1",
+    "같은 CCTV라도 경로 밖 도로의 새 사진은 열려 있는 사진창에 들어가지 않는다");
   assert.equal(ui.find(".cctv-photo-image").src,"blob:capture-a","선택한 사진은 유지한다");
   ui.photos.holdShared();
-  assert.equal(view.gridSites()[0].photoCount,2,"상황 종료는 마지막 회차와 사진을 남긴다");
+  assert.equal(view.gridSites()[0].photoCount,1,"상황 종료는 마지막 회차의 경로 방향 사진을 남긴다");
   assert.equal(ui.find("dialog").open,true);
 
   ui.photos.setCaptureScope({contextId:"context-a",requestId:"request-next"});
-  const nextOther=capturePhoto("context-a","request-next",{photoId:"next-other",roadId:"other-road",
-    item:{direction_id:"south"}});
+  assert.equal(view.gridSites()[0].photoCount,0,"같은 촬영 문맥의 등록 방향만 남고 과거 사진은 비운다");
+  const nextOther=makePhoto("request-next","next-other","other-road","south");
   ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-next",version:1,photos:[nextOther]});
   await sharedTick();
   assert.equal(ui.find(".cctv-photo-image"),null,"선택 방향이 아직 없으면 다른 도로 사진으로 대신하지 않는다");
-  const nextPhoto=capturePhoto("context-a","request-next",{photoId:"next-north"});
+  const nextPhoto=makePhoto("request-next","next-north");
   ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-next",version:2,photos:[nextPhoto,nextOther]});
   await sharedTick();
   assert.equal(ui.find(".cctv-photo-image").src,"blob:next-north");
-  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 2","다음 회차에도 지점의 모든 도로 사진을 유지한다");
+  assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 1","새 회차에서도 일치하는 사진만 연다");
 
   ui.photos.openSite(nextPhoto.siteId,{photoUrls:[nextPhoto.url],scopeLabel:"추천 경로"});
   ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-next",version:3,photos:[nextPhoto,nextOther]});
@@ -2276,9 +2566,9 @@ test("도착지 목록은 실제 사진 지원의 현재 촬영 회차만 쓰고
   assert.equal(ui.find(".cctv-photo-count").textContent,"사진 1 / 1","기존 경로 사진 열기로 돌아오면 도로 범위도 복원한다");
 
   ui.photos.setCaptureScope({contextId:"context-b",requestId:"request-b"});
-  assert.equal(view.gridSites()[0].photoCount,0,"새 촬영 문맥은 이전 사진을 비운다");
+  assert.deepEqual(view.gridSites(),[],"새 촬영 문맥은 이전 방향과 사진을 비운다");
   assert.equal(ui.photos.replaceCapturePhotos({contextId:"context-a",requestId:"request-a",version:2,photos:[photo]}),false);
-  assert.equal(view.gridSites()[0].photoCount,0,"늦은 이전 회차가 목록으로 되돌아오지 않는다");
+  assert.deepEqual(view.gridSites(),[],"늦은 이전 회차가 목록으로 되돌아오지 않는다");
 });
 
 test("촬영 scope는 과거 사진을 비우고 분석 전 등록 사진부터 현재 촬영시각으로 표시한다",async t=>{
@@ -2458,7 +2748,8 @@ test("CCTV 판단 배지는 AI 최초 결과에서 사람 선택·철회·근거
   const view=createRoutePhotos({photos:ui.photos,getNearbyCctvs:()=>({cctvFeatures:[camera],radiusM:25}),
     distance:(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])*111320,openGridWindow:()=>popup.window});
   t.after(()=>{view.destroy();popup.window.close();});
-  view.setRoute({ok:false},"badge-test",{endpointsKey:"badge-od",destination:camera.geometry.coordinates});
+  view.setRoute({ok:true,features:[segments.find(f=>f.properties.seg_uid===roadId)]},"badge-test",
+    {endpointsKey:"badge-od",destination:camera.geometry.coordinates});
   const tile=popup.window.document.querySelector(`[data-grid-site="${group.siteId}"]`);
   const badge=tile.querySelector(".route-cctv-tile-judgment"),image=tile.querySelector("img[data-photo-url]");
   assert.equal(badge.textContent,"가능");assert.match(badge.title,/AI 판단/);

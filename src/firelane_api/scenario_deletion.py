@@ -5,7 +5,7 @@
 현재본으로 쓰는 도로와, 지울 측정 실패가 관측을 비워 missing인 도로다(DECISIONS §416). 남은
 최근 관측이 측정 실패로 관측을 비운 결과면 missing이다. 파일(교체 전 사진 이력 포함)은
 장부(storage_object)를 discarded로 표시해 기존 보상 처리가 지운다. 진행 중인 분석이나 만료 전
-촬영 회차, 서버 경로 이력의 참조가 있으면 지우지 않고 409로 알린다. real 데이터셋은 호출
+촬영 회차, 서버 경로 이력이나 신고별 관제 판단 이력의 참조가 있으면 지우지 않고 409로 알린다. real 데이터셋은 호출
 쪽(features.scenarios)이 막는다.
 
 같은 시나리오의 사진 등록·분석 접수·촬영 회차 접수는 scenario_repository.lock_for_scenario_write로
@@ -136,6 +136,13 @@ def delete_scenario(tx: ScopedTransaction, scenario_id: str, *, actor_id: str) -
     if route_refs:
         raise ApiError("policy_unresolved", "서버 경로 조회 이력이 이 시나리오의 분석 결과를 참조해 삭제할 수 없습니다.",
                        fields={"route_segments": route_refs})
+    # 시나리오는 신고를 만들 때 고정된다. 철회·대체된 판단도 당시의 사진 버전과 분석 이력을 참조한다.
+    judgment_refs = _count(tx, sql.SQL("""SELECT count(DISTINCT (j.incident_id, j.judgment_id))
+        FROM {} j JOIN {} i ON i.id = j.incident_id WHERE i.definition->>'scenario_id' = %s""").format(
+        tx.table("incident_judgment"), tx.table("incident")), (scenario_id,))
+    if judgment_refs:
+        raise ApiError("policy_unresolved", "신고별 관제 판단의 근거 사진과 분석 이력을 보존해야 하므로 삭제할 수 없습니다.",
+                       fields={"incident_judgments": judgment_refs})
 
     photos = tx.execute(sql.SQL("""SELECT id, object_key, experiment_manifest_key FROM {}
         WHERE scenario_id = %s ORDER BY id FOR UPDATE""").format(tx.table("photo")),

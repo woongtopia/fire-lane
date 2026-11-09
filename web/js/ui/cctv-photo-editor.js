@@ -4,7 +4,7 @@ const IMAGE_TYPES = new Set(["image/jpeg","image/png","image/webp"]);
 const FIELDS = ["file","label","capturedAt","roadId","maskingStatus","privacyReviewRef"];
 let editorNumber = 0;
 
-const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value)
+export const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value)
   && Number.isFinite(Date.parse(`${value}T00:00:00Z`))
   && new Date(`${value}T00:00:00Z`).toISOString().slice(0,10) === value;
 

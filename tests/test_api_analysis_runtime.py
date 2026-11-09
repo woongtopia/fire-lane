@@ -331,6 +331,17 @@ def test_editable_checkout_finds_tools_without_health_check(monkeypatch, tmp_pat
     assert analysis_runtime.resolve_tools_dir() == tools_dir
 
 
+def test_plain_api_image_finds_its_frame_comparator(monkeypatch, tmp_path):
+    tools_dir = tmp_path / "tools"
+    tools_dir.mkdir()
+    (tools_dir / "frame_change.py").touch()
+    installed_module = tmp_path / "lib" / "site-packages" / "firelane_api" / "analysis_runtime.py"
+    monkeypatch.setattr(analysis_runtime, "__file__", str(installed_module))
+    monkeypatch.delenv("FIRELANE_MODEL_HEALTH_CHECK", raising=False)
+    monkeypatch.chdir(tmp_path)
+    assert analysis_runtime.resolve_tools_dir(required_file="frame_change.py") == tools_dir
+
+
 # --- 묶음 분석(#418): 작업자가 여러 장을 받으면 교환 한 번, 아니면 한 장씩. 결과는 사진마다 분리한다.
 
 

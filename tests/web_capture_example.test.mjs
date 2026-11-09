@@ -104,7 +104,7 @@ test("예시 방향이 없는 CCTV는 이유가 있는 실패로 남고 일부·
   const partial=(await rig.complete({camera_ids:[cameraIds[0],missing]})).completed;
   assert.equal(partial.status,"partial");
   const failed=partial.items.find(item=>item.camera_id===missing);
-  assert.equal(failed.analysis_status,"failed");assert.equal(failed.road_segment_id,null);
+  assert.equal(failed.analysis_status,"failed");assert.equal(failed.direction_id,null);assert.equal(failed.road_segment_id,null);
   for(const field of ["photo_id","captured_at","scene_version","analysis_photo_id","job_id","analysis_result_id"])assert.equal(failed[field],null);
   assert.equal(failed.reason_code,"example_direction_missing");assert.ok(failed.reason_message);
   const allFailed=(await rig.complete({camera_ids:[missing]})).completed;

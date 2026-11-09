@@ -1,0 +1,405 @@
+{
+  "experiment_id": "EXP-20261105-11",
+  "date": "2026-11-05",
+  "purpose": "동일한 두 저장 경로의 차로 수·회전 비교. 제품 알고리즘 및 지도 변경 없음.",
+  "lane_count": "국토지리정보원 1:1,000 수치지형도 A0020000의 양방향 합계. 도로 이름, 거리, 방향으로 연결한 길이 근사치. ITS는 진행방향별로만 별도 대조.",
+  "turn_count": "표준 비교는 45도 이상, 150도 이상은 별도 유턴. 구현 그래프의 접점별 집계와, 국토지리정보원 평면교차점 도형 및 ITS 링크로 같은 교차로를 확인한 집계를 병기한다. 후자의 교차부 공간 대응 허용오차는 5m이다.",
+  "interpretation": "두 후보 중 차로 수는 R04가 유리하며 실제 교차로 단위 총회전 및 총거리는 R03가 유리하다. 좌회전은 R04가 1회 적고 우회전은 3회 많다. 시간과 사고확률은 측정하지 않았다.",
+  "official_ngii_attribute_spec": "https://www.law.go.kr/LSW/flDownload.do?bylClsCd=200201&flNm=%5B%EB%B3%84%ED%91%9C+2%5D+%EC%88%98%EC%B9%98%EC%A7%80%ED%98%95%EB%8F%84+%EC%A7%80%ED%98%95%EC%A7%80%EB%AC%BC+%EC%86%8D%EC%84%B1%EB%AA%A9%EB%A1%9D%28%EA%B5%AC%EC%A1%B0%ED%99%94%29&flSeq=145877779",
+  "input_sha256": {
+    "data/field/experiments/EXP-20261105-10/EXP-20261105-10-routes.geojson": "f43528e3333f7ecaf77acadedd4615903255224ed7f60b6f436e1996cdb5b4f9",
+    "web/data/segments.geojson": "093d75299652ecf8b5203ecf5f8dabbbc98a80a0f522c9e1c16e112b36d280a1",
+    "data/processed/ngii1k_center_5186.gpkg": "d94e6d8c675a7bbb16bea2a476167e720e761b0f186b9416dccbd686bd382409",
+    "data/processed/ngii1k_xsec_5186.gpkg": "7d6272f2ca26257def008bb475b1a9f77df5866f12d4e9f97197f0cd8caba1e9",
+    "data/processed/node_link_5186.gpkg": "0a4cad66108d7afb07cf4608e6fc2448885df368cd223b558e3f26905ce8373d",
+    "data/processed/node_point_5186.gpkg": "da96590ce2b46eb5af41fb1a7cc71f5f0c16b722bc328ec101911d8b0b3caf8c",
+    "data/processed/turn_restriction.csv": "b445f6697e2b18fa947d5c7ad3dec4e3e6f8860c32657f80352843d5727c3fd0"
+  },
+  "results": [
+    {
+      "trace": "R03",
+      "name": "기존 안전 경로",
+      "meters": 1558.666,
+      "route_line_endpoints": [
+        [
+          126.93855641061015,
+          35.15007442835659
+        ],
+        [
+          126.926858,
+          35.147772
+        ]
+      ],
+      "ngii_two_way_lane_count_distance_m": {
+        "1": 230.524,
+        "2": 939.638,
+        "4": 354.7,
+        "6": 14.8,
+        "unknown": 19.004
+      },
+      "ngii_lane_coverage_pct": 98.78,
+      "ngii_4_or_more_lane_distance_m": 369.5,
+      "ngii_exclusive_sections": {
+        "필문대로": {
+          "6": 14.8
+        },
+        "동계천로": {
+          "unknown": 9.762,
+          "2": 228.237
+        },
+        "백서로": {
+          "1": 156.3
+        }
+      },
+      "ngii_mean_lanes_over_identified_m": 2.3495,
+      "its_distance_by_travel_direction_lanes_m": {
+        "1": 998.493658,
+        "2": 354.7,
+        "4": 14.8,
+        "unmatched": 190.672634
+      },
+      "gis_turns_by_graph_node_45deg": {
+        "L": 5,
+        "R": 4,
+        "U": 0
+      },
+      "estimated_turns_by_intersection_45deg": {
+        "L": 4,
+        "R": 3,
+        "U": 0
+      },
+      "turn_positions": [
+        {
+          "anglesBySpan": {
+            "5": 75.111,
+            "10": 76.383,
+            "15": 76.797
+          },
+          "nodes": [
+            104
+          ],
+          "area": 2052,
+          "from": "밤실로30번길",
+          "to": "밤실로30번길",
+          "angle": 76.383,
+          "turn": "R"
+        },
+        {
+          "anglesBySpan": {
+            "5": -135.75,
+            "10": -135.75,
+            "15": -135.75
+          },
+          "nodes": [
+            103
+          ],
+          "area": 2051,
+          "from": "밤실로30번길",
+          "to": "밤실로",
+          "angle": -135.75,
+          "turn": "L"
+        },
+        {
+          "anglesBySpan": {
+            "5": 91.342,
+            "10": 90.955,
+            "15": 90.851
+          },
+          "nodes": [
+            94
+          ],
+          "area": 2719,
+          "from": "밤실로",
+          "to": "준법로",
+          "angle": 90.955,
+          "turn": "R"
+        },
+        {
+          "anglesBySpan": {
+            "5": -78.826,
+            "10": -78.826,
+            "15": -78.826
+          },
+          "nodes": [
+            578,
+            579
+          ],
+          "area": 2611,
+          "from": "준법로",
+          "to": "지산로",
+          "angle": -78.826,
+          "turn": "L"
+        },
+        {
+          "anglesBySpan": {
+            "5": 93.247,
+            "10": 95.169,
+            "15": 95.808
+          },
+          "nodes": [
+            525,
+            526
+          ],
+          "area": 2564,
+          "from": "지산로",
+          "to": "지호로",
+          "angle": 95.169,
+          "turn": "R"
+        },
+        {
+          "anglesBySpan": {
+            "5": -84.628,
+            "10": -84.628,
+            "15": -84.628
+          },
+          "nodes": [
+            78
+          ],
+          "area": 2488,
+          "from": "동계천로",
+          "to": "백서로",
+          "angle": -84.628,
+          "turn": "L"
+        },
+        {
+          "anglesBySpan": {
+            "5": -104.784,
+            "10": -104.784,
+            "15": -104.784
+          },
+          "nodes": [
+            73
+          ],
+          "area": 2424,
+          "from": "백서로",
+          "to": "백서로224번길",
+          "angle": -104.784,
+          "turn": "L"
+        }
+      ]
+    },
+    {
+      "trace": "R04",
+      "name": "큰길 우선 경로",
+      "meters": 1597.366,
+      "route_line_endpoints": [
+        [
+          126.93855641061015,
+          35.15007442835659
+        ],
+        [
+          126.926858,
+          35.147772
+        ]
+      ],
+      "ngii_two_way_lane_count_distance_m": {
+        "1": 111.735,
+        "2": 822.801,
+        "4": 354.7,
+        "6": 294.2,
+        "unknown": 13.93
+      },
+      "ngii_lane_coverage_pct": 99.13,
+      "ngii_4_or_more_lane_distance_m": 648.9,
+      "ngii_exclusive_sections": {
+        "필문대로": {
+          "6": 294.2
+        },
+        "장동로": {
+          "2": 111.4
+        },
+        "백서로": {
+          "unknown": 4.689,
+          "1": 37.511
+        }
+      },
+      "ngii_mean_lanes_over_identified_m": 3.1206,
+      "its_distance_by_travel_direction_lanes_m": {
+        "1": 900.026992,
+        "2": 354.7,
+        "4": 294.2,
+        "unmatched": 48.4393
+      },
+      "gis_turns_by_graph_node_45deg": {
+        "L": 3,
+        "R": 6,
+        "U": 0
+      },
+      "estimated_turns_by_intersection_45deg": {
+        "L": 3,
+        "R": 6,
+        "U": 0
+      },
+      "turn_positions": [
+        {
+          "anglesBySpan": {
+            "5": 75.111,
+            "10": 76.383,
+            "15": 76.797
+          },
+          "nodes": [
+            104
+          ],
+          "area": 2052,
+          "from": "밤실로30번길",
+          "to": "밤실로30번길",
+          "angle": 76.383,
+          "turn": "R"
+        },
+        {
+          "anglesBySpan": {
+            "5": -135.75,
+            "10": -135.75,
+            "15": -135.75
+          },
+          "nodes": [
+            103
+          ],
+          "area": 2051,
+          "from": "밤실로30번길",
+          "to": "밤실로",
+          "angle": -135.75,
+          "turn": "L"
+        },
+        {
+          "anglesBySpan": {
+            "5": 91.342,
+            "10": 90.955,
+            "15": 90.851
+          },
+          "nodes": [
+            94
+          ],
+          "area": 2719,
+          "from": "밤실로",
+          "to": "준법로",
+          "angle": 90.955,
+          "turn": "R"
+        },
+        {
+          "anglesBySpan": {
+            "5": -78.826,
+            "10": -78.826,
+            "15": -78.826
+          },
+          "nodes": [
+            578,
+            579
+          ],
+          "area": 2611,
+          "from": "준법로",
+          "to": "지산로",
+          "angle": -78.826,
+          "turn": "L"
+        },
+        {
+          "anglesBySpan": {
+            "5": 93.247,
+            "10": 95.169,
+            "15": 95.808
+          },
+          "nodes": [
+            525,
+            526
+          ],
+          "area": 2564,
+          "from": "지산로",
+          "to": "지호로",
+          "angle": 95.169,
+          "turn": "R"
+        },
+        {
+          "anglesBySpan": {
+            "5": -79.322,
+            "10": -79.322,
+            "15": -79.147
+          },
+          "nodes": [
+            496
+          ],
+          "area": 2508,
+          "from": "지호로",
+          "to": "필문대로",
+          "angle": -79.322,
+          "turn": "L"
+        },
+        {
+          "anglesBySpan": {
+            "5": 88.49,
+            "10": 88.333,
+            "15": 88.28
+          },
+          "nodes": [
+            456,
+            457,
+            454
+          ],
+          "area": 2516,
+          "from": "필문대로",
+          "to": "장동로",
+          "angle": 88.333,
+          "turn": "R"
+        },
+        {
+          "anglesBySpan": {
+            "5": 116.395,
+            "10": 102.648,
+            "15": 98.043
+          },
+          "nodes": [
+            71
+          ],
+          "area": 2419,
+          "from": "장동로",
+          "to": "백서로",
+          "angle": 102.648,
+          "turn": "R"
+        },
+        {
+          "anglesBySpan": {
+            "5": 75.271,
+            "10": 70.325,
+            "15": 68.353
+          },
+          "nodes": [
+            73
+          ],
+          "area": 2424,
+          "from": "백서로",
+          "to": "백서로224번길",
+          "angle": 70.325,
+          "turn": "R"
+        }
+      ]
+    }
+  ],
+  "differences_orange_minus_blue": {
+    "meters": 38.7,
+    "one_lane_m": -118.789,
+    "four_plus_lane_m": 279.4,
+    "left": -1,
+    "right": 3,
+    "total_turns": 2
+  },
+  "junction_evidence": {
+    "R03 지호로→동계천로": {
+      "node": "1750002204",
+      "in": "1750018501",
+      "out": "1750019800",
+      "signed_angle_deg_left_positive_8m": 2.87
+    },
+    "R04 지호로→필문대로": {
+      "node": "1750002204",
+      "in": "1750018501",
+      "out": "1750004501",
+      "signed_angle_deg_left_positive_8m": 84.08
+    },
+    "R04 필문대로→장동로": {
+      "node": "1750002107",
+      "in": "1750004400",
+      "out": "1750016700",
+      "signed_angle_deg_left_positive_8m": -97.06
+    }
+  },
+  "evidence": "EXP-20261105-11-evidence.zip"
+}

@@ -19,7 +19,7 @@ _ID = r"[A-Za-z0-9_-]{1,128}"
 _ROUTES = (
     (re.compile(r"/api/v1/photos"), frozenset({"GET", "POST"})),
     (re.compile(rf"/api/v1/photos/{_ID}"), frozenset({"GET", "PUT"})),
-    (re.compile(rf"/api/v1/photos/{_ID}/content"), frozenset({"GET"})),
+    (re.compile(rf"/api/v1/photos/{_ID}/(?:content|frame-comparison)"), frozenset({"GET"})),
     (re.compile(r"/api/v1/analysis-jobs"), frozenset({"POST"})),
     (re.compile(rf"/api/v1/analysis-jobs/{_ID}"), frozenset({"GET"})),
     # 저장된 분석 그림·측정 근거·DaCUP 마스크 조회만 중계한다(09 §3.5~§3.5b). 분석을 새로 실행하지 않는다.
@@ -31,6 +31,11 @@ _ROUTES = (
     (re.compile(rf"/api/v1/roads/{_ID}/manual-judgments"), frozenset({"GET", "POST"})),
     (re.compile(rf"/api/v1/manual-judgments/{_ID}/revocation"), frozenset({"POST"})),
     (re.compile(r"/api/v1/catalog"), frozenset({"GET"})),
+    (re.compile(r"/api/v1/scenarios"), frozenset({"GET"})),
+    (re.compile(rf"/api/v1/scenarios/{_ID}/virtual-cameras"), frozenset({"GET"})),
+    (re.compile(rf"/api/v1/incidents/{_ID}"), frozenset({"GET", "PUT"})),
+    (re.compile(rf"/api/v1/incidents/{_ID}/judgments"), frozenset({"POST"})),
+    (re.compile(rf"/api/v1/incidents/{_ID}/judgments/{_ID}/(?:revocation|recheck)"), frozenset({"POST"})),
 )
 _RESPONSE_TYPES = frozenset({"application/json", "image/jpeg", "image/png", "image/webp"})
 

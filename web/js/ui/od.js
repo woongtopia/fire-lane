@@ -34,7 +34,7 @@ import { $ } from "../dom.js";
 import { searchPlaces } from "./places.js";
 import { computeRouteChoices, showRoute, clearRoute, projectRoadPoint } from "./route.js";
 import { makeOdPinImage, OD_PIN_W, OD_PIN_H } from "../icons/odpin.js";
-import { apartmentPlaces } from "../apartment-candidates.js";
+import { apartmentPlaces, evidenceRoadId } from "../apartment-candidates.js";
 import { refreshClock } from "./clock.js";
 
 /* 색. 출발은 **흰 면에 파란 글자**, 도착은 **파란 면에 흰 글자**다.
@@ -81,6 +81,9 @@ let ROUTE_PHOTOS = null; // 기본 GIS의 현재 선택 경로 CCTV 조회. 경�
 let ROUTE_OPTIONS = () => ({}); // 현재 차량·사진·유효 판단의 평가 함수.
 let ON_ENDPOINTS_CHANGE = () => {}; // 사용자 입력 변경만 전달한다. 분석 뒤 경로 재계산과 구분한다.
 let ENDPOINTS_KEY = "";
+let reviewTimer=null, routeGeneration=0, historyContext=null;
+let lastJudgments=null, heldGuide=null;
+const priorRoadRoutes=new Map();
 let PICK_ERROR = "";    // 도로 지정 중 자료가 없으면 이전 지점을 보존한다
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g,
@@ -218,12 +221,19 @@ function routeHTML(){
         <b>도로상 경로 없음</b><span>${esc(ROUTE.reason)}</span></div>`;
 
   const entrances = ROUTE.access?.filter(a => a.selection === "entrance") || [];
-  const title = entrances.some(a => a.role === "to") ? "골목 입구까지 안전 경로"
+  const title = ROUTE_CHOICES?.reviewStatus==="awaiting" ? "이전 안내 · 관제 재확인 대기"
+    : entrances.some(a => a.role === "to") ? "골목 입구까지 안전 경로"
     : entrances.length ? "골목 입구부터 안전 경로" : "안전 경로";
+  const reviewMessage={pending:"관제 허용 구간 이후를 재계산 중입니다. 현재 가능한 경로를 안내합니다.",
+    applied:"관제가 통행 가능으로 확인한 구간을 경유합니다.",
+    awaiting:"재확인이 필요한 도로는 지도에서 현재 AI 색으로 표시합니다.",
+    holdUnavailable:"이전 안내 경로를 현재 도로 상태에서 확인할 수 없어 가능한 경로를 다시 표시합니다.",
+    error:"관제 허용 구간 이후 경로를 계산하지 못해 현재 가능한 경로를 안내합니다.",
+    unreachable:"관제 허용 구간에서 목적지까지 이어지는 경로가 없어 현재 가능한 경로를 안내합니다."}[ROUTE_CHOICES?.reviewStatus];
   return `
     <div class="od-route${ROUTE_CHOICES ? " od-route-choice-summary" : ""}"${ROUTE_CHOICES ? ` style="${routeColorStyle(ROUTE_POLICY)}"` : ""}>
       <div class="od-rt-top"><b>${title} · ${metersText(ROUTE.meters)}</b>
-        <span>${ROUTE.segCount}구간</span></div>
+        <span>${ROUTE.segCount}구간</span></div>${reviewMessage ? `<p role="status">${reviewMessage}</p>` : ""}
     </div>`;
 }
 
@@ -253,7 +263,7 @@ function render(){
               aria-label="출발지와 도착지 맞바꾸기"${any ? "" : " disabled"}>${SWAP_SVG}</button>
     </div>
     ${fieldHTML("to")}
-    ${routeHTML()}
+    <div data-route-summary>${routeHTML()}</div>
     ${ROUTE_REVIEW ? `<div data-route-review>${ROUTE_REVIEW.buttonHTML()}</div>` : ""}
     ${ROUTE_PHOTOS ? `<div data-route-cctvs>${ROUTE_PHOTOS.summaryHTML()}</div>` : ""}
     <div class="od-foot">
@@ -368,23 +378,67 @@ function setPoint(key, pt){
   if(OD.picking) endPick();
   closeDrop();
   redraw();
+  // 새 신고의 첫 경로를 계산하기 전에 앞 신고의 촬영 근거를 해제한다.
+  notifyEndpoints();
   recompute();
   render();
-  notifyEndpoints();
 }
 
 /* 두 지점이 다 있으면 경로를 다시 찾는다. 하나라도 없으면 선을 지운다 —
    옛 경로가 남으면 "지금 이 두 점의 경로" 로 읽힌다. */
 function recompute(){
-  ROUTE_CHOICES = null;
+  const revision=++routeGeneration;
+  clearTimeout(reviewTimer);reviewTimer=null;
   if(OD.from && OD.to){
     const options = ROUTE_OPTIONS();
-    // 경로를 계산한 차량 설명을 보관해 후보 전환 때도 같은 기준을 표시한다.
-    ROUTE_CHOICES = {...computeRouteChoices(OD.from, OD.to, options),
-      vehicle:options.vehicle ? {...options.vehicle} : null};
-    ROUTE = ROUTE_CHOICES[ROUTE_POLICY];
-    showRoute(ROUTE);
-  } else { ROUTE = null; clearRoute(); }
+    const context=JSON.stringify([ENDPOINTS_KEY,OD.from.complexId,OD.to.complexId,options.vehicle,
+      options.incidentId ?? null]);
+    const previous=historyContext===context ? ROUTE : null;
+    if(historyContext!==context){priorRoadRoutes.clear();lastJudgments=null;heldGuide=null;historyContext=context;}
+    const judgments=JSON.stringify(options.judgmentIds ?? []);
+    const saveRoute=choices=>{
+      ROUTE_CHOICES={...choices,vehicle:options.vehicle ? {...options.vehicle} : null};
+      ROUTE=choices[ROUTE_POLICY];showRoute(ROUTE);
+    };
+    const normal=(deferReview=true)=>computeRouteChoices(OD.from,OD.to,{...options,previousRoute:previous,
+      preferredRoute:priorRoadRoutes.get(options.reviewedRoad?.roadId),deferReview});
+    let result;
+    if(options.previousGuidancePolicy){
+      // 같은 판단들이 반영된 화면이면 실제 안내선을 유지한다. 다른 PC에서 처음 열면
+      // 서버의 같은 신고·차량 판단으로 안내선을 복원한다. 다른 도로가 막히면 이전 선을 쓰지 않는다.
+      if(heldGuide?.judgments!==judgments)heldGuide={judgments,route:lastJudgments===judgments ? previous : null};
+      result=computeRouteChoices(OD.from,OD.to,{edgePolicy:options.previousGuidancePolicy,
+        reviewedRoad:options.previousReviewedRoad, previousRoute:heldGuide.route, holdGuidance:true});
+      if(result.reviewStatus==="awaiting")heldGuide.route=result.safe;
+      else result={...normal(false),reviewStatus:"holdUnavailable"};
+    }else{heldGuide=null;result=normal();}
+    lastJudgments=judgments;
+    const {finishReview,...choices}=result;
+    saveRoute(choices);
+    // 같은 신고·차량에서 실제 검토할 수 있었던 후보의 진입로를 보존한다.
+    const remember=candidate=>{
+      if(candidate?.ok)for(const feature of candidate.features){
+        priorRoadRoutes.set(evidenceRoadId(candidate,feature.properties),candidate);
+      }
+    };
+    if(choices.reviewStatus!=="awaiting")remember(choices.fast);
+    remember(choices.safe);
+    if(finishReview){
+      reviewTimer=setTimeout(()=>{
+        if(routeGeneration!==revision)return;
+        const current=ROUTE_OPTIONS().reviewedRoad;
+        if(current?.judgmentId!==options.reviewedRoad.judgmentId || current?.roadId!==options.reviewedRoad.roadId){
+          recompute();render();return;
+        }
+        try { saveRoute(finishReview()); }
+        catch { saveRoute({...choices,reviewStatus:"error"}); }
+        remember(ROUTE);
+        syncRoutePhotos();
+        const summary=HOST?.querySelector("[data-route-summary]");
+        if(summary)summary.innerHTML=routeHTML();
+      },0);
+    }
+  } else { ROUTE = null; ROUTE_CHOICES=null; priorRoadRoutes.clear();historyContext=null;lastJudgments=null;heldGuide=null;clearRoute(); }
   syncRoutePhotos();
 }
 
@@ -473,11 +527,11 @@ function swap(){
   OD.from = from; OD.to = to;
   refreshClock();
   endPick(); closeDrop();
-  redraw(); recompute(); render();
-  notifyEndpoints();
+  redraw(); notifyEndpoints(); recompute(); render();
 }
 
 function reset(){
+  ++routeGeneration;clearTimeout(reviewTimer);priorRoadRoutes.clear();historyContext=null;
   OD.from = OD.to = null; OD.incidentAt = null; OD.incidentManual = false; ROUTE = null; ROUTE_CHOICES = null;
   refreshClock();
   endPick(); closeDrop(); redraw(); clearRoute(); syncRoutePhotos(); render();
@@ -685,13 +739,6 @@ export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({}
       if(host) host.innerHTML = ROUTE_REVIEW?.buttonHTML() || "";
     },
   }) || null;
-  if(ROUTE_REVIEW){
-    const current = ROUTE_REVIEW;
-    S.map.on("remove",() => {
-      if(ROUTE_REVIEW === current) ROUTE_REVIEW = null;
-      current.destroy();
-    });
-  }
   ROUTE_PHOTOS = routePhotos?.({
     // 사진 자료의 지연 도착은 입력 중인 장소 검색과 경로 계산을 건드리지 않는다.
     onChange(){
@@ -704,14 +751,14 @@ export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({}
     },
     onSelectionChange(){ ROUTE_PHOTOS?.updateSelection(HOST); },
   }) || null;
-  if(ROUTE_PHOTOS){
-    const current = ROUTE_PHOTOS;
-    S.map.on("remove",() => {
-      if(ROUTE_PHOTOS === current) ROUTE_PHOTOS = null;
-      current.destroy();
-    });
-    syncRoutePhotos();
-  }
+  if(ROUTE_PHOTOS)syncRoutePhotos();
+  const currentPhotos=ROUTE_PHOTOS,currentReview=ROUTE_REVIEW;
+  S.map.on("remove",()=>{
+    ++routeGeneration;clearTimeout(reviewTimer);priorRoadRoutes.clear();
+    if(ROUTE_REVIEW===currentReview) ROUTE_REVIEW=null;
+    if(ROUTE_PHOTOS===currentPhotos) ROUTE_PHOTOS=null;
+    currentReview?.destroy();currentPhotos?.destroy();
+  });
   S.map.on("click", onMapClick);
   document.addEventListener("keydown", e => {
     if(e.key === "Escape" && OD.picking){ endPick(); render(); }
@@ -721,8 +768,20 @@ export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({}
       || Math.abs(point.c[0])>180 || Math.abs(point.c[1])>90)throw new TypeError("도착지 경위도가 필요합니다.");
     setPoint("to",{...point,c:[...point.c]});
   };
-  if(!HOST || !HOST.addEventListener) return {refresh,setDestination};   // 패널이 없어도 지도는 뜬다
+  const restoreEndpoints=(from,to)=>{
+    const valid=c=>Array.isArray(c) && c.length===2 && c.every(Number.isFinite)
+      && Math.abs(c[0])<=180 && Math.abs(c[1])<=90;
+    const copy=p=>{
+      if(!p || typeof p.name!=="string" || !p.name.trim() || !valid(p.c) || (p.roadC!=null && !valid(p.roadC)))
+        throw new TypeError("공유 신고의 출발·도착 이름과 좌표가 필요합니다.");
+      return {...p,c:[...p.c],...(p.roadC ? {roadC:[...p.roadC]} : {})};
+    };
+    const origin=copy(from),destination=copy(to);
+    noteIncident(OD.to,destination); OD.from=origin;OD.to=destination;
+    refreshClock();endPick();closeDrop();redraw();notifyEndpoints();recompute();render();
+  };
+  if(!HOST || !HOST.addEventListener) return {refresh,setDestination,restoreEndpoints};   // 패널이 없어도 지도는 뜬다
   bindPanel();
   render();
-  return {refresh,setDestination};
+  return {refresh,setDestination,restoreEndpoints};
 }

@@ -13,6 +13,28 @@ const input=(extra={})=>({siteId:"camera-a",photoId:null,expectedVersion:null,la
   roadId:"road-a",sourceKind:"field_photo",maskingStatus:"masked",privacyReviewRef:"가림 확인",
   file:new File(["image"],"photo.jpg",{type:"image/jpeg"}),...extra});
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
+test("가상 CCTV 사진은 모든 페이지에서 시나리오와 카메라를 지정하고 응답 출처를 대조한다",async t=>{
+  const camera="virtual-cctv-test-1",scenario="scene-a",calls=[];
+  let extra={};
+  const api=createCctvPhotoApi({dataset:"simulation",request:async(path,{query,signal})=>{
+    calls.push({path,query,signal});
+    return {items:[record({photo_id:query.cursor ? "photo-2" : "photo-1",camera_id:camera,scenario_id:scenario,
+      source_kind:"simulation",scene_version:"v1",...extra})],next_cursor:query.cursor ? null : "next"};
+  }});
+  t.after(()=>api.destroy());
+  const rows=await api.list(camera,{scenarioId:scenario});
+  assert.deepEqual(rows.map(row=>[row.photoId,row.scenarioId,row.sceneVersion,row.dataset]),
+    [["photo-1",scenario,"v1","simulation"],["photo-2",scenario,"v1","simulation"]]);
+  assert.deepEqual(calls.map(call=>[call.path,call.query]),
+    [null,"next"].map(cursor=>["/photos",{camera_id:camera,cursor,scenario_id:scenario}]));
+  for(extra of [{scenario_id:"scene-b"},{camera_id:"another-camera"},{scenario_id:null},{source_kind:"field_photo"}]){
+    await assert.rejects(api.list(camera,{scenarioId:scenario}),/다른|시나리오/);
+  }
+  const controller=new AbortController();controller.abort();
+  const count=calls.length;
+  await assert.rejects(api.list(camera,{scenarioId:scenario,signal:controller.signal}),{name:"AbortError"});
+  assert.equal(calls.length,count);
+});
 function fixture(t,request){
   const calls=[],timers=[],cancelled=[],revoked=[],analysis=[];
   const values=new Map(),storage={getItem:key=>values.get(key) ?? null,setItem:(key,value)=>values.set(key,value)};
@@ -167,8 +189,9 @@ test("전체 초기화는 외부 신호를 받은 분석 POST도 취소한다",a
 
 test("공유 목록은 CCTV별 페이지를 읽고 다른 CCTV 응답을 거절한다",async t=>{
   const rig=fixture(t,async(path,options)=>options.query.cursor
-    ? {items:[record({photo_id:"photo-b"})],next_cursor:null} : {items:[record()],next_cursor:"page-b"});
-  assert.equal((await rig.api.list("camera-a")).length,2);
+    ? {items:[record({photo_id:"photo-b"})],next_cursor:null} : {items:[record({sha256:"a".repeat(64)})],next_cursor:"page-b"});
+  const listed=await rig.api.list("camera-a");
+  assert.equal(listed.length,2);assert.equal(listed[0].sha256,"a".repeat(64));
   assert.equal(rig.calls[1].query.camera_id,"camera-a");assert.equal(rig.calls[1].query.cursor,"page-b");
   const wrong=fixture(t,async()=>({items:[record({camera_id:"camera-other"})],next_cursor:null}));
   await assert.rejects(wrong.api.list("camera-a"),/다른 CCTV/);

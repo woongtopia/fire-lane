@@ -15,6 +15,7 @@
           "captureAccuracyM": 15.8,
           "viewBearingDeg": 0,
           "viewBearingBasis": "사진 설명의 동계천로 방향·북쪽 교차로와 연결 도로의 남북축 기준",
+          "viewBearingSha256": "94b4a278a880a0107674e05d128bda0051022c5ef5805a12a760c9ac675af37d",
           "url": "./assets/demo/cctv/photo-4777.jpg"
         },
         {
@@ -28,6 +29,7 @@
           "captureAccuracyM": 48.3,
           "viewBearingDeg": 180,
           "viewBearingBasis": "같은 촬영 지점에서 동계천로 방향(북쪽)의 반대편을 보는 사진 설명 기준",
+          "viewBearingSha256": "67616b249f06b5d404a38f8390f2adc695b0398d7dc61455db4b1b6a1924eafb",
           "url": "./assets/demo/cctv/photo-4780.jpg"
         }
       ],
@@ -52,6 +54,7 @@
           "captureAccuracyM": 14.2,
           "viewBearingDeg": 0,
           "viewBearingBasis": "사진 설명의 백서로 북쪽 방향 기준",
+          "viewBearingSha256": "054672de25ed7e8019f73208fedb9c3edf7c2f437bef2fac628f745f3661b68c",
           "url": "./assets/demo/cctv/photo-4760.jpg"
         },
         {
@@ -65,6 +68,7 @@
           "captureAccuracyM": 14.2,
           "viewBearingDeg": 180,
           "viewBearingBasis": "사진 설명의 백서로 남쪽 방향 기준",
+          "viewBearingSha256": "92dc3b4d2978de131f84829fcaf581507fa7cbb9d8361ba6102f2dae5782f515",
           "url": "./assets/demo/cctv/photo-4763.jpg"
         },
         {
@@ -78,6 +82,7 @@
           "captureAccuracyM": 10.3,
           "viewBearingDeg": 0,
           "viewBearingBasis": "사진 설명의 백서로 북쪽 방향 기준",
+          "viewBearingSha256": "0c2d17054c696d4fc208c277eb76311418d2fa84748f55a30dd431d967920976",
           "url": "./assets/demo/cctv/photo-4757.jpg"
         },
         {
@@ -91,6 +96,7 @@
           "captureAccuracyM": 13.0,
           "viewBearingDeg": 90,
           "viewBearingBasis": "CCTV 설치점 앞에서 동쪽으로 이어지는 백서로224번길 진입 골목·갈림길의 지도 방향 기준; demo-road-photos.json 연결 후보 DM-193327-283490-U9HZ",
+          "viewBearingSha256": "29ccc8a0fd7d383c53dd7e15312d3160b5e8123254d3f1ce0c527d528132bb9a",
           "url": "./assets/demo/cctv/photo-4754.jpg"
         }
       ],
@@ -115,6 +121,7 @@
           "captureAccuracyM": 14.2,
           "viewBearingDeg": 180,
           "viewBearingBasis": "동계천로 교차로에서 남쪽 백서로를 바라보는 사진 설명·도로 방향 기준",
+          "viewBearingSha256": "5a97a9ea40d678868762a9fa6a2dbcbf4912fa5e2a3e18fc2899863ef335a38a",
           "url": "./assets/demo/cctv/photo-4774.jpg"
         }
       ],
