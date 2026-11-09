@@ -1,0 +1,1603 @@
+{
+  "experiment": "EXP-20261105-10",
+  "metric": "sum of traversed GIS pieces with width_min_m < 6m",
+  "originDev": "02494eb284fc6aa38d3c3dd1f8a36d68216bea4a",
+  "workingCommit": "53cba12d6550e2a9988d4902d0d5d9b58409e102",
+  "sourceSha256": {
+    "web/data/segments.geojson": "093d75299652ecf8b5203ecf5f8dabbbc98a80a0f522c9e1c16e112b36d280a1",
+    "web/data/route_vehicle.json": "22ddff2ec8f54e45d460868ae2f6f7371e6c5a2744732dc949dac2093b28f470",
+    "web/data/stations.geojson": "fcae4cdae12a84abea5335ccbe66d293733b24b24b4edcb228447c21cf0d4781",
+    "web/js/ui/route.js": "48a47c28300fcf65911748f4ae72114849ea9b17300dcae210dcd2ca922c50f8",
+    "web/js/road-assessment/width-policy.js": "0d436c22118af3a5ed346dea57e503fef5121cf0061e0bef16d67b131d3144df"
+  },
+  "capsPercent": [
+    0,
+    5,
+    10,
+    20
+  ],
+  "primaryCapPercent": 10,
+  "thresholdM": 6,
+  "vehicleWidthsM": [
+    2.41,
+    2.5,
+    1.9
+  ],
+  "constraints": "source/target fixed; each of needs_cv and unknown meters <= corresponding baseline; blocked excluded",
+  "objective": [
+    "minimize narrow meters",
+    "minimize total meters"
+  ],
+  "solver": "non-dominated labels with reverse shortest-distance bounds; 1e-7 m tolerance",
+  "results": [
+    {
+      "station": "동부소방서",
+      "destination": "A",
+      "vehicleWidthM": 2.41,
+      "endpoints": [
+        {
+          "role": "from",
+          "placeCoordinate": [
+            126.914765,
+            35.154579
+          ],
+          "roadCoordinate": [
+            126.91492345938434,
+            35.15475294469878
+          ],
+          "distance": 24.144679221027214,
+          "unverified": true,
+          "selection": "nearest",
+          "roadName": "제봉로222번길"
+        },
+        {
+          "role": "to",
+          "placeCoordinate": [
+            126.926858,
+            35.147772
+          ],
+          "roadCoordinate": [
+            126.926858,
+            35.147772
+          ],
+          "distance": 0,
+          "unverified": false,
+          "selection": "manual",
+          "roadName": "백서로224번길"
+        }
+      ],
+      "baseline": {
+        "trace": "R01",
+        "meters": 1471.314105,
+        "narrowM": 57.7,
+        "needsCvM": 0,
+        "unknownM": 0,
+        "blockedM": 0,
+        "widthMissingM": 0,
+        "roadNameEndsInGilM": 84.370062,
+        "roadNameMissingM": 0,
+        "roadSequence": [
+          "제봉로222번길",
+          "제봉로212번길",
+          "구성로",
+          "제봉로",
+          "장동로",
+          "백서로",
+          "백서로224번길"
+        ],
+        "narrowByRoadM": {
+          "백서로": 42.2,
+          "백서로224번길": 15.5
+        }
+      },
+      "candidates": [
+        {
+          "distanceAllowancePercent": 0,
+          "trace": "R01",
+          "meters": 1471.314105,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 84.370062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 5,
+          "trace": "R01",
+          "meters": 1471.314105,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 84.370062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 10,
+          "trace": "R01",
+          "meters": 1471.314105,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 84.370062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 20,
+          "trace": "R01",
+          "meters": 1471.314105,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 84.370062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        }
+      ]
+    },
+    {
+      "station": "동부소방서",
+      "destination": "C",
+      "vehicleWidthM": 2.41,
+      "endpoints": [
+        {
+          "role": "from",
+          "placeCoordinate": [
+            126.914765,
+            35.154579
+          ],
+          "roadCoordinate": [
+            126.91492345938434,
+            35.15475294469878
+          ],
+          "distance": 24.144679221027214,
+          "unverified": true,
+          "selection": "nearest",
+          "roadName": "제봉로222번길"
+        },
+        {
+          "role": "to",
+          "placeCoordinate": [
+            126.927202,
+            35.147838
+          ],
+          "roadCoordinate": [
+            126.927202,
+            35.147838
+          ],
+          "distance": 0,
+          "unverified": false,
+          "selection": "manual",
+          "roadName": "백서로224번길"
+        }
+      ],
+      "baseline": {
+        "trace": "R02",
+        "meters": 1503.514105,
+        "narrowM": 89.9,
+        "needsCvM": 0,
+        "unknownM": 0,
+        "blockedM": 0,
+        "widthMissingM": 0,
+        "roadNameEndsInGilM": 116.570062,
+        "roadNameMissingM": 0,
+        "roadSequence": [
+          "제봉로222번길",
+          "제봉로212번길",
+          "구성로",
+          "제봉로",
+          "장동로",
+          "백서로",
+          "백서로224번길"
+        ],
+        "narrowByRoadM": {
+          "백서로": 42.2,
+          "백서로224번길": 47.7
+        }
+      },
+      "candidates": [
+        {
+          "distanceAllowancePercent": 0,
+          "trace": "R02",
+          "meters": 1503.514105,
+          "narrowM": 89.9,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 116.570062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 47.7
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 5,
+          "trace": "R02",
+          "meters": 1503.514105,
+          "narrowM": 89.9,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 116.570062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 47.7
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 10,
+          "trace": "R02",
+          "meters": 1503.514105,
+          "narrowM": 89.9,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 116.570062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 47.7
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 20,
+          "trace": "R02",
+          "meters": 1503.514105,
+          "narrowM": 89.9,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 116.570062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 47.7
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        }
+      ]
+    },
+    {
+      "station": "지산119안전센터",
+      "destination": "A",
+      "vehicleWidthM": 2.41,
+      "endpoints": [
+        {
+          "role": "from",
+          "placeCoordinate": [
+            126.938531,
+            35.149963
+          ],
+          "roadCoordinate": [
+            126.93855641061015,
+            35.15007442835659
+          ],
+          "distance": 12.617987526586743,
+          "unverified": true,
+          "selection": "nearest",
+          "roadName": "밤실로30번길"
+        },
+        {
+          "role": "to",
+          "placeCoordinate": [
+            126.926858,
+            35.147772
+          ],
+          "roadCoordinate": [
+            126.926858,
+            35.147772
+          ],
+          "distance": 0,
+          "unverified": false,
+          "selection": "manual",
+          "roadName": "백서로224번길"
+        }
+      ],
+      "baseline": {
+        "trace": "R03",
+        "meters": 1558.666293,
+        "narrowM": 139.1,
+        "needsCvM": 0,
+        "unknownM": 3.7,
+        "blockedM": 0,
+        "widthMissingM": 0,
+        "roadNameEndsInGilM": 180.635812,
+        "roadNameMissingM": 0,
+        "roadSequence": [
+          "밤실로30번길",
+          "밤실로",
+          "준법로",
+          "지산로",
+          "지호로",
+          "필문대로",
+          "동계천로",
+          "백서로",
+          "백서로224번길"
+        ],
+        "narrowByRoadM": {
+          "백서로": 123.6,
+          "백서로224번길": 15.5
+        }
+      },
+      "candidates": [
+        {
+          "distanceAllowancePercent": 0,
+          "trace": "R03",
+          "meters": 1558.666293,
+          "narrowM": 139.1,
+          "needsCvM": 0,
+          "unknownM": 3.7,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 180.635812,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "밤실로30번길",
+            "밤실로",
+            "준법로",
+            "지산로",
+            "지호로",
+            "필문대로",
+            "동계천로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 123.6,
+            "백서로224번길": 15.5
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 5,
+          "trace": "R04",
+          "meters": 1597.366293,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 180.635812,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "밤실로30번길",
+            "밤실로",
+            "준법로",
+            "지산로",
+            "지호로",
+            "필문대로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 38.7,
+          "narrowSavedM": 81.4
+        },
+        {
+          "distanceAllowancePercent": 10,
+          "trace": "R04",
+          "meters": 1597.366293,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 180.635812,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "밤실로30번길",
+            "밤실로",
+            "준법로",
+            "지산로",
+            "지호로",
+            "필문대로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 38.7,
+          "narrowSavedM": 81.4
+        },
+        {
+          "distanceAllowancePercent": 20,
+          "trace": "R04",
+          "meters": 1597.366293,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 180.635812,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "밤실로30번길",
+            "밤실로",
+            "준법로",
+            "지산로",
+            "지호로",
+            "필문대로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 38.7,
+          "narrowSavedM": 81.4
+        }
+      ]
+    },
+    {
+      "station": "동부소방서",
+      "destination": "A",
+      "vehicleWidthM": 2.5,
+      "endpoints": [
+        {
+          "role": "from",
+          "placeCoordinate": [
+            126.914765,
+            35.154579
+          ],
+          "roadCoordinate": [
+            126.91492345938434,
+            35.15475294469878
+          ],
+          "distance": 24.144679221027214,
+          "unverified": true,
+          "selection": "nearest",
+          "roadName": "제봉로222번길"
+        },
+        {
+          "role": "to",
+          "placeCoordinate": [
+            126.926858,
+            35.147772
+          ],
+          "roadCoordinate": [
+            126.926858,
+            35.147772
+          ],
+          "distance": 0,
+          "unverified": false,
+          "selection": "manual",
+          "roadName": "백서로224번길"
+        }
+      ],
+      "baseline": {
+        "trace": "R01",
+        "meters": 1471.314105,
+        "narrowM": 57.7,
+        "needsCvM": 0,
+        "unknownM": 0,
+        "blockedM": 0,
+        "widthMissingM": 0,
+        "roadNameEndsInGilM": 84.370062,
+        "roadNameMissingM": 0,
+        "roadSequence": [
+          "제봉로222번길",
+          "제봉로212번길",
+          "구성로",
+          "제봉로",
+          "장동로",
+          "백서로",
+          "백서로224번길"
+        ],
+        "narrowByRoadM": {
+          "백서로": 42.2,
+          "백서로224번길": 15.5
+        }
+      },
+      "candidates": [
+        {
+          "distanceAllowancePercent": 0,
+          "trace": "R01",
+          "meters": 1471.314105,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 84.370062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 5,
+          "trace": "R01",
+          "meters": 1471.314105,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 84.370062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 10,
+          "trace": "R01",
+          "meters": 1471.314105,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 84.370062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 20,
+          "trace": "R01",
+          "meters": 1471.314105,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 84.370062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        }
+      ]
+    },
+    {
+      "station": "동부소방서",
+      "destination": "C",
+      "vehicleWidthM": 2.5,
+      "endpoints": [
+        {
+          "role": "from",
+          "placeCoordinate": [
+            126.914765,
+            35.154579
+          ],
+          "roadCoordinate": [
+            126.91492345938434,
+            35.15475294469878
+          ],
+          "distance": 24.144679221027214,
+          "unverified": true,
+          "selection": "nearest",
+          "roadName": "제봉로222번길"
+        },
+        {
+          "role": "to",
+          "placeCoordinate": [
+            126.927202,
+            35.147838
+          ],
+          "roadCoordinate": [
+            126.927202,
+            35.147838
+          ],
+          "distance": 0,
+          "unverified": false,
+          "selection": "manual",
+          "roadName": "백서로224번길"
+        }
+      ],
+      "baseline": {
+        "trace": "R02",
+        "meters": 1503.514105,
+        "narrowM": 89.9,
+        "needsCvM": 0,
+        "unknownM": 0,
+        "blockedM": 0,
+        "widthMissingM": 0,
+        "roadNameEndsInGilM": 116.570062,
+        "roadNameMissingM": 0,
+        "roadSequence": [
+          "제봉로222번길",
+          "제봉로212번길",
+          "구성로",
+          "제봉로",
+          "장동로",
+          "백서로",
+          "백서로224번길"
+        ],
+        "narrowByRoadM": {
+          "백서로": 42.2,
+          "백서로224번길": 47.7
+        }
+      },
+      "candidates": [
+        {
+          "distanceAllowancePercent": 0,
+          "trace": "R02",
+          "meters": 1503.514105,
+          "narrowM": 89.9,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 116.570062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 47.7
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 5,
+          "trace": "R02",
+          "meters": 1503.514105,
+          "narrowM": 89.9,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 116.570062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 47.7
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 10,
+          "trace": "R02",
+          "meters": 1503.514105,
+          "narrowM": 89.9,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 116.570062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 47.7
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 20,
+          "trace": "R02",
+          "meters": 1503.514105,
+          "narrowM": 89.9,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 116.570062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 47.7
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        }
+      ]
+    },
+    {
+      "station": "지산119안전센터",
+      "destination": "A",
+      "vehicleWidthM": 2.5,
+      "endpoints": [
+        {
+          "role": "from",
+          "placeCoordinate": [
+            126.938531,
+            35.149963
+          ],
+          "roadCoordinate": [
+            126.93855641061015,
+            35.15007442835659
+          ],
+          "distance": 12.617987526586743,
+          "unverified": true,
+          "selection": "nearest",
+          "roadName": "밤실로30번길"
+        },
+        {
+          "role": "to",
+          "placeCoordinate": [
+            126.926858,
+            35.147772
+          ],
+          "roadCoordinate": [
+            126.926858,
+            35.147772
+          ],
+          "distance": 0,
+          "unverified": false,
+          "selection": "manual",
+          "roadName": "백서로224번길"
+        }
+      ],
+      "baseline": {
+        "trace": "R03",
+        "meters": 1558.666293,
+        "narrowM": 139.1,
+        "needsCvM": 0,
+        "unknownM": 3.7,
+        "blockedM": 0,
+        "widthMissingM": 0,
+        "roadNameEndsInGilM": 180.635812,
+        "roadNameMissingM": 0,
+        "roadSequence": [
+          "밤실로30번길",
+          "밤실로",
+          "준법로",
+          "지산로",
+          "지호로",
+          "필문대로",
+          "동계천로",
+          "백서로",
+          "백서로224번길"
+        ],
+        "narrowByRoadM": {
+          "백서로": 123.6,
+          "백서로224번길": 15.5
+        }
+      },
+      "candidates": [
+        {
+          "distanceAllowancePercent": 0,
+          "trace": "R03",
+          "meters": 1558.666293,
+          "narrowM": 139.1,
+          "needsCvM": 0,
+          "unknownM": 3.7,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 180.635812,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "밤실로30번길",
+            "밤실로",
+            "준법로",
+            "지산로",
+            "지호로",
+            "필문대로",
+            "동계천로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 123.6,
+            "백서로224번길": 15.5
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 5,
+          "trace": "R04",
+          "meters": 1597.366293,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 180.635812,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "밤실로30번길",
+            "밤실로",
+            "준법로",
+            "지산로",
+            "지호로",
+            "필문대로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 38.7,
+          "narrowSavedM": 81.4
+        },
+        {
+          "distanceAllowancePercent": 10,
+          "trace": "R04",
+          "meters": 1597.366293,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 180.635812,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "밤실로30번길",
+            "밤실로",
+            "준법로",
+            "지산로",
+            "지호로",
+            "필문대로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 38.7,
+          "narrowSavedM": 81.4
+        },
+        {
+          "distanceAllowancePercent": 20,
+          "trace": "R04",
+          "meters": 1597.366293,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 180.635812,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "밤실로30번길",
+            "밤실로",
+            "준법로",
+            "지산로",
+            "지호로",
+            "필문대로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 38.7,
+          "narrowSavedM": 81.4
+        }
+      ]
+    },
+    {
+      "station": "동부소방서",
+      "destination": "A",
+      "vehicleWidthM": 1.9,
+      "endpoints": [
+        {
+          "role": "from",
+          "placeCoordinate": [
+            126.914765,
+            35.154579
+          ],
+          "roadCoordinate": [
+            126.91492345938434,
+            35.15475294469878
+          ],
+          "distance": 24.144679221027214,
+          "unverified": true,
+          "selection": "nearest",
+          "roadName": "제봉로222번길"
+        },
+        {
+          "role": "to",
+          "placeCoordinate": [
+            126.926858,
+            35.147772
+          ],
+          "roadCoordinate": [
+            126.926858,
+            35.147772
+          ],
+          "distance": 0,
+          "unverified": false,
+          "selection": "manual",
+          "roadName": "백서로224번길"
+        }
+      ],
+      "baseline": {
+        "trace": "R01",
+        "meters": 1471.314105,
+        "narrowM": 57.7,
+        "needsCvM": 0,
+        "unknownM": 0,
+        "blockedM": 0,
+        "widthMissingM": 0,
+        "roadNameEndsInGilM": 84.370062,
+        "roadNameMissingM": 0,
+        "roadSequence": [
+          "제봉로222번길",
+          "제봉로212번길",
+          "구성로",
+          "제봉로",
+          "장동로",
+          "백서로",
+          "백서로224번길"
+        ],
+        "narrowByRoadM": {
+          "백서로": 42.2,
+          "백서로224번길": 15.5
+        }
+      },
+      "candidates": [
+        {
+          "distanceAllowancePercent": 0,
+          "trace": "R01",
+          "meters": 1471.314105,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 84.370062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 5,
+          "trace": "R01",
+          "meters": 1471.314105,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 84.370062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 10,
+          "trace": "R01",
+          "meters": 1471.314105,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 84.370062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 20,
+          "trace": "R01",
+          "meters": 1471.314105,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 84.370062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        }
+      ]
+    },
+    {
+      "station": "동부소방서",
+      "destination": "C",
+      "vehicleWidthM": 1.9,
+      "endpoints": [
+        {
+          "role": "from",
+          "placeCoordinate": [
+            126.914765,
+            35.154579
+          ],
+          "roadCoordinate": [
+            126.91492345938434,
+            35.15475294469878
+          ],
+          "distance": 24.144679221027214,
+          "unverified": true,
+          "selection": "nearest",
+          "roadName": "제봉로222번길"
+        },
+        {
+          "role": "to",
+          "placeCoordinate": [
+            126.927202,
+            35.147838
+          ],
+          "roadCoordinate": [
+            126.927202,
+            35.147838
+          ],
+          "distance": 0,
+          "unverified": false,
+          "selection": "manual",
+          "roadName": "백서로224번길"
+        }
+      ],
+      "baseline": {
+        "trace": "R02",
+        "meters": 1503.514105,
+        "narrowM": 89.9,
+        "needsCvM": 0,
+        "unknownM": 0,
+        "blockedM": 0,
+        "widthMissingM": 0,
+        "roadNameEndsInGilM": 116.570062,
+        "roadNameMissingM": 0,
+        "roadSequence": [
+          "제봉로222번길",
+          "제봉로212번길",
+          "구성로",
+          "제봉로",
+          "장동로",
+          "백서로",
+          "백서로224번길"
+        ],
+        "narrowByRoadM": {
+          "백서로": 42.2,
+          "백서로224번길": 47.7
+        }
+      },
+      "candidates": [
+        {
+          "distanceAllowancePercent": 0,
+          "trace": "R02",
+          "meters": 1503.514105,
+          "narrowM": 89.9,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 116.570062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 47.7
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 5,
+          "trace": "R02",
+          "meters": 1503.514105,
+          "narrowM": 89.9,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 116.570062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 47.7
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 10,
+          "trace": "R02",
+          "meters": 1503.514105,
+          "narrowM": 89.9,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 116.570062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 47.7
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 20,
+          "trace": "R02",
+          "meters": 1503.514105,
+          "narrowM": 89.9,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 116.570062,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "제봉로222번길",
+            "제봉로212번길",
+            "구성로",
+            "제봉로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 47.7
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        }
+      ]
+    },
+    {
+      "station": "지산119안전센터",
+      "destination": "A",
+      "vehicleWidthM": 1.9,
+      "endpoints": [
+        {
+          "role": "from",
+          "placeCoordinate": [
+            126.938531,
+            35.149963
+          ],
+          "roadCoordinate": [
+            126.93855641061015,
+            35.15007442835659
+          ],
+          "distance": 12.617987526586743,
+          "unverified": true,
+          "selection": "nearest",
+          "roadName": "밤실로30번길"
+        },
+        {
+          "role": "to",
+          "placeCoordinate": [
+            126.926858,
+            35.147772
+          ],
+          "roadCoordinate": [
+            126.926858,
+            35.147772
+          ],
+          "distance": 0,
+          "unverified": false,
+          "selection": "manual",
+          "roadName": "백서로224번길"
+        }
+      ],
+      "baseline": {
+        "trace": "R03",
+        "meters": 1558.666293,
+        "narrowM": 139.1,
+        "needsCvM": 0,
+        "unknownM": 3.7,
+        "blockedM": 0,
+        "widthMissingM": 0,
+        "roadNameEndsInGilM": 180.635812,
+        "roadNameMissingM": 0,
+        "roadSequence": [
+          "밤실로30번길",
+          "밤실로",
+          "준법로",
+          "지산로",
+          "지호로",
+          "필문대로",
+          "동계천로",
+          "백서로",
+          "백서로224번길"
+        ],
+        "narrowByRoadM": {
+          "백서로": 123.6,
+          "백서로224번길": 15.5
+        }
+      },
+      "candidates": [
+        {
+          "distanceAllowancePercent": 0,
+          "trace": "R03",
+          "meters": 1558.666293,
+          "narrowM": 139.1,
+          "needsCvM": 0,
+          "unknownM": 3.7,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 180.635812,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "밤실로30번길",
+            "밤실로",
+            "준법로",
+            "지산로",
+            "지호로",
+            "필문대로",
+            "동계천로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 123.6,
+            "백서로224번길": 15.5
+          },
+          "extraM": 0.0,
+          "narrowSavedM": 0.0
+        },
+        {
+          "distanceAllowancePercent": 5,
+          "trace": "R04",
+          "meters": 1597.366293,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 180.635812,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "밤실로30번길",
+            "밤실로",
+            "준법로",
+            "지산로",
+            "지호로",
+            "필문대로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 38.7,
+          "narrowSavedM": 81.4
+        },
+        {
+          "distanceAllowancePercent": 10,
+          "trace": "R04",
+          "meters": 1597.366293,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 180.635812,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "밤실로30번길",
+            "밤실로",
+            "준법로",
+            "지산로",
+            "지호로",
+            "필문대로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 38.7,
+          "narrowSavedM": 81.4
+        },
+        {
+          "distanceAllowancePercent": 20,
+          "trace": "R04",
+          "meters": 1597.366293,
+          "narrowM": 57.7,
+          "needsCvM": 0,
+          "unknownM": 0,
+          "blockedM": 0,
+          "widthMissingM": 0,
+          "roadNameEndsInGilM": 180.635812,
+          "roadNameMissingM": 0,
+          "roadSequence": [
+            "밤실로30번길",
+            "밤실로",
+            "준법로",
+            "지산로",
+            "지호로",
+            "필문대로",
+            "장동로",
+            "백서로",
+            "백서로224번길"
+          ],
+          "narrowByRoadM": {
+            "백서로": 42.2,
+            "백서로224번길": 15.5
+          },
+          "extraM": 38.7,
+          "narrowSavedM": 81.4
+        }
+      ]
+    }
+  ]
+}

@@ -60,6 +60,7 @@ test("로컬 사진과 분석을 저장하고 같은 저장소를 다시 열면 
   const restored=fixture(t,{store:rig.store});await restored.api.ready;
   const listed=await restored.api.list("camera-a");assert.equal(listed.length,1);
   assert.equal(listed[0].photoId,result.photo.photoId);assert.equal(listed[0].analysis.status,"succeeded");
+  assert.equal(listed[0].sha256,createHash("sha256").update("synthetic photo").digest("hex"));
   assert.equal(await (await restored.api.fetchEvidence(listed[0].url)).text(),"synthetic photo");
   assert.deepEqual(await restored.api.list("other-camera"),[]);
   const road=(await restored.api.snapshot()).roads[0];

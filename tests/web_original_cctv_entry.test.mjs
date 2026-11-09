@@ -5,11 +5,18 @@ import {createRequire} from "node:module";
 import test from "node:test";
 import vm from "node:vm";
 import {createSharedPhotoWidths} from "../web/js/demo/shared-photo-widths.js";
-import {ANALYSIS_DEFAULTS,apiFetch,mountPublicDataset,readSession,SESSION_KEY} from "../web/js/api-client.js";
+import {ANALYSIS_DEFAULTS,apiFetch,mountPublicDataset,newBrowserId,readSession,SESSION_KEY} from "../web/js/api-client.js";
 import {createCctvPhotoAccess} from "../web/js/ui/cctv-photo-access.js";
 import {sharedResultTarget} from "../web/js/ui/photo-evidence.js";
 import {createCapturePanel} from "../web/js/ui/capture-panel.js";
+import {createVirtualCameras} from "../web/js/ui/virtual-cameras.js";
+import {CAPTURE_INTERVAL_MS} from "../web/js/ui/destination-capture.js";
 import {createCaptureExample} from "../web/js/ui/capture-example.js";
+import {createIncidentFrameReview} from "../web/js/road-assessment/incident-frame-review.js";
+import {createSharedManualJudgments} from "../web/js/shared-manual-judgments.js";
+import {createSharedIncident} from "../web/js/shared-incident.js";
+import {createSharedIncidentPanel} from "../web/js/ui/shared-incident-panel.js";
+import {createSharedReviewQuestion} from "../web/js/ui/shared-review-question.js";
 import {createPhotoReview} from "../web/js/demo/photo-review.js";
 import {createManualJudgments} from "../web/js/demo/manual-judgments.js";
 import {createCctvPhotoViewer} from "../web/js/ui/cctv-photos.js";
@@ -17,6 +24,7 @@ import {createCctvPhotoViewer} from "../web/js/ui/cctv-photos.js";
 const {JSDOM}=createRequire(import.meta.url)("jsdom");
 globalThis.CONFIG=vm.runInNewContext(readFileSync(new URL("../web/config.js",import.meta.url),"utf8")+"\nCONFIG;");
 const {widthEdgePolicy,widthOriginalText,widthPassabilityText}=await import("../web/js/road-assessment/width-policy.js");
+const {onVehicleChange,setServerVehicleProfiles,registeredVehicleId,setVehicle}=await import("../web/js/ui/vehicle.js");
 
 function captureHarness(){
   const calls={options:[],destinations:[],vehicles:0,connections:0,pauses:0,resumes:0,destroys:0,sources:[],ended:0,opened:[]};
@@ -26,18 +34,27 @@ function captureHarness(){
     refreshConnection(){calls.connections++;},pause(){calls.pauses++;},resume(){calls.resumes++;},
     endSituation(){calls.ended++;},openSituation(options){calls.opened.push(options);},
     destroy(){calls.destroys++;},loadSource(photo){calls.sources.push(photo);return exampleSource;},getState:()=>state,
+    scenarioId:()=>null,usesExample:()=>false,
   };
   return {calls,panel,create:options=>{calls.options.push(options);return panel;},
     setExampleSource:value=>{exampleSource=value;},setState:value=>{state=value;}};
 }
 
 // main.js의 import를 대신하되 창 소유권·출동 상태 전달은 호출 기록으로 검사한다.
+const reviewStub=()=>({destroy(){},setIncident(){},setConnection(){},approvedRouteRoad(){return null;}});
 function mainUiHarness(){
   const calls={created:0,destroyed:0,modes:[],situations:[],scopes:[]};
   let dispatch;
   const photoWindow={destroy(){calls.destroyed++;}};
   return {calls,photoWindow,clickDispatch(){assert.equal(typeof dispatch,"function");dispatch();},
     globals:{
+      createIncidentFrameReview,createSharedManualJudgments,createSharedIncident,createSharedIncidentPanel,createSharedReviewQuestion,
+      createVirtualCameras(options){
+        const cameras=createVirtualCameras(options);
+        // 이 VM의 지도 대역은 출동·종료 사건만 구현한다. symbol 동작은 web_virtual_cameras에서 확인한다.
+        return {...cameras,attachToMap(map){if(map.off)cameras.attachToMap(map);}};
+      },CAPTURE_INTERVAL_MS,
+      newBrowserId,setServerVehicleProfiles,onVehicleChange,registeredVehicleId,setVehicle,
       createPhotoWindow(){calls.created++;return photoWindow;},
       setDispatchHandler(handler){dispatch=handler;},
       setDispatchMode(active){calls.modes.push(active);},
@@ -45,6 +62,80 @@ function mainUiHarness(){
       setDispatchScope(center){calls.scopes.push(center ? [...center] : null);},
     }};
 }
+
+test("#421 기본 GIS는 출동 전 선택한 시나리오의 카메라를 사진창·도로 판정에 전달하고 real 전환 시 해제한다",async t=>{
+  const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
+  const dom=new JSDOM('<div id="od"></div>',{url:"http://localhost/index.html"});
+  t.after(()=>dom.window.close());
+  const states=[],roads=[],opened=[],staticSites=[{properties:{cctv_site_id:"gis-1"}}];
+  let selected="scenario-one",panel,pick;
+  const camera={camera_id:"virtual-cctv-session-1",display_number:1,display_name:"가상 CCTV 1",longitude:127,latitude:35,
+    heading_deg:90,road_segment_id:"road",created_at:"2026-11-07T00:00:00Z"};
+  const globals=mainUiHarness().globals;
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{...globals,window:dom.window,document:dom.window.document,
+    S:{map:{on(){}},DATA:{cctv:{features:staticSites}}},CONFIG:{markers:[]},createPhotoReview:reviewStub,
+    cctvPhotoAccess:{readWidths:async path=>({items:[{...camera,scenario_id:path.split("/")[2]}],next_cursor:null})},
+    createVirtualCameras(options){pick=options.onPick;return globals.createVirtualCameras(options);},
+    createCctvPhotoSupport:()=>({ready:Promise.resolve(),attachToMap(){},subscribeCatalog:()=>()=>{},getCatalog:()=>({groups:[]}),
+      setVirtualCameraScenario:state=>states.push(state),openVirtualCamera:c=>opened.push(c)}),
+    roadWidths:{subscribe:()=>()=>{},start(){},setVirtualCameraScope:value=>roads.push(value)},getCctvIconUrl:()=>"",
+    initPanelResize(){},initPanelCollapse(){},startMap:async()=>{},
+    createCapturePanel:options=>{panel=options;return {scenarioId:()=>selected,usesExample:()=>false};}});
+  panel.onConnection({mode:"shared",dataset:"simulation",serverSession:true});
+  await settle();
+  assert.equal(states.at(-1).items[0].scenario_id,"scenario-one");
+  assert.equal(roads.at(-1).cameras[0].road_segment_id,"road");
+  pick(states.at(-1).items[0]);assert.equal(opened[0].camera_id,camera.camera_id);
+  assert.equal(panel.getCctvs(),staticSites,"저장 카메라를 등록 GCTV 촬영 요청에 넣지 않는다");
+  selected="scenario-two";panel.onScenarioChange();await settle();
+  assert.equal(roads.at(-1).scenarioId,"scenario-two");
+  panel.onConnection({mode:"shared",dataset:"real",serverSession:true});await settle();
+  assert.equal(roads.at(-1),null);assert.equal(states.at(-1).items.length,0);
+});
+
+test("기본 GIS에서 공용 링크를 열면 저장된 출발지·도착지·차량과 승인 도로를 조회하고 촬영 관찰자로 연결한다",async t=>{
+  const id="65707768-01c3-4d63-b3f3-55c7877be04f";
+  const dom=new JSDOM('<div id="veh"></div><div id="od"></div><section id="shared-incident"></section>',
+    {url:`http://localhost:8080/index.html?incident=${id}&incidentDataset=real`});
+  const vehicle={id:"registered-truck",name:"테스트 차량",input_width_m:2.5};
+  const snapshot={incident_id:id,dataset:"real",origin:[126.91,35.15],destination:[126.92,35.15],
+    origin_name:"소방서",destination_name:"신고 지점",vehicle_profile_id:vehicle.id,scenario_id:null,latest_capture:null,
+    judgments:[{judgment_id:"confirmed",road_segment_id:"road-A",vehicle_profile_id:vehicle.id,photo_id:"registered-photo",
+      photo_version:1,version:1,status:"active",decision:"passable",reason:"관제자 확인",was_blocked:true,updated_at:"2026-11-06T08:00:00Z"}]};
+  const paths=[],points=[],events=new Map(),capture=captureHarness(),ui=mainUiHarness();
+  const S={vehicle:{id:"pump-js",width:2.41},DATA:{segRaw:[]},map:{on:(name,fn)=>events.set(name,fn)}};
+  const readWidths=async(path,{method="GET"}={})=>{
+    paths.push([method,path]);
+    if(path==="/catalog")return {dataset_id:"real",vehicle_profiles:[vehicle]};
+    if(path===`/incidents/${id}`)return snapshot;
+    throw Error(`예상하지 않은 요청 ${path}`);
+  };
+  let od,review;
+  const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
+  t.after(()=>{events.get("remove")?.();dom.window.close();});
+  await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
+    ...ui.globals,S,document:dom.window.document,window:dom.window,CONFIG:{markers:[]},AbortSignal,getCctvIconUrl:()=>"",
+    cctvPhotoAccess:{readWidths,connection:async()=>({mode:"shared",dataset:"real",serverSession:true})},
+    roadWidths:{get:()=>({connection:"online"}),subscribe:()=>()=>{},start(){},stop(){}},stopRoadWidthsOnPageHide(){},
+    registeredVehicleId:v=>v?.id===vehicle.id ? v.id : null,
+    setServerVehicleProfiles:profiles=>assert.equal(profiles[0].id,vehicle.id),
+    setVehicle:v=>{assert.equal(v,vehicle.id);S.vehicle={id:v,label:vehicle.name,width:vehicle.input_width_m,widthSource:"catalog"};
+      review.setVehicle({...S.vehicle,required:2.8});},
+    createPhotoReview:options=>(review=createPhotoReview({...options,store:createManualJudgments({storage:dom.window.sessionStorage})})),
+    createCctvPhotoSupport:()=>({ready:Promise.resolve(),attachToMap(){},getCatalog:()=>({groups:[]}),
+      subscribeCatalog:()=>()=>{},refreshSharedPhotos(){}}),
+    startMap:async options=>options.initOD(),initOD:options=>{od=options;
+      return {restoreEndpoints(from,to){points.push([from,to]);options.onEndpointsChange({from,to});}};},
+    initPanelResize(){},initPanelCollapse(){},createCapturePanel:options=>({...capture.create(options),restoreScenario(){}}),
+  });
+  for(let i=0;i<4;i++)await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(points.map(p=>p.map(e=>[...e.c])),[[snapshot.origin,snapshot.destination]]);
+  assert.equal(paths.every(([method])=>method==="GET"),true,"다른 화면에서 연 링크는 새 신고·촬영을 만들지 않는다");
+  assert.equal(capture.calls.options[0].getIncidentId(),id);assert.equal(capture.calls.options[0].isIncidentObserver(),true);
+  assert.equal(od.routeOptions().reviewedRoad.judgmentId,"confirmed");
+  assert.equal(dom.window.document.querySelector("#shared-incident [data-copy]").hidden,false);
+});
 
 test("#401 기본 진입점의 simulation 사진 설명은 도면 비교·분석 대기·현재 AI의 출처와 판정을 함께 갱신한다",async t=>{
   const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
@@ -129,7 +220,7 @@ test("새로고침한 simulation 사진창은 도로색을 회색으로 유지�
     S:{DATA:{},map:{on(){}}},CONFIG:{markers:[]},getCctvIconUrl:()=>"",
     window:{addEventListener(){},removeEventListener(){}},document:{getElementById:()=>null},
     roadWidths:store,stopRoadWidthsOnPageHide:()=>store.stop(),cctvPhotoAccess:{},
-    createPhotoReview:()=>({destroy(){}}),createCctvPhotoSupport:options=>{support=options;return photos;},
+    createPhotoReview:reviewStub,createCctvPhotoSupport:options=>{support=options;return photos;},
     startMap:async()=>{},initPanelResize(){},initPanelCollapse(){},createCapturePanel:captureHarness().create,
   });
   await new Promise(resolve=>setImmediate(resolve));
@@ -162,7 +253,7 @@ test("완료 사진을 게시 결과와 함께 적용하고 도착지 변경·�
     S:{DATA:{},map:{on:(name,fn)=>mapEvents.set(name,fn)}},CONFIG:{markers:[]},getCctvIconUrl:()=>"",
     window:{addEventListener:(name,fn)=>windowEvents.set(name,fn),removeEventListener:name=>windowEvents.delete(name)},
     document:{getElementById:()=>null},roadWidths:store,stopRoadWidthsOnPageHide:()=>store.stop(),
-    cctvPhotoAccess:{cancelAnalyses(){cancelled++;}},createPhotoReview:()=>({destroy(){}}),
+    cctvPhotoAccess:{cancelAnalyses(){cancelled++;}},createPhotoReview:reviewStub,
     createCctvPhotoSupport:options=>{support=options;return photos;},
     startMap:async options=>options.initOD(),initOD:options=>{endpoints=options.onEndpointsChange;return {refresh(){}};},
     initPanelResize(){},initPanelCollapse(){},
@@ -237,7 +328,7 @@ test("기본 지도는 방향·기울기를 유지하는 위치 이동과 현재
     }}},
     roadWidths:{start(){},stop(){},refreshShared(){sharedRefreshes.push(true);}},stopRoadWidthsOnPageHide(){},
     cctvPhotoAccess:sharedApi,
-    createPhotoReview(options){assert.equal(options.fetchImpl,sharedApi.fetchEvidence);return {destroy(){}};},
+    createPhotoReview(options){assert.equal(options.fetchImpl,sharedApi.fetchEvidence);return reviewStub();},
     createMapAssessment(options){assessmentOptions=options;return {refresh(){},options(){return {};},
       captureVehicleProfileId:()=>vehicleProfileId};},
     createCctvPhotoSupport(options){events.push("support");supportOptions=options;return photos;},
@@ -310,11 +401,14 @@ test("기본 지도는 방향·기울기를 유지하는 위치 이동과 현재
 test("촬영 연결·페이지 복구는 조회 소유권을 따르고 종료한 상황은 명시적으로 재개할 때만 다시 조회한다",async()=>{
   const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
   const capture=captureHarness(),ui=mainUiHarness(),windowEvents=new Map(),mounted=[];
-  const calls={reset:0,photos:0,roads:[],resumes:0,pauses:[],cancelled:0,held:0,released:0},vehicleHost={after:section=>mounted.push(section)};
+  const markerScopes=[];
+  const calls={reset:0,photos:0,roads:[],resumes:0,pauses:[],cancelled:0,held:0,released:0};
+  const vehicleHost=Object.assign(new EventTarget(),{after:section=>mounted.push(section)});
   let connectionOptions,endpoints,supportOptions,roadListener;
   const photos={ready:Promise.resolve(),onMarkerClick(){},attachToMap(){},getCatalog:()=>({groups:[]}),
     subscribeCatalog:()=>()=>{},refreshSharedPhotos(){calls.photos++;},
-    holdShared(){calls.held++;},releaseShared(){calls.released++;}};
+    holdShared(){calls.held++;},releaseShared(){calls.released++;},
+    syncReviewSigns(){markerScopes.push(ui.calls.scopes.at(-1));}};
   await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
     ...ui.globals,
     S:{DATA:{},map:{on(){}}},CONFIG:{markers:[]},getCctvIconUrl:()=>"",
@@ -327,7 +421,7 @@ test("촬영 연결·페이지 복구는 조회 소유권을 따르고 종료한
     roadWidths:{start(){},stop(){},getVehicleSelection:()=>({id:"fallback-vehicle"}),
       subscribe(listener){roadListener=listener;return()=>{};},
       pauseShared(options){calls.pauses.push(options);},resumeShared(){calls.resumes++;},refreshShared:options=>calls.roads.push(options)},
-    stopRoadWidthsOnPageHide(){},createPhotoReview:()=>({destroy(){}}),
+    stopRoadWidthsOnPageHide(){},createPhotoReview:reviewStub,
     createCctvPhotoSupport(options){supportOptions=options;return photos;},
     startMap:async options=>options.initOD(),initOD:options=>{endpoints=options.onEndpointsChange;return {};},
     initPanelResize(){},initPanelCollapse(){},createCapturePanel:capture.create,
@@ -357,6 +451,7 @@ test("촬영 연결·페이지 복구는 조회 소유권을 따르고 종료한
   capture.setState(null);
   capture.panel.ownsRoadPolling=()=>true;
   endpoints({from:{c:[1,1]},to:{c:[3,3]}});
+  assert.deepEqual(markerScopes,[[2,2],[3,3]],"도착지가 바뀌면 새 반경의 CCTV 경고를 바로 갱신한다");
   windowEvents.get("pageshow")({persisted:true});
   assert.equal(calls.resumes,0,"예시 종료 후 context가 없어도 패널이 조회를 담당하면 실제 전역 API를 재개하지 않는다");
   capture.panel.ownsRoadPolling=()=>false;
@@ -369,6 +464,7 @@ test("촬영 연결·페이지 복구는 조회 소유권을 따르고 종료한
   assert.equal(ui.calls.situations.at(-1),"ended");
   assert.equal(ui.calls.modes.at(-1),false);
   assert.equal(ui.calls.scopes.at(-1),null);
+  assert.equal(markerScopes.at(-1),null,"출동을 끝내면 지도 경고를 해제한다");
   assert.equal(capture.calls.ended,1);
   assert.equal(calls.held,1);
   assert.equal(calls.cancelled,cancelledBeforeEnd+1,"상황 종료는 진행 중 분석 조회도 취소한다");
@@ -428,7 +524,7 @@ test("종료한 실제 촬영 패널은 페이지 복원 때 마지막 근거를
     maplibregl:{LngLat:class {distanceTo(){return 1;}}},
     roadWidths:store,stopRoadWidthsOnPageHide(){},
     cctvPhotoAccess:{connection:async()=>({mode:"shared",dataset:"simulation",serverSession:true}),cancelAnalyses(){}},
-    createPhotoReview:()=>({destroy(){}}),createCctvPhotoSupport:()=>photos,
+    createPhotoReview:reviewStub,createCctvPhotoSupport:()=>photos,
     startMap:async options=>options.initOD(),initOD:options=>{endpoints=options.onEndpointsChange;return {};},
     initPanelResize(){},initPanelCollapse(){},
     createCapturePanel:options=>(panel=createCapturePanel({...options,request})),
@@ -489,7 +585,7 @@ for(const mode of ["shared","local"])test(`${mode} 사진 목록이 늦게 도�
     document:{getElementById:id=>id==="photo-analysis" ? evidenceButton : null},
     roadWidths:{start(){},stop(){}},stopRoadWidthsOnPageHide(){},
     cctvPhotoAccess:{connection:async()=>({mode,serverSession:true,dataset:mode==="shared" ? "simulation" : "real"})},
-    createPhotoReview:()=>({destroy(){}}),createCctvPhotoSupport:()=>photos,startMap:async()=>{},initPanelResize(){},initPanelCollapse(){},
+    createPhotoReview:reviewStub,createCctvPhotoSupport:()=>photos,startMap:async()=>{},initPanelResize(){},initPanelCollapse(){},
     createCapturePanel:capture.create,
   });
   assert.equal(evidenceButton.disabled,true,"목록을 기다리는 동안 사진 버튼을 비활성화한다");
@@ -545,7 +641,7 @@ test("도착지를 비운 뒤 데이터셋을 바꾸면 이전 real 도로색과
   await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
     ...ui.globals,S:{DATA:{},map:{on:(name,fn)=>mapEvents.set(name,fn)}},CONFIG:{markers:[]},getCctvIconUrl:()=>"",
     document:dom.window.document,window:dom.window,roadWidths:store,stopRoadWidthsOnPageHide(){},cctvPhotoAccess:access,
-    createPhotoReview:()=>({destroy(){}}),createCctvPhotoSupport:()=>photos,
+    createPhotoReview:reviewStub,createCctvPhotoSupport:()=>photos,
     startMap:async options=>options.initOD(),initOD:options=>{endpoints=options.onEndpointsChange;return {};},
     initPanelResize(){},initPanelCollapse(){},createCapturePanel:capture.create,
     mountPublicDataset:(host,options)=>mountPublicDataset(host,{...options,storage}),
@@ -575,7 +671,7 @@ test("도착지를 비운 뒤 데이터셋을 바꾸면 이전 real 도로색과
 test("진행 중 simulation 촬영에서 real로 전환하면 같은 장소의 도로 상태 조회와 주기 갱신을 재개한다",async t=>{
   // 실제 main·촬영 패널·공개 연결·도로 저장소를 실행하고 HTTP만 기존 합성 촬영 응답으로 대신한다.
   t.mock.timers.enable({apis:["setTimeout","Date"],now:Date.UTC(2026,10,3)});
-  const dom=new JSDOM('<!doctype html><div id="veh"></div><div id="od"></div>',{url:"http://localhost:8080/index.html"});
+  const dom=new JSDOM('<!doctype html><div id="veh"></div><div id="od"></div><section id="shared-incident"></section>',{url:"http://localhost:8080/index.html"});
   const storage=dom.window.sessionStorage;
   storage.setItem(SESSION_KEY,JSON.stringify({public:true,dataset:"simulation"}));
   const fixture=JSON.parse(readFileSync(new URL("../web/data/capture-request-example.json",import.meta.url),"utf8"));
@@ -602,10 +698,11 @@ test("진행 중 simulation 촬영에서 real로 전환하면 같은 장소의 �
   t.after(()=>{mapEvents.get("remove")?.();access.destroy();store.stop();dom.window.close();});
   const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
   await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
-    ...ui.globals,S:{DATA:{cctv:{features:cctvs}},map:{on:(name,fn)=>mapEvents.set(name,fn)}},CONFIG:{markers:[]},getCctvIconUrl:()=>"",
+    ...ui.globals,S:{vehicle:{id:"pump-js",width:2.41,widthSource:"card"},DATA:{cctv:{features:cctvs}},
+      map:{on:(name,fn)=>mapEvents.set(name,fn)}},CONFIG:{markers:[]},getCctvIconUrl:()=>"",
     document:dom.window.document,window:dom.window,roadWidths:store,stopRoadWidthsOnPageHide(){},cctvPhotoAccess:access,
     maplibregl:{LngLat:class {distanceTo(){return 1;}}},
-    createPhotoReview:()=>({destroy(){}}),createCctvPhotoSupport:()=>photos,
+    createPhotoReview:reviewStub,createCctvPhotoSupport:()=>photos,
     startMap:async options=>options.initOD(),initOD:options=>{endpoints=options.onEndpointsChange;return {};},
     initPanelResize(){},initPanelCollapse(){},
     createCapturePanel:options=>(panel=createCapturePanel({...options,request,session:()=>readSession(storage)})),
@@ -617,6 +714,11 @@ test("진행 중 simulation 촬영에서 real로 전환하면 같은 장소의 �
   endpoints({from:{c:[fixture.destination.lon-0.001,fixture.destination.lat]},to:{c:[fixture.destination.lon,fixture.destination.lat]}});
   await settle();
   assert.equal(panel.getState().status,"running");assert.equal(panel.ownsRoadPolling(),true);
+  assert.match(dom.window.document.querySelector("#shared-incident [data-notice]").textContent,/서버에 등록된 기준 차량/);
+  assert.equal(requests.some(r=>r.path.startsWith("/api/v1/incidents/")),false);
+  const dispatched=requests.find(r=>r.path==="/api/v1/capture-requests" && r.method==="POST");
+  assert.ok(dispatched,"서버에 등록되지 않은 보유차량으로도 기존 도착지 촬영을 계속한다");
+  assert.equal(JSON.parse(dispatched.body).incident_id??null,null);
   const before=requests.length,select=dom.window.document.querySelector('.api-public-dataset select');
   select.value="real";select.dispatchEvent(new dom.window.Event("change"));await settle();
   const realReads=()=>requests.slice(before).filter(call=>call.path.startsWith("/api/v1/roads/status") && call.headers["X-Dataset-Id"]==="real");
@@ -669,7 +771,7 @@ for(const stopAt of ["before","during","after"])test(`공개 데이터셋 전환
     ...ui.globals,S:{DATA:{cctv:{features:cctvs}},map:{on:(name,fn)=>mapEvents.set(name,fn)}},CONFIG:{markers:[]},getCctvIconUrl:()=>"",
     document:dom.window.document,window:dom.window,roadWidths:store,stopRoadWidthsOnPageHide(){},cctvPhotoAccess:access,
     maplibregl:{LngLat:class {distanceTo(){return 1;}}},
-    createPhotoReview:()=>({destroy(){}}),createCctvPhotoSupport:()=>photos,
+    createPhotoReview:reviewStub,createCctvPhotoSupport:()=>photos,
     startMap:async options=>options.initOD(),initOD:options=>{endpoints=options.onEndpointsChange;return {};},
     initPanelResize(){},initPanelCollapse(){},
     createCapturePanel:options=>(panel=createCapturePanel({...options,request,session:()=>readSession(storage)})),
@@ -732,7 +834,7 @@ for(const failures of [0,2])test(`공개 연결 ${failures ? "실패 후 재시�
   await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
     ...ui.globals,S:{DATA:{},map:{on:(name,fn)=>mapEvents.set(name,fn)}},CONFIG:{markers:[]},getCctvIconUrl:()=>"",
     document:dom.window.document,window:dom.window,roadWidths:store,stopRoadWidthsOnPageHide(){},cctvPhotoAccess:access,
-    createPhotoReview:()=>({destroy(){}}),createCctvPhotoSupport:()=>photos,startMap:async()=>{},initPanelResize(){},initPanelCollapse(){},
+    createPhotoReview:reviewStub,createCctvPhotoSupport:()=>photos,startMap:async()=>{},initPanelResize(){},initPanelCollapse(){},
     createCapturePanel:options=>(panel=createCapturePanel({...options,request,session:()=>readSession(storage)})),
     mountPublicDataset:(host,options)=>mountPublicDataset(host,{...options,storage}),
   });

@@ -140,7 +140,7 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
           <span class="route-review-page-status" role="status" aria-live="polite"></span>
           <button type="button" class="route-review-page" data-review-page="1">다음 ${ROADS_PER_PAGE}개 →</button>
         </nav>
-        <p>현장 촬영 사진이며 실시간 CCTV 영상이 아닙니다. 가능/불가를 고르면 이 탭의 임시 판단으로 저장되고 예상 경로를 바로 다시 계산합니다. 불가는 경로에서 제외하고, 가능은 초록·가중치 1로 반영합니다. AI 원본 폭·색은 보존합니다.</p></footer>`;
+        <p>가능/불가를 고르면 해당 차량의 예상 경로를 다시 계산합니다. 불가는 경로에서 제외하고, 가능은 초록·가중치 1로 반영합니다. AI 원본 폭·색은 보존합니다.</p></footer>`;
     refs = {lead:dialog.querySelector(".route-review-lead"),roads:dialog.querySelector(".route-review-roads"),
       pager:dialog.querySelector(".route-review-pager"),
       pageStatus:dialog.querySelector(".route-review-page-status")};
@@ -310,7 +310,7 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
       const checked = pending?.decision ?? (record?.photoUrl === selected?.photo.url ? record?.decision : "") ?? "";
       for(const radio of fieldset.querySelectorAll("input")) radio.checked = radio.value === checked;
       fieldset.disabled = !canSave;
-      item.querySelector(".route-review-reset").disabled = Boolean(pending) || !record || !state.enabled;
+      item.querySelector(".route-review-reset").disabled = Boolean(pending) || !(state.revocable ?? Boolean(record && state.enabled));
       for(const figure of item.querySelectorAll(".route-review-photo")){
         const url = figure.dataset.photoUrl;
         figure.querySelector(".route-review-pick").setAttribute("aria-pressed",String(url === selected?.photo.url));
@@ -322,12 +322,13 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
         ? "현재 추천 경로에서 제외됨" + (record?.decision === "impassable" ? " · 통행 불가 판단 적용" : "")
         : record?.decision === "passable" ? "현재 추천 경로에 포함 · 통행 가능 · 관제자 확인 · 초록"
         : `현재 추천 경로에 포함 · ${verdictLabel}`;
-      item.querySelector(".route-review-summary").textContent = pending
+      const summary = pending
         ? pending.kind === "reset" ? "결정 초기화 중…" : "판단 저장 중…"
         : !entry.photos.length ? "연결된 사진이 없어 판단할 수 없습니다."
-        : record ? `저장됨 · ${decisionLabel(record.decision)} · 근거 ${labelOf(entry,record.photoUrl)} · 관제자 확인 · 사유: ${record.reason || DEFAULT_MANUAL_REASON} · 이 탭`
+        : record ? `저장됨 · ${decisionLabel(record.decision)} · 근거 ${labelOf(entry,record.photoUrl)} · 관제자 확인 · 사유: ${record.reason || DEFAULT_MANUAL_REASON} · ${state.authoritative ? "공용 신고 경로 적용" : state.shared ? "공용 서버 이력 · 이번 신고·탭 경로 적용" : "이 탭"}`
         : !state.enabled ? state.message || "판단 저장을 준비하는 중입니다."
-        : "선택하면 바로 저장되고 예상 경로를 다시 계산합니다.";
+        : state.shared ? state.message : "선택하면 바로 저장되고 예상 경로를 다시 계산합니다.";
+      item.querySelector(".route-review-summary").textContent=[summary,state.history].filter(Boolean).join(" · ");
     }
   }
 
@@ -408,8 +409,8 @@ export function createRouteReview({photos,review,resolvePhotoSource=null,onChang
 
   async function resetDecision(entry){
     if(!entry || destroyed || entry.pending) return;
-    const {road,selected,record} = stateOf(entry);
-    if(!record || !selected) return;
+    const {road,selected,record,state} = stateOf(entry);
+    if((!record && !state?.cancelId) || !selected) return;
     const request = {kind:"reset"};
     entry.pending = request;
     syncStates();

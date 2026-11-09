@@ -59,7 +59,7 @@ def lock_scenario(tx: ScopedTransaction, scenario_id: str, *, shared: bool) -> N
 
 
 def lock_for_scenario_write(tx: ScopedTransaction, scenario_id: str | None) -> None:
-    """사진 등록·분석 접수·촬영 회차 접수 쪽. 삭제가 끝날 때까지 기다리고, 지운 시나리오면 거절한다.
+    """사진·분석·촬영 회차·신고·관제 판단 등록이 삭제와 겹치면 기다리고, 지운 시나리오면 거절한다.
 
     등록·접수끼리는 서로 막지 않는다(공유 잠금). 3D 장면 ID처럼 서버에 저장하지 않은 시나리오도
     사진에 쓸 수 있어 시나리오 행이 아니라 삭제 기록으로 판단한다(DECISIONS §412·§416).

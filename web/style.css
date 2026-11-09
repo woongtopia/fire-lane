@@ -42,6 +42,41 @@ html{transition:background .25s}
 html,body{height:100%;background:var(--void);color:var(--text);
   font-family:Pretendard,-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 #map{position:absolute;inset:0}
+
+/* 로컬 경로 비교는 고정된 실험 지도다. 일반 관제 패널과 독립된 두 선의 범례를 둔다. */
+#jisan-compare-link:not([hidden]),#jisan-compare-panel a{display:inline-block;margin:10px 0;color:#76bcff;text-underline-offset:3px}
+body.jisan-comparison #panel>:not(.brand):not(#jisan-compare-panel),
+body.jisan-comparison :is(.panel-resizer,.panel-collapse-toggle,#hud-clock){display:none}
+body.jisan-comparison #tip{visibility:hidden}
+body.jisan-comparison #panel{width:min(30vw,288px);visibility:visible;transform:none}
+body.jisan-comparison #map{left:min(30vw,288px)}
+#jisan-compare-panel h2{font-size:20px;letter-spacing:-.03em;line-height:1.4;color:var(--fg,#eef5fe);margin:22px 0 5px}
+#jisan-compare-panel .compare-note{font-size:12px;color:var(--dim);margin:0 0 18px}
+.compare-row{display:flex;align-items:center;gap:8px;font-size:13px;margin:13px 0}
+.compare-row strong{margin-left:auto;font-variant-numeric:tabular-nums}
+.compare-key{display:inline-block;flex:none;width:27px}
+.compare-key.original{border-top:4px solid #48aaff}
+.compare-key.wide{border-top:4px dashed #ff9b45}
+.compare-key.camera{width:12px;height:12px;border-radius:50%;background:#ffe15c;outline:2px solid #25272b;margin:0 8px}
+.compare-views{display:flex;gap:6px;margin:20px 0 8px}
+.compare-views button{color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:7px 10px;cursor:pointer}
+.compare-views button:focus-visible,.compare-views button:hover{border-color:#76bcff}
+.compare-pin{height:13px;width:13px;border-radius:50%;background:#f1f7ff;border:2px solid #152134;box-shadow:0 0 0 2px #fff;pointer-events:none}
+.compare-pin span{position:absolute;right:11px;bottom:11px;white-space:nowrap;color:#fff;background:#182431;
+  font:700 12px/1.3 Pretendard,sans-serif;border:1px solid #cad6e0;border-radius:4px;padding:3px 6px}
+.compare-pin.destination span{left:10px;right:auto;top:10px;bottom:auto}
+.compare-pin.camera{width:16px;height:16px;background:#ffe15c;box-shadow:0 0 0 2px #ffe15c}
+.compare-pin.camera span{left:11px;right:auto;color:#202521;background:#ffe15c;border-color:#312f24}
+@media(max-width:820px){
+  body.jisan-comparison #panel{width:100%;height:170px;max-height:170px;padding:10px 16px}
+  body.jisan-comparison #panel>.brand{display:none}
+  body.jisan-comparison #map{left:0;top:170px}
+  #jisan-compare-panel h2{font-size:17px;margin:0}
+  #jisan-compare-panel .compare-note{display:none}
+  #jisan-compare-panel .compare-row{margin:5px 0}
+  #jisan-compare-panel .compare-views{display:inline-flex;margin:5px 12px 3px 0}
+  #jisan-compare-panel a{margin:3px 0}
+}
 .maplibregl-ctrl-attrib{font-size:10px}
 
 /* 항공영상 정합 검증 상태. 화면에 남는 것은 항공사진과 얇은 판정선뿐이다.

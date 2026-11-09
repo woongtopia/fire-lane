@@ -30,19 +30,33 @@ import { SIGN_PX }         from "../icons/size.js";
 import { makeTruckImage }   from "../icons/truck.js";
 import { make119Image }     from "../icons/ops119.js";
 import { makeHydrantImage } from "../icons/hydrant.js";
-import { makeCctvImage, makeCctvSelectedImage } from "../icons/cctv.js";
+import { makeCctvImage, makeCctvReviewImage, makeCctvSelectedImage } from "../icons/cctv.js";
 
 /* 간판을 꼭대기보다 더/덜 올리고 싶을 때 쓰는 배수. 1.0 = 정확히 꼭대기.
    화면에서 간판이 낮아 보이면 1.1~1.2 로, 떠 보이면 0.9 로 조정한다. */
 const SIGN_LIFT = 1.0;
 const SIGN_PIXEL_RATIO = 2;
 const CCTV_SELECTED_IMAGE = "sign-cctv-selected";
+const CCTV_REVIEW_IMAGE = "sign-cctv-needs-review";
+const reviewPulseStarts = new WeakMap();
 
 const bake = cv => cv.getContext("2d").getImageData(0,0,cv.width,cv.height);
 
 function ensureCctvSelectedImage(map){
   if(!map.hasImage(CCTV_SELECTED_IMAGE))
     map.addImage(CCTV_SELECTED_IMAGE,bake(makeCctvSelectedImage()),{pixelRatio:SIGN_PIXEL_RATIO});
+}
+
+function reviewImage(map,reducedMotion,selected=false){
+  const name = CCTV_REVIEW_IMAGE+(reducedMotion ? "-still" : "")+(selected ? "-selected" : "");
+  if(!map.hasImage(name)){
+    const sprite = makeCctvReviewImage({reducedMotion,selected,
+      elapsedMs:()=>reviewPulseStarts.has(map) ? performance.now()-reviewPulseStarts.get(map) : null,
+      repaint:()=>map.triggerRepaint(),
+    });
+    map.addImage(name,sprite,{pixelRatio:SIGN_PIXEL_RATIO});
+  }
+  return name;
 }
 
 const SIGN_DRAW = { truck:makeTruckImage, "119":make119Image,
@@ -93,17 +107,28 @@ export function addSigns(){
 }
 
 // 선택 표지판도 같은 symbol 레이어의 좌표·지형·기울기·높이 보정을 사용한다.
-export function setCctvSignHighlight(map,siteId=null){
+export function setCctvSignHighlight(map,siteId=null,reviewSiteIds=[],{reducedMotion=false}={}){
   const spec = CONFIG.markers.find(marker => marker.id === "m-cctv" && marker.sign?.draw === "cctv");
   if(!spec || !map?.getLayer(spec.id+"-sign")) return false;
   const layer = spec.id+"-sign", image = "sign-"+spec.sign.draw;
   // 선택 sprite 는 원본과 같은 크기라 icon-offset 은 건드리지 않는다.
+  let icon = image;
   if(typeof siteId === "string" && siteId){
     ensureCctvSelectedImage(map);
-    map.setLayoutProperty(layer,"icon-image",["match",["get","cctv_site_id"],siteId,CCTV_SELECTED_IMAGE,image]);
-  } else {
-    map.setLayoutProperty(layer,"icon-image",image);
+    icon = ["match",["get","cctv_site_id"],siteId,CCTV_SELECTED_IMAGE,image];
   }
+  // 같은 symbol을 써서 출동 범위·CCTV 숨김·높이 보정과 선택 아이콘을 그대로 따른다.
+  if(reviewSiteIds.length && !reducedMotion){
+    if(!reviewPulseStarts.has(map))reviewPulseStarts.set(map,performance.now());
+  }else reviewPulseStarts.delete(map);
+  if(reviewSiteIds.length){
+    // 가상 CCTV도 같은 symbol 식을 쓰며, 원천의 고유 속성은 그대로 유지한다.
+    const key = ["coalesce",["get","cctv_site_id"],["get","camera_id"]];
+    icon = ["match",key,reviewSiteIds,reviewImage(map,reducedMotion),icon];
+    if(siteId && reviewSiteIds.includes(siteId))
+      icon = ["match",key,siteId,reviewImage(map,reducedMotion,true),icon];
+  }
+  map.setLayoutProperty(layer,"icon-image",icon);
   return true;
 }
 

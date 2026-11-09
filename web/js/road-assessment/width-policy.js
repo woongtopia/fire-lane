@@ -2,11 +2,11 @@
    파생 비교값에만 단회 차감과 사람 판단을 적용한다. 정식 현장 통행 판정은 아니다. */
 import { vColor } from "../verdict.js";
 import { photoWidthObservations } from "../demo/road-widths.js";
+import { WIDTH_DEDUCTION_M,hasCorrectedWidth } from "./measured-width.js";
+export { WIDTH_DEDUCTION_M };
 
 // 노랑 상한 정본은 src/firelane/seg/vehicle.py. 이 사본은 tests/test_guards.py가 대조한다.
 export const CAUTION_MARGIN_M = 0.3;
-// 기본 GIS와 데모 비교 폭의 단회 차감 정본. 노랑 상한과 별개이며 원본 AI·GIS 폭은 보존한다.
-export const WIDTH_DEDUCTION_M = 0.3;
 /* 상태 가중치. 정본은 src/firelane/seg/vehicle.py 의 STATUS_WEIGHT 이며 여기 값은
    그 사본이다(tests/test_guards.py 가 대조). 경로 점수는 실제 거리 × 가중치의 합이고
    표시 거리는 실제 거리다(DECISIONS §263). 빨강(blocked)은 가중치가 아니라 제외다. */
@@ -32,14 +32,20 @@ export const demoPassLine = width => validWidth(width)
   ? Math.round((width+WIDTH_DEDUCTION_M)*1e9)/1e9 : null;
 const marginText = n => Number.isFinite(n) ? `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(2)} m` : "—";
 
-export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicleProfileId=null,sharedWidthComparison=false}={}){
+// 경로 계산기가 검증한 분할 구간만 부모 도로의 사진과 관제 판단을 쓴다.
+export function assessmentRoadId(properties, {evidenceRoadId = properties.seg_uid}) {
+  return evidenceRoadId;
+}
+
+export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicleProfileId=null,sharedWidthComparison=false,forRouting=false}={}){
   const required = demoPassLine(width);
-  return (p,{meters,blocked=false,opened=false,evidenceRoadId=p.seg_uid}) => {
+  return (p,context) => {
+    const {meters,blocked=false,opened=false} = context;
+    const evidenceRoadId = assessmentRoadId(p,context);
     const road = typeof p.width_min_m === "number" && Number.isFinite(p.width_min_m)
       && p.width_min_m > 0 ? p.width_min_m : null;
-    // 계산기가 검증한 공공도로 분할은 형상 ID와 사진·사람 판단의 부모 ID가 다르다.
     const photo = photoStore ? photoWidthObservations(evidenceRoadId,road,photoStore) : null;
-    const shared=photoStore?.get(evidenceRoadId);
+    const shared=photoStore?.get(evidenceRoadId,sharedWidthComparison ? width : undefined,{forRouting});
     const published=shared?.source==="shared" ? shared.road?.road_status : null;
     const common=shared?.source==="shared";
     const sameVehicle=common && vehicleProfileId===shared.statusVehicle?.id && Number.isFinite(shared.statusVehicle?.input_width_m)
@@ -52,9 +58,7 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
     const comparisonReady=sourceMatches && shared.connection==="online" && !pendingAnalysis;
     const measured=published?.observation_state==="current" && typeof published.analysis_result_id==="string"
       && Boolean(published.analysis_result_id) && ["red","yellow","green"].includes(published.ai_color)
-      && Number.isFinite(published.raw_free_width_m) && published.raw_free_width_m>=0
-      && Number.isFinite(published.free_width_m)
-      && Math.abs(published.raw_free_width_m-published.free_width_m-WIDTH_DEDUCTION_M)<1e-9;
+      && hasCorrectedWidth(published.raw_free_width_m,published.free_width_m);
     const current=published?.observation_state==="current" && !pendingAnalysis
       && (sharedWidthComparison ? comparisonReady && measured && !shared.captureReason : sameVehicle);
     // 연결 사진은 각각 비교한다. 가장 좁은 사진은 설명용 근거이며 도로 전체 폭이 아니다.
@@ -93,9 +97,12 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
           cost=verdict==="unknown" ? null : meters;
           reason=(sharedWidthComparison
             ? `공통 API 측정 폭 · ${shared.statusVehicle.name} 분석 · 선택 차량 전폭 ${width.toFixed(3)} m로 비교`
-            : `공통 API 게시 상태 · ${shared.dataset==="simulation" ? "가상 사진" : "현장 사진"} · ${shared.statusVehicle.name}`)
+            : `${shared.captureContextId ? "촬영 회차 판정" : "공통 API 게시 상태"} · ${shared.dataset==="simulation" ? "가상 사진" : "현장 사진"} · ${shared.statusVehicle.name}`)
             +(shared.road?.analysisReused ? " · 이전 분석 재사용" : "");
+          if(shared.road?.capturePhotoTotal>1)reason+=` · 같은 도로 ${shared.road.capturePhotoTotal}방향에서 확인한 최소폭`;
         }
+        if(shared.road?.previousCapture)reason+=" · 같은 신고의 앞 회차 근거";
+        if(shared.captureRoutingPending)reason+=" · 새 촬영 결과 확인 중";
       } else if(usingPhoto){
         cost = null;
         reason = photo.reason + " · 미확인 구간은 예상 경로에서 제외";
@@ -120,7 +127,7 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
         reason = opened ? "동쪽 관제 확인 가정 · 도면 폭 비교" : "도면 폭 비교 시연";
       }
       if(useGis && road != null && ["clear","needs_cv","blocked"].includes(p.verdict))
-        reason = `서버 관측 없음 · ${reason}`;
+        reason = `${shared.captureRoutingPending ? "사진 분석 대기 · GIS 초기 안내" : "서버 관측 없음"} · ${reason}`;
     }
     // 통행 후보에만 상태 가중치를 곱한다. 제외(denied)와 미산출(null)은 그대로 둔다.
     const weight = denied || cost == null ? null : STATUS_WEIGHT[verdict];
@@ -139,6 +146,7 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
       demo_manual_decision:judgment?.decision ?? null,demo_manual_reason:judgment?.reason ?? null,
       demo_manual_id:judgment?.id ?? null,demo_manual_expires_at:judgment?.expiresAt ?? null,
       demo_manual_validity:judgment?.validity ?? "deadline",
+      demo_manual_frame_policy:judgment?.framePolicy===true,
       demo_required_width_m:required,demo_reason:reason,
       demo_vehicle_width_m:required != null ? width : null,
       demo_width_deduction_m:effective != null ? common ? Math.round((effective-corrected)*1e9)/1e9 : WIDTH_DEDUCTION_M : null,
@@ -155,8 +163,9 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
       demo_analysis_reused:shared?.road?.analysisReused ?? false,
       demo_capture_context_id:shared?.captureContextId ?? null,
       demo_capture_request_id:shared?.captureRequestId ?? null,
-      demo_photo_ids:JSON.stringify(photo?.observations.map(o => o.photo_id) || []),
-      demo_photo_count:photo?.observations.length ?? 0, demo_photo_total:photo?.total ?? 0,
+      demo_photo_ids:JSON.stringify(shared?.road?.capturePhotoIds ?? photo?.observations.map(o => o.photo_id) ?? []),
+      demo_photo_count:shared?.road?.capturePhotoIds?.length ?? photo?.observations.length ?? 0,
+      demo_photo_total:shared?.road?.capturePhotoTotal ?? photo?.total ?? 0,
       demo_analysis_result_id:published?.analysis_result_id ?? null,
       demo_status_version:published?.version ?? null,
       demo_ai_complete:common ? Boolean(current) : photo?.kind === "complete"}};
@@ -178,7 +187,7 @@ export function evaluateWidthOverview(features,width,options){
 export function widthTooltipHTML(p){
   const verdict = p.demo_verdict || "unknown";
   return `<div class="id">${esc(p.road_name || "도로명 없음")}</div>
-    ${p.demo_manual_decision ? `<div class="basis-v"><b>사람 판단: ${p.demo_manual_decision === "passable" ? "통행 가능 · 관제자 확인" : "통행 불가 · 경로 제외"}</b><br>${esc(p.demo_manual_reason)}<br>${p.demo_manual_validity === "session" ? "이 탭에서 유지 · 초기화 또는 근거 변경 시 해제" : `종료: ${esc(new Date(p.demo_manual_expires_at).toLocaleString("ko-KR"))} · 이 탭의 시연`}</div>` : ""}
+    ${p.demo_manual_decision ? `<div class="basis-v"><b>사람 판단: ${p.demo_manual_decision === "passable" ? "통행 가능 · 관제자 확인" : "통행 불가 · 경로 제외"}</b><br>${esc(p.demo_manual_reason)}<br>${p.demo_manual_validity==="incident" ? "공용 신고에 적용 중" : p.demo_manual_frame_policy ? "이번 신고·탭에 적용 · 다음 두 촬영에서 변화가 이어지고 두 번째가 불가·애매하면 재검토" : p.demo_manual_validity === "session" ? "이 탭에서 유지 · 초기화 또는 근거 변경 시 해제" : `종료: ${esc(new Date(p.demo_manual_expires_at).toLocaleString("ko-KR"))} · 이 탭의 시연`}</div>` : ""}
     <div class="vd" style="color:rgb(${vColor(verdict)})">${esc(widthOriginalText(p))} · 시연</div>
     ${p.demo_shared_width_comparison && p.demo_source_ai_color ? `<div class="basis-v">${esc(p.demo_source_vehicle_label || "분석 기준 차량")} 서버 판정: ${esc(verdictColors[{red:"blocked",yellow:"needs_cv",green:"clear"}[p.demo_source_ai_color]] || "미확인")} · 원본 보존</div>` : ""}
     <dl><dt>${p.width_src === "field" ? "실측 도로 폭" : "도면 도로 폭"}</dt><dd>${Number.isFinite(p.width_min_m) ? p.width_min_m.toFixed(2)+" m" : "—"}</dd>
@@ -189,6 +198,7 @@ export function widthTooltipHTML(p){
     <dt title="단회 차감 전 원본 비교 폭에 필요한 폭">차량 통과선</dt><dd>${Number.isFinite(p.demo_required_width_m) ? p.demo_required_width_m.toFixed(3)+" m" : "—"}</dd>
     <dt>잔여 여유</dt><dd>${marginText(p.demo_margin_m)}</dd></dl>
     <div class="basis-v">${esc(p.demo_reason)}<br>${p.demo_width_source==="shared" || p.demo_status_version!=null
-      ? "공통 API의 현재 도로 상태 · 사진 미관측 도로는 GIS 폭 비교 · 현장 통행 미검증"
+      ? p.demo_capture_request_id ? "해당 촬영 회차의 사진·분석 근거 · 현장 통행 미검증"
+        : "공통 API의 현재 도로 상태 · 사진 미관측 도로는 GIS 폭 비교 · 현장 통행 미검증"
       : p.demo_ai_enabled ? "사진 없는 도로는 도면 폭 · 사진 밖·회전 조건 미검증" : "주차 장애물·회전 조건 미반영"}</div>`;
 }

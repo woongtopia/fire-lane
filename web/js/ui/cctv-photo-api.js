@@ -61,21 +61,27 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
       throw new Error("다른 데이터셋의 사진은 표시하지 않습니다.");
     return {photoId:item.photo_id,siteId:item.camera_id,roadId:item.road_segment_id,version:item.version,
       label:item.label || "설명 없음",capturedAt:item.captured_date ?? item.captured_at ?? null,capturedTimestamp:item.captured_at ?? null,
-      sourceKind:item.source_kind,maskingStatus:item.masking_status,privacyReviewRef:item.privacy_review_ref,
-      sourcePhotoRef:item.source_photo_ref ?? null,
+      sourceKind:item.source_kind,scenarioId:item.scenario_id ?? null,sceneVersion:item.scene_version ?? null,
+      maskingStatus:item.masking_status,privacyReviewRef:item.privacy_review_ref,
+      sourcePhotoRef:item.source_photo_ref ?? null,sha256:item.sha256 ?? null,
       url:`/api/v1/photos/${encodeURIComponent(item.photo_id)}/content?version=${item.version}`,shared:true,
       imageWidth:item.image_width,imageHeight:item.image_height,analysis:item.analysis ?? null,
       dataset:dataset ?? readSession(sessionStorage())?.dataset ?? null};
   }
-  async function list(siteId){
+  async function list(siteId,{scenarioId=null,signal}={}){
+    if(scenarioId!==null && (!siteId || typeof scenarioId!=="string" || !scenarioId.trim()))
+      throw new Error("가상 CCTV와 시나리오를 선택해 주세요.");
     const epoch=generation,result=new Map(),seen=new Set();let cursor=null;
     do {
-      const response=await call("/photos",{query:{camera_id:siteId,cursor}});
+      const query={camera_id:siteId,cursor,...(scenarioId===null ? {} : {scenario_id:scenarioId})};
+      const response=await call("/photos",{query,signal});
       if(destroyed || epoch!==generation) throw new DOMException("취소됨","AbortError");
       if(!Array.isArray(response?.items)) throw new Error("공유 사진 목록 형식을 확인할 수 없습니다.");
       for(const item of response.items){
         const photo=normalize(item);
         if(siteId && photo.siteId!==siteId) throw new Error("다른 CCTV의 사진이 응답에 포함되어 있습니다.");
+        if(scenarioId!==null && (photo.sourceKind!=="simulation" || photo.scenarioId!==scenarioId))
+          throw new Error("선택한 시나리오에 속하지 않는 사진이 응답에 포함되어 있습니다.");
         // 현장 사진의 CCTV 연결은 선택이다(09 §3.2). 정상 미연결 사진만 CCTV 카탈로그에서 제외한다.
         if(photo.siteId===null)continue;
         result.set(photo.photoId,photo);

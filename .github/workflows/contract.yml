@@ -202,6 +202,9 @@ jobs:
       - name: 사진 통행 판단 임시 저장·경로 회귀
         run: node --test tests/web_manual_judgments.test.mjs tests/web_photo_review.test.mjs tests/web_photo_judgment_ui.test.mjs tests/web_manual_review_routing.test.mjs tests/web_route_review.test.mjs
 
+      - name: 신고 공유·CCTV 재검토·경로 비교 회귀
+        run: node --test tests/web_shared_incident.test.mjs tests/web_shared_manual_judgments.test.mjs tests/web_judgment_frame_policy.test.mjs tests/web_route_cctv_directions.test.mjs tests/web_virtual_cameras.test.mjs tests/web_jisan_comparison.test.mjs tests/web_map_assessment.test.mjs
+
       - name: DaCUP 마스크·사진 분석 근거 회귀
         run: node --test tests/dacup_mask.test.mjs tests/web_photo_evidence.test.mjs
 
@@ -273,7 +276,7 @@ jobs:
           FIRELANE_API_TEST_ADMIN_DSN: postgresql://firelane_admin:synthetic-ci-admin-only@127.0.0.1:5432/firelane_api_test_ci
           FIRELANE_API_TEST_API_DSN: postgresql://firelane_api:synthetic-ci-api-only@127.0.0.1:5432/firelane_api_test_ci
           FIRELANE_API_TEST_READONLY_DSN: postgresql://firelane_readonly:synthetic-ci-readonly-only@127.0.0.1:5432/firelane_api_test_ci
-        run: uv run pytest tests/test_api_postgres.py tests/test_api_photos_postgres.py tests/test_api_photo_analysis.py tests/test_api_navigation_photo_db.py tests/test_api_capture_requests.py tests/test_api_scenarios_postgres.py tests/test_api_migration_graph.py tests/test_api_manual_judgments.py -q
+        run: uv run pytest tests/test_api_postgres.py tests/test_api_photos_postgres.py tests/test_api_photo_analysis.py tests/test_api_navigation_photo_db.py tests/test_api_capture_requests.py tests/test_api_incidents.py tests/test_api_scenarios_postgres.py tests/test_api_migration_graph.py tests/test_api_manual_judgments.py -q
 
   # ── CODEOWNERS의 !strict 경로. 소유자 수와는 별개다 ──────────
   contract-strict:

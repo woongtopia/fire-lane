@@ -136,6 +136,7 @@ export function sharedResultTarget(photo,publishedResultId=null){
   }
   const item=photo?.captureItem;
   if(item){
+    if(photo.captureVerificationMessage)return {reason:photo.captureVerificationMessage};
     if(item.analysis_result_id) return {resultId:item.analysis_result_id};
     return {reason:item.analysis_status==="pending" ? "AI 분석 대기 중입니다. 결과가 저장된 뒤 보기를 다시 선택하세요."
       : `AI 분석 실패${item.reason_code ? `(${item.reason_code})` : ""} · 저장된 분석 결과가 없습니다.`};

@@ -17,6 +17,66 @@ const line = (id, coordinates, meters, width = 5, verdict = "clear", extra = {})
 });
 const place = c => ({c, roadC:c});
 const ids = route => route.features.map(feature => feature.properties.seg_uid);
+
+const permission={roadId:"opened",judgmentId:"judgment-1"};
+function reviewedPolicy(costs={},denied=[]){
+  return (p,{meters,evidenceRoadId})=>({denied:denied.includes(p.seg_uid),cost:costs[p.seg_uid] ?? meters,
+    properties:(evidenceRoadId ?? p.seg_uid)==="opened"
+      ? {demo_manual_decision:"passable",demo_manual_id:permission.judgmentId} : {}});
+}
+
+test("전체 최적 경로가 계속 우회해도 허용한 중간 구간과 그 뒤 목적지까지 실제 통과하도록 교체한다",async()=>{
+  const a=point(0), b=point(20,15), c=point(50,15), d=point(70);
+  const router=await setup([line("detour",[a,d],10),line("access",[a,b],20),
+    line("opened",[b,c],30),line("tail",[c,d],20)]);
+  const normal=router.computeRouteChoices(place(a),place(d),{edgePolicy:reviewedPolicy()});
+  assert.deepEqual(ids(normal.safe),["detour"]);
+  const pending=router.computeRouteChoices(place(a),place(d),{edgePolicy:reviewedPolicy(),
+    reviewedRoad:permission,previousRoute:normal.safe,deferReview:true});
+  assert.equal(pending.reviewStatus,"pending");
+  assert.deepEqual(ids(pending.safe),["detour"]);
+  const changed=pending.finishReview();
+  assert.equal(changed.reviewStatus,"applied");
+  assert.deepEqual(ids(changed.safe),["access","opened","tail"]);
+  close(changed.safe.cost,70);close(changed.safe.meters,70);
+  assert.deepEqual(ids(router.computeRouteChoices(place(d),place(a),
+    {edgePolicy:reviewedPolicy(),reviewedRoad:permission}).safe),["tail","opened","access"]);
+});
+
+test("기존 검토 후보의 유효한 앞부분은 살리고 승인 도로 이후 새로 차단된 길은 제외한다",async()=>{
+  const a=point(0), b=point(20,15), c=point(40,15), d=point(80);
+  const router=await setup([line("old-entry",[a,point(10,8),b],11),line("new-entry",[a,b],9),
+    line("opened",[b,c],5),line("original-tail",[c,d],5),line("changed-tail",[c,point(48,30),d],12),
+    line("detour",[a,d],8)]);
+  const prior=router.computeRouteChoices(place(a),place(d),{edgePolicy:reviewedPolicy({"old-entry":1,"detour":100,"new-entry":8})}).safe;
+  assert.deepEqual(ids(prior),["old-entry","opened","original-tail"]);
+  const next=router.computeRouteChoices(place(a),place(d),{edgePolicy:reviewedPolicy({},["original-tail"]),
+    reviewedRoad:permission,preferredRoute:prior,previousRoute:prior,deferReview:true});
+  assert.deepEqual(ids(next.safe),["detour"],"새로 막힌 기존 경로는 대기 중에도 안내하지 않는다");
+  assert.deepEqual(ids(next.finishReview().safe),["old-entry","opened","changed-tail"]);
+});
+
+test("허용한 도로가 막다른 가지이면 왕복을 만들지 않고 현재 유효한 기존 경로를 유지한다",async()=>{
+  const a=point(0), b=point(30), c=point(30,25), d=point(60);
+  const router=await setup([line("first",[a,b],10),line("second",[b,d],10),
+    line("opened",[b,c],5),line("alternative",[a,point(25,-10),d],40)]);
+  const previous=router.computeRouteChoices(place(a),place(d),{edgePolicy:reviewedPolicy({alternative:1})}).safe;
+  const next=router.computeRouteChoices(place(a),place(d),{edgePolicy:reviewedPolicy(),
+    reviewedRoad:permission,previousRoute:previous});
+  assert.equal(next.reviewStatus,"unreachable");
+  assert.deepEqual(ids(next.safe),["alternative"]);
+  assert.deepEqual(ids(router.computeRouteChoices(place(a),place(d),{edgePolicy:reviewedPolicy({},["alternative"]),
+    reviewedRoad:permission,previousRoute:previous}).safe),["first","second"]);
+});
+
+test("처음 찾은 짧은 진입로가 출구를 선점해도 승인 구간을 지나는 연결된 두 갈래를 찾는다",async()=>{
+  const a=point(0), x=point(15,10), left=point(30,25), right=point(20,40), d=point(70);
+  const router=await setup([line("detour",[a,d],1),line("approach",[a,x],2),
+    line("tempting",[x,left],1),line("only-exit",[x,right],5),line("opened",[left,right],1),line("to-fire",[left,d],9)]);
+  const result=router.computeRouteChoices(place(a),place(d),{edgePolicy:reviewedPolicy(),reviewedRoad:permission});
+  assert.deepEqual(ids(result.safe),["approach","only-exit","opened","to-fire"]);
+  close(result.safe.cost,17);
+});
 const close = (actual, expected) => assert.ok(Math.abs(actual-expected) < 0.001, `${actual} ~= ${expected}`);
 let serial = 0;
 async function setup(features, costs = null, apartments = null){

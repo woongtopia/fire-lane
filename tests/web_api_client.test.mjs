@@ -5,13 +5,17 @@ import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import {
   ApiError, SESSION_KEY, apiFetch, clearSession, formatApiError, logout, mountLoginStatus, mountTokenForm,
-  readLoginAccount, readSession, subscribeAuthRequired, useLoginAccount,
+  readLoginAccount, readSession, subscribeAuthRequired, useLoginAccount, newBrowserId,
   saveSession, showApiError, readPublicAccess, usePublicAccess, mountPublicDataset,
 } from "../web/js/api-client.js";
 
 const require = createRequire(import.meta.url);
 const SOURCE = readFileSync(new URL("../web/js/api-client.js", import.meta.url), "utf8");
 const TOKEN = "synthetic-token-value";
+
+test("HTTP LAN의 randomUUID 없는 브라우저도 신고와 촬영 요청용 UUID v4를 생성한다",()=>{
+  assert.equal(newBrowserId({getRandomValues:bytes=>bytes.fill(255)}),"ffffffff-ffff-4fff-bfff-ffffffffffff");
+});
 
 function memoryStorage() {
   const items = new Map();

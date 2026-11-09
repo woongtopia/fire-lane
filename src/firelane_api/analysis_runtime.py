@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import inspect
+import io
 import json
 import os
 import sys
@@ -42,7 +43,7 @@ def _worker_files_available(tools_dir: Path) -> bool:
     return (tools_dir / "estimate_photo_width.mjs").is_file()
 
 
-def resolve_tools_dir(health_check: str | Path | None = None) -> Path:
+def resolve_tools_dir(health_check: str | Path | None = None, *, required_file: str = "estimate_photo_width.mjs") -> Path:
     """Find sibling workers in both the editable tree and the installed AI image."""
     if health_check is None:
         health_check = os.environ.get("FIRELANE_MODEL_HEALTH_CHECK")
@@ -50,7 +51,7 @@ def resolve_tools_dir(health_check: str | Path | None = None) -> Path:
         return Path(health_check).resolve().parent
     candidates = (Path(__file__).resolve().parents[2] / "tools", Path.cwd() / "tools")
     for candidate in candidates:
-        if (candidate / "estimate_photo_width.mjs").is_file():
+        if (candidate / required_file).is_file():
             return candidate.resolve()
     return candidates[0]
 
@@ -228,13 +229,14 @@ def analyze_photo(
         raise AnalysisRuntimeError("internal_error") from None
 
 
-def compare_frames(reference: bytes, current: bytes, *, tools_dir: Path | None = None) -> dict[str, str]:
+def compare_frames(reference: bytes, current: bytes, *, tools_dir: Path | None = None,
+                   max_work_pixels: int | None = None) -> dict[str, str]:
     """Compare a camera's last successful photo with the new one (tools/frame_change.py).
 
     Returns only the action ("reuse" or "measure") and a fixed code. Anything that
     cannot be compared is measured again; it is never treated as "unchanged".
     """
-    tools_dir = tools_dir or resolve_tools_dir()
+    tools_dir = tools_dir or resolve_tools_dir(required_file="frame_change.py")
     _prefer_worker_directory(tools_dir)
     try:
         frame_change = importlib.import_module("frame_change")
@@ -243,6 +245,19 @@ def compare_frames(reference: bytes, current: bytes, *, tools_dir: Path | None =
     except Exception:
         return {"action": "measure", "code": "comparison_unavailable"}
     try:
+        if max_work_pixels is not None:
+            from PIL import Image
+
+            # 비교기는 폭을 고정해 가늘고 긴 사진을 크게 확대할 수 있다. API의 픽셀 상한을
+            # 확대 후 크기에도 적용한다. EXIF 5~8은 비교기가 회전한 뒤의 크기를 사용한다.
+            work_width = frame_change.DEFAULT_CONFIG.work_width
+            for data in (reference, current):
+                with Image.open(io.BytesIO(data)) as image:
+                    width, height = image.size
+                    if image.getexif().get(274, 1) in (5, 6, 7, 8):
+                        width, height = height, width
+                    if work_width * max(1, round(height * work_width / width)) > max_work_pixels:
+                        return {"action": "measure", "code": "comparison_unavailable"}
         result = frame_change.compare_frames(reference, current)
     except Exception:
         return {"action": "measure", "code": "comparison_failed"}

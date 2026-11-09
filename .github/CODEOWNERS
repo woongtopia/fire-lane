@@ -41,6 +41,8 @@
 /web/demo-road-widths.json @marscoolcat @gayeoniii
 /web/js/demo/            @marscoolcat @gayeoniii
 /web/js/road-assessment/ @marscoolcat @gayeoniii
+/web/js/shared-incident.js @marscoolcat @gayeoniii
+/web/js/shared-manual-judgments.js @marscoolcat @gayeoniii
 /web/js/segmentation-preview.js @marscoolcat @gayeoniii
 /web/js/segmentation-line.js @marscoolcat @gayeoniii
 /web/js/road-roi.js       @marscoolcat @gayeoniii
@@ -131,6 +133,7 @@
 # 내비 내부 구현과 해당 테스트. 공통 그래프·차량·계약 경계의 공동 소유는 유지한다.
 /web/js/ui/route.js          @marscoolcat
 /web/js/route-junctions.js    @marscoolcat
+/web/js/route-cctv-directions.js @marscoolcat
 /tests/web_route*.test.mjs   @marscoolcat  # !strict
 
 # 2026-10-24 파트 연결 한 장(CONNECT)과 인프라 CI·문서 구조 검사·개발 지도 배포 도구는 재웅 담당(DECISIONS §344·§345).

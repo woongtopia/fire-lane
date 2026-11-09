@@ -51,8 +51,11 @@ function setup(t,{observer=true}={}){
     target.dispatchEvent(event); return event;
   }
   function measure(img){
-    // jsdom 31부터 translate(0px, 0px)처럼 두 번째 값이 0이면 translate(0px)로 줄여 쓴다. 두 표기를 모두 읽는다.
-    const [,x,y="0",scale] = img.style.transform.match(/translate\(([-.\d]+)px(?:, ([-.\d]+)px)?\) scale\(([-.\d]+)\)/);
+    // CSSOM은 translate(x, 0px)를 translate(x)로 직렬화할 수 있다.
+    const transform = img.style.transform;
+    const match = /^translate\(([-.\d]+)px(?:,\s*([-.\d]+)px)?\) scale\(([-.\d]+)\)$/.exec(transform);
+    assert.ok(match, `사진 이동·확대 형식을 확인할 수 없습니다: ${transform}`);
+    const [,x,y="0",scale] = match;
     return {x:Number(x),y:Number(y),scale:Number(scale)};
   }
   function resizeTo(width,height){

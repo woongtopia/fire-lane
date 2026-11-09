@@ -46,7 +46,7 @@ export function createCaptureExample(data,{createId=()=>crypto.randomUUID(),now=
         created_at:stamp,updated_at:stamp,items:[]};
       for(const cameraId of body.camera_ids){
         const directions=data.directions.filter(item=>item.camera_id===cameraId);
-        for(const direction of directions.length ? directions : [{camera_id:cameraId,direction_id:"example-unavailable",road_segment_id:null}]){
+        for(const direction of directions.length ? directions : [{direction_id:null,road_segment_id:null}]){
           const item={camera_id:cameraId,direction_id:direction.direction_id,road_segment_id:direction.road_segment_id,client_run_id:createId(),
             analysis_status:direction.road_segment_id ? "pending" : "failed",photo_id:null,captured_at:null,scene_version:null,
             analysis_photo_id:null,job_id:null,analysis_result_id:null,reason_code:direction.road_segment_id ? null : "example_direction_missing",
