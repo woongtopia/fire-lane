@@ -141,7 +141,8 @@ def pg_database():
                                      "91d4e68c0a2f_create_incident_judgments.py",
                                      "fa99c51b9ed0_create_manual_judgment.py",
                                      "d2e3f4a5b6c7_create_virtual_camera_and_scenario_deletion.py",
-                                     "8f31c74b6ea2_merge_incident_and_scenario_heads.py"):
+                                     "8f31c74b6ea2_merge_incident_and_scenario_heads.py",
+                                     "e7c41a9d3b52_add_capture_request_roads.py"):
                             runpy.run_path(str(ROOT / "migrations" / "versions" / name))["upgrade"]()
             finally:
                 engine.dispose()

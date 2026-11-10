@@ -1,10 +1,12 @@
-"""도착지 촬영 요청 한 회차의 저장·수령·진행·취소(09 §2.2, DECISIONS §383).
+"""도착지 촬영 요청 한 회차의 저장·수령·진행·취소(09 §2.2, DECISIONS §383·§418).
 
 GIS가 도착지 반경 안 CCTV로 회차를 만들고, 지정 3D 탭이 수령해 방향별 사진·분석 진행을 보고한다.
 사진 등록·분석은 기존 /photos·/analysis-jobs가 하고 이 모듈은 회차 상태와 보고의 정합만 지킨다.
 같은 데이터셋에는 미종료 회차가 하나뿐이고, 만료는 저장하지 않고 조회 시각으로 판정한다.
 삭제된 시나리오의 회차는 사진 등록과 같은 시나리오 잠금·삭제 기록 확인으로 접수 단계에서
 거절한다(DECISIONS §416).
+회차에 도로 목록(road_segment_ids)이 있으면 3D는 그 도로를 찍는 방향만 보고한다(§418).
+어느 방향이 어느 도로인지는 3D의 대응표가 정하므로 서버는 보고한 도로가 목록 안인지만 본다.
 
 IN    GIS의 회차 생성 값, 3D·GIS의 상태 변경(PUT)
 OUT   데이터셋 스키마의 capture_request 행과 그 공개 자원
@@ -39,7 +41,7 @@ LIMIT_MAX = 100
 _COLUMNS = ("id", "context_id", "executor_tab_id", "scenario_id", "destination_lon",
             "destination_lat", "radius_m", "camera_ids", "vehicle_profile_id", "config_id",
             "requested_by", "status", "version", "items", "claimed_by", "claimed_at",
-            "created_at", "updated_at", "expires_at", "incident_id")
+            "created_at", "updated_at", "expires_at", "incident_id", "road_segment_ids")
 
 
 _ROUND_ID = re.compile(r"capture-request-[0-9a-f]{32}")
@@ -86,6 +88,7 @@ def public(row: dict[str, Any], now: datetime) -> dict[str, Any]:
         "executor_tab_id": row["executor_tab_id"], "scenario_id": row["scenario_id"],
         "destination": {"lon": row["destination_lon"], "lat": row["destination_lat"]},
         "radius_m": row["radius_m"], "camera_ids": row["camera_ids"],
+        "road_segment_ids": row["road_segment_ids"],
         "vehicle_profile_id": row["vehicle_profile_id"], "config_id": row["config_id"],
         "created_at": _utc(row["created_at"]), "updated_at": _utc(row["updated_at"]),
         "expires_at": _utc(row["expires_at"]), "items": row["items"],
@@ -126,15 +129,24 @@ def create(tx: ScopedTransaction, values: dict[str, Any]) -> dict[str, Any]:
                 or definition["scenario_id"] != values["scenario_id"]
                 or definition["destination"] != [values["destination"]["lon"], values["destination"]["lat"]]):
             raise ApiError("invalid_input", "촬영 대상의 신고·차량·시나리오·도착지가 일치해야 합니다.")
+    roads = values.get("road_segment_ids")
+    if roads is not None:
+        known = {found for (found,) in tx.execute(sql.SQL("SELECT id FROM {} WHERE id = ANY(%s)").format(
+            tx.table("road_segment")), (roads,)).fetchall()}
+        unknown = [road for road in roads if road not in known]
+        if unknown:
+            raise ApiError("invalid_input", "도로 대장에 없는 도로 ID가 있습니다.",
+                           fields={"road_segment_ids": unknown[:10]})
     request_id = f"capture-request-{uuid.uuid4().hex}"
     tx.execute(sql.SQL("""INSERT INTO {} (id, context_id, executor_tab_id, scenario_id,
-        destination_lon, destination_lat, radius_m, camera_ids, vehicle_profile_id, config_id,
-        requested_by, status, version, items, created_at, updated_at, expires_at, incident_id)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', 1, '[]', %s, %s, %s, %s)""").format(
+        destination_lon, destination_lat, radius_m, camera_ids, road_segment_ids, vehicle_profile_id,
+        config_id, requested_by, status, version, items, created_at, updated_at, expires_at, incident_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', 1, '[]', %s, %s, %s, %s)""").format(
         tx.table("capture_request")),
         (request_id, values["context_id"], values["executor_tab_id"], values["scenario_id"],
          values["destination"]["lon"], values["destination"]["lat"], values["radius_m"],
-         Jsonb(values["camera_ids"]), values["vehicle_profile_id"], values["config_id"],
+         Jsonb(values["camera_ids"]), None if roads is None else Jsonb(roads),
+         values["vehicle_profile_id"], values["config_id"],
          tx.context.actor_id, now, now, now + timedelta(seconds=PENDING_TIMEOUT_SECONDS), incident_id))
     return {"capture_request_id": request_id, "context_id": values["context_id"],
             "status": "pending", "version": 1, "status_path": f"/api/v1/capture-requests/{request_id}"}
@@ -265,6 +277,14 @@ def _checked_items(tx: ScopedTransaction, row: dict[str, Any], items: list[dict[
     for camera in cameras:
         if (camera, None) in keys and sum(key[0] == camera for key in keys) != 1:
             raise ApiError("invalid_input", "방향을 정하지 못한 CCTV는 실패 항목 하나로만 보고합니다.")
+    if row["road_segment_ids"] is not None:
+        # 요청 도로를 찍는 방향이 없는 CCTV는 방향·도로 null의 실패 항목 하나로 보고한다(위 규칙).
+        roads = set(row["road_segment_ids"])
+        outside = sorted({item["road_segment_id"] for item in items
+                          if item["road_segment_id"] is not None and item["road_segment_id"] not in roads})
+        if outside:
+            raise ApiError("invalid_input", "이번 회차에 요청한 도로를 찍는 방향만 보고해 주세요.",
+                           fields={"items": f"road_segment_ids 밖 도로: {', '.join(outside[:10])}"})
     # 사진 한 장·결과 하나로 두 방향을 채워 completed를 만들지 못하게 한다.
     for name in ("photo_id", "analysis_photo_id", "analysis_result_id"):
         reported = [item[name] for item in items if item[name] is not None]
