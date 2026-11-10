@@ -2,7 +2,8 @@
 
 CONFIG_ID = "cfg-segformer-b2-corridor-v1"
 DACUP_CONFIG_ID = "cfg-segformer-b2-dacup-corridor-v1"
-ACTIVE_CONFIG_IDS = (CONFIG_ID, DACUP_CONFIG_ID)
+# #436: 새 분석은 SegFormer만 받는다. DaCUP ID·저장 결과는 과거 조회를 위해 보존한다.
+ACTIVE_CONFIG_IDS = (CONFIG_ID,)
 
 B2_MODEL_ID = "nvidia/segformer-b2-finetuned-cityscapes-1024-1024"
 B2_MODEL_REVISION = "0c7deb3b8c00f93d13c5e2d69763810e2114df0d"

@@ -1,5 +1,7 @@
 # web — 동명동 진입판정 지도
 
+2026-11-10 현재 공통 서비스는 SegFormer B2 설정 하나만 제공한다([#436](https://github.com/woongtopia/fire-lane/issues/436), DECISIONS §420). DaCUP은 새 분석·촬영 요청에서 선택할 수 없으며, 과거 저장 결과·근거 조회와 실험 코드는 보존한다. 아래 DaCUP 도입·로컬 실험 설명은 이전 구현 기록으로 읽는다.
+
 2026-11-03 사용자 요청으로 기본 분할 모델을 SegFormer B2로 전환한다. 입력 512×512·CPU·GIS 기준 폭·DaCUP·0.3m 단회 차감은 유지한다. 새 설정은 `cfg-segformer-b2-corridor-v1`과 `cfg-segformer-b2-dacup-corridor-v1`이며 DB migration `c361d57d1805`와 B2 가중치를 먼저 준비해야 한다. 과거 B0 설정·분석 이력은 보존하며 새 작업 접수·catalog는 B2 설정만 사용한다. 같은 설정 ID로 제한된 비교·재사용은 B0 결과를 B2 결과로 승계하지 않는다. 이전 B0 대기/임대 만료 작업은 B2로 실행하지 않고 실패 처리한다. 코드 전환과 서버 배포·정확도 검증은 별개다.
 
 MapLibre GL JS 5 + deck.gl 9 (interleaved) + V-World.

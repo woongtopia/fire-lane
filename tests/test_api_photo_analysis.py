@@ -873,8 +873,10 @@ def test_every_vehicle_result_of_one_run_serves_the_same_segmentation(pg, outcom
 
 
 @pytest.mark.parametrize("config_id", [CONFIG_ID, DACUP_CONFIG_ID])
-def test_only_the_dacup_config_runs_dacup_and_serves_its_mask(pg, config_id):
-    """New config, new method (§396): SegFormer-only results never gain a DaCUP mask."""
+def test_active_segformer_and_stored_dacup_keep_separate_evidence(pg, monkeypatch, config_id):
+    """DaCUP 신규 접수는 막되 과거 결과·마스크 조회와 SegFormer 분석은 보존한다(#436)."""
+    import firelane_api.photo_analysis_service as module
+
     calls = []
 
     def analyze(data, reference_width_m, *, model_dir=None, with_obstacles=False):
@@ -885,14 +887,28 @@ def test_only_the_dacup_config_runs_dacup_and_serves_its_mask(pg, config_id):
     _, api = two_vehicle_api(pg, analyze)
     with api:
         registered = api.post("/api/v1/photos", **upload())
-        requested = api.post("/api/v1/analysis-jobs", headers=HEADERS | {"Idempotency-Key": "dacup-1"},
-                             json={"client_run_id": RUN_ID, "photo_id": registered.json()["photo_id"],
-                                   "config_id": config_id, "vehicle_profile_id": VEHICLE_ID})
+        body = {"client_run_id": RUN_ID, "photo_id": registered.json()["photo_id"],
+                "config_id": config_id, "vehicle_profile_id": VEHICLE_ID}
+        # DaCUP 결과만 비활성화 전 실행을 재현한다. 조회 전에 현재 정책을 복구한다.
+        with monkeypatch.context() as before:
+            if config_id == DACUP_CONFIG_ID:
+                before.setattr(module, "ACTIVE_CONFIG_IDS", (DACUP_CONFIG_ID,))
+            requested = api.post("/api/v1/analysis-jobs",
+                                 headers=HEADERS | {"Idempotency-Key": "dacup-1"}, json=body)
         assert requested.status_code == 202, requested.text
         job = api.get(requested.json()["status_path"], headers=HEADERS).json()
         assert (job["status"], job["result"]["config_id"]) == ("succeeded", config_id)
         response = api.get(f"/api/v1/analysis-results/{job['result']['analysis_result_id']}/obstacles",
                            headers=HEADERS)
+        if config_id == DACUP_CONFIG_ID:
+            rejected = api.post("/api/v1/analysis-jobs",
+                                headers=HEADERS | {"Idempotency-Key": "new-dacup-request"},
+                                json=body | {"client_run_id": "new-dacup-run"})
+            assert rejected.status_code == 422, rejected.text
+            assert rejected.json()["error"]["code"] == "invalid_input"
+            assert api.get(requested.json()["status_path"], headers=HEADERS).json() == job
+            with psycopg.connect(pg.readonly_dsn) as connection:
+                assert connection.execute("SELECT count(*) FROM simulation.analysis_job").fetchone() == (1,)
     assert calls == [config_id == DACUP_CONFIG_ID]
     if config_id == DACUP_CONFIG_ID:
         assert (response.status_code, response.json()) == (200, OBSTACLES)
@@ -1162,7 +1178,7 @@ def test_explicit_old_photo_reanalysis_runs_ai_after_identical_new_photo(pg):
 
 
 @pytest.mark.parametrize("retired_config", [None, "cfg-segformer-b0-corridor-v1",
-                                           "cfg-segformer-dacup-corridor-v1"])
+                                           "cfg-segformer-dacup-corridor-v1", DACUP_CONFIG_ID])
 def test_resent_identical_photo_reuses_previous_result_without_ai(pg, retired_config):
     """직전 사진이 다시 전달되면 AI를 다시 돌리지 않고, 다른 사진·같은 사진 재분석은 새로 분석한다."""
     with psycopg.connect(pg.admin_dsn) as admin:
@@ -1554,12 +1570,12 @@ def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg, monkeypa
                         ("A", "D"), ("A", "E"), ("E", "F")]
 
 
-def test_b0_run_recovers_with_a_new_idempotency_key_after_switch(pg, monkeypatch):
+@pytest.mark.parametrize("old", ["cfg-segformer-b0-corridor-v1", DACUP_CONFIG_ID])
+def test_retired_run_recovers_with_a_new_idempotency_key_after_switch(pg, monkeypatch, old):
     import firelane_api.photo_analysis_service as module
 
     _, api = two_vehicle_api(pg, lambda *_a, **_kw: pytest.fail("No inference"))
     monkeypatch.setattr(api.app.state.photo_analysis_service, "run_job", lambda *_a: None)
-    old = "cfg-segformer-b0-corridor-v1"
     with api:
         photo = api.post("/api/v1/photos", **upload()).json()["photo_id"]
         body = {"client_run_id": "before-switch", "photo_id": photo,

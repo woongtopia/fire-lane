@@ -190,8 +190,8 @@ def create(client, key="round-1", **values):
     return client.post("/api/v1/capture-requests", headers=headers(key=key), json=create_body(**values))
 
 
-def test_retired_config_replays_accepted_response_but_cannot_create_round(pg, monkeypatch):
-    old = "cfg-segformer-b0-corridor-v1"
+@pytest.mark.parametrize("old", ["cfg-segformer-b0-corridor-v1", DACUP_CONFIG_ID])
+def test_retired_config_replays_accepted_response_but_cannot_create_round(pg, monkeypatch, old):
     body = create_body(config_id=old)
     with api(pg) as client:
         with monkeypatch.context() as before:
@@ -362,16 +362,20 @@ def test_incident_rechecks_only_after_consecutive_persistent_change(pg, monkeypa
             assert row["review_analysis_result_id"] is None and row["review_ai_color"] is None and row["review_free_width_m"] is None
 
 
-@pytest.mark.parametrize("config_id", [CONFIG_ID, DACUP_CONFIG_ID])
-def test_catalog_config_can_complete_a_capture_round_with_matching_analysis(pg, config_id):
-    """catalog에서 고른 두 설정 모두 회차·분석에 유지하고 다른 설정의 결과는 거절한다."""
+def test_catalog_config_can_complete_a_capture_round_with_matching_analysis(pg, monkeypatch):
+    """SegFormer만 선택·접수하며 과거 DaCUP 결과를 현재 회차에 섞지 않는다(#436)."""
+    import firelane_api.photo_analysis_service as module
+
     with api(pg) as client:
         catalog = client.get("/api/v1/catalog", headers=headers())
         assert catalog.status_code == 200, catalog.text
         configs = {entry["id"] for entry in catalog.json()["analysis_configs"]}
-        assert configs == {CONFIG_ID, DACUP_CONFIG_ID}
+        assert configs == {CONFIG_ID}
         selected = next(entry["id"] for entry in catalog.json()["analysis_configs"]
-                        if entry["id"] == config_id)
+                        if entry["id"] == CONFIG_ID)
+        retired = create(client, key="retired-config", config_id=DACUP_CONFIG_ID)
+        assert retired.status_code == 422, retired.text
+        assert retired.json()["error"]["code"] == "invalid_input"
         created = create(client, config_id=selected)
         assert created.status_code == 201, created.text
         request_id = created.json()["capture_request_id"]
@@ -386,8 +390,10 @@ def test_catalog_config_can_complete_a_capture_round_with_matching_analysis(pg, 
         assert claimed.json()["items"] == [target]
 
         photo = register_photo(client)
-        other_config = DACUP_CONFIG_ID if selected == CONFIG_ID else CONFIG_ID
-        wrong_job = analyze(client, photo["photo_id"], str(uuid.uuid4()), config_id=other_config)
+        # 비활성화 전 저장된 분석을 재현한다. 현재 요청에서는 이 설정을 접수하지 않는다.
+        with monkeypatch.context() as before:
+            before.setattr(module, "ACTIVE_CONFIG_IDS", (DACUP_CONFIG_ID,))
+            wrong_job = analyze(client, photo["photo_id"], str(uuid.uuid4()), config_id=DACUP_CONFIG_ID)
         wrong_report = photographed(register_photo(client), analysis_status="reused",
                                     analysis_photo_id=photo["photo_id"], job_id=wrong_job["job_id"],
                                     analysis_result_id=wrong_job["result"]["analysis_result_id"])

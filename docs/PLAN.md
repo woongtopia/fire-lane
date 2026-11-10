@@ -1,5 +1,7 @@
 # Fire-Lane — 실행 계획
 
+2026-11-10 · [#436](https://github.com/woongtopia/fire-lane/issues/436)에 따라 새 분석·촬영 요청과 설정 목록은 SegFormer B2만 사용한다. DaCUP 코드·설정 이력·저장 결과 조회는 보존하며, 서비스의 선택 차단을 [#438](https://github.com/woongtopia/fire-lane/pull/438)에 반영한다(DECISIONS §420). dev 병합·EC2 화면 확인은 별도다. 아래의 DaCUP 도입·전처리 기록은 과거 이력이며 발표 전 필수 작업으로 다시 늘리지 않는다. 대안·원근 보정 등은 [#437](https://github.com/woongtopia/fire-lane/issues/437)의 발표 뒤 과제다.
+
 2026-11-09 · [#416](https://github.com/woongtopia/fire-lane/issues/416)의 안전 경로별 촬영은 후속 작업이다. #430은 경로를 비추는 CCTV 방향만 목록에 표시하고, 다른 도로를 분석하는 다음 회차에도 앞서 확인한 차단 결과를 유지한다. 실제 요청 범위는 서버의 도로 목록 지원과 [3D 방향 필터](https://github.com/woongtopia/fire-lane/pull/432)를 연결한 뒤 검증한다. 5초 KPI는 별도로 측정한다.
 
 2026-11-07 · [#421](https://github.com/woongtopia/fire-lane/issues/421)의 GIS 담당 작업으로 저장 시나리오 선택, 가상 CCTV 지도 표시·사진 조회, 선택 차량의 분석 결과와 경로를 연결했다. PR #414의 로컬 API·PostgreSQL과 Chrome에서 같은 카메라 ID의 두 시험 시나리오를 바꿔 서로 다른 원본 사진과 우회·직진 경로를 확인했다. 도로망과 분석 폭은 시험 자료다. `dev` 통합과 공용 서버 배포, 3D 설치부터 등록까지의 팀 화면 검수는 남아 있다. [연결 계약](CONNECT.md#simulation-scenario-flow)
@@ -71,7 +73,8 @@ dev의 기초번호 라벨 문제 #94를 보존하고 초안의 #94~103은 #95~1
 | 시험 입력 고정·시연 영상·KPI 기록 | [#346](https://github.com/woongtopia/fire-lane/issues/346), [#348](https://github.com/woongtopia/fire-lane/issues/348), [#350](https://github.com/woongtopia/fire-lane/issues/350) | #103·#107 |
 | 신고 시 즉시 촬영(선택)·화면 정리 | [#347](https://github.com/woongtopia/fire-lane/issues/347), [#349](https://github.com/woongtopia/fire-lane/issues/349) | #102·#98 |
 | 11/6 결정(DECISIONS §415): 경로 방향 CCTV만 분석·관제 판단 서버 저장·사진 변화 뒤 재판단 | [#416](https://github.com/woongtopia/fire-lane/issues/416), [#419](https://github.com/woongtopia/fire-lane/issues/419), [#420](https://github.com/woongtopia/fire-lane/issues/420) | #98·#107·#111 |
-| ROI 변화 감지 실제 사진 시험(원근 보정 없음)·DaCUP 전처리 조사(전후 비교 [#426](https://github.com/woongtopia/fire-lane/issues/426)는 보류) | [#422](https://github.com/woongtopia/fire-lane/issues/422), [#427](https://github.com/woongtopia/fire-lane/issues/427) | #95·#96 |
+| ROI 변화 감지 실제 사진 시험(원근 보정 없음)·DaCUP 서비스 선택 차단 | [#422](https://github.com/woongtopia/fire-lane/issues/422), [#436](https://github.com/woongtopia/fire-lane/issues/436) | #95·#96 |
+| 발표 뒤: 원근 보정·학습 안 된 장애물 대안. DaCUP 전후 비교·전처리 조사는 이전 보류 이력 | [#437](https://github.com/woongtopia/fire-lane/issues/437), [#426](https://github.com/woongtopia/fire-lane/issues/426), [#427](https://github.com/woongtopia/fire-lane/issues/427) | #95·#96 |
 | 분석 속도: 3D 촬영 병행·작업자 유지·묶음 분석·회차 15초 | [#396](https://github.com/woongtopia/fire-lane/issues/396), [#397](https://github.com/woongtopia/fire-lane/issues/397), [#412](https://github.com/woongtopia/fire-lane/issues/412), [#418](https://github.com/woongtopia/fire-lane/issues/418) | #106·#107 |
 | 3D 가상 CCTV GIS 연결·경계 벽 기준·CCTV 사진 시각 표시 | [#421](https://github.com/woongtopia/fire-lane/issues/421), [#423](https://github.com/woongtopia/fire-lane/issues/423), [#417](https://github.com/woongtopia/fire-lane/issues/417) | #102·#98 |
 | 기능 완성 뒤 main 배포 ECS·승인 규칙 변경·결정 기록 | [#424](https://github.com/woongtopia/fire-lane/issues/424), [#425](https://github.com/woongtopia/fire-lane/issues/425), [#428](https://github.com/woongtopia/fire-lane/issues/428) | #112 |
@@ -339,6 +342,8 @@ MVP 차량 폭은 AI로 추정하지 않고 소방청 공식 제원을 근거로
 ## 5. ROI 개발
 
 ### 5-4. 입력과 시점
+
+현재 서비스의 새 요청은 SegFormer B2만 허용한다(#436, DECISIONS §420). 아래 DaCUP 선택 보조 설명은 제외 결정 전의 구현 이력이며 현재 설정 목록에는 노출하지 않는다.
 
 사진·ROI·측정선과 선택한 차도 기준 폭의 출처·값을 연결하고 SegFormer 분할과 연속 통로의 픽셀 비율 환산을 시험한다. 현재 로컬 사용은 GIS 기준이 기본이며 실측은 선택 비교에 사용한다(DECISIONS §170). 분리된 틈을 합산하지 않고 원본 좌표·단위·실패 사유를 보존한다. 등록 사진 데모는 모델·전처리·자동 ROI와 폭 근거를 구현했으나 같은 위치의 기준 폭·사진/도로 연결 검증은 남아 있다. 정식 ROI 설정 조작 방식·모델·장비 채택은 미정이며 DaCUP은 선택 보조 분석이다. 사전학습된 기존 모델을 사용하며 추가 학습은 하지 않는다. 가상 장면은 폭·경로 검증용으로 사용한다.
 

@@ -1,5 +1,7 @@
 # CONNECT — 파트 연결 한 장
 
+**현재 분석 설정 — 2026-11-10, [#436](https://github.com/woongtopia/fire-lane/issues/436).** 새 촬영·분석에는 SegFormer 단독 `cfg-segformer-b2-corridor-v1`을 쓴다. DaCUP 설정은 catalog의 선택 목록에서 빼고, 새 촬영·분석 접수는 422 `invalid_input`으로 거절한다. 기존 설정 ID와 저장된 분석 결과·근거 조회는 보존한다. 아래 11/3의 두 설정 안내는 당시 전환 기록이며, DaCUP 코드 전체 삭제를 뜻하지 않는다.
+
 2026-11-03 사용자 요청으로 기본 분할 모델을 SegFormer B2로 전환한다. 입력 512×512·CPU·GIS 기준 폭·DaCUP·0.3m 단회 차감은 유지한다. 새 설정은 `cfg-segformer-b2-corridor-v1`과 `cfg-segformer-b2-dacup-corridor-v1`이며 DB migration `c361d57d1805`와 B2 가중치를 먼저 준비해야 한다. 과거 B0 설정·분석 이력은 보존하며 새 작업 접수·catalog는 B2 설정만 사용한다. 같은 설정 ID로 제한된 비교·재사용은 B0 결과를 B2 결과로 승계하지 않는다. 이전 B0 대기/임대 만료 작업은 B2로 실행하지 않고 실패 처리한다. 코드 전환과 서버 배포·정확도 검증은 별개다.
 
 파트를 서로 연결할 때 필요한 주소·ID·토큰 위치·호출 순서·기본값을 한 곳에 둔다. 사람과 AI 도구가 연결 작업 전에 이 파일을 먼저 읽는다. 값이 비어 있거나 미정이면 §6의 기본값으로 진행하고 PR 본문에 가정 표를 적는다(AGENTS.md §4, DECISIONS §344). 토큰 원문·비밀번호·EC2 접속 키는 이 파일에 적지 않는다.
@@ -102,7 +104,7 @@ S3 보관 용도(2026-10-27): 사용자 선택에 따라 기존 현장 사진 7�
 | `POST /scenarios/{id}/virtual-cameras` · `GET /scenarios/{id}/virtual-cameras` · `DELETE /scenarios/{id}` · `GET /photos?scenario_id=` · `GET /roads/status?scenario_id=` | 2026-11-05 구현·part/infra 반영(09 §2.1, DECISIONS §411, 마이그레이션 `d2e3f4a5b6c7`, 로컬 DB HTTP 확인 EXP-20261105-07). simulation만. 3D가 설치 때 만든 `virtual-cctv-<세션>-<번호>` ID와 위경도·방향·연결 도로를 시나리오에 등록하고, 등록된 가상 CCTV ID로 `POST /photos`를 받는다. 삭제는 가상 CCTV·사진·파일·분석 결과를 지우고 되돌린 도로 목록을 응답한다. 서버는 dev에 반영됐다. GIS의 시나리오 선택·조회는 #430, 3D 등록 호출은 #432의 범위다. EC2 적용과 팀 화면 검수는 남아 있다 | 재웅 | 진욱(등록·삭제), 지혜(시나리오별 조회·바뀐 도로 반영) |
 | `GET /analysis-results/{analysis_result_id}/segmentation` | 구현(DECISIONS §382·§383-1). 차량 분석·시나리오 이력 통합 a7b8c9d0e1f2 → 그림 저장 7c2d91e4a6b8 순서이며 2026-10-30 dev `2dd8a514`와 함께 EC2에 반영했다. 결과 ID는 `GET /roads/status`의 `analysis_result_id` 또는 작업 조회의 `result.analysis_result_id`. 응답은 `firelane.segmentation-preview.v1` 그대로라 `web/js/segmentation-preview.js`로 푼다. real·simulation 모두 저장하며 real에서 숨기는 것은 화면 몫 | 재웅 | 화면(simulation 표시 가연, real 숨김 지혜) |
 | `GET /analysis-results/{analysis_result_id}/measurement` | 구현(DECISIONS §395, 09 §3.5a). 촬영 요청 bf8dfba43a6e → 측정 근거 209d16c24e17 순서이며 dev·서버 반영 전. 폭 계산기 출력 `firelane.photo-width.v2`(ROI·scan·bottleneck, 원본 픽셀 좌표) 그대로다. 화면은 다시 계산하지 않고 그린다. simulation 사진창은 촬영 항목 → 이 화면의 분석 작업 → `roads/status` 순서로 결과 ID를 찾고, 원본 해시·크기가 같을 때만 그린다. 기록 없는 과거 결과는 404이며 화면은 재분석 필요로 표시한다. 로컬 `serve.py` 중계도 이 조회 GET만 허용한다 | 재웅 | 화면(simulation 표시 가연, real 숨김 지혜) |
-| `GET /analysis-results/{analysis_result_id}/obstacles` · 설정 `cfg-segformer-b2-dacup-corridor-v1` | 구현(DECISIONS §396, 09 §3.5b). 측정 근거 209d16c24e17 → DaCUP 설정 b250c46c0794 순서이며 dev·서버 반영 전. 새 설정 작업만 DaCUP을 실행해 폭에서 장애물을 빼고 마스크를 저장한다. 기본 설정은 서버에 DaCUP 실행 자료를 넣을 때까지 `cfg-segformer-b2-corridor-v1`이다 | 재웅 | 화면 DaCUP 보기(가연·지혜), DaCUP 자료(가연) |
+| `GET /analysis-results/{analysis_result_id}/obstacles` · 기존 DaCUP 결과 | 저장된 장애물 마스크 조회는 유지한다(DECISIONS §396, 09 §3.5b). 2026-11-10 #436에 따라 DaCUP 설정은 새 선택·접수에서 제외하며, 새 작업은 `cfg-segformer-b2-corridor-v1`을 쓴다. 과거 설정·분석 이력은 삭제하지 않는다 | 재웅 | 기존 저장 근거 표시(가연·지혜) |
 | `PUT /control-sessions/{id}/selection` | 명세만. 발표까지 범위 밖(#262 종료) | 없음 | 없음 |
 | `POST /roads/{id}/manual-judgments` · `GET` 이력 · `POST /manual-judgments/{id}/revocation` | 2026-11-05 서버 구현(DECISIONS §410, 09 §6). #414로 dev에 반영됐으며 EC2 적용은 별도다. 마이그레이션 fa99c51b9ed0(c361d57d1805 다음). real·simulation 모두 저장하고 `GET /roads/status`의 `manual_judgment`·`effective_passability`에 반영한다(응답 필드는 그대로). 등록은 reviewer, 이력은 viewer다. 판단을 경로에 쓰려면 `expires_at`(미래 UTC)을 보내야 한다. null이면 `needs_review`로 저장돼 적용되지 않는다. `reason`·`observation_scope`·`evidence_ref`는 공백 불가다. `expected_status_version`·`based_on_analysis_result_id`는 `GET /roads/status` 항목의 `version`·`analysis_result_id`를 그대로 보낸다. 로컬 `serve.py` 중계도 세 경로를 허용한다. 공용 GIS의 신고별 판단은 아래 신고 API를 사용한다 | 재웅(서버) | 지혜(화면 연결·탭 판단 교체) |
 | `PUT·GET /incidents/{uuid}` · `POST …/judgments` · `POST …/judgments/{id}/revocation` · `POST …/judgments/{id}/recheck` | 신고 링크로 출발·도착·차량·판단을 복원한다. 서버는 같은 신고의 연속 프레임에서 변화 지속과 빨강·노랑이 확인된 판단만 재검토로 전환한다. 이전 [PR #414](https://github.com/woongtopia/fire-lane/pull/414)의 도로 단위 기한제 이력은 신고에 자동 이관하지 않는다. 요청·권한·버전은 [09 §6](../outputs/09_API명세서.md#6-사람의-검토), 공용 반영 순서는 [API README](../infra/api/README.md#신고별-관제-판단을-공용-서버에-연결할-때)를 따른다. | GIS·서버 | 화면·3D 촬영 회차 |
@@ -242,14 +244,18 @@ GIS 화면(PR #335)은 공유 모드에서 `POST /analysis-jobs`와 `GET /roads/
 
 | 담당 | 기존 기능에 연결할 부분 |
 | --- | --- |
-| 지혜 | 도착지 직선거리 반경 150m 안에서 안전 경로가 지나는 도로를 찍는 CCTV 방향만 골라(2026-11-06 결정 [#416](https://github.com/woongtopia/fire-lane/issues/416), 구현 전에는 150m 안 전부) `POST /api/v1/capture-requests`. 새 `context_id`에 현재 시나리오·차량·지정 탭을 연결하고 진행·사진·결과 조회, 도로색·경로 갱신과 취소 처리. 그 도로를 `road_segment_ids`로 보내고(DECISIONS §418), 불가가 나오면 경로를 다시 계산해 아직 분석하지 않은 도로만 다음 회차에 보냄 |
+| 지혜 | 도착지 직선거리 반경 150m 안에서 안전 경로가 지나는 도로를 찍는 CCTV 방향만 골라(2026-11-06 결정 [#416](https://github.com/woongtopia/fire-lane/issues/416), 구현 전에는 150m 안 전부) `POST /api/v1/capture-requests`. 새 `context_id`에 현재 시나리오·차량·지정 탭을 연결하고 진행·사진·결과 조회, 도로색·경로 갱신과 취소 처리. 그 도로를 `road_segment_ids`로 보내고(DECISIONS §418), 불가 뒤 우회 후보를 찾는 과정에서는 이미 확인한 도로 결과를 재사용하고 아직 분석하지 않은 도로만 추가 요청 |
 | 진욱 | 지정 탭·시나리오의 대기 요청을 조회·확보하고 기존 CCTV→방향→도로 매핑으로 촬영. 기존 `/photos` 등록 뒤 사진 ID를 먼저 보고하고 분석 흐름의 진행·완료·실패를 방향별 보고. 회차에 `road_segment_ids`가 있으면 그 도로를 찍는 방향만 촬영 |
 | 재웅 | 09 §2.2의 접수·목록·단건·갱신 API, 인증·버전·요청 상태·만료 처리(로컬 구현). 진욱·지혜와 탭 ID 전달 방식과 수령·처리 제한시간(기본값 120초·600초) 확정 |
 | 가연 | 새 사진의 내용·조건을 비교해 유효한 성공 결과만 재사용. 변경·비교 불가면 분석하고 실패와 재사용 출처를 보고 |
 
 GIS가 15초 **시험 간격**으로 새 회차를 요청하되 이전 회차가 진행 중이면 건너뛴다. 이 간격은 분석·경로 표시 완료시간 보장이 아니다. 사진 등록 뒤 분석 전에도 사진창을 갱신하며, 내용이 같아도 최신 촬영 시각과 실제 분석 시각·원본 분석 사진을 구분한다. 파일 저장 중복 제거를 새로 구현하는 범위는 아니다.
 
-도착지·시나리오·차량·모드·분석 설정·촬영 탭 변경 또는 종료 때 기존 타이머와 요청을 취소한다. 늦은 결과는 현재 화면에 적용하지 않으며 이미 접수한 분석의 즉시 중단을 약속하지 않는다. 현 `/roads/status`에는 시나리오별 조회가 없어 전체 최신값을 그대로 소비하지 않고 현재 `context_id`의 결과·출처와 일치하는 도로 상태만 적용해야 한다. 미수신·분석 실패는 미확인과 사유로 표시한다.
+우회 후보를 찾으며 같은 도로를 중복 분석하지 않는 것과 관제 중의 후속 촬영은 별개다. 한 번 분석한 도로도 이후 15초 회차의 촬영 대상이 될 수 있으며, 새 사진의 변화 여부에 따라 기존 분석을 재사용하거나 다시 분석한다. 신고 판단의 유지·재확인 조건은 바꾸지 않는다.
+
+같은 회차의 여러 방향이 같은 도로를 가리킬 때 더 나쁜 결과를 합치는 GIS 동작은 [#430](https://github.com/woongtopia/fire-lane/pull/430)으로 구현됐다. 빨강 우선, 빨강 없이 실패·대기·근거 불일치가 있으면 미확인, 모두 초록·노랑이면 가장 좁은 차감 후 폭의 색을 사용하며 근거 사진을 모두 남긴다. [#416](https://github.com/woongtopia/fire-lane/issues/416)에 남은 것은 `road_segment_ids`를 GIS의 실제 요청과 3D 방향 필터에 연결하고 전체 촬영 흐름을 확인하는 일이다.
+
+도착지·시나리오·차량·모드·분석 설정·촬영 탭 변경 또는 종료 때 기존 타이머와 요청을 취소한다. 늦은 결과는 현재 화면에 적용하지 않으며 이미 접수한 분석의 즉시 중단을 약속하지 않는다. `/roads/status?scenario_id=…` 조회는 지원하지만 현재 촬영 회차의 계보 확인을 대신하지 않으므로, 현재 `context_id`의 결과·출처와 일치하는 도로 상태만 적용한다. 미수신·분석 실패는 미확인과 사유로 표시한다.
 
 관련 기존 이슈는 [#347](https://github.com/woongtopia/fire-lane/issues/347)과 [#370](https://github.com/woongtopia/fire-lane/issues/370)이다. 원격 #347 본문은 로컬 serve.py 전달을 설명한다. 이 연결의 진행은 #347에 남긴다. 첫 확인은 촬영→분석→경로 한 회차, 무변화 사진 표시, 장애물 변경 뒤 우회/경로 없음, 도착지 변경 뒤 이전 결과 제외다.
 
