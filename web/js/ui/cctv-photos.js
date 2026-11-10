@@ -841,6 +841,9 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       if(fallback){
         dialog.setAttribute("open", "");
       }
+    } else if(photoWindow?.hosts?.(dialog)){
+      // 이미 별도 창에 열려 있을 때 다른 CCTV를 누르면 사진만 바뀌고 창은 본 화면 뒤에 남았다(2026-11-10 사용자 요청).
+      photoWindow.focus?.();
     }
     refs.infoToggle.focus({preventScroll:true});
     notifyPhotoChange();

@@ -291,7 +291,15 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
 .route-photo-selection{color:var(--text);font-weight:700}
 .route-photo-main{display:flex;align-items:center;gap:8px;min-width:0}
 .route-photo-road-name{flex:1;min-width:0;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
-.route-photo-order{display:grid;place-items:center;flex:none;min-width:36px;height:36px;box-sizing:border-box;padding:0 4px;border:2px solid #f6c945;border-radius:50%;background:#ffda61;color:#17202b;font-size:22px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+/* CCTV별 통행 판단(2026-11-10 사용자 요청). 대표 도로의 현재 판정색·통행 문구를 목록에서 바로 보인다. */
+.route-photo-verdict{flex:0 0 auto;font-size:10px;line-height:1.3;padding:2px 7px;border-radius:999px;white-space:nowrap;
+  font-weight:600;border:1px solid var(--verdict,var(--unknown));color:var(--verdict,var(--unknown));
+  background:color-mix(in srgb,var(--verdict,var(--unknown)) 14%,transparent)}
+.route-photo-verdict[data-verdict="clear"]{--verdict:var(--clear)}
+.route-photo-verdict[data-verdict="needs_cv"]{--verdict:var(--needs)}
+.route-photo-verdict[data-verdict="unknown"]{--verdict:var(--unknown)}
+.route-photo-verdict[data-verdict="blocked"]{--verdict:var(--blocked)}
+.route-photo-order{display:grid;place-items:center;flex:none;min-width:36px;height:36px;box-sizing:border-box;padding:0 4px;border:2px solid #c9d1dc;border-radius:50%;background:#fff;color:#17202b;font-size:22px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
 .route-photo-camera{width:34px;height:34px;flex:none;object-fit:contain}
 .route-photo-address{font-size:11px;line-height:1.5;overflow-wrap:anywhere}
 .route-photo-detail,.route-photo-note{color:var(--dim)}
@@ -370,6 +378,27 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
 #od .od-rt-top span{white-space:nowrap}
 #od .od-rt-top span{font-size:10px;color:var(--dim);font-family:var(--mono)}
 /* 예상 시간·판정별 구간 수·선택 차량 줄·시설 접근 블록은 2026-10-28 화면에서 뺐다(DECISIONS §365). */
+/* 거리 강조와 「N구간」 펼침(2026-11-10 사용자 요청). 거리는 요약에서 가장 먼저 읽는 숫자라 크게 둔다. */
+#od .od-rt-km{font-size:19px;font-weight:800;letter-spacing:-.01em;font-family:var(--mono);color:var(--text)}
+#od .od-rt-segs{appearance:none;border:1px solid var(--line);border-radius:999px;background:var(--panel-up);
+  color:var(--dim);font-size:10.5px;font-family:var(--mono);padding:2px 8px;cursor:pointer;line-height:1.4}
+#od .od-rt-segs::after{content:" ▾";font-family:inherit}
+#od .od-rt-segs[aria-expanded="true"]::after{content:" ▴"}
+#od .od-rt-segs:hover,#od .od-rt-segs[aria-expanded="true"]{color:var(--text);border-color:var(--dim)}
+#od .od-rt-segs:focus-visible{outline:2px solid var(--route-accent,#3d8dff);outline-offset:2px}
+#od .od-rt-breakdown{margin-top:7px;padding-top:7px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+#od .od-rt-bar{display:flex;height:6px;border-radius:999px;overflow:hidden;background:var(--line);gap:1px}
+#od .od-rt-bar i{display:block;flex:0 0 auto;min-width:0}
+#od .od-rt-breakdown ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px}
+#od .od-rt-breakdown li{display:grid;grid-template-columns:10px 1fr auto auto;align-items:center;gap:6px;font-size:10.5px;line-height:1.4}
+#od .od-rt-breakdown li i{width:10px;height:10px;border-radius:3px;display:block}
+#od .od-rt-breakdown li span{color:var(--text)}
+#od .od-rt-breakdown li b{font-family:var(--mono);color:var(--text);font-size:10.5px}
+#od .od-rt-breakdown li em{font-style:normal;font-family:var(--mono);color:var(--dim);font-size:10px;white-space:nowrap}
+#od .od-rt-breakdown [data-verdict="clear"] i,#od .od-rt-bar i[data-verdict="clear"]{background:var(--clear)}
+#od .od-rt-breakdown [data-verdict="needs_cv"] i,#od .od-rt-bar i[data-verdict="needs_cv"]{background:var(--needs)}
+#od .od-rt-breakdown [data-verdict="unknown"] i,#od .od-rt-bar i[data-verdict="unknown"]{background:var(--unknown)}
+#od .od-rt-breakdown [data-verdict="blocked"] i,#od .od-rt-bar i[data-verdict="blocked"]{background:var(--blocked)}
 #od .od-route.bad b{display:block;font-size:11.5px;color:var(--needs)}
 #od .od-route.bad span{display:block;margin-top:2px;font-size:10px;color:var(--text);
   opacity:.8;line-height:1.5}

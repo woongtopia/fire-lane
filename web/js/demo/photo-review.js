@@ -156,6 +156,9 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
       return null;
     },
     pendingRechecks:()=>incident?.pendingRechecks(vehicle) || [],
+    // 공용 서버 판단을 쓰지 않는 신고(이 탭의 프레임 정책)에서 변화가 이어져 다시 판단할 도로.
+    changedRoads:()=>incident?.inIncident && !incident.authoritative
+      ? frames.changedRoads?.(reviewVehicleKey(vehicle)) ?? [] : [],
     setConnection:settings=>incident?.setConnection(settings),
     setPhotos(groups){
       photosReady = true;

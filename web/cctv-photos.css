@@ -195,6 +195,8 @@ body.route-cctv-grid-page{display:grid;grid-template-rows:auto minmax(0,1fr) aut
 .route-cctv-tile-empty{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:6px;color:#d6deea;font-size:12px}
 .route-cctv-tile-icon{width:44px;height:44px;object-fit:contain}
 .route-cctv-tile-caption{display:grid;gap:2px;min-width:0;font-size:12px;line-height:1.4;color:var(--dim);overflow-wrap:anywhere}
+/* 통행 판단 배지(style.css 의 .route-photo-verdict)를 도로명 아래에 글자 폭만큼만 둔다(2026-11-10 사용자 요청). */
+.route-cctv-tile-verdict{justify-self:start;font-size:12px}
 .route-cctv-tile-caption strong{color:var(--text);font-size:14px}
 .route-cctv-grid-empty{margin:0;padding:12px;border:1px dashed var(--line);border-radius:8px;font-size:12px;line-height:1.5;color:var(--dim);grid-column:1/-1}
 .route-cctv-grid-footer{margin:0;font-size:11px;line-height:1.5;color:var(--dim)}

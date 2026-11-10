@@ -100,6 +100,45 @@ test("저장 시나리오 목록을 끝까지 읽고 직접 입력한 ID와 촬�
   assert.ok(!f.actualCalls.some(call=>call.method==="POST"));
 });
 
+test("시나리오를 고르지 않으면 서버 목록에서 자동 선택해 출발지·도착지만으로 촬영을 접수한다",async t=>{
+  const api=createCaptureExample(structuredClone(data));
+  let changed=0;
+  const f=await setup(t,{dataset:"simulation",incidentOptions:{onScenarioChange:()=>changed++},
+    read:async(path,options)=>{
+      if(path==="/scenarios")return options.query.cursor
+        ? {items:[{scenario_id:"older",name:"시나리오 1"}],next_cursor:null}
+        : {items:[{scenario_id:"newer",name:"시나리오 2"}],next_cursor:"previous"};
+      return api.request(path,options);
+    }});
+  // 연결만으로 첫 항목(최신)을 고르고 변경 알림을 보낸다. 사용자가 입력한 것은 없다.
+  assert.equal(f.find("scenario").value,"newer");assert.equal(changed,1);
+  assert.match(f.find("scenario-notice").textContent,/자동 선택 · 시나리오 2/);
+  assert.ok(!f.actualCalls.some(call=>call.method==="POST"),"도착지 전에는 접수하지 않는다");
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
+  const post=f.actualCalls.find(call=>call.path==="/capture-requests" && call.method==="POST");
+  assert.ok(post,"도착지만 정해도 촬영을 접수한다");assert.equal(post.body.scenario_id,"newer");
+  // 직접 고른 시나리오는 기억했다가 다음 연결에서 비어 있으면 그것을 먼저 쓴다.
+  await f.change("scenario","older");
+  const storage=f.panel.element.ownerDocument.defaultView.localStorage;
+  assert.equal(storage.getItem("firelane.capture.scenario"),"older");
+  f.find("scenario").value="";
+  await f.panel.refreshConnection();await settle();
+  assert.equal(f.find("scenario").value,"older");
+});
+
+test("시나리오 목록을 읽지 못하면 자동 선택 없이 설정 확인 상태로 남고 촬영을 접수하지 않는다",async t=>{
+  const api=createCaptureExample(structuredClone(data));
+  const f=await setup(t,{dataset:"simulation",read:async(path,options)=>{
+    if(path==="/scenarios")throw new Error("목록 읽기 실패");
+    return api.request(path,options);
+  }});
+  await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
+  assert.equal(f.find("scenario").value,"");
+  assert.match(f.find("scenario-notice").textContent,/목록 읽기 실패/);
+  assert.match(f.find("status").textContent,/시나리오·촬영 탭/);
+  assert.ok(!f.actualCalls.some(call=>call.method==="POST"));
+});
+
 test("공유 링크의 두 번째 화면은 자기 신고의 최신 회차만 읽고 촬영을 접수하지 않는다",async t=>{
   const incidentId="00000000-0000-4000-8000-000000000456",id="capture-owner";
   const incident={dataset:"simulation",incident_id:incidentId,destination:[data.destination.lon,data.destination.lat],

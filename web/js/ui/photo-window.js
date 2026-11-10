@@ -119,9 +119,20 @@ export function createPhotoWindow({openWindow=defaultOpenWindow,baseDocument=()=
     close();
   }
 
+  /* 이미 열린 사진창을 앞으로 가져온다(2026-11-10 사용자 요청). 다른 CCTV를 누르면 같은 창에 사진만 바꾸는데,
+     Chrome 은 본 화면 뒤로 간 팝업의 focus() 를 무시해 창이 뒤에 남아 있었다. 사용자 조작이 살아 있는 창에서
+     같은 이름으로 open 을 다시 부르면(빈 URL이라 탐색 없음) 브라우저가 그 창을 앞으로 올린다. */
+  function bringToFront(){
+    if(!windowOpen()) return;
+    try { win.focus(); } catch { /* 허용하지 않는 브라우저 */ }
+    const from = activatedWindow();
+    if(from === win || typeof from?.open !== "function") return;
+    try { if(from.open("",PHOTO_WINDOW_NAME) === win) win.focus(); } catch { /* 팝업 차단 등 */ }
+  }
+
   return {mount,close,destroy,
     isOpen:() => windowOpen(),
     hosts:dialog => Boolean(dialog) && windowOpen() && mounted === dialog,
     window:() => (windowOpen() ? win : null),
-    focus(){ if(windowOpen()){ try { win.focus(); } catch { /* 허용하지 않는 브라우저 */ } } }};
+    focus:bringToFront};
 }

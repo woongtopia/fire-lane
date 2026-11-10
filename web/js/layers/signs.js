@@ -107,7 +107,10 @@ export function addSigns(){
 }
 
 // 선택 표지판도 같은 symbol 레이어의 좌표·지형·기울기·높이 보정을 사용한다.
-export function setCctvSignHighlight(map,siteId=null,reviewSiteIds=[],{reducedMotion=false}={}){
+/* reviewSiteIds 는 깜빡이는 지점(관제자 판단 뒤 사진이 바뀌어 재확인을 요청한 곳),
+   blockedSiteIds 는 그 밖에 불가·주의라 깜빡임 없이 빨강으로만 두는 지점이다(#445, DECISIONS §407-5·§415).
+   두 목록에 모두 있으면 깜빡임이 이긴다. */
+export function setCctvSignHighlight(map,siteId=null,reviewSiteIds=[],{reducedMotion=false,blockedSiteIds=[]}={}){
   const spec = CONFIG.markers.find(marker => marker.id === "m-cctv" && marker.sign?.draw === "cctv");
   if(!spec || !map?.getLayer(spec.id+"-sign")) return false;
   const layer = spec.id+"-sign", image = "sign-"+spec.sign.draw;
@@ -121,9 +124,16 @@ export function setCctvSignHighlight(map,siteId=null,reviewSiteIds=[],{reducedMo
   if(reviewSiteIds.length && !reducedMotion){
     if(!reviewPulseStarts.has(map))reviewPulseStarts.set(map,performance.now());
   }else reviewPulseStarts.delete(map);
+  // 가상 CCTV도 같은 symbol 식을 쓰며, 원천의 고유 속성은 그대로 유지한다.
+  const key = ["coalesce",["get","cctv_site_id"],["get","camera_id"]];
+  const still = blockedSiteIds.filter(id => !reviewSiteIds.includes(id));
+  if(still.length){
+    // 고정 빨강은 동작 줄이기용 정지 sprite 와 같은 그림이라 애니메이션 시계를 켜지 않는다.
+    icon = ["match",key,still,reviewImage(map,true),icon];
+    if(siteId && still.includes(siteId))
+      icon = ["match",key,siteId,reviewImage(map,true,true),icon];
+  }
   if(reviewSiteIds.length){
-    // 가상 CCTV도 같은 symbol 식을 쓰며, 원천의 고유 속성은 그대로 유지한다.
-    const key = ["coalesce",["get","cctv_site_id"],["get","camera_id"]];
     icon = ["match",key,reviewSiteIds,reviewImage(map,reducedMotion),icon];
     if(siteId && reviewSiteIds.includes(siteId))
       icon = ["match",key,siteId,reviewImage(map,reducedMotion,true),icon];

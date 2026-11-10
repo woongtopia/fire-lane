@@ -34,14 +34,23 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,dista
   let entries=[],obstacle=false,serverScenario="",configuring=Promise.resolve();
   let readShared=null,observerContext=null,observerIncident=null,observedKey=null,observerRead=null;
   const choices=section.querySelector("datalist"),details=section.querySelector("details");
-  let choiceRead=null,choicesLoaded=false;
+  let choiceRead=null,choicesLoaded=false,choiceLoading=null;
+  // 마지막으로 고른 시나리오는 이 브라우저에 남겨 다음 신고의 자동 선택에 쓴다.
+  const SCENARIO_KEY="firelane.capture.scenario";
+  const rememberedScenario=()=>{try{return section.ownerDocument.defaultView?.localStorage?.getItem(SCENARIO_KEY) ?? "";}catch{return "";}};
+  const rememberScenario=id=>{try{section.ownerDocument.defaultView?.localStorage?.setItem(SCENARIO_KEY,id);}catch{}};
   function clearChoices(){
     choiceRead?.abort();choiceRead=null;choicesLoaded=false;
     choices.replaceChildren();find("scenario-notice").textContent="";
     find("scenario-reload").hidden=true;
   }
-  async function loadChoices(){
-    if(!readShared || mode.value!=="server" || choiceRead || choicesLoaded)return;
+  // 진행 중인 목록 읽기가 있으면 그 완료를 기다린다(자동 선택이 빈 목록을 보지 않도록).
+  function loadChoices(){
+    if(!readShared || mode.value!=="server" || choicesLoaded)return Promise.resolve();
+    if(choiceRead)return choiceLoading;
+    choiceLoading=readChoices();return choiceLoading;
+  }
+  async function readChoices(){
     const reader=readShared,controller=new AbortController();choiceRead=controller;
     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]);
     const rows=new Map(),cursors=new Set();
@@ -69,6 +78,20 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,dista
     }catch(error){
       if(!controller.signal.aborted)find("scenario-notice").textContent=error.message;
     }finally{if(choiceRead===controller)choiceRead=null;}
+  }
+  /* 시나리오를 고르지 않았으면 서버 목록에서 자동으로 고른다(2026-11-10 사용자 요청).
+     출발지·도착지만 정해도 촬영이 바로 시작되게 한다. 마지막 선택 → 서버 목록의 첫 항목(최신) 순이며,
+     목록을 못 읽거나 비어 있으면 기존처럼 설정 확인 상태로 남긴다. */
+  async function autoSelectScenario(revision){
+    if(mode.value!=="server" || scenario.value.trim())return;
+    await loadChoices();
+    if(destroyed || revision!==epoch || mode.value!=="server" || scenario.value.trim())return;
+    const options=[...choices.options],remembered=rememberedScenario();
+    const pick=options.find(option=>option.value===remembered) ?? options[0];
+    if(!pick)return;
+    scenario.value=pick.value;serverScenario=pick.value;
+    find("scenario-notice").textContent=`시나리오 자동 선택 · ${pick.label || pick.value}`;
+    onScenarioChange?.();
   }
   details.addEventListener("toggle",()=>{if(details.open)void loadChoices();});
   scenario.addEventListener("focus",()=>void loadChoices());
@@ -207,6 +230,8 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,dista
           find("status").textContent=`${state.message}${state.cameraIds.length ? ` · 대상 CCTV ${state.cameraIds.length}곳` : ""}${state.cancellationError ? ` · 이전 요청 취소 확인 실패: ${state.cancellationError}` : ""}`;
           find("retry").hidden=state.status!=="error";
         }});
+      await autoSelectScenario(revision);
+      if(destroyed || revision!==epoch)return;
       await update();
     } catch(error){
       if(!destroyed && revision===epoch){find("status").textContent=error.message;find("retry").hidden=false;}
@@ -219,7 +244,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,dista
     enabled=true;void connect();
   });
   for(const field of [scenario,executor,config])field.addEventListener("change",()=>{
-    if(field===scenario)onScenarioChange?.();
+    if(field===scenario){rememberScenario(scenario.value.trim());onScenarioChange?.();}
     void update();
   });
   find("start").addEventListener("click",()=>{enabled=true;void connect();});
