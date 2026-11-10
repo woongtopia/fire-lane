@@ -1,0 +1,1237 @@
+{
+  "experiment_id": "EXP-20261109-03",
+  "environment": {
+    "browser": "154.0.8037.57",
+    "platform": "Cloud Linux",
+    "renderer": "SwiftShader",
+    "baseline": "5c1766ac roadside-walls.js v2 served read-only via browser interception; current other modules unchanged during run",
+    "current": "part/3d 5c1766ac + uncommitted v3 wall/material changes; source hashes identify execution",
+    "API": "local tools/serve.py captures only; no shared API/AI/GIS consumer"
+  },
+  "checks": {
+    "baseline": [
+      {
+        "name": "actual integrated 3D loads",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "geometry retains only width below6m and height10m",
+        "passed": true,
+        "actual": {
+          "spec": {
+            "revision": "roadside-walls-v2",
+            "road_width_lt_m": 6,
+            "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+            "height_m": 10,
+            "color": "#8b5a2b",
+            "thickness_m": 0,
+            "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+            "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+          },
+          "wall_meshes": 1,
+          "material_count": 1,
+          "eligible_roads": 714,
+          "segments": 7007,
+          "geometry_matches": true,
+          "geometry_sha256": "99b22380ea65cf84d4777ec2b8ca94cc7b414768b7463e1065090c3ac6f779c7",
+          "uv_count": 0,
+          "uv_finite": null,
+          "color": "8b5a2b",
+          "roughness": 1,
+          "bump_scale": 1,
+          "wall_texture_count": 0,
+          "texture_sizes": [],
+          "renderer_info": {
+            "memory": {
+              "geometries": 8356,
+              "textures": 29
+            },
+            "render": {
+              "frame": 16,
+              "calls": 922,
+              "triangles": 223804,
+              "points": 2,
+              "lines": 18
+            }
+          },
+          "selected_boundaries": [
+            {
+              "id": "DM-193322-283550-1GLE",
+              "width": 5.08,
+              "wall": true
+            },
+            {
+              "id": "DM-193304-283639-JFYG",
+              "width": 12.94,
+              "wall": false
+            }
+          ]
+        }
+      },
+      {
+        "name": "single shared wall mesh and material",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "GCTV3-1 narrow wall kept and GCTV4-4 wide wall excluded",
+        "passed": true,
+        "actual": [
+          {
+            "id": "DM-193322-283550-1GLE",
+            "width": 5.08,
+            "wall": true
+          },
+          {
+            "id": "DM-193304-283639-JFYG",
+            "width": 12.94,
+            "wall": false
+          }
+        ]
+      },
+      {
+        "name": "baseline is exact brownv2 code",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "GCTV3-1 actual local RGB mask JSON save",
+        "passed": true,
+        "actual": {
+          "filename": "GCTV3-1_0001.png",
+          "relative_path": "GCTV3/GCTV3-1_0001.png",
+          "metadata_filename": "GCTV3-1_0001.json",
+          "directory": "/workspace/firelane-evidence/brick-walls-20261109/captures",
+          "image_sha256": "a2b299ec6db24d3ee0023be95b8a5b12d192b333a1951972e4b260a1530568c2",
+          "width": 1920,
+          "height": 1080,
+          "road_mask": {
+            "width": 1920,
+            "height": 1080,
+            "encoding": "PNG_UINT8",
+            "label_space": "firelane.visible-road.binary.v2",
+            "labels": {
+              "nonroad": 0,
+              "road": 255
+            },
+            "visibility": "VISIBLE_ONLY",
+            "includes": [
+              "ROAD_MARKINGS",
+              "ROAD_SHADOWS"
+            ],
+            "excludes": [
+              "SIDEWALKS",
+              "VEHICLES",
+              "OBSTACLES",
+              "BUILDINGS",
+              "OCCLUDED_ROAD"
+            ],
+            "model_mapping": {
+              "dataset": "Cityscapes",
+              "road_train_id": 0,
+              "sidewalk_train_id": 1,
+              "sidewalk_included": false
+            },
+            "filename": "GCTV3-1_0001_road_mask.png",
+            "relative_path": "GCTV3/GCTV3-1_0001_road_mask.png",
+            "sha256": "67a9f16acd268b2a4360643a73a192d000f5762dcb150d54acae73a6e2918387",
+            "transport_sha256": "26e3d4ef0eaabad1b4f7e8c3e09ff141765a7e284f28092fe7cac3653dcbdda0",
+            "paired_image_sha256": "a2b299ec6db24d3ee0023be95b8a5b12d192b333a1951972e4b260a1530568c2"
+          }
+        }
+      },
+      {
+        "name": "GCTV3-1 1920x1080 paired binary0/255mask and runtime wall JSON",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "GCTV4-4 actual local RGB mask JSON save",
+        "passed": true,
+        "actual": {
+          "filename": "GCTV4-4_0001.png",
+          "relative_path": "GCTV4/GCTV4-4_0001.png",
+          "metadata_filename": "GCTV4-4_0001.json",
+          "directory": "/workspace/firelane-evidence/brick-walls-20261109/captures",
+          "image_sha256": "c12983e14e8eff51b08f0adc77ed46ba5f43511e3b119874466fde7c020088d4",
+          "width": 1920,
+          "height": 1080,
+          "road_mask": {
+            "width": 1920,
+            "height": 1080,
+            "encoding": "PNG_UINT8",
+            "label_space": "firelane.visible-road.binary.v2",
+            "labels": {
+              "nonroad": 0,
+              "road": 255
+            },
+            "visibility": "VISIBLE_ONLY",
+            "includes": [
+              "ROAD_MARKINGS",
+              "ROAD_SHADOWS"
+            ],
+            "excludes": [
+              "SIDEWALKS",
+              "VEHICLES",
+              "OBSTACLES",
+              "BUILDINGS",
+              "OCCLUDED_ROAD"
+            ],
+            "model_mapping": {
+              "dataset": "Cityscapes",
+              "road_train_id": 0,
+              "sidewalk_train_id": 1,
+              "sidewalk_included": false
+            },
+            "filename": "GCTV4-4_0001_road_mask.png",
+            "relative_path": "GCTV4/GCTV4-4_0001_road_mask.png",
+            "sha256": "d029b8b65200cd0911e9ddf42b3946c27ffb2b4340d3446ca30b0c4edc0f9c87",
+            "transport_sha256": "8000d6d75dd837e783eed05d7f2d52d0174eb14b4628c5010e0970d3174fb49c",
+            "paired_image_sha256": "c12983e14e8eff51b08f0adc77ed46ba5f43511e3b119874466fde7c020088d4"
+          }
+        }
+      },
+      {
+        "name": "GCTV4-4 1920x1080 paired binary0/255mask and runtime wall JSON",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "no JavaScript errors",
+        "passed": true,
+        "actual": []
+      }
+    ],
+    "current": [
+      {
+        "name": "actual integrated 3D loads",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "geometry retains only width below6m and height10m",
+        "passed": true,
+        "actual": {
+          "spec": {
+            "revision": "roadside-walls-v3",
+            "road_width_lt_m": 6,
+            "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+            "height_m": 10,
+            "color": "#cdceca",
+            "surface": {
+              "revision": "off-white-brick-v1",
+              "color": "#cdceca",
+              "tile_m": [
+                0.96,
+                0.28
+              ],
+              "brick_pitch_m": [
+                0.24,
+                0.07
+              ],
+              "mortar_width_m": 0.01,
+              "bump_scale_m": 0.003,
+              "roughness": 0.97
+            },
+            "thickness_m": 0,
+            "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+            "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+          },
+          "wall_meshes": 1,
+          "material_count": 1,
+          "eligible_roads": 714,
+          "segments": 7007,
+          "geometry_matches": true,
+          "geometry_sha256": "99b22380ea65cf84d4777ec2b8ca94cc7b414768b7463e1065090c3ac6f779c7",
+          "uv_count": 84084,
+          "uv_finite": true,
+          "color": "ffffff",
+          "roughness": 0.97,
+          "bump_scale": 0.003,
+          "wall_texture_count": 2,
+          "texture_sizes": [
+            [
+              256,
+              64
+            ],
+            [
+              256,
+              64
+            ]
+          ],
+          "renderer_info": {
+            "memory": {
+              "geometries": 8356,
+              "textures": 31
+            },
+            "render": {
+              "frame": 16,
+              "calls": 922,
+              "triangles": 223804,
+              "points": 2,
+              "lines": 18
+            }
+          },
+          "selected_boundaries": [
+            {
+              "id": "DM-193322-283550-1GLE",
+              "width": 5.08,
+              "wall": true
+            },
+            {
+              "id": "DM-193304-283639-JFYG",
+              "width": 12.94,
+              "wall": false
+            }
+          ]
+        }
+      },
+      {
+        "name": "single shared wall mesh and material",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "GCTV3-1 narrow wall kept and GCTV4-4 wide wall excluded",
+        "passed": true,
+        "actual": [
+          {
+            "id": "DM-193322-283550-1GLE",
+            "width": 5.08,
+            "wall": true
+          },
+          {
+            "id": "DM-193304-283639-JFYG",
+            "width": 12.94,
+            "wall": false
+          }
+        ]
+      },
+      {
+        "name": "all wall vertex bytes and counts unchanged",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "brick v3 has UVs and just two shared textures",
+        "passed": true,
+        "actual": {
+          "spec": {
+            "revision": "roadside-walls-v3",
+            "road_width_lt_m": 6,
+            "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+            "height_m": 10,
+            "color": "#cdceca",
+            "surface": {
+              "revision": "off-white-brick-v1",
+              "color": "#cdceca",
+              "tile_m": [
+                0.96,
+                0.28
+              ],
+              "brick_pitch_m": [
+                0.24,
+                0.07
+              ],
+              "mortar_width_m": 0.01,
+              "bump_scale_m": 0.003,
+              "roughness": 0.97
+            },
+            "thickness_m": 0,
+            "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+            "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+          },
+          "wall_meshes": 1,
+          "material_count": 1,
+          "eligible_roads": 714,
+          "segments": 7007,
+          "geometry_matches": true,
+          "geometry_sha256": "99b22380ea65cf84d4777ec2b8ca94cc7b414768b7463e1065090c3ac6f779c7",
+          "uv_count": 84084,
+          "uv_finite": true,
+          "color": "ffffff",
+          "roughness": 0.97,
+          "bump_scale": 0.003,
+          "wall_texture_count": 2,
+          "texture_sizes": [
+            [
+              256,
+              64
+            ],
+            [
+              256,
+              64
+            ]
+          ],
+          "renderer_info": {
+            "memory": {
+              "geometries": 8356,
+              "textures": 31
+            },
+            "render": {
+              "frame": 16,
+              "calls": 922,
+              "triangles": 223804,
+              "points": 2,
+              "lines": 18
+            }
+          },
+          "selected_boundaries": [
+            {
+              "id": "DM-193322-283550-1GLE",
+              "width": 5.08,
+              "wall": true
+            },
+            {
+              "id": "DM-193304-283639-JFYG",
+              "width": 12.94,
+              "wall": false
+            }
+          ]
+        }
+      },
+      {
+        "name": "GCTV3-1 actual local RGB mask JSON save",
+        "passed": true,
+        "actual": {
+          "filename": "GCTV3-1_0002.png",
+          "relative_path": "GCTV3/GCTV3-1_0002.png",
+          "metadata_filename": "GCTV3-1_0002.json",
+          "directory": "/workspace/firelane-evidence/brick-walls-20261109/captures",
+          "image_sha256": "4fbd4ef0f7d54bc64964e93d7a675d3516a526a28caed2310b61736384c8350d",
+          "width": 1920,
+          "height": 1080,
+          "road_mask": {
+            "width": 1920,
+            "height": 1080,
+            "encoding": "PNG_UINT8",
+            "label_space": "firelane.visible-road.binary.v2",
+            "labels": {
+              "nonroad": 0,
+              "road": 255
+            },
+            "visibility": "VISIBLE_ONLY",
+            "includes": [
+              "ROAD_MARKINGS",
+              "ROAD_SHADOWS"
+            ],
+            "excludes": [
+              "SIDEWALKS",
+              "VEHICLES",
+              "OBSTACLES",
+              "BUILDINGS",
+              "OCCLUDED_ROAD"
+            ],
+            "model_mapping": {
+              "dataset": "Cityscapes",
+              "road_train_id": 0,
+              "sidewalk_train_id": 1,
+              "sidewalk_included": false
+            },
+            "filename": "GCTV3-1_0002_road_mask.png",
+            "relative_path": "GCTV3/GCTV3-1_0002_road_mask.png",
+            "sha256": "67a9f16acd268b2a4360643a73a192d000f5762dcb150d54acae73a6e2918387",
+            "transport_sha256": "26e3d4ef0eaabad1b4f7e8c3e09ff141765a7e284f28092fe7cac3653dcbdda0",
+            "paired_image_sha256": "4fbd4ef0f7d54bc64964e93d7a675d3516a526a28caed2310b61736384c8350d"
+          }
+        }
+      },
+      {
+        "name": "GCTV3-1 1920x1080 paired binary0/255mask and runtime wall JSON",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "GCTV4-4 actual local RGB mask JSON save",
+        "passed": true,
+        "actual": {
+          "filename": "GCTV4-4_0002.png",
+          "relative_path": "GCTV4/GCTV4-4_0002.png",
+          "metadata_filename": "GCTV4-4_0002.json",
+          "directory": "/workspace/firelane-evidence/brick-walls-20261109/captures",
+          "image_sha256": "4f1a42f31f13e8ffc7589c75f67a75bdf0526fcdbf9f3df44e359a84035c884c",
+          "width": 1920,
+          "height": 1080,
+          "road_mask": {
+            "width": 1920,
+            "height": 1080,
+            "encoding": "PNG_UINT8",
+            "label_space": "firelane.visible-road.binary.v2",
+            "labels": {
+              "nonroad": 0,
+              "road": 255
+            },
+            "visibility": "VISIBLE_ONLY",
+            "includes": [
+              "ROAD_MARKINGS",
+              "ROAD_SHADOWS"
+            ],
+            "excludes": [
+              "SIDEWALKS",
+              "VEHICLES",
+              "OBSTACLES",
+              "BUILDINGS",
+              "OCCLUDED_ROAD"
+            ],
+            "model_mapping": {
+              "dataset": "Cityscapes",
+              "road_train_id": 0,
+              "sidewalk_train_id": 1,
+              "sidewalk_included": false
+            },
+            "filename": "GCTV4-4_0002_road_mask.png",
+            "relative_path": "GCTV4/GCTV4-4_0002_road_mask.png",
+            "sha256": "d029b8b65200cd0911e9ddf42b3946c27ffb2b4340d3446ca30b0c4edc0f9c87",
+            "transport_sha256": "8000d6d75dd837e783eed05d7f2d52d0174eb14b4628c5010e0970d3174fb49c",
+            "paired_image_sha256": "4f1a42f31f13e8ffc7589c75f67a75bdf0526fcdbf9f3df44e359a84035c884c"
+          }
+        }
+      },
+      {
+        "name": "GCTV4-4 1920x1080 paired binary0/255mask and runtime wall JSON",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "old v2 wall scenario rejected without silently replacing scene",
+        "passed": true,
+        "actual": "불러오기 실패 · 저장 당시의 도로·카메라·차량·고정 환경 자료와 현재 자료가 다릅니다. 같은 자료 버전에서 불러와 주세요. 현재 장면은 유지합니다."
+      },
+      {
+        "name": "GCTV3-1 mask pixels unchanged by material",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "GCTV4-4 mask pixels unchanged by material",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "no JavaScript errors",
+        "passed": true,
+        "actual": []
+      }
+    ],
+    "post_capture": [
+      {
+        "name": "same close view pose",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "draw calls triangles and geometry allocation unchanged",
+        "passed": true,
+        "actual": {
+          "before": {
+            "memory": {
+              "geometries": 8356,
+              "textures": 29
+            },
+            "render": {
+              "frame": 16,
+              "calls": 922,
+              "triangles": 223804,
+              "points": 2,
+              "lines": 18
+            }
+          },
+          "after": {
+            "memory": {
+              "geometries": 8356,
+              "textures": 31
+            },
+            "render": {
+              "frame": 16,
+              "calls": 922,
+              "triangles": 223804,
+              "points": 2,
+              "lines": 18
+            }
+          }
+        }
+      },
+      {
+        "name": "exactly two additional shared texture allocations",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "GCTV3-1 RGB differs with identical mask",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "narrow camera wall pixels remain nonroad and road pixel remains255",
+        "passed": true,
+        "actual": [
+          {
+            "xy": [
+              100,
+              500
+            ],
+            "label": 0,
+            "RGB": [
+              160,
+              156,
+              148
+            ]
+          },
+          {
+            "xy": [
+              1800,
+              500
+            ],
+            "label": 0,
+            "RGB": [
+              116,
+              117,
+              115
+            ]
+          },
+          {
+            "xy": [
+              960,
+              900
+            ],
+            "label": 255,
+            "RGB": [
+              120,
+              118,
+              110
+            ]
+          }
+        ]
+      },
+      {
+        "name": "GCTV4-4 RGB differs with identical mask",
+        "passed": true,
+        "actual": null
+      }
+    ],
+    "passed": 30,
+    "failed": 0
+  },
+  "geometry_before": {
+    "spec": {
+      "revision": "roadside-walls-v2",
+      "road_width_lt_m": 6,
+      "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+      "height_m": 10,
+      "color": "#8b5a2b",
+      "thickness_m": 0,
+      "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+      "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+    },
+    "wall_meshes": 1,
+    "material_count": 1,
+    "eligible_roads": 714,
+    "segments": 7007,
+    "geometry_matches": true,
+    "geometry_sha256": "99b22380ea65cf84d4777ec2b8ca94cc7b414768b7463e1065090c3ac6f779c7",
+    "uv_count": 0,
+    "uv_finite": null,
+    "color": "8b5a2b",
+    "roughness": 1,
+    "bump_scale": 1,
+    "wall_texture_count": 0,
+    "texture_sizes": [],
+    "renderer_info": {
+      "memory": {
+        "geometries": 8356,
+        "textures": 29
+      },
+      "render": {
+        "frame": 16,
+        "calls": 922,
+        "triangles": 223804,
+        "points": 2,
+        "lines": 18
+      }
+    },
+    "selected_boundaries": [
+      {
+        "id": "DM-193322-283550-1GLE",
+        "width": 5.08,
+        "wall": true
+      },
+      {
+        "id": "DM-193304-283639-JFYG",
+        "width": 12.94,
+        "wall": false
+      }
+    ]
+  },
+  "geometry_after": {
+    "spec": {
+      "revision": "roadside-walls-v3",
+      "road_width_lt_m": 6,
+      "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+      "height_m": 10,
+      "color": "#cdceca",
+      "surface": {
+        "revision": "off-white-brick-v1",
+        "color": "#cdceca",
+        "tile_m": [
+          0.96,
+          0.28
+        ],
+        "brick_pitch_m": [
+          0.24,
+          0.07
+        ],
+        "mortar_width_m": 0.01,
+        "bump_scale_m": 0.003,
+        "roughness": 0.97
+      },
+      "thickness_m": 0,
+      "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+      "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+    },
+    "wall_meshes": 1,
+    "material_count": 1,
+    "eligible_roads": 714,
+    "segments": 7007,
+    "geometry_matches": true,
+    "geometry_sha256": "99b22380ea65cf84d4777ec2b8ca94cc7b414768b7463e1065090c3ac6f779c7",
+    "uv_count": 84084,
+    "uv_finite": true,
+    "color": "ffffff",
+    "roughness": 0.97,
+    "bump_scale": 0.003,
+    "wall_texture_count": 2,
+    "texture_sizes": [
+      [
+        256,
+        64
+      ],
+      [
+        256,
+        64
+      ]
+    ],
+    "renderer_info": {
+      "memory": {
+        "geometries": 8356,
+        "textures": 31
+      },
+      "render": {
+        "frame": 16,
+        "calls": 922,
+        "triangles": 223804,
+        "points": 2,
+        "lines": 18
+      }
+    },
+    "selected_boundaries": [
+      {
+        "id": "DM-193322-283550-1GLE",
+        "width": 5.08,
+        "wall": true
+      },
+      {
+        "id": "DM-193304-283639-JFYG",
+        "width": 12.94,
+        "wall": false
+      }
+    ]
+  },
+  "source_hashes": {
+    "scene3d/cctv/capture-client.js": "6d093000dc04c29c53d909ecc956d0a8c3cd4179ff4d5e7213e5d9ee16b9c114",
+    "scene3d/cctv/capture-frame.js": "1aa84a9a47472bf28ba7964d4351d480f769c5afd280b310cd2dfbc20111b25d",
+    "scene3d/gis/roadview-materials.js": "cbd0ca509c8a793e97b2e0b7419112728ecbec9654667b8f2e0fcc06a8d49320",
+    "scene3d/gis/roadside-walls.js": "6073c69f85535e592bb07e59a3e2010eb4444b142e5aade4d52870f24d30ee16",
+    "scene3d/integrated/scenario-session.js": "21a6243dbc15046bc0453af19ead2ad07045b82c251ddef748e3f38253f67ac1",
+    "scene3d/vehicles/playground/view.js": "61aaeebb9b0494d1deac38e6b91edefa20d27c98e937fdb390cf974309c320e1"
+  },
+  "baseline_wall_module_sha256": "e63db1435d6071146d41189a67b6498f0d611a0f21a744b8c7b5adeb490a839f",
+  "source_changed_during_runs": {
+    "baseline": [],
+    "current": []
+  },
+  "js_errors": [],
+  "comparisons": [
+    {
+      "label": "GCTV3-1",
+      "before": {
+        "label": "GCTV3-1",
+        "file": "captures/GCTV3/GCTV3-1_0001.json",
+        "rgb": "captures/GCTV3/GCTV3-1_0001.png",
+        "mask": "captures/GCTV3/GCTV3-1_0001_road_mask.png",
+        "rgb_sha256": "a2b299ec6db24d3ee0023be95b8a5b12d192b333a1951972e4b260a1530568c2",
+        "mask_sha256": "67a9f16acd268b2a4360643a73a192d000f5762dcb150d54acae73a6e2918387",
+        "mask_counts": [
+          [
+            1448898,
+            0
+          ],
+          [
+            624702,
+            255
+          ]
+        ],
+        "walls": {
+          "revision": "roadside-walls-v2",
+          "road_width_lt_m": 6,
+          "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+          "height_m": 10,
+          "color": "#8b5a2b",
+          "thickness_m": 0,
+          "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+          "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+        },
+        "camera": {
+          "gctv_number": 3,
+          "site_id": "gis-cctv-site-54",
+          "direction_id": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+          "cctv_site_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+          "source_feature_index": 54,
+          "registration_reason": null,
+          "direction_number": 1,
+          "display_label": "GCTV 3-1",
+          "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+          "config": {
+            "height_m": 5,
+            "tilt_deg": 20,
+            "horizontal_fov_deg": 60,
+            "aspect_ratio": 1.7777777777777777,
+            "preview_depth_m": 180,
+            "position": [
+              -0.06436868848488257,
+              -1.8262903424381047
+            ],
+            "heading_deg": 2.0241227061889617
+          },
+          "pose": {
+            "position": [
+              -0.06436868848488257,
+              5,
+              1.8262903424381047
+            ],
+            "forward": [
+              0.0331901855907645,
+              -0.3420201433256687,
+              -0.9391062949101874
+            ],
+            "right": [
+              0.9993760450356302,
+              0,
+              0.03532025777004188
+            ],
+            "up": [
+              0.012080239624809287,
+              0.9396926207859084,
+              -0.34180673815932616
+            ],
+            "vertical_fov_deg": 35.98339777135764,
+            "near": 0.1,
+            "far": 180,
+            "ground_polygon": [
+              [
+                -73.3255751011185,
+                143.44091331576425
+              ],
+              [
+                -4.29588801798261,
+                4.728877828369398
+              ],
+              [
+                4.6193643560370425,
+                4.413792217202757
+              ],
+              [
+                83.26939528200515,
+                137.90648536254386
+              ]
+            ]
+          },
+          "reference_model": "Hanwha Vision XNO-6080RG",
+          "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+        }
+      },
+      "after": {
+        "label": "GCTV3-1",
+        "file": "captures/GCTV3/GCTV3-1_0002.json",
+        "rgb": "captures/GCTV3/GCTV3-1_0002.png",
+        "mask": "captures/GCTV3/GCTV3-1_0002_road_mask.png",
+        "rgb_sha256": "4fbd4ef0f7d54bc64964e93d7a675d3516a526a28caed2310b61736384c8350d",
+        "mask_sha256": "67a9f16acd268b2a4360643a73a192d000f5762dcb150d54acae73a6e2918387",
+        "mask_counts": [
+          [
+            1448898,
+            0
+          ],
+          [
+            624702,
+            255
+          ]
+        ],
+        "walls": {
+          "revision": "roadside-walls-v3",
+          "road_width_lt_m": 6,
+          "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+          "height_m": 10,
+          "color": "#cdceca",
+          "surface": {
+            "revision": "off-white-brick-v1",
+            "color": "#cdceca",
+            "tile_m": [
+              0.96,
+              0.28
+            ],
+            "brick_pitch_m": [
+              0.24,
+              0.07
+            ],
+            "mortar_width_m": 0.01,
+            "bump_scale_m": 0.003,
+            "roughness": 0.97
+          },
+          "thickness_m": 0,
+          "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+          "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+        },
+        "camera": {
+          "gctv_number": 3,
+          "site_id": "gis-cctv-site-54",
+          "direction_id": "gis-cctv-site-54:DM-193322-283550-1GLE:north",
+          "cctv_site_id": "CCTV-50e3d34ace375d9198ef46fd5d1ef3b8",
+          "source_feature_index": 54,
+          "registration_reason": null,
+          "direction_number": 1,
+          "display_label": "GCTV 3-1",
+          "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+          "config": {
+            "height_m": 5,
+            "tilt_deg": 20,
+            "horizontal_fov_deg": 60,
+            "aspect_ratio": 1.7777777777777777,
+            "preview_depth_m": 180,
+            "position": [
+              -0.06436868848488257,
+              -1.8262903424381047
+            ],
+            "heading_deg": 2.0241227061889617
+          },
+          "pose": {
+            "position": [
+              -0.06436868848488257,
+              5,
+              1.8262903424381047
+            ],
+            "forward": [
+              0.0331901855907645,
+              -0.3420201433256687,
+              -0.9391062949101874
+            ],
+            "right": [
+              0.9993760450356302,
+              0,
+              0.03532025777004188
+            ],
+            "up": [
+              0.012080239624809287,
+              0.9396926207859084,
+              -0.34180673815932616
+            ],
+            "vertical_fov_deg": 35.98339777135764,
+            "near": 0.1,
+            "far": 180,
+            "ground_polygon": [
+              [
+                -73.3255751011185,
+                143.44091331576425
+              ],
+              [
+                -4.29588801798261,
+                4.728877828369398
+              ],
+              [
+                4.6193643560370425,
+                4.413792217202757
+              ],
+              [
+                83.26939528200515,
+                137.90648536254386
+              ]
+            ]
+          },
+          "reference_model": "Hanwha Vision XNO-6080RG",
+          "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+        }
+      },
+      "RGB_changed": true,
+      "RGB_difference_bbox": [
+        0,
+        0,
+        1920,
+        1080
+      ],
+      "mask_pixel_equal": true,
+      "mask_samples": [
+        {
+          "xy": [
+            100,
+            500
+          ],
+          "label": 0,
+          "RGB": [
+            160,
+            156,
+            148
+          ]
+        },
+        {
+          "xy": [
+            1800,
+            500
+          ],
+          "label": 0,
+          "RGB": [
+            116,
+            117,
+            115
+          ]
+        },
+        {
+          "xy": [
+            960,
+            900
+          ],
+          "label": 255,
+          "RGB": [
+            120,
+            118,
+            110
+          ]
+        }
+      ]
+    },
+    {
+      "label": "GCTV4-4",
+      "before": {
+        "label": "GCTV4-4",
+        "file": "captures/GCTV4/GCTV4-4_0001.json",
+        "rgb": "captures/GCTV4/GCTV4-4_0001.png",
+        "mask": "captures/GCTV4/GCTV4-4_0001_road_mask.png",
+        "rgb_sha256": "c12983e14e8eff51b08f0adc77ed46ba5f43511e3b119874466fde7c020088d4",
+        "mask_sha256": "d029b8b65200cd0911e9ddf42b3946c27ffb2b4340d3446ca30b0c4edc0f9c87",
+        "mask_counts": [
+          [
+            978630,
+            0
+          ],
+          [
+            1094970,
+            255
+          ]
+        ],
+        "walls": {
+          "revision": "roadside-walls-v2",
+          "road_width_lt_m": 6,
+          "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+          "height_m": 10,
+          "color": "#8b5a2b",
+          "thickness_m": 0,
+          "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+          "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+        },
+        "camera": {
+          "gctv_number": 4,
+          "site_id": "gis-cctv-site-56",
+          "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+          "cctv_site_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "source_feature_index": 56,
+          "registration_reason": null,
+          "direction_number": 4,
+          "display_label": "GCTV 4-4",
+          "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+          "config": {
+            "height_m": 5,
+            "tilt_deg": 20,
+            "horizontal_fov_deg": 60,
+            "aspect_ratio": 1.7777777777777777,
+            "preview_depth_m": 180,
+            "position": [
+              5.277167153875186,
+              151.871783318073
+            ],
+            "heading_deg": 260.77857692367076
+          },
+          "pose": {
+            "position": [
+              5.277167153875186,
+              5,
+              -151.871783318073
+            ],
+            "forward": [
+              -0.9275484242493541,
+              -0.3420201433256687,
+              0.1505859961351961
+            ],
+            "right": [
+              -0.1602502699332193,
+              0,
+              -0.98707641598122
+            ],
+            "up": [
+              -0.3376000172672842,
+              0.9396926207859084,
+              0.05480882029053677
+            ],
+            "vertical_fov_deg": 35.98339777135764,
+            "near": 0.1,
+            "far": 180,
+            "ground_polygon": [
+              [
+                -148.02405813599526,
+                206.3557180909263
+              ],
+              [
+                -122.91400431918063,
+                51.68801028035119
+              ],
+              [
+                -0.3269388724671227,
+                146.44315722770773
+              ],
+              [
+                -1.7565024552208879,
+                155.2486868425402
+              ]
+            ]
+          },
+          "reference_model": "Hanwha Vision XNO-6080RG",
+          "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+        }
+      },
+      "after": {
+        "label": "GCTV4-4",
+        "file": "captures/GCTV4/GCTV4-4_0002.json",
+        "rgb": "captures/GCTV4/GCTV4-4_0002.png",
+        "mask": "captures/GCTV4/GCTV4-4_0002_road_mask.png",
+        "rgb_sha256": "4f1a42f31f13e8ffc7589c75f67a75bdf0526fcdbf9f3df44e359a84035c884c",
+        "mask_sha256": "d029b8b65200cd0911e9ddf42b3946c27ffb2b4340d3446ca30b0c4edc0f9c87",
+        "mask_counts": [
+          [
+            978630,
+            0
+          ],
+          [
+            1094970,
+            255
+          ]
+        ],
+        "walls": {
+          "revision": "roadside-walls-v3",
+          "road_width_lt_m": 6,
+          "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+          "height_m": 10,
+          "color": "#cdceca",
+          "surface": {
+            "revision": "off-white-brick-v1",
+            "color": "#cdceca",
+            "tile_m": [
+              0.96,
+              0.28
+            ],
+            "brick_pitch_m": [
+              0.24,
+              0.07
+            ],
+            "mortar_width_m": 0.01,
+            "bump_scale_m": 0.003,
+            "roughness": 0.97
+          },
+          "thickness_m": 0,
+          "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+          "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+        },
+        "camera": {
+          "gctv_number": 4,
+          "site_id": "gis-cctv-site-56",
+          "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+          "cctv_site_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "source_feature_index": 56,
+          "registration_reason": null,
+          "direction_number": 4,
+          "display_label": "GCTV 4-4",
+          "settings_status": "TRIAL_NOT_FIELD_VERIFIED",
+          "config": {
+            "height_m": 5,
+            "tilt_deg": 20,
+            "horizontal_fov_deg": 60,
+            "aspect_ratio": 1.7777777777777777,
+            "preview_depth_m": 180,
+            "position": [
+              5.277167153875186,
+              151.871783318073
+            ],
+            "heading_deg": 260.77857692367076
+          },
+          "pose": {
+            "position": [
+              5.277167153875186,
+              5,
+              -151.871783318073
+            ],
+            "forward": [
+              -0.9275484242493541,
+              -0.3420201433256687,
+              0.1505859961351961
+            ],
+            "right": [
+              -0.1602502699332193,
+              0,
+              -0.98707641598122
+            ],
+            "up": [
+              -0.3376000172672842,
+              0.9396926207859084,
+              0.05480882029053677
+            ],
+            "vertical_fov_deg": 35.98339777135764,
+            "near": 0.1,
+            "far": 180,
+            "ground_polygon": [
+              [
+                -148.02405813599526,
+                206.3557180909263
+              ],
+              [
+                -122.91400431918063,
+                51.68801028035119
+              ],
+              [
+                -0.3269388724671227,
+                146.44315722770773
+              ],
+              [
+                -1.7565024552208879,
+                155.2486868425402
+              ]
+            ]
+          },
+          "reference_model": "Hanwha Vision XNO-6080RG",
+          "lens_distortion": "NOT_APPLIED_UNCALIBRATED"
+        }
+      },
+      "RGB_changed": true,
+      "RGB_difference_bbox": [
+        0,
+        0,
+        614,
+        229
+      ],
+      "mask_pixel_equal": true
+    }
+  ],
+  "visual_inspection": "Close view and actual GCTV3-1 RGB show off-white staggered bricks, gray mortar and sun/shadow contrast without pure-white clipping. Reference photo is aesthetic direction, not calibrated material evidence. GCTV4-4 road remains wall-free but its frame can still contain walls belonging to adjacent narrow roads.",
+  "limitations": [
+    "Software GPU browser functional/rendering checks, not real-user-PC GPU timing",
+    "No AI road segmentation or field realism evaluation",
+    "Material version changes scene fingerprint; previous v2 scenario intentionally rejected",
+    "Texture dimensions/allocations checked; GPU memory byte use inclmipmaps/driver overhead not benchmarked"
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "baseline_commit": "c1ef5b4a",
+  "baseline_override": [
+    {
+      "path": "/tmp/firelane-red-brick-baseline/roadside-walls.js",
+      "sha256": "6073c69f85535e592bb07e59a3e2010eb4444b142e5aade4d52870f24d30ee16"
+    },
+    {
+      "path": "/tmp/firelane-red-brick-baseline/roadview-materials.js",
+      "sha256": "cbd0ca509c8a793e97b2e0b7419112728ecbec9654667b8f2e0fcc06a8d49320"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/attempt-01-check-field/browser-results.json",
+      "bytes": 16496,
+      "sha256": "4777cac5f23d84b812329bdf07dc7c37770239ed897a2841b3cd8acc663590a6"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/attempt-01-check-field/failure.png",
+      "bytes": 1186300,
+      "sha256": "e46147d94c56477bc106c6e6e8809cf06395017093b920748f8356a71681d6a8"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/attempt-01-check-field/run.log",
+      "bytes": 2549,
+      "sha256": "94d8051039de2495642a9574018ec833687e35afc16db9da6180b821f55480ba"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/attempt-01-check-field/scene-inspection.json",
+      "bytes": 1449,
+      "sha256": "a87b52e70ffa230776dfc6b5489747c7f1c3f654d6082be9185f0272d32923ee"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/baseline/GCTV3-1-preview.png",
+      "bytes": 1309448,
+      "sha256": "a735dc8d9156677dce1dc812823c704b4aa256d01b9bd47fcd0e9fe0a64fc105"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/baseline/browser-results.json",
+      "bytes": 19555,
+      "sha256": "53e5e19bd8b87c8db110306c9528b54a744208e59754bc21eeeca589668312bf"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/baseline/scene-inspection.json",
+      "bytes": 1455,
+      "sha256": "0b159f1bc9e7ec6100b3c02ee1f9d9f9ec22d6af72d8ec4ed1d49787d8c0c7fe"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/baseline-run.log",
+      "bytes": 1315,
+      "sha256": "d5710a268c37de297525ff7af4ac429d7277b6ccdda09f36af57680a5c44ad1e"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/browser_check.py",
+      "bytes": 8466,
+      "sha256": "398bbd99592d0c780f2680419be7b1be6c0206930d09603809935597fc231021"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/captures/GCTV3/GCTV3-1_0001.json",
+      "bytes": 15324,
+      "sha256": "b232a8ba5cf777781d70790edf6f43896403f5278ba579e45c8f8679cc01aa1d"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/captures/GCTV3/GCTV3-1_0001.png",
+      "bytes": 3850406,
+      "sha256": "4fbd4ef0f7d54bc64964e93d7a675d3516a526a28caed2310b61736384c8350d"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/captures/GCTV3/GCTV3-1_0001_road_mask.png",
+      "bytes": 7393,
+      "sha256": "67a9f16acd268b2a4360643a73a192d000f5762dcb150d54acae73a6e2918387"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/captures/GCTV3/GCTV3-1_0002.json",
+      "bytes": 15318,
+      "sha256": "dc597e8905928f0ad0ba84ee203576691858e49b5e321de4936b6be3741e8ec1"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/captures/GCTV3/GCTV3-1_0002.png",
+      "bytes": 3962303,
+      "sha256": "46e928a501650ca09791ade12e3b80533882fe86395ab5812a78b1084a178d3d"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/captures/GCTV3/GCTV3-1_0002_road_mask.png",
+      "bytes": 7393,
+      "sha256": "67a9f16acd268b2a4360643a73a192d000f5762dcb150d54acae73a6e2918387"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/current/GCTV3-1-preview.png",
+      "bytes": 1378263,
+      "sha256": "46ee8002b35f60e2147627141ea77284d2f94531e7bbe4c3dd9a7780ee9f437e"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/current/browser-results.json",
+      "bytes": 21686,
+      "sha256": "5d88280df1e2d358fd4eccfc2313f6399b4e19f09b77e3bc0076838bfdfe0a0b"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/current/failure.png",
+      "bytes": 1186300,
+      "sha256": "e46147d94c56477bc106c6e6e8809cf06395017093b920748f8356a71681d6a8"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/current/scene-inspection.json",
+      "bytes": 1449,
+      "sha256": "a87b52e70ffa230776dfc6b5489747c7f1c3f654d6082be9185f0272d32923ee"
+    },
+    {
+      "path": "/workspace/firelane-evidence/red-brick-wall-20261109/current-run.log",
+      "bytes": 1881,
+      "sha256": "b97b0c9b1ec439bc73926f034d4c6e8a15f185e165ce1c82e02e70aad7e3cacf"
+    }
+  ]
+}

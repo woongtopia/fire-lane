@@ -1,0 +1,81 @@
+{
+  "external_root": "/workspace/firelane-evidence/route-filter-20261109",
+  "note": "실제브라우저·PNG, 합성API. 대용량PNG·스크린샷·스크립트는Git외부. 사진ID는합성값.",
+  "files": [
+    {
+      "path": "01-selected-two-automatic-capture-result.json",
+      "bytes": 2092,
+      "sha256": "12d99c5bf1c7d5fa7dca88518b8ee3243b5fc0b1e7f0709b333b48ce69f29e70"
+    },
+    {
+      "path": "01-selected-two.png",
+      "bytes": 416513,
+      "sha256": "c6a01683acbbae3c5bc0c45fd47080538502c55504333c98525f4a0fbfd40d65"
+    },
+    {
+      "path": "02-no-matching-road-automatic-capture-result.json",
+      "bytes": 1116,
+      "sha256": "2439b1d56a3309acf56000d71ae7f9a437d1caa676e1bd74d6f8f44857158e21"
+    },
+    {
+      "path": "02-no-matching-road.png",
+      "bytes": 415108,
+      "sha256": "ab9aab664c3d48341e6400860056b643887909469e71cb7aa97e0b44df0648b3"
+    },
+    {
+      "path": "attempt-00-python-env.log",
+      "bytes": 235,
+      "sha256": "b64b4f2f5131ca57db41b73ab0ad3f931f71f14f9a5417f760301691eaa6a3f2"
+    },
+    {
+      "path": "browser-results.json",
+      "bytes": 12204,
+      "sha256": "fb4c66e311627b5574339be23392c556f2be33c9df6cd1f4857efb8d19b7db87"
+    },
+    {
+      "path": "browser.log",
+      "bytes": 1858,
+      "sha256": "91161be7a353bd134296f322d132e29743a736b4f40936952ea2baaca70ddcc2"
+    },
+    {
+      "path": "browser_check.py",
+      "bytes": 8375,
+      "sha256": "79cc3ae20d89a2834fcb80849c4cbb7954251052c31a0cbcf1b263d95cf46f83"
+    },
+    {
+      "path": "browser_fixture.py",
+      "bytes": 13348,
+      "sha256": "609d17ddd8c437a3db9fbdcb2e16a3da0c12fdf8373798f40f93a1e7eeb8c1d2"
+    },
+    {
+      "path": "captures-synthetic-api/photo-001.json",
+      "bytes": 15112,
+      "sha256": "565485ea3c6370e878614c29d52e791cc3d391ab2f0e131a66832fadb10a1d34"
+    },
+    {
+      "path": "captures-synthetic-api/photo-001.png",
+      "bytes": 3366204,
+      "sha256": "a7d6e376783514a5e2f392a8b8e527e0e944bff6c00f1b50e84df76cc540b4e0"
+    },
+    {
+      "path": "captures-synthetic-api/photo-002.json",
+      "bytes": 15097,
+      "sha256": "a86e7a6393a25e7ef8bff45cc712cdb100a1d4d0bb9758dcc5e4bab4f751b4e2"
+    },
+    {
+      "path": "captures-synthetic-api/photo-002.png",
+      "bytes": 3196505,
+      "sha256": "c12983e14e8eff51b08f0adc77ed46ba5f43511e3b119874466fde7c020088d4"
+    },
+    {
+      "path": "captures-synthetic-api/synthetic-api-trace.json",
+      "bytes": 66216,
+      "sha256": "82833bbfd3bf40f3bcd4a29f55904be494d7cc2bd8d10ce2a63c8ef7fdd6db72"
+    },
+    {
+      "path": "selected-cameras.json",
+      "bytes": 1302,
+      "sha256": "4ab8a1e4e8a80ba93ef5ba5ff38815f3d4cb95a0034d5b1484d5dfe3699cd1e7"
+    }
+  ]
+}

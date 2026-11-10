@@ -1,0 +1,371 @@
+{
+  "browser": "154.0.8037.57",
+  "renderer": "SwiftShader",
+  "platform": "Linux",
+  "test_only_instrumentation": "Read-only export appended to served main.js; source file unchanged",
+  "checks": [
+    {
+      "name": "integrated scene loads",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "rendered wall geometry exactly matches only eligible widths <6m",
+      "passed": true,
+      "actual": {
+        "road_count": 1290,
+        "boundary_count": 1268,
+        "eligible_road_count": 714,
+        "excluded_road_count": 554,
+        "eligible_wall_segments": 7007,
+        "actual_wall_segments": 7007
+      }
+    },
+    {
+      "name": "retained walls are brown and height 10m",
+      "passed": true,
+      "actual": {
+        "revision": "roadside-walls-v2",
+        "road_width_lt_m": 6,
+        "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+        "height_m": 10,
+        "color": "#8b5a2b",
+        "thickness_m": 0,
+        "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+        "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+      }
+    },
+    {
+      "name": "spec records v2 and exclusive 6m threshold",
+      "passed": true,
+      "actual": {
+        "revision": "roadside-walls-v2",
+        "road_width_lt_m": 6,
+        "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+        "height_m": 10,
+        "color": "#8b5a2b",
+        "thickness_m": 0,
+        "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+        "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+      }
+    },
+    {
+      "name": "GCTV3-1 5.08m road has walls",
+      "passed": true,
+      "actual": {
+        "id": "DM-193322-283550-1GLE",
+        "sourceId": "DM-193322-283550-1GLE",
+        "widthM": 5.08,
+        "widthStatus": "GIS_DERIVED_MIN_WIDTH",
+        "segments": 10,
+        "wall_eligible": true
+      }
+    },
+    {
+      "name": "GCTV4-4 12.94m road has no walls",
+      "passed": true,
+      "actual": {
+        "id": "DM-193304-283639-JFYG",
+        "sourceId": "DM-193304-283639-JFYG",
+        "widthM": 12.94,
+        "widthStatus": "GIS_DERIVED_MIN_WIDTH",
+        "segments": 6,
+        "wall_eligible": false
+      }
+    },
+    {
+      "name": "GCTV3-1 actual RGB mask JSON capture saved",
+      "passed": true,
+      "actual": {
+        "filename": "GCTV3-1_0001.png",
+        "relative_path": "GCTV3/GCTV3-1_0001.png",
+        "metadata_filename": "GCTV3-1_0001.json",
+        "directory": "/workspace/firelane-evidence/roadside-walls-lt6-20261108/captures",
+        "image_sha256": "a2b299ec6db24d3ee0023be95b8a5b12d192b333a1951972e4b260a1530568c2",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV3-1_0001_road_mask.png",
+          "relative_path": "GCTV3/GCTV3-1_0001_road_mask.png",
+          "sha256": "67a9f16acd268b2a4360643a73a192d000f5762dcb150d54acae73a6e2918387",
+          "transport_sha256": "26e3d4ef0eaabad1b4f7e8c3e09ff141765a7e284f28092fe7cac3653dcbdda0",
+          "paired_image_sha256": "a2b299ec6db24d3ee0023be95b8a5b12d192b333a1951972e4b260a1530568c2"
+        }
+      }
+    },
+    {
+      "name": "GCTV4-4 actual RGB mask JSON capture saved",
+      "passed": true,
+      "actual": {
+        "filename": "GCTV4-4_0001.png",
+        "relative_path": "GCTV4/GCTV4-4_0001.png",
+        "metadata_filename": "GCTV4-4_0001.json",
+        "directory": "/workspace/firelane-evidence/roadside-walls-lt6-20261108/captures",
+        "image_sha256": "c12983e14e8eff51b08f0adc77ed46ba5f43511e3b119874466fde7c020088d4",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV4-4_0001_road_mask.png",
+          "relative_path": "GCTV4/GCTV4-4_0001_road_mask.png",
+          "sha256": "d029b8b65200cd0911e9ddf42b3946c27ffb2b4340d3446ca30b0c4edc0f9c87",
+          "transport_sha256": "8000d6d75dd837e783eed05d7f2d52d0174eb14b4628c5010e0970d3174fb49c",
+          "paired_image_sha256": "c12983e14e8eff51b08f0adc77ed46ba5f43511e3b119874466fde7c020088d4"
+        }
+      }
+    },
+    {
+      "name": "wall-width rule changes scene fingerprint",
+      "passed": true,
+      "actual": {
+        "old": "b20dc84a87505d8a8cf7bea2f353f2f13b14559092f62790a415786360e9d3f6",
+        "new": "1838138594e5b19d887c587de5094edd427136eb2f401e5cbbbf1ec8cc1cf4e8"
+      }
+    },
+    {
+      "name": "old all-road-walls scenario is rejected",
+      "passed": true,
+      "actual": "불러오기 실패 · 저장 당시의 도로·카메라·차량·고정 환경 자료와 현재 자료가 다릅니다. 같은 자료 버전에서 불러와 주세요. 현재 장면은 유지합니다."
+    },
+    {
+      "name": "no browser JS errors",
+      "passed": true,
+      "actual": []
+    },
+    {
+      "name": "GCTV3-1_0001 stored wall spec equals runtime",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "GCTV3-1_0001 RGB and mask 1920x1080 binary L labels",
+      "passed": true,
+      "actual": {
+        "capture": "captures/GCTV3/GCTV3-1_0001.json",
+        "size": [
+          1920,
+          1080
+        ],
+        "walls": {
+          "revision": "roadside-walls-v2",
+          "road_width_lt_m": 6,
+          "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+          "height_m": 10,
+          "color": "#8b5a2b",
+          "thickness_m": 0,
+          "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+          "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+        },
+        "mask_mode": "L",
+        "mask_counts": [
+          [
+            1448898,
+            0
+          ],
+          [
+            624702,
+            255
+          ]
+        ],
+        "visible_road_pixels": 624702,
+        "image_sha256": "a2b299ec6db24d3ee0023be95b8a5b12d192b333a1951972e4b260a1530568c2",
+        "mask_sha256": "67a9f16acd268b2a4360643a73a192d000f5762dcb150d54acae73a6e2918387"
+      }
+    },
+    {
+      "name": "GCTV3-1_0001 saved hashes and RGB-mask pairing",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "GCTV4-4_0001 stored wall spec equals runtime",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "GCTV4-4_0001 RGB and mask 1920x1080 binary L labels",
+      "passed": true,
+      "actual": {
+        "capture": "captures/GCTV4/GCTV4-4_0001.json",
+        "size": [
+          1920,
+          1080
+        ],
+        "walls": {
+          "revision": "roadside-walls-v2",
+          "road_width_lt_m": 6,
+          "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+          "height_m": 10,
+          "color": "#8b5a2b",
+          "thickness_m": 0,
+          "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+          "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+        },
+        "mask_mode": "L",
+        "mask_counts": [
+          [
+            978630,
+            0
+          ],
+          [
+            1094970,
+            255
+          ]
+        ],
+        "visible_road_pixels": 1094970,
+        "image_sha256": "c12983e14e8eff51b08f0adc77ed46ba5f43511e3b119874466fde7c020088d4",
+        "mask_sha256": "d029b8b65200cd0911e9ddf42b3946c27ffb2b4340d3446ca30b0c4edc0f9c87"
+      }
+    },
+    {
+      "name": "GCTV4-4_0001 saved hashes and RGB-mask pairing",
+      "passed": true,
+      "actual": null
+    }
+  ],
+  "js_errors": [],
+  "captures": [
+    {
+      "label": "GCTV3-1",
+      "result": {
+        "filename": "GCTV3-1_0001.png",
+        "relative_path": "GCTV3/GCTV3-1_0001.png",
+        "metadata_filename": "GCTV3-1_0001.json",
+        "directory": "/workspace/firelane-evidence/roadside-walls-lt6-20261108/captures",
+        "image_sha256": "a2b299ec6db24d3ee0023be95b8a5b12d192b333a1951972e4b260a1530568c2",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV3-1_0001_road_mask.png",
+          "relative_path": "GCTV3/GCTV3-1_0001_road_mask.png",
+          "sha256": "67a9f16acd268b2a4360643a73a192d000f5762dcb150d54acae73a6e2918387",
+          "transport_sha256": "26e3d4ef0eaabad1b4f7e8c3e09ff141765a7e284f28092fe7cac3653dcbdda0",
+          "paired_image_sha256": "a2b299ec6db24d3ee0023be95b8a5b12d192b333a1951972e4b260a1530568c2"
+        }
+      }
+    },
+    {
+      "label": "GCTV4-4",
+      "result": {
+        "filename": "GCTV4-4_0001.png",
+        "relative_path": "GCTV4/GCTV4-4_0001.png",
+        "metadata_filename": "GCTV4-4_0001.json",
+        "directory": "/workspace/firelane-evidence/roadside-walls-lt6-20261108/captures",
+        "image_sha256": "c12983e14e8eff51b08f0adc77ed46ba5f43511e3b119874466fde7c020088d4",
+        "width": 1920,
+        "height": 1080,
+        "road_mask": {
+          "width": 1920,
+          "height": 1080,
+          "encoding": "PNG_UINT8",
+          "label_space": "firelane.visible-road.binary.v2",
+          "labels": {
+            "nonroad": 0,
+            "road": 255
+          },
+          "visibility": "VISIBLE_ONLY",
+          "includes": [
+            "ROAD_MARKINGS",
+            "ROAD_SHADOWS"
+          ],
+          "excludes": [
+            "SIDEWALKS",
+            "VEHICLES",
+            "OBSTACLES",
+            "BUILDINGS",
+            "OCCLUDED_ROAD"
+          ],
+          "model_mapping": {
+            "dataset": "Cityscapes",
+            "road_train_id": 0,
+            "sidewalk_train_id": 1,
+            "sidewalk_included": false
+          },
+          "filename": "GCTV4-4_0001_road_mask.png",
+          "relative_path": "GCTV4/GCTV4-4_0001_road_mask.png",
+          "sha256": "d029b8b65200cd0911e9ddf42b3946c27ffb2b4340d3446ca30b0c4edc0f9c87",
+          "transport_sha256": "8000d6d75dd837e783eed05d7f2d52d0174eb14b4628c5010e0970d3174fb49c",
+          "paired_image_sha256": "c12983e14e8eff51b08f0adc77ed46ba5f43511e3b119874466fde7c020088d4"
+        }
+      }
+    }
+  ],
+  "blocked_external_requests": []
+}

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCaptureBatch } from "./capture-batch.js";
+import { REGISTERED_GCTV_ONLY } from "./camera-registration.js";
 
 const cameraId = number => `CCTV-${String(number).padStart(32, "0")}`;
 const camera = number => ({ id: `gis-cctv-site-${number}`, source_feature_index: number,
@@ -54,6 +55,120 @@ test("one request captures every direction sequentially, deduplicates CCTV IDs a
   assert.ok(!JSON.stringify(result).includes("original-secret"));
 });
 
+test("omitted and null requested roads preserve all directions and the same request identity", async () => {
+  const f = fixture(), input = request();
+  const first = await f.batch.start(input, settings());
+  const second = await f.batch.start({ ...input, road_segment_ids: null }, settings());
+  assert.equal(first.status, "completed");
+  assert.deepEqual(second.items, first.items);
+  assert.equal(f.captures.length, 3, "legacy null must not start another capture batch");
+  assert.equal(Object.hasOwn(input, "road_segment_ids"), false, "the caller request is not mutated");
+});
+
+test("four-direction camera captures and claims only requested directions 2 and 4, keeping both views of the same road", async () => {
+  const f = pipelineFixture({ count: 4 }), claims = [];
+  f.roadSites.get("gis-cctv-site-1").directions = [
+    direction(1, "road-a", "north"), direction(1, "road-b", "east"),
+    direction(1, "road-a", "south"), direction(1, "road-b", "west"),
+  ];
+  f.input.road_segment_ids = ["road-b"];
+  const running = f.batch.start(f.input, f.options, { beforeStart: snapshot => claims.push(snapshot) });
+  await tick();
+  assert.equal(claims.length, 1);
+  assert.deepEqual(claims[0].items.map(item => item.direction_number), [2, 4]);
+  assert.deepEqual(claims[0].items.map(item => item.road_segment_id), ["road-b", "road-b"]);
+  assert.deepEqual(f.captures.map(item => item.target.directionNumber), [2, 4]);
+  assert.deepEqual(f.captures.map(item => item.target.direction.id), [
+    "gis-cctv-site-1:road-b:east", "gis-cctv-site-1:road-b:west",
+  ]);
+  assert.equal(f.runs.length, 2, "unrequested directions never create photo/analysis runs");
+  for (const run of f.runs) run.completion.resolve(analyzed(run.number));
+  const result = await running;
+  assert.equal(result.status, "completed");
+  assert.deepEqual(result.items.map(item => item.direction_number), [2, 4]);
+  assert.ok(result.items.every(item => item.analysis_status === "succeeded"));
+  assert.ok(f.captures.every(item => item.target.road.analysis_width_m === null), "null GIS width remains null");
+});
+
+test("a CCTV with no requested road reports one null-direction failure without rendering, uploading or analyzing", async () => {
+  const f = fixture(), claims = [];
+  f.site.roads.push(road("road-not-viewed"));
+  const input = { ...request(), road_segment_ids: ["road-not-viewed"] };
+  const result = await f.batch.start(input, { ...settings(), analyze: true }, {
+    beforeStart: snapshot => claims.push(snapshot),
+  });
+  assert.equal(result.status, "failed");
+  assert.equal(claims.length, 1);
+  assert.equal(result.items.length, 2);
+  for (const item of result.items) {
+    assert.equal(item.direction_id, null);
+    assert.equal(item.road_segment_id, null);
+    assert.equal(item.direction_number, null);
+    assert.equal(item.analysis_status, "failed");
+    assert.equal(item.reason_code, "no_requested_road");
+    assert.match(item.reason_message, /요청한 경로 도로/);
+    assert.equal(item.photo_id, null);
+  }
+  assert.equal(new Set(result.items.map(item => item.client_run_id)).size, 2);
+  assert.equal(f.captures.length, 0);
+  assert.equal(f.registrations.length, 0);
+});
+
+test("continuation source roads cannot select a direction whose primary road was not requested", async () => {
+  const f = fixture();
+  f.roadSites.get("gis-cctv-site-1").directions[0].source_road_ids.push("road-b");
+  const result = await f.batch.start({ ...request(), camera_ids: [cameraId(1)], road_segment_ids: ["road-b"] }, settings());
+  assert.equal(result.status, "completed");
+  assert.deepEqual(f.captures.map(item => item.target.direction.id), ["gis-cctv-site-1:road-b:south"]);
+  assert.equal(result.items[0].direction_number, 2);
+});
+
+test("invalid road filters are rejected before claims or any capture work", () => {
+  for (const road_segment_ids of [[], "road-a", {}, false, [""], [" road-a"], ["road-a\n"], [1], ["road-a", "road-a"]]) {
+    const f = fixture(), claims = [];
+    assert.throws(() => f.batch.start({ ...request(), road_segment_ids }, { ...settings(), analyze: true }, {
+      beforeStart: snapshot => claims.push(snapshot),
+    }));
+    assert.equal(claims.length, 0);
+    assert.equal(f.captures.length, 0);
+    assert.equal(f.registrations.length, 0);
+    assert.deepEqual(f.batch.snapshot(), { status: "idle", busy: false, items: [] });
+  }
+});
+
+test("requested road sets are snapshotted before awaiting a frame and changed sets cannot reuse an active request", async () => {
+  const wait = deferred(), f = fixture({ capture: async () => {
+    await wait.promise; return { blob: new Blob(["image"]), filename: "capture.png" };
+  } });
+  const input = { ...request(), road_segment_ids: ["road-b"] };
+  const running = f.batch.start(input, settings());
+  input.road_segment_ids[0] = "road-a";
+  assert.throws(() => f.batch.start(input, settings()), /다른 조건/);
+  wait.resolve();
+  const result = await running;
+  assert.equal(result.status, "completed");
+  assert.deepEqual(f.captures.map(item => item.target.directionNumber), [2, 1]);
+  assert.ok(result.items.every(item => item.road_segment_id === "road-b"));
+});
+
+test("the same requested road set in a different order reuses a completed request", async () => {
+  const f = fixture(), input = { ...request(), road_segment_ids: ["road-b", "road-a"] };
+  await f.batch.start(input, settings());
+  await f.batch.start({ ...input, road_segment_ids: ["road-a", "road-b"] }, settings());
+  assert.equal(f.captures.length, 3);
+  assert.deepEqual(input.road_segment_ids, ["road-b", "road-a"]);
+});
+
+test("unknown cameras and invalid camera direction mappings remain distinct from no requested road", async () => {
+  const f = fixture();
+  f.roadSites.get("gis-cctv-site-1").directions = [direction(1, "road-a", "north"), direction(1, "road-a", "north")];
+  const input = { ...request(), camera_ids: [cameraId(1), cameraId(99)], road_segment_ids: ["road-b"] };
+  const result = await f.batch.start(input, { ...settings(), analyze: true });
+  assert.equal(result.status, "failed");
+  assert.ok(result.items.every(item => item.reason_code === "capture_mapping_unavailable"));
+  assert.equal(f.captures.length, 0);
+});
+
 test("unknown CCTV, duplicate source identity and virtual cameras fail without guessing another source", async () => {
   const f = fixture();
   f.cameraData.cameras.push({ ...camera(3), source_properties: { cctv_site_id: cameraId(1) } });
@@ -63,7 +178,7 @@ test("unknown CCTV, duplicate source identity and virtual cameras fail without g
   assert.equal(result.status, "failed");
   assert.deepEqual(result.items.map(item => item.status), ["unavailable", "unavailable", "unavailable"]);
   assert.match(result.items[0].reason, /중복/);
-  assert.match(result.items[1].reason, /등록 GCTV/);
+  assert.equal(result.items[1].reason, REGISTERED_GCTV_ONLY);
   assert.match(result.items[2].reason, /장면 자료에 없습니다/);
   assert.equal(f.captures.length, 0);
 });

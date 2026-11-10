@@ -1,0 +1,23 @@
+{
+  "browser": {
+    "passed": 13,
+    "failed": 0,
+    "browser_version": "154.0.8037.57"
+  },
+  "reported_by_root": {
+    "related_node_files_passed": 10,
+    "primary_direct_counts": {
+      "scenario_api": 27,
+      "analysis_panel": 26,
+      "analysis_api": 47,
+      "virtual_camera_registration": 12
+    },
+    "scenario_repro_before": {
+      "passed": 23,
+      "failed": 4
+    },
+    "doc_style_after": 7,
+    "other_docs_after": 26
+  },
+  "actual_team_server": "not_run"
+}

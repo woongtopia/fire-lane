@@ -1,6 +1,7 @@
 /* GIS의 CCTV 목록을 고정해 순차 촬영·등록한다. analyze 모드는 같은 대상으로 분석과 진행 보고도 잇는다. */
 import { captureCameraRegistration, isGisCctvId } from "./camera-registration.js";
 import { listAnalysisRoads } from "./analysis-input.js";
+import { readRequestedRoadIds } from "./capture-road-filter.js";
 
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 const id = value => typeof value === "string" && value.length > 0 && value.length <= 256
@@ -29,15 +30,19 @@ function fixedRequest(request) {
       || !request.camera_ids.every(isGisCctvId)) {
     fail("촬영 요청 ID·시나리오·GIS CCTV ID 목록을 확인해 주세요.");
   }
+  const requestedRoads = readRequestedRoadIds(request);
   canonical(request);
-  return freeze(clone({ ...request, camera_ids: [...new Set(request.camera_ids)] }));
+  return freeze(clone({ ...request, camera_ids: [...new Set(request.camera_ids)],
+    road_segment_ids: requestedRoads?.sort() ?? null }));
 }
 
 function planTargets(request, cameraData, roadSites, site, analyze, uuid) {
   const roads = new Map(listAnalysisRoads(site).map(road => [road.analysis_id, road]));
   const cameras = cameraData?.cameras ?? [];
+  const requestedRoadIds = readRequestedRoadIds(request);
+  const requestedRoads = requestedRoadIds === null ? null : new Set(requestedRoadIds);
   const items = [], targets = [];
-  const add = (cameraId, target, reason = null) => {
+  const add = (cameraId, target, reason = null, reasonCode = "capture_mapping_unavailable") => {
     const item = { camera_id: cameraId, site_id: target?.siteId ?? null,
       direction_id: target?.direction?.id ?? null, direction_number: target?.directionNumber ?? null,
       road_segment_id: target?.road?.analysis_id ?? null, status: reason ? "unavailable" : "pending",
@@ -47,7 +52,7 @@ function planTargets(request, cameraData, roadSites, site, analyze, uuid) {
       if (!uuidId(clientRunId) || items.some(existing => existing.client_run_id === clientRunId)) fail("방향별 실행 UUID를 만들지 못했습니다.");
       Object.assign(item, {client_run_id:clientRunId, analysis_status:reason ? "failed" : "pending",
         captured_at:null, scene_version:null, analysis_photo_id:null, job_id:null, analysis_result_id:null,
-        reason_code:reason ? "capture_mapping_unavailable" : null, reason_message:reason});
+        reason_code:reason ? reasonCode : null, reason_message:reason});
     }
     items.push(item);
     targets.push(target ? freeze(clone(target)) : null);
@@ -69,7 +74,16 @@ function planTargets(request, cameraData, roadSites, site, analyze, uuid) {
         || !direction.id.startsWith(`${camera.id}:`) || counts.get(direction.id) !== 1)) {
       add(cameraId, null, "CCTV의 촬영 방향 ID가 없거나 중복되어 있습니다."); continue;
     }
-    directions.forEach((direction, index) => {
+    // 방향의 대표 도로 ID로만 거른다. 연속 도로 근거(source_road_ids)나
+    // 걸러진 뒤의 배열 순번으로 다른 방향을 대신 촬영하지 않는다.
+    const selected = directions.map((direction, index) => ({ direction, index }))
+      .filter(({ direction }) => requestedRoads === null
+        || requestedRoads.has(typeof direction?.id === "string" ? direction.id.split(":")[1] : ""));
+    if (!selected.length) {
+      add(cameraId, null, "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.", "no_requested_road");
+      continue;
+    }
+    selected.forEach(({ direction, index }) => {
       const roadId = typeof direction?.id === "string" ? direction.id.split(":")[1] : "";
       const road = roads.get(roadId);
       const target = { cameraId, siteId: camera.id, camera, direction: direction ?? null, directionNumber: index + 1, road: road ?? null };

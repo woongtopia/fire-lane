@@ -26,17 +26,21 @@ export function prepareApiCapture({ blob, metadata }, uuid = () => crypto.random
   const camera = metadata?.camera, at = metadata?.captured_at;
   const registrationError = getCaptureRegistrationError(camera);
   if (registrationError) throw new Error(registrationError);
+  const installed = camera.position_status === 'USER_PLACED_VIRTUAL'
+    || camera.installation?.kind === 'USER_PLACED_VIRTUAL';
   if (!(blob instanceof Blob) || blob.type !== 'image/png' || !blob.size
       || !Number.isSafeInteger(camera?.gctv_number) || camera.gctv_number < 1
-      || !Number.isSafeInteger(camera?.direction_number) || camera.direction_number < 1
+      || (installed ? !Number.isSafeInteger(camera.display_number) || camera.display_number < 1
+        || camera.display_number !== camera.server_registration.display_number
+        : !Number.isSafeInteger(camera?.direction_number) || camera.direction_number < 1)
       || typeof at !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(at)
       || !Number.isFinite(Date.parse(at))) {
-    throw new Error('등록 GCTV의 촬영 PNG·방향·촬영 시각을 확인해 주세요.');
+    throw new Error('등록 CCTV의 촬영 PNG·번호·방향·촬영 시각을 확인해 주세요.');
   }
   const suffix = uuid();
   if (typeof suffix !== 'string' || !/^[a-f0-9-]{36}$/i.test(suffix)) {
     throw new Error('촬영 식별자를 만들지 못했습니다. 다시 촬영해 주세요.');
   }
   return { blob, metadata: structuredClone(metadata),
-    filename: `GCTV${camera.gctv_number}-${camera.direction_number}_${at.replace(/[^0-9]/g, '')}_${suffix}.png` };
+    filename: `${installed ? `VCCTV${camera.display_number}` : `GCTV${camera.gctv_number}-${camera.direction_number}`}_${at.replace(/[^0-9]/g, '')}_${suffix}.png` };
 }

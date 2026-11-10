@@ -19,7 +19,7 @@ const settings=()=>({apiBase:'https://firelane.example',token:'private-test-toke
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
-function fixture({server=request(),onList,onGet,onUpdate,onCapture,runSteps,failAnalysis=false,unavailable=false}={}) {
+function fixture({server=request(),onList,onGet,onUpdate,onCapture,runSteps,plannedItems,failAnalysis=false,unavailable=false}={}) {
   const calls=[],changes=[],timers=new Map();let timerId=0,keyId=100,gets=0,stopCount=0,disposed=0,started=0;
   let context={scenarioId:'scenario-1',ready:true},state=null,halted=false;
   const client={
@@ -37,7 +37,8 @@ function fixture({server=request(),onList,onGet,onUpdate,onCapture,runSteps,fail
   const executor={
     async start(round,config,hooks){
       started++;calls.push({method:'execute',config:structuredClone(config)});halted=false;
-      state={capture_request_id:round.capture_request_id,context_id:round.context_id,scenario_id:round.scenario_id,status:'running',items:[item(1),item(2)]};
+      state={capture_request_id:round.capture_request_id,context_id:round.context_id,scenario_id:round.scenario_id,status:'running',
+        items:structuredClone(plannedItems ?? [item(1),item(2)])};
       if(unavailable)state.items[1]={...state.items[1],analysis_status:'failed',status:'unavailable',reason_code:'CAMERA_UNAVAILABLE',reason_message:'촬영 불가'};
       try {
         await hooks.beforeStart(structuredClone(state));
@@ -97,6 +98,80 @@ test('도착지 숫자가 바뀐 수령 응답은 키 순서 변경과 달리 �
   await f.worker.start(settings());
   assert.equal(f.worker.snapshot().status,'error');assert.equal(f.calls.some(call=>call.method==='capture'),false);
   f.worker.dispose();
+});
+
+test('요청 도로의 순서만 바뀐 응답은 같은 촬영 대상으로 받아들인다',async()=>{
+  const source={...request(),road_segment_ids:['road-2','road-1']};
+  const f=fixture({server:source,onUpdate:server=>{server.road_segment_ids=[...server.road_segment_ids].reverse();}});
+  await f.worker.start(settings());
+  assert.equal(f.server().status,'completed');assert.equal(f.calls.filter(call=>call.method==='capture').length,2);
+  f.worker.dispose();
+});
+
+test('기존 회차의 요청 도로 생략과 null 표기는 같은 전체 방향 요청이다',async()=>{
+  for(const initial of [request(),{...request(),road_segment_ids:null}]) {
+    const f=fixture({server:initial,onUpdate:server=>{
+      if(Object.hasOwn(server,'road_segment_ids'))delete server.road_segment_ids;
+      else server.road_segment_ids=null;
+    }});
+    await f.worker.start(settings());
+    assert.equal(f.server().status,'completed');assert.equal(f.calls.filter(call=>call.method==='capture').length,2);
+    f.worker.dispose();
+  }
+});
+
+test('수령 응답에서 요청 도로가 바뀌면 첫 촬영과 추가 보고를 하지 않는다',async()=>{
+  for(const roadIds of [null,[],['road-1'],['road-1','road-2','road-3']]) {
+    const f=fixture({server:{...request(),road_segment_ids:['road-1','road-2']},
+      onUpdate:server=>{server.road_segment_ids=roadIds;}});
+    await f.worker.start(settings());
+    assert.equal(f.worker.snapshot().status,'error');
+    assert.equal(f.calls.some(call=>['capture','photo','analysis'].includes(call.method)),false);
+    assert.equal(f.calls.filter(call=>call.method==='update').length,1);
+    f.worker.dispose();
+  }
+});
+
+test('수령 이후 촬영 직전 요청 도로가 바뀌면 이미지를 만들지 않고 중지한다',async()=>{
+  const f=fixture({server:{...request(),road_segment_ids:['road-1','road-2']},
+    onGet:server=>{server.road_segment_ids=['road-2'];}});
+  await f.worker.start(settings());
+  assert.equal(f.worker.snapshot().status,'error');
+  assert.equal(f.calls.some(call=>['capture','photo','analysis'].includes(call.method)),false);
+  assert.equal(f.calls.filter(call=>call.method==='update').length,1);
+  f.worker.dispose();
+});
+
+test('방향 사이에 요청 도로가 바뀌면 다음 촬영과 변경된 회차의 덮어쓰기를 막는다',async()=>{
+  let changed=false;
+  const f=fixture({server:{...request(),road_segment_ids:['road-1','road-2']},
+    onGet:server=>{
+      if(server.items[0]?.analysis_status==='succeeded'){server.road_segment_ids=['road-1'];changed=true;}
+    },onUpdate:()=>{assert.equal(changed,false,'변경된 요청에 진행 보고를 덮어쓰지 않는다');}});
+  await f.worker.start(settings());
+  assert.equal(changed,true);assert.equal(f.worker.snapshot().status,'error');
+  assert.equal(f.calls.filter(call=>call.method==='capture').length,1);
+  assert.equal(f.calls.filter(call=>call.method==='photo').length,1);
+  assert.equal(f.calls.filter(call=>call.method==='analysis').length,1);
+  f.worker.dispose();
+});
+
+test('요청하지 않은 도로를 계획한 실행기는 수령 PUT과 촬영 전에 거부한다',async()=>{
+  const f=fixture({server:{...request(),road_segment_ids:['road-1']}});
+  await f.worker.start(settings());
+  assert.equal(f.worker.snapshot().status,'error');
+  assert.equal(f.calls.some(call=>['update','capture','photo','analysis'].includes(call.method)),false);
+  f.worker.dispose();
+});
+
+test('요청 도로를 찍을 방향이 없는 CCTV의 null 실패 항목은 그대로 보고한다',async()=>{
+  const missing={...item(1),direction_id:null,road_segment_id:null,analysis_status:'failed',status:'unavailable',
+    reason_code:'no_requested_road',reason_message:'요청한 도로를 촬영하는 방향이 없습니다.'};
+  const f=fixture({server:{...request(),road_segment_ids:['road-3']},plannedItems:[missing]});
+  await f.worker.start(settings());
+  assert.equal(f.server().status,'failed');assert.equal(f.server().items[0].reason_code,'no_requested_road');
+  assert.equal(f.calls.some(call=>['capture','photo','analysis'].includes(call.method)),false);
+  assert.equal(f.worker.snapshot().status,'waiting');f.worker.dispose();
 });
 
 test('분석 실패가 섞이면 partial이며 등록만 된 사진을 completed로 보고하지 않는다',async()=>{

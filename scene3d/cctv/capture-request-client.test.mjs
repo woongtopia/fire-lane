@@ -127,6 +127,43 @@ test('서버 응답의 다른 탭·누락 필드·완료 위장·반복 방향�
   }
 });
 
+test('요청 도로 목록은 생략·null인 기존 회차와 유효한 목록을 구분해 보존한다',()=>{
+  const legacy=round();
+  assert.equal(Object.hasOwn(validateCaptureRequest(legacy),'road_segment_ids'),false);
+  assert.equal(validateCaptureRequest({...legacy,road_segment_ids:null}).road_segment_ids,null);
+  const source={...legacy,road_segment_ids:['road-2','road-1']};
+  const validated=validateCaptureRequest(source);
+  assert.deepEqual(validated.road_segment_ids,['road-2','road-1']);
+  validated.road_segment_ids.push('road-3');
+  assert.deepEqual(source.road_segment_ids,['road-2','road-1']);
+});
+
+test('잘못된 요청 도로 목록을 전체 촬영으로 바꾸지 않고 API 응답 오류로 거부한다',async()=>{
+  for(const roadIds of [[],['road-1','road-1'],[''],[' '],[' road-1'],['road-1\n'],[null],[42],'road-1',{},
+    ['r'.repeat(201)],Array.from({length:501},(_,i)=>`road-${i}`)]) {
+    const client=createCaptureRequestClient({...options(),fetcher:async()=>response({...round(),road_segment_ids:roadIds})});
+    await assert.rejects(client.get(ID),{code:'invalid_response'});
+    client.dispose();
+  }
+});
+
+test('회차의 비어 있지 않은 항목 도로는 요청 목록에 포함돼야 한다',async()=>{
+  const outside={...round(),status:'running',road_segment_ids:['road-2'],items:[item()]};
+  assert.throws(()=>validateCaptureRequest(outside),{code:'invalid_response'});
+  assert.equal(validateCaptureRequest({...outside,road_segment_ids:['road-1']}).items[0].road_segment_id,'road-1');
+  const missing={...item(),direction_id:null,road_segment_id:null,analysis_status:'failed',
+    reason_code:'no_requested_road',reason_message:'요청한 도로를 촬영하는 방향이 없습니다.'};
+  const failed=validateCaptureRequest({...outside,status:'failed',items:[missing]});
+  assert.equal(failed.items[0].reason_code,'no_requested_road');
+  for(const method of ['list','update']) {
+    const client=createCaptureRequestClient({...options(),fetcher:async()=>response(method==='list'
+      ?{items:[{...round(),road_segment_ids:[]}],next_cursor:null}:{...outside,version:2})});
+    const call=method==='list'?client.list({executorTabId:'tab-demo-1'}):client.update(ID,
+      {expected_version:1,executor_tab_id:'tab-demo-1',status:'running',items:[item()]},{idempotencyKey:UUID});
+    await assert.rejects(call,{code:'invalid_response'});client.dispose();
+  }
+});
+
 test('등록 사진만 있는 항목은 분석 완료로 보고할 수 없고 실패에는 사유가 필요하다',()=>{
   assert.throws(()=>captureReportItems([{...item(),analysis_status:'succeeded',photo_id:'photo-1'}]));
   assert.throws(()=>captureReportItems([{...item(),analysis_status:'failed'}]));

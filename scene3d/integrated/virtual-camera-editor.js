@@ -129,7 +129,7 @@ export function bindVirtualCameraEditor({ THREE, view, display, state, root, key
     status.textContent = idleMessage; status.dataset.state = 'trial';
     showHandle(null); renderUi(); view.render();
   }
-  const replaceRecord = record => onChange(state.list().map(item => item.id === record.id ? record : item));
+  const replaceRecord = record => onChange(state.list().map(item => item.id === selected ? record : item));
   function preview(record) {
     const { camera, roadSite } = virtualCameraView(record);
     display.updateVirtualCamera(camera, roadSite);

@@ -153,9 +153,19 @@ test('삼각형 우클릭은 같은 X 좌표의 뒤쪽 180°까지 미리보기�
   f.pointer('pointermove', 0, 10, { button: 2 });
   assert.equal(f.draw(record.id).heading_deg, 180); assert.deepEqual(f.snapshot(), before);
   f.pointer('pointerup', 0, 10, { button: 2 });
-  assert.equal(f.state.get(record.id).heading_deg, 180); assert.equal(f.editor.isBusy(), false);
+  const rotated = f.state.list()[0];
+  assert.notEqual(rotated.id, record.id);
+  assert.equal(rotated.heading_deg, 180); assert.equal(f.editor.isBusy(), false);
+  assert.equal(f.state.get(record.id), null);
+  assert.equal(f.drawn.has(record.id), false);
+  assert.equal(f.draw(rotated.id).heading_deg, 180);
+  assert.equal(f.editor.selectedId(), rotated.id);
+  assert.equal(f.nodes.get('list').value, rotated.id);
+  assert.equal(rotated.number, record.number); assert.equal(rotated.display_number, record.display_number);
   assert.equal(f.captures.size, 0);
   f.nodes.get('undo').emit('click'); assert.deepEqual(f.snapshot(), before);
+  assert.equal(f.editor.selectedId(), record.id);
+  assert.equal(f.drawn.has(rotated.id), false);
   assert.equal(f.draw(record.id).heading_deg, 0);
 });
 
@@ -189,8 +199,17 @@ test('CCTV 이동은 도로에서만 확정하며 마지막 포인터가 도로 
   f.pointer('pointerup', 40, 0); assert.deepEqual(f.snapshot(), before);
   assert.deepEqual(clone(f.draw(record.id).position), [0, 0]);
   f.pointer('pointerdown'); f.pointer('pointermove', 6, 0); f.pointer('pointerup', 6, 0);
-  assert.deepEqual(f.state.get(record.id).position, [6, 0]);
+  const moved = f.state.list()[0];
+  assert.notEqual(moved.id, record.id);
+  assert.deepEqual(moved.position, [6, 0]);
+  assert.deepEqual(clone(f.draw(moved.id).position), [6, 0]);
+  assert.equal(f.drawn.has(record.id), false);
+  assert.equal(f.editor.selectedId(), moved.id);
+  assert.equal(f.nodes.get('list').value, moved.id);
+  assert.equal(moved.number, record.number); assert.equal(moved.display_number, record.display_number);
   f.nodes.get('undo').emit('click'); assert.deepEqual(f.snapshot(), before);
+  assert.equal(f.editor.selectedId(), record.id);
+  assert.equal(f.drawn.has(moved.id), false);
 });
 
 test('삭제·Undo는 설치 ID와 방향을 복원하고 번호를 재사용하지 않는다', () => {

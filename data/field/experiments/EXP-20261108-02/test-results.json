@@ -1,0 +1,46 @@
+{
+  "kind": "SCENE3D_VIRTUAL_CAMERA_REGRESSION",
+  "date": "2026-11-08",
+  "base_commit": "4edea6dc0bed5861cebe0919e4351b3ca1dda896",
+  "scope": "part/3d working changes; actual GIS/DB/AI and deployment not tested",
+  "checks": [
+    {
+      "command": "node --test scene3d/cctv/*test.mjs scene3d/integrated/*test.mjs",
+      "result": "58 files; initial 56 passed, 2 fixture failures fixed; both rerun and passed",
+      "failures": "Old message assertion and VM fixture missing new registration guard; no skipped feature checks"
+    },
+    {
+      "command": "node --test scene3d/cctv/{analysis-api,capture-batch,capture-mode}.test.mjs scene3d/integrated/{analysis-panel,cctv-capture,scenario-session}.test.mjs",
+      "result": "6/6 files passed after fixture fixes"
+    },
+    {
+      "command": "node --test scene3d/integrated/{scenario-api,scenario-library,scenario-session,virtual-camera-integration,virtual-camera-session}.test.mjs",
+      "result": "5/5 files passed after shared semantic comparison and fault Undo fixes"
+    },
+    {
+      "command": ".venv/bin/python -m pytest -q -x tests/test_scene3d_capture.py tests/test_scene3d_capture_http.py tests/test_compare_scene3d_captures.py tests/test_api_scenarios.py",
+      "result": "484 passed; loopback network enabled",
+      "environment_note": "First run without network permission produced HTTP fixture errors and was stopped; rerun with loopback access passed"
+    },
+    {
+      "command": ".venv/bin/python -m pytest -q tests/test_docref.py tests/test_doc_style.py tests/test_docnum_check.py",
+      "result": "12 passed"
+    },
+    {
+      "command": ".venv/bin/python tools/docnum_check.py",
+      "result": "passed; segments1290 clear459 needs_cv235 blocked129 unknown467"
+    },
+    {
+      "command": ".venv/bin/python tools/doc_fsck.py",
+      "result": "failed with 2 existing issues in unchanged files",
+      "details": [
+        "proposal.docx cover 2026.10.08 versus last commit 2026-10-11",
+        "web/README.md direct firelane.publish_web --apartments-only command"
+      ]
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    }
+  ]
+}
