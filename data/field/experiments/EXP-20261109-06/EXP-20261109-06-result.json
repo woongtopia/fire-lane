@@ -1,0 +1,124 @@
+{
+  "experiment_id": "EXP-20261109-06",
+  "date": "2026-11-09",
+  "owner": "재웅(diyon13)·Claude",
+  "kind": "진단",
+  "usage": "해당없음(운영)",
+  "kpi": "없음",
+  "verdict": "통과(수동 반영)",
+  "verdict_reason": "사전 기대 5개(백업 격리 복원 불일치 0, 기존 행 지문 보존, 권한 검사 failed=0, health 통과, state 기록) 모두 달성. 1단계는 파일 권한 때문에 1회 재시도.",
+  "failure_cause": {
+    "reason": "schema_changed_manual_backup_migration_required",
+    "actions_runs": ["42572551352", "42577084632", "42578831341"],
+    "new_migrations_since_last_success": ["91d4e68c0a2f", "fa99c51b9ed0", "d2e3f4a5b6c7", "8f31c74b6ea2"]
+  },
+  "target": {
+    "commit": "4a7f25400655c2d0592026565e52532f07508d38",
+    "previous_commit": "51c0a7aecd2c1b2fb513709f4ed37923ea7cf350",
+    "db_revision_before": "c361d57d1805",
+    "db_revision_after": "8f31c74b6ea2"
+  },
+  "tools": {
+    "backup_helper_sha256_prefix": "57a0f623",
+    "deploy_helper_sha256_prefix": "ee978197",
+    "manual_scripts": ["prepare_release.py", "upgrade_release.py"],
+    "server_stage": "/var/tmp/firelane-dev-deploy.20261109",
+    "model_dir": "/opt/firelane/shared/model-b2"
+  },
+  "steps": [
+    {
+      "name": "prepare_attempt_1",
+      "outcome": "failed",
+      "reason": "command_failed",
+      "detail": "준비 스크립트 umask 077로 릴리스 폴더 700·파일 0600 → Docker 빌드의 비관리자 단계(node import ./tools/estimate_photo_width.mjs)에서 EACCES",
+      "existing_service_preserved": true,
+      "package_verified": true
+    },
+    {
+      "name": "prepare_attempt_2",
+      "outcome": "prepared",
+      "detail": "릴리스 폴더·파일 권한을 기존 릴리스와 같은 755/644로 맞춘 뒤 재실행. 공유 .env(600)·.secrets(750/640)는 변경 없음",
+      "image": "firelane-api-ai:4a7f25400655c2d0592026565e52532f07508d38",
+      "image_changed": true,
+      "release_reused": true,
+      "existing_service_preserved": true
+    },
+    {
+      "name": "upgrade",
+      "outcome": "verified",
+      "model_readiness_probe": {
+        "ready": true,
+        "reason": "ready",
+        "model_id": "nvidia/segformer-b2-finetuned-cityscapes-1024-1024",
+        "weights_sha256_prefix": "9da37afa"
+      },
+      "backup_before": {
+        "name": "firelane-db-backup-20261109T073915Z-c09dd3",
+        "bytes": 1701923,
+        "tables": 37,
+        "rows": 13986,
+        "source_stable": true,
+        "isolated_restore": {"verified": true, "mismatches": 0, "raw_mismatches": 8, "normalized_checks": 4, "note": "CHECK 괄호 정규화 차이(11/3·11/5와 동일)"}
+      },
+      "alembic_upgrade": {"from": "c361d57d1805", "to": "8f31c74b6ea2"},
+      "existing_rows_fingerprint": {"tables": 36, "rows": 13985, "basis": "원래 열 기준", "match": true},
+      "schema_additions": {
+        "new_tables": 10,
+        "new_table_names_per_schema": ["incident", "incident_judgment", "manual_judgment", "virtual_camera", "scenario_deletion"],
+        "schemas": ["real", "simulation"],
+        "new_columns": 2
+      },
+      "permission_check": {"summary": "SUMMARY passed=1096 failed=0", "passed": 1096, "failed": 0},
+      "backup_after": {
+        "name": "firelane-db-backup-20261109T073922Z-8698eb",
+        "bytes": 1736955,
+        "tables": 47,
+        "rows": 13986,
+        "source_stable": true,
+        "isolated_restore": {"verified": true, "mismatches": 0, "raw_mismatches": 12, "normalized_checks": 6}
+      },
+      "service": "API/edge 교체 뒤 health 통과",
+      "running_image": "firelane-api-ai:4a7f25400655c2d0592026565e52532f07508d38",
+      "actual_image_and_mounts_verified": true,
+      "state": {"commit": "4a7f2540", "previous": "51c0a7ae"},
+      "preserved": {
+        "database_container_and_volumes": true,
+        "certificate_volumes": true,
+        "settings": true
+      },
+      "database_downgrade_attempted": false,
+      "storage_object_inventory_verified": false
+    },
+    {
+      "name": "cleanup",
+      "s3_temp_objects_deleted": 4
+    }
+  ],
+  "expected_vs_observed": [
+    {"expected": "변경 전 백업 격리 복원 불일치 0", "observed": "firelane-db-backup-20261109T073915Z-c09dd3 mismatches=0", "met": true},
+    {"expected": "마이그레이션 후 기존 표 행 지문 보존", "observed": "36표 13985행 원래 열 기준 match=true", "met": true},
+    {"expected": "권한 검사 failed=0", "observed": "SUMMARY passed=1096 failed=0", "met": true},
+    {"expected": "API·edge 교체 후 health 통과", "observed": "통과, 실행 이미지 firelane-api-ai:4a7f2540…", "met": true},
+    {"expected": "state가 4a7f2540으로 기록", "observed": "commit=4a7f2540 previous=51c0a7ae", "met": true}
+  ],
+  "deviations_from_plan": [
+    "1단계 첫 시도가 파일 권한(umask 077 → 0600)으로 Docker 빌드 EACCES 실패. 권한 755/644로 맞춘 뒤 재시도해 성공"
+  ],
+  "pending": [
+    "Actions 수동 재실행 42580824677 성공(서버 already_current, 2026-11-09 07:40 UTC)"
+  ],
+  "limitations": [
+    "S3 객체 목록 지문 미대조(storage_object_inventory_verified=false)",
+    "DB downgrade 미시도(미지원)",
+    "KPI 표본 아님(운영 작업)"
+  ],
+  "raw_data_location": {
+    "server_only": {
+      "dir": "/opt/firelane/backups/live-upgrade-20261109",
+      "files": ["upgrade-result.json", "before-restore.json", "after-restore.json", "migration-differences.json", "privileges.log", "firelane-db-backup-20261109T073915Z-c09dd3", "firelane-db-backup-20261109T073922Z-8698eb"],
+      "scripts": "/var/tmp/firelane-dev-deploy.20261109/{prepare_release.py,upgrade_release.py}"
+    },
+    "in_repo": ["inputs.md", "EXP-20261109-06-result.json", "EXP-20261109-06-prepare_release.py", "EXP-20261109-06-upgrade_release.py", "EXP-20261109-06-upgrade-run.out"],
+    "note": "큰 원자료는 서버에만 둔다. 토큰·자격증명·서명 URL 미포함."
+  }
+}

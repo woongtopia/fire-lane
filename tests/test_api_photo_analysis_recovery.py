@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import hashlib
+import logging
+import threading
 from types import SimpleNamespace
 
 import pytest
 from psycopg import sql
 
+from firelane_api import audit
 from firelane_api.photo_analysis_service import (
     PhotoAnalysisService,
     _Claim,
@@ -43,8 +46,9 @@ class Cursor:
 
 
 class Transaction:
-    def __init__(self, job):
+    def __init__(self, job, *, others_pending=0):
         self.job = job
+        self.others_pending = others_pending
         self.calls = []
         self.context = CONTEXT
 
@@ -68,6 +72,8 @@ class Transaction:
             return Cursor(None)
         if "SELECT pp.object_key, pp.object_version_id" in rendered:
             return Cursor(None)
+        if 'SELECT count(*) FROM "simulation"."analysis_job"' in rendered:
+            return Cursor((self.others_pending,))  # 묶음 분석(#418): 함께 묶일 다른 대기·실행 작업 수
         if rendered.startswith('UPDATE "simulation"."analysis_job"'):
             return Cursor(rowcount=1)
         raise AssertionError(f"unexpected query: {rendered}")
@@ -102,6 +108,17 @@ def test_claim_only_queues_or_reclaims_expired_work(monkeypatch, status, attempt
         assert "lease_until=clock_timestamp()" in updates[0][0]
 
 
+@pytest.mark.parametrize("others", [0, 3])
+def test_claim_counts_the_other_waiting_jobs_so_a_lone_photo_skips_the_batch_wait(monkeypatch, others):
+    """묶음 분석(#418): 다른 대기·실행 작업이 없으면 모음통에서 기다리지 않도록 그 수를 함께 집는다."""
+    tx = Transaction(("photo-1", "road-1", "queued", 1, True, "cfg-segformer-b2-corridor-v1"),
+                     others_pending=others)
+    claim = service(monkeypatch, tx)._claim(CONTEXT, "job-1")
+    assert claim is not None and claim.others_pending == others
+    counts = [params for query, params in tx.calls if "SELECT count(*)" in query]
+    assert counts == [("job-1",)], "자기 작업은 세지 않는다"
+
+
 def test_expired_third_attempt_marks_job_failed_without_fourth_run(monkeypatch):
     tx = Transaction(("photo-1", "road-1", "running", 3, True, "cfg-segformer-b2-corridor-v1"))
     assert service(monkeypatch, tx)._claim(CONTEXT, "job-1") is None
@@ -127,6 +144,61 @@ def test_heartbeat_is_guarded_by_current_attempt_worker_and_token(monkeypatch):
     [(_query, params)] = tx.calls
     assert params[1:] == ("job-1", 2, "worker-2", claim.token_hash)
     assert "secret-token" not in repr(tx.calls)
+
+
+def test_heartbeat_failure_keeps_job_id_outside_request_context(monkeypatch, caplog):
+    analysis = PhotoAnalysisService(lambda: None, SimpleNamespace())
+    job_id = "job-" + "a" * 32
+    claim = _Claim(PHOTO, 6.2, 2, "worker-2", "secret-token")
+
+    def unavailable(*_args):
+        raise OSError("secret-database-address")
+
+    monkeypatch.setattr(analysis, "_renew", unavailable)
+    caplog.set_level(logging.INFO, logger=audit.AUDIT_LOGGER)
+    request_context = audit.CURRENT_REQUEST_ID.set("req-original-http-request")
+    try:
+        worker = threading.Thread(target=analysis._keep_lease,
+                                  args=(CONTEXT, job_id, claim, SimpleNamespace(wait=lambda _: False)))
+        worker.start()
+        worker.join(timeout=2)
+        assert not worker.is_alive()
+    finally:
+        audit.CURRENT_REQUEST_ID.reset(request_context)
+    [event] = [record.getMessage() for record in caplog.records if record.name == audit.AUDIT_LOGGER]
+    assert f"job_id={job_id}" in event
+    assert "reason=heartbeat_unavailable" in event
+    assert "request_id=" not in event
+    assert "secret-" not in event
+
+
+def test_result_storage_failures_distinguish_jobs_and_http_retries(monkeypatch, caplog):
+    analysis = PhotoAnalysisService(lambda: None, SimpleNamespace())
+    claim = _Claim(PHOTO, 6.2, 1, "worker-1", "secret-token",
+                   reused=("analysis-previous", 3.1))
+    monkeypatch.setattr(analysis, "_claim", lambda *_args: claim)
+
+    def unavailable(*_args, **_kwargs):
+        raise OSError("secret-database-address")
+
+    monkeypatch.setattr(analysis, "_finish", unavailable)
+    caplog.set_level(logging.INFO, logger=audit.AUDIT_LOGGER)
+    attempts = [("job-" + "a" * 32, "req-post"),
+                ("job-" + "b" * 32, "req-another-job"),
+                ("job-" + "a" * 32, "req-get-retry")]
+    for job_id, request_id in attempts:
+        request_context = audit.CURRENT_REQUEST_ID.set(request_id)
+        try:
+            analysis.run_job(CONTEXT, job_id)
+        finally:
+            audit.CURRENT_REQUEST_ID.reset(request_context)
+    events = [record.getMessage() for record in caplog.records if record.name == audit.AUDIT_LOGGER]
+    assert len(events) == len(attempts)
+    for event, (job_id, request_id) in zip(events, attempts, strict=True):
+        assert f"job_id={job_id}" in event
+        assert f"request_id={request_id}" in event
+        assert "outcome=failed reason=persistence_unavailable" in event
+        assert "secret-" not in event
 
 
 @pytest.mark.parametrize("job", [

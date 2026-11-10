@@ -470,6 +470,20 @@ def test_audit_line_keeps_only_known_keys_in_ascii():
     line.encode("cp949")  # cp949 콘솔에서도 출력할 수 있다
 
 
+def test_analysis_job_audit_allows_job_id_but_not_credentials_or_photo_paths():
+    job_id = "job-" + "a" * 32
+    line = audit.format_event("analysis_job", {
+        "job_id": job_id, "reason": "실패\n다음 줄", "outcome": "failed",
+        "token": "secret-token", "claim_token_hash": "secret-hash",
+        "photo_path": "secret-photo-path", "presigned_url": "secret-signed-url",
+    })
+    assert f"job_id={job_id}" in line
+    assert "secret-" not in line
+    assert line.endswith("dropped=4")
+    assert line.isascii() and "\n" not in line
+    line.encode("cp949")
+
+
 @router.get("/_test/audit-context")
 def audit_context() -> dict:
     audit.emit("feature_saved", outcome="completed")

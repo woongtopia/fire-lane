@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1740" viewBox="0 0 1800 1740" font-family="Malgun Gothic, Noto Sans CJK KR, sans-serif">
 <title>FireLane 목표 시스템 아키텍처와 현재 구현 상태</title>
-<desc>2026-10-08. 목표 서비스 데이터 흐름, Docker Compose와 Terraform의 역할, 독립된 가상·현실 폭 KPI 및 현재 구현 상태. 배포 완료 그림이 아니다.</desc>
+<desc>2026-10-08 목표 설계. 2026-11-10 DaCUP 선택 제외만 갱신. Docker Compose와 Terraform의 역할, 독립된 가상·현실 폭 KPI 및 현재 구현 상태. 배포 완료 그림이 아니다.</desc>
 <defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto-start-reverse"><path d="M0,0 L9,4.5 L0,9" fill="#007f82"/></marker></defs>
 <rect width="1800" height="1740" fill="#f4f7fb"/>
 <text x="42" y="58" font-size="42" fill="#18374a" font-weight="700">FireLane 시스템 아키텍처</text>
@@ -65,7 +65,7 @@
 <text x="1392" y="674" font-size="21" fill="#526879">시간·메모리·비용 측정 후 결정</text>
 <text x="1392" y="708" font-size="21" fill="#526879">팀 PC는 먼저 HTTPS로 접속</text>
 <text x="1392" y="742" font-size="21" fill="#526879">정답 폭은 AI 입력에서 분리</text>
-<text x="1392" y="776" font-size="21" fill="#526879">DaCUP·모델 변경은 미확정</text>
+<text x="1392" y="776" font-size="21" fill="#526879">DaCUP 선택 제외 · 11/10 결정</text>
 <polyline points="490,310 378,310" fill="none" stroke="#007f82" stroke-width="3" marker-end="url(#arrow)"/>
 <text x="405" y="296" font-size="19" fill="#007f82">웹</text>
 <polyline points="378,385 433,385 433,479 490,479" fill="none" stroke="#007f82" stroke-width="3" marker-end="url(#arrow)" marker-start="url(#arrow)"/>

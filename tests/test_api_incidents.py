@@ -143,6 +143,103 @@ def test_concurrent_decisions_cannot_silently_replace_a_newer_one(shared):
     assert client.get(INCIDENT, headers=headers("viewer")).json()["judgments"] == [winner]
 
 
+@pytest.mark.parametrize("first", ["analysis", "judgment"])
+def test_analysis_admission_and_incident_judgment_share_photo_then_road_lock_order(
+        pg, monkeypatch, first):  # noqa: F811
+    """같은 사진의 분석 접수와 판단 저장은 어느 쪽이 사진을 먼저 잠가도 둘 다 끝난다."""
+    from firelane_api import incident_judgments, photo_analysis_service
+    from firelane_api.photo_analysis_service import PhotoAnalysisService
+    from tests import test_api_capture_requests as capture
+    from tests.test_api_scenarios import upload
+
+    with capture.api(pg, public_demo=True) as client:
+        scenario = upload(client, headers=capture.headers(), key="lock-order-scenario").json()["scenario_id"]
+        incident_id = str(uuid4())
+        path = "/api/v1/incidents/" + incident_id
+        scope = capture.create_body(incident_id=incident_id, scenario_id=scenario)
+        definition = {**DEFINITION, "scenario_id": scenario, "vehicle_profile_id": scope["vehicle_profile_id"],
+                      "destination": [scope["destination"]["lon"], scope["destination"]["lat"]]}
+        client.put(path, json=definition, headers=capture.headers(key="lock-order-incident")).raise_for_status()
+        request_id = capture.create(client, **scope).json()["capture_request_id"]
+        direction = capture.item(client_run_id=str(uuid4()))
+        capture.put(client, request_id, capture.report(1, [direction])).raise_for_status()
+        photo = capture.register_photo(client, scenario_id=scenario, captured_at=datetime.now(UTC).isoformat())
+        completed = capture.analyze(client, photo["photo_id"], direction["client_run_id"])
+        result = completed["result"]
+        analysed = {**capture.analysed(photo, completed), "client_run_id": direction["client_run_id"]}
+        capture.put(client, request_id, capture.report(2, [analysed], "completed")).raise_for_status()
+        body = {"road_segment_id": capture.ROAD_ID, "vehicle_profile_id": scope["vehicle_profile_id"],
+                "photo_id": photo["photo_id"], "photo_version": photo["version"],
+                "expected_status_version": result["road_status_version"],
+                "based_on_analysis_result_id": result["analysis_result_id"],
+                "expected_judgment_id": None, "expected_version": 0, "decision": "passable",
+                "reason": "합성 사진 확인", "observation_scope": "북향", "observed_at": None,
+                "direction_id": direction["direction_id"], "capture_request_id": request_id}
+        service = client.app.state.photo_analysis_service
+        monkeypatch.setattr(service, "run_job", lambda *_args, **_kwargs: None)
+
+        analysis_ready, judgment_ready = threading.Event(), threading.Event()
+        if first == "analysis":
+            original_retire = PhotoAnalysisService._retire_jobs
+            original_photo = incident_judgments.get_photo
+
+            def analysis_holds_photo(tx, *, job_id=None):
+                if job_id is None:
+                    analysis_ready.set()
+                    assert judgment_ready.wait(10)
+                return original_retire(tx, job_id=job_id)
+
+            def judgment_before_photo(*args, **kwargs):
+                if kwargs.get("lock"):
+                    judgment_ready.set()
+                    assert analysis_ready.wait(10)
+                return original_photo(*args, **kwargs)
+
+            monkeypatch.setattr(PhotoAnalysisService, "_retire_jobs", staticmethod(analysis_holds_photo))
+            monkeypatch.setattr(incident_judgments, "get_photo", judgment_before_photo)
+        else:
+            original_photo = incident_judgments.get_photo
+            original_scenario_lock = photo_analysis_service.lock_for_scenario_write
+
+            def judgment_holds_photo(*args, **kwargs):
+                row = original_photo(*args, **kwargs)
+                if kwargs.get("lock"):
+                    judgment_ready.set()
+                    assert analysis_ready.wait(10)
+                return row
+
+            def analysis_before_photo(tx, scenario_id):
+                result = original_scenario_lock(tx, scenario_id)
+                analysis_ready.set()
+                assert judgment_ready.wait(10)
+                return result
+
+            monkeypatch.setattr(incident_judgments, "get_photo", judgment_holds_photo)
+            monkeypatch.setattr(photo_analysis_service, "lock_for_scenario_write", analysis_before_photo)
+
+        def analyze():
+            run_id = str(uuid4())
+            return client.post("/api/v1/analysis-jobs", headers=capture.headers(capture.SCENE3D, key="lock-order-job"),
+                               json={"client_run_id": run_id, "photo_id": photo["photo_id"],
+                                     "config_id": capture.CONFIG_ID,
+                                     "vehicle_profile_id": scope["vehicle_profile_id"]})
+
+        def judge():
+            return client.post(path + "/judgments", json=body,
+                               headers={"X-Dataset-Id": "simulation", "Idempotency-Key": "lock-order-judgment"})
+
+        actions = (analyze, judge) if first == "analysis" else (judge, analyze)
+        first_ready = analysis_ready if first == "analysis" else judgment_ready
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first_call = pool.submit(actions[0])
+            assert first_ready.wait(10)
+            second_call = pool.submit(actions[1])
+            responses = first_call.result(timeout=20), second_call.result(timeout=20)
+        analysis, judgment = responses if first == "analysis" else responses[::-1]
+        assert analysis.status_code == 202, analysis.text
+        assert judgment.status_code == 201, judgment.text
+
+
 def test_previous_review_rows_without_ai_details_return_null_without_overwriting_history(shared, pg):  # noqa: F811
     from psycopg.types.json import Jsonb
 

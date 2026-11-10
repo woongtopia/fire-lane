@@ -190,8 +190,8 @@ def create(client, key="round-1", **values):
     return client.post("/api/v1/capture-requests", headers=headers(key=key), json=create_body(**values))
 
 
-def test_retired_config_replays_accepted_response_but_cannot_create_round(pg, monkeypatch):
-    old = "cfg-segformer-b0-corridor-v1"
+@pytest.mark.parametrize("old", ["cfg-segformer-b0-corridor-v1", DACUP_CONFIG_ID])
+def test_retired_config_replays_accepted_response_but_cannot_create_round(pg, monkeypatch, old):
     body = create_body(config_id=old)
     with api(pg) as client:
         with monkeypatch.context() as before:
@@ -362,16 +362,20 @@ def test_incident_rechecks_only_after_consecutive_persistent_change(pg, monkeypa
             assert row["review_analysis_result_id"] is None and row["review_ai_color"] is None and row["review_free_width_m"] is None
 
 
-@pytest.mark.parametrize("config_id", [CONFIG_ID, DACUP_CONFIG_ID])
-def test_catalog_config_can_complete_a_capture_round_with_matching_analysis(pg, config_id):
-    """catalog에서 고른 두 설정 모두 회차·분석에 유지하고 다른 설정의 결과는 거절한다."""
+def test_catalog_config_can_complete_a_capture_round_with_matching_analysis(pg, monkeypatch):
+    """SegFormer만 선택·접수하며 과거 DaCUP 결과를 현재 회차에 섞지 않는다(#436)."""
+    import firelane_api.photo_analysis_service as module
+
     with api(pg) as client:
         catalog = client.get("/api/v1/catalog", headers=headers())
         assert catalog.status_code == 200, catalog.text
         configs = {entry["id"] for entry in catalog.json()["analysis_configs"]}
-        assert configs == {CONFIG_ID, DACUP_CONFIG_ID}
+        assert configs == {CONFIG_ID}
         selected = next(entry["id"] for entry in catalog.json()["analysis_configs"]
-                        if entry["id"] == config_id)
+                        if entry["id"] == CONFIG_ID)
+        retired = create(client, key="retired-config", config_id=DACUP_CONFIG_ID)
+        assert retired.status_code == 422, retired.text
+        assert retired.json()["error"]["code"] == "invalid_input"
         created = create(client, config_id=selected)
         assert created.status_code == 201, created.text
         request_id = created.json()["capture_request_id"]
@@ -386,8 +390,10 @@ def test_catalog_config_can_complete_a_capture_round_with_matching_analysis(pg, 
         assert claimed.json()["items"] == [target]
 
         photo = register_photo(client)
-        other_config = DACUP_CONFIG_ID if selected == CONFIG_ID else CONFIG_ID
-        wrong_job = analyze(client, photo["photo_id"], str(uuid.uuid4()), config_id=other_config)
+        # 비활성화 전 저장된 분석을 재현한다. 현재 요청에서는 이 설정을 접수하지 않는다.
+        with monkeypatch.context() as before:
+            before.setattr(module, "ACTIVE_CONFIG_IDS", (DACUP_CONFIG_ID,))
+            wrong_job = analyze(client, photo["photo_id"], str(uuid.uuid4()), config_id=DACUP_CONFIG_ID)
         wrong_report = photographed(register_photo(client), analysis_status="reused",
                                     analysis_photo_id=photo["photo_id"], job_id=wrong_job["job_id"],
                                     analysis_result_id=wrong_job["result"]["analysis_result_id"])
@@ -418,6 +424,7 @@ def test_round_is_created_listed_for_its_tab_and_read_without_actor_names(pg):
                         "status_path": f"/api/v1/capture-requests/{request_id}"}
         resource = client.get(body["status_path"], headers=headers(VIEWER)).json()
         assert resource["items"] == [] and resource["camera_ids"] == [CAMERA_ID]
+        assert resource["road_segment_ids"] is None  # 도로 목록이 없으면 지금처럼 모든 방향(§418)
         assert (resource["radius_m"], resource["scenario_id"], resource["executor_tab_id"]) == (
             150.0, "scenario-test", TAB)
         assert "requested_by" not in resource and "claimed_by" not in resource
@@ -493,6 +500,9 @@ def test_only_one_unfinished_round_per_dataset_until_cancelled(pg):
     ({"vehicle_profile_id": "vehicle-unknown"}, "simulation", 422),
     ({"config_id": "cfg-other"}, "simulation", 422),
     ({"destination": {"lon": 181.0, "lat": 35.0}}, "simulation", 422),
+    ({"road_segment_ids": []}, "simulation", 422),
+    ({"road_segment_ids": [ROAD_ID, ROAD_ID]}, "simulation", 422),
+    ({"road_segment_ids": ["DM-not-in-road-table"]}, "simulation", 422),
     ({}, "real", 422),
 ])
 def test_invalid_rounds_write_nothing(pg, values, dataset, status):
@@ -589,6 +599,55 @@ def test_partial_and_failed_follow_the_reported_directions(pg):
         assert put(client, request_id, report(2, done, "completed")).status_code == 422
         partial = put(client, request_id, report(2, done, "partial"))
         assert (partial.status_code, partial.json()["status"]) == (200, "partial")
+
+
+def test_round_with_roads_accepts_only_directions_on_those_roads(pg):
+    """안전 경로의 도로만 요청한 회차(§418). 다른 도로를 찍은 방향은 수령부터 거절한다."""
+    with api(pg) as client:
+        created = create(client, camera_ids=[CAMERA_ID, OTHER_CAMERA], road_segment_ids=[ROAD_ID])
+        assert created.status_code == 201, created.text
+        request_id = created.json()["capture_request_id"]
+        resource = client.get(created.json()["status_path"], headers=headers(VIEWER)).json()
+        assert resource["road_segment_ids"] == [ROAD_ID]
+        pending = client.get("/api/v1/capture-requests", headers=headers(SCENE3D),
+                             params={"executor_tab_id": TAB, "status": "pending"}).json()
+        assert pending["items"] == [resource]  # 3D가 목록에서 바로 도로 목록을 읽는다
+
+        # 요청 도로를 찍는 방향이 없는 CCTV는 방향·도로 null의 실패 항목 하나로 보고한다.
+        no_route_road = {"camera_id": OTHER_CAMERA, "direction_id": None, "road_segment_id": None,
+                         "client_run_id": str(uuid.uuid4()), "analysis_status": "failed", "photo_id": None,
+                         "captured_at": None, "scene_version": None, "analysis_photo_id": None,
+                         "job_id": None, "analysis_result_id": None,
+                         "reason_code": "no_requested_road", "reason_message": None}
+        off_route = item("east", road_segment_id="DM-capture-off-route")
+        before = client.get(created.json()["status_path"], headers=headers(VIEWER)).json()
+        rejected = put(client, request_id, report(1, [item("north"), off_route, no_route_road]))
+        assert rejected.status_code == 422, rejected.text
+        assert "DM-capture-off-route" in rejected.json()["error"]["fields"]["items"]
+        assert client.get(created.json()["status_path"], headers=headers(VIEWER)).json() == before
+
+        claimed = put(client, request_id, report(1, [item("north"), no_route_road]))
+        assert claimed.status_code == 200, claimed.text
+        photo = register_photo(client)
+        job = analyze(client, photo["photo_id"], item("north")["client_run_id"])
+        done = [analysed(photo, job, "north"), no_route_road]
+        finished = put(client, request_id, report(2, done, "partial"))
+        assert (finished.status_code, finished.json()["status"]) == (200, "partial")
+        assert finished.json()["road_segment_ids"] == [ROAD_ID]
+
+
+def test_round_without_roads_replays_the_same_as_before_the_field(pg):
+    """도로 목록을 빼거나 null로 보낸 재전송은 같은 본문이고, 도로를 넣으면 다른 본문이다."""
+    values = create_body()
+    with api(pg) as client:
+        first = client.post("/api/v1/capture-requests", headers=headers(key="same-round"), json=values)
+        assert first.status_code == 201, first.text
+        replay = client.post("/api/v1/capture-requests", headers=headers(key="same-round"),
+                             json=values | {"road_segment_ids": None})
+        assert (replay.status_code, replay.json()) == (201, first.json())
+        changed = client.post("/api/v1/capture-requests", headers=headers(key="same-round"),
+                              json=values | {"road_segment_ids": [ROAD_ID]})
+        assert changed.status_code == 409, changed.text
 
 
 def test_reports_cannot_change_targets_or_borrow_other_evidence(pg):
