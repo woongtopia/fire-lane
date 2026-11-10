@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import {
-  captureCameraRegistration, getCaptureRegistrationError, REGISTERED_GCTV_ONLY,
+  captureCameraRegistration, getCaptureRegistrationError, REGISTERED_GCTV_ONLY, UNREGISTERED_VIRTUAL_CAMERA,
 } from "./camera-registration.js";
 import { mergeCctvExpansion } from "./expansion-review.js";
 import { mergeGisExpansion } from "../gis/expansion.js";
@@ -119,6 +119,56 @@ test("old or inconsistent capture metadata must be recaptured before common API 
   ]) assert.ok(getCaptureRegistrationError(invalid));
 });
 
+const virtualId = 'virtual-cctv-session-105';
+const virtualSelection = () => ({ siteId: virtualId, installation: { kind: 'USER_PLACED_VIRTUAL',
+  display_number: 1 }, config: { heading_deg: 180 } });
+const virtualRegistration = () => ({ camera_id: virtualId, scenario_id: 'scenario-abcd',
+  api_base: 'https://api.example.test/api/v1', display_number: 1, longitude: 126.92676,
+  latitude: 35.14899, heading_deg: 180, road_segment_id: 'DM-virtual-road' });
+const virtualMetadata = saved => ({ site_id: virtualId, position_status: 'USER_PLACED_VIRTUAL',
+  cctv_site_id: virtualId, source_feature_index: null, registration_reason: null, server_registration: saved });
+
+test('a saved virtual camera carries its own ID and immutable scenario registration', () => {
+  const selected = virtualSelection(), registered = virtualRegistration();
+  const captured = captureCameraRegistration(selected, fixture(), registered);
+  assert.equal(captured.cctv_site_id, virtualId);
+  assert.equal(captured.source_feature_index, null);
+  assert.equal(getCaptureRegistrationError(virtualMetadata(captured.server_registration)), null);
+  registered.road_segment_id = 'DM-changed'; registered.scenario_id = 'scenario-ffff';
+  assert.equal(captured.server_registration.road_segment_id, 'DM-virtual-road');
+  assert.equal(captured.server_registration.scenario_id, 'scenario-abcd');
+});
+
+test('virtual registration rejects missing, cross-camera and malformed saved bindings', () => {
+  for (const change of [
+    () => null,
+    saved => ({ ...saved, camera_id: 'virtual-cctv-another-106' }),
+    saved => ({ ...saved, camera_id: stableId }),
+    saved => ({ ...saved, scenario_id: '' }),
+    saved => ({ ...saved, scenario_id: 'user-entered-scenario' }),
+    saved => ({ ...saved, api_base: '' }),
+    saved => ({ ...saved, display_number: 0 }),
+    saved => ({ ...saved, longitude: NaN }),
+    saved => ({ ...saved, latitude: 91 }),
+    saved => ({ ...saved, heading_deg: 360 }),
+  ]) {
+    const bad = change(virtualRegistration());
+    assert.equal(getCaptureRegistrationError(virtualMetadata(bad)), REGISTERED_GCTV_ONLY);
+    const captured = captureCameraRegistration(virtualSelection(), fixture(), bad);
+    assert.equal(captured.cctv_site_id, null);
+    assert.equal(captured.registration_reason, REGISTERED_GCTV_ONLY);
+  }
+});
+
+test('a saved virtual camera with unresolved road keeps its registry evidence but cannot send analysis', () => {
+  const saved = { ...virtualRegistration(), road_segment_id: null, road_reason: '촬영 방향과 연결할 도로가 모호합니다.' };
+  const captured = captureCameraRegistration(virtualSelection(), fixture(), saved);
+  assert.equal(captured.cctv_site_id, virtualId);
+  assert.equal(captured.server_registration.road_segment_id, null);
+  assert.equal(getCaptureRegistrationError(virtualMetadata(captured.server_registration)), saved.road_reason);
+  assert.equal(fixture().cameras.some(camera => camera.id === virtualId), false);
+});
+
 const snapshotPaths = {
   baseSite: new URL("../gis/generated/site.json", import.meta.url),
   baseData: new URL("./generated/cameras.json", import.meta.url),
@@ -155,4 +205,16 @@ test("all 104 actual expanded GCTVs preserve the GIS stable ID, including GCTV4 
     seen.add(snapshot.cctv_site_id);
   }
   assert.equal(seen.size, 104);
+});
+
+
+test('unconfirmed loaded cameras retain the save-again reason in captured metadata and block registration', () => {
+  const selected = virtualSelection();
+  const result = captureCameraRegistration(selected, fixture(), { error: UNREGISTERED_VIRTUAL_CAMERA });
+  assert.equal(result.cctv_site_id, null);
+  assert.equal(result.registration_reason, UNREGISTERED_VIRTUAL_CAMERA);
+  assert.equal(result.server_registration, undefined);
+  const stored = JSON.parse(JSON.stringify({ site_id: selected.siteId, installation: selected.installation, ...result }));
+  assert.equal(getCaptureRegistrationError(stored), UNREGISTERED_VIRTUAL_CAMERA);
+  assert.equal(getCaptureRegistrationError(virtualMetadata({ error: UNREGISTERED_VIRTUAL_CAMERA })), UNREGISTERED_VIRTUAL_CAMERA);
 });

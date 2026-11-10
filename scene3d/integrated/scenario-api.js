@@ -68,6 +68,49 @@ function checkItem(item) {
       period: item.summary.period, weather: item.summary.weather }, content_path: item.content_path, thumbnail_path: item.thumbnail_path };
 }
 
+const CAMERA_FIELDS = ['camera_id', 'display_number', 'longitude', 'latitude', 'heading_deg', 'road_segment_id'];
+function checkVirtualCameras(document, getVirtualCameras) {
+  if (!getVirtualCameras) return [];
+  let values;
+  try { values = getVirtualCameras(structuredClone(document)); }
+  catch { inputError('가상 CCTV의 위치·방향·연결 도로를 준비하지 못했습니다. 장면 자료를 확인해 주세요.'); }
+  if (!Array.isArray(values) || values.length !== document.virtual_cameras.length || values.length > 1000) {
+    inputError('저장할 모든 가상 CCTV의 등록 정보가 필요합니다.');
+  }
+  const ids = new Set(), numbers = new Set();
+  const cameras = values.map(value => {
+    if (!object(value) || Object.keys(value).length !== CAMERA_FIELDS.length
+        || !CAMERA_FIELDS.every(name => Object.hasOwn(value, name))
+        || typeof value.camera_id !== 'string' || !/^virtual-cctv-[A-Za-z0-9_.-]{1,128}-[1-9][0-9]{0,5}$/.test(value.camera_id)
+        || !Number.isSafeInteger(value.display_number) || value.display_number < 1 || value.display_number > 999999
+        || !Number.isFinite(value.longitude) || value.longitude < -180 || value.longitude > 180
+        || !Number.isFinite(value.latitude) || value.latitude < -90 || value.latitude > 90
+        || !Number.isFinite(value.heading_deg) || value.heading_deg < 0 || value.heading_deg >= 360
+        || !(value.road_segment_id === null || (identifier(value.road_segment_id) && value.road_segment_id.length <= 255))
+        || ids.has(value.camera_id) || numbers.has(value.display_number)) {
+      inputError('가상 CCTV의 ID·표시 번호·위경도·방향·연결 도로를 확인해 주세요.');
+    }
+    const record = document.virtual_cameras.find(camera => camera?.id === value.camera_id);
+    if (!record || record.display_number !== value.display_number || record.heading_deg !== value.heading_deg) {
+      inputError('가상 CCTV 등록 정보가 저장할 장면과 다릅니다.');
+    }
+    ids.add(value.camera_id); numbers.add(value.display_number);
+    return Object.fromEntries(CAMERA_FIELDS.map(name => [name, value[name]]));
+  });
+  return cameras.sort((a, b) => a.display_number - b.display_number);
+}
+
+function checkVirtualCameraResponse(value, scenarioId, camera) {
+  if (!object(value) || Object.keys(value).length !== CAMERA_FIELDS.length + 3
+      || value.scenario_id !== scenarioId || value.display_name !== `가상 CCTV ${camera.display_number}`
+      || !CAMERA_FIELDS.every(name => value[name] === camera[name])
+      || typeof value.created_at !== 'string'
+      || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(value.created_at)
+      || !Number.isFinite(Date.parse(value.created_at))) {
+    invalid('가상 CCTV 등록 응답의 시나리오·위치·방향·연결 도로가 요청과 다릅니다.');
+  }
+}
+
 async function boundedBytes(response, limit, signal) {
   const declared = response.headers.get('Content-Length');
   if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > limit)) {
@@ -125,12 +168,20 @@ async function multipart(documentText, thumbnail, key) {
   return { body, fingerprint };
 }
 
-export function createScenarioClient({ getConnection, fetcher = fetch, requestTimeoutMs = 15000,
+export function createScenarioClient({ getConnection, getVirtualCameras = null, fetcher = fetch, requestTimeoutMs = 15000,
   pageUrl = globalThis.location?.href } = {}) {
   if (typeof getConnection !== 'function' || typeof fetcher !== 'function' || !Number.isFinite(requestTimeoutMs)
-      || requestTimeoutMs <= 0 || requestTimeoutMs > 60000) inputError('시나리오 API 연결 설정을 확인해 주세요.');
+      || requestTimeoutMs <= 0 || requestTimeoutMs > 60000
+      || (getVirtualCameras !== null && typeof getVirtualCameras !== 'function')) inputError('시나리오 API 연결 설정을 확인해 주세요.');
   let disposed = false;
-  const pending = new Set(), fingerprints = new Map();
+  const pending = new Set(), saves = new Map();
+  let cameraRegistrations = new WeakMap();
+  function rememberCameras(result, conn, scenarioId, cameraIds) {
+    // 조회·저장 결과에만 연결하는 세션 증거다. 장면 JSON이나 파일에는 넣지 않는다.
+    cameraRegistrations.set(result, { content: JSON.stringify(result),
+      value: { scenario_id: scenarioId, api_base: conn.base, camera_ids: [...cameraIds] } });
+    return result;
+  }
   function connection() {
     if (disposed) throw new ScenarioApiError('disposed', '시나리오 연결이 종료됐습니다.');
     let value;
@@ -173,8 +224,9 @@ export function createScenarioClient({ getConnection, fetcher = fetch, requestTi
       if (combined.aborted) { void response?.body?.cancel().catch(() => {}); throw stopped(); }
       if (!response || !Number.isInteger(response.status) || response.redirected || !response.headers) invalid('시나리오 API 응답 주소 또는 형식을 확인할 수 없습니다.');
       const mediaType = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
-      const bytes = await boundedBytes(response, image && response.status === expectedStatus ? MAX_SCENARIO_THUMBNAIL_BYTES : MAX_SCENARIO_BYTES, combined);
-      if (response.status !== expectedStatus) {
+      const accepted = (Array.isArray(expectedStatus) ? expectedStatus : [expectedStatus]).includes(response.status);
+      const bytes = await boundedBytes(response, image && accepted ? MAX_SCENARIO_THUMBNAIL_BYTES : MAX_SCENARIO_BYTES, combined);
+      if (!accepted) {
         let data; try { data = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* 서버 원문·인증 정보는 오류 화면에 옮기지 않는다. */ }
         throw httpError(response.status, data, conn.token, conn.session);
       }
@@ -194,22 +246,81 @@ export function createScenarioClient({ getConnection, fetcher = fetch, requestTi
     if (!identifier(scenarioId)) inputError('불러올 시나리오 ID를 확인해 주세요.');
     return `/scenarios/${encodeURIComponent(scenarioId)}/${suffix}`;
   };
+  async function registerCameras(conn, scenarioId, cameras, signal, completed = new Set()) {
+    if (signal?.aborted) throw stopped();
+    if (disposed) throw new ScenarioApiError('disposed', '시나리오 연결이 종료됐습니다.');
+    for (const camera of cameras) {
+      if (signal?.aborted) throw stopped();
+      if (completed.has(camera.camera_id)) continue;
+      const text = JSON.stringify(camera);
+      // 같은 저장의 카메라 등록 재시도는 같은 요청 키를 사용한다.
+      const key = `virtual-camera-${await hash(encoded(`${scenarioId}:${text}`))}`;
+      const response = await exchange(conn, resourcePath(scenarioId, 'virtual-cameras'), {
+        method: 'POST', body: new Blob([text], { type: 'application/json' }), key,
+        expectedStatus: [200, 201], signal,
+      });
+      checkVirtualCameraResponse(response, scenarioId, camera);
+      completed.add(camera.camera_id);
+    }
+  }
+  async function verifyCameras(conn, scenarioId, cameras, signal) {
+    if (!cameras.length) return [];
+    const result = await exchange(conn, resourcePath(scenarioId, 'virtual-cameras'), { signal });
+    if (!object(result) || !Array.isArray(result.items) || result.items.length > 1000 || result.next_cursor !== null) {
+      invalid('시나리오의 가상 CCTV 목록을 확인할 수 없습니다.');
+    }
+    const expected = new Map(cameras.map(camera => [camera.camera_id, camera])), seen = new Set();
+    for (const value of result.items) {
+      const camera = expected.get(value?.camera_id);
+      if (!camera || seen.has(value.camera_id)) invalid('시나리오의 가상 CCTV 목록이 저장 장면과 다릅니다.');
+      checkVirtualCameraResponse(value, scenarioId, camera);
+      seen.add(value.camera_id);
+    }
+    // 미등록 카메라도 장면으로는 볼 수 있다. 등록은 저장(create)의 쓰기 흐름에서만 한다.
+    return [...seen];
+  }
   return {
+    cameraRegistration(result) {
+      const proof = !disposed && object(result) ? cameraRegistrations.get(result) : null;
+      if (!proof) return null;
+      try {
+        // 반환 문서를 편집해도 기존 등록 확인을 그 새 위치·방향에 붙이지 않는다.
+        return proof.content === JSON.stringify(result) ? structuredClone(proof.value) : null;
+      } catch { return null; }
+    },
     async create({ document, thumbnail, idempotencyKey } = {}, { signal } = {}) {
       if (signal?.aborted) throw stopped();
       if (typeof idempotencyKey !== 'string' || !/^[\x21-\x7e]{1,128}$/.test(idempotencyKey)) inputError('시나리오 저장 요청의 재전송 키를 확인해 주세요.');
       const value = checkDocument(document), text = JSON.stringify(value), conn = connection();
+      // PNG 인코딩이나 전송을 기다리기 전에 같은 저장 장면의 등록 입력을 고정·검사한다.
+      const cameras = checkVirtualCameras(value, getVirtualCameras);
       if (encoded(text).length > MAX_SCENARIO_BYTES) inputError('시나리오 JSON은 2MiB 이하여야 합니다.');
       const { body, fingerprint } = await multipart(text, await checkThumbnail(thumbnail), idempotencyKey);
-      const cacheKey = `${conn.base}:${idempotencyKey}`, previous = fingerprints.get(cacheKey);
-      if (previous && previous !== fingerprint) inputError('같은 저장 요청 키로 다른 장면이나 대표 이미지를 보낼 수 없습니다.');
-      fingerprints.set(cacheKey, fingerprint);
-      while (fingerprints.size > 32) fingerprints.delete(fingerprints.keys().next().value);
-      const item = checkItem(await exchange(conn, '/scenarios', { method: 'POST', body, key: idempotencyKey, expectedStatus: 201, signal }));
-      if (item.scene_fingerprint !== value.scene_fingerprint || item.summary.object_count !== value.placements.length
-          || item.summary.virtual_camera_count !== value.virtual_cameras.length || item.summary.period !== value.environment.period
-          || item.summary.weather !== value.environment.weather?.weather?.mode) invalid('저장 응답의 장면 요약이 보낸 시나리오와 다릅니다.');
-      return item;
+      const signature = `${fingerprint}:${JSON.stringify(cameras)}`;
+      const cacheKey = `${conn.base}:${idempotencyKey}`, previous = saves.get(cacheKey);
+      if (previous && previous.signature !== signature) inputError('같은 저장 요청 키로 다른 장면·대표 이미지·CCTV 등록 정보를 보낼 수 없습니다.');
+      const saving = previous ?? { signature, item: null, completed: new Set(), done: false };
+      saves.set(cacheKey, saving);
+      if (!saving.item) {
+        const item = checkItem(await exchange(conn, '/scenarios', { method: 'POST', body, key: idempotencyKey, expectedStatus: 201, signal }));
+        if (item.scene_fingerprint !== value.scene_fingerprint || item.summary.object_count !== value.placements.length
+            || item.summary.virtual_camera_count !== value.virtual_cameras.length || item.summary.period !== value.environment.period
+            || item.summary.weather !== value.environment.weather?.weather?.mode) invalid('저장 응답의 장면 요약이 보낸 시나리오와 다릅니다.');
+        saving.item = item;
+      }
+      try { await registerCameras(conn, saving.item.scenario_id, cameras, signal, saving.completed); }
+      catch (error) {
+        error.scenario_saved = true;
+        error.message = `${saving.item.name}의 장면은 저장됐지만 가상 CCTV 등록 ${saving.completed.size}/${cameras.length}개를 확인했습니다. ${error.message}`;
+        throw error;
+      }
+      saving.done = true;
+      // 부분 등록의 서버 ID는 보존한다. 완료된 오래된 요청만 정리한다.
+      for (const [key, saved] of saves) {
+        if (saves.size <= 32) break;
+        if (saved.done) saves.delete(key);
+      }
+      return rememberCameras(structuredClone(saving.item), conn, saving.item.scenario_id, saving.completed);
     },
     async list({ cursor, signal } = {}) {
       if (cursor !== undefined && cursor !== null && (!identifier(cursor) || cursor.length > 256)) inputError('시나리오 목록의 다음 페이지 값을 확인해 주세요.');
@@ -221,18 +332,26 @@ export function createScenarioClient({ getConnection, fetcher = fetch, requestTi
       if (new Set(items.map(item => item.scenario_id)).size !== items.length) invalid('시나리오 목록에 같은 ID가 중복되어 있습니다.');
       return { items, next_cursor: result.next_cursor };
     },
-    async document(scenarioId, { signal } = {}) {
+    async document(scenarioId, { signal, sceneFingerprint } = {}) {
+      if (sceneFingerprint !== undefined && !/^[a-f0-9]{64}$/.test(sceneFingerprint)) inputError('불러올 장면 자료의 버전을 확인해 주세요.');
       const path = resourcePath(scenarioId, 'content');
-      const value = await exchange(connection(), path, { signal });
-      try { return checkDocument(value); }
+      const conn = connection(), value = await exchange(conn, path, { signal });
+      let document;
+      try { document = checkDocument(value); }
       catch (error) {
         if (error.code === 'invalid_input') invalid('저장된 시나리오 JSON의 형식·자료 버전이 올바르지 않습니다.');
         throw error;
       }
+      if (sceneFingerprint !== undefined && document.scene_fingerprint !== sceneFingerprint) {
+        invalid('저장된 시나리오의 자료 버전이 현재 장면과 다릅니다.');
+      }
+      const cameras = checkVirtualCameras(document, getVirtualCameras);
+      const confirmed = await verifyCameras(conn, scenarioId, cameras, signal);
+      return rememberCameras(document, conn, scenarioId, confirmed);
     },
     thumbnail(scenarioId, { signal } = {}) {
       return exchange(connection(), resourcePath(scenarioId, 'thumbnail'), { image: true, signal });
     },
-    dispose() { disposed = true; for (const controller of pending) controller.abort(); pending.clear(); fingerprints.clear(); },
+    dispose() { disposed = true; for (const controller of pending) controller.abort(); pending.clear(); saves.clear(); cameraRegistrations = new WeakMap(); },
   };
 }

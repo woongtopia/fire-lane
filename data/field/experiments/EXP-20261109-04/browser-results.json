@@ -1,0 +1,249 @@
+{
+  "environment": "Cloud Linux / Chromium / real DOM + synthetic fetch responses",
+  "source_hashes": {
+    "scene3d/integrated/scenario-api.js": "b8a4f9fa25aa54f76847798f7eff42f3ed7f3ce78d0db2264373c02140d266c3",
+    "scene3d/integrated/analysis-panel.js": "6140ee8f7045649b7b93b59abbc6ee81f3df8a72275f95300200bdf930056b1e",
+    "scene3d/cctv/analysis-api.js": "42dc37b812b3d460fcf5d4fd6d34b815b66db044558bdb797e42f5eba50bf961",
+    "scene3d/cctv/virtual-camera-registration.js": "8de8dc28d1af168261fccc4ab493985dbc5889d99af3856d9e2db42d1355cb74"
+  },
+  "checks": [
+    {
+      "name": "viewer registered camera scene loads",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "viewer load uses GET content and camera list only",
+      "passed": true,
+      "actual": [
+        {
+          "flow": "viewer",
+          "method": "GET",
+          "url": "http://127.0.0.1:8044/api/v1/scenarios/scenario-viewer/content",
+          "credentials": "same-origin",
+          "authorization": false,
+          "idempotency_key": false
+        },
+        {
+          "flow": "viewer",
+          "method": "GET",
+          "url": "http://127.0.0.1:8044/api/v1/scenarios/scenario-viewer/virtual-cameras",
+          "credentials": "same-origin",
+          "authorization": false,
+          "idempotency_key": false
+        }
+      ],
+      "evidence_note": "검사 직후 2개 요청의 스냅샷. 원시 결과는 공유 requests 배열 참조로 나중 분석 요청까지 포함했으므로, 보존된 전체 요청 순서의 첫 두 viewer GET으로 표시만 정규화했다. 판정·전체 요청 기록은 변경하지 않았다."
+    },
+    {
+      "name": "viewer requests keep same-origin simulation session without write headers",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "missing camera registration still permits scene view",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "virtual A capture sets and locks scenario A",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "new GCTV B replaces virtual A scenario",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "real PNG browser decoding is 1920x1080",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "GCTV B photo registers B and never A",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "GCTV B publication stays current within B",
+      "passed": true,
+      "actual": {
+        "client_run_id": "3d-run-9f43fcb1-2fbf-450c-8e4c-344f05f5ac9c",
+        "photo_id": "photo-scenario-b",
+        "job_id": "job-scenario-b",
+        "stage": "finished",
+        "status": "succeeded",
+        "busy": false,
+        "result": {
+          "analysis_result_id": "result-scenario-b",
+          "status": "succeeded",
+          "publication_status": "published",
+          "publication_reason_code": null,
+          "road_segment_id": "DM-analysis-fixture",
+          "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+          "config_id": "cfg-segformer-b2-corridor-v1",
+          "raw_free_width_m": 2.2,
+          "passage_deduction_m": 0.3,
+          "passage_deduction_state": "applied",
+          "free_width_m": 1.9,
+          "vehicle_width_m": 2.5,
+          "vehicle_width_state": "confirmed",
+          "margin_m": -0.6,
+          "color": "red",
+          "road_status_version": 7,
+          "reason_code": null
+        },
+        "road_status": {
+          "road_segment_id": "DM-analysis-fixture",
+          "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+          "version": 7,
+          "analysis_result_id": "result-scenario-b",
+          "ai_color": "red",
+          "effective_passability": "impassable",
+          "manual_judgment": null
+        },
+        "publication_state": "current",
+        "outcome": "blocked",
+        "reason_code": null,
+        "error": null
+      }
+    },
+    {
+      "name": "same GCTV road scenario A result stays separate from B",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "unknown new capture clears previous scenario",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "empty scenario form prevents stale photo submission",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "no uncaught browser exception",
+      "passed": true,
+      "actual": []
+    }
+  ],
+  "page_errors": [],
+  "requests": [
+    {
+      "flow": "viewer",
+      "method": "GET",
+      "url": "http://127.0.0.1:8044/api/v1/scenarios/scenario-viewer/content",
+      "credentials": "same-origin",
+      "authorization": false,
+      "idempotency_key": false
+    },
+    {
+      "flow": "viewer",
+      "method": "GET",
+      "url": "http://127.0.0.1:8044/api/v1/scenarios/scenario-viewer/virtual-cameras",
+      "credentials": "same-origin",
+      "authorization": false,
+      "idempotency_key": false
+    },
+    {
+      "flow": "viewer",
+      "method": "GET",
+      "url": "http://127.0.0.1:8044/api/v1/scenarios/scenario-viewer/content",
+      "credentials": "same-origin",
+      "authorization": false,
+      "idempotency_key": false
+    },
+    {
+      "flow": "viewer",
+      "method": "GET",
+      "url": "http://127.0.0.1:8044/api/v1/scenarios/scenario-viewer/virtual-cameras",
+      "credentials": "same-origin",
+      "authorization": false,
+      "idempotency_key": false
+    },
+    {
+      "flow": "analysis",
+      "method": "POST",
+      "url": "http://127.0.0.1:8044/api/v1/photos",
+      "credentials": "same-origin",
+      "metadata": {
+        "road_segment_id": "DM-analysis-fixture",
+        "camera_id": "CCTV-11111111111111111111111111111111",
+        "source_kind": "simulation",
+        "captured_at": "2026-11-09T01:00:00Z",
+        "masking_status": "not_required",
+        "privacy_review_ref": "simulation-test",
+        "scenario_id": "scenario-b",
+        "scene_version": "capture-20261109010000"
+      }
+    },
+    {
+      "flow": "analysis",
+      "method": "POST",
+      "url": "http://127.0.0.1:8044/api/v1/analysis-jobs",
+      "credentials": "same-origin"
+    },
+    {
+      "flow": "analysis",
+      "method": "GET",
+      "url": "http://127.0.0.1:8044/api/v1/analysis-jobs/job-scenario-b",
+      "credentials": "same-origin"
+    },
+    {
+      "flow": "analysis",
+      "method": "GET",
+      "url": "http://127.0.0.1:8044/api/v1/roads/status?vehicle_profile_id=vehicle-midsize-pumper-team-v1&road_segment_id=DM-analysis-fixture&scenario_id=scenario-b",
+      "credentials": "same-origin"
+    },
+    {
+      "flow": "analysis",
+      "method": "POST",
+      "url": "http://127.0.0.1:8044/api/v1/photos",
+      "credentials": "same-origin",
+      "metadata": {
+        "road_segment_id": "DM-analysis-fixture",
+        "camera_id": "CCTV-11111111111111111111111111111111",
+        "source_kind": "simulation",
+        "captured_at": "2026-11-09T01:00:00Z",
+        "masking_status": "not_required",
+        "privacy_review_ref": "simulation-test",
+        "scenario_id": "scenario-a",
+        "scene_version": "capture-20261109010000"
+      }
+    },
+    {
+      "flow": "analysis",
+      "method": "POST",
+      "url": "http://127.0.0.1:8044/api/v1/analysis-jobs",
+      "credentials": "same-origin"
+    },
+    {
+      "flow": "analysis",
+      "method": "GET",
+      "url": "http://127.0.0.1:8044/api/v1/analysis-jobs/job-scenario-a",
+      "credentials": "same-origin"
+    },
+    {
+      "flow": "analysis",
+      "method": "GET",
+      "url": "http://127.0.0.1:8044/api/v1/roads/status?vehicle_profile_id=vehicle-midsize-pumper-team-v1&road_segment_id=DM-analysis-fixture&scenario_id=scenario-a",
+      "credentials": "same-origin"
+    }
+  ],
+  "browser_version": "154.0.8037.57",
+  "limitations": [
+    "원본 분석창 DOM과 제품 모듈을 브라우저에서 실행; 합성 PNG 및 fetch 응답",
+    "실제 팀 API·DB·AI·GIS·3D 전체 렌더 검증 아님",
+    "동일 코드의 두 번째 실행은 빈 시나리오 차단 화면 추가 촬영; 최초 결과와 로그 보존"
+  ],
+  "evidence_normalization": {
+    "raw_result": "/workspace/firelane-evidence/pr432-review-20261109/browser-results.json",
+    "normalized_result": "/workspace/firelane-evidence/pr432-review-20261109/browser-results-normalized.json",
+    "rule": "checks[name=viewer load uses GET content and camera list only].actual = requests[0:2]",
+    "product_tests_rerun": false,
+    "full_request_trace_unchanged": true
+  }
+}

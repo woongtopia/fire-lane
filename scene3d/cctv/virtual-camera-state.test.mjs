@@ -70,10 +70,19 @@ test("미리보기·거부·동일 위치/방향은 기록하지 않고 성공�
   assert.equal(s.rotate(record.id, 30).changed, false);
   assert.equal(s.move(record.id, [10, 10]).ok, false);
   assert.deepEqual(snapshot(s), original);
-  assert.equal(s.move(record.id, [2, 3]).ok, true);
-  assert.equal(s.rotate(record.id, 210).ok, true);
+  const moved = s.move(record.id, [2, 3]);
+  assert.equal(moved.ok, true);
+  assert.notEqual(moved.record.id, record.id);
+  assert.notEqual(moved.record.session_id, record.session_id);
+  assert.equal(s.get(record.id), null);
+  const rotated = s.rotate(moved.record.id, 210);
+  assert.equal(rotated.ok, true);
+  assert.notEqual(rotated.record.id, moved.record.id);
+  assert.equal(rotated.record.number, record.number);
+  assert.equal(rotated.record.display_number, record.display_number);
   assert.equal(s.undo().kind, "ROTATE");
-  assert.deepEqual(s.get(record.id), { ...record, position: [2, 3] });
+  assert.deepEqual(s.get(moved.record.id), moved.record);
+  assert.equal(s.get(rotated.record.id), null);
   assert.equal(s.undo().kind, "MOVE");
   assert.deepEqual(snapshot(s), original);
   assert.equal(s.undo().kind, "ADD");
@@ -113,6 +122,41 @@ test("표시 번호는 1부터 시작하고 저장 번호와 함께 삭제·설�
   const before = snapshot(last);
   assert.equal(last.add([0, 0], 0).code, "CAMERA_NUMBER_EXHAUSTED");
   assert.deepEqual(snapshot(last), before);
+});
+
+test("중간 CCTV의 새 설치 ID는 목록 순서와 다른 CCTV를 보존하며 Undo 뒤 ID를 재사용하지 않는다", () => {
+  const sessions = ["moved-session", "rotated-session", "moved-session"];
+  const s = state({ createSessionId: () => sessions.shift() });
+  const a = s.add([0, 0], 0).record, b = s.add([1, 0], 80).record, c = s.add([2, 0], 130).record;
+  const before = snapshot(s), moved = s.move(b.id, [1, 1]);
+  assert.equal(moved.ok, true);
+  assert.deepEqual(s.list(), [a, moved.record, c]);
+  assert.equal(moved.record.id, `virtual-cctv-moved-session-${b.number}`);
+  const rotated = s.rotate(moved.record.id, 90);
+  assert.equal(rotated.ok, true);
+  assert.deepEqual(s.list(), [a, rotated.record, c]);
+  s.undo(); s.undo();
+  assert.deepEqual(snapshot(s), before);
+  assert.equal(s.move(b.id, [1, 2]).code, "CAMERA_ID_UNAVAILABLE");
+  assert.deepEqual(snapshot(s), before);
+});
+
+test("ID 생성 실패·잘못된 세션은 화면과 이력을 바꾸지 않고 미리보기·거부·무변경은 ID를 발급하지 않는다", () => {
+  let calls = 0;
+  const s = state({ createSessionId: () => { calls++; throw new Error("ID unavailable"); } });
+  const record = s.add([0, 0], 10).record, before = snapshot(s);
+  s.check([1, 1]); s.move(record.id, [0, 0]); s.rotate(record.id, 10); s.move(record.id, [20, 20]);
+  assert.equal(calls, 0);
+  let applied = false;
+  assert.equal(s.move(record.id, [1, 1], () => { applied = true; }).code, "CAMERA_ID_UNAVAILABLE");
+  assert.equal(applied, false);
+  assert.deepEqual(snapshot(s), before);
+  for (const sessionId of [undefined, null, "", "bad session", "bad/id", "a".repeat(129), "test-session"]) {
+    const invalid = state({ createSessionId: () => sessionId });
+    const camera = invalid.add([0, 0], 10).record, initial = snapshot(invalid);
+    assert.equal(invalid.rotate(camera.id, 20).code, "CAMERA_ID_UNAVAILABLE");
+    assert.deepEqual(snapshot(invalid), initial);
+  }
 });
 
 test("새 도로면이 기존 CCTV를 제외하면 전환을 거부하고 이전 검사기·배치·이력을 보존한다", () => {
@@ -167,16 +211,23 @@ test("반환값·입력·화면 콜백의 복사본을 바꿔도 확정 위치�
 
 test("공용 Undo 최대 100건을 지키고 이력 밖의 원래 배치는 유지한다", () => {
   const s = state(), record = s.add([0, 0], 0).record;
-  for (let i = 1; i <= 105; i++) assert.equal(s.rotate(record.id, i).ok, true);
+  let current = record;
+  for (let i = 1; i <= 105; i++) {
+    const rotated = s.rotate(current.id, i);
+    assert.equal(rotated.ok, true); current = rotated.record;
+  }
   assert.equal(s.historyInfo().count, 100);
   for (let i = 0; i < 100; i++) assert.equal(s.undo().ok, true);
-  assert.equal(s.get(record.id).heading_deg, 5);
+  assert.equal(s.list()[0].heading_deg, 5);
+  assert.equal(s.list()[0].number, record.number);
+  assert.equal(s.list()[0].display_number, record.display_number);
   assert.equal(s.canUndo(), false);
 });
 
 test("필수 입력과 계산 불가능한 좌표를 거부한다", () => {
   for (const firstNumber of [0, 1.5, 1000000, null]) assert.throws(() => state({ firstNumber }), /첫 CCTV 번호/);
-  for (const sessionId of [null, "", " "]) assert.throws(() => state({ sessionId }), /세션 ID/);
+  for (const sessionId of [null, "", " ", "bad/id", "bad id", "a".repeat(129)]) assert.throws(() => state({ sessionId }), /세션 ID/);
+  assert.throws(() => state({ createSessionId: null }), /세션 ID 생성기/);
   assert.throws(() => state({ bounds: [0, 0, 0, 1] }), /장면 범위/);
   assert.throws(() => state({ buildings: [{}] }), /건물 외곽/);
   assert.equal(state().check([Number.MAX_VALUE, 0]).code, "GEOMETRY_NOT_COMPUTABLE");

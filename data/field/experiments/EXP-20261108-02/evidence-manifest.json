@@ -1,0 +1,152 @@
+{
+  "experiment_id": "EXP-20261108-02",
+  "source_commit": "4edea6dc0bed5861cebe0919e4351b3ca1dda896 + working #421 implementation",
+  "commands": [
+    "UV_CACHE_DIR=/workspace/.cache/uv .venv/bin/python tools/serve.py --scene3d 8040",
+    "python /workspace/firelane-evidence/virtual-cctv-gis-20261108/browser_check.py",
+    "python /workspace/firelane-evidence/virtual-cctv-gis-20261108/browser_latest.py"
+  ],
+  "files": [
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/01-saved-virtual-cameras.png",
+      "bytes": 590300,
+      "sha256": "a3a026f1a1244d36856ceef276f47a02fe90853ae987a768d67c6f3767c49d02"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/02-virtual-photo-analysis.png",
+      "bytes": 397705,
+      "sha256": "d28f4cc5c113fdba902e97e178f46b7ca28c66cc117c4a1310ef6a4b4ba93cbf"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/attempt-01-ui-target/browser-results.json",
+      "bytes": 1885,
+      "sha256": "432593e00c1bac6e956fca880c71c08c4f5315c5bb02c035c3988ca60e0f6d1d"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/attempt-01-ui-target/browser.log",
+      "bytes": 2247,
+      "sha256": "a8de4f7b79bf640bf14d8768167f374e4799d54bb0ff131693be5872ee332fbd"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/attempt-01-ui-target/failure.png",
+      "bytes": 1284526,
+      "sha256": "93028bc536e74068b5289e1852acaed2279c5607afced5a727f1dcbb6dbc9b62"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/attempt-02-drag-target/01-saved-virtual-cameras.png",
+      "bytes": 590300,
+      "sha256": "a3a026f1a1244d36856ceef276f47a02fe90853ae987a768d67c6f3767c49d02"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/attempt-02-drag-target/02-virtual-photo-analysis.png",
+      "bytes": 398490,
+      "sha256": "6bf0bcc3aa0aa86438860e9c018daed4650ce5dd29624674bd8d9d98b1552034"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/attempt-02-drag-target/browser-results.json",
+      "bytes": 8886,
+      "sha256": "7424ae4b94a960cea38a55ef49f361ca95ff54b911e0e9432b875ccd34432f6c"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/attempt-02-drag-target/browser.log",
+      "bytes": 5472,
+      "sha256": "0a6a2d285d622143e2c2289f87d0b98aff88f45a0597c7836a8db262624c36f9"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/attempt-02-drag-target/failure.png",
+      "bytes": 925584,
+      "sha256": "9350c9ef903caf7931f1bb20fd2e894d5abac789e39b9e8487a81c0d62d6a9b0"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/attempt-02-drag-target/photo-1.json",
+      "bytes": 18210,
+      "sha256": "1e395500a7d44fd9b1fce14e5647b06463b4fbc0056e5e2ad6eb1ef3a0540be3"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/attempt-02-drag-target/photo-1.png",
+      "bytes": 1261377,
+      "sha256": "dda6550e0c1fef45d40bf608cae04306fd7c84115d80194a36067573685dbb33"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/attempt-02-drag-target/scenario-1.json",
+      "bytes": 4540,
+      "sha256": "2686edc2624ad27bf2c0122fdfa26bf4aa6d8ea6daeb16dd173bab2bd0bf9b0e"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/browser-results.json",
+      "bytes": 24925,
+      "sha256": "a622ea62484ed01c13f6a48ff0e193690350e9233539134d86427baf415fb60c"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/browser.log",
+      "bytes": 4941,
+      "sha256": "26baab4c17caeb3544b5e8fb429f1ab48aed654899a3c3ab0bd93410f9d136ea"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/browser_check.py",
+      "bytes": 16571,
+      "sha256": "1f8bce608081791773c707902d878c17c38421ef712b99cfaf1e14b70e87de27"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/browser_latest.py",
+      "bytes": 12927,
+      "sha256": "321e175eda6789da6fce18950c97a0730ecc1a6769f3b74d1cccca4647f68cea"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/latest-source/browser-results.json",
+      "bytes": 17502,
+      "sha256": "ca9f4f9ce72d621d709e69b6dc32f0cf79eee64bd3546a250693901802253d61"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/latest-source/browser.log",
+      "bytes": 1734,
+      "sha256": "12ac05e942494060e0b36c2932dbee3102f0fc58ce814c80e5c6c051eb163761"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/latest-source/loaded-scenario-photo.png",
+      "bytes": 398467,
+      "sha256": "a9e37889e469ad80da022448ce1a00a2741b2e6449b29f46304ffe85749d41cf"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/latest-source/photo-1.json",
+      "bytes": 18221,
+      "sha256": "bf392beddb0a4408229141c930edb67ad938f28ce021ab52ffdef3fc45455706"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/latest-source/photo-1.png",
+      "bytes": 1261377,
+      "sha256": "dda6550e0c1fef45d40bf608cae04306fd7c84115d80194a36067573685dbb33"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/photo-1.json",
+      "bytes": 18210,
+      "sha256": "e2fd5d86ecc1021e653f32551506aca9c568caad3c77ebcc4f32d041f4633412"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/photo-1.png",
+      "bytes": 1261377,
+      "sha256": "dda6550e0c1fef45d40bf608cae04306fd7c84115d80194a36067573685dbb33"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/photo-2.json",
+      "bytes": 17165,
+      "sha256": "41c224cd355e45d74d1a33ab9bff5c35af0a98767cf304e2d734ec1a38379495"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/photo-2.png",
+      "bytes": 1310836,
+      "sha256": "a2b299ec6db24d3ee0023be95b8a5b12d192b333a1951972e4b260a1530568c2"
+    },
+    {
+      "path": "/workspace/firelane-evidence/virtual-cctv-gis-20261108/scenario-1.json",
+      "bytes": 4540,
+      "sha256": "a55c4590c0081fdeca8a1fd57753594cb340a4af0e4124882b3f4e59878af283"
+    }
+  ],
+  "notes": [
+    "외부 원본 PNG 3장(가상 CCTV 2장·기존 GCTV 1장), 실제 1920×1080. 일부 중간 harness 시도 원자료도 삭제하지 않음.",
+    "사진·분석·도로 판정 응답은 합성 fixture이며 실제 서버 ID가 아님.",
+    "본문 UI 조작은 마우스/버튼/폼으로 수행. 경로 선택용 읽기 전용 장면 상태 export를 served main.js에만 추가했고 저장소 source를 수정하지 않음.",
+    "주 실행 중 scenario-session.js와 virtual-camera-session.js가 수정되어 두 파일 최종본을 새 브라우저 load→capture→registration→result로 재검수. 마지막 실행 중 JS 변경 없음."
+  ]
+}

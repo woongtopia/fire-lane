@@ -1,0 +1,573 @@
+{
+  "experiment_id": "EXP-20261109-02",
+  "environment": {
+    "browser": "154.0.8037.57",
+    "platform": "cloud Linux",
+    "renderer": "SwiftShader",
+    "3d_version": "part/3d 9a8c454b + uncommitted JSONB key-order comparison fix identified by SHA256",
+    "gis_version": "origin/part/nav 9e071cab read-only archive",
+    "API": "synthetic same-origin scenario/registry/photos/analysis responses; shared in-memory fixture",
+    "external_dependencies": "Raster backgrounds neutral PNG fixture; actual MapLibre; glyph server403 isolated with emptyprotobuf response"
+  },
+  "checked": {
+    "3d": [
+      {
+        "name": "actual integrated 3D loads",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "actual UI installs one virtual CCTV",
+        "passed": true,
+        "actual": {
+          "p": [
+            -30.156,
+            14.5825
+          ],
+          "x": 805.7274517081929,
+          "y": 489.5790242571446,
+          "heading": 2.0245272609983544,
+          "road": "DM-193292-283547-YR44",
+          "rank": 132.08763818892248
+        }
+      },
+      {
+        "name": "save stores registry but no automatic photo duplicate",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "capture of saved scenario opens registration",
+        "passed": true,
+        "actual": "촬영 준비 완료 · VCCTV1_20261109012955687_0c2bb723-0731-41c7-b2b8-cbb10066903b.png · 서버 등록 전입니다. 등록·분석 화면에서 사진 등록·분석 요청을 눌러 주세요."
+      },
+      {
+        "name": "manual capture registered A original PNG",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "second scenario save stores same installation without extra photo",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "loading JSONB reordered A creates no new photos",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "capture of saved scenario opens registration",
+        "passed": true,
+        "actual": "촬영 준비 완료 · VCCTV1_20261109013027031_b6b3a338-e09e-43e2-ab8b-12021d7917e0.png · 서버 등록 전입니다. 등록·분석 화면에서 사진 등록·분석 요청을 눌러 주세요."
+      },
+      {
+        "name": "JSONB reordered scene can capture against original scenario and camera",
+        "passed": true,
+        "actual": null
+      }
+    ],
+    "gis": [
+      {
+        "name": "actual nav GIS map and CCTV layer initialized",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "GIS installed camera has same ID scenario and coordinates",
+        "passed": true,
+        "actual": {
+          "type": "Feature",
+          "id": "virtual-cctv-fd5bfbaa-dd67-400d-a918-cee7e589418e-105",
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              126.92636054800151,
+              35.14787195527458
+            ]
+          },
+          "properties": {
+            "camera_id": "virtual-cctv-fd5bfbaa-dd67-400d-a918-cee7e589418e-105",
+            "scenario_id": "scenario-1",
+            "display_name": "가상 CCTV 1",
+            "heading_deg": 2.0245272609983544,
+            "road_segment_id": "DM-193292-283547-YR44"
+          }
+        }
+      },
+      {
+        "name": "virtual icon has actual rendered hit target",
+        "passed": true,
+        "actual": {
+          "x": 800,
+          "y": 488,
+          "hit": true,
+          "top": "<canvas class=\"maplibregl-canvas\" tabindex=\"0\" aria-label=\"Map\" role=\"region\" width=\"1600\" height=\"1000\" style=\"width: 1600px; height: 1000px;\"></canvas>"
+        }
+      },
+      {
+        "name": "GIS clicked camera displays exact stored original PNG",
+        "passed": true,
+        "actual": {
+          "width": 1920,
+          "height": 1080,
+          "sha256": "787bb6647db33eaa7f95b850ce19e04e629cdcfe82cdcd70a5059aae89d868c5"
+        }
+      },
+      {
+        "name": "GIS photo query contains selected scenario and virtual camera",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "virtual icon has actual rendered hit target",
+        "passed": true,
+        "actual": {
+          "x": 800,
+          "y": 488,
+          "hit": true,
+          "top": "<canvas class=\"maplibregl-canvas\" tabindex=\"0\" aria-label=\"Map\" role=\"region\" width=\"1600\" height=\"1000\" style=\"width: 1600px; height: 1000px;\"></canvas>"
+        }
+      },
+      {
+        "name": "scenario B with no photos does not show scenario A image",
+        "passed": true,
+        "actual": "이 시나리오의 가상 CCTV에 등록된 사진이 없습니다."
+      },
+      {
+        "name": "scenario loading and GIS selection add no photo uploads",
+        "passed": true,
+        "actual": null
+      },
+      {
+        "name": "no browser JavaScript exceptions",
+        "passed": true,
+        "actual": []
+      }
+    ],
+    "passed": 18,
+    "failed_functional_checks": 0,
+    "javascript_exceptions": []
+  },
+  "source_hashes": {
+    "scene3d/integrated/scenario-session.js": "21a6243dbc15046bc0453af19ead2ad07045b82c251ddef748e3f38253f67ac1",
+    "scene3d/integrated/virtual-camera-session.js": "3231114d169e0579ee2fdda8d4e618d8352048fe4e003ce7ae432c409b1ec0d8",
+    "scene3d/integrated/scenario-library.js": "7975df2eadd9beb26d6bfbf7a2cd8873cfec8c3688d3db31affba8f516742de3",
+    "scene3d/cctv/virtual-camera-registration.js": "e1a0e4ea045614d1ed99cba4e4f099596c565db444781c7fe25e43ccd40a75a6",
+    "scene3d/cctv/analysis-input.js": "87189dc7a2c0c92981e901c53e9388b55476445112ed287bdbd9e9200ae0e8a4",
+    "scene3d/vehicles/playground/main.js": "a57e5d708044e26903ec7a856348a9c22d217ed1de99a16d8dfd07c4a6f56ddc"
+  },
+  "source_changed_during_3d_run": [],
+  "registered_virtual_cameras": [
+    {
+      "camera_id": "virtual-cctv-fd5bfbaa-dd67-400d-a918-cee7e589418e-105",
+      "display_number": 1,
+      "longitude": 126.92636054800151,
+      "latitude": 35.14787195527458,
+      "heading_deg": 2.0245272609983544,
+      "road_segment_id": "DM-193292-283547-YR44",
+      "scenario_id": "scenario-1",
+      "display_name": "가상 CCTV 1",
+      "created_at": "2026-11-09T02:00:01Z"
+    },
+    {
+      "camera_id": "virtual-cctv-fd5bfbaa-dd67-400d-a918-cee7e589418e-105",
+      "display_number": 1,
+      "longitude": 126.92636054800151,
+      "latitude": 35.14787195527458,
+      "heading_deg": 2.0245272609983544,
+      "road_segment_id": "DM-193292-283547-YR44",
+      "scenario_id": "scenario-2",
+      "display_name": "가상 CCTV 1",
+      "created_at": "2026-11-09T02:00:01Z"
+    }
+  ],
+  "photos": [
+    {
+      "photo_id": "photo-1",
+      "metadata": {
+        "road_segment_id": "DM-193292-283547-YR44",
+        "camera_id": "virtual-cctv-fd5bfbaa-dd67-400d-a918-cee7e589418e-105",
+        "source_kind": "simulation",
+        "captured_at": "2026-11-09T01:29:55.687Z",
+        "masking_status": "not_required",
+        "privacy_review_ref": "simulation-test",
+        "scenario_id": "scenario-1",
+        "scene_version": "capture-20261109012955687"
+      },
+      "filename": "VCCTV1_20261109012955687_0c2bb723-0731-41c7-b2b8-cbb10066903b.png",
+      "bytes": 1148573
+    },
+    {
+      "photo_id": "photo-2",
+      "metadata": {
+        "road_segment_id": "DM-193292-283547-YR44",
+        "camera_id": "virtual-cctv-fd5bfbaa-dd67-400d-a918-cee7e589418e-105",
+        "source_kind": "simulation",
+        "captured_at": "2026-11-09T01:30:27.031Z",
+        "masking_status": "not_required",
+        "privacy_review_ref": "simulation-test",
+        "scenario_id": "scenario-1",
+        "scene_version": "capture-20261109013027031"
+      },
+      "filename": "VCCTV1_20261109013027031_b6b3a338-e09e-43e2-ab8b-12021d7917e0.png",
+      "bytes": 1148573
+    }
+  ],
+  "GIS_api_requests": [
+    {
+      "method": "GET",
+      "path": "/api/v1/catalog",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/catalog",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/photos",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/photos",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/roads/status",
+      "query": {
+        "vehicle_profile_id": [
+          "vehicle-midsize-pumper-team-v1"
+        ],
+        "limit": [
+          "100"
+        ]
+      },
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/photos",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/scenarios",
+      "query": {
+        "limit": [
+          "100"
+        ]
+      },
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/scenarios/scenario-1/virtual-cameras",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/catalog",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/photos",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/photos",
+      "query": {
+        "scenario_id": [
+          "scenario-1"
+        ],
+        "limit": [
+          "100"
+        ]
+      },
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/roads/status",
+      "query": {
+        "scenario_id": [
+          "scenario-1"
+        ],
+        "vehicle_profile_id": [
+          "vehicle-midsize-pumper-team-v1"
+        ],
+        "road_segment_id": [
+          "DM-193292-283547-YR44"
+        ],
+        "limit": [
+          "100"
+        ]
+      },
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/photos",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/photos",
+      "query": {
+        "camera_id": [
+          "virtual-cctv-fd5bfbaa-dd67-400d-a918-cee7e589418e-105"
+        ],
+        "scenario_id": [
+          "scenario-1"
+        ]
+      },
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/catalog",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/photos/photo-1/content",
+      "query": {
+        "version": [
+          "1"
+        ]
+      },
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/roads/status",
+      "query": {
+        "vehicle_profile_id": [
+          "vehicle-midsize-pumper-team-v1"
+        ],
+        "limit": [
+          "100"
+        ]
+      },
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/photos",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/scenarios/scenario-2/virtual-cameras",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/photos",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/catalog",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/catalog",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/roads/status",
+      "query": {
+        "vehicle_profile_id": [
+          "vehicle-midsize-pumper-team-v1"
+        ],
+        "limit": [
+          "100"
+        ]
+      },
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/photos",
+      "query": {
+        "scenario_id": [
+          "scenario-2"
+        ],
+        "limit": [
+          "100"
+        ]
+      },
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/photos",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/roads/status",
+      "query": {
+        "scenario_id": [
+          "scenario-2"
+        ],
+        "vehicle_profile_id": [
+          "vehicle-midsize-pumper-team-v1"
+        ],
+        "road_segment_id": [
+          "DM-193292-283547-YR44"
+        ],
+        "limit": [
+          "100"
+        ]
+      },
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/photos",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/photos",
+      "query": {
+        "camera_id": [
+          "virtual-cctv-fd5bfbaa-dd67-400d-a918-cee7e589418e-105"
+        ],
+        "scenario_id": [
+          "scenario-2"
+        ]
+      },
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/catalog",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/roads/status",
+      "query": {
+        "vehicle_profile_id": [
+          "vehicle-midsize-pumper-team-v1"
+        ],
+        "limit": [
+          "100"
+        ]
+      },
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/photos",
+      "query": {},
+      "key": null,
+      "dataset": null,
+      "authorization_present": false
+    }
+  ],
+  "limitations": [
+    "Actual common DB/storage/model/EC2 deployment not tested; fixture IDs are synthetic",
+    "GIS raster background fixture; not basemap positional validation",
+    "Cloud glyph endpoint returned HTTP403: virtualsymbol did not render with failed glyph; successful emptyprotobuf glyph fixture enabled realicon mouseclick. Real deployment font availability remains unverified",
+    "Popup original PNG loaded and SHA matched, but stylesheets stayed unloaded in this exported synthetic environment even after15s. Popup styling not validated; cause unconfirmed",
+    "Initial missing Pretendard cache and initial pixel-popup assumption failures retained; GIS-only continuation reused the previously captured original PNG and saved scenario registry"
+  ],
+  "artifacts": {
+    "raw_root": "/workspace/firelane-evidence/scenario-gis-20261109",
+    "3d_screenshot": "01-3d-loaded-capture.png",
+    "gis_map_screenshot": "02-gis-installed-camera.png",
+    "gis_image_screenshot": "05-gis-original-photo-style-ready.png",
+    "gis_empty_screenshot": "04-gis-empty-other-scenario.png",
+    "first_3d_results": "01-3d-results-before-gis-cache-failure.json",
+    "gis_functional_results": "04-gis-glyph-fixture-results.json"
+  }
+}

@@ -62,6 +62,38 @@ test('API capture names an in-memory PNG and snapshots its original camera and o
   assert.equal(Object.hasOwn(prepared, 'directory'), false, 'an in-memory capture is not a saved file');
 });
 
+function registeredVirtualCapture() {
+  const value=capture(), id='virtual-cctv-session-105';
+  value.metadata.camera={gctv_number:105,display_number:1,direction_id:`${id}-direction-1`,
+    site_id:id,source_feature_index:null,cctv_site_id:id,position_status:'USER_PLACED_VIRTUAL',
+    registration_reason:null,server_registration:{camera_id:id,scenario_id:'scenario-abcd',
+      api_base:'https://api.example.test/api/v1',display_number:1,longitude:126.92676,
+      latitude:35.14899,heading_deg:180,road_segment_id:'DM-virtual-road'}};
+  return value;
+}
+
+test('registered virtual API capture uses its visible number without requiring a GCTV direction number',()=>{
+  const source=registeredVirtualCapture(),suffix='12345678-1234-4234-8234-123456789abc';
+  const prepared=prepareApiCapture(source,()=>suffix);
+  assert.equal(prepared.filename,`VCCTV1_20261027123456789_${suffix}.png`);
+  assert.equal(prepared.metadata.camera.gctv_number,105);
+  assert.equal(prepared.metadata.camera.direction_number,undefined);
+  source.metadata.camera.server_registration.scenario_id='scenario-ffff';
+  assert.equal(prepared.metadata.camera.server_registration.scenario_id,'scenario-abcd');
+});
+
+test('virtual API capture cannot use a wrong display number, unresolved road or unsaved registration',()=>{
+  for(const mutate of [
+    value=>{value.metadata.camera.display_number=2;},
+    value=>{value.metadata.camera.display_number=0;},
+    value=>{value.metadata.camera.server_registration.road_segment_id=null;},
+    value=>{delete value.metadata.camera.server_registration;},
+  ]) {
+    const source=registeredVirtualCapture();mutate(source);
+    assert.throws(()=>prepareApiCapture(source),/CCTV|도로/);
+  }
+});
+
 test('unregistered cameras and malformed capture identifiers never become API upload input', () => {
   for (const mutate of [
     (item) => { item.metadata.camera.position_status = 'USER_PLACED_VIRTUAL'; },

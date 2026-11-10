@@ -11,6 +11,7 @@ import { syntheticTrialRoad } from "../fixtures/trial-road.js";
 import { describeWeather } from "../weather/weather.js";
 import { describeTimeOfDay } from "../lighting/time-of-day.js";
 import { ROAD_SIDE_WALL_SPEC } from "../gis/roadside-walls.js";
+import { REGISTERED_GCTV_ONLY, getCaptureRegistrationError } from "./camera-registration.js";
 
 const response = (data, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => data });
 const saved = { filename: "GCTV_14_20261014_153000.png", directory: "/tmp/test-captures", width: 1920, height: 1080 };
@@ -149,7 +150,7 @@ test("user-installed camera metadata freezes position, rotated heading and sessi
   assert.equal(metadata.camera.position_status, "USER_PLACED_VIRTUAL");
   assert.equal(metadata.camera.cctv_site_id, null);
   assert.equal(metadata.camera.source_feature_index, null);
-  assert.equal(metadata.camera.registration_reason, "등록 GCTV만 공통 API로 보낼 수 있음");
+  assert.equal(metadata.camera.registration_reason, REGISTERED_GCTV_ONLY);
   assert.deepEqual(metadata.camera.config.position, [15, 20]);
   assert.equal(metadata.camera.config.heading_deg, 180);
   assert.equal(metadata.camera.config.height_m, 5);
@@ -165,6 +166,29 @@ test("user-installed camera metadata freezes position, rotated heading and sessi
   assert.equal(metadata.validation.ai_analysis, "NOT_RUN");
   assert.equal(metadata.validation.passability, null);
   assert.equal(metadata.road_mask.real_world_ground_truth, false);
+});
+
+test("registered virtual capture freezes the server scenario, camera and road without claiming a GIS source index", () => {
+  const id = "virtual-cctv-session-105";
+  const registration = { scenario_id: "scenario-abcd", api_base: "https://api.example.test/api/v1", camera_id: id,
+    display_number: 1, longitude: 126.92676, latitude: 35.14899, heading_deg: 180, road_segment_id: "DM-virtual-test" };
+  const selection = { siteId: id, directionId: `${id}-direction-1`,
+    settingsStatus: "TRIAL_NOT_FIELD_VERIFIED", config: { position: [15, 20], height_m: 5, heading_deg: 180, tilt_deg: 20 },
+    pose: { position: [15, 5, -20] }, installation: { kind: "USER_PLACED_VIRTUAL", position_status: "USER_PLACED_VIRTUAL",
+      session_id: "session", number: 105, display_number: 1, display_name: "가상 CCTV 1" } };
+  const metadata = buildCaptureMetadata({ selection, gctvNumber: 105, placementSnapshot: {}, site: {}, cameraData: {},
+    appearanceMode: "realistic", roadMask: true, virtualRegistration: registration });
+  registration.camera_id = "virtual-cctv-changed-106"; registration.road_segment_id = "DM-changed";
+  registration.scenario_id = "scenario-ffff"; selection.config.heading_deg = 270;
+  assert.equal(metadata.camera.cctv_site_id, id);
+  assert.equal(metadata.camera.source_feature_index, null);
+  assert.equal(metadata.camera.server_registration.camera_id, id);
+  assert.equal(metadata.camera.server_registration.scenario_id, "scenario-abcd");
+  assert.equal(metadata.camera.server_registration.road_segment_id, "DM-virtual-test");
+  assert.equal(metadata.camera.server_registration.heading_deg, 180);
+  assert.equal(metadata.camera.config.heading_deg, 180);
+  assert.equal(getCaptureRegistrationError(metadata.camera), null);
+  assert.equal(metadata.validation.real_camera_match, "NOT_VERIFIED");
 });
 
 test("user-installed capture provenance rejects mismatched folders or missing sessions while legacy metadata stays unchanged", () => {

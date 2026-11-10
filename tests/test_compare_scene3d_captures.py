@@ -341,13 +341,24 @@ def roadside_wall() -> dict:
             "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"}
 
 
+def roadside_brick_wall() -> dict:
+    return {**roadside_wall(), "revision": "roadside-walls-v3", "color": "#cdceca",
+            "road_width_lt_m": 6, "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+            "surface": {"revision": "off-white-brick-v1", "color": "#cdceca",
+                        "tile_m": [0.96, 0.28], "brick_pitch_m": [0.24, 0.07],
+                        "mortar_width_m": 0.01, "bump_scale_m": 0.003, "roughness": 0.97}}
+
+
 def set_roadside_wall(path: Path, walls) -> None:
     document = json.loads(path.read_text())
     document["metadata"]["scene"]["roadside_walls"] = walls
     path.write_text(json.dumps(document))
 
 
-@pytest.mark.parametrize("walls", [None, roadside_wall()])
+@pytest.mark.parametrize("walls", [None, roadside_wall(), {
+    **roadside_wall(), "revision": "roadside-walls-v2", "road_width_lt_m": 6,
+    "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+}, roadside_brick_wall()])
 def test_matching_wall_snapshots_and_legacy_absence_are_same_condition(tmp_path, walls):
     before, after = capture(tmp_path, "before"), capture(tmp_path, "after")
     if walls is not None:
@@ -375,6 +386,60 @@ def test_changed_walls_stop_comparison_before_model_or_worker(tmp_path, monkeypa
     report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
     assert report["status"] == "NOT_RUN"
     assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["roadside_walls"]}
+    assert report["reason"] == "CAMERA_SCENE_OR_PLACEMENTS_CHANGED"
+    assert report["width_accuracy"] is report["passability"] is None
+
+
+def test_changed_wall_width_limit_stops_comparison_before_inference(tmp_path, monkeypatch):
+    before, after = capture(tmp_path, "before"), capture(tmp_path, "after")
+    walls = {**roadside_wall(), "revision": "roadside-walls-v2", "road_width_lt_m": 6,
+             "road_width_basis": "GIS_DERIVED_MIN_WIDTH"}
+    set_roadside_wall(before, walls)
+    set_roadside_wall(after, {**walls, "road_width_lt_m": 7})
+    monkeypatch.setattr(comparison, "run_worker", lambda *_: pytest.fail("must not run"))
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda *_: pytest.fail("must not inspect model"))
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["status"] == "NOT_RUN"
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["roadside_walls"]}
+
+
+def test_brown_v2_and_brick_v3_walls_are_not_identical_capture_conditions(tmp_path, monkeypatch):
+    before, after = capture(tmp_path, "brown-wall"), capture(tmp_path, "brick-wall")
+    brown = {**roadside_wall(), "revision": "roadside-walls-v2", "road_width_lt_m": 6,
+             "road_width_basis": "GIS_DERIVED_MIN_WIDTH"}
+    brick = roadside_brick_wall()
+    for key in ("height_m", "thickness_m", "geometry", "road_width_lt_m", "road_width_basis"):
+        assert brown[key] == brick[key], "unchanged geometry does not erase an appearance change"
+    set_roadside_wall(before, brown)
+    set_roadside_wall(after, brick)
+    monkeypatch.setattr(comparison, "run_worker", lambda *_: pytest.fail("must not run"))
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda *_: pytest.fail("must not inspect model"))
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["status"] == "NOT_RUN"
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["roadside_walls"]}
+    assert report["reason"] == "CAMERA_SCENE_OR_PLACEMENTS_CHANGED"
+    assert report["width_accuracy"] is report["passability"] is None
+
+
+@pytest.mark.parametrize(("key", "value"), [
+    ("revision", "off-white-brick-v2"), ("color", "#ddddda"),
+    ("tile_m", [1.92, 0.28]), ("brick_pitch_m", [0.48, 0.07]),
+    ("mortar_width_m", 0.02), ("bump_scale_m", 0.006), ("roughness", 0.5),
+    ("future_texture_seed", 42),
+])
+def test_changed_nested_brick_surface_stops_comparison_before_inference(tmp_path, monkeypatch, key, value):
+    before, after = capture(tmp_path, "before-brick"), capture(tmp_path, "after-brick")
+    original = roadside_brick_wall()
+    changed = {**original, "surface": {**original["surface"], key: value}}
+    set_roadside_wall(before, original)
+    set_roadside_wall(after, changed)
+    monkeypatch.setattr(comparison, "run_worker", lambda *_: pytest.fail("must not run"))
+    monkeypatch.setattr(segmentation, "verify_model_files", lambda *_: pytest.fail("must not inspect model"))
+    report = comparison.compare(before, after, tmp_path / "missing", ["python"], tmp_path / "result.json", 10)
+    assert report["status"] == "NOT_RUN"
+    assert report["conditions"] == {"status": "MISMATCH", "different_fields": ["roadside_walls"]}
+    assert report["cases"]["before"]["conditions"]["roadside_walls"]["surface"] == original["surface"]
+    assert report["cases"]["after"]["conditions"]["roadside_walls"]["surface"] == changed["surface"]
     assert report["reason"] == "CAMERA_SCENE_OR_PLACEMENTS_CHANGED"
     assert report["width_accuracy"] is report["passability"] is None
 

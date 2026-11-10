@@ -9,6 +9,7 @@ import { createHistory, undoTarget, EDIT_KIND, UNDO_ERROR } from "../core/histor
 export const VIRTUAL_CAMERA_BASE_HALF_M = 0.14;
 const finitePoint = (p) => Array.isArray(p) && p.length === 2 && Array.from(p).every(Number.isFinite);
 const validHeading = (n) => Number.isFinite(n) && n >= 0 && n < 360;
+const validSession = (value) => typeof value === "string" && /^[A-Za-z0-9_.-]{1,128}$/.test(value);
 const failure = (code, reason) => ({ ok: false, code, reason });
 const copy = (record) => record ? { ...record, position: record.position.slice() } : null;
 const inputError = (reason) => { throw new Error(`가상 CCTV 입력 오류: ${reason}`); };
@@ -47,15 +48,18 @@ function copyBuildingExteriors(buildings) {
 }
 
 /** check는 미리보기용 순수 검사다. 변경은 유효한 확정과 화면 적용 성공 뒤에만 기록한다. */
-export function createVirtualCameraState({ roads, firstNumber, sessionId, bounds, buildings = [] } = {}) {
+export function createVirtualCameraState({ roads, firstNumber, sessionId, bounds, buildings = [],
+  createSessionId = () => globalThis.crypto.randomUUID() } = {}) {
   if (!Number.isInteger(firstNumber) || firstNumber < 1 || firstNumber > 999999) inputError("첫 CCTV 번호가 유효하지 않습니다.");
-  if (typeof sessionId !== "string" || !sessionId.trim()) inputError("설치 세션 ID가 필요합니다.");
+  if (!validSession(sessionId)) inputError("유효한 설치 세션 ID가 필요합니다.");
+  if (typeof createSessionId !== "function") inputError("설치 세션 ID 생성기가 필요합니다.");
   if (bounds !== undefined && (!Array.isArray(bounds) || bounds.length !== 4
       || !Array.from(bounds).every(Number.isFinite) || bounds[0] >= bounds[2] || bounds[1] >= bounds[3])) {
     inputError("장면 범위가 유효하지 않습니다.");
   }
   const sceneBounds = bounds?.slice(), buildingExteriors = copyBuildingExteriors(buildings);
   let records = new Map(), history = createHistory();
+  const issuedIds = new Set();
   let roadPlacement = createRoadPlacement(roads), nextNumber = firstNumber, nextDisplayNumber = 1, applying = false;
   const busy = () => failure("VIEW_UPDATE_IN_PROGRESS", "CCTV 화면 갱신을 마친 뒤 다시 조작해 주세요.");
   const unknown = () => failure("UNKNOWN_VIRTUAL_CAMERA", "현재 설치한 가상 CCTV를 선택해 주세요.");
@@ -101,6 +105,7 @@ export function createVirtualCameraState({ roads, firstNumber, sessionId, bounds
     if (!applied.ok) return applied;
     history.record(EDIT_KIND.ADD, null, record, records.size);
     records.set(record.id, record);
+    issuedIds.add(record.id);
     nextNumber++;
     nextDisplayNumber++;
     return { ok: true, record: copy(record), changed: true };
@@ -116,11 +121,20 @@ export function createVirtualCameraState({ roads, firstNumber, sessionId, bounds
     if (before.heading_deg === heading && before.position.every((v, i) => v === position[i])) {
       return { ok: true, record: copy(before), changed: false };
     }
-    const after = immutableRecord({ ...before, position, heading_deg: heading });
+    // 서버에 등록한 위치·방향은 덮어쓰지 않는다. 확정 편집은 새 설치 ID를 쓰되
+    // 화면 번호·촬영 폴더 번호는 유지하고 Undo는 이전 레코드와 ID를 복원한다.
+    let nextSession;
+    try { nextSession = createSessionId(); } catch { /* 실패는 배치와 이력을 보존한다. */ }
+    const nextId = validSession(nextSession) ? `virtual-cctv-${nextSession}-${before.number}` : null;
+    if (!nextId || issuedIds.has(nextId)) {
+      return failure("CAMERA_ID_UNAVAILABLE", "새 CCTV 설치 ID를 만들지 못해 기존 배치를 유지했습니다.");
+    }
+    const after = immutableRecord({ ...before, id: nextId, session_id: nextSession, position, heading_deg: heading });
     const applied = applyView(apply, after);
     if (!applied.ok) return applied;
     history.record(kind, before, after, [...records.keys()].indexOf(id));
-    records.set(id, after);
+    records = new Map([...records].map(([key, record]) => key === id ? [after.id, after] : [key, record]));
+    issuedIds.add(after.id);
     return { ok: true, record: copy(after), changed: true };
   }
 
@@ -170,8 +184,7 @@ export function createVirtualCameraState({ roads, firstNumber, sessionId, bounds
     const candidates = new Map(), numbers = new Set(), displayNumbers = new Set();
     let restoredNextNumber = nextNumber, restoredNextDisplayNumber = nextDisplayNumber;
     for (const input of values) {
-      if (!input || typeof input.session_id !== "string" || !input.session_id.trim()
-          || input.session_id.trim() !== input.session_id || input.session_id.length > 128
+      if (!input || !validSession(input.session_id)
           || !Number.isInteger(input.number) || input.number < firstNumber || input.number > 999999
           || !Number.isInteger(input.display_number) || input.display_number < 1 || input.display_number > 999999
           || input.id !== `virtual-cctv-${input.session_id}-${input.number}`
@@ -194,6 +207,7 @@ export function createVirtualCameraState({ roads, firstNumber, sessionId, bounds
     return { ok: true, records: [...candidates.values()].map(copy), commit() {
       if (committed) return;
       records = candidates;
+      for (const record of candidates.values()) issuedIds.add(record.id);
       history = restoredHistory;
       roadPlacement = checker;
       nextNumber = restoredNextNumber;
