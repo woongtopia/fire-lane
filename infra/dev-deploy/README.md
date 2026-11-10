@@ -2,7 +2,9 @@
 
 `dev` push의 `contract`가 성공하면 `.github/workflows/ec2-dev.yml`이 그 커밋을 기존 팀 시험 EC2에 배포한다. `main` 발표 배포와 GitHub Pages는 기존 절차를 유지한다. 구현·원격 설정·dev 반영·실제 첫 배포는 [이슈 #365](https://github.com/woongtopia/fire-lane/issues/365)의 근거로 구분한다. 현재 변경에는 기존 EC2 팀 화면의 HTTPS·인증 구성과 커밋 패키저를 재사용하기 위한 선행 파일, dev에 없던 3D 공통 API 촬영 분기가 포함된다. 최신 dev의 시나리오 저장·복원을 보존하며 3D 담당의 지정 승인을 거쳐 반영한다.
 
-마지막으로 확인한 실제 배포는 2026-11-10의 dev `b43ad672`·DB `e7c41a9d3b52`다(EXP-20261110-02, [MASTER §12-8](../../docs/MASTER.md#12-8-배포)). PR #438의 새 열을 백업·격리 복원 검증 뒤 적용하고 같은 커밋의 API·GIS·3D를 반영했다. 로그인 없는 공통 공개 시연 모드를 유지하며 양쪽 dataset catalog는 SegFormer B2만 새 분석 선택으로 제공한다. 자동 배포 재실행은 `already_current`로 같은 버전의 재검증에 성공했다. 현재 실행 버전은 서버의 배포 state·이미지와 대조하며, 아래 날짜별 기록은 각 작업 당시 상태로 읽는다. 실제 브라우저의 사진→AI→경로 전체 흐름은 미검증이다.
+마지막으로 확인한 실제 배포는 2026-11-10 15:18 KST의 dev `2b01bbce`다. PR #432 병합 후 자동 배포가 `outcome=deployed`로 완료됐다([배포 로그](https://github.com/woongtopia/fire-lane/actions/runs/42767465713/job/129667208329)). DB 마이그레이션 변경은 없으며 DB head는 `e7c41a9d3b52`를 유지한다.
+
+PR #438의 DB 복구·배포 당시 기록(2026-11-10)은 dev `b43ad672`·DB `e7c41a9d3b52`다(EXP-20261110-02, [MASTER §12-8](../../docs/MASTER.md#12-8-배포)). PR #438의 새 열을 백업·격리 복원 검증 뒤 적용하고 같은 커밋의 API·GIS·3D를 반영했다. 로그인 없는 공통 공개 시연 모드를 유지하며 양쪽 dataset catalog는 SegFormer B2만 새 분석 선택으로 제공한다. 자동 배포 재실행은 `already_current`로 같은 버전의 재검증에 성공했다. 현재 실행 버전은 서버의 배포 state·이미지와 대조하며, 아래 날짜별 기록은 각 작업 당시 상태로 읽는다. 실제 브라우저의 사진→AI→경로 전체 흐름은 미검증이다.
 
 ## 흐름과 보호 조건
 
