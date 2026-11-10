@@ -21,9 +21,11 @@ test('가상 CCTV 복원은 저장 ID·번호·설치 세션을 보존하고 새
   prepared.commit();
   assert.deepEqual(state.list(), source.list());
   assert.equal(state.historyInfo().count, 0);
-  assert.equal(state.move(a.id, [1, 1]).ok, true);
-  assert.equal(state.rotate(a.id, 45).ok, true);
-  assert.equal(state.remove(a.id).ok, true);
+  const moved = state.move(a.id, [1, 1]);
+  assert.equal(moved.ok, true);
+  const rotated = state.rotate(moved.record.id, 45);
+  assert.equal(rotated.ok, true);
+  assert.equal(state.remove(rotated.record.id).ok, true);
   for (let i = 0; i < 3; i++) assert.equal(state.undo().ok, true);
   assert.deepEqual(state.list(), source.list());
   const next = state.add([-5, 0], 0).record;
@@ -34,12 +36,31 @@ test('가상 CCTV 복원은 저장 ID·번호·설치 세션을 보존하고 새
   assert.equal(state.list().length, 3);
 });
 
+test('이동·회전으로 새로 발급한 설치 ID도 장면 복원에서 보존한다', () => {
+  const source = make();
+  const a = source.add([0, 0], 0).record;
+  const moved = source.move(a.id, [2, 0]).record;
+  const rotated = source.rotate(moved.id, 90).record;
+  const saved = source.list(), restored = make({ createSessionId: () => rotated.session_id });
+  const prepared = restored.prepareRestore(saved);
+  assert.equal(prepared.ok, true);
+  prepared.commit();
+  assert.deepEqual(restored.list(), saved);
+  assert.equal(rotated.number, a.number);
+  assert.equal(rotated.display_number, a.display_number);
+  assert.equal(rotated.id, `virtual-cctv-${rotated.session_id}-${a.number}`);
+  const before = read(restored);
+  assert.equal(restored.move(rotated.id, [3, 0]).code, 'CAMERA_ID_UNAVAILABLE');
+  assert.deepEqual(read(restored), before);
+});
+
 test('가상 CCTV의 중복 ID·저장 번호·표시 번호·잘못된 세션 및 위치는 복원을 거부한다', () => {
   const state = make(), a = state.add([0, 0], 0).record, before = read(state);
   const second = { ...a, number: 106, display_number: 2, id: 'virtual-cctv-current-session-106', position: [2, 0] };
   for (const values of [null, [null], [a, a], [a, { ...second, display_number: 1 }],
     [a, { ...second, id: 'virtual-cctv-other-105', session_id: 'other', number: 105 }],
     [{ ...a, number: 1 }], [{ ...a, id: 'unrelated' }], [{ ...a, session_id: '' }],
+    [{ ...a, session_id: 'bad/id', id: `virtual-cctv-bad/id-${a.number}` }],
     [{ ...a, heading_deg: NaN }], [{ ...a, position: [11, 0] }], [{ ...a, position: [20, 0] }]]) {
     assert.equal(state.prepareRestore(values).ok, false);
     assert.deepEqual(read(state), before);

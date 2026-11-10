@@ -4,7 +4,8 @@
    토큰은 이 클로저 안에서만 사용하며 파일·브라우저 저장소에 기록하지 않는다.
    토큰을 비우면 팀 사이트 로그인 세션(HttpOnly 쿠키)을 같은 출처 요청에만 싣는다(DECISIONS §399).
    인증 방식은 실행마다 고정한다. 다른 주소의 API는 쿠키를 보내지 않으므로 토큰이 필요하다. */
-import { isGisCctvId } from "./camera-registration.js";
+import { isGisCctvId, isVirtualCctvId, getCaptureRegistrationError } from "./camera-registration.js";
+import { ANALYSIS_TRIAL_DEFAULTS } from "./analysis-input.js";
 
 const ID = (value) => typeof value === "string" && value.trim().length > 0 && value.length <= 512;
 const OBJECT = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -54,11 +55,18 @@ function fixedInput(input) {
   }
   const { metadata: m, analysis: a, manifest } = input;
   if (!OBJECT(m) || m.source_kind !== "simulation" || !ID(m.road_segment_id)
-      || !isGisCctvId(m.camera_id) || !ID(m.scenario_id) || !ID(m.scene_version)
+      || !(isGisCctvId(m.camera_id) || isVirtualCctvId(m.camera_id)) || !ID(m.scenario_id) || !ID(m.scene_version)
       || !["masked", "not_required"].includes(m.masking_status) || !ID(m.privacy_review_ref)
       || !(m.captured_at === null || (typeof m.captured_at === "string" && Number.isFinite(Date.parse(m.captured_at))))
       || !OBJECT(manifest) || !OBJECT(a) || !ID(a.config_id) || !ID(a.vehicle_profile_id)) {
     throw new Error("사진 등록·분석에 필요한 촬영 조건을 확인해 주세요.");
+  }
+  if (isVirtualCctvId(m.camera_id)) {
+    const camera = manifest.capture?.camera, saved = camera?.server_registration;
+    if (getCaptureRegistrationError(camera) || camera?.cctv_site_id !== m.camera_id
+        || saved?.scenario_id !== m.scenario_id || saved?.road_segment_id !== m.road_segment_id) {
+      throw new Error("서버에 저장한 가상 CCTV의 시나리오·도로 연결을 확인해 주세요.");
+    }
   }
   const result = structuredClone({ metadata: pick(m, ["road_segment_id", "camera_id", "source_kind", "captured_at",
     "masking_status", "privacy_review_ref", "scenario_id", "scene_version"]), manifest,
@@ -87,6 +95,13 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
   clientRunId: suppliedClientRunId, photoIdempotencyKey, analysisIdempotencyKey,
   beforeStep, onRegistered, pageUrl = globalThis.location?.href } = {}, registrationOnly = false) {
   const base = normalizeAnalysisApiBase(apiBase, pageUrl), frozen = fixedInput(input);
+  if (!registrationOnly && frozen.analysis.config_id !== ANALYSIS_TRIAL_DEFAULTS.configId) {
+    throw new Error("현재 분석은 SegFormer B2 설정만 사용할 수 있습니다.");
+  }
+  const registeredApi = frozen.manifest.capture?.camera?.server_registration?.api_base;
+  if (isVirtualCctvId(frozen.metadata.camera_id) && registeredApi !== base) {
+    throw new Error("가상 CCTV를 저장한 서버와 사진 등록 API 주소가 다릅니다.");
+  }
   const session = usesSession(token);
   if (session) {
     let pageOrigin = null;
@@ -300,8 +315,9 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
       update({ publication_state: "history_only", reason_code: result.publication_reason_code }, run); return;
     }
     update({ stage: "verifying", publication_state: "unverified" }, run);
+    // 등록 GCTV도 시나리오 사진이다. 촬영 때 고정한 시나리오로만 게시 결과를 확인한다.
     const query = new URLSearchParams({ vehicle_profile_id: frozen.analysis.vehicle_profile_id,
-      road_segment_id: frozen.metadata.road_segment_id });
+      road_segment_id: frozen.metadata.road_segment_id, scenario_id: frozen.metadata.scenario_id });
     const data = await exchange(request(`/roads/status?${query}`, { headers: headers() }), 200, run);
     if (!Array.isArray(data.items) || data.items.length > 1 || data.next_cursor !== null) {
       malformed("현재 도로 상태 응답의 목록·페이지 정보가 맞지 않습니다.");

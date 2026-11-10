@@ -365,6 +365,7 @@ CAPTURE_REQUEST_COLUMNS = (
     "id", "incident_id", "context_id", "executor_tab_id", "scenario_id", "destination_lon", "destination_lat",
     "radius_m", "camera_ids", "vehicle_profile_id", "config_id", "requested_by", "status",
     "version", "items", "claimed_by", "claimed_at", "created_at", "updated_at", "expires_at",
+    "road_segment_ids",  # DECISIONS §418. 회차를 만든 뒤 바꾸지 않는다.
 )
 CAPTURE_REQUEST_UPDATABLE_COLUMNS = (
     "status", "version", "items", "claimed_by", "claimed_at", "updated_at", "expires_at",

@@ -1,0 +1,64 @@
+[
+  {
+    "capture": "captures/GCTV3/GCTV3-1_0001.json",
+    "size": [
+      1920,
+      1080
+    ],
+    "walls": {
+      "revision": "roadside-walls-v2",
+      "road_width_lt_m": 6,
+      "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+      "height_m": 10,
+      "color": "#8b5a2b",
+      "thickness_m": 0,
+      "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+      "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+    },
+    "mask_mode": "L",
+    "mask_counts": [
+      [
+        1448898,
+        0
+      ],
+      [
+        624702,
+        255
+      ]
+    ],
+    "visible_road_pixels": 624702,
+    "image_sha256": "a2b299ec6db24d3ee0023be95b8a5b12d192b333a1951972e4b260a1530568c2",
+    "mask_sha256": "67a9f16acd268b2a4360643a73a192d000f5762dcb150d54acae73a6e2918387"
+  },
+  {
+    "capture": "captures/GCTV4/GCTV4-4_0001.json",
+    "size": [
+      1920,
+      1080
+    ],
+    "walls": {
+      "revision": "roadside-walls-v2",
+      "road_width_lt_m": 6,
+      "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+      "height_m": 10,
+      "color": "#8b5a2b",
+      "thickness_m": 0,
+      "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+      "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+    },
+    "mask_mode": "L",
+    "mask_counts": [
+      [
+        978630,
+        0
+      ],
+      [
+        1094970,
+        255
+      ]
+    ],
+    "visible_road_pixels": 1094970,
+    "image_sha256": "c12983e14e8eff51b08f0adc77ed46ba5f43511e3b119874466fde7c020088d4",
+    "mask_sha256": "d029b8b65200cd0911e9ddf42b3946c27ffb2b4340d3446ca30b0c4edc0f9c87"
+  }
+]

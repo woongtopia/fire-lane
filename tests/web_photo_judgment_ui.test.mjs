@@ -97,8 +97,8 @@ test("분석 보기 실패는 같은 원본으로 돌아가며 즉시 판단을 
   assert.equal(ui.find(".cctv-photo-image").src,"https://example.test/north.jpg");
   assert.equal(ui.find('[data-photo-manage="add"]'),null,"사진 등록 버튼은 두지 않는다(2026-10-28 제거)");
   assert.deepEqual([...document.querySelectorAll("[data-evidence]")].map(button=>button.dataset.evidence),
-    ["original","segformer","dacup","measurement"]);
-  ui.find('[data-evidence="dacup"]').click();await flush();
+    ["original","segformer","measurement"]);
+  ui.find('[data-evidence="segformer"]').click();await flush();
   assert.deepEqual(requests,["/api/road-widths"]);
   assert.match(ui.find(".photo-evidence-caption").textContent,/분석 표시 불가/);
   assert.equal(ui.find(".cctv-photo-image").src,"https://example.test/north.jpg","문자열 원본 URL을 그대로 복원한다");

@@ -16,6 +16,9 @@ import { bindTimeOfDayControls, validateTimePeriod } from "../../integrated/time
 import { bindAnalysisPanel } from "../../integrated/analysis-panel.js";
 import { bindScenarioSession } from "../../integrated/scenario-session.js";
 import { createScenarioClient } from "../../integrated/scenario-api.js";
+import { createVirtualCameraSession } from "../../integrated/virtual-camera-session.js";
+import { virtualCameraRegistration } from "../../cctv/virtual-camera-registration.js";
+import { getCaptureRegistrationError } from "../../cctv/camera-registration.js";
 import { bindBuildToolbar } from "../../integrated/build-toolbar.js";
 import { createAutomaticCapture } from "../../integrated/automatic-capture.js";
 import { createCaptureRequestWorker } from "../../integrated/capture-request-worker.js";
@@ -28,6 +31,7 @@ let view, layer, state, display;
 let virtualCameraEditor = null, virtualCameraState = null;
 let analysisPanel = null;
 let scenarioSession = null, scenarioBusy = false;
+let virtualCameraSession = null;
 let buildToolbar = null;
 let automaticCapture = null, sceneCaptureBusy = false;
 let captureWorker = null, captureConnection = null;
@@ -942,7 +946,13 @@ async function initialize() {
         placementSnapshot:state.snapshot(),site,cameraData,appearanceMode:view.getGisAppearance(),
         appearanceRevision:SURFACE_APPEARANCE_REVISION,roadMask:true,faultSimulation:fault,weather,
         roadsideWalls:view.getRoadsideWalls?.() ?? null,
+        virtualRegistration:selection.installation ? virtualCameraSession?.capture(
+          virtualCameraState.list().find(record=>record.id===selection.siteId)) : null,
         ...(lighting ? {lighting} : {})});
+      if (captureUi.captureMode==='common-api') {
+        const registrationError=getCaptureRegistrationError(metadata.camera);
+        if(registrationError)throw new Error(registrationError);
+      }
       captureStage='이미지·도로면 마스크 생성';
       const frame=await captureCctvFrame({THREE,renderer:view.renderer,scene:view.scene,camera:selection.camera,
         includeRoadMask:true,faultSimulation:fault,weather});
@@ -1164,6 +1174,8 @@ async function initialize() {
     virtualCameraState=createVirtualCameraState({roads:view.getPlacementRoads(),firstNumber:cameras.length+1,
       sessionId:crypto.randomUUID(),bounds:site.bounds,buildings:site.buildings});
     const syncInstalledCameras=(records)=>{
+      const previousFaults=new Map([...installed.values()].map(({camera,direction})=>[
+        camera.gctv_number,faultSimulation.get(camera.id,direction.id)]));
       const ids=new Set(records.map(record=>record.id));
       for (const [id,previous] of installed) if (!ids.has(id)) {
         display.removeVirtualCamera(id);
@@ -1179,7 +1191,7 @@ async function initialize() {
         const previous=installed.get(record.id);
         if (!previous) {
           display.addVirtualCamera(camera,roadSite);
-          const restored=removedCameraFaults.get(record.id);
+          const restored=previousFaults.get(record.number) ?? removedCameraFaults.get(record.id);
           if(restored)faultSimulation.set(record.id,direction.id,restored.mode);
         } else if(previous.direction.heading_deg!==direction.heading_deg
             || previous.camera.position.some((value,index)=>value!==camera.position[index])) {
@@ -1243,6 +1255,8 @@ async function initialize() {
         preview_collapsed:$('collapse-preview').getAttribute('aria-expanded')==='false',
         objects_open:$('vehicles').closest('details').open},
     });
+    const scenarioApiBase=()=>$('scenario-api-base').value.trim() || $('analysis-api-base').value.trim() || '/api/v1';
+    virtualCameraSession=createVirtualCameraSession({site,getState:getSceneState,getApiBase:scenarioApiBase});
     const restoreSceneState=(next)=>{
       const environment=next.environment;
       if(!['data','realistic'].includes(environment.appearance))throw new Error('저장된 도로 표시 방식이 올바르지 않습니다.');
@@ -1330,16 +1344,23 @@ async function initialize() {
     };
     startScenarioSession=()=>{
       let previousControls=true;
-      const libraryClient=createScenarioClient({getConnection:()=>({
-        apiBase:$('scenario-api-base').value.trim() || $('analysis-api-base').value.trim() || '/api/v1',
-      })});
+      const connectionInputs=['scenario-api-base','analysis-api-base'].map($),previousDisabled=new Map();
+      const libraryClient=createScenarioClient({getConnection:()=>({apiBase:scenarioApiBase()}),
+        getVirtualCameras:document=>document.virtual_cameras.map(record=>virtualCameraRegistration(record,site))});
       scenarioSession=bindScenarioSession({root:document.body,fingerprint,getState:getSceneState,restoreState:restoreSceneState,
         libraryClient,getThumbnail:()=>view.captureThumbnail(),
-        onSceneIdentity:id=>captureConnection?.setScenarioId(id || ''),
+        onSceneIdentity:(id,document,registration)=>{
+          virtualCameraSession.setScenario(id,document,registration);
+          captureConnection?.setScenarioId(id || '');
+        },
         canUse:()=>!failed && !disposed && !$('analysis-dialog').open && mode==='idle' && !drag && rotatePointerId===null && !virtualCameraEditor.isBusy()
           && !captureUi.busy && !captureUi.folderBusy,
         onBusy(busy) {
           scenarioBusy=busy;
+          for(const input of connectionInputs) {
+            if(busy){previousDisabled.set(input,input.disabled);input.disabled=true;}
+            else input.disabled=previousDisabled.get(input) ?? false;
+          }
           if(busy){previousControls=view.controls.enabled;view.controls.enabled=false;}
           else view.controls.enabled=previousControls;
           cameraPicker.setDirectionShortcutsEnabled(!busy && cameraOptions.get(captureUi.directionId)?.camera.position_status!=='USER_PLACED_VIRTUAL');

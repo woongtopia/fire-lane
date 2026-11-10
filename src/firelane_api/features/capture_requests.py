@@ -1,7 +1,8 @@
-"""도착지 촬영 요청 API (09 §2.2, DECISIONS §383).
+"""도착지 촬영 요청 API (09 §2.2, DECISIONS §383·§418).
 
 GIS가 도착지 반경 안 CCTV로 회차를 만들고, 지정 3D 탭이 목록에서 회차를 찾아 PUT으로 수령·진행·
 종료를 보고한다. 사진·분석은 기존 /photos·/analysis-jobs가 만든다. simulation 데이터셋만 쓴다.
+GIS가 안전 경로의 도로를 road_segment_ids로 보내면 3D는 그 도로를 찍는 방향만 촬영한다(§418).
 """
 from __future__ import annotations
 
@@ -47,6 +48,8 @@ class CreateCaptureRequestIn(RequestModel):
     camera_ids: Annotated[list[Text], Field(min_length=1, max_length=100)]
     vehicle_profile_id: Text
     config_id: Text
+    # 선택. 이번 회차에 찍을 도로(안전 경로의 도로). 없으면 요청 CCTV의 모든 방향을 찍는다(§418).
+    road_segment_ids: Annotated[list[Text], Field(min_length=1, max_length=200)] | None = None
 
     @model_validator(mode="after")
     def agreed_values(self) -> Self:
@@ -55,6 +58,9 @@ class CreateCaptureRequestIn(RequestModel):
                            fields={"radius_m": "합의한 반경과 다릅니다."})
         if len(set(self.camera_ids)) != len(self.camera_ids):
             raise ApiError("invalid_input", "같은 CCTV를 두 번 보낼 수 없습니다.", fields={"camera_ids": "중복"})
+        if self.road_segment_ids is not None and len(set(self.road_segment_ids)) != len(self.road_segment_ids):
+            raise ApiError("invalid_input", "같은 도로를 두 번 보낼 수 없습니다.",
+                           fields={"road_segment_ids": "중복"})
         # Active model policy belongs to create(), after idempotent replay lookup.
         if self.vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M:
             raise ApiError("invalid_input", "catalog에 등록된 차량과 분석 설정을 선택해 주세요.")
@@ -140,6 +146,8 @@ def create_capture_request(request: Request, body: CreateCaptureRequestIn) -> JS
         result = capture_requests.create(tx, values)
         return StoredResponse(201, result, resource_id=result["capture_request_id"])
 
+    # 도로 목록이나 신고 ID가 없는 요청은 그 필드를 추가하기 전과 같은 재전송 본문으로 비교한다.
+    # 빠진 것과 null은 같은 뜻이다. 이 모델의 다른 필드는 null을 받지 않는다.
     result = execute_idempotent(request, payload=body.model_dump(mode="json", exclude_none=True), action=save)
     return JSONResponse(result.body, status_code=result.status_code)
 

@@ -12,6 +12,20 @@ export function scenarioDocument(state, fingerprint, now = new Date()) {
     selection: state.selection, panels: state.panels };
 }
 
+/** 저장 연결과 사진 등록이 같은 촬영 조건을 비교한다. 고장 기록 순서는 조건이 아니다. */
+export function scenarioSceneContent(state) {
+  const environment = structuredClone(state.environment);
+  // 화면 시점·선택·패널·저장 시각과 움직이는 비·눈의 시간만 비교에서 제외한다.
+  if (environment?.weather?.weather) delete environment.weather.weather.phase_s;
+  const faults = [...state.faults].sort((a, b) => a.direction_id.localeCompare(b.direction_id)
+    || a.site_id.localeCompare(b.site_id));
+  // PostgreSQL JSONB에서 되돌아온 객체의 키 순서는 촬영 조건이 아니다.
+  // 좌표·배치 배열의 순서와 실제 값은 유지하고 객체 키만 정규화한다.
+  return JSON.stringify({ placements: state.placements, virtual_cameras: state.virtual_cameras,
+    environment, faults }, (_key, value) => value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value);
+}
+
 export function readScenario(text, fingerprint) {
   if (typeof text !== 'string' || new TextEncoder().encode(text).length > MAX_SCENARIO_BYTES) {
     throw new Error('시나리오 파일은 2MB 이하의 JSON이어야 합니다.');
@@ -51,12 +65,16 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
   const disable = value => { for (const button of buttons) button.disabled = value; };
   const library = libraryClient ? bindScenarioLibrary({ root, client: libraryClient, fingerprint,
     getDocument: () => current(), getThumbnail, canUse: () => !loading && !restoring && canUse(), onBusy,
-    restoreDocument(text, item) { restoreText(text); persist(true); onSceneIdentity(item?.scenario_id ?? null); },
-    onStored(item, saved) {
+    restoreDocument(text, item, registration) {
+      const saved = restoreText(text);
+      persist(true); onSceneIdentity(item?.scenario_id ?? null, saved, registration);
+    },
+    onStored(item, saved, registration) {
       // 재시도는 과거 저장본일 수 있다. 다른 현재 장면에 그 서버 ID를 붙이지 않는다.
-      const content = value => JSON.stringify({ ...value, saved_at: null });
-      const sameScene = saved && content(saved) === content(current());
-      persist(true); onSceneIdentity(sameScene ? item?.scenario_id ?? null : null);
+      const sameScene = saved?.scene_fingerprint === fingerprint
+        && scenarioSceneContent(saved) === scenarioSceneContent(current());
+      persist(true); onSceneIdentity(sameScene ? item?.scenario_id ?? null : null, sameScene ? saved : null,
+        sameScene ? registration : null);
     },
     onStatus(message, kind) { report(message, kind === 'error'); if (kind !== 'error') onStatus(message, kind); },
   }) : null;
@@ -100,6 +118,7 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
     catch (error) { if (error.sceneApplied) onSceneIdentity(null); throw error; }
     finally { restoring = false; }
     storageBlocked = false; lastContent = null;
+    return value;
   }
   function exportFile() {
     if (loading || disposed || library?.isBusy()) return;

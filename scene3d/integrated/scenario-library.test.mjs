@@ -21,7 +21,7 @@ function fixture(t, methods = {}) {
   const win = dom.window, doc = win.document;
   win.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   win.HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new win.Event('close')); };
-  const urls = [], revoked = [], busy = [], statuses = [], calls = [], restored = [];
+  const urls = [], revoked = [], busy = [], statuses = [], calls = [], restored = [], registrations = [], storedRegistrations = [];
   let value = document(), allowed = true, captures = 0, stored = 0;
   const png = new Blob(['synthetic PNG'], { type: 'image/png' });
   win.URL.createObjectURL = blob => { assert.equal(blob, png); const url = `blob:preview-${urls.length}`; urls.push(url); return url; };
@@ -35,15 +35,15 @@ function fixture(t, methods = {}) {
   };
   const ui = bindScenarioLibrary({ root: doc.body, client, fingerprint,
     getDocument: () => value, getThumbnail: () => { captures++; return Promise.resolve(png); },
-    restoreDocument(text) {
+    restoreDocument(text, _item, registration) {
       assert.equal(busy.at(-1), false, '날씨·시간대·가상 CCTV 제어기는 동기 복원 전에 잠금을 풀어야 한다');
-      restored.push(readScenario(text, fingerprint));
+      restored.push(readScenario(text, fingerprint)); registrations.push(registration);
     }, canUse: () => allowed,
-    onBusy: next => busy.push(next), onStatus: (message, kind) => statuses.push({ message, kind }), onStored: () => stored++,
+    onBusy: next => busy.push(next), onStatus: (message, kind) => statuses.push({ message, kind }), onStored: (_item, _document, registration) => { stored++; storedRegistrations.push(registration); },
   });
   const dialog = doc.querySelector('dialog');
   t.after(() => { ui.dispose(); dom.window.close(); });
-  return { ui, client, win, doc, dialog, urls, revoked, busy, statuses, calls, restored, png,
+  return { ui, client, win, doc, dialog, urls, revoked, busy, statuses, calls, restored, registrations, storedRegistrations, png,
     click(name) { dialog.querySelector(`[data-action="${name}"]`).click(); },
     button(name) { return dialog.querySelector(`[data-action="${name}"]`); },
     get message() { return dialog.querySelector('[role="status"]').textContent; },
@@ -88,6 +88,68 @@ test('실패 후 현재 장면 새로 저장을 고르면 새 문서·PNG 촬영
   assert.notEqual(sent[0].idempotencyKey, sent[1].idempotencyKey);
   assert.equal(sent[1].document.environment.period, 'night');
   assert.equal(f.stored(), 0);
+});
+
+test('장면 저장 뒤 CCTV 부분 등록 실패는 완료 처리하지 않고 같은 저장을 재시도한다', async t => {
+  const sent = []; let completed = false;
+  const f = fixture(t, { async create(payload) {
+    sent.push(payload);
+    if (!completed) { const error = new Error('가상 CCTV 등록 1/2개를 확인했습니다.'); error.scenario_saved = true; throw error; }
+    return item();
+  } });
+  await f.ui.save();
+  assert.match(f.message, /장면 저장 후 CCTV 연결을 마치지 못했습니다.*1\/2/);
+  assert.equal(f.stored(), 0);
+  completed = true; f.click('retry'); await tick();
+  assert.equal(sent[1], sent[0]); assert.equal(f.captures(), 1); assert.equal(f.stored(), 1);
+});
+
+test('불러올 CCTV 등록이 실패하면 현재 장면은 복원하지 않는다', async t => {
+  const f = fixture(t, { async document() { throw new Error('가상 CCTV 등록을 확인하지 못했습니다.'); } });
+  await f.ui.open(); f.dialog.querySelector('article button').click(); await tick();
+  assert.equal(f.restored.length, 0); assert.equal(f.stored(), 0);
+  assert.match(f.message, /불러오기 실패.*가상 CCTV.*현재 장면은 유지/);
+  assert.equal(f.dialog.querySelector('article button').disabled, false);
+});
+
+test('불러오기 등록 근거는 문서와 분리해 전달하고 누락 카메라는 안내한다', async t => {
+  const loaded = { ...document(), virtual_cameras: [
+    { id: 'virtual-cctv-test-105', display_number: 1 },
+    { id: 'virtual-cctv-test-106', display_number: 2 },
+  ] };
+  for (const camera_ids of [[], ['virtual-cctv-test-105'], ['virtual-cctv-test-105', 'virtual-cctv-test-106']]) {
+    const proof = { scenario_id: 'scenario-1', api_base: 'https://firelane.example/api/v1', camera_ids };
+    const f = fixture(t, { async document() { return loaded; }, cameraRegistration(result) {
+      assert.equal(result, loaded, 'API가 반환한 객체를 직렬화 전에 조회한다');
+      return structuredClone(proof);
+    } });
+    await f.ui.open(); f.dialog.querySelector('article button').click(); await tick();
+    assert.deepEqual(f.restored, [loaded]); assert.deepEqual(f.registrations, [proof]);
+    assert.equal(f.dialog.open, false);
+    const message = f.statuses.at(-1).message;
+    assert.match(message, /불러왔습니다/);
+    if (camera_ids.length < 2) assert.match(message, new RegExp(`CCTV ${2 - camera_ids.length}대.*서버에 새로 저장`));
+    else assert.doesNotMatch(message, /서버에 새로 저장/);
+    assert.equal(Object.hasOwn(f.restored[0], 'camera_ids'), false);
+  }
+});
+
+test('등록 조회 기능이 없는 저장본도 열되 이전 등록을 추정하지 않고 null로 전달한다', async t => {
+  const loaded = { ...document(), virtual_cameras: [{ id: 'virtual-cctv-test-105', display_number: 1 }] };
+  const f = fixture(t, { async document() { return loaded; } });
+  await f.ui.open(); f.dialog.querySelector('article button').click(); await tick();
+  assert.deepEqual(f.registrations, [null]); assert.deepEqual(f.restored, [loaded]);
+  assert.match(f.statuses.at(-1).message, /CCTV 1대.*서버에 새로 저장/);
+});
+
+test('저장 성공 등록 근거는 정확한 응답 객체에서 읽어 별도 인자로 전달한다', async t => {
+  const saved = item(), proof = { scenario_id: saved.scenario_id,
+    api_base: 'https://firelane.example/api/v1', camera_ids: [] };
+  const f = fixture(t, { async create() { return saved; }, cameraRegistration(result) {
+    assert.equal(result, saved); return structuredClone(proof);
+  } });
+  await f.ui.save();
+  assert.deepEqual(f.storedRegistrations, [proof]);
 });
 
 test('목록은 썸네일·요약을 보여주고 조회·취소는 복원하지 않으며 선택한 항목만 복원한다', async t => {
@@ -152,6 +214,7 @@ test('목록·본문·썸네일의 늦은 응답은 닫힌 화면이나 현재 �
   assert.equal(signal.aborted, true);
   content.resolve(document()); thumbnail.resolve(f.png); await tick();
   assert.equal(f.restored.length, 0); assert.equal(f.urls.length, 0);
+  assert.equal(f.registrations.length, 0, '닫힌 조회의 늦은 응답은 등록 근거도 적용하지 않는다');
 });
 
 test('빈 목록·조회 실패·더 보기와 재시도는 장면 복원 없이 목록만 변경한다', async t => {

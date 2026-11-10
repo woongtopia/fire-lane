@@ -1,0 +1,18 @@
+[
+  {
+    "photo_id": "photo-1",
+    "camera_id": "virtual-cctv-fd5bfbaa-dd67-400d-a918-cee7e589418e-105",
+    "scenario_id": "scenario-1",
+    "road_segment_id": "DM-193292-283547-YR44",
+    "bytes": 1148573,
+    "sha256": "787bb6647db33eaa7f95b850ce19e04e629cdcfe82cdcd70a5059aae89d868c5"
+  },
+  {
+    "photo_id": "photo-2",
+    "camera_id": "virtual-cctv-fd5bfbaa-dd67-400d-a918-cee7e589418e-105",
+    "scenario_id": "scenario-1",
+    "road_segment_id": "DM-193292-283547-YR44",
+    "bytes": 1148573,
+    "sha256": "787bb6647db33eaa7f95b850ce19e04e629cdcfe82cdcd70a5059aae89d868c5"
+  }
+]

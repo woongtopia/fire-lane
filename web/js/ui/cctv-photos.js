@@ -264,7 +264,6 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       ${analysis ? `<div class="photo-evidence-controls" role="group" aria-label="사진 분석 보기">
         <button type="button" data-evidence="original" aria-pressed="true">원본</button>
         <button type="button" data-evidence="segformer" aria-pressed="false">SegFormer</button>
-        <button type="button" data-evidence="dacup" aria-pressed="false">DaCUP</button>
         <button type="button" data-evidence="measurement" aria-pressed="false">측정선</button>
         <p class="photo-evidence-caption" role="status" aria-live="polite"></p>
       </div>` : ""}

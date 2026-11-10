@@ -78,9 +78,19 @@ function fixture() {
     selected(record); return record;
   };
   const remove = record => { const result = state.remove(record.id, () => sync(state.list().filter(item => item.id !== record.id))); selected(null); return result; };
+  const move = (record, position) => {
+    const result = state.move(record.id, position, next => sync(state.list().map(item => item.id === record.id ? next : item)));
+    if (result.ok) selected(result.record);
+    return result;
+  };
+  const rotate = (record, heading) => {
+    const result = state.rotate(record.id, heading, next => sync(state.list().map(item => item.id === record.id ? next : item)));
+    if (result.ok) selected(result.record);
+    return result;
+  };
   const undo = () => { const result = state.undo(records => sync(records)); selected(result.record); return result; };
   const label = record => cameraLabels.find(entry => entry.camera.id === record.id)?.el;
-  return { state, drawn, faultSimulation, get, add, remove, undo, selected, label, failures, pickerState, pickerWarnings,
+  return { state, drawn, faultSimulation, get, add, move, rotate, remove, undo, selected, label, failures, pickerState, pickerWarnings,
     originals: () => ({ camera: cameraLabels[0].camera, road: roadSites.get(original.id), option: cameraOptions.get('registered-direction'), label: originalLabel.textContent }),
     originalValues: { camera: original, road: originalRoad, option: originalOption, label: 'GCTV 1' } };
 }
@@ -128,6 +138,56 @@ test('삭제/Undo 뒤 정상 복구한 CCTV를 다시 삭제해도 예전 고장
   assert.equal(f.faultSimulation.get(second.id, `${second.id}-direction-1`).mode, 'normal');
   assert.equal(f.label(second).dataset.faultMode, 'normal');
 });
+
+test('확정 이동의 새 설치 ID는 지도·검색·촬영 방향에 반영되고 Undo는 이전 ID를 복원한다', () => {
+  const f = fixture(), original = f.add();
+  f.pickerState.setQuery('CCTV 1');
+  const result = f.move(original, [3, 4]);
+  assert.equal(result.ok, true);
+  const moved = result.record;
+  assert.notEqual(moved.id, original.id);
+  assert.equal(moved.number, original.number);
+  assert.equal(moved.display_number, original.display_number);
+  assert.equal(f.drawn.has(original.id), false);
+  assert.equal(f.label(original), undefined);
+  assert.equal(f.drawn.get(moved.id).roadSite.directions[0].id, `${moved.id}-direction-1`);
+  assert.deepEqual(f.drawn.get(moved.id).camera.position, [3, 4]);
+  assert.equal(f.label(moved).textContent, '가상 CCTV 1');
+  assert.deepEqual(f.pickerState.snapshot().entries.map(entry => entry.cameraId), [moved.id]);
+  assert.equal(f.undo().ok, true);
+  assert.equal(f.drawn.has(moved.id), false);
+  assert.deepEqual(f.state.get(original.id), original);
+  assert.deepEqual(f.pickerState.snapshot().entries.map(entry => entry.cameraId), [original.id]);
+  assert.deepEqual(f.originals(), f.originalValues);
+  assert.deepEqual(f.failures, []);
+});
+
+for (const [initialButton, changedButton, expectedMode] of [
+  [null, 'fault-dirty', 'lens_obscured'], ['fault-offline', 'fault-reset', 'normal'],
+]) {
+  test(`회전 후 장애를 ${expectedMode}로 바꾸면 Undo는 이전 ID와 현재 장애 상태를 함께 유지한다`, () => {
+    const f = fixture(), original = f.add();
+    if (initialButton) f.get(initialButton).click();
+    const result = f.rotate(original, 180);
+    assert.equal(result.ok, true);
+    const rotated = result.record;
+    assert.notEqual(rotated.id, original.id);
+    assert.equal(rotated.display_number, original.display_number);
+    f.get(changedButton).click();
+    assert.equal(f.faultSimulation.get(rotated.id, `${rotated.id}-direction-1`).mode, expectedMode);
+    assert.equal(f.undo().ok, true);
+    assert.deepEqual(f.state.get(original.id), original);
+    assert.equal(f.drawn.has(rotated.id), false);
+    assert.equal(f.faultSimulation.get(original.id, `${original.id}-direction-1`).mode, expectedMode);
+    assert.equal(f.label(original).dataset.faultMode, expectedMode);
+    assert.equal(f.label(original).dataset.faultCount, expectedMode === 'normal' ? '0' : '1');
+    assert.equal(f.pickerWarnings.has(rotated.id), false);
+    assert.equal(f.pickerWarnings.get(original.id), expectedMode === 'normal' ? undefined : expectedMode);
+    assert.equal(f.get('fault-summary').hidden, expectedMode === 'normal');
+    assert.deepEqual(f.originals(), f.originalValues);
+    assert.deepEqual(f.failures, []);
+  });
+}
 
 test('실제 설치 동기화는 등록 주소를 보존하며 표시 번호로 검색하고 삭제·Undo를 반영한다',()=>{
   const f=fixture();

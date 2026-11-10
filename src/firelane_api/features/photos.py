@@ -307,6 +307,15 @@ def replace_photo(request: Request, photo_id: str, metadata: Annotated[str, Form
         if previous["version"] != body.expected_version:
             raise ApiError("version_conflict", "사진이 변경되었습니다. 최신 정보를 불러온 뒤 다시 수정해 주세요.",
                            fields={"current_version": previous["version"]})
+        if previous["road_segment_id"] != body.road_segment_id:
+            # 위 FOR UPDATE는 분석 접수의 사진 KEY SHARE 잠금과 줄을 선다. 분석 이력의
+            # 도로는 FK로 고정되므로 파일을 올리기 전에 바꿀 수 없는 이유를 안내한다.
+            has_analysis = tx.execute(sql.SQL("SELECT 1 FROM {} WHERE photo_id = %s LIMIT 1").format(
+                tx.table("analysis_job")), (photo_id,)).fetchone()
+            if has_analysis is not None:
+                raise ApiError("invalid_input", "분석 이력이 있는 사진은 도로를 변경할 수 없습니다. "
+                               "올바른 도로를 선택해 새 사진으로 등록해 주세요.",
+                               fields={"metadata.road_segment_id": "분석 이력이 있어 변경할 수 없습니다."})
         if prepared is None and any(previous[name] != getattr(body, name) for name in (
                 "masking_status", "privacy_review_ref")):
             raise ApiError("invalid_input", "비식별 확인 정보를 바꾸려면 사진 파일을 함께 올려 주세요.")

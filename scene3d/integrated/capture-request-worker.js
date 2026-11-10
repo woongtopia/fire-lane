@@ -1,5 +1,6 @@
 /* 지정 3D 탭의 공통 촬영 회차 수신·수령·진행 보고. 촬영 자체는 기존 실행기에 위임한다. */
 import { createCaptureRequestClient, CaptureRequestError, captureReportItems } from '../cctv/capture-request-client.js';
+import { readRequestedRoadIds } from '../cctv/capture-road-filter.js';
 
 const clone=value=>structuredClone(value);
 const text=value=>typeof value==='string' && value.trim()===value && value.length>0 && value.length<=200 && !/[\x00-\x1f\x7f]/.test(value);
@@ -8,6 +9,14 @@ const expected=new Set(['normal','detour','blocked','analysis_unavailable']);
 const identityKeys=['capture_request_id','context_id','executor_tab_id','scenario_id','config_id','vehicle_profile_id','radius_m'];
 const itemKey=item=>JSON.stringify([item.camera_id,item.direction_id]);
 const problem=(code,message)=>new CaptureRequestError(code,message);
+function requestedRoadIds(request) {
+  try {return readRequestedRoadIds(request);}
+  catch {throw problem('invalid_response','촬영 회차의 요청 도로 목록이 올바르지 않습니다.');}
+}
+const roadIdentity=request=>{
+  const ids=requestedRoadIds(request);
+  return JSON.stringify(ids===null?null:[...ids].sort());
+};
 function sameItems(left,right) {
   const canonical=items=>JSON.stringify(items.map(item=>({...item,captured_at:item.captured_at===null?null:new Date(item.captured_at).toISOString()})));
   return canonical(left)===canonical(right);
@@ -65,6 +74,7 @@ export function createCaptureRequestWorker({executor,getContext,onChange=()=>{},
     if(identityKeys.some(key=>next[key]!==original[key])
       || next.destination.lon!==original.destination.lon || next.destination.lat!==original.destination.lat
       || JSON.stringify([...next.camera_ids].sort())!==JSON.stringify([...original.camera_ids].sort())
+      || roadIdentity(next)!==roadIdentity(original)
       || next.version<active.resource.version)throw problem('invalid_response','촬영 회차의 대상·조건 또는 버전이 달라졌습니다.');
     if(active.claimed && !['cancelled','expired'].includes(next.status)) {
       const targets=new Map(active.planned.map(item=>[itemKey(item),item]));
@@ -95,6 +105,10 @@ export function createCaptureRequestWorker({executor,getContext,onChange=()=>{},
     const items=captureReportItems(value.items);
     if(new Set(items.map(item=>item.camera_id)).size!==active.original.camera_ids.length
       || active.original.camera_ids.some(id=>!items.some(item=>item.camera_id===id)))throw problem('invalid_execution','요청한 CCTV의 촬영 방향이 빠졌습니다.');
+    const roadIds=requestedRoadIds(active.original);
+    if(roadIds!==null && items.some(item=>item.road_segment_id!==null && !roadIds.includes(item.road_segment_id))) {
+      throw problem('invalid_execution','요청하지 않은 도로의 촬영 방향이 포함됐습니다.');
+    }
     if(active.planned) {
       const targets=new Map(active.planned.map(item=>[itemKey(item),item]));
       if(items.length!==targets.size || items.some(item=>{

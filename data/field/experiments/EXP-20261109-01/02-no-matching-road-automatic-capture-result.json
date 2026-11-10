@@ -1,0 +1,34 @@
+{
+  "capture_request_id": "capture-request-00000000000000000000000000000002",
+  "context_id": "00000000-0000-4000-8000-000000000002",
+  "scenario_id": "pipeline-browser-scene",
+  "status": "failed",
+  "busy": false,
+  "items": [
+    {
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "site_id": null,
+      "direction_id": null,
+      "direction_number": null,
+      "road_segment_id": null,
+      "status": "unavailable",
+      "photo_id": null,
+      "reason": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다.",
+      "capture_ms": null,
+      "registration_ms": null,
+      "analysis_ms": null,
+      "client_run_id": "60aee771-baa3-4be1-a40f-b5fff34e55ea",
+      "analysis_status": "failed",
+      "captured_at": null,
+      "scene_version": null,
+      "analysis_photo_id": null,
+      "job_id": null,
+      "analysis_result_id": null,
+      "reason_code": "no_requested_road",
+      "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다."
+    }
+  ],
+  "hook_error": null,
+  "error": null,
+  "elapsed_ms": 9.199999999953434
+}

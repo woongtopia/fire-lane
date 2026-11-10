@@ -1,0 +1,30 @@
+{
+  "reported_by_root": {
+    "3d_related_node_files": 8,
+    "passed_files": 8,
+    "failed_files": 0,
+    "regression": "Reordered JSONB-like document rejected before fix; same case passes after fix",
+    "six_focused_scripts_total_passed": 114
+  },
+  "reported_by_nav_readonly_test_agent": {
+    "commit": "9e071cab",
+    "command": "NODE_PATH=/workspace/fire-lane/node_modules node --test --test-reporter=tap tests/web_virtual_cameras.test.mjs tests/web_cctv_photo_api.test.mjs tests/web_cctv_photo_support.test.mjs tests/web_capture_panel.test.mjs",
+    "passed_files": 4,
+    "failed_files": 0,
+    "seconds": 4.84
+  },
+  "browser_functional": {
+    "3d_passed": 9,
+    "GIS_passed": 9,
+    "actual_png": 2,
+    "same_camera_across_scenarios": true,
+    "same_photo_hash": true,
+    "B_shows_no_A_photo": true,
+    "load_or_select_photo_POST_delta": 0
+  },
+  "remaining": [
+    "Real common deployment integration",
+    "GIS external glyph availability",
+    "Popup CSS under real serving environment"
+  ]
+}

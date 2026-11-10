@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bindAnalysisPanel } from './analysis-panel.js';
+import { REGISTERED_GCTV_ONLY, UNREGISTERED_VIRTUAL_CAMERA } from '../cctv/camera-registration.js';
 
 // DOM/control regression tests. Browser rendering, actual PNG decoding and server/DB execution are separate.
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
@@ -128,7 +129,7 @@ test('virtual selection immediately blocks a prior registered capture and local 
   f.ui.setSelection(virtual);
   assert.equal(f.get('dialog').open,false);assert.equal(f.get('open-analysis').disabled,true);
   assert.equal(f.get('submit').disabled,true);assert.equal(f.get('availability').hidden,false);
-  assert.equal(f.get('availability').textContent,'등록 GCTV만 공통 API로 보낼 수 있음');
+  assert.equal(f.get('availability').textContent,REGISTERED_GCTV_ONLY);
   f.ui.open();f.submit();assert.equal(f.runs.length,0);assert.equal(f.get('dialog').open,false);
   const local=makeCapture('VCCTV1_0001.png');
   Object.assign(local.metadata.camera,{site_id:virtual.id,position_status:'USER_PLACED_VIRTUAL',
@@ -160,12 +161,121 @@ test('unmapped captures block registration; changing registered GCTV retains cap
   f.ui.dispose();
 });
 
-test('same-origin API and editable trial defaults work without manual ROI or an expected width',()=>{
+function makeVirtualCapture() {
+  const capture=makeCapture('VCCTV1_0001.png'),id='virtual-cctv-session-105';
+  Object.assign(capture.metadata.camera,{site_id:id,cctv_site_id:id,source_feature_index:null,
+    position_status:'USER_PLACED_VIRTUAL',direction_id:`${id}-direction-1`,display_label:'가상 CCTV 1',
+    server_registration:{camera_id:id,scenario_id:'scenario-abcd',api_base:'https://api.example.test/api/v1',
+      display_number:1,longitude:126.92676,latitude:35.14899,heading_deg:30,road_segment_id:ROAD}});
+  return capture;
+}
+
+test('registered virtual capture automatically locks its saved scenario and road and enables analysis',()=>{
+  const f=fixture(),capture=makeVirtualCapture();
+  f.ui.setSelection({id:capture.metadata.camera.site_id,position_status:'USER_PLACED_VIRTUAL'});
+  f.load(capture);
+  assert.equal(f.get('scenario').value,'scenario-abcd');assert.equal(f.get('scenario').readOnly,true);
+  assert.equal(f.get('road').value,ROAD);assert.equal(f.get('road').readOnly,true);
+  assert.equal(f.get('api-base').value,'https://api.example.test/api/v1');
+  assert.equal(f.get('submit').disabled,false);assert.equal(f.get('open-analysis').disabled,false);
+  f.ui.open();assert.equal(f.get('dialog').open,true);
+  f.fill('expected','blocked');f.fill('basis','서버 저장 시나리오의 배치 근거');f.submit();
+  assert.equal(f.runs.length,1);
+  assert.equal(f.runs[0].options.input.metadata.camera_id,'virtual-cctv-session-105');
+  assert.equal(f.runs[0].options.input.metadata.scenario_id,'scenario-abcd');
+  assert.equal(f.runs[0].options.input.metadata.road_segment_id,ROAD);
+  f.ui.dispose();
+});
+
+test('a new saved capture replaces the prior scenario and keeps the capture-time binding',()=>{
+  const f=fixture();f.load(makeVirtualCapture());
+  f.fill('expected','normal');f.fill('basis','시나리오 A');f.submit();
+  assert.equal(f.runs[0].options.input.metadata.scenario_id,'scenario-abcd');
+  const next=makeVirtualCapture();
+  next.metadata.camera.server_registration.scenario_id='scenario-bbbb';
+  f.load(next);
+  assert.equal(f.get('scenario').value,'scenario-bbbb');
+  assert.equal(f.get('scenario').readOnly,true);
+  next.metadata.camera.server_registration.scenario_id='scenario-cccc';
+  f.fill('expected','blocked');f.fill('basis','시나리오 B');f.submit();
+  assert.equal(f.runs[0].disposed,1);
+  assert.equal(f.runs[1].options.input.metadata.scenario_id,'scenario-bbbb');
+  f.ui.dispose();
+});
+
+test('a capture without a saved scenario clears prior virtual and manual IDs before registration',()=>{
+  for(const previous of ['virtual','manual']) {
+    const f=fixture();
+    f.load(previous==='virtual' ? makeVirtualCapture() : makeCapture());
+    if(previous==='manual')f.fill('scenario','scenario-aaaa');
+    f.load(makeCapture('GCTV3-1_0002.png'));
+    assert.equal(f.get('scenario').value,'',`${previous} scenario must not leak into a new GCTV photo`);
+    assert.equal(f.get('scenario').readOnly,false);
+    f.fill('expected','normal');f.fill('basis','새 촬영 조건');f.submit();
+    assert.equal(f.runs.length,0);
+    assert.match(f.get('status').textContent,/시나리오 ID/);
+    f.fill('scenario','scenario-bbbb');f.submit();
+    assert.equal(f.runs.length,1);
+    assert.equal(f.runs[0].options.input.metadata.scenario_id,'scenario-bbbb');
+    f.ui.dispose();
+  }
+});
+
+test('a GCTV capture uses its own scenario metadata instead of the preceding virtual scenario',()=>{
+  const f=fixture();f.load(makeVirtualCapture());
+  const next=makeCapture('GCTV3-1_0002.png');next.metadata.scenario_id='scenario-bbbb';
+  f.load(next);
+  assert.equal(f.get('scenario').value,'scenario-bbbb');
+  next.metadata.scenario_id='scenario-cccc';
+  f.fill('expected','normal');f.fill('basis','새 GCTV 시나리오');f.submit();
+  assert.equal(f.runs.length,1);
+  assert.equal(f.runs[0].options.input.metadata.scenario_id,'scenario-bbbb');
+  f.ui.dispose();
+});
+
+test('invalid capture scenario metadata is cleared and virtual registration remains authoritative',()=>{
+  for(const id of [null,undefined,17,{},'', '  ','scenario-abc\nother','a'.repeat(257)]) {
+    const f=fixture();f.load(makeVirtualCapture());
+    const next=makeCapture();next.metadata.scenario_id=id;f.load(next);
+    assert.equal(f.get('scenario').value,'');f.ui.dispose();
+  }
+  const f=fixture(),capture=makeVirtualCapture();
+  capture.metadata.scenario_id='scenario-ffff';f.load(capture);
+  assert.equal(f.get('scenario').value,'scenario-abcd');f.ui.dispose();
+});
+
+test('a saved virtual capture cannot register under another selected virtual camera or altered form binding',()=>{
+  for(const change of [
+    f=>f.ui.setSelection({id:'virtual-cctv-other-106',position_status:'USER_PLACED_VIRTUAL'}),
+    f=>f.fill('scenario','scenario-ffff'),
+    f=>f.fill('road','DM-unknown'),
+    f=>f.fill('api-base','https://other.example.test/api/v1'),
+  ]) {
+    const f=fixture(),capture=makeVirtualCapture();
+    f.ui.setSelection({id:capture.metadata.camera.site_id,position_status:'USER_PLACED_VIRTUAL'});
+    f.load(capture);f.fill('expected','normal');f.fill('basis','독립 조건');change(f);f.submit();
+    assert.equal(f.runs.length,0);assert.equal(f.get('status').dataset.state,'error');f.ui.dispose();
+  }
+});
+
+test('virtual road ambiguity keeps registration blocked and switching back to GCTV unlocks scenario entry',()=>{
+  const f=fixture(),capture=makeVirtualCapture();
+  capture.metadata.camera.server_registration.road_segment_id=null;
+  capture.metadata.camera.server_registration.road_reason='여러 도로가 같은 방향으로 겹쳐 있습니다.';
+  f.ui.setSelection({id:capture.metadata.camera.site_id,position_status:'USER_PLACED_VIRTUAL'});f.load(capture);
+  assert.equal(f.get('road').value,'');assert.equal(f.get('submit').disabled,true);
+  assert.equal(f.get('availability').textContent,capture.metadata.camera.server_registration.road_reason);
+  f.ui.setSelection(makeRegistered());f.load();
+  assert.equal(f.get('scenario').readOnly,false);assert.equal(f.get('road').value,ROAD);
+  f.ui.dispose();
+});
+
+test('same-origin API uses SegFormer without a model input, manual ROI or an expected width',()=>{
   const f=fixture();f.load();f.valid();
   assert.equal(f.get('api-base').value,'/api/v1');
-  assert.equal(f.get('config-id').value,'cfg-segformer-b2-corridor-v1');
+  assert.equal(f.get('config-id'),undefined,'비활성 DaCUP ID를 넣을 설정 입력칸을 두지 않는다');
   assert.equal(f.get('vehicle-id').value,'vehicle-midsize-pumper-team-v1');
-  assert.equal(f.get('config-id').disabled,false);assert.equal(f.get('vehicle-id').disabled,false);
+  assert.equal(f.get('vehicle-id').disabled,false);
   assert.match(f.get('vehicle-note').textContent,/2\.5 m/);assert.match(f.get('vehicle-note').textContent,/2\.31 m/);
   assert.equal([...f.nodes.keys()].some(id=>id.startsWith('analysis-roi')),false);
   const select=html.match(/<select id="analysis-expected"[^>]*>([\s\S]*?)<\/select>/)?.[1]??'';
@@ -174,6 +284,7 @@ test('same-origin API and editable trial defaults work without manual ROI or an 
   f.fill('api-base','');f.fill('expected-width','');f.submit();
   assert.equal(f.runs.length,1);assert.equal(f.runs[0].options.apiBase,'/api/v1');
   const {input}=f.runs[0].options;
+  assert.equal(input.analysis.config_id,'cfg-segformer-b2-corridor-v1');
   assert.equal(input.manifest.expected_result.expected_free_width_m,null);
   assert.equal(Object.hasOwn(input.analysis,'measurement_input'),false);
   assert.equal(Object.hasOwn(input.manifest.analysis_request,'measurement_input'),false);
@@ -192,16 +303,16 @@ test('the panel has no token field and starts a login-session run',()=>{
   f.ui.dispose();
 });
 
-test('API path and supplied configuration remain editable without authentication input',()=>{
+test('API path and vehicle remain editable while the analysis uses SegFormer',()=>{
   const f=fixture();f.load();f.valid();
   f.fill('api-base','/api/v1');
-  f.fill('config-id','cfg-published');f.fill('vehicle-id','vehicle-published');f.get('vehicle-id').dispatch('input');
+  f.fill('vehicle-id','vehicle-published');f.get('vehicle-id').dispatch('input');
   assert.match(f.get('vehicle-note').textContent,/서버에서 확인/);
   assert.doesNotMatch(f.get('vehicle-note').textContent,/2\.5 m|2\.31 m/);
   f.submit();assert.equal(f.runs.length,1);
   assert.equal(f.runs[0].options.apiBase,'/api/v1');
   assert.equal(Object.hasOwn(f.runs[0].options,'token'),false);
-  assert.deepEqual(f.runs[0].options.input.analysis,{config_id:'cfg-published',vehicle_profile_id:'vehicle-published'});
+  assert.deepEqual(f.runs[0].options.input.analysis,{config_id:'cfg-segformer-b2-corridor-v1',vehicle_profile_id:'vehicle-published'});
   assert.equal(Object.hasOwn(f.runs[0].options.input.manifest,'vehicle_width_context'),false);
   f.ui.dispose();
 });
@@ -413,4 +524,23 @@ test('export preserves input and request IDs without credentials; disposal remov
   f.get('form').dispatch('submit');assert.equal(f.runs.length,1);
   const before=f.get('status').textContent;run.emit({status:'succeeded'});assert.equal(f.get('status').textContent,before);
   t.mock.timers.tick(1000);assert.ok(f.revoked.includes(download.href));
+});
+
+
+test('a loaded camera missing from server registry cannot open, submit or retry photo registration',()=>{
+  const f=fixture(),capture=makeVirtualCapture();
+  capture.metadata.camera.cctv_site_id=null;
+  capture.metadata.camera.registration_reason=UNREGISTERED_VIRTUAL_CAMERA;
+  delete capture.metadata.camera.server_registration;
+  f.ui.setSelection({id:capture.metadata.camera.site_id,position_status:'USER_PLACED_VIRTUAL'});
+  f.load(capture);
+  assert.equal(f.get('open-analysis').disabled,true);
+  assert.equal(f.get('submit').disabled,true);
+  assert.equal(f.get('retry').disabled,true);
+  assert.equal(f.get('availability').textContent,UNREGISTERED_VIRTUAL_CAMERA);
+  f.valid();f.submit();
+  assert.equal(f.runs.length,0,'no photo or analysis request is created');
+  f.load(makeVirtualCapture());f.fill('expected','normal');f.fill('basis','새 서버 등록 확인');f.submit();
+  assert.equal(f.runs.length,1,'fresh confirmed capture can register');
+  f.ui.dispose();
 });

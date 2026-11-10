@@ -1,0 +1,336 @@
+{
+  "environment": {
+    "browser": "154.0.8037.57",
+    "os": "cloud Linux",
+    "api": "synthetic common API; actual UI and WebGL captures; no DB/model/GIS route selection",
+    "not_kpi": true,
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/154.0.0.0 Safari/537.36",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+  },
+  "source_hashes": {
+    "scene3d/cctv/capture-road-filter.js": "b0b0354567b5866d325758e241836ea0a444973ea5eb02408ac9d1ea3480bd66",
+    "scene3d/cctv/capture-batch.js": "d404914338163ee5d3d84f699094845255e9603dbabff9cc89e9dd1a5038796d",
+    "scene3d/cctv/capture-request-client.js": "61e1091230506f6400e801353c391a06bb85446e7d1236f911b2c6fc8458cce1",
+    "scene3d/integrated/capture-request-worker.js": "217f0536324c49250f912bb9f19e683cc04fdb97e9abf13b201493456323ffb3",
+    "scene3d/integrated/automatic-capture.js": "ee90381ef808f3c4b344a3bea1eb8543c4347a84a0e666b4a23abd9e6e0fa7c5",
+    "scene3d/cctv/analysis-api.js": "80bf19eac9283dfe77aa3608100aab19148423ced8fabb4c0f6cf35f22abbbb7",
+    "scene3d/vehicles/playground/main.js": "a57e5d708044e26903ec7a856348a9c22d217ed1de99a16d8dfd07c4a6f56ddc",
+    "scene3d/gis/generated/site.json": "5895d4ed9ebb672b59b5daf830bae13025daf9cfeb572620bcde99dde371202b",
+    "scene3d/gis/generated/expansion.json": "1b062845b1c6cc47fd32ec5f25ef1f3504089b013f0840291d0315480becfb5f",
+    "scene3d/cctv/generated/cameras.json": "0c868343a64c6079ea42b54d365167d9881ebc7a105bb253cad1979c8e1a9512",
+    "scene3d/cctv/generated/camera-expansion.json": "943ba23e92081da7eee4a92529f75ce000ecf1f4c01d6255c8199bd535948afc"
+  },
+  "head": "6c75e16192fca7595d96198a36f57d2c9af3a6d9",
+  "selected": {
+    "camera": {
+      "id": "gis-cctv-site-56",
+      "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "number": 4
+    },
+    "directions": [
+      {
+        "number": 1,
+        "id": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+        "road": "DM-193314-283654-JFYG",
+        "heading": 330.0056628633866
+      },
+      {
+        "number": 2,
+        "id": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+        "road": "DM-193333-283645-JFYG",
+        "heading": 76.47678594640615
+      },
+      {
+        "number": 3,
+        "id": "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+        "road": "DM-193325-283628-1GLE",
+        "heading": 181.31508143258267
+      },
+      {
+        "number": 4,
+        "id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+        "road": "DM-193304-283639-JFYG",
+        "heading": 260.7785769236707
+      }
+    ],
+    "requested_roads": [
+      "DM-193333-283645-JFYG",
+      "DM-193304-283639-JFYG"
+    ],
+    "expected_directions": [
+      {
+        "number": 2,
+        "id": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+        "road": "DM-193333-283645-JFYG",
+        "heading": 76.47678594640615
+      },
+      {
+        "number": 4,
+        "id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+        "road": "DM-193304-283639-JFYG",
+        "heading": 260.7785769236707
+      }
+    ],
+    "unmatched_road": "DM-193315-283468-1GLE"
+  },
+  "checks": [
+    {
+      "name": "actual integrated scene loads",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "GCTV4 original four directions visible",
+      "passed": true,
+      "actual": "GCTV 4-1\n북쪽 · 330.0°\nGCTV 4-2\n동쪽 · 76.5°\nGCTV 4-3\n남쪽 · 181.3°\nGCTV 4-4\n서쪽 · 260.8°"
+    },
+    {
+      "name": "four-direction camera captures and uploads only two requested roads",
+      "passed": true,
+      "actual": {
+        "uploads": 2,
+        "analysis_posts": 2
+      }
+    },
+    {
+      "name": "requested camera directions preserve IDs and original direction numbers",
+      "passed": true,
+      "actual": [
+        {
+          "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "site_id": "gis-cctv-site-56",
+          "direction_id": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+          "direction_number": 2,
+          "road_segment_id": "DM-193333-283645-JFYG",
+          "status": "analyzed",
+          "photo_id": "pipeline-photo-1",
+          "reason": null,
+          "capture_ms": 2635.6999999999534,
+          "registration_ms": 260.19999999995343,
+          "analysis_ms": 3152.20000000007,
+          "client_run_id": "b7b96055-97d8-4f70-b650-11f746f73805",
+          "analysis_status": "succeeded",
+          "captured_at": "2026-11-09T00:29:08.549Z",
+          "scene_version": "capture-20261109002908503",
+          "analysis_photo_id": "pipeline-photo-1",
+          "job_id": "pipeline-job-1",
+          "analysis_result_id": "pipeline-result-1",
+          "reason_code": null,
+          "reason_message": null,
+          "publication_state": "current"
+        },
+        {
+          "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "site_id": "gis-cctv-site-56",
+          "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+          "direction_number": 4,
+          "road_segment_id": "DM-193304-283639-JFYG",
+          "status": "analyzed",
+          "photo_id": "pipeline-photo-2",
+          "reason": null,
+          "capture_ms": 2049.3000000000466,
+          "registration_ms": 247.80000000004657,
+          "analysis_ms": 1128.6999999999534,
+          "client_run_id": "ca0286ff-324a-43bf-a2fe-605317a4754d",
+          "analysis_status": "succeeded",
+          "captured_at": "2026-11-09T00:29:11.452Z",
+          "scene_version": "capture-20261109002908503",
+          "analysis_photo_id": "pipeline-photo-2",
+          "job_id": "pipeline-job-2",
+          "analysis_result_id": "pipeline-result-2",
+          "reason_code": null,
+          "reason_message": null,
+          "publication_state": "current"
+        }
+      ]
+    },
+    {
+      "name": "round report contains only requested road IDs",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "registered photos keep requested camera and road mapping",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "no matching direction produces zero photos or analysis jobs",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "name": "no match reports one explicit failed null target",
+      "passed": true,
+      "actual": [
+        {
+          "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+          "direction_id": null,
+          "road_segment_id": null,
+          "client_run_id": "60aee771-baa3-4be1-a40f-b5fff34e55ea",
+          "analysis_status": "failed",
+          "photo_id": null,
+          "captured_at": null,
+          "scene_version": null,
+          "analysis_photo_id": null,
+          "job_id": null,
+          "analysis_result_id": null,
+          "reason_code": "no_requested_road",
+          "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다."
+        }
+      ]
+    },
+    {
+      "name": "actual uploaded PNG size photo-001.png",
+      "passed": true,
+      "actual": [
+        1920,
+        1080
+      ]
+    },
+    {
+      "name": "actual uploaded PNG size photo-002.png",
+      "passed": true,
+      "actual": [
+        1920,
+        1080
+      ]
+    },
+    {
+      "name": "no browser JavaScript exceptions",
+      "passed": true,
+      "actual": []
+    },
+    {
+      "name": "synthetic API accepts reported road filter",
+      "passed": true,
+      "actual": []
+    },
+    {
+      "name": "executed product source hashes unchanged during browser test",
+      "passed": true,
+      "actual": null
+    }
+  ],
+  "round_summaries": [
+    {
+      "name": "01-selected-two",
+      "uploads": 2,
+      "analysis_posts": 2,
+      "status": "completed",
+      "round": {
+        "capture_request_id": "capture-request-00000000000000000000000000000001",
+        "context_id": "00000000-0000-4000-8000-000000000001",
+        "executor_tab_id": "tab-demo-1",
+        "scenario_id": "pipeline-browser-scene",
+        "destination": {
+          "lon": 126.92676,
+          "lat": 35.14899
+        },
+        "radius_m": 150,
+        "camera_ids": [
+          "CCTV-3e3901698cac531b95efc23c717fac6a"
+        ],
+        "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+        "config_id": "cfg-segformer-b0-corridor-v1",
+        "status": "completed",
+        "version": 7,
+        "created_at": "2026-11-09T00:28:58.820Z",
+        "updated_at": "2026-11-09T00:29:14.918Z",
+        "expires_at": "2026-11-09T00:58:58.820Z",
+        "items": [
+          {
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "direction_id": "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+            "road_segment_id": "DM-193333-283645-JFYG",
+            "client_run_id": "b7b96055-97d8-4f70-b650-11f746f73805",
+            "analysis_status": "succeeded",
+            "photo_id": "pipeline-photo-1",
+            "captured_at": "2026-11-09T00:29:08.549Z",
+            "scene_version": "capture-20261109002908503",
+            "analysis_photo_id": "pipeline-photo-1",
+            "job_id": "pipeline-job-1",
+            "analysis_result_id": "pipeline-result-1",
+            "reason_code": null,
+            "reason_message": null
+          },
+          {
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "direction_id": "gis-cctv-site-56:DM-193304-283639-JFYG:west",
+            "road_segment_id": "DM-193304-283639-JFYG",
+            "client_run_id": "ca0286ff-324a-43bf-a2fe-605317a4754d",
+            "analysis_status": "succeeded",
+            "photo_id": "pipeline-photo-2",
+            "captured_at": "2026-11-09T00:29:11.452Z",
+            "scene_version": "capture-20261109002908503",
+            "analysis_photo_id": "pipeline-photo-2",
+            "job_id": "pipeline-job-2",
+            "analysis_result_id": "pipeline-result-2",
+            "reason_code": null,
+            "reason_message": null
+          }
+        ],
+        "status_path": "/api/v1/capture-requests/capture-request-00000000000000000000000000000001",
+        "road_segment_ids": [
+          "DM-193333-283645-JFYG",
+          "DM-193304-283639-JFYG"
+        ]
+      },
+      "ui": "자동 촬영 · 촬영·분석 완료 · 등록 2/2 · 분석 2/2 · 실패 0"
+    },
+    {
+      "name": "02-no-matching-road",
+      "uploads": 0,
+      "analysis_posts": 0,
+      "status": "failed",
+      "round": {
+        "capture_request_id": "capture-request-00000000000000000000000000000002",
+        "context_id": "00000000-0000-4000-8000-000000000002",
+        "executor_tab_id": "tab-demo-1",
+        "scenario_id": "pipeline-browser-scene",
+        "destination": {
+          "lon": 126.92676,
+          "lat": 35.14899
+        },
+        "radius_m": 150,
+        "camera_ids": [
+          "CCTV-3e3901698cac531b95efc23c717fac6a"
+        ],
+        "vehicle_profile_id": "vehicle-midsize-pumper-team-v1",
+        "config_id": "cfg-segformer-b0-corridor-v1",
+        "status": "failed",
+        "version": 3,
+        "created_at": "2026-11-09T00:29:15.280Z",
+        "updated_at": "2026-11-09T00:29:15.494Z",
+        "expires_at": "2026-11-09T00:59:15.280Z",
+        "items": [
+          {
+            "camera_id": "CCTV-3e3901698cac531b95efc23c717fac6a",
+            "direction_id": null,
+            "road_segment_id": null,
+            "client_run_id": "60aee771-baa3-4be1-a40f-b5fff34e55ea",
+            "analysis_status": "failed",
+            "photo_id": null,
+            "captured_at": null,
+            "scene_version": null,
+            "analysis_photo_id": null,
+            "job_id": null,
+            "analysis_result_id": null,
+            "reason_code": "no_requested_road",
+            "reason_message": "요청한 경로 도로를 촬영하는 방향이 이 CCTV에 없습니다."
+          }
+        ],
+        "status_path": "/api/v1/capture-requests/capture-request-00000000000000000000000000000002",
+        "road_segment_ids": [
+          "DM-193315-283468-1GLE"
+        ]
+      },
+      "ui": "자동 촬영 · 촬영·분석 실패 · 등록 0/1 · 분석 0/1 · 실패 1"
+    }
+  ],
+  "js_errors": [],
+  "console_errors": [],
+  "api_fixture_errors": [],
+  "photos": 2,
+  "analysis_posts": 2
+}

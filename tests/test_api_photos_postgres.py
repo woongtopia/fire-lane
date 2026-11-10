@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
@@ -10,8 +11,13 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg import sql
 
+from contracts.navigation import TEAM_VEHICLE_WIDTHS_M
+from contracts.navigation import TEMPORARY_VEHICLE_ID as VEHICLE_ID
 from firelane_api.app import create_app
+from firelane_api.features import photos as photo_routes
 from firelane_api.features.photos import router, write_router
+from firelane_api.idempotency import StoredResponse
+from firelane_api.photo_analysis_service import CONFIG_ID, PhotoAnalysisService
 from firelane_api.reads import PostgresReadExecutor
 from firelane_api.storage import ObjectStorage
 from firelane_api.testing import MemoryObjectStore
@@ -20,10 +26,12 @@ from tests.test_api_postgres import (
     HTTP_HEADERS,
     ROAD_TABLES,
     ROUTE_TABLES,
+    context,
     executor,
     operator_registry,
     pg_database,  # noqa: F401 — 공유 fixture는 이 모듈 범위에서 독립 DB 스키마를 만든다.
 )
+from tests.test_api_scenarios_postgres import wait_for_row_lock_waiter
 
 # 통합 마이그레이션(DECISIONS §346)의 사진·분석 표. 공유 fixture(pg_database)가 이미 적용하므로
 # 여기서 다시 올리지 않고, FK 순서대로 비우기만 한다.
@@ -146,6 +154,139 @@ def test_metadata_edit_does_not_extend_file_retention(photo_pg):
         update.update(expected_version=2, privacy_review_ref="changed")
         assert save(client, key="privacy-edit", metadata=update, content=False,
                     photo_id=first["photo_id"]).status_code == 422
+
+
+def prepare_photo_analysis(pg, app):
+    """도로 수정·분석 접수의 실제 FK와 잠금만 검사한다. 모델은 실행하지 않는다."""
+    with psycopg.connect(pg.admin_dsn) as admin:
+        admin.execute("""INSERT INTO real.road_segment
+            (id, from_node_id, to_node_id, length_m, direction, reference_width_m)
+            VALUES ('road-photo-other', 'photo-n1', 'photo-n2', 7, 'both', 5.0)""")
+        for vehicle, width in TEAM_VEHICLE_WIDTHS_M.items():
+            admin.execute("""INSERT INTO real.vehicle_profile (id, name, input_width_m, width_basis)
+                VALUES (%s, 'Synthetic pumper', %s, 'unknown')""", (vehicle, width))
+            for road in ("road-photo-test", "road-photo-other"):
+                admin.execute("""INSERT INTO real.road_status
+                    (road_segment_id, vehicle_profile_id, observation_state)
+                    VALUES (%s, %s, 'missing')""", (road, vehicle))
+    return PhotoAnalysisService(lambda: psycopg.connect(pg.api_dsn), app.state.object_storage)
+
+
+def enqueue_photo(pg, service, photo_id, *, key="photo-analysis"):
+    def action(tx):
+        body = service.enqueue(tx, client_run_id=key, photo_id=photo_id,
+                               config_id=CONFIG_ID, vehicle_profile_id=VEHICLE_ID)
+        return StoredResponse(202, body, body["job_id"])
+
+    return executor(pg).execute(context(), method="POST", path="/api/v1/analysis-jobs",
+                                key=key, payload={"photo_id": photo_id}, action=action)
+
+
+@pytest.mark.parametrize("status", ["queued", "succeeded", "failed"])
+@pytest.mark.parametrize("with_file", [False, True])
+def test_road_edit_after_analysis_is_explained_without_changing_photo(photo_pg, status, with_file):
+    app, store = photo_app(photo_pg)
+    service = prepare_photo_analysis(photo_pg, app)
+    with TestClient(app) as client:
+        first = save(client).json()
+        job = enqueue_photo(photo_pg, service, first["photo_id"])
+        with psycopg.connect(photo_pg.admin_dsn) as admin:
+            admin.execute("UPDATE real.analysis_job SET status = %s WHERE id = %s",
+                          (status, job.resource_id))
+        before_puts = len([call for call in store.calls if call[0] == "put"])
+        update = {**METADATA, "expected_version": 1, "road_segment_id": "road-photo-other"}
+        response = save(client, key="change-road", metadata=update,
+                        content=image_bytes(color="blue") if with_file else False,
+                        photo_id=first["photo_id"])
+        assert response.status_code == 422, response.text
+        error = response.json()["error"]
+        assert error["code"] == "invalid_input" and "metadata.road_segment_id" in error["fields"]
+        assert "새 사진" in error["message"]
+        assert client.get(f"/api/v1/photos/{first['photo_id']}", headers=HTTP_HEADERS).json() == first
+        assert len(store.objects) == 1
+        assert len([call for call in store.calls if call[0] == "put"]) == before_puts
+        # 분석이 있어도 같은 도로의 설명·파일 수정은 기존대로 가능하다.
+        same_road = save(client, key="same-road", photo_id=first["photo_id"],
+                         metadata={**METADATA, "expected_version": 1, "label": "설명 수정"},
+                         content=image_bytes(color="blue") if with_file else False)
+        assert same_road.status_code == 200, same_road.text
+    with psycopg.connect(photo_pg.admin_dsn) as admin:
+        assert admin.execute("SELECT version, road_segment_id FROM real.photo_revision ORDER BY version").fetchall() == [
+            (1, "road-photo-test"), (2, "road-photo-test")]
+
+
+def test_road_edit_before_analysis_keeps_replay_and_uses_new_road(photo_pg):
+    app, _ = photo_app(photo_pg)
+    service = prepare_photo_analysis(photo_pg, app)
+    with TestClient(app) as client:
+        first = save(client).json()
+        update = {**METADATA, "expected_version": 1, "road_segment_id": "road-photo-other"}
+        changed = save(client, key="change-road", metadata=update, content=False, photo_id=first["photo_id"])
+        assert changed.status_code == 200, changed.text
+        assert (changed.json()["version"], changed.json()["reference_width_m"]) == (2, 5.0)
+        assert save(client, key="change-road", metadata=update, content=False,
+                    photo_id=first["photo_id"]).json() == changed.json()
+        job = enqueue_photo(photo_pg, service, first["photo_id"])
+    with psycopg.connect(photo_pg.admin_dsn) as admin:
+        assert admin.execute("SELECT road_segment_id FROM real.analysis_job WHERE id = %s",
+                             (job.resource_id,)).fetchone() == ("road-photo-other",)
+
+
+@pytest.mark.parametrize("first_action", ["edit", "analysis"])
+def test_road_edit_and_analysis_admission_share_photo_lock(photo_pg, monkeypatch, first_action):
+    app, _ = photo_app(photo_pg)
+    service = prepare_photo_analysis(photo_pg, app)
+    with TestClient(app) as client:
+        photo_id = save(client).json()["photo_id"]
+    entered, release = threading.Event(), threading.Event()
+    if first_action == "edit":
+        original = photo_routes.get_photo
+
+        def paused_photo(*args, **kwargs):
+            row = original(*args, **kwargs)
+            if kwargs.get("lock"):
+                entered.set()
+                assert release.wait(10)
+            return row
+
+        monkeypatch.setattr(photo_routes, "get_photo", paused_photo)
+    else:
+        original = service.enqueue
+
+        def paused_enqueue(*args, **kwargs):
+            result = original(*args, **kwargs)
+            entered.set()
+            assert release.wait(10)
+            return result
+
+        monkeypatch.setattr(service, "enqueue", paused_enqueue)
+
+    def edit():
+        with TestClient(app) as client:
+            return save(client, key="change-road", photo_id=photo_id, content=False,
+                        metadata={**METADATA, "expected_version": 1, "road_segment_id": "road-photo-other"})
+
+    def analyze():
+        return enqueue_photo(photo_pg, service, photo_id)
+
+    actions = (edit, analyze) if first_action == "edit" else (analyze, edit)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(actions[0])
+        try:
+            assert entered.wait(10)
+            second = pool.submit(actions[1])
+            assert wait_for_row_lock_waiter(photo_pg)
+        finally:
+            release.set()
+        results = [first.result(timeout=20), second.result(timeout=20)]
+    edited, accepted = results if first_action == "edit" else results[::-1]
+    assert edited.status_code == (200 if first_action == "edit" else 422)
+    assert accepted.status_code == 202
+    with psycopg.connect(photo_pg.admin_dsn) as admin:
+        assert admin.execute("""SELECT p.road_segment_id, j.road_segment_id
+            FROM real.photo p JOIN real.analysis_job j ON j.photo_id = p.id""").fetchone() == (
+                ("road-photo-other", "road-photo-other") if first_action == "edit"
+                else ("road-photo-test", "road-photo-test"))
 
 
 def test_published_reference_survives_replacement_and_rejects_duplicate(photo_pg):

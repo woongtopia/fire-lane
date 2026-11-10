@@ -1,0 +1,22 @@
+{
+  "reported_by_root": {
+    "related_node_test_files": 7,
+    "passed": 7,
+    "failed": 0,
+    "comparison_python_passed": 242
+  },
+  "actual_browser": {
+    "baseline": 10,
+    "current": 14,
+    "post_capture": 6,
+    "failed": 0,
+    "PNG_count": 4,
+    "mask_count": 4,
+    "JSON_count": 4
+  },
+  "not_verified": [
+    "Actual AI accuracy",
+    "Real Windows PC GPU performance",
+    "Team server deployment"
+  ]
+}

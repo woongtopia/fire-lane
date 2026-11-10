@@ -1,0 +1,147 @@
+{
+  "format": "firelane.scene3d-scenario",
+  "version": 1,
+  "scene_fingerprint": "ed2629a1acd5c80c75e42fcb7ebc5de90edcccee0c85fbaca4fce3c89c527b9c",
+  "saved_at": "2026-11-09T06:29:42.818Z",
+  "placements": [],
+  "virtual_cameras": [
+    {
+      "id": "virtual-cctv-0b619661-f174-484d-ac10-6255a0c092fa-105",
+      "number": 105,
+      "display_number": 1,
+      "session_id": "0b619661-f174-484d-ac10-6255a0c092fa",
+      "position": [
+        -30.15599453927996,
+        14.603815258721314
+      ],
+      "heading_deg": 2.0245272609983544
+    },
+    {
+      "id": "virtual-cctv-0b619661-f174-484d-ac10-6255a0c092fa-106",
+      "number": 106,
+      "display_number": 2,
+      "session_id": "0b619661-f174-484d-ac10-6255a0c092fa",
+      "position": [
+        -7.2970059156362295,
+        -25.144669428074327
+      ],
+      "heading_deg": 25.928281677703353
+    }
+  ],
+  "environment": {
+    "weather": {
+      "weather": {
+        "schema": "firelane.virtual-weather.v1",
+        "revision": "synthetic-weather-v2",
+        "source_kind": "SIMULATION",
+        "is_mock": true,
+        "is_measured": false,
+        "basis": "ARBITRARY_VISUAL_PRESET_NOT_MEASURED",
+        "mode": "clear",
+        "strength": 0,
+        "phase_s": 0,
+        "seed": 82917,
+        "preset": {
+          "fog_density_per_m": 0,
+          "background_tint": 15134193,
+          "sun_intensity_scale": 1,
+          "sky_intensity_scale": 1,
+          "road_darkening": 0,
+          "road_snow_tint": 0,
+          "road_roughness": null,
+          "precipitation_count": 0,
+          "precipitation_max_alpha": 0
+        },
+        "surface": {
+          "revision": "road-surface-weather-v2",
+          "seed": 82917,
+          "basis": "ARBITRARY_VISUAL_SURFACE_NOT_MEASURED",
+          "snow": {
+            "distribution": "EDGE_INWARD",
+            "strength": 0,
+            "appearance": "LOW_VISUAL_BANKS_WITH_MELTED_EDGES"
+          },
+          "puddles": {
+            "distribution": "FIXED_SEEDED_PATCHES",
+            "strength": 0,
+            "appearance": "WET_RIM_AND_SEEDED_RAIN_RIPPLES",
+            "animation": "WEATHER_PHASE_S"
+          },
+          "parameters": {
+            "snow_edge_fraction_min": 0.02,
+            "snow_edge_fraction_gain": 0.44,
+            "snow_strength_exponent": 1.5,
+            "snow_ragged_min": 0.78,
+            "snow_segment_m": 2,
+            "snow_noise_wavelength_m": 8,
+            "snow_bank_height_m": 0.11,
+            "snow_bank_ridge_fraction": 0.38,
+            "snow_melt_start_fraction": 0.68,
+            "snow_edge_noise_scale_per_m": 3.8,
+            "snow_edge_feather_fraction": 0.14,
+            "visual_elevation_m": 0.078,
+            "puddle_spacing_m": 18,
+            "puddle_lateral_width_fraction": 0.28,
+            "puddle_long_radius_min_m": 1.1,
+            "puddle_long_radius_max_m": 2.8,
+            "puddle_cross_width_fraction": 0.38,
+            "puddle_cross_radius_min_m": 0.45,
+            "puddle_cross_radius_max_m": 1.25,
+            "puddle_strength_exponent": 0.5,
+            "puddle_outline_vertices": 32,
+            "puddle_outline_wobble": 0.08,
+            "puddle_outline_lobes": 3,
+            "puddle_center_alpha": 0.68,
+            "puddle_edge_alpha": 0.08,
+            "puddle_inner_radius_fraction": 0.72,
+            "puddle_wet_outer_scale": 1.22,
+            "puddle_wet_alpha": 0.38,
+            "ripple_cell_m": 0.85,
+            "ripple_period_s": 1.45,
+            "ripple_ring_width_fraction": 0.025,
+            "ripple_height_m": 0.004,
+            "ripple_brightness": 0.085
+          },
+          "changes_gis_geometry": false,
+          "models_drainage": false,
+          "models_snow_depth": false,
+          "mask_semantics": "UNDERLYING_GEOMETRIC_ROAD"
+        },
+        "mask_semantics": "GEOMETRIC_VISIBLE_ROAD_WEATHER_ATTENUATION_IGNORED"
+      },
+      "preferredStrength": 0.5,
+      "animated": true
+    },
+    "period": "day",
+    "appearance": "realistic"
+  },
+  "view": {
+    "mode": "top",
+    "position": [
+      -0.06436868848488259,
+      222.75781679632874,
+      1.8285179182251972
+    ],
+    "target": [
+      -0.06436868848488259,
+      0,
+      1.826290342438105
+    ],
+    "up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "faults": [],
+  "selection": {
+    "direction_id": "virtual-cctv-0b619661-f174-484d-ac10-6255a0c092fa-106-direction-1",
+    "object_id": null
+  },
+  "panels": {
+    "sidebar_collapsed": false,
+    "top_collapsed": false,
+    "preview_collapsed": false,
+    "objects_open": false
+  }
+}

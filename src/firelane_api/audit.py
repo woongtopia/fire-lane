@@ -38,6 +38,7 @@ FIELDS = (
     "reason",
     "error",
     "query_id",
+    "job_id",  # 서버가 발급한 분석 작업 번호. 별도 스레드·재시도에서도 같은 작업을 추적한다.
     "job_status",
     "route_status",
     "reason_code",

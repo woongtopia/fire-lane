@@ -1,0 +1,30 @@
+{
+  "reported_by": "root agent",
+  "node": {
+    "command": "node --test scene3d/cctv/{capture-road-filter,capture-batch,capture-request-client,analysis-api,camera-registration}.test.mjs scene3d/integrated/{capture-request-worker,automatic-capture,capture-connection,analysis-panel}.test.mjs",
+    "passed_files": 9,
+    "failed": 0,
+    "duration_ms": 1479.88
+  },
+  "docs": {
+    "docnum_check": "pass",
+    "tests/test_docnum_check.py": "2 passed",
+    "doc_fsck": "2 pre-existing failures: proposal.docx cover date; web/README.md direct publish command"
+  },
+  "browser": {
+    "passed": 13,
+    "failed": 0,
+    "javascript_exceptions": 0,
+    "synthetic_api_errors": 0,
+    "actual_png_count": 2,
+    "dimensions": [
+      1920,
+      1080
+    ]
+  },
+  "limitations": [
+    "No actual GIS route producer or DB/API deployment validation",
+    "No AI model or KPI measurement",
+    "First harness launch used repo venv without Playwright; no browser started; log preserved; reran installed runtime Python without product changes"
+  ]
+}

@@ -9,11 +9,11 @@ const input = () => ({ blob: new Blob(["synthetic-png-request-fixture"], { type:
     captured_at: "2026-10-22T01:00:00Z", masking_status: "not_required", privacy_review_ref: "simulation-test",
     scenario_id: "scenario-a", scene_version: "scene-a" },
   manifest: { kind: "scene-experiment", expected_result: { outcome: "blocked", basis: "synthetic test" } },
-  analysis: { config_id: "config-a", vehicle_profile_id: "vehicle-a" } });
+  analysis: { config_id: "cfg-segformer-b2-corridor-v1", vehicle_profile_id: "vehicle-a" } });
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const makeResult = (overrides = {}) => ({ analysis_result_id: "result-a", status: "succeeded",
   publication_status: "published", publication_reason_code: null, road_segment_id: "DM-example",
-  vehicle_profile_id: "vehicle-a", config_id: "config-a", raw_free_width_m: 2.2, passage_deduction_m: .3,
+  vehicle_profile_id: "vehicle-a", config_id: "cfg-segformer-b2-corridor-v1", raw_free_width_m: 2.2, passage_deduction_m: .3,
   passage_deduction_state: "applied", free_width_m: 1.9, vehicle_width_m: 2.5, vehicle_width_state: "confirmed",
   margin_m: -.6, color: "red", road_status_version: 7, reason_code: null, ...overrides });
 const makeRoad = (overrides = {}) => ({ road_segment_id: "DM-example", vehicle_profile_id: "vehicle-a", version: 7,
@@ -41,6 +41,94 @@ function harness({ source = input(), token = "private-test-token", handlers = {}
     }, ...options });
   return { run, calls, changes, defaults };
 }
+
+function virtualInput() {
+  const source = input(), id = 'virtual-cctv-session-105';
+  source.filename = 'VCCTV1_0001.png';
+  source.metadata.camera_id = id; source.metadata.scenario_id = 'scenario-abcd';
+  source.manifest.capture = { camera: { site_id: id, cctv_site_id: id, source_feature_index: null,
+    position_status: 'USER_PLACED_VIRTUAL', server_registration: {
+      camera_id: id, scenario_id: 'scenario-abcd', api_base: 'https://api.example.test/api/v1',
+      display_number: 1, longitude: 126.92676, latitude: 35.14899, heading_deg: 180, road_segment_id: 'DM-example',
+    } } };
+  return source;
+}
+
+test('saved virtual photo → analysis → road result uses the same scenario and session credentials', async () => {
+  const source = virtualInput();
+  const { run, calls } = harness({ source, token: '', pageUrl: TEAM_PAGE });
+  const result = await run.start();
+  assert.equal(result.status, 'succeeded');
+  assert.equal(result.publication_state, 'current');
+  assert.deepEqual(calls.map(call => call.kind), ['photos', 'analysis', 'job', 'road']);
+  assert.ok(calls.every(call => call.request.credentials === 'same-origin'));
+  assert.ok(calls.every(call => call.request.headers.get('Authorization') === null));
+  assert.ok(calls.every(call => call.request.headers.get('X-Dataset-Id') === 'simulation'));
+  const fields = await calls[0].request.formData();
+  assert.equal(fields.get('file').name, 'VCCTV1_0001.png');
+  assert.deepEqual(JSON.parse(fields.get('metadata')), source.metadata);
+  const manifest = JSON.parse(await fields.get('experiment_manifest').text());
+  assert.equal(manifest.capture.camera.server_registration.camera_id, source.metadata.camera_id);
+  assert.equal(manifest.capture.camera.server_registration.scenario_id, source.metadata.scenario_id);
+  assert.equal(new URL(calls[3].request.url).searchParams.get('scenario_id'), 'scenario-abcd');
+});
+
+test('GCTV photos on the same road verify publication within each captured scenario', async () => {
+  for (const scenarioId of ['scenario-a', 'scenario-b']) {
+    const source = input(); source.metadata.scenario_id = scenarioId;
+    const analysisResultId = `result-${scenarioId}`;
+    const { run, calls } = harness({ source, handlers: {
+      job: ({ run }) => response({ job_id: 'job-a', photo_id: 'photo-a', client_run_id: run.snapshot().client_run_id,
+        status: 'succeeded', reason_code: null, result: makeResult({ analysis_result_id: analysisResultId }) }),
+      road: ({ request }) => {
+        const scoped = new URL(request.url).searchParams.get('scenario_id') === scenarioId;
+        return response({ items: [makeRoad({ analysis_result_id: scoped ? analysisResultId : 'other-scenario-result',
+          version: scoped ? 7 : 8 })], next_cursor: null });
+      },
+    } });
+    const result = await run.start();
+    assert.equal(result.publication_state, 'current');
+    assert.equal(result.road_status.analysis_result_id, analysisResultId);
+    const fields = await calls[0].request.formData();
+    assert.equal(new URL(calls[3].request.url).searchParams.get('scenario_id'), JSON.parse(fields.get('metadata')).scenario_id);
+  }
+});
+
+test('the same published result remains current when its scenario road version has increased', async () => {
+  const { run } = harness({ source: virtualInput(), handlers: {
+    road: () => response({ items: [makeRoad({ version: 9 })], next_cursor: null }),
+  } });
+  const result = await run.start();
+  assert.equal(result.status, 'succeeded');assert.equal(result.publication_state, 'current');
+  assert.equal(result.road_status.analysis_result_id, 'result-a');assert.equal(result.road_status.version, 9);
+});
+
+test('virtual photo transport refuses unsaved, mismatched or cross-server registry before network', () => {
+  for (const mutate of [
+    source => { delete source.manifest.capture; },
+    source => { delete source.manifest.capture.camera.server_registration; },
+    source => { source.manifest.capture.camera.server_registration.camera_id = 'virtual-cctv-other-106'; },
+    source => { source.metadata.scenario_id = 'scenario-ffff'; },
+    source => { source.metadata.road_segment_id = 'DM-other'; },
+    source => { source.manifest.capture.camera.server_registration.road_segment_id = null; },
+    source => { source.manifest.capture.camera.server_registration.api_base = 'https://different.example.test/api/v1'; },
+  ]) {
+    const source = virtualInput(); mutate(source); let calls = 0;
+    assert.throws(() => harness({ source, fetcher: async () => { calls++; throw new Error('unexpected request'); } }),
+      /가상 CCTV/);
+    assert.equal(calls, 0);
+  }
+});
+
+test("inactive analysis configurations are rejected before uploading a photo", () => {
+  for (const configId of ["cfg-segformer-b2-dacup-corridor-v1", "cfg-segformer-dacup-corridor-v1", "unknown-config"]) {
+    const source = input(); source.analysis.config_id = configId;
+    let requests = 0;
+    assert.throws(() => createAnalysisRun({input:source,apiBase:"https://api.example.test",token:"synthetic-test-token",
+      fetcher:async()=>{requests++;throw new Error("사진을 전송하면 안 됩니다.");}}), /SegFormer/);
+    assert.equal(requests,0);
+  }
+});
 
 test("API address accepts HTTPS or this PC and rejects credentials, unsafe paths and redirects", () => {
   assert.equal(normalizeAnalysisApiBase("https://api.example.test"), "https://api.example.test/api/v1");
@@ -96,7 +184,7 @@ test("photo → analysis → polling → road publication preserves simulation c
   assert.equal(JSON.parse(photo.get("metadata")).camera_id, CAMERA_ID);
   assert.equal(JSON.parse(await photo.get("experiment_manifest").text()).expected_result.outcome, "blocked");
   const job = await calls[1].request.json();
-  assert.deepEqual(job, { client_run_id: value.client_run_id, photo_id: "photo-a", config_id: "config-a", vehicle_profile_id: "vehicle-a" });
+  assert.deepEqual(job, { client_run_id: value.client_run_id, photo_id: "photo-a", config_id: "cfg-segformer-b2-corridor-v1", vehicle_profile_id: "vehicle-a" });
   assert.equal(JSON.stringify(job).includes("expected_result"), false);
   const roadUrl = new URL(calls[3].request.url);
   assert.equal(roadUrl.searchParams.get("vehicle_profile_id"), "vehicle-a");
@@ -212,6 +300,7 @@ test("caller mutations cannot change the captured registration body, manifest or
   } });
   source.metadata.road_segment_id = "changed-road";
   source.metadata.camera_id = "CCTV-" + "2".repeat(32);
+  source.metadata.scenario_id = "changed-scenario";
   source.analysis.config_id = "changed-config";
   source.manifest.expected_result.outcome = "changed-expectation";
   const first = await run.start();
@@ -220,9 +309,11 @@ test("caller mutations cannot change the captured registration body, manifest or
   const photoFields = await photoRequest.formData();
   assert.equal(JSON.parse(photoFields.get("metadata")).road_segment_id, "DM-example");
   assert.equal(JSON.parse(photoFields.get("metadata")).camera_id, CAMERA_ID);
+  assert.equal(JSON.parse(photoFields.get("metadata")).scenario_id, "scenario-a");
+  assert.equal(new URL(calls.find(call => call.kind === "road").request.url).searchParams.get("scenario_id"), "scenario-a");
   assert.equal(JSON.parse(await photoFields.get("experiment_manifest").text()).expected_result.outcome, "blocked");
   const analysis = await calls[1].request.json();
-  assert.deepEqual(analysis, { client_run_id: first.client_run_id, photo_id: "photo-a", config_id: "config-a", vehicle_profile_id: "vehicle-a" });
+  assert.deepEqual(analysis, { client_run_id: first.client_run_id, photo_id: "photo-a", config_id: "cfg-segformer-b2-corridor-v1", vehicle_profile_id: "vehicle-a" });
   for (const key of ["measurement_input", "roi", "reference_width_m", "expected_result", "ground_truth", "road_mask"]) {
     assert.equal(Object.hasOwn(analysis, key), false);
   }
@@ -338,7 +429,7 @@ test("capacity waits retry only the same analysis body and keys without a retry-
   const bodies = await Promise.all(requests.map(request => request.clone().text()));
   assert.ok(bodies.every(body => body === bodies[0]));
   assert.deepEqual(JSON.parse(bodies[0]), { client_run_id: clientRunId, photo_id: "photo-a",
-    config_id: "config-a", vehicle_profile_id: "vehicle-a" });
+    config_id: "cfg-segformer-b2-corridor-v1", vehicle_profile_id: "vehicle-a" });
   assert.ok(requests.every(request => request.headers.get("Idempotency-Key") === "round-analysis-a"));
   const waiting = changes.filter(change => change.status === "capacity_wait");
   assert.equal(waiting.length, 6);
@@ -448,7 +539,7 @@ test("history-only success preserves the verdict but is never presented as the c
   assert.equal(calls.filter(c => c.kind === "road").length, 0);
 });
 
-test("publication checks exact result and version, including superseded and missing current records", async () => {
+test("publication checks result identity and a compatible version, including superseded and missing current records", async () => {
   for (const [items, expected] of [[[], "unverified"], [[makeRoad({ version: 8, analysis_result_id: "new-result" })], "superseded"],
     [[makeRoad({ version: 7, analysis_result_id: "wrong-result" })], "unverified"]]) {
     const { run } = harness({ handlers: { road: () => response({ items, next_cursor: null }) } });

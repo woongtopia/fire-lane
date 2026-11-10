@@ -1,6 +1,6 @@
 /* 저장한 촬영 한 건의 등록·분석 접점. 장면 편집과 API 실패를 분리한다. */
 import { ANALYSIS_TRIAL_DEFAULTS, buildAnalysisInput, listAnalysisRoads } from '../cctv/analysis-input.js';
-import { createAnalysisRun } from '../cctv/analysis-api.js';
+import { createAnalysisRun, normalizeAnalysisApiBase } from '../cctv/analysis-api.js';
 import { getCaptureRegistrationError } from '../cctv/camera-registration.js';
 
 const labels = { ready:'분석 조건을 지정하세요.', registering:'사진 등록 중', requesting:'분석 요청 중',
@@ -22,7 +22,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
   const dialog = node('analysis-dialog'), opener = node('open-analysis');
   if (!dialog || !opener) return null;
   const form = node('analysis-form'), image = node('analysis-image');
-  const fields = ['api-base','config-id','vehicle-id','privacy-ref','road','scenario','scene-version',
+  const fields = ['api-base','vehicle-id','privacy-ref','road','scenario','scene-version',
     'expected','expected-width','basis'];
   const roads = listAnalysisRoads(site), byId = new Map(roads.map(r => [r.analysis_id, r]));
   let capture = null, run = null, state = null, input = null, imageUrl = null, disposed = false;
@@ -42,7 +42,10 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
   function registrationError() {
     if (selectedCamera === null) return '등록 GCTV를 선택한 뒤 촬영하세요.';
     if (selectedCamera) {
-      const error = getCaptureRegistrationError(selectedCamera);
+      const virtual = selectedCamera.position_status === 'USER_PLACED_VIRTUAL'
+        || selectedCamera.installation?.kind === 'USER_PLACED_VIRTUAL';
+      const error = getCaptureRegistrationError(virtual && capture?.metadata.camera.site_id === selectedCamera.site_id
+        ? capture.metadata.camera : selectedCamera);
       if (error) return error;
     }
     return capture ? getCaptureRegistrationError(capture.metadata.camera) : null;
@@ -59,6 +62,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     // 같은 요청의 재시도는 입력을 고정한다. 별도 조건은 새 촬영으로 분리한다.
     for (const name of fields) node(`analysis-${name}`).disabled = Boolean(run);
     node('analysis-road').readOnly = true;
+    node('analysis-scenario').readOnly = Boolean(capture?.metadata.camera.server_registration);
     node('analysis-submit').disabled = !capture || !imageReady || Boolean(run) || Boolean(blocked) || Boolean(captureRoadError());
     node('analysis-retry').disabled = !run || Boolean(blocked) || Boolean(state?.busy) || ['succeeded','failed','cancelled'].includes(state?.status);
     node('analysis-stop').disabled = !state?.busy;
@@ -131,12 +135,16 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     try {
       const blocked = registrationError() || captureRoadError();
       if (blocked) throw new Error(blocked);
+      const registered = capture.metadata.camera.server_registration;
+      if (registered && normalizeAnalysisApiBase(value('api-base')) !== registered.api_base) {
+        throw new Error('가상 CCTV를 저장한 서버와 분석 API 주소가 다릅니다. 같은 서버 주소를 사용하세요.');
+      }
       // 팀 사이트의 같은 출처 로그인 세션으로 등록·분석한다.
       if (node('analysis-expected-width').validity?.badInput) throw new Error('기대 통행 폭은 0 이상인 숫자로 입력하거나 비워 두세요.');
       const next = buildAnalysisInput({capture,road:byId.get(value('road')),scenarioId:value('scenario'),
         sceneVersion:value('scene-version'),expectedOutcome:value('expected'),expectedBasis:value('basis'),
         expectedFreeWidthM:value('expected-width')==='' ? null : Number(value('expected-width')),
-        configId:value('config-id'),vehicleProfileId:value('vehicle-id'),
+        configId:ANALYSIS_TRIAL_DEFAULTS.configId,vehicleProfileId:value('vehicle-id'),
         privacyReviewRef:value('privacy-ref')});
       const current = generation;
       const nextRun = createRun({input:next,apiBase:value('api-base') || '/api/v1',onChange:snapshot=>{
@@ -165,7 +173,6 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     doc.body.append(link); link.click(); link.remove();
     setTimeout(()=>objectUrls.revokeObjectURL(url),1000);
   });
-  if(!value('config-id'))node('analysis-config-id').value=ANALYSIS_TRIAL_DEFAULTS.configId;
   if(!value('vehicle-id'))node('analysis-vehicle-id').value=ANALYSIS_TRIAL_DEFAULTS.vehicleProfileId;
   vehicleNote();lock();
   return {
@@ -185,10 +192,18 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
       capture={blob:next.blob,metadata:structuredClone(next.metadata),filename:next.filename};
       imageReady=false; imageUrl=objectUrls.createObjectURL(capture.blob); image.src=imageUrl;
       const camera=capture.metadata.camera;
-      const directionRoadId=typeof camera.direction_id==='string' ? camera.direction_id.split(':')[1] : '';
+      const directionRoadId=camera.server_registration?.road_segment_id
+        ?? (typeof camera.direction_id==='string' ? camera.direction_id.split(':')[1] : '');
       capturedRoadId=byId.has(directionRoadId) ? directionRoadId : '';
       node('analysis-capture-label').textContent=`${camera.display_label ?? camera.display_name ?? `GCTV ${camera.gctv_number}`} · ${capture.filename} · ${capture.metadata.captured_at}`;
       node('analysis-scene-version').value=`capture-${capture.metadata.captured_at.replace(/[^0-9]/g,'')}`;
+      // 새 사진에 저장 당시의 연결만 넘긴다. 확인할 ID가 없으면 이전 입력을 재사용하지 않는다.
+      const scenarioId=camera.server_registration?.scenario_id ?? capture.metadata.scenario_id;
+      node('analysis-scenario').value=typeof scenarioId==='string' && scenarioId.trim().length<=256
+        && !/[\u0000-\u001f\u007f]/.test(scenarioId) ? scenarioId.trim() : '';
+      if (camera.server_registration) {
+        node('analysis-api-base').value=camera.server_registration.api_base;
+      }
       node('analysis-expected').value=''; node('analysis-basis').value=''; node('analysis-road').value=capturedRoadId;
       node('analysis-expected-width').value='';
       node('analysis-identifiers').textContent=''; node('analysis-result').textContent='분석 전';

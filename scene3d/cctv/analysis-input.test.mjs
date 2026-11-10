@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ANALYSIS_TRIAL_DEFAULTS, EXPECTED_ANALYSIS_OUTCOMES, buildAnalysisInput, listAnalysisRoads } from "./analysis-input.js";
+import { REGISTERED_GCTV_ONLY } from "./camera-registration.js";
 
 const HASH = "a".repeat(64);
 const ROAD = "DM-synthetic-road";
@@ -93,7 +94,7 @@ test("only a registered captured GIS CCTV can become photo metadata; virtual and
     {position_status:"USER_PLACED_VIRTUAL"}, {installation:{kind:"USER_PLACED_VIRTUAL"}},
   ]) {
     const value = fixture(); Object.assign(value.capture.metadata.camera, virtualMarker);
-    assert.throws(() => buildAnalysisInput(value), /등록 GCTV만 공통 API로 보낼 수 있음/);
+    assert.throws(() => buildAnalysisInput(value), error => error.message === REGISTERED_GCTV_ONLY);
   }
 });
 
@@ -107,6 +108,42 @@ test("null GIS width allows registration while preserving unknown evidence witho
   assert.equal(result.manifest.expected_result.expected_free_width_m, 0);
   assert.deepEqual(result.analysis, { config_id: "cfg-shared", vehicle_profile_id: "server-fire-engine" });
   assert.equal(JSON.stringify(input.road), before);
+});
+
+function virtualInputFixture() {
+  const value = fixture(), id = 'virtual-cctv-session-105';
+  value.scenarioId = 'scenario-abcd';
+  Object.assign(value.capture.metadata.camera, { site_id: id, cctv_site_id: id, source_feature_index: null,
+    position_status: 'USER_PLACED_VIRTUAL', direction_id: `${id}-direction-1`,
+    server_registration: { camera_id: id, scenario_id: value.scenarioId, api_base: 'https://api.example.test/api/v1',
+      display_number: 1, longitude: 126.92676, latitude: 35.14899, heading_deg: 45, road_segment_id: ROAD } });
+  return value;
+}
+
+test('registered virtual photos retain camera and scenario bindings with null GIS width unchanged', () => {
+  const value = virtualInputFixture();
+  value.road.source_properties = { seg_uid: ROAD, width_min_m: null, verdict: 'unknown', unknown_reason: 'width' };
+  const result = buildAnalysisInput(value);
+  assert.equal(result.metadata.camera_id, 'virtual-cctv-session-105');
+  assert.equal(result.metadata.scenario_id, 'scenario-abcd');
+  assert.equal(result.metadata.road_segment_id, ROAD);
+  assert.deepEqual(result.manifest.road.source_properties, value.road.source_properties);
+  assert.equal(result.manifest.capture.camera.source_feature_index, null);
+  assert.equal(Object.hasOwn(result.analysis, 'measurement_input'), false);
+});
+
+test('virtual photo registration cannot be rebound to another saved scenario or road', () => {
+  for (const change of [
+    value => { value.scenarioId = 'scenario-ffff'; },
+    value => { value.capture.metadata.camera.server_registration.road_segment_id = 'DM-another'; },
+  ]) {
+    const value = virtualInputFixture(); change(value);
+    assert.throws(() => buildAnalysisInput(value), /시나리오·도로.*연결/);
+  }
+  const missingRoad = virtualInputFixture(); missingRoad.capture.metadata.camera.server_registration.road_segment_id = null;
+  assert.throws(() => buildAnalysisInput(missingRoad), /연결할 도로/);
+  const missingRegistration = virtualInputFixture(); delete missingRegistration.capture.metadata.camera.server_registration;
+  assert.throws(() => buildAnalysisInput(missingRegistration), error => error.message === REGISTERED_GCTV_ONLY);
 });
 
 test("source UID and actual road data hash are required rather than a hardcoded web version", () => {

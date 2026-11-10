@@ -1,0 +1,74 @@
+{
+  "spec": {
+    "revision": "roadside-walls-v4",
+    "road_width_lt_m": 6,
+    "road_width_basis": "GIS_DERIVED_MIN_WIDTH",
+    "height_m": 10,
+    "color": "#a6523d",
+    "surface": {
+      "revision": "red-brick-v1",
+      "color": "#a6523d",
+      "tile_m": [
+        0.96,
+        0.28
+      ],
+      "brick_pitch_m": [
+        0.24,
+        0.07
+      ],
+      "mortar_width_m": 0.01,
+      "bump_scale_m": 0.003,
+      "roughness": 0.97
+    },
+    "thickness_m": 0,
+    "geometry": "DOUBLE_SIDED_VERTICAL_SURFACE",
+    "basis": "USER_REQUESTED_VIRTUAL_WALL_NOT_SURVEYED"
+  },
+  "wall_meshes": 1,
+  "material_count": 1,
+  "eligible_roads": 714,
+  "segments": 7007,
+  "geometry_matches": true,
+  "geometry_sha256": "99b22380ea65cf84d4777ec2b8ca94cc7b414768b7463e1065090c3ac6f779c7",
+  "uv_count": 84084,
+  "uv_finite": true,
+  "color": "ffffff",
+  "roughness": 0.97,
+  "bump_scale": 0.003,
+  "wall_texture_count": 2,
+  "texture_sizes": [
+    [
+      256,
+      64
+    ],
+    [
+      256,
+      64
+    ]
+  ],
+  "renderer_info": {
+    "memory": {
+      "geometries": 8356,
+      "textures": 31
+    },
+    "render": {
+      "frame": 16,
+      "calls": 922,
+      "triangles": 223804,
+      "points": 2,
+      "lines": 18
+    }
+  },
+  "selected_boundaries": [
+    {
+      "id": "DM-193322-283550-1GLE",
+      "width": 5.08,
+      "wall": true
+    },
+    {
+      "id": "DM-193304-283639-JFYG",
+      "width": 12.94,
+      "wall": false
+    }
+  ]
+}

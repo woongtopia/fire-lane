@@ -164,6 +164,9 @@ def register(tx: ScopedTransaction, request, incident_id: str, values: dict) -> 
     previous = _latest(tx, incident_id, road, vehicle) or {"version": 0, "judgment_id": None}
     if (previous["version"], previous["judgment_id"]) != (values["expected_version"], values["expected_judgment_id"]):
         raise _conflict()
+    # 분석 접수도 시나리오 → 사진 → 도로 순서로 잠근다. 판단이 도로를 먼저 잡으면
+    # 분석이 사진을 잡은 동시 실행에서 서로의 다음 행 잠금을 기다릴 수 있다.
+    photo = get_photo(tx, values["photo_id"], lock=True)
     state = tx.execute(sql.SQL("""SELECT s.version,s.analysis_result_id,s.latest_input_sequence,r.color
         FROM {} s LEFT JOIN {} r ON r.id=s.analysis_result_id AND r.vehicle_profile_id=s.vehicle_profile_id
         WHERE s.road_segment_id=%s AND s.vehicle_profile_id=%s FOR SHARE OF s""").format(
@@ -172,7 +175,6 @@ def register(tx: ScopedTransaction, request, incident_id: str, values: dict) -> 
         raise ApiError("invalid_input", "등록된 도로·차량의 상태가 필요합니다.")
     if state[0] != values["expected_status_version"]:
         raise _conflict()
-    photo = get_photo(tx, values["photo_id"], lock=True)
     if (photo["road_segment_id"] != road or photo["version"] != values["photo_version"]
             or not photo["camera_id"] or photo["storage_status"] != "available"):
         raise _conflict()

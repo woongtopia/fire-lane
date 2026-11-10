@@ -2048,7 +2048,7 @@ test("사진 저장 지원이 먼저 만든 viewer에도 simulation 분석 보�
   assert.equal(ui.find(".cctv-photo-image").src,"blob:shared-a");
 });
 
-for(const mode of ["segformer","dacup","measurement"]){
+for(const mode of ["segformer","measurement"]){
 test(`${mode}: 공유 사진 보기는 공통 버전 검사를 거치고 교체된 사진은 원본을 유지한다`,async t=>{
   const stored=sharedPhoto(undefined,{dataset:"simulation",sourceKind:"simulation"}),resolved=[];
   const rig=sharedStub({list:async()=>[stored],
@@ -2066,6 +2066,7 @@ test(`${mode}: 공유 사진 보기는 공통 버전 검사를 거치고 교체�
   ui.photos.openSite(stored.siteId);await sharedTick();
   ui.photos.openSite(stored.siteId,{photoUrls:[stored.url]});await sharedTick();
   assert.ok(mounted.includes(ui.find("dialog")),"별도 창 연결과 공통 근거 렌더러를 함께 viewer에 전달한다");
+  assert.equal(ui.find('[data-evidence="dacup"]'),null,"공유 사진에도 DaCUP 선택을 제공하지 않는다");
   ui.find(`[data-evidence="${mode}"]`).click();await sharedTick();
   assert.deepEqual(resolved,[[stored.photoId,stored.version,"cached-result"]]);
   assert.match(ui.find(".photo-evidence-caption").textContent,/사진이 변경되었습니다/);

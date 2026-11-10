@@ -28,7 +28,7 @@ def render() -> str:
     parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1740" '
              'viewBox="0 0 1800 1740" font-family="Malgun Gothic, Noto Sans CJK KR, sans-serif">',
              '<title>FireLane 목표 시스템 아키텍처와 현재 구현 상태</title>',
-             '<desc>2026-10-08. 목표 서비스 데이터 흐름, Docker Compose와 Terraform의 역할, '
+             '<desc>2026-10-08 목표 설계. 2026-11-10 DaCUP 선택 제외만 갱신. Docker Compose와 Terraform의 역할, '
              '독립된 가상·현실 폭 KPI 및 현재 구현 상태. 배포 완료 그림이 아니다.</desc>',
              '<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" '
              'refY="4.5" orient="auto-start-reverse"><path d="M0,0 L9,4.5 L0,9" '
@@ -91,7 +91,7 @@ def render() -> str:
     text(1391, 219, "AI 작업자 · 배치 위치 미정", 25, PURPLE, True)
     card(1390, 268, 350, 104, "기존 사전학습 모델", ["SegFormer 추론 · 추가 학습 없음"], PURPLE)
     card(1390, 436, 350, 143, "분할 · 통행폭 추정", ["ROI·GIS 기준폭·차량 제원", "원본 폭·차감 후 폭·근거 제출"], PURPLE)
-    lines(1392, 640, ["같은 서버 / 별도 서버 / 팀 PC", "시간·메모리·비용 측정 후 결정", "팀 PC는 먼저 HTTPS로 접속", "정답 폭은 AI 입력에서 분리", "DaCUP·모델 변경은 미확정"], 21, MUTED, 34)
+    lines(1392, 640, ["같은 서버 / 별도 서버 / 팀 PC", "시간·메모리·비용 측정 후 결정", "팀 PC는 먼저 HTTPS로 접속", "정답 폭은 AI 입력에서 분리", "DaCUP 선택 제외 · 11/10 결정"], 21, MUTED, 34)
 
     arrow("490,310 378,310")
     text(405, 296, "웹", 19, TEAL)
