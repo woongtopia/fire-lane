@@ -1,0 +1,22 @@
+[
+  {
+    "path": "/",
+    "status": 200,
+    "matches_merged_commit": true
+  },
+  {
+    "path": "/js/ui/cctv-photos.js",
+    "status": 200,
+    "matches_merged_commit": true
+  },
+  {
+    "path": "/scene3d/integrated/analysis-panel.js",
+    "status": 200,
+    "matches_merged_commit": true
+  },
+  {
+    "path": "/scene3d/integrated/",
+    "status": 200,
+    "matches_merged_commit": true
+  }
+]
