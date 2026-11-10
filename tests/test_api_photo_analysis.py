@@ -246,10 +246,11 @@ class QueueTransaction:
     def __init__(self):
         self.calls = []
         self.retire_calls = []
-        # photo (no scenario), config, admission lock, team vehicle status rows, run-id replay, queue count,
-        # job insert, status sequence update (one vehicle loaded for this road).
+        # Admission lock, run-id replay, photo lookup and locked reread (no scenario),
+        # config, team vehicle status rows, queue count, job insert and sequence update.
         self.rows = iter([
-            None, None, (ROAD_ID, "available", "simulation", None), (0.3, 0.3),
+            None, None, (ROAD_ID, "available", "simulation", None),
+            (ROAD_ID, "available", "simulation", None), (0.3, 0.3),
             [(VEHICLE_ID, 0, 0, 2.5)], (0,), (NOW,), None,
         ])
         self.context = None
@@ -343,7 +344,7 @@ def test_four_field_job_request_and_queued_to_terminal_api_shape(
         "requested_at": "2026-10-23T01:02:03Z", "result": None,
         "status_path": f"/api/v1/analysis-jobs/{job_id}",
     }
-    assert len(queued.calls) == 8
+    assert len(queued.calls) == 9
     assert queued.calls[-1][1][0] == 1  # latest input sequence advanced once
     assert dispatched == [("simulation", job_id)]
 
@@ -389,7 +390,7 @@ def test_four_field_job_request_and_queued_to_terminal_api_shape(
         "measurement_input": {"reference_width_m": 3.56},
     }, headers=HEADERS)
     assert invalid.status_code == 422
-    assert len(queued.calls) == 8
+    assert len(queued.calls) == 9
 
 
 @pytest.mark.parametrize("source_kind", ["simulation", "field_photo", "saved_video_frame"])
@@ -872,8 +873,10 @@ def test_every_vehicle_result_of_one_run_serves_the_same_segmentation(pg, outcom
 
 
 @pytest.mark.parametrize("config_id", [CONFIG_ID, DACUP_CONFIG_ID])
-def test_only_the_dacup_config_runs_dacup_and_serves_its_mask(pg, config_id):
-    """New config, new method (§396): SegFormer-only results never gain a DaCUP mask."""
+def test_active_segformer_and_stored_dacup_keep_separate_evidence(pg, monkeypatch, config_id):
+    """DaCUP 신규 접수는 막되 과거 결과·마스크 조회와 SegFormer 분석은 보존한다(#436)."""
+    import firelane_api.photo_analysis_service as module
+
     calls = []
 
     def analyze(data, reference_width_m, *, model_dir=None, with_obstacles=False):
@@ -884,14 +887,28 @@ def test_only_the_dacup_config_runs_dacup_and_serves_its_mask(pg, config_id):
     _, api = two_vehicle_api(pg, analyze)
     with api:
         registered = api.post("/api/v1/photos", **upload())
-        requested = api.post("/api/v1/analysis-jobs", headers=HEADERS | {"Idempotency-Key": "dacup-1"},
-                             json={"client_run_id": RUN_ID, "photo_id": registered.json()["photo_id"],
-                                   "config_id": config_id, "vehicle_profile_id": VEHICLE_ID})
+        body = {"client_run_id": RUN_ID, "photo_id": registered.json()["photo_id"],
+                "config_id": config_id, "vehicle_profile_id": VEHICLE_ID}
+        # DaCUP 결과만 비활성화 전 실행을 재현한다. 조회 전에 현재 정책을 복구한다.
+        with monkeypatch.context() as before:
+            if config_id == DACUP_CONFIG_ID:
+                before.setattr(module, "ACTIVE_CONFIG_IDS", (DACUP_CONFIG_ID,))
+            requested = api.post("/api/v1/analysis-jobs",
+                                 headers=HEADERS | {"Idempotency-Key": "dacup-1"}, json=body)
         assert requested.status_code == 202, requested.text
         job = api.get(requested.json()["status_path"], headers=HEADERS).json()
         assert (job["status"], job["result"]["config_id"]) == ("succeeded", config_id)
         response = api.get(f"/api/v1/analysis-results/{job['result']['analysis_result_id']}/obstacles",
                            headers=HEADERS)
+        if config_id == DACUP_CONFIG_ID:
+            rejected = api.post("/api/v1/analysis-jobs",
+                                headers=HEADERS | {"Idempotency-Key": "new-dacup-request"},
+                                json=body | {"client_run_id": "new-dacup-run"})
+            assert rejected.status_code == 422, rejected.text
+            assert rejected.json()["error"]["code"] == "invalid_input"
+            assert api.get(requested.json()["status_path"], headers=HEADERS).json() == job
+            with psycopg.connect(pg.readonly_dsn) as connection:
+                assert connection.execute("SELECT count(*) FROM simulation.analysis_job").fetchone() == (1,)
     assert calls == [config_id == DACUP_CONFIG_ID]
     if config_id == DACUP_CONFIG_ID:
         assert (response.status_code, response.json()) == (200, OBSTACLES)
@@ -1103,12 +1120,13 @@ def test_analysis_rejects_photo_dataset_mismatch(source_kind, dataset):
 
     tx = QueueTransaction()
     tx.context = SimpleNamespace(dataset_id=dataset, actor_id="synthetic-operator")
-    tx.rows = iter([None, None, (ROAD_ID, "available", source_kind, None)])
+    tx.rows = iter([None, None, (ROAD_ID, "available", source_kind, None),
+                    (ROAD_ID, "available", source_kind, None)])
     service = PhotoAnalysisService(lambda: None, object_storage())
     with pytest.raises(ApiError):
         service.enqueue(tx, client_run_id=RUN_ID, photo_id=PHOTO_ID,
                         config_id=CONFIG_ID, vehicle_profile_id=VEHICLE_ID)
-    assert len(tx.calls) == 3  # Lock and replay lookup precede the source check.
+    assert len(tx.calls) == 4  # Admission lock, replay lookup and locked photo reread.
 
 
 def test_explicit_old_photo_reanalysis_runs_ai_after_identical_new_photo(pg):
@@ -1160,7 +1178,7 @@ def test_explicit_old_photo_reanalysis_runs_ai_after_identical_new_photo(pg):
 
 
 @pytest.mark.parametrize("retired_config", [None, "cfg-segformer-b0-corridor-v1",
-                                           "cfg-segformer-dacup-corridor-v1"])
+                                           "cfg-segformer-dacup-corridor-v1", DACUP_CONFIG_ID])
 def test_resent_identical_photo_reuses_previous_result_without_ai(pg, retired_config):
     """직전 사진이 다시 전달되면 AI를 다시 돌리지 않고, 다른 사진·같은 사진 재분석은 새로 분석한다."""
     with psycopg.connect(pg.admin_dsn) as admin:
@@ -1361,7 +1379,8 @@ def test_one_job_takes_its_own_sequence_for_every_loaded_team_vehicle(vehicle_id
 
     tx = QueueTransaction()
     tx.context = SimpleNamespace(dataset_id="simulation", actor_id="synthetic-operator")
-    tx.rows = iter([None, None, (ROAD_ID, "available", "simulation", None), (0.3, 0.3), states,
+    tx.rows = iter([None, None, (ROAD_ID, "available", "simulation", None),
+                    (ROAD_ID, "available", "simulation", None), (0.3, 0.3), states,
                     (0,), (NOW,), *[None] * (2 * len(states))])
     service = PhotoAnalysisService(lambda: None, object_storage())
 
@@ -1379,7 +1398,7 @@ def test_one_job_takes_its_own_sequence_for_every_loaded_team_vehicle(vehicle_id
         assert writes("INSERT") == writes("UPDATE") == []
         return
     job_id = enqueue()["job_id"]
-    assert tx.calls[4][1] == (ROAD_ID, sorted(TEAM_VEHICLE_WIDTHS_M))
+    assert tx.calls[5][1] == (ROAD_ID, sorted(TEAM_VEHICLE_WIDTHS_M))
     expected = {vehicle: (latest + 1, version) for vehicle, version, latest, _ in states}
     [job, *extras] = writes("INSERT")
     assert job[6:] == (vehicle_id, *expected[vehicle_id])
@@ -1388,7 +1407,7 @@ def test_one_job_takes_its_own_sequence_for_every_loaded_team_vehicle(vehicle_id
                                     if vehicle != vehicle_id)
     assert sorted(writes("UPDATE")) == sorted((sequence, ROAD_ID, vehicle)
                                               for vehicle, (sequence, _) in expected.items())
-    assert "COLLATE \"C\"" in tx.calls[4][0] and "FOR UPDATE OF s" in tx.calls[4][0]
+    assert "COLLATE \"C\"" in tx.calls[5][0] and "FOR UPDATE OF s" in tx.calls[5][0]
 
 
 @pytest.mark.parametrize(("raw", "midsize", "narrow"), [
@@ -1551,12 +1570,12 @@ def test_frame_comparison_reuses_unchanged_and_clears_failed_change(pg, monkeypa
                         ("A", "D"), ("A", "E"), ("E", "F")]
 
 
-def test_b0_run_recovers_with_a_new_idempotency_key_after_switch(pg, monkeypatch):
+@pytest.mark.parametrize("old", ["cfg-segformer-b0-corridor-v1", DACUP_CONFIG_ID])
+def test_retired_run_recovers_with_a_new_idempotency_key_after_switch(pg, monkeypatch, old):
     import firelane_api.photo_analysis_service as module
 
     _, api = two_vehicle_api(pg, lambda *_a, **_kw: pytest.fail("No inference"))
     monkeypatch.setattr(api.app.state.photo_analysis_service, "run_job", lambda *_a: None)
-    old = "cfg-segformer-b0-corridor-v1"
     with api:
         photo = api.post("/api/v1/photos", **upload()).json()["photo_id"]
         body = {"client_run_id": "before-switch", "photo_id": photo,

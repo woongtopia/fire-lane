@@ -5,6 +5,7 @@
    토큰을 비우면 팀 사이트 로그인 세션(HttpOnly 쿠키)을 같은 출처 요청에만 싣는다(DECISIONS §399).
    인증 방식은 실행마다 고정한다. 다른 주소의 API는 쿠키를 보내지 않으므로 토큰이 필요하다. */
 import { isGisCctvId, isVirtualCctvId, getCaptureRegistrationError } from "./camera-registration.js";
+import { ANALYSIS_TRIAL_DEFAULTS } from "./analysis-input.js";
 
 const ID = (value) => typeof value === "string" && value.trim().length > 0 && value.length <= 512;
 const OBJECT = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -94,6 +95,9 @@ function createRun({ input, apiBase, token, fetcher = fetch, onChange = () => {}
   clientRunId: suppliedClientRunId, photoIdempotencyKey, analysisIdempotencyKey,
   beforeStep, onRegistered, pageUrl = globalThis.location?.href } = {}, registrationOnly = false) {
   const base = normalizeAnalysisApiBase(apiBase, pageUrl), frozen = fixedInput(input);
+  if (!registrationOnly && frozen.analysis.config_id !== ANALYSIS_TRIAL_DEFAULTS.configId) {
+    throw new Error("현재 분석은 SegFormer B2 설정만 사용할 수 있습니다.");
+  }
   const registeredApi = frozen.manifest.capture?.camera?.server_registration?.api_base;
   if (isVirtualCctvId(frozen.metadata.camera_id) && registeredApi !== base) {
     throw new Error("가상 CCTV를 저장한 서버와 사진 등록 API 주소가 다릅니다.");

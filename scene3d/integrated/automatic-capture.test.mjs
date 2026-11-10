@@ -11,7 +11,7 @@ import { ROAD_SIDE_WALL_SPEC } from '../gis/roadside-walls.js';
 const CAMERA_ID = `CCTV-${'1'.repeat(32)}`, SITE_ID = 'gis-cctv-site-1';
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const request = () => ({capture_request_id:'capture-one',context_id:'context-one',scenario_id:'scenario-one',camera_ids:[CAMERA_ID]});
-const settings = () => ({apiBase:'https://api.example.test',token:'private-test-token',configId:'config-one',
+const settings = () => ({apiBase:'https://api.example.test',token:'private-test-token',configId:'cfg-segformer-b2-corridor-v1',
   vehicleProfileId:'vehicle-one',privacyReviewRef:'simulation-test',sceneVersion:'scene-one',
   expectedOutcome:'normal',expectedBasis:'합성 장면의 사전 기대 결과',expectedFreeWidthM:null});
 function deferred() {
@@ -95,7 +95,7 @@ test('목록의 모든 방향을 선택 변경 없이 RGB로 촬영하고 기존
     assert.equal(registration.input.metadata.scene_version,'scene-one');
     assert.equal(registration.input.manifest.capture.camera.direction_number,index+1);
     assert.equal(registration.input.manifest.capture.camera.direction_id,f.directions[index].id);
-    assert.deepEqual(registration.input.analysis,{config_id:'config-one',vehicle_profile_id:'vehicle-one'});
+    assert.deepEqual(registration.input.analysis,{config_id:'cfg-segformer-b2-corridor-v1',vehicle_profile_id:'vehicle-one'});
     assert.equal(registration.input.manifest.capture.validation.ai_analysis,'NOT_RUN');
     assert.equal(Object.hasOwn(registration.input.manifest.capture,'road_mask'),false);
     assert.equal(JSON.stringify(registration.input).includes('private-test-token'),false);

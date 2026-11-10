@@ -9,11 +9,11 @@ const input = () => ({ blob: new Blob(["synthetic-png-request-fixture"], { type:
     captured_at: "2026-10-22T01:00:00Z", masking_status: "not_required", privacy_review_ref: "simulation-test",
     scenario_id: "scenario-a", scene_version: "scene-a" },
   manifest: { kind: "scene-experiment", expected_result: { outcome: "blocked", basis: "synthetic test" } },
-  analysis: { config_id: "config-a", vehicle_profile_id: "vehicle-a" } });
+  analysis: { config_id: "cfg-segformer-b2-corridor-v1", vehicle_profile_id: "vehicle-a" } });
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const makeResult = (overrides = {}) => ({ analysis_result_id: "result-a", status: "succeeded",
   publication_status: "published", publication_reason_code: null, road_segment_id: "DM-example",
-  vehicle_profile_id: "vehicle-a", config_id: "config-a", raw_free_width_m: 2.2, passage_deduction_m: .3,
+  vehicle_profile_id: "vehicle-a", config_id: "cfg-segformer-b2-corridor-v1", raw_free_width_m: 2.2, passage_deduction_m: .3,
   passage_deduction_state: "applied", free_width_m: 1.9, vehicle_width_m: 2.5, vehicle_width_state: "confirmed",
   margin_m: -.6, color: "red", road_status_version: 7, reason_code: null, ...overrides });
 const makeRoad = (overrides = {}) => ({ road_segment_id: "DM-example", vehicle_profile_id: "vehicle-a", version: 7,
@@ -120,6 +120,16 @@ test('virtual photo transport refuses unsaved, mismatched or cross-server regist
   }
 });
 
+test("inactive analysis configurations are rejected before uploading a photo", () => {
+  for (const configId of ["cfg-segformer-b2-dacup-corridor-v1", "cfg-segformer-dacup-corridor-v1", "unknown-config"]) {
+    const source = input(); source.analysis.config_id = configId;
+    let requests = 0;
+    assert.throws(() => createAnalysisRun({input:source,apiBase:"https://api.example.test",token:"synthetic-test-token",
+      fetcher:async()=>{requests++;throw new Error("사진을 전송하면 안 됩니다.");}}), /SegFormer/);
+    assert.equal(requests,0);
+  }
+});
+
 test("API address accepts HTTPS or this PC and rejects credentials, unsafe paths and redirects", () => {
   assert.equal(normalizeAnalysisApiBase("https://api.example.test"), "https://api.example.test/api/v1");
   assert.equal(normalizeAnalysisApiBase("http://127.0.0.1:8080/api/v1/"), "http://127.0.0.1:8080/api/v1");
@@ -174,7 +184,7 @@ test("photo → analysis → polling → road publication preserves simulation c
   assert.equal(JSON.parse(photo.get("metadata")).camera_id, CAMERA_ID);
   assert.equal(JSON.parse(await photo.get("experiment_manifest").text()).expected_result.outcome, "blocked");
   const job = await calls[1].request.json();
-  assert.deepEqual(job, { client_run_id: value.client_run_id, photo_id: "photo-a", config_id: "config-a", vehicle_profile_id: "vehicle-a" });
+  assert.deepEqual(job, { client_run_id: value.client_run_id, photo_id: "photo-a", config_id: "cfg-segformer-b2-corridor-v1", vehicle_profile_id: "vehicle-a" });
   assert.equal(JSON.stringify(job).includes("expected_result"), false);
   const roadUrl = new URL(calls[3].request.url);
   assert.equal(roadUrl.searchParams.get("vehicle_profile_id"), "vehicle-a");
@@ -303,7 +313,7 @@ test("caller mutations cannot change the captured registration body, manifest or
   assert.equal(new URL(calls.find(call => call.kind === "road").request.url).searchParams.get("scenario_id"), "scenario-a");
   assert.equal(JSON.parse(await photoFields.get("experiment_manifest").text()).expected_result.outcome, "blocked");
   const analysis = await calls[1].request.json();
-  assert.deepEqual(analysis, { client_run_id: first.client_run_id, photo_id: "photo-a", config_id: "config-a", vehicle_profile_id: "vehicle-a" });
+  assert.deepEqual(analysis, { client_run_id: first.client_run_id, photo_id: "photo-a", config_id: "cfg-segformer-b2-corridor-v1", vehicle_profile_id: "vehicle-a" });
   for (const key of ["measurement_input", "roi", "reference_width_m", "expected_result", "ground_truth", "road_mask"]) {
     assert.equal(Object.hasOwn(analysis, key), false);
   }
@@ -419,7 +429,7 @@ test("capacity waits retry only the same analysis body and keys without a retry-
   const bodies = await Promise.all(requests.map(request => request.clone().text()));
   assert.ok(bodies.every(body => body === bodies[0]));
   assert.deepEqual(JSON.parse(bodies[0]), { client_run_id: clientRunId, photo_id: "photo-a",
-    config_id: "config-a", vehicle_profile_id: "vehicle-a" });
+    config_id: "cfg-segformer-b2-corridor-v1", vehicle_profile_id: "vehicle-a" });
   assert.ok(requests.every(request => request.headers.get("Idempotency-Key") === "round-analysis-a"));
   const waiting = changes.filter(change => change.status === "capacity_wait");
   assert.equal(waiting.length, 6);

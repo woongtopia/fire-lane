@@ -20,10 +20,12 @@ for the road with the same width estimate; each vehicle row keeps its own sequen
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import math
 import secrets
 import threading
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -46,6 +48,7 @@ from firelane_api.analysis_runtime import (
     AnalysisRuntimeError,
     WidthEstimate,
     analyze_photo,
+    analyze_photos,
     compare_frames,
 )
 from firelane_api.auth import RequestContext
@@ -58,6 +61,12 @@ PREVIEW_SCHEMA = "firelane.segmentation-preview.v1"
 MEASUREMENT_SCHEMA = "firelane.photo-width.v2"
 OBSTACLE_SCHEMA = "firelane.obstacle-mask.v1"
 MAX_OUTSTANDING_JOBS = 4
+# 묶음 분석(#418): 측정이 필요한 사진을 잠깐 모아 SegFormer 작업자에 한 번에 넘긴다.
+# 한 묶음의 상한은 한 데이터셋의 접수 한도와 같게 시작한다. 모음통은 real·simulation이 함께 쓰므로
+# 그보다 많이 들어오면 다음 묶음으로 넘긴다. 대기 한도는 같은 회차의 다른 사진이 비교를 마치고
+# 도착할 시간이다. 두 숫자는 EC2 측정 뒤 확정한다(DECISIONS §417).
+BATCH_MAX_PHOTOS = MAX_OUTSTANDING_JOBS
+BATCH_WAIT_SECONDS = 0.4
 MAX_ATTEMPTS = 3
 LEASE_SECONDS = 45
 HEARTBEAT_SECONDS = 10
@@ -94,6 +103,8 @@ class _Claim:
     baseline: tuple[tuple, str, float] | None = None
     # 작업 설정이 SegFormer + DaCUP이면 분석기에 DaCUP 실행을 요청한다(§396).
     dacup: bool = False
+    # 이 작업을 집을 때 같은 데이터셋에 대기·실행 중이던 다른 작업 수. 0이면 묶음을 기다리지 않는다.
+    others_pending: int = 0
 
     @property
     def token_hash(self) -> str:
@@ -140,6 +151,114 @@ def classify_width(raw: float, deduction: float, vehicle: float, yellow_upper: f
     }
 
 
+class _BatchEntry:
+    __slots__ = ("done", "item", "outcome")
+
+    def __init__(self, item):
+        self.item = item
+        self.outcome = None
+        self.done = False
+
+
+class AnalysisBatcher:
+    """Collect photos that need a measurement and hand them to the analyzer together.
+
+    A job thread calls submit() only after same-frame and frame-unchanged reuse are ruled
+    out, so reused photos never enter a batch. The oldest waiting thread leads: it runs the
+    batch when it holds max_size photos, when a photo whose job was admitted alone arrived
+    (no other queued or running job can join), or when wait_seconds have passed since it
+    arrived. Every thread then finishes its own job with its own outcome, so publication,
+    stale-attempt and failure handling stay exactly as they were for one photo.
+    """
+
+    def __init__(self, analyze_many: Callable[[list], list], *, max_size: int = BATCH_MAX_PHOTOS,
+                 wait_seconds: float = BATCH_WAIT_SECONDS, clock: Callable[[], float] = time.monotonic) -> None:
+        if not isinstance(max_size, int) or max_size < 1:
+            raise ValueError("max_size must be a positive integer")
+        if not wait_seconds >= 0:
+            raise ValueError("wait_seconds must not be negative")
+        self._analyze_many = analyze_many
+        self._max = max_size
+        self._wait = wait_seconds
+        self._clock = clock
+        self._condition = threading.Condition()
+        self._waiting: list[_BatchEntry] = []
+        self._hurry = False
+
+    def submit(self, item, *, alone: bool = False):
+        """Return this photo's WidthEstimate, or raise what the analyzer raised for it."""
+        entry = _BatchEntry(item)
+        with self._condition:
+            self._waiting.append(entry)
+            if alone:
+                self._hurry = True
+            deadline = self._clock() + self._wait
+            self._condition.notify_all()
+            while not entry.done:
+                first = self._waiting[0] if self._waiting else None
+                if first is entry and (len(self._waiting) >= self._max or self._hurry
+                                       or self._clock() >= deadline):
+                    batch = self._waiting[:self._max]
+                    del self._waiting[:len(batch)]
+                    self._hurry = False
+                    # 남은 대기자 중 맨 앞이 새 선두가 되어 자기 기한을 다시 본다.
+                    self._condition.notify_all()
+                    break
+                if first is entry:
+                    self._condition.wait(max(deadline - self._clock(), 0.0))
+                else:
+                    self._condition.wait()
+            else:
+                return self._deliver(entry)
+        try:
+            outcomes = list(self._analyze_many([waiting.item for waiting in batch]))
+            if len(outcomes) != len(batch):
+                raise AnalysisRuntimeError("internal_error")
+        except Exception as exc:  # 묶음 전체의 실패는 묶인 작업 모두의 실패다.
+            outcomes = [exc] * len(batch)
+        with self._condition:
+            for waiting, outcome in zip(batch, outcomes, strict=True):
+                waiting.outcome = outcome
+                waiting.done = True
+            self._condition.notify_all()
+        return self._deliver(entry)
+
+    @staticmethod
+    def _deliver(entry: _BatchEntry):
+        outcome = entry.outcome
+        if isinstance(outcome, AnalysisRuntimeError):
+            raise AnalysisRuntimeError(outcome.reason_code)
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
+
+
+def _batch_analyzer_for(analyzer: Callable[..., WidthEstimate], batch_analyzer: Callable[..., list] | None,
+                        model_dir: Path | None) -> Callable[[list], list]:
+    """What the batcher calls: the given many-photo analyzer, or an injected single-photo one, one by one.
+
+    The server passes analyze_photos itself (__main__). With the default single-photo analyzer
+    and nothing else given, analyze_photos is used; a test that injects only a single-photo
+    analyzer gets it called once per photo, so its per-photo results and errors are unchanged.
+    """
+    if batch_analyzer is None and analyzer is analyze_photo:
+        batch_analyzer = analyze_photos
+    if batch_analyzer is not None:
+        return functools.partial(batch_analyzer, model_dir=model_dir)
+
+    def one_by_one(items: list) -> list:
+        outcomes: list = []
+        for data, reference_width_m, with_obstacles in items:
+            options = {"with_obstacles": True} if with_obstacles else {}
+            try:
+                outcomes.append(analyzer(data, reference_width_m, model_dir=model_dir, **options))
+            except AnalysisRuntimeError as exc:
+                outcomes.append(exc)
+        return outcomes
+
+    return one_by_one
+
+
 class PhotoAnalysisService:
     def __init__(
         self,
@@ -149,12 +268,24 @@ class PhotoAnalysisService:
         analyzer: Callable[..., WidthEstimate] = analyze_photo,
         comparer: Callable[[bytes, bytes], dict[str, str]] = compare_frames,
         model_dir: Path | None = None,
+        batch_analyzer: Callable[..., list] | None = None,
+        batch_max_photos: int = BATCH_MAX_PHOTOS,
+        batch_wait_seconds: float = BATCH_WAIT_SECONDS,
     ) -> None:
         self._connection_factory = connection_factory
         self._storage = storage
         self._analyzer = analyzer
         self._comparer = comparer
         self._model_dir = model_dir
+        self._batch_analyzer = batch_analyzer
+        # 묶음 분석(#418): 여러 장을 한 번에 분석하는 함수. 서버는 analyze_photos를 직접 넘긴다.
+        # 어떤 분석기를 쓸지는 호출 때마다 고른다. 검사가 서비스를 만든 뒤 _analyzer를 바꿔 끼워도 따라간다.
+        self._batcher = AnalysisBatcher(self._analyze_many, max_size=batch_max_photos,
+                                        wait_seconds=batch_wait_seconds)
+
+    def _analyze_many(self, items: list) -> list:
+        """모음통이 부르는 묶음 분석. 현재 _analyzer·batch_analyzer로 그때그때 고른다."""
+        return _batch_analyzer_for(self._analyzer, self._batch_analyzer, self._model_dir)(items)
 
     def enqueue(self, tx: ScopedTransaction, *, client_run_id: str, photo_id: str,
                 config_id: str, vehicle_profile_id: str) -> dict[str, Any]:
@@ -178,10 +309,18 @@ class PhotoAnalysisService:
             (photo_id,)).fetchone()
         if photo is None:
             raise ApiError("not_found", "사진을 찾을 수 없습니다.")
-        road_id, storage_status, source_kind, scenario_id = photo
+        scenario_id = photo[3]
         # 같은 시나리오의 전체 삭제와 줄 세운다. 삭제가 먼저 끝났으면 404, 이 접수가 먼저면
         # 삭제가 이 작업을 보고 409 job_not_ready를 돌려준다(DECISIONS §412).
         lock_for_scenario_write(tx, scenario_id)
+        # 도로 수정과 분석 접수는 같은 사진 행으로 순서를 정한다. 시나리오 잠금을 먼저
+        # 얻어 삭제와의 잠금 순서를 유지하고, 먼저 끝난 수정의 도로를 다시 읽는다.
+        photo = tx.execute(sql.SQL("""SELECT p.road_segment_id, p.storage_status,
+            p.source_kind, p.scenario_id FROM {} p WHERE p.id = %s FOR KEY SHARE""").format(
+            tx.table("photo")), (photo_id,)).fetchone()
+        if photo is None:
+            raise ApiError("not_found", "사진을 찾을 수 없습니다.")
+        road_id, storage_status, source_kind, scenario_id = photo
         if storage_status != "available":
             raise ApiError("storage_unavailable", "사용할 수 없는 사진입니다.")
         expected_dataset = {"field_photo": "real", "saved_video_frame": "real",
@@ -420,9 +559,13 @@ class PhotoAnalysisService:
                 job=tx.table("analysis_job"), photo=tx.table("photo"),
                 result=tx.table("analysis_result")), (width[0], job_id)).fetchone()
             baseline = (tuple(base[:6]), base[6], base[7]) if base is not None else None
+            # 함께 묶일 수 있는 다른 작업이 있는지. 없으면 모음통에서 기다리지 않는다.
+            others = tx.execute(sql.SQL("""SELECT count(*) FROM {} WHERE status IN
+                ('queued', 'running') AND id <> %s""").format(tx.table("analysis_job")),
+                (job_id,)).fetchone()[0]
             return _Claim(photo, width[0], next_attempt, worker_id, token,
                           same_frame_reuse(photo_id, photo[4], previous), baseline,
-                          dacup=config_id == DACUP_CONFIG_ID)
+                          dacup=config_id == DACUP_CONFIG_ID, others_pending=others)
 
         return self._write(context, action)
 
@@ -459,7 +602,7 @@ class PhotoAnalysisService:
                 if not self._renew(context, job_id, claim):
                     return
             except Exception:
-                audit.emit("analysis_job", dataset=context.dataset_id, outcome="failed",
+                audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="failed",
                            reason="heartbeat_unavailable")
                 return
 
@@ -631,10 +774,10 @@ class PhotoAnalysisService:
                 # AI를 다시 실행하지 않고 직전 같은 사진의 폭을 새 사진 결과로 게시한다.
                 if self._finish(context, job_id, claim, estimate=None, failure=None,
                                 reuse=(*claim.reused, "same_frame")):
-                    audit.emit("analysis_job", dataset=context.dataset_id, outcome="reused",
+                    audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="reused",
                                reason="same_frame")
                 else:
-                    audit.emit("analysis_job", dataset=context.dataset_id, outcome="ignored",
+                    audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="ignored",
                                reason="stale_attempt")
                 return
             stop = threading.Event()
@@ -648,21 +791,22 @@ class PhotoAnalysisService:
                 _ref, base_result, base_raw = claim.baseline
                 if self._finish(context, job_id, claim, estimate=None, failure=None,
                                 reuse=(base_result, base_raw, "frame_unchanged")):
-                    audit.emit("analysis_job", dataset=context.dataset_id, outcome="reused",
+                    audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="reused",
                                reason="frame_unchanged", comparison=comparison["code"])
                 else:
-                    audit.emit("analysis_job", dataset=context.dataset_id, outcome="ignored",
+                    audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="ignored",
                                reason="stale_attempt")
                 return
             # 기존 설정의 호출은 그대로 두고, DaCUP 설정 작업에만 장애물 분석을 요청한다.
-            options = {"with_obstacles": True} if claim.dacup else {}
-            estimate = self._analyzer(data, claim.reference_width_m, model_dir=self._model_dir, **options)
+            # 측정이 필요한 사진은 모음통에서 같은 회차의 다른 사진과 묶여 분석된다(#418).
+            estimate = self._batcher.submit((data, claim.reference_width_m, claim.dacup),
+                                            alone=claim.others_pending == 0)
             if self._finish(context, job_id, claim, estimate=estimate, failure=None,
                             clear_on_failure=claim is not None and claim.baseline is not None):
-                audit.emit("analysis_job", dataset=context.dataset_id, outcome=estimate.status,
+                audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome=estimate.status,
                            comparison=comparison["code"] if comparison else "no_baseline")
             else:
-                audit.emit("analysis_job", dataset=context.dataset_id, outcome="ignored",
+                audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="ignored",
                            reason="stale_attempt")
         except AnalysisRuntimeError as exc:
             self._finish_safely(context, job_id, claim, exc.reason_code,
@@ -694,16 +838,16 @@ class PhotoAnalysisService:
                        claim: _Claim | None, reason: str, *,
                        clear_on_failure: bool = False) -> None:
         if claim is None:
-            audit.emit("analysis_job", dataset=context.dataset_id, outcome="failed",
+            audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="failed",
                        reason="claim_unavailable")
             return
         try:
             completed = self._finish(context, job_id, claim, estimate=None, failure=reason,
                                      clear_on_failure=clear_on_failure)
         except Exception:
-            audit.emit("analysis_job", dataset=context.dataset_id, outcome="failed",
+            audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="failed",
                        reason="persistence_unavailable")
             return
-        audit.emit("analysis_job", dataset=context.dataset_id,
+        audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id,
                    outcome="failed" if completed else "ignored",
                    reason=reason if completed else "stale_attempt")

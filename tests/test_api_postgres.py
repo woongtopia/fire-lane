@@ -141,7 +141,8 @@ def pg_database():
                                      "91d4e68c0a2f_create_incident_judgments.py",
                                      "fa99c51b9ed0_create_manual_judgment.py",
                                      "d2e3f4a5b6c7_create_virtual_camera_and_scenario_deletion.py",
-                                     "8f31c74b6ea2_merge_incident_and_scenario_heads.py"):
+                                     "8f31c74b6ea2_merge_incident_and_scenario_heads.py",
+                                     "e7c41a9d3b52_add_capture_request_roads.py"):
                             runpy.run_path(str(ROOT / "migrations" / "versions" / name))["upgrade"]()
             finally:
                 engine.dispose()
@@ -1495,12 +1496,6 @@ def test_route_query_runs_on_db_and_keeps_snapshot_evidence(pg, road_source):
         assert catalog["analysis_configs"] == [{
             "id": "cfg-segformer-b2-corridor-v1",
             "algorithm_version": "segformer-b2-corridor-v1",
-            "passage_deduction_m": 0.3,
-            "yellow_upper_m": 0.3,
-        }, {
-            # SegFormer + DaCUP 설정(DECISIONS §396). 기존 설정과 차감·노랑 상한이 같다.
-            "id": "cfg-segformer-b2-dacup-corridor-v1",
-            "algorithm_version": "segformer-b2-dacup-woinpaint-corridor-v1",
             "passage_deduction_m": 0.3,
             "yellow_upper_m": 0.3,
         }]

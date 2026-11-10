@@ -538,6 +538,7 @@ test(`${dataset ?? "기본 현장"} 사진은 분석 탭 없이 원본을 표시
   assert.equal(ui.find("dialog").classList.contains("has-analysis"),false);
   assert.equal(ui.find(".photo-evidence-controls").hidden,true,"빈 분석 보기 줄도 숨긴다");
   assert.equal(ui.find(".photo-evidence-caption").hidden,true);
+  assert.equal(ui.find('[data-evidence="dacup"]'),null,"DaCUP 탭은 숨겨 두지 않고 사용자 화면에서 제거한다");
   for(const button of document.querySelectorAll("[data-evidence]")){
     assert.equal(button.hidden,true);button.click();
   }

@@ -270,12 +270,12 @@ test('virtual road ambiguity keeps registration blocked and switching back to GC
   f.ui.dispose();
 });
 
-test('same-origin API and editable trial defaults work without manual ROI or an expected width',()=>{
+test('same-origin API uses SegFormer without a model input, manual ROI or an expected width',()=>{
   const f=fixture();f.load();f.valid();
   assert.equal(f.get('api-base').value,'/api/v1');
-  assert.equal(f.get('config-id').value,'cfg-segformer-b2-corridor-v1');
+  assert.equal(f.get('config-id'),undefined,'비활성 DaCUP ID를 넣을 설정 입력칸을 두지 않는다');
   assert.equal(f.get('vehicle-id').value,'vehicle-midsize-pumper-team-v1');
-  assert.equal(f.get('config-id').disabled,false);assert.equal(f.get('vehicle-id').disabled,false);
+  assert.equal(f.get('vehicle-id').disabled,false);
   assert.match(f.get('vehicle-note').textContent,/2\.5 m/);assert.match(f.get('vehicle-note').textContent,/2\.31 m/);
   assert.equal([...f.nodes.keys()].some(id=>id.startsWith('analysis-roi')),false);
   const select=html.match(/<select id="analysis-expected"[^>]*>([\s\S]*?)<\/select>/)?.[1]??'';
@@ -284,6 +284,7 @@ test('same-origin API and editable trial defaults work without manual ROI or an 
   f.fill('api-base','');f.fill('expected-width','');f.submit();
   assert.equal(f.runs.length,1);assert.equal(f.runs[0].options.apiBase,'/api/v1');
   const {input}=f.runs[0].options;
+  assert.equal(input.analysis.config_id,'cfg-segformer-b2-corridor-v1');
   assert.equal(input.manifest.expected_result.expected_free_width_m,null);
   assert.equal(Object.hasOwn(input.analysis,'measurement_input'),false);
   assert.equal(Object.hasOwn(input.manifest.analysis_request,'measurement_input'),false);
@@ -302,16 +303,16 @@ test('the panel has no token field and starts a login-session run',()=>{
   f.ui.dispose();
 });
 
-test('API path and supplied configuration remain editable without authentication input',()=>{
+test('API path and vehicle remain editable while the analysis uses SegFormer',()=>{
   const f=fixture();f.load();f.valid();
   f.fill('api-base','/api/v1');
-  f.fill('config-id','cfg-published');f.fill('vehicle-id','vehicle-published');f.get('vehicle-id').dispatch('input');
+  f.fill('vehicle-id','vehicle-published');f.get('vehicle-id').dispatch('input');
   assert.match(f.get('vehicle-note').textContent,/서버에서 확인/);
   assert.doesNotMatch(f.get('vehicle-note').textContent,/2\.5 m|2\.31 m/);
   f.submit();assert.equal(f.runs.length,1);
   assert.equal(f.runs[0].options.apiBase,'/api/v1');
   assert.equal(Object.hasOwn(f.runs[0].options,'token'),false);
-  assert.deepEqual(f.runs[0].options.input.analysis,{config_id:'cfg-published',vehicle_profile_id:'vehicle-published'});
+  assert.deepEqual(f.runs[0].options.input.analysis,{config_id:'cfg-segformer-b2-corridor-v1',vehicle_profile_id:'vehicle-published'});
   assert.equal(Object.hasOwn(f.runs[0].options.input.manifest,'vehicle_width_context'),false);
   f.ui.dispose();
 });
