@@ -69,8 +69,8 @@ def replace_file(path, data, metadata):
     temporary = path.with_name('.' + path.name + '.upgrade-20261109.tmp')
     new_file(temporary, data, stat.S_IMODE(metadata.st_mode))
     os.chown(temporary, metadata.st_uid, metadata.st_gid)
-    os.chmod(temporary, stat.S_IMODE(metadata.st_mode))
-    os.replace(temporary, path)
+    temporary.chmod(stat.S_IMODE(metadata.st_mode))
+    temporary.replace(path)
     fd = os.open(str(path.parent), os.O_RDONLY | os.O_DIRECTORY)
     try:
         os.fsync(fd)

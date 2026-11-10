@@ -13,3 +13,4 @@
 - 보존 확인: DB 컨테이너·볼륨·인증서 볼륨·.env/.secrets·토큰 파일 변경 없음. 실패 시 이전 이미지로 롤백하고 추가된 DB 변경은 되돌리지 않음(downgrade 미지원).
 - 원자료 위치: 서버 /opt/firelane/backups/live-upgrade-20261109 (upgrade-result.json, before/after-restore.json, migration-differences.json, privileges.log, 백업 2개). 저장소에는 요약 JSON·스크립트 사본·upgrade 실행 출력만 둔다.
 - 토큰·자격증명·개인정보와 큰 원자료는 이 폴더에 넣지 않는다.
+- 2026-11-10 PR 검사 보완: 저장소의 upgrade 스크립트 사본에서 권한 변경·파일 교체 호출 2줄을 같은 동작의 `Path` 메서드로 정리했다. 11/9 실제 실행 당시 사본은 커밋 `660a6f6f`에 보존되어 있으며, 이 정리 후 운영 스크립트를 다시 실행하지 않았다.
