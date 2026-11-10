@@ -180,3 +180,12 @@ def test_service_prefers_an_injected_batch_analyzer_over_the_single_photo_one():
 
     assert service._batcher.submit((b"pq", 6.0, False), alone=True).width_m == 2.0
     assert received == [([(b"pq", 6.0, False)], "model-dir")]
+
+
+def test_service_uses_the_analyzer_swapped_in_after_construction(monkeypatch):
+    """검사들은 서비스를 만든 뒤 _analyzer를 바꿔 끼운다(tests/test_api_incidents.py). 모음통도 그것을 써야 한다."""
+    service = PhotoAnalysisService(lambda: None, object(), analyzer=lambda *a, **k: estimate(b"x"),
+                                   batch_wait_seconds=0.0)
+    monkeypatch.setattr(service, "_analyzer", lambda data, *a, **k: estimate(data + b"swapped"))
+
+    assert service._batcher.submit((b"pq", 6.0, False), alone=True).width_m == 9.0

@@ -277,9 +277,15 @@ class PhotoAnalysisService:
         self._analyzer = analyzer
         self._comparer = comparer
         self._model_dir = model_dir
+        self._batch_analyzer = batch_analyzer
         # 묶음 분석(#418): 여러 장을 한 번에 분석하는 함수. 서버는 analyze_photos를 직접 넘긴다.
-        self._batcher = AnalysisBatcher(_batch_analyzer_for(analyzer, batch_analyzer, model_dir),
-                                        max_size=batch_max_photos, wait_seconds=batch_wait_seconds)
+        # 어떤 분석기를 쓸지는 호출 때마다 고른다. 검사가 서비스를 만든 뒤 _analyzer를 바꿔 끼워도 따라간다.
+        self._batcher = AnalysisBatcher(self._analyze_many, max_size=batch_max_photos,
+                                        wait_seconds=batch_wait_seconds)
+
+    def _analyze_many(self, items: list) -> list:
+        """모음통이 부르는 묶음 분석. 현재 _analyzer·batch_analyzer로 그때그때 고른다."""
+        return _batch_analyzer_for(self._analyzer, self._batch_analyzer, self._model_dir)(items)
 
     def enqueue(self, tx: ScopedTransaction, *, client_run_id: str, photo_id: str,
                 config_id: str, vehicle_profile_id: str) -> dict[str, Any]:
