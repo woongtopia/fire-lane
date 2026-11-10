@@ -1,6 +1,6 @@
 # CONNECT — 파트 연결 한 장
 
-**현재 분석 설정 — 2026-11-10, [#436](https://github.com/woongtopia/fire-lane/issues/436).** 새 촬영·분석에는 SegFormer 단독 `cfg-segformer-b2-corridor-v1`을 쓴다. DaCUP 설정은 catalog의 선택 목록에서 빼고, 새 촬영·분석 접수는 422 `invalid_input`으로 거절한다. 기존 설정 ID와 저장된 분석 결과·근거 조회는 보존한다. 아래 11/3의 두 설정 안내는 당시 전환 기록이며, DaCUP 코드 전체 삭제를 뜻하지 않는다.
+**현재 분석 설정 — 2026-11-10, [#436](https://github.com/woongtopia/fire-lane/issues/436).** 새 촬영·분석에는 SegFormer 단독 `cfg-segformer-b2-corridor-v1`을 쓴다. DaCUP 설정은 catalog의 선택 목록에서 빼고, 새 촬영·분석 접수는 422 `invalid_input`으로 거절한다. 3D 수동 분석의 설정 ID 입력칸과 GIS 사진창의 DaCUP 보기 탭도 제거한다. 3D 분석 클라이언트는 다른 설정을 사진 업로드 전에 거절한다. 기존 설정 ID와 저장된 분석 결과·근거 조회 API는 보존한다. 아래 11/3의 두 설정 안내는 당시 전환 기록이며, DaCUP 코드 전체 삭제를 뜻하지 않는다.
 
 2026-11-03 사용자 요청으로 기본 분할 모델을 SegFormer B2로 전환한다. 입력 512×512·CPU·GIS 기준 폭·DaCUP·0.3m 단회 차감은 유지한다. 새 설정은 `cfg-segformer-b2-corridor-v1`과 `cfg-segformer-b2-dacup-corridor-v1`이며 DB migration `c361d57d1805`와 B2 가중치를 먼저 준비해야 한다. 과거 B0 설정·분석 이력은 보존하며 새 작업 접수·catalog는 B2 설정만 사용한다. 같은 설정 ID로 제한된 비교·재사용은 B0 결과를 B2 결과로 승계하지 않는다. 이전 B0 대기/임대 만료 작업은 B2로 실행하지 않고 실패 처리한다. 코드 전환과 서버 배포·정확도 검증은 별개다.
 

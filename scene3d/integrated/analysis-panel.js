@@ -22,7 +22,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
   const dialog = node('analysis-dialog'), opener = node('open-analysis');
   if (!dialog || !opener) return null;
   const form = node('analysis-form'), image = node('analysis-image');
-  const fields = ['api-base','config-id','vehicle-id','privacy-ref','road','scenario','scene-version',
+  const fields = ['api-base','vehicle-id','privacy-ref','road','scenario','scene-version',
     'expected','expected-width','basis'];
   const roads = listAnalysisRoads(site), byId = new Map(roads.map(r => [r.analysis_id, r]));
   let capture = null, run = null, state = null, input = null, imageUrl = null, disposed = false;
@@ -136,7 +136,7 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
       const next = buildAnalysisInput({capture,road:byId.get(value('road')),scenarioId:value('scenario'),
         sceneVersion:value('scene-version'),expectedOutcome:value('expected'),expectedBasis:value('basis'),
         expectedFreeWidthM:value('expected-width')==='' ? null : Number(value('expected-width')),
-        configId:value('config-id'),vehicleProfileId:value('vehicle-id'),
+        configId:ANALYSIS_TRIAL_DEFAULTS.configId,vehicleProfileId:value('vehicle-id'),
         privacyReviewRef:value('privacy-ref')});
       const current = generation;
       const nextRun = createRun({input:next,apiBase:value('api-base') || '/api/v1',onChange:snapshot=>{
@@ -165,7 +165,6 @@ export function bindAnalysisPanel({ root, site, createRun = createAnalysisRun,
     doc.body.append(link); link.click(); link.remove();
     setTimeout(()=>objectUrls.revokeObjectURL(url),1000);
   });
-  if(!value('config-id'))node('analysis-config-id').value=ANALYSIS_TRIAL_DEFAULTS.configId;
   if(!value('vehicle-id'))node('analysis-vehicle-id').value=ANALYSIS_TRIAL_DEFAULTS.vehicleProfileId;
   vehicleNote();lock();
   return {
