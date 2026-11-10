@@ -105,6 +105,7 @@ async function fixture({ readyError = null, renderError = null, saveError = null
 }
 
 function installVirtualCamera(f, { saved = false, registered = true, heading = 0 } = {}) {
+  let apiBase = 'https://api.example.test/api/v1';
   const record = { id: 'virtual-cctv-capture-session-105', number: 105, display_number: 1,
     session_id: 'capture-session', position: [0, 20], heading_deg: heading };
   const directionId = `${record.id}-direction-1`;
@@ -127,14 +128,60 @@ function installVirtualCamera(f, { saved = false, registered = true, heading = 0
     virtual_cameras: [structuredClone(record)], environment: { weather: { weather: { mode: 'clear', phase_s: 0 } } }, faults: [] });
   // 실제 저장 장면 대조·좌표 변환·도로 대응을 사용한다. API 성공 여부만 우회하는 스텁은 두지 않는다.
   f.context.virtualCameraSession = createVirtualCameraSession({ site: f.context.site,
-    getState: current, getApiBase: () => 'https://api.example.test/api/v1' });
+    getState: current, getApiBase: () => apiBase });
   // 실제 화면처럼 저장 장면과 별도로 서버에서 확인한 카메라 목록을 전달한다.
   const save = (id = 'scenario-abcd') => f.context.virtualCameraSession.setScenario(id, current(), {
     scenario_id: id, api_base: 'https://api.example.test/api/v1', camera_ids: registered ? [record.id] : [],
   });
   if (saved) save();
-  return { record, selection, save };
+  return { record, selection, save, setApiBase(value) { apiBase = value; } };
 }
+
+test('서버 주소가 잘못돼도 로컬 사진·도로 마스크·촬영 정보는 저장하고 서버 전송 근거는 남기지 않는다', async () => {
+  for (const apiBase of ['https://api.example.test/api/v2', 'https://[invalid', 'https://other.example.test/api/v1']) {
+    const received = [], f = await fixture({ analysisPanel: { setCapture(value) { received.push(value); } } });
+    const installed = installVirtualCamera(f, { saved: true });
+    await f.context.capture();
+    assert.equal(f.saved.length, 1);
+    assert.equal(getCaptureRegistrationError(f.saved[0].metadata.camera), null);
+    installed.setApiBase(apiBase);
+    await f.context.capture();
+    assert.equal(f.renderCalls(), 2); assert.equal(f.saved.length, 2);
+    const saved = f.saved[1];
+    assert.equal(await saved.blob.text(), 'png');
+    assert.equal(await saved.roadMaskBlob.text(), 'mask');
+    assert.equal(saved.metadata.camera.site_id, installed.record.id);
+    assert.equal(saved.metadata.camera.direction_id, installed.selection.directionId);
+    assert.equal(saved.metadata.camera.cctv_site_id, null);
+    assert.equal(saved.metadata.camera.server_registration, undefined);
+    assert.ok(getCaptureRegistrationError(saved.metadata.camera));
+    assert.equal(f.status.dataset.state, 'ready'); assert.match(f.status.textContent, /저장 완료/);
+    assert.throws(() => prepareApiCapture(received[1]), /서버.*저장/);
+    installed.setApiBase('https://api.example.test/api/v1');
+    await f.context.capture();
+    assert.equal(f.saved.length, 3);
+    assert.equal(getCaptureRegistrationError(f.saved[2].metadata.camera), null);
+    assert.throws(() => prepareApiCapture(received[1]), /서버.*저장/, '주소 복원도 과거 사진의 등록 근거를 바꾸지 않는다');
+  }
+});
+
+test('공통 API 촬영은 잘못된 서버 주소에서 렌더링과 전달을 막고 주소 복원 뒤 다시 허용한다', async () => {
+  for (const apiBase of ['https://api.example.test/api/v2', 'https://[invalid', 'https://other.example.test/api/v1']) {
+    const received = [], f = await fixture({ captureMode: 'common-api',
+      analysisPanel: { setCapture(value) { received.push(value); } } });
+    const installed = installVirtualCamera(f, { saved: true });
+    await f.context.capture();
+    assert.equal(f.renderCalls(), 1); assert.equal(received.length, 1);
+    installed.setApiBase(apiBase);
+    await f.context.capture();
+    assert.equal(f.renderCalls(), 1); assert.equal(received.length, 1); assert.equal(f.saved.length, 0);
+    assert.equal(f.status.dataset.state, 'error'); assert.equal(f.context.captureUi.busy, false);
+    installed.setApiBase('https://api.example.test/api/v1');
+    await f.context.capture();
+    assert.equal(f.renderCalls(), 2); assert.equal(received.length, 2);
+    assert.equal(f.saved.length, 0); assert.equal(f.status.dataset.state, 'ready');
+  }
+});
 
 test('unsaved, unregistered or road-unresolved virtual public captures stop before rendering and API handoff', async () => {
   for (const options of [{ saved: false }, { saved: true, registered: false }, { saved: true, heading: 90 }]) {

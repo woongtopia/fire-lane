@@ -24,8 +24,13 @@ export function createVirtualCameraSession({ site, getState, getApiBase }) {
     capture(record) {
       const current = getState();
       if (!record || !current.virtual_cameras.some(item => JSON.stringify(item) === JSON.stringify(record))
-          || !saved || saved.content !== scenarioSceneContent(current)
-          || saved.apiBase !== normalizeAnalysisApiBase(getApiBase())) return { error: SAVE_VIRTUAL_SCENE };
+          || !saved || saved.content !== scenarioSceneContent(current)) return { error: SAVE_VIRTUAL_SCENE };
+      const apiInput = getApiBase();
+      let apiBase;
+      // 등록 확인 실패는 촬영 정보로 남긴다. 로컬 저장과 서버 전송의 차단은 촬영 모드가 구분한다.
+      try { apiBase = normalizeAnalysisApiBase(apiInput); }
+      catch { return { error: SAVE_VIRTUAL_SCENE }; }
+      if (saved.apiBase !== apiBase) return { error: SAVE_VIRTUAL_SCENE };
       if (!saved.cameraIds.has(record.id)) return { error: UNREGISTERED_VIRTUAL_CAMERA };
       const camera = virtualCameraRegistration(record, site);
       const road = findVirtualCameraRoad(record, site.roads);
