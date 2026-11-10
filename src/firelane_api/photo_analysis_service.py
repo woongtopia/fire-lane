@@ -152,7 +152,7 @@ def classify_width(raw: float, deduction: float, vehicle: float, yellow_upper: f
 
 
 class _BatchEntry:
-    __slots__ = ("item", "outcome", "done")
+    __slots__ = ("done", "item", "outcome")
 
     def __init__(self, item):
         self.item = item
@@ -309,10 +309,18 @@ class PhotoAnalysisService:
             (photo_id,)).fetchone()
         if photo is None:
             raise ApiError("not_found", "사진을 찾을 수 없습니다.")
-        road_id, storage_status, source_kind, scenario_id = photo
+        scenario_id = photo[3]
         # 같은 시나리오의 전체 삭제와 줄 세운다. 삭제가 먼저 끝났으면 404, 이 접수가 먼저면
         # 삭제가 이 작업을 보고 409 job_not_ready를 돌려준다(DECISIONS §412).
         lock_for_scenario_write(tx, scenario_id)
+        # 도로 수정과 분석 접수는 같은 사진 행으로 순서를 정한다. 시나리오 잠금을 먼저
+        # 얻어 삭제와의 잠금 순서를 유지하고, 먼저 끝난 수정의 도로를 다시 읽는다.
+        photo = tx.execute(sql.SQL("""SELECT p.road_segment_id, p.storage_status,
+            p.source_kind, p.scenario_id FROM {} p WHERE p.id = %s FOR KEY SHARE""").format(
+            tx.table("photo")), (photo_id,)).fetchone()
+        if photo is None:
+            raise ApiError("not_found", "사진을 찾을 수 없습니다.")
+        road_id, storage_status, source_kind, scenario_id = photo
         if storage_status != "available":
             raise ApiError("storage_unavailable", "사용할 수 없는 사진입니다.")
         expected_dataset = {"field_photo": "real", "saved_video_frame": "real",
@@ -594,7 +602,7 @@ class PhotoAnalysisService:
                 if not self._renew(context, job_id, claim):
                     return
             except Exception:
-                audit.emit("analysis_job", dataset=context.dataset_id, outcome="failed",
+                audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="failed",
                            reason="heartbeat_unavailable")
                 return
 
@@ -766,10 +774,10 @@ class PhotoAnalysisService:
                 # AI를 다시 실행하지 않고 직전 같은 사진의 폭을 새 사진 결과로 게시한다.
                 if self._finish(context, job_id, claim, estimate=None, failure=None,
                                 reuse=(*claim.reused, "same_frame")):
-                    audit.emit("analysis_job", dataset=context.dataset_id, outcome="reused",
+                    audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="reused",
                                reason="same_frame")
                 else:
-                    audit.emit("analysis_job", dataset=context.dataset_id, outcome="ignored",
+                    audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="ignored",
                                reason="stale_attempt")
                 return
             stop = threading.Event()
@@ -783,10 +791,10 @@ class PhotoAnalysisService:
                 _ref, base_result, base_raw = claim.baseline
                 if self._finish(context, job_id, claim, estimate=None, failure=None,
                                 reuse=(base_result, base_raw, "frame_unchanged")):
-                    audit.emit("analysis_job", dataset=context.dataset_id, outcome="reused",
+                    audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="reused",
                                reason="frame_unchanged", comparison=comparison["code"])
                 else:
-                    audit.emit("analysis_job", dataset=context.dataset_id, outcome="ignored",
+                    audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="ignored",
                                reason="stale_attempt")
                 return
             # 기존 설정의 호출은 그대로 두고, DaCUP 설정 작업에만 장애물 분석을 요청한다.
@@ -795,10 +803,10 @@ class PhotoAnalysisService:
                                             alone=claim.others_pending == 0)
             if self._finish(context, job_id, claim, estimate=estimate, failure=None,
                             clear_on_failure=claim is not None and claim.baseline is not None):
-                audit.emit("analysis_job", dataset=context.dataset_id, outcome=estimate.status,
+                audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome=estimate.status,
                            comparison=comparison["code"] if comparison else "no_baseline")
             else:
-                audit.emit("analysis_job", dataset=context.dataset_id, outcome="ignored",
+                audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="ignored",
                            reason="stale_attempt")
         except AnalysisRuntimeError as exc:
             self._finish_safely(context, job_id, claim, exc.reason_code,
@@ -830,16 +838,16 @@ class PhotoAnalysisService:
                        claim: _Claim | None, reason: str, *,
                        clear_on_failure: bool = False) -> None:
         if claim is None:
-            audit.emit("analysis_job", dataset=context.dataset_id, outcome="failed",
+            audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="failed",
                        reason="claim_unavailable")
             return
         try:
             completed = self._finish(context, job_id, claim, estimate=None, failure=reason,
                                      clear_on_failure=clear_on_failure)
         except Exception:
-            audit.emit("analysis_job", dataset=context.dataset_id, outcome="failed",
+            audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id, outcome="failed",
                        reason="persistence_unavailable")
             return
-        audit.emit("analysis_job", dataset=context.dataset_id,
+        audit.emit("analysis_job", dataset=context.dataset_id, job_id=job_id,
                    outcome="failed" if completed else "ignored",
                    reason=reason if completed else "stale_attempt")

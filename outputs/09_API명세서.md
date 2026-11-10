@@ -393,6 +393,8 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 
 `PUT /photos/{photo_id}`는 multipart metadata에 §3.2 필드와 필수 양의 정수 `expected_version`을 받고 파일은 선택이다. 현재 version과 다르면 409다. 파일을 바꾸면 새 객체 키로 저장하고 이전 파일·revision은 덮어쓰지 않으며, 설명·촬영일만 바꿔도 새 revision을 남긴다. source_kind와 3D 사진의 scenario_id·scene_version·manifest는 바꿀 수 없다. 파일 등록·교체 시점부터 5일 뒤를 retention_until에 기록하고 메타데이터만 수정하면 기한을 연장하지 않는다(PRD §6). 기간 만료의 자동 파기는 아직 구현 전이다.
 
+분석 작업이 한 번이라도 접수된 사진은 `road_segment_id`를 바꿀 수 없다. 작업 상태와 관계없이 422 `invalid_input`과 `fields`의 `metadata.road_segment_id` 안내를 반환하며, 다른 도로에 연결하려면 새 사진으로 등록한다. 분석 접수 전에는 유효한 도로로 변경할 수 있고, 같은 도로의 설명·파일 수정은 기존 버전 규칙을 따른다. 사진 수정과 분석 접수가 겹쳐도 사진 행의 잠금으로 순서를 정해, 먼저 완료한 도로 수정은 뒤의 분석 입력에 반영하고 먼저 접수한 분석이 있으면 도로 수정을 거절한다.
+
 ### 3.3 POST /analysis-jobs
 
 | 필드 | 타입 | 필수 | 설명 |

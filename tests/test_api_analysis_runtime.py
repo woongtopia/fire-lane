@@ -442,6 +442,37 @@ def test_evidence_for_another_photo_retires_the_worker_and_fails_the_rest_unsent
     assert outcomes[0] is not outcomes[1]
 
 
+@pytest.mark.parametrize("source", [None, [], "invalid-source"])
+@pytest.mark.parametrize("batched", [False, True])
+def test_malformed_source_preserves_prior_result_and_replaces_worker(workers, monkeypatch, source, batched):
+    """잘못된 근거 앞의 정상 결과는 보존하고, 그 뒤 답은 버린 뒤 새 작업자로 다시 시작한다."""
+    _, _, serve = analysis_runtime._load_pipeline()
+    original_analyze = serve.LocalSegmentationService.analyze
+    photos = [b"good before", b"malformed source", b"after retired"]
+
+    def analyze_with_malformed_source(self, data, *, timeout):
+        preview = original_analyze(self, data, timeout=timeout)
+        if data == photos[1]:
+            preview["source"] = source
+        return preview
+
+    monkeypatch.setattr(serve.LocalSegmentationService, "analyze", analyze_with_malformed_source)
+    if batched:
+        many_worker(workers, monkeypatch)
+
+    outcomes = analysis_runtime.analyze_photos([(photo, 6.0, False) for photo in photos])
+
+    assert outcomes[0].status == "estimated" and outcomes[0].width_m == 3.0
+    assert all(isinstance(outcome, analysis_runtime.AnalysisRuntimeError)
+               and outcome.reason_code == "internal_error" for outcome in outcomes[1:])
+    assert outcomes[1] is not outcomes[2]
+    assert workers.closed == 1 and len(workers.calls) == 1
+    assert workers.received == (photos if batched else photos[:2])
+    assert None not in analysis_runtime._SEGMENTATION_SERVICES
+    assert analysis_runtime.analyze_photo(workers.data, 6.0).status == "estimated"
+    assert workers.created == 2
+
+
 def test_missing_dacup_runtime_fails_only_the_dacup_photos_of_a_batch(workers, monkeypatch):
     many_worker(workers, monkeypatch)
     monkeypatch.setattr(analysis_runtime, "_dacup_ready", lambda _module: False)

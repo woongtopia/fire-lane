@@ -286,7 +286,8 @@ def _classify_segmentation(serve, service, model_dir, data: bytes, reply) -> tup
         # 다른 모델(B0 등)의 근거는 설치 문제라 같은 작업자로 다시 시도해도 같다(dev PR #405).
         _retire_segmentation_service(model_dir, service, "stale_worker")
         return AnalysisRuntimeError("dependency_unavailable"), True
-    if reply.get("source", {}).get("sha256") != hashlib.sha256(data).hexdigest():
+    source = reply.get("source")
+    if not isinstance(source, dict) or source.get("sha256") != hashlib.sha256(data).hexdigest():
         _retire_segmentation_service(model_dir, service, "unexpected_failure")
         return AnalysisRuntimeError("internal_error"), True
     return reply, False

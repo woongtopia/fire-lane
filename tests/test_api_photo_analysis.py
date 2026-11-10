@@ -246,10 +246,11 @@ class QueueTransaction:
     def __init__(self):
         self.calls = []
         self.retire_calls = []
-        # photo (no scenario), config, admission lock, team vehicle status rows, run-id replay, queue count,
-        # job insert, status sequence update (one vehicle loaded for this road).
+        # Admission lock, run-id replay, photo lookup and locked reread (no scenario),
+        # config, team vehicle status rows, queue count, job insert and sequence update.
         self.rows = iter([
-            None, None, (ROAD_ID, "available", "simulation", None), (0.3, 0.3),
+            None, None, (ROAD_ID, "available", "simulation", None),
+            (ROAD_ID, "available", "simulation", None), (0.3, 0.3),
             [(VEHICLE_ID, 0, 0, 2.5)], (0,), (NOW,), None,
         ])
         self.context = None
@@ -343,7 +344,7 @@ def test_four_field_job_request_and_queued_to_terminal_api_shape(
         "requested_at": "2026-10-23T01:02:03Z", "result": None,
         "status_path": f"/api/v1/analysis-jobs/{job_id}",
     }
-    assert len(queued.calls) == 8
+    assert len(queued.calls) == 9
     assert queued.calls[-1][1][0] == 1  # latest input sequence advanced once
     assert dispatched == [("simulation", job_id)]
 
@@ -389,7 +390,7 @@ def test_four_field_job_request_and_queued_to_terminal_api_shape(
         "measurement_input": {"reference_width_m": 3.56},
     }, headers=HEADERS)
     assert invalid.status_code == 422
-    assert len(queued.calls) == 8
+    assert len(queued.calls) == 9
 
 
 @pytest.mark.parametrize("source_kind", ["simulation", "field_photo", "saved_video_frame"])
@@ -1103,12 +1104,13 @@ def test_analysis_rejects_photo_dataset_mismatch(source_kind, dataset):
 
     tx = QueueTransaction()
     tx.context = SimpleNamespace(dataset_id=dataset, actor_id="synthetic-operator")
-    tx.rows = iter([None, None, (ROAD_ID, "available", source_kind, None)])
+    tx.rows = iter([None, None, (ROAD_ID, "available", source_kind, None),
+                    (ROAD_ID, "available", source_kind, None)])
     service = PhotoAnalysisService(lambda: None, object_storage())
     with pytest.raises(ApiError):
         service.enqueue(tx, client_run_id=RUN_ID, photo_id=PHOTO_ID,
                         config_id=CONFIG_ID, vehicle_profile_id=VEHICLE_ID)
-    assert len(tx.calls) == 3  # Lock and replay lookup precede the source check.
+    assert len(tx.calls) == 4  # Admission lock, replay lookup and locked photo reread.
 
 
 def test_explicit_old_photo_reanalysis_runs_ai_after_identical_new_photo(pg):
@@ -1361,7 +1363,8 @@ def test_one_job_takes_its_own_sequence_for_every_loaded_team_vehicle(vehicle_id
 
     tx = QueueTransaction()
     tx.context = SimpleNamespace(dataset_id="simulation", actor_id="synthetic-operator")
-    tx.rows = iter([None, None, (ROAD_ID, "available", "simulation", None), (0.3, 0.3), states,
+    tx.rows = iter([None, None, (ROAD_ID, "available", "simulation", None),
+                    (ROAD_ID, "available", "simulation", None), (0.3, 0.3), states,
                     (0,), (NOW,), *[None] * (2 * len(states))])
     service = PhotoAnalysisService(lambda: None, object_storage())
 
@@ -1379,7 +1382,7 @@ def test_one_job_takes_its_own_sequence_for_every_loaded_team_vehicle(vehicle_id
         assert writes("INSERT") == writes("UPDATE") == []
         return
     job_id = enqueue()["job_id"]
-    assert tx.calls[4][1] == (ROAD_ID, sorted(TEAM_VEHICLE_WIDTHS_M))
+    assert tx.calls[5][1] == (ROAD_ID, sorted(TEAM_VEHICLE_WIDTHS_M))
     expected = {vehicle: (latest + 1, version) for vehicle, version, latest, _ in states}
     [job, *extras] = writes("INSERT")
     assert job[6:] == (vehicle_id, *expected[vehicle_id])
@@ -1388,7 +1391,7 @@ def test_one_job_takes_its_own_sequence_for_every_loaded_team_vehicle(vehicle_id
                                     if vehicle != vehicle_id)
     assert sorted(writes("UPDATE")) == sorted((sequence, ROAD_ID, vehicle)
                                               for vehicle, (sequence, _) in expected.items())
-    assert "COLLATE \"C\"" in tx.calls[4][0] and "FOR UPDATE OF s" in tx.calls[4][0]
+    assert "COLLATE \"C\"" in tx.calls[5][0] and "FOR UPDATE OF s" in tx.calls[5][0]
 
 
 @pytest.mark.parametrize(("raw", "midsize", "narrow"), [
