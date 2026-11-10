@@ -1,0 +1,13 @@
+{
+  "workflow_url": "https://github.com/woongtopia/fire-lane/actions/runs/42761790178/attempts/2",
+  "run_id": 42761790178,
+  "attempt": 2,
+  "commit": "b43ad672064c6ef3b2be9d824807c08c85b47ae2",
+  "ssm_command_id": "8f5af8dd-8086-4c7e-9b6a-454906a66d3f",
+  "status": "Success",
+  "exit_code": 0,
+  "events": [
+    "event=dev_deploy_transfer outcome=success",
+    "event=dev_deploy outcome=already_current commit=b43ad672064c6ef3b2be9d824807c08c85b47ae2"
+  ]
+}
