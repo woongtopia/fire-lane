@@ -1,14 +1,18 @@
 import {reviewTrafficText} from "../shared-incident.js";
+import {realDirectionObservation} from "../shared-manual-judgments.js";
 import {captureAnalysisMatches,capturePhoto,captureTrafficValue} from "./capture-results.js";
 
 // 최신 회차에서 재검토 도로·차량·카메라·방향이 모두 같은 항목만 선택한다.
 async function decisionEvidence(snapshot,row,read){
   if(snapshot.dataset==="real"){
-    const id=row.review_photo_id ?? row.photo_id,version=row.review_photo_version ?? row.photo_version;
+    const observed=row.direction_id && realDirectionObservation(snapshot,row.road_segment_id,row.camera_id,{directionId:row.direction_id});
+    if(row.direction_id && !observed)throw new Error("이 신고의 같은 CCTV 방향에서 확인한 최신 사진이 필요합니다.");
+    const id=observed?.photo_id ?? row.review_photo_id ?? row.photo_id;
+    const version=observed?.photo_version ?? row.review_photo_version ?? row.photo_version;
     const photo=await read(`/photos/${encodeURIComponent(id)}`);
     if(photo.photo_id!==id || photo.version!==version || photo.camera_id!==row.camera_id || photo.road_segment_id!==row.road_segment_id)
       throw new Error("재검토 대상으로 저장한 사진 버전과 도로가 다릅니다.");
-    return {id,version};
+    return {id,version,observed};
   }
   const ref=snapshot.latest_capture;
   if(!ref)throw new Error("이 신고의 최신 촬영을 기다리고 있습니다.");
@@ -30,6 +34,10 @@ async function decisionEvidence(snapshot,row,read){
 
 async function latestAnalysis(evidence,row,read){
   const {capture,item,raw,anchor}=evidence;
+  if(evidence.observed){
+    const {analysis_result_id,ai_color,free_width_m}=evidence.observed;
+    return {label:reviewTrafficText(analysis_result_id,ai_color,free_width_m)};
+  }
   if(!capture)return {label:reviewTrafficText(row.review_analysis_result_id,row.review_ai_color,row.review_free_width_m)};
   if(!["succeeded","reused"].includes(item.analysis_status) || !item.analysis_result_id || !item.job_id)
     throw new Error("최신 회차의 방향별 분석이 아직 확인되지 않았습니다. 완료 뒤 다시 확인하세요.");
@@ -79,9 +87,14 @@ export function createSharedReviewQuestion({document:doc,store,request,proof}){
       return epoch===revision && store.state().snapshot?.incident_id===snapshot.incident_id
         && current?.judgment_id===row.judgment_id && current.version===row.version && current.status==="needs_review";
     };
-    let displayedCapture=null;
+    let displayedCapture=null,displayedObservation=null;
     const isCurrent=()=>{
-      const ref=store.state().snapshot?.latest_capture;
+      const snapshot=store.state().snapshot,ref=snapshot?.latest_capture;
+      if(displayedObservation){
+        const latest=realDirectionObservation(snapshot,row.road_segment_id,row.camera_id,{directionId:row.direction_id});
+        return sameRow() && latest?.photo_id===displayedObservation.photo_id && latest.photo_version===displayedObservation.photo_version
+          && latest.analysis_result_id===displayedObservation.analysis_result_id;
+      }
       return sameRow() && (!displayedCapture || displayedCapture.capture_request_id===ref?.capture_request_id &&
         displayedCapture.context_id===ref.context_id && displayedCapture.version===ref.version);
     };
@@ -89,7 +102,8 @@ export function createSharedReviewQuestion({document:doc,store,request,proof}){
       if(!sameRow()){close();return;}
       if(!isCurrent()){
         buttons.disabled=true;image.hidden=true;value.textContent=reviewTrafficText(null);
-        status.textContent="새 촬영 회차가 시작됐습니다. 최신 근거를 다시 확인하세요.";
+        status.textContent=displayedObservation ? "같은 방향의 새 사진이 도착했습니다. 최신 근거를 다시 확인하세요."
+          : "새 촬영 회차가 시작됐습니다. 최신 근거를 다시 확인하세요.";
       }
     });
     doc.body.append(dialog);
@@ -109,10 +123,11 @@ export function createSharedReviewQuestion({document:doc,store,request,proof}){
       displayedCapture=snapshot.dataset==="simulation" ? snapshot.latest_capture : null;
       const read=path=>request(path,{signal});
       const evidence=await decisionEvidence(snapshot,row,read);
+      displayedObservation=evidence.observed;
       const {id,version,capture,item}=evidence,requestId=capture?.capture_request_id ?? null;
       const path=`/photos/${encodeURIComponent(id)}`;
       const target={dataset:snapshot.dataset,incidentId:snapshot.incident_id,scenarioId:snapshot.scenario_id,
-        contextId:capture?.context_id,roadId:row.road_segment_id,vehicleProfileId:row.vehicle_profile_id,
+        contextId:capture?.context_id,roadId:row.road_segment_id,vehicleProfileId:row.vehicle_profile_id,directionObservation:evidence.observed,
         photo:{dataset:snapshot.dataset,shared:true,photoId:id,version,siteId:row.camera_id,roadId:row.road_segment_id,
           captureItem:item,captureContextId:capture?.context_id}};
       const blob=await request(`${path}/content`,{signal,query:{version},responseType:"blob"});
@@ -139,7 +154,8 @@ export function createSharedReviewQuestion({document:doc,store,request,proof}){
           await store.refresh?.();
           if(!isCurrent())throw new Error("신고나 촬영 회차가 바뀌었습니다. 최신 근거를 다시 확인하세요.");
           await store.save({road_segment_id:row.road_segment_id,vehicle_profile_id:row.vehicle_profile_id,photo_id:id,
-            photo_version:version,expected_status_version:basis.status.version,based_on_analysis_result_id:item?.analysis_result_id ?? basis.status.analysis_result_id,
+            photo_version:version,expected_status_version:basis.status.version,based_on_analysis_result_id:item?.analysis_result_id
+              ?? evidence.observed?.analysis_result_id ?? basis.status.analysis_result_id,
             decision,reason,observation_scope:"재확인을 요청한 CCTV 사진의 연결 도로 구간",observed_at:new Date().toISOString(),
             expected_judgment_id:row.judgment_id,expected_version:row.version,capture_request_id:requestId,direction_id:row.direction_id});
           if(epoch===revision)close();

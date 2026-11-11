@@ -38,7 +38,7 @@ function visibleMapOffset(map){
     (target.top+target.bottom-box.top-box.bottom)/2] : [0,0];
 }
 
-export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="photo",getNearbyRoads=null,getCctvIconUrl=()=>"",sharedApi=null,onAnalysisChange=()=>{},analysis=false,photoWindow=null,getPublishedResultId=()=>null,getCaptureCameraRoads=()=>[]}={}){
+export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="photo",getNearbyRoads=null,getCctvIconUrl=()=>"",sharedApi=null,onAnalysisChange=()=>{},analysis=false,photoWindow=null,getPublishedResultId=()=>null,getCaptureCameraRoads=()=>[],getIncidentEvidence=()=>null}={}){
   const controller = new AbortController();
   let viewer = null, map = null, destroyed = false;
   let highlightedSiteId = null, currentPhoto = null, nearbyRoadCoverage = null;
@@ -71,9 +71,56 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     if(state?.record)return state.record.decision==="impassable";
     return ["shared","photo"].includes(state?.originalSource) && ["blocked","needs_cv"].includes(state.originalVerdict);
   }
+  function getIncidentCctvStates(){
+    const evidence=getIncidentEvidence();
+    if(!evidence)return null;
+    const states=new Map(),decided=new Set();
+    for(const row of evidence.judgments){
+      if(row.vehicle_profile_id!==evidence.vehicle_profile_id || row.status==="revoked")continue;
+      decided.add(row.road_segment_id);
+      if(row.status==="needs_review")states.set(row.camera_id,"recheck");
+      else if(row.decision==="impassable" && !states.has(row.camera_id))states.set(row.camera_id,"blocked");
+    }
+    for(const row of evidence.direction_observations){
+      if(!decided.has(row.road_segment_id) && !states.has(row.camera_id) && ["red","yellow"].includes(row.ai_color))
+        states.set(row.camera_id,"blocked");
+    }
+    return states;
+  }
+  function alertPhotoRefs(snapshot,siteId){
+    const judgments=snapshot.judgments.filter(row=>row.vehicle_profile_id===snapshot.vehicle_profile_id && row.status!=="revoked");
+    const observations=snapshot.direction_observations.filter(row=>row.camera_id===siteId);
+    const refs=[];
+    for(const row of judgments.filter(row=>row.camera_id===siteId)){
+      if(row.status==="needs_review"){
+        const latest=observations.find(o=>o.direction_id===row.direction_id && o.road_segment_id===row.road_segment_id);
+        refs.push(latest ?? {photo_id:row.review_photo_id,photo_version:row.review_photo_version,road_segment_id:row.road_segment_id});
+      }else if(row.decision==="impassable")refs.push(row);
+    }
+    return refs.concat(observations.filter(row=>["red","yellow"].includes(row.ai_color)
+      && !judgments.some(j=>j.road_segment_id===row.road_segment_id)));
+  }
+  function findAlertPhoto(refs,pictures){
+    for(const ref of refs){
+      const photo=pictures.find(p=>!p.example && p.roadId===ref.road_segment_id
+        && p.photoId===ref.photo_id && p.version===ref.photo_version);
+      if(photo)return photo;
+    }
+    return null;
+  }
   function reviewSiteIds(scope){
     if(!scope || !review)return {changed:[],blocked:[]};
     const nearby=new Set(scope.ids["m-cctv"]),changed=new Set(),blocked=new Set(),checkedRoads=new Map();
+    const states=getIncidentCctvStates();
+    for(const camera of virtualScenario?.cameras ?? []){
+      if(distanceMeters(scope.center,[camera.longitude,camera.latitude])<=scope.radiusM)nearby.add(camera.camera_id);
+    }
+    if(states){
+      for(const [cameraId,state] of states){
+        if(nearby.has(cameraId))(state==="recheck" ? changed : blocked).add(cameraId);
+      }
+      return {changed:[...changed].sort(),blocked:[...blocked].sort()};
+    }
     const changedRoads=new Set(review.changedRoads?.() ?? []);
     function inspect(siteId,roadId){
       if(!nearby.has(siteId) || !roadId)return;
@@ -83,8 +130,6 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
       if(checkedRoads.get(roadId))blocked.add(siteId);
     }
     for(const camera of virtualScenario?.cameras ?? []){
-      if(distanceMeters(scope.center,[camera.longitude,camera.latitude])>scope.radiusM)continue;
-      nearby.add(camera.camera_id);
       inspect(camera.camera_id,camera.road_segment_id);
     }
     for(const row of review.pendingRechecks?.() ?? []){
@@ -416,7 +461,9 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
       if(virtualRequest===request)virtualRequest=null;
     }
     if(viewer.getSelection().group!==group)return;
-    viewer.updateGroups([...(photoGroups || []),group]);
+    const evidence=getIncidentEvidence();
+    const preferred=evidence && !viewer.getSelection().photo && findAlertPhoto(alertPhotoRefs(evidence,siteId),group.photos);
+    viewer.updateGroups([...(photoGroups || []),group],{siteId,preferredPhotoId:preferred?.photoId});
     currentPhoto=viewer.getSelection().photo;syncPhotoRoad();
   }
 
@@ -784,18 +831,22 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     }
     if(context.spec?.id === "m-cctv" && highlightedSiteId &&
       context.properties?.cctv_site_id !== highlightedSiteId) clearHighlight();
-    let photoOptions;
+    let photoOptions,missingEvidence;
     if(context.spec?.id==="m-cctv" && (reviewSites.includes(markerSite) || blockedSites.includes(markerSite))){
       const pictures=photoGroups?.find(group=>group.siteId===markerSite)?.photos ?? [];
       const rechecks=(review.pendingRechecks?.() ?? []).filter(row=>row.camera_id===markerSite && row.status==="needs_review");
       const requested=pictures.find(photo=>!photo.example && rechecks.some(row=>
         (row.review_photo_id && row.review_photo_id===photo.photoId && row.review_photo_version===photo.version) ||
         (row.direction_id && row.direction_id===photo.captureItem?.direction_id && row.road_segment_id===photo.roadId)));
-      const picture=requested ?? pictures.find(photo=>!photo.example && roadNeedsReview(getPhotoRoad(photo)?.roadId));
+      const evidence=getIncidentEvidence();
+      const picture=evidence ? findAlertPhoto(alertPhotoRefs(evidence,markerSite),pictures)
+        : requested ?? pictures.find(photo=>!photo.example && roadNeedsReview(getPhotoRoad(photo)?.roadId));
+      if(!picture && evidence && sharedApi?.list)missingEvidence=evidence;
       photoOptions=picture ? {preferredPhotoUrl:picture.url}
         : {photoUrls:[],scopeLabel:"확인할 방향의 현재 사진이 없습니다."};
     }
     const opened = viewer?.open(context,photoOptions) ?? false;
+    if(opened && missingEvidence)void loadAlertPhoto(viewer.getSelection().group,missingEvidence);
     if(opened){scopedPhotos = false;captureSitePhotos = false;scopedPhotoFilter=null;}
     else if(context.spec?.id === "m-cctv"){
       const siteId = context.properties?.cctv_site_id;
@@ -816,6 +867,23 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
       } else clearHighlight();
     }
     return opened;
+  }
+
+  // 재촬영 대기 중에도 해당 신고가 가리키는 사진을 열 수 있다. 현재 회차의 촬영 근거나 판정에는 더하지 않는다.
+  async function loadAlertPhoto(group,snapshot){
+    const epoch=sharedGeneration,siteId=group.siteId;
+    const inScope=()=>!destroyed && epoch===sharedGeneration && viewer.getSelection().group===group
+      && getIncidentEvidence()?.incident_id===snapshot.incident_id;
+    try{
+      const pictures=await sharedApi.list(siteId,{scenarioId:snapshot.scenario_id});
+      if(!inScope())return;
+      const photo=findAlertPhoto(alertPhotoRefs(getIncidentEvidence(),siteId),pictures.filter(p=>
+        p.shared && p.siteId===siteId && p.dataset===snapshot.dataset && p.scenarioId===snapshot.scenario_id));
+      if(!photo)return;
+      const display={...group,photos:[photo]};
+      viewer.updateGroups([...(photoGroups ?? []).filter(item=>item.siteId!==siteId),display],{
+        siteId,photoUrls:[photo.url],preferredPhotoId:photo.photoId});
+    }catch(error){if(inScope())viewer.setManagementStatus(sharedError(error));}
   }
 
   function openSite(siteId,options){
@@ -962,7 +1030,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   }
 
   return {onMarkerClick,attachToMap,destroy,ready,roadReady,getCatalog,getSiteJudgment,syncReviewSigns,openSite,locateSite,closeScopedPhotos,closePhotosForOverview,setNearbyRoadCoverage,refreshSharedPhotos,holdShared,releaseShared,applyAnalysis,setCaptureScope,replaceCapturePhotos,setVirtualCameraScenario,openVirtualCamera,
-    movesMapOnSelection:autoFocus,
+    movesMapOnSelection:autoFocus,getIncidentCctvStates,
     // 사진창 왼쪽 위 ← 버튼의 동작(null 이면 숨김). 추천 경로 CCTV 목록 창이 넣는다.
     setBackAction(action){ backAction = typeof action === "function" ? action : null; viewer?.setBackAction(backAction); },
     // 사진창 ←/→ 키의 동작(delta ±1, null 이면 사진 넘기기로 복귀). 추천 경로 CCTV 목록이 넣는다.

@@ -1,10 +1,54 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
-import {createSharedIncident,dispatchDefinition} from "../web/js/shared-incident.js";
+import {blockedIncidentRoads,createSharedIncident,dispatchDefinition,incidentRoadColors} from "../web/js/shared-incident.js";
 import {createSharedIncidentPanel} from "../web/js/ui/shared-incident-panel.js";
 import {createSharedReviewQuestion} from "../web/js/ui/shared-review-question.js";
 const {JSDOM}=createRequire(import.meta.url)("jsdom");
+
+test("출동 조회 한 건에서 방향별 최신 사진과 확정 차단 목록을 구분하고 잘못된 응답은 거부한다",async()=>{
+  const observation={camera_id:"camera-a",direction_id:"north",road_segment_id:"road-a",
+    photo_id:"photo-a",photo_version:1,ai_color:"red",analysis_result_id:"result-a",free_width_m:1.4};
+  const first={...base,direction_observations:[observation],confirmed_roads:[
+    {road_segment_id:"road-a",color:"green"},{road_segment_id:"road-b",color:"red"}]};
+  let reply=first;
+  const store=createSharedIncident({request:async()=>reply});
+  await store.open(id,"real");
+  assert.equal(store.state().snapshot.direction_observations[0].ai_color,"red");
+  assert.deepEqual(blockedIncidentRoads(store.state().snapshot),["road-b"]);
+  assert.deepEqual(blockedIncidentRoads({...first,judgments:[
+    {...row,road_segment_id:"road-b",status:"needs_review",decision:"passable"},
+    {...row,road_segment_id:"road-c",status:"active",decision:"impassable"}]}),["road-c"]);
+  for(const invalid of [{...first,confirmed_roads:undefined},{...first,direction_observations:[observation,observation]},
+    {...first,direction_observations:[{...observation,photo_version:0}]},{...first,confirmed_roads:[]}]){
+    reply=invalid;await assert.rejects(store.refresh());
+    assert.equal(store.state().online,false);
+    assert.deepEqual(store.state().snapshot.confirmed_roads,first.confirmed_roads);
+  }
+  reply={...first,confirmed_roads:[],direction_observations:[{...observation,
+    photo_id:"failed-photo",ai_color:null,analysis_result_id:null,free_width_m:null}]};
+  await store.refresh();
+  assert.deepEqual(blockedIncidentRoads(store.state().snapshot),[]);
+  assert.equal(incidentRoadColors(store.state().snapshot).get("road-a"),"unknown");
+});
+
+test("첫 불가는 즉시 제외하고 첫 가능·주의 응답부터 해당 색으로 경로 후보에 복원한다",async()=>{
+  const road="road-a";
+  const snapshot=(color,width)=>({...base,confirmed_roads:[{road_segment_id:road,color}],
+    direction_observations:[{camera_id:"camera-a",direction_id:"north",road_segment_id:road,
+      photo_id:`photo-${color}`,photo_version:1,ai_color:color,analysis_result_id:`result-${color}`,free_width_m:width}]});
+  for(const [color,width] of [["yellow",2.6],["green",3.5]]){
+    let reply=snapshot("red",1.4);
+    const store=createSharedIncident({request:async()=>reply});
+    await store.open(id,"real");
+    assert.equal(incidentRoadColors(store.state().snapshot).get(road),"red");
+    assert.deepEqual(blockedIncidentRoads(store.state().snapshot),[road]);
+    reply=snapshot(color,width);
+    await store.refresh();
+    assert.equal(incidentRoadColors(store.state().snapshot).get(road),color);
+    assert.deepEqual(blockedIncidentRoads(store.state().snapshot),[]);
+  }
+});
 const id="3adbd430-d917-4996-883f-b5b287292e59";
 const selection={mode:"shared",dataset:"real",vehicle:{widthSource:"catalog",id:"team"},
   from:{name:"출발",c:[126.91,35.15]},to:{name:"도착",c:[126.92,35.15],roadC:[126.921,35.15]}};
@@ -12,6 +56,20 @@ const base={...dispatchDefinition(selection),incident_id:id,dataset:"real",judgm
 const row={judgment_id:"judgment-one",road_segment_id:"road-a",vehicle_profile_id:"team",photo_id:"photo-a",photo_version:1,
   version:1,status:"active",decision:"passable",reason:"관제자 확인",created_at:"2026-11-06T00:00:00Z",updated_at:"2026-11-06T00:00:00Z"};
 const deferred=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
+
+test("상황 종료 전에 접수한 늦은 신고 조회는 재개 후의 도로 확정을 되돌리지 않는다",async()=>{
+  const late=deferred(),start={...base,confirmed_roads:[],direction_observations:[]};
+  const closed={...start,confirmed_roads:[{road_segment_id:"road-a",color:"red"}]};
+  const replies=[start,late.promise,closed];
+  const store=createSharedIncident({request:async()=>replies.shift()});
+  await store.open(id,"real");
+  const oldRead=store.refresh();
+  store.cancelRefresh();
+  await store.refresh();
+  late.resolve(start);
+  assert.equal(await oldRead,null);
+  assert.deepEqual(blockedIncidentRoads(store.state().snapshot),["road-a"]);
+});
 
 test("통신이 늦어도 현재 신고와 최신 슬롯 버전을 보존하며 저장 응답 전에는 승인하지 않는다",async()=>{
   const responses=[],calls=[];
@@ -123,6 +181,38 @@ test("닫힌 사진창과 별개로 재검토가 요구된 실제 근거 버전�
   assert.equal(sent[0].photo_id,"photo-new");assert.equal(sent[0].photo_version,3);assert.equal(sent[0].decision,"impassable");
   assert.equal(sent[0].expected_judgment_id,row.judgment_id);assert.equal(sent[0].expected_version,2);assert.equal(sent[0].expected_status_version,7);
   assert.equal(doc.querySelector("dialog"),null);
+});
+
+test("현장 재판단은 같은 방향의 최신 사진을 검토하고 다른 방향의 도로 게시값을 대신 저장하지 않는다",async t=>{
+  const dom=new JSDOM("<body></body>"),doc=dom.window.document;
+  dom.window.HTMLImageElement.prototype.decode=async()=>{};
+  const pending={...row,status:"needs_review",version:2,camera_id:"camera-a",direction_id:"north",
+    review_photo_id:"earlier",review_photo_version:1,review_request_id:null,capture_request_id:null};
+  const observed={camera_id:"camera-a",road_segment_id:row.road_segment_id,direction_id:"north",photo_id:"photo-new",photo_version:3,
+    analysis_result_id:"result-north",ai_color:"yellow",free_width_m:2.61};
+  const snapshot={...base,direction_observations:[{...observed,direction_id:"south",analysis_result_id:"result-south"},observed]};
+  const writes=[],listeners=new Set();
+  const store={state:()=>({snapshot}),current:()=>pending,save:async body=>writes.push(body),
+    subscribe:fn=>{listeners.add(fn);return ()=>listeners.delete(fn);}};
+  const request=async path=>path.endsWith("/content") ? new Blob(["image"]) : {photo_id:"photo-new",version:3,camera_id:"camera-a",road_segment_id:row.road_segment_id};
+  const ui=createSharedReviewQuestion({document:doc,store,request,proof:{inspect:async target=>{
+    assert.equal(target.directionObservation,observed);
+    return {status:{version:9,analysis_result_id:"result-south"}};
+  }}});
+  t.after(()=>{ui.close();dom.window.close();});await ui.open(pending);
+  assert.match(doc.querySelector("[data-new-value]").textContent,/애매 · 차감 후 통행폭 2\.61 m/);
+  doc.querySelector('button[value="passable"]').click();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(writes[0].photo_id,"photo-new");assert.equal(writes[0].photo_version,3);
+  assert.equal(writes[0].based_on_analysis_result_id,"result-north");
+  assert.equal(writes[0].direction_id,"north");assert.equal(writes[0].capture_request_id,null);
+  await ui.open(pending);
+  snapshot.direction_observations[1]={...observed,photo_id:"photo-next",analysis_result_id:null,ai_color:null,free_width_m:null};
+  for(const notify of listeners)notify();
+  assert.equal(doc.querySelector("fieldset").disabled,true);
+  assert.equal(doc.querySelector("img").hidden,true);
+  await ui.open(pending);
+  assert.equal(doc.querySelector("fieldset").disabled,true);
+  assert.match(doc.querySelector("[data-status]").textContent,/방향에서 확인한 최신 사진/);
 });
 
 function simulationQuestion(t){

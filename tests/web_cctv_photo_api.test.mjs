@@ -117,6 +117,30 @@ test("분석 폴링은 현재 작업의 원본 결과를 통지하고 완료 후
   assert.equal(rig.analysis.at(-1).analysis.result,result);assert.equal(rig.timers.length,1);
 });
 
+test("현장 사진은 같은 신고·방향·차량의 요청만 재시도하고 해당 차량의 분석을 받는다",async t=>{
+  let fail=true;
+  const rig=fixture(t,async(path,{body})=>{
+    if(fail){fail=false;throw Error("합성 접수 실패");}
+    return path==="/analysis-jobs" ? {job_id:"job-a",status:"queued"} : {job_id:"job-a",status:"succeeded",
+      photo_id:"photo-a",result:{vehicle_profile_id:"light",road_segment_id:"road-a"}};
+  });
+  const scope={incidentId:"af627be0-27d1-4c39-9977-f6e7172141c4",directionId:"north",vehicleProfileId:"light"};
+  const photo={photoId:"photo-a",version:2,roadId:"road-a"};
+  await assert.rejects(rig.api.analyze(photo,{...scope,directionId:null}),/방향/);
+  await assert.rejects(rig.api.analyze(photo,scope),/접수 실패/);
+  await rig.api.analyze(photo,scope);
+  const [first,retry]=rig.calls;
+  assert.equal(retry.idempotencyKey,first.idempotencyKey);
+  assert.deepEqual(retry.body,first.body);
+  assert.equal(retry.body.incident_id,scope.incidentId);
+  assert.equal(retry.body.direction_id,"north");
+  assert.equal(retry.body.vehicle_profile_id,"light");
+  await rig.timers[0]();assert.equal(rig.analysis.at(-1).analysis.status,"succeeded");
+  await rig.api.analyze(photo,{...scope,directionId:"south",vehicleProfileId:"heavy"});
+  assert.notEqual(rig.calls.at(-1).idempotencyKey,retry.idempotencyKey);
+  await rig.timers[1]();assert.equal(rig.analysis.at(-1).analysis.status,"stale");
+});
+
 test("분석 반복 중단은 예약 조회만 취소하고 원본 Blob·진행 중 사진 목록을 보존하며 다시 분석할 수 있다",async t=>{
   const listing=deferred();
   const rig=fixture(t,async path=>path==="/photos" ? listing.promise

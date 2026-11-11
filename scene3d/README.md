@@ -305,7 +305,7 @@ Node 자식 프로세스가 제한된 환경에서는 지원되는 Node의 `--ex
 
 2026-11-09 [#416](https://github.com/woongtopia/fire-lane/issues/416)의 3D 필터는 `direction.id`의 대표 도로 ID로 고르며, 4방향 중 2·4번이 해당하면 원래 번호 그대로 2장만 찍는다. 같은 요청 도로를 보는 여러 방향은 모두 유지한다. 맞는 방향이 없는 CCTV는 사진 없이 `no_requested_road` 실패를 보고한다. 명시한 빈 목록·잘못된 ID는 거부하고, 같은 회차의 도로 목록이 바뀌면 후속 촬영을 중단한다. 미지정·null은 기존 전체 방향 요청과 호환한다. null 처리와 클라이언트 한도(중복 없는 1~500개, ID당 200자)는 서버 최종 계약과 대조할 가정이다(DECISIONS §383-5).
 
-경로와 도착지 150m 내 대상 선정은 GIS가 맡는다. 이번 변경은 3D 수신·필터 구현이며, GIS가 경로 도로 목록을 보내고 서버가 그대로 보존하는 연결·실제 팀 회차 검수·dev 반영은 별도다. 목록이 없는 기존 요청은 전체 방향이므로 이 변경만으로 팀 서버가 경로 방향만 촬영한다고 판단하지 않는다.
+GIS는 도착지 150m 안의 등록 CCTV와 촬영할 도로를 고른다. 앞 회차의 실제 방향 수를 보고 현재 안내 경로를 먼저, 남는 분석 자리에 들어갈 차단 도로를 뒤에 넣는다. 오래 기다린 한 도로가 계속 자리에 들어가지 않으면 다음 회차에서 경로 뒤에 한 곳만 더 넣는다. 3D는 요청한 도로 순서대로 촬영·등록하고, 같은 도로의 각 방향 번호와 사진을 보존한다. 분석 자리가 차면 앞 사진의 처리가 끝나는 대로 다음 방향을 보낸다. [이슈 #448](https://github.com/woongtopia/fire-lane/issues/448)
 
 기존 직접 호출 진입점 `scene3d/vehicles/playground/main.js`의 `captureRequestedCameras(request, settings)`도 유지한다. 이 기본 호출은 사진 등록만 실행하며, 위 요청 처리기가 `analyze: true`를 지정한 실행에서만 자동 분석을 연결한다.
 
@@ -315,7 +315,7 @@ Node 자식 프로세스가 제한된 환경에서는 지원되는 Node의 `--ex
 
 | 인자 | 필요한 값 |
 |---|---|
-| `request` | `capture_request_id`, `context_id`, `scenario_id`, `camera_ids`(GIS 고유 ID 배열), 선택적인 `road_segment_ids`(촬영할 경로 도로 ID 배열) |
+| `request` | `capture_request_id`, `context_id`, `scenario_id`, `camera_ids`(GIS 고유 ID 배열), 선택적인 `road_segment_ids`(안내 경로, 차단 도로 순으로 촬영할 도로 ID 배열) |
 | `settings` | `apiBase`, `configId`, `vehicleProfileId`, `privacyReviewRef`. 공개 시연은 같은 출처에 로그인 없이 요청하고 보호 모드는 로그인 세션을 사용한다. 하위 API를 직접 호출할 때만 선택적으로 `token`을 전달할 수 있다. |
 | 촬영 전 기대 조건 | `settings.expectedOutcome`, `settings.expectedBasis`, 선택적인 `settings.expectedFreeWidthM`(0 이상 유한값 또는 null), `settings.sceneVersion` |
 

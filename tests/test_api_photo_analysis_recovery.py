@@ -19,6 +19,7 @@ from firelane_api.photo_analysis_service import (
 from firelane_api.storage import StorageUnavailable
 
 PHOTO = ("simulation/photo/" + "a" * 32, None, "image/png", 4, "", "available")
+PHOTO_VERSION = 2
 CONTEXT = SimpleNamespace(dataset_id="simulation")
 
 
@@ -65,7 +66,8 @@ class Transaction:
         if "SELECT photo_id, road_segment_id, status" in rendered:
             return Cursor(self.job)
         if 'SELECT object_key, object_version_id' in rendered:
-            return Cursor(PHOTO)
+            assert "storage_status, version FROM" in rendered
+            return Cursor((*PHOTO, PHOTO_VERSION))
         if 'SELECT reference_width_m' in rendered:
             return Cursor((6.2,))
         if "SELECT pj.status, pp.id, CASE" in rendered:
@@ -101,6 +103,8 @@ def test_claim_only_queues_or_reclaims_expired_work(monkeypatch, status, attempt
         assert claim is None and updates == []
     else:
         assert claim is not None
+        assert claim.photo_ref == PHOTO
+        assert claim.photo_version == PHOTO_VERSION
         assert claim.attempt_no == expected and claim.reference_width_m == 6.2
         assert len(updates) == 1
         assert updates[0][1][0] == expected

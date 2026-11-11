@@ -1,3 +1,5 @@
+import {realDirectionObservation} from "../shared-manual-judgments.js";
+
 // 신고 중의 화면 적용은 프레임 정책으로 관리한다. 서버 이력은 저장 성공 뒤에만 연결한다.
 export function createIncidentPhotoReview({frames,api,photoStore,notify,dispatch=null}){
   let incidentId=null,mode=null,dataset=null;
@@ -21,8 +23,13 @@ export function createIncidentPhotoReview({frames,api,photoStore,notify,dispatch
       || photo.captureRequestId!==status.captureRequestId || photo.captureVehicleProfileId!==vehicle.id || !photo.scenarioId
       || !status.road?.capturePhotoIds?.includes(photo.photoId)))
       readOnly="이번 신고의 현재 촬영 회차와 근거 사진을 확인해 주세요.";
+    const snapshot=dispatch?.state().snapshot;
+    const directionObservation=realDirectionObservation(snapshot,roadId,photo.siteId,{photoId:photo.photoId,version:photo.version});
+    const pending=serverRow(roadId,vehicle);
+    if(dataset==="real" && pending?.status==="needs_review" && pending.direction_id && directionObservation?.direction_id!==pending.direction_id)
+      readOnly="재확인을 요청한 CCTV 방향의 최신 사진을 선택하세요.";
     return {dataset,incidentId,scenarioId:photo.scenarioId ?? null,contextId:photo.captureContextId ?? null,
-      roadId,vehicleProfileId:vehicle.id,photo,readOnly};
+      roadId,vehicleProfileId:vehicle.id,photo,readOnly,directionObservation};
   }
   function scopeMatches(profile){
     const state=dispatch?.state(),s=state?.snapshot;
@@ -36,7 +43,7 @@ export function createIncidentPhotoReview({frames,api,photoStore,notify,dispatch
       wasBlocked:row.was_blocked ?? null,validity:"incident"} : null;
   }
   function keyOf(t){return JSON.stringify([t.dataset,t.incidentId,t.scenarioId,t.contextId,t.roadId,t.vehicleProfileId,
-    t.photo.photoId,t.photo.version,t.photo.captureItem?.analysis_result_id ?? null]);}
+    t.photo.photoId,t.photo.version,t.photo.captureItem?.analysis_result_id ?? t.directionObservation?.analysis_result_id ?? null]);}
   function publishedVersion(t){
     return photoStore.getPublishedRoadVersion(t.roadId,t.dataset,t.vehicleProfileId);
   }
@@ -106,7 +113,7 @@ export function createIncidentPhotoReview({frames,api,photoStore,notify,dispatch
         const message=photo.captureNeedsReuseProof ? "새 통행값 미확인 · 공용 서버가 원본 방향과 사진 재사용 근거를 확인한 뒤 판단을 저장합니다."
           : row?.status==="needs_review" ? "사진 변화가 이어져 다시 판단해야 합니다."
           : record ? "이 판단이 공용 신고 경로에 적용 중입니다." : "선택하면 이 신고를 연 다른 화면에도 반영됩니다.";
-        return {shared:true,authoritative:true,enabled:Boolean(entry.result) && !t.readOnly && !entry.result.writeError,
+        return {shared:true,authoritative:true,directionObservation:t.directionObservation,enabled:Boolean(entry.result) && !t.readOnly && !entry.result.writeError,
           revocable:Boolean(canCancel),cancelId:canCancel ? row.judgment_id : null,
           contextKey:JSON.stringify([keyOf(t),row?.judgment_id,row?.version]),history:row ? `이 신고 · ${row.reason} · ${row.updated_at}` : "",
           message:writeErrors.get(keyOf(t)) || entry.error || t.readOnly || entry.result?.writeError ||
@@ -141,10 +148,10 @@ export function createIncidentPhotoReview({frames,api,photoStore,notify,dispatch
           const previous=serverRow(roadId,vehicle);
           const row=await dispatch.save({road_segment_id:roadId,vehicle_profile_id:vehicle.id,
             photo_id:photo.photoId,photo_version:photo.version,expected_status_version:viewed.status.version,
-            based_on_analysis_result_id:t.dataset==="simulation" ? photo.captureItem.analysis_result_id : viewed.status.analysis_result_id,decision,reason,
+            based_on_analysis_result_id:photo.captureItem?.analysis_result_id ?? t.directionObservation?.analysis_result_id ?? viewed.status.analysis_result_id,decision,reason,
             observation_scope:"선택한 CCTV 사진에서 보이는 연결 도로 구간",observed_at:attempts.get(key).observedAt,
             expected_judgment_id:previous?.judgment_id ?? null,expected_version:previous?.version ?? 0,
-            capture_request_id:photo.captureRequestId ?? null,direction_id:photo.captureItem?.direction_id ?? null});
+            capture_request_id:photo.captureRequestId ?? null,direction_id:photo.captureItem?.direction_id ?? t.directionObservation?.direction_id ?? null});
           reads.delete(keyOf(t));attempts.delete(key);
           return {ok:true,record:recordOf(row),message:"공용 신고에 저장했습니다."};
         }

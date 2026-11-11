@@ -68,7 +68,11 @@ def compare_photo_rows(request: Request, reference: dict, current: dict) -> str:
             return "unavailable"
         images.append(content)
     outcome = compare_frames(*images, max_work_pixels=request.app.state.photo_max_pixels)
-    if outcome["action"] == "reuse" and outcome["code"] in {"identical", "unchanged"}:
+    return observation_change(outcome)
+
+
+def observation_change(outcome: dict[str, str]) -> str:
+    if outcome.get("action") == "reuse" and outcome.get("code") in {"identical", "unchanged"}:
         return "unchanged"
     if outcome == {"action": "measure", "code": "changed"}:
         return "changed"

@@ -301,6 +301,10 @@ kbd{font-family:var(--mono);font-size:10px;background:#202834;border:1px solid v
 .route-photo-verdict[data-verdict="blocked"]{--verdict:var(--blocked)}
 .route-photo-order{display:grid;place-items:center;flex:none;min-width:36px;height:36px;box-sizing:border-box;padding:0 4px;border:2px solid #c9d1dc;border-radius:50%;background:#fff;color:#17202b;font-size:22px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
 .route-photo-camera{width:34px;height:34px;flex:none;object-fit:contain}
+@media(prefers-reduced-motion:no-preference){
+  .cctv-icon-recheck{animation:cctv-icon-recheck 1s ease-in-out infinite}
+  @keyframes cctv-icon-recheck{50%{filter:grayscale(1)}}
+}
 .route-photo-address{font-size:11px;line-height:1.5;overflow-wrap:anywhere}
 .route-photo-detail,.route-photo-note{color:var(--dim)}
 .route-photo-detail{font-size:11px}

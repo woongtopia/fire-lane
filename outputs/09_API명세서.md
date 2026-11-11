@@ -189,13 +189,13 @@ EC2 팀 화면의 `/api/v1` 프록시는 이전 화면 로그인 정보가 브�
 
 **역할과 한 회차의 흐름**
 
-1. 지혜의 GIS가 선택 도착지에서 수평거리 150m 이내인 CCTV를 기존 GIS 위치로 골라 `camera_ids`를 보낸다. 빈 목록이면 촬영하지 않고 대상 없음을 표시한다. 임의의 최근접 CCTV로 대체하지 않는다. 2026-11-05부터(이슈 #416, DECISIONS §418) GIS가 안전 경로를 먼저 계산했다면 그 경로가 150m 안에서 지나는 도로를 선택 필드 `road_segment_ids`로 함께 보낼 수 있다. 이때 `camera_ids`는 그 도로를 찍을 CCTV로 줄인다. 불가 뒤 우회 후보를 찾는 과정에서는 이미 확인한 도로 결과를 재사용하고 아직 분석하지 않은 도로만 추가 요청한다. 후보 탐색 중의 중복 분석 생략이며, 아래 15초 후속 회차의 새 촬영까지 생략하는 규칙은 아니다.
+1. 지혜의 GIS가 선택 도착지에서 수평거리 150m 이내인 CCTV를 기존 GIS 위치로 골라 `camera_ids`를 보낸다. 빈 목록이면 촬영하지 않고 대상 없음을 표시한다. 임의의 최근접 CCTV로 대체하지 않는다. 2026-11-05부터(이슈 #416, DECISIONS §418) GIS가 안전 경로를 먼저 계산했다면 그 경로가 150m 안에서 지나는 도로를 선택 필드 `road_segment_ids`로 함께 보낼 수 있다. 3D는 대상 CCTV 중 요청 도로에 대응하는 방향을 촬영한다.
 2. 진욱의 지정 3D 탭은 시나리오 일치를 확인하고 기존 카메라→방향→도로 대응으로 각 CCTV의 촬영 방향을 확장한다. GIS에 새 방향 목록 API를 요구하지 않는다. 한 방향에 분석 도로를 정할 수 없으면 임의 도로로 게시하지 않는다. 회차에 `road_segment_ids`가 있으면 그 도로에 대응하는 방향만 확장한다. 요청 도로를 찍는 방향이 없는 CCTV는 방향·도로가 null인 실패 항목 하나(`reason_code: "no_requested_road"`)로 보고한다.
 3. 3D는 현재 배치의 PNG를 새로 촬영하고 기존 `POST /photos`로 등록한 뒤 사진 번호를 먼저 보고한다. GIS는 분석 완료를 기다리지 않고 새 사진과 실제 촬영 시각을 표시한다.
 4. 아래 재사용 조건을 만족하지 않으면 기존 `POST /analysis-jobs`·`GET /analysis-jobs/{job_id}`로 분석하고 결과 번호·실패를 보고한다. GIS가 같은 회차·사진 계보의 결과만 색·GIS 경로에 적용한다.
 5. GIS는 15초 주기로 다음 회차를 요청하되 이전 촬영·분석 회차가 진행 중이면 건너뛴다. 이미 분석한 도로도 후속 회차에서 새로 촬영할 수 있으며, 새 사진의 변화 여부에 따라 재사용하거나 분석한다. 기존 `/roads/status`의 15초 조회만 반복하는 동작은 새 촬영이 아니다.
 
-현재 POST는 `camera_ids`를 받는다. 안전 경로에 맞춘 `road_segment_ids` 전송은 [#416](https://github.com/woongtopia/fire-lane/issues/416)의 후속 연결이다. 서버가 이 목록을 저장·조회하고 [3D 방향 필터](https://github.com/woongtopia/fire-lane/pull/432)가 처리할 수 있을 때 GIS의 실제 요청에 연결한다. 15초 반복과 신고 판단의 재확인 조건은 유지한다.
+공용 GIS는 매 회차 `road_segment_ids`에 도착지 150m 안의 안내 경로 도로를 먼저 담고 이번 출동의 차단 도로를 뒤에 담는다. 3D는 이 순서로 해당하는 방향을 처리한다. 경로가 없어져도 차단 도로는 재확인하고 대상 도로가 하나도 없으면 대기한다. [이슈 #448](https://github.com/woongtopia/fire-lane/issues/448)
 
 **공통 헤더·권한**
 
@@ -220,7 +220,7 @@ EC2 팀 화면의 `/api/v1` 프록시는 이전 화면 로그인 정보가 브�
 | `destination` | 예. `{lon, lat}` 경도·위도 숫자. GIS가 선택한 도착지이며 실측 출입구를 보장하지 않음 |
 | `radius_m` | 예. 이번 사용자 지정값 `150`. 분석·통행 판정 숫자가 아니라 촬영 대상 선택 반경 |
 | `camera_ids` | 예. 위 반경에서 GIS가 고른 중복 없는 기존 CCTV ID 목록. 화면 번호로 ID를 만들지 않음 |
-| `road_segment_ids` | 아니오(DECISIONS §418). 이번 회차에 찍을 도로, 곧 안전 경로가 150m 안에서 지나는 도로의 중복 없는 도로 대장 ID 목록(1~200개). 빼거나 null이면 요청 CCTV의 모든 방향을 찍는다. 회차를 만든 뒤에는 바꾸지 않으며, 경로가 바뀌면 다음 회차에 새 목록을 보낸다 |
+| `road_segment_ids` | 아니오(DECISIONS §418). 이번 회차에 찍을 도로 대장 ID(중복 없이 1~200개). 안내 경로가 도착지 150m 안에서 지나는 도로를 먼저, 이번 출동의 차단 도로를 다음에 넣는다. 빼거나 null이면 요청 CCTV의 모든 방향을 찍는다. 회차를 만든 뒤에는 바꾸지 않으며, 경로가 바뀌면 다음 회차에 새 목록을 보낸다 |
 | `vehicle_profile_id` | 예. `/catalog`에서 확인한 선택 차량 ID |
 | `config_id` | 예. `/catalog`에서 확인한 `cfg-segformer-b2-corridor-v1`. 2026-11-10 #436에 따라 DaCUP 설정은 새 촬영 회차·분석 접수에서 422 `invalid_input`으로 거절한다. 기존 요청의 동일 재전송과 저장된 결과 조회는 유지한다 |
 
@@ -340,7 +340,7 @@ GIS는 이번 photo_id의 원본을 먼저 표시하고, 분석 대기·실패�
 
 - executor_tab_id를 지정 3D 탭에서 GIS로 전달·대조하는 사용 방법과 재접속 동작은 아직 합의 전이다. 현재 탭 간 자동 전달이 있다고 가정하지 않는다. 합의 전에는 GIS·3D에 같은 고정값을 넣고 시험한다(CONNECT §6).
 - 위 120초·600초와 재시도 간격은 다방향 촬영·분석을 실측한 뒤 조정한다. 로컬 큐의 30초를 EC2 기본값으로 자동 채택하지 않는다. hash/버전 근거를 주고받는 세부 방식은 가연과 정한다.
-- 같은 도로를 여러 방향이 볼 때의 "더 나쁜 결과" 합성과 먼저 접수돼 `history_only`로 남은 같은 회차 결과의 근거 확인은 GIS에 구현됐다(PR #430). #416에 남은 것은 `road_segment_ids`를 GIS의 실제 요청과 3D 방향 필터에 연결하고 전체 촬영 흐름을 확인하는 일이다. 구현과 배포·통합 검증은 구분한다.
+- 같은 도로를 여러 방향이 볼 때의 "더 나쁜 결과" 합성과 먼저 접수돼 `history_only`로 남은 같은 회차 결과의 근거 확인은 GIS에 구현됐다(PR #430). #448에서 촬영 요청에 현재 경로와 차단 도로 목록을 연결한다. 실제 환경에서 전체 촬영 흐름을 확인하는 절차는 별도다. 구현과 배포·통합 검증은 구분한다.
 
 ## 3. 사진과 분석
 
@@ -406,7 +406,7 @@ experiment_manifest는 장면 버전·도로/장애물 배치·카메라 조건�
 | config_id | string | 예 | `/catalog`에 있는 `cfg-segformer-b2-corridor-v1`(SegFormer). DaCUP 설정의 새 접수는 422 `invalid_input`으로 거절한다(#436). 기존 작업의 동일 재전송·조회는 유지한다 |
 | vehicle_profile_id | string | 예 | 현재 `vehicle-midsize-pumper-team-v1`(2.5m) 또는 `vehicle-narrow-pumper-team-v1`(1.9m, DECISIONS §372). DB 폭이 등록 폭과 다르면 409 policy_unresolved |
 
-현장 사진(field_photo)·저장 영상 프레임(saved_video_frame)은 real, 가상 사진(simulation)은 simulation 데이터셋에서 접수한다. 요청 본문은 위 네 필드만 받는다. `measurement_input`·ROI·기준 폭·실험 정답을 보내면 422다. 서버는 등록된 사진의 `road_segment.reference_width_m`을 기준 폭으로 사용하고 기존 AI 실행에서 ROI를 자동으로 정한다. 사진과 별도 저장한 `experiment_manifest`는 분석 입력으로 전달하지 않는다.
+현장 사진(field_photo)·저장 영상 프레임(saved_video_frame)은 real, 가상 사진(simulation)은 simulation 데이터셋에서 접수한다. real은 선택 필드 `incident_id`(신고 UUID)와 `direction_id`(영문·숫자·`_.:-` 1~128자)를 함께 지정해 출동에 연결한다. 신고의 차량과 요청의 `vehicle_profile_id`가 일치해야 한다. 같은 CCTV의 북쪽 방향 사진 두 장에는 각각의 `photo_id`와 `client_run_id`, 같은 `incident_id`와 `direction_id`(예: `north`)를 보낸다. 두 필드를 생략하면 독립 분석으로 접수한다. simulation은 완료된 촬영 회차에서 방향을 연결한다. `measurement_input`·ROI·기준 폭·실험 정답을 보내면 422다. 서버는 등록된 사진의 `road_segment.reference_width_m`을 기준 폭으로 사용하고 기존 AI 실행에서 ROI를 자동으로 정한다. 사진과 별도 저장한 `experiment_manifest`는 분석 입력으로 전달하지 않는다.
 
 ```json
 {
@@ -644,28 +644,22 @@ GIS 화면의 경로 선택은 발표 범위이며, 이 절의 선택 서버 저
 | 요청 | 권한·입력 | 결과 |
 | --- | --- | --- |
 | PUT /incidents/{uuid} | operator. 출발·도착 좌표 [경도, 위도], 등록 차량 ID, 시나리오 ID(real은 null). 이름·도로 접근점·아파트 단지와 동 ID는 선택 | 동일 정의의 재접속은 기존 신고를 반환한다. 다른 정의로 같은 UUID를 쓰면 409 |
-| GET /incidents/{uuid} | viewer. 링크의 데이터셋과 권한으로 조회 | 출발·도착·차량·시나리오, 도로·차량별 최신 판단, 최신 촬영 회차 ID·문맥·버전, CCTV 방향별 확정 상태(`frame_confirmations`). 다른 데이터셋은 404 |
-| POST /incidents/{uuid}/judgments | reviewer. 도로·차량·사진 ID와 버전, 기준 도로 버전·분석 ID, 직전 판단 ID와 버전(최초 null·0), 가능/불가, 사유·관측 범위·확인 시각. simulation은 촬영 회차와 방향도 확인 | 201 active와 새 버전. 기준이 바뀌면 다시 조회한다 |
+| GET /incidents/{uuid} | viewer. 링크의 데이터셋과 권한으로 조회 | 출발·도착·차량·시나리오, 도로·차량별 최신 판단, 최신 촬영 회차, 방향별 최신 관측(`direction_observations`), 도로별 확정 색(`confirmed_roads`). 다른 데이터셋은 404 |
+| POST /incidents/{uuid}/judgments | reviewer. 도로·차량·사진 ID와 버전, 기준 도로 버전·분석 ID, 직전 판단 ID와 버전(최초 null·0), 가능/불가, 사유·관측 범위·확인 시각. simulation은 촬영 회차와 방향, 출동에 연결한 real 사진은 촬영 방향과 최신 사진·분석 근거도 확인 | 201 active와 새 버전. 기준이 바뀌면 다시 조회한다 |
 | POST /incidents/{uuid}/judgments/{id}/revocation | reviewer. 기대 판단 버전과 사유 | 취소한 판단 기록·새 버전 |
 | POST /incidents/{uuid}/judgments/{id}/recheck | reviewer. 기대 버전과 두 촬영 회차 ID | 같은 변화가 이어지고 다음 결과가 빨강·노랑인 경우에만 재검토 상태로 바꾼다. 현재 판단의 버전이 다르면 409, 증거가 부족하면 422 |
 
 쓰기는 기존 `Idempotency-Key` 규약을 따른다. `POST /capture-requests`에서 선택 필드 `incident_id`를 보내면 서버가 신고의 목적지·차량·시나리오를 대조하고 회차를 연결한다. 공용 신고의 simulation 회차가 끝나면 서버가 이번 회차 C와 직전 회차 B, 관제자가 판단한 사진 A를 대조해 같은 트랜잭션에서 재검토를 기록한다. 참석 화면은 GET으로 같은 결과를 복원한다. 첫 변화, 비교 불가, 재측정 실패만으로는 판단을 변경하지 않는다. `needs_review`에는 재확인할 회차와 사진 ID·버전, 서버가 확인한 분석 ID(`review_analysis_result_id`), 색(`review_ai_color`), 차감 후 폭(`review_free_width_m`)이 포함된다. 과거 이력에 기록되지 않은 값은 null로 반환한다. 같은 회차에 한 도로의 여러 방향이 있으면 관제자가 선택한 방향의 사진·작업·차량 결과를 확인한다. 다른 방향이 마지막에 게시됐어도 선택한 사진의 분석을 사용한다. 재검토 뒤 더 최신 회차가 도착하면 이번 회차의 같은 방향 사진을 확인해 저장한다.
 
+같은 `GET /incidents/{uuid}` 응답에서 `direction_observations[]`는 `camera_id`, `direction_id`, `road_segment_id`, `photo_id`, `photo_version`, `analysis_result_id`, `free_width_m`, `ai_color`를 반환한다. `confirmed_roads[]`에는 `road_segment_id`, `color`가 있다. 이미 확인하던 북쪽 방향 사진이 처음 빨강으로 바뀌면 그 방향의 `ai_color`는 `red`, 경로에 쓰는 도로 `color`는 `green`일 수 있다. 성공한 색은 `green`, `yellow`, `red`다. 최신 사진의 분석에 실패하면 해당 방향의 색·분석 ID·폭은 null이며, 이전에 확정된 도로 색은 유지한다. 첫 분석부터 실패한 도로에는 확정 색이 없다. 관측이 없으면 두 목록 모두 빈 배열이다.
+
+같은 신고·차량·CCTV 방향의 첫 유효 관측은 그 색으로 확정한다. 빨강이면 GIS는 도로를 제외하고 재촬영한다. 막혔던 방향에 초록 또는 노랑이 한 번 들어오면 해당 색으로 즉시 갱신한다. 한 도로를 여러 방향에서 관측하면 방향별 확정 색 중 통행이 가장 어려운 색을 경로에 사용한다.
+
+같은 방향의 유효 판정이 가능에서 주의·불가로, 또는 주의에서 불가로 나빠지면 서버는 시간순으로 이웃한 두 사진의 전체 장면을 비교한다. 장면 변화가 없고 악화된 판정이 같을 때 `confirmed_roads`를 갱신한다. 장면이 계속 달라지거나 비교할 수 없으면 같은 불가가 이어져도 이전 확정 색을 유지한다. GIS는 해당 방향의 최신 관측 색을 CCTV에 표시한다. 관제자가 사진을 보고 직접 등록한 판단은 `judgments`로 경로에 우선 적용한다.
+
 이전 사진의 분석을 재사용할 때는 원본의 카메라·도로·차량·시나리오와 이번 사진을 대조한다. 이미지 바이트가 다르면 같은 방향에서 분석한 원본인지와 기존 비교기의 무변화 결과를 함께 확인한다. 원본 촬영 기록이 다른 방향이면 같은 바이트여도 거절한다. 재검토 뒤 최신 사진을 열었을 때 아직 재사용 결과를 확인하지 못하면 화면에 통행값을 미확인으로 표시한다.
 
 `GET /photos/{photo_id}/frame-comparison`은 viewer가 현재 사진 버전 `current_version`과 비교할 사진 `reference_photo_id`·`reference_version`을 쿼리로 보낸다. 서버는 두 사진 ID·버전과 `comparison`(`changed`, `unchanged`, `unavailable`)을 반환한다. 다른 데이터셋의 사진은 404, 버전 변경은 409다. 카메라·도로·시나리오·크기 또는 비교 근거를 확인할 수 없으면 비교 불가다. GIS는 수신한 회차의 방향과 비교 응답의 두 사진 버전을 대조한다.
-
-2026-11-11 프레임 판정 확정([#448](https://github.com/woongtopia/fire-lane/issues/448), DECISIONS §423). `frame_confirmations`는 관제자 판단이 없는 도로에서 사진 한 장으로 경로를 바꾸지 않기 위한 값이다. 배열의 한 항목은 CCTV 방향 하나이며 `road_segment_id`·`camera_id`·`direction_id`(real은 null)로 구분한다. 프레임이 하나도 없는 방향은 항목이 없다.
-
-| 필드 | 뜻 |
-| --- | --- |
-| `confirmed_color`·`confirmed_photo_id`·`confirmed_analysis_result_id`·`confirmed_free_width_m` | 확정된 판정과 그 근거 사진·분석·차감 후 폭. 경로에는 이 색을 쓴다 |
-| `confirmed_reason` | `first_frame`(처음 찍은 사진), `unchanged_next_frame`(다음 사진도 그대로), `improved`(좋아진 사진 한 장) |
-| `pending_color`·`pending_photo_id`·`pending_analysis_result_id`·`pending_free_width_m` | 나빠졌지만 아직 확정하지 않은 판정. 없으면 모두 null |
-| `latest_color`·`latest_photo_id`·`latest_analysis_result_id`·`latest_free_width_m` | 이 방향의 가장 최근 AI 결과. CCTV 아이콘은 이 색을 본다 |
-| `frame_count` | 계산에 쓴 프레임 수 |
-
-색은 `green`·`yellow`·`red`다. 분석 실패·미수신 사진은 프레임으로 세지 않는다. 화면이 계속 달라지는 동안은 불가가 몇 장 이어져도 확정하지 않으며 `pending_color`와 `latest_color`로만 알린다. 같은 도로를 여러 방향이 찍으면 항목이 방향마다 따로 나오며, 도로 하나의 색으로 합치는 것은 기존처럼 화면이 한다(DECISIONS §406-1). 서버는 이 값을 저장하지 않고 조회 때 계산한다.
 
 아래 §6.1~6.2는 도로 단위 판단의 기한·철회·대체 계약이다. #344 발표 당시에는 탭 임시 판단을 사용했고, 공용 GIS의 신고별 저장과 재검토는 위 신고 API를 사용한다. 사진창에서 사유를 비우면 `관제자 확인`으로 기록한다.
 

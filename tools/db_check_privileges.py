@@ -352,7 +352,7 @@ ANALYSIS_JOB_COLUMNS = (
     "id", "client_run_id", "requested_by", "photo_id", "road_segment_id", "config_id",
     "vehicle_profile_id", "input_sequence", "publish_base_version", "status",
     "requested_at", "started_at", "finished_at", "reason_code", "attempt_no",
-    "worker_id", "lease_until", "claim_token_hash",
+    "worker_id", "lease_until", "claim_token_hash", "incident_id", "direction_id",
 )
 ANALYSIS_JOB_UPDATABLE_COLUMNS = (
     "status", "started_at", "finished_at", "reason_code", "attempt_no",
@@ -502,7 +502,7 @@ def role_checks(role_name: str) -> list[tuple]:
         checks += capture_table_checks(role_name, schema)
         checks += manual_judgment_table_checks(role_name, schema)
         checks += scenario_table_checks(role_name, schema)
-        for name, column in (("incident", "id"), ("incident_judgment", "incident_id")):
+        for name, column in (("incident", "id"), ("incident_judgment", "incident_id"), ("incident_frame", "incident_id")):
             table = f"{schema}.{name}"
             checks += [
                 (f"{table}_select", "allow", f"SELECT count(*) FROM {table}", None, False),
@@ -511,6 +511,10 @@ def role_checks(role_name: str) -> list[tuple]:
                 (f"{table}_update", "deny", f"UPDATE {table} SET {column}={column} WHERE false", None, False),
                 (f"{table}_delete", "deny", f"DELETE FROM {table} WHERE false", None, False),
             ]
+        for column in ("ai_color", "result_id", "free_width_m", "comparison", "confirmed_color"):
+            table = f"{schema}.incident_frame"
+            checks.append((f"{table}_update_{column}", "allow_empty" if role_name == API_ROLE else "deny",
+                           f"UPDATE {table} SET {column}={column} WHERE false", None, False))
 
     checks.append((
         "migration_history.select",

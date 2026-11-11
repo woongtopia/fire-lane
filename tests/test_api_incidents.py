@@ -42,6 +42,41 @@ def synthetic_width(data, width):
     return WidthEstimate("estimated", width, 0.5, "synthetic", segment_photo.build_preview(source, [0] * (w*h), 0.01))
 
 
+@pytest.fixture
+def traffic_scene():
+    """폭은 합성 입력이고, 전체 장면 비교는 현장·3D와 같은 비교기를 사용한다."""
+    import numpy as np
+
+    background = np.random.default_rng(450).integers(65, 173, (96, 160, 3), dtype=np.uint8)
+
+    def photo(car_end=None, *, motorcycle=False, noise=False):
+        pixels = background.copy()
+        if car_end is not None:
+            pixels[32:43, 16:car_end] = [40, 42, 68]
+        if motorcycle:
+            pixels[7:25, 114:157] = [187, 132, 70]
+        if noise:
+            pixels[0, 0, 0] ^= 1  # 새 촬영본은 서로 다른 바이트여도 전체 장면은 같다.
+        stream = io.BytesIO()
+        Image.fromarray(pixels).save(stream, format="PNG")
+        return stream.getvalue()
+
+    clear, parked = photo(), photo(110)
+    observations = [
+        (parked, "red", "red"), (clear, "green", "green"), (parked, "red", "green"),
+        (photo(110, motorcycle=True), "red", "green"), (parked, "red", "green"),
+        (photo(110, noise=True), "red", "red"), (photo(82), "yellow", "yellow"),
+        (clear, "green", "green"),
+    ]
+    widths = {"red": 1.8, "yellow": 3.0, "green": 4.5}
+    measured = {data: widths[color] for data, color, _ in observations}
+
+    def analyze(data, *_args, **_kwargs):
+        return synthetic_width(data, measured[data])
+
+    return observations, analyze
+
+
 def registry():
     return TokenRegistry.from_config({"tokens": [
         {"token_id": role, "actor_id": "test-" + role, "role": role, "datasets": ["real", "simulation"],
@@ -274,6 +309,175 @@ def test_reconfirmation_preserves_why_the_road_was_reopened_until_revoked(status
     assert _was_blocked(previous, color) is expected
 
 
+@pytest.mark.parametrize("steps", [
+    pytest.param([
+        ("green", "unavailable", "green"),
+        ("red", "changed", "green"),
+        ("red", "changed", "green"),
+        ("red", "changed", "green"),
+        ("red", "unavailable", "green"),
+        ("red", "unchanged", "red"),
+        ("green", "changed", "green"),
+    ], id="moving-vehicles-then-stationary-obstruction"),
+    pytest.param([
+        (None, "unavailable", None),
+        ("red", "unavailable", "red"),
+        (None, "unavailable", "red"),
+        ("green", "unavailable", "green"),
+    ], id="first-valid-red-then-single-green"),
+    pytest.param([
+        ("yellow", "unavailable", "yellow"),
+        ("red", "changed", "yellow"),
+        (None, "unavailable", "yellow"),
+        ("red", "unchanged", "yellow"),
+        ("red", "unchanged", "red"),
+        ("yellow", "changed", "yellow"),
+        ("green", "changed", "green"),
+    ], id="failed-evidence-breaks-adjacency-and-single-yellow-reopens"),
+    pytest.param([
+        (None, "unavailable", None),
+        ("green", "unavailable", "green"),
+        ("yellow", "changed", "green"),
+        ("yellow", "unchanged", "yellow"),
+    ], id="first-valid-green-and-confirmed-caution"),
+])
+def test_incident_observations_require_consecutive_direction_evidence(steps):
+    from firelane_api.incident_frames import advance
+
+    confirmed, previous = None, None
+    for color, comparison, expected_color in steps:
+        confirmed = advance(confirmed, previous, color, comparison)
+        assert confirmed == expected_color
+        previous = color
+
+
+def test_real_incident_observations_follow_capture_order_across_retries_and_directions(shared, pg, traffic_scene):  # noqa: F811
+    from contracts.analysis_models import CONFIG_ID
+    from contracts.navigation import TEAM_VEHICLE_WIDTHS_M
+    from firelane_api.photo_analysis_service import PhotoAnalysisService
+
+    client, template = shared
+    vehicle, width = next(iter(TEAM_VEHICLE_WIDTHS_M.items()))
+    road = template["road_segment_id"]
+    with psycopg.connect(pg.admin_dsn) as db:
+        db.execute("UPDATE real.road_segment SET reference_width_m=6.0 WHERE id=%s", (road,))
+        db.execute("""INSERT INTO real.vehicle_profile(id,name,input_width_m,width_basis)
+            VALUES (%s,'team',%s,'body')""", (vehicle, width))
+        db.execute("""INSERT INTO real.road_status(road_segment_id,vehicle_profile_id,observation_state)
+            VALUES (%s,%s,'missing')""", (road, vehicle))
+    observations, measure_scene = traffic_scene
+    red, green = observations[0][0], observations[1][0]
+    unknown = image_bytes(color="blue")
+    scene_frames = {data for data, _, _ in observations}
+    recovered = False
+    def analyze(data, ref_width, **kwargs):
+        if data in scene_frames:
+            return measure_scene(data, ref_width, **kwargs)
+        if data == unknown and not recovered:
+            return WidthEstimate("unavailable", None, None, "합성 관측 실패", None)
+        return synthetic_width(data, 1.8)
+    service = PhotoAnalysisService(lambda: psycopg.connect(pg.api_dsn), client.app.state.object_storage,
+                                   analyzer=analyze)
+    client.app.state.photo_analysis_service = service
+    incident_id = INCIDENT.rsplit("/", 1)[1]
+    definition = {**DEFINITION, "vehicle_profile_id": vehicle}
+    client.put(INCIDENT, headers=headers(key="create-incident"), json=definition).raise_for_status()
+    other = "/api/v1/incidents/" + str(uuid4())
+    client.put(other, headers=headers(key="other-incident"), json=definition).raise_for_status()
+    start = datetime.now(UTC) - timedelta(hours=1)
+
+    def submit(photo_id, direction, status):
+        key = str(uuid4())
+        body = {"client_run_id": key, "photo_id": photo_id, "config_id": CONFIG_ID,
+                "vehicle_profile_id": vehicle, "incident_id": incident_id, "direction_id": direction}
+        accepted = client.post("/api/v1/analysis-jobs", headers=headers(key=key), json=body)
+        accepted.raise_for_status()
+        assert client.post("/api/v1/analysis-jobs", headers=headers(key=key), json=body).json() == accepted.json()
+        job = client.get(accepted.json()["status_path"], headers=headers()).json()
+        assert job["status"] == status, job
+        return client.get(INCIDENT, headers=headers()).json()
+
+    def frame(seconds, contents, direction, status="succeeded"):
+        metadata = {**METADATA, "captured_at": (start + timedelta(seconds=seconds)).isoformat(), "captured_date": None}
+        photo = client.post("/api/v1/photos", headers=headers(key=str(uuid4())), data={"metadata": json.dumps(metadata)},
+                            files={"file": ("nature.png", contents, "image/png")})
+        photo.raise_for_status()
+        return submit(photo.json()["photo_id"], direction, status)
+
+    no_color = frame(0, unknown, "north", "failed")
+    assert not no_color["confirmed_roads"]
+    assert no_color["direction_observations"][0]["analysis_result_id"] is None
+    first = frame(1, green, "north")
+    assert first["confirmed_roads"] == [{"road_segment_id": road, "color": "green"}]
+    [evidence] = first["direction_observations"]
+    [state] = client.get("/api/v1/roads/status", headers=headers(), params={
+        "vehicle_profile_id": vehicle, "road_segment_id": road}).json()["items"]
+    manual = {**template, "vehicle_profile_id": vehicle, "photo_id": evidence["photo_id"],
+              "direction_id": evidence["direction_id"], "based_on_analysis_result_id": evidence["analysis_result_id"],
+              "expected_status_version": state["version"]}
+    client.post(INCIDENT + "/judgments", headers=headers(key="manual"), json=manual).raise_for_status()
+    pending = frame(3, red, "north")
+    assert pending["direction_observations"][0]["ai_color"] == "red"
+    assert pending["confirmed_roads"] == first["confirmed_roads"]
+    assert pending["judgments"][0]["status"] == "active"
+    # 늦게 접수된 2번째 사진은 첫 빨강이다. 3번째 사진에서야 막힘을 확정한다.
+    blocked = frame(2, red, "north")
+    assert blocked["direction_observations"] == pending["direction_observations"]
+    assert blocked["confirmed_roads"] == [{"road_segment_id": road, "color": "red"}]
+    assert blocked["judgments"][0]["status"] == "needs_review"
+    second_direction = frame(4, green, "south")
+    assert second_direction["confirmed_roads"] == blocked["confirmed_roads"]
+    assert len(second_direction["direction_observations"]) == 2
+    first_clear = frame(5, green, "north")
+    assert first_clear["confirmed_roads"] == first["confirmed_roads"]
+    clear_photo = next(d["photo_id"] for d in first_clear["direction_observations"] if d["direction_id"] == "north")
+    assert submit(clear_photo, "north", "succeeded")["confirmed_roads"] == first["confirmed_roads"]
+    assert frame(6, green, "north")["confirmed_roads"] == first["confirmed_roads"]
+    failed = frame(7, unknown, "north", "failed")
+    latest = next(d for d in failed["direction_observations"] if d["direction_id"] == "north")
+    assert [latest[k] for k in ("ai_color", "analysis_result_id", "free_width_m")] == [None] * 3
+    assert failed["confirmed_roads"] == first["confirmed_roads"]
+    recovered = True
+    retry = submit(latest["photo_id"], "north", "succeeded")
+    assert retry["confirmed_roads"] == first["confirmed_roads"]
+    assert next(d for d in retry["direction_observations"] if d["direction_id"] == "north")["ai_color"] == "red"
+    # 서쪽도 첫 불가와 호전은 즉시 반영한다. 주차 차량 옆 오토바이가 나타나고 사라지는 동안은 보류한다.
+    for seconds, (contents, observed, confirmed) in enumerate(observations, 8):
+        snapshot = frame(seconds, contents, "west")
+        west = next(d for d in snapshot["direction_observations"] if d["direction_id"] == "west")
+        assert west["ai_color"] == observed
+        assert snapshot["confirmed_roads"] == [{"road_segment_id": road, "color": confirmed}]
+    separate = client.get(other, headers=headers()).json()
+    assert separate["direction_observations"] == separate["confirmed_roads"] == []
+
+
+def test_simulation_confirms_blockage_only_when_the_whole_scene_stabilizes(pg, traffic_scene, monkeypatch):  # noqa: F811
+    from tests import test_api_capture_requests as capture
+
+    observations, analyze = traffic_scene
+    scope = capture.create_body(incident_id=str(uuid4()))
+    path = "/api/v1/incidents/" + scope["incident_id"]
+    definition = {**DEFINITION, "vehicle_profile_id": scope["vehicle_profile_id"], "scenario_id": scope["scenario_id"],
+                  "destination": [scope["destination"]["lon"], scope["destination"]["lat"]]}
+    with capture.api(pg, public_demo=True) as client:
+        service = client.app.state.photo_analysis_service
+        monkeypatch.setattr(service, "_analyzer", analyze)
+        client.put(path, headers=capture.headers(key="incident"), json=definition).raise_for_status()
+        for index, (contents, color, confirmed) in enumerate(observations):
+            rid = capture.create(client, key=f"round-{index}", **scope).json()["capture_request_id"]
+            target = capture.item(client_run_id=str(uuid4()))
+            capture.put(client, rid, capture.report(1, [target])).raise_for_status()
+            photo = capture.register_photo(client, content=contents, scenario_id=scope["scenario_id"],
+                                           captured_at=datetime.now(UTC).isoformat())
+            job = capture.analyze(client, photo["photo_id"], target["client_run_id"])
+            done = {**capture.analysed(photo, job), "client_run_id": target["client_run_id"]}
+            capture.put(client, rid, capture.report(2, [done], "completed")).raise_for_status()
+            snapshot = client.get(path, headers=capture.headers(capture.VIEWER)).json()
+            [direction] = snapshot["direction_observations"]
+            assert direction["ai_color"] == color
+            assert snapshot["confirmed_roads"] == [{"road_segment_id": capture.ROAD_ID, "color": confirmed}]
+
+
 @pytest.mark.parametrize("first", ["delete", "judgment"])
 def test_scenario_deletion_and_first_incident_judgment_preserve_evidence(pg, monkeypatch, first):  # noqa: F811
     from firelane_api import capture_requests, incident_judgments
@@ -382,6 +586,30 @@ def test_selects_exact_evidence_of_one_of_two_directions_in_the_latest_incident_
                     publication_reason_code=%s, road_status_version=NULL WHERE id=%s""",
                     (publication, done[0]["analysis_result_id"]))
         capture.put(client, rid, capture.report(2, done, "completed")).raise_for_status()
+        snapshot = client.get(path, headers=capture.headers(capture.VIEWER)).json()
+        expected_colors = {None, "green"} if publication == "status_version_changed" else {"red", "green"}
+        assert {entry["ai_color"] for entry in snapshot["direction_observations"]} == expected_colors
+        # 첫 판정부터 확정한다. 한 도로의 두 방향 중 북향이 불가이면 남향이 열려도 차단한다.
+        assert snapshot["confirmed_roads"] == [{"road_segment_id": capture.ROAD_ID,
+                                               "color": "red" if "red" in expected_colors else "green"}]
+        # 출동·방향·근거가 남은 구버전 회차를 새 배포에서 같은 첫 기준으로 복원한다.
+        import runpy
+        from pathlib import Path
+
+        import sqlalchemy as sa
+        from alembic.migration import MigrationContext
+        from alembic.operations import Operations
+
+        script = Path(__file__).resolve().parents[1] / "migrations/versions/62d54a7c83bf_add_incident_frame.py"
+        engine = sa.create_engine("postgresql+psycopg://", creator=lambda: psycopg.connect(pg.admin_dsn))
+        try:
+            with engine.begin() as connection:
+                connection.execute(sa.text("DELETE FROM simulation.incident_frame WHERE incident_id=:id"), {"id": incident_id})
+                with Operations.context(MigrationContext.configure(connection)):
+                    runpy.run_path(str(script))["restore_simulation_frames"]()
+        finally:
+            engine.dispose()
+        assert client.get(path, headers=capture.headers(capture.VIEWER)).json() == snapshot
         query = {"vehicle_profile_id": scope["vehicle_profile_id"], "road_segment_id": capture.ROAD_ID}
         [status] = client.get("/api/v1/roads/status", headers=capture.headers(), params=query).json()["items"]
         assert status["analysis_result_id"] == done[1]["analysis_result_id"] and status["ai_color"] == "green"

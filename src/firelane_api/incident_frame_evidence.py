@@ -119,7 +119,7 @@ def confirm_persistent_change(tx, request, incident, judgment, candidate_request
     """A→B 변화, B→C 무변화, C의 위험 판정을 모두 확인한 경우만 C의 근거를 돌려준다.
 
     기한이나 브라우저가 보낸 색·비교 결과를 쓰지 않는다. 실패·누락 회차도 순서에 포함한다.
-    real 현장 사진에는 연속된 방향별 촬영 회차가 없으므로 정지 사진 판단을 자동 해제하지 않는다.
+    real 사진은 분석 접수 때 연결한 출동·방향을 사용해 recheck_real_frames에서 확인한다.
     """
     if tx.context.dataset_id != "simulation" or not judgment["capture_request_id"]:
         return None

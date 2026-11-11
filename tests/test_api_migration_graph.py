@@ -36,6 +36,7 @@ JUDGMENT = "fa99c51b9ed0"
 VIRTUAL = "d2e3f4a5b6c7"
 INCIDENT_SCENARIO_MERGE = "8f31c74b6ea2"
 CAPTURE_ROADS = "e7c41a9d3b52"
+INCIDENT_FRAMES = "62d54a7c83bf"
 PREVIEW = {"schema": "firelane.segmentation-preview.v1", "synthetic": "saved-preview"}
 BRANCH_TABLES = {ANALYSIS: "analysis_job_vehicle", SCENARIO: "scenario"}
 SNAPSHOT_TABLES = {
@@ -54,7 +55,7 @@ def test_migration_history_has_one_head_without_rewriting_published_branches():
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         history = scripts()
-        assert history.get_heads() == [CAPTURE_ROADS]
+        assert history.get_heads() == [INCIDENT_FRAMES]
         revisions = list(history.walk_revisions())
     assert len({item.revision for item in revisions}) == len(revisions)
     assert set(history.get_revision(MERGE).down_revision) == {ANALYSIS, SCENARIO}
@@ -70,6 +71,7 @@ def test_migration_history_has_one_head_without_rewriting_published_branches():
     assert history.get_revision(VIRTUAL).down_revision == JUDGMENT
     assert set(history.get_revision(INCIDENT_SCENARIO_MERGE).down_revision) == {INCIDENT, VIRTUAL}
     assert history.get_revision(CAPTURE_ROADS).down_revision == INCIDENT_SCENARIO_MERGE
+    assert history.get_revision(INCIDENT_FRAMES).down_revision == CAPTURE_ROADS
 
 
 @pytest.mark.parametrize("current", [ANALYSIS, SCENARIO, MERGE])
@@ -88,9 +90,8 @@ def test_upgrade_plan_reaches_capture_after_segmentation_and_merge(current):
     ((INCIDENT_SCENARIO_MERGE,), [CAPTURE_ROADS]),
 ])
 def test_merge_applies_only_missing_branch(current, remaining):
-    # 병합 뒤 head는 촬영 도로 목록(e7c41a9d3b52)이며, 빠진 갈래만 적용한 뒤 그 열을 더한다.
     planned = scripts()._upgrade_revs("head", current)
-    assert [step.revision.revision for step in planned] == remaining
+    assert [step.revision.revision for step in planned] == [*remaining, INCIDENT_FRAMES]
 
 
 @pytest.fixture
@@ -200,7 +201,8 @@ def snapshot(engine, branches):
     with engine.connect() as connection:
         return {
             (schema, table): connection.exec_driver_sql(
-                f"SELECT to_jsonb(t) - 'segmentation_preview' - 'measurement_evidence' - 'obstacle_mask' FROM {schema}.{table} AS t"
+                f"SELECT to_jsonb(t) - 'segmentation_preview' - 'measurement_evidence' - 'obstacle_mask' "
+                f"- 'incident_id' - 'direction_id' FROM {schema}.{table} AS t"
             ).all()
             for schema in ("real", "simulation") for branch in branches for table in SNAPSHOT_TABLES[branch]
         }
@@ -209,7 +211,7 @@ def snapshot(engine, branches):
 def assert_permissions_and_constraints(engine):
     with engine.connect() as connection:
         for schema in ("real", "simulation"):
-            for table in (*BRANCH_TABLES.values(), "incident", "incident_judgment"):
+            for table in (*BRANCH_TABLES.values(), "incident", "incident_judgment", "incident_frame"):
                 # 시나리오와 분석 이력은 simulation에서만 연쇄 삭제할 수 있다.
                 # 신고와 관제 판단 이력에는 삭제를 허용하지 않는다.
                 can_delete = schema == "simulation" and table in BRANCH_TABLES.values()
@@ -249,7 +251,7 @@ def test_upgrade_to_one_head_preserves_both_branches_and_runtime_permissions(mig
     with engine.connect() as connection:
         assert connection.exec_driver_sql(
             "SELECT version_num FROM firelane_meta.alembic_version"
-        ).scalars().all() == [CAPTURE_ROADS]
+        ).scalars().all() == [INCIDENT_FRAMES]
         for schema in ("real", "simulation"):
             assert sa.inspect(connection).has_table("capture_request", schema=schema)
             assert "road_segment_ids" in {column["name"] for column in
@@ -264,6 +266,9 @@ def test_upgrade_to_one_head_preserves_both_branches_and_runtime_permissions(mig
             assert configs["cfg-segformer-b2-corridor-v1"] == "segformer-b2-corridor-v1"
             assert configs["cfg-segformer-b2-dacup-corridor-v1"] == "segformer-b2-dacup-woinpaint-corridor-v1"
             if ANALYSIS in branches:
+                assert tuple(connection.exec_driver_sql(
+                    f"SELECT incident_id,direction_id FROM {schema}.analysis_job WHERE id='job'"
+                ).one()) == (None, None)
                 expected = PREVIEW if SEGMENTATION in initial else None
                 assert connection.exec_driver_sql(
                     f"SELECT segmentation_preview FROM {schema}.analysis_result WHERE id = 'result'"
@@ -300,7 +305,7 @@ def test_merge_preserves_preexisting_judgment_and_camera_rows(migration_database
     with engine.connect() as connection:
         assert connection.exec_driver_sql(
             "SELECT version_num FROM firelane_meta.alembic_version"
-        ).scalars().all() == [CAPTURE_ROADS]
+        ).scalars().all() == [INCIDENT_FRAMES]
         for schema in ("real", "simulation"):
             judgments = connection.exec_driver_sql(
                 f"SELECT document->>'decision' FROM {schema}.incident_judgment WHERE incident_id='incident'"
@@ -310,3 +315,76 @@ def test_merge_preserves_preexisting_judgment_and_camera_rows(migration_database
             ).scalars().all()
             assert judgments == (["impassable"] if INCIDENT in initial else [])
             assert cameras == (["virtual-cctv-test-1"] if VIRTUAL in initial else [])
+
+
+def test_incident_frame_migration_replays_direction_history_in_capture_order(migration_database):
+    engine = migration_database
+    upgrade(engine, CAPTURE_ROADS)
+    start = datetime.now(UTC)
+    config = "cfg-segformer-b2-corridor-v1"
+    definition = {"scenario_id": "scene", "vehicle_profile_id": "vehicle"}
+    # 방향, 사진 지문의 첫 글자, 관측 색, 확정 색. 남향 4번은 3번의 원본 결과를 재사용한다.
+    observations = [
+        ("north", "a", "red", "red"),
+        ("south", "b", "green", "green"),
+        ("south", "c", "red", "green"),
+        ("south", "c", "red", "red"),
+        ("north", "d", "yellow", "yellow"),
+        ("south", "e", "green", "green"),
+        ("north", "f", None, "yellow"),
+        ("north", "0", "red", "yellow"),
+        ("north", "1", "red", "yellow"),
+    ]
+    with engine.begin() as connection:
+        seed_analysis(connection, "simulation")
+        insert(connection, "simulation", "incident", id="incident", definition=definition, created_by="test")
+        # DB 입력 순서를 뒤집어도 실제 촬영 순서대로 계산해야 한다.
+        for number in range(len(observations), 0, -1):
+            direction, digest, color, _ = observations[number - 1]
+            at = start + timedelta(seconds=number)
+            photo = f"frame-{number}"
+            insert(connection, "simulation", "photo", id=photo, version=1, road_segment_id="road",
+                   camera_id="camera", source_kind="simulation", label=photo, captured_at=at, received_at=at,
+                   updated_at=at, created_by="test", updated_by="test", object_key=f"simulation/photo/{number:032x}",
+                   media_type="image/png", size_bytes=10, sha256=digest * 64, image_width=1, image_height=1,
+                   image_orientation=1, masking_status="not_required", privacy_review_ref="synthetic",
+                   storage_status="available", retention_until=at + timedelta(days=1), scenario_id="scene",
+                   scene_version="v1", experiment_manifest_key=f"manifest-{number}")
+            source = 3 if number == 4 else number
+            item = {"photo_id": photo, "camera_id": "camera", "direction_id": direction, "road_segment_id": "road",
+                    "captured_at": at.isoformat(), "scene_version": "v1", "client_run_id": f"run-{number}",
+                    "analysis_status": "failed", "analysis_photo_id": None, "job_id": None, "analysis_result_id": None}
+            if color is not None:
+                item.update(analysis_status="succeeded" if source == number else "reused",
+                            analysis_photo_id=f"frame-{source}", job_id=f"job-{source}",
+                            analysis_result_id=f"result-{source}")
+                if source == number:
+                    insert(connection, "simulation", "analysis_job", id=item["job_id"], photo_id=photo,
+                           client_run_id=item["client_run_id"], requested_by="test", road_segment_id="road",
+                           config_id=config, vehicle_profile_id="vehicle", input_sequence=number,
+                           publish_base_version=0, status="succeeded")
+                    width = {"red": 2.0, "yellow": 2.6, "green": 4.0}[color]
+                    insert(connection, "simulation", "analysis_result", id=item["analysis_result_id"],
+                           analysis_job_id=item["job_id"], photo_id=photo, config_id=config, vehicle_profile_id="vehicle",
+                           status="succeeded", publication_status="published", road_status_version=number,
+                           raw_free_width_m=width+0.3, free_width_m=width, vehicle_width_m=2.5, margin_m=width-2.5,
+                           color=color, vehicle_width_state="confirmed", passage_deduction_state="applied", finished_at=at)
+            report = dict(context_id="context", executor_tab_id="tab", **definition, config_id=config,
+                          destination_lon=127, destination_lat=35, radius_m=150, camera_ids=["camera"],
+                          requested_by="test", claimed_by="test", claimed_at=at, created_at=at, updated_at=at,
+                          expires_at=at + timedelta(minutes=1), status="completed" if color else "failed",
+                          version=2, incident_id="incident", items=[item])
+            insert(connection, "simulation", "capture_request", id=f"capture-{number}", **report)
+            if number == 1:
+                insert(connection, "simulation", "capture_request", id="repeat-report", **report)
+
+    upgrade(engine, INCIDENT_FRAMES)
+    expected = [(f"frame-{n}", color, confirmed, "unchanged" if n == 4 else "unavailable")
+                for n, (_, _, color, confirmed) in enumerate(observations, start=1)]
+    with engine.begin() as connection:
+        query = sa.text("""SELECT photo_id,ai_color,confirmed_color,comparison
+                           FROM simulation.incident_frame ORDER BY frame_at,photo_id""")
+        assert connection.execute(query).all() == expected
+        with Operations.context(MigrationContext.configure(connection)):
+            scripts().get_revision(INCIDENT_FRAMES).module.restore_simulation_frames()
+        assert connection.execute(query).all() == expected

@@ -227,7 +227,7 @@ export function createRouteCctvGrid({getCctvIconUrl=()=>"",formatRoadName=String
     const byId = new Map(sites.map(site => [site.siteId,site]));
     for(const button of refs.tiles.querySelectorAll("[data-grid-site]")){
       /* 통행 판단(도로의 현재 판정)은 관제 판단 배지와 따로 도로명 아래에 보인다(2026-11-10 사용자 요청).
-         판정·문구는 목록 소유자가 넘긴 값만 쓰고, 사진 없는 칸의 CCTV 아이콘도 같은 판단색으로 바꾼다. */
+         신고 중 사진 없는 칸의 CCTV 아이콘은 지도와 같은 방향별 관측·재확인 표시를 사용한다. */
       const site = byId.get(button.dataset.gridSite);
       const verdict = site?.verdict && site.verdictLabel ? site.verdict : "";
       const pill = button.querySelector(".route-cctv-tile-verdict");
@@ -239,8 +239,12 @@ export function createRouteCctvGrid({getCctvIconUrl=()=>"",formatRoadName=String
       }
       const icon = button.querySelector(".route-cctv-tile-icon");
       if(icon){
-        icon.dataset.icon = getCctvIconUrl({verdict:verdict || null}) || "";
-        icon.dataset.iconSelected = getCctvIconUrl({selected:true,verdict:verdict || null}) || icon.dataset.icon;
+        const iconVerdict=site?.iconVerdict === undefined ? verdict || null : site.iconVerdict;
+        icon.classList.toggle("cctv-icon-recheck",Boolean(site?.recheck));
+        icon.alt=site?.recheck ? "관제 재확인 필요" : "";
+        icon.setAttribute("aria-hidden",String(!site?.recheck));
+        icon.dataset.icon = getCctvIconUrl({verdict:iconVerdict}) || "";
+        icon.dataset.iconSelected = getCctvIconUrl({selected:true,verdict:iconVerdict}) || icon.dataset.icon;
       }
       const badge = button.querySelector(".route-cctv-tile-judgment");
       if(!badge) continue;
