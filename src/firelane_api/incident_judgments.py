@@ -61,7 +61,7 @@ def get(tx: ScopedTransaction, incident_id: str) -> dict:
         (SELECT jsonb_build_object('capture_request_id',id,'context_id',context_id,'version',version)
         FROM {} WHERE incident_id=%s ORDER BY created_at DESC,id DESC LIMIT 1),
         (SELECT COALESCE(jsonb_agg(jsonb_build_array(camera_id,direction_id,road_segment_id,
-            ai_color,confirmed_color,photo_id,photo_version,result_id,free_width_m,temporarily_excluded)
+            ai_color,confirmed_color,photo_id,photo_version,result_id,free_width_m)
             ORDER BY camera_id,direction_id,road_segment_id),'[]')
          FROM (SELECT DISTINCT ON (camera_id,direction_id,road_segment_id) * FROM {} WHERE incident_id=%s
                ORDER BY camera_id,direction_id,road_segment_id,frame_at DESC,photo_id DESC) latest)""").format(
@@ -269,16 +269,11 @@ def recheck_real_frames(tx, incident_id, photo, direction, vehicle, compare):
     if len(pair) != 2:
         return
     latest, candidate = pair
-    if latest[3] not in ("yellow", "red") or not candidate[3] or candidate[6] >= latest[6]:
+    if (latest[2] != "unchanged" or latest[3] not in ("yellow", "red")
+            or not candidate[3] or candidate[6] >= latest[6]):
         return
     first = get_photo_revision(tx, candidate[0], candidate[1])
     if first["received_at"] < datetime.fromisoformat(row["created_at"]):
-        return
-    # 연속 빨강의 경로 판정에는 병목만 저장한다. 관제 판단을 다시 열 때는 전체 장면을 비교한다.
-    comparison = latest[2]
-    if latest[3] == candidate[3] == "red":
-        comparison = compare(first, get_photo_revision(tx, latest[0], latest[1]))
-    if comparison != "unchanged":
         return
     original = get_photo_revision(tx, row["photo_id"], row["photo_version"])
     if compare(original, first) != "changed":

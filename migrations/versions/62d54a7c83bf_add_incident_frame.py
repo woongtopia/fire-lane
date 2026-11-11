@@ -11,6 +11,8 @@ down_revision: str | None = "e7c41a9d3b52"
 branch_labels = None
 depends_on = None
 
+_COLOR_RANK = {"green": 0, "yellow": 1, "red": 2}
+
 
 def upgrade() -> None:
     for schema in ("real", "simulation"):
@@ -34,7 +36,6 @@ def upgrade() -> None:
             sa.Column("ai_color", sa.Text),
             sa.Column("comparison", sa.Text, nullable=False),
             sa.Column("confirmed_color", sa.Text),
-            sa.Column("temporarily_excluded", sa.Boolean, nullable=False),
             sa.PrimaryKeyConstraint("incident_id", "photo_id"),
             sa.ForeignKeyConstraint(["incident_id"], [f"{schema}.incident.id"]),
             sa.ForeignKeyConstraint(["photo_id"], [f"{schema}.photo.id"], ondelete="CASCADE"),
@@ -47,29 +48,20 @@ def upgrade() -> None:
         op.create_index("ix_incident_frame_direction", "incident_frame",
                         ["incident_id", "camera_id", "direction_id", "road_segment_id", "frame_at", "photo_id"],
                         schema=schema)
-        op.execute(f"GRANT SELECT, INSERT, UPDATE(ai_color,result_id,free_width_m,comparison,confirmed_color,temporarily_excluded) "
+        op.execute(f"GRANT SELECT, INSERT, UPDATE(ai_color,result_id,free_width_m,comparison,confirmed_color) "
                    f"ON {schema}.incident_frame TO firelane_api")
         op.execute(f"GRANT SELECT ON {schema}.incident_frame TO firelane_readonly")
 
     restore_simulation_frames()
 
 
-def _advance(confirmed, excluded, previous, color, comparison):
+def _advance(confirmed, previous, color, comparison):
     """이 마이그레이션 시점의 확정 규칙. 이전 회차의 바이트가 같을 때만 무변화를 증명한다."""
-    stable = previous == color and comparison == "unchanged"
-    if excluded or confirmed == "red":
-        if previous == color == "green":
-            return "green", False
-        if color == "red" and stable:
-            return "red", False
-        return confirmed, excluded
     if color is None:
-        return confirmed, False
-    if confirmed is None and color == "red":
-        return None, True
-    if confirmed is None or color == "green" or stable:
-        return color, False
-    return confirmed, False
+        return confirmed
+    if confirmed is None or _COLOR_RANK[color] <= _COLOR_RANK[confirmed]:
+        return color
+    return color if previous == color and comparison == "unchanged" else confirmed
 
 
 def restore_simulation_frames() -> None:
@@ -118,21 +110,20 @@ def restore_simulation_frames() -> None:
     """)).mappings()
     insert = sa.text("""
         INSERT INTO simulation.incident_frame (incident_id,camera_id,direction_id,road_segment_id,photo_id,
-            photo_version,frame_at,result_id,free_width_m,ai_color,confirmed_color,comparison,temporarily_excluded)
+            photo_version,frame_at,result_id,free_width_m,ai_color,confirmed_color,comparison)
         VALUES (:incident_id,:camera_id,:direction_id,:road_segment_id,:photo_id,1,:captured_at,:result_id,
-                :free_width_m,:color,:confirmed,:comparison,:excluded)
+                :free_width_m,:color,:confirmed,:comparison)
         ON CONFLICT (incident_id,photo_id) DO NOTHING
     """)
     direction = itemgetter("incident_id", "camera_id", "direction_id", "road_segment_id")
     for _, history in groupby(frames, key=direction):
         previous_sha = previous_color = confirmed = None
-        excluded = False
         restored = []
         for photo in history:
             color, sha = photo["color"], photo["sha256"]
             comparison = "unchanged" if sha is not None and sha == previous_sha else "unavailable"
-            confirmed, excluded = _advance(confirmed, excluded, previous_color, color, comparison)
-            restored.append({**photo, "confirmed": confirmed, "excluded": excluded, "comparison": comparison})
+            confirmed = _advance(confirmed, previous_color, color, comparison)
+            restored.append({**photo, "confirmed": confirmed, "comparison": comparison})
             previous_sha, previous_color = sha, color
         connection.execute(insert, restored)
 

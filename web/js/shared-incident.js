@@ -36,15 +36,11 @@ function validRow(row,profile){
 
 function validateFrameEvidence(snapshot){
   const observations=snapshot.direction_observations,roads=snapshot.confirmed_roads;
-  const pending=snapshot.pending_blocked_road_ids;
-  if(observations===undefined && roads===undefined && pending===undefined)return;
+  if(observations===undefined && roads===undefined)return;
   const colors=new Set(["green","yellow","red"]);
   const directions=new Set(),confirmed=new Set();
   if(!Array.isArray(observations) || !Array.isArray(roads))
     throw new Error("출동의 CCTV 관측과 도로 확정 목록을 함께 확인할 수 없습니다.");
-  if(pending!==undefined && (!Array.isArray(pending) || !pending.every(validId) || new Set(pending).size!==pending.length))
-    throw new Error("출동 도로의 임시 제외 목록이 올바르지 않습니다.");
-  const pendingRoads=new Set(pending),observedRoads=new Set();
   for(const road of roads){
     if(!validId(road?.road_segment_id) || !colors.has(road.color) || confirmed.has(road.road_segment_id))
       throw new Error("출동 도로의 확정 판정이 올바르지 않습니다.");
@@ -53,15 +49,13 @@ function validateFrameEvidence(snapshot){
   for(const row of observations){
     const key=JSON.stringify([row?.camera_id,row?.direction_id,row?.road_segment_id]);
     const measured=colors.has(row?.ai_color) && validId(row?.analysis_result_id)
-      && (confirmed.has(row.road_segment_id) || pendingRoads.has(row.road_segment_id));
+      && confirmed.has(row.road_segment_id);
     const failed=row?.ai_color===null && row.analysis_result_id===null && row.free_width_m===null;
     if(!validId(row?.camera_id) || !validId(row.direction_id) || !validId(row.road_segment_id)
       || !(measured || failed) || !validId(row.photo_id) || !Number.isSafeInteger(row.photo_version)
       || row.photo_version<1 || directions.has(key))throw new Error("출동 CCTV의 방향·사진 근거가 올바르지 않습니다.");
     directions.add(key);
-    observedRoads.add(row.road_segment_id);
   }
-  for(const id of pendingRoads)if(!observedRoads.has(id))throw new Error("임시 제외 도로의 촬영 근거가 없습니다.");
 }
 
 export function blockedIncidentRoads(snapshot){
@@ -77,8 +71,6 @@ export function blockedIncidentRoads(snapshot){
 
 export function incidentRoadColors(snapshot){
   const colors=new Map((snapshot.confirmed_roads ?? []).map(row=>[row.road_segment_id,row.color]));
-  // 다른 방향이 먼저 통행 가능으로 확정되어도 첫 불가를 확인하는 동안 이 도로를 경로에서 뺀다.
-  for(const id of snapshot.pending_blocked_road_ids ?? [])colors.set(id,"red");
   for(const row of snapshot.direction_observations ?? []){
     if(row.ai_color===null && !colors.has(row.road_segment_id))colors.set(row.road_segment_id,"unknown");
   }

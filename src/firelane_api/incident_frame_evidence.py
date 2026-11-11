@@ -18,10 +18,10 @@ def _time(value):
     return datetime.fromisoformat(value) if isinstance(value, str) else value
 
 
-def _comparison(request, reference, current, *, bottleneck=None):
+def _comparison(request, reference, current):
     # 서버의 사진 비교 의존성이 없을 때도 3D의 회차 보고를 완료하고, 기존 판단을 유지한다.
     try:
-        return compare_photo_rows(request, reference, current, bottleneck=bottleneck)
+        return compare_photo_rows(request, reference, current)
     except ApiError as error:
         if error.code != "dependency_unavailable":
             raise

@@ -511,7 +511,7 @@ def role_checks(role_name: str) -> list[tuple]:
                 (f"{table}_update", "deny", f"UPDATE {table} SET {column}={column} WHERE false", None, False),
                 (f"{table}_delete", "deny", f"DELETE FROM {table} WHERE false", None, False),
             ]
-        for column in ("ai_color", "result_id", "free_width_m", "comparison", "confirmed_color", "temporarily_excluded"):
+        for column in ("ai_color", "result_id", "free_width_m", "comparison", "confirmed_color"):
             table = f"{schema}.incident_frame"
             checks.append((f"{table}_update_{column}", "allow_empty" if role_name == API_ROLE else "deny",
                            f"UPDATE {table} SET {column}={column} WHERE false", None, False))

@@ -8,33 +8,13 @@ from firelane_api.photo_repository import get_photo_revision
 COLOR_RANK = {"green": 0, "yellow": 1, "red": 2}
 
 
-def advance(confirmed, temporarily_excluded, previous, color, comparison):
-    """같은 방향의 직전 사진과 비교해 확정 색과 첫 불가로 인한 임시 제외를 갱신한다."""
+def advance(confirmed, previous, color, comparison):
+    """첫 판정과 호전은 즉시 반영하고, 악화는 연속된 사진의 근거로 확인한다."""
     if color is None:
-        return confirmed, temporarily_excluded
-    if color == previous == "red" and comparison == "unchanged":
-        return "red", False
-    if temporarily_excluded or confirmed == "red":
-        if color == previous == "green":
-            return "green", False
-        return confirmed, temporarily_excluded
-    if confirmed is None and color == "red":
-        return None, True
-    if confirmed is None or COLOR_RANK[color] <= COLOR_RANK[confirmed] or (
-            previous == color and comparison == "unchanged"):
-        return color, False
-    return confirmed, False
-
-
-def _compare_pair(tx, compare, previous, current, previous_color, current_color, previous_result):
-    if previous_color == current_color == "red" and previous["sha256"] != current["sha256"]:
-        # 직전 사진의 막혔던 위치를 고정한다. 새 사진에서 가장 좁은 곳은 다른 위치일 수 있다.
-        evidence = tx.execute(sql.SQL("""SELECT measurement_evidence,segmentation_preview
-            FROM {} WHERE id=%s""").format(tx.table("analysis_result")), (previous_result,)).fetchone()
-        if not evidence or None in evidence:
-            return "unavailable"
-        return compare(previous, current, bottleneck=evidence)
-    return compare(previous, current)
+        return confirmed
+    if confirmed is None or COLOR_RANK[color] <= COLOR_RANK[confirmed]:
+        return color
+    return color if previous == color and comparison == "unchanged" else confirmed
 
 
 def record(tx, incident_id, direction_id, photo, result, compare):
@@ -49,8 +29,8 @@ def record(tx, incident_id, direction_id, photo, result, compare):
     scope = (incident_id, camera, direction_id, road)
     restriction = sql.SQL("incident_id=%s AND camera_id=%s AND direction_id=%s AND road_segment_id=%s")
     inserted = tx.execute(sql.SQL("""INSERT INTO {} AS old(incident_id,camera_id,direction_id,road_segment_id,
-        photo_id,photo_version,frame_at,result_id,free_width_m,ai_color,comparison,temporarily_excluded)
-        VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'unavailable',false)
+        photo_id,photo_version,frame_at,result_id,free_width_m,ai_color,comparison)
+        VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'unavailable')
         ON CONFLICT (incident_id,photo_id) DO UPDATE SET result_id=EXCLUDED.result_id,
             ai_color=EXCLUDED.ai_color,free_width_m=EXCLUDED.free_width_m
         WHERE old.result_id IS NULL AND EXCLUDED.result_id IS NOT NULL AND old.photo_version=EXCLUDED.photo_version
@@ -59,40 +39,33 @@ def record(tx, incident_id, direction_id, photo, result, compare):
          result["free_width_m"] if result else None, color)).rowcount
     if not inserted:
         return
-    before = tx.execute(sql.SQL("""SELECT photo_id,photo_version,ai_color,confirmed_color,temporarily_excluded,result_id FROM {}
+    before = tx.execute(sql.SQL("""SELECT photo_id,photo_version,ai_color,confirmed_color FROM {}
         WHERE {} AND (frame_at,photo_id)<(%s,%s)
         ORDER BY frame_at DESC,photo_id DESC LIMIT 1""").format(table, restriction), (*scope, at, photo_id)).fetchone()
-    after = tx.execute(sql.SQL("""SELECT photo_id,photo_version,ai_color,comparison,result_id FROM {}
+    after = tx.execute(sql.SQL("""SELECT photo_id,photo_version,ai_color,comparison FROM {}
         WHERE {} AND (frame_at,photo_id)>=(%s,%s) ORDER BY frame_at,photo_id""").format(
         table, restriction), (*scope, at, photo_id)).fetchall()
-    previous_id, previous_version, previous_color, confirmed, temporarily_excluded, previous_result = (
-        before or (None, None, None, None, False, None))
-    for index, (current_id, current_version, current_color, comparison, current_result) in enumerate(after):
+    previous_id, previous_version, previous_color, confirmed = before or (None,) * 4
+    for index, (current_id, current_version, current_color, comparison) in enumerate(after):
         # 앞 프레임이 바뀐 사진은 삽입 사진과 바로 다음 사진 둘뿐이다.
         if index < 2 and previous_id is not None:
             previous_photo = photo if previous_id == photo_id else get_photo_revision(tx, previous_id, previous_version)
             current_photo = photo if current_id == photo_id else get_photo_revision(tx, current_id, current_version)
-            comparison = _compare_pair(tx, compare, previous_photo, current_photo,
-                                       previous_color, current_color, previous_result)
-        confirmed, temporarily_excluded = advance(
-            confirmed, temporarily_excluded, previous_color, current_color, comparison)
-        tx.execute(sql.SQL("""UPDATE {} SET comparison=%s,confirmed_color=%s,temporarily_excluded=%s
+            comparison = compare(previous_photo, current_photo)
+        confirmed = advance(confirmed, previous_color, current_color, comparison)
+        tx.execute(sql.SQL("""UPDATE {} SET comparison=%s,confirmed_color=%s
             WHERE incident_id=%s AND photo_id=%s""").format(table),
-            (comparison, confirmed, temporarily_excluded, incident_id, current_id))
+            (comparison, confirmed, incident_id, current_id))
         previous_id, previous_version, previous_color = current_id, current_version, current_color
-        previous_result = current_result
 
 
 def snapshot(latest):
     directions, roads = [], {}
-    pending = set()
-    for camera, direction, road, observed, confirmed, photo_id, version, result_id, width, excluded in latest:
+    for camera, direction, road, observed, confirmed, photo_id, version, result_id, width in latest:
         directions.append({"camera_id": camera, "direction_id": direction, "road_segment_id": road,
                            "ai_color": observed, "photo_id": photo_id, "photo_version": version,
                            "analysis_result_id": result_id, "free_width_m": width})
         if confirmed is not None and (road not in roads or COLOR_RANK[confirmed] > COLOR_RANK[roads[road]]):
             roads[road] = confirmed
-        if excluded:
-            pending.add(road)
-    return {"direction_observations": directions, "pending_blocked_road_ids": sorted(pending),
+    return {"direction_observations": directions,
             "confirmed_roads": [{"road_segment_id": road, "color": roads[road]} for road in sorted(roads)]}

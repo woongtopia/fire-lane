@@ -19,7 +19,6 @@ import argparse
 import hashlib
 import io
 import json
-import math
 import sys
 import time
 from collections.abc import Sequence
@@ -141,14 +140,9 @@ def _box_dilate(mask: np.ndarray, radius: int) -> np.ndarray:
     return m.astype(bool)
 
 
-def _roi_masks(roi: Sequence[Sequence[float]] | np.ndarray | None, prep: PreparedFrame,
+def _roi_masks(roi: Sequence[Sequence[float]] | None, prep: PreparedFrame,
                config: ChangeConfig) -> tuple[np.ndarray, np.ndarray]:
     h, w = prep.gray.shape
-    if isinstance(roi, np.ndarray):
-        if roi.dtype != bool or roi.shape != (h, w):
-            raise ValueError("병목 비교 영역과 프레임의 작업 좌표가 다릅니다.")
-        # 이미 장애물 쪽으로만 선택했다. 일반 도로 ROI의 여유 폭을 더하면 열린 차도까지 섞인다.
-        return roi, roi
     if not roi:
         full = np.ones((h, w), dtype=bool)
         return full, full
@@ -254,13 +248,13 @@ def _result(status: str, code: str, metrics: dict[str, Any] | None = None,
 
 
 def compare_prepared(reference: PreparedFrame, current: PreparedFrame,
-                     roi: Sequence[Sequence[float]] | np.ndarray | None = None,
+                     roi: Sequence[Sequence[float]] | None = None,
                      config: ChangeConfig = DEFAULT_CONFIG,
                      debug: dict[str, Any] | None = None) -> dict[str, Any]:
     if reference.source_size != current.source_size:
         return _result("uncertain", "size_mismatch",
                        {"reference_size": reference.source_size, "current_size": current.source_size})
-    if roi is not None and not _roi_masks(roi, current, config)[0].any():
+    if roi and not _roi_masks(roi, current, config)[0].any():
         # 화면 밖 ROI: 비교하지 못한 것을 '변화 없음'(기존 폭 재사용) 근거로 쓰지 않는다.
         return _result("uncertain", "no_comparable_roi", {"roi_blocks": 0})
     if reference.digest == current.digest:
@@ -412,115 +406,6 @@ def _compare_aligned(reference: PreparedFrame, current: PreparedFrame,
     if regions:
         return _result("changed", "changed", metrics, regions)
     return _result("unchanged", "unchanged", metrics, regions)
-
-
-def _preview_labels(preview: dict, source_size: tuple[int, int]) -> np.ndarray:
-    """segmentation_preview.schema.json의 행 우선 RLE. 원본 해상도까지 늘리지 않는다."""
-    source_width, source_height = source_size
-    mask = preview["mask"]
-    width, height = mask["width"], mask["height"]
-    if (type(width) is not int or type(height) is not int
-            or not 0 < width <= min(source_width, 1024) or not 0 < height <= min(source_height, 1024)
-            or preview["labels"][0] != "road"):
-        raise ValueError("분할 마스크의 크기 또는 도로 라벨이 올바르지 않습니다.")
-    runs = np.asarray(mask["runs"])
-    if (runs.ndim != 2 or runs.shape[1] != 2 or not 0 < len(runs) <= width * height
-            or runs.dtype.kind not in "iu" or np.any(runs[:, 0] < 0)
-            or np.any(runs[:, 0] >= len(preview["labels"])) or np.any(runs[:, 1] <= 0)
-            or np.any(runs[:, 1] > width * height) or runs[:, 1].sum() != width * height):
-        raise ValueError("분할 마스크의 길이 또는 라벨이 올바르지 않습니다.")
-    return np.repeat(runs[:, 0].astype(np.int32), runs[:, 1]).reshape(height, width)
-
-
-def _bottleneck_edges(measurement: dict, source_size: tuple[int, int], labels: np.ndarray):
-    """분할 좌표에서 실제 장애물에 걸린 통로 양 끝을 구한다. ROI 자체의 끝은 제외한다."""
-    height, width = labels.shape
-    source_width, source_height = source_size
-    scan, bottleneck = measurement["scan"], measurement["bottleneck"]
-    row, other = bottleneck["mask_y"], bottleneck["mask_y_other"]
-    rows = [row] if other is None else [row, other]
-    if (bottleneck["kind"] != ("row" if other is None else "row_overlap")
-            or any(type(y) is not int or not 0 <= scan["mask_y_start"] <= y <= scan["mask_y_end"] < height for y in rows)
-            or (other is not None and abs(row - other) != 1)):
-        raise ValueError("병목의 분할 행을 확인할 수 없습니다.")
-    left, right = bottleneck["reference_line"]
-    start, end = bottleneck["free_line"]
-    if (not all(math.isclose(p["y"] * height / source_height, row + .5, abs_tol=1e-7)
-                for p in (left, right, start, end))
-            or not 0 <= left["x"] <= start["x"] < end["x"] <= right["x"] <= source_width):
-        raise ValueError("측정 단면과 남은 통로가 일치하지 않습니다.")
-    # 겹침 병목은 두 행의 교집합을 더 넓은 쪽 단면에 투영한다. 좁은 쪽 ROI 끝은 장애물이 아니다.
-    tl, tr, br, bl = scan["roi_points"]
-    fractions = [((y + .5) * source_height / height - tl["y"]) / (bl["y"] - tl["y"]) for y in rows]
-    limits = (max(tl["x"] + t * (bl["x"] - tl["x"]) for t in fractions),
-              min(tr["x"] + t * (br["x"] - tr["x"]) for t in fractions))
-    ref_edges = (tl["x"] + fractions[0] * (bl["x"] - tl["x"]), tr["x"] + fractions[0] * (br["x"] - tr["x"]))
-    if (not all(math.isclose(p["x"], expected, abs_tol=1e-7) for p, expected in zip((left, right), ref_edges, strict=True))
-            or start["x"] < limits[0] - 1e-7 or end["x"] > limits[1] + 1e-7):
-        raise ValueError("병목이 저장된 도로 영역을 벗어납니다.")
-    scale = width / source_width
-    free_start, free_end = start["x"] * scale, end["x"] * scale
-    if np.any(labels[rows, math.floor(free_start + 1e-7):math.ceil(free_end - 1e-7)] != 0):
-        raise ValueError("저장된 통로와 도로 라벨이 일치하지 않습니다.")
-    edges = []
-    for is_left, edge, limit in ((True, free_start, limits[0] * scale), (False, free_end, limits[1] * scale)):
-        if math.isclose(edge, limit, abs_tol=1e-7):
-            continue
-        if not math.isclose(edge, round(edge), abs_tol=1e-7):
-            raise ValueError("통로 경계가 분할 셀과 일치하지 않습니다.")
-        edges.append((round(edge), limit, is_left))
-    return rows, edges
-
-
-def _obstruction_mask(reference, config, labels, rows, edge, limit, is_left):
-    """병목 가장자리와 붙어 있는 같은 라벨만 남긴다. 비교 여유는 장애물 쪽으로만 적용한다."""
-    height, width = labels.shape
-    source_width, source_height = reference.source_size
-    margin = config.roi_margin_ratio * source_width
-    radius_x, radius_y = math.ceil(margin * width / source_width), math.ceil(margin * height / source_height)
-    seed = edge - 1 if is_left else edge
-    x0 = max(math.floor(limit), edge - radius_x) if is_left else edge
-    x1 = edge if is_left else min(math.ceil(limit), edge + radius_x)
-    y0, y1 = max(0, min(rows) - radius_y), min(height, max(rows) + radius_y + 1)
-    region = labels[y0:y1, x0:x1]
-    selected = np.zeros(region.shape, dtype=bool)
-    for y in rows:
-        label = labels[y, seed]
-        if label != 0:
-            component = Image.fromarray((region == label).astype(np.uint8)).copy()
-            ImageDraw.floodfill(component, (seed - x0, y - y0), 2)
-            selected |= np.asarray(component) == 2
-    if not selected.any():
-        raise ValueError("통로에 붙어 있는 이전 장애물의 분할 근거가 없습니다.")
-    full = np.zeros((height, width), dtype=np.uint8)
-    full[y0:y1, x0:x1] = selected
-    target = Image.fromarray(full).resize(reference.gray.shape[::-1], Image.Resampling.NEAREST)
-    return np.asarray(target, dtype=bool)
-
-
-def compare_bottleneck(reference: bytes, current: bytes, measurement: dict, preview: dict,
-                       config: ChangeConfig = DEFAULT_CONFIG) -> dict[str, Any]:
-    ref, cur = prepare_frame(reference, config), prepare_frame(current, config)
-    if ref.source_size != cur.source_size:
-        return _result("uncertain", "size_mismatch")
-    try:
-        source = preview["source"]
-        if (source["sha256"] != hashlib.sha256(reference).hexdigest() or measurement["source"] != source
-                or (source["width"], source["height"]) != ref.source_size
-                or measurement["schema"] != "firelane.photo-width.v2" or measurement["status"] != "estimated"
-                or measurement["method"] != "connected-road-minimum-v1"):
-            return _result("uncertain", "no_comparable_roi")
-        labels = _preview_labels(preview, ref.source_size)
-        rows, edges = _bottleneck_edges(measurement, ref.source_size, labels)
-        masks = [_obstruction_mask(ref, config, labels, rows, *edge) for edge in edges]
-    except (KeyError, TypeError, ValueError, IndexError, ArithmeticError):
-        return _result("uncertain", "no_comparable_roi")
-    result = _result("uncertain", "no_comparable_roi")
-    for mask in masks:
-        result = compare_prepared(ref, cur, mask, config)
-        if result["action"] != "reuse":
-            return result
-    return result
 
 
 def compare_frames(reference: Image.Image | bytes | str | Path,

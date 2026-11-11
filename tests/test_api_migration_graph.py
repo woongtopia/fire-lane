@@ -323,24 +323,24 @@ def test_incident_frame_migration_replays_direction_history_in_capture_order(mig
     start = datetime.now(UTC)
     config = "cfg-segformer-b2-corridor-v1"
     definition = {"scenario_id": "scene", "vehicle_profile_id": "vehicle"}
-    # 방향, 사진 지문의 첫 글자, 관측 색, 확정 색, 임시 제외. 북향 4번은 3번의 원본 결과를 재사용한다.
+    # 방향, 사진 지문의 첫 글자, 관측 색, 확정 색. 남향 4번은 3번의 원본 결과를 재사용한다.
     observations = [
-        ("north", "a", "red", None, True),
-        ("south", "b", "green", "green", False),
-        ("north", "c", "red", None, True),
-        ("north", "c", "red", "red", False),
-        ("north", "d", "green", "red", False),
-        ("north", "e", None, "red", False),
-        ("north", "f", "green", "red", False),
-        ("north", "0", "green", "green", False),
-        ("north", "1", "red", "green", False),
+        ("north", "a", "red", "red"),
+        ("south", "b", "green", "green"),
+        ("south", "c", "red", "green"),
+        ("south", "c", "red", "red"),
+        ("north", "d", "yellow", "yellow"),
+        ("south", "e", "green", "green"),
+        ("north", "f", None, "yellow"),
+        ("north", "0", "red", "yellow"),
+        ("north", "1", "red", "yellow"),
     ]
     with engine.begin() as connection:
         seed_analysis(connection, "simulation")
         insert(connection, "simulation", "incident", id="incident", definition=definition, created_by="test")
         # DB 입력 순서를 뒤집어도 실제 촬영 순서대로 계산해야 한다.
         for number in range(len(observations), 0, -1):
-            direction, digest, color, _, _ = observations[number - 1]
+            direction, digest, color, _ = observations[number - 1]
             at = start + timedelta(seconds=number)
             photo = f"frame-{number}"
             insert(connection, "simulation", "photo", id=photo, version=1, road_segment_id="road",
@@ -363,7 +363,7 @@ def test_incident_frame_migration_replays_direction_history_in_capture_order(mig
                            client_run_id=item["client_run_id"], requested_by="test", road_segment_id="road",
                            config_id=config, vehicle_profile_id="vehicle", input_sequence=number,
                            publish_base_version=0, status="succeeded")
-                    width = 2.0 if color == "red" else 4.0
+                    width = {"red": 2.0, "yellow": 2.6, "green": 4.0}[color]
                     insert(connection, "simulation", "analysis_result", id=item["analysis_result_id"],
                            analysis_job_id=item["job_id"], photo_id=photo, config_id=config, vehicle_profile_id="vehicle",
                            status="succeeded", publication_status="published", road_status_version=number,
@@ -379,10 +379,10 @@ def test_incident_frame_migration_replays_direction_history_in_capture_order(mig
                 insert(connection, "simulation", "capture_request", id="repeat-report", **report)
 
     upgrade(engine, INCIDENT_FRAMES)
-    expected = [(f"frame-{n}", color, confirmed, excluded, "unchanged" if n == 4 else "unavailable")
-                for n, (_, _, color, confirmed, excluded) in enumerate(observations, start=1)]
+    expected = [(f"frame-{n}", color, confirmed, "unchanged" if n == 4 else "unavailable")
+                for n, (_, _, color, confirmed) in enumerate(observations, start=1)]
     with engine.begin() as connection:
-        query = sa.text("""SELECT photo_id,ai_color,confirmed_color,temporarily_excluded,comparison
+        query = sa.text("""SELECT photo_id,ai_color,confirmed_color,comparison
                            FROM simulation.incident_frame ORDER BY frame_at,photo_id""")
         assert connection.execute(query).all() == expected
         with Operations.context(MigrationContext.configure(connection)):

@@ -50,7 +50,6 @@ from firelane_api.analysis_runtime import (
     WidthEstimate,
     analyze_photo,
     analyze_photos,
-    compare_bottleneck_frames,
     compare_frames,
 )
 from firelane_api.auth import RequestContext
@@ -272,7 +271,6 @@ class PhotoAnalysisService:
         *,
         analyzer: Callable[..., WidthEstimate] = analyze_photo,
         comparer: Callable[[bytes, bytes], dict[str, str]] = compare_frames,
-        bottleneck_comparer: Callable = compare_bottleneck_frames,
         model_dir: Path | None = None,
         batch_analyzer: Callable[..., list] | None = None,
         batch_max_photos: int = BATCH_MAX_PHOTOS,
@@ -282,7 +280,6 @@ class PhotoAnalysisService:
         self._storage = storage
         self._analyzer = analyzer
         self._comparer = comparer
-        self._bottleneck_comparer = bottleneck_comparer
         self._model_dir = model_dir
         self._batch_analyzer = batch_analyzer
         # 묶음 분석(#418): 여러 장을 한 번에 분석하는 함수. 서버는 analyze_photos를 직접 넘긴다.
@@ -791,7 +788,7 @@ class PhotoAnalysisService:
             return True
         return self._write(context, action)
 
-    def _compare_observations(self, previous, current, *, bottleneck=None):
+    def _compare_observations(self, previous, current):
         fields = ("camera_id", "road_segment_id", "source_kind", "image_orientation", "image_width", "image_height")
         if (any(previous[key] != current[key] for key in fields)
                 or any(photo["masking_status"] not in MASKING_STATUSES or not photo["privacy_review_ref"]
@@ -800,8 +797,7 @@ class PhotoAnalysisService:
         ref_fields = ("object_key", "object_version_id", "media_type", "size_bytes", "sha256", "storage_status")
         try:
             images = [self._read_photo(tuple(photo[field] for field in ref_fields)) for photo in (previous, current)]
-            comparison = (self._comparer(*images) if bottleneck is None
-                          else self._bottleneck_comparer(*images, *bottleneck))
+            comparison = self._comparer(*images)
         except (StorageUnavailable, ValueError, OSError):
             return "unavailable"
         return observation_change(comparison)

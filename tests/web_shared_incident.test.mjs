@@ -32,34 +32,22 @@ test("출동 조회 한 건에서 방향별 최신 사진과 확정 차단 목�
   assert.equal(incidentRoadColors(store.state().snapshot).get("road-a"),"unknown");
 });
 
-test("첫 불가 도로를 경로와 재촬영에 반영하고 서버가 해제할 때까지 유지한다",async()=>{
+test("첫 불가는 즉시 제외하고 첫 가능·주의 응답부터 해당 색으로 경로 후보에 복원한다",async()=>{
   const road="road-a";
-  const observation={camera_id:"camera-a",direction_id:"north",road_segment_id:road,
-    photo_id:"photo-red",photo_version:1,ai_color:"red",analysis_result_id:"result-red",free_width_m:1.4};
-  let reply={...base,direction_observations:[observation],confirmed_roads:[],pending_blocked_road_ids:[road]};
-  const store=createSharedIncident({request:async()=>reply});
-  await store.open(id,"real");
-  function check(expectedColor,expectedBlocked){
-    const {snapshot}=store.state();
-    assert.equal(incidentRoadColors(snapshot).get(road),expectedColor);
-    assert.deepEqual(blockedIncidentRoads(snapshot),expectedBlocked);
+  const snapshot=(color,width)=>({...base,confirmed_roads:[{road_segment_id:road,color}],
+    direction_observations:[{camera_id:"camera-a",direction_id:"north",road_segment_id:road,
+      photo_id:`photo-${color}`,photo_version:1,ai_color:color,analysis_result_id:`result-${color}`,free_width_m:width}]});
+  for(const [color,width] of [["yellow",2.6],["green",3.5]]){
+    let reply=snapshot("red",1.4);
+    const store=createSharedIncident({request:async()=>reply});
+    await store.open(id,"real");
+    assert.equal(incidentRoadColors(store.state().snapshot).get(road),"red");
+    assert.deepEqual(blockedIncidentRoads(store.state().snapshot),[road]);
+    reply=snapshot(color,width);
+    await store.refresh();
+    assert.equal(incidentRoadColors(store.state().snapshot).get(road),color);
+    assert.deepEqual(blockedIncidentRoads(store.state().snapshot),[]);
   }
-  check("red",[road]);
-  const green={...observation,ai_color:"green",analysis_result_id:"result-green",photo_id:"photo-green",free_width_m:3.5};
-  const south={...green,direction_id:"south",analysis_result_id:"result-south",photo_id:"photo-south"};
-  reply={...reply,direction_observations:[green,south],confirmed_roads:[{road_segment_id:road,color:"green"}]};
-  await store.refresh();
-  assert.equal(store.state().snapshot.direction_observations[0].ai_color,"green");
-  check("red",[road]);
-  assert.deepEqual(blockedIncidentRoads({...reply,judgments:[{...row,road_segment_id:road}]}),[]);
-  for(const invalid of [null,"road-a",[road,road],["road-without-observation"]]){
-    const other=createSharedIncident({request:async()=>({...reply,pending_blocked_road_ids:invalid})});
-    await assert.rejects(other.open(id,"real"),/임시 제외/);
-  }
-  reply={...reply,direction_observations:[{...green,photo_id:"photo-green-2",analysis_result_id:"result-green-2"},south],
-    pending_blocked_road_ids:[]};
-  await store.refresh();
-  check("green",[]);
 });
 const id="3adbd430-d917-4996-883f-b5b287292e59";
 const selection={mode:"shared",dataset:"real",vehicle:{widthSource:"catalog",id:"team"},
