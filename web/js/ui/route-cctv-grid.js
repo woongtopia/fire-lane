@@ -193,7 +193,7 @@ export function createRouteCctvGrid({getCctvIconUrl=()=>"",formatRoadName=String
     return `<li class="route-cctv-tile">
       <button type="button" data-grid-site="${esc(site.siteId)}" aria-pressed="false" title="${esc(`${site.address || site.label || "CCTV 지점"} · ${site.virtualCamera || photo ? "연결 사진 보기" : "본 화면에서 CCTV 위치와 도로 영역 표시"}`)}">
         <span class="route-cctv-tile-media">${media}<span class="route-cctv-tile-markers"><span class="route-cctv-tile-identity"><span class="route-photo-order" aria-label="${site.order}번째 CCTV">${site.order}</span><span class="route-cctv-tile-judgment" role="status"></span></span><span class="route-cctv-tile-selected" hidden>사진창에 열림</span></span></span>
-        <span class="route-cctv-tile-caption"><strong>${esc(siteLabel)}</strong><span>${esc(site.address || "주소 미제공")} · ${esc(photoStatus(site))}</span></span>
+        <span class="route-cctv-tile-caption"><strong>${esc(siteLabel)}</strong><span class="route-photo-verdict route-cctv-tile-verdict" hidden></span><span>${esc(site.address || "주소 미제공")} · ${esc(photoStatus(site))}</span></span>
       </button>
     </li>`;
   }
@@ -224,7 +224,24 @@ export function createRouteCctvGrid({getCctvIconUrl=()=>"",formatRoadName=String
   // 목록 소유자가 보낸 최종 판단만 표시한다. 사진·순서가 같으면 카드와 포커스를 유지한 채 배지만 갱신한다.
   function applyJudgments(sites){
     const judgments = new Map(sites.map(site => [site.siteId,site.judgment]));
+    const byId = new Map(sites.map(site => [site.siteId,site]));
     for(const button of refs.tiles.querySelectorAll("[data-grid-site]")){
+      /* 통행 판단(도로의 현재 판정)은 관제 판단 배지와 따로 도로명 아래에 보인다(2026-11-10 사용자 요청).
+         판정·문구는 목록 소유자가 넘긴 값만 쓰고, 사진 없는 칸의 CCTV 아이콘도 같은 판단색으로 바꾼다. */
+      const site = byId.get(button.dataset.gridSite);
+      const verdict = site?.verdict && site.verdictLabel ? site.verdict : "";
+      const pill = button.querySelector(".route-cctv-tile-verdict");
+      if(pill){
+        pill.hidden = !verdict;
+        if(verdict) pill.dataset.verdict = verdict; else delete pill.dataset.verdict;
+        const text = verdict ? site.verdictLabel : "";
+        if(pill.textContent !== text) pill.textContent = text;
+      }
+      const icon = button.querySelector(".route-cctv-tile-icon");
+      if(icon){
+        icon.dataset.icon = getCctvIconUrl({verdict:verdict || null}) || "";
+        icon.dataset.iconSelected = getCctvIconUrl({selected:true,verdict:verdict || null}) || icon.dataset.icon;
+      }
       const badge = button.querySelector(".route-cctv-tile-judgment");
       if(!badge) continue;
       const judgment = judgments.get(button.dataset.gridSite);

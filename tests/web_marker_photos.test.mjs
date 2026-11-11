@@ -299,6 +299,15 @@ test("CCTV 지도 표지는 원판 중심·선택·숨김을 유지하고 경고
     assert.equal(value(layer.layout["icon-image"],data.features[0]),"sign-cctv-needs-review-still");
     assert.equal(bakes.at(-1).canvas.fills[0],"rgb(239,68,68)");
     assert.equal(images.get("sign-cctv-needs-review-still").render,undefined);
+    // #445: 처음부터 불가인 CCTV는 고정 그림을 쓰고 재확인 요청만 깜빡인다. 겹치면 깜빡임이 이긴다.
+    setCctvSignHighlight(map,null,[],{blockedSiteIds:["camera-a"]});
+    assert.deepEqual(data.features.map(feature=>value(layer.layout["icon-image"],feature)),
+      ["sign-cctv-needs-review-still","sign-cctv"]);
+    assert.equal(pulse.render(),false,"고정 빨강만 있으면 애니메이션 시계를 켜지 않는다");
+    setCctvSignHighlight(map,"camera-a",["camera-b"],{blockedSiteIds:["camera-a","camera-b"]});
+    assert.deepEqual(data.features.map(feature=>value(layer.layout["icon-image"],feature)),
+      ["sign-cctv-needs-review-still-selected","sign-cctv-needs-review"]);
+    assert.equal(pulse.render(),true);
     map.setLayoutProperty(layer.id,"visibility","none");
     setCctvSignHighlight(map,"camera-a");
     assert.equal(layer.layout.visibility,"none","표지판 토글/항공 모드로 숨긴 레이어를 선택이 다시 켜지 않는다");
