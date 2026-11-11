@@ -660,12 +660,12 @@ GIS 화면의 경로 선택은 발표 범위이며, 이 절의 선택 서버 저
 | 필드 | 뜻 |
 | --- | --- |
 | `confirmed_color`·`confirmed_photo_id`·`confirmed_analysis_result_id`·`confirmed_free_width_m` | 확정된 판정과 그 근거 사진·분석·차감 후 폭. 경로에는 이 색을 쓴다 |
-| `confirmed_reason` | `first_frame`(처음 찍은 사진), `unchanged_next_frame`(다음 사진도 그대로), `consecutive_blocked`(불가 세 프레임 연속), `improved`(좋아진 사진 한 장) |
+| `confirmed_reason` | `first_frame`(처음 찍은 사진), `unchanged_next_frame`(다음 사진도 그대로), `improved`(좋아진 사진 한 장) |
 | `pending_color`·`pending_photo_id`·`pending_analysis_result_id`·`pending_free_width_m` | 나빠졌지만 아직 확정하지 않은 판정. 없으면 모두 null |
 | `latest_color`·`latest_photo_id`·`latest_analysis_result_id`·`latest_free_width_m` | 이 방향의 가장 최근 AI 결과. CCTV 아이콘은 이 색을 본다 |
 | `frame_count` | 계산에 쓴 프레임 수 |
 
-색은 `green`·`yellow`·`red`다. 분석 실패·미수신 사진은 프레임으로 세지 않는다. 같은 도로를 여러 방향이 찍으면 항목이 방향마다 따로 나오며, 도로 하나의 색으로 합치는 것은 기존처럼 화면이 한다(DECISIONS §406-1). 서버는 이 값을 저장하지 않고 조회 때 계산한다.
+색은 `green`·`yellow`·`red`다. 분석 실패·미수신 사진은 프레임으로 세지 않는다. 화면이 계속 달라지는 동안은 불가가 몇 장 이어져도 확정하지 않으며 `pending_color`와 `latest_color`로만 알린다. 같은 도로를 여러 방향이 찍으면 항목이 방향마다 따로 나오며, 도로 하나의 색으로 합치는 것은 기존처럼 화면이 한다(DECISIONS §406-1). 서버는 이 값을 저장하지 않고 조회 때 계산한다.
 
 아래 §6.1~6.2는 도로 단위 판단의 기한·철회·대체 계약이다. #344 발표 당시에는 탭 임시 판단을 사용했고, 공용 GIS의 신고별 저장과 재검토는 위 신고 API를 사용한다. 사진창에서 사유를 비우면 `관제자 확인`으로 기록한다.
 

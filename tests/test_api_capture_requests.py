@@ -960,8 +960,8 @@ def test_real_incident_confirms_frames_of_photos_analysed_after_the_incident_was
     real = {"road_segment_id": ROAD_ID, "camera_id": CAMERA_ID, "source_kind": "field_photo",
             "captured_at": None, "captured_date": "2026-11-11", "masking_status": "not_required",
             "privacy_review_ref": "synthetic-reviewed"}
-    before, empty, passing, moved, unloading = (
-        _solid(color) for color in ("black", "green", "red", "maroon", "purple"))
+    before, empty, passing, moved, parked, reopened = (
+        _solid(color) for color in ("black", "green", "red", "maroon", "purple", "lime"))
     with api(pg) as client:
         with psycopg.connect(pg.admin_dsn) as admin:
             admin.execute("INSERT INTO real.road_node (id) VALUES ('cap-a'), ('cap-b')")
@@ -974,20 +974,23 @@ def test_real_incident_confirms_frames_of_photos_analysed_after_the_incident_was
                     VALUES (%s, 'Synthetic pumper', %s, 'unknown', 'synthetic team profile')""", (vehicle, width))
                 admin.execute("""INSERT INTO real.road_status (road_segment_id, vehicle_profile_id, observation_state)
                     VALUES (%s, %s, 'missing')""", (ROAD_ID, vehicle))
+        # parked는 요청 차량의 기준 사진(moved)과, reopened는 요청 차량의 기준 사진(empty)과 화면이 같다.
         _scripted_frames(client, monkeypatch, {before: (2.2, False), empty: (4.2, False), passing: (2.2, False),
-                                               moved: (2.2, False), unloading: (2.2, False)})
-        def frame(content):
+                                               moved: (2.0, False), parked: (2.0, True), reopened: (4.2, True)})
+        def frame(content, vehicle=VEHICLE_ID):
             response = client.post("/api/v1/photos", headers=headers(SCENE3D, dataset="real", key=f"photo-{uuid.uuid4().hex}"),
                                    data={"metadata": json.dumps(real)}, files={"file": ("cctv.png", content, "image/png")})
             assert response.status_code == 201, response.text
+            return analyse(response.json()["photo_id"], vehicle)
+        def analyse(photo_id, vehicle=VEHICLE_ID):
             run = str(uuid.uuid4())
             accepted = client.post("/api/v1/analysis-jobs", headers=headers(SCENE3D, dataset="real", key=f"job-{run}"),
-                                   json={"client_run_id": run, "photo_id": response.json()["photo_id"],
-                                         "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+                                   json={"client_run_id": run, "photo_id": photo_id,
+                                         "config_id": CONFIG_ID, "vehicle_profile_id": vehicle})
             assert accepted.status_code == 202, accepted.text
             job = client.get(accepted.json()["status_path"], headers=headers(SCENE3D, dataset="real")).json()
             assert job["status"] == "succeeded", job
-            return response.json()["photo_id"]
+            return photo_id, job["result"]["publication_reason_code"]
         def state():
             [found] = client.get(path, headers=headers(VIEWER, dataset="real")).json()["frame_confirmations"]
             assert (found["road_segment_id"], found["camera_id"], found["direction_id"]) == (ROAD_ID, CAMERA_ID, None)
@@ -1000,11 +1003,23 @@ def test_real_incident_confirms_frames_of_photos_analysed_after_the_incident_was
         assert client.get(path, headers=headers(VIEWER, dataset="real")).json()["frame_confirmations"] == []
         frame(empty)
         assert _confirmation(state()) == ("green", "first_frame", None, "green")
-        frame(passing)
-        frame(moved)
+        # 화면이 달라지는 동안은 불가가 이어져도 확정하지 않는다. 다른 차량의 요청으로 접수한 사진이다.
+        first_blocked, _ = frame(passing, NARROW_VEHICLE_ID)
         assert _confirmation(state()) == ("green", "first_frame", "red", "red")
-        # 화면이 계속 달라져도 불가가 세 프레임 연속이면 확정한다.
-        last = frame(unloading)
+        # 같은 사진을 다시 분석해도 새 프레임이 아니다(리뷰 1번). 여전히 두 장이다.
+        analyse(first_blocked, NARROW_VEHICLE_ID)
+        assert state()["frame_count"] == 2
+        frame(moved, NARROW_VEHICLE_ID)
         found = state()
-        assert _confirmation(found) == ("red", "consecutive_blocked", None, "red")
-        assert found["confirmed_photo_id"] == last and found["frame_count"] == 4
+        assert _confirmation(found) == ("green", "first_frame", "red", "red") and found["frame_count"] == 3
+        # 다음 사진이 그대로이면 확정한다.
+        _, reason = frame(parked, NARROW_VEHICLE_ID)
+        assert reason == "frame_unchanged"
+        assert _confirmation(state()) == ("red", "unchanged_next_frame", None, "red")
+        # 길이 열린 사진을 신고 차량으로 요청하면, 그 차량의 기준인 예전 초록 사진과 같아 결과를 재사용한다.
+        # 바로 앞 프레임은 빨강이므로 '그대로'가 아니다. 한 장으로 초록으로 돌아온다(리뷰 2번).
+        last, reason = frame(reopened)
+        assert reason == "frame_unchanged"
+        found = state()
+        assert _confirmation(found) == ("green", "improved", None, "green")
+        assert found["confirmed_photo_id"] == last and found["frame_count"] == 5
