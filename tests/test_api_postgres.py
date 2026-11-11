@@ -142,7 +142,8 @@ def pg_database():
                                      "fa99c51b9ed0_create_manual_judgment.py",
                                      "d2e3f4a5b6c7_create_virtual_camera_and_scenario_deletion.py",
                                      "8f31c74b6ea2_merge_incident_and_scenario_heads.py",
-                                     "e7c41a9d3b52_add_capture_request_roads.py"):
+                                     "e7c41a9d3b52_add_capture_request_roads.py",
+                                     "62d54a7c83bf_add_incident_frame.py"):
                             runpy.run_path(str(ROOT / "migrations" / "versions" / name))["upgrade"]()
             finally:
                 engine.dispose()
@@ -173,7 +174,7 @@ def pg(pg_database):
             # 외래키로 묶인 분석·경로·도로 표와 객체 장부는 한 문장으로 함께 비운다.
             admin.execute(sql.SQL("TRUNCATE TABLE {}").format(sql.SQL(", ").join(
                 sql.Identifier(schema, table)
-                for table in ("capture_request", "incident_judgment", "incident", "scenario_deletion", "virtual_camera", "scenario",
+                for table in ("capture_request", "incident_frame", "incident_judgment", "incident", "scenario_deletion", "virtual_camera", "scenario",
                               "manual_judgment", *PHOTO_TABLES, *ROUTE_TABLES, *ROAD_TABLES,
                               "storage_object"))))
     return pg_database

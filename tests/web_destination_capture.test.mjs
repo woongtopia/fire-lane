@@ -108,6 +108,140 @@ test("담당 화면 새로고침은 같은 신고에서 진행 중인 회차만 
   }
 });
 
+test("회차마다 반경 안의 안내 경로와 현재 차단 도로만 요청하고, 경로가 없어도 계속 재확인한다",async t=>{
+  const line=(road,delta=0,kind=null)=>({type:"Feature",properties:{seg_uid:road,kind},
+    geometry:{type:"LineString",coordinates:[[destination.lon+delta,destination.lat],[destination.lon+delta+.0001,destination.lat]]}});
+  let selection=null;
+  const rig=fixture(t,{getCaptureRoads:()=>selection});
+  await rig.api.update(config());
+  assert.equal(rig.calls.length,0,"경로 대기 중 전체 방향을 요청하지 않는다");
+  selection={route:{ok:true,features:[line("B-part"),line("B"),line("far",.03),line("private",0,"apartment_candidate")],
+    splitParents:{"B-part":"B"}},blockedRoadIds:["A","B"]};
+  await rig.advance(CAPTURE_INTERVAL_MS);
+  assert.deepEqual(rig.latest().road_segment_ids,["B"],"방향 수를 처음 확인하는 경로를 먼저 촬영한다");
+  const first=rig.latest();
+  selection={route:null,blockedRoadIds:["A","C"]};
+  Object.assign(first,{version:2,status:"completed",items:[success({road_segment_id:"B"})]});
+  await rig.advance(CAPTURE_INTERVAL_MS);
+  assert.deepEqual(rig.latest().road_segment_ids,["A"],"경로가 없어도 오래 기다린 차단 도로부터 확인한다");
+  assert.deepEqual(first.road_segment_ids,["B"],"진행 중 회차의 요청 목록은 고정한다");
+  Object.assign(rig.latest(),{version:2,status:"completed",items:[success({road_segment_id:"A"})]});
+  selection={route:{ok:true,features:[line("A")]},blockedRoadIds:[]};
+  await rig.advance(CAPTURE_INTERVAL_MS);
+  assert.deepEqual(rig.latest().road_segment_ids,["A"]);
+});
+
+const guide=roads=>({ok:true,features:roads.map(seg_uid=>({type:"Feature",properties:{seg_uid},
+  geometry:{type:"LineString",coordinates:[[destination.lon,destination.lat],[destination.lon+.0001,destination.lat]]}}))});
+const captured=roads=>({status:"completed",version:2,items:roads.map((road_segment_id,i)=>
+  success({road_segment_id,direction_id:`direction-${i}`,client_run_id:uid(900+i)}))});
+
+test("안내 경로가 도로 ID 상한을 넘으면 미요청 경로 도로를 다음 회차에 확인한다",async t=>{
+  const roads=Array.from({length:202},(_,i)=>`road-${i}`);
+  const rig=fixture(t,{getCaptureRoads:()=>({route:guide(roads)})});
+  await rig.api.update(config());
+  const first=rig.latest().road_segment_ids;
+  assert.equal(first.length,200);
+  Object.assign(rig.latest(),captured([roads[0]]));
+  await rig.advance(CAPTURE_INTERVAL_MS);
+  const next=rig.latest().road_segment_ids;
+  assert.equal(next.length,200);assert.equal(new Set([...first,...next]).size,roads.length);
+});
+
+test("실제 방향 수로 마지막 묶음의 빈자리만 사용하고, 여러 방향이 함께 필요한 차단 도로는 한 회차 뒤 확인한다",async t=>{
+  let selection={route:guide(["current","large","small-a","small-b"])};
+  const rig=fixture(t,{getCaptureRoads:()=>selection});
+  await rig.api.update(config());
+  const observed=captured(["current","current","large","large","large","small-a","small-b"]);
+  // 분석에 실패했어도 촬영 방향 자체가 확인됐으면 다음 회차의 사진 수에 포함한다.
+  Object.assign(observed.items[4],{analysis_status:"failed",reason_code:"analysis_failed"});
+  Object.assign(rig.latest(),observed,{status:"partial"});
+  selection={route:guide(["current"]),blockedRoadIds:["large","small-a","small-b"]};
+  await rig.advance(CAPTURE_INTERVAL_MS);
+  assert.deepEqual(rig.latest().road_segment_ids,["current","small-a","small-b"]);
+  Object.assign(rig.latest(),captured(["current","current","small-a","small-b"]));
+  await rig.advance(CAPTURE_INTERVAL_MS);
+  assert.deepEqual(rig.latest().road_segment_ids,["current","large"]);
+});
+
+test("경로만으로 네 장을 채우면 한 회차 미루고 이후 밀린 차단 도로를 회차마다 최대 한 곳씩 확인한다",async t=>{
+  let selection={route:guide(["current","old-a","old-b"])};
+  const rig=fixture(t,{getCaptureRoads:()=>selection});
+  await rig.api.update(config());
+  const four=Array(4).fill("current");
+  Object.assign(rig.latest(),captured([...four,"old-a","old-b"]));
+  selection={route:guide(["current"]),blockedRoadIds:["old-a","old-b"]};
+  await rig.advance(CAPTURE_INTERVAL_MS);
+  assert.deepEqual(rig.latest().road_segment_ids,["current"]);
+  Object.assign(rig.latest(),captured(four));
+  await rig.advance(CAPTURE_INTERVAL_MS);
+  assert.deepEqual(rig.latest().road_segment_ids,["current","old-a"]);
+  Object.assign(rig.latest(),captured([...four,"old-a"]));
+  await rig.advance(CAPTURE_INTERVAL_MS);
+  assert.deepEqual(rig.latest().road_segment_ids,["current","old-b"]);
+});
+
+test("대응 방향이 없다는 보고를 받은 도로는 0장으로 세고 새 경로 도로는 실제 회차를 먼저 확인한다",async t=>{
+  let selection={route:guide(["empty","old","other"])};
+  const rig=fixture(t,{getCaptureRoads:()=>selection});
+  await rig.api.update(config());
+  Object.assign(rig.latest(),{status:"failed",version:2,items:[item({direction_id:null,road_segment_id:null,
+    analysis_status:"failed",reason_code:"no_requested_road",reason_message:"이 CCTV에 대응 방향이 없습니다."})]});
+  selection={route:guide(["empty"]),blockedRoadIds:["old","other","unknown"]};
+  await rig.advance(CAPTURE_INTERVAL_MS);
+  assert.deepEqual(rig.latest().road_segment_ids,["empty","unknown","old","other"]);
+  Object.assign(rig.latest(),captured(["unknown"]));
+  selection={route:guide(["new"]),blockedRoadIds:["old","other"]};
+  await rig.advance(CAPTURE_INTERVAL_MS);
+  assert.deepEqual(rig.latest().road_segment_ids,["new"]);
+});
+
+test("경로만 여섯 장이면 마지막 묶음 두 자리를 쓰고, 경로가 사라지면 네 방향을 넘는 차단 도로도 다시 찍는다",async t=>{
+  let selection={route:guide(["guide","large","small"])};
+  const rig=fixture(t,{getCaptureRoads:()=>selection});
+  await rig.api.update(config());
+  const six=Array(6).fill("guide"),five=Array(5).fill("large");
+  Object.assign(rig.latest(),captured([...six,...five,"small","small"]));
+  selection={route:guide(["guide"]),blockedRoadIds:["large","small"]};
+  await rig.advance(CAPTURE_INTERVAL_MS);
+  assert.deepEqual(rig.latest().road_segment_ids,["guide","small"]);
+  Object.assign(rig.latest(),captured([...six,"small","small"]));
+  selection={route:null,blockedRoadIds:["large"]};
+  await rig.advance(CAPTURE_INTERVAL_MS);
+  assert.deepEqual(rig.latest().road_segment_ids,["large"]);
+});
+
+test("새 도착지의 첫 요청은 같은 화면 갱신에서 다시 계산한 안내 경로를 읽는다",async t=>{
+  const line=road=>({ok:true,features:[{type:"Feature",properties:{seg_uid:road},
+    geometry:{type:"LineString",coordinates:[[destination.lon,destination.lat],[destination.lon+.0001,destination.lat]]}}]});
+  let route=line("previous");
+  const rig=fixture(t,{getCaptureRoads:()=>({route})});
+  const pending=rig.api.update(config());
+  route=line("current");
+  await pending;
+  assert.deepEqual(rig.latest().road_segment_ids,["current"]);
+});
+
+test("같은 신고의 기존 회차를 이어받으면 새 경로와 달라도 서버에 저장된 촬영 범위를 지킨다",async t=>{
+  const incidentId=uid(230);
+  const resource={capture_request_id:"request-open",context_id:incidentId,incident_id:incidentId,status:"running",version:3,
+    executor_tab_id:DEFAULT_EXECUTOR_TAB_ID,scenario_id:"scenario-a",vehicle_profile_id:"vehicle-a",config_id:"config-a",
+    destination,camera_ids:["CCTV-a"],road_segment_ids:["old"],radius_m:150,items:[item({road_segment_id:"old"})],
+    created_at:"2026-11-06T01:00:00Z",updated_at:"2026-11-06T01:00:00Z"};
+  const rig=fixture(t,{getCaptureRoads:()=>({blockedRoadIds:["new"]}),handler:(path,settings)=>{
+    if(settings.method==="POST"){
+      assert.deepEqual(settings.body.road_segment_ids,["new"]);
+      throw Object.assign(new Error("진행 중"),{status:409,fields:{capture_request_id:"request-open"}});
+    }
+    return structuredClone(resource);
+  }});
+  await rig.api.update(config({incidentId}));
+  assert.equal(rig.rounds.length,1);assert.deepEqual(rig.rounds[0].value.road_segment_ids,["old"]);
+  resource.items[0].road_segment_id="other";
+  await rig.advance(2000);
+  assert.equal(rig.api.getState().status,"error");assert.equal(rig.rounds.length,1);
+});
+
 test("실제 저장소 CCTV·도로에서 생성한 방향 ID를 바꾸지 않고 촬영 완료 응답에 전달한다",async t=>{
   const site=JSON.parse(readFileSync(new URL("../scene3d/gis/generated/site.json",import.meta.url),"utf8"));
   const source=JSON.parse(readFileSync(new URL("../scene3d/cctv/generated/cameras.json",import.meta.url),"utf8"))

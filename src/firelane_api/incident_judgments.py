@@ -11,10 +11,16 @@ from uuid import uuid4
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from firelane_api import incident_frames
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
-from firelane_api.incident_frame_evidence import confirm_persistent_change, verified_capture_result
-from firelane_api.photo_repository import get_photo, published_photo_analysis
+from firelane_api.incident_frame_evidence import (
+    _comparison,
+    _reported_photo,
+    confirm_persistent_change,
+    verified_capture_result,
+)
+from firelane_api.photo_repository import get_photo, get_photo_revision, published_photo_analysis
 from firelane_api.scenario_repository import lock_for_scenario_write
 
 # 이전 신고 기록에 없는 재검토 근거는 명시적으로 null로 돌려준다.
@@ -52,9 +58,16 @@ def get(tx: ScopedTransaction, incident_id: str) -> dict:
         FROM (SELECT DISTINCT ON (road_segment_id, vehicle_profile_id) road_segment_id, vehicle_profile_id, document
         FROM {} WHERE incident_id=%s ORDER BY road_segment_id, vehicle_profile_id, version DESC) AS current_rows), '[]'::jsonb),
         (SELECT jsonb_build_object('capture_request_id',id,'context_id',context_id,'version',version)
-        FROM {} WHERE incident_id=%s ORDER BY created_at DESC,id DESC LIMIT 1)""").format(
-        tx.table("incident_judgment"), tx.table("capture_request")), (incident_id, incident_id)).fetchone()
-    return {**definition, "judgments": [_EMPTY_REVIEW | judgment for judgment in row[0]], "latest_capture": row[1]}
+        FROM {} WHERE incident_id=%s ORDER BY created_at DESC,id DESC LIMIT 1),
+        (SELECT COALESCE(jsonb_agg(jsonb_build_array(camera_id,direction_id,road_segment_id,
+            ai_color,confirmed_color,photo_id,photo_version,result_id,free_width_m)
+            ORDER BY camera_id,direction_id,road_segment_id),'[]')
+         FROM (SELECT DISTINCT ON (camera_id,direction_id,road_segment_id) * FROM {} WHERE incident_id=%s
+               ORDER BY camera_id,direction_id,road_segment_id,frame_at DESC,photo_id DESC) latest)""").format(
+        tx.table("incident_judgment"), tx.table("capture_request"), tx.table("incident_frame")),
+        (incident_id, incident_id, incident_id)).fetchone()
+    return {**definition, "judgments": [_EMPTY_REVIEW | judgment for judgment in row[0]], "latest_capture": row[1],
+            **incident_frames.snapshot(row[2])}
 
 
 def create(tx: ScopedTransaction, incident_id: str, values: dict) -> dict:
@@ -95,6 +108,14 @@ def _anchor(tx, request, incident, values, photo, state):
     if tx.context.dataset_id == "real":
         if values["capture_request_id"] is not None or photo["source_kind"] not in ("field_photo", "saved_video_frame"):
             raise ApiError("invalid_input", "현장 신고의 CCTV 사진을 확인하세요.")
+        if values["direction_id"] is not None:
+            latest = tx.execute(sql.SQL("""SELECT photo_id,photo_version,result_id,ai_color FROM {}
+                WHERE incident_id=%s AND camera_id=%s AND direction_id=%s AND road_segment_id=%s
+                ORDER BY frame_at DESC,photo_id DESC LIMIT 1""").format(tx.table("incident_frame")),
+                (incident["incident_id"], photo["camera_id"], values["direction_id"], photo["road_segment_id"])).fetchone()
+            if not latest or latest[:3] != (photo["id"], photo["version"], values["based_on_analysis_result_id"]):
+                raise _conflict()
+            return None, latest[3]
         if state[1] != values["based_on_analysis_result_id"]:
             raise _conflict()
         if values["based_on_analysis_result_id"] is not None:
@@ -228,13 +249,55 @@ def recheck(tx, request, incident_id, judgment_id, values):
     return result
 
 
+def recheck_real_frames(tx, incident_id, photo, direction, vehicle, compare):
+    """현장 판단 사진과 같은 방향의 다음 두 장이 변화·무변화이면 재확인을 요청한다."""
+    row = _latest(tx, incident_id, photo["road_segment_id"], vehicle)
+    if not row or row["status"] != "active":
+        return
+    scope = (incident_id, photo["camera_id"], direction, photo["road_segment_id"])
+    frames = tx.table("incident_frame")
+    anchor = tx.execute(sql.SQL("""SELECT frame_at FROM {} WHERE incident_id=%s AND camera_id=%s
+        AND direction_id=%s AND road_segment_id=%s AND photo_id=%s AND photo_version=%s""").format(frames),
+        (*scope, row["photo_id"], row["photo_version"])).fetchone()
+    if not anchor:
+        return
+    pair = tx.execute(sql.SQL("""SELECT photo_id,photo_version,comparison,ai_color,result_id,free_width_m,frame_at
+        FROM {} WHERE incident_id=%s AND camera_id=%s AND direction_id=%s AND road_segment_id=%s
+        AND frame_at>%s ORDER BY frame_at DESC,photo_id DESC LIMIT 2""").format(frames),
+        (*scope, anchor[0])).fetchall()
+    if len(pair) != 2:
+        return
+    latest, candidate = pair
+    if (latest[2] != "unchanged" or latest[3] not in ("yellow", "red")
+            or not candidate[3] or candidate[6] >= latest[6]):
+        return
+    original = get_photo_revision(tx, row["photo_id"], row["photo_version"])
+    first = get_photo_revision(tx, candidate[0], candidate[1])
+    if first["received_at"] < datetime.fromisoformat(row["created_at"]) or compare(original, first) != "changed":
+        return
+    _event(tx, incident_id, {**row, "status": "needs_review", "version": row["version"] + 1,
+           "direction_id": direction, "review_reason": "persistent_frame_change",
+           "review_photo_id": latest[0], "review_photo_version": latest[1], "review_analysis_result_id": latest[4],
+           "review_ai_color": latest[3], "review_free_width_m": latest[5], "updated_at": datetime.now(UTC).isoformat()})
+
+
 def recheck_completed_round(tx, request, round_row):
     """3D가 회차 완료를 게시하는 트랜잭션에서 호출한다. 관제 화면을 닫아도 상태가 남는다."""
     incident_id = round_row.get("incident_id")
-    if not incident_id or round_row["status"] not in ("completed", "partial"):
+    if not incident_id or round_row["status"] not in ("completed", "partial", "failed"):
         return
     current = round_row.get("id") or round_row["capture_request_id"]
     _lock(tx, incident_id)
+    for frame in round_row["items"]:
+        if not frame.get("photo_id") or not frame.get("direction_id") or not frame.get("road_segment_id"):
+            continue
+        photo = _reported_photo(tx, frame, round_row)
+        if photo and photo["version"] == 1:
+            result = verified_capture_result(tx, request, frame, round_row, photo)
+            incident_frames.record(tx, incident_id, frame["direction_id"], photo, result,
+                                   lambda previous, current: _comparison(request, previous, current))
+    if round_row["status"] == "failed":
+        return
     previous = tx.execute(sql.SQL("""SELECT prev.id FROM {} cur JOIN {} prev
         ON prev.incident_id=cur.incident_id AND prev.context_id=cur.context_id
         AND (prev.created_at,prev.id)<(cur.created_at,cur.id)

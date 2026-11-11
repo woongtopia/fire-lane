@@ -4,7 +4,7 @@ import {createDestinationCapture,DEFAULT_EXECUTOR_TAB_ID,validateObservedRound} 
 import {createCaptureResults} from "./capture-results.js";
 import {createCaptureExample} from "./capture-example.js";
 
-export function createCapturePanel({host,photos,roadWidths,access,getCctvs,distance,getVehicleProfileId,onJudgmentRound,onJudgmentContext,
+export function createCapturePanel({host,photos,roadWidths,access,getCctvs,getCaptureRoads,distance,getVehicleProfileId,onJudgmentRound,onJudgmentContext,
   setDestination,onConnection,onScenarioChange,onScenarioRefresh,getIncidentId,isIncidentObserver=()=>false,hasPendingIncidentLink=()=>false,
   fetchImpl=(...args)=>fetch(...args),request=apiFetch,session=readSession,
   loadExample=async()=>{const response=await fetchImpl("./data/capture-request-example.json");
@@ -219,7 +219,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,dista
         : catalog.analysis_configs.some(value=>value.id===ANALYSIS_DEFAULTS.configId) ? ANALYSIS_DEFAULTS.configId : config.options[0]?.value || "";
       results=createCaptureResults({photos,roadWidths,request:read,catalog,onItems:showEntries,
         onJudgmentRound:isExample ? undefined : onJudgmentRound});
-      controller=createDestinationCapture({request:read,getCctvs,distance,
+      controller=createDestinationCapture({request:read,getCctvs,distance,getCaptureRoads:isExample ? undefined : getCaptureRoads,
         onContext:context=>{if(revision===epoch){
           if(!isExample)onJudgmentContext?.(context ?? null);
           access.cancelAnalyses?.();if(context)roadWidths.pauseShared?.({clearPending:true});

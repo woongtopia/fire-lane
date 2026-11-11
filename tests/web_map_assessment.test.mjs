@@ -73,7 +73,7 @@ function mapStub(){
   return {map,sources,layers,camera,get writes(){return writes;}};
 }
 
-async function setup(t,{width=4,photoStore=null,wideWidth=2500,detour=false}={}){
+async function setup(t,{width=4,photoStore=null,wideWidth=2500,detour=false,getConfirmedRoadColors}={}){
   const dom=new JSDOM('<!doctype html><body><div id="veh"></div><div id="legend"></div><div id="tip"></div></body>',
     {url:"http://127.0.0.1:8000/index.html"});
   const savedGlobals=new Map(["document","window","fetch","innerWidth"].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
@@ -108,7 +108,7 @@ async function setup(t,{width=4,photoStore=null,wideWidth=2500,detour=false}={})
       {c:point(detour ? 100 : 90),roadC:point(detour ? 100 : 90)},assessment.options());
     showRoute(routes.safe);};
   bindTooltip();
-  assessment=createMapAssessment({photoStore:photos,manualReview:review,onRouteChange});
+  assessment=createMapAssessment({photoStore:photos,manualReview:review,getConfirmedRoadColors,onRouteChange});
   assessment.refresh();
   review.getState(photo,{status:"ready",roadId:"road"});await flush();
   t.after(()=>{
@@ -307,6 +307,58 @@ test("이전 불가 판단을 다시 묻는 동안 현재 AI가 노랑인 도로
   assert.equal(held.reviewStatus,"awaiting");
   assert.deepEqual(held.safe.features.map(f=>f.properties.seg_uid),["detour"]);
   assert.equal(ui.current().demo_effective_verdict,"needs_cv");
+});
+
+test("출동 경로와 도로색은 확정 판정만 반영하고 막힌 다른 길을 유지하며 해제된 원래 길로 돌아간다",async t=>{
+  const confirmed=new Map();
+  const ui=await setup(t,{width:1.9,detour:true,getConfirmedRoadColors:()=>confirmed});
+  const ids=()=>ui.routes.safe.features.map(f=>f.properties.seg_uid);
+  // 같은 도로의 현재 사진은 빨강이지만, 신고에 확정 근거가 없을 때는 도면으로 안내한다.
+  assert.equal(ui.current().demo_width_source,"gis");
+  assert.deepEqual(ids(),["road"]);
+  confirmed.set("road","green");ui.assessment.refresh();
+  assert.equal(ui.current().demo_verdict,"blocked");
+  assert.equal(ui.current().demo_effective_verdict,"clear");
+  assert.deepEqual(ids(),["road"]);
+  confirmed.set("road","red");ui.assessment.refresh();
+  assert.deepEqual(ids(),["detour"]);
+  confirmed.set("detour","red");ui.assessment.refresh();
+  assert.equal(ui.routes.safe.ok,false);
+  confirmed.set("road","yellow");ui.assessment.refresh();
+  assert.deepEqual(ids(),["road"]);
+  assert.equal(ui.current().demo_effective_verdict,"needs_cv");
+  assert.equal(ui.current().demo_effective_weight,2);
+  assert.equal(ui.sources.get("seg").data.features[1].properties.demo_effective_verdict,"blocked");
+  confirmed.set("road","red");ui.assessment.refresh();
+  assert.equal(ui.save("passable").ok,true);await flush();
+  assert.equal(ui.current().demo_manual_decision,"passable");
+  assert.deepEqual(ids(),["road"]);
+});
+
+test("공유 실패·측정값 불일치는 확정 대기 중에도 도면색으로 덮지 않는다",async t=>{
+  const confirmed=new Map(),profile={id:ANALYSIS_DEFAULTS.vehicleProfileId,name:"합성 차량",input_width_m:2.5};
+  const status={road_segment_id:"road",vehicle_profile_id:profile.id,observation_state:"current",
+    analysis_result_id:"result-a",ai_color:"red",raw_free_width_m:2.3,free_width_m:2};
+  const road={road_status:status},store={get:()=>({connection:"online",source:"shared",dataset:"real",statusVehicle:profile,road}),
+    subscribe:()=>()=>{}};
+  const ui=await setup(t,{photoStore:store,getConfirmedRoadColors:()=>confirmed});
+  assert.equal(ui.current().demo_effective_verdict,"clear");
+  confirmed.set("road","unknown");ui.assessment.refresh();
+  assert.equal(ui.current().demo_effective_verdict,"unknown");
+  assert.equal(ui.current().demo_effective_weight,5);
+  assert.equal(ui.current().demo_ai_complete,false);
+  assert.match(ui.current().demo_reason,/분석 실패/);
+  assert.equal(ui.routes.safe.ok,true);
+  confirmed.clear();
+  road.analysis_state="failed";ui.assessment.refresh();
+  assert.equal(ui.current().demo_effective_verdict,"unknown");
+  assert.equal(ui.routes.safe.ok,false);
+  delete road.analysis_state;status.free_width_m=null;ui.assessment.refresh();
+  assert.equal(ui.current().demo_effective_verdict,"unknown");
+  assert.equal(ui.routes.safe.ok,false);
+  confirmed.set("road","green");ui.assessment.refresh();
+  assert.equal(ui.current().demo_effective_verdict,"clear");
+  assert.equal(ui.routes.safe.ok,true);
 });
 
 test("열린 도로 설명은 AI·차종 최신값으로 갱신하고 지도 제거 후에는 구독과 재계산을 멈춘다",async t=>{

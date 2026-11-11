@@ -36,6 +36,7 @@ JUDGMENT = "fa99c51b9ed0"
 VIRTUAL = "d2e3f4a5b6c7"
 INCIDENT_SCENARIO_MERGE = "8f31c74b6ea2"
 CAPTURE_ROADS = "e7c41a9d3b52"
+INCIDENT_FRAMES = "62d54a7c83bf"
 PREVIEW = {"schema": "firelane.segmentation-preview.v1", "synthetic": "saved-preview"}
 BRANCH_TABLES = {ANALYSIS: "analysis_job_vehicle", SCENARIO: "scenario"}
 SNAPSHOT_TABLES = {
@@ -54,7 +55,7 @@ def test_migration_history_has_one_head_without_rewriting_published_branches():
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         history = scripts()
-        assert history.get_heads() == [CAPTURE_ROADS]
+        assert history.get_heads() == [INCIDENT_FRAMES]
         revisions = list(history.walk_revisions())
     assert len({item.revision for item in revisions}) == len(revisions)
     assert set(history.get_revision(MERGE).down_revision) == {ANALYSIS, SCENARIO}
@@ -70,6 +71,7 @@ def test_migration_history_has_one_head_without_rewriting_published_branches():
     assert history.get_revision(VIRTUAL).down_revision == JUDGMENT
     assert set(history.get_revision(INCIDENT_SCENARIO_MERGE).down_revision) == {INCIDENT, VIRTUAL}
     assert history.get_revision(CAPTURE_ROADS).down_revision == INCIDENT_SCENARIO_MERGE
+    assert history.get_revision(INCIDENT_FRAMES).down_revision == CAPTURE_ROADS
 
 
 @pytest.mark.parametrize("current", [ANALYSIS, SCENARIO, MERGE])
@@ -88,9 +90,8 @@ def test_upgrade_plan_reaches_capture_after_segmentation_and_merge(current):
     ((INCIDENT_SCENARIO_MERGE,), [CAPTURE_ROADS]),
 ])
 def test_merge_applies_only_missing_branch(current, remaining):
-    # 병합 뒤 head는 촬영 도로 목록(e7c41a9d3b52)이며, 빠진 갈래만 적용한 뒤 그 열을 더한다.
     planned = scripts()._upgrade_revs("head", current)
-    assert [step.revision.revision for step in planned] == remaining
+    assert [step.revision.revision for step in planned] == [*remaining, INCIDENT_FRAMES]
 
 
 @pytest.fixture
@@ -200,7 +201,8 @@ def snapshot(engine, branches):
     with engine.connect() as connection:
         return {
             (schema, table): connection.exec_driver_sql(
-                f"SELECT to_jsonb(t) - 'segmentation_preview' - 'measurement_evidence' - 'obstacle_mask' FROM {schema}.{table} AS t"
+                f"SELECT to_jsonb(t) - 'segmentation_preview' - 'measurement_evidence' - 'obstacle_mask' "
+                f"- 'incident_id' - 'direction_id' FROM {schema}.{table} AS t"
             ).all()
             for schema in ("real", "simulation") for branch in branches for table in SNAPSHOT_TABLES[branch]
         }
@@ -209,7 +211,7 @@ def snapshot(engine, branches):
 def assert_permissions_and_constraints(engine):
     with engine.connect() as connection:
         for schema in ("real", "simulation"):
-            for table in (*BRANCH_TABLES.values(), "incident", "incident_judgment"):
+            for table in (*BRANCH_TABLES.values(), "incident", "incident_judgment", "incident_frame"):
                 # 시나리오와 분석 이력은 simulation에서만 연쇄 삭제할 수 있다.
                 # 신고와 관제 판단 이력에는 삭제를 허용하지 않는다.
                 can_delete = schema == "simulation" and table in BRANCH_TABLES.values()
@@ -249,7 +251,7 @@ def test_upgrade_to_one_head_preserves_both_branches_and_runtime_permissions(mig
     with engine.connect() as connection:
         assert connection.exec_driver_sql(
             "SELECT version_num FROM firelane_meta.alembic_version"
-        ).scalars().all() == [CAPTURE_ROADS]
+        ).scalars().all() == [INCIDENT_FRAMES]
         for schema in ("real", "simulation"):
             assert sa.inspect(connection).has_table("capture_request", schema=schema)
             assert "road_segment_ids" in {column["name"] for column in
@@ -264,6 +266,9 @@ def test_upgrade_to_one_head_preserves_both_branches_and_runtime_permissions(mig
             assert configs["cfg-segformer-b2-corridor-v1"] == "segformer-b2-corridor-v1"
             assert configs["cfg-segformer-b2-dacup-corridor-v1"] == "segformer-b2-dacup-woinpaint-corridor-v1"
             if ANALYSIS in branches:
+                assert tuple(connection.exec_driver_sql(
+                    f"SELECT incident_id,direction_id FROM {schema}.analysis_job WHERE id='job'"
+                ).one()) == (None, None)
                 expected = PREVIEW if SEGMENTATION in initial else None
                 assert connection.exec_driver_sql(
                     f"SELECT segmentation_preview FROM {schema}.analysis_result WHERE id = 'result'"
@@ -300,7 +305,7 @@ def test_merge_preserves_preexisting_judgment_and_camera_rows(migration_database
     with engine.connect() as connection:
         assert connection.exec_driver_sql(
             "SELECT version_num FROM firelane_meta.alembic_version"
-        ).scalars().all() == [CAPTURE_ROADS]
+        ).scalars().all() == [INCIDENT_FRAMES]
         for schema in ("real", "simulation"):
             judgments = connection.exec_driver_sql(
                 f"SELECT document->>'decision' FROM {schema}.incident_judgment WHERE incident_id='incident'"

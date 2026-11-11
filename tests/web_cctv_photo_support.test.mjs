@@ -194,6 +194,33 @@ test("경로와 별도로 사진의 불가·주의 근거만 마커에 표시하
   assert.equal(marker(),false,"다른 출동 범위에는 이전 CCTV를 표시하지 않는다");
 });
 
+test("확정 전에는 위험을 본 CCTV만 고정 빨강, 관제자의 재확인 때만 깜빡인다",async t=>{
+  const site=gallery[0].group;
+  const observation={camera_id:site.siteId,direction_id:"west",road_segment_id:"road-a",
+    photo_id:"photo-a",photo_version:1,ai_color:"red"};
+  const evidence={vehicle_profile_id:"team",confirmed_roads:[{road_segment_id:"road-a",color:"green"}],
+    direction_observations:[observation],judgments:[]};
+  const ui=setup(t,{supportOptions:{review:{getRoadState:()=>({originalVerdict:"blocked",originalSource:"shared"})},
+    getIncidentEvidence:()=>evidence}});
+  await ui.photos.ready;
+  setDispatchScope(site.coordinates);t.after(()=>setDispatchScope(null));
+  function symbols(){
+    ui.photos.syncReviewSigns();
+    return [ui.sign.layout["icon-image"]].flat(Infinity);
+  }
+  assert.ok(symbols().includes("sign-cctv-needs-review-still"),"도로가 가능으로 유지돼도 사진 경고를 표시");
+  observation.ai_color="green";
+  assert.deepEqual(symbols(),["sign-cctv"],"도로 공용 게시색을 아이콘에 쓰지 않음");
+  observation.ai_color="yellow";
+  evidence.judgments=[{road_segment_id:"road-a",vehicle_profile_id:"team",camera_id:site.siteId,
+    status:"active",decision:"passable"}];
+  assert.deepEqual(symbols(),["sign-cctv"]);
+  evidence.judgments[0].status="needs_review";
+  assert.ok(symbols().includes("sign-cctv-needs-review"));
+  evidence.judgments=[];observation.camera_id="outside";
+  assert.deepEqual(symbols(),["sign-cctv"],"같은 도로여도 다른 CCTV의 관측을 보이지 않음");
+});
+
 test("새 경로에 현재 사진이 없는 CCTV도 같은 신고의 검증된 촬영 근거가 있으면 지도에 남는다",async t=>{
   const site=manifest.groups[1],road=roadByPhoto.get(site.photos[1].url);
   const review={getRoadState:id=>id===road ? {originalSource:"shared",originalVerdict:"blocked"} : null};
@@ -1877,6 +1904,23 @@ const sharedDeferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{r
 const sharedPhoto=(siteId=manifest.groups[0].siteId,extra={})=>({photoId:"shared-a",version:1,siteId,shared:true,
   url:"/api/v1/photos/shared-a/content",roadId:segments[0].properties.seg_uid,label:"공유 사진",capturedAt:"2026-10-23",
   maskingStatus:"masked",privacyReviewRef:"가림 확인",...extra});
+
+test("다음 촬영 대기 중 빨간 CCTV를 열면 신고의 최신 사진 버전만 표시한다",async t=>{
+  const site=manifest.groups[0],roadId=roadByPhoto.get(site.photos[0].url);
+  const photo=sharedPhoto(site.siteId,{roadId,dataset:"simulation",scenarioId:"scene",sourceKind:"simulation",version:2});
+  const ref={camera_id:site.siteId,direction_id:"north",road_segment_id:roadId,photo_id:photo.photoId,
+    photo_version:2,ai_color:"red"};
+  const snapshot={incident_id:"dispatch",dataset:"simulation",scenario_id:"scene",judgments:[],direction_observations:[ref]};
+  const api=sharedStub({list:async()=>[{...photo,version:1,label:"옛 사진"},photo]});
+  const ui=setup(t,{supportOptions:{review:{},getIncidentEvidence:()=>snapshot,sharedApi:api.api}});
+  await ui.photos.ready;
+  setDispatchScope(site.coordinates);t.after(()=>setDispatchScope(null));
+  ui.photos.setCaptureScope({contextId:"dispatch",requestId:"next"});
+  ui.fire("m-cctv-sign",{cctv_site_id:site.siteId});
+  await sharedTick();
+  assert.equal(api.calls.source.at(-1)?.version,2);
+  assert.equal(ui.photos.getCatalog().groups.flatMap(group=>group.photos).length,0);
+});
 function sharedStub(overrides={}){
   const calls={list:[],save:[],source:[],released:[],reset:0,destroy:0},listeners=new Set();
   const api={storage:()=>document.defaultView.sessionStorage,session:()=>readSession(document.defaultView.sessionStorage),

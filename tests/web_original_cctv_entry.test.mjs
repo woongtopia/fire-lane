@@ -14,7 +14,7 @@ import {CAPTURE_INTERVAL_MS} from "../web/js/ui/destination-capture.js";
 import {createCaptureExample} from "../web/js/ui/capture-example.js";
 import {createIncidentFrameReview} from "../web/js/road-assessment/incident-frame-review.js";
 import {createSharedManualJudgments} from "../web/js/shared-manual-judgments.js";
-import {createSharedIncident} from "../web/js/shared-incident.js";
+import {blockedIncidentRoads,createSharedIncident,incidentRoadColors} from "../web/js/shared-incident.js";
 import {createSharedIncidentPanel} from "../web/js/ui/shared-incident-panel.js";
 import {createSharedReviewQuestion} from "../web/js/ui/shared-review-question.js";
 import {createPhotoReview} from "../web/js/demo/photo-review.js";
@@ -42,13 +42,19 @@ function captureHarness(){
 
 // main.js의 import를 대신하되 창 소유권·출동 상태 전달은 호출 기록으로 검사한다.
 const reviewStub=()=>({destroy(){},setIncident(){},setConnection(){},approvedRouteRoad(){return null;}});
+// 경로 계산 대역도 목적지 주변에 안내할 실제 선분과 도로 ID를 전달한다.
+function fixtureRoute({directions,destination:{lon,lat}}){
+  const roads=[...new Set(directions.map(direction=>direction.road_segment_id))];
+  return {ok:true,features:roads.map((seg_uid,i)=>({type:"Feature",properties:{seg_uid},
+    geometry:{type:"LineString",coordinates:[[lon+(i-1)*0.0001,lat],[lon+i*0.0001,lat]]}}))};
+}
 function mainUiHarness(){
   const calls={created:0,destroyed:0,modes:[],situations:[],scopes:[]};
   let dispatch;
   const photoWindow={destroy(){calls.destroyed++;}};
   return {calls,photoWindow,clickDispatch(){assert.equal(typeof dispatch,"function");dispatch();},
     globals:{
-      createIncidentFrameReview,createSharedManualJudgments,createSharedIncident,createSharedIncidentPanel,createSharedReviewQuestion,
+      createIncidentFrameReview,createSharedManualJudgments,createSharedIncident,blockedIncidentRoads,incidentRoadColors,createSharedIncidentPanel,createSharedReviewQuestion,
       createVirtualCameras(options){
         const cameras=createVirtualCameras(options);
         // 이 VM의 지도 대역은 출동·종료 사건만 구현한다. symbol 동작은 web_virtual_cameras에서 확인한다.
@@ -543,7 +549,7 @@ test("종료한 실제 촬영 패널은 페이지 복원 때 마지막 근거를
     roadWidths:store,stopRoadWidthsOnPageHide(){},
     cctvPhotoAccess:{connection:async()=>({mode:"shared",dataset:"simulation",serverSession:true}),cancelAnalyses(){}},
     createPhotoReview:reviewStub,createCctvPhotoSupport:()=>photos,
-    startMap:async options=>options.initOD(),initOD:options=>{endpoints=options.onEndpointsChange;return {};},
+    startMap:async options=>options.initOD(),initOD:options=>{endpoints=options.onEndpointsChange;return {getRoute:()=>fixtureRoute(data)};},
     initPanelResize(){},initPanelCollapse(){},
     createCapturePanel:options=>(panel=createCapturePanel({...options,request})),
   });
@@ -721,7 +727,7 @@ test("진행 중 simulation 촬영에서 real로 전환하면 같은 장소의 �
     document:dom.window.document,window:dom.window,roadWidths:store,stopRoadWidthsOnPageHide(){},cctvPhotoAccess:access,
     maplibregl:{LngLat:class {distanceTo(){return 1;}}},
     createPhotoReview:reviewStub,createCctvPhotoSupport:()=>photos,
-    startMap:async options=>options.initOD(),initOD:options=>{endpoints=options.onEndpointsChange;return {};},
+    startMap:async options=>options.initOD(),initOD:options=>{endpoints=options.onEndpointsChange;return {getRoute:()=>fixtureRoute(fixture)};},
     initPanelResize(){},initPanelCollapse(){},
     createCapturePanel:options=>(panel=createCapturePanel({...options,request,session:()=>readSession(storage)})),
     mountPublicDataset:(host,options)=>mountPublicDataset(host,{...options,storage}),
@@ -790,7 +796,7 @@ for(const stopAt of ["before","during","after"])test(`공개 데이터셋 전환
     document:dom.window.document,window:dom.window,roadWidths:store,stopRoadWidthsOnPageHide(){},cctvPhotoAccess:access,
     maplibregl:{LngLat:class {distanceTo(){return 1;}}},
     createPhotoReview:reviewStub,createCctvPhotoSupport:()=>photos,
-    startMap:async options=>options.initOD(),initOD:options=>{endpoints=options.onEndpointsChange;return {};},
+    startMap:async options=>options.initOD(),initOD:options=>{endpoints=options.onEndpointsChange;return {getRoute:()=>fixtureRoute(fixture)};},
     initPanelResize(){},initPanelCollapse(){},
     createCapturePanel:options=>(panel=createCapturePanel({...options,request,session:()=>readSession(storage)})),
     mountPublicDataset:(host,options)=>mountPublicDataset(host,{...options,storage}),

@@ -689,4 +689,9 @@ test("CCTV 목록 아이콘은 통행 판단색 그림을 쓰고 판정이 없�
   assert.deepEqual(["a","b","c"].map(icon),["icon:clear:false","icon:blocked:true","icon:none:false"]);
   assert.deepEqual(["a","b","c"].map(id=>button(id).dataset.verdict),["clear","blocked",undefined],"선택 갱신 때 같은 판단색을 다시 쓰도록 버튼에 남긴다");
   assert.deepEqual(asked,[[false,"clear"],[true,"blocked"],[false,null]]);
+  evidence.sites[0].iconVerdict="blocked";evidence.sites[0].recheck=true;
+  const updated=fragment(routePhotosHTML(evidence,{getIconUrl,selectedSiteId:"a"}));
+  const checked=updated.querySelector('[data-act="route-photo:a"]');
+  assert.equal(checked.querySelector(".route-photo-verdict").textContent,"통행 가능");
+  assert.equal(checked.querySelector(".cctv-icon-recheck").getAttribute("src"),"icon:blocked:true");
 });

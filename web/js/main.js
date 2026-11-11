@@ -12,7 +12,7 @@ import { createPhotoReview } from "./demo/photo-review.js";
 import { createSharedManualJudgments } from "./shared-manual-judgments.js";
 import { createIncidentFrameReview } from "./road-assessment/incident-frame-review.js";
 import { setServerVehicleProfiles,setVehicle,onVehicleChange,registeredVehicleId } from "./ui/vehicle.js";
-import { createSharedIncident } from "./shared-incident.js";
+import { blockedIncidentRoads,createSharedIncident,incidentRoadColors } from "./shared-incident.js";
 import { createSharedIncidentPanel } from "./ui/shared-incident-panel.js";
 import { createSharedReviewQuestion } from "./ui/shared-review-question.js";
 import { apartmentPlaces } from "./apartment-candidates.js";
@@ -80,6 +80,14 @@ const manualReview = createPhotoReview({frames:judgmentFrames,sharedApi:sharedJu
    simulation(촬영 반복)과 real(게시 사진·도로 상태 조회) 모두 이 한 상태를 따른다. 장소가 바뀌면 새 신고로 보고 다시 active 가 된다. */
 const situation={state:"idle",key:null};
 let endpoints={from:null,to:null},sharedSettings=null,incidentPanel=null;
+let boundIncidentId=null;
+function getIncidentEvidence(){
+  const {snapshot,binding}=sharedIncident.state();
+  if(!snapshot?.confirmed_roads || snapshot.incident_id!==boundIncidentId || binding?.id!==boundIncidentId
+    || sharedSettings?.mode!=="shared" || sharedSettings.dataset!==snapshot.dataset
+    || registeredVehicleId(S.vehicle)!==snapshot.vehicle_profile_id)return null;
+  return snapshot;
+}
 let localIncidentKey=null;
 function syncIncident(user=false){
   const job=incidentPanel?.sync({user});
@@ -110,6 +118,7 @@ function refreshVirtualScene(){
 // CCTV 사진창은 지도를 가리지 않도록 별도 브라우저 창에 띄운다(2026-10-30 사용자 요청). 팝업을 막으면 본 화면 안에 띄운다.
 const photoWindow = createPhotoWindow();
 const photos = createCctvPhotoSupport({analysis:true,autoFocus:false,focusMode:"location",review:manualReview,getCctvIconUrl,photoWindow,
+  getIncidentEvidence,
   sharedApi:sharedPhotoApi,onAnalysisChange:event=>{roadWidths.noteAnalysis?.(event);
     // once 조회는 일시정지를 지나치므로 종료 상태에서는 부르지 않는다.
     if(!situationEnded())void roadWidths.refreshShared({once:true});},
@@ -215,6 +224,10 @@ await startMap({
       return;
     }
     assessment = createMapAssessment({photoStore:roadWidths,manualReview,
+      getConfirmedRoadColors:()=>{
+        const snapshot=getIncidentEvidence();
+        return snapshot ? incidentRoadColors(snapshot) : null;
+      },
       onRouteChange:() => {routing?.refresh({frame:false});void capture?.refreshVehicle();}});
     assessment.refresh();
   },
@@ -261,7 +274,7 @@ if(incidentHost && !jisanComparison)incidentPanel=createSharedIncidentPanel({
     routing.restoreEndpoints(from,to);
     endpoints={from,to};
   },
-  onBound:id=>{manualReview.setIncident(id);question.close();void capture?.refreshVehicle();},
+  onBound:id=>{boundIncidentId=id;manualReview.setIncident(id);question.close();void capture?.refreshVehicle();},
   onSnapshot:snapshot=>{void capture?.observeSharedIncident?.(snapshot);},
   onReview:row=>void question.open(row)
 });
@@ -300,6 +313,10 @@ function mountPhotoConnection(settings){
   }});
 }
 capture=createCapturePanel({host:document.getElementById("od"),photos,roadWidths,access:sharedPhotoApi,
+  getCaptureRoads:()=>{
+    const snapshot=getIncidentEvidence();
+    return {route:routing?.getRoute() ?? null,blockedRoadIds:snapshot ? blockedIncidentRoads(snapshot) : []};
+  },
   getIncidentId:()=>sharedSettings?.mode==="shared" && registeredVehicleId(S.vehicle) && !capture?.usesExample()
     ? incidentPanel?.boundId() ?? null : undefined,
   isIncidentObserver:()=>sharedIncident.state().observer,

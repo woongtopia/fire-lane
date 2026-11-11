@@ -188,7 +188,7 @@ def update_capture_request(request: Request, capture_request_id: str,
 
     def save(tx: ScopedTransaction) -> StoredResponse:
         result = capture_requests.update(tx, capture_request_id, change)
-        if result.get("incident_id") and result["status"] in {"completed", "partial"}:
+        if result.get("incident_id") and result["status"] in {"completed", "partial", "failed"}:
             from firelane_api.incident_judgments import recheck_completed_round
 
             recheck_completed_round(tx, request, result)

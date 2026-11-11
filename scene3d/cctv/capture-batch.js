@@ -33,7 +33,7 @@ function fixedRequest(request) {
   const requestedRoads = readRequestedRoadIds(request);
   canonical(request);
   return freeze(clone({ ...request, camera_ids: [...new Set(request.camera_ids)],
-    road_segment_ids: requestedRoads?.sort() ?? null }));
+    road_segment_ids: requestedRoads }));
 }
 
 function planTargets(request, cameraData, roadSites, site, analyze, uuid) {
@@ -362,7 +362,9 @@ export function createCaptureBatch({ cameraData, roadSites, site, capture, creat
       fail("자동 촬영 요청 연결 함수를 확인해 주세요.");
     }
     const { token: _token, ...publicSettings } = settings;
-    const fingerprint = canonical({ request: fixed, settings: publicSettings });
+    // 재시도는 이미 수령한 촬영 순서를 유지한다. 같은 도로 집합이면 종전처럼 실행을 재사용한다.
+    const fingerprint = canonical({ request: { ...fixed, road_segment_ids: fixed.road_segment_ids?.slice().sort() ?? null },
+      settings: publicSettings });
     if (current?.request.capture_request_id === fixed.capture_request_id) {
       if (current.fingerprint !== fingerprint) fail("같은 촬영 요청 ID에 다른 조건을 사용할 수 없습니다.");
       return current.promise ?? Promise.resolve(snapshot());
@@ -377,9 +379,17 @@ export function createCaptureBatch({ cameraData, roadSites, site, capture, creat
     const planned = planTargets(fixed, cameraData, roadSites, site, analyze, uuid);
     const fixedSettings = freeze(clone(settings));
     if (typeof settings.token === "string") secrets.add(settings.token);
+    const slots = planned.items.map((item, index) => ({item, target:planned.targets[index], run:null, frame:null, active:false, started:false}));
+    if (fixed.road_segment_ids) {
+      // GIS는 현재 경로를 먼저, 이번 출동의 차단 도로를 뒤에 보낸다. 여러 CCTV의 방향을 합친 뒤
+      // 사진별로 정렬해야 동시 분석 묶음의 앞 자리가 실제로 현재 경로에 돌아간다.
+      const priority = new Map(fixed.road_segment_ids.map((id, index) => [id, index]));
+      const rank = slot => priority.get(slot.item.road_segment_id) ?? priority.size;
+      slots.sort((left, right) => rank(left) - rank(right));
+    }
     current = { request: fixed, settings: fixedSettings, fingerprint, targets: planned.targets,
       analyze, concurrency:analyze ? concurrency : 1, hooks:{...hooks}, begun:false, reportPending:false,
-      slots:planned.items.map((item, index) => ({item, target:planned.targets[index], run:null, frame:null, active:false, started:false})),
+      slots,
       startedAt:monotonicNow(), endedAt:null, promise:null, state: { capture_request_id: fixed.capture_request_id,
         context_id: fixed.context_id, scenario_id: fixed.scenario_id, status: "running", busy: true, items: planned.items } };
     return launch(current);

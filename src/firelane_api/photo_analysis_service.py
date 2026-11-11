@@ -41,9 +41,10 @@ from psycopg.types.json import Jsonb
 
 from contracts.analysis_models import ACTIVE_CONFIG_IDS, DACUP_CONFIG_ID, is_b2_preview
 from contracts.analysis_models import CONFIG_ID as CONFIG_ID
+from contracts.api_v1 import MASKING_STATUSES
 from contracts.navigation import TEAM_VEHICLE_WIDTHS_M
 from firelane.db_config import API_ROLE
-from firelane_api import audit, manual_judgments
+from firelane_api import audit, incident_frames, incident_judgments, manual_judgments
 from firelane_api.analysis_runtime import (
     AnalysisRuntimeError,
     WidthEstimate,
@@ -54,6 +55,7 @@ from firelane_api.analysis_runtime import (
 from firelane_api.auth import RequestContext
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
+from firelane_api.photo_repository import get_photo_revision
 from firelane_api.scenario_repository import lock_for_scenario_write
 from firelane_api.storage import ObjectStorage, StorageUnavailable
 
@@ -105,6 +107,7 @@ class _Claim:
     dacup: bool = False
     # 이 작업을 집을 때 같은 데이터셋에 대기·실행 중이던 다른 작업 수. 0이면 묶음을 기다리지 않는다.
     others_pending: int = 0
+    photo_version: int = 1
 
     @property
     def token_hash(self) -> str:
@@ -288,22 +291,30 @@ class PhotoAnalysisService:
         return _batch_analyzer_for(self._analyzer, self._batch_analyzer, self._model_dir)(items)
 
     def enqueue(self, tx: ScopedTransaction, *, client_run_id: str, photo_id: str,
-                config_id: str, vehicle_profile_id: str) -> dict[str, Any]:
+                config_id: str, vehicle_profile_id: str, incident_id: str | None = None,
+                direction_id: str | None = None) -> dict[str, Any]:
         # Serialize admission across roads in this dataset until commit/rollback.
         # The count is a separate READ COMMITTED statement after acquiring the lock,
         # so a waiter sees the preceding admission before checking the shared limit.
         tx.execute(sql.SQL("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))"),
                    (f"firelane:photo-analysis-admission:{tx.context.dataset_id}",))
         existing = tx.execute(sql.SQL("""SELECT id, photo_id, config_id, vehicle_profile_id,
-            requested_at FROM {} WHERE requested_by = %s AND client_run_id = %s""").format(
+            requested_at,incident_id,direction_id FROM {} WHERE requested_by = %s AND client_run_id = %s""").format(
             tx.table("analysis_job")), (tx.context.actor_id, client_run_id)).fetchone()
         if existing is not None:
-            job_id, prior_photo, prior_config, prior_vehicle, requested_at = existing
-            if (prior_photo, prior_config, prior_vehicle) != (photo_id, config_id, vehicle_profile_id):
+            job_id, prior_photo, prior_config, prior_vehicle, requested_at, prior_incident, prior_direction = existing
+            if (prior_photo, prior_config, prior_vehicle, prior_incident, prior_direction) != (
+                    photo_id, config_id, vehicle_profile_id, incident_id, direction_id):
                 raise ApiError("idempotency_conflict", "같은 실행 ID에 다른 분석 입력을 사용할 수 없습니다.")
             return self._queued_response(job_id, client_run_id, photo_id, requested_at)
         if config_id not in ACTIVE_CONFIG_IDS or vehicle_profile_id not in TEAM_VEHICLE_WIDTHS_M:
             raise ApiError("invalid_input", "등록된 분석 설정과 차량을 선택해 주세요.")
+        if incident_id is not None:
+            if tx.context.dataset_id != "real":
+                raise ApiError("invalid_input", "3D 출동 사진은 지정된 촬영 회차에서 연결합니다.")
+            incident = incident_judgments._definition(tx, incident_id)
+            if incident["vehicle_profile_id"] != vehicle_profile_id:
+                raise ApiError("invalid_input", "출동에 지정한 차량으로 분석을 요청하세요.")
         photo = tx.execute(sql.SQL("""SELECT p.road_segment_id, p.storage_status,
             p.source_kind, p.scenario_id FROM {} p WHERE p.id = %s""").format(tx.table("photo")),
             (photo_id,)).fetchone()
@@ -316,11 +327,13 @@ class PhotoAnalysisService:
         # 도로 수정과 분석 접수는 같은 사진 행으로 순서를 정한다. 시나리오 잠금을 먼저
         # 얻어 삭제와의 잠금 순서를 유지하고, 먼저 끝난 수정의 도로를 다시 읽는다.
         photo = tx.execute(sql.SQL("""SELECT p.road_segment_id, p.storage_status,
-            p.source_kind, p.scenario_id FROM {} p WHERE p.id = %s FOR KEY SHARE""").format(
+            p.source_kind, p.scenario_id, p.camera_id FROM {} p WHERE p.id = %s FOR KEY SHARE""").format(
             tx.table("photo")), (photo_id,)).fetchone()
         if photo is None:
             raise ApiError("not_found", "사진을 찾을 수 없습니다.")
-        road_id, storage_status, source_kind, scenario_id = photo
+        road_id, storage_status, source_kind, scenario_id, camera_id = photo
+        if incident_id is not None and not camera_id:
+            raise ApiError("invalid_input", "출동 관측에 사용할 사진에는 CCTV ID가 필요합니다.")
         if storage_status != "available":
             raise ApiError("storage_unavailable", "사용할 수 없는 사진입니다.")
         expected_dataset = {"field_photo": "real", "saved_video_frame": "real",
@@ -357,10 +370,10 @@ class PhotoAnalysisService:
         sequence, base_version = inputs[vehicle_profile_id]
         row = tx.execute(sql.SQL("""INSERT INTO {} (id, client_run_id, requested_by,
             photo_id, road_segment_id, config_id, vehicle_profile_id, input_sequence,
-            publish_base_version, status) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'queued')
+            publish_base_version, incident_id,direction_id,status) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'queued')
             RETURNING requested_at""").format(tx.table("analysis_job")),
             (job_id, client_run_id, tx.context.actor_id, photo_id, road_id,
-             config_id, vehicle_profile_id, sequence, base_version)).fetchone()
+             config_id, vehicle_profile_id, sequence, base_version, incident_id, direction_id)).fetchone()
         for vehicle, (other_sequence, other_base) in inputs.items():
             if vehicle != vehicle_profile_id:
                 tx.execute(sql.SQL("""INSERT INTO {} (analysis_job_id, vehicle_profile_id,
@@ -510,7 +523,7 @@ class PhotoAnalysisService:
                 WHERE id=%s""").format(tx.table("analysis_job")),
                 (next_attempt, worker_id, token_hash, LEASE_SECONDS, job_id))
             photo = tx.execute(sql.SQL("""SELECT object_key, object_version_id,
-                media_type, size_bytes, sha256, storage_status FROM {} WHERE id=%s""").format(
+                media_type, size_bytes, sha256, storage_status, version FROM {} WHERE id=%s""").format(
                 tx.table("photo")), (photo_id,)).fetchone()
             width = tx.execute(sql.SQL("SELECT reference_width_m FROM {} WHERE id=%s").format(
                 tx.table("road_segment")), (road_id,)).fetchone()
@@ -524,6 +537,7 @@ class PhotoAnalysisService:
                 pr.status, pr.raw_free_width_m
                 FROM {job} j JOIN {photo} p ON p.id = j.photo_id
                 JOIN {job} pj ON pj.road_segment_id = j.road_segment_id
+                    AND pj.incident_id IS NOT DISTINCT FROM j.incident_id AND pj.direction_id IS NOT DISTINCT FROM j.direction_id
                     AND pj.vehicle_profile_id = j.vehicle_profile_id
                     AND pj.config_id = j.config_id AND pj.input_sequence < j.input_sequence
                 JOIN {photo} pp ON pp.id = pj.photo_id AND pp.camera_id = p.camera_id
@@ -541,6 +555,7 @@ class PhotoAnalysisService:
                 pr.raw_free_width_m
                 FROM {job} j JOIN {photo} p ON p.id = j.photo_id
                 JOIN {job} pj ON pj.road_segment_id = j.road_segment_id
+                    AND pj.incident_id IS NOT DISTINCT FROM j.incident_id AND pj.direction_id IS NOT DISTINCT FROM j.direction_id
                     AND pj.vehicle_profile_id = j.vehicle_profile_id
                     AND pj.config_id = j.config_id AND pj.input_sequence < j.input_sequence
                     AND pj.status = 'succeeded'
@@ -563,9 +578,9 @@ class PhotoAnalysisService:
             others = tx.execute(sql.SQL("""SELECT count(*) FROM {} WHERE status IN
                 ('queued', 'running') AND id <> %s""").format(tx.table("analysis_job")),
                 (job_id,)).fetchone()[0]
-            return _Claim(photo, width[0], next_attempt, worker_id, token,
+            return _Claim(photo[:6], width[0], next_attempt, worker_id, token,
                           same_frame_reuse(photo_id, photo[4], previous), baseline,
-                          dacup=config_id == DACUP_CONFIG_ID, others_pending=others)
+                          dacup=config_id == DACUP_CONFIG_ID, others_pending=others, photo_version=photo[6])
 
         return self._write(context, action)
 
@@ -639,7 +654,7 @@ class PhotoAnalysisService:
             job = tx.execute(sql.SQL("""SELECT road_segment_id, vehicle_profile_id,
                 photo_id, config_id, input_sequence, publish_base_version, status,
                 attempt_no, worker_id, claim_token_hash,
-                lease_until > clock_timestamp()
+                lease_until > clock_timestamp(),incident_id,direction_id
                 FROM {} WHERE id=%s FOR UPDATE""").format(tx.table("analysis_job")),
                 (job_id,)).fetchone()
             if (job is None or job[6] != "running" or job[7] != claim.attempt_no
@@ -647,6 +662,10 @@ class PhotoAnalysisService:
                     or job[10] is not True):
                 return False
             road_id, vehicle_id, photo_id, config_id, sequence, base_version = job[:6]
+            incident_id, direction_id = job[11:13]
+            if incident_id:
+                # 관제 판단도 신고 잠금 뒤 도로 행을 잠근다.
+                incident_judgments._lock(tx, incident_id)
             if estimate is not None and (estimate.status == "estimated" or estimate.preview is not None):
                 if config_id not in ACTIVE_CONFIG_IDS or not is_b2_preview(estimate.preview):
                     raise AnalysisRuntimeError("dependency_unavailable")
@@ -753,12 +772,36 @@ class PhotoAnalysisService:
                         tx.table("road_status")), (road_id, vehicle)).rowcount
                     if cleared:
                         manual_judgments.invalidate_for_new_observation(tx, judgment_id)
+                if incident_id and vehicle == vehicle_id:
+                    photo = get_photo_revision(tx, photo_id, claim.photo_version)
+                    if photo["road_segment_id"] == road_id:
+                        proof = ({"ai_color": values["color"], "analysis_result_id": result_id,
+                                  "free_width_m": values["free_width_m"]} if succeeded else None)
+                        incident_frames.record(tx, incident_id, direction_id, photo, proof, self._compare_observations)
+                        incident_judgments.recheck_real_frames(tx, incident_id, photo, direction_id,
+                                                             vehicle_id, self._compare_observations)
             tx.execute(sql.SQL("""UPDATE {} SET status=%s, reason_code=%s,
                 finished_at=clock_timestamp(), lease_until=NULL, worker_id=NULL,
                 claim_token_hash=NULL WHERE id=%s""").format(tx.table("analysis_job")),
                 ("succeeded" if succeeded else "failed", reason, job_id))
             return True
         return self._write(context, action)
+
+    def _compare_observations(self, previous, current):
+        fields = ("camera_id", "road_segment_id", "source_kind", "image_orientation", "image_width", "image_height")
+        if (any(previous[key] != current[key] for key in fields)
+                or any(photo["masking_status"] not in MASKING_STATUSES or not photo["privacy_review_ref"]
+                       for photo in (previous, current))):
+            return "unavailable"
+        ref_fields = ("object_key", "object_version_id", "media_type", "size_bytes", "sha256", "storage_status")
+        try:
+            images = [self._read_photo(tuple(photo[field] for field in ref_fields)) for photo in (previous, current)]
+            comparison = self._comparer(*images)
+        except (StorageUnavailable, ValueError, OSError):
+            return "unavailable"
+        if comparison.get("action") == "reuse" and comparison.get("code") in ("identical", "unchanged"):
+            return "unchanged"
+        return "changed" if comparison == {"action": "measure", "code": "changed"} else "unavailable"
 
     def run_job(self, context: RequestContext, job_id: str) -> None:
         """Run after the 202 response; a later worker can reclaim an expired lease."""

@@ -250,7 +250,7 @@ class QueueTransaction:
         # config, team vehicle status rows, queue count, job insert and sequence update.
         self.rows = iter([
             None, None, (ROAD_ID, "available", "simulation", None),
-            (ROAD_ID, "available", "simulation", None), (0.3, 0.3),
+            (ROAD_ID, "available", "simulation", None, CAMERA_ID), (0.3, 0.3),
             [(VEHICLE_ID, 0, 0, 2.5)], (0,), (NOW,), None,
         ])
         self.context = None
@@ -1087,7 +1087,7 @@ def finish_inserted_preview(estimate):
 
     class FinishTransaction:
         rows = iter([
-            (ROAD_ID, VEHICLE_ID, PHOTO_ID, CONFIG_ID, 1, 0, "running", 1, "worker", "hash", True),
+            (ROAD_ID, VEHICLE_ID, PHOTO_ID, CONFIG_ID, 1, 0, "running", 1, "worker", "hash", True, None, None),
             # road_status: version, latest_input_sequence, 적용 판단 없음(DECISIONS §410)
             (0.3, 0.3), [], (2.5,), (0, 1, None),
         ])
@@ -1121,7 +1121,7 @@ def test_analysis_rejects_photo_dataset_mismatch(source_kind, dataset):
     tx = QueueTransaction()
     tx.context = SimpleNamespace(dataset_id=dataset, actor_id="synthetic-operator")
     tx.rows = iter([None, None, (ROAD_ID, "available", source_kind, None),
-                    (ROAD_ID, "available", source_kind, None)])
+                    (ROAD_ID, "available", source_kind, None, CAMERA_ID)])
     service = PhotoAnalysisService(lambda: None, object_storage())
     with pytest.raises(ApiError):
         service.enqueue(tx, client_run_id=RUN_ID, photo_id=PHOTO_ID,
@@ -1380,7 +1380,7 @@ def test_one_job_takes_its_own_sequence_for_every_loaded_team_vehicle(vehicle_id
     tx = QueueTransaction()
     tx.context = SimpleNamespace(dataset_id="simulation", actor_id="synthetic-operator")
     tx.rows = iter([None, None, (ROAD_ID, "available", "simulation", None),
-                    (ROAD_ID, "available", "simulation", None), (0.3, 0.3), states,
+                    (ROAD_ID, "available", "simulation", None, CAMERA_ID), (0.3, 0.3), states,
                     (0,), (NOW,), *[None] * (2 * len(states))])
     service = PhotoAnalysisService(lambda: None, object_storage())
 
@@ -1401,7 +1401,7 @@ def test_one_job_takes_its_own_sequence_for_every_loaded_team_vehicle(vehicle_id
     assert tx.calls[5][1] == (ROAD_ID, sorted(TEAM_VEHICLE_WIDTHS_M))
     expected = {vehicle: (latest + 1, version) for vehicle, version, latest, _ in states}
     [job, *extras] = writes("INSERT")
-    assert job[6:] == (vehicle_id, *expected[vehicle_id])
+    assert job[6:] == (vehicle_id, *expected[vehicle_id], None, None)
     assert sorted(extras) == sorted((job_id, vehicle, *sequence_base)
                                     for vehicle, sequence_base in expected.items()
                                     if vehicle != vehicle_id)

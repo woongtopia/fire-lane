@@ -157,12 +157,13 @@ export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,get
     <ul class="route-photo-sites">${evidence.sites.map(site => {
       const selected = site.siteId === selectedSiteId, verdict = site.primaryRoad?.verdict ?? null;
       // getIconUrl 을 받으면 CCTV 아이콘 원판을 통행 판단색으로 칠한다(2026-11-10 사용자 요청).
-      const imageUrl = (getIconUrl ? getIconUrl({selected,verdict}) : "") || (selected ? selectedIconUrl : iconUrl);
+      const iconVerdict = site.iconVerdict === undefined ? verdict : site.iconVerdict;
+      const imageUrl = (getIconUrl ? getIconUrl({selected,verdict:iconVerdict}) : "") || (selected ? selectedIconUrl : iconUrl);
       const title = moveOnSelect ? `${site.address || site.label || "CCTV 지점"} 위치로 이동${site.photoUrls.length ? " · 연결 사진 보기" : ""}`
         : "도로 영역 표시";
       return `<li>
       <button type="button" data-act="route-photo:${esc(site.siteId)}" data-cctv-site-id="${esc(site.siteId)}"${verdict ? ` data-verdict="${verdict}"` : ""} aria-pressed="${selected}"${selected ? ' class="is-selected"' : ""} title="${esc(title)}">
-        <span class="route-photo-main"><span class="route-photo-order" aria-label="${site.order}번째 CCTV">${site.order}</span><strong class="route-photo-road-name">${esc(displayRoadName(site.primaryRoad.label))}</strong>${verdictBadge(site)}<img class="route-photo-camera"${imageUrl ? ` src="${esc(imageUrl)}"` : ""} alt="" aria-hidden="true"></span>
+        <span class="route-photo-main"><span class="route-photo-order" aria-label="${site.order}번째 CCTV">${site.order}</span><strong class="route-photo-road-name">${esc(displayRoadName(site.primaryRoad.label))}</strong>${verdictBadge(site)}<img class="route-photo-camera${site.recheck ? " cctv-icon-recheck" : ""}" data-icon-verdict="${iconVerdict || ""}"${imageUrl ? ` src="${esc(imageUrl)}"` : ""} alt="${site.recheck ? "관제 재확인 필요" : ""}"></span>
         <span class="route-photo-address">설치 주소 · ${esc(site.address || "주소 미제공")}</span>
         <span class="route-photo-detail"><span class="route-photo-selection"${selected ? "" : " hidden"}>선택됨 · </span>${photoStatus(site)}</span>
       </button>
@@ -314,8 +315,15 @@ export function createRoutePhotos({
   let routeKey = "", endpointsKey = "", destroyed = false;
 
   // 왼쪽 패널은 기존 경로 기준 목록을 사용한다.
-  const evidence = () =>
-    collectRoutePhotos(route,photos.getCatalog(),getNearbyCctvs());
+  const withCameraStates=evidence=>{
+    const states=photos.getIncidentCctvStates?.();
+    if(states)for(const site of evidence.sites){
+      site.recheck=states.get(site.siteId)==="recheck";
+      site.iconVerdict=states.has(site.siteId) ? "blocked" : null;
+    }
+    return evidence;
+  };
+  const evidence = () => withCameraStates(collectRoutePhotos(route,photos.getCatalog(),getNearbyCctvs()));
 
   // 별도 목록 창은 도착지 기준 목록을 사용한다.
   const destinationEvidence = () => {
@@ -331,7 +339,7 @@ export function createRoutePhotos({
       site.verdict = verdicts.get(site.siteId) ?? null;
       site.verdictLabel = site.verdict ? PASSABILITY_LABELS[site.verdict] : "";
     }
-    return current;
+    return withCameraStates(current);
   };
   const syncCoverage = () => {
     const current = evidence(), site = current.sites.find(site => site.siteId === photos.getSelectedSiteId?.());
@@ -413,7 +421,7 @@ export function createRoutePhotos({
   const syncCameraNavigation = () =>
     photos.setCameraNavigation?.(destination ? stepCamera : null);
   const unsubscribe = photos.subscribeCatalog(() => { if(!destroyed){ syncGrid(); onChange(); } });
-  const unsubscribeJudgments = photos.subscribeJudgments?.(() => { if(!destroyed) syncGrid(); });
+  const unsubscribeJudgments = photos.subscribeJudgments?.(() => { if(!destroyed){syncGrid();onChange();} });
   const unsubscribeSelection = photos.subscribeSelection?.(() => {
     if(destroyed) return;
     syncCoverage(); onSelectionChange();
@@ -479,8 +487,8 @@ export function createRoutePhotos({
         const selected = button.dataset.cctvSiteId === selectedSiteId;
         button.classList.toggle("is-selected",selected);
         button.setAttribute("aria-pressed",String(selected));
-        const icon = button.querySelector(".route-photo-camera"), iconUrl = getCctvIconUrl({selected,verdict:button.dataset.verdict || null});
-        if(iconUrl) icon.setAttribute("src",iconUrl);
+        const icon = button.querySelector(".route-photo-camera"), iconUrl = getCctvIconUrl({selected,verdict:icon?.dataset.iconVerdict || null});
+        if(icon && iconUrl)icon.setAttribute("src",iconUrl);
         button.querySelector(".route-photo-selection").hidden = !selected;
       }
     },

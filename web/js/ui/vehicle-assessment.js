@@ -6,7 +6,7 @@ import { ANALYSIS_DEFAULTS } from "../api-client.js";
 import { CAUTION_MARGIN_M, WIDTH_DEDUCTION_M, STATUS_WEIGHT,
   demoPassLine, widthEdgePolicy, evaluateWidthOverview } from "../road-assessment/width-policy.js";
 
-export function createVehicleAssessment(onChange,{photoStore=null,manualReview=null,aiEnabled=true}={}){
+export function createVehicleAssessment(onChange,{photoStore=null,manualReview=null,aiEnabled=true,getConfirmedRoadColors=()=>null}={}){
   const host = document.getElementById("veh");
   const controls = host ? document.createElement("section") : null;
   let vehicle = S.vehicle, destroyed = false;
@@ -19,7 +19,8 @@ export function createVehicleAssessment(onChange,{photoStore=null,manualReview=n
     widthSource:vehicle?.widthSource || null,aiEnabled});
   const syncReviewVehicle = () => manualReview?.setVehicle({id:vehicle?.id,...describe()});
   const policyOptions = () => ({photoStore:aiEnabled ? photoStore : null,manualReview,
-    vehicleProfileId:analysisVehicleProfileId(),sharedWidthComparison:true});
+    vehicleProfileId:analysisVehicleProfileId(),sharedWidthComparison:true,
+    confirmedRoadColors:aiEnabled ? getConfirmedRoadColors() : null});
 
   if(controls){
     controls.className = "vehicle-assessment";
