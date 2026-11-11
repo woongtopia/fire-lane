@@ -68,6 +68,8 @@ class ChangeConfig:
     noise_k: float = 4.0             # 잡음 수준(σ) × k 를 문턱값으로
     intensity_floor: float = 14.0    # 밝기 차 최소 문턱(0~255)
     gradient_floor: float = 22.0     # 경계 세기 차 최소 문턱 — 은색 차처럼 밝기가 비슷한 물체용
+    intensity_cap: float = 40.0      # 밝기 차 문턱 상한 — 화면 절반이 그늘지면 문턱이 74까지 올라
+                                     # 그 사이 생긴 물체(밝기 차 30~45)를 잡음으로 묻는 것을 막는다
     max_shift_px: float = 1.5        # 작업 해상도 기준 화면 이동 허용치
     min_peak: float = 0.06           # 위상 상관 최고점이 이보다 낮으면 다른 장면
     gain_range: tuple[float, float] = (0.6, 1.6)
@@ -354,7 +356,7 @@ def _compare_aligned(reference: PreparedFrame, current: PreparedFrame,
     d_grad = np.abs(_gradient(ref) - _gradient(cur))
     sigma_int = 1.4826 * float(np.median(d_int if photo is None else d_int[photo]))
     sigma_grad = 1.4826 * float(np.median(d_grad if photo is None else d_grad[photo]))
-    t_int = max(config.intensity_floor, config.noise_k * sigma_int)
+    t_int = min(config.intensity_cap, max(config.intensity_floor, config.noise_k * sigma_int))
     t_grad = max(config.gradient_floor, config.noise_k * sigma_grad)
     metrics.update(threshold_intensity=round(t_int, 1), threshold_gradient=round(t_grad, 1))
 

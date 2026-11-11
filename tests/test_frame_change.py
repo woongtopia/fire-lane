@@ -169,6 +169,20 @@ def shift_with_new_edge(img: np.ndarray, dx: int, value: float = 235) -> np.ndar
     return out
 
 
+def shade_bottom(img: np.ndarray, factor: float = 0.8, top: int = 800) -> np.ndarray:
+    """구름 그늘처럼 화면 아래 절반이 한꺼번에 어두워짐."""
+    out = img.copy()
+    out[top:] *= factor
+    return out
+
+
+def add_box_in_shade(img: np.ndarray) -> np.ndarray:
+    """그늘 진 도로(약 84) 위에 생긴 어두운 상자(약 40)."""
+    def draw(d):
+        d.rectangle([520, 1150, 680, 1310], fill=(40, 40, 42))
+    return _draw(img, draw)
+
+
 # ---------------------------------------------------------------- 테스트
 
 BASE = base_scene()
@@ -222,6 +236,18 @@ class CompareFramesTest(unittest.TestCase):
     def test_same_change_counts_without_roi(self):
         # ROI가 없으면 전체 화면을 보므로 창문·구름도 변화로 잡힌다(ROI의 역할 확인).
         self.assertEqual(compare(capture(add_outside_changes(BASE), 6), roi=None)["status"], "changed")
+
+    def test_half_frame_shade_alone_is_not_a_change(self):
+        result = compare(capture(shade_bottom(BASE), 41))
+        self.assertEqual((result["status"], result["action"]), ("unchanged", "reuse"))
+        self.assertLessEqual(result["metrics"]["threshold_intensity"], fc.DEFAULT_CONFIG.intensity_cap)
+
+    def test_object_under_half_frame_shade_is_not_buried(self):
+        # 그늘이 화면 절반을 덮어 잡음 추정이 커져도 문턱은 상한(40)을 넘지 않아 상자를 잡는다.
+        for roi in (ROI, None):
+            result = fc.compare_frames(REF, capture(add_box_in_shade(shade_bottom(BASE)), 42), roi)
+            self.assertEqual((result["status"], result["action"]), ("changed", "measure"))
+            self.assertTrue(any(overlaps(r["bbox"], [520, 1150, 680, 1310]) for r in result["regions"]))
 
     def test_dark_car_is_located(self):
         result = compare(capture(add_dark_car(BASE), 7))
