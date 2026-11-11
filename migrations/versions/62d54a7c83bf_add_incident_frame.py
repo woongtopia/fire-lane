@@ -3,8 +3,8 @@ import sqlalchemy as sa
 from alembic import op
 from alembic.util import CommandError
 
-revision = "62d54a7c83bf"
-down_revision = "e7c41a9d3b52"
+revision: str = "62d54a7c83bf"
+down_revision: str | None = "e7c41a9d3b52"
 branch_labels = None
 depends_on = None
 
