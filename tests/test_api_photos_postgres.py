@@ -24,6 +24,7 @@ from firelane_api.testing import MemoryObjectStore
 from tests.test_api_photos import CAMERA_ID, METADATA, image_bytes
 from tests.test_api_postgres import (
     HTTP_HEADERS,
+    PHOTO_TABLES,
     ROAD_TABLES,
     ROUTE_TABLES,
     context,
@@ -32,10 +33,6 @@ from tests.test_api_postgres import (
     pg_database,  # noqa: F401 — 공유 fixture는 이 모듈 범위에서 독립 DB 스키마를 만든다.
 )
 from tests.test_api_scenarios_postgres import wait_for_row_lock_waiter
-
-# 통합 마이그레이션(DECISIONS §346)의 사진·분석 표. 공유 fixture(pg_database)가 이미 적용하므로
-# 여기서 다시 올리지 않고, FK 순서대로 비우기만 한다.
-PHOTO_TABLES = ("analysis_job_vehicle", "analysis_result", "analysis_job", "photo_revision", "photo")
 
 
 @pytest.fixture(scope="module")

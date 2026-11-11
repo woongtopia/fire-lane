@@ -178,6 +178,8 @@ try { Invoke-RestMethod http://127.0.0.1:8080/api/v1/health -Headers $headers } 
 
 ### 신고별 관제 판단을 공용 서버에 연결할 때
 
+#448 서버를 적용하기 전에 DB를 `e7c41a9d3b52`에서 `62d54a7c83bf`로 올린다. 이 버전은 신고별 방향 관측을 저장하며, 근거가 확인된 기존 simulation 회차에서 방향별 기준을 복원한다. 실사진은 어느 신고·방향인지 확인되는 새 분석부터 연결한다. 요청 예와 조회 필드는 [API 명세 §3.3·§6](../../outputs/09_API명세서.md)에 있다.
+
 #430의 `91d4e68c0a2f`는 `real`과 `simulation`에 신고·판단 이력을 만들고 기존 촬영 회차의 신고 ID는 비워 둔다. [#414](https://github.com/woongtopia/fire-lane/pull/414)의 `fa99c51b9ed0`는 도로 단위 기한제 판단을, 그 다음 `d2e3f4a5b6c7`은 가상 CCTV와 시나리오 삭제 이력을 만든다. 두 계열은 공통 부모 `c361d57d1805`에서 갈라진다. 통합 head `8f31c74b6ea2`는 별도 DDL 없이 두 계열을 잇는다. 기존 DB에서는 `alembic current`로 적용 이력을 확인한 뒤 `alembic upgrade head`로 남은 계열을 적용한다. `alembic heads`에는 통합 head 하나가 나와야 한다.
 
 시나리오에 신고별 관제 판단 이력이 있으면 삭제 API는 활성·재검토·철회 등 현재 상태와 관계없이 `409 policy_unresolved`를 반환한다. 자료를 확인한 판단은 철회 뒤에도 근거 사진을 필요로 한다. 판단 없이 정의만 등록된 신고는 시나리오 삭제를 막지 않는다. 삭제 뒤에도 해당 신고는 조회할 수 있지만, 삭제한 시나리오에 새 신고·판단을 등록할 수는 없다. 도로 단위 기한제 판단과 서버 경로 조회 이력의 삭제 규칙은 [API 명세 §2.1](../../outputs/09_API명세서.md#simulation-scenario-contract)을 따른다.

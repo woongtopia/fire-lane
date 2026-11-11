@@ -378,6 +378,24 @@ function pipelineFixture({count=6, upload, onChange, monotonicNow}={}) {
   return {...f,runs,events,input,options:{...settings(),analyze:true,analysisConcurrency:4}};
 }
 
+test("안내 경로의 네 방향을 먼저 접수하고 분석 자리가 나면 차단 도로 재확인을 이어 간다",async()=>{
+  const f=pipelineFixture();
+  const directions=f.roadSites.get("gis-cctv-site-1").directions;
+  directions[0]=direction(1,"road-a","north");
+  directions[1]=direction(1,"road-a","south");
+  for(let i=2;i<directions.length;i++)directions[i]=direction(1,"road-b",`view-${i}`);
+  f.input.road_segment_ids=["road-b","road-a"];
+  const running=f.batch.start(f.input,f.options);
+  await tick();
+  assert.deepEqual(f.captures.map(call=>call.target.directionNumber),[3,4,5,6]);
+  assert.equal(f.batch.snapshot().items.length,6);
+  for(const run of f.runs)run.completion.resolve(analyzed(run.number));
+  await tick();
+  assert.deepEqual(f.captures.map(call=>call.target.directionNumber),[3,4,5,6,1,2]);
+  for(const run of f.runs)run.completion.resolve(analyzed(run.number));
+  assert.equal((await running).status,"completed");
+});
+
 test('analysis pipeline awaits each upload and photo report, overlaps analysis, and caps outstanding directions at four',async()=>{
   const uploadGates=Array.from({length:6},deferred),reportGate=deferred();
   let uploads=0,maxUploads=0,firstReport=true;

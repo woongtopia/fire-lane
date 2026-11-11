@@ -458,6 +458,7 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
     const recheck=photo && !photo.example && !scenarioAlbum && review.pendingRechecks?.().find(row=>
       row.camera_id===currentGroup?.siteId && row.road_segment_id===currentRoad?.roadId &&
       (photo.captureItem ? row.direction_id && photo.captureItem.direction_id===row.direction_id && photo.captureItem.camera_id===row.camera_id
+        : photo.dataset==="real" && row.direction_id ? state.directionObservation?.direction_id===row.direction_id
         : photo.photoId===row.review_photo_id && photo.version===row.review_photo_version));
     dialog.classList.toggle("is-shared-recheck",Boolean(recheck));
     const context = JSON.stringify([photo?.url,Boolean(photo?.example),currentRoad?.roadId,state.contextKey ?? state.vehicleLabel]);
@@ -494,7 +495,10 @@ export function createCctvPhotoViewer({groups=[],selectedIconUrl="",getPhotoRoad
       : "";
     let newValue="";
     if(recheck){
-      if(photo.photoId===recheck.review_photo_id && photo.version===recheck.review_photo_version)
+      if(state.directionObservation){
+        const observed=state.directionObservation;
+        newValue=reviewTrafficText(observed.analysis_result_id,observed.ai_color,observed.free_width_m);
+      }else if(photo.photoId===recheck.review_photo_id && photo.version===recheck.review_photo_version)
         newValue=reviewTrafficText(recheck.review_analysis_result_id,recheck.review_ai_color,recheck.review_free_width_m);
       else{
         const value=photo.captureTrafficValue;

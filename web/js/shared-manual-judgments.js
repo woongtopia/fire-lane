@@ -5,6 +5,13 @@ const text = value => typeof value === "string" && value.trim().length > 0;
 const id = value => text(value) && /^[^\s\\{}?#/\u0000-\u001f\u007f]{1,200}$/u.test(value)
   && value !== "." && value !== "..";
 
+export function realDirectionObservation(snapshot,roadId,cameraId,{directionId,photoId,version}){
+  if(snapshot?.dataset!=="real")return null;
+  const rows=(snapshot.direction_observations ?? []).filter(row=>row.road_segment_id===roadId && row.camera_id===cameraId
+    && (directionId==null || row.direction_id===directionId) && (photoId==null || row.photo_id===photoId && row.photo_version===version));
+  return rows.length===1 && id(rows[0].analysis_result_id) ? rows[0] : null;
+}
+
 function scopeOf({dataset, incidentId, scenarioId, contextId, photo, roadId, vehicleProfileId}) {
   if (!["real", "simulation"].includes(dataset) || !id(vehicleProfileId))
     throw new Error("데이터셋과 공용 서버에 등록된 선택 차량을 확인하세요.");
@@ -29,7 +36,7 @@ function checkIdentity(target, photo, status) {
     throw new Error("이 도로·차량의 현재 버전을 확인할 수 없습니다.");
 }
 
-function writeError({photo:expected, dataset, roadId, vehicleProfileId, scenarioId, contextId, incidentId}, photo, status, incident=false) {
+function writeError({photo:expected, dataset, roadId, vehicleProfileId, scenarioId, contextId, incidentId,directionObservation}, photo, status, incident=false) {
   if (!text(incidentId)) return "판단을 기록할 신고를 먼저 시작하세요.";
   if (expected.version !== photo.version) return "현재 공유 사진 버전이 바뀌었습니다. 사진을 다시 확인하세요.";
   const checkReuseAtSave=incident && expected.captureNeedsReuseProof===true && expected.captureItem?.analysis_status==="reused"
@@ -40,6 +47,13 @@ function writeError({photo:expected, dataset, roadId, vehicleProfileId, scenario
     || !id(expected.captureItem.analysis_result_id))) return "현재 시나리오·촬영 요청에 연결된 분석 사진이 필요합니다.";
   // 신고 API는 같은 도로에서 먼저 분석한 방향도 그 회차·사진·작업과 대조한다.
   if(incident && dataset==="simulation")return null;
+  if(incident && dataset==="real" && directionObservation){
+    // 서버가 신고 조회에서 준 정확한 방향의 관측은 같은 도로의 다른 방향이 더 늦게 게시돼도 유효하다.
+    return directionObservation.photo_id===photo.photo_id && directionObservation.photo_version===photo.version
+      && directionObservation.camera_id===photo.camera_id && directionObservation.road_segment_id===roadId
+      && id(directionObservation.direction_id) && id(directionObservation.analysis_result_id)
+      ? null : "이번 신고의 CCTV 방향과 사진 분석 근거가 다릅니다.";
+  }
   const analysis = expected.analysis;
   if (analysis && (analysis.is_current === false || analysis.status !== "succeeded"
     || analysis.photo_id !== expected.photoId || (analysis.version !== undefined && analysis.version !== expected.version)

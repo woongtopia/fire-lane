@@ -1,9 +1,15 @@
 /* 도착지 한 곳의 촬영 요청을 관리한다. 촬영·AI 실행은 지정한 3D 탭과 공통 API가 맡는다. */
 import {newBrowserId} from "../api-client.js";
+import {evidenceRoadId} from "../apartment-candidates.js";
+import {clipRoadsToCctvRadius} from "./cctv-road-coverage.js";
 export const CAPTURE_RADIUS_M=150;
 export const CAPTURE_INTERVAL_MS=15000;
 export const DEFAULT_EXECUTOR_TAB_ID="tab-demo-1";
 const HTTP_TIMEOUT_MS=15000;
+// POST /capture-requests 도로 ID 목록의 상한. 한 번에 분석할 사진 장수와는 별개다.
+const MAX_REQUEST_ROADS=200;
+// #418의 기존 서버 BATCH_MAX_PHOTOS와 3D 자동 촬영 analysisConcurrency 기본값.
+const CAPTURE_BATCH_PHOTOS=4;
 const STATUSES=new Set(["pending","running","completed","partial","failed","cancelled","expired"]);
 const TERMINAL=new Set(["completed","partial","failed","cancelled","expired"]);
 const ANALYSES=new Set(["pending","succeeded","reused","failed"]);
@@ -33,6 +39,68 @@ export function selectDestinationCameras(features,destination,distance){
   return [...ids].sort();
 }
 
+function roundRoads(session,selection){
+  const {route,blockedRoadIds=[]}=selection ?? {};
+  const {lon,lat}=session.config.destination;
+  const nearby=route?.ok ? clipRoadsToCctvRadius(route.features,[lon,lat],CAPTURE_RADIUS_M).features : [];
+  // 아파트 후보 내부 통로는 API 도로 대장에 없다. 정본 도로의 분할 조각은 부모 ID를 쓴다.
+  const routeIds=new Set(nearby.filter(feature=>feature.properties.kind!=="apartment_candidate")
+    .map(feature=>evidenceRoadId(route,feature.properties)).filter(identifier));
+  const oldestFirst=(a,b)=>(session.roadRounds.get(a) ?? -1)-(session.roadRounds.get(b) ?? -1);
+  const blocked=[...new Set(blockedRoadIds.filter(id=>identifier(id) && !routeIds.has(id)))].sort(oldestFirst);
+  const overdue=blocked.length>0 && blocked[0]===session.deferredRoad;
+  // 경로만으로 도로 ID 한도에 도달해도 다음 회차에는 미뤄 둔 차단 도로 한 곳을 넣을 수 있다.
+  const routeLimit=MAX_REQUEST_ROADS-Number(overdue);
+  let current=[...routeIds];
+  if(current.length>routeLimit){
+    const selected=new Set(current.slice().sort(oldestFirst).slice(0,routeLimit));
+    current=current.filter(id=>selected.has(id));
+  }
+  session.deferredRoad=blocked[0] ?? null;
+  if(!blocked.length || current.length===MAX_REQUEST_ROADS)return current;
+  // 새 경로는 실제 방향 수를 알기 전 한 회차 먼저 찍는다.
+  if(current.some(id=>!session.roadRounds.has(id)))return current;
+  const known=current.every(id=>session.directionCounts.has(id));
+  const photos=current.reduce((sum,id)=>sum+(session.directionCounts.get(id) ?? 0),0);
+  let space=0;
+  if(known)space=photos===0 ? CAPTURE_BATCH_PHOTOS : (CAPTURE_BATCH_PHOTOS-photos%CAPTURE_BATCH_PHOTOS)%CAPTURE_BATCH_PHOTOS;
+  const cost=id=>session.directionCounts.get(id) ?? CAPTURE_BATCH_PHOTOS;
+  const rechecks=[];
+  if((overdue || !current.length) && cost(blocked[0])>space){
+    // 같은 도로의 여러 방향은 한꺼번에 받아야 한다. 무기한 보류하지 않고 한 도로만 초과 허용한다.
+    rechecks.push(blocked[0]);
+  }else{
+    for(const id of blocked){
+      if(current.length+rechecks.length===MAX_REQUEST_ROADS)break;
+      if(cost(id)>space)continue;
+      rechecks.push(id);
+      space-=cost(id);
+    }
+  }
+  session.deferredRoad=blocked.find(id=>!rechecks.includes(id)) ?? null;
+  return [...current,...rechecks];
+}
+
+function rememberDirectionCounts(session,resource){
+  if(!["completed","partial","failed"].includes(resource.status) || !resource.road_segment_ids)return;
+  const counts=new Map();
+  const mappedCameras=new Set();
+  let missingDirection=false;
+  for(const item of resource.items){
+    if(item.direction_id && item.road_segment_id){
+      counts.set(item.road_segment_id,(counts.get(item.road_segment_id) ?? 0)+1);
+      mappedCameras.add(item.camera_id);
+    }else if(item.reason_code==="no_requested_road")mappedCameras.add(item.camera_id);
+    else missingDirection=true;
+  }
+  // 매핑 오류나 수령 전 실패로 빠진 방향을 0장으로 추정하지 않는다.
+  const complete=!missingDirection && session.cameraIds.every(id=>mappedCameras.has(id));
+  for(const id of resource.road_segment_ids){
+    if(complete)session.directionCounts.set(id,counts.get(id) ?? 0);
+    else session.directionCounts.delete(id);
+  }
+}
+
 function configOf(value={}){
   return {enabled:value.enabled===true,mode:value.mode ?? null,dataset:value.dataset ?? null,
     scenarioId:value.scenarioId ?? null,executorTabId:value.executorTabId ?? DEFAULT_EXECUTOR_TAB_ID,
@@ -51,6 +119,9 @@ function validateResource(value,session,round,{ack=false}={}){
     return;
   }
   const expected=round.body;
+  const roads=value.road_segment_ids ?? null;
+  if(roads!==null && (!Array.isArray(roads) || !roads.length || roads.length>MAX_REQUEST_ROADS
+    || !roads.every(identifier) || new Set(roads).size!==roads.length))throw invalid();
   if((value.incident_id ?? null)!==(expected.incident_id ?? null)
     || value.executor_tab_id!==expected.executor_tab_id || value.scenario_id!==expected.scenario_id
     || value.vehicle_profile_id!==expected.vehicle_profile_id || value.config_id!==expected.config_id
@@ -58,6 +129,7 @@ function validateResource(value,session,round,{ack=false}={}){
     || value.destination.lon!==expected.destination.lon || value.destination.lat!==expected.destination.lat
     || !Array.isArray(value.camera_ids) || new Set(value.camera_ids).size!==value.camera_ids.length
     || JSON.stringify([...value.camera_ids].sort())!==JSON.stringify(session.cameraIds)
+    || JSON.stringify(roads)!==JSON.stringify(expected.road_segment_ids ?? null)
     || !instant(value.created_at) || !instant(value.updated_at) || !Array.isArray(value.items)
     || (round.resource?.status==="running" && value.status==="pending")
     || (TERMINAL.has(round.resource?.status) && value.status!==round.resource.status))throw invalid();
@@ -73,6 +145,7 @@ function validateResource(value,session,round,{ack=false}={}){
       || !(identifier(item.road_segment_id) || item.analysis_status==="failed" && item.road_segment_id===null))throw invalid();
     // 방향을 찾지 못한 CCTV는 도로도 null인 실패 항목 하나로 보고한다(09 §2.2).
     if(item.direction_id===null && item.road_segment_id!==null)throw invalid();
+    if(roads && item.road_segment_id!==null && !roads.includes(item.road_segment_id))throw invalid();
     if(item.analysis_status==="failed" && !item.reason_code)throw invalid();
     const key=JSON.stringify([item.camera_id,item.direction_id]);
     if(directions.has(key))throw invalid();
@@ -100,12 +173,12 @@ export function validateObservedRound(resource,incident,reference){
   const session={contextId:reference.context_id,cameraIds:resource.camera_ids};
   const round={id:reference.capture_request_id,version:reference.version,body:{
     incident_id:incident.incident_id,executor_tab_id:resource.executor_tab_id,scenario_id:incident.scenario_id,
-    vehicle_profile_id:incident.vehicle_profile_id,config_id:resource.config_id,
+    vehicle_profile_id:incident.vehicle_profile_id,config_id:resource.config_id,road_segment_ids:resource.road_segment_ids,
     destination:{lon:incident.destination[0],lat:incident.destination[1]}}};
   validateResource(resource,session,round);
 }
 
-export function createDestinationCapture({request,getCctvs=()=>[],distance,createId=newBrowserId,
+export function createDestinationCapture({request,getCctvs=()=>[],getCaptureRoads,distance,createId=newBrowserId,
   schedule=setTimeout,cancel=clearTimeout,now=()=>Date.now(),onContext=()=>{},onRound=()=>{},onState=()=>{},pollMs=2000}={}){
   if(typeof request!=="function")throw new TypeError("촬영 요청 API가 필요합니다.");
   let active=null,destroyed=false,configKey=null;
@@ -184,7 +257,10 @@ export function createDestinationCapture({request,getCctvs=()=>[],distance,creat
       response=await request(`/capture-requests/${encodeURIComponent(existing)}`,{signal});
       if(!current(session))return;
       if(response?.incident_id!==round.body.incident_id || response.capture_request_id!==existing)throw error;
-      validateResource(response,session,round);
+      // 새로고침 직후의 경로가 달라도 이미 접수된 회차는 그때 확정한 촬영 목록으로 복원한다.
+      const originalBody={...round.body,road_segment_ids:response.road_segment_ids ?? null};
+      validateResource(response,session,{...round,body:originalBody});
+      round.body=originalBody;
       round.id=existing;round.version=response.version;round.resource=clone(response);
       publish({status:response.status,requestId:round.id,version:round.version,message:"이 신고의 촬영 회차에 다시 연결했습니다."});
       return;
@@ -210,6 +286,12 @@ export function createDestinationCapture({request,getCctvs=()=>[],distance,creat
       const resource=await request(`/capture-requests/${encodeURIComponent(round.id)}`,{signal});
       if(!current(session))return;
       signal.throwIfAborted();validateResource(resource,session,round);
+      if(!round.counted && resource.road_segment_ids){
+        session.roadRound++;
+        for(const road of resource.road_segment_ids)session.roadRounds.set(road,session.roadRound);
+        round.counted=true;
+      }
+      rememberDirectionCounts(session,resource);
       round.version=resource.version;round.resource=clone(resource);
       await onRound(clone(resource),{contextId:session.contextId,signal:session.controller.signal});
       if(!current(session))return;
@@ -225,8 +307,18 @@ export function createDestinationCapture({request,getCctvs=()=>[],distance,creat
   function startRound(session){
     if(!current(session) || session.busy)return Promise.resolve();
     const config=session.config;
+    let roads;
+    if(getCaptureRoads){
+      try{roads=roundRoads(session,getCaptureRoads({contextId:session.contextId,config}));}
+      catch(error){fail(session,error);return Promise.resolve();}
+      if(!roads.length){
+        publish({status:"waiting_roads",message:"안내 경로 또는 다시 확인할 차단 도로를 기다립니다.",error:null});
+        return Promise.resolve();
+      }
+    }
     const round={id:null,version:null,resource:null,key:createId(),cancelling:null,body:{context_id:session.contextId,
       ...(config.incidentId ? {incident_id:config.incidentId} : {}),
+      ...(roads ? {road_segment_ids:roads} : {}),
       executor_tab_id:config.executorTabId,scenario_id:config.scenarioId,destination:clone(config.destination),
       radius_m:CAPTURE_RADIUS_M,camera_ids:[...session.cameraIds],vehicle_profile_id:config.vehicleProfileId,config_id:config.configId}};
     session.round=round;
@@ -247,6 +339,7 @@ export function createDestinationCapture({request,getCctvs=()=>[],distance,creat
   /* 관제 재개. 같은 문맥·CCTV 목록으로 새 세션 객체를 만들어 이전 세션의 늦은 응답과 구분하고 한 회차를 새로 접수한다. */
   function release(previous){
     const session={config:previous.config,contextId:previous.contextId,cameraIds:[...previous.cameraIds],
+      roadRounds:previous.roadRounds,roadRound:previous.roadRound,directionCounts:previous.directionCounts,deferredRoad:previous.deferredRoad,
       controller:new AbortController(),tickTimer:null,pollTimer:null,nextTick:now()+CAPTURE_INTERVAL_MS,
       busy:false,blocked:false,round:null,held:false};
     active=session;
@@ -273,12 +366,16 @@ export function createDestinationCapture({request,getCctvs=()=>[],distance,creat
     if(!cameraIds.length)return Promise.resolve();
     const contextId=config.incidentId ?? createId();
     if(!uuid(contextId)){publish({status:"error",message:"촬영 실행 ID를 만들지 못했습니다."});return Promise.resolve();}
-    const session={config,contextId,cameraIds,controller:new AbortController(),tickTimer:null,pollTimer:null,
+    const session={config,contextId,cameraIds,roadRounds:new Map(),roadRound:0,directionCounts:new Map(),deferredRoad:null,
+      controller:new AbortController(),tickTimer:null,pollTimer:null,
       nextTick:now()+CAPTURE_INTERVAL_MS,busy:false,blocked:false,round:null,held:false};
     active=session;
     publish({contextId,cameraIds:[...cameraIds]});
     onContext({contextId,config:clone(config),cameraIds:[...cameraIds]});
-    tickPlan(session);return startRound(session);
+    tickPlan(session);
+    // 출발·도착 변경은 이전 근거를 해제한 직후 같은 호출 안에서 새 안내 경로를 계산한다.
+    // 첫 요청도 그 계산이 끝난 경로를 읽어야 앞 신고의 도로를 보내지 않는다.
+    return getCaptureRoads ? Promise.resolve().then(()=>startRound(session)) : startRound(session);
   }
   function retry(){
     const session=active;

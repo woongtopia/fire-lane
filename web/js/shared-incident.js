@@ -34,8 +34,51 @@ function validRow(row,profile){
     && ["passable","impassable"].includes(row.decision) && typeof row.reason==="string";
 }
 
+function validateFrameEvidence(snapshot){
+  const observations=snapshot.direction_observations,roads=snapshot.confirmed_roads;
+  if(observations===undefined && roads===undefined)return;
+  const colors=new Set(["green","yellow","red"]);
+  const directions=new Set(),confirmed=new Set();
+  if(!Array.isArray(observations) || !Array.isArray(roads))
+    throw new Error("출동의 CCTV 관측과 도로 확정 목록을 함께 확인할 수 없습니다.");
+  for(const road of roads){
+    if(!validId(road?.road_segment_id) || !colors.has(road.color) || confirmed.has(road.road_segment_id))
+      throw new Error("출동 도로의 확정 판정이 올바르지 않습니다.");
+    confirmed.add(road.road_segment_id);
+  }
+  for(const row of observations){
+    const key=JSON.stringify([row?.camera_id,row?.direction_id,row?.road_segment_id]);
+    const measured=colors.has(row?.ai_color) && validId(row?.analysis_result_id)
+      && confirmed.has(row.road_segment_id);
+    const failed=row?.ai_color===null && row.analysis_result_id===null && row.free_width_m===null;
+    if(!validId(row?.camera_id) || !validId(row.direction_id) || !validId(row.road_segment_id)
+      || !(measured || failed) || !validId(row.photo_id) || !Number.isSafeInteger(row.photo_version)
+      || row.photo_version<1 || directions.has(key))throw new Error("출동 CCTV의 방향·사진 근거가 올바르지 않습니다.");
+    directions.add(key);
+  }
+}
+
+export function blockedIncidentRoads(snapshot){
+  const blocked=new Set();
+  for(const [id,color] of incidentRoadColors(snapshot))if(color==="red")blocked.add(id);
+  for(const row of snapshot.judgments){
+    if(row.vehicle_profile_id!==snapshot.vehicle_profile_id || row.status==="revoked")continue;
+    if(row.decision==="impassable")blocked.add(row.road_segment_id);
+    else blocked.delete(row.road_segment_id);
+  }
+  return [...blocked];
+}
+
+export function incidentRoadColors(snapshot){
+  const colors=new Map((snapshot.confirmed_roads ?? []).map(row=>[row.road_segment_id,row.color]));
+  for(const row of snapshot.direction_observations ?? []){
+    if(row.ai_color===null && !colors.has(row.road_segment_id))colors.set(row.road_segment_id,"unknown");
+  }
+  return colors;
+}
+
 export function createSharedIncident({request,makeId=newBrowserId,makeKey=newIdempotencyKey}){
-  let binding=null,snapshot=null,error="",online=false,revision=0,read=null;
+  let binding=null,snapshot=null,error="",online=false,revision=0,read=null,readController=null;
   const listeners=new Set(),keys=new Map();
   const emit=()=>{for(const listener of listeners)listener();};
   const path=()=>`/incidents/${binding.id}`;
@@ -54,6 +97,7 @@ export function createSharedIncident({request,makeId=newBrowserId,makeKey=newIde
       || !validId(value.vehicle_profile_id) || (binding.dataset==="real" ? value.scenario_id!=null : !validId(value.scenario_id))
       || binding.definition && !sameDispatch(value,binding.definition) || !Array.isArray(value.judgments))
       throw new Error("서버의 신고 위치·차량·시나리오를 확인할 수 없습니다.");
+    validateFrameEvidence(value);
     const slot=row=>JSON.stringify([row.road_segment_id,row.vehicle_profile_id]);
     const roads=new Set();
     for(const row of value.judgments){
@@ -72,7 +116,9 @@ export function createSharedIncident({request,makeId=newBrowserId,makeKey=newIde
     return snapshot;
   }
   function call(url,options={}){
-    const signal=AbortSignal.any([binding.abort.signal,AbortSignal.timeout(15000)]);
+    const signals=[binding.abort.signal,AbortSignal.timeout(15000)];
+    if(options.signal)signals.push(options.signal);
+    const signal=AbortSignal.any(signals);
     return request(url,{...options,signal});
   }
   function writeKey(url,body){
@@ -83,13 +129,15 @@ export function createSharedIncident({request,makeId=newBrowserId,makeKey=newIde
   function refresh(){
     if(!binding)return Promise.resolve(null);
     if(read)return read;
-    const epoch=revision;
+    const epoch=revision,controller=new AbortController();
+    readController=controller;
+    const current=()=>epoch===revision && !controller.signal.aborted;
     const url=path(),creating=binding.definition && !snapshot;
     const key=creating ? writeKey(url,binding.definition) : null;
-    read=call(url,creating ? {method:"PUT",body:binding.definition,idempotencyKey:key.idempotencyKey} : {})
-      .then(result=>{if(epoch!==revision)return null;const value=accept(result);if(key)keys.delete(key.signature);return value;})
-      .catch(cause=>{if(epoch===revision){online=false;error=cause.message;emit();}throw cause;})
-      .finally(()=>{if(epoch===revision)read=null;});
+    read=call(url,{...(creating ? {method:"PUT",body:binding.definition,idempotencyKey:key.idempotencyKey} : {}),signal:controller.signal})
+      .then(result=>{if(!current())return null;const value=accept(result);if(key)keys.delete(key.signature);return value;})
+      .catch(cause=>{if(!current())return null;online=false;error=cause.message;emit();throw cause;})
+      .finally(()=>{if(readController===controller){read=null;readController=null;}});
     return read;
   }
   async function mutate(roadId,url,body,verify){
@@ -113,6 +161,7 @@ export function createSharedIncident({request,makeId=newBrowserId,makeKey=newIde
   const current=(roadId,vehicleId=snapshot?.vehicle_profile_id)=>online &&
     snapshot?.judgments.find(row=>row.road_segment_id===roadId && row.vehicle_profile_id===vehicleId) || null;
   return {state,reset,refresh,current,
+    cancelRefresh(){readController?.abort();readController=null;read=null;},
     async create(dataset,definition){begin(makeId(),dataset,definition,false);return refresh();},
     async open(id,dataset,{observer=true}={}){begin(id,dataset,null,observer);return refresh();},
     save(body){return mutate(body.road_segment_id,`${path()}/judgments`,body,row=>row.status==="active" &&

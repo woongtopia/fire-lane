@@ -43,10 +43,10 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
     for(const [photoId,run] of runs)cancelRun(photoId,run);
   }
   const terminal=value=>["complete","completed","succeeded","success","ready","estimated","failed","unavailable","cancelled","stale"].includes(value?.status);
-  const boundAnalysis=(photo,analysis)=>analysis?.is_current===false
+  const boundAnalysis=(photo,analysis,profile)=>analysis?.is_current===false
     || (analysis?.version!==undefined && analysis.version!==photo.version)
     || (analysis?.photo_id!==undefined && analysis.photo_id!==photo.photoId)
-    || (analysis?.result?.vehicle_profile_id && analysis.result.vehicle_profile_id!==vehicleProfileId)
+    || (analysis?.result?.vehicle_profile_id && analysis.result.vehicle_profile_id!==profile)
     || (analysis?.result?.config_id && analysis.result.config_id!==configId)
     || (analysis?.result?.road_segment_id && photo.roadId && analysis.result.road_segment_id!==photo.roadId)
     ? {...analysis,status:"stale",is_current:false,result:null} : analysis;
@@ -164,7 +164,7 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
         const response=await call(`/analysis-jobs/${encodeURIComponent(run.jobId)}`,{signal:run.controller.signal});
         if(!currentRun(photo,run)) return;
         if(response?.job_id && response.job_id!==run.jobId)throw new Error("분석 작업 식별자가 요청과 다릅니다.");
-        let analysis=boundAnalysis(photo,response);
+        let analysis=boundAnalysis(photo,response,run.profile);
         if(analysis?.status==="succeeded"){
           const current=normalize(await call(`/photos/${encodeURIComponent(photo.photoId)}`,{signal:run.controller.signal}));
           if(!currentRun(photo,run))return;
@@ -180,14 +180,16 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
       }
     },pollMs);
   }
-  async function analyze(photo,{signal}={}){
+  async function analyze(photo,{signal,incidentId=null,directionId=null,vehicleProfileId:profile=vehicleProfileId}={}){
     signal?.throwIfAborted();
-    const key=`${photo.photoId}:${photo.version}`;
+    if((incidentId!=null)!==(directionId!=null) || directionId!=null && (typeof directionId!=="string" || !/^[A-Za-z0-9_.:-]{1,128}$/.test(directionId)))
+      throw new Error("출동 신고 ID와 CCTV 촬영 방향을 함께 확인해 주세요.");
+    const key=JSON.stringify([photo.photoId,photo.version,incidentId,directionId,profile]);
     let run=runs.get(photo.photoId);
     if(run?.key===key && run.externalSignal===signal && run.pending) return run.pending;
     if(run?.key!==key || run.accepted || run.externalSignal!==signal){
       cancelRun(photo.photoId,run);
-      run={key,idempotencyKey:newIdempotencyKey(),clientRunId:newIdempotencyKey(),startedAt:now(),sequence:++requestSequence,
+      run={key,profile,idempotencyKey:newIdempotencyKey(),clientRunId:newIdempotencyKey(),startedAt:now(),sequence:++requestSequence,
         controller:new AbortController(),timer:null,externalSignal:signal};
       run.onAbort=()=>cancelRun(photo.photoId,run);
       signal?.addEventListener("abort",run.onAbort,{once:true});
@@ -196,9 +198,9 @@ export function createCctvPhotoApi({request=apiFetch,storage=()=>globalThis.sess
     run.pending=(async()=>{
       const response=await call("/analysis-jobs",{method:"POST",
         signal:run.controller.signal,idempotencyKey:run.idempotencyKey,body:{photo_id:photo.photoId,config_id:configId,
-          vehicle_profile_id:vehicleProfileId,client_run_id:run.clientRunId}});
+          vehicle_profile_id:profile,client_run_id:run.clientRunId,...(incidentId==null ? {} : {incident_id:incidentId,direction_id:directionId})}});
       if(!currentRun(photo,run)) throw new DOMException("취소됨","AbortError");
-      const analysis=boundAnalysis(photo,response);
+      const analysis=boundAnalysis(photo,response,profile);
       if(!terminal(analysis) && (typeof analysis?.job_id!=="string" || !analysis.job_id))
         throw new Error("접수한 AI 분석 작업을 확인할 수 없습니다. 다시 요청해 주세요.");
       run.jobId=analysis?.job_id;

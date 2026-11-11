@@ -212,6 +212,21 @@ test("다른 브라우저가 재확인 대기 중인 신고를 처음 열어도 
   assert.deepEqual(shown(),["direct"]);assert.doesNotMatch(ui.find("[data-route-summary]").textContent,/재확인 대기/);
 });
 
+test("다른 도로의 새 차단으로 이전 안내가 끊겨도 재확인 중인 관제 불가 도로를 우회로로 열지 않는다",async t=>{
+  const fixture=heldGuideFixture(), permission={roadId:"direct",judgmentId:"blocked-by-operator"};
+  const policy=(p,hold)=>({denied:p.seg_uid==="tail" && fixture.state.tailBlocked ||
+    p.seg_uid==="direct" && (hold || fixture.state.phase==="active"),cost:p.length_m});
+  const ui=await setup(t,{beforeInit:fixture.beforeInit,routeOptions:()=>({
+    incidentId:"dispatch",judgmentIds:[permission.judgmentId],edgePolicy:p=>policy(p,false),
+    previousGuidancePolicy:fixture.state.phase==="waiting" ? p=>policy(p,true) : null})});
+  ui.routing.restoreEndpoints({...fixture.from,roadC:fixture.from.c},{...fixture.to,roadC:fixture.to.c});
+  assert.deepEqual(ui.routing.getRoute().features.map(f=>f.properties.seg_uid),["entry","middle","tail"]);
+  fixture.state.phase="waiting";ui.routing.refresh();
+  fixture.state.tailBlocked=true;ui.routing.refresh();
+  assert.equal(ui.routing.getRoute().ok,false);
+  assert.equal(ui.sources.get("od-route").data.features.length,0);
+});
+
 // 실제 공통 목록과 OD를 실행하고 사진창·설치 선택의 외부 효과만 대신한다.
 function routePhotosHarness(){
   let catalog={status:"loading",dataset:"real"},selected=null,coverage=null,destroys=0;

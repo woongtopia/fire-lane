@@ -136,7 +136,8 @@ export function createSharedIncidentPanel({host,store,input,restore,onBound,onSn
   poll();render();
   return {sync,hasPendingLink:()=>Boolean(link),restoreDataset:()=>link?.dataset ?? null,restoring:()=>restoring,
     boundId:()=>store.state().online ? bound : null,
-    pause(){paused=true;poll();},resume(){paused=false;onFocus();poll();},
+    pause(){paused=true;++generation;busy=false;task=null;store.cancelRefresh?.();poll();},
+    resume(){paused=false;onFocus();poll();},
     destroy(){disposed=true;++generation;poll();unsub();store.reset();
       browser.removeEventListener("focus",onFocus);doc.removeEventListener("visibilitychange",onFocus);}
   };

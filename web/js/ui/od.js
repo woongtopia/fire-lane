@@ -428,8 +428,8 @@ function recompute(){
       ROUTE_CHOICES={...choices,vehicle:options.vehicle ? {...options.vehicle} : null};
       ROUTE=choices[ROUTE_POLICY];showRoute(ROUTE);
     };
-    const normal=(deferReview=true)=>computeRouteChoices(OD.from,OD.to,{...options,previousRoute:previous,
-      preferredRoute:priorRoadRoutes.get(options.reviewedRoad?.roadId),deferReview});
+    const normal=()=>computeRouteChoices(OD.from,OD.to,{...options,previousRoute:previous,
+      preferredRoute:priorRoadRoutes.get(options.reviewedRoad?.roadId),deferReview:true});
     let result;
     if(options.previousGuidancePolicy){
       // 같은 판단들이 반영된 화면이면 실제 안내선을 유지한다. 다른 PC에서 처음 열면
@@ -438,7 +438,8 @@ function recompute(){
       result=computeRouteChoices(OD.from,OD.to,{edgePolicy:options.previousGuidancePolicy,
         reviewedRoad:options.previousReviewedRoad, previousRoute:heldGuide.route, holdGuidance:true});
       if(result.reviewStatus==="awaiting")heldGuide.route=result.safe;
-      else result={...normal(false),reviewStatus:"holdUnavailable"};
+      // 이전 선의 다른 구간이 막혀도 재판단 중인 도로에는 기존 관제 결정을 계속 적용한다.
+      else result={...result,reviewStatus:"holdUnavailable"};
     }else{heldGuide=null;result=normal();}
     lastJudgments=judgments;
     const {finishReview,...choices}=result;
@@ -815,8 +816,9 @@ export function initOD({routePhotos=null,routeReview=null,routeOptions=() => ({}
     noteIncident(OD.to,destination); OD.from=origin;OD.to=destination;
     refreshClock();endPick();closeDrop();redraw();notifyEndpoints();recompute();render();
   };
-  if(!HOST || !HOST.addEventListener) return {refresh,setDestination,restoreEndpoints};   // 패널이 없어도 지도는 뜬다
-  bindPanel();
-  render();
-  return {refresh,setDestination,restoreEndpoints};
+  if(HOST?.addEventListener){
+    bindPanel();
+    render();
+  }
+  return {refresh,setDestination,restoreEndpoints,getRoute:()=>ROUTE};
 }

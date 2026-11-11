@@ -64,7 +64,7 @@ class Judgment(RequestModel):
 
     @model_validator(mode="after")
     def paired(self) -> Self:
-        if ((self.capture_request_id is None) != (self.direction_id is None)
+        if ((self.capture_request_id is not None and self.direction_id is None)
                 or (self.expected_judgment_id is None) != (self.expected_version == 0)):
             raise ValueError("촬영 회차와 방향, 이전 판단 ID와 버전을 함께 확인하세요.")
         return self

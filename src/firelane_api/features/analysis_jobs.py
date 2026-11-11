@@ -1,10 +1,11 @@
 """Three-dimensional saved-photo analysis: queue and inspect one job."""
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Self
+from uuid import UUID
 
 from fastapi import BackgroundTasks
-from pydantic import Field, StrictStr
+from pydantic import Field, StrictStr, model_validator
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
@@ -25,6 +26,14 @@ class CreateJobIn(RequestModel):
     photo_id: Identifier
     config_id: Identifier
     vehicle_profile_id: Identifier
+    incident_id: UUID | None = None
+    direction_id: Annotated[StrictStr, Field(min_length=1, max_length=128, pattern=r"^[a-zA-Z0-9_.:-]+$")] | None = None
+
+    @model_validator(mode="after")
+    def incident_direction(self) -> Self:
+        if (self.incident_id is None) != (self.direction_id is None):
+            raise ValueError("출동 신고 ID와 CCTV 촬영 방향을 함께 입력하세요.")
+        return self
 
 
 read_router = api_router(permission=READ, tags=["analysis-jobs"])
@@ -45,10 +54,10 @@ def create_analysis_job(
     service = _service(request)
 
     def save(tx: ScopedTransaction) -> StoredResponse:
-        response = service.enqueue(tx, **body.model_dump(mode="python"))
+        response = service.enqueue(tx, **body.model_dump(mode="json", exclude_none=True))
         return StoredResponse(202, response, resource_id=response["job_id"])
 
-    result = execute_idempotent(request, payload=body.model_dump(mode="json"), action=save)
+    result = execute_idempotent(request, payload=body.model_dump(mode="json", exclude_none=True), action=save)
     background_tasks.add_task(service.run_job, resolve_context(request), result.body["job_id"])
     return JSONResponse(result.body, status_code=result.status_code,
                         background=background_tasks)
