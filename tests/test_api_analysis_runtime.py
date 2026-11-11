@@ -483,3 +483,17 @@ def test_missing_dacup_runtime_fails_only_the_dacup_photos_of_a_batch(workers, m
     assert outcomes[0].status == "estimated"
     assert isinstance(outcomes[1], analysis_runtime.AnalysisRuntimeError)
     assert outcomes[1].reason_code == "dependency_unavailable"
+
+
+def test_batch_and_one_at_a_time_runs_give_the_same_estimate_for_each_photo(workers, monkeypatch):
+    """묶음과 단건의 결과가 사진마다 같다(#418). 가짜 작업자라 실제 모델의 픽셀 일치는 확인하지 않는다."""
+    many_worker(workers, monkeypatch)
+    photos = [b"photo one", b"photo two", b"photo three"]
+
+    batched = analysis_runtime.analyze_photos([(photo, 6.0, False) for photo in photos])
+    singles = [analysis_runtime.analyze_photo(photo, 6.0) for photo in photos]
+
+    assert len(workers.many_calls[0]) == 3 and [len(call) for call in workers.many_calls[1:]] == [1, 1, 1]
+    assert batched == singles
+    assert [outcome.preview["source"]["sha256"] for outcome in batched] == [
+        hashlib.sha256(photo).hexdigest() for photo in photos]
