@@ -32,6 +32,7 @@ def test_team_overlay_enables_public_api_without_screen_credentials():
     edge = config["services"]["edge"]
     assert set(edge) == {"environment", "volumes"}
     assert not any("team-login" in value for value in edge["volumes"])
+    assert not any("api-check.html" in value for value in edge["volumes"])
     assert re.fullmatch(r"\$\{FIRELANE_PUBLIC_HOST:\?[^}]+\}", edge["environment"]["FIRELANE_PUBLIC_HOST"])
     assert all(value.endswith(":ro") for value in edge["volumes"])
     assert not any("data/processed" in value or ".secrets" in value for value in edge["volumes"])
@@ -257,9 +258,9 @@ SESSION = "firelane_session=synthetic-session"
 OLD_BASIC = "Basic " + base64.b64encode(b"test-viewer:synthetic-password").decode("ascii")
 
 
-@pytest.mark.parametrize("path", ["/", "/index.html", "/api-check.html", "/scene3d/integrated/",
+@pytest.mark.parametrize("path", ["/", "/index.html", "/scene3d/integrated/",
                                   "/scene3d/vehicles/",
-                                  "/scene3d/?mode=fixture", "/scene3d/deployment.json",
+                                  "/scene3d/deployment.json",
                                   "/scene3d/gis/generated/expansion.json", "/src/contracts/scene_package_draft.json"])
 def test_actual_nginx_serves_runtime_assets_without_login_or_cookies(nginx_site, path):
     for options in ({}, {"authorization": OLD_BASIC}, {"authorization": "Bearer synthetic-api-token"},
@@ -279,6 +280,15 @@ def test_old_login_url_redirects_to_gis_and_photo_mode_declares_public(nginx_sit
     assert status == 200 and json.loads(body) == {"mode": "shared", "auth": "public"}
     assert headers["Content-Type"].startswith("application/json")
     assert _request(nginx_site, "/_firelane_session", cookie=SESSION)[0] == 404
+
+
+@pytest.mark.parametrize("path", ["/api-check.html", "/scene3d/", "/scene3d/?mode=fixture",
+                                  "/scene3d/index.html", "/scene3d/index.html?mode=fixture"])
+def test_local_tools_stay_unavailable_even_when_old_files_are_present(nginx_site, path):
+    # The fixture deliberately contains the old HTML files. Neither a direct
+    # URL nor an old login cookie may expose them through the EC2 routes.
+    for cookie in (None, SESSION):
+        assert _request(nginx_site, path, cookie=cookie)[0] == 404
 
 
 @pytest.mark.parametrize("path", ["/.env", "/README.md", "/tests/leak.json", "/unit.test.mjs", "/private.py",

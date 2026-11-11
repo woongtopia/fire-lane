@@ -14,5 +14,4 @@ services:
       - ./scene3d:/usr/share/firelane/scene3d:ro
       - ./src/contracts/scene_package_draft.json:/usr/share/firelane/src/contracts/scene_package_draft.json:ro
       - ./src/contracts/placement_policy_draft.json:/usr/share/firelane/src/contracts/placement_policy_draft.json:ro
-      - ./infra/web/api-check.html:/opt/firelane/api-check.html:ro
       - ./infra/web/team-site-deployment.json:/opt/firelane/team-site-deployment.json:ro

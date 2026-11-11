@@ -45,6 +45,15 @@ ADMIN_TOOLS = frozenset({
     "tools/api_tokens.py", "tools/db_backup.py", "tools/db_bootstrap.py",
     "tools/db_check_privileges.py", "tools/db_load_roads.py", "tools/prepare_scene3d.py",
 })
+# Keep developer pages and synthetic scenes in the checkout, not EC2 releases.
+# app/press.js and the core/view modules are shared by the integrated screen.
+LOCAL_ONLY_RUNTIME_PATTERNS = (
+    "infra/web/api-check.html",
+    "scene3d/index.html", "scene3d/style.css",
+    "scene3d/app/main.js", "scene3d/app/request.js",
+    "scene3d/app/status-text.js", "scene3d/app/recover.js",
+    "scene3d/fixtures/synthetic-*.scene.json", "scene3d/fixtures/trial-road.js",
+)
 RUNTIME_SUFFIXES = frozenset({
     ".py", ".js", ".mjs", ".html", ".css", ".json", ".geojson", ".svg", ".png",
     ".jpg", ".jpeg", ".webp", ".ico", ".woff", ".woff2", ".pbf", ".bin", ".glb",
@@ -98,6 +107,8 @@ def _forbidden(value: str) -> bool:
 
 def _runtime_path(value: str) -> bool:
     if _forbidden(value):
+        return False
+    if any(fnmatch.fnmatchcase(value, pattern) for pattern in LOCAL_ONLY_RUNTIME_PATTERNS):
         return False
     path = PurePosixPath(value)
     if value in ROOT_FILES:
