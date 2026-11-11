@@ -11144,3 +11144,13 @@ DaCUP을 쓰지 않는 서비스 방향에 맞춰 GIS 사진창의 DaCUP 보기 
 저장된 DaCUP 결과·근거 조회 API와 실험 코드는 보존한다. 사용자 요청은 화면 선택·입력 제거로 한정하며, 리뷰의 과거 DaCUP 판단을 새 설정으로 전환하는 처리는 이번에 추가하지 않는다. 이는 운영 DB에 과거 판단이 없음을 실사한 결과가 아니며 기존 판단 재확인 정책을 변경하지 않는다.
 
 강제자 — `scene3d/integrated/analysis-panel.test.mjs`(설정 입력칸 없이 SegFormer로 제출), `scene3d/cctv/analysis-api.test.mjs`(비활성 설정에서 HTTP 요청 0건), `tests/web_cctv_photos.test.mjs`·`tests/web_photo_judgment_ui.test.mjs`(GIS 탭 목록과 기존 사진·판단 동작).
+
+## 423. 개발용 점검·합성 화면은 로컬에 남기고 EC2 배포에서 제외한다
+
+> 2026-11-11 · 사용자 요청 · [#451](https://github.com/woongtopia/fire-lane/issues/451)
+
+API 연결 점검과 3D 합성 시험은 개발·문제 확인용 보조 화면이므로 공용 시연의 기본 GIS·3D 통합 화면과 구분한다. 사용자 요청에 따라 `/api-check.html`과 `/scene3d/?mode=fixture`는 로컬에서 유지하고 EC2에서는 404로 제외한다. 두 도구의 원본·로컬 Compose·serve 실행은 보존하며 EC2 패키저에서 점검 HTML, 합성 편집기의 전용 진입 파일·시험 장면만 제외한다. 통합 화면이 재사용하는 `app/press.js`와 공통 배치·표시 코드는 계속 배포한다. 기존 EC2의 과거 릴리스나 업무 자료를 삭제하는 작업은 포함하지 않는다.
+
+점검 HTML의 접속 성공은 서버 전체 정상 여부를 대신하지 않는다. 배포기의 `HealthService`는 기존 API·DB·저장소·모델 준비 상태를 그대로 확인하고 real·simulation catalog, 공개 모드·세션 응답과 잘못된 Bearer의 인증 거부 검사도 유지한다. 공개 릴리스의 화면 검사만 GIS·3D 통합 화면 200과 로컬 전용 두 화면 404로 바꾼다. 검증 대상 릴리스의 점검 HTML 포함 여부로 화면 검사 조건을 고르며, 사전 점검·같은 버전 재검증·복구에서는 이전 공개 릴리스의 점검 페이지 200과 보호 릴리스의 401 조건을 보존한다.
+
+강제자 — `tests/test_package_ec2_team.py`(시험 전용 파일 제외·공용 의존 파일 포함·로컬 원본 보존), `tests/test_ec2_team_site.py`(두 화면 404·GIS/3D/공통 API 제공), `tests/test_deploy_ec2_release.py`(제외 경로 검사와 기존 상태·API 검사), `tests/test_api_web.py`·`tests/test_api_web_scene3d.py`(로컬 점검·3D 제공). 이 기록은 작업 브랜치 구현 기준이며 실제 통과 결과는 PR에 남긴다. dev 반영·EC2 배포·외부 화면 확인은 이슈의 완료 조건으로 별도 확인한다.

@@ -23,6 +23,8 @@
 | 공통 API(팀 HTTPS) | `https://<재웅이 전달한 이름>/api/v1` | 2026-10-26에 추가한 HTTPS 연결 방식을 아래 신규 팀 서버에서도 이어 사용한다. 인증 방식별 헤더는 §2를 따른다. 주소·공인 IP·SSH 키는 저장소·채팅에 붙이지 않는다. 발급·갱신은 [API 안내의 HTTPS 절](../infra/api/README.md#팀원-https-api-주소ec2), 결정은 DECISIONS §368 |
 | 팀 EC2(HTTPS) | Git 제외 `.secrets/ec2-team-site.json`의 주소 | 2026-10-27 신규 EC2 복구·배포. 최초 GIS `/`·3D `/scene3d/integrated/`·API 점검 `/api-check.html`은 팀 화면 로그인, `/api/v1`은 개인 Bearer 인증을 썼다. 11/3 dev `6c1f0770`·DB `b250c46c0794`를 반영해 팀원 4명은 팀 로그인 한 번으로 화면과 `/api/v1`을 함께 쓰며 멘토 계정은 제거했다(DECISIONS §399). 11/3 PR #403의 공개 시연 모드와 11/5 dev `02494eb2`·DB `c361d57d1805`·B2 모델까지 반영돼 현재는 로그인 없이 GIS·3D·`/api/v1`을 쓴다(EXP-20261105-08). 접속값은 저장소·채팅에 붙이지 않는다. [팀 화면 안내](../infra/api/README.md#ec2-팀-전용-gis3d-화면), DECISIONS §398 |
 
+2026-11-11 로컬 전용 분리([#451](https://github.com/woongtopia/fire-lane/issues/451), DECISIONS §423): 공유 기본 화면은 EC2의 GIS `/`와 3D `/scene3d/integrated/`다. API 점검 `/api-check.html`·합성 시험 `/scene3d/?mode=fixture`는 로컬 `http://127.0.0.1:8080`에서 유지하고 새 EC2 릴리스에서는 404로 제외한다. 자동 상태 검사와 실제 API 조회는 유지한다. 작업 브랜치의 코드·검사 준비이며 dev 반영·EC2 적용은 이슈의 실제 배포 근거로 확인한다. 위 표와 아래의 날짜별 API 점검 200은 과거 배포 기록이다.
+
 공통 API 경로 접두사는 `/api/v1`이다. 화면 코드는 `web/js/api-client.js`의 `apiFetch("/roads/status", {query})`처럼 접두사 없이 부른다.
 
 2026-10-27 최초 조회 당시에는 기존 EC2 주소를 사용할 수 없었다. CloudTrail에서 기존 인스턴스의 2026-10-26 14:25:12 KST 종료·삭제 성공을 확인했고 당시 EC2·기존 EBS·스냅샷은 조회되지 않았다. PC의 `FireLane/backups/ec2-retirement-20261026` 백업은 격리 PostgreSQL 18.6에서 31개 테이블·7,463행의 불일치 0건을 확인했다. 이후 사용자 승인으로 신규 EC2에 DB·기존 S3 객체 4개를 복원하고 `c126797e`의 팀 HTTPS 화면을 배포했다. 화면·API 외부 조회는 확인했지만 최종 장애물 전후 분석·우회와 브라우저 조작·렌더링은 미검증이며 #342 전체 완료로 보지 않는다.
