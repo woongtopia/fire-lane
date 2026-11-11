@@ -59,9 +59,11 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   const sharedRevisions=new Map(),analysisSequences=new Map();
   const catalogListeners = new Set(), selectionListeners = new Set(), judgmentListeners = new Set();
   const reducedMotion = document.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)");
-  let reviewSites=[];
+  /* reviewSites: 빨강으로 깜빡이는 지점 — 관제자 판단 뒤 사진 변화가 두 회차 이어지고 AI 판정이 불가·주의라 재확인을 요청한 곳.
+     blockedSites: 그 밖에 불가·주의이거나 관제자가 불가로 판단한 지점 — 깜빡임 없이 빨강으로 둔다(#445, DECISIONS §407-5·§415). */
+  let reviewSites=[],blockedSites=[];
   function paintCctv(siteId=highlightedSiteId){
-    setCctvSignHighlight(map,siteId,reviewSites,{reducedMotion:reducedMotion?.matches===true});
+    setCctvSignHighlight(map,siteId,reviewSites,{reducedMotion:reducedMotion?.matches===true,blockedSiteIds:blockedSites});
   }
   function roadNeedsReview(roadId){
     if(!roadId)return false;
@@ -70,12 +72,15 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     return ["shared","photo"].includes(state?.originalSource) && ["blocked","needs_cv"].includes(state.originalVerdict);
   }
   function reviewSiteIds(scope){
-    if(!scope || !review)return [];
-    const nearby=new Set(scope.ids["m-cctv"]),sites=new Set(),checkedRoads=new Map();
+    if(!scope || !review)return {changed:[],blocked:[]};
+    const nearby=new Set(scope.ids["m-cctv"]),changed=new Set(),blocked=new Set(),checkedRoads=new Map();
+    const changedRoads=new Set(review.changedRoads?.() ?? []);
     function inspect(siteId,roadId){
-      if(!nearby.has(siteId) || !roadId || sites.has(siteId))return;
+      if(!nearby.has(siteId) || !roadId)return;
+      if(changedRoads.has(roadId)){changed.add(siteId);return;}
+      if(blocked.has(siteId))return;
       if(!checkedRoads.has(roadId))checkedRoads.set(roadId,roadNeedsReview(roadId));
-      if(checkedRoads.get(roadId))sites.add(siteId);
+      if(checkedRoads.get(roadId))blocked.add(siteId);
     }
     for(const camera of virtualScenario?.cameras ?? []){
       if(distanceMeters(scope.center,[camera.longitude,camera.latitude])>scope.radiusM)continue;
@@ -83,7 +88,8 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
       inspect(camera.camera_id,camera.road_segment_id);
     }
     for(const row of review.pendingRechecks?.() ?? []){
-      if(row.status==="needs_review" && row.direction_id && nearby.has(row.camera_id))sites.add(row.camera_id);
+      // 재확인 조건(두 회차 연속 변화 + 불가·주의)은 서버와 judgment-frame-policy 가 정한다. 사진창 깜빡임과 같은 행을 쓴다.
+      if(row.status==="needs_review" && row.direction_id && nearby.has(row.camera_id))changed.add(row.camera_id);
     }
     if(captureScope){
       for(const {siteId,roadId} of getCaptureCameraRoads(captureScope.contextId))inspect(siteId,roadId);
@@ -95,13 +101,14 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
         }
       }
     }
-    return [...sites].sort();
+    return {changed:[...changed].sort(),blocked:[...blocked].filter(id=>!changed.has(id)).sort()};
   }
   function syncReviewSigns(){
     if(!map || destroyed)return;
-    const sites=reviewSiteIds(getDispatchScope());
-    if(sites.length===reviewSites.length && sites.every((id,index)=>id===reviewSites[index]))return;
-    reviewSites=sites;
+    const {changed,blocked}=reviewSiteIds(getDispatchScope());
+    const same=(next,current)=>next.length===current.length && next.every((id,index)=>id===current[index]);
+    if(same(changed,reviewSites) && same(blocked,blockedSites))return;
+    reviewSites=changed;blockedSites=blocked;
     paintCctv();
   }
   const onMotionChange=()=>{if(reviewSites.length)paintCctv();};
@@ -778,7 +785,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     if(context.spec?.id === "m-cctv" && highlightedSiteId &&
       context.properties?.cctv_site_id !== highlightedSiteId) clearHighlight();
     let photoOptions;
-    if(context.spec?.id==="m-cctv" && reviewSites.includes(markerSite)){
+    if(context.spec?.id==="m-cctv" && (reviewSites.includes(markerSite) || blockedSites.includes(markerSite))){
       const pictures=photoGroups?.find(group=>group.siteId===markerSite)?.photos ?? [];
       const rechecks=(review.pendingRechecks?.() ?? []).filter(row=>row.camera_id===markerSite && row.status==="needs_review");
       const requested=pictures.find(photo=>!photo.example && rechecks.some(row=>
@@ -904,7 +911,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
 
   function attachToMap(nextMap){
     if(destroyed || map === nextMap) return;
-    if(reviewSites.length){reviewSites=[];paintCctv(null);}
+    if(reviewSites.length || blockedSites.length){reviewSites=[];blockedSites=[];paintCctv(null);}
     clearHighlight();
     map?.off("remove",onMapRemove);
     map?.off("load",syncPhotoRoad);
@@ -918,7 +925,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
   }
 
   function onSignsLoaded(){
-    if(reviewSites.length)paintCctv();
+    if(reviewSites.length || blockedSites.length)paintCctv();
   }
 
   function onMapRemove(){
@@ -938,7 +945,7 @@ export function createCctvPhotoSupport({review=null,autoFocus=true,focusMode="ph
     if(destroyed) return;
     destroyed = true;virtualRequest?.abort();
     reducedMotion?.removeEventListener("change",onMotionChange);
-    if(reviewSites.length){reviewSites=[];paintCctv(null);}
+    if(reviewSites.length || blockedSites.length){reviewSites=[];blockedSites=[];paintCctv(null);}
     unsubscribeJudgments?.();
     judgmentListeners.clear();
     sharedGeneration++;unsubscribeAnalysis?.();sharedApi?.destroy();

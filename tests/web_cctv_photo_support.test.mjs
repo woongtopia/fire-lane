@@ -144,6 +144,7 @@ test("이번 신고의 재확인 방향은 지도에 표시하고 철회·신고
   rows=[{...row,status:"needs_review"},{camera_id:"unconfirmed",status:"needs_review"}];notify();
   assert.ok(icon().flat(Infinity).includes(site));
   assert.ok(icon().flat(Infinity).includes("sign-cctv-needs-review"));
+  assert.ok(!icon().flat(Infinity).includes("sign-cctv-needs-review-still"),"재확인 요청만 깜빡인다");
   motion.matches=true;motion.dispatchEvent(new Event("change"));
   assert.ok(icon().flat(Infinity).includes("sign-cctv-needs-review-still"),"동작 줄이기 설정은 빨강을 고정한다");
   rows=[{...row,status:"revoked"}];notify();
@@ -155,19 +156,22 @@ test("이번 신고의 재확인 방향은 지도에 표시하고 철회·신고
 
 test("경로와 별도로 사진의 불가·주의 근거만 마커에 표시하고 누르면 해당 방향 사진이 열린다",async t=>{
   const site=manifest.groups[1],picture=site.photos[1],road=roadByPhoto.get(picture.url);
-  const states=new Map();
-  const ui=setup(t,{supportOptions:{review:{getRoadState:id=>states.get(id)}}});
+  const states=new Map(),changedRoads=new Set();
+  const ui=setup(t,{supportOptions:{review:{getRoadState:id=>states.get(id),changedRoads:()=>[...changedRoads]}}});
   await Promise.all([ui.photos.ready,ui.photos.roadReady]);
   setDispatchScope(site.coordinates);
   t.after(()=>setDispatchScope(null));
-  const marker=()=>{
+  const names=()=>{
     ui.photos.syncReviewSigns();
     const icon=ui.sign.layout["icon-image"];
-    return Array.isArray(icon) && icon.flat(Infinity).some(name=>String(name).startsWith("sign-cctv-needs-review"));
+    return Array.isArray(icon) ? icon.flat(Infinity).filter(name=>String(name).startsWith("sign-cctv-needs-review")) : [];
   };
+  const marker=()=>names().length>0;
+  // 사진을 연 뒤에는 선택 테두리 그림(-selected)도 함께 쓰이므로 깜빡임 여부만 본다.
+  const blinking=()=>names().some(name=>!name.includes("-still"));
   for(const verdict of ["blocked","needs_cv"]){
     states.set(road,{originalSource:"photo",originalVerdict:verdict});
-    assert.equal(marker(),true,verdict);
+    assert.deepEqual(names(),["sign-cctv-needs-review-still"],`${verdict}: 처음부터 불가인 CCTV는 고정 그림을 쓴다`);
   }
   ui.fire("m-cctv-sign",{cctv_site_id:site.siteId});
   assertGalleryPhoto(ui,{group:site,photo:picture});
@@ -177,7 +181,15 @@ test("경로와 별도로 사진의 불가·주의 근거만 마커에 표시하
     states.set(road,state);assert.equal(marker(),false);
   }
   states.set(road,{originalSource:"shared",originalVerdict:"clear",record:{decision:"impassable"}});
-  assert.equal(marker(),true,"유효한 관제자 불가");
+  assert.deepEqual([marker(),blinking()],[true,false],"유효한 관제자 불가도 깜빡이지 않는다");
+  changedRoads.add(road);
+  assert.equal(blinking(),true,"이 탭의 프레임 정책이 변화 지속을 확인한 도로는 깜빡인다");
+  states.set(road,{originalSource:"photo",originalVerdict:"clear"});
+  assert.equal(blinking(),true);
+  changedRoads.clear();
+  assert.equal(marker(),false);
+  states.set(road,{originalSource:"shared",originalVerdict:"clear",record:{decision:"impassable"}});
+  assert.equal(marker(),true);
   setDispatchScope([125,34]);
   assert.equal(marker(),false,"다른 출동 범위에는 이전 CCTV를 표시하지 않는다");
 });

@@ -100,6 +100,12 @@ export function createIncidentFrameReview(){
       return {ok:true,record};
     },
     inspect,
+    // 관제자 판단 뒤 같은 변화가 두 회차 이어지고 불가·주의(red·yellow)가 확인된 도로. 지도 CCTV 깜빡임에 쓴다(#445).
+    changedRoads(vehicleKey){
+      return [...judgments.values()].filter(({anchor,record}) => inScope(anchor) && record.vehicleKey === vehicleKey
+        && record.status === "needs_review"
+        && record.reviewReason === "persistent_frame_change").map(({record}) => record.roadId);
+    },
     get(roadId,vehicleKey){
       const record = inspect(roadId,vehicleKey);
       return record?.status === "active" ? record : null;

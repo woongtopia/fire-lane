@@ -81,10 +81,25 @@ export function makeCctvReviewImage({selected,reducedMotion,elapsedMs,repaint}){
 }
 
 // 목록에서도 지도와 같은 원본 그림을 사용한다. 경로 갱신마다 다시 굽지 않는다.
-let cctvIconUrl, selectedCctvIconUrl;
-export function getCctvIconUrl({selected=false}={}){
-  return selected ? selectedCctvIconUrl ??= makeCctvSelectedImage().toDataURL("image/png")
-    : cctvIconUrl ??= makeCctvImage().toDataURL("image/png");
+/* verdict 를 주면 원판을 그 통행 판단색으로 칠한다(2026-11-10 사용자 요청, CCTV 목록·한 화면 창).
+   색은 지도와 같은 CONFIG.verdict 정본에서 읽는다. 선택된 지점은 판단색을 유지하고 테두리만 선택 보라색으로 둔다.
+   판단이 없으면 종전 그림(기본 원판·선택 보라 원판)을 그대로 쓴다. */
+const cctvIconUrls = new Map();
+export function getCctvIconUrl({selected=false,verdict=null}={}){
+  const rgb = verdict ? CONFIG.verdict?.[verdict]?.color : null;
+  const key = `${rgb ? verdict : ""}|${Boolean(selected)}`;
+  if(!cctvIconUrls.has(key)){
+    const canvas = rgb ? makeCctvVerdictImage(`rgb(${rgb.join(",")})`,selected)
+      : selected ? makeCctvSelectedImage() : makeCctvImage();
+    cctvIconUrls.set(key,canvas.toDataURL("image/png"));
+  }
+  return cctvIconUrls.get(key);
+}
+function makeCctvVerdictImage(disc,selected){
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = SIGN_PX;
+  drawCctv(canvas.getContext("2d"),disc,selected ? CCTV_SELECTED_COLOR : undefined);
+  return canvas;
 }
 
 /* 선택 표지. 종전의 파란 글로우(여백 96px 의 방사형 halo)는 원판보다 넓어

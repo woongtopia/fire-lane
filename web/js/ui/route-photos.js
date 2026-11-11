@@ -5,6 +5,17 @@ import {evidenceRoadId} from "../apartment-candidates.js";
 import {clipRoadsToCctvRadius} from "./cctv-road-coverage.js";
 import {createRouteCctvGrid} from "./route-cctv-grid.js";
 import {createRouteDirectionMatcher} from "../route-cctv-directions.js";
+// 통행 문구는 width-policy.js 의 PASSABILITY_LABELS 와 같다. 그 모듈은 CONFIG 전역이 필요해 여기서 직접 들여오지 않는다.
+const PASSABILITY_LABELS = {blocked:"통행 불가",needs_cv:"통행 가능 · 주의",clear:"통행 가능",unknown:"미상"};
+
+/* 경로 조각의 현재 판정(표시용). 판정 자체는 route.js·width-policy 가 정하며 여기서는 읽기만 한다.
+   같은 도로가 여러 조각이면 가장 나쁜 판정을 대표로 둔다(2026-11-10 사용자 요청, CCTV별 통행 판단). */
+const VERDICT_SEVERITY = {blocked:3,needs_cv:2,unknown:1,clear:0};
+const featureVerdict = properties => {
+  const verdict = properties?.demo_effective_verdict ?? properties?.demo_verdict ?? properties?.verdict;
+  return Object.hasOwn(VERDICT_SEVERITY,verdict) ? verdict : null;
+};
+const worseVerdict = (a,b) => (VERDICT_SEVERITY[b] ?? -1) > (VERDICT_SEVERITY[a] ?? -1) ? b : a;
 import {
   CAPTURE_RADIUS_M,
   selectDestinationCameras,
@@ -52,8 +63,9 @@ export function collectRoutePhotos(route, catalog,{cctvFeatures=null,radiusM=0}=
   for(const feature of route.features || []){
     const id = evidenceRoadId(route,feature.properties);
     if(typeof id === "string" && id && !roads.has(id)){
-      roads.set(id,{id,label:feature.properties.road_name || "도로명 미제공",order:roads.size+1,photos:[]});
+      roads.set(id,{id,label:feature.properties.road_name || "도로명 미제공",order:roads.size+1,photos:[],verdict:null});
     }
+    if(roads.has(id)) roads.get(id).verdict = worseVerdict(roads.get(id).verdict,featureVerdict(feature.properties));
     // 같은 도로 ID가 다시 나와도 분할·왕복 구간의 진행 거리를 보존한다.
     const measured = projectToRoad(origin,feature.geometry,lngScale);
     if(measured){
@@ -73,7 +85,7 @@ export function collectRoutePhotos(route, catalog,{cctvFeatures=null,radiusM=0}=
       if(!projection || projection.distanceM > nearbyRadiusM+1e-7) continue;
       const road = roads.get(section.id);
       if(!nearbyRoads.has(road.id))
-        nearbyRoads.set(road.id,{id:road.id,label:road.label,order:road.order,photos:[]});
+        nearbyRoads.set(road.id,{id:road.id,label:road.label,order:road.order,photos:[],verdict:road.verdict});
       if(!closest || projection.distanceM < closest.distanceM-1e-7)
         closest = {...projection,road:nearbyRoads.get(road.id),positionM:section.startM+projection.offsetM};
     }
@@ -92,7 +104,7 @@ export function collectRoutePhotos(route, catalog,{cctvFeatures=null,radiusM=0}=
       if(!road || road.photos.some(entry => entry.photo.url === photo.url)) continue;
       road.photos.push({group,photo});
       let entry = site.roads.find(entry => entry.id === road.id);
-      if(!entry){ entry = {id:road.id,label:road.label,order:road.order,photos:[]}; site.roads.push(entry); }
+      if(!entry){ entry = {id:road.id,label:road.label,order:road.order,photos:[],verdict:road.verdict}; site.roads.push(entry); }
       entry.photos.push(photo);
       if(!site.photoUrls.includes(photo.url)) site.photoUrls.push(photo.url);
     }
@@ -105,7 +117,7 @@ export function collectRoutePhotos(route, catalog,{cctvFeatures=null,radiusM=0}=
   return {status,cctvStatus,nearbyRadiusM,roads:[...roads.values()],sites:orderedSites};
 }
 
-export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,selectedSiteId=null,moveOnSelect=true,grid=null}={}){
+export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,getIconUrl=null,selectedSiteId=null,moveOnSelect=true,grid=null}={}){
   // grid 는 격자 창이 있는 화면에서만 {open} 으로 온다. 한 화면 버튼은 그 창을 다시 여는 유일한 패널 조작이다.
   const gridButton = grid ? `<button type="button" class="route-photos-grid" data-act="route-grid" aria-pressed="${Boolean(grid.open)}" aria-label="도착지 150m 이내 경로 구간을 비추는 CCTV 목록 창 열기" title="도착지 주변에서 추천 경로 구간을 비추는 CCTV 목록 열기">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>
@@ -131,15 +143,26 @@ export function routePhotosHTML(evidence,{iconUrl="",selectedIconUrl=iconUrl,sel
     : site.photoUrls.length ? `사진 ${site.photoUrls.length}장` : "사진 없음";
   const selectionNote = moveOnSelect ? "항목을 누르면 실제 CCTV 설치 위치로 이동합니다."
     : "항목을 누르면 CCTV와 해당 도로 영역을 표시합니다.";
+  // CCTV별 통행 판단: 대표 도로의 현재 판정. 다른 연결 도로의 판정은 제목(title)에 함께 둔다.
+  const verdictBadge = site => {
+    const verdict = site.primaryRoad?.verdict;
+    if(!verdict) return "";
+    const others = site.roads.filter(road => road.id !== site.primaryRoad.id && road.verdict)
+      .map(road => `${displayRoadName(road.label)}: ${PASSABILITY_LABELS[road.verdict]}`);
+    const title = [`${displayRoadName(site.primaryRoad.label)}: ${PASSABILITY_LABELS[verdict]}`,...others].join(" · ");
+    return `<span class="route-photo-verdict" data-verdict="${verdict}" title="${esc(title)}">${PASSABILITY_LABELS[verdict]}</span>`;
+  };
   return `<section class="route-photos" aria-label="추천 경로의 CCTV" style="--route-cctv-selected:${PHOTO_ROAD_COLOR}">${heading}
     <p>출발 → 목적지 순서 · ${evidence.sites.length}개 CCTV</p>${locationNotice}${notice}
     <ul class="route-photo-sites">${evidence.sites.map(site => {
-      const selected = site.siteId === selectedSiteId, imageUrl = selected ? selectedIconUrl : iconUrl;
+      const selected = site.siteId === selectedSiteId, verdict = site.primaryRoad?.verdict ?? null;
+      // getIconUrl 을 받으면 CCTV 아이콘 원판을 통행 판단색으로 칠한다(2026-11-10 사용자 요청).
+      const imageUrl = (getIconUrl ? getIconUrl({selected,verdict}) : "") || (selected ? selectedIconUrl : iconUrl);
       const title = moveOnSelect ? `${site.address || site.label || "CCTV 지점"} 위치로 이동${site.photoUrls.length ? " · 연결 사진 보기" : ""}`
         : "도로 영역 표시";
       return `<li>
-      <button type="button" data-act="route-photo:${esc(site.siteId)}" data-cctv-site-id="${esc(site.siteId)}" aria-pressed="${selected}"${selected ? ' class="is-selected"' : ""} title="${esc(title)}">
-        <span class="route-photo-main"><span class="route-photo-order" aria-label="${site.order}번째 CCTV">${site.order}</span><strong class="route-photo-road-name">${esc(displayRoadName(site.primaryRoad.label))}</strong><img class="route-photo-camera"${imageUrl ? ` src="${esc(imageUrl)}"` : ""} alt="" aria-hidden="true"></span>
+      <button type="button" data-act="route-photo:${esc(site.siteId)}" data-cctv-site-id="${esc(site.siteId)}"${verdict ? ` data-verdict="${verdict}"` : ""} aria-pressed="${selected}"${selected ? ' class="is-selected"' : ""} title="${esc(title)}">
+        <span class="route-photo-main"><span class="route-photo-order" aria-label="${site.order}번째 CCTV">${site.order}</span><strong class="route-photo-road-name">${esc(displayRoadName(site.primaryRoad.label))}</strong>${verdictBadge(site)}<img class="route-photo-camera"${imageUrl ? ` src="${esc(imageUrl)}"` : ""} alt="" aria-hidden="true"></span>
         <span class="route-photo-address">설치 주소 · ${esc(site.address || "주소 미제공")}</span>
         <span class="route-photo-detail"><span class="route-photo-selection"${selected ? "" : " hidden"}>선택됨 · </span>${photoStatus(site)}</span>
       </button>
@@ -301,7 +324,13 @@ export function createRoutePhotos({
       photos.getCatalog(),
       {...getNearbyCctvs(),distance,route,matchesDirection}
     );
-    for(const site of current.sites) site.judgment = photos.getSiteJudgment?.(site) || null;
+    // 한 화면 창에도 왼쪽 목록과 같은 통행 판단(대표 도로의 현재 판정)을 넘긴다(2026-11-10 사용자 요청). 여기서 다시 판정하지 않는다.
+    const verdicts = new Map(evidence().sites.map(site => [site.siteId,site.primaryRoad?.verdict ?? null]));
+    for(const site of current.sites){
+      site.judgment = photos.getSiteJudgment?.(site) || null;
+      site.verdict = verdicts.get(site.siteId) ?? null;
+      site.verdictLabel = site.verdict ? PASSABILITY_LABELS[site.verdict] : "";
+    }
     return current;
   };
   const syncCoverage = () => {
@@ -438,7 +467,7 @@ export function createRoutePhotos({
       syncCameraNavigation();
     },
     summaryHTML:() => destroyed ? "" : routePhotosHTML(evidence(),{iconUrl:getCctvIconUrl(),
-      selectedIconUrl:getCctvIconUrl({selected:true}),selectedSiteId:photos.getSelectedSiteId?.(),
+      selectedIconUrl:getCctvIconUrl({selected:true}),getIconUrl:getCctvIconUrl,selectedSiteId:photos.getSelectedSiteId?.(),
       moveOnSelect:photos.movesMapOnSelection !== false,grid:destination ? {open:grid.isOpen()} : null}),
     gridOpen:() => grid.isOpen(),
     gridSites:() => grid.sites(),
@@ -450,7 +479,7 @@ export function createRoutePhotos({
         const selected = button.dataset.cctvSiteId === selectedSiteId;
         button.classList.toggle("is-selected",selected);
         button.setAttribute("aria-pressed",String(selected));
-        const icon = button.querySelector(".route-photo-camera"), iconUrl = getCctvIconUrl({selected});
+        const icon = button.querySelector(".route-photo-camera"), iconUrl = getCctvIconUrl({selected,verdict:button.dataset.verdict || null});
         if(iconUrl) icon.setAttribute("src",iconUrl);
         button.querySelector(".route-photo-selection").hidden = !selected;
       }

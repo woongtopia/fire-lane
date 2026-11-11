@@ -146,3 +146,27 @@ test("별도 창에서는 빈 곳을 눌러 초점이 body 여도 ←/→ 키로
   win.document.body.dispatchEvent(new win.KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true,cancelable:true}));
   assert.deepEqual(steps,[1,-1]);
 });
+
+test("이미 열린 사진창에서 다른 CCTV를 열면 창을 앞으로 가져온다(focus 와 같은 이름 open 재호출)",t => {
+  const ui = setup(t);
+  assert.equal(ui.viewer.open(context),true);
+  const win = ui.windows.current;
+  assert.equal(win.focused,1);
+  // 본 화면에서 다른 CCTV를 누른 상황: 조작이 살아 있는 보조 창이 같은 이름으로 open 을 다시 불러 그 창을 올린다.
+  const opens = [];
+  const aux = {closed:false,navigator:{userActivation:{isActive:true}},open(url,name){opens.push([url,name]);return win;}};
+  registerAuxiliaryWindow(aux);
+  t.after(() => unregisterAuxiliaryWindow(aux));
+  ui.viewer.open(context,{preferredPhotoUrl:"./a-south.jpg"});
+  assert.equal(ui.windows.windows.length,1,"창을 새로 열지 않는다");
+  assert.deepEqual(opens,[["","firelane-cctv-photo"]],"빈 URL·같은 이름으로 open 을 불러 탐색 없이 앞으로 가져온다");
+  assert.equal(win.focused,3,"focus 를 open 전후로 부른다");
+  // open 이 다른 창을 돌려주면(이름 충돌) 그 창에는 손대지 않는다.
+  unregisterAuxiliaryWindow(aux);
+  const other = {focused:0,focus(){this.focused++;}};
+  const stranger = {closed:false,navigator:{userActivation:{isActive:true}},open:() => other};
+  registerAuxiliaryWindow(stranger);
+  t.after(() => unregisterAuxiliaryWindow(stranger));
+  ui.photoWindow.focus();
+  assert.equal(other.focused,0);assert.equal(win.focused,4);
+});

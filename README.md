@@ -33,6 +33,7 @@ DB/API 기능은 정적 지도만 열어서는 모두 실행되지 않는다.
 | 사진 AI | CCTV 사진 등록·로컬 저장과 공통 API의 사진 조회·분석을 연결. [사진 등록과 실행](web/README.md#사진-등록과-로컬-저장) |
 | 3D | 작업별 편집 도구, 시나리오 파일·서버 보관함, 요청 CCTV 방향별 촬영·사진 등록. [실행·검증 범위](scene3d/README.md) |
 | 공통 API | 사진 등록·조회·분석 접수·결과 조회 기반. 3D·GIS의 전체 연결은 [통합 작업 #342](https://github.com/woongtopia/fire-lane/issues/342)에서 확인. [실행 안내](infra/api/README.md) |
+| EC2 배포 | 2026-11-10 dev `b43ad672`·DB `e7c41a9d3b52`의 수동 반영·자동 재검증과 화면·API 조회 확인. 실제 촬영→AI→경로 전체 흐름은 미검증. [배포 기록](docs/MASTER.md#12-8-배포) |
 
 구현, 테스트 통과, 전체 연결, 현장 검증과 KPI 달성은 구분한다.
 상세 현황·수치·한계는 [MASTER](docs/MASTER.md), 남은 작업은 [PLAN](docs/PLAN.md)과 관련 이슈를 따른다.

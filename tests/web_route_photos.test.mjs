@@ -655,3 +655,38 @@ test("종료 시 구독과 열린 사진을 정리하고 대기 중인 알림·�
   assert.equal(view.handleAction(action),false);
   assert.equal(photos.opened.length,0);
 });
+
+test("CCTV별 통행 판단은 대표 도로의 현재 판정을 배지로 보이고 같은 도로의 여러 조각은 가장 나쁜 판정을 쓴다",()=>{
+  const clear=syntheticRoad("clear-road",[[0,0],[.001,0]],"제봉로222번길");
+  clear.properties.demo_effective_verdict="clear";
+  // 같은 도로의 두 조각: 하나는 초록, 하나는 노랑 → 노랑(주의)이 대표다.
+  const cautionA=syntheticRoad("caution-road",[[.001,0],[.002,0]],"장동로");cautionA.properties.demo_effective_verdict="clear";
+  const cautionB=syntheticRoad("caution-road",[[.002,0],[.003,0]],"장동로");cautionB.properties.demo_verdict="needs_cv";
+  const unknown=syntheticRoad("unknown-road",[[.003,0],[.004,0]],"백서로"); // 판정 없음 → 배지 없음
+  const localCatalog={status:"ready",groups:[],roadLinks:new Map()};
+  const evidence=collectRoutePhotos({ok:true,features:[clear,cautionA,cautionB,unknown]},localCatalog,
+    {cctvFeatures:[syntheticCamera("a",[.0005,.0001]),syntheticCamera("b",[.0025,.0001]),syntheticCamera("c",[.0035,.0001])],radiusM:25});
+  assert.deepEqual(evidence.sites.map(site=>[site.siteId,site.primaryRoad.verdict]),[["a","clear"],["b","needs_cv"],["c",null]]);
+  const html=fragment(routePhotosHTML(evidence,{iconUrl}));
+  const badge=id=>html.querySelector(`[data-act="route-photo:${id}"] .route-photo-verdict`);
+  assert.equal(badge("a").textContent,"통행 가능");assert.equal(badge("a").dataset.verdict,"clear");
+  assert.equal(badge("b").textContent,"통행 가능 · 주의");assert.equal(badge("b").dataset.verdict,"needs_cv");
+  assert.equal(badge("c"),null,"판정이 없는 도로는 배지를 만들지 않는다");
+  assert.match(badge("b").title,/장동로: 통행 가능 · 주의/);
+});
+
+test("CCTV 목록 아이콘은 통행 판단색 그림을 쓰고 판정이 없으면 기본 아이콘을 쓴다",()=>{
+  const clear=syntheticRoad("clear-road",[[0,0],[.001,0]],"제봉로222번길");clear.properties.demo_effective_verdict="clear";
+  const blocked=syntheticRoad("blocked-road",[[.001,0],[.002,0]],"장동로");blocked.properties.demo_verdict="blocked";
+  const none=syntheticRoad("none-road",[[.002,0],[.003,0]],"백서로");
+  const evidence=collectRoutePhotos({ok:true,features:[clear,blocked,none]},{status:"ready",groups:[],roadLinks:new Map()},
+    {cctvFeatures:[syntheticCamera("a",[.0005,.0001]),syntheticCamera("b",[.0015,.0001]),syntheticCamera("c",[.0025,.0001])],radiusM:25});
+  const asked=[];
+  const getIconUrl=({selected=false,verdict=null}={})=>{asked.push([selected,verdict]);return `icon:${verdict ?? "none"}:${selected}`;};
+  const html=fragment(routePhotosHTML(evidence,{iconUrl,getIconUrl,selectedSiteId:"b"}));
+  const button=id=>html.querySelector(`[data-act="route-photo:${id}"]`);
+  const icon=id=>button(id).querySelector(".route-photo-camera").getAttribute("src");
+  assert.deepEqual(["a","b","c"].map(icon),["icon:clear:false","icon:blocked:true","icon:none:false"]);
+  assert.deepEqual(["a","b","c"].map(id=>button(id).dataset.verdict),["clear","blocked",undefined],"선택 갱신 때 같은 판단색을 다시 쓰도록 버튼에 남긴다");
+  assert.deepEqual(asked,[[false,"clear"],[true,"blocked"],[false,null]]);
+});

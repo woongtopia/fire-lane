@@ -1,0 +1,40 @@
+{
+  "actual_image_and_mounts_verified": true,
+  "backup_after": "/opt/firelane/backups/live-upgrade-pr438/firelane-db-backup-20261110T054702Z-e43458",
+  "backup_after_mismatches": 0,
+  "backup_after_raw_mismatches": 12,
+  "backup_before": "/opt/firelane/backups/live-upgrade-pr438/firelane-db-backup-20261110T054655Z-3a9741",
+  "backup_before_mismatches": 0,
+  "backup_before_raw_mismatches": 12,
+  "backup_helper_sha256": "57a0f62376dacc90e25b2eda047bd5b44872ab44e3367ae1ded0fa94de4d0be9",
+  "certificate_volumes_preserved": true,
+  "commit": "b43ad672064c6ef3b2be9d824807c08c85b47ae2",
+  "database_container_and_volumes_preserved": true,
+  "database_downgrade_attempted": false,
+  "deploy_helper_sha256": "ee978197a0b7858ac1e4c4ce59a7731433e20c61adfde8f7d98ab05824801cd0",
+  "experiment_id": "EXP-20261110-02",
+  "migration_head": "e7c41a9d3b52",
+  "model_dir": "/opt/firelane/shared/model-b2",
+  "model_readiness_probe": {
+    "model": {
+      "id": "nvidia/segformer-b2-finetuned-cityscapes-1024-1024",
+      "revision": "0c7deb3b8c00f93d13c5e2d69763810e2114df0d",
+      "weights_sha256": "9da37afadcec53d31c5f5c5c8a4eedd6b9d04f89bd1a31c7794c56599a97a550"
+    },
+    "ready": true,
+    "reason": "ready",
+    "schema": "firelane.model-readiness.v1"
+  },
+  "new_revision": "e7c41a9d3b52",
+  "old_revision": "8f31c74b6ea2",
+  "original_rows": {
+    "match": true,
+    "row_total": 14070,
+    "table_count": 46
+  },
+  "outcome": "verified",
+  "previous_commit": "4a7f25400655c2d0592026565e52532f07508d38",
+  "privileges_summary": "SUMMARY passed=1100 failed=0",
+  "settings_preserved": true,
+  "storage_object_inventory_verified": false
+}

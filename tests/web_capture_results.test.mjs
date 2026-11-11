@@ -76,11 +76,15 @@ test("실제 촬영 수신 경로에서 첫 변화는 유지하고 같은 변화
   await capture(2);await capture(2); // 같은 회차 재조회
   assert.equal(frames.get("road-1","selected")?.id,saved.record.id);
   assert.deepEqual(comparisons,[["photo-1","photo-2"]]);
+  assert.deepEqual(frames.changedRoads("selected"),[],"변화가 한 프레임뿐이면 깜빡임 대상이 아니다");
   await capture(3);
   assert.deepEqual(comparisons,[["photo-1","photo-2"],["photo-2","photo-3"]]);
   assert.equal(frames.get("road-1","selected"),null);
   assert.equal(frames.inspect("road-1","selected")?.status,"needs_review");
+  assert.deepEqual(frames.changedRoads("selected"),["road-1"],"관제자 판단 뒤 변화가 두 회차 이어지고 불가가 된 도로");
+  assert.deepEqual(frames.changedRoads("other-vehicle"),[]);
   frames.setIncident("incident-2");
+  assert.deepEqual(frames.changedRoads("selected"),[]);
   assert.equal(frames.inspect("road-1","selected"),null);
 });
 
