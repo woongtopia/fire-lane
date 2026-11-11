@@ -1,4 +1,7 @@
 """출동별 사진 관측과 같은 방향의 확정 통행 상태(#448)."""
+from itertools import groupby
+from operator import itemgetter
+
 import sqlalchemy as sa
 from alembic import op
 from alembic.util import CommandError
@@ -31,32 +34,51 @@ def upgrade() -> None:
             sa.Column("ai_color", sa.Text),
             sa.Column("comparison", sa.Text, nullable=False),
             sa.Column("confirmed_color", sa.Text),
-            sa.Column("red_streak", sa.Integer, nullable=False),
+            sa.Column("temporarily_excluded", sa.Boolean, nullable=False),
             sa.PrimaryKeyConstraint("incident_id", "photo_id"),
             sa.ForeignKeyConstraint(["incident_id"], [f"{schema}.incident.id"]),
             sa.ForeignKeyConstraint(["photo_id"], [f"{schema}.photo.id"], ondelete="CASCADE"),
             sa.CheckConstraint("ai_color IN ('red','yellow','green') AND "
                                "confirmed_color IN ('red','yellow','green')"),
             sa.CheckConstraint("(result_id IS NULL) = (ai_color IS NULL)"),
-            sa.CheckConstraint("comparison IN ('changed','unchanged','unavailable') AND red_streak BETWEEN 0 AND 3"),
+            sa.CheckConstraint("comparison IN ('changed','unchanged','unavailable')"),
             schema=schema,
         )
         op.create_index("ix_incident_frame_direction", "incident_frame",
                         ["incident_id", "camera_id", "direction_id", "road_segment_id", "frame_at", "photo_id"],
                         schema=schema)
-        op.execute(f"GRANT SELECT, INSERT, UPDATE(ai_color,result_id,free_width_m,comparison,confirmed_color,red_streak) "
+        op.execute(f"GRANT SELECT, INSERT, UPDATE(ai_color,result_id,free_width_m,comparison,confirmed_color,temporarily_excluded) "
                    f"ON {schema}.incident_frame TO firelane_api")
         op.execute(f"GRANT SELECT ON {schema}.incident_frame TO firelane_readonly")
 
     restore_simulation_frames()
 
 
+def _advance(confirmed, excluded, previous, color, comparison):
+    """이 마이그레이션 시점의 확정 규칙. 이전 회차의 바이트가 같을 때만 무변화를 증명한다."""
+    stable = previous == color and comparison == "unchanged"
+    if excluded or confirmed == "red":
+        if previous == color == "green":
+            return "green", False
+        if color == "red" and stable:
+            return "red", False
+        return confirmed, excluded
+    if color is None:
+        return confirmed, False
+    if confirmed is None and color == "red":
+        return None, True
+    if confirmed is None or color == "green" or stable:
+        return color, False
+    return confirmed, False
+
+
 def restore_simulation_frames() -> None:
-    # 이전 3D 회차에 명시된 방향만 복원한다. 바이트가 다른 재사용 사진은 배포 중에
-    # 저장소·모델로 다시 검사할 수 없으므로 최신 사진과 직전의 검증된 확정을 구분한다.
-    op.execute("""
+    # 이전 회차에 명시된 방향·원본 측정 근거가 일치하는 사진만 AI 색을 복원한다.
+    connection = op.get_bind()
+    frames = connection.execute(sa.text("""
         WITH frames AS (
             SELECT c.incident_id,c.vehicle_profile_id,c.config_id,c.scenario_id,p.id AS photo_id,
+                   c.updated_at AS reported_at,c.id AS capture_id,
                    p.camera_id,p.road_segment_id,i->>'direction_id' AS direction_id,p.captured_at,p.sha256,
                    i->>'analysis_status' AS status,i->>'job_id' AS job_id,i->>'analysis_result_id' AS result_id,
                    i->>'analysis_photo_id' AS source_id,i->>'client_run_id' AS run_id
@@ -76,35 +98,43 @@ def restore_simulation_frames() -> None:
               AND j.road_segment_id=f.road_segment_id AND r.vehicle_profile_id=f.vehicle_profile_id
               AND j.vehicle_profile_id=f.vehicle_profile_id AND r.config_id=f.config_id
               AND r.vehicle_width_state='confirmed' AND r.passage_deduction_state='applied'
-              AND (r.publication_status='published' OR r.publication_reason_code='superseded_input')
+              AND (r.publication_status='published' OR
+                   (r.publication_status='history_only' AND r.publication_reason_code='superseded_input'))
               AND r.color IN ('red','yellow','green')
         ), observations AS (
             SELECT f.*,m.color,m.free_width_m FROM frames f LEFT JOIN measured m
               ON m.photo_id=f.source_id AND m.result_id=f.result_id AND m.job_id=f.job_id
-             AND (f.status='succeeded' OR (f.status='reused' AND f.sha256=m.sha256 AND m.captured_at<f.captured_at))
+             AND ((f.status='succeeded' AND f.photo_id=m.photo_id AND f.run_id=m.run_id) OR
+                  (f.status='reused' AND f.sha256=m.sha256 AND m.captured_at<f.captured_at))
              AND (f.camera_id,f.direction_id,f.road_segment_id,f.vehicle_profile_id,f.scenario_id,f.config_id)=
                  (m.camera_id,m.direction_id,m.road_segment_id,m.vehicle_profile_id,m.scenario_id,m.config_id)
-        ), latest AS (
-            SELECT DISTINCT ON (incident_id,camera_id,direction_id,road_segment_id) * FROM observations
-            ORDER BY incident_id,camera_id,direction_id,road_segment_id,captured_at DESC,photo_id DESC
-        ), confirmed AS (
-            SELECT DISTINCT ON (incident_id,camera_id,direction_id,road_segment_id) * FROM observations
-            WHERE color IS NOT NULL
-            ORDER BY incident_id,camera_id,direction_id,road_segment_id,captured_at DESC,photo_id DESC
+        ), photos AS (
+            SELECT DISTINCT ON (incident_id,photo_id) * FROM observations
+            ORDER BY incident_id,photo_id,(color IS NULL),reported_at,capture_id,direction_id
         )
+        SELECT incident_id,camera_id,direction_id,road_segment_id,photo_id,captured_at,sha256,color,free_width_m,
+               CASE WHEN color IS NOT NULL THEN result_id END AS result_id FROM photos
+        ORDER BY incident_id,camera_id,direction_id,road_segment_id,captured_at,photo_id
+    """)).mappings()
+    insert = sa.text("""
         INSERT INTO simulation.incident_frame (incident_id,camera_id,direction_id,road_segment_id,photo_id,
-            photo_version,frame_at,result_id,free_width_m,ai_color,confirmed_color,comparison,red_streak)
-        SELECT l.incident_id,l.camera_id,l.direction_id,l.road_segment_id,l.photo_id,1,l.captured_at,
-               CASE WHEN l.color IS NOT NULL THEN l.result_id END,l.free_width_m,l.color,c.color,'unavailable',
-               CASE WHEN l.color='red' THEN 1 ELSE 0 END
-        FROM latest l LEFT JOIN confirmed c USING(incident_id,camera_id,direction_id,road_segment_id)
-        UNION ALL
-        SELECT c.incident_id,c.camera_id,c.direction_id,c.road_segment_id,c.photo_id,1,c.captured_at,
-               c.result_id,c.free_width_m,c.color,c.color,'unavailable',CASE WHEN c.color='red' THEN 1 ELSE 0 END
-        FROM confirmed c JOIN latest l USING(incident_id,camera_id,direction_id,road_segment_id)
-        WHERE c.photo_id<>l.photo_id
+            photo_version,frame_at,result_id,free_width_m,ai_color,confirmed_color,comparison,temporarily_excluded)
+        VALUES (:incident_id,:camera_id,:direction_id,:road_segment_id,:photo_id,1,:captured_at,:result_id,
+                :free_width_m,:color,:confirmed,:comparison,:excluded)
         ON CONFLICT (incident_id,photo_id) DO NOTHING
     """)
+    direction = itemgetter("incident_id", "camera_id", "direction_id", "road_segment_id")
+    for _, history in groupby(frames, key=direction):
+        previous_sha = previous_color = confirmed = None
+        excluded = False
+        restored = []
+        for photo in history:
+            color, sha = photo["color"], photo["sha256"]
+            comparison = "unchanged" if sha is not None and sha == previous_sha else "unavailable"
+            confirmed, excluded = _advance(confirmed, excluded, previous_color, color, comparison)
+            restored.append({**photo, "confirmed": confirmed, "excluded": excluded, "comparison": comparison})
+            previous_sha, previous_color = sha, color
+        connection.execute(insert, restored)
 
 
 def downgrade() -> None:

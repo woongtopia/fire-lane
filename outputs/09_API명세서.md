@@ -644,14 +644,14 @@ GIS 화면의 경로 선택은 발표 범위이며, 이 절의 선택 서버 저
 | 요청 | 권한·입력 | 결과 |
 | --- | --- | --- |
 | PUT /incidents/{uuid} | operator. 출발·도착 좌표 [경도, 위도], 등록 차량 ID, 시나리오 ID(real은 null). 이름·도로 접근점·아파트 단지와 동 ID는 선택 | 동일 정의의 재접속은 기존 신고를 반환한다. 다른 정의로 같은 UUID를 쓰면 409 |
-| GET /incidents/{uuid} | viewer. 링크의 데이터셋과 권한으로 조회 | 출발·도착·차량·시나리오, 도로·차량별 최신 판단, 최신 촬영 회차, 방향별 최신 관측(`direction_observations`), 도로별 확정 색(`confirmed_roads`). 다른 데이터셋은 404 |
+| GET /incidents/{uuid} | viewer. 링크의 데이터셋과 권한으로 조회 | 출발·도착·차량·시나리오, 도로·차량별 최신 판단, 최신 촬영 회차, 방향별 최신 관측(`direction_observations`), 도로별 확정 색(`confirmed_roads`), 첫 불가로 임시 제외한 도로 ID(`pending_blocked_road_ids`). 다른 데이터셋은 404 |
 | POST /incidents/{uuid}/judgments | reviewer. 도로·차량·사진 ID와 버전, 기준 도로 버전·분석 ID, 직전 판단 ID와 버전(최초 null·0), 가능/불가, 사유·관측 범위·확인 시각. simulation은 촬영 회차와 방향, 출동에 연결한 real 사진은 촬영 방향과 최신 사진·분석 근거도 확인 | 201 active와 새 버전. 기준이 바뀌면 다시 조회한다 |
 | POST /incidents/{uuid}/judgments/{id}/revocation | reviewer. 기대 판단 버전과 사유 | 취소한 판단 기록·새 버전 |
 | POST /incidents/{uuid}/judgments/{id}/recheck | reviewer. 기대 버전과 두 촬영 회차 ID | 같은 변화가 이어지고 다음 결과가 빨강·노랑인 경우에만 재검토 상태로 바꾼다. 현재 판단의 버전이 다르면 409, 증거가 부족하면 422 |
 
 쓰기는 기존 `Idempotency-Key` 규약을 따른다. `POST /capture-requests`에서 선택 필드 `incident_id`를 보내면 서버가 신고의 목적지·차량·시나리오를 대조하고 회차를 연결한다. 공용 신고의 simulation 회차가 끝나면 서버가 이번 회차 C와 직전 회차 B, 관제자가 판단한 사진 A를 대조해 같은 트랜잭션에서 재검토를 기록한다. 참석 화면은 GET으로 같은 결과를 복원한다. 첫 변화, 비교 불가, 재측정 실패만으로는 판단을 변경하지 않는다. `needs_review`에는 재확인할 회차와 사진 ID·버전, 서버가 확인한 분석 ID(`review_analysis_result_id`), 색(`review_ai_color`), 차감 후 폭(`review_free_width_m`)이 포함된다. 과거 이력에 기록되지 않은 값은 null로 반환한다. 같은 회차에 한 도로의 여러 방향이 있으면 관제자가 선택한 방향의 사진·작업·차량 결과를 확인한다. 다른 방향이 마지막에 게시됐어도 선택한 사진의 분석을 사용한다. 재검토 뒤 더 최신 회차가 도착하면 이번 회차의 같은 방향 사진을 확인해 저장한다.
 
-같은 `GET /incidents/{uuid}` 응답에서 `direction_observations[]`는 `camera_id`, `direction_id`, `road_segment_id`, `photo_id`, `photo_version`, `analysis_result_id`, `free_width_m`, `ai_color`를 반환한다. `confirmed_roads[]`에는 `road_segment_id`, `color`가 있다. 이미 확인하던 북쪽 방향 사진이 처음 빨강으로 바뀌면 그 방향의 `ai_color`는 `red`, 경로에 쓰는 도로 `color`는 `green`일 수 있다. 성공한 색은 `green`, `yellow`, `red`다. 최신 사진의 분석에 실패하면 해당 방향의 색·분석 ID·폭은 null이며, 이전에 확정된 도로 색은 유지한다. 첫 분석부터 실패한 도로에는 확정 색이 없다. 신고에 관측이 없으면 두 목록은 빈 배열이다. 한 도로에 여러 방향이 있으면 방향별 확정 색 중 통행이 가장 어려운 색을 사용한다. 관제 판단은 기존 `judgments`로 적용한다.
+같은 `GET /incidents/{uuid}` 응답에서 `direction_observations[]`는 `camera_id`, `direction_id`, `road_segment_id`, `photo_id`, `photo_version`, `analysis_result_id`, `free_width_m`, `ai_color`를 반환한다. `confirmed_roads[]`에는 `road_segment_id`, `color`가 있다. 이미 확인하던 북쪽 방향 사진이 처음 빨강으로 바뀌면 그 방향의 `ai_color`는 `red`, 경로에 쓰는 도로 `color`는 `green`일 수 있다. 성공한 색은 `green`, `yellow`, `red`다. 최신 사진의 분석에 실패하면 해당 방향의 색·분석 ID·폭은 null이며, 이전에 확정된 도로 색은 유지한다. 첫 분석부터 실패한 도로에는 확정 색이 없다. 관측이 없으면 세 목록 모두 빈 배열이다. `pending_blocked_road_ids[]`는 첫 유효 사진이 빨강인 방향 때문에 경로에서 임시 제외한 도로 ID를 중복 없이 담는다. GIS는 이 도로도 차단 도로와 함께 재촬영한다. 다음 사진도 같은 장면·빨강이면 차단을 확정한다. 차단·임시 제외 후에는 같은 방향에서 다른 두 사진이 연속 초록일 때 해제한다. 중간의 실패·노랑·빨강은 초록 연속을 끊는다. 한 도로에 여러 방향이 있으면 방향별 확정 색 중 통행이 가장 어려운 색을 사용한다. 관제 판단은 기존 `judgments`로 적용한다.
 
 이전 사진의 분석을 재사용할 때는 원본의 카메라·도로·차량·시나리오와 이번 사진을 대조한다. 이미지 바이트가 다르면 같은 방향에서 분석한 원본인지와 기존 비교기의 무변화 결과를 함께 확인한다. 원본 촬영 기록이 다른 방향이면 같은 바이트여도 거절한다. 재검토 뒤 최신 사진을 열었을 때 아직 재사용 결과를 확인하지 못하면 화면에 통행값을 미확인으로 표시한다.
 

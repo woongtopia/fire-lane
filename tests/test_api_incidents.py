@@ -274,26 +274,61 @@ def test_reconfirmation_preserves_why_the_road_was_reopened_until_revoked(status
     assert _was_blocked(previous, color) is expected
 
 
-@pytest.mark.parametrize(("observations", "confirmed"), [
-    ([("red", "unavailable")], ["red"]),
-    ([("green", "unavailable"), ("red", "changed"), ("green", "changed")], ["green", "green", "green"]),
-    ([("green", "unavailable"), ("red", "changed"), ("red", "unchanged"), ("green", "changed")],
-     ["green", "green", "red", "green"]),
-    ([("green", "unavailable"), ("red", "changed"), ("red", "changed"), ("red", "changed")],
-     ["green", "green", "green", "red"]),
-    ([("green", "unavailable"), ("red", "changed"), ("red", "changed"), (None, "unavailable"), ("red", "changed")],
-     ["green", "green", "green", "green", "green"]),
-    ([("green", "unavailable"), ("yellow", "changed"), ("yellow", "unchanged"),
-      ("red", "changed"), ("red", "unchanged")], ["green", "green", "yellow", "yellow", "red"]),
+@pytest.mark.parametrize("steps", [
+    pytest.param([
+        ("green", "unavailable", "green", False),
+        ("red", "changed", "green", False),
+        ("red", "changed", "green", False),
+        ("red", "changed", "green", False),
+        ("red", "unchanged", "red", False),
+        ("green", "changed", "red", False),
+        ("green", "changed", "green", False),
+    ], id="moving-vehicles-then-stationary-obstruction"),
+    pytest.param([
+        ("red", "unavailable", None, True),
+        ("red", "changed", None, True),
+        ("red", "changed", None, True),
+        ("red", "unavailable", None, True),
+        ("red", "unchanged", "red", False),
+    ], id="first-red-needs-an-unchanged-red-to-confirm"),
+    pytest.param([
+        ("red", "unavailable", None, True),
+        ("green", "changed", None, True),
+        (None, "unavailable", None, True),
+        ("green", "changed", None, True),
+        ("yellow", "changed", None, True),
+        ("yellow", "unchanged", None, True),
+        ("green", "changed", None, True),
+        ("green", "changed", "green", False),
+    ], id="first-red-needs-consecutive-green-to-open"),
+    pytest.param([
+        ("yellow", "unavailable", "yellow", False),
+        ("red", "changed", "yellow", False),
+        (None, "unavailable", "yellow", False),
+        ("red", "unchanged", "yellow", False),
+        ("red", "unchanged", "red", False),
+        ("yellow", "changed", "red", False),
+        ("yellow", "unchanged", "red", False),
+        ("green", "changed", "red", False),
+        ("red", "changed", "red", False),
+        ("green", "changed", "red", False),
+        ("green", "unchanged", "green", False),
+    ], id="failed-evidence-breaks-adjacency-and-yellow-cannot-reopen"),
+    pytest.param([
+        (None, "unavailable", None, False),
+        ("green", "unavailable", "green", False),
+        ("yellow", "changed", "green", False),
+        ("yellow", "unchanged", "yellow", False),
+    ], id="first-valid-green-and-confirmed-caution"),
 ])
-def test_incident_observations_require_consecutive_direction_evidence(observations, confirmed):
+def test_incident_observations_require_consecutive_direction_evidence(steps):
     from firelane_api.incident_frames import advance
 
-    applied, previous, streak = None, None, 0
-    for (raw, comparison), expected in zip(observations, confirmed, strict=True):
-        applied, streak = advance(applied, previous, streak, raw, comparison)
-        assert applied == expected
-        previous = raw
+    confirmed, temporarily_excluded, previous = None, False, None
+    for color, comparison, expected_color, expected_exclusion in steps:
+        confirmed, temporarily_excluded = advance(confirmed, temporarily_excluded, previous, color, comparison)
+        assert (confirmed, temporarily_excluded) == (expected_color, expected_exclusion)
+        previous = color
 
 
 def test_real_incident_observations_follow_capture_order_across_retries_and_directions(shared, pg):  # noqa: F811
@@ -360,6 +395,7 @@ def test_real_incident_observations_follow_capture_order_across_retries_and_dire
     pending = frame(3, red, "north")
     assert pending["direction_observations"][0]["ai_color"] == "red"
     assert pending["confirmed_roads"] == first["confirmed_roads"]
+    assert pending["pending_blocked_road_ids"] == []
     assert pending["judgments"][0]["status"] == "active"
     # 늦게 접수된 2번째 사진은 첫 빨강이다. 3번째 사진에서야 막힘을 확정한다.
     blocked = frame(2, red, "north")
@@ -369,8 +405,12 @@ def test_real_incident_observations_follow_capture_order_across_retries_and_dire
     second_direction = frame(4, green, "south")
     assert second_direction["confirmed_roads"] == blocked["confirmed_roads"]
     assert len(second_direction["direction_observations"]) == 2
-    assert frame(5, green, "north")["confirmed_roads"] == first["confirmed_roads"]
-    failed = frame(6, unknown, "north", "failed")
+    first_clear = frame(5, green, "north")
+    assert first_clear["confirmed_roads"] == blocked["confirmed_roads"]
+    clear_photo = next(d["photo_id"] for d in first_clear["direction_observations"] if d["direction_id"] == "north")
+    assert submit(clear_photo, "north", "succeeded")["confirmed_roads"] == blocked["confirmed_roads"]
+    assert frame(6, green, "north")["confirmed_roads"] == first["confirmed_roads"]
+    failed = frame(7, unknown, "north", "failed")
     latest = next(d for d in failed["direction_observations"] if d["direction_id"] == "north")
     assert [latest[k] for k in ("ai_color", "analysis_result_id", "free_width_m")] == [None] * 3
     assert failed["confirmed_roads"] == first["confirmed_roads"]
@@ -378,8 +418,20 @@ def test_real_incident_observations_follow_capture_order_across_retries_and_dire
     retry = submit(latest["photo_id"], "north", "succeeded")
     assert retry["confirmed_roads"] == first["confirmed_roads"]
     assert next(d for d in retry["direction_observations"] if d["direction_id"] == "north")["ai_color"] == "red"
+    # 서쪽은 처음부터 불가다. 다른 방향의 확정 초록과 별도로 서쪽이 두 장 연속 열릴 때까지 제외한다.
+    for seconds, contents, observed, exclude in (
+        (8, red, "red", True),
+        (9, image_bytes(color="purple"), "red", True),
+        (10, green, "green", True),
+        (11, green, "green", False),
+    ):
+        snapshot = frame(seconds, contents, "west")
+        west = next(d for d in snapshot["direction_observations"] if d["direction_id"] == "west")
+        assert west["ai_color"] == observed
+        assert snapshot["confirmed_roads"] == first["confirmed_roads"]
+        assert snapshot["pending_blocked_road_ids"] == ([road] if exclude else [])
     separate = client.get(other, headers=headers()).json()
-    assert separate["direction_observations"] == separate["confirmed_roads"] == []
+    assert separate["direction_observations"] == separate["confirmed_roads"] == separate["pending_blocked_road_ids"] == []
 
 
 @pytest.mark.parametrize("first", ["delete", "judgment"])
@@ -493,8 +545,9 @@ def test_selects_exact_evidence_of_one_of_two_directions_in_the_latest_incident_
         snapshot = client.get(path, headers=capture.headers(capture.VIEWER)).json()
         expected_colors = {None, "green"} if publication == "status_version_changed" else {"red", "green"}
         assert {entry["ai_color"] for entry in snapshot["direction_observations"]} == expected_colors
-        assert snapshot["confirmed_roads"] == [{"road_segment_id": capture.ROAD_ID,
-                                                "color": "red" if "red" in expected_colors else "green"}]
+        # 북향 첫 빨강은 도로를 임시 제외하지만, 남향에서 확정한 초록은 그대로 기록한다.
+        assert snapshot["confirmed_roads"] == [{"road_segment_id": capture.ROAD_ID, "color": "green"}]
+        assert snapshot["pending_blocked_road_ids"] == ([capture.ROAD_ID] if "red" in expected_colors else [])
         # 출동·방향·근거가 남은 구버전 회차를 새 배포에서 같은 첫 기준으로 복원한다.
         import runpy
         from pathlib import Path

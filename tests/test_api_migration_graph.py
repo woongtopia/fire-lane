@@ -315,3 +315,76 @@ def test_merge_preserves_preexisting_judgment_and_camera_rows(migration_database
             ).scalars().all()
             assert judgments == (["impassable"] if INCIDENT in initial else [])
             assert cameras == (["virtual-cctv-test-1"] if VIRTUAL in initial else [])
+
+
+def test_incident_frame_migration_replays_direction_history_in_capture_order(migration_database):
+    engine = migration_database
+    upgrade(engine, CAPTURE_ROADS)
+    start = datetime.now(UTC)
+    config = "cfg-segformer-b2-corridor-v1"
+    definition = {"scenario_id": "scene", "vehicle_profile_id": "vehicle"}
+    # 방향, 사진 지문의 첫 글자, 관측 색, 확정 색, 임시 제외. 북향 4번은 3번의 원본 결과를 재사용한다.
+    observations = [
+        ("north", "a", "red", None, True),
+        ("south", "b", "green", "green", False),
+        ("north", "c", "red", None, True),
+        ("north", "c", "red", "red", False),
+        ("north", "d", "green", "red", False),
+        ("north", "e", None, "red", False),
+        ("north", "f", "green", "red", False),
+        ("north", "0", "green", "green", False),
+        ("north", "1", "red", "green", False),
+    ]
+    with engine.begin() as connection:
+        seed_analysis(connection, "simulation")
+        insert(connection, "simulation", "incident", id="incident", definition=definition, created_by="test")
+        # DB 입력 순서를 뒤집어도 실제 촬영 순서대로 계산해야 한다.
+        for number in range(len(observations), 0, -1):
+            direction, digest, color, _, _ = observations[number - 1]
+            at = start + timedelta(seconds=number)
+            photo = f"frame-{number}"
+            insert(connection, "simulation", "photo", id=photo, version=1, road_segment_id="road",
+                   camera_id="camera", source_kind="simulation", label=photo, captured_at=at, received_at=at,
+                   updated_at=at, created_by="test", updated_by="test", object_key=f"simulation/photo/{number:032x}",
+                   media_type="image/png", size_bytes=10, sha256=digest * 64, image_width=1, image_height=1,
+                   image_orientation=1, masking_status="not_required", privacy_review_ref="synthetic",
+                   storage_status="available", retention_until=at + timedelta(days=1), scenario_id="scene",
+                   scene_version="v1", experiment_manifest_key=f"manifest-{number}")
+            source = 3 if number == 4 else number
+            item = {"photo_id": photo, "camera_id": "camera", "direction_id": direction, "road_segment_id": "road",
+                    "captured_at": at.isoformat(), "scene_version": "v1", "client_run_id": f"run-{number}",
+                    "analysis_status": "failed", "analysis_photo_id": None, "job_id": None, "analysis_result_id": None}
+            if color is not None:
+                item.update(analysis_status="succeeded" if source == number else "reused",
+                            analysis_photo_id=f"frame-{source}", job_id=f"job-{source}",
+                            analysis_result_id=f"result-{source}")
+                if source == number:
+                    insert(connection, "simulation", "analysis_job", id=item["job_id"], photo_id=photo,
+                           client_run_id=item["client_run_id"], requested_by="test", road_segment_id="road",
+                           config_id=config, vehicle_profile_id="vehicle", input_sequence=number,
+                           publish_base_version=0, status="succeeded")
+                    width = 2.0 if color == "red" else 4.0
+                    insert(connection, "simulation", "analysis_result", id=item["analysis_result_id"],
+                           analysis_job_id=item["job_id"], photo_id=photo, config_id=config, vehicle_profile_id="vehicle",
+                           status="succeeded", publication_status="published", road_status_version=number,
+                           raw_free_width_m=width+0.3, free_width_m=width, vehicle_width_m=2.5, margin_m=width-2.5,
+                           color=color, vehicle_width_state="confirmed", passage_deduction_state="applied", finished_at=at)
+            report = dict(context_id="context", executor_tab_id="tab", **definition, config_id=config,
+                          destination_lon=127, destination_lat=35, radius_m=150, camera_ids=["camera"],
+                          requested_by="test", claimed_by="test", claimed_at=at, created_at=at, updated_at=at,
+                          expires_at=at + timedelta(minutes=1), status="completed" if color else "failed",
+                          version=2, incident_id="incident", items=[item])
+            insert(connection, "simulation", "capture_request", id=f"capture-{number}", **report)
+            if number == 1:
+                insert(connection, "simulation", "capture_request", id="repeat-report", **report)
+
+    upgrade(engine, INCIDENT_FRAMES)
+    expected = [(f"frame-{n}", color, confirmed, excluded, "unchanged" if n == 4 else "unavailable")
+                for n, (_, _, color, confirmed, excluded) in enumerate(observations, start=1)]
+    with engine.begin() as connection:
+        query = sa.text("""SELECT photo_id,ai_color,confirmed_color,temporarily_excluded,comparison
+                           FROM simulation.incident_frame ORDER BY frame_at,photo_id""")
+        assert connection.execute(query).all() == expected
+        with Operations.context(MigrationContext.configure(connection)):
+            scripts().get_revision(INCIDENT_FRAMES).module.restore_simulation_frames()
+        assert connection.execute(query).all() == expected

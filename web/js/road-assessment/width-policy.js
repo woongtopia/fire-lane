@@ -150,7 +150,7 @@ export function widthEdgePolicy(width,{photoStore=null,manualReview=null,vehicle
       effectiveWeight = denied ? null : STATUS_WEIGHT[effectiveVerdict];
       cost = denied ? null : meters*effectiveWeight;
       if(failedObservation)reason="이번 신고의 사진 분석 실패 · 통행폭과 통행 가능 여부 미확인";
-      else if(confirmedVerdict)reason += ` · 이번 신고의 확정 판정: ${widthPassabilityText(confirmedVerdict)}`;
+      else if(confirmedVerdict)reason += ` · 이번 신고의 경로 판정: ${widthPassabilityText(confirmedVerdict)}`;
     }
     return {denied,cost,properties:{demo_verdict:verdict,demo_margin_m:margin,demo_weight:weight,
       demo_effective_verdict:effectiveVerdict,demo_effective_weight:effectiveWeight,

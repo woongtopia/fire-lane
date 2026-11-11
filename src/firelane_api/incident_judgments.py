@@ -60,7 +60,7 @@ def get(tx: ScopedTransaction, incident_id: str) -> dict:
         (SELECT jsonb_build_object('capture_request_id',id,'context_id',context_id,'version',version)
         FROM {} WHERE incident_id=%s ORDER BY created_at DESC,id DESC LIMIT 1),
         (SELECT COALESCE(jsonb_agg(jsonb_build_array(camera_id,direction_id,road_segment_id,
-            ai_color,confirmed_color,photo_id,photo_version,result_id,free_width_m)
+            ai_color,confirmed_color,photo_id,photo_version,result_id,free_width_m,temporarily_excluded)
             ORDER BY camera_id,direction_id,road_segment_id),'[]')
          FROM (SELECT DISTINCT ON (camera_id,direction_id,road_segment_id) * FROM {} WHERE incident_id=%s
                ORDER BY camera_id,direction_id,road_segment_id,frame_at DESC,photo_id DESC) latest)""").format(

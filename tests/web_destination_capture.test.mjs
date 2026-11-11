@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {deriveRoadDirections} from "../scene3d/cctv/road-directions.js";
+import {blockedIncidentRoads} from "../web/js/shared-incident.js";
 import {CAPTURE_RADIUS_M,CAPTURE_INTERVAL_MS,DEFAULT_EXECUTOR_TAB_ID,
   selectDestinationCameras,createDestinationCapture} from "../web/js/ui/destination-capture.js";
 
@@ -120,10 +121,14 @@ test("회차마다 반경 안의 안내 경로와 현재 차단 도로만 요청
   await rig.advance(CAPTURE_INTERVAL_MS);
   assert.deepEqual(rig.latest().road_segment_ids,["B"],"방향 수를 처음 확인하는 경로를 먼저 촬영한다");
   const first=rig.latest();
-  selection={route:null,blockedRoadIds:["A","C"]};
+  selection={route:null,blockedRoadIds:blockedIncidentRoads({
+    judgments:[],pending_blocked_road_ids:["A","C"],confirmed_roads:[],
+    direction_observations:["A","C"].map(id=>({road_segment_id:id,camera_id:"CCTV-a",direction_id:"north",
+      photo_id:`photo-${id}`,photo_version:1,ai_color:"red",analysis_result_id:`result-${id}`,free_width_m:1.5})),
+  })};
   Object.assign(first,{version:2,status:"completed",items:[success({road_segment_id:"B"})]});
   await rig.advance(CAPTURE_INTERVAL_MS);
-  assert.deepEqual(rig.latest().road_segment_ids,["A"],"경로가 없어도 오래 기다린 차단 도로부터 확인한다");
+  assert.deepEqual(rig.latest().road_segment_ids,["A"],"경로가 없어도 첫 불가로 임시 제외한 도로를 다시 확인한다");
   assert.deepEqual(first.road_segment_ids,["B"],"진행 중 회차의 요청 목록은 고정한다");
   Object.assign(rig.latest(),{version:2,status:"completed",items:[success({road_segment_id:"A"})]});
   selection={route:{ok:true,features:[line("A")]},blockedRoadIds:[]};
