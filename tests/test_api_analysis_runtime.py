@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,6 +12,85 @@ import pytest
 import segment_photo
 
 from firelane_api import analysis_runtime
+
+
+@pytest.fixture(scope="module", params=["left", "both"])
+def bottleneck_evidence(request):
+    """실제 최소폭 계산기의 단면으로 시험한다. SegFormer 라벨과 사진 속 차량은 합성이다."""
+    import numpy as np
+    from PIL import Image
+
+    h, w = 96, 160
+    background = np.random.default_rng(450).integers(65, 173, (h, w, 3), dtype=np.uint8)
+    pixels = background.copy()
+    labels = np.full((h, w), 2, dtype=np.uint8)
+    labels[4:92, 16:144] = 0
+    pixels[32:60, 16:97] = [40, 42, 68]
+    labels[32:60, 16:97] = 13
+    if request.param == "both":
+        pixels[32:60, 120:144] = [191, 150, 95]
+        labels[32:60, 120:144] = 14
+    def png(image, orientation=1):
+        image = Image.fromarray(image)
+        # Store inverse EXIF transform; model and comparison should both recover the same upright view.
+        if orientation == 2:
+            image = image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        elif orientation == 6:
+            image = image.transpose(Image.Transpose.ROTATE_90)
+        exif = Image.Exif()
+        exif[274] = orientation
+        target = io.BytesIO()
+        image.save(target, format="PNG", exif=exif)
+        return target.getvalue()
+
+    original = png(pixels)
+    source = {"width": w, "height": h, "sha256": hashlib.sha256(original).hexdigest()}
+    preview = segment_photo.build_preview(source, labels.ravel().tolist(), 0.01)
+    tool = Path(__file__).resolve().parents[1] / "tools/estimate_photo_width.mjs"
+    payload = {"preview": preview, "reference_width_m": 6.0}
+    measurement = json.loads(subprocess.run(["node", str(tool)], input=json.dumps(payload).encode(),
+                                           stdout=subprocess.PIPE, check=True, timeout=20).stdout)
+    assert measurement["status"] == "estimated" and measurement["width_m"] < 2.5
+    return SimpleNamespace(original=original, png=png, pixels=pixels, background=background, preview=preview,
+                           measurement=measurement, both=request.param == "both")
+
+
+@pytest.mark.parametrize("orientation", [1, 2, 6])
+def test_bottleneck_comparison_watches_only_the_original_obstructed_edges(bottleneck_evidence, orientation):
+    e = bottleneck_evidence
+    original = e.png(e.pixels, orientation)
+    _, source = segment_photo.load_photo_bytes(original)
+    assert (source["width"], source["height"]) == (160, 96)
+    preview = {**e.preview, "source": source}
+    measurement = {**e.measurement, "source": source}
+    def compare(pixels):
+        return analysis_runtime.compare_bottleneck_frames(original, e.png(pixels, orientation), measurement, preview)
+
+    # 같은 단면에서도 이전 통로 안의 차량만 움직이면 기존 양옆 병목 위치는 유지된다.
+    passing = e.pixels.copy()
+    passing[32:60, 103:116] = [180, 133, 70]
+    assert compare(passing) == {"action": "reuse", "code": "unchanged"}
+    # 이전 차가 이동하고 다른 위치가 좁아진다. 양쪽이 막혔을 때 한쪽만 옮겨도 동일 위치 유지로 보지 않는다.
+    reopened = e.pixels.copy()
+    old = (slice(32, 60), slice(120, 144) if e.both else slice(16, 97))
+    reopened[old] = e.background[old]
+    reopened[64:92, old[1]] = e.pixels[old]
+    assert compare(reopened) == {"action": "measure", "code": "changed"}
+
+
+def test_bottleneck_comparison_requires_matching_measurement_mask_and_frame_dimensions(bottleneck_evidence):
+    e = bottleneck_evidence
+    for measurement, preview in [
+        (None, e.preview), (e.measurement, None),
+        ({**e.measurement, "source": {**e.measurement["source"], "width": 1}}, e.preview),
+        (e.measurement, {**e.preview, "mask": {**e.preview["mask"], "runs": [[0, 160 * 96]]}}),
+        (e.measurement, {**e.preview, "mask": {**e.preview["mask"], "runs": [[13, 1]]}}),
+    ]:
+        assert analysis_runtime.compare_bottleneck_frames(e.original, e.original, measurement, preview) == {
+            "action": "measure", "code": "no_comparable_roi"}
+    wrong_photo = e.png(e.background)
+    assert analysis_runtime.compare_bottleneck_frames(wrong_photo, wrong_photo, e.measurement, e.preview)["code"] == "no_comparable_roi"
+    assert analysis_runtime.compare_bottleneck_frames(e.original, e.png(e.pixels[:-1]), e.measurement, e.preview)["code"] == "size_mismatch"
 
 
 def minimum_result(request):

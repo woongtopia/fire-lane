@@ -333,6 +333,18 @@ def compare_frames(reference: bytes, current: bytes, *, tools_dir: Path | None =
     Returns only the action ("reuse" or "measure") and a fixed code. Anything that
     cannot be compared is measured again; it is never treated as "unchanged".
     """
+    return _compare_frames(reference, current, tools_dir, max_work_pixels, None)
+
+
+def compare_bottleneck_frames(reference: bytes, current: bytes, measurement: dict | None, preview: dict | None,
+                              *, tools_dir: Path | None = None, max_work_pixels: int | None = None) -> dict[str, str]:
+    """Compare the previous measured obstructions at the corridor edges, in that photo's coordinates."""
+    if not isinstance(measurement, dict) or not is_b2_preview(preview):
+        return {"action": "measure", "code": "no_comparable_roi"}
+    return _compare_frames(reference, current, tools_dir, max_work_pixels, (measurement, preview))
+
+
+def _compare_frames(reference, current, tools_dir, max_work_pixels, bottleneck_evidence):
     tools_dir = tools_dir or resolve_tools_dir(required_file="frame_change.py")
     _prefer_worker_directory(tools_dir)
     try:
@@ -355,7 +367,10 @@ def compare_frames(reference: bytes, current: bytes, *, tools_dir: Path | None =
                         width, height = height, width
                     if work_width * max(1, round(height * work_width / width)) > max_work_pixels:
                         return {"action": "measure", "code": "comparison_unavailable"}
-        result = frame_change.compare_frames(reference, current)
+        if bottleneck_evidence is None:
+            result = frame_change.compare_frames(reference, current)
+        else:
+            result = frame_change.compare_bottleneck(reference, current, *bottleneck_evidence)
     except Exception:
         return {"action": "measure", "code": "comparison_failed"}
     if result.get("action") == "reuse" and result.get("status") in {"unchanged", "identical"}:

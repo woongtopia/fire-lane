@@ -4,9 +4,11 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import subprocess
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from uuid import uuid4
 
 import psycopg
@@ -40,6 +42,44 @@ def synthetic_width(data, width):
         w, h = image.size
     source = {"sha256":hashlib.sha256(data).hexdigest(), "width":w, "height":h}
     return WidthEstimate("estimated", width, 0.5, "synthetic", segment_photo.build_preview(source, [0] * (w*h), 0.01))
+
+
+@pytest.fixture
+def bottleneck_scene():
+    """합성 차량의 마스크로 실제 폭 계산기를 실행해 사진별 병목 근거를 만든다."""
+    import numpy as np
+
+    from tests.test_api_photo_analysis import segment_photo
+
+    background = np.random.default_rng(450).integers(65, 173, (96, 160, 3), dtype=np.uint8)
+    frames, previews = [], {}
+    for blocker_y, passing in [(32, False), (58, False), (58, True), (None, True), (None, False)]:
+        pixels = background.copy()
+        labels = np.full((96, 160), 2, dtype=np.uint8)
+        labels[4:92, 16:144] = 0  # 건물 사이에 보이는 차도
+        if blocker_y is not None:
+            pixels[blocker_y:blocker_y+11, 16:110] = [40, 42, 68]
+            labels[blocker_y:blocker_y+11, 16:110] = 13
+        if passing:
+            pixels[7:25, 114:157] = [187, 132, 70]  # 병목 밖을 지나는 차량
+            labels[7:25, 114:157] = 13
+        stream = io.BytesIO()
+        Image.fromarray(pixels).save(stream, format="PNG")
+        data = stream.getvalue()
+        source = {"sha256": hashlib.sha256(data).hexdigest(), "width": 160, "height": 96}
+        previews[data] = segment_photo.build_preview(source, labels.ravel().tolist(), 0.01)
+        frames.append(data)
+
+    def analyze(data, reference_width_m, **_kwargs):
+        preview = previews[data]
+        tool = Path(__file__).resolve().parents[1] / "tools" / "estimate_photo_width.mjs"
+        payload = {"preview": preview, "reference_width_m": reference_width_m}
+        record = json.loads(subprocess.run(["node", str(tool)], input=json.dumps(payload).encode(),
+                                           stdout=subprocess.PIPE, check=True, timeout=20).stdout)
+        assert record["status"] == "estimated", record["reason"]
+        return WidthEstimate("estimated", record["width_m"], record["ratio"], record["reason"], preview, record)
+
+    return frames, analyze
 
 
 def registry():
@@ -331,7 +371,7 @@ def test_incident_observations_require_consecutive_direction_evidence(steps):
         previous = color
 
 
-def test_real_incident_observations_follow_capture_order_across_retries_and_directions(shared, pg):  # noqa: F811
+def test_real_incident_observations_follow_capture_order_across_retries_and_directions(shared, pg, bottleneck_scene):  # noqa: F811
     from contracts.analysis_models import CONFIG_ID
     from contracts.navigation import TEAM_VEHICLE_WIDTHS_M
     from firelane_api.photo_analysis_service import PhotoAnalysisService
@@ -346,8 +386,11 @@ def test_real_incident_observations_follow_capture_order_across_retries_and_dire
         db.execute("""INSERT INTO real.road_status(road_segment_id,vehicle_profile_id,observation_state)
             VALUES (%s,%s,'missing')""", (road, vehicle))
     green, red, unknown = image_bytes(color="green"), image_bytes(color="red"), image_bytes(color="blue")
+    scene_frames, measure_scene = bottleneck_scene
     recovered = False
-    def analyze(data, *_args, **_kwargs):
+    def analyze(data, ref_width, **kwargs):
+        if data in scene_frames:
+            return measure_scene(data, ref_width, **kwargs)
         if data == unknown and not recovered:
             return WidthEstimate("unavailable", None, None, "합성 관측 실패", None)
         return synthetic_width(data, 4.5 if data == green else 1.8)
@@ -380,18 +423,23 @@ def test_real_incident_observations_follow_capture_order_across_retries_and_dire
         photo.raise_for_status()
         return submit(photo.json()["photo_id"], direction, status)
 
+    def mark_passable(snapshot, evidence):
+        [state] = client.get("/api/v1/roads/status", headers=headers(), params={
+            "vehicle_profile_id": vehicle, "road_segment_id": road}).json()["items"]
+        previous = next(iter(snapshot["judgments"]), {})
+        manual = {**template, "vehicle_profile_id": vehicle, "photo_id": evidence["photo_id"],
+                  "direction_id": evidence["direction_id"], "based_on_analysis_result_id": evidence["analysis_result_id"],
+                  "expected_status_version": state["version"], "expected_version": previous.get("version", 0),
+                  "expected_judgment_id": previous.get("judgment_id")}
+        client.post(INCIDENT + "/judgments", headers=headers(key=str(uuid4())), json=manual).raise_for_status()
+
     no_color = frame(0, unknown, "north", "failed")
     assert not no_color["confirmed_roads"]
     assert no_color["direction_observations"][0]["analysis_result_id"] is None
     first = frame(1, green, "north")
     assert first["confirmed_roads"] == [{"road_segment_id": road, "color": "green"}]
     [evidence] = first["direction_observations"]
-    [state] = client.get("/api/v1/roads/status", headers=headers(), params={
-        "vehicle_profile_id": vehicle, "road_segment_id": road}).json()["items"]
-    manual = {**template, "vehicle_profile_id": vehicle, "photo_id": evidence["photo_id"],
-              "direction_id": "north", "based_on_analysis_result_id": evidence["analysis_result_id"],
-              "expected_status_version": state["version"]}
-    client.post(INCIDENT + "/judgments", headers=headers(key="manual"), json=manual).raise_for_status()
+    mark_passable(first, evidence)
     pending = frame(3, red, "north")
     assert pending["direction_observations"][0]["ai_color"] == "red"
     assert pending["confirmed_roads"] == first["confirmed_roads"]
@@ -418,20 +466,54 @@ def test_real_incident_observations_follow_capture_order_across_retries_and_dire
     retry = submit(latest["photo_id"], "north", "succeeded")
     assert retry["confirmed_roads"] == first["confirmed_roads"]
     assert next(d for d in retry["direction_observations"] if d["direction_id"] == "north")["ai_color"] == "red"
-    # 서쪽은 처음부터 불가다. 다른 방향의 확정 초록과 별도로 서쪽이 두 장 연속 열릴 때까지 제외한다.
-    for seconds, contents, observed, exclude in (
-        (8, red, "red", True),
-        (9, image_bytes(color="purple"), "red", True),
-        (10, green, "green", True),
-        (11, green, "green", False),
-    ):
+    # 다른 곳에 나타난 차량은 확정하지 않고, 같은 자리에 남은 차는 주변 차량이 움직여도 확정한다.
+    expected = [("red", "green", True), ("red", "green", True), ("red", "red", False),
+                ("green", "red", False), ("green", "green", False)]
+    for seconds, (contents, (observed, confirmed, exclude)) in enumerate(zip(scene_frames, expected, strict=True), 8):
         snapshot = frame(seconds, contents, "west")
         west = next(d for d in snapshot["direction_observations"] if d["direction_id"] == "west")
         assert west["ai_color"] == observed
-        assert snapshot["confirmed_roads"] == first["confirmed_roads"]
+        assert snapshot["confirmed_roads"] == [{"road_segment_id": road, "color": confirmed}]
         assert snapshot["pending_blocked_road_ids"] == ([road] if exclude else [])
+        if seconds == 8:
+            mark_passable(snapshot, west)
+        else:
+            # 병목만 그대로여도 경로 AI는 빨강을 확정한다. 관제자 재검토는 전체 장면 무변화가 필요하다.
+            assert snapshot["judgments"][0]["status"] == "active"
     separate = client.get(other, headers=headers()).json()
     assert separate["direction_observations"] == separate["confirmed_roads"] == separate["pending_blocked_road_ids"] == []
+
+
+def test_simulation_confirms_the_obstruction_at_the_previous_bottleneck(pg, bottleneck_scene, monkeypatch):  # noqa: F811
+    from tests import test_api_capture_requests as capture
+
+    frames, analyze = bottleneck_scene
+    scope = capture.create_body(incident_id=str(uuid4()))
+    path = "/api/v1/incidents/" + scope["incident_id"]
+    definition = {**DEFINITION, "vehicle_profile_id": scope["vehicle_profile_id"], "scenario_id": scope["scenario_id"],
+                  "destination": [scope["destination"]["lon"], scope["destination"]["lat"]]}
+    with capture.api(pg, public_demo=True) as client:
+        service = client.app.state.photo_analysis_service
+        monkeypatch.setattr(service, "_analyzer", analyze)
+        client.put(path, headers=capture.headers(key="incident"), json=definition).raise_for_status()
+        # 최초 불가 / 다른 위치의 불가 / 같은 위치 + 다른 곳 움직임 / 통행폭 회복 두 장
+        expected = [("red", None, True), ("red", None, True), ("red", "red", False),
+                    ("green", "red", False), ("green", "green", False)]
+        for index, (contents, (color, confirmed, exclude)) in enumerate(zip(frames, expected, strict=True)):
+            rid = capture.create(client, key=f"round-{index}", **scope).json()["capture_request_id"]
+            target = capture.item(client_run_id=str(uuid4()))
+            capture.put(client, rid, capture.report(1, [target])).raise_for_status()
+            photo = capture.register_photo(client, content=contents, scenario_id=scope["scenario_id"],
+                                           captured_at=datetime.now(UTC).isoformat())
+            job = capture.analyze(client, photo["photo_id"], target["client_run_id"])
+            done = {**capture.analysed(photo, job), "client_run_id": target["client_run_id"]}
+            capture.put(client, rid, capture.report(2, [done], "completed")).raise_for_status()
+            snapshot = client.get(path, headers=capture.headers(capture.VIEWER)).json()
+            [direction] = snapshot["direction_observations"]
+            assert direction["ai_color"] == color
+            assert snapshot["confirmed_roads"] == ([{"road_segment_id": capture.ROAD_ID, "color": confirmed}]
+                                                   if confirmed else [])
+            assert snapshot["pending_blocked_road_ids"] == ([capture.ROAD_ID] if exclude else [])
 
 
 @pytest.mark.parametrize("first", ["delete", "judgment"])

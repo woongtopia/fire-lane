@@ -50,11 +50,13 @@ from firelane_api.analysis_runtime import (
     WidthEstimate,
     analyze_photo,
     analyze_photos,
+    compare_bottleneck_frames,
     compare_frames,
 )
 from firelane_api.auth import RequestContext
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
+from firelane_api.photo_frame_comparison import observation_change
 from firelane_api.photo_repository import get_photo_revision
 from firelane_api.scenario_repository import lock_for_scenario_write
 from firelane_api.storage import ObjectStorage, StorageUnavailable
@@ -270,6 +272,7 @@ class PhotoAnalysisService:
         *,
         analyzer: Callable[..., WidthEstimate] = analyze_photo,
         comparer: Callable[[bytes, bytes], dict[str, str]] = compare_frames,
+        bottleneck_comparer: Callable = compare_bottleneck_frames,
         model_dir: Path | None = None,
         batch_analyzer: Callable[..., list] | None = None,
         batch_max_photos: int = BATCH_MAX_PHOTOS,
@@ -279,6 +282,7 @@ class PhotoAnalysisService:
         self._storage = storage
         self._analyzer = analyzer
         self._comparer = comparer
+        self._bottleneck_comparer = bottleneck_comparer
         self._model_dir = model_dir
         self._batch_analyzer = batch_analyzer
         # 묶음 분석(#418): 여러 장을 한 번에 분석하는 함수. 서버는 analyze_photos를 직접 넘긴다.
@@ -787,7 +791,7 @@ class PhotoAnalysisService:
             return True
         return self._write(context, action)
 
-    def _compare_observations(self, previous, current):
+    def _compare_observations(self, previous, current, *, bottleneck=None):
         fields = ("camera_id", "road_segment_id", "source_kind", "image_orientation", "image_width", "image_height")
         if (any(previous[key] != current[key] for key in fields)
                 or any(photo["masking_status"] not in MASKING_STATUSES or not photo["privacy_review_ref"]
@@ -796,12 +800,11 @@ class PhotoAnalysisService:
         ref_fields = ("object_key", "object_version_id", "media_type", "size_bytes", "sha256", "storage_status")
         try:
             images = [self._read_photo(tuple(photo[field] for field in ref_fields)) for photo in (previous, current)]
-            comparison = self._comparer(*images)
+            comparison = (self._comparer(*images) if bottleneck is None
+                          else self._bottleneck_comparer(*images, *bottleneck))
         except (StorageUnavailable, ValueError, OSError):
             return "unavailable"
-        if comparison.get("action") == "reuse" and comparison.get("code") in ("identical", "unchanged"):
-            return "unchanged"
-        return "changed" if comparison == {"action": "measure", "code": "changed"} else "unavailable"
+        return observation_change(comparison)
 
     def run_job(self, context: RequestContext, job_id: str) -> None:
         """Run after the 202 response; a later worker can reclaim an expired lease."""

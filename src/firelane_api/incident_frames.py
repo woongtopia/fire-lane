@@ -26,6 +26,17 @@ def advance(confirmed, temporarily_excluded, previous, color, comparison):
     return confirmed, False
 
 
+def _compare_pair(tx, compare, previous, current, previous_color, current_color, previous_result):
+    if previous_color == current_color == "red" and previous["sha256"] != current["sha256"]:
+        # 직전 사진의 막혔던 위치를 고정한다. 새 사진에서 가장 좁은 곳은 다른 위치일 수 있다.
+        evidence = tx.execute(sql.SQL("""SELECT measurement_evidence,segmentation_preview
+            FROM {} WHERE id=%s""").format(tx.table("analysis_result")), (previous_result,)).fetchone()
+        if not evidence or None in evidence:
+            return "unavailable"
+        return compare(previous, current, bottleneck=evidence)
+    return compare(previous, current)
+
+
 def record(tx, incident_id, direction_id, photo, result, compare):
     """호출자가 출동 잠금을 잡는다. 늦게 끝난 작업은 두 이웃의 비교와 이후 확정만 갱신한다."""
     camera, road = photo["camera_id"], photo["road_segment_id"]
@@ -48,26 +59,28 @@ def record(tx, incident_id, direction_id, photo, result, compare):
          result["free_width_m"] if result else None, color)).rowcount
     if not inserted:
         return
-    before = tx.execute(sql.SQL("""SELECT photo_id,photo_version,ai_color,confirmed_color,temporarily_excluded FROM {}
+    before = tx.execute(sql.SQL("""SELECT photo_id,photo_version,ai_color,confirmed_color,temporarily_excluded,result_id FROM {}
         WHERE {} AND (frame_at,photo_id)<(%s,%s)
         ORDER BY frame_at DESC,photo_id DESC LIMIT 1""").format(table, restriction), (*scope, at, photo_id)).fetchone()
-    after = tx.execute(sql.SQL("""SELECT photo_id,photo_version,ai_color,comparison FROM {}
+    after = tx.execute(sql.SQL("""SELECT photo_id,photo_version,ai_color,comparison,result_id FROM {}
         WHERE {} AND (frame_at,photo_id)>=(%s,%s) ORDER BY frame_at,photo_id""").format(
         table, restriction), (*scope, at, photo_id)).fetchall()
-    previous_id, previous_version, previous_color, confirmed, temporarily_excluded = (
-        before or (None, None, None, None, False))
-    for index, (current_id, current_version, current_color, comparison) in enumerate(after):
+    previous_id, previous_version, previous_color, confirmed, temporarily_excluded, previous_result = (
+        before or (None, None, None, None, False, None))
+    for index, (current_id, current_version, current_color, comparison, current_result) in enumerate(after):
         # 앞 프레임이 바뀐 사진은 삽입 사진과 바로 다음 사진 둘뿐이다.
         if index < 2 and previous_id is not None:
             previous_photo = photo if previous_id == photo_id else get_photo_revision(tx, previous_id, previous_version)
             current_photo = photo if current_id == photo_id else get_photo_revision(tx, current_id, current_version)
-            comparison = compare(previous_photo, current_photo)
+            comparison = _compare_pair(tx, compare, previous_photo, current_photo,
+                                       previous_color, current_color, previous_result)
         confirmed, temporarily_excluded = advance(
             confirmed, temporarily_excluded, previous_color, current_color, comparison)
         tx.execute(sql.SQL("""UPDATE {} SET comparison=%s,confirmed_color=%s,temporarily_excluded=%s
             WHERE incident_id=%s AND photo_id=%s""").format(table),
             (comparison, confirmed, temporarily_excluded, incident_id, current_id))
         previous_id, previous_version, previous_color = current_id, current_version, current_color
+        previous_result = current_result
 
 
 def snapshot(latest):

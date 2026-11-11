@@ -7,7 +7,7 @@ from PIL import Image
 from starlette.requests import Request
 
 from contracts.api_v1 import MASKING_STATUSES
-from firelane_api.analysis_runtime import compare_frames
+from firelane_api.analysis_runtime import compare_bottleneck_frames, compare_frames
 from firelane_api.auth import resolve_context
 from firelane_api.errors import ApiError
 from firelane_api.storage import (
@@ -40,7 +40,7 @@ def photo_dimensions(request: Request, prepared: PreparedObject) -> dict[str, in
     return {"image_width": width, "image_height": height, "image_orientation": orientation}
 
 
-def compare_photo_rows(request: Request, reference: dict, current: dict) -> str:
+def compare_photo_rows(request: Request, reference: dict, current: dict, *, bottleneck=None) -> str:
     if (not current["camera_id"] or not current["road_segment_id"]
             or any(reference[field] != current[field] for field in (
                 "camera_id", "road_segment_id", "source_kind", "scenario_id",
@@ -67,8 +67,15 @@ def compare_photo_rows(request: Request, reference: dict, current: dict) -> str:
                 or any(row[field] != value for field, value in dimensions.items())):
             return "unavailable"
         images.append(content)
-    outcome = compare_frames(*images, max_work_pixels=request.app.state.photo_max_pixels)
-    if outcome["action"] == "reuse" and outcome["code"] in {"identical", "unchanged"}:
+    if bottleneck is None:
+        outcome = compare_frames(*images, max_work_pixels=request.app.state.photo_max_pixels)
+    else:
+        outcome = compare_bottleneck_frames(*images, *bottleneck, max_work_pixels=request.app.state.photo_max_pixels)
+    return observation_change(outcome)
+
+
+def observation_change(outcome: dict[str, str]) -> str:
+    if outcome.get("action") == "reuse" and outcome.get("code") in {"identical", "unchanged"}:
         return "unchanged"
     if outcome == {"action": "measure", "code": "changed"}:
         return "changed"

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from functools import partial
 from uuid import uuid4
 
 from psycopg import sql
@@ -268,12 +269,19 @@ def recheck_real_frames(tx, incident_id, photo, direction, vehicle, compare):
     if len(pair) != 2:
         return
     latest, candidate = pair
-    if (latest[2] != "unchanged" or latest[3] not in ("yellow", "red")
-            or not candidate[3] or candidate[6] >= latest[6]):
+    if latest[3] not in ("yellow", "red") or not candidate[3] or candidate[6] >= latest[6]:
+        return
+    first = get_photo_revision(tx, candidate[0], candidate[1])
+    if first["received_at"] < datetime.fromisoformat(row["created_at"]):
+        return
+    # 연속 빨강의 경로 판정에는 병목만 저장한다. 관제 판단을 다시 열 때는 전체 장면을 비교한다.
+    comparison = latest[2]
+    if latest[3] == candidate[3] == "red":
+        comparison = compare(first, get_photo_revision(tx, latest[0], latest[1]))
+    if comparison != "unchanged":
         return
     original = get_photo_revision(tx, row["photo_id"], row["photo_version"])
-    first = get_photo_revision(tx, candidate[0], candidate[1])
-    if first["received_at"] < datetime.fromisoformat(row["created_at"]) or compare(original, first) != "changed":
+    if compare(original, first) != "changed":
         return
     _event(tx, incident_id, {**row, "status": "needs_review", "version": row["version"] + 1,
            "direction_id": direction, "review_reason": "persistent_frame_change",
@@ -295,7 +303,7 @@ def recheck_completed_round(tx, request, round_row):
         if photo and photo["version"] == 1:
             result = verified_capture_result(tx, request, frame, round_row, photo)
             incident_frames.record(tx, incident_id, frame["direction_id"], photo, result,
-                                   lambda previous, current: _comparison(request, previous, current))
+                                   partial(_comparison, request))
     if round_row["status"] == "failed":
         return
     previous = tx.execute(sql.SQL("""SELECT prev.id FROM {} cur JOIN {} prev

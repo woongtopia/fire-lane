@@ -30,6 +30,7 @@ from contracts.api_v1 import API_PREFIX, REQUEST_ID_HEADER
 from firelane_api.analysis_runtime import (
     analyze_photo,
     analyze_photos,
+    compare_bottleneck_frames,
     compare_frames,
     resolve_tools_dir,
 )
@@ -287,6 +288,8 @@ def main(argv: list[str] | None = None) -> int:
                 # 묶음 분석(#418): 측정이 필요한 사진 여러 장을 같은 tools_dir로 한 번에 분석한다.
                 batch_analyzer=partial(analyze_photos, tools_dir=tools_dir),
                 comparer=partial(compare_frames, tools_dir=tools_dir),
+                bottleneck_comparer=partial(compare_bottleneck_frames, tools_dir=tools_dir,
+                                            max_work_pixels=args.photo_max_pixels),
                 model_dir=Path(os.environ["FIRE_LANE_SEGFORMER_MODEL"])
                 if os.environ.get("FIRE_LANE_SEGFORMER_MODEL") else None,
             )
