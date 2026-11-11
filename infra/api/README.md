@@ -637,7 +637,7 @@ PR #438 DB 복구·배포 당시 기록(2026-11-10): PR #438이 병합된 dev `b
 
 공유할 기본 화면 주소는 HTTPS 호스트의 `/`(GIS), `/scene3d/integrated/`(3D)다. 데이터셋 `simulation`·차량 `vehicle-midsize-pumper-team-v1`을 사용한다. `127.0.0.1`은 접속자의 PC이므로 공유 주소로 전달하지 않는다. `/demo.html`은 제거됐다.
 
-2026-11-11 로컬 전용 분리([#451](https://github.com/woongtopia/fire-lane/issues/451), DECISIONS §424): `/api-check.html`과 `/scene3d/?mode=fixture`는 개발·점검용으로 로컬에 남기고 EC2 공개 경로와 배포 묶음에서 제외한다. 로컬 Compose의 `http://127.0.0.1:8080/api-check.html`·`http://127.0.0.1:8080/scene3d/?mode=fixture`와 `tools/serve.py --scene3d`의 합성 편집기를 유지한다. EC2에서는 두 화면이 404이며 GIS·3D 통합 화면과 공통 API는 유지한다. 자동 배포의 API·DB·저장소·모델 상태 검사와 real·simulation API 조회·인증 검사는 그대로다. 이 안내는 작업 브랜치 구현 기준이며 dev 반영·EC2 배포 완료는 이슈의 실제 검사 근거로 별도 확인한다.
+2026-11-11 로컬 전용 분리([#451](https://github.com/woongtopia/fire-lane/issues/451), DECISIONS §423): `/api-check.html`과 `/scene3d/?mode=fixture`는 개발·점검용으로 로컬에 남기고 EC2 공개 경로와 배포 묶음에서 제외한다. 로컬 Compose의 `http://127.0.0.1:8080/api-check.html`·`http://127.0.0.1:8080/scene3d/?mode=fixture`와 `tools/serve.py --scene3d`의 합성 편집기를 유지한다. EC2에서는 두 화면이 404이며 GIS·3D 통합 화면과 공통 API는 유지한다. 자동 배포의 API·DB·저장소·모델 상태 검사와 real·simulation API 조회·인증 검사는 그대로다. 이 안내는 작업 브랜치 구현 기준이며 dev 반영·EC2 배포 완료는 이슈의 실제 검사 근거로 별도 확인한다.
 
 **로그인 없는 공통 공개 시연(2026-11-03 코드, 같은 날 자동 배포 `8b359354`로 EC2 반영, DECISIONS §402).** `infra/api/compose.ec2-team.yml`은 API에 `FIRE_LANE_API_PUBLIC_DEMO=true`를 명시한다. 이 덧판의 GIS·3D·계약 JSON은 로그인 없이 열리고 `/login.html`은 `/`로 302 이동한다. `/api/photo-mode`는 `{mode:"shared", auth:"public"}`을 반환하며 화면에는 real·simulation 데이터셋 선택만 남는다. 기존 사진·분석·시나리오와 전체 도착지→촬영→AI→경로 흐름을 공통으로 사용한다. 방문자별 계정·로그인 세션·저장 영역은 만들지 않으며 기존 촬영 문맥·실행 탭 구분은 유지한다.
 

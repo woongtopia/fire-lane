@@ -17,7 +17,7 @@ Python 설치·의존성 준비는 [빠른 시작](../README.md#빠른-시작), 
 
 ### 3D 편집 앱 골격 (합성 시험)
 
-이 화면은 로컬 개발용이다. 2026-11-11 사용자 요청([#451](https://github.com/woongtopia/fire-lane/issues/451), DECISIONS §424)으로 EC2에서는 `/scene3d/?mode=fixture`를 404로 막고 전용 진입 파일·합성 시험 장면을 배포 묶음에서 제외한다. 로컬 소스와 아래 실행 명령, 로컬 Compose의 `http://127.0.0.1:8080/scene3d/?mode=fixture`는 유지한다. 공용 시연에는 `/scene3d/integrated/`를 사용하며, 통합 화면이 재사용하는 조작·배치 코드는 계속 배포한다. 현재는 작업 브랜치 구현 기준으로 dev 반영·실제 EC2 배포는 별도 확인한다.
+이 화면은 로컬 개발용이다. 2026-11-11 사용자 요청([#451](https://github.com/woongtopia/fire-lane/issues/451), DECISIONS §423)으로 EC2에서는 `/scene3d/?mode=fixture`를 404로 막고 전용 진입 파일·합성 시험 장면을 배포 묶음에서 제외한다. 로컬 소스와 아래 실행 명령, 로컬 Compose의 `http://127.0.0.1:8080/scene3d/?mode=fixture`는 유지한다. 공용 시연에는 `/scene3d/integrated/`를 사용하며, 통합 화면이 재사용하는 조작·배치 코드는 계속 배포한다. 현재는 작업 브랜치 구현 기준으로 dev 반영·실제 EC2 배포는 별도 확인한다.
 
 이 절은 기본 `scene3d/index.html` 편집기를 설명한다. 별도 로컬 검토 화면과의 구분은 [MASTER §21](../docs/MASTER.md#21-3d-로컬-검토-화면)을 따른다. 아래 실제 자료 반입·계약 미합의 설명은 기본 편집기 연결 범위이며, Git 제외 로컬 생성물을 사용하는 별도 검토 화면과 구별한다.
 
