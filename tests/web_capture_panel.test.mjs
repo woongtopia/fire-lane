@@ -102,8 +102,8 @@ test("저장 시나리오 목록을 끝까지 읽고 직접 입력한 ID와 촬�
 
 test("시나리오를 고르지 않으면 서버 목록에서 자동 선택해 출발지·도착지만으로 촬영을 접수한다",async t=>{
   const api=createCaptureExample(structuredClone(data));
-  let changed=0;
-  const f=await setup(t,{dataset:"simulation",incidentOptions:{onScenarioChange:()=>changed++},
+  const selections=[];
+  const f=await setup(t,{dataset:"simulation",incidentOptions:{onScenarioChange:event=>selections.push(event)},
     read:async(path,options)=>{
       if(path==="/scenarios")return options.query.cursor
         ? {items:[{scenario_id:"older",name:"시나리오 1"}],next_cursor:null}
@@ -111,7 +111,7 @@ test("시나리오를 고르지 않으면 서버 목록에서 자동 선택해 �
       return api.request(path,options);
     }});
   // 연결만으로 첫 항목(최신)을 고르고 변경 알림을 보낸다. 사용자가 입력한 것은 없다.
-  assert.equal(f.find("scenario").value,"newer");assert.equal(changed,1);
+  assert.equal(f.find("scenario").value,"newer");assert.deepEqual(selections,[{user:false}]);
   assert.match(f.find("scenario-notice").textContent,/자동 선택 · 시나리오 2/);
   assert.ok(!f.actualCalls.some(call=>call.method==="POST"),"도착지 전에는 접수하지 않는다");
   await f.panel.updateDestination({c:[data.destination.lon,data.destination.lat]});await settle();
@@ -119,6 +119,7 @@ test("시나리오를 고르지 않으면 서버 목록에서 자동 선택해 �
   assert.ok(post,"도착지만 정해도 촬영을 접수한다");assert.equal(post.body.scenario_id,"newer");
   // 직접 고른 시나리오는 기억했다가 다음 연결에서 비어 있으면 그것을 먼저 쓴다.
   await f.change("scenario","older");
+  assert.deepEqual(selections.at(-1),{user:true});
   const storage=f.panel.element.ownerDocument.defaultView.localStorage;
   assert.equal(storage.getItem("firelane.capture.scenario"),"older");
   f.find("scenario").value="";

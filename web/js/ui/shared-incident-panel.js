@@ -134,7 +134,7 @@ export function createSharedIncidentPanel({host,store,input,restore,onBound,onSn
   };
   el("retry").onclick=()=>void sync({force:true});el("leave").onclick=()=>void sync({user:true});
   poll();render();
-  return {sync,restoreDataset:()=>link?.dataset ?? null,restoring:()=>restoring,
+  return {sync,hasPendingLink:()=>Boolean(link),restoreDataset:()=>link?.dataset ?? null,restoring:()=>restoring,
     boundId:()=>store.state().online ? bound : null,
     pause(){paused=true;poll();},resume(){paused=false;onFocus();poll();},
     destroy(){disposed=true;++generation;poll();unsub();store.reset();

@@ -5,7 +5,7 @@ import {createCaptureResults} from "./capture-results.js";
 import {createCaptureExample} from "./capture-example.js";
 
 export function createCapturePanel({host,photos,roadWidths,access,getCctvs,distance,getVehicleProfileId,onJudgmentRound,onJudgmentContext,
-  setDestination,onConnection,onScenarioChange,onScenarioRefresh,getIncidentId,isIncidentObserver=()=>false,
+  setDestination,onConnection,onScenarioChange,onScenarioRefresh,getIncidentId,isIncidentObserver=()=>false,hasPendingIncidentLink=()=>false,
   fetchImpl=(...args)=>fetch(...args),request=apiFetch,session=readSession,
   loadExample=async()=>{const response=await fetchImpl("./data/capture-request-example.json");
     if(!response.ok)throw new Error("촬영 예시 JSON을 불러오지 못했습니다.");return response.json();}}){
@@ -86,12 +86,14 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,dista
     if(mode.value!=="server" || scenario.value.trim())return;
     await loadChoices();
     if(destroyed || revision!==epoch || mode.value!=="server" || scenario.value.trim())return;
+    // 공유 링크를 여는 중이면 해당 신고에서 저장된 시나리오를 복원한다.
+    if(hasPendingIncidentLink())return;
     const options=[...choices.options],remembered=rememberedScenario();
     const pick=options.find(option=>option.value===remembered) ?? options[0];
     if(!pick)return;
     scenario.value=pick.value;serverScenario=pick.value;
     find("scenario-notice").textContent=`시나리오 자동 선택 · ${pick.label || pick.value}`;
-    onScenarioChange?.();
+    onScenarioChange?.({user:false});
   }
   details.addEventListener("toggle",()=>{if(details.open)void loadChoices();});
   scenario.addEventListener("focus",()=>void loadChoices());
@@ -244,7 +246,7 @@ export function createCapturePanel({host,photos,roadWidths,access,getCctvs,dista
     enabled=true;void connect();
   });
   for(const field of [scenario,executor,config])field.addEventListener("change",()=>{
-    if(field===scenario){rememberScenario(scenario.value.trim());onScenarioChange?.();}
+    if(field===scenario){rememberScenario(scenario.value.trim());onScenarioChange?.({user:true});}
     void update();
   });
   find("start").addEventListener("click",()=>{enabled=true;void connect();});

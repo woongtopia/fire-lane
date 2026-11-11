@@ -303,7 +303,8 @@ capture=createCapturePanel({host:document.getElementById("od"),photos,roadWidths
   getIncidentId:()=>sharedSettings?.mode==="shared" && registeredVehicleId(S.vehicle) && !capture?.usesExample()
     ? incidentPanel?.boundId() ?? null : undefined,
   isIncidentObserver:()=>sharedIncident.state().observer,
-  onScenarioChange:()=>{syncVirtualScope();void syncIncident(true);},onScenarioRefresh:refreshVirtualScene,
+  hasPendingIncidentLink:()=>Boolean(incidentPanel?.hasPendingLink()),
+  onScenarioChange:({user})=>{syncVirtualScope();void syncIncident(user);},onScenarioRefresh:refreshVirtualScene,
   onJudgmentRound:packet=>judgmentFrames.observeRound(packet),
   onJudgmentContext:id=>judgmentFrames.setCaptureContext(id),
   getCctvs:()=>S.DATA.cctv?.features || [],

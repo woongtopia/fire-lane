@@ -88,51 +88,69 @@ test("#421 기본 GIS는 출동 전 선택한 시나리오의 카메라를 사�
   assert.equal(roads.at(-1).cameras[0].road_segment_id,"road");
   pick(states.at(-1).items[0]);assert.equal(opened[0].camera_id,camera.camera_id);
   assert.equal(panel.getCctvs(),staticSites,"저장 카메라를 등록 GCTV 촬영 요청에 넣지 않는다");
-  selected="scenario-two";panel.onScenarioChange();await settle();
+  selected="scenario-two";panel.onScenarioChange({user:true});await settle();
   assert.equal(roads.at(-1).scenarioId,"scenario-two");
   panel.onConnection({mode:"shared",dataset:"real",serverSession:true});await settle();
   assert.equal(roads.at(-1),null);assert.equal(states.at(-1).items.length,0);
 });
 
-test("기본 GIS에서 공용 링크를 열면 저장된 출발지·도착지·차량과 승인 도로를 조회하고 촬영 관찰자로 연결한다",async t=>{
+for(const dataset of ["real","simulation"])test(dataset==="real"
+  ? "기본 GIS에서 공용 링크를 열면 저장된 출발지·도착지·차량과 승인 도로를 조회하고 촬영 관찰자로 연결한다"
+  : "simulation 공유 신고보다 시나리오 목록이 먼저 도착해도 링크와 저장된 시나리오·신고 위치를 복원한다",async t=>{
   const id="65707768-01c3-4d63-b3f3-55c7877be04f";
   const dom=new JSDOM('<div id="veh"></div><div id="od"></div><section id="shared-incident"></section>',
-    {url:`http://localhost:8080/index.html?incident=${id}&incidentDataset=real`});
+    {url:`http://localhost:8080/index.html?incident=${id}&incidentDataset=${dataset}`});
   const vehicle={id:"registered-truck",name:"테스트 차량",input_width_m:2.5};
-  const snapshot={incident_id:id,dataset:"real",origin:[126.91,35.15],destination:[126.92,35.15],
-    origin_name:"소방서",destination_name:"신고 지점",vehicle_profile_id:vehicle.id,scenario_id:null,latest_capture:null,
+  const snapshot={incident_id:id,dataset,origin:[126.91,35.15],destination:[126.92,35.15],
+    origin_name:"소방서",destination_name:"신고 지점",vehicle_profile_id:vehicle.id,scenario_id:dataset==="simulation" ? "saved-scene" : null,latest_capture:null,
     judgments:[{judgment_id:"confirmed",road_segment_id:"road-A",vehicle_profile_id:vehicle.id,photo_id:"registered-photo",
       photo_version:1,version:1,status:"active",decision:"passable",reason:"관제자 확인",was_blocked:true,updated_at:"2026-11-06T08:00:00Z"}]};
-  const paths=[],points=[],events=new Map(),capture=captureHarness(),ui=mainUiHarness();
+  const paths=[],points=[],events=new Map(),ui=mainUiHarness();
+  let deliverIncident;
+  const delayedIncident=new Promise(resolve=>{deliverIncident=resolve;});
   const S={vehicle:{id:"pump-js",width:2.41},DATA:{segRaw:[]},map:{on:(name,fn)=>events.set(name,fn)}};
   const readWidths=async(path,{method="GET"}={})=>{
     paths.push([method,path]);
-    if(path==="/catalog")return {dataset_id:"real",vehicle_profiles:[vehicle]};
-    if(path===`/incidents/${id}`)return snapshot;
+    if(path==="/catalog")return {dataset_id:dataset,vehicle_profiles:[vehicle],analysis_configs:[{id:"config-1"}]};
+    if(path===`/incidents/${id}`)return dataset==="simulation" ? delayedIncident : snapshot;
+    if(path==="/scenarios")return {items:[{scenario_id:"newest-scene",name:"최신"},{scenario_id:"saved-scene",name:"원래 신고"}],next_cursor:null};
+    if(path==="/scenarios/saved-scene/virtual-cameras")return {items:[],next_cursor:null};
     throw Error(`예상하지 않은 요청 ${path}`);
   };
-  let od,review;
+  let od,review,panel,captureOptions;
   const source=readFileSync(new URL("../web/js/main.js",import.meta.url),"utf8").replace(/^import .+;\r?$/gm,"");
   t.after(()=>{events.get("remove")?.();dom.window.close();});
   await vm.runInNewContext(`(async()=>{\n${source}\n})()`,{
     ...ui.globals,S,document:dom.window.document,window:dom.window,CONFIG:{markers:[]},AbortSignal,getCctvIconUrl:()=>"",
-    cctvPhotoAccess:{readWidths,connection:async()=>({mode:"shared",dataset:"real",serverSession:true})},
-    roadWidths:{get:()=>({connection:"online"}),subscribe:()=>()=>{},start(){},stop(){}},stopRoadWidthsOnPageHide(){},
+    cctvPhotoAccess:{readWidths,connection:async()=>({mode:"shared",dataset,serverSession:true})},
+    roadWidths:{get:()=>({connection:"online"}),subscribe:()=>()=>{},start(){},stop(){},setCaptureScope(){}},stopRoadWidthsOnPageHide(){},
     registeredVehicleId:v=>v?.id===vehicle.id ? v.id : null,
     setServerVehicleProfiles:profiles=>assert.equal(profiles[0].id,vehicle.id),
     setVehicle:v=>{assert.equal(v,vehicle.id);S.vehicle={id:v,label:vehicle.name,width:vehicle.input_width_m,widthSource:"catalog"};
       review.setVehicle({...S.vehicle,required:2.8});},
     createPhotoReview:options=>(review=createPhotoReview({...options,store:createManualJudgments({storage:dom.window.sessionStorage})})),
     createCctvPhotoSupport:()=>({ready:Promise.resolve(),attachToMap(){},getCatalog:()=>({groups:[]}),
-      subscribeCatalog:()=>()=>{},refreshSharedPhotos(){}}),
+      subscribeCatalog:()=>()=>{},refreshSharedPhotos(){},setCaptureScope(){}}),
     startMap:async options=>options.initOD(),initOD:options=>{od=options;
       return {restoreEndpoints(from,to){points.push([from,to]);options.onEndpointsChange({from,to});}};},
-    initPanelResize(){},initPanelCollapse(){},createCapturePanel:options=>({...capture.create(options),restoreScenario(){}}),
+    initPanelResize(){},initPanelCollapse(){},createCapturePanel:options=>{
+      captureOptions=options;return panel=createCapturePanel({...options,request:readWidths});
+    },
   });
-  for(let i=0;i<4;i++)await new Promise(resolve=>setImmediate(resolve));
+  await new Promise(resolve=>setImmediate(resolve));
+  if(dataset==="simulation"){
+    assert.equal(paths.filter(([,path])=>path===`/incidents/${id}`).length,1);
+    assert.ok(paths.some(([,path])=>path==="/scenarios"));
+    assert.equal(new URL(dom.window.location.href).searchParams.get("incident"),id,"시나리오 목록 응답이 진행 중인 신고 복원을 취소하면 안 된다");
+    assert.equal(panel.scenarioId(),null,"신고를 받기 전에 다른 시나리오를 임시로 선택하지 않는다");
+    deliverIncident(snapshot);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(paths.map(([,path])=>path).filter(path=>path.endsWith("/virtual-cameras")),["/scenarios/saved-scene/virtual-cameras"]);
+  }
   assert.deepEqual(points.map(p=>p.map(e=>[...e.c])),[[snapshot.origin,snapshot.destination]]);
   assert.equal(paths.every(([method])=>method==="GET"),true,"다른 화면에서 연 링크는 새 신고·촬영을 만들지 않는다");
-  assert.equal(capture.calls.options[0].getIncidentId(),id);assert.equal(capture.calls.options[0].isIncidentObserver(),true);
+  assert.equal(captureOptions.getIncidentId(),id);assert.equal(captureOptions.isIncidentObserver(),true);
+  assert.equal(panel.scenarioId(),snapshot.scenario_id);
   assert.equal(od.routeOptions().reviewedRoad.judgmentId,"confirmed");
   assert.equal(dom.window.document.querySelector("#shared-incident [data-copy]").hidden,false);
 });
