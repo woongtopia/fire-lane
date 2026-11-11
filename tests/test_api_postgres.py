@@ -77,8 +77,10 @@ ROUTE_MIGRATION = "1196c86d82e2_create_route_query_tables.py"
 RETRY_MIGRATION = "0d7afd4c24c8_grant_route_retry_count.py"
 ROUTE_TABLES = ("route_segment", "route_candidate", "route_query", "control_session")
 PHOTO_MIGRATION = "c3d4e5f6a7b8_create_photo_and_analysis_tables.py"
-# photo_revision이 photo를 참조하므로 한 TRUNCATE 문장에 함께 둔다(DECISIONS §346).
-PHOTO_TABLES = ("analysis_job_vehicle", "analysis_result", "analysis_job", "photo_revision", "photo")
+# incident_frame과 photo_revision이 photo를 참조하므로 같은 TRUNCATE 문장에 포함한다.
+PHOTO_TABLES = (
+    "incident_frame", "analysis_job_vehicle", "analysis_result", "analysis_job", "photo_revision", "photo",
+)
 
 
 @dataclass(frozen=True)
@@ -174,7 +176,7 @@ def pg(pg_database):
             # 외래키로 묶인 분석·경로·도로 표와 객체 장부는 한 문장으로 함께 비운다.
             admin.execute(sql.SQL("TRUNCATE TABLE {}").format(sql.SQL(", ").join(
                 sql.Identifier(schema, table)
-                for table in ("capture_request", "incident_frame", "incident_judgment", "incident", "scenario_deletion", "virtual_camera", "scenario",
+                for table in ("capture_request", "incident_judgment", "incident", "scenario_deletion", "virtual_camera", "scenario",
                               "manual_judgment", *PHOTO_TABLES, *ROUTE_TABLES, *ROAD_TABLES,
                               "storage_object"))))
     return pg_database
