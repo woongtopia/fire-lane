@@ -11,6 +11,7 @@ from uuid import uuid4
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from firelane_api import incident_frame_confirmations
 from firelane_api.errors import ApiError
 from firelane_api.idempotency import ScopedTransaction
 from firelane_api.incident_frame_evidence import confirm_persistent_change, verified_capture_result
@@ -54,7 +55,9 @@ def get(tx: ScopedTransaction, incident_id: str) -> dict:
         (SELECT jsonb_build_object('capture_request_id',id,'context_id',context_id,'version',version)
         FROM {} WHERE incident_id=%s ORDER BY created_at DESC,id DESC LIMIT 1)""").format(
         tx.table("incident_judgment"), tx.table("capture_request")), (incident_id, incident_id)).fetchone()
-    return {**definition, "judgments": [_EMPTY_REVIEW | judgment for judgment in row[0]], "latest_capture": row[1]}
+    # 관제자 판단이 없는 도로는 이 확정 상태를 본다. 사진 한 장으로 경로를 바꾸지 않기 위해서다(#448).
+    return {**definition, "judgments": [_EMPTY_REVIEW | judgment for judgment in row[0]], "latest_capture": row[1],
+            "frame_confirmations": incident_frame_confirmations.for_incident(tx, definition)}
 
 
 def create(tx: ScopedTransaction, incident_id: str, values: dict) -> dict:

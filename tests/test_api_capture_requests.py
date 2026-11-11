@@ -871,3 +871,140 @@ def test_database_keeps_one_unfinished_round(pg):
         admin.execute(insert, ("one",))
         with pytest.raises(psycopg.errors.UniqueViolation):
             admin.execute(insert, ("two",))
+
+
+# ── 프레임 판정 확정(#448) ─────────────────────────────────────────────────
+
+def _scripted_frames(client, monkeypatch, frames):
+    """frames: 사진 바이트 → (합성 폭, 직전 측정 사진과 화면이 같은지). AI와 비교기를 대신한다."""
+    from tests.test_api_incidents import synthetic_width
+
+    service = client.app.state.photo_analysis_service
+    monkeypatch.setattr(service, "_analyzer", lambda data, *_, **__: synthetic_width(data, frames[data][0]))
+    monkeypatch.setattr(service, "_comparer", lambda _reference, data: (
+        {"action": "reuse", "code": "unchanged"} if frames[data][1] else {"action": "measure", "code": "changed"}))
+
+
+def _solid(color):
+    """한 색으로 채운 합성 사진. 색마다 바이트가 달라 서로 다른 프레임이 된다."""
+    from tests.test_api_photos import image_bytes as solid
+
+    return solid(color=color)
+
+
+def _confirmation(found):
+    return found["confirmed_color"], found["confirmed_reason"], found["pending_color"], found["latest_color"]
+
+
+def test_simulation_incident_confirms_a_worse_frame_only_when_the_next_frame_is_unchanged(pg, monkeypatch):
+    """관제자 판단이 없는 도로. 실제 HTTP·PostgreSQL 회차 기록과 합성 폭·비교 결과."""
+    incident_id = str(uuid.uuid4())
+    path = f"/api/v1/incidents/{incident_id}"
+    scope = create_body(context_id=incident_id, incident_id=incident_id)
+    definition = {"origin": [126.925, 35.149], "destination": [DESTINATION["lon"], DESTINATION["lat"]],
+                  "vehicle_profile_id": VEHICLE_ID, "scenario_id": scope["scenario_id"]}
+    empty, passing, parked, cleared = (_solid(color) for color in ("green", "red", "maroon", "blue"))
+    with api(pg) as client:
+        _scripted_frames(client, monkeypatch, {empty: (4.2, False), passing: (2.2, False),
+                                               parked: (2.2, True), cleared: (4.2, False)})
+        def state():
+            [found] = client.get(path, headers=headers(VIEWER)).json()["frame_confirmations"]
+            assert (found["road_segment_id"], found["camera_id"], found["direction_id"]) == (
+                ROAD_ID, CAMERA_ID, item()["direction_id"])
+            return found
+        def capture(frame, reuse=None):
+            rid = create(client, key=str(uuid.uuid4()), **scope).json()["capture_request_id"]
+            run = str(uuid.uuid4())
+            assert put(client, rid, report(1, [item(client_run_id=run)])).status_code == 200
+            photo = register_photo(client, content=frame, scenario_id=scope["scenario_id"],
+                                   captured_at=datetime.now(UTC).isoformat())
+            if reuse is None:
+                job = analyze(client, photo["photo_id"], run)
+                done = {**analysed(photo, job), "client_run_id": run}
+            else:
+                source, job = reuse
+                done = photographed(photo, client_run_id=run, analysis_status="reused",
+                                    analysis_photo_id=source["photo_id"], job_id=job["job_id"],
+                                    analysis_result_id=job["result"]["analysis_result_id"])
+            assert put(client, rid, report(2, [done], status="completed")).status_code == 200
+            return photo, job
+        assert client.put(path, json=definition, headers=headers(key="incident-create")).status_code == 200
+        assert client.get(path, headers=headers(VIEWER)).json()["frame_confirmations"] == []
+        first, _ = capture(empty)
+        assert _confirmation(state()) == ("green", "first_frame", None, "green")
+        # 불가가 처음 나온 사진: 확정 색은 그대로이고 확인 중으로만 남는다.
+        blocked, blocked_job = capture(passing)
+        found = state()
+        assert _confirmation(found) == ("green", "first_frame", "red", "red")
+        assert found["pending_photo_id"] == blocked["photo_id"] and found["confirmed_photo_id"] == first["photo_id"]
+        # 다음 사진이 그대로이면 막힌 것으로 확정한다. 근거는 불가를 측정한 사진이다.
+        capture(parked)
+        found = state()
+        assert _confirmation(found) == ("red", "unchanged_next_frame", None, "red")
+        assert found["confirmed_analysis_result_id"] == blocked_job["result"]["analysis_result_id"]
+        assert found["confirmed_free_width_m"] == blocked_job["result"]["free_width_m"]
+        # 풀린 사진은 한 장으로 반영한다.
+        opened, opened_job = capture(cleared)
+        assert _confirmation(state()) == ("green", "improved", None, "green")
+        # 3D가 바로 앞 사진의 분석을 다시 쓰면 그대로인 사진이다. 더 옛 사진으로 돌아가면 변화다.
+        capture(_solid("navy"), reuse=(opened, opened_job))
+        assert _confirmation(state()) == ("green", "improved", None, "green")
+        capture(_solid("olive"), reuse=(blocked, blocked_job))
+        assert _confirmation(state()) == ("green", "improved", "red", "red")
+        assert state()["frame_count"] == 6
+
+
+def test_real_incident_confirms_frames_of_photos_analysed_after_the_incident_was_opened(pg, monkeypatch):
+    """real에는 촬영 회차가 없다. 신고 뒤 같은 CCTV·도로에 접수한 분석을 순서대로 본다."""
+    path = f"/api/v1/incidents/{uuid.uuid4()}"
+    real = {"road_segment_id": ROAD_ID, "camera_id": CAMERA_ID, "source_kind": "field_photo",
+            "captured_at": None, "captured_date": "2026-11-11", "masking_status": "not_required",
+            "privacy_review_ref": "synthetic-reviewed"}
+    before, empty, passing, moved, unloading = (
+        _solid(color) for color in ("black", "green", "red", "maroon", "purple"))
+    with api(pg) as client:
+        with psycopg.connect(pg.admin_dsn) as admin:
+            admin.execute("INSERT INTO real.road_node (id) VALUES ('cap-a'), ('cap-b')")
+            admin.execute("""INSERT INTO real.road_segment
+                (id, from_node_id, to_node_id, length_m, direction, reference_width_m, source_ref)
+                VALUES (%s, 'cap-a', 'cap-b', 10, 'both', 6.2, %s)""",
+                          (ROAD_ID, "segments.geojson sha256:" + "a" * 64))
+            for vehicle, width in TEAM_VEHICLE_WIDTHS_M.items():
+                admin.execute("""INSERT INTO real.vehicle_profile (id, name, input_width_m, width_basis, source_ref)
+                    VALUES (%s, 'Synthetic pumper', %s, 'unknown', 'synthetic team profile')""", (vehicle, width))
+                admin.execute("""INSERT INTO real.road_status (road_segment_id, vehicle_profile_id, observation_state)
+                    VALUES (%s, %s, 'missing')""", (ROAD_ID, vehicle))
+        _scripted_frames(client, monkeypatch, {before: (2.2, False), empty: (4.2, False), passing: (2.2, False),
+                                               moved: (2.2, False), unloading: (2.2, False)})
+        def frame(content):
+            response = client.post("/api/v1/photos", headers=headers(SCENE3D, dataset="real", key=f"photo-{uuid.uuid4().hex}"),
+                                   data={"metadata": json.dumps(real)}, files={"file": ("cctv.png", content, "image/png")})
+            assert response.status_code == 201, response.text
+            run = str(uuid.uuid4())
+            accepted = client.post("/api/v1/analysis-jobs", headers=headers(SCENE3D, dataset="real", key=f"job-{run}"),
+                                   json={"client_run_id": run, "photo_id": response.json()["photo_id"],
+                                         "config_id": CONFIG_ID, "vehicle_profile_id": VEHICLE_ID})
+            assert accepted.status_code == 202, accepted.text
+            job = client.get(accepted.json()["status_path"], headers=headers(SCENE3D, dataset="real")).json()
+            assert job["status"] == "succeeded", job
+            return response.json()["photo_id"]
+        def state():
+            [found] = client.get(path, headers=headers(VIEWER, dataset="real")).json()["frame_confirmations"]
+            assert (found["road_segment_id"], found["camera_id"], found["direction_id"]) == (ROAD_ID, CAMERA_ID, None)
+            return found
+        # 신고 전에 들어온 불가 사진은 이 신고의 프레임이 아니다.
+        frame(before)
+        definition = {"origin": [126.925, 35.149], "destination": [DESTINATION["lon"], DESTINATION["lat"]],
+                      "vehicle_profile_id": VEHICLE_ID, "scenario_id": None}
+        assert client.put(path, json=definition, headers=headers(dataset="real", key="incident-create")).status_code == 200
+        assert client.get(path, headers=headers(VIEWER, dataset="real")).json()["frame_confirmations"] == []
+        frame(empty)
+        assert _confirmation(state()) == ("green", "first_frame", None, "green")
+        frame(passing)
+        frame(moved)
+        assert _confirmation(state()) == ("green", "first_frame", "red", "red")
+        # 화면이 계속 달라져도 불가가 세 프레임 연속이면 확정한다.
+        last = frame(unloading)
+        found = state()
+        assert _confirmation(found) == ("red", "consecutive_blocked", None, "red")
+        assert found["confirmed_photo_id"] == last and found["frame_count"] == 4

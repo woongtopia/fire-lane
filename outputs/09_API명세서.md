@@ -644,7 +644,7 @@ GIS 화면의 경로 선택은 발표 범위이며, 이 절의 선택 서버 저
 | 요청 | 권한·입력 | 결과 |
 | --- | --- | --- |
 | PUT /incidents/{uuid} | operator. 출발·도착 좌표 [경도, 위도], 등록 차량 ID, 시나리오 ID(real은 null). 이름·도로 접근점·아파트 단지와 동 ID는 선택 | 동일 정의의 재접속은 기존 신고를 반환한다. 다른 정의로 같은 UUID를 쓰면 409 |
-| GET /incidents/{uuid} | viewer. 링크의 데이터셋과 권한으로 조회 | 출발·도착·차량·시나리오, 도로·차량별 최신 판단, 최신 촬영 회차 ID·문맥·버전. 다른 데이터셋은 404 |
+| GET /incidents/{uuid} | viewer. 링크의 데이터셋과 권한으로 조회 | 출발·도착·차량·시나리오, 도로·차량별 최신 판단, 최신 촬영 회차 ID·문맥·버전, CCTV 방향별 확정 상태(`frame_confirmations`). 다른 데이터셋은 404 |
 | POST /incidents/{uuid}/judgments | reviewer. 도로·차량·사진 ID와 버전, 기준 도로 버전·분석 ID, 직전 판단 ID와 버전(최초 null·0), 가능/불가, 사유·관측 범위·확인 시각. simulation은 촬영 회차와 방향도 확인 | 201 active와 새 버전. 기준이 바뀌면 다시 조회한다 |
 | POST /incidents/{uuid}/judgments/{id}/revocation | reviewer. 기대 판단 버전과 사유 | 취소한 판단 기록·새 버전 |
 | POST /incidents/{uuid}/judgments/{id}/recheck | reviewer. 기대 버전과 두 촬영 회차 ID | 같은 변화가 이어지고 다음 결과가 빨강·노랑인 경우에만 재검토 상태로 바꾼다. 현재 판단의 버전이 다르면 409, 증거가 부족하면 422 |
@@ -654,6 +654,18 @@ GIS 화면의 경로 선택은 발표 범위이며, 이 절의 선택 서버 저
 이전 사진의 분석을 재사용할 때는 원본의 카메라·도로·차량·시나리오와 이번 사진을 대조한다. 이미지 바이트가 다르면 같은 방향에서 분석한 원본인지와 기존 비교기의 무변화 결과를 함께 확인한다. 원본 촬영 기록이 다른 방향이면 같은 바이트여도 거절한다. 재검토 뒤 최신 사진을 열었을 때 아직 재사용 결과를 확인하지 못하면 화면에 통행값을 미확인으로 표시한다.
 
 `GET /photos/{photo_id}/frame-comparison`은 viewer가 현재 사진 버전 `current_version`과 비교할 사진 `reference_photo_id`·`reference_version`을 쿼리로 보낸다. 서버는 두 사진 ID·버전과 `comparison`(`changed`, `unchanged`, `unavailable`)을 반환한다. 다른 데이터셋의 사진은 404, 버전 변경은 409다. 카메라·도로·시나리오·크기 또는 비교 근거를 확인할 수 없으면 비교 불가다. GIS는 수신한 회차의 방향과 비교 응답의 두 사진 버전을 대조한다.
+
+2026-11-11 프레임 판정 확정([#448](https://github.com/woongtopia/fire-lane/issues/448), DECISIONS §423). `frame_confirmations`는 관제자 판단이 없는 도로에서 사진 한 장으로 경로를 바꾸지 않기 위한 값이다. 배열의 한 항목은 CCTV 방향 하나이며 `road_segment_id`·`camera_id`·`direction_id`(real은 null)로 구분한다. 프레임이 하나도 없는 방향은 항목이 없다.
+
+| 필드 | 뜻 |
+| --- | --- |
+| `confirmed_color`·`confirmed_photo_id`·`confirmed_analysis_result_id`·`confirmed_free_width_m` | 확정된 판정과 그 근거 사진·분석·차감 후 폭. 경로에는 이 색을 쓴다 |
+| `confirmed_reason` | `first_frame`(처음 찍은 사진), `unchanged_next_frame`(다음 사진도 그대로), `consecutive_blocked`(불가 세 프레임 연속), `improved`(좋아진 사진 한 장) |
+| `pending_color`·`pending_photo_id`·`pending_analysis_result_id`·`pending_free_width_m` | 나빠졌지만 아직 확정하지 않은 판정. 없으면 모두 null |
+| `latest_color`·`latest_photo_id`·`latest_analysis_result_id`·`latest_free_width_m` | 이 방향의 가장 최근 AI 결과. CCTV 아이콘은 이 색을 본다 |
+| `frame_count` | 계산에 쓴 프레임 수 |
+
+색은 `green`·`yellow`·`red`다. 분석 실패·미수신 사진은 프레임으로 세지 않는다. 같은 도로를 여러 방향이 찍으면 항목이 방향마다 따로 나오며, 도로 하나의 색으로 합치는 것은 기존처럼 화면이 한다(DECISIONS §406-1). 서버는 이 값을 저장하지 않고 조회 때 계산한다.
 
 아래 §6.1~6.2는 도로 단위 판단의 기한·철회·대체 계약이다. #344 발표 당시에는 탭 임시 판단을 사용했고, 공용 GIS의 신고별 저장과 재검토는 위 신고 API를 사용한다. 사진창에서 사유를 비우면 `관제자 확인`으로 기록한다.
 
