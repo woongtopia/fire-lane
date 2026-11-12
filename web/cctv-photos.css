@@ -76,6 +76,18 @@
 .cctv-photo-review-decisions:disabled label,.cctv-photo-review-decisions:disabled input{cursor:default}
 .cctv-photo-review-decisions input:focus-visible + .cctv-photo-decision-mark{outline:2px solid #439bff;outline-offset:3px}
 .cctv-photo-review-summary,.cctv-photo-scope{margin:0;text-align:center;color:var(--dim);font-size:11px;line-height:1.4;overflow-wrap:anywhere}
+/* 사진 아래 다섯 줄 요약(#345): 촬영 시각·AI 추정 폭·상태·관제자 판단. 어느 CCTV를 열어도 같은 자리에 둔다.
+   상태 글자색은 style.css의 판정 4색을, 판단 글자색은 O·X 버튼과 같은 색을 쓴다. */
+.cctv-photo-facts{flex:none;display:grid;gap:2px;min-width:0;margin:0;font-size:12px;line-height:1.5}
+.cctv-photo-facts>div{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px}
+.cctv-photo-facts dt{margin:0;color:var(--dim);font-weight:650}
+.cctv-photo-facts dd{margin:0;color:var(--text);font-weight:500;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.cctv-photo-facts .cctv-photo-fact-status{color:var(--dim)}
+.cctv-photo-facts .cctv-photo-fact-status[data-verdict="clear"]{color:var(--clear,#4ad18f)}
+.cctv-photo-facts .cctv-photo-fact-status[data-verdict="needs_cv"]{color:var(--needs,#ffab2e)}
+.cctv-photo-facts .cctv-photo-fact-status[data-verdict="blocked"]{color:var(--blocked,#ff4d3d)}
+.cctv-photo-facts .cctv-photo-fact-judgment[data-decision="passable"]{color:var(--clear,#4ad18f)}
+.cctv-photo-facts .cctv-photo-fact-judgment[data-decision="impassable"]{color:var(--blocked,#ff4d3d)}
 .cctv-photo-dialog.is-shared-recheck,.shared-review-question.is-shared-recheck{outline:3px solid #e43843;outline-offset:-3px}
 @media(prefers-reduced-motion:no-preference){
   .cctv-photo-dialog.is-shared-recheck,.shared-review-question.is-shared-recheck{animation:firelane-recheck-pulse 1.8s ease-in-out infinite}

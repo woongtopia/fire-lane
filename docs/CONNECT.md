@@ -273,6 +273,27 @@ GIS가 15초 **시험 간격**으로 새 회차를 요청하되 이전 회차가
 
 관련 기존 이슈는 [#347](https://github.com/woongtopia/fire-lane/issues/347)과 [#370](https://github.com/woongtopia/fire-lane/issues/370)이다. 원격 #347 본문은 로컬 serve.py 전달을 설명한다. 이 연결의 진행은 #347에 남긴다. 첫 확인은 촬영→분석→경로 한 회차, 무변화 사진 표시, 장애물 변경 뒤 우회/경로 없음, 도착지 변경 뒤 이전 결과 제외다.
 
+### 5.4 GIS에서 누른 CCTV의 3D 지금 화면 (탭 사이 메시지)
+
+simulation에서 GIS의 CCTV를 누르면 같은 브라우저에 열려 있는 3D 탭이 그 CCTV의 지금 화면을 보내 주고 GIS 사진창에 띄운다([#459](https://github.com/woongtopia/fire-lane/issues/459), 방법 결정 [#458](https://github.com/woongtopia/fire-lane/issues/458)). 서버·DB·API를 거치지 않고, 사진을 올리거나 분석하지 않는 보기 전용이다. real에는 적용하지 않는다. 주인은 3D 진욱·GIS 지혜이며 값을 바꾸려면 이 표를 먼저 고친다.
+
+같은 주소(출처) 아래 탭끼리 쓰는 브라우저 기본 기능 BroadcastChannel을 쓴다. 채널 이름은 `firelane-live-view`다.
+
+| 메시지 | 방향 | 내용 |
+| --- | --- | --- |
+| `watch` | GIS → 3D | `scenario_id`, `camera_id`(GIS의 CCTV ID 또는 `virtual-cctv-…`) |
+| `frame` | 3D → GIS | `scenario_id`, `camera_id`, `frames: [{ direction_id, captured_at, image }]`. `image`는 그림 파일이다. 보여 줄 수 없으면 `frames` 없이 `message`(안내 문구) |
+
+위 표는 이슈 #459의 합의 그대로다. 아래는 표에 없어 GIS 구현(`web/js/ui/live-view.js`)이 §6의 원칙에 따라 정한 **가정**이며, 3D 쪽과 다르면 이 절을 먼저 고친다.
+
+- 메시지 이름은 객체의 `type` 필드에 넣는다. 예: `{type:"watch",scenario_id,camera_id}`, `{type:"frame",scenario_id,camera_id,frames}`.
+- `image`는 `Blob`이고 형식은 `image/png`·`image/jpeg`·`image/webp` 중 하나다. 주소 문자열은 받지 않는다. 크기는 3D가 정한다.
+- `captured_at`은 시간대가 붙은 ISO 8601 문자열이다(예: `2026-11-12T04:00:00Z`). 형식이 다르면 GIS는 촬영 시각을 `미확인`으로 적는다.
+- 한 `frame` 안에서 `direction_id`는 겹치지 않는다. 형식이 맞지 않는 메시지는 GIS가 통째로 무시한다.
+- GIS는 3D의 첫 화면을 3초(임시값) 기다린 뒤 안내 문구를 보이고, 그 뒤에 온 화면도 같은 CCTV를 보고 있으면 표시한다. GIS는 창을 닫을 때 따로 알리지 않으므로 3D는 마지막으로 받은 `watch`의 CCTV를 계속 기억한다.
+
+GIS와 3D가 다른 포트로 뜨는 로컬 개발 서버에서는 두 탭이 서로 닿지 않는다. 두 화면을 이어서 보는 확인은 같은 주소 아래에 있는 팀 서버에서 한다. 2026-11-12 현재 GIS 쪽 구현과 합성 검사만 있으며 3D 쪽 구현과 두 탭을 이은 확인은 남아 있다.
+
 ## 6. 막혔을 때 쓰는 기본값
 
 연결 값이 미정이거나 상대가 아직 없을 때 아래 값으로 진행한다. 바꾸고 싶으면 PR에서 제안한다. 판정 숫자(폭·차감·가중치·색 경계)는 여기에 없으며 합의 없이 바꾸지 않는다.
