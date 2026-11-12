@@ -36,6 +36,8 @@ dev의 기초번호 라벨 문제 #94를 보존하고 초안의 #94~103은 #95~1
 
 ## 1. 남은 일
 
+2026-11-12 관제 CCTV 표시 방식([#457](https://github.com/woongtopia/fire-lane/issues/457), DECISIONS §425, PLAN #98): 녹화영상 재생이 아니라 영상에서 추출한 프레임을 기존 사진창에 보여 주기로 정했다. 화면·API·판정 변경은 없다. 남은 일은 최종 발표용 현장 영상 촬영, CCTV 방향별 프레임 추출·가림 처리, 기존 사진 등록(촬영 시각은 영상 시작 시각 + 추출 지점)이며 사진 세트는 [#346](https://github.com/woongtopia/fire-lane/issues/346)의 시험 구간 표에 맞춘다. 결정 기록은 추출·등록 실행의 완료를 뜻하지 않는다.
+
 2026-11-11 PLAN #112의 배포 범위 정리([#451](https://github.com/woongtopia/fire-lane/issues/451), DECISIONS §423): API 연결 점검과 3D 합성 시험 화면은 로컬에 남기고 EC2 공개 경로·실행 파일 묶음에서 제외한다. GIS·3D 통합 화면과 자동 상태·실제 API 검사는 유지한다. 작업 브랜치에서 설정·회귀 검사를 준비하며 dev 반영·EC2 배포 후 두 화면의 404와 기존 화면·API 연결 확인까지 이슈에서 추적한다.
 
 2026-11-09 서버 묶음 분석([#418](https://github.com/woongtopia/fire-lane/issues/418), 상위 [#396](https://github.com/woongtopia/fire-lane/issues/396)·서버 몫 [#412](https://github.com/woongtopia/fire-lane/issues/412), PLAN #106·#107): 측정이 필요한 사진을 분석 직전에 최대 4장·0.4초 안에서 모아 SegFormer 작업자에 한 번에 넘기는 모음통과 `analyze_photos`를 part/infra 작업 브랜치에 구현했다(DECISIONS §417). 같은 사진·무변화 재사용은 묶음에 들어가지 않고, 작업자가 여러 장을 받지 못하면 한 장씩 보내 지금 작업자로도 동작한다. 작업자의 모델 상주와 묶음 추론(`tools/segment_photo.py`·`tools/serve.py`의 `analyze_many`)은 가연의 별도 PR이며, 3D 동시 요청 수 기본값 조정은 진욱 몫이다. dev 반영과 EC2에서 3장 단건·묶음 시간·묶음 장수별 메모리 측정(두 숫자 확정)은 남아 있으며, 이 변경을 5초 KPI 달성으로 보지 않는다.
