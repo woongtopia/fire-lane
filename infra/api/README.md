@@ -75,7 +75,7 @@ uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json --
 | --- | --- |
 | `api_request` | `status`는 HTTP 상태, 오류 때 `reason`은 공통 오류 코드다. 같은 409도 `policy_unresolved`와 `storage_unavailable`을 구별한다. |
 | `analysis_job` | 개별 작업의 성공·재사용·실패·늦은 결과 무시는 서버 발급 `job_id`로 연결한다. 별도 스레드의 임대 갱신 실패도 같은 번호를 남긴다. 조회로 재실행하면 `request_id`는 달라질 수 있으므로 분석 접수 응답의 `job_id`를 함께 찾는다. 여러 구형 작업을 한꺼번에 정리한 사건은 기존 `count` 집계를 유지한다. |
-| `capture_round` | 촬영 회차 하나가 끝날 때(3D의 종료 보고, GIS의 취소) 한 줄이다. `capture_request_id`는 회차 번호, `outcome`은 completed·partial·failed·cancelled, `count`는 방향 수다. `claim_ms`는 접수부터 3D가 받아 가기까지, `elapsed_ms`는 접수부터 종료까지의 서버 기준 시간(ms)이다. GIS가 완료를 확인하고 화면에 그리는 시간은 들어 있지 않다. 촬영 회차 주소의 `api_request` 줄에도 같은 `capture_request_id`가 붙는다(DECISIONS §428, #462). |
+| `capture_round` | 촬영 회차 하나가 끝날 때(3D의 종료 보고, GIS의 취소) 한 줄이다. `capture_request_id`는 회차 번호, `outcome`은 completed·partial·failed·cancelled, `count`는 방향 수다(방향을 찾지 못한 CCTV의 실패 항목은 세지 않고, 방향이 정해진 뒤 실패한 항목은 센다). `claim_ms`는 접수부터 3D가 받아 가기까지, `elapsed_ms`는 접수부터 종료까지의 서버 기준 시간(ms)이다. GIS가 완료를 확인하고 화면에 그리는 시간은 들어 있지 않다. 촬영 회차 주소의 `api_request` 줄에도 같은 `capture_request_id`가 붙는다(DECISIONS §428, #462). |
 | `dependency_check` | 연결한 준비 검사에서 미준비·예외·잘못된 반환값을 기록한다. `reason`은 db/storage/model 등의 대상, `error`는 `probe_unavailable`·`probe_exception` 등의 고정 코드다. |
 | `model_check` | 실제 모델 검사 프로세스 한 번의 결과다. `error`로 `interpreter_missing`·`probe_timeout`·`probe_cleanup_failed`·`model_files_invalid`·`inference_failed` 등을 구별한다. 캐시 재사용은 새 모델 실행으로 기록하지 않는다. |
 | `storage_compensation` | 미확정 파일 정리의 성공·실패다. HTTP 밖 재정리는 장부의 최초 등록 `request_id`로 연결한다. 장부를 읽지 못하면 번호 없이 실패 사유만 남는다. |
@@ -587,9 +587,15 @@ EC2의 API 컨테이너 로그는 도커 로그와 함께 CloudWatch 로그 그�
 | 서버 권한 | `infra/ec2-ai-test/logs.tf` | EC2 역할에 그 그룹의 스트림 만들기·로그 쓰기만. 읽기·지우기·그룹 만들기는 없음 |
 | 컨테이너 설정 | `infra/api/compose.ec2.yml` | `api` 서비스 하나만 `awslogs`로 전송. nginx·DB 로그는 보내지 않음 |
 
-2026-11-12 로그 그룹과 권한을 적용했고(Terraform 추가 2·변경 0·삭제 0), EC2에서 일회용 컨테이너의 로그가 이 그룹에 들어오는 것을 확인했다. `api` 컨테이너의 전송은 이 설정이 든 릴리스가 배포된 뒤 확인한다.
+2026-11-12 로그 그룹과 권한을 적용했고(Terraform 추가 2·변경 0·삭제 0), EC2에서 일회용 컨테이너의 로그가 이 그룹에 들어오는 것을 확인했다. `api` 컨테이너의 전송은 이 설정이 든 릴리스가 배포된 뒤 아래 "배포 뒤 확인"으로 본다.
 
-**순서를 지킨다.** 로그 그룹과 권한(Terraform)을 먼저 적용하고 그다음에 컨테이너 설정이 든 릴리스를 배포한다. 로그 그룹이 없거나 권한이 없으면 `api` 컨테이너가 시작하지 못한다. 되돌릴 때는 `compose.ec2.yml`의 `logging` 블록만 빼고 다시 배포한다. 로그 그룹과 권한은 남겨 두어도 동작에 영향이 없다.
+**순서를 지킨다.** 로그 그룹과 권한(Terraform)을 먼저 적용하고 그다음에 컨테이너 설정이 든 릴리스를 배포한다. 전송을 `non-blocking`으로 두었기 때문에 로그 그룹이나 권한이 없어도 `api` 컨테이너는 정상으로 시작한다. 도커(25.0.16)의 `awslogs` 드라이버가 스트림 만들기를 뒤에서 1~32초 간격으로 다시 시도할 뿐이다. 그래서 순서를 틀리거나 권한이 빠지면 서버는 멀쩡해 보이고 상태 검사도 통과하는데 CloudWatch에는 로그가 쌓이지 않는다. 되돌릴 때는 `compose.ec2.yml`의 `logging` 블록만 빼고 다시 배포한다. 로그 그룹과 권한은 남겨 두어도 동작에 영향이 없다.
+
+**배포 뒤 확인.** 상태 검사만으로는 전송을 알 수 없으므로, 배포할 때마다 새 `api` 컨테이너의 스트림에 실제 요청 로그 한 줄이 도착했는지 본다. 스트림 이름은 `api-<컨테이너 ID 앞 12자>`다. 서버에서 `docker ps --filter name=api --format '{{.ID}}'`로 ID를 확인하고, 화면이나 API를 한 번 호출한 뒤 아래를 실행한다. 한 줄도 나오지 않으면 서버의 도커 데몬 로그에서 `Error while trying to initialize awslogs`를 찾아 권한·로그 그룹·지역을 확인한다.
+
+```powershell
+aws logs filter-log-events --profile firelane --log-group-name /firelane/ai-test/api --log-stream-name-prefix api-<컨테이너 ID 앞 12자> --filter-pattern api_request --limit 1
+```
 
 - 인증은 도커 데몬이 EC2 역할로 한다. 컨테이너 안에 키를 넣지 않는다.
 - `docker logs`와 `docker compose logs`는 그대로 보인다. 도커가 원격 드라이버용 로컬 캐시를 자동으로 둔다.

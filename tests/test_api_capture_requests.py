@@ -875,10 +875,11 @@ def test_ended_round_logs_its_server_times_once_and_requests_carry_the_round_id(
     ended = lines("capture_round")
     assert len(ended) == 2, ended  # 종료 보고 한 번과 취소 한 번. 재전송은 다시 남기지 않는다
     finished = dict(part.split("=", 1) for part in ended[0].split())
-    assert (finished["capture_request_id"], finished["outcome"], finished["count"]) == (request_id, "partial", "2")
+    # 방향이 없는 실패 항목(장면에 없는 CCTV)은 방향 수에 넣지 않는다. 찍은 방향은 north 하나다.
+    assert (finished["capture_request_id"], finished["outcome"], finished["count"]) == (request_id, "partial", "1")
     assert int(finished["elapsed_ms"]) >= int(finished["claim_ms"]) >= 0 and finished["dataset"] == "simulation"
     cancelled = dict(part.split("=", 1) for part in ended[1].split())
-    assert (cancelled["capture_request_id"], cancelled["outcome"]) == (cancelled_id, "cancelled")
+    assert (cancelled["capture_request_id"], cancelled["outcome"], cancelled["count"]) == (cancelled_id, "cancelled", "0")
     assert "claim_ms" not in cancelled and int(cancelled["elapsed_ms"]) >= 0  # 받아 간 3D가 없었다
     # 주소의 틀만 남는 요청 로그에서도 어느 회차의 요청인지 알 수 있다.
     for method in ("POST", "PUT", "GET"):

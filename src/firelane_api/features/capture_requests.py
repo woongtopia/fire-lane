@@ -206,9 +206,12 @@ def update_capture_request(request: Request, capture_request_id: str,
             recheck_completed_round(tx, request, result)
         if result["status"] in _ENDED:
             # 회차 하나의 서버 기준 시간. 같은 PUT을 다시 보내면 저장된 응답만 돌려주므로 한 번만 남는다.
+            # count는 방향 수다. 방향을 찾지 못한 CCTV의 실패 항목(direction_id=None)은 방향이 아니므로 세지 않는다.
+            # 방향이 정해진 뒤 촬영·분석에 실패한 항목은 한 방향으로 센다.
             tx.audit_after_commit("capture_round", dataset=tx.context.dataset_id,
                                   capture_request_id=capture_request_id, outcome=result["status"],
-                                  count=len(result["items"]), **capture_requests.timing(tx, capture_request_id))
+                                  count=sum(1 for item in result["items"] if item.get("direction_id")),
+                                  **capture_requests.timing(tx, capture_request_id))
         return StoredResponse(200, result, resource_id=capture_request_id)
 
     result = execute_idempotent(request, payload=body.model_dump(mode="json"), action=save)
