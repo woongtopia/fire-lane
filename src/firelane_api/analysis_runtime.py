@@ -179,8 +179,9 @@ def analyze_photos(
     service cannot be created) raise for the whole call. A worker the batch shows to be
     untrustworthy (closed or not ready, another model, evidence for another photo, an
     unexpected error) is retired once and every photo still waiting on it gets that error.
-    Width measurement and DaCUP stay per photo. Without service.analyze_many the photos go
-    to the worker one by one, so this runs before the worker learns to take several.
+    Width measurement and DaCUP stay per photo. tools/serve.py's analyze_many sends the
+    photos to the worker in exchanges of up to four (§425); a service without analyze_many
+    (an older serve or a test double) gets them one by one.
     """
     tools_dir = tools_dir or resolve_tools_dir()
     segment_photo, road_width_service, serve = _load_pipeline(tools_dir)

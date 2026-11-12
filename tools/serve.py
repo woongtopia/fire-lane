@@ -169,6 +169,8 @@ WIDTH_API_PATH = "/api/road-widths"
 PHOTO_MODE_PATH = "/api/photo-mode"
 MAX_RESULT_BYTES = 16 * 1024 * 1024
 WORKER_TIMEOUT_SECONDS = 180
+# Room for the {"results":[{"code":..,"payload":..}]} wrapper around each photo's result.
+REPLY_ITEM_OVERHEAD_BYTES = 256
 REJECT_DRAIN_MAX_BYTES = 64 * 1024
 REJECT_DRAIN_TIMEOUT_SECONDS = 0.2
 
@@ -379,7 +381,9 @@ class ReusableSegmentationWorker:
             def exchange():
                 try:
                     segment_photo.write_batch(process.stdin, photos)
-                    reply.append(segment_photo.read_frame(process.stdout, max_output * len(photos)))
+                    # Each payload is checked against max_output below; this bounds the whole frame.
+                    frame_limit = (max_output + REPLY_ITEM_OVERHEAD_BYTES) * len(photos)
+                    reply.append(segment_photo.read_frame(process.stdout, frame_limit))
                 except (OSError, ValueError):
                     pass
                 finally:
@@ -414,9 +418,12 @@ class ReusableSegmentationWorker:
                             or item["code"] not in (0, 1, 2)
                             or not isinstance(item.get("payload"), dict)):
                         raise ValueError("Invalid worker response")
-                    outputs.append((item["code"], json.dumps(
+                    output = json.dumps(
                         item["payload"], ensure_ascii=True, separators=(",", ":"), allow_nan=False,
-                    ).encode("utf-8")))
+                    ).encode("utf-8")
+                    if len(output) > max_output:
+                        raise ValueError("Worker result exceeds the per-photo limit")
+                    outputs.append((item["code"], output))
                 if any(code == 1 for code, _output in outputs):
                     self.discard()
                 return outputs
@@ -447,8 +454,7 @@ class LocalSegmentationService:
             if self._analysis_worker.closed:
                 return False, "로컬 AI 작업자가 종료됐거나 정리가 필요해요. 서버를 확인하고 다시 실행해 주세요."
             try:
-                files = [self.model_dir / name for name in
-                         ("config.json", "preprocessor_config.json", "model.safetensors")]
+                files = [self.model_dir / name for name in segment_photo.MODEL_FILES]
                 key = tuple((path.stat().st_mtime_ns, path.stat().st_size) for path in files)
                 if key == self._ready_key and time.monotonic() - self._ready_at < 30:
                     return True, "이 컴퓨터의 SegFormer로 분석할 준비가 됐어요."
@@ -475,22 +481,34 @@ class LocalSegmentationService:
         """Segment photos in exchanges of up to MAX_BATCH_PHOTOS (#418, DECISIONS §417).
 
         Returns one item per photo, in order: its preview dict, or the LocalAnalysisError of
-        that photo alone. Only a failure of the whole service (not ready) raises. When an
-        exchange fails as a whole, its photos and every later photo get that same error.
+        that photo alone. Only a failure of the whole service (not ready) raises. An empty or
+        oversized photo fails alone and is not sent. When an exchange fails as a whole, its
+        photos and every later photo get that same error. timeout is per photo: an exchange
+        of N photos may take N × timeout, as N separate requests could before.
         """
         if not photos:
             return []
         ready, message = self.check_ready()
         if not ready:
             raise LocalAnalysisError(503, message)
-        replies: list = []
+        replies: list = [None] * len(photos)
+        sendable = []
+        for index, data in enumerate(photos):
+            if 0 < len(data) <= segment_photo.MAX_PHOTO_BYTES:
+                sendable.append(index)
+            else:
+                replies[index] = LocalAnalysisError(413, "40 MiB 이하의 사진 한 장을 선택해 주세요.")
         size = segment_photo.MAX_BATCH_PHOTOS
-        for start in range(0, len(photos), size):
+        for start in range(0, len(sendable), size):
+            chunk = sendable[start:start + size]
             try:
-                replies.extend(self._exchange(photos[start:start + size], timeout))
+                answers = self._exchange([photos[index] for index in chunk], timeout * len(chunk))
             except LocalAnalysisError as exc:
-                replies.extend([exc] * (len(photos) - start))
+                for index in sendable[start:]:
+                    replies[index] = exc
                 break
+            for index, answer in zip(chunk, answers, strict=True):
+                replies[index] = answer
         return replies
 
     def _exchange(self, photos: list[bytes], timeout: float) -> list:

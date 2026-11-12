@@ -159,6 +159,16 @@ def test_batch_outside_limits_is_refused_before_starting_a_worker(reusable_worke
     assert processes == []
 
 
+def test_each_photo_result_is_bounded_by_max_output(reusable_worker):
+    worker, processes, _marker = reusable_worker
+    with pytest.raises(serve.LocalAnalysisError) as error:
+        worker.request_many([b"s", b"long" * 40], timeout=5, max_output=100)
+    assert error.value.status == 502
+    assert processes[0].poll() is not None
+    replies = worker.request_many([b"s", b"t"], timeout=5, max_output=100)
+    assert [code for code, _output in replies] == [0, 0]
+
+
 @pytest.mark.parametrize("input_data", [
     b"eof", b"oversize", b"invalid-json", b"wrong-count", b"bad-code", b"bad-payload",
 ])
@@ -573,19 +583,25 @@ class FakePhoto:
 @pytest.fixture
 def fake_model(tmp_path, monkeypatch):
     """Stand-in model files, decoder and batch inference; records every load and model call."""
-    for name in preview.ResidentModel.FILES:
+    for name in preview.MODEL_FILES:
         (tmp_path / name).write_bytes(b"synthetic")
-    state = SimpleNamespace(loads=0, batches=[], opened=[], fail=None, model_dir=tmp_path)
+    state = SimpleNamespace(loads=0, batches=[], opened=[], fail=None, model_dir=tmp_path,
+                            change_during_load=False)
 
     def load_photo_bytes(data):
         if data.startswith(b"PRIVATE_BAD"):
             raise preview.PreviewError("PRIVATE_DECODE_PATH must not be exposed")
+        if data.startswith(b"PRIVATE_CRASH"):
+            raise SyntaxError("PRIVATE_DECODER_DETAIL")  # A decoder error load_photo_bytes does not wrap.
         photo = FakePhoto(data)
         state.opened.append(photo)
         return photo, {"sha256": hashlib.sha256(data).hexdigest(), "width": 2, "height": 2}
 
     def load_model(model_dir):
         state.loads += 1
+        if state.change_during_load:
+            state.change_during_load = False
+            (model_dir / "model.safetensors").write_bytes(b"swapped while loading")
         return ("processor", f"model-{state.loads}")
 
     def infer_label_batch(photos, loaded):
@@ -638,6 +654,25 @@ def test_stream_worker_loads_the_model_once_until_a_model_file_changes(fake_mode
     (fake_model.model_dir / "model.safetensors").write_bytes(b"replaced weights")
     run_stream(fake_model.model_dir, [b"after-change"])
     assert fake_model.loads == 2
+
+
+def test_unexpected_decoder_error_fails_only_that_photo(fake_model):
+    code, replies, raw = run_stream(fake_model.model_dir, [b"road", b"PRIVATE_CRASH"], [b"next"])
+    assert code == 0
+    assert [item["code"] for item in replies[0]] == [0, 2]
+    assert [item["code"] for item in replies[1]] == [0]
+    assert fake_model.loads == 1
+    assert "PRIVATE" not in raw
+
+
+def test_model_files_changed_while_loading_are_not_kept(fake_model):
+    fake_model.change_during_load = True
+    code, replies, _raw = run_stream(fake_model.model_dir, [b"first"], [b"second"])
+    assert code == 0
+    assert [item["code"] for item in replies[0]] == [2]
+    assert [item["code"] for item in replies[1]] == [0]
+    assert fake_model.loads == 2  # Loaded again, and checked again, for the next exchange.
+    assert [photos for photos, _loaded in fake_model.batches] == [[b"second"]]
 
 
 def test_stream_worker_hides_unexpected_error_and_stops(fake_model):
@@ -717,10 +752,21 @@ def test_analyze_many_splits_into_worker_sized_exchanges(batch_service):
     photos[1] = b"bad"
     replies = batch_service.analyze_many(photos, timeout=7)
     assert [len(chunk) for chunk, _timeout in worker.calls] == [preview.MAX_BATCH_PHOTOS, 2]
-    assert {timeout for _chunk, timeout in worker.calls} == {7}
+    assert [timeout for _chunk, timeout in worker.calls] == [7 * preview.MAX_BATCH_PHOTOS, 7 * 2]
     assert isinstance(replies[1], serve.LocalAnalysisError) and replies[1].status == 422
     assert [reply["source"]["sha256"] for index, reply in enumerate(replies) if index != 1] == [
         hashlib.sha256(photo).hexdigest() for index, photo in enumerate(photos) if index != 1]
+
+
+@pytest.mark.parametrize("bad", [b"", b"x" * (preview.MAX_PHOTO_BYTES + 1)], ids=["empty", "oversized"])
+def test_analyze_many_fails_an_empty_or_oversized_photo_alone(batch_service, bad):
+    batch_service._analysis_worker = worker = RecordingWorker()
+    photos = [b"one", bad, b"three"]
+    replies = batch_service.analyze_many(photos)
+    assert worker.calls == [([b"one", b"three"], serve.WORKER_TIMEOUT_SECONDS * 2)]
+    assert isinstance(replies[1], serve.LocalAnalysisError) and replies[1].status == 413
+    assert [replies[0]["source"]["sha256"], replies[2]["source"]["sha256"]] == [
+        hashlib.sha256(b"one").hexdigest(), hashlib.sha256(b"three").hexdigest()]
 
 
 def test_analyze_many_gives_a_failed_exchange_error_to_its_and_later_photos(batch_service):

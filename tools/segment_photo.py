@@ -27,6 +27,7 @@ MAX_PHOTO_PIXELS = 40_000_000
 # 작업자 한 번 교환의 최대 사진 수(#418). B2 모델 약 1.5 GB + 사진당 약 0.45 GB(11/6 시험)라
 # 8 GB 환경에서도 넘치지 않는 상한이다. 서버가 더 많이 보내면 serve.py가 이 수로 나눠 보낸다.
 MAX_BATCH_PHOTOS = 4
+MODEL_FILES = ("config.json", "preprocessor_config.json", "model.safetensors")
 BATCH_HEADER_MAX_BYTES = 64
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 LABELS = (
@@ -109,8 +110,7 @@ def load_photo(path: Path) -> tuple[Any, dict[str, Any]]:
 
 
 def verify_model_files(model_dir: Path) -> None:
-    required = ("config.json", "preprocessor_config.json", "model.safetensors")
-    if not model_dir.is_dir() or any(not (model_dir / name).is_file() for name in required):
+    if not model_dir.is_dir() or any(not (model_dir / name).is_file() for name in MODEL_FILES):
         raise PreviewError("The three required local model files are missing.")
     if sha256_file(model_dir / "model.safetensors") != WEIGHTS_SHA256:
         raise PreviewError("Local safetensors checksum does not match the pinned revision.")
@@ -182,28 +182,32 @@ def infer_labels(photo: Any, model_dir: Path) -> tuple[Any, float]:
 class ResidentModel:
     """Keep one loaded model in the stream worker until a model file changes (#418).
 
-    The pinned checksum is verified on every (re)load, not on every photo.
+    The pinned checksum is verified on every (re)load, not on every photo. Files that change
+    while being verified or loaded are not kept; the next exchange verifies them again.
     """
-
-    FILES = ("config.json", "preprocessor_config.json", "model.safetensors")
 
     def __init__(self, model_dir: Path):
         self.model_dir = model_dir.expanduser().resolve()
         self._key = None
         self._loaded = None
 
-    def get(self) -> tuple[Any, Any]:
+    def _file_key(self) -> tuple:
         try:
-            key = tuple((stat.st_mtime_ns, stat.st_size) for stat in
-                        ((self.model_dir / name).stat() for name in self.FILES))
+            return tuple((stat.st_mtime_ns, stat.st_size) for stat in
+                         ((self.model_dir / name).stat() for name in MODEL_FILES))
         except OSError as exc:
             self._key = self._loaded = None
             raise PreviewError("The three required local model files are missing.") from exc
+
+    def get(self) -> tuple[Any, Any]:
+        key = self._file_key()
         if key != self._key:
             self._key = self._loaded = None
             verify_model_files(self.model_dir)
-            self._loaded = load_model(self.model_dir)
-            self._key = key
+            loaded = load_model(self.model_dir)
+            if self._file_key() != key:
+                raise PreviewError("Local model files changed while loading; try again.")
+            self._loaded, self._key = loaded, key
         return self._loaded
 
 
@@ -298,7 +302,8 @@ def run_many(photos: list[bytes], resident: ResidentModel) -> list[tuple[int, di
         for index, data in enumerate(photos):
             try:
                 photo, source = load_photo_bytes(data)
-            except PreviewError:
+            except Exception:
+                # Any decoder error belongs to this photo alone; the model is untouched.
                 results[index] = (2, PHOTO_ERROR)
                 continue
             decoded.append((index, photo, source))
