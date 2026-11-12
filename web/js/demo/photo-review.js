@@ -131,6 +131,9 @@ export function createPhotoReview({store=createManualJudgments(),photoStore,getF
       originalPassability:typeof described === "object" && described?.passability || "미상",
       originalVerdict:typeof described === "object" && described?.verdict || "unknown",
       originalSource:typeof described === "object" && described?.source || null,
+      // 사진창 다섯 줄(#345)의 AI 추정 폭과 미확인 사유. 값이 없으면 null로 두고 화면이 미산출로 적는다.
+      originalWidthM:typeof described === "object" && Number.isFinite(described?.widthM) ? described.widthM : null,
+      originalReason:typeof described === "object" && typeof described?.reason === "string" ? described.reason : null,
       record,
     };
   }

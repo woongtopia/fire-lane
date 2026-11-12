@@ -1,0 +1,330 @@
+{
+  "experiment": "EXP-20261112-02",
+  "started": "2026-11-12T02:48:04.806Z",
+  "browser": "157.0.8103.40",
+  "base": "http://127.0.0.1:18748",
+  "renderer": "ANGLE (Intel, Intel(R) Graphics (0x00007D45) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "sceneInitial": {
+    "siteId": "gis-cctv-site-51",
+    "directionId": "gis-cctv-site-51:DM-193292-283547-YR44:north"
+  },
+  "directions": [
+    "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+    "gis-cctv-site-56:DM-193333-283645-JFYG:east",
+    "gis-cctv-site-56:DM-193325-283628-1GLE:south",
+    "gis-cctv-site-56:DM-193304-283639-JFYG:west"
+  ],
+  "method": "Same-origin BroadcastChannel; hardware pointerup on native MapLibre m-cctv-sign, inline FireLane CCTV viewer popup fallback, img load + decode + two animation frames. Browser foreground, warm app; before every click other CCTV selected; no server/analysis/route or scheduled round.",
+  "runs": [
+    {
+      "n": 1,
+      "before": {
+        "siteId": "gis-cctv-site-51",
+        "directionId": "gis-cctv-site-51:DM-193292-283547-YR44:north"
+      },
+      "pixel": {
+        "x": 700,
+        "y": 410
+      },
+      "id": "eb5d1a2c-7923-4057-9509-c001447a7a24",
+      "cameraId": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "status": "shown",
+      "pointer": {
+        "at": 1794451687883,
+        "trusted": true,
+        "x": 700,
+        "y": 410
+      },
+      "sentAt": 1794451687966.1,
+      "replyAt": 1794451688173.1,
+      "scene": {
+        "type": "result",
+        "id": "eb5d1a2c-7923-4057-9509-c001447a7a24",
+        "siteId": "gis-cctv-site-56",
+        "directionId": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+        "beforeSiteId": "gis-cctv-site-51",
+        "beforeDirectionId": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+        "changed": true,
+        "renderMs": 198.199951171875,
+        "width": 347,
+        "height": 195,
+        "bytes": 122813,
+        "gpu": "ANGLE (Intel, Intel(R) Graphics (0x00007D45) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "receivedAt": 1794451687966.7002,
+        "startedAt": 1794451687966.7002,
+        "selectionRenderedAt": 1794451688088.7002,
+        "copiedAt": 1794451688090.1,
+        "encodedAt": 1794451688164.9001,
+        "source": "existing-preview-scissor",
+        "previewCssWidth": 348,
+        "previewCssHeight": 195.75,
+        "clipped": false
+      },
+      "loadedAt": 1794451688207.1,
+      "decodedAt": 1794451688213,
+      "presentedAt": 1794451688302.7,
+      "elapsedMs": 419.699951171875,
+      "width": 347,
+      "height": 195,
+      "displayWidth": 632.7999877929688,
+      "displayHeight": 544.4000244140625,
+      "visibleDocument": "visible",
+      "viewport": [
+        1400,
+        820
+      ],
+      "sampleColors": 599
+    },
+    {
+      "n": 2,
+      "before": {
+        "siteId": "gis-cctv-site-51",
+        "directionId": "gis-cctv-site-51:DM-193292-283547-YR44:north"
+      },
+      "pixel": {
+        "x": 700,
+        "y": 410
+      },
+      "id": "4ed3becd-fb18-4bdb-a24a-92723d5df178",
+      "cameraId": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "status": "failed",
+      "pointer": {
+        "at": 1794451690040.2,
+        "trusted": true,
+        "x": 700,
+        "y": 410
+      },
+      "sentAt": 1794451690131.9,
+      "replyAt": 1794451690627.7,
+      "scene": {
+        "type": "result",
+        "id": "4ed3becd-fb18-4bdb-a24a-92723d5df178",
+        "siteId": "gis-cctv-site-56",
+        "directionId": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+        "beforeSiteId": "gis-cctv-site-51",
+        "beforeDirectionId": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+        "changed": true,
+        "renderMs": 476.699951171875,
+        "width": 347,
+        "height": 195,
+        "bytes": 122813,
+        "gpu": "ANGLE (Intel, Intel(R) Graphics (0x00007D45) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "receivedAt": 1794451690132.1,
+        "startedAt": 1794451690132.2002,
+        "selectionRenderedAt": 1794451690275.3,
+        "copiedAt": 1794451690275.8,
+        "encodedAt": 1794451690608.9001,
+        "source": "existing-preview-scissor",
+        "previewCssWidth": 348,
+        "previewCssHeight": 195.75,
+        "clipped": false
+      },
+      "loadedAt": 1794451690633.8,
+      "decodedAt": 1794451690642.3,
+      "error": "Error: Decoded image not visible in real photo viewer or incorrect size"
+    },
+    {
+      "n": 3,
+      "before": {
+        "siteId": "gis-cctv-site-51",
+        "directionId": "gis-cctv-site-51:DM-193292-283547-YR44:north"
+      },
+      "pixel": {
+        "x": 700,
+        "y": 410
+      },
+      "id": "2dc87282-3d1a-4305-a8a8-094e2a57dba1",
+      "cameraId": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "status": "shown",
+      "pointer": {
+        "at": 1794451691876.9,
+        "trusted": true,
+        "x": 700,
+        "y": 410
+      },
+      "sentAt": 1794451692041.2,
+      "replyAt": 1794451693025.8,
+      "scene": {
+        "type": "result",
+        "id": "2dc87282-3d1a-4305-a8a8-094e2a57dba1",
+        "siteId": "gis-cctv-site-56",
+        "directionId": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+        "beforeSiteId": "gis-cctv-site-51",
+        "beforeDirectionId": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+        "changed": true,
+        "renderMs": 983.7001953125,
+        "width": 347,
+        "height": 195,
+        "bytes": 122813,
+        "gpu": "ANGLE (Intel, Intel(R) Graphics (0x00007D45) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "receivedAt": 1794451692041.5,
+        "startedAt": 1794451692041.5,
+        "selectionRenderedAt": 1794451692175.7002,
+        "copiedAt": 1794451692175.7002,
+        "encodedAt": 1794451693025.2002,
+        "source": "existing-preview-scissor",
+        "previewCssWidth": 348,
+        "previewCssHeight": 195.75,
+        "clipped": false
+      },
+      "loadedAt": 1794451693028.9,
+      "decodedAt": 1794451693030.1,
+      "presentedAt": 1794451693081.7,
+      "elapsedMs": 1204.800048828125,
+      "width": 347,
+      "height": 195,
+      "displayWidth": 632.7999877929688,
+      "displayHeight": 544.4000244140625,
+      "visibleDocument": "visible",
+      "viewport": [
+        1400,
+        820
+      ],
+      "sampleColors": 599
+    },
+    {
+      "n": 4,
+      "before": {
+        "siteId": "gis-cctv-site-51",
+        "directionId": "gis-cctv-site-51:DM-193292-283547-YR44:north"
+      },
+      "pixel": {
+        "x": 700,
+        "y": 410
+      },
+      "id": "6c57fd0f-c0d3-4f94-b76d-c5c82896952a",
+      "cameraId": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "status": "shown",
+      "pointer": {
+        "at": 1794451694352.1,
+        "trusted": true,
+        "x": 700,
+        "y": 410
+      },
+      "sentAt": 1794451694488.9,
+      "replyAt": 1794451695228.1,
+      "scene": {
+        "type": "result",
+        "id": "6c57fd0f-c0d3-4f94-b76d-c5c82896952a",
+        "siteId": "gis-cctv-site-56",
+        "directionId": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+        "beforeSiteId": "gis-cctv-site-51",
+        "beforeDirectionId": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+        "changed": true,
+        "renderMs": 731.099853515625,
+        "width": 347,
+        "height": 195,
+        "bytes": 122813,
+        "gpu": "ANGLE (Intel, Intel(R) Graphics (0x00007D45) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "receivedAt": 1794451694489.2002,
+        "startedAt": 1794451694489.2002,
+        "selectionRenderedAt": 1794451694621.3,
+        "copiedAt": 1794451694621.4001,
+        "encodedAt": 1794451695220.3,
+        "source": "existing-preview-scissor",
+        "previewCssWidth": 348,
+        "previewCssHeight": 195.75,
+        "clipped": false
+      },
+      "loadedAt": 1794451695232.1,
+      "decodedAt": 1794451695233.6,
+      "presentedAt": 1794451695334.9,
+      "elapsedMs": 982.7998046875,
+      "width": 347,
+      "height": 195,
+      "displayWidth": 632.7999877929688,
+      "displayHeight": 544.4000244140625,
+      "visibleDocument": "visible",
+      "viewport": [
+        1400,
+        820
+      ],
+      "sampleColors": 599
+    },
+    {
+      "n": 5,
+      "before": {
+        "siteId": "gis-cctv-site-51",
+        "directionId": "gis-cctv-site-51:DM-193292-283547-YR44:north"
+      },
+      "pixel": {
+        "x": 700,
+        "y": 410
+      },
+      "id": "7be90764-1940-4422-ad1e-25df9d16bb5d",
+      "cameraId": "CCTV-3e3901698cac531b95efc23c717fac6a",
+      "status": "shown",
+      "pointer": {
+        "at": 1794451696685.9,
+        "trusted": true,
+        "x": 700,
+        "y": 410
+      },
+      "sentAt": 1794451696830,
+      "replyAt": 1794451697823.8,
+      "scene": {
+        "type": "result",
+        "id": "7be90764-1940-4422-ad1e-25df9d16bb5d",
+        "siteId": "gis-cctv-site-56",
+        "directionId": "gis-cctv-site-56:DM-193314-283654-JFYG:north",
+        "beforeSiteId": "gis-cctv-site-51",
+        "beforeDirectionId": "gis-cctv-site-51:DM-193292-283547-YR44:north",
+        "changed": true,
+        "renderMs": 992.60009765625,
+        "width": 347,
+        "height": 195,
+        "bytes": 122813,
+        "gpu": "ANGLE (Intel, Intel(R) Graphics (0x00007D45) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "receivedAt": 1794451696830.3,
+        "startedAt": 1794451696830.3,
+        "selectionRenderedAt": 1794451696951,
+        "copiedAt": 1794451696951.1,
+        "encodedAt": 1794451697822.9001,
+        "source": "existing-preview-scissor",
+        "previewCssWidth": 348,
+        "previewCssHeight": 195.75,
+        "clipped": false
+      },
+      "loadedAt": 1794451697826.7,
+      "decodedAt": 1794451697827.7,
+      "presentedAt": 1794451697877.2,
+      "elapsedMs": 1191.300048828125,
+      "width": 347,
+      "height": 195,
+      "displayWidth": 632.7999877929688,
+      "displayHeight": 544.4000244140625,
+      "visibleDocument": "visible",
+      "viewport": [
+        1400,
+        820
+      ],
+      "sampleColors": 599
+    }
+  ],
+  "networkAndConsole": [
+    "3d HTTP 404 /scene3d/deployment.json",
+    "3d net::ERR_ABORTED /scene3d/deployment.json"
+  ],
+  "mapReady": {
+    "ready": true,
+    "layer": true,
+    "feature": true,
+    "pointer": null,
+    "visible": "visible",
+    "records": []
+  },
+  "firstScreenshot": "EXP-20261112-02-first-preview.png",
+  "summary": {
+    "attempted": 5,
+    "shown": 4,
+    "within3000ms": 4,
+    "firstMs": 419.699951171875,
+    "repeatedMs": [
+      1204.800048828125,
+      982.7998046875,
+      1191.300048828125
+    ],
+    "medianMs": 1087.0499267578125
+  },
+  "finished": "2026-11-12T02:48:18.016Z"
+}

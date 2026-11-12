@@ -1,6 +1,7 @@
 /* 기본 GIS 진입점. */
 import { startMap } from "./app.js";
 import { createCctvPhotoSupport } from "./ui/cctv-photo-support.js";
+import { createLiveView } from "./ui/live-view.js";
 import { S } from "./state.js";
 import { CONFIG } from "./config-access.js";
 import { initOD } from "./ui/od.js";
@@ -68,8 +69,11 @@ const manualReview = createPhotoReview({frames:judgmentFrames,sharedApi:sharedJu
       vehicleProfileId:roadWidths.getVehicleSelection().id,sharedWidthComparison:true})
       (feature.properties,{meters:feature.properties.length_m ?? 0}).properties;
     // 사진창에도 판정의 출처를 넘겨 도면 비교를 AI 분석 결과로 표시하지 않는다.
+    // 사진창 다섯 줄(#345)의 AI 추정 폭은 차감 전 사진 폭이다. 도면 폭은 AI 추정 폭으로 넘기지 않는다.
     return {text:widthOriginalText(original),passability:widthPassabilityText(original.demo_verdict),
-      verdict:original.demo_verdict || "unknown",source:original.demo_width_source};
+      verdict:original.demo_verdict || "unknown",source:original.demo_width_source,
+      widthM:["shared","photo"].includes(original.demo_width_source) ? original.demo_effective_width_m : null,
+      reason:original.demo_reason};
   }});
 // autoFocus:false — CCTV 클릭·←/→ 사진 전환에도 보던 지도 화면을 유지한다(2026-10-28 사용자 요청, DECISIONS §363).
 // 선택 CCTV·연결 도로 강조는 그대로 하고 위치 이동(flyTo)만 하지 않는다.
@@ -119,6 +123,8 @@ function refreshVirtualScene(){
 const photoWindow = createPhotoWindow();
 const photos = createCctvPhotoSupport({analysis:true,autoFocus:false,focusMode:"location",review:manualReview,getCctvIconUrl,photoWindow,
   getIncidentEvidence,
+  // 경로 밖 CCTV를 누르면 옆 3D 탭에 그 CCTV의 지금 화면을 요청한다(#459, CONNECT §5.4).
+  liveView:createLiveView(),
   sharedApi:sharedPhotoApi,onAnalysisChange:event=>{roadWidths.noteAnalysis?.(event);
     // once 조회는 일시정지를 지나치므로 종료 상태에서는 부르지 않는다.
     if(!situationEnded())void roadWidths.refreshShared({once:true});},

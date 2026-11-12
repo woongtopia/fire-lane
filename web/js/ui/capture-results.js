@@ -46,7 +46,7 @@ export function captureTrafficValue(result){
   return {resultId:result.analysis_result_id,color:result.color,width:result.free_width_m};
 }
 
-export function createCaptureResults({photos,roadWidths,request,catalog,onItems=()=>{},onJudgmentRound}){
+export function createCaptureResults({photos,roadWidths,request,catalog,onItems=()=>{},onJudgmentRound,allowSavedPhotos=true}){
   let context=null,requestId=null,generation=0,version=0,roundIndex=0,lastEntries=[];
   const scope=()=>context && {contextId:context.contextId,requestId,...(context.config.scenarioId ? {scenarioId:context.config.scenarioId} : {}),
     vehicleProfileId:context.config.vehicleProfileId,configId:context.config.configId,dataset:"simulation",request,catalog};
@@ -54,13 +54,14 @@ export function createCaptureResults({photos,roadWidths,request,catalog,onItems=
     if(!context || nextId===requestId)return;
     generation++;requestId=nextId;version=0;lastEntries=[];
     if(nextId!==null)roundIndex++;
-    photos.setCaptureScope({contextId:context.contextId,requestId});
+    photos.setCaptureScope({contextId:context.contextId,requestId,scenarioId:context.config.scenarioId ?? null});
     roadWidths.setCaptureScope(scope());
     onItems([]);
   }
   function begin(next){
     generation++;context=next;requestId=null;version=0;roundIndex=0;lastEntries=[];
-    photos.setCaptureScope(next ? {contextId:next.contextId,requestId:null} : null);
+    // scenarioId는 경로 밖 CCTV의 최신 사진을 같은 시나리오 안에서만 찾는 데 쓴다(#345).
+    photos.setCaptureScope(next ? {contextId:next.contextId,requestId:null,scenarioId:next.config.scenarioId ?? null} : null);
     roadWidths.setCaptureScope(scope());
     onItems([]);
   }
@@ -97,6 +98,11 @@ export function createCaptureResults({photos,roadWidths,request,catalog,onItems=
     const directions=round.status==="pending" ? undefined : round.items
       .filter(item=>item.direction_id && item.road_segment_id)
       .map(({camera_id,direction_id,road_segment_id})=>({camera_id,direction_id,road_segment_id}));
+    // 원본이 이미 등록됐거나 요청한 도로를 비추지 않아 건너뛴 CCTV는 미수신 대상에서 제외한다.
+    const receivedOrSkipped=new Set(round.items.filter(item=>item.photo_id || item.reason_code==="no_requested_road")
+      .map(item=>item.camera_id));
+    const missingCameras=allowSavedPhotos && ["pending","running","expired","partial","failed"].includes(round.status)
+      ? (round.camera_ids ?? []).filter(id=>!receivedOrSkipped.has(id)) : [];
     let photosSent=false;
     function showPhotos(){
       const records=[];
@@ -113,7 +119,7 @@ export function createCaptureResults({photos,roadWidths,request,catalog,onItems=
           captureItem:{...photo.captureItem,analysis_result_id:null,analysis_photo_id:null,
             analysis_status:error ? "failed" : "pending"}});
       }
-      if(!photos.replaceCapturePhotos({...packet,photos:records,directions}))throw cancelled();
+      if(!photos.replaceCapturePhotos({...packet,photos:records,directions,missingCameras,status:round.status}))throw cancelled();
       photosSent=true;
     }
     function showEvidence(){roadWidths.setCaptureEvidence({...packet,status:round.status,entries});onItems(entries);}

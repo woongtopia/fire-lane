@@ -101,6 +101,45 @@ function rememberDirectionCounts(session,resource){
   }
 }
 
+/* 회차 항목을 CCTV 단위로 묶는다. 경로 도로를 찍는 방향이 없어 3D가 건너뛴 CCTV(`no_requested_road`)는
+   실패가 아니므로 따로 센다(#416 G8). 촬영·분석 대상이나 서버의 회차 상태 규칙은 바꾸지 않는다. */
+export function summarizeCameras(resource,cameraIds=resource?.camera_ids ?? []){
+  const items=Array.isArray(resource?.items) ? resource.items : [];
+  if(!items.length)return null;
+  const rank={pending:0,skipped:1,checked:2,failed:3};
+  const states=new Map(cameraIds.map(id=>[id,"pending"]));
+  for(const item of items){
+    const kind=["succeeded","reused"].includes(item.analysis_status) ? "checked"
+      : item.analysis_status!=="failed" ? "pending"
+      : item.reason_code==="no_requested_road" && item.direction_id===null ? "skipped" : "failed";
+    if(rank[kind]>rank[states.get(item.camera_id) ?? "pending"])states.set(item.camera_id,kind);
+  }
+  const summary={total:states.size,checked:0,failed:0,skipped:0,pending:0};
+  for(const kind of states.values())summary[kind]++;
+  return summary;
+}
+
+const STATUS_MESSAGES={pending:"촬영 대기",running:"촬영·분석 진행 중",completed:"이번 촬영 결과 확인 완료",partial:"일부 촬영·분석 실패",
+  failed:"이번 촬영 실패",cancelled:"촬영 요청 취소됨",expired:"촬영 요청 만료됨"};
+/* 패널 상태 문구. 건너뛴 CCTV를 실패로 보이지 않게 하고 실제로 분석이 안 된 CCTV만 실패로 센다(#416 G8).
+   항목이 아직 없는 회차(수령 전·사진 등록 전 실패)는 서버 상태 문구를 그대로 쓴다. */
+export function describeRound(resource,cameraIds){
+  const summary=summarizeCameras(resource,cameraIds);
+  if(!summary || !["running","completed","partial","failed"].includes(resource.status))return STATUS_MESSAGES[resource.status];
+  const scope=resource.road_segment_ids ? "경로 위 " : "CCTV ";
+  const skipped=summary.skipped ? `경로 밖 ${summary.skipped}곳은 찍지 않음` : null;
+  const parts=[];
+  if(resource.status==="running")parts.push(`촬영·분석 진행 중 · ${resource.road_segment_ids ? "경로 위 " : ""}CCTV ${summary.total-summary.skipped}곳`);
+  else{
+    if(summary.failed)parts.push(summary.checked ? "일부 촬영·분석 실패" : "이번 촬영 실패");
+    if(summary.checked)parts.push(`${scope}${summary.checked}곳 확인 완료`);
+    if(summary.failed)parts.push(`${summary.failed}곳 촬영·분석 실패`);
+    if(!summary.checked && !summary.failed && summary.skipped)parts.push("경로 위 도로를 찍는 CCTV 없음");
+  }
+  if(skipped)parts.push(skipped);
+  return parts.join(" · ");
+}
+
 function configOf(value={}){
   return {enabled:value.enabled===true,mode:value.mode ?? null,dataset:value.dataset ?? null,
     scenarioId:value.scenarioId ?? null,executorTabId:value.executorTabId ?? DEFAULT_EXECUTOR_TAB_ID,
@@ -182,9 +221,14 @@ export function createDestinationCapture({request,getCctvs=()=>[],getCaptureRoad
   schedule=setTimeout,cancel=clearTimeout,now=()=>Date.now(),onContext=()=>{},onRound=()=>{},onState=()=>{},pollMs=2000}={}){
   if(typeof request!=="function")throw new TypeError("촬영 요청 API가 필요합니다.");
   let active=null,destroyed=false,configKey=null;
-  let state={status:"idle",contextId:null,cameraIds:[],requestId:null,version:null,resource:null,message:"도착지 촬영 대기"};
+  let state={status:"idle",contextId:null,cameraIds:[],requestId:null,version:null,resource:null,cameras:null,message:"도착지 촬영 대기"};
   const current=session=>!destroyed && active===session && !session.controller.signal.aborted;
-  function publish(patch){state={...state,...patch};try {onState(clone(state));} catch { /* 표시 오류는 요청을 재전송하지 않는다. */ }}
+  function publish(patch){
+    state={...state,...patch};
+    // 패널은 회차 항목이 있으면 CCTV별 집계를, 없으면 요청한 CCTV 수를 보인다.
+    if("resource" in patch)state.cameras=state.resource ? summarizeCameras(state.resource,state.cameraIds) : null;
+    try {onState(clone(state));} catch { /* 표시 오류는 요청을 재전송하지 않는다. */ }
+  }
   function clearTimers(session){
     if(session.tickTimer!==null)cancel(session.tickTimer);
     if(session.pollTimer!==null)cancel(session.pollTimer);
@@ -295,9 +339,8 @@ export function createDestinationCapture({request,getCctvs=()=>[],getCaptureRoad
       round.version=resource.version;round.resource=clone(resource);
       await onRound(clone(resource),{contextId:session.contextId,signal:session.controller.signal});
       if(!current(session))return;
-      publish({status:resource.status,requestId:round.id,version:round.version,resource:clone(resource),message:{pending:"촬영 대기",running:"촬영·분석 진행 중",
-        completed:"이번 촬영 결과 확인 완료",partial:"일부 촬영·분석 실패",failed:"이번 촬영 실패",
-        cancelled:"촬영 요청 취소됨",expired:"촬영 요청 만료됨"}[resource.status],error:null});
+      publish({status:resource.status,requestId:round.id,version:round.version,resource:clone(resource),
+        message:describeRound(resource,session.cameraIds),error:null});
     } catch(error){fail(session,error);}
     finally {
       session.busy=false;

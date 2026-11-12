@@ -55,12 +55,12 @@ export function createPhotoWindow({openWindow=defaultOpenWindow,baseDocument=()=
   const onOpenerHide = () => close();
   if(typeof globalThis.addEventListener === "function") globalThis.addEventListener("pagehide",onOpenerHide);
 
-  /* 사용자가 창을 닫았다(또는 우리가 닫았다). 사진창 요소를 본 화면 문서로 되돌리고 열려 있던 사진창은 닫게 한다. */
+  /* 브라우저에서 창을 닫으면 이미지 주소를 먼저 정리한 뒤 사진창 요소를 본 화면으로 되돌린다. */
   function onWindowHide(){
     const dialog = mounted, callback = onClosed;
-    restore(dialog);
     forget();
-    if(!closing && dialog) callback?.(dialog);
+    try { if(!closing && dialog) callback?.(dialog); }
+    finally { restore(dialog); }
   }
 
   function restore(dialog){

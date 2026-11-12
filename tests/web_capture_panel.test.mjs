@@ -146,7 +146,7 @@ test("공유 링크의 두 번째 화면은 자기 신고의 최신 회차만 �
     vehicle_profile_id:data.catalog.vehicle_profiles[0].id,scenario_id:data.scenario_id,
     latest_capture:{capture_request_id:id,context_id:incidentId,version:1}};
   const resource={...data.get_response_example,capture_request_id:id,context_id:incidentId,incident_id:incidentId,
-    status:"pending",version:1,items:[],created_at:"2026-11-06T12:00:00Z",updated_at:"2026-11-06T12:00:00Z",
+    status:"pending",version:1,items:[],created_at:"2026-10-29T00:00:00Z",updated_at:"2026-10-29T00:00:00Z",expires_at:"2026-10-29T00:02:00Z",
     config_id:data.catalog.analysis_configs[0].id,executor_tab_id:"owner-3d",camera_ids:["CCTV-a"],
     radius_m:150,vehicle_profile_id:incident.vehicle_profile_id,scenario_id:incident.scenario_id,destination:data.destination};
   const f=await setup(t,{dataset:"simulation",incidentOptions:{getIncidentId:()=>incidentId,isIncidentObserver:()=>true},
@@ -159,8 +159,16 @@ test("공유 링크의 두 번째 화면은 자기 신고의 최신 회차만 �
   f.panel.restoreScenario(data.scenario_id);await f.panel.updateDestination({c:incident.destination},"dispatch");
   await f.panel.observeSharedIncident(incident);
   assert.equal(f.photoScopes.at(-1)?.requestId,id);
+  assert.equal(f.photoPackets.at(-1).status,"pending");
+  await f.advance(119999);
   await f.panel.observeSharedIncident(incident);
   assert.equal(f.actualCalls.filter(call=>call.path.endsWith("/"+id)).length,1);
+  // 3D가 수령하지 않으면 서버는 버전을 올리지 않고 조회 시점에 만료를 판정한다.
+  await f.advance(1);resource.status="expired";
+  await f.panel.observeSharedIncident(incident);
+  assert.equal(f.photoPackets.at(-1).status,"expired");
+  await f.panel.observeSharedIncident(incident);
+  assert.equal(f.actualCalls.filter(call=>call.path.endsWith("/"+id)).length,2);
   assert.ok(!f.actualCalls.some(call=>call.method==="POST"));
   resource.version++;resource.incident_id="other";
   await f.panel.observeSharedIncident({...incident,latest_capture:{...incident.latest_capture,version:2}});
@@ -329,6 +337,8 @@ test("#416 방향 없는 CCTV가 함께 있어도 다른 CCTV의 빨강 결과�
   const f=await setup(t,{cameraIds:[target.camera_id,"CCTV-unmapped"]});
   await f.change("mode","example");await f.click("location");await f.advance(2000);
   assert.equal(f.panel.getState().status,"partial");
+  // #416 G8: 실제 분석 실패만 실패로 세고, 반경 안 CCTV 전체 수("대상 CCTV N곳")는 덧붙이지 않는다.
+  assert.match(f.find("status").textContent,/^일부 촬영·분석 실패 · CCTV 1곳 확인 완료 · 1곳 촬영·분석 실패$/);
   const failedRow=f.find("items").querySelector("button:disabled").closest("li");
   assert.match(failedRow.textContent,/CCTV-unmapped · 방향 미확인/);
   assert.match(failedRow.textContent,/실패.*촬영 방향 자료가 없습니다/);
