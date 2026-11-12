@@ -36,7 +36,7 @@ dev의 기초번호 라벨 문제 #94를 보존하고 초안의 #94~103은 #95~1
 
 ## 1. 남은 일
 
-2026-11-12 EC2 API 로그의 CloudWatch 적재(DECISIONS §429, [#462](https://github.com/woongtopia/fire-lane/issues/462)의 S5, PLAN #107·#112): 로그 그룹 하나(보관 30일)와 쓰기 권한의 Terraform, `api` 컨테이너의 전송 설정, 집계 검색문을 작성했다. 로그 그룹·권한을 먼저 적용한 뒤 릴리스를 배포한다. 전송이 non-blocking이라 순서를 바꾸거나 권한이 빠져도 `api`는 정상으로 뜨고 CloudWatch만 비게 되므로, 배포 뒤 새 컨테이너의 스트림에 `api_request` 한 줄이 도착했는지 확인해야 한다. Terraform 적용과 일회용 컨테이너 전송 시험은 2026-11-12에 마쳤다. 이 설정이 든 릴리스의 EC2 배포와 `api` 로그의 실제 적재 확인은 남은 일이다.
+2026-11-12 EC2 API 로그의 CloudWatch 적재(DECISIONS §429, [#462](https://github.com/woongtopia/fire-lane/issues/462)의 S5, PLAN #107·#112): 로그 그룹 하나(보관 30일)와 쓰기 권한의 Terraform, `api` 컨테이너의 전송 설정, 집계 검색문을 작성했다. 로그 그룹·권한을 먼저 적용한 뒤 릴리스를 배포한다. 전송이 non-blocking이라 순서를 바꾸거나 권한이 빠져도 `api`는 정상으로 뜨고 CloudWatch만 비게 되므로, 배포 뒤 새 컨테이너의 스트림에 `api_request` 한 줄이 도착했는지 확인해야 한다. Terraform 적용과 일회용 컨테이너 전송 시험은 2026-11-12에 마쳤다. 같은 날 dev `d3480eaa` 배포 뒤 `api` 로그가 CloudWatch에 쌓이는 것을 확인했다. `capture_round` 줄과 집계 검색문의 실제 확인은 촬영 회차가 돈 뒤의 남은 일이다.
 
 2026-11-12 응답시간 계측의 서버 첫 단계(DECISIONS §428, [#462](https://github.com/woongtopia/fire-lane/issues/462), PLAN #107): 촬영 회차가 끝날 때 회차 번호·결과·서버 기준 경과 시간을 `capture_round` 로그 한 줄로 남기고 회차 주소의 요청 로그에 회차 번호를 붙였다. 계측의 단위는 촬영 회차, 잇는 번호는 `capture_request_id`다. 남은 일은 GIS의 화면 표시 시각 보고, 3D의 사진별 시간 보고, 09 §7.1·03·07의 옛 계측 설계를 회차 기준으로 고치는 것이다. 서버 로그만으로는 KPI의 끝(화면 표시)을 알 수 없으며 EC2 반영과 실제 측정은 하지 않았다.
 

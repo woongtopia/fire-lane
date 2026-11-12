@@ -589,12 +589,14 @@ EC2의 API 컨테이너 로그는 도커 로그와 함께 CloudWatch 로그 그�
 
 2026-11-12 로그 그룹과 권한을 적용했고(Terraform 추가 2·변경 0·삭제 0), EC2에서 일회용 컨테이너의 로그가 이 그룹에 들어오는 것을 확인했다. `api` 컨테이너의 전송은 이 설정이 든 릴리스가 배포된 뒤 아래 "배포 뒤 확인"으로 본다.
 
+2026-11-12 배포 확인: dev `d3480eaa`(PR #460)의 자동 배포 뒤 새 `api` 컨테이너의 로그 드라이버가 `awslogs`이고, 그 스트림에 `api_request` 줄이 도착했으며, `docker logs`도 그대로 보이는 것을 확인했다. 도커 데몬 로그에 `awslogs` 오류는 없었다. `capture_round` 줄은 배포 뒤 촬영 회차가 아직 돌지 않아 확인하지 못했다.
+
 **순서를 지킨다.** 로그 그룹과 권한(Terraform)을 먼저 적용하고 그다음에 컨테이너 설정이 든 릴리스를 배포한다. 전송을 `non-blocking`으로 두었기 때문에 로그 그룹이나 권한이 없어도 `api` 컨테이너는 정상으로 시작한다. 도커(25.0.16)의 `awslogs` 드라이버가 스트림 만들기를 뒤에서 1~32초 간격으로 다시 시도할 뿐이다. 그래서 순서를 틀리거나 권한이 빠지면 서버는 멀쩡해 보이고 상태 검사도 통과하는데 CloudWatch에는 로그가 쌓이지 않는다. 되돌릴 때는 `compose.ec2.yml`의 `logging` 블록만 빼고 다시 배포한다. 로그 그룹과 권한은 남겨 두어도 동작에 영향이 없다.
 
-**배포 뒤 확인.** 상태 검사만으로는 전송을 알 수 없으므로, 배포할 때마다 새 `api` 컨테이너의 스트림에 실제 요청 로그 한 줄이 도착했는지 본다. 스트림 이름은 `api-<컨테이너 ID 앞 12자>`다. 서버에서 `docker ps --filter name=api --format '{{.ID}}'`로 ID를 확인하고, 화면이나 API를 한 번 호출한 뒤 아래를 실행한다. 한 줄도 나오지 않으면 서버의 도커 데몬 로그에서 `Error while trying to initialize awslogs`를 찾아 권한·로그 그룹·지역을 확인한다.
+**배포 뒤 확인.** 상태 검사만으로는 전송을 알 수 없으므로, 배포할 때마다 새 `api` 컨테이너의 스트림에 실제 요청 로그 한 줄이 도착했는지 본다. 스트림 이름은 `api-<컨테이너 ID 앞 12자>`다. 서버에서 `docker ps --filter name=api --format '{{.ID}}'`로 ID를 확인하고, 화면이나 API를 한 번 호출한 뒤 아래를 실행한다. `event=api_request` 줄이 보이면 전송되고 있는 것이다. `filter-log-events`로 찾을 때는 검색어를 `"event=api_request"`처럼 따옴표로 묶은 문구로 준다. `api_request`만 넣으면 결과가 나오지 않았다(2026-11-12 확인). 한 줄도 나오지 않으면 서버의 도커 데몬 로그에서 `Error while trying to initialize awslogs`를 찾아 권한·로그 그룹·지역을 확인한다.
 
 ```powershell
-aws logs filter-log-events --profile firelane --log-group-name /firelane/ai-test/api --log-stream-name-prefix api-<컨테이너 ID 앞 12자> --filter-pattern api_request --limit 1
+aws logs get-log-events --profile firelane --log-group-name /firelane/ai-test/api --log-stream-name api-<컨테이너 ID 앞 12자> --limit 5
 ```
 
 - 인증은 도커 데몬이 EC2 역할로 한다. 컨테이너 안에 키를 넣지 않는다.
