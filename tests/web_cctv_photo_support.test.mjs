@@ -3165,12 +3165,14 @@ test("#459 3D 화면을 제때 받지 못하면 안내하고, 늦게 온 화면�
 test("#459 탭 사이 통로는 CONNECT §5.4의 이름과 형식만 주고받는다",async t=>{
   const {createLiveView,readLiveFrame,LIVE_VIEW_CHANNEL}=await import("../web/js/ui/live-view.js");
   assert.equal(LIVE_VIEW_CHANNEL,"firelane-live-view");
-  const image=new Blob(["x"],{type:"image/jpeg"}),base={type:"frame",scenario_id:"scene-a",camera_id:"cam-1"};
+  const image=structuredClone(new Blob(["x"],{type:"image/jpeg"})),base={type:"frame",scenario_id:"scene-a",camera_id:"cam-1"};
   assert.deepEqual(readLiveFrame({...base,frames:[{direction_id:"north",captured_at:"2026-11-12T04:00:00Z",image}]}),
     {scenarioId:"scene-a",cameraId:"cam-1",message:null,frames:[{directionId:"north",capturedAt:"2026-11-12T04:00:00Z",image}]});
   assert.equal(readLiveFrame({...base,message:"장면에 없는 CCTV"}).message,"장면에 없는 CCTV");
   for(const bad of [{...base,type:"watch"},{...base,camera_id:""},{...base,frames:[]},
     {...base,frames:[{direction_id:"north",image:"https://example.com/a.jpg"}]},
+    {...base,frames:[{direction_id:"north",image},{direction_id:"south",image:{size:1,type:"image/jpeg"}}]},
+    {...base,frames:[{direction_id:"north",image:new Blob([],{type:"image/jpeg"})}]},
     {...base,frames:[{direction_id:"north",image:new Blob(["x"],{type:"text/html"})}]},
     {...base,frames:[{direction_id:"north",image},{direction_id:"north",image}]}])
     assert.equal(readLiveFrame(bad),null);

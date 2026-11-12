@@ -19,9 +19,9 @@ export function readLiveFrame(data){
   const frames = [], directions = new Set();
   for(const frame of data.frames){
     const directionId = text(frame?.direction_id);
-    // 그림 파일(Blob)만 받는다. 주소 문자열은 받지 않아 다른 곳의 그림을 끌어오지 않는다.
-    if(!directionId || directions.has(directionId) || typeof frame.image?.size !== "number" || !frame.image.size
-      || typeof frame.image.type !== "string" || !/^image\/(png|jpeg|webp)$/.test(frame.image.type)) return null;
+    // BroadcastChannel은 다른 탭의 Blob도 수신 탭의 Blob으로 복사한다.
+    if(!directionId || directions.has(directionId) || !(frame.image instanceof Blob) || !frame.image.size
+      || !/^image\/(png|jpeg|webp)$/.test(frame.image.type)) return null;
     directions.add(directionId);
     frames.push({directionId,capturedAt:text(frame.captured_at),image:frame.image});
   }
