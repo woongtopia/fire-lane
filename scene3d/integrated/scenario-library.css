@@ -10,4 +10,6 @@
 .scenario-library-card img{width:100%;aspect-ratio:16/9;object-fit:contain;background:#e8eeea;border-radius:5px;font-size:12px}
 .scenario-library-card p{margin:4px 0 10px;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 .scenario-library footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.scenario-library [hidden]{display:none}
+.scenario-library-actions{display:flex;flex-wrap:wrap;gap:8px}
+.scenario-library [data-action=delete]{border-color:#a44326;color:#a44326;background:#fffefa}
 @media(max-width:540px){.scenario-library-card{grid-template-columns:1fr}.scenario-library{padding:12px}}
