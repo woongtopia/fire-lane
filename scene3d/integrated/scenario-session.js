@@ -59,7 +59,11 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
   // 자동 복원 전에 완성된 GCTV3 기본 장면을 보관한다. 현재 복원본을 초기값으로 삼지 않는다.
   const initialState = structuredClone(getState());
   let disposed = false, loading = false, restoring = false, timer = null, storageBlocked = false;
-  let lastContent = null;
+  let lastContent = null, currentScenarioId = null;
+  function identify(id, saved, registration) {
+    currentScenarioId = id;
+    onSceneIdentity(id, saved, registration);
+  }
   const cleanups = [];
   const buttons = [save, load, reset, exportButton, importButton].filter(Boolean);
   const disable = value => { for (const button of buttons) button.disabled = value; };
@@ -67,14 +71,18 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
     getDocument: () => current(), getThumbnail, canUse: () => !loading && !restoring && canUse(), onBusy,
     restoreDocument(text, item, registration) {
       const saved = restoreText(text);
-      persist(true); onSceneIdentity(item?.scenario_id ?? null, saved, registration);
+      persist(true); identify(item?.scenario_id ?? null, saved, registration);
     },
     onStored(item, saved, registration) {
       // 재시도는 과거 저장본일 수 있다. 다른 현재 장면에 그 서버 ID를 붙이지 않는다.
       const sameScene = saved?.scene_fingerprint === fingerprint
         && scenarioSceneContent(saved) === scenarioSceneContent(current());
-      persist(true); onSceneIdentity(sameScene ? item?.scenario_id ?? null : null, sameScene ? saved : null,
+      persist(true); identify(sameScene ? item?.scenario_id ?? null : null, sameScene ? saved : null,
         sameScene ? registration : null);
+    },
+    onDeleted(id) {
+      // 서버의 촬영·사진 등록 연결만 해제하고 현재 배치와 브라우저 자동 저장본은 보존한다.
+      if (id === currentScenarioId) identify(null);
     },
     onStatus(message, kind) { report(message, kind === 'error'); if (kind !== 'error') onStatus(message, kind); },
   }) : null;
@@ -115,7 +123,7 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
     const value = readScenario(text, fingerprint);
     restoring = true;
     try { restoreState(value); }
-    catch (error) { if (error.sceneApplied) onSceneIdentity(null); throw error; }
+    catch (error) { if (error.sceneApplied) identify(null); throw error; }
     finally { restoring = false; }
     storageBlocked = false; lastContent = null;
     return value;
@@ -144,8 +152,8 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
     win.clearTimeout(timer); timer = null;
     try {
       restoring = true;
-      try { restoreState(structuredClone(initialState)); onSceneIdentity(null); }
-      catch (error) { if (error.sceneApplied) onSceneIdentity(null); throw error; }
+      try { restoreState(structuredClone(initialState)); identify(null); }
+      catch (error) { if (error.sceneApplied) identify(null); throw error; }
       finally { restoring = false; }
       storageBlocked = false; lastContent = null;
       if (persist(true)) {
@@ -171,7 +179,7 @@ export function bindScenarioSession({ root, fingerprint, getState, restoreState,
       if (disposed) return;
       if (!canUse()) throw new Error('진행 중인 편집·촬영을 마친 뒤 다시 불러와 주세요.');
       restoreText(text);
-      onSceneIdentity(null);
+      identify(null);
       loading = false;
       persist(true);
       onStatus('시나리오를 불러왔습니다. 불러온 배치부터 새 편집 이력을 시작합니다.');

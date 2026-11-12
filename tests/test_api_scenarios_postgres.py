@@ -1,6 +1,6 @@
 """시험 전용 PostgreSQL에서 시나리오 보관·조회·재전송·실패 보상을 검증한다.
 
-별도 FIRELANE_API_TEST_* DSN이 없으면 건너뛴다. PNG와 객체 저장소는 합성이며
+별도 FIRELANE_API_TEST_* DSN이 없으면 건너뛴다. PNG는 합성이며, 메모리 저장소와 임시 폴더를 쓴다.
 이 검사를 실제 팀 서버·S3·브라우저 장면 복원 검수로 보고하지 않는다.
 """
 from __future__ import annotations
@@ -13,6 +13,8 @@ import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -29,6 +31,7 @@ from firelane_api.app import create_app
 from firelane_api.features import photos as photo_routes
 from firelane_api.features.scenarios import read_router, write_router
 from firelane_api.idempotency import ScopedTransaction
+from firelane_api.local_store import MARKER_NAME, LocalObjectStore
 from firelane_api.navigation_db import PostgresNavigationSource
 from firelane_api.photo_analysis_service import CONFIG_ID, PhotoAnalysisService
 from firelane_api.reads import PostgresReadExecutor
@@ -126,6 +129,67 @@ def test_save_replay_roundtrip_and_no_gis_photo_pollution(scenario_pg):
         assert admin.execute("SELECT count(*) FROM simulation.photo").fetchone() == (0,)
         assert admin.execute("SELECT count(*) FROM real.scenario").fetchone() == (0,)
         assert admin.execute("SELECT state FROM simulation.storage_object").fetchall() == [("linked",)]
+
+
+@pytest.mark.parametrize("cleanup_fails", [False, True], ids=["delete", "cleanup-retry"])
+def test_delete_removes_local_file_and_reconciles_failed_cleanup(
+    scenario_pg, tmp_path, monkeypatch, caplog, cleanup_fails,
+):
+    """실제 임시 PNG를 지우며, 주입한 파일 삭제 거절은 장부에 남겨 기존 재처리로 복구한다."""
+    (tmp_path / MARKER_NAME).touch()
+    app, _ = scenario_app(scenario_pg, store=LocalObjectStore(tmp_path))
+    with TestClient(app) as client:
+        saved = upload(client, key="local-save")
+        assert saved.status_code == 201, saved.text
+        item = saved.json()
+        with psycopg.connect(scenario_pg.admin_dsn) as admin:
+            [(object_key, state)] = admin.execute(
+                "SELECT object_key, state FROM simulation.storage_object").fetchall()
+        object_path = tmp_path / object_key
+        assert state == "linked" and object_path.read_bytes() == thumbnail()
+        url = f"/api/v1/scenarios/{item['scenario_id']}"
+        headers = {**HEADERS, "Idempotency-Key": "local-delete"}
+        unlink = Path.unlink
+
+        def deny_object_unlink(path, *args, **kwargs):
+            if path == object_path:
+                raise PermissionError("synthetic local object deletion denial")
+            return unlink(path, *args, **kwargs)
+
+        with monkeypatch.context() as blocked:
+            if cleanup_fails:
+                blocked.setattr(Path, "unlink", deny_object_unlink)
+            with caplog.at_level(logging.INFO, logger=audit.AUDIT_LOGGER):
+                removed = client.delete(url, headers=headers)
+        assert removed.status_code == 200, removed.text
+        assert removed.json()["deleted"]["objects"] == 1
+        assert object_path.exists() is cleanup_fails
+        replay = client.delete(url, headers=headers)
+        assert replay.status_code == 200 and replay.json() == removed.json()
+        assert client.get("/api/v1/scenarios", headers=HEADERS).json() == {"items": [], "next_cursor": None}
+        assert client.get(item["thumbnail_path"], headers=HEADERS).status_code == 404
+        with psycopg.connect(scenario_pg.admin_dsn) as admin:
+            assert admin.execute("SELECT count(*) FROM simulation.scenario").fetchone() == (0,)
+            assert admin.execute("SELECT count(*) FROM simulation.scenario_deletion").fetchone() == (1,)
+            [ledger] = admin.execute("""SELECT state, reason_code, cleanup_attempts
+                FROM simulation.storage_object""").fetchall()
+        expected = ("cleanup_failed", "delete_failed", 1) if cleanup_fails else (
+            "discarded", "scenario_deleted", 1)
+        assert ledger == expected
+        [event] = [record.getMessage() for record in caplog.records
+                   if record.name == audit.AUDIT_LOGGER and "event=scenario_deletion" in record.getMessage()]
+        assert f"files_failed={int(cleanup_fails)}" in event
+        assert f"outcome={'cleanup_incomplete' if cleanup_fails else 'succeeded'}" in event
+        if cleanup_fails:
+            # 같은 삭제 응답의 재전송은 파일을 재정리하지 않는다. 기존 장부 재처리가 맡는다.
+            assert object_path.read_bytes() == thumbnail()
+            assert app.state.object_storage.reconcile(
+                "simulation", older_than=timedelta(microseconds=1), limit=1) == {"discarded": 1}
+            with psycopg.connect(scenario_pg.admin_dsn) as admin:
+                assert admin.execute("""SELECT state, reason_code, cleanup_attempts
+                    FROM simulation.storage_object""").fetchall() == [("discarded", "orphan_reconciled", 2)]
+        assert not object_path.exists()
+        assert [path for path in tmp_path.rglob("*") if path.is_file()] == [tmp_path / MARKER_NAME]
 
 
 def test_new_save_is_immutable_snapshot_and_pagination_is_newest_first(scenario_pg):
