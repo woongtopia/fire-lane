@@ -121,6 +121,23 @@ def test_ec2_overlay_uses_role_credentials_and_preserves_service_connections(con
             assert "storage_config" not in {item["source"] for item in service.get("secrets", [])}
 
 
+def test_only_the_ec2_api_sends_logs_to_its_cloudwatch_group(configurations):
+    base, storage, ec2 = configurations
+    # PC에서는 CloudWatch 권한이 없어 awslogs로 컨테이너를 시작할 수 없다.
+    for configuration in (base, storage):
+        assert all(service.get("logging", {}).get("driver") != "awslogs"
+                   for service in configuration["services"].values())
+    assert [name for name, service in ec2["services"].items()
+            if service.get("logging", {}).get("driver") == "awslogs"] == ["api"]
+    options = ec2["services"]["api"]["logging"]["options"]
+    terraform = (ROOT / "infra" / "ec2-ai-test" / "logs.tf").read_text(encoding="utf-8")
+    # 로그 그룹 이름이 Terraform과 다르면 컨테이너가 시작하지 못한다.
+    assert f'name = "{options["awslogs-group"]}"' in terraform
+    assert options["awslogs-region"] == "ap-northeast-2"
+    assert options["mode"] == "non-blocking"  # CloudWatch 지연이 API 요청을 붙잡지 않게 한다
+    assert "awslogs-create-group" not in options  # 서버 역할에는 그룹을 만들 권한이 없다
+
+
 def local_storage_config(tmp_path, objects_dir):
     docker = shutil.which("docker")
     if docker is None:

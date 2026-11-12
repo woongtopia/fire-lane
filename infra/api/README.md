@@ -75,6 +75,7 @@ uv run --no-sync python -m firelane_api --token-file .secrets/api_tokens.json --
 | --- | --- |
 | `api_request` | `status`는 HTTP 상태, 오류 때 `reason`은 공통 오류 코드다. 같은 409도 `policy_unresolved`와 `storage_unavailable`을 구별한다. |
 | `analysis_job` | 개별 작업의 성공·재사용·실패·늦은 결과 무시는 서버 발급 `job_id`로 연결한다. 별도 스레드의 임대 갱신 실패도 같은 번호를 남긴다. 조회로 재실행하면 `request_id`는 달라질 수 있으므로 분석 접수 응답의 `job_id`를 함께 찾는다. 여러 구형 작업을 한꺼번에 정리한 사건은 기존 `count` 집계를 유지한다. |
+| `capture_round` | 촬영 회차 하나가 끝날 때(3D의 종료 보고, GIS의 취소) 한 줄이다. `capture_request_id`는 회차 번호, `outcome`은 completed·partial·failed·cancelled, `count`는 방향 수다(방향을 찾지 못한 CCTV의 실패 항목은 세지 않고, 방향이 정해진 뒤 실패한 항목은 센다). `claim_ms`는 접수부터 3D가 받아 가기까지, `elapsed_ms`는 접수부터 종료까지의 서버 기준 시간(ms)이다. GIS가 완료를 확인하고 화면에 그리는 시간은 들어 있지 않다. 촬영 회차 주소의 `api_request` 줄에도 같은 `capture_request_id`가 붙는다(DECISIONS §428, #462). |
 | `dependency_check` | 연결한 준비 검사에서 미준비·예외·잘못된 반환값을 기록한다. `reason`은 db/storage/model 등의 대상, `error`는 `probe_unavailable`·`probe_exception` 등의 고정 코드다. |
 | `model_check` | 실제 모델 검사 프로세스 한 번의 결과다. `error`로 `interpreter_missing`·`probe_timeout`·`probe_cleanup_failed`·`model_files_invalid`·`inference_failed` 등을 구별한다. 캐시 재사용은 새 모델 실행으로 기록하지 않는다. |
 | `storage_compensation` | 미확정 파일 정리의 성공·실패다. HTTP 밖 재정리는 장부의 최초 등록 `request_id`로 연결한다. 장부를 읽지 못하면 번호 없이 실패 사유만 남는다. |
@@ -575,6 +576,45 @@ EC2용 파일은 AWS 인증·설정 파일 경로를 `/dev/null`로 두고 IMDSv
 현재 AWS provider 6.69.1은 중지 중 회수된 공인 IP를 `associate_public_ip_address=false`로 읽어 기존 `true` 설정과의 차이로 EC2 교체를 계획할 수 있다. 이 계획은 위 `prevent_destroy` 때문에 plan 단계에서 오류로 멈춘다. 교체하지 않고 기존 서버를 시작해 공인 IP 연결을 확인한 뒤 **새 계획**을 만든다. `bootstrap.sh`는 서버의 `user_data` 바이트 그대로라 줄바꿈 하나만 바꿔도 서버 교체가 계획되므로 `tools/encoding_check.py`가 SHA-256으로 고정한다(DECISIONS §313). 변경 범위와 기존 인스턴스·디스크 보존을 확인하며 자세한 원인·실제 적용은 MASTER §12-8과 DECISIONS §303을 따른다.
 
 2026-10-20 기존 EC2의 API 이미지 안에서 개인 인증 파일 없이 `iam-role` 인증과 버킷 접근을 확인했다. 합성 PNG·JSON 4개의 저장·조회·삭제와 금지 경로 거부를 검증했고 실제 사진 승인 관문은 그대로 차단됐다. 시험값은 연결 3초·읽기 5초·총 2회, 파일 종류별 1,024바이트이며 운영 기본값이 아니다. 시험 객체·컨테이너·서버 작업 폴더를 정리한 뒤 EC2를 중지했다. 정식 사진 HTTP API·DB·웹의 EC2 통합 배포 시험은 아니다.
+
+## EC2 API 로그를 CloudWatch에 쌓기
+
+EC2의 API 컨테이너 로그는 도커 로그와 함께 CloudWatch 로그 그룹 `/firelane/ai-test/api`에도 쌓인다(DECISIONS §429, [#462](https://github.com/woongtopia/fire-lane/issues/462)). 도커 로그는 배포로 컨테이너가 바뀌면 사라지고 볼 때마다 서버에 접속해야 하지만, CloudWatch에는 30일 동안 남고 AWS 콘솔에서 검색·집계할 수 있다. 서버 프로그램은 바꾸지 않으며 지금처럼 한 줄의 `key=value` 사건을 출력한다.
+
+| 구성 | 위치 | 내용 |
+| --- | --- | --- |
+| 로그 그룹·보관 기간 | `infra/ec2-ai-test/logs.tf` | `/firelane/ai-test/api`, 30일 |
+| 서버 권한 | `infra/ec2-ai-test/logs.tf` | EC2 역할에 그 그룹의 스트림 만들기·로그 쓰기만. 읽기·지우기·그룹 만들기는 없음 |
+| 컨테이너 설정 | `infra/api/compose.ec2.yml` | `api` 서비스 하나만 `awslogs`로 전송. nginx·DB 로그는 보내지 않음 |
+
+2026-11-12 로그 그룹과 권한을 적용했고(Terraform 추가 2·변경 0·삭제 0), EC2에서 일회용 컨테이너의 로그가 이 그룹에 들어오는 것을 확인했다. `api` 컨테이너의 전송은 이 설정이 든 릴리스가 배포된 뒤 아래 "배포 뒤 확인"으로 본다.
+
+**순서를 지킨다.** 로그 그룹과 권한(Terraform)을 먼저 적용하고 그다음에 컨테이너 설정이 든 릴리스를 배포한다. 전송을 `non-blocking`으로 두었기 때문에 로그 그룹이나 권한이 없어도 `api` 컨테이너는 정상으로 시작한다. 도커(25.0.16)의 `awslogs` 드라이버가 스트림 만들기를 뒤에서 1~32초 간격으로 다시 시도할 뿐이다. 그래서 순서를 틀리거나 권한이 빠지면 서버는 멀쩡해 보이고 상태 검사도 통과하는데 CloudWatch에는 로그가 쌓이지 않는다. 되돌릴 때는 `compose.ec2.yml`의 `logging` 블록만 빼고 다시 배포한다. 로그 그룹과 권한은 남겨 두어도 동작에 영향이 없다.
+
+**배포 뒤 확인.** 상태 검사만으로는 전송을 알 수 없으므로, 배포할 때마다 새 `api` 컨테이너의 스트림에 실제 요청 로그 한 줄이 도착했는지 본다. 스트림 이름은 `api-<컨테이너 ID 앞 12자>`다. 서버에서 `docker ps --filter name=api --format '{{.ID}}'`로 ID를 확인하고, 화면이나 API를 한 번 호출한 뒤 아래를 실행한다. 한 줄도 나오지 않으면 서버의 도커 데몬 로그에서 `Error while trying to initialize awslogs`를 찾아 권한·로그 그룹·지역을 확인한다.
+
+```powershell
+aws logs filter-log-events --profile firelane --log-group-name /firelane/ai-test/api --log-stream-name-prefix api-<컨테이너 ID 앞 12자> --filter-pattern api_request --limit 1
+```
+
+- 인증은 도커 데몬이 EC2 역할로 한다. 컨테이너 안에 키를 넣지 않는다.
+- `docker logs`와 `docker compose logs`는 그대로 보인다. 도커가 원격 드라이버용 로컬 캐시를 자동으로 둔다.
+- 전송은 `non-blocking`이다. CloudWatch가 느리거나 끊기면 API 요청을 붙잡지 않고, 버퍼(4MB)가 차면 새 로그를 버린다. CloudWatch의 로그가 감사 기록의 전부라고 보지 않는다.
+- 토큰·비밀번호·원본 URL·요청 본문은 서버가 로그에 남기지 않으므로(위 "공통 API 로컬 실행과 확인"의 사건 표) CloudWatch에도 들어가지 않는다.
+- 대시보드·경보·지표 필터·수집 프로그램은 만들지 않는다.
+
+**응답시간 집계.** AWS 콘솔의 CloudWatch → Logs Insights에서 로그 그룹 `/firelane/ai-test/api`와 기간을 고르고 아래 검색문을 실행한다. 촬영 회차의 서버 기준 시간(`capture_round`, DECISIONS §428)이다.
+
+```
+filter @message like /event=capture_round/ and @message like /outcome=(completed|partial)/
+| parse @message /count=(?<directions>\d+)/
+| parse @message /claim_ms=(?<claim_ms>\d+)/
+| parse @message /elapsed_ms=(?<elapsed_ms>\d+)/
+| stats count(*) as rounds, avg(elapsed_ms) as avg_ms, max(elapsed_ms) as max_ms,
+        sum(elapsed_ms > 5000) as over_5s, avg(claim_ms) as avg_claim_ms by directions
+```
+
+이 값은 촬영 요청 접수부터 3D의 종료 보고까지다. KPI의 끝인 GIS 화면 표시까지의 시간이 아니므로 5초 KPI의 판정에는 쓰지 않는다(08 일정 및 역할 계획서의 KPI 측정 문단). GIS의 표시 보고가 들어오면 같은 방식으로 집계한다(#462).
 
 ## 팀원 HTTPS API 주소(EC2)
 

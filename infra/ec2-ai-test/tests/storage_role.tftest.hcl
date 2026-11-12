@@ -65,9 +65,9 @@ run "private_storage_with_container_credentials" {
     condition = (
       length(aws_iam_role_policy.storage) == 1 &&
       jsondecode(aws_iam_role_policy.storage[0].policy).Version == "2012-10-17" &&
-      length(jsondecode(aws_iam_role_policy.storage[0].policy).Statement) == 2
+      length(jsondecode(aws_iam_role_policy.storage[0].policy).Statement) == 3
     )
-    error_message = "An explicit bucket must create only the two required S3 permission statements."
+    error_message = "An explicit bucket must create only the three required S3 permission statements (status, photo/manifest, simulation route evidence)."
   }
 
   assert {
